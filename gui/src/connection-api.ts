@@ -488,6 +488,10 @@ export interface Connection {
   putPlugin(root: string | undefined, id: string, patch: { enabled?: boolean; config?: Record<string, unknown> }): Promise<void>;
   close(): void;
   state(): ConnectionState;
+  /** 等待连接开门(2026-11-28 接力根修):已 open 立即 resolve(true);否则订阅状态迁移,open 时
+   *  resolve(true),超时 resolve(false)(调用方自决兜底)——欢迎页接力提交先等开门:daemon 广播
+   *  事件帧不排队,握手期发出的提交其 run/token 帧永久丢失(GUI 停在等待待态空转) */
+  whenOpen(timeoutMs?: number): Promise<boolean>;
   /** 测试钩子（e2e 断链注入专用）：当前底层 socket（无连接 undefined）——产品面勿消费 */
   debug: { socket(): WebSocket | undefined };
 }

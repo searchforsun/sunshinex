@@ -65,6 +65,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
   /** Task 21 config-changed 订阅注册表：transport 可选回调单点 → 全部在册订阅者（退订=Set 摘除）。
    *  挂钩面最小化——帧分发（connection-transport）只多一个可选回调分支，主流程不动 */
   const configChangedSubs = new Set<(f: ConfigChangedInfo) => void>();
+  /** 状态迁移订阅注册表（whenOpen 承载面，2026-11-28）：onStateChange 单回调外旧行为不变,
+   *  迁移帧并发派发全部在册订阅者 */
+  const stateSubs = new Set<(s: ConnectionState) => void>();
 
   const transport = createConnectionTransport(base, token, backoffBaseMs, {
     onEvent,
@@ -73,7 +76,10 @@ export function createConnection(opts: ConnectionOpts): Connection {
     onPlanApproval,
     onReset,
     onResetSession,
-    onStateChange,
+    onStateChange: (s) => {
+      onStateChange?.(s);
+      for (const sub of stateSubs) sub(s);
+    },
     onConfigChanged: (f) => {
       for (const sub of configChangedSubs) sub(f);
     },
@@ -857,6 +863,21 @@ export function createConnection(opts: ConnectionOpts): Connection {
     close: () => transport.close(),
     state(): ConnectionState {
       return transport.state();
+    },
+    whenOpen(timeoutMs = 15_000): Promise<boolean> {
+      if (transport.state() === 'open') return Promise.resolve(true);
+      return new Promise((resolve) => {
+        const finish = (v: boolean): void => {
+          stateSubs.delete(sub);
+          clearTimeout(t2);
+          resolve(v);
+        };
+        const sub = (s: ConnectionState): void => {
+          if (s === 'open') finish(true);
+        };
+        stateSubs.add(sub);
+        const t2 = setTimeout(() => finish(false), timeoutMs);
+      });
     },
     debug: { socket: (): WebSocket | undefined => transport.currentSocket() },
   };

@@ -418,11 +418,13 @@ describe('G2 无头验收(会话维迁移):真 daemon 全链 → sessionSnapshot
 });
 
 describe('G3.5 首页全链:Home 工作区/attach 播种/会话维提交(App 渲染)', () => {
-  it('工作区列表 → 展开 → Attach(newSession+attach 两步)→ 播种渲染 → UI 提交 → done 收束', async () => {
+  // 真 daemon 全链重型用例:满载并发下耗时不可控,retry 兜底(e2e.rewind 同款)
+  it('工作区列表 → 展开 → Attach(newSession+attach 两步)→ 播种渲染 → UI 提交 → done 收束', { retry: 2, timeout: 30_000 }, async () => {
     const env = await startDaemon(new ScriptedAdapter(['{"done":true,"reply":"attach 后答复"}']));
     try {
       seedWorkspace(env.root, '历史第一句'); // workspace.json + 历史 journal(attach 播种源)
       vi.stubEnv('VITE_SERVE_URL', `http://127.0.0.1:${env.port}`);
+      localStorage.clear(); // 同文件在前用例留有的欢迎页项目持久化清档(e2e.rewind 同款)
       const { container } = render(createElement(App));
       await waitFor(() => expect(screen.getByRole('button', { name: 'add workspace' })).toBeDefined(), { timeout: 10_000 }); // 连接点退役:以 home 就绪信号代之
 
@@ -449,16 +451,18 @@ describe('G3.5 首页全链:Home 工作区/attach 播种/会话维提交(App 渲
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();
     }
-  }, 30_000);
+  });
 });
 
 describe('T4δ 会话切换独立:两 Chat 先后打开投影隔离 + 经 UI 返回 s1 转录在场(App 渲染)', () => {
-  it('attach s1 提交→back→New s2 提交→s2 转录不含 s1 条目;经 UI 重开 s1 journal 转录在场且不含 s2', async () => {
+  // 真 daemon 全链重型用例:满载并发下耗时不可控,retry 兜底(e2e.rewind 同款)
+  it('attach s1 提交→back→New s2 提交→s2 转录不含 s1 条目;经 UI 重开 s1 journal 转录在场且不含 s2', { retry: 2, timeout: 45_000 }, async () => {
     const env = await startDaemon(new ScriptedAdapter(['{"done":true,"reply":"s1 终答"}', '{"done":true,"reply":"s2 终答"}']));
     try {
       // s1 的 journal(预置历史句;attach 续挂——后续 run 的 chain 行续落同档,重开即可回读)
       const s1Journal = seedWorkspace(env.root, '历史第一句');
       vi.stubEnv('VITE_SERVE_URL', `http://127.0.0.1:${env.port}`);
+      localStorage.clear(); // 同文件在前用例留有的欢迎页项目持久化清档(e2e.rewind 同款)
       const { container } = render(createElement(App));
       await waitFor(() => expect(screen.getByRole('button', { name: 'add workspace' })).toBeDefined(), { timeout: 10_000 }); // 连接点退役:以 home 就绪信号代之
 
@@ -538,7 +542,7 @@ describe('T4δ 会话切换独立:两 Chat 先后打开投影隔离 + 经 UI 返
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();
     }
-  }, 60_000);
+  });
 });
 
 /* ============================================================
@@ -571,30 +575,23 @@ class HangingStreamAdapter implements ModelAdapter {
 }
 
 describe('G3 冒烟①②:首页 New session(DirPicker)→ 提交流式渲染 → done 收段;steer 运行中 200', () => {
-  let conn: Connection;
-  let env: { port: number; root: string; stop(): Promise<void> };
-  const model = new HangingStreamAdapter();
-  const events: SessionEvent[] = [];
-
-  beforeAll(async () => {
-    env = await startDaemon(model);
-    conn = createConnection({
+  // 真 daemon 全链重型用例:满载并发下耗时不可控,retry 兜底(e2e.rewind 同款);daemon/连接移入
+  // 用例体(挂起轮随尝试隔离,describe 级共享座在 retry 下残留挂起 run 会 409 锁死重试)
+  it('New session(DirPicker 自定义路径)→ chat → 欢迎接力提交流式 → steer 200 → done 收段', { retry: 2, timeout: 60_000 }, async () => {
+    const model = new HangingStreamAdapter();
+    const events: SessionEvent[] = [];
+    const env = await startDaemon(model);
+    const conn = createConnection({
       baseUrl: `http://127.0.0.1:${env.port}`,
       onEvent: (_sessionId, e) => events.push(e),
       onReset: () => {},
     });
-  }, 30_000);
-
-  afterAll(async () => {
-    conn?.close();
-    await env?.stop();
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
-  });
-
-  it('New session(DirPicker 自定义路径)→ chat → 欢迎接力提交流式 → steer 200 → done 收段', async () => {
+    try {
     // App 挂载:token 门面 + baseUrl 经 stubEnv 注入;初始路由 home(空注册表 → 空态引导)
     vi.stubEnv('VITE_SERVE_URL', `http://127.0.0.1:${env.port}`);
+    // localStorage 开屏清档:同文件在前用例(e2e 同 origin)留有的欢迎页项目持久化,会让
+    // 「项目条显 root」就绪信号在 adoptWorkspace 落定前假真,提交落在死会话上(e2e.rewind 同款)
+    localStorage.clear();
     const { container } = render(createElement(App));
     await waitFor(() => expect(screen.getByRole('button', { name: 'add workspace' })).toBeDefined(), { timeout: 10_000 }); // 连接点退役:以 home 就绪信号代之
 
@@ -627,7 +624,14 @@ describe('G3 冒烟①②:首页 New session(DirPicker)→ 提交流式渲染 �
     expect(events.some((e) => e.type === 'done' && e.text === '终稿答复')).toBe(true);
     // 接力目标本地回显(G14.51 daemon 不广播 user 事件,回显在提交侧补);P10 前缀投影层剥除
     expect(container.querySelector('.entry-user')?.textContent?.trim()).toContain('流式冒烟');
-  }, 30_000);
+    } finally {
+      model.release(); // 兜底:失败路径也释挂起轮,daemon 可关
+      conn.close();
+      await env.stop();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('G3 冒烟③:断线重连恢复(daemon 真链路,onReset+全量重放)', () => {

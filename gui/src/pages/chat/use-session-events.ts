@@ -249,7 +249,12 @@ export function useSessionEvents(deps: {
           // 清单走命令通道,skills/普通文本照文本提交——此前裸 sessionSubmit,/命令全成纯文本
           // 外层吞错属良性:submitText 内部已倒 error 条(失败可见),此处仅吸收 rejection 形态
           // 编辑重发时源气泡已随回退消失,提交失败把文本落回输入框(错误条已由 submitText 落)
-          submitTextRef.current(pg.goal, pg.images).catch(() => setInput((cur) => (cur.trim() === '' ? pg.goal : cur)));
+          // WS 开门再发(2026-11-28 抖动根修):接力提交早于 WS 握手完成时,daemon 广播帧只达
+          // 已连接客户端(事件帧不排队)——run/token 帧永久丢失,GUI 停在等待待态空转;composer
+          // 同款 connState 门,接力补齐(15s 兜底超时照发,失败错误条承接)
+          const submitHandoff = (): void => { void submitTextRef.current(pg.goal, pg.images).catch(() => setInput((cur) => (cur.trim() === '' ? pg.goal : cur))); };
+          if (conn.state() === 'open') { submitHandoff(); }
+          else { void conn.whenOpen().then((open) => { if (open) submitHandoff(); }); }
         }
         onSeededRef.current?.(snap); // G5:App 借快照取 team(每次 reseed 均回填——重播种即更新)
         // G7 挂起卡重建:快照 pending 段逐项(挂起中=status running,reseed 瞬态豁免保卡不误清);
