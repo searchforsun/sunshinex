@@ -23,7 +23,7 @@ import { PLAN_MODE_NOTE } from '../harness/plan-flow';
 import { skillMenuEntriesOn } from './commands-skills';
 import { setToolDisplayMeta, toolCallLine } from './tool-verbs';
 import { describeIncomplete } from './stop-reason';
-import { ContextManager, chainToHistoryItems, runCompaction, contextBreakdown } from '../harness/context';
+import { ContextManager, compactSessionChain, sessionContextBreakdown } from '../harness/context';
 import { resolveRunWindow } from '../config/termination-config';
 import { sunshineInitGoal } from '../harness/sunshine-init';
 import * as fs from 'fs';
@@ -1342,42 +1342,21 @@ export class SessionController {
       return;
     }
     if (cmd === '/compact') {
-      // 压缩协调单点（与 Reactor 自动压缩同链路，规格 D5）：补链参与（chainView 转 history 条目）→ 压缩 → 摘要（会话模型，失败回退）→ 折链
-      const ctx = this.runtime.harness.context;
-      const chainItems = chainToHistoryItems(ctx.chainView());
-      const items = ctx.assemble(chainItems);
-      const before = ctx.window.estimate(items).used;
+      // 压缩协调单点（与 Reactor 自动压缩同链路,规格 D5;操作序单点 compactSessionChain——
+      // D82 批B 与 daemon 命令通道收编,预算/折链计数一处承载,本壳只更新 metrics+上屏）
       const focus = text.trim().split(/\s+/).slice(1).join(' ').trim();
-      const r = await runCompaction(ctx, items, {
-        summaryTokenBudget: 2000,
-        rereadTokenBudget: 2000,
-        chainFoldedCount: chainItems.length,
+      const r = await compactSessionChain(this.runtime.harness.context, {
         summaryModel: this.runtime.harness.model,
         ...(focus.length > 0 ? { focus } : {}),
       });
-      const after = ctx.window.estimate(ctx.assemble()).used;
-      this.state = { ...this.state, metrics: { ...this.state.metrics, ctxUsed: after } };
-      this.pushMsg('system', t(`Compressed: ${r.chunks.length} summary chunks re-injected (ctx ${before} → ${after} tokens)`, `已压缩：${r.chunks.length} 个摘要块重注入（水位 ${before} → ${after} tokens）`));
+      this.state = { ...this.state, metrics: { ...this.state.metrics, ctxUsed: r.after } };
+      this.pushMsg('system', t(`Compressed: ${r.chunks.length} summary chunks re-injected (ctx ${r.before} → ${r.after} tokens)`, `已压缩：${r.chunks.length} 个摘要块重注入（水位 ${r.before} → ${r.after} tokens）`));
       return;
     }
     if (cmd === '/context') {
-      // 上下文构成观测（只读零副作用）：分段与 buildMessages 消息面同构（稳定段+快照分段+压缩块+链），
-      // 窗口分母与 Reactor 压缩判定同源；不经 assemble、不写链——观测不改变被观测面
-      const ctx = this.runtime.harness.context;
-      const parts = ctx.snapshotPartsView();
-      const b = contextBreakdown({
-        stableSegment: this.runtime.harness.stableSegment(),
-        instructions: parts.instructions,
-        skills: parts.skills,
-        agents: parts.agents,
-        teams: parts.teams,
-        memory: parts.memory,
-        compacted: ctx.compactedView(),
-        chain: ctx.chainView(),
-        window: resolveRunWindow(this.runtime.harness.model),
-        chainFrom: ctx.chainFromView(),
-      });
-      this.pushMsg('system', formatContextBreakdown(b));
+      // 上下文构成观测（只读零副作用;装配单点 sessionContextBreakdown——D82 批B,窗口分母与
+      // Reactor 压缩判定同源）;不经 assemble、不写链——观测不改变被观测面;表格形态呈现留本面
+      this.pushMsg('system', formatContextBreakdown(sessionContextBreakdown(this.runtime.harness)));
       return;
     }
     if (cmd === '/plan') {

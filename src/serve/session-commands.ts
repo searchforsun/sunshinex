@@ -1,7 +1,7 @@
-import { chainToHistoryItems, runCompaction, contextBreakdown } from '../harness/context';
+import { compactSessionChain, sessionContextBreakdown } from '../harness/context';
+import { isModelSummarizer } from '../harness/context/summarizer';
 import { t } from '../i18n';
 import { removeLearnedSkill } from '../harness/skills';
-import { resolveRunWindow } from '../config/termination-config';
 import { setMemorySessionOverride } from '../config/memory-config';
 import { MemoryStore } from '../harness/memory/store';
 import { consolidateMemory } from '../harness/memory/consolidate';
@@ -95,20 +95,7 @@ export async function runCommand(s: SessionRuntime, line: string, capture?: (tex
  *  装载链尾 setLanguage 跟随、设置改即热生效）:runCommandBody /context 分支(GUI/TUI 转录面)
  *  与通道 commandText（IM 回执面)共用本单点,零第二实现 */
 export function contextBreakdownNotice(s: SessionRuntime): string {
-  const ctx = s.runtime.harness.context;
-  const parts = ctx.snapshotPartsView();
-  const b = contextBreakdown({
-    stableSegment: s.runtime.harness.stableSegment(),
-    instructions: parts.instructions,
-    skills: parts.skills,
-    agents: parts.agents,
-    teams: parts.teams,
-    memory: parts.memory,
-    compacted: ctx.compactedView(),
-    chain: ctx.chainView(),
-    window: resolveRunWindow(s.runtime.harness.model),
-    chainFrom: ctx.chainFromView(),
-  });
+  const b = sessionContextBreakdown(s.runtime.harness); // 装配单点(D82 批B);紧凑行呈现留本面(GUI i18n 镜像逐字消费)
   const LABELS: Record<string, string> = {
     stable: 'stable segment',
     instructions: 'instructions',
@@ -149,21 +136,14 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     // 过程回执先行(2026-10-31 用户裁定「发送后正文显示压缩中说明」):压缩成功才落完成回执,
     // 中途失败/中断无完成行=链面自动回滚语义(runCompaction apply 前零副作用)
     notice('Compacting context'); // 运行态由波纹承载,不用 … 标识(2026-10-31 裁定)
-    const ctx = s.runtime.harness.context;
-    const chainItems = chainToHistoryItems(ctx.chainView());
-    const items = ctx.assemble(chainItems);
-    const before = ctx.window.estimate(items).used;
     const focus = line.trim().split(/\s+/).slice(1).join(' ').trim();
-    const r = await runCompaction(ctx, items, {
-      summaryTokenBudget: 2000,
-      rereadTokenBudget: 2000,
-      chainFoldedCount: chainItems.length,
+    // 操作序单点 compactSessionChain(D82 批B 与 TUI 收编);signal 透传=apply 前检查,中断即零副作用回滚
+    const r = await compactSessionChain(s.runtime.harness.context, {
       summaryModel: s.runtime.harness.model,
       ...(focus.length > 0 ? { focus } : {}),
-      ...(signal !== undefined ? { signal } : {}), // 中断信号:apply 前检查,中断即零副作用回滚
+      ...(signal !== undefined ? { signal } : {}),
     });
-    const after = ctx.window.estimate(ctx.assemble()).used;
-    notice(`Compressed: ${r.chunks.length} summary chunks re-injected (ctx ${before} → ${after} tokens)`);
+    notice(`Compressed: ${r.chunks.length} summary chunks re-injected (ctx ${r.before} → ${r.after} tokens)`);
     return 'ok';
   }
 
@@ -220,10 +200,16 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
   }
 
   if (cmd === '/memory-gc') {
-    // 显式整理（TUI /memory-gc 同源 consolidateMemory force;阈值外强制）;空清单早退零模型调用
+    // 显式整理（TUI /memory-gc 同源 consolidateMemory force;阈值外强制）;空清单早退零模型调用。
+    // 桩模型守卫（D82 批C 与 TUI 同款——consolidate 内部门禁对 Stub/Scripted 静默跳过,无此守卫
+    // 即静默空转还报成功=误导回执）
     const records = new MemoryStore(s.root).list();
     if (records.length === 0) {
       notice(t('No memories yet — nothing to consolidate', '暂无记忆——没有可整理的内容'));
+      return 'ok';
+    }
+    if (!isModelSummarizer(s.runtime.harness.model)) {
+      notice(t('Consolidation requires a real model (current channel is stub/scripted)', '整理需要真实模型（当前通道为 stub/scripted）'));
       return 'ok';
     }
     await consolidateMemory({ model: s.runtime.harness.model, root: s.root, force: true });

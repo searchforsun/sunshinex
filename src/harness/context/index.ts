@@ -14,8 +14,12 @@ import { ContextLoader, extractCompactInstructions } from './loader';
 import { ContextWindow, ContextChunk } from './window';
 import { DriftDetector } from './drift-detector';
 import { ChainLedger } from './chain-ledger';
-import { CompactionCoordinator } from './compaction';
-import type { ApplyCompactionOpts } from './compaction';
+import { CompactionCoordinator, runCompaction } from './compaction';
+import type { ApplyCompactionOpts, RunCompactionResult } from './compaction';
+import { contextBreakdown } from './breakdown';
+import type { ContextBreakdown } from './breakdown';
+import { resolveRunWindow } from '../../config/termination-config';
+import type { ModelAdapter } from '../../model/adapter';
 
 export { contextBreakdown } from './breakdown';
 export type { BreakdownPart, BreakdownPartId, ChainActionStat, ContextBreakdown } from './breakdown';
@@ -398,6 +402,48 @@ function memoryIndexText(root: string, dataDir?: string): string {
 }
 
 /** 链行 → history 条目的唯一拼装格式（reactor toHistory 与 TUI /compact 补链共用，防两处漂移） */
+/** 会话 /compact 操作序单点（D82 批B:TUI/daemon 两面逐字同形收编——补链参与→压缩→折链→前后水位;
+ *  预算 2000/2000 与折链计数一处承载）。两面壳各自保留:TUI 更新 metrics+pushMsg,daemon notice
+ *  过程行+signal 透传经参注入 */
+export async function compactSessionChain(
+  ctx: ContextManager,
+  opts: { summaryModel: ModelAdapter; focus?: string; signal?: AbortSignal },
+): Promise<RunCompactionResult & { before: number; after: number }> {
+  const chainItems = chainToHistoryItems(ctx.chainView());
+  const items = ctx.assemble(chainItems);
+  const before = ctx.window.estimate(items).used;
+  const r = await runCompaction(ctx, items, {
+    summaryTokenBudget: 2000,
+    rereadTokenBudget: 2000,
+    chainFoldedCount: chainItems.length,
+    summaryModel: opts.summaryModel,
+    ...(opts.focus !== undefined && opts.focus !== '' ? { focus: opts.focus } : {}),
+    ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
+  });
+  const after = ctx.window.estimate(ctx.assemble()).used;
+  return { ...r, before, after };
+}
+
+/** 会话 /context 装配单点（D82 批B:双面 11 字段内联装配收编——分段/压缩块/链/窗口分母与
+ *  buildMessages 消息面同构）。呈现双形态留各自面（TUI 宽度对齐表双语/daemon 紧凑行——后者被
+ *  GUI i18n-notice 逐行镜像逐字消费,格式动即碎镜像,D41「布局语义真不同」判例） */
+export function sessionContextBreakdown(harness: { context: ContextManager; stableSegment(): string; model: ModelAdapter }): ContextBreakdown {
+  const ctx = harness.context;
+  const parts = ctx.snapshotPartsView();
+  return contextBreakdown({
+    stableSegment: harness.stableSegment(),
+    instructions: parts.instructions,
+    skills: parts.skills,
+    agents: parts.agents,
+    teams: parts.teams,
+    memory: parts.memory,
+    compacted: ctx.compactedView(),
+    chain: ctx.chainView(),
+    window: resolveRunWindow(harness.model),
+    chainFrom: ctx.chainFromView(),
+  });
+}
+
 export function chainToHistoryItems(steps: HistoryStep[]): ContextItem[] {
   return steps.map((s) => ({ kind: 'history' as const, content: `${s.step}: ${s.action ?? ''} -> ${s.observation}` }));
 }
