@@ -363,10 +363,12 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
   session.steerSeed(reduceSteerRows(replayEvents));
   // 影子投影装载(G14.2xx 断线重连):board/delegation 事件行回种——重启后快照/补发不再空板空委派
   session.seedShadow(replayEvents);
-  // 会话选择面回放(G14.2xx 公共持久化归位):model/effort/mode 运行中切换即落 meta 旁车,
-  // attach 按档归位——重启/重开不再回落装配缺省(CLAUDE.md §13 持久化分层口径)。
+  // 会话选择面回放(G14.2xx 公共持久化归位):model/effort/tier/mode 运行中切换即落 meta 旁车,
+  // attach 按档归位——重启/重开不再回落装配缺省(CLAUDE.md §13 持久化分层口径;tier 为 D82 批A
+  // 持久缺口补齐——此前 tier 仅内存,重启回落缺省而兄弟选择面经 meta 持久)。
   // 复用 attach 头部一次性整读的 meta(2026-11-16 技术债补审 I1:原此处二次读盘,与「零二次读盘」注释失符)
   if (meta.effort !== undefined) session.setEffort(meta.effort);
+  if (meta.tier !== undefined) session.setTier(meta.tier);
   if (meta.model !== undefined) session.setModel(meta.model);
   if (meta.mode !== undefined) {
     // 权限档回放只认现值三档(2026-10-24 用户裁定「不要有兼容逻辑,旧会话记录可以删」:旧值

@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { t } from '../i18n';
 import { resolveDataDir } from '../config/data-dir';
-import { listSessions, markSessionArchived, parseJournalFile, reduceJournal, listAnchors, branchFrom, sessionsDir, writeSessionMeta, type SessionMeta } from '../session/journal';
+import { listSessions, markSessionArchived, parseJournalFile, reduceJournal, listAnchors, branchFrom, forkIncludeCut, rewindCutOfTurn, sessionsDir, writeSessionMeta, type SessionMeta } from '../session/journal';
 import { createKernelRuntime } from '../session/runtime';
 import { ensureEnvWorkdirFact } from '../harness/context';
 import { crashWindowEntries, entriesToChainSteps } from '../session/seglog';
@@ -287,7 +287,7 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
   }
   let codeAction = false;
   if (kind === 'rewind') {
-    const hasFiles = collectRestorePlan(srcFile, anchor.line).length > 0;
+    const hasFiles = collectRestorePlan(srcFile, anchor.line).length > 0; // 提示面粗界(真边界=cut+1,申请面下方统一)
     const opts = hasFiles ? ['code and conversation', 'conversation only', 'code only'] : ['conversation only'];
     const b = await ctrl.askUser({
       question: t('What to restore?', '恢复哪些内容？'),
@@ -309,9 +309,26 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
       return;
     }
   }
+  // 切点单点（D82 批A 与 daemon 对齐，原裸 anchor.line-1 为两处漂移载体）：rewind=rewindCutOfTurn
+  // （retractDanglingUser 回撤紧贴切点的悬挂 user 段行——GUI seg 档 user 行先于其 task 链行,裸切
+  // 留悬挂 user 行）;fork=forkIncludeCut（2026-11-04 用户裁定「点哪轮 fork 其上全部」=含点击轮整轮,
+  // 旧切点在点击轮锚点前=点击轮内容不进子档+下轮 user 段行悬挂）。rewind 血缘随 daemon 同款
+  // inheritLineage（GUI 回退=同一会话延续,列表不出「↳ rewind from」）
+  const turn = anchors.indexOf(anchor) + 1;
+  let cutLine: number;
+  if (kind === 'rewind') {
+    const cut = rewindCutOfTurn(parsed, turn);
+    if (cut === undefined) {
+      ctrl.pushMsg('system', t('No such turn', '没有这一轮'), { level: 'warn' });
+      return;
+    }
+    cutLine = cut.cut;
+  } else {
+    cutLine = forkIncludeCut(parsed, anchors, turn);
+  }
   let newId: string;
   try {
-    newId = branchFrom(dataDir, srcId, anchor.line - 1, kind); // 锚点行不进新档（规格 §5.2）
+    newId = branchFrom(dataDir, srcId, cutLine, kind, kind === 'rewind' ? { inheritLineage: true } : undefined); // 切点后行不进新档（规格 §5.2）
   } catch (err) {
     ctrl.pushMsg('system', t('Branch failed: ' + String((err as Error).message), '分档失败：' + String((err as Error).message)), { level: 'warn' });
     return;
@@ -320,7 +337,7 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
   ctrl.journal?.attach(newId);
   restoreFromSession(ctrl, { id: newId, file: path.join(sessionsDir(dataDir), newId + '.jsonl'), updatedAt: Date.now() });
   if (kind === 'rewind' && codeAction) {
-    const plan = collectRestorePlan(srcFile, anchor.line); // 以分支前源档收集（规格 §6.2）
+    const plan = collectRestorePlan(srcFile, cutLine + 1); // 以分支前源档收集（规格 §6.2;切点之后=被丢弃段,daemon 同式）
     const r = applyRestorePlan(ctrl.root, plan, path.join(dataDir, 'sessions', '_blobs'));
     const parts = [
       r.restored.length > 0 ? `${r.restored.length} restored` : '',
@@ -329,7 +346,7 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
     ].filter(Boolean).join(', ');
     ctrl.pushMsg('system', t('Code restored to turn start (' + parts + ')', '代码已回退到该轮起点（' + parts + '）'), r.skipped.length > 0 ? { level: 'warn' } : undefined);
   }
-  const anchorIdx = anchors.indexOf(anchor) + 1;
+  const anchorIdx = turn;
   if (kind === 'rewind') {
     ctrl.pushMsg('system', t(`Rewound to turn ${anchorIdx} — previous timeline kept, /resume to return`, `已回退到第 ${anchorIdx} 轮——原时间线保留，/resume 可回`));
   } else {

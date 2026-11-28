@@ -139,6 +139,10 @@ export interface SessionSidecarMeta {
   model?: string;
   /** 末次思考强度 */
   effort?: string;
+  /** 末次算力档（D82 批A 持久缺口补齐：daemon setTier 此前仅内存,重启回落缺省而 model/effort
+   *  经 meta 持久——三选择面持久化机制归一）
+   */
+  tier?: string;
   /** 权限模式(G14.2xx 运行中切换即刻落,attach 回放——重启不再回落缺省;值域 dontAsk/manual/plan) */
   mode?: string;
   /** 辅助会话标记(G14.29 /btw /side 旁路档)——listSessions 全列表滤除,不进 RECENTS 与 /resume */
@@ -185,13 +189,13 @@ export interface SessionSidecarMeta {
 
 const SIDECAR_KEYS: ReadonlyArray<keyof SessionSidecarMeta> = [
   'title', 'updatedAt', 'runs', 'steps', 'tokens', 'seconds', 'root',
-  'cacheTokens', 'promptTokens', 'childTokens', 'ctxUsed', 'ctxWindow', 'model', 'effort', 'mode', 'side',
+  'cacheTokens', 'promptTokens', 'childTokens', 'ctxUsed', 'ctxWindow', 'model', 'effort', 'tier', 'mode', 'side',
   'archived', 'archivedAt', 'sideCount', 'sideOf', 'sideSeq', 'rewoundTo', 'kind', 'charterRev', 'charterText',
   'scheduled', 'channel', 'chatId', 'chatTitle', 'groupId',
 ];
 /** 字符串值键（其余键一律 number 值，类型不合法即弃该键防脏数据回流）。root（2026-11-11 根修）：
  *  写侧早已落盘、读侧漏列=按数字键校验被丢——列表行/attach 归位恒读不到真根(树会话重启回主分支/hover 主根真根因) */
-const SIDECAR_STR_KEYS: ReadonlySet<string> = new Set(['title', 'model', 'effort', 'mode', 'sideOf', 'rewoundTo', 'root', 'kind', 'charterText', 'channel', 'chatId', 'chatTitle', 'groupId']);
+const SIDECAR_STR_KEYS: ReadonlySet<string> = new Set(['title', 'model', 'effort', 'tier', 'mode', 'sideOf', 'rewoundTo', 'root', 'kind', 'charterText', 'channel', 'chatId', 'chatTitle', 'groupId']);
 /** 布尔值键（G14.29 side 辅助会话标记 / archived 归档标记 / scheduled 定时任务执行会话标记） */
 const SIDECAR_BOOL_KEYS: ReadonlySet<string> = new Set(['side', 'archived', 'scheduled']);
 

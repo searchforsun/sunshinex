@@ -91,8 +91,10 @@ test('/rewind：回退到任务二 → 对话面=仅任务一，任务二文本�
     const metas = listSessions(dataDir);
     assert.equal(metas.length, 2);
     const branched = metas.find((m) => m.id !== srcId)!;
-    assert.equal(branched.forkedFrom?.sourceSessionId, srcId);
-    assert.equal(branched.forkedFrom?.kind, 'rewind');
+    // D82 批A 语义对齐（daemon GUI 回退同款）：rewind 新档=同一会话延续（branchFrom
+    // inheritLineage）——不记 rewind 血缘，/resume 列表不出「↳ rewind from」（旧钉在此断言
+    // lineage 存在，随批翻转）
+    assert.equal(branched.forkedFrom, undefined);
   } finally {
     restore();
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -199,8 +201,10 @@ test('/resume Fork from…：从非活动历史会话分叉（入口 B，规格 
     assert.equal(ctrl.journal?.currentId, fork.id, '活动会话切到分叉新档');
     // 对话面=源会话锚点前重放（任务一轮在、任务二轮不在链上）；锚点输入回填
     const texts = s.messages.filter((m) => m.role === 'user').map((m) => m.text);
-    assert.ok(texts.includes('任务一'), '分叉档重放源会话锚点前缀');
-    assert.ok(!texts.includes('任务二'), '锚点轮输入不进链');
+    assert.ok(texts.includes('任务一'), '分叉档重放源会话前缀');
+    // D82 批A 语义对齐（2026-11-04 裁定「点哪轮 fork 其上全部」=forkIncludeCut,daemon 先行）：
+    // fork 含点击轮整轮——任务二=被点击轮,其输入进子档（旧钉「锚点轮输入不进链」=裁定前裸切点形态,随批翻转）
+    assert.ok(texts.includes('任务二'), 'fork 含点击轮整轮（任务二=被点击轮）');
     assert.equal(ctrl.takeBackfill(), '任务二');
   } finally {
     restore();
@@ -271,12 +275,11 @@ test('/rewind 含 write 多轮：snapshots 事件跨轮合并回退（事件级�
     assert.equal(ctrl.takeBackfill(), '任务一：写 v1');
     // 断言 3：回执含 restored=1
     assert.ok(ctrl.getState().messages.some((m) => m.text.includes('1 restored')), '回执含 restored=1');
-    // 断言 4：/resume 列表血缘标注不受影响（分档新档带 ↳ rewind 血缘）
+    // 断言 4：/resume 列表无 rewind 血缘（D82 批A 语义对齐：rewind 新档 inheritLineage=同一
+    // 会话延续——旧钉「带 ↳ rewind 血缘」随批翻转，fork 分叉的 ↳ 标注不受影响另钉在 /fork 用例）
     const metas = listSessions(dataDir);
     const branched = metas.find((m) => m.id !== srcId)!;
-    assert.equal(branched.forkedFrom?.sourceSessionId, srcId);
-    assert.equal(branched.forkedFrom?.kind, 'rewind');
-    assert.ok(branched.firstUser?.startsWith('↳'), '血缘标注应拼入列表摘要');
+    assert.equal(branched.forkedFrom, undefined);
   } finally {
     restore();
     fs.rmSync(tmp, { recursive: true, force: true });

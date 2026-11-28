@@ -1919,11 +1919,13 @@ ${this.sessionCharter ?? ''}` }
     const v = parseTier(tier);
     if (v === undefined) return false;
     this.tier = v;
+    this.persistSelection({ tier: v }); // G14.2xx 选择即刻落 meta（与 model/effort 同口径——D82 批A 前 tier 无持久锚,重启回落缺省）
     return true;
   }
 
   clearTier(): void {
     this.tier = undefined;
+    this.persistSelection({ tier: undefined });
   }
 
   setEffort(effort: string): boolean {
@@ -2001,10 +2003,24 @@ ${this.sessionCharter ?? ''}` }
 
   /** G14.2xx 会话选择面持久化单点(model/effort/mode):即改即写 meta 旁车——公共持久化口径
    *  (CLAUDE.md §13),重启/重开 attach 时回放,不再回落装配缺省;journal 未附(无 id)跳过 */
-  private persistSelection(patch: { model?: string; effort?: string; mode?: SessionMode }): void {
+  private persistSelection(patch: { model?: string; effort?: string; tier?: string; mode?: SessionMode }): void {
     const journalId = this.journal?.currentId;
     if (journalId === undefined) return;
-    writeSessionMeta(this.dataDir, journalId, patch);
+    // 摘键根修（D82 批A）：writeSessionMeta 无删键路径（undefined=跳过），clear effort/tier 的
+    // 清除落不了盘——重启被 meta 旧值复活（attach 回放恒在座）。有 undefined 项即走 markSessionArchived
+    // 同款自管合并体（读改删写）；纯设置项仍走 writeSessionMeta 单点
+    const cleared = Object.entries(patch).filter(([, v]) => v === undefined).map(([k]) => k);
+    if (cleared.length === 0) {
+      writeSessionMeta(this.dataDir, journalId, patch);
+      return;
+    }
+    const merged = { ...readSessionMeta(this.dataDir, journalId) } as Record<string, unknown>;
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) delete merged[k];
+      else merged[k] = v;
+    }
+    fs.mkdirSync(sessionsDir(this.dataDir), { recursive: true });
+    fs.writeFileSync(path.join(sessionsDir(this.dataDir), journalId + '.meta.json'), JSON.stringify(merged), 'utf8');
   }
 
   /** G14.83 队列重排:from → to(拖拽排序);置首=插入发送(下一轮立即注入)——P5 走内核态 */

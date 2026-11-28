@@ -28,7 +28,7 @@ import { resolveRunWindow } from '../config/termination-config';
 import { sunshineInitGoal } from '../harness/sunshine-init';
 import * as fs from 'fs';
 import * as path from 'path';
-import { SessionJournal, newSessionId, markSessionArchived, purgeSession, readSessionMeta, writeSessionMeta } from '../session/journal';
+import { SessionJournal, newSessionId, markSessionArchived, purgeSession, purgeSideJournals, readSessionMeta, writeSessionMeta } from '../session/journal';
 import { SessionKernel, type KernelEvent, type SteerItem } from '../session/kernel';
 import { isQuietNotice, type KernelEntry, type WakeRef } from '../session/entry';
 import { WakeController, WAKE_GOAL, toWakeRefs } from '../session/wake';
@@ -1256,6 +1256,7 @@ export class SessionController {
         return;
       }
       purgeSession(dataDir, jid);
+      purgeSideJournals(dataDir, jid); // 清全家（2026-10-31 终审裁定）:side 辅助档随父档（daemon 命令通道同款,原 TUI 漏=孤儿 side 档残留列表滤除面之外不可达）
       this.softResetToNewSession();
       this.pushMsg('system', t('Session deleted; started a new session', '已删除，已开新会话'));
       return;

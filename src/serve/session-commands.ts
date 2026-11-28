@@ -292,7 +292,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
 
   if (cmd === '/skills-rm') {
     // 学习技能删除(2026-10-31,GUI 学习技能页签删除钮同源 removeLearnedSkill):/skills-rm <id>
-    // 只作用于学习根(learnedSkillsDir(root)),project/user 用户资产不可达;TUI /skills-rm 同径
+    // 只作用于学习根(learnedSkillsDir(root)),project/user 用户资产不可达;共享方=GUI 学习技能页签删除(POST /settings/skills/rm,config-handlers 同源 removeLearnedSkill)——TUI 无此命令(清单面 COMMAND_SUPPORT 独有)
     const id = line.trim().split(/\s+/).slice(1).join(' ').trim();
     if (id.length === 0) {
       notice('Usage: /skills-rm <id> — remove a learned skill from this workspace');

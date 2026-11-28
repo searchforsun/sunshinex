@@ -245,6 +245,52 @@ test('attach 回放选择面:运行中 setMode/setEffort 落 meta,新 daemon 重
   }
 });
 
+test('attach 回放选择面二批:tier 落 meta 重启归位(D82 批A 持久缺口)+clearEffort 摘键清除落盘(此前 clear 重启复活旧值)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-gs3-'));
+  const prevProjects = process.env.SUNSHINEX_PROJECTS_DIR;
+  process.env.SUNSHINEX_PROJECTS_DIR = path.join(tmp, 'projects');
+  delete process.env.SUNSHINEX_DATA_DIR;
+  try {
+    const root = path.join(tmp, 'root');
+    fs.mkdirSync(root, { recursive: true });
+    // —— daemon A:建会话跑一轮,tier=large + effort=high → 清 effort(摘键钉:清除须落盘) ——
+    const daemonA = new GuiDaemon({ model: new ScriptedAdapter(['{"done":true,"reply":"r1"}']) });
+    let handle = await daemonA.start({ port: 0, token: 'test-token' });
+    let base = `http://127.0.0.1:${handle.port}`;
+    let resp = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root }) });
+    const { sessionId } = (await resp.json()) as { sessionId: string };
+    resp = await fetch(`${base}/session/${sessionId}/submit`, { method: 'POST', headers: AUTH, body: JSON.stringify({ goal: 'run' }) });
+    assert.equal(resp.status, 202);
+    await waitFor(() => daemonA.get(sessionId)!.status() === 'idle', 20_000);
+    resp = await fetch(`${base}/session/${sessionId}/tier`, { method: 'POST', headers: AUTH, body: JSON.stringify({ tier: 'large' }) });
+    assert.equal(resp.status, 200);
+    resp = await fetch(`${base}/session/${sessionId}/effort`, { method: 'POST', headers: AUTH, body: JSON.stringify({ effort: 'high' }) });
+    assert.equal(resp.status, 200);
+    resp = await fetch(`${base}/session/${sessionId}/effort`, { method: 'POST', headers: AUTH, body: JSON.stringify({ effort: 'default' }) });
+    assert.equal(resp.status, 200, 'clear effort 受理');
+    const journalId = daemonA.get(sessionId)!.attachedJournalId!;
+    await handle.close();
+
+    // —— daemon B:attach 归位——tier=large(持久缺口补齐) + effort 缺省(clear 摘键落盘,非旧值复活) ——
+    const daemonB = new GuiDaemon({ model: new ScriptedAdapter(['{"done":true,"reply":"r2"}']) });
+    handle = await daemonB.start({ port: 0, token: 'test-token' });
+    base = `http://127.0.0.1:${handle.port}`;
+    resp = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root }) });
+    const { sessionId: sid2 } = (await resp.json()) as { sessionId: string };
+    resp = await fetch(`${base}/session/${sid2}/attach`, { method: 'POST', headers: AUTH, body: JSON.stringify({ journalId }) });
+    assert.equal(resp.status, 200, 'attach 应 200');
+    resp = await fetch(`${base}/session/${sid2}/snapshot`, { headers: { authorization: 'Bearer test-token' } });
+    const snap = (await resp.json()) as { tier?: string; effort?: string };
+    assert.equal(snap.tier, 'large', 'tier 回放(D82 批A 前无持久锚,重启回落缺省=红)');
+    assert.equal(snap.effort, undefined, 'clear effort 摘键落盘——旧值复活即红(writeSessionMeta 无删键路径病根)');
+    await handle.close();
+  } finally {
+    if (prevProjects === undefined) delete process.env.SUNSHINEX_PROJECTS_DIR;
+    else process.env.SUNSHINEX_PROJECTS_DIR = prevProjects;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('gui-state 随域(终审 Minor):sunx 会话面私有态落域内 <sunx/<jid>/gui/sessions/<jid>.json(域删除连带清);projects 区零杂散;standard 锚不变', async () => {
   // sunx 域容器随 HOME——自钉 HOME 隔离(真实家目录域不可触;withDaemon 不钉 HOME)
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-gs-sunx-'));
