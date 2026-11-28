@@ -4,9 +4,10 @@ import { t } from '../i18n';
 import { formatContextBreakdown } from './format';
 import { RunOutcome, KernelRuntime, createKernelRuntime } from '../session/runtime';
 import type { ModelSwitcher } from '../model/catalog';
-import { renderMd } from './md-ansi';
-import { MdStream, appendLiveText, closeLiveBlock, sealLiveReply } from './md-stream';
-import { onChildEvent, archiveChild, stopChild as stopChildPanel } from './child-panel';
+import { MdStream } from './md-stream';
+import { stopChild as stopChildPanel } from './child-panel';
+import { applyKernelEventOn, flushPendingCallsOn, syncMetricsFromKernelOn } from './chat-projection';
+import { routeSessionEvent } from './event-route';
 import {
   suspendAskerFor,
   resolveApproval as resolveApprovalOn,
@@ -21,7 +22,7 @@ import {
 import { confirmPlanOn, planAwaitDecisionOn } from './commands-plan';
 import { PLAN_MODE_NOTE } from '../harness/plan-flow';
 import { skillMenuEntriesOn } from './commands-skills';
-import { setToolDisplayMeta, toolCallLine } from './tool-verbs';
+import { setToolDisplayMeta } from './tool-verbs';
 import { describeIncomplete } from './stop-reason';
 import { ContextManager, compactSessionChain, sessionContextBreakdown } from '../harness/context';
 import { resolveRunWindow } from '../config/termination-config';
@@ -29,15 +30,14 @@ import { sunshineInitGoal } from '../harness/sunshine-init';
 import * as fs from 'fs';
 import * as path from 'path';
 import { SessionJournal, newSessionId, markSessionArchived, purgeSession, purgeSideJournals, readSessionMeta, writeSessionMeta } from '../session/journal';
-import { SessionKernel, type KernelEvent, type SteerItem } from '../session/kernel';
-import { isQuietNotice, type KernelEntry, type WakeRef } from '../session/entry';
+import { SessionKernel, type SteerItem } from '../session/kernel';
+import { type KernelEntry, type WakeRef } from '../session/entry';
 import { WakeController, WAKE_GOAL, toWakeRefs } from '../session/wake';
 import type { WakeTaskInput } from '../session/wake';
 import { boardTaskTitleOf, buildWakeNotice } from '../session/wake-host';
-import { kernelEventRows } from '../session/seglog';
 import { resolveDataDir } from '../config/data-dir';
 import { resolveMemoryConfig, setMemorySessionOverride } from '../config/memory-config';
-import { LiveTaskState, applyTaskState, initialTaskState } from './task-state';
+import { LiveTaskState, initialTaskState } from './task-state';
 import { recordSkillUsage } from '../catalog/skill-usage';
 import { configureWindowsTerminal, wtSettingsCandidates } from './terminal-setup';
 import { memoryList, memoryAdd, memoryRm, memoryGc, kbIndex } from './commands-memory';
@@ -48,13 +48,12 @@ import { teamsPanel, pushUnknownRefHint } from './commands-teams';
 import { pluginsPanel } from './commands-plugins';
 import { providersPanel } from './commands-providers';
 import { resumeFlow, btwFlow, branchFlow, unarchiveFlow, resumeLatest as resumeLatestFrom } from './commands-session';
-import { applyDelegation } from '../delegation/projection';
-import { applyBoardEvent, emptyBoard } from '../taskboard/model';
-import { boardEventFrom } from '../taskboard/translate';
+import { emptyBoard } from '../taskboard/model';
 
 // D17 拆分件（docs/superpowers/TECH-DEBT-SURVEY.md H1 五步边界）：纯模型层迁 chat-model.ts、流式 md 通道迁 md-stream.ts、
 // 命令族迁 commands-*.ts、子智能体面板迁 child-panel.ts、挂起协调迁 approval.ts；session.ts 转发导出
-// 保持既有导入面（组件与既有测试零改动是硬约束）
+// 保持既有导入面（组件与既有测试零改动是硬约束）。D116 拆分件：内核事件→视图投影族迁 chat-projection.ts、
+// 原始事件分流迁 event-route.ts（登记态字段仍在控制器，函数面经 ctrl 协调——approval.ts 同构）
 export {
   pairChildResults,
   formatTaskStatsLine,
@@ -73,7 +72,7 @@ export type {
   TuiState,
   SessionOpts,
 } from './chat-model';
-import { formatTaskStatsLine, slashHelp, spawnBaseLabel, shouldPumpOnIdleBeat } from './chat-model';
+import { formatTaskStatsLine, slashHelp, shouldPumpOnIdleBeat } from './chat-model';
 import type { ChatItem, ChatRole, LiveBlock, TodoItem, TuiState } from './chat-model';
 import type { SessionOpts } from './chat-model';
 
@@ -119,180 +118,40 @@ export class SessionController {
   /** 会话内核转录(P3,session-kernel spec §3.2):转录持久化面单点——事件经段级投影落 seg 行,
    *  msg/msg-update 行退役(渲染归档与转录归档分离:命令回显/卡即 ephemeral,对话面随档)。
    *  换新走 kernelSeedForRestore(/new 清空/resume 装载)。P8 起 onKernelEvent 双消费:
-   *  持久化落档 + 视图归档(段闭合事件驱动静态区转录条,applyKernelEvent 单点) */
-  private kernel: SessionKernel = new SessionKernel({ onKernelEvent: (ev) => this.applyKernelEvent(ev) });
-
-  /** 内核事件单分发面(P8):持久化落档(P3 既有)+ 视图归档(段级事件驱动)。同步序保证:onEvent
-   *  内 pump 先于原始事件分支运行——视图归档先到,原始分支只做通道/动态区/指标事务,静态区
-   *  转录条不再从原始事件自建(数据同源,唯一差异只剩渲染形态) */
-  private applyKernelEvent(ev: KernelEvent): void {
-    this.persistKernelEvent(ev);
-    this.archiveKernelEventToView(ev);
-  }
-
-  /** 统计同步单点(P9):内核 SessionStats → 视图 StatusMetrics。sessionTotalTokens 保持今日合并
-   *  口径(主链+子智能体——内核 main/child 分离,状态栏合并项在本点合成);任务统计行的 main/child
-   *  分离差值在 taskStats 面另算(main 基线 = 合并值 - child)。runs 归账本(refreshMetrics),不经此 */
-  private syncMetricsFromKernel(s: import('../session/entry').SessionStats): void {
-    this.state = {
-      ...this.state,
-      metrics: {
-        ...this.state.metrics,
-        turnStartedAt: s.turnStartedAt,
-        turnTokens: s.turnTokens,
-        turnCacheTokens: s.turnCacheTokens,
-        turnPromptTokens: s.turnPromptTokens,
-        turnChildTokens: s.turnChildTokens,
-        sessionTotalTokens: s.sessionTotalTokens + s.sessionChildTokens,
-        sessionChildTokens: s.sessionChildTokens,
-        sessionCacheTokens: s.sessionCacheTokens,
-        sessionPromptTokens: s.sessionPromptTokens,
-        sessionTurns: s.sessionTurns,
-        sessionSteps: s.sessionSteps,
-        ctxUsed: s.ctxUsed,
-      },
-    };
-  }
+   *  持久化落档 + 视图归档(段闭合事件驱动静态区转录条,chat-projection applyKernelEventOn 单点) */
+  private kernel: SessionKernel = new SessionKernel({ onKernelEvent: (ev) => applyKernelEventOn(this, ev) });
 
   /** error 旁路的思考折叠登记位(G14.51 配套):内核遇 error 故意不封开启段(done 必发,收口让位),
-   *  渲染面按旧行为就地折叠(foldOpenThinking)并登记条目 seq——随后 done 的 seg-close(thinking)
-   *  凭登记跳过,双档案消除 */
-  private foldedThinkingSeq = -1;
-
-  /** 视图归档面(P8):静态区转录条由内核段级事件驱动,原始事件不再自建——与恢复面
-   *  (entriesToChatItems)同源,字段全出自内核条目(payload 完整随档,渲染端零推导)。
-   *  分臂:seg-close(thinking)=折叠行+live 解散;seg-open(tool)=通道冲刷(工具行出现前清尾块)
-   *  +挂起行/委派提示词捕获;seg-update(tool)=成对定格;seg-open(notice/error)=说明/错误行。
-   *  seg-close(assistant) **不做通道冲刷**:中途边界(done 前的 notice 沉淀行等)若在此清通道,
-   *  done 终稿对账的 pushedSource 基线即被清空→全文二次入档(真机实测);通道基准留给 done,
-   *  工具边界冲刷在 seg-open(tool) 臂(先冲刷后挂起,尾块先于工具行落静态区) */
-  private archiveKernelEventToView(ev: KernelEvent): void {
-    if (ev.t === 'stats') {
-      // P9 统计同步臂:计数器唯一权威在内核(statusbar 只渲染)
-      this.syncMetricsFromKernel(ev.stats);
-      this.notifyThrottled();
-      return;
-    }
-    if (ev.t === 'seg-close') {
-      const e = ev.entry;
-      if (e.kind === 'thinking') {
-        if (e.seq === this.foldedThinkingSeq) {
-          this.foldedThinkingSeq = -1; // error 旁路已就地折叠,消费登记位
-        } else {
-          this.pushMsg('thinking', `Thought for ${e.seconds ?? 0}s`, { detail: e.md });
-        }
-        closeLiveBlock(this); // live 解散(静默):折叠行已由本臂承载,原始边界分支已退役
-      }
-      return;
-    }
-    if (ev.t === 'seg-open') {
-      const e = ev.entry;
-      if (e.kind === 'tool') {
-        sealLiveReply(this); // 工具边界旁白封口:尾块先落静态区,工具行其后来(S2 起自原始面移此)
-        return this.archiveToolOpen(e);
-      }
-      if (e.kind === 'notice') {
-        // P10 显示裁定单点(isQuietNotice):机制回执行不渲染——GUI 同源过滤,双端行数一致
-        if (isQuietNotice(e.md)) return;
-        return void this.pushMsg('system', e.md); // agent-message 同形(内核归 notice 条)
-      }
-      if (e.kind === 'error') return void this.pushMsg('system', t(`Error: ${e.md}`, `错误：${e.md}`), { level: 'error' });
-      return; // run(状态栏)/assistant·thinking(流式面)/user(submit 本地回显)不入投影
-    }
-    if (ev.t === 'seg-update') {
-      this.archiveToolEntry(ev.entry); // 发射面只产 tool 回填(P3 §3.1b)
-    }
-  }
-
-  /** tool 条挂起行入列(seg-open 视图臂):CC 模式延迟入档——运行中由动态区活动行唯一承载;
-   *  spawn 提示词捕获照迁(面板态创建时挂载)。result 在场(孤儿/result 先行)走旧孤儿语义:
-   *  配空调用行定格、不压 spawnCalls(两段式 spawn 的完成通知在配对池已空时即此形态) */
-  private archiveToolOpen(e: KernelEntry): void {
-    if (e.result !== undefined) {
-      // 旧 raw 孤儿口径:call 行空文本定格(非 toolCallLine——防两段式完成通知再生 SPAWN 行),无关联栈
-      const callItem: ChatItem = { role: 'tool', text: '', ts: e.ts, seq: ++this.msgSeq, kind: 'call', pending: false, callId: e.callId };
-      const item: ChatItem = {
-        role: 'tool', text: e.result.text, ts: e.ts, seq: ++this.msgSeq,
-        kind: 'result', ok: e.result.ok, callId: e.callId,
-        ...(e.result.full !== undefined ? { detail: e.result.full } : {}),
-      };
-      this.appendMessages([callItem, item]);
-      this.archivedToolSeqs.add(e.seq);
-      return;
-    }
-    this.pendingCalls = [
-      ...this.pendingCalls.filter((p) => p.callId === undefined || p.callId !== e.callId),
-      { callId: e.callId, text: toolCallLine(e.name ?? '…', e.input, this.runtime.toolDisplay), input: e.input },
-    ];
-    if (e.name === 'spawn') {
-      const prompt = typeof e.input?.prompt === 'string' && e.input.prompt.length > 0 ? e.input.prompt : undefined;
-      if (prompt !== undefined) this.childPrompts.set(spawnBaseLabel(e.input), prompt);
-    }
-    this.notify();
-  }
-
-  /** tool 条成对定格(seg-update 视图臂/含 result 的 seg-open):调用行+结果行出自内核条目;
-   *  spawn 关联栈压栈+归档照迁。result 先行条此后 call 回填再发 seg-update——凭 seq 去重只定格一次 */
-  private archiveToolEntry(e: KernelEntry): void {
-    if (e.result === undefined || this.archivedToolSeqs.has(e.seq)) return;
-    this.archivedToolSeqs.add(e.seq);
-    const pi = this.pendingCalls.findIndex((p) => (e.callId !== undefined ? p.callId === e.callId : p.callId === undefined));
-    if (pi >= 0) this.pendingCalls.splice(pi, 1);
-    const callItem: ChatItem = {
-      role: 'tool', text: toolCallLine(e.name ?? '…', e.input, this.runtime.toolDisplay), ts: e.ts, seq: ++this.msgSeq,
-      kind: 'call', pending: false, callId: e.callId,
-    };
-    const item: ChatItem = {
-      role: 'tool', text: e.result.text, ts: e.ts, seq: ++this.msgSeq,
-      kind: 'result', ok: e.result.ok,
-      callId: e.callId,
-      ...(e.result.full !== undefined ? { detail: e.result.full } : {}),
-    };
-    this.appendMessages([callItem, item]);
-    if (e.name === 'spawn') {
-      // spawn 调用关联栈:压栈定格行 seq 与委派时刻(浏览列表委派时间序数据源),成对语义下紧随其后弹出归档
-      this.spawnCalls.push({ seq: callItem.seq, base: spawnBaseLabel(e.input), delegatedAt: callItem.ts });
-      archiveChild(this);
-    }
-  }
-
-  /** error 旁路的思考就地折叠(旧 closeLiveBlock 行为平移):live 思考块折叠为摘要行,登记内核
-   *  openSeg seq 供闭合事件去重;非思考 live(或无 live)零事务 */
-  private foldOpenThinking(): void {
-    const live = this.state.live;
-    if (live === undefined || live.kind !== 'thinking') return;
-    const seq = this.kernel.openSeg();
-    const secs = Math.max(1, Math.round((Date.now() - live.startedAt) / 1000));
-    this.pushMsg('thinking', `Thought for ${secs}s`, { detail: live.text });
-    if (seq >= 0) this.foldedThinkingSeq = seq;
-  }
-
-  /** v3 落档单点:内核段级事件 → journal 行(kernelEventRows 共享映射,daemon 同形);惰性建档
-   *  对齐 daemon(P5 起 steer 行可先于自然语言提交到达——队列面板插入即落,无 run 也有档) */
-  private persistKernelEvent(ev: import('../session/kernel').KernelEvent): void {
-    const j = this.ensureJournal();
-    try {
-      if (j.currentId === undefined) this.persistSnapshotRow(); // 出生写（2026-10-31 spec §2）：steer 行可先于首条提交建档——同铸 header+ctx-snap（对等 serve）
-      for (const row of kernelEventRows(ev)) j.log(row);
-    } catch {
-      // 尽力落档:写失败不影响运行面
-    }
-  }
+   *  渲染面按旧行为就地折叠(chat-projection foldOpenThinkingOn)并登记条目 seq——随后 done 的 seg-close(thinking)
+   *  凭登记跳过,双档案消除。
+   *  公开 = 拆分件 chat-projection 消费（D116：foldOpenThinkingOn 登记 + seg-close(thinking) 去重） */
+  foldedThinkingSeq = -1;
 
   /** v3 档装载入核(resume/rewind 装载序,commands-session 消费):换新内核(旧档条目不串档)后 seed,
    *  seg 行 seq 原样沿用、后续 live 条目自 max+1 续接;不触发落档事件(装载零双写)。
    *  视图归档登记位随内核换新一并复位(旧内核的折叠/定格登记不跨档) */
   kernelSeedForRestore(entries: ReadonlyArray<KernelEntry>): void {
-    this.kernel = new SessionKernel({ onKernelEvent: (ev) => this.applyKernelEvent(ev) });
+    this.kernel = new SessionKernel({ onKernelEvent: (ev) => applyKernelEventOn(this, ev) });
     this.kernel.seed(entries);
     this.foldedThinkingSeq = -1;
     this.archivedToolSeqs = new Set();
     // 统计面装载同步(P9):seed 自 run meta 重建会话累计——resume 后状态栏不从零起(G14.18 口径)
-    this.syncMetricsFromKernel(this.kernel.stats());
+    syncMetricsFromKernelOn(this, this.kernel.stats());
+  }
+
+  /** 内核开启段 seq（公开 = 拆分件 chat-projection 折叠登记消费，D116；窄接缝——内核本体不公开，
+   *  泵入/seed/steer 写面仍收控制器） */
+  kernelOpenSeg(): number {
+    return this.kernel.openSeg();
+  }
+
+  /** 内核未回程工具条目（公开 = 拆分件 chat-projection 收尾补档消费，D116；同上窄接缝） */
+  kernelPendingTools(): KernelEntry[] {
+    return this.kernel.pendingTools();
   }
 
   // ---- 等待队列面(P5 内核化,spec §12):态在内核,面板/键位/中断路径经此组读写——
-  // 变更即发 steer 事件,落档(P3 既有 persistKernelEvent)随行;TUI 无广播面(单 UI 直读) ----
+  // 变更即发 steer 事件,落档(P3 既有 chat-projection persistKernelEventOn)随行;TUI 无广播面(单 UI 直读) ----
 
   /** 待投递快照(面板渲染/计数) */
   queueItems(): SteerItem[] {
@@ -357,10 +216,12 @@ export class SessionController {
   spawnCalls: { seq: number; base: string; wait?: boolean; delegatedAt: number }[] = [];
   /** 运行中挂起的调用行（CC 模式延迟入档）：tool-call 挂起不进历史区（底部活动行唯一承载运行态），
    *  tool-result 回程时调用行+结果行成对定格入档；收尾未回程者补档不蒸发。
-   *  P8:挂起行出自内核 seg-open(tool) 视图臂（archiveToolOpen），定格在 seg-update 臂（archiveToolEntry） */
-  private pendingCalls: { callId?: string; text: string; input?: unknown }[] = [];
-  /** 已定格 tool 条登记(P8 视图归档面去重):result 先行条的 call 回填也发 seg-update——凭 seq 只定格一次 */
-  private archivedToolSeqs = new Set<number>();
+   *  P8:挂起行出自内核 seg-open(tool) 视图臂（chat-projection archiveToolOpenOn），定格在 seg-update 臂（archiveToolEntryOn）。
+   *  公开 = 拆分件 chat-projection 消费（D116：挂起入列/成对定格/收尾补档三写点） */
+  pendingCalls: { callId?: string; text: string; input?: unknown }[] = [];
+  /** 已定格 tool 条登记(P8 视图归档面去重):result 先行条的 call 回填也发 seg-update——凭 seq 只定格一次。
+   *  公开 = 拆分件 chat-projection 消费（D116：同上三写点 + kernelSeedForRestore 换新复位） */
+  archivedToolSeqs = new Set<number>();
   /** 挂起的审批裁决（manual 模式 suspendAsker 挂起）；公开 = 拆分件 approval 消费（挂起/回填/中断拒绝单点） */
   pendingApproval?: { req: ApprovalRequest; resolve: (d: ApprovalDecision) => void };
   /** 空闲兜底节拍（规格 §3.5）：仅 idle 且后台队列非空时消费；unref 不阻塞进程退出 */
@@ -820,26 +681,10 @@ export class SessionController {
     void this.runtime.harness.mcpClose();
   }
 
-  /** 未回程调用补入档单点（CC 模式延迟入档的兜底）：任务收尾/中断时挂起调用降级定格——
-   *  调用行单独入档退出 pending（无结果行），产出不蒸发；正常回程路径不经此点。
-   *  P8:挂起面从内核推导（pendingTools——「在池即未回程」，种子条目天然不含）；登记 seq 防
-   *  迟到 seg-update 二次定格 */
-  private flushPendingCalls(): void {
-    const pend = this.kernel.pendingTools().filter((e) => !this.archivedToolSeqs.has(e.seq));
-    if (pend.length === 0) return;
-    const flushed: ChatItem[] = pend.map((e) => ({
-      role: 'tool', text: toolCallLine(e.name ?? '…', e.input, this.runtime.toolDisplay), ts: Date.now(), seq: ++this.msgSeq,
-      kind: 'call', pending: false, callId: e.callId,
-    }));
-    for (const e of pend) this.archivedToolSeqs.add(e.seq);
-    this.pendingCalls = [];
-    this.appendMessages(flushed);
-  }
-
   closeTask(): void { // 公开 = 拆分件 commands-plan 消费（D52）
     if (this.state.status !== 'running' && this.state.status !== 'awaiting-plan') return;
     this.flowSettle?.resolve();
-    this.flushPendingCalls();
+    flushPendingCallsOn(this);
     this.taskAbort = undefined;
     // 任务收尾统计行（规格 2026-09-26-stats-enhancement §3.2）：done 正常完成路径产出（基线差值，含子智能体合并口径）；中断经抑制位跳过；error 态不走 closeTask
     const closingStats = this.taskStats;
@@ -1476,120 +1321,10 @@ export class SessionController {
   }
 
   private onEvent(e: SessionEvent): void {
-    // 内核转录泵(P3,session-kernel spec):转录持久化+视图归档单分发(applyKernelEvent)——静态区
+    // 内核转录泵(P3,session-kernel spec):转录持久化+视图归档单分发(applyKernelEventOn)——静态区
     // 转录条出自段级事件,原始分支只做通道/动态区/指标事务;子智能体事件内核自守卫零条目
     this.kernel.pump(e);
-    // 委派/板事件分流(P1 收敛,spec §11):类型前缀判定前置——即便上游误打 subagent 标签也不误吞(终审裁定);
-    // delegation-* 进委派投影,task-* 进板投影,两者都不触达主链消息分支
-    if (e.type.startsWith('delegation-')) {
-      this.state = { ...this.state, delegations: applyDelegation(this.state.delegations, e) };
-      this.notifyThrottled();
-      return;
-    }
-    if (e.type.startsWith('task-')) {
-      const board = applyBoardEvent(this.state.board, boardEventFrom(e));
-      if (board !== this.state.board) {
-        this.state = { ...this.state, board };
-        this.notifyThrottled();
-      }
-      return;
-    }
-    // agent-message 即时呈现(P2/Ruling 3)已收编内核:seg-open(notice) 视图臂出显示行(md 同形),
-    // 原始分支退役(P8);FileInbox 落档轨不受影响(harness 侧自有写入)
-
-    // 子智能体事件分流(规格 §4.1):带 payload.subagent 标签的事件路由至面板态,不触达主链任何分支
-    // (内核对 subagent 事件零条目——面板态是子智能体唯一显示面)
-    const sub = e.payload?.subagent;
-    if (typeof sub === 'string' && sub.length > 0) {
-      onChildEvent(this, e, sub);
-      return;
-    }
-    this.state = { ...this.state, task: applyTaskState(this.state.task, e, this.runtime.toolDisplay) };
-    switch (e.type) {
-      case 'token':
-        // chat 主通道正文增量直连（token 承载纯正文，无协议骨架过滤层）：live 累积 + markdansi 行级喂入（片段即时入档）
-        this.appendLive('reply', e.text ?? '');
-        return;
-      case 'reasoning':
-        this.appendLive('thinking', e.text ?? '');
-        return;
-      case 'ctx':
-        // P9 收编:ctx 水位唯一权威在内核统计面(stats 事件同步臂)——原始分支退役
-        return;
-      case 'usage': {
-        if (typeof e.payload?.turnTotal !== 'number') return; // 无数值载荷不更新
-        // 轮首 miss 提示（观测小件）：本轮首个 usage 事件且 cache=0 且 prompt≥50k → 提示一次（只提示不归因展开）
-        // P9:计数累计已收编内核统计面,本分支只剩显示面裁定
-        if (!this.turnMissHinted) {
-          this.turnMissHinted = true;
-          const firstCache = typeof e.payload?.cacheHitTotal === 'number' ? e.payload.cacheHitTotal : 0;
-          const firstPrompt = typeof e.payload?.promptTotal === 'number' ? e.payload.promptTotal : 0;
-          if (firstCache === 0 && firstPrompt >= 50_000) {
-            this.pushMsg('system', t('Round-first prompt cache miss (0 cached): the endpoint cache may have expired (TTL); correctness is not affected', '轮首缓存未命中（cached=0）：端点缓存可能已过期（TTL），不影响正确性'), { level: 'warn' });
-          }
-        }
-        return;
-      }
-      case 'tool-call':
-      case 'tool-result':
-        // P8 收编:挂起行/委派提示词/成对定格/spawn 关联栈全归内核 seg-open·seg-update 视图臂
-        // (archiveToolOpen/archiveToolEntry);边界旁白封口在 seg-close(assistant) 臂(sealLiveReply)。
-        // 落此仅当事件不经 pump(测试直呼面不存在)——防御性空分支
-        return;
-      case 'step':
-        // P9 收编:步数计账唯一权威在内核统计面(stats 事件同步臂)——原始分支退役。
-        // phase 叙述通道已退役（2026-09-30 用户裁决）：叙述只走 token→正文一条通道
-        return;
-      case 'done': {
-        const draft = this.state.live?.kind === 'reply' ? this.state.live.text : '';
-        const source = this.md.pushedSource; // 已推源在冲刷前取样（seal 随通道归零）
-        this.closeLive();
-        this.flushPendingCalls();
-        if (this.md.planReplyNoArchive) {
-          // 规划轮终稿不重复入档：计划正文仅以确认卡形态上屏一次
-          this.md.clear();
-          this.refreshMetrics();
-          return;
-        }
-        if (e.payload?.stopReason === 'model-error') {
-          // D6：模型失败已由 error 通道上屏，done 收尾帧携带的同一错误文案不再以 assistant 终答身份重复入档
-          this.md.clear();
-          this.refreshMetrics();
-          return;
-        }
-        const finalText = e.text && e.text.length > 0 ? e.text : source.length > 0 ? source : draft;
-        // 冲刷收口：行尾残段成行喂入 + 缓冲块整体渲染入档（未闭合表格/围栏整块收口），
-        // 随后通道置空；流式已入档部分终稿 dedup 天然成立（已入档条目不重发，差量走前缀对齐）
-        this.md.seal();
-        if (finalText.length > 0) {
-          // 终稿与已推源的前缀对齐（已推源跨 reply/thinking 交错块连续，非末 live 块）：前缀命配 →
-          // 差量（非流式整帧/终稿多出尾段）单点渲染补齐；前缀失配（协议异常防御）→ 公共前缀差量
-          // 降级渲染，不重复已流式呈现的内容
-          let common = source.length;
-          if (!finalText.startsWith(source)) {
-            common = 0;
-            const n = Math.min(finalText.length, source.length);
-            while (common < n && finalText[common] === source[common]) common += 1;
-          }
-          const rest = finalText.slice(common);
-          if (rest.length > 0) this.md.pushFragment(renderMd(rest, this.mdWidth()));
-        }
-        this.refreshMetrics();
-        return;
-      }
-      case 'error':
-        // 错误旁路不封段(G14.51:done 必发,内核收口让位)——思考行就地折叠并登记 seq,随后 done 的
-        // seg-close(thinking) 凭登记跳过;错误显示行已由 seg-open(error) 视图臂承载(P8),本分支只剩
-        // 通道清理/挂起补档/指标事务
-        this.foldOpenThinking();
-        this.closeLive();
-        this.md.clear();
-        this.flushPendingCalls();
-        this.refreshMetrics();
-        return;
-      default:
-        return; // route / approval-* 不落消息区
-    }
+    routeSessionEvent(this, e); // 原始事件分支(D116 拆分件 event-route):委派/板/子智能体分流+通道/动态区/指标事务
   }
 
   /** 消息区单条入档（公开 = md-stream/child-panel/approval 等拆分件经窄接口消费，公开面新增不改语义） */
@@ -1598,11 +1333,12 @@ export class SessionController {
   }
 
   /** 消息区唯一追加写点（单一挂钩点）：改 state + 通知两件套单点——pushMsg（单条）、
-   *  tool-result 成对入档、flushPendingCalls 批量兜底共用；任何绕过此点手拼 messages 的路径都会让
+   *  tool-result 成对入档、flushPendingCallsOn 批量兜底共用；任何绕过此点手拼 messages 的路径都会让
    *  加在写点上的不变量静默失效（b705855 丢 notify 真机前科）。恢复注入不经此处（零前缀击穿，文档化特例）。
    *  P3:journal 面不再落 msg 行——转录持久化由内核 seg 行单点承载(onEvent→kernel.pump),静态区
-   *  仅渲染归档(命令回显/卡/md ANSI 归档即 ephemeral,resume 重建对话面) */
-  private appendMessages(items: ChatItem[]): void {
+   *  仅渲染归档(命令回显/卡/md ANSI 归档即 ephemeral,resume 重建对话面)。
+   *  公开 = 拆分件 chat-projection 消费（D116：成对定格/收尾补档批量入档） */
+  appendMessages(items: ChatItem[]): void {
     if (items.length === 0) return;
     this.state = { ...this.state, messages: [...this.state.messages, ...items] };
     this.notify();
@@ -1625,32 +1361,12 @@ export class SessionController {
     return this.state.task;
   }
 
-  /** 追加实时区内容（委托 md-stream.appendLiveText：同类续接；异类先收束旧块——交错收束语义细节见拆分件） */
-  private appendLive(kind: LiveBlock['kind'], delta: string): void {
-    appendLiveText(this, kind, delta);
-  }
-
   /** 流式 md 渲染宽度注入源（J6 双源收敛）：装配层/测试经 SessionOpts.mdColumns 注入；缺省回退 process.stdout.columns */
   private readonly mdColumns: (() => number) | undefined;
 
   /** markdansi 流式通道宽度（块渲染与终稿兜底渲染共用基准）；公开 = MdStreamHost 接缝（md-stream 消费） */
   mdWidth(): number {
     return this.mdColumns?.() ?? process.stdout.columns ?? 80;
-  }
-
-  /** 收束实时区（委托 md-stream.closeLiveBlock，P8 起纯解散——thinking 折叠归内核 seg-close 归档面，
-   *  reply 不落消息：终稿由 done 接管） */
-  private closeLive(): void {
-    closeLiveBlock(this);
-  }
-
-  /** done/error 后刷新账本 runs（缓存命中率已升格会话累计口径，随 usage 事件增量更新） */
-  private refreshMetrics(): void {
-    this.state = {
-      ...this.state,
-      metrics: { ...this.state.metrics, runs: this.runtime.harness.ledger.summary().runs },
-    };
-    this.notify();
   }
 
   /** 高频增量（token/reasoning 逐 delta）合帧节流窗口：约 80ms 通知一次，终态与结构事件仍即时放行 */
