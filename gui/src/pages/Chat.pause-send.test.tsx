@@ -105,7 +105,7 @@ describe('D30 欢迎页接力判别用例', () => {
       sessionInterrupt: vi.fn(() => Promise.resolve()),
       cancelSteer: vi.fn(() => Promise.resolve()),
       whenOpen: vi.fn(async () => true), // 465e0c88 接力 whenOpen 门:FakeConn 最小桩(缺口归其线,共补)
-    state: () => 'open', // 接力门判据 conn.state()==='open' 同批缺口
+      state: () => 'open', // 接力门判据 conn.state()==='open' 同批缺口
       commands: vi.fn(() => Promise.resolve({ commands: [], descriptions: {}, supported: [] })),
       sessionModel: vi.fn(() => Promise.resolve({ current: undefined, choices: [] })),
       setSessionModel: vi.fn(() => Promise.resolve()),
@@ -131,5 +131,42 @@ describe('D30 欢迎页接力判别用例', () => {
     await waitFor(() => expect(screen.getAllByText('接力的一条')[0]).toBeTruthy());
     await waitFor(() => expect(screen.getByText(/run in progress/)).toBeTruthy());
     expect(sessionSubmit).toHaveBeenCalledWith('s1', '接力的一条');
+  });
+
+  it('接力开门超时(whenOpen=false)→ 目标落回输入框可见化,零提交零静默丢弃（2026-11-29 补直钉）', async () => {
+    const sessionSubmit = vi.fn(() => Promise.resolve());
+    const conn = {
+      sessionSnapshot: () => Promise.resolve({ messages: [], status: 'idle', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0 }),
+      sessionSubmit,
+      sessionSteer: vi.fn(() => Promise.resolve()),
+      sessionInterrupt: vi.fn(() => Promise.resolve()),
+      cancelSteer: vi.fn(() => Promise.resolve()),
+      whenOpen: vi.fn(async () => false), // 15s 超时档:连接持续未开
+      state: () => 'connecting',
+      commands: vi.fn(() => Promise.resolve({ commands: [], descriptions: {}, supported: [] })),
+      sessionModel: vi.fn(() => Promise.resolve({ current: undefined, choices: [] })),
+      setSessionModel: vi.fn(() => Promise.resolve()),
+      setSessionMode: vi.fn(() => Promise.resolve()),
+      runCommand: vi.fn(() => Promise.resolve()),
+      deleteSession: vi.fn(() => Promise.resolve()),
+      fetchDiff: vi.fn(() => Promise.resolve({ oldContent: '', newContent: '' })),
+      replyApproval: vi.fn(() => Promise.resolve()),
+      replyAsk: vi.fn(() => Promise.resolve()),
+      sessionContext: vi.fn(() => Promise.resolve({ parts: [], chainByAction: [], total: 0, window: 1, free: 1 })),
+    } as unknown as Connection;
+    const { container } = render(
+      <Chat
+        conn={conn}
+        sessionId="s1"
+        connState="connecting"
+        onBack={() => {}}
+        sinkRef={sinkRef}
+        pendingGoal={{ root: '/w', goal: '接力的一条' }}
+        onPendingGoalDone={() => {}}
+      />,
+    );
+    // 开门超时:文本落回输入框(可见化,换回静默丢弃实现即红),绝不出提交
+    await waitFor(() => expect([...container.querySelectorAll('textarea')].some((t) => (t as HTMLTextAreaElement).value.includes('接力的一条'))).toBe(true));
+    expect(sessionSubmit).not.toHaveBeenCalled();
   });
 });

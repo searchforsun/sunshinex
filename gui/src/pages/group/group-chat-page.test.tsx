@@ -5,7 +5,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { setLanguage } from '../../i18n';
 import type { Connection } from '../../connection';
 import type { SunxRoomMessage } from '../../connection-types';
-import { GroupChatPage } from './GroupChatPage';
+import { GroupChatPage, resetGroupChatCachesForTests } from './GroupChatPage';
+import { beforeEach } from 'vitest';
 
 setLanguage('zh');
 
@@ -59,6 +60,9 @@ function makeConn(): Connection {
 }
 
 describe('GroupChatPage', () => {
+  // 模块级三 Map（房间缓存/滚动驻留/草稿）跨用例残留——统一开屏清档（复位缝,D114 批2）
+  beforeEach(() => { resetGroupChatCachesForTests(); });
+
   it('渲染群名/右侧群主气泡/左侧成员气泡（发送行+首行引用）；送达组件不展示', async () => {
     const conn = makeConn();
     const onOpenMember = vi.fn();
@@ -324,8 +328,6 @@ describe('GroupChatPage', () => {
     render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={onOpenMember} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
     await screen.findByText('研发群');
     const input = screen.getByPlaceholderText('使用 @ 选择成员，@全体成员 进行分派') as HTMLTextAreaElement;
-    // 草稿驻留(五轮)可能带着上一用例的草稿——先清空再触发,保证 change 是真变更
-    fireEvent.change(input, { target: { value: '' } });
     fireEvent.change(input, { target: { value: '@' } });
     const rows = await screen.findAllByRole('menuitem');
     expect(rows[0].className).toContain('sx-menuitem-active'); // 初始活行=全体成员

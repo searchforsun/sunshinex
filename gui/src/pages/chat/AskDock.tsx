@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Bot, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Bot } from 'lucide-react';
 import { t } from '../../i18n';
 import type { Dispatch, SetStateAction } from 'react';
 import { AskCard, pickAnswered } from './PendingCards';
+import { AskPager, useAskCursor } from './AskPager';
 import type { AskPick } from './PendingCards';
 import type { GuiAskReq } from '../../connection';
 
@@ -22,12 +22,7 @@ interface AskDockProps {
 
 export function AskDock(props: AskDockProps): JSX.Element {
   const { askCards, askPicks, setAskPicks, sendAsk, onOpenAgent } = props;
-  const [idx, setIdx] = useState(0);
-  // 集合缩小(答完一题)时游标钳回末项
-  const cur = Math.min(idx, Math.max(0, askCards.length - 1));
-  useEffect(() => {
-    if (idx > cur) setIdx(cur);
-  }, [idx, cur]);
+  const { idx, setIdx, cur } = useAskCursor(askCards.length); // 集合缩小钳回末项（AskPager 单点）
   const card = askCards[cur];
   const pick = card === undefined ? { labels: [], custom: '' } : (askPicks[card.pid] ?? { labels: [], custom: '' });
   const submittable = card !== undefined && pickAnswered(pick);
@@ -49,13 +44,7 @@ export function AskDock(props: AskDockProps): JSX.Element {
   //  · 有来源行（子智能体 fork 问询）→ 来源行「来自 图标 名称 …… ‹1/N›」
   //  · 无来源行 → 放进「问题？」行最右侧（AskCard headRight），不再单独占一行
   //  · 单题不渲染分页
-  const pager = askCards.length > 1 ? (
-    <span className="sx-group-ask-pager">
-      <button type="button" className="sx-iconbtn" aria-label="previous ask" onClick={() => setIdx((i) => (i - 1 + askCards.length) % askCards.length)}><ChevronLeft size={14} strokeWidth={2} aria-hidden="true" /></button>
-      <span className="sx-group-ask-count" aria-label="ask position">{cur + 1}/{askCards.length}</span>
-      <button type="button" className="sx-iconbtn" aria-label="next ask" onClick={() => setIdx((i) => (i + 1) % askCards.length)}><ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></button>
-    </span>
-  ) : null;
+  const pager = askCards.length > 1 ? <AskPager count={askCards.length} idx={idx} setIdx={setIdx} /> : null;
   const askedBy = card.req.askedBy;
   // 顶带（2026-11-28 十二轮复裁定「在？上侧单独一行放置<1/n>,来自子智能体的 ask 也进同一集合」）：
   // 左=来源（有子智能体归因才显示图标+名称,可点跳转录）,右=分页;同一行统管「本轮并发工具 /

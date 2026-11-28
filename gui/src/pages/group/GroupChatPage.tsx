@@ -5,10 +5,10 @@
  * 查询侧栏=sx-sidebar + sx-resizer + sx-search-*（可拖宽）。房间数据靠 seq 游标轮询。
  */
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ClipboardEvent, CompositionEvent, CSSProperties, FormEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, CornerUpLeft, KanbanSquare, MessagesSquare, MoreHorizontal, PanelLeft, Search, Users, X,
+  ArrowDown, ArrowUp, Check, ChevronDown, Copy, CornerUpLeft, KanbanSquare, MessagesSquare, MoreHorizontal, PanelLeft, Search, Users, X,
 } from 'lucide-react';
 import { NavButtons } from '../../NavButtons';
 import type { NavControls } from '../../nav-history';
@@ -21,6 +21,8 @@ import type { ChatEntry } from '../../chat-reducer';
 import { AskCard, pickAnswered, type AskPick } from '../chat/PendingCards';
 import { t, useLanguage } from '../../i18n';
 import { isGroupChatId } from '../../group-contract';
+import { AskPager, useAskCursor } from '../chat/AskPager';
+import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
 import { SunxIcon } from '../../sunx-icon';
 import { MarkdownCached, mdComponentsPlain, ModeIcon } from '../Chat';
 import { UserEntryView, baseModelName } from '../chat/EntryViews';
@@ -34,9 +36,8 @@ import { ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
 import { CommandPalette, type CmdItem } from '../../CommandPalette';
 import { useCommandPalette, slashItemsFor } from '../chat/use-command-palette';
 import {
-  RefPalette, RefTokenChip, atomicRangeOver, expandRefContents, groupMentionTokenSpans, hasMentionTokens,
-  refContentConsume, refContentRegister, renderMentionSpans, slashTokenAt, splitBrowserFences, splitMentionTokenSpans,
-  tokenDeleteRangeOver, tokenGuardVerdictOver, tokenSpanAtOver,
+  RefPalette, RefTokenChip, expandRefContents, hasMentionTokens,
+  refContentConsume, refContentRegister, renderMentionSpans, slashTokenAt, splitBrowserFences,
 } from '../chat/mention';
 import { refTokenAt, refPanelItems as buildRefPanelItems, refPickLabel, expandRefNames, unknownRefTokens } from '../chat/ref-palette';
 import type { RefItem, RefPal } from '../chat/ref-palette';
@@ -63,6 +64,29 @@ const groupScrolls = new Map<string, { seq: number; rel: number; top: number }>(
 /** 群草稿驻留（2026-11-28 五轮移植主对话「切会话草稿不丢」）：模块级按 groupId 存 input/images
  *  （App 生命周期内,驻留座同口径）；切群/关页再回不丢草稿，提交通后由保活 effect 落空值。 */
 const groupDrafts = new Map<string, { input: string; images: string[]; contents?: Array<[string, string]> }>();
+/** 群视图缓存帽（D114 批2）：三 Map 同帽逐最旧插入项（Map 保序;当前群豁免——挂载即读缓存,
+ *  逐到在座群=回「加载中」过渡态,九轮缓存裁定要防的正是它）。上限 GROUP_CACHE_CAP 按会话驻留
+ *  座三倍口径——群页独占整页,单用户同时活跃群有限。 */
+const GROUP_CACHE_CAP = 12;
+function capGroupCache<T>(map: Map<string, T>, keep?: string): void {
+  while (map.size > GROUP_CACHE_CAP) {
+    let victim: string | undefined;
+    for (const k of map.keys()) {
+      if (k !== keep) {
+        victim = k;
+        break;
+      }
+    }
+    if (victim === undefined) return; // 只剩 keep（size≤CAP 才可能）——守卫防死循环
+    map.delete(victim);
+  }
+}
+/** 测试复位缝（resetTitleCacheForTests 先例）：三 Map 模块级跨用例残留的显式清档口 */
+export function resetGroupChatCachesForTests(): void {
+  groupRoomCache.clear();
+  groupScrolls.clear();
+  groupDrafts.clear();
+}
 /** 群聊专用控制命令（2026-11-27）：/stop 暂停对应 Sunx、/clear 清其排队、/continue 恢复队列。
  *  不并进普通会话 supported；群页 supported 取 daemon 列表后再并这三条。 */
 const SUNX_GROUP_COMMANDS = ['/stop', '/clear', '/continue'] as const;
@@ -176,7 +200,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   /** 群内 ask 卡（2026-11-27）：与成员会话同一 pending；选择态按 pid 收 */
   const [askPicks, setAskPicks] = useState<Record<string, AskPick>>({});
   /** ask 分页游标（2026-11-28 九轮）：多条 ask_question 单卡轮显,1/N 切换;集合缩小时钳回末项 */
-  const [askIdx, setAskIdx] = useState(0);
   /** ask 弹窗高度（2026-11-28 十轮「ask 卡覆盖正文」）：实测高度回填滚动区底部内距,
    *  正文不再被弹窗盖住（量不到=0,不改变原内距） */
   const [askH, setAskH] = useState(0);
@@ -209,6 +232,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   // 房间缓存写入（与上行恢复配对）：装载/轮询刷新即落缓存,重进零过渡态
   useEffect(() => {
     if (detail === null) return;
+    capGroupCache(groupRoomCache, groupId);
     groupRoomCache.set(groupId, { detail, messages, cursor, hasMore });
   }, [groupId, detail, messages, cursor, hasMore]);
   // 瞬态提示自隐（4s）
@@ -345,12 +369,14 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           break;
         }
       }
+      capGroupCache(groupScrolls, groupId);
       groupScrolls.set(groupId, { seq, rel, top: scrollEl.scrollTop });
     };
   }, [conn, groupId, loadInitial]);
 
   // 草稿保活（与上行恢复配对）：输入/图片变化即落驻留表（切群/关页再回不丢）
   useEffect(() => {
+    capGroupCache(groupDrafts, groupId);
     groupDrafts.set(groupId, { input, images, contents: [...refLedgerRef.current] });
   }, [groupId, input, images]);
   // 片段缓存随删随清（2026-11-28 八轮「主动删除也从缓存去除,不单是发出后」）：输入变化差集
@@ -456,6 +482,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         break;
       }
     }
+    capGroupCache(groupScrolls, groupId);
     groupScrolls.set(groupId, { seq, rel, top: el.scrollTop });
   }, [groupId]);
   const onScroll = useCallback((): void => {
@@ -662,70 +689,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   useEffect(() => {
     mentionActiveRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [mentionActive, mentionCandidates.length]);
-  /** 守卫区间双源（2026-11-28 五轮移植主对话 token 原子性/IME/归位链）：通用 token（/命令·$
-   *  成员·#团队·⟦片段⟧）+ 群 @成员/@全体成员（CJK 名不在通用词法内），合并成一份有序区间。 */
-  const guardSpans = useCallback((text: string): Array<{ s: number; e: number }> => [
-    ...splitMentionTokenSpans(text),
-    ...groupMentionTokenSpans(text, members.map((m) => m.name)),
-  ], [members]);
-  const composingRef = useRef(false);
-  /** IME 组字范围（2026-11-28 五轮移植）：三拍回抛,高亮层把与范围交叠的 chip 压平为普通段 */
-  const [compRange, setCompRange] = useState<{ start: number; end: number } | null>(null);
-  const compRangeRef = useRef<{ start: number; end: number } | null>(null);
-  const setCompRangeGuarded = useCallback((r: { start: number; end: number } | null): void => {
-    const prev = compRangeRef.current;
-    if (prev === null ? r === null : r !== null && prev.start === r.start && prev.end === r.end) return;
-    compRangeRef.current = r;
-    setCompRange(r);
-  }, []);
-  const onCompositionGuard = useCallback((e: CompositionEvent<HTMLTextAreaElement>): void => {
-    composingRef.current = true;
-    const ta = e.currentTarget;
-    const s = ta.selectionStart ?? 0;
-    const en = ta.selectionEnd ?? 0;
-    const [as, ae] = atomicRangeOver(s, en, guardSpans(input));
-    if (as !== s || ae !== en) e.preventDefault();
-  }, [guardSpans, input]);
-  const onCompositionEndGuard = useCallback((): void => {
-    composingRef.current = false;
-  }, []);
-  const onBeforeInputGuard = useCallback((e: FormEvent<HTMLTextAreaElement>): void => {
-    const native = e.nativeEvent as InputEvent;
-    const ta = e.currentTarget;
-    const s = ta.selectionStart ?? 0;
-    const en = ta.selectionEnd ?? 0;
-    const v = tokenGuardVerdictOver(s, en, native.inputType ?? '', guardSpans(input));
-    if (v.action === 'redirectEnd') {
-      e.preventDefault();
-      ta.setSelectionRange(v.to, v.to);
-    } else if (v.action === 'splice') {
-      e.preventDefault();
-      setInput((prev) => prev.slice(0, v.s) + prev.slice(v.e));
-      requestAnimationFrame(() => ta.setSelectionRange(v.s, v.s));
-    }
-  }, [guardSpans, input]);
-  const onPasteGuard = useCallback((e: ClipboardEvent<HTMLTextAreaElement>): void => {
-    const ta = e.currentTarget;
-    const s = ta.selectionStart ?? 0;
-    const en = ta.selectionEnd ?? 0;
-    const [as, ae] = atomicRangeOver(s, en, guardSpans(input));
-    if (as !== s || ae !== en) {
-      e.preventDefault();
-      ta.setSelectionRange(ae, ae);
-    }
-  }, [guardSpans, input]);
-  const onSelectGuard = useCallback((): void => {
-    // G14.213 光标不落 token 中间:原生移动后的兜底归位(←→ 在 keydown 已跨 token);IME 组合中跳过
-    if (composingRef.current) return;
-    const ta = inputRef.current;
-    if (ta === null) return;
-    const v = ta.value;
-    if (!v.includes('@') && !v.includes('⟦') && !v.includes('/') && !v.includes('$') && !v.includes('#')) return;
-    const s = ta.selectionStart ?? 0;
-    if ((ta.selectionEnd ?? s) !== s) return;
-    const span = tokenSpanAtOver(s, guardSpans(v));
-    if (span !== null) ta.setSelectionRange(span[1], span[1]);
-  }, [guardSpans]);
+  // token 原子性守卫簇（D114 批3 外提 use-group-token-guards:四闭包+IME 压平+守卫区间双源,逐字平迁）
+  const { guardSpans, composingRef, compRange, onCompositionRange: setCompRangeGuarded, onBeforeInputGuard, onPasteGuard, onCompositionGuard, onCompositionEndGuard, onSelectGuard } = useGroupTokenGuards({ input, setInput, inputRef, memberNames: members.map((m) => m.name) });
   /** 「/」面板项（主对话同件）：群支持集 = daemon supported ∪ 群控制命令 − /plan；
    *  2026-11-28 五轮移植 caret 级触发——slashTokenAt(input, caret)（行首=命令+技能,行中=技能池,
    *  主对话同式）；@ 令牌在场即收口（同一 caret 前缀互斥）。
@@ -963,6 +928,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     () => members.flatMap((member) => (member.asks ?? []).map((a) => ({ pid: a.pid, req: a.req, member }))),
     [members],
   );
+  const { setIdx: setAskIdx, cur: askCur } = useAskCursor(askItems.length); // D114 批1:游标+钳制单点(集合缩小回写自愈)
   // ask 弹窗高度让位（2026-11-28 十轮）：挂载/内容变化即量高,滚区底部内距=基础+弹窗高
   useEffect(() => {
     const el = askDockRef.current;
@@ -1266,7 +1232,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
             // ask 弹窗化（2026-11-28 九轮「来自 sunx 的 ask_question 显示在弹窗内部;顶栏左=来自哪里,
             // 右=数量与位置 1/N 可切换;正文在上;弹窗有最大高度」）：单卡分页替代纵向堆叠——
             // 头行 From+成员 与 1/N（‹ › 切换）,正文+选项在限高滚动区,底部 Skip/Submit 只针对当前条
-            const idx = Math.min(askIdx, askItems.length - 1);
+            const idx = askCur; // useAskCursor 已钳（集合缩小回写自愈）
             const item = askItems[idx]!;
             const pick = askPicks[item.pid] ?? { labels: [], custom: '' };
             return (
@@ -1280,11 +1246,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                       <span>{item.member.name}</span>
                     </button>
                   </span>
-                  <span className="sx-group-ask-pager">
-                    <button type="button" className="sx-iconbtn" aria-label="previous ask" disabled={askItems.length < 2} onClick={() => setAskIdx((i) => (i - 1 + askItems.length) % askItems.length)}><ChevronLeft size={14} strokeWidth={2} aria-hidden="true" /></button>
-                    <span className="sx-group-ask-count" aria-label="ask position">{idx + 1}/{askItems.length}</span>
-                    <button type="button" className="sx-iconbtn" aria-label="next ask" disabled={askItems.length < 2} onClick={() => setAskIdx((i) => (i + 1) % askItems.length)}><ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></button>
-                  </span>
+                  <AskPager count={askItems.length} idx={idx} setIdx={setAskIdx} disableSingle />
                 </div>
                 <div className="ask-scroll sx-group-ask-body">
                   <AskCard req={item.req} pick={pick} onPick={(patch) => setAskPick(item.pid, patch)} />
@@ -1341,37 +1303,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
             onCompositionEndGuard={onCompositionEndGuard}
             onSelectGuard={onSelectGuard}
             onKeyDown={(e) => {
-              // token 原子性 keydown 面（2026-11-28 五轮移植主对话 G14.212/213）：字符键/IME 不可
-              // 落 token 中间（阻止+钉尾）；←→ 单击跨整个 token；退格/删除在 token 内整删
-              if ((e.key.length === 1 || e.key === 'Process') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                const taA = e.currentTarget as HTMLTextAreaElement;
-                const cs = taA.selectionStart ?? input.length;
-                const ce = taA.selectionEnd ?? cs;
-                const [as, ae] = atomicRangeOver(cs, ce, guardSpans(input));
-                if (as !== cs || ae !== ce) {
-                  e.preventDefault();
-                  taA.setSelectionRange(ae, ae);
-                  return;
-                }
-              }
-              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-                const taA = e.currentTarget as HTMLTextAreaElement;
-                const c = taA.selectionStart ?? 0;
-                const ce = taA.selectionEnd ?? c;
-                if (c === ce) {
-                  const dir = e.key === 'ArrowLeft' ? -1 : 1;
-                  const nc = c + dir;
-                  if (nc >= 0 && nc <= taA.value.length) {
-                    const span = tokenSpanAtOver(nc, guardSpans(taA.value));
-                    if (span !== null) {
-                      e.preventDefault();
-                      const to = dir < 0 ? span[0] : span[1];
-                      taA.setSelectionRange(to, to);
-                    }
-                  }
-                }
-              }
-              if (e.key !== 'Process' && e.nativeEvent.isComposing !== true) composingRef.current = false;
+              // token 原子性 keydown 前奏（字符键钉尾/←→ 跨 token/组合复位/退格整删）——D114 批3 单点
+              if (groupTokenKeydownPrologue(e, { input, guardSpans, composingRef, setInput, inputRef })) return;
               // @ 成员面板键盘链（2026-11-28 六轮「@ 支持上下选择」）：↑↓ 循环(0=全体成员行) /
               // Enter 选中 / Esc 收口;面板不在场或零候选时自然落下方分支
               if (mentionOpen && mentionCandidates.length > 0) {
@@ -1389,20 +1322,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                   return;
                 }
                 if (e.key === 'Escape') { e.preventDefault(); setMentionOpen(false); setMentionFrom(null); return; }
-              }
-              if (e.key === 'Backspace' || e.key === 'Delete') {
-                const ta = e.currentTarget as HTMLTextAreaElement;
-                const caret = ta.selectionStart ?? input.length;
-                if (ta.selectionStart === ta.selectionEnd) {
-                  const range = tokenDeleteRangeOver(caret, e.key, guardSpans(input));
-                  if (range !== null) {
-                    e.preventDefault();
-                    const [s, e2] = range;
-                    setInput((prev) => prev.slice(0, s) + prev.slice(e2));
-                    requestAnimationFrame(() => { inputRef.current?.setSelectionRange(s, s); });
-                    return;
-                  }
-                }
               }
               // $/# 引用面板键盘链（主对话同款）：↑↓ 选行 / Tab·Enter 选中 / Esc 收口
               if (refPal !== null && refItems !== null && refItems.length > 0) {
