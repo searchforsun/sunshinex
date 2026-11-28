@@ -4,8 +4,8 @@
  * （来源行/发送给/时间/复制/回复/送达动作全走会话样式）；输入面=chat-dock + ComposerCard；
  * 查询侧栏=sx-sidebar + sx-resizer + sx-search-*（可拖宽）。房间数据靠 seq 游标轮询。
  */
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowDown, ArrowUp, Check, ChevronDown, Copy, CornerUpLeft, KanbanSquare, MessagesSquare, MoreHorizontal, PanelLeft, Search, Users, X,
@@ -14,15 +14,16 @@ import { NavButtons } from '../../NavButtons';
 import type { NavControls } from '../../nav-history';
 import type { Connection } from '../../connection';
 import type {
-  SunxGroupDetail, SunxGroupMemberRow, SunxGroupSearchHit, SunxRoomMessage, SunxRoomPeerRef, SunxRoomTarget,
+  SunxGroupDetail, SunxGroupMemberRow, SunxGroupSearchHit, SunxRoomMessage, SunxRoomTarget,
 } from '../../connection-types';
 import type { GuiAskReq } from '../../connection-types';
-import type { ChatEntry } from '../../chat-reducer';
 import { AskCard, pickAnswered, type AskPick } from '../chat/PendingCards';
 import { t, useLanguage } from '../../i18n';
-import { isGroupChatId } from '../../group-contract';
 import { AskPager, useAskCursor } from '../chat/AskPager';
 import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
+import { useGroupInputPalette } from './use-group-input-palette';
+import { ALL_MENTION_TOKENS, GroupBodySegments, GroupQuoteLine, GroupTarget, displayRefNamesOn, fmtTime, groupMessageEntry, groupRailEntries, renderGroupHighlightOn } from './group-message-view';
+import { DESTRUCTIVE, SUNX_EXCLUDED_COMMANDS, SUNX_GROUP_COMMANDS } from './group-commands';
 import { SunxIcon } from '../../sunx-icon';
 import { MarkdownCached, mdComponentsPlain, ModeIcon } from '../Chat';
 import { UserEntryView, baseModelName } from '../chat/EntryViews';
@@ -33,18 +34,15 @@ import { SunxBoardTab } from '../../tabs/SunxBoardTab';
 import { ComposerPlusPanel } from '../../composer/ComposerPlusPanel';
 import { ComposerCard } from '../../composer/ComposerCard';
 import { ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
-import { CommandPalette, type CmdItem } from '../../CommandPalette';
-import { useCommandPalette, slashItemsFor } from '../chat/use-command-palette';
+import { CommandPalette } from '../../CommandPalette';
 import {
-  RefPalette, RefTokenChip, expandRefContents, hasMentionTokens,
-  refContentConsume, refContentRegister, renderMentionSpans, slashTokenAt, splitBrowserFences,
+  RefPalette, expandRefContents,
+  refContentConsume, refContentRegister,
 } from '../chat/mention';
-import { refTokenAt, refPanelItems as buildRefPanelItems, refPickLabel, expandRefNames, unknownRefTokens } from '../chat/ref-palette';
-import type { RefItem, RefPal } from '../chat/ref-palette';
-import { useRefCatalog } from '../chat/use-chat-ref-entries';
+import { expandRefNames, unknownRefTokens } from '../chat/ref-palette';
 import { SelActionsOverlay } from '../chat/SelActionsOverlay';
 import { EffortChip, EffortSlider } from '../../effort-slider';
-import { chaseScrollBottom, insertRefPick, rAFConverge } from '../../ui-util';
+import { chaseScrollBottom, rAFConverge } from '../../ui-util';
 import { PlusAddIcon } from '../../sidebar/project-menu-util';
 import { MAX_IMAGES, loadImages } from '../../images';
 import { localizeNotice } from '../../i18n-notice';
@@ -87,24 +85,7 @@ export function resetGroupChatCachesForTests(): void {
   groupScrolls.clear();
   groupDrafts.clear();
 }
-/** 群聊专用控制命令（2026-11-27）：/stop 暂停对应 Sunx、/clear 清其排队、/continue 恢复队列。
- *  不并进普通会话 supported；群页 supported 取 daemon 列表后再并这三条。 */
-const SUNX_GROUP_COMMANDS = ['/stop', '/clear', '/continue'] as const;
-const DESTRUCTIVE = new Set(['/delete', '/skills-rm', '/memory-rm', '/memory-gc']);
-/** Sunx 无计划模式闭环（2026-11-27 用户裁定）：/plan 不进群命令/面板 */
-const SUNX_EXCLUDED_COMMANDS = ['/plan'] as const;
 type AskAnswer = Parameters<Connection['replyAsk']>[1];
-/** 「@全体成员」令牌（2026-11-28 九轮「还是@全体成员？英文下？」）：插入用当前语言形
- *  （英文 @all / 中文 @全体成员）,识别同时认两种历史形（旧档/旧草稿照常命中）。 */
-const ALL_MENTION_TOKENS = ['@全体成员', '@all'] as const;
-function allMentionToken(): string {
-  return t('@all', '@全体成员');
-}
-
-function fmtTime(ts: number): string {
-  const d = new Date(ts);
-  return d.toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-}
 
 interface GroupChatPageProps {
   conn: Connection;
@@ -146,13 +127,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [sending, setSending] = useState(false);
   const [supported, setSupported] = useState<string[]>([]);
   const members = detail?.members ?? []; // 派生上提（send deps 即时求值——先于 send useCallback）
-  const [mentionOpen, setMentionOpen] = useState(false);
-  const [mentionQuery, setMentionQuery] = useState('');
-  const [mentionFrom, setMentionFrom] = useState<number | null>(null);
-  /** @ 面板键盘游标（2026-11-28 六轮「@ 支持上下选择」）：0=全体成员行,1..n=成员;↑↓ 循环,
-   *  Enter 选中,hover 同步;行滚动跟游标(scrollIntoView nearest,RefPalette 同款)。 */
-  const [mentionActive, setMentionActive] = useState(0);
-  const mentionActiveRef = useRef<HTMLButtonElement | null>(null);
   /** Sunx 面板（2026-11-27 用户裁定「群隔离，只保留群聊顶栏这一个入口」）：右侧栏复用
    *  SunxBoardTab（groupId 过滤=本群成员），与查询侧栏互斥。 */
   const [sunxPanelOpen, setSunxPanelOpen] = useState(false);
@@ -185,18 +159,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   /** 思考强度（2026-11-28 三轮裁定「模型选择怎么没有强度选择条」）：''=跟随成员各档（不透传），
    *  具体档随发送 body 逐目标 setEffort；滑条共享主对话 EffortSlider。 */
   const [effort, setEffort] = useState('');
-  /** 「/」面板外点收口闸（2026-11-28 三轮裁定「点击其他地方自动关闭，再次点击输入框再显示」）：
-   *  面板项由输入内容派生，外点关闭后需隐蔽闸；输入框点击/继续输入即复位重开。 */
-  const [slashHidden, setSlashHidden] = useState(false);
-  /** $/# 引用面板（2026-11-28 三轮裁定「# $ 也要提示和 chip」）：目录=useRefCatalog(catalog-only)，
-   *  触发/过滤/插入复用 ref-palette 单点；群 send 前按目录 expandRefNames 还原 id。 */
-  const [refPal, setRefPal] = useState<RefPal | null>(null);
-  const [refActive, setRefActive] = useState(0);
-  const { refEntries, loadRefEntries, refEntriesLoadedRef } = useRefCatalog({ conn });
-  const refItems = useMemo(
-    () => (refPal === null ? null : buildRefPanelItems(refEntries, refPal.query, refPal.sym)),
-    [refPal, refEntries],
-  );
   /** 群内 ask 卡（2026-11-27）：与成员会话同一 pending；选择态按 pid 收 */
   const [askPicks, setAskPicks] = useState<Record<string, AskPick>>({});
   /** ask 分页游标（2026-11-28 九轮）：多条 ask_question 单卡轮显,1/N 切换;集合缩小时钳回末项 */
@@ -204,9 +166,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
    *  正文不再被弹窗盖住（量不到=0,不改变原内距） */
   const [askH, setAskH] = useState(0);
   const askDockRef = useRef<HTMLDivElement | null>(null);
-  /** 「/」面板（2026-11-27 二轮裁定「换成主对话的，分命令/技能，命令带说明」）：复用
-   *  useCommandPalette 数据面 + CommandPalette 渲染件；群控制命令并入、/plan 排除。 */
-  const { cmdData, cmdActive, setCmdActive, skills, reloadSkills } = useCommandPalette(conn);
   /** 主对话同源动态限宽（2026-11-27 二轮裁定「输入框用主对话动态三级宽度」）：
    *  群主列不在 .sx-main 内，App 的 RO 写不到——本列自挂同一 chatMaxFor 阶梯 RO。 */
   const mainRef = useRef<HTMLDivElement | null>(null);
@@ -226,6 +185,15 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const nodeBySeq = useRef(new Map<number, HTMLDivElement>());
   const atBottomRef = useRef(true);
   const sunxPanelRef = useRef<HTMLElement | null>(null);
+  // 三面板键链（@成员/「/」命令/$#引用,D114 批4 单点）：面板态+候选派生+点选/键链/外点收口
+  // 全在拆分件 hook,宿主经 opts 注入成员表与 mentions/mentionAll 写面（send 守卫消费）
+  const {
+    mentionOpen, setMentionOpen, mentionActive, setMentionActive, mentionActiveRef,
+    mentionCandidates, addMention, addAll,
+    slashItems, slashActive, setCmdActive, slashHidden, pickSlash,
+    refPal, refActive, setRefActive, refItems, refEntries, refEntriesLoadedRef, pickRef,
+    onInputClick, syncPalettesOnChange, paletteKeyDown, closeInputPops,
+  } = useGroupInputPalette({ conn, input, setInput, inputRef, members, setMentions, setMentionAll });
 
   useEffect(() => { cursorRef.current = cursor; }, [cursor]);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
@@ -442,14 +410,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-
-  // 「/」面板开合沿触发一次技能现拉（开→开不打扰；与 + 面板每次现拉同口径）
-  const slashWasOpenRef = useRef(false);
-  useEffect(() => {
-    const open = slashTokenAt(input, inputRef.current?.selectionStart ?? input.length) !== null;
-    if (open && !slashWasOpenRef.current) reloadSkills();
-    slashWasOpenRef.current = open;
-  }, [input, reloadSkills]);
 
   // 新消息在底部时跟随；否则保留位置（新消息胶囊由下方滚动条/轮询自然出现）
   useEffect(() => {
@@ -681,98 +641,10 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     : detail.group.isDefault === true && (detail.group.name === 'Default group' || detail.group.name === '默认群组')
       ? t('Default group', '默认群组')
       : detail.group.name;
-  const mentionCandidates = useMemo(() => {
-    const q = mentionQuery.trim().toLowerCase();
-    return members.filter((m) => q === '' || m.name.toLowerCase().includes(q));
-  }, [members, mentionQuery]);
-  // 键盘活行滚动跟随（游标变/候选集变即钉可视区,RefPalette 同款 nearest 最小滚动）
-  useEffect(() => {
-    mentionActiveRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [mentionActive, mentionCandidates.length]);
   // token 原子性守卫簇（D114 批3 外提 use-group-token-guards:四闭包+IME 压平+守卫区间双源,逐字平迁）
   const { guardSpans, composingRef, compRange, onCompositionRange: setCompRangeGuarded, onBeforeInputGuard, onPasteGuard, onCompositionGuard, onCompositionEndGuard, onSelectGuard } = useGroupTokenGuards({ input, setInput, inputRef, memberNames: members.map((m) => m.name) });
-  /** 「/」面板项（主对话同件）：群支持集 = daemon supported ∪ 群控制命令 − /plan；
-   *  2026-11-28 五轮移植 caret 级触发——slashTokenAt(input, caret)（行首=命令+技能,行中=技能池,
-   *  主对话同式）；@ 令牌在场即收口（同一 caret 前缀互斥）。
-   *  2026-11-28 七轮「@智能体后面 支持 /」：atStart 判定放过 @ 前缀——token 之前只有行首
-   *  @成员/@全体成员 与空白时仍按行首（命令+技能）;命令行解析同口径由 send 侧剥 @ 直发。
-   *  2026-11-28 三轮实机排查「/stop 不弹面板」：daemon /commands 清单（SLASH_COMMANDS）无群控制
-   *  三条，仅并 supported 不够——commands 清单一并并入（jsdom 桩含清单曾遮住此洞）。 */
-  const slashItems = useMemo<CmdItem[] | null>(() => {
-    const caret = inputRef.current?.selectionStart ?? input.length;
-    const atMatch = /(^|\s)@([^\s@]*)$/.exec(input.slice(0, caret));
-    const token = atMatch === null ? slashTokenAt(input, caret) : null;
-    if (token === null) return null;
-    // @ 前缀放行（七轮）：token 前缀剥掉行首 @令牌序列后为空 = 等效行首
-    const before = input.slice(0, token.from);
-    const memberAlt = ['全体成员', 'all', ...members.map((m) => m.name)].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-    const atStart = before.trim() === '' || before.replace(new RegExp(`^(\\s*@(?:${memberAlt})\\s*)+`, 'u'), '').trim() === '';
-    const excluded = SUNX_EXCLUDED_COMMANDS as readonly string[];
-    const merged: typeof cmdData = cmdData === null ? null : {
-      commands: [...new Set([...cmdData.commands, ...SUNX_GROUP_COMMANDS])].filter((c) => !excluded.includes(c)),
-      // 说明不走此处——CommandPalette.cmdDescOf 对 stop/clear/continue 有权威双语条目(渲染期覆盖)
-      descriptions: cmdData.descriptions,
-      supported: [...new Set([...cmdData.supported, ...SUNX_GROUP_COMMANDS])].filter((c) => !excluded.includes(c)),
-    };
-    const items = slashItemsFor(merged, { query: token.query, atStart }, skills);
-    return items.length > 0 ? items : null;
-  }, [cmdData, input, skills, members]);
-  const slashActive = Math.min(cmdActive, Math.max(0, (slashItems?.length ?? 1) - 1));
-  const pickSlash = useCallback((item: CmdItem): void => {
-    if (!item.ok) return;
-    // caret 级插入（2026-11-28 五轮移植主对话同式）：token 起点替换+分隔符守卫+尾段保留
-    const caret = inputRef.current?.selectionStart ?? input.length;
-    const tok = slashTokenAt(input, caret);
-    const from = tok !== null ? tok.from : input.length;
-    const head = input.slice(0, from);
-    const sep = head !== '' && /\S$/.test(head) ? ' ' : '';
-    setInput(head + sep + item.cmd + ' ' + input.slice(caret));
-    setMentions([]);
-    setMentionAll(false);
-    window.setTimeout(() => inputRef.current?.focus(), 0);
-  }, [input]);
-  const pickRef = useCallback((item: RefItem): void => {
-    if (refPal === null) return;
-    // 插名称而非 id（主对话同口径,用户不感知 id）；群 send 前 expandRefNames 按目录还原 id
-    insertRefPick(setInput, {
-      sym: item.sym,
-      label: refPickLabel(item),
-      atFrom: refPal.from,
-      queryLen: refPal.query.length,
-      close: () => setRefPal(null),
-      pinTo: () => inputRef.current,
-    });
-  }, [refPal]);
-  /** 输入框点击（2026-11-28 三轮裁定「再次点击输入框再显示」）：按点击落点 caret 重估三面板——
-   *  行首 / 令牌=重开 / 面板,@ 令牌=重开 @ 面板,$/# 令牌=重开引用面板;均不命中=收口。 */
-  const onInputClick = useCallback((): void => {
-    const ta = inputRef.current;
-    const caret = ta?.selectionStart ?? input.length;
-    const v = input;
-    if (slashTokenAt(v, caret) !== null) setSlashHidden(false);
-    const m = /(^|\s)@([^\s@]*)$/.exec(v.slice(0, caret));
-    if (m !== null) {
-      setMentionOpen(true);
-      setMentionQuery(m[2] ?? '');
-      setMentionFrom(caret - (m[2]?.length ?? 0) - 1);
-      setMentionActive(0);
-      setRefPal(null);
-      return;
-    }
-    const rt = refTokenAt(v, caret);
-    if (rt !== null) {
-      setMentionOpen(false);
-      setMentionFrom(null);
-      setRefPal(rt);
-      setRefActive(0);
-      loadRefEntries();
-      return;
-    }
-    setMentionOpen(false);
-    setMentionFrom(null);
-    setRefPal(null);
-  }, [input, loadRefEntries]);
-  /** 弹层外点自关（2026-11-28 三轮裁定 + 六轮收紧「+ 点击除了弹窗以外任何地方都关闭,包括权限
+  /** 三面板（@/「/」/$#）点选/键链/再估/外点收口函数面迁拆分件 use-group-input-palette（D114 批4）。
+   *  弹层外点自关（2026-11-28 三轮裁定 + 六轮收紧「+ 点击除了弹窗以外任何地方都关闭,包括权限
    *  和模型弹窗;# $ / @ 保持原样」）：③类弹层分域接管——
    *  · +/权限/模型:弹层本体外任何处一律关(输入框、其他 pill 也算"外"),pill 开关钮 mousedown
    *    放行给 click toggle(防先关后开竞态),点弹层本体不关;
@@ -799,9 +671,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
       if (!el.closest('.sx-plus-panel')) setPlusOpen(false);
       if (!el.closest('.mode-pop, .sx-menu-pop.pill-pop')) setSettingsPop(null);
       setMenuOpen(false);
-      setMentionOpen(false);
-      setSlashHidden(true);
-      setRefPal(null);
+      closeInputPops();
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
@@ -811,91 +681,18 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
    *  主对话 renderMentionSpans(composer 形态)。五轮两处升级——①IME 组字段交叠的 chip 压平为
    *  普通段（textarea 恒透明,组字串由叠层绘制,芯片不再随组字消失）；②成员 chip 可点击跳成员
    *  会话（@全体成员 无跳转面,点击无害）。纯文本段不包 span（层与 textarea 同为逐字排版）。 */
-  const renderGroupHighlight = useCallback((text: string): ReactNode => {
-    const rest = (seg: string, key: React.Key, overlap: boolean): ReactNode => (
-      <Fragment key={key}>{!overlap && hasMentionTokens(seg) ? renderMentionSpans(seg, undefined, refLedgerRef.current, undefined, true, compRange) : seg}</Fragment>
-    );
-    const presentAll = ALL_MENTION_TOKENS.filter((tk) => text.includes(tk));
-    const tokens = [...presentAll, ...members.map((m) => `@${m.name}`)]
-      .sort((a, b) => b.length - a.length);
-    if (tokens.length === 0) {
-      return hasMentionTokens(text) ? renderMentionSpans(text, undefined, refLedgerRef.current, undefined, true, compRange) : undefined;
-    }
-    const escaped = tokens.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    const parts = text.split(new RegExp(`(${escaped.join('|')})`, 'g'));
-    if (!parts.some((p) => tokens.includes(p))) {
-      return hasMentionTokens(text) ? renderMentionSpans(text, undefined, refLedgerRef.current, undefined, true, compRange) : undefined;
-    }
-    let off = 0;
-    return parts.map((part, i) => {
-      const start = off;
-      off += part.length;
-      const overlap = compRange !== null && start < compRange.end && off > compRange.start;
-      if (tokens.includes(part) && !overlap) {
-        const isAll = (ALL_MENTION_TOKENS as readonly string[]).includes(part);
-        const member = isAll ? undefined : members.find((m) => `@${m.name}` === part);
-        return (
-          <span
-            key={i}
-            className={`hn hn-file${member !== undefined ? ' sx-group-chip-link' : ''}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (member !== undefined) onOpenMember(member.id);
-            }}
-            onMouseDown={(e) => e.preventDefault()}
-          >
-            <span className="hn-file-ico" aria-hidden="true">
-              {(ALL_MENTION_TOKENS as readonly string[]).includes(part) ? <Users size={14} strokeWidth={1.75} /> : <SunxIcon size={14} strokeWidth={1.75} />}
-            </span>
-            <span className="hn-file-at" aria-hidden="true">@</span>
-            {part.slice(1)}
-          </span>
-        );
-      }
-      return rest(part, i, overlap);
-    });
-  }, [members, compRange, onOpenMember]);
+  const renderGroupHighlight = useCallback((text: string): ReactNode => renderGroupHighlightOn(text, { members, compRange, refLedger: refLedgerRef.current, onOpenMember: (jid, txt) => onOpenMember(jid, undefined, txt) }), [members, compRange, onOpenMember]);
   /** 底栏 pill 文案（空串=跟随成员；模型名按聊天同款短名收敛） */
   const modelLabel = model === ''
     ? t('Follow members', '跟随成员')
     : (models.find((m) => m.id === model)?.model || baseModelName(model));
   const modeLabel = mode === '' ? t('Follow members', '跟随成员') : sessionModeLabel(mode);
-  /** 群消息 → 会话 ChatEntry（2026-11-27 样式重做）：主人/成员都走 UserEntryView 用户气泡；
-   *  成员来源由 fromSunx 归因行承载（与跨 Sunx 消息同一件），正文/回执/回复走扩展槽。 */
-  const entryOf = useCallback((m: SunxRoomMessage): ChatEntry => ({
-    key: m.id,
-    kind: 'user',
-    md: m.text,
-    ts: m.ts,
-    ...(m.images !== undefined && m.images.length > 0 ? { images: m.images } : {}),
-    ...(m.kind !== 'human' || m.from.kind === 'sunx'
-      // runSeq 随归因行（2026-11-28 七轮「群聊点击 sunx 跳转后定位到发/收消息位置」）：
-      // UserEntryView 来源行点击回传 (id, runSeq)→openSunxPeerStable 定位该轮
-      ? { fromSunx: { id: m.from.id, name: m.from.name, ...(m.from.runSeq !== undefined ? { runSeq: m.from.runSeq } : {}) } }
-      : {}),
-  }), []);
   const messageById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   /** 刻度条目（2026-11-28 六轮补正「只要右侧群主气泡;亮色显示群主消息,暗色显示回复的第一条消息」）：
    *  刻度=仅群主消息（entryOf kind='user'）;紧随其后的第一条成员消息转 kind='assistant' 作回复
    *  预览（ChatRail 预览卡:亮行=pv-user 群主,暗行=pv-reply 回复首条）,后续成员消息不入刻度;
    *  DOM 锚 data-entry-key=m.id 同源,回复条锚=该成员气泡自身。 */
-  const railEntries = useMemo<ChatEntry[]>(() => {
-    const out: ChatEntry[] = [];
-    let replyTaken = false;
-    for (const m of messages) {
-      const fromMember = m.kind !== 'human' || m.from.kind === 'sunx';
-      if (fromMember) {
-        if (!replyTaken) {
-          out.push({ ...entryOf(m), kind: 'assistant' });
-          replyTaken = true;
-        }
-        continue;
-      }
-      replyTaken = false;
-      out.push(entryOf(m));
-    }
-    return out;
-  }, [messages, entryOf]);
+  const railEntries = useMemo(() => groupRailEntries(messages), [messages]);
 
   /** 刻度当前位模型反查（ChatRail activeKeyAt 入参=判定线内容坐标）：视口 y=rect.top+(line−scrollTop),
    *  二分最后一只「群主」气泡——成员气泡也在 DOM 但不入刻度序列,不过滤则反查恒断档 */
@@ -978,60 +775,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     if (pick.labels.length > 0) void answerAsk(item.pid, { type: 'selected', labels: pick.labels });
   }, [answerAsk, askPicks]);
 
-  const addMention = useCallback((m: SunxGroupMemberRow): void => {
-    setMentions((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, { id: m.id, name: m.name }]));
-    setMentionAll(false);
-    const token = `@${m.name} `;
-    setInput((v) => {
-      if (mentionFrom !== null) return `${v.slice(0, mentionFrom)}${token}${v.slice(mentionFrom + 1 + mentionQuery.length)}`;
-      return `${v}${v === '' || v.endsWith(' ') ? '' : ' '}${token}`;
-    });
-    setMentionOpen(false);
-    setMentionFrom(null);
-    setMentionQuery('');
-  }, [mentionFrom, mentionQuery]);
-  const addAll = useCallback((): void => {
-    setMentions([]);
-    setMentionAll(true);
-    const token = `${allMentionToken()} `;
-    setInput((v) => {
-      if (mentionFrom !== null) return `${v.slice(0, mentionFrom)}${token}${v.slice(mentionFrom + 1 + mentionQuery.length)}`;
-      return `${v}${v === '' || v.endsWith(' ') ? '' : ' '}${token}`;
-    });
-    setMentionOpen(false);
-    setMentionFrom(null);
-    setMentionQuery('');
-  }, [mentionFrom, mentionQuery]);
-
-  /** 气泡段渲染（2026-11-28 七轮「文本片段还是没有 chip 显示」）：发送期展开落档的
-   *  body-snippet/text-selection 全文围栏在显示侧折回 ⟦token⟧ 芯片（splitBrowserFences,
-   *  主对话用户气泡同手法）,文本段交 GroupMentions（@chip+其余 token 着色）。 */
-  const GroupBodySegments = useCallback(({ md, mentions: segMentions, mentionAll: segAll }: {
-    md: string;
-    mentions?: SunxRoomTarget[];
-    mentionAll?: boolean;
-  }): JSX.Element => (
-    <>
-      {splitBrowserFences(md).map((seg, i) => (
-        'fence' in seg ? (
-          <RefTokenChip key={i} inner={seg.label} isTerm={seg.kind === 'text-selection'} content={seg.fence} />
-        ) : (
-          <GroupMentions key={i} text={seg.text} mentions={segMentions} mentionAll={segAll} onOpenMember={(jid, txt) => onOpenMember(jid, undefined, txt)} />
-        )
-      ))}
-    </>
-  ), [onOpenMember]);
-  /** $/# id→名称 显示替换（2026-11-28 七轮「用户气泡显示的也是 id?」）：气泡显示层按目录把
-   *  id 形态换成名称（发送仍是 id,模型契约不变）;长 id 先换防前缀吞并（expandRefNames 同式）。 */
-  const displayRefNames = useCallback((md: string): string => {
-    let out = md;
-    const subs = [
-      ...refEntries.agents.map((a) => ({ sym: '$', id: a.id, label: refPickLabel(a) })),
-      ...refEntries.teams.map((g) => ({ sym: '#', id: g.id, label: refPickLabel(g) })),
-    ].filter((x) => x.label !== x.id).sort((x, y) => y.id.length - x.id.length);
-    for (const x of subs) out = out.split(`${x.sym}${x.id}`).join(`${x.sym}${x.label}`);
-    return out;
-  }, [refEntries]);
   return (
     <div className={`sx-group-page${searchOpen ? ' searching' : ''}${sunxPanelOpen ? ' paneled' : ''}`} aria-label={t('Group chat', '群聊')}>
       <div className="sx-group-main" ref={mainRef}>
@@ -1182,7 +925,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
               : (md: string) => (
                 <div className="user-md-plain">
                   {/* 围栏折回芯片 + $/# id→名称 显示替换（2026-11-28 七轮） */}
-                  <GroupBodySegments md={displayRefNames(md)} mentions={m.mentions} mentionAll={m.mentionAll === true} />
+                  <GroupBodySegments md={displayRefNamesOn(md, refEntries)} mentions={m.mentions} mentionAll={m.mentionAll === true} onOpenMember={(jid, txt) => onOpenMember(jid, undefined, txt)} />
                 </div>
               );
             return (
@@ -1195,7 +938,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                 {/* 引用区固定槽（2026-11-28 六轮「像折叠按钮一样开辟固定区域,不是浮层」）：
                     渲染在气泡顶缘、滚动区之外——弧度随泡、滚动条不进入 */}
                 <UserEntryView
-                  entry={entryOf(m)}
+                  entry={groupMessageEntry(m)}
                   conn={conn}
                   alignLeft={fromMember}
                   {...(fromMember ? { bubbleMaxHeight: 480 } : {})}
@@ -1272,29 +1015,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
             highlight={renderGroupHighlight(input)}
             onChange={(v) => {
               setInput(v);
-              const caret = inputRef.current?.selectionStart ?? v.length;
-              const match = /(^|\s)@([^\s@]*)$/.exec(v.slice(0, caret));
-              const rt = refTokenAt(v, caret);
-              if (match !== null) {
-                setMentionOpen(true);
-                setMentionQuery(match[2] ?? '');
-                setMentionFrom(caret - (match[2]?.length ?? 0) - 1);
-                setMentionActive(0); // 查询变更重置游标（残留箭头位防落空）
-                setRefPal(null);
-              } else if (rt !== null) {
-                // $/# 引用面板（2026-11-28 三轮裁定）：与 @ 互斥（同一 caret 前缀不可能同时命中）
-                setMentionOpen(false);
-                setMentionFrom(null);
-                setRefPal(rt);
-                setRefActive(0);
-                loadRefEntries();
-              } else {
-                setMentionOpen(false);
-                setMentionFrom(null);
-                if (refPal !== null) setRefPal(null);
-              }
-              // 「/」面板：继续输入即复位外点收口闸（再显示）
-              if (slashTokenAt(v, inputRef.current?.selectionStart ?? v.length) !== null) setSlashHidden(false);
+              syncPalettesOnChange(v); // 三面板（@/「/」/$#）开关态机=D114 批4 单点
             }}
             onBeforeInput={onBeforeInputGuard}
             onPasteGuard={onPasteGuard}
@@ -1305,67 +1026,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
             onKeyDown={(e) => {
               // token 原子性 keydown 前奏（字符键钉尾/←→ 跨 token/组合复位/退格整删）——D114 批3 单点
               if (groupTokenKeydownPrologue(e, { input, guardSpans, composingRef, setInput, inputRef })) return;
-              // @ 成员面板键盘链（2026-11-28 六轮「@ 支持上下选择」）：↑↓ 循环(0=全体成员行) /
-              // Enter 选中 / Esc 收口;面板不在场或零候选时自然落下方分支
-              if (mentionOpen && mentionCandidates.length > 0) {
-                const rows = mentionCandidates.length + 1; // 首行=全体成员
-                if (e.key === 'ArrowDown') { e.preventDefault(); setMentionActive((a) => (a + 1) % rows); return; }
-                if (e.key === 'ArrowUp') { e.preventDefault(); setMentionActive((a) => (a - 1 + rows) % rows); return; }
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  const a = Math.min(mentionActive, rows - 1);
-                  if (a === 0) addAll();
-                  else {
-                    const c = mentionCandidates[a - 1];
-                    if (c !== undefined) addMention(c);
-                  }
-                  return;
-                }
-                if (e.key === 'Escape') { e.preventDefault(); setMentionOpen(false); setMentionFrom(null); return; }
-              }
-              // $/# 引用面板键盘链（主对话同款）：↑↓ 选行 / Tab·Enter 选中 / Esc 收口
-              if (refPal !== null && refItems !== null && refItems.length > 0) {
-                const rActive = Math.max(0, Math.min(refActive, refItems.length - 1));
-                if (e.key === 'ArrowDown') { e.preventDefault(); setRefActive(Math.min(rActive + 1, refItems.length - 1)); return; }
-                if (e.key === 'ArrowUp') { e.preventDefault(); setRefActive(Math.max(rActive - 1, 0)); return; }
-                if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing)) {
-                  e.preventDefault();
-                  pickRef(refItems[rActive]!);
-                  return;
-                }
-                if (e.key === 'Escape') { e.preventDefault(); setRefPal(null); return; }
-              }
-              // 「/」面板键盘链（主对话同款）：↑↓ 选行 / Tab 补全 / Enter 补全(查询=完整命令名时
-              // 落发送,主对话同款) / Esc 收口
-              if (slashItems !== null && slashItems.length > 0) {
-                const active = Math.min(cmdActive, slashItems.length - 1);
-                if (e.key === 'ArrowDown') { e.preventDefault(); setCmdActive(Math.min(active + 1, slashItems.length - 1)); return; }
-                if (e.key === 'ArrowUp') { e.preventDefault(); setCmdActive(Math.max(active - 1, 0)); return; }
-                const caret = (e.currentTarget as HTMLTextAreaElement).selectionStart ?? input.length;
-                const tok = slashTokenAt(input, caret);
-                const queryFull = tok !== null ? input.slice(tok.from + 1, caret) : '';
-                const item = slashItems[active]!;
-                if (e.key === 'Tab') {
-                  e.preventDefault();
-                  if (tok !== null) setInput((prev) => prev.slice(0, tok.from) + item.cmd + ' ' + prev.slice(caret));
-                  return;
-                }
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  if (tok !== null && item.cmd !== `/${queryFull}`) {
-                    e.preventDefault();
-                    setInput((prev) => prev.slice(0, tok.from) + item.cmd + ' ' + prev.slice(Math.max(caret, tok.from)));
-                    requestAnimationFrame(() => {
-                      const ta = inputRef.current;
-                      if (ta !== null) {
-                        const to = Math.min(tok.from + item.cmd.length + 1, ta.value.length);
-                        ta.setSelectionRange(to, to);
-                      }
-                    });
-                    return;
-                  }
-                }
-                if (e.key === 'Escape') { e.preventDefault(); setSlashHidden(true); return; }
-              }
+              // 三面板键链（@成员/「/」命令/$#引用,D114 批4 单点）：消费即短路;未消费 Enter=发送（主对话同款）
+              if (paletteKeyDown(e)) return;
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void send();
@@ -1690,112 +1352,5 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         }}
       />
     </div>
-  );
-}
-
-  /** 群消息 @ 成员/全体 chip（2026-11-28 三轮裁定「全体成员也显示成蓝色,chip 与消息上下居中对齐,
-   *  左右留缝不挤」）：成员/全体同一件——图标+accent 名（.sx-group-mention inline-flex 中线对齐）；
-   *  不再走 .hn-ref pill/.hn-team warn 分色。其余段交 renderMentionSpans——/命令·$成员·#团队
-   *  蓝分色、⟦文本片段⟧ 芯片（hover 预览+复制）与主对话气泡同口径。
-   *  2026-11-28 六轮「发出的 @ chip 也要支持蓝色点击跳转」：成员 chip 可点击跳成员会话
-   *  （与输入框 chip 同语义;全体=无目标不跳转）。 */
-function GroupMentions({ text, mentions = [], mentionAll = false, onOpenMember }: {
-  text: string;
-  mentions?: SunxRoomTarget[];
-  mentionAll?: boolean;
-  /** 跳成员会话并按其正文定位（2026-11-28 九轮）：点击 @成员 chip = 定位目标会话里收到的这条 */
-  onOpenMember?: (journalId: string, text?: string) => void;
-}): JSX.Element {
-  const memberTokens = new Set(mentions.map((m) => `@${m.name}`));
-  const tokens = [
-    ...(mentionAll ? ALL_MENTION_TOKENS.filter((tk) => text.includes(tk)) : []),
-    ...memberTokens,
-  ].sort((a, b) => b.length - a.length);
-  if (tokens.length === 0) return <>{renderMentionSpans(text)}</>;
-  const escaped = tokens.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const re = new RegExp(`(${escaped.join('|')})`, 'g');
-  return (
-    <>
-      {text.split(re).filter((part) => part !== '').map((part, i) => {
-        if (!tokens.includes(part)) {
-          // 纯文本段保持原文字面（不包 span）——气泡文字节点语义不变（选择/复制/测试锚同旧）
-          return <Fragment key={i}>{hasMentionTokens(part) ? renderMentionSpans(part) : part}</Fragment>;
-        }
-        const isAll = (ALL_MENTION_TOKENS as readonly string[]).includes(part);
-        const target = isAll ? undefined : mentions.find((m) => `@${m.name}` === part);
-        const clickable = target !== undefined && onOpenMember !== undefined;
-        return (
-          <span
-            key={i}
-            className={`sx-group-mention${clickable ? ' clickable' : ''}`}
-            {...(clickable ? {
-              role: 'button',
-              tabIndex: 0,
-              onClick: (e: ReactMouseEvent) => { e.stopPropagation(); onOpenMember!(target!.id, text); },
-              onKeyDown: (e: ReactKeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onOpenMember!(target!.id, text); } },
-            } : {})}
-          >
-            <span className="sx-group-mention-ico" aria-hidden="true">
-              {(ALL_MENTION_TOKENS as readonly string[]).includes(part) ? <Users size={14} strokeWidth={1.75} /> : <SunxIcon size={14} strokeWidth={1.75} />}
-            </span>
-            {/* 2026-11-28 八轮「英文下用一个单词标识全体成员」：气泡 chip 显示层本地化
-                （EN=Everyone 单词;底层令牌与输入框 chip 恒原文——输入框高亮层有字宽对齐硬约束） */}
-            {isAll ? t('all', '全体成员') : part.slice(1)}
-          </span>
-        );
-      })}
-    </>
-  );
-}
-
-/** 引用行：复用用户气泡的既有次级文字/项目图标件；可点则跳到原气泡。
- *  2026-11-28 四轮裁定：常驻 1 行 sticky 钉气泡顶（不随限高滚动区滚走,灰标样式）,
- *  「跳到引用气泡」data-tip 去除。 */
-function GroupQuoteLine({ text, mentions, mentionAll, onOpen, onOpenMember }: {
-  text: string;
-  mentions?: SunxRoomTarget[];
-  mentionAll?: boolean;
-  onOpen?: () => void;
-  onOpenMember?: (journalId: string, text?: string) => void;
-}): JSX.Element {
-  return (
-    <div
-      className={`sx-group-quote-line${onOpen !== undefined ? ' clickable' : ''}`}
-      role={onOpen !== undefined ? 'button' : undefined}
-      tabIndex={onOpen !== undefined ? 0 : undefined}
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (onOpen === undefined) return;
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); }
-      }}
-    >
-      <CornerUpLeft size={14} strokeWidth={1.75} aria-hidden="true" />
-      <span className="sx-group-quote-text">
-        <GroupMentions text={text} mentions={mentions} mentionAll={mentionAll} onOpenMember={onOpenMember} />
-      </span>
-    </div>
-  );
-}
-
-/** 成员消息来源行的「发送给」后缀：目标=群主用既有 SUNX badge，目标=成员用既有 Sunx 名称件。 */
-function GroupTarget({ target, onOpenMember, text }: {
-  target: SunxRoomPeerRef;
-  onOpenMember: (journalId: string, text?: string) => void;
-  /** 成员消息正文（2026-11-28 九轮）：点击发送给目标 → 目标会话按此正文定位收到的消息 */
-  text?: string;
-}): JSX.Element {
-  const isGroup = target.kind === 'group' || isGroupChatId(target.id);
-  return (
-    <>
-      <span>{t('to', '发送给')}</span>
-      {isGroup ? (
-        <span className="sx-sunx-badge">{t('Owner', '群主')}</span>
-      ) : (
-        <button type="button" className="user-from-sunx-btn" onClick={() => onOpenMember(target.id, text)}>
-          <SunxIcon size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>{target.name}</span>
-        </button>
-      )}
-    </>
   );
 }
