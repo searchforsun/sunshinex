@@ -481,6 +481,9 @@ describe('T4δ 会话切换独立:两 Chat 先后打开投影隔离 + 经 UI 返
       fireEvent.click(await findGroupByRoot(env.root));
       fireEvent.click(await findOpenSessionRow());
       await waitFor(() => expect(screen.getByText(/./, { selector: '.chat-title-text' })).toBeDefined(), { timeout: 5_000 });
+      // attach 落定锚(2026-11-29):播种转录首句渲染=attach 完成且会话视图在座——标题帧先到、
+      // 播种后至的窗口内提交会被弹回 HOME(实测),不赌帧序
+      await waitFor(() => expect(container.textContent).toContain('历史第一句'), { timeout: 10_000 });
       await submit('s1 目标');
       await waitFor(() => expect(container.textContent).toContain('s1 终答'), { timeout: 10_000 });
 
