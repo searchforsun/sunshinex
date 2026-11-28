@@ -15,6 +15,25 @@ import type { ChainAction } from '../types';
  * ——v3 自身语义,非旧档归一。
  */
 
+// ===== D81 行词汇处置（编译期穷尽守卫,运行零产物）=====
+// 双 reduce 靠「行类型不相交」隐式契约维持的病根（D81）在 seglog 侧同样收口：JournalEvent 行
+// 全集被 SegRowHandled∪SegRowIgnored 恰一覆盖——journal.ts 行词汇新增而未在此两集合显式裁决
+// （handled=入上方链处理/ignored=登记忽略）即编译红。reduceSegRows 本体保持 SegRowLike 松形
+// （解析容错「未知行型忽略」=本读面契约,坏行字段缺省回落,运行期行为不受守卫影响）；链内
+// handled 分支与本集合一一对应（改链须同表,人工纪律+黄金档逐字节钉在座）。
+type SegRowHandled = 'seg' | 'seg-update' | 'run-open' | 'runmeta' | 'truncate';
+type SegRowIgnored =
+  | 'header' | 'user' | 'msg' | 'msg-update' | 'snapshots' | 'chain' | 'compact' | 'todos' | 'model' | 'view' | 'ctx-snap'
+  | 'steer' | 'board' | 'delegation' | 'subagent' | 'wake-schedule' | 'pending-open' | 'pending-resolve';
+type SegRowCoverage =
+  [JournalEvent['t']] extends [SegRowHandled | SegRowIgnored]
+    ? [SegRowHandled | SegRowIgnored] extends [JournalEvent['t']]
+      ? true
+      : never
+    : never;
+const SEG_ROW_COVERAGE: SegRowCoverage = true;
+void SEG_ROW_COVERAGE;
+
 /** 内核段级事件 → v3 行(write 映射单点,daemon(P2)/TUI(P3) 写者共用):
  *  seg-open 的 run→run-open 行、assistant/thinking 开启段不落(等 seg-close)、其余即终态落 seg 行
  *  (tool 带 result 时回填行随落);seg-close 落闭合段终态;seg-update 落回填行;truncate 落截断行。

@@ -536,6 +536,32 @@ export function reduceJournal(events: JournalEvent[]): JournalReplay {
         if (snap !== undefined) r.snapshot = snap; // 末行为准；不合法行视同不存在
         break;
       }
+      // ===== 显式忽略面（D81 穷尽守卫的裁决登记）：v3 段级行/机制行归 seglog 读面专取（各读面
+      // 单点见 journal.ts 行注释）——reduceJournal=上下文/参数面重放（v1/v2+快照行），转录/板影/
+      // 调度/挂起各行非本读面,逐个显式 break 保隐式漏网变显式裁决 =====
+      case 'snapshots':
+      case 'seg':
+      case 'seg-update':
+      case 'run-open':
+      case 'runmeta':
+      case 'truncate':
+      case 'steer':
+      case 'board':
+      case 'delegation':
+      case 'subagent':
+      case 'wake-schedule':
+      case 'pending-open':
+      case 'pending-resolve':
+        break;
+      default: {
+        // D81 穷尽守卫（D11 describeIncomplete 先例同形）：JournalEvent 新增行类型未在此 switch
+        // 显式裁决（处理或登记忽略）即编译红——双 reduce 靠「行类型不相交」隐式契约维持、新词汇
+        // 漏同步无工具兜底的病根（D81）就此收口。运行期未知行（parse 盲转保留的未来行）落此
+        // 忽略,行为与守卫前逐字节一致（黄金档钉在座）
+        const _exhaustive: never = e;
+        void _exhaustive;
+        break;
+      }
     }
   }
   return r;
