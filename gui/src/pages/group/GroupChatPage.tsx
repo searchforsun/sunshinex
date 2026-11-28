@@ -5,7 +5,7 @@
  * 查询侧栏=sx-sidebar + sx-resizer + sx-search-*（可拖宽）。房间数据靠 seq 游标轮询。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowDown, ArrowUp, Check, ChevronDown, Copy, CornerUpLeft, KanbanSquare, MessagesSquare, MoreHorizontal, PanelLeft, Search, Users, X,
@@ -13,16 +13,14 @@ import {
 import { NavButtons } from '../../NavButtons';
 import type { NavControls } from '../../nav-history';
 import type { Connection } from '../../connection';
-import type {
-  SunxGroupDetail, SunxGroupMemberRow, SunxGroupSearchHit, SunxRoomMessage, SunxRoomTarget,
-} from '../../connection-types';
+import type { SunxGroupMemberRow, SunxRoomTarget } from '../../connection-types';
 import type { GuiAskReq } from '../../connection-types';
 import { AskCard, pickAnswered, type AskPick } from '../chat/PendingCards';
 import { t, useLanguage } from '../../i18n';
 import { AskPager, useAskCursor } from '../chat/AskPager';
 import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
 import { useGroupInputPalette } from './use-group-input-palette';
-import { ALL_MENTION_TOKENS, GroupBodySegments, GroupQuoteLine, GroupTarget, displayRefNamesOn, fmtTime, groupMessageEntry, groupRailEntries, renderGroupHighlightOn } from './group-message-view';
+import { ALL_MENTION_TOKENS, GroupBodySegments, GroupQuoteLine, GroupTarget, displayRefNamesOn, groupMessageEntry, groupRailEntries, renderGroupHighlightOn } from './group-message-view';
 import { DESTRUCTIVE, SUNX_EXCLUDED_COMMANDS, SUNX_GROUP_COMMANDS } from './group-commands';
 import { SunxIcon } from '../../sunx-icon';
 import { MarkdownCached, mdComponentsPlain, ModeIcon } from '../Chat';
@@ -30,7 +28,6 @@ import { UserEntryView, baseModelName } from '../chat/EntryViews';
 import { ChatRail } from '../chat/ChatRail';
 import { ImageLightbox } from '../../ImageLightbox';
 import { NewSunxDialog } from '../../welcome/NewSunxDialog';
-import { SunxBoardTab } from '../../tabs/SunxBoardTab';
 import { ComposerPlusPanel } from '../../composer/ComposerPlusPanel';
 import { ComposerCard } from '../../composer/ComposerCard';
 import { ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
@@ -42,49 +39,18 @@ import {
 import { expandRefNames, unknownRefTokens } from '../chat/ref-palette';
 import { SelActionsOverlay } from '../chat/SelActionsOverlay';
 import { EffortChip, EffortSlider } from '../../effort-slider';
-import { chaseScrollBottom, rAFConverge } from '../../ui-util';
+import { chaseScrollBottom } from '../../ui-util';
 import { PlusAddIcon } from '../../sidebar/project-menu-util';
 import { MAX_IMAGES, loadImages } from '../../images';
 import { localizeNotice } from '../../i18n-notice';
-import { MIN_TAB_WIDTH } from '../../tabs/tab-state';
-import { MAIN_MIN_WIDTH, chatMaxFor } from '../../thread-width';
-import { zoomScale } from '../../ui-zoom';
+import { chatMaxFor } from '../../thread-width';
+import { GroupSearchPanel, GroupSunxPanel } from './group-side-panels';
+import { capGroupCache, groupDrafts, useGroupRoom } from './use-group-room';
 
+/** 群三缓存（房间/滚动/草稿）+缓存帽+测试复位缝随 D114 批5 迁 use-group-room——此处再导出保
+ *  既有导入面（group-chat-page.test 消费 resetGroupChatCachesForTests）。 */
+export { resetGroupChatCachesForTests } from './use-group-room';
 const GROUPS_CHANGED_EVENT = 'sunx-groups-changed';
-/** 群房间缓存（2026-11-28 九轮「为什么每次进入群聊都有加载的状态,不走内存吗」）：模块级按
- *  groupId 存 detail/messages/cursor/hasMore（群草稿/滚动驻留同口径）——重进即用缓存渲染
- *  （无「Group」过渡态）,轮询后台刷新;daemon 侧房间变化经 poll reset 自纠。 */
-const groupRoomCache = new Map<string, { detail: SunxGroupDetail; messages: SunxRoomMessage[]; cursor: number; hasMore: boolean }>();
-/** 群聊滚动位置驻留（2026-11-28 七轮「上次显示到哪里,再切回时定位到哪里,不要一直定位到底部」）：
- *  模块级按 groupId 存「锚消息 seq+视口内偏移+scrollTop 兜底」（群草稿驻留同口径）——群条目带
- *  content-visibility 估算高度,裸 scrollTop 回放会被水合顶偏,恢复走锚节点对齐+rAFConverge 收敛。 */
-const groupScrolls = new Map<string, { seq: number; rel: number; top: number }>();
-/** 群草稿驻留（2026-11-28 五轮移植主对话「切会话草稿不丢」）：模块级按 groupId 存 input/images
- *  （App 生命周期内,驻留座同口径）；切群/关页再回不丢草稿，提交通后由保活 effect 落空值。 */
-const groupDrafts = new Map<string, { input: string; images: string[]; contents?: Array<[string, string]> }>();
-/** 群视图缓存帽（D114 批2）：三 Map 同帽逐最旧插入项（Map 保序;当前群豁免——挂载即读缓存,
- *  逐到在座群=回「加载中」过渡态,九轮缓存裁定要防的正是它）。上限 GROUP_CACHE_CAP 按会话驻留
- *  座三倍口径——群页独占整页,单用户同时活跃群有限。 */
-const GROUP_CACHE_CAP = 12;
-function capGroupCache<T>(map: Map<string, T>, keep?: string): void {
-  while (map.size > GROUP_CACHE_CAP) {
-    let victim: string | undefined;
-    for (const k of map.keys()) {
-      if (k !== keep) {
-        victim = k;
-        break;
-      }
-    }
-    if (victim === undefined) return; // 只剩 keep（size≤CAP 才可能）——守卫防死循环
-    map.delete(victim);
-  }
-}
-/** 测试复位缝（resetTitleCacheForTests 先例）：三 Map 模块级跨用例残留的显式清档口 */
-export function resetGroupChatCachesForTests(): void {
-  groupRoomCache.clear();
-  groupScrolls.clear();
-  groupDrafts.clear();
-}
 type AskAnswer = Parameters<Connection['replyAsk']>[1];
 
 interface GroupChatPageProps {
@@ -111,13 +77,6 @@ interface GroupChatPageProps {
 export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   useLanguage();
   const { conn, groupId, onClose, onOpenMember, onOpenSession, onError, searchOpen, onSearchClose, onToggleSearch, menuClosed, onToggleMenu, nav } = props;
-  const cachedRoom = groupRoomCache.get(groupId);
-  const [detail, setDetail] = useState<SunxGroupDetail | null>(() => cachedRoom?.detail ?? null);
-  const [messages, setMessages] = useState<SunxRoomMessage[]>(() => cachedRoom?.messages ?? []);
-  const [cursor, setCursor] = useState(() => cachedRoom?.cursor ?? 0);
-  const [hasMore, setHasMore] = useState(() => cachedRoom?.hasMore ?? false);
-  const [loading, setLoading] = useState(() => cachedRoom === undefined);
-  const [error, setError] = useState('');
   /** 瞬态提示（2026-11-28 五轮移植主对话 showImgHint 同语义）：未知引用等非阻断信息,4s 自隐 */
   const [hint, setHint] = useState('');
   const [input, setInput] = useState('');
@@ -126,7 +85,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [replyTo, setReplyTo] = useState<{ id: string; preview: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [supported, setSupported] = useState<string[]>([]);
-  const members = detail?.members ?? []; // 派生上提（send deps 即时求值——先于 send useCallback）
   /** Sunx 面板（2026-11-27 用户裁定「群隔离，只保留群聊顶栏这一个入口」）：右侧栏复用
    *  SunxBoardTab（groupId 过滤=本群成员），与查询侧栏互斥。 */
   const [sunxPanelOpen, setSunxPanelOpen] = useState(false);
@@ -137,15 +95,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   /** 复制群主 ID 原地回执（2026-11-28 四轮裁定）：Copy→Check 1.2s,替代底部 sx-toast */
   const [ownerCopied, setOwnerCopied] = useState(false);
   const [lightbox, setLightbox] = useState<string | undefined>(undefined);
-  const [searchQ, setSearchQ] = useState('');
-  const [searchHits, setSearchHits] = useState<SunxGroupSearchHit[]>([]);
-  /** 查询侧栏宽度=项目右栏同款可拖宽件（2026-11-27 用户裁定「查询侧栏，动态调整宽度」） */
-  const [searchWidth, setSearchWidth] = useState(420);
-  /** SUNX 面板宽度（2026-11-28 三轮裁定「拖动侧栏宽度要加回来」）：与查询侧栏同一 .sx-resizer 件 */
-  const [sunxPanelWidth, setSunxPanelWidth] = useState(360);
-  const [activeSeq, setActiveSeq] = useState<number | null>(null);
-  /** 回到底部钮显隐（2026-11-28 三轮裁定「发送按钮正上方要有回到底部按钮」）：非贴底(80px 同主对话)即显 */
-  const [atBottom, setAtBottom] = useState(true);
   /** 「+」面板（2026-11-27 用户裁定「+ 中去掉文件，其他都可以」）：ComposerPlusPanel 无 session/root
    *  → 文件区天然不渲染；图片附件/命令/技能/子智能体/团队保留 */
   const [plusOpen, setPlusOpen] = useState(false);
@@ -170,8 +119,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
    *  群主列不在 .sx-main 内，App 的 RO 写不到——本列自挂同一 chatMaxFor 阶梯 RO。 */
   const mainRef = useRef<HTMLDivElement | null>(null);
 
-  const cursorRef = useRef(0);
-  const messagesRef = useRef<SunxRoomMessage[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   /** 草稿内在场 ⟦token⟧ 集（2026-11-28 八轮「主动删除也从缓存去除」）：差集消费——删除的
@@ -180,11 +127,14 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   /** 片段私有账本（2026-11-28 十一轮「参考普通会话的文本片段选中」）：token→全文,插入即写、
    *  删除即清;芯片 hover/发送展开读它（不再依赖跨面共享的全局注册表,避免与主对话同键串内容） */
   const refLedgerRef = useRef<Map<string, string>>(new Map());
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const searchRef = useRef<HTMLElement | null>(null);
   const nodeBySeq = useRef(new Map<number, HTMLDivElement>());
-  const atBottomRef = useRef(true);
-  const sunxPanelRef = useRef<HTMLElement | null>(null);
+  // 房间数据面（D114 批5 单点）：装载/轮询/分页/滚动驻留+revealSeq 高亮——态与函数经 hook 返回,
+  // 装载期 effect 房间面随 hook、composer 面复位留宿主平行 effect（拆分纪律见 hook 头注）
+  const {
+    detail, setDetail, messages, hasMore, loading, error, setError,
+    activeSeq, atBottom, atBottomRef, poll, loadOlder, revealSeq, onScroll,
+  } = useGroupRoom({ conn, groupId, searchOpen, scrollRef, nodeBySeq });
+  const members = detail?.members ?? []; // 派生上提（send/palette deps 即时求值——先于两者 useCallback）
   // 三面板键链（@成员/「/」命令/$#引用,D114 批4 单点）：面板态+候选派生+点选/键链/外点收口
   // 全在拆分件 hook,宿主经 opts 注入成员表与 mentions/mentionAll 写面（send 守卫消费）
   const {
@@ -195,14 +145,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     onInputClick, syncPalettesOnChange, paletteKeyDown, closeInputPops,
   } = useGroupInputPalette({ conn, input, setInput, inputRef, members, setMentions, setMentionAll });
 
-  useEffect(() => { cursorRef.current = cursor; }, [cursor]);
-  useEffect(() => { messagesRef.current = messages; }, [messages]);
-  // 房间缓存写入（与上行恢复配对）：装载/轮询刷新即落缓存,重进零过渡态
-  useEffect(() => {
-    if (detail === null) return;
-    capGroupCache(groupRoomCache, groupId);
-    groupRoomCache.set(groupId, { detail, messages, cursor, hasMore });
-  }, [groupId, detail, messages, cursor, hasMore]);
   // 瞬态提示自隐（4s）
   useEffect(() => {
     if (hint === '') return;
@@ -210,97 +152,10 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     return () => window.clearTimeout(id);
   }, [hint]);
 
-  const mergeMessages = useCallback((incoming: SunxRoomMessage[], reset: boolean): void => {
-    if (reset) {
-      setMessages(incoming);
-      return;
-    }
-    setMessages((prev) => {
-      const map = new Map(prev.map((m) => [m.id, m]));
-      for (const m of incoming) map.set(m.id, m);
-      return [...map.values()].sort((a, b) => a.seq - b.seq);
-    });
-  }, []);
 
-  const poll = useCallback(async (): Promise<void> => {
-    try {
-      const r = await conn.sunxGroupMessages(groupId, { after: cursorRef.current });
-      if (r.reset === true) {
-        mergeMessages(r.messages, true);
-      } else if (r.messages.length > 0) {
-        mergeMessages(r.messages, false);
-      }
-      setCursor(r.cursor);
-      cursorRef.current = r.cursor;
-      setHasMore((v) => (r.reset === true ? r.hasMore : v));
-    } catch (e) {
-      // 查询侧栏开着时静默（错误条属查询面自管,轮询失败不打断浏览）；关着=常规轮询失败可见化
-      if (!searchOpen) setError(e instanceof Error ? e.message : String(e));
-    }
-  }, [conn, groupId, mergeMessages, searchOpen]);
-
-  const loadInitial = useCallback(async (): Promise<void> => {
-    // 有房间缓存不置装载态（2026-11-28 九轮「不走内存吗」）：缓存已在渲染,刷新静默进行
-    setLoading(groupRoomCache.get(groupId) === undefined);
-    setError('');
-    try {
-      const [d, r] = await Promise.all([
-        conn.sunxGroupDetail(groupId),
-        conn.sunxGroupMessages(groupId, { limit: 200 }),
-      ]);
-      setDetail(d);
-      // 滚动位置恢复（2026-11-28 七轮）：上次离开时的 scrollTop 初载回放（内容高度基本同构）；
-      // 无存档=贴底跟随（atBottomRef 缺省 true,跟随 effect 兜底）。有存档先落非贴底——
-      // 否则首帧 [messages] 跟随 effect 抢先跳底,rAF 恢复被顶掉
-      const saved = groupScrolls.get(groupId);
-      if (saved !== undefined) atBottomRef.current = false;
-      setMessages(r.messages);
-      setCursor(r.cursor);
-      cursorRef.current = r.cursor;
-      setHasMore(r.hasMore);
-      if (saved !== undefined) {
-        // 锚节点对齐恢复:先按 saved.top 粗落,再按「锚消息视口偏移=saved.rel」rAFConverge 收敛
-        // （群条目 content-visibility 估算高度会被水合顶偏,裸 scrollTop 必漂）
-        window.requestAnimationFrame(() => {
-          const el = scrollRef.current;
-          if (el === null) return;
-          el.scrollTop = saved.top;
-          const node = saved.seq > 0
-            ? el.querySelector<HTMLElement>(`.sx-group-msg[data-seq="${saved.seq}"]`)
-            : null;
-          if (node !== null) {
-            const align = (): number => node.getBoundingClientRect().top - el.getBoundingClientRect().top - saved.rel;
-            el.scrollTop += align();
-            rAFConverge(el, align, (delta) => { el.scrollTop += delta; }, 2);
-          }
-          atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-          setAtBottom(atBottomRef.current);
-        });
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
-    }
-  }, [conn, groupId]);
-
+  // 装载/切群 composer 面（房间面 hydrate+loadInitial+滚动存档随 use-group-room hook,拆分纪律
+  // 见其头注——同 deps 两 effect 按声明序执行,与原单 effect 内序语义等价）：
   useEffect(() => {
-    // 房间缓存优先（2026-11-28 九轮「不走内存吗」）：重进/切群即用缓存渲染(无过渡态),
-    // 无缓存才落装载态;loadInitial/轮询随后刷新,daemon 变化经 poll reset 自纠
-    const cached = groupRoomCache.get(groupId);
-    // 回场定位（2026-11-28 十轮「每次进入群聊还是回到底部」根因）：有滚动快照时先关掉贴底跟随，
-    // 否则缓存消息首帧的 [messages] 跟随 effect 抢先跳底并触发 scroll → onScroll 距底<80 把快照删了,
-    // loadInitial 再读已无存档=恒回底部。先立非贴底旗，快照才活到恢复时刻。
-    if (groupScrolls.get(groupId) !== undefined) atBottomRef.current = false;
-    setDetail(cached?.detail ?? null);
-    setMessages(cached?.messages ?? []);
-    setCursor(cached?.cursor ?? 0);
-    cursorRef.current = cached?.cursor ?? 0;
-    setHasMore(cached?.hasMore ?? false);
-    setLoading(cached === undefined);
-    setError('');
-    setActiveSeq(null);
-    nodeBySeq.current.clear();
     setPlusOpen(false);
     setModel('');
     setMode('');
@@ -310,37 +165,12 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     setImages(draft?.images ?? []);
     refLedgerRef.current = new Map(draft?.contents ?? []); // 账本随草稿回场
     draftTokensRef.current = new Set([...(draft?.input ?? '').matchAll(/⟦[^⟧]{1,120}⟧/g)].map((m) => m[0]));
-    void loadInitial();
     void conn.commands().then(
       (r) => setSupported([...new Set([...r.supported, ...SUNX_GROUP_COMMANDS])].filter((c) => c !== '/plan')),
       () => setSupported([...SUNX_GROUP_COMMANDS]),
     );
     void conn.models().then((r) => setModels(r.choices), () => setModels([]));
-    // 滚动位置离场存档（2026-11-28 七轮,与初载恢复配对）：锚=视口下缘上 40px 的最后一条消息
-    // （seq+视口内偏移）+scrollTop 兜底;贴底(距底<80)不存档,回场自然贴底。
-    // 元素在 effect 体捕获——卸载序里 ref 先于 passive cleanup 置 null,cleanup 读 ref 恒 null
-    // （实测存档从未执行=回场恒贴底的根因）
-    const scrollEl = scrollRef.current;
-    return () => {
-      if (scrollEl === null) return;
-      const dist = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight;
-      if (dist < 80) return;
-      const rect = scrollEl.getBoundingClientRect();
-      let seq = 0;
-      let rel = 0;
-      for (const node of scrollEl.querySelectorAll<HTMLElement>('.sx-group-msg[data-seq]')) {
-        const r = node.getBoundingClientRect();
-        if (r.top <= rect.bottom - 40) {
-          seq = Number(node.dataset.seq);
-          rel = r.top - rect.top;
-        } else {
-          break;
-        }
-      }
-      capGroupCache(groupScrolls, groupId);
-      groupScrolls.set(groupId, { seq, rel, top: scrollEl.scrollTop });
-    };
-  }, [conn, groupId, loadInitial]);
+  }, [conn, groupId]);
 
   // 草稿保活（与上行恢复配对）：输入/图片变化即落驻留表（切群/关页再回不丢）
   useEffect(() => {
@@ -362,14 +192,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     draftTokensRef.current = cur;
   }, [input]);
 
-  // 成员状态（running/awaiting）刷新：ask_question 挂起在成员会话，群页据此弹同一张 ask 卡并跳转
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      void conn.sunxGroupDetail(groupId).then((d) => setDetail(d), () => undefined);
-    }, 1500);
-    return () => window.clearInterval(id);
-  }, [conn, groupId]);
-
   const addImages = useCallback(async (files: File[]): Promise<void> => {
     const loaded = await loadImages(files);
     if (loaded.length === 0) return;
@@ -380,22 +202,9 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     setImages((prev) => [...prev, ...loaded].slice(0, MAX_IMAGES));
   }, [images]);
 
+  // 查询侧栏与 Sunx 面板共用右缘：查询打开即收面板（聚焦定时器随 GroupSearchPanel 挂载自管）
   useEffect(() => {
-    const id = window.setInterval(() => { void poll(); }, 1500);
-    const onFocus = (): void => { void poll(); };
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [poll]);
-
-  const searchFocusTimer = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (!searchOpen) return;
-    setSunxPanelOpen(false); // 查询侧栏与 Sunx 面板共用右缘，查询打开即收面板
-    searchFocusTimer.current = window.setTimeout(() => searchInputRef.current?.focus(), 30);
-    return () => window.clearTimeout(searchFocusTimer.current); // 卸载清聚焦定时器（快关后不空转）
+    if (searchOpen) setSunxPanelOpen(false);
   }, [searchOpen]);
 
   // 主对话同源动态限宽：群主列实时宽经 chatMaxFor 阶梯落 --chat-max（流区/输入卡同令）
@@ -409,144 +218,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-
-  // 新消息在底部时跟随；否则保留位置（新消息胶囊由下方滚动条/轮询自然出现）
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el === null) return;
-    if (atBottomRef.current) el.scrollTop = el.scrollHeight;
-  }, [messages]);
-
-  /** 滚动快照存档（2026-11-28 七轮「上次显示到哪里,再切回时定位到哪里」）：滚动时节流 500ms
-   *  落锚快照（视口下缘上 40px 的最后一条消息 seq+视口内偏移+scrollTop 兜底）——卸载清理里
-   *  ref 已被 React 置 null 且 DOM 已脱离（实测存档从未执行）,活滚动面才是可靠存档点 */
-  const lastSnapRef = useRef(0);
-  const saveScrollSnapshot = useCallback((): void => {
-    const el = scrollRef.current;
-    if (el === null) return;
-    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
-    if (dist < 80) {
-      groupScrolls.delete(groupId); // 贴底不存档,回场自然贴底
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    let seq = 0;
-    let rel = 0;
-    for (const node of el.querySelectorAll<HTMLElement>('.sx-group-msg[data-seq]')) {
-      const r = node.getBoundingClientRect();
-      if (r.top <= rect.bottom - 40) {
-        seq = Number(node.dataset.seq);
-        rel = r.top - rect.top;
-      } else {
-        break;
-      }
-    }
-    capGroupCache(groupScrolls, groupId);
-    groupScrolls.set(groupId, { seq, rel, top: el.scrollTop });
-  }, [groupId]);
-  const onScroll = useCallback((): void => {
-    const el = scrollRef.current;
-    if (el === null) return;
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    atBottomRef.current = near;
-    setAtBottom(near);
-    const now = Date.now();
-    if (now - lastSnapRef.current >= 500) {
-      lastSnapRef.current = now;
-      saveScrollSnapshot();
-    }
-  }, [saveScrollSnapshot]);
-
-  const loadOlder = useCallback(async (): Promise<void> => {
-    const first = messagesRef.current[0];
-    if (first === undefined || !hasMore) return;
-    try {
-      const r = await conn.sunxGroupMessages(groupId, { before: first.seq, limit: 200 });
-      setMessages((prev) => [...r.messages, ...prev]);
-      setHasMore(r.hasMore);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  }, [conn, groupId, hasMore]);
-
-  /** 按 seq 定位；不在已加载窗口时先向前拉一页（搜索/引用跳转共用）。
-   *  2026-11-28 四轮裁定：高亮只染气泡（CSS 作用域收窄）+ 3 秒自灭（timerRef 单点,连跳先清）。 */
-  const jumpTimerRef = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(jumpTimerRef.current), []); // 卸载清高亮自灭定时器
-  const revealSeq = useCallback(async (seq: number): Promise<void> => {
-    const go = (): void => {
-      const node = nodeBySeq.current.get(seq);
-      if (node === undefined) return;
-      node.scrollIntoView({ block: 'center', behavior: 'auto' });
-      setActiveSeq(seq);
-      window.clearTimeout(jumpTimerRef.current);
-      jumpTimerRef.current = window.setTimeout(() => setActiveSeq((cur) => (cur === seq ? null : cur)), 3000);
-    };
-    if (messagesRef.current.some((m) => m.seq === seq)) {
-      go();
-      return;
-    }
-    try {
-      const r = await conn.sunxGroupMessages(groupId, { before: seq + 1, limit: 200 });
-      if (r.messages.length > 0) {
-        mergeMessages(r.messages, false);
-        window.requestAnimationFrame(go);
-      }
-    } catch {
-      // 定位失败不报错（旧消息已清理）
-    }
-  }, [conn, groupId, mergeMessages]);
-
-  const runSearch = useCallback(async (): Promise<void> => {
-    const q = searchQ.trim();
-    if (q === '') {
-      setSearchHits([]);
-      return;
-    }
-    try {
-      const r = await conn.sunxGroupSearch(groupId, q, 50);
-      setSearchHits(r.results);
-    } catch (e) {
-      onError(e instanceof Error ? e.message : String(e));
-    }
-  }, [conn, groupId, onError, searchQ]);
-
-  // 关键词活滤（2026-11-28 三轮裁定「还没有真正实现消息筛选，请排查」）：后端 /search 本就
-  // 大小写不敏感子串匹配,GUI 此前仅 Enter 触发=看起来"不会筛"——改为输入即查（250ms 去抖），
-  // Enter 仍立即；清词即清结果。
-  useEffect(() => {
-    if (!searchOpen) return;
-    if (searchQ.trim() === '') {
-      setSearchHits([]);
-      return;
-    }
-    const id = window.setTimeout(() => { void runSearch(); }, 250);
-    return () => window.clearTimeout(id);
-  }, [searchQ, searchOpen, runSearch]);
-
-  /** 侧栏拖宽（2026-11-28 三轮裁定「拖动侧栏宽度要加回来」）：SUNX 面板与查询侧栏共用——
-   *  复用 .sx-resizer 命中件与会话右栏同款拖拽语义（向左拖变宽/直写 --sb-w/松手落 React 态） */
-  const startPanelResize = useCallback((e: ReactMouseEvent<HTMLDivElement>, ref: MutableRefObject<HTMLElement | null>, width: number, setWidth: (v: number) => void): void => {
-    e.preventDefault();
-    const el = e.currentTarget;
-    el.classList.add('active');
-    const startX = e.clientX;
-    const cap = (): number => window.innerWidth / zoomScale() - MAIN_MIN_WIDTH;
-    let next = width;
-    const onMove = (ev: MouseEvent): void => {
-      next = Math.max(MIN_TAB_WIDTH, Math.min(cap(), width + (startX - ev.clientX) / zoomScale()));
-      ref.current?.style.setProperty('--sb-w', `${next}px`);
-    };
-    const stop = (): void => {
-      el.classList.remove('active');
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', stop);
-      ref.current?.style.removeProperty('--sb-w');
-      setWidth(next);
-    };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', stop);
   }, []);
 
   const send = useCallback(async (): Promise<void> => {
@@ -1213,94 +884,29 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         </div>
       </div>
 
-      {/* Sunx 面板（2026-11-27 用户裁定）：右侧栏复用 SUNX 总览页（SunxBoardTab），按本群
-          过滤=群隔离；全应用唯一入口就是群聊顶栏面板钮。与查询侧栏互斥。
-          2026-11-28 三轮裁定：头行顶置（SUNX+X 紧随+分割线,旧 sx-side-head 行退役）,
-          侧栏拖宽加回（.sx-resizer 同查询侧栏）。 */}
+      {/* Sunx 面板（2026-11-27 用户裁定）：右侧栏复用 SUNX 总览页（D114 批5 拆分件,
+          宽度态/拖宽件随件走）；与查询侧栏互斥由顶栏钮与本页 effect 编排。 */}
       {sunxPanelOpen && (
-        <aside
-          ref={sunxPanelRef}
-          className="sx-sidebar sx-group-sunx-panel"
-          style={{ '--sb-w': `${sunxPanelWidth}px` } as CSSProperties}
-          aria-label={t('Sunx panel', 'SUNX 面板')}
-        >
-          <div
-            className="sx-resizer"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={t('Resize panel', '调整侧栏宽度')}
-            data-tip={t('Drag to resize', '拖动调整宽度')}
-            onMouseDown={(e) => startPanelResize(e, sunxPanelRef, sunxPanelWidth, setSunxPanelWidth)}
-          />
-          <div className="sx-panel-head">
-            <span className="sx-panel-head-title">{t('Sunx', 'SUNX')}</span>
-            <button type="button" className="sx-iconbtn" aria-label="close sunx panel" onClick={() => setSunxPanelOpen(false)}><X size={14} /></button>
-          </div>
-          <SunxBoardTab
-            conn={conn}
-            groupId={groupId}
-            onOpenInstance={(target) => {
-              if (target.journalId !== undefined) onOpenMember(target.journalId);
-              else if (target.sessionId !== undefined) onOpenSession(target.sessionId, target.root);
-            }}
-          />
-        </aside>
+        <GroupSunxPanel
+          conn={conn}
+          groupId={groupId}
+          onClose={() => setSunxPanelOpen(false)}
+          onOpenMember={onOpenMember}
+          onOpenSession={onOpenSession}
+        />
       )}
 
+      {/* 查询侧栏（D114 批5 拆分件）：关键词活滤/命中列/宽度态随件走,命中定位经 revealSeq
+          回宿主（高亮 activeSeq 宿主持有）；聚焦定时器随挂载自管。 */}
       {searchOpen && (
-        <aside
-          ref={searchRef}
-          className="sx-sidebar sx-group-search"
-          style={{ '--sb-w': `${searchWidth}px` } as CSSProperties}
-          aria-label={t('Search group messages', '查询群消息')}
-        >
-          <div
-            className="sx-resizer"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={t('Resize search panel', '调整查询侧栏宽度')}
-            data-tip={t('Drag to resize', '拖动调整宽度')}
-            onMouseDown={(e) => startPanelResize(e, searchRef, searchWidth, setSearchWidth)}
-          />
-          {/* 头行顶置（2026-11-28 三轮裁定「顶部同样位置显示 查询群消息 X 分割线」）：与 SUNX
-              面板同款 .sx-panel-head,占 toolbar 条高,X 紧跟标题,分割线在行下 */}
-          <div className="sx-panel-head">
-            <span className="sx-panel-head-title">{t('Search group messages', '查询群消息')}</span>
-            <button type="button" className="sx-iconbtn" aria-label="close search" onClick={onSearchClose}><X size={14} /></button>
-          </div>
-          {/* 关键词活滤（2026-11-28 三轮裁定「筛选框 输入关键词查询,去掉后面查询按钮」）：
-              输入即查（250ms 去抖,见上方 effect）,Enter 立即 */}
-          <div className="sx-group-search-bar">
-            <input
-              ref={searchInputRef}
-              className="sx-setting-input"
-              value={searchQ}
-              aria-label={t('Type to search', '输入关键词查询')}
-              placeholder={t('Type to search', '输入关键词查询')}
-              onChange={(e) => setSearchQ(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') void runSearch(); }}
-            />
-          </div>
-          <div className="sx-search-modal-list">
-            {searchHits.length === 0 && (
-              <div className="sx-search-empty">
-                {searchQ.trim() === '' ? t('Type to search', '输入关键词查询') : t('No matches', '无匹配消息')}
-              </div>
-            )}
-            {searchHits.map((h) => (
-              <button
-                key={h.id}
-                type="button"
-                className={`sx-search-row${activeSeq === h.seq ? ' sx-kbd-active' : ''}`}
-                onClick={() => { void revealSeq(h.seq); }}
-              >
-                {h.from.kind === 'group' ? <MessagesSquare size={14} strokeWidth={1.75} /> : <SunxIcon size={14} />}
-                <span className="sx-search-label">{h.text}</span>
-                <span className="sx-search-meta">{h.from.kind === 'group' ? t('Owner', '群主') : h.from.name} · {fmtTime(h.ts)}</span>
-              </button>
-            ))}
-          </div>
-        </aside>
+        <GroupSearchPanel
+          conn={conn}
+          groupId={groupId}
+          onClose={onSearchClose}
+          onError={onError}
+          revealSeq={revealSeq}
+          activeSeq={activeSeq}
+        />
       )}
 
       {nameOpen && createPortal(
