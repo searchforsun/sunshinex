@@ -10,7 +10,7 @@ import type { KernelRuntime } from '../session/runtime';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
-import type { ApprovalDecision, ApprovalRequest, AskUserAnswer, AskUserRequest, SessionEvent, SunxPeerRef, TodoItem } from '../types';
+import type { ApprovalDecision, AskUserAnswer, SessionEvent, SunxPeerRef, TodoItem } from '../types';
 import { applyBoardEvent, emptyBoard } from '../taskboard/model';
 import { t } from '../i18n';
 import type { TaskBoardState } from '../taskboard/model';
@@ -21,28 +21,32 @@ import { boardEventFrom } from '../tui/session';
 import type { SessionJournal, JournalEvent } from '../session/journal';
 import * as fs from 'fs';
 import type { SnapshotEntry } from '../session/journal';
-import { SessionKernel, isShadowEvent, type KernelEvent, type SteerItem } from '../session/kernel';
+import { SessionKernel, type KernelEvent, type SteerItem } from '../session/kernel';
 import { kernelEventRows, reduceWakeScheduleRows, reducePendingRows } from '../session/seglog';
 import type { SegRowLike, WakeScheduleRecord, PendingMaterial } from '../session/seglog';
 import type { KernelEntry } from '../session/entry';
-import { sanitizeTurn } from '../session/entry';
 import { WakeController, WAKE_GOAL, toWakeRefs, buildScheduleWakeNotification, buildSessionRestoredNotification, SCHEDULE_WAKE_GOAL, RESTORED_WAKE_GOAL } from '../session/wake';
 import { boardTaskTitleOf, buildWakeNotice } from '../session/wake-host';
 import type { WakeTaskInput, RestoredInterrupted, RestoredMaterial } from '../session/wake';
 import { TimerController } from '../session/timer';
 import { forkDispatch } from '../harness/subagent';
-import { readSessionMeta, writeSessionMeta, sessionsDir, parseJournalFile, journalDisplayTitle } from '../session/journal';
+import { readSessionMeta, writeSessionMeta, sessionsDir, journalDisplayTitle } from '../session/journal';
 import { resolveRunWindow, reactorMaxStepsEnv, subagentTokenCapEnv } from '../config/termination-config';
 import { derivePlanName, parseNumberedSteps, PLAN_MODE_NOTE } from '../harness/plan-flow';
-import type { PlanDecision, PlanLandMode } from '../harness/plan-flow';
+import type { PlanDecision } from '../harness/plan-flow';
 import { writePlanDoc } from '../session/journal';
 import { listChanges, diffChangeSets } from './session-changes';
 import { lineDiffCounts } from '../harness/tools/write-diffstat';
 import type { Artifact, ChangeFile, TurnFileChange } from '../types';
-import { mergeRunArtifacts, scanArtifactsJsonl, mergeAggregated, type AggregatedArtifact } from './artifacts-handlers';
+import { mergeRunArtifacts, type AggregatedArtifact } from './artifacts-handlers';
 import type { ApprovalFrame, AskFrame, DaemonFrame, PlanApprovalFrame } from './daemon-wire';
+import { suspendApprovalOn, suspendAskOn, awaitPlanApprovalOn, resolvePendingPlanApprovalOn, denyPlanPendingsOn, resolvePendingApprovalOn, resolvePendingAskOn, denyPendingOn, pendingSnapshotOn, pendingFramesOn, type PendingEntry, type SnapshotPendingRow } from './session-approval';
+import { syncSessionStoresOn, hookJournalSinkOn, ensureBrowserKeyOn, ensureMintedWithBirthOn, ensureJournalMintedOn, ensureSunxBirthOn, persistSnapshotRowOn, shadowJournalEventsOn } from './session-journal';
+import { diffPreImageForOn, snapshotByCallOn, turnChangeForOn, artifactsAggregatedOn } from './session-snapshot';
 /** RunMeta 本体上收内核条目模型(src/session/entry,内核单点)——此处 type re-export 供既有消费方 */
 export type { RunMeta } from '../session/entry';
+/** snapshot 挂起段行类型随 D116 批2 迁 session-approval（挂起面单点）——此处 type re-export 供既有消费方 */
+export type { SnapshotPendingRow } from './session-approval';
 
 /** 影子事件判定单点在内核层(src/session/kernel,内核落档透传与本面回放改道共用)——此处原路径
  *  转口供 daemon 回放面与测试消费。WS 回放面据此把这类帧从 512 环窗改道 journal 全量重发
@@ -128,16 +132,6 @@ interface SessionSnapshot {
   /** fork 血缘(2026-11-04 用户裁定「分叉于会话」横幅面):journal header forkedFrom 读数(kind='fork'
    *  主链分档;side=辅助档不显)。title=父档显示题(journalDisplayTitle 单点)。原生会话缺省缺席 */
   forkedFrom?: { sessionId: string; title: string };
-}
-
-/** snapshot 挂起段行（G5）：kind 判别与 daemon 挂起表同源（approval/ask/plan-approval——阶段三
- *  plan-arm 新增计划裁决卡）;pid 为 daemon 级铸造票据——跨会话卡恢复（GUI 重启/刷新后重放挂起面）
- *  的寻址键；G7 增 req=挂起表 entry.req 直序列化（ApprovalRequest/AskUserRequest/计划卡 {doc,items}
- *  字面）——GUI reseed 重建卡的内容面（连接层 pid 去重拦了重发帧，snapshot 是刷新后卡内容的唯一来源） */
-export interface SnapshotPendingRow {
-  pid: string;
-  kind: 'approval' | 'ask' | 'plan-approval';
-  req: unknown;
 }
 
 /** submit 结果：ok=true 受理（HTTP 202 面）；ok=false 拒（运行中 409——不排队，GUI 侧无队列语义，
@@ -245,25 +239,6 @@ export interface SessionRuntimeOpts {
   sunxPeers?: SunxPeersSeam;
 }
 
-/** 挂起表条目（P6 §4 下沉,原 daemon-wire 资产）：kind 判别联合；resolve 即回执值（interrupt/reset
- *  以 deny/dismissed/放弃回填,TUI approval.ts 先例——plan 卡中断=confirmPlan(false) 语义）。
- *  sessionId 出模型——条目恒在所属会话表内,同会话寻址自明;wire 帧（ApprovalFrame/AskFrame/
- *  PlanApprovalFrame）由会话组帧时携带自身 id */
-type PendingEntry =
-  | { kind: 'approval'; req: ApprovalRequest; resolve: (d: ApprovalDecision) => void }
-  | { kind: 'ask'; req: AskUserRequest; resolve: (a: AskUserAnswer) => void }
-  | { kind: 'plan-approval'; req: { name?: string; path?: string; doc: string; items: string[] }; resolve: (d: PlanDecision) => void };
-
-/** snapshot 挂起段行（G5/P6 后由会话自产）：kind 判别与挂起表同源（approval/ask/plan-approval）；
- *  pid 为 daemon 级铸造票据——跨会话卡恢复（GUI 重启/刷新后重放挂起面）的寻址键；req=挂起表
- *  entry.req 直序列化（ApprovalRequest/AskUserRequest/计划卡 {doc,items} 字面）——GUI reseed 重建卡
- *  的内容面（连接层 pid 去重拦了重发帧, snapshot 是刷新后卡内容的唯一来源） */
-export interface SnapshotPendingRow {
-  pid: string;
-  kind: 'approval' | 'ask' | 'plan-approval';
-  req: unknown;
-}
-
 /** 会话模式（G10-C1b，spec §3.2）：read-only/acceptEdits/full-access 为权限档（=PermissionMode）；
  *  plan 为**流程标记**（阶段三 plan-arm——armed 态提交经 planFlow 走规划流程,权限面恒三档,
  *  装配映射 plan→acceptEdits,内核闲置于 acceptEdits） */
@@ -281,8 +256,9 @@ export class SessionRuntime {
    *  reCast）：出生装配定死，存实例字段——reset/rehomeRoot/reCast 换铸经同一 assemble() 每次透传
    *  不丢（setMode 真档直切不换铸更是零风险）；sunx 判定外窥供 charter 编辑端点 409 面消费 */
   sessionKind: SessionKind | undefined;
-  /** 自定义会话名（2026-11-15）：仅出生 meta.title 消费（显示链），不进提示词；reCast 唯一写点 */
-  private sessionName: string | undefined;
+  /** 自定义会话名（2026-11-15）：仅出生 meta.title 消费（显示链），不进提示词；reCast 唯一写点。
+   *  公开 = 拆分件 session-journal 出生 meta 消费（D116 批2） */
+  sessionName: string | undefined;
   /** 创建名外窥(sunx P2 2026-11-15 用户实测「打开就是新会话」修):title GET 未铸档窗口回显
    *  创建名——打开即显姓名,窗口期到首条消息落 birth 为止;sessionKind 同款公开面 */
   get sunxName(): string | undefined {
@@ -307,7 +283,10 @@ export class SessionRuntime {
    *  noteCharterEdit 单点推进——charterLayer 构造即冻结不随编辑动（前缀缓存纪律+append-only
    *  替代行语义），读面若直读冻结层，编辑后 GET 会落出生旧文（合同测试 ⑨b 红检实证） */
   private charterCurrent: string | null;
-  private opts: SessionRuntimeOpts;
+  /** 装配入参（rehomeRoot 换根唯一写点）。公开 = 拆分件 session-approval（mintPid 票据/broadcast 帧）
+   *  与 session-journal（channelMeta/groupId 出生 meta 判定）消费（D116 批2）；常规读面走
+   *  channelMeta/dataDir 既有外窥，直读 opts 仅限拆分件 */
+  opts: SessionRuntimeOpts;
   /** 会话运行时本体（reset 时整体换新——软重置等价 /new：换 Harness 即换上下文链/沉淀管线/steering） */
   private runtimeImpl: KernelRuntime;
   private current?: CurrentRun;
@@ -368,10 +347,11 @@ export class SessionRuntime {
 
   /** pending 机制行落档单点（2026-11-15 sunx P2 Task 4,wake-schedule 同先例——挂起非内核转录事件，
    *  不经 kernelEventRows）：suspend 入口落 pending-open、resolve/deny 出口落 pending-resolve。
-   *  尽力而为落档纪律：写失败不影响挂起运行面（帧广播照常）。journal 未挂载（测试直构）即丢弃 */
-  private logPendingRow(row: { t: 'pending-open'; pid: string; kind: 'ask' | 'approval' | 'plan-approval'; req: unknown } | { t: 'pending-resolve'; pid: string; outcome: string }): void {
+   *  尽力而为落档纪律：写失败不影响挂起运行面（帧广播照常）。journal 未挂载（测试直构）即丢弃。
+   *  公开 = 拆分件 session-approval 挂起/回执审计行消费（D116 批2；bindStopAudit 取消面同用） */
+  logPendingRow(row: { t: 'pending-open'; pid: string; kind: 'ask' | 'approval' | 'plan-approval'; req: unknown } | { t: 'pending-resolve'; pid: string; outcome: string }): void {
     try {
-      this.ensureMintedWithBirth(); // 挂起行也是实质事件（审计①）——档未铸先铸（幂等,首行已铸则 no-op）
+      ensureMintedWithBirthOn(this); // 挂起行也是实质事件（审计①）——档未铸先铸（幂等,首行已铸则 no-op）
       this.journal?.log(row);
     } catch {
       // 尽力落档：挂起行写失败不阻断挂起/回执运行面
@@ -499,8 +479,9 @@ export class SessionRuntime {
   }
   /** 事件环形缓冲（补发窗口）：pump 单点写入，连接建立即逐会话补发；帧自带 seq+sessionId */
   private readonly frames: EventFrame[] = [];
-  /** 本会话已泵最大 seq（snapshot.lastSeq 同源；全局计数器分配故单调） */
-  private lastSeqNum = 0;
+  /** 本会话已泵最大 seq（snapshot.lastSeq 同源；全局计数器分配故单调）。
+   *  公开 = 拆分件 session-journal shadowJournalEventsOn 水位读数消费（D116 批2） */
+  lastSeqNum = 0;
   /** 影子投影（G2 snapshot 套件）：board/delegation 与 TUI session 同源纯件从同一事件流推导 */
   private board: TaskBoardState = emptyBoard();
   private delegations: Delegation[] = [];
@@ -511,8 +492,9 @@ export class SessionRuntime {
   private kernel: SessionKernel;
   /** 挂起表（P6 §4 下沉,spec 裁定「挂起是会话事件,不随连接生灭」）：approval/ask 未决条目,
    *  pid=daemon 铸造票据（opts.mintPid）;resolve 后即删（重复回执 404 判据）。daemon 保留网络
-   *  寻址（pid 铸造/回执路由/帧传输）与本表只读外窥（快照合并/WS 重发） */
-  private readonly pending = new Map<string, PendingEntry>();
+   *  寻址（pid 铸造/回执路由/帧传输）与本表只读外窥（快照合并/WS 重发）。
+   *  公开 = 拆分件 session-approval 注册/回执/回填三写点消费（D116 批2；bindStopAudit 取消面同读） */
+  readonly pending = new Map<string, PendingEntry>();
   /** G14.17 run 内 usage/ctx 末值（pump 旁路捕获，run 收尾落旁车 meta 后随下次 submit 清零） */
   private runUsage?: { total: number; cache: number; prompt: number };
   private runCtxUsed?: number;
@@ -524,11 +506,14 @@ export class SessionRuntime {
   private forkedFromCache: { jid: string; info: SessionSnapshot['forkedFrom'] } | null = null;
   /** attach/出生挂载的会话日志（T2）：在场即链行续落（context.onContextChange 订阅）与 teardown seal；
    *  daemon 侧新会话出生即挂（惰性建档——首 run 首条 append 才落盘，空会话零文件）；resume 转录由
-   *  事件转录面承担，msg 行非 TUI ChatItem（daemon 档只落 chain） */
-  private journal?: SessionJournal;
+   *  事件转录面承担，msg 行非 TUI ChatItem（daemon 档只落 chain）。
+   *  公开 = 拆分件 session-journal/session-snapshot 档读写消费（D116 批2；TUI SessionController.journal
+   *  同面先例——attach 续挂/读 currentId） */
+  journal?: SessionJournal;
 
-  /** 当前权限模式（G10-C1b 可变面）：setMode 重建 runtime（reset 同路径,转录/影子投影独立不受损） */
-  private currentMode: SessionMode;
+  /** 当前权限模式（G10-C1b 可变面）：setMode 重建 runtime（reset 同路径,转录/影子投影独立不受损）。
+   *  公开 = 拆分件 session-approval landPlanDecision 批准落档消费（D116 批2） */
+  currentMode: SessionMode;
 
   // ---- plan 模式（2026-11-03 无感化,ask_question 同构）：无宿主编排状态机——armed 提交=会话作用域
   // run（read-only 覆盖在座）,exit_plan executor 弹卡阻塞等裁决,裁决落档后同 run 无感继续。----
@@ -560,13 +545,13 @@ export class SessionRuntime {
    *  阻塞等裁决;批准落档由 resolvePendingPlanApproval 在 executor 恢复前完成。run 不收口——
    *  界面保持运行中（与 ask_question「等待回答」同观感）。任何档可调（通用提案工具） */
   private async planAwaitDecision(name: string, doc: string): Promise<PlanDecision> {
-    this.ensureMintedWithBirth();
+    ensureMintedWithBirthOn(this);
     const items = parseNumberedSteps(doc);
     const dName = name !== '' ? name : derivePlanName(this.activeGoal);
     let path: string | undefined;
     const jid = this.journal?.currentId;
     if (jid !== undefined) path = writePlanDoc(this.dataDir, jid, dName, doc);
-    return await this.awaitPlanApproval({ name: dName, path, doc, items });
+    return await awaitPlanApprovalOn(this, { name: dName, path, doc, items });
   }
 
   /** 转录条目数外窥(装载互斥判据与测试面) */
@@ -626,8 +611,8 @@ export class SessionRuntime {
     this.runtimeImpl = this.assemble();
     this.bindStopAudit(this.runtimeImpl);
     if (this.journal !== undefined) {
-      this.syncSessionStores();
-      this.hookJournalSink();
+      syncSessionStoresOn(this);
+      hookJournalSinkOn(this);
     }
     void this.disposeRuntime(old).catch(() => undefined);
   }
@@ -650,8 +635,8 @@ export class SessionRuntime {
     this.runtimeImpl = this.assemble();
     this.bindStopAudit(this.runtimeImpl);
     if (this.journal !== undefined) {
-      this.syncSessionStores();
-      this.hookJournalSink();
+      syncSessionStoresOn(this);
+      hookJournalSinkOn(this);
     }
     void this.disposeRuntime(old).catch(() => undefined);
   }
@@ -665,7 +650,7 @@ export class SessionRuntime {
     const j = this.journal;
     if (j === undefined) return;
     try {
-      this.ensureMintedWithBirth(); // 惰性建档(chain 订阅同构)+出生行伴随(幽灵会话根因修:两写路同单点)
+      ensureMintedWithBirthOn(this); // 惰性建档(chain 订阅同构)+出生行伴随(幽灵会话根因修:两写路同单点)
       for (const row of kernelEventRows(ev)) j.log(row);
     } catch {
       // 尽力落档:写失败不影响运行面
@@ -813,8 +798,9 @@ export class SessionRuntime {
   /** 旁路帧发射单点（D88 收敛，原四写——emitShadowFrame/emitQueueFrame/broadcastUserEcho/
    *  emitJournalMinted 各持同一「nextSeq→lastSeqNum→建 EventFrame→frames.push→EVENT_BUFFER_CAP
    *  shift→broadcast」协议不变量）：seq 分配+环形缓冲+广播一处承载，旁路面只构造 SessionEvent
-   *  后委托；改缓冲策略/seq 语义单点改 */
-  private emitBypassFrame(e: SessionEvent): void {
+   *  后委托；改缓冲策略/seq 语义单点改。
+   *  公开 = 拆分件 session-journal emitJournalMintedOn 铸造帧消费（D116 批2） */
+  emitBypassFrame(e: SessionEvent): void {
     const seq = this.opts.nextSeq();
     this.lastSeqNum = seq;
     const frame: EventFrame = { kind: 'event', sessionId: this.id, seq, e };
@@ -885,10 +871,10 @@ ${this.sessionCharter ?? ''}` }
       // 伪技能（域目录零 learned/ 基座）;standard 不传=既有推导逐字节不变
       ...(this.sessionKind === 'sunx' ? { learnSkills: false } : {}),
       onEvent: (e) => this.pump(e),
-      onApproval: (req) => this.suspendApproval(req),
-      onAskUser: (req) => this.suspendAsk(req),
+      onApproval: (req) => suspendApprovalOn(this, req),
+      onAskUser: (req) => suspendAskOn(this, req),
       // exit_plan 出牌接缝（2026-11-03 无感化;2026-11-04 泛化）：弹卡阻塞等裁决（run 不收口）,
-      // 批准落档（landPlanDecision）在 reply 路径 executor 恢复前完成
+      // 批准落档（landPlanDecisionOn）在 reply 路径 executor 恢复前完成
       plan: {
         awaitDecision: (name, doc) => this.planAwaitDecision(name, doc),
       },
@@ -942,162 +928,43 @@ ${this.sessionCharter ?? ''}` }
 
   // ---- 挂起表（P6 §4 下沉）：注册/回执/回填/外窥,daemon 只做寻址与传输 ----
 
-  /** acceptEdits 审批挂起（guard asker 注入位）：full-access 自动放行语义由 guard 前置（不到这里）,到这里的
-   *  非 acceptEdits 视为拒绝兜底;ghost（run 已中止——interrupt/reset/delete 的 denyPending 回填发生在
-   *  abort 时点,其后的迟到 asker 调用即幽灵）直接 deny 不入表不广播（G14.10） */
-  private suspendApproval(req: ApprovalRequest): Promise<ApprovalDecision> {
-    // 档位门退役(2026-11-01 用户裁定):能到这里的审批只有两类——acceptEdits 交互面与插件 act 类
-    // 强制问线(full-access 常规 ask 在 guard 层已自动放行,不会到这);acceptEdits 门曾把 act 类的
-    // 审批帧整只吞成 deny(完全访问下 bottom 确认框不弹的根因)。ghost 窗守卫保留
-    if (this.isAborted()) return Promise.resolve('deny');
-    return new Promise((resolve) => {
-      const pid = this.opts.mintPid();
-      this.pending.set(pid, { kind: 'approval', req, resolve });
-      this.logPendingRow({ t: 'pending-open', pid, kind: 'approval', req }); // 挂起持久化（Task 4）：落档先于广播（行集恒为全量真源）
-      const frame: ApprovalFrame = { kind: 'approval', sessionId: this.id, pid, req };
-      this.opts.broadcast(frame);
-    });
-  }
-
-  /** 问询挂起（G14.93 用户裁定：ask_question 是模型主动问用户,任何权限档都必须等真实回答,不可静默
-   *  跳过）;ghost 窗直接 dismissed 不入表（同上） */
-  private suspendAsk(req: AskUserRequest): Promise<AskUserAnswer> {
-    if (this.isAborted()) return Promise.resolve({ type: 'dismissed' });
-    return new Promise((resolve) => {
-      const pid = this.opts.mintPid();
-      this.pending.set(pid, { kind: 'ask', req, resolve });
-      this.logPendingRow({ t: 'pending-open', pid, kind: 'ask', req }); // 挂起持久化（Task 4）：question/options/askedBy 原件随行（恢复轮素材源）
-      const frame: AskFrame = { kind: 'ask', sessionId: this.id, pid, req };
-      this.opts.broadcast(frame);
-    });
-  }
-
-  /** plan 审批挂起（阶段三 spec §5.1,planFlow awaitApproval 接缝的宿主实现）：挂起表注册 plan 卡→
-   *  WS 广播 plan-approval 帧（payload {doc,items} 计划书全文+步骤清单）→ **卡登记+广播后**才放行
-   *  submit 半径（onParked）——「表面可见」先于「idle 放行」,防放行窗口内的回执 404 竞窗;
-   *  中止已置位的 ghost 窗直接放弃回填不入表（suspendApproval 先例）。决策由 resolvePendingPlanApproval
-   *  经回执路由回填驱动流程续跑（TUI planDecide 回填单点的表驱动同构——寻址键 pid 入挂起表,不再设
-   *  planDecide 字段） */
-  private awaitPlanApproval(card: { name: string; path?: string; doc: string; items: string[] }): Promise<PlanDecision> {
-    return new Promise((resolve) => {
-      const pid = this.opts.mintPid();
-      this.pending.set(pid, { kind: 'plan-approval', req: card, resolve });
-      this.logPendingRow({ t: 'pending-open', pid, kind: 'plan-approval', req: card }); // 挂起持久化（Task 4）：同 approval/ask 落档先于广播
-      const frame: PlanApprovalFrame = { kind: 'plan-approval', sessionId: this.id, pid, req: card };
-      this.opts.broadcast(frame);
-    });
-  }
+  /** 挂起族迁拆分件 session-approval（D116 批2，TUI approval.ts 同构）：suspend/suspendAsk/
+   *  awaitPlanApproval 注册、landPlanDecision 批准落档、denyPlanPendings 放弃回填函数面经 rt 单点
+   *  协调；公开面同名薄委托保持 daemon 回执端点与测试调用面零变化 */
 
   /** plan 审批回执（kind 判别——plan 回执打到 approval/ask 挂起 = false→HTTP 404 面,反之亦然）：
    *  删表→resolve——裁决不 pump 系统提示（2026-11-04 用户裁定「用户不关心,从底层去掉」:卡面即结果,
-   *  转录零诊断行;approval/ask 回执诊断行保留不受影响） */
+   *  转录零诊断行;approval/ask 回执诊断行保留不受影响）；批准落档（executor 恢复前 exit override+
+   *  setBaseMode+arm 解除+todos 播种）细节随拆分件 */
   resolvePendingPlanApproval(pid: string, decision: PlanDecision): boolean {
-    const entry = this.pending.get(pid);
-    if (entry === undefined || entry.kind !== 'plan-approval') return false;
-    this.pending.delete(pid);
-    // 挂起持久化（Task 4）：resolve 行落档先于回填——裁决审计行先于 executor 恢复产生的任何续跑行
-    const feedback = (decision.feedback ?? '').trim();
-    this.logPendingRow({ t: 'pending-resolve', pid, outcome: decision.approved ? 'approved' : feedback !== '' ? `rejected: ${feedback}` : 'dismissed' });
-    // 落档钩（2026-11-03 无感化;2026-11-04 泛化）:**批准在 executor 恢复前落档**——exit override+
-    // 真档 setBaseMode+arm 解除+todos 按 Steps 播种;此后 executor 恢复,模型以已放权的档位同 run
-    // 无感继续实施。mode 缺省=当前档（可写域两键卡语义:批准=维持当前档实施;只读域缺省回落
-    // acceptEdits——防御路径,正常流程卡面必带显式落档）。重新计划:带反馈=修订环回喂(只读域维持);
-    // 空反馈=放弃本轮→中断 run 回输入态(executor 凭信号中止)
-    if (decision.approved) {
-      // 缺省回落:可写域=当前档;只读域/armed=acceptEdits(防御路径——正常流程卡面必带显式落档)
-      const fallback: PlanLandMode = this.currentMode === 'full-access' ? 'full-access' : 'acceptEdits';
-      this.landPlanDecision(decision.mode ?? fallback, entry.req.items);
-    } else if ((decision.feedback ?? '').trim() === '') {
-      this.interrupt(); // 空反馈=放弃本轮:中断 run 回输入态(2026-11-04 用户裁定:裁决系统提示不入转录——卡面即结果,用户不关心诊断行)
-    }
-    entry.resolve(decision);
-    return true;
-  }
-
-  /** 批准落档单点（2026-11-03 无感化,executor 恢复前调用）：exit read-only 覆盖+真档 setBaseMode
-   *  （guard 活改,下一未决调用即放权）+arm 解除+todos 按 Steps 播种（执行期模型 todo_write 自管） */
-  private landPlanDecision(mode: PlanLandMode, items: string[]): void {
-    this.runtimeImpl.harness.security.exitModeOverride();
-    this.currentMode = mode;
-    this.runtimeImpl.harness.security.setBaseMode(mode);
-    this.persistSelection({ mode });
-    this.setTodos(items.map((t): TodoItem => ({ text: t, status: 'pending' })));
-  }
-
-  /** plan 挂起卡放弃回填单点（中断/reset/teardown 路径;TUI approval.ts interrupt→confirmPlan(false)
-   *  语义对齐）：删表→resolve({approved:false})——decide 回填后流程凭已置位的中止信号走
-   *  aborted-interrupted 收尾,产物不注入、执行不启动（rider:awaitApproval 期间中止+approved 竞态边界） */
-  private denyPlanPendings(): void {
-    for (const [pid, entry] of this.pending) {
-      if (entry.kind !== 'plan-approval') continue;
-      this.pending.delete(pid);
-      this.logPendingRow({ t: 'pending-resolve', pid, outcome: 'dismissed' }); // 挂起持久化（Task 4）：放弃回填同落审计行
-      entry.resolve({ approved: false });
-    }
+    return resolvePendingPlanApprovalOn(this, pid, decision);
   }
 
   /** 审批回执（kind 判别——approval 回执打到 ask 挂起 = false→HTTP 404）：删表→resolve→notice 入
    *  转录三面（G4 裁定 1 尾项：粗归档可见,不发明新事件型） */
   resolvePendingApproval(pid: string, decision: ApprovalDecision): boolean {
-    const entry = this.pending.get(pid);
-    if (entry === undefined || entry.kind !== 'approval') return false;
-    this.pending.delete(pid);
-    this.logPendingRow({ t: 'pending-resolve', pid, outcome: decision }); // 挂起持久化（Task 4）：裁决字面即结果摘要
-    entry.resolve(decision);
-    // payload.pid 随帧(2026-11-23 用户裁定「回答ask后没有关闭ask弹窗」):GUI 挂起卡据此清卡——
-    // IM 侧回执(approval/ask 经通道文本消费)不经过 GUI settle,无 pid 卡永不关
-    this.pump({ type: 'notice', text: `approval ${pid} resolved: ${decision}`, ts: Date.now(), payload: { pid } });
-    return true;
+    return resolvePendingApprovalOn(this, pid, decision);
   }
 
   /** 问询回执（同上,ask 判别） */
   resolvePendingAsk(pid: string, answer: AskUserAnswer): boolean {
-    const entry = this.pending.get(pid);
-    if (entry === undefined || entry.kind !== 'ask') return false;
-    this.pending.delete(pid);
-    // 挂起持久化（Task 4）：回答三态摘要（selected 列/custom 文本/dismissed）
-    const outcome = answer.type === 'selected' ? `selected: ${answer.labels.join(', ')}` : answer.type === 'custom' ? `custom: ${answer.text}` : 'dismissed';
-    this.logPendingRow({ t: 'pending-resolve', pid, outcome });
-    entry.resolve(answer);
-    this.pump({ type: 'notice', text: `ask ${pid} answered`, ts: Date.now(), payload: { pid } });
-    return true;
+    return resolvePendingAskOn(this, pid, answer);
   }
 
   /** 全部未决回填（G4 裁定 3：interrupt/reset=deny 回填——TUI approval.ts 先例）：approval→deny、
-   *  ask→dismissed、plan-approval→放弃回填（流程凭中止信号走 aborted,产物不注入）并清表;
-   *  不发 notice（中止路径的观察行由 run 自身事件面承载）。挂起持久化（Task 4）：deny 回填同落
-   *  resolve 行（outcome=denied/dismissed——与用户显式回执 deny 区分,审计完整）;行先于回填落,
-   *  审计序在 executor 恢复产生的续跑行之前 */
+   *  ask→dismissed、plan-approval→放弃回填并清表；审计行先于回填的审计序细节随拆分件 */
   denyPending(): void {
-    for (const [pid, entry] of this.pending) {
-      if (entry.kind === 'approval') {
-        this.logPendingRow({ t: 'pending-resolve', pid, outcome: 'denied' });
-        entry.resolve('deny');
-      } else if (entry.kind === 'ask') {
-        this.logPendingRow({ t: 'pending-resolve', pid, outcome: 'dismissed' });
-        entry.resolve({ type: 'dismissed' });
-      } else {
-        this.logPendingRow({ t: 'pending-resolve', pid, outcome: 'dismissed' });
-        entry.resolve({ approved: false });
-      }
-    }
-    this.pending.clear();
+    denyPendingOn(this);
   }
 
   /** 快照挂起段（G5）：`{pid,kind,req}` 行列,daemon handleSnapshot 直并入 snapshot 载荷 */
   pendingSnapshot(): SnapshotPendingRow[] {
-    return [...this.pending.entries()].map(([pid, entry]) => ({ pid, kind: entry.kind, req: entry.req }));
+    return pendingSnapshotOn(this);
   }
 
   /** WS 重连重发面（G4 裁定 4）：挂起帧与首播同形同构（daemon 建连序逐会话收集直发） */
   pendingFrames(): Array<ApprovalFrame | AskFrame | PlanApprovalFrame> {
-    return [...this.pending.entries()].map(([pid, entry]) =>
-      entry.kind === 'approval'
-        ? { kind: 'approval' as const, sessionId: this.id, pid, req: entry.req }
-        : entry.kind === 'ask'
-          ? { kind: 'ask' as const, sessionId: this.id, pid, req: entry.req }
-          : { kind: 'plan-approval' as const, sessionId: this.id, pid, req: entry.req },
-    );
+    return pendingFramesOn(this);
   }
 
   /** 运行时本体外窥（T2 attach 播种/T5 扩展消费；harness 公开面只在 teardown 消费） */
@@ -1115,234 +982,81 @@ ${this.sessionCharter ?? ''}` }
     return this.journal?.currentId;
   }
 
-  /**
-   * 挂载既有 journal（T2 attach 恢复收尾）：播种（链 restoreSession + 转录 seed）由 daemon attach 序
-   *  前置完成（runtime/transcript 外窥），本点做两件事——journal 实例挂载 + context.onContextChange
-   *  同构订阅（TUI SessionController session.ts:199 同形：append→chain 行、compact→compact 行；msg
-   *  行不续写——daemon 的 msg 面是事件转录，非 TUI ChatItem）。此后 run 的链变更经订阅即时续落
-   *  同一 journal 文件；teardown/close 经 dispose seal 收口。
-   */
-  /** G14 diff 回退面：callId 不可寻（重放会话帧缓冲无此调用）时按相对路径找 journal snapshots
-   *  行的末次 pre-image（写快照 blob 内容寻址落盘，journal 行内 path→hash 即可重建）。
+  /** G14 diff 回退面（拆分件 session-snapshot diffPreImageForOn 薄委托，D116 批2）：callId 不可寻
+   *  （重放会话帧缓冲无此调用）时按相对路径找 journal snapshots 行的末次 pre-image。
    *  判界：路径必须落会话 root 内。 */
   diffPreImageFor(relPath: string): { abs: string; entry: SnapshotEntry } | undefined {
-    const id = this.journal?.currentId;
-    if (id === undefined) return undefined;
-    const abs = path.resolve(this.root, relPath);
-    const rel = path.relative(this.root, abs);
-    if (rel.startsWith('..') || path.isAbsolute(rel)) return undefined;
-    const relPosix = rel.split(path.sep).join('/');
-    const file = path.join(this.dataDir, 'sessions', `${id}.jsonl`);
-    let last: SnapshotEntry | undefined;
-    try {
-      for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-        if (!line.includes('"snapshots"')) continue;
-        try {
-          const e = JSON.parse(line) as { t?: string; files?: SnapshotEntry[] };
-          if (e.t !== 'snapshots' || !Array.isArray(e.files)) continue;
-          for (const f of e.files) if (f.path === relPosix) last = f;
-        } catch {
-          // 坏行跳过（快照行撕裂不阻断扫描）
-        }
-      }
-    } catch {
-      return undefined;
-    }
-    if (last === undefined) return undefined;
-    return { abs, entry: last };
+    return diffPreImageForOn(this, relPath);
   }
 
   /** 按 callId 直取捕获（2026-11-11 每刀独立快照,/diff 面消费）：先内存清单（在座会话零 IO）,
    *  未命中扫 journal snapshots 行（重启后清单空=唯一可达面;落盘条目自带 callId 回标字段）。
    *  每刀快照互不覆盖——同路径第 N 刀取回的就是第 N 刀自己的前后像 */
   snapshotByCall(callId: string): { abs: string; entry: SnapshotEntry } | undefined {
-    const inMemory = this.runtimeImpl.harness.writeSnapshot.byCall(callId);
-    if (inMemory !== undefined) return { abs: path.resolve(this.root, inMemory.path), entry: inMemory };
-    const id = this.journal?.currentId;
-    if (id === undefined) return undefined;
-    const file = path.join(this.dataDir, 'sessions', `${id}.jsonl`);
-    let hit: SnapshotEntry | undefined;
-    try {
-      for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-        if (!line.includes('"snapshots"') || !line.includes(JSON.stringify(callId))) continue;
-        try {
-          const e = JSON.parse(line) as { t?: string; files?: SnapshotEntry[] };
-          if (e.t !== 'snapshots' || !Array.isArray(e.files)) continue;
-          for (const f of e.files) if (f.callId === callId) hit = f;
-        } catch {
-          // 坏行跳过（快照行撕裂不阻断扫描）
-        }
-      }
-    } catch {
-      return undefined;
-    }
-    if (hit === undefined) return undefined;
-    return { abs: path.resolve(this.root, hit.path), entry: hit };
+    return snapshotByCallOn(this, callId);
   }
 
   /** 轮次 checkpoint 内存索引(2026-11-10):runSeq → 本轮路径级前像/后像——轮收尾时填充;
-   *  daemon 重启即空,读面 turnChangeFor 落 journal 扫描回退(重放会话同可用) */
-  private readonly turnChanges = new Map<number, TurnFileChange[]>();
-  private readonly runArtifacts = new Map<number, Artifact[]>(); // 轮次产物(2026-11-12 spec §6.2 端点当轮面)
+   *  daemon 重启即空,读面 turnChangeFor 落 journal 扫描回退(重放会话同可用)。
+   *  公开 = 拆分件 session-snapshot turnChangeForOn 读数消费（D116 批2;pump/submit 写面留宿主） */
+  readonly turnChanges = new Map<number, TurnFileChange[]>();
+  /** 轮次产物(2026-11-12 spec §6.2 端点当轮面)。
+   *  公开 = 拆分件 session-snapshot artifactsAggregatedOn 读数消费（D116 批2;submit 写面留宿主） */
+  readonly runArtifacts = new Map<number, Artifact[]>();
   /** 快照回标用 callId→路径暂存（2026-11-11 每刀独立快照）：write/edit tool-call 记入,tool-result
-   *  回执消费即删（泵内单点,见 pump 注释） */
-  private readonly callPaths = new Map<string, string>();
+   *  回执消费即删（泵内单点,见 pump 注释）。
+   *  公开 = 拆分件 session-snapshot snapshotByCallOn 读数消费（D116 批2;pump 写面留宿主） */
+  readonly callPaths = new Map<string, string>();
 
   /** 轮次 checkpoint 查询面(turn-diff/turn-restore 端点消费):先内存索引(在座会话零 IO),
    *  未命中扫 journal runmeta 行——对位口径与 reduceSegRows 同构(行绑「末个 run-open seq」),
    *  面字段不予信任(sanitizeTurn 净化)。缺场 undefined */
   turnChangeFor(run: number, relPath: string): TurnFileChange | undefined {
-    const relPosix = relPath.replaceAll('\\', '/');
-    const inMemory = this.turnChanges.get(run)?.find((t) => t.path === relPosix);
-    if (inMemory !== undefined) return inMemory;
-    const id = this.journal?.currentId;
-    if (id === undefined) return undefined;
-    const file = path.join(this.dataDir, 'sessions', `${id}.jsonl`);
-    let openSeq = -1;
-    let hit: TurnFileChange | undefined;
-    try {
-      for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-        if (!line.includes('"run-open"') && !line.includes('"runmeta"')) continue;
-        try {
-          const e = JSON.parse(line) as { t?: string; seq?: unknown; turn?: unknown };
-          if (e.t === 'run-open') {
-            openSeq = typeof e.seq === 'number' ? e.seq : openSeq;
-            continue;
-          }
-          if (e.t !== 'runmeta' || e.seq !== undefined || openSeq !== run) continue;
-          const turn = sanitizeTurn(e.turn);
-          if (turn !== undefined) {
-            const found = turn.find((t) => t.path === relPosix);
-            if (found !== undefined) hit = found;
-          }
-        } catch {
-          // 坏行跳过（撕裂不阻断扫描）
-        }
-      }
-    } catch {
-      return undefined;
-    }
-    return hit;
+    return turnChangeForOn(this, run, relPath);
   }
 
   /** 产物库聚合（2026-11-12 spec §6.2;2026-11-14 kind 化:key=artifactKey）：内存当轮面 + journal 落档面合并，跨 run
    *  去重保留最新 run（库语义），runSeq 倒序；含子 run（journal 全量扫） */
   artifactsAggregated(): { items: AggregatedArtifact[] } {
-    const rows: AggregatedArtifact[] = [];
-    for (const [runSeq, list] of this.runArtifacts) {
-      for (const a of list) rows.push({ ...a, runSeq });
-    }
-    const id = this.journal?.currentId;
-    if (id !== undefined) {
-      try {
-        const file = path.join(this.dataDir, 'sessions', `${id}.jsonl`);
-        rows.push(...scanArtifactsJsonl(fs.readFileSync(file, 'utf8')));
-      } catch {
-        // 无档/读失败=仅内存面
-      }
-    }
-    return { items: mergeAggregated(rows) };
+    return artifactsAggregatedOn(this);
   }
 
+  /**
+   * 挂载既有 journal（T2 attach 恢复收尾）：播种（链 restoreSession + 转录 seed）由 daemon attach 序
+   *  前置完成（runtime/transcript 外窥），本点做两件事——journal 实例挂载 + 落盘订阅重挂
+   *  （收养/订阅细节随拆分件 session-journal，D116 批2）。此后 run 的链变更经订阅即时续落
+   *  同一 journal 文件；teardown/close 经 dispose seal 收口。
+   */
   attachJournal(journal: SessionJournal): void {
     this.journal = journal;
-    this.syncSessionStores();
-    this.hookJournalSink();
+    syncSessionStoresOn(this);
+    hookJournalSinkOn(this);
   }
 
-  /** 会话维落盘收养：后台任务账本 + 团队/板/inbox（journalId 稳定身份；铸造后与 attach 同拍）。
-   *  reset 换 Harness 后重收养。幂等。 */
-  private syncSessionStores(): void {
-    const journalId = this.journal?.currentId;
-    if (journalId === undefined) return;
-    const dataDir = this.dataDir;
-    const ledgerFile = path.join(dataDir, 'tasks', `ledger-${journalId}.jsonl`);
-    // 账本只认自己的 journal（2026-11-25 用户裁定「只复制任务记录,不复制任务板和智能体团队」）:
-    // 每个会话读写 ledger-<journalId>;**唯一跨会话记录来源=daemon /new 的显式并入单点**
-    // （终态记录,boardDispatch 行过滤）。旧实现此处「通道会话首铸缺档吸收聊天域最新他席账本」
-    // 的隐式路径已删——任意新会话都会整本继承旧任务,绕过「只有 /new 复制一次」裁定
-    this.runtimeImpl.harness.tasks.adoptLedger(ledgerFile);
-    this.runtimeImpl.harness.adoptSessionTeams(journalId);
-  }
+  /** 档案出生/收养/落档族迁拆分件 session-journal（D116 批2）：ensureMintedWithBirth 建档单点、
+   *  persistBirthMeta sunx 出生 meta、persistSnapshotRow 快照落档、syncSessionStores 收养、
+   *  hookJournalSink 订阅、emitJournalMinted 铸造帧——journal 实例留宿主（rt.journal 公开面），
+   *  公开入口同名薄委托保持 daemon/charter 端点调用面零变化 */
 
-  /** journal 落盘订阅单点（单槽，后注册覆盖——attachJournal 重挂天然幂等不双写）：attach 与 reset 换新
-   *  运行时后重挂共用；出生写语义（2026-10-31 spec §2）——会话铸造即建档落 header+ctx-snap 首拍,
-   *  订阅内快照翻新走 persistSnapshotRow（末行为准） */
-  private hookJournalSink(): void {
-    this.runtimeImpl.harness.context.onContextChange((c) => {
-      if (c.kind === 'append') {
-        this.ensureMintedWithBirth(); // 首条实质事件建档即落 ctx-snap 出生行(header→ctx-snap→chain)——占座壳零事件零档(幽灵会话根因修),真会话冻结起点不变
-        this.journal?.log({ t: 'chain', steps: c.steps });
-      } else if (c.kind === 'snap') {
-        this.persistSnapshotRow(); // 快照翻新（压缩/显式刷新,/init）：新行落档,末行为准（2026-10-31 spec §2）
-      } else if (c.kind === 'compact') {
-        this.journal?.log({ t: 'compact', chainFrom: c.chainFrom, compacted: c.compacted });
-      }
-    });
-  }
-
-  /** 快照落档单点（2026-10-31 spec §2）：出生写与翻新写共用——journal 未建档则先建档（惰性建档
-   *  口径在此退役：出生写后每次 newSession 即铸造 header+ctx-snap 档,「空会话零文件」不变式由
-   *  spec §2 显式废除,空会话档案增长是出生写语义的既定成本）;无 journal（理论不可达,守卫）no-op */
   /** 内置浏览器会话键(2026-11-03 浏览器状态按会话隔离):= journalId——稳定身份,重启不变;侧栏
    *  webview 持久分区 persist:sx-<键> 与浏览器插件 MCP 连接同键。未建档即建档:取键只发生在打开浏览器
    *  页签/浏览器插件首次装配,均为实质交互,不产幽灵会话;无 journal(测试桩)回落运行时 id */
   ensureBrowserKey(): string {
-    this.ensureMintedWithBirth();
-    return this.journal?.currentId ?? this.id;
-  }
-
-  /** 建档单点(出生写伴随):首条实质事件(链行/段级行任一路先到)触发建档——header 后立即落
-   *  ctx-snap 出生行,两写路(链订阅/段级落档)共用,防「seg 行先铸档漏出生行」分叉 */
-  private ensureMintedWithBirth(): void {
-    const j = this.journal;
-    if (j === undefined || j.currentId !== undefined) return;
-    j.start(3); // v3 档:daemon 会话 header v=3(段级行词汇,P11-T2 零兼容)
-    this.syncSessionStores(); // journalId 此刻才有——团队/账本按会话根收养，须在首笔工具前完成
-    this.persistSnapshotRow();
-    this.persistBirthMeta(); // sunx 出生 meta（2026-11-15 P1 Task 4）：kind/title(name)/charterRev:1——跟 birth 链路走,禁提前建档
-    this.emitJournalMinted();
-  }
-
-  /** sunx 出生 meta 落档单点（2026-11-15 sunx P1 Task 4；P3 Task 2 起可达面=惰性建档
-   *  ensureMintedWithBirth 与出生即铸档 ensureSunxBirth 两路）。kind==='sunx' 才落键;standard 不落
-   *  任何新键(既有路径字节不变)。title=自定义名(仅进 G14.16 既有显示链,不进提示词);charterRev:1=
-   *  出生品性即初版——charter 编辑端点读旧值 ?? 0 后 +1;root=工作区根（P3 Task 2 域旁车——attachSunx
-   *  重开壳根唯一定位源,出生未跑也有）。落盘位置随 dataDir 外窥（域绑定后=域内旁车） */
-  private persistBirthMeta(): void {
-    if (this.sessionKind !== 'sunx') return;
-    const journalId = this.journal?.currentId;
-    if (journalId === undefined) return;
-    writeSessionMeta(this.dataDir, journalId, {
-      kind: 'sunx',
-      // title（2026-11-25 用户裁定「每个会话的名称和普通会话一样显示成第一句消息的总结」）：
-      // **通道聊天会话不题名**——journalDisplayTitle 落到首条用户消息总结（重命名经 ⋯ 菜单落
-      // meta.title 同普通会话）;手建 Sunx 保持 name 题名（名称即身份,创建名即显示名）
-      ...(this.sessionName !== undefined && this.opts.channelMeta === undefined ? { title: this.sessionName } : {}),
-      ...(this.opts.groupId !== undefined && this.opts.groupId !== '' ? { groupId: this.opts.groupId } : {}),
-      charterRev: 1,
-      root: this.root, // 域旁车带 root（P3 Task 2）：attachSunx 重开壳根的唯一定位源——出生未跑也有
-    });
+    return ensureBrowserKeyOn(this);
   }
 
   /** 惰性建档外窥（2026-11-15 charter 编辑端点消费）：sunx 会话未铸档时先落 birth（含 meta
    *  charterRev:1）再算替代序次——替代链行 append 紧随其后,零幽灵窗;已铸档幂等 no-op */
   ensureJournalMinted(): void {
-    this.ensureMintedWithBirth();
+    ensureJournalMintedOn(this);
   }
 
-  /** sunx 出生即铸档收尾（2026-11-15 sunx P3 Task 2）：createSessionIn 已在域目录内建档（journalId
-   *  先铸——sunxDomainDir 域路径依赖它；header 经 SessionJournal.startWithId 落盘）并 attachJournal
-   *  （syncSessionStores 收养域内台账/团队）——本点补出生三面：ctx-snap 快照冻结起点（persistSnapshotRow）
-   *  + 出生 meta（persistBirthMeta——kind/title/charterRev:1/root 落域旁车）+ journal-minted 铸造帧
-   *  （GUI 即刻回填稳定身份）。持久化实体语义：出生即存在（无实质事件也建档）；standard 惰性建档
-   *  （ensureMintedWithBirth）零变化。非 sunx/档未铸（直构防御）静默 no-op */
+  /** sunx 出生即铸档收尾（2026-11-15 sunx P3 Task 2）：createSessionIn 已在域目录内建档并
+   *  attachJournal——出生三面（快照冻结起点/出生 meta/铸造帧）细节随拆分件 session-journal。
+   *  持久化实体语义：出生即存在（无实质事件也建档）；standard 惰性建档零变化。非 sunx/档未铸
+   *  （直构防御）静默 no-op */
   ensureSunxBirth(): void {
-    if (this.sessionKind !== 'sunx') return;
-    if (this.journal?.currentId === undefined) return;
-    this.persistSnapshotRow();
-    this.persistBirthMeta();
-    this.emitJournalMinted();
+    ensureSunxBirthOn(this);
   }
 
   /** 品性读面（2026-11-15 sunx P2 Task 7 GET /session/:id/charter 消费）：当前品性原文，
@@ -1358,22 +1072,11 @@ ${this.sessionCharter ?? ''}` }
     this.charterCurrent = text;
   }
 
-  /** journal 铸造推送(2026-11-07 用户裁定「主动推送是基本能力」):旁路帧(不经 pump 主链)
-   *  ——GUI 即刻回填升级链稳定身份,免 recents 对账窗口 */
-  private emitJournalMinted(): void {
-    const journalId = this.journal?.currentId;
-    if (journalId === undefined) return;
-    this.emitBypassFrame({ type: 'journal-minted', payload: { journalId }, ts: Date.now() });
-  }
-
+  /** 快照落档单点（2026-10-31 spec §2）：出生写与翻新写共用——出生写后每次 newSession 即铸造
+   *  header+ctx-snap 档（「空会话零文件」不变式由 spec §2 显式废除）；无 journal（理论不可达,守卫）
+   *  no-op。建档/铸造帧序细节随拆分件 session-journal（D116 批2） */
   persistSnapshotRow(): void {
-    if (this.journal === undefined) return;
-    if (this.journal.currentId === undefined) {
-      this.journal.start(3);
-      this.syncSessionStores();
-      this.emitJournalMinted();
-    }
-    this.journal.log({ t: 'ctx-snap', ...this.runtimeImpl.harness.context.snapshotExport() } as unknown as Parameters<SessionJournal['log']>[0]);
+    persistSnapshotRowOn(this);
   }
 
   /** 影子投影只读外窥（测试面） */
@@ -1391,32 +1094,11 @@ ${this.sessionCharter ?? ''}` }
   }
 
   /** G14.2xx b 影子事件全量读面（HTTP 水合端点用）：journal shadow 行（board/delegation/subagent）
-   *  原始事件按序返回,cut=读档时刻的泵水位。环窗（EVENT_BUFFER_CAP=512）对长会话子智能体流必溢出,
-   *  且 GUI 刷新时 WS 连接建立先于会话 attach——「连接时刻回放」对影子投影天生够不着;journal 是
-   *  唯一全量源(落档先于广播)。客户端契约:水合在途的实时 shadow 帧按 seq 缓冲,落定后清零重放
-   *  本列、再重放缓冲中 seq > cut 的帧——cut 前的帧已含于行集(读档先于其广播),cut 后的帧只在
-   *  缓冲,零丢帧零重复。无档/读档失败回空列(尽力恢复,不炸调用面)。 */
+   *  原始事件按序返回,cut=读档时刻的泵水位。环窗对长会话子智能体流必溢出,journal 是唯一全量源
+   *  （落档先于广播）；客户端契约：水合在途帧按 seq 缓冲,cut 前含于行集、cut 后只在缓冲——零丢帧
+   *  零重复。读档/坏行容错细节随拆分件 session-journal（D116 批2） */
   shadowJournalEvents(): { events: SessionEvent[]; cut: number } {
-    const jid = this.attachedJournalId;
-    if (jid === undefined) return { events: [], cut: this.lastSeqNum };
-    try {
-      const file = path.join(sessionsDir(this.dataDir), `${jid}.jsonl`);
-      if (!fs.existsSync(file)) return { events: [], cut: this.lastSeqNum };
-      const events: SessionEvent[] = [];
-      for (const row of parseJournalFile(file).events) {
-        // 旧写面兼容(seedShadow 同款):board 行 ev/e 二取一,缺一跳过(坏行不得炸水合)
-        const e =
-          row.t === 'board'
-            ? ((row as { e?: SessionEvent }).e ?? (row as { ev?: SessionEvent }).ev)
-            : row.t === 'delegation' || row.t === 'subagent'
-              ? row.e
-              : undefined;
-        if (e !== undefined && isShadowEvent(e)) events.push(e);
-      }
-      return { events, cut: this.lastSeqNum };
-    } catch {
-      return { events: [], cut: this.lastSeqNum };
-    }
+    return shadowJournalEventsOn(this);
   }
 
   /** 事件泵（每会话一个，spec §7）：seq 分配（daemon 级全局单调，在先）→ 环形缓冲写入（满 512 丢最老）
@@ -1829,12 +1511,13 @@ ${this.sessionCharter ?? ''}` }
     this.current.abort.abort();
     // 挂起型交稿卡（2026-11-03 无感化）:阻塞中的 exit_plan executor 凭 deny 回填+中止信号收尾
     // （放弃本轮/中断语义,arm 保持由 currentMode 决定）
-    this.denyPlanPendings();
+    denyPlanPendingsOn(this);
     return { ok: true };
   }
 
-  /** todo 清单唯一写点（装配 onTodos 收写与批准续段勾选共用;会话级字段,reset 换新清空） */
-  private setTodos(items: TodoItem[]): void {
+  /** todo 清单唯一写点（装配 onTodos 收写与批准续段勾选共用;会话级字段,reset 换新清空）。
+   *  公开 = 拆分件 session-approval landPlanDecisionOn 批准播种消费（D116 批2） */
+  setTodos(items: TodoItem[]): void {
     this.todos = items;
   }
 
@@ -1855,7 +1538,7 @@ ${this.sessionCharter ?? ''}` }
    * 的 journal 不 seal 不解挂（会话存活，续写同 journal——T2 语义）——落盘订阅随新运行时重挂。
    */
   async reset(): Promise<void> {
-    this.denyPlanPendings(); // plan 挂起卡放弃回填（阻塞 executor 凭信号收尾）
+    denyPlanPendingsOn(this); // plan 挂起卡放弃回填（阻塞 executor 凭信号收尾）
     this.current = undefined; // 有界 settle 超时后仍清锁，避免 status 假 running
     // 品性读面随换新归位（P2 Task 7 fix round 1）：reset 换新运行时=链清空+新上下文挂出生品性层
     // （sessionCharter 经 assemble 透传）——charterCurrent 若保留 reset 前编辑文，GET 会返回模型
@@ -1873,9 +1556,9 @@ ${this.sessionCharter ?? ''}` }
     const discarded = this.timer.scheduled;
     if (discarded !== undefined) this.logScheduleRow({ ...discarded, firedAt: Date.now() });
     if (this.journal !== undefined) {
-      this.hookJournalSink();
-      this.syncSessionStores();
-      this.persistSnapshotRow(); // 快照翻新：reset 换新运行时重读磁盘,末行落新拍（续写同档,末条为准）
+      hookJournalSinkOn(this);
+      syncSessionStoresOn(this);
+      persistSnapshotRowOn(this); // 快照翻新：reset 换新运行时重读磁盘,末行落新拍（续写同档,末条为准）
     }
     await this.disposeRuntime(old);
     // 软重置续写同 journal：板投影跟 harness/盘面（syncSessionStores 已收养），不强制空板
@@ -2002,8 +1685,9 @@ ${this.sessionCharter ?? ''}` }
   }
 
   /** G14.2xx 会话选择面持久化单点(model/effort/mode):即改即写 meta 旁车——公共持久化口径
-   *  (CLAUDE.md §13),重启/重开 attach 时回放,不再回落装配缺省;journal 未附(无 id)跳过 */
-  private persistSelection(patch: { model?: string; effort?: string; tier?: string; mode?: SessionMode }): void {
+   *  (CLAUDE.md §13),重启/重开 attach 时回放,不再回落装配缺省;journal 未附(无 id)跳过。
+   *  公开 = 拆分件 session-approval landPlanDecisionOn 批准落档消费（D116 批2） */
+  persistSelection(patch: { model?: string; effort?: string; tier?: string; mode?: SessionMode }): void {
     const journalId = this.journal?.currentId;
     if (journalId === undefined) return;
     // 摘键根修（D82 批A）：writeSessionMeta 无删键路径（undefined=跳过），clear effort/tier 的
@@ -2194,7 +1878,7 @@ ${this.sessionCharter ?? ''}` }
    *  凭中止信号收尾 */
   async abortAndSettle(): Promise<void> {
     this.current?.abort.abort();
-    this.denyPlanPendings();
+    denyPlanPendingsOn(this);
     if (!this.current) return;
     const current = this.current;
     let settleTimer: NodeJS.Timeout | undefined;
