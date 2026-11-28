@@ -141,8 +141,8 @@ if (TARGET_VERSION) {
   }
 }
 
-const TAG = `v${VERSION}`;
-let TGZ_NAME = `sunshinex-agent-${VERSION}.tgz`;
+const TAG = `v${TARGET_VERSION || VERSION}`;
+let TGZ_NAME = `sunshinex-agent-${TARGET_VERSION || VERSION}.tgz`;
 
 // ---------- origin → owner/repo ----------
 const remoteUrl = run('git', ['remote', 'get-url', 'origin'], { allowFail: true }).stdout?.trim() || '';
