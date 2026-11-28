@@ -5,6 +5,7 @@
 // 发布后任何机器一条链接直装（npm 原生支持 tarball URL）：
 //   npm install -g https://github.com/<owner>/<repo>/releases/download/<tag>/<name>-<version>.tgz
 import * as fs from 'node:fs';
+import * as https from 'node:https';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -75,7 +76,7 @@ function run(cmd, args, opts = {}) {
   const isWinScript = process.platform === 'win32' && /\.(cmd|bat)$/i.test(cmd);
   const file = isWinScript ? process.env.ComSpec ?? 'cmd.exe' : cmd;
   const argv = isWinScript ? ['/c', cmd, ...args] : args;
-  const r = spawnSync(file, argv, { encoding: 'utf8', windowsHide: true, ...(opts.stdio ? { stdio: opts.stdio } : {}), ...(opts.cwd ? { cwd: opts.cwd } : {}) });
+  const r = spawnSync(file, argv, { encoding: 'utf8', windowsHide: true, ...(opts.stdio ? { stdio: opts.stdio } : {}), ...(opts.cwd ? { cwd: opts.cwd } : {}), ...(opts.env ? { env: opts.env } : {}) });
   if (opts.allowFail) return r;
   if (r.error) die(`${cmd} 执行失败：${r.error.message}`);
   if (r.status !== 0) die(`${cmd} ${args.join(' ')} 失败（exit=${r.status}）${r.stderr ? `：${String(r.stderr).trim()}` : ''}`);
@@ -207,7 +208,9 @@ if (CHANNEL) {
 /** 网络层瞬断重试：本机到 GitHub 的链路呈间歇(GFW 态——curl/fetch 时通时断 ECONNABORTED/ETIMEDOUT)，
  * 构建+上传的长窗口内必遇；仅对传输层失败(status===0 且 cause 命中瞬断族)重试 3 次(5s/15s 退避)，
  * HTTP 4xx/5xx 不重试(服务端语义)。 */
-const TRANSIENT = /ECONNABORTED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNRESET|EPIPE|socket hang up/i;
+// UND_ERR_* 族（D107②）：undici fetch 的帽/套接字错误码（HEADERS_TIMEOUT/BODY_TIMEOUT/
+// CONNECT_TIMEOUT/SOCKET）此前径直 die 不重试——瞬断族与传输层失败同性质
+const TRANSIENT = /ECONNABORTED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNRESET|EPIPE|UND_ERR_(HEADERS_TIMEOUT|BODY_TIMEOUT|CONNECT_TIMEOUT|SOCKET)|socket hang up/i;
 async function ghApiWithRetry(method, url, token, opts = {}) {
   for (let attempt = 1; ; attempt++) {
     const res = await ghApiOnce(method, url, token, opts);
@@ -225,16 +228,51 @@ async function ghApiOnce(method, url, token, opts = {}) {
     headers['Content-Type'] = 'application/json';
     init.body = opts.json;
   }
-  if (opts.file !== undefined) {
-    headers['Content-Type'] = 'application/octet-stream';
-    init.body = fs.readFileSync(opts.file);
-  }
   try {
     const res = await fetch(url, init);
     return { status: res.status, body: await res.text() };
   } catch (e) {
     const cause = e?.cause?.code || e?.cause?.message || e?.message || String(e);
     return { status: 0, body: '', cause: String(cause) };
+  }
+}
+
+/** 大附件流式直传（D107①）：undici fetch Buffer 整读受 headersTimeout 300s 钳——118MB 级
+ *  setup 上传超帽即 UND_ERR_HEADERS_TIMEOUT,而服务端已建资产（客户端超时≠服务端放弃,残缺
+ *  可下载残留）。原生 https request+createReadStream 流式直传（v0.7.0 发版直传脚本实证形态），
+ *  无 undici 帽;返回与 ghApiOnce 同形（status/body/cause）供重试与 apiFail 共用 */
+function uploadAssetOnce(uploadUrl, name, token, file) {
+  return new Promise((resolve) => {
+    const req = https.request(new URL(`${uploadUrl}?name=${encodeURIComponent(name)}`), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': fs.statSync(file).size,
+      },
+    }, (res) => {
+      let body = '';
+      res.on('data', (c) => { body += c; });
+      res.on('end', () => resolve({ status: res.statusCode || 0, body }));
+    });
+    req.on('error', (e) => resolve({ status: 0, body: '', cause: e.code || e.message || String(e) }));
+    fs.createReadStream(file)
+      .on('error', (e) => {
+        req.destroy();
+        resolve({ status: 0, body: '', cause: e.code || e.message || String(e) });
+      })
+      .pipe(req);
+  });
+}
+
+/** 流式上传瞬断重试（ghApiWithRetry 同款退避 5s/15s×3;TRANSIENT 含 UND_ERR_* 族） */
+async function uploadAssetWithRetry(uploadUrl, name, token, file) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await uploadAssetOnce(uploadUrl, name, token, file);
+    if (res.status !== 0 || !TRANSIENT.test(res.cause || '') || attempt >= 3) return res;
+    const wait = attempt === 1 ? 5_000 : 15_000;
+    console.log(`  (网络瞬断 ${res.cause}，${wait / 1000}s 后重试 ${attempt}/3)`);
+    await new Promise((r) => setTimeout(r, wait));
   }
 }
 
@@ -351,7 +389,9 @@ if (TARGET_VERSION && TARGET_VERSION !== VERSION) {
   run(NPM, ['version', TARGET_VERSION, '--no-git-tag-version', '--cache', '.npm-cache'], { stdio: 'ignore' });
   // 子包（gui/shell）版本随根单源同步——发版提交携带齐整版本面，GUI 安装包名与本 tag 一致
   run(process.execPath, ['scripts/sync-versions.mjs'], { stdio: 'inherit' });
-  run('git', ['add', '-A'], { stdio: 'inherit' });
+  // bump 提交显式路径（D107③：add -A 会把工作区一切未提交文件扫入发布提交——tmp-release-notes
+  // 残渣实证 adb67641）;版本面=根+子包三件（npm version+sync-versions.mjs 的唯一写面）
+  run('git', ['add', 'package.json', 'gui/package.json', 'shell/package.json'], { stdio: 'inherit' });
   run('git', ['commit', '-m', `chore(release): v${TARGET_VERSION}`], { stdio: 'inherit' });
   if (run('git', ['push'], { stdio: 'inherit', allowFail: true }).status !== 0) die('版本提交推送失败：处理后重发');
   VERSION = TARGET_VERSION;
@@ -412,7 +452,19 @@ if (DRY_RUN) {
 // ---------- GUI 安装包构建（Setup + portable；--no-gui 跳过；dry-run 已在上一步退出）----------
 if (!NO_GUI) {
   say('构建 GUI 安装包（shell:dist 全链：版本同步→引擎→GUI→壳→NSIS 单安装包）');
-  run(PNPM, ['run', 'shell:dist'], { stdio: 'inherit' });
+  // 弱网兜底（D107④）：electron-builder 二进制下载走 got 流超时——失败自动带 npmmirror 镜像
+  // 环境重试一次（ELECTRON_MIRROR + ELECTRON_BUILDER_BINARIES_MIRROR,此前须手工设环境变量重跑）
+  if (run(PNPM, ['run', 'shell:dist'], { stdio: 'inherit', allowFail: true }).status !== 0) {
+    say('shell:dist 失败——带 npmmirror 镜像环境重试一次（electron-builder 二进制下载弱网兜底）');
+    run(PNPM, ['run', 'shell:dist'], {
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        ELECTRON_MIRROR: 'https://npmmirror.com/mirrors/electron/',
+        ELECTRON_BUILDER_BINARIES_MIRROR: 'https://npmmirror.com/mirrors/electron-builder-binaries/',
+      },
+    });
+  }
   const desktop = listDesktopArtifacts(path.join(ROOT, 'shell', 'release'), VERSION);
   if (desktop.length === 0) die(`GUI 安装包缺失：shell/release 下无 sunshinex-${VERSION}-<os>-<arch> 产物（electron-builder 产物名不符或构建失败）`);
   // 产物级冒烟门禁（本机系统/架构的安装包：静默装→启动→就绪→有序退；跨架构包无法本机冒烟）
@@ -467,9 +519,22 @@ if (CHANNEL.kind === 'gh') {
       }
     }
   }
-  // 逐附件上传：?name= 须 URL 编码（Setup 产物名含空格）；117MB 级 Buffer 整读可行（GitHub 单附件上限 2GB）
+  // 逐附件流式上传（D107①）。幂等：REST 上传同名一律 422 already_exists——服务端残缺资产
+  // （客户端超时残留/重名）GET 重取资产清单后删旧重传（v0.7.0 发版三跑两阻实证形态,创建时
+  // 快照可能不含超时残留,以 fresh GET 为准）
   for (const a of ASSETS) {
-    const up = await ghApiWithRetry('POST', `${uploadUrl}?name=${encodeURIComponent(a.name)}`, CHANNEL.token, { file: a.file });
+    let up = await uploadAssetWithRetry(uploadUrl, a.name, CHANNEL.token, a.file);
+    if (up.status === 422 && /already_exists/i.test(up.body)) {
+      const fresh = await ghApiWithRetry('GET', `${API}/releases/${release.id}`, CHANNEL.token);
+      if (fresh.status === 200) release.assets = JSON.parse(fresh.body).assets;
+      const dup = (Array.isArray(release.assets) ? release.assets : []).find((x) => x.name === a.name);
+      if (dup !== undefined) {
+        const del = await ghApiWithRetry('DELETE', `https://api.github.com/repos/${REPO}/releases/assets/${dup.id}`, CHANNEL.token);
+        if (del.status !== 204 && del.status !== 200) apiFail(`删除同名旧附件 ${a.name}`, del);
+        say(`已删除同名旧附件 ${a.name}（${Math.max(1, Math.round((dup.size || 0) / 1024))}KB,残缺重传）`);
+      }
+      up = await uploadAssetWithRetry(uploadUrl, a.name, CHANNEL.token, a.file);
+    }
     if (up.status !== 201) apiFail(`附件上传 ${a.name}`, up);
     say(`附件已上传：${a.name}（${assetSize(a.file)}，${a.label}）`);
   }
