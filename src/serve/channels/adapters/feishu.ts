@@ -104,9 +104,7 @@ export function feishuResolveMentions(text: string, mentions: unknown): string {
     if (display === '') continue;
     out = out.split(key).join(`@${display}`);
   }
-  // 残留占位符一律清除（mentions 缺失/形状不符时也不得把平台内部编码送进模型与转录）:
-  // 新消息的用户气泡只含用户内容（2026-11-25 用户裁定「不兼容老记录,保证新气泡只包含用户消息」）
-  return out.replace(/@_user_\d+\s*/g, '');
+  return stripLeftovers(out); // 残留占位符清除 why 见 stripLeftovers 定义处
 }
 
 /** 纯映射(单测锚点):飞书事件 → 规范化 InboundMessage;非 text 消息/字段缺失 → undefined(丢弃) */

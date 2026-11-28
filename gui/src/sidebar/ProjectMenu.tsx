@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { SESSION_ARCHIVE_CHANGED_EVENT } from '../session-events';
 import { ArrowLeft, Clock, PanelLeft, Search, Settings, SquarePen } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
+import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { DirPicker } from '../pages/DirPicker';
 import { NewSunxDialog } from '../welcome/NewSunxDialog';
 import { NewGroupDialog } from '../welcome/NewGroupDialog';
@@ -641,8 +642,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     if (archiveScope === 'sunx') {
       const groupNames = new Map((sunxGroups ?? []).map((g) => [g.id, g.name]));
       return (sunxRows ?? []).filter((r) => r.archived === true).map((r) => {
-        const gid = r.groupId !== undefined && r.groupId !== '' ? r.groupId : 'grp_default';
-        const groupLabel = groupNames.get(gid) ?? (gid === 'grp_default' ? t('Default group', '默认群组') : gid);
+        const gid = groupIdOf(r.groupId);
+        const groupLabel = groupNames.get(gid) ?? (gid === DEFAULT_GROUP_ID ? t('Default group', '默认群组') : gid);
         return {
           id: r.id, slug: '', root: r.root ?? '', ...(r.title !== undefined ? { title: r.title } : {}), updatedAt: r.updatedAt, archivedAt: r.updatedAt,
           kind: 'sunx' as const, groupLabel,

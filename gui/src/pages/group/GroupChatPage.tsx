@@ -20,6 +20,7 @@ import type { GuiAskReq } from '../../connection-types';
 import type { ChatEntry } from '../../chat-reducer';
 import { AskCard, pickAnswered, type AskPick } from '../chat/PendingCards';
 import { t, useLanguage } from '../../i18n';
+import { isGroupChatId } from '../../group-contract';
 import { SunxIcon } from '../../sunx-icon';
 import { MarkdownCached, mdComponentsPlain, ModeIcon } from '../Chat';
 import { UserEntryView, baseModelName } from '../chat/EntryViews';
@@ -85,8 +86,6 @@ interface GroupChatPageProps {
   conn: Connection;
   groupId: string;
   onClose: () => void;
-  /** 跳成员会话（2026-11-28 七轮「点击 sunx 跳转后定位到发/收消息位置」）：runSeq 在场=
-     openSunxPeerStable 下发该轮定位信号（缺席=只打开会话,成员消息来源行携带） */
   /** 跳成员会话（2026-11-28 九轮「点击 sunx 含用户气泡,跳转后定位到发/收消息位置」）：runSeq=
    *  接收侧该轮定位（成员回复所属 run）;text=投递正文定位（主人气泡 @成员 / 成员消息的发送给目标
    *  ——目标会话里按正文命中那条用户气泡）。两者皆缺=只打开会话。 */
@@ -122,6 +121,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [replyTo, setReplyTo] = useState<{ id: string; preview: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [supported, setSupported] = useState<string[]>([]);
+  const members = detail?.members ?? []; // 派生上提（send deps 即时求值——先于 send useCallback）
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionFrom, setMentionFrom] = useState<number | null>(null);
@@ -218,7 +218,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     return () => window.clearTimeout(id);
   }, [hint]);
 
-  const mergeMessages = useCallback((incoming: SunxRoomMessage[], reset: boolean): void => {    if (reset) {
+  const mergeMessages = useCallback((incoming: SunxRoomMessage[], reset: boolean): void => {
+    if (reset) {
       setMessages(incoming);
       return;
     }
@@ -241,6 +242,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
       cursorRef.current = r.cursor;
       setHasMore((v) => (r.reset === true ? r.hasMore : v));
     } catch (e) {
+      // 查询侧栏开着时静默（错误条属查询面自管,轮询失败不打断浏览）；关着=常规轮询失败可见化
       if (!searchOpen) setError(e instanceof Error ? e.message : String(e));
     }
   }, [conn, groupId, mergeMessages, searchOpen]);
@@ -394,10 +396,12 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     };
   }, [poll]);
 
+  const searchFocusTimer = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!searchOpen) return;
     setSunxPanelOpen(false); // 查询侧栏与 Sunx 面板共用右缘，查询打开即收面板
-    window.setTimeout(() => searchInputRef.current?.focus(), 30);
+    searchFocusTimer.current = window.setTimeout(() => searchInputRef.current?.focus(), 30);
+    return () => window.clearTimeout(searchFocusTimer.current); // 卸载清聚焦定时器（快关后不空转）
   }, [searchOpen]);
 
   // 主对话同源动态限宽：群主列实时宽经 chatMaxFor 阶梯落 --chat-max（流区/输入卡同令）
@@ -482,6 +486,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   /** 按 seq 定位；不在已加载窗口时先向前拉一页（搜索/引用跳转共用）。
    *  2026-11-28 四轮裁定：高亮只染气泡（CSS 作用域收窄）+ 3 秒自灭（timerRef 单点,连跳先清）。 */
   const jumpTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(jumpTimerRef.current), []); // 卸载清高亮自灭定时器
   const revealSeq = useCallback(async (seq: number): Promise<void> => {
     const go = (): void => {
       const node = nodeBySeq.current.get(seq);
@@ -498,17 +503,13 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     try {
       const r = await conn.sunxGroupMessages(groupId, { before: seq + 1, limit: 200 });
       if (r.messages.length > 0) {
-        setMessages((prev) => {
-          const map = new Map(prev.map((m) => [m.id, m]));
-          for (const m of r.messages) map.set(m.id, m);
-          return [...map.values()].sort((a, b) => a.seq - b.seq);
-        });
+        mergeMessages(r.messages, false);
         window.requestAnimationFrame(go);
       }
     } catch {
       // 定位失败不报错（旧消息已清理）
     }
-  }, [conn, groupId]);
+  }, [conn, groupId, mergeMessages]);
 
   const runSearch = useCallback(async (): Promise<void> => {
     const q = searchQ.trim();
@@ -631,7 +632,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     } finally {
       setSending(false);
     }
-  }, [conn, groupId, effort, images, input, mentionAll, mentions, mode, model, onError, poll, refEntries, replyTo, sending, supported]);
+  }, [conn, groupId, effort, images, input, mentionAll, members, mentions, mode, model, onError, poll, refEntries, replyTo, sending, supported]);
 
   const rename = useCallback(async (): Promise<void> => {
     const name = nameDraft.trim();
@@ -646,7 +647,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     }
   }, [conn, groupId, nameDraft, onError]);
 
-  const members = detail?.members ?? [];
   /** 群名显示层本地化（2026-11-28 七轮「重启后群聊名称回到英文」）：daemon 存档默认群名为
    *  英文 'Default group',isDefault 且未自定义改名时显示层直接本地化（侧栏同口径） */
   const groupName = detail === null
@@ -972,7 +972,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     }
     const apply = (): void => setAskH(Math.ceil(el.getBoundingClientRect().height) + 8);
     apply();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null;
+    const ro = new ResizeObserver(apply);
     ro?.observe(el);
     return () => ro?.disconnect();
   }, [askItems.length]);
@@ -999,8 +999,9 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
       dropAsk(pid);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      // 404=已在成员会话里回答/已过期：撤卡即可；其余真错误保留卡并提示
-      if (msg.includes('404')) dropAsk(pid);
+      // 404（词边界，防消息正文撞号）=已在成员会话里回答/已过期：撤卡即可；其余真错误保留卡并提示。
+      // 与主会话 dock「任意失败移卡」口径有意分立——群页卡以成员快照轮询对账兜底，可重试错误不丢卡
+      if (/404/.test(msg)) dropAsk(pid);
       else onError(msg);
     }
   }, [conn, dropAsk, onError]);
@@ -1330,7 +1331,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                 setMentionFrom(null);
                 if (refPal !== null) setRefPal(null);
               }
-              // 「/」面板：继续输入即复位外点收口闸（再显示）
               // 「/」面板：继续输入即复位外点收口闸（再显示）
               if (slashTokenAt(v, inputRef.current?.selectionStart ?? v.length) !== null) setSlashHidden(false);
             }}
@@ -1865,7 +1865,7 @@ function GroupTarget({ target, onOpenMember, text }: {
   /** 成员消息正文（2026-11-28 九轮）：点击发送给目标 → 目标会话按此正文定位收到的消息 */
   text?: string;
 }): JSX.Element {
-  const isGroup = target.kind === 'group' || target.id.startsWith('grp_');
+  const isGroup = target.kind === 'group' || isGroupChatId(target.id);
   return (
     <>
       <span>{t('to', '发送给')}</span>

@@ -38,8 +38,7 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Context compaction interrupted$/, zh: '上下文压缩已中断' },
   // —— /context：整块匹配保正文；2026-11-28 八轮「命令返回 i18n,不要一边英文一边中文」：
   //    明细标签也随语言（daemon 恒英文 'stable segment: …'，此前只换头尾=中文界面露出英文标签）
-  //    具体整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填）
-  { re: /^Context breakdown:[\s\S]*$/, zh: '' },
+  //    整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填），先于模式表分流
   // —— /skills-rm ——
   { re: /^Learned skill removed: (.+)$/, zh: '已删除学习技能：$1' },
   { re: /^No learned skill '(.+)' in this workspace$/, zh: '本工作区没有学习技能 "$1"' },

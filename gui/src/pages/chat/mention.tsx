@@ -327,7 +327,8 @@ export function renderUserMd(md: string): string {
 
 /** token 区间投影（2026-11-28 五轮群聊守卫移植的共用底座）：非明文 token → 有序 {s,e} 区间。
  *  导出给群聊守卫并源（与 groupMentionTokenSpans 合并成双源区间）。 */
-export function splitMentionTokenSpans(text: string): Array<{ s: number; e: number }> {  const out: Array<{ s: number; e: number }> = [];
+export function splitMentionTokenSpans(text: string): Array<{ s: number; e: number }> {
+  const out: Array<{ s: number; e: number }> = [];
   let pos = 0;
   for (const tk of splitMentionTokens(text)) {
     if (tk.kind === 'plain') { pos += tk.text.length; continue; }

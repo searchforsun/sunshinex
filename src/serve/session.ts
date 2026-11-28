@@ -2036,15 +2036,16 @@ ${this.sessionCharter ?? ''}` }
     this.queuePausedFlag = true;
   }
 
-  /** 队列恢复:解除暂停;idle 且队列非空即按序自动发送（排队语义即刻续跑;running 由轮收束 gate 接力） */
+  /** 队列恢复:解除暂停;idle 且队列非空即按序自动发送（排队语义即刻续跑;running 由轮收束 gate 接力）。
+   *  fromSunx 随条目转发（轮收束补跑路径同构——恢复续跑丢归因=归因行静默消失） */
   queueResume(): void {
     this.queuePausedFlag = false;
     if (this.status() !== 'idle') return;
     const pending = this.kernel.steerTakePending();
     if (pending.length > 0) {
-      for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images);
-      this.broadcastUserEcho(pending[0]!.text, pending[0]!.images);
-      this.submit(pending[0]!.text, pending[0]!.images);
+      for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx);
+      this.broadcastUserEcho(pending[0]!.text, pending[0]!.images, pending[0]!.fromSunx);
+      this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx);
     }
   }
 

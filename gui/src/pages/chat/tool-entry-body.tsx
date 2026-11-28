@@ -3,6 +3,7 @@ import { TipButton } from './RunFooter';
 import { useCopyFeedback } from '../../use-copy-feedback';
 import { t } from '../../i18n';
 import { localizeNotice } from '../../i18n-notice';
+import { isGroupChatId } from '../../group-contract';
 import { highlightCommand, stripAnsi } from '../../highlight';
 import { openExternalUrl } from '../../ui-util';
 import type { ChatEntry } from '../../chat-reducer';
@@ -154,7 +155,7 @@ export function ToolEntryBody({
     body = (
       <div className="tool-md tool-sunx-msg">
         <div className="tool-sunx-target">
-          {toId.startsWith('grp_') ? t('Target group', '目标群') : t('Target Sunx', '目标 Sunx')}: {toName !== '' ? `${toName} (${toId})` : toId}
+          {isGroupChatId(toId) ? t('Target group', '目标群') : t('Target Sunx', '目标 Sunx')}: {toName !== '' ? `${toName} (${toId})` : toId}
         </div>
         {sent !== '' && <div className="tool-sunx-body">{sent}</div>}
       </div>

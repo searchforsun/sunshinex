@@ -24,21 +24,27 @@ export function NewGroupDialog(props: {
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const focusTimer = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!open) return;
     setName('');
     setBusy(false);
     setError('');
-    window.setTimeout(() => inputRef.current?.focus(), 30);
+    focusTimer.current = window.setTimeout(() => inputRef.current?.focus(), 30);
+    return () => window.clearTimeout(focusTimer.current); // 卸载清聚焦定时器（快关后不空转）
   }, [open]);
 
+  // Esc 层级（ScheduleConfig 内层先收先例同款）：本弹窗=NewSunxDialog 的子层——capture 先捕+
+  // stopPropagation，父弹窗（document 冒泡监听）不再连带整体关闭丢表单
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !busy) onClose();
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      if (!busy) onClose();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
   }, [busy, onClose, open]);
 
   if (!open) return null;

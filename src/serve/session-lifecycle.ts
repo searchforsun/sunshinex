@@ -254,7 +254,7 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
  * SessionJournal attach 续挂 + SessionRuntime.attachJournal 挂订阅(后续 run 的 chain 行与段级行
  * 续落同档,teardown seal)→ 置激活。双挂/运行中挂 INVALID_STATE(播种会击穿在飞 run 的链)。
  */
-export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: string): Result<{ sessionId: string; root: string }> {
+export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: string, opts?: { activate?: boolean }): Result<{ sessionId: string; root: string }> {
   // G14.2xx 运行中刷新恢复:同 journal 已在座 → **收编复用**并丢弃 newSession 造的空壳——空壳挂同档
   // =会话 id 换号,直播帧按会话过滤全丢,GUI 种子态冻结成假「已停止」而侧栏仍在跑(实测病根)。
   // 2026-11-07 扩至 idle 在座(用户实测「切会话非常慢」根修):原 idle 走重播种=每次重开铸一个新运行时,
@@ -283,7 +283,7 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
           }
         }
       }
-      io.setActive(sid);
+      if (opts?.activate !== false) io.setActive(sid);
       return ok({ sessionId: sid, root: s.root });
     }
   }
@@ -452,7 +452,7 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
       }
     }
   }
-  io.setActive(id);
+  if (opts?.activate !== false) io.setActive(id);
   return ok({ sessionId: id, root: session.root });
 }
 
@@ -465,10 +465,11 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
  * seedPendingMaterials/恢复唤醒轮全在 attach 链内,域绑定后自动工作。时序铁律不可动：先重铸后播种——
  * 壳形态在构造期定死,播种全在其后,铁律以更强形式成立）。壳根=域旁车 meta.root（出生 meta 落 root——
  * 出生未跑也有;根已删=INVALID_ARG 不给无根装配——工作树共享面锚 root 不可空）。同 journal 已在座
- * （含 idle——收编扩面同 attachSessionIn 裁定）早退置激活,不再造壳。attach 失败（版本拒载等）壳随
+ * （含 idle——收编扩面同 attachSessionIn 裁定）早退,不再造壳;activate!==false（缺省）置激活——
+ * 后台路径（定时派发/对等投递/群 fan-out）传 {activate:false} 不抢 GUI 当前页。attach 失败（版本拒载等）壳随
  * 回收（出注册表+拆监听）不留幽灵座。
  */
-export function attachSunxIn(io: SessionLifecycleIo, journalId: string): Result<{ sessionId: string; root: string }> {
+export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: { activate?: boolean }): Result<{ sessionId: string; root: string }> {
   if (!validSessionId(journalId)) return fail('INVALID_ARG', `invalid journalId: ${journalId}`);
   // 域定位双查（2026-11-15 终审 Fix 5）：域键直查（sunxDomainDir(journalId)——独占域形态）缺席
   // 扫容器各域（fork/rewind 子档落父域的领养形态——子 journalId ≠ 域键，档在父域 sessions/ 内；
@@ -484,7 +485,7 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string): Result<
   // 在座收编早退：同 journal 已在座（attachSessionIn 收编裁定同源——壳弃座免铸）直接置激活返回
   for (const [sid, s] of io.sessions) {
     if (s.attachedJournalId === journalId) {
-      io.setActive(sid);
+      if (opts?.activate !== false) io.setActive(sid);
       return ok({ sessionId: sid, root: s.root });
     }
   }
@@ -517,7 +518,7 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string): Result<
     mintPid: io.mintPid,
   });
   io.sessions.set(id, session);
-  io.setActive(id);
+  if (opts?.activate !== false) io.setActive(id);
   io.watchProject(shellRoot);
   const r = attachSessionIn(io, id, journalId);
   if (!r.ok) {

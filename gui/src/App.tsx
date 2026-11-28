@@ -8,6 +8,7 @@ import type { ChatSink } from './pages/Chat';
 import { registryProbe } from './tabs/registry';
 import { SESSION_DELETED_EVENT } from './session-events';
 import { ensureSession, setCollapsed, emptyTabSession, adoptStaleSeats, WELCOME_TAB_SEAT } from './tabs/tab-state';
+import { isGroupChatId } from './group-contract';
 import type { TabStates } from './tabs/tab-state';
 import { useBoardSeed } from './use-board-seed';
 import { readPersistedProject } from './welcome/use-welcome-persisted';
@@ -670,7 +671,7 @@ function AppShell(): JSX.Element {
    *  打开发送方实例（attachSunx 直寻址重开）+ 下发该轮定位信号——Chat 播种后滚到对应 run 并闪光； 
    *  runSeq 缺席（旧档/发送方空闲无锚）= 只打开会话 */
   const openSunxPeerStable = useCallback((journalId: string, runSeq?: number): void => {
-    if (journalId.startsWith('grp_')) {
+    if (isGroupChatId(journalId)) {
       openSunxGroupChat(journalId);
       return;
     }
@@ -680,7 +681,7 @@ function AppShell(): JSX.Element {
   /** 发送方视角（2026-11-26 用户裁定「发送消息后面跟上目标 sunx 蓝色名字,点击可以跳转到指定气泡」）：
    *  打开发送目标会话并按正文定位刚投递的那条用户气泡；目标=群 id 则打开群聊页 */
   const openSunxPeerBubbleStable = useCallback((journalId: string, text: string): void => {
-    if (journalId.startsWith('grp_')) {
+    if (isGroupChatId(journalId)) {
       openSunxGroupChat(journalId);
       return;
     }

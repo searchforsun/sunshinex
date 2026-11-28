@@ -15,6 +15,7 @@ import { Select } from '../settings/controls';
 import type { SelectOption } from '../settings/controls';
 import type { Connection, ScheduleDraft, ScheduleJobView, ScheduleMode, ScheduleTargetKind } from '../connection';
 import { SunxIcon } from '../sunx-icon';
+import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { platformMeta } from '../sidebar/use-menu-channels';
 import { CADENCE_OPTIONS, buildWhen, formatStamp, pad2, weekdayLabel, weekdayListLabel, whenOf, whenSummary } from './cycle';
 import type { ScheduleCadence, ScheduleWhen } from './cycle';
@@ -489,7 +490,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   // SUNX 目标清单（只选已有，不新建）：切到 SUNX 时惰拉；失败=空列提示
   useEffect(() => {
     if (target !== 'sunx' || sunxRows !== null) return;
-    if (typeof conn.sunxSessions !== 'function') {
+    if (typeof conn.sunxSessions !== 'function') { // 旧桩缺方法守卫(use-menu-channels 同口径):测试桩降级空清单
       setSunxRows([]);
       return;
     }
@@ -506,8 +507,8 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
         setSunxRows(
           rows.map((r) => {
             const name = r.title ?? r.firstUser ?? t('New session', '新会话');
-            const gid = (r as { groupId?: string }).groupId ?? 'grp_default';
-            const group = groupNames.get(gid) ?? (gid === 'grp_default' ? t('Default group', '默认群组') : gid);
+            const gid = groupIdOf(r.groupId);
+            const group = groupNames.get(gid) ?? (gid === DEFAULT_GROUP_ID ? t('Default group', '默认群组') : gid);
             return {
               id: r.id,
               title: `${group} · ${name}`,
@@ -529,7 +530,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   // 通道目标清单（通道配置 × 绑定聊天，只选已有）：绑定键两段 + 配置名/聊天名富化
   useEffect(() => {
     if (target !== 'channel' || chanRows !== null) return;
-    if (typeof conn.channelBindings !== 'function') {
+    if (typeof conn.channelBindings !== 'function') { // 旧桩缺方法守卫:测试桩降级空清单
       setChanRows([]);
       return;
     }
@@ -580,7 +581,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
 
   // 模型清单（与输入框同一个 WelcomeModelMenu 数据源；旧桩无 settings 时留空，pill 回显 defaultModel）
   useEffect(() => {
-    if (typeof conn.settings !== 'function') return;
+    if (typeof conn.settings !== 'function') return; // 旧桩缺方法守卫:测试桩降级
     conn.settings().then(
       (v) => setModelChoices(v.providers.choices),
       () => undefined,

@@ -55,6 +55,42 @@ export class ScheduleExecutor {
     this.now = io.now ?? (() => Date.now());
   }
 
+  /** running 行落账（三落点共用：行装配单点——新落点只经 extra 补差异列）。sessionId 由调用方
+   *  显式传入（created=建席返回 id；reused/existing=运行时 id），journalId 取运行时随挂档 */
+  private addRunningRow(
+    job: ScheduleJob,
+    id: string,
+    trigger: RunTrigger,
+    plannedAt: number | undefined,
+    startedAt: number,
+    root: string,
+    sessionId: string,
+    target: SessionRuntime,
+    extra?: Pick<RunRecord, 'target' | 'targetLabel' | 'targetPlatform'>,
+  ): void {
+    this.store.addRun(job.id, {
+      id,
+      trigger,
+      ...(plannedAt !== undefined ? { scheduledAt: plannedAt } : {}),
+      startedAt,
+      status: 'running',
+      sessionId,
+      ...(target.attachedJournalId !== undefined ? { journalId: target.attachedJournalId } : {}),
+      root,
+      ...extra,
+    });
+  }
+
+  /** 终态观测注册（三落点共用）：onRunEnd→finish 回填（sessionId 显式传入，同上行口径）；
+   *  注册失败不改已受理事实（记录停 running，daemon 重启对账兜底） */
+  private observeRunEnd(job: ScheduleJob, id: string, sessionId: string, target: SessionRuntime): void {
+    try {
+      target.onRunEnd((info) => this.finish(job.id, id, sessionId, info));
+    } catch {
+      /* 观测面注册失败不改已受理事实：记录停在 running,daemon 重启对账兜底 */
+    }
+  }
+
   run(job: ScheduleJob, trigger: RunTrigger, plannedAt?: number): string | undefined {
     let id: string;
     try {
@@ -86,21 +122,8 @@ export class ScheduleExecutor {
           return id;
         }
         this.reused.add(reused.id);
-        this.store.addRun(job.id, {
-          id,
-          trigger,
-          ...(plannedAt !== undefined ? { scheduledAt: plannedAt } : {}),
-          startedAt,
-          status: 'running',
-          sessionId: reused.id,
-          ...(reused.attachedJournalId !== undefined ? { journalId: reused.attachedJournalId } : {}),
-          root,
-        });
-        try {
-          reused.onRunEnd((info) => this.finish(job.id, id, reused.id, info));
-        } catch {
-          /* 观测面注册失败不改已受理事实：记录停在 running,daemon 重启对账兜底 */
-        }
+        this.addRunningRow(job, id, trigger, plannedAt, startedAt, root, reused.id, reused);
+        this.observeRunEnd(job, id, reused.id, reused);
         return id;
       }
       const created = this.io.createSession(root, { mode: job.mode, activate: false, ...(job.model !== undefined ? { model: job.model } : {}) });
@@ -132,23 +155,8 @@ export class ScheduleExecutor {
         this.addFailed(id, job, trigger, plannedAt, startedAt, root, submitted.error);
         return id;
       }
-      const run: RunRecord = {
-        id,
-        trigger,
-        ...(plannedAt !== undefined ? { scheduledAt: plannedAt } : {}),
-        startedAt,
-        status: 'running',
-        sessionId,
-        ...(journalId !== undefined ? { journalId } : {}),
-        root,
-      };
-      this.store.addRun(job.id, run);
-      const sid = sessionId;
-      try {
-        session.onRunEnd((info) => this.finish(job.id, id, sid, info));
-      } catch {
-        /* 观测面注册失败不改已受理事实：记录停在 running，daemon 重启对账兜底 */
-      }
+      this.addRunningRow(job, id, trigger, plannedAt, startedAt, root, sessionId, session);
+      this.observeRunEnd(job, id, sessionId, session);
       return id;
     } catch (e) {
       // 建会话后的任一环节抛错（ensureJournalMinted/meta 写/submit 内部异常等）：尽力收尸再记 failed
@@ -203,15 +211,7 @@ export class ScheduleExecutor {
     const target = resolved;
     this.reused.add(target.id); // 已有会话永不 LRU 释放（释放=会话/tab 断链）
     try {
-      this.store.addRun(job.id, {
-        id,
-        trigger,
-        ...(plannedAt !== undefined ? { scheduledAt: plannedAt } : {}),
-        startedAt,
-        status: 'running',
-        sessionId: target.id,
-        ...(target.attachedJournalId !== undefined ? { journalId: target.attachedJournalId } : {}),
-        root: target.root !== '' ? target.root : fallbackRoot,
+      this.addRunningRow(job, id, trigger, plannedAt, startedAt, target.root !== '' ? target.root : fallbackRoot, target.id, target, {
         target: kind,
         ...(job.targetLabel !== undefined ? { targetLabel: job.targetLabel } : {}),
         ...(job.targetPlatform !== undefined ? { targetPlatform: job.targetPlatform } : {}),
@@ -230,6 +230,8 @@ export class ScheduleExecutor {
             /* 未知模型：沿用会话当前模型 */
           }
         }
+        // 强度边界（spec §6.6 防御，同建席链）：非法/不可用档位 setEffort 返回 false——回落 medium，
+        // 仍失败则保持会话缺省（提交链不因强度设置失败中断）
         if (!target.setEffort(job.effort)) target.setEffort('medium');
         try {
           await target.setMode(job.mode);
@@ -242,11 +244,7 @@ export class ScheduleExecutor {
           this.store.patchRun(job.id, id, { status: 'failed', endedAt: this.now(), error: submitted.error });
           return;
         }
-        try {
-          target.onRunEnd((info) => this.finish(job.id, id, target.id, info));
-        } catch {
-          /* 观测面注册失败不改已受理事实：记录停在 running */
-        }
+        this.observeRunEnd(job, id, target.id, target);
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         try {

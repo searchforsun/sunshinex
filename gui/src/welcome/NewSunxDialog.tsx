@@ -5,6 +5,7 @@ import { SunxMark } from '../sunx-icon';
 import type { DirPickerResp, SunxTemplateEntry } from '../connection';
 import type { SunxGroupRow } from '../connection-types';
 import { t } from '../i18n';
+import { DEFAULT_GROUP_ID } from '../group-contract';
 import { errText, pathBasename } from '../ui-util';
 import { DirPicker } from '../pages/DirPicker';
 import { WelcomeProjectPop } from './welcome-project-pop';
@@ -135,7 +136,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
     setHint('');
     setDirOpen(false);
     setCharterError(false);
-    setGroupId(isEdit ? (edit?.groupId ?? '') : (props.defaultGroupId ?? 'grp_default'));
+    setGroupId(isEdit ? (edit?.groupId ?? '') : (props.defaultGroupId ?? DEFAULT_GROUP_ID));
     setGroupPop(false);
     setGroupQuery('');
     setGroupDialogOpen(false);
@@ -150,10 +151,10 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
       (g) => {
         if (!alive) return;
         setGroups(g);
-        setGroupId((prev) => prev !== '' ? prev : (g.find((x) => x.isDefault === true)?.id ?? g[0]?.id ?? 'grp_default'));
+        setGroupId((prev) => prev !== '' ? prev : (g.find((x) => x.isDefault === true)?.id ?? g[0]?.id ?? DEFAULT_GROUP_ID));
       },
       () => {
-        if (alive) setGroupId((prev) => (prev !== '' ? prev : 'grp_default'));
+        if (alive) setGroupId((prev) => (prev !== '' ? prev : DEFAULT_GROUP_ID));
       },
     );
     return () => { alive = false; };
@@ -251,7 +252,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
         kind: 'sunx',
         name: name.trim(),
         ...(text.trim() !== '' ? { charter: text } : {}),
-        ...(groupId !== '' && groupId !== 'grp_default' ? { groupId } : {}),
+        ...(groupId !== '' && groupId !== DEFAULT_GROUP_ID ? { groupId } : {}),
       })
       .then(
         ({ sessionId }) => {
@@ -301,7 +302,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
 
   /** 群字段展示/筛选/行内创建（2026-11-26 群组规格 §6.3） */
   const selectedGroup = groups.find((g) => g.id === groupId);
-  const groupLabel = selectedGroup?.name ?? (groupId === 'grp_default' ? t('Default group', '默认群组') : groupId);
+  const groupLabel = selectedGroup?.name ?? (groupId === DEFAULT_GROUP_ID ? t('Default group', '默认群组') : groupId);
   const filteredGroups = groups.filter((g) => g.name.toLowerCase().includes(groupQuery.trim().toLowerCase()));
 
   const submit = isEdit ? submitEdit : submitCreate;

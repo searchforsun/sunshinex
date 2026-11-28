@@ -207,7 +207,8 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   //     "id": "feishu-a1b2c", "platform": "feishu", "enabled": true,
   //     "name": "我的飞书机器人", "secret": "",          // 应用名称；密钥内联条目（secret），缺席 = 未配置
   //     "root": "auto", "mode": "read-only",            // root "auto" = 聊天专属工作区；也可为项目路径
-  //     "allow": { "kind": "first-user" }               // first-user | list（+userIds） | all
+  //     "allow": { "kind": "first-user" },              // first-user | list（+userIds） | all
+  //     "sessionKind": "sunx", "charter": "…"           // 会话模式（缺席=普通会话；"sunx"=编排会话）+ 品性模板（sunx 档生效）
   //   }
   // ]
 }
@@ -279,7 +280,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 
 > `SUNSHINEX_DATA_DIR` 是**开发与测试专用**的环境变量重定向口，用户配置面以 `projectsDir` 为准（换盘、分区都走它）。定时任务档 `schedules.json` 同源：缺省落 `userConfigDir()`，该变量在场时落其下（隔离开发/测试，绝不读写真实调度档）。
 
-> 定时任务（daemon 级调度器）只在 GUI / `sunshinex serve` 里运行与管理：到点用既有建会话单点新建普通会话并发送任务，CLI / TUI 进程本身既不触发也不提供管理面；详细用法见 [MANUAL-GUI.md](MANUAL-GUI.md) 的「定时任务」一节。
+> 定时任务（daemon 级调度器）只在 GUI / `sunshinex serve` 里运行与管理：落点三种——新建项目会话 / 发已有 Sunx / 发通道绑定聊天（后两种不建席，忙时排队不丢），CLI / TUI 进程本身既不触发也不提供管理面；详细用法见 [MANUAL-GUI.md](MANUAL-GUI.md) 的「定时任务」一节。
 
 **项目级 `<项目>/`**
 

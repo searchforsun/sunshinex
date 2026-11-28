@@ -6,6 +6,7 @@ import type { Connection, SessionRow } from '../connection';
 import { SESSION_KIND_SUNX } from '../connection';
 import { relTime, withMinSpin } from '../ui-util';
 import { wsName } from '../sidebar/project-menu-util';
+import { groupIdOf } from '../group-contract';
 import { NewSunxDialog } from '../welcome/NewSunxDialog';
 import { TabRefreshButton } from './tab-bits';
 import { aggregateSunxCards, assembleSunxCards, sunxSectionsOf, sunxSnapOf, type SunxCard, type SunxSnapSlice } from './sunx-board';
@@ -40,11 +41,11 @@ interface SunxBoardTabProps {
  *  用户实测「数据不对」根修:委派投影缺后台任务终态,计数恒 0),快照出团队板任务+挂起段。
  *  groupId 在场=群隔离视图：只留该群、且只留未归档成员。 */
 async function loadBoard(conn: Connection, groupId?: string): Promise<{ cards: SunxCard[] }> {
-  if (typeof conn.sunxSessions !== 'function') return { cards: [] };
+  if (typeof conn.sunxSessions !== 'function') return { cards: [] }; // 旧桩缺方法守卫(use-menu-channels 同口径):测试桩降级空板
   const list = await conn.sunxSessions().catch(() => [] as SessionRow[]); // 拉取失败按空清单降级(空态呈现,不炸整页)
   const scoped = groupId === undefined
     ? list
-    : list.filter((x) => (x.groupId !== undefined && x.groupId !== '' ? x.groupId : 'grp_default') === groupId && x.archived !== true);
+    : list.filter((x) => groupIdOf(x.groupId) === groupId && x.archived !== true);
   const rows = scoped.map((x) => ({ ...x, root: x.root ?? '', slug: x.root ?? '' })); // 分节键=工作区根(wsName 显示走 root basename)
   const snaps = new Map<string, SunxSnapSlice>();
   await Promise.all(

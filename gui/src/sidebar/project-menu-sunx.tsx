@@ -9,9 +9,9 @@ import { t, useLanguage } from '../i18n';
 import { Archive, ChevronRight, FolderPlus, MessagesSquare } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
+import { DEFAULT_GROUP_ID } from '../group-contract';
 
 const COLLAPSED_KEY = 'sunshinex.sunx-groups.collapsed';
-const DEFAULT_GROUP_ID = 'grp_default';
 
 function readCollapsed(): Set<string> {
   try {

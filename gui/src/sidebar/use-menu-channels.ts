@@ -48,13 +48,18 @@ export function notifyChannelsChanged(): void {
  *  ——此前 ChannelsPane PLATFORMS 与本表两张注册表并行维护（钉钉/企微启用须双改，已收敛）。
  *  supports=「新增通道」平台下拉可选；mock=daemon 测试夹具（e2e 用），生产下拉不可选；
  *  钉钉/企微「即将支持」占位。未知/缺席平台=中性「通道」回落 */
-export const CHANNEL_PLATFORMS: ReadonlyArray<{ v: string; Icon: LucideIcon; en: string; zh: string; supports: boolean }> = [
-  { v: 'feishu', Icon: Feather, en: 'Feishu', zh: '飞书', supports: true },
+export const CHANNEL_PLATFORMS: ReadonlyArray<{ v: string; Icon: LucideIcon; en: string; zh: string; supports: boolean; permissionsCheck?: boolean }> = [
+  { v: 'feishu', Icon: Feather, en: 'Feishu', zh: '飞书', supports: true, permissionsCheck: true },
   { v: 'telegram', Icon: Send, en: 'Telegram', zh: 'Telegram', supports: true },
   { v: 'mock', Icon: Bot, en: 'Mock', zh: 'Mock', supports: false },
   { v: 'dingtalk', Icon: MessageCircle, en: 'DingTalk', zh: '钉钉', supports: false },
   { v: 'wecom', Icon: MessagesSquare, en: 'WeCom', zh: '企业微信', supports: false },
 ];
+
+/** 权限自检能力闸（2026-11-25 裁定飞书先落：探测/弹窗说明仅实装适配器在座；新平台实现时在此行开闸） */
+export function supportsPermissionCheck(platform: string): boolean {
+  return CHANNEL_PLATFORMS.find((p) => p.v === platform)?.permissionsCheck === true;
+}
 
 /** 平台元数据反查（图标+双语名）：未知/缺席=中性「通道」回落 */
 export function platformMeta(platform?: string): { Icon: LucideIcon; en: string; zh: string } {

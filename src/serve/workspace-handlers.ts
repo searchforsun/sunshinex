@@ -8,6 +8,7 @@ import { userConfigDir } from '../config/env';
 import { clearAppGuiStatePointer, removePinsByRoot } from './app-state-handlers';
 import { writeJsonAtomic } from '../catalog/io';
 import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './session-lifecycle';
+import { readHiddenSlugs } from './workspace-registry';
 import { listSessions } from '../session/journal';
 import type { WorkspaceRow } from './daemon';
 
@@ -129,16 +130,6 @@ export async function handleWorkspaceCreate(io: WorkspaceHandlerIo, req: http.In
  *  (slug 数组;机器级,与 pins/seen 同目录同分层口径) */
 function workspaceHiddenFile(): string {
   return path.join(userConfigDir(), 'gui', 'workspace-hidden.json');
-}
-
-/** 隐藏 slug 清单读：缺档/坏档回空集（与 pins/seen 同语义——机器级视图偏好，坏档不作致命） */
-function readHiddenSlugs(): Set<string> {
-  try {
-    const raw = JSON.parse(fs.readFileSync(workspaceHiddenFile(), 'utf8')) as unknown;
-    return new Set(Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : []);
-  } catch {
-    return new Set();
-  }
 }
 
 function writeHiddenSlugs(slugs: Set<string>): void {

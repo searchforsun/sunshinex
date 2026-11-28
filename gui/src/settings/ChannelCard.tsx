@@ -1,5 +1,6 @@
 import { Pencil, PlugZap, ShieldCheck, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
+import { supportsPermissionCheck } from '../sidebar/use-menu-channels';
 import { Switch } from './components';
 import { allowLabel, displayNameOf, modeLabel, platformLabel } from './channel-drafts';
 import type { ChannelDraft } from './channel-drafts';
@@ -60,7 +61,7 @@ export function ChannelCard({ d, healthRow, busy, onDelete, onTest, onEdit, onTo
             className="sx-iconbtn"
             aria-label={`${t('Check permissions', '检查权限')} ${d.id}`}
             data-tip={t('Check permissions', '检查权限')}
-            disabled={busy || d.platform !== 'feishu'}
+            disabled={busy || !supportsPermissionCheck(d.platform)}
             onClick={onCheckPermissions}
           >
             <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -80,7 +81,7 @@ export function ChannelCard({ d, healthRow, busy, onDelete, onTest, onEdit, onTo
       </div>
       {/* 卡片信息体(2026-11-22 用户裁定:创建后显示较大的信息卡,非单独一行) */}
       <div className="sx-rc-info">
-        {d.platform === 'feishu' && d.appId !== '' && (
+        {supportsPermissionCheck(d.platform) && d.appId !== '' && (
           <div className="sx-rc-info-row"><span>{t('App ID', 'App ID')}</span><span>{d.appId}</span></div>
         )}
         <div className="sx-rc-info-row">

@@ -269,19 +269,16 @@ export class GuiDaemon {
         return undefined;
       },
       // SUNX 目标（2026-11-21 用户裁定「指令落点三种」）：在座即返；离座按 journal 复活
-      // （attachSunxIn 会把该实例设为 GUI active——这里存旧值还原，定时执行不抢用户当前页）
+      // （activate:false——定时执行不抢用户当前页）
       sunxTargetSession: (journalId) => {
         const live = this.runtimeByJournal(journalId);
         if (live !== undefined) return live;
-        const prevActive = this.active;
         try {
-          const r = this.attachSunxRuntime(journalId);
+          const r = this.attachSunxRuntime(journalId, { activate: false });
           if (!r.ok) return undefined;
           return this.sessions.get(r.value.sessionId);
         } catch {
           return undefined;
-        } finally {
-          this.active = prevActive;
         }
       },
       // 通道目标：按 binding key 取该聊天会话；在座直接用，离座按绑定 journal 复活（不新建聊天）
@@ -305,11 +302,11 @@ export class GuiDaemon {
           if (dd2 !== undefined && fs.existsSync(path.join(dd2, 'sessions', `${jid}.jsonl`))) dataDir = dd2;
         }
         if (dataDir === undefined) return undefined;
-        const prevActive = this.active;
         try {
           const created = this.createSession(path.dirname(dataDir), { activate: false });
           if (!created.ok) return undefined;
-          const attached = this.attach(created.value.sessionId, jid);
+          // activate:false——定时执行不抢用户当前页（createSessionIn/attachSessionIn 同选项）
+          const attached = this.attach(created.value.sessionId, jid, { activate: false });
           if (!attached.ok) {
             this.releaseSession(created.value.sessionId);
             return undefined;
@@ -323,8 +320,6 @@ export class GuiDaemon {
           return this.sessions.get(created.value.sessionId);
         } catch {
           return undefined;
-        } finally {
-          this.active = prevActive;
         }
       },
       createSession: (root, opts) => this.createSession(root, opts),
@@ -481,7 +476,7 @@ export class GuiDaemon {
         send: async (to, text) =>
           deliverSunxPeerMessage(this.sessions, sessionId, to, text, {
             // 未在座实例投递=先 attach 开座（与点侧栏 SUNX 行同一重开链）
-            ensureLive: (jid) => this.attachSunxRuntime(jid).ok,
+            ensureLive: (jid) => this.attachSunxRuntime(jid, { activate: false }).ok,
           }),
       }),
       // 定时分派清单接缝（2026-11-25 用户裁定④「定时任务也要在任务状态中显示,显示何时执行」）:
@@ -544,8 +539,8 @@ export class GuiDaemon {
     return lifecycle.createSessionIn(this.lifecycleIo, root, opts);
   }
 
-  attach(id: string, journalId: string): Result<{ sessionId: string; root: string }> {
-    return lifecycle.attachSessionIn(this.lifecycleIo, id, journalId);
+  attach(id: string, journalId: string, opts?: { activate?: boolean }): Result<{ sessionId: string; root: string }> {
+    return lifecycle.attachSessionIn(this.lifecycleIo, id, journalId, opts);
   }
 
   /** 会话外窥（测试/后续 T2+ 端点消费）：未知 id 回 undefined */
@@ -2209,7 +2204,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   private async applyGroupSettings(prepared: GroupSendPrepared, target: SunxRoomTarget): Promise<string | undefined> {
     if (prepared.model === undefined && prepared.mode === undefined && prepared.effort === undefined) return undefined;
     let rt = this.runtimeByJournal(target.id);
-    if (rt === undefined && this.attachSunxRuntime(target.id).ok) rt = this.runtimeByJournal(target.id);
+    if (rt === undefined && this.attachSunxRuntime(target.id, { activate: false }).ok) rt = this.runtimeByJournal(target.id);
     if (rt === undefined) return 'unknown or not openable Sunx instance';
     if (prepared.model !== undefined && !rt.setModel(prepared.model)) return `unknown model: ${prepared.model}`;
     if (prepared.effort !== undefined && !rt.setEffort(prepared.effort)) return `invalid effort: ${prepared.effort}`;
@@ -2227,6 +2222,20 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     return undefined;
   }
 
+  /** 群命令回执落房间（fan-out 控制命令/普通命令两分支共用——行装配与引用预览单点,preview 只取一次） */
+  private appendRoomCommandOutcome(prepared: GroupSendPrepared, target: SunxRoomTarget, rt: SessionRuntime, command: string, text: string): void {
+    const runSeq = rt.openRunSeq();
+    const preview = replyPreviewOf(prepared.groupId, prepared.messageId);
+    appendRoomCommand(prepared.groupId, {
+      from: { id: target.id, name: target.name, kind: 'sunx', ...(runSeq > 0 ? { runSeq } : {}) },
+      to: prepared.owner,
+      text,
+      command,
+      replyTo: prepared.messageId,
+      ...(preview !== undefined ? { replyPreview: preview } : {}),
+    });
+  }
+
   /** 群主 fan-out：逐目标顺序执行；正常文本=用户消息（core），命令=daemon 命令通道；逐目标回执落房间。
    *  HTTP 已返回（targets 快照），页面靠房间轮询看饼图进度。 */
   private async fanoutGroupSend(prepared: GroupSendPrepared): Promise<void> {
@@ -2240,25 +2249,14 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
           outcome = { ok: false, error: settingError };
         } else if (prepared.command !== undefined) {
           let rt = this.runtimeByJournal(target.id);
-          if (rt === undefined && this.attachSunxRuntime(target.id).ok) rt = this.runtimeByJournal(target.id);
+          if (rt === undefined && this.attachSunxRuntime(target.id, { activate: false }).ok) rt = this.runtimeByJournal(target.id);
           if (rt === undefined) {
             outcome = { ok: false, error: 'unknown or not openable Sunx instance' };
           } else if (readSessionMeta(rt.dataDir, target.id).archived === true) {
             outcome = { ok: false, error: 'archived Sunx instance' };
           } else if (control) {
             try {
-              const text = this.runGroupControl(rt, prepared.command);
-              const runSeq = rt.openRunSeq();
-              appendRoomCommand(prepared.groupId, {
-                from: { id: target.id, name: target.name, kind: 'sunx', ...(runSeq > 0 ? { runSeq } : {}) },
-                to: prepared.owner,
-                text,
-                command: prepared.command,
-                replyTo: prepared.messageId,
-                ...(replyPreviewOf(prepared.groupId, prepared.messageId) !== undefined
-                  ? { replyPreview: replyPreviewOf(prepared.groupId, prepared.messageId)! }
-                  : {}),
-              });
+              this.appendRoomCommandOutcome(prepared, target, rt, prepared.command, this.runGroupControl(rt, prepared.command));
               outcome = { ok: true };
             } catch (e) {
               outcome = { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -2273,17 +2271,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
               errText = e instanceof Error ? e.message : String(e);
             }
             if (result === 'ok') {
-              const runSeq = rt.openRunSeq();
-              appendRoomCommand(prepared.groupId, {
-                from: { id: target.id, name: target.name, kind: 'sunx', ...(runSeq > 0 ? { runSeq } : {}) },
-                to: prepared.owner,
-                text: captured.join('\n').trim() === '' ? '(no output)' : captured.join('\n').trim(),
-                command: prepared.command,
-                replyTo: prepared.messageId,
-                ...(replyPreviewOf(prepared.groupId, prepared.messageId) !== undefined
-                  ? { replyPreview: replyPreviewOf(prepared.groupId, prepared.messageId)! }
-                  : {}),
-              });
+              this.appendRoomCommandOutcome(prepared, target, rt, prepared.command, captured.join('\n').trim() === '' ? '(no output)' : captured.join('\n').trim());
               outcome = { ok: true };
             } else {
               outcome = { ok: false, error: result === 'busy' ? 'session is running' : result === 'unsupported' ? 'unsupported command' : errText || 'command failed' };
@@ -2291,7 +2279,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
           }
         } else {
           const r = deliverToTarget(this.sessions, prepared.owner, target.id, prepared.fanoutText ?? prepared.text, {
-            ensureLive: (jid) => this.attachSunxRuntime(jid).ok,
+            ensureLive: (jid) => this.attachSunxRuntime(jid, { activate: false }).ok,
             ...(prepared.replyPreview !== undefined
               ? { quote: { name: prepared.replyPreview.from.name, text: prepared.replyPreview.text } }
               : {}),
@@ -2468,9 +2456,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   /** sunx 重开链单点（HTTP /sunx/attach 与跨 Sunx 对等投递共用）：薄委托 lifecycle.attachSunxIn
    *  （域定位/壳铸造/attach 全链都在单点）。对等投递面用它把「存在但未打开」的目标实例开座后投递
-   *  ——与用户点侧栏 SUNX 行同一链（2026-11-26 用户问询「gui侧肯定都是活的」：存在即活，在座只是状态） */
-  private attachSunxRuntime(journalId: string): Result<{ sessionId: string; root: string }> {
-    return lifecycle.attachSunxIn(this.lifecycleIo, journalId);
+   *  ——与用户点侧栏 SUNX 行同一链（2026-11-26 用户问询「gui侧肯定都是活的」：存在即活，在座只是状态）；
+   *  后台路径（对等投递/群 fan-out/群命令）传 {activate:false} 不抢用户当前页 */
+  private attachSunxRuntime(journalId: string, opts?: { activate?: boolean }): Result<{ sessionId: string; root: string }> {
+    return lifecycle.attachSunxIn(this.lifecycleIo, journalId, opts);
   }
 
   /** POST /sunx/attach {journalId}（2026-11-15 sunx P3 Task 2）：sunx 重开链——薄委托

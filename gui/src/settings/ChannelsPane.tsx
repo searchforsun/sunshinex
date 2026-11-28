@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
-import { CHANNEL_PLATFORMS } from '../sidebar/use-menu-channels';
+import { CHANNEL_PLATFORMS, supportsPermissionCheck } from '../sidebar/use-menu-channels';
 import { EditorModal, EmptyState, ErrorBanner, ModalShell } from './components';
 import { ChannelCard } from './ChannelCard';
 import { ChannelModalForm } from './ChannelModalForm';
@@ -328,7 +328,7 @@ export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
         load();
         // 创建通道时主动检测权限（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗
         // 说明」）:新增后自动探一次并弹说明（编辑保存不打扰）;非 feishu 平台该面空列=不弹
-        if (modal.mode === 'add' && saved.platform === 'feishu') checkPermissions(id, displayNameOf(saved));
+        if (modal.mode === 'add' && supportsPermissionCheck(saved.platform)) checkPermissions(id, displayNameOf(saved));
         // 自动取名(2026-11-22 用户裁定「保存时自动获取飞书的应用名称做占位」):应用名称留空
         // 且试连拿到平台侧应用名 → 静默回填 name=botId 再落一次(全表写,门保持闭合)
         return conn.testChannel(id).then(

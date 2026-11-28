@@ -55,7 +55,8 @@ describe('AskDock 单卡分页', () => {
       req: { question, options: [{ label: '是' }], askedBy: { label } },
     });
     const cards = [asked('a1', '子代理问?', 'planner'), card('a2', '本地问?')];
-    const { container } = render(<AskDock askCards={cards} askPicks={{}} setAskPicks={vi.fn()} sendAsk={vi.fn()} onOpenAgent={vi.fn()} />);
+    const onOpenAgent = vi.fn();
+    const { container } = render(<AskDock askCards={cards} askPicks={{}} setAskPicks={vi.fn()} sendAsk={vi.fn()} onOpenAgent={onOpenAgent} />);
     // 第一题有来源行：位于问题行之上,右侧分页;卡内旧来源行隐藏
     const src = container.querySelector('.ask-top-line')!;
     expect(src).not.toBeNull();
@@ -64,8 +65,9 @@ describe('AskDock 单卡分页', () => {
     expect(src.querySelector('svg')).not.toBeNull();
     expect(src.querySelector('.sx-group-ask-pager')?.textContent).toContain('1/2');
     expect(container.querySelector('.ask-card-source')).toBeNull();
-    // 来源名称可点跳转录
+    // 来源名称可点跳转录(点击效果实钉——onOpenAgent 携来源身份出)
     fireEvent.click(screen.getByRole('button', { name: 'planner' }));
-    expect((screen.getByRole('button', { name: 'planner' }) as HTMLElement)).toBeDefined();
+    expect(onOpenAgent).toHaveBeenCalledTimes(1);
+    expect(onOpenAgent).toHaveBeenCalledWith('planner', 'planner');
   });
 });

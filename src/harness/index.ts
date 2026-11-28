@@ -125,7 +125,7 @@ export interface HarnessOptions {
   };
   /** 跨 Sunx 对等消息接缝（2026-11-26 用户裁定「两个工具实现 sunx 之间的聊天」）：
    *  daemon lifecycleIo sunxPeersFor 按 sessionId 注入（活实例枚举+投递，归因由宿主按 caller 补全）
-   *  ——接缝在场才注册 list_sunx_peers/send_sunx_messages（TUI/CLI/子面零工具面变化） */
+   *  ——两件恒注册（face 白名单精确集合不变量），接缝缺席执行期 NOT_SUPPORTED 确定降级 */
   sunxPeers?: SunxPeersSeam;
   /** 基准根目录；缺省=process.cwd()。指定时为「项目空间模式」，缺省时为「当前目录模式」 */
   root?: string;
@@ -154,8 +154,8 @@ export interface HarnessOptions {
    *  经 adoptSessionTeams 收养。测试可直接传入以落盘。 */
   teamsSessionId?: string;
   /** 定时分派清单接缝（2026-11-25 用户裁定④「定时任务也要在任务状态中显示,显示何时执行」）：
-   *  按工作区根回列启用中的分派（daemon 装配自 ScheduleEngine,root 过滤）——task_status 回执
-   *  附「scheduled dispatches」段;缺席=无接缝零输出 */
+   *  按工作区根回列启用中的分派（daemon 装配自 ScheduleEngine,root 过滤）——task_status 空闲窥视
+   *  路径（taskIds=null ∧ running ∧ 零在跑）回执附「scheduled dispatches」段;缺席=无接缝零输出 */
   schedulesFor?: (root: string) => Array<{ name: string; nextRunAt: number | null }>;
   /** 会话形态（2026-11-14 sunx 设计：装配期按 kind 分叉 profile）。提示词面已消费（2026-11-15）：
    *  'sunx' = 稳定段身份槽替换 + 编排章程行（prompts/shared.ts 单点，stableSegment 观测面与单发

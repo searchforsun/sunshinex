@@ -13,7 +13,7 @@ import { parseImagesParam } from '../images';
 /** 默认群 id（存量实例无 meta.groupId 的读取兜底；不可删除，可改名） */
 export const DEFAULT_GROUP_ID = 'grp_default';
 /** 默认群名（GUI 对未改名默认群走 t('Default group','默认群组')，改名后以存储名为准） */
-export const DEFAULT_GROUP_NAME = '默认群组';
+const DEFAULT_GROUP_NAME = '默认群组';
 
 export interface SunxGroupRecord {
   id: string;
@@ -206,7 +206,7 @@ function isPeerRef(v: unknown): v is SunxPeerRef {
 }
 
 /** 读房间行（坏行/未知行跳过；不抛） */
-export function readRoomLines(groupId: string): RoomLine[] {
+function readRoomLines(groupId: string): RoomLine[] {
   let raw: string;
   try {
     raw = fs.readFileSync(roomPath(groupId), 'utf8');
@@ -241,7 +241,7 @@ export function readRoomLines(groupId: string): RoomLine[] {
 }
 
 /** 追加一行：群内 seq 单调（读末/最大值 +1；daemon 单写者，测试串行） */
-export function appendRoomLine(groupId: string, line: Omit<RoomMsgLine, 'seq'> | Omit<RoomDeliveryLine, 'seq'>): number {
+function appendRoomLine(groupId: string, line: Omit<RoomMsgLine, 'seq'> | Omit<RoomDeliveryLine, 'seq'>): number {
   const lines = readRoomLines(groupId);
   const seq = (lines.length === 0 ? 0 : Math.max(...lines.map((l) => l.seq))) + 1;
   fs.mkdirSync(path.dirname(roomPath(groupId)), { recursive: true });
@@ -485,13 +485,38 @@ export interface SunxGroupSummary {
   updatedAt?: number;
 }
 
-function liveByJournalLocal(sessions: ReadonlyMap<string, GroupLiveSession>): Map<string, GroupLiveSession> {
-  const m = new Map<string, GroupLiveSession>();
+/** journal → 活运行时（同 journal 多座=取首个在座——daemon 单写者纪律下正常只有一座）。
+ *  群成员行与对等投递两消费面共用（sunx-peers 同款本地副本已收编） */
+export function liveByJournal<T extends { attachedJournalId?: string }>(sessions: ReadonlyMap<string, T>): Map<string, T> {
+  const m = new Map<string, T>();
   for (const s of sessions.values()) {
     const jid = s.attachedJournalId;
     if (jid !== undefined && jid !== '' && !m.has(jid)) m.set(jid, s);
   }
   return m;
+}
+
+/** 容器域会话行扫描（群成员行/群列表/对等清单三消费面共用骨架）：逐域逐会话产出（行+meta+域目录）。
+ *  容器缺席/读失败=空序列（各消费面的合法空态） */
+export function* scanSunxContainerSessions(): Generator<{ dataDir: string; r: ReturnType<typeof listSessions>[number]; meta: ReturnType<typeof readSessionMeta> }> {
+  let entries: fs.Dirent[] = [];
+  try {
+    entries = fs.readdirSync(sunxContainerDir(), { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const ent of entries) {
+    if (!ent.isDirectory()) continue;
+    const dataDir = path.join(sunxContainerDir(), ent.name, 'data');
+    for (const r of listSessions(dataDir)) {
+      yield { dataDir, r, meta: readSessionMeta(dataDir, r.id) };
+    }
+  }
+}
+
+/** 行归群：meta.groupId 缺席/空串落默认群（存量实例读取兜底口径三面同源） */
+export function effectiveGroupIdOf(meta: ReturnType<typeof readSessionMeta>): string {
+  return meta.groupId !== undefined && meta.groupId !== '' ? meta.groupId : DEFAULT_GROUP_ID;
 }
 
 /** 群成员（未归档；includeArchived=true 供发送校验归档显式 mention） */
@@ -500,41 +525,29 @@ export function listGroupMembers(
   sessions: ReadonlyMap<string, GroupLiveSession>,
   includeArchived = false,
 ): SunxGroupMemberRow[] {
-  const live = liveByJournalLocal(sessions);
+  const live = liveByJournal(sessions);
   const out: SunxGroupMemberRow[] = [];
-  let entries: fs.Dirent[] = [];
-  try {
-    entries = fs.readdirSync(sunxContainerDir(), { withFileTypes: true });
-  } catch {
-    return out;
-  }
-  for (const ent of entries) {
-    if (!ent.isDirectory()) continue;
-    const dataDir = path.join(sunxContainerDir(), ent.name, 'data');
-    for (const r of listSessions(dataDir)) {
-      const meta = readSessionMeta(dataDir, r.id);
-      const effective = meta.groupId !== undefined && meta.groupId !== '' ? meta.groupId : DEFAULT_GROUP_ID;
-      if (effective !== groupId) continue;
-      if (r.archived === true && !includeArchived) continue;
-      const rt = live.get(r.id);
-      const pending = (rt?.pendingSnapshot() ?? []) as Array<{ pid?: unknown; kind?: unknown; req?: unknown }>;
-      const asks = pending
-        .filter((p) => p.kind === 'ask' && typeof p.pid === 'string' && p.pid !== '')
-        .map((p) => ({ pid: p.pid as string, req: p.req }));
-      out.push({
-        id: r.id,
-        name: r.title ?? meta.title ?? r.firstUser ?? 'Sunx',
-        live: rt !== undefined,
-        running: rt !== undefined && rt.status() !== 'idle',
-        awaiting: pending.length > 0,
-        ...(asks.length > 0 ? { asks } : {}),
-        ...(r.archived === true ? { archived: true as const } : {}),
-        updatedAt: r.updatedAt,
-        root: r.root ?? meta.root ?? '',
-        ...(r.runs !== undefined ? { runs: r.runs } : {}),
-        ...(r.steps !== undefined ? { steps: r.steps } : {}),
-      });
-    }
+  for (const { r, meta } of scanSunxContainerSessions()) {
+    if (effectiveGroupIdOf(meta) !== groupId) continue;
+    if (r.archived === true && !includeArchived) continue;
+    const rt = live.get(r.id);
+    const pending = (rt?.pendingSnapshot() ?? []) as Array<{ pid?: unknown; kind?: unknown; req?: unknown }>;
+    const asks = pending
+      .filter((p) => p.kind === 'ask' && typeof p.pid === 'string' && p.pid !== '')
+      .map((p) => ({ pid: p.pid as string, req: p.req }));
+    out.push({
+      id: r.id,
+      name: r.title ?? meta.title ?? r.firstUser ?? 'Sunx',
+      live: rt !== undefined,
+      running: rt !== undefined && rt.status() !== 'idle',
+      awaiting: pending.length > 0,
+      ...(asks.length > 0 ? { asks } : {}),
+      ...(r.archived === true ? { archived: true as const } : {}),
+      updatedAt: r.updatedAt,
+      root: r.root ?? meta.root ?? '',
+      ...(r.runs !== undefined ? { runs: r.runs } : {}),
+      ...(r.steps !== undefined ? { steps: r.steps } : {}),
+    });
   }
   return out.sort((a, b) => b.updatedAt - a.updatedAt);
 }
@@ -542,21 +555,10 @@ export function listGroupMembers(
 /** 群列表：群记录 + 未归档成员数 + 房间最后消息时刻（一次容器扫描） */
 export function listGroupSummaries(): SunxGroupSummary[] {
   const counts = new Map<string, number>();
-  let entries: fs.Dirent[] = [];
-  try {
-    entries = fs.readdirSync(sunxContainerDir(), { withFileTypes: true });
-  } catch {
-    entries = [];
-  }
-  for (const ent of entries) {
-    if (!ent.isDirectory()) continue;
-    const dataDir = path.join(sunxContainerDir(), ent.name, 'data');
-    for (const r of listSessions(dataDir)) {
-      if (r.archived === true) continue;
-      const meta = readSessionMeta(dataDir, r.id);
-      const effective = meta.groupId !== undefined && meta.groupId !== '' ? meta.groupId : DEFAULT_GROUP_ID;
-      counts.set(effective, (counts.get(effective) ?? 0) + 1);
-    }
+  for (const { r, meta } of scanSunxContainerSessions()) {
+    if (r.archived === true) continue;
+    const effective = effectiveGroupIdOf(meta);
+    counts.set(effective, (counts.get(effective) ?? 0) + 1);
   }
   return listGroups().map((g) => {
     const last = lastMessageAt(g.id);
@@ -574,8 +576,8 @@ export function listGroupSummaries(): SunxGroupSummary[] {
 
 /** 群聊专用控制命令（2026-11-27 用户裁定）：/stop 暂停对应 Sunx 执行（中断+暂停队列）、
  *  /clear 清空对应 Sunx 排队消息、/continue 恢复其队列。不并进普通会话 COMMAND_SUPPORT，
- *  避免普通会话命令面板出现无对应执行面的项。 */
-export const GROUP_CONTROL_COMMANDS = ['/stop', '/clear', '/continue'] as const;
+ *  避免普通会话命令面板出现无对应执行面的项。（GUI 命令清单有同名单源镜像，跨进程不导入） */
+const GROUP_CONTROL_COMMANDS = ['/stop', '/clear', '/continue'] as const;
 
 /** 是否群聊专用控制命令（daemon fan-out 分支用） */
 export function isGroupControlCommand(cmd: string): boolean {

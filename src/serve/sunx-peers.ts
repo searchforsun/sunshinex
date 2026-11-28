@@ -4,13 +4,10 @@
 // 与 GET /sunx/sessions 同底座；行内容原样（名称/品性零翻译——用户裁定「内容是什么就是什么」）。
 // 投递=对方视角的**用户消息**语义（用户气泡直接入队）：idle→submitExternal（回显帧+起轮），
 // running→steer（排队，轮收束补跑）；来源归因 fromSunx 由本层按 caller 会话补全（工具壳不持身份）。
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-import { sunxContainerDir } from '../config/data-dir';
-import { listSessions, readSessionMeta } from '../session/journal';
+import { readSessionMeta } from '../session/journal';
 import type { SunxPeerInfo, SunxPeerSendResult } from '../harness/tools/sunx-peer-tools';
 import type { SunxPeerRef } from '../types';
-import { DEFAULT_GROUP_ID, appendRoomPeer, groupById, inferQuote, lastMessageAt } from './sunx-groups';
+import { DEFAULT_GROUP_ID, appendRoomPeer, effectiveGroupIdOf, groupById, inferQuote, lastMessageAt, liveByJournal, scanSunxContainerSessions } from './sunx-groups';
 
 /** 会话表最小结构面（daemon Map 直引用；测试注入轻量桩） */
 export interface PeersSessionLike {
@@ -26,16 +23,6 @@ export interface PeersSessionLike {
   pendingSnapshot(): ReadonlyArray<unknown>;
   submitExternal(text: string, images?: string[], fromSunx?: SunxPeerRef): { ok: boolean; status?: number };
   steer(text: string, images?: string[], fromSunx?: SunxPeerRef): void;
-}
-
-/** journal → 活运行时（同 journal 多座=取首个在座——daemon 单写者纪律下正常只有一座） */
-function liveByJournal(sessions: ReadonlyMap<string, PeersSessionLike>): Map<string, PeersSessionLike> {
-  const m = new Map<string, PeersSessionLike>();
-  for (const s of sessions.values()) {
-    const jid = s.attachedJournalId;
-    if (jid !== undefined && jid !== '' && !m.has(jid)) m.set(jid, s);
-  }
-  return m;
 }
 
 /** 会话显示名（创建名优先；重启重开壳 sessionName 由 meta.title 铸，同源） */
@@ -84,38 +71,26 @@ export function listSunxPeers(sessions: ReadonlyMap<string, PeersSessionLike>, c
   const live = liveByJournal(sessions);
   const out: SunxPeerInfo[] = [];
   let memberCount = 0;
-  let entries: fs.Dirent[] = [];
-  try {
-    entries = fs.readdirSync(sunxContainerDir(), { withFileTypes: true });
-  } catch {
-    entries = []; // 容器不存在=空列合法空态（群目标行仍返回）
-  }
-  for (const ent of entries) {
-    if (!ent.isDirectory()) continue;
-    const dataDir = path.join(sunxContainerDir(), ent.name, 'data');
-    for (const r of listSessions(dataDir)) {
-      if (r.archived === true) continue; // 归档实例不列/不计数（同分组口径）
-      const meta = readSessionMeta(dataDir, r.id);
-      const effectiveGroup = meta.groupId !== undefined && meta.groupId !== '' ? meta.groupId : DEFAULT_GROUP_ID;
-      if (effectiveGroup !== groupId) continue; // 跨群不列
-      memberCount += 1;
-      if (r.id === callerJournal) continue; // 排己（计数仍含己）
-      const rt = live.get(r.id);
-      const name = r.title ?? meta.title ?? r.firstUser ?? 'Sunx';
-      const charter = meta.charterText ?? undefined;
-      out.push({
-        id: r.id,
-        name,
-        running: rt !== undefined && rt.status() !== 'idle',
-        live: rt !== undefined,
-        awaiting: rt !== undefined && rt.pendingSnapshot().length > 0,
-        root: r.root ?? meta.root ?? '',
-        updatedAt: r.updatedAt,
-        ...(r.runs !== undefined ? { runs: r.runs } : {}),
-        ...(r.steps !== undefined ? { steps: r.steps } : {}),
-        ...(charter !== undefined && charter !== '' ? { charter } : {}),
-      });
-    }
+  for (const { r, meta } of scanSunxContainerSessions()) {
+    if (r.archived === true) continue; // 归档实例不列/不计数（同分组口径）
+    if (effectiveGroupIdOf(meta) !== groupId) continue; // 跨群不列
+    memberCount += 1;
+    if (r.id === callerJournal) continue; // 排己（计数仍含己）
+    const rt = live.get(r.id);
+    const name = r.title ?? meta.title ?? r.firstUser ?? 'Sunx';
+    const charter = meta.charterText ?? undefined;
+    out.push({
+      id: r.id,
+      name,
+      running: rt !== undefined && rt.status() !== 'idle',
+      live: rt !== undefined,
+      awaiting: rt !== undefined && rt.pendingSnapshot().length > 0,
+      root: r.root ?? meta.root ?? '',
+      updatedAt: r.updatedAt,
+      ...(r.runs !== undefined ? { runs: r.runs } : {}),
+      ...(r.steps !== undefined ? { steps: r.steps } : {}),
+      ...(charter !== undefined && charter !== '' ? { charter } : {}),
+    });
   }
   out.sort((a, b) => b.updatedAt - a.updatedAt);
   const group = groupById(groupId);

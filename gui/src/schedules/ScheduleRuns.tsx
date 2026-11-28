@@ -9,7 +9,7 @@ import type { Connection, ScheduleJobView, ScheduleRunStatus, ScheduleRunView, S
 /**
  * 任务执行记录表(scheduled-tasks Task 9,spec §9.5):
  * 触发方式/目标/计划时间/开始时间/状态/耗时/会话七列;状态只用项目 `.tb-status-dot`(五态点+转圈),
- * 失败原因 err 色、跳过/中断原因与补跑延迟灰字,会话列 accent 文本链直开 journal 会话。
+ * 失败不展原因行(失败信息经 toast 呈现),会话列 accent 文本链直开 journal 会话。
  * 2026-11-21 用户裁定「指令落点三种」:目标列体现 项目/SUNX/通道 + 目标名;SUNX 记录打开走
  * attachSunx(容器域 journal 不能用普通工作区 attach 链)。
  */
@@ -129,20 +129,25 @@ export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsPro
                 <td>{t(triggerLabel(run.trigger).en, triggerLabel(run.trigger).zh)}</td>
                 <td>
                   {/* 目标 = 图标 + 名称一行（2026-11-21 用户裁定，不再「类型 chip + 名字两行」） */}
-                  <span className="sx-schedule-target-inline">
-                    {targetOf(run).kind === 'project' ? (
-                      <Folder size={16} strokeWidth={1.75} aria-hidden="true" />
-                    ) : targetOf(run).kind === 'sunx' ? (
-                      <SunxIcon size={16} strokeWidth={1.75} />
-                    ) : (
-                      (() => {
-                        // 通道图标=快照平台（targetPlatform）；旧记录无快照不兼容，退中性图标。
-                        const Icon = run.targetPlatform !== undefined ? platformMeta(run.targetPlatform).Icon : undefined;
-                        return Icon !== undefined ? <Icon size={16} strokeWidth={1.75} aria-hidden="true" /> : <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />;
-                      })()
-                    )}
-                    <span className="sx-schedule-target-inline-label">{targetOf(run).label !== '' ? targetOf(run).label : pathBasename(run.root)}</span>
-                  </span>
+                  {(() => {
+                    const tg = targetOf(run); // 行内单次求解（kind 判两次+label 一次不再各跑一遍）
+                    return (
+                    <span className="sx-schedule-target-inline">
+                      {tg.kind === 'project' ? (
+                        <Folder size={16} strokeWidth={1.75} aria-hidden="true" />
+                      ) : tg.kind === 'sunx' ? (
+                        <SunxIcon size={16} strokeWidth={1.75} />
+                      ) : (
+                        (() => {
+                          // 通道图标=快照平台（targetPlatform）；旧记录无快照不兼容，退中性图标。
+                          const Icon = run.targetPlatform !== undefined ? platformMeta(run.targetPlatform).Icon : undefined;
+                          return Icon !== undefined ? <Icon size={16} strokeWidth={1.75} aria-hidden="true" /> : <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />;
+                        })()
+                      )}
+                      <span className="sx-schedule-target-inline-label">{tg.label !== '' ? tg.label : pathBasename(run.root)}</span>
+                    </span>
+                    );
+                  })()}
                 </td>
                 <td className="num">{timeLabel(run.scheduledAt)}</td>
                 <td className="num">{timeLabel(run.startedAt)}</td>

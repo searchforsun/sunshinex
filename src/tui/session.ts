@@ -1059,7 +1059,7 @@ export class SessionController {
       const imgs = it.images;
       this.pushMsg('user', it.text, imgs !== undefined ? { images: imgs } : undefined);
       this.wake.markUserActivity(); // 用户行真正发送=用户活动（连续唤醒计数归零，daemon steer 续发经 submit 同构）
-      this.kernel.submit(it.text, imgs);
+      this.kernel.submit(it.text, imgs, it.fromSunx); // fromSunx 随条目转发（journal 回种条目补跑丢归因同病根）
       pushUnknownRefHint(this, it.text); // agents-teams P1 Task 5：排队行真正发送时刻同检（提示跟随派发时刻）
       // armed 队列行=计划模式任务轮（2026-11-03 无感化）：override+note+普通会话作用域 run
       if (this.planArmed) {

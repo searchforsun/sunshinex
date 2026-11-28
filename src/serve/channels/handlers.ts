@@ -280,14 +280,19 @@ export function handleChannelsSessions(io: ChannelsHandlerIo, res: http.ServerRe
     kind: 'channel', // 域容器恒 channel（容器=纯通道域；不读 meta，杂散目录不误标）
     sessions: io.sessions,
     skipMissingDataDir: true, // <域>/data 缺席（手工杂散目录）=不列
-    domainColumns: (r, domainDir) => ({
-      root: domainDir, // 行 root=域目录（GUI attach 直寻址：resolveDataDir 对容器内路径归约回 <域>/data）
-      ...(r.channel !== undefined ? { channel: r.channel } : {}), // 通道配置 id（Task 13 分组键）
-      // 平台聊天会话标识（悬浮卡显示/复制）——meta 出生档 → 绑定反查 → 域名反查三重兜底
-      ...(rowChatId(r, domainDir, chatIdByJournal) !== undefined ? { chatId: rowChatId(r, domainDir, chatIdByJournal) } : {}),
-      // 聊天名称（悬浮卡聊天名称行,2026-11-24 裁定）——meta 出生档 → 绑定反查双兜底
-      ...(rowChatTitle(r, chatTitleByJournal) !== undefined ? { chatTitle: rowChatTitle(r, chatTitleByJournal) } : {}),
-    }),
+    domainColumns: (r, domainDir) => {
+      // 反查各取一次（行内不重复兜底链——chatId 三重兜底含读盘）
+      const chatId = rowChatId(r, domainDir, chatIdByJournal);
+      const chatTitle = rowChatTitle(r, chatTitleByJournal);
+      return {
+        root: domainDir, // 行 root=域目录（GUI attach 直寻址：resolveDataDir 对容器内路径归约回 <域>/data）
+        ...(r.channel !== undefined ? { channel: r.channel } : {}), // 通道配置 id（Task 13 分组键）
+        // 平台聊天会话标识（悬浮卡显示/复制）——meta 出生档 → 绑定反查 → 域名反查三重兜底
+        ...(chatId !== undefined ? { chatId } : {}),
+        // 聊天名称（悬浮卡聊天名称行,2026-11-24 裁定）——meta 出生档 → 绑定反查双兜底
+        ...(chatTitle !== undefined ? { chatTitle } : {}),
+      };
+    },
   });
   // Sunx 模式通道的聊天会话**不并入**本列（2026-11-25 用户裁定「不能直接改到 channels 下,
   // 不然和 sunx 重叠了」）：sessionKind='sunx' 通道的聊天会话走 sunx 出生路径——journal 落

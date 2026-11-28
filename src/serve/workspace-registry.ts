@@ -2,16 +2,16 @@
  *  扫 projectsRoot 下各 `<slug>/data` 有档者,workspace.json 反解真 root（GET /workspaces 同源
  *  口径——handleWorkspaces 全行版在 workspace-handlers.ts,本文件只取可 attach 的 root 列,独立
  *  小件零 HTTP 依赖,router 经 engine 缺省装配消费）。隐藏档（侧栏「移除」的工作区,机器级视图
- *  偏好）不出列——读取与 workspace-handlers.readHiddenSlugs 同档同语义（该函数未导出,不为此
- *  碰其文件）。缺目录/坏档条目跳过;root 缺档（历史 slug-only）不可 attach,同样不出列。 */
+ *  偏好）不出列——隐藏清单读单点在本文件（workspace-handlers 同消费）。缺目录/坏档条目跳过;
+ *  root 缺档（历史 slug-only）不可 attach,同样不出列。 */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { projectsRoot } from '../config/data-dir';
 import { userConfigDir } from '../config/env';
 import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './session-lifecycle';
 
-/** 隐藏 slug 清单读（workspace-handlers.readHiddenSlugs 同档同语义,见头注）：缺档/坏档回空集 */
-function readHiddenSlugs(): Set<string> {
+/** 隐藏 slug 清单读（机器级视图偏好，与 pins/seen 同语义——坏档不作致命）：缺档/坏档回空集 */
+export function readHiddenSlugs(): Set<string> {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(userConfigDir(), 'gui', 'workspace-hidden.json'), 'utf8')) as unknown;
     return new Set(Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : []);

@@ -43,6 +43,8 @@ function mountWithQueue(submitImpl: () => Promise<void>): { sessionSubmit: Retur
     sessionSubmit,
     sessionInterrupt,
     cancelSteer,
+    whenOpen: vi.fn(async () => true), // 465e0c88 接力 whenOpen 门:FakeConn 最小桩(缺口归其线,共补)
+    state: () => 'open', // 接力门判据 conn.state()==='open' 同批缺口
     sessionSteer: vi.fn(() => Promise.resolve()),
     deleteSession: vi.fn(() => Promise.resolve()),
     fetchDiff: vi.fn(() => Promise.resolve({ oldContent: '', newContent: '' })),
@@ -102,6 +104,8 @@ describe('D30 欢迎页接力判别用例', () => {
       sessionSteer: vi.fn(() => Promise.resolve()),
       sessionInterrupt: vi.fn(() => Promise.resolve()),
       cancelSteer: vi.fn(() => Promise.resolve()),
+      whenOpen: vi.fn(async () => true), // 465e0c88 接力 whenOpen 门:FakeConn 最小桩(缺口归其线,共补)
+    state: () => 'open', // 接力门判据 conn.state()==='open' 同批缺口
       commands: vi.fn(() => Promise.resolve({ commands: [], descriptions: {}, supported: [] })),
       sessionModel: vi.fn(() => Promise.resolve({ current: undefined, choices: [] })),
       setSessionModel: vi.fn(() => Promise.resolve()),

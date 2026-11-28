@@ -295,6 +295,10 @@ export function makeTaskWaitTool(
 const TASK_STATUS_FILTERS = ['running', 'done', 'failed', 'stopped', 'all'] as const;
 type TaskStatusFilter = (typeof TASK_STATUS_FILTERS)[number];
 
+/** 回执记录段防爆长帽：终态记录段近 8 条 / 显式状态查询近 20 条（submit 序倒尾截取） */
+const TASK_RECORDS_SECTION_CAP = 8;
+const TASK_RECORDS_LIST_CAP = 20;
+
 /** task_status 工具工厂（2026-11-15 sunx P1 Task 3）：task_wait 的恒窥视变体——timeoutSeconds 固定 0
  *  （无阻塞档），sunx 编排主链在自身工作间隙快查台账。与 task_wait 同底座：waitMixed(timeout 0) 单点、
  *  receiptBody/formatReceipt 单点（回执头=既有窥视措辞）、终态行即置 markReceipted（bg-wake spec §3.1
@@ -353,25 +357,25 @@ export function makeTaskStatusTool(
         return `- ${t.id} (${t.kind}, ${t.status}${mark}) ${t.label}`;
       };
       // 终态记录段（2026-11-25 用户裁定「sunx /new 复制任务记录要读取得到」根修）：null 窥视此前
-      // 只列 running——让位并入的收养行全是终态,新会话查任务状态恒空。补终态记录段（近 8 条,
-      // 含收养历史, submit 序倒尾截取）,纯展示不消费——唤醒靠 finish 旁路登记（adopt 重放零回调,
-      // 收养行不产生幽灵唤醒）,receipted 语义不动
+      // 只列 running——让位并入的收养行全是终态,新会话查任务状态恒空。补终态记录段（近
+      // TASK_RECORDS_SECTION_CAP 条,含收养历史, submit 序倒尾截取）,纯展示不消费——唤醒靠 finish
+      // 旁路登记（adopt 重放零回调,收养行不产生幽灵唤醒）,receipted 语义不动
       const recordsSection = (): string => {
-        const recs = tasks.list().filter((t) => t.status !== 'running').slice(-8);
+        const recs = tasks.list().filter((t) => t.status !== 'running').slice(-TASK_RECORDS_SECTION_CAP);
         if (recs.length === 0) return '';
         const rows = recs.map(recordRow);
         return `task records (terminal, most recent ${recs.length}):\n${rows.join('\n')}`;
       };
       if (raw.taskIds === null || raw.taskIds === undefined) {
         if (statusFilter !== 'running') {
-          // 显式状态查询（2026-11-25 用户裁定）：按状态列台账（all=含在跑）,近 20 条防回执爆长;
-          // 终态行同「窥视即消费」口径置 receipted（对已终态行是零副作用,不产生幽灵唤醒）
+          // 显式状态查询（2026-11-25 用户裁定）：按状态列台账（all=含在跑）,近 TASK_RECORDS_LIST_CAP
+          // 条防回执爆长;终态行同「窥视即消费」口径置 receipted（对已终态行是零副作用,不产生幽灵唤醒）
           const hits = tasks.list().filter((t) => statusFilter === 'all' || t.status === statusFilter);
           if (hits.length === 0) {
             const what = statusFilter === 'all' ? 'no tasks recorded' : `no ${statusFilter} tasks`;
             return { exitCode: 0, stdout: what, stderr: '', timedOut: false };
           }
-          const shown = hits.slice(-20);
+          const shown = hits.slice(-TASK_RECORDS_LIST_CAP);
           const terminalIds = shown.filter((t) => t.status !== 'running').map((t) => t.id);
           if (terminalIds.length > 0) tasks.markReceipted(terminalIds);
           const label = statusFilter === 'all' ? 'all' : statusFilter;

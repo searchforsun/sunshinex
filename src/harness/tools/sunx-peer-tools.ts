@@ -2,8 +2,10 @@
 // + 发给指定 sunx；「只投活实例」「发送类似用户气泡直接进入排队」「list 内容是什么就是什么，不强转
 // 英文」「前缀加上 fromSunx 并提示用 send_sunx_messages 回答 sunx」「也要暴露品行」）。
 // 本模块=工具壳（参数/描述/校验/回执文案恒英文单语，进模型面）；枚举与投递全走宿主接缝
-// （SunxPeersSeam——daemon 持会话表与域容器，harness 不认别的会话），接缝缺席不注册（ask/channelSend 先例）。
+// （SunxPeersSeam——daemon 持会话表与域容器，harness 不认别的会话）。接缝缺席仍恒注册（face 白名单
+// 精确集合不变量——TUI/GUI/daemon 工具面同形），执行期 NOT_SUPPORTED 确定降级（ask/channelSend 先例）。
 import { CodedToolError, type RegisteredTool } from '../tools';
+import type { SunxPeerKind } from '../../types';
 
 /** 发现行（内容=域 meta 原样：名称/品性等用户内容零翻译——用户裁定「内容是什么就是什么」） */
 export interface SunxPeerInfo {
@@ -25,14 +27,14 @@ export interface SunxPeerInfo {
   /** 品行/品性原文（meta.charterText 原样；缺席=未设品性层） */
   charter?: string;
   /** 行类型（2026-11-26 群组规格）：'group'=群目标（send 到该 id 即回群主）；缺席/'sunx'=实例 */
-  kind?: 'sunx' | 'group';
+  kind?: SunxPeerKind;
   /** 群目标行的未归档成员数（含 caller 自己） */
   memberCount?: number;
 }
 
 /** 投递结果（宿主接缝回执）：ok=false 时 error 原样进工具错误（模型面可读） */
 export type SunxPeerSendResult =
-  | { ok: true; name: string; queued: boolean; kind?: 'sunx' | 'group' }
+  | { ok: true; name: string; queued: boolean; kind?: SunxPeerKind }
   | { ok: false; error: string };
 
 /** 宿主接缝（daemon 按 sessionId 注入；caller=发起方会话，归因由宿主按 caller 身份补全——

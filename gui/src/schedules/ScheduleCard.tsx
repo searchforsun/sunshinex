@@ -7,11 +7,10 @@ import { whenOf, whenSummary } from './cycle';
 import type { ScheduleJobView, ScheduleTargetKind } from '../connection';
 
 /**
- * 列表卡(scheduled-tasks Task 10,spec §9.4):恒三行——首行开关+名称+⋯ 菜单、
- * 内容两行截断、倒计时行(停用=已暂停/ended=已结束)。2026-11-21 用户裁定:倒计时行左侧
- * 补调度周期说明(如「每天 00:45 ·」),右端补已运行次数;卡面字号随 --sx-font(≥14px)。
- * 首行名称后补目标 chip(项目/SUNX/通道+目标名)。卡体点击进执行记录;开关/⋯/菜单项
- * 各自 stopPropagation。
+ * 列表卡(scheduled-tasks Task 10,spec §9.4):恒四行——首行开关+名称+⋯ 菜单、
+ * 内容两行截断、目标行(项目/SUNX/通道+目标名)、倒计时行(停用=已暂停/ended=已结束)。
+ * 2026-11-21 用户裁定:倒计时行左侧补调度周期说明(如「每天 00:45 ·」),右端补已运行次数;
+ * 卡面字号随 --sx-font(≥14px)。卡体点击进执行记录;开关/⋯/菜单项各自 stopPropagation。
  */
 interface ScheduleCardProps {
   readonly job: ScheduleJobView;
