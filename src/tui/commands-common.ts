@@ -20,10 +20,10 @@ export function readListing<T>(ctrl: SessionController, noun: CatalogNoun, fn: (
   try {
     return fn();
   } catch (e) {
-    ctrl.pushMsg('system', t(
+    ctrl.pushNotice(t(
       `${noun.en} listing failed: ${e instanceof Error ? e.message : String(e)}`,
       `${noun.zh}清单读取失败：${e instanceof Error ? e.message : String(e)}`,
-    ), { level: 'warn' });
+    ), 'warn');
     return undefined;
   }
 }
@@ -35,10 +35,10 @@ export function runCatalogWriteTui(ctrl: SessionController, noun: CatalogNoun, f
     fn();
     return true;
   } catch (e) {
-    ctrl.pushMsg('system', e instanceof CatalogWriteError ? t(`${e.code}: ${e.message}`, `${e.code}：${e.message}`) : t(
+    ctrl.pushNotice(e instanceof CatalogWriteError ? t(`${e.code}: ${e.message}`, `${e.code}：${e.message}`) : t(
       `${noun.en} write failed: ${e instanceof Error ? e.message : String(e)}`,
       `${noun.zh}写入失败：${e instanceof Error ? e.message : String(e)}`,
-    ), { level: 'error' });
+    ), 'error');
     return false;
   }
 }
@@ -46,6 +46,6 @@ export function runCatalogWriteTui(ctrl: SessionController, noun: CatalogNoun, f
 /** 面板前置守卫：任务进行中即 warn 拒行（/<cmd> unavailable now）并返回 false，idle 放行 true */
 export function idleGuard(ctrl: SessionController, cmd: string): boolean {
   if (ctrl.state.status === 'idle') return true;
-  ctrl.pushMsg('system', t(`A task is running; /${cmd} unavailable now`, `当前有任务进行中，暂不能执行 /${cmd}`), { level: 'warn' });
+  ctrl.pushNotice(t(`A task is running; /${cmd} unavailable now`, `当前有任务进行中，暂不能执行 /${cmd}`), 'warn');
   return false;
 }

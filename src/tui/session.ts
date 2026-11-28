@@ -281,7 +281,7 @@ export class SessionController {
       void this.runWakeFlow(tasks);
       return true;
     },
-    onLimit: () => this.pushMsg('system', t('auto-wake limit reached (no user message in between)', '连续唤醒已达上限（期间无用户消息）')),
+    onLimit: () => this.pushNotice(t('auto-wake limit reached (no user message in between)', '连续唤醒已达上限（期间无用户消息）')),
   });
   /** 唤醒轮标（Spinner 前缀，spec §6.5）：runWakeFlow 置位、closeTask 清空 */
   private wakeLabel?: string;
@@ -388,7 +388,7 @@ export class SessionController {
         if (isPairSecond && this.state.status === 'running') {
           const before = this.compactWatermark;
           const after = this.state.metrics.ctxUsed;
-          this.pushMsg('system', t(`Context compacted (ctx ${before} → ${after} tokens)`, `上下文已压缩（水位 ${before} → ${after} tokens）`));
+          this.pushNotice(t(`Context compacted (ctx ${before} → ${after} tokens)`, `上下文已压缩（水位 ${before} → ${after} tokens）`));
           this.compactWatermark = after;
         }
       }
@@ -433,7 +433,7 @@ export class SessionController {
       this.planFeedbackMode = undefined;
       // 计划反馈为纯文本通道（拒绝理由进修订环提示词）：随行图片可见化忽略（D30 吞错收口同口径——
       // 静默丢数据即债）；纯图无文本不成提交（旧不变式「空文本组件层不成提交」被图片通道打破，此处守卫）
-      if (imgs !== undefined) this.pushMsg('system', t('Plan feedback is text-only — attached images were ignored', '计划反馈仅文本，随行图片已忽略'));
+      if (imgs !== undefined) this.pushNotice(t('Plan feedback is text-only — attached images were ignored', '计划反馈仅文本，随行图片已忽略'));
       if (text !== '') await this.confirmPlan(false, text);
       return;
     }
@@ -693,7 +693,7 @@ export class SessionController {
       const m = this.state.metrics;
       const mainTokens = Math.max(0, m.sessionTotalTokens - m.sessionChildTokens - ts.startTokens);
       const childTokens = Math.max(0, m.sessionChildTokens - ts.startChildTokens);
-      this.pushMsg('system', formatTaskStatsLine(Math.round((Date.now() - ts.startedAt) / 1000), m.sessionSteps - ts.startSteps, mainTokens + childTokens, childTokens));
+      this.pushNotice(formatTaskStatsLine(Math.round((Date.now() - ts.startedAt) / 1000), m.sessionSteps - ts.startSteps, mainTokens + childTokens, childTokens));
     }
     this.taskStats = undefined;
     this.wakeLabel = undefined; // 唤醒轮标随收口清（bg-wake §6.5）：前缀只属唤醒轮 running 窗，后续轮不残留
@@ -737,7 +737,7 @@ export class SessionController {
   /** 未完成终止提示上屏（D10 收敛）：describeIncomplete 非空即以 system 消息推送；done/model-error 为空串天然跳过 */
   reportIncomplete(r: RunOutcome, level?: 'warn'): void { // 公开 = 拆分件 commands-plan 消费（D52）
     const note = describeIncomplete(r.stopReason);
-    if (note.length > 0) this.pushMsg('system', note, level ? { level } : undefined);
+    if (note.length > 0) this.pushNotice(note, level);
   }
 
   private async runTaskFlow(goal: string, opts?: { forkInstruction?: string; wakeTasks?: WakeTaskInput[] }, images?: string[]): Promise<void> {
@@ -752,7 +752,7 @@ export class SessionController {
     this.notify();
     // MCP 降级警告上屏（warn 级系统消息）：服务器失败只损失该服务器工具，任务不阻断
     for (const w of this.runtime.harness.mcpWarnings()) {
-      this.pushMsg('system', t(`MCP warning: ${w}`, `MCP 警告：${w}`), { level: 'warn' });
+      this.pushNotice(t(`MCP warning: ${w}`, `MCP 警告：${w}`), 'warn');
     }
     try {
       const ctx = this.runtime.harness.context;
@@ -797,7 +797,7 @@ export class SessionController {
       this.reportIncomplete(r, 'warn');
       this.closeTask();
     } catch (e) {
-      this.pushMsg('system', t(`Error: ${e instanceof Error ? e.message : String(e)}`, `发生错误：${e instanceof Error ? e.message : String(e)}`), { level: 'error' });
+      this.pushNotice(t(`Error: ${e instanceof Error ? e.message : String(e)}`, `发生错误：${e instanceof Error ? e.message : String(e)}`), 'error');
       this.flowSettle?.resolve();
       this.state = { ...this.state, status: 'error', pauseConfirm: undefined }; // 同 closeTask 状态出口清卡
       this.notify();
@@ -846,7 +846,7 @@ export class SessionController {
     this.notify();
     try {
       this.runtime.harness.context.appendInstructionLine(`Current instruction: ${goal} (/goal)`);
-      this.pushMsg('system', t(`✻ /goal: ${goal}`, `✻ /goal：${goal}`));
+      this.pushNotice(t(`✻ /goal: ${goal}`, `✻ /goal：${goal}`));
       const r = await this.runtime.runLoop(goal, {
         ...(this.state.tier ? { tier: this.state.tier } : {}),
         ...(this.state.effort ? { effort: this.state.effort } : {}),
@@ -855,7 +855,7 @@ export class SessionController {
       // interrupted 的用户回执由下方 incomplete 分支承载（引擎 error 已含中断文案），不重复发
       const lines = (r.criteria ?? []).map((c) => `  ${c.passed ? '✓' : '✗'} ${c.id} ${c.desc}`);
       if (r.status === 'done') {
-        this.pushMsg('system', [
+        this.pushNotice([
           t(
             `✻ /goal done: ${r.iterations} iteration(s) · ${r.tokensUsed} tokens`,
             `✻ /goal 完成：${r.iterations} 轮 · ${r.tokensUsed} tokens`,
@@ -863,7 +863,7 @@ export class SessionController {
           ...lines,
         ].join('\n'));
       } else {
-        this.pushMsg('system', [
+        this.pushNotice([
           t(
             `✻ /goal incomplete: ${r.status}${r.error ? ` — ${r.error}` : ''}`,
             `✻ /goal 未完成：${r.status}${r.error ? ` — ${r.error}` : ''}`,
@@ -877,7 +877,7 @@ export class SessionController {
       }
       this.closeTask();
     } catch (e) {
-      this.pushMsg('system', t(`Error: ${e instanceof Error ? e.message : String(e)}`, `发生错误：${e instanceof Error ? e.message : String(e)}`), { level: 'error' });
+      this.pushNotice(t(`Error: ${e instanceof Error ? e.message : String(e)}`, `发生错误：${e instanceof Error ? e.message : String(e)}`), 'error');
       this.flowSettle?.resolve();
       this.state = { ...this.state, status: 'error', pauseConfirm: undefined }; // 同 closeTask 状态出口清卡
       this.notify();
@@ -972,7 +972,7 @@ export class SessionController {
     this.spawnCalls = [];
     this.pendingCalls = [];
     this.runtime.harness.context.resetSession();
-    this.pushMsg('system', t('Soft reset: messages, todos, session chain and compacted summary cleared; session approvals cleared (memory & ledger kept)', '软重置：消息、待办、会话链与压缩摘要已清空，会话级审批登记已清除（记忆与账本保留）'));
+    this.pushNotice(t('Soft reset: messages, todos, session chain and compacted summary cleared; session approvals cleared (memory & ledger kept)', '软重置：消息、待办、会话链与压缩摘要已清空，会话级审批登记已清除（记忆与账本保留）'));
   }
 
   /** 斜杠命令分发面：命中内置清单走命令分支；未命中一律当普通文本派发（skills/$/# 软引用同语义，
@@ -981,35 +981,35 @@ export class SessionController {
   private async handleSlash(text: string): Promise<void> {
     const cmd = text.split(/\s+/)[0] ?? text;
     if (cmd === '/help') {
-      this.pushMsg('system', slashHelp().join('\n'));
+      this.pushNotice(slashHelp().join('\n'));
       return;
     }
     if (cmd === '/init') {
       // Claude Code /init 同款模型驱动：发起真实分析任务，模型自行 read/ls/grep 感知代码库并 write 生成/完善 SUNSHINE.md；
       // 写盘经安全链（manual 模式经 asker 审批），装载走 ContextLoader 每轮 assemble 从磁盘读取，写盘即对后续轮次生效
       if (this.state.status !== 'idle') {
-        this.pushMsg('system', t('A task is running; /init unavailable now', '当前有任务进行中，暂不能执行 /init'), { level: 'warn' });
+        this.pushNotice(t('A task is running; /init unavailable now', '当前有任务进行中，暂不能执行 /init'), 'warn');
         return;
       }
       const p = path.join(this.root, 'SUNSHINE.md');
       const existed = fs.existsSync(p);
       // 提示词属内部实现不上屏，仅一行启动提示；分析过程经工具实时流可见；fork 隔离——verbose 提示词不进会话链
-      this.pushMsg('system', existed ? t('/init: analyzing project, updating SUNSHINE.md…', '/init：分析项目，完善 SUNSHINE.md…') : t('/init: analyzing project, generating SUNSHINE.md…', '/init：分析项目，生成 SUNSHINE.md…'));
+      this.pushNotice(existed ? t('/init: analyzing project, updating SUNSHINE.md…', '/init：分析项目，完善 SUNSHINE.md…') : t('/init: analyzing project, generating SUNSHINE.md…', '/init：分析项目，生成 SUNSHINE.md…'));
       await this.runTaskFlow(t('/init: analyze project and write SUNSHINE.md', '/init：分析项目并写入 SUNSHINE.md'), { forkInstruction: sunshineInitGoal(this.root, existed) });
       // 回执只按落盘事实（模型经安全链 write；任务中断时不虚报成功）
       const written = fs.existsSync(p);
       if (written) {
         // G 项刷新点：/init 是显式写盘者——重载快照使新内容立即可见（其余中途改盘仍冻结）
         this.runtime.harness.context.reloadContext();
-        this.pushMsg('system', existed ? t('SUNSHINE.md written (updated); reloaded into session context', '已写入 SUNSHINE.md（完善）：已重载入会话上下文') : t('SUNSHINE.md written (created); loaded into session context', '已写入 SUNSHINE.md（新建）：已载入会话上下文'));
+        this.pushNotice(existed ? t('SUNSHINE.md written (updated); reloaded into session context', '已写入 SUNSHINE.md（完善）：已重载入会话上下文') : t('SUNSHINE.md written (created); loaded into session context', '已写入 SUNSHINE.md（新建）：已载入会话上下文'));
       } else {
-        this.pushMsg('system', t('SUNSHINE.md not written: task incomplete, rerun /init', 'SUNSHINE.md 未生成：任务未完成，可重新执行 /init'), { level: 'warn' });
+        this.pushNotice(t('SUNSHINE.md not written: task incomplete, rerun /init', 'SUNSHINE.md 未生成：任务未完成，可重新执行 /init'), 'warn');
       }
       return;
     }
     if (cmd === '/status') {
       const s = this.runtime.harness.ledger.summary();
-      this.pushMsg('system', t(`Ledger: ${s.runs} runs / ${s.tokens} tokens; messages: ${this.state.messages.length}; todos: ${this.state.todos.length}`, `账本：${s.runs} runs / ${s.tokens} tokens；消息 ${this.state.messages.length} 条；待办 ${this.state.todos.length} 项`));
+      this.pushNotice(t(`Ledger: ${s.runs} runs / ${s.tokens} tokens; messages: ${this.state.messages.length}; todos: ${this.state.todos.length}`, `账本：${s.runs} runs / ${s.tokens} tokens；消息 ${this.state.messages.length} 条；待办 ${this.state.todos.length} 项`));
       return;
     }
     if (cmd === '/terminal-setup') {
@@ -1017,10 +1017,10 @@ export class SessionController {
       // 与 Enter 同发 \r 不可区分，运行时只认 \x1b\r——此处把 WT 键位写好（绑定 + Alt+Enter 解绑）
       const existing = wtSettingsCandidates().filter((p) => fs.existsSync(p));
       if (existing.length === 0) {
-        this.pushMsg('system', t(
+        this.pushNotice(t(
           'Windows Terminal settings.json not found. VSCode: keybindings.json add {"key":"shift+enter","command":"workbench.action.terminal.sendSequence","when":"terminalFocus","args":{"text":"\\u001b\\r"}}',
           '未找到 Windows Terminal settings.json。VSCode：keybindings.json 加 {"key":"shift+enter","command":"workbench.action.terminal.sendSequence","when":"terminalFocus","args":{"text":"\\u001b\\r"}}',
-        ), { level: 'warn' });
+        ), 'warn');
         return;
       }
       const lines: string[] = [t('Terminal setup (Shift+Enter newline):', '终端设置（Shift+Enter 换行）：')];
@@ -1030,30 +1030,30 @@ export class SessionController {
         else if (r.changed) lines.push(t(`✓ ${p}\n  backup: ${r.backup}\n  restart Windows Terminal to take effect`, `✓ ${p}\n  备份：${r.backup}\n  重启 Windows Terminal 后生效`));
         else lines.push(t(`✓ ${p}: already configured`, `✓ ${p}：已配置，无需改动`));
       }
-      this.pushMsg('system', lines.join('\n'));
+      this.pushNotice(lines.join('\n'));
       return;
     }
     if (cmd === '/add-dir') {
       const arg = text.slice(cmd.length).trim();
       if (arg === '') {
-        this.pushMsg('system', t('/add-dir requires a directory path', '/add-dir 需要目录路径'), { level: 'error' });
+        this.pushNotice(t('/add-dir requires a directory path', '/add-dir 需要目录路径'), 'error');
         return;
       }
       const r = this.runtime.harness.addAdditionalDir(arg);
-      this.pushMsg('system', r.ok
+      this.pushNotice(r.ok
         ? t(`trusted directory added: ${r.message}`, `信任目录已添加：${r.message}`)
-        : t(`failed to add directory: ${r.message}`, `信任目录添加失败：${r.message}`), r.ok ? undefined : { level: 'error' });
+        : t(`failed to add directory: ${r.message}`, `信任目录添加失败：${r.message}`), r.ok ? undefined : 'error');
       return;
     }
     if (cmd === '/tasks') {
       // 后台任务表（规格 D7，对标 CC /tasks）：id/kind/status/label + 输出路径；模型可 read 查看输出、task_wait 等待到终态、task_stop 停止
       const list = this.runtime.harness.tasks.list();
       if (list.length === 0) {
-        this.pushMsg('system', t('No background tasks.', '暂无后台任务。'));
+        this.pushNotice(t('No background tasks.', '暂无后台任务。'));
         return;
       }
       const rows = list.map((x) => `${x.id}\t${x.kind}\t${x.status}\t${x.label}\t(output: ${x.outputFilePath})`);
-      this.pushMsg('system', t(
+      this.pushNotice(t(
         `Background tasks:\n${rows.join('\n')}\nInspect output with read; wait for completion with the task_wait tool; stop with the task_stop tool.`,
         `后台任务：\n${rows.join('\n')}\n输出可用 read 查看；可用 task_wait 工具等待到终态；可用 task_stop 工具停止。`,
       ));
@@ -1067,16 +1067,16 @@ export class SessionController {
     }
     if (cmd === '/archive') {
       if (this.state.status !== 'idle') {
-        this.pushMsg('system', t('A task is running; /archive unavailable now', '当前有任务进行中，暂不能执行 /archive'), { level: 'warn' });
+        this.pushNotice(t('A task is running; /archive unavailable now', '当前有任务进行中，暂不能执行 /archive'), 'warn');
         return;
       }
       const jid = this.journal?.currentId;
       if (jid === undefined) {
-        this.pushMsg('system', t('Nothing to archive yet', '暂无可归档的会话档'), { level: 'warn' });
+        this.pushNotice(t('Nothing to archive yet', '暂无可归档的会话档'), 'warn');
         return;
       }
       markSessionArchived(resolveDataDir(this.root), jid, true);
-      this.pushMsg('system', t('Session archived', '已归档'));
+      this.pushNotice(t('Session archived', '已归档'));
       return;
     }
     if (cmd === '/unarchive') {
@@ -1087,23 +1087,23 @@ export class SessionController {
     }
     if (cmd === '/delete') {
       if (this.state.status !== 'idle') {
-        this.pushMsg('system', t('A task is running; /delete unavailable now', '当前有任务进行中，暂不能执行 /delete'), { level: 'warn' });
+        this.pushNotice(t('A task is running; /delete unavailable now', '当前有任务进行中，暂不能执行 /delete'), 'warn');
         return;
       }
       const jid = this.journal?.currentId;
       if (jid === undefined) {
-        this.pushMsg('system', t('Nothing to delete yet', '暂无可删除的会话档'), { level: 'warn' });
+        this.pushNotice(t('Nothing to delete yet', '暂无可删除的会话档'), 'warn');
         return;
       }
       const dataDir = resolveDataDir(this.root);
       if (readSessionMeta(dataDir, jid).archived !== true) {
-        this.pushMsg('system', t('Archive first (/archive), then /delete', '先归档（/archive）再删除'), { level: 'warn' });
+        this.pushNotice(t('Archive first (/archive), then /delete', '先归档（/archive）再删除'), 'warn');
         return;
       }
       purgeSession(dataDir, jid);
       purgeSideJournals(dataDir, jid); // 清全家（2026-10-31 终审裁定）:side 辅助档随父档（daemon 命令通道同款,原 TUI 漏=孤儿 side 档残留列表滤除面之外不可达）
       this.softResetToNewSession();
-      this.pushMsg('system', t('Session deleted; started a new session', '已删除，已开新会话'));
+      this.pushNotice(t('Session deleted; started a new session', '已删除，已开新会话'));
       return;
     }
     if (cmd === '/new') {
@@ -1156,7 +1156,7 @@ export class SessionController {
       // 恢复入口（规格 §6/D6）：无参选择卡（mtime 降序 + 首条输入摘要）；>8 条 filterable 全量卡（筛选在渲染层）；翻页统一渲染层滑窗（2026-09-30 口径）
       // 带参形态命令词命中同分支（尾参忽略）；流程体迁拆分件 commands-session
       if (this.state.status !== 'idle') {
-        this.pushMsg('system', t('A task is running; /resume unavailable now', '当前有任务进行中，暂不能执行 /resume'), { level: 'warn' });
+        this.pushNotice(t('A task is running; /resume unavailable now', '当前有任务进行中，暂不能执行 /resume'), 'warn');
         return;
       }
       await resumeFlow(this);
@@ -1166,12 +1166,12 @@ export class SessionController {
       // G14.29 辅助问答（对标 Codex /side /btw）：fork 整档旁路 + 隔离一轮，答案旁白落屏不进主链；
       // idle 守卫沿 /resume 先例；问题为自由文本尾参（命令词命中分支，尾参即问题文本）
       if (this.state.status !== 'idle') {
-        this.pushMsg('system', t('A task is running; /btw unavailable now', '当前有任务进行中，暂不能执行 /btw'), { level: 'warn' });
+        this.pushNotice(t('A task is running; /btw unavailable now', '当前有任务进行中，暂不能执行 /btw'), 'warn');
         return;
       }
       const question = text.slice(cmd.length).trim();
       if (question === '') {
-        this.pushMsg('system', t('Usage: /btw <question>', '用法：/btw <问题>'), { level: 'warn' });
+        this.pushNotice(t('Usage: /btw <question>', '用法：/btw <问题>'), 'warn');
         return;
       }
       await btwFlow(this, question);
@@ -1180,7 +1180,7 @@ export class SessionController {
     if (cmd === '/rewind' || cmd === '/fork') {
       // 会话回退/分叉（rewind/fork 规格 §7）：idle 守卫沿 /resume 先例，运行中拒绝——流程体迁拆分件 commands-session
       if (this.state.status !== 'idle') {
-        this.pushMsg('system', t('A task is running; ' + cmd + ' unavailable now', '当前有任务进行中，暂不能执行 ' + cmd), { level: 'warn' });
+        this.pushNotice(t('A task is running; ' + cmd + ' unavailable now', '当前有任务进行中，暂不能执行 ' + cmd), 'warn');
         return;
       }
       await branchFlow(this, cmd === '/rewind' ? 'rewind' : 'fork');
@@ -1195,13 +1195,13 @@ export class SessionController {
         ...(focus.length > 0 ? { focus } : {}),
       });
       this.state = { ...this.state, metrics: { ...this.state.metrics, ctxUsed: r.after } };
-      this.pushMsg('system', t(`Compressed: ${r.chunks.length} summary chunks re-injected (ctx ${r.before} → ${r.after} tokens)`, `已压缩：${r.chunks.length} 个摘要块重注入（水位 ${r.before} → ${r.after} tokens）`));
+      this.pushNotice(t(`Compressed: ${r.chunks.length} summary chunks re-injected (ctx ${r.before} → ${r.after} tokens)`, `已压缩：${r.chunks.length} 个摘要块重注入（水位 ${r.before} → ${r.after} tokens）`));
       return;
     }
     if (cmd === '/context') {
       // 上下文构成观测（只读零副作用;装配单点 sessionContextBreakdown——D82 批B,窗口分母与
       // Reactor 压缩判定同源）;不经 assemble、不写链——观测不改变被观测面;表格形态呈现留本面
-      this.pushMsg('system', formatContextBreakdown(sessionContextBreakdown(this.runtime.harness)));
+      this.pushNotice(formatContextBreakdown(sessionContextBreakdown(this.runtime.harness)));
       return;
     }
     if (cmd === '/plan') {
@@ -1212,20 +1212,20 @@ export class SessionController {
       const arg = text.slice(cmd.length).trim();
       if (arg === 'off') {
         if (!this.planArmed) {
-          this.pushMsg('system', t('Not in plan mode', '当前不在计划模式'), { level: 'warn' });
+          this.pushNotice(t('Not in plan mode', '当前不在计划模式'), 'warn');
           return;
         }
         if (this.state.status === 'running') void this.interrupt(); // 放弃在途(调研/挂卡阻塞)——回输入态
         this.planArmed = false;
-        this.pushMsg('system', t('Left plan mode', '已退出计划模式'));
+        this.pushNotice(t('Left plan mode', '已退出计划模式'));
         return;
       }
       const wasArmed = this.planArmed;
       this.planArmed = true;
       if (!wasArmed) {
-        this.pushMsg('system', t('Plan mode on — submissions will be planned first (/plan off to leave)', '已进入计划模式：提交将先规划再确认实施（/plan off 退出）'));
+        this.pushNotice(t('Plan mode on — submissions will be planned first (/plan off to leave)', '已进入计划模式：提交将先规划再确认实施（/plan off 退出）'));
       } else if (!arg) {
-        this.pushMsg('system', t('Already in plan mode', '已处于计划模式'));
+        this.pushNotice(t('Already in plan mode', '已处于计划模式'));
       }
       if (!arg) return; // 裸 /plan=只武装不提交
       // 挂卡期:新目标=放弃当前卡,中断后按新目标重新规划
@@ -1236,7 +1236,7 @@ export class SessionController {
       if (this.state.status !== 'idle') {
         // 运行中(普通任务/调研轮):不中断在途工作,目标入队——收口经 armed 拦截转规划
         this.kernel.steerEnqueue(arg);
-        this.pushMsg('system', t('Queued — planning will start when the current task finishes', '已入队：当前任务收口后将先规划'));
+        this.pushNotice(t('Queued — planning will start when the current task finishes', '已入队：当前任务收口后将先规划'));
         return;
       }
       this.runtime.harness.security.enterModeOverride('read-only');
@@ -1246,16 +1246,16 @@ export class SessionController {
     }
     if (cmd === '/goal') {
       if (this.state.status !== 'idle') {
-        this.pushMsg('system', t('A task is running; /goal unavailable now', '当前有任务进行中，暂不能执行 /goal'), { level: 'warn' });
+        this.pushNotice(t('A task is running; /goal unavailable now', '当前有任务进行中，暂不能执行 /goal'), 'warn');
         return;
       }
       // 模板为内部装配机制（规格 2026-09-16-goal-template D1/D5）：/goal 后一切即目标文本，恒走缺省标准环
       const goal = text.slice(cmd.length).trim();
       if (!goal) {
-        this.pushMsg('system', t(
+        this.pushNotice(t(
           'Usage: /goal <goal> — runs the verify-fix loop until your condition is met; state the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (验收标准：t1=…)',
           '用法：/goal <目标>——运行验收修正环，直至目标条件满足；目标用一句可度量的终态描述（如 /goal src/auth 测试全绿），复杂目标可内嵌多判据（验收标准：t1=…）',
-        ), { level: 'warn' });
+        ), 'warn');
         return;
       }
       await this.runGoalFlow(goal);
@@ -1269,12 +1269,12 @@ export class SessionController {
     if (cmd === '/memory-on' || cmd === '/memory-off') {
       const on = cmd === '/memory-on';
       if (this.state.status !== 'idle') {
-        this.pushMsg('system', t(`A task is running; ${cmd} unavailable now`, `当前有任务进行中，暂不能执行 ${cmd}`), { level: 'warn' });
+        this.pushNotice(t(`A task is running; ${cmd} unavailable now`, `当前有任务进行中，暂不能执行 ${cmd}`), 'warn');
         return;
       }
       this.memoryOverride = on;
       setMemorySessionOverride(on); // 会话内覆盖单点：提取/注入/写闸门逐次判门读取（§7 控制面）
-      this.pushMsg('system', t(`Persistent memory ${on ? 'on' : 'off'} for this session (persist with the SUNSHINEX_AUTO_MEMORY env var)`, `本会话持久记忆已${on ? '开启' : '关闭'}（持久化请设环境变量 SUNSHINEX_AUTO_MEMORY）`));
+      this.pushNotice(t(`Persistent memory ${on ? 'on' : 'off'} for this session (persist with the SUNSHINEX_AUTO_MEMORY env var)`, `本会话持久记忆已${on ? '开启' : '关闭'}（持久化请设环境变量 SUNSHINEX_AUTO_MEMORY）`));
       return;
     }
     // G14.95 / 前缀未匹配任何命令 → 当普通文本(与 GUI 同语义):模型自主判断
@@ -1292,14 +1292,14 @@ export class SessionController {
    *  （用户补意图后提交——模型经清单+skill 工具软加载）；>8 项 filterable 保留 */
   private async skillFlow(): Promise<void> {
     if (this.state.status !== 'idle') {
-      this.pushMsg('system', t('A task is running; /skill unavailable now', '当前有任务进行中，暂不能执行 /skill'), { level: 'warn' });
+      this.pushNotice(t('A task is running; /skill unavailable now', '当前有任务进行中，暂不能执行 /skill'), 'warn');
       return;
     }
     const manifests = [...this.runtime.harness.skills.list()].sort((a, b) =>
       a.name === b.name ? (a.id < b.id ? -1 : 1) : a.name < b.name ? -1 : 1,
     );
     if (manifests.length === 0) {
-      this.pushMsg('system', t('No skills available — add .sunshinex/skills/<id>/SKILL.md', '暂无可用技能——放置 SKILL.md 到 .sunshinex/skills/<id>/ 目录'), { level: 'warn' });
+      this.pushNotice(t('No skills available — add .sunshinex/skills/<id>/SKILL.md', '暂无可用技能——放置 SKILL.md 到 .sunshinex/skills/<id>/ 目录'), 'warn');
       return;
     }
     const labelToId = new Map<string, string>();
@@ -1330,6 +1330,14 @@ export class SessionController {
   /** 消息区单条入档（公开 = md-stream/child-panel/approval 等拆分件经窄接口消费，公开面新增不改语义） */
   pushMsg(role: ChatRole, text: string, extra?: Partial<Pick<ChatItem, 'kind' | 'ok' | 'pending' | 'callId' | 'detail' | 'level' | 'ansi' | 'images'>>): void {
     this.appendMessages([{ role, text, ts: Date.now(), seq: ++this.msgSeq, ...(extra ?? {}) }]);
+  }
+
+  /** 命令回执入档单点（D82 批D：kernel.pump notice 原语——入档+呈现一体,唤醒轮先例）：
+   *  user 行已随 submit 入档,结果回执经此落 seg notice 行（resume/回放可见,「凡界面可见皆落库」
+   *  延伸）+live 臂同帧上屏（isQuietNotice 过滤/level 映射单点在投影面）。仅命令回执走此点——
+   *  交互卡/回显等 ephemeral 仍走 pushMsg。 */
+  pushNotice(text: string, level?: 'warn' | 'error'): void {
+    this.kernel.pump({ type: 'notice', text, ...(level !== undefined ? { payload: { level } } : {}), ts: Date.now() });
   }
 
   /** 消息区唯一追加写点（单一挂钩点）：改 state + 通知两件套单点——pushMsg（单条）、

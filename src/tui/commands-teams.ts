@@ -44,7 +44,7 @@ function teamsListing(ctrl: SessionController): void {
     'Usage: reference a team in your message as #<team-id> — manage in GUI settings (Agent Teams)',
     '用法：在消息中以 #<team-id> 引用团队——管理经 GUI 设置（Agent Teams）',
   ));
-  ctrl.pushMsg('system', lines.join('\n'));
+  ctrl.pushNotice(lines.join('\n'));
 }
 
 /** /teams：无参两级清单卡（只读）；带参一律回写引导行——spec §6.3：TUI 不做写表单，编辑在 GUI
@@ -52,7 +52,7 @@ function teamsListing(ctrl: SessionController): void {
 export function teamsPanel(ctrl: SessionController, rest: string): void {
   if (!idleGuard(ctrl, 'teams')) return;
   if (rest === '') return teamsListing(ctrl);
-  ctrl.pushMsg('system', t(
+  ctrl.pushNotice(t(
     'Team edits live in the GUI settings (Agent Teams) / CLI catalog API — TUI panel is read-only',
     '团队编辑在 GUI 设置（Agent Teams）/ CLI catalog API——TUI 面板只读',
   ));
@@ -89,7 +89,7 @@ export function pushUnknownRefHint(ctrl: SessionController, text: string): void 
   }
   if (unknown.length === 0) return;
   const list = unknown.join(' ');
-  ctrl.pushMsg('system', t(
+  ctrl.pushNotice(t(
     `No registered match for ${list} — sent as-is (see /agents, /teams)`,
     `${list} 未匹配到在册条目——已按原文发送（/agents /teams 查看在册）`,
   ));

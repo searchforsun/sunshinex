@@ -14,10 +14,10 @@ function readProviders(ctrl: SessionController): ReturnType<typeof listProviders
   try {
     return listProviders(ctrl.root);
   } catch (e) {
-    ctrl.pushMsg('system', t(
+    ctrl.pushNotice(t(
       `Provider listing failed: ${e instanceof Error ? e.message : String(e)}`,
       `提供方清单读取失败：${e instanceof Error ? e.message : String(e)}`,
-    ), { level: 'warn' });
+    ), 'warn');
     return undefined;
   }
 }
@@ -26,17 +26,17 @@ function readProviders(ctrl: SessionController): ReturnType<typeof listProviders
  *  §15 缺省模型 = 首源首模型）+ 编辑引导行。未配置 providers 时给配置指引（/model 无卡同款引导面）。 */
 export function providersPanel(ctrl: SessionController): void {
   if (ctrl.state.status !== 'idle') {
-    ctrl.pushMsg('system', t('A task is running; /providers unavailable now', '当前有任务进行中，暂不能执行 /providers'), { level: 'warn' });
+    ctrl.pushNotice(t('A task is running; /providers unavailable now', '当前有任务进行中，暂不能执行 /providers'), 'warn');
     return;
   }
   const listing = readProviders(ctrl);
   if (listing === undefined) return; // 读面遏制已出错误行
   const { providers, choices, warnings } = listing;
   if (providers.length === 0) {
-    ctrl.pushMsg('system', t(
+    ctrl.pushNotice(t(
       'No providers configured: add a "providers" array to settings.json (each entry: name + baseUrl + models), or run: sunshinex providers add',
       '未配置提供方：在 settings.json 增加 "providers" 数组（每项 name + baseUrl + models），或运行：sunshinex providers add',
-    ), { level: 'warn' });
+    ), 'warn');
     return;
   }
   // 默认源 = choices[0]（首源首模型）所属 provider；choices 空（源存在但全部畸形被装载面跳过）→ 无默认标注
@@ -54,5 +54,5 @@ export function providersPanel(ctrl: SessionController): void {
     'Edit: sunshinex providers ... or $EDITOR settings.json (panel is read-only)',
     '编辑：sunshinex providers 子命令或 $EDITOR settings.json（面板只读）',
   ));
-  ctrl.pushMsg('system', lines.join('\n'));
+  ctrl.pushNotice(lines.join('\n'));
 }

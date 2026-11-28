@@ -13,10 +13,10 @@ export async function modelSwitch(ctrl: SessionController): Promise<void> {
   if (!idleGuard(ctrl, 'model')) return;
   const sw = ctrl.modelSwitcher;
   if (!sw || sw.choices().length === 0) {
-    ctrl.pushMsg('system', t(
+    ctrl.pushNotice(t(
       'No switchable models: add a "providers" array to settings.json (each entry: name + baseUrl + models), then restart',
       '无可切换模型：在 settings.json 增加 "providers" 数组（每项 name + baseUrl + models）后重启',
-    ), { level: 'warn' });
+    ), 'warn');
     return;
   }
   const current = sw.currentId();
@@ -36,7 +36,7 @@ export async function modelSwitch(ctrl: SessionController): Promise<void> {
     options,
   });
   if (answer.type !== 'selected') {
-    ctrl.pushMsg('system', t('Model unchanged', '模型未变更'));
+    ctrl.pushNotice(t('Model unchanged', '模型未变更'));
     return;
   }
   const picked = answer.labels[0] ?? '';
@@ -44,7 +44,7 @@ export async function modelSwitch(ctrl: SessionController): Promise<void> {
   ctrl.state = { ...ctrl.state, modelId: picked, modelLabel: sw.label, ...(sw.contextWindow !== undefined ? { modelWindow: sw.contextWindow } : { modelWindow: undefined }) };
   ctrl.notify();
   ctrl.logModel();
-  ctrl.pushMsg('system', t(`Model set to ${picked}; applies to subsequent tasks`, `模型已设为 ${picked}；对后续任务生效`));
+  ctrl.pushNotice(t(`Model set to ${picked}; applies to subsequent tasks`, `模型已设为 ${picked}；对后续任务生效`));
 }
 
 /** /model-tier：用户级档位切换（small/medium/large 选择卡），对后续任务生效 */
@@ -56,7 +56,7 @@ export async function modelTierSwitch(ctrl: SessionController): Promise<void> {
     options: (['small', 'medium', 'large'] as const).map((tier) => ({ label: tier, description: tier === current ? t('current', '当前档') : undefined })),
   });
   if (answer.type !== 'selected') {
-    ctrl.pushMsg('system', t('Model tier unchanged', '模型档位未变更'));
+    ctrl.pushNotice(t('Model tier unchanged', '模型档位未变更'));
     return;
   }
   const tier = parseTier(answer.labels[0] ?? '');
@@ -64,7 +64,7 @@ export async function modelTierSwitch(ctrl: SessionController): Promise<void> {
   ctrl.state = { ...ctrl.state, tier };
   ctrl.notify();
   ctrl.logModel();
-  ctrl.pushMsg('system', t(`Model tier set to ${tier}; applies to subsequent tasks`, `模型档位已设为 ${tier}；对后续任务生效`));
+  ctrl.pushNotice(t(`Model tier set to ${tier}; applies to subsequent tasks`, `模型档位已设为 ${tier}；对后续任务生效`));
 }
 
 /** /model-effort：思考强度切换（选择卡，default 清除回适配器缺省），对后续任务生效 */
@@ -76,7 +76,7 @@ export async function modelEffortSwitch(ctrl: SessionController): Promise<void> 
     options: [...EFFORT_ORDER, 'default' as const].map((v) => ({ label: v, description: v === current ? t('current override', '当前覆盖') : undefined })),
   });
   if (answer.type !== 'selected') {
-    ctrl.pushMsg('system', t('Reasoning effort unchanged', '思考强度未变更'));
+    ctrl.pushNotice(t('Reasoning effort unchanged', '思考强度未变更'));
     return;
   }
   const value = answer.labels[0] ?? '';
@@ -84,7 +84,7 @@ export async function modelEffortSwitch(ctrl: SessionController): Promise<void> 
     ctrl.state = { ...ctrl.state, effort: undefined };
     ctrl.notify();
     ctrl.logModel();
-    ctrl.pushMsg('system', t('Reasoning effort cleared; adapter default applies to subsequent tasks', '思考强度已清除；后续任务回适配器缺省'));
+    ctrl.pushNotice(t('Reasoning effort cleared; adapter default applies to subsequent tasks', '思考强度已清除；后续任务回适配器缺省'));
     return;
   }
   const effort = parseEffort(value);
@@ -94,5 +94,5 @@ export async function modelEffortSwitch(ctrl: SessionController): Promise<void> 
   ctrl.logModel();
   // 回执回显实际生效档（规格 §5.2）：端点不支持时探测降级，取 adapter 探测缓存；接口未实现/未探测时与请求档一致
   const resolved = ctrl.runtime.harness.model.resolvedEffort?.(effort) ?? effort;
-  ctrl.pushMsg('system', t(`Reasoning effort set to ${resolved}; applies to subsequent tasks`, `思考强度已设为 ${resolved}；对后续任务生效`));
+  ctrl.pushNotice(t(`Reasoning effort set to ${resolved}; applies to subsequent tasks`, `思考强度已设为 ${resolved}；对后续任务生效`));
 }

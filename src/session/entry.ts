@@ -96,6 +96,8 @@ export interface KernelEntry {
   input?: Record<string, unknown>;
   /** tool:结果回执(call/result 配对回填;text=观察行截断文本 + ok + full=全量观测——detail 展开与恢复面同源) */
   result?: { text: string; ok: boolean; full?: string };
+  /** notice:回执级别（D82 批D 命令回执入档——warn/error 随档,恢复面/live 臂同源映射显示级） */
+  level?: 'warn' | 'error';
   /** notice:后台任务唤醒引用（bg-wake spec §5.1；仅唤醒通知条携带——显示归 run 行前缀，本条不显示） */
   wake?: WakeRef[];
   /** notice:定时唤醒标记（2026-11-15 sunx P2 Task 3；仅 schedule_wakeup/schedule_task 到点通知条携带——
@@ -505,7 +507,10 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       const wake = parseWakeRefs(e.payload?.wake);
       const scheduled = e.payload?.schedule === true;
       const restored = e.payload?.restored === true;
-      const row: Omit<KernelEntry, 'seq'> = { ts: e.ts, kind: 'notice', md: e.text ?? '', ...(wake !== undefined ? { wake } : {}), ...(scheduled ? { schedule: true as const } : {}), ...(restored ? { restored: true as const } : {}) };
+      // 回执级别严判（D82 批D:行面/载荷面字段不予信任,非 warn/error 缺省=普通 notice）
+      const rawLevel = e.payload?.level;
+      const level = rawLevel === 'warn' || rawLevel === 'error' ? rawLevel : undefined;
+      const row: Omit<KernelEntry, 'seq'> = { ts: e.ts, kind: 'notice', md: e.text ?? '', ...(level !== undefined ? { level } : {}), ...(wake !== undefined ? { wake } : {}), ...(scheduled ? { schedule: true as const } : {}), ...(restored ? { restored: true as const } : {}) };
       // 模型切换说明先于提交回显（2026-11-24 用户裁定「提示应该在上面」）：GUI 本地回显 user 条
       // 先行入核（HTTP 提交路径 daemon 不产 user 帧），说明帧后到——切换语义上先于发送，插到
       // 尾随 user 条之前（seq 顺延重排保持单调；重播种后即盘面本序）

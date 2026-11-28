@@ -46,7 +46,7 @@ function mcpListing(ctrl: SessionController): void {
   for (const e of listing.entries) lines.push(mcpRow(e));
   for (const w of listing.warnings) lines.push(t(`warning: ${w}`, `警告：${w}`));
   lines.push(t('Usage: /mcp enable|disable|approve|deny <name>', '用法：/mcp enable|disable|approve|deny <名称>'));
-  ctrl.pushMsg('system', lines.join('\n'));
+  ctrl.pushNotice(lines.join('\n'));
 }
 
 /**
@@ -61,7 +61,7 @@ export function mcpPanel(ctrl: SessionController, rest: string): void {
   const action = parts[0]!;
   const name = parts[1] ?? '';
   if ((action !== 'approve' && action !== 'deny' && action !== 'enable' && action !== 'disable') || name === '' || parts.length !== 2) {
-    ctrl.pushMsg('system', t('Usage: /mcp enable|disable|approve|deny <name>', '用法：/mcp enable|disable|approve|deny <名称>'), { level: 'warn' });
+    ctrl.pushNotice(t('Usage: /mcp enable|disable|approve|deny <name>', '用法：/mcp enable|disable|approve|deny <名称>'), 'warn');
     return;
   }
   // 读面一次 + 就地定位（同一遏制单点）：读失败 warn 已出即短路，不落写、不误报 not-found
@@ -69,21 +69,21 @@ export function mcpPanel(ctrl: SessionController, rest: string): void {
   if (listing === undefined) return;
   const entry = effectiveEntry(listing.entries, name);
   if (entry === undefined) {
-    ctrl.pushMsg('system', t(`MCP server not found: ${name}`, `找不到 mcp server：${name}`), { level: 'warn' });
+    ctrl.pushNotice(t(`MCP server not found: ${name}`, `找不到 mcp server：${name}`), 'warn');
     return;
   }
   if (action === 'approve' || action === 'deny') {
     // 批准阀按项目根 slug 记账（approveMcpServer root 必传）；全局条目恒不过阀（用户手配非仓库供给）
     if (entry.scope !== 'project') {
-      ctrl.pushMsg('system', t(
+      ctrl.pushNotice(t(
         `Approval applies to project-scope servers only; ${name} is global (user-configured, loads without the gate)`,
         `批准阀只适用项目作用域；${name} 是全局条目（用户手配，装载不过阀）`,
-      ), { level: 'warn' });
+      ), 'warn');
       return;
     }
     const ok = runCatalogWriteTui(ctrl, NOUN, () => (action === 'approve' ? approveMcpServer(ctrl.root, name) : denyMcpServer(ctrl.root, name)));
     if (!ok) return;
-    ctrl.pushMsg('system', t(
+    ctrl.pushNotice(t(
       `ok: mcp server ${name} ${action}d for project; takes effect on next assembly`,
       `ok：mcp server ${name} 已${action === 'approve' ? '批准' : '拒绝'}（项目）；下次装配生效`,
     ));
@@ -93,7 +93,7 @@ export function mcpPanel(ctrl: SessionController, rest: string): void {
   const scope = entry.scope;
   const ok = runCatalogWriteTui(ctrl, NOUN, () => setMcpServerEnabled(ctrl.root, scope, name, enabled));
   if (!ok) return;
-  ctrl.pushMsg('system', t(
+  ctrl.pushNotice(t(
     `ok: mcp server ${name} ${enabled ? 'enabled' : 'disabled'} (${scope}); takes effect on next assembly`,
     `ok：mcp server ${name} 已${enabled ? '启用' : '停用'}（${scope}）；下次装配生效`,
   ));
@@ -119,8 +119,8 @@ export function pushPendingMcpHint(ctrl: SessionController): void {
   }
   if (pending.length === 0) return;
   const names = pending.map((e) => e.name).join(', ');
-  ctrl.pushMsg('system', t(
+  ctrl.pushNotice(t(
     `Project MCP has ${pending.length} server(s) awaiting approval (${names}) — /mcp to review; unapproved servers stay unloaded`,
     `项目 MCP 有 ${pending.length} 个待确认服务器（${names}）——/mcp 查看；未批准不装载`,
-  ), { level: 'warn' });
+  ), 'warn');
 }

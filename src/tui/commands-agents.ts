@@ -41,7 +41,7 @@ function agentsListing(ctrl: SessionController): void {
   // agents-teams P1（Task 5）：$ 软引用点名用法提示（与 /teams 的 #<team-id> 用法行对偶——
   // spec §3.2「发起不设斜杠命令：$id 任务点名、#id 目标拉队，直打即达」）
   lines.push(t('Usage: name a single agent in your message as $<agent-id>', '用法：在消息中以 $<agent-id> 点名单个智能体'));
-  ctrl.pushMsg('system', lines.join('\n'));
+  ctrl.pushNotice(lines.join('\n'));
 }
 
 /** /agents [enable|disable <id>]：无参两级位置列表卡；带参启停写条目所在作用域 agent.md enabled 行（就地手术）。 */
@@ -52,7 +52,7 @@ export function agentsPanel(ctrl: SessionController, rest: string): void {
   const action = parts[0]!;
   const id = parts[1] ?? '';
   if ((action !== 'enable' && action !== 'disable') || id === '' || parts.length !== 2) {
-    ctrl.pushMsg('system', t('Usage: /agents enable|disable <id>', '用法：/agents enable|disable <id>'), { level: 'warn' });
+    ctrl.pushNotice(t('Usage: /agents enable|disable <id>', '用法：/agents enable|disable <id>'), 'warn');
     return;
   }
   // 读面一次 + 就地定位（同一遏制单点）：读失败 warn 已出即短路，不落写、不误报 not-found
@@ -60,14 +60,14 @@ export function agentsPanel(ctrl: SessionController, rest: string): void {
   if (listing === undefined) return;
   const entry = effectiveEntry(listing.entries, id);
   if (entry === undefined) {
-    ctrl.pushMsg('system', t(`Subagent not found: ${id}`, `找不到子智能体：${id}`), { level: 'warn' });
+    ctrl.pushNotice(t(`Subagent not found: ${id}`, `找不到子智能体：${id}`), 'warn');
     return;
   }
   const enabled = action === 'enable';
   const scope = entry.scope;
   const ok = runCatalogWriteTui(ctrl, NOUN, () => setAgentEnabled(ctrl.root, scope, id, enabled));
   if (!ok) return;
-  ctrl.pushMsg('system', t(
+  ctrl.pushNotice(t(
     `ok: subagent ${id} ${enabled ? 'enabled' : 'disabled'} (${scope}); takes effect on next assembly`,
     `ok：子智能体 ${id} 已${enabled ? '启用' : '停用'}（${scope}）；下次装配生效`,
   ));

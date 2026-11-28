@@ -35,7 +35,7 @@ function pluginsListing(ctrl: SessionController): void {
   for (const p of plugins) lines.push(pluginRow(p));
   for (const w of warnings) lines.push(t(`warning: ${w}`, `警告：${w}`));
   lines.push(t('Usage: /plugins enable|disable <id>', '用法：/plugins enable|disable <id>'));
-  ctrl.pushMsg('system', lines.join('\n'));
+  ctrl.pushNotice(lines.join('\n'));
 }
 
 /** /plugins [enable|disable <id>]：无参两级清单卡；带参启停写项目 settings plugins.<id>.enabled
@@ -48,7 +48,7 @@ export function pluginsPanel(ctrl: SessionController, rest: string): void {
   const action = parts[0]!;
   const id = parts[1] ?? '';
   if ((action !== 'enable' && action !== 'disable') || id === '' || parts.length !== 2) {
-    ctrl.pushMsg('system', t('Usage: /plugins enable|disable <id>', '用法：/plugins enable|disable <id>'), { level: 'warn' });
+    ctrl.pushNotice(t('Usage: /plugins enable|disable <id>', '用法：/plugins enable|disable <id>'), 'warn');
     return;
   }
   // 读面一次 + 就地定位（同一遏制单点）：读失败 warn 已出即短路，不落写、不误报 not-found
@@ -56,13 +56,13 @@ export function pluginsPanel(ctrl: SessionController, rest: string): void {
   if (listing === undefined) return;
   const plugin = effectiveEntry(listing.plugins, id);
   if (plugin === undefined) {
-    ctrl.pushMsg('system', t(`Plugin not found: ${id}`, `找不到插件：${id}`), { level: 'warn' });
+    ctrl.pushNotice(t(`Plugin not found: ${id}`, `找不到插件：${id}`), 'warn');
     return;
   }
   const enabled = action === 'enable';
   const ok = runCatalogWriteTui(ctrl, NOUN, () => setPluginEnabled(ctrl.root, 'project', id, enabled));
   if (!ok) return;
-  ctrl.pushMsg('system', t(
+  ctrl.pushNotice(t(
     `ok: plugin ${id} ${enabled ? 'enabled' : 'disabled'} (project); takes effect on next assembly`,
     `ok：插件 ${id} 已${enabled ? '启用' : '停用'}（项目）；下次装配生效`,
   ));

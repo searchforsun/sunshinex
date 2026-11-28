@@ -50,7 +50,7 @@ export async function planAwaitDecisionOn(ctrl: SessionController, name: string,
   const jid = ctrl.journal?.currentId;
   if (jid !== undefined) path = writePlanDoc(resolveDataDir(ctrl.root), jid, dName, doc);
   ctrl.pendingPlan = { name: dName, path, doc, items };
-  ctrl.pushMsg('system', planCardText(dName, doc, items, ctrl.runtime.harness.security.mode));
+  ctrl.pushNotice(planCardText(dName, doc, items, ctrl.runtime.harness.security.mode));
   ctrl.state = { ...ctrl.state, status: 'awaiting-plan' };
   ctrl.notify();
   const decision: PlanDecision = await new Promise((resolve) => { ctrl.planDecide = resolve; });
@@ -66,7 +66,7 @@ export async function planAwaitDecisionOn(ctrl: SessionController, name: string,
     ctrl.runtime.harness.security.exitModeOverride();
     landModeOn(ctrl, decision.mode ?? 'acceptEdits');
     ctrl.setTodos(items.map((it) => ({ text: it, status: 'pending' as const })));
-    ctrl.pushMsg('system', t('Plan approved — implement; update todos with todo_write as you go', '计划已批准——开始实施；随进度用 todo_write 维护待办'));
+    ctrl.pushNotice(t('Plan approved — implement; update todos with todo_write as you go', '计划已批准——开始实施；随进度用 todo_write 维护待办'));
   }
   return decision;
 }
@@ -88,7 +88,7 @@ export async function confirmPlanOn(ctrl: SessionController, yes: boolean, feedb
     // 空反馈=放弃本轮:中断 run(执行中计划/调研即刻中止)回输入态
     interrupt(ctrl);
     ctrl.state = { ...ctrl.state, status: 'idle', pauseConfirm: undefined };
-    ctrl.pushMsg('system', t('Plan discarded, back to input', '已放弃执行计划，回到输入态'));
+    ctrl.pushNotice(t('Plan discarded, back to input', '已放弃执行计划，回到输入态'));
   }
 }
 
@@ -101,5 +101,5 @@ function landModeOn(ctrl: SessionController, mode: PlanLandMode): void {
   if (ctrl.runtime.harness.security.mode === mode) return;
   ctrl.runtime.harness.security.setBaseMode(mode);
   if (mode === 'acceptEdits') ctrl.runtime.harness.security.setAsker(suspendAskerFor(ctrl));
-  ctrl.pushMsg('system', mode === 'full-access' ? t('Switched to full access mode', '已切换到完全访问档') : t('Switched to workspace edit mode', '已切换到工作区编辑档'));
+  ctrl.pushNotice(mode === 'full-access' ? t('Switched to full access mode', '已切换到完全访问档') : t('Switched to workspace edit mode', '已切换到工作区编辑档'));
 }

@@ -117,10 +117,10 @@ export function interrupt(ctrl: SessionController): boolean {
   const pendingSteer = ctrl.steeringPending();
   if (pendingSteer > 0) {
     ctrl.queuePause();
-    ctrl.pushMsg('system', t(
+    ctrl.pushNotice(t(
       `Queue paused: ${pendingSteer} pending — press R in the queue panel (Ctrl+Q) to resume auto-send`,
       `队列已暂停：${pendingSteer} 条待发——Ctrl+Q 队列面板按 R 恢复自动发送`,
-    ), { level: 'warn' });
+    ), 'warn');
   }
   ctrl.notify();
   return true;
@@ -129,5 +129,5 @@ export function interrupt(ctrl: SessionController): boolean {
 /** 中断回执单点：interrupted 终态由各任务流调用；warn 级（用户主动操作，非故障） */
 export function pushInterruptedNotice(ctrl: SessionController): void {
   ctrl.taskStatsSuppressed = true; // 中断路径不产出收尾统计行（规格 §3.2 边界）
-  ctrl.pushMsg('system', t('Task interrupted (Esc/Ctrl+C) — completed steps kept on the chain', '已中断当前任务（Esc/Ctrl+C）——已完成步骤保留在会话链'), { level: 'warn' });
+  ctrl.pushNotice(t('Task interrupted (Esc/Ctrl+C) — completed steps kept on the chain', '已中断当前任务（Esc/Ctrl+C）——已完成步骤保留在会话链'), 'warn');
 }

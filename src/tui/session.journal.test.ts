@@ -54,14 +54,21 @@ test('重放一致性：live 会话（任务×2 + /model-tier）重放到新控�
     const after = ctrl2.getState().messages;
     // 对话面重建(P3 seg 面):user 原文 ×2 + assistant ANSI ×2 + 恢复横幅;/model-tier 卡与命令回显即 ephemeral 不还原
     const plain = (s: string): string => s.replace(/\u001b\[[0-9;]*m/g, '');
-    assert.equal(after.length, 5, '恢复流 = user/assistant×2 轮 + 恢复提示行(命令卡不还原)');
+    assert.equal(after.length, 8, '恢复流 = 两轮对话+统计行×2+恢复横幅+/model-tier 回执(D82 批D 回执入档;交互卡仍 ephemeral)');
     assert.equal(after[0].role, 'user');
     assert.equal(after[0].text, '第一个任务', 'user 条剥引用块原文还原');
     assert.equal(after[1].role, 'assistant');
     assert.ok(plain(after[1].text).includes('任务一完成'), 'assistant 条终稿在档(ANSI 现渲)');
-    assert.equal(after[2].text, '第二个任务', '第二轮 user 条在档');
-    assert.ok(plain(after[3].text).includes('任务二完成'), '第二轮 assistant 条在档');
-    assert.equal(after[4].role, 'system', '恢复横幅殿后');
+    assert.equal(after[2].role, 'system');
+    assert.ok(after[2].text.includes('1 steps'), '任务一统计行随档(D82 批D closeTask 回执入档)');
+    assert.equal(after[3].role, 'system');
+    assert.ok(after[3].text.includes('Model tier set to large'), '/model-tier 切换回执随档(D82 批D)');
+    assert.equal(after[4].text, '第二个任务', '第二轮 user 条在档');
+    assert.equal(after[5].role, 'assistant');
+    assert.ok(plain(after[5].text).includes('任务二完成'), '第二轮 assistant 条在档');
+    assert.equal(after[6].role, 'system');
+    assert.ok(after[6].text.includes('1 steps'), '任务二统计行随档(D82 批D)');
+    assert.equal(after[7].role, 'system', '恢复横幅殿后(restore 时点)');
     const beforeChain = ctrl2.context.chainView();
     assert.ok(beforeChain.some((s) => s.observation.includes('第一个任务')), '链视图还原(restoreSession)');
     assert.equal(ctrl2.getState().tier, 'large', '档位还原');

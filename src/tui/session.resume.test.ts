@@ -230,7 +230,9 @@ test('resume 回种落档快照：快照不重读磁盘;档内无 ctx-snap 行�
     const snap2 = ctrl2.runtime.harness.context.snapshotExport();
     assert.ok(snap2.items.some((it) => it.content.includes('v2 line')), '旧档无行 → 回退磁盘现读（新内容在快照）');
     const tail2 = parseJournalFile(file2).events;
-    assert.equal(tail2[tail2.length - 1]?.t, 'ctx-snap', 'journal 尾部补出生写 ctx-snap 行');
+    // D82 批D:恢复横幅也是入档 notice——尾部=ctx-snap 补写 + 横幅 seg 行殿后
+    assert.equal(tail2[tail2.length - 2]?.t, 'ctx-snap', 'journal 补出生写 ctx-snap 行');
+    assert.equal(tail2[tail2.length - 1]?.t, 'seg', '恢复横幅 notice 殿后(D82 批D)');
     assert.ok(reduceJournal(tail2).snapshot !== undefined, '补写行为合法行（归约面可读）');
     ctrl2.dispose();
   } finally {

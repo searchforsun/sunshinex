@@ -76,6 +76,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
           ...(e.schedule !== undefined ? { schedule: e.schedule } : {}),
           ...(e.restored !== undefined ? { restored: e.restored } : {}),
           ...(e.fromSunx !== undefined ? { fromSunx: e.fromSunx } : {}),
+          ...(e.level !== undefined ? { level: e.level } : {}),
         },
       ];
     if (e.kind === 'tool' && e.result !== undefined) rows.push({ t: 'seg-update', seq: e.seq, ts: e.ts, result: e.result });
@@ -129,6 +130,8 @@ export interface SegRowLike {
   schedule?: unknown;
   /** 行随恢复唤醒轮标记（2026-11-15 sunx P2 Task 5,R9;行面字段不予信任——严判 true,旧档无此字段=普通 notice） */
   restored?: unknown;
+  /** 行随回执级别（D82 批D 命令回执入档;行面字段不予信任——严判 warn/error,旧档无此字段=普通 notice） */
+  level?: unknown;
   /** 行随跨 Sunx 来源（2026-11-26;行面字段不予信任——parseSunxPeerRef 净化,旧档无此字段=普通用户条） */
   fromSunx?: unknown;
   /** wake-schedule 机制行载荷（同下 id/fireAt/note/taskSpec/firedAt——行面字段不予信任） */
@@ -248,6 +251,7 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
         ...(wake !== undefined ? { wake } : {}),
         ...(row.schedule === true ? { schedule: true as const } : {}),
         ...(row.restored === true ? { restored: true as const } : {}),
+        ...(row.level === 'warn' || row.level === 'error' ? { level: row.level } : {}),
         ...(fromSunx !== undefined ? { fromSunx } : {}),
         ...(kind === 'thinking' && seconds !== undefined ? { seconds } : {}),
       });
