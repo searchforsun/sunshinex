@@ -10,13 +10,12 @@ import type { SessionRuntime } from './session';
 import type { ApprovalDecision, AskUserAnswer } from '../types';
 import { purgeSession, purgeSideJournals, sideJournalsOf, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
 import { listCommands } from './commands';
-import { COMMAND_SUPPORT, runCommand } from './session-commands';
-import { t } from '../i18n';
-import { deliverToTarget, listSunxPeers, deliverSunxPeerMessage } from './sunx-peers';
+import { COMMAND_SUPPORT } from './session-commands';
+import { listSunxPeers, deliverSunxPeerMessage } from './sunx-peers';
+import { fanoutGroupSend, type GroupsFanoutIo } from './groups-fanout';
 import {
-  appendRoomCommand, appendRoomDelivery, createGroup, deleteGroup, groupById, isGroupControlCommand, listGroupMembers,
-  listGroupSummaries, prepareGroupSend, readRoom, replyPreviewOf, renameGroup, searchRoom,
-  type GroupSendPrepared, type SunxRoomTarget,
+  createGroup, deleteGroup, groupById, listGroupMembers,
+  listGroupSummaries, prepareGroupSend, readRoom, renameGroup, searchRoom,
 } from './sunx-groups';
 import { listChanges, changeContent, commitChanges, pushChanges, restoreChange, gitStatusMap, gitBranches, branchDiffStat, createBranch, checkoutBranch, commitAndCheckout, stageChanges, unstageChanges, discardUnstaged, workspaceFiles, fetchRemoteBranches } from './session-changes';
 import { restoreTurnFile, turnDiffContent } from './turn-changes';
@@ -2195,24 +2194,19 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     }, members);
     if (!prep.ok) return this.send(res, prep.status, { error: prep.error });
     this.send(res, 200, { ok: true, messageId: prep.prepared.messageId, seq: prep.prepared.seq, targets: prep.prepared.targets });
-    void this.fanoutGroupSend(prep.prepared).catch((err) => {
+    // fan-out 域件（D115 批1:群域逻辑外提 groups-fanout,daemon 留 HTTP handler 薄委托）
+    void fanoutGroupSend(this.groupsFanoutIo, prep.prepared).catch((err) => {
       console.error('[serve] group fanout error:', err);
     });
   }
 
-  /** 群选择透传到目标（2026-11-27 用户裁定）：模型/强度/权限在投递前逐个 set；失败=该目标失败。 */
-  private async applyGroupSettings(prepared: GroupSendPrepared, target: SunxRoomTarget): Promise<string | undefined> {
-    if (prepared.model === undefined && prepared.mode === undefined && prepared.effort === undefined) return undefined;
-    let rt = this.runtimeByJournal(target.id);
-    if (rt === undefined && this.attachSunxRuntime(target.id, { activate: false }).ok) rt = this.runtimeByJournal(target.id);
-    if (rt === undefined) return 'unknown or not openable Sunx instance';
-    if (prepared.model !== undefined && !rt.setModel(prepared.model)) return `unknown model: ${prepared.model}`;
-    if (prepared.effort !== undefined && !rt.setEffort(prepared.effort)) return `invalid effort: ${prepared.effort}`;
-    if (prepared.mode !== undefined) {
-      const m = await rt.setMode(prepared.mode);
-      if (m === 'busy') return 'session is running';
-    }
-    return undefined;
+  /** fan-out 域件 io 面（D115 批1;getter 即时组装——sessions/attachSunxRuntime 皆实例态） */
+  private get groupsFanoutIo(): GroupsFanoutIo {
+    return {
+      sessions: this.sessions,
+      runtimeByJournal: (jid) => this.runtimeByJournal(jid),
+      attachSunxRuntime: (jid, opts) => this.attachSunxRuntime(jid, opts),
+    };
   }
 
   private runtimeByJournal(journalId: string): SessionRuntime | undefined {
@@ -2220,111 +2214,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       if (s.attachedJournalId === journalId) return s;
     }
     return undefined;
-  }
-
-  /** 群命令回执落房间（fan-out 控制命令/普通命令两分支共用——行装配与引用预览单点,preview 只取一次） */
-  private appendRoomCommandOutcome(prepared: GroupSendPrepared, target: SunxRoomTarget, rt: SessionRuntime, command: string, text: string): void {
-    const runSeq = rt.openRunSeq();
-    const preview = replyPreviewOf(prepared.groupId, prepared.messageId);
-    appendRoomCommand(prepared.groupId, {
-      from: { id: target.id, name: target.name, kind: 'sunx', ...(runSeq > 0 ? { runSeq } : {}) },
-      to: prepared.owner,
-      text,
-      command,
-      replyTo: prepared.messageId,
-      ...(preview !== undefined ? { replyPreview: preview } : {}),
-    });
-  }
-
-  /** 群主 fan-out：逐目标顺序执行；正常文本=用户消息（core），命令=daemon 命令通道；逐目标回执落房间。
-   *  HTTP 已返回（targets 快照），页面靠房间轮询看饼图进度。 */
-  private async fanoutGroupSend(prepared: GroupSendPrepared): Promise<void> {
-    const control = prepared.command !== undefined && isGroupControlCommand(prepared.command);
-    for (const target of prepared.targets) {
-      let outcome: { ok: boolean; queued?: boolean; error?: string };
-      try {
-        // 控制命令不改模型/权限：/stop 在运行中发时 setMode 会 busy，且这三条只操作运行/队列。
-        const settingError = control ? undefined : await this.applyGroupSettings(prepared, target);
-        if (settingError !== undefined) {
-          outcome = { ok: false, error: settingError };
-        } else if (prepared.command !== undefined) {
-          let rt = this.runtimeByJournal(target.id);
-          if (rt === undefined && this.attachSunxRuntime(target.id, { activate: false }).ok) rt = this.runtimeByJournal(target.id);
-          if (rt === undefined) {
-            outcome = { ok: false, error: 'unknown or not openable Sunx instance' };
-          } else if (readSessionMeta(rt.dataDir, target.id).archived === true) {
-            outcome = { ok: false, error: 'archived Sunx instance' };
-          } else if (control) {
-            try {
-              this.appendRoomCommandOutcome(prepared, target, rt, prepared.command, this.runGroupControl(rt, prepared.command));
-              outcome = { ok: true };
-            } catch (e) {
-              outcome = { ok: false, error: e instanceof Error ? e.message : String(e) };
-            }
-          } else {
-            const captured: string[] = [];
-            let result: 'ok' | 'busy' | 'unsupported' | 'error' = 'error';
-            let errText = '';
-            try {
-              result = await runCommand(rt, prepared.fanoutText ?? prepared.text, (t) => captured.push(t), prepared.owner);
-            } catch (e) {
-              errText = e instanceof Error ? e.message : String(e);
-            }
-            if (result === 'ok') {
-              this.appendRoomCommandOutcome(prepared, target, rt, prepared.command, captured.join('\n').trim() === '' ? '(no output)' : captured.join('\n').trim());
-              outcome = { ok: true };
-            } else {
-              outcome = { ok: false, error: result === 'busy' ? 'session is running' : result === 'unsupported' ? 'unsupported command' : errText || 'command failed' };
-            }
-          }
-        } else {
-          const r = deliverToTarget(this.sessions, prepared.owner, target.id, prepared.fanoutText ?? prepared.text, {
-            ensureLive: (jid) => this.attachSunxRuntime(jid, { activate: false }).ok,
-            ...(prepared.replyPreview !== undefined
-              ? { quote: { name: prepared.replyPreview.from.name, text: prepared.replyPreview.text } }
-              : {}),
-            ...(prepared.images !== undefined ? { images: prepared.images } : {}),
-          });
-          outcome = r.ok ? { ok: true, queued: r.queued } : { ok: false, error: r.error };
-        }
-      } catch (e) {
-        outcome = { ok: false, error: e instanceof Error ? e.message : String(e) };
-      }
-      try {
-        appendRoomDelivery(prepared.groupId, {
-          msgId: prepared.messageId,
-          to: target.id,
-          name: target.name,
-          ok: outcome.ok,
-          ...(outcome.queued === true ? { queued: true } : {}),
-          ...(outcome.error !== undefined ? { error: outcome.error } : {}),
-        });
-      } catch (e) {
-        console.error('[serve] group delivery append error:', e);
-      }
-    }
-  }
-  /** 群聊控制命令执行（2026-11-27）：/stop=中断当前执行并暂停队列；/clear=清空排队；
-   *  /continue=恢复队列（idle 有排队即续跑第一条）。返回落房间的回执文本。 */
-  private runGroupControl(rt: SessionRuntime, cmd: string): string {
-    if (cmd === '/stop') {
-      try {
-        rt.interrupt(); // 无在跑 run 时 interrupt 会抛；/stop 仍把队列置暂停
-      } catch {
-        /* idle：仅暂停队列 */
-      }
-      rt.queuePause();
-      return t('Execution paused', '已暂停执行');
-    }
-    if (cmd === '/clear') {
-      const n = rt.clearSteer();
-      return t(`Cleared ${n} queued message${n === 1 ? '' : 's'}`, `已清理 ${n} 条排队消息`);
-    }
-    if (cmd === '/continue') {
-      rt.queueResume();
-      return t('Queue resumed', '已恢复排队');
-    }
-    throw new Error('unsupported command');
   }
 
   private async handleSubmit(req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): Promise<void> {
