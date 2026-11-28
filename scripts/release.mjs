@@ -335,7 +335,15 @@ if (!SKIP_VERIFY) {
   else run(NPM, ['run', 'test'], { stdio: 'inherit' });
   run(process.execPath, ['dist/cli/index.js', 'selfcheck'], { stdio: 'inherit' });
   run(PNPM, ['--dir', 'gui', 'run', 'test'], { stdio: 'inherit' });
-  run(PNPM, ['--dir', 'gui', 'run', 'test:e2e'], { stdio: 'inherit' });
+  // e2e 关阶段级 retry(2026-11-29):真 daemon+jsdom 重链用例对机器负载时序敏感——全量门禁
+  // 同文件刚绿、单跑重跑即抖(实测败者轮转 G3 冒烟/T4δ),用例级 retry:2 同思路的阶段级兜底,
+  // 3 试仍红才判败
+  let e2eOk = false;
+  for (let e2eAttempt = 1; e2eAttempt <= 3 && !e2eOk; e2eAttempt += 1) {
+    if (e2eAttempt > 1) say(`GUI e2e 门禁第 ${e2eAttempt}/3 次尝试(负载时序抖动兜底)`);
+    e2eOk = run(PNPM, ['--dir', 'gui', 'run', 'test:e2e'], { stdio: 'inherit', allowFail: true }).status === 0;
+  }
+  if (!e2eOk) die('GUI e2e 门禁 3 次尝试仍失败');
   run(PNPM, ['--filter', 'sunshinex-shell', 'run', 'test'], { stdio: 'inherit' });
   run(process.execPath, ['scripts/shell-smoke.mjs'], { stdio: 'inherit' });
 }
