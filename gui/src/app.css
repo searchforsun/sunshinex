@@ -218,7 +218,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
    主题/外观改动即改即见(Chat 不重挂不重播种,返回零闪零重解析)。z 阶:抽屉 80 之上、
    窗控簇 90 之下;底色=body 同源(--surface-under),不透明体吞底层指针事件 */
 .sx-settings-overlay { position: fixed; inset: 0; z-index: 85; background: var(--surface-under); display: flex; overflow: hidden; }
-.sx-settings-head { display: flex; align-items: center; gap: 8px; height: var(--toolbar-h); margin-bottom: 0; border-bottom: 1px solid var(--border); } /* 2026-11-29 用户裁定:头带高度=右侧窗控带(--toolbar-h 同值 40px),margin-bottom 2px 摘除,底分割线与 .sx-settings-topbar 连成一线——返回钮中心线与 −□× 同一水平线 */.sx-settings-back { color: var(--fg-secondary); padding: 2px 6px; border-radius: var(--radius-md); }.sx-settings-back:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }.sx-settings-project { padding: 8px 12px; border-bottom: 1px solid var(--border); }.sx-settings-project select { width: 100%; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 6px; font: inherit; }.sx-settings-nav { flex: 1 1 0; min-height: 0; min-width: min-content; overflow-y: auto; overflow-x: hidden; padding: 6px 0; list-style: none; margin: 0; } /* 2026-11-29 用户裁定:flex 1 1 0+min-height 0——列表占满剩余列高,脚部齿轮真实落底(旧 absolute 悬浮+padding-bottom 52 补偿退役,文字不再从齿轮下隐现) */
+.sx-settings-head { display: flex; align-items: center; gap: 8px; height: var(--toolbar-h); margin-bottom: 0; } /* 2026-11-29 用户裁定十五修:头带高度=右侧窗控带(--toolbar-h 40px 同值),无分割线(用户裁定「不要有这个分割线」),返回钮中心线与 −□× 同一水平线 */.sx-settings-back { color: var(--fg-secondary); padding: 2px 6px; border-radius: var(--radius-md); }.sx-settings-back:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }.sx-settings-project { padding: 8px 12px; border-bottom: 1px solid var(--border); }.sx-settings-project select { width: 100%; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 6px; font: inherit; }.sx-settings-nav { flex: 1 1 0; min-height: 0; min-width: min-content; overflow-y: auto; overflow-x: hidden; padding: 6px 0; list-style: none; margin: 0; } /* 2026-11-29 用户裁定:flex 1 1 0+min-height 0——列表占满剩余列高,脚部齿轮真实落底(旧 absolute 悬浮+padding-bottom 52 补偿退役,文字不再从齿轮下隐现) */
 /* 齿轮钉底(2026-11-29 用户裁定改真实占位):脚部回主流,in-flow 落列底——旧 absolute 悬浮
    (nav padding-bottom 52 补偿)退役,占用真实高度、与主菜单底栏同款同高 */
 .sx-settings-menu { position: relative; }
@@ -2730,10 +2730,11 @@ input.sx-setting-input { width: 100%; }
 .sx-settings-collapsed .sx-settings-nav-item { padding: 0 14px; }
 .sx-settings-collapsed .sx-settings-nav-label { display: none; }
 .sx-settings-collapsed .sx-settings-head .sx-new-chat > span { display: none; }
-/* 收起态分组头=短分隔线(纵位与展开态逐像素同构):分组头 padding/行高不动,文字 span 原位
-   透明占位(保高),分隔线绝对定位叠放头行垂直中线零布局影响——上下设置项两态完全对齐 */
+/* 收起态分组头=短分隔线(纵位与展开态逐像素同构):文字 span 原位隐藏但**必须 nowrap**——
+   十五修改测:48px 窄栏里透明文字换行会把组头撑到 38→150px(全部图标下移错位=「折叠间距
+   过大」根因);visibility:hidden+nowrap 保高防换行,任意字号下组头高与展开态严格一致 */
 .sx-settings-group { position: relative; }
-.sx-settings-collapsed .sx-settings-group-label { opacity: 0; }
+.sx-settings-collapsed .sx-settings-group-label { visibility: hidden; white-space: nowrap; }
 .sx-settings-group::before { content: ''; position: absolute; left: 14px; top: 50%; width: 0; height: 1px; opacity: 0; background: var(--border); }
 .sx-settings-collapsed .sx-settings-group::before { left: calc(50% - 12px); width: 24px; opacity: 1; }
 
