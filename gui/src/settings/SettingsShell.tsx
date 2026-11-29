@@ -38,6 +38,7 @@ import type { CacheClearResp, CacheStatusResp } from '../connection-types';
 import { useConfigChanged } from './use-config-changed';
 import type { ConfigChangedSource } from './use-config-changed';
 import { useDeveloperMode } from '../developer-mode';
+import { zoomScale } from '../ui-zoom';
 
 /**
  * G8c T8/T9 设置态壳(设置重构轮):App settingsOpen 时整体替换三栏内容——左栏(顶栏「← 返回」
@@ -157,20 +158,17 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  /** 窄栏收图标判据(2026-11-29 用户裁定九修=根修):锚点=视口布局宽(html contentRect)−
-   *  菜单 220 < 782(THREAD_FILL_MAX_PX 第一阶梯满宽下界)即收——等价「右区即将被挤压」,
-   *  但**观测节点是 html,菜单收/展动不了它**。旧挂右区 RO 的判定是「被控状态的后果」:
-   *  收/展动画每帧回喂 RO+右区滚动条在临界点出现/消失(±15px)+zoom 分数像素→判定边界
-   *  反复翻转=持续闪动的根因;观测与被控状态解耦后反馈回路从结构上不存在。全程布局域,
-   *  zoom 自洽零换算。
-   *  十修:滞回带 10→120px——十修前窗口在 1002~1012 间 ±几px 手感抖动即来回穿越,每次
-   *  穿越一整段收/展动画=「临界点频繁闪动」;带宽吞掉抖动幅度后,边界附近只保持当前态
-   *  (收起态要拖到 ≥1122 才展开,展开态要压到 <1002 才收),怎么抖都不会翻面 */
+  /** 窄栏收图标判据(2026-11-29 用户裁定十二修):锚点=视口 CSS 宽(html contentRect×zoomScale
+   *  −菜单 220)< 1002(782 第一阶梯满宽下界+菜单)即收。**十二修关键=contentRect×zoomScale**:
+   *  html 的 RO 宽度在 html 自身 zoom 坐标系(界面放缩>100% 时=CSS 宽÷zoom),旧版漏乘致
+   *  展开阈值 1122 zoomed px ≙ 1683+ CSS px 常规窗口不可达=变宽永不展开卡死图标态(实测
+   *  最大化仍图标),48px 栏也随 zoom 渲染偏大;乘回后判据在纯 CSS 域,任意放缩一致。观测
+   *  节点 html 不受菜单收/展影响(九修),零反馈回路;滞回 120px 吞拖拽抖动(十修) */
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
-    const COLLAPSE_AT = THREAD_FILL_MAX_PX + 220; // 1002:视口布局宽低于此=右区将进满宽收窄区
+    const COLLAPSE_AT = THREAD_FILL_MAX_PX + 220; // 1002:视口 CSS 宽低于此=右区将进满宽收窄区
     const ro = new ResizeObserver((entries) => {
-      const w = entries[entries.length - 1]!.contentRect.width;
+      const w = entries[entries.length - 1]!.contentRect.width * zoomScale();
       setCollapsed((cur) => (cur ? w >= COLLAPSE_AT + 120 : w < COLLAPSE_AT));
     });
     ro.observe(document.documentElement);

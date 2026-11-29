@@ -2724,9 +2724,10 @@ input.sx-setting-input { width: 100%; }
    任何过渡动画都会持续产生中间帧(半透明文字/渐变列宽/渐显分隔线),叠加拖拽回喂即「闪动」;
    业界图标栏窗口自适应同为瞬切。宽度/文字/分隔线/胶囊边距全部瞬翻,无中间态可被绘制 */
 .sx-menu.sx-settings-menu.sx-settings-collapsed { width: 48px; min-width: 48px; }
-/* 窄栏收图标态:文字 display:none 瞬隐(导航项/返回钮),项瞬成 36px 居中胶囊(margin 6+
-   padding 10 → 图标恰居中),名称走 data-tip + data-tip-pos=right 在侧栏右缘浮现 */
-.sx-settings-collapsed .sx-settings-nav-item { margin: 0 6px; gap: 0; padding: 0 10px; }
+/* 窄栏收图标态:文字 display:none 瞬隐(导航项/返回钮),图标**钉在与展开态同一 x=14**
+   (2026-11-29 用户裁定十二修「图标位置不要动」:项不加 margin,padding-left 与展开态同值,
+   图标切换零位移;高亮胶囊全宽 48px),名称走 data-tip + data-tip-pos=right 右缘浮现 */
+.sx-settings-collapsed .sx-settings-nav-item { padding: 0 14px; }
 .sx-settings-collapsed .sx-settings-nav-label { display: none; }
 .sx-settings-collapsed .sx-settings-head .sx-new-chat > span { display: none; }
 /* 收起态分组头=短分隔线(纵位与展开态逐像素同构):分组头 padding/行高不动,文字 span 原位
@@ -5247,3 +5248,32 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .workspace-row:hover .sx-sunx-group-head .sx-side-chev,
 .sx-sunx-group-head:hover .sx-side-chev,
 .sx-sunx-group-head:focus-within .sx-side-chev { opacity: 1; }
+
+/* ===== 通道快速创建 C 端面（2026-11-29 用户裁定「可以选择快速创建/自主创建,默认快速创建;
+   布局和样式更加面向 C 端,不是这种表单方式;其余设置进高级折叠,折叠也是 C 端样式」）=====
+   纯加法三簇:sx-seg(胶囊分段)/sx-qc(扫码卡)/sx-adv(C 端折叠),全走既有令牌。 */
+/* 胶囊分段(快速创建|自主创建):圆角容器+等宽两钮,active=surface-elevated 反白 */
+.sx-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 999px; padding: 3px; }
+.sx-seg-item { border: none; background: transparent; color: var(--fg-secondary); font: inherit; font-size: calc(14px * var(--fz)); border-radius: 999px; padding: 6px 10px; cursor: pointer; }
+.sx-seg-item.active { background: var(--fg); color: var(--bg); font-weight: 600; }
+/* 扫码卡:白底圆角居中(C 端观感——二维码恒白底黑码,不随主题翻色),120px 见方+静区 */
+.sx-qc { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 0 2px; }
+.sx-qc-card { width: 148px; height: 148px; border-radius: var(--radius-md); background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1px var(--border); }
+.sx-qc-svg { width: 124px; height: 124px; display: block; }
+.sx-qc-loading { color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
+.sx-qc-step { margin: 0; text-align: center; }
+.sx-qc-step.main { font-size: calc(14px * var(--fz)); color: var(--fg); font-weight: 600; }
+.sx-qc-step.sub { font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
+.sx-qc-platform { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-elevated); color: var(--fg); font-size: calc(14px * var(--fz)); }
+.sx-qc-platform-note { margin-left: auto; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
+.sx-qc-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-size: calc(14px * var(--fz)); padding: 22px 0; }
+.sx-qc-retry { display: flex; align-items: center; gap: 10px; color: var(--fg-secondary); font-size: calc(13px * var(--fz)); padding: 18px 0 6px; }
+.sx-qc-retry-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); background: transparent; color: var(--fg); font: inherit; font-size: calc(13px * var(--fz)); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+.sx-qc-retry-btn:hover { background: var(--surface-elevated); }
+/* C 端折叠(高级设置):整宽圆角卡+单行头钮,chevron 随开合旋转;展开体与卡内缘留白 */
+.sx-adv { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-elevated); }
+.sx-adv-head { display: flex; align-items: center; justify-content: space-between; width: 100%; border: none; background: transparent; color: var(--fg-secondary); font: inherit; font-size: calc(13px * var(--fz)); padding: 8px 12px; cursor: pointer; border-radius: var(--radius-md); }
+.sx-adv-head:hover { color: var(--fg); }
+.sx-adv-chev { transition: transform 120ms ease; }
+.sx-adv.open .sx-adv-chev { transform: rotate(180deg); }
+.sx-adv-body { display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 12px; }
