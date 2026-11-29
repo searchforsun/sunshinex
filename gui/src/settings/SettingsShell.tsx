@@ -161,14 +161,17 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
    *  菜单 220 < 782(THREAD_FILL_MAX_PX 第一阶梯满宽下界)即收——等价「右区即将被挤压」,
    *  但**观测节点是 html,菜单收/展动不了它**。旧挂右区 RO 的判定是「被控状态的后果」:
    *  收/展动画每帧回喂 RO+右区滚动条在临界点出现/消失(±15px)+zoom 分数像素→判定边界
-   *  反复翻转=持续闪动的根因;观测与被控状态解耦后反馈回路从结构上不存在。滞回 10px 只
-   *  防拖拽抖动(节点宽不受 toggle 影响,无需大带)。全程布局域,zoom 自洽零换算 */
+   *  反复翻转=持续闪动的根因;观测与被控状态解耦后反馈回路从结构上不存在。全程布局域,
+   *  zoom 自洽零换算。
+   *  十修:滞回带 10→120px——十修前窗口在 1002~1012 间 ±几px 手感抖动即来回穿越,每次
+   *  穿越一整段收/展动画=「临界点频繁闪动」;带宽吞掉抖动幅度后,边界附近只保持当前态
+   *  (收起态要拖到 ≥1122 才展开,展开态要压到 <1002 才收),怎么抖都不会翻面 */
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const COLLAPSE_AT = THREAD_FILL_MAX_PX + 220; // 1002:视口布局宽低于此=右区将进满宽收窄区
     const ro = new ResizeObserver((entries) => {
       const w = entries[entries.length - 1]!.contentRect.width;
-      setCollapsed((cur) => (cur ? w >= COLLAPSE_AT + 10 : w < COLLAPSE_AT));
+      setCollapsed((cur) => (cur ? w >= COLLAPSE_AT + 120 : w < COLLAPSE_AT));
     });
     ro.observe(document.documentElement);
     return () => ro.disconnect();
