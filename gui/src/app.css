@@ -5255,7 +5255,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 胶囊分段(快速创建|自主创建):圆角容器+等宽两钮,active=surface-elevated 反白 */
 .sx-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 999px; padding: 3px; }
 .sx-seg-item { border: none; background: transparent; color: var(--fg-secondary); font: inherit; font-size: calc(14px * var(--fz)); border-radius: 999px; padding: 6px 10px; cursor: pointer; }
-.sx-seg-item.active { background: var(--fg); color: var(--bg); font-weight: 600; }
+.sx-seg-item.active { background: var(--fg); color: var(--fg-on-solid); font-weight: 600; } /* 2026-11-29 修:--bg 令牌不存在→回退继承白字白底隐形;反色用 --fg-on-solid(与 Switch knob 同源) */
 /* 扫码卡:白底圆角居中(C 端观感——二维码恒白底黑码,不随主题翻色),120px 见方+静区 */
 .sx-qc { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 0 2px; }
 .sx-qc-card { width: 148px; height: 148px; border-radius: var(--radius-md); background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1px var(--border); }
@@ -5263,9 +5263,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-qc-loading { color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
 .sx-qc-step { margin: 0; text-align: center; }
 .sx-qc-step.main { font-size: calc(14px * var(--fz)); color: var(--fg); font-weight: 600; }
-.sx-qc-step.sub { font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
 .sx-qc-platform { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-elevated); color: var(--fg); font-size: calc(14px * var(--fz)); }
-.sx-qc-platform-note { margin-left: auto; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
 .sx-qc-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-size: calc(14px * var(--fz)); padding: 22px 0; }
 .sx-qc-retry { display: flex; align-items: center; gap: 10px; color: var(--fg-secondary); font-size: calc(13px * var(--fz)); padding: 18px 0 6px; }
 .sx-qc-retry-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); background: transparent; color: var(--fg); font: inherit; font-size: calc(13px * var(--fz)); border-radius: 999px; padding: 4px 10px; cursor: pointer; }

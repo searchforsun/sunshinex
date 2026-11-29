@@ -1,7 +1,7 @@
-import { FolderOpen, Bot } from 'lucide-react';
+import { FolderOpen } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import { t } from '../i18n';
-import { CHANNEL_PLATFORMS } from '../sidebar/use-menu-channels';
+import { CHANNEL_PLATFORMS, platformMeta } from '../sidebar/use-menu-channels';
 import { AdvancedCollapse, ErrorBanner, ModalField } from './components';
 import { MultiSelect, SecretInput, Select } from './controls';
 
@@ -38,14 +38,16 @@ export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder
   readonly variant?: 'full' | 'quick';
 }): JSX.Element {
   const quick = variant === 'quick';
+  const FeishuIcon = platformMeta('feishu').Icon;
   return (
     <>
-      {/* 平台(2026-11-29 C 端化:quick=钉飞书图钉行;full 新增可选/编辑锁定) */}
+      {/* 平台(2026-11-29 C 端化:quick=钉飞书图钉行,图标=平台权威 Feather(2026-11-29 用户裁定
+          「飞书图标不对」根修——此前误用 Bot);full 新增可选/编辑锁定)。说明行退役:与扫码件
+          主提示冗余(2026-11-29 用户裁定「上面的说明去掉冗余描述」) */}
       {quick ? (
         <div className="sx-qc-platform" aria-label={t('Platform', '平台')}>
-          <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+          <FeishuIcon size={16} strokeWidth={1.75} aria-hidden="true" />
           <span>{t('Feishu', '飞书')}</span>
-          <span className="sx-qc-platform-note">{t('Scan to create the app — no manual credentials', '扫码自动创建应用，无需手动填凭证')}</span>
         </div>
       ) : (
         <ModalField label={t('Platform', '平台')}>

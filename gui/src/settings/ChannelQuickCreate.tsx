@@ -111,8 +111,13 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
               <path d={path} fill="#111" />
             </svg>
           </div>
+          {/* 主提示单行(2026-11-29 用户裁定「上面的说明去掉冗余描述」:副行与平台行注 retired);
+              刷新钮常驻 ready 态(2026-11-29 用户裁定「二维码不支持刷新吗」)——重走 begin 换新码 */}
           <p className="sx-qc-step main">{t('Open Feishu and scan this code', '打开飞书，扫一扫')}</p>
-          <p className="sx-qc-step sub">{t('Tap "Create now" on your phone — the app connects automatically.', '在手机上点「立即创建」，创建后自动连接。')}</p>
+          <button type="button" className="sx-qc-retry-btn" onClick={() => setAttempt((v) => v + 1)}>
+            <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
+            {t('Refresh QR code', '刷新二维码')}
+          </button>
         </>
       )}
       {status === 'success' && (
