@@ -226,7 +226,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
    min-width:--menu-min-w 钉值)——下限=导航最长项「知识库与搜索」min-content(item nowrap
    的 min-content=完整文本宽,收窄途中逐项保持单行);窄窗先压左栏到导航可读下限,右侧表单
    (240px 控件列)不再被挤压逐字断行。会话态菜单列(拖宽 --menu-w 钉值+抽屉机制)不受影响 */
-.sx-menu.sx-settings-menu { flex: 0 1 auto; min-width: min-content; }
+.sx-menu.sx-settings-menu { flex: 0 1 auto; min-width: 48px; } /* 2026-11-29 窄栏收图标态:下限=图标列宽(旧 min-content 兜底≈最长标签宽,会挡在收起阈值 170px 之前致收窄永不触发——收起态本身接管可读性,名称走 data-tip) */
 /* 2026-10-24 用户实测:width:220 钉死致菜单缩窄时导航不跟——随菜单列宽收窄,下限=最长项宽 */ /* 2026-10-24 用户裁定:随页宽收窄,最窄=最长项「知识库与搜索」宽度 */.sx-settings-nav-item { display: block; width: 100%; text-align: left; padding: 5px 12px; color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.sx-settings-nav-item:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 /* G8d-T1 补(裁定①):竖 accent 条标恢复(G8c 先例回归)——活动/悬停可辨 */.sx-settings-nav-item.active { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 

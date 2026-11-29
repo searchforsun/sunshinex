@@ -158,28 +158,18 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
     return () => ro.disconnect();
   }, []);
   const [activePane, setActivePane] = useState(requestedPane?.id ?? SETTINGS_NAV[0]!.id); // 默认「通用」
-  /** 窄栏收图标态(2026-11-29 用户裁定「应用过窄只显图标,hover 右侧提示名称」):导航列内容
-   *  溢出(文字被裁)即整体收成纯图标列——触发以内容自证(scrollWidth>clientWidth,中英文字
-   *  宽差异自适应);收窄后记下所需宽 needRef,宽度回涨超过 need+8px 才展开(滞回带防
-   *  「收起→图标列不溢出→展开→又溢出」抖动回环) */
+  /** 窄栏收图标态(2026-11-29 用户裁定「应用过窄只显图标,hover 右侧提示名称」):导航列宽
+   *  <170px 即收成纯图标列,回涨 ≥186px 才展开(16px 滞回带防收展抖动回环)。首版用
+   *  「内容溢出自证」实测不触发——侧栏 min-width:min-content 恒兜底不裁字,永远不溢出,
+   *  故改显式宽度阈值(实测裁定,2026-11-29 桌面部署回看) */
   const navRef = useRef<HTMLElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const collapsedRef = useRef(false);
-  const needRef = useRef(0);
   useEffect(() => {
     const el = navRef.current;
     if (el === null) return;
-    const ro = new ResizeObserver(() => {
-      if (!collapsedRef.current) {
-        if (el.scrollWidth > el.clientWidth + 1) {
-          needRef.current = el.scrollWidth;
-          collapsedRef.current = true;
-          setCollapsed(true);
-        }
-      } else if (needRef.current > 0 && el.clientWidth >= needRef.current + 8) {
-        collapsedRef.current = false;
-        setCollapsed(false);
-      }
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[entries.length - 1]!.contentRect.width;
+      setCollapsed((cur) => (cur ? w >= 186 : w < 170));
     });
     ro.observe(el);
     return () => ro.disconnect();
