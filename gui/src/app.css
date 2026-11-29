@@ -5263,16 +5263,19 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-seg-item { border: none; background: transparent; color: var(--fg-secondary); font: inherit; font-size: calc(14px * var(--fz)); border-radius: 999px; padding: 6px 10px; cursor: pointer; }
 .sx-seg-item.active { background: var(--fg); color: var(--fg-on-solid); font-weight: 600; } /* 2026-11-29 修:--bg 令牌不存在→回退继承白字白底隐形;反色用 --fg-on-solid(与 Switch knob 同源) */
 /* 扫码卡:白底圆角居中(C 端观感——二维码恒白底黑码,不随主题翻色),120px 见方+静区 */
-.sx-qc { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 4px 0 2px; min-height: 268px; } /* 2026-11-29 用户裁定「弹窗高度固定,不要上下抖动」:扫码件各状态(载入/就绪/成功/重试)占同一固定块,下方行零位移;随码放大 216→268 */
+.sx-qc { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 4px 0 2px; min-height: 300px; } /* 2026-11-29 用户裁定「弹窗高度固定,不要上下抖动」+「下面的也要占位」:卡+提示+状态行+刷新钮全状态恒渲染占同一固定块,下方行零位移 */
 .sx-qc-card { width: 188px; height: 188px; border-radius: var(--radius-md); background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1px var(--border); } /* 188/164(2026-11-29 用户裁定「二维码有点小」) */
 .sx-qc-svg { width: 164px; height: 164px; display: block; }
 .sx-qc-loading { display: grid; place-items: center; width: 100%; height: 100%; } /* 2026-11-29 二修「loading 图标显示在卡片里面,不是外面」:白卡常驻,环渲在卡内,出码同卡原地替换 */
 .sx-qc-spinner { width: 24px; height: 24px; border-width: 3px; }
+/* 卡内白底 loading 配色:run-spinner 默认浅灰 fg 在白卡不可见(用户裁定「避免白底看不清」)——深弧浅轨 */
+.sx-qc-card .sx-qc-spinner { border-color: rgba(0, 0, 0, 0.14); border-top-color: #111; }
 .sx-qc-step { margin: 0; text-align: center; }
 .sx-qc-step.main { font-size: calc(14px * var(--fz)); color: var(--fg); font-weight: 600; }
 .sx-qc-platform { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-elevated); color: var(--fg); font-size: calc(14px * var(--fz)); }
-.sx-qc-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-size: calc(14px * var(--fz)); padding: 22px 0; }
-.sx-qc-retry { display: flex; align-items: center; gap: 10px; color: var(--fg-secondary); font-size: calc(13px * var(--fz)); padding: 18px 0 6px; }
+.sx-qc-status { margin: 0; text-align: center; font-size: calc(13px * var(--fz)); }
+.sx-qc-status.ok { color: var(--ok); }
+.sx-qc-status.err { color: var(--err); }
 .sx-qc-retry-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); background: transparent; color: var(--fg); font: inherit; font-size: calc(13px * var(--fz)); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
 .sx-qc-retry-btn:hover { background: var(--surface-elevated); }
 /* C 端折叠(高级设置):整宽圆角卡+单行头钮,chevron 随开合旋转;展开体与卡内缘留白 */
