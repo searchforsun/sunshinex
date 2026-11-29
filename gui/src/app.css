@@ -2726,7 +2726,10 @@ input.sx-setting-input { width: 100%; }
    侧栏右缘浮现,main.tsx 全局悬浮层);返回钮文字同步隐去只留 ← 图标。min-content 归图标宽 */
 .sx-settings-collapsed .sx-settings-nav-item { justify-content: center; padding: 0 8px; }
 .sx-settings-collapsed .sx-settings-nav-label { display: none; }
-.sx-settings-collapsed .sx-settings-group { display: none; }
+/* 收起态分组头=短分隔线(2026-11-29 用户裁图:参考业界图标栏,组间以 24px 居中细线分隔,
+   不再整段隐去——各组相对位置与展开态同构,导航节奏保留) */
+.sx-settings-collapsed .sx-settings-group { display: flex; justify-content: center; padding: 10px 0 4px; font-size: 0; }
+.sx-settings-collapsed .sx-settings-group::before { content: ''; width: 24px; height: 1px; background: var(--border); }
 .sx-settings-collapsed .sx-settings-head .sx-new-chat { justify-content: center; padding-left: 10px; padding-right: 10px; }
 .sx-settings-collapsed .sx-settings-head .sx-new-chat > span { display: none; }
 
