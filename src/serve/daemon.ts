@@ -808,7 +808,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 退出兜底收割(2026-11-01「应用停止也要停内置 mcp 服务」belt):teardown 首刀之外,任何优雅
     // 退出路径(未走 close 的 process.exit/未捕获异常等)也收割——exit 钩子只跑同步码,spawnSync
     // 合法;强杀(TerminateProcess)不触发属物理极限。幂等:二次收割杀已死 pid 无害
-    process.once('exit', () => this.reapBuiltinBrowsers());
+    process.once('exit', () => {
+      this.reapBuiltinBrowsers();
+      this.expose.shutdown(); // cloudflared 同刀收割（Task 4 批 B）：kill 同步，exit 钩子只跑同步码合法；teardown 已收过则幂等 no-op
+    });
     // 定时任务布防：监听已就绪后再补跑/布防，catch-up 建的会话走完整 HTTP/会话栈
     this.backfillScheduledSessionMarks();
     this.scheduleEngine.start();
@@ -874,6 +877,12 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     //     孤儿 Chrome 锁死数据目录(用户面「应用关了文件夹删不掉」);收割独立于其它收口步骤且为
     //     同步 spawnSync,置顶后即使后续被有界等待截断也已杀净)
     this.reapBuiltinBrowsers();
+    // -1a) expose 隧道收割（Task 4 批 B 评审阻断项）：cloudflared 子进程随 daemon 收口 kill——否则
+    //      每次 daemon 关闭泄漏一个孤儿隧道进程+edge 出站连接，restore() 使持久态 enabled 者每次
+    //      启动都复现。shutdown 只 kill 不落盘（档内 enabled 期望态原样，下次启动 restore() 按档
+    //      重拉；disable() 的 persist enabled:false 语义不适用收口面）。同步 kill 与浏览器收割
+    //      同理置顶：后段收口被有界等待截断也已杀净
+    this.expose.shutdown();
     // -1b) 终端回放全量落盘(同步、与收割同理置顶):后段收口被有界等待截断也不丢屏
     if (this.ptyPersistTimer !== undefined) clearInterval(this.ptyPersistTimer);
     this.ptyPersistTimer = undefined;

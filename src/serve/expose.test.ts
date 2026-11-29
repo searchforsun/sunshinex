@@ -52,22 +52,24 @@ describe('expose token', () => {
 
 type FakeProc = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; kill: () => boolean };
 
-/** 可编程 fake spawn：进程创建后在一个微任务里跑 script（向 stdout 写行 / emit exit）；kill 即微任务后 exit(null) */
+/** 可编程 fake spawn：进程创建后在一个微任务里跑 script（向 stdout 写行 / emit exit）；kill 即微任务后 exit(null)。
+ *  kills 记录被 kill 的进程下标（shutdown/disable 收割钉用） */
 function fakeSpawn(script?: (p: FakeProc, i: number) => void) {
   const procs: FakeProc[] = [];
   const calls: { cmd: string; args: string[] }[] = [];
+  const kills: number[] = [];
   const fn = (cmd: string, args: string[]): FakeProc => {
     calls.push({ cmd, args });
     const p = Object.assign(new EventEmitter(), {
       stdout: new EventEmitter(),
       stderr: new EventEmitter(),
-      kill: () => { queueMicrotask(() => p.emit('exit', null)); return true; },
+      kill: () => { kills.push(procs.indexOf(p)); queueMicrotask(() => p.emit('exit', null)); return true; },
     }) as FakeProc;
     procs.push(p);
     if (script) queueMicrotask(() => script(p, procs.indexOf(p)));
     return p;
   };
-  return { fn, procs, calls };
+  return { fn, procs, calls, kills };
 }
 
 const URL_LINE = '2026-01-01T00:00:00Z +----------------------------------------+\n |  Your quick Tunnel has been created! Visit it at:  |\n |  https://demo-test.trycloudflare.com               |\n +----------------------------------------------------+\n';
@@ -171,6 +173,36 @@ describe('ExposeManager', () => {
     m.restore();
     assert.equal(sp.procs.length, 0); // spawn 未被调
     assert.equal(m.snapshot().status, 'off');
+  });
+
+  it('shutdown：kill 进程但持久态 enabled 保持 true（区别于 disable 的 persist enabled:false）；幂等；不计崩溃不重启', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
+    await m.enable();
+    assert.equal(loadExposeState(dir)?.enabled, true);
+    m.shutdown();
+    assert.equal(sp.kills.length, 1, '当前进程被 kill');
+    assert.equal(m.snapshot().status, 'off', '内存态回 off');
+    assert.equal(loadExposeState(dir)?.enabled, true, '持久期望态不动（shutdown ≠ disable）');
+    assert.equal(loadExposeState(dir)?.url, 'https://demo-test.trycloudflare.com', '档内 url 原样（shutdown 只动内存面不落盘）');
+    m.shutdown(); // 幂等：进程引用已摘（无进程）重复调用安全
+    assert.equal(sp.kills.length, 1, '重复 shutdown 不再 kill');
+    await new Promise((r) => setTimeout(r, 20)); // 等 fake kill 的 exit 拍送达
+    assert.equal(sp.procs.length, 1, '主动 kill 以引用身份识别，不计崩溃不触发重启');
+  });
+
+  it('shutdown 后同 manager 再 enable 正常重拉（不被 stale running 早退短路）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
+    await m.enable();
+    m.shutdown();
+    const s = await m.enable();
+    assert.equal(s.status, 'running', 'shutdown 内存态回 off → enable 走完整路径重拉');
+    assert.equal(sp.procs.length, 2, '第二根进程 spawn（kill 旧 + 拉新）');
+    m.disable(); // disable 语义不动：落盘 enabled:false
+    assert.equal(loadExposeState(dir)?.enabled, false);
   });
 
   it('verifySha256：fixture 对正确 hash 通过、错误 hash 拒绝', () => {

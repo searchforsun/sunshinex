@@ -213,6 +213,19 @@ export class ExposeManager {
     this.flushWaiters(); // 等待中的 enable 以 off 快照返回，不悬挂
   }
 
+  /** daemon 收口/进程退出兜底收割：kill 当前隧道进程但**不改持久期望态**——enabled 翻转与
+   *  persistState 都不做（区别于 disable() 的落盘 enabled:false；disable 语义不动）。档内
+   *  enabled 原样，下次启动 restore() 按档重拉。幂等：killProc 对无进程/重复调用 no-op。
+   *  内存面同 disable 摘 url/error 回 off（不落盘）：同 manager 再 enable() 不被 stale
+   *  running 早退短路；等待中的 enable 以 off 快照返回不悬挂 */
+  shutdown(): void {
+    this.url = undefined;
+    this.error = undefined;
+    this.killProc();
+    this.transition('off');
+    this.flushWaiters();
+  }
+
   snapshot(): ExposeSnapshot {
     const s: ExposeSnapshot = { status: this.status };
     if (this.url !== undefined) s.url = this.url;

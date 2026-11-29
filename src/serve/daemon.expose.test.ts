@@ -61,22 +61,24 @@ async function withDaemon(fn: (ctx: Ctx) => Promise<void>, opts: { token?: strin
 
 type FakeProc = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; kill: () => boolean };
 
-/** 可编程 fake spawn：进程创建后在一个微任务里跑 script（向 stdout 写行）；kill 即微任务后 exit(null) */
-function fakeSpawn(script?: (p: FakeProc) => void): { fn: SpawnFn; procs: FakeProc[]; calls: { cmd: string; args: string[] }[] } {
+/** 可编程 fake spawn：进程创建后在一个微任务里跑 script（向 stdout 写行）；kill 即微任务后 exit(null)。
+ *  kills 记录被 kill 的进程下标（teardown 收割钉用） */
+function fakeSpawn(script?: (p: FakeProc) => void): { fn: SpawnFn; procs: FakeProc[]; calls: { cmd: string; args: string[] }[]; kills: number[] } {
   const procs: FakeProc[] = [];
   const calls: { cmd: string; args: string[] }[] = [];
+  const kills: number[] = [];
   const fn = (cmd: string, args: string[]): FakeProc => {
     calls.push({ cmd, args });
     const p = Object.assign(new EventEmitter(), {
       stdout: new EventEmitter(),
       stderr: new EventEmitter(),
-      kill: () => { queueMicrotask(() => p.emit('exit', null)); return true; },
+      kill: () => { kills.push(procs.indexOf(p)); queueMicrotask(() => p.emit('exit', null)); return true; },
     }) as FakeProc;
     procs.push(p);
     if (script) queueMicrotask(() => script(p));
     return p;
   };
-  return { fn: fn as unknown as SpawnFn, procs, calls };
+  return { fn: fn as unknown as SpawnFn, procs, calls, kills };
 }
 
 /** cloudflared quick tunnel stdout URL 横幅（同 expose.test.ts 字面） */
@@ -265,4 +267,17 @@ test('⑥ daemon 启动 restore：持久态 enabled:true 自动拉起隧道（sp
   await mk(false, async ({ procs }) => {
     assert.equal(procs.length, 0, '持久态 enabled:false → restore 不拉起');
   });
+});
+
+test('⑦ daemon teardown 收割 expose 隧道（Task 4 批 B 评审阻断项）：fake cloudflared 进程收到 kill；持久态 enabled 保持 true（shutdown ≠ disable 语义）', async () => {
+  const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
+  await withDaemon(async ({ daemon, http, dataDir }) => {
+    assert.equal((await fetch(`${http}/expose/enable`, { method: 'POST' })).status, 200);
+    assert.equal(sp.procs.length, 1);
+    await daemon.close(); // teardown 路径（幂等：finally 的 s.close() 落同一 closePromise）
+    assert.equal(sp.kills.length, 1, 'teardown 调 shutdown：fake 进程收到 kill（不再泄漏孤儿隧道进程）');
+    assert.equal(loadExposeState(dataDir)?.enabled, true, '持久期望态 enabled:true 原样——下次启动 restore() 按档重拉');
+    assert.ok(loadExposeState(dataDir)?.url !== undefined, '档内 url 原样（shutdown 不落盘）');
+    assert.equal(sp.procs.length, 1, '收口 kill 以引用身份识别，不计崩溃不触发重启');
+  }, { exposeSpawn: sp.fn });
 });
