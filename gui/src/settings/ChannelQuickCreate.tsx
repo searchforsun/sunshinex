@@ -31,13 +31,16 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
   const [beginError, setBeginError] = useState('');
   /** 上抛一次门:success 状态下重渲染不重复回调 */
   const deliveredRef = useRef(false);
+  /** 已有二维码旗:刷新时不回落 loading(2026-11-29 用户裁定「刷新时会闪动,应该原地刷新」)——
+   *  旧码原地保留,新 begin 返回即原地换 d,零卸载零闪动 */
+  const hasQrRef = useRef(false);
   useEffect(() => {
     if (typeof conn.quickCreateBegin !== 'function' || typeof conn.quickCreatePoll !== 'function') {
       setStatus('unsupported');
       return;
     }
     let alive = true;
-    setStatus('loading');
+    if (!hasQrRef.current) setStatus('loading'); // 首开才显载入;刷新保留旧码原地替换
     setBeginError('');
     deliveredRef.current = false;
     (async (): Promise<void> => {
@@ -45,6 +48,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
         const b = await conn.quickCreateBegin!();
         if (!alive) return;
         setVerifyUrl(b.verifyUrl);
+        hasQrRef.current = true;
         setStatus('ready');
         // 轮询循环:先 poll 后 sleep(用户可能在 begin 前已扫完——首发即中;下限 1s 防抖);
         // expires 窗口内五态按协议归一收口
