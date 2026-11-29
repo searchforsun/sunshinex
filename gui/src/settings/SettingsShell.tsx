@@ -159,18 +159,16 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
     return () => ro.disconnect();
   }, []);
   const [activePane, setActivePane] = useState(requestedPane?.id ?? SETTINGS_NAV[0]!.id); // 默认「通用」
-  /** 窄栏收图标态(2026-11-29 用户裁定「应用过窄只显图标,hover 右侧提示名称」):按**应用窗口
-   *  宽**判断——innerWidth <720px 收成纯图标列,≥768px 展开(48px 滞回防抖)。二修按侧栏自身
-   *  宽判被实测否决(用户裁图:侧栏拖宽到 ~360px 仍收成图标——threshold 是布局 px 被界面缩放
-   *  扭曲,且侧栏宽≠应用窄);窗口宽是用户直觉的「应用过窄」本体,resize 监听即可(浮动抽屉
-   *  width 钉 --menu-w,侧栏 RO 在纯窗 resize 时根本不触发) */
+  /** 窄栏收图标态(2026-11-29 用户裁定「应用过窄只显图标,hover 右侧提示名称」):按**应用窗
+   *  口物理宽**判断(innerWidth×zoomScale 布局换算),阈值锚定「右侧表单舒适下限」——展开态
+   *  菜单 220 + 右侧 520 = 740px 以下即收起(右侧**先于被挤压**收菜单,用户六修裁定「右侧压
+   *  到最小才翻图标=闪动」:挤压-回弹两段重排即闪动本体);展开=窗 ≥ 48+520+40=608px。
+   *  滞回带 132px,拖拽穿越绝不抖动;zoomScale 变更自派发 resize,判据自动重跑 */
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const judge = (): void => {
-      // 物理窗宽=布局 innerWidth × 根缩放(zoom 改布局域,物理宽才是用户直觉的「应用宽」;
-      // zoomScale 变更自派发 resize,判据自动重跑)
       const w = window.innerWidth * zoomScale();
-      setCollapsed((cur) => (cur ? w >= 768 : w < 720));
+      setCollapsed((cur) => (cur ? w >= 608 : w < 740));
     };
     judge();
     window.addEventListener('resize', judge);
