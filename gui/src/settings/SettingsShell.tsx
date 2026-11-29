@@ -338,7 +338,7 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
         <ul className="sx-settings-nav">
           {SETTINGS_GROUPS.filter((g) => g.advanced !== true || dev).map((g) => (
             <li key={g.group === '' ? 'plain' : g.group.en}>
-              {g.group !== '' && <div className="sx-settings-group">{t(g.group.en, g.group.zh)}</div>}
+              {g.group !== '' && <div className="sx-settings-group"><span className="sx-settings-group-label">{t(g.group.en, g.group.zh)}</span></div>}
               <ul className="sx-settings-group-items">
                 {g.items.map((p) => {
                   const NavIcon = NAV_ICONS[p.id];

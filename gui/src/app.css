@@ -226,7 +226,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
    min-width:--menu-min-w 钉值)——下限=导航最长项「知识库与搜索」min-content(item nowrap
    的 min-content=完整文本宽,收窄途中逐项保持单行);窄窗先压左栏到导航可读下限,右侧表单
    (240px 控件列)不再被挤压逐字断行。会话态菜单列(拖宽 --menu-w 钉值+抽屉机制)不受影响 */
-.sx-menu.sx-settings-menu { flex: 0 1 auto; min-width: min-content; } /* 2026-11-29 三修:收图标态改按应用窗宽判(壳层 innerWidth<720),侧栏下限回归 min-content 保拖窄不裁字 */
+.sx-menu.sx-settings-menu { flex: none; width: 220px; min-width: 220px; max-width: none; } /* 2026-11-29 用户裁定五修:设置菜单宽度与会话侧栏解耦(旧复用 .sx-menu 吃壳级 --menu-w,拖会话栏设设置栏跟着变)——自持两档宽:展开恒 220px,收起 48px(见 collapsed 覆写);max-width 护栏一并摘除(覆盖层无三栏挤压语义) */
 /* 2026-10-24 用户实测:width:220 钉死致菜单缩窄时导航不跟——随菜单列宽收窄,下限=最长项宽 */ /* 2026-10-24 用户裁定:随页宽收窄,最窄=最长项「知识库与搜索」宽度 */.sx-settings-nav-item { display: block; width: 100%; text-align: left; padding: 5px 12px; color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.sx-settings-nav-item:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 /* G8d-T1 补(裁定①):竖 accent 条标恢复(G8c 先例回归)——活动/悬停可辨 */.sx-settings-nav-item.active { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 
@@ -2720,24 +2720,29 @@ input.sx-setting-input { width: 100%; }
 .sx-settings-nav { padding: 10px 0; }
 .sx-settings-group { padding: 12px 14px 4px; font-size: calc(14px * var(--fz)); letter-spacing: 0.5px; text-transform: uppercase; color: var(--fg-tertiary); }
 .sx-settings-nav-item { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: calc(14px * var(--fz)); }
-/* 平滑过渡面(2026-11-29 用户裁定「变换闪动、不顺滑」二修):列宽与标签宽全程动画,
-   不再用 display:none 硬切——标签 max-width+opacity 渐隐(文字随列收拢逐渐让位),
-   图标列终点宽 48px。collapsed 终值覆写 width/min-width(选择器同级靠后者胜,float 抽屉
-   width 规则在文件更早处)。缩放改窗判据见壳层(innerWidth×zoomScale) */
+/* 平滑过渡面(2026-11-29 用户裁定「变换闪动」终修):闪动根因=justify-content/gap/padding/
+   margin 多处硬翻转致图标瞬移。终态方案=图标全程钉在左 padding 位不动(收起 48px 栏内
+   近居中),动画只走列宽+标签渐隐+胶囊边距/内距/gap 渐变(dur-basic/enter 曲线,与全局
+   动效 token 同源);collapsed 终值覆写 width/min-width。列宽动画由 overlay flex 每帧驱动
+   主区跟随,主区自身无需 transition */
 .sx-menu.sx-settings-menu { transition: width var(--dur-basic) var(--ease-enter); }
-.sx-menu.sx-settings-menu.sx-settings-collapsed { width: 48px; min-width: 48px; }
+.sx-settings-nav-item { transition: background var(--dur-basic) var(--ease-enter), color var(--dur-basic) var(--ease-enter), margin var(--dur-basic) var(--ease-enter), padding var(--dur-basic) var(--ease-enter), gap var(--dur-basic) var(--ease-enter); }
 .sx-settings-nav-label { white-space: nowrap; max-width: 220px; opacity: 1; transition: max-width var(--dur-basic) var(--ease-enter), opacity var(--dur-basic) var(--ease-enter); }
 .sx-settings-head .sx-new-chat > span { white-space: nowrap; max-width: 120px; opacity: 1; transition: max-width var(--dur-basic) var(--ease-enter), opacity var(--dur-basic) var(--ease-enter); }
-/* 窄栏收图标态:文字渐隐不硬切,项居中成纯图标列(名称走 data-tip + data-tip-pos=right 在
-   侧栏右缘浮现,main.tsx 全局悬浮层);返回钮文字同步渐隐只留 ← 图标 */
-.sx-settings-collapsed .sx-settings-nav-item { justify-content: center; gap: 0; padding: 0 8px; }
+/* 窄栏收图标态:图标列 48px,导航项收成 36px 居中胶囊(margin 6+padding 10 → 图标 x≈24
+   恰居中),名称走 data-tip + data-tip-pos=right 在侧栏右缘浮现(main.tsx 全局悬浮层);
+   返回钮只渐隐文字不动位 */
+.sx-menu.sx-settings-menu.sx-settings-collapsed { width: 48px; min-width: 48px; }
+.sx-settings-collapsed .sx-settings-nav-item { margin: 0 6px; gap: 0; padding: 0 10px; }
 .sx-settings-collapsed .sx-settings-nav-label { max-width: 0; opacity: 0; overflow: hidden; }
-/* 收起态分组头=短分隔线(2026-11-29 用户裁图:参考业界图标栏,组间以 24px 居中细线分隔,
-   不再整段隐去——各组相对位置与展开态同构,导航节奏保留) */
-.sx-settings-collapsed .sx-settings-group { display: flex; justify-content: center; padding: 10px 0 4px; font-size: 0; }
-.sx-settings-collapsed .sx-settings-group::before { content: ''; width: 24px; height: 1px; background: var(--border); }
-.sx-settings-collapsed .sx-settings-head .sx-new-chat { justify-content: center; padding-left: 10px; padding-right: 10px; }
 .sx-settings-collapsed .sx-settings-head .sx-new-chat > span { max-width: 0; opacity: 0; overflow: hidden; }
+/* 收起态分组头=短分隔线(2026-11-29 用户裁图:参考业界图标栏,组间 24px 居中细线,
+   各组相对位置与展开态同构);文字经 span 渐隐,细线 width/opacity 渐显不硬切 */
+.sx-settings-group-label { white-space: nowrap; transition: opacity var(--dur-basic) var(--ease-enter); }
+.sx-settings-collapsed .sx-settings-group { display: flex; align-items: center; padding: 10px 0 4px; }
+.sx-settings-collapsed .sx-settings-group-label { font-size: 0; opacity: 0; }
+.sx-settings-group::before { content: ''; display: block; flex: none; width: 0; height: 1px; margin: 0 0 0 14px; opacity: 0; background: var(--border); transition: width var(--dur-basic) var(--ease-enter), margin var(--dur-basic) var(--ease-enter), opacity var(--dur-basic) var(--ease-enter); }
+.sx-settings-collapsed .sx-settings-group::before { width: 24px; margin-left: 12px; opacity: 1; }
 
 /* G14.190 对齐终版(后置覆盖分层规则):会话行文字 x=38=sunshinex 的 s(行外另有 sx-collapse 10px 缩进已补偿);最近会话时间右缘收进锚点列 */
 .sx-session-row { position: relative; padding-left: 24px; padding-right: 16px; } /* G14.193b 时间右缘=行缘-16 */
