@@ -81,6 +81,7 @@ import {
   LOOPBACK_HOST,
   type DaemonFrame,
 } from './daemon-wire';
+import { EXPOSE_COOKIE, isTunnelRequest, loadExposeState, verifyExposeToken } from './expose';
 
 export { LOOPBACK_HOST } from './daemon-wire';
 // 壳装配序依赖(2026-10-23):桌面壳在 buildModel 前须跑 settings 链(全局 env 块=API key、
@@ -138,6 +139,14 @@ export interface WorkspaceRow {
 
 /** JSON body 上限（1MB）：防无界 body 撑爆 daemon 内存；超限即断连收口 */
 const MAX_BODY_BYTES = 1024 * 1024;
+
+/** expose 档目录（Task 3 隧道强制鉴权）：daemon 级数据目录单点——与 schedulesFile()/channelsBindingsFile()
+ *  同源（SUNSHINEX_DATA_DIR 直指 / ~/.sunshinex），expose-state.json 落位处（loadExposeState/saveExposeState
+ *  同参消费；Task 4 ExposeManager 构造同此目录） */
+function exposeStateDir(): string {
+  const override = process.env.SUNSHINEX_DATA_DIR;
+  return override !== undefined && override !== '' ? path.resolve(override) : userConfigDir();
+}
 
 
 /** 路由表条目：path 支持 `:name` 段参数（会话维端点 /session/:id/*）；auth 恒验除 healthz */
@@ -246,8 +255,14 @@ export class GuiDaemon {
   private readonly channelsBindings: ChannelsBindingsStore;
   /** 归档保留期清扫器（2026-11-21）：start 布防/teardown 摘除；undefined=未布防（直构 daemon 未 start 的测试面可缺） */
   private retentionSweeper: RetentionSweeper | undefined;
+  /** expose token 内存持有（Task 3 隧道强制鉴权）：ctor 从 expose-state.json 读入一次——鉴权热路径
+   *  零文件 IO；undefined=未启用过（本机免鉴权语义不变，但隧道流量仍 401——判别钉）。写入面同步
+   *  （ExposeManager 挂接 enable/refresh 回写本字段）为 Task 4 面，本任务以 reloadExposeState 热载 */
+  private exposeToken: string | undefined;
 
   constructor(opts: GuiDaemonOpts) {
+    // expose token 读档（Task 3）：档缺失/损坏=undefined 不击穿启动（坏档语义等同未启用）；鉴权面见 authorizeHttp
+    this.exposeToken = this.readExposeToken();
     this.staticRoot = opts.staticRoot ?? path.resolve('dist-gui');
     this.model = opts.model;
     this.providerRoot = opts.providerRoot ?? process.cwd();
@@ -1343,6 +1358,24 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/steer', auth: true, run: (req, res) => this.handleSteer(req, res, undefined) },
     { method: 'POST', path: '/interrupt', auth: true, run: async (_req, res) => this.handleInterrupt(res, undefined) },
     { method: 'GET', path: '/snapshot', auth: true, run: async (req, res) => this.handleSnapshot(req, res, undefined) },
+    // 远程暴露鉴权面（Task 3）：/auth/exchange 免鉴权换 cookie——body {tk} 经 timing-safe 验证后下发
+    // HttpOnly+Secure+SameSite=None host-only 长效 cookie（跨站上下文 cookie 必须 None+Secure 组合；
+    // host-only 不带 Domain=）。隧道面浏览器无 Bearer 头载体，cookie 是唯一访问凭证
+    { method: 'POST', path: '/auth/exchange', auth: false, run: async (req, res) => {
+        const parsed = await this.readJson(req);
+        if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
+        const tk = (parsed.body as { tk?: unknown }).tk;
+        if (this.exposeToken === undefined || typeof tk !== 'string' || !verifyExposeToken(tk, this.exposeToken)) {
+          this.send(res, 401, { error: 'unauthorized' });
+          return;
+        }
+        res.setHeader('Set-Cookie',
+          `${EXPOSE_COOKIE}=${encodeURIComponent(this.exposeToken)}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000`);
+        this.send(res, 200, { ok: true });
+      } },
+    // GET /expose/status（Task 3 空壳——auth:true 端点作隧道强制鉴权面的测试目标；ExposeManager
+    // 接线/真实快照与其余 expose 路由+WS 为 Task 4 面，本任务恒回 off 快照）
+    { method: 'GET', path: '/expose/status', auth: true, run: async (_req, res) => this.send(res, 200, { snapshot: { status: 'off' } }) },
   ];
 
   /** 路由匹配（段参数 :name）：段数与字面段全等才命中；参数段解码（失败按字面处理，不命中） */
@@ -1374,9 +1407,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     const url = urlOf(req);
     const matched = this.matchRoute(req.method ?? 'GET', url.pathname);
     if (matched) {
-      // 鉴权（§4.3/G10 收敛）：token 在场才验 Bearer（undefined=免鉴权档，恒绑回环兜底）；401 先于
-      // 会话解析（不泄露会话语义）——恒时比较不做（token 非密钥材料，回环面时序侧信道无实义）
-      if (token !== undefined && matched.route.auth && req.headers.authorization !== `Bearer ${token}`) {
+      // 鉴权（§4.3/G10 收敛 + Task 3 隧道强制鉴权）：语义单点收编 authorizeHttp——本机直连 token 在场
+      // 才验 Bearer（undefined=免鉴权档，恒绑回环兜底）；隧道流量（cf-ray 在场）对 auth:true 端点强制
+      // expose cookie。401 先于会话解析（不泄露会话语义）
+      if (matched.route.auth && !this.authorizeHttp(req, token)) {
         this.send(res, 401, { error: 'unauthorized' });
         return;
       }
@@ -1398,6 +1432,41 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     }
     // 静态缺失提示（G1 裁定：恒定 hint；GET/POST 未知路径统一带 hint）
     this.send(res, 404, { error: 'not found', hint: GUI_ASSETS_HINT });
+  }
+
+  /** expose token 读档单点（ctor + reloadExposeState 共用）：档缺失/JSON 损坏/token 缺键=undefined
+   *  （不击穿 daemon 启动——暴露档属可选旁车，坏档语义等同未启用） */
+  private readExposeToken(): string | undefined {
+    try {
+      const t = loadExposeState(exposeStateDir())?.token;
+      return typeof t === 'string' && t !== '' ? t : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** expose 状态热载（Task 3 测试面；Task 4 restore/refreshToken 同步入口）：重读 expose-state.json
+   *  刷新内存持有——鉴权热路径保持零文件 IO */
+  reloadExposeState(): void {
+    this.exposeToken = this.readExposeToken();
+  }
+
+  /** HTTP 鉴权单点（Task 3 隧道强制鉴权）：隧道流量（cf-ray 在场——cloudflared 转发恒带）对 auth:true
+   *  端点强制 sx_expose cookie（sha256+timingSafeEqual 恒时验证；Bearer 头对隧道不生效，daemon 无
+   *  expose token 亦不放行——「免鉴权缺省档对隧道不生效」判别钉）；本机直连维持既有语义一字不改
+   *  （token undefined=免鉴权档放行 / 显式 token 验 Bearer——恒时比较不做：token 非密钥材料，回环面
+   *  时序侧信道无实义，原 dispatch 注释语义原样收编） */
+  private authorizeHttp(req: http.IncomingMessage, token: string | undefined): boolean {
+    if (isTunnelRequest(req.headers)) {
+      const m = (req.headers.cookie ?? '').match(new RegExp(`(?:^|;\\s*)${EXPOSE_COOKIE}=([^;]+)`));
+      if (m === null || this.exposeToken === undefined) return false;
+      try {
+        return verifyExposeToken(decodeURIComponent(m[1]!), this.exposeToken);
+      } catch {
+        return false; // 畸形百分号编码=无效凭证（不当 500）
+      }
+    }
+    return token === undefined || req.headers.authorization === `Bearer ${token}`;
   }
 
   /** 静态文件面（G3）：pathname → 解码（%2E%2E 类编码穿越在 URL 解析后才现形）→ join+normalize →
