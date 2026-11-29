@@ -103,10 +103,13 @@ token 权威副本仅存 serve 数据目录。
 - expose 开/关/URL 变化经现有 WS 事件帧机制广播（新增一种事件类型），
   弹窗开着时实时更新。
 - 隧道独立于弹窗存活；关闭弹窗不关隧道。
-- disable：kill cloudflared，token/cookie 保留——下次开启 URL 变但
-  cookie 内含 token 值，校验仍通过，**手机零重扫**。
-- daemon 重启：URL 变化经 WS 广播，gui 隧道模式下自动跳转新地址；
-  已连会话断线重连后落在新地址。
+- disable：kill cloudflared，token 保留。cookie 为 host-only（绑定当前
+  trycloudflare 随机子域——公共后缀域无法设置跨子域 cookie），所以同一
+  URL 内 30 天免扫码（刷新/断线重连零操作）；URL 变更后 cookie 失效，
+  需重新扫码。
+- daemon 重启：URL 变化经 WS 广播；gui **不自动跳转**（cookie 不跨
+  trycloudflare 子域，跳过去必是未鉴权页），弹窗改显"链接已变更，请
+  重新扫码"提示 + 新二维码。
 
 ## 3. 安全
 
@@ -127,7 +130,7 @@ token 权威副本仅存 serve 数据目录。
 | 隧道进程崩溃 | 指数退避自动重启；URL 变化则广播更新，token 不变 |
 | 5 分钟内崩溃 ≥5 次 | 停止重试，置 failed，弹窗展示错误日志尾部 |
 | daemon 重启 | 读持久化 enabled 标志自动重新拉起隧道 |
-| URL 过期（临时域名随进程消亡） | 同重启路径：广播新 URL，gui 自动跳转；token/cookie 不变 |
+| URL 过期（临时域名随进程消亡） | 同重启路径：广播新 URL，弹窗提示"链接已变更，请重新扫码"；cookie 为 host-only 不跨子域，旧手机端连接断开后需重扫 |
 | 端口未就绪 | daemon 生命周期内 enable 时 server 必已监听，不设专门处理 |
 
 ## 5. 不做的事（YAGNI）
