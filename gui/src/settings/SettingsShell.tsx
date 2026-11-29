@@ -158,21 +158,20 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
     return () => ro.disconnect();
   }, []);
   const [activePane, setActivePane] = useState(requestedPane?.id ?? SETTINGS_NAV[0]!.id); // 默认「通用」
-  /** 窄栏收图标态(2026-11-29 用户裁定「应用过窄只显图标,hover 右侧提示名称」):导航列宽
-   *  <170px 即收成纯图标列,回涨 ≥186px 才展开(16px 滞回带防收展抖动回环)。首版用
-   *  「内容溢出自证」实测不触发——侧栏 min-width:min-content 恒兜底不裁字,永远不溢出,
-   *  故改显式宽度阈值(实测裁定,2026-11-29 桌面部署回看) */
-  const navRef = useRef<HTMLElement | null>(null);
+  /** 窄栏收图标态(2026-11-29 用户裁定「应用过窄只显图标,hover 右侧提示名称」):按**应用窗口
+   *  宽**判断——innerWidth <720px 收成纯图标列,≥768px 展开(48px 滞回防抖)。二修按侧栏自身
+   *  宽判被实测否决(用户裁图:侧栏拖宽到 ~360px 仍收成图标——threshold 是布局 px 被界面缩放
+   *  扭曲,且侧栏宽≠应用窄);窗口宽是用户直觉的「应用过窄」本体,resize 监听即可(浮动抽屉
+   *  width 钉 --menu-w,侧栏 RO 在纯窗 resize 时根本不触发) */
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
-    const el = navRef.current;
-    if (el === null) return;
-    const ro = new ResizeObserver((entries) => {
-      const w = entries[entries.length - 1]!.contentRect.width;
-      setCollapsed((cur) => (cur ? w >= 186 : w < 170));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
+    const judge = (): void => {
+      const w = window.innerWidth;
+      setCollapsed((cur) => (cur ? w >= 768 : w < 720));
+    };
+    judge();
+    window.addEventListener('resize', judge);
+    return () => window.removeEventListener('resize', judge);
   }, []);
   const isCollapsed = collapsed;
   useEffect(() => {
@@ -320,7 +319,7 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
       {/* sx-settings-menu(2026-10-25 用户裁定):设置态菜单列随窗收窄可缩(flex 0 1 auto),
           下限=导航最长项「知识库与搜索」min-content——窄窗先压左栏到导航可读下限,右侧表单
           (240px 控件列)不再被挤压逐字断行;会话态菜单列保持 flex:none 拖宽钉值不受此影响 */}
-      <nav ref={navRef} className={`sx-menu sx-settings-menu${isCollapsed ? ' sx-settings-collapsed' : ''}`} aria-label={t('settings', '设置')}>
+      <nav className={`sx-menu sx-settings-menu${collapsed ? ' sx-settings-collapsed' : ''}`} aria-label={t('settings', '设置')}>
         <header className="sx-menu-head sx-settings-head" data-drag-band>
           {/* 2026-10-29 用户裁定:返回钮套用侧栏目录视图返回钮同款样式槽(sx-new-chat=图标+文字胶囊) */}
           {/* 悬浮提示带键位:Esc 与本钮同路径回会话态(§快捷键说明页);窄栏收图标态文字隐去,
