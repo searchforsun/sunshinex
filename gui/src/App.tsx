@@ -41,6 +41,9 @@ import { prefetchEditorIcons } from './ui-util';
 import { cacheClearResultText, clearCacheAll } from './cache-clear';
 import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
+import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
+import type { ExposeViewState } from './components/mobile-expose/MobileExposeDialog';
+import type { ExposeSnapshotMsg } from './connection-types';
 
 /**
  * G8a 三栏壳(G3.5 路由壳重组,spec §1):左栏 ProjectMenu(Home 全页退役,职能内化——工作区
@@ -86,6 +89,22 @@ declare global {
 
 /** 判重/单例探针(tab-state 真实现,TAB_REGISTRY 装配;模块级单例——零态闭包可安全共享) */
 const PROBE = registryProbe();
+
+/** expose REST 面 base(远程暴露 Task 6;与连接装配同源:VITE_SERVE_URL 缺省 location.origin——
+ *  dev 直连/打包同源两档一致,尾部斜杠归一防 `//expose` 双斜) */
+function exposeBase(): string {
+  return (import.meta.env.VITE_SERVE_URL ?? location.origin).replace(/\/+$/, '');
+}
+
+/** 隧道进入标记(?tk= exchange 成功落 sessionStorage 键 sx-expose;「链接已变更」提示只对本浏览器
+ *  带标记的档有意义——桌面本机档无标记不提示) */
+function exposeMarkerPresent(): boolean {
+  try {
+    return sessionStorage.getItem('sx-expose') === '1';
+  } catch {
+    return false; // 隐私档等存不进:标记缺席仅弱化变更提示
+  }
+}
 
 /** 2026-10-27 欢迎页全局草稿座:无会话(欢迎页)时侧栏标签落此键——临时会话思想(2026-10-29 定版):发出去(欢迎页建席)整座继承到新会话并重获空座;开既有会话零交集 */
 
@@ -275,11 +294,169 @@ function AppShell(): JSX.Element {
   const onJournalMinted = useCallback((sessionId: string, journalId: string): void => {
     if (sessionId === openSessionId && journalId !== '' && openJournalId === sessionId) setOpenJournalId(journalId);
   }, [openSessionId, openJournalId]);
+  /** —— 远程暴露宿主(批 B Task 6)——
+   *  状态面:exposeState 五态初值经 GET /expose/status,kind:'expose' 帧到达覆盖(daemon ExposeManager
+   *  状态迁移广播);token 只从 status 应答带出(WS 帧/enable/refresh 应答均不带——serve 字段面实测,
+   *  refresh/enable 后补 GET)。enable 是长动作(可能下载二进制,秒级到分钟级):点击乐观置 starting,
+   *  期间帧(downloading/starting/running/failed)覆盖;防重入。urlChanged 置位/复位归宿主(评审交接 2):
+   *  running 帧且 url ≠ 已展示基线且 sessionStorage 有 sx-expose 标记 → 置真;一致帧(手动 enable
+   *  重开成功的帧回执)→ 复位。 */
+  const [exposeState, setExposeState] = useState<ExposeViewState>({ status: 'off' });
+  const [exposeToken, setExposeToken] = useState<string | undefined>(undefined);
+  const [exposeOpen, setExposeOpen] = useState(false);
+  const [exposeUrlChanged, setExposeUrlChanged] = useState(false);
+  /** 已展示 url 基线(''=未展示过——首帧/首拉只立基线不提示变更) */
+  const exposeShownUrlRef = useRef('');
+  /** token 镜像 ref:帧回调闭包装配期固定,经此读最新(免 dep 抖动) */
+  const exposeTokenRef = useRef<string | undefined>(undefined);
+  /** enable 防重入旗(长动作在途再点忽略——乐观态与帧自反馈进度) */
+  const exposeEnablingRef = useRef(false);
+  /** status 拉取单飞旗(帧后补 token 与打开前刷新共用,防请求风暴) */
+  const exposeStatusInFlightRef = useRef(false);
+  const applyExposeToken = useCallback((tk: string | undefined): void => {
+    exposeTokenRef.current = tk;
+    setExposeToken(tk);
+  }, []);
+  /** 快照落态单点(帧/REST 应答共用):形不合法忽略(残包/降级面);非 running 即清 token(档面规则:
+   *  status 端点仅 running 且在档时带 token) */
+  const applyExposeSnapshot = useCallback((snapshot: ExposeSnapshotMsg | undefined): void => {
+    if (snapshot === undefined || typeof snapshot.status !== 'string') return;
+    setExposeState(snapshot);
+    if (snapshot.status !== 'running') applyExposeToken(undefined);
+  }, [applyExposeToken]);
+  /** GET /expose/status 拉取(挂载初值/打开弹窗前刷新/帧后补 token 三路共用,单飞):running 且带
+   *  不同 url 且有隧道标记 → urlChanged 置真(基线空=首拉只立基线);等值不在此复位(复位语义归帧) */
+  const fetchExposeStatus = useCallback(async (): Promise<void> => {
+    if (exposeStatusInFlightRef.current) return;
+    exposeStatusInFlightRef.current = true;
+    try {
+      const res = await fetch(`${exposeBase()}/expose/status`);
+      if (!res.ok) return;
+      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg; token?: string };
+      const snap = body?.snapshot;
+      if (snap === undefined || typeof snap.status !== 'string') return;
+      setExposeState(snap);
+      applyExposeToken(snap.status === 'running' && typeof body.token === 'string' && body.token !== '' ? body.token : undefined);
+      if (snap.status === 'running' && typeof snap.url === 'string' && snap.url !== '') {
+        if (exposeShownUrlRef.current === '') {
+          exposeShownUrlRef.current = snap.url;
+        } else if (exposeShownUrlRef.current !== snap.url && exposeMarkerPresent()) {
+          setExposeUrlChanged(true);
+          exposeShownUrlRef.current = snap.url;
+        }
+      }
+    } catch {
+      // 本地无 serve/离线:静默——帧广播与下次打开自愈
+    } finally {
+      exposeStatusInFlightRef.current = false;
+    }
+  }, [applyExposeToken]);
+  /** kind:'expose' 帧宿主(wiring onExpose 直转,回调身份恒定):帧面状态机 + urlChanged 置位/复位
+   *  + token 缺席补取 */
+  const onExposeFrame = useCallback((snapshot: ExposeSnapshotMsg): void => {
+    if (snapshot === null || typeof snapshot.status !== 'string') return;
+    setExposeState(snapshot);
+    if (snapshot.status === 'running' && typeof snapshot.url === 'string' && snapshot.url !== '') {
+      if (exposeShownUrlRef.current !== snapshot.url) {
+        // 换发帧:此前展示过不同 url 且本浏览器带隧道标记 → 弹窗提示重扫码
+        if (exposeShownUrlRef.current !== '' && exposeMarkerPresent()) setExposeUrlChanged(true);
+        exposeShownUrlRef.current = snapshot.url;
+      } else {
+        // 与弹窗内展示一致:手动 onEnable 重开成功的帧回执 → 复位提示(评审交接 2)
+        setExposeUrlChanged(false);
+      }
+      // WS 帧不带 token:缺席即经 status 补取(单飞防抖)
+      if (exposeTokenRef.current === undefined) void fetchExposeStatus();
+    } else if (snapshot.status !== 'running') {
+      applyExposeToken(undefined);
+    }
+  }, [applyExposeToken, fetchExposeStatus]);
+  /** ?tk= 进入序列(挂载一次,不阻塞主渲染):POST /auth/exchange 换 cookie——200 落 sessionStorage
+   *  隧道标记 + replaceState 清参(地址栏不再带票,刷新/分享不泄);401/网络败不清参不阻塞(本地模式
+   *  照常进入,失败可见于留存的 ?tk=) */
+  useEffect(() => {
+    const tk = new URLSearchParams(location.search).get('tk');
+    if (tk === null || tk === '') return;
+    let alive = true;
+    void (async (): Promise<void> => {
+      try {
+        const res = await fetch(`${exposeBase()}/auth/exchange`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ tk }),
+        });
+        if (!alive || !res.ok) return; // 401=票据失效:留参不标记
+        try {
+          sessionStorage.setItem('sx-expose', '1');
+        } catch {
+          // 隐私档:标记缺席仅弱化「链接已变更」提示
+        }
+        history.replaceState(null, '', location.pathname + location.hash);
+      } catch {
+        // 网络败同 401 面:不清参不阻塞
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+  /** expose 初值拉取(挂载一次;幂等——StrictMode 双跑无害) */
+  useEffect(() => {
+    void fetchExposeStatus();
+  }, [fetchExposeStatus]);
+  /** 弹窗动作三回调(REST 直调;凭证走 cookie 浏览器自动携带,本机免鉴权档同径) */
+  const onExposeEnable = useCallback((): void => {
+    if (exposeEnablingRef.current) return;
+    exposeEnablingRef.current = true;
+    setExposeState({ status: 'starting' }); // 乐观态:下载/启动期帧(downloading/starting/…)随迁覆盖
+    void (async (): Promise<void> => {
+      try {
+        const res = await fetch(`${exposeBase()}/expose/enable`, { method: 'POST' });
+        if (res.ok) {
+          // 失败也回 200:snapshot.status==='failed' 分支照落(弹窗重试钮),勿依赖 HTTP 码
+          const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg };
+          applyExposeSnapshot(body?.snapshot);
+          if (body?.snapshot?.status === 'running') await fetchExposeStatus(); // 应答不带 token——status 补取
+        }
+      } catch {
+        // 网络败:帧广播/重试自愈
+      } finally {
+        exposeEnablingRef.current = false;
+      }
+    })();
+  }, [applyExposeSnapshot, fetchExposeStatus]);
+  const onExposeDisable = useCallback((): void => {
+    void (async (): Promise<void> => {
+      try {
+        const res = await fetch(`${exposeBase()}/expose/disable`, { method: 'POST' });
+        if (res.ok) {
+          const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg };
+          applyExposeSnapshot(body?.snapshot);
+        }
+      } catch {
+        // 网络败:帧广播自愈
+      }
+    })();
+  }, [applyExposeSnapshot]);
+  const onExposeRefresh = useCallback((): void => {
+    void (async (): Promise<void> => {
+      try {
+        const res = await fetch(`${exposeBase()}/expose/token/refresh`, { method: 'POST' });
+        if (res.ok) {
+          const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg };
+          applyExposeSnapshot(body?.snapshot);
+        }
+      } catch {
+        // 网络败:随后的 status 拉取自愈
+      }
+      await fetchExposeStatus(); // refresh 应答不带 token(serve 字段面)——GET 补新 token,弹窗二维码随新 link 重绘
+    })();
+  }, [applyExposeSnapshot, fetchExposeStatus]);
   const connInstance = useConnectionWiring({
     sessionRef, chatSinkRef, sideSinksRef, sideParentRef, onJournalMinted, boardPendingRef, boardSeedingRef, boardRecentRef,
     shadowHydrateRef, shadowHydratedRef, shadowHydratingRef, shadowBufRef, shadowCutRef, dropPendingActsRef, connRef,
     reopenBoardSeedWindow, bumpActs, setRecentVersion, setRunningIds, setProjection,
-    setTodoBatches, setConnState, setBgTasks, setCatalogTick,
+    setTodoBatches, setConnState, setBgTasks, setCatalogTick, onExpose: onExposeFrame,
   });
   /** 置顶档单源(pins/persistPins/服务端读档)收口 use-app-pins(D62 批H 二段一段);连接就位读档 effect 在钩子内 */
   const { pins, persistPins } = useAppPins(connRef, connInstance);
@@ -710,6 +887,16 @@ function AppShell(): JSX.Element {
     if (opening && sidebarFloating) setMenuClosed(true);
   });
 
+  /** 远程访问弹窗开合(远程暴露 Task 6;延迟闭包判例——closeMenuDrawer 来自 useShellLayout 本
+   *  调用点之后,useStableCallback 身份恒定,调用期闭包已初始化,同 openSettingsFromMenu 形):
+   *  打开前先 GET /expose/status 刷一次(基线/令牌新取——评审交接 4) */
+  const openExposeStable = useStableCallback((): void => {
+    closeMenuDrawer(); // 浮窗抽屉态开弹窗先收菜单(同 openSettingsFromMenu 口径)
+    void fetchExposeStatus();
+    setExposeOpen(true);
+  });
+  const closeExposeStable = useStableCallback((): void => setExposeOpen(false));
+
   /** 全局搜索「操作」分类(2026-11-21):菜单/页面动作从搜索框直达——全部走既有回调,
    *  不另造旁路;键位提示只登记界面真实存在的键(无键位不显示) */
   const searchActions = useMemo<readonly SearchAction[]>(
@@ -810,6 +997,7 @@ function AppShell(): JSX.Element {
     openFileFromTreeStable,
     openSettingsFromMenu,
     openSettingsPaneStable,
+    onOpenExpose: openExposeStable,
     searchActions,
     openSchedulesFromMenu,
     openScheduleFromSearchStable,
@@ -912,5 +1100,21 @@ function AppShell(): JSX.Element {
     setTabStates,
     toggleRightSidebarStable,
   };
-  return <AppShellPanes {...shellPanes} />;
+  return (
+    <>
+      <AppShellPanes {...shellPanes} />
+      {/* 远程访问弹窗(远程暴露 Task 5 呈现件 + 本宿主状态机装配):App 级覆盖层,ModalShell
+          固定定位遮罩就地渲染免 portal——开合/六态/二维码全由 expose 簇状态驱动 */}
+      <MobileExposeDialog
+        open={exposeOpen}
+        state={exposeState}
+        token={exposeToken}
+        urlChanged={exposeUrlChanged}
+        onClose={closeExposeStable}
+        onEnable={onExposeEnable}
+        onDisable={onExposeDisable}
+        onRefresh={onExposeRefresh}
+      />
+    </>
+  );
 }

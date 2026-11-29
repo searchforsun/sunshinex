@@ -897,6 +897,10 @@ export interface WsFrame {
   resource?: string;
   scope?: string;
   root?: string | null;
+  /** expose 状态帧载荷（远程暴露 Task 6，daemon 级无 sessionId——不 seq/不去重）：与 src/serve/
+   *  daemon-wire.ts ExposeFrame.snapshot / expose.ts ExposeSnapshot 同形；transport 轻验
+   *  status 形后转 onExpose 回调，未注册即忽略 */
+  snapshot?: unknown;
 }
 
 /** config-changed 通知帧载荷（Task 21 双向实时同步面，useConfigChanged 消费）：resource=资源
@@ -905,6 +909,17 @@ export interface ConfigChangedInfo {
   resource: string;
   scope: 'global' | 'project';
   root: string | null;
+}
+
+/** expose 状态帧载荷（远程暴露 Task 6 装配面；gui 不跨层引 serve 类型——与 src/serve/expose.ts
+ *  ExposeSnapshot 结构对齐即契约：ExposeManager 状态迁移（off/downloading/starting/running/
+ *  failed）广播直发，无 seq 不补发，断线窗口由重连后 GET /expose/status 即读自愈） */
+export interface ExposeSnapshotMsg {
+  status: 'off' | 'downloading' | 'starting' | 'running' | 'failed';
+  /** running 态隧道公网地址（trycloudflare URL） */
+  url?: string;
+  /** failed 态失败原因；downloading 态复用为下载进度文本（宿主转呈弹窗直显） */
+  error?: string;
 }
 
 export interface ConnectionOpts {
@@ -927,6 +942,9 @@ export interface ConnectionOpts {
   /** G4 会话 reset 通知帧回调（不去重——每帧都回调：一次 HTTP reset = 一次通知；上层清该
    *  会话投影重播种） */
   onResetSession?: (sessionId: string) => void;
+  /** expose 状态帧回调（远程暴露 Task 6）：daemon ExposeManager 状态迁移广播直发——无 seq/
+   *  不去重，帧帧转发；可选（旧上层零感知，帧主流程零扰动） */
+  onExpose?: (snapshot: ExposeSnapshotMsg) => void;
   /** 状态机迁移回调（含初始 connecting） */
   onStateChange?: (s: ConnectionState) => void;
   /** 退避基数 ms（缺省 1000；delay = base×2^连续失败数，帽 30s）——测试注入 1 */

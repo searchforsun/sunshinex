@@ -1,5 +1,5 @@
 import type { SessionEvent } from '../../src/types';
-import type { ConnectionState, ConfigChangedInfo, WsFrame, GuiApprovalReq, GuiAskReq, GuiPlanApprovalReq } from './connection-types';
+import type { ConnectionState, ConfigChangedInfo, WsFrame, GuiApprovalReq, GuiAskReq, GuiPlanApprovalReq, ExposeSnapshotMsg } from './connection-types';
 
 /** WS 传输状态机（D32 批A′ 拆分自 connection.ts）：连接/退避重连/代次失效/单调 seq 过滤/挂起帧
  *  去重分发——RPC 面仅消费 state/generation/lastSeqBySession/currentSocket/close 五面；事件流、挂起
@@ -17,6 +17,9 @@ interface TransportCallbacks {
   /** Task 21 config-changed 下行帧回调（daemon 级无 sessionId——不 seq/不去重，帧帧回调）：
    *  可选注册——未注册即忽略（旧上层零感知），帧主流程零扰动 */
   onConfigChanged?(f: ConfigChangedInfo): void;
+  /** expose 状态帧回调（远程暴露 Task 6，daemon 级无 sessionId——不 seq/不去重，帧帧回调）：
+   *  可选注册——未注册即忽略（同 config-changed 口径），帧主流程零扰动 */
+  onExpose?(snapshot: ExposeSnapshotMsg): void;
   onStateChange?(next: ConnectionState): void;
 }
 
@@ -166,6 +169,13 @@ function connect(): void {
         scope: frame.scope === 'project' ? 'project' : 'global',
         root: typeof frame.root === 'string' ? frame.root : null,
       });
+      return;
+    }
+    // 远程暴露状态帧（Task 6）：daemon 级无 sessionId——不 seq/不去重，帧帧回调；轻验载荷形
+    // （status 非字符串丢）后转可选回调，未注册即忽略（同 config-changed 口径）
+    if (frame.kind === 'expose') {
+      const snap = frame.snapshot as ExposeSnapshotMsg | null | undefined;
+      if (snap !== null && typeof snap === 'object' && typeof snap.status === 'string') cb.onExpose?.(snap);
       return;
     }
     // P1 Task 7 batch 合帧解包：内嵌事件帧逐帧过同一条 deliver 通道（单调 seq 过滤/pid 去重语义

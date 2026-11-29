@@ -446,6 +446,10 @@ vi.mock('./connection', () => ({
   createConnection: (opts: ConnectionOpts) => new h.FakeConn(opts),
 }));
 
+// 远程暴露 Task 6:弹窗二维码绘制桩(真 toDataURL 纯 JS 可跑,但 App 装配测只关心链路面——
+// 固定 data URL 免每次真绘,沿 MobileExposeDialog.test 同款手法)
+vi.mock('qrcode', () => ({ toDataURL: vi.fn(async () => 'data:image/png;base64,mockqr') }));
+
 /** highlight.js 抛错注入桩(T1 评审回落收口测):仅含 marker 的输入抛错,其余透传真实现——
  *  既有 Files 页断言(.hljs-keyword 真高亮)不受染 */
 const hljsStub = vi.hoisted(() => ({ marker: 'HLJS-THROW-MARKER' }));
@@ -596,6 +600,9 @@ const pressEnter = (): void => {
 
 beforeEach(() => {
   localStorage.clear();
+  // 远程暴露 Task 6:地址栏/隧道进入标记跨例复位(?tk= 用例各自 replaceState 注入,余例不依赖 search)
+  history.replaceState(null, '', '/');
+  sessionStorage.clear();
   // 2026-11-17 开发者模式减法:「+」菜单普通态只露四常驻/终端的会话入口经「更多」——本文件
   // 覆盖全功能路径,统一按开发者模式(全平铺)装配;普通态减法由 tabstrip-menu/tab-empty-cards
   // /ChatTopbar.developer-gate 专测钉住
@@ -2215,5 +2222,144 @@ describe('定时任务主区层(scheduled-tasks Task 11:侧栏入口 + 主区宿
 });
 
 /** G8c 复杂面板五件簇退役:模型与提供方/MCP/智能体/技能+权限/高级 raw 的 App 级走通测已由
- *  src/settings/__tests__/{ProvidersPane,McpPane,AgentsPane,SkillsPane,PermissionsPane,RawPane}.test.tsx 
+ *  src/settings/__tests__/{ProvidersPane,McpPane,AgentsPane,SkillsPane,PermissionsPane,RawPane}.test.tsx
  *  组件专测承接(壳装配/nav 切换由上方 G8c 设置态壳簇覆盖)——面板内行为断言不再双维护 */
+
+// ====================================================================
+// 远程暴露 Task 6(批 B 收官):App 装配面——?tk= 进入序列 + expose 宿主状态机 +
+// MobileExposeDialog 弹窗宿主 + ProjectMenu footer 手机图标钮。
+// fetch 直调 REST 沿 stubExposeFetch 路由桩(method+pathname 后缀);expose 帧经 FakeConn
+// opts.onExpose 注入(同 fireApproval 手法——帧分发管线由 connection.test/transport 锚)。
+// ====================================================================
+
+/** expose REST 路由桩:fetch 按「METHOD /path 后缀」路由应答(普通对象冒充 Response——宿主只读
+ *  ok/status/json 三面);函数路由可编程(调用时点 mutate currentStatus 模拟 enable 落定);
+ *  调用记录 [METHOD pathname, init] 供断言 */
+function stubExposeFetch(routes: Record<string, { status: number; body: unknown } | ((init: RequestInit | undefined) => { status: number; body: unknown })>): {
+  calls: Array<{ key: string; init?: RequestInit }>;
+} {
+  const calls: Array<{ key: string; init?: RequestInit }> = [];
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = String(input);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const pathname = new URL(url).pathname;
+    calls.push({ key: `${method} ${pathname}`, init });
+    for (const [route, resp] of Object.entries(routes)) {
+      const sp = route.indexOf(' ');
+      const m = route.slice(0, sp);
+      const suffix = route.slice(sp + 1);
+      if (m === method && pathname.endsWith(suffix)) {
+        const r = typeof resp === 'function' ? resp(init) : resp;
+        return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => r.body } as Response;
+      }
+    }
+    return { ok: false, status: 404, json: async () => ({ error: 'unmocked' }) } as Response;
+  });
+  vi.stubGlobal('fetch', fn);
+  return { calls };
+}
+
+describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控制入口', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals(); // fetch 桩只影响本簇(既有用例走 FakeConn,不触真 fetch)
+  });
+
+  it('?tk= 进入:exchange 成功→URL 清参+sessionStorage 隧道标记,不阻塞进入', async () => {
+    history.replaceState(null, '', '/?tk=tk-secret');
+    const { calls } = stubExposeFetch({
+      'POST /auth/exchange': { status: 200, body: { ok: true } },
+      'GET /expose/status': { status: 200, body: { snapshot: { status: 'off' } } },
+    });
+    const { unmount } = mount();
+    await waitFor(() => expect(calls.some((c) => c.key === 'POST /auth/exchange')).toBe(true));
+    await waitFor(() => expect(sessionStorage.getItem('sx-expose')).toBe('1'));
+    expect(location.search).toBe(''); // 清参(地址栏不再带票)
+    const exchange = calls.find((c) => c.key === 'POST /auth/exchange')!;
+    expect(JSON.parse(String(exchange.init?.body))).toEqual({ tk: 'tk-secret' });
+    expect(screen.getByLabelText('welcome')).toBeDefined(); // 本地模式照常渲染(不阻塞)
+    unmount();
+  });
+
+  it('?tk= 进入:exchange 401→不清参不标记,照常渲染本地模式', async () => {
+    history.replaceState(null, '', '/?tk=stale');
+    const { calls } = stubExposeFetch({
+      'POST /auth/exchange': { status: 401, body: { error: 'unauthorized' } },
+      'GET /expose/status': { status: 200, body: { snapshot: { status: 'off' } } },
+    });
+    const { unmount } = mount();
+    await waitFor(() => expect(calls.some((c) => c.key === 'POST /auth/exchange')).toBe(true));
+    await act(async () => {}); // 冲净应答微任务链
+    expect(location.search).toBe('?tk=stale'); // 不清参(票据留着,失败可见)
+    expect(sessionStorage.getItem('sx-expose')).toBeNull();
+    expect(screen.getByLabelText('welcome')).toBeDefined();
+    unmount();
+  });
+
+  it('收到 kind:"expose" 帧 running→弹窗打开可见链接与二维码(token 经 status 补取)', async () => {
+    // currentStatus 可编程:挂载初值 off;帧到前置 running+token——帧带状态、GET 带令牌(serve 字段面)
+    let currentStatus: { snapshot: Record<string, unknown>; token?: string } = { snapshot: { status: 'off' } };
+    const { calls } = stubExposeFetch({ 'GET /expose/status': () => ({ status: 200, body: currentStatus }) });
+    const { conn, unmount } = mount();
+    await screen.findByRole('button', GROUP_HEAD);
+    currentStatus = { snapshot: { status: 'running', url: 'https://a1.trycloudflare.com' }, token: 'tk-9' };
+    act(() => conn.opts.onExpose?.({ status: 'running', url: 'https://a1.trycloudflare.com' })); // WS 帧注入
+    await act(async () => {}); // 帧→token 补取(GET)落定
+    expect(calls.filter((c) => c.key === 'GET /expose/status').length).toBeGreaterThanOrEqual(2); // 挂载拉取+帧后补取
+    fireEvent.click(screen.getByRole('button', { name: 'open expose' }));
+    expect(await screen.findByText('https://a1.trycloudflare.com/c?tk=tk-9')).toBeDefined(); // 链接={url}/c?tk={token}
+    expect(document.querySelector('.sx-mobile-expose img')).not.toBeNull(); // 二维码随链接成形
+    unmount();
+  });
+
+  it('URL 变更帧→弹窗「链接已变更」提示;一致帧复位提示', async () => {
+    sessionStorage.setItem('sx-expose', '1'); // 手机档标记(?tk= 进入成功落位)
+    let currentStatus: { snapshot: Record<string, unknown>; token?: string } = { snapshot: { status: 'off' } };
+    stubExposeFetch({ 'GET /expose/status': () => ({ status: 200, body: currentStatus }) });
+    const { conn, unmount } = mount();
+    await screen.findByRole('button', GROUP_HEAD);
+    // 基线:A 展示过(带 token 补取)
+    currentStatus = { snapshot: { status: 'running', url: 'https://a1.trycloudflare.com' }, token: 'tk-9' };
+    act(() => conn.opts.onExpose?.({ status: 'running', url: 'https://a1.trycloudflare.com' }));
+    await act(async () => {});
+    // 隧道换发:B 帧 ≠ 已展示 A 且有标记 → urlChanged 置真
+    currentStatus = { snapshot: { status: 'running', url: 'https://b2.trycloudflare.com' }, token: 'tk-9' };
+    act(() => conn.opts.onExpose?.({ status: 'running', url: 'https://b2.trycloudflare.com' }));
+    fireEvent.click(screen.getByRole('button', { name: 'open expose' }));
+    expect(await screen.findByText(bi('Link changed — scan the new QR code.', '链接已变更，请重新扫码。'))).toBeDefined();
+    expect(screen.getByText('https://b2.trycloudflare.com/c?tk=tk-9')).toBeDefined(); // 新链接+新码
+    // 一致帧(running 且与弹窗内展示一致=手动 enable 重开成功回执语义)→ 复位提示
+    act(() => conn.opts.onExpose?.({ status: 'running', url: 'https://b2.trycloudflare.com' }));
+    await waitFor(() => expect(screen.queryByText(/Link changed|链接已变更/)).toBeNull());
+    unmount();
+  });
+
+  it('弹窗 onEnable 调 POST /expose/enable;乐观 starting→应答 running→status 补 token 出链接', async () => {
+    let currentStatus: { snapshot: Record<string, unknown>; token?: string } = { snapshot: { status: 'off' } };
+    const { calls } = stubExposeFetch({
+      'GET /expose/status': () => ({ status: 200, body: currentStatus }),
+      'POST /expose/enable': () => {
+        // 应答落定即 mutate 桩(后续 status 补取回 running+token——serve 字段面:enable 应答不带 token)
+        currentStatus = { snapshot: { status: 'running', url: 'https://e1.trycloudflare.com' }, token: 'tk-en' };
+        return { status: 200, body: { snapshot: { status: 'running', url: 'https://e1.trycloudflare.com' } } };
+      },
+    });
+    const { unmount } = mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'open expose' }));
+    fireEvent.click(await screen.findByRole('button', { name: bi('Enable remote access', '开启远程访问') }));
+    expect(calls.some((c) => c.key === 'POST /expose/enable')).toBe(true);
+    expect(await screen.findByText(bi('Starting tunnel…', '正在启动隧道…'))).toBeDefined(); // 乐观态(长动作下载/启动期帧覆盖)
+    await waitFor(() => expect(screen.getByText('https://e1.trycloudflare.com/c?tk=tk-en')).toBeDefined());
+    unmount();
+  });
+
+  it('ProjectMenu 渲染手机图标钮(aria-label="open expose")且点击开弹窗', async () => {
+    stubExposeFetch({ 'GET /expose/status': { status: 200, body: { snapshot: { status: 'off' } } } });
+    const { unmount } = mount();
+    expect(screen.queryByText(bi('Remote access', '远程访问'))).toBeNull(); // 弹窗先不在场
+    fireEvent.click(await screen.findByRole('button', { name: 'open expose' }));
+    expect(await screen.findByText(bi('Remote access', '远程访问'))).toBeDefined(); // 弹窗壳
+    expect(screen.getByText(bi('Enable remote access', '开启远程访问'))).toBeDefined(); // off 态主钮(状态经 status 拉取)
+    unmount();
+  });
+});
+

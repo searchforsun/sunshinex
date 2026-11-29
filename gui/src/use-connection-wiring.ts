@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { createConnection, type ConnectionState, type Connection } from './connection';
+import type { ExposeSnapshotMsg } from './connection-types';
 import { createTrailingQueue } from './trailing-queue';
 import type { SessionEvent } from '../../src/types';
 import type { AgentActivities } from './tabs/agent-activity';
@@ -58,6 +59,9 @@ export interface ConnectionWiringDeps {
   setBgTasks: Dispatch<SetStateAction<BgTaskRow[]>>;
   /** 记忆/学习技能清单变点(catalog-changed → 对应页签重拉) */
   setCatalogTick: Dispatch<SetStateAction<{ memory: number; learned: number }>>;
+  /** expose 状态帧转发(远程暴露 Task 6;可选——旧装配面零感知):帧分发 transport 分支单点直转,
+   *  回调闭包装配期固定——宿主侧自持 ref/state,免陈旧 */
+  onExpose?: (snapshot: ExposeSnapshotMsg) => void;
 }
 
 /**
@@ -114,10 +118,11 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
       sessionRef, chatSinkRef, sideSinksRef, boardPendingRef, boardSeedingRef, boardRecentRef,
       shadowHydrateRef, shadowHydratedRef, shadowHydratingRef, shadowBufRef, shadowCutRef, connRef,
       reopenBoardSeedWindow, bumpActs, setRecentVersion, setRunningIds, setProjection,
-      setTodoBatches, setConnState, setBgTasks, setCatalogTick,
+      setTodoBatches, setConnState, setBgTasks, setCatalogTick, onExpose,
     } = deps;
     const conn = createConnection({
       baseUrl: import.meta.env.VITE_SERVE_URL ?? location.origin,
+      onExpose,
       onEvent: (sessionId, e: SessionEvent, seq: number) => {
         let sidePassthrough = false;
         if (e.type === 'model-start' || e.type === 'done') setRecentVersion((v) => v + 1); // G14.52:run 起跑/收束都刷侧栏(运行圆点亮起与熄灭跟手)

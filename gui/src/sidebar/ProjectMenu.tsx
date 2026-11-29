@@ -4,7 +4,7 @@ import type { Connection, ScheduleJobView, SessionRow, SunxGroupRow, SunxTemplat
 import { errText, pickWorkspaceFolder } from '../ui-util';
 import { t } from '../i18n';
 import { SESSION_ARCHIVE_CHANGED_EVENT } from '../session-events';
-import { ArrowLeft, Clock, PanelLeft, Search, Settings, SquarePen } from 'lucide-react';
+import { ArrowLeft, Clock, PanelLeft, Search, Settings, Smartphone, SquarePen } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { DirPicker } from '../pages/DirPicker';
@@ -136,6 +136,9 @@ interface ProjectMenuProps {
   readonly onOpenLiveSeat?: (journalId: string) => boolean;
   /** G8c-T8 设置钮回调:App 开设置态(可选——未配时钮不渲染,免独立测试装配面死 UI) */
   readonly onOpenSettings?: () => void;
+  /** 远程访问弹窗入口(远程暴露 Task 6:footer 手机图标钮,开 MobileExposeDialog;可选——未配时
+   *  钮不渲染,同 onOpenSettings 先例) */
+  readonly onOpenExpose?: () => void;
   /** 定时任务主区页(2026-11-20):入口在「新建 Sunx」下方(可选——未配时钮不渲染) */
   readonly onOpenSchedules?: () => void;
   /** 定时任务搜索跳转(2026-11-21):开任务页并定位到指定任务卡;未配时搜索不出该分类 */
@@ -187,7 +190,7 @@ function MenuKbd(props: { readonly id: ShortcutId }): JSX.Element | null {
 }
 
 export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
-  const { conn, activeSessionId, activeRoot, onOpenSession, onOpenSettings, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat } = props;
+  const { conn, activeSessionId, activeRoot, onOpenSession, onOpenSettings, onOpenExpose, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat } = props;
   const recentVersion = props.recentVersion ?? 0;
   const pins = props.pins ?? [];
   const persistPins = props.persistPins ?? ((): void => undefined);
@@ -1052,6 +1055,18 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       </>
       )}
       <footer className="sx-menu-foot">
+        {/* 远程访问(远程暴露 Task 6):手机图标钮——App 开 MobileExposeDialog(状态机/REST/帧全宿主) */}
+        {onOpenExpose !== undefined && (
+          <button
+            type="button"
+            aria-label="open expose"
+            className="sx-iconbtn"
+            data-tip={t('Remote control', '手机控制')}
+            onClick={onOpenExpose}
+          >
+            <Smartphone size={18} strokeWidth={1.75} />
+          </button>
+        )}
         {onOpenSettings !== undefined && (
           <button
             type="button"
