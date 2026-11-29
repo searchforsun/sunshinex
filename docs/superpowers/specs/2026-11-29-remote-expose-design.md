@@ -64,8 +64,9 @@ npm 包，前端 canvas 绘制 `https://<url>/c?tk=<token>`）、刷新链接按
 开/关隧道开关、状态行（未开启 / 下载中(进度) / 启动中 / 运行中 / 失败(原因+重试)）。
 四态渲染 + 副作用全在组件测试覆盖范围（§6）。
 
-**`gui/src/connection-transport.ts`（微调）**：`?tk=` 进入路径
-（见 §2）；隧道模式下收到 URL 变更 WS 帧后自动跳转新地址。
+**`gui/src/App.tsx`（微调）**：`?tk=` 进入路径（见 §2）；监听 expose
+URL 变更帧，弹窗改显「链接已变更，请重新扫码」提示（不自动跳转，cookie
+不跨 trycloudflare 子域）。
 
 新依赖：仅 gui 加 `qrcode` 一个前端包。
 
@@ -156,7 +157,7 @@ serve（主仓 vitest 全量内）：
 gui（锚点 + 组件测试）：
 5. 弹窗四态渲染；复制；refresh/enable/disable 调端点。
 6. `?tk=` 进入路径：检测→exchange→清参→cookie WS（transport 注入测试）；
-   URL 变更帧→自动跳转。
+   URL 变更帧→弹窗「链接已变更」提示。
 7. 现有 18 例 gui 锚点全绿，弹窗对主界面零侵入。
 
 验收判别钉（新钉）：
