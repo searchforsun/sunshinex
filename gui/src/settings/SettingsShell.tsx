@@ -146,24 +146,31 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
    *  设置覆盖层是 .sx-main 的兄弟节点(App 三栏恒挂)拿不到其 --chat-max——壳内容区自挂同一
    *  chatMaxFor 阶梯 RO,内容列(.sx-settings-form/.sx-providers 等)经 var(--chat-max) 消费 */
   const settingsMainRef = useRef<HTMLElement | null>(null);
-  /** 窄栏收图标判据(2026-11-29 用户裁定七修):挂主区同一 RO——右区实测宽 <782(第一阶梯
-   *  满宽下界 THREAD_FILL_MAX_PX,内容列开始随区宽收窄=挤压起点)即收菜单,**挤压发生前**
-   *  菜单已收,右区全程不被看见压缩;展开阈值 954=782+172(172=菜单两档宽差 220−48)——
-   *  滞回带必须吞下收起带来的右区回宽,否则「收起→右区变宽→又满足展开」无限翻转(判据
-   *  挂右区实测宽的必然约束)。实测锚替代旧窗宽换算(拍头 740 被否:窗宽≠右区挤压点),
-   *  zoom/菜单宽全不干扰;RO 对窗 resize/zoom 重排均触发,旧 resize 监听展开失效一并修 */
-  const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const el = settingsMainRef.current;
     if (el === null) return;
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const w = entry.contentRect.width;
-        el.style.setProperty('--chat-max', `${Math.round(chatMaxFor(w))}px`);
-        setCollapsed((cur) => (cur ? w >= THREAD_FILL_MAX_PX + 172 : w < THREAD_FILL_MAX_PX));
+        el.style.setProperty('--chat-max', `${Math.round(chatMaxFor(entry.contentRect.width))}px`);
       }
     });
     ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  /** 窄栏收图标判据(2026-11-29 用户裁定九修=根修):锚点=视口布局宽(html contentRect)−
+   *  菜单 220 < 782(THREAD_FILL_MAX_PX 第一阶梯满宽下界)即收——等价「右区即将被挤压」,
+   *  但**观测节点是 html,菜单收/展动不了它**。旧挂右区 RO 的判定是「被控状态的后果」:
+   *  收/展动画每帧回喂 RO+右区滚动条在临界点出现/消失(±15px)+zoom 分数像素→判定边界
+   *  反复翻转=持续闪动的根因;观测与被控状态解耦后反馈回路从结构上不存在。滞回 10px 只
+   *  防拖拽抖动(节点宽不受 toggle 影响,无需大带)。全程布局域,zoom 自洽零换算 */
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    const COLLAPSE_AT = THREAD_FILL_MAX_PX + 220; // 1002:视口布局宽低于此=右区将进满宽收窄区
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[entries.length - 1]!.contentRect.width;
+      setCollapsed((cur) => (cur ? w >= COLLAPSE_AT + 10 : w < COLLAPSE_AT));
+    });
+    ro.observe(document.documentElement);
     return () => ro.disconnect();
   }, []);
   const [activePane, setActivePane] = useState(requestedPane?.id ?? SETTINGS_NAV[0]!.id); // 默认「通用」
