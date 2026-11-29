@@ -2736,7 +2736,7 @@ input.sx-setting-input { width: 100%; }
 .sx-settings-group { position: relative; }
 .sx-settings-collapsed .sx-settings-group-label { visibility: hidden; white-space: nowrap; }
 .sx-settings-group::before { content: ''; position: absolute; left: 14px; top: 50%; width: 0; height: 1px; opacity: 0; background: var(--border); }
-.sx-settings-collapsed .sx-settings-group::before { left: calc(50% - 12px); width: 24px; opacity: 1; background: color-mix(in srgb, var(--fg) 18%, transparent); } /* 2026-11-29 用户裁定「每个分组加一条横线」:var(--border) 太淡窄栏里看不见,提到 fg 18% 每组恒显一条 */
+.sx-settings-collapsed .sx-settings-group::before { left: 12px; width: 24px; opacity: 1; background: color-mix(in srgb, var(--fg) 18%, transparent); } /* 2026-11-29 用户裁定「分割线没有显示」:左锚改固定 12px(48px 栏内 12..36 居中)——旧 calc(50%-12px) 以分组头实际宽取中,而隐藏 nowrap 文字把分组头内容宽撑到 113px,落点≈44 被 .sx-settings-nav overflow-x:hidden 裁剩一条缝 */
 /* 折叠态底部齿轮与图标列同轴(2026-11-29 用户裁图「设置按钮没有对齐」):主菜单脚部样式
    margin 8px+iconbtn margin-left auto 在 48px 栏下把齿轮推离轴线;收起态归零,padding 7px
    → 28px 钮体中心=21 与导航图标中心(14+7.5)同轴 */
