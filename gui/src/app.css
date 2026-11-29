@@ -5278,6 +5278,6 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 
 /* 新增通道弹窗固定高（2026-11-29 用户裁定「弹窗高度要固定,不要上下抖动」）:双创建方式/
    二维码状态/高级折叠开合都零位移——恒 500px,超高内容字段区内部滚,取消/保存恒钉底 */
-.sx-editor-modal.sx-channel-add { height: min(620px, 86vh); } /* 500→620:展开高级设置露出一两项(用户裁定);86vh 视口不够时自缩 */
+.sx-editor-modal.sx-channel-add { height: min(700px, 86vh); } /* 620→700(2026-11-29 用户裁定「再次增加高度,显示出来高级设置位置」):快速创建态「高级设置」头行免滚直显;86vh 视口不够时自缩 */
 .sx-channel-add .sx-editor-modal-body { overflow: hidden; }
 .sx-channel-add .sx-editor-modal-fields { flex: 1; min-height: 0; overflow-y: auto; padding-right: 2px; }
