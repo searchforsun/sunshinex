@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Settings } from 'lucide-react';
+import {
+  ArrowLeft, Settings, SlidersHorizontal, Cpu, Radio, Database, Keyboard,
+  Gauge, Brain, BookOpen, ScrollText, Terminal, Sparkles, Plug, Puzzle,
+  Bot, Users, ShieldCheck, Braces,
+} from 'lucide-react';
 import { t } from '../i18n';
 import { chatMaxFor } from '../thread-width';
 import { SETTINGS_GROUPS } from './settings-groups';
@@ -102,6 +106,28 @@ const SETTINGS_NAV = SETTINGS_GROUPS.flatMap((g) => g.items);
 /** 高级组 pane id 集(普通态回退锚点) */
 const ADVANCED_IDS = new Set(SETTINGS_GROUPS.filter((g) => g.advanced === true).flatMap((g) => g.items.map((i) => i.id)));
 
+/** 导航图标映射(2026-11-29 用户裁定:菜单项前置图标,窄栏收纯图标+悬浮提示):
+ *  pane id → lucide 组件;数据单源仍 settings-groups.ts,图标面留本壳(搜索索引不消费) */
+const NAV_ICONS: Record<string, typeof SlidersHorizontal> = {
+  general: SlidersHorizontal,
+  providers: Cpu,
+  channels: Radio,
+  storage: Database,
+  shortcuts: Keyboard,
+  limits: Gauge,
+  memory: Brain,
+  kb: BookOpen,
+  'global-rules': ScrollText,
+  paths: Terminal,
+  skills: Sparkles,
+  mcp: Plug,
+  plugins: Puzzle,
+  agents: Bot,
+  teams: Users,
+  permissions: ShieldCheck,
+  raw: Braces,
+};
+
 /** 错误文案归一:G8e-T2 抽共享 ui-util */
 
 interface SettingsShellProps {
@@ -132,6 +158,33 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
     return () => ro.disconnect();
   }, []);
   const [activePane, setActivePane] = useState(requestedPane?.id ?? SETTINGS_NAV[0]!.id); // 默认「通用」
+  /** 窄栏收图标态(2026-11-29 用户裁定「应用过窄只显图标,hover 右侧提示名称」):导航列内容
+   *  溢出(文字被裁)即整体收成纯图标列——触发以内容自证(scrollWidth>clientWidth,中英文字
+   *  宽差异自适应);收窄后记下所需宽 needRef,宽度回涨超过 need+8px 才展开(滞回带防
+   *  「收起→图标列不溢出→展开→又溢出」抖动回环) */
+  const navRef = useRef<HTMLElement | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const collapsedRef = useRef(false);
+  const needRef = useRef(0);
+  useEffect(() => {
+    const el = navRef.current;
+    if (el === null) return;
+    const ro = new ResizeObserver(() => {
+      if (!collapsedRef.current) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+          needRef.current = el.scrollWidth;
+          collapsedRef.current = true;
+          setCollapsed(true);
+        }
+      } else if (needRef.current > 0 && el.clientWidth >= needRef.current + 8) {
+        collapsedRef.current = false;
+        setCollapsed(false);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const isCollapsed = collapsed;
   useEffect(() => {
     if (requestedPane !== undefined) setActivePane(requestedPane.id);
   }, [requestedPane]);
@@ -277,11 +330,12 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
       {/* sx-settings-menu(2026-10-25 用户裁定):设置态菜单列随窗收窄可缩(flex 0 1 auto),
           下限=导航最长项「知识库与搜索」min-content——窄窗先压左栏到导航可读下限,右侧表单
           (240px 控件列)不再被挤压逐字断行;会话态菜单列保持 flex:none 拖宽钉值不受此影响 */}
-      <nav className="sx-menu sx-settings-menu" aria-label={t('settings', '设置')}>
+      <nav ref={navRef} className={`sx-menu sx-settings-menu${isCollapsed ? ' sx-settings-collapsed' : ''}`} aria-label={t('settings', '设置')}>
         <header className="sx-menu-head sx-settings-head" data-drag-band>
           {/* 2026-10-29 用户裁定:返回钮套用侧栏目录视图返回钮同款样式槽(sx-new-chat=图标+文字胶囊) */}
-          {/* 悬浮提示带键位:Esc 与本钮同路径回会话态(§快捷键说明页) */}
-          <button type="button" className="sx-new-chat" onClick={onBack} aria-label="back to sessions" data-tip={`${t('Back', '返回')} · Esc`}>
+          {/* 悬浮提示带键位:Esc 与本钮同路径回会话态(§快捷键说明页);窄栏收图标态文字隐去,
+              名称走 data-tip 右侧浮现(sx-settings-collapsed 样式面) */}
+          <button type="button" className="sx-new-chat" onClick={onBack} aria-label="back to sessions" data-tip={`${t('Back', '返回')} · Esc`} data-tip-pos={isCollapsed ? 'right' : undefined}>
             <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
             <span>{t('Back', '返回')}</span>
           </button>
@@ -294,18 +348,25 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
             <li key={g.group === '' ? 'plain' : g.group.en}>
               {g.group !== '' && <div className="sx-settings-group">{t(g.group.en, g.group.zh)}</div>}
               <ul className="sx-settings-group-items">
-                {g.items.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      className={`sx-settings-nav-item${p.id === activePane ? ' active' : ''}`}
-                      aria-current={p.id === activePane ? 'true' : undefined}
-                      onClick={() => setActivePane(p.id)}
-                    >
-                      {t(p.title.en, p.title.zh)}
-                    </button>
-                  </li>
-                ))}
+                {g.items.map((p) => {
+                  const NavIcon = NAV_ICONS[p.id];
+                  const title = t(p.title.en, p.title.zh);
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        className={`sx-settings-nav-item${p.id === activePane ? ' active' : ''}`}
+                        aria-current={p.id === activePane ? 'true' : undefined}
+                        data-tip={isCollapsed ? title : undefined}
+                        data-tip-pos={isCollapsed ? 'right' : undefined}
+                        onClick={() => setActivePane(p.id)}
+                      >
+                        {NavIcon !== undefined && <NavIcon className="sx-settings-nav-icon" size={15} strokeWidth={1.75} aria-hidden="true" />}
+                        <span className="sx-settings-nav-label">{title}</span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </li>
           ))}
