@@ -1,6 +1,6 @@
 # Sunshinex 开发路线图（Roadmap）
 
-> 本文档从全局视角规划 Sunshinex 从骨架到 v1.0 的完整落地路径，共 6 个阶段、28 周。
+> 本文档从全局视角规划 Sunshinex 从骨架到 v1.0 的完整落地路径（原定 6 阶段 28 周；实况：2026-09 开工，2026-11-29 发布 v0.8.0，阶段一至五全交付，阶段六余项见阶段六节）。
 > 依据：目标形态定稿（docs/GOAL.md，单一权威）＋《Sunshinex 架构设计与技术选型》（docs/Arch-Plan.md）。设计原文存档于 docs/superpowers/specs/、plans/、reports/。
 > 每个阶段以「可交付 + 可自检」为验收原则，阶段未通过自检不得进入下一阶段。
 
@@ -43,7 +43,7 @@ flowchart TB
 
 **目标**：搭建生产级 Harness 底座，落地项目感知、工具、安全、记忆四大基础能力。
 
-- [x] 项目初始化与工程化规范（pnpm 钉版、tsc strict、三平台 CI 矩阵）
+- [x] 项目初始化与工程化规范（pnpm 钉版、tsc strict、CI 矩阵 ubuntu+windows × Node 22/24——macOS POSIX 同源按性价比省略，口径见 docs/PLATFORM.md）
 - [x] 统一上下文管理（单一基座 + fork 会话链模型，快照冻结 + 压缩 + 尾追；设计规格 2026-09-14-context-fork-design）
 - [x] 统一工具框架与内置工具集（read/write/grep/glob/exec/webfetch/websearch/kb_search/skill/memory_write/ask_question，参数 JSON Schema 声明化）
 - [x] 项目深度感知引擎：目录扫描、依赖解析、SUNSHINE.md 配置、Git 读取
@@ -131,12 +131,14 @@ flowchart TB
 
 - [x] 全量测试体系（node:test 全量 1800+ 用例，tsc strict 零报错 + pnpm selfcheck 双门禁，CI 双平台矩阵）
 - [x] 长任务基准集（目标形态可靠性口径）：固定任务库量化完成率与人工干预次数，可自动判定走脚本化、需人工判定走观察台账，不入提交门禁（防端点抖动污染 CI）——2026-10-24 落地：5 固定任务库（src/eval/tasks.ts,脚本验盘权威）+ scripts/eval-run.mjs 手动门 + 干预双计数（guard ask 决策/ask_question 调用）；glm-5.3-flash 首轮真跑 5/5（约 29.4 万 tokens）；2026-10-24 后续扩至 6 固定任务（+T6 长循环多步创建，O4 recitation 实验载体）
-- [ ] 性能优化：缓存命中率观测（探针口径已建）、响应速度、内存占用
-- [ ] 跨平台打包：CLI 全局包 + GitHub Release 发版链已交付（release.mjs），GUI 桌面端三平台安装包随 5B
+- [x] 缓存命中率观测（探针 probe-usage-frames / probe-context-usage + 状态栏 cache/ctx 会话累计面，实测 41.1%→97.9%）
+- [ ] 响应速度与内存占用优化（未立项无量化目标；随真实使用反馈定形态，倾向随 D73 大文件外迁一并评估）
+- [x] 发版链：`node scripts/release.mjs` 一条命令——全量门禁 → TUI tgz + GUI NSIS 安装包 + 静默装冒烟（v0.8.0 实跑验证；CI 打包矩阵当前仅 Windows）
+- [ ] GUI 桌面端 macOS/Linux 安装包（docs/PLATFORM.md 登记「待验证」，随用户面扩平台再立项）
 - [x] 使用手册拆分：MANUAL.md（CLI + TUI）+ MANUAL-GUI.md（GUI 桌面端/浏览器），开发文档以 CLAUDE.md / docs/ 承载
 
 **交付物**：v1.0 正式版本、完整文档、安装包。
-**验收**：全量测试通过，三平台安装包可安装运行。
+**验收**：全量测试通过，Windows 安装包可静默安装运行（macOS/Linux 桌面包待验证，见 docs/PLATFORM.md）。
 
 ## 5. 当前进度
 
@@ -152,10 +154,16 @@ flowchart TB
 - [x] 智能体团队（agentTeams 八件套工具面 + taskboard 域模型按 journalId 会话隔离持久化 + GUI 三分栏页签；规格 docs/superpowers/specs/2026-11-01-agent-teams-tools-gui-design.md）
 - [x] 设置存储规范化 catalog（providers/agents/plugins/mcp/skills/permissions 结构化读写单点 + 目录监听实时同步 + CLI 结构化管理命令族 + GUI 设置六面板共享 kit）
 - [x] 内置浏览器融合（GUI Web 标签 webview 真实页面 + 壳 CDP facade 过滤代理；M1/M2/M3 三批）+ 浏览器状态按会话隔离（页签常驻池按会话分区 persist:sx-<浏览器键>、每进程浏览器宿主 host.mjs——内置插件只有开关、TUI/serve 会话浏览器键、删会话清理页签与浏览器状态、页签焦点同步）
+- [x] IM 通道（飞书/Telegram 适配器 + 通道引擎/路由/存储，src/serve/channels/）
+- [x] daemon 定时任务调度器（schedules 引擎/执行器/recurrence + schedule 工具族，src/serve/schedules/）
+- [x] 产物库（artifacts 收集聚合 + GUI Artifacts 页）
+- [x] Sunx 路由型编排会话 + 群聊（catalog sunx 模板 + GUI GroupChatPage）
+- [x] 多 Agent 编排深化（任务板五态 / 审批门 / 裁决 / 长驻 teammate / 外部 CLI 执行体 / 定向消息收件箱 / kill -9 崩溃恢复）
+- [x] 上下文 checksum 压缩 + TUI 消息排队
 
-基线快照（2026-11-03 实测，后随特性线持续增长至 ~2399/793 例）：tsc strict 零报错、全量 2300+ 例 0 败（另 2 例 win32 符号链接语义平台跳过）、selfcheck OK、gui 全量 590+ 例全绿（含真 daemon e2e）。实施记录见各 plan 执行回写与 reports/。
+基线快照（2026-11-29，v0.8.0 发版日）：tsc strict 零报错、主仓全量 1619 例 0 败（另 2 例 win32 符号链接语义平台跳过）+ selfcheck OK、gui 全量 1214 例全绿（含真 daemon e2e）、壳单测 + shell:smoke 双冒烟绿。实施记录见各 plan 执行回写与 reports/。
 
-下一步（目标形态排期，见 docs/GOAL.md）：长任务基准集建设 → 扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）。
+下一步：远程暴露（daemon ExposeManager + cloudflared 快速隧道 + 长期 token，spec 2026-11-29 定稿、8 任务 TDD 在途）→ 扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）→ 债项跟进（D73 大文件外迁、D110 channels 扫描域裁定）。长任务基准集已于 2026-10-24 落地（6 固定任务），移出待办。
 
 ## 6. 验证策略
 

@@ -9,8 +9,9 @@
 | 安装 / 构建 / 自检 | 支持 | 支持 | 支持 |
 | CLI（selfcheck / run / pipeline / serve / skills install / kb-index / plugins / agents / providers / mcp / settings；TUI 由裸命令或路径形态进入） | 支持 | 支持 | 支持（单行命令） |
 | 工具 exec 命令执行面 | 支持 | 支持 | 支持（Git Bash 自动探测；无 Git 时 PowerShell，末位 cmd 兜底） |
+| exec 内核级写围栏（Landlock） | 支持（可选原生依赖；包缺失/内核不支持自动降级直跑） | 不适用 | 不适用 |
 | GUI 浏览器模式（`serve` daemon + web 前端） | 支持 | 支持 | 支持 |
-| GUI 桌面端（Electron 壳 + 安装包） | 待验证 | 待验证 | 支持（NSIS 安装包，x64；命名含系统/架构以便扩 arm64/macOS） |
+| GUI 桌面端（Electron 壳 + 安装包） | 待验证 | 待验证 | 支持（NSIS 安装包，x64；命名含系统/架构以便扩 arm64/macOS；发版链附静默装冒烟门禁） |
 | 内置插件 | browser-use 可用；computer-use 不支持（manifest 平台声明置灰） | 同 Linux | browser-use / computer-use 均可用（两束均单文件内联〔browser-use 含宿主束 host.js〕，目标机零补装；浏览器形态按环境定：桌面=内置侧栏页签 / serve=系统默认浏览器 / TUI·CLI=无头〔系统已装 Chrome〕） |
 
 部署条件（三平台通用）：
@@ -19,12 +20,14 @@
 2. `dist/` 不入库：新检出须先 `pnpm install` + `pnpm build`（`pnpm cli` 已内置自动构建，可直接执行）。
 3. 写入 `~/.sunshinex/settings.json`（语义键 + providers 条目 `apiKey` / 通道条目 `secret` 内联密钥，模板见 MANUAL.md 第二节）；未配置密钥时可用 `--model stub` 先验证链路。
 4. 包管理器统一 pnpm（`packageManager` 钉版，corepack 启用后自动对齐版本）；`.npmrc` 已将 store 固定在仓内 `.pnpm-store`，依赖安装与缓存随仓库走。
-5. GUI 面（可选）：`node-pty` 为原生模块（安装期编译，serve 与终端标签依赖）；桌面端安装包经 `pnpm shell:dist` 产出（esbuild daemon 束 + node-pty 预编译产物装配，见 `scripts/prepare-pty-resource.mjs`），CI 打包矩阵当前仅 Windows。
+5. GUI 面（可选）：`node-pty` 为原生模块，六平台/架构 prebuilds 随包分发（缺失才回落 node-gyp 编译；serve 与终端标签依赖）；桌面端安装包经 `pnpm shell:dist` 产出（esbuild daemon 束 + node-pty 预编译产物装配，见 `scripts/prepare-pty-resource.mjs`）。打包与安装包冒烟不在 CI，在发版链 `scripts/release.mjs`：`shell:dist` 出 NSIS win-x64 单安装包 → `scripts/shell-dist-smoke.mjs` 静默装冒烟门禁（win-only，跨架构包由对应平台冒烟）；打包矩阵当前仅 Windows。
 6. 内置插件（可选启用）：两插件束均单文件内联（依赖内联，目标机零补装——npm 打包恒剔除 node_modules 亦无碍；browser-use 含宿主束 host.js 即 manifest 启动入口）；浏览器形态按环境定：桌面端内置侧栏页签 / serve 系统默认浏览器 / TUI·CLI 无头（系统已装 Chrome 通道）；computer-use 仅 Windows（持久 PowerShell worker 执行器）。
+7. Linux 沙箱（可选）：Landlock 写围栏依赖 optionalDependencies `@deepseek-ai/node-addon-landlock-run`（缺失不阻断安装）；包缺失/内核不支持自动降级直跑，`SUNSHINEX_SANDBOX=off` 一键关；隔离三态 `landlock | container | host` auto 探测，`selfcheck` 上屏 `isolation`（known-issue 见 MANUAL）。
 
 平台契约的机器强制（声明即须可执行）：
 
 - **CI 矩阵** `.github/workflows/ci.yml`：`ubuntu-latest + windows-latest` × Node `22`/`24`，步骤为 `pnpm install --frozen-lockfile` → `pnpm test` → `pnpm --filter sunshinex-gui test`（GUI 全量，含真 daemon e2e）→ `pnpm selfcheck`；`fail-fast: false`，避免一个组合失败掩盖其余组合（平台差异的价值恰在「哪个平台挂了」）。Windows runner 预装 Git for Windows，故 `selfcheck` 会真实走通 `resolveShell()` 的 Git Bash 命中路径；**PowerShell 一级与 ComSpec 末位在 CI 上不会被真实命中**（runner 恒有 Git Bash），其判别力全部由 `resolveShellFor` 注入式用例承载（POSIX 上亦断言 Windows 决议序）——两条分支的端到端行为如实登记为「无机器闸门，仅开发机手工验证」。
+- **发版门禁** `scripts/release.mjs`：全量验证（主仓全量 + selfcheck + GUI test/e2e〔e2e 阶段级 retry 3〕 + 壳单测 + `shell-smoke` 开发态冒烟 + `shell-dist-smoke` 安装包静默装冒烟）→ npm tgz + GUI 安装包同 Release 多附件上传；上传通道三选一（开头即决议）：gh CLI → `GITHUB_TOKEN` → git 凭据助手；非 Windows 主机无 wine 出不了 win 安装包，`--no-gui` 只发 tgz。壳单测与两级冒烟同样不在 CI，由发版链承载。
 - **流水线未覆盖项（如实登记，勿误以为已覆盖）**：`scripts/*probe*.js` 为真实模型冒烟，依赖外部 API 且按 `.gitignore` 不入库，仅开发机手动执行；macOS 语义与 Linux 同源（POSIX），runner 成本约为 Linux 十倍，按性价比省略——其专属风险面「不区分大小写但保留大小写的文件系统」已由 `windows-latest` 的同名面覆盖。
 - **文本契约**：`.gitattributes`（`* text=auto eol=lf`；二进制与 `*.snap` 显式排除转换）管入库/检出字节，`.editorconfig`（`end_of_line = lf`）管编辑器落盘字节。二者缺一不可——Git for Windows 缺省 `core.autocrlf=true`，只靠文档纪律时 Windows 侧一次提交即可引入整文件 CRLF 重写。
 - **路径判界单点** `src/paths.ts` 的 `isWithin(root, target)`：安全链 root 判界、dataDir 判界、记忆路径分类三处共用，禁止再手写 `startsWith(root + path.sep)`。该原语**刻意不做大小写归一**——POSIX 区分大小写，不敏感比较会把越界目标判为根内（fail-open 真缺口）；Windows/macOS 虽不区分，但比较双方同由 `realpath` 产出（libuv 经 `GetFinalPathNameByHandleW` 返回磁盘规范大小写），天然一致故无需归一。契约：两侧须**口径同源**（都归一或都不归一）。

@@ -1,6 +1,6 @@
 # Sunshinex 插件开发指南（PLUGIN-DEV）
 
-> 面向插件作者与维护者。规范唯一权威：`docs/superpowers/specs/2026-10-26-plugin-system-browser-computer-use-design.md` §2；运行时与校验单点 `src/config/plugins.ts`（本文与代码不一致时以代码为准并修文档）。用户使用面（启用/禁用/审批交互）见 `MANUAL.md` §6.4。
+> 面向插件作者与维护者。规范唯一权威：`docs/superpowers/specs/2026-10-26-plugin-system-browser-computer-use-design.md` §2；运行时与校验单点 `src/config/plugins.ts`（本文与代码不一致时以代码为准并修文档）；内置宿主运行时单点 `src/harness/plugin-host.ts`。用户使用面（启用/禁用/审批交互）见 `MANUAL.md` §6.4。
 
 ## 1. 插件是什么：三层分工与运行形态
 
@@ -14,7 +14,7 @@
 
 运行形态：
 
-- harness 装配期把**已启用插件**的 mcpServers 合入最终名单（用户 mcp.json 恒优先，遮蔽插件同名 server），随 `McpHost` 既有 stdio 管理懒装配（会话首次 run 前连接注册）与收口（会话结束 `mcpClose`）——插件层零新进程模型；禁用 = 不进名单 = 不 spawn。
+- harness 装配期把**已启用插件**的 mcpServers 合入最终名单（用户 mcp.json 恒优先，遮蔽插件同名 server），随 `McpHost` 既有 stdio 管理懒装配（会话首次 run 前连接注册）与收口（会话结束 `mcpClose`）——用户插件沿 McpHost 既有 stdio 管理零新进程模型；内置两插件为特例：装配期改写为本进程单宿主（每进程一宿主服务全部会话，会话键随连接 URL 下发）的 HTTP 连接，宿主起不来只损失该插件工具；禁用 = 不进名单 = 不 spawn。
 - 工具以 `mcp__<server>__<tool>` 进入模型工具面，与用户 mcp.json 登记的 server 同一通道；guard 登记制「未登记即拒」硬底线零改动（合成名单自动含启用插件的 server）。
 - 插件还可贡献技能目录（装载链最低优先级，§4.2）与 configSchema（设置页展示，§5）。
 
@@ -106,7 +106,7 @@ mcpServers 条目两级容错：**声明面 fail-closed**——`safety` 在场�
 | `command` | 是 | stdio 启动命令；`transport` 出现 `http`/`sse` 该条告警跳过（远程 server 支持后置） |
 | `args` | 否 | 启动参数（configArgs 展开前的基参） |
 | `env` | 否 | 子进程环境变量：叠加继承宿主环境，同键覆盖宿主 |
-| `transport` | 否 | 缺省 `stdio`（v1 仅此一种；manifest 面恒按 stdio 声明——browser-use 为唯一特例：装配期被改写为每进程浏览器宿主的 Streamable HTTP 连接，宿主起不来只损失浏览器工具） |
+| `transport` | 否 | 缺省 `stdio`（v1 仅此一种；manifest 面恒按 stdio 声明——内置 browser-use/computer-use 为特例：装配期被改写为本进程单宿主的 HTTP 连接（按会话隔离），宿主起不来只损失该插件工具） |
 | `cwd` | 否 | 子进程工作目录；`"."` = 插件根（装载期解析为插件根绝对路径）。其它相对路径按 harness 进程 cwd 解析、跨机不可靠——优先 `"."` 或绝对路径 |
 | `safety` | 否 | 声明式安全三类（§8）；形状矛盾整条跳过 |
 | `configArgs` | 否 | config 键 → 参数模板数组（展开规则 §5） |
@@ -158,8 +158,9 @@ settings 语义键（两级：全局 `~/.sunshinex/settings.json` 与项目级 `
 ```
 
   1. `merged = { ...configDefaults, ...settings config }`（用户值覆盖缺省）；**内置插件只有开关**：settings 遗留 config（含遗留 disabledTools）对内置插件一律不生效（merged 取缺省空档）——配置面仅用户级插件承载；
-  2. `configArgs` 逐键展开：值 `undefined` → 整键跳过；模板含 `{value}` → 替换为 `String(值)`；模板含 `{dataDir}` → 替换为项目 data 目录绝对路径；不含 `{value}`/`{dataDir}` → 仅当值为布尔 `true` 才追加纯旗标（非 true 不落参，防字符串误当旗标）。**静态 `args` 同样做 `{dataDir}` 展开**（截图等输出目录落会话数据目录的承载方式）；
-  3. `configEnv`：值 `String(值)` 注入 env。
+  2. **disabledTools（仅用户级插件）**：settings config 串数组（工具短名）→ 装配期 client 逐工具不注册（模型不可见）；坏形净化为 undefined = 全量放行。内置插件不生效（见上条）；
+  3. `configArgs` 逐键展开：值 `undefined` → 整键跳过；模板含 `{value}` → 替换为 `String(值)`；模板含 `{dataDir}` → 替换为项目 data 目录绝对路径；不含 `{value}`/`{dataDir}` → 仅当值为布尔 `true` 才追加纯旗标（非 true 不落参，防字符串误当旗标）。**静态 `args` 同样做 `{dataDir}` 展开**（截图等输出目录落会话数据目录的承载方式）；
+  4. `configEnv`：值 `String(值)` 注入 env。
 
   上例 settings config 为 `{ "port": 4000, "verbose": true, "tag": "x" }` 时，最终启动参数 = `["server.js", "--port=4000", "--verbose", "--tag=x"]`；`token` 未配置 → env 不含 `DEMO_TOKEN`；若 `verbose` 落缺省 `false` → 无旗标。
 - `config` 为自由对象原样透传（插件自校验）；`configSchema` v1 仅设置页展示，不做预检。
@@ -173,7 +174,7 @@ discovered   两级根扫描发现，manifest 合法入表（非法整插件跳�
 ```
 
 - **生效时机 = 下次会话装配**：设置页开关 / `sunshinex plugins enable|disable` / 手编 settings 改完对新会话生效；运行中会话不热切换（进程生命周期属 McpHost，热插拔后置）。
-- 进程生命周期随 harness：懒装配（首次 run 前 `mcpReady` 连接注册；无启用 server 时零开销直通）→ 会话收尾 `mcpClose` 收口（CLI 收尾 / TUI dispose / daemon 停机同源）。浏览器宿主随进程收口（stdin 管道断开即保存状态退出）；会话收口仅关本会话 MCP 连接与浏览器上下文，浏览器与宿主跨会话常驻。
+- 进程生命周期随 harness：懒装配（首次 run 前 `mcpReady` 连接注册；无启用 server 时零开销直通）→ 会话收尾 `mcpClose` 收口（CLI 收尾 / TUI dispose / daemon 停机同源）。内置宿主（浏览器/桌面）随进程收口（stdin 管道断开即收尾退出）；会话收口仅关本会话 MCP 连接与浏览器上下文/截图座位，浏览器与宿主跨会话常驻。
 - `platforms` 不匹配：装载层只标记不丢弃（设置页置灰列示），装配期剔除。
 
 ## 7. 调试
@@ -212,7 +213,7 @@ safety 三类 = 插件作者对所贡献工具的**自声明**风险类别；gua
 
 | 类别 | 声明义务 | guard 行为 |
 | --- | --- | --- |
-| `act` | 有副作用的动作 | **任何档位强制 ask，full-access 不豁免**（硬问线，先于档位判定；read-only 档直接拒；deny 规则仍最先） |
+| `act` | 有副作用的动作 | **按档位分流：read-only 拒、full-access 自动放行、acceptEdits/缺省档弹确认**（2026-11-01 裁定「恒问线」退役——full-access 不再打断全自动桌面/浏览器流；仍先于 allow 短路与 ask 面求值；deny 规则仍最先） |
 | `confirm` | 读但隐私敏感 / 高频需一次放行 | 落穿既有通用审批：acceptEdits 默认 ask、`a` = 会话级一次放行；full-access 自动放行；read-only 拒 |
 | `observe` | 纯只读观察 | 只读白名单资格，各档位直放（对齐 Read/Grep/Glob） |
 
@@ -228,14 +229,15 @@ safety 三类 = 插件作者对所贡献工具的**自声明**风险类别；gua
 
 ### browser-use（包装现成 server）
 
-- 思路：把现成 npm MCP server（`@playwright/mcp`）**钉版**为插件目录依赖（插件目录 = pnpm 工作区包），manifest 以 `node <插件>/node_modules/@playwright/mcp/cli.js` 直启——运行时零 npx 网络依赖；相对路径 + `cwd` 锚定插件根。现入口为 `server/host.js` 会话隔离宿主束（esbuild 双单文件束、零补装；内置插件只有开关）。
+- 思路：把现成 npm MCP server（`@playwright/mcp`，钉版）经 esbuild 内联为**单宿主束** `server/host.js`（全依赖图含 playwright-core 内联，零外部依赖零补装），manifest 以 `node server/host.js` + `cwd "."` 直启——host 即唯一启动入口（旧裸 CLI 双束形态已停建删除）；运行时为装配期改写的本进程单宿主 HTTP 连接（按会话隔离浏览器上下文；内置插件只有开关）。
+- 构建：`node build.mjs`——产物 gitignore 不入库，发版链 release.mjs 前置现构建；同脚本从 pnpm store 拷贝 playwright-core `browsers.json` 落插件根（束内相对定位依赖）。computer-use 同模式（`server/index.js`）。
 - `configArgs` 机制（settings config → server 参数映射）仅用户级插件承载——browser-use 现状 manifest 无配置面。
 - `safety` 不声明：浏览器操作走既有通用 MCP 审批行为；敏感面建议用户以 deny 规则兜底（如 `deny mcp__browser-use__browser_run_code_unsafe`）。
 - manifest 字段：`platforms: ["win32", "darwin", "linux"]`、`defaultEnabled: false`、server 名 `browser-use`。
 
 ### computer-use（自建 server）
 
-- 思路：`server/` TS 源构建产物经 manifest 以 `node` stdio 直启（Node 协议层 + 持久 PowerShell worker 执行器，零原生 npm 依赖）；`platforms: ["win32"]`（macOS/Linux 后置——manifest 声明即设置页自动置灰）。- safety 三类声明真实样例（guard 硬问线由声明驱动，无 server 名特判）：
+- 思路：`server/` TS 源经 esbuild 单文件束为 `server/index.js`（manifest 以 `node` + `cwd "."` 声明 stdio 直启；Node 协议层 + 持久 PowerShell worker 执行器，零原生 npm 依赖），运行时为装配期改写的本进程单宿主 HTTP 连接（`--http` 桌面共享；每会话「最近截图坐标系」与截图目录隔离）；`platforms: ["win32"]`（macOS/Linux 后置——manifest 声明即设置页自动置灰）。safety 三类声明真实样例（guard 硬问线由声明驱动，无 server 名特判）：
 
 ```json
 {

@@ -2,6 +2,7 @@
 
 > 2026-09-19 按「工具 / 上下文（记忆）/ 门禁（安全）/ 评测（优化）/ 容错（恢复）」五要素框架完成的一次实盘评估：代码现状逐项核验 + 业界最佳实践对标，结论沉淀为本文待优化项清单。
 > 评估基线 HEAD `9623a4e`（工作区另含全局配置线未提交改动，不影响本文结论）。待优化项落地后在同轮提交中翻转状态并补提交号；本文只记评估结论与债项，不承载处理规则（技术债处理规则另见 `docs/TECH-DEBT.md`）。
+> 2026-10-24 O1–O6 全闭、O7/O8 登记裁定收官（`2bbf4667`）；此后本文只读存档，新增债项另见 `docs/TECH-DEBT.md`。
 
 ## 一、评估口径与信源
 
@@ -19,10 +20,10 @@
 
 | 要素 | 完成度 | 结论 |
 |---|---|---|
-| ① 工具 | ★★★★☆ | 统一执行面 + ACI 意识领先；缺「模型如何使用工具」的质量评估闭环（O6） |
-| ② 上下文（记忆） | ★★★★★ | 全链最强项：KV-cache 三段式比 Manus 文章所述更体系化；缺 recitation（O4） |
+| ① 工具 | ★★★★☆ | 统一执行面 + ACI 意识领先；误用观测回流已落（O6 closed：usageStats 分桶→eval-run 聚合） |
+| ② 上下文（记忆） | ★★★★★ | 全链最强项：KV-cache 三段式比 Manus 文章所述更体系化；recitation 机制在座（O4 closed，缺省关待 50+ 步样本） |
 | ③ 门禁（安全） | ★★★★☆ | 分层完整；网络工具带超时+下载量护栏；进程内沙箱非 OS 级隔离（O7 登记取舍） |
-| ④ 评测（优化） | ★★★☆☆ | 结构性短板：观测面与护栏在，任务级质量评估为零（O3/O5） |
+| ④ 评测（优化） | ★★★★☆ | 基准集+手动门+误用观测已落（O3/O5/O6 closed）；真跑样本积累与深层误用分析随数据另批 |
 | ⑤ 容错（恢复） | ★★★★☆ | fail-bounded + 诚实终态达业界水准；主链模型调用带瞬时错自动重试 |
 
 ## 三、逐要素评估
@@ -31,24 +32,22 @@
 
 **已完成 / 做得好**
 
-- `ToolRegistry` 统一执行面：工具只声明不执行、安全链执行期注入；`derive()` 提供 fork 子集面（子代理工具面剔除 spawn 防递归派生）。23 项内置工具 + MCP 官方 SDK 三传输（stdio/http/sse）+ 握手身份校验，均有测试。
+- `ToolRegistry` 统一执行面：工具只声明不执行、安全链执行期注入；`derive()` 提供 fork 子集面（子代理工具面剔除 spawn 防递归派生）。内置工具面 30+（任务等待/停止/定时/团队/产物族 10 月末后持续扩容）+ MCP 官方 SDK 三传输（stdio/http/sse）+ 握手身份校验，均有测试。
 - ACI 工程对标 Anthropic「在 SWE-bench 上花在优化工具上的时间多于整体提示词」：read 工具 `L100-125` 行段读取（越界钳制、非法形态报 `INVALID_ARG` 防呆而非模糊失败）；exec 溢出截断 + 全量落盘回显路径；结构化输出 action-schema 信封与提示词协议段逐行同源；工具清单按名排序进稳定段。
+- 误用观测回流已落（O6 closed）：ToolRegistry.execute 单点五桶分计数（INVALID_ARG=模型传参误用主信号）→run 结果 toolUsage→eval-run 报告聚合。
 
-**待优化**
-
-- 无「模型实际如何使用工具」的误用观测与数据回流（Anthropic：test how the model uses your tools）——依赖 O3 基准集承载。
+**待优化**：无
 
 ### ② 上下文（记忆）
 
 **已完成 / 做得好**
 
 - 前缀缓存第一要义（CLAUDE.md §11）三段式：会话开始装载冻结快照 → 运行中一律尾追 → 轮次起点主动探测（`checkConstantsDrift` + confirmPlan 即时探测）。Manus 三条缓存实践逐条覆盖且更体系化（过期/冲突补丁行语义、四刷新点收敛、动态面全仓审计）；探针实证 41.1% → 97.9%。
-- 记忆双轨对齐 CoALA/LangGraph：learned 技能=程序性、auto memory=陈述性（提取挂 settle 单点、五重准入闸门、`/memory` 命令族），均已落地；异步管线与 memory_write 主通道为已定稿设计（9623a4e）待实施。
+- 记忆双轨对齐 CoALA/LangGraph：learned 技能=程序性、auto memory=陈述性（提取挂 settle 单点、五重准入闸门、`/memory` 命令族），均已落地；异步管线（settle 单点提取+五重准入）与 memory_write 主通道均已落地（memory/pipeline+tools/builtin 接缝）。
 - 压缩可恢复（Manus 原则）：模型驱动六要素摘要 + 失败回退确定性 + Full trace 归档留指针；不可再生事实保具体弃叙事（d919e07）。保留错误在上下文中（Manus 原则）实现一致。
+- Recitation 机制在座（O4 closed）：SUNSHINEX_RECITE_EVERY 软旋钮缺省关+reactor 步边界尾追 task 链行，A/B 首轮短任务面中性，真收益判定待 50+ 步样本。
 
-**待优化**
-
-- Recitation 缺失（O4）：Manus 以 todo.md 复述把全局目标推进模型近期注意力，对抗长循环（其任务平均 50 次工具调用）的 lost-in-the-middle；本项目仅 /goal 判据每轮评估部分覆盖，普通任务长循环无目标重申机制。可做成合法尾追行，零前缀击穿。
+**待优化**：无
 
 ### ③ 门禁（安全）
 
@@ -70,11 +69,9 @@
 - `RunLedger` per-run 账本（steps/tokens/durationMs/route 落盘）。
 - 宽预算长任务缺省（Reactor 400 步、修正环 200 轮/2M tokens/24h、命令 1800s/32MB）+ `guardrailStop` 纯函数终止检查（超时→预算→迭代）。
 - 状态栏 cache/ctx/turns/steps 观测面（会话累计口径）；端点探针脚本（probe-usage-frames / probe-context-usage）；工程门禁 tsc strict + 全量测试 + selfcheck。
+- 长任务基准集已落地（O3 closed）：6 固定任务库 + scripts/eval-run.mjs 手动门 + 干预双计数；ledger.summary() 增量化已落地（O5 closed）：runs/_summary 缓存档 record 增量维护、summary 单读 O(1)。
 
-**待优化**
-
-- 任务级质量评估为零（O3）：无固定任务库、无完成率/人工干预次数量化——五要素唯一「方向已定、决策载体已有（GOAL.md/ROADMAP）、从 0 未动工」的短板。
-- `ledger.summary()` 每次全量重读索引逐 id 读文件，O(n) 随 run 数线性劣化（O5，量小不急）。
+**待优化**：无
 
 ### ⑤ 容错（恢复）
 
@@ -84,8 +81,7 @@
 - 判据错误分级 `classifyJudgeError`（fatal 401/402/403/quota/model not found 不重试→failed-with-reason；recoverable 超时/断连/5xx 重试 ≤3 → paused 显式续走，nodes.ts:39）+ impossible 三值终局防空转。
 - 模型超时 600s AbortController；FileStore 双防线（读侧空/撕裂 JSON 回退自愈 + 写侧临时文件 rename 原子替换）；会话日志 JSONL 尾行撕裂重放到上一条完整事件；子代理失败隔离（捕获 → 补丁行 → 父模型决策）；stopReason 显式化、paused 不伪造完成。
 
-**待优化**
-
+**待优化**：无
 
 ## 四、待优化项清单
 
