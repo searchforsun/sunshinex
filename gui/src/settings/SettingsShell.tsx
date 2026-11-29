@@ -169,7 +169,10 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
     const COLLAPSE_AT = THREAD_FILL_MAX_PX + 220; // 1002:视口 CSS 宽低于此=右区将进满宽收窄区
     const ro = new ResizeObserver((entries) => {
       const w = entries[entries.length - 1]!.contentRect.width * zoomScale();
-      setCollapsed((cur) => (cur ? w >= COLLAPSE_AT + 120 : w < COLLAPSE_AT));
+      // 滞回:收起态要 w≥EXPAND_AT 才翻展开(否则保持收起);展开态 w<COLLAPSE_AT 才翻收起。
+      // 十二修前写成 `G ? A>=Z+120 : A<Z`——三目取反了:收起态任何 <1122 都翻回展开,
+      // 即每个 resize 事件在全部 <1122 区间反复横跳=历轮「闪动/卡图标态」的真正根子
+      setCollapsed((cur) => (cur ? w >= COLLAPSE_AT + 120 ? false : true : w < COLLAPSE_AT));
     });
     ro.observe(document.documentElement);
     return () => ro.disconnect();
