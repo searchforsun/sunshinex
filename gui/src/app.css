@@ -5288,3 +5288,8 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-editor-modal.sx-channel-add { height: min(700px, 86vh); } /* 620→700(2026-11-29 用户裁定「再次增加高度,显示出来高级设置位置」):快速创建态「高级设置」头行免滚直显;86vh 视口不够时自缩 */
 .sx-channel-add .sx-editor-modal-body { overflow: hidden; }
 .sx-channel-add .sx-editor-modal-fields { flex: 1; min-height: 0; overflow-y: auto; padding-right: 2px; }
+
+/* 平台图标进下拉(2026-11-29 用户裁定「卡片和下拉选项选中都显示对应平台的图标」):trigger 当值
+   与选项行图标与文字的间距;尺寸 14 遵 CLAUDE.md §13.1 规则 7 */
+.sx-dd-opt-icon { flex: none; color: var(--fg-secondary); margin-right: 6px; }
+.sx-dd-trigger .sx-dd-opt-icon { margin-right: 6px; }

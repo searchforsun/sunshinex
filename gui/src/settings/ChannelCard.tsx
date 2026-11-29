@@ -1,6 +1,6 @@
 import { Pencil, PlugZap, ShieldCheck, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
-import { supportsPermissionCheck } from '../sidebar/use-menu-channels';
+import { platformMeta, supportsPermissionCheck } from '../sidebar/use-menu-channels';
 import { Switch } from './components';
 import { allowLabel, displayNameOf, modeLabel, platformLabel } from './channel-drafts';
 import type { ChannelDraft } from './channel-drafts';
@@ -31,6 +31,11 @@ export function ChannelCard({ d, healthRow, busy, onDelete, onTest, onEdit, onTo
     <li className="sx-rc">
       <div className="sx-rc-head">
         <span className={`sx-api-dot ${healthRow?.connected ? 'present' : 'missing'}`} data-tip={healthRow?.detail ?? ''} aria-hidden="true" />
+        {/* 平台图标(2026-11-29 用户裁定「卡片显示对应平台的图标」):侧栏通道组同源 platformMeta */}
+        {(() => {
+          const PlatformIcon = platformMeta(d.platform).Icon;
+          return <PlatformIcon size={14} strokeWidth={1.75} aria-hidden="true" className="sx-rc-icon" />;
+        })()}
         <span className="sx-rc-title">{displayNameOf(d)}</span>
         <span className="sx-rc-subtitle">{platformLabel(d.platform)}</span>
         <span className="sx-rc-head-acts">

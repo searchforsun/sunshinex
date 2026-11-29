@@ -56,7 +56,8 @@ export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder
               ariaLabel={t('Platform', '平台')}
               value={form.platform}
               placeholder={t('Choose a platform…', '选择平台…')}
-              options={CHANNEL_PLATFORMS.filter((p) => p.supports).map((p) => ({ v: p.v, l: t(p.en, p.zh) }))}
+              // 行级平台图标(2026-11-29 用户裁定「卡片和下拉选项选中都显示对应平台的图标」)
+              options={CHANNEL_PLATFORMS.filter((p) => p.supports).map((p) => ({ v: p.v, l: t(p.en, p.zh), icon: p.Icon }))}
               onChange={(v: string) => setForm({ ...form, platform: v })}
             />
           ) : (
@@ -64,7 +65,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder
               ariaLabel={t('Platform', '平台')}
               value={form.platform}
               disabled
-              options={[{ v: form.platform, l: platformLabel(form.platform) }]}
+              options={[{ v: form.platform, l: platformLabel(form.platform), icon: platformMeta(form.platform).Icon }]}
               onChange={() => undefined}
             />
           )}

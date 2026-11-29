@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { t } from '../i18n';
 
 /**
@@ -19,6 +20,9 @@ import { t } from '../i18n';
 export interface SelectOption {
   readonly v: string;
   readonly l: string;
+  /** 行级平台/类别图标（2026-11-29 用户裁定「卡片和下拉选项选中都显示对应平台的图标」——
+   *  通道平台选择消费;可选,缺席行零变化) */
+  readonly icon?: LucideIcon;
 }
 
 /** 弹层翻转测量单点（Select/MultiSelect 共用,原两份逐字克隆收敛;2026-11-22 用户裁定
@@ -153,6 +157,7 @@ export function Select(props: {
 
   const current = options.find((o) => o.v === value);
   const listId = useId();
+  const CurrentIcon = current?.icon;
   return (
     <div className={className === undefined ? 'sx-dd' : `sx-dd ${className}`} ref={wrapRef}>
       <button
@@ -167,29 +172,35 @@ export function Select(props: {
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onTriggerKey}
       >
+        {/* 当值平台图标(2026-11-29 用户裁定「选中显示对应平台的图标」;缺席行零变化) */}
+        {CurrentIcon !== undefined && <CurrentIcon size={14} strokeWidth={1.75} aria-hidden="true" className="sx-dd-opt-icon" />}
         <span className={`sx-dd-value${current === undefined ? ' placeholder' : ''}`}>{current?.l ?? placeholder ?? ''}</span>
         <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
       </button>
       {open && (
         <ul ref={popRef} className={`sx-dd-pop${dropUp ? ' sx-dd-pop-up' : ''}`} role="listbox" id={listId} aria-label={ariaLabel} onKeyDown={onListKey}>
-          {options.map((o, i) => (
-            <li key={o.v}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={o.v === value}
-                className={`sx-dd-opt${i === active ? ' active' : ''}`}
-                ref={o.v === value ? activeRef : undefined}
-                data-tip={o.l} /* 长项目名省略后 hover 显全名(2026-10-31 用户裁定);data-tip=
-                                  项目统一气泡面(全局单例层),title 原生提示与项目风格不合已退役 */
-                onMouseEnter={() => setActive(i)}
-                onClick={() => pick(o.v)}
-              >
-                <span className="sx-dd-opt-label">{o.l}</span>
-                {o.v === value && <span className="sx-dd-opt-check" aria-hidden="true">✓</span>}
-              </button>
-            </li>
-          ))}
+          {options.map((o, i) => {
+            const OptIcon = o.icon;
+            return (
+              <li key={o.v}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={o.v === value}
+                  className={`sx-dd-opt${i === active ? ' active' : ''}`}
+                  ref={o.v === value ? activeRef : undefined}
+                  data-tip={o.l} /* 长项目名省略后 hover 显全名(2026-10-31 用户裁定);data-tip=
+                                    项目统一气泡面(全局单例层),title 原生提示与项目风格不合已退役 */
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => pick(o.v)}
+                >
+                  {OptIcon !== undefined && <OptIcon size={14} strokeWidth={1.75} aria-hidden="true" className="sx-dd-opt-icon" />}
+                  <span className="sx-dd-opt-label">{o.l}</span>
+                  {o.v === value && <span className="sx-dd-opt-check" aria-hidden="true">✓</span>}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
