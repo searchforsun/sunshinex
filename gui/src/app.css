@@ -145,7 +145,8 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 .sx-welcome-nav { position: absolute; top: 10px; left: 10px; z-index: 50; display: flex; align-items: center; gap: 4px; }
 .sx-navbtns { display: flex; align-items: center; gap: 2px; }
 .sx-menu-head .sx-navbtns { margin-left: 8px; } /* 菜单头驻位:品牌字与钮对间距 */
-/* 顶栏 [|](菜单切换)与右侧窗控同款 26px;左缘镜像 right:8(顶栏 padding 12 → 负 margin 4)。
+/* 顶栏 [|](菜单切换)与右侧窗控同款:26px 钮体(min 32 触控,Task 7 批C 站点B/C);左缘镜像
+   right:8(顶栏 padding 12 → 负 margin 4)。
    2026-10-25 前进/后退钮对先于其渲染(菜单关闭态):负边距只认首元素位,其后随 topbar gap */
 .chat-topbar > .sx-menu-toggle:first-child { width: 26px; height: 26px; min-width: 32px; min-height: 32px; margin-left: -4px; } /* 远程暴露 Task 7(批C)触控站点B:26→min 32(顶栏 [|] 菜单切换=移动端主入口;40px 顶栏容得) */
 /* 「打开」分体钮(2026-10-27 用户需求,紧随 [｜]):主钮=默认应用开工作区,∨=已装预设菜单;
@@ -3063,7 +3064,7 @@ input.sx-setting-input { width: 100%; }
    主列顶栏无条件 150px 白占=窄主栏标题被挤进剩余窄条而右侧看似空着;浮窗抽屉态(抽屉关=主列
    裸露;抽屉开=该区被抽屉盖住本不可用)与停靠折叠态(32px 骨架兜不住 ~150px 簇)照旧预留 */
 .sx-shell.sx-desktop.sx-sidebar-float .chat-topbar,
-.sx-shell.sx-desktop.sx-sidebar-collapsed .chat-topbar { padding-right: 122px; } /* 2026-11-28 四轮裁定「sunx 进入群聊图标要和 [|] 挨着」:150→122,贴窗控簇左缘 */
+.sx-shell.sx-desktop.sx-sidebar-collapsed .chat-topbar { padding-right: 144px; } /* 远程暴露 Task 7(批C) fix1(评审 M1):站点C 窗控钮 min 32 → 簇 134(right:8 → 左缘=W-142),让位 122→144;2026-11-28「sunx 群聊图标贴 [|]」裁定相应回移(贴簇左缘语义不变) */
 /* dragrail 104/148 安全边与 topbar-drag margin-left:24 均为位图错位让路(2026-10-25/24 案)——
    JS 拖拽下 rail z1 低于一切钮簇(z50/z90),钮优先天然成立,安全边收回纯设计间距 */
 .sx-shell.sx-desktop .sx-dragrail { position: fixed; top: 0; height: 40px; left: calc(var(--menu-occ, 0px) + 12px); right: calc(12px + var(--sidebar-w, 0px)); z-index: 1; }
@@ -3130,8 +3131,10 @@ input.sx-setting-input { width: 100%; }
 /* ===== 2026-10-23 用户裁定:自绘窗控簇(撤 WCO 方块)——[|] 侧栏开关 + − □ ×,
    sx-iconbtn 同款圆角 hover;fixed 右上常驻(页签视图亦在场) */.sx-wincontrols { position: fixed; top: 0; right: 8px; height: 40px; display: flex; align-items: center; gap: 2px; z-index: 90; }.sx-winbtn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; min-width: 32px; min-height: 32px; border-radius: var(--radius-sm); color: var(--fg-icon); } /* 远程暴露 Task 7(批C)触控站点C:26→min 32(菜单头收起钮+fixed 窗控钮;所在带均 40px 高,min 32 容得不破布局) */.sx-winbtn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.sx-winbtn:active { background: color-mix(in srgb, var(--fg) 12%, transparent); }
 /* 页签条右留簇位 + 页签条空档即拖拽区(钮不拖)——2026-10-23 [|] 入簇:簇=|+−□× 四钮
-   (4×26+3×2=110,right:8 → 簇左缘=W-118),让位 92→120 */
-.sx-shell.sx-desktop .sx-tabstrip { padding-right: 120px; } /* 右缘让位窗控簇;条空白处拖窗走 data-drag-band,按钮由监听排除 */
+   (原 4×26+3×2=110,right:8 → 簇左缘=W-118),让位 92→120;
+   远程暴露 Task 7(批C) fix1(评审 M1):站点C 窗控钮 min 32 → 簇 4×32+3×2=134(right:8 →
+   左缘=W-142),让位 120→144(134+8+2 余量) */
+.sx-shell.sx-desktop .sx-tabstrip { padding-right: 144px; } /* 右缘让位窗控簇;条空白处拖窗走 data-drag-band,按钮由监听排除 */
 .sx-shell:not(.sx-desktop) .sx-tabstrip { padding-right: 40px; } /* web:固定 [|] 钉窗口右缘(占 W-34..W-8),页签内容止步让位 */
 
 /* 2026-10-24 用户实测:页签搜索弹窗行是 div[role=button](非真 button),落拖拽区致桌面点击变拖窗——
@@ -5104,7 +5107,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-group-runpill .run-spinner { width: 12px; height: 12px; border-width: 2px; }
 .sx-group-runpill-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-group-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
-.sx-shell.sx-desktop .sx-group-page .sx-group-topbar { padding-right: 126px; }
+.sx-shell.sx-desktop .sx-group-page .sx-group-topbar { padding-right: 144px; } /* 远程暴露 Task 7(批C) fix1(评审 M1 同机制站):站点C 窗控钮 min 32 → 簇左缘=W-142,让位 126→144(旧 126 仅覆盖旧簇 118) */
 .sx-shell:not(.sx-desktop) .sx-group-page .sx-group-topbar { padding-right: 44px; }
 /* 查询侧栏展开时主列右缘已在窗控簇左侧：顶栏不再让位窗控，⋯ 贴主列右缘 */
 .sx-shell.sx-desktop .sx-group-page.searching .sx-group-topbar,
