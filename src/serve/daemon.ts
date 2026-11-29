@@ -1310,6 +1310,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/settings/channels', auth: true, run: async (_req, res) => this.handleChannelsGet(res) },
     { method: 'PUT', path: '/settings/channels', auth: true, run: (req, res) => this.handleChannelsPut(req, res) },
     { method: 'GET', path: '/channels', auth: true, run: async (_req, res) => channelsHandlers.handleChannelsList(this.channelsHandlerIo, res) },
+    // 快速创建（2026-11-29 用户裁定「扫码创建应用,预置好权限,通过后直接使用,默认快速创建」）:
+    // 飞书应用注册 Device Flow 无状态中继（协议见 channels/quickcreate.ts;注册在 :id 前缀路由前
+    // 防 quick-create 被当 :id 误配——同 bindings DELETE 先行惯例）
+    { method: 'POST', path: '/channels/quick-create/begin', auth: true, run: async (_req, res) => channelsHandlers.handleChannelsQuickCreateBegin(this.channelsHandlerIo, res) },
+    { method: 'POST', path: '/channels/quick-create/poll', auth: true, run: async (req, res) => channelsHandlers.handleChannelsQuickCreatePoll(this.channelsHandlerIo, req, res) },
     { method: 'POST', path: '/channels/:id/test', auth: true, run: async (_req, res, p) => channelsHandlers.handleChannelsTest(this.channelsHandlerIo, res, p.id) },
     // 通道权限自检（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗说明」）:
     // dry-run 独立实例探测,返 {ok, rows:[{scope,label,required,granted,fallback}]}

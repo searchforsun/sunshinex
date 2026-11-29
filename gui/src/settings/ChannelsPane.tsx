@@ -6,11 +6,12 @@ import { CHANNEL_PLATFORMS, supportsPermissionCheck } from '../sidebar/use-menu-
 import { EditorModal, EmptyState, ErrorBanner, ModalShell } from './components';
 import { ChannelCard } from './ChannelCard';
 import { ChannelModalForm } from './ChannelModalForm';
+import { ChannelQuickCreate } from './ChannelQuickCreate';
 import { displayNameOf, identityOf, EMPTY_FORM, mergeDrafts, newChannelId, splitUserIds, toMsg } from './channel-drafts';
 import { notifyChannelsChanged } from '../sidebar/use-menu-channels';
 import { SESSION_DELETED_EVENT } from '../session-events';
 import type { ChannelDraft, ChannelForm, ChannelModal } from './channel-drafts';
-import type { ChannelConfigMsg, ChannelHealthRowMsg, ChannelPermissionRowMsg } from '../connection-api';
+import type { ChannelConfigMsg, ChannelHealthRowMsg, ChannelPermissionRowMsg, QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
 import type { SunxTemplateEntry } from '../connection-types';
 import type { WorkspaceRow } from '../connection';
 
@@ -25,6 +26,11 @@ import type { WorkspaceRow } from '../connection';
  * (状态点+应用名称+平台副标+操作簇,ChannelCard)。卡片无内嵌表单——全部编辑走弹窗
  * (EditorModal+ChannelModalForm 字段面)。保存 → putChannels 全表(secret 随条目内联,2026-11-22
  * 裁定)→ 成功自动 testChannel。
+ *
+ * 新增弹窗双模式(2026-11-29 用户裁定「可以选择快速创建/自主创建,默认快速创建」):顶部胶囊分段
+ * (sx-seg);quick=ChannelQuickCreate 扫码件+ChannelModalForm(variant quick,凭证缺席)+高级折叠;
+ * manual=完整 ChannelModalForm(variant full,凭证手输)+高级折叠。扫码成功即自动保存+试连
+ * (「通过后直接使用」);编辑弹窗仍 full 单形态。
  *
  * 读面/回填:挂载时 channelsView(健康)+ settingsChannels(配置)双源并行 mergeDrafts——配置行逐字段
  * 回填弹窗草稿真值,dirty 卡不覆盖,removed 墓碑防轮询复活;健康 5s 轮询只刷状态点。
@@ -49,6 +55,10 @@ export interface ChannelsPaneConn {
   /** GET /channels/:id/permissions（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗
    *  说明,卡片一个按钮」）:可选——旧测试桩缺席时按钮/自动检测静默跳过 */
   channelPermissions?(id: string): Promise<{ ok: boolean; rows: ChannelPermissionRowMsg[]; error?: string }>;
+  /** 飞书快速创建(2026-11-29 用户裁定「扫码创建应用,默认快速创建」):可选——旧测试桩缺席时
+   *  快速面板显「不支持」提示,引导切自主创建 */
+  quickCreateBegin?(): Promise<QuickCreateBeginMsg>;
+  quickCreatePoll?(deviceCode: string): Promise<QuickCreatePollMsg>;
 }
 
 /** 健康徽标轮询窗(毫秒;brief §12 裁定 5s 一次) */
@@ -72,7 +82,7 @@ export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
    *  提示色规范见 CLAUDE.md;useAutoToast 单点,D113——原手写 timer 克隆退役) */
   const { toast: testToast, showToast } = useAutoToast<{ tone: 'ok' | 'warn' | 'err'; text: string }>();
   const [modal, setModal] = useState<ChannelModal | null>(null);
-  const [form, setForm] = useState<ChannelForm>(EMPTY_FORM);
+  const [formState, setForm] = useState<ChannelForm>(EMPTY_FORM); // 状态名 formState:submitChannel(override) 内以局部 form=合并覆写值承接,防同名遮蔽混淆
   const [formError, setFormError] = useState('');
   /** 本会话已删通道 id 墓碑(mergeDrafts 防复活面) */
   const removedRef = useRef<Set<string>>(new Set());
@@ -244,12 +254,16 @@ export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
       });
   };
 
+  /** 新增弹窗创建方式(2026-11-29 用户裁定「默认快速创建」):quick=扫码(平台钉飞书,凭证协议回传);
+   *  manual=自主(平台自选,凭证手输)。编辑弹窗不受此态影响(恒 full) */
+  const [createMode, setCreateMode] = useState<'quick' | 'manual'>('quick');
   /** 打开弹窗:add=写面缺省草稿(平台待选);edit=卡片草稿逐字段回填(settingsChannels 真值已
    *  经 mergeDrafts 回填进草稿;secret 回显已存值——2026-11-22 内联可回显裁定) */
   const openModal = (d: ChannelDraft | null): void => {
     setFormError('');
     if (d === null) {
       setForm(EMPTY_FORM);
+      setCreateMode('quick'); // 默认快速创建(2026-11-29 用户裁定)
       setModal({ mode: 'add' });
     } else {
       setForm({ platform: d.platform, name: d.name, secret: d.secret, appId: d.appId, rootText: d.rootText, mode: d.mode, model: d.model, effort: d.effort, sessionKind: d.sessionKind, charter: d.charter, commands: d.commands, allowKind: d.allowKind, userIdsText: d.userIdsText });
@@ -265,9 +279,12 @@ export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
   /** 弹窗保存:putChannels 全表读改写(secret 随条目内联,2026-11-22 裁定)→ 成功关弹窗 + 重拉 +
    *  自动 testChannel 一次。id 新增时自动生成;编辑保留原 id(平台锁定同因)。
    *  在途门全程闭合(D112:原中途 setSavingId('')→取名腿再置 savingId 有空窗,试连期可再触发写
-   *  与回填写竞态)——单链收口,save/试连/自动取名全程 busy,收尾统一放门 */
-  const submitChannel = (): void => {
+   *  与回填写竞态)——单链收口,save/试连/自动取名全程 busy,收尾统一放门。
+   *  override(2026-11-29 快速创建):扫码成功即携协议回传凭证自动走本链——「通过后直接使用」;
+   *  缺省=表单当前值(手动保存) */
+  const submitChannel = (override?: Partial<ChannelForm>): void => {
     if (modal === null || savingId !== '' || drafts === null) return;
+    const form = { ...formState, ...override };
     const platform = CHANNEL_PLATFORMS.find((p) => p.v === form.platform);
     if (modal.mode === 'add' && (platform === undefined || !platform.supports)) {
       setFormError(t('Choose a platform', '请选择平台'));
@@ -285,6 +302,11 @@ export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
     }
     if (form.allowKind === 'list' && splitUserIds(form.userIdsText).length === 0) {
       setFormError(t('Allow-list needs at least one user id', '白名单准入至少需要一个 userId'));
+      return;
+    }
+    // 快速创建手动保存门(2026-11-29):扫码未完成凭证为空——显式提示,不落死通道
+    if (modal.mode === 'add' && createMode === 'quick' && override === undefined && (form.appId.trim() === '' || form.secret === '')) {
+      setFormError(t('Scan the QR code with Feishu first, or switch to manual setup.', '请先用飞书扫码完成创建，或切换到「自主创建」。'));
       return;
     }
     // 唯一标识去重(2026-11-23 用户裁定「根据 AppID 去重,其他应用也根据唯一标识去重,保存时
@@ -361,7 +383,7 @@ export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
   const pickWorkspaceFolder = (): void => {
     const nativePick = window.sunshinex?.pickFolder;
     if (nativePick === undefined) return;
-    void nativePick(form.rootText !== '' ? form.rootText : undefined).then(
+    void nativePick(formState.rootText !== '' ? formState.rootText : undefined).then(
       (p) => {
         if (p !== null) setForm((f) => ({ ...f, rootText: p }));
       },
@@ -410,7 +432,9 @@ export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
       </ul>
       {/* 新增/编辑弹窗:标题=应用名称(2026-11-22 用户裁定「应用名称是飞书1,编辑 feishu-1 是什么」
           ;未命名回退平台默认名占位——与卡面同源 displayNameOf,2026-11-25 用户裁定);字段面
-          ChannelModalForm 单点 */}
+          ChannelModalForm 单点。新增=双创建方式分段(2026-11-29 用户裁定「默认快速创建」):
+          quick=扫码件(凭证协议回传,成功即自动保存)+quick 表单(平台钉飞书);manual=full 表单;
+          编辑=full 单形态(无分段) */}
       {modal !== null && (
         <EditorModal
           open
@@ -418,9 +442,49 @@ export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
             ? t('New channel', '新增通道')
             : t(`Edit ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`, `编辑 ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`)}
           onClose={() => setModal(null)}
-          onSubmit={submitChannel}
+          onSubmit={() => submitChannel()}
         >
-          <ChannelModalForm modal={modal} form={form} setForm={setForm} formError={formError} onPickFolder={pickWorkspaceFolder} modelChoices={modelChoices} sunxTemplates={sunxTemplates} />
+          {modal.mode === 'add' && (
+            <div className="sx-seg" role="tablist" aria-label={t('Create method', '创建方式')}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={createMode === 'quick'}
+                className={`sx-seg-item${createMode === 'quick' ? ' active' : ''}`}
+                onClick={() => {
+                  setCreateMode('quick');
+                  setForm((f) => ({ ...f, platform: 'feishu' })); // 快速=钉飞书
+                  setFormError('');
+                }}
+              >
+                {t('Quick create', '快速创建')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={createMode === 'manual'}
+                className={`sx-seg-item${createMode === 'manual' ? ' active' : ''}`}
+                onClick={() => {
+                  setCreateMode('manual');
+                  setFormError('');
+                }}
+              >
+                {t('Manual setup', '自主创建')}
+              </button>
+            </div>
+          )}
+          {modal.mode === 'add' && createMode === 'quick' && (
+            <ChannelQuickCreate
+              conn={conn}
+              onCredentials={(appId, secret) => {
+                // 扫码成功即自动落库+试连(2026-11-29 用户裁定「通过后直接使用」):凭证并入表单
+                // 走既有保存链(自动权限检测/自动取名/测试回执全继承)
+                setForm((f) => ({ ...f, appId, secret }));
+                submitChannel({ appId, secret, platform: 'feishu' });
+              }}
+            />
+          )}
+          <ChannelModalForm modal={modal} form={formState} setForm={setForm} formError={formError} onPickFolder={pickWorkspaceFolder} modelChoices={modelChoices} sunxTemplates={sunxTemplates} variant={modal.mode === 'add' && createMode === 'quick' ? 'quick' : 'full'} />
         </EditorModal>
       )}
       {/* 删除确认弹窗(2026-11-23 用户裁定「弹窗确认,不是原地二次确认」):文案明示真删除

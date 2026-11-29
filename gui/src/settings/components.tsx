@@ -276,6 +276,26 @@ interface ModalFieldProps {
   readonly children: ReactNode;
 }
 
+/** 高级设置折叠壳（2026-11-29 用户裁定「除了一些必须设置的,其他的设置可以放到高级折叠中;
+ *  折叠形式也是 C 端的样式」）:单行头钮(label+chevron 随开合旋转)+展开体——圆角卡面,
+ *  非 fieldset 表单语言。开合态本组件自持;defaultOpen 供深链/测试面 */
+export function AdvancedCollapse({ label, children, defaultOpen = false }: {
+  readonly label: ReactNode;
+  readonly children: ReactNode;
+  readonly defaultOpen?: boolean;
+}): JSX.Element {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className={`sx-adv${open ? ' open' : ''}`}>
+      <button type="button" className="sx-adv-head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="sx-adv-label">{label}</span>
+        <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="sx-adv-chev" />
+      </button>
+      {open && <div className="sx-adv-body">{children}</div>}
+    </div>
+  );
+}
+
 /** 弹窗表单行(2026-10-30 用户裁定:弹窗内容对齐主设置面 SettingsForm 卡+行形态):每字段=
  *  标签行(label+hint,字级对齐 .sx-setting-label/.sx-setting-desc)+控件行;行距/分隔线由
  *  app.css 2026-10-30 追加段(.sx-modal-field-*)承接,四编辑弹窗(MCP/Agents/Plugins/Providers)

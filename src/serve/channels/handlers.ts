@@ -29,6 +29,7 @@ import type { ChannelsEngine } from './engine';
 import type { ChannelsBindingsStore } from './store';
 import { parseChannelsKey } from './model';
 import type { ChannelConfig } from './model';
+import { feishuQuickCreateBegin, feishuQuickCreatePoll } from './quickcreate';
 
 /** HTTP 面触点（daemon 单点注入；engine/bindings 单例；sessions 表供枚举活跃标注与解除回收判据） */
 export interface ChannelsHandlerIo {
@@ -54,6 +55,28 @@ export function handleChannelsList(io: ChannelsHandlerIo, res: http.ServerRespon
 export async function handleChannelsTest(io: ChannelsHandlerIo, res: http.ServerResponse, id: string): Promise<void> {
   io.send(res, 200, await io.engine.test(id));
 }
+
+/** POST /channels/quick-create/begin（2026-11-29 用户裁定「通道支持扫码创建应用,默认快速创建」）：
+ *  飞书智能体应用注册 Device Flow ① begin——daemon 无状态中继（协议见 quickcreate.ts 头注）。
+ *  上游失败 502 {error}（外部服务不可达=网关面错误,非调用方参数问题）;fetchImpl 单测注入 */
+export async function handleChannelsQuickCreateBegin(io: ChannelsHandlerIo, res: http.ServerResponse, fetchImpl?: typeof fetch): Promise<void> {
+  try {
+    io.send(res, 200, await feishuQuickCreateBegin(fetchImpl ?? fetch));
+  } catch (e) {
+    io.send(res, 502, { error: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/** POST /channels/quick-create/poll body {deviceCode}（同上③）：一次轮询归一结果——pending/success/
+ *  denied/expired/error 五态原样透传;deviceCode 缺席/非串 400 */
+export async function handleChannelsQuickCreatePoll(io: ChannelsHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, fetchImpl?: typeof fetch): Promise<void> {
+  const parsed = await io.readJson(req);
+  if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
+  const deviceCode = (parsed.body as { deviceCode?: unknown } | null)?.deviceCode;
+  if (typeof deviceCode !== 'string' || deviceCode === '') return io.send(res, 400, { error: 'deviceCode must be a string' });
+  io.send(res, 200, await feishuQuickCreatePoll(deviceCode, fetchImpl ?? fetch));
+}
+
 
 /** PUT /channels/:id/secret body {secret: string}（内联裁定,权威口径 model.ts 头注）：通道密钥写面
  *  ——把密钥写进**全局 settings.json 的 channels 键对应条目**的 secret 字段（密钥随配置项存放、

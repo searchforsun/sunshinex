@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ChannelsPane } from './ChannelsPane';
 import type { ChannelsPaneConn } from './ChannelsPane';
-import type { ChannelConfigMsg, ChannelHealthRowMsg } from '../connection-api';
+import type { ChannelConfigMsg, ChannelHealthRowMsg, QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
 import { SESSION_DELETED_EVENT } from '../session-events';
 
 /**
@@ -35,7 +35,7 @@ const healthRow = (over: Partial<ChannelHealthRowMsg> = {}): ChannelHealthRowMsg
  *  opts.cfg = GET /settings/channels 配置读面初始应答——已有通道弹窗回填真值的数据源。
  *  写面回显语义：putChannels 成功后配置读面返回刚写的全表（daemon 写盘后 handleChannelsGet
  *  同语义）——保存后的卡片与行内试连结果经重拉存活，真实链路同径） */
-function makeConn(chans: ChannelHealthRowMsg[] = [], opts: { cfg?: ChannelConfigMsg[]; templates?: Array<{ id: string; name: string; description?: string; charter: string; shadowed?: boolean }> } = {}) {
+function makeConn(chans: ChannelHealthRowMsg[] = [], opts: { cfg?: ChannelConfigMsg[]; templates?: Array<{ id: string; name: string; description?: string; charter: string; shadowed?: boolean }>; quick?: { begin?: Promise<QuickCreateBeginMsg>; polls?: QuickCreatePollMsg[] } } = {}) {
   let current: ChannelConfigMsg[] = opts.cfg ?? [];
   const channelsView = vi.fn(async () => ({ channels: chans }));
   const settingsChannels = vi.fn(async () => ({ channels: current, warnings: [] }));
@@ -49,8 +49,27 @@ function makeConn(chans: ChannelHealthRowMsg[] = [], opts: { cfg?: ChannelConfig
   const models = vi.fn(async (): Promise<{ choices: Array<{ id: string; model: string }> }> => ({ choices: [{ id: 'bigmodel/glm-5.3', model: 'glm-5.3' }] }));
   const workspaces = vi.fn(async () => [{ slug: 'proj-a', root: 'D:/proj/a', mtime: 1, sessionCount: 0 }]);
   const sunxTemplates = vi.fn(async () => ({ entries: opts.templates ?? [], warnings: [] }));
-  const conn = { channelsView, settingsChannels, putChannels, testChannel, deleteChannel, channelPermissions, models, workspaces, sunxTemplates } as unknown as ChannelsPaneConn;
-  return { conn, channelsView, settingsChannels, putChannels, testChannel, deleteChannel, channelPermissions, models, workspaces, sunxTemplates };
+  // 快速创建桩(2026-11-29):begin 即回;polls 按序出队(耗尽后停留末项);interval=0(下限钳 1s)
+  const quickCreateBegin = vi.fn(async (): Promise<QuickCreateBeginMsg> => opts.quick?.begin ?? { deviceCode: 'dc-1', userCode: 'AB12-CD34', verifyUrl: 'https://open.feishu.cn/page/launcher?user_code=AB12-CD34', expiresInSeconds: 3600, intervalSeconds: 0 });
+  const quickCreatePoll = vi.fn(async (): Promise<QuickCreatePollMsg> => {
+    const polls = opts.quick?.polls ?? [{ state: 'pending' as const }];
+    return polls[Math.min(quickCreatePoll.mock.calls.length - 1, polls.length - 1)]!;
+  });
+  const conn = (opts.quick !== undefined
+    ? { channelsView, settingsChannels, putChannels, testChannel, deleteChannel, channelPermissions, models, workspaces, sunxTemplates, quickCreateBegin, quickCreatePoll }
+    : { channelsView, settingsChannels, putChannels, testChannel, deleteChannel, channelPermissions, models, workspaces, sunxTemplates }) as unknown as ChannelsPaneConn;
+  return { conn, channelsView, settingsChannels, putChannels, testChannel, deleteChannel, channelPermissions, models, workspaces, sunxTemplates, quickCreateBegin, quickCreatePoll };
+}
+
+/** 打开新增弹窗并切到「自主创建」(2026-11-29 C 端化:默认快速创建,手输路径先切 Tab) */
+async function openManualAdd(): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: bi('+ New channel', '+ 新增通道') }));
+  fireEvent.click(await screen.findByRole('tab', { name: bi('Manual setup', '自主创建') }));
+}
+
+/** 打开当前弹窗的「高级设置」折叠(2026-11-29 C 端化:非常设项全部收进折叠) */
+async function openAdvanced(): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: bi('Advanced', '高级设置') }));
 }
 
 describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联回显）', () => {
@@ -70,7 +89,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
   it('adds a telegram channel via the modal and writes putChannels with the app name', async () => {
     const { conn, putChannels, testChannel } = makeConn([]);
     render(<ChannelsPane conn={conn} />);
-    fireEvent.click(await screen.findByRole('button', { name: bi('+ New channel', '+ 新增通道') }));
+    await openManualAdd(); // 默认快速创建(2026-11-29),手输路径先切「自主创建」
     // 平台缺省飞书(2026-11-22 裁定):触发钮初始即显飞书,无需手选
     expect(screen.getByRole('button', { name: bi('Platform', '平台') }).textContent).toMatch(/Feishu|飞书/);
     fireEvent.click(screen.getByRole('button', { name: bi('Platform', '平台') }));
@@ -113,6 +132,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     fireEvent.click(screen.getByRole('button', { name: bi('Edit telegram-9', '编辑 telegram-9') }));
     expect(((await screen.findByLabelText(bi('App name', '应用名称'))) as HTMLInputElement).value).toBe('我的TG');
     expect((screen.getByRole('button', { name: bi('Platform', '平台') }) as HTMLButtonElement).disabled).toBe(true);
+    await openAdvanced(); // 工作区/权限模式在高级折叠(2026-11-29 C 端化)
     expect((screen.getByLabelText(bi('Workspace', '工作区')) as HTMLInputElement).value).toBe('D:/proj/a');
     expect(screen.getByRole('button', { name: bi('Access mode', '权限模式') }).textContent).toContain('Accept edits');
     // 回显已存 secret（缺省密文形态）
@@ -195,11 +215,12 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
   it('warns in red when full-access mode is selected', async () => {
     const { conn } = makeConn([]);
     render(<ChannelsPane conn={conn} />);
-    fireEvent.click(await screen.findByRole('button', { name: bi('+ New channel', '+ 新增通道') }));
+    await openManualAdd(); // 默认快速创建(2026-11-29),手输路径先切「自主创建」
     // 平台缺省飞书(2026-11-22 裁定):触发钮初始即显飞书,无需手选
     expect(screen.getByRole('button', { name: bi('Platform', '平台') }).textContent).toMatch(/Feishu|飞书/);
     fireEvent.click(screen.getByRole('button', { name: bi('Platform', '平台') }));
     fireEvent.click(await screen.findByRole('option', { name: /Telegram/ }));
+    await openAdvanced(); // 权限模式在高级折叠(2026-11-29 C 端化)
     fireEvent.click(screen.getByRole('button', { name: bi('Access mode', '权限模式') }));
     fireEvent.click(await screen.findByRole('option', { name: bi('Full access', '完全访问') }));
     expect(
@@ -273,6 +294,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     const { conn, putChannels } = makeConn([healthRow({ id: 'telegram-9' })], { cfg: [cfg] });
     render(<ChannelsPane conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Edit telegram-9', '编辑 telegram-9') }));
+    await openAdvanced(); // 聊天命令在高级折叠(2026-11-29 C 端化)
     fireEvent.click(await screen.findByRole('button', { name: bi('Chat commands', '聊天命令') })); // 开弹层
     fireEvent.click(await screen.findByRole('option', { name: bi('/stop — Stop the current task', '/stop — 停止当前任务') }));
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
@@ -286,7 +308,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
   it('auto-fills the app name from the bot identity when left empty on save', async () => {
     const { conn, putChannels, testChannel } = makeConn([]);
     render(<ChannelsPane conn={conn} />);
-    fireEvent.click(await screen.findByRole('button', { name: bi('+ New channel', '+ 新增通道') }));
+    await openManualAdd(); // 默认快速创建(2026-11-29):快速未扫码保存被门拦,先切「自主创建」
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(testChannel).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(putChannels).toHaveBeenCalledTimes(2));
@@ -344,6 +366,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     await waitFor(() => expect(sunxTemplates).not.toHaveBeenCalled()); // 挂载零拉取:弹窗开启才拉
     fireEvent.click(await screen.findByRole('button', { name: bi('Edit telegram-9', '编辑 telegram-9') }));
     await waitFor(() => expect(sunxTemplates).toHaveBeenCalledTimes(1));
+    await openAdvanced(); // 会话模式在高级折叠(2026-11-29 C 端化)
     fireEvent.click(screen.getByRole('button', { name: bi('Session mode', '会话模式') }));
     fireEvent.click(await screen.findByRole('option', { name: bi('Sunx orchestration', 'Sunx 编排') }));
     const charter = await screen.findByRole('textbox', { name: bi('Charter', '品性') });
@@ -359,6 +382,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     // 保存成功弹窗自动关——重开编辑(回填真值:模式=Sunx+品性原文)改回普通会话:双键全省
     // (后端缺席=普通,旧档零迁移)
     fireEvent.click(screen.getByRole('button', { name: bi('Edit telegram-9', '编辑 telegram-9') }));
+    await openAdvanced(); // 折叠默认收起,重开后再展开
     expect((await screen.findByRole('button', { name: bi('Session mode', '会话模式') })).textContent).toContain('Sunx orchestration');
     expect((screen.getByRole('textbox', { name: bi('Charter', '品性') }) as HTMLTextAreaElement).value).toBe('# 评审品性\n结论先行');
     fireEvent.click(screen.getByRole('button', { name: bi('Session mode', '会话模式') }));
@@ -368,5 +392,38 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     const row2 = (putChannels.mock.calls[1]![0] as ChannelConfigMsg[])[0]!;
     expect(row2.sessionKind).toBeUndefined();
     expect(row2.charter).toBeUndefined();
+  });
+
+  /** ⑱ 快速创建缺省形态（2026-11-29 用户裁定「默认快速创建」）:新增弹窗默认在快速创建 Tab——
+   *  二维码已渲染(白底 svg)+平台钉飞书(无平台下拉/无 App ID/Secret 输入)+高级折叠在场+begin 单发 */
+  it('opens the add modal in quick-create mode with the QR card and no credential inputs', async () => {
+    const { conn, quickCreateBegin } = makeConn([], { quick: { polls: [{ state: 'pending' }] } });
+    const { container } = render(<ChannelsPane conn={conn} />);
+    fireEvent.click(await screen.findByRole('button', { name: bi('+ New channel', '+ 新增通道') }));
+    expect(await screen.findByRole('tab', { name: bi('Quick create', '快速创建') })).toBeDefined();
+    await waitFor(() => expect(quickCreateBegin).toHaveBeenCalledTimes(1));
+    expect(container.querySelector('.sx-qc-svg')).not.toBeNull(); // 二维码渲染
+    expect(container.querySelector('.sx-qc-platform')?.textContent).toMatch(/Feishu|飞书/); // 平台钉飞书
+    expect(screen.queryByLabelText(bi('App ID', 'App ID'))).toBeNull(); // 凭证走协议回传
+    expect(screen.queryByLabelText(bi('App secret', 'App Secret'))).toBeNull();
+    expect(screen.getByRole('button', { name: bi('Advanced', '高级设置') })).toBeDefined(); // 高级折叠在场
+    // 未扫码手动保存:显式门提示,不落死通道
+    fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
+    expect(await screen.findByText(/Scan the QR code|请先用飞书扫码/)).toBeDefined();
+  });
+
+  /** ⑲ 扫码成功自动落库（2026-11-29 用户裁定「通过后直接使用」）:poll 回 success(cli_xxx/s3cret)
+   *  → 自动 putChannels 一条 feishu 通道(appId 进 ident.appId,secret 随条目)→ 弹窗关+自动试连 */
+  it('auto-saves the channel with protocol-returned credentials when the scan succeeds', async () => {
+    const { conn, putChannels, testChannel } = makeConn([], { quick: { polls: [{ state: 'success', appId: 'cli_qrnew0000ffff', appSecret: 's3cret' }] } });
+    render(<ChannelsPane conn={conn} />);
+    fireEvent.click(await screen.findByRole('button', { name: bi('+ New channel', '+ 新增通道') }));
+    await waitFor(() => expect(putChannels).toHaveBeenCalledTimes(1), { timeout: 8000 });
+    const row = (putChannels.mock.calls[0]![0] as ChannelConfigMsg[])[0]!;
+    expect(row.platform).toBe('feishu');
+    expect(row.ident?.appId).toBe('cli_qrnew0000ffff');
+    expect(row.secret).toBe('s3cret');
+    expect(row.enabled).toBe(true);
+    await waitFor(() => expect(testChannel).toHaveBeenCalledWith(row.id));
   });
 });

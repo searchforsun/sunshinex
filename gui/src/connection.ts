@@ -49,7 +49,7 @@ import type { RestorePlan, RewindResult, RewindTarget } from './connection-types
 import type { SessionEvent } from '../../src/types';
 
 
-import type { ChannelBindingMsg, ChannelConfigMsg, ChannelHealthRowMsg } from './connection-api';
+import type { ChannelBindingMsg, ChannelConfigMsg, ChannelHealthRowMsg, QuickCreateBeginMsg, QuickCreatePollMsg } from './connection-api';
 import type { Connection } from './connection-api';
 export type { Connection } from './connection-api';
 
@@ -584,6 +584,14 @@ export function createConnection(opts: ConnectionOpts): Connection {
       return getJson<{ ok: boolean; rows: Array<{ scope: string; label: string; required: boolean; granted: boolean | null; fallback: string }>; error?: string }>(
         `/channels/${encodeURIComponent(id)}/permissions`,
       );
+    },
+    quickCreateBegin() {
+      // 快速创建①begin(2026-11-29 用户裁定「扫码创建应用,默认快速创建」):daemon 无状态中继
+      return postJson<QuickCreateBeginMsg>('/channels/quick-create/begin', {});
+    },
+    quickCreatePoll(deviceCode: string) {
+      // 快速创建③poll:一次轮询五态(success 携协议回传凭证)
+      return postJson<QuickCreatePollMsg>('/channels/quick-create/poll', { deviceCode });
     },
     channelBindings() {
       return getJson<{ bindings: ChannelBindingMsg[] }>('/channels/bindings');

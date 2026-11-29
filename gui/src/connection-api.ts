@@ -63,6 +63,23 @@ export interface ChannelPermissionRowMsg {
   fallback: string;
 }
 
+/** 飞书快速创建 begin 应答（2026-11-29;镜像 serve channels/quickcreate.ts QuickCreateBegin） */
+export interface QuickCreateBeginMsg {
+  deviceCode: string;
+  userCode: string;
+  verifyUrl: string;
+  expiresInSeconds: number;
+  intervalSeconds: number;
+}
+
+/** 飞书快速创建 poll 应答五态（success 携协议回传凭证——零手输） */
+export type QuickCreatePollMsg =
+  | { state: 'pending' }
+  | { state: 'success'; appId: string; appSecret: string; openId?: string; tenantBrand?: string }
+  | { state: 'denied' }
+  | { state: 'expired' }
+  | { state: 'error'; message: string };
+
 export interface ChannelConfigMsg {
   id: string;
   platform: 'feishu' | 'dingtalk' | 'wecom' | 'telegram' | 'mock';
@@ -156,6 +173,13 @@ export interface Connection {
    *  说明,哪些必须/哪些可选,缺失时兜底显示什么」）：dry-run 独立实例探测；rows 平台无关口径
    *  （granted null=无法在空聊天态探测，需自行确认） */
   channelPermissions(id: string): Promise<{ ok: boolean; rows: ChannelPermissionRowMsg[]; error?: string }>;
+  /** POST /channels/quick-create/begin（2026-11-29 用户裁定「扫码创建应用,预置好权限,通过后
+   *  直接使用,默认快速创建」）：飞书智能体应用注册 Device Flow ①——daemon 无状态中继;
+   *  verifyUrl=验证页完整链接（GUI 渲染二维码）;expiresInSeconds=轮询预算;intervalSeconds=轮询节奏 */
+  quickCreateBegin(): Promise<QuickCreateBeginMsg>;
+  /** POST /channels/quick-create/poll body {deviceCode}：③ 一次轮询五态——success 即携
+   *  appId/appSecret（凭证协议回传,零手输）;error=可重试的传输/上游异常（message 原文） */
+  quickCreatePoll(deviceCode: string): Promise<QuickCreatePollMsg>;
   /** GET /channels/bindings：绑定档全列（行含 rootOverride 供聊天信息条回显——Task 13 消费） */
   channelBindings(): Promise<{ bindings: ChannelBindingMsg[] }>;
   /** DELETE /channels/bindings/:key：解除绑定（journal 留盘；缺失 404 非幂等，写面从严）——
