@@ -1,15 +1,20 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, existsSync, statSync } from 'node:fs';
+import { mkdtempSync, existsSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EventEmitter } from 'node:events';
+import { createHash } from 'node:crypto';
 import {
   generateExposeToken, verifyExposeToken, loadExposeState, saveExposeState, EXPOSE_COOKIE, isTunnelRequest,
+  ExposeManager, verifySha256,
 } from './expose';
+import type { SpawnFn } from './expose';
 
 /**
- * 远程暴露原语单测（Task 1，brief: .superpowers/sdd/2026-11-29-remote-expose/task-1-brief.md）:
- * token 生成/校验面 + expose-state.json 持久化面 + cf-ray 隧道识别面。
+ * 远程暴露单测（brief: .superpowers/sdd/2026-11-29-remote-expose/task-1-brief.md + task-2-brief.md）:
+ * Task 1——token 生成/校验面 + expose-state.json 持久化面 + cf-ray 隧道识别面;
+ * Task 2——ExposeManager 子进程生命周期(spawn 面全注入,不真连网络/不真拉 cloudflared)。
  */
 
 describe('expose token', () => {
@@ -40,5 +45,140 @@ describe('expose token', () => {
     assert.equal(EXPOSE_COOKIE, 'sx_expose');
     assert.equal(isTunnelRequest({ 'cf-ray': ['x'] }), true);
     assert.equal(isTunnelRequest({ host: '127.0.0.1' }), false);
+  });
+});
+
+// ---- Task 2: ExposeManager（cloudflared 子进程生命周期）----
+
+type FakeProc = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; kill: () => boolean };
+
+/** 可编程 fake spawn：进程创建后在一个微任务里跑 script（向 stdout 写行 / emit exit）；kill 即微任务后 exit(null) */
+function fakeSpawn(script?: (p: FakeProc, i: number) => void) {
+  const procs: FakeProc[] = [];
+  const calls: { cmd: string; args: string[] }[] = [];
+  const fn = (cmd: string, args: string[]): FakeProc => {
+    calls.push({ cmd, args });
+    const p = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      kill: () => { queueMicrotask(() => p.emit('exit', null)); return true; },
+    }) as FakeProc;
+    procs.push(p);
+    if (script) queueMicrotask(() => script(p, procs.indexOf(p)));
+    return p;
+  };
+  return { fn, procs, calls };
+}
+
+const URL_LINE = '2026-01-01T00:00:00Z +----------------------------------------+\n |  Your quick Tunnel has been created! Visit it at:  |\n |  https://demo-test.trycloudflare.com               |\n +----------------------------------------------------+\n';
+
+async function waitFor(cond: () => boolean, ms = 2000): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!cond()) {
+    if (Date.now() > deadline) throw new Error('waitFor 超时');
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
+
+describe('ExposeManager', () => {
+  it('enable→解析 URL→running→持久化', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
+    const statuses: string[] = [];
+    m.onChange((x) => statuses.push(x.status));
+    const s = await m.enable();
+    assert.equal(s.status, 'running');
+    assert.equal(s.url, 'https://demo-test.trycloudflare.com');
+    assert.equal(loadExposeState(dir)?.enabled, true);
+    assert.equal(loadExposeState(dir)?.url, 'https://demo-test.trycloudflare.com');
+    // spawn 面：tunnel --url 指向本地 daemon 端口 + --no-autoupdate
+    assert.equal(sp.calls.length, 1);
+    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
+    // 幂等：running 时 enable 直接返回当前快照，不重复 spawn
+    const again = await m.enable();
+    assert.equal(again.status, 'running');
+    assert.equal(sp.calls.length, 1);
+    // onChange 在每次状态迁移时触发：starting→running→off
+    m.disable();
+    assert.equal(m.snapshot().status, 'off');
+    assert.deepEqual(statuses, ['starting', 'running', 'off']);
+  });
+
+  it('崩溃→退避重启→再次解析成功', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    // 第一次：data 后立即 exit 1；第二次：发 URL 行
+    const sp = fakeSpawn((p, i) => {
+      if (i === 0) queueMicrotask(() => { p.stdout.emit('data', Buffer.from(URL_LINE)); p.emit('exit', 1); });
+      else queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE)));
+    });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn, backoffMs: 1 });
+    const s = await m.enable();
+    assert.equal(s.status, 'running'); // 第一次解析即成功
+    await waitFor(() => m.snapshot().status === 'running' && sp.procs.length >= 2);
+    assert.ok(sp.procs.length >= 2); // spawn 被调 ≥2 次，status 最终 running
+    assert.equal(m.snapshot().url, 'https://demo-test.trycloudflare.com');
+    m.disable();
+    assert.equal(m.snapshot().status, 'off');
+  });
+
+  it('5 分钟内连崩 5 次→failed 且不再重启', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const sp = fakeSpawn((p) => {
+      queueMicrotask(() => { p.stderr.emit('data', Buffer.from('ERR tunnel session closed: dial tcp connection timeout')); p.emit('exit', 1); });
+    });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn, backoffMs: 0, maxFails: 5, failWindowMs: 300_000 });
+    const s = await m.enable(); // enable 等到 failed 才 resolve
+    assert.equal(s.status, 'failed');
+    assert.match(s.error ?? '', /dial tcp connection timeout/); // error 带最后一次 stderr 尾部
+    assert.ok((s.error ?? '').length <= 200);
+    assert.equal(sp.procs.length, 5); // spawn 调用次数停在上限
+    await new Promise((r) => setTimeout(r, 20)); // 确认不再重启
+    assert.equal(sp.procs.length, 5);
+    assert.equal(m.snapshot().status, 'failed');
+  });
+
+  it('refreshToken 换 token 旧值失效且进程不重启', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
+    await m.enable();
+    const t1 = loadExposeState(dir)?.token;
+    const t2 = m.refreshToken();
+    assert.ok(t1);
+    assert.notEqual(t2, t1);
+    assert.equal(verifyExposeToken(t1!, t2), false);
+    assert.equal(loadExposeState(dir)?.token, t2); // 已持久化
+    assert.equal(sp.procs.length, 1); // 进程不重启
+    assert.equal(m.snapshot().status, 'running');
+  });
+
+  it('restore：持久态 enabled 则自动拉起', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    saveExposeState(dir, { enabled: true, token: 't' });
+    const sp = fakeSpawn();
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
+    m.restore();
+    assert.equal(sp.procs.length, 1); // spawn 被调
+    assert.equal(m.snapshot().status, 'starting');
+  });
+
+  it('disable 后 restore 不拉起', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    saveExposeState(dir, { enabled: false, token: 't' });
+    const sp = fakeSpawn();
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
+    m.restore();
+    assert.equal(sp.procs.length, 0); // spawn 未被调
+    assert.equal(m.snapshot().status, 'off');
+  });
+
+  it('verifySha256：fixture 对正确 hash 通过、错误 hash 拒绝', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-sha-'));
+    const f = join(dir, 'cloudflared-fixture');
+    writeFileSync(f, Buffer.from('cloudflared-fixture-bytes'));
+    const good = createHash('sha256').update('cloudflared-fixture-bytes').digest('hex');
+    assert.equal(verifySha256(f, good), true);
+    assert.equal(verifySha256(f, '0'.repeat(64)), false);
   });
 });
