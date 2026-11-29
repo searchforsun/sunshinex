@@ -38,6 +38,7 @@ import type { CacheClearResp, CacheStatusResp } from '../connection-types';
 import { useConfigChanged } from './use-config-changed';
 import type { ConfigChangedSource } from './use-config-changed';
 import { useDeveloperMode } from '../developer-mode';
+import { zoomScale } from '../ui-zoom';
 
 /**
  * G8c T8/T9 设置态壳(设置重构轮):App settingsOpen 时整体替换三栏内容——左栏(顶栏「← 返回」
@@ -166,7 +167,9 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const judge = (): void => {
-      const w = window.innerWidth;
+      // 物理窗宽=布局 innerWidth × 根缩放(zoom 改布局域,物理宽才是用户直觉的「应用宽」;
+      // zoomScale 变更自派发 resize,判据自动重跑)
+      const w = window.innerWidth * zoomScale();
       setCollapsed((cur) => (cur ? w >= 768 : w < 720));
     };
     judge();
