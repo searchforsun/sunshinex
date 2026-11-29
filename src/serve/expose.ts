@@ -22,11 +22,20 @@ export function verifyExposeToken(candidate: string, token: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-/** 读 expose-state.json；无文件（未启用过）返回 undefined */
+/** 读 expose-state.json；无文件（未启用过）返回 undefined；损坏 JSON（断电/强杀半写档）**同样**
+ *  返回 undefined——坏档语义等同未启用（与 daemon.readExposeToken 同口径），不抛 SyntaxError。
+ *  终审 P1 波：此前坏档直接抛——restore()（daemon 启动路径同步）崩启动、enable()（void 异步链）
+ *  成 unhandled rejection，用户陷入「启动即崩、须手删档」死循环（回归钉 expose.test.ts +
+ *  daemon.expose.test.ts ⑧）。catch 面取宽：SyntaxError 之外含读档竞态（exists 后被删/无权限），
+ *  一律按「读不到有效档」降级 */
 export function loadExposeState(dataDir: string): ExposeState | undefined {
   const p = join(dataDir, STATE_FILE);
   if (!existsSync(p)) return undefined;
-  return JSON.parse(readFileSync(p, 'utf8')) as ExposeState;
+  try {
+    return JSON.parse(readFileSync(p, 'utf8')) as ExposeState;
+  } catch {
+    return undefined;
+  }
 }
 
 /** 落盘 expose-state.json（目录不存在则建），0600——token 属敏感凭据 */
@@ -153,6 +162,7 @@ export class ExposeManager {
   private error: string | undefined;
   private token = '';
   private enabled = false; // 用户期望态（持久化面）；failed 也算期望开
+  private enableInFlight = false; // enable 进行中旗（终审 P1 波顺手项 A）：downloading/starting 期重入短路防双下载/双 spawn
   private proc: ChildProcessLike | null = null; // 只存最新一个进程引用
   private stdoutBuf = '';
   private stderrTail = '';
@@ -174,9 +184,23 @@ export class ExposeManager {
     this.failWindowMs = deps.failWindowMs ?? 300_000;
   }
 
-  /** 开启隧道（幂等：running 时直接返回当前快照）。promise 在 running/failed 才 settle */
+  /** 开启隧道（幂等：running 直接返回快照；in-flight downloading/starting 重入同样短路——返回当前
+   *  快照不双下载/双 spawn，终审 P1 波顺手项 A：真机路径两次 ensureBinary 并发写同一 tmp 互踩、
+   *  注入路径 kill 后无谓再 spawn。崩溃退避窗（status=starting 但旗已落）重入仍走完整路径=手动
+   *  强制即刻重试，语义保留）。promise 在 running/failed 才 settle */
   async enable(): Promise<ExposeSnapshot> {
     if (this.status === 'running') return this.snapshot();
+    if (this.enableInFlight) return this.snapshot(); // 重入短路：返回当前快照
+    this.enableInFlight = true;
+    try {
+      return await this.enableRun();
+    } finally {
+      this.enableInFlight = false; // enableRun settle（running/failed/被 disable flush off）才落旗
+    }
+  }
+
+  /** enable 主体（enable 包装以持 in-flight 旗——旗须等 waiter promise settle 才落，不能随同步段走） */
+  private async enableRun(): Promise<ExposeSnapshot> {
     this.killProc(); // 已有进程先 kill
     this.failTimes = [];
     this.error = undefined;

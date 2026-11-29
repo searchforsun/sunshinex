@@ -115,8 +115,10 @@ token 权威副本仅存 serve 数据目录。
 ## 3. 安全
 
 1. serve 恒绑 `127.0.0.1`；公网只能经 cloudflared 回环转入。
-2. 隧道流量强制鉴权：带 `cf-*` 特征 header 的请求一律要求有效 expose
-   cookie/token；免鉴权缺省档不生效；本机直连零变化。
+2. 隧道流量强制鉴权：带 `cf-*` 特征 header 的请求对 auth:true 端点与
+   WS 升级一律要求有效 expose cookie/token；静态面（GUI 壳非密钥材料）
+   维持免鉴权（台账 Ruling：与本地设计同构，全部数据面已强制鉴权）；
+   免鉴权缺省档不生效；本机直连零变化。
 3. token 256bit 熵；持久化文件 0600；访问日志过滤 `?tk=` 参数。
 4. cookie：`HttpOnly; Secure; SameSite=None`，30 天（随 token 长期档）。
 5. token/cookie 校验全走 `crypto.timingSafeEqual`。

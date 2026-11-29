@@ -269,6 +269,39 @@ test('⑥ daemon 启动 restore：持久态 enabled:true 自动拉起隧道（sp
   });
 });
 
+test('⑧ 坏档不击穿 daemon 启动（终审 P1 回归钉）：expose-state.json 截断 JSON（断电半写）时 start 正常返回、healthz 活、restore 坏档=未启用不拉起', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-serve-expose-bad-'));
+  const dataDir = path.join(tmp, 'data');
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  process.env.SUNSHINEX_DATA_DIR = dataDir;
+  const sp = fakeSpawn();
+  try {
+    // 半写档先于构造/启动（restore 在 start() 内同步读档——修复前此处 SyntaxError 直接崩启动）
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(path.join(dataDir, 'expose-state.json'), '{"enabled":true,"token":"half-wr', 'utf8');
+    const daemon = new GuiDaemon({ model: new ScriptedAdapter([]), staticRoot: path.join(tmp, 'dist-gui-absent'), exposeSpawn: sp.fn });
+    const s = await daemon.start({ port: 0 });
+    try {
+      const hz = await fetch(`http://127.0.0.1:${s.port}/healthz`);
+      assert.equal(hz.status, 200, 'healthz 活——坏档未击穿启动');
+      assert.deepEqual(await hz.json(), { ok: true });
+      const st = await fetch(`http://127.0.0.1:${s.port}/expose/status`);
+      assert.deepEqual(await st.json(), { snapshot: { status: 'off' } }, '坏档语义=未启用：restore 不拉起（off 快照）');
+      assert.equal(sp.procs.length, 0, 'spawn 未被调（不自动重拉隧道）');
+    } finally {
+      await s.close();
+    }
+  } finally {
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prevData;
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      // win32 收口迟滞不挡断言
+    }
+  }
+});
+
 test('⑦ daemon teardown 收割 expose 隧道（Task 4 批 B 评审阻断项）：fake cloudflared 进程收到 kill；持久态 enabled 保持 true（shutdown ≠ disable 语义）', async () => {
   const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
   await withDaemon(async ({ daemon, http, dataDir }) => {

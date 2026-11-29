@@ -46,6 +46,18 @@ describe('expose token', () => {
     assert.equal(isTunnelRequest({ 'cf-ray': ['x'] }), true);
     assert.equal(isTunnelRequest({ host: '127.0.0.1' }), false);
   });
+
+  it('坏档（断电/强杀半写截断 JSON）→ loadExposeState 返回 undefined 不抛（终审 P1 回归钉：坏档语义=未启用，不崩 restore/enable 链）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-bad-'));
+    writeFileSync(join(dir, 'expose-state.json'), '{"enabled":true,"token":"half-wr', 'utf8'); // 截断：无收尾引号/花括号
+    assert.equal(loadExposeState(dir), undefined);
+    // restore 同口径：坏档 enabled !== true → 不自动拉起（ExposeManager 面钉，daemon 起动面另见 daemon.expose.test.ts ⑧）
+    const sp = fakeSpawn();
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
+    m.restore();
+    assert.equal(sp.procs.length, 0);
+    assert.equal(m.snapshot().status, 'off');
+  });
 });
 
 // ---- Task 2: ExposeManager（cloudflared 子进程生命周期）----
@@ -217,6 +229,24 @@ describe('ExposeManager', () => {
     assert.equal(sp.procs.length, 2, '第二根进程 spawn（kill 旧 + 拉新）');
     m.disable(); // disable 语义不动：落盘 enabled:false
     assert.equal(loadExposeState(dir)?.enabled, false);
+  });
+
+  it('enable 重入短路：starting 期再入返回当前快照不双 spawn（终审 P1 波顺手项 A 回归钉）；原 enable 照常 settle', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    // fake 不发 URL 行：enable #1 悬挂在 starting（waiter 未 settle，in-flight 旗在）
+    const sp = fakeSpawn();
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
+    const p1 = m.enable();
+    await waitFor(() => m.snapshot().status === 'starting');
+    const p2 = m.enable(); // 重入：in-flight 短路
+    assert.deepEqual(await p2, { status: 'starting' }, '重入返回当前快照（立即 settle，非二次 spawn）');
+    assert.equal(sp.procs.length, 1, '只 spawn 一次');
+    // 原 enable 仍按单进程收口：后补 URL 行 → 双方同以 running 快照 settle
+    sp.procs[0]!.stdout.emit('data', Buffer.from(URL_LINE));
+    assert.equal((await p1).status, 'running');
+    assert.equal(sp.procs.length, 1, 'settle 后 spawn 计数不变');
+    m.disable();
+    assert.equal(m.snapshot().status, 'off');
   });
 
   it('verifySha256：fixture 对正确 hash 通过、错误 hash 拒绝', () => {
