@@ -107,6 +107,20 @@ describe('ExposeManager', () => {
     assert.deepEqual(statuses, ['starting', 'running', 'off']);
   });
 
+  it('URL 横幅走 stderr 也能置 running + 持久化 url（真机 cloudflared 日志默认 stderr，Task 8 E2E Critical 回归钉）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    // fake 只向 stderr emit URL 行（stdout 保持沉默）——真机横幅路径
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stderr.emit('data', Buffer.from(URL_LINE))); });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
+    const s = await m.enable();
+    assert.equal(s.status, 'running');
+    assert.equal(s.url, 'https://demo-test.trycloudflare.com');
+    assert.equal(loadExposeState(dir)?.enabled, true);
+    assert.equal(loadExposeState(dir)?.url, 'https://demo-test.trycloudflare.com');
+    m.disable();
+    assert.equal(m.snapshot().status, 'off');
+  });
+
   it('崩溃→退避重启→再次解析成功', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
     // 第一次：data 后立即 exit 1；第二次：发 URL 行

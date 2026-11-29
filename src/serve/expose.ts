@@ -69,7 +69,7 @@ export interface ChildProcessLike {
 }
 export type SpawnFn = (cmd: string, args: string[]) => ChildProcessLike;
 
-/** cloudflared quick tunnel 把分配的临时域名打进 stdout 横幅 */
+/** cloudflared quick tunnel 把分配的临时域名打进横幅（真机日志默认走 stderr，stdout 也兼容扫） */
 const URL_RE = /https:\/\/[A-Za-z0-9-]+\.trycloudflare\.com/;
 /** failed 时 error 只带最后一次 stderr 尾部 200 字符（日志噪声不进快照） */
 const STDERR_TAIL_CHARS = 200;
@@ -135,7 +135,7 @@ async function ensureBinary(dataDir: string, log?: (m: string) => void): Promise
 
 /**
  * cloudflared 子进程生命周期：
- * - enable 幂等（running 直接返回快照）；stdout 扫 trycloudflare URL，命中置 running + 持久化 url
+ * - enable 幂等（running 直接返回快照）；stdout/stderr 双路扫 trycloudflare URL，命中置 running + 持久化 url
  * - 崩溃进 5 分钟滑窗：窗内 < maxFails 指数退避重启（backoffMs*2^n），达上限置 failed 不再重启
  * - 主动 kill（disable/enable 重建）以「进程引用身份」识别，不计崩溃不触发重启
  * - spawn 可注入（测试面）；未注入时走 ensureBinary 真实下载路径
@@ -294,6 +294,17 @@ export class ExposeManager {
     return this.snapshot();
   }
 
+  /** URL_RE 命中统一入口（stdout/stderr 两路 data 共用）：命中且未 running 时置 running + 持久化 url */
+  private scanUrl(buf: string): void {
+    if (this.status === 'running') return;
+    const hit = URL_RE.exec(buf);
+    if (hit === null) return;
+    this.url = hit[0];
+    this.persistState(); // running + url 落盘（token 保留）
+    this.transition('running');
+    this.flushWaiters();
+  }
+
   private startProc(bin: string): void {
     const args = ['tunnel', '--url', `http://127.0.0.1:${this.port}`, '--no-autoupdate'];
     const proc: ChildProcessLike = this.spawnFn
@@ -305,16 +316,11 @@ export class ExposeManager {
     this.log?.(`expose: spawn cloudflared tunnel --url http://127.0.0.1:${this.port}`);
     proc.stdout?.on('data', (chunk: Buffer | string) => {
       this.stdoutBuf = (this.stdoutBuf + String(chunk)).slice(-STDOUT_BUF_CHARS);
-      const hit = URL_RE.exec(this.stdoutBuf);
-      if (hit !== null && this.status !== 'running') {
-        this.url = hit[0];
-        this.persistState(); // running + url 落盘（token 保留）
-        this.transition('running');
-        this.flushWaiters();
-      }
+      this.scanUrl(this.stdoutBuf);
     });
     proc.stderr?.on('data', (chunk: Buffer | string) => {
       this.stderrTail = (this.stderrTail + String(chunk)).slice(-STDERR_TAIL_CHARS);
+      this.scanUrl(this.stderrTail); // 真机 cloudflared 横幅在 stderr（日志默认 stderr），两路同扫
     });
     proc.on('exit', (code) => this.onExit(proc, code));
   }
