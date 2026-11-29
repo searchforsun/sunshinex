@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
 import {
   generateExposeToken, verifyExposeToken, loadExposeState, saveExposeState, EXPOSE_COOKIE, isTunnelRequest,
-  ExposeManager, verifySha256,
+  ExposeManager, verifySha256, cloudflaredBinPath,
 } from './expose';
 import type { SpawnFn } from './expose';
 
@@ -180,5 +180,15 @@ describe('ExposeManager', () => {
     const good = createHash('sha256').update('cloudflared-fixture-bytes').digest('hex');
     assert.equal(verifySha256(f, good), true);
     assert.equal(verifySha256(f, '0'.repeat(64)), false);
+  });
+
+  it('cloudflaredBinPath：<dataDir>/bin 目录被创建（下载写 tmp 的 ENOENT 前置，Critical-1 回归钉）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-bin-'));
+    const binDir = join(dir, 'bin');
+    assert.equal(existsSync(binDir), false); // 前置：尚未创建
+    const p = cloudflaredBinPath(dir);
+    assert.equal(p, join(binDir, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared'));
+    assert.equal(existsSync(binDir), true); // 目录就地就位——真实下载路径 writeFileSync(tmp) 不再 ENOENT
+    assert.equal(cloudflaredBinPath(dir), p); // 幂等（recursive mkdir 对已存在目录是 no-op）
   });
 });

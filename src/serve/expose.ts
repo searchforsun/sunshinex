@@ -86,10 +86,17 @@ function cloudflaredAsset(): string {
   return process.arch === 'arm64' ? 'cloudflared-darwin-arm64.tgz' : 'cloudflared-darwin-amd64.tgz';
 }
 
-/** 二进制定位：<dataDir>/bin/cloudflared(.exe) 已在位直接用；否则下载官方 release + sha256 校验后才落位 */
-async function ensureBinary(dataDir: string, log?: (m: string) => void): Promise<string> {
+/** 二进制落位单点：<dataDir>/bin/cloudflared(.exe)，目录不存在就地建（下载写 tmp 的 ENOENT 前置——评审 Critical-1 修复面，单测钉死） */
+export function cloudflaredBinPath(dataDir: string): string {
   const binDir = join(dataDir, 'bin');
-  const binPath = join(binDir, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+  mkdirSync(binDir, { recursive: true });
+  return join(binDir, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+}
+
+/** 二进制定位：已在位直接用；否则下载官方 release + sha256 校验后才落位 */
+async function ensureBinary(dataDir: string, log?: (m: string) => void): Promise<string> {
+  const binPath = cloudflaredBinPath(dataDir); // 目录已就位，写 tmp/解压不再 ENOENT
+  const binDir = join(dataDir, 'bin');
   if (existsSync(binPath)) return binPath;
   const asset = cloudflaredAsset();
   const url = `https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/${asset}`;
