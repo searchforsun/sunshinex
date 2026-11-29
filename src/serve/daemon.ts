@@ -81,13 +81,14 @@ import {
   LOOPBACK_HOST,
   type DaemonFrame,
 } from './daemon-wire';
-import { EXPOSE_COOKIE, isTunnelRequest, loadExposeState, verifyExposeToken } from './expose';
+import { cookieTokenOf, EXPOSE_COOKIE, ExposeManager, isTunnelRequest, loadExposeState, verifyExposeToken } from './expose';
+import type { ExposeSnapshot, SpawnFn } from './expose';
 
 export { LOOPBACK_HOST } from './daemon-wire';
 // 壳装配序依赖(2026-10-23):桌面壳在 buildModel 前须跑 settings 链(全局 env 块=API key、
 // projectsDir、language)——CLI serve 同序先例 cli/index.ts;不导出则壳侧模型适配器构造期读空 env
 export { loadSettingsChain } from '../config/settings';
-export type { ApprovalFrame, AskFrame, ResetFrame, ConfigChangedFrame, DaemonFrame } from './daemon-wire';
+export type { ApprovalFrame, AskFrame, ResetFrame, ConfigChangedFrame, ExposeFrame, DaemonFrame } from './daemon-wire';
 
 /** GUI daemon 构造面（G3 会话中心）：不再绑 root——daemon 持会话注册表，会话经 createSession(root)
  *  按需装配（--root CLI 参数降级为「启动即预选」，缺省空注册表启动）。model 与 CLI buildModel/TUI
@@ -107,6 +108,9 @@ interface GuiDaemonOpts {
   /** 通道配置注入（channels Task 8 测试面）：在场则引擎调和用此快照（configs 单一事实源），
    *  缺省 start() 调和时读全局档 channels 键（loadChannels） */
   channelsConfigs?: ChannelConfig[];
+  /** expose spawn 注入（Task 4 测试面）：透传 ExposeManager deps.spawn——测试注入 fake 不真下载/
+   *  真拉 cloudflared；缺省 undefined=真实 ensureBinary 下载 + spawn 路径 */
+  exposeSpawn?: SpawnFn;
 }
 
 /** start 入参：port 缺省 0（临时端口，返回实际监听值）；token 缺省随机 24 字节 hex（规格 §4.3） */
@@ -232,6 +236,9 @@ export class GuiDaemon {
     sessions: this.sessions,
     ptyManager: this.ptyManager,
     isClosing: () => this.closePromise !== undefined,
+    // 隧道 WS 升级 cookie 校验（Task 4）：闭包读内存 token（鉴权热路径零文件 IO）——语义与
+    // authorizeHttp 隧道分支同源（cookieTokenOf 单点解析 + verifyExposeToken 恒时验证）
+    exposeVerify: (ck) => this.exposeToken !== undefined && ck !== undefined && verifyExposeToken(ck, this.exposeToken),
   });
   /** 配置变更监听（任务14：双向实时同步的「外部编辑感知」半边）——daemon 持单例；start 时挂全局
    *  目录 + onChange→config-changed 帧广播，会话打开/关闭随 lifecycleIo 挂/拆项目监听；写回环抑制
@@ -259,10 +266,27 @@ export class GuiDaemon {
    *  零文件 IO；undefined=未启用过（本机免鉴权语义不变，但隧道流量仍 401——判别钉）。写入面同步
    *  （ExposeManager 挂接 enable/refresh 回写本字段）为 Task 4 面，本任务以 reloadExposeState 热载 */
   private exposeToken: string | undefined;
+  /** 远程暴露管理器（Task 4 挂接）：ctor 构造（spawn 可注入），start() listen 后 setPort 回填实际
+   *  端口 + restore()（持久态 enabled 自动拉起隧道）。鉴权面 token 同步单点=expose 变更型路由
+   *  handler（enable/refresh 各在变更后 reloadExposeState）——refreshToken 换 token 不经状态迁移、
+   *  onChange 不触发，故不选 onChange 作同步单点；onChange 只承担 ExposeFrame 广播（ctor 内接线） */
+  private readonly expose: ExposeManager;
 
   constructor(opts: GuiDaemonOpts) {
     // expose token 读档（Task 3）：档缺失/损坏=undefined 不击穿启动（坏档语义等同未启用）；鉴权面见 authorizeHttp
     this.exposeToken = this.readExposeToken();
+    // expose 管理器（Task 4）：spawn 注入面（测试 fake 不真连）+ 数据目录与鉴权面同源 exposeStateDir()
+    // （expose-state.json 单一事实源）；端口 ctor 时点未定（start 临时端口）占位 0，start() listen 后回填
+    this.expose = new ExposeManager({
+      dataDir: exposeStateDir(),
+      port: 0,
+      spawn: opts.exposeSpawn,
+      log: (m) => console.log(`[expose] ${m}`),
+    });
+    // 状态迁移→ExposeFrame 广播（Task 4）：WS 全连接直发（无 seq 状态通知，不进环形缓冲——断线窗口
+    // 由重连后 GET /expose/status 即读自愈，同 config-changed 帧语义）；不经 frameSubscribers
+    // （进程内订阅 seam 面向会话/通道帧，隧道状态通知无进程内消费面）
+    this.expose.onChange((snapshot) => this.wsHub.broadcastFrame({ kind: 'expose', snapshot }));
     this.staticRoot = opts.staticRoot ?? path.resolve('dist-gui');
     this.model = opts.model;
     this.providerRoot = opts.providerRoot ?? process.cwd();
@@ -776,6 +800,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     this.staticReady = fs.existsSync(path.join(this.staticRoot, 'index.html'));
     const addr = server.address();
     if (addr === null || typeof addr === 'string') throw new Error('GuiDaemon: listen address unavailable');
+    // expose 挂接（Task 4）：实际监听端口回填（ctor 占位 0——临时端口 listen 后才知，隧道 --url 目标）
+    // + restore 持久态 enabled 自动拉起隧道（档缺失=未启用过 no-op；enable 下载/spawn 失败自吞错置
+    // failed 不击穿启动）
+    this.expose.setPort(addr.port);
+    this.expose.restore();
     // 退出兜底收割(2026-11-01「应用停止也要停内置 mcp 服务」belt):teardown 首刀之外,任何优雅
     // 退出路径(未走 close 的 process.exit/未捕获异常等)也收割——exit 钩子只跑同步码,spawnSync
     // 合法;强杀(TerminateProcess)不触发属物理极限。幂等:二次收割杀已死 pid 无害
@@ -1373,9 +1402,31 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
           `${EXPOSE_COOKIE}=${encodeURIComponent(this.exposeToken)}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000`);
         this.send(res, 200, { ok: true });
       } },
-    // GET /expose/status（Task 3 空壳——auth:true 端点作隧道强制鉴权面的测试目标；ExposeManager
-    // 接线/真实快照与其余 expose 路由+WS 为 Task 4 面，本任务恒回 off 快照）
-    { method: 'GET', path: '/expose/status', auth: true, run: async (_req, res) => this.send(res, 200, { snapshot: { status: 'off' } }) },
+    // 远程暴露 REST 面（Task 4，批 A 收官）：四端点薄委托 ExposeManager，统一 {snapshot} 包络
+    // （下游 gui 按此对齐；status 在 running 且 token 在场时附 token 字段供 gui 拼 /auth/exchange
+    // 链接——预检裁定）。鉴权面 token 同步单点=变更型路由 handler：enable/refresh 各在变更后
+    // reloadExposeState 热载内存 token（refreshToken 换 token 不经状态迁移、onChange 不触发，故
+    // 不选 onChange 作同步单点——ctor expose 字段注释同此裁定）
+    { method: 'GET', path: '/expose/status', auth: true, run: async (_req, res) => {
+        const snapshot = this.expose.snapshot();
+        const body: { snapshot: ExposeSnapshot; token?: string } = { snapshot };
+        if (snapshot.status === 'running' && this.exposeToken !== undefined) body.token = this.exposeToken;
+        this.send(res, 200, body);
+      } },
+    { method: 'POST', path: '/expose/enable', auth: true, run: async (_req, res) => {
+        const snapshot = await this.expose.enable(); // 异步：running/failed 才 settle（下载/spawn 全程在内）
+        this.reloadExposeState(); // token 同步单点（变更型路由 handler，见上注）
+        this.send(res, 200, { snapshot });
+      } },
+    { method: 'POST', path: '/expose/disable', auth: true, run: async (_req, res) => {
+        this.expose.disable();
+        this.send(res, 200, { snapshot: this.expose.snapshot() });
+      } },
+    { method: 'POST', path: '/expose/token/refresh', auth: true, run: async (_req, res) => {
+        this.expose.refreshToken();
+        this.reloadExposeState(); // token 同步单点（refresh 不触发 onChange——见上注，旧 cookie 即失效）
+        this.send(res, 200, { snapshot: this.expose.snapshot() });
+      } },
   ];
 
   /** 路由匹配（段参数 :name）：段数与字面段全等才命中；参数段解码（失败按字面处理，不命中） */
@@ -1453,18 +1504,15 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   /** HTTP 鉴权单点（Task 3 隧道强制鉴权）：隧道流量（cf-ray 在场——cloudflared 转发恒带）对 auth:true
    *  端点强制 sx_expose cookie（sha256+timingSafeEqual 恒时验证；Bearer 头对隧道不生效，daemon 无
-   *  expose token 亦不放行——「免鉴权缺省档对隧道不生效」判别钉）；本机直连维持既有语义一字不改
+   *  expose token 亦不放行——「免鉴权缺省档对隧道不生效」判别钉；cookie 解析走 cookieTokenOf 单点，
+   *  Task 4 起与 WS upgrade 鉴权共用，两处手写正则收敛）；本机直连维持既有语义一字不改
    *  （token undefined=免鉴权档放行 / 显式 token 验 Bearer——恒时比较不做：token 非密钥材料，回环面
    *  时序侧信道无实义，原 dispatch 注释语义原样收编） */
   private authorizeHttp(req: http.IncomingMessage, token: string | undefined): boolean {
     if (isTunnelRequest(req.headers)) {
-      const m = (req.headers.cookie ?? '').match(new RegExp(`(?:^|;\\s*)${EXPOSE_COOKIE}=([^;]+)`));
-      if (m === null || this.exposeToken === undefined) return false;
-      try {
-        return verifyExposeToken(decodeURIComponent(m[1]!), this.exposeToken);
-      } catch {
-        return false; // 畸形百分号编码=无效凭证（不当 500）
-      }
+      const ck = cookieTokenOf(req.headers);
+      if (ck === undefined || this.exposeToken === undefined) return false;
+      return verifyExposeToken(ck, this.exposeToken);
     }
     return token === undefined || req.headers.authorization === `Bearer ${token}`;
   }

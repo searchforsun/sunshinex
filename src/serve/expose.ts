@@ -40,6 +40,19 @@ export function isTunnelRequest(headers: IncomingHttpHeaders): boolean {
   return headers['cf-ray'] !== undefined;
 }
 
+/** 请求头 sx_expose cookie 值解析单点（Task 4：daemon HTTP authorizeHttp 与 WS upgrade 鉴权共用——
+ *  两处手写正则收敛于此）：无 cookie 头/未命中/畸形百分号编码一律 undefined（=无效凭证，调用方 401，
+ *  不当 500）；值经 decodeURIComponent 还原（/auth/exchange 下发时同参编码，两面对齐） */
+export function cookieTokenOf(headers: IncomingHttpHeaders): string | undefined {
+  const m = (headers.cookie ?? '').match(new RegExp(`(?:^|;\\s*)${EXPOSE_COOKIE}=([^;]+)`));
+  if (m === null) return undefined;
+  try {
+    return decodeURIComponent(m[1]!);
+  } catch {
+    return undefined;
+  }
+}
+
 // ====================================================================
 // Task 2: ExposeManager——cloudflared 子进程生命周期（quick tunnel）
 // ====================================================================
@@ -129,7 +142,7 @@ async function ensureBinary(dataDir: string, log?: (m: string) => void): Promise
  */
 export class ExposeManager {
   private readonly dataDir: string;
-  private readonly port: number;
+  private port: number;
   private readonly spawnFn?: SpawnFn;
   private readonly log?: (m: string) => void;
   private readonly backoffMs: number;
@@ -217,6 +230,13 @@ export class ExposeManager {
   /** daemon 启动时调用：持久态 enabled 则自动 enable */
   restore(): void {
     if (loadExposeState(this.dataDir)?.enabled === true) void this.enable();
+  }
+
+  /** 实际监听端口回填（Task 4 daemon 挂接）：GuiDaemon ctor 先建 manager（临时端口未定，占位 0），
+   *  start() listen 成功后以 address().port 回填——restore()/enable() 只在回填后才可达，隧道
+   *  --url 恒指向真实 daemon 端口 */
+  setPort(port: number): void {
+    this.port = port;
   }
 
   /** 状态迁移回调（daemon 用来广播 ExposeFrame） */

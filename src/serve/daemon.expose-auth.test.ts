@@ -69,7 +69,7 @@ test('② 隧道 header + 有效 sx_expose cookie → 放行（timing-safe 验�
     const r = await fetch(`${http}/expose/status`, { headers: { 'cf-ray': 'x', cookie: `${EXPOSE_COOKIE}=${tk}` } });
     assert.equal(r.status, 200, '隧道 + 有效 cookie → 200');
     const body = (await r.json()) as { snapshot?: { status?: string } };
-    assert.equal(body.snapshot?.status, 'off', 'Task 3 空壳：恒回 off 快照（ExposeManager 接线为 Task 4 面）');
+    assert.equal(body.snapshot?.status, 'off', '未启用过 → 真实快照 off（Task 4 起=ExposeManager 实时快照，非恒值空壳）');
   });
 });
 

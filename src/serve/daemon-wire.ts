@@ -2,6 +2,7 @@ import * as http from 'node:http';
 import type { EventFrame } from './session';
 import type { ApprovalRequest, AskUserAnswer, AskUserRequest } from '../types';
 import type { ResourceKind, Scope } from '../catalog/types';
+import type { ExposeSnapshot } from './expose';
 
 /** daemon 下行 wire 面（D31 分域拆分自 daemon.ts）：HTTP URL 解析原语（urlOf/LOOPBACK_HOST）+
  *  下行帧形态（事件帧并集/审批/问询/reset）与挂起表条目——叶子模块，daemon 与各 handler 域共用，
@@ -66,8 +67,17 @@ export interface ConfigChangedFrame {
   root: string | null;
 }
 
-/** daemon 下行帧全并集：pump 事件帧（有 seq）+ 挂起/reset/config-changed 帧（无 seq）——广播面单点共用序列化 */
-export type DaemonFrame = EventFrame | ApprovalFrame | AskFrame | PlanApprovalFrame | ResetFrame | ConfigChangedFrame;
+/** expose 状态帧（远程暴露 Task 4）：ExposeManager 每次状态迁移（off/downloading/starting/running/
+ *  failed）由 daemon ctor onChange→wsHub.broadcastFrame 直发——GUI 隧道状态卡/访问链接实时跟随，无轮询。
+ *  无 seq——状态通知非事件流成员（不进环形缓冲不补发，断线窗口由重连后 GET /expose/status 即读自愈，
+ *  同 config-changed 帧语义）；batch 客户端直发不经合帧窗（broadcastFrame 仅 event 入窗） */
+export interface ExposeFrame {
+  kind: 'expose';
+  snapshot: ExposeSnapshot;
+}
+
+/** daemon 下行帧全并集：pump 事件帧（有 seq）+ 挂起/reset/config-changed/expose 帧（无 seq）——广播面单点共用序列化 */
+export type DaemonFrame = EventFrame | ApprovalFrame | AskFrame | PlanApprovalFrame | ResetFrame | ConfigChangedFrame | ExposeFrame;
 
 /** P1 Task 6 batch=1 客户端合帧形态：30ms 合批窗内连发的事件帧打包单帧下行（内嵌数组序保持）——
  *  挂起/reset 帧绕过合批直发（审批即时性优先）。仅下行合成帧，不经 broadcastFrame 入参（泵输入

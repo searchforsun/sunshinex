@@ -5,6 +5,7 @@ import type { DaemonFrame } from './daemon-wire';
 import { BATCH_FLUSH_MS, urlOf } from './daemon-wire';
 import { safeDecode } from './daemon-static';
 import type { PtyManager } from './pty';
+import { cookieTokenOf, isTunnelRequest } from './expose';
 
 /** WS 保活节拍：30s 一 ping；pong 静默超 60s 即 terminate（close 事件统一清理） */
 const PING_INTERVAL_MS = 30_000;
@@ -28,6 +29,10 @@ interface WsHubDeps {
   readonly ptyManager: PtyManager;
   /** daemon close 链已落链（upgrade 拒新连接面与鉴权失败同拒） */
   readonly isClosing: () => boolean;
+  /** 隧道 WS 升级 sx_expose cookie 校验（Task 4）：daemon 闭包读内存 token——(cookie 值|undefined)→
+   *  bool；语义与 authorizeHttp 隧道分支同源（cookieTokenOf 单点解析 + verifyExposeToken 恒时验证），
+   *  daemon 无 token 亦 false（免鉴权缺省档对隧道不生效判别钉） */
+  readonly exposeVerify: (cookieToken: string | undefined) => boolean;
 }
 
 export class WsHub {
@@ -97,9 +102,16 @@ export class WsHub {
     server.on('upgrade', (req, socket, head) => {
       const viaHeader = token !== undefined && req.headers.authorization === `Bearer ${token}`;
       const viaSubprotocol = token !== undefined && req.headers['sec-websocket-protocol'] === `bearer.${token}`;
-      // teardown 已启动即不再收新连接（WS 先于 server close 退场，此处与鉴权失败同拒升级）
-      // token undefined = 免鉴权档:升级径直放行(回环兜底)
-      if (this.deps.isClosing() || (token !== undefined && !viaHeader && !viaSubprotocol)) {
+      // Task 4 隧道 cookie 路径：cf-ray 在场的升级必须过 sx_expose cookie（语义与 authorizeHttp 同源
+      // ——cookieTokenOf 单点解析 + daemon 注入的 verifyExposeToken 闭包；daemon 无 token 亦拒——
+      // 免鉴权缺省档对隧道不生效判别钉：cf-ray + 无 cookie + token 未启用 → 401；Bearer 头/子协议对
+      // 隧道不生效）。本机升级两路 Bearer 一字不动；token undefined 本机免鉴权档放行保持；
+      // teardown 已启动即不再收新连接（isClosing 先判，与鉴权失败同拒升级）
+      const isTunnel = isTunnelRequest(req.headers);
+      const tunnelCookieOk = isTunnel && this.deps.exposeVerify(cookieTokenOf(req.headers));
+      if (this.deps.isClosing()
+        || (isTunnel && !tunnelCookieOk)
+        || (!isTunnel && token !== undefined && !viaHeader && !viaSubprotocol)) {
         socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
         socket.destroy();
         return;
