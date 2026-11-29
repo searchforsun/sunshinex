@@ -2736,13 +2736,15 @@ input.sx-setting-input { width: 100%; }
 .sx-settings-collapsed .sx-settings-nav-item { margin: 0 6px; gap: 0; padding: 0 10px; }
 .sx-settings-collapsed .sx-settings-nav-label { max-width: 0; opacity: 0; overflow: hidden; }
 .sx-settings-collapsed .sx-settings-head .sx-new-chat > span { max-width: 0; opacity: 0; overflow: hidden; }
-/* 收起态分组头=短分隔线(2026-11-29 用户裁图:参考业界图标栏,组间 24px 居中细线,
-   各组相对位置与展开态同构);文字经 span 渐隐,细线 width/opacity 渐显不硬切 */
+/* 收起态分组头=短分隔线(2026-11-29 用户裁图八修):**纵位与展开态逐像素同构**——分组头
+   padding/行高一律不动(文字 span 原位透明占位),分隔线绝对定位叠放于头行垂直中线,不另占
+   布局;展开态 ::before 宽 0 透明零布局影响,收起态 24px 渐显 */
+.sx-settings-group { position: relative; }
 .sx-settings-group-label { white-space: nowrap; transition: opacity var(--dur-basic) var(--ease-enter); }
-.sx-settings-collapsed .sx-settings-group { display: flex; align-items: center; padding: 10px 0 4px; }
-.sx-settings-collapsed .sx-settings-group-label { font-size: 0; opacity: 0; }
-.sx-settings-group::before { content: ''; display: block; flex: none; width: 0; height: 1px; margin: 0 0 0 14px; opacity: 0; background: var(--border); transition: width var(--dur-basic) var(--ease-enter), margin var(--dur-basic) var(--ease-enter), opacity var(--dur-basic) var(--ease-enter); }
-.sx-settings-collapsed .sx-settings-group::before { width: 24px; margin-left: 12px; opacity: 1; }
+.sx-settings-group::before { content: ''; position: absolute; left: 14px; top: 50%; width: 0; height: 1px; opacity: 0; background: var(--border); transition: width var(--dur-basic) var(--ease-enter), left var(--dur-basic) var(--ease-enter), opacity var(--dur-basic) var(--ease-enter); }
+.sx-settings-collapsed .sx-settings-group { padding: 12px 0 4px; }
+.sx-settings-collapsed .sx-settings-group-label { opacity: 0; }
+.sx-settings-collapsed .sx-settings-group::before { left: calc(50% - 12px); width: 24px; opacity: 1; }
 
 /* G14.190 对齐终版(后置覆盖分层规则):会话行文字 x=38=sunshinex 的 s(行外另有 sx-collapse 10px 缩进已补偿);最近会话时间右缘收进锚点列 */
 .sx-session-row { position: relative; padding-left: 24px; padding-right: 16px; } /* G14.193b 时间右缘=行缘-16 */

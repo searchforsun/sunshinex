@@ -9,6 +9,9 @@
  */
 
 const THREAD_FILL_MAX = 782; // 满宽上界:区宽到此处列宽恰为 750,与第一档平台接续
+/** 满宽上界出口(2026-11-29 设置收图标态消费):区宽低于此值=内容列开始随区宽收窄(挤压起点),
+ *  设置壳以此右区实测宽为「收菜单进图标态」锚点(用户裁定:阈值=右侧第一阶梯最小宽,非拍头窗宽) */
+export const THREAD_FILL_MAX_PX = THREAD_FILL_MAX;
 const THREAD_COL_BASE = 750; // 第一档最大宽度(常态档;2026-10-27 用户裁定 880→820→720→750)
 const THREAD_STEP_1 = 960; // 第二档最大宽度
 const THREAD_COL_MAX = 1120; // 封顶档最大宽度

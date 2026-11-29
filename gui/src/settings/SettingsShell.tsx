@@ -5,7 +5,7 @@ import {
   Bot, Users, ShieldCheck, Braces,
 } from 'lucide-react';
 import { t } from '../i18n';
-import { chatMaxFor } from '../thread-width';
+import { chatMaxFor, THREAD_FILL_MAX_PX } from '../thread-width';
 import { SETTINGS_GROUPS } from './settings-groups';
 import { SettingsForm, SETTINGS_PANES } from './SettingsForm';
 import type { SettingsFormConn } from './SettingsForm';
@@ -38,7 +38,6 @@ import type { CacheClearResp, CacheStatusResp } from '../connection-types';
 import { useConfigChanged } from './use-config-changed';
 import type { ConfigChangedSource } from './use-config-changed';
 import { useDeveloperMode } from '../developer-mode';
-import { zoomScale } from '../ui-zoom';
 
 /**
  * G8c T8/T9 设置态壳(设置重构轮):App settingsOpen 时整体替换三栏内容——左栏(顶栏「← 返回」
@@ -147,33 +146,28 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
    *  设置覆盖层是 .sx-main 的兄弟节点(App 三栏恒挂)拿不到其 --chat-max——壳内容区自挂同一
    *  chatMaxFor 阶梯 RO,内容列(.sx-settings-form/.sx-providers 等)经 var(--chat-max) 消费 */
   const settingsMainRef = useRef<HTMLElement | null>(null);
+  /** 窄栏收图标判据(2026-11-29 用户裁定七修):挂主区同一 RO——右区实测宽 <782(第一阶梯
+   *  满宽下界 THREAD_FILL_MAX_PX,内容列开始随区宽收窄=挤压起点)即收菜单,**挤压发生前**
+   *  菜单已收,右区全程不被看见压缩;展开阈值 954=782+172(172=菜单两档宽差 220−48)——
+   *  滞回带必须吞下收起带来的右区回宽,否则「收起→右区变宽→又满足展开」无限翻转(判据
+   *  挂右区实测宽的必然约束)。实测锚替代旧窗宽换算(拍头 740 被否:窗宽≠右区挤压点),
+   *  zoom/菜单宽全不干扰;RO 对窗 resize/zoom 重排均触发,旧 resize 监听展开失效一并修 */
+  const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const el = settingsMainRef.current;
     if (el === null) return;
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        el.style.setProperty('--chat-max', `${Math.round(chatMaxFor(entry.contentRect.width))}px`);
+        const w = entry.contentRect.width;
+        el.style.setProperty('--chat-max', `${Math.round(chatMaxFor(w))}px`);
+        setCollapsed((cur) => (cur ? w >= THREAD_FILL_MAX_PX + 172 : w < THREAD_FILL_MAX_PX));
       }
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
   const [activePane, setActivePane] = useState(requestedPane?.id ?? SETTINGS_NAV[0]!.id); // 默认「通用」
-  /** 窄栏收图标态(2026-11-29 用户裁定「应用过窄只显图标,hover 右侧提示名称」):按**应用窗
-   *  口物理宽**判断(innerWidth×zoomScale 布局换算),阈值锚定「右侧表单舒适下限」——展开态
-   *  菜单 220 + 右侧 520 = 740px 以下即收起(右侧**先于被挤压**收菜单,用户六修裁定「右侧压
-   *  到最小才翻图标=闪动」:挤压-回弹两段重排即闪动本体);展开=窗 ≥ 48+520+40=608px。
-   *  滞回带 132px,拖拽穿越绝不抖动;zoomScale 变更自派发 resize,判据自动重跑 */
-  const [collapsed, setCollapsed] = useState(false);
-  useEffect(() => {
-    const judge = (): void => {
-      const w = window.innerWidth * zoomScale();
-      setCollapsed((cur) => (cur ? w >= 608 : w < 740));
-    };
-    judge();
-    window.addEventListener('resize', judge);
-    return () => window.removeEventListener('resize', judge);
-  }, []);
+  /** 窄栏收图标判据挂主区 RO(见 settingsMainRef 块注),此处无独立监听面 */
   const isCollapsed = collapsed;
   useEffect(() => {
     if (requestedPane !== undefined) setActivePane(requestedPane.id);
