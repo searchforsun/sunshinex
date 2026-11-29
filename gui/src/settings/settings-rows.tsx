@@ -41,7 +41,7 @@ function FontRow(): JSX.Element {
         <div className="sx-setting-title">
           <span className="sx-setting-label">{t('Font preset', '字体预设')}</span>
         </div>
-        <p className="sx-setting-desc">{t('Body / thinking / tool / code typography — click a preset to apply', '正文/思考/工具/代码的字体排版——点击卡片即生效')}</p>
+        <p className="sx-setting-desc">{t('Body / thinking / tool / code typography', '正文/思考/工具/代码的字体排版')}</p>
       </div>
       <div className="sx-setting-ctl sx-font-ctl">
         {FONT_PRESET_CHOICES.map((p) => {
@@ -146,8 +146,8 @@ function PaletteRow(): JSX.Element {
         </div>
         <p className="sx-setting-desc">
           {mode === 'light'
-            ? t('Colors for light mode — click a theme to apply', '亮色模式下的界面配色——点击即生效')
-            : t('Colors for dark mode — click a theme to apply', '暗色模式下的界面配色——点击即生效')}
+            ? t('Colors for light mode', '亮色模式下的界面配色')
+            : t('Colors for dark mode', '暗色模式下的界面配色')}
         </p>
       </div>
       <div className="sx-setting-ctl sx-palette-ctl" role="radiogroup" aria-label={t('Color theme', '配色主题')}>

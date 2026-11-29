@@ -38,7 +38,7 @@ const SPECIAL_ROWS: Record<string, { label: BiText; desc: BiText }> = {
   },
   palette: {
     label: { en: 'Color theme', zh: '配色主题' },
-    desc: { en: 'Colors of the interface — click a theme to apply', zh: '界面配色——点击主题即生效' },
+    desc: { en: 'Colors of the interface', zh: '界面配色' },
   },
   font: {
     label: { en: 'Font preset', zh: '字体预设' },
