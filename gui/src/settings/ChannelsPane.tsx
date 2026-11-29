@@ -443,6 +443,7 @@ export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
             : t(`Edit ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`, `编辑 ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`)}
           onClose={() => setModal(null)}
           onSubmit={() => submitChannel()}
+          modifier={modal.mode === 'add' ? 'sx-channel-add' : undefined} // 新增=固定高防抖(2026-11-29 用户裁定「弹窗高度要固定,不要上下抖动」)
         >
           {modal.mode === 'add' && (
             <div className="sx-seg" role="tablist" aria-label={t('Create method', '创建方式')}>

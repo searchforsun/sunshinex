@@ -5257,7 +5257,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-seg-item { border: none; background: transparent; color: var(--fg-secondary); font: inherit; font-size: calc(14px * var(--fz)); border-radius: 999px; padding: 6px 10px; cursor: pointer; }
 .sx-seg-item.active { background: var(--fg); color: var(--fg-on-solid); font-weight: 600; } /* 2026-11-29 修:--bg 令牌不存在→回退继承白字白底隐形;反色用 --fg-on-solid(与 Switch knob 同源) */
 /* 扫码卡:白底圆角居中(C 端观感——二维码恒白底黑码,不随主题翻色),120px 见方+静区 */
-.sx-qc { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 0 2px; }
+.sx-qc { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 4px 0 2px; min-height: 216px; } /* 2026-11-29 用户裁定「弹窗高度固定,不要上下抖动」:扫码件各状态(载入/就绪/成功/重试)占同一固定块,下方行零位移 */
 .sx-qc-card { width: 148px; height: 148px; border-radius: var(--radius-md); background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1px var(--border); }
 .sx-qc-svg { width: 124px; height: 124px; display: block; }
 .sx-qc-loading { color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
@@ -5275,3 +5275,9 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-adv-chev { transition: transform 120ms ease; }
 .sx-adv.open .sx-adv-chev { transform: rotate(180deg); }
 .sx-adv-body { display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 12px; }
+
+/* 新增通道弹窗固定高（2026-11-29 用户裁定「弹窗高度要固定,不要上下抖动」）:双创建方式/
+   二维码状态/高级折叠开合都零位移——恒 500px,超高内容字段区内部滚,取消/保存恒钉底 */
+.sx-editor-modal.sx-channel-add { height: min(500px, 78vh); }
+.sx-channel-add .sx-editor-modal-body { overflow: hidden; }
+.sx-channel-add .sx-editor-modal-fields { flex: 1; min-height: 0; overflow-y: auto; padding-right: 2px; }

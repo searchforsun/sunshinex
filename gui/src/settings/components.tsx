@@ -320,6 +320,8 @@ interface EditorModalProps {
   readonly onClose: () => void;
   readonly onSubmit: () => void;
   readonly children?: ReactNode;
+  /** 透传 ModalShell 修饰类(尺寸/行为覆写钩子;缺省无) */
+  readonly modifier?: string;
 }
 
 /** 模态壳单点（D96 收敛：EditorModal/rewind-confirm/SkillPreviewModal 三份手写壳——backdrop+
@@ -389,11 +391,12 @@ export function ModalShell(props: {
 
 /** 居中模态编辑对话框(2026-10-29 用户裁定:弹窗替换右滑抽屉;raw/JSON 编辑统一容器):ModalShell
  *  组合(D96)+form 体 Save/Cancel 尾栏;尺寸 2026-10-30 用户裁定加宽:min(92vw,680px)/max-height
- *  84vh 内滚动(app.css 覆写段) */
-export function EditorModal({ open, title, onClose, onSubmit, children }: EditorModalProps): JSX.Element | null {
+ *  84vh 内滚动(app.css 覆写段)。modifier(2026-11-29):透传 ModalShell 修饰类——通道新增弹窗
+ *  固定高防抖(sx-channel-add)用 */
+export function EditorModal({ open, title, onClose, onSubmit, children, modifier }: EditorModalProps): JSX.Element | null {
   if (!open) return null;
   return (
-    <ModalShell title={title} onClose={onClose} backdropClose={false}>
+    <ModalShell title={title} onClose={onClose} backdropClose={false} modifier={modifier}>
       <form
         className="sx-editor-modal-body"
         onSubmit={(e) => {
