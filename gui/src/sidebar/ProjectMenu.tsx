@@ -4,8 +4,12 @@ import type { Connection, ScheduleJobView, SessionRow, SunxGroupRow, SunxTemplat
 import { errText, pickWorkspaceFolder } from '../ui-util';
 import { t } from '../i18n';
 import { SESSION_ARCHIVE_CHANGED_EVENT } from '../session-events';
-import { ArrowLeft, Clock, PanelLeft, Search, Settings, Smartphone, SquarePen } from 'lucide-react';
+import { ArrowLeft, Clock, PanelLeft, Palette, Search, Settings, Smartphone, SquarePen } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
+// 主题快捷弹层数据面(远程暴露 Task 7 批C):applyTheme/readThemePref/theme.ts 单点,不改设置壳
+import { applyTheme, readThemePref, watchSystemTheme } from '../theme';
+import type { ThemePref } from '../theme';
+import { usePopOutsideClose } from '../use-pop-outside-close';
 import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { DirPicker } from '../pages/DirPicker';
 import { NewSunxDialog } from '../welcome/NewSunxDialog';
@@ -189,6 +193,53 @@ function MenuKbd(props: { readonly id: ShortcutId }): JSX.Element | null {
   );
 }
 
+/** 主题快捷弹层(远程暴露 Task 7 批C 移动端微调):底栏 Palette 钮直达外观三态——窄屏免进设置壳
+ *  (设置壳内 ThemeRow 原样保留,此处只是触屏易达入口,零重构)。弹层沿 .sx-menu-pop popover
+ *  先例(锚底栏上缘右缘,sx-theme-pop 覆写方向),外点收走 usePopOutsideClose 单点;
+ *  选择即 applyTheme 生效+持久(theme.ts 单点),关闭归本组件。 */
+function ThemeQuickPop(props: { readonly open: boolean; readonly onClose: () => void }): JSX.Element | null {
+  const [pref, setPref] = useState<ThemePref>(readThemePref);
+  // 仅弹层存续期跟随 system 档系统切换(ThemeRow 同款订阅;关层即退订——与全应用既有语义一致:
+  // 关层后 system 翻转的再应用由设置壳/重启装配承载,此处不新增长驻监听)
+  useEffect(() => {
+    if (!props.open) return;
+    setPref(readThemePref()); // 开层即回源(设置壳改过主题后再开不陈旧)
+    return watchSystemTheme(readThemePref());
+  }, [props.open]);
+  usePopOutsideClose(props.open, '.sx-theme-pop', '.sx-theme-quick-btn', props.onClose);
+  if (!props.open) return null;
+  const opts: ReadonlyArray<{ readonly v: ThemePref; readonly l: string }> = [
+    { v: 'system', l: t('System', '跟随系统') },
+    { v: 'light', l: t('Light', '亮色') },
+    { v: 'dark', l: t('Dark', '暗色') },
+  ];
+  return (
+    <div className="sx-menu-pop sx-theme-pop" role="menu" aria-label={t('Theme', '主题')}>
+      {opts.map((o) => (
+        <button
+          key={o.v}
+          type="button"
+          role="menuitemradio"
+          aria-checked={pref === o.v}
+          className="sx-menuitem"
+          onClick={() => {
+            setPref(o.v);
+            applyTheme(o.v);
+            props.onClose();
+          }}
+        >
+          <span className="sx-theme-opt-label">{o.l}</span>
+          {pref === o.v && (
+            <span className="sx-dd-opt-check" aria-hidden="true">
+              ✓
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const { conn, activeSessionId, activeRoot, onOpenSession, onOpenSettings, onOpenExpose, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat } = props;
   const recentVersion = props.recentVersion ?? 0;
@@ -211,6 +262,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const [listError, setListError] = useState('');
   /** G14.51 浏览器态服务端目录选择弹层(添加工作区无桌面壳时) */
   const [dirOpen, setDirOpen] = useState(false);
+  /** 主题快捷弹层开合(远程暴露 Task 7 批C):底栏 Palette 钮开关,数据面在 ThemeQuickPop */
+  const [themeOpen, setThemeOpen] = useState(false);
   /** 「新建 Sunx」弹窗(sunx P1 Task 6;2026-11-15 用户实测反馈「怎么没有对应入口」:入口提为
    *  顶部快捷区行——与「新对话」主钮真同级(RECENTS 头簇的小钮用户看不见);成功后不走欢迎页,
    *  直接 openSession 打开新会话) */
@@ -1055,6 +1108,20 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       </>
       )}
       <footer className="sx-menu-foot">
+        {/* 主题快捷钮(远程暴露 Task 7 批C 移动端微调):Palette 直达三态弹层——触屏窄屏免进设置壳;
+            居 footer 簇首位(margin-left:auto 推右起点不变,与手机控制/设置钮同排) */}
+        <button
+          type="button"
+          aria-label="quick theme"
+          aria-haspopup="menu"
+          aria-expanded={themeOpen}
+          className="sx-iconbtn sx-theme-quick-btn"
+          data-tip={t('Theme', '主题')}
+          onClick={() => setThemeOpen((v) => !v)}
+        >
+          <Palette size={18} strokeWidth={1.75} />
+        </button>
+        <ThemeQuickPop open={themeOpen} onClose={() => setThemeOpen(false)} />
         {/* 远程访问(远程暴露 Task 6):手机图标钮——App 开 MobileExposeDialog(状态机/REST/帧全宿主) */}
         {onOpenExpose !== undefined && (
           <button

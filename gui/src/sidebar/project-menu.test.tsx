@@ -570,4 +570,23 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     await waitFor(() => expect(open).toHaveBeenCalledWith('sx-live-sx-arch', 'D:/w/p1', 'sx-arch', 'sunx'));
     expect(newSession).not.toHaveBeenCalled(); // 不再铸 standard 壳（400 根因路径）
   });
+
+  it('底栏主题快捷钮(远程暴露 Task 7 批C):点击开三态弹层,选 Dark 即生效收层;再开回源不陈旧', async () => {
+    // 主题入口外置=触屏易达(设置壳 ThemeRow 原样);弹层选档走 applyTheme/theme.ts 单点(生效+持久)
+    localStorage.setItem('sunshinex.theme', 'system'); // 初态钉 system(测试基准语言 en:选项 System/Light/Dark)
+    renderMenu(makeConn());
+    const btn = await screen.findByRole('button', { name: 'quick theme' });
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('menu', { name: 'Theme' })).toBeNull(); // 关合态无弹层
+    fireEvent.click(btn); // 开弹层(三态齐全,当前档勾选)
+    const menu = screen.getByRole('menu', { name: 'Theme' });
+    expect(within(menu).getByRole('menuitemradio', { name: 'System' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(menu).getByRole('menuitemradio', { name: 'Light' })).toBeTruthy();
+    fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Dark' }));
+    expect(document.documentElement.dataset.theme).toBe('dark'); // 全局即生效(html[data-theme])
+    expect(localStorage.getItem('sunshinex.theme')).toBe('dark'); // 持久化(theme.ts 单点)
+    expect(screen.queryByRole('menu', { name: 'Theme' })).toBeNull(); // 选择即收层
+    fireEvent.click(btn); // 再开:回源为 dark(勾随实档——设置壳改后不陈旧)
+    expect(within(screen.getByRole('menu', { name: 'Theme' })).getByRole('menuitemradio', { name: 'Dark' }).getAttribute('aria-checked')).toBe('true');
+  });
 });
