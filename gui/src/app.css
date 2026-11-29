@@ -218,11 +218,11 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
    主题/外观改动即改即见(Chat 不重挂不重播种,返回零闪零重解析)。z 阶:抽屉 80 之上、
    窗控簇 90 之下;底色=body 同源(--surface-under),不透明体吞底层指针事件 */
 .sx-settings-overlay { position: fixed; inset: 0; z-index: 85; background: var(--surface-under); display: flex; overflow: hidden; }
-.sx-settings-head { display: flex; align-items: center; gap: 8px; }.sx-settings-back { color: var(--fg-secondary); padding: 2px 6px; border-radius: var(--radius-md); }.sx-settings-back:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }.sx-settings-project { padding: 8px 12px; border-bottom: 1px solid var(--border); }.sx-settings-project select { width: 100%; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 6px; font: inherit; }.sx-settings-nav { flex: 0 1 auto; min-width: min-content; overflow-y: auto; overflow-x: hidden; padding: 6px 0; list-style: none; margin: 0; }
-/* 齿轮钉底:nav 长清单不把 footer 挤出视口(2026-11-09 用户实测「设置按钮要贴地」) */
+.sx-settings-head { display: flex; align-items: center; gap: 8px; height: var(--toolbar-h); margin-bottom: 0; border-bottom: 1px solid var(--border); } /* 2026-11-29 用户裁定:头带高度=右侧窗控带(--toolbar-h 同值 40px),margin-bottom 2px 摘除,底分割线与 .sx-settings-topbar 连成一线——返回钮中心线与 −□× 同一水平线 */.sx-settings-back { color: var(--fg-secondary); padding: 2px 6px; border-radius: var(--radius-md); }.sx-settings-back:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }.sx-settings-project { padding: 8px 12px; border-bottom: 1px solid var(--border); }.sx-settings-project select { width: 100%; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 6px; font: inherit; }.sx-settings-nav { flex: 1 1 0; min-height: 0; min-width: min-content; overflow-y: auto; overflow-x: hidden; padding: 6px 0; list-style: none; margin: 0; } /* 2026-11-29 用户裁定:flex 1 1 0+min-height 0——列表占满剩余列高,脚部齿轮真实落底(旧 absolute 悬浮+padding-bottom 52 补偿退役,文字不再从齿轮下隐现) */
+/* 齿轮钉底(2026-11-29 用户裁定改真实占位):脚部回主流,in-flow 落列底——旧 absolute 悬浮
+   (nav padding-bottom 52 补偿)退役,占用真实高度、与主菜单底栏同款同高 */
 .sx-settings-menu { position: relative; }
-.sx-settings-menu > .sx-menu-foot { position: absolute; left: 0; right: 0; bottom: 0; }
-.sx-settings-menu > .sx-settings-nav { padding-bottom: 52px; }/* 2026-10-25 用户裁定:设置态菜单列随窗收窄(flex 可缩,覆写 .sx-menu 的 flex:none 与
+/* 2026-10-25 用户裁定:设置态菜单列随窗收窄(flex 可缩,覆写 .sx-menu 的 flex:none 与
    min-width:--menu-min-w 钉值)——下限=导航最长项「知识库与搜索」min-content(item nowrap
    的 min-content=完整文本宽,收窄途中逐项保持单行);窄窗先压左栏到导航可读下限,右侧表单
    (240px 控件列)不再被挤压逐字断行。会话态菜单列(拖宽 --menu-w 钉值+抽屉机制)不受影响 */
