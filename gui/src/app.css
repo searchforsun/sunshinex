@@ -5290,6 +5290,10 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-channel-add .sx-editor-modal-fields { flex: 1; min-height: 0; overflow-y: auto; padding-right: 2px; }
 
 /* 平台图标进下拉(2026-11-29 用户裁定「卡片和下拉选项选中都显示对应平台的图标」):trigger 当值
-   与选项行图标与文字的间距;尺寸 14 遵 CLAUDE.md §13.1 规则 7 */
+   与选项行图标与文字的间距;尺寸 14 遵 CLAUDE.md §13.1 规则 7。
+   2026-11-29 二修「下拉怎么居中了」:sx-dd-opt/trigger 是 space-between(原先=label+check 两元,
+   插入图标成三元后文字被均分到中间)——label/value 加 margin-right:auto 左贴,check/chevron 仍靠右,
+   无图标行(auto 吸收全部空隙)行为不变 */
 .sx-dd-opt-icon { flex: none; color: var(--fg-secondary); margin-right: 6px; }
-.sx-dd-trigger .sx-dd-opt-icon { margin-right: 6px; }
+.sx-dd-opt-label { margin-right: auto; }
+.sx-dd-trigger .sx-dd-value { margin-right: auto; }
