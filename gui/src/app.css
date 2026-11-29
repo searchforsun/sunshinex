@@ -5261,7 +5261,8 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-qc { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 4px 0 2px; min-height: 268px; } /* 2026-11-29 用户裁定「弹窗高度固定,不要上下抖动」:扫码件各状态(载入/就绪/成功/重试)占同一固定块,下方行零位移;随码放大 216→268 */
 .sx-qc-card { width: 188px; height: 188px; border-radius: var(--radius-md); background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1px var(--border); } /* 188/164(2026-11-29 用户裁定「二维码有点小」) */
 .sx-qc-svg { width: 164px; height: 164px; display: block; }
-.sx-qc-loading { color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
+.sx-qc-loading { width: 188px; height: 188px; display: grid; place-items: center; } /* 2026-11-29 用户裁定「二维码不要闪动,前期 loading 显示 loading 图标」:载入=纯转圈环(与卡同占地),白卡随码一次成形不再两段重挂 */
+.sx-qc-spinner { width: 24px; height: 24px; border-width: 3px; }
 .sx-qc-step { margin: 0; text-align: center; }
 .sx-qc-step.main { font-size: calc(14px * var(--fz)); color: var(--fg); font-weight: 600; }
 .sx-qc-platform { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-elevated); color: var(--fg); font-size: calc(14px * var(--fz)); }

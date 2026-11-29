@@ -106,7 +106,13 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
       {status === 'unsupported' && (
         <p className="sx-provider-hint">{t('Quick create is unavailable on this connection — use manual setup.', '当前连接不支持扫码创建，请使用「自主创建」。')}</p>
       )}
-      {status === 'loading' && <div className="sx-qc-card" aria-label={t('Generating QR code…', '正在生成二维码…')}><div className="sx-qc-loading">{t('Generating QR code…', '正在生成二维码…')}</div></div>}
+      {status === 'loading' && (
+        // 2026-11-29 用户裁定「二维码不要闪动,前期 loading 显示 loading 图标就可以」:载入态只渲染
+        // 转圈环(与正文 run-spinner 同语言),白卡随二维码首次就绪一次成形——不再卡→码两段重挂闪动
+        <div className="sx-qc-loading" role="status" aria-label={t('Generating QR code…', '正在生成二维码…')}>
+          <span className="run-spinner sx-qc-spinner" aria-hidden="true" />
+        </div>
+      )}
       {status === 'ready' && (
         <>
           <div className="sx-qc-card">
