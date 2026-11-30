@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Feather, Send } from 'lucide-react';
+import { Feather, MessagesSquare, QrCode, Send, Smartphone } from 'lucide-react';
 import { toDataURL } from 'qrcode';
 import { t } from '../../i18n';
 import { ErrorBanner, ModalShell } from '../../settings/components';
@@ -82,7 +82,13 @@ export function MobileExposeDialog(props: {
   }, [link]);
   if (!open) return null;
   return (
-    <ModalShell title={t('Remote access', '远程访问')} onClose={onClose} backdropClose={false} modifier="sx-mobile-expose">
+    <ModalShell
+      title={t('Remote access', '远程访问')}
+      titleIcon={<Smartphone size={16} strokeWidth={1.75} aria-hidden="true" />}
+      onClose={onClose}
+      backdropClose={false}
+      modifier="sx-mobile-expose"
+    >
       <div className="sx-editor-modal-body">
         {/* 双列（反馈轮 2026-11-30「左手机扫码/右聊天通道」）：channelsConn 缺席（旧测试装配/连接面
             不支持）时退化为单列扫码面，布局类不挂 */}
@@ -90,7 +96,10 @@ export function MobileExposeDialog(props: {
           <div className="sx-expose-scan">
             <div className="sx-editor-modal-fields">
               {channelsConn !== undefined && (
-                <h4 className="sx-expose-col-title">{t('Phone scan', '手机扫码')}</h4>
+                <h4 className="sx-expose-col-title">
+                  <QrCode size={15} strokeWidth={1.75} aria-hidden="true" />
+                  {t('Phone scan', '手机扫码')}
+                </h4>
               )}
               {state.status === 'off' && (
                 <p className="sx-agent-desc">
@@ -171,7 +180,10 @@ export function MobileExposeDialog(props: {
           {channelsConn !== undefined && (
             <div className="sx-expose-channels">
               <div className="sx-expose-channels-head">
-                <h4>{t('Chat channels', '聊天通道')}</h4>
+                <h4>
+                  <MessagesSquare size={15} strokeWidth={1.75} aria-hidden="true" />
+                  {t('Chat channels', '聊天通道')}
+                </h4>
                 <p className="sx-provider-hint">
                   {t('Feishu / Telegram bots that chat with this workspace.', '接入飞书 / Telegram 机器人，与本工作区对话。')}
                 </p>

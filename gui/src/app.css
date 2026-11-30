@@ -5320,7 +5320,10 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-expose-cols.two > .sx-expose-scan { border-right: 1px solid var(--border); }
 .sx-expose-scan .sx-editor-modal-fields { display: flex; flex-direction: column; gap: 10px; }
 .sx-expose-scan .sx-editor-modal-actions { margin-top: auto; } /* 动作簇钉底(开关钮不随内容高漂移) */
-.sx-expose-col-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }
+.sx-expose-col-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 6px; }
+.sx-expose-col-title svg, .sx-expose-channels-head h4 svg { color: var(--fg-icon); flex: none; }
+.sx-mobile-expose .sx-editor-modal-head h3 { display: flex; align-items: center; gap: 6px; }
+.sx-mobile-expose .sx-editor-modal-head h3 svg { color: var(--fg-icon); flex: none; }
 .sx-expose-channels { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; max-height: min(66vh, 760px); overflow-y: auto; }
 .sx-expose-channels-head h4 { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }
 .sx-expose-channels-head .sx-provider-hint { margin: 2px 0 0; }

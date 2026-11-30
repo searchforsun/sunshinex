@@ -317,6 +317,8 @@ export function ModalField({ label, hint, children }: ModalFieldProps): JSX.Elem
 interface EditorModalProps {
   readonly open: boolean;
   readonly title: string;
+  /** 标题图标（反馈轮 2026-11-30 远程访问弹窗：标题前置图标；可选——缺省无图标零影响） */
+  readonly titleIcon?: ReactNode;
   readonly onClose: () => void;
   readonly onSubmit: () => void;
   readonly children?: ReactNode;
@@ -333,6 +335,8 @@ interface EditorModalProps {
  *  「Esc 回会话态」语义不变）；挂载落焦内置（简单落焦，不做完整焦点陷阱） */
 export function ModalShell(props: {
   readonly title: string;
+  /** 标题图标（反馈轮 2026-11-30 远程访问弹窗：标题前置图标；可选——缺省无图标零影响） */
+  readonly titleIcon?: ReactNode;
   readonly onClose: () => void;
   readonly children?: ReactNode;
   /** 修饰类（sx-editor-modal 后置——sx-turn-confirm/sx-skill-preview 尺寸覆写面） */
@@ -346,7 +350,7 @@ export function ModalShell(props: {
   /** 点空白（遮罩）关闭；缺省 true。编辑性弹窗传 false（误触不丢表单） */
   readonly backdropClose?: boolean;
 }): JSX.Element {
-  const { title, onClose, children, modifier, portal = false, headerActions, closeButton = true, backdropClose = true } = props;
+  const { title, titleIcon, onClose, children, modifier, portal = false, headerActions, closeButton = true, backdropClose = true } = props;
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     dialogRef.current?.focus(); // 焦点落对话框(简单落焦;jsdom/真浏览器同径)
@@ -374,7 +378,7 @@ export function ModalShell(props: {
         onClick={(e) => e.stopPropagation()}
       >
         <header className="sx-editor-modal-head">
-          <h3>{title}</h3>
+          <h3>{titleIcon}{title}</h3>
           <span className="sx-modal-head-actions">{headerActions}</span>
           {closeButton && (
             <button type="button" className="sx-editor-modal-close" aria-label={t('Close', '关闭')} onClick={onClose}>
