@@ -103,6 +103,12 @@ export interface ChildProcessLike {
 }
 export type SpawnFn = (cmd: string, args: string[]) => ChildProcessLike;
 
+/** trycloudflare 配额限流（反馈轮 2026-11-30「直到成功」）：provisioning 429=请求过频被限——
+ *  90s 猛冲只会延长限流窗口,改为 10 分钟慢重试直至成功 */
+const THROTTLE_RE = /provisioning failed with status 429/;
+/** 限流后的自动重试间隔（10 分钟） */
+const THROTTLE_RETRY_MS = 600_000;
+
 /** cloudflared quick tunnel 把分配的临时域名打进横幅（真机日志默认走 stderr，stdout 也兼容扫） */
 const URL_RE = /https:\/\/[A-Za-z0-9-]+\.trycloudflare\.com/;
 /** failed 时 error 只带最后一次 stderr 尾部 200 字符（日志噪声不进快照） */
@@ -252,12 +258,17 @@ export class ExposeManager {
    *  「正在启动」永悬挂变为可见失败+自动重试 */
   private registrationTimer: NodeJS.Timeout | null = null;
   private readonly registrationTimeoutMs: number;
+  /** 429 限流态与自动重试旗（反馈轮 2026-11-30）：限流退出/超时杀均走 10 分钟慢重试,不计崩溃窗口 */
+  private provisionThrottled = false;
+  private autoRetry = false;
+  private readonly throttleRetryMs: number;
   private waiters: ((s: ExposeSnapshot) => void)[] = [];
   private changeCbs: ((s: ExposeSnapshot) => void)[] = [];
 
   constructor(deps: {
     dataDir: string; port: number; spawn?: SpawnFn; log?: (m: string) => void;
     backoffMs?: number; maxFails?: number; failWindowMs?: number; registrationTimeoutMs?: number;
+    throttleRetryMs?: number;
     vendorDir?: string; vendorHashes?: Record<string, string>;
   }) {
     this.dataDir = deps.dataDir;
@@ -268,6 +279,7 @@ export class ExposeManager {
     this.maxFails = deps.maxFails ?? 5;
     this.failWindowMs = deps.failWindowMs ?? 300_000;
     this.registrationTimeoutMs = deps.registrationTimeoutMs ?? 90_000;
+    this.throttleRetryMs = deps.throttleRetryMs ?? THROTTLE_RETRY_MS;
     this.vendorDir = deps.vendorDir;
     this.vendorHashes = deps.vendorHashes;
     // token 档内初始化（反馈轮 2026-11-29 单消费槽测试抓出的边界）：disable 在从未 enable 过时
@@ -444,22 +456,50 @@ export class ExposeManager {
     this.flushWaiters();
   }
 
+  /** 429 限流监视（stdout/stderr 两路共用）：命中即置旗——退出/超时路径据此改走 10 分钟慢重试 */
+  private watchThrottle(buf: string): void {
+    if (this.provisionThrottled) return;
+    if (THROTTLE_RE.test(buf)) {
+      this.provisionThrottled = true;
+      this.log?.('expose: trycloudflare throttled (429) — slow retry scheduled');
+    }
+  }
+
+  /** 限流慢重试收口（退出/注册超时两路共用）：不计崩溃窗口——429 是外部配额,猛冲只会延长限流;
+   *  failed 态给出 C 端可读详情,10 分钟后自动 respawn 直至成功（disable/enable 可随时打断） */
+  private scheduleThrottleRetry(): void {
+    this.killProc(); // 引用身份清空——exit 不双计
+    this.clearRegistrationTimer();
+    this.url = undefined;
+    this.autoRetry = true;
+    this.transition('failed');
+    this.error = 'Cloudflare 快速隧道限流中——约 10 分钟后自动重试';
+    this.flushWaiters();
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      void this.respawn();
+    }, this.throttleRetryMs);
+  }
+
   private startProc(bin: string): void {
     const args = ['tunnel', '--url', `http://127.0.0.1:${this.port}`, '--no-autoupdate'];
     const proc: ChildProcessLike = this.spawnFn
       ? this.spawnFn(bin, args)
       : nodeSpawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     this.proc = proc;
+    this.provisionThrottled = false;
     this.stdoutBuf = '';
     this.stderrTail = '';
     this.log?.(`expose: spawn cloudflared tunnel --url http://127.0.0.1:${this.port}`);
     proc.stdout?.on('data', (chunk: Buffer | string) => {
       this.stdoutBuf = (this.stdoutBuf + String(chunk)).slice(-STDOUT_BUF_CHARS);
       this.scanUrl(this.stdoutBuf);
+      this.watchThrottle(this.stdoutBuf);
     });
     proc.stderr?.on('data', (chunk: Buffer | string) => {
       this.stderrTail = (this.stderrTail + String(chunk)).slice(-STDERR_TAIL_CHARS);
       this.scanUrl(this.stderrTail); // 真机 cloudflared 横幅在 stderr（日志默认 stderr），两路同扫
+      this.watchThrottle(this.stderrTail);
     });
     proc.on('exit', (code) => this.onExit(proc, code));
     this.clearRegistrationTimer();
@@ -472,6 +512,7 @@ export class ExposeManager {
     this.registrationTimer = null;
     const proc = this.proc;
     if (proc === null || this.status !== 'starting' || !this.enabled) return;
+    if (this.provisionThrottled) { this.scheduleThrottleRetry(); return; } // 429 限流:10 分钟慢重试,不计崩溃
     const now = Date.now();
     this.failTimes = this.failTimes.filter((t) => now - t < this.failWindowMs);
     this.failTimes.push(now);
@@ -501,6 +542,7 @@ export class ExposeManager {
     this.proc = null;
     this.clearRegistrationTimer(); // 进程已退：注册超时表随之收（防 90s 句柄钉住事件循环/测试进程）
     if (!this.enabled) return; // disable 竞态兜底
+    if (this.provisionThrottled) { this.scheduleThrottleRetry(); return; } // 429 限流:10 分钟慢重试,不计崩溃
     const now = Date.now();
     this.failTimes = this.failTimes.filter((t) => now - t < this.failWindowMs);
     this.failTimes.push(now);
@@ -518,7 +560,9 @@ export class ExposeManager {
 
   /** 退避到期后的重启；期间被 disable/failed 则放弃 */
   private async respawn(): Promise<void> {
-    if (this.proc !== null || !this.enabled || this.status === 'off' || this.status === 'failed') return;
+    if (this.proc !== null || !this.enabled || this.status === 'off') return;
+    if (this.status === 'failed' && !this.autoRetry) return; // failed 默认不自动重试;autoRetry=限流慢重试放行
+    this.autoRetry = false;
     this.transition('starting');
     let bin = 'cloudflared';
     if (this.spawnFn) {

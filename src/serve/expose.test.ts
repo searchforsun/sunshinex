@@ -228,6 +228,21 @@ describe('ExposeManager', () => {
     m.disable();
   });
 
+  it('429 限流（反馈轮「直到成功」）：provisioning 429 → failed 不计崩溃窗口，错误面提示自动重试；10 分钟慢重试被 disable 打断即收', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from('quick tunnel provisioning failed with status 429\n'))); queueMicrotask(() => p.emit('exit', 1)); });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn, throttleRetryMs: 60_000 });
+    const s0 = await m.enable();
+    assert.equal(s0.status, 'failed', '限流即 failed（waiters 由 scheduleThrottleRetry flush）');
+    assert.match(s0.error ?? '', /限流.*自动重试/);
+    assert.equal(loadExposeState(dir)?.enabled, true, '限流不改期望态（自动重试直至成功）');
+    // 不计崩溃窗口:无退避 respawn——短窗内进程数停在 1
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(sp.procs.length, 1, '限流不立即 respawn（10 分钟慢重试在途）');
+    m.disable(); // 打断慢重试:restartTimer 被清,测试进程可正常退出
+    assert.equal(m.snapshot().status, 'off');
+  });
+
   it('shutdown：kill 进程但持久态 enabled 保持 true（区别于 disable 的 persist enabled:false）；幂等；不计崩溃不重启', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
     const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
