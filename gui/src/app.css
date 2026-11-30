@@ -5329,7 +5329,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-expose-status-row { display: flex; align-items: center; gap: 10px; } /* 名称/状态点/停止钮间距放宽 */
 .sx-expose-status-name { font-weight: 600; font-size: calc(14px * var(--fz)); color: var(--fg); }
 .sx-expose-status-row .sx-api-dot { flex: none; }
-.sx-expose-stop { margin-left: auto; padding: 4px 12px; background: var(--surface-soft); border: none; border-radius: var(--radius-md); color: var(--fg); min-height: 28px; gap: 6px; } /* 无边框(反馈轮 2026-11-30);与左侧名称/状态点拉开 */
+.sx-expose-stop { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; background: var(--surface-soft); border: none; border-radius: var(--radius-md); color: var(--fg); min-height: 28px; } /* inline-flex 承担图标/文字间距(反馈轮「图标还是挤在一起」) */
 .sx-expose-stop:hover { background: color-mix(in srgb, var(--fg) 10%, var(--surface-soft)); } /* hover 只变背景色 */
 .sx-expose-status-desc { margin: 0; font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
 .sx-expose-alt-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

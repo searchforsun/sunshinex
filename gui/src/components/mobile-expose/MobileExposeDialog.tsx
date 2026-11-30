@@ -177,7 +177,7 @@ export function MobileExposeDialog(props: {
               )}
               {state.status === 'running' && link !== undefined && (
                 <div className="sx-expose-alt-row">
-                  <span className="sx-expose-alt-text">{t("Can't scan? Open the link on your phone.", '无法扫码？可在手机上打开链接。')}</span>
+                  <span className="sx-expose-alt-text">{t('Open the link on your phone.', '可在手机上打开链接。')}</span>
                   <button type="button" onClick={() => copy(link)}>
                     {copied === 'ok' ? t('Copied', '已复制') : t('Copy link', '复制链接')}
                   </button>
