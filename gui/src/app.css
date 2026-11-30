@@ -1792,7 +1792,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* ④ 用户气泡上下边距一致:md 末元素 8px 下边距收口(气泡 padding 才是唯一呼吸边) */.entry-user .user-bubble :last-child { margin-bottom: 0; }
 
 /* ① 底栏设置钮放大一档(24→28px 钮体,图标 18 由组件面落);远程暴露 Task 7(批C)触控站点A:
-   28→min 32(底栏钮簇=主题快捷/手机控制/设置,触屏易达;footer 8px padding 弹性容得,不破坏布局) */.sx-menu-foot .sx-iconbtn { width: 28px; height: 28px; min-width: 32px; min-height: 32px; }
+   28→min 32(底栏钮簇=手机控制/设置,触屏易达;footer 8px padding 弹性容得,不破坏布局) */.sx-menu-foot .sx-iconbtn { width: 28px; height: 28px; min-width: 32px; min-height: 32px; }
 
 /* ===== G14 工具行改版(用户第二轮六条) ===== */
 /* ① 折叠行与正文同一 x 起点(entry 的 8px 内缩为唯一锚;hover pill 左缘贴文字) */.entry-tool { padding: 2px 0; }.entry-tool .tool-summary { padding: 2px 8px; }.entry-thinking { padding: 2px 0; }.entry-thinking .thinking-summary { padding: 2px 8px; }
@@ -3744,6 +3744,13 @@ input.sx-setting-input { width: 100%; }
 .sx-rc-body .sx-agent-desc { margin: 0; }
 /* 插件配置多选勾选组行(caps 能力组等 multi 键):横排勾选 */
 .sx-plugin-opt-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+/* 浏览器插件卡描述行(2026-11-30 用户裁定):左描述右「使用系统浏览器」开关——描述长可换行,
+   开关簇右侧不缩(flex:none+nowrap),窄卡下开关优先保位 */
+.sx-plugin-desc-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.sx-plugin-desc-row .sx-agent-desc { min-width: 0; }
+.sx-plugin-sysbrowser { display: inline-flex; align-items: center; gap: 8px; flex: none; cursor: pointer; }
+.sx-plugin-sysbrowser-label { font-size: calc(14px * var(--fz)); color: var(--fg-secondary); white-space: nowrap; }
+.sx-plugin-sysbrowser .sx-switch { flex: none; }
 /* 浏览器页签 ⋯ 更多操作菜单(在默认浏览器打开/打开调试工具):加宽+图标行 */
 .sx-web-more-menu { min-width: 200px; }
 .sx-web-more-menu button { display: flex; align-items: center; gap: 8px; }
@@ -5305,14 +5312,24 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-dd-opt-label { margin-right: auto; }
 .sx-dd-trigger .sx-dd-value { margin-right: auto; }
 
-/* ===== 远程暴露 Task 7(批C)移动端微调:底栏主题快捷弹层 ===== */
-/* 底栏=弹层锚(follow .sx-menu-pop 先例;footer 常规流内 relative 不动布局,唯一绝对子=弹层) */
-.sx-menu-foot { position: relative; }
-/* 弹层沿 .sx-menu-pop 基础皮(浮起/描边/6px 内距),仅覆写方向:自底栏上缘右缘张开(移动端拇指
-   易达;bottom 锚随 footer 高自适应,不随钮尺寸硬编码) */
-.sx-theme-pop { top: auto; bottom: calc(100% + 6px); right: 10px; z-index: 30; min-width: 148px; }
-/* 选项行=标签左贴/勾右贴(sx-dd-opt-check 与全项目选中勾同符号同色) */
-.sx-theme-pop .sx-theme-opt-label { margin-right: auto; }
-.sx-theme-pop .sx-dd-opt-check { margin-left: auto; }
-/* 弹层选项行触控站点H:菜单行 min-height 32(弹层本体也是触屏面,与站点A同批次) */
-.sx-theme-pop .sx-menuitem { min-height: 32px; }
+/* ===== 远程暴露反馈轮(2026-11-29)进入过程与异常态面 ===== */
+/* 手机档状态横幅:顶条固定(kicked=err 语义变体;status=提示性)——z 高于主面低于模态(90 窗控) */
+.sx-expose-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 70; padding: 7px 12px;
+  text-align: center; font-size: calc(14px * var(--fz)); background: color-mix(in srgb, var(--accent) 12%, var(--surface-elevated));
+  color: var(--fg); border-bottom: 1px solid var(--border); }
+.sx-expose-banner[role='alert'] { background: color-mix(in srgb, var(--err) 14%, var(--surface-elevated)); color: var(--err); border-bottom-color: color-mix(in srgb, var(--err) 40%, transparent); }
+/* ?tk= 进入过程全屏 overlay:entering=status 文案;failed=错误文案+重试钮(列排居中) */
+.sx-expose-overlay { position: fixed; inset: 0; z-index: 96; background: var(--surface-elevated); display: flex;
+  flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; }
+.sx-expose-overlay-msg { font-size: calc(15px * var(--fz)); color: var(--fg-secondary); }
+.sx-expose-overlay[role='alert'] .sx-expose-overlay-msg { color: var(--err); font-weight: 600; }
+.sx-expose-overlay button { padding: 6px 20px; border: 1px solid transparent; border-radius: var(--radius-md);
+  background: var(--fg); color: var(--fg-on-solid); min-width: 32px; min-height: 32px; }
+.sx-expose-overlay button:hover { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); }
+/* ===== 远程暴露反馈轮(2026-11-29)①②:主题快捷弹层退役;手机图标钮 footer 左缘对齐上方图标钮列 ===== */
+
+/* footer 收敛为[手机控制,设置]:既有 .sx-menu-foot .sx-iconbtn{margin-left:auto} 保留(设置钮钉右,
+   设置壳脚部齿轮同规则不动);手机钮以左为锚——上方图标钮列(.sx-new-chat 行族)图标左缘 x=14
+   (margin 4+padding-left 10,G14.187),手机钮 32px 钮体自 footer padding 12 起排、glyph 居中偏移
+   +7,margin -5 → 图标左缘=14 同列对齐 */
+.sx-menu-foot .sx-iconbtn.sx-expose-btn { margin-left: -5px; }

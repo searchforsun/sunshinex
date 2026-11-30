@@ -233,4 +233,29 @@ describe('PluginsPane(搜索+配置抽屉+作用域开关)', () => {
     await screen.findByRole('button', { name: 'Configure Mine' });
     expect(screen.queryByRole('button', { name: 'Configure Browser Use' })).toBeNull();
   });
+
+  it('浏览器插件「使用系统浏览器」开关(2026-11-30):描述行右侧常驻;恒写全局档(root 省参,config 单键覆写);显示态随 GET 合并 config 翻转', async () => {
+    const { conn, putCalls, pluginsCalls } = connOf(
+      [row({ source: 'builtin', config: {} })],
+      [row({ source: 'builtin', config: { useSystemBrowser: true } })],
+    );
+    render(<PluginsPane conn={conn} root="/w/proj" />);
+    const sw = await screen.findByRole('switch', { name: 'Use system browser' });
+    expect(sw.getAttribute('aria-checked')).toBe('false'); // 缺省关(2026-11-30 用户裁定「默认关闭」)
+    fireEvent.click(sw);
+    // 恒写全局档:fr=undefined(不随作用域下拉走项目级),config 只落 useSystemBrowser 单键
+    await waitFor(() => expect(putCalls).toEqual([[undefined, 'browser-use', { config: { useSystemBrowser: true } }]]));
+    // 成功重拉(第二答 config.useSystemBrowser=true)→ 显示态翻转
+    await waitFor(() => {
+      expect(pluginsCalls.length).toBe(2);
+      expect(screen.getByRole('switch', { name: 'Use system browser' }).getAttribute('aria-checked')).toBe('true');
+    });
+  });
+
+  it('「使用系统浏览器」开关非浏览器插件不渲染(锚 id=browser-use)', async () => {
+    const { conn } = connOf([row({ id: 'other', name: 'Other', source: 'builtin' })]);
+    render(<PluginsPane conn={conn} root="" />);
+    await screen.findByText('Other');
+    expect(screen.queryByRole('switch', { name: 'Use system browser' })).toBeNull();
+  });
 });

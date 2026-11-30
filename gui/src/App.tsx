@@ -15,6 +15,7 @@ import { readPersistedProject } from './welcome/use-welcome-persisted';
 import type { WelcomeGoal } from './welcome/WelcomeComposer';
 import { CHAT_MAX_EVENT, chatMaxFor } from './thread-width';
 import { useDeveloperMode } from './developer-mode';
+import { t } from './i18n';
 import { applyTheme, currentTheme } from './theme';
 import type { SearchAction } from './search-actions';
 import { useAppearanceSync } from './use-appearance-sync';
@@ -305,6 +306,21 @@ function AppShell(): JSX.Element {
   const [exposeToken, setExposeToken] = useState<string | undefined>(undefined);
   const [exposeOpen, setExposeOpen] = useState(false);
   const [exposeUrlChanged, setExposeUrlChanged] = useState(false);
+  /** 本会话即隧道进入（反馈轮④）：挂载读一次 sx-expose 标记存 state（手机刷新/重开链接进入档）；
+   *  ?tk= exchange 成功即时补置真（首次带票进入档，早于标记落盘的读点）——真则 ProjectMenu 手机
+   *  图标钮不渲染（手机端不再暴露「再开一条隧道」的入口，入口自隐） */
+  const [exposeHidden, setExposeHidden] = useState(() => exposeMarkerPresent());
+  /** ?tk= 进入过程（反馈轮 2026-11-29「进入的时候展示进入过程」）：''=非进入流；entering=exchange
+   *  在途（全屏 overlay「正在进入控制台」）；failed=票据失效/网络败（overlay 错误文案+重试钮——
+   *  失败不清 ?tk= 故重试=reload 原样重换）。手机档可见的进入面，本机直连永不触发 */
+  const [exposeEntering, setExposeEntering] = useState<'' | 'entering' | 'failed'>('');
+  /** 隧道消费端被踢（反馈轮「一个链接同时只允许一个消费端」）：服务端 4001 superseded 关闭本连接
+   *  （新设备扫码接管）→ 终态横幅「链接已在其他设备打开，本机已下线」，不再自动消失 */
+  const [exposeKicked, setExposeKicked] = useState(false);
+  /** 被踢回调（装配期恒定身份——wiring deps 闭包只吃挂载帧） */
+  const onExposeSuperseded = useCallback((): void => {
+    setExposeKicked(true);
+  }, []);
   /** 已展示 url 基线(''=未展示过——首帧/首拉只立基线不提示变更) */
   const exposeShownUrlRef = useRef('');
   /** token 镜像 ref:帧回调闭包装配期固定,经此读最新(免 dep 抖动) */
@@ -378,6 +394,7 @@ function AppShell(): JSX.Element {
     const tk = new URLSearchParams(location.search).get('tk');
     if (tk === null || tk === '') return;
     let alive = true;
+    setExposeEntering('entering'); // 进入过程面（反馈轮）：overlay「正在进入控制台」直到 exchange 落定
     void (async (): Promise<void> => {
       try {
         const res = await fetch(`${exposeBase()}/auth/exchange`, {
@@ -385,15 +402,22 @@ function AppShell(): JSX.Element {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ tk }),
         });
-        if (!alive || !res.ok) return; // 401=票据失效:留参不标记
+        if (!alive || !res.ok) {
+          // 401=票据失效（token 已轮换/已在别处接管）：overlay 错误态——留参不标记，重试=reload 重换
+          if (alive) setExposeEntering('failed');
+          return;
+        }
         try {
           sessionStorage.setItem('sx-expose', '1');
         } catch {
           // 隐私档:标记缺席仅弱化「链接已变更」提示
         }
+        setExposeHidden(true); // 首次带票进入即手机档:侧栏手机图标钮同步隐去(反馈轮④,不等刷新)
+        setExposeEntering(''); // 进入成功:收 overlay 进控制台
         history.replaceState(null, '', location.pathname + location.hash);
       } catch {
-        // 网络败同 401 面:不清参不阻塞
+        // 网络败同 401 面:overlay 错误态（重试重换）,不清参不阻塞
+        if (alive) setExposeEntering('failed');
       }
     })();
     return () => {
@@ -438,25 +462,14 @@ function AppShell(): JSX.Element {
       }
     })();
   }, [applyExposeSnapshot]);
-  const onExposeRefresh = useCallback((): void => {
-    void (async (): Promise<void> => {
-      try {
-        const res = await fetch(`${exposeBase()}/expose/token/refresh`, { method: 'POST' });
-        if (res.ok) {
-          const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg };
-          applyExposeSnapshot(body?.snapshot);
-        }
-      } catch {
-        // 网络败:随后的 status 拉取自愈
-      }
-      await fetchExposeStatus(); // refresh 应答不带 token(serve 字段面)——GET 补新 token,弹窗二维码随新 link 重绘
-    })();
-  }, [applyExposeSnapshot, fetchExposeStatus]);
+  // 「刷新链接」（token/refresh 端点）退役（2026-11-29 反馈轮③）：gui 不再调它——token 轮换并入
+  // enable 重生语义（serve 端点保留不动，仅 API 面退休）。弹窗 running 态「重新生成链接」走
+  // onExposeEnable（新 URL+新 token，旧链接旧 cookie 全下线；enable 后补 GET status 链路复用）。
   const connInstance = useConnectionWiring({
     sessionRef, chatSinkRef, sideSinksRef, sideParentRef, onJournalMinted, boardPendingRef, boardSeedingRef, boardRecentRef,
     shadowHydrateRef, shadowHydratedRef, shadowHydratingRef, shadowBufRef, shadowCutRef, dropPendingActsRef, connRef,
     reopenBoardSeedWindow, bumpActs, setRecentVersion, setRunningIds, setProjection,
-    setTodoBatches, setConnState, setBgTasks, setCatalogTick, onExpose: onExposeFrame,
+    setTodoBatches, setConnState, setBgTasks, setCatalogTick, onExpose: onExposeFrame, onSuperseded: onExposeSuperseded,
   });
   /** 置顶档单源(pins/persistPins/服务端读档)收口 use-app-pins(D62 批H 二段一段);连接就位读档 effect 在钩子内 */
   const { pins, persistPins } = useAppPins(connRef, connInstance);
@@ -998,6 +1011,7 @@ function AppShell(): JSX.Element {
     openSettingsFromMenu,
     openSettingsPaneStable,
     onOpenExpose: openExposeStable,
+    exposeHidden,
     searchActions,
     openSchedulesFromMenu,
     openScheduleFromSearchStable,
@@ -1103,17 +1117,54 @@ function AppShell(): JSX.Element {
   return (
     <>
       <AppShellPanes {...shellPanes} />
+      {/* 手机档状态横幅（反馈轮「进入过程/异常态」）：kicked（被新设备接管，终态）> 链接已变更
+          （隧道换发需重扫）> 连接面（connecting/reconnecting）。仅隧道进入档在座；本机直连零渲染。
+          role=alert（kicked）与 status（提示性）分语义 */}
+      {exposeHidden && (() => {
+        const kickedMsg = t('This link was opened on another device — this session is offline.', '链接已在其他设备打开，本机已下线。');
+        const changedMsg = t('Link changed — scan the new QR code.', '链接已变更，请重新扫码。');
+        const connMsg = connState === 'connecting'
+          ? t('Connecting to server…', '正在连接服务器…')
+          : connState === 'reconnecting' || connState === 'closed'
+            ? t('Connection lost — reconnecting…', '连接断开，正在重连…')
+            : '';
+        const msg = exposeKicked ? kickedMsg : exposeUrlChanged ? changedMsg : connMsg;
+        if (msg === '') return null;
+        return (
+          <div className="sx-expose-banner" role={exposeKicked ? 'alert' : 'status'}>
+            {msg}
+          </div>
+        );
+      })()}
+      {/* ?tk= 进入过程面（反馈轮）：exchange 在途=「正在进入控制台」；票据失效/网络败=错误态+重试
+          （失败不清 ?tk=，重试=reload 原样重换）。全屏 overlay，落定即收 */}
+      {exposeEntering !== '' && (
+        <div className="sx-expose-overlay" role={exposeEntering === 'failed' ? 'alert' : 'status'}>
+          {exposeEntering === 'entering' ? (
+            <div className="sx-expose-overlay-msg">{t('Entering console…', '正在进入控制台…')}</div>
+          ) : (
+            <>
+              <div className="sx-expose-overlay-msg">{t('Link expired or already in use.', '链接已失效或已在别处打开。')}</div>
+              <button
+                type="button"
+                className="sx-btn-primary"
+                onClick={() => location.reload()}
+              >
+                {t('Retry', '重试')}
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {/* 远程访问弹窗(远程暴露 Task 5 呈现件 + 本宿主状态机装配):App 级覆盖层,ModalShell
           固定定位遮罩就地渲染免 portal——开合/六态/二维码全由 expose 簇状态驱动 */}
       <MobileExposeDialog
         open={exposeOpen}
         state={exposeState}
         token={exposeToken}
-        urlChanged={exposeUrlChanged}
         onClose={closeExposeStable}
         onEnable={onExposeEnable}
         onDisable={onExposeDisable}
-        onRefresh={onExposeRefresh}
       />
     </>
   );

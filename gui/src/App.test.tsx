@@ -2311,7 +2311,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     unmount();
   });
 
-  it('URL 变更帧→弹窗「链接已变更」提示;一致帧复位提示', async () => {
+  it('URL 变更帧→手机档横幅「链接已变更」提示；一致帧复位提示（反馈轮②④：手机档入口自隐，弹窗不可达——提示改走 phone banner）', async () => {
     sessionStorage.setItem('sx-expose', '1'); // 手机档标记(?tk= 进入成功落位)
     let currentStatus: { snapshot: Record<string, unknown>; token?: string } = { snapshot: { status: 'off' } };
     stubExposeFetch({ 'GET /expose/status': () => ({ status: 200, body: currentStatus }) });
@@ -2321,15 +2321,42 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     currentStatus = { snapshot: { status: 'running', url: 'https://a1.trycloudflare.com' }, token: 'tk-9' };
     act(() => conn.opts.onExpose?.({ status: 'running', url: 'https://a1.trycloudflare.com' }));
     await act(async () => {});
-    // 隧道换发:B 帧 ≠ 已展示 A 且有标记 → urlChanged 置真
+    // 隧道换发:B 帧 ≠ 已展示 A 且有标记 → 手机横幅「链接已变更」(弹窗在手机档不可达——入口自隐)
     currentStatus = { snapshot: { status: 'running', url: 'https://b2.trycloudflare.com' }, token: 'tk-9' };
     act(() => conn.opts.onExpose?.({ status: 'running', url: 'https://b2.trycloudflare.com' }));
-    fireEvent.click(screen.getByRole('button', { name: 'open expose' }));
     expect(await screen.findByText(bi('Link changed — scan the new QR code.', '链接已变更，请重新扫码。'))).toBeDefined();
-    expect(screen.getByText('https://b2.trycloudflare.com/c?tk=tk-9')).toBeDefined(); // 新链接+新码
-    // 一致帧(running 且与弹窗内展示一致=手动 enable 重开成功回执语义)→ 复位提示
+    expect(screen.queryByRole('button', { name: 'open expose' })).toBeNull(); // 手机档入口自隐(横幅替弹窗)
+    // 一致帧(running 且与已展示一致=手动 enable 重开成功的帧回执语义)→ 复位提示
     act(() => conn.opts.onExpose?.({ status: 'running', url: 'https://b2.trycloudflare.com' }));
     await waitFor(() => expect(screen.queryByText(/Link changed|链接已变更/)).toBeNull());
+    sessionStorage.removeItem('sx-expose'); // 清场(他例不串档)
+    unmount();
+  });
+
+  it('单消费槽被踢(反馈轮「一个链接只允许一个消费端」):服务端 4001 superseded → 手机横幅「链接已在其他设备打开」', async () => {
+    sessionStorage.setItem('sx-expose', '1');
+    stubExposeFetch({ 'GET /expose/status': { status: 200, body: { snapshot: { status: 'running', url: 'https://k1.trycloudflare.com' } } } });
+    const { conn, unmount } = mount();
+    await screen.findByRole('button', GROUP_HEAD);
+    expect(screen.queryByText(/another device|其他设备/)).toBeNull(); // 未被踢:横幅不在座
+    act(() => conn.opts.onSuperseded?.()); // 服务端 4001(wiring 直转——transport onLost code=4001 面)
+    expect(await screen.findByText(bi('This link was opened on another device — this session is offline.', '链接已在其他设备打开，本机已下线。'))).toBeDefined();
+    sessionStorage.removeItem('sx-expose');
+    unmount();
+  });
+
+  it('?tk= 进入过程(反馈轮「展示进入过程」):exchange 在途 overlay「正在进入」;401 → 错误态「链接已失效」+重试钮', async () => {
+    window.history.replaceState(null, '', '/?tk=tk-enter'); // 带票进入(清参由 exchange 成功路径做)
+    let exchangeStatus = 401;
+    stubExposeFetch({
+      'GET /expose/status': { status: 200, body: { snapshot: { status: 'off' } } },
+      'POST /auth/exchange': () => ({ status: exchangeStatus, body: exchangeStatus === 200 ? { ok: true } : { error: 'unauthorized' } }),
+    });
+    const { unmount } = mount();
+    expect(screen.getByText(bi('Entering console…', '正在进入控制台…'))).toBeDefined(); // 在途 overlay
+    await screen.findByText(bi('Link expired or already in use.', '链接已失效或已在别处打开。')); // 401 → 错误态
+    expect(screen.getByRole('button', { name: bi('Retry', '重试') })).toBeDefined(); // 重试=reload 重换
+    window.history.replaceState(null, '', '/');
     unmount();
   });
 
@@ -2359,6 +2386,44 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     fireEvent.click(await screen.findByRole('button', { name: 'open expose' }));
     expect(await screen.findByText(bi('Remote access', '远程访问'))).toBeDefined(); // 弹窗壳
     expect(screen.getByText(bi('Enable remote access', '开启远程访问'))).toBeDefined(); // off 态主钮(状态经 status 拉取)
+    unmount();
+  });
+
+  it('running 态重新生成链接(反馈轮③):走 POST /expose/enable 重生链(乐观 starting→新 URL+新 token),不再调 token/refresh', async () => {
+    let currentStatus: { snapshot: Record<string, unknown>; token?: string } = { snapshot: { status: 'off' } };
+    const { calls } = stubExposeFetch({
+      'GET /expose/status': () => ({ status: 200, body: currentStatus }),
+      'POST /expose/enable': () => {
+        // serve 重生落定:新 URL+新 token(status 补取回新值——旧链接旧 cookie 已全部下线)
+        currentStatus = { snapshot: { status: 'running', url: 'https://r2.trycloudflare.com' }, token: 'tk-new' };
+        return { status: 200, body: { snapshot: { status: 'running', url: 'https://r2.trycloudflare.com' } } };
+      },
+    });
+    const { conn, unmount } = mount();
+    await screen.findByRole('button', GROUP_HEAD);
+    // running 帧(旧 URL)+status 补 token → 打开弹窗见旧链接
+    currentStatus = { snapshot: { status: 'running', url: 'https://r1.trycloudflare.com' }, token: 'tk-old' };
+    act(() => conn.opts.onExpose?.({ status: 'running', url: 'https://r1.trycloudflare.com' }));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'open expose' }));
+    expect(await screen.findByText('https://r1.trycloudflare.com/c?tk=tk-old')).toBeDefined(); // 旧链接在座
+    calls.length = 0; // 清调用记录:只看重生链
+    fireEvent.click(screen.getByRole('button', { name: bi('Regenerate link', '重新生成链接') }));
+    expect(await screen.findByText(bi('Starting tunnel…', '正在启动隧道…'))).toBeDefined(); // 乐观态(帧随迁覆盖)
+    await waitFor(() => expect(screen.getByText('https://r2.trycloudflare.com/c?tk=tk-new')).toBeDefined()); // 新链接+新 token 入弹窗
+    expect(calls.some((c) => c.key === 'POST /expose/enable')).toBe(true); // 重生=enable 端点
+    expect(calls.some((c) => c.key === 'POST /expose/token/refresh')).toBe(false); // token/refresh 面退役出 gui(serve API 保留)
+    expect(calls.some((c) => c.key === 'POST /expose/disable')).toBe(false); // 不经 disable——enable 重生单点
+    unmount();
+  });
+
+  it('隧道进入的会话不显示手机图标(反馈轮④):sessionStorage sx-expose 标记在场 → open expose 钮不渲染', async () => {
+    sessionStorage.setItem('sx-expose', '1'); // ?tk= exchange 成功落位(手机档)
+    stubExposeFetch({ 'GET /expose/status': { status: 200, body: { snapshot: { status: 'off' } } } });
+    const { unmount } = mount();
+    await screen.findByRole('button', GROUP_HEAD);
+    expect(screen.queryByRole('button', { name: 'open expose' })).toBeNull(); // 入口自隐
+    sessionStorage.removeItem('sx-expose'); // 清场(他例不串档)
     unmount();
   });
 });

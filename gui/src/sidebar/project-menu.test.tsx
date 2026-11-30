@@ -571,22 +571,28 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     expect(newSession).not.toHaveBeenCalled(); // 不再铸 standard 壳（400 根因路径）
   });
 
-  it('底栏主题快捷钮(远程暴露 Task 7 批C):点击开三态弹层,选 Dark 即生效收层;再开回源不陈旧', async () => {
-    // 主题入口外置=触屏易达(设置壳 ThemeRow 原样);弹层选档走 applyTheme/theme.ts 单点(生效+持久)
-    localStorage.setItem('sunshinex.theme', 'system'); // 初态钉 system(测试基准语言 en:选项 System/Light/Dark)
-    renderMenu(makeConn());
-    const btn = await screen.findByRole('button', { name: 'quick theme' });
-    expect(btn.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('menu', { name: 'Theme' })).toBeNull(); // 关合态无弹层
-    fireEvent.click(btn); // 开弹层(三态齐全,当前档勾选)
-    const menu = screen.getByRole('menu', { name: 'Theme' });
-    expect(within(menu).getByRole('menuitemradio', { name: 'System' }).getAttribute('aria-checked')).toBe('true');
-    expect(within(menu).getByRole('menuitemradio', { name: 'Light' })).toBeTruthy();
-    fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Dark' }));
-    expect(document.documentElement.dataset.theme).toBe('dark'); // 全局即生效(html[data-theme])
-    expect(localStorage.getItem('sunshinex.theme')).toBe('dark'); // 持久化(theme.ts 单点)
-    expect(screen.queryByRole('menu', { name: 'Theme' })).toBeNull(); // 选择即收层
-    fireEvent.click(btn); // 再开:回源为 dark(勾随实档——设置壳改后不陈旧)
-    expect(within(screen.getByRole('menu', { name: 'Theme' })).getByRole('menuitemradio', { name: 'Dark' }).getAttribute('aria-checked')).toBe('true');
+  it('底栏主题快捷钮退役(2026-11-29 反馈轮①):footer 无 Palette 钮无弹层,主题入口只留设置壳 ThemeRow', async () => {
+    // 主题快捷入口随用户反馈撤除——footer 收敛为[手机控制,设置];设置壳内 ThemeRow 不在本组件(另测)
+    localStorage.setItem('sunshinex.theme', 'dark'); // 预置一档:组件退役后不再有任何读写面
+    renderMenu(makeConn(), { onOpenSettings: () => {} }); // 设置钮在座(footer 收敛后仍渲染)
+    await screen.findByText('SUNX'); // 菜单主体在座
+    expect(screen.queryByRole('button', { name: 'quick theme' })).toBeNull(); // Palette 钮已撤
+    expect(screen.queryByRole('menu', { name: 'Theme' })).toBeNull(); // 快捷弹层不再存在
+    fireEvent.click(screen.getByRole('button', { name: 'open settings' })); // 设置钮照常
+    expect(screen.queryByRole('menu', { name: 'Theme' })).toBeNull();
+    expect(localStorage.getItem('sunshinex.theme')).toBe('dark'); // 侧栏不再触碰主题档
+  });
+
+  it('底栏手机图标钮(远程暴露 Task 6):onOpenExpose 在场渲染;exposeHidden 为真不渲染(反馈轮④:隧道进入的会话入口自隐)', async () => {
+    const onOpenExpose = vi.fn();
+    const conn = makeConn();
+    const { unmount: u1 } = renderMenu(conn, { onOpenExpose });
+    expect(await screen.findByRole('button', { name: 'open expose' })).toBeTruthy(); // 桌面档:钮在
+    u1();
+    const { unmount } = renderMenu(conn, { onOpenExpose, onOpenSettings: () => {}, exposeHidden: true }); // 手机档(sessionStorage sx-expose 标记由 App 换 prop;onOpenSettings 在座=设置钮不受牵连断言的前置)
+    await screen.findByText('SUNX');
+    expect(screen.queryByRole('button', { name: 'open expose' })).toBeNull(); // 钮不渲染
+    expect(screen.getByRole('button', { name: 'open settings' })).toBeTruthy(); // 设置钮不受牵连
+    unmount();
   });
 });

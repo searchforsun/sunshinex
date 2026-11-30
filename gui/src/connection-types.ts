@@ -945,6 +945,9 @@ export interface ConnectionOpts {
   /** expose 状态帧回调（远程暴露 Task 6）：daemon ExposeManager 状态迁移广播直发——无 seq/
    *  不去重，帧帧转发；可选（旧上层零感知，帧主流程零扰动） */
   onExpose?: (snapshot: ExposeSnapshotMsg) => void;
+  /** 隧道单消费槽踢下线（反馈轮 2026-11-29）：服务端 4001 关闭连接（新消费端接管/链接面变更）
+   *  时回调一次——上层显示「链接已在其他设备打开/已失效」；可选（本机面永不触发） */
+  onSuperseded?: () => void;
   /** 状态机迁移回调（含初始 connecting） */
   onStateChange?: (s: ConnectionState) => void;
   /** 退避基数 ms（缺省 1000；delay = base×2^连续失败数，帽 30s）——测试注入 1 */

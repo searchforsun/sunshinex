@@ -62,6 +62,9 @@ export interface ConnectionWiringDeps {
   /** expose 状态帧转发(远程暴露 Task 6;可选——旧装配面零感知):帧分发 transport 分支单点直转,
    *  回调闭包装配期固定——宿主侧自持 ref/state,免陈旧 */
   onExpose?: (snapshot: ExposeSnapshotMsg) => void;
+  /** 隧道单消费槽踢下线(反馈轮 2026-11-29;可选):服务端 4001 关闭连接时直转——宿主置 kicked
+   *  横幅(「链接已在其他设备打开」),可选本机面永不触发 */
+  onSuperseded?: () => void;
 }
 
 /**
@@ -118,11 +121,12 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
       sessionRef, chatSinkRef, sideSinksRef, boardPendingRef, boardSeedingRef, boardRecentRef,
       shadowHydrateRef, shadowHydratedRef, shadowHydratingRef, shadowBufRef, shadowCutRef, connRef,
       reopenBoardSeedWindow, bumpActs, setRecentVersion, setRunningIds, setProjection,
-      setTodoBatches, setConnState, setBgTasks, setCatalogTick, onExpose,
+      setTodoBatches, setConnState, setBgTasks, setCatalogTick, onExpose, onSuperseded,
     } = deps;
     const conn = createConnection({
       baseUrl: import.meta.env.VITE_SERVE_URL ?? location.origin,
       onExpose,
+      onSuperseded,
       onEvent: (sessionId, e: SessionEvent, seq: number) => {
         let sidePassthrough = false;
         if (e.type === 'model-start' || e.type === 'done') setRecentVersion((v) => v + 1); // G14.52:run 起跑/收束都刷侧栏(运行圆点亮起与熄灭跟手)

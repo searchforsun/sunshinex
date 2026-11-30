@@ -54,7 +54,7 @@ import type { Connection } from './connection-api';
 export type { Connection } from './connection-api';
 
 export function createConnection(opts: ConnectionOpts): Connection {
-  const { baseUrl, token, onEvent, onReset, onExpose } = opts;
+  const { baseUrl, token, onEvent, onReset, onExpose, onSuperseded } = opts;
   /** 鉴权头(G10:token 空=免鉴权档,不发 authorization) */
   const authHeaders: Record<string, string> = token === '' || token === undefined ? {} : { authorization: `Bearer ${token}` };
   const { onApproval, onAsk, onPlanApproval, onResetSession } = opts;
@@ -77,6 +77,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
     onReset,
     onResetSession,
     onExpose,
+    onSuperseded,
     onStateChange: (s) => {
       onStateChange?.(s);
       for (const sub of stateSubs) sub(s);

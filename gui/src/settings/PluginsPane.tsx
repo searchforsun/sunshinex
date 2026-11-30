@@ -37,7 +37,16 @@ import { ResourceToolbar, useResourcePane } from './use-resource-pane';
  * 错误面三分(T22 同款):loadError=读面/actionError=开关写面/formError=抽屉校验与保存失败,
  * 均 ErrorBanner 行内。saving 门单点:写面在途禁再发。config-changed 订阅:壳下发 refreshTick
  * (plugins 资源计数)变化即重拉(外部改动信号,零轮询)。
+ *
+ * 浏览器插件卡描述行右侧「使用系统浏览器」开关(2026-11-30 用户裁定):锚 id=browser-use,
+ * 恒写全局档 config.useSystemBrowser 单键(桌面壳级行为,不随作用域下拉走项目级——后端
+ * browserHostMode 只读全局档,builtin→default 改走系统默认浏览器,新会话生效);显示态读
+ * GET 两级合并后的 config,默认关。
  */
+
+/** 浏览器插件 id(卡片「使用系统浏览器」开关的锚面,2026-11-30):开关落 settings 语义键
+ *  plugins.browser-use.config.useSystemBrowser(全局档),后端 browserHostMode 同键消费 */
+const BROWSER_PLUGIN_ID = 'browser-use';
 
 /** 插件行类型随本 pane 再导出(brief 产出面;本体在 connection-types——Connection.plugins 应答同源) */
 export type { PluginRow };
@@ -138,6 +147,15 @@ export function PluginsPane({ conn, root, scope, onScopeChange, scopeOptions, re
   const toggle = (p: PluginRow): void => {
     if (!p.platformSupported) return;
     runOp({ fr: fetchRoot, id: p.id, patch: { enabled: !p.enabled } });
+  };
+
+  /** 浏览器插件「使用系统浏览器」开关(2026-11-30 用户裁定):开=桌面端浏览器自动化不再驱动
+   *  内置侧栏浏览器,改在系统默认浏览器进行(后端 browserHostMode builtin→default,新会话生效)。
+   *  恒写全局档(fr 省参)——桌面壳级行为,不随作用域下拉走项目级;config 单键整对象覆写(内置
+   *  插件 config 其余键是死面,2026-11-03 裁定,无有效键可丢);显示态读 GET 两级合并后的 config */
+  const toggleSystemBrowser = (p: PluginRow): void => {
+    if (!p.platformSupported) return;
+    runOp({ fr: undefined, id: p.id, patch: { config: { useSystemBrowser: p.config?.useSystemBrowser !== true } } });
   };
 
   /** 抽屉打开:schema 键逐键播种既有 config 值(String 化;缺省空串=未设);schema 外既有键
@@ -257,10 +275,26 @@ export function PluginsPane({ conn, root, scope, onScopeChange, scopeOptions, re
 
   /** 卡面(2026-10-31 用户裁定「不用现在的详情显示等」):描述+逐插件 warnings 行内直出(罕见
    *  诊断面不再折叠藏详情),元信息 dl/configSchema 键说明/config 原值 dump 整体退役——
-   *  配置与工具开关全部进「配置」弹窗 */
+   *  配置与工具开关全部进「配置」弹窗。浏览器插件描述行右侧加「使用系统浏览器」开关
+   *  (2026-11-30 用户裁定,描述行左右布局——左描述右开关) */
   const cardBodyOf = (p: PluginRow): ReactNode => (
     <>
-      {p.description !== '' && <p className="sx-agent-desc">{p.description}</p>}
+      {(p.description !== '' || p.id === BROWSER_PLUGIN_ID) && (
+        <div className="sx-plugin-desc-row">
+          {p.description !== '' && <p className="sx-agent-desc">{p.description}</p>}
+          {p.id === BROWSER_PLUGIN_ID && (
+            <label className="sx-plugin-sysbrowser">
+              <span className="sx-plugin-sysbrowser-label">{t('Use system browser', '使用系统浏览器')}</span>
+              <Switch
+                on={p.config?.useSystemBrowser === true}
+                onToggle={() => toggleSystemBrowser(p)}
+                ariaLabel={t('Use system browser', '使用系统浏览器')}
+                disabled={!p.platformSupported || saving}
+              />
+            </label>
+          )}
+        </div>
+      )}
       {p.warnings.length > 0 && (
         <div role="alert">
           {p.warnings.map((w, i) => (

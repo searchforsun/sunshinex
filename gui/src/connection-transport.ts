@@ -20,6 +20,10 @@ interface TransportCallbacks {
   /** expose 状态帧回调（远程暴露 Task 6，daemon 级无 sessionId——不 seq/不去重，帧帧回调）：
    *  可选注册——未注册即忽略（同 config-changed 口径），帧主流程零扰动 */
   onExpose?(snapshot: ExposeSnapshotMsg): void;
+  /** 隧道单消费槽踢下线（反馈轮 2026-11-29）：服务端以 4001 'superseded' 关闭本连接（新消费端
+   *  接管/链接面变更）时回调一次——上层据此显示「链接已在其他设备打开/已失效」；传输面收到 4001
+   *  即入 closed 终态（不再退避重连——旧身份重连必 401 循环无意义） */
+  onSuperseded?(): void;
   onStateChange?(next: ConnectionState): void;
 }
 
@@ -109,12 +113,18 @@ function detach(sock: WebSocket): void {
   sock.onerror = null;
 }
 
-/** 掉线收口（onclose/onerror 同路径）：非显式 close 且本 socket 仍在代 → 退避重连 */
-function onLost(sock: WebSocket, gen: number): void {
+/** 掉线收口（onclose/onerror 同路径）：非显式 close 且本 socket 仍在代 → 退避重连。
+ *  code=4001（服务端单消费槽踢线）→ onSuperseded 回调 + closed 终态不重连（旧身份重连必 401） */
+function onLost(sock: WebSocket, gen: number, code = 0): void {
   if (status === 'closed' || gen !== generation) return;
   generation += 1; // 本连接逻辑退场（迟到回调全部失效）
   detach(sock);
   if (ws === sock) ws = null;
+  if (code === 4001) {
+    cb.onSuperseded?.();
+    setState('closed');
+    return;
+  }
   scheduleRetry();
 }
 
@@ -187,8 +197,8 @@ function connect(): void {
     }
     handleEventFrame(frame);
   };
-  sock.onclose = () => onLost(sock, gen);
-  sock.onerror = () => onLost(sock, gen);
+  sock.onclose = (ev) => onLost(sock, gen, ev?.code ?? 0); // 4001=服务端单消费槽踢线（onSuperseded+终态）
+  sock.onerror = () => onLost(sock, gen); // error 无 close code——退避重连原语义
 }
 
 function close(): void {

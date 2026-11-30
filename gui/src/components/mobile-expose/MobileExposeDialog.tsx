@@ -6,12 +6,16 @@ import { useCopyFeedback } from '../../use-copy-feedback';
 
 /**
  * MobileExposeDialog——手机远程访问弹窗（远程暴露 Task 5，纯呈现件）：
- * 状态机/fetch/WS 订阅全留宿主（Task 6 App 装配，GET /expose/status + POST enable/disable/
- * token/refresh + ExposeFrame WS 快照），本组件只按 `state.status` 分支渲染六态：
+ * 状态机/fetch/WS 订阅全留宿主（Task 6 App 装配，GET /expose/status + POST enable/disable +
+ * ExposeFrame WS 快照），本组件只按 `state.status` 分支渲染六态：
  *   off（说明+开启远程访问）/ downloading（下载进度行——进度文本由宿主放 `error` 字段直显）/
  *   starting（启动中 spinner 文案）/ running（链接 `{url}/c?tk={token}` 文本+复制+二维码+
- *   刷新链接+关闭隧道）/ failed（error 告警条+重试=onEnable）；`urlChanged` 为真时 running 态
- *   顶部加「链接已变更，请重新扫码」警示条（二维码随新 link 在 useEffect 重绘，天然新码）。
+ *   重新生成链接+关闭隧道）/ failed（error 告警条+重试=onEnable）。
+ * 「重新生成链接」（2026-11-29 反馈轮③）=onEnable：serve enable 重生语义（kill 旧隧道+轮换
+ * token+重 spawn——新 URL 上线旧链接旧 cookie 全下线）；旧「刷新」（token/refresh 端点）退役出
+ * gui 面（serve API 保留不动）。旧 `urlChanged` prop 一并退役（反馈轮②④：手机档入口自隐后弹窗
+ * 在手机不可达，「链接已变更」提示改走 App 宿主 phone banner——弹窗只剩桌面档，URL 变更在桌面
+ * 无此提示语义）。
  * 壳面走 ModalShell 组合（D96 单点；EditorModal=ModalShell+form Save/Cancel 尾栏，本弹窗
  * 无表单提交语义且各态动作不同，故取同壳免 form——backdropClose=false 同 EditorModal 全族
  * 「编辑性弹窗不点外关」纪律；关闭统一右上 ×，避免与「关闭隧道」 accessible name 相撞）。
@@ -35,14 +39,11 @@ export function MobileExposeDialog(props: {
   readonly state: ExposeViewState;
   /** running 时由宿主从 status 快照外窥或 refresh 响应带出；缺席时 running 显等待行 */
   readonly token: string | undefined;
-  /** 链接已变更（隧道 URL 换发）——running 态顶部提示重新扫码 */
-  readonly urlChanged?: boolean;
   readonly onClose: () => void;
   readonly onEnable: () => void;
   readonly onDisable: () => void;
-  readonly onRefresh: () => void;
 }): JSX.Element | null {
-  const { open, state, token, urlChanged, onClose, onEnable, onDisable, onRefresh } = props;
+  const { open, state, token, onClose, onEnable, onDisable } = props;
   const [qr, setQr] = useState('');
   const { status: copied, copy } = useCopyFeedback();
   /** 扫码链接：仅 open 且 running 且 url/token 齐备时成形——关着不空转 toDataURL */
@@ -74,9 +75,6 @@ export function MobileExposeDialog(props: {
     <ModalShell title={t('Remote access', '远程访问')} onClose={onClose} backdropClose={false} modifier="sx-mobile-expose">
       <div className="sx-editor-modal-body">
         <div className="sx-editor-modal-fields">
-          {urlChanged === true && link !== undefined && (
-            <ErrorBanner text={t('Link changed — scan the new QR code.', '链接已变更，请重新扫码。')} />
-          )}
           {state.status === 'off' && (
             <p className="sx-agent-desc">
               {t(
@@ -139,8 +137,8 @@ export function MobileExposeDialog(props: {
             )}
             {state.status === 'running' && (
               <>
-                <button type="button" onClick={onRefresh}>
-                  {t('Refresh link', '刷新链接')}
+                <button type="button" onClick={onEnable}>
+                  {t('Regenerate link', '重新生成链接')}
                 </button>
                 <button type="button" onClick={onDisable}>
                   {t('Close tunnel', '关闭隧道')}
