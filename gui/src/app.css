@@ -5326,7 +5326,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* ===== 远程暴露反馈轮(2026-11-30)通道入弹窗:双列布局 ===== */
 /* 双列:左=手机扫码(钉宽),右=聊天通道(flex);<920px 竖排堆叠(窄屏退化为上下) */
 .sx-mobile-expose { width: clamp(640px, 52vw, 880px); height: min(740px, 88vh); } /* 双列版略宽于设置族(反馈轮 2026-11-30 全局收窄),<920px 窄屏堆叠兜底 */ /* 外层随内嵌通道面一同加高(反馈轮 2026-11-30「外侧一同变高一点」:700→740) */ /* 尺寸对齐新建通道弹窗(反馈轮 2026-11-30「弹窗大小要和新建通道的弹窗一样」:宽度继承 sx-editor-modal 62vw 档,高度同 sx-channel-add 700 档) */
-.sx-mobile-expose .sx-editor-modal-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px; } /* 双列撑满弹窗(反馈轮 2026-11-30「占用整个弹窗空间」) */
+.sx-mobile-expose > .sx-editor-modal-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px; } /* 直接子级——嵌套创建弹窗 body 不被误伤 */ /* 双列撑满弹窗(反馈轮 2026-11-30「占用整个弹窗空间」) */
 .sx-expose-cols { display: flex; flex-direction: column; gap: 10px; } /* 单列退化态(无通道连接面) */
 .sx-expose-cols.two { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; } /* 各半+纵向撑满 */
 /* 两侧线框风(反馈轮 2026-11-30 修正「是线框,不是背景色」):只留描边不填底色,卡片满高 */
@@ -5382,10 +5382,10 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
   /* 叠加态(反馈轮 2026-11-30 定稿):上/下卡各占原固定卡高 4/5=520px 定值(不随应用窗高变),
      两卡共 8/5 高度;滚动=弹窗内最外侧(body 框内滚),蒙版/应用侧不滚;内部滚动只有下侧通道卡 */
   .sx-expose-cols.two { display: flex; flex-direction: column; gap: 12px; }
-  .sx-mobile-expose { height: auto; max-height: min(88vh, 920px); width: min(100%, clamp(640px, 52vw, 880px)); display: flex; flex-direction: column; }
-  .sx-mobile-expose .sx-editor-modal-body { flex: 1 1 auto; min-height: 0; height: auto; overflow-y: auto; }
+  .sx-mobile-expose { height: min(90vh, 940px); width: min(100%, clamp(640px, 52vw, 880px)); display: flex; flex-direction: column; }
+  .sx-mobile-expose > .sx-editor-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 20px; } /* 底边距(反馈轮「下侧留有合理边距」) */
   .sx-expose-scan { flex: none; height: 520px; overflow: hidden; }
-  .sx-expose-scan .sx-editor-modal-fields { flex: none; }
+  .sx-expose-scan .sx-editor-modal-fields { flex: 1 1 auto; min-height: 0; } /* 撑满卡高——建立链接状态面纵向居中 */
   .sx-expose-center { flex: 1; }
   .sx-expose-qr-wrap { flex: 1; min-height: 0; }
   .sx-expose-qr-wrap img { max-height: 100%; }
