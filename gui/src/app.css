@@ -5317,10 +5317,10 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-mobile-expose { height: min(700px, 86vh); } /* 尺寸对齐新建通道弹窗(反馈轮 2026-11-30「弹窗大小要和新建通道的弹窗一样」:宽度继承 sx-editor-modal 62vw 档,高度同 sx-channel-add 700 档) */
 .sx-mobile-expose .sx-editor-modal-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px; } /* 双列撑满弹窗(反馈轮 2026-11-30「占用整个弹窗空间」) */
 .sx-expose-cols { display: flex; flex-direction: column; gap: 10px; } /* 单列退化态(无通道连接面) */
-.sx-expose-cols.two { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; } /* 各半+纵向撑满 */
+.sx-expose-cols.two { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; } /* 各半+纵向撑满 */
 /* 两侧线框风(反馈轮 2026-11-30 修正「是线框,不是背景色」):只留描边不填底色,卡片满高 */
-.sx-expose-scan, .sx-expose-channels { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; min-width: 0; }
-.sx-expose-scan { display: flex; flex-direction: column; gap: 10px; overflow: hidden; } /* 内容面设计上恒在卡内——横纵滚条都不出现(反馈轮 2026-11-30) */
+.sx-expose-scan, .sx-expose-channels { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; min-width: 0; }
+.sx-expose-scan { display: flex; flex-direction: column; gap: 12px; overflow: hidden; } /* 内容面设计上恒在卡内——横纵滚条都不出现(反馈轮 2026-11-30) */
 .sx-expose-scan .sx-editor-modal-fields { display: flex; flex-direction: column; gap: 10px; }
 .sx-expose-scan .sx-editor-modal-actions { margin-top: auto; } /* 动作簇钉底(开关钮不随内容高漂移) */
 .sx-expose-col-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 8px; }
@@ -5331,16 +5331,15 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-expose-channels { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; } /* 头部(标题+说明+快建钮)固定,滚动只发生在下方卡片列表 */
 .sx-expose-channels-head h4 { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }
 .sx-expose-channels-head .sx-provider-hint { margin: 2px 0 0; }
-/* 快建入口:每个创建方式独占一行(反馈轮 2026-11-30),合理前缀=钮内衬 12px+图标 8px 间距 */
-.sx-expose-quick-row { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.sx-expose-quick-row button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg);
-  min-height: 36px; font-size: calc(14px * var(--fz)); text-align: left; }
-.sx-expose-quick-row button svg { flex: none; }
-.sx-expose-quick-row button:hover { filter: brightness(1.15); }
-/* 灰阶区分(反馈轮 2026-11-30「不用平台配色,偏灰色区分一下」):飞书钮=亮一档灰,Telegram=暗一档灰 */
-.sx-expose-quick-row button.feishu { background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); border-color: var(--border-strong); }
-.sx-expose-quick-row button.telegram { background: color-mix(in srgb, var(--fg) 4%, var(--surface-soft)); }
+/* 左列同节奏:列标题下描述行与右列简介同款式 */
+.sx-expose-scan > .sx-provider-hint { margin: 0; }
+/* 快建入口:每个创建方式独占一行,钮色与下方通道卡一致(surface-elevated 同款),行高 32 对齐菜单行 */
+.sx-expose-quick-row { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 0; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.sx-expose-quick-row button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 12px;
+  background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg);
+  min-height: 32px; font-size: calc(14px * var(--fz)); text-align: left; }
+.sx-expose-quick-row button svg { flex: none; color: var(--fg-icon); }
+.sx-expose-quick-row button:hover { border-color: var(--border-strong); }
 /* 嵌入式通道面:设置页外衬在弹窗内收敛;列表滚动面=channels-body(头部固定) */
 .sx-expose-channels-body { flex: 1; min-height: 0; overflow-y: auto; }
 .sx-expose-channels-body .sx-settings-form { padding: 0; }

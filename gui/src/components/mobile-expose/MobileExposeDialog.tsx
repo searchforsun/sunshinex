@@ -101,14 +101,10 @@ export function MobileExposeDialog(props: {
                   {t('Phone scan', '手机扫码')}
                 </h4>
               )}
-              {state.status === 'off' && (
-                <p className="sx-agent-desc">
-                  {t(
-                    'Expose this workspace over a one-off public tunnel, then chat from your phone browser.',
-                    '通过一次性公共隧道把本工作区暴露到外网，即可在手机浏览器远程对话。',
-                  )}
-                </p>
-              )}
+              {/* 恒显一行描述(反馈轮 2026-11-30「左右两侧可以对齐」):与右列简介同款式同节奏 */}
+              <p className="sx-provider-hint">
+                {t('Open a one-off public tunnel, then scan to chat from your phone.', '开启一次性公网隧道，手机扫码即可远程对话。')}
+              </p>
               {state.status === 'downloading' && (
                 <p className="sx-agent-desc" role="status">
                   {state.error ?? t('Downloading runtime…', '正在下载运行时…')}
