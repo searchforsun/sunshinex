@@ -188,11 +188,11 @@ export function MobileExposeDialog(props: {
                   {t('Feishu / Telegram bots that chat with this workspace.', '接入飞书 / Telegram 机器人，与本工作区对话。')}
                 </p>
                 <div className="sx-expose-quick-row">
-                  <button type="button" onClick={() => setAutoCreate((v) => ({ kind: 'feishu-quick', seq: (v?.seq ?? 0) + 1 }))}>
+                  <button type="button" className="feishu" onClick={() => setAutoCreate((v) => ({ kind: 'feishu-quick', seq: (v?.seq ?? 0) + 1 }))}>
                     <Feather size={15} strokeWidth={1.75} aria-hidden="true" />
                     {t('Create Feishu bot channel', '创建飞书机器人通道')}
                   </button>
-                  <button type="button" onClick={() => setAutoCreate((v) => ({ kind: 'telegram-manual', seq: (v?.seq ?? 0) + 1 }))}>
+                  <button type="button" className="telegram" onClick={() => setAutoCreate((v) => ({ kind: 'telegram-manual', seq: (v?.seq ?? 0) + 1 }))}>
                     <Send size={15} strokeWidth={1.75} aria-hidden="true" />
                     {t('Create Telegram bot channel', '创建Telegram机器人通道')}
                   </button>
