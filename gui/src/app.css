@@ -5323,13 +5323,13 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-expose-scan { display: flex; flex-direction: column; gap: 12px; overflow: hidden; } /* 内容面设计上恒在卡内——横纵滚条都不出现(反馈轮 2026-11-30) */
 .sx-expose-scan .sx-editor-modal-fields { display: flex; flex-direction: column; gap: 10px; }
 .sx-expose-scan .sx-editor-modal-actions { margin-top: auto; } /* 动作簇钉底(开关钮不随内容高漂移) */
-.sx-expose-col-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 8px; }
-.sx-expose-channels-head h4 { margin: 0; display: flex; align-items: center; gap: 8px; } /* margin 清零——左列列标题已 margin:0,浏览器默认 h4 上边距会把右头压低(用户截图对不齐根因) */
+.sx-expose-col-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 8px; } /* 标题→描述间距由扫码卡 gap 12 承担(=右列 h4 margin-bottom 12,两侧等距对齐) */
+.sx-expose-channels-head h4 { margin: 0 0 12px; display: flex; align-items: center; gap: 8px; } /* margin-bottom 12=左列标题同值,两侧标题/描述行逐像素对齐 */
 .sx-expose-col-title svg, .sx-expose-channels-head h4 svg { color: var(--fg-icon); flex: none; }
 .sx-mobile-expose .sx-editor-modal-head h3 { display: flex; align-items: center; gap: 8px; }
 .sx-mobile-expose .sx-editor-modal-head h3 svg { color: var(--fg-icon); flex: none; }
+.sx-expose-channels-head h4 { font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }
 .sx-expose-channels { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; } /* 头部(标题+说明+快建钮)固定,滚动只发生在下方卡片列表 */
-.sx-expose-channels-head h4 { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }
 .sx-expose-channels-head .sx-provider-hint { margin: 0; } /* 与左列描述行同零边距——标题/描述行距全部由卡片 gap 承担,两列逐行对齐 */
 /* 左列同节奏:列标题下描述行与右列简介同款式 */
 .sx-expose-scan > .sx-provider-hint { margin: 0; }
