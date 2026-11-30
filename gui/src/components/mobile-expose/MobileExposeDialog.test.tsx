@@ -75,7 +75,7 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
   /** ④ starting 态：启动中文案（spinner 语义位，role=status） */
   it('shows the starting text in starting state', () => {
     render(<MobileExposeDialog {...makeProps({ status: 'starting' })} />);
-    expect(screen.getByText(bi('Starting tunnel…', '正在启动隧道…'))).toBeDefined();
+    expect(screen.getByText(bi('Establishing link…', '正在建立链接…'))).toBeDefined();
   });
 
   /** ⑤ running 态（反馈轮参考稿 C 端形态）：原始链接不上屏；状态卡（隧道运行中+停止）+辅助行
@@ -84,8 +84,8 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
     render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' })} />);
     expect(toDataURL).toHaveBeenCalledWith('https://hub.example/c?tk=tk-1');
     expect(screen.queryByText('https://hub.example/c?tk=tk-1')).toBeNull(); // 原始链接不上屏
-    expect(screen.getByText(bi('Tunnel running', '隧道运行中'))).toBeDefined(); // 状态卡在上
-    expect(screen.getByRole('button', { name: bi('Stop', '停止') })).toBeDefined();
+    expect(screen.getByText(bi('Phone not connected', '手机未连接'))).toBeDefined(); // 状态卡在上
+    expect(screen.getByRole('button', { name: bi('Stop remote access', '停止远程访问') })).toBeDefined(); // 状态卡停止钮(带断开图标)
     expect(screen.getByText(bi("Can't scan? Open the link on your phone.", '无法扫码？可在手机上打开链接。'))).toBeDefined(); // 辅助行
     const img = (await screen.findByRole('img', { name: bi('Remote access QR code', '远程访问二维码') })) as HTMLImageElement;
     expect(img.getAttribute('src')).toBe('data:image/png;base64,mockqr'); // 二维码居中在下
@@ -105,8 +105,11 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
     const p = makeProps({ status: 'running', url: 'https://hub.example' });
     render(<MobileExposeDialog {...p} />);
     await screen.findByRole('img', { name: bi('Remote access QR code', '远程访问二维码') }); // 等 QR 链收束
+    // 二次确认(反馈轮 2026-11-30):重生成/停止先弹确认框,确认才执行
     fireEvent.click(screen.getByRole('button', { name: bi('Regenerate link', '重新生成链接') }));
-    fireEvent.click(screen.getByRole('button', { name: bi('Stop', '停止') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Regenerate', '重新生成') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Stop remote access', '停止远程访问') })); // 状态卡停止钮(先弹确认)
+    fireEvent.click(screen.getByRole('button', { name: bi('Stop', '停止') })); // 确认框停止
     fireEvent.click(screen.getByRole('button', { name: bi('Close', '关闭') })); // 壳右上 ×
     expect(p.onEnable).toHaveBeenCalledTimes(1); // 重新生成=onEnable（非独立 refresh 面）
     expect(p.onDisable).toHaveBeenCalledTimes(1);

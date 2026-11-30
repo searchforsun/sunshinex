@@ -2327,7 +2327,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     expect(calls.filter((c) => c.key === 'GET /expose/status').length).toBeGreaterThanOrEqual(2); // 挂载拉取+帧后补取
     fireEvent.click(screen.getByRole('button', { name: 'open expose' }));
     // C 端形态(反馈轮 2026-11-30):链接不上屏——running 态以状态卡+二维码占位呈现
-    expect(await screen.findByText(bi('Tunnel running', '隧道运行中'))).toBeDefined();
+    expect(await screen.findByText(bi('Phone not connected', '手机未连接'))).toBeDefined();
     expect(screen.queryByText('https://a1.trycloudflare.com/c?tk=tk-9')).toBeNull();
     expect(document.querySelector('.sx-mobile-expose img')).not.toBeNull(); // 二维码随链接成形
     unmount();
@@ -2396,8 +2396,8 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     fireEvent.click(await screen.findByRole('button', { name: 'open expose' }));
     fireEvent.click(await screen.findByRole('button', { name: bi('Enable remote access', '开启远程访问') }));
     expect(calls.some((c) => c.key === 'POST /expose/enable')).toBe(true);
-    expect(await screen.findByText(bi('Starting tunnel…', '正在启动隧道…'))).toBeDefined(); // 乐观态(长动作下载/启动期帧覆盖)
-    await waitFor(() => expect(screen.getByText(bi('Tunnel running', '隧道运行中'))).toBeDefined()); // token 补取后 running 状态卡在座
+    expect(await screen.findByText(bi('Establishing link…', '正在建立链接…'))).toBeDefined(); // 乐观态(长动作下载/启动期帧覆盖)
+    await waitFor(() => expect(screen.getByText(bi('Phone not connected', '手机未连接'))).toBeDefined()); // token 补取后 running 状态卡在座
     unmount();
   });
 
@@ -2428,10 +2428,11 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     act(() => conn.opts.onExpose?.({ status: 'running', url: 'https://r1.trycloudflare.com' }));
     await act(async () => {});
     fireEvent.click(screen.getByRole('button', { name: 'open expose' }));
-    expect(await screen.findByText(bi('Tunnel running', '隧道运行中'))).toBeDefined(); // 旧链接在座(不上屏)
+    expect(await screen.findByText(bi('Phone not connected', '手机未连接'))).toBeDefined(); // 旧链接在座(不上屏)
     calls.length = 0; // 清调用记录:只看重生链
     fireEvent.click(screen.getByRole('button', { name: bi('Regenerate link', '重新生成链接') }));
-    expect(await screen.findByText(bi('Starting tunnel…', '正在启动隧道…'))).toBeDefined(); // 乐观态(帧随迁覆盖)
+    fireEvent.click(await screen.findByRole('button', { name: bi('Regenerate', '重新生成') })); // 二次确认(反馈轮 2026-11-30)
+    expect(await screen.findByText(bi('Establishing link…', '正在建立链接…'))).toBeDefined(); // 乐观态(帧随迁覆盖)
     // C 端形态(反馈轮 2026-11-30):链接不上屏,新链接经二维码呈现(真实 qrcode 在 node 管道可出图)
     await waitFor(() => expect(screen.getByRole('img', { name: bi('Remote access QR code', '远程访问二维码') })).toBeDefined());
     expect(screen.queryByText('https://r2.trycloudflare.com/c?tk=tk-new')).toBeNull();

@@ -74,6 +74,9 @@ export interface ConfigChangedFrame {
 export interface ExposeFrame {
   kind: 'expose';
   snapshot: ExposeSnapshot;
+  /** 手机端连接态（反馈轮 2026-11-30「显示手机是否连接」）：daemon 广播时附加——有消费端身份
+   *  且 WS 存活=true；status 轮询应答同字段 */
+  phoneConnected?: boolean;
 }
 
 /** daemon 下行帧全并集：pump 事件帧（有 seq）+ 挂起/reset/config-changed/expose 帧（无 seq）——广播面单点共用序列化 */

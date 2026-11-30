@@ -901,6 +901,9 @@ export interface WsFrame {
    *  daemon-wire.ts ExposeFrame.snapshot / expose.ts ExposeSnapshot 同形；transport 轻验
    *  status 形后转 onExpose 回调，未注册即忽略 */
   snapshot?: unknown;
+  /** 手机端连接态（反馈轮 2026-11-30「显示手机是否连接」）：与 src/serve/daemon-wire.ts
+   *  ExposeFrame.phoneConnected 同形——有消费端身份且 WS 存活=true */
+  phoneConnected?: unknown;
 }
 
 /** config-changed 通知帧载荷（Task 21 双向实时同步面，useConfigChanged 消费）：resource=资源
@@ -944,7 +947,7 @@ export interface ConnectionOpts {
   onResetSession?: (sessionId: string) => void;
   /** expose 状态帧回调（远程暴露 Task 6）：daemon ExposeManager 状态迁移广播直发——无 seq/
    *  不去重，帧帧转发；可选（旧上层零感知，帧主流程零扰动） */
-  onExpose?: (snapshot: ExposeSnapshotMsg) => void;
+  onExpose?: (snapshot: ExposeSnapshotMsg, phoneConnected?: boolean) => void;
   /** 隧道单消费槽踢下线（反馈轮 2026-11-29）：服务端 4001 关闭连接（新消费端接管/链接面变更）
    *  时回调一次——上层显示「链接已在其他设备打开/已失效」；可选（本机面永不触发） */
   onSuperseded?: () => void;

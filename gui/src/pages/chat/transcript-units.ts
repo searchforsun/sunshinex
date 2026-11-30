@@ -47,8 +47,8 @@ export function isSegmentEntry(e: ChatEntry, hiddenKeys: ReadonlySet<string>): b
  *  ≈800px 估成 2220px):spacer 空洞大到超过 overscan 后,视口一滑进「模型说还有内容、真实
  *  DOM 已是空白 spacer」的区间就再也补挂不出来=滑动白屏。行数口径把首帧误差压到 ±30% 内 */
 const EST_LINE_PX = 22;
-/** md 视觉行数:显式换行成行;CJK/全角按 2 宽,超出列宽折行 */
-function estLines(md: string, cols: number = 88): number {
+/** md 视觉行数:显式换行成行;CJK/全角按 2 宽,超出列宽折行(群聊页虚拟窗共用,勿改口径) */
+export function estLines(md: string, cols: number = 88): number {
   let lines = 1;
   let col = 0;
   for (let i = 0; i < md.length; i += 1) {

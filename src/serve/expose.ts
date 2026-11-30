@@ -473,7 +473,7 @@ export class ExposeManager {
     this.url = undefined;
     this.autoRetry = true;
     this.transition('failed');
-    this.error = 'Cloudflare 快速隧道限流中——约 10 分钟后自动重试';
+    this.error = '创建请求过于频繁——约 10 分钟后自动重试';
     this.flushWaiters();
     this.restartTimer = setTimeout(() => {
       this.restartTimer = null;
@@ -518,7 +518,7 @@ export class ExposeManager {
     this.failTimes.push(now);
     this.killProc(); // 引用身份清空——exit 事件据此忽略，不与超时双计
     if (this.failTimes.length >= this.maxFails) {
-      this.failAs(`隧道注册超时（${Math.round(this.registrationTimeoutMs / 1000)}s）——cloudflared 未返回隧道地址`);
+      this.failAs(`连接建立超时——云端未响应，请稍后重试`);
       return;
     }
     this.transition('starting');

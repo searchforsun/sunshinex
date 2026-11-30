@@ -1,15 +1,19 @@
-import { Fragment } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import { Fragment, memo, useRef } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
 import { CornerUpLeft, Users } from 'lucide-react';
 import { t } from '../../i18n';
+import { localizeNotice } from '../../i18n-notice';
 import { isGroupChatId } from '../../group-contract';
 import { SunxIcon } from '../../sunx-icon';
 import { RefTokenChip, hasMentionTokens, renderMentionSpans, splitBrowserFences } from '../chat/mention';
 import { refPickLabel } from '../chat/ref-palette';
 import type { RefEntries } from '../chat/ref-palette';
 import type { ChatEntry } from '../../chat-reducer';
+import type { Connection } from '../../connection';
 import type { SunxRoomMessage, SunxRoomPeerRef, SunxRoomTarget } from '../../connection-types';
 import type { SunxGroupMemberRow } from '../../connection-types';
+import { MarkdownCached, mdComponentsPlain } from '../Chat';
+import { UserEntryView } from '../chat/EntryViews';
 
 // D114 批4 拆分件（docs/TECH-DEBT-LOG.md D114；消息呈现面）：群聊页气泡/刻度/引用/目标渲染件
 // 自 GroupChatPage.tsx 迁出——GroupMentions/GroupQuoteLine/GroupTarget/GroupBodySegments 四渲染件、
@@ -266,3 +270,90 @@ export function renderGroupHighlightOn(text: string, opts: {
     return rest(part, i, overlap);
   });
 }
+
+/** 群消息行（2026-11-30 群聊滚动卡顿轮）：memo 行件——宿主页每渲染（每键/每 1.5s 轮询 tick/
+ *  弹层开合）原本重跑全部消息的行装配：body/quote/sourceSuffix 闭包与元素逐渲染换新、
+ *  groupMessageEntry 现造新对象——UserEntryView 的 memo 被 props 身份全体击穿,气泡整表逐拍
+ *  重渲（几百条=上百 ms/帧,滚动即卡）。行件把装配收进行内,判等只看 (msg, quoted, active,
+ *  refEntries, conn)——消息对象身份由 mergeMessages 增量合并保稳,未变行整体 bail-out;
+ *  回调经 propsRef 取最新（App 侧身份漂移不破 memo,事件时点语义不陈旧,MessageList 同手法） */
+export const GroupMessageRow = memo(function GroupMessageRow({ msg, quoted, active, refEntries, conn, nodeBySeq, onOpenMember, onOpenImage, onOpenSunx, revealSeq, onRowEl }: {
+  msg: SunxRoomMessage;
+  /** 被引用消息（replyTo 命中已加载窗口才有;仅作 mentions/seq 读取,身份稳定） */
+  quoted: SunxRoomMessage | undefined;
+  active: boolean;
+  refEntries: RefEntries;
+  conn: Connection;
+  nodeBySeq: MutableRefObject<Map<number, HTMLDivElement>>;
+  onOpenMember: (journalId: string, runSeq?: number, text?: string) => void;
+  onOpenImage: (src: string) => void;
+  onOpenSunx: (journalId: string, runSeq?: number) => void;
+  revealSeq: (seq: number) => Promise<void>;
+  /** 行元素登记(虚拟窗 RO/补挂寻址表;宿主侧 useCallback 恒稳,判等面不列) */
+  onRowEl?: (seq: number, el: HTMLDivElement | null) => void;
+}): JSX.Element {
+  const propsRef = useRef({ onOpenMember, onOpenImage, onOpenSunx, revealSeq, refEntries, nodeBySeq, onRowEl });
+  propsRef.current = { onOpenMember, onOpenImage, onOpenSunx, revealSeq, refEntries, nodeBySeq, onRowEl };
+  /** 稳定 ref 回调(seq 行内恒定):挂载登记 nodeBySeq+onRowEl,卸载反登记——身份恒定避免每渲染 detach/reattach */
+  const seqRef = useRef(msg.seq);
+  seqRef.current = msg.seq;
+  const refCb = useRef((el: HTMLDivElement | null): void => {
+    const seq = seqRef.current;
+    if (el !== null) {
+      propsRef.current.nodeBySeq.current.set(seq, el);
+      propsRef.current.onRowEl?.(seq, el);
+    } else {
+      propsRef.current.nodeBySeq.current.delete(seq);
+      propsRef.current.onRowEl?.(seq, null);
+    }
+  }).current;
+  /** 命令回执也来自成员（kind='command'），不能按 human/peer 二分——来源为 sunx 即左侧。 */
+  const fromMember = msg.kind !== 'human' || msg.from.kind === 'sunx';
+  const quote = msg.replyPreview;
+  const quoteNode = quote !== undefined ? (
+    <GroupQuoteLine
+      text={quote.text}
+      mentions={quoted?.mentions}
+      mentionAll={quoted?.mentionAll === true}
+      onOpen={quoted?.seq !== undefined ? () => { void propsRef.current.revealSeq(quoted.seq!); } : undefined}
+      onOpenMember={(jid, txt) => propsRef.current.onOpenMember(jid, undefined, txt)}
+    />
+  ) : null;
+  const body = fromMember
+    ? (md: string) => (
+      <div className="entry-md">
+        <div className="entry-md-body">
+          {/* 成员回执/系统行随 GUI 语言渲染（2026-11-28 八轮）：localizeNotice 固定头模式表 */}
+          <MarkdownCached md={localizeNotice(md)} components={mdComponentsPlain} />
+        </div>
+      </div>
+    )
+    : (md: string) => (
+      <div className="user-md-plain">
+        {/* 围栏折回芯片 + $/# id→名称 显示替换（2026-11-28 七轮） */}
+        <GroupBodySegments md={displayRefNamesOn(md, propsRef.current.refEntries)} mentions={msg.mentions} mentionAll={msg.mentionAll === true} onOpenMember={(jid, txt) => propsRef.current.onOpenMember(jid, undefined, txt)} />
+      </div>
+    );
+  return (
+    <div
+      className={`chat-unit sx-group-msg${active ? ' jump-hl' : ''}`}
+      data-seq={msg.seq}
+      ref={refCb}
+    >
+      {/* 引用区固定槽（2026-11-28 六轮）：渲染在气泡顶缘、滚动区之外——弧度随泡、滚动条不进入 */}
+      <UserEntryView
+        entry={groupMessageEntry(msg)}
+        conn={conn}
+        alignLeft={fromMember}
+        {...(fromMember ? { bubbleMaxHeight: 480 } : {})}
+        {...(quoteNode !== null ? { bubbleHeader: quoteNode } : {})}
+        onOpenImage={(src) => propsRef.current.onOpenImage(src)}
+        onOpenSunx={(journalId, runSeq) => propsRef.current.onOpenSunx(journalId, runSeq)}
+        renderBody={body}
+        sourceSuffix={fromMember && msg.to !== undefined ? (
+          <GroupTarget target={msg.to} onOpenMember={(jid, txt) => propsRef.current.onOpenMember(jid, undefined, txt)} text={msg.text} />
+        ) : undefined}
+      />
+    </div>
+  );
+}, (a, b) => a.msg === b.msg && a.quoted === b.quoted && a.active === b.active && a.refEntries === b.refEntries && a.conn === b.conn);

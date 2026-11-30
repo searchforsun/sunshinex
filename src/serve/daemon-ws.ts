@@ -66,6 +66,15 @@ export class WsHub {
     }
   }
 
+  /** 手机端是否活着（反馈轮 2026-11-30「显示手机是否连接」）：存在 consumer 身份且连接开启的
+   *  WS=有手机端在消费——daemon status/帧面据此出 phoneConnected */
+  hasLiveConsumer(): boolean {
+    for (const [ws, st] of this.wsClients) {
+      if (st.consumer !== undefined && ws.readyState === 1) return true;
+    }
+    return false;
+  }
+
   /** 隧道消费端全量踢下线（反馈轮 2026-11-29 单消费槽的执行臂）：daemon 在 exchange 接管/enable 重生/
    *  disable/token 轮换时调用——所有带消费端身份的连接（即隧道进入的 WS）以 4001 'superseded' 关闭，
    *  客户端凭 close code 显示「链接已在其他设备打开/已失效」；本机 Bearer 连接（consumer=undefined）

@@ -223,7 +223,7 @@ describe('ExposeManager', () => {
     // 超时1→退避重启（backoffMs 0 即刻 respawn）；超时2→达上限 failed
     await waitFor(() => sp.procs.length === 2, 3000);
     await waitFor(() => m.snapshot().status === 'failed', 3000);
-    assert.match(m.snapshot().error ?? '', /注册超时/);
+    assert.match(m.snapshot().error ?? '', /连接建立超时/);
     assert.equal(loadExposeState(dir)?.enabled, true, 'failed 仍是期望开（下次 restore 重拉）');
     m.disable();
   });
@@ -234,7 +234,7 @@ describe('ExposeManager', () => {
     const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn, throttleRetryMs: 60_000 });
     const s0 = await m.enable();
     assert.equal(s0.status, 'failed', '限流即 failed（waiters 由 scheduleThrottleRetry flush）');
-    assert.match(s0.error ?? '', /限流.*自动重试/);
+    assert.match(s0.error ?? '', /过于频繁.*自动重试/);
     assert.equal(loadExposeState(dir)?.enabled, true, '限流不改期望态（自动重试直至成功）');
     // 不计崩溃窗口:无退避 respawn——短窗内进程数停在 1
     await new Promise((r) => setTimeout(r, 200));

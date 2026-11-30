@@ -340,6 +340,12 @@ function AppShell(): JSX.Element {
     setExposeState(snapshot);
     if (snapshot.status !== 'running') applyExposeToken(undefined);
   }, [applyExposeToken]);
+  /** 手机连接态落态单点（反馈轮 2026-11-30「显示手机是否连接」）：帧面/status 应答双源共用——
+   *  undefined（旧 daemon 无此字段/降级）不改现值 */
+  const applyExposeConnected = useCallback((phoneConnected: boolean | undefined): void => {
+    if (typeof phoneConnected !== 'boolean') return;
+    setExposeState((prev) => ({ ...prev, connected: phoneConnected }));
+  }, []);
   /** GET /expose/status 拉取(挂载初值/打开弹窗前刷新/帧后补 token 三路共用,单飞):running 且带
    *  不同 url 且有隧道标记 → urlChanged 置真(基线空=首拉只立基线);等值不在此复位(复位语义归帧) */
   const fetchExposeStatus = useCallback(async (): Promise<void> => {
@@ -348,10 +354,11 @@ function AppShell(): JSX.Element {
     try {
       const res = await fetch(`${exposeBase()}/expose/status`);
       if (!res.ok) return;
-      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg; token?: string };
+      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg; token?: string; phoneConnected?: boolean };
       const snap = body?.snapshot;
       if (snap === undefined || typeof snap.status !== 'string') return;
       setExposeState(snap);
+      applyExposeConnected(typeof body.phoneConnected === 'boolean' ? body.phoneConnected : undefined);
       applyExposeToken(snap.status === 'running' && typeof body.token === 'string' && body.token !== '' ? body.token : undefined);
       if (snap.status === 'running' && typeof snap.url === 'string' && snap.url !== '') {
         if (exposeShownUrlRef.current === '') {
@@ -369,9 +376,10 @@ function AppShell(): JSX.Element {
   }, [applyExposeToken]);
   /** kind:'expose' 帧宿主(wiring onExpose 直转,回调身份恒定):帧面状态机 + urlChanged 置位/复位
    *  + token 缺席补取 */
-  const onExposeFrame = useCallback((snapshot: ExposeSnapshotMsg): void => {
+  const onExposeFrame = useCallback((snapshot: ExposeSnapshotMsg, phoneConnected?: boolean): void => {
     if (snapshot === null || typeof snapshot.status !== 'string') return;
     setExposeState(snapshot);
+    applyExposeConnected(phoneConnected);
     if (snapshot.status === 'running' && typeof snapshot.url === 'string' && snapshot.url !== '') {
       if (exposeShownUrlRef.current !== snapshot.url) {
         // 换发帧:此前展示过不同 url 且本浏览器带隧道标记 → 弹窗提示重扫码
@@ -386,7 +394,7 @@ function AppShell(): JSX.Element {
     } else if (snapshot.status !== 'running') {
       applyExposeToken(undefined);
     }
-  }, [applyExposeToken, fetchExposeStatus]);
+  }, [applyExposeConnected, applyExposeToken, fetchExposeStatus]);
   /** ?tk= 进入序列(挂载一次,不阻塞主渲染):POST /auth/exchange 换 cookie——200 落 sessionStorage
    *  隧道标记 + replaceState 清参(地址栏不再带票,刷新/分享不泄);401/网络败不清参不阻塞(本地模式
    *  照常进入,失败可见于留存的 ?tk=) */

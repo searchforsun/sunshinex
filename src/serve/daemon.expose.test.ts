@@ -124,7 +124,7 @@ test('① GET /expose/status 真实快照：未启用 {snapshot:{status:"off"}}�
   await withDaemon(async ({ http }) => {
     const off = await fetch(`${http}/expose/status`);
     assert.equal(off.status, 200);
-    assert.deepEqual(await off.json(), { snapshot: { status: 'off' } }, '未启用：off 快照包络、无 token 字段');
+    assert.deepEqual(await off.json(), { snapshot: { status: 'off' }, phoneConnected: false }, '未启用：off 快照包络、无 token 字段、手机未连接');
 
     const en = await fetch(`${http}/expose/enable`, { method: 'POST' });
     assert.equal(en.status, 200);
@@ -170,7 +170,7 @@ test('③ POST /expose/disable → off 快照（url 摘除）；持久态 enable
     assert.equal(loadExposeState(dataDir)?.enabled, false, '持久态落 enabled:false');
     assert.ok(loadExposeState(dataDir)?.token !== undefined, 'token 保留（disabled 不清 token）');
     const status = await fetch(`${http}/expose/status`);
-    assert.deepEqual(await status.json(), { snapshot: { status: 'off' } }, 'status 跟随 off（token 字段不在场）');
+    assert.deepEqual(await status.json(), { snapshot: { status: 'off' }, phoneConnected: false }, 'status 跟随 off（token/连接态字段不在场）');
   }, { exposeSpawn: sp.fn });
 });
 
@@ -319,7 +319,7 @@ test('⑧ 坏档不击穿 daemon 启动（终审 P1 回归钉）：expose-state.
       assert.equal(hz.status, 200, 'healthz 活——坏档未击穿启动');
       assert.deepEqual(await hz.json(), { ok: true });
       const st = await fetch(`http://127.0.0.1:${s.port}/expose/status`);
-      assert.deepEqual(await st.json(), { snapshot: { status: 'off' } }, '坏档语义=未启用：restore 不拉起（off 快照）');
+      assert.deepEqual(await st.json(), { snapshot: { status: 'off' }, phoneConnected: false }, '坏档语义=未启用：restore 不拉起（off 快照）');
       assert.equal(sp.procs.length, 0, 'spawn 未被调（不自动重拉隧道）');
     } finally {
       await s.close();

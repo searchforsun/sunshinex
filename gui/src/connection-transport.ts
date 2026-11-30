@@ -19,7 +19,7 @@ interface TransportCallbacks {
   onConfigChanged?(f: ConfigChangedInfo): void;
   /** expose 状态帧回调（远程暴露 Task 6，daemon 级无 sessionId——不 seq/不去重，帧帧回调）：
    *  可选注册——未注册即忽略（同 config-changed 口径），帧主流程零扰动 */
-  onExpose?(snapshot: ExposeSnapshotMsg): void;
+  onExpose?(snapshot: ExposeSnapshotMsg, phoneConnected?: boolean): void;
   /** 隧道单消费槽踢下线（反馈轮 2026-11-29）：服务端以 4001 'superseded' 关闭本连接（新消费端
    *  接管/链接面变更）时回调一次——上层据此显示「链接已在其他设备打开/已失效」；传输面收到 4001
    *  即入 closed 终态（不再退避重连——旧身份重连必 401 循环无意义） */
@@ -185,7 +185,8 @@ function connect(): void {
     // （status 非字符串丢）后转可选回调，未注册即忽略（同 config-changed 口径）
     if (frame.kind === 'expose') {
       const snap = frame.snapshot as ExposeSnapshotMsg | null | undefined;
-      if (snap !== null && typeof snap === 'object' && typeof snap.status === 'string') cb.onExpose?.(snap);
+      if (snap !== null && typeof snap === 'object' && typeof snap.status === 'string')
+        cb.onExpose?.(snap, frame.phoneConnected === true); // 手机连接态随帧直转(反馈轮 2026-11-30)
       return;
     }
     // P1 Task 7 batch 合帧解包：内嵌事件帧逐帧过同一条 deliver 通道（单调 seq 过滤/pid 去重语义

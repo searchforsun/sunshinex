@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CircleAlert, Feather, MessagesSquare, QrCode, RotateCw, Send, Smartphone } from 'lucide-react';
+import { CircleAlert, Feather, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
 import { toDataURL } from 'qrcode';
 import { t } from '../../i18n';
 import { ModalShell } from '../../settings/components';
@@ -28,10 +28,13 @@ import { useCopyFeedback } from '../../use-copy-feedback';
  */
 export interface ExposeViewState {
   readonly status: 'off' | 'downloading' | 'starting' | 'running' | 'failed';
-  /** running 态隧道公网地址（trycloudflare URL，宿主从 status 快照/WS 帧带出） */
+  /** running 态公网地址（宿主从 status 快照/WS 帧带出；不上屏，仅进二维码与复制面） */
   readonly url?: string;
   /** failed 态失败原因；downloading 态复用为下载进度文本（宿主喂什么显什么） */
   readonly error?: string;
+  /** 手机端连接态（反馈轮 2026-11-30「显示手机是否连接，不显示隧道是否运行」）：状态卡据此
+   *  显示已连接/未连接——serve 消费端槽位+存活隧道 WS 双条件，status 轮询/帧面带出 */
+  readonly connected?: boolean;
 }
 
 /** 二维码边长（px，宽高属性钉死；白底面板内居中——参考稿 C 端形态） */
@@ -56,6 +59,9 @@ export function MobileExposeDialog(props: {
    *  不归零（消费后保持末值：重击同钮/换钮 seq 都严格递增，pane 按 seq 去重必放行新指令）。
    *  置 null 仅用于测试装配缺省 */
   const [autoCreate, setAutoCreate] = useState<{ kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null>(null);
+  /** 二次确认（反馈轮 2026-11-30）：重新生成=旧链接与二维码立即失效需重扫；停止=手机端断开——
+   *  两操作都弹确认框，确认才执行 */
+  const [confirmAsk, setConfirmAsk] = useState<null | 'regen' | 'stop'>(null);
   /** 扫码链接：仅 open 且 running 且 url/token 齐备时成形——关着不空转 toDataURL */
   const link =
     open && state.status === 'running' && state.url !== undefined && token !== undefined
@@ -102,7 +108,7 @@ export function MobileExposeDialog(props: {
               )}
               {/* 恒显一行描述(反馈轮 2026-11-30「左右两侧可以对齐」):挂在卡面直属,与右列简介同款式同节奏 */}
               <p className="sx-provider-hint">
-                {t('Open a one-off public tunnel, then scan to chat from your phone.', '开启一次性公网隧道，手机扫码即可远程对话。')}
+                  {t('Turn on to create a one-off link, then scan to chat from your phone.', '开启后生成一次性专属链接，手机扫码即可远程对话。')}
               </p>
               <div className="sx-editor-modal-fields">
               {/* C 端状态面(反馈轮 2026-11-30「中间居中显示报错/大 loading」):失败=大警示图标+主文案
@@ -113,8 +119,8 @@ export function MobileExposeDialog(props: {
                   <span className="run-spinner sx-expose-big-spinner" aria-hidden="true" />
                   <p className="sx-expose-center-title">
                     {state.status === 'downloading'
-                      ? t('Preparing the tunnel…', '正在准备隧道…')
-                      : t('Starting tunnel…', '正在启动隧道…')}
+                      ? t('Preparing link…', '正在准备链接…')
+                      : t('Establishing link…', '正在建立链接…')}
                   </p>
                   {state.status === 'downloading' && state.error !== undefined && state.error !== '' && (
                     <p className="sx-expose-center-detail">{state.error}</p>
@@ -140,17 +146,29 @@ export function MobileExposeDialog(props: {
               )}
               {/* C 端运行态(反馈轮 2026-11-30 参考稿):状态卡在上(运行中+停止),辅助行(复制/重新生成,
                   原始链接不再露出),二维码大图居中在下 */}
+              {/* C 端运行态(反馈轮 2026-11-30 参考稿+「显示手机是否连接」):状态卡在上(手机连接态+
+                  停止带断开图标,二次确认),辅助行(复制/重新生成,原始链接不再露出),二维码居中在下 */}
               {state.status === 'running' && (
                 <div className="sx-expose-status-card">
                   <div className="sx-expose-status-row">
-                    <span className="sx-expose-status-name">{t('Tunnel running', '隧道运行中')}</span>
-                    <span className="sx-api-dot present" aria-hidden="true" />
-                    <button type="button" className="sx-expose-stop" onClick={onDisable}>
+                    <span className="sx-expose-status-name">
+                      {state.connected === true ? t('Phone connected', '手机已连接') : t('Phone not connected', '手机未连接')}
+                    </span>
+                    <span className={`sx-api-dot ${state.connected === true ? 'present' : 'missing'}`} aria-hidden="true" />
+                    <button
+                      type="button"
+                      className="sx-expose-stop"
+                      aria-label={t('Stop remote access', '停止远程访问')}
+                      onClick={() => setConfirmAsk('stop')}
+                    >
+                      <Unlink size={14} strokeWidth={1.75} aria-hidden="true" />
                       {t('Stop', '停止')}
                     </button>
                   </div>
                   <p className="sx-expose-status-desc">
-                    {t('Your phone can scan to control this workspace.', '手机扫码即可远程控制当前工作区。')}
+                    {state.connected === true
+                      ? t('Your phone is controlling this workspace.', '手机正在控制当前工作区。')
+                      : t('Scan with your phone to control this workspace.', '手机扫码连接后即可控制当前工作区。')}
                   </p>
                 </div>
               )}
@@ -160,7 +178,7 @@ export function MobileExposeDialog(props: {
                   <button type="button" onClick={() => copy(link)}>
                     {copied === 'ok' ? t('Copied', '已复制') : t('Copy link', '复制链接')}
                   </button>
-                  <button type="button" onClick={onEnable}>
+                  <button type="button" onClick={() => setConfirmAsk('regen')}>
                     {t('Regenerate link', '重新生成链接')}
                   </button>
                 </div>
@@ -213,6 +231,35 @@ export function MobileExposeDialog(props: {
                 <ChannelsPane conn={channelsConn} autoOpen={autoCreate} variant="embedded" />
               </div>
             </div>
+          )}
+          {/* 二次确认（反馈轮 2026-11-30）：重新生成=链接/二维码立即失效需重扫；停止=手机端断开离线 */}
+          {confirmAsk !== null && (
+            <ModalShell
+              title={confirmAsk === 'regen' ? t('Regenerate link', '重新生成链接') : t('Stop remote access', '停止远程访问')}
+              onClose={() => setConfirmAsk(null)}
+              modifier="sx-turn-confirm"
+            >
+              <p className="sx-provider-warn" role="alert">
+                {confirmAsk === 'regen'
+                  ? t('Regenerating invalidates the current link and QR code immediately — the phone must scan again. Continue?', '重新生成后，当前链接与二维码将立即失效，手机需要重新扫码。确定继续？')
+                  : t('Stopping disconnects the phone and remote control goes offline until you turn it on again. Continue?', '停止后手机将断开连接，远程控制离线，直到重新开启。确定停止？')}
+              </p>
+              <div className="sx-turn-confirm-actions">
+                <button type="button" onClick={() => setConfirmAsk(null)}>{t('Cancel', '取消')}</button>
+                <button
+                  type="button"
+                  className={confirmAsk === 'stop' ? 'sx-danger-solid' : 'primary'}
+                  onClick={() => {
+                    const ask = confirmAsk;
+                    setConfirmAsk(null);
+                    if (ask === 'regen') onEnable();
+                    if (ask === 'stop') onDisable();
+                  }}
+                >
+                  {confirmAsk === 'regen' ? t('Regenerate', '重新生成') : t('Stop', '停止')}
+                </button>
+              </div>
+            </ModalShell>
           )}
         </div>
       </div>

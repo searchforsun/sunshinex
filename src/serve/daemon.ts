@@ -294,7 +294,8 @@ export class GuiDaemon {
     // 状态迁移→ExposeFrame 广播（Task 4）：WS 全连接直发（无 seq 状态通知，不进环形缓冲——断线窗口
     // 由重连后 GET /expose/status 即读自愈，同 config-changed 帧语义）；不经 frameSubscribers
     // （进程内订阅 seam 面向会话/通道帧，隧道状态通知无进程内消费面）
-    this.expose.onChange((snapshot) => this.wsHub.broadcastFrame({ kind: 'expose', snapshot }));
+    this.expose.onChange((snapshot) =>
+      this.wsHub.broadcastFrame({ kind: 'expose', snapshot, phoneConnected: this.phoneConnected() }));
     this.staticRoot = opts.staticRoot ?? path.resolve('dist-gui');
     this.model = opts.model;
     this.providerRoot = opts.providerRoot ?? process.cwd();
@@ -1421,6 +1422,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         const consumer = mintConsumerId();
         this.exposeConsumer = consumer;
         this.wsHub.closeTunnelClients();
+        this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: true });
         res.setHeader('Set-Cookie', [
           `${EXPOSE_COOKIE}=${encodeURIComponent(this.exposeToken)}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000`,
           `${EXPOSE_CONSUMER_COOKIE}=${consumer}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000`,
@@ -1434,7 +1436,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 不选 onChange 作同步单点——ctor expose 字段注释同此裁定）
     { method: 'GET', path: '/expose/status', auth: true, run: async (_req, res) => {
         const snapshot = this.expose.snapshot();
-        const body: { snapshot: ExposeSnapshot; token?: string } = { snapshot };
+        const body: { snapshot: ExposeSnapshot; token?: string; phoneConnected?: boolean } = {
+          snapshot,
+          phoneConnected: this.phoneConnected(),
+        };
         if (snapshot.status === 'running' && this.exposeToken !== undefined) body.token = this.exposeToken;
         this.send(res, 200, body);
       } },
@@ -1547,6 +1552,12 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       return verifyExposeToken(ck, this.exposeToken);
     }
     return token === undefined || req.headers.authorization === `Bearer ${token}`;
+  }
+
+  /** 手机端连接态（反馈轮 2026-11-30）：消费端槽位在座且有存活隧道 WS——GUI 状态卡据此显示
+   *  「手机已连接/未连接」 */
+  private phoneConnected(): boolean {
+    return this.exposeConsumer !== undefined && this.wsHub.hasLiveConsumer();
   }
 
   /** 隧道消费端全量失效（反馈轮 2026-11-29 单消费槽执行臂）：清内存槽 + 踢全部隧道 WS（4001）。

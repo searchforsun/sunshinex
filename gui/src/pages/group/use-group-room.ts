@@ -125,8 +125,11 @@ export function useGroupRoom(opts: {
       } else if (r.messages.length > 0) {
         mergeMessages(r.messages, false);
       }
-      setCursor(r.cursor);
-      cursorRef.current = r.cursor;
+      // 游标无变化不 setState（2026-11-30 群聊卡顿轮）：旧实现每拍 setCursor=每 1.5s 整页重渲
+      if (r.cursor !== cursorRef.current) {
+        setCursor(r.cursor);
+        cursorRef.current = r.cursor;
+      }
       setHasMore((v) => (r.reset === true ? r.hasMore : v));
     } catch (e) {
       // 查询侧栏开着时静默（错误条属查询面自管,轮询失败不打断浏览）；关着=常规轮询失败可见化
@@ -224,10 +227,18 @@ export function useGroupRoom(opts: {
     };
   }, [conn, groupId, loadInitial, nodeBySeq, scrollRef]);
 
-  // 成员状态（running/awaiting）刷新：ask_question 挂起在成员会话，群页据此弹同一张 ask 卡并跳转
+  // 成员状态（running/awaiting）刷新：ask_question 挂起在成员会话，群页据此弹同一张 ask 卡并跳转。
+  // 2026-11-30 群聊卡顿轮：daemon 每拍都回全新 JSON,身份永不同——按签名判等,无变化不 setDetail
+  // （旧实现每 1.5s 无条件 setState=整页全量气泡重渲,滚动/打字全被轮询打断）
+  const detailSigRef = useRef('');
   useEffect(() => {
     const id = window.setInterval(() => {
-      void conn.sunxGroupDetail(groupId).then((d) => setDetail(d), () => undefined);
+      void conn.sunxGroupDetail(groupId).then((d) => {
+        const sig = JSON.stringify(d);
+        if (sig === detailSigRef.current) return;
+        detailSigRef.current = sig;
+        setDetail(d);
+      }, () => undefined);
     }, 1500);
     return () => window.clearInterval(id);
   }, [conn, groupId]);
