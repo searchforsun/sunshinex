@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn as nodeSpawn } from 'node:child_process';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { Readable } from 'node:stream';
 
@@ -87,8 +87,9 @@ const STDOUT_BUF_CHARS = 64 * 1024;
 
 /** 钉死版本（2026-11-29 从 https://github.com/cloudflare/cloudflared/releases 官方最新稳定版查得；升级时同步换 hash） */
 export const CLOUDFLARED_VERSION = '2026.11.2';
-/** 官方 release asset 的 sha256（来源：GitHub releases API 的 asset digest 字段，2026.11.2） */
-const CLOUDFLARED_SHA256: Record<string, string> = {
+/** 官方 release asset 的 sha256（来源：GitHub releases API 的 asset digest 字段，2026.11.2）。
+ *  导出＝发版脚本 scripts/release.mjs 的 vendor 入包段同源读取（dist/serve/expose.js），钉表只此一处 */
+export const CLOUDFLARED_SHA256: Record<string, string> = {
   'cloudflared-windows-amd64.exe': '555b46c85582461d189cac30d14ad05480d612613801be9f110b8ce08c5b2113',
   'cloudflared-linux-amd64': '56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf',
   'cloudflared-darwin-amd64.tgz': '6153d9ec629174882a3adbff2f7dc5a24b4f3bdd7ccc38eaa84fba26eb890311',
@@ -101,22 +102,69 @@ export function verifySha256(file: string, expected: string): boolean {
   return actual === expected.toLowerCase();
 }
 
-/** 当前平台对应的官方 release asset 名（win32 exe / linux 裸二进制 / darwin tgz） */
+/** 当前平台对应的官方 release asset 名（win32 exe / linux 裸二进制 / darwin tgz）——下载回退面用 */
 function cloudflaredAsset(): string {
   if (process.platform === 'win32') return 'cloudflared-windows-amd64.exe';
   if (process.platform === 'linux') return 'cloudflared-linux-amd64';
   return process.arch === 'arm64' ? 'cloudflared-darwin-arm64.tgz' : 'cloudflared-darwin-amd64.tgz';
 }
 
+/** 包根 vendor/cloudflared 定位（src/serve 与 dist/serve 同深度，编译后即包根下 vendor/cloudflared——
+ *  发版脚本把解包后的平台二进制放进此目录随包分发，gitignore 不入库只入 npm 包） */
+const PACKAGE_VENDOR_DIR = resolve(__dirname, '..', '..', 'vendor', 'cloudflared');
+
+/** vendor 内平台对应的解包后二进制文件名（darwin 为发版脚本从 tgz 解出的裸件，无 .tgz 后缀） */
+function cloudflaredVendorAsset(): string {
+  if (process.platform === 'win32') return 'cloudflared-windows-amd64.exe';
+  if (process.platform === 'linux') return 'cloudflared-linux-amd64';
+  return process.arch === 'arm64' ? 'cloudflared-darwin-arm64' : 'cloudflared-darwin-amd64';
+}
+
+/**
+ * vendor 内嵌二进制解析：平台对应文件存在即返回路径；未命中 / hash 不符返回 undefined（调用方走现行下载回退）。
+ * 校验口径分平台：
+ * - win/linux：vendor 文件即官方 release 原件（无后缀差异），按 hash 表复验 sha256 防发版包搬运/解压损坏
+ *   （表缺该平台条目同按未命中处理，不给未校验文件放行）；
+ * - darwin：只验存在。信任链：官方只发 tgz、hash 表钉的是 tgz 源件，解包后的裸二进制无法对表复验——
+ *   由 scripts/release.mjs 在发版期「下载 tgz → 验 sha256 → tar 解出落 vendor」完成校验，运行时信任该产物。
+ */
+function resolveVendorBinary(vendorDir: string, hashes: Record<string, string>, log?: (m: string) => void): string | undefined {
+  const name = cloudflaredVendorAsset();
+  const p = join(vendorDir, name);
+  if (!existsSync(p)) return undefined;
+  if (process.platform === 'darwin') {
+    log?.(`expose: using vendored cloudflared (${name})`);
+    return p;
+  }
+  const expected = hashes[name];
+  if (expected === undefined || !verifySha256(p, expected)) {
+    log?.(`expose: vendored ${name} 缺失 hash 表条目或 sha256 不符 → 回退下载`);
+    return undefined;
+  }
+  log?.(`expose: using vendored cloudflared (${name})`);
+  return p;
+}
+
+/** 仅算路径不落目录（vendor 未命中回退面的无副作用探测——vendor 命中面不得创建 dataDir/bin） */
+function dataDirBinPath(dataDir: string): string {
+  return join(dataDir, 'bin', process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+}
+
 /** 二进制落位单点：<dataDir>/bin/cloudflared(.exe)，目录不存在就地建（下载写 tmp 的 ENOENT 前置——评审 Critical-1 修复面，单测钉死） */
 export function cloudflaredBinPath(dataDir: string): string {
   const binDir = join(dataDir, 'bin');
   mkdirSync(binDir, { recursive: true });
-  return join(binDir, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+  return dataDirBinPath(dataDir);
 }
 
-/** 二进制定位：已在位直接用；否则下载官方 release + sha256 校验后才落位 */
-async function ensureBinary(dataDir: string, log?: (m: string) => void): Promise<string> {
+/**
+ * 二进制定位（下载回退面前置 vendor 解析）：
+ * ① vendor 命中 → 直接用包内二进制路径——跳过下载、不写 dataDir/bin（零下载分发面：用户不再见「正在下载运行时」）；
+ * ② 未命中 → 现行下载回退路径（与 vendor 引入前逐字一致：dataDir/bin 已在位直接用，否则官方 release 下载 + sha256 校验落位）
+ */
+async function ensureBinary(dataDir: string, log?: (m: string) => void, vendorDir?: string, vendorHashes?: Record<string, string>): Promise<string> {
+  const vendor = resolveVendorBinary(vendorDir ?? PACKAGE_VENDOR_DIR, vendorHashes ?? CLOUDFLARED_SHA256, log);
+  if (vendor !== undefined) return vendor;
   const binPath = cloudflaredBinPath(dataDir); // 目录已就位，写 tmp/解压不再 ENOENT
   const binDir = join(dataDir, 'bin');
   if (existsSync(binPath)) return binPath;
@@ -147,7 +195,7 @@ async function ensureBinary(dataDir: string, log?: (m: string) => void): Promise
  * - enable 幂等（running 直接返回快照）；stdout/stderr 双路扫 trycloudflare URL，命中置 running + 持久化 url
  * - 崩溃进 5 分钟滑窗：窗内 < maxFails 指数退避重启（backoffMs*2^n），达上限置 failed 不再重启
  * - 主动 kill（disable/enable 重建）以「进程引用身份」识别，不计崩溃不触发重启
- * - spawn 可注入（测试面）；未注入时走 ensureBinary 真实下载路径
+ * - spawn 可注入（测试面）；未注入时走 ensureBinary 真实路径（vendor 内嵌命中零下载，未命中下载回退）
  */
 export class ExposeManager {
   private readonly dataDir: string;
@@ -157,6 +205,8 @@ export class ExposeManager {
   private readonly backoffMs: number;
   private readonly maxFails: number;
   private readonly failWindowMs: number;
+  private readonly vendorDir?: string;
+  private readonly vendorHashes?: Record<string, string>;
   private status: ExposeStatus = 'off';
   private url: string | undefined;
   private error: string | undefined;
@@ -174,6 +224,7 @@ export class ExposeManager {
   constructor(deps: {
     dataDir: string; port: number; spawn?: SpawnFn; log?: (m: string) => void;
     backoffMs?: number; maxFails?: number; failWindowMs?: number;
+    vendorDir?: string; vendorHashes?: Record<string, string>;
   }) {
     this.dataDir = deps.dataDir;
     this.port = deps.port;
@@ -182,6 +233,13 @@ export class ExposeManager {
     this.backoffMs = deps.backoffMs ?? 1000;
     this.maxFails = deps.maxFails ?? 5;
     this.failWindowMs = deps.failWindowMs ?? 300_000;
+    this.vendorDir = deps.vendorDir;
+    this.vendorHashes = deps.vendorHashes;
+  }
+
+  /** vendor 内嵌二进制定位（同步零网络）：命中即包内路径；未命中/hash 不符 undefined（测试面经 vendorDir/vendorHashes 注入覆写） */
+  private vendorBin(): string | undefined {
+    return resolveVendorBinary(this.vendorDir ?? PACKAGE_VENDOR_DIR, this.vendorHashes ?? CLOUDFLARED_SHA256, this.log);
   }
 
   /** 开启隧道（幂等：running 直接返回快照；in-flight downloading/starting 重入同样短路——返回当前
@@ -210,12 +268,18 @@ export class ExposeManager {
     this.persistState();
 
     let bin = 'cloudflared';
+    const vendor = this.vendorBin();
     if (this.spawnFn) {
-      // 注入 spawn（测试面）：二进制视为已在位
+      // 注入 spawn（测试面）：vendor 命中以 vendor 路径 spawn（观察面，不触下载）；未命中保持现行语义——
+      // 二进制视为已在位（PATH 字面解析），dataDir/bin 已在位（此前下载产物）同样优先（对齐 ensureBinary 回退序）
+      if (vendor !== undefined) bin = vendor;
+      else if (existsSync(dataDirBinPath(this.dataDir))) bin = dataDirBinPath(this.dataDir);
+    } else if (vendor !== undefined) {
+      bin = vendor; // vendor 命中：零下载零弹窗（不进 downloading 态），不写 dataDir/bin
     } else {
       this.transition('downloading');
       try {
-        bin = await ensureBinary(this.dataDir, this.log);
+        bin = await ensureBinary(this.dataDir, this.log, this.vendorDir, this.vendorHashes);
       } catch (e) {
         return this.failAs(`cloudflared 下载/校验失败: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -374,9 +438,11 @@ export class ExposeManager {
     if (this.proc !== null || !this.enabled || this.status === 'off' || this.status === 'failed') return;
     this.transition('starting');
     let bin = 'cloudflared';
-    if (!this.spawnFn) {
+    if (this.spawnFn) {
+      bin = this.vendorBin() ?? bin; // 注入面：vendor 命中以 vendor 路径重启（与 enable 同口径），未命中现行字面
+    } else {
       try {
-        bin = await ensureBinary(this.dataDir, this.log);
+        bin = await ensureBinary(this.dataDir, this.log, this.vendorDir, this.vendorHashes);
       } catch (e) {
         this.failAs(`cloudflared 下载/校验失败: ${e instanceof Error ? e.message : String(e)}`);
         return;

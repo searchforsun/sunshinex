@@ -6,8 +6,10 @@
 //   npm install -g https://github.com/<owner>/<repo>/releases/download/<tag>/<name>-<version>.tgz
 import * as fs from 'node:fs';
 import * as https from 'node:https';
+import * as os from 'node:os';
+import { createHash } from 'node:crypto';
 import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { artifactLabel, listDesktopArtifacts } from './release-artifacts.mjs';
 
@@ -276,6 +278,27 @@ async function uploadAssetWithRetry(uploadUrl, name, token, file) {
   }
 }
 
+/** 官方 release 直下（Node 内置 fetch，无 curl 依赖；TRANSIENT 瞬断族重试 3 次 5s/15s 退避——
+ *  下载面与 ghApiWithRetry 同链路同风险，重试口径对齐；HTTP 4xx/5xx 不重试直接 die） */
+async function downloadReleaseAsset(url, file) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) die(`下载 ${url}：HTTP ${res.status}`);
+      fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+      return;
+    } catch (e) {
+      const cause = e?.cause?.code || e?.cause?.message || e?.message || String(e);
+      if (attempt >= 3 || !TRANSIENT.test(cause)) die(`下载 ${url} 失败：${cause}`);
+      const wait = attempt === 1 ? 5_000 : 15_000;
+      console.log(`  (网络瞬断 ${cause}，${wait / 1000}s 后重试 ${attempt}/3)`);
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+}
+
+const sha256Of = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
 /**
  * 当前 Node 是否支持 NODE_USE_SYSTEM_CA（官方门槛：v24.6.0 / v22.19.0）。
  * 版本感知的理由：v22.18.0 这类「差一点」的版本设了该变量毫无作用，用户会以为方案本身无效。
@@ -424,6 +447,64 @@ if (!fs.existsSync(path.join(ROOT, 'plugins', 'browser-use', 'server', 'host.js'
 say('computer-use server 单文件束（plugins/computer-use build.mjs）');
 run(process.execPath, ['build.mjs'], { cwd: path.join(ROOT, 'plugins', 'computer-use'), stdio: 'inherit' });
 if (!fs.existsSync(path.join(ROOT, 'plugins', 'computer-use', 'server', 'index.js'))) die('plugins/computer-use/server/index.js 缺失——bundle 未产出');
+
+// ---------- npm pack 前置 3：cloudflared vendor 二进制入包（2026-11-29 远程暴露零下载分发） ----------
+// 运行时 ExposeManager.ensureBinary 先探包根 vendor/cloudflared：命中（win/linux 复验 sha256、darwin 验存在）
+// 即直接用、跳过下载——用户不再见「正在下载运行时」。此段保证发版包内四件平台二进制在位：
+// 已在位（此前发版/手动放置）则跳过下载；缺失才从官方 release 拉。钉版本与 hash 表单源于
+// src/serve/expose.ts（经编译产物 dist/serve/expose.js 读取——发版链全量验证已先行产出 dist）。
+// darwin 官方只发 tgz：下载 → sha256 验 → tar 解出裸二进制落 vendor（命名去 .tgz 后缀）。
+// 收尾逐件 hash 复验：win/linux 验 vendor 内原件；darwin 验本次下载的 tgz 源件（vendor 内裸二进制
+// 无法对表——表钉的是 tgz；已在位而跳过下载的 darwin 件，信任链在其首次入包时已闭合）。任一失败 fail 发版。
+say('cloudflared vendor 二进制入包（vendor/cloudflared/ 四件，缺失才下载）');
+const exposeMod = await import(pathToFileURL(path.join(ROOT, 'dist', 'serve', 'expose.js')).href);
+const exposeCjs = exposeMod.default ?? exposeMod;
+const CF_VERSION = exposeCjs.CLOUDFLARED_VERSION;
+const CF_SHA256 = exposeCjs.CLOUDFLARED_SHA256;
+if (!CF_VERSION || !CF_SHA256) die('dist/serve/expose.js 缺 CLOUDFLARED_VERSION/CLOUDFLARED_SHA256——先构建（pnpm build）再发版');
+const VENDOR_DIR = path.join(ROOT, 'vendor', 'cloudflared');
+const VENDOR_ASSETS = [
+  { name: 'cloudflared-windows-amd64.exe', tgz: '' },
+  { name: 'cloudflared-linux-amd64', tgz: '' },
+  { name: 'cloudflared-darwin-amd64', tgz: 'cloudflared-darwin-amd64.tgz' },
+  { name: 'cloudflared-darwin-arm64', tgz: 'cloudflared-darwin-arm64.tgz' },
+];
+fs.mkdirSync(VENDOR_DIR, { recursive: true });
+const vendorDlDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-vendor-'));
+for (const a of VENDOR_ASSETS) {
+  const dest = path.join(VENDOR_DIR, a.name);
+  if (fs.existsSync(dest)) {
+    say(`vendor 已在位，跳过下载：${a.name}`);
+    continue;
+  }
+  const asset = a.tgz || a.name;
+  const src = path.join(vendorDlDir, asset);
+  say(`vendor 缺失，下载官方 release：${asset}@${CF_VERSION}`);
+  await downloadReleaseAsset(`https://github.com/cloudflare/cloudflared/releases/download/${CF_VERSION}/${asset}`, src);
+  if (!CF_SHA256[asset]) die(`钉表缺 ${asset} 的 sha256 条目（src/serve/expose.ts CLOUDFLARED_SHA256）——拒绝放行未校验件`);
+  if (sha256Of(src) !== CF_SHA256[asset].toLowerCase()) die(`vendor 下载件 sha256 不符：${asset}（期望 ${CF_SHA256[asset]}，实际 ${sha256Of(src)}）`);
+  if (a.tgz) {
+    const ex = path.join(vendorDlDir, `extract-${a.name}`);
+    fs.mkdirSync(ex, { recursive: true });
+    run('tar', ['-xzf', src, '-C', ex]);
+    const bin = path.join(ex, 'cloudflared');
+    if (!fs.existsSync(bin)) die(`tgz 解压后缺 cloudflared 二进制：${asset}`);
+    fs.copyFileSync(bin, dest);
+  } else {
+    fs.copyFileSync(src, dest);
+  }
+  say(`vendor 就位：${a.name}`);
+}
+for (const a of VENDOR_ASSETS) {
+  if (a.tgz) {
+    const src = path.join(vendorDlDir, a.tgz);
+    if (!fs.existsSync(src)) continue; // 已在位跳过下载的 darwin 件：无 tgz 源件可验，信任链在首次入包时闭合
+    if (sha256Of(src) !== CF_SHA256[a.tgz].toLowerCase()) die(`vendor 复验 sha256 不符（tgz 源件）：${a.tgz}`);
+  } else if (sha256Of(path.join(VENDOR_DIR, a.name)) !== CF_SHA256[a.name].toLowerCase()) {
+    die(`vendor 复验 sha256 不符：${a.name}（发版包搬运/解压损坏）`);
+  }
+}
+say(`vendor/cloudflared 四件就绪（${CF_VERSION}）`);
 
 // ---------- npm pack ----------
 say(`npm pack → ${TGZ_NAME}`);

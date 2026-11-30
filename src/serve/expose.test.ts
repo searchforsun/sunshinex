@@ -268,3 +268,50 @@ describe('ExposeManager', () => {
     assert.equal(cloudflaredBinPath(dir), p); // 幂等（recursive mkdir 对已存在目录是 no-op）
   });
 });
+
+// ---- vendor 内嵌（Task: cloudflared 二进制内嵌进应用分发，运行时零下载）----
+
+/** vendor 内平台对应的解包后二进制文件名（与 expose.ts cloudflaredVendorAsset 同表；darwin 为发版脚本从 tgz 解出的裸件） */
+const VENDOR_ASSET = process.platform === 'win32'
+  ? 'cloudflared-windows-amd64.exe'
+  : process.platform === 'linux' ? 'cloudflared-linux-amd64' : 'cloudflared-darwin-amd64';
+
+describe('ExposeManager vendor', () => {
+  it('vendor 命中：enable 后 spawn 的 cmd 即 vendor 二进制路径，不下载、不写 dataDir/bin', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const vendorDir = mkdtempSync(join(tmpdir(), 'expose-vendor-'));
+    const fixture = join(vendorDir, VENDOR_ASSET);
+    writeFileSync(fixture, Buffer.from('vendor-fixture-bytes'));
+    const hash = createHash('sha256').update('vendor-fixture-bytes').digest('hex');
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
+    const m = new ExposeManager({
+      dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn,
+      vendorDir, vendorHashes: { [VENDOR_ASSET]: hash },
+    });
+    const s = await m.enable();
+    assert.equal(s.status, 'running');
+    assert.equal(sp.calls[0]?.cmd, fixture, 'spawn 的 cmd 即 vendor 二进制路径（跳过下载面）');
+    assert.equal(existsSync(join(dir, 'bin')), false, 'dataDir/bin 未创建（vendor 命中不落位不下载）');
+    m.disable();
+  });
+
+  it('vendor 存在但 hash 不符 → 回退现行路径（spawn 收到 dataDir/bin 已在位二进制路径）',
+    { skip: process.platform === 'darwin' ? 'darwin vendor 只验存在（tgz 信任链在发版期闭合），hash 不符场景不适用' : false },
+    async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const vendorDir = mkdtempSync(join(tmpdir(), 'expose-vendor-'));
+    writeFileSync(join(vendorDir, VENDOR_ASSET), Buffer.from('corrupted-vendor-bytes'));
+    // 预置 dataDir/bin 二进制（模拟此前下载在位的现行路径产物）——hash 不符回退到它，测试不触真网
+    const binPath = cloudflaredBinPath(dir);
+    writeFileSync(binPath, Buffer.from('downloaded-earlier-bytes'));
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
+    const m = new ExposeManager({
+      dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn,
+      vendorDir, vendorHashes: { [VENDOR_ASSET]: '0'.repeat(64) },
+    });
+    const s = await m.enable();
+    assert.equal(s.status, 'running');
+    assert.equal(sp.calls[0]?.cmd, binPath, 'hash 不符视为 vendor 未命中 → 回退现行路径（dataDir/bin 优先于 PATH 字面）');
+    m.disable();
+  });
+});

@@ -52,6 +52,7 @@
     "MANUAL.md",
     "gui-dist",
     "MANUAL-GUI.md",
-    "plugins"
+    "plugins",
+    "vendor/cloudflared/**"
   ]
 }
