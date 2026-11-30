@@ -81,7 +81,7 @@ import {
   LOOPBACK_HOST,
   type DaemonFrame,
 } from './daemon-wire';
-import { cookieTokenOf, EXPOSE_COOKIE, ExposeManager, isTunnelRequest, loadExposeState, verifyExposeToken } from './expose';
+import { consumerCookieOf, cookieTokenOf, EXPOSE_CONSUMER_COOKIE, EXPOSE_COOKIE, ExposeManager, isTunnelRequest, loadExposeState, mintConsumerId, verifyExposeToken } from './expose';
 import type { ExposeSnapshot, SpawnFn } from './expose';
 
 export { LOOPBACK_HOST } from './daemon-wire';
@@ -239,6 +239,9 @@ export class GuiDaemon {
     // 隧道 WS 升级 cookie 校验（Task 4）：闭包读内存 token（鉴权热路径零文件 IO）——语义与
     // authorizeHttp 隧道分支同源（cookieTokenOf 单点解析 + verifyExposeToken 恒时验证）
     exposeVerify: (ck) => this.exposeToken !== undefined && ck !== undefined && verifyExposeToken(ck, this.exposeToken),
+    // 单消费槽校验（反馈轮 2026-11-29）：闭包读内存槽位——consumer 在场且与槽位相等；槽位 undefined
+    // （尚无 exchange/已被 expire 清）= 一切隧道升级拒（与 authorizeHttp 隧道分支同源）
+    exposeConsumerOk: (consumer) => consumer !== undefined && this.exposeConsumer !== undefined && consumer === this.exposeConsumer,
   });
   /** 配置变更监听（任务14：双向实时同步的「外部编辑感知」半边）——daemon 持单例；start 时挂全局
    *  目录 + onChange→config-changed 帧广播，会话打开/关闭随 lifecycleIo 挂/拆项目监听；写回环抑制
@@ -266,6 +269,11 @@ export class GuiDaemon {
    *  零文件 IO；undefined=未启用过（本机免鉴权语义不变，但隧道流量仍 401——判别钉）。写入面同步
    *  （ExposeManager 挂接 enable/refresh 回写本字段）为 Task 4 面，本任务以 reloadExposeState 热载 */
   private exposeToken: string | undefined;
+  /** 隧道单消费槽（反馈轮 2026-11-29）：当前消费端 id（/auth/exchange 成功即接管槽位）。内存单槽
+   *  不持久——enable 重生/disable/token 轮换一律经 expireExposeConsumers 清槽踢线，所有消费端须持
+   *  新链接重新 exchange（「打开的地方要唯一，一个链接同时只允许一个消费端」）；daemon 重启自然清零
+   *  （内存字段） */
+  private exposeConsumer: string | undefined;
   /** 远程暴露管理器（Task 4 挂接）：ctor 构造（spawn 可注入），start() listen 后 setPort 回填实际
    *  端口 + restore()（持久态 enabled 自动拉起隧道）。鉴权面 token 同步单点=expose 变更型路由
    *  handler（enable/refresh 各在变更后 reloadExposeState）——refreshToken 换 token 不经状态迁移、
@@ -1407,8 +1415,16 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
           this.send(res, 401, { error: 'unauthorized' });
           return;
         }
-        res.setHeader('Set-Cookie',
-          `${EXPOSE_COOKIE}=${encodeURIComponent(this.exposeToken)}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000`);
+        // 单消费槽接管（反馈轮 2026-11-29）：铸造消费端 id 双 cookie 下发（con 同属性面），槽位
+        // 换新 → 旧消费端 REST 立即 401（authorizeHttp 槽位比对）+ 既有隧道 WS 踢下线（4001，
+        // 客户端显示「链接已在其他设备打开」）——「新的上线，旧的下线」在消费端维度对应面
+        const consumer = mintConsumerId();
+        this.exposeConsumer = consumer;
+        this.wsHub.closeTunnelClients();
+        res.setHeader('Set-Cookie', [
+          `${EXPOSE_COOKIE}=${encodeURIComponent(this.exposeToken)}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000`,
+          `${EXPOSE_CONSUMER_COOKIE}=${consumer}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000`,
+        ]);
         this.send(res, 200, { ok: true });
       } },
     // 远程暴露 REST 面（Task 4，批 A 收官）：四端点薄委托 ExposeManager，统一 {snapshot} 包络
@@ -1425,15 +1441,18 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/expose/enable', auth: true, run: async (_req, res) => {
         const snapshot = await this.expose.enable(); // 异步：running/failed 才 settle（下载/spawn 全程在内）
         this.reloadExposeState(); // token 同步单点（变更型路由 handler，见上注）
+        this.expireExposeConsumers(); // 链接面变更（重生=URL+token 双换）→ 消费端全量失效重换
         this.send(res, 200, { snapshot });
       } },
     { method: 'POST', path: '/expose/disable', auth: true, run: async (_req, res) => {
         this.expose.disable();
+        this.expireExposeConsumers(); // 隧道已关：消费端无消费对象，全量失效
         this.send(res, 200, { snapshot: this.expose.snapshot() });
       } },
     { method: 'POST', path: '/expose/token/refresh', auth: true, run: async (_req, res) => {
         this.expose.refreshToken();
         this.reloadExposeState(); // token 同步单点（refresh 不触发 onChange——见上注，旧 cookie 即失效）
+        this.expireExposeConsumers(); // token 轮换 → 旧消费端（旧 cookie）一并失效
         this.send(res, 200, { snapshot: this.expose.snapshot() });
       } },
   ];
@@ -1521,9 +1540,21 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     if (isTunnelRequest(req.headers)) {
       const ck = cookieTokenOf(req.headers);
       if (ck === undefined || this.exposeToken === undefined) return false;
+      // 单消费槽（反馈轮 2026-11-29）：token 有效之外还须是当前消费端——旧消费端在新消费端
+      // exchange 接管槽位后 REST 全面 401（WS 由踢线臂 4001 关闭）
+      const consumer = consumerCookieOf(req.headers);
+      if (consumer === undefined || this.exposeConsumer === undefined || consumer !== this.exposeConsumer) return false;
       return verifyExposeToken(ck, this.exposeToken);
     }
     return token === undefined || req.headers.authorization === `Bearer ${token}`;
+  }
+
+  /** 隧道消费端全量失效（反馈轮 2026-11-29 单消费槽执行臂）：清内存槽 + 踢全部隧道 WS（4001）。
+   *  触发点=enable（重生/冷启一律——旧消费端不再被认）/disable/token 轮换；daemon 重启经内存
+   *  清零自然失效。本机连接（consumer=undefined）不在踢线面 */
+  private expireExposeConsumers(): void {
+    this.exposeConsumer = undefined;
+    this.wsHub.closeTunnelClients();
   }
 
   /** 静态文件面（G3）：pathname → 解码（%2E%2E 类编码穿越在 URL 解析后才现形）→ join+normalize →

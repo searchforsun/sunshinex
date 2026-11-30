@@ -63,6 +63,31 @@ export function cookieTokenOf(headers: IncomingHttpHeaders): string | undefined 
 }
 
 // ====================================================================
+// 反馈轮（2026-11-29）：单消费槽——一个链接同时只允许一个消费端
+// ====================================================================
+
+/** 消费端身份 cookie 名：/auth/exchange 成功时随 sx_expose 一并下发（同属性面），值=服务端单槽
+ *  当前消费端 id——新消费端 exchange 即接管槽位，旧消费端 REST 立即 401、WS 被服务端 4001 关闭
+ *  （「新的上线，旧的下线」在消费端的对应面） */
+export const EXPOSE_CONSUMER_COOKIE = 'sx_expose_con';
+
+/** sx_expose_con cookie 值解析（同 cookieTokenOf 口径：畸形=undefined=无效凭证） */
+export function consumerCookieOf(headers: IncomingHttpHeaders): string | undefined {
+  const m = (headers.cookie ?? '').match(new RegExp(`(?:^|;\\s*)${EXPOSE_CONSUMER_COOKIE}=([^;]+)`));
+  if (m === null) return undefined;
+  try {
+    return decodeURIComponent(m[1]!);
+  } catch {
+    return undefined;
+  }
+}
+
+/** 消费端 id 铸造：128bit 随机 hex（不可枚举不可猜——id 本身不经鉴权，只作槽位比对） */
+export function mintConsumerId(): string {
+  return randomBytes(16).toString('hex');
+}
+
+// ====================================================================
 // Task 2: ExposeManager——cloudflared 子进程生命周期（quick tunnel）
 // ====================================================================
 
@@ -192,9 +217,13 @@ async function ensureBinary(dataDir: string, log?: (m: string) => void, vendorDi
 
 /**
  * cloudflared 子进程生命周期：
- * - enable 幂等（running 直接返回快照）；stdout/stderr 双路扫 trycloudflare URL，命中置 running + 持久化 url
+ * - enable：off 冷启拉起（档内 token 复用——restore 语义）；running 再入=**重生**（2026-11-29 反馈轮③：
+ *   kill 旧隧道（引用身份识别，不计崩溃）+轮换 token（refreshToken 语义内联：新 token 持久化，旧
+ *   cookie 立即失效）+重新 spawn → 新 URL 上线、旧 URL 随旧进程死亡失效；单进程在管=任意时刻至多
+ *   一个活链接的结构性保证）；stdout/stderr 双路扫 trycloudflare URL，命中置 running + 持久化 url
+ * - in-flight downloading/starting 期间重入维持短路（返回当前快照不双下载/双 spawn）
  * - 崩溃进 5 分钟滑窗：窗内 < maxFails 指数退避重启（backoffMs*2^n），达上限置 failed 不再重启
- * - 主动 kill（disable/enable 重建）以「进程引用身份」识别，不计崩溃不触发重启
+ * - 主动 kill（disable/重生/enable 重建）以「进程引用身份」识别，不计崩溃不触发重启
  * - spawn 可注入（测试面）；未注入时走 ensureBinary 真实路径（vendor 内嵌命中零下载，未命中下载回退）
  */
 export class ExposeManager {
@@ -235,6 +264,11 @@ export class ExposeManager {
     this.failWindowMs = deps.failWindowMs ?? 300_000;
     this.vendorDir = deps.vendorDir;
     this.vendorHashes = deps.vendorHashes;
+    // token 档内初始化（反馈轮 2026-11-29 单消费槽测试抓出的边界）：disable 在从未 enable 过时
+    // persistState 会以内存值（''/undefined）落盘——ctor 不读档则档内 token 被擦、下次冷启 token
+    // 面全换。读档初始化后 disable 幂等保留档内 token（daemon 鉴权面 readExposeToken 同源读档，
+    // 两面不漂移）
+    this.token = loadExposeState(deps.dataDir)?.token ?? '';
   }
 
   /** vendor 内嵌二进制定位（同步零网络）：命中即包内路径；未命中/hash 不符 undefined（测试面经 vendorDir/vendorHashes 注入覆写） */
@@ -242,29 +276,37 @@ export class ExposeManager {
     return resolveVendorBinary(this.vendorDir ?? PACKAGE_VENDOR_DIR, this.vendorHashes ?? CLOUDFLARED_SHA256, this.log);
   }
 
-  /** 开启隧道（幂等：running 直接返回快照；in-flight downloading/starting 重入同样短路——返回当前
-   *  快照不双下载/双 spawn，终审 P1 波顺手项 A：真机路径两次 ensureBinary 并发写同一 tmp 互踩、
-   *  注入路径 kill 后无谓再 spawn。崩溃退避窗（status=starting 但旗已落）重入仍走完整路径=手动
-   *  强制即刻重试，语义保留）。promise 在 running/failed 才 settle */
+  /** 开启隧道：off 冷启拉起；running 再入=重生（2026-11-29 反馈轮③——非幂等早退：kill 旧隧道+
+   *  轮换 token+重新 spawn，「新的上线，旧的下线」；restore() 走本函数时 status 恒 off 不触发重生，
+   *  仅真实 enable 调用重生）。in-flight downloading/starting 重入维持短路——返回当前快照不双下载/
+   *  双 spawn（终审 P1 波顺手项 A：真机路径两次 ensureBinary 并发写同一 tmp 互踩、注入路径 kill 后
+   *  无谓再 spawn。崩溃退避窗（status=starting 但旗已落）重入仍走完整路径=手动强制即刻重试，语义
+   *  保留）。promise 在 running/failed 才 settle */
   async enable(): Promise<ExposeSnapshot> {
-    if (this.status === 'running') return this.snapshot();
     if (this.enableInFlight) return this.snapshot(); // 重入短路：返回当前快照
+    const regenerate = this.status === 'running'; // running 再入=重生（反馈轮③）
     this.enableInFlight = true;
     try {
-      return await this.enableRun();
+      return await this.enableRun(regenerate);
     } finally {
       this.enableInFlight = false; // enableRun settle（running/failed/被 disable flush off）才落旗
     }
   }
 
-  /** enable 主体（enable 包装以持 in-flight 旗——旗须等 waiter promise settle 才落，不能随同步段走） */
-  private async enableRun(): Promise<ExposeSnapshot> {
-    this.killProc(); // 已有进程先 kill
+  /** enable 主体（enable 包装以持 in-flight 旗——旗须等 waiter promise settle 才落，不能随同步段走；
+   *  regenerate=重生档：token 不复用档内值改轮换） */
+  private async enableRun(regenerate: boolean): Promise<ExposeSnapshot> {
+    this.killProc(); // 已有进程先 kill（重生=旧隧道下线，引用身份识别不计崩溃；冷启无进程 no-op）
     this.failTimes = [];
     this.error = undefined;
     this.url = undefined;
     this.enabled = true;
-    this.token = loadExposeState(this.dataDir)?.token ?? generateExposeToken();
+    const st = loadExposeState(this.dataDir);
+    // token：重生=轮换（refreshToken 语义内联，新值即持久化——旧 URL 旧 cookie 全部失效）；
+    // 冷启=复用档内 token（restore/重启语义：链接面不变）；档内 token 缺失/坏型（历史档被外力
+    // 擦过）才新生成——`st.token` 非字符串一并以新值兜底，防 undefined token 落盘（persistState
+    // 落 undefined 即档面 token 被擦，daemon readExposeToken 读出 undefined → exchange 面 401）
+    this.token = regenerate || typeof st?.token !== 'string' || st.token === '' ? generateExposeToken() : st.token;
     this.persistState();
 
     let bin = 'cloudflared';
@@ -328,7 +370,8 @@ export class ExposeManager {
     return this.token;
   }
 
-  /** daemon 启动时调用：持久态 enabled 则自动 enable */
+  /** daemon 启动时调用：持久态 enabled 则自动 enable（status 恒 off → 走冷启档不触发重生——
+   *  反馈轮③：仅真实 enable 调用重生，链接面跨重启不变） */
   restore(): void {
     if (loadExposeState(this.dataDir)?.enabled === true) void this.enable();
   }

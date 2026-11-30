@@ -5,7 +5,7 @@ import type { DaemonFrame } from './daemon-wire';
 import { BATCH_FLUSH_MS, urlOf } from './daemon-wire';
 import { safeDecode } from './daemon-static';
 import type { PtyManager } from './pty';
-import { cookieTokenOf, isTunnelRequest } from './expose';
+import { consumerCookieOf, cookieTokenOf, isTunnelRequest } from './expose';
 
 /** WS 保活节拍：30s 一 ping；pong 静默超 60s 即 terminate（close 事件统一清理） */
 const PING_INTERVAL_MS = 30_000;
@@ -33,12 +33,16 @@ interface WsHubDeps {
    *  bool；语义与 authorizeHttp 隧道分支同源（cookieTokenOf 单点解析 + verifyExposeToken 恒时验证），
    *  daemon 无 token 亦 false（免鉴权缺省档对隧道不生效判别钉） */
   readonly exposeVerify: (cookieToken: string | undefined) => boolean;
+  /** 隧道单消费槽校验（反馈轮 2026-11-29）：daemon 闭包读内存当前消费端 id——(consumer|undefined)→
+   *  bool（id 在场且与服务端槽位相等；槽位 undefined=尚无消费端接管，一切隧道升级拒）。与
+   *  exposeVerify 同为隧道升级硬闸：token 证明「持有效链接」，consumer 证明「是当前消费端」 */
+  readonly exposeConsumerOk: (consumer: string | undefined) => boolean;
 }
 
 export class WsHub {
   private wss?: WebSocketServer;
   /** batch 客户端每连接合帧态：buf=窗内事件帧缓冲，timer=在途 flush 定时器（挂载即起表,flush 时清） */
-  private readonly wsClients = new Map<WebSocket, { batch: boolean; buf: EventFrame[]; timer: NodeJS.Timeout | null }>();
+  private readonly wsClients = new Map<WebSocket, { batch: boolean; buf: EventFrame[]; timer: NodeJS.Timeout | null; consumer?: string }>();
   /** 每 pong 时间戳（WeakMap 旁挂，不入连接对象）：ping 心跳判活依据 */
   private readonly wsLastPong = new WeakMap<WebSocket, number>();
   private pingTimer?: NodeJS.Timeout;
@@ -59,6 +63,17 @@ export class WsHub {
     for (const [ws, st] of this.wsClients) {
       if (st.batch && frame.kind === 'event') this.enqueueBatch(ws, st, frame);
       else ws.send(json);
+    }
+  }
+
+  /** 隧道消费端全量踢下线（反馈轮 2026-11-29 单消费槽的执行臂）：daemon 在 exchange 接管/enable 重生/
+   *  disable/token 轮换时调用——所有带消费端身份的连接（即隧道进入的 WS）以 4001 'superseded' 关闭，
+   *  客户端凭 close code 显示「链接已在其他设备打开/已失效」；本机 Bearer 连接（consumer=undefined）
+   *  不受牵连。close 走既有 'close' 事件→detach 清表，无额外簿记 */
+  closeTunnelClients(): void {
+    for (const [ws, st] of this.wsClients) {
+      if (st.consumer === undefined) continue;
+      try { ws.close(4001, 'superseded'); } catch { /* 已死连接：detach 兜底 */ }
     }
   }
 
@@ -108,7 +123,11 @@ export class WsHub {
       // 隧道不生效）。本机升级两路 Bearer 一字不动；token undefined 本机免鉴权档放行保持；
       // teardown 已启动即不再收新连接（isClosing 先判，与鉴权失败同拒升级）
       const isTunnel = isTunnelRequest(req.headers);
-      const tunnelCookieOk = isTunnel && this.deps.exposeVerify(cookieTokenOf(req.headers));
+      // 单消费槽（反馈轮 2026-11-29）：token cookie 之外还须 sx_expose_con 与服务端槽位相等——
+      // token 证明「持有效链接」，consumer 证明「是当前消费端」（新消费端 exchange 接管槽位后，
+      // 旧消费端即使 token 仍有效也被此闸拒在升级面）
+      const tunnelCookieOk = isTunnel && this.deps.exposeVerify(cookieTokenOf(req.headers))
+        && this.deps.exposeConsumerOk(consumerCookieOf(req.headers));
       if (this.deps.isClosing()
         || (isTunnel && !tunnelCookieOk)
         || (!isTunnel && token !== undefined && !viaHeader && !viaSubprotocol)) {
@@ -123,7 +142,7 @@ export class WsHub {
         wss.handleUpgrade(req, socket, head, (ws) => this.onPtyConnection(ws, safeDecode(m[1]), safeDecode(m[2])));
         return;
       }
-      wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, urlOf(req).searchParams.get('batch') === '1'));
+      wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, urlOf(req).searchParams.get('batch') === '1', isTunnel ? consumerCookieOf(req.headers) : undefined));
     });
     this.pingTimer = setInterval(() => this.heartbeat(), PING_INTERVAL_MS);
     this.wss = wss;
@@ -137,8 +156,8 @@ export class WsHub {
    *  G14.2xx b shadow 帧不走红窗：板面/委派/子智能体帧（512 环窗对长会话子智能体流必溢出,且 GUI 刷新
    *  时本连接建立常先于会话 attach——回放面够不着）改由 HTTP /session/:id/shadow-events 水合恢复
    *  （会话打开/重连时 GUI 拉取 journal 全量）,本面只放实时与主链补发窗。 */
-  private onConnection(ws: WebSocket, batch = false): void {
-    this.wsClients.set(ws, { batch, buf: [], timer: null });
+  private onConnection(ws: WebSocket, batch = false, consumer?: string): void {
+    this.wsClients.set(ws, { batch, buf: [], timer: null, consumer });
     this.wsLastPong.set(ws, Date.now());
     ws.on('pong', () => this.wsLastPong.set(ws, Date.now()));
     // error 必须挂 listener（EventEmitter 契约）：socket 错误细节不倒面，close 统一走清理

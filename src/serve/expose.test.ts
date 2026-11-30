@@ -85,6 +85,8 @@ function fakeSpawn(script?: (p: FakeProc, i: number) => void) {
 }
 
 const URL_LINE = '2026-01-01T00:00:00Z +----------------------------------------+\n |  Your quick Tunnel has been created! Visit it at:  |\n |  https://demo-test.trycloudflare.com               |\n +----------------------------------------------------+\n';
+/** 重生测试的第二条 URL 横幅（同形换域——「新 URL 上线」断言可辨） */
+const URL_LINE_2 = URL_LINE.replace('demo-test', 'regen-test');
 
 async function waitFor(cond: () => boolean, ms = 2000): Promise<void> {
   const deadline = Date.now() + ms;
@@ -95,9 +97,10 @@ async function waitFor(cond: () => boolean, ms = 2000): Promise<void> {
 }
 
 describe('ExposeManager', () => {
-  it('enable→解析 URL→running→持久化', async () => {
+  it('enable→解析 URL→running→持久化；running 再入=重生（kill 旧隧道+token 轮换+重 spawn，2026-11-29 反馈轮③）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
-    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
+    // 第 1/2 根进程分别发 A/B 两条 URL 行——重生「新 URL 上线」断言可辨
+    const sp = fakeSpawn((p, i) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(i === 0 ? URL_LINE : URL_LINE_2))); });
     const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
     const statuses: string[] = [];
     m.onChange((x) => statuses.push(x.status));
@@ -109,14 +112,24 @@ describe('ExposeManager', () => {
     // spawn 面：tunnel --url 指向本地 daemon 端口 + --no-autoupdate
     assert.equal(sp.calls.length, 1);
     assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
-    // 幂等：running 时 enable 直接返回当前快照，不重复 spawn
+    // 重生（反馈轮③）：running 再入不再幂等早退——kill 旧隧道进程（引用身份识别，不计崩溃不触发
+    // 重启）+轮换 token（refreshToken 语义内联：新 token 持久化，旧 cookie 立即失效）+重新 spawn
+    // → 新 URL 上线、旧 URL（旧进程死）失效；单进程在管=任意时刻至多一个活链接（结构性保证）
+    const t1 = loadExposeState(dir)?.token;
     const again = await m.enable();
     assert.equal(again.status, 'running');
-    assert.equal(sp.calls.length, 1);
-    // onChange 在每次状态迁移时触发：starting→running→off
+    assert.equal(sp.procs.length, 2, '重生=第二根进程 spawn');
+    assert.equal(sp.kills.length, 1, '旧隧道进程被 kill');
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
+    const t2 = loadExposeState(dir)?.token;
+    assert.notEqual(t1, t2, 'token 轮换并持久化');
+    assert.equal(verifyExposeToken(t1!, t2!), false, '旧 cookie（旧 token）校验即失效');
+    assert.equal(again.url, 'https://regen-test.trycloudflare.com', '新 URL 上线（旧 URL 随旧进程死亡失效）');
+    assert.equal(loadExposeState(dir)?.url, 'https://regen-test.trycloudflare.com', '新 url 落盘');
+    // onChange 在每次状态迁移时触发：starting→running→(重生)starting→running→off
     m.disable();
     assert.equal(m.snapshot().status, 'off');
-    assert.deepEqual(statuses, ['starting', 'running', 'off']);
+    assert.deepEqual(statuses, ['starting', 'running', 'starting', 'running', 'off']);
   });
 
   it('URL 横幅走 stderr 也能置 running + 持久化 url（真机 cloudflared 日志默认 stderr，Task 8 E2E Critical 回归钉）', async () => {

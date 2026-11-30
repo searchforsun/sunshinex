@@ -180,10 +180,10 @@ test('④ POST /expose/token/refresh：换 token 后旧 cookie 隧道面 401；�
     const en = await fetch(`${http}/expose/enable`, { method: 'POST' });
     assert.equal(en.status, 200);
     const tk1 = ((await (await fetch(`${http}/expose/status`)).json()) as { token: string }).token;
-    // 基线：tk1 经 /auth/exchange 换 cookie → 隧道面放行
+    // 基线：tk1 经 /auth/exchange 换双 cookie（单消费槽：token+消费端身份）→ 隧道面放行
     const ex1 = await fetch(`${http}/auth/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tk: tk1 }) });
     assert.equal(ex1.status, 200);
-    const cookie1 = (ex1.headers.get('set-cookie') ?? '').split(';')[0]!;
+    const cookie1 = ex1.headers.getSetCookie().map((c) => c.split(';')[0]!).join('; ');
     assert.equal((await fetch(`${http}/expose/status`, { headers: { 'cf-ray': 'x', cookie: cookie1 } })).status, 200, '旧 cookie 基线放行');
 
     const rf = await fetch(`${http}/expose/token/refresh`, { method: 'POST' });
@@ -198,29 +198,32 @@ test('④ POST /expose/token/refresh：换 token 后旧 cookie 隧道面 401；�
     assert.notEqual(tk2, tk1, 'status.token 已是新值');
     const ex2 = await fetch(`${http}/auth/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tk: tk2 }) });
     assert.equal(ex2.status, 200);
-    const cookie2 = (ex2.headers.get('set-cookie') ?? '').split(';')[0]!;
+    const cookie2 = ex2.headers.getSetCookie().map((c) => c.split(';')[0]!).join('; ');
     assert.equal((await fetch(`${http}/expose/status`, { headers: { 'cf-ray': 'x', cookie: cookie2 } })).status, 200, '新 token 换得 cookie 放行');
     assert.equal(sp.procs.length, 1, 'refresh 不重启 cloudflared');
   }, { exposeSpawn: sp.fn });
 });
 
-test('⑤ WS 隧道升级 cookie 两分支：cf-ray+有效 cookie→连上；cf-ray+无/错 cookie→401（daemon 无 token 亦拒——免鉴权档对隧道不生效判别钉）；本机免鉴权升级不受影响', async () => {
+test('⑤ WS 隧道升级双 cookie 两分支：cf-ray+exchange 双 cookie→连上；无/错 cookie/裸 token（无消费端身份）→401（daemon 无 token 亦拒——免鉴权档对隧道不生效判别钉）；本机免鉴权升级不受影响', async () => {
   // 判别钉字面：daemon 无 token（从未启用）+ cf-ray + 无 cookie → WS 401
   await withDaemon(async ({ ws }) => {
     await assertUpgradeRejected(ws, { 'cf-ray': 'x' }, '无 token 档 + cf-ray + 无 cookie → 401');
   });
-  // enable 后 daemon 有 token：有效 cookie 连上；无 cookie/错 cookie 拒
+  // enable 后 daemon 有 token：exchange 正规流双 cookie 连上；无 cookie/错 cookie/裸 token 拒
   const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
   await withDaemon(async ({ http, ws }) => {
     assert.equal((await fetch(`${http}/expose/enable`, { method: 'POST' })).status, 200);
     const tk = ((await (await fetch(`${http}/expose/status`)).json()) as { token: string }).token;
+    const r = await fetch(`${http}/auth/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tk }) });
+    const both = (r.headers.getSetCookie()).map((c) => c.split(';')[0]!).join('; ');
     await new Promise<void>((resolve, reject) => {
-      const w = new WebSocket(ws, { headers: { 'cf-ray': 'x', cookie: `${EXPOSE_COOKIE}=${tk}` } });
+      const w = new WebSocket(ws, { headers: { 'cf-ray': 'x', cookie: both } });
       w.once('open', () => { w.close(); resolve(); });
       w.once('error', reject);
     });
     await assertUpgradeRejected(ws, { 'cf-ray': 'x' }, '有 token 档 + cf-ray + 无 cookie → 401');
     await assertUpgradeRejected(ws, { 'cf-ray': 'x', cookie: `${EXPOSE_COOKIE}=wrong` }, 'cf-ray + 错 cookie → 401');
+    await assertUpgradeRejected(ws, { 'cf-ray': 'x', cookie: `${EXPOSE_COOKIE}=${tk}` }, 'cf-ray + 裸 token（无消费端身份）→ 401（单消费槽闸）');
   }, { exposeSpawn: sp.fn });
   // 本机零变化钉：免鉴权档无任何凭证直连升级照常 open（原语义一字不动）
   await withDaemon(async ({ ws }) => {
@@ -230,6 +233,36 @@ test('⑤ WS 隧道升级 cookie 两分支：cf-ray+有效 cookie→连上；cf-
       w.once('error', reject);
     });
   });
+});
+
+test('⑤b 单消费槽踢线（反馈轮 2026-11-29）：消费端 A 的隧道 WS 在 B exchange 接管后被服务端 4001 关闭；A 重连升级被拒', async () => {
+  const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
+  await withDaemon(async ({ http, ws }) => {
+    assert.equal((await fetch(`${http}/expose/enable`, { method: 'POST' })).status, 200);
+    const tk = ((await (await fetch(`${http}/expose/status`)).json()) as { token: string }).token;
+    const ex = async (): Promise<string> => {
+      const r = await fetch(`${http}/auth/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tk }) });
+      return r.headers.getSetCookie().map((c) => c.split(';')[0]!).join('; ');
+    };
+    const bothA = await ex();
+    // A 的隧道 WS 在座
+    const a = await openCollecting(ws, { 'cf-ray': 'x', cookie: bothA });
+    // B exchange 接管 → A 被踢（4001 superseded）
+    const bothB = await ex();
+    assert.notEqual(bothA, bothB, 'B 为新消费端身份');
+    const closeCode = await new Promise<number>((resolve) => {
+      a.ws.once('close', (code) => resolve(code));
+    });
+    assert.equal(closeCode, 4001, '旧消费端 WS 被服务端 4001 关闭（客户端据此显示「链接已在其他设备打开」）');
+    // A 持旧身份重连 → 升级拒（槽位已属 B）
+    await assertUpgradeRejected(ws, { 'cf-ray': 'x', cookie: bothA }, '旧消费端 A 重连 → 401');
+    // B 的连接不受牵连（本例 B 未连 WS——用新连接验证 B 身份放行）
+    await new Promise<void>((resolve, reject) => {
+      const w = new WebSocket(ws, { headers: { 'cf-ray': 'x', cookie: bothB } });
+      w.once('open', () => { w.close(); resolve(); });
+      w.once('error', reject);
+    });
+  }, { exposeSpawn: sp.fn });
 });
 
 test('⑥ daemon 启动 restore：持久态 enabled:true 自动拉起隧道（spawn 注入被调、--url 指向实际监听端口、status→starting）；enabled:false 不拉起', async () => {
