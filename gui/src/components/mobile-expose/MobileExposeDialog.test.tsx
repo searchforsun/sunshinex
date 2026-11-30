@@ -78,14 +78,17 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
     expect(screen.getByText(bi('Starting tunnel…', '正在启动隧道…'))).toBeDefined();
   });
 
-  /** ⑤ running 态：URL（含 token）文本直显 + 二维码 img（toDataURL 收 `{url}/c?tk={token}`，
-   *  img src=mock data URL） */
-  it('shows the link text and the QR image in running state', async () => {
+  /** ⑤ running 态（反馈轮参考稿 C 端形态）：原始链接不上屏；状态卡（隧道运行中+停止）+辅助行
+   *  （复制/重新生成）+二维码 img（toDataURL 收 `{url}/c?tk={token}`，img src=mock data URL） */
+  it('shows the status card, alt row and QR (link not exposed) in running state', async () => {
     render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' })} />);
     expect(toDataURL).toHaveBeenCalledWith('https://hub.example/c?tk=tk-1');
-    expect(screen.getByText('https://hub.example/c?tk=tk-1')).toBeDefined();
+    expect(screen.queryByText('https://hub.example/c?tk=tk-1')).toBeNull(); // 原始链接不上屏
+    expect(screen.getByText(bi('Tunnel running', '隧道运行中'))).toBeDefined(); // 状态卡在上
+    expect(screen.getByRole('button', { name: bi('Stop', '停止') })).toBeDefined();
+    expect(screen.getByText(bi("Can't scan? Open the link on your phone.", '无法扫码？可在手机上打开链接。'))).toBeDefined(); // 辅助行
     const img = (await screen.findByRole('img', { name: bi('Remote access QR code', '远程访问二维码') })) as HTMLImageElement;
-    expect(img.getAttribute('src')).toBe('data:image/png;base64,mockqr');
+    expect(img.getAttribute('src')).toBe('data:image/png;base64,mockqr'); // 二维码居中在下
   });
 
   /** ⑥ running 态复制钮：链接原文写入剪贴板 + 「已复制」回显 */
@@ -103,7 +106,7 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
     render(<MobileExposeDialog {...p} />);
     await screen.findByRole('img', { name: bi('Remote access QR code', '远程访问二维码') }); // 等 QR 链收束
     fireEvent.click(screen.getByRole('button', { name: bi('Regenerate link', '重新生成链接') }));
-    fireEvent.click(screen.getByRole('button', { name: bi('Close tunnel', '关闭隧道') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Stop', '停止') }));
     fireEvent.click(screen.getByRole('button', { name: bi('Close', '关闭') })); // 壳右上 ×
     expect(p.onEnable).toHaveBeenCalledTimes(1); // 重新生成=onEnable（非独立 refresh 面）
     expect(p.onDisable).toHaveBeenCalledTimes(1);
@@ -147,14 +150,14 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
     expect(screen.getByRole('button', { name: bi('Create Telegram bot channel', '创建Telegram机器人通道') })).toBeDefined();
     expect(await screen.findByText(bi('No channels yet.', '暂无通道。'))).toBeDefined();
     // 扫码面功能不被牵连：链接+二维码仍在座
-    expect(screen.getByText('https://hub.example/c?tk=tk-1')).toBeDefined();
+    expect(screen.queryByText('https://hub.example/c?tk=tk-1')).toBeNull(); // 链接不上屏(C 端形态)
   });
 
   it('falls back to the single scan column when channelsConn is absent', () => {
     render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' }, { token: 'tk-1' })} />);
     expect(screen.queryByText(bi('Phone scan', '手机扫码'))).toBeNull();
     expect(screen.queryByText(bi('Chat channels', '聊天通道'))).toBeNull();
-    expect(screen.getByText('https://hub.example/c?tk=tk-1')).toBeDefined();
+    expect(screen.queryByText('https://hub.example/c?tk=tk-1')).toBeNull(); // 链接不上屏(C 端形态)
   });
 
   /** ⑪ 快建入口（反馈轮 2026-11-30）：飞书钮 → 通道新增弹窗 quick 档（扫码件在座）；Telegram 钮 →

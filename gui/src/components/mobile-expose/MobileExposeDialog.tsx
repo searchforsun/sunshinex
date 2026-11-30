@@ -34,8 +34,8 @@ export interface ExposeViewState {
   readonly error?: string;
 }
 
-/** 二维码边长（px，宽高属性钉死——零新 CSS 下自然尺寸可控） */
-const QR_SIZE = 180;
+/** 二维码边长（px，宽高属性钉死；白底面板内居中——参考稿 C 端形态） */
+const QR_SIZE = 240;
 
 export function MobileExposeDialog(props: {
   readonly open: boolean;
@@ -138,17 +138,35 @@ export function MobileExposeDialog(props: {
                   {t('Waiting for the tunnel address…', '等待隧道地址…')}
                 </p>
               )}
-              {state.status === 'running' && link !== undefined && (
-                <>
-                  <p className="sx-agent-desc">
-                    {t('Scan with your phone, or open the link there:', '用手机扫码，或在手机上打开此链接：')}
-                  </p>
-                  <p>
-                    <code>{link}</code>{' '}
-                    <button type="button" onClick={() => copy(link)}>
-                      {copied === 'ok' ? t('Copied', '已复制') : t('Copy link', '复制链接')}
+              {/* C 端运行态(反馈轮 2026-11-30 参考稿):状态卡在上(运行中+停止),辅助行(复制/重新生成,
+                  原始链接不再露出),二维码大图居中在下 */}
+              {state.status === 'running' && (
+                <div className="sx-expose-status-card">
+                  <div className="sx-expose-status-row">
+                    <span className="sx-expose-status-name">{t('Tunnel running', '隧道运行中')}</span>
+                    <span className="sx-api-dot present" aria-hidden="true" />
+                    <button type="button" className="sx-expose-stop" onClick={onDisable}>
+                      {t('Stop', '停止')}
                     </button>
+                  </div>
+                  <p className="sx-expose-status-desc">
+                    {t('Your phone can scan to control this workspace.', '手机扫码即可远程控制当前工作区。')}
                   </p>
+                </div>
+              )}
+              {state.status === 'running' && link !== undefined && (
+                <div className="sx-expose-alt-row">
+                  <span className="sx-expose-alt-text">{t("Can't scan? Open the link on your phone.", '无法扫码？可在手机上打开链接。')}</span>
+                  <button type="button" onClick={() => copy(link)}>
+                    {copied === 'ok' ? t('Copied', '已复制') : t('Copy link', '复制链接')}
+                  </button>
+                  <button type="button" onClick={onEnable}>
+                    {t('Regenerate link', '重新生成链接')}
+                  </button>
+                </div>
+              )}
+              {state.status === 'running' && (
+                <div className="sx-expose-qr-wrap">
                   {qr === '' ? (
                     <p className="sx-agent-desc" role="status">
                       {t('Generating QR code…', '二维码生成中…')}
@@ -156,26 +174,14 @@ export function MobileExposeDialog(props: {
                   ) : (
                     <img src={qr} alt={t('Remote access QR code', '远程访问二维码')} width={QR_SIZE} height={QR_SIZE} />
                   )}
-                </>
+                </div>
               )}
             </div>
-            {(state.status === 'off' || state.status === 'running') && (
+            {state.status === 'off' && (
               <div className="sx-card-actions sx-editor-modal-actions">
-                {state.status === 'off' && (
-                  <button type="button" className="primary" onClick={onEnable}>
-                    {t('Enable remote access', '开启远程访问')}
-                  </button>
-                )}
-                {state.status === 'running' && (
-                  <>
-                    <button type="button" onClick={onEnable}>
-                      {t('Regenerate link', '重新生成链接')}
-                    </button>
-                    <button type="button" onClick={onDisable}>
-                      {t('Close tunnel', '关闭隧道')}
-                    </button>
-                  </>
-                )}
+                <button type="button" className="primary" onClick={onEnable}>
+                  {t('Enable remote access', '开启远程访问')}
+                </button>
               </div>
             )}
           </div>
