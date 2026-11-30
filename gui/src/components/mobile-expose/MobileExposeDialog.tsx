@@ -266,7 +266,7 @@ export function MobileExposeDialog(props: {
                     if (ask === 'stop') onDisable();
                   }}
                 >
-                  {confirmAsk === 'regen' ? t('Regenerate', '重新生成') : t('Stop', '停止')}
+                  {confirmAsk === 'regen' ? t('Regenerate', '重新生成') : t('Confirm stop', '确认停止')}
                 </button>
               </div>
             </ModalShell>

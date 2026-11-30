@@ -109,7 +109,7 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
     fireEvent.click(screen.getByRole('button', { name: bi('Regenerate link', '重新生成链接') }));
     fireEvent.click(screen.getByRole('button', { name: bi('Regenerate', '重新生成') }));
     fireEvent.click(screen.getByRole('button', { name: bi('Stop remote access', '停止远程访问') })); // 状态卡停止钮(先弹确认)
-    fireEvent.click(screen.getByRole('button', { name: bi('Stop', '停止') })); // 确认框停止
+    fireEvent.click(screen.getByRole('button', { name: bi('Confirm stop', '确认停止') })); // 确认框停止
     fireEvent.click(screen.getByRole('button', { name: bi('Close', '关闭') })); // 壳右上 ×
     expect(p.onEnable).toHaveBeenCalledTimes(1); // 重新生成=onEnable（非独立 refresh 面）
     expect(p.onDisable).toHaveBeenCalledTimes(1);
