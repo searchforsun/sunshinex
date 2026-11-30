@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Feather, Send } from 'lucide-react';
 import { toDataURL } from 'qrcode';
 import { t } from '../../i18n';
 import { ErrorBanner, ModalShell } from '../../settings/components';
+import { ChannelsPane } from '../../settings/ChannelsPane';
+import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
 import { useCopyFeedback } from '../../use-copy-feedback';
 
 /**
@@ -39,13 +42,20 @@ export function MobileExposeDialog(props: {
   readonly state: ExposeViewState;
   /** running 时由宿主从 status 快照外窥或 refresh 响应带出；缺席时 running 显等待行 */
   readonly token: string | undefined;
+  /** 聊天通道列连接面（反馈轮 2026-11-30「通道移到远程控制处」）：在座=双列（右列嵌 ChannelsPane
+   *  完整通道面）；缺席=旧单列扫码面（旧测试装配/降级） */
+  readonly channelsConn?: ChannelsPaneConn;
   readonly onClose: () => void;
   readonly onEnable: () => void;
   readonly onDisable: () => void;
 }): JSX.Element | null {
-  const { open, state, token, onClose, onEnable, onDisable } = props;
+  const { open, state, token, channelsConn, onClose, onEnable, onDisable } = props;
   const [qr, setQr] = useState('');
   const { status: copied, copy } = useCopyFeedback();
+  /** 快捷创建入口（反馈轮 2026-11-30）：飞书=扫码 quick；Telegram=预选 manual——seq 单调递增
+   *  不归零（消费后保持末值：重击同钮/换钮 seq 都严格递增，pane 按 seq 去重必放行新指令）。
+   *  置 null 仅用于测试装配缺省 */
+  const [autoCreate, setAutoCreate] = useState<{ kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null>(null);
   /** 扫码链接：仅 open 且 running 且 url/token 齐备时成形——关着不空转 toDataURL */
   const link =
     open && state.status === 'running' && state.url !== undefined && token !== undefined
@@ -74,79 +84,114 @@ export function MobileExposeDialog(props: {
   return (
     <ModalShell title={t('Remote access', '远程访问')} onClose={onClose} backdropClose={false} modifier="sx-mobile-expose">
       <div className="sx-editor-modal-body">
-        <div className="sx-editor-modal-fields">
-          {state.status === 'off' && (
-            <p className="sx-agent-desc">
-              {t(
-                'Expose this workspace over a one-off public tunnel, then chat from your phone browser.',
-                '通过一次性公共隧道把本工作区暴露到外网，即可在手机浏览器远程对话。',
+        {/* 双列（反馈轮 2026-11-30「左手机扫码/右聊天通道」）：channelsConn 缺席（旧测试装配/连接面
+            不支持）时退化为单列扫码面，布局类不挂 */}
+        <div className={`sx-expose-cols${channelsConn !== undefined ? ' two' : ''}`}>
+          <div className="sx-expose-scan">
+            <div className="sx-editor-modal-fields">
+              {channelsConn !== undefined && (
+                <h4 className="sx-expose-col-title">{t('Phone scan', '手机扫码')}</h4>
               )}
-            </p>
-          )}
-          {state.status === 'downloading' && (
-            <p className="sx-agent-desc" role="status">
-              {state.error ?? t('Downloading runtime…', '正在下载运行时…')}
-            </p>
-          )}
-          {state.status === 'starting' && (
-            <p className="sx-agent-desc" role="status">
-              <span className="run-spinner" aria-hidden="true" />
-              {t('Starting tunnel…', '正在启动隧道…')}
-            </p>
-          )}
-          {state.status === 'failed' && (
-            <ErrorBanner text={state.error ?? t('Tunnel failed to start.', '隧道启动失败。')} />
-          )}
-          {state.status === 'running' && link === undefined && (
-            <p className="sx-agent-desc" role="status">
-              {t('Waiting for the tunnel address…', '等待隧道地址…')}
-            </p>
-          )}
-          {state.status === 'running' && link !== undefined && (
-            <>
-              <p className="sx-agent-desc">
-                {t('Scan with your phone, or open the link there:', '用手机扫码，或在手机上打开此链接：')}
-              </p>
-              <p>
-                <code>{link}</code>{' '}
-                <button type="button" onClick={() => copy(link)}>
-                  {copied === 'ok' ? t('Copied', '已复制') : t('Copy link', '复制链接')}
-                </button>
-              </p>
-              {qr === '' ? (
-                <p className="sx-agent-desc" role="status">
-                  {t('Generating QR code…', '二维码生成中…')}
+              {state.status === 'off' && (
+                <p className="sx-agent-desc">
+                  {t(
+                    'Expose this workspace over a one-off public tunnel, then chat from your phone browser.',
+                    '通过一次性公共隧道把本工作区暴露到外网，即可在手机浏览器远程对话。',
+                  )}
                 </p>
-              ) : (
-                <img src={qr} alt={t('Remote access QR code', '远程访问二维码')} width={QR_SIZE} height={QR_SIZE} />
               )}
-            </>
-          )}
-        </div>
-        {(state.status === 'off' || state.status === 'failed' || state.status === 'running') && (
-          <div className="sx-card-actions sx-editor-modal-actions">
-            {state.status === 'off' && (
-              <button type="button" className="primary" onClick={onEnable}>
-                {t('Enable remote access', '开启远程访问')}
-              </button>
-            )}
-            {state.status === 'failed' && (
-              <button type="button" className="primary" onClick={onEnable}>
-                {t('Retry', '重试')}
-              </button>
-            )}
-            {state.status === 'running' && (
-              <>
-                <button type="button" onClick={onEnable}>
-                  {t('Regenerate link', '重新生成链接')}
-                </button>
-                <button type="button" onClick={onDisable}>
-                  {t('Close tunnel', '关闭隧道')}
-                </button>
-              </>
+              {state.status === 'downloading' && (
+                <p className="sx-agent-desc" role="status">
+                  {state.error ?? t('Downloading runtime…', '正在下载运行时…')}
+                </p>
+              )}
+              {state.status === 'starting' && (
+                <p className="sx-agent-desc" role="status">
+                  <span className="run-spinner" aria-hidden="true" />
+                  {t('Starting tunnel…', '正在启动隧道…')}
+                </p>
+              )}
+              {state.status === 'failed' && (
+                <ErrorBanner text={state.error ?? t('Tunnel failed to start.', '隧道启动失败。')} />
+              )}
+              {state.status === 'running' && link === undefined && (
+                <p className="sx-agent-desc" role="status">
+                  {t('Waiting for the tunnel address…', '等待隧道地址…')}
+                </p>
+              )}
+              {state.status === 'running' && link !== undefined && (
+                <>
+                  <p className="sx-agent-desc">
+                    {t('Scan with your phone, or open the link there:', '用手机扫码，或在手机上打开此链接：')}
+                  </p>
+                  <p>
+                    <code>{link}</code>{' '}
+                    <button type="button" onClick={() => copy(link)}>
+                      {copied === 'ok' ? t('Copied', '已复制') : t('Copy link', '复制链接')}
+                    </button>
+                  </p>
+                  {qr === '' ? (
+                    <p className="sx-agent-desc" role="status">
+                      {t('Generating QR code…', '二维码生成中…')}
+                    </p>
+                  ) : (
+                    <img src={qr} alt={t('Remote access QR code', '远程访问二维码')} width={QR_SIZE} height={QR_SIZE} />
+                  )}
+                </>
+              )}
+            </div>
+            {(state.status === 'off' || state.status === 'failed' || state.status === 'running') && (
+              <div className="sx-card-actions sx-editor-modal-actions">
+                {state.status === 'off' && (
+                  <button type="button" className="primary" onClick={onEnable}>
+                    {t('Enable remote access', '开启远程访问')}
+                  </button>
+                )}
+                {state.status === 'failed' && (
+                  <button type="button" className="primary" onClick={onEnable}>
+                    {t('Retry', '重试')}
+                  </button>
+                )}
+                {state.status === 'running' && (
+                  <>
+                    <button type="button" onClick={onEnable}>
+                      {t('Regenerate link', '重新生成链接')}
+                    </button>
+                    <button type="button" onClick={onDisable}>
+                      {t('Close tunnel', '关闭隧道')}
+                    </button>
+                  </>
+                )}
+              </div>
             )}
           </div>
-        )}
+          {/* 右列=聊天通道（反馈轮 2026-11-30「通道移到远程控制处」）：ChannelsPane 原件整嵌入
+              （列表/增改/健康轮询/toast 全在件内，零逻辑复制）；快建入口两钮经 autoOpen 触发
+              （飞书=扫码快速创建；Telegram=预选好的自主创建表单） */}
+          {channelsConn !== undefined && (
+            <div className="sx-expose-channels">
+              <div className="sx-expose-channels-head">
+                <h4>{t('Chat channels', '聊天通道')}</h4>
+                <p className="sx-provider-hint">
+                  {t('Feishu / Telegram bots that chat with this workspace.', '接入飞书 / Telegram 机器人，与本工作区对话。')}
+                </p>
+                <div className="sx-expose-quick-row">
+                  <button type="button" onClick={() => setAutoCreate((v) => ({ kind: 'feishu-quick', seq: (v?.seq ?? 0) + 1 }))}>
+                    <Feather size={15} strokeWidth={1.75} aria-hidden="true" />
+                    {t('Feishu quick create', '飞书快速创建')}
+                  </button>
+                  <button type="button" onClick={() => setAutoCreate((v) => ({ kind: 'telegram-manual', seq: (v?.seq ?? 0) + 1 }))}>
+                    <Send size={15} strokeWidth={1.75} aria-hidden="true" />
+                    {t('Telegram bot', 'Telegram 机器人')}
+                  </button>
+                </div>
+              </div>
+              <div className="sx-expose-channels-body">
+                <ChannelsPane conn={channelsConn} autoOpen={autoCreate} />
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </ModalShell>
   );

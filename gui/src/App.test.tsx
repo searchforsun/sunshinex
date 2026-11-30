@@ -191,6 +191,26 @@ const h = vi.hoisted(() => {
     workspaces(): Promise<WorkspaceRow[]> {
       return Promise.resolve(this.workspaceRows);
     }
+    /** 通道面桩(反馈轮 2026-11-30 通道入远程控制弹窗:ChannelsPane 挂载即拉两源+models;缺法=
+     *  弹窗挂载即 rejection 连坐全文件——最小空桩共补,通道功能面归 ChannelsPane.test) */
+    channelsView(): Promise<{ channels: never[] }> {
+      return Promise.resolve({ channels: [] });
+    }
+    settingsChannels(): Promise<{ channels: never[]; warnings: never[] }> {
+      return Promise.resolve({ channels: [], warnings: [] });
+    }
+    putChannels(): Promise<{ ok: true; warnings: never[] }> {
+      return Promise.resolve({ ok: true, warnings: [] });
+    }
+    testChannel(): Promise<{ ok: boolean }> {
+      return Promise.resolve({ ok: true });
+    }
+    deleteChannel(): Promise<{ ok: true }> {
+      return Promise.resolve({ ok: true });
+    }
+    models(): Promise<{ choices: never[] }> {
+      return Promise.resolve({ choices: [] });
+    }
     sessionsOf(_root: string): Promise<SessionRow[]> {
       return Promise.resolve(this.sessionRows);
     }

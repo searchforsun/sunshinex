@@ -426,4 +426,32 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     expect(row.enabled).toBe(true);
     await waitFor(() => expect(testChannel).toHaveBeenCalledWith(row.id));
   });
+
+  /** ⒇ 快捷创建入口（反馈轮 2026-11-30「支持飞书和 telegram 快速创建入口」）：autoOpen 触发一次——
+   *  feishu-quick=新增弹窗 quick 档钉飞书；telegram-manual=manual 档预选 Telegram；消费后归零
+   *  不再重复触发（onAutoOpenConsumed 上抛宿主清 prop） */
+  it('autoOpen opens the add modal once with the pinned platform/mode, then consumes', async () => {
+    const { conn } = makeConn([], { quick: {} }); // quick 桩在座：扫码件显码面（否则 unsupported）
+    const consumed = vi.fn();
+    const { rerender } = render(<ChannelsPane conn={conn} autoOpen={{ kind: 'feishu-quick', seq: 1 }} onAutoOpenConsumed={() => consumed()} />);
+    // 飞书快建：弹窗开+quick 档（扫码件在座=quick 标志；平台钮显飞书）
+    expect(await screen.findByRole('dialog', { name: bi('New channel', '新增通道') })).toBeDefined();
+    expect(screen.getByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeDefined();
+    expect(consumed).toHaveBeenCalledTimes(1);
+    // 宿主清 prop → autoOpen 归 null：弹窗保持（不因 prop 归零关闭），也不再重复消费
+    rerender(<ChannelsPane conn={conn} autoOpen={null} onAutoOpenConsumed={() => consumed()} />);
+    expect(screen.getByRole('dialog', { name: bi('New channel', '新增通道') })).toBeDefined();
+    expect(consumed).toHaveBeenCalledTimes(1);
+  });
+
+  it('autoOpen=telegram-manual opens the manual form with Telegram preselected', async () => {
+    const { conn } = makeConn([]);
+    render(<ChannelsPane conn={conn} autoOpen={{ kind: 'telegram-manual', seq: 1 }} />);
+    expect(await screen.findByRole('dialog', { name: bi('New channel', '新增通道') })).toBeDefined();
+    // manual 档=无扫码件；平台钮预选 Telegram
+    expect(screen.queryByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: bi('Platform', '平台') }));
+    // 平台触发钮文本即当前选中档——Telegram 在座即预选成功（option 列表里高亮/勾选同证）
+    expect(await screen.findByRole('option', { name: /Telegram/ })).toBeDefined();
+  });
 });

@@ -1162,6 +1162,7 @@ function AppShell(): JSX.Element {
         open={exposeOpen}
         state={exposeState}
         token={exposeToken}
+        channelsConn={connInstance ?? undefined}
         onClose={closeExposeStable}
         onEnable={onExposeEnable}
         onDisable={onExposeDisable}

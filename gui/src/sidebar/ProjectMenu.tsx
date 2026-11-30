@@ -943,7 +943,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             loadArchived();
             setArchiveOpen(true);
           }}
-          onOpenSettings={() => onOpenSettingsItem?.('channels')} // 行尾配置图标跳通道设置页(2026-11-22 裁定)
+          onOpenSettings={() => onOpenExpose?.()} // 行尾配置图标(反馈轮 2026-11-30 通道移到远程控制处):改开远程访问弹窗(通道列在座)——原跳设置通道页已撤
         />
         )}
         <PinnedSection

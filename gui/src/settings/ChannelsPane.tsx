@@ -69,9 +69,16 @@ const NAME_MAX = 80;
 
 interface ChannelsPaneProps {
   readonly conn: ChannelsPaneConn;
+  /** 远程控制弹窗快捷创建入口（反馈轮 2026-11-30「支持飞书和 telegram 快速创建入口」）：非空时
+   *  开一次新增弹窗并钉创建方式/平台，随即 onAutoOpenConsumed 归零——seq 递增=宿主每击一次新
+   *  指令（同值重击也生效），pane 按 seq 去重不重复消费。feishu-quick=扫码快速创建（平台钉飞书）；
+   *  telegram-manual=自主创建预选 Telegram（Telegram 应用创建在 BotFlow 无设备流协议，快建入口=
+   *  预选好的手动表单） */
+  readonly autoOpen?: { kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null;
+  readonly onAutoOpenConsumed?: () => void;
 }
 
-export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
+export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed }: ChannelsPaneProps): JSX.Element {
   const [drafts, setDrafts] = useState<ChannelDraft[] | null>(null);
   const [health, setHealth] = useState<ChannelHealthRowMsg[]>([]);
   const [loadError, setLoadError] = useState('');
@@ -257,6 +264,22 @@ export function ChannelsPane({ conn }: ChannelsPaneProps): JSX.Element {
   /** 新增弹窗创建方式(2026-11-29 用户裁定「默认快速创建」):quick=扫码(平台钉飞书,凭证协议回传);
    *  manual=自主(平台自选,凭证手输)。编辑弹窗不受此态影响(恒 full) */
   const [createMode, setCreateMode] = useState<'quick' | 'manual'>('quick');
+  /** 快捷创建入口消费游标（反馈轮 2026-11-30）：seq 单调去重——宿主每击一次递增 seq，pane 只消费
+   *  见过的新 seq（同一渲染周期内 prop 复归 null 的重复渲染不重复触发） */
+  const autoOpenSeqRef = useRef(0);
+  useEffect(() => {
+    if (autoOpen === null || autoOpen.seq === autoOpenSeqRef.current) return;
+    autoOpenSeqRef.current = autoOpen.seq;
+    openModal(null); // 新增弹窗缺省=quick+空表单（重开即清上一态）
+    if (autoOpen.kind === 'telegram-manual') {
+      setCreateMode('manual');
+      setForm((f) => ({ ...f, platform: 'telegram' }));
+    } else {
+      setForm((f) => ({ ...f, platform: 'feishu' })); // feishu-quick：钉飞书（openModal 缺省已对齐，显式防漂）
+    }
+    onAutoOpenConsumed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- openModal 非 memo（本件装配面惯例）；触发面=autoOpen.seq 变更
+  }, [autoOpen, onAutoOpenConsumed]);
   /** 打开弹窗:add=写面缺省草稿(平台待选);edit=卡片草稿逐字段回填(settingsChannels 真值已
    *  经 mergeDrafts 回填进草稿;secret 回显已存值——2026-11-22 内联可回显裁定) */
   const openModal = (d: ChannelDraft | null): void => {

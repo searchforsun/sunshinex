@@ -5312,6 +5312,31 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-dd-opt-label { margin-right: auto; }
 .sx-dd-trigger .sx-dd-value { margin-right: auto; }
 
+/* ===== 远程暴露反馈轮(2026-11-30)通道入弹窗:双列布局 ===== */
+/* 双列:左=手机扫码(钉宽),右=聊天通道(flex);<920px 竖排堆叠(窄屏退化为上下) */
+.sx-mobile-expose { width: clamp(720px, 82vw, 1240px); }
+.sx-expose-cols.two { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); align-items: stretch; }
+.sx-expose-scan { padding: 4px 18px 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sx-expose-cols.two > .sx-expose-scan { border-right: 1px solid var(--border); }
+.sx-expose-scan .sx-editor-modal-fields { display: flex; flex-direction: column; gap: 10px; }
+.sx-expose-scan .sx-editor-modal-actions { margin-top: auto; } /* 动作簇钉底(开关钮不随内容高漂移) */
+.sx-expose-col-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }
+.sx-expose-channels { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; max-height: min(66vh, 760px); overflow-y: auto; }
+.sx-expose-channels-head h4 { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }
+.sx-expose-channels-head .sx-provider-hint { margin: 2px 0 0; }
+.sx-expose-quick-row { display: flex; gap: 8px; margin-top: 6px; }
+.sx-expose-quick-row button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg);
+  min-height: 32px; font-size: calc(14px * var(--fz)); }
+.sx-expose-quick-row button:hover { border-color: var(--border-strong); }
+/* 嵌入式通道面:设置页外衬(sx-settings-form)在弹窗内收敛,标题层级让位右列头 */
+.sx-expose-channels-body .sx-settings-form { padding: 0; }
+.sx-expose-channels-body .sx-settings-form h2 { font-size: calc(14px * var(--fz)); margin: 8px 0 0; }
+@media (max-width: 920px) {
+  .sx-expose-cols.two { grid-template-columns: 1fr; }
+  .sx-expose-cols.two > .sx-expose-scan { border-right: none; border-bottom: 1px solid var(--border); }
+  .sx-mobile-expose { width: min(100%, 720px); }
+}
 /* ===== 远程暴露反馈轮(2026-11-29)进入过程与异常态面 ===== */
 /* 手机档状态横幅:顶条固定(kicked=err 语义变体;status=提示性)——z 高于主面低于模态(90 窗控) */
 .sx-expose-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 70; padding: 7px 12px;

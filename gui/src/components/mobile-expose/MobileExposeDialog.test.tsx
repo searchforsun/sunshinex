@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { toDataURL } from 'qrcode';
 import { MobileExposeDialog } from './MobileExposeDialog';
 import type { ExposeViewState } from './MobileExposeDialog';
+import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
 
 /**
  * MobileExposeDialog 桩测（远程暴露 Task 5：gui 侧纯呈现件）：状态机/fetch 全留宿主（Task 6
@@ -28,11 +29,12 @@ vi.mock('qrcode', () => ({ toDataURL: vi.fn(async () => 'data:image/png;base64,m
 const writeText = vi.fn(async (_text: string): Promise<void> => {});
 
 /** props 构造器（合法缺省，逐例覆写差面）：回调全 vi.fn 记录上抛 */
-function makeProps(state: ExposeViewState, over: { open?: boolean; token?: string } = {}) {
+function makeProps(state: ExposeViewState, over: { open?: boolean; token?: string; channelsConn?: ChannelsPaneConn } = {}) {
   return {
     open: over.open ?? true,
     state,
     token: over.token ?? 'tk-1',
+    channelsConn: over.channelsConn,
     onClose: vi.fn(),
     onEnable: vi.fn(),
     onDisable: vi.fn(),
@@ -125,5 +127,58 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
     render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://new.example' })} />);
     expect(await screen.findByRole('img', { name: bi('Remote access QR code', '远程访问二维码') })).toBeDefined();
     expect(screen.queryByText(bi('Link changed — scan the new QR code.', '链接已变更，请重新扫码。'))).toBeNull();
+  });
+
+  /** ⑩ 双列（反馈轮 2026-11-30「左手机扫码/右聊天通道」）：channelsConn 在座 → 手机扫码列标题+
+   *  聊天通道列头+两快建钮+通道空态在座；缺席 → 单列退化（无列标题） */
+  it('renders two columns with the channels pane when channelsConn is present', async () => {
+    const channelsConn = {
+      channelsView: async () => ({ channels: [] }),
+      settingsChannels: async () => ({ channels: [], warnings: [] }),
+      putChannels: async () => ({ ok: true as const, warnings: [] }),
+      testChannel: async () => ({ ok: true as const }),
+      deleteChannel: async () => ({ ok: true as const }),
+      models: async () => ({ choices: [] }),
+    } as unknown as ChannelsPaneConn;
+    render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' }, { token: 'tk-1', channelsConn })} />);
+    expect(screen.getByText(bi('Phone scan', '手机扫码'))).toBeDefined();
+    expect(screen.getByText(bi('Chat channels', '聊天通道'))).toBeDefined();
+    expect(screen.getByRole('button', { name: bi('Feishu quick create', '飞书快速创建') })).toBeDefined();
+    expect(screen.getByRole('button', { name: bi('Telegram bot', 'Telegram 机器人') })).toBeDefined();
+    expect(await screen.findByText(bi('No channels yet.', '暂无通道。'))).toBeDefined();
+    // 扫码面功能不被牵连：链接+二维码仍在座
+    expect(screen.getByText('https://hub.example/c?tk=tk-1')).toBeDefined();
+  });
+
+  it('falls back to the single scan column when channelsConn is absent', () => {
+    render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' }, { token: 'tk-1' })} />);
+    expect(screen.queryByText(bi('Phone scan', '手机扫码'))).toBeNull();
+    expect(screen.queryByText(bi('Chat channels', '聊天通道'))).toBeNull();
+    expect(screen.getByText('https://hub.example/c?tk=tk-1')).toBeDefined();
+  });
+
+  /** ⑪ 快建入口（反馈轮 2026-11-30）：飞书钮 → 通道新增弹窗 quick 档（扫码件在座）；Telegram 钮 →
+   *  manual 表单预选 Telegram */
+  it('opens the channel quick-create flow from the entry buttons', async () => {
+    const channelsConn = {
+      channelsView: async () => ({ channels: [] }),
+      settingsChannels: async () => ({ channels: [], warnings: [] }),
+      putChannels: async () => ({ ok: true as const, warnings: [] }),
+      testChannel: async () => ({ ok: true as const }),
+      deleteChannel: async () => ({ ok: true as const }),
+      models: async () => ({ choices: [] }),
+      quickCreateBegin: async () => ({ deviceCode: 'dc-1', userCode: 'AB12-CD34', verifyUrl: 'https://open.feishu.cn/x?c=AB12-CD34', expiresInSeconds: 3600, intervalSeconds: 0 }),
+      quickCreatePoll: async () => ({ state: 'pending' as const }),
+    } as unknown as ChannelsPaneConn;
+    render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' }, { token: 'tk-1', channelsConn })} />);
+    await screen.findByText(bi('No channels yet.', '暂无通道。')); // 通道面装载完成
+    fireEvent.click(screen.getByRole('button', { name: bi('Telegram bot', 'Telegram 机器人') }));
+    expect(await screen.findByRole('dialog', { name: bi('New channel', '新增通道') })).toBeDefined();
+    // manual 预选 Telegram：平台触发钮即显 Telegram（无飞书扫码件）
+    expect(screen.queryByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: bi('Platform', '平台') }));
+    expect(await screen.findByRole('option', { name: /Telegram/ })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: bi('Feishu quick create', '飞书快速创建') }));
+    expect(await screen.findByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeDefined(); // 快建=扫码件
   });
 });

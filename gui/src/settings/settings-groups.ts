@@ -14,8 +14,8 @@ export const SETTINGS_GROUPS: ReadonlyArray<SettingsGroupDef> = [
     items: [
       { id: 'general', title: { en: 'General', zh: '通用' } },
       { id: 'providers', title: { en: 'Models & providers', zh: '模型与提供方' } },
-      // 通道(channels Task 12,spec §8):daemon 外连执行面全局豁免单档——基础组恒显
-      { id: 'channels', title: { en: 'Channels', zh: '通道' } },
+      // 通道项撤除(反馈轮 2026-11-30「通道移到远程控制处」):通道管理面整体迁远程访问弹窗右列
+      // (MobileExposeDialog 嵌 ChannelsPane 原件)——设置壳不再设入口
       { id: 'storage', title: { en: 'Storage', zh: '存储' } },
       { id: 'shortcuts', title: { en: 'Shortcuts', zh: '快捷键' } },
     ],

@@ -101,22 +101,7 @@ function buildIndex(): SettingsSearchItem[] {
     label: { en: 'Clear cache', zh: '清理缓存' },
     desc: { en: 'Identified cache categories with sizes', zh: '已识别的缓存分类与占用' },
   });
-  // ②c 通道页行(channels Task 12,spec §8):pane 条目已由 SETTINGS_GROUPS 自动收录;此处补两枚
-  // 稳定行锚(pane 恒渲染:添加工具栏 data-setting-key="channels.add"、凭证说明行
-  // 逐通道字段锚 channels.<id>.<field> 的 id 运行期
-  // 自动生成,索引期不可枚举——搜索直达落面板级,不在索引里放悬空锚。
-  const channelsTitle = PANE_TITLES.get('channels') ?? { en: 'Channels', zh: '通道' };
-  out.push({
-    id: 'row:channels:add',
-    pane: 'channels',
-    paneTitle: channelsTitle,
-    row: 'channels.add',
-    label: { en: 'New channel', zh: '新增通道' },
-    desc: {
-      en: 'Telegram / Mock today; Feishu, DingTalk and WeCom coming soon',
-      zh: '现支持 Telegram/Mock;飞书、钉钉、企业微信即将支持',
-    },
-  });
+  // ②c 通道行撤除(反馈轮 2026-11-30):通道管理面迁远程访问弹窗右列,设置搜索不再索引该 pane
   // ③ 快捷键行(2026-11-25 注册表轮:动作行自 shortcuts 注册表,键位显**默认档**——索引
   // 模块级只读构造一次,改键后的生效档以设置页为准;静态说明行自 STATIC_SHORTCUT_GROUPS;
   // 行锚与 ShortcutsPane data-setting-key 同串,点击开快捷键页并滚到该行)
