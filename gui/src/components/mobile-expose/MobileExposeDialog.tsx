@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Feather, MessagesSquare, QrCode, Send, Smartphone } from 'lucide-react';
+import { CircleAlert, Feather, MessagesSquare, QrCode, RotateCw, Send, Smartphone } from 'lucide-react';
 import { toDataURL } from 'qrcode';
 import { t } from '../../i18n';
-import { ErrorBanner, ModalShell } from '../../settings/components';
+import { ModalShell } from '../../settings/components';
 import { ChannelsPane } from '../../settings/ChannelsPane';
 import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
 import { useCopyFeedback } from '../../use-copy-feedback';
@@ -105,19 +105,33 @@ export function MobileExposeDialog(props: {
                 {t('Open a one-off public tunnel, then scan to chat from your phone.', '开启一次性公网隧道，手机扫码即可远程对话。')}
               </p>
               <div className="sx-editor-modal-fields">
-              {state.status === 'downloading' && (
-                <p className="sx-agent-desc" role="status">
-                  {state.error ?? t('Downloading runtime…', '正在下载运行时…')}
-                </p>
-              )}
-              {state.status === 'starting' && (
-                <p className="sx-agent-desc" role="status">
-                  <span className="run-spinner" aria-hidden="true" />
-                  {t('Starting tunnel…', '正在启动隧道…')}
-                </p>
+              {/* C 端状态面(反馈轮 2026-11-30「中间居中显示报错/大 loading」):失败=大警示图标+主文案
+                  「加载失败，请重试。」+小字技术细节+圆形重试图标钮,全部居中一体(无底部按钮分区域);
+                  downloading/starting=大 loading 居中+状态一行 */}
+              {(state.status === 'downloading' || state.status === 'starting') && (
+                <div className="sx-expose-center" role="status">
+                  <span className="run-spinner sx-expose-big-spinner" aria-hidden="true" />
+                  <p className="sx-expose-center-title">
+                    {state.status === 'downloading'
+                      ? t('Preparing the tunnel…', '正在准备隧道…')
+                      : t('Starting tunnel…', '正在启动隧道…')}
+                  </p>
+                  {state.status === 'downloading' && state.error !== undefined && state.error !== '' && (
+                    <p className="sx-expose-center-detail">{state.error}</p>
+                  )}
+                </div>
               )}
               {state.status === 'failed' && (
-                <ErrorBanner text={state.error ?? t('Tunnel failed to start.', '隧道启动失败。')} />
+                <div className="sx-expose-center" role="alert">
+                  <CircleAlert size={40} strokeWidth={1.5} aria-hidden="true" />
+                  <p className="sx-expose-center-title">{t('Load failed. Please retry.', '加载失败，请重试。')}</p>
+                  {state.error !== undefined && state.error !== '' && (
+                    <p className="sx-expose-center-detail">{state.error}</p>
+                  )}
+                  <button type="button" className="sx-expose-retry-icon" aria-label={t('Retry', '重试')} onClick={onEnable}>
+                    <RotateCw size={17} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
               )}
               {state.status === 'running' && link === undefined && (
                 <p className="sx-agent-desc" role="status">
@@ -145,16 +159,11 @@ export function MobileExposeDialog(props: {
                 </>
               )}
             </div>
-            {(state.status === 'off' || state.status === 'failed' || state.status === 'running') && (
+            {(state.status === 'off' || state.status === 'running') && (
               <div className="sx-card-actions sx-editor-modal-actions">
                 {state.status === 'off' && (
                   <button type="button" className="primary" onClick={onEnable}>
                     {t('Enable remote access', '开启远程访问')}
-                  </button>
-                )}
-                {state.status === 'failed' && (
-                  <button type="button" className="primary" onClick={onEnable}>
-                    {t('Retry', '重试')}
                   </button>
                 )}
                 {state.status === 'running' && (
