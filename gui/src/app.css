@@ -5315,19 +5315,20 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* ===== 远程暴露反馈轮(2026-11-30)通道入弹窗:双列布局 ===== */
 /* 双列:左=手机扫码(钉宽),右=聊天通道(flex);<920px 竖排堆叠(窄屏退化为上下) */
 .sx-mobile-expose { height: min(700px, 86vh); } /* 尺寸对齐新建通道弹窗(反馈轮 2026-11-30「弹窗大小要和新建通道的弹窗一样」:宽度继承 sx-editor-modal 62vw 档,高度同 sx-channel-add 700 档) */
-.sx-mobile-expose .sx-editor-modal-body { padding: 12px 14px; } /* 双列卡片留框线呼吸位 */
+.sx-mobile-expose .sx-editor-modal-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px; } /* 双列撑满弹窗(反馈轮 2026-11-30「占用整个弹窗空间」) */
 .sx-expose-cols { display: flex; flex-direction: column; gap: 10px; } /* 单列退化态(无通道连接面) */
-.sx-expose-cols.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; min-height: 0; } /* 各半(反馈轮②) */
-/* 两侧框线卡片风(反馈轮 2026-11-30):左扫码/右通道各自成卡,统一 14px 内衬 */
-.sx-expose-scan, .sx-expose-channels { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); padding: 14px; min-width: 0; }
-.sx-expose-scan { display: flex; flex-direction: column; gap: 10px; }
+.sx-expose-cols.two { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; } /* 各半+纵向撑满 */
+/* 两侧线框风(反馈轮 2026-11-30 修正「是线框,不是背景色」):只留描边不填底色,卡片满高 */
+.sx-expose-scan, .sx-expose-channels { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; min-width: 0; }
+.sx-expose-scan { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .sx-expose-scan .sx-editor-modal-fields { display: flex; flex-direction: column; gap: 10px; }
 .sx-expose-scan .sx-editor-modal-actions { margin-top: auto; } /* 动作簇钉底(开关钮不随内容高漂移) */
-.sx-expose-col-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 6px; }
+.sx-expose-col-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 8px; }
+.sx-expose-channels-head h4 { display: flex; align-items: center; gap: 8px; }
 .sx-expose-col-title svg, .sx-expose-channels-head h4 svg { color: var(--fg-icon); flex: none; }
-.sx-mobile-expose .sx-editor-modal-head h3 { display: flex; align-items: center; gap: 6px; }
+.sx-mobile-expose .sx-editor-modal-head h3 { display: flex; align-items: center; gap: 8px; }
 .sx-mobile-expose .sx-editor-modal-head h3 svg { color: var(--fg-icon); flex: none; }
-.sx-expose-channels { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+.sx-expose-channels { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .sx-expose-channels-head h4 { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }
 .sx-expose-channels-head .sx-provider-hint { margin: 2px 0 0; }
 /* 快建入口:每个创建方式独占一行(反馈轮 2026-11-30),合理前缀=钮内衬 12px+图标 8px 间距 */
