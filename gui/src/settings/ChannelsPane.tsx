@@ -76,9 +76,12 @@ interface ChannelsPaneProps {
    *  预选好的手动表单） */
   readonly autoOpen?: { kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null;
   readonly onAutoOpenConsumed?: () => void;
+  /** embedded（反馈轮 2026-11-30）：远程控制弹窗右列嵌入形态——撤页头/简介/「+ 新增通道」工具栏
+   *  （快建入口两钮即创建面，冗余内容不再重复），列表/空态/弹窗/toast 原样 */
+  readonly variant?: 'pane' | 'embedded';
 }
 
-export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed }: ChannelsPaneProps): JSX.Element {
+export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, variant = 'pane' }: ChannelsPaneProps): JSX.Element {
   const [drafts, setDrafts] = useState<ChannelDraft[] | null>(null);
   const [health, setHealth] = useState<ChannelHealthRowMsg[]>([]);
   const [loadError, setLoadError] = useState('');
@@ -419,17 +422,21 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed }: Chan
   const editingDraft = modal?.mode === 'edit' ? drafts?.find((d) => d.id === modal.id) : undefined;
   return (
     <section className="sx-settings-form" aria-label="settings pane channels">
-      <h2>{t('Channels', '通道')}</h2>
-      {/* 添加通道工具栏(稳定搜索锚 channels.add) */}
+      {/* embedded 变体（反馈轮 2026-11-30）撤页头/简介/新增工具栏——宿主快建入口即创建面 */}
+      {variant === 'pane' && <h2>{t('Channels', '通道')}</h2>}
       {/* 一句简介(本页主要作用;2026-11-22 文案精简裁定——仅此一句,无内部术语) */}
-      <p className="sx-provider-hint">
-        {t('Connect third-party apps (e.g. Feishu, WeCom) to Sunshinex.', '把三方应用（如飞书，企业微信）接入 Sunshinex。')}
-      </p>
-      <div className="sx-res-toolbar" data-setting-key="channels.add">
-        <button type="button" className="sx-add-button" onClick={() => openModal(null)}>
-          {t('+ New channel', '+ 新增通道')}
-        </button>
-      </div>
+      {variant === 'pane' && (
+        <p className="sx-provider-hint">
+          {t('Connect third-party apps (e.g. Feishu, WeCom) to Sunshinex.', '把三方应用（如飞书，企业微信）接入 Sunshinex。')}
+        </p>
+      )}
+      {variant === 'pane' && (
+        <div className="sx-res-toolbar" data-setting-key="channels.add">
+          <button type="button" className="sx-add-button" onClick={() => openModal(null)}>
+            {t('+ New channel', '+ 新增通道')}
+          </button>
+        </div>
+      )}
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {cfgWarnings.map((w) => (
@@ -462,8 +469,8 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed }: Chan
         <EditorModal
           open
           title={modal.mode === 'add'
-            ? t('New channel', '新增通道')
-            : t(`Edit ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`, `编辑 ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`)}
+            ? t('Create bot channel', '创建机器人通道')
+            : t(`Edit bot channel · ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`, `编辑机器人通道 · ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`)}
           onClose={() => setModal(null)}
           onSubmit={() => submitChannel()}
           modifier={modal.mode === 'add' ? 'sx-channel-add' : undefined} // 新增=固定高防抖(2026-11-29 用户裁定「弹窗高度要固定,不要上下抖动」)

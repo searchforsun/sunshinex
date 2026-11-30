@@ -283,7 +283,8 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     const { conn } = makeConn([healthRow({ id: 'telegram-9' })], { cfg: [cfg] });
     render(<ChannelsPane conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Edit telegram-9', '编辑 telegram-9') }));
-    expect(await screen.findByText(bi('Edit 我的TG', '编辑 我的TG'))).toBeDefined();
+    // 反馈轮 2026-11-30：编辑弹窗标题=「编辑机器人通道 · 应用名」（内部 id 不上标题）
+    expect(await screen.findByText(bi('Edit bot channel · 我的TG', '编辑机器人通道 · 我的TG'))).toBeDefined();
   });
 
   /** ⑪ 聊天命令多选（2026-11-22 用户裁定「配置可以给聊天执行的命令,一个下拉多选」）:
@@ -435,19 +436,19 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     const consumed = vi.fn();
     const { rerender } = render(<ChannelsPane conn={conn} autoOpen={{ kind: 'feishu-quick', seq: 1 }} onAutoOpenConsumed={() => consumed()} />);
     // 飞书快建：弹窗开+quick 档（扫码件在座=quick 标志；平台钮显飞书）
-    expect(await screen.findByRole('dialog', { name: bi('New channel', '新增通道') })).toBeDefined();
+    expect(await screen.findByRole('dialog', { name: bi('Create bot channel', '创建机器人通道') })).toBeDefined();
     expect(screen.getByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeDefined();
     expect(consumed).toHaveBeenCalledTimes(1);
     // 宿主清 prop → autoOpen 归 null：弹窗保持（不因 prop 归零关闭），也不再重复消费
     rerender(<ChannelsPane conn={conn} autoOpen={null} onAutoOpenConsumed={() => consumed()} />);
-    expect(screen.getByRole('dialog', { name: bi('New channel', '新增通道') })).toBeDefined();
+    expect(screen.getByRole('dialog', { name: bi('Create bot channel', '创建机器人通道') })).toBeDefined();
     expect(consumed).toHaveBeenCalledTimes(1);
   });
 
   it('autoOpen=telegram-manual opens the manual form with Telegram preselected', async () => {
     const { conn } = makeConn([]);
     render(<ChannelsPane conn={conn} autoOpen={{ kind: 'telegram-manual', seq: 1 }} />);
-    expect(await screen.findByRole('dialog', { name: bi('New channel', '新增通道') })).toBeDefined();
+    expect(await screen.findByRole('dialog', { name: bi('Create bot channel', '创建机器人通道') })).toBeDefined();
     // manual 档=无扫码件；平台钮预选 Telegram
     expect(screen.queryByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: bi('Platform', '平台') }));

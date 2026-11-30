@@ -178,16 +178,16 @@ export function MobileExposeDialog(props: {
                 <div className="sx-expose-quick-row">
                   <button type="button" onClick={() => setAutoCreate((v) => ({ kind: 'feishu-quick', seq: (v?.seq ?? 0) + 1 }))}>
                     <Feather size={15} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Feishu quick create', '飞书快速创建')}
+                    {t('Create Feishu bot channel', '创建飞书机器人通道')}
                   </button>
                   <button type="button" onClick={() => setAutoCreate((v) => ({ kind: 'telegram-manual', seq: (v?.seq ?? 0) + 1 }))}>
                     <Send size={15} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Telegram bot', 'Telegram 机器人')}
+                    {t('Create Telegram bot channel', '创建Telegram机器人通道')}
                   </button>
                 </div>
               </div>
               <div className="sx-expose-channels-body">
-                <ChannelsPane conn={channelsConn} autoOpen={autoCreate} />
+                <ChannelsPane conn={channelsConn} autoOpen={autoCreate} variant="embedded" />
               </div>
             </div>
           )}

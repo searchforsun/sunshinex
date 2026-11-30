@@ -143,8 +143,8 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
     render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' }, { token: 'tk-1', channelsConn })} />);
     expect(screen.getByText(bi('Phone scan', '手机扫码'))).toBeDefined();
     expect(screen.getByText(bi('Chat channels', '聊天通道'))).toBeDefined();
-    expect(screen.getByRole('button', { name: bi('Feishu quick create', '飞书快速创建') })).toBeDefined();
-    expect(screen.getByRole('button', { name: bi('Telegram bot', 'Telegram 机器人') })).toBeDefined();
+    expect(screen.getByRole('button', { name: bi('Create Feishu bot channel', '创建飞书机器人通道') })).toBeDefined();
+    expect(screen.getByRole('button', { name: bi('Create Telegram bot channel', '创建Telegram机器人通道') })).toBeDefined();
     expect(await screen.findByText(bi('No channels yet.', '暂无通道。'))).toBeDefined();
     // 扫码面功能不被牵连：链接+二维码仍在座
     expect(screen.getByText('https://hub.example/c?tk=tk-1')).toBeDefined();
@@ -172,13 +172,13 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
     } as unknown as ChannelsPaneConn;
     render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' }, { token: 'tk-1', channelsConn })} />);
     await screen.findByText(bi('No channels yet.', '暂无通道。')); // 通道面装载完成
-    fireEvent.click(screen.getByRole('button', { name: bi('Telegram bot', 'Telegram 机器人') }));
-    expect(await screen.findByRole('dialog', { name: bi('New channel', '新增通道') })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: bi('Create Telegram bot channel', '创建Telegram机器人通道') }));
+    expect(await screen.findByRole('dialog', { name: bi('Create bot channel', '创建机器人通道') })).toBeDefined();
     // manual 预选 Telegram：平台触发钮即显 Telegram（无飞书扫码件）
     expect(screen.queryByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: bi('Platform', '平台') }));
     expect(await screen.findByRole('option', { name: /Telegram/ })).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: bi('Feishu quick create', '飞书快速创建') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Create Feishu bot channel', '创建飞书机器人通道') }));
     expect(await screen.findByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeDefined(); // 快建=扫码件
   });
 });

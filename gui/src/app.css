@@ -5197,7 +5197,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 群聊主列不是 .sx-main，补会话流同款悬浮 dock 底距（2026-11-28 四轮裁定「气泡距离输入框
    要增加一定距离」132→176px） */
 .sx-group-main > .chat.sx-group-chat { padding-bottom: calc(var(--thread-gutter) + 176px); }
-.sx-group-msg { position: relative; }
+.sx-group-msg { position: relative; contain: layout style; } /* 2026-11-30 群聊卡顿轮:行级布局/样式包容(主对话 .chat-unit 同款)——单行变化不回灌整列表;不用 content-visibility(auto):paint containment 会把悬停弹层(成员 chip pop/引用行)按行盒截断(主对话 2026-10-26 同坑) */
 /* 引用区固定槽（2026-11-28 六轮裁定「像下方折叠按钮一样开辟固定区域,不是浮层;两侧弧度对齐
    气泡;滚动条不可显示到该区域」）：引用行移出滚动区（user-bubble-head 槽,气泡转 flex 列）——
    左右满出血抵泡 padding,顶缘弧度随泡(radius-composer);滚动条只在正文区 */
@@ -5314,8 +5314,8 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 
 /* ===== 远程暴露反馈轮(2026-11-30)通道入弹窗:双列布局 ===== */
 /* 双列:左=手机扫码(钉宽),右=聊天通道(flex);<920px 竖排堆叠(窄屏退化为上下) */
-.sx-mobile-expose { width: clamp(720px, 82vw, 1240px); }
-.sx-expose-cols.two { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); align-items: stretch; }
+.sx-mobile-expose { height: min(700px, 86vh); } /* 尺寸对齐新建通道弹窗(反馈轮 2026-11-30「弹窗大小要和新建通道的弹窗一样」:宽度继承 sx-editor-modal 62vw 档,高度同 sx-channel-add 700 档) */
+.sx-expose-cols.two { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; } /* 各半(反馈轮②) */
 .sx-expose-scan { padding: 4px 18px 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sx-expose-cols.two > .sx-expose-scan { border-right: 1px solid var(--border); }
 .sx-expose-scan .sx-editor-modal-fields { display: flex; flex-direction: column; gap: 10px; }
