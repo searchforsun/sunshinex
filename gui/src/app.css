@@ -5130,7 +5130,9 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    对齐会话菜单的内容自适应宽度(EN 'Copy owner ID' 恒单行) */
 .sx-group-more-pop { top: calc(100% + 4px); left: 0; right: auto; width: max-content; }
 .sx-group-more-pop .sx-menuitem { white-space: nowrap; }
-.sx-group-topbar-right { position: fixed; top: 7px; right: 98px; z-index: 62; display: inline-flex; align-items: center; gap: 8px; flex: none; }
+/* 2026-11-28 十四轮「按钮挤在一起」：窗控实宽=3×32+2×2=100,右距 8 → 左缘 = right 108;
+   簇右缘取 108+8(呼吸缝)=116(旧 98 会让搜索钮压进最小化 10px) */
+.sx-group-topbar-right { position: fixed; top: 7px; right: 116px; z-index: 62; display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .sx-shell:not(.sx-desktop) .sx-group-page .sx-group-topbar-right { right: 12px; } /* web 群页无窗控簇，贴右缘 */
 /* 面板头行顶置（2026-11-28 三轮裁定「SUNX/查询标题在顶栏同位显示,X 紧跟标题,下侧分割线」）：
    占 toolbar 条高,行下 1px 分割线;旧 padding-top 让位+面板内 sx-side-head 行一并退役。 */
