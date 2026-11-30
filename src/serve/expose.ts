@@ -289,9 +289,15 @@ export class ExposeManager {
     this.token = loadExposeState(deps.dataDir)?.token ?? '';
   }
 
-  /** vendor 内嵌二进制定位（同步零网络）：命中即包内路径；未命中/hash 不符 undefined（测试面经 vendorDir/vendorHashes 注入覆写） */
+  /** vendor 内嵌二进制定位（同步零网络）：命中即包内路径；未命中/hash 不符 undefined（测试面经 vendorDir/vendorHashes 注入覆写）。
+   *  打包臂候选=app-dist 上跳一级 resources/vendor（extraResources 落位）；缺省单候选=dev 仓根 vendor */
   private vendorBin(): string | undefined {
-    return resolveVendorBinary(this.vendorDir ?? PACKAGE_VENDOR_DIR, this.vendorHashes ?? CLOUDFLARED_SHA256, this.log);
+    if (this.vendorDir !== undefined) {
+      return resolveVendorBinary(this.vendorDir, this.vendorHashes ?? CLOUDFLARED_SHA256, this.log);
+    }
+    const packaged = resolveVendorBinary(join(__dirname, '..', 'vendor', 'cloudflared'), this.vendorHashes ?? CLOUDFLARED_SHA256, this.log);
+    if (packaged !== undefined) return packaged;
+    return resolveVendorBinary(PACKAGE_VENDOR_DIR, this.vendorHashes ?? CLOUDFLARED_SHA256, this.log);
   }
 
   /** 开启隧道：off 冷启拉起；running 再入=重生（2026-11-29 反馈轮③——非幂等早退：kill 旧隧道+

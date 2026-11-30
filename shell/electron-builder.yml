@@ -20,6 +20,11 @@ extraResources:
   # daemon 双入口 esbuild CJS 束（H3-T2 build:app 产物）
   - from: ./build/app-dist
     to: app-dist
+  # cloudflared 内嵌二进制（反馈轮 2026-11-30「随安装包走,不下载」）：链上前置 ensure-vendor.mjs
+  # 保证四平台件在位（缺则官方源钉版本下载+sha256 校验）；装机落 resources/vendor/cloudflared——
+  # ExposeManager resolveVendorBinary 打包臂候选命中,零下载零弹窗
+  - from: ../vendor/cloudflared
+    to: vendor/cloudflared
   # node-pty 实目录装配（dist script 前置 scripts/prepare-pty-resource.mjs 生成；
   # pnpm symlink 解析在脚本内完成）。to 落 resources/node_modules/node-pty——
   # resources/app-dist/daemon.cjs 束内 require('node-pty') 沿 node_modules 上溯解析恰命中
