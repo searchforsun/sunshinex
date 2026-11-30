@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { browserHostMode, hostedPluginServer } from './plugin-host';
+import { browserHostMode, hostedPluginServer, useSystemBrowserPreferred } from './plugin-host';
 
 const pluginDir = path.resolve(__dirname, '../../plugins/browser-use');
 const hostBuilt = fs.existsSync(path.join(pluginDir, 'server', 'host.js'));
@@ -20,6 +20,29 @@ test('浏览器形态按运行环境定:serve=默认浏览器,其余非桌面=�
   } finally {
     if (prev === undefined) delete process.env.SUNSHINEX_HOST;
     else process.env.SUNSHINEX_HOST = prev;
+  }
+});
+
+test('「使用系统浏览器」开关读取(2026-11-30):全局 settings plugins.browser-use.config.useSystemBrowser=true 置位;缺档/形状不符/别的插件/畸形档=未设', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sysbrowser-home-'));
+  const prevHome = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    fs.mkdirSync(path.join(home, '.sunshinex'), { recursive: true });
+    const settingsPath = path.join(home, '.sunshinex', 'settings.json');
+    assert.equal(useSystemBrowserPreferred(), false, '缺档=未设');
+    fs.writeFileSync(settingsPath, '{"version":1,"plugins":{"browser-use":{"config":{"useSystemBrowser":true}}}}');
+    assert.equal(useSystemBrowserPreferred(), true);
+    fs.writeFileSync(settingsPath, '{"version":1,"plugins":{"browser-use":{"config":{"useSystemBrowser":false}}}}');
+    assert.equal(useSystemBrowserPreferred(), false);
+    fs.writeFileSync(settingsPath, '{"version":1,"plugins":{"other":{"config":{"useSystemBrowser":true}}}}');
+    assert.equal(useSystemBrowserPreferred(), false, '别的插件不计数');
+    fs.writeFileSync(settingsPath, '{ not json');
+    assert.equal(useSystemBrowserPreferred(), false, '畸形档容错=视同未设');
+  } finally {
+    if (prevHome === undefined) delete process.env.HOME;
+    else process.env.HOME = prevHome;
+    fs.rmSync(home, { recursive: true, force: true });
   }
 });
 

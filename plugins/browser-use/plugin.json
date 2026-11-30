@@ -3,7 +3,7 @@
   "id": "browser-use",
   "name": "浏览器操作",
   "version": "0.2.0",
-  "description": "浏览器自动化:桌面端用内置侧栏浏览器,网页端用系统默认浏览器,命令行用无头浏览器;浏览器状态按会话隔离",
+  "description": "浏览器自动化:让模型打开和操作网页,自动完成点击、填表、截图等任务",
   "defaultEnabled": false,
   "mcpServers": {
     "browser-use": {
