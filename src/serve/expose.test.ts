@@ -202,6 +202,7 @@ describe('ExposeManager', () => {
     m.restore();
     assert.equal(sp.procs.length, 1); // spawn 被调
     assert.equal(m.snapshot().status, 'starting');
+    m.disable(); // 收尾：清注册超时表+杀进程（启动期句柄不悬过测试进程）
   });
 
   it('disable 后 restore 不拉起', () => {
@@ -212,6 +213,19 @@ describe('ExposeManager', () => {
     m.restore();
     assert.equal(sp.procs.length, 0); // spawn 未被调
     assert.equal(m.snapshot().status, 'off');
+  });
+
+  it('注册超时（反馈轮「一直启动不成功」）：URL 久候不至按失败计走退避重启，连崩达上限 failed 且错误面明示注册超时', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const sp = fakeSpawn(() => { /* 不出 URL：模拟 cloudflared 连上 edge 但注册挂起 */ });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn, backoffMs: 0, maxFails: 2, failWindowMs: 300_000, registrationTimeoutMs: 30 });
+    void m.enable(); // 不 await：URL 永不至，enable 承诺在 failed 才 settle——轮询面断言
+    // 超时1→退避重启（backoffMs 0 即刻 respawn）；超时2→达上限 failed
+    await waitFor(() => sp.procs.length === 2, 3000);
+    await waitFor(() => m.snapshot().status === 'failed', 3000);
+    assert.match(m.snapshot().error ?? '', /注册超时/);
+    assert.equal(loadExposeState(dir)?.enabled, true, 'failed 仍是期望开（下次 restore 重拉）');
+    m.disable();
   });
 
   it('shutdown：kill 进程但持久态 enabled 保持 true（区别于 disable 的 persist enabled:false）；幂等；不计崩溃不重启', async () => {

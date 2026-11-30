@@ -247,12 +247,17 @@ export class ExposeManager {
   private stderrTail = '';
   private failTimes: number[] = [];
   private restartTimer: NodeJS.Timeout | null = null;
+  /** 隧道注册超时（反馈轮 2026-11-30「一直启动不成功」）：spawn 后 URL 久候不至（cloudflared 已连
+   *  edge 但注册挂起——真机瞬态实测）则按一次失败计，走既有退避重启/连崩 failed 循环，UI 面从
+   *  「正在启动」永悬挂变为可见失败+自动重试 */
+  private registrationTimer: NodeJS.Timeout | null = null;
+  private readonly registrationTimeoutMs: number;
   private waiters: ((s: ExposeSnapshot) => void)[] = [];
   private changeCbs: ((s: ExposeSnapshot) => void)[] = [];
 
   constructor(deps: {
     dataDir: string; port: number; spawn?: SpawnFn; log?: (m: string) => void;
-    backoffMs?: number; maxFails?: number; failWindowMs?: number;
+    backoffMs?: number; maxFails?: number; failWindowMs?: number; registrationTimeoutMs?: number;
     vendorDir?: string; vendorHashes?: Record<string, string>;
   }) {
     this.dataDir = deps.dataDir;
@@ -262,6 +267,7 @@ export class ExposeManager {
     this.backoffMs = deps.backoffMs ?? 1000;
     this.maxFails = deps.maxFails ?? 5;
     this.failWindowMs = deps.failWindowMs ?? 300_000;
+    this.registrationTimeoutMs = deps.registrationTimeoutMs ?? 90_000;
     this.vendorDir = deps.vendorDir;
     this.vendorHashes = deps.vendorHashes;
     // token 档内初始化（反馈轮 2026-11-29 单消费槽测试抓出的边界）：disable 在从未 enable 过时
@@ -399,6 +405,7 @@ export class ExposeManager {
   /** 主动 kill：先摘引用再 kill——旧进程的 exit 以引用身份识别为非崩溃 */
   private killProc(): void {
     if (this.restartTimer !== null) { clearTimeout(this.restartTimer); this.restartTimer = null; }
+    this.clearRegistrationTimer();
     const p = this.proc;
     this.proc = null;
     p?.kill();
@@ -430,6 +437,7 @@ export class ExposeManager {
     if (this.status === 'running') return;
     const hit = URL_RE.exec(buf);
     if (hit === null) return;
+    this.clearRegistrationTimer();
     this.url = hit[0];
     this.persistState(); // running + url 落盘（token 保留）
     this.transition('running');
@@ -454,12 +462,44 @@ export class ExposeManager {
       this.scanUrl(this.stderrTail); // 真机 cloudflared 横幅在 stderr（日志默认 stderr），两路同扫
     });
     proc.on('exit', (code) => this.onExit(proc, code));
+    this.clearRegistrationTimer();
+    this.registrationTimer = setTimeout(() => this.onRegistrationTimeout(), this.registrationTimeoutMs);
+  }
+
+  /** 注册超时（反馈轮 2026-11-30）：URL 久候不至=一次失败——杀进程（引用身份，exit 不双计）+
+   *  既有退避重启/连崩 failed 循环；错误面明示「注册超时」而非笼统 exit */
+  private onRegistrationTimeout(): void {
+    this.registrationTimer = null;
+    const proc = this.proc;
+    if (proc === null || this.status !== 'starting' || !this.enabled) return;
+    const now = Date.now();
+    this.failTimes = this.failTimes.filter((t) => now - t < this.failWindowMs);
+    this.failTimes.push(now);
+    this.killProc(); // 引用身份清空——exit 事件据此忽略，不与超时双计
+    if (this.failTimes.length >= this.maxFails) {
+      this.failAs(`隧道注册超时（${Math.round(this.registrationTimeoutMs / 1000)}s）——cloudflared 未返回隧道地址`);
+      return;
+    }
+    this.transition('starting');
+    const delay = this.backoffMs * 2 ** (this.failTimes.length - 1);
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      void this.respawn();
+    }, delay);
+  }
+
+  private clearRegistrationTimer(): void {
+    if (this.registrationTimer !== null) {
+      clearTimeout(this.registrationTimer);
+      this.registrationTimer = null;
+    }
   }
 
   /** 非主动退出=崩溃：滑窗计数 <maxFails 退避重启，达上限置 failed（error=stderr 尾 200 字符） */
   private onExit(proc: ChildProcessLike, code: number | null): void {
     if (this.proc !== proc) return; // 引用不匹配：disable/enable 重建的主动 kill，忽略
     this.proc = null;
+    this.clearRegistrationTimer(); // 进程已退：注册超时表随之收（防 90s 句柄钉住事件循环/测试进程）
     if (!this.enabled) return; // disable 竞态兜底
     const now = Date.now();
     this.failTimes = this.failTimes.filter((t) => now - t < this.failWindowMs);
