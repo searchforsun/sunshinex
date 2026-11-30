@@ -5380,17 +5380,16 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-expose-channels-body .sx-settings-form { padding: 0; }
 @media (max-width: 920px) {
   /* 叠加态(反馈轮 2026-11-30 定稿):上/下卡各占原固定卡高 4/5=520px 定值(不随应用窗高变),
-     两卡共 8/5 高度——超出视口走蒙版纵向滚动;内部滚动只有下侧通道卡,上侧定死布局 */
-  .sx-expose-cols.two { display: flex; flex-direction: column; gap: 12px; height: auto; }
-  .sx-mobile-expose { height: auto; max-height: none; width: min(100%, clamp(640px, 52vw, 880px)); }
-  .sx-mobile-expose .sx-editor-modal-body { overflow: visible; height: auto; }
-  .sx-editor-modal-backdrop:has(.sx-mobile-expose) { overflow-y: auto; align-items: flex-start; }
-  .sx-expose-scan { height: 520px; overflow: hidden; }
+     两卡共 8/5 高度;滚动=弹窗内最外侧(body 框内滚),蒙版/应用侧不滚;内部滚动只有下侧通道卡 */
+  .sx-expose-cols.two { display: flex; flex-direction: column; gap: 12px; }
+  .sx-mobile-expose { height: auto; max-height: min(88vh, 920px); width: min(100%, clamp(640px, 52vw, 880px)); display: flex; flex-direction: column; }
+  .sx-mobile-expose .sx-editor-modal-body { flex: 1 1 auto; min-height: 0; height: auto; overflow-y: auto; }
+  .sx-expose-scan { flex: none; height: 520px; overflow: hidden; }
   .sx-expose-scan .sx-editor-modal-fields { flex: none; }
   .sx-expose-center { flex: 1; }
   .sx-expose-qr-wrap { flex: 1; min-height: 0; }
   .sx-expose-qr-wrap img { max-height: 100%; }
-  .sx-expose-channels { height: 520px; overflow: hidden; }
+  .sx-expose-channels { flex: none; height: 520px; overflow: hidden; }
   .sx-expose-channels-body { overflow-y: auto; }
 }
 /* ===== 远程暴露反馈轮(2026-11-29)进入过程与异常态面 ===== */
