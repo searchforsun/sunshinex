@@ -39,6 +39,7 @@ pnpm gui:build  # 构建 GUI 前端产物 dist-gui/
 node scripts/deploy-gui.mjs verify|deploy|reinstall [--dir ...|--no-build|--pristine]
 NODE_OPTIONS=--use-system-ca pnpm shell:dist   # 壳全链：版本同步→主仓 build→gui build→壳 esbuild→NSIS 包
 ./shell/release/sunshinex-<version>-win-x64-setup.exe /S   # 静默重装（沿用上次安装目录，装毕自启）
+# Git Bash 坑：裸 /S 会被 MSYS 路径转换吞掉→弹交互向导；前缀 `MSYS_NO_PATHCONV=1` 或改 cmd /c 执行
 ```
 
 - 打包输出恒 `shell/release` 一个目录（用户裁定）：不同版本=文件名并存（deploy-gui 按 mtime 取本机架构最新），同版本=同名覆盖；禁止每轮换输出目录。
