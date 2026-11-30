@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, Feather, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
 import { toDataURL } from 'qrcode';
 import { t } from '../../i18n';
@@ -62,6 +62,9 @@ export function MobileExposeDialog(props: {
   /** 二次确认（反馈轮 2026-11-30）：重新生成=旧链接与二维码立即失效需重扫；停止=手机端断开——
    *  两操作都弹确认框，确认才执行 */
   const [confirmAsk, setConfirmAsk] = useState<null | 'regen' | 'stop'>(null);
+  /** 快建指令序号（反馈轮 2026-11-30 关不掉根修）：ref 单调递增永不归零——消费清 null 后重击，
+   *  或外层弹窗重开致 pane 重挂（seq 游标归零），seq 都严格递增，pane 按 seq 去重必放行 */
+  const autoCreateSeqRef = useRef(0);
   /** 扫码链接：仅 open 且 running 且 url/token 齐备时成形——关着不空转 toDataURL */
   const link =
     open && state.status === 'running' && state.url !== undefined && token !== undefined
@@ -217,18 +220,23 @@ export function MobileExposeDialog(props: {
                   {t('Feishu / Telegram bots that chat with this workspace.', '接入飞书 / Telegram 机器人，与本工作区对话。')}
                 </p>
                 <div className="sx-expose-quick-row">
-                  <button type="button" className="feishu" onClick={() => setAutoCreate((v) => ({ kind: 'feishu-quick', seq: (v?.seq ?? 0) + 1 }))}>
+                  <button type="button" className="feishu" onClick={() => setAutoCreate({ kind: 'feishu-quick', seq: (autoCreateSeqRef.current += 1) })}>
                     <Feather size={15} strokeWidth={1.75} aria-hidden="true" />
                     {t('Create Feishu bot channel', '创建飞书机器人通道')}
                   </button>
-                  <button type="button" className="telegram" onClick={() => setAutoCreate((v) => ({ kind: 'telegram-manual', seq: (v?.seq ?? 0) + 1 }))}>
+                  <button type="button" className="telegram" onClick={() => setAutoCreate({ kind: 'telegram-manual', seq: (autoCreateSeqRef.current += 1) })}>
                     <Send size={15} strokeWidth={1.75} aria-hidden="true" />
                     {t('Create Telegram bot channel', '创建Telegram机器人通道')}
                   </button>
                 </div>
               </div>
               <div className="sx-expose-channels-body">
-                <ChannelsPane conn={channelsConn} autoOpen={autoCreate} variant="embedded" />
+                <ChannelsPane
+                  conn={channelsConn}
+                  autoOpen={autoCreate}
+                  onAutoOpenConsumed={() => setAutoCreate(null)} /* 消费即清零——外层弹窗重开不再自动弹创建页 */
+                  variant="embedded"
+                />
               </div>
             </div>
           )}
@@ -239,11 +247,13 @@ export function MobileExposeDialog(props: {
               onClose={() => setConfirmAsk(null)}
               modifier="sx-turn-confirm"
             >
+              <div className="sx-turn-confirm-body">
               <p className="sx-provider-warn" role="alert">
                 {confirmAsk === 'regen'
                   ? t('Regenerating invalidates the current link and QR code immediately — the phone must scan again. Continue?', '重新生成后，当前链接与二维码将立即失效，手机需要重新扫码。确定继续？')
                   : t('Stopping disconnects the phone and remote control goes offline until you turn it on again. Continue?', '停止后手机将断开连接，远程控制离线，直到重新开启。确定停止？')}
               </p>
+              </div>
               <div className="sx-turn-confirm-actions">
                 <button type="button" onClick={() => setConfirmAsk(null)}>{t('Cancel', '取消')}</button>
                 <button
