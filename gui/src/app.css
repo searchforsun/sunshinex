@@ -5315,29 +5315,32 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* ===== 远程暴露反馈轮(2026-11-30)通道入弹窗:双列布局 ===== */
 /* 双列:左=手机扫码(钉宽),右=聊天通道(flex);<920px 竖排堆叠(窄屏退化为上下) */
 .sx-mobile-expose { height: min(700px, 86vh); } /* 尺寸对齐新建通道弹窗(反馈轮 2026-11-30「弹窗大小要和新建通道的弹窗一样」:宽度继承 sx-editor-modal 62vw 档,高度同 sx-channel-add 700 档) */
-.sx-expose-cols.two { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; } /* 各半(反馈轮②) */
-.sx-expose-scan { padding: 4px 18px 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.sx-expose-cols.two > .sx-expose-scan { border-right: 1px solid var(--border); }
+.sx-mobile-expose .sx-editor-modal-body { padding: 12px 14px; } /* 双列卡片留框线呼吸位 */
+.sx-expose-cols { display: flex; flex-direction: column; gap: 10px; } /* 单列退化态(无通道连接面) */
+.sx-expose-cols.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; min-height: 0; } /* 各半(反馈轮②) */
+/* 两侧框线卡片风(反馈轮 2026-11-30):左扫码/右通道各自成卡,统一 14px 内衬 */
+.sx-expose-scan, .sx-expose-channels { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); padding: 14px; min-width: 0; }
+.sx-expose-scan { display: flex; flex-direction: column; gap: 10px; }
 .sx-expose-scan .sx-editor-modal-fields { display: flex; flex-direction: column; gap: 10px; }
 .sx-expose-scan .sx-editor-modal-actions { margin-top: auto; } /* 动作簇钉底(开关钮不随内容高漂移) */
 .sx-expose-col-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 6px; }
 .sx-expose-col-title svg, .sx-expose-channels-head h4 svg { color: var(--fg-icon); flex: none; }
 .sx-mobile-expose .sx-editor-modal-head h3 { display: flex; align-items: center; gap: 6px; }
 .sx-mobile-expose .sx-editor-modal-head h3 svg { color: var(--fg-icon); flex: none; }
-.sx-expose-channels { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; max-height: min(66vh, 760px); overflow-y: auto; }
+.sx-expose-channels { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .sx-expose-channels-head h4 { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }
 .sx-expose-channels-head .sx-provider-hint { margin: 2px 0 0; }
-.sx-expose-quick-row { display: flex; gap: 8px; margin-top: 6px; }
-.sx-expose-quick-row button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
-  background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg);
-  min-height: 32px; font-size: calc(14px * var(--fz)); }
+/* 快建入口:每个创建方式独占一行(反馈轮 2026-11-30),合理前缀=钮内衬 12px+图标 8px 间距 */
+.sx-expose-quick-row { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.sx-expose-quick-row button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg);
+  min-height: 36px; font-size: calc(14px * var(--fz)); text-align: left; }
+.sx-expose-quick-row button svg { flex: none; color: var(--fg-icon); }
 .sx-expose-quick-row button:hover { border-color: var(--border-strong); }
-/* 嵌入式通道面:设置页外衬(sx-settings-form)在弹窗内收敛,标题层级让位右列头 */
+/* 嵌入式通道面:设置页外衬(sx-settings-form)在弹窗内收敛 */
 .sx-expose-channels-body .sx-settings-form { padding: 0; }
-.sx-expose-channels-body .sx-settings-form h2 { font-size: calc(14px * var(--fz)); margin: 8px 0 0; }
 @media (max-width: 920px) {
   .sx-expose-cols.two { grid-template-columns: 1fr; }
-  .sx-expose-cols.two > .sx-expose-scan { border-right: none; border-bottom: 1px solid var(--border); }
   .sx-mobile-expose { width: min(100%, 720px); }
 }
 /* ===== 远程暴露反馈轮(2026-11-29)进入过程与异常态面 ===== */
