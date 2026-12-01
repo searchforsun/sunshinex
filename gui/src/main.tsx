@@ -14,6 +14,7 @@ import { applyConciseMode, readConciseMode } from './concise-mode';
 import { installTouchModeTracker, shouldShowTooltip } from './touch-hover';
 import './app.css';
 import './tool-io.css'; // 工具展开体 I/O 井统一单点(免触 app.css 用户在途编辑面)
+import './expose-gate.css'; // 远程连接门面微调(同上:单独成文件,不触 app.css 在途编辑面)
 import 'katex/dist/katex.min.css'; // 2026-10-25 数学公式管线(remark-math+rehype-katex):字体与排版样式全局一份
 
 /**

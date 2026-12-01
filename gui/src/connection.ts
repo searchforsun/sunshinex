@@ -871,6 +871,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
       return put('/settings/plugins', { ...(root === undefined ? {} : { root }), id, ...patch });
     },
     close: () => transport.close(),
+    /** 终态（4001 单消费槽踢线）后就地重开事件流（2026-12-02 重连平滑过渡）：换票 200 已落新
+     *  cookie，直接重建 WS 回到 open，免整页重载（整页重载=隧道重拉 SPA 数秒白屏） */
+    reopenEvents: (): void => transport.reopen(),
     state(): ConnectionState {
       return transport.state();
     },

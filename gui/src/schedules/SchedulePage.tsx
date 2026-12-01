@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { chatMaxFor } from '../thread-width';
+import { swrGet, swrSet } from '../swr-cache';
 import type { Connection, ScheduleJobView } from '../connection';
 import { ScheduleCard } from './ScheduleCard';
 import { ScheduleConfig } from './ScheduleConfig';
@@ -66,9 +67,12 @@ function emptyText(filter: Filter): string {
 }
 
 export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCreateInChat, focusJobId }: SchedulePageProps): JSX.Element {
-  const [jobs, setJobs] = useState<ScheduleJobView[] | null>(null);
+  /** 连接级 SWR 缓存（2026-12-02 用户反馈「进入定时任务页面每次都会加载，没有缓存」）：重进
+   *  本页首帧直出上次列表，后台照常 10s 轮询/挂载即拉对齐——不再每次白屏「加载中…」等往返 */
+  const warm = swrGet<{ jobs: ScheduleJobView[]; defaultModel: string }>(conn, 'schedules:list');
+  const [jobs, setJobs] = useState<ScheduleJobView[] | null>(warm?.jobs ?? null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [defaultModel, setDefaultModel] = useState('');
+  const [defaultModel, setDefaultModel] = useState(warm?.defaultModel ?? '');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [view, setView] = useState<View>({ kind: 'list' });
@@ -115,6 +119,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
     conn.schedules().then(
       (r) => {
         if (alive) {
+          swrSet(conn, 'schedules:list', { jobs: r.jobs, defaultModel: r.defaultModel });
           setJobs(r.jobs);
           setDefaultModel(r.defaultModel);
           setError('');

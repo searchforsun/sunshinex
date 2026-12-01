@@ -33,6 +33,9 @@ interface ConnectionTransport {
   readonly lastSeqBySession: Map<string, number>;
   currentSocket(): WebSocket | undefined;
   close(): void;
+  /** 终态（4001 踢线）后就地重开（2026-12-02「重新连接平滑过渡」）：换票 200 后不必整页重载——
+   *  原 closed 态清退避计数、回到 connecting 并立即 connect；非 closed 态幂等无动作 */
+  reopen(): void;
 }
 
 export function toWsUrl(httpUrl: string): string {
@@ -227,5 +230,11 @@ function close(): void {
     lastSeqBySession,
     currentSocket: () => ws ?? undefined,
     close,
+    reopen(): void {
+      if (status !== 'closed') return; // 仅终态重启（在用/退避中由既有连接自愈）
+      failures = 0;
+      setState('connecting');
+      connect();
+    },
   };
 }

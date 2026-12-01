@@ -1,0 +1,19 @@
+/* 手机远程连接门面（四阶段进度页）微调，2026-12-02 用户反馈轮：
+   ①重新连接要平滑过渡——门面/卡片淡入，步态切换 transition，不再硬切；
+   ②四个阶段进行中不再描蓝边，边框回归默认 var(--border)（蓝调只留文字/图标）。
+   单文件置于 app.css 之后（main.tsx import 序，同 tool-io.css 先例）：不触碰 app.css 在途编辑面；
+   同特异度靠加载序覆盖 app.css 的 .active/.info 蓝边框（含低 DPR 超椭圆 border-image 面）。 */
+
+.sx-expose-gate { animation: sx-expose-gate-fade-in 180ms ease-out; }
+.sx-expose-gate-card { animation: sx-expose-gate-card-in 220ms ease-out; }
+.sx-expose-gate-step { transition: border-color 180ms ease, color 180ms ease; }
+.sx-expose-gate-step.active,
+.sx-expose-gate-step.info { border-color: var(--border); }
+
+/* 低 DPR 超椭圆 AA 面：app.css 给 active/info 配的是 accent-soft 蓝九宫格描边——回归默认细线九宫格 */
+html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info) {
+  border-image: var(--se-border) 44 / 22px / 0 stretch;
+}
+
+@keyframes sx-expose-gate-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sx-expose-gate-card-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

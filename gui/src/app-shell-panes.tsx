@@ -90,6 +90,11 @@ export interface AppShellPanesProps {
   menuNav: { canBack: boolean; canForward: boolean; back: () => void; forward: () => void };
   openSessionFromMenu: (sessionId: string, root: string, journalId?: string, kind?: string) => void;
   openLiveSeatStable: (journalId: string) => boolean;
+  /** 会话冷开过渡面（2026-12-02）：侧栏冷点会话时主区盖「正在打开会话…」平滑面，attach 落定
+   *  由 openSession 收面；失败经 onOpenFailed 清面+toast。null=无在途冷开 */
+  openingSession: null | { journalId: string; root: string };
+  onOpenPending: (journalId: string, root: string) => void;
+  onOpenFailed: (err: unknown) => void;
   openProjectDirectoryStable: (root: string) => void;
   menuDir: AppLinksReturn['menuDir'];
   closeDirViewStable: () => void;
@@ -217,7 +222,7 @@ export interface AppShellPanesProps {
  *  宿主保留:全部状态/回调装配与非 JSX effects。 */
 export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
   const {
-    openDirectoryPath, sidebarFloating, tabState, menuFloating, menuClosed, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgRunningCount, projection, setTodoBatches, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenMenuIds, tabCloseActiveStable, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, panelRefreshNonce, catalogTick, dev, opError, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
+    openDirectoryPath, openingSession, onOpenPending, onOpenFailed, sidebarFloating, tabState, menuFloating, menuClosed, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgRunningCount, projection, setTodoBatches, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenMenuIds, tabCloseActiveStable, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, panelRefreshNonce, catalogTick, dev, opError, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
   } = props;
 
   /** $/# 点击跳转注册（2026-11-28 九轮「普通会话 $/# 仍点不开侧栏」根修）：注册上移 App 壳层,
@@ -306,6 +311,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               nav={menuNav}
               onOpenSession={openSessionFromMenu}
               onOpenLiveSeat={openLiveSeatStable}
+              onOpenPending={onOpenPending}
+              onOpenFailed={onOpenFailed}
               onOpenDirectory={openProjectDirectoryStable}
               dirView={menuDir}
               onCloseDirView={closeDirViewStable}
@@ -467,6 +474,14 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               </>
             ) : (
               <div className="sx-welcome-brand">Sunshinex</div>
+            )}
+            {/* 会话冷开过渡面（2026-12-02 用户反馈「切换会话 3-5s,航向卡了,能不能先切会话再加载」）：
+                盖在主区之上，attach 后台落定即收——先切会话面再等数据，不再盯旧会话干等 */}
+            {openingSession !== null && (
+              <div className="sx-chat-opening" role="status" aria-live="polite">
+                <span className="run-spinner" aria-hidden="true" />
+                <span>{t('Opening session…', '正在打开会话…')}</span>
+              </div>
             )}
           </main>
           {/* 定时任务主区层(2026-11-20):固定层覆盖主区,left=菜单实占宽保持左侧菜单可见;

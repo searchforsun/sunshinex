@@ -140,6 +140,11 @@ interface ProjectMenuProps {
   /** 本运行已打开会话直达(2026-11-18 冷进入提速):命中=App 侧直接复用在座运行时打开(零
    *  newSession/attach 往返——实测 attach 198ms);未命中返回 false 走既有两步链 */
   readonly onOpenLiveSeat?: (journalId: string) => boolean;
+  /** 冷开过渡面(2026-12-02 用户反馈「切换会话 3-5s,航向卡了,先切会话再加载」):未命中在座表时
+   *  先发本回调(宿主关抽屉+主区盖平滑面),attach 后台落定由 onOpenSession 接位;失败发
+   *  onOpenFailed(宿主清面+toast——抽屉已收,行内错误不可见)。可选=独立测试装配零破坏 */
+  readonly onOpenPending?: (journalId: string, root: string) => void;
+  readonly onOpenFailed?: (err: unknown) => void;
   /** G8c-T8 设置钮回调:App 开设置态(可选——未配时钮不渲染,免独立测试装配面死 UI) */
   readonly onOpenSettings?: () => void;
   /** 远程访问弹窗入口(远程暴露 Task 6:footer 手机图标钮,开 MobileExposeDialog;可选——未配时
@@ -203,7 +208,7 @@ function MenuKbd(props: { readonly id: ShortcutId }): JSX.Element | null {
 }
 
 export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
-  const { conn, activeSessionId, activeRoot, onOpenSession, onOpenSettings, onOpenExpose, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat } = props;
+  const { conn, activeSessionId, activeRoot, onOpenSession, onOpenSettings, onOpenExpose, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat, onOpenPending, onOpenFailed } = props;
   const recentVersion = props.recentVersion ?? 0;
   const pins = props.pins ?? [];
   const persistPins = props.persistPins ?? ((): void => undefined);
@@ -594,6 +599,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     }
     setBusy(true);
     setActionError('');
+    onOpenPending?.(journalId, root); // 冷开过渡面:先切会话面(关抽屉+主区 loading),attach 后台走
     conn
       .newSession(root)
       .then(({ sessionId }) => conn.attach(sessionId, journalId).then((r) => ({ sid: r.sessionId, root: r.root || root, kind: r.kind }))) // G14.2xx daemon 可能收编在座会话,以返回 id 为准;root 同取真根(树会话重挂),缺省回退行根(旧 daemon/应答缺 root 不落 undefined=渲染崩)
@@ -608,9 +614,10 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         (err: unknown) => {
           setBusy(false);
           setActionError(err instanceof Error ? err.message : String(err));
+          onOpenFailed?.(err); // 抽屉已收,行内错误不可见:清过渡面+宿主 toast 上屏
         },
       );
-  }, [conn, markSeen, markJournal, onOpenSession, loadWorkspaces, onOpenLiveSeat]);
+  }, [conn, markSeen, markJournal, onOpenSession, loadWorkspaces, onOpenLiveSeat, onOpenPending, onOpenFailed]);
   /** SUNX 条目点击链（sunx P3 Task 3 数据源改向）：attachSunx(journalId) 直寻址重开——域定位/
    *  壳铸造/attach 全链在 daemon 单点（不再 newSession(root)+attach 两步）。busy 防双发/已读压戳/
    *  journal 映射回填/onOpenSession 下发与 attachJournal 同拍；root 取应答真根（域旁车 meta.root） */
@@ -618,6 +625,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     if (busyRef.current) return;
     setBusy(true);
     setActionError('');
+    onOpenPending?.(journalId, ''); // 冷开过渡面(sunx 域真根 attach 后才有,面只做通用 loading)
     conn
       .attachSunx(journalId)
       .then((r) => {
@@ -629,8 +637,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       }, (err: unknown) => {
         setBusy(false);
         setActionError(errText(err));
+        onOpenFailed?.(err); // 同 attachJournal:抽屉已收,失败上抛宿主清面+toast
       });
-  }, [conn, markSeen, markJournal, onOpenSession, loadWorkspaces, onOpenLiveSeat]);
+  }, [conn, markSeen, markJournal, onOpenSession, loadWorkspaces, onOpenLiveSeat, onOpenPending, onOpenFailed]);
   /** T6 行内归档(确认 morph 由分区组件行级 confirmId 承载):archiveSession 落库后重拉——
    *  组列表计数 + Recents(loadWorkspaces)、归档层列表(loadArchived,置顶行归档时归档层若
    *  开着需即时回显)与展开组会话行(loadSessions,归档行由服务端列表滤除,T2c)。失败经既有

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Folder, MessageSquare } from 'lucide-react';
 import { t } from '../i18n';
 import { errText, pathBasename } from '../ui-util';
+import { swrGet, swrSet } from '../swr-cache';
 import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../sidebar/use-menu-channels';
 import type { Connection, ScheduleJobView, ScheduleRunStatus, ScheduleRunView, ScheduleRunTrigger, ScheduleTargetKind } from '../connection';
@@ -75,17 +76,20 @@ function durationLabel(seconds: number): string {
 }
 
 export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsProps): JSX.Element {
-  const [state, setState] = useState<{ runs: ScheduleRunView[] | null; error: string }>({ runs: null, error: '' });
+  /** 连接级 SWR 缓存（2026-12-02 同「定时任务页每次加载」面）：同任务重进记录页首帧直出旧行，
+   *  挂载/tick 照常后台重取对齐（保留旧行静默刷新语义） */
+  const warm = swrGet<ScheduleRunView[]>(conn, `schedules:runs:${job.id}`);
+  const [state, setState] = useState<{ runs: ScheduleRunView[] | null; error: string }>({ runs: warm ?? null, error: '' });
   /** 已取数任务 id:仅任务切换才清行回加载态;同任务 tick/重挂静默刷新保留旧行 */
   const shownId = useRef('');
   useEffect(() => {
     let alive = true;
     if (shownId.current !== job.id) {
       shownId.current = job.id;
-      setState({ runs: null, error: '' });
+      setState({ runs: swrGet<ScheduleRunView[]>(conn, `schedules:runs:${job.id}`) ?? null, error: '' });
     }
     conn.scheduleRuns(job.id).then(
-      (r) => { if (alive) setState({ runs: r.runs, error: '' }); },
+      (r) => { if (alive) { swrSet(conn, `schedules:runs:${job.id}`, r.runs); setState({ runs: r.runs, error: '' }); } },
       (e: unknown) => {
         // 首拉失败=整表错误态;轮询刷新失败保留旧行静默(网络抖一下不该把记录表打回错误页)
         if (alive) setState((s) => (s.runs === null ? { runs: null, error: errText(e) } : s));

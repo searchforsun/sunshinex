@@ -511,6 +511,10 @@ export interface Connection {
    *  HTTP 失败抛错；生效语义 = 下次会话装配生效（GUI 开关成功后重拉清单） */
   putPlugin(root: string | undefined, id: string, patch: { enabled?: boolean; config?: Record<string, unknown> }): Promise<void>;
   close(): void;
+  /** 终态（4001 单消费槽踢线）后就地重开事件流（2026-12-02 重连平滑过渡）：换票 200 后重建
+   *  WS 回 open，不再整页 reload（隧道下重拉 SPA 数秒白屏=用户反馈「重新连接卡一下」）；
+   *  非 closed 态幂等无动作 */
+  reopenEvents(): void;
   state(): ConnectionState;
   /** 等待连接开门(2026-11-28 接力根修):已 open 立即 resolve(true);否则订阅状态迁移,open 时
    *  resolve(true),超时 resolve(false)(调用方自决兜底)——欢迎页接力提交先等开门:daemon 广播

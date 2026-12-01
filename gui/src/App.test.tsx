@@ -451,6 +451,11 @@ const h = vi.hoisted(() => {
     close(): void {
       this.closed = true;
     }
+    /** 终态就地重开（2026-12-02 重连平滑过渡）：被接管后「重新连接」=换票+本回调，不再整页 reload */
+    reopenEventsCalls = 0;
+    reopenEvents(): void {
+      this.reopenEventsCalls += 1;
+    }
     state(): ConnectionState {
       return this.stateVal;
     }
@@ -2383,6 +2388,25 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     expect(await screen.findByText(bi('Taken over by another device', '其他设备已接管'))).toBeDefined();
     expect(document.querySelector('.sx-expose-gate-dot')?.className).toContain('warn'); // 非红报错
     expect(screen.getByRole('button', { name: bi('Reconnect', '重新连接') })).toBeDefined();
+    sessionStorage.removeItem('sx-expose');
+    sessionStorage.removeItem('sx-expose-tk');
+    unmount();
+  });
+
+  it('被接管后「重新连接」=换票 200 + reopenEvents 就地重连(2026-12-02 平滑过渡:不整页 reload,门面滑回配对步)', async () => {
+    sessionStorage.setItem('sx-expose', '1');
+    sessionStorage.setItem('sx-expose-tk', 'tk-saved');
+    stubExposeFetch({
+      'GET /expose/status': { status: 200, body: { snapshot: { status: 'running', url: 'https://k1.trycloudflare.com' } } },
+      'POST /auth/exchange': { status: 200, body: { ok: true } },
+    });
+    const { conn, unmount } = mount();
+    await screen.findByRole('button', GROUP_HEAD);
+    act(() => conn.opts.onSuperseded?.()); // 4001 被踢
+    fireEvent.click(await screen.findByRole('button', { name: bi('Reconnect', '重新连接') }));
+    await waitFor(() => expect(conn.reopenEventsCalls).toBe(1)); // 就地重开事件流(非整页重载)
+    expect(await screen.findByText(bi('Restoring live connection…', '正在恢复实时连接…'))).toBeDefined(); // 平滑过渡提示
+    // 收尾:同 4001 用例(标记/留存票)
     sessionStorage.removeItem('sx-expose');
     sessionStorage.removeItem('sx-expose-tk');
     unmount();

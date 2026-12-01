@@ -5884,3 +5884,11 @@ html[data-se-aa='1'] :is(.ask-dock .card-option.checked, .ask-dock .card-custom-
   border-image: var(--se-border-accent) 44 / 22px / 0 stretch;
 }
 
+/* ===== 会话冷开过渡面（2026-12-02 用户反馈「切换会话 3-5s，航向卡了，能不能先切会话再加载」）：
+   侧栏冷点会话即盖主区（attach 后台走），先切会话面再等数据；.sx-main 已 position:relative */
+.sx-chat-opening { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+  gap: 10px; background: var(--surface); color: var(--fg-secondary); font-size: calc(13px * var(--fz));
+  animation: sx-chat-opening-fade 140ms ease-out; }
+.sx-chat-opening .run-spinner { width: 15px; height: 15px; flex: none; }
+@keyframes sx-chat-opening-fade { from { opacity: 0; } to { opacity: 1; } }
+

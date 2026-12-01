@@ -271,6 +271,11 @@ function AppShell(): JSX.Element {
    *  仅删除/归档拆座)——侧栏再点该会话可直接复用运行时 id 打开,免 newSession+attach 两次往返
    *  (实测 attach 198ms=冷进入主延迟)。journal 未铸前以运行时 id 双键登记 */
   const liveSeatRef = useRef(new Map<string, { sessionId: string; root: string; kind?: string }>());
+  /** 会话冷开过渡面（2026-12-02 用户反馈「切换会话要等 3-5s,航向卡了,能不能先切会话再加载」）：
+   *  侧栏冷点会话（在座未命中）先关抽屉并在主区盖「正在打开会话…」平滑面，newSession+attach
+   *  在后台走，落定后 openSession 接位——导航即时响应，不再让用户盯着旧会话干等往返。首次冷开
+   *  仍有一次性 daemon 侧装载（kernel attach 不可免），复访命中在座表零网络直达。 */
+  const [openingSession, setOpeningSession] = useState<null | { journalId: string; root: string }>(null);
   /** G14.29 辅助会话 sink 表(sideId → sink ref):连接帧按键路由到旁路 Chat(板/委派/子智能体不聚) */
   const sideSinksRef = useRef<Map<string, MutableRefObject<ChatSink | null>>>(new Map());
   /** side 父会话表(sideId → 主会话 id;2026-11-07 用户裁定「辅助投影挂到主对话下」):板/委派
@@ -500,9 +505,9 @@ function AppShell(): JSX.Element {
     };
   }, []);
   /** exchange 序列本体（?tk= 挂载进入与被接管后的「重新连接」共用单点）：
-   *  reloadAfter=true（4001 被踢接管重连）：旧 WS 已进 closed 终态永不自重连，换票 200 拿回
-   *  新 sx_expose_con cookie 后写接续标记并整页重载建新 WS；false（首次 ?tk= 进入）：落标记+
-   *  留存票+清参 → 步 2 等待 WS open */
+   *  reloadAfter=true（4001 被踢接管重连）：旧 WS 已进 closed 终态，换票 200 拿回新 cookie 后
+   *  就地 reopenEvents 重建 WS（2026-12-02 平滑过渡——不再整页 reload）；false（首次 ?tk= 进入）：
+   *  落标记+留存票+清参 → 步 2 等待 WS open */
   const runExposeGateExchange = useCallback((tk: string, reloadAfter = false): void => {
     exposeGateModeRef.current = 'tk';
     setExposeGate({
@@ -529,13 +534,34 @@ function AppShell(): JSX.Element {
       try {
         sessionStorage.setItem('sx-expose', '1');
         sessionStorage.setItem('sx-expose-tk', tk); // 留存票:被接管后「重新连接」重新 exchange 夺回槽位
-        if (reloadAfter) sessionStorage.setItem('sx-expose-reconnecting', '1');
       } catch {
         // 隐私档:标记/留存票缺席仅弱化对应提示与重连面
       }
       if (reloadAfter) {
-        setExposeGate({ step: 1, status: 'active', hint: t('Verified, re-entering workspace…', '验证通过，正在重新进入工作区…') });
-        setTimeout(() => location.reload(), 60); // 先画出过渡态再重载（4001 后旧 WS 为 closed 终态）
+        // 2026-12-02 重连平滑过渡：换票 200 新 cookie 已落，就地重开事件流（reopenEvents）即可回到
+        // open——不再整页 reload（隧道下重拉整个 SPA=数秒白屏，用户实测「重新连接卡一下」）。
+        // 门面滑回步 2（等待配对）→ WS open 由 connState effect 推进步 3，全程无白屏无闪断。
+        setExposeKicked(false);
+        setExposeUrlChanged(false);
+        setExposeHidden(true);
+        setExposeGate({ step: 1, status: 'active', hint: t('Verified, restoring live connection…', '验证通过，正在恢复连接…') });
+        const c = connRef.current;
+        if (c !== null && typeof c.reopenEvents === 'function') {
+          c.reopenEvents();
+          setExposeGate({ step: 2, status: 'active', hint: t('Restoring live connection…', '正在恢复实时连接…') });
+          // 8s 未回 open：转网络失败态可重试（不让门面无限空转；随后 open 也由关闭/fail 面自愈）
+          window.setTimeout(() => {
+            if (connRef.current?.state() !== 'open') gateFail(0, gateNetworkFail());
+          }, 8000);
+          return;
+        }
+        // 兜底（连接对象无 reopenEvents）：维持原整页重入语义
+        try {
+          sessionStorage.setItem('sx-expose-reconnecting', '1');
+        } catch {
+          // 隐私档忽略
+        }
+        setTimeout(() => location.reload(), 60);
         return;
       }
       setExposeKicked(false); // 重换票即接管:被踢态复位
@@ -662,7 +688,7 @@ function AppShell(): JSX.Element {
     if (act === 'exchange') {
       const tk = exposeStoredTk();
       if (tk !== undefined) {
-        runExposeGateExchange(tk, true); // 重换票接管 + reload 建新 WS（4001 后旧 WS 为 closed 终态）
+        runExposeGateExchange(tk, true); // 重换票接管 + reopenEvents 就地重建 WS（4001 后旧 WS 为 closed 终态）
         return;
       }
     }
@@ -790,6 +816,7 @@ function AppShell(): JSX.Element {
 
   /** kindHint(2026-11-17):打开链已知会话形态(sunx attach 应答/新建链)——首帧即定格欢迎面,免 title GET 竞态 */
   const openSession = (sessionId: string, root: string, journalId?: string, inheritWelcomeDraft = false, kindHint?: string): void => {
+    setOpeningSession(null); // 冷开过渡面收口(attach 落定/在座直达都经此接位)
     setSchedulesMain(false); // 任何会话导航都关定时任务层(记录打开会话/侧栏点会话同路)
     // 同点关群聊页（2026-11-28 五轮复裁定「点击群组没有去掉会话的选中,再次点击该会话无法回到
     // 这个会话,还显示在群聊中」根修）：openSessionId 同值时关群 effect 不触发,必须在导航点关
@@ -924,6 +951,7 @@ function AppShell(): JSX.Element {
 
   /** 返回欢迎态的壳层清场(记录面分离:backHome 记史,导航回放经 applyNav 复用本函数) */
   const leaveToWelcome = useStableCallback((): void => {
+    setOpeningSession(null); // 回欢迎页=放弃在途冷开过渡面
     setSchedulesMain(false);
     setCachedSeats([]); // 回欢迎页释放驻留 DOM(内存有界;再开走 chatMem 快路径)
     sessionRef.current = '';
@@ -1151,6 +1179,19 @@ function AppShell(): JSX.Element {
     closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage });
+  /** 会话冷开过渡面开始/失败（2026-12-02 用户反馈「切换会话 3-5s 导航卡住」）：侧栏冷点先收
+   *  抽屉/退层并盖主区平滑面（begin 在 attach 前发），attach 失败清面+toast（抽屉已收，行内错误
+   *  不可见故上抛）。成功经 openSession 单点收面。 */
+  const beginOpeningSessionStable = useStableCallback((journalId: string, root: string): void => {
+    closeMenuDrawer(); // 只收浮窗抽屉(宽屏分栏菜单不折叠——既有 openSessionFromMenu 同语义)
+    setSchedulesMain(false);
+    setGroupChatId(null);
+    setOpeningSession({ journalId, root });
+  });
+  const failOpeningSessionStable = useStableCallback((err: unknown): void => {
+    setOpeningSession(null);
+    showOpError(err);
+  });
   /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H) */
   const { onActivateTab, onTabMeta, services, bgRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
   const activeTab = tabState.tabs.find((t) => t.uid === tabState.activeUid) ?? null;
@@ -1243,6 +1284,9 @@ function AppShell(): JSX.Element {
   //  左上角配置的打开方式外开)——Chat/tabs 全子树可达
   const shellPanes: AppShellPanesProps = {
     openDirectoryPath,
+    openingSession,
+    onOpenPending: beginOpeningSessionStable,
+    onOpenFailed: failOpeningSessionStable,
     sidebarFloating,
     tabState,
     menuFloating,

@@ -143,6 +143,25 @@ describe('ProjectMenu(G14.9 launcher IA:RECENTS 主列表 + 项目启动器)', (
     await waitFor(() => expect(row.closest('.sx-session-row')!.querySelector('.sx-session-dot.unseen')).toBeNull());
   });
 
+  it('冷开过渡面(2026-12-02):冷点会话 attach 在途先发 onOpenPending(先切面后加载);失败上抛 onOpenFailed 且不打开', async () => {
+    const conn = makeConn();
+    let rejectAttach!: (e: unknown) => void;
+    (conn as unknown as { attach: unknown }).attach = vi.fn(
+      () => new Promise((_resolve, reject) => { rejectAttach = reject; }),
+    );
+    const onOpenPending = vi.fn();
+    const onOpenFailed = vi.fn();
+    const onOpenSession = vi.fn();
+    renderMenu(conn, { onOpenPending, onOpenFailed, onOpenSession });
+    fireEvent.click(await screen.findByText('demo goal'));
+    // attach 未落定:宿主已收到「开始打开」(关抽屉+主区过渡面),会话尚未接位
+    await waitFor(() => expect(onOpenPending).toHaveBeenCalledWith('j1', 'D:/w/p1'));
+    expect(onOpenSession).not.toHaveBeenCalled();
+    rejectAttach(new Error('attach boom'));
+    await waitFor(() => expect(onOpenFailed).toHaveBeenCalled());
+    expect(onOpenSession).not.toHaveBeenCalled(); // 失败不打开(宿主清面+toast)
+  });
+
   it('「+ 添加工作区」:浏览器态开服务端 DirPicker → 确认登记既有目录(G14.51 只登记不建目录)', async () => {
     const conn = makeConn();
     renderMenu(conn);

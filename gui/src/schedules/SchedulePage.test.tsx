@@ -402,4 +402,15 @@ describe('SchedulePage 列表', () => {
     expect(chips.map((e) => e.textContent ?? '').some((t) => t.includes('飞书 · 项目群'))).toBe(true);
     expect(document.querySelector('.sx-schedule-target-chip.is-sunx svg')).not.toBeNull();
   });
+
+  it('SWR 缓存(2026-12-02 用户反馈「进入定时任务页面每次都会加载」):重进本页首帧直出上次列表,后台对齐不白屏', async () => {
+    const { conn, schedules } = makeConn([job({ name: '缓存任务' })]);
+    const first = render(<SchedulePage conn={conn} onOpenSession={vi.fn()} onExit={vi.fn()} />);
+    expect(await screen.findByText('缓存任务')).toBeDefined(); // 首挂落缓存
+    first.unmount();
+    schedules.mockImplementation(() => new Promise(() => undefined)); // 二次进页拉取挂起:仍应缓存直出
+    render(<SchedulePage conn={conn} onOpenSession={vi.fn()} onExit={vi.fn()} />);
+    expect(screen.getByText('缓存任务')).toBeDefined(); // 缓存直出
+    expect(screen.queryByText(bi('Loading…', '加载中…'))).toBeNull(); // 不再每次白屏加载态
+  });
 });
