@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
 import {
   generateExposeToken, verifyExposeToken, loadExposeState, saveExposeState, EXPOSE_COOKIE, isTunnelRequest,
-  ExposeManager, verifySha256, cloudflaredBinPath,
+  ExposeManager, verifySha256,
 } from './expose';
 import type { SpawnFn } from './expose';
 
@@ -327,16 +327,6 @@ describe('ExposeManager', () => {
     assert.equal(verifySha256(f, good), true);
     assert.equal(verifySha256(f, '0'.repeat(64)), false);
   });
-
-  it('cloudflaredBinPath：<dataDir>/bin 目录被创建（下载写 tmp 的 ENOENT 前置，Critical-1 回归钉）', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'expose-bin-'));
-    const binDir = join(dir, 'bin');
-    assert.equal(existsSync(binDir), false); // 前置：尚未创建
-    const p = cloudflaredBinPath(dir);
-    assert.equal(p, join(binDir, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared'));
-    assert.equal(existsSync(binDir), true); // 目录就地就位——真实下载路径 writeFileSync(tmp) 不再 ENOENT
-    assert.equal(cloudflaredBinPath(dir), p); // 幂等（recursive mkdir 对已存在目录是 no-op）
-  });
 });
 
 // ---- vendor 内嵌（Task: cloudflared 二进制内嵌进应用分发，运行时零下载）----
@@ -365,15 +355,12 @@ describe('ExposeManager vendor', () => {
     m.disable();
   });
 
-  it('vendor 存在但 hash 不符 → 回退现行路径（spawn 收到 dataDir/bin 已在位二进制路径）',
+  it('vendor 存在但 hash 不符 → 视为未命中（spawn 收到 PATH 字面 cloudflared，不触下载不落 dataDir/bin）',
     { skip: process.platform === 'darwin' ? 'darwin vendor 只验存在（tgz 信任链在发版期闭合），hash 不符场景不适用' : false },
     async () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
     const vendorDir = mkdtempSync(join(tmpdir(), 'expose-vendor-'));
     writeFileSync(join(vendorDir, VENDOR_ASSET), Buffer.from('corrupted-vendor-bytes'));
-    // 预置 dataDir/bin 二进制（模拟此前下载在位的现行路径产物）——hash 不符回退到它，测试不触真网
-    const binPath = cloudflaredBinPath(dir);
-    writeFileSync(binPath, Buffer.from('downloaded-earlier-bytes'));
     const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
     const m = new ExposeManager({
       dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn,
@@ -381,11 +368,12 @@ describe('ExposeManager vendor', () => {
     });
     const s = await m.enable();
     assert.equal(s.status, 'running');
-    assert.equal(sp.calls[0]?.cmd, binPath, 'hash 不符视为 vendor 未命中 → 回退现行路径（dataDir/bin 优先于 PATH 字面）');
+    assert.equal(sp.calls[0]?.cmd, 'cloudflared', 'hash 不符视为 vendor 未命中 → PATH 字面兜底（下载面已退役）');
+    assert.equal(existsSync(join(dir, 'bin')), false, 'dataDir/bin 不再落位（下载回退已退役）');
     m.disable();
   });
 
-  it('注册超时 respawn 复用 vendor 内嵌二进制（2026-12-01 真机复盘回归钉）：慢重启与 enable 同口径走 vendorBin，不再绕行下载回退', async () => {
+  it('注册超时 respawn 复用 vendor 内嵌二进制（2026-12-01 真机复盘回归钉）：慢重启与 enable 同口径走 vendorBin', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
     const vendorDir = mkdtempSync(join(tmpdir(), 'expose-vendor-'));
     const fixture = join(vendorDir, VENDOR_ASSET);

@@ -915,13 +915,14 @@ export interface ConfigChangedInfo {
 }
 
 /** expose 状态帧载荷（远程暴露 Task 6 装配面；gui 不跨层引 serve 类型——与 src/serve/expose.ts
- *  ExposeSnapshot 结构对齐即契约：ExposeManager 状态迁移（off/downloading/starting/running/
- *  failed）广播直发，无 seq 不补发，断线窗口由重连后 GET /expose/status 即读自愈） */
+ *  ExposeSnapshot 结构对齐即契约：ExposeManager 状态迁移（off/starting/running/failed）广播直发，
+ *  无 seq 不补发，断线窗口由重连后 GET /expose/status 即读自愈。下载态已随下载回退退役——
+ *  vendor 内嵌唯一路径，starting 前无网络阶段） */
 export interface ExposeSnapshotMsg {
-  status: 'off' | 'downloading' | 'starting' | 'running' | 'failed';
+  status: 'off' | 'starting' | 'running' | 'failed';
   /** running 态隧道公网地址（trycloudflare URL） */
   url?: string;
-  /** failed 态失败原因；downloading 态复用为下载进度文本（宿主转呈弹窗直显） */
+  /** failed 态失败原因（C 端可读文案） */
   error?: string;
 }
 

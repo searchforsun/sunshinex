@@ -11,12 +11,12 @@ import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
  * 二维码经 vi.mock('qrcode') 固定 data URL（异步 toDataURL 走 findBy 等待）。测试基准语言钉 en
  * （test-setup G14.104），断言走 bi() 双语容忍正则（D37 家族，沿 ChannelsPane.test.tsx）。
  *
- * 用例：①open=false 恒 null；②off 态开启钮 → onEnable；③downloading 态进度文案（error 字段
- * 承载）；④starting 态启动中文案；⑤running 态 URL 文本+二维码 img（toDataURL 收
- * `{url}/c?tk={token}`）；⑥running 复制钮写剪贴板；⑦重新生成链接/关闭/关闭隧道三回调（反馈轮③：
- * 「刷新」退役改「重新生成链接」走 onEnable——token 轮换并入 enable 重生语义，gui 不再调
- * token/refresh 端点）；⑧failed 态 error 文本+重试=onEnable；⑨urlChanged 面退役（归 App phone
- * banner——手机档入口自隐后弹窗在手机不可达）。
+ * 用例：①open=false 恒 null；②off 态开启钮 → onEnable；③starting 态启动中文案；④running 态
+ * URL 文本+二维码 img（toDataURL 收 `{url}/c?tk={token}`）；⑤running 复制钮写剪贴板；⑥重新生成
+ * 链接/关闭/关闭隧道三回调（反馈轮③：「刷新」退役改「重新生成链接」走 onEnable——token 轮换并入
+ * enable 重生语义，gui 不再调 token/refresh 端点）；⑦failed 态 error 文本+重试=onEnable；
+ * ⑧urlChanged 面退役（归 App phone banner——手机档入口自隐后弹窗在手机不可达）。
+ * 下载态已随下载回退退役（vendor 内嵌唯一路径）——downloading 用例一并撤销。
  */
 
 /** 双语容忍正则（D37 家族）：产品面 t() 化，测试环境钉 en，单语钉必脆 */
@@ -41,7 +41,7 @@ function makeProps(state: ExposeViewState, over: { open?: boolean; token?: strin
   };
 }
 
-describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () => {
+describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () => {
   beforeEach(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     writeText.mockClear();
@@ -65,14 +65,7 @@ describe('MobileExposeDialog（远程暴露 Task 5：六态纯呈现件）', () 
     expect(p.onClose).not.toHaveBeenCalled();
   });
 
-  /** ③ downloading 态：error 字段承载下载进度文案（宿主喂进度即直显） */
-  it('shows the download progress text carried by the error field', () => {
-    render(<MobileExposeDialog {...makeProps({ status: 'downloading', error: 'downloading cloudflared 42%' })} />);
-    expect(screen.getByText(/downloading cloudflared 42%/)).toBeDefined();
-    expect(screen.queryByRole('button', { name: bi('Enable remote access', '开启远程访问') })).toBeNull();
-  });
-
-  /** ④ starting 态：启动中文案（spinner 语义位，role=status） */
+  /** ③ starting 态：建立中文案（spinner 语义位，role=status） */
   it('shows the starting text in starting state', () => {
     render(<MobileExposeDialog {...makeProps({ status: 'starting' })} />);
     expect(screen.getByText(bi('Establishing link…', '正在建立链接…'))).toBeDefined();

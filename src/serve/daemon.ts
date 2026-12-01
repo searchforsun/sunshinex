@@ -108,8 +108,8 @@ interface GuiDaemonOpts {
   /** 通道配置注入（channels Task 8 测试面）：在场则引擎调和用此快照（configs 单一事实源），
    *  缺省 start() 调和时读全局档 channels 键（loadChannels） */
   channelsConfigs?: ChannelConfig[];
-  /** expose spawn 注入（Task 4 测试面）：透传 ExposeManager deps.spawn——测试注入 fake 不真下载/
-   *  真拉 cloudflared；缺省 undefined=真实 ensureBinary 下载 + spawn 路径 */
+  /** expose spawn 注入（Task 4 测试面）：透传 ExposeManager deps.spawn——测试注入 fake 不真拉
+   *  cloudflared；缺省 undefined=nodeSpawn 真实拉起（vendor 内嵌唯一路径，未命中 PATH 字面兜底） */
   exposeSpawn?: SpawnFn;
 }
 

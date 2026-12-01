@@ -2284,19 +2284,22 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     vi.unstubAllGlobals(); // fetch 桩只影响本簇(既有用例走 FakeConn,不触真 fetch)
   });
 
-  it('?tk= 进入:exchange 成功→URL 清参+sessionStorage 隧道标记,不阻塞进入', async () => {
+  it('?tk= 进入:exchange 成功→URL 清参+sessionStorage 隧道标记+设置重拉(语言生效链),不阻塞进入', async () => {
     history.replaceState(null, '', '/?tk=tk-secret');
     const { calls } = stubExposeFetch({
       'POST /auth/exchange': { status: 200, body: { ok: true } },
       'GET /expose/status': { status: 200, body: { snapshot: { status: 'off' } } },
     });
-    const { unmount } = mount();
+    const { conn, unmount } = mount();
     await waitFor(() => expect(calls.some((c) => c.key === 'POST /auth/exchange')).toBe(true));
     await waitFor(() => expect(sessionStorage.getItem('sx-expose')).toBe('1'));
     expect(location.search).toBe(''); // 清参(地址栏不再带票)
     const exchange = calls.find((c) => c.key === 'POST /auth/exchange')!;
     expect(JSON.parse(String(exchange.init?.body))).toEqual({ tk: 'tk-secret' });
     expect(screen.getByLabelText('welcome')).toBeDefined(); // 本地模式照常渲染(不阻塞)
+    // 手机端设置不生效根修(2026-12-01):exchange 成功 cookie 落定 → authTick +1 → settings 重拉
+    // (挂载首拉抢在 cookie 前 401 且无人重试——语言/主题从此钉死缺省)
+    await waitFor(() => expect(conn.settingsCalls.length >= 2).toBe(true));
     unmount();
   });
 
@@ -2367,7 +2370,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     unmount();
   });
 
-  it('?tk= 进入过程(反馈轮「展示进入过程」):exchange 在途 overlay「正在进入」;401 → 错误态「链接已失效」+重试钮', async () => {
+  it('?tk= 进入过程(反馈轮 2026-12-01 参考稿连接过程门):exchange 在途=步面「正在连接」;401 → 失败态「链接已失效」不给重试(旧链接已死,重试无意义)', async () => {
     window.history.replaceState(null, '', '/?tk=tk-enter'); // 带票进入(清参由 exchange 成功路径做)
     let exchangeStatus = 401;
     stubExposeFetch({
@@ -2375,9 +2378,10 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
       'POST /auth/exchange': () => ({ status: exchangeStatus, body: exchangeStatus === 200 ? { ok: true } : { error: 'unauthorized' } }),
     });
     const { unmount } = mount();
-    expect(screen.getByText(bi('Entering console…', '正在进入控制台…'))).toBeDefined(); // 在途 overlay
-    await screen.findByText(bi('Link expired or already in use.', '链接已失效或已在别处打开。')); // 401 → 错误态
-    expect(screen.getByRole('button', { name: bi('Retry', '重试') })).toBeDefined(); // 重试=reload 重换
+    expect(document.querySelector('.sx-expose-gate')).not.toBeNull(); // 连接过程门在座
+    expect(screen.getByText(bi('Connecting…', '正在连接…'))).toBeDefined(); // 步 0 在途面
+    await screen.findByText(bi('Link expired — regenerate on the desktop and scan again.', '链接已失效，请在桌面端重新生成后重新扫码。')); // 401 → 失败态(步 1)
+    expect(screen.queryByRole('button', { name: bi('Reconnect', '重新连接') })).toBeNull(); // 不给重试(重试无意义)
     window.history.replaceState(null, '', '/');
     unmount();
   });

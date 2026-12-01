@@ -10,10 +10,10 @@ import { useCopyFeedback } from '../../use-copy-feedback';
 /**
  * MobileExposeDialog——手机远程访问弹窗（远程暴露 Task 5，纯呈现件）：
  * 状态机/fetch/WS 订阅全留宿主（Task 6 App 装配，GET /expose/status + POST enable/disable +
- * ExposeFrame WS 快照），本组件只按 `state.status` 分支渲染六态：
- *   off（说明+开启远程访问）/ downloading（下载进度行——进度文本由宿主放 `error` 字段直显）/
- *   starting（启动中 spinner 文案）/ running（链接 `{url}/c?tk={token}` 文本+复制+二维码+
- *   重新生成链接+关闭隧道）/ failed（error 告警条+重试=onEnable）。
+ * ExposeFrame WS 快照），本组件只按 `state.status` 分支渲染五态：
+ *   off（说明+开启远程访问）/ starting（建立中 spinner 文案）/ running（链接 `{url}/c?tk={token}`
+ *   文本+复制+二维码+重新生成链接+关闭隧道）/ failed（error 告警条+重试=onEnable）。
+ * 下载态已随下载回退退役（vendor 内嵌唯一路径——starting 前无网络阶段）。
  * 「重新生成链接」（2026-11-29 反馈轮③）=onEnable：serve enable 重生语义（kill 旧隧道+轮换
  * token+重 spawn——新 URL 上线旧链接旧 cookie 全下线）；旧「刷新」（token/refresh 端点）退役出
  * gui 面（serve API 保留不动）。旧 `urlChanged` prop 一并退役（反馈轮②④：手机档入口自隐后弹窗
@@ -27,10 +27,10 @@ import { useCopyFeedback } from '../../use-copy-feedback';
  * link 换代即废），img 尺寸钉 180×180。字符串一律渲染期 t(en,zh)（G14.213 设置面 i18n 纪律）。
  */
 export interface ExposeViewState {
-  readonly status: 'off' | 'downloading' | 'starting' | 'running' | 'failed';
+  readonly status: 'off' | 'starting' | 'running' | 'failed';
   /** running 态公网地址（宿主从 status 快照/WS 帧带出；不上屏，仅进二维码与复制面） */
   readonly url?: string;
-  /** failed 态失败原因；downloading 态复用为下载进度文本（宿主喂什么显什么） */
+  /** failed 态失败原因（C 端可读文案，宿主喂什么显什么） */
   readonly error?: string;
   /** 手机端连接态（反馈轮 2026-11-30「显示手机是否连接，不显示隧道是否运行」）：状态卡据此
    *  显示已连接/未连接——serve 消费端槽位+存活隧道 WS 双条件，status 轮询/帧面带出 */
@@ -116,18 +116,13 @@ export function MobileExposeDialog(props: {
               <div className="sx-editor-modal-fields">
               {/* C 端状态面(反馈轮 2026-11-30「中间居中显示报错/大 loading」):失败=大警示图标+主文案
                   「加载失败，请重试。」+小字技术细节+圆形重试图标钮,全部居中一体(无底部按钮分区域);
-                  downloading/starting=大 loading 居中+状态一行 */}
-              {(state.status === 'downloading' || state.status === 'starting') && (
+                  starting=大 loading 居中+状态一行 */}
+              {state.status === 'starting' && (
                 <div className="sx-expose-center" role="status">
                   <span className="run-spinner sx-expose-big-spinner" aria-hidden="true" />
                   <p className="sx-expose-center-title">
-                    {state.status === 'downloading'
-                      ? t('Preparing link…', '正在准备链接…')
-                      : t('Establishing link…', '正在建立链接…')}
+                    {t('Establishing link…', '正在建立链接…')}
                   </p>
-                  {state.status === 'downloading' && state.error !== undefined && state.error !== '' && (
-                    <p className="sx-expose-center-detail">{state.error}</p>
-                  )}
                 </div>
               )}
               {state.status === 'failed' && (

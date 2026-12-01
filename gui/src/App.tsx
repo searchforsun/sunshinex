@@ -44,6 +44,7 @@ import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
 import type { ExposeViewState } from './components/mobile-expose/MobileExposeDialog';
+import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate';
 import type { ExposeSnapshotMsg } from './connection-types';
 
 /**
@@ -299,7 +300,7 @@ function AppShell(): JSX.Element {
    *  状态面:exposeState 五态初值经 GET /expose/status,kind:'expose' 帧到达覆盖(daemon ExposeManager
    *  状态迁移广播);token 只从 status 应答带出(WS 帧/enable/refresh 应答均不带——serve 字段面实测,
    *  refresh/enable 后补 GET)。enable 是长动作(可能下载二进制,秒级到分钟级):点击乐观置 starting,
-   *  期间帧(downloading/starting/running/failed)覆盖;防重入。urlChanged 置位/复位归宿主(评审交接 2):
+   *  期间帧(starting/running/failed)覆盖;防重入。urlChanged 置位/复位归宿主(评审交接 2):
    *  running 帧且 url ≠ 已展示基线且 sessionStorage 有 sx-expose 标记 → 置真;一致帧(手动 enable
    *  重开成功的帧回执)→ 复位。 */
   const [exposeState, setExposeState] = useState<ExposeViewState>({ status: 'off' });
@@ -310,10 +311,21 @@ function AppShell(): JSX.Element {
    *  ?tk= exchange 成功即时补置真（首次带票进入档，早于标记落盘的读点）——真则 ProjectMenu 手机
    *  图标钮不渲染（手机端不再暴露「再开一条隧道」的入口，入口自隐） */
   const [exposeHidden, setExposeHidden] = useState(() => exposeMarkerPresent());
-  /** ?tk= 进入过程（反馈轮 2026-11-29「进入的时候展示进入过程」）：''=非进入流；entering=exchange
-   *  在途（全屏 overlay「正在进入控制台」）；failed=票据失效/网络败（overlay 错误文案+重试钮——
-   *  失败不清 ?tk= 故重试=reload 原样重换）。手机档可见的进入面，本机直连永不触发 */
-  const [exposeEntering, setExposeEntering] = useState<'' | 'entering' | 'failed'>('');
+  /** 手机档连接过程门（反馈轮 2026-12-01 参考稿，自 exposeEntering 一行 overlay 演进为四步进度面）：
+   *  null=门不在座；step 0..3（连接中转服务/设备鉴权/等待桌面端配对/同步工作区）+ status
+   *  active/ready/failed。三条进入路径——①?tk= 首次进入（exchange 序列驱动步 0→1→2）；
+   *  ②配对推进（WS open 驱动步 2→3）；③手机档掉线重连（曾连接后 connState≠open，重连模式门
+   *  面步 0/1 记已过、从配对步起走）。failed 带 C 端文案与 canRetry（链接已失效类不给钮） */
+  const [exposeGate, setExposeGate] = useState<null | { step: 0 | 1 | 2 | 3; status: 'active' | 'ready' | 'failed'; error?: string; canRetry?: boolean }>(null);
+  /** 门面模式（ref 免 dep 抖动）：'tk'=?tk= 首次进入序列；'reconnect'=手机档掉线重连——重试钮
+   *  语义分叉（前者重走序列/探活后整页重入，后者探活后整页重入） */
+  const exposeGateModeRef = useRef<'tk' | 'reconnect'>('tk');
+  /** 曾连接旗（手机档重连门的触发前提：只在「连接过又掉」时进门，冷启 connecting 不打扰） */
+  const exposeEverOpenRef = useRef(false);
+  /** 设置/外观重拉计数（手机端设置不生效根修）：exchange 成功（cookie 落定）与门内同步步各
+   *  +1——useAppearanceSync 两 effect 以此入 deps，重拉 settings/gui-state（首次进入时它们的
+   *  挂载首拉抢在 cookie 落定前 401，无人重试=语言/主题钉死缺省） */
+  const [exposeAuthTick, setExposeAuthTick] = useState(0);
   /** 隧道消费端被踢（反馈轮「一个链接同时只允许一个消费端」）：服务端 4001 superseded 关闭本连接
    *  （新设备扫码接管）→ 终态横幅「链接已在其他设备打开，本机已下线」，不再自动消失 */
   const [exposeKicked, setExposeKicked] = useState(false);
@@ -395,43 +407,125 @@ function AppShell(): JSX.Element {
       applyExposeToken(undefined);
     }
   }, [applyExposeConnected, applyExposeToken, fetchExposeStatus]);
-  /** ?tk= 进入序列(挂载一次,不阻塞主渲染):POST /auth/exchange 换 cookie——200 落 sessionStorage
-   *  隧道标记 + replaceState 清参(地址栏不再带票,刷新/分享不泄);401/网络败不清参不阻塞(本地模式
-   *  照常进入,失败可见于留存的 ?tk=) */
+  /** ?tk= 进入序列（挂载一次，不阻塞主渲染）：连接过程门步 0→2 驱动——exchange 在途=步 0
+   *  （连接中转服务）；任何 HTTP 应答=中转可达步 0 过；200 落 sessionStorage 隧道标记 +
+   *  replaceState 清参（地址栏不再带票，刷新/分享不泄）+设置重拉计数 +1 → 步 2（等待配对，
+   *  WS open 后由 connState effect 推进）；401=步 1 失败「链接已失效」（不给重试——旧链接已死，
+   *  须桌面端重新生成后重扫）；网络败=步 0 失败可重试。失败不清参不标记（本机模式照常进入，
+   *  失败可见于留存的 ?tk=） */
+  const gateFail = useCallback((step: 0 | 1 | 2 | 3, error: string, canRetry: boolean): void => {
+    setExposeGate({ step, status: 'failed', error, canRetry });
+  }, []);
+  const gateReachErrMsg = t('Cannot reach the server. Check your network and retry.', '无法连接服务器，请检查网络后重试。');
+  const gateExpiredErrMsg = t('Link expired — regenerate on the desktop and scan again.', '链接已失效，请在桌面端重新生成后重新扫码。');
   useEffect(() => {
     const tk = new URLSearchParams(location.search).get('tk');
     if (tk === null || tk === '') return;
     let alive = true;
-    setExposeEntering('entering'); // 进入过程面（反馈轮）：overlay「正在进入控制台」直到 exchange 落定
+    exposeGateModeRef.current = 'tk';
+    setExposeGate({ step: 0, status: 'active' });
     void (async (): Promise<void> => {
+      let res: Response;
       try {
-        const res = await fetch(`${exposeBase()}/auth/exchange`, {
+        res = await fetch(`${exposeBase()}/auth/exchange`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ tk }),
         });
-        if (!alive || !res.ok) {
-          // 401=票据失效（token 已轮换/已在别处接管）：overlay 错误态——留参不标记，重试=reload 重换
-          if (alive) setExposeEntering('failed');
-          return;
-        }
-        try {
-          sessionStorage.setItem('sx-expose', '1');
-        } catch {
-          // 隐私档:标记缺席仅弱化「链接已变更」提示
-        }
-        setExposeHidden(true); // 首次带票进入即手机档:侧栏手机图标钮同步隐去(反馈轮④,不等刷新)
-        setExposeEntering(''); // 进入成功:收 overlay 进控制台
-        history.replaceState(null, '', location.pathname + location.hash);
       } catch {
-        // 网络败同 401 面:overlay 错误态（重试重换）,不清参不阻塞
-        if (alive) setExposeEntering('failed');
+        if (alive) gateFail(0, gateReachErrMsg, true);
+        return;
       }
+      if (!alive) return;
+      if (!res.ok) {
+        gateFail(1, gateExpiredErrMsg, false); // 401=票据失效（token 已轮换/已在别处接管）
+        return;
+      }
+      try {
+        sessionStorage.setItem('sx-expose', '1');
+      } catch {
+        // 隐私档:标记缺席仅弱化「链接已变更」提示
+      }
+      setExposeHidden(true); // 首次带票进入即手机档:侧栏手机图标钮同步隐去(反馈轮④,不等刷新)
+      setExposeAuthTick((v) => v + 1); // cookie 已落定:设置/外观重拉(语言等生效单点)
+      history.replaceState(null, '', location.pathname + location.hash);
+      setExposeGate({ step: 2, status: 'active' }); // 鉴权已过 → 等待桌面端配对（connState effect 推进）
     })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [gateFail, gateReachErrMsg, gateExpiredErrMsg]);
+  /** 门推进双臂（connState 驱动）：open=步 2 → 步 3（同步，sync effect 接手）+ 曾连接立旗；
+   *  手机档曾连接后掉线（≠open）且门不在座 → 重连模式门面（步 2 起走——中转/鉴权本会话已成立，
+   *  WS 自动重连在建即步面实时回绿；4001 终态由 kicked fold 臂接管） */
+  useEffect(() => {
+    if (connState === 'open') {
+      exposeEverOpenRef.current = true;
+      setExposeGate((g) => (g !== null && g.status === 'active' && g.step === 2 ? { step: 3, status: 'active' } : g));
+      return;
+    }
+    if (exposeMarkerPresent() && exposeEverOpenRef.current) {
+      exposeGateModeRef.current = 'reconnect';
+      setExposeGate((g) => (g === null ? { step: 2, status: 'active' } : g));
+    }
+  }, [connState]);
+  /** 门内同步步（步 3）：设置/外观重拉计数 +1（重连后偏好可能已变）+ settings() 实拉一次
+   *  （门面步面语义=数据真的到手；best-effort——设置失败不锁死入口，ready 后短暂停留收门）；
+   *  15s 兜底超时=步 3 失败可重试 */
+  useEffect(() => {
+    const g = exposeGate;
+    if (g === null || g.status !== 'active' || g.step !== 3) return;
+    let alive = true;
+    setExposeAuthTick((v) => v + 1);
+    const timeout = setTimeout(() => {
+      if (alive) gateFail(3, t('Sync timed out. Check the desktop connection and retry.', '同步超时，请检查桌面端连接后重试。'), true);
+    }, 15_000);
+    void (async (): Promise<void> => {
+      try {
+        await connRef.current?.settings();
+      } catch {
+        // 设置拉取败：门照常收（控制台内还有设置面/帧面自愈，不在此锁死）
+      }
+      if (!alive) return;
+      clearTimeout(timeout);
+      setExposeGate({ step: 3, status: 'ready' });
+      // 收门定时不挂 alive 旗（effect 随 gate→ready 重渲染即 cleanup——挂了就永不再收）；
+      // 卸载后 setState React 18 为静默 no-op
+      setTimeout(() => setExposeGate(null), 600); // 「已连接」短停留后收门进控制台
+    })();
+    return () => {
+      alive = false;
+      clearTimeout(timeout);
+    };
+  }, [exposeGate, gateFail]);
+  /** 门内配对步（步 2）兜底超时：WS 久候不至（桌面端睡死/断网）→ 步 2 失败可重试 */
+  useEffect(() => {
+    const g = exposeGate;
+    if (g === null || g.status !== 'active' || g.step !== 2) return;
+    const timeout = setTimeout(() => {
+      gateFail(2, t('Desktop is not responding. Make sure it is awake and online.', '桌面端未响应，请确认桌面端已启动且网络可用。'), true);
+    }, 20_000);
+    return () => clearTimeout(timeout);
+  }, [exposeGate, gateFail]);
+  /** 门在座期异常折入（kicked/urlChanged 优先级高于步面）：被踢/链接换发=终态失败不给重试 */
+  useEffect(() => {
+    if (exposeGate === null) return;
+    if (exposeKicked) gateFail(2, t('This link was opened on another device.', '链接已在其他设备打开，本机已下线。'), false);
+    else if (exposeUrlChanged) gateFail(2, t('Link changed — scan the new QR code.', '链接已变更，请重新扫码。'), false);
+  }, [exposeKicked, exposeUrlChanged, exposeGate, gateFail]);
+  /** 门重试钮（failed + canRetry 单回调）：探活 /expose/status——任何 HTTP 应答=服务在，
+   *  整页重入干净重走（tk 在参即原样重换；cookie 在档即秒进）；网络败=步 0 失败留在门面 */
+  const onExposeGateRetry = useCallback((): void => {
+    setExposeGate({ step: 0, status: 'active' });
+    void (async (): Promise<void> => {
+      try {
+        await fetch(`${exposeBase()}/expose/status`);
+        location.reload(); // 服务在（401 也算——可达性即目的）：整页重入
+      } catch {
+        gateFail(0, gateReachErrMsg, true);
+      }
+    })();
+  }, [gateFail, gateReachErrMsg]);
   /** expose 初值拉取(挂载一次;幂等——StrictMode 双跑无害) */
   useEffect(() => {
     void fetchExposeStatus();
@@ -440,7 +534,7 @@ function AppShell(): JSX.Element {
   const onExposeEnable = useCallback((): void => {
     if (exposeEnablingRef.current) return;
     exposeEnablingRef.current = true;
-    setExposeState({ status: 'starting' }); // 乐观态:下载/启动期帧(downloading/starting/…)随迁覆盖
+    setExposeState({ status: 'starting' }); // 乐观态:建立期帧(starting/…)随迁覆盖
     void (async (): Promise<void> => {
       try {
         const res = await fetch(`${exposeBase()}/expose/enable`, { method: 'POST' });
@@ -517,7 +611,7 @@ function AppShell(): JSX.Element {
 
   /** 外观偏好同步(use-appearance-sync 单点,2026-10-27 技术债轮 D53 批E 外提):语言源随 daemon
    *  settings + 公共持久化偏好上收(/app/gui-state 覆盖本地,zoom/theme/fontPreset)两件一次性同步 */
-  useAppearanceSync(connInstance);
+  useAppearanceSync(connInstance, exposeAuthTick);
 
   useEffect(() => () => resizeCleanupRef.current?.(), []);
 
@@ -1127,8 +1221,9 @@ function AppShell(): JSX.Element {
       <AppShellPanes {...shellPanes} />
       {/* 手机档状态横幅（反馈轮「进入过程/异常态」）：kicked（被新设备接管，终态）> 链接已变更
           （隧道换发需重扫）> 连接面（connecting/reconnecting）。仅隧道进入档在座；本机直连零渲染。
+          连接过程门在座期整体抑制（门面即更完整的连接/异常呈现，双层同显反而噪声）。
           role=alert（kicked）与 status（提示性）分语义 */}
-      {exposeHidden && (() => {
+      {exposeHidden && exposeGate === null && (() => {
         const kickedMsg = t('This link was opened on another device — this session is offline.', '链接已在其他设备打开，本机已下线。');
         const changedMsg = t('Link changed — scan the new QR code.', '链接已变更，请重新扫码。');
         const connMsg = connState === 'connecting'
@@ -1144,25 +1239,17 @@ function AppShell(): JSX.Element {
           </div>
         );
       })()}
-      {/* ?tk= 进入过程面（反馈轮）：exchange 在途=「正在进入控制台」；票据失效/网络败=错误态+重试
-          （失败不清 ?tk=，重试=reload 原样重换）。全屏 overlay，落定即收 */}
-      {exposeEntering !== '' && (
-        <div className="sx-expose-overlay" role={exposeEntering === 'failed' ? 'alert' : 'status'}>
-          {exposeEntering === 'entering' ? (
-            <div className="sx-expose-overlay-msg">{t('Entering console…', '正在进入控制台…')}</div>
-          ) : (
-            <>
-              <div className="sx-expose-overlay-msg">{t('Link expired or already in use.', '链接已失效或已在别处打开。')}</div>
-              <button
-                type="button"
-                className="sx-btn-primary"
-                onClick={() => location.reload()}
-              >
-                {t('Retry', '重试')}
-              </button>
-            </>
-          )}
-        </div>
+      {/* 手机档连接过程门（反馈轮 2026-12-01 参考稿）：?tk= 进入序列/掉线重连共用的全屏四步
+          进度面——步态/异常/重试全由 exposeGate 状态机驱动（呈现件零逻辑）。failed 不自动收门
+          （用户读完错误文案/点重试），ready 短停留自动收 */}
+      {exposeGate !== null && (
+        <ExposeConnectGate
+          step={exposeGate.step}
+          status={exposeGate.status}
+          errorText={exposeGate.error}
+          canRetry={exposeGate.canRetry === true}
+          onRetry={onExposeGateRetry}
+        />
       )}
       {/* 远程访问弹窗(远程暴露 Task 5 呈现件 + 本宿主状态机装配):App 级覆盖层,ModalShell
           固定定位遮罩就地渲染免 portal——开合/六态/二维码全由 expose 簇状态驱动 */}

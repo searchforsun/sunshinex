@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { execFileSync, spawn as nodeSpawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn as nodeSpawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { Readable } from 'node:stream';
@@ -91,7 +91,7 @@ export function mintConsumerId(): string {
 // Task 2: ExposeManager——cloudflared 子进程生命周期（quick tunnel）
 // ====================================================================
 
-export type ExposeStatus = 'off' | 'downloading' | 'starting' | 'running' | 'failed';
+export type ExposeStatus = 'off' | 'starting' | 'running' | 'failed';
 export interface ExposeSnapshot { status: ExposeStatus; url?: string; error?: string }
 
 /** node ChildProcess 的结构子集——便于测试注入 fake（EventEmitter 形态即可） */
@@ -127,17 +127,10 @@ export const CLOUDFLARED_SHA256: Record<string, string> = {
   'cloudflared-darwin-arm64.tgz': 'f6d58eeec91ad1ec5fd1f7e4a587303772929b2625be5d24068033851c36ff55',
 };
 
-/** 文件 sha256 与期望值比对（下载校验面；测试只走 fixture 单测，不真下二进制） */
+/** 文件 sha256 与期望值比对（vendor 哈希复验面；测试只走 fixture 单测） */
 export function verifySha256(file: string, expected: string): boolean {
   const actual = createHash('sha256').update(readFileSync(file)).digest('hex');
   return actual === expected.toLowerCase();
-}
-
-/** 当前平台对应的官方 release asset 名（win32 exe / linux 裸二进制 / darwin tgz）——下载回退面用 */
-function cloudflaredAsset(): string {
-  if (process.platform === 'win32') return 'cloudflared-windows-amd64.exe';
-  if (process.platform === 'linux') return 'cloudflared-linux-amd64';
-  return process.arch === 'arm64' ? 'cloudflared-darwin-arm64.tgz' : 'cloudflared-darwin-amd64.tgz';
 }
 
 /** 包根 vendor/cloudflared 定位（src/serve 与 dist/serve 同深度，编译后即包根下 vendor/cloudflared——
@@ -152,7 +145,8 @@ function cloudflaredVendorAsset(): string {
 }
 
 /**
- * vendor 内嵌二进制解析：平台对应文件存在即返回路径；未命中 / hash 不符返回 undefined（调用方走现行下载回退）。
+ * vendor 内嵌二进制解析：平台对应文件存在即返回路径；未命中 / hash 不符返回 undefined（调用方按
+ * 未命中处理——运行面回落 PATH 字面，测试面据此断言注入路径）。
  * 校验口径分平台：
  * - win/linux：vendor 文件即官方 release 原件（无后缀差异），按 hash 表复验 sha256 防发版包搬运/解压损坏
  *   （表缺该平台条目同按未命中处理，不给未校验文件放行）；
@@ -169,68 +163,27 @@ function resolveVendorBinary(vendorDir: string, hashes: Record<string, string>, 
   }
   const expected = hashes[name];
   if (expected === undefined || !verifySha256(p, expected)) {
-    log?.(`expose: vendored ${name} 缺失 hash 表条目或 sha256 不符 → 回退下载`);
+    log?.(`expose: vendored ${name} 缺失 hash 表条目或 sha256 不符 → 视为未命中`);
     return undefined;
   }
   log?.(`expose: using vendored cloudflared (${name})`);
   return p;
 }
 
-/** 仅算路径不落目录（vendor 未命中回退面的无副作用探测——vendor 命中面不得创建 dataDir/bin） */
-function dataDirBinPath(dataDir: string): string {
-  return join(dataDir, 'bin', process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
-}
-
-/** 二进制落位单点：<dataDir>/bin/cloudflared(.exe)，目录不存在就地建（下载写 tmp 的 ENOENT 前置——评审 Critical-1 修复面，单测钉死） */
-export function cloudflaredBinPath(dataDir: string): string {
-  const binDir = join(dataDir, 'bin');
-  mkdirSync(binDir, { recursive: true });
-  return dataDirBinPath(dataDir);
-}
-
 /**
- * 二进制定位（下载回退面前置 vendor 解析）：
- * ① vendor 命中 → 直接用包内二进制路径——跳过下载、不写 dataDir/bin（零下载分发面：用户不再见「正在下载运行时」）；
- * ② 未命中 → 现行下载回退路径（与 vendor 引入前逐字一致：dataDir/bin 已在位直接用，否则官方 release 下载 + sha256 校验落位）
- */
-async function ensureBinary(dataDir: string, log?: (m: string) => void, vendorDir?: string, vendorHashes?: Record<string, string>): Promise<string> {
-  const vendor = resolveVendorBinary(vendorDir ?? PACKAGE_VENDOR_DIR, vendorHashes ?? CLOUDFLARED_SHA256, log);
-  if (vendor !== undefined) return vendor;
-  const binPath = cloudflaredBinPath(dataDir); // 目录已就位，写 tmp/解压不再 ENOENT
-  const binDir = join(dataDir, 'bin');
-  if (existsSync(binPath)) return binPath;
-  const asset = cloudflaredAsset();
-  const url = `https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/${asset}`;
-  log?.(`expose: downloading ${asset}@${CLOUDFLARED_VERSION}`);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${asset}`);
-  const tmp = `${binPath}.download`;
-  writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
-  if (!verifySha256(tmp, CLOUDFLARED_SHA256[asset])) {
-    unlinkSync(tmp);
-    throw new Error(`sha256 mismatch for ${asset}`);
-  }
-  if (asset.endsWith('.tgz')) {
-    execFileSync('tar', ['-xzf', tmp, '-C', binDir]); // darwin 官方只发 tgz，解出 cloudflared
-    unlinkSync(tmp);
-    if (!existsSync(binPath)) throw new Error('cloudflared tgz 解压后缺二进制');
-  } else {
-    renameSync(tmp, binPath);
-  }
-  if (process.platform !== 'win32') chmodSync(binPath, 0o755);
-  return binPath;
-}
-
-/**
- * cloudflared 子进程生命周期：
+ * ExposeManager——cloudflared 子进程生命周期（quick tunnel）。
+ * 二进制定位（2026-12-01 收敛）：vendor 内嵌是唯一路径（安装包经 extraResources 随包分发，
+ * shell:dist 链 ensure-vendor.mjs 保障在位）——命中即包内路径零下载；未命中回落 PATH 字面
+ * `cloudflared`（dev 装机兜底）。旧「官方 release 下载回退 + dataDir/bin 落位」兼容面已随
+ * 内嵌分发退役（用户裁定「去掉下载等兼容旧代码」）。
  * - enable：off 冷启拉起（档内 token 复用——restore 语义）；running 再入=**重生**（2026-11-29 反馈轮③：
  *   kill 旧隧道（引用身份识别，不计崩溃）+轮换 token（refreshToken 语义内联：新 token 持久化，旧
  *   cookie 立即失效）+重新 spawn → 新 URL 上线、旧 URL 随旧进程死亡失效；单进程在管=任意时刻至多
  *   一个活链接的结构性保证）；stdout/stderr 双路扫 trycloudflare URL，命中置 running + 持久化 url
- * - in-flight downloading/starting 期间重入维持短路（返回当前快照不双下载/双 spawn）
+ * - in-flight starting 期间重入维持短路（返回当前快照不双 spawn）
  * - 崩溃进 5 分钟滑窗：窗内 < maxFails 指数退避重启（backoffMs*2^n），达上限置 failed 不再重启
  * - 主动 kill（disable/重生/enable 重建）以「进程引用身份」识别，不计崩溃不触发重启
- * - spawn 可注入（测试面）；未注入时走 ensureBinary 真实路径（vendor 内嵌命中零下载，未命中下载回退）
+ * - spawn 可注入（测试面）；未注入时 nodeSpawn 真实拉起
  */
 export class ExposeManager {
   private readonly dataDir: string;
@@ -247,7 +200,7 @@ export class ExposeManager {
   private error: string | undefined;
   private token = '';
   private enabled = false; // 用户期望态（持久化面）；failed 也算期望开
-  private enableInFlight = false; // enable 进行中旗（终审 P1 波顺手项 A）：downloading/starting 期重入短路防双下载/双 spawn
+  private enableInFlight = false; // enable 进行中旗（终审 P1 波顺手项 A）：starting 期重入短路防双 spawn
   private proc: ChildProcessLike | null = null; // 只存最新一个进程引用
   private stdoutBuf = '';
   /** stderr 扫描缓冲（2026-12-01 真机复盘拆分）：扫描面用大缓冲，错误展示面（stderrTail）只留
@@ -307,10 +260,9 @@ export class ExposeManager {
 
   /** 开启隧道：off 冷启拉起；running 再入=重生（2026-11-29 反馈轮③——非幂等早退：kill 旧隧道+
    *  轮换 token+重新 spawn，「新的上线，旧的下线」；restore() 走本函数时 status 恒 off 不触发重生，
-   *  仅真实 enable 调用重生）。in-flight downloading/starting 重入维持短路——返回当前快照不双下载/
-   *  双 spawn（终审 P1 波顺手项 A：真机路径两次 ensureBinary 并发写同一 tmp 互踩、注入路径 kill 后
-   *  无谓再 spawn。崩溃退避窗（status=starting 但旗已落）重入仍走完整路径=手动强制即刻重试，语义
-   *  保留）。promise 在 running/failed 才 settle */
+   *  仅真实 enable 调用重生）。in-flight starting 重入维持短路——返回当前快照不双 spawn
+   *  （终审 P1 波顺手项 A。崩溃退避窗（status=starting 但旗已落）重入仍走完整路径=手动强制
+   *  即刻重试，语义保留）。promise 在 running/failed 才 settle */
   async enable(): Promise<ExposeSnapshot> {
     if (this.enableInFlight) return this.snapshot(); // 重入短路：返回当前快照
     const regenerate = this.status === 'running'; // running 再入=重生（反馈轮③）
@@ -338,24 +290,9 @@ export class ExposeManager {
     this.token = regenerate || typeof st?.token !== 'string' || st.token === '' ? generateExposeToken() : st.token;
     this.persistState();
 
-    let bin = 'cloudflared';
-    const vendor = this.vendorBin();
-    if (this.spawnFn) {
-      // 注入 spawn（测试面）：vendor 命中以 vendor 路径 spawn（观察面，不触下载）；未命中保持现行语义——
-      // 二进制视为已在位（PATH 字面解析），dataDir/bin 已在位（此前下载产物）同样优先（对齐 ensureBinary 回退序）
-      if (vendor !== undefined) bin = vendor;
-      else if (existsSync(dataDirBinPath(this.dataDir))) bin = dataDirBinPath(this.dataDir);
-    } else if (vendor !== undefined) {
-      bin = vendor; // vendor 命中：零下载零弹窗（不进 downloading 态），不写 dataDir/bin
-    } else {
-      this.transition('downloading');
-      try {
-        bin = await ensureBinary(this.dataDir, this.log, this.vendorDir, this.vendorHashes);
-      } catch (e) {
-        return this.failAs(`cloudflared 下载/校验失败: ${e instanceof Error ? e.message : String(e)}`);
-      }
-      if (!this.enabled) return this.snapshot(); // 下载期间被 disable
-    }
+    // 二进制定位单点（下载回退退役后）：vendor 内嵌命中=包内路径（注入面同径，观察断言用）；
+    // 未命中=PATH 字面 `cloudflared`（dev 装机兜底，不触网）
+    const bin = this.vendorBin() ?? 'cloudflared';
     this.transition('starting');
     this.startProc(bin);
     return new Promise<ExposeSnapshot>((resolve) => this.waiters.push(resolve));
@@ -573,31 +510,14 @@ export class ExposeManager {
     }, delay);
   }
 
-  /** 退避到期后的重启；期间被 disable/failed 则放弃。
-   *  二进制定位与 enableRun 同口径（2026-12-01 真机复盘修复）：此前 respawn 无视 vendorBin 直坠
-   *  ensureBinary——其缺省 vendor 候选只有包根路径，打包臂（vendor 在 resources/vendor）恒未命中
-   *  → 回退 GitHub 下载 → 离线/受限网即「cloudflared 下载/校验失败」假阳性（内置件明明在位） */
+  /** 退避到期后的重启；期间被 disable/failed 则放弃。二进制定位与 enableRun 同一行口径
+   *  （vendorBin 双候选 → PATH 字面），无下载面 */
   private async respawn(): Promise<void> {
     if (this.proc !== null || !this.enabled || this.status === 'off') return;
     if (this.status === 'failed' && !this.autoRetry) return; // failed 默认不自动重试;autoRetry=限流慢重试放行
     this.autoRetry = false;
     this.transition('starting');
-    let bin = 'cloudflared';
-    const vendor = this.vendorBin();
-    if (this.spawnFn) {
-      // 注入面（与 enableRun 同序）：vendor 命中以 vendor 路径重启；未命中 dataDir/bin 已在位同样优先
-      if (vendor !== undefined) bin = vendor;
-      else if (existsSync(dataDirBinPath(this.dataDir))) bin = dataDirBinPath(this.dataDir);
-    } else if (vendor !== undefined) {
-      bin = vendor; // vendor 命中：零下载零弹窗（不进 downloading 态），不写 dataDir/bin
-    } else {
-      try {
-        bin = await ensureBinary(this.dataDir, this.log, this.vendorDir, this.vendorHashes);
-      } catch (e) {
-        this.failAs(`cloudflared 下载/校验失败: ${e instanceof Error ? e.message : String(e)}`);
-        return;
-      }
-    }
+    const bin = this.vendorBin() ?? 'cloudflared';
     if (this.proc !== null || !this.enabled || this.status !== 'starting') return; // 期间被 disable/enable
     this.startProc(bin);
   }

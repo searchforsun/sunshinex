@@ -67,7 +67,7 @@ export interface ConfigChangedFrame {
   root: string | null;
 }
 
-/** expose 状态帧（远程暴露 Task 4）：ExposeManager 每次状态迁移（off/downloading/starting/running/
+/** expose 状态帧（远程暴露 Task 4）：ExposeManager 每次状态迁移（off/starting/running/
  *  failed）由 daemon ctor onChange→wsHub.broadcastFrame 直发——GUI 隧道状态卡/访问链接实时跟随，无轮询。
  *  无 seq——状态通知非事件流成员（不进环形缓冲不补发，断线窗口由重连后 GET /expose/status 即读自愈，
  *  同 config-changed 帧语义）；batch 客户端直发不经合帧窗（broadcastFrame 仅 event 入窗） */

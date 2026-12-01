@@ -5398,14 +5398,38 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
   text-align: center; font-size: calc(14px * var(--fz)); background: color-mix(in srgb, var(--accent) 12%, var(--surface-elevated));
   color: var(--fg); border-bottom: 1px solid var(--border); }
 .sx-expose-banner[role='alert'] { background: color-mix(in srgb, var(--err) 14%, var(--surface-elevated)); color: var(--err); border-bottom-color: color-mix(in srgb, var(--err) 40%, transparent); }
-/* ?tk= 进入过程全屏 overlay:entering=status 文案;failed=错误文案+重试钮(列排居中) */
-.sx-expose-overlay { position: fixed; inset: 0; z-index: 96; background: var(--surface-elevated); display: flex;
-  flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; }
-.sx-expose-overlay-msg { font-size: calc(15px * var(--fz)); color: var(--fg-secondary); }
-.sx-expose-overlay[role='alert'] .sx-expose-overlay-msg { color: var(--err); font-weight: 600; }
-.sx-expose-overlay button { padding: 6px 20px; border: 1px solid transparent; border-radius: var(--radius-md);
-  background: var(--fg); color: var(--fg-on-solid); min-width: 32px; min-height: 32px; }
-.sx-expose-overlay button:hover { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); }
+/* 手机档连接过程门(2026-12-01 参考稿,自 sx-expose-overlay 一行文案演进为四步进度面):
+   全屏门面与 index.html #boot splash 同 z(后入 DOM 恒在上)——手机进入期盖过通用 splash,
+   就绪交接不双 loading;failed=错误文案+重试钮(canRetry=false 不给,链接已失效类重试无意义) */
+.sx-expose-gate { position: fixed; inset: 0; z-index: 2147483647; background: var(--surface-elevated); display: flex;
+  align-items: center; justify-content: center; padding: 24px; }
+.sx-expose-gate-card { width: min(420px, 100%); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); padding: 22px 24px;
+  display: flex; flex-direction: column; gap: 14px; }
+.sx-expose-gate-head { display: flex; align-items: center; gap: 10px; }
+.sx-expose-gate-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--accent); }
+.sx-expose-gate-dot.active { animation: sx-expose-gate-pulse 1.4s ease-in-out infinite; }
+.sx-expose-gate-dot.ready { background: var(--ok, #34a853); }
+.sx-expose-gate-dot.failed { background: var(--err); }
+@keyframes sx-expose-gate-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+.sx-expose-gate-title { margin: 0; font-size: calc(15px * var(--fz)); font-weight: 600; color: var(--fg); }
+.sx-expose-gate-desc { margin: -6px 0 0; font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
+.sx-expose-gate-steps { display: flex; flex-direction: column; gap: 8px; }
+.sx-expose-gate-step { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-md); padding: 10px 14px; font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
+.sx-expose-gate-step.done { color: var(--fg); }
+.sx-expose-gate-step.active { color: var(--fg); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.sx-expose-gate-step.error { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, var(--border)); }
+.sx-expose-gate-step-index { flex: none; opacity: 0.65; }
+.sx-expose-gate-step-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-expose-gate-step-state { margin-left: auto; flex: none; display: inline-flex; align-items: center; }
+.sx-expose-gate-step-state .run-spinner { width: 13px; height: 13px; }
+.sx-expose-gate-err { margin: 0; font-size: calc(13px * var(--fz)); color: var(--err); }
+.sx-expose-gate-actions { display: flex; justify-content: center; padding-top: 2px; }
+.sx-expose-gate-actions button { display: inline-flex; align-items: center; gap: 8px; min-height: 32px;
+  padding: 6px 20px; border: 1px solid transparent; border-radius: var(--radius-md);
+  background: var(--fg); color: var(--fg-on-solid); font-size: calc(13px * var(--fz)); cursor: pointer; }
+.sx-expose-gate-actions button:hover { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); }
 /* ===== 远程暴露反馈轮(2026-11-29)①②:主题快捷弹层退役;手机图标钮 footer 左缘对齐上方图标钮列 ===== */
 
 /* footer 收敛为[手机控制,设置]:既有 .sx-menu-foot .sx-iconbtn{margin-left:auto} 保留(设置钮钉右,

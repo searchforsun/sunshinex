@@ -18,8 +18,12 @@ import { applyShortcutOverridesRemote } from './shortcuts/store';
  * 模块级非响应式,tick 驱动宿主重渲染使静止页面即时翻语言);②公共持久化偏好上收(2026-10-24
  * 用户裁定「能放到公共持久化的务必放」:连接就绪即拉 /app/gui-state 公共档覆盖本地
  * ui-zoom/theme/font-preset,此后变更经 notifyUiPref 去抖双写)。
+ * @param authTick 鉴权重拉计数(2026-12-01 手机端设置不生效根修):手机档 ?tk= 进入时本 hook
+ * 的挂载首拉抢在 exchange cookie 落定前 401 且无人重试——语言/主题钉死缺省。宿主在 exchange
+ * 成功与门内同步步各 +1 计数,两 effect 以此入 deps 整组重拉(本机直连恒 0 零变化;initUiPrefSync
+ * 幂等可重入——重复 init 只是重拉覆盖,无监听堆积)。
  */
-export function useAppearanceSync(connInstance: Connection | null): void {
+export function useAppearanceSync(connInstance: Connection | null, authTick = 0): void {
   /** G14.104 语言切换重渲染触发(t 为模块级非响应式) */
   const [, setLangTick] = useState(0);
   /** GUI chrome 双语(G10-C3c):语言源 = daemon settings language 键,连接装配即同步 */
@@ -33,7 +37,7 @@ export function useAppearanceSync(connInstance: Connection | null): void {
       },
       () => {},
     );
-  }, [connInstance]);
+  }, [connInstance, authTick]);
 
   /** 公共持久化偏好上收(2026-10-24 用户裁定「能放到公共持久化的务必放」):连接就绪即拉
    *  /app/gui-state 公共档覆盖本地(ui-zoom/theme),此后变更经 notifyUiPref 去抖双写。
@@ -58,5 +62,5 @@ export function useAppearanceSync(connInstance: Connection | null): void {
       shortcuts: applyShortcutOverridesRemote, // 2026-11-25 快捷键注册表轮:公共档权威整表回灌
       ...booleanPrefAppliers(),
     });
-  }, [connInstance]);
+  }, [connInstance, authTick]);
 }
