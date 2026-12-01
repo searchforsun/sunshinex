@@ -556,6 +556,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                     minimap: { enabled: false },
                     scrollBeyondLastLine: false,
                     lineNumbersMinChars: 3,
+                    stickyScroll: { enabled: false }, // 2026-11-29 用户裁定「方法头覆盖右上角复制/换行钮」:只读预览器不需要 IDE 贴顶方法头(monaco 新版默认开),覆盖面退役
                     // 歧义字符横幅退役(2026-11-11 用户裁定「去掉源文件上面的提示」):中文注释即触发,纯噪音
                     unicodeHighlight: { ambiguousCharacters: false, invisibleCharacters: false, nonBasicASCII: false },
                     ...monacoCodeFontOptions(), // 字体预设:字号/字族/行高随 --f-code(热更见上)
