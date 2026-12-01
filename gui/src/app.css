@@ -3567,8 +3567,10 @@ input.sx-setting-input { width: 100%; }
    （标题/动作/×）会把动作挤中央——动作槽 margin-left auto 贴齐 × 钮,标题独占左侧 */
 .sx-modal-head-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
 .sx-editor-modal-head h3 { margin: 0; font-size: calc(14px * var(--fz)); }
-.sx-editor-modal-close { border: none; background: transparent; color: var(--fg-icon); font-size: calc(16px * var(--fz)); line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: var(--radius-sm); }
+/* 统一 32×32 触控目标(2026-12-01 用户裁定「X 有点小,hover 不均衡」——与 dirpicker-head 32px 关闭钮同规;inline-flex 居中修 hover 底偏移) */
+.sx-editor-modal-close { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; background: transparent; color: var(--fg-icon); font-size: calc(18px * var(--fz)); line-height: 1; cursor: pointer; border-radius: var(--radius-sm); flex: none; }
 .sx-editor-modal-close:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.dirpicker-head button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); } /* 头关闭钮 hover 底与 EditorModal 同规(2026-12-01) */
 .sx-editor-modal-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 18px 20px; overflow-y: auto; }
 .sx-editor-modal-fields { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .sx-editor-modal-actions { margin-top: auto; }
