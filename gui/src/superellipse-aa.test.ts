@@ -226,5 +226,32 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     expect(css).toContain('*, ::before, ::after { corner-shape: superellipse(1.5); }');
     expect(css).toContain("html[data-cpu-raster='1']");
     expect(css).toContain("html[data-se-aa='1']");
+    // 亮色白撞白高价值面补 1px 极淡边线（含非 .sx-settings-main 内的 .sx-rc/.sx-sunxboard-card，不波及暗色、diff 卡与产物卡）
+    expect(css).toContain("[data-theme='light'] .sx-composer { border: 1px solid var(--border); }");
+    expect(css).toContain("[data-theme='light'] #global-tip");
+    expect(css).toContain('.sx-expose-channels-body .sx-rc');
+    expect(css).toContain('.sx-sunxboard-card');
+    expect(css).toContain('.sx-artifacts-open');
+    // 全局表单输入框、搜索框与下拉框统一 1px 边线（常态与 hover/focus 均不得被旧规则清为 border:none）
+    expect(css).not.toMatch(/\.sx-setting-input,\s*\.sx-dd-trigger\s*\{\s*border:\s*none;/);
+    expect(css).not.toMatch(/\.sx-sunx-field\s*>\s*input:focus-visible[^{]*\{[^}]*border:\s*none/);
+    expect(css).not.toMatch(/\.sx-schedule-name-input:(?:hover|focus)[^{]*\{[^}]*border:\s*none/);
+    expect(css).not.toMatch(/\.sx-raw-controls\s+button:hover[^{]*\{[^}]*border:\s*none/);
+    // 亮色下带线框的输入/下拉/线框钮 hover 不再压暗底色（旧 8%~9% 前景混色已撤，改为统一浅底+线框加深）
+    expect(css).not.toMatch(/\[data-theme='light'\]\s*:is\(\.sx-setting-input,\s*\.sx-dd-trigger\):hover/);
+    // 远程访问次级钮（停止/复制链接/重新生成/快建通道）同样有线框且 hover 只变线框
+    for (const sel of ['.sx-expose-stop', '.sx-expose-alt-row button', '.sx-expose-quick-row button']) {
+      const hoverRule = new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:hover\\s*\\{([^}]*)\\}`);
+      const m = hoverRule.exec(css);
+      expect(m).not.toBeNull();
+      expect(m![1]).toContain('border-color: var(--border-strong)');
+      expect(m![1]).not.toContain('background: color-mix');
+    }
+    expect(css).toContain('.sx-schedule-name-input');
+    expect(css).toContain('.sx-sunx-ws-bar');
+    // 亮色灰阶提亮：surface-soft 令牌提至 #f2f2f2，选中态/静态小块 8–9% 前景混色收敛到 6%
+    expect(css).toContain('--surface-soft: #f2f2f2');
+    expect(css).toMatch(/\[data-theme='light'\] :is\(\s*\.sx-tab\.active/);
+    expect(css).toContain('color-mix(in srgb, var(--fg) 6%, transparent)');
   });
 });

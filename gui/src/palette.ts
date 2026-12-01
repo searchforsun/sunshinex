@@ -47,25 +47,25 @@ export const PALETTES: readonly Palette[] = [
     id: 'light-default',
     mode: 'light',
     name: { en: 'Default', zh: '默认' },
-    tokens: { surface: '#fdfdfd', surfaceUnder: '#f9f9f9', surfaceElevated: '#ffffff', surfaceSoft: '#ececec', surfaceCode: '#fcfcfc', editor: '#fcfcfc', fg: '#1a1c1f', fgOnSolid: '#ffffff', accent: '#339cff' }, /* surface/under/code 同步纯白页与 Codex gray-50/gray-25(2026-11-12 用户裁定):xterm 画布/取值侧读不了 CSS 变量,令牌面与 app.css 同进退 */
+    tokens: { surface: '#fdfdfd', surfaceUnder: '#f9f9f9', surfaceElevated: '#ffffff', surfaceSoft: '#f2f2f2', surfaceCode: '#fcfcfc', editor: '#fcfcfc', fg: '#1a1c1f', fgOnSolid: '#ffffff', accent: '#339cff' }, /* surface/under/code 同步纯白页与 Codex gray-50/gray-25(2026-11-12 用户裁定):xterm 画布/取值侧读不了 CSS 变量,令牌面与 app.css 同进退;surfaceSoft 2026-12-01 由 #ececec 提亮一档 */
   },
   {
     id: 'light-mist',
     mode: 'light',
     name: { en: 'Mist', zh: '雾蓝' },
-    tokens: { surface: '#f3f5f9', surfaceUnder: '#e9edf3', surfaceElevated: '#ffffff', surfaceSoft: '#e3e8f0', surfaceCode: '#e8ecf2', editor: '#f9fafc', fg: '#172033', fgOnSolid: '#ffffff', accent: '#2b6be0' },
+    tokens: { surface: '#f3f5f9', surfaceUnder: '#e9edf3', surfaceElevated: '#ffffff', surfaceSoft: '#edf1f7', surfaceCode: '#e8ecf2', editor: '#f9fafc', fg: '#172033', fgOnSolid: '#ffffff', accent: '#2b6be0' },
   },
   {
     id: 'light-sage',
     mode: 'light',
     name: { en: 'Sage', zh: '鼠尾草' },
-    tokens: { surface: '#f2f5f0', surfaceUnder: '#e7ece4', surfaceElevated: '#fbfcfa', surfaceSoft: '#e1e7dd', surfaceCode: '#e6ebe2', editor: '#f8faf6', fg: '#1d261f', fgOnSolid: '#ffffff', accent: '#3d8058' },
+    tokens: { surface: '#f2f5f0', surfaceUnder: '#e7ece4', surfaceElevated: '#fbfcfa', surfaceSoft: '#edf1ea', surfaceCode: '#e6ebe2', editor: '#f8faf6', fg: '#1d261f', fgOnSolid: '#ffffff', accent: '#3d8058' },
   },
   {
     id: 'light-solarized',
     mode: 'light',
     name: { en: 'Solarized', zh: '日晒' },
-    tokens: { surface: '#f8f1dd', surfaceUnder: '#eee8d5', surfaceElevated: '#fdf6e3', surfaceSoft: '#e9e2cc', surfaceCode: '#eee8d5', editor: '#fdf6e3', fg: '#073642', fgOnSolid: '#fdf6e3', accent: '#268bd2' },
+    tokens: { surface: '#f8f1dd', surfaceUnder: '#eee8d5', surfaceElevated: '#fdf6e3', surfaceSoft: '#f3eddf', surfaceCode: '#eee8d5', editor: '#fdf6e3', fg: '#073642', fgOnSolid: '#fdf6e3', accent: '#268bd2' },
   },
   {
     id: 'dark-default',
