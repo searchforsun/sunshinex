@@ -37,6 +37,7 @@ import { useConfigChanged } from './use-config-changed';
 import type { ConfigChangedSource } from './use-config-changed';
 import { useDeveloperMode } from '../developer-mode';
 import { zoomScale } from '../ui-zoom';
+import type { SettingsCreatePane } from './create-in-chat';
 
 /**
  * G8c T8/T9 设置态壳(设置重构轮):App settingsOpen 时整体替换三栏内容——左栏(顶栏「← 返回」
@@ -138,9 +139,12 @@ interface SettingsShellProps {
   /** 指定落点面板(托盘「快捷键」直达/全局搜索跳转):对象身份变化即切换,缺省=「通用」;
    *  row=目标行锚(data-setting-key),面板异步装载后重试滚入视野 */
   readonly requestedPane?: { readonly id: string; readonly row?: string };
+  /** 「在会话中创建」上抛口(2026-12-01,参考定时任务同款入口):skills/agents/teams/mcp 四
+   *  资源页工具栏钮 → App 退设置层回欢迎页预填示例提示词(默认全局作用域);未接不渲染钮 */
+  readonly onCreateInChat?: (pane: SettingsCreatePane) => void;
 }
 
-export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShellProps): JSX.Element {
+export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInChat }: SettingsShellProps): JSX.Element {
   /** 设置内容列动态宽度(2026-11-17 用户裁定「设置内容宽度像正文输入框一样动态调整最大宽」):
    *  设置覆盖层是 .sx-main 的兄弟节点(App 三栏恒挂)拿不到其 --chat-max——壳内容区自挂同一
    *  chatMaxFor 阶梯 RO,内容列(.sx-settings-form/.sx-providers 等)经 var(--chat-max) 消费 */
@@ -288,21 +292,21 @@ export function SettingsShell({ conn, root, onBack, requestedPane }: SettingsShe
         return <ProvidersPane key="providers" conn={conn} refreshTick={refreshTick.providers} />;
       // case 'channels' 撤除(反馈轮 2026-11-30):通道面迁远程访问弹窗右列,设置壳不再承载
       case 'mcp':
-        return <McpPane key="mcp" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.mcp} />;
+        return <McpPane key="mcp" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.mcp} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('mcp') : undefined} />;
       case 'plugins':
         return <PluginsPane key="plugins" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.plugins} />;
       case 'agents':
-        return <AgentsPane key="agents" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.agents} />;
+        return <AgentsPane key="agents" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.agents} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('agents') : undefined} />;
       case 'global-rules':
         // 全局规范(2026-11-05):全局 SUNSHINE.md 编辑器——仅全局作用域,无 root/下拉
         return <GlobalRulesPane key="global-rules" conn={conn} refreshTick={refreshTick.sunshine} />;
       case 'teams':
         // agents-teams P1 Task 3:智能体团队面(TeamsPane 五件套下发同款——目标选择器状态留本壳)
-        return <TeamsPane key="teams" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.teams} />;
+        return <TeamsPane key="teams" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.teams} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('teams') : undefined} />;
       case 'skills':
         // 2026-10-29 用户裁定:Skills 工具栏合并为项目下拉(全部项目|全局|项目们)——'all' 态
         // 壳层不感知(pane 自持 scope=all 拉取,不上抛);全局/项目两态经 onScopeChange 同步本壳
-        return <SkillsPane key="skills" conn={conn} root={targetRoot} title={t('Skills', '技能')} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.skills} />;
+        return <SkillsPane key="skills" conn={conn} root={targetRoot} title={t('Skills', '技能')} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.skills} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('skills') : undefined} />;
       case 'permissions':
         return <PermissionsPane key="permissions" conn={conn} root={root} title={t('Permissions', '权限')} scope={scope} refreshTick={refreshTick.permissions} />;
       case 'shortcuts':

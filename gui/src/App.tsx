@@ -987,9 +987,9 @@ function AppShell(): JSX.Element {
   const {
     toggleMenuStable, menuNav, openSessionFromMenu, closeDirViewStable,
     openSettingsFromMenu, openSettingsPaneStable, openSchedulesFromMenu, openScheduleFromSearchStable,
-    closeSchedulesStable, createScheduleInChatStable, openLiveSeatStable, newChatFromMenu,
+    closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
-  } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage });
+  } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage });
   /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H) */
   const { onActivateTab, onTabMeta, services, bgRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
   const activeTab = tabState.tabs.find((t) => t.uid === tabState.activeUid) ?? null;
@@ -1166,6 +1166,7 @@ function AppShell(): JSX.Element {
     openSession,
     scheduleFocus,
     createScheduleInChatStable,
+    createSettingsInChatStable,
     openJournalSessionStable,
     closeSchedulesStable,
     sidebarAnim,

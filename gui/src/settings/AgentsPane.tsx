@@ -95,9 +95,12 @@ interface AgentsPaneProps {
   readonly scopeOptions?: readonly ScopeOption[];
   /** T21 config-changed 订阅 tick（agents 资源计数——外部改动信号，变化即重拉） */
   readonly refreshTick?: number;
+  /** 「在会话中创建」（2026-12-01）：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
+   *  （默认全局作用域，见 settings/create-in-chat.ts）；未接（直接渲染/桩测）不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function AgentsPane({ conn, root, scope, onScopeChange, scopeOptions, refreshTick }: AgentsPaneProps): JSX.Element {
+export function AgentsPane({ conn, root, scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: AgentsPaneProps): JSX.Element {
   const [data, setData] = useState<{ builtins: BuiltinRole[]; view: AgentsView } | null>(null);
   const [query, setQuery] = useState('');
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
@@ -239,7 +242,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, scopeOptions, ref
   return (
     <section className="sx-settings-form" aria-label="settings pane agents">
       <h2>{t('Agents', '智能体')}</h2>
-      <ResourceToolbar root={root} myScope={myScope} scopeOptions={scopeOptions} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery} searchPlaceholder={t('Search agents', '搜索智能体')} onNew={() => openDrawer(null)} />
+      <ResourceToolbar root={root} myScope={myScope} scopeOptions={scopeOptions} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery} searchPlaceholder={t('Search agents', '搜索智能体')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {data === null && loadError === '' && <EmptyState text={t('Loading agents…', '加载智能体清单…')} />}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, SquarePen } from 'lucide-react';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS, keepUrl, mdComponentsPlain } from '../pages/chat/md-render';
 import { t } from '../i18n';
@@ -84,9 +84,12 @@ interface SkillsPaneProps {
   readonly scopeOptions?: readonly ScopeOption[];
   /** T21 config-changed 订阅 tick(skills 资源计数——外部改动信号,变化即重拉;未消费可忽略) */
   readonly refreshTick?: number;
+  /** 「在会话中创建」（2026-12-01）：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
+   *  （默认全局作用域，见 settings/create-in-chat.ts）；未接（直接渲染/桩测）不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function SkillsPane({ conn, root, title, onScopeChange, scopeOptions, refreshTick }: SkillsPaneProps): JSX.Element {
+export function SkillsPane({ conn, root, title, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: SkillsPaneProps): JSX.Element {
   /** 平铺技能行(null = 加载中) */
   const [skills, setSkills] = useState<SkillRow[] | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -260,6 +263,14 @@ export function SkillsPane({ conn, root, title, onScopeChange, scopeOptions, ref
             onChange={(v) => setSourceFilter(v as SourceFilter)}
           />
         </div>
+        {/* 「在会话中创建」(2026-12-01,与 Agents/Teams/Mcp 工具栏同款钮):退设置层回欢迎页
+            预填示例提示词(默认全局作用域);本面无「+ 新增」——此钮即本面唯一创建入口 */}
+        {onCreateInChat !== undefined && (
+          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} data-tip={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+            <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+            {t('Create in chat', '在会话中创建')}
+          </button>
+        )}
       </div>
       {filtered === null && loadError === '' && <p className="home-loading">{t('Loading skills…', '加载技能清单…')}</p>}
       {filtered !== null && filtered.length === 0 && (

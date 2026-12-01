@@ -3,6 +3,8 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { t } from './i18n';
 import { setCollapsed, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import type { TabStates, TabTypeId, TabParams } from './tabs/tab-state';
+import { settingsCreateExample } from './settings/create-in-chat';
+import type { SettingsCreatePane } from './settings/create-in-chat';
 import { useAppLinks } from './use-app-links';
 import { useNavHistory } from './use-nav-history';
 import { useStableCallback } from './use-stable-callback';
@@ -37,6 +39,8 @@ export function useAppMenu(opts: {
   setScheduleFocus: Dispatch<SetStateAction<string | null>>;
   settingsOpen: boolean;
   openSettings: () => void;
+  /** 设置态关闭(「在会话中创建」退层用,2026-12-01:资源页钮→关设置层回欢迎页) */
+  closeSettings: () => void;
   setSettingsPane: Dispatch<SetStateAction<{ readonly id: string; readonly row?: string } | undefined>>;
   setTabStates: Dispatch<SetStateAction<TabStates>>;
   liveSeatRef: MutableRefObject<Map<string, { sessionId: string; root: string; kind?: string }>>;
@@ -55,6 +59,8 @@ export function useAppMenu(opts: {
   openScheduleFromSearchStable: (id: string) => void;
   closeSchedulesStable: () => void;
   createScheduleInChatStable: () => void;
+  /** 设置资源页「在会话中创建」(2026-12-01):pane=落点面板(提示词按面板分条) */
+  createSettingsInChatStable: (pane: SettingsCreatePane) => void;
   openLiveSeatStable: (journalId: string) => boolean;
   newChatFromMenu: () => void;
   composeInFromMenu: (root: string) => void;
@@ -62,7 +68,7 @@ export function useAppMenu(opts: {
   openProjectDirectoryStable: (root: string) => void;
   openFileFromTreeStable: (filePath: string, root: string) => void;
 } {
-  const { page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage } = opts;
+  const { page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage } = opts;
 
   const toggleMenuStable = useStableCallback((): void => {
     const opening = menuClosed;
@@ -115,6 +121,14 @@ export function useAppMenu(opts: {
     setPage('welcome');
     recordNav({ k: 'welcome' });
   });
+  /** 设置资源页「在会话中创建」(2026-12-01,与定时任务同链路):关设置覆盖层 → 欢迎页预填
+   *  对应面板示例提示词(默认全局作用域,见 settings/create-in-chat.ts) */
+  const createSettingsInChatStable = useStableCallback((pane: SettingsCreatePane): void => {
+    if (settingsOpen) closeSettings();
+    presetCompose(null, settingsCreateExample(pane));
+    setPage('welcome');
+    recordNav({ k: 'welcome' });
+  });
   /** 侧栏点会话直达(2026-11-18):在座表命中=直接 openSession 复用运行时(零网络),未命中=false
    *  走既有 newSession+attach 两步链(首次冷开仍需日志装载,不可免) */
   const openLiveSeatStable = useStableCallback((journalId: string): boolean => {
@@ -150,7 +164,7 @@ export function useAppMenu(opts: {
   return {
     toggleMenuStable, menuNav, openSessionFromMenu, closeDirViewStable,
     openSettingsFromMenu, openSettingsPaneStable, openSchedulesFromMenu, openScheduleFromSearchStable,
-    closeSchedulesStable, createScheduleInChatStable, openLiveSeatStable, newChatFromMenu,
+    closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   };
 }

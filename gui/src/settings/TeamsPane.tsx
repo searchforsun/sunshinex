@@ -112,9 +112,12 @@ interface TeamsPaneProps {
   readonly scopeOptions?: readonly ScopeOption[];
   /** config-changed 订阅 tick（teams 资源计数——外部改动信号，变化即重拉） */
   readonly refreshTick?: number;
+  /** 「在会话中创建」（2026-12-01）：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
+   *  （默认全局作用域，见 settings/create-in-chat.ts）；未接（直接渲染/桩测）不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions, refreshTick }: TeamsPaneProps): JSX.Element {
+export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: TeamsPaneProps): JSX.Element {
   const [data, setData] = useState<TeamsView | null>(null);
   const [known, setKnown] = useState<{ builtins: BuiltinRole[]; view: AgentsView }>({ builtins: [], view: { entries: [], warnings: [] } });
   const [query, setQuery] = useState('');
@@ -304,7 +307,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions,
   return (
     <section className="sx-settings-form" aria-label="settings pane teams">
       <h2>{t('Agent Teams', '智能体团队')}</h2>
-      <ResourceToolbar root={root} myScope={myScope} scopeOptions={scopeOptions} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery} searchPlaceholder={t('Search teams', '搜索团队')} onNew={() => openDrawer(null)} />
+      <ResourceToolbar root={root} myScope={myScope} scopeOptions={scopeOptions} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery} searchPlaceholder={t('Search teams', '搜索团队')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {data === null && loadError === '' && <EmptyState text={t('Loading teams…', '加载团队清单…')} />}

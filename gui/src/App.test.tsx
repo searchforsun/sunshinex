@@ -1987,6 +1987,20 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     }
   });
 
+  it('设置资源页「在会话中创建」(2026-12-01,参考定时任务同款):技能页工具栏钮 → 退设置层回欢迎页并预填全局创建示例提示词', async () => {
+    const { unmount } = await enterChat();
+    openSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
+    expect(await screen.findByLabelText('settings pane Skills')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Create in chat' }));
+    // 退层:设置覆盖层撤除 → 欢迎页;输入框预填技能示例提示词(en 钉语言断言全局语义)
+    await waitFor(() => expect(document.querySelector('.sx-settings-overlay')).toBeNull());
+    expect(screen.getByLabelText('welcome')).toBeDefined();
+    const ta = screen.getByLabelText('welcome goal') as HTMLTextAreaElement;
+    expect(ta.value).toContain('global skills directory');
+    unmount();
+  });
+
   it('通用面板:分组卡行渲染+来源徽标类名+envOverride 禁编;自动保存(select 换项/text 失焦逐字段写回来源文件)+ toast + 重拉', async () => {
     const { conn, unmount } = await enterChat();
     conn.settingsView = settingsViewOf([...generalRows, { key: 'contextWindow', value: '100000', source: 'project', envOverride: false }]);
