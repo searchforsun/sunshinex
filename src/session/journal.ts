@@ -571,6 +571,106 @@ export function reduceJournal(events: JournalEvent[]): JournalReplay {
   return r;
 }
 
+const HEAD_READ_INITIAL = 16 * 1024;
+const HEAD_READ_CAP = 512 * 1024;
+const SESSION_HEAD_CACHE_CAP = 2000;
+
+interface CachedSessionHead {
+  readonly mtimeMs: number;
+  readonly size: number;
+  readonly firstUser?: string;
+  readonly forked?: ForkedFrom;
+  readonly headerCreatedAt?: string;
+}
+
+/** 档案头 8 行摘要缓存（按 file → {mtimeMs,size} 验鲜）：避免每次 /workspaces、/sessions/recent、
+ *  /sunx/sessions 轮询重复同步 readFileSync 全部 10MB+ 历史 jsonl 阻塞 Electron 主进程事件循环 */
+const sessionHeadCache = new Map<string, CachedSessionHead>();
+
+/** 只读 jsonl 头部前 maxLines 行：先读 16KB，不足 maxLines 行则倍增至 512KB，极端超长首行才兜底全文 */
+function readHeadLines(file: string, maxLines = 8): string[] {
+  let fd: number;
+  try {
+    fd = fs.openSync(file, 'r');
+  } catch {
+    return [];
+  }
+  try {
+    let bytesToRead = HEAD_READ_INITIAL;
+    while (true) {
+      const buf = Buffer.allocUnsafe(bytesToRead);
+      const n = fs.readSync(fd, buf, 0, bytesToRead, 0);
+      const lines = buf.toString('utf8', 0, n).split('\n');
+      if (n < bytesToRead || lines.length > maxLines) {
+        return lines.slice(0, maxLines);
+      }
+      if (bytesToRead >= HEAD_READ_CAP) {
+        return fs.readFileSync(file, 'utf8').split('\n').slice(0, maxLines);
+      }
+      bytesToRead *= 2;
+    }
+  } finally {
+    try {
+      fs.closeSync(fd);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function parseSessionHead(file: string, mtimeMs: number, size: number): CachedSessionHead {
+  const hit = sessionHeadCache.get(file);
+  if (hit !== undefined && hit.mtimeMs === mtimeMs && hit.size === size) return hit;
+  let firstUser: string | undefined;
+  let forked: ForkedFrom | undefined;
+  let headerCreatedAt: string | undefined;
+  try {
+    for (const line of readHeadLines(file, 8)) {
+      if (!line.trim()) continue;
+      try {
+        const e = JSON.parse(line) as JournalEvent;
+        if (e.t === 'header') {
+          headerCreatedAt = e.createdAt;
+          if (e.forkedFrom) forked = e.forkedFrom;
+          continue;
+        }
+        if (e.t === 'user') {
+          firstUser = e.text;
+          break;
+        }
+        // daemon(GUI)会话不落 user 行——goal 以链首 task 步入档(serve/session.ts appendInstructionLine);
+        // 首条链行即取首个 task 观测作摘要,否则侧栏列表恒「无摘要」(TUI 会话有 user 行,先到先取不受扰)
+        if (e.t === 'chain') {
+          const task = e.steps.find((s) => s.action === 'task' && s.observation.length > 0);
+          if (task !== undefined) {
+            firstUser = task.observation;
+            break;
+          }
+        }
+      } catch {
+        // 坏行截断停止摘要扫描：头 8 行内出现撕裂/损坏行（事件级落盘的在飞崩溃窗口）即后续行不可信——
+        // 停止取 firstUser/forkedFrom，列表项退化为无摘要形态（不误读错位内容当摘要）
+        break;
+      }
+    }
+  } catch {
+    /* 读失败：无摘要 */
+  }
+  const entry: CachedSessionHead = {
+    mtimeMs,
+    size,
+    ...(firstUser !== undefined ? { firstUser } : {}),
+    ...(forked !== undefined ? { forked } : {}),
+    ...(headerCreatedAt !== undefined ? { headerCreatedAt } : {}),
+  };
+  if (sessionHeadCache.size >= SESSION_HEAD_CACHE_CAP) {
+    const oldest = sessionHeadCache.keys().next().value;
+    if (oldest !== undefined) sessionHeadCache.delete(oldest);
+  }
+  sessionHeadCache.set(file, entry);
+  return entry;
+}
+
 /** 会话显示标题单点（fork 命名/快照血缘面消费）：meta.title 优先；未题名扫档头 8 行取首条
  *  用户输入/链首 task 观测（与 listSessions 摘要同口径）截 60 字；全空回退 fallback（调用方给
  *  root 名等），再退 journalId 短码。fork 子档题=`Fork of ${本值}`——父档已带前缀即递归链接 */
@@ -579,7 +679,7 @@ export function journalDisplayTitle(dataDir: string, journalId: string, fallback
   if (meta.title !== undefined && meta.title.trim() !== '') return meta.title.trim();
   const file = path.join(sessionsDir(dataDir), `${journalId}.jsonl`);
   try {
-    for (const line of fs.readFileSync(file, 'utf8').split('\n').slice(0, 8)) {
+    for (const line of readHeadLines(file, 8)) {
       if (!line.trim()) continue;
       try {
         const e = JSON.parse(line) as JournalEvent;
@@ -606,48 +706,15 @@ export function listSessions(dataDir: string): SessionMeta[] {
   for (const name of fs.readdirSync(dir)) {
     if (!name.endsWith('.jsonl')) continue;
     const file = path.join(dir, name);
-    let updatedAt = 0;
+    let st: fs.Stats;
     try {
-      updatedAt = fs.statSync(file).mtimeMs;
+      st = fs.statSync(file);
     } catch {
       // 扫目录竞态：readdir 与 stat 之间档案被并发删除/轮转清理即 ENOENT——跳过该档案继续列目录，不让单文件消失击穿整个 /resume 列表
       continue;
     }
-    let firstUser: string | undefined;
-    let forked: ForkedFrom | undefined;
-    let headerCreatedAt: string | undefined;
-    try {
-      for (const line of fs.readFileSync(file, 'utf8').split('\n').slice(0, 8)) {
-        if (!line.trim()) continue;
-        try {
-          const e = JSON.parse(line) as JournalEvent;
-          if (e.t === 'header') {
-            headerCreatedAt = e.createdAt;
-            if (e.forkedFrom) forked = e.forkedFrom;
-            continue;
-          }
-          if (e.t === 'user') {
-            firstUser = e.text;
-            break;
-          }
-          // daemon(GUI)会话不落 user 行——goal 以链首 task 步入档(serve/session.ts appendInstructionLine);
-          // 首条链行即取首个 task 观测作摘要,否则侧栏列表恒「无摘要」(TUI 会话有 user 行,先到先取不受扰)
-          if (e.t === 'chain') {
-            const task = e.steps.find((s) => s.action === 'task' && s.observation.length > 0);
-            if (task !== undefined) {
-              firstUser = task.observation;
-              break;
-            }
-          }
-        } catch {
-          // 坏行截断停止摘要扫描：头 8 行内出现撕裂/损坏行（事件级落盘的在飞崩溃窗口）即后续行不可信——
-          // 停止取 firstUser/forkedFrom，列表项退化为无摘要形态（不误读错位内容当摘要）
-          break;
-        }
-      }
-    } catch {
-      /* 读失败：无摘要 */
-    }
+    const updatedAt = st.mtimeMs;
+    const { firstUser, forked, headerCreatedAt } = parseSessionHead(file, st.mtimeMs, st.size);
     // 血缘标注随摘要单点拼接（/resume 列表展示面）
     const labeled = forked
       ? `↳ ${forked.kind} from ${forked.sourceSessionId.slice(0, 8)}${firstUser ? ' · ' + firstUser : ''}`

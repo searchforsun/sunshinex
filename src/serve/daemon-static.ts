@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as zlib from 'node:zlib';
 import { isWithin } from '../paths';
 
 /** 静态资源与文件读取原语（D31 分域拆分自 daemon.ts）：mime 表、静态读、realpath 归一、信任根
@@ -37,6 +38,59 @@ export function mimeOf(file: string): string {
 /** 静态读文件：任何读失败（缺失/目录/权限）归一 null——SPA 兜底与 404 由调用方分径 */
 export function readStaticFile(file: string): Promise<Buffer | null> {
   return new Promise((resolve) => fs.readFile(file, (err, data) => resolve(err === null ? data : null)));
+}
+
+const GZIP_MIN_BYTES = 1024;
+const GZIP_CACHE_CAP = 64;
+const GZIP_MIME_PREFIXES = ['text/', 'application/json', 'image/svg+xml'];
+const gzipCache = new Map<string, { mtimeMs: number; size: number; gz: Buffer }>();
+
+function isCompressibleMime(mime: string): boolean {
+  return GZIP_MIME_PREFIXES.some((p) => mime.startsWith(p));
+}
+
+function gzipAsync(buf: Buffer): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    zlib.gzip(buf, { level: 6 }, (err, out) => (err !== null ? reject(err) : resolve(out)));
+  });
+}
+
+/** 静态资产读取（支持异步 gzip 压缩与按 mtimeMs/size 缓存）：大前端 bundle（5.5MB → 1.6MB）
+ *  在 libuv 线程池压缩一次并缓存，大幅减轻远程隧道流量与主进程事件循环压力 */
+export async function readStaticAsset(
+  file: string,
+  acceptGzip: boolean,
+): Promise<{ body: Buffer; mime: string; gzipped: boolean } | null> {
+  let st: fs.Stats;
+  try {
+    st = await fs.promises.stat(file);
+    if (!st.isFile()) return null;
+  } catch {
+    return null;
+  }
+  const mime = mimeOf(file);
+  if (acceptGzip && st.size >= GZIP_MIN_BYTES && isCompressibleMime(mime)) {
+    const hit = gzipCache.get(file);
+    if (hit !== undefined && hit.mtimeMs === st.mtimeMs && hit.size === st.size) {
+      return { body: hit.gz, mime, gzipped: true };
+    }
+    const raw = await readStaticFile(file);
+    if (raw === null) return null;
+    try {
+      const gz = await gzipAsync(raw);
+      if (gzipCache.size >= GZIP_CACHE_CAP) {
+        const oldest = gzipCache.keys().next().value;
+        if (oldest !== undefined) gzipCache.delete(oldest);
+      }
+      gzipCache.set(file, { mtimeMs: st.mtimeMs, size: st.size, gz });
+      return { body: gz, mime, gzipped: true };
+    } catch {
+      return { body: raw, mime, gzipped: false };
+    }
+  }
+  const raw = await readStaticFile(file);
+  if (raw === null) return null;
+  return { body: raw, mime, gzipped: false };
 }
 
 /** 判界用路径归一（G6 /file 端点；与 SafetyChain.resolveSafe 同口径）：存在段 realpathSync 解析

@@ -358,6 +358,8 @@ function AppShell(): JSX.Element {
   const exposeGateModeRef = useRef<'tk' | 'reconnect'>('tk');
   /** 曾连接旗（手机档重连门的触发前提：只在「连接过又掉」时进门，冷启 connecting 不打扰） */
   const exposeEverOpenRef = useRef(false);
+  /** 换票 200 时启动的同步单飞 Promise：步 3 直接复用避免 500ms 内重复打出三波工作区/设置请求风暴 */
+  const exposePreSyncRef = useRef<Promise<unknown> | null>(null);
   /** 设置/外观重拉计数（手机端设置不生效根修）：exchange 成功（cookie 落定）与门内同步步各
    *  +1——useAppearanceSync 两 effect 以此入 deps，重拉 settings/gui-state（首次进入时它们的
    *  挂载首拉抢在 cookie 落定前 401，无人重试=语言/主题钉死缺省） */
@@ -541,6 +543,16 @@ function AppShell(): JSX.Element {
       setExposeHidden(true); // 手机档:侧栏手机图标钮同步隐去(反馈轮④)
       setExposeAuthTick((v) => v + 1); // cookie 已落定:设置/外观/置顶重拉
       window.dispatchEvent(new Event(AUTH_RESTORED_EVENT)); // 立即触发左栏/已读档水合，抢在 WS 恢复会话前就位
+      const c = connRef.current;
+      exposePreSyncRef.current = c === null
+        ? null
+        : Promise.allSettled([
+            c.settings(),
+            c.workspaces(),
+            c.recentSessions(),
+            typeof c.appSeen === 'function' ? c.appSeen() : Promise.resolve(),
+            typeof c.appPins === 'function' ? c.appPins() : Promise.resolve(),
+          ]);
       history.replaceState(null, '', location.pathname + location.hash);
       setExposeGate({ step: 2, status: 'active' }); // 鉴权已过 → 等待桌面端配对（connState effect 推进）
     })();
@@ -573,8 +585,14 @@ function AppShell(): JSX.Element {
     const g = exposeGate;
     if (g === null || g.status !== 'active' || g.step !== 3) return;
     let alive = true;
-    setExposeAuthTick((v) => v + 1);
-    window.dispatchEvent(new Event(AUTH_RESTORED_EVENT));
+    const preSync = exposePreSyncRef.current;
+    exposePreSyncRef.current = null;
+    // 若换票 200 刚发过同步（正常 ?tk= 进入），直接复用该在途单飞 Promise，不再重复发第二波请求风暴；
+    // 断线重连/重载/手动重新同步时 preSync 为空，照常发起一轮完整同步
+    if (preSync === null) {
+      setExposeAuthTick((v) => v + 1);
+      window.dispatchEvent(new Event(AUTH_RESTORED_EVENT));
+    }
     const timeout = setTimeout(() => {
       if (alive) gateFail(3, {
         title: t('Workspace sync timed out', '工作区同步超时'),
@@ -587,13 +605,13 @@ function AppShell(): JSX.Element {
     }, 15_000);
     void (async (): Promise<void> => {
       const conn = connRef.current;
-      await Promise.allSettled([
+      await (preSync ?? Promise.allSettled([
         conn === null ? Promise.reject(new Error('no conn')) : conn.settings(),
         conn === null ? Promise.reject(new Error('no conn')) : conn.workspaces(),
         conn === null ? Promise.reject(new Error('no conn')) : conn.recentSessions(),
         conn === null || typeof conn.appSeen !== 'function' ? Promise.resolve() : conn.appSeen(),
         conn === null || typeof conn.appPins !== 'function' ? Promise.resolve() : conn.appPins(),
-      ]);
+      ]));
       if (!alive) return;
       clearTimeout(timeout);
       setExposeGate({ step: 3, status: 'ready' });

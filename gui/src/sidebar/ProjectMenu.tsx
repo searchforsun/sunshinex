@@ -557,12 +557,20 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       loadWorkspaces();
       refreshExpandedGroupRef.current();
     };
-    const timer = setInterval(tick, 30_000);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; // 切后台/熄屏停轮询，回到前台由 focus/visibilitychange 补刷
+      tick();
+    }, 30_000);
     const onFocus = (): void => tick();
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') tick();
+    };
     window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(timer);
       window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [loadWorkspaces]);
 

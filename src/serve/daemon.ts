@@ -73,8 +73,7 @@ import { loadChannels } from '../config/channels';
 import {
   GUI_ASSETS_HINT,
   MAX_PREVIEW_BYTES,
-  mimeOf,
-  readStaticFile,
+  readStaticAsset,
 } from './daemon-static';
 import {
   urlOf,
@@ -1505,9 +1504,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       });
       return;
     }
-    // API 未命中的 GET 且静态产物在场（G3 静态挂载）：安全拼接 + mime + SPA 兜底；仅 GET（HEAD/POST 不挂）
+    // API 未命中的 GET 且静态产物在场（G3 静态挂载）：安全拼接 + mime + gzip + SPA 兜底；仅 GET（HEAD/POST 不挂）
     if (req.method === 'GET' && this.staticReady) {
-      this.handleStatic(url.pathname, res).catch((err) => {
+      this.handleStatic(url.pathname, req.headers['accept-encoding'], res).catch((err) => {
         console.error('[serve] static error:', err);
         if (!res.headersSent) this.send(res, 500, { error: 'internal error' });
         else res.end();
@@ -1572,7 +1571,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
    *  必须仍在 staticRoot 内（前缀判定含分隔符，root 本体即 / 兜底 index.html）→ 未命中（缺失/目录）
    *  落 SPA 兜底 index.html，兜底亦缺才 404+hint。穿越越界直接 404——不落 SPA 兜底（防以 200 html
    *  掩盖探测）。免鉴权：GUI 壳非密钥材料，token 只保 API 面 */
-  private async handleStatic(pathname: string, res: http.ServerResponse): Promise<void> {
+  private async handleStatic(pathname: string, acceptEncoding: string | string[] | undefined, res: http.ServerResponse): Promise<void> {
     let rel: string;
     try {
       rel = decodeURIComponent(pathname);
@@ -1585,17 +1584,40 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       this.send(res, 404, { error: 'not found', hint: GUI_ASSETS_HINT });
       return;
     }
-    const data = await readStaticFile(target);
-    if (data !== null) {
-      res.writeHead(200, { 'content-type': mimeOf(target) });
-      res.end(data);
+    const enc = Array.isArray(acceptEncoding) ? acceptEncoding.join(',') : (acceptEncoding ?? '');
+    const acceptGzip = /\bgzip\b/i.test(enc);
+    const asset = await readStaticAsset(target, acceptGzip);
+    if (asset !== null) {
+      const headers: Record<string, string> = {
+        'content-type': asset.mime,
+        'content-length': String(asset.body.length),
+      };
+      // Vite /assets/* 文件名带内容哈希，允许浏览器长缓存（刷新/重连零重复下载 5.5MB JS）
+      if (pathname.startsWith('/assets/')) {
+        headers['cache-control'] = 'public, max-age=31536000, immutable';
+      }
+      if (asset.gzipped) {
+        headers['content-encoding'] = 'gzip';
+        headers['vary'] = 'Accept-Encoding';
+      }
+      res.writeHead(200, headers);
+      res.end(asset.body);
       return;
     }
-    const index = await readStaticFile(path.join(this.staticRoot, 'index.html'));
+    const index = await readStaticAsset(path.join(this.staticRoot, 'index.html'), acceptGzip);
     if (index !== null) {
       // G14.95 no-cache:index.html 恒回源(assets 文件名带内容 hash 可长缓存)——开发迭代不再踩旧壳缓存
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
-      res.end(index);
+      const headers: Record<string, string> = {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-cache',
+        'content-length': String(index.body.length),
+      };
+      if (index.gzipped) {
+        headers['content-encoding'] = 'gzip';
+        headers['vary'] = 'Accept-Encoding';
+      }
+      res.writeHead(200, headers);
+      res.end(index.body);
       return;
     }
     this.send(res, 404, { error: 'not found', hint: GUI_ASSETS_HINT });

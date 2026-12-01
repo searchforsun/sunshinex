@@ -47,10 +47,18 @@ export function useMenuSunx(conn: MenuSunxConn, rows: WorkspaceRow[] | null, rel
       firstRun = false;
     };
     load();
-    const id = window.setInterval(load, 4000);
+    const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; // 手机熄屏/切后台停轮询，减轻主进程负担
+      load();
+    }, 4000);
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
       window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [conn, rows, reloadNonce]);
   return sunxRows;

@@ -30,10 +30,10 @@ export function handleSessionsRecent(io: SessionHandlerIo, res: http.ServerRespo
   forEachProjectSlug(
     (slug, raw) => (raw !== undefined ? raw : isDefaultWorkspaceSlug(slug) ? defaultScratchRootPath() : undefined),
     (slug, dataDir, root) => {
+      // G14.35:RECENTS 只收默认锚点工作区——先过滤工作区再调用 listSessions，跳过其余全部项目扫盘
+      if (!isDefaultWorkspaceSlug(root.split(/[\\/]+/).filter(Boolean).pop() ?? '')) return;
       for (const r of listSessions(dataDir)) {
         if (r.archived === true) continue; // 2026-10-21 归档滤除:归档会话退出 RECENTS
-        // G14.35:RECENTS 只收默认锚点工作区(非项目会话的家;项目会话归各组)——判定走单点(D90)
-        if (!isDefaultWorkspaceSlug(root.split(/[\\/]+/).filter(Boolean).pop() ?? '')) continue;
         out.push({
           id: r.id,
           updatedAt: r.updatedAt,

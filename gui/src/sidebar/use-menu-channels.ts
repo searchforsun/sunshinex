@@ -125,10 +125,18 @@ export function useMenuChannels(conn: MenuChannelsConn, rows: WorkspaceRow[] | n
         });
     };
     load();
-    const timer = window.setInterval(load, CHANNELS_REFRESH_MS); // IM 侧外来创建自驱重拉(见上注)
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; // 切后台停轮询
+      load();
+    }, CHANNELS_REFRESH_MS); // IM 侧外来创建自驱重拉(见上注)
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [rows, conn, reloadNonce]);
   return { rows: channelRows, cfgs };
