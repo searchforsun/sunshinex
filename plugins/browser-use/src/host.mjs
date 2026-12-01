@@ -7,14 +7,23 @@
  * contextGetter) 复用 Playwright MCP 全部工具,contextGetter 返回该会话专属上下文:
  * - builtin(桌面):connectOverCDP 到壳内 facade 的会话端点 /session/<key>——只见该会话分区
  *   persist:sx-<key> 的侧栏 webview,持久化由 Electron 分区承担(含 IndexedDB)。
- * - default(serve)/headless(TUI):本进程启动一个浏览器,每会话 newContext({storageState}),
+ * - default(serve/桌面「使用系统浏览器」档):**常驻专用档案共享上下文**(2026-12-01 改造,业界
+ *   缺省形态——Playwright MCP/chrome-devtools-mcp 缺省同为持久档案,隔离是显式选项):登录一次
+ *   永久保留、跨会话跨重启;全部会话=同一真实浏览器里的多页签(不再按会话隔离;会话隔离语义
+ *   保留在 builtin=Electron 分区 与 headless=storageState 两档)。档案位 <userConfigDir>/plugins/
+ *   browser-use/profile(--profile 传入)——收割面的 cmdline 模式/lockfile 探测同位复用。
+ * - headless(TUI):本进程启动一个浏览器,每会话 newContext({storageState}),
  *   Cookie/本地存储每 30s 与关闭时落 <dataDir>/plugins/browser-use/state/<key>.json。
  * 输出文件按会话分目录:<dataDir>/plugins/browser-use/output/<key>/。
- * 生命周期:父进程(daemon/CLI)经 stdin 管道持有,管道断开即保存全部状态并退出。
+ * 生命周期:父进程(daemon/CLI)经 stdin 管道持有,管道断开即保存全部状态并退出;用户关窗即
+ * 进程退场(Local State 预置 background_mode.enabled=false——Windows Chrome 关窗驻留的驻留进程
+ * 会让「已关掉的浏览器」在下次工具调用凭空弹窗,2026-12-01 用户报障),context close 即清缓存,
+ * 下次浏览器工具干净重拉(档案还在,登录态不丢)。
  * 启动应答:stdout 首行 JSON {"port":N}。仅绑 127.0.0.1,Authorization: Bearer <token> 鉴权。
  */
 import * as http from 'node:http';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -30,6 +39,9 @@ const arg = (name, fallback) => {
 };
 const MODE = arg('--mode', 'headless');
 const TOKEN = arg('--token', '');
+/** 系统浏览器档常驻档案位(宿主方 plugin-host 传 --profile;缺省回落 tmp 命名位——reap 兜底扫描
+ *  的 sunshinex-browser-* 前缀与 lockfile 探测同面覆盖) */
+const PROFILE_DIR = arg('--profile', '') || path.join(os.tmpdir(), 'sunshinex-browser-persistent-profile');
 const AUTOSAVE_MS = 30_000;
 
 /** 系统默认浏览器(Windows https UserChoice→ProgId→command);非 Chromium 系回落 Chrome 渠道 */
@@ -49,11 +61,49 @@ function defaultBrowserLaunch() {
   return { channel: 'chrome' };
 }
 
+/** 系统浏览器档:Local State 预置 background_mode.enabled=false(读改写,容错尽力而为)。
+ *  走档案偏好而非 --disable-features 旗标:playwright 启动参数自带整串 --disable-features,
+ *  追加同名旗标在 Chromium 命令行上「末项生效」有整串覆盖风险——档案偏好零旗标冲突 */
+function ensureBackgroundModeOff() {
+  try {
+    fs.mkdirSync(PROFILE_DIR, { recursive: true });
+    const f = path.join(PROFILE_DIR, 'Local State');
+    let doc = {};
+    try { doc = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { /* 首建/坏档=空起 */ }
+    if (doc !== null && typeof doc === 'object' && !Array.isArray(doc)) {
+      doc.background_mode = { ...(doc.background_mode !== null && typeof doc.background_mode === 'object' ? doc.background_mode : {}), enabled: false };
+      fs.writeFileSync(f, JSON.stringify(doc));
+    }
+  } catch { /* 尽力而为:失败仅回落「关窗进程驻留」,不影响功能 */ }
+}
+
+let sharedContext;
+/** 系统浏览器档常驻上下文(launchPersistentContext):共享+持久;close(用户关窗/崩溃)=清缓存,
+ *  下次浏览器工具干净重拉——修复旧实现 sharedBrowser 断连不清缓存的两面 bug(进程死=工具永久
+ *  报错「browser has been disconnected」;进程驻留=每次工具调用凭空弹窗) */
+function launchedContext() {
+  if (sharedContext !== undefined) return sharedContext;
+  ensureBackgroundModeOff();
+  const opts = { headless: false, viewport: null, ...defaultBrowserLaunch() };
+  const p = chromium.launchPersistentContext(PROFILE_DIR, opts);
+  sharedContext = p;
+  void p.then(
+    (ctx) => ctx.on('close', () => { if (sharedContext === p) sharedContext = undefined; }),
+    () => { if (sharedContext === p) sharedContext = undefined; }, // 启动失败(档案被他实例占用等):清缓存可重试
+  );
+  return p;
+}
+
 let sharedBrowser;
 async function launchedBrowser() {
   if (sharedBrowser === undefined) {
-    const opts = MODE === 'default' ? { headless: false, ...defaultBrowserLaunch() } : { headless: true, channel: 'chrome' };
-    sharedBrowser = chromium.launch(opts).catch((e) => { sharedBrowser = undefined; throw e; });
+    const opts = { headless: true, channel: 'chrome' };
+    const p = chromium.launch(opts);
+    sharedBrowser = p;
+    void p.then(
+      (b) => b.on('disconnected', () => { if (sharedBrowser === p) sharedBrowser = undefined; }),
+      () => { if (sharedBrowser === p) sharedBrowser = undefined; },
+    );
   }
   return sharedBrowser;
 }
@@ -73,12 +123,14 @@ async function saveState(entry) {
 function acquire(key, seat, dataDir, cdp) {
   let entry = entries.get(key);
   if (entry === undefined) {
-    entry = { refs: 0, context: undefined, pending: undefined, timer: undefined, statePath: MODE === 'builtin' ? undefined : statePath(dataDir, key), cdpBrowser: undefined };
+    entry = { refs: 0, context: undefined, pending: undefined, timer: undefined, statePath: MODE === 'headless' ? statePath(dataDir, key) : undefined, cdpBrowser: undefined };
     entries.set(key, entry);
   }
   entry.refs += 1;
   const e = entry;
   const getter = async () => {
+    // 系统浏览器档:全 key 共享同一条持久上下文(见文件头注),直达不落 per-entry 缓存
+    if (MODE === 'default') return launchedContext();
     if (e.context !== undefined) return e.context;
     if (e.pending === undefined) {
       e.pending = (async () => {
@@ -89,7 +141,7 @@ function acquire(key, seat, dataDir, cdp) {
         }
         const browser = await launchedBrowser();
         const ctx = await browser.newContext({
-          viewport: MODE === 'default' ? null : { width: 1280, height: 720 },
+          viewport: { width: 1280, height: 720 },
           ...(e.statePath !== undefined && fs.existsSync(e.statePath) ? { storageState: e.statePath } : {}),
         });
         e.timer = setInterval(() => void saveState(e), AUTOSAVE_MS);
@@ -112,7 +164,8 @@ function acquire(key, seat, dataDir, cdp) {
     clearInterval(e.timer);
     await saveState(e);
     if (MODE === 'builtin') await e.cdpBrowser?.close().catch(() => {}); // CDP 连接只断开,不关应用
-    else await e.context?.close().catch(() => {});
+    else if (MODE === 'headless') await e.context?.close().catch(() => {});
+    // default 档:共享持久上下文不随会话释放(用户关窗/宿主收口才退场)
   };
   return { getter, release };
 }
@@ -176,6 +229,7 @@ const server = http.createServer(async (req, res) => {
 async function shutdown() {
   for (const e of entries.values()) { clearInterval(e.timer); await saveState(e); }
   try { await (await sharedBrowser)?.close(); } catch { /* 尽力 */ }
+  try { await (await sharedContext)?.close(); } catch { /* 尽力 */ } // 常驻档案收口:上下文关=浏览器退,档案落盘
   process.exit(0);
 }
 process.stdin.on('end', () => void shutdown());
