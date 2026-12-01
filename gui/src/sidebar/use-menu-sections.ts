@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { swrGet, swrSet } from '../swr-cache';
 import { listShallowEqual, RECENT_VISIBLE_DEFAULT, RECENT_VISIBLE_STEP } from './project-menu-util';
 import type { ArchivedRow } from './archive-group';
 import { pinFromRow, type PinEntry } from './pin-store';
@@ -44,11 +45,16 @@ export function useMenuArchive(conn: MenuArchiveConn): {
   exitArchiveView: () => void;
 } {
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [archivedRows, setArchivedRows] = useState<ArchivedRow[] | null>(null);
+  const [archivedRows, setArchivedRows] = useState<ArchivedRow[] | null>(
+    () => swrGet<ArchivedRow[]>(conn, 'menu:archivedRows') ?? null,
+  );
   const loadArchived = useCallback((): void => {
     conn.archivedSessions().then(
-      (list) => setArchivedRows((prev) => (listShallowEqual(prev, list) ? prev : list)),
-      () => setArchivedRows([]),
+      (list) => {
+        swrSet(conn, 'menu:archivedRows', list);
+        setArchivedRows((prev) => (listShallowEqual(prev, list) ? prev : list));
+      },
+      () => setArchivedRows((prev) => prev ?? []),
     );
   }, [conn]);
   const openArchivedWithReload = useCallback((): void => {

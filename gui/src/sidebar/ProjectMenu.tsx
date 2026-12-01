@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { Connection, ScheduleJobView, SessionRow, SunxGroupRow, SunxTemplateEntry, WorkspaceRow } from '../connection';
 import { errText, pickWorkspaceFolder } from '../ui-util';
+import { swrGet, swrSet } from '../swr-cache';
 import { t } from '../i18n';
 import { SESSION_ARCHIVE_CHANGED_EVENT } from '../session-events';
 import { ArrowLeft, Clock, PanelLeft, Search, Settings, Smartphone, SquarePen } from 'lucide-react';
@@ -203,17 +204,19 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const pins = props.pins ?? [];
   const persistPins = props.persistPins ?? ((): void => undefined);
   const runningIds = props.runningIds ?? EMPTY_RUNNING;
-  const [rows, setRows] = useState<WorkspaceRow[] | null>(null);
+  const [rows, setRows] = useState<WorkspaceRow[] | null>(() => swrGet<WorkspaceRow[]>(conn, 'menu:workspaces') ?? null);
   /** 2026-10-24 用户裁定:会话行 hover tooltip 附分支信息(如 dev1)——按工作区 root 拉 gitBranches
    *  current 缓存(失败落 '' 防重试风暴);ProjectsSection 消费 */
-  const [branchByRoot, setBranchByRoot] = useState<Record<string, string>>({});
+  const [branchByRoot, setBranchByRoot] = useState<Record<string, string>>(() => swrGet<Record<string, string>>(conn, 'menu:branchByRoot') ?? {});
   /** 分支缓存镜像 ref(2026-11-07 用户实测「置顶/归档卡+Failed to fetch」根修):state 值原在
    *  loadWorkspaces 闭包与 effect deps 双现——每个分支应答都重跑全部加载请求=请求风暴,daemon
    *  忙时(会话运行中)同源 fetch 被重置=「Failed to fetch」+动作假卡。ref 直读即只拉一次 */
   const branchByRootRef = useRef(branchByRoot);
   branchByRootRef.current = branchByRoot;
   /** Recents 扁平最近会话(G10-C2;跨工作区,daemon 聚合) */
-  const [recents, setRecents] = useState<Array<SessionRow & { root: string; slug: string }> | null>(null);
+  const [recents, setRecents] = useState<Array<SessionRow & { root: string; slug: string }> | null>(
+    () => swrGet<Array<SessionRow & { root: string; slug: string }>>(conn, 'menu:recents') ?? null,
+  );
   /** 最近显形簇(开合/逐步显形)收口 use-menu-sections(D62 批J) */
   const { recentsOpen, recentLimit, toggleRecents, recentsShowMore, recentsCollapse } = useMenuRecentsDisplay(recents);
   const [listError, setListError] = useState('');
@@ -230,11 +233,13 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   /** 展开中的组 slug 集(2026-11-18 用户裁定「左侧打开项目菜单,不要自动关闭另一个项目的」):
    *  多组可同开——旧单 openSlug 是手风琴语义(开一组=收上一组)。集合同步进 ref:惰拉应答守卫/
    *  30s 聚焦刷新/归档重拉都在异步回调里读现值 */
-  const [openSlugs, setOpenSlugs] = useState<ReadonlySet<string>>(() => new Set());
+  const [openSlugs, setOpenSlugs] = useState<ReadonlySet<string>>(() => swrGet<ReadonlySet<string>>(conn, 'menu:openSlugs') ?? new Set());
   const openSlugsRef = useRef<ReadonlySet<string>>(openSlugs);
   openSlugsRef.current = openSlugs;
   /** 组会话行/错误/「显示更多」按 slug 分桶:各组独立惰拉、独立报错、独立放开 */
-  const [sessionsBySlug, setSessionsBySlug] = useState<Record<string, SessionRow[] | null>>({});
+  const [sessionsBySlug, setSessionsBySlug] = useState<Record<string, SessionRow[] | null>>(
+    () => swrGet<Record<string, SessionRow[] | null>>(conn, 'menu:sessionsBySlug') ?? {},
+  );
   const [sessionsErrorBySlug, setSessionsErrorBySlug] = useState<Record<string, string>>({});
   /** attach/组内新建/添加工作区在途(按钮禁用防双发) */
   const [busy, setBusy] = useState(false);
@@ -303,7 +308,17 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const [sunxReload, setSunxReload] = useState(0);
   const sunxRows = useMenuSunx(conn, rows, sunxReload);
   /** 群列表（2026-11-26 群组规格）：与 SUNX 行集同源刷新；旧 daemon 404/缺名=[]（渲染面合成默认群） */
-  const [sunxGroups, setSunxGroups] = useState<SunxGroupRow[] | null>(null);
+  const [sunxGroups, setSunxGroups] = useState<SunxGroupRow[] | null>(
+    () => swrGet<SunxGroupRow[]>(conn, 'menu:sunxGroups') ?? null,
+  );
+  /** SWR 写回单点：菜单抽屉关闭即卸载，重新划开时首帧直显上次数据零「加载工作区…」闪烁，
+   *  挂载后照常后台静默刷新保持实时性 */
+  useEffect(() => { if (rows !== null) swrSet(conn, 'menu:workspaces', rows); }, [conn, rows]);
+  useEffect(() => { if (recents !== null) swrSet(conn, 'menu:recents', recents); }, [conn, recents]);
+  useEffect(() => { if (sunxGroups !== null) swrSet(conn, 'menu:sunxGroups', sunxGroups); }, [conn, sunxGroups]);
+  useEffect(() => { swrSet(conn, 'menu:branchByRoot', branchByRoot); }, [conn, branchByRoot]);
+  useEffect(() => { swrSet(conn, 'menu:openSlugs', openSlugs); }, [conn, openSlugs]);
+  useEffect(() => { swrSet(conn, 'menu:sessionsBySlug', sessionsBySlug); }, [conn, sessionsBySlug]);
   const [sunxGroupsReload, setSunxGroupsReload] = useState(0);
   useEffect(() => {
     if (conn.sunxGroups === undefined) {

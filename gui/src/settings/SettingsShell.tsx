@@ -5,6 +5,7 @@ import {
   Bot, Users, ShieldCheck, Braces,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { swrGet, swrSet } from '../swr-cache';
 import { chatMaxFor, THREAD_FILL_MAX_PX } from '../thread-width';
 import { SETTINGS_GROUPS } from './settings-groups';
 import { SettingsForm, SETTINGS_PANES } from './SettingsForm';
@@ -224,7 +225,9 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
   }, [root]);
   /** 下拉选项清单(全局+全部注册项目按项目名;缺省面=全局+当前打开项目,注册表应答后替换;
    *  打开项目不在注册表仍补列并保持选中) */
-  const [scopeOptions, setScopeOptions] = useState<readonly ScopeOption[]>(() => defaultScopeOptions(root));
+  const [scopeOptions, setScopeOptions] = useState<readonly ScopeOption[]>(
+    () => swrGet<readonly ScopeOption[]>(conn, `settings:scopeOptions:${root}`) ?? defaultScopeOptions(root),
+  );
   useEffect(() => {
     let alive = true;
     conn.workspaces().then(
@@ -245,7 +248,9 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
           const anchor = projects.find((p) => p.label.startsWith('sunshinex-default'));
           if (anchor !== undefined) setTargetRoot((cur) => (cur === 'default' ? anchor.value : cur));
         } else if (root !== '' && !seen.has(root)) projects.push({ value: root, label: scopeTargetLabel(root) }); // 打开项目不在注册表:仍列入
-        setScopeOptions([{ value: '', label: t('Global', '全局') }, ...projects]);
+        const nextOpts: readonly ScopeOption[] = [{ value: '', label: t('Global', '全局') }, ...projects];
+        swrSet(conn, `settings:scopeOptions:${root}`, nextOpts);
+        setScopeOptions(nextOpts);
       },
       () => {
         /* 注册表拉取失败:保留缺省选项面(全局+当前打开项目)——不阻塞设置态 */

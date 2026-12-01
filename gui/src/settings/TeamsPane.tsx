@@ -8,7 +8,8 @@ import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalField, 
 import type { SettingsScope, ScopeOption } from './components';
 import { Select } from './controls';
 import { ClampBlock } from '../clamp-block';
-import { ResourceToolbar, canWriteInScope, useResourcePane } from './use-resource-pane';
+import { swrGet } from '../swr-cache';
+import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
  * agents-teams P1 Task 3 TeamsPane（Settings 页「智能体团队」面，AgentsPane 逐件对应镜像）：
@@ -118,8 +119,12 @@ interface TeamsPaneProps {
 }
 
 export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: TeamsPaneProps): JSX.Element {
-  const [data, setData] = useState<TeamsView | null>(null);
-  const [known, setKnown] = useState<{ builtins: BuiltinRole[]; view: AgentsView }>({ builtins: [], view: { entries: [], warnings: [] } });
+  const [data, setData] = useState<TeamsView | null>(
+    () => swrGet<TeamsView>(conn, resourceCacheKey('teams', root, scope)) ?? null,
+  );
+  const [known, setKnown] = useState<{ builtins: BuiltinRole[]; view: AgentsView }>(
+    () => swrGet<{ builtins: BuiltinRole[]; view: AgentsView }>(conn, resourceCacheKey('agents', root, scope)) ?? { builtins: [], view: { entries: [], warnings: [] } },
+  );
   const [query, setQuery] = useState('');
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   const [form, setForm] = useState<TeamFormState | null>(null);
@@ -129,6 +134,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions,
     root,
     scope,
     refreshTick,
+    cache: { conn, resource: 'teams' },
     fetch: (fr) => {
       // 成员复选数据源（known agents）：选择器辅助面并行拉取——读失败静默降级空集（teams 主面
       // 不受牵连，复选列表空、手输 extra id 兜底仍在）

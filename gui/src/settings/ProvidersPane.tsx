@@ -2,6 +2,7 @@ import { Pencil, PlugZap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
+import { swrGet, swrSet } from '../swr-cache';
 import { SettingsForm } from './SettingsForm';
 import type { SettingsFormConn, SettingsPaneDef } from './SettingsForm';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalField, Switch } from './components';
@@ -146,7 +147,7 @@ interface ProvidersPaneProps {
 }
 
 export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.Element {
-  const [view, setView] = useState<SettingsView | null>(null);
+  const [view, setView] = useState<SettingsView | null>(() => swrGet<SettingsView>(conn, 'settings:view:') ?? null);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -164,6 +165,7 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
   const load = useCallback((): void => {
     conn.settings(undefined).then(
       (v) => {
+        swrSet(conn, 'settings:view:', v);
         setView(v);
         setLoadError('');
       },

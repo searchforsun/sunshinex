@@ -6,7 +6,8 @@ import type { AgentEntryView, AgentFrontmatterInput, AgentsOpInput, AgentsView, 
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalField, ResourceCard, Switch } from './components';
 import type { SettingsScope, ScopeOption } from './components';
 import { Select } from './controls';
-import { ResourceToolbar, canWriteInScope, useResourcePane } from './use-resource-pane';
+import { swrGet } from '../swr-cache';
+import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
  * Task 23 AgentsPane 重构（Phase F 第二面板，2026-10-28）：一屏式卡片列表——写面统一走
@@ -101,7 +102,9 @@ interface AgentsPaneProps {
 }
 
 export function AgentsPane({ conn, root, scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: AgentsPaneProps): JSX.Element {
-  const [data, setData] = useState<{ builtins: BuiltinRole[]; view: AgentsView } | null>(null);
+  const [data, setData] = useState<{ builtins: BuiltinRole[]; view: AgentsView } | null>(
+    () => swrGet<{ builtins: BuiltinRole[]; view: AgentsView }>(conn, resourceCacheKey('agents', root, scope)) ?? null,
+  );
   const [query, setQuery] = useState('');
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   const [form, setForm] = useState<AgentFormState | null>(null);
@@ -111,6 +114,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, scopeOptions, ref
     root,
     scope,
     refreshTick,
+    cache: { conn, resource: 'agents' },
     fetch: (fr) => conn.agentsView(fr),
     onData: setData,
     put: (input) => conn.putAgentOp(input),

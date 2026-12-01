@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SessionRow, WorkspaceRow } from '../connection';
+import { swrGet, swrSet } from '../swr-cache';
 import { listShallowEqual } from './project-menu-util';
 
 /** SUNX 行集连接面(结构满足即收;App 实传整只 Connection 运行时满足) */
@@ -21,7 +22,9 @@ interface MenuSunxConn {
  * 时间随拉随显);失败静默保旧列(初次失败落空清单)。
  */
 export function useMenuSunx(conn: MenuSunxConn, rows: WorkspaceRow[] | null, reloadNonce = 0): Array<SessionRow & { root: string; slug: string }> | null {
-  const [sunxRows, setSunxRows] = useState<Array<SessionRow & { root: string; slug: string }> | null>(null);
+  const [sunxRows, setSunxRows] = useState<Array<SessionRow & { root: string; slug: string }> | null>(
+    () => swrGet<Array<SessionRow & { root: string; slug: string }>>(conn, 'menu:sunxRows') ?? null,
+  );
   useEffect(() => {
     let alive = true;
     let firstRun = true;
@@ -34,11 +37,12 @@ export function useMenuSunx(conn: MenuSunxConn, rows: WorkspaceRow[] | null, rel
           // 「SUNX 分组」与「归档 Sunx 层」共源(ProjectMenu archiveRows sunx 分支 filter archived===true
           // 取自同集)——此前在此滤 archived 行=归档层断源恒空。分组侧滤行移到 SunxSection 渲染面
           const mapped = list.map((x) => ({ ...x, root: x.root ?? '', slug: x.root ?? '' }));
+          swrSet(conn, 'menu:sunxRows', mapped);
           setSunxRows((prev) => (listShallowEqual(prev, mapped) ? prev : mapped));
         })
         .catch(() => {
           // 轮询失败静默保旧列;初次失败落空清单降级(侧栏计数面,非权威数据)
-          if (alive && firstRun) setSunxRows([]);
+          if (alive && firstRun) setSunxRows((prev) => prev ?? []);
         });
       firstRun = false;
     };

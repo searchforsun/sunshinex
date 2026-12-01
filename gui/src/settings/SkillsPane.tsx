@@ -5,6 +5,7 @@ import { useCopyFeedback } from '../use-copy-feedback';
 import { MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS, keepUrl, mdComponentsPlain } from '../pages/chat/md-render';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
+import { swrGet, swrSet } from '../swr-cache';
 import type { SkillsGroup, SettingsView } from '../connection';
 import { Select } from './controls';
 import { SearchBar, Switch, defaultScopeOptions } from './components';
@@ -91,7 +92,7 @@ interface SkillsPaneProps {
 
 export function SkillsPane({ conn, root, title, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: SkillsPaneProps): JSX.Element {
   /** 平铺技能行(null = 加载中) */
-  const [skills, setSkills] = useState<SkillRow[] | null>(null);
+  const [skills, setSkills] = useState<SkillRow[] | null>(() => swrGet<SkillRow[]>(conn, 'settings:skills:all') ?? null);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
@@ -184,6 +185,7 @@ export function SkillsPane({ conn, root, title, onScopeChange, scopeOptions, ref
             });
           }
         }
+        swrSet(conn, `settings:skills:${target}`, rows);
         setSkills(rows);
         setLoadError('');
       },

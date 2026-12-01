@@ -6,7 +6,8 @@ import type { McpRow, McpProbeResult, McpOpInput } from '../connection';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalField, ModalTabs, ResourceCard, Switch } from './components';
 import type { SettingsScope, ScopeOption } from './components';
 import { Select } from './controls';
-import { ResourceToolbar, canWriteInScope, useResourcePane } from './use-resource-pane';
+import { swrGet } from '../swr-cache';
+import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
  * Task 22 McpPane 重构(Phase F 首面板,2026-10-28):一屏式卡片列表——写面全部走
@@ -112,7 +113,9 @@ interface McpPaneProps {
 }
 
 export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: McpPaneProps): JSX.Element {
-  const [servers, setServers] = useState<McpRow[] | null>(null);
+  const [servers, setServers] = useState<McpRow[] | null>(
+    () => swrGet<McpRow[]>(conn, resourceCacheKey('mcp', root, scope)) ?? null,
+  );
   /** 探测结果按名落位(卡内状态点+工具清单);HTTP 层失败也归一为 ok:false 行内呈现 */
   const [probes, setProbes] = useState<Record<string, McpProbeResult>>({});
   const [probing, setProbing] = useState<string[]>([]);
@@ -127,6 +130,7 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
     root,
     scope,
     refreshTick,
+    cache: { conn, resource: 'mcp' },
     fetch: (fr) => conn.mcpServers(fr).then((v) => v.servers),
     onData: setServers,
     put: (input) => conn.putMcpOp(input),

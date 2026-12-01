@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
+import { swrGet, swrSet } from '../swr-cache';
 import type { PermissionOpInput, SettingsView } from '../connection';
 import type { SettingsScope } from './components';
 
@@ -45,7 +46,9 @@ interface PermissionsPaneProps {
 }
 
 export function PermissionsPane({ conn, root, title, refreshTick }: PermissionsPaneProps): JSX.Element {
-  const [perms, setPerms] = useState<SettingsView['permissions'] | null>(null);
+  const [perms, setPerms] = useState<SettingsView['permissions'] | null>(
+    () => swrGet<SettingsView>(conn, `settings:view:${root}`)?.permissions ?? null,
+  );
   const [permsError, setPermsError] = useState('');
   const [actionError, setActionError] = useState('');
   /** op 串行门(T22 同款):在途写禁后续 op,成功/失败复位 */
@@ -59,6 +62,7 @@ export function PermissionsPane({ conn, root, title, refreshTick }: PermissionsP
     conn.settings(r).then(
       (v) => {
         if (!alive) return;
+        swrSet(conn, `settings:view:${root}`, v);
         setPerms(v.permissions);
         setPermsError('');
       },

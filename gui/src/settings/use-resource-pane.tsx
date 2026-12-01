@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { SquarePen } from 'lucide-react';
 import { errText } from '../ui-util';
+import { swrSet } from '../swr-cache';
 import { ScopeSelect, SearchBar, defaultScopeOptions } from './components';
 import type { SettingsScope, ScopeOption } from './components';
 import { t } from '../i18n';
@@ -64,6 +65,13 @@ export function ResourceToolbar({ root, myScope, scopeOptions, onScopeChange, qu
   );
 }
 
+/** 资源页 SWR 缓存键单点（与 useResourcePane 作用域裁定同源，初始化与写回零漂移） */
+export function resourceCacheKey(resource: string, root: string, scope?: SettingsScope): string {
+  const effScope: SettingsScope = scope ?? (root === '' ? 'global' : 'project');
+  const fr = effScope === 'project' && root !== '' ? root : '';
+  return `settings:res:${resource}:${fr}`;
+}
+
 export function useResourcePane<TData, TOp>(opts: {
   /** 壳下发 targetRoot——下拉选哪个项目即锚哪个；'' = 全局作用域 */
   readonly root: string;
@@ -71,6 +79,8 @@ export function useResourcePane<TData, TOp>(opts: {
   readonly scope?: SettingsScope;
   /** config-changed 订阅 tick——变化即重拉（外部改动信号，零轮询） */
   readonly refreshTick?: number;
+  /** 可选 SWR 缓存目标（按 conn+作用域自动回写，切页/重开设置零加载闪屏） */
+  readonly cache?: { readonly conn: object; readonly resource: string };
   /** 读面单发（fetchRoot 已按作用域裁定注入）；多读面 Pane（teams 成员源）在闭包内并发自理 */
   readonly fetch: (fetchRoot: string | undefined) => Promise<TData>;
   /** 读面落位（Pane 自持 data 真值） */
@@ -111,9 +121,14 @@ export function useResourcePane<TData, TOp>(opts: {
   const putRef = useRef(opts.put);
   putRef.current = opts.put;
 
+  const cacheRef = useRef(opts.cache);
+  cacheRef.current = opts.cache;
+
   const load = useCallback((): void => {
     fetchRef.current(fetchRoot).then(
       (v) => {
+        const c = cacheRef.current;
+        if (c !== undefined) swrSet(c.conn, `settings:res:${c.resource}:${fetchRoot ?? ''}`, v);
         onDataRef.current(v);
         setLoadError('');
       },

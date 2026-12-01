@@ -11,6 +11,7 @@ import { applyZoom, type UiZoom } from './ui-zoom';
 import { initUiPrefSync } from './ui-pref-sync';
 import { booleanPrefAppliers } from './ui-pref-boolean';
 import { applyShortcutOverridesRemote } from './shortcuts/store';
+import { swrSet } from './swr-cache';
 
 /**
  * 外观偏好同步 hook(2026-10-27 技术债轮 D53 批E 自 App.tsx 外提,行为零变化):
@@ -31,6 +32,7 @@ export function useAppearanceSync(connInstance: Connection | null, authTick = 0)
     if (connInstance === null) return;
     connInstance.settings().then(
       (view) => {
+        swrSet(connInstance, 'settings:view:', view); // 预热全局设置缓存：首次打开设置页/提供方页零加载闪烁
         const raw = view.keys.find((k) => k.key === 'language')?.value ?? undefined;
         if (raw !== undefined) setLanguage(parseLanguage(raw)); // 未设置不覆盖(缺省 zh 由 i18n 模块承载;测试钉 en 由 setup 承载)
         setLangTick((v) => v + 1); // G14.104 语言是模块级非响应式——补一次重渲染,静止页面即时翻语言

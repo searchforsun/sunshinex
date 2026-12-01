@@ -4,6 +4,7 @@ import { Bot, Feather, MessageCircle, MessageSquare, MessagesSquare, Send } from
 import type { SessionRow, WorkspaceRow } from '../connection';
 import type { ChannelConfigMsg } from '../connection-api';
 import { pathBasename } from '../ui-util';
+import { swrGet, swrSet } from '../swr-cache';
 import { listShallowEqual } from './project-menu-util';
 
 /** 通道组行集连接面(结构满足即收;App 实传整只 Connection 运行时满足)。可选声明同
@@ -79,10 +80,14 @@ export function platformMeta(platform?: string): { Icon: LucideIcon; en: string;
 const CHANNELS_REFRESH_MS = 30_000;
 
 export function useMenuChannels(conn: MenuChannelsConn, rows: WorkspaceRow[] | null, reloadNonce = 0): { rows: ChannelSessionRow[] | null; cfgs: ChannelConfigMsg[] } {
-  const [channelRows, setChannelRows] = useState<ChannelSessionRow[] | null>(null);
+  const [channelRows, setChannelRows] = useState<ChannelSessionRow[] | null>(
+    () => swrGet<ChannelSessionRow[]>(conn, 'menu:channelRows') ?? null,
+  );
   /** 通道配置清单（2026-11-25 用户裁定「sunx 类型通道怎么不显示了」根修:组存在性改配置驱动
    *  ——同一次 settingsChannels 拉取顺带回传,通道组播种消费） */
-  const [cfgs, setCfgs] = useState<ChannelConfigMsg[]>([]);
+  const [cfgs, setCfgs] = useState<ChannelConfigMsg[]>(
+    () => swrGet<ChannelConfigMsg[]>(conn, 'menu:channelCfgs') ?? [],
+  );
   useEffect(() => {
     // 旧桩缺方法守卫(schedules? 同口径):不出「通道」组
     if (typeof conn.channelSessions !== 'function') {
@@ -99,6 +104,7 @@ export function useMenuChannels(conn: MenuChannelsConn, rows: WorkspaceRow[] | n
       ])
         .then(([list, cfgView]) => {
           if (!alive) return;
+          swrSet(conn, 'menu:channelCfgs', cfgView.channels);
           setCfgs(cfgView.channels);
           const byId = new Map(cfgView.channels.map((c) => [c.id, c]));
           const mapped = list.map((x) => ({
@@ -111,10 +117,11 @@ export function useMenuChannels(conn: MenuChannelsConn, rows: WorkspaceRow[] | n
             // 收该键——通道行富化列,随 JSON 直达;cast 窄化取值)
             chatTitle: (x as SessionRow & { chatTitle?: string }).chatTitle,
           }));
+          swrSet(conn, 'menu:channelRows', mapped);
           setChannelRows((prev) => (listShallowEqual(prev, mapped) ? prev : mapped));
         })
         .catch(() => {
-          if (alive) setChannelRows([]);
+          if (alive) setChannelRows((prev) => prev ?? []);
         });
     };
     load();

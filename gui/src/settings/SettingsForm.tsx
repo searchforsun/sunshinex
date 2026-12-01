@@ -7,6 +7,7 @@ import { EmptyState, SearchBar, Switch } from './components';
 import { ArtifactCardsRow, ChangeCardsRow, CodeFontRow, SessionInfoCardsRow, ConciseModeRow, DarkBubblesRow, DarkCodeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
 import type { SettingsScope } from './components';
 import { relTime, errText } from '../ui-util';
+import { swrGet, swrSet } from '../swr-cache';
 import { parseLanguage, setLanguage, t } from '../i18n';
 import { useAutoToast } from '../use-auto-toast';
 import { FolderOpen } from 'lucide-react';
@@ -297,25 +298,49 @@ interface SettingsFormProps {
 
 /** 改动桶(逐项写回来源文件):source='project' → project;global/default → global */
 
+/** 从 SettingsView 按当前面板字段集提取行表与初始值（首次缓存播种与网络回拉共用） */
+function seedPaneFromView(view: SettingsView | undefined, pane: SettingsPaneDef): {
+  rows: Record<string, SettingsKeyRow> | null;
+  values: Record<string, string>;
+  models: string[];
+} {
+  if (view === undefined) return { rows: null, values: {}, models: [] };
+  const byKey = new Map(view.keys.map((k) => [k.key, k]));
+  const rows: Record<string, SettingsKeyRow> = {};
+  const values: Record<string, string> = {};
+  for (const g of pane.groups) {
+    for (const fd of g.fields) {
+      const row = byKey.get(fd.key);
+      if (row === undefined) continue;
+      rows[fd.key] = row;
+      values[fd.key] = row.value ?? '';
+    }
+  }
+  return { rows, values, models: modelsOf(view) };
+}
+
 export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFormProps): JSX.Element {
   /** Task 3:开发者模式关(普通态)不渲染来源徽标——工程细节收起 */
   const dev = useDeveloperMode();
+  const initial = seedPaneFromView(swrGet<SettingsView>(conn, `settings:view:${root}`), pane);
   /** 键行表(pane 键过滤后;null = 加载中) */
-  const [rows, setRows] = useState<Record<string, SettingsKeyRow> | null>(null);
+  const [rows, setRows] = useState<Record<string, SettingsKeyRow> | null>(() => initial.rows);
   /** 行过滤词(Task 25 顶部 SearchBar,防抖沿组件契约;trim 小写后匹配) */
   const [filter, setFilter] = useState('');
   /** 浏览器态目录浏览弹层的目标字段(null=未开) */
   const [dirPickFor, setDirPickFor] = useState<SettingsFieldDef | null>(null);
   /** 输入当前值(键→字符串面;number 输入亦暂存字符串,保存时化型) */
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>(() => initial.values);
   /** providers 现配模型去重集(combo 动态建议源;视图应答即定格) */
-  const [models, setModels] = useState<string[]>([]);
+  const [models, setModels] = useState<string[]>(() => initial.models);
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   /** toast 3s 自隐（useAutoToast 单点，D113） */
   const { toast, showToast } = useAutoToast<string>();
   /** 记忆概览行数据(memoryOverview 面板拉取;null = 无/未落定) */
-  const [stats, setStats] = useState<{ entries: number; lastWriteAt: number | null } | null>(null);
+  const [stats, setStats] = useState<{ entries: number; lastWriteAt: number | null } | null>(
+    () => swrGet<{ entries: number; lastWriteAt: number | null }>(conn, `settings:memStats:${root}`) ?? null,
+  );
   /** load 代计数(竞态守卫):每次发起新拉即递增;应答到达时代不齐 = 陈旧——弃,不覆写行表 */
   const loadGenRef = useRef(0);
   /** 行/值镜像(重拉保脏合并读前一态;渲染期同步——事件回调读当帧值) */
@@ -335,6 +360,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
     conn.settings(r).then(
       (view) => {
         if (loadGenRef.current !== gen) return; // 陈旧代:root 已切走,弃
+        swrSet(conn, `settings:view:${root}`, view);
         const byKey = new Map(view.keys.map((k) => [k.key, k]));
         const nextRows: Record<string, SettingsKeyRow> = {};
         const nextValues: Record<string, string> = {};
@@ -363,7 +389,10 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
     if (pane.memoryOverview)
       conn.memoryStats(r).then(
         (v) => {
-          if (loadGenRef.current === gen) setStats(v);
+          if (loadGenRef.current === gen) {
+            swrSet(conn, `settings:memStats:${root}`, v);
+            setStats(v);
+          }
         },
         () => {
           if (loadGenRef.current === gen) setStats(null);

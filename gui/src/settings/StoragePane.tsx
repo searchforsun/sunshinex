@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import type { CacheClearResp, CacheStatusResp, SettingsKeyRow, SettingsView } from '../connection-types';
 import { t } from '../i18n';
 import { errText, fmtBytes, relTime } from '../ui-util';
+import { swrGet, swrSet } from '../swr-cache';
 import { cacheClearResultText, clearCacheAll } from '../cache-clear';
 import { useAutoToast } from '../use-auto-toast';
 import { KEY_DESCRIPTIONS } from './SettingsForm';
@@ -39,10 +40,11 @@ const CACHE_LABELS: Record<string, { label: { en: string; zh: string }; desc: { 
 const CONFIRM_WINDOW_MS = 3_500;
 
 export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: string }): JSX.Element {
+  const cachedRow = swrGet<SettingsView>(conn, `settings:view:${root}`)?.keys.find((x) => x.key === 'archiveRetentionDays') ?? null;
   /** 保留天数行(GET /settings 中该键行;null=旧 daemon 缺键/加载中) */
-  const [row, setRow] = useState<SettingsKeyRow | null>(null);
-  const [value, setValue] = useState('');
-  const [cache, setCache] = useState<CacheStatusResp | null>(null);
+  const [row, setRow] = useState<SettingsKeyRow | null>(() => cachedRow);
+  const [value, setValue] = useState(() => cachedRow?.value ?? '');
+  const [cache, setCache] = useState<CacheStatusResp | null>(() => swrGet<CacheStatusResp>(conn, 'settings:cacheStatus') ?? null);
   const [busy, setBusy] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState('');
@@ -61,15 +63,22 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
     const r = root === '' ? undefined : root;
     conn.settings(r).then(
       (view) => {
+        swrSet(conn, `settings:view:${root}`, view);
         const k = view.keys.find((x) => x.key === 'archiveRetentionDays');
         if (k !== undefined) {
           setRow(k);
           setValue(k.value ?? '');
         }
       },
-      () => setRow(null),
+      () => setRow((prev) => prev),
     );
-    conn.cacheStatus().then(setCache, () => setCache(null));
+    conn.cacheStatus().then(
+      (c) => {
+        swrSet(conn, 'settings:cacheStatus', c);
+        setCache(c);
+      },
+      () => setCache((prev) => prev),
+    );
   }, [conn, root]);
   useEffect(() => {
     load();

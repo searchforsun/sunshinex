@@ -7,7 +7,8 @@ import { Select } from './controls';
 import { zhToolName } from '../pages/chat/ToolEntry';
 import { EditorModal, EmptyState, ErrorBanner, ModalField, ModalTabs, ResourceCard, Switch } from './components';
 import type { SettingsScope, ScopeOption } from './components';
-import { ResourceToolbar, useResourcePane } from './use-resource-pane';
+import { swrGet } from '../swr-cache';
+import { ResourceToolbar, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
  * Task 24 PluginsPane 重构(Phase F 第三面板,2026-10-28):一屏式卡片列表——T21 共享组件
@@ -120,9 +121,10 @@ const buildValues = (
 };
 
 export function PluginsPane({ conn, root, scope, onScopeChange, scopeOptions, refreshTick }: PluginsPaneProps): JSX.Element {
-  const [rows, setRows] = useState<PluginRow[] | null>(null);
+  const cachedPlugins = swrGet<{ plugins: PluginRow[]; warnings?: string[] }>(conn, resourceCacheKey('plugins', root, scope));
+  const [rows, setRows] = useState<PluginRow[] | null>(() => cachedPlugins?.plugins ?? null);
   /** 装载聚合警告(pane 尾展开;可选防旧 daemon——GET 载荷恒带,结构面留宽) */
-  const [viewWarnings, setViewWarnings] = useState<string[]>([]);
+  const [viewWarnings, setViewWarnings] = useState<string[]>(() => cachedPlugins?.warnings ?? []);
   const [query, setQuery] = useState('');
   const [drawer, setDrawer] = useState<PluginRow | null>(null);
   const [form, setForm] = useState<ConfigForm | null>(null);
@@ -134,6 +136,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, scopeOptions, re
     root,
     scope,
     refreshTick,
+    cache: { conn, resource: 'plugins' },
     fetch: (fr) => conn.plugins(fr),
     onData: (v) => {
       setRows(v.plugins);
