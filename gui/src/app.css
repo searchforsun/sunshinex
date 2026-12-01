@@ -150,6 +150,8 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 .sx-welcome-nav { position: absolute; top: 10px; left: 10px; z-index: 50; display: flex; align-items: center; gap: 4px; }
 .sx-navbtns { display: flex; align-items: center; gap: 2px; }
 .sx-menu-head .sx-navbtns { margin-left: 8px; } /* 菜单头驻位:品牌字与钮对间距 */
+/* 2026-11-29 用户裁定「往左侧一点」:收起钮贴右缘(头 padding 8px)太靠边,右缩 6px */
+.sx-menu-head > .sx-winbtn { margin-right: 6px; }
 /* 顶栏 [|](菜单切换)与右侧窗控同款:26px 钮体(min 32 触控,Task 7 批C 站点B/C);左缘镜像
    right:8(顶栏 padding 12 → 负 margin 4)。
    2026-10-25 前进/后退钮对先于其渲染(菜单关闭态):负边距只认首元素位,其后随 topbar gap */
