@@ -2443,7 +2443,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     unmount();
   });
 
-  it('running 态重新生成链接(反馈轮③):走 POST /expose/enable 重生链(乐观 starting→新 URL+新 token),不再调 token/refresh', async () => {
+  it('running 态刷新链接(反馈轮③):走 POST /expose/enable 重生链(乐观 starting→新 URL+新 token),不再调 token/refresh', async () => {
     let currentStatus: { snapshot: Record<string, unknown>; token?: string } = { snapshot: { status: 'off' } };
     const { calls } = stubExposeFetch({
       'GET /expose/status': () => ({ status: 200, body: currentStatus }),
@@ -2462,8 +2462,8 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     fireEvent.click(screen.getByRole('button', { name: 'open expose' }));
     expect(await screen.findByText(bi('Phone not connected', '手机未连接'))).toBeDefined(); // 旧链接在座(不上屏)
     calls.length = 0; // 清调用记录:只看重生链
-    fireEvent.click(screen.getByRole('button', { name: bi('Regenerate link', '重新生成链接') }));
-    fireEvent.click(await screen.findByRole('button', { name: bi('Regenerate', '重新生成') })); // 二次确认(反馈轮 2026-11-30)
+    fireEvent.click(screen.getByRole('button', { name: bi('Refresh link', '刷新链接') }));
+    fireEvent.click(await screen.findByRole('button', { name: bi('Refresh', '刷新') })); // 二次确认(反馈轮 2026-11-30)
     expect(await screen.findByText(bi('Establishing link…', '正在建立链接…'))).toBeDefined(); // 乐观态(帧随迁覆盖)
     // C 端形态(反馈轮 2026-11-30):链接不上屏,新链接经二维码呈现(真实 qrcode 在 node 管道可出图)
     await waitFor(() => expect(screen.getByRole('img', { name: bi('Remote access QR code', '远程访问二维码') })).toBeDefined());

@@ -12,10 +12,11 @@ import { useCopyFeedback } from '../../use-copy-feedback';
  * 状态机/fetch/WS 订阅全留宿主（Task 6 App 装配，GET /expose/status + POST enable/disable +
  * ExposeFrame WS 快照），本组件只按 `state.status` 分支渲染五态：
  *   off（说明+开启远程访问）/ starting（建立中 spinner 文案）/ running（链接 `{url}/c?tk={token}`
- *   文本+复制+二维码+重新生成链接+关闭隧道）/ failed（error 告警条+重试=onEnable）。
+ *   文本+复制+二维码+刷新链接+关闭隧道）/ failed（error 告警条+重试=onEnable）。
  * 下载态已随下载回退退役（vendor 内嵌唯一路径——starting 前无网络阶段）。
- * 「重新生成链接」（2026-11-29 反馈轮③）=onEnable：serve enable 重生语义（kill 旧隧道+轮换
- * token+重 spawn——新 URL 上线旧链接旧 cookie 全下线）；旧「刷新」（token/refresh 端点）退役出
+ * 「刷新链接」（2026-11-29 反馈轮③；同日再轮按钮名由「重新生成链接」改回「刷新链接」，
+ * 语义不变）=onEnable：serve enable 重生语义（kill 旧隧道+轮换
+ * token+重 spawn——新 URL 上线旧链接旧 cookie 全下线）；旧「刷新」按钮走的 token/refresh 端点退役出
  * gui 面（serve API 保留不动）。旧 `urlChanged` prop 一并退役（反馈轮②④：手机档入口自隐后弹窗
  * 在手机不可达，「链接已变更」提示改走 App 宿主 phone banner——弹窗只剩桌面档，URL 变更在桌面
  * 无此提示语义）。
@@ -59,7 +60,7 @@ export function MobileExposeDialog(props: {
    *  不归零（消费后保持末值：重击同钮/换钮 seq 都严格递增，pane 按 seq 去重必放行新指令）。
    *  置 null 仅用于测试装配缺省 */
   const [autoCreate, setAutoCreate] = useState<{ kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null>(null);
-  /** 二次确认（反馈轮 2026-11-30）：重新生成=旧链接与二维码立即失效需重扫；停止=手机端断开——
+  /** 二次确认（反馈轮 2026-11-30）：刷新=旧链接与二维码立即失效需重扫；停止=手机端断开——
    *  两操作都弹确认框，确认才执行 */
   const [confirmAsk, setConfirmAsk] = useState<null | 'regen' | 'stop'>(null);
   /** 快建指令序号（反馈轮 2026-11-30 关不掉根修）：ref 单调递增永不归零——消费清 null 后重击，
@@ -142,10 +143,10 @@ export function MobileExposeDialog(props: {
                   {t('Waiting for the tunnel address…', '等待隧道地址…')}
                 </p>
               )}
-              {/* C 端运行态(反馈轮 2026-11-30 参考稿):状态卡在上(运行中+停止),辅助行(复制/重新生成,
+              {/* C 端运行态(反馈轮 2026-11-30 参考稿):状态卡在上(运行中+停止),辅助行(复制/刷新,
                   原始链接不再露出),二维码大图居中在下 */}
               {/* C 端运行态(反馈轮 2026-11-30 参考稿+「显示手机是否连接」):状态卡在上(手机连接态+
-                  停止带断开图标,二次确认),辅助行(复制/重新生成,原始链接不再露出),二维码居中在下 */}
+                  停止带断开图标,二次确认),辅助行(复制/刷新,原始链接不再露出),二维码居中在下 */}
               {state.status === 'running' && (
                 <div className="sx-expose-status-card">
                   <div className="sx-expose-status-row">
@@ -181,7 +182,7 @@ export function MobileExposeDialog(props: {
                   </button>
                   <button type="button" onClick={() => setConfirmAsk('regen')}>
                     <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Regenerate link', '重新生成链接')}
+                    {t('Refresh link', '刷新链接')}
                   </button>
                 </div>
               )}
@@ -239,17 +240,17 @@ export function MobileExposeDialog(props: {
               </div>
             </div>
           )}
-          {/* 二次确认（反馈轮 2026-11-30）：重新生成=链接/二维码立即失效需重扫；停止=手机端断开离线 */}
+          {/* 二次确认（反馈轮 2026-11-30）：刷新=链接/二维码立即失效需重扫；停止=手机端断开离线 */}
           {confirmAsk !== null && (
             <ModalShell
-              title={confirmAsk === 'regen' ? t('Regenerate link', '重新生成链接') : t('Stop remote access', '停止远程访问')}
+              title={confirmAsk === 'regen' ? t('Refresh link', '刷新链接') : t('Stop remote access', '停止远程访问')}
               onClose={() => setConfirmAsk(null)}
               modifier="sx-turn-confirm"
             >
               <div className="sx-turn-confirm-body">
               <p className="sx-provider-warn" role="alert">
                 {confirmAsk === 'regen'
-                  ? t('Regenerating invalidates the current link and QR code immediately — the phone must scan again. Continue?', '重新生成后，当前链接与二维码将立即失效，手机需要重新扫码。确定继续？')
+                  ? t('Refreshing invalidates the current link and QR code immediately — the phone must scan again. Continue?', '刷新后，当前链接与二维码将立即失效，手机需要重新扫码。确定继续？')
                   : t('Stopping disconnects the phone and remote control goes offline until you turn it on again. Continue?', '停止后手机将断开连接，远程控制离线，直到重新开启。确定停止？')}
               </p>
               </div>
@@ -265,7 +266,7 @@ export function MobileExposeDialog(props: {
                     if (ask === 'stop') onDisable();
                   }}
                 >
-                  {confirmAsk === 'regen' ? t('Regenerate', '重新生成') : t('Confirm stop', '确认停止')}
+                  {confirmAsk === 'regen' ? t('Refresh', '刷新') : t('Confirm stop', '确认停止')}
                 </button>
               </div>
             </ModalShell>

@@ -12,9 +12,10 @@ import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
  * （test-setup G14.104），断言走 bi() 双语容忍正则（D37 家族，沿 ChannelsPane.test.tsx）。
  *
  * 用例：①open=false 恒 null；②off 态开启钮 → onEnable；③starting 态启动中文案；④running 态
- * URL 文本+二维码 img（toDataURL 收 `{url}/c?tk={token}`）；⑤running 复制钮写剪贴板；⑥重新生成
- * 链接/关闭/关闭隧道三回调（反馈轮③：「刷新」退役改「重新生成链接」走 onEnable——token 轮换并入
- * enable 重生语义，gui 不再调 token/refresh 端点）；⑦failed 态 error 文本+重试=onEnable；
+ * URL 文本+二维码 img（toDataURL 收 `{url}/c?tk={token}`）；⑤running 复制钮写剪贴板；⑥刷新
+ * 链接/关闭/关闭隧道三回调（反馈轮③：刷新链接走 onEnable——token 轮换并入
+ * enable 重生语义，gui 不再调 token/refresh 端点；2026-11-29 再轮按钮名由「重新生成链接」改回
+ * 「刷新链接」）；⑦failed 态 error 文本+重试=onEnable；
  * ⑧urlChanged 面退役（归 App phone banner——手机档入口自隐后弹窗在手机不可达）。
  * 下载态已随下载回退退役（vendor 内嵌唯一路径）——downloading 用例一并撤销。
  */
@@ -72,7 +73,7 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
   });
 
   /** ⑤ running 态（反馈轮参考稿 C 端形态）：原始链接不上屏；状态卡（隧道运行中+停止）+辅助行
-   *  （复制/重新生成）+二维码 img（toDataURL 收 `{url}/c?tk={token}`，img src=mock data URL） */
+   *  （复制/刷新）+二维码 img（toDataURL 收 `{url}/c?tk={token}`，img src=mock data URL） */
   it('shows the status card, alt row and QR (link not exposed) in running state', async () => {
     render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' })} />);
     expect(toDataURL).toHaveBeenCalledWith('https://hub.example/c?tk=tk-1');
@@ -89,7 +90,7 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' })} />);
     const copyBtn = await screen.findByRole('button', { name: bi('Copy link', '复制链接') });
     expect(copyBtn.querySelector('svg')).not.toBeNull();
-    const regenBtn = screen.getByRole('button', { name: bi('Regenerate link', '重新生成链接') });
+    const regenBtn = screen.getByRole('button', { name: bi('Refresh link', '刷新链接') });
     expect(regenBtn.querySelector('svg')).not.toBeNull();
     const beforeIcon = copyBtn.querySelector('svg')!.outerHTML;
     fireEvent.click(copyBtn);
@@ -98,22 +99,22 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     expect(copyBtn.querySelector('svg')!.outerHTML).not.toBe(beforeIcon); // 复制图标已切换为 √
   });
 
-  /** ⑦ running 态三回调（反馈轮③）：重新生成链接=onEnable（serve enable 重生语义——新 URL+新 token，
+  /** ⑦ running 态三回调（反馈轮③）：刷新链接=onEnable（serve enable 重生语义——新 URL+新 token，
    *  旧链接旧 cookie 全下线；token/refresh 端点退役出 gui 面）；右上 ×=onClose；关闭隧道=onDisable */
-  it('wires regenerate, close and close-tunnel buttons to their callbacks', async () => {
+  it('wires refresh, close and close-tunnel buttons to their callbacks', async () => {
     const p = makeProps({ status: 'running', url: 'https://hub.example' });
     render(<MobileExposeDialog {...p} />);
     await screen.findByRole('img', { name: bi('Remote access QR code', '远程访问二维码') }); // 等 QR 链收束
-    // 二次确认(反馈轮 2026-11-30):重生成/停止先弹确认框,确认才执行
-    fireEvent.click(screen.getByRole('button', { name: bi('Regenerate link', '重新生成链接') }));
-    fireEvent.click(screen.getByRole('button', { name: bi('Regenerate', '重新生成') }));
+    // 二次确认(反馈轮 2026-11-30):刷新/停止先弹确认框,确认才执行
+    fireEvent.click(screen.getByRole('button', { name: bi('Refresh link', '刷新链接') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Refresh', '刷新') }));
     fireEvent.click(screen.getByRole('button', { name: bi('Stop remote access', '停止远程访问') })); // 状态卡停止钮(先弹确认)
     fireEvent.click(screen.getByRole('button', { name: bi('Confirm stop', '确认停止') })); // 确认框停止
     fireEvent.click(screen.getByRole('button', { name: bi('Close', '关闭') })); // 壳右上 ×
-    expect(p.onEnable).toHaveBeenCalledTimes(1); // 重新生成=onEnable（非独立 refresh 面）
+    expect(p.onEnable).toHaveBeenCalledTimes(1); // 刷新=onEnable（非独立 refresh 面）
     expect(p.onDisable).toHaveBeenCalledTimes(1);
     expect(p.onClose).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: bi('Refresh link', '刷新链接') })).toBeNull(); // 「刷新」钮退役
+    expect(screen.queryByRole('button', { name: bi('Regenerate link', '重新生成链接') })).toBeNull(); // 旧命名退役
   });
 
   /** ⑧ failed 态：error 文本（role=alert 告警语义）+「重试」=onEnable */

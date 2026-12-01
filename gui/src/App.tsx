@@ -449,7 +449,7 @@ function AppShell(): JSX.Element {
    *  （连接中转服务）；任何 HTTP 应答=中转可达步 0 过；200 落 sessionStorage 隧道标记 +
    *  replaceState 清参（地址栏不再带票，刷新/分享不泄）+设置重拉计数 +1 → 步 2（等待配对，
    *  WS open 后由 connState effect 推进）；401=步 1 失败「链接已失效」（不给重试——旧链接已死，
-   *  须桌面端重新生成后重扫）；网络败=步 0 失败可重试。失败不清参不标记（本机模式照常进入，
+   *  须桌面端刷新链接后重扫）；网络败=步 0 失败可重试。失败不清参不标记（本机模式照常进入，
    *  失败可见于留存的 ?tk=）。
    *  —— 门面分态失败形态（2026-12-01 用户反馈「不要统一显示成连接失败，也不一定是红色」）：
    *  被其他设备接管=info 色调+「重新连接」（重换票即夺回单消费槽）；链接换发=info+无钮（须
@@ -725,8 +725,8 @@ function AppShell(): JSX.Element {
       }
     })();
   }, [applyExposeSnapshot]);
-  // 「刷新链接」（token/refresh 端点）退役（2026-11-29 反馈轮③）：gui 不再调它——token 轮换并入
-  // enable 重生语义（serve 端点保留不动，仅 API 面退休）。弹窗 running 态「重新生成链接」走
+  // 「刷新链接」按钮名回归（2026-11-29 再轮；旧刷新按钮走的 token/refresh 端点退役，2026-11-29 反馈轮③）：gui 不再调它——token 轮换并入
+  // enable 重生语义（serve 端点保留不动，仅 API 面退休）。弹窗 running 态「刷新链接」走
   // onExposeEnable（新 URL+新 token，旧链接旧 cookie 全下线；enable 后补 GET status 链路复用）。
   const connInstance = useConnectionWiring({
     sessionRef, chatSinkRef, sideSinksRef, sideParentRef, onJournalMinted, boardPendingRef, boardSeedingRef, boardRecentRef,
