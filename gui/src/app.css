@@ -3906,20 +3906,9 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
   background: color-mix(in srgb, var(--fg) 85%, #fff); color: var(--fg-on-solid); border-color: transparent;
 }
 
-/* 2026-11-06 用户裁定「设置页高亮边框去掉,避免毛刺感」(CLAUDE.md §ui 5-② 同口径延及设置页控件):
-   输入/下拉触发器撤 1px 边框(hover/focus 同撤——focus 反馈由面底加深承接),小按钮撤边框,
-   权限 chip 撤边框;卡片面(--border-subtle 极淡非高亮)与 --elev-prominent 浮层(dd-pop 已无框)不动 */
-.sx-setting-input,
-.sx-dd-trigger { border: none; }
-.sx-setting-input:hover:not(:disabled),
-.sx-dd-trigger:hover:not(:disabled),
-.sx-setting-input:focus,
-.sx-dd-trigger:focus-visible { border: none; outline: none; background: color-mix(in srgb, var(--fg) 9%, transparent); }
-.sx-card-actions button, .sx-add-button, .sx-provider-model-actions button, .sx-card-form button { border: none; }
-.sx-card-actions button:hover:not(:disabled), .sx-add-button:hover:not(:disabled),
-.sx-provider-model-actions button:hover:not(:disabled) { border: none; background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); }
+/* 2026-11-06 撤框轮残留收口(2026-12-01 方案 1+2 根治超椭角毛刺后:输入/搜索/下拉/表单控件恢复 1px 边线，
+   见文尾全局表单边线收敛块；chip/暗色分组卡继续保持无线面底分层) */
 .sx-chip { border: none; background: color-mix(in srgb, var(--fg) 8%, transparent); }
-.sx-card-form input, .sx-card-form select, .sx-card-form textarea { border: none; }
 
 /* 2026-11-06 用户裁定续:①快捷键页对齐其他设置页——分组=深色背景块(surface-elevated 无框圆卡),
    撤 1px 线条框与逐行分隔线;②残余高亮毛边区块:MCP/智能体卡(--border)、卡内编辑表单
@@ -3949,9 +3938,8 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .sx-font-preset-card:hover:not(.active) { background: color-mix(in srgb, var(--fg) 7%, var(--surface-elevated)); }
 .sx-font-preset-card.active { background: color-mix(in srgb, var(--fg) 11%, var(--surface-elevated)); }
 .sx-raw-card .sx-raw-controls button { border: none; }
-.sx-raw-card .sx-raw-controls button:hover { border: none; background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+.sx-raw-card .sx-raw-controls button:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
 .sx-team-body pre { border: none; }
-.sx-mcp-json, .sx-mcp-json:focus { border: none; }
 
 /* 2026-11-06 用户裁定:正文/文件 md 表格线提清晰一档——外框与行线从 --border-subtle 升 --border
    (底色仍按既有裁定不上色,只留线条) */
@@ -4501,7 +4489,7 @@ html[data-theme='light'][data-code-dark='1'] :is(.files-body, .entry-tool .tool-
    ③设置卡加贴合软阴影(elev-composer 同式)——白页×白卡靠边线分割偏弱,阴影把区块托出来 */
 [data-theme='light'] .sx-settings-main .sx-dd-trigger { background: var(--surface-under); }
 [data-theme='light'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) .sx-dd-trigger { background: var(--surface-under); }
-[data-theme='light'] .sx-settings-main .sx-kbd { background: var(--surface-under); border-color: var(--border); }
+[data-theme='light'] .sx-settings-main .sx-kbd { background: var(--surface-under); border: 1px solid var(--border); }
 [data-theme='light'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02), 0 2px 8px rgba(0, 0, 0, 0.035); } /* 2026-12-01 配合 1px 细边线微收轻影，轮廓清晰不脏糊 */
 
 /* 欢迎页选项条窄宽隐现(2026-11-12 用户裁定「过窄自动隐现工作区/分支名,不换行不超视口」):
@@ -4633,10 +4621,10 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 表单控件=项目无边框软底语言（2026-11-21 用户裁定「新建 Sunx 弹窗也违反不要边框线 hover」）：
    surface-soft 填充、零边框，focus 只留光标不再变边框；直接子代限定，避免渗进工作目录弹层
    的筛选输入（此前 proj-pop input 被这条规则套上了 1px 边框） */
-.sx-sunx-field > input, .sx-sunx-field > select, .sx-sunx-field > textarea { background: var(--surface-soft); color: var(--fg); border: none; border-radius: var(--radius-md); padding: 6px 10px; font: calc(14px * var(--fz)) var(--font-mono); }
+.sx-sunx-field > input, .sx-sunx-field > select, .sx-sunx-field > textarea { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 10px; font: calc(14px * var(--fz)) var(--font-mono); }
 /* input/select 行高与下方选择条（.sx-sunx-ws-bar 6px/10px）同档（2026-11-27 用户裁定
    「姓名的行高度和下面对齐」——旧 4px/8px 比群组/工作目录行矮 4px 不一致） */
-.sx-sunx-field > input:focus-visible, .sx-sunx-field > select:focus-visible, .sx-sunx-field > textarea:focus-visible { border: none; outline: none; }
+.sx-sunx-field > input:focus-visible, .sx-sunx-field > select:focus-visible, .sx-sunx-field > textarea:focus-visible { outline: none; }
 .sx-sunx-field textarea { resize: vertical; min-height: 140px; line-height: 1.5; }
 /* 工作目录选择条(2026-11-15 用户实测反馈「不支持手写,参考欢迎页」):choose-project-bar 同款
    选择条(样式对齐欢迎页)+anchor 相对容器使 proj-pop 向下展开(dialog 无 welcome-dock 锚);
@@ -4799,8 +4787,8 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    只在聚焦时保留光标；上方小标签负责说明这是可编辑的任务标题 */
 /* 标题输入框=与日期选择控件同一底色/圆角/高度（2026-11-21 用户裁定「和日期选择一样的背景色」）：
    surface-soft 填充、无边框线、常规字重，值用正文色可读 */
-.sx-schedule-name-input { width: 100%; height: 30px; padding: 0 10px; background: var(--surface-soft); border: none; border-radius: var(--radius-md); color: var(--fg); font: 400 var(--sx-font)/var(--f-base-lh, 1.6) var(--font-ui); outline: none; }
-.sx-schedule-name-input:hover, .sx-schedule-name-input:focus { border: none; background: var(--surface-soft); outline: none; }
+.sx-schedule-name-input { width: 100%; height: 30px; padding: 0 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); font: 400 var(--sx-font)/var(--f-base-lh, 1.6) var(--font-ui); outline: none; }
+.sx-schedule-name-input:hover, .sx-schedule-name-input:focus { background: var(--surface-soft); outline: none; }
 .sx-schedule-when { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 30px; }
 .sx-schedule-dd { flex: none; }
 .sx-schedule-when .sx-dd-trigger { height: 30px; padding: 0 10px; font-size: var(--sx-font); border-radius: var(--radius-md); background: var(--surface-soft); }
@@ -5421,11 +5409,12 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 }
 /* 全屏层开启期隐右上窗控簇(2026-12-01 用户裁定「右上角按钮不能显示出来」):窗控 z90 恒在
    蒙版(z120 以下各层)之上,半透明蒙版压不没它——透出即「可点」错觉;枚举全屏蒙版类逐一隐簇
-   (modal 家族/设置层/定时任务层/连接过程门),层收即复(visibility 保布局零回流) */
+   (modal 家族/设置层/连接过程门),层收即复(visibility 保布局零回流)。
+   2026-11-21 用户实测「定时任务右上角怎么没有 −□×」：定时任务层是不透明整页(非半透明蒙版),
+   从隐簇清单移除——窗控恒显 */
 body:has(.sx-editor-modal-backdrop) .sx-wincontrols,
 body:has(.modal-overlay) .sx-wincontrols,
 body:has(.sx-settings-overlay) .sx-wincontrols,
-body:has(.sx-schedules-layer) .sx-wincontrols,
 body:has(.sx-expose-gate) .sx-wincontrols { visibility: hidden; }
 
 /* ===== 远程暴露反馈轮(2026-11-29)进入过程与异常态面 ===== */
@@ -5486,10 +5475,23 @@ body:has(.sx-expose-gate) .sx-wincontrols { visibility: hidden; }
 .sx-menu-foot .sx-iconbtn.sx-expose-btn.connected,
 .sx-menu-foot .sx-iconbtn.sx-expose-btn.connected:hover { color: var(--ok); }
 
-/* ===== 亮色白对白浮层与弹窗补极淡 1px 边线(2026-12-01 方案 1+2 根治超椭角毛刺后收敛) =====
-   暗色全量、diff 卡(.run-changes)、产物卡(.sx-artifacts-card)及各类灰底面维持无线面底分层；
-   仅亮色纯白浮层/弹窗压纯白主面补 1px solid var(--border) 细边线（不用 0.5px 描边环） */
+/* ===== 亮色白对白卡片/浮层/弹窗 + 全局表单输入与下拉边线(2026-12-01 方案 1+2 根治超椭角毛刺后收敛) =====
+   暗色卡片、diff 卡(.run-changes)、产物卡(.sx-artifacts-card)继续维持无线面底分层；
+   1) 亮色白底卡片全局补 1px solid var(--border)（消除 .sx-settings-main 作用域外如远程访问通道卡
+      .sx-expose-channels-body .sx-rc、SUNX 实例卡 .sx-sunxboard-card、弹窗内 .sx-card-form 白撞白）
+   2) 亮色纯白浮层/弹窗压纯白主面补 1px solid var(--border) 细边线（不用 0.5px 描边环）
+   3) 全局搜索框/输入框/文本域/下拉选择框/选择条统一 1px solid var(--border)，hover/focus 柔和提至 --border-strong */
 [data-theme='light'] :is(
+  .sx-card,
+  .sx-mcp-card,
+  .sx-agent-card,
+  .sx-agent-builtin,
+  .sx-provider-card,
+  .sx-rc,
+  .sx-perm-col,
+  .sx-shortcuts-group,
+  .sx-card-form,
+  .sx-sunxboard-card,
   .sx-menu-pop,
   .modal-body,
   .sx-editor-modal,
@@ -5502,6 +5504,72 @@ body:has(.sx-expose-gate) .sx-wincontrols { visibility: hidden; }
 ),
 [data-theme='light'] #global-tip {
   border: 1px solid var(--border);
+}
+[data-theme='light'] .sx-expose-channels-body .sx-rc {
+  box-shadow: none;
+}
+[data-theme='light'] .sx-settings-main .sx-raw-controls button {
+  border: 1px solid var(--border);
+}
+[data-theme='light'] .sx-settings-main .sx-raw-controls button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+/* 全局搜索框、输入框、文本域、下拉选择框与选择条统一极淡 1px 边线（亮暗双主题通用） */
+:is(
+  .sx-setting-input,
+  .sx-dd-trigger,
+  .sx-card-form input,
+  .sx-card-form select,
+  .sx-card-form textarea,
+  .sx-settings-main select,
+  .sx-editor-modal-fields textarea,
+  .sx-raw-editor,
+  .sx-sunx-field > input,
+  .sx-sunx-field > select,
+  .sx-sunx-field > textarea,
+  .sx-sunx-ws-bar,
+  .sx-schedule-name-input,
+  .branch-pop-filter input,
+  .sx-tree-filter,
+  .sx-web-url-box,
+  .sx-web-dev-input,
+  .channel-ws-select
+) {
+  border: 1px solid var(--border);
+}
+.channel-ws-select {
+  background: var(--surface-soft);
+  color: var(--fg);
+  border-radius: var(--radius-sm);
+  padding: 2px 6px;
+  font-size: calc(13px * var(--fz));
+}
+:is(
+  .sx-setting-input,
+  .sx-dd-trigger,
+  .sx-card-form input,
+  .sx-card-form select,
+  .sx-card-form textarea,
+  .sx-settings-main select,
+  .sx-editor-modal-fields textarea,
+  .sx-raw-editor,
+  .sx-sunx-field > input,
+  .sx-sunx-field > select,
+  .sx-sunx-field > textarea,
+  .sx-sunx-ws-bar,
+  .sx-schedule-name-input,
+  .branch-pop-filter input,
+  .sx-web-dev-input,
+  .channel-ws-select
+):is(:hover, :focus, :focus-visible):not(:disabled) {
+  border-color: var(--border-strong);
+  outline: none;
+}
+.sx-tree-filter:focus-within,
+.sx-web-url-box:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: none;
 }
 
 /* ===== 全局超椭圆抗锯齿(2026-12-01 方案 1+2，保 superellipse(1.5) 22px 弧度不变) ===== */
@@ -5530,6 +5598,8 @@ html[data-se-aa='1'] :is(
   .chat-dock .plan-card .card-actions button.primary,
   .sx-turn-confirm-actions button.primary,
   .sx-turn-confirm-actions button.sx-danger-solid,
+  .sx-card-actions .sx-del-confirm,
+  .sx-provider-model-actions .sx-del-confirm,
   .sx-editor-modal-actions button.primary,
   .modal-body button.primary
 ) {
@@ -5555,6 +5625,14 @@ html[data-se-aa='1'] :is(
 ),
 html[data-theme='light'][data-se-aa='1'] :is(
   .sx-composer,
+  .sx-card,
+  .sx-mcp-card,
+  .sx-agent-builtin,
+  .sx-provider-card,
+  .sx-rc,
+  .sx-perm-col,
+  .sx-shortcuts-group,
+  .sx-card-form,
   .sx-menu-pop,
   .modal-body,
   .token-gate,
@@ -5562,25 +5640,78 @@ html[data-theme='light'][data-se-aa='1'] :is(
   .ref-chip-preview,
   .sx-web-dev-menu,
   .sx-side-search,
-  .sx-toast,
-  .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group)
+  .sx-toast
 ),
 html[data-theme='light'][data-se-aa='1'] #global-tip {
   background: transparent;
   border-color: transparent;
   border-image: var(--se-card-elev) 44 fill / 22px / 0 stretch;
 }
-/* 1px 细描边圆角框（透明底/弱底色）：纯描边九宫格，border-width 仍 1px 零布局偏移 */
+/* 1px 细描边圆角框与全局表单输入/下拉（保留自身底色与 hover 变色）：纯描边九宫格，border-width 仍 1px 零布局偏移 */
 html[data-se-aa='1'] :is(
   .sx-expose-gate-step,
   .sx-expose-scan,
   .sx-expose-channels,
   .sx-artifacts-open,
   .ask-dock .card-option,
-  .ask-dock .card-custom-card
+  .ask-dock .card-custom-card,
+  .sx-agent-pick .sx-agent-card,
+  .sx-setting-input,
+  .sx-dd-trigger,
+  .sx-card-form input,
+  .sx-card-form select,
+  .sx-card-form textarea,
+  .sx-settings-main select,
+  .sx-editor-modal-fields textarea,
+  .sx-raw-editor,
+  .sx-sunx-field > input,
+  .sx-sunx-field > select,
+  .sx-sunx-field > textarea,
+  .sx-sunx-ws-bar,
+  .sx-schedule-name-input,
+  .branch-pop-filter input,
+  .sx-tree-filter,
+  .sx-web-url-box,
+  .sx-web-dev-input,
+  .sx-search-modal input,
+  .sx-side-search input,
+  .dirpicker-custom input,
+  .token-gate input,
+  .plan-card-feedback-input,
+  .channel-ws-select,
+  .sx-add-button,
+  .sx-card-actions button:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid)
+),
+html[data-theme='light'][data-se-aa='1'] :is(
+  .sx-sunxboard-card,
+  .sx-settings-main .sx-raw-controls button
 ) {
   border-color: transparent;
   border-image: var(--se-border) 44 / 22px / 0 stretch;
+}
+html[data-se-aa='1'] :is(
+  .sx-setting-input,
+  .sx-dd-trigger,
+  .sx-card-form input,
+  .sx-card-form select,
+  .sx-card-form textarea,
+  .sx-settings-main select,
+  .sx-editor-modal-fields textarea,
+  .sx-raw-editor,
+  .sx-sunx-field > input,
+  .sx-sunx-field > select,
+  .sx-sunx-field > textarea,
+  .sx-sunx-ws-bar,
+  .sx-schedule-name-input,
+  .branch-pop-filter input,
+  .sx-web-dev-input,
+  .channel-ws-select,
+  .sx-add-button,
+  .sx-card-actions button:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid)
+):is(:hover, :focus, :focus-visible):not(:disabled),
+html[data-se-aa='1'] :is(.sx-tree-filter, .sx-web-url-box):focus-within,
+html[data-theme='light'][data-se-aa='1'] .sx-settings-main .sx-raw-controls button:hover:not(:disabled) {
+  border-image: var(--se-border-strong) 44 / 22px / 0 stretch;
 }
 html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info) {
   border-image: var(--se-border-accent-soft) 44 / 22px / 0 stretch;

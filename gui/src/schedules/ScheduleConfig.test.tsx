@@ -75,7 +75,12 @@ function makeConn(
 }
 
 const JOB_START = new Date(2026, 10, 16, 8, 15, 0, 0).getTime();
-const JOB_UNTIL = new Date(2026, 11, 1, 0, 0, 0, 0).getTime();
+/** 截止夹具=now+10 天整点(2026-12 时间轮转根修:原钉 2026-12-01 已成过去,保存校验
+ *  「截止必须晚于开始」拒绝——夹具改相对时钟,断言同源算期望串) */
+const JOB_UNTIL = (() => {
+  const d = new Date(Date.now() + 10 * 86_400_000);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
+})();
 function makeJob(patch: Partial<ScheduleJobView> = {}): ScheduleJobView {
   return {
     id: 'j1',
@@ -193,7 +198,12 @@ describe('ScheduleConfig 上下三段', () => {
     expect(screen.getByRole('button', { name: bi('Minute', '分钟') }).textContent).toContain('15');
     expect(screen.getByRole('button', { name: 'model' }).querySelector('.model-effort-chip')?.textContent).toBe(effortLabel('low'));
     expect(screen.getByText(bi('Workspace edits', '工作区编辑'))).toBeDefined();
-    expect(screen.getByRole('button', { name: bi('Deadline', '截止时间') }).textContent).toMatch(/2026-12-01 00:00/);
+    const expectStamp = (() => {
+      const d = new Date(JOB_UNTIL);
+      const pad = (n: number): string => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 00:00`;
+    })();
+    expect(screen.getByRole('button', { name: bi('Deadline', '截止时间') }).textContent).toMatch(new RegExp(`(?:截至|Until) ${expectStamp}`));
 
     fireEvent.change(screen.getByLabelText(bi('Title', '标题')), { target: { value: '巡检二' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
