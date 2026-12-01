@@ -1483,7 +1483,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   border: 1px solid var(--border); background: transparent;
   color: var(--fg); cursor: pointer; font-size: calc(14px * var(--fz));
   transition: background 0.16s ease, border-color 0.16s ease;
-}.ask-dock .card-option:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.ask-dock .card-option.checked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }.ask-dock .card-option input { position: absolute; opacity: 0; pointer-events: none; } /* 原生控件视觉退役,卡片即选中面 */.ask-dock .card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }.ask-dock .card-option.checked .card-option-icon { color: var(--accent); }.ask-dock .card-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }.ask-dock .card-option-desc { color: var(--fg-tertiary); }
+}.ask-dock .card-option:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.ask-dock .card-option.checked { border-color: var(--border-strong); background: color-mix(in srgb, var(--fg) 4%, transparent); }.ask-dock .card-option input { position: absolute; opacity: 0; pointer-events: none; } /* 原生控件视觉退役,卡片即选中面 */.ask-dock .card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }.ask-dock .card-option.checked .card-option-icon { color: var(--accent); }.ask-dock .card-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }.ask-dock .card-option-desc { color: var(--fg-tertiary); }
 /* 队列暂停横幅（2026-11-23 用户裁定「中断同时暂停队列」）：首条上侧一行说明+右侧「继续」钮
    （无框无图标纯文字钮;2026-11-23 用户二轮裁定:横幅底色=左菜单同款 surface-under,继续钮去蓝色
    ——中性前景色,hover 提亮,与队列动作钮同语言） */.steer-paused { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-under); color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.steer-resume { border: none; background: none; padding: 2px 6px; border-radius: var(--radius-sm); color: var(--fg-secondary); font: inherit; font-size: calc(14px * var(--fz)); cursor: pointer; flex: none; }.steer-resume:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
@@ -1493,8 +1493,8 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   padding: 8px 12px; border-radius: var(--radius-md);
   border: 1px solid var(--border); background: transparent;
   transition: border-color 0.16s ease;
-}.ask-dock .card-custom-card.filled, .ask-dock .card-custom-card:focus-within { border-color: var(--border-strong); }/* 单选选中输入卡=选项 checked 同款蓝框(2026-10-30 用户裁定「点输入框变蓝色框,去掉上面的选中」) */
-.ask-dock .card-custom-card.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+}.ask-dock .card-custom-card.filled, .ask-dock .card-custom-card:focus-within { border-color: var(--border-strong); }/* 自由输入卡聚焦/有字=选中态:线框加深+中性浅底(2026-12-01 用户裁定「去掉忽然的蓝色边框和区域」,蓝仅保留在 ✎ 图标) */
+.ask-dock .card-custom-card.active { border-color: var(--border-strong); background: color-mix(in srgb, var(--fg) 4%, transparent); }
 .ask-dock .card-custom-card.active .card-option-icon { color: var(--accent); }.ask-dock .card-custom-card .card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }.ask-dock .card-custom-card.filled .card-option-icon, .ask-dock .card-custom-card:focus-within .card-option-icon { color: var(--fg); }.ask-dock .card-custom {
   flex: 1; min-width: 0; background: transparent; color: var(--fg);
   border: none; outline: none; font-size: calc(14px * var(--fz)); font-family: inherit;
@@ -1864,7 +1864,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   font-size: calc(14px * var(--fz));
   opacity: 0;
   transition: opacity var(--dur-basic) var(--ease-enter), color var(--dur-basic) var(--ease-enter);
-}.diff-panel:hover .diff-open-tab, .diff-open-tab:focus-visible { opacity: 1; }.diff-open-tab:hover { color: var(--accent); }
+}.diff-panel:hover .diff-open-tab, .diff-open-tab:focus-visible { opacity: 1; }.diff-open-tab:hover { color: var(--fg); }
 /* 展开容器=黑面板(2026-11-11 用户裁定「编辑展开要黑色,与思考展开行一致」;G14.3 归零裁定退役——
    其时 diff 面自带底色,今 diff-lines 透明继承容器,容器必须自带 surface-code) */.entry-tool .tool-detail { margin: 4px 0 0; padding: 8px 10px; background: var(--surface-code); border: none; border-radius: var(--radius-md); }.entry-tool .tool-path:hover { color: var(--accent); }
 /* ⑤ 目录树图标行高对齐(FileIcon 14px svg 与 chevron 同栅) */.sx-tree-row .iconify { flex: none; }
@@ -1998,7 +1998,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   border: none; background: transparent; color: var(--fg);
   cursor: pointer; text-align: left;
   transition: background 0.16s ease;
-}.mode-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }.mode-item.active { background: color-mix(in srgb, var(--accent) 10%, transparent); }.mode-item-icon { display: inline-flex; flex: none; margin-top: 1px; color: var(--fg-secondary); }.mode-item.active .mode-item-icon, .mode-item:hover .mode-item-icon { color: var(--accent); }.mode-item-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }.mode-item-name { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }.mode-item.active .mode-item-name { color: var(--accent); }.mode-item[aria-disabled='true'] { opacity: 0.5; cursor: default; }.mode-item[aria-disabled='true']:hover { background: transparent; }.mode-item[aria-disabled='true']:hover .mode-item-icon { color: var(--fg-secondary); } /* 阶段一 plan 置灰(spec §3.4):不可点(onClick 守卫不派发)+灰显;不挂真 disabled——全局 button:disabled pointer-events:none 会杀 data-tip「即将可用」 */.mode-item-desc { font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
+}.mode-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }.mode-item.active { background: color-mix(in srgb, var(--fg) 7%, transparent); }.mode-item-icon { display: inline-flex; flex: none; margin-top: 1px; color: var(--fg-secondary); }.mode-item.active .mode-item-icon { color: var(--accent); }.mode-item:hover:not(.active) .mode-item-icon { color: var(--fg); }.mode-item-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }.mode-item-name { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }.mode-item.active .mode-item-name { color: var(--fg); }.mode-item[aria-disabled='true'] { opacity: 0.5; cursor: default; }.mode-item[aria-disabled='true']:hover { background: transparent; }.mode-item[aria-disabled='true']:hover .mode-item-icon { color: var(--fg-secondary); } /* 阶段一 plan 置灰(spec §3.4):不可点(onClick 守卫不派发)+灰显;不挂真 disabled——全局 button:disabled pointer-events:none 会杀 data-tip「即将可用」 */.mode-item-desc { font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
 
 /* G14.97 三分区横线分割(上下文/轮次/缓存) */.ctx-pop-sep { border-top: 1px solid var(--border-subtle); margin: 6px 0; }.ctx-pop-row.sub .v { color: var(--fg-secondary); }.ctx-pop-row .v .dim { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
 
@@ -2254,7 +2254,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* 任务节点卡:状态点+任务名+执行子代理行(与列表行 task-status-* 同钩子) */
 .tb-dag-node { position: relative; width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .tb-dag-node.clickable { cursor: pointer; }
-.tb-dag-node.clickable:hover { border-color: var(--accent); }
+.tb-dag-node.clickable:hover { border-color: var(--border-strong); }
 .tb-dag-node .tb-stop { top: 4px; right: 4px; transform: none; }
 .tb-dag-node-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .tb-dag-node-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
@@ -2724,10 +2724,10 @@ input.sx-setting-input { width: 100%; }
 .sx-raw-card .sx-raw-controls label { display: flex; align-items: center; gap: 8px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 .sx-raw-card .sx-raw-controls label .sx-dd { width: 180px; }
 .sx-raw-card .sx-raw-controls button { height: 32px; padding: 0 14px; background: color-mix(in srgb, var(--fg) 5%, transparent); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); font-size: calc(14px * var(--fz)); }
-.sx-raw-card .sx-raw-controls button:hover { border-color: var(--accent); color: var(--accent); }
+.sx-raw-card .sx-raw-controls button:hover { border-color: var(--border-strong); color: var(--fg); }
 .sx-raw-hint { margin: 0; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
 .sx-raw-editor { width: 100%; min-height: 320px; background: var(--surface-code); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px; font: calc(12px * var(--fz))/1.6 var(--font-mono); resize: vertical; box-sizing: border-box; }
-.sx-raw-editor:focus { border-color: var(--accent); outline: none; }
+.sx-raw-editor:focus { border-color: var(--border-strong); outline: none; }
 
 /* ---- 左栏导航(项目选择器/外观行移除后):组标小写字距,行高统一 30 ---- */
 .sx-settings-nav { padding: 10px 0; }
@@ -3641,7 +3641,7 @@ input.sx-setting-input { width: 100%; }
 /* ④ 源码 JSON 编辑面(去裸 textarea 观感:主题代码底/边框容器/等宽/合理高度,同 .sx-raw-editor
    语言;换行与回填逻辑零变化——仅外观) */
 .sx-editor-modal-fields textarea.sx-mcp-json { min-height: 160px; background: var(--surface-code); padding: 10px 12px; }
-.sx-editor-modal-fields textarea.sx-mcp-json:focus { border-color: var(--accent); outline: none; }
+.sx-editor-modal-fields textarea.sx-mcp-json:focus { border-color: var(--border-strong); outline: none; }
 /* ⑤ Providers 模型行重排:模型名独占行+(窗口/强度/档位)参数行+(上移/下移/删除)右对齐行,
    块间 subtle 分隔线;参数行三件弹性等分(窗口输入/两个 sx-dd Select) */
 .sx-provider-modelrow { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; min-width: 0; }
@@ -4347,7 +4347,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
   border: 1px solid var(--border-strong); border-radius: var(--radius-md);
   background: var(--surface-soft); color: var(--fg); font-size: calc(14px * var(--fz));
 }
-.sx-dirty-dialog .sx-dirty-msg:focus { outline: none; border-color: var(--accent); }
+.sx-dirty-dialog .sx-dirty-msg:focus { outline: none; border-color: var(--border-strong); }
 
 /* 分支菜单占用/选中标记(2026-11-10 用户裁定「已签出禁用+标记」):held=已签出(右端标签+禁用态),
    picked=发送时目标分支(对号);欢迎页/审查页菜单同款 */
@@ -5370,7 +5370,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-expose-big-spinner { width: 40px; height: 40px; border-width: 3px; }
 .sx-expose-retry-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
   border-radius: 50%; background: var(--surface-elevated); border: 1px solid var(--border); color: var(--fg); }
-.sx-expose-retry-icon:hover { border-color: var(--border-strong); color: var(--accent); transform: rotate(90deg); }
+.sx-expose-retry-icon:hover { border-color: var(--border-strong); color: var(--fg); transform: rotate(90deg); }
 .sx-expose-col-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 8px; } /* 标题→描述间距由扫码卡 gap 12 承担(=右列 h4 margin-bottom 12,两侧等距对齐) */
 .sx-expose-channels-head h4 { margin: 0 0 12px; display: flex; align-items: center; gap: 8px; } /* margin-bottom 12=左列标题同值,两侧标题/描述行逐像素对齐 */
 .sx-expose-col-title svg, .sx-expose-channels-head h4 svg { color: var(--fg-icon); flex: none; }
