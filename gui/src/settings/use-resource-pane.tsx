@@ -56,7 +56,7 @@ export function ResourceToolbar({ root, myScope, scopeOptions, onScopeChange, qu
         </button>
       )}
       {onCreateInChat !== undefined && (
-        <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} data-tip={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+        <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
           <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
           {t('Create in chat', '在会话中创建')}
         </button>

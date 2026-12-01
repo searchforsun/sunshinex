@@ -268,7 +268,7 @@ export function SkillsPane({ conn, root, title, onScopeChange, scopeOptions, ref
         {/* 「在会话中创建」(2026-12-01,与 Agents/Teams/Mcp 工具栏同款钮):退设置层回欢迎页
             预填示例提示词(默认全局作用域);本面无「+ 新增」——此钮即本面唯一创建入口 */}
         {onCreateInChat !== undefined && (
-          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} data-tip={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
             <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
             {t('Create in chat', '在会话中创建')}
           </button>
