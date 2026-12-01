@@ -436,3 +436,23 @@ test('forkIncludeCut:TUI 档 user 事件行同形回撤', () => {
   assert.equal(forkIncludeCut(parsed, anchors, 1), 1, '轮1:下轮 user 行回撤后=仅 header');
   assert.equal(forkIncludeCut(parsed, anchors, 2), 3, '末轮:整档');
 });
+
+test('forkIncludeCut:run-open 轮前导行一并回撤(2026-11-29「fork 多余复制一个用户气泡」)', () => {
+  // 现行档形:submit 行序=run-open/kernel.openRun 先于 kernel.submit 的 seg user——
+  // 旧回撤词汇只认 user/seg user,走到 run-open 即停 → 下轮 seg user 行整行留在子档尾
+  // =子档末多出一条无答气泡(+悬空 run-open 重放标 stopped 的怪异空行)
+  const rows: JournalEvent[] = [
+    { t: 'header', v: 3, id: 'x', createdAt: 'c' },
+    { t: 'seg', kind: 'user', text: '第一问' } as unknown as JournalEvent,      // L2
+    { t: 'chain', steps: [{ action: 'task', observation: '第一问' }] } as unknown as JournalEvent, // L3
+    { t: 'seg', kind: 'assistant', text: '答' } as unknown as JournalEvent,     // L4
+    { t: 'run-open', ts: 1, seq: 10 } as unknown as JournalEvent,               // L5 下轮前导(悬挂面)
+    { t: 'seg', kind: 'user', text: '第二问' } as unknown as JournalEvent,      // L6 悬挂面
+    { t: 'chain', steps: [{ action: 'task', observation: '第二问' }] } as unknown as JournalEvent, // L7
+  ];
+  const parsed: ParsedJournal = { events: rows, lines: rows.map((r) => JSON.stringify(r)), truncated: false };
+  const anchors = listAnchors(parsed);
+  assert.deepEqual(anchors.map((a) => a.line), [3, 7]);
+  assert.equal(forkIncludeCut(parsed, anchors, 1), 4, '轮1:切 L4(L5 run-open+L6 user 段行一并回撤,子档末不再挂无答气泡)');
+  assert.equal(forkIncludeCut(parsed, anchors, 2), 7, '末轮:整档');
+});

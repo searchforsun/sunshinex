@@ -713,11 +713,15 @@ export function forkIncludeCut(parsed: ParsedJournal, anchors: JournalAnchor[], 
 /** 自 cut 行起回撤紧贴切点的悬挂 user 行——GUI 档 SEG user 行先于其 task 链行落档（实测父档
  *  29=user 段/30=task 链行），TUI 档 user 事件行同形。rewind「锚点行不进新档」（规格 §5.2）在
  *  GUI 锚点面（chain 行）下须把该轮 user 段行一并排除：编辑重发/回到此轮语义=被编辑消息本体
- *  不进新档（否则原文+编辑文双显）；TUI 档锚点=user 行自身，cut 落在其前一行，本回撤对其零动。 */
+ *  不进新档（否则原文+编辑文双显）；TUI 档锚点=user 行自身，cut 落在其前一行，本回撤对其零动。
+ *  2026-11-29 用户裁定「fork 多余复制一个用户气泡」：G14.2xx 起轮前多落一行 run-open
+ *  （kernel.openRun 先于 kernel.submit,行序=run-open/seg user/chain）——旧回撤走到 run-open 即停,
+ *  下轮 seg user 行整行留在子档尾=子档末多出一条无答气泡(+悬空 run-open 重放标 stopped 的怪异
+ *  空行)。回撤词汇扩入 run-open：轮开启机制行与该轮 user 行同属轮前导,一并回撤。 */
 export function retractDanglingUser(parsed: ParsedJournal, cut: number): number {
   while (cut > 1) {
     const ev = parsed.events[cut - 1];
-    const danglingUser = ev !== undefined && (ev.t === 'user' || (ev.t === 'seg' && (ev as { kind?: string }).kind === 'user'));
+    const danglingUser = ev !== undefined && (ev.t === 'user' || ev.t === 'run-open' || (ev.t === 'seg' && (ev as { kind?: string }).kind === 'user'));
     if (!danglingUser) break;
     cut -= 1;
   }
