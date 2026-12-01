@@ -42,7 +42,7 @@ const VIRTUAL_OVERSCAN = 900;
 const RANGE_EDGE_MARGIN = 240;
 import { ChatEntryView, CommandEntryView, isCommandEntry, RunEntryView, ThinkingEntryView, UserEntryView } from './EntryViews';
 import { ToolEntryView } from './ToolEntry';
-import { ToolSegBlock, isConciseFoldableSeg } from './ToolGroups';
+import { ToolSegBlock } from './ToolGroups';
 import { ChatRail } from './ChatRail';
 import { isMidRunInsert } from './use-chat-fold';
 
@@ -522,21 +522,6 @@ export function MessageList(props: MessageListProps): JSX.Element {
    *  换新会让回调换新→UnitView 全量重渲;组内容变化已由上方成员引用校验反映为 span 换新 */
   const dayGroupsRef = useRef(dayGroups);
   dayGroupsRef.current = dayGroups;
-  /** 块内条目(折叠面判据用:轮尾常挂只含记忆/技能旁白的隐段,它不是折叠行) */
-  const segEntriesOf = useCallback((u: UnitSpan): ChatEntry[] => {
-    const g = dayGroupsRef.current[u.group];
-    return g === undefined ? [] : g.entries.slice(u.start, u.end);
-  }, []);
-  /** 运行中的末段(2026-11-19 简洁模式常显最后一条工具行;2026-11-26 折叠头同在其上):
-   *  末个「含并入面工具行」的 seg 块——纯旁白段不是折叠行,不占此位(liveSegKey 落错=头与行全无) */
-  const liveSegKey = useMemo(() => {
-    if (!running) return undefined;
-    for (let i = units.length - 1; i >= 0; i -= 1) {
-      const u = units[i]!;
-      if (u.kind === 'seg' && isConciseFoldableSeg(segEntriesOf(u))) return u.key;
-    }
-    return undefined;
-  }, [units, running, segEntriesOf]);
   /** 在途轮 key(末个 run 条目且 streaming):简洁模式「运行中折叠」只对该轮生效——折叠态下
    *  该轮段不加折叠层,末条工具/思考行按本来样子显示(2026-11-26 用户裁定) */
   const liveRunKey = useMemo(() => {
@@ -1045,7 +1030,6 @@ export function MessageList(props: MessageListProps): JSX.Element {
           key={u.key}
           seg={segEntries}
           closed={hiddenKeys.has(segEntries[0]!.key)}
-          live={u.key === liveSegKey}
           runFolded={liveRunSegs.has(u.key)}
           renderTool={renderTool}
           renderThinking={renderThinking}

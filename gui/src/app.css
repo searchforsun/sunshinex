@@ -2124,8 +2124,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* G14.52 运行状态行:圆圈+步数+tokens 常驻流区末行(轮次完成/停止即隐);
    独立成行左缘对齐其他行(padding 同 .entry),替代「尾参挂最后工具行」的旧形态 */.run-live-line {
   display: flex; align-items: center; gap: 6px;
-  /* 2026-11-26:「和上面一行按轻行档收紧」——撤 flex 槽位,顶部 6px 与工具/思考行视觉行距同档 */
-  margin-top: -8px;
+  /* 2026-11-29 用户裁定「和上面一行太近」:-8px 收紧档退役,归 0 与行节奏同拍(padding-left
+     8 与工具/思考行 summary 同 x,宽度=行满宽) */
+  margin-top: 0;
   padding: 6px 8px 10px;
   color: var(--fg-tertiary); font-size: calc(14px * var(--fz));
   font-variant-numeric: tabular-nums;
@@ -2548,8 +2549,8 @@ html[data-theme='light'] .files-selbar button:hover { background: color-mix(in s
    顶边被裁。改正值槽位精确同拍——行→行既有视觉距=16px 槽位-10px 链=6px;头→首行用 body
    open margin-top 5px 同距(零负边距,无裁切面);2026-11-16 gap→margin 迁移见上幽灵 6px 根修 */
 .concise-wrap { display: flex; flex-direction: column; }
-/* 运行中钉在折叠体之外的末条工具行(2026-11-19;2026-11-26 折叠头改回常驻其上):间距与展开体同拍(5px) */
-.concise-live { margin-top: 5px; }
+/* concise-live(运行中钉行)退役(2026-11-29 用户裁定「运行中不应自动显示具体命令」):
+   组件面不再渲染该行,规则摘除 */
 @keyframes concise-fold-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .concise-icon { flex: none; } /* 2026-11-14 用户裁定:图标与行文字同色,纯继承 */ /* 2026-11-14 后台任务行 kind 前缀图标(subagent=Bot/exec=SquareTerminal) */
 .bg-dur svg { flex: none; }

@@ -166,7 +166,6 @@ function segPropsEqual(prev: ToolSegBlockProps, next: ToolSegBlockProps): boolea
   return prev.seg.length === next.seg.length
     && prev.seg.every((e, i) => e === next.seg[i])
     && prev.closed === next.closed
-    && prev.live === next.live
     && prev.runFolded === next.runFolded
     && prev.renderTool === next.renderTool
     && prev.renderThinking === next.renderThinking
@@ -177,10 +176,6 @@ function segPropsEqual(prev: ToolSegBlockProps, next: ToolSegBlockProps): boolea
 interface ToolSegBlockProps {
   seg: ChatEntry[];
   closed: boolean;
-  /** 本轮运行中的末段(2026-11-19 用户裁定「折叠运行中也要常驻显示最后一个折叠工具行」):
-   *  该段把段内最后一条并入面工具行钉在折叠体之外常显(运行行本身=进度),折叠头照常在其上
-   *  (2026-11-26 追加裁定:折叠行不许因运行中而消失) */
-  live?: boolean;
   /** 在途轮已被折叠(2026-11-26 用户裁定「运行中折叠=取最后一个正文和一个工具/思考行,不管
    *  这个工具/思考行是什么形式」):该段不加简洁折叠层——末条工具/思考行按展开态本来的样子
    *  直接显示(工具行/思考行/逃逸行各是自己),不套「运行了命令 · 查阅了文件」汇总头 */
@@ -199,7 +194,6 @@ interface ToolSegBlockProps {
 export const ToolSegBlock = memo(function ToolSegBlock({
   seg,
   closed,
-  live,
   runFolded,
   renderTool,
   renderThinking,
@@ -209,11 +203,7 @@ export const ToolSegBlock = memo(function ToolSegBlock({
   /** 简洁折叠面判定(段内含并入面工具行才加折叠层;逃逸行恒独立) */
   const concise = useConciseMode();
   const foldableEarly = concise && isConciseFoldableSeg(seg);
-  /** 运行末段钉住行:段内最后一条并入面工具行(钉在折叠体之外,body 成员剔除以免双渲) */
-  const pinnedEarly = foldableEarly && runFolded !== true && live === true && !closed
-    ? [...seg].reverse().find((e) => e.kind === 'tool' && (e.name === undefined || !CONCISE_ESCAPE.has(e.name)))
-    : undefined;
-  const nodes = buildSegNodes(pinnedEarly === undefined ? seg : seg.filter((e) => e.key !== pinnedEarly.key));
+  const nodes = buildSegNodes(seg);
   /** 展开态（聚合头点击）：gkey 集合——键含首成员 key，计数增长键不变、展开态跨渲染保持 */
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   /** 聚合头锚定 rAF 句柄（卸载清理；窗口自终止） */
@@ -268,7 +258,9 @@ export const ToolSegBlock = memo(function ToolSegBlock({
    *  运行中末段渲染成原生工具行,折叠行消失且随 anyRunning 抖动)。现在任何状态都是「折叠头+
    *  body」:运行中头照常常驻(摘要随类别增长,不闪隐),点开=看内层既有聚合行(第二层)。
    *  在途轮已折叠(runFolded):该段不折——末条工具/思考行按本来样子显示(2026-11-26 用户裁定
-   *  「最后一行是运行了命令就显示运行了命令,显示思考中就显示思考中,不强行变成折叠的」) */
+   *  「最后一行是运行了命令就显示运行了命令,显示思考中就显示思考中,不强行变成折叠的」)。
+   *  2026-11-29 用户裁定「运行中不应自动显示具体命令」:concise-live 钉行面退役(2026-11-19
+   *  裁定废止)——运行中只显折叠头,具体命令/思考行点折叠头才见 */
   const foldable = foldableEarly && runFolded !== true;
   /** 展开态跨渲染保持(2026-11-26 用户裁定「运行中展开=正常显示折叠行和阶段正文」:
    *  折叠体默认收着,点折叠头才看段内工具/思考行) */
@@ -309,11 +301,14 @@ export const ToolSegBlock = memo(function ToolSegBlock({
     );
   });
   const inner = <div className="seg-inner">{segNodes}</div>;
-  return (
-    <div className={`seg-collapse${closed ? '' : ' open'}`}>
-      {foldable ? (
-        // 2026-11-14 结构重修:concise 折叠=ConciseFold 头+concise-body(单子链 grid 0fr/1fr——
-        // 此前把折叠类挂 seg-inner 多子容器上,grid 行高只作用首行=空占位/相互覆盖根因)
+  if (foldable) {
+    // 2026-11-14 结构重修:concise 折叠=ConciseFold 头+concise-body(单子链 grid 0fr/1fr——
+    // 此前把折叠类挂 seg-inner 多子容器上,grid 行高只作用首行=空占位/相互覆盖根因)。
+    // 2026-11-29 用户裁定「运行中不应自动显示具体命令」:运行末段不再把末条工具行钉在
+    // 折叠体之外常显(旧 concise-live 面退役)——运行中只显折叠头(流光即进度),点折叠头
+    // 才展开段内工具/思考行;摘要随类别增长不闪隐
+    return (
+      <div className={`seg-collapse${closed ? '' : ' open'}`}>
         <div className="concise-wrap">
           <ConciseFold
             open={segOpen}
@@ -323,11 +318,9 @@ export const ToolSegBlock = memo(function ToolSegBlock({
           <div className={`concise-body${segOpen ? ' open' : ''}`}>
             <div className="concise-body-inner">{inner}</div>
           </div>
-          {pinnedEarly !== undefined && <div className="concise-live">{renderTool(pinnedEarly)}</div>}
         </div>
-      ) : (
-        inner
-      )}
-    </div>
-  );
+      </div>
+    );
+  }
+  return <div className={`seg-collapse${closed ? '' : ' open'}`}>{inner}</div>;
 }, segPropsEqual);
