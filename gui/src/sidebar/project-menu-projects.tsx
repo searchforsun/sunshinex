@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { SessionRow, WorkspaceRow } from '../connection';
 import { t, useLanguage } from '../i18n';
+import { isRemoteExpose } from '../ui-util';
 import { Archive, ChevronRight, Folder, FolderOpen, FolderTree, MoreHorizontal, SquarePen, X } from 'lucide-react';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
 import { SessionRowMenu } from './session-row-menu';
@@ -154,16 +155,18 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 <Archive size={14} strokeWidth={1.75} />
               </button>
             )}
-            <button
-              type="button"
-              className="sx-iconbtn"
-              aria-label="add workspace"
-              data-tip={t('Open a folder as workspace', '打开文件夹作为工作区')}
-              disabled={busy}
-              onClick={onAddWorkspace}
-            >
-              <FolderAddIcon size={14} />
-            </button>
+            {!isRemoteExpose() && (
+              <button
+                type="button"
+                className="sx-iconbtn"
+                aria-label="add workspace"
+                data-tip={t('Open a folder as workspace', '打开文件夹作为工作区')}
+                disabled={busy}
+                onClick={onAddWorkspace}
+              >
+                <FolderAddIcon size={14} />
+              </button>
+            )}
           </span>
         </div>
         <div className={`sx-collapse${projectsOpen ? ' open' : ''}`}>

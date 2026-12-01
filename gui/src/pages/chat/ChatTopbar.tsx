@@ -434,7 +434,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             data-tip={t('Open menu', '打开菜单')}
             onClick={onToggleMenu}
           >
-            <PanelLeft size={16} strokeWidth={1.75} />
+            <PanelLeft size={14} strokeWidth={1.75} />
           </button>
         )}
         {/* 「打开」分体钮:常驻顶栏(工作区功能不随菜单开关隐现);主钮=默认应用开工作区,

@@ -637,4 +637,30 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     await waitFor(() => expect(container.querySelector('.sx-session-dot.unseen')).toBeNull()); // 鉴权后重拉已读档，蓝点消失
     unmount();
   });
+
+  it('浮窗抽屉态打开「新建 Sunx」弹窗即刻隐藏左浮窗，关闭弹窗后触发 onCollapse 收起抽屉', async () => {
+    const onCollapse = vi.fn();
+    const { container, unmount } = renderMenu(makeConn(), { floating: true, onCollapse });
+    await screen.findByText('SUNX');
+    const nav = container.querySelector('nav.sx-menu')!;
+    expect(nav.className).not.toContain('sx-menu-behind-modal');
+    fireEvent.click(screen.getByRole('button', { name: 'new sunx' }));
+    expect(nav.className).toContain('sx-menu-behind-modal');
+    expect(onCollapse).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Cancel|取消/ }));
+    await waitFor(() => expect(onCollapse).toHaveBeenCalledTimes(1));
+    unmount();
+  });
+
+  it('远程连接模式隐藏项目组「添加工作区」按钮（手机端只选已有项目）', async () => {
+    sessionStorage.setItem('sx-expose', '1');
+    try {
+      const { unmount } = renderMenu(makeConn());
+      await screen.findByText('SUNX');
+      expect(screen.queryByRole('button', { name: 'add workspace' })).toBeNull();
+      unmount();
+    } finally {
+      sessionStorage.removeItem('sx-expose');
+    }
+  });
 });

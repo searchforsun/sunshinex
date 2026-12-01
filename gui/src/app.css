@@ -140,6 +140,11 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
    钳制值),右缘圆角+投影示层级;拖宽手柄抽屉态无意义隐藏。选中会话/设置/新会话即自动收(App 侧) */
 .sx-shell.sx-menu-float .sx-menu { position: fixed; left: 0; top: 0; bottom: 0; z-index: 80; width: var(--menu-w); padding-top: 0; /* 2026-10-24 用户裁定:抽屉头与窗控簇同高对齐(旧 G10-C13 padding-top:8 下移 8.8 视觉) */ max-width: min(86vw, calc(100vw - 40px)); border-right: 2px solid var(--border); border-radius: 0 var(--radius-win) var(--radius-win) 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24:width 显式落 --menu-w(占位宽拆分后抽屉宽不受 --menu-occ 影响);圆角对齐客户端 */ /* 2026-10-30 z 96→80:与右抽屉同规(用户裁定先例 z 96→80「窗控簇 z90 常驻其上」)——--menu-w 用户可拖宽上限 100vw-40px,抽屉够宽时 z96 盖住 fixed 右上窗控簇=[|]−□× 不可点 */
 .sx-shell.sx-menu-float .sx-menu-resizer { display: none; }
+/* 浮窗抽屉态打开新建 Sunx / 新建群组 / 搜索弹窗时立即隐去左浮窗本体（保挂载让弹窗存续，放行内嵌搜索弹层） */
+.sx-menu.sx-menu-behind-modal { visibility: hidden; pointer-events: none; box-shadow: none; }
+.sx-menu.sx-menu-behind-modal .modal-overlay { visibility: visible; pointer-events: auto; }
+/* 移动端触控去默认蓝色点击高亮（Android/iOS/微信内置浏览器） */
+* { -webkit-tap-highlight-color: transparent; }
 /* 2026-10-24 用户裁定:欢迎页菜单关闭态左上角呼出钮(欢迎页无顶栏)。2026-10-25 前进/后退:
    呼出钮入浮出簇(导航钮对+呼出同排),定位由簇容器承载;z50 盖 welcome 页 dragrail */
 .sx-welcome-nav { position: absolute; top: 10px; left: 10px; z-index: 50; display: flex; align-items: center; gap: 4px; }

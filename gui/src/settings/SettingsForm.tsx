@@ -6,7 +6,7 @@ import type { SelectOption } from './controls';
 import { EmptyState, SearchBar, Switch } from './components';
 import { ArtifactCardsRow, ChangeCardsRow, CodeFontRow, SessionInfoCardsRow, ConciseModeRow, DarkBubblesRow, DarkCodeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
 import type { SettingsScope } from './components';
-import { relTime, errText } from '../ui-util';
+import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { parseLanguage, setLanguage, t } from '../i18n';
 import { useAutoToast } from '../use-auto-toast';
@@ -496,9 +496,12 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
       );
     }
     if (fd.control === 'path') {
+      const remoteLocked = isRemoteExpose();
       const shellBridge = window.sunshinex;
       const nativePick = fd.pick === 'file' ? shellBridge?.pickFile : shellBridge?.pickFolder;
-      const canPick = nativePick !== undefined || (fd.pick === 'dir' && conn.dirpicker !== undefined);
+      const canPick = !remoteLocked && (nativePick !== undefined || (fd.pick === 'dir' && conn.dirpicker !== undefined));
+      const pathDisabled = disabled || remoteLocked;
+      const pathTip = remoteLocked ? t('Edit local paths on desktop', '请在桌面端修改本地路径') : title;
       const commit = (v: string): void => {
         setValues((vals) => ({ ...vals, [fd.key]: v }));
         persistField(fd, v);
@@ -523,8 +526,8 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
             aria-label={fd.key}
             value={value}
             placeholder={fd.placeholder}
-            disabled={disabled}
-            data-tip={title}
+            disabled={pathDisabled}
+            data-tip={pathTip}
             onChange={(e) => setValues((vals) => ({ ...vals, [fd.key]: e.target.value }))}
             onBlur={(e) => persistField(fd, e.target.value)}
             onKeyDown={(e) => {
@@ -537,7 +540,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
               className="sx-setting-path-btn"
               aria-label={`${t('Browse', '浏览')} ${fd.key}`}
               data-tip={fd.pick === 'file' ? t('Choose file', '选择文件') : t('Choose folder', '选择文件夹')}
-              disabled={disabled}
+              disabled={pathDisabled}
               onClick={pick}
             >
               <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />

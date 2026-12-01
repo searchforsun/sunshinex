@@ -315,7 +315,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
             data-tip={t('Open menu', '打开菜单')}
             onClick={onToggleMenu}
           >
-            <PanelLeft size={16} strokeWidth={1.75} />
+            <PanelLeft size={14} strokeWidth={1.75} />
           </button>
         </div>
       )}

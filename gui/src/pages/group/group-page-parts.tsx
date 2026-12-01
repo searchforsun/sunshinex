@@ -70,7 +70,7 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
             data-tip={t('Open menu', '打开菜单')}
             onClick={onToggleMenu}
           >
-            <PanelLeft size={16} strokeWidth={1.75} />
+            <PanelLeft size={14} strokeWidth={1.75} />
           </button>
         </span>
       )}

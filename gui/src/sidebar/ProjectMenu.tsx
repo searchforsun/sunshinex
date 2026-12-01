@@ -179,6 +179,8 @@ interface ProjectMenuProps {
   /** 收起过渡中(2026-11-18 用户裁定「展开和关闭要平滑」):宿主在关闭后保留挂载 200ms,根节点挂
    *  sx-closing 把宽度收到 0 让过渡跑完再卸载;打开时由 sx-panel-in keyframe 入场 */
   readonly closing?: boolean;
+  /** 左栏是否处于浮窗抽屉态：打开新建 Sunx / 新建群组 / 搜索等弹窗时立即隐藏左浮窗，关闭弹窗后收起抽屉 */
+  readonly floating?: boolean;
 }
 
 /** 相对时间:G8e-T2 抽共享 ui-util(与 SettingsForm 同款逻辑本地复制收敛) */
@@ -817,8 +819,18 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     };
   }, [onNewChat, onOpenSchedules, onOpenSettings, onOpenSettingsItem, openNewSunxDialog]);
 
+  /** 浮窗抽屉态打开新建 Sunx / 新建群组 / 搜索 / 目录选择弹窗时自动隐去左浮窗，关闭弹窗后收起抽屉 */
+  const modalCovering = props.floating === true && (sunxOpen || newGroupOpen || searchOpen || dirOpen);
+  const wasModalCoveringRef = useRef(false);
+  useEffect(() => {
+    if (wasModalCoveringRef.current && !modalCovering) {
+      props.onCollapse?.();
+    }
+    wasModalCoveringRef.current = modalCovering;
+  }, [modalCovering, props.onCollapse]);
+
   return (
-    <nav className={`sx-menu${props.closing === true ? ' sx-closing' : ''}`} aria-label="projects">
+    <nav className={`sx-menu${props.closing === true ? ' sx-closing' : ''}${modalCovering ? ' sx-menu-behind-modal' : ''}`} aria-label="projects">
       <header className="sx-menu-head" data-drag-band>
         <span className="sx-brand">Sunshinex</span>
         {/* 2026-10-25 前进/后退(全局导航史):品牌右侧左聚(浏览器/IDE 惯例位);菜单收起时
@@ -830,7 +842,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         <div className="sx-menu-head-drag" data-drag-band aria-hidden="true" />
         {/* 收起钮=原面板展开图标镜像(PanelLeft),菜单头右上;顶栏 [|] 与之互斥不双显。 */}
         <button type="button" aria-label="collapse menu" className="sx-winbtn" data-tip={t('Close menu', '收起菜单')} onClick={props.onCollapse}>
-          <PanelLeft size={16} strokeWidth={1.75} />
+          <PanelLeft size={14} strokeWidth={1.75} />
         </button>
       </header>
       {dirView !== undefined && dirView !== null && onCloseDirView !== undefined ? (

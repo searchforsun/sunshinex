@@ -1,6 +1,7 @@
 import { FolderOpen } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import { t } from '../i18n';
+import { isRemoteExpose } from '../ui-util';
 import { CHANNEL_PLATFORMS, platformMeta } from '../sidebar/use-menu-channels';
 import { AdvancedCollapse, ErrorBanner, ModalField } from './components';
 import { MultiSelect, SecretInput, Select } from './controls';
@@ -124,14 +125,16 @@ export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder
               onChange={(e) => setForm({ ...form, rootText: e.target.value })}
               spellCheck={false}
             />
-            <button
-              type="button"
-              className="sx-setting-path-btn"
-              aria-label={`${t('Browse', '浏览')} ${t('Workspace', '工作区')}`}
-              onClick={onPickFolder}
-            >
-              <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
-            </button>
+            {!isRemoteExpose() && (
+              <button
+                type="button"
+                className="sx-setting-path-btn"
+                aria-label={`${t('Browse', '浏览')} ${t('Workspace', '工作区')}`}
+                onClick={onPickFolder}
+              >
+                <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </ModalField>
         {/* 会话模式(2026-11-24 用户裁定「创建通道时支持选择模式:普通会话还是 Sunx」):Sunx=各聊天
