@@ -337,13 +337,15 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   useEffect(() => {
     const onAuthRestored = (): void => {
       loadWorkspaces();
+      loadSeen();
+      loadArchived();
       setSunxReload((v) => v + 1);
       setSunxGroupsReload((v) => v + 1);
       setChannelReload((v) => v + 1);
     };
     window.addEventListener(AUTH_RESTORED_EVENT, onAuthRestored);
     return () => window.removeEventListener(AUTH_RESTORED_EVENT, onAuthRestored);
-  }, [loadWorkspaces]);
+  }, [loadWorkspaces, loadSeen, loadArchived]);
   // G14.2xx 名称截断隐现(chrome 同形,同标签条):项目名/会话名溢出打 data-cut=右缘渐隐,无省略号。
   // RO 盯滚动容器(拖栏宽度变化即重测)。2026-11-16 流畅轮:补数据依赖(原无 deps=每次渲染全量
   // DOM 扫描+重建 RO,App 壳高频态即触发);数据引用不变时零扫描,宽变仍由 RO 兜底。

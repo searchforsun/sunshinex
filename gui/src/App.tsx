@@ -522,7 +522,8 @@ function AppShell(): JSX.Element {
       setExposeKicked(false); // 重换票即接管:被踢态复位
       setExposeUrlChanged(false);
       setExposeHidden(true); // 手机档:侧栏手机图标钮同步隐去(反馈轮④)
-      setExposeAuthTick((v) => v + 1); // cookie 已落定:设置/外观重拉(语言等生效单点)
+      setExposeAuthTick((v) => v + 1); // cookie 已落定:设置/外观/置顶重拉
+      window.dispatchEvent(new Event(AUTH_RESTORED_EVENT)); // 立即触发左栏/已读档水合，抢在 WS 恢复会话前就位
       history.replaceState(null, '', location.pathname + location.hash);
       setExposeGate({ step: 2, status: 'active' }); // 鉴权已过 → 等待桌面端配对（connState effect 推进）
     })();
@@ -573,6 +574,8 @@ function AppShell(): JSX.Element {
         conn === null ? Promise.reject(new Error('no conn')) : conn.settings(),
         conn === null ? Promise.reject(new Error('no conn')) : conn.workspaces(),
         conn === null ? Promise.reject(new Error('no conn')) : conn.recentSessions(),
+        conn === null || typeof conn.appSeen !== 'function' ? Promise.resolve() : conn.appSeen(),
+        conn === null || typeof conn.appPins !== 'function' ? Promise.resolve() : conn.appPins(),
       ]);
       if (!alive) return;
       clearTimeout(timeout);
@@ -696,7 +699,7 @@ function AppShell(): JSX.Element {
     setTodoBatches, setConnState, setBgTasks, setCatalogTick, onExpose: onExposeFrame, onSuperseded: onExposeSuperseded,
   });
   /** 置顶档单源(pins/persistPins/服务端读档)收口 use-app-pins(D62 批H 二段一段);连接就位读档 effect 在钩子内 */
-  const { pins, persistPins } = useAppPins(connRef, connInstance);
+  const { pins, persistPins } = useAppPins(connRef, connInstance, exposeAuthTick);
   // 编辑器图标启动预取(2026-11-07 用户裁定「应用启动时就加载」):模块级缓存暖上,
   // 会话首帧顶栏主钮直显真图标,不再 1/4 字形→真图标跳变
   useEffect(() => {

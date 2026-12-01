@@ -9,7 +9,7 @@ import type { NavControls } from '../../nav-history';
 import { NavButtons } from '../../NavButtons';
 import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 import { SessionRowMenu } from '../../sidebar/session-row-menu';
-import { loadSeenMap, persistSeenMap, stampSeen, suppressAutoSeen } from '../../sidebar/project-menu-util';
+import { isSeenHydrated, loadSeenMap, markSeenHydrated, persistSeenMap, stampSeen, suppressAutoSeen } from '../../sidebar/project-menu-util';
 import type { PinEntry } from '../../sidebar/pin-store';
 import { COPY_RESET_MS } from '../../use-copy-feedback';
 
@@ -291,6 +291,19 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
     persistSeenMap(seen); // 本地标记已即时生效——联动成败都上抛(旧 daemon PUT 404 不吞联动)
     if (typeof conn.saveAppSeen !== 'function') {
       onSessionsMutated?.();
+      return;
+    }
+    if (typeof conn.appSeen === 'function' && !isSeenHydrated(conn)) {
+      void conn.appSeen().then(
+        (r) => {
+          markSeenHydrated(conn);
+          const merged = { ...r.seen };
+          delete merged[journalId];
+          persistSeenMap(merged);
+          return conn.saveAppSeen(merged).then(onSessionsMutated, onSessionsMutated);
+        },
+        () => onSessionsMutated?.(),
+      );
       return;
     }
     void conn.saveAppSeen(seen).then(onSessionsMutated, onSessionsMutated);

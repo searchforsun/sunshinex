@@ -10,6 +10,7 @@ import { normalizePins, type PinEntry } from './sidebar/pin-store';
 export function useAppPins(
   connRef: MutableRefObject<Connection | null>,
   connInstance: Connection | null,
+  authTick = 0,
 ): { pins: PinEntry[]; persistPins: (next: PinEntry[]) => void } {
   const [pins, setPins] = useState<PinEntry[]>(() => normalizePins((() => {
     try {
@@ -19,6 +20,11 @@ export function useAppPins(
     }
   })()));
   const pendingPinsRef = useRef<PinEntry[] | null>(null);
+  /** 服务端 pins.json 是否已成功读回：未读回前（远程首拉 401 期）禁止 PUT 整表覆盖桌面端置顶 */
+  const pinsHydratedRef = useRef(false);
+  useEffect(() => {
+    pinsHydratedRef.current = false;
+  }, [connInstance]);
   const persistPins = useCallback((next: PinEntry[]): void => {
     setPins(next);
     try {
@@ -26,7 +32,9 @@ export function useAppPins(
     } catch {
       /* 隐私模式静默 */
     }
-    void connRef.current?.saveAppPins(next).then(
+    const conn = connRef.current;
+    if (conn === null || (typeof conn.appPins === 'function' && !pinsHydratedRef.current)) return;
+    void conn.saveAppPins(next).then(
       () => {
         try {
           localStorage.removeItem('sunshinex.pins'); // 服务端落库成功:本地镜像使命完成
@@ -38,16 +46,17 @@ export function useAppPins(
     );
   }, [connRef]);
   // 置顶读档:服务端 gui/pins.json 权威(重启不丢),失败/缺档回落本地镜像;PUT 在途跳过防闪屏。
-  // 连接就位读一次——置顶态单源在此,此后只经 persistPins 乐观直更,切会话不重拉
+  // authTick 入 deps(远程鉴权完成后重拉，避免 401 后手机端置顶区空白)
   useEffect(() => {
     if (connInstance === null || pendingPinsRef.current !== null || typeof connInstance.appPins !== 'function') return;
     void connInstance.appPins().then(
       (r) => {
+        pinsHydratedRef.current = true;
         const serverPins = normalizePins(r.pins);
         if (serverPins.length > 0 || pendingPinsRef.current === null) setPins(serverPins);
       },
-      () => undefined, // 网络失败:本地镜像已在初值
+      () => undefined, // 网络失败/401:本地镜像已在初值，保持未水合防误覆盖服务端
     );
-  }, [connInstance]);
+  }, [connInstance, authTick]);
   return { pins, persistPins };
 }

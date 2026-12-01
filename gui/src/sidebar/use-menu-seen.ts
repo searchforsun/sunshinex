@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SessionRow } from '../connection';
-import { autoSeenSuppressed, loadSeenMap, persistSeenMap } from './project-menu-util';
+import { autoSeenSuppressed, isSeenHydrated, loadSeenMap, markSeenHydrated, persistSeenMap, stampSeen } from './project-menu-util';
 import type { SeenMap } from './project-menu-util';
 
 /** 已读档连接面(结构满足即收;App 实传整只 Connection 运行时满足) */
@@ -40,23 +40,47 @@ export function useMenuSeen(conn: MenuSeenConn, sessions: SessionRow[] | null, a
       if ((prev[id] ?? -1) >= updatedAt) return prev;
       const next = { ...prev, [id]: updatedAt };
       persistSeenMap(next);
-      saveSeenRemote(next); // 落底层(服务端权威+跨端共用;断链静默保持本地面)
+      if (typeof conn.appSeen !== 'function' || isSeenHydrated(conn)) {
+        saveSeenRemote(next); // 已水合（或旧连接无 appSeen）：正常落底层
+      } else {
+        // 未水合前（冷端/鉴权前）不直接发残表 PUT：走 stampSeen 先拉基线合并，401 则仅保本地不擦服务端
+        void stampSeen(conn, id, updatedAt).then(() => {
+          if (isSeenHydrated(conn)) setSeenMap(loadSeenMap());
+        });
+      }
       return next;
-    }), [saveSeenRemote]);
+    }), [conn, saveSeenRemote]);
   /** 已读档装载:localStorage 即时面先行,服务端应答落定即接管并回写本地镜像(跨端权威收敛;
-   *  断链/旧 daemon 保持本地不回退)。挂载与 recentVersion bump 各拉一次(bump 后服务端已
-   *  收到标记为未读的 PUT,联动重拉读到的就是新档) */
+   *  断链/旧 daemon 保持本地不回退)。首次水合时合并本地待写戳避免丢失刚点开的记录；已水合后
+   *  全量采信服务端（保留显式「标记未读」删除语义） */
   const loadSeen = useCallback((): void => {
     setSeenMap(loadSeenMap());
     if (typeof conn.appSeen !== 'function') return;
+    const wasHydrated = isSeenHydrated(conn);
     conn.appSeen().then(
       (r) => {
+        markSeenHydrated(conn);
+        if (!wasHydrated) {
+          const local = loadSeenMap();
+          const merged: SeenMap = { ...r.seen };
+          let dirty = false;
+          for (const [k, v] of Object.entries(local)) {
+            if (v > (merged[k] ?? -1)) {
+              merged[k] = v;
+              dirty = true;
+            }
+          }
+          setSeenMap(merged);
+          persistSeenMap(merged);
+          if (dirty) saveSeenRemote(merged);
+          return;
+        }
         setSeenMap(r.seen);
         persistSeenMap(r.seen);
       },
       () => undefined,
     );
-  }, [conn]);
+  }, [conn, saveSeenRemote]);
   /** 会话 id → journal 行 id 映射(attach 时记下):行 active 只亮当前打开会话对应的 journal 行,
    *  不再用 root 兜底(兜底会把同组所有行全点亮,看起来像误 hover) */
   const [journalOfSession, setJournalOfSession] = useState<ReadonlyMap<string, string>>(() => new Map());

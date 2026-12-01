@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
-import { ProjectMenu } from './ProjectMenu';
+import { AUTH_RESTORED_EVENT, ProjectMenu } from './ProjectMenu';
 import type { ProjectMenuConn } from './ProjectMenu';
+import { stampSeen } from './project-menu-util';
 import { SESSION_ARCHIVE_CHANGED_EVENT } from '../session-events';
 
 /**
@@ -593,6 +594,47 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     await screen.findByText('SUNX');
     expect(screen.queryByRole('button', { name: 'open expose' })).toBeNull(); // 钮不渲染
     expect(screen.getByRole('button', { name: 'open settings' })).toBeTruthy(); // 设置钮不受牵连
+    unmount();
+  });
+
+  it('远程冷端防擦除已读档(2026-12-01 回归钉):appSeen 401 未水合前 stampSeen 不发残表 PUT;水合后合并写回不丢桌面端历史', async () => {
+    localStorage.removeItem('sunshinex.seen-sessions');
+    let authed = false;
+    const saved: Array<Record<string, number>> = [];
+    const conn = {
+      appSeen: vi.fn(async () => {
+        if (!authed) throw new Error('HTTP 401');
+        return { seen: { 'old-a': 1000, 'old-b': 2000 } };
+      }),
+      saveAppSeen: vi.fn(async (m: Record<string, number>) => { saved.push(m); }),
+    };
+    // 鉴权前点开新会话：appSeen 401 → 绝不发残表 PUT 擦除服务端 seen.json
+    await stampSeen(conn, 'new-c', 3000);
+    expect(saved).toHaveLength(0);
+    // 鉴权完成后再压读：先 GET 拉回桌面端历史并合并新戳，再写回完整集合
+    authed = true;
+    await stampSeen(conn, 'new-c', 3000);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toEqual({ 'old-a': 1000, 'old-b': 2000, 'new-c': 3000 });
+  });
+
+  it('AUTH_RESTORED_EVENT 触发 loadSeen 重拉(2026-12-01 回归钉):挂载首拉 401 后鉴权落定自动消去假未读蓝点', async () => {
+    localStorage.removeItem('sunshinex.seen-sessions');
+    let authed = false;
+    const conn = makeConn();
+    conn.recentSessions = vi.fn(async () => [
+      { id: 'r1', file: '/d/r1.jsonl', updatedAt: FIXED_TS, firstUser: '已读历史会话', root: '/w/p1', slug: 'p1' },
+    ]);
+    conn.appSeen = vi.fn(async () => {
+      if (!authed) throw new Error('HTTP 401');
+      return { seen: { r1: FIXED_TS } };
+    });
+    const { container, unmount } = renderMenu(conn);
+    expect(await screen.findByText('已读历史会话')).toBeTruthy();
+    expect(container.querySelector('.sx-session-dot.unseen')).not.toBeNull(); // 首拉 401 阶段显示未读点
+    authed = true;
+    act(() => { window.dispatchEvent(new Event(AUTH_RESTORED_EVENT)); });
+    await waitFor(() => expect(container.querySelector('.sx-session-dot.unseen')).toBeNull()); // 鉴权后重拉已读档，蓝点消失
     unmount();
   });
 });

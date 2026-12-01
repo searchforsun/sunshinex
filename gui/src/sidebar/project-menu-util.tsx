@@ -96,6 +96,17 @@ export function persistSeenMap(m: SeenMap): void {
   persistCappedMap(SEEN_KEY, m, 200, (v) => v);
 }
 
+/** 已成功从服务端读回 /app/seen 的连接集（按 conn 实例隔离，跨测试零串态）：
+ *  远程新域名 localStorage 为空且首拉 /app/seen 抢在 exchange cookie 前 401 时，未落此集前绝不
+ *  直接 PUT /app/seen 整表覆盖服务端 seen.json，须先 GET 权威基线合并再写 */
+const hydratedSeenConns = new WeakSet<object>();
+export function markSeenHydrated(conn: object): void {
+  hydratedSeenConns.add(conn);
+}
+export function isSeenHydrated(conn: object): boolean {
+  return hydratedSeenConns.has(conn);
+}
+
 /** 已读戳单点(2026-10-23 落底层):localStorage 即时 + /app/seen 服务端双写(断链/旧 daemon 静默)。
  *  返回落库 promise——联动上抛须待其落定,否则侧栏重拉读到旧档(竞态同 pin)。
  *  conn 取结构性子集(测试桩/旧连接缺 saveAppSeen 即跳过远端,探活口径同 sessionTasks) */
@@ -133,14 +144,29 @@ export function clearAutoSeenSuppressed(journalId: string): void {
 }
 
 export function stampSeen(
-  conn: { saveAppSeen?: (m: Record<string, number>) => Promise<void> },
+  conn: { appSeen?: () => Promise<{ seen: Record<string, number> }>; saveAppSeen?: (m: Record<string, number>) => Promise<void> },
   journalId: string,
   at: number,
 ): Promise<void> {
   const seen = loadSeenMap();
-  seen[journalId] = at;
+  seen[journalId] = Math.max(seen[journalId] ?? -1, at);
   persistSeenMap(seen);
   if (typeof conn.saveAppSeen !== 'function') return Promise.resolve();
+  if (typeof conn.appSeen === 'function' && !hydratedSeenConns.has(conn)) {
+    return conn.appSeen().then(
+      (r) => {
+        hydratedSeenConns.add(conn);
+        const merged: SeenMap = { ...r.seen };
+        for (const [k, v] of Object.entries(loadSeenMap())) {
+          merged[k] = Math.max(merged[k] ?? -1, v);
+        }
+        merged[journalId] = Math.max(merged[journalId] ?? -1, at);
+        persistSeenMap(merged);
+        return conn.saveAppSeen!(merged).then(() => undefined, () => undefined);
+      },
+      () => undefined,
+    );
+  }
   return conn.saveAppSeen(seen).then(() => undefined, () => undefined);
 }
 
