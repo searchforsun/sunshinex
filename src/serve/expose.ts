@@ -113,8 +113,8 @@ const THROTTLE_RETRY_MS = 600_000;
 const URL_RE = /https:\/\/[A-Za-z0-9-]+\.trycloudflare\.com/;
 /** failed 时 error 只带最后一次 stderr 尾部 200 字符（日志噪声不进快照） */
 const STDERR_TAIL_CHARS = 200;
-/** stdout 扫描缓冲上限：URL 横幅只出现在启动初期，超限截尾防长跑膨胀 */
-const STDOUT_BUF_CHARS = 64 * 1024;
+/** stdout/stderr 扫描缓冲上限：URL 横幅只出现在启动初期，超限截尾防长跑膨胀 */
+const STREAM_BUF_CHARS = 64 * 1024;
 
 /** 钉死版本（2026-11-29 从 https://github.com/cloudflare/cloudflared/releases 官方最新稳定版查得；升级时同步换 hash） */
 export const CLOUDFLARED_VERSION = '2026.11.2';
@@ -250,6 +250,11 @@ export class ExposeManager {
   private enableInFlight = false; // enable 进行中旗（终审 P1 波顺手项 A）：downloading/starting 期重入短路防双下载/双 spawn
   private proc: ChildProcessLike | null = null; // 只存最新一个进程引用
   private stdoutBuf = '';
+  /** stderr 扫描缓冲（2026-12-01 真机复盘拆分）：扫描面用大缓冲，错误展示面（stderrTail）只留
+   *  尾 200 字符——此前两者共用 200 字符尾窗，cloudflared 建链横幅（框线+URL+配置提示连成一块，
+   *  ~470 字符）把 URL 挤出尾窗「https://」被截，scanUrl 永不命中 → 进程建链成功却卡 starting
+   *  直到 90s 注册超时被杀（假超时） */
+  private stderrBuf = '';
   private stderrTail = '';
   private failTimes: number[] = [];
   private restartTimer: NodeJS.Timeout | null = null;
@@ -478,8 +483,10 @@ export class ExposeManager {
     this.clearRegistrationTimer();
     this.url = undefined;
     this.autoRetry = true;
-    this.transition('failed');
+    // error 先于 transition 落值（2026-12-01 真机复盘）：transition 即 onChange 广播——后置会让
+    // WS 帧的 error 为空，手机/桌面弹窗只见 failed 不见原因
     this.error = '创建请求过于频繁——约 10 分钟后自动重试';
+    this.transition('failed');
     this.flushWaiters();
     this.restartTimer = setTimeout(() => {
       this.restartTimer = null;
@@ -495,17 +502,19 @@ export class ExposeManager {
     this.proc = proc;
     this.provisionThrottled = false;
     this.stdoutBuf = '';
+    this.stderrBuf = '';
     this.stderrTail = '';
     this.log?.(`expose: spawn cloudflared tunnel --url http://127.0.0.1:${this.port}`);
     proc.stdout?.on('data', (chunk: Buffer | string) => {
-      this.stdoutBuf = (this.stdoutBuf + String(chunk)).slice(-STDOUT_BUF_CHARS);
+      this.stdoutBuf = (this.stdoutBuf + String(chunk)).slice(-STREAM_BUF_CHARS);
       this.scanUrl(this.stdoutBuf);
       this.watchThrottle(this.stdoutBuf);
     });
     proc.stderr?.on('data', (chunk: Buffer | string) => {
-      this.stderrTail = (this.stderrTail + String(chunk)).slice(-STDERR_TAIL_CHARS);
-      this.scanUrl(this.stderrTail); // 真机 cloudflared 横幅在 stderr（日志默认 stderr），两路同扫
-      this.watchThrottle(this.stderrTail);
+      this.stderrBuf = (this.stderrBuf + String(chunk)).slice(-STREAM_BUF_CHARS);
+      this.stderrTail = this.stderrBuf.slice(-STDERR_TAIL_CHARS); // 展示面只是尾巴；扫描面用全量缓冲
+      this.scanUrl(this.stderrBuf); // 真机横幅在 stderr；URL 后随框线/提示会把 URL 推出 200 尾窗（大缓冲扫描）
+      this.watchThrottle(this.stderrBuf);
     });
     proc.on('exit', (code) => this.onExit(proc, code));
     this.clearRegistrationTimer();
@@ -564,15 +573,23 @@ export class ExposeManager {
     }, delay);
   }
 
-  /** 退避到期后的重启；期间被 disable/failed 则放弃 */
+  /** 退避到期后的重启；期间被 disable/failed 则放弃。
+   *  二进制定位与 enableRun 同口径（2026-12-01 真机复盘修复）：此前 respawn 无视 vendorBin 直坠
+   *  ensureBinary——其缺省 vendor 候选只有包根路径，打包臂（vendor 在 resources/vendor）恒未命中
+   *  → 回退 GitHub 下载 → 离线/受限网即「cloudflared 下载/校验失败」假阳性（内置件明明在位） */
   private async respawn(): Promise<void> {
     if (this.proc !== null || !this.enabled || this.status === 'off') return;
     if (this.status === 'failed' && !this.autoRetry) return; // failed 默认不自动重试;autoRetry=限流慢重试放行
     this.autoRetry = false;
     this.transition('starting');
     let bin = 'cloudflared';
+    const vendor = this.vendorBin();
     if (this.spawnFn) {
-      bin = this.vendorBin() ?? bin; // 注入面：vendor 命中以 vendor 路径重启（与 enable 同口径），未命中现行字面
+      // 注入面（与 enableRun 同序）：vendor 命中以 vendor 路径重启；未命中 dataDir/bin 已在位同样优先
+      if (vendor !== undefined) bin = vendor;
+      else if (existsSync(dataDirBinPath(this.dataDir))) bin = dataDirBinPath(this.dataDir);
+    } else if (vendor !== undefined) {
+      bin = vendor; // vendor 命中：零下载零弹窗（不进 downloading 态），不写 dataDir/bin
     } else {
       try {
         bin = await ensureBinary(this.dataDir, this.log, this.vendorDir, this.vendorHashes);

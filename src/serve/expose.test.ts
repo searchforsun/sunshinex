@@ -146,6 +146,21 @@ describe('ExposeManager', () => {
     assert.equal(m.snapshot().status, 'off');
   });
 
+  it('stderr 横幅把 URL 挤出 200 字符错误尾窗仍可检出（2026-12-01 真机复盘回归钉）：URL 后随 >200 字符横幅余量，扫描面用大缓冲不被截', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    // 同一 stderr chunk：前导日志(>200 稳态尾窗) + URL 行 + 足量框线/提示余量——旧码 slice(-200)
+    // 后「https://」在 URL 之前被截丢，scanUrl 永不命中 → 90s 假超时；新码大缓冲扫描必命中
+    const filler = '+'.repeat(250);
+    const chunk = `INF Requesting new quick Tunnel on trycloudflare.com...\n${URL_LINE}${filler}\n`;
+    assert.ok(chunk.indexOf('https://') < chunk.length - 200, '前置：URL 起点须在尾 200 字符窗之外');
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stderr.emit('data', Buffer.from(chunk))); });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
+    const s = await m.enable();
+    assert.equal(s.status, 'running');
+    assert.equal(s.url, 'https://demo-test.trycloudflare.com', 'URL 检出不被尾窗截断');
+    m.disable();
+  });
+
   it('崩溃→退避重启→再次解析成功', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
     // 第一次：data 后立即 exit 1；第二次：发 URL 行
@@ -241,6 +256,19 @@ describe('ExposeManager', () => {
     assert.equal(sp.procs.length, 1, '限流不立即 respawn（10 分钟慢重试在途）');
     m.disable(); // 打断慢重试:restartTimer 被清,测试进程可正常退出
     assert.equal(m.snapshot().status, 'off');
+  });
+
+  it('429 限流 onChange 广播帧携带错误文案（2026-12-01 真机复盘回归钉）：error 先于 transition 落值，WS 帧不缺原因', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from('quick tunnel provisioning failed with status 429\n'))); queueMicrotask(() => p.emit('exit', 1)); });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn, throttleRetryMs: 60_000 });
+    const frames: { status: string; error?: string }[] = [];
+    m.onChange((f) => frames.push(f));
+    await m.enable();
+    const failed = frames.find((f) => f.status === 'failed');
+    assert.ok(failed, 'failed 迁移有广播帧');
+    assert.match(failed?.error ?? '', /过于频繁.*自动重试/, '广播帧 error 在场（旧码后置 error → 帧缺文案）');
+    m.disable();
   });
 
   it('shutdown：kill 进程但持久态 enabled 保持 true（区别于 disable 的 persist enabled:false）；幂等；不计崩溃不重启', async () => {
@@ -355,5 +383,25 @@ describe('ExposeManager vendor', () => {
     assert.equal(s.status, 'running');
     assert.equal(sp.calls[0]?.cmd, binPath, 'hash 不符视为 vendor 未命中 → 回退现行路径（dataDir/bin 优先于 PATH 字面）');
     m.disable();
+  });
+
+  it('注册超时 respawn 复用 vendor 内嵌二进制（2026-12-01 真机复盘回归钉）：慢重启与 enable 同口径走 vendorBin，不再绕行下载回退', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const vendorDir = mkdtempSync(join(tmpdir(), 'expose-vendor-'));
+    const fixture = join(vendorDir, VENDOR_ASSET);
+    writeFileSync(fixture, Buffer.from('vendor-fixture-bytes'));
+    const hash = createHash('sha256').update('vendor-fixture-bytes').digest('hex');
+    // fake 不出 URL：首轮 spawn 90s→30s 注册超时 → backoffMs 0 即刻 respawn——第二根进程 cmd 仍须 vendor 路径
+    const sp = fakeSpawn(() => { /* 沉默：模拟注册挂起 */ });
+    const m = new ExposeManager({
+      dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn,
+      registrationTimeoutMs: 30, backoffMs: 0, maxFails: 2,
+      vendorDir, vendorHashes: { [VENDOR_ASSET]: hash },
+    });
+    void m.enable(); // 不 await：URL 永不至，failed 才 settle——轮询面断言
+    await waitFor(() => sp.procs.length === 2, 3000);
+    assert.equal(sp.calls[0]?.cmd, fixture, '首轮 enable 即 vendor 路径');
+    assert.equal(sp.calls[1]?.cmd, fixture, 'respawn 仍旧 vendor 路径（旧码坠 ensureBinary → 下载回退假阳性）');
+    m.disable(); // 收尾：清退避/慢重试表+杀进程
   });
 });
