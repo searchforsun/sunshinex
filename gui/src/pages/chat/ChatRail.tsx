@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { rAFConverge } from '../../ui-util';
 import { CHAT_MAX_EVENT } from '../../thread-width';
 import { zoomScale } from '../../ui-zoom';
+import { isTouchMode } from '../../touch-hover';
 import { MD_IMAGE_STRIP_RE } from './md-image-syntax';
 
 /**
@@ -398,9 +399,9 @@ export function ChatRail(props: {
               className="sx-rail-tick"
               aria-label={t(`Message ${i + 1}`, `第 ${i + 1} 条消息`)}
               onClick={() => jump(i)}
-              onMouseEnter={(e) => hoverAt(i, e.currentTarget)}
+              onMouseEnter={(e) => { if (!isTouchMode()) hoverAt(i, e.currentTarget); }}
               onMouseLeave={() => hoverClear(i)}
-              onFocus={(e) => hoverAt(i, e.currentTarget)}
+              onFocus={(e) => { if (!isTouchMode()) hoverAt(i, e.currentTarget); }}
               onBlur={() => hoverClear(i)}
             >
               <span className="sx-rail-bar" />

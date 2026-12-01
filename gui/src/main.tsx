@@ -10,6 +10,7 @@ import { applyDarkBubbles, applyDarkCode, readDarkBubbles, readDarkCode } from '
 import { applyUsageStats, readUsageStats } from './usage-stats';
 import { applyArtifactCards, readArtifactCards } from './artifact-cards';
 import { applyConciseMode, readConciseMode } from './concise-mode';
+import { installTouchModeTracker, shouldShowTooltip } from './touch-hover';
 import './app.css';
 import './tool-io.css'; // 工具展开体 I/O 井统一单点(免触 app.css 用户在途编辑面)
 import 'katex/dist/katex.min.css'; // 2026-10-25 数学公式管线(remark-math+rehype-katex):字体与排版样式全局一份
@@ -47,9 +48,21 @@ createRoot(root).render(
 // 会把滚动容器撑出假滚动条）。随锚点视口定位：上方优先、放不下翻下方、左右夹持不出窗；
 // 滚动/改窗即隐；data-tip 变化（如复制→已复制）经 MutationObserver 实时跟字
 (() => {
+  installTouchModeTracker();
   let tip: HTMLDivElement | null = null;
   let anchor: Element | null = null;
+  let suppressAnchor: Element | null = null;
   let obs: MutationObserver | null = null;
+  const showFor = (t: Element): void => {
+    hide();
+    anchor = t;
+    tip = document.createElement('div');
+    tip.id = 'global-tip';
+    document.body.appendChild(tip);
+    place();
+    obs = new MutationObserver(place);
+    obs.observe(t, { attributes: true, attributeFilter: ['data-tip'] });
+  };
   const place = (): void => {
     if (tip === null || anchor === null) return;
     tip.textContent = anchor.getAttribute('data-tip') ?? '';
@@ -95,15 +108,31 @@ createRoot(root).render(
   document.addEventListener('mouseover', (e) => {
     const t = e.target instanceof Element ? e.target.closest('[data-tip]') : null;
     if (t === null || t.getAttribute('data-tip') === '' || t === anchor) return;
-    hide();
-    anchor = t;
-    tip = document.createElement('div');
-    tip.id = 'global-tip';
-    document.body.appendChild(tip);
-    place();
-    obs = new MutationObserver(place);
-    obs.observe(t, { attributes: true, attributeFilter: ['data-tip'] });
+    if (t === suppressAnchor) {
+      suppressAnchor = null;
+      return;
+    }
+    if (!shouldShowTooltip(t)) return; // 触摸模式下交互控件(按钮/菜单/跳转行)不弹 hover 提示，避免覆盖点击结果
+    showFor(t);
   });
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target instanceof Element ? e.target : null;
+    const hit = el?.closest('[data-tip]') ?? null;
+    if (tip !== null) {
+      // 点击外部或交互控件一律先收旧 tip；再次点击同一纯信息项则收起并抑制紧随的合成 mouseover 复弹
+      if (hit === anchor) suppressAnchor = anchor;
+      hide();
+      return;
+    }
+    // 触摸模式点击纯 hover 信息项（如顶栏会话名称）：主动弹出（兼容 iOS/微信点击裸 span 不发合成 mouseover）
+    if (e.pointerType === 'touch' && hit !== null && hit.getAttribute('data-tip') !== '' && shouldShowTooltip(hit)) {
+      if (hit === suppressAnchor) {
+        suppressAnchor = null;
+        return;
+      }
+      showFor(hit);
+    }
+  }, true);
   document.addEventListener('mouseout', (e) => {
     const from = e.target instanceof Element ? e.target.closest('[data-tip]') : null;
     const to = e.relatedTarget instanceof Element ? e.relatedTarget.closest('[data-tip]') : null;

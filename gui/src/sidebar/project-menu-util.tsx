@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { readUsageStats } from '../usage-stats';
 import { useSessionInfoCards } from '../session-info-cards';
 import { zoomScale } from '../ui-zoom';
+import { isTouchMode } from '../touch-hover';
 import { Archive, Check, CircleHelp, Clock, Copy, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Pin } from 'lucide-react';
 
 /** ProjectMenu 纯助手层（D32 中口径件批 PM-1 平移源,行为零变化）:
@@ -429,6 +430,7 @@ export function SessionRow(props: {
       {dot}
       <span className="session-summary" data-id={props.rowId}
         onMouseEnter={(e) => {
+          if (isTouchMode()) return; // 触摸模式点击会话行即打开会话，不再弹悬浮卡避免与跳转/收抽屉冲突
           const r = e.currentTarget.getBoundingClientRect();
           const menu = e.currentTarget.closest('.sx-menu');
           setHover({ top: r.top, height: r.height, menuRight: menu !== null ? menu.getBoundingClientRect().right : r.right });

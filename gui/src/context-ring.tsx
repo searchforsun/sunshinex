@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from './i18n';
 import { useUsageStats } from './usage-stats';
 import { zoomScale } from './ui-zoom';
+import { isTouchMode } from './touch-hover';
 
 /**
  * G14.18 上下文圆环(composer 模型 pill 左侧):SVG donut 示上文占用率(ctx 面 used/window),
@@ -112,16 +113,34 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
   // G14.97 百分比一位小数(00.0%);token k/m 同 fmt
   const pct1 = (n: number): string => `${(Math.round(n * 10) / 10).toFixed(1)}%`;
 
+  const ringRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onOutside = (e: PointerEvent): void => {
+      const target = e.target instanceof Node ? e.target : null;
+      if (target !== null && ringRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', onOutside, true);
+    return () => document.removeEventListener('pointerdown', onOutside, true);
+  }, [open]);
+
   return (
-    <div className="ctx-ring" onMouseEnter={show} onMouseLeave={hide}>
+    <div ref={ringRef} className="ctx-ring" onMouseEnter={() => { if (!isTouchMode()) show(); }} onMouseLeave={() => { if (!isTouchMode()) hide(); }}>
       <button
         type="button"
         className="ctx-ring-btn tip-right"
         aria-label={t('Context usage', '上下文占用')}
         aria-expanded={open}
-        onFocus={show}
-        onBlur={hide}
-        onClick={() => setOpen((v) => !v)}
+        onFocus={() => { if (!isTouchMode()) show(); }}
+        onBlur={() => { if (!isTouchMode()) hide(); }}
+        onClick={() => {
+          setOpen((v) => {
+            const next = !v;
+            if (next) onOpen?.();
+            return next;
+          });
+        }}
       >
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
           <circle className="ctx-ring-track" cx="9" cy="9" r={R} fill="none" strokeWidth="2" />
