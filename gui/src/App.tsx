@@ -43,6 +43,7 @@ import { cacheClearResultText, clearCacheAll } from './cache-clear';
 import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
+import { AUTH_RESTORED_EVENT } from './sidebar/ProjectMenu';
 import type { ExposeViewState } from './components/mobile-expose/MobileExposeDialog';
 import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate';
 import type { ExposeSnapshotMsg } from './connection-types';
@@ -469,23 +470,27 @@ function AppShell(): JSX.Element {
       setExposeGate((g) => (g === null ? { step: 2, status: 'active' } : g));
     }
   }, [connState]);
-  /** 门内同步步（步 3）：设置/外观重拉计数 +1（重连后偏好可能已变）+ settings() 实拉一次
-   *  （门面步面语义=数据真的到手；best-effort——设置失败不锁死入口，ready 后短暂停留收门）；
-   *  15s 兜底超时=步 3 失败可重试 */
+  /** 门内同步步（步 3）：真等待（2026-12-01 用户反馈「伪加载」根修）——先派发 AUTH_RESTORED_EVENT
+   *  （ProjectMenu 整组重拉左栏：分组/最近会话/SUNX/通道的首拉 401 自愈）+设置/外观重拉计数 +1，
+   *  再实拉 settings/workspaces/recentSessions 三端点（与左栏重拉同源并发，应答落定=数据真的到
+   *  手才放行——门收时左栏内容已在座）；best-effort（allSettled 不拒，端点失败不锁死入口）；
+   *  15s 兜底超时=步 3 失败可重试；ready 后短暂停留收门 */
   useEffect(() => {
     const g = exposeGate;
     if (g === null || g.status !== 'active' || g.step !== 3) return;
     let alive = true;
     setExposeAuthTick((v) => v + 1);
+    window.dispatchEvent(new Event(AUTH_RESTORED_EVENT));
     const timeout = setTimeout(() => {
       if (alive) gateFail(3, t('Sync timed out. Check the desktop connection and retry.', '同步超时，请检查桌面端连接后重试。'), true);
     }, 15_000);
     void (async (): Promise<void> => {
-      try {
-        await connRef.current?.settings();
-      } catch {
-        // 设置拉取败：门照常收（控制台内还有设置面/帧面自愈，不在此锁死）
-      }
+      const conn = connRef.current;
+      await Promise.allSettled([
+        conn === null ? Promise.reject(new Error('no conn')) : conn.settings(),
+        conn === null ? Promise.reject(new Error('no conn')) : conn.workspaces(),
+        conn === null ? Promise.reject(new Error('no conn')) : conn.recentSessions(),
+      ]);
       if (!alive) return;
       clearTimeout(timeout);
       setExposeGate({ step: 3, status: 'ready' });

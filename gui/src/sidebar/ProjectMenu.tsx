@@ -39,6 +39,11 @@ import type { ShortcutId } from '../shortcuts/registry';
 // FolderAddIcon 消费方(App.tsx)零迁移:原路径再导出
 export { FolderAddIcon } from './project-menu-util';
 
+/** 手机档鉴权完成事件（2026-12-01 连接过程门）：App 门内同步步派发——本组件监听整组重拉左栏
+ *  数据（?tk= 进入期挂载首拉抢在 cookie 落定前 401 的自愈缝；字符串常量导出供 App 同名派发，
+ *  两面同源单一出处） */
+export const AUTH_RESTORED_EVENT = 'sx-auth-restored';
+
 
 /**
  * 左栏项目分组菜单(G8a-T4,spec §1):Home 页职能内化——工作区=项目组,一项目一工作区。
@@ -325,6 +330,20 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
    *  bump/归档动作链 bump 即时重拉,内置 30s tick 兜底) */
   const [channelReload, setChannelReload] = useState(0);
   const { rows: channelRows, cfgs: channelCfgs } = useMenuChannels(conn, rows, recentVersion + channelReload);
+  /** 手机档鉴权完成整组重拉（2026-12-01 连接过程门）：?tk= 进入期本组件挂载即拉，抢在 exchange
+   *  cookie 落定前全部 401——分组/最近会话/SUNX/通道全空且无人重试（30s 轮询才自愈，用户见
+   *  「左栏还是 401」）。App 门内同步步派发 AUTH_RESTORED_EVENT，此处整组重拉（loadWorkspaces
+   *  同入口=30s 轮询路径；sunx/群/通道经各自 reload nonce 即时缝；事件驱动免新 prop 穿 memo 壳） */
+  useEffect(() => {
+    const onAuthRestored = (): void => {
+      loadWorkspaces();
+      setSunxReload((v) => v + 1);
+      setSunxGroupsReload((v) => v + 1);
+      setChannelReload((v) => v + 1);
+    };
+    window.addEventListener(AUTH_RESTORED_EVENT, onAuthRestored);
+    return () => window.removeEventListener(AUTH_RESTORED_EVENT, onAuthRestored);
+  }, [loadWorkspaces]);
   // G14.2xx 名称截断隐现(chrome 同形,同标签条):项目名/会话名溢出打 data-cut=右缘渐隐,无省略号。
   // RO 盯滚动容器(拖栏宽度变化即重测)。2026-11-16 流畅轮:补数据依赖(原无 deps=每次渲染全量
   // DOM 扫描+重建 RO,App 壳高频态即触发);数据引用不变时零扫描,宽变仍由 RO 兜底。
