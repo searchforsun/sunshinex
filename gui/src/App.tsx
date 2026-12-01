@@ -119,6 +119,18 @@ function exposeStoredTk(): string | undefined {
   }
 }
 
+/** 带超时的远程探活/换票 fetch（防移动弱网切换时 fetch 永久悬挂导致重连卡死） */
+async function fetchWithTimeout(url: string, init?: RequestInit, timeoutMs = 12_000): Promise<Response> {
+  if (typeof AbortController !== 'function') return fetch(url, init);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** 被接管重换票后的 reload 接续标记（消费即清）：重载后直接从步 2「等待桌面端配对」起展示进度 */
 function consumeExposeReconnecting(): boolean {
   try {
@@ -338,8 +350,8 @@ function AppShell(): JSX.Element {
    *  active/ready/failed。三条进入路径——①?tk= 首次进入（exchange 序列驱动步 0→1→2）；
    *  ②配对推进（WS open 驱动步 2→3）；③手机档掉线重连（曾连接后 connState≠open，重连模式门
    *  面步 0/1 记已过、从配对步起走）。failed 带 C 端文案与 canRetry（链接已失效类不给钮） */
-  const [exposeGate, setExposeGate] = useState<null | { step: 0 | 1 | 2 | 3; status: 'active' | 'ready' | 'failed'; fail?: ExposeGateFailure }>(() =>
-    consumeExposeReconnecting() ? { step: 2, status: 'active' } : null,
+  const [exposeGate, setExposeGate] = useState<null | { step: 0 | 1 | 2 | 3; status: 'active' | 'ready' | 'failed'; hint?: string; fail?: ExposeGateFailure }>(() =>
+    consumeExposeReconnecting() ? { step: 2, status: 'active', hint: t('Restoring live connection…', '正在恢复实时连接…') } : null,
   );
   /** 门面模式（ref 免 dep 抖动）：'tk'=?tk= 首次进入序列；'reconnect'=手机档掉线重连——重试钮
    *  语义分叉（前者重走序列/探活后整页重入，后者探活后整页重入） */
@@ -491,11 +503,15 @@ function AppShell(): JSX.Element {
    *  留存票+清参 → 步 2 等待 WS open */
   const runExposeGateExchange = useCallback((tk: string, reloadAfter = false): void => {
     exposeGateModeRef.current = 'tk';
-    setExposeGate({ step: 0, status: 'active' });
+    setExposeGate({
+      step: 0,
+      status: 'active',
+      hint: reloadAfter ? t('Reconnecting and taking over…', '正在重新连接并接管控制…') : undefined,
+    });
     void (async (): Promise<void> => {
       let res: Response;
       try {
-        res = await fetch(`${exposeBase()}/auth/exchange`, {
+        res = await fetchWithTimeout(`${exposeBase()}/auth/exchange`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ tk }),
@@ -516,7 +532,8 @@ function AppShell(): JSX.Element {
         // 隐私档:标记/留存票缺席仅弱化对应提示与重连面
       }
       if (reloadAfter) {
-        location.reload(); // 4001 后旧 WS 为 closed 终态，重载用新 cookie 干净建连
+        setExposeGate({ step: 1, status: 'active', hint: t('Verified, re-entering workspace…', '验证通过，正在重新进入工作区…') });
+        setTimeout(() => location.reload(), 60); // 先画出过渡态再重载（4001 后旧 WS 为 closed 终态）
         return;
       }
       setExposeKicked(false); // 重换票即接管:被踢态复位
@@ -638,11 +655,12 @@ function AppShell(): JSX.Element {
         return;
       }
     }
-    setExposeGate({ step: 0, status: 'active' });
+    setExposeGate({ step: 0, status: 'active', hint: t('Checking server connection…', '正在检测服务器连接…') });
     void (async (): Promise<void> => {
       try {
-        await fetch(`${exposeBase()}/expose/status`);
-        location.reload(); // 服务在（401 也算——可达性即目的）：整页重入
+        await fetchWithTimeout(`${exposeBase()}/expose/status`);
+        setExposeGate({ step: 1, status: 'active', hint: t('Server reachable, reloading…', '已连上服务器，正在重新进入…') });
+        setTimeout(() => location.reload(), 60); // 先画出过渡态再整页重入
       } catch {
         gateFail(0, gateNetworkFail());
       }
@@ -1372,6 +1390,7 @@ function AppShell(): JSX.Element {
         <ExposeConnectGate
           step={exposeGate.step}
           status={exposeGate.status}
+          hint={exposeGate.hint}
           fail={exposeGate.fail}
           onRetry={onExposeGateRetry}
           onDismiss={onExposeGateDismiss}

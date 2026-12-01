@@ -3669,6 +3669,8 @@ input.sx-setting-input { width: 100%; }
   /* 编辑弹窗贴边(92vw 于极窄窗会越过遮罩 padding——100% 于遮罩内缩后即 ≈92vw,不越视口) */
   .sx-editor-modal-backdrop { padding: 12px; }
   .sx-editor-modal { width: min(100%, 720px); }
+  /* 手机窄屏下隐藏输入框终端入口图标（用户反馈 2026-12-01：避免窄屏下与上下文圆环/模型胶囊挤压重叠） */
+  .sx-composer .terminal-dock-entry { display: none; }
   /* 弹窗模型参数行窄窗纵排(窗口/强度/档位各占一行) */
   .sx-provider-model-params { flex-wrap: wrap; }
   .sx-provider-model-params > .sx-setting-input,
@@ -3885,7 +3887,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .sx-turn-confirm-actions button,
 .sx-editor-modal-actions button,
 .dirpicker-foot button { border: none; }
-.sx-turn-confirm-actions button:not(.primary):hover:not(:disabled),
+.sx-turn-confirm-actions button:not(.primary):not(.sx-danger-solid):hover:not(:disabled),
 .sx-editor-modal-actions button:not(.primary):hover:not(:disabled),
 .dirpicker-foot button:not(.primary):hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); }
 
@@ -5454,6 +5456,9 @@ body:has(.sx-expose-gate) .sx-wincontrols { visibility: hidden; }
 .sx-expose-gate-step-state .run-spinner { width: 13px; height: 13px; }
 .sx-expose-gate-err { margin: 0; font-size: calc(13px * var(--fz)); line-height: 1.5; color: var(--fg-secondary); }
 .sx-expose-gate-err.error { color: var(--err); }
+.sx-expose-gate-busy { margin: 2px 0 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
+.sx-expose-gate-busy .run-spinner { width: 13px; height: 13px; flex: none; }
 .sx-expose-gate-actions { display: flex; justify-content: center; gap: 10px; padding-top: 2px; }
 .sx-expose-gate-actions button { display: inline-flex; align-items: center; gap: 8px; min-height: 32px;
   padding: 6px 20px; border: none; border-radius: var(--radius-md);

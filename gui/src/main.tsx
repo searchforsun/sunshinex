@@ -187,12 +187,14 @@ createRoot(root).render(
     return w > el.clientWidth + 1;
   };
   const judge = (el: HTMLElement): void => {
+    const lbl = el.querySelector<HTMLElement>('.model-pill .pill-label');
+    const lblClipped = lbl !== null && lbl.scrollWidth > lbl.clientWidth + 1;
     const over = el.scrollWidth - el.clientWidth;
     const tight = el.classList.contains('pills-tight');
-    if (!tight && over > 1) {
+    if (!tight && (over > 1 || lblClipped)) {
       el.classList.add('pills-tight');
       lastToggle = Date.now();
-    } else if (tight && over <= 1 && Date.now() - lastToggle > 400 && !expandedOverflows(el)) {
+    } else if (tight && over <= 1 && !lblClipped && Date.now() - lastToggle > 400 && !expandedOverflows(el)) {
       el.classList.remove('pills-tight'); // 展开确能装下才摘(400ms 最小保持防抖)
       lastToggle = Date.now();
     }

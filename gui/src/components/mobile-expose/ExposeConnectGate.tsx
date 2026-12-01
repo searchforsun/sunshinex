@@ -42,6 +42,8 @@ export interface ExposeConnectGateProps {
   readonly step: 0 | 1 | 2 | 3;
   /** 'active' 进行中 / 'ready' 就绪（短暂停留后宿主收门）/ 'failed' 停驻（分态=fail） */
   readonly status: 'active' | 'ready' | 'failed';
+  /** 进行中过渡提示（如点击「重新连接」到重载前的中间 loading 文案） */
+  readonly hint?: string;
   /** failed 态形态（标题/文案/色调/动作钮语义） */
   readonly fail?: ExposeGateFailure;
   readonly onRetry: () => void;
@@ -50,7 +52,7 @@ export interface ExposeConnectGateProps {
 }
 
 export function ExposeConnectGate(props: ExposeConnectGateProps): JSX.Element {
-  const { step, status, fail, onRetry, onDismiss } = props;
+  const { step, status, hint, fail, onRetry, onDismiss } = props;
   const labels = stepLabels();
   const failed = status === 'failed';
   const tone = failed ? (fail?.tone ?? 'error') : 'error';
@@ -108,6 +110,12 @@ export function ExposeConnectGate(props: ExposeConnectGateProps): JSX.Element {
             );
           })}
         </div>
+        {status === 'active' && hint !== undefined && hint !== '' && (
+          <p className="sx-expose-gate-busy">
+            <span className="run-spinner" aria-hidden="true" />
+            <span>{hint}</span>
+          </p>
+        )}
         {failed && fail !== undefined && fail.message !== '' && (
           <p className={`sx-expose-gate-err ${tone}`}>{fail.message}</p>
         )}

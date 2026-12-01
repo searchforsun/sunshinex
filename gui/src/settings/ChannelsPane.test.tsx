@@ -455,4 +455,20 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     // 平台触发钮文本即当前选中档——Telegram 在座即预选成功（option 列表里高亮/勾选同证）
     expect(await screen.findByRole('option', { name: /Telegram/ })).toBeDefined();
   });
+
+  it('按 conn 实例缓存通道列表：弹窗关闭重挂首帧直显上次数据，不再闪现或卡在「加载通道…」', async () => {
+    const { conn, channelsView, settingsChannels } = makeConn(
+      [{ id: 'feishu-1', platform: 'feishu', enabled: true, connected: true, detail: 'ok' }],
+      { cfg: [{ id: 'feishu-1', platform: 'feishu', enabled: true, name: '飞书助手', root: 'auto', mode: 'read-only', allow: { kind: 'first-user' } }] },
+    );
+    const { unmount } = render(<ChannelsPane conn={conn} variant="embedded" />);
+    expect(await screen.findByText('飞书助手')).toBeDefined();
+    unmount();
+    // 模拟二次打开时网络挂起（Promise 永不 resolve）：凭借缓存首帧仍直出通道卡，不卡在「加载通道…」
+    channelsView.mockImplementation(() => new Promise(() => {}));
+    settingsChannels.mockImplementation(() => new Promise(() => {}));
+    render(<ChannelsPane conn={conn} variant="embedded" />);
+    expect(screen.getByText('飞书助手')).toBeDefined();
+    expect(screen.queryByText(bi('Loading channels…', '加载通道…'))).toBeNull();
+  });
 });

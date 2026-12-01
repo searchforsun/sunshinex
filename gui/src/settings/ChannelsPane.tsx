@@ -63,6 +63,12 @@ export interface ChannelsPaneConn {
 
 /** 健康徽标轮询窗(毫秒;brief §12 裁定 5s 一次) */
 const HEALTH_POLL_MS = 5_000;
+/** 首次加载超时兜底（防弹窗重挂时请求挂起永久停在「加载通道…」） */
+const LOAD_TIMEOUT_MS = 8_000;
+
+/** 按 conn 实例隔离的通道快照缓存（远程访问弹窗关闭即卸载，重开首帧直接出上次数据零闪烁，
+ *  后台静默刷新；WeakMap 按 conn 实例隔离，单元测试跨例零串态） */
+const channelsCache = new WeakMap<object, { drafts: ChannelDraft[]; health: ChannelHealthRowMsg[]; warnings: string[] }>();
 
 /** 应用名称长度上限(spec §8 终形态:1..80,trim) */
 const NAME_MAX = 80;
@@ -82,8 +88,9 @@ interface ChannelsPaneProps {
 }
 
 export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, variant = 'pane' }: ChannelsPaneProps): JSX.Element {
-  const [drafts, setDrafts] = useState<ChannelDraft[] | null>(null);
-  const [health, setHealth] = useState<ChannelHealthRowMsg[]>([]);
+  const cached = channelsCache.get(conn);
+  const [drafts, setDrafts] = useState<ChannelDraft[] | null>(() => cached?.drafts ?? null);
+  const [health, setHealth] = useState<ChannelHealthRowMsg[]>(() => cached?.health ?? []);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   /** 写面在途门(单通道在途:保存/删除/试连/Switch 共用——禁再发) */
@@ -97,32 +104,69 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   /** 本会话已删通道 id 墓碑(mergeDrafts 防复活面) */
   const removedRef = useRef<Set<string>>(new Set());
   /** 配置读面双源 ref(两响应到达次序不定——各落 ref 后 applySources 单点重算草稿) */
-  const healthRef = useRef<ChannelHealthRowMsg[]>([]);
+  const healthRef = useRef<ChannelHealthRowMsg[]>(cached?.health ?? []);
   const cfgRef = useRef<ChannelConfigMsg[]>([]);
   /** 配置读面 warnings(读面宽容语义:warning 跳过不致命——行内提示,不阻断编辑) */
-  const [cfgWarnings, setCfgWarnings] = useState<string[]>([]);
+  const [cfgWarnings, setCfgWarnings] = useState<string[]>(() => cached?.warnings ?? []);
+  const aliveRef = useRef(true);
+  const loadedRef = useRef(cached !== undefined);
+  const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearLoadTimer = useCallback((): void => {
+    if (loadTimerRef.current !== null) {
+      clearTimeout(loadTimerRef.current);
+      loadTimerRef.current = null;
+    }
+  }, []);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      clearLoadTimer();
+    };
+  }, [clearLoadTimer]);
+  /** 任何读/写落定即同步缓存，下次重开远程访问弹窗零闪烁直显 */
+  useEffect(() => {
+    if (drafts !== null) channelsCache.set(conn, { drafts, health, warnings: cfgWarnings });
+  }, [conn, drafts, health, cfgWarnings]);
   /** 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):弹窗模型下拉数据源;
    *  拉取失败静默=空列(强度档静态不受影响) */
   const [modelChoices, setModelChoices] = useState<Array<{ id: string; model: string }>>([]);
   /** 品性模板清单(2026-11-24 通道 Sunx 模式;弹窗开启时拉取一次,连接面缺席=空列下拉隐藏) */
   const [sunxTemplates, setSunxTemplates] = useState<SunxTemplateEntry[]>([]);
   const applySources = useCallback((): void => {
+    if (!aliveRef.current) return;
+    loadedRef.current = true;
+    clearLoadTimer();
     setHealth(healthRef.current);
     setDrafts((prev) => mergeDrafts(prev ?? [], healthRef.current, cfgRef.current, removedRef.current));
-  }, []);
+  }, [clearLoadTimer]);
 
   /** 读面装载:健康快照 + 配置读面双源并行,各自先落 ref 再统一 applySources 重算草稿 */
   const load = useCallback((): void => {
+    clearLoadTimer();
+    if (!loadedRef.current) {
+      loadTimerRef.current = setTimeout(() => {
+        if (aliveRef.current && !loadedRef.current) {
+          setLoadError(t('Loading channels timed out. Please retry.', '加载通道超时，请重试。'));
+        }
+      }, LOAD_TIMEOUT_MS);
+    }
     conn.channelsView().then(
       (v) => {
+        if (!aliveRef.current) return;
         healthRef.current = v.channels;
         applySources();
         setLoadError('');
       },
-      (err: unknown) => setLoadError(errText(err)),
+      (err: unknown) => {
+        if (!aliveRef.current) return;
+        clearLoadTimer();
+        setLoadError(errText(err));
+      },
     );
     conn.settingsChannels().then(
       (v) => {
+        if (!aliveRef.current) return;
         cfgRef.current = v.channels;
         setCfgWarnings(v.warnings);
         applySources();
@@ -132,7 +176,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conn, applySources]);
+  }, [conn, applySources, clearLoadTimer]);
 
   useEffect(() => {
     load();
@@ -437,7 +481,24 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
           </button>
         </div>
       )}
-      {loadError !== '' && <ErrorBanner text={loadError} />}
+      {loadError !== '' && (
+        <>
+          <ErrorBanner text={loadError} />
+          {drafts === null && (
+            <div className="sx-card-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoadError('');
+                  load();
+                }}
+              >
+                {t('Retry', '重试')}
+              </button>
+            </div>
+          )}
+        </>
+      )}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {cfgWarnings.map((w) => (
         <ErrorBanner key={w} text={w} />

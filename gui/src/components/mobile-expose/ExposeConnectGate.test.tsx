@@ -97,4 +97,10 @@ describe('ExposeConnectGate（手机档连接过程门，纯呈现件）', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Enter anyway' }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it('renders transition loading hint while active during reconnect', () => {
+    render(<ExposeConnectGate step={0} status="active" hint="Reconnecting and taking over…" onRetry={vi.fn()} />);
+    expect(screen.getByText('Reconnecting and taking over…')).toBeDefined();
+    expect(document.querySelector('.sx-expose-gate-busy .run-spinner')).not.toBeNull();
+  });
 });

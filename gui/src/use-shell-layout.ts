@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, MouseEvent as ReactMouseEvent, SetStateAction } from 'react';
 import { useMenuResize } from './use-menu-resize';
-import { MIN_TAB_WIDTH, setWidth, WELCOME_TAB_SEAT, type TabStates } from './tabs/tab-state';
+import { MIN_TAB_WIDTH, setCollapsed, setWidth, WELCOME_TAB_SEAT, type TabStates } from './tabs/tab-state';
 import { MAIN_MIN_WIDTH } from './thread-width';
 import { zoomScale } from './ui-zoom';
 
@@ -123,6 +123,27 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
     if (sidebarFloating && !prevSbFloating.current) setMenuClosed(true);
     prevSbFloating.current = sidebarFloating;
   }, [sidebarFloating]);
+  /** 浮窗抽屉点外自动关闭（用户反馈 2026-12-01「左右两侧变成浮窗时，点击非浮窗区域可以关闭浮窗」）：
+   *  放行抽屉本体、各自呼出/切换钮、以及模态弹窗/弹层菜单（避免在抽屉内点开右键菜单或确认框时误关抽屉） */
+  const leftFloatOpen = menuFloating && !menuClosed;
+  const rightFloatOpen = sidebarFloating && !tabCollapsed && !settingsOpen && (page === 'chat' || page === 'welcome');
+  useEffect(() => {
+    if (!leftFloatOpen && !rightFloatOpen) return;
+    const onPointerDown = (e: PointerEvent): void => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (target === null) return;
+      // 模态/菜单弹层在浮窗之上，点击弹层不关底层抽屉
+      if (target.closest('.sx-editor-modal-backdrop, .modal-overlay, .sx-menu-pop, .sx-dd-pop, .sx-settings-overlay, .sx-expose-gate') !== null) return;
+      if (leftFloatOpen && target.closest('.sx-menu, .sx-menu-toggle, .sx-menu-reopen, [aria-label="toggle menu"]') === null) {
+        setMenuClosed(true);
+      }
+      if (rightFloatOpen && target.closest('.sx-sidebar, [aria-label="toggle side panel"]') === null) {
+        setTabStates((s) => setCollapsed(s, page === 'welcome' ? WELCOME_TAB_SEAT : openSessionId, true));
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [leftFloatOpen, rightFloatOpen, page, openSessionId, setTabStates]);
   /** 菜单渲染期钳制(2026-10-24 用户裁定压缩顺序:右缘缩窗=侧栏→主栏→菜单→浮窗):视口装不下
    *  右栏最小 296+主栏最小 320 时,菜单先让出富余宽(拖宽态 menuWidth 不丢,只钳渲染),下限 240 */
   const menuRenderW = Math.min(menuWidth, Math.max(240, viewportW / zoomScale() - MAIN_MIN_WIDTH - MIN_TAB_WIDTH));
