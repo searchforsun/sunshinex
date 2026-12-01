@@ -584,15 +584,18 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     expect(localStorage.getItem('sunshinex.theme')).toBe('dark'); // 侧栏不再触碰主题档
   });
 
-  it('底栏手机图标钮(远程暴露 Task 6):onOpenExpose 在场渲染;exposeHidden 为真不渲染(反馈轮④:隧道进入的会话入口自隐)', async () => {
+  it('底栏手机图标钮(远程暴露 Task 6):onOpenExpose 在场渲染且连接态标绿;exposeHidden 为真不渲染;GitHub 钮桌面/手机均显示', async () => {
     const onOpenExpose = vi.fn();
     const conn = makeConn();
-    const { unmount: u1 } = renderMenu(conn, { onOpenExpose });
-    expect(await screen.findByRole('button', { name: 'open expose' })).toBeTruthy(); // 桌面档:钮在
+    const { unmount: u1 } = renderMenu(conn, { onOpenExpose, exposeConnected: true });
+    const phoneBtn = await screen.findByRole('button', { name: 'open expose' });
+    expect(phoneBtn.className).toContain('connected'); // 已连接呈绿色线条
+    expect(screen.getByRole('button', { name: 'GitHub' })).toBeTruthy(); // 桌面端显示 GitHub 图标
     u1();
     const { unmount } = renderMenu(conn, { onOpenExpose, onOpenSettings: () => {}, exposeHidden: true }); // 手机档(sessionStorage sx-expose 标记由 App 换 prop;onOpenSettings 在座=设置钮不受牵连断言的前置)
     await screen.findByText('SUNX');
     expect(screen.queryByRole('button', { name: 'open expose' })).toBeNull(); // 钮不渲染
+    expect(screen.getByRole('button', { name: 'GitHub' })).toBeTruthy(); // 手机端同样显示 GitHub 图标
     expect(screen.getByRole('button', { name: 'open settings' })).toBeTruthy(); // 设置钮不受牵连
     unmount();
   });

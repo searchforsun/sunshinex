@@ -87,9 +87,15 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
   /** ⑥ running 态复制钮：链接原文写入剪贴板 + 「已复制」回显 */
   it('copies the link to the clipboard from the copy button', async () => {
     render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' })} />);
-    fireEvent.click(await screen.findByRole('button', { name: bi('Copy link', '复制链接') }));
+    const copyBtn = await screen.findByRole('button', { name: bi('Copy link', '复制链接') });
+    expect(copyBtn.querySelector('svg')).not.toBeNull();
+    const regenBtn = screen.getByRole('button', { name: bi('Regenerate link', '重新生成链接') });
+    expect(regenBtn.querySelector('svg')).not.toBeNull();
+    const beforeIcon = copyBtn.querySelector('svg')!.outerHTML;
+    fireEvent.click(copyBtn);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://hub.example/c?tk=tk-1'));
     expect(await screen.findByText(bi('Copied', '已复制'))).toBeDefined();
+    expect(copyBtn.querySelector('svg')!.outerHTML).not.toBe(beforeIcon); // 复制图标已切换为 √
   });
 
   /** ⑦ running 态三回调（反馈轮③）：重新生成链接=onEnable（serve enable 重生语义——新 URL+新 token，

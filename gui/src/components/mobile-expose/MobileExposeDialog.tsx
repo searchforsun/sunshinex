@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleAlert, Feather, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
+import { Check, CircleAlert, Copy, Feather, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
 import { toDataURL } from 'qrcode';
 import { t } from '../../i18n';
 import { ModalShell } from '../../settings/components';
@@ -174,9 +174,13 @@ export function MobileExposeDialog(props: {
                 <div className="sx-expose-alt-row">
                   <span className="sx-expose-alt-text">{t('Open the link on your phone.', '可在手机上打开链接。')}</span>
                   <button type="button" onClick={() => copy(link)}>
+                    {copied === 'ok'
+                      ? <Check size={14} strokeWidth={2.25} aria-hidden="true" />
+                      : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
                     {copied === 'ok' ? t('Copied', '已复制') : t('Copy link', '复制链接')}
                   </button>
                   <button type="button" onClick={() => setConfirmAsk('regen')}>
+                    <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />
                     {t('Regenerate link', '重新生成链接')}
                   </button>
                 </div>

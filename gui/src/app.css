@@ -5365,7 +5365,8 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-expose-status-desc { margin: 0; font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
 .sx-expose-alt-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sx-expose-alt-text { flex: 1; min-width: 0; font-size: calc(12px * var(--fz)); color: var(--fg-secondary); }
-.sx-expose-alt-row button { padding: 4px 10px; background: var(--surface-soft); border: none; border-radius: var(--radius-md); color: var(--fg); min-height: 28px; font-size: calc(12px * var(--fz)); white-space: nowrap; }
+.sx-expose-alt-row button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--surface-soft); border: none; border-radius: var(--radius-md); color: var(--fg); min-height: 28px; font-size: calc(12px * var(--fz)); white-space: nowrap; }
+.sx-expose-alt-row button svg { flex: none; }
 .sx-expose-alt-row button:hover { background: color-mix(in srgb, var(--fg) 10%, var(--surface-soft)); } /* hover 只变背景色 */
 .sx-expose-qr-wrap { flex: 1; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--border-strong); border-radius: var(--radius-md); padding: 16px; min-height: 0; } /* 虚线框不填底色(反馈轮 2026-11-30「下方不要用背景色」) */
 .sx-expose-qr-wrap img { background: #fff; padding: 12px; border-radius: var(--radius-sm); }
@@ -5473,11 +5474,13 @@ body:has(.sx-expose-gate) .sx-wincontrols { visibility: hidden; }
 .sx-expose-gate-actions button.ghost:hover { background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); }
 /* ===== 远程暴露反馈轮(2026-11-29)①②:主题快捷弹层退役;手机图标钮 footer 左缘对齐上方图标钮列 ===== */
 
-/* footer 收敛为[手机控制,设置]:既有 .sx-menu-foot .sx-iconbtn{margin-left:auto} 保留(设置钮钉右,
-   设置壳脚部齿轮同规则不动);手机钮以左为锚——上方图标钮列(.sx-new-chat 行族)图标左缘 x=14
-   (margin 4+padding-left 10,G14.187),手机钮 32px 钮体自 footer padding 12 起排、glyph 居中偏移
-   +7,margin -5 → 图标左缘=14 同列对齐 */
-.sx-menu-foot .sx-iconbtn.sx-expose-btn { margin-left: -5px; }
+/* footer 左=GitHub(对齐上方图标钮列 x=14),右=[手机控制, 一个图标身位(24px), 设置];
+   手机已连接时手机图标线条呈绿色(--ok) */
+.sx-menu-foot .sx-iconbtn.sx-github-btn { margin-left: -5px; }
+.sx-menu-foot-right { margin-left: auto; display: inline-flex; align-items: center; gap: 24px; }
+.sx-menu-foot .sx-menu-foot-right .sx-iconbtn { margin-left: 0; }
+.sx-menu-foot .sx-iconbtn.sx-expose-btn.connected,
+.sx-menu-foot .sx-iconbtn.sx-expose-btn.connected:hover { color: var(--ok); }
 
 /* ===== 全局超椭圆抗锯齿(2026-12-01 方案 1+2，保 superellipse(1.5) 22px 弧度不变) ===== */
 /* 方案 1：Electron 桌面壳已通过 disable-gpu-rasterization 走 CPU Skia 256 级解析抗锯齿，

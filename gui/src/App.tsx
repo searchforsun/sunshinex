@@ -1275,6 +1275,7 @@ function AppShell(): JSX.Element {
     openSettingsPaneStable,
     onOpenExpose: openExposeStable,
     exposeHidden,
+    exposeConnected: exposeState.connected === true,
     searchActions,
     openSchedulesFromMenu,
     openScheduleFromSearchStable,

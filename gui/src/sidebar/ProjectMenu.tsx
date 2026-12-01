@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { Connection, ScheduleJobView, SessionRow, SunxGroupRow, SunxTemplateEntry, WorkspaceRow } from '../connection';
-import { errText, pickWorkspaceFolder } from '../ui-util';
+import { errText, openExternalUrl, pickWorkspaceFolder } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { t } from '../i18n';
 import { SESSION_ARCHIVE_CHANGED_EVENT } from '../session-events';
@@ -148,6 +148,8 @@ interface ProjectMenuProps {
   /** 本会话即隧道进入(反馈轮④,App 读 sessionStorage 'sx-expose' 标记传入):真则手机图标钮不
    *  渲染——手机端不显示「再开一条隧道」的入口(可选缺省=不隐藏,独立测试装配面免配) */
   readonly exposeHidden?: boolean;
+  /** 手机远程控制当前是否已连接（真则底栏手机图标呈绿色线条） */
+  readonly exposeConnected?: boolean;
   /** 定时任务主区页(2026-11-20):入口在「新建 Sunx」下方(可选——未配时钮不渲染) */
   readonly onOpenSchedules?: () => void;
   /** 定时任务搜索跳转(2026-11-21):开任务页并定位到指定任务卡;未配时搜索不出该分类 */
@@ -1114,31 +1116,44 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       </>
       )}
       <footer className="sx-menu-foot">
-        {/* 远程访问(远程暴露 Task 6;反馈轮①②④):手机图标钮——App 开 MobileExposeDialog(状态机/
-            REST/帧全宿主)。exposeHidden=本会话即隧道进入(sessionStorage 'sx-expose' 标记)→ 钮不
-            渲染(手机端入口自隐);sx-expose-btn=footer 左缘对齐上方图标钮列(app.css ②) */}
-        {onOpenExpose !== undefined && props.exposeHidden !== true && (
-          <button
-            type="button"
-            aria-label="open expose"
-            className="sx-iconbtn sx-expose-btn"
-            data-tip={t('Remote control', '手机控制')}
-            onClick={onOpenExpose}
-          >
-            <Smartphone size={18} strokeWidth={1.75} />
-          </button>
-        )}
-        {onOpenSettings !== undefined && (
-          <button
-            type="button"
-            aria-label="open settings"
-            className="sx-iconbtn"
-            data-tip={t('Settings', '设置')}
-            onClick={onOpenSettings}
-          >
-            <Settings size={18} strokeWidth={1.75} />
-          </button>
-        )}
+        {/* 项目 GitHub 入口（2026-12-01 用户裁定）：落原底栏左侧位（桌面与手机端均显示），点击外开仓库页 */}
+        <button
+          type="button"
+          aria-label="GitHub"
+          className="sx-iconbtn sx-github-btn"
+          data-tip="GitHub"
+          onClick={() => openExternalUrl('https://github.com/searchforsun/sunshinex')}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+            <path d="M9 18c-4.51 2-5-2-7-2" />
+          </svg>
+        </button>
+        <span className="sx-menu-foot-right">
+          {/* 远程访问手机图标（位于设置左侧一个图标身位，手机端自隐；已连接呈绿色线条） */}
+          {onOpenExpose !== undefined && props.exposeHidden !== true && (
+            <button
+              type="button"
+              aria-label="open expose"
+              className={`sx-iconbtn sx-expose-btn${props.exposeConnected === true ? ' connected' : ''}`}
+              data-tip={props.exposeConnected === true ? t('Remote control · Connected', '手机控制 · 已连接') : t('Remote control', '手机控制')}
+              onClick={onOpenExpose}
+            >
+              <Smartphone size={18} strokeWidth={1.75} />
+            </button>
+          )}
+          {onOpenSettings !== undefined && (
+            <button
+              type="button"
+              aria-label="open settings"
+              className="sx-iconbtn"
+              data-tip={t('Settings', '设置')}
+              onClick={onOpenSettings}
+            >
+              <Settings size={18} strokeWidth={1.75} />
+            </button>
+          )}
+        </span>
       </footer>
     </nav>
   );
