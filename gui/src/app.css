@@ -4453,22 +4453,22 @@ html[data-theme='light'][data-code-dark='1'] :is(.files-body, .entry-tool .tool-
 html[data-theme='light'][data-code-dark='1'] :is(.files-body, .entry-tool .tool-detail) .monaco-scrollable-element > .scrollbar > .slider:hover { background: color-mix(in srgb, #dfdfdf 45%, transparent) !important; }
 
 
-/* 亮色主对话纯净白二段(2026-11-12 用户裁定):页面 --surface 提纯白后与 composer(白)同色——
-   区分走纯软阴影(2026-11-12 用户复裁定「不加边线,只要软阴影」:环线在超椭角下不随形=角部
-   毛刺,未根治前一律无线):两层贴合软影,近层小影描形、远层大晕浮出,无任何环线 */
+/* 亮色主对话纯净白二段(2026-11-12 定版;2026-12-01 方案 1+2 根治超椭角毛刺后补极淡 1px 边线):
+   页面 --surface 提纯白后与 composer(白)同色——补 1px solid var(--border) 定界并配合更清爽的轻软影 */
 [data-theme='light'] {
-  --elev-composer: 0 1px 3px rgba(0, 0, 0, 0.05), 0 4px 14px rgba(0, 0, 0, 0.09);
+  --elev-composer: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.06);
   --elev-object: 0 1px 2px rgba(0, 0, 0, 0.03), 0 3px 10px rgba(0, 0, 0, 0.05); /* 物件卡轻影亮色档(与设置卡专用轻影同式,2026-11-12 预置无消费面) */
 }
+[data-theme='light'] .sx-composer { border: 1px solid var(--border); }
 
 /* ===== 设置页亮色样式(2026-11-12 用户裁定五轮定版,全部 [data-theme='light'] 作用域,
    暗色零触碰=暗色保持原生令牌梯:页 #181818/卡 #212121/输入 #303030) =====
    五轮口径(用户裁定「下拉回白,输入框保持灰,顶部筛选条=菜单灰」):
-   ①卡=白+细边线(Codex 画法,与代码块 gray-25+边线同构) ②下拉触发器=白(原样,弹层有边线)
+   ①卡=白+细边线(Codex 画法,2026-12-01 抗锯齿根治后正式启用 1px solid var(--border)) ②下拉触发器=白(原样,弹层有边线)
    ③文本输入框(.sx-setting-input/表单)=菜单灰 surface-under——输入与下拉异色区分,灰用菜单
    同色不另立档 ④顶部筛选条(.sx-res-toolbar:项目/来源下拉+搜索框)整条=菜单灰(后置规则压
    下拉白) ⑤卡内行分隔线 var(--border) 档;弹窗维持灰井既有裁定 */
-[data-theme='light'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) { background: var(--surface-elevated); border-color: var(--border); }
+[data-theme='light'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) { background: var(--surface-elevated); border: 1px solid var(--border); }
 [data-theme='light'] .sx-settings-main .sx-dd-trigger,
 [data-theme='light'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) .sx-dd-trigger,
 [data-theme='light'] .sx-settings-main .sx-raw-controls select,
@@ -4500,7 +4500,7 @@ html[data-theme='light'][data-code-dark='1'] :is(.files-body, .entry-tool .tool-
 [data-theme='light'] .sx-settings-main .sx-dd-trigger { background: var(--surface-under); }
 [data-theme='light'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) .sx-dd-trigger { background: var(--surface-under); }
 [data-theme='light'] .sx-settings-main .sx-kbd { background: var(--surface-under); border-color: var(--border); }
-[data-theme='light'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 3px 10px rgba(0, 0, 0, 0.05); } /* 2026-11-12 用户复裁定「阴影减一点」:专用轻影不再复用 elev-composer(composer 档偏重);弹窗阴影(elev-prominent)未动 */
+[data-theme='light'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02), 0 2px 8px rgba(0, 0, 0, 0.035); } /* 2026-12-01 配合 1px 细边线微收轻影，轮廓清晰不脏糊 */
 
 /* 欢迎页选项条窄宽隐现(2026-11-12 用户裁定「过窄自动隐现工作区/分支名,不换行不超视口」):
    条不设 overflow——分支弹层向上伸出条外,条级裁剪会连弹层一起截(227abef6 首版「分支选项
@@ -5161,7 +5161,9 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-group-more-wrap .sx-iconbtn { width: 32px; height: 32px; }
 /* 2026-11-28 十四轮「按钮挤在一起」：窗控实宽=3×32+2×2=100,右距 8 → 左缘 = right 108;
    簇右缘取 108+8(呼吸缝)=116(旧 98 会让搜索钮压进最小化 10px) */
-.sx-group-topbar-right { position: fixed; top: 7px; right: 116px; z-index: 62; display: inline-flex; align-items: center; gap: 8px; flex: none; }
+/* 2026-11-28 十七轮「面板/搜索与右侧水平对齐」：钮从 32 回 32 但顶距 7→4——窗控中线 y=20,
+   标题中线 y≈19.5(8..31);此前 top:7+32 → 中线 23,低于窗控/标题 3px(截图可见群图标整体下沉) */
+.sx-group-topbar-right { position: fixed; top: 4px; right: 116px; z-index: 62; display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .sx-shell:not(.sx-desktop) .sx-group-page .sx-group-topbar-right { right: 12px; } /* web 群页无窗控簇，贴右缘 */
 /* 面板头行顶置（2026-11-28 三轮裁定「SUNX/查询标题在顶栏同位显示,X 紧跟标题,下侧分割线」）：
    占 toolbar 条高,行下 1px 分割线;旧 padding-top 让位+面板内 sx-side-head 行一并退役。 */
@@ -5482,6 +5484,24 @@ body:has(.sx-expose-gate) .sx-wincontrols { visibility: hidden; }
 .sx-menu-foot .sx-iconbtn.sx-expose-btn.connected,
 .sx-menu-foot .sx-iconbtn.sx-expose-btn.connected:hover { color: var(--ok); }
 
+/* ===== 亮色白对白浮层与弹窗补极淡 1px 边线(2026-12-01 方案 1+2 根治超椭角毛刺后收敛) =====
+   暗色全量、diff 卡(.run-changes)、产物卡(.sx-artifacts-card)及各类灰底面维持无线面底分层；
+   仅亮色纯白浮层/弹窗压纯白主面补 1px solid var(--border) 细边线（不用 0.5px 描边环） */
+[data-theme='light'] :is(
+  .sx-menu-pop,
+  .modal-body,
+  .sx-editor-modal,
+  .token-gate,
+  .sx-sess-card,
+  .ref-chip-preview,
+  .sx-web-dev-menu,
+  .sx-side-search,
+  .sx-toast
+),
+[data-theme='light'] #global-tip {
+  border: 1px solid var(--border);
+}
+
 /* ===== 全局超椭圆抗锯齿(2026-12-01 方案 1+2，保 superellipse(1.5) 22px 弧度不变) ===== */
 /* 方案 1：Electron 桌面壳已通过 disable-gpu-rasterization 走 CPU Skia 256 级解析抗锯齿，
    原生超椭圆已零阶梯，撤发送钮旧 0.45px blur 羽化避免边缘发虚 */
@@ -5514,13 +5534,36 @@ html[data-se-aa='1'] :is(
   border-radius: 0;
   -webkit-mask-box-image: var(--se-mask-22) 44 fill / 22px / 0 stretch;
 }
-/* 1px 实线描边 + 实色底卡片：fill+stroke 共用同一 256× 超采样轮廓，保留外 box-shadow */
-html[data-se-aa='1'] .sx-expose-gate-card {
+/* 1px 实线描边 + 实色底卡片/浮层：fill+stroke 共用同一 256× 超采样轮廓，保留外 box-shadow */
+html[data-se-aa='1'] .sx-expose-gate-card,
+html[data-theme='light'][data-se-aa='1'] .sx-editor-modal {
   background: transparent;
   border-color: transparent;
   border-image: var(--se-card-surface) 44 fill / 22px / 0 stretch;
 }
-html[data-se-aa='1'] :is(.sx-expose-status-card, .sx-adv, .sx-qc-platform, .ask-dock .pending-card) {
+html[data-se-aa='1'] :is(
+  .sx-expose-status-card,
+  .sx-adv,
+  .sx-qc-platform,
+  .ask-dock .pending-card,
+  .sx-dd-pop,
+  .file-palette,
+  .ref-palette,
+  .sx-search-modal
+),
+html[data-theme='light'][data-se-aa='1'] :is(
+  .sx-composer,
+  .sx-menu-pop,
+  .modal-body,
+  .token-gate,
+  .sx-sess-card,
+  .ref-chip-preview,
+  .sx-web-dev-menu,
+  .sx-side-search,
+  .sx-toast,
+  .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group)
+),
+html[data-theme='light'][data-se-aa='1'] #global-tip {
   background: transparent;
   border-color: transparent;
   border-image: var(--se-card-elev) 44 fill / 22px / 0 stretch;
@@ -5530,6 +5573,7 @@ html[data-se-aa='1'] :is(
   .sx-expose-gate-step,
   .sx-expose-scan,
   .sx-expose-channels,
+  .sx-artifacts-open,
   .ask-dock .card-option,
   .ask-dock .card-custom-card
 ) {
