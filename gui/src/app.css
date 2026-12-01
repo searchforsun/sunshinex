@@ -5478,3 +5478,74 @@ body:has(.sx-expose-gate) .sx-wincontrols { visibility: hidden; }
    (margin 4+padding-left 10,G14.187),手机钮 32px 钮体自 footer padding 12 起排、glyph 居中偏移
    +7,margin -5 → 图标左缘=14 同列对齐 */
 .sx-menu-foot .sx-iconbtn.sx-expose-btn { margin-left: -5px; }
+
+/* ===== 全局超椭圆抗锯齿(2026-12-01 方案 1+2，保 superellipse(1.5) 22px 弧度不变) ===== */
+/* 方案 1：Electron 桌面壳已通过 disable-gpu-rasterization 走 CPU Skia 256 级解析抗锯齿，
+   原生超椭圆已零阶梯，撤发送钮旧 0.45px blur 羽化避免边缘发虚 */
+html[data-cpu-raster='1'] .sx-composer .send::before { filter: none; }
+
+/* 方案 2：低 DPR 外部桌面浏览器（dpr * zoom < 2，Skia Graphite 4x MSAA 环境）启用 2× 九宫格
+   预抗锯齿 PNG（superellipse-aa.ts 生成 --se-* 变量，slice=44 对应 22px，零布局偏移、不损 ClearType） */
+html[data-se-aa='1'] .sx-composer .send::before {
+  filter: none;
+  border-radius: 0;
+  -webkit-mask-box-image: var(--se-mask-22) 44 fill / 22px / 0 stretch;
+}
+html[data-se-aa='1'] :is(
+  .sx-expose-gate-actions button,
+  .sx-expose-stop,
+  .sx-expose-alt-row button,
+  .sx-expose-quick-row button,
+  .pending-card .approve,
+  .pending-card .primary,
+  .dirpicker-foot .primary,
+  .sx-changes-commit-foot button.primary,
+  .ask-dock .ask-actions button.primary,
+  .chat-dock .approval-card .card-actions button.primary,
+  .chat-dock .plan-card .card-actions button.primary,
+  .sx-turn-confirm-actions button.primary,
+  .sx-turn-confirm-actions button.sx-danger-solid,
+  .sx-editor-modal-actions button.primary,
+  .modal-body button.primary
+) {
+  border-radius: 0;
+  -webkit-mask-box-image: var(--se-mask-22) 44 fill / 22px / 0 stretch;
+}
+/* 1px 实线描边 + 实色底卡片：fill+stroke 共用同一 256× 超采样轮廓，保留外 box-shadow */
+html[data-se-aa='1'] .sx-expose-gate-card {
+  background: transparent;
+  border-color: transparent;
+  border-image: var(--se-card-surface) 44 fill / 22px / 0 stretch;
+}
+html[data-se-aa='1'] :is(.sx-expose-status-card, .sx-adv, .sx-qc-platform, .ask-dock .pending-card) {
+  background: transparent;
+  border-color: transparent;
+  border-image: var(--se-card-elev) 44 fill / 22px / 0 stretch;
+}
+/* 1px 细描边圆角框（透明底/弱底色）：纯描边九宫格，border-width 仍 1px 零布局偏移 */
+html[data-se-aa='1'] :is(
+  .sx-expose-gate-step,
+  .sx-expose-scan,
+  .sx-expose-channels,
+  .ask-dock .card-option,
+  .ask-dock .card-custom-card
+) {
+  border-color: transparent;
+  border-image: var(--se-border) 44 / 22px / 0 stretch;
+}
+html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info) {
+  border-image: var(--se-border-accent-soft) 44 / 22px / 0 stretch;
+}
+html[data-se-aa='1'] .sx-expose-gate-step.warn {
+  border-image: var(--se-border-warn-soft) 44 / 22px / 0 stretch;
+}
+html[data-se-aa='1'] .sx-expose-gate-step.error {
+  border-image: var(--se-border-err-soft) 44 / 22px / 0 stretch;
+}
+html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-custom-card:focus-within) {
+  border-image: var(--se-border-strong) 44 / 22px / 0 stretch;
+}
+html[data-se-aa='1'] :is(.ask-dock .card-option.checked, .ask-dock .card-custom-card.active) {
+  border-image: var(--se-border-accent) 44 / 22px / 0 stretch;
+}
+

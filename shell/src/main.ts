@@ -24,6 +24,10 @@ app.commandLine.appendSwitch('remote-debugging-port', String(debugPort));
 // 侧栏 webview 遮挡/切后台后停画(DOM 存活、画面冻结/残留脏区):Windows 原生遮挡计算会把被盖住的
 // 窗口判为不可见并停合成——关掉;配合 backgroundThrottling:false 保持后台/被遮挡时照常绘制
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+// 全局 corner-shape:superellipse(1.5) 抗锯齿(2026-12-01):Skia GPU(Ganesh/Graphite) 对非正圆 SkPath
+// 降级为 4x/8x MSAA,低 DPR 桌面端 1px 边框串珠、深色钮毛刺;仅关闭 GPU 瓦片光栅化转多线程 CPU Skia
+// 256 级解析抗锯齿(GPU 合成/WebGL/Canvas/视频硬解全部保留硬件加速),零 CSS 改动全站平滑
+app.commandLine.appendSwitch('disable-gpu-rasterization');
 
 /** smoke 收口总超时（ms）：ready-to-show 未至 / 收口悬挂的整体守卫，超时按失败退 1（T4 门禁判据） */
 const SMOKE_TOTAL_TIMEOUT_MS = 45_000; // 满载机器(发版验证链后)冷启余量:15s 曾在发布环境瞬态超时,45s 仍远小于外层门

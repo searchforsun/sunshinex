@@ -58,6 +58,8 @@ interface Window {
     onTrayAction?: (cb: (action: SxTrayAction) => void) => () => void;
     /** 缓存清理(2026-11-21):主窗+webview 持久分区 HTTP cache;登录态 cookie 不动。旧壳缺席 ?. 跳过 */
     clearHttpCache?: () => Promise<{ ok: boolean; partitions?: number }>;
+    /** 主进程已启用 CPU Skia 解析光栅化(disable-gpu-rasterization);旧壳与浏览器态缺席 */
+    readonly cpuRaster?: boolean;
   };
   /** 开机画面收尾（index.html 内联控制脚本定义；reload 跳过演时已 remove——可选调用静默无副作用） */
   __sxBootDone?: () => void;

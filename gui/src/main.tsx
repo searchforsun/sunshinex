@@ -4,6 +4,7 @@ import { App } from './App';
 import { applyZoom, readZoomPref, zoomScale } from './ui-zoom';
 import { applyFontPreset, readFontPreset } from './font-preset';
 import { syncPalette } from './palette';
+import { installSuperellipseAA } from './superellipse-aa';
 import { applyCodeFontSize, applyUiFontSize, readCodeFontSize, readUiFontSize } from './font-size';
 import { applyUiMode, readUiMode } from './ui-mode';
 import { applyDarkBubbles, applyDarkCode, readDarkBubbles, readDarkCode } from './dark-surfaces';
@@ -23,6 +24,7 @@ import 'katex/dist/katex.min.css'; // 2026-10-25 数学公式管线(remark-math+
 applyZoom(readZoomPref());
 applyFontPreset(readFontPreset());
 syncPalette(); // 配色先于挂载落根(data-theme 已由 index.html 引导落定)
+installSuperellipseAA(); // 超椭圆低 DPR 预抗锯齿补偿 / Electron CPU 光栅化标定(见 superellipse-aa.ts)
 applyUiFontSize(readUiFontSize());
 applyCodeFontSize(readCodeFontSize());
 applyUiMode(readUiMode());
