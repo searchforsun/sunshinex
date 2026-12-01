@@ -42,4 +42,26 @@ describe('ArtifactsStrip 折叠与显隐', () => {
     expect(container.querySelector('.sx-artifacts')).toBeNull();
     applyArtifactCards(true);
   });
+
+  it('远程连接模式隐藏文件产物本地编辑器下拉 ▾，url/command 产物保留 ▾', () => {
+    sessionStorage.setItem('sx-expose', '1');
+    try {
+      render(
+        <ArtifactsStrip
+          artifacts={[
+            { kind: 'file', path: 'doc.md', source: 'write' },
+            { kind: 'url', url: 'https://example.com', source: 'tool' },
+          ]}
+          conn={conn}
+        />,
+      );
+      const cards = document.querySelectorAll('.sx-artifacts-card');
+      expect(cards).toHaveLength(2);
+      expect(cards[0]!.querySelector('.sx-artifacts-openbtn')).not.toBeNull();
+      expect(cards[0]!.querySelector('.sx-artifacts-caret')).toBeNull(); // file 隐藏桌面编辑器下拉
+      expect(cards[1]!.querySelector('.sx-artifacts-caret')).not.toBeNull(); // url 保留浏览器打开
+    } finally {
+      sessionStorage.removeItem('sx-expose');
+    }
+  });
 });

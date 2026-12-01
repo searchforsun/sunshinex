@@ -2372,19 +2372,23 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     unmount();
   });
 
-  it('单消费槽被踢(反馈轮「一个链接只允许一个消费端」):服务端 4001 superseded → 手机横幅「链接已在其他设备打开」', async () => {
+  it('单消费槽被踢(反馈轮 2026-12-01 分态门):服务端 4001 superseded → 进连接门 warn 态「其他设备已接管」+「重新连接」接管钮', async () => {
     sessionStorage.setItem('sx-expose', '1');
+    sessionStorage.setItem('sx-expose-tk', 'tk-saved');
     stubExposeFetch({ 'GET /expose/status': { status: 200, body: { snapshot: { status: 'running', url: 'https://k1.trycloudflare.com' } } } });
     const { conn, unmount } = mount();
     await screen.findByRole('button', GROUP_HEAD);
-    expect(screen.queryByText(/another device|其他设备/)).toBeNull(); // 未被踢:横幅不在座
+    expect(screen.queryByText(/another device|其他设备/)).toBeNull();
     act(() => conn.opts.onSuperseded?.()); // 服务端 4001(wiring 直转——transport onLost code=4001 面)
-    expect(await screen.findByText(bi('This link was opened on another device — this session is offline.', '链接已在其他设备打开，本机已下线。'))).toBeDefined();
+    expect(await screen.findByText(bi('Taken over by another device', '其他设备已接管'))).toBeDefined();
+    expect(document.querySelector('.sx-expose-gate-dot')?.className).toContain('warn'); // 非红报错
+    expect(screen.getByRole('button', { name: bi('Reconnect', '重新连接') })).toBeDefined();
     sessionStorage.removeItem('sx-expose');
+    sessionStorage.removeItem('sx-expose-tk');
     unmount();
   });
 
-  it('?tk= 进入过程(反馈轮 2026-12-01 参考稿连接过程门):exchange 在途=步面「正在连接」;401 → 失败态「链接已失效」不给重试(旧链接已死,重试无意义)', async () => {
+  it('?tk= 进入过程(反馈轮 2026-12-01 分态连接门):exchange 在途=步面「正在连接」;401 → warn 态「链接已失效」+「重试」钮', async () => {
     window.history.replaceState(null, '', '/?tk=tk-enter'); // 带票进入(清参由 exchange 成功路径做)
     let exchangeStatus = 401;
     stubExposeFetch({
@@ -2394,9 +2398,19 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     const { unmount } = mount();
     expect(document.querySelector('.sx-expose-gate')).not.toBeNull(); // 连接过程门在座
     expect(screen.getByText(bi('Connecting…', '正在连接…'))).toBeDefined(); // 步 0 在途面
-    await screen.findByText(bi('Link expired — regenerate on the desktop and scan again.', '链接已失效，请在桌面端重新生成后重新扫码。')); // 401 → 失败态(步 1)
-    expect(screen.queryByRole('button', { name: bi('Reconnect', '重新连接') })).toBeNull(); // 不给重试(重试无意义)
+    expect(await screen.findByText(bi('Link expired', '链接已失效'))).toBeDefined(); // 401 → warn 态(步 1)
+    expect(document.querySelector('.sx-expose-gate-dot')?.className).toContain('warn');
+    expect(screen.getByRole('button', { name: bi('Retry', '重试') })).toBeDefined(); // 桌面端重开后可重试验证
     window.history.replaceState(null, '', '/');
+    unmount();
+  });
+
+  it('远程连接模式隐藏顶栏本地打开分体钮(用户反馈 2026-12-01)', async () => {
+    sessionStorage.setItem('sx-expose', '1');
+    stubExposeFetch({ 'GET /expose/status': { status: 200, body: { snapshot: { status: 'running', url: 'https://r1.trycloudflare.com' } } } });
+    const { unmount } = await enterChat();
+    expect(document.querySelector('.sx-open-split')).toBeNull();
+    sessionStorage.removeItem('sx-expose');
     unmount();
   });
 

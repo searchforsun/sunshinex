@@ -9,7 +9,7 @@ import { monacoLangOf, useSxTheme } from '../monaco-setup';
 import { monacoCodeFontOptions } from '../font-preset';
 import { t } from '../i18n';
 import { FileIcon } from '../file-icon';
-import { isAbsPath, normRel, OPEN_DEFAULT_KEY } from '../ui-util';
+import { isAbsPath, isRemoteExpose, normRel, OPEN_DEFAULT_KEY } from '../ui-util';
 import { MdImageContext } from './chat/md-render';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { TipButton } from './chat/RunFooter';
@@ -312,15 +312,17 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
               >
                 <MoreHorizontal size={14} strokeWidth={1.75} />
               </button>
-              <button
-                type="button"
-                className="sx-iconbtn"
-                aria-label="open externally"
-                data-tip={t('Open externally', '外部打开')}
-                onClick={openExternally}
-              >
-                <ExternalLink size={14} strokeWidth={1.75} />
-              </button>
+              {!isRemoteExpose() && (
+                <button
+                  type="button"
+                  className="sx-iconbtn"
+                  aria-label="open externally"
+                  data-tip={t('Open externally', '外部打开')}
+                  onClick={openExternally}
+                >
+                  <ExternalLink size={14} strokeWidth={1.75} />
+                </button>
+              )}
             </div>
           </div>
           {pathMenu !== null && load.file !== null && (

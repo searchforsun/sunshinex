@@ -199,13 +199,25 @@ createRoot(root).render(
   };
   const scan = (): void => {
     for (const foot of document.querySelectorAll<HTMLElement>('.sx-composer-foot')) {
-      if (managed.has(foot)) continue;
-      managed.add(foot);
-      ro.observe(foot);
+      if (!managed.has(foot)) {
+        managed.add(foot);
+        ro.observe(foot);
+      }
+      // 异步模型名/语言加载只变子节点文本不变 foot 盒宽(RO 不触发):每次 DOM 变更顺带重判,
+      // 避免手机端模型名加载后 pills-tight 漏挂把发送钮顶出右缘
       judge(foot);
     }
   };
-  const mo = new MutationObserver(() => scan());
-  mo.observe(document.body, { childList: true, subtree: true });
+  let rafId = 0;
+  const scheduleScan = (): void => {
+    if (rafId !== 0) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      scan();
+    });
+  };
+  // 不监听 attributes,切换 pills-tight 不会回环触发 MutationObserver
+  const mo = new MutationObserver(scheduleScan);
+  mo.observe(document.body, { childList: true, subtree: true, characterData: true });
   scan();
 })();

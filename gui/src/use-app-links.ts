@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { cleanPathInput, isAbsPath, joinWsPath, OPEN_DEFAULT_KEY, workspaceOfAbs , splitLineAnchor } from './ui-util';
+import { cleanPathInput, isAbsPath, isRemoteExpose, joinWsPath, OPEN_DEFAULT_KEY, workspaceOfAbs , splitLineAnchor } from './ui-util';
 import type { TabParams, TabTypeId } from './tabs/tab-state';
 
 /** 连接面(结构满足即收;App 实传整只 Connection) */
@@ -101,6 +101,7 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
           openProjectDirectory(hit.root, hit.rel === '' ? undefined : hit.rel);
           return;
         }
+        if (isRemoteExpose()) return; // 远程模式不外开桌面资源管理器/编辑器
         return connInstance.openInEditor(abs, localStorage.getItem(OPEN_DEFAULT_KEY) ?? 'explorer');
       })
       .catch(showOpError);

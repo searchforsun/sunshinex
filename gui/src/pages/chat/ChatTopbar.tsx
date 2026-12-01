@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, Check, ChevronDown, Code2, Copy, GitCompare, Hourglass, ListTodo, MailOpen, MessagesSquare, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, UsersRound } from 'lucide-react';
 import { icons as vscodeIcons } from '@iconify-json/vscode-icons';
 import { t } from '../../i18n';
-import { editorIconCached, editorIconPut, OPEN_DEFAULT_KEY } from '../../ui-util';
+import { editorIconCached, editorIconPut, isRemoteExpose, OPEN_DEFAULT_KEY } from '../../ui-util';
 import { SESSION_KIND_SUNX } from '../../connection';
 import type { Connection } from '../../connection';
 import type { NavControls } from '../../nav-history';
@@ -180,7 +180,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
   /** 预取前置(2026-10-28 用户反馈:菜单首开才拉,窗口期渲染 1/4 加载态):进入会话即拉
     应用列表+逐个原生图标——菜单打开时全部热数据 */
   useEffect(() => {
-    if (typeof conn.editorsList !== 'function') return; // 测试桩/旧 daemon:优雅跳过(图标回落集内字形)
+    if (isRemoteExpose() || typeof conn.editorsList !== 'function') return; // 远程模式隐藏本地打开入口；测试桩/旧 daemon 优雅跳过
     let alive = true;
     void conn
       .editorsList()
@@ -425,8 +425,8 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
           </button>
         )}
         {/* 「打开」分体钮:常驻顶栏(工作区功能不随菜单开关隐现);主钮=默认应用开工作区,
-            ∨=已装预设菜单(✓=当前默认,点选即换即开) */}
-        {(fixedTitle === '' ? null : (
+            ∨=已装预设菜单(✓=当前默认,点选即换即开)。远程模式隐藏(在手机端打开桌面应用无意义且占窄顶栏) */}
+        {(fixedTitle === '' || isRemoteExpose() ? null : (
         /* 2026-10-27 用户裁定:辅助对话(fixedTitle==='')去掉工作区应用选择分体钮——旁路面不操作工作区 */
         <span className="sx-open-split" style={{ opacity: root === undefined || root === '' ? 0.4 : 1 }}>
           <button

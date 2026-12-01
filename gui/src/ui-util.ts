@@ -14,9 +14,28 @@ export const editorIconCached = (id: string): string | undefined => editorIconCa
 export const editorIconPut = (id: string, url: string): void => {
   editorIconCache.set(id, url);
 };
-/** App 启动预取:编辑器清单+逐个原生图标(缺法/失败静默——回落集内字形兜底) */
+/** 当前是否处于远程访问（手机/隧道）模式：
+ *  ① sessionStorage 已落 `sx-expose='1'`（?tk= exchange 成功后持久到整个标签页会话）；
+ *  ② 或 URL 携带 `?tk=`（首帧 exchange 落定前即生效，避免首帧闪现桌面本地打开钮）。
+ *  远程模式下所有调用本机桌面应用的「打开」入口（顶栏编辑器/资源管理器、侧栏文件外部打开、
+ *  产物卡本地编辑器下拉、目录外开回退）一律隐藏。 */
+export function isRemoteExpose(): boolean {
+  try {
+    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('sx-expose') === '1') return true;
+  } catch {
+    // 隐私档不可读 sessionStorage，退查 URL
+  }
+  try {
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('tk')) return true;
+  } catch {
+    // 非浏览器环境忽略
+  }
+  return false;
+}
+
+/** App 启动预取:编辑器清单+逐个原生图标(缺法/失败静默——回落集内字形兜底；远程模式无本地打开入口跳过) */
 export const prefetchEditorIcons = (conn: Connection): void => {
-  if (typeof conn.editorsList !== 'function') return;
+  if (isRemoteExpose() || typeof conn.editorsList !== 'function') return;
   void conn.editorsList().then(
     (r) => {
       for (const e of r.editors) {

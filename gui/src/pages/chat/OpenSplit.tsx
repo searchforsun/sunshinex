@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import { SessionRowMenu, type SessionRowMenuItem } from '../../sidebar/session-row-menu';
-import { editorIconCached, editorIconPut } from '../../ui-util';
+import { editorIconCached, editorIconPut, isRemoteExpose } from '../../ui-util';
 import { t } from '../../i18n';
 import type { Connection } from '../../connection';
 
@@ -111,21 +111,25 @@ export function OpenSplit({ conn, onOpError, useEditors = false, label, onOpenDe
       ]
     : items;
 
+  // 远程模式下 file 类产物不展示桌面编辑器下拉（VS Code/Cursor/系统默认均调桌面本机进程），仅留应用内「打开」预览钮
+  const hideCaret = useEditors && isRemoteExpose();
   return (
     <span className="sx-artifacts-open">
       <button type="button" className="sx-artifacts-openbtn" aria-label={ariaLabel} onClick={onOpenDefault}>
         {label ?? t('Open', '打开')}
       </button>
-      <button
-        type="button"
-        className="sx-artifacts-caret"
-        aria-label="options"
-        data-tip={t('Options', '更多方式')}
-        onClick={(e) => toggle(e.currentTarget)}
-      >
-        <ChevronDown size={14} strokeWidth={2} />
-      </button>
-      {menu !== null && <SessionRowMenu x={menu.x} y={menu.y} anchorTop={menu.anchorTop} onClose={() => setMenu(null)} items={resolvedItems} placement={placement} />}
+      {!hideCaret && (
+        <button
+          type="button"
+          className="sx-artifacts-caret"
+          aria-label="options"
+          data-tip={t('Options', '更多方式')}
+          onClick={(e) => toggle(e.currentTarget)}
+        >
+          <ChevronDown size={14} strokeWidth={2} />
+        </button>
+      )}
+      {!hideCaret && menu !== null && <SessionRowMenu x={menu.x} y={menu.y} anchorTop={menu.anchorTop} onClose={() => setMenu(null)} items={resolvedItems} placement={placement} />}
     </span>
   );
 }

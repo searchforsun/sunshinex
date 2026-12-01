@@ -45,7 +45,7 @@ import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
 import { AUTH_RESTORED_EVENT } from './sidebar/ProjectMenu';
 import type { ExposeViewState } from './components/mobile-expose/MobileExposeDialog';
-import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate';
+import { ExposeConnectGate, type ExposeGateFailure } from './components/mobile-expose/ExposeConnectGate';
 import type { ExposeSnapshotMsg } from './connection-types';
 
 /**
@@ -106,6 +106,27 @@ function exposeMarkerPresent(): boolean {
     return sessionStorage.getItem('sx-expose') === '1';
   } catch {
     return false; // 隐私档等存不进:标记缺席仅弱化变更提示
+  }
+}
+
+/** 留存票（?tk= 首次换票成功后落 sessionStorage，供被其他设备接管后点击「重新连接」再次 exchange 夺回槽位） */
+function exposeStoredTk(): string | undefined {
+  try {
+    const v = sessionStorage.getItem('sx-expose-tk');
+    return v !== null && v !== '' ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 被接管重换票后的 reload 接续标记（消费即清）：重载后直接从步 2「等待桌面端配对」起展示进度 */
+function consumeExposeReconnecting(): boolean {
+  try {
+    if (sessionStorage.getItem('sx-expose-reconnecting') !== '1') return false;
+    sessionStorage.removeItem('sx-expose-reconnecting');
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -317,7 +338,9 @@ function AppShell(): JSX.Element {
    *  active/ready/failed。三条进入路径——①?tk= 首次进入（exchange 序列驱动步 0→1→2）；
    *  ②配对推进（WS open 驱动步 2→3）；③手机档掉线重连（曾连接后 connState≠open，重连模式门
    *  面步 0/1 记已过、从配对步起走）。failed 带 C 端文案与 canRetry（链接已失效类不给钮） */
-  const [exposeGate, setExposeGate] = useState<null | { step: 0 | 1 | 2 | 3; status: 'active' | 'ready' | 'failed'; error?: string; canRetry?: boolean }>(null);
+  const [exposeGate, setExposeGate] = useState<null | { step: 0 | 1 | 2 | 3; status: 'active' | 'ready' | 'failed'; fail?: ExposeGateFailure }>(() =>
+    consumeExposeReconnecting() ? { step: 2, status: 'active' } : null,
+  );
   /** 门面模式（ref 免 dep 抖动）：'tk'=?tk= 首次进入序列；'reconnect'=手机档掉线重连——重试钮
    *  语义分叉（前者重走序列/探活后整页重入，后者探活后整页重入） */
   const exposeGateModeRef = useRef<'tk' | 'reconnect'>('tk');
@@ -413,16 +436,60 @@ function AppShell(): JSX.Element {
    *  replaceState 清参（地址栏不再带票，刷新/分享不泄）+设置重拉计数 +1 → 步 2（等待配对，
    *  WS open 后由 connState effect 推进）；401=步 1 失败「链接已失效」（不给重试——旧链接已死，
    *  须桌面端重新生成后重扫）；网络败=步 0 失败可重试。失败不清参不标记（本机模式照常进入，
-   *  失败可见于留存的 ?tk=） */
-  const gateFail = useCallback((step: 0 | 1 | 2 | 3, error: string, canRetry: boolean): void => {
-    setExposeGate({ step, status: 'failed', error, canRetry });
+   *  失败可见于留存的 ?tk=）。
+   *  —— 门面分态失败形态（2026-12-01 用户反馈「不要统一显示成连接失败，也不一定是红色」）：
+   *  被其他设备接管=info 色调+「重新连接」（重换票即夺回单消费槽）；链接换发=info+无钮（须
+   *  桌面端重扫）；网络/超时=error+探活重入；票据失效=error+无钮。tk 另留 sessionStorage
+   *  （会话内专用——地址栏清参防分享泄露，留存票供被接管后重新 exchange） */
+  const gateFail = useCallback((step: 0 | 1 | 2 | 3, fail: ExposeGateFailure): void => {
+    setExposeGate({ step, status: 'failed', fail });
   }, []);
-  const gateReachErrMsg = t('Cannot reach the server. Check your network and retry.', '无法连接服务器，请检查网络后重试。');
-  const gateExpiredErrMsg = t('Link expired — regenerate on the desktop and scan again.', '链接已失效，请在桌面端重新生成后重新扫码。');
-  useEffect(() => {
-    const tk = new URLSearchParams(location.search).get('tk');
-    if (tk === null || tk === '') return;
-    let alive = true;
+  const gateReachErrMsg = t('Network connection failed or the relay is unreachable. Check your network and retry.', '网络连接失败或中转服务暂不可达，请检查网络后重试。');
+  const gateExpiredErrMsg = t('This link may have expired or been turned off. Retry if remote access is back on, or scan a new QR code on your desktop.', '该链接可能已过期或暂停。如桌面端已重新开启可点击重试，否则请在桌面端重新扫码。');
+  const gateNetworkFail = useCallback((): ExposeGateFailure => {
+    return {
+      title: t('Cannot reach server', '无法连接服务器'),
+      message: gateReachErrMsg,
+      tone: 'error',
+      action: 'probe',
+      actionLabel: t('Reconnect', '重新连接'),
+    };
+  }, [gateReachErrMsg]);
+  const gateExpiredFail = useCallback((): ExposeGateFailure => {
+    const hasUrlTk = new URLSearchParams(location.search).get('tk');
+    return {
+      title: t('Link expired', '链接已失效'),
+      message: gateExpiredErrMsg,
+      tone: 'warn',
+      action: hasUrlTk !== null && hasUrlTk !== '' ? 'retry-tk' : 'none',
+      actionLabel: t('Retry', '重试'),
+    };
+  }, [gateExpiredErrMsg]);
+  const gateKickedFail = useCallback((): ExposeGateFailure => {
+    const hasTk = exposeStoredTk() !== undefined;
+    return {
+      title: t('Taken over by another device', '其他设备已接管'),
+      message: hasTk
+        ? t('This link was opened on another device, so this one went offline. Click below to reconnect and take over.', '当前链接已在其他设备打开，本机已自动下线。点击下方按钮可重新连接并接管控制。')
+        : t('This link was opened on another device, so this one went offline. Scan the QR code on your desktop to reconnect.', '当前链接已在其他设备打开，本机已自动下线。请扫描桌面端二维码重新连接。'),
+      tone: 'warn',
+      action: hasTk ? 'exchange' : 'none',
+      actionLabel: t('Reconnect', '重新连接'),
+    };
+  }, []);
+  const gateChangedFail = useCallback((): ExposeGateFailure => {
+    return {
+      title: t('Access link updated', '访问链接已更新'),
+      message: t('The desktop generated a new link. Scan the latest QR code on the desktop to continue.', '桌面端已生成新的访问链接，旧链接无法继续使用，请扫描桌面端最新二维码重新进入。'),
+      tone: 'info',
+      action: 'none',
+    };
+  }, []);
+  /** exchange 序列本体（?tk= 挂载进入与被接管后的「重新连接」共用单点）：
+   *  reloadAfter=true（4001 被踢接管重连）：旧 WS 已进 closed 终态永不自重连，换票 200 拿回
+   *  新 sx_expose_con cookie 后写接续标记并整页重载建新 WS；false（首次 ?tk= 进入）：落标记+
+   *  留存票+清参 → 步 2 等待 WS open */
+  const runExposeGateExchange = useCallback((tk: string, reloadAfter = false): void => {
     exposeGateModeRef.current = 'tk';
     setExposeGate({ step: 0, status: 'active' });
     void (async (): Promise<void> => {
@@ -434,28 +501,37 @@ function AppShell(): JSX.Element {
           body: JSON.stringify({ tk }),
         });
       } catch {
-        if (alive) gateFail(0, gateReachErrMsg, true);
+        gateFail(0, gateNetworkFail());
         return;
       }
-      if (!alive) return;
       if (!res.ok) {
-        gateFail(1, gateExpiredErrMsg, false); // 401=票据失效（token 已轮换/已在别处接管）
+        gateFail(1, gateExpiredFail()); // 401=票据失效（token 已轮换）
         return;
       }
       try {
         sessionStorage.setItem('sx-expose', '1');
+        sessionStorage.setItem('sx-expose-tk', tk); // 留存票:被接管后「重新连接」重新 exchange 夺回槽位
+        if (reloadAfter) sessionStorage.setItem('sx-expose-reconnecting', '1');
       } catch {
-        // 隐私档:标记缺席仅弱化「链接已变更」提示
+        // 隐私档:标记/留存票缺席仅弱化对应提示与重连面
       }
-      setExposeHidden(true); // 首次带票进入即手机档:侧栏手机图标钮同步隐去(反馈轮④,不等刷新)
+      if (reloadAfter) {
+        location.reload(); // 4001 后旧 WS 为 closed 终态，重载用新 cookie 干净建连
+        return;
+      }
+      setExposeKicked(false); // 重换票即接管:被踢态复位
+      setExposeUrlChanged(false);
+      setExposeHidden(true); // 手机档:侧栏手机图标钮同步隐去(反馈轮④)
       setExposeAuthTick((v) => v + 1); // cookie 已落定:设置/外观重拉(语言等生效单点)
       history.replaceState(null, '', location.pathname + location.hash);
       setExposeGate({ step: 2, status: 'active' }); // 鉴权已过 → 等待桌面端配对（connState effect 推进）
     })();
-    return () => {
-      alive = false;
-    };
-  }, [gateFail, gateReachErrMsg, gateExpiredErrMsg]);
+  }, [gateFail, gateNetworkFail, gateExpiredFail]);
+  useEffect(() => {
+    const tk = new URLSearchParams(location.search).get('tk');
+    if (tk === null || tk === '') return;
+    runExposeGateExchange(tk, false);
+  }, [runExposeGateExchange]);
   /** 门推进双臂（connState 驱动）：open=步 2 → 步 3（同步，sync effect 接手）+ 曾连接立旗；
    *  手机档曾连接后掉线（≠open）且门不在座 → 重连模式门面（步 2 起走——中转/鉴权本会话已成立，
    *  WS 自动重连在建即步面实时回绿；4001 终态由 kicked fold 臂接管） */
@@ -482,7 +558,14 @@ function AppShell(): JSX.Element {
     setExposeAuthTick((v) => v + 1);
     window.dispatchEvent(new Event(AUTH_RESTORED_EVENT));
     const timeout = setTimeout(() => {
-      if (alive) gateFail(3, t('Sync timed out. Check the desktop connection and retry.', '同步超时，请检查桌面端连接后重试。'), true);
+      if (alive) gateFail(3, {
+        title: t('Workspace sync timed out', '工作区同步超时'),
+        message: t('Connected to desktop, but loading workspace data took too long. You can retry sync or enter directly.', '已连上桌面端，但加载工作区数据耗时过长，可重新同步或直接进入。'),
+        tone: 'warn',
+        action: 'resync',
+        actionLabel: t('Retry sync', '重新同步'),
+        dismissLabel: t('Enter anyway', '直接进入'),
+      });
     }, 15_000);
     void (async (): Promise<void> => {
       const conn = connRef.current;
@@ -503,34 +586,68 @@ function AppShell(): JSX.Element {
       clearTimeout(timeout);
     };
   }, [exposeGate, gateFail]);
-  /** 门内配对步（步 2）兜底超时：WS 久候不至（桌面端睡死/断网）→ 步 2 失败可重试 */
+  /** 门内配对步（步 2）兜底超时：WS 久候不至（桌面端睡死/断网）→ 步 2 停驻可重试 */
   useEffect(() => {
     const g = exposeGate;
     if (g === null || g.status !== 'active' || g.step !== 2) return;
     const timeout = setTimeout(() => {
-      gateFail(2, t('Desktop is not responding. Make sure it is awake and online.', '桌面端未响应，请确认桌面端已启动且网络可用。'), true);
+      gateFail(2, {
+        title: t('Desktop not responding', '桌面端暂未响应'),
+        message: t('Could not connect to the desktop. Make sure the desktop app is running and online, then retry.', '未能与桌面端建立实时连接，请确认桌面端应用已启动且网络正常后重试。'),
+        tone: 'warn',
+        action: 'probe',
+        actionLabel: t('Reconnect', '重新连接'),
+      });
     }, 20_000);
     return () => clearTimeout(timeout);
   }, [exposeGate, gateFail]);
-  /** 门在座期异常折入（kicked/urlChanged 优先级高于步面）：被踢/链接换发=终态失败不给重试 */
+  /** 门在座期异常折入（kicked/urlChanged）：被接管=warn 态+重连钮；换发=info 态+无钮。
+   *  已在失败面不再折（保留首个异常形态，多异常并发时不闪变） */
   useEffect(() => {
-    if (exposeGate === null) return;
-    if (exposeKicked) gateFail(2, t('This link was opened on another device.', '链接已在其他设备打开，本机已下线。'), false);
-    else if (exposeUrlChanged) gateFail(2, t('Link changed — scan the new QR code.', '链接已变更，请重新扫码。'), false);
-  }, [exposeKicked, exposeUrlChanged, exposeGate, gateFail]);
-  /** 门重试钮（failed + canRetry 单回调）：探活 /expose/status——任何 HTTP 应答=服务在，
-   *  整页重入干净重走（tk 在参即原样重换；cookie 在档即秒进）；网络败=步 0 失败留在门面 */
+    if (exposeGate === null || exposeGate.status === 'failed') return;
+    if (exposeKicked) gateFail(2, gateKickedFail());
+    else if (exposeUrlChanged) gateFail(2, gateChangedFail());
+  }, [exposeKicked, exposeUrlChanged, exposeGate, gateFail, gateKickedFail, gateChangedFail]);
+  /** 被踢且门不在座（手机档）：直接进门呈现「其他设备已接管」面（桌面档无标记保持横幅语义） */
+  useEffect(() => {
+    if (exposeKicked && exposeGate === null && exposeMarkerPresent()) gateFail(2, gateKickedFail());
+  }, [exposeKicked, exposeGate, gateFail, gateKickedFail]);
+  /** 门重试钮（failed 态动作钮，语义随 fail.action 分叉）：
+   *  'exchange'=用留存票重换接管并 reload 建新 WS；'retry-tk'=用 URL ?tk= 重试验证；
+   *  'resync'=原地重跑同步步 3；'probe'=探活 /expose/status 后整页重入 */
   const onExposeGateRetry = useCallback((): void => {
+    const act = exposeGate?.fail?.action;
+    if (act === 'resync') {
+      setExposeGate({ step: 3, status: 'active' });
+      return;
+    }
+    if (act === 'exchange') {
+      const tk = exposeStoredTk();
+      if (tk !== undefined) {
+        runExposeGateExchange(tk, true); // 重换票接管 + reload 建新 WS（4001 后旧 WS 为 closed 终态）
+        return;
+      }
+    }
+    if (act === 'retry-tk') {
+      const tk = new URLSearchParams(location.search).get('tk');
+      if (tk !== null && tk !== '') {
+        runExposeGateExchange(tk, false);
+        return;
+      }
+    }
     setExposeGate({ step: 0, status: 'active' });
     void (async (): Promise<void> => {
       try {
         await fetch(`${exposeBase()}/expose/status`);
         location.reload(); // 服务在（401 也算——可达性即目的）：整页重入
       } catch {
-        gateFail(0, gateReachErrMsg, true);
+        gateFail(0, gateNetworkFail());
       }
     })();
-  }, [gateFail, gateReachErrMsg]);
+  }, [exposeGate, runExposeGateExchange, gateFail, gateNetworkFail]);
+  const onExposeGateDismiss = useCallback((): void => {
+    setExposeGate(null);
+  }, []);
   /** expose 初值拉取(挂载一次;幂等——StrictMode 双跑无害) */
   useEffect(() => {
     void fetchExposeStatus();
@@ -1252,9 +1369,9 @@ function AppShell(): JSX.Element {
         <ExposeConnectGate
           step={exposeGate.step}
           status={exposeGate.status}
-          errorText={exposeGate.error}
-          canRetry={exposeGate.canRetry === true}
+          fail={exposeGate.fail}
           onRetry={onExposeGateRetry}
+          onDismiss={onExposeGateDismiss}
         />
       )}
       {/* 远程访问弹窗(远程暴露 Task 5 呈现件 + 本宿主状态机装配):App 级覆盖层,ModalShell
