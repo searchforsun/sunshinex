@@ -79,7 +79,7 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     expect(screen.queryByText('https://hub.example/c?tk=tk-1')).toBeNull(); // 原始链接不上屏
     expect(screen.getByText(bi('Phone not connected', '手机未连接'))).toBeDefined(); // 状态卡在上
     expect(screen.getByRole('button', { name: bi('Stop remote access', '停止远程访问') })).toBeDefined(); // 状态卡停止钮(带断开图标)
-    expect(screen.getByText(bi('Open the link on your phone.', '可在手机上打开链接。'))).toBeDefined(); // 辅助行
+    expect(screen.getByText(bi('Open on phone', '手机打开'))).toBeDefined(); // 辅助行
     const img = (await screen.findByRole('img', { name: bi('Remote access QR code', '远程访问二维码') })) as HTMLImageElement;
     expect(img.getAttribute('src')).toBe('data:image/png;base64,mockqr'); // 二维码居中在下
   });
