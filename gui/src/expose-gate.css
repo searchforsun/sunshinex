@@ -22,21 +22,23 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
    小弹窗；样式全部复制本弹窗既有语言（入口钮=.sx-expose-alt-row button；行=.sx-card-form input
    surface-soft 底/1px 线框/mono；开关滑钮走 ok/线框令牌），不自造样式 */
 .sx-expose-custom-entry { display: flex; align-items: center; gap: 10px; padding: 0 2px; min-width: 0; }
-.sx-expose-custom-entry button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+.sx-expose-custom-entry button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px;
   background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md);
-  color: var(--fg); min-height: 28px; font-size: calc(12px * var(--fz)); white-space: nowrap; cursor: pointer; }
+  color: var(--fg); min-height: 30px; font-size: calc(14px * var(--fz)); white-space: nowrap; cursor: pointer; } /* 2026-12-02 用户裁定「优化颜色和大小,符合项目规范」:字号 12→14(界面文字下限)、高 30 与兄弟钮同档 */
 .sx-expose-custom-entry button svg { flex: none; }
 .sx-expose-custom-entry button:hover { border-color: var(--border-strong); } /* hover 只加深线框(同停止/复制/刷新钮) */
-/* 启用/禁用开关：off=线框灰钮，on=ok 绿；未配置=禁用态 */
-.sx-expose-custom-switch { position: relative; flex: none; width: 32px; height: 18px; border-radius: 9px;
-  border: 1px solid var(--border); background: var(--surface-soft); cursor: pointer; padding: 0;
-  transition: background 150ms ease, border-color 150ms ease; }
-.sx-expose-custom-switch:disabled { opacity: 0.45; cursor: not-allowed; }
-.sx-expose-custom-switch .sx-expose-custom-switch-knob { position: absolute; top: 2px; left: 2px; width: 12px;
-  height: 12px; border-radius: 50%; background: var(--fg-icon); transition: left 150ms ease, background 150ms ease; }
-.sx-expose-custom-switch.on { background: color-mix(in srgb, var(--ok, #34a853) 25%, var(--surface));
-  border-color: var(--ok, #34a853); }
-.sx-expose-custom-switch.on .sx-expose-custom-switch-knob { left: 16px; background: var(--ok, #34a853); }
+/* 亮色底对齐同列兄弟钮(停止/复制链接/刷新链接均 surface-under):入口钮此前 surface-soft 偏灰 */
+[data-theme='light'] .sx-expose-custom-entry > button:not(.sx-expose-custom-switch) { background: var(--surface-under); }
+/* 启用/禁用开关(2026-12-02 用户裁定对齐项目 .sx-switch 规范):34×18 胶囊、黑白灰反色(绿退役)、
+   knob 14;min-height 覆写入口钮的 30px——此前开关被撑成 30px 高胶囊=观感不符 */
+.sx-expose-custom-entry button.sx-expose-custom-switch { position: relative; flex: none; width: 34px; height: 18px; min-height: 18px; border-radius: 999px;
+  border: 1px solid var(--border); background: color-mix(in srgb, var(--fg) 20%, transparent); cursor: pointer; padding: 0;
+  corner-shape: initial; transition: background 150ms ease, border-color 150ms ease; }
+.sx-expose-custom-entry button.sx-expose-custom-switch:disabled { opacity: 0.45; cursor: not-allowed; }
+.sx-expose-custom-entry button.sx-expose-custom-switch .sx-expose-custom-switch-knob { position: absolute; top: 1px; left: 1px; width: 14px;
+  height: 14px; border-radius: 50%; background: var(--surface); corner-shape: initial; transition: left 150ms ease, background 150ms ease; }
+.sx-expose-custom-entry button.sx-expose-custom-switch.on { background: var(--fg); border-color: var(--fg); }
+.sx-expose-custom-entry button.sx-expose-custom-switch.on .sx-expose-custom-switch-knob { left: 17px; background: var(--surface); }
 /* 配置弹窗行=对齐 .sx-card-form input 族（surface-soft 底/1px 线框/13px mono/30px 高） */
 .sx-expose-custom-pop { width: min(460px, 94vw); min-height: 0; height: auto; }
 .sx-expose-custom-pop .sx-editor-modal-head h3 { font-size: calc(14px * var(--fz)); }

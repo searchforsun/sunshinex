@@ -3223,6 +3223,10 @@ input.sx-setting-input { width: 100%; }
 /* 语境位:mcp 工具行左贴(原口径);设置行控件列=flex 右对齐(2026-11-17 用户裁定「开关是右侧对齐」
    ——开关右缘与 300px 下拉框右缘同位,:has 限定含开关的列,免纯块布局 auto 边距失效) */
 .sx-mcp-tool .sx-switch{margin-left:0}
+/* 开关行的控件列纵向居中(2026-12-02 用户实测「看一下设置页的开关按钮」):行是 align-items:flex-start,
+   18px 开关钉在行顶=比两行文案的首行中心高 ~8px,观感上浮贴卡头;含开关的行改为整行居中,开关落在
+   标题/描述之间的视觉中线(输入/下拉等 32px 控件不受影响) */
+.sx-setting-row:has(.sx-switch) { align-items: center; }
 .sx-setting-ctl:has(.sx-switch) { display: flex; justify-content: flex-end; align-items: center; }
 .sx-mcp-tools{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
 .sx-mcp-tool{display:flex;align-items:center;gap:8px;padding:1px 4px;border-radius:var(--radius-sm)}
@@ -5318,13 +5322,16 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    铁律 3:展开/收合平滑过渡——恒挂载 grid 0fr→1fr 高度过渡(.sx-collapse 同族),
    padding 落内衬层 sx-adv-body-inner(折叠态行高归零、零残高不跳变) */
 .sx-adv { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-elevated); }
-.sx-adv-head { display: flex; align-items: center; justify-content: space-between; width: 100%; border: none; background: transparent; color: var(--fg-secondary); font: inherit; font-size: calc(13px * var(--fz)); padding: 8px 12px; cursor: pointer; border-radius: var(--radius-md); }
+.sx-adv-head { display: flex; align-items: center; justify-content: space-between; width: 100%; border: none; background: transparent; color: var(--fg-secondary); font: inherit; font-size: calc(14px * var(--fz)); padding: 6px 12px; cursor: pointer; border-radius: var(--radius-md); }
 .sx-adv-head:hover { color: var(--fg); }
 .sx-adv-chev { transition: transform var(--dur-basic) var(--ease-enter); }
 .sx-adv.open .sx-adv-chev { transform: rotate(180deg); }
 .sx-adv-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-relaxed) var(--ease-enter); }
 .sx-adv.open .sx-adv-body { grid-template-rows: 1fr; }
-.sx-adv-body-inner { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 12px; }
+/* 2026-12-02 用户实测「高级设置行高太高、露出了字体」:折叠残高根因=内衬层纵向 padding 恒占位
+   (14px 内溢出的首行字顶透过 padding 区露出)。纵向 padding 只在展开态给,折叠态 0 残高、零露字 */
+.sx-adv-body-inner { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 0 12px; transition: padding var(--dur-relaxed) var(--ease-enter); }
+.sx-adv.open .sx-adv-body-inner { padding: 2px 12px 12px; }
 
 /* 新增通道弹窗固定高（2026-11-29 用户裁定「弹窗高度要固定,不要上下抖动」）:双创建方式/
    二维码状态/高级折叠开合都零位移——恒 500px,超高内容字段区内部滚,取消/保存恒钉底 */
