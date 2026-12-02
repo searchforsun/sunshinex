@@ -38,23 +38,25 @@
 4. 「Install and run a connector」页选 **Windows** → **复制页面给的整条安装命令**
    （含 `eyJ…` 长串的那行），先放到记事本备用——这就是 Token，下一步直接整条粘贴。
 
-## 第三步：把你的域名路由到本机（Public Hostname）
+## 第三步：把你的域名路由到本机（Add route → Published application）
 
-同一页继续「Route tunnel / Public Hostname」：
+建好隧道后进入隧道详情页，点右上角 **+ Add route**，路由类型选
+**Published application**（把本机应用通过公网域名发布出去），在「Add published application」表单里填：
 
 | 字段 | 填写 |
 | --- | --- |
-| Subdomain | 自己起（如 `phone`） |
-| Domain | 下拉选你的域名 → 合起来即 `phone.你的域名` |
-| Type | `HTTP` |
-| URL | `localhost:57677`（端口按本机实际值，见下方「查端口」） |
+| Subdomain | 自己起（如 `agent`） |
+| Domain | 下拉选你的域名 → 下方 Full hostname 显示完整域名 `agent.你的域名` |
+| Path | 留空 |
+| Service URL | `http://localhost:57677`（**带 `http://` 前缀**，端口按本机实际值，见下方「查端口」） |
 
-填完 **Save hostname**。
+填完点 **Add route**。
 
 ### 查本机端口
 
 **最简单：弹窗里直接看。** Sunshinex「远程访问」弹窗 →「自定义域名隧道」高级配置面里有一行
-「**本机服务地址**：`localhost:57677`」——直接照抄进上面 URL 栏即可。
+「**本机服务地址**：`localhost:57677`」——第三步的 Service URL 就填 `http://` + 这串（如
+`http://localhost:57677`）。
 
 兜底方式（弹窗不可用时）：打开文件（记事本即可）：
 
@@ -102,4 +104,4 @@ C:\Users\<你的用户名>\AppData\Roaming\sunshinex-shell\daemon-port.json
 | 保存提示 `invalid hostname` | 主机名格式不对（检查是否混入了 `https://`、路径或多余字符——有 scheme 也能识别，但形状非法会被拒） |
 | 开启后一直「正在建立链接…」 | 检查第三步的 URL 端口是否与本机 `daemon-port.json` 一致；Cloudflare 后台该隧道连接器状态是否「HEALTHY」 |
 | 手机打开提示「链接已失效」 | 票据被「刷新链接」轮换过——重新扫码/取新链接 |
-| 想换域名 | Cloudflare 后台加新 Public Hostname + 弹窗里改主机名保存 → 刷新链接 |
+| 想换域名 | Cloudflare 后台隧道详情页 + Add route 加新 Published application + 弹窗里改主机名保存 → 刷新链接 |
