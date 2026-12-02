@@ -80,8 +80,9 @@ import {
   LOOPBACK_HOST,
   type DaemonFrame,
 } from './daemon-wire';
-import { consumerCookieOf, cookieTokenOf, EXPOSE_CONSUMER_COOKIE, EXPOSE_COOKIE, ExposeManager, isTunnelRequest, loadExposeState, mintConsumerId, verifyExposeToken } from './expose';
-import type { ExposeSnapshot, SpawnFn } from './expose';
+import { ExposeManager, isTunnelRequest, loadExposeState, verifyExposeToken } from './expose';
+import type { SpawnFn } from './expose';
+import { authorizeTunnelRequest, exposeRoutes, phoneConnected, type ExposeHandlerIo } from './expose-handlers';
 
 export { LOOPBACK_HOST } from './daemon-wire';
 // 壳装配序依赖(2026-10-23):桌面壳在 buildModel 前须跑 settings 链(全局 env 块=API key、
@@ -142,10 +143,6 @@ export interface WorkspaceRow {
 
 /** JSON body 上限（1MB）：防无界 body 撑爆 daemon 内存；超限即断连收口 */
 const MAX_BODY_BYTES = 1024 * 1024;
-
-/** expose 双 cookie（token+消费端身份）长效期（30 天，秒）：/auth/exchange 下发面单点——
- *  链接面月级有效，过期后重新扫码取新 token */
-const EXPOSE_COOKIE_MAX_AGE_S = 2_592_000;
 
 /** expose 档目录（Task 3 隧道强制鉴权）：daemon 级数据目录单点——与 schedulesFile()/channelsBindingsFile()
  *  同源（SUNSHINEX_DATA_DIR 直指 / ~/.sunshinex），expose-state.json 落位处（loadExposeState/saveExposeState
@@ -245,6 +242,11 @@ export class GuiDaemon {
     // 单消费槽校验（反馈轮 2026-11-29）：闭包读内存槽位——consumer 在场且与槽位相等；槽位 undefined
     // （尚无 exchange/已被 expire 清）= 一切隧道升级拒（与 authorizeHttp 隧道分支同源）
     exposeConsumerOk: (consumer) => consumer !== undefined && this.exposeConsumer !== undefined && consumer === this.exposeConsumer,
+    // 消费端 WS 接入/退场真值广播（D119 批3）：phoneConnected 字段语义=「有消费端身份且 WS 存活」
+    // ——连接两态迁移时点各出一帧照实广播（此前 exchange 时点写死 true 与语义不符；桌面/手机弹窗
+    // 由此在握手窗口内回绿/翻灰，不再靠字面值占位）
+    onConsumerConnected: () => this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: phoneConnected(this.exposeHandlerIo) }),
+    onConsumerDisconnected: () => this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: phoneConnected(this.exposeHandlerIo) }),
   });
   /** 配置变更监听（任务14：双向实时同步的「外部编辑感知」半边）——daemon 持单例；start 时挂全局
    *  目录 + onChange→config-changed 帧广播，会话打开/关闭随 lifecycleIo 挂/拆项目监听；写回环抑制
@@ -298,7 +300,7 @@ export class GuiDaemon {
     // 由重连后 GET /expose/status 即读自愈，同 config-changed 帧语义）；不经 frameSubscribers
     // （进程内订阅 seam 面向会话/通道帧，隧道状态通知无进程内消费面）
     this.expose.onChange((snapshot) =>
-      this.wsHub.broadcastFrame({ kind: 'expose', snapshot, phoneConnected: this.phoneConnected() }));
+      this.wsHub.broadcastFrame({ kind: 'expose', snapshot, phoneConnected: phoneConnected(this.exposeHandlerIo) }));
     this.staticRoot = opts.staticRoot ?? path.resolve('dist-gui');
     this.model = opts.model;
     this.providerRoot = opts.providerRoot ?? process.cwd();
@@ -1408,61 +1410,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/steer', auth: true, run: (req, res) => this.handleSteer(req, res, undefined) },
     { method: 'POST', path: '/interrupt', auth: true, run: async (_req, res) => this.handleInterrupt(res, undefined) },
     { method: 'GET', path: '/snapshot', auth: true, run: async (req, res) => this.handleSnapshot(req, res, undefined) },
-    // 远程暴露鉴权面（Task 3）：/auth/exchange 免鉴权换 cookie——body {tk} 经 timing-safe 验证后下发
-    // HttpOnly+Secure+SameSite=None host-only 长效 cookie（跨站上下文 cookie 必须 None+Secure 组合；
-    // host-only 不带 Domain=）。隧道面浏览器无 Bearer 头载体，cookie 是唯一访问凭证
-    { method: 'POST', path: '/auth/exchange', auth: false, run: async (req, res) => {
-        const parsed = await this.readJson(req);
-        if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
-        const tk = (parsed.body as { tk?: unknown }).tk;
-        if (this.exposeToken === undefined || typeof tk !== 'string' || !verifyExposeToken(tk, this.exposeToken)) {
-          this.send(res, 401, { error: 'unauthorized' });
-          return;
-        }
-        // 单消费槽接管（反馈轮 2026-11-29）：铸造消费端 id 双 cookie 下发（con 同属性面），槽位
-        // 换新 → 旧消费端 REST 立即 401（authorizeHttp 槽位比对）+ 既有隧道 WS 踢下线（4001，
-        // 客户端显示「链接已在其他设备打开」）——「新的上线，旧的下线」在消费端维度对应面
-        const consumer = mintConsumerId();
-        this.exposeConsumer = consumer;
-        this.wsHub.closeTunnelClients();
-        this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: true });
-        res.setHeader('Set-Cookie', [
-          `${EXPOSE_COOKIE}=${encodeURIComponent(this.exposeToken)}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${EXPOSE_COOKIE_MAX_AGE_S}`,
-          `${EXPOSE_CONSUMER_COOKIE}=${consumer}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${EXPOSE_COOKIE_MAX_AGE_S}`,
-        ]);
-        this.send(res, 200, { ok: true });
-      } },
-    // 远程暴露 REST 面（Task 4，批 A 收官）：四端点薄委托 ExposeManager，统一 {snapshot} 包络
-    // （下游 gui 按此对齐；status 在 running 且 token 在场时附 token 字段供 gui 拼 /auth/exchange
-    // 链接——预检裁定）。鉴权面 token 同步单点=变更型路由 handler：enable/refresh 各在变更后
-    // reloadExposeState 热载内存 token（refreshToken 换 token 不经状态迁移、onChange 不触发，故
-    // 不选 onChange 作同步单点——ctor expose 字段注释同此裁定）
-    { method: 'GET', path: '/expose/status', auth: true, run: async (_req, res) => {
-        const snapshot = this.expose.snapshot();
-        const body: { snapshot: ExposeSnapshot; token?: string; phoneConnected?: boolean } = {
-          snapshot,
-          phoneConnected: this.phoneConnected(),
-        };
-        if (snapshot.status === 'running' && this.exposeToken !== undefined) body.token = this.exposeToken;
-        this.send(res, 200, body);
-      } },
-    { method: 'POST', path: '/expose/enable', auth: true, run: async (_req, res) => {
-        const snapshot = await this.expose.enable(); // 异步：running/failed 才 settle（下载/spawn 全程在内）
-        this.reloadExposeState(); // token 同步单点（变更型路由 handler，见上注）
-        this.expireExposeConsumers(); // 链接面变更（重生=URL+token 双换）→ 消费端全量失效重换
-        this.send(res, 200, { snapshot });
-      } },
-    { method: 'POST', path: '/expose/disable', auth: true, run: async (_req, res) => {
-        this.expose.disable();
-        this.expireExposeConsumers(); // 隧道已关：消费端无消费对象，全量失效
-        this.send(res, 200, { snapshot: this.expose.snapshot() });
-      } },
-    { method: 'POST', path: '/expose/token/refresh', auth: true, run: async (_req, res) => {
-        this.expose.refreshToken();
-        this.reloadExposeState(); // token 同步单点（refresh 不触发 onChange——见上注，旧 cookie 即失效）
-        this.expireExposeConsumers(); // token 轮换 → 旧消费端（旧 cookie）一并失效
-        this.send(res, 200, { snapshot: this.expose.snapshot() });
-      } },
+    // 远程暴露五端点（D119 批3 外提 serve/expose-handlers 单点）：exchange 单消费槽接管+status/enable/
+    // disable/token-refresh 四薄委托——io getter 每请求取当帧触点面（槽位/token 随路由变更即时生效）
+    ...exposeRoutes(() => this.exposeHandlerIo),
   ];
 
   /** 路由匹配（段参数 :name）：段数与字面段全等才命中；参数段解码（失败按字面处理，不命中） */
@@ -1536,36 +1486,32 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
   /** HTTP 鉴权单点（Task 3 隧道强制鉴权）：隧道流量（cf-ray 在场——cloudflared 转发恒带）对 auth:true
-   *  端点强制 sx_expose cookie（sha256+timingSafeEqual 恒时验证；Bearer 头对隧道不生效，daemon 无
-   *  expose token 亦不放行——「免鉴权缺省档对隧道不生效」判别钉；cookie 解析走 cookieTokenOf 单点，
-   *  Task 4 起与 WS upgrade 鉴权共用，两处手写正则收敛）；本机直连维持既有语义一字不改
-   *  （token undefined=免鉴权档放行 / 显式 token 验 Bearer——恒时比较不做：token 非密钥材料，回环面
-   *  时序侧信道无实义，原 dispatch 注释语义原样收编） */
+   *  端点强制 sx_expose cookie+单消费槽位双判（token cookie 恒时验证/槽位比对细节在
+   *  expose-handlers.authorizeTunnelRequest 域件——D119 批3 外提,判别钉语义原样）；本机直连维持
+   *  既有语义一字不改（token undefined=免鉴权档放行 / 显式 token 验 Bearer——恒时比较不做：
+   *  token 非密钥材料，回环面时序侧信道无实义，原 dispatch 注释语义原样收编） */
   private authorizeHttp(req: http.IncomingMessage, token: string | undefined): boolean {
     if (isTunnelRequest(req.headers)) {
-      const ck = cookieTokenOf(req.headers);
-      if (ck === undefined || this.exposeToken === undefined) return false;
-      // 单消费槽（反馈轮 2026-11-29）：token 有效之外还须是当前消费端——旧消费端在新消费端
-      // exchange 接管槽位后 REST 全面 401（WS 由踢线臂 4001 关闭）
-      const consumer = consumerCookieOf(req.headers);
-      if (consumer === undefined || this.exposeConsumer === undefined || consumer !== this.exposeConsumer) return false;
-      return verifyExposeToken(ck, this.exposeToken);
+      return authorizeTunnelRequest(this.exposeHandlerIo, req.headers);
     }
     return token === undefined || req.headers.authorization === `Bearer ${token}`;
   }
 
-  /** 手机端连接态（反馈轮 2026-11-30）：消费端槽位在座且有存活隧道 WS——GUI 状态卡据此显示
-   *  「手机已连接/未连接」 */
-  private phoneConnected(): boolean {
-    return this.exposeConsumer !== undefined && this.wsHub.hasLiveConsumer();
-  }
-
-  /** 隧道消费端全量失效（反馈轮 2026-11-29 单消费槽执行臂）：清内存槽 + 踢全部隧道 WS（4001）。
-   *  触发点=enable（重生/冷启一律——旧消费端不再被认）/disable/token 轮换；daemon 重启经内存
-   *  清零自然失效。本机连接（consumer=undefined）不在踢线面 */
-  private expireExposeConsumers(): void {
-    this.exposeConsumer = undefined;
-    this.wsHub.closeTunnelClients();
+  /** expose 触点面（D119 批3 域件 io,scheduleHandlerIo/channelsHandlerIo 同模式 getter——每请求
+   *  取当帧:槽位/token 内存权威留本类,路由域经注入读写零旁路） */
+  private get exposeHandlerIo(): ExposeHandlerIo {
+    return {
+      send: (res, status, body) => this.send(res, status, body),
+      readJson: (req) => this.readJson(req),
+      expose: this.expose,
+      wsHub: this.wsHub,
+      exposeToken: () => this.exposeToken,
+      reloadExposeState: () => this.reloadExposeState(),
+      consumer: () => this.exposeConsumer,
+      setConsumer: (consumer) => {
+        this.exposeConsumer = consumer;
+      },
+    };
   }
 
   /** 静态文件面（G3）：pathname → 解码（%2E%2E 类编码穿越在 URL 解析后才现形）→ join+normalize →

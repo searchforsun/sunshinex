@@ -37,6 +37,12 @@ interface WsHubDeps {
    *  bool（id 在场且与服务端槽位相等；槽位 undefined=尚无消费端接管，一切隧道升级拒）。与
    *  exposeVerify 同为隧道升级硬闸：token 证明「持有效链接」，consumer 证明「是当前消费端」 */
   readonly exposeConsumerOk: (consumer: string | undefined) => boolean;
+  /** 消费端 WS 接入回调（D119 批3）：带 consumer 身份的连接建立即触发——daemon 出 phoneConnected
+   *  真值帧（槽位+存活 WS 双条件此刻已成立），桌面/手机弹窗「手机已连接」随之回绿 */
+  readonly onConsumerConnected?: () => void;
+  /** 消费端 WS 退场回调（D119 批3）：带 consumer 身份的连接关闭即触发——daemon 出真值帧
+   *  （存活 WS 归零→false），「手机未连接」不再滞留旧值 */
+  readonly onConsumerDisconnected?: () => void;
 }
 
 export class WsHub {
@@ -172,6 +178,7 @@ export class WsHub {
     // error 必须挂 listener（EventEmitter 契约）：socket 错误细节不倒面，close 统一走清理
     ws.on('error', () => {});
     ws.on('close', () => this.detach(ws));
+    if (consumer !== undefined) this.deps.onConsumerConnected?.();
     for (const session of this.deps.sessions.values()) {
       // G14.2xx b shadow 帧不走红窗补发(512 环窗对长会话子智能体流必溢出,且 GUI 刷新时本连接
       // 建立常先于会话 attach——回放面够不着):恢复唯一入口=HTTP /session/:id/shadow-events
@@ -188,11 +195,13 @@ export class WsHub {
     this.flushBatch(ws);
   }
 
-  /** 连接退场清理：合帧窗在途定时器先收（防 flush 触已死连接），再摘 Map 项（close 面单点） */
+  /** 连接退场清理：合帧窗在途定时器先收（防 flush 触已死连接），再摘 Map 项（close 面单点）；
+   *  消费端连接退场先出回调（D119 批3：摘表前出,daemon 真值帧据此照实翻灰） */
   private detach(ws: WebSocket): void {
     const st = this.wsClients.get(ws);
     if (st !== undefined && st.timer !== null) clearTimeout(st.timer);
     this.wsClients.delete(ws);
+    if (st !== undefined && st.consumer !== undefined) this.deps.onConsumerDisconnected?.();
   }
 
   /** pty 专用 WS 连接生命周期（G8b T3，帧协议逐字 spec §终端目录）：
