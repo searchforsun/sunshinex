@@ -188,48 +188,54 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     expect(await screen.findByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeDefined(); // 快建=扫码件
   });
 
-  /** ⑨ 自定义域名隧道配置面（2026-12-02）：onSaveCustomHost 缺席不渲染（旧装配零感知）；在场=
-   *  面板+模式徽标+回显主机名；保存上抛裁剪值、成功/失败行内展示；两栏全空保存=清除语义上抛 */
-  it('custom-domain config panel: hidden without callback; echoes host; saves trimmed values and shows result inline', async () => {
+  /** ⑨ 自定义域名配置弹窗（2026-12-02 重做）：主面板仅一行「配置自定义域名」钮+已配置主机名徽标；
+   *  点击开弹窗（三行：本机服务地址/自定义域名/Cloudflare 安装 token，顶部 ? 直达指南）；
+   *  保存上抛裁剪值、成功关弹窗、失败行内 alert；两栏全空保存=清除语义上抛 */
+  it('custom-domain config popup: entry button opens modal; echoes host; saves trimmed values; closes on success', async () => {
     const onSaveCustomHost = vi.fn(async (_host: string, _token: string): Promise<string | null> => null);
     const first = render(<MobileExposeDialog {...makeProps({ status: 'off' })} customHost="agent.sunshinex.top" onSaveCustomHost={onSaveCustomHost} />);
+    // 主面板：仅入口钮+主机名徽标，无内联输入框
+    fireEvent.click(screen.getByRole('button', { name: bi('Configure custom domain', '配置自定义域名') }));
+    expect(screen.getByText('agent.sunshinex.top')).toBeDefined(); // 入口行徽标
+    // 弹窗在座：三行 + 本机服务地址（jsdom 缺省 localhost:3000）+「?」帮助钮直达指南
     expect(screen.getByText(bi('Custom domain tunnel', '自定义域名隧道'))).toBeDefined();
-    expect(screen.getByText(bi('Named tunnel', '命名隧道'))).toBeDefined(); // 模式徽标：已配置
-    // 本机服务地址行（2026-12-02）：Cloudflare 后台 Service URL 要填 localhost:<daemon 端口>——
-    // 桌面端 location.port 即现成值（jsdom 缺省 localhost:3000）
     expect(screen.getByText(/localhost:\d+/)).toBeDefined();
-    // 「?」帮助钮（2026-12-02）：点击直达 GitHub 配置指南页
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
     fireEvent.click(screen.getByRole('button', { name: bi('Setup guide', '配置指南') }));
     expect(openSpy).toHaveBeenCalledWith('https://github.com/searchforsun/sunshinex/blob/main/docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md', '_blank', 'noopener,noreferrer');
     openSpy.mockRestore();
-    const host = screen.getByLabelText(bi('Tunnel hostname', '隧道主机名')) as HTMLInputElement;
+    // 回显+裁剪上抛
+    const host = screen.getByLabelText(bi('Custom domain', '自定义域名')) as HTMLInputElement;
     expect(host.value).toBe('agent.sunshinex.top'); // 已存主机名回显
     fireEvent.change(host, { target: { value: '  agent2.sunshinex.top  ' } });
-    fireEvent.change(screen.getByLabelText(bi('Tunnel token', '隧道 Token')), { target: { value: ' tk-eyj ' } });
+    fireEvent.change(screen.getByLabelText(bi('Cloudflare tunnel token', 'Cloudflare 安装 token')), { target: { value: ' tk-eyj ' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(onSaveCustomHost).toHaveBeenCalledWith('agent2.sunshinex.top', 'tk-eyj'));
-    expect(await screen.findByText(bi('Saved. Applies when you enable or refresh the link.', '已保存，开启或刷新链接时生效。'))).toBeDefined();
+    await waitFor(() => expect(screen.queryByRole('button', { name: bi('Save', '保存') })).toBeNull()); // 成功即关弹窗
     first.unmount();
     // 整条安装命令粘贴（2026-12-02「只给参数」）：自动抠出 eyJ token 段上抛
     const cmd = vi.fn(async (): Promise<string | null> => null);
     const cmdView = render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={cmd} />);
-    fireEvent.change(screen.getByLabelText(bi('Tunnel hostname', '隧道主机名')), { target: { value: 'agent.example.com' } });
-    fireEvent.change(screen.getByLabelText(bi('Tunnel token', '隧道 Token')), { target: { value: 'C:\\cloudflared.exe service install eyJhbGciOiJIUzI1NiIsImEiOiJhYyJ9.extra-suffix' } });
+    fireEvent.click(screen.getByRole('button', { name: bi('Configure custom domain', '配置自定义域名') }));
+    fireEvent.change(screen.getByLabelText(bi('Custom domain', '自定义域名')), { target: { value: 'agent.example.com' } });
+    fireEvent.change(screen.getByLabelText(bi('Cloudflare tunnel token', 'Cloudflare 安装 token')), { target: { value: 'C:\\cloudflared.exe service install eyJhbGciOiJIUzI1NiIsImEiOiJhYyJ9.extra-suffix' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(cmd).toHaveBeenCalledWith('agent.example.com', 'eyJhbGciOiJIUzI1NiIsImEiOiJhYyJ9'));
     cmdView.unmount();
-    // 失败：服务端错误文案行内展示（role=alert）
+    // 失败：服务端错误文案行内展示（role=alert），弹窗留在座可改
     const fail = vi.fn(async (): Promise<string | null> => 'invalid hostname');
     const second = render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={fail} />);
+    fireEvent.click(screen.getByRole('button', { name: bi('Configure custom domain', '配置自定义域名') }));
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     expect(await screen.findByRole('alert')).toBeDefined();
     second.unmount();
-    // 清除：两栏全空保存 → 上抛空串（宿主/serve 端 host ''=清除回快速隧道）；未配置=临时链接徽标
+    // 清除：两栏全空保存 → 上抛空串（宿主/serve 端 host ''=清除回临时链接）
     const clear = vi.fn(async (): Promise<string | null> => null);
-    render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={clear} />);
-    expect(screen.queryByText(bi('Named tunnel', '命名隧道'))).toBeNull();
+    const clearView = render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={clear} />);
+    expect(screen.queryByText('agent.sunshinex.top')).toBeNull(); // 未配置=无徽标
+    fireEvent.click(screen.getByRole('button', { name: bi('Configure custom domain', '配置自定义域名') }));
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(clear).toHaveBeenCalledWith('', ''));
+    clearView.unmount();
   });
 });

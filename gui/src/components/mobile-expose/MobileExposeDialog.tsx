@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, CircleAlert, Copy, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
 import { qrSvgDataUrl } from '../../qr';
 import { t } from '../../i18n';
@@ -73,12 +73,8 @@ export function MobileExposeDialog(props: {
   const [hostDraft, setHostDraft] = useState('');
   const [tokenDraft, setTokenDraft] = useState('');
   const [configNote, setConfigNote] = useState<null | { kind: 'ok' | 'err'; text: string }>(null);
-  useEffect(() => {
-    if (!open) return;
-    setHostDraft(customHost ?? '');
-    setTokenDraft('');
-    setConfigNote(null);
-  }, [open, customHost]);
+  /** 配置弹窗开合（2026-12-02 重做）：主面板入口钮打开，保存成功即关（主机名徽标回显在入口行） */
+  const [customOpen, setCustomOpen] = useState(false);
   const saveCustom = (): void => {
     if (onSaveCustomHost === undefined) return;
     // token 兼容整条安装命令（2026-12-02 用户裁定「只给参数」形态：CF 后台给的是
@@ -87,9 +83,12 @@ export function MobileExposeDialog(props: {
     const extracted = /eyJ[A-Za-z0-9_-]{20,}/.exec(rawToken);
     const token = extracted !== null ? extracted[0] : rawToken;
     void onSaveCustomHost(hostDraft.trim(), token).then((err) => {
-      setConfigNote(err === null
-        ? { kind: 'ok', text: t('Saved. Applies when you enable or refresh the link.', '已保存，开启或刷新链接时生效。') }
-        : { kind: 'err', text: err });
+      if (err === null) {
+        setConfigNote(null);
+        setCustomOpen(false); // 成功即关：入口行主机名徽标回显结果
+        return;
+      }
+      setConfigNote({ kind: 'err', text: err });
     });
   };
   /** 快建指令序号（反馈轮 2026-11-30 关不掉根修）：ref 单调递增永不归零——消费清 null 后重击，
@@ -215,64 +214,25 @@ export function MobileExposeDialog(props: {
                 </button>
               </div>
             )}
-            {/* 自定义域名隧道配置面（2026-12-02）：可选——填 Cloudflare 后台 remotely-managed 隧道的
-                公网主机名 + connector token 即切命名隧道（URL 恒定不随机）；两栏全空+保存=清除回
-                快速隧道。保存不中断在跑隧道，下一次开启/刷新链接生效 */}
+            {/* 自定义域名入口（2026-12-02 用户裁定重做）：主面板只留一行按钮+已配置主机名，
+                配置动作进独立小弹窗（三行：本机服务地址/自定义域名/Cloudflare 安装 token） */}
             {onSaveCustomHost !== undefined && (
-              <div className="sx-expose-custom">
-                <div className="sx-expose-custom-head">
-                  <Globe size={14} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{t('Custom domain tunnel', '自定义域名隧道')}</span>
-                  <span className={`sx-expose-custom-mode${customHost !== undefined && customHost !== '' ? ' on' : ''}`}>
-                    {customHost !== undefined && customHost !== '' ? t('Named tunnel', '命名隧道') : t('Quick tunnel', '临时链接')}
-                  </span>
-                  <button
-                    type="button"
-                    className="sx-expose-custom-help"
-                    aria-label={t('Setup guide', '配置指南')}
-                    data-tip={t('Setup guide', '配置指南')}
-                    onClick={() => openExternalUrl(CUSTOM_DOMAIN_GUIDE_URL)}
-                  >
-                    <HelpCircle size={14} strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                </div>
-                <div className="sx-expose-custom-row">
-                  <input
-                    value={hostDraft}
-                    placeholder={t('phone.your.domain', 'phone.你的域名')}
-                    aria-label={t('Tunnel hostname', '隧道主机名')}
-                    spellCheck={false}
-                    onChange={(e) => setHostDraft(e.target.value)}
-                  />
-                  <input
-                    value={tokenDraft}
-                    placeholder={customHost !== undefined && customHost !== '' ? t('Token saved — paste to replace', '已保存 Token，粘贴可替换') : t('Token or the install command (eyJ…)', 'Token 或整条安装命令（eyJ…）')}
-                    aria-label={t('Tunnel token', '隧道 Token')}
-                    spellCheck={false}
-                    onChange={(e) => setTokenDraft(e.target.value)}
-                  />
-                  <button type="button" onClick={saveCustom}>{t('Save', '保存')}</button>
-                </div>
-                {/* 本机服务地址（2026-12-02）：Cloudflare 后台 Public Hostname 的 URL 栏要填
-                    localhost:<daemon 端口>——桌面端页面本由该端口伺服，location.port 即现成值；
-                    手机档/标准 https 档端口为空自然隐藏（配置面只在桌面档可达） */}
-                {window.location.port !== '' && (
-                  <div className="sx-expose-custom-local">
-                    <span>{t('Local service URL', '本机服务地址')}</span>
-                    <code>{`localhost:${window.location.port}`}</code>
-                    <span className="sx-expose-custom-local-hint">
-                      {t('Fill this into the Cloudflare "Service URL" field.', '填到 Cloudflare 后台 Service URL 栏。')}
-                    </span>
-                  </div>
+              <div className="sx-expose-custom-entry">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHostDraft(customHost ?? '');
+                    setTokenDraft('');
+                    setConfigNote(null);
+                    setCustomOpen(true);
+                  }}
+                >
+                  <Globe size={13} strokeWidth={1.75} aria-hidden="true" />
+                  {t('Configure custom domain', '配置自定义域名')}
+                </button>
+                {customHost !== undefined && customHost !== '' && (
+                  <span className="sx-expose-custom-current">{customHost}</span>
                 )}
-                {configNote !== null && (
-                  <p className={`sx-expose-custom-note ${configNote.kind}`} role={configNote.kind === 'err' ? 'alert' : 'status'}>
-                    {configNote.text}
-                  </p>
-                )}
-                <p className="sx-provider-hint">
-                  {t('Bring your own domain: in your Cloudflare dashboard create a Tunnel, route your hostname to this desktop, then paste the hostname and the token (the whole install command works). Leave empty for a temporary link.', '用你自己的域名：在你的 Cloudflare 后台建一条 Tunnel，把域名路由到本机，然后把主机名和 Token（整条安装命令也行）粘贴到这里。留空则使用临时链接。')}
-                </p>
               </div>
             )}
           </div>
@@ -309,6 +269,66 @@ export function MobileExposeDialog(props: {
                 />
               </div>
             </div>
+          )}
+          {/* 自定义域名配置弹窗（2026-12-02 重做）：三行（本机服务地址=只读展示 http://localhost:端口 /
+              自定义域名 / Cloudflare 安装 token）+顶部 ? 直达指南；两栏全空+保存=清除回临时链接；
+              保存成功即关弹窗，失败行内 alert 留在弹窗内改 */}
+          {customOpen && onSaveCustomHost !== undefined && (
+            <ModalShell
+              title={t('Custom domain tunnel', '自定义域名隧道')}
+              onClose={() => setCustomOpen(false)}
+              modifier="sx-expose-custom-pop"
+              backdropClose={false}
+              headerActions={
+                <button
+                  type="button"
+                  className="sx-expose-custom-help"
+                  aria-label={t('Setup guide', '配置指南')}
+                  data-tip={t('Setup guide', '配置指南')}
+                  onClick={() => openExternalUrl(CUSTOM_DOMAIN_GUIDE_URL)}
+                >
+                  <HelpCircle size={15} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              }
+            >
+              <div className="sx-expose-custom-body">
+                {window.location.port !== '' && (
+                  <div className="sx-expose-custom-row">
+                    <label>{t('Local service URL', '本机服务地址')}</label>
+                    <code>{`http://localhost:${window.location.port}`}</code>
+                  </div>
+                )}
+                <div className="sx-expose-custom-row">
+                  <label htmlFor="sx-expose-custom-host">{t('Custom domain', '自定义域名')}</label>
+                  <input
+                    id="sx-expose-custom-host"
+                    value={hostDraft}
+                    placeholder="agent.sunshinex.cn"
+                    spellCheck={false}
+                    onChange={(e) => setHostDraft(e.target.value)}
+                  />
+                </div>
+                <div className="sx-expose-custom-row">
+                  <label htmlFor="sx-expose-custom-token">{t('Cloudflare tunnel token', 'Cloudflare 安装 token')}</label>
+                  <input
+                    id="sx-expose-custom-token"
+                    value={tokenDraft}
+                    placeholder="eyJ…（整条安装命令也行）"
+                    spellCheck={false}
+                    onChange={(e) => setTokenDraft(e.target.value)}
+                  />
+                </div>
+                {configNote !== null && (
+                  <p className={`sx-expose-custom-note ${configNote.kind}`} role={configNote.kind === 'err' ? 'alert' : 'status'}>
+                    {configNote.text}
+                  </p>
+                )}
+              </div>
+              <div className="sx-card-actions sx-editor-modal-actions">
+                <button type="button" onClick={() => setCustomOpen(false)}>{t('Cancel', '取消')}</button>
+                <button type="button" className="primary" onClick={saveCustom}>{t('Save', '保存')}</button>
+              </div>
+            </ModalShell>
           )}
           {/* 二次确认（反馈轮 2026-11-30）：刷新=链接/二维码立即失效需重扫；停止=手机端断开离线 */}
           {confirmAsk !== null && (
