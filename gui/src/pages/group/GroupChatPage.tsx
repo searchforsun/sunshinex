@@ -495,9 +495,14 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           {/* 刻度导航条（2026-11-28 六轮「对齐普通会话的样式和逻辑」）：主对话 ChatRail 同件——
               群主消息与成员回复各一枚刻度,hover 预览首行内容;跳转直落 DOM 锚不走 revealSeq=无高亮 */}
           <ChatRail entries={railEntries} chatScrollRef={scrollRef} activeKeyAt={railActiveKeyAt} onReveal={railReveal} />
-          {loading && (
+          {/* 初次装载（2026-12-02 用户裁定「进入群聊加载统一成会话冷开面」）：与普通会话冷开
+              同款 spinner+文案（调大号），仅首屏空消息时覆盖；翻页加载不占用此面 */}
+          {loading && messages.length === 0 && (
             <div className="chat-empty">
-              <div className="chat-empty-hint">{t('Loading…', '加载中…')}</div>
+              <div className="sx-chat-opening-inline" role="status" aria-live="polite">
+                <span className="run-spinner" aria-hidden="true" />
+                <span>{t('Loading session', '加载会话中')}</span>
+              </div>
             </div>
           )}
           {!loading && messages.length === 0 && <GroupMessagesEmpty groupName={groupName} />}

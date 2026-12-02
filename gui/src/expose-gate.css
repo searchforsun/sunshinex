@@ -117,3 +117,11 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
    轨道可见 ~14px（露「工作区」字样，头行观感虚高+文字被裁）。body 面加 overflow:hidden+
    min-height:0 收掉溢出；展开态 1fr 高度不受影响，过渡动画保持 */
 .sx-adv-body { min-height: 0; overflow: hidden; }
+
+/* ===== 会话冷开/群聊装载面调大（2026-12-02 用户裁定「图标和字体调大,改成加载会话中」）：
+   spinner 15→22、文案 13→14px；群聊面用 inline 变体（不绝对定位,嵌在消息空态区居中） */
+.sx-chat-opening { gap: 12px; font-size: calc(14px * var(--fz)); }
+.sx-chat-opening .run-spinner { width: 22px; height: 22px; }
+.sx-chat-opening-inline { display: flex; align-items: center; justify-content: center; gap: 12px;
+  padding: 64px 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+.sx-chat-opening-inline .run-spinner { width: 22px; height: 22px; flex: none; }

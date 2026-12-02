@@ -486,7 +486,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             {openingSession !== null && (
               <div className="sx-chat-opening" role="status" aria-live="polite">
                 <span className="run-spinner" aria-hidden="true" />
-                <span>{t('Opening session…', '正在打开会话…')}</span>
+                <span>{t('Loading session', '加载会话中')}</span>
               </div>
             )}
           </main>
