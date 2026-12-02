@@ -32,6 +32,10 @@ export function useChatSubmit(deps: {
   /** 命令回显对账(2026-11-24「发送命令看不到,切换后才看到」):命令派发成功后 ~900ms 轻量
    *  重播种核对——WS 帧偶发未达时命令行只落账不上屏,靠此自动补齐;帧已到则 seedSig 判同零成本 */
   readonly onCommandEcho?: () => void;
+  /** 命令乐观回显登记(2026-11-29 用户裁定「同步命令先显气泡再出结果,用户以为卡了」):命令
+   *  派发即本地回显气泡(idle),daemon 在命令完成后才产 journal user 行——期间 reseed 快照
+   *  可能尚无该行,登记面供重播种后补显(行已在则清登记),双气泡由快照整替天然收敛 */
+  readonly onCommandPendingEcho?: (text: string) => void;
   readonly setChat: Dispatch<SetStateAction<import('../../chat-reducer').ChatState>>;
   readonly onSideChat?: () => void;
   readonly refreshQueued: () => void;
@@ -55,7 +59,7 @@ export function useChatSubmit(deps: {
   send: () => void;
   interrupt: () => void;
 } {
-  const { conn, sessionId, running, sessMode, root, resolveFileRef, refContents, refEntries, cmdData, getCmdDataReady, onCommandEcho, setChat, onSideChat, refreshQueued, input, setInput, images, setImages, onAccepted, sendBlocked, onPlanModeChanged, onInterrupted } = deps;
+  const { conn, sessionId, running, sessMode, root, resolveFileRef, refContents, refEntries, cmdData, getCmdDataReady, onCommandEcho, onCommandPendingEcho, setChat, onSideChat, refreshQueued, input, setInput, images, setImages, onAccepted, sendBlocked, onPlanModeChanged, onInterrupted } = deps;
 /** §7 提交路径单点(idle→submit/running→steer):composer 与编辑卡共用。
  *  本地回显新条,失败倒 error 条(既有逻辑)再 rethrow——编辑卡借 Promise 结果保卡保草稿
  *  (spec §9:提交失败草稿不丢);成功 resolve;空文本且无图 resolve 忽略 */
@@ -109,6 +113,7 @@ const submitText = useCallback(
           // 未知名一律当普通文本提交(系统提示词 skills 清单含「/skill-id 引用优先加载」提示,
           // 模型自主判断)。此前一律先试命令通道、报文含 unsupported 才回落——daemon 现回 400
           // 报文不带该字样,回落失效直接倒错误条(「还是识别成命令了」)
+          onCommandPendingEcho?.(trimmed); // 乐观回显登记(重播种快照缺行时补显,行已在则清)
           return conn
             .runCommand(sessionId, trimmed)
             .catch(async (err: unknown) => {
@@ -130,8 +135,10 @@ const submitText = useCallback(
         ? conn.setSessionMode(sessionId, 'plan').catch(() => undefined)
         : Promise.resolve();
       // G14.89 运行中入队不本地回显:气泡等轮收束自动发送时由 submit 回显(队列语义=还没发生);
-      // idle 提交即发生,照旧回显;命令通道由 daemon 回显
-      if (!running && !isCommand) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
+      // idle 提交即发生,照旧回显。2026-11-29 用户裁定「同步命令先显气泡再出结果」:命令通道
+      // 并入 idle 本地回显(daemon 的 journal user 行要等命令完成才落,期间无帧无气泡=用户以为
+      // 卡了);快照缺行由 onCommandPendingEcho 登记面在重播种后补显,双气泡由快照整替收敛
+      if (!running) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
       let req: Promise<void>;
       if (sessMode === 'plan' && !isCommand) req = ensureArm.then(dispatch);
       else req = dispatch();
@@ -155,7 +162,7 @@ const submitText = useCallback(
     if (!needsGate) return runWith(cmdData);
     return (getCmdDataReady?.() ?? Promise.resolve(null)).then(runWith, () => runWith(null));
   },
-  [conn, sessionId, running, sessMode, root, resolveFileRef, cmdData, getCmdDataReady, onCommandEcho, onAccepted, onPlanModeChanged],
+  [conn, sessionId, running, sessMode, root, resolveFileRef, cmdData, getCmdDataReady, onCommandEcho, onCommandPendingEcho, onAccepted, onPlanModeChanged],
 );
 const send = (): void => {
     if (sendBlocked === true) return;

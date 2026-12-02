@@ -3,7 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import type { GuiApprovalReq, GuiAskAnswer, GuiAskReq, GuiPlanApprovalReq, GuiPlanDecision, SnapshotResponse } from '../../connection';
 import type { ChatState } from '../../chat-reducer';
-import { applyChatEvent, initialChatState, markDanglingRunsStopped, prependSeed, seedChatFromSnapshot } from '../../chat-reducer';
+import { applyChatEvent, appendUserMessage, initialChatState, markDanglingRunsStopped, prependSeed, seedChatFromSnapshot } from '../../chat-reducer';
 import type { SessionEvent, TodoItem } from '../../../../src/types';
 import type { ChatSink } from '../Chat';
 
@@ -63,6 +63,10 @@ export function useSessionEvents(deps: {
   setArchived: Dispatch<SetStateAction<boolean>>;
   /** G14.213 欢迎页接力取用(ref 跳板,声明在 Chat、赋值随 submitText 定义) */
   submitTextRef: MutableRefObject<(text: string, images?: string[]) => Promise<void>>;
+  /** 命令乐观回显登记面(2026-11-29「同步命令先显气泡再出结果」):提交侧派发即登记,
+   *  重播种快照缺该 user 行时补显本地回显条(行已在=journal 已落,清登记)——快照缺行时
+   *  不补则 900ms 对账 reseed 会把乐观气泡冲掉(命令在途窗) */
+  pendingCmdEchoRef?: MutableRefObject<{ sessionId: string; text: string; ts: number } | null>;
   /** G14.212 滚动位存档落盘(unmount 兜底;滚动子系统留 Chat,函数注入) */
   flushScrollMem: () => void;
 }): {
@@ -98,6 +102,7 @@ export function useSessionEvents(deps: {
     setSessEffort,
     setArchived,
     submitTextRef,
+    pendingCmdEchoRef,
     flushScrollMem,
   } = deps;
   /** 播种在途门:基线快照落定前输入禁用——本地 user 回显先于种子落定会被种子整替清掉
@@ -214,6 +219,18 @@ export function useSessionEvents(deps: {
         // 2026-11-18 中断轮显示修复:非运行态快照里无 endedTs 的 run=重启被杀的中断轮——标停止
         // (运行条显「已停止」、轮尾复制/分叉行按 stopped 退场);在途轮(status running)不标
         if (snap.status !== 'running') next = markDanglingRunsStopped(next);
+        // 命令乐观回显存续(2026-11-29 用户裁定「同步命令先显气泡再出结果」):快照含该行=
+        // journal 已落(user 行在命令起点即入档),清登记走快照真身;快照缺行=同步命令在途
+        // (journal user 行完成时才落)——补显本地回显条,否则 900ms 对账 reseed 会把乐观气泡
+        // 冲掉(在途窗内用户再以为卡了)。skip 判同分支(缓存保留)不动:缓存本就含乐观条
+        if (pendingCmdEchoRef !== undefined) {
+          const pe = pendingCmdEchoRef.current;
+          if (pe !== null && pe.sessionId === sessionId) {
+            const present = next.entries.some((e) => e.kind === 'user' && e.md.trim() === pe.text);
+            if (present) pendingCmdEchoRef.current = null;
+            else next = appendUserMessage(next, pe.text, pe.ts);
+          }
+        }
         // fork 分界横幅归 daemon attach 装载面合成(见 session-lifecycle:upToLine 边界 splice,内存态
         // 不落档)——快照 messages 已含横幅条目,GUI 零注入;此前 GUI 重播种追加=每次重进漂到转录底部
         let replayed = false;
