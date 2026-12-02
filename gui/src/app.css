@@ -3820,9 +3820,9 @@ input.sx-setting-input { width: 100%; }
 .sx-shortcut-resetall:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
 .sx-shortcut-edit { display: inline-flex; align-items: center; gap: 4px; flex: none; border: 1px dashed transparent; background: transparent; padding: 2px 4px; border-radius: var(--radius-sm); cursor: pointer; min-height: 24px; }
 .sx-shortcut-edit:hover { border-color: color-mix(in srgb, var(--fg) 20%, transparent); }
-.sx-shortcut-edit.recording { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); cursor: text; }
-.sx-shortcut-edit.recording.conflict { border-color: color-mix(in srgb, var(--err) 60%, transparent); background: color-mix(in srgb, var(--err) 8%, transparent); }
-.sx-shortcut-rec-hint { font-size: calc(12px * var(--fz)); color: var(--fg-tertiary); white-space: nowrap; }
+.sx-shortcut-edit.recording { border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); cursor: text; } /* 2026-11-29 用户裁定「不要灰色虚线」:虚线灰框退役,录制态=accent 实线描边+同族浅底 */
+.sx-shortcut-edit.recording.conflict { border-color: color-mix(in srgb, var(--err) 70%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); }
+.sx-shortcut-rec-hint { display: inline-flex; align-items: center; min-height: 24px; padding: 0 6px; font-size: calc(14px * var(--fz)); line-height: calc(20px * var(--fz)); color: var(--accent); white-space: nowrap; } /* 2026-11-29 用户裁定「高度要和键位一致」:24px 盒(kbd 同款线高 20+边 1×2),行高不再变窄上移;字色 accent 随录制态 */
 .sx-shortcut-rec-hint.conflict { color: var(--err); }
 .sx-kbd-none { color: var(--fg-tertiary); border-style: dashed; }
 .sx-shortcut-reset { flex: none; border: none; background: transparent; color: var(--fg-tertiary); cursor: pointer; padding: 2px 6px; border-radius: var(--radius-sm); font-size: calc(13px * var(--fz)); }
