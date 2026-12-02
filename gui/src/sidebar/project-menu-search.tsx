@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { ScheduleJobView, SessionRow, WorkspaceRow } from '../connection';
 import { relTime } from '../ui-util';
 import { t } from '../i18n';
-import { Clock, Folder, Keyboard, Settings, Zap } from 'lucide-react';
+import { Clock, Folder, Keyboard, Search, Settings, Zap } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { fuzzyHit, sessionMetaLine, wsName } from './project-menu-util';
 import { SearchCatBar, SearchSectionHead, useSearchListNav } from '../search-kit';
@@ -166,11 +166,13 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
         aria-label={t('Search everything', '搜索全部')}
         onClick={(e) => e.stopPropagation()}
       >
-        <input
-          ref={inputRef}
-          autoFocus
-          value={query}
-          placeholder={t('Search projects, sessions, settings, actions…', '搜索项目、会话、设置项、操作…')}
+        <div className="sx-search-input-wrap">
+          <Search size={14} strokeWidth={1.75} aria-hidden="true" className="sx-search-glyph" />
+          <input
+            ref={inputRef}
+            autoFocus
+            value={query}
+            placeholder={t('Search projects, sessions, settings, actions…', '搜索项目、会话、设置项、操作…')}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -179,7 +181,8 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
             }
             nav.onKeyDown(e);
           }}
-        />
+          />
+        </div>
         <SearchCatBar
           cats={[
             { id: 'all', en: 'All', zh: '全部' },
@@ -220,7 +223,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
               {sessions.map((r, i) => {
                 const index = sessionOffset + i;
                 // G14.2xx running 身份按会话记(runningIds 含本行映射会话);他会话看 daemon 标注
-                const { running, unseen } = sessionStatusOf(r);
+                const { running } = sessionStatusOf(r);
                 const label = r.title ?? r.firstUser ?? t('New session', '新会话');
                 const metaLine = sessionMetaLine(r);
                 return (
@@ -233,7 +236,8 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                     onMouseEnter={() => nav.setActive(index)}
                     onClick={() => pick(index)}
                   >
-                    {running ? <span className="sx-session-dot running" /> : unseen ? <span className="sx-session-dot unseen" /> : null}
+                    {/* 2026-11-28 十八轮:搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
+                    {running ? <span className="sx-session-dot running" /> : null}
                     <span className="sx-search-label">{label}</span>
                     <span className="sx-search-meta">{relTime(r.updatedAt)}</span>
                   </button>
@@ -248,7 +252,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
               {allSunx === null && <div className="sx-search-empty">{t('Loading SUNX sessions…', '正在加载 SUNX…')}</div>}
               {sunx.map((r, i) => {
                 const index = sunxOffset + i;
-                const { running, unseen } = sessionStatusOf(r);
+                const { running } = sessionStatusOf(r);
                 const label = r.title ?? r.firstUser ?? t('New Sunx', '新建 Sunx');
                 const metaLine = sessionMetaLine(r);
                 return (
@@ -262,7 +266,8 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                     onClick={() => pick(index)}
                   >
                     <SunxIcon size={14} strokeWidth={1.75} />
-                    {running ? <span className="sx-session-dot running" /> : unseen ? <span className="sx-session-dot unseen" /> : null}
+                    {/* 2026-11-28 十八轮:搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
+                    {running ? <span className="sx-session-dot running" /> : null}
                     <span className="sx-search-label">{label}</span>
                     <span className="sx-search-meta">{relTime(r.updatedAt)}</span>
                   </button>

@@ -204,7 +204,10 @@ describe('GroupChatPage', () => {
     expect(aside).not.toBeNull();
     expect((aside as HTMLElement).style.getPropertyValue('--sb-w')).toBe('420px');
     expect(aside!.querySelector('.sx-resizer')).not.toBeNull();
-    expect(aside!.querySelector('.sx-setting-input')).not.toBeNull();
+    const wrap = aside!.querySelector('.sx-group-search-bar > .sx-search-input-wrap');
+    expect(wrap).not.toBeNull();
+    expect(wrap!.firstElementChild?.classList.contains('sx-search-glyph')).toBe(true);
+    expect(wrap!.querySelector('input')).not.toBeNull();
   });
 
   it('Sunx 面板=群隔离：顶栏入口开右栏，只列本群未归档 Sunx；关闭钮收栏', async () => {

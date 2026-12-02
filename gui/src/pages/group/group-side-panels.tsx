@@ -156,18 +156,21 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
         <button type="button" className="sx-iconbtn" aria-label="close search" onClick={onClose}><X size={14} /></button>
       </div>
       {/* 关键词活滤（2026-11-28 三轮裁定「筛选框 输入关键词查询,去掉后面查询按钮」）：
-          输入即查（250ms 去抖,见上方 effect）,Enter 立即 */}
+          输入即查（250ms 去抖,见上方 effect）,Enter 立即。
+          2026-12-02 用户复核「查找图标应该在内部最左侧,和全局搜索一致」：改用全局搜索同款
+          输入行皮肤(.sx-search-input-wrap=放大镜在框内左缘+裸输入,旧 sx-setting-input 退役) */}
       <div className="sx-group-search-bar">
-        <Search size={14} strokeWidth={1.75} aria-hidden="true" className="sx-group-search-glyph" />
-        <input
-          ref={searchInputRef}
-          className="sx-setting-input"
-          value={searchQ}
-          aria-label={t('Type to search', '输入关键词查询')}
-          placeholder={t('Type to search', '输入关键词查询')}
-          onChange={(e) => setSearchQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') void runSearch(searchQ); }}
-        />
+        <div className="sx-search-input-wrap">
+          <Search size={14} strokeWidth={1.75} aria-hidden="true" className="sx-search-glyph" />
+          <input
+            ref={searchInputRef}
+            value={searchQ}
+            aria-label={t('Type to search', '输入关键词查询')}
+            placeholder={t('Type to search', '输入关键词查询')}
+            onChange={(e) => setSearchQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') void runSearch(searchQ); }}
+          />
+        </div>
       </div>
       <div className="sx-search-modal-list">
         {searchHits.length === 0 && (

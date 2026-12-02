@@ -1418,11 +1418,26 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   background: var(--surface-elevated); border: 1px solid var(--border);
   border-radius: var(--radius-lg); box-shadow: var(--elev-prominent);
   padding: 12px;
-}.sx-search-modal input {
-  flex: none; width: 100%; background: var(--surface-soft); color: var(--fg);
-  border: 1px solid var(--border); border-radius: var(--radius-sm);
-  padding: 8px 12px; font-size: calc(14px * var(--fz)); outline: none;
-}.sx-search-modal input:focus { border-color: var(--border); } /* 2026-11-21 用户裁定「去掉这个蓝色的选中边框」:搜索框聚焦不换 accent 描边,恒普通边框 */.sx-search-modal-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }.sx-search-sec { font-size: calc(14px * var(--fz)); letter-spacing: 0.5px; text-transform: uppercase; color: var(--fg-tertiary); padding: 8px 8px 2px; }.sx-search-row {
+}
+/* 输入行=前置放大镜+输入（2026-11-28 十八轮,参考群查询侧栏同款）:包裹行承载底/边,输入裸化。
+   2026-12-02 用户复核「颜色不对,应该是接近白色的颜色」:底回旧输入档——暗色 surface-soft、
+   亮色经下方亮色覆写块落 surface-under(#f9f9f9 近白,soft #f2f2f2 灰一档=发灰根因);
+   hover/focus 描边加深同旧输入件口径(裸输入无框,描边挂在包裹行) */
+.sx-search-input-wrap {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  background: var(--surface-soft); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 8px 12px;
+}
+.sx-search-input-wrap:hover, .sx-search-input-wrap:focus-within { border-color: var(--border-strong); }
+.sx-search-glyph { flex: none; color: var(--fg-tertiary); }
+.sx-search-input-wrap input {
+  flex: 1; min-width: 0; background: transparent; color: var(--fg);
+  border: none; padding: 0; font-size: calc(14px * var(--fz)); outline: none;
+}
+.sx-search-input-wrap input::placeholder { color: var(--fg-tertiary); } /* 旧 sx-setting-input 同档(2657 行先例) */
+/* 左右内距加宽（2026-11-28 十八轮「窄边框下加宽一下左右两侧,不要离边框这么远」） */
+.sx-search-modal { padding: 12px 20px; }
+/* 2026-11-21 用户裁定「去掉这个蓝色的选中边框」:聚焦不换 accent 描边(hover/focus 加深见包裹行) */.sx-search-modal-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }.sx-search-sec { font-size: calc(14px * var(--fz)); letter-spacing: 0.5px; text-transform: uppercase; color: var(--fg-tertiary); padding: 8px 8px 2px; }.sx-search-row {
   display: flex; align-items: center; gap: 8px; padding: 6px 8px;
   border-radius: var(--radius-sm); color: var(--fg); text-align: left;
 }.sx-search-row:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.sx-search-row .sx-search-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14px * var(--fz)); }.sx-search-row .sx-search-meta { flex: none; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); font-variant-numeric: tabular-nums; }.sx-search-empty { padding: 6px 8px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
@@ -5121,6 +5136,10 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    会话行选中态同样去掉（2026-11-28 五轮复裁定「点击群组没有去掉会话的选中」）——群页在座
    =无选中会话,群行以 activeSunxGroupId 标亮 */
 .sx-shell.sx-group-open .sx-sess-card { display: none !important; }
+/* 菜单浮窗抽屉在座：会话行悬浮信息卡不再弹出（2026-12-02 用户裁定「抽屉浮窗下,不再展示侧栏
+   hover 信息」）——抽屉本身是临时悬浮层,hover 卡(fixed z150)会浮出抽屉右缘压住主区;
+   组件侧 SessionRow onMouseEnter 已同口径早退,此规则兜「抽屉打开瞬间已在悬停」的残留卡 */
+.sx-shell.sx-menu-float .sx-sess-card { display: none !important; }
 .sx-shell.sx-group-open .sx-session-row.active { background: transparent; color: var(--fg-secondary); }
 /* 菜单关闭态呼出簇（2026-11-28 五轮裁定）：群顶栏内《》导航+【|】重开菜单,欢迎页 sx-welcome-nav 同构 */
 .sx-group-nav { display: inline-flex; align-items: center; gap: 4px; flex: none; }
@@ -5278,10 +5297,12 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    左缘边界对齐普通会话右栏（2026-11-27 二轮裁定）；2026-11-28 三轮：头行顶置(.sx-panel-head)
    + 空态居中（无匹配消息/输入关键词查询提示都垂直水平居中） */
 .sx-group-search { width: var(--sb-w, 420px); border-left: 1px solid var(--border); background: var(--surface); }
-.sx-group-search-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 8px; }
-/* 输入框前置查询图标（2026-11-28 十八轮）：tertiary 灰,flex:none 不被输入挤压 */
-.sx-group-search-glyph { flex: none; color: var(--fg-tertiary); }
-.sx-group-search-bar .sx-setting-input { flex: 1; min-width: 0; width: auto; font-family: var(--font-ui); }
+.sx-group-search-bar { flex: none; display: flex; align-items: center; padding: 8px 8px; }
+/* 2026-12-02 用户复核轮「颜色应该是接近白色」「查找图标在内部最左侧,和全局搜索一致」：
+   查询行改用全局搜索同款输入行皮肤(.sx-search-input-wrap=放大镜框内左缘+裸输入,
+   底 surface-under 亮色近白,hover/focus 描边加深同口径)——旧外置图标行+
+   sx-setting-input 底色退役 */
+.sx-group-search-bar .sx-search-input-wrap { flex: 1; min-width: 0; }
 .sx-group-search .sx-search-modal-list { flex: 1; padding: 0 6px 8px; }
 .sx-group-search .sx-search-empty { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 12px; }
 
@@ -5613,7 +5634,7 @@ body:has(.sx-drawer-wide) .sx-wincontrols { visibility: hidden; }
   .sx-tree-filter,
   .sx-web-url-box,
   .sx-web-dev-input,
-  .sx-search-modal input,
+  .sx-search-input-wrap,
   .sx-side-search input,
   .dirpicker-custom input,
   .dirpicker-custom button,
@@ -5654,7 +5675,6 @@ body:has(.sx-drawer-wide) .sx-wincontrols { visibility: hidden; }
   .sx-schedule-when .sx-dd-trigger,
   .branch-pop-filter input,
   .sx-web-dev-input,
-  .sx-search-modal input,
   .sx-side-search input,
   .dirpicker-custom input,
   .dirpicker-custom button,
@@ -5676,7 +5696,7 @@ body:has(.sx-drawer-wide) .sx-wincontrols { visibility: hidden; }
   background: var(--surface-under);
   border-color: var(--border-strong);
 }
-[data-theme='light'] :is(.sx-tree-filter, .sx-web-url-box):is(:hover, :focus-within) {
+[data-theme='light'] :is(.sx-tree-filter, .sx-web-url-box, .sx-search-input-wrap):is(:hover, :focus-within) {
   background: var(--surface-under);
   border-color: var(--border-strong);
   box-shadow: none;
@@ -5815,7 +5835,7 @@ html[data-se-aa='1'] :is(
   .sx-tree-filter,
   .sx-web-url-box,
   .sx-web-dev-input,
-  .sx-search-modal input,
+  .sx-search-input-wrap,
   .sx-side-search input,
   .dirpicker-custom input,
   .dirpicker-custom button,
@@ -5863,7 +5883,6 @@ html[data-se-aa='1'] :is(
   .dirpicker-custom button,
   .token-gate input,
   .plan-card-feedback-input,
-  .sx-search-modal input,
   .sx-side-search input,
   .channel-ws-select,
   .sx-qc-retry-btn,
@@ -5877,7 +5896,7 @@ html[data-se-aa='1'] :is(
   .sx-add-button,
   .sx-card-actions:where(:not(.sx-editor-modal-actions)) button:where(:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid))
 ):is(:hover, :focus, :focus-visible):not(:disabled),
-html[data-se-aa='1'] :is(.sx-tree-filter, .sx-web-url-box):is(:hover, :focus-within),
+html[data-se-aa='1'] :is(.sx-tree-filter, .sx-web-url-box, .sx-search-input-wrap):is(:hover, :focus-within),
 html[data-theme='light'][data-se-aa='1'] :is(.sx-settings-main .sx-raw-controls button, .sx-artifacts-open):hover:not(:disabled) {
   border-color: transparent;
   border-image: var(--se-border-strong) 44 / 22px / 0 stretch;
