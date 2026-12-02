@@ -203,6 +203,14 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     await waitFor(() => expect(onSaveCustomHost).toHaveBeenCalledWith('agent2.sunshinex.top', 'tk-eyj'));
     expect(await screen.findByText(bi('Saved. Applies when you enable or refresh the link.', '已保存，开启或刷新链接时生效。'))).toBeDefined();
     first.unmount();
+    // 整条安装命令粘贴（2026-12-02「只给参数」）：自动抠出 eyJ token 段上抛
+    const cmd = vi.fn(async (): Promise<string | null> => null);
+    const cmdView = render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={cmd} />);
+    fireEvent.change(screen.getByLabelText(bi('Tunnel hostname', '隧道主机名')), { target: { value: 'agent.example.com' } });
+    fireEvent.change(screen.getByLabelText(bi('Tunnel token', '隧道 Token')), { target: { value: 'C:\\cloudflared.exe service install eyJhbGciOiJIUzI1NiIsImEiOiJhYyJ9.extra-suffix' } });
+    fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
+    await waitFor(() => expect(cmd).toHaveBeenCalledWith('agent.example.com', 'eyJhbGciOiJIUzI1NiIsImEiOiJhYyJ9'));
+    cmdView.unmount();
     // 失败：服务端错误文案行内展示（role=alert）
     const fail = vi.fn(async (): Promise<string | null> => 'invalid hostname');
     const second = render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={fail} />);

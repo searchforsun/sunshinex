@@ -76,7 +76,12 @@ export function MobileExposeDialog(props: {
   }, [open, customHost]);
   const saveCustom = (): void => {
     if (onSaveCustomHost === undefined) return;
-    void onSaveCustomHost(hostDraft.trim(), tokenDraft.trim()).then((err) => {
+    // token 兼容整条安装命令（2026-12-02 用户裁定「只给参数」形态：CF 后台给的是
+    // `cloudflared-…exe service install eyJ…` 整条——从中抠出 eyJ 开头的 token 段，用户不用手抠）
+    const rawToken = tokenDraft.trim();
+    const extracted = /eyJ[A-Za-z0-9_-]{20,}/.exec(rawToken);
+    const token = extracted !== null ? extracted[0] : rawToken;
+    void onSaveCustomHost(hostDraft.trim(), token).then((err) => {
       setConfigNote(err === null
         ? { kind: 'ok', text: t('Saved. Applies when you enable or refresh the link.', '已保存，开启或刷新链接时生效。') }
         : { kind: 'err', text: err });
@@ -227,7 +232,7 @@ export function MobileExposeDialog(props: {
                   />
                   <input
                     value={tokenDraft}
-                    placeholder={customHost !== undefined && customHost !== '' ? t('Token saved — paste to replace', '已保存 Token，粘贴可替换') : t('Tunnel token (eyJ…)', '隧道 Token（eyJ…）')}
+                    placeholder={customHost !== undefined && customHost !== '' ? t('Token saved — paste to replace', '已保存 Token，粘贴可替换') : t('Token or the install command (eyJ…)', 'Token 或整条安装命令（eyJ…）')}
                     aria-label={t('Tunnel token', '隧道 Token')}
                     spellCheck={false}
                     onChange={(e) => setTokenDraft(e.target.value)}
@@ -240,7 +245,7 @@ export function MobileExposeDialog(props: {
                   </p>
                 )}
                 <p className="sx-provider-hint">
-                  {t('Cloudflare dashboard → Tunnels: create one, route your hostname to this desktop, then paste the host and token here.', 'Cloudflare 后台 → Tunnels：建隧道并把你的域名指向本机，然后把主机名和 Token 粘贴到这里。')}
+                  {t('Bring your own domain: in your Cloudflare dashboard create a Tunnel, route your hostname to this desktop, then paste the hostname and the token (the whole install command works). Leave empty for a temporary link.', '用你自己的域名：在你的 Cloudflare 后台建一条 Tunnel，把域名路由到本机，然后把主机名和 Token（整条安装命令也行）粘贴到这里。留空则使用临时链接。')}
                 </p>
               </div>
             )}
