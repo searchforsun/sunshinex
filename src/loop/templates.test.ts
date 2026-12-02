@@ -4,24 +4,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { LoopDeps } from './engine';
-import { codeRefactorTemplate, testLoopTemplate, codeReviewTemplate } from './templates';
+import { codeRefactorTemplate, testLoopTemplate, codeReviewTemplate, resolveTemplate, TEMPLATE_NAMES, DEFAULT_GOAL_TEMPLATE } from './templates';
 import { SafetyChain } from '../harness/security/chain';
 import { SecurityGuard } from '../harness/security/guard';
 import { PolicyEngine } from '../harness/security/policy';
 import { ProcessSandbox } from '../harness/security/sandbox';
-import { DryRun } from '../harness/security/dryrun';
 import { ToolRegistry } from '../harness/tools';
 import { builtinTools } from '../harness/tools/builtin';
 import { ContextManager } from '../harness/context';
 import { FileStore } from '../storage/adapter';
 import { ScriptedAdapter } from '../model/adapter';
 
-/** 五件套装配：dontAsk 模式（E2E 需要写文件；deny 底线仍生效） */
+/** 五件套装配：full-access 模式（E2E 需要写文件；deny 底线仍生效） */
 function makeDeps(root: string, model: ScriptedAdapter): LoopDeps {
   const safety = new SafetyChain(
-    new SecurityGuard(new PolicyEngine(), 'dontAsk'),
+    new SecurityGuard(new PolicyEngine(), 'full-access'),
     new ProcessSandbox(),
-    new DryRun(),
     root,
   );
   const registry = new ToolRegistry();
@@ -125,4 +123,41 @@ test('T5-4 test-loop 模板：agent 结论落 ctx.state.agentReply（模型判�
   assert.equal(r.status, 'done');
   assert.equal(typeof replySeen, 'string', 'check 执行时 agentReply 应已落 state');
   assert.ok(replySeen !== undefined && replySeen.length > 0, 'agentReply 应含 agent 结论供判据证据');
+});
+
+test('resolveTemplate：注册表三模板可实例化，未知名报错列出可选值，缺省模板锁定 test-loop', () => {
+  const deps = {} as LoopDeps; // 工厂仅闭包捕获 deps，实例化期零调用
+  for (const name of TEMPLATE_NAMES) {
+    const tpl = resolveTemplate(deps, name);
+    assert.equal(tpl.name, name);
+    assert.ok(tpl.nodes.length > 0);
+  }
+  assert.throws(
+    () => resolveTemplate(deps, 'no-such'),
+    /Unknown template: no-such \(available: code-refactor\/test-loop\/code-review\)/,
+  );
+  assert.deepEqual(TEMPLATE_NAMES, ['code-refactor', 'test-loop', 'code-review']);
+  assert.equal(DEFAULT_GOAL_TEMPLATE, 'test-loop');
+});
+
+test('缺省放宽与 env 注入：DEFAULT < env < opts.termination 合并序', () => {
+  const deps = {} as LoopDeps; // 工厂仅闭包捕获 deps，实例化期零调用
+  const t0 = resolveTemplate(deps, 'test-loop');
+  assert.equal(t0.termination.maxIterations, 200);
+  assert.equal(t0.termination.timeoutMs, 43_200_000);
+  assert.equal(t0.termination.maxTokens, undefined, 'token 硬顶缺省不设（预算是兜底不是限制）');
+  process.env.SUNSHINEX_MAX_LOOP_ITERATIONS = '50';
+  process.env.SUNSHINEX_MAX_TOKENS = '2000000';
+  try {
+    const t1 = resolveTemplate(deps, 'test-loop');
+    assert.equal(t1.termination.maxIterations, 50);
+    assert.equal(t1.termination.timeoutMs, 43_200_000, 'env 只注轮数，墙钟仍为内置保底');
+    assert.equal(t1.termination.maxTokens, 2_000_000, 'env 注入 token 硬顶');
+  } finally {
+    delete process.env.SUNSHINEX_MAX_LOOP_ITERATIONS;
+    delete process.env.SUNSHINEX_MAX_TOKENS;
+  }
+  const t2 = resolveTemplate(deps, 'test-loop', { termination: { maxIterations: 7, maxTokens: 5 } });
+  assert.equal(t2.termination.maxIterations, 7);
+  assert.equal(t2.termination.maxTokens, 5, 'opts.termination 覆盖 env');
 });

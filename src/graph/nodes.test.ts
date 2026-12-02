@@ -3,19 +3,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { GraphNode, GraphDeps, GraphTermination } from './engine';
-import { makeGateNode, makeCiNode, makeLoopNode } from './nodes';
+import { GraphDeps, GraphTermination } from './engine';
+import { makeGateNode, makeLoopNode } from './nodes';
 import { makeRoleAgent } from './agents';
-import { GraphContext, GraphNodeOutput } from '../types';
+import { GraphContext} from '../types';
 import { SafetyChain } from '../harness/security/chain';
 import { SecurityGuard } from '../harness/security/guard';
 import { PolicyEngine } from '../harness/security/policy';
 import { ProcessSandbox } from '../harness/security/sandbox';
-import { DryRun } from '../harness/security/dryrun';
 import { ToolRegistry } from '../harness/tools';
 import { builtinTools } from '../harness/tools/builtin';
 import { ContextManager } from '../harness/context';
 import { FileStore } from '../storage/adapter';
+import type { ChatRequest, ChatResult } from '../types';
 import { ModelAdapter, ScriptedAdapter, UsageHooks } from '../model/adapter';
 
 // ===== 测试基建 =====
@@ -29,18 +29,17 @@ class RecordingAdapter implements ModelAdapter {
   ) {
     this.provider = inner.provider;
   }
-  async complete(prompt: string, hooks?: UsageHooks): Promise<string> {
-    this.prompts.push(prompt);
+  async chat(req: ChatRequest, hooks?: UsageHooks): Promise<ChatResult> {
+    this.prompts.push(req.messages.map((m) => m.content).join('\n'));
     hooks?.onUsage?.(this.tokensPerCall);
-    return this.inner.complete(prompt, hooks);
+    return this.inner.chat(req, hooks);
   }
 }
 
 function makeRealDeps(root: string, model: ModelAdapter = new ScriptedAdapter(['{"done":true,"reply":"ok"}'])): GraphDeps {
   const safety = new SafetyChain(
-    new SecurityGuard(new PolicyEngine(), 'dontAsk'),
+    new SecurityGuard(new PolicyEngine(), 'full-access'),
     new ProcessSandbox(),
-    new DryRun(),
     root,
   );
   const registry = new ToolRegistry();
@@ -83,7 +82,7 @@ test('makeLoopNode：内嵌测试闭环修正环收敛，预算贯通（Graph re
     `{"done":true,"reply":"断言已修正为 3"}`,
   ]);
   const deps = makeRealDeps(tmp, model);
-  let observedLoopMaxTokens = -1;
+  let observedLoopMaxTokens: number | undefined;
   const node = makeLoopNode('test-verify', {
     template: 'test-loop',
     goal: '修复 math.test.js 使其断言正确（验收标准：c1=断言修正为 3）',
@@ -106,10 +105,10 @@ test('makeLoopNode：内嵌测试闭环修正环收敛，预算贯通（Graph re
 
 test('makeRoleAgent：四角色框定进 Reactor prompt', async () => {
   const framingWords: Record<string, string> = {
-    planner: '需求拆解',
-    developer: '代码实现',
-    tester: '测试用例',
-    reviewer: '安全审查',
+    planner: 'requirement breakdown',
+    developer: 'code implementation',
+    tester: 'test case',
+    reviewer: 'security review',
   };
   for (const role of ['planner', 'developer', 'tester', 'reviewer'] as const) {
     const recording = new RecordingAdapter(new ScriptedAdapter(['{"done":true,"reply":"ok"}']));
@@ -141,29 +140,4 @@ test('makeGateNode：未审批 paused / approve pass / reject failed', async () 
   assert.equal(o1.status, 'pass');
   const o2 = await node.run(graphCtx(term(), { state: { approvals: { gate1: false } } }), makeRealDeps(mktmp('p3-t2-g-')), {});
   assert.equal(o2.status, 'failed');
-});
-
-test('makeCiNode：注入命令 exit 0 → pass（evidence 含 stdout），非零 → failed', async () => {
-  const tmp = mktmp('p3-t2-ci-');
-  const deps = makeRealDeps(tmp);
-  const ok = makeCiNode('ci-ok', { command: `node -e "process.exit(0)"` });
-  const bad = makeCiNode('ci-bad', { command: `node -e "process.exit(3)"` });
-  const o1 = await ok.run(graphCtx(term()), deps, {});
-  assert.equal(o1.status, 'pass', `exit0 应 pass：${JSON.stringify(o1)}`);
-  const o2 = await bad.run(graphCtx(term()), deps, {});
-  assert.equal(o2.status, 'failed');
-});
-
-test('makeCiNode dryRun：预览短路，命令不执行', async () => {
-  const tmp = mktmp('p3-t2-cidry-');
-  const deps = makeRealDeps(tmp);
-  const marker = path.join(tmp, 'marker.txt');
-  const node = makeCiNode('ci', {
-    command: `node -e "require('fs').writeFileSync(${JSON.stringify(marker)}, 'ran')"`,
-  });
-  const ctx = graphCtx(term(), { state: { __dryRun: true } });
-  const o = await node.run(ctx, deps, {});
-  assert.equal(o.status, 'pass');
-  assert.ok(o.reply?.includes('[dry-run]'));
-  assert.ok(!fs.existsSync(marker), 'dry-run 不得真实执行命令');
 });

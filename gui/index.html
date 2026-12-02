@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sunshinex</title>
+    <!-- 产品图标：与壳侧 shell/src/lib/product-logo.ts（scripts/gen-shell-icon.mjs）同源 64px PNG -->
+    <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACe0lEQVR42u2bi5GCMBCGtwRLoARKsARLsARKsANLsARKoARKsARKyM2fMc7qAYHNAzC7M5m7G1H5v+wr4UI0bhURNUTUElFPROago39paF6avIaLugML9o1uDkRNRMMPi3djeGn9N/MliOcQPjyhK0g8D4f37JtCh/WCpmAA0G7LRKkAoP3QdT5Gn1CseDcUgAJQAApAASgABbDhqKrKnM/n97jdbh9//xQAiG2axjweD9P3vfEZYBweQF3X5n6/m+fzadYYrj9sCJxOJ3O9Xr2i4QVt29qZxoB3wO0vl4sF5/sevAfX7gYAhOOmhmEYFQyxTmRoKPEQQkhtDgAzPia86zr7GuDEBI2w4iaEECexQeS34YbwWsoYhidx6IKkGX4TiEEe6zmEfydZbiu/O24IZKjbk8lQ6AW/0dEhJ/DKsmsACBmeM/B7YCmzg1eF3QJAfpiygFJmB4e6SwCYZZ+FeEJyD0ByAWX8XNKlzc3QlOGa0Byw8jOW13reo0uamqUmrUDO0GlGB4APdYYvk9xkKgCYDN6HJOkDuPtKW9pUIYBw5OGZpBMU1tisSTDpYig0SeUog1kAhHhA6kYoKQBeY2Muaw+zKRqw2Ii69JVWoKh9AEzSCIXsN/DcgZIXMWRkS05sQqRe+n4L5zkj4n5DWBbHtlTsrS64+VjPAOibhcAUBCTH0NmAJ6HTxIbpmEE4vC9R8pWXsiXJELkC1zqRbvsbYn0PRhDrsTdTsy+HJQ9DEFYZk2yefbq5ByMIKXhHzo3ULADmHnhuJFYfjysABaAAFIACUAAK4ANA8f8uX/yBieKPzBR/aKr4Y3N6cFKPzurh6XKPz/8BjCz6EefJQ5MAAAAASUVORK5CYII=" />
+    <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACe0lEQVR42u2bi5GCMBCGtwRLoARKsARLsARKsANLsARKoARKsARKyM2fMc7qAYHNAzC7M5m7G1H5v+wr4UI0bhURNUTUElFPROago39paF6avIaLugML9o1uDkRNRMMPi3djeGn9N/MliOcQPjyhK0g8D4f37JtCh/WCpmAA0G7LRKkAoP3QdT5Gn1CseDcUgAJQAApAASgABbDhqKrKnM/n97jdbh9//xQAiG2axjweD9P3vfEZYBweQF3X5n6/m+fzadYYrj9sCJxOJ3O9Xr2i4QVt29qZxoB3wO0vl4sF5/sevAfX7gYAhOOmhmEYFQyxTmRoKPEQQkhtDgAzPia86zr7GuDEBI2w4iaEECexQeS34YbwWsoYhidx6IKkGX4TiEEe6zmEfydZbiu/O24IZKjbk8lQ6AW/0dEhJ/DKsmsACBmeM/B7YCmzg1eF3QJAfpiygFJmB4e6SwCYZZ+FeEJyD0ByAWX8XNKlzc3QlOGa0Byw8jOW13reo0uamqUmrUDO0GlGB4APdYYvk9xkKgCYDN6HJOkDuPtKW9pUIYBw5OGZpBMU1tisSTDpYig0SeUog1kAhHhA6kYoKQBeY2Muaw+zKRqw2Ii69JVWoKh9AEzSCIXsN/DcgZIXMWRkS05sQqRe+n4L5zkj4n5DWBbHtlTsrS64+VjPAOibhcAUBCTH0NmAJ6HTxIbpmEE4vC9R8pWXsiXJELkC1zqRbvsbYn0PRhDrsTdTsy+HJQ9DEFYZk2yefbq5ByMIKXhHzo3ULADmHnhuJFYfjysABaAAFIACUAAK4ANA8f8uX/yBieKPzBR/aKr4Y3N6cFKPzurh6XKPz/8BjCz6EefJQ5MAAAAASUVORK5CYII=" />
+    <script>
+      /* 主题首 paint 引导(G9 spec §1.1,防 FOUC):与 src/theme.ts 同语义——缺省暗色 */
+      (function () {
+        var pref = 'system';
+        try { pref = localStorage.getItem('sunshinex.theme') || 'system'; } catch (e) {}
+        var dark =
+          pref === 'dark' ||
+          (pref !== 'light' && (window.matchMedia ? matchMedia('(prefers-color-scheme: dark)').matches : true));
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
+    <style>
+      /* 开机画面(2026-10-27 用户需求「开机动画+产品logo」):内联零依赖——首 paint 即现,
+         不等 app.css/JS 束;主题随上方引导已落的 data-theme。收尾由 App 壳内容就绪
+         (连接+恢复链+快照播种到位)调 window.__sxBootDone 淡出交接(下方控制脚本定义;
+         2026-11-25 用户裁定「全部加载到位才显内容,否则显示 loading」——就绪前恒 splash)。 */
+      #boot {
+        position: fixed; inset: 0; z-index: 2147483647;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+        background: #131313; color: #dfdfdf;
+        transition: opacity 0.4s ease;
+      }
+      html[data-theme='light'] #boot { background: #f9f9f9; color: #1a1c1f; }
+      #boot.boot-out { opacity: 0; pointer-events: none; }
+      /* 2× 超采样 + 极轻预滤消除 1x 屏倾斜椭圆轨道在 Graphite 4x MSAA 下的锯齿（高分屏撤滤镜） */
+      .boot-mark { position: relative; width: 84px; height: 84px; opacity: 0.92; }
+      .boot-mark > svg { position: absolute; left: 0; top: 0; transform: scale(0.5); transform-origin: 0 0; will-change: transform; filter: blur(0.4px); }
+      @media (min-resolution: 2dppx) { .boot-mark > svg { filter: none; } }
+      /* 核星呼吸(与卫星公转同周期 2.6s,行星意象) */
+      .boot-core { transform-box: fill-box; transform-origin: center; animation: boot-pulse 2.6s ease-in-out infinite; }
+      @keyframes boot-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.72); opacity: 0.55; } }
+      /* 字标:延迟淡入,宽字距全大写 */
+      .boot-word {
+        font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; font-weight: 600;
+        letter-spacing: 0.42em; text-indent: 0.42em;
+        opacity: 0; animation: boot-in 0.8s ease 0.15s forwards;
+      }
+      @keyframes boot-in { to { opacity: 0.85; } }
+      /* 进度微光:accent 短线不定态扫掠 */
+      .boot-bar {
+        width: 132px; height: 2px; border-radius: 1px; overflow: hidden;
+        background: rgba(223, 223, 223, 0.12);
+      }
+      html[data-theme='light'] .boot-bar { background: rgba(26, 28, 31, 0.1); }
+      .boot-bar i {
+        display: block; width: 44px; height: 100%; border-radius: 1px; background: #339cff;
+        animation: boot-sweep 1.3s ease-in-out infinite;
+      }
+      @keyframes boot-sweep { from { transform: translateX(-48px); } to { transform: translateX(136px); } }
+      @media (prefers-reduced-motion: reduce) {
+        #boot, #boot * { animation: none !important; }
+        .boot-word { opacity: 0.85; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 开机画面:mark 几何镜像 welcome-logo/scripts/gen-shell-icon.mjs(改形两侧同步) -->
+    <div id="boot" aria-hidden="true">
+      <div class="boot-mark">
+        <svg width="168" height="168" viewBox="0 0 72 72" fill="none">
+          <g transform="rotate(-15 36 36)">
+            <g stroke="currentColor" stroke-width="2.5">
+              <path d="M52.11 30.17A19 11 0 0 1 52.11 41.83" />
+              <path d="M46.07 45.33A19 11 0 0 1 25.93 45.33" />
+              <path d="M19.89 41.83A19 11 0 0 1 19.89 30.17" />
+              <path d="M25.93 26.67A19 11 0 0 1 46.07 26.67" />
+            </g>
+            <circle class="boot-core" cx="36" cy="36" r="4.5" fill="currentColor" />
+            <circle r="2.2" fill="currentColor">
+              <!-- 卫星沿轨道椭圆(rx19 ry11 圆心 36,36,同环)公转 -->
+              <animateMotion dur="2.6s" repeatCount="indefinite" path="M 17 36 A 19 11 0 1 0 55 36 A 19 11 0 1 0 17 36" />
+            </circle>
+          </g>
+        </svg>
+      </div>
+      <div class="boot-word">SUNSHINEX</div>
+      <div class="boot-bar"><i></i></div>
+    </div>
+    <script>
+      /* 开机画面控制:每次加载都演(reload 同为一次启动,2026-11-25 用户裁定 loading 面);
+         收尾 __sxBootDone 由 App 壳内容就绪驱动(连接+恢复链+快照播种),本脚本不自行放行;
+         8s 兜底——应用挂载/恢复链卡死也放行画面,不留死屏 */
+      (function () {
+        var boot = document.getElementById('boot');
+        if (boot === null) return;
+        var done = false;
+        var finish = function () {
+          if (done === true) return;
+          done = true;
+          boot.classList.add('boot-out');
+          window.setTimeout(function () { boot.remove(); }, 460);
+        };
+        window.__sxBootDone = finish;
+        window.setTimeout(finish, 8000);
+      })();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

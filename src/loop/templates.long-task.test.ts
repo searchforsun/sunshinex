@@ -1,3 +1,4 @@
+import type { ChatRequest, ChatResult } from '../types';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'fs';
@@ -5,20 +6,18 @@ import * as os from 'os';
 import * as path from 'path';
 import { LONG_TASK_TIMEOUT_MS, longTaskTemplate } from './templates';
 import { LoopDeps } from './engine';
-import { ModelAdapter } from '../model/adapter';
-import { ScriptedAdapter, UsageHooks } from '../model/adapter';
+import { ModelAdapter, ScriptedAdapter, UsageHooks } from '../model/adapter';
 import { ContextManager } from '../harness/context';
 import { FileStore } from '../storage/adapter';
 import { SafetyChain } from '../harness/security/chain';
 import { SecurityGuard } from '../harness/security/guard';
 import { PolicyEngine } from '../harness/security/policy';
 import { ProcessSandbox } from '../harness/security/sandbox';
-import { DryRun } from '../harness/security/dryrun';
 import { ToolRegistry } from '../harness/tools';
 import { builtinTools } from '../harness/tools/builtin';
 
 function makeDeps(tmp: string, model: ModelAdapter): LoopDeps {
-  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'manual'), new ProcessSandbox(), new DryRun(), tmp);
+  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'acceptEdits'), new ProcessSandbox(), tmp);
   const registry = new ToolRegistry();
   for (const t of builtinTools(safety, tmp)) registry.register(t);
   return { safety, registry, context: new ContextManager(tmp, new FileStore(tmp)), model };
@@ -50,10 +49,10 @@ class UsageAdapter implements ModelAdapter {
   readonly provider = 'usage';
   calls = 0;
   constructor(private inner: ModelAdapter, private tokensPerCall: number) {}
-  async complete(prompt: string, hooks?: UsageHooks): Promise<string> {
+  async chat(req: ChatRequest, hooks?: UsageHooks): Promise<ChatResult> {
     this.calls += 1;
     hooks?.onUsage?.(this.tokensPerCall);
-    return this.inner.complete(prompt, hooks);
+    return this.inner.chat(req, hooks);
   }
 }
 

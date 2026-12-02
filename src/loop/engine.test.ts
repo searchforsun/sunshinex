@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LoopEngine, LoopDeps } from './engine';
 import { LoopNodeBase, NodeOutput, LoopContext, CriterionResult, LoopTermination } from '../types';
-import { agentNode, checkNode, gateNode, routerNode, parseCriteria, toReactorBudget } from './nodes';
+import { agentNode, checkNode, gateNode, parseCriteria, toReactorBudget } from './nodes';
+import { resolveTemplate } from './templates';
 import { ModelAdapter, ModelRouter, ScriptedAdapter, UsageHooks } from '../model/adapter';
 import { ContextManager } from '../harness/context';
 import { FileStore } from '../storage/adapter';
@@ -10,16 +11,34 @@ import { SafetyChain } from '../harness/security/chain';
 import { SecurityGuard } from '../harness/security/guard';
 import { PolicyEngine } from '../harness/security/policy';
 import { ProcessSandbox } from '../harness/security/sandbox';
-import { DryRun } from '../harness/security/dryrun';
 import { ToolRegistry } from '../harness/tools';
 import { builtinTools } from '../harness/tools/builtin';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import type { ChatRequest, ChatResult } from '../types';
+
+/** 计数失败适配器：前 failTimes 次调用抛指定错误，其后返回 fallback 响应 */
+class FlakyJudgeAdapter implements ModelAdapter {
+  readonly provider = 'flaky';
+  calls = 0;
+  constructor(private failTimes: number, private error: Error, private fallback: string) {}
+  async complete(): Promise<string> {
+    this.calls += 1;
+    if (this.calls <= this.failTimes) throw this.error;
+    return this.fallback;
+  }
+  /** 判据 chat 化（T5）：错误分级语义经 chat 面复刻（前 failTimes 次抛错，其后 submit_verdict 出牌） */
+  async chat(_req: ChatRequest): Promise<ChatResult> {
+    this.calls += 1;
+    if (this.calls <= this.failTimes) throw this.error;
+    return { finish: 'tool_calls', content: '', toolCalls: [{ id: 'call_0', name: 'submit_verdict', argsJson: this.fallback }] };
+  }
+}
 
 /** 测试装配：真实安全链/注册表/上下文 + 注入的模型适配器（对齐 reactor.test.ts 样板） */
 function makeDeps(tmp: string, model: ModelAdapter, router?: ModelRouter): LoopDeps {
-  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'manual'), new ProcessSandbox(), new DryRun(), tmp);
+  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'acceptEdits'), new ProcessSandbox(), tmp);
   const registry = new ToolRegistry();
   for (const t of builtinTools(safety, tmp)) registry.register(t);
   return { safety, registry, context: new ContextManager(tmp, new FileStore(tmp)), model, ...(router ? { router } : {}) };
@@ -32,10 +51,11 @@ class RecordingAdapter implements ModelAdapter {
   constructor(private inner: ModelAdapter, private tokensPerCall = 0) {
     this.provider = inner.provider;
   }
-  async complete(prompt: string, hooks?: UsageHooks): Promise<string> {
-    this.prompts.push(prompt);
+  /** prompt 记录面同源透传（消息视图串接文本） */
+  async chat(req: ChatRequest, hooks?: UsageHooks): Promise<ChatResult> {
+    this.prompts.push(req.messages.map((m) => m.content).join('\n'));
     hooks?.onUsage?.(this.tokensPerCall);
-    return this.inner.complete(prompt, hooks);
+    return this.inner.chat(req, hooks);
   }
 }
 
@@ -134,7 +154,7 @@ test('LoopEngine 超时：timeoutMs=5 + 慢节点（30ms 延时）→ failed 且
   );
   const r = await engine.run('慢目标');
   assert.equal(r.status, 'failed');
-  assert.ok((r.error ?? '').includes('超时'));
+  assert.ok((r.error ?? '').includes('timed out'));
 });
 
 test('LoopEngine 预算超支：单轮 tokens 超 maxTokens → paused（非 failed），tokensUsed 如实', async () => {
@@ -195,12 +215,16 @@ test('T4-1 /goal 解析：内嵌段拆出 criteria；无段不静默通过', asy
   );
   assert.equal(parseCriteria('没有验收段的普通目标'), null);
 
-  // CheckNode：无段 → fail 不静默；有段 + 规则全过 → done
-  const ctx = ctxOf({ goal: '无验收段' });
-  const check = checkNode({} as LoopDeps);
-  const noSeg = await check.run(ctx, null);
-  assert.equal(noSeg.status, 'fail');
-  assert.ok((noSeg.reply ?? '').includes('无验收标准'));
+  // CheckNode：无段 → goal 整体作为隐式条件（id=condition，走模型判据；规格 §4 替换空转 fail 路径）
+  const depsCond = makeDeps(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t4-cond-')),
+    new ScriptedAdapter([{ toolCalls: [{ name: 'submit_verdict', args: { passed: true, verdict: 'met', evidence: '对话里已自证' } }] }]),
+  );
+  const noSeg = await checkNode(depsCond).run(ctxOf({ goal: '把 src/auth 的所有测试跑到全绿' }), null);
+  assert.equal(noSeg.status, 'done');
+  assert.equal(noSeg.criteria!.length, 1);
+  assert.equal(noSeg.criteria![0].id, 'condition');
+  assert.ok((noSeg.criteria![0].desc ?? '').includes('src/auth'));
 
   const ctx2 = ctxOf({ goal: '任务。验收标准：c1=测试全绿; c2=构建零错' });
   const check2 = checkNode({} as LoopDeps, { ruleCheckers: { c1: yes, c2: yes } });
@@ -213,7 +237,11 @@ test('T4-1 /goal 解析：内嵌段拆出 criteria；无段不静默通过', asy
 test('T4-2 模型判据兜底：router 未绑定回退 deps.model，JSON 损坏 fail-bounded', async () => {
   // 回退通道：router 为空 → 走 deps.model.complete（记录型适配器捕获判据 prompt）
   const recording = new RecordingAdapter(
-    new ScriptedAdapter(['{"passed":false,"evidence":"未绿"}', '这不是JSON', '{"passed":true,"evidence":"已验证"}']),
+    new ScriptedAdapter([
+      { toolCalls: [{ name: 'submit_verdict', args: { passed: false, verdict: 'not-yet', evidence: '未绿' } }] },
+      '{broken args json',
+      { toolCalls: [{ name: 'submit_verdict', args: { passed: true, verdict: 'met', evidence: '已验证' } }] },
+    ]),
   );
   const deps = makeDeps(fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t4-model-')), recording);
   const ctx = ctxOf({ goal: '任务。验收标准：c1=测试全绿' });
@@ -232,7 +260,7 @@ test('T4-2 模型判据兜底：router 未绑定回退 deps.model，JSON 损坏 
   const outBad = await checkNode(deps).run(ctxBad, null);
   assert.equal(outBad.status, 'fail');
   assert.equal(outBad.criteria![0].passed, false);
-  assert.equal(outBad.criteria![0].evidence, '模型判据输出非 JSON');
+  assert.equal(outBad.criteria![0].evidence, 'judge returned no usable verdict');
 
   // 判据 prompt 携带证据：goal 与 agentReply 必须进入模型判据输入
   const ctx3 = ctxOf({ goal: '任务。验收标准：c1=测试全绿', agentReply: '测试已全绿，构建零错误' });
@@ -255,12 +283,12 @@ test('T4-3 deficit 回注：check 全挂写入 deficits，Agent 重试轮 prompt
   const deficits = ctx.state.deficits as CriterionResult[];
   assert.ok(Array.isArray(deficits) && deficits.length === 2);
 
-  // 第二轮：AgentNode 重试 → 注入 Reactor 的 goal 含 deficit 段
+  // 第二轮：AgentNode 重试 → 修正要求以链行进入（session 作用域缺省链基自然续接，goal 不再承载任务文本）
   const agent = agentNode(deps, { maxSteps: 2 });
   const out2 = await agent.run(ctx, null);
   assert.equal(out2.status, 'done');
   const prompt = recording.prompts[0] ?? '';
-  assert.ok(prompt.includes('上次未过验收项'), '重试轮 prompt 应含 deficit 段标题');
+  assert.ok(/Fix requirements from last review:/.test(prompt), '重试轮 prompt 应含修正要求链行');
   assert.ok(prompt.includes('c1') && prompt.includes('测试全绿'));
   assert.ok(prompt.includes('c2') && prompt.includes('构建零错'));
 });
@@ -300,4 +328,77 @@ test('T4-4 gate 断言与预算换算：toReactorBudget 纯函数 + 引擎 token
   assert.equal(r.iterations, 2);
   assert.equal(r.tokensUsed, outGate.tokens + outAgent.tokens);
   assert.equal(r.tokensUsed, 7);
+});
+
+test('T4-6 判据协议三值化：verdict 映射与向后兼容', async () => {
+  // impossible：模型回 impossible=true（passed:false）→ CriterionResult.verdict='impossible'
+  const depsImp = makeDeps(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t4-imp-')),
+    new ScriptedAdapter([{ toolCalls: [{ name: 'submit_verdict', args: { passed: false, verdict: 'impossible', evidence: '目标依赖的模块不存在，结构性不可满足' } }] }]),
+  );
+  const outImp = await checkNode(depsImp).run(ctxOf({ goal: '任务。验收标准：c1=测试全绿' }), null);
+  assert.equal(outImp.status, 'fail'); // 本任务仅协议字段，聚合终局在 Task 3
+  assert.equal(outImp.criteria![0].verdict, 'impossible');
+
+  // 映射：impossible 显式判定；met/not-yet 按 passed 推导（旧二值输出零破坏）
+  const depsMap = makeDeps(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t4-verdict-')),
+    new ScriptedAdapter([
+      { toolCalls: [{ name: 'submit_verdict', args: { passed: true, verdict: 'met', evidence: 'ok' } }] },
+      { toolCalls: [{ name: 'submit_verdict', args: { passed: true, verdict: 'met', evidence: 'ok' } }] },
+      { toolCalls: [{ name: 'submit_verdict', args: { passed: false, verdict: 'not-yet', evidence: '未绿' } }] },
+    ]),
+  );
+  const out1 = await checkNode(depsMap).run(ctxOf({ goal: '任务。验收标准：c1=测试全绿' }), null);
+  assert.equal(out1.criteria![0].verdict, undefined); // met 经 passed 推导，不落盘
+  const out2 = await checkNode(depsMap).run(ctxOf({ goal: '任务。验收标准：c1=测试全绿' }), null);
+  assert.equal(out2.criteria![0].verdict, undefined); // 旧输出无 impossible → passed:true 推导 met
+  const out3 = await checkNode(depsMap).run(ctxOf({ goal: '任务。验收标准：c1=测试全绿' }), null);
+  assert.equal(out3.criteria![0].verdict, undefined); // not-yet 经 passed 推导，不落盘
+
+  // 规则谓词不产生 verdict（二值语义不变）
+  const outRule = await checkNode({} as LoopDeps, { ruleCheckers: { c1: () => true } }).run(ctxOf({ goal: '任务。验收标准：c1=测试全绿' }), null);
+  assert.equal(outRule.status, 'done');
+  assert.equal(outRule.criteria![0].verdict, undefined);
+});
+
+test('T4-7 impossible 终局：check 判定不可满足 → 引擎 failed（不烧安全网）', async () => {
+  const deps = makeDeps(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t4-terminal-')),
+    new ScriptedAdapter([
+      '{"done":true,"reply":"已完成"}',
+      { toolCalls: [{ name: 'submit_verdict', args: { passed: false, verdict: 'impossible', evidence: '目标依赖已删除的模块' } }] },
+    ]),
+  );
+  const r = await resolveTemplate(deps, 'test-loop').engine.run('任务。验收标准：c1=测试全绿');
+  assert.equal(r.status, 'failed');
+  assert.ok((r.error ?? '').includes('unsatisfiable'), 'error 携带不可满足理由');
+  assert.ok(r.iterations < 100, 'impossible 短路，不烧迭代安全网');
+});
+
+test('T4-8 判据错误分级：fatal 立即终局、recoverable 重试 ≤3 后成功/暂停', async () => {
+  // ① fatal（401）：不重试 → NodeOutput.terminal failed
+  const fatal = new FlakyJudgeAdapter(99, new Error('401 Unauthorized'), '');
+  const outFatal = await checkNode(makeDeps(fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t4-fatal-')), fatal))
+    .run(ctxOf({ goal: '任务。验收标准：c1=测试全绿' }), null);
+  assert.equal(outFatal.terminal?.status, 'failed');
+  assert.ok((outFatal.terminal?.error ?? '').includes('Judge unavailable'));
+  assert.equal(fatal.calls, 1, 'fatal 不重试');
+
+  // ② recoverable：前 2 次超时、第 3 次成功 → 判定生效
+  const rec = new FlakyJudgeAdapter(2, new Error('ETIMEDOUT'), JSON.stringify({ passed: true, verdict: 'met', evidence: '第 3 次成功' }));
+  const outRec = await checkNode(makeDeps(fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t4-rec-')), rec))
+    .run(ctxOf({ goal: '任务。验收标准：c1=测试全绿' }), null);
+  assert.equal(outRec.status, 'done');
+  assert.equal(outRec.criteria![0].passed, true);
+  assert.equal(outRec.criteria![0].verdict, undefined); // met 经 passed 推导不落盘（Task 1 已登记语义）
+  assert.equal(rec.calls, 3, '初次 + 2 次重试');
+
+  // ③ recoverable 耗尽：4 次全超时 → NodeOutput.terminal paused
+  const exhaust = new FlakyJudgeAdapter(99, new Error('ETIMEDOUT'), '');
+  const outEx = await checkNode(makeDeps(fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t4-ex-')), exhaust))
+    .run(ctxOf({ goal: '任务。验收标准：c1=测试全绿' }), null);
+  assert.equal(outEx.terminal?.status, 'paused');
+  assert.ok((outEx.terminal?.error ?? '').includes('Judge temporarily unavailable'));
+  assert.equal(exhaust.calls, 4, '初次 + 3 次重试上限');
 });

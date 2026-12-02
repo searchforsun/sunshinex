@@ -1,12 +1,95 @@
 import type { Result } from './result';
 
-/** 多角色子 Agent 角色枚举 */
+/** 多角色子智能体 角色枚举 */
 export type AgentRole = 'planner' | 'developer' | 'tester' | 'reviewer';
+
+/** 极简 JSON Schema 形态（工具 parameters 与后续消息面共用；不覆盖全量规范，只登记声明面用到的关键字段） */
+export interface JsonSchema {
+  type?: string | string[];
+  description?: string;
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  items?: JsonSchema;
+  enum?: unknown[];
+  additionalProperties?: boolean | JsonSchema;
+  minItems?: number;
+  maxItems?: number;
+}
+
+/** 模型侧单次工具调用（消息视图形态；wire 层 tool_calls 由 adapter 聚合为此形态） */
+export interface ToolCallSpec {
+  id: string;
+  name: string;
+  /** 模型产出的原始入参 JSON 串；非法 JSON 不在类型层解析，由消费面 role:tool 回喂纠偏 */
+  argsJson: string;
+}
+
+/** OpenAI 协议兼容消息（D1：链为唯一事实源，消息为 buildMessages 的派生视图形态）。
+ *  assistant.reasoning 是思考模式的协议扩展载荷（DeepSeek/Qwen 系 reasoning_content）：交错思考端点
+ *  的硬约束是字段在场——''（空串）表示该轮零思考但字段须传、undefined 表示不传（旧任务轮/非思考端点，
+ *  OpenAI 本尊无此字段） */
+export type ChatMessage =
+  | { role: 'system'; content: string }
+  | { role: 'user'; content: string; images?: string[] }
+  | { role: 'assistant'; content: string | null; toolCalls?: ToolCallSpec[]; reasoning?: string }
+  | { role: 'tool'; content: string; toolCallId: string };
+
+/** 跨 Sunx 来源归属（2026-11-26 用户裁定「send_sunx_messages 前缀加上 fromSunx」）：
+ *  id=发送方 journalId（GUI 归因行点击跳转的寻址键），name=发送方实例名（显示面）。
+ *  随 user 事件 payload 进内核条目 → seg 行 → 快照/replay 全链原样贯通；旧档无此字段=普通用户条。
+ *  kind（2026-11-26 群组规格）：'sunx'=真实实例；'group'=群主虚拟身份（id=群 id，GUI 点击开群聊页）。
+ *  缺席=旧档，按 'sunx' 处理。 */
+export type SunxPeerKind = 'sunx' | 'group';
+export interface SunxPeerRef {
+  id: string;
+  name: string;
+  /** 发送方发送时刻的在飞轮次锚（kernel run 条目 seq；2026-11-26 用户裁定「点击气泡上蓝色 sunx
+   *  名字定位到对应发送气泡的轮次中」）——接收方点击归因行时打开发送方会话并滚到该轮；缺席=只能
+   *  打开会话（发送方已空闲/旧档） */
+  runSeq?: number;
+  /** 来源类型（群组规格）：'group'=群主虚拟身份；缺席/'sunx'=真实实例 */
+  kind?: SunxPeerKind;
+}
+
+/** 用户穿插行（GUI/TUI 提交与等待队列共载形）：text 正文；images 随行图片附件。
+ *  图片一律 dataURL 形态（`data:image/<fmt>;base64,<b64>`，上限 8 张）——自 HTTP 提交面起原样贯穿
+ *  转录条目/链 task 行/wire image_url 块，任何一层不再二次转码。
+ *  fromSunx=跨 Sunx 投递来源（排队期随行——drain 出队时归因不丢，出队气泡同显来源行） */
+export interface SteerLine {
+  text: string;
+  images?: string[];
+  fromSunx?: SunxPeerRef;
+}
+
+/** function calling 的 tools 字段下发形态（注册表 parameters 逐工具映射） */
+export interface ChatTool {
+  type: 'function';
+  function: { name: string; description: string; parameters?: JsonSchema };
+}
+
+/** chat 轮请求（消息视图 + 工具下发面；tool_choice 由适配器缺省 auto） */
+export interface ChatRequest {
+  messages: ChatMessage[];
+  tools?: ChatTool[];
+  signal?: AbortSignal;
+  effort?: ReasoningEffort;
+}
+
+/** chat 轮聚合结果：finish=stop 时 content 即 reply；finish=tool_calls 时 content 为旁白、toolCalls 为动作批；
+ *  reasoning=本轮思考增量聚合（思考模式端点返回、续轮须随 assistant 消息回传；未返回端点恒 undefined） */
+export interface ChatResult {
+  finish: 'stop' | 'tool_calls';
+  content: string;
+  toolCalls: ToolCallSpec[];
+  reasoning?: string;
+}
 
 /** 统一执行面上的工具描述 */
 export interface ToolSpec {
   name: string;
   description: string;
+  /** 参数 JSON Schema（function calling：API tools 字段下发形态；注册时逐工具声明，strict 兼容口径——additionalProperties:false、全字段 required、可选项 null 联合；确属自由入参的口子登记宽松点） */
+  parameters?: JsonSchema;
 }
 
 /** 技能清单（skills/{id}/skill.md 解析结果） */
@@ -15,10 +98,31 @@ export interface SkillManifest {
   name: string;
   description: string;
   version: string;
-  /** 技能模板形参名列表（阶段四技能调度：skillRef.params 按 manifest.params 白名单过滤） */
+  /** 技能模板形参名列表（skill 工具 resolve 时按 manifest.params 白名单过滤） */
   params?: string[];
   /** 技能形态（阶段四：prompt = 上下文注入模板；缺省视作 prompt） */
   kind?: 'prompt';
+  /** 技能所在目录绝对路径（装载/解析时带上）：技能
+   *  正文引用的伴随文件（脚本/资源）须按此目录解析，缺来源标注时模型按项目根解析找不到文件 */
+  sourceRoot?: string;
+}
+
+/** 智能体团队清单（teams/{id}/team.md 解析结果；spec 2026-11-04 §1.3）：成员按 id 引用 agents 注册表，
+ *  missing=装载期解析失败的成员 id（fail-soft，UI 警示、卡片只列存活成员） */
+export interface TeamManifest {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  /** 成员 agent id 白名单（空格分隔 frontmatter 词法，词法同 skills.params） */
+  members: string[];
+  /** 领队 member id（缺省 members 首个；必须 ∈ members） */
+  lead?: string;
+  enabled: boolean;
+  source: 'project' | 'user';
+  sourceDir: string;
+  /** members 中未解析到的 id（仅调用方提供 agentIds 时填充） */
+  missing: string[];
 }
 
 /** 项目上下文（SUNSHINE.md 解析结果） */
@@ -29,7 +133,7 @@ export interface ProjectContext {
 }
 
 /** Loop 节点类型 */
-export type LoopNodeKind = 'agent' | 'check' | 'gate' | 'router';
+type LoopNodeKind = 'agent' | 'check' | 'gate' | 'router';
 
 /** Loop 迭代上下文（预算账户：tokensUsed 累计、startedAt 起始时钟、termination 终止参数） */
 export interface LoopContext {
@@ -40,10 +144,10 @@ export interface LoopContext {
   termination: LoopTermination;
 }
 
-/** Loop 终止参数（迭代上限 / token 预算 / 超时） */
+/** Loop 终止参数（迭代上限 / token 硬顶（缺省不设，SUNSHINEX_MAX_TOKENS 显式注入）/ 超时） */
 export interface LoopTermination {
   maxIterations: number;
-  maxTokens: number;
+  maxTokens?: number;
   timeoutMs: number;
 }
 
@@ -53,6 +157,8 @@ export interface CriterionResult {
   desc: string;
   passed: boolean;
   evidence?: string;
+  /** 模型判据三值裁决（规则谓词不产生；缺省按 passed 推导 met/not-yet） */
+  verdict?: 'met' | 'not-yet' | 'impossible';
 }
 
 /** Loop 节点结构化输出 */
@@ -62,8 +168,12 @@ export interface NodeOutput {
   criteria?: CriterionResult[];
   route?: string;
   tokens: number;
+  /** 内层步骤 history（agent 节点透传，供调用方链式 seed 下一 run） */
+  history?: HistoryStep[];
   /** 内层执行的终止原因（agent 节点透传 Reactor 的 stopReason） */
   stopReason?: StopReason;
+  /** 节点请求引擎立即终局（check 判据 impossible / 判据不可恢复错误 → failed；可恢复重试耗尽 → paused） */
+  terminal?: { status: 'failed' | 'paused'; error: string };
 }
 
 /** Loop 节点公共字段 */
@@ -73,12 +183,12 @@ export interface LoopNodeBase {
 }
 
 /** Loop 节点执行结果（NodeOutput.status 引用） */
-export type LoopResult = 'pass' | 'fail' | 'done';
+type LoopResult = 'pass' | 'fail' | 'done';
 
 /* ===== Graph 编排层（阶段三） ===== */
 
 /** Graph 节点类型 */
-export type GraphNodeKind = 'loop' | 'agent' | 'gate' | 'ci';
+export type GraphNodeKind = 'loop' | 'agent' | 'gate';
 
 /** 节点执行产物（节点间数据流载体） */
 export interface GraphNodeOutput {
@@ -108,7 +218,8 @@ export interface GraphRunResult {
   pendingGates: string[];
   reply?: string;
   results: Record<string, GraphNodeOutput>;
-  /** 终止原因（新增）：done=全部完成；其余为护栏越限或 gate 挂起 */
+  /** 终止原因契约（D8）：护栏类终止（deadline/budget/max-steps）必带对应原因；
+   *  gate 挂起与节点失败不携带——undefined = 非护栏越限，下游不得将其解释为护栏触发 */
   stopReason?: StopReason;
 }
 
@@ -122,29 +233,75 @@ export interface GraphTermination {
 /** Graph 节点依赖容器（结构复用 LoopDeps 五件套，模型/工具/上下文同源零旁路） */
 export type GraphDeps = import('./loop/engine').LoopDeps;
 
-/** 工作流节点定义（数据形态；经 validateWorkflow 校验、instantiateWorkflow 装配执行） */
-export interface GraphNodeDef {
-  id: string;
-  kind: GraphNodeKind;
-  deps: string[];
-  config: Record<string, unknown>;
-}
-
-/** 工作流定义：零依赖数据契约（TS 类型 + 手写校验器等义 JSON Schema 语义，spec §3.6） */
-export interface WorkflowDef {
-  name: string;
-  nodes: GraphNodeDef[];
-  termination: GraphTermination;
-}
-
 /** 三档算力档位（模型路由） */
 export type ModelTier = 'small' | 'medium' | 'large';
 
-/** 记忆层级 */
-export type MemoryLevel = 'working' | 'episodic' | 'skill';
+/** 思考强度七档（OpenAI 兼容 reasoning_effort，请求级参数、不进提示词）：类型登记于 types.ts（新增共享类型须登记先例） */
+export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
-/** 工具类别（阶段四扩容：network=webfetch 等网络工具，external=MCP 服务器工具） */
-export type ToolCategory = 'read' | 'write' | 'bash' | 'network' | 'external';
+/** 输出样式分叉（交互面级 run 常量，进稳定段）：terminal=TUI 文字面（围栏带语言标签、图示走 ASCII）；缺省=仅 Markdown 通用约定 */
+export type OutputStyle = 'terminal';
+
+/** 会话形态（2026-11-14 sunx 编排者设计：profile 化会话按 kind 装配分叉）——'sunx'=编排会话
+ *  （章程提示词 + 分派工具白名单面），'standard'=既有普通会话；缺席=standard（可选性即兼容故事，
+ *  普通会话恒不落键不落档）。消费在后续任务（提示词面/工具面/serve 生命周期），此处只登记数据面 */
+export type SessionKind = 'standard' | 'sunx';
+
+/** todo_write 条目状态（规格 D5）：三态——「同刻恰一个 in_progress」为使用纪律，由工具 description 承载 */
+export type TodoStatus = 'pending' | 'in_progress' | 'completed';
+
+/** 会话 todo 清单条目（原 TUI 局部类型升格共享：harness 工具面与 TUI 状态面同源，规格 D2 单点状态面） */
+export interface TodoItem {
+  text: string;
+  status: TodoStatus;
+}
+
+/** 工具类别（阶段四扩容：network=webfetch 等网络工具，external=MCP 服务器工具，subagent=spawn 子智能体派生；
+ *  plan=exit_plan 交稿（2026-11-03 交稿协议：批次面串行独占 + 子面剔除） */
+export type ToolCategory = 'read' | 'write' | 'bash' | 'network' | 'external' | 'subagent' | 'ask' | 'worktree' | 'todo' | 'task' | 'plan';
+
+/** AskQuestion 问询请求（ask_question 工具入参钳制后的装配面；customIndex=「Other…」末项下标，allowCustom 时存在） */
+export interface AskUserRequest {
+  question: string;
+  options: Array<{ label: string; description?: string }>;
+  /** 多选形态：Space 勾选、Enter 提交全部勾选 */
+  multiple?: boolean;
+  /** 「Other…」自由输入项下标（allowCustom 时由工具执行面合成于末项） */
+  customIndex?: number;
+  /** 筛选卡标记（规格 D6，仅 TUI 渲染面消费）：调用方按 items.length > 8 设置；CLI stdin 编号回落与 headless 桩忽略降级 */
+  filterable?: boolean;
+  /** 子智能体路由归因（2026-11-14 用户裁定「子智能体支持 ask_question,路由到主对话」）：fork 子面
+   *  ask_question 经父 ask 接缝直通主对话挂起卡——askedBy=发起方标签(+板任务 id),GUI 卡头超链接
+   *  跳子智能体转录;主链直问无此字段 */
+  askedBy?: { label: string; taskId?: string };
+}
+
+/** AskQuestion 裁决三态：勾选 / 自定义文本 / 放弃（放弃属正常观察非错误，模型据此调整策略） */
+export type AskUserAnswer =
+  | { type: 'selected'; labels: string[] }
+  | { type: 'custom'; text: string }
+  | { type: 'dismissed' };
+
+/** 问询接缝：工具执行面经此挂起等用户裁决（TUI=会话问询管线 / CLI=TTY 编号输入 / headless=dismissed 桩） */
+export type AskUserSeam = (req: AskUserRequest) => Promise<AskUserAnswer>;
+
+
+/** 子智能体 spawn 入参（三形态：agent_id=注册/预设引用；prompt=内联临时；可同传=框定+任务） */
+export interface SubagentSpawnInput {
+  agent_id?: string;
+  prompt?: string;
+  /** 时间线卡片短标题（缺省 agent_id ?? 'subagent'） */
+  label?: string;
+  /** 隔离声明（规格 2026-09-23-subagent-worktree-isolation D2）：'worktree' = fork 前程序建专属树并在树内执行，收口随树生命周期；
+   * 入参优先于 agent.md frontmatter；工作区非 git 仓时静默降级为主工作区执行（D3） */
+  isolation?: 'worktree';
+  /** 预留语义位：v1 传 true 报 NOT_SUPPORTED（后台两段式后批开通） */
+  background?: boolean;
+  /** 追加消息目标（2026-11-22 用户裁定「spawn 追加消息」）：会话内已终态子智能体的 label 或后台任务 id。
+   * 在场 = 不 fork 新实例——新任务行尾追到该执行体的累计步（RunResult.steps 含种子行）作种子续跑，
+   * 复用其上下文；在飞/未知名 fail-fast（不静默降级为新建） */
+  resume?: string;
+}
 
 /** 模型路由决策留痕（tier + reason + 实际承载适配器，随 run 结果可观测） */
 export interface RouteDecision {
@@ -157,24 +314,132 @@ export interface RouteDecision {
 }
 
 /** TUI/GUI 公共事件面（阶段五 5A SessionEvents；运行时唯一旁路，缺省不发射） */
-export type SessionEventType =
+type SessionEventType =
   | 'token' | 'reasoning' | 'usage' | 'tool-call' | 'tool-result' | 'step'
   | 'route' | 'approval-request' | 'approval-resolved'
-  | 'done' | 'error';
+  | 'ctx' | 'done' | 'error' | 'notice' | 'model-start' | 'model-end'
+  // G14.89 user 回显帧:仅 daemon 队列自动续发 pump(HTTP 提交路径不产——GUI 本地回显)
+  | 'user'
+  // G14.100 runmeta 帧:run 收尾元数据广播(实时轮尾汇总条;journal 落档同步 pump)
+  | 'runmeta'
+  // P5 等待队列变更帧(spec §12):队列任何变更广播全量列表(payload.items)——TUI/GUI 实时识别,
+  // 退役快照轮询;不经 pump 主链(旁路帧:不喂转录内核/影子投影,防边界误闭合)
+  | 'queue'
+  // 委派/任务事件:delegation-* 为委派生命周期;task-* 为任务板(创建/状态/解锁/阻塞/加边/指派);
+  // teammate-created 为长驻成员名册直播(与 team-created 队卡同形);agent-message 为同队消息
+  | 'task-created' | 'task-status-changed' | 'task-unlocked' | 'task-blocked'
+  | 'task-dep-added' | 'task-assigned'
+  | 'team-created'
+  | 'teammate-created'
+  | 'delegation-started' | 'delegation-ended'
+  | 'agent-message'
+  // 后台任务账本直播(TaskRegistry submit/finish;GUI 后台任务页签/顶栏计数)
+  | 'bg-task'
+  // 记忆/学习技能清单变点(memory_write·沉淀管线落盘;GUI 对应页签主动重拉)
+  | 'catalog-changed'
+  // journal 铸造推送(2026-11-07 用户裁定「主动推送是基本能力」):首条实质事件建档即广播
+  // journalId(payload.journalId)——欢迎页升级链 GUI 即刻回填稳定身份,免对账轮询窗口
+  | 'journal-minted';
 
 export interface SessionEvent {
   type: SessionEventType;
   /** token/reasoning 增量文本 / step 动作摘要 / error 原因 */
   text?: string;
+  /** user 事件随行图片附件（dataURL 形态，≤8 张）：转录 user 条原样承载（快照/回放/链行全链贯通） */
+  images?: string[];
   /** 结构化载荷：tool 名与输入摘要、RouteDecision、done 统计等 */
   payload?: Record<string, unknown>;
   ts: number;
 }
 
+/** TaskBoard / 委派投影共享类型登记点（§3「新增共享类型一律在此登记」）：类型本体随域 reducer
+ *  单点（taskboard/model、delegation/projection）保持内聚，此处 type-only re-export 供跨层消费方
+ *  按唯一登记处引用（编译期擦除，零运行时环）。 */
+export type {
+  TaskStatus,
+  BoardTask,
+  TaskBoardState,
+  BoardEvent,
+} from './taskboard/model';
+export type {
+  DelegationKind,
+  DelegationStatus,
+  Delegation,
+  DelegationEventPayload,
+} from './delegation/projection';
+
+/** 工作区未提交变动文件行（共享登记点；本体自 serve/session-changes 上收——内核 RunMeta.changes
+ *  与 git 探测面共引此形，gui 侧另有同形局部声明不引） */
+export interface ChangeFile {
+  /** 仓库相对路径（/ 分隔） */
+  path: string;
+  status: 'modified' | 'added' | 'deleted' | 'untracked' | 'renamed';
+  /** numstat 增删行数（untracked 为 null——前端示「新建」） */
+  added: number | null;
+  deleted: number | null;
+  /** G14.100 untracked 新文件的行数（合计用——numstat 无 untracked） */
+  newLines?: number;
+}
+
+/** 轮次 checkpoint 文件行（2026-11-10 用户裁定「每轮精确看到自己的改动、能撤销」）：hash 寻址
+ *  <dataDir>/sessions/_blobs/<sha256>（write-snapshot 同库）；before=本轮首个 write/edit 前像
+ *  （缺场=非快照族改动如 bash——不支持本轮撤销）；after=轮末磁盘后像（撤销 staleness 闸门比对基准） */
+export interface TurnFileChange {
+  /** 项目根相对路径（/ 分隔） */
+  path: string;
+  /** 本轮改动前内容 blob hash（缺场=无前像，不可本轮撤销） */
+  before?: string;
+  /** 前像为「文件不存在」（本轮新建）——撤销=删文件 */
+  beforeDeleted?: boolean;
+  /** 轮末内容 blob hash */
+  after: string;
+  /** 轮末文件已不存在（本轮删除） */
+  afterDeleted?: boolean;
+}
+
+/** 产物来源：write/edit=工具面写盘声明；bash=收尾差集/mtime 网兜底；tool=模型 report_artifacts 显式声明 */
+export type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';
+
+/** 产物 kind 三类判别联合（2026-11-14 kind 化改宗,用户裁定「文件锚定狭隘」——网址/启动命令/入口
+ *  类产物非文件可表达）：file=项目内文件(自动三网只产此类且限白名单;声明面不限白名单);
+ *  url=网址(在线服务/部署页);command=启动/复现命令。title/desc 仅声明面携带(模型给的
+ *  人话名与说明,卡面第一/二行优先展示) */
+export type Artifact =
+  | { kind: 'file'; path: string; source: ArtifactSource; callId?: string; title?: string; desc?: string }
+  | { kind: 'url'; url: string; source: 'tool'; title?: string; desc?: string }
+  | { kind: 'command'; command: string; source: 'tool'; title?: string; desc?: string };
+
+/** 产物身份键（合流/去重单点）：file=path(归一 /),url=原串,command=trim 原串 */
+export function artifactKey(a: Artifact): string {
+  if (a.kind === 'file') return `f:${a.path.replaceAll('\\', '/')}`;
+  if (a.kind === 'url') return `u:${a.url}`;
+  return `c:${a.command.trim()}`;
+}
+
+/** 交付物扩展名白名单（2026-11-12 spec §3.2 非代码口径，用户裁定）：内核声明钩与 bash 兜底
+ *  共用单点；GUI 侧类目标签副本在 gui/src/artifacts.ts */
+const ARTIFACT_EXTS: ReadonlySet<string> = new Set([
+  'md', 'txt', 'pdf', 'rst',
+  'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg',
+  'xlsx', 'xls', 'csv', 'tsv',
+  'pptx', 'ppt', 'docx', 'doc',
+  'json', 'yaml', 'yml', 'toml', 'xml',
+]);
+
+/** 项目根相对路径是否交付物（基名扩展名判，大小写不敏感；点开头顶格不认） */
+export function isDeliverablePath(relPath: string): boolean {
+  const base = relPath.replaceAll('\\', '/').split('/').pop() ?? '';
+  const dot = base.lastIndexOf('.');
+  return dot > 0 && ARTIFACT_EXTS.has(base.slice(dot + 1).toLowerCase());
+}
+
+/** 审批卡种类（spec 5.2）：'read' 为读围栏（D1）新增通道 */
+type ApprovalKind = 'command' | 'mcp' | 'webfetch' | 'websearch' | 'write' | 'read';
+
 /** 终端化审批请求（guard asker 注入点契约，Task 2 接入） */
 export interface ApprovalRequest {
   id: string;
-  kind: 'command' | 'mcp' | 'webfetch' | 'websearch' | 'write';
+  kind: ApprovalKind;
   subject: string;
   reason?: string;
 }
@@ -186,22 +451,30 @@ export interface KbHit {
   id: string;
   text: string;
   score: number;
+  /** 来源文件相对路径（D28 下泄）：索引期随 meta 落库、检索期回填——模型引用命中出处全靠它；
+   *  旧索引/无 meta 的命中不带该键（可选字段，消费方不得假定在场） */
+  file?: string;
 }
 
-/** 技能引用（运行时上下文注入载体：id 定位技能，params 填充 manifest.params 模板形参） */
-export interface SkillRef {
-  id: string;
-  params?: Record<string, string>;
-}
-
-/** MCP 服务器装配配置（SUNSHINE.md「MCP 服务器」分区解析产物）。transport 缺省 = stdio（既有配置零改动）；url 仅远程传输（http/sse）使用，command/args 仅 stdio 使用 */
+/** MCP 服务器装配配置（项目级 .sunshinex/mcp.json 与全局 ~/.sunshinex/mcp.json 的 `mcpServers` 键解析产物，项目级 id 撞名遮蔽全局）。transport 缺省 = stdio；url 仅远程传输（http/sse）使用，command/args 仅 stdio 使用。
+ *  2026-10-26 用户实测第三种主流形态：`{ url, headers, enabled }`（gitnexus 风格）——headers 随 http/sse
+ *  请求透传（Bearer 鉴权面）、enabled=false 整机停用（装配与 guard 名单同跳过）、无 scheme url 容错补 http:// */
 export interface McpServerConfig {
   name: string;
   command?: string;
   args?: string[];
+  /** 仅 stdio 传输使用（子进程环境，叠加继承宿主环境，cfg 键覆盖宿主同名）；http/sse 无子进程不消费 */
   env?: Record<string, string>;
+  /** 仅插件贡献 server 使用（用户 mcp.json 无此面）：manifest 中 '.' 表示插件目录，名单合成期（pluginMcpServers）已解析为插件根绝对路径，此处直传 stdio spawn */
+  cwd?: string;
   transport?: 'stdio' | 'http' | 'sse';
   url?: string;
+  /** 仅 http/sse 传输使用：随请求透传的 HTTP 头（Authorization 等），值域 string→string */
+  headers?: Record<string, string>;
+  /** false = 整机停用：装配跳过（工具不注册）；缺省/true = 启用 */
+  enabled?: boolean;
+  /** 停用的工具名清单（短名，非 mcp__server__tool 全名）：装配期过滤不注册 */
+  disabledTools?: string[];
 }
 
 /** Embedding 供给端接缝（阶段四向量知识库：local-json 后端与未来远端实现均实现此接口） */
@@ -220,13 +493,34 @@ export interface ExecResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
+  /** 超时转后台（后台任务线规格 D5）：timedOut=true 时携带仍存活的子进程，调用方登记后台任务并接管输出流 */
+  child?: import('child_process').ChildProcess;
+  /** 工具结果随行图片（dataURL，MCP image content/截屏回流）：链行 images 通道的数据源；
+   *  生产者负责视觉规范编码（≤1568 边/JPEG q0.85），harness 层零转码 */
+  images?: string[];
+}
+
+/** exec 透传选项（后台任务线 T2）：timeoutToBackground=true 时超时不杀进程，把存活子进程经 ExecResult.child 交回调用方 */
+export interface ExecOpts {
+  cwd?: string;
+  timeoutMs?: number;
+  timeoutToBackground?: boolean;
+  /** Landlock launcher 前缀（spec 5.4）：由安全链组装、ProcessSandbox 消费；缺省无围栏 */
+  wrap?: { file: string; args: string[] };
 }
 
 /** Tool 执行后端：命令与文件 IO 的统一执行面（process 现行，Docker/SSH 预留接口位） */
 export interface ToolBackend {
   /** 后端标识，如 process / docker / ssh */
   readonly name: string;
-  exec(cmd: string, opts?: { cwd?: string; timeoutMs?: number }): Promise<Result<ExecResult>>;
+  exec(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>>;
+  /** 后台执行（后台任务线）：提交即返回 pid；stdout/stderr 经 onData 增量回调，进程退出经 onExit 回调（exitCode 语义同 exec）。
+   *  平台形态（spawn/detached/进程组收割）只允许落 ProcessSandbox 本文件（CLAUDE.md §14） */
+  execBackground?(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void }): Promise<Result<{ pid: number }>>;
+  /** 按进程组/进程树终止后台任务（task_stop 单点后端） */
+  killBackground?(pid: number): void;
+  /** 挂起/恢复后台任务进程树（GUI 暂停钮后端）：win32 走 ntdll 挂起（树枚举），POSIX SIGSTOP/SIGCONT。
+   *  返回 true=树已挂起/恢复（账本据此翻状态），false=进程已死等不可挂起（状态不动） */
   readFile(absPath: string): string;
   /** 写入含父目录自动创建（维持现行 write 语义） */
   writeFile(absPath: string, content: string): void;
@@ -236,26 +530,75 @@ export interface ToolBackend {
 /** 权限决策 */
 export type PermissionDecision = 'allow' | 'ask' | 'deny';
 
-/** 上下文条目 */
+/** 上下文条目（kind 联合只登记有生产者的四类；tool/result 权重无生产者已随 S8① 清出） */
 export interface ContextItem {
-  kind: 'system' | 'instruction' | 'memory' | 'history' | 'tool' | 'result';
+  kind: 'system' | 'instruction' | 'memory' | 'history';
   content: string;
   meta?: Record<string, unknown>;
 }
 
-/** 工具执行器签名（经安全链执行） */
-export type ToolExecutor = (input: ToolInput) => Promise<ExecResult>;
+/** 工具执行期安全缝（registry 注入，规格 2026-09-23-subagent-worktree-isolation D6）：结构最小面——
+ * exec 借它锚定**运行期链**的 execCwd 与命令判界（fork 子链 withRoot 换根克隆注入即生效）；
+ * 可选参数缺省即旧行为，闭包捕获装配链的既有工具零改动 */
+export interface RuntimeSafetyGate {
+  execCwd(): string;
+  execCommandAllowed(cmd: string): { allowed: true } | { allowed: false; reason: string };
+  /** 后台 exec 分支的 landlock 包装（spec 5.4；前台经 run 转发在链内取围栏；缺省无围栏） */
+  execWrap?(cmd: string): Promise<{ file: string; args: string[] } | null>;
+  /** 前台 exec 执行面转发（D19-a）：判界+landlock 包装在链内 run 单点——隔离子链（withRoot 克隆）的
+   *  写围栏随执行期链锚专属树，不再锚闭包装配链（其可写根恒主根）；缺省回落调用方闭包链（旧行为） */
+  run?(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>>;
+}
+
+/** 工具执行器签名（经安全链执行；第二参为执行期安全缝，registry 注入） */
+export type ToolExecutor = (input: ToolInput, runtimeSafety?: RuntimeSafetyGate) => Promise<ExecResult>;
 
 /** 终止原因：done=正常完成；model-error=模型调用失败；其余为护栏触发（D7 顺序：超时 → 预算 → 迭代/步数） */
-export type StopReason = 'done' | 'max-steps' | 'deadline' | 'budget' | 'model-error';
+/** 任务终态原因（interrupted=用户主动中断：Esc/Ctrl+C 触发，模型与工具调用经 AbortSignal 尽快停下） */
+export type StopReason = 'done' | 'max-steps' | 'deadline' | 'budget' | 'model-error' | 'interrupted';
 
 /** 护栏可返回的越限原因（不含「正常完成」与「模型失败」——那两类由调用方判定） */
 export type LimitReason = Extract<StopReason, 'max-steps' | 'deadline' | 'budget'>;
 
 /** TUI 提交的收口投影：只暴露会话层需要的「是否完成 / 终答 / 用量 / 终止原因」，不泄漏引擎结果内部形态 */
+/** 跨 run 链式执行的步骤记录（与 Reactor StepRecord 同形；类型自包含，types 层不反向依赖 harness） */
+
+/** 链行动作词汇（N11③ 单点登记）：写链方按此登记；收窄 HistoryStep.action 使新动作进链前须在此扩员，
+ *  消费面（messages.ts buildMessages）按动作分流——note/notice 同义分裂由此可检 */
+export type ChainAction =
+  | 'task' /* 指令行：任务/plan 步/goal（reactor/subagent/tui/context/graph） */
+  | 'plan' /* 计划书全文（历史档回放兼容词位:现行计划书经 exit_plan 协议以 note 行入链;messages 按 task 同形态透出） */
+  | 'reply' /* 收束正文（reactor） */
+  | 'note' /* 运行备注（reactor/subagent/tui/graph） */
+  | 'notice' /* 用户可见提示（reactor/loop/harness/context/tui） */
+  | 'phase' /* 模型旁白（reactor，messages.ts PHASE_ACTION） */
+  | 'tool-call' /* 工具调用行（reactor，messages.ts TOOL_CALL_ACTION） */
+  | 'tool-result' /* 工具观察行（reactor，messages.ts TOOL_RESULT_ACTION） */
+  | 'deficit' /* 修正环验收缺口（loop check） */
+  | 'node' /* graph/子智能体节点结论行（graph nodes/subagent） */
+  | 'memory' /* 记忆注入行（subagent fork 前缀） */
+  | 'role' /* 角色框定行（subagent fork 前缀） */
+  | 'env'; /* 环境事实行（2026-11-23 路线一：worktree 翻转/回退对齐/压缩重建——当前工作目录权威行,尾追 supersedes,局部压缩折后由 ensure 重建） */
+
+export interface HistoryStep {
+  step: number;
+  action?: ChainAction;
+  observation: string;
+  /** 该行随行图片附件（用户任务行/穿插行；dataURL 形态）：buildMessages 按 task/plan 行透出为
+   *  image_url 内容块；随 journal chain 行整对象落档——restore 后旧轮图片同样回放 */
+  images?: string[];
+  /** 该轮模型思考原文（思考模式端点的 reasoning_content）：工具调用续轮回传的载荷载体，
+   *  挂在 phase 行（在场时）或批首 tool-call 行；buildMessages 仅当前任务轮透出（旧轮剥离防膨胀） */
+  reasoning?: string;
+  /** 思考持续秒数（首条 reasoning 增量→轮收束；G14.24 回放思考行时长面,与 reasoning 同行伴生） */
+  thinkSeconds?: number;
+}
+
 export interface RunOutcome {
   done: boolean;
   reply?: string;
   tokensUsed: number;
   stopReason?: StopReason;
+  /** 本 run 的步骤 history：/plan 逐步执行经 seedHistory 续入下一 run（前缀缓存连续性） */
+  history?: HistoryStep[];
 }

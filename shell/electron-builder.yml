@@ -1,0 +1,71 @@
+# H3-T3→v2 electron-builder 配置（win 单安装包：NSIS；用户裁定对齐业界命名 kebab-case 无空格，portable 产物退役）。
+# 镜像仅运行时传，双 env 口径（缺任一即有 github 直拉慢/超时面）：
+# ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/（electron zip 本体）
+# ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/（winCodeSign/nsis 等 builder 二进制）
+appId: dev.sunshinex.app
+productName: Sunshinex
+directories:
+  # 打包产物落 shell/release/（根 .gitignore 已忽略；安装包 sunshinex-<ver>-<os>-<arch>-setup.exe）
+  output: release
+# asar 默认开：入包仅壳主进程束 out/main.cjs + package.json（main 指向）。
+# shell 无生产依赖（devDeps 不入包），daemon 三资源全走 extraResources 平铺 resources/——
+# 原生模块（node-pty .node）与运行时 require/spawn 面不可入 asar。
+files:
+  - out/**
+  - package.json
+extraResources:
+  # GUI 静态（gui vite 构建产物，仓根 dist-gui）
+  - from: ../dist-gui
+    to: dist-gui
+  # daemon 双入口 esbuild CJS 束（H3-T2 build:app 产物）
+  - from: ./build/app-dist
+    to: app-dist
+  # cloudflared 内嵌二进制（反馈轮 2026-11-30「随安装包走,不下载」）：链上前置 ensure-vendor.mjs
+  # 保证四平台件在位（缺则官方源钉版本下载+sha256 校验）；装机落 resources/vendor/cloudflared——
+  # ExposeManager resolveVendorBinary 打包臂候选命中,零下载零弹窗
+  - from: ../vendor/cloudflared
+    to: vendor/cloudflared
+  # node-pty 实目录装配（dist script 前置 scripts/prepare-pty-resource.mjs 生成；
+  # pnpm symlink 解析在脚本内完成）。to 落 resources/node_modules/node-pty——
+  # resources/app-dist/daemon.cjs 束内 require('node-pty') 沿 node_modules 上溯解析恰命中
+  - from: ./build/node-pty
+    to: node_modules/node-pty
+  # 插件体系（2026-10-27）：内置两插件进安装包（manifest/skills/computer-use server 单文件束）——
+  # 装载器内置根候选探测命中 resources/plugins（src/config/plugins.ts BUILTIN_ROOT_CANDIDATES）。
+  # 剥 node_modules：两插件 server 均单文件束（依赖内联,目标机零补装——发版链 release.mjs 现构建
+  # 两束后此处才打包;dev 形态产物 gitignore,跑 plugins/*/build.mjs 现构建）
+  - from: ../plugins
+    to: plugins
+    filter:
+      - '**/*'
+      - '!**/node_modules/**'
+      - '!**/test/**'
+      - '!**/*.test.ts'
+      - '!**/*.test.js'
+# 产物命名单点（2026-11-09 对齐 electron-builder 标准写法 名称-版本-系统-架构，Mattermost 等同款）：
+# ${os}=win/mac/linux、${arch}=x64/arm64（deb/rpm 等自动换发行版惯用名）。显式模板下默认架构
+# 不被省略——每个产物都带系统+架构，多架构同版本并存不撞名
+artifactName: sunshinex-${version}-${os}-${arch}.${ext}
+win:
+  icon: assets/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  # 桌面/开始菜单快捷方式 NSIS 助手默认预勾(2026-10-28 用户实测「没有桌面图标」——安装时
+  # 两处均未勾且无兜底;显式声明防再犯)
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  # 安装程序加 -setup 后缀（与将来的便携版区分）；其余同顶层模板
+  artifactName: sunshinex-${version}-${os}-${arch}-setup.${ext}
+  # 自定义完成页(2026-11-19 用户复测「点击完成未响应」):模板 StartApp 走
+  # StdUtils::ExecShellAsUser,在安装器 UI 线程等应用首窗输入空闲——冷机 Defender 扫描
+  # 拖慢首启时整窗卡死。改由 Explorer 分离拉起(见 assets/installer.nsh 头注)
+  include: assets/installer.nsh
+# node-pty 1.1.0 为 N-API（node-addon-api）构建，ABI 跨 Electron/Node 版本稳定；
+# H1/H2 壳冒烟（dev 态 Electron 主进程 in-process 加载同一二进制）已实证免重建——
+# 关闭 electron-builder 重编译（npmRebuild 走 node-gyp 全量重建，win 下慢且引入工具链依赖）
+npmRebuild: false

@@ -1,0 +1,372 @@
+import { memo, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import type { SessionRow, WorkspaceRow } from '../connection';
+import { t, useLanguage } from '../i18n';
+import { isRemoteExpose } from '../ui-util';
+import { Archive, ChevronRight, Folder, FolderOpen, FolderTree, MoreHorizontal, SquarePen, X } from 'lucide-react';
+import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
+import { SessionRowMenu } from './session-row-menu';
+import { FolderAddIcon, visibleWorkspaces, wsName } from './project-menu-util';
+
+/** 项目排序模式(2026-10-31 用户裁定三选):created=创建时间新→旧 / updated=更新时间新→旧 /
+ *  natural=名称自然顺序;选择持久化 localStorage */
+type WsSortMode = 'created' | 'updated' | 'natural';
+const WS_SORT_KEY = 'sunshinex.ws-sort';
+const WS_SORT_LABELS: Record<WsSortMode, { en: string; zh: string }> = {
+  created: { en: 'Created time', zh: '创建时间' },
+  updated: { en: 'Updated time', zh: '更新时间' },
+  natural: { en: 'Natural order', zh: '自然顺序' },
+};
+const loadWsSort = (): WsSortMode => {
+  const v = localStorage.getItem(WS_SORT_KEY);
+  return v === 'created' || v === 'natural' ? v : 'updated';
+};
+/** 客户端重排(服务端缺省 mtime 新→旧;旧 daemon 无 createdAt 时该维度回退 mtime) */
+const sortRows = (rows: WorkspaceRow[], mode: WsSortMode): WorkspaceRow[] => {
+  const out = [...rows];
+  if (mode === 'updated') out.sort((a, b) => b.mtime - a.mtime);
+  else if (mode === 'created') out.sort((a, b) => (b.createdAt ?? b.mtime) - (a.createdAt ?? a.mtime));
+  else out.sort((a, b) => wsName(a).localeCompare(wsName(b), undefined, { numeric: true, sensitivity: 'base' }));
+  return out;
+};
+
+/** PROJECTS 区(D32 批PM-3 自 ProjectMenu 平移,行为零变化):分区头(折叠 + 添加工作区)
+ *  + 工作区组列表(展开惰拉会话/组内行 attach)。纯渲染件,数据/动作 props 注入——
+ *  分区折叠与添加工作区在途态(actionError/busy)留宿主。 */
+interface ProjectsSectionProps {
+  readonly projectsOpen: boolean;
+  readonly onToggleProjects: () => void;
+  readonly busy: boolean;
+  readonly onAddWorkspace: (e: ReactMouseEvent<HTMLButtonElement>) => void;
+  readonly actionError: string;
+  readonly rows: WorkspaceRow[] | null;
+  readonly listError: string;
+  /** 展开中的组 slug 集(2026-11-18 用户裁定「打开项目菜单不要自动关闭另一个项目的」:多组同开) */
+  readonly openSlugs: ReadonlySet<string>;
+  /** 组会话行/错误按 slug 分桶(各组独立惰拉) */
+  readonly sessionsBySlug: Readonly<Record<string, SessionRow[] | null>>;
+  readonly sessionsErrorBySlug: Readonly<Record<string, string>>;
+  /** G14.2xx 组内会话默认收窄:24h 内活跃全显(上限 10),显示更多放全量,收起复位(按组分桶) */
+  readonly showAllBySlug: Readonly<Record<string, boolean>>;
+  readonly onGroupShowMore: (slug: string) => void;
+  /** 移除工作区(2026-10-23 用户裁定):组头 ⋯→移除——仅摘出侧栏,数据保留;重新添加即原地加回 */
+  readonly onRemoveWorkspace: (slug: string) => void;
+  /** 目录页签(2026-10-23 用户裁定):组头目录钮——开当前会话/项目第一会话的目录页签 */
+  readonly onOpenDirectory: (root: string) => void;
+  /** 2026-10-24 用户裁定:会话行 hover tooltip 分支信息(root→current branch;ProjectMenu 缓存拉取) */
+  readonly branchByRoot?: Record<string, string>;
+  readonly activeRoot: string;
+  readonly activeSessionId: string;
+  readonly runningIds: ReadonlySet<string>;
+  readonly journalOfSession: ReadonlyMap<string, string>;
+  readonly isUnseen: (id: string, updatedAt: number) => boolean;
+  readonly onToggleGroup: (row: WorkspaceRow) => void;
+  readonly onComposeIn: (root: string) => void;
+  readonly onAttach: (root: string, journalId: string, journalUpdatedAt?: number) => void;
+  /** T6 行内归档(落库 + 宿主重拉;确认 morph 由本组件行级 confirmId 承载) */
+  readonly onArchiveRow: (id: string, archived: boolean) => void;
+  /** T6 归档页入口(组头归档箱钮;可选——未配时钮不渲染) */
+  readonly onOpenArchived?: () => void;
+  /** 2026-10-21 用户裁定:归档层模式——组头改题「归档会话」+X 退出,列表体整替为归档行 */
+  readonly archiveMode?: boolean;
+  /** 归档层作用域(2026-11-16 用户裁定「归档 Sunx ≠ 归档会话」;2026-11-22 用户裁定「通道归档
+   *  单独成域」):标题随域——'sunx'=「归档 Sunx」,'channel'=「归档通道」 */
+  readonly archiveScope?: 'session' | 'sunx' | 'channel';
+  readonly onExitArchive?: () => void;
+  /** 置顶(2026-10-21,GUI 专属):已钉 journalId 集(列表滤除)+ 行 hover 状态点位置顶钮。
+   *  onPinRow 载荷携 kind 快照(PinEntry 形态字段,菜单分支消费) */
+  readonly pinnedIds: ReadonlySet<string>;
+  readonly onPinRow: (row: { id: string; root: string; title?: string; updatedAt: number; kind?: string }) => void;
+}
+
+export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSectionProps): JSX.Element {
+  useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,2026-11-16 混排根修)
+  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, sessionsErrorBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onOpenDirectory } = props;
+  /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
+  const [confirmId, setConfirmId] = useState('');
+  useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
+  /** 项目排序(2026-10-31 用户裁定三选:创建时间/更新时间/自然顺序):组头排序钮弹层切换,
+   *  localStorage 持久化;服务端缺省序=mtime 新→旧,客户端按模式重排 */
+  const [wsSort, setWsSort] = useState<WsSortMode>(loadWsSort);
+  const [sortOpen, setSortOpen] = useState(false);
+  const pickSort = (m: WsSortMode): void => {
+    setWsSort(m);
+    localStorage.setItem(WS_SORT_KEY, m);
+    setSortOpen(false);
+  };
+  /** 组头 ⋯ 移除弹层(2026-10-23):存锚点坐标+slug,弹层随组头右缘下开 */
+  const [removeAsk, setRemoveAsk] = useState<{ slug: string; x: number; y: number } | null>(null);
+  if (archiveMode === true) {
+    /* 归档层(2026-10-21 用户裁定):组头=「归档会话」+X 退出(无折叠无归档/新增钮);列表体=归档行 */
+    return (
+      <>
+        <div className="sx-side-head sx-side-head-row sx-side-head-btn">
+          <span>{archiveScope === 'sunx' ? t('Archive Sunx', '归档 Sunx') : archiveScope === 'channel' ? t('Archive channels', '归档通道') : t('Archived sessions', '归档会话')}</span>
+          <span className="sx-side-head-actions">
+            <button type="button" className="sx-iconbtn sx-archive-exit" data-tip={t('Exit archive', '退出归档')}
+              aria-label="exit archive"
+              onClick={(e) => { e.stopPropagation(); onExitArchive?.(); }}>
+              <X size={14} strokeWidth={1.75} />
+            </button>
+          </span>
+        </div>
+        {actionError !== '' && <p className="home-error">{actionError}</p>}
+      </>
+    );
+  }
+  return (
+    <>
+        <div
+          className="sx-side-head sx-side-head-row sx-side-head-btn"
+          role="button"
+          aria-expanded={projectsOpen}
+          tabIndex={0}
+          onClick={onToggleProjects}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onToggleProjects();
+            }
+          }}
+        >
+          <span>{t('Projects', '项目')}</span>
+          <ChevronRight size={14}
+            strokeWidth={2}
+            aria-hidden="true"
+            className={`sx-side-chev${projectsOpen ? ' open' : ''}`}
+          />
+          {/* 2026-10-21 用户裁定:归档钮挨着新项目钮右侧成簇贴右——组头 space-between 会把裸子元素撑散,包右贴容器 */}
+          <span className="sx-side-head-actions">
+            {/* 排序钮(2026-10-31 用户裁定:归档左侧)+三选弹层(SortPop 共用件) */}
+            <SortPop
+              open={sortOpen}
+              ariaLabel={t('Sort projects', '项目排序')}
+              buttonLabel="sort projects"
+              items={(['created', 'updated', 'natural'] as const).map((m) => ({ mode: m, label: t(WS_SORT_LABELS[m].en, WS_SORT_LABELS[m].zh) }))}
+              mode={wsSort}
+              onPick={pickSort}
+              onClose={() => setSortOpen(false)}
+              onToggle={() => setSortOpen((v) => !v)}
+            />
+            {onOpenArchived !== undefined && (
+              <button type="button" className="sx-iconbtn" data-tip={t('Archived sessions', '归档会话')}
+                aria-label="archived sessions"
+                onClick={(e) => { e.stopPropagation(); onOpenArchived(); }}>
+                <Archive size={14} strokeWidth={1.75} />
+              </button>
+            )}
+            {!isRemoteExpose() && (
+              <button
+                type="button"
+                className="sx-iconbtn"
+                aria-label="add workspace"
+                data-tip={t('Open a folder as workspace', '打开文件夹作为工作区')}
+                disabled={busy}
+                onClick={onAddWorkspace}
+              >
+                <FolderAddIcon size={14} />
+              </button>
+            )}
+          </span>
+        </div>
+        <div className={`sx-collapse${projectsOpen ? ' open' : ''}`}>
+          <ul className="workspace-list sx-groups" aria-label="workspace groups">
+            {rows === null && listError === '' && <li className="home-loading">{t('Loading workspaces…', '加载工作区…')}</li>}
+            {listError !== '' && (
+              <li className="home-error" role="alert">
+                {listError.startsWith('-> 401')
+                  ? t('Token expired — reopen the URL printed by `serve` (or append ?token=<new> to the address)', 'token 已失效——请重新打开 serve 启动时打印的链接(或在地址后追加 ?token=<新 token>)')
+                  : listError}
+              </li>
+            )}
+            {rows !== null && rows.length === 0 && (
+              <li className="home-empty">{t('No projects yet', '暂无项目')}</li>
+            )}
+            {actionError !== '' && (
+              <li className="home-error" role="alert">
+                {actionError}
+              </li>
+            )}
+            {visibleWorkspaces(sortRows(rows ?? [], wsSort)).map((row) => {
+              const root = row.root; // const 捕获:root 收窄可入回调
+              // 本组数据/开合态(2026-11-18 多组同开:各行只读自己的桶,互不串档)
+              const groupSessions = sessionsBySlug[row.slug] ?? null;
+              const groupSessionsError = sessionsErrorBySlug[row.slug] ?? '';
+              const groupOpen = openSlugs.has(row.slug);
+              // G14.2xx 组内会话默认收窄:默认显 24h 内活跃(最多 10;活跃不足 10 有几条显几条),
+              // 「显示更多」放全量、「收起」复位;当前打开的会话恒显(避免点开后从列表消失)
+              const now24 = Date.now() - 24 * 60 * 60 * 1000;
+              const sorted24 = (groupSessions ?? []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
+              const activeN = sorted24.filter((sr) => sr.updatedAt >= now24).length;
+              const defN = Math.min(10, Math.max(activeN, 1));
+              const showAll = showAllBySlug[row.slug] === true;
+              const isActiveRow = (sr: SessionRow) =>
+                activeSessionId !== '' && (sr.liveSessionId === activeSessionId || journalOfSession.get(activeSessionId) === sr.id);
+              // 置顶滤除先行(2026-10-22 用户裁定:分页只数实际可显示行——钉/归档过滤不计为隐藏内容)
+              const listable = sorted24.filter((sr: SessionRow) => !pinnedIds.has(sr.id));
+              const headRows = showAll ? listable : listable.slice(0, defN);
+              const tailRows = showAll ? [] : listable.slice(defN).filter((sr: SessionRow) => isActiveRow(sr));
+              const visible = [...headRows, ...tailRows];
+              const hidden = listable.length - visible.length;
+              const groupShowMore = () => onGroupShowMore(row.slug);
+              return (
+                <li
+                  key={row.slug}
+                  className={`workspace-item${root === undefined ? ' no-root' : ''}`}
+                  style={{ position: 'relative' }}
+                >
+                  <div className="workspace-row" style={{ display: 'flex', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className={`workspace-toggle sx-group-head${root !== undefined && root === activeRoot ? ' active' : ''}`}
+                      disabled={root === undefined}
+                      aria-expanded={groupOpen}
+                      data-root={root} /* 2026-10-23:路径 tooltip 退役后,测试定位改走无视觉 data-root */
+                      onClick={() => onToggleGroup(row)}
+                    >
+                      <span className="sx-ws-folder" aria-hidden="true">
+                        {groupOpen ? <FolderOpen size={16} strokeWidth={1.75} /> : <Folder size={16} strokeWidth={1.75} />}
+                      </span>
+                      <span className="ws-slug sx-ws-name">{wsName(row)}</span>
+                    </button>
+                    {/* 2026-10-28 用户裁定:计数徽章移出组头按钮,作为行内均匀项贴 ⋯ 簇左侧
+                        (与行尾按钮同距同节奏;点击同切换组展开) */}
+                    {/* 2026-10-28 用户裁定:四图标簇(计数/⋯/目录/新会话)静默态整簇隐没不占位,
+                        项目名占满全行;行 hover/focus 整簇淡入覆盖名尾(左缘渐隐垫保可读) */}
+                    <span className="ws-row-actions">
+                      <button
+                        type="button"
+                        className="ws-count sx-count"
+                        aria-label={`${t('Sessions', '会话数')} ${row.sessionCount}`}
+                        disabled={root === undefined}
+                        onClick={() => onToggleGroup(row)}
+                      >
+                        {row.sessionCount}
+                      </button>
+                      {/* 组头 ⋯ 移除钮(2026-10-23 用户裁定:hover 显形 sx-iconbtn 同款,居新会话钮左侧;点击弹「移除」) */}
+                      <button
+                        type="button"
+                        aria-label={`workspace actions ${row.slug}`}
+                        className="sx-iconbtn"
+                        data-tip={t('Workspace actions', '工作区操作')}
+                        onMouseDown={(e) => e.stopPropagation()} // 锚钮自身不触发 document 外点收(toggle 不被击穿)
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const r = e.currentTarget.getBoundingClientRect();
+                          setRemoveAsk((v) => (v?.slug === row.slug ? null : { slug: row.slug, x: Math.round(r.right), y: Math.round(r.bottom) }));
+                        }}
+                      >
+                        <MoreHorizontal size={14} strokeWidth={1.75} />
+                      </button>
+                      {/* 组头目录钮(2026-10-23 用户裁定):⋯ 与新会话之间——开当前会话/项目第一会话的
+                          目录页签 */}
+                      {root !== undefined && (
+                        <button
+                          type="button"
+                          aria-label={`open directory ${row.slug}`}
+                          className="sx-iconbtn"
+                          data-tip={t('Open directory tab', '打开目录页签')}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenDirectory(root);
+                          }}
+                        >
+                          <FolderTree size={14} strokeWidth={1.75} />
+                        </button>
+                      )}
+                      {root !== undefined && (
+                        <button
+                          type="button"
+                          aria-label={`new session in ${row.slug}`}
+                          className="sx-iconbtn"
+                          data-tip={t('New chat in this project', '在此项目中新对话')}
+                          onClick={() => onComposeIn(root)}
+                        >
+                          <SquarePen size={14} strokeWidth={1.75} />
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                  {root !== undefined && (
+                    <div className={`sx-collapse${groupOpen ? ' open' : ''}`}>
+                      <ul className="session-list" aria-label="sessions">
+                        {groupSessionsError !== '' && <li className="home-error">{groupSessionsError}</li>}
+                        {/* G14.35:RECENTS 只收默认锚点会话,组内列表恢复展示本项目全部会话 */}
+                        {groupSessions !== null && groupSessions.length === 0 && (
+                          <li className="no-sessions">{t('No sessions', '暂无会话')}</li>
+                        )}
+                        {visible.map((sr) => {
+                          // G14.2xx running 身份按会话记(runningIds 含本行映射会话);他会话看 daemon 标注
+                          const active =
+                            activeSessionId !== '' &&
+                            (sr.liveSessionId === activeSessionId || journalOfSession.get(activeSessionId) === sr.id);
+                          const running = active
+                            ? runningIds.has(activeSessionId)
+                            : sr.liveSessionId !== undefined && sr.liveSessionId !== activeSessionId;
+                          const label = sr.title ?? sr.firstUser ?? t('New session', '新会话');
+                          // G14.188 项目组会话行同样 hover 出会话信息(与最近会话行同款;贴主对话缘);
+                          // 2026-10-26 四段悬浮卡制:文本 meta 行退役,info 直传卡面(分支名根组取)
+                          return (
+                            <SessionRowView
+                              key={sr.id}
+                              rowId={sr.id}
+                              label={label}
+                              info={{
+                                // 行根优先(2026-11-11 树会话):隔离会话 sr.root=工作树路径,分支/地址都按真根取
+                                branch: root !== undefined ? props.branchByRoot?.[sr.root ?? root] ?? props.branchByRoot?.[root] : undefined,
+                                runs: sr.runs,
+                                steps: sr.steps,
+                                createdAt: sr.createdAt,
+                                rootPath: sr.root !== undefined && sr.root !== '' ? sr.root : root,
+                              }}
+                              updatedAt={sr.updatedAt}
+                              active={active}
+                              running={running}
+                              awaiting={sr.awaiting === true}
+                              scheduled={sr.scheduled === true}
+                              unseen={isUnseen(sr.id, sr.updatedAt)}
+                              busy={busy}
+                              onOpen={() => {
+                                if (root === undefined) return;
+                                onAttach(sr.root !== undefined && sr.root !== '' ? sr.root : root, sr.id, sr.updatedAt);
+                              }}
+                              pin={root !== undefined ? {
+                                onPin: () => onPinRow({ id: sr.id, root, title: sr.title ?? sr.firstUser ?? '', updatedAt: sr.updatedAt, ...(sr.kind !== undefined ? { kind: sr.kind } : {}) }),
+                              } : undefined}
+                              confirmId={confirmId}
+                              onArm={() => setConfirmId(sr.id)}
+                              onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}
+                            />
+                          );
+                            })}
+                        {hidden > 0 && (
+                          <li key="more" className="session-more" role="button" tabIndex={0} onClick={groupShowMore}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); groupShowMore(); } }}>
+                            {t('Show more', '显示更多')}
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        {removeAsk !== null && (
+          <SessionRowMenu
+            x={removeAsk.x}
+            y={removeAsk.y}
+            onClose={() => setRemoveAsk(null)}
+            items={[{
+              id: 'remove',
+              label: t('Remove workspace', '移除工作区'),
+              icon: <X size={14} strokeWidth={1.75} aria-hidden="true" />,
+              onSelect: () => onRemoveWorkspace(removeAsk.slug),
+            }]}
+          />
+        )}
+    </>
+  );
+});

@@ -1,5 +1,5 @@
 import { CodedToolError } from '../tools';
-import { BING_ENDPOINT, DDG_ENDPOINT, isBingMode, resolveWebSearchEndpoint } from '../security/websearch-endpoint';
+import { BING_ENDPOINT, BING_HTML_ENDPOINT, DDG_ENDPOINT, isBingHtmlMode, isBingMode, resolveWebSearchEndpoint } from '../security/websearch-endpoint';
 
 /** 搜索结果归一化条目（provider 无关）：websearch 工具 stdout 渲染的最小单元 */
 export interface WebSearchHit {
@@ -14,7 +14,7 @@ export interface WebSearchProvider {
 }
 
 /** 缺省 Provider：DuckDuckGo HTML 端点（无 key、纯 GET）；端点与选型口径统一由 security/websearch-endpoint 提供（guard 域名闸门同源） */
-export class DuckDuckGoProvider implements WebSearchProvider {
+class DuckDuckGoProvider implements WebSearchProvider {
   constructor(private endpoint = DDG_ENDPOINT) {}
 
   async search(query: string, count: number): Promise<WebSearchHit[]> {
@@ -23,13 +23,13 @@ export class DuckDuckGoProvider implements WebSearchProvider {
     const res = await fetch(url, {
       headers: { 'user-agent': 'Mozilla/5.0 (compatible; SunshineX-Agent)' },
     });
-    if (!res.ok) throw new CodedToolError('websearch_upstream', `搜索上游 HTTP ${res.status}`);
+    if (!res.ok) throw new CodedToolError('websearch_upstream', `Search upstream HTTP ${res.status}`);
     return parseDuckDuckGoHtml(await res.text(), count);
   }
 }
 
 /** 可选 Provider：Bing Web Search API v7（SUNSHINEX_WEBSEARCH_PROVIDER=bing 时启用，需 SUNSHINEX_BING_API_KEY） */
-export class BingProvider implements WebSearchProvider {
+class BingProvider implements WebSearchProvider {
   constructor(
     private endpoint = BING_ENDPOINT,
     private apiKey = process.env.SUNSHINEX_BING_API_KEY ?? '',
@@ -42,7 +42,7 @@ export class BingProvider implements WebSearchProvider {
     const res = await fetch(url, {
       headers: { 'Ocp-Apim-Subscription-Key': this.apiKey },
     });
-    if (!res.ok) throw new CodedToolError('websearch_upstream', `搜索上游 HTTP ${res.status}`);
+    if (!res.ok) throw new CodedToolError('websearch_upstream', `Search upstream HTTP ${res.status}`);
     const doc = (await res.json()) as { webPages?: { value?: { name?: unknown; url?: unknown; snippet?: unknown }[] } };
     return (doc.webPages?.value ?? [])
       .slice(0, count)
@@ -50,11 +50,46 @@ export class BingProvider implements WebSearchProvider {
   }
 }
 
-/** 按环境装配：SUNSHINEX_WEBSEARCH_PROVIDER=bing 切 Bing，缺省 DuckDuckGo */
+/** Bing 网页版 Provider（cn.bing.com HTML 刮取,无 key;2026-11-01 用户环境 DDG 被网关拦实测超时,
+ *  cn.bing.com 实测 200 可达）。解析 li.b_algo → h2>a(href,title) + 首个 <p> 摘要;结构漂移返回空列表
+ *  （表达「无结果」,不误报失败——与 DDG 解析器同纪律） */
+class BingHtmlProvider implements WebSearchProvider {
+  constructor(private endpoint = BING_HTML_ENDPOINT) {}
+
+  async search(query: string, count: number): Promise<WebSearchHit[]> {
+    const url = new URL(this.endpoint);
+    url.searchParams.set('q', query);
+    url.searchParams.set('count', String(count));
+    const res = await fetch(url, {
+      headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36' },
+    });
+    if (!res.ok) throw new CodedToolError('websearch_upstream', `Search upstream HTTP ${res.status}`);
+    return parseBingHtml(await res.text(), count);
+  }
+}
+
+/** Bing 网页版 HTML → 归一化结果:逐 li.b_algo 段取 h2>a 链接与首个 <p> 段 */
+export function parseBingHtml(html: string, count: number): WebSearchHit[] {
+  const blocks = html.split('<li class="b_algo"').slice(1);
+  const hits: WebSearchHit[] = [];
+  for (const block of blocks) {
+    if (hits.length >= count) break;
+    const link = /<h2[^>]*><a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
+    if (link === null) continue;
+    const snippet = /<p[^>]*>([\s\S]*?)<\/p>/i.exec(block);
+    hits.push({ title: stripTags(link[2]), url: stripTags(link[1]), snippet: snippet !== null ? stripTags(snippet[1]) : '' });
+  }
+  return hits;
+}
+
+/** 按环境装配（2026-11-01 用户裁定「缺省配通的路径,不要过度兜底」):缺省 bing-html(国内可达),
+ *  SUNSHINEX_WEBSEARCH_PROVIDER=duckduckgo/bing 显式切换;SUNSHINEX_WEBSEARCH_ENDPOINT 自托管权威 */
 export function resolveWebSearchProvider(): WebSearchProvider {
   // Provider 与 guard 同源消费 SUNSHINEX_WEBSEARCH_ENDPOINT 覆盖：判界主机与实际抓取主机必须一致
   const endpoint = resolveWebSearchEndpoint();
-  return isBingMode() ? new BingProvider(endpoint) : new DuckDuckGoProvider(endpoint);
+  if (isBingMode()) return new BingProvider(endpoint);
+  if (isBingHtmlMode()) return new BingHtmlProvider(endpoint);
+  return new DuckDuckGoProvider(endpoint);
 }
 
 /** DDG HTML → 归一化结果：只依赖 result__a / result__snippet 两个 class；结构漂移返回空列表（表达「无结果」，不误报失败） */
@@ -86,6 +121,7 @@ function unwrapRedirect(href: string): string {
     const target = u.searchParams.get('uddg');
     return target ? decodeURIComponent(target) : base;
   } catch {
+    // 结果集里混入非法 URL（new URL 抛出）时按「跳过该条」降级（调用方对空串 continue），不使整页解析失败
     return '';
   }
 }
@@ -98,7 +134,8 @@ function stripTags(s: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#x27;|&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
+    .replace(/&nbsp;|&ensp;|&emsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/\s+/g, ' ')
     .trim();
 }

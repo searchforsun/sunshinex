@@ -1,20 +1,22 @@
-import { CriterionResult, LoopContext, NodeOutput } from '../types';
+import { CriterionResult, HistoryStep, LoopContext, NodeOutput, ChatRequest, ChatResult } from '../types';
+import { buildJudgePrompt, JUDGE_TOOLS } from '../harness/prompts/judge';
 import { ModelRouter } from '../model/adapter';
 import { Reactor } from '../harness/reactor';
+import { SPAWN_TOOL_NAME } from '../harness/subagent';
+import { FORK_CATALOG_LOAD_EXCLUDED, FORK_EXCLUDED_TOOLS, SUNX_ORCHESTRATION_TOOLS } from '../harness/tools/taskboard-tools';
 import { LoopDeps, LoopEngineNode } from './engine';
+import { compactionThreshold, compactionReserveFromThreshold } from '../config/termination-config';
 
-/** 剩余预算 → Reactor 预算（纯函数）：total 保底 1，reserve 为 total 的 1/5 */
-export function toReactorBudget(remaining: number): { total: number; reserve: number } {
-  const total = Math.max(remaining, 1);
-  return { total, reserve: Math.floor(total / 5) };
+/** 独立小调用 chat 桩形态（T5 共用）：判据/压缩/记忆/提炼四个一次性调用共用的窄接口 */
+interface ChatCaller {
+  chat?(req: ChatRequest): Promise<ChatResult>;
 }
 
-/** 未过验收项回注（纯函数）：ctx.state.deficits 非空时在 goal 后追加清单段，空则原样返回 */
-export function withDeficits(goal: string, ctx: LoopContext): string {
-  const deficits = ctx.state.deficits;
-  if (!Array.isArray(deficits) || deficits.length === 0) return goal;
-  const lines = (deficits as CriterionResult[]).map((d) => `- ${d.id}: ${d.desc}`).join('\n');
-  return `${goal}\n\n上次未过验收项：\n${lines}`;
+
+/** 剩余预算 → Reactor 预算（纯函数）：total 保底 1，reserve 由压缩阈值倒推（缺省 80%→reserve 20%，与 reactor 缺省预算同源） */
+export function toReactorBudget(remaining: number): { total: number; reserve: number } {
+  const total = Math.max(remaining, 1);
+  return { total, reserve: Math.floor(total * compactionReserveFromThreshold(compactionThreshold())) };
 }
 
 /** /goal 内嵌验收段解析：`验收标准：c1=描述1; c2=描述2`（容忍中英文分号与空白）；无段返回 null */
@@ -42,37 +44,83 @@ function isCriteriaInput(v: unknown): v is CriteriaInput {
   return Array.isArray(v) && v.every((c) => c !== null && typeof c === 'object' && 'id' in c && 'desc' in c);
 }
 
-/** 模型判据：构造判据 prompt（准则描述 + goal + agentReply 证据），期望 {"passed":bool,"evidence":str} */
-async function modelJudge(
-  adapter: { complete(prompt: string): Promise<string> },
+/** 判据错误分级：fatal（认证/配额/模型不存在 → 立即清除）与 recoverable（超时/断连/过载/限流 → 重试后暂停）；fatal 模式优先，均未中按 recoverable（保守暂停） */
+function classifyJudgeError(message: string): 'fatal' | 'recoverable' {
+  if (/401|402|403|unauthorized|forbidden|quota|insufficient|billing|invalid api key|model not found/i.test(message)) return 'fatal';
+  return 'recoverable';
+}
+
+/** 判据评估内部结果：judged=判定成功（含 impossible）；blocked=调用失败（分级后终止评估） */
+type JudgeOutcome =
+  | { kind: 'judged'; result: CriterionResult }
+  | { kind: 'blocked'; severity: 'fatal' | 'recoverable'; message: string };
+
+const MAX_JUDGE_RETRIES = 3; // 可恢复错误重试上限（不含初次；对标 CC「retry 3 times then pause」）
+
+/** 模型判据：构造判据 prompt（准则描述 + goal + agentReply 证据），期望 {"passed":bool,"impossible":bool,"evidence":str}；调用失败按分级处置（fatal 不重试、recoverable 重试 ≤3 次后 blocked） */
+export async function modelJudge(
+  adapter: ChatCaller,
   criterion: { id: string; desc: string },
   goal: string,
   agentReply: string,
-): Promise<CriterionResult> {
-  const prompt = [
-    `你是验收判据模型。目标：${goal}`,
-    `执行答复（证据）：${agentReply}`,
-    `验收标准 ${criterion.id}：${criterion.desc}`,
-    '仅回复一个 JSON 对象：{"passed":boolean,"evidence":string}',
-  ].join('\n');
-  let raw: string;
+): Promise<JudgeOutcome> {
+  const prompt = buildJudgePrompt(criterion, goal, agentReply);
+  const callOnce = async (): Promise<{ passed: boolean; verdict: 'met' | 'not-yet' | 'impossible'; evidence?: string } | null> => {
+    const chat = adapter.chat;
+    if (!chat) return null;
+    const res = await chat.call(adapter, { messages: [{ role: 'user', content: prompt }], tools: JUDGE_TOOLS });
+    const call = res.toolCalls.find((t) => t.name === 'submit_verdict');
+    if (!call) return null;
+    try {
+      const j = JSON.parse(call.argsJson) as { passed?: unknown; verdict?: unknown; evidence?: unknown };
+      const verdict = j.verdict === 'met' || j.verdict === 'not-yet' || j.verdict === 'impossible' ? j.verdict : null;
+      if (verdict === null) return null;
+      return {
+        passed: j.passed === true,
+        verdict,
+        ...(typeof j.evidence === 'string' ? { evidence: j.evidence } : {}),
+      };
+    } catch {
+      return null;
+    }
+  };
+  let judged: { passed: boolean; verdict: 'met' | 'not-yet' | 'impossible'; evidence?: string } | null | undefined;
   try {
-    raw = await adapter.complete(prompt);
+    judged = await callOnce();
   } catch (e) {
-    return { id: criterion.id, desc: criterion.desc, passed: false, evidence: e instanceof Error ? e.message : '模型判据调用失败' };
+    const message = e instanceof Error ? e.message : 'Model judge call failed';
+    if (classifyJudgeError(message) === 'fatal') {
+      return { kind: 'blocked', severity: 'fatal', message };
+    }
+    for (let retry = 0; retry < MAX_JUDGE_RETRIES; retry++) {
+      try {
+        judged = await callOnce();
+        break;
+      } catch (e2) {
+        const m2 = e2 instanceof Error ? e2.message : 'Model judge call failed';
+        if (classifyJudgeError(m2) === 'fatal') {
+          return { kind: 'blocked', severity: 'fatal', message: m2 };
+        }
+      }
+    }
+    if (judged === undefined) {
+      return { kind: 'blocked', severity: 'recoverable', message };
+    }
   }
-  try {
-    const j = JSON.parse(raw) as { passed?: unknown; evidence?: unknown };
-    return {
+  if (judged === undefined || judged === null) {
+    // fail-bounded：判据输出不可解析 → 判不通过，不静默放行（不算调用失败）
+    return { kind: 'judged', result: { id: criterion.id, desc: criterion.desc, passed: false, evidence: 'judge returned no usable verdict' } };
+  }
+  return {
+    kind: 'judged',
+    result: {
       id: criterion.id,
       desc: criterion.desc,
-      passed: j.passed === true,
-      evidence: typeof j.evidence === 'string' ? j.evidence : undefined,
-    };
-  } catch {
-    // fail-bounded：判据输出不可解析 → 判不通过，不静默放行
-    return { id: criterion.id, desc: criterion.desc, passed: false, evidence: '模型判据输出非 JSON' };
-  }
+      passed: judged.passed,
+      ...(judged.verdict === 'impossible' ? { verdict: 'impossible' as const } : {}),
+      evidence: judged.evidence,
+    },
+  };
 }
 
 /** 判定通道：ruleCheckers 谓词优先；否则 router.resolve('small')，抛错回退 deps.model */
@@ -82,13 +130,13 @@ async function judgeOne(
   criterion: { id: string; desc: string },
   ctx: LoopContext,
   goal: string,
-): Promise<CriterionResult> {
+): Promise<JudgeOutcome> {
   const rule = ruleCheckers[criterion.id];
   if (rule) {
     const passed = await rule({ ctx, goal });
-    return { id: criterion.id, desc: criterion.desc, passed };
+    return { kind: 'judged', result: { id: criterion.id, desc: criterion.desc, passed } };
   }
-  let adapter: { complete(prompt: string): Promise<string> };
+  let adapter: ChatCaller;
   try {
     adapter = (deps.router ?? new ModelRouter()).resolve('small');
   } catch {
@@ -97,37 +145,74 @@ async function judgeOne(
   return modelJudge(adapter, criterion, goal, typeof ctx.state.agentReply === 'string' ? ctx.state.agentReply : '');
 }
 
-/** agent 节点：Reactor 执行（goal 经 deficit 回注），预算按剩余 token 换算 */
+/** agent 节点：Reactor 执行（修正要求走链行/私有前缀，goal 已降级为观测标签），预算按剩余 token 换算 */
 export function agentNode(deps: LoopDeps, opts?: { maxSteps?: number }): LoopEngineNode {
   return {
     id: 'agent',
     kind: 'agent',
-    run: async (ctx: LoopContext, input: NodeOutput | null): Promise<NodeOutput> => {
+    run: async (ctx: LoopContext): Promise<NodeOutput> => {
       // 注：NodeOutput 无 goal 字段（计划笔误），engine.run 已把 goal 写入 ctx.state，agentNode 从 state 取
-      const goal = withDeficits(typeof ctx.state.goal === 'string' ? ctx.state.goal : '', ctx);
-      const remaining = Math.max(0, ctx.termination.maxTokens - ctx.tokensUsed);
-      const budget = toReactorBudget(remaining);
-      const reactor = new Reactor(deps);
+      const goal = typeof ctx.state.goal === 'string' ? ctx.state.goal : '';
+      const scope = deps.scope ?? 'session';
+      const rawSeed = ctx.state.seedHistory;
+      const seedHistory = Array.isArray(rawSeed) ? (rawSeed as HistoryStep[]) : undefined;
+      // 修正要求走链（主链）/并入私有前缀（fork）：goal 不再承载任务文本改写（goal 已降级为观测标签）
+      const deficits = Array.isArray(ctx.state.deficits) ? (ctx.state.deficits as Array<{ id: string; desc: string }>) : [];
+      if (deficits.length > 0) {
+        const line = `Fix requirements from last review:\n${deficits.map((d) => `- ${d.id}: ${d.desc}`).join('\n')}`;
+        if (scope === 'session') {
+          deps.context.appendChain([{ action: 'deficit', observation: line }]);
+        } else if (seedHistory) {
+          const next = (seedHistory.length > 0 ? seedHistory[seedHistory.length - 1].step : 0) + 1;
+          seedHistory.push({ step: next, action: 'deficit', observation: line });
+        }
+      }
+      // token 硬顶只在 termination.maxTokens 显式在场时下传（缺省不设——预算是兜底不是限制，
+      // 护栏交给 maxSteps/墙钟）；窗口 budget 不再随硬顶换算——压缩水位回归 reactor 内建上下文窗口
+      // 基准（与子智能体/裸 Reactor 同一口径），两量纲解耦：调硬顶不再悄悄放大/收紧压缩水位
+      const remaining =
+        ctx.termination.maxTokens !== undefined
+          ? Math.max(0, ctx.termination.maxTokens - ctx.tokensUsed)
+          : undefined;
+      // 「spawn 只在主链工具面」全局不变量收口 + fork 面剔除族闭合(L2 终审 Important):fork 私有面派生
+      // 剔 spawn 且不携 runner(无嵌套挂载),并同源剔 FORK_EXCLUDED_TOOLS(send_agent_team_message /
+      // create_agent_teammate / 板四件套——防 lead 冒充,与 subagent/graph 同一常量)与
+      // SUNX_ORCHESTRATION_TOOLS(dispatch_task/task_status——编排件不下放,防子生孙/自派发,
+      // 2026-11-15 sunx P1 Task 3 fix round 1,与 subagent/graph 同一常量)
+      const childDeps: LoopDeps =
+        scope === 'fork'
+          ? { ...deps, registry: deps.registry.derive({ exclude: [SPAWN_TOOL_NAME, ...SUNX_ORCHESTRATION_TOOLS, ...FORK_CATALOG_LOAD_EXCLUDED, ...FORK_EXCLUDED_TOOLS] }) }
+          : deps;
+      // 会话形态/输出样式随 childDeps 原样下传（LoopDeps.kind → ReactorDeps.kind 结构同形，2026-11-15 sunx
+      // 稳定段分支 fix round 1）：两作用域 spread/直传皆零丢字段——主链 Reactor 稳定段与装配面同源
+      const reactor = new Reactor(childDeps);
       const r = await reactor.run(
         { goal },
         {
           maxSteps: opts?.maxSteps,
-          budget,
-          tokenCap: remaining,
+          ...(remaining !== undefined ? { budget: toReactorBudget(remaining) } : {}),
+          ...(remaining !== undefined ? { tokenCap: remaining } : {}),
           deadlineAt: ctx.startedAt + ctx.termination.timeoutMs,
+          ...(deps.tier ? { tier: deps.tier } : {}),
+          ...(deps.effort ? { effort: deps.effort } : {}),
+          scope,
+          ...(seedHistory && seedHistory.length > 0 ? { seedHistory } : {}),
         },
       );
+      // fork 作用域跨轮接续：步骤经 state.seedHistory 累积（主链作用域由链自然续接，不线程）
+      if (scope === 'fork') ctx.state.seedHistory = r.steps;
       return {
         status: r.done ? 'done' : 'fail',
         reply: r.reply,
         tokens: r.tokensUsed ?? 0,
+        history: r.steps,
         ...(r.stopReason !== undefined ? { stopReason: r.stopReason } : {}),
       };
     },
   };
 }
 
-/** check 节点：准则三优先级（输入清单 > goal 内嵌段 > fail）；规则谓词优先、模型判据兜底；全过 done、未过写 deficits */
+/** check 节点：准则三优先级（输入清单 > goal 内嵌段 > goal 隐式条件）；规则谓词优先、模型判据兜底；全过 done、未过写 deficits */
 export function checkNode(
   deps: LoopDeps,
   opts?: { ruleCheckers?: Record<string, (io: { ctx: LoopContext; goal: string }) => Promise<boolean> | boolean> },
@@ -136,7 +221,7 @@ export function checkNode(
     id: 'check',
     kind: 'check',
     run: async (ctx: LoopContext, input: NodeOutput | null): Promise<NodeOutput> => {
-      // 准则来源三优先级：显式输入清单 > goal 内嵌段 > fail（解析失败不静默通过）
+      // 准则来源三优先级：显式输入清单 > goal 内嵌段 > goal 整体隐式条件（规格 §4 条件自由化）
       let criteria: CriterionResult[];
       if (isCriteriaInput(input?.criteria)) {
         criteria = input.criteria.map((c) => ({
@@ -147,24 +232,59 @@ export function checkNode(
       } else {
         const goal = typeof ctx.state.goal === 'string' ? ctx.state.goal : '';
         const parsed = parseCriteria(goal);
-        if (!parsed) {
-          return { status: 'fail', reply: '无验收标准（解析失败不静默通过）', tokens: 0 };
-        }
-        criteria = parsed;
+        // 条件自由化（规格 §4）：无内嵌段时 goal 整体作为单一隐式条件（走模型判据），替代「立即 fail 空转」
+        criteria = parsed ?? [{ id: 'condition', desc: goal, passed: false }];
       }
 
       const goal = typeof ctx.state.goal === 'string' ? ctx.state.goal : '';
+      const outcomes: JudgeOutcome[] = [];
       for (let i = 0; i < criteria.length; i++) {
-        criteria[i] = await judgeOne(deps, opts?.ruleCheckers ?? {}, criteria[i], ctx, goal);
+        const outcome = await judgeOne(deps, opts?.ruleCheckers ?? {}, criteria[i], ctx, goal);
+        outcomes.push(outcome);
+        if (outcome.kind === 'judged' && outcome.result.verdict === 'impossible') break; // 短路：不可满足即整体终局（规格 §5）
       }
 
-      const failed = criteria.filter((c) => !c.passed);
-      if (failed.length === 0) return { status: 'done', criteria, tokens: 0 };
+      // 聚合优先级（规格 §5）：impossible 短路 > fatal > recoverable 耗尽 > 常规 done/deficits
+      const judged = outcomes
+        .filter((o): o is Extract<JudgeOutcome, { kind: 'judged' }> => o.kind === 'judged')
+        .map((o) => o.result);
+      const imp = judged.find((c) => c.verdict === 'impossible');
+      if (imp) {
+        return {
+          status: 'fail',
+          criteria: judged,
+          tokens: 0,
+          terminal: { status: 'failed', error: `Goal judged unsatisfiable: ${imp.evidence ?? imp.desc}` },
+        };
+      }
+      const fatal = outcomes.find(
+        (o): o is Extract<JudgeOutcome, { kind: 'blocked' }> => o.kind === 'blocked' && o.severity === 'fatal',
+      );
+      if (fatal) {
+        return {
+          status: 'fail',
+          criteria: judged,
+          tokens: 0,
+          terminal: { status: 'failed', error: `Judge unavailable (auth/quota/model): ${fatal.message}` },
+        };
+      }
+      const exhaust = outcomes.find((o): o is Extract<JudgeOutcome, { kind: 'blocked' }> => o.kind === 'blocked');
+      if (exhaust) {
+        return {
+          status: 'fail',
+          criteria: judged,
+          tokens: 0,
+          terminal: { status: 'paused', error: `Judge temporarily unavailable (retried ${MAX_JUDGE_RETRIES} times): ${exhaust.message}` },
+        };
+      }
+
+      const failed = judged.filter((c) => !c.passed);
+      if (failed.length === 0) return { status: 'done', criteria: judged, tokens: 0 };
       ctx.state.deficits = failed;
       return {
         status: 'fail',
-        criteria,
-        reply: `未过项: ${failed.map((c) => `${c.id}=${c.desc}`).join('; ')}`,
+        criteria: judged,
+        reply: `failed: ${failed.map((c) => `${c.id}=${c.desc}`).join('; ')}`,
         tokens: 0,
       };
     },

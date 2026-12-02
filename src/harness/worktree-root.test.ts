@@ -1,0 +1,210 @@
+import { textReplyToChatFace } from '../model/chat-stub';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { SafetyChain } from './security/chain';
+import { SecurityGuard } from './security/guard';
+import { PolicyEngine } from './security/policy';
+import { ProcessSandbox } from './security/sandbox';
+import { createWorktree } from './worktree';
+import { Harness } from './index';
+import { ScriptedAdapter } from '../model/adapter';
+import { dataDirReal } from '../config/data-dir';
+import { isWithin } from '../paths';
+
+/**
+ * 安全链活动 root 判定 + Harness 只读视图（计划 T2，规格 §11/D6-D9）：
+ * 判定序 = 记忆窄口 → 活动根命中放行 → 活动根在场主根写拒 → 既有 root 语义（活动根缺省时与今日逐字节一致）；
+ * worktree 进出接缝单点=安全链（safety.enterWorktree/exitWorktree，D19-c 裁决：Harness 侧会话记账接缝已删，
+ * h.activeRoot 只读镜像保留）；fork 子 Reactor 工作目录事实经 `rootProvider` 锚活动根。
+ * 范式：tmpdir 作 root、SUNSHINEX_DATA_DIR 重定向、finally 还原（沿 chain.datadir.test.ts 先例）；
+ * git 集成用例一律临时仓内跑，不触用户真实仓（沿 worktree.test.ts 先例）。
+ */
+
+function mktmp(prefix: string): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function git(cwd: string, ...args: string[]): string {
+  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
+  assert.equal(r.status, 0, `git ${args.join(' ')} failed: ${r.stderr}`);
+  return String(r.stdout ?? '').trim();
+}
+
+/** 真 git 仓（初始提交就绪）：沿 worktree.test.ts makeRepo 先例 */
+function makeRepo(): string {
+  const root = mktmp('sunshinex-wtroot-repo-');
+  git(root, '-c', 'init.defaultBranch=main', 'init', '-q');
+  fs.writeFileSync(path.join(root, 'README.md'), 'demo\n');
+  git(root, '-c', 'user.email=t@local', '-c', 'user.name=t', 'add', '.');
+  git(root, '-c', 'user.email=t@local', '-c', 'user.name=t', 'commit', '-q', '-m', 'init');
+  return root;
+}
+
+/** 链级用例骨架：SUNSHINEX_DATA_DIR 钉 tmp、记忆开关复位、finally 逐项还原 */
+function withChain(fn: (chain: SafetyChain, root: string, tmp: string) => void): void {
+  const tmp = mktmp('sunshinex-wtroot-chain-');
+  const prevDataDir = process.env.SUNSHINEX_DATA_DIR;
+  const prevAuto = process.env.SUNSHINEX_AUTO_MEMORY;
+  process.env.SUNSHINEX_DATA_DIR = tmp;
+  delete process.env.SUNSHINEX_AUTO_MEMORY; // 记忆总开关缺省开（窄口用例前置）
+  try {
+    const root = path.join(tmp, 'root');
+    fs.mkdirSync(path.join(root, 'app'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'app', 'main.txt'), 'main\n');
+    const chain = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'full-access'), new ProcessSandbox(), root);
+    fn(chain, root, tmp);
+  } finally {
+    if (prevDataDir === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prevDataDir;
+    if (prevAuto === undefined) delete process.env.SUNSHINEX_AUTO_MEMORY;
+    else process.env.SUNSHINEX_AUTO_MEMORY = prevAuto;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** 模拟 worktree 目录（链级判界只需目录存在；树的 git 生命周期归 T1 用例覆盖） */
+function fakeTree(repo: string): string {
+  const tree = path.join(repo, '.git', 'sunshinex', 'worktrees', 'demo');
+  fs.mkdirSync(tree, { recursive: true });
+  fs.writeFileSync(path.join(tree, 'tracked.txt'), 'tree\n');
+  return tree;
+}
+
+test('T2-1 enterWorktree：活动根写放行且 safePath 锚活动根；主根写拒（回执提及 worktree）；exit 恢复', () => {
+  withChain((chain, root) => {
+    const tree = fakeTree(root);
+    chain.enterWorktree(tree);
+
+    const inTree = chain.evaluate('Write', { path: path.join(tree, 'new.txt') });
+    assert.equal(inTree.allowed, true, `活动根内新建写应放行：${inTree.allowed ? '' : inTree.reason}`);
+    if (inTree.allowed) assert.ok(inTree.safePath !== undefined && isWithin(tree, inTree.safePath), `safePath 应锚活动根：${String(inTree.safePath)}`);
+
+    const inMain = chain.evaluate('Write', { path: path.join(root, 'app', 'main.txt') });
+    assert.equal(inMain.allowed, false, '活动根在场：主根写应拒（界外语义）');
+    assert.ok(
+      !inMain.allowed && inMain.reason.includes('worktree'),
+      `拒绝回执应提及 worktree 会话：${!inMain.allowed ? inMain.reason : ''}`,
+    );
+
+    chain.exitWorktree();
+    const backMain = chain.evaluate('Write', { path: path.join(root, 'app', 'main.txt') });
+    assert.equal(backMain.allowed, true, 'exit 后恢复既有语义（root 内写放行）');
+    const backTree = chain.evaluate('Write', { path: path.join(tree, 'new.txt') });
+    // 树落位(2026-11-10)在主根 .git/sunshinex/worktrees 内:exit 后树域即回到 root 信任域内,写放行
+    // (旧 dataDir 落位时树在 root 外=越界拒,该语义随布局退役)
+    assert.equal(backTree.allowed, true, 'exit 后树域回归 root 信任域,写放行');
+  });
+});
+
+test('T2-2 读面恒开放：活动根在场主根与活动根均可读；缺省态与既有语义逐字节一致', () => {
+  withChain((chain, root, tmp) => {
+    const tree = fakeTree(root);
+    // 缺省基线：读分支 D1（spec 5.1）——fence 关闭时读域外全放，拒绝文案不再存在（D1 行为变更②）
+    const external = path.join(tmp, 'unrelated-outside.txt');
+    const baseRead = chain.evaluate('Read', { path: external });
+    assert.equal(baseRead.allowed, true, '缺省基线：fence 关闭时外部路径读放行');
+    assert.equal(chain.evaluate('Read', { path: path.join(root, 'app', 'main.txt') }).allowed, true, '缺省基线：主根读放行');
+
+    chain.enterWorktree(tree);
+    assert.equal(chain.evaluate('Read', { path: path.join(tree, 'tracked.txt') }).allowed, true, '活动根读放行');
+    const mainRead = chain.evaluate('Read', { path: path.join(root, 'app', 'main.txt') });
+    assert.equal(mainRead.allowed, true, '读面恒开放：活动根在场主根仍可读（规格 §11 对比审查语义）');
+    const extRead = chain.evaluate('Read', { path: external });
+    assert.equal(extRead.allowed, true, '活动根在场：读分支 D1 仍全放（fence 关闭）');
+    chain.exitWorktree();
+
+    assert.equal(chain.evaluate('Read', { path: path.join(root, 'app', 'main.txt') }).allowed, true, 'exit 后读语义复原');
+  });
+});
+
+test('T2-3 记忆写窄口先于活动根判定：activeRoot 在场记忆路径定性不变；dataDir 非记忆子树写仍拒', () => {
+  withChain((chain, root) => {
+    const tree = fakeTree(root);
+    chain.enterWorktree(tree);
+
+    // 记忆窄口（2026-09-18 审查裁决序）先于活动根判定：命中 memory/** 即按记忆语义定论
+    const mem = path.join(dataDirReal(root), 'memory', 'notes.md');
+    const dMem = chain.evaluate('Write', { path: mem });
+    assert.equal(dMem.allowed, true, `activeRoot 在场不改变记忆写定性（总开关开、scope 内）：${dMem.allowed ? '' : dMem.reason}`);
+
+    // dataDir 非记忆子树写仍拒：活动根不放大 dataDir 写面
+    const nonMem = path.join(dataDirReal(root), 'tool-outputs', 'x.bin');
+    const dNon = chain.evaluate('Write', { path: nonMem });
+    assert.equal(dNon.allowed, false, 'dataDir 非记忆子树写仍拒（活动根不放大写面）');
+  });
+});
+
+test('T2-4 活动根接缝单点=安全链：同一链实例切换即生效；h.activeRoot 只读镜像同步', async () => {
+  const tmp = mktmp('sunshinex-wtroot-harness-');
+  const prev = process.env.SUNSHINEX_DATA_DIR;
+  process.env.SUNSHINEX_DATA_DIR = tmp;
+  try {
+    const repo = makeRepo();
+    const h = new Harness({ root: repo, mode: 'full-access', model: new ScriptedAdapter([]), learnSkills: false });
+    assert.equal(h.activeRoot, null, '缺省无活动根');
+
+    const created = createWorktree(repo, tmp, 'sess', { sessionId: 's-1' });
+    assert.ok(created.ok, `createWorktree 失败：${created.ok ? '' : created.error.message}`);
+    if (!created.ok) return;
+    const tree = created.value.path;
+
+    const safetyRef = h.safety;
+    const runnerRef = h.runner;
+    h.safety.enterWorktree(tree);
+    assert.equal(h.activeRoot, tree, 'enter 后只读镜像即位（链单点切换）');
+    assert.equal(h.safety, safetyRef, 'safety 引用不重建即生效');
+    assert.equal(h.runner, runnerRef, 'runner 引用不重建');
+    assert.equal(h.safety.evaluate('Write', { path: path.join(tree, 'n.txt') }).allowed, true, '同一链实例切换即生效：活动根内写放行');
+    assert.equal(h.safety.evaluate('Write', { path: path.join(repo, 'm.txt') }).allowed, false, '同一链实例：主根写拒');
+
+    h.safety.exitWorktree();
+    assert.equal(h.activeRoot, null, 'exit 后活动根复位');
+    assert.equal(h.safety.evaluate('Write', { path: path.join(repo, 'm.txt') }).allowed, true, 'exit 后恢复既有语义');
+  } finally {
+    if (prev === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prev;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('T2-5 fork 工作目录事实=活动根（rootProvider 镜像链单点）', async () => {
+  const tmp = mktmp('sunshinex-wtroot-fork-');
+  const prev = process.env.SUNSHINEX_DATA_DIR;
+  process.env.SUNSHINEX_DATA_DIR = tmp;
+  try {
+    const repo = makeRepo();
+    // 捕获桩：子 Reactor 首帧 complete 的 prompt 含工作目录事实行（reactor 两处 'Current working directory (project root)'）
+    let childPrompt = '';
+    const model = {
+      provider: 'capture',
+      chat: textReplyToChatFace(async (prompt: string) => {
+      childPrompt = prompt;
+      return JSON.stringify({ done: true, reply: 'child done' });
+            }),
+    };
+    const h = new Harness({ root: repo, mode: 'full-access', model, learnSkills: false });
+
+    const own = createWorktree(repo, tmp, 'own', {});
+    assert.ok(own.ok, `own 创建失败：${own.ok ? '' : own.error.message}`);
+    if (!own.ok) return;
+
+    h.safety.enterWorktree(own.value.path);
+    // fork 工作目录事实：Runner 经 rootProvider 取活动根装配子 Reactor（deps.rootProvider?.() ?? deps.root）
+    h.runner.attachParent(() => ({ maxSteps: 5, tokenCap: 100_000 }));
+    const r = await h.runner.runSubagent({ prompt: 'child task', label: 'w' });
+    assert.ok(r.ok, `fork 应完成：${r.ok ? '' : r.error.message}`);
+    assert.ok(
+      childPrompt.includes(`(project root): ${own.value.path}`),
+      `fork 首帧工作目录应锚活动根（rootProvider）；实际片段：${childPrompt.slice(0, 200)}`,
+    );
+    h.safety.exitWorktree();
+  } finally {
+    if (prev === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prev;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

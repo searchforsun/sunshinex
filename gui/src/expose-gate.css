@@ -1,0 +1,50 @@
+/* 手机远程连接门面（四阶段进度页）微调，2026-12-02 用户反馈轮：
+   ①重新连接要平滑过渡——门面/卡片淡入，步态切换 transition，不再硬切；
+   ②四个阶段进行中不再描蓝边，边框回归默认 var(--border)（蓝调只留文字/图标）。
+   单文件置于 app.css 之后（main.tsx import 序，同 tool-io.css 先例）：不触碰 app.css 在途编辑面；
+   同特异度靠加载序覆盖 app.css 的 .active/.info 蓝边框（含低 DPR 超椭圆 border-image 面）。 */
+
+.sx-expose-gate { animation: sx-expose-gate-fade-in 180ms ease-out; }
+.sx-expose-gate-card { animation: sx-expose-gate-card-in 220ms ease-out; }
+.sx-expose-gate-step { transition: border-color 180ms ease, color 180ms ease; }
+.sx-expose-gate-step.active,
+.sx-expose-gate-step.info { border-color: var(--border); }
+
+/* 低 DPR 超椭圆 AA 面：app.css 给 active/info 配的是 accent-soft 蓝九宫格描边——回归默认细线九宫格 */
+html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info) {
+  border-image: var(--se-border) 44 / 22px / 0 stretch;
+}
+
+@keyframes sx-expose-gate-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sx-expose-gate-card-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ===== 远程访问弹窗·自定义域名隧道配置面（2026-12-02）：本文件承载 expose 面附加样式 ===== */
+.sx-expose-custom { display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); }
+.sx-expose-custom-head { display: flex; align-items: center; gap: 8px; font-size: calc(12px * var(--fz));
+  color: var(--fg-secondary); }
+.sx-expose-custom-head svg { flex: none; color: var(--fg-icon); }
+.sx-expose-custom-mode { margin-left: auto; font-size: calc(11px * var(--fz)); padding: 1px 8px;
+  border-radius: var(--radius-sm); background: var(--surface); color: var(--fg-secondary); }
+.sx-expose-custom-mode.on { color: var(--ok, #34a853); }
+.sx-expose-custom-help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+  border: none; background: transparent; color: var(--fg-icon); border-radius: var(--radius-sm); cursor: pointer; padding: 0; }
+.sx-expose-custom-help:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.sx-expose-custom-local { display: flex; align-items: baseline; gap: 8px; font-size: calc(12px * var(--fz));
+  color: var(--fg-secondary); flex-wrap: wrap; }
+.sx-expose-custom-local code { font: calc(12px * var(--fz)) var(--font-mono); color: var(--fg);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 1px 6px; }
+.sx-expose-custom-local-hint { font-size: calc(11px * var(--fz)); opacity: 0.8; }
+.sx-expose-custom-row { display: flex; gap: 6px; }
+.sx-expose-custom-row input { flex: 1; min-width: 0; background: var(--surface); color: var(--fg);
+  border: 1px solid var(--border); border-radius: var(--radius-md); padding: 5px 8px;
+  font: calc(12px * var(--fz)) var(--font-mono); }
+.sx-expose-custom-row input:focus { outline: none; border-color: var(--border-strong, var(--border)); }
+.sx-expose-custom-row button { flex: none; min-height: 28px; padding: 4px 14px; border: none;
+  border-radius: var(--radius-md); background: var(--fg); color: var(--fg-on-solid);
+  font-size: calc(12px * var(--fz)); cursor: pointer; }
+.sx-expose-custom-row button:hover { background: color-mix(in srgb, var(--fg) 85%, #fff); }
+.sx-expose-custom-note { margin: 0; font-size: calc(12px * var(--fz)); color: var(--fg-secondary); }
+.sx-expose-custom-note.err { color: var(--err); }
+.sx-expose-custom .sx-provider-hint { margin: 0; }

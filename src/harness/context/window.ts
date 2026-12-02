@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 import { ContextItem } from '../../types';
 
 /** checksum 校验三态结论：first=首次注册基线；replay=幂等重放；new=检测到新一轮压缩 */
-export type ChecksumVerdict = 'first' | 'replay' | 'new';
+type ChecksumVerdict = 'first' | 'replay' | 'new';
 
 /** 真实 token 近似：CJK（中文/全角区）×1 + 其余 ÷4（spec §2.1，零依赖近似口径） */
 export function estimateTokens(content: string): number {
@@ -10,13 +10,13 @@ export function estimateTokens(content: string): number {
   return cjk + Math.ceil((content.length - cjk) / 4);
 }
 
-export interface ContextBudget {
+interface ContextBudget {
   total: number;
   used: number;
   reserve: number;
 }
 
-export interface ContextItemEstimate {
+interface ContextItemEstimate {
   id: string;
 }
 
@@ -27,21 +27,19 @@ export interface ContextChunk {
   priority: number;
 }
 
-/** 权重表：estimate 已退役权重语义，现供 compact 丢弃序使用（T2 起消费） */
-export const KIND_WEIGHT: Record<ContextItem['kind'], number> = {
+/** 权重表：compact 丢弃序优先级（T2 起消费）；kind 联合只含有生产者的四类（S8①） */
+const KIND_WEIGHT: Record<ContextItem['kind'], number> = {
   system: 1.0,
   instruction: 1.2,
   memory: 0.8,
   history: 0.5,
-  tool: 0.7,
-  result: 0.6,
 };
 
 /** 上下文窗口：加权 token 估算 + 分块 compaction + checksum 重注入（Claude Code 稳定性增强） */
 export class ContextWindow {
   private lastChecksum: string | null = null;
 
-  /** 估算：used = Σ estimateTokens(content)（真实 token 近似，无 kind 权重；权重语义退役为 compact 丢弃优先级） */
+  /** 估算：used = Σ estimateTokens(content)（真实 token 近似，无 kind 权重） */
   estimate(items: ContextItem[]): { used: number; items: ContextItemEstimate[] } {
     const out: ContextItemEstimate[] = [];
     let used = 0;
@@ -75,11 +73,9 @@ export class ContextWindow {
           (KIND_WEIGHT[a.c.type as ContextItem['kind']] ?? 0.5) - (KIND_WEIGHT[b.c.type as ContextItem['kind']] ?? 0.5) ||
           a.i - b.i,
       );
-    const dropped = new Set<ContextChunk>();
     let out = kept;
     for (const { c } of order) {
       if (tokensOf(out) <= budget) break;
-      dropped.add(c);
       out = out.filter((x) => x !== c);
     }
     if (tokensOf(out) > budget) {
@@ -114,16 +110,17 @@ export class ContextWindow {
     return this.lastChecksum === null ? null : this.lastChecksum.slice(0, 16);
   }
 
-  /** 压缩摘要条目（纯计算）：kept chunks 摘要拼接 + checksum 标记 */
-  summarize(chunks: ContextChunk[]): ContextItem {
+  /** 压缩摘要条目（纯计算）：kept chunks 摘要拼接 + checksum 标记；summaryBody 提供时正文整体替换（模型摘要路径，头不变）；traceLine（归档指针行）提供时追加在正文尾 */
+  summarize(chunks: ContextChunk[], summaryBody?: string, traceLine?: string): ContextItem {
     const hash = crypto.createHash('sha256').update(JSON.stringify(chunks)).digest('hex').slice(0, 16);
-    const text = chunks.map((c) => `- [${c.type}] ${c.summary}`).join('\n');
-    return { kind: 'history', content: `[压缩摘要 checksum=${hash}]\n${text}` };
+    const text = summaryBody !== undefined ? summaryBody : chunks.map((c) => `- [${c.type}] ${c.summary}`).join('\n');
+    const body = traceLine !== undefined ? `${text}\n${traceLine}` : text;
+    return { kind: 'history', content: `[Compacted summary checksum=${hash}]\n${body}` };
   }
 
   /** reinject 落地：由压缩 chunks 产出重注入条目（摘要；最近文件重读由 ContextManager 协调后追加） */
-  reinject(chunks: ContextChunk[]): ContextItem[] {
-    return [this.summarize(chunks)];
+  reinject(chunks: ContextChunk[], summaryBody?: string, traceLine?: string): ContextItem[] {
+    return [this.summarize(chunks, summaryBody, traceLine)];
   }
 
   private chunkId(content: string): string {

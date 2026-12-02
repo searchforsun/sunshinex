@@ -1,6 +1,6 @@
 {
   "name": "sunshinex-agent",
-  "version": "0.1.0",
+  "version": "0.8.0",
   "description": "SunshineX 通用 AI Agent 工程化骨架（Harness/Loop/Graph 三层范式）",
   "main": "dist/index.js",
   "engines": {
@@ -8,27 +8,40 @@
   },
   "packageManager": "pnpm@10.12.1",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "start": "node --env-file-if-exists=.env dist/index.js",
-    "test": "tsc -p tsconfig.json && node --test \"dist/**/*.test.js\"",
-    "selfcheck": "tsc -p tsconfig.json && node --env-file-if-exists=.env dist/cli/index.js selfcheck",
-    "cli": "tsc -p tsconfig.json && node --env-file-if-exists=.env dist/cli/index.js",
-    "prepublishOnly": "pnpm test && node --env-file-if-exists=.env dist/cli/index.js selfcheck"
+    "build": "node scripts/clean-dist.js && tsc -p tsconfig.json",
+    "start": "node dist/cli/index.js",
+    "test": "node scripts/clean-dist.js && tsc -p tsconfig.json && node scripts/run-tests.js",
+    "selfcheck": "node scripts/clean-dist.js && tsc -p tsconfig.json && node dist/cli/index.js selfcheck",
+    "cli": "tsc -p tsconfig.json && node dist/cli/index.js",
+    "shell:dev": "pnpm --filter sunshinex-shell run dev",
+    "shell:smoke": "pnpm --filter sunshinex-shell run smoke",
+    "shell:dist": "pnpm run version:sync && pnpm build && pnpm --dir gui run build && pnpm --filter sunshinex-shell run build && node scripts/ensure-vendor.mjs && pnpm --filter sunshinex-shell run dist",
+    "prepublishOnly": "pnpm test && node dist/cli/index.js selfcheck",
+    "version:sync": "node scripts/sync-versions.mjs",
+    "gui:build": "pnpm build && pnpm --dir gui run build"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.31",
+    "@types/ws": "^8.5.12",
     "typescript": "^5.6.0"
   },
   "dependencies": {
+    "@larksuiteoapi/node-sdk": "^1.76.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "cli-table3": "0.6.5",
     "highlight.js": "^11.12.0",
     "ink": "^3.2.0",
+    "markdansi": "^0.3.4",
     "markdown-it": "^15.0.1",
+    "node-pty": "1.2.0-beta.18",
     "react": "^18.3.1",
     "sqlite-vec": "^0.1.9",
-    "string-width": "4.2.3"
+    "string-width": "4.2.3",
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "@deepseek-ai/node-addon-landlock-run": "^0.1.1"
   },
   "bin": {
     "sunshinex": "dist/cli/index.js"
@@ -36,7 +49,10 @@
   "files": [
     "dist",
     "README.md",
-    "TUI-MANUAL.md",
-    ".env.example"
+    "MANUAL.md",
+    "gui-dist",
+    "MANUAL-GUI.md",
+    "plugins",
+    "vendor/cloudflared/**"
   ]
 }

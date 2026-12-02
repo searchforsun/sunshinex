@@ -4,170 +4,185 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { SessionController } from './session';
-import { createRuntime } from './runtime';
+import { resolveDataDir } from '../config/data-dir';
+import { getLanguage, setLanguage } from '../i18n';
 import { ScriptedAdapter } from '../model/adapter';
-import { Reactor, ReactorOpts } from '../harness/reactor';
-import { LONG_TASK_TIMEOUT_MS } from '../loop/templates';
 
-test('/plan：规划（经主链长任务模板）→ 确认 → 逐项执行 → 待办同步', async () => {
+/** 计划模式无感化测试（2026-11-03,ask_question 同构）：armed 提交=会话作用域 run（read-only 覆盖在座）
+ *  ——模型调研后 exit_plan 弹卡阻塞等裁决（run 不收口,status 保持 running/awaiting-plan 视角）,
+ *  裁决回填 → executor 恢复同 run 无感继续（批准=落档放权原地实施;重新计划带反馈=原地修订再出牌;
+ *  空反馈放弃=中断 run 放弃本轮,arm 保持）。裁决回执链路:confirmPlan → planDecide → seam 恢复。 */
+
+async function waitFor(cond: () => boolean, what: string, timeoutMs = 8000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!cond()) {
+    if (Date.now() > deadline) throw new Error('waitFor timeout: ' + what);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+function chainOf(ctrl: SessionController): { action?: string; observation: string }[] {
+  return ctrl.context.chainView() as unknown as { action?: string; observation: string }[];
+}
+
+function messageTexts(ctrl: SessionController): string {
+  return ctrl.getState().messages.map((m) => m.text).join('\n');
+}
+
+test('/plan：armed 提交→exit_plan 挂起(status running→awaiting-plan)→批准→同 run 无感实施→待办播种', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plan1-'));
+  const prevLang = getLanguage();
   try {
+    setLanguage('en');
     const ctrl = new SessionController({
       root: tmp,
       model: new ScriptedAdapter([
-        // 规划轮：经主链长任务模板（Loop 内嵌 Reactor）+ Reactor JSON 协议产出计划（reply 携带编号步骤）
-        '{"done":true,"reply":"1. 步骤A\\n2. 步骤B"}',
-        // 执行轮：逐项 run
+        { toolCalls: [{ name: 'exit_plan', args: { name: '重构认证模块', doc: '# 重构认证模块\n1. 步骤A\n2. 步骤B' } }] },
+        '{"tool":"write","input":{"path":"plan-impl-a.txt","content":"A"},"done":false}',
         '{"done":true,"reply":"步骤A 完成"}',
+        '{"tool":"write","input":{"path":"plan-impl-b.txt","content":"B"},"done":false}',
         '{"done":true,"reply":"步骤B 完成"}',
       ]),
     });
     await ctrl.submit('/plan 做一件事');
-    assert.equal(ctrl.getState().status, 'awaiting-plan');
-    assert.ok(ctrl.getState().metrics.turnStartedAt > 0, '规划阶段应重置本轮计时起点');
-    assert.match(ctrl.getState().messages.at(-1)?.text ?? '', /步骤A/);
+    assert.equal(ctrl.planArmed, true, '裸提交前武装由 /plan 分支置位');
+    await ctrl.submit('做一件事');
+    await waitFor(() => ctrl.getState().status === 'awaiting-plan', '交稿挂卡(status awaiting-plan)');
+    assert.match(ctrl.getState().messages.at(-1)?.text ?? '', /步骤A/, '计划书随卡上屏');
     assert.ok(
-      ctrl.getState().messages.some((m) => m.role === 'user' && m.text === '/plan 做一件事'),
-      '用户斜杠输入应回显上屏（此前 /plan 整行蒸发）',
+      ctrl.getState().messages.some((m) => m.role === 'user' && m.text === '做一件事'),
+      '用户输入应回显上屏',
     );
-    assert.equal(
-      ctrl.getState().messages.filter((m) => m.text.includes('步骤A')).length,
-      1,
-      '计划正文只以确认卡上屏一次（规划轮流式/终稿不重复入档）',
-    );
-    await ctrl.confirmPlan(true);
+    // 计划文件落盘:born-write 铸档 → sessions/<jid>.plan.md(首行=计划名)
+    const jid = ctrl.journal?.currentId;
+    assert.ok(jid !== undefined, '挂起接缝 born-write 铸档');
+    const planFile = path.join(resolveDataDir(tmp), 'sessions', `${jid}.plan.md`);
+    assert.ok(fs.existsSync(planFile), '计划书已落盘');
+    assert.match(fs.readFileSync(planFile, 'utf8'), /^# 重构认证模块/, '文件首行=计划名(无 H1 前置)');
+    // 批准(工作区编辑):落档放权 → 同 run 无感继续实施
+    await ctrl.confirmPlan(true, undefined, 'acceptEdits');
     await ctrl.waitIdle();
-    assert.equal(
-      ctrl.getState().messages.filter((m) => m.role === 'assistant' && m.text.includes('步骤A 完成')).length,
-      1,
-      '步骤正文只随流式管线入档一次（runPlanItems 不再重复上屏）',
-    );
-    const todos = ctrl.getState().todos;
-    assert.equal(todos.length, 2, '计划解析出两条待办');
-    assert.ok(todos.every((t) => t.done), '逐项执行后全部完成');
-    assert.equal(ctrl.getState().status, 'idle');
+    assert.ok(ctrl.getState().todos.length >= 2, '批准时 todos 按计划书 Steps 播种');
+    const chain = chainOf(ctrl);
+    assert.ok(chain.some((s) => s.action === 'tool-call' && s.observation.includes('exit_plan')), '交稿工具调用行在主链(会话作用域 run)');
+    assert.ok(chain.some((s) => s.action === 'tool-result' && s.observation.includes('plan approved')), '裁决结果回喂行在场');
+    assert.ok(chain.some((s) => s.action === 'task'), '实施轨迹同链(会话作用域)');
+    assert.equal(ctrl.planArmed, false, '批准落档 arm 解除');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+  void prevLang;
 });
 
-test('/plan：拒绝确认 → 回 idle，不执行', async () => {
+test('/plan：重新计划带反馈→executor 恢复原地修订→再次出牌→批准实施(修订环自然迭代,无轮次上限)', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plan2-'));
   try {
     const ctrl = new SessionController({
       root: tmp,
-      model: new ScriptedAdapter(['{"done":true,"reply":"1. 只有一项"}']),
+      model: new ScriptedAdapter([
+        { toolCalls: [{ name: 'exit_plan', args: { name: '计划一', doc: '# 计划一\n1. 步骤A' } }] },
+        { toolCalls: [{ name: 'exit_plan', args: { name: '计划二', doc: '# 计划二\n1. 步骤B' } }] },
+        '{"done":true,"reply":"步骤B 完成"}',
+      ]),
     });
-    await ctrl.submit('/plan 另一件事');
-    assert.equal(ctrl.getState().status, 'awaiting-plan');
-    await ctrl.confirmPlan(false);
-    assert.equal(ctrl.getState().status, 'idle');
-    assert.equal(ctrl.getState().todos.length, 0, '拒绝后不产生待办');
+    await ctrl.submit('/plan 做一件事');
+    await waitFor(() => ctrl.getState().status === 'awaiting-plan', '首卡');
+    assert.match(ctrl.getState().messages.at(-1)?.text ?? '', /步骤A/, '首卡计划一');
+    await ctrl.confirmPlan(false, '改成步骤B');
+    await waitFor(() => ctrl.getState().status === 'awaiting-plan', '修订后新卡');
+    assert.match(ctrl.getState().messages.at(-1)?.text ?? '', /步骤B/, '修订卡携带新计划');
+    await ctrl.confirmPlan(true, undefined, 'acceptEdits');
+    await ctrl.waitIdle();
+    const chain = chainOf(ctrl);
+    const exitCalls = chain.filter((st) => st.action === 'tool-call' && st.observation.includes('exit_plan')).length;
+    assert.ok(exitCalls >= 2, '两次交稿调用(修订环自然迭代)');
+    assert.ok(chain.some((st) => st.observation.includes('计划二')), '修订后计划书在链');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
-test('/plan：缺目标给用法提示；非 idle 拒绝并发规划', async () => {
+test('/plan：空反馈放弃=放弃本轮——run 中断回输入态,arm 保持(2026-11-03 用户裁定)', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plan3-'));
   try {
     const ctrl = new SessionController({
       root: tmp,
-      mode: 'manual',
       model: new ScriptedAdapter([
-        '{"tool":"exec","input":{"command":"touch p.txt"},"done":false}',
+        { toolCalls: [{ name: 'exit_plan', args: { name: '计划X', doc: '# 计划X\n1. 步骤X' } }] },
+      ]),
+    });
+    await ctrl.submit('/plan 做一件事');
+    await waitFor(() => ctrl.getState().status === 'awaiting-plan', '确认卡');
+    await ctrl.confirmPlan(false); // 空反馈=放弃
+    await ctrl.waitIdle();
+    assert.equal(ctrl.getState().status, 'idle', '放弃本轮收尾回输入态');
+    assert.match(messageTexts(ctrl), /Plan discarded|已放弃执行计划/, '放弃回执');
+    assert.equal(ctrl.planArmed, true, '放弃仍保持 armed(下条提交重新规划)');
+    assert.equal(ctrl.getState().todos.length, 0, '放弃不产生待办');
+    assert.ok(!chainOf(ctrl).some((s) => s.observation.includes('只有一项') && s.action === 'task'), '放弃不执行步骤');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('/plan：裸 /plan=幂等武装/off 解除;运行中 <目标> 入队收口转规划(2026-11-03 三态)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plan4-'));
+  try {
+    const ctrl = new SessionController({
+      root: tmp,
+      mode: 'acceptEdits',
+      model: new ScriptedAdapter([
+        '{"tool":"exec","input":{"command":"echo hi"},"done":false}',
         '{"done":true,"reply":"ok"}',
+        { toolCalls: [{ name: 'exit_plan', args: { name: 'Q计划', doc: '# Q计划\n1. 步骤Q' } }] },
+        '{"done":true,"reply":"步骤Q 完成"}',
       ]),
     });
     await ctrl.submit('/plan');
-    assert.ok(
-      ctrl.getState().messages.some((m) => m.role === 'system' && m.text.includes('用法')),
-      '缺目标应给用法提示',
-    );
-    // 运行中（审批挂起）拒绝并发规划
+    assert.equal(ctrl.planArmed, true, '裸 /plan 武装');
+    await ctrl.submit('/plan');
+    assert.ok(messageTexts(ctrl).includes('Already in plan mode'), '重复发送幂等');
+    await ctrl.submit('/plan off');
+    assert.equal(ctrl.planArmed, false, '/plan off 解除');
+    // 普通任务运行中带目标:入 steer 队列,收口后 armed 拦截转规划
     const p = ctrl.submit('跑个命令');
-    const deadline = Date.now() + 5000;
-    while (ctrl.getState().status !== 'awaiting-approval') {
-      if (Date.now() > deadline) throw new Error('审批挂起超时');
-      await new Promise((r) => setTimeout(r, 20));
-    }
-    await ctrl.submit('/plan 并发规划');
-    assert.ok(
-      ctrl.getState().messages.some((m) => m.role === 'system' && m.text.includes('暂不能开始规划')),
-      '非 idle 应拒绝并发规划',
-    );
-    await ctrl.resolveApproval('deny');
+    await waitFor(() => ctrl.getState().status === 'running' || ctrl.getState().status === 'awaiting-approval', '任务起跑');
+    await ctrl.submit('/plan 规划这件事');
+    assert.equal(ctrl.planArmed, true, '运行中武装生效');
+    await ctrl.resolveApproval('allow');
+    // p 不先 await:drainQueue 对 armed 队列行内联起规划 run,交稿挂卡阻塞在 run 内——先等卡,裁决后 p 才收口
+    await waitFor(() => ctrl.getState().status === 'awaiting-plan', '队列目标转规划');
+    assert.equal(ctrl.planArmed, true, '规划在途 armed 保持');
+    await ctrl.confirmPlan(true, undefined, 'acceptEdits');
     await p;
     await ctrl.waitIdle();
+    assert.equal(ctrl.planArmed, false, '批准落档 arm 解除');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
-test('会话层：/plan 规划段经主链产出编号步骤并进确认卡', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plan-'));
+test('/plan：批准落 acceptEdits——基档真切换(无感化:同 run 恢复,无换铸)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plan-mode-'));
   try {
-    const rt = createRuntime({
+    const ctrl = new SessionController({
       root: tmp,
-      model: new ScriptedAdapter(['{"done":true,"reply":"1. 改 A 文件\\n2. 跑测试"}']),
+      model: new ScriptedAdapter([
+        { toolCalls: [{ name: 'exit_plan', args: { name: '步骤A计划', doc: '# 步骤A计划\n1. 步骤A' } }] },
+        '{"done":true,"reply":"步骤A 完成"}',
+      ]),
     });
-    const ctrl = new SessionController({ root: tmp, runtime: rt });
-    await ctrl.submit('/plan 修一个 bug');
-    // 偏离 brief 模板：原模板此处调 ctrl.waitIdle()，但 /plan 按设计停在 awaiting-plan（非 idle），
-    // waitIdle 会空等到 10s 超时抛错，与「规划段是否经主链」无关；submit 已 await 完整规划流程，故直接断言。
-    const s = ctrl.getState();
-    assert.equal(s.status, 'awaiting-plan');
-    assert.deepEqual(
-      s.todos.map((t) => t.text),
-      [],
-      '确认前不应建待办（待办在确认后由 runPlanItems 建立）',
-    );
-    const texts = s.messages.map((m) => m.text).join('\n');
-    assert.match(texts, /计划确认卡/);
-    assert.match(texts, /改 A 文件/);
-    assert.equal(rt.harness.ledger.summary().runs, 1, '规划 run 同样落账本（换通道不丢成本观测）');
+    type GuardFace = { mode: string };
+    const guard = (ctrl as unknown as { runtime: { harness: { security: GuardFace } } }).runtime.harness.security;
+    assert.equal(guard.mode, 'full-access', '批准前基档=缺省 full-access');
+    await ctrl.submit('/plan 做一件事');
+    await waitFor(() => ctrl.getState().status === 'awaiting-plan', '确认卡');
+    await ctrl.confirmPlan(true, undefined, 'acceptEdits');
+    await ctrl.waitIdle();
+    assert.match(messageTexts(ctrl), /Switched to workspace edit mode|已切换到工作区编辑档/, '批准落 acceptEdits 回执');
+    assert.equal(guard.mode, 'acceptEdits', '批准后基档真切换');
+    assert.equal(ctrl.planArmed, false, '批准 arm 解除');
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
-// ── 判别性加固：证明规划段确实经主链（Loop 长任务模板），而非 graph 角色节点裸调 ──
-// 背景：上一条用例的断言（状态/待办/确认卡/ledger runs）在**旧形态下同样全绿**，无判别力——
-// 旧路径已把 onEvent 与 ledger 交给角色节点，runs 都为 1。故补本用例做红/绿对照。
-// 旧形态实测：goal 含「你的角色：规划师」（graph 角色框定）、deadlineAt = startedAt + 600_000
-// （装饰性 GraphContext.termination）、maxSteps = 6（会话层硬填）。
-test('会话层：/plan 规划段经主链——探针证明不走 graph 角色框定，且继承 Loop 长任务模板限额', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plan-probe-'));
-  const orig = Reactor.prototype.run;
-  const calls: Array<{ self: Reactor; goal: string; opts: ReactorOpts | undefined; at: number }> = [];
-  // 仓内两处之一（另见 src/tui/runtime.test.ts）类型逃逸（局限在此函数表达式）：原型补丁的 this 语义 TS 不保留，故断言回原方法签名；未引入 any
-  Reactor.prototype.run = function (this: Reactor, ...args: Parameters<Reactor['run']>): ReturnType<Reactor['run']> {
-    calls.push({ self: this, goal: String(args[0].goal), opts: args[1], at: Date.now() });
-    return orig.call(this, ...args);
-  } as Reactor['run'];
-  try {
-    const rt = createRuntime({
-      root: tmp,
-      model: new ScriptedAdapter(['{"done":true,"reply":"1. 改 A 文件\\n2. 跑测试"}']),
-    });
-    const ctrl = new SessionController({ root: tmp, runtime: rt });
-    await ctrl.submit('/plan 修一个 bug');
-    assert.equal(ctrl.getState().status, 'awaiting-plan');
-    assert.equal(calls.length, 1, '规划期应恰有一次 Reactor.run（单次模型调用）');
-    const c = calls[0];
-    assert.ok(
-      !/你的角色：规划师/.test(c.goal),
-      '规划段不得再走 graph 角色节点框定（旧形态 goal 含「你的角色：规划师」；角色框定已降为提示词级）',
-    );
-    assert.match(c.goal, /编号步骤计划/, '规划指令应经主链下发（主链提示词级角色框定）');
-    assert.equal(c.opts?.maxSteps, undefined, '会话层不再硬填 maxSteps:6（旧形态为 6）');
-    const ttl = c.opts?.deadlineAt !== undefined ? c.opts.deadlineAt - c.at : NaN;
-    assert.ok(
-      ttl > LONG_TASK_TIMEOUT_MS - 60_000 && ttl <= LONG_TASK_TIMEOUT_MS,
-      `规划期 deadlineAt 应继承 Loop 长任务模板 4h 兜底（旧形态取自装饰性 GraphContext = 600_000）：实得 ${ttl}`,
-    );
-  } finally {
-    Reactor.prototype.run = orig;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

@@ -1,14 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
 import { ToolRegistry } from '../tools';
 import { McpHost } from './client';
 
 /** 握手身份校验 fixture：配置名与 mock serverInfo.name 分离注入 */
 function makeFixture(configName: string, mockName: string): { registry: ToolRegistry; host: McpHost } {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-mcp-call-'));
   const registry = new ToolRegistry();
   const host = new McpHost(
     [{ name: configName, command: 'node', args: ['scripts/mock-mcp-server.js', '--name', mockName] }],
@@ -17,11 +13,13 @@ function makeFixture(configName: string, mockName: string): { registry: ToolRegi
   return { registry, host };
 }
 
-test('MCP 握手身份校验：配置名与 serverInfo.name 不符即拒绝注册（防冒名绕过登记制）', async () => {
+test('MCP 握手身份不符降级软提示（2026-10-26 用户实测主流服务器常态）：照常注册 + identity note 落装配日志(2026-11-01 用户裁定不再进警告单——engine.run 每轮尾追警告进对话链,诊断噪声每轮刷屏)', async () => {
   const { registry, host } = makeFixture('fs', 'other');
   try {
-    await assert.rejects(host.registerTools(), /握手身份与配置不符/);
-    assert.equal(registry.has('mcp__fs__echo'), false, '拒绝注册时不得留下任何工具');
+    const r = await host.registerTools();
+    assert.equal(r.registered, 1, '身份不符不再硬拒——lark-project-mcp 等主流服务器照常注册');
+    assert.equal(r.warnings.length, 0, 'identity note 只落装配日志,不进警告单');
+    assert.ok(registry.has('mcp__fs__echo'), '软提示路径工具照常登记');
   } finally {
     await host.close();
   }
@@ -30,7 +28,9 @@ test('MCP 握手身份校验：配置名与 serverInfo.name 不符即拒绝注�
 test('MCP 身份对齐：配置名与 serverInfo.name 一致时注册成功', async () => {
   const { registry, host } = makeFixture('fs', 'fs');
   try {
-    assert.equal(await host.registerTools(), 1);
+    const r = await host.registerTools();
+    assert.equal(r.registered, 1);
+    assert.equal(r.warnings.length, 0);
     assert.ok(registry.has('mcp__fs__echo'));
   } finally {
     await host.close();

@@ -1,3 +1,4 @@
+import { textReplyToChatFace } from '../model/chat-stub';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'fs';
@@ -8,7 +9,6 @@ import { ProcessSandbox } from './security/sandbox';
 import { SecurityGuard } from './security/guard';
 import { PolicyEngine } from './security/policy';
 import { SafetyChain } from './security/chain';
-import { DryRun } from './security/dryrun';
 import { ToolRegistry } from './tools';
 import { builtinTools } from './tools/builtin';
 import { ContextManager } from './context';
@@ -18,7 +18,7 @@ import { SessionEvent } from '../types';
 
 function makeReactor(tmp: string, adapter: ModelAdapter, onEvent?: (e: SessionEvent) => void): Reactor {
   const store = new FileStore(path.join(tmp, '.data'));
-  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'dontAsk'), new ProcessSandbox(), new DryRun(), tmp);
+  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'full-access'), new ProcessSandbox(), tmp);
   const registry = new ToolRegistry();
   for (const t of builtinTools(safety, tmp)) registry.register(t);
   const context = new ContextManager(tmp, store);
@@ -38,7 +38,8 @@ test('事件流：正常单步 run 发射 step→token*→route→done，无 onE
     assert.equal(events[events.length - 1].type, 'done', '收尾必发 done');
     // scripted 走 completeStream 逐字投递：token 为增量，消费端拼接后应含完整输出
     const tokenText = events.filter((e) => e.type === 'token').map((e) => e.text ?? '').join('');
-    assert.ok(tokenText.includes('"reply":"ok"'), 'token 事件流拼接应含完整输出');
+    // chat 主通道：chatStream 投递的 content 即收束答复正文（token 承载正文）
+    assert.ok(tokenText.includes('ok'), 'token 事件流拼接应含完整输出');
     const route = events.find((e) => e.type === 'route');
     assert.ok(route?.payload && typeof route.payload.tier === 'string', 'route 事件携带档位');
   } finally {
@@ -71,9 +72,9 @@ test('事件流：模型失败路径发 error 再 done（error 仅失败出现�
     const events: SessionEvent[] = [];
     const boom: ModelAdapter = {
       provider: 'boom',
-      complete: async () => {
+      chat: textReplyToChatFace(async () => {
         throw new Error('模型炸了');
-      },
+      }),
     };
     const r = await makeReactor(tmp, boom, (e) => events.push(e)).run({ goal: 'g' }, { maxSteps: 2 });
     assert.equal(r.done, false);
@@ -89,19 +90,18 @@ test('事件流：usage/reasoning 事件随流式调用发射（载荷 turnTotal
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ev4-'));
   try {
     const events: SessionEvent[] = [];
-    const probe: ModelAdapter & {
-      completeStream: (p: string, onDelta: (t: string) => void, hooks?: UsageHooks) => Promise<string>;
-    } = {
+    const probe: ModelAdapter = {
       provider: 'probe',
-      complete: async () => '{"done":true,"reply":"ok"}',
-      completeStream: async (_p, onDelta, hooks) => {
+      async chat() {
+        throw new Error('streaming path should be used');
+      },
+      async chatStream(_req, onDelta, hooks) {
         hooks?.onReasoning?.('想一想');
-        const text = '{"done":true,"reply":"ok"}';
-        for (const ch of text) onDelta(ch);
         hooks?.onCache?.(3);
         hooks?.onPrompt?.(9);
         hooks?.onUsage?.(7);
-        return text;
+        for (const ch of 'ok') onDelta(ch);
+        return { finish: 'stop', content: 'ok', toolCalls: [] };
       },
     };
     const r = await makeReactor(tmp, probe, (e) => events.push(e)).run({ goal: 'g' }, { maxSteps: 2 });
@@ -128,7 +128,7 @@ test('事件流：tool-result 载荷含 full（完整 observation），text 仍 
     fs.writeFileSync(filePath, longContent, 'utf8');
     const events: SessionEvent[] = [];
     const r = await makeReactor(tmp, new ScriptedAdapter([
-      `{"tool":"read","input":{"path":"${filePath}"},"done":false}`,
+      `{"tool":"read","input":{"path":${JSON.stringify(filePath)}},"done":false}`,
       '{"done":true,"reply":"ok"}',
     ]), (e) => events.push(e)).run({ goal: '读长文件' }, { maxSteps: 3 });
     assert.equal(r.done, true);
@@ -137,6 +137,30 @@ test('事件流：tool-result 载荷含 full（完整 observation），text 仍 
     assert.equal((result.text ?? '').length, 200, 'text 应为 200 字符截断摘要');
     assert.equal(result.payload?.full, longContent, 'payload.full 应为完整 observation');
     assert.equal(result.payload?.ok, true, 'payload.ok 保持既有语义');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('ctx 事件：think 前发估算（exact:false），真实 usage.prompt_tokens 回传后以 exact:true 覆盖', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ctx-'));
+  try {
+    const events: SessionEvent[] = [];
+    const adapter = {
+      provider: 'ctx-probe',
+      chat: textReplyToChatFace(async (_prompt: string, hooks?: UsageHooks) => {
+        hooks?.onPrompt?.(4200);
+        return '{"done":true,"reply":"ok"}';
+      }),
+    };
+    await makeReactor(tmp, adapter as unknown as ModelAdapter, (e) => events.push(e)).run({ goal: 'g' }, { maxSteps: 2 });
+    const ctx = events.filter((e) => e.type === 'ctx');
+    assert.ok(ctx.length >= 2, `应至少有估算+真实两次 ctx 事件，实际 ${ctx.length}`);
+    assert.equal(ctx[0].payload?.exact, false, 'think 前为装配面估算口径');
+    const exact = ctx.find((e) => e.payload?.exact === true);
+    assert.ok(exact, '应有真实 usage 口径的 ctx 覆盖事件');
+    assert.equal(exact?.payload?.used, 4200, '真实口径 used=本请求 prompt_tokens 全量');
+    assert.ok(ctx.indexOf(exact!) > ctx.indexOf(ctx[0]), '真实覆盖事件在估算预告之后');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

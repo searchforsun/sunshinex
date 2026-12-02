@@ -6,6 +6,7 @@ import * as path from 'path';
 import { render } from '../test-ink';
 import { App } from './App';
 import { SessionController } from '../session';
+import type { ChatRequest, ChatResult } from '../../types';
 import { ModelAdapter, ScriptedAdapter, UsageHooks } from '../../model/adapter';
 
 /** 钩子适配器：reasoning 增量可注入（驱动思考实时区） */
@@ -15,13 +16,13 @@ class HookAdapter implements ModelAdapter {
     private readonly text: string,
     private readonly opts: { reasoning?: string[] } = {},
   ) {}
-  async complete(): Promise<string> {
-    return this.text;
+  async chat(_req: ChatRequest, _hooks?: UsageHooks): Promise<ChatResult> {
+    return { finish: 'stop', content: this.text, toolCalls: [] };
   }
-  async completeStream(_prompt: string, onDelta: (t: string) => void, hooks?: UsageHooks): Promise<string> {
+  async chatStream(_req: ChatRequest, onDelta: (t: string) => void, hooks?: UsageHooks): Promise<ChatResult> {
     for (const r of this.opts.reasoning ?? []) hooks?.onReasoning?.(r);
     for (const ch of this.text) onDelta(ch);
-    return this.text;
+    return { finish: 'stop', content: this.text, toolCalls: [] };
   }
 }
 
@@ -32,8 +33,6 @@ function makeLongFile(tmp: string, name: string): string {
   return filePath;
 }
 
-/** L 总量口径（按段累计）：折叠摘要首行仅 ~68 连串（宽度截断），展开后全文 250——折行会切碎长串，必须按段累计 */
-const countL = (f: string): number => (f.match(/L{30,}/g) ?? []).reduce((a, b) => a + b.length, 0);
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** 门闩适配器：首轮 complete 挂起保持 running 态（release 放行），用于验证展开模式切换无状态门槛 */
@@ -42,12 +41,12 @@ class GateAdapter implements ModelAdapter {
   private turn = 0;
   private resolveTurn!: () => void;
   private readonly firstTurn = new Promise<void>((resolve) => (this.resolveTurn = resolve));
-  async complete(): Promise<string> {
+  async chat(): Promise<ChatResult> {
     if (this.turn++ === 0) await this.firstTurn;
-    return 'ok';
+    return { finish: 'stop', content: 'ok', toolCalls: [] };
   }
-  async completeStream(_prompt: string, onDelta: (t: string) => void): Promise<string> {
-    return this.complete();
+  async chatStream(_req: ChatRequest): Promise<ChatResult> {
+    return this.chat();
   }
   release(): void {
     this.resolveTurn();
@@ -61,7 +60,7 @@ test('App：实时/历史默认折叠——工具结果单行摘要，全文仅 
     const ctrl = new SessionController({
       root: tmp,
       model: new ScriptedAdapter([
-        `{"tool":"read","input":{"path":"${filePath}"},"done":false}`,
+        `{"tool":"read","input":{"path":${JSON.stringify(filePath)}},"done":false}`,
         '{"done":true,"reply":"ok"}',
       ]),
     });
@@ -79,7 +78,7 @@ test('App：实时/历史默认折叠——工具结果单行摘要，全文仅 
     assert.ok(!all.includes('L'.repeat(250)), '全文（250 连 L）不应在实时/入档任何帧出现');
     const frame = lastFrame() ?? '';
     assert.ok(!frame.includes('[READ]'), '消息全部入 Static，动态帧零消息渲染');
-    assert.match(frame, /空闲/, '动态帧只剩输入框与状态栏');
+    assert.match(frame, /idle/, '动态帧只剩输入框与状态栏（状态词英文口径）');
     unmount();
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -91,7 +90,7 @@ test('App：Tab 切换历史展开模式——运行中可切、回调触发、�
   try {
     const gate = new GateAdapter();
     const ctrl = new SessionController({ root: tmp, model: gate });
-    const retain = { buffer: '', cursor: 0, expandAll: false, latestFull: false, history: [], histIdx: -1 };
+    const retain = { buffer: '', cursor: 0, expandAll: false, latestFull: false, browseMode: false, browseCursor: 0, inspectExpanded: true, history: [], histIdx: -1 };
     const repaints: number[] = [];
     const { write, unmount } = render(
       <App
@@ -144,7 +143,7 @@ test('App：retain 展开模式恢复——挂载即全展开渲染历史块', a
       <App
         controller={ctrl}
         banner={{ version: '1.0.0', model: 'm', root: tmp }}
-        retain={{ buffer: '', cursor: 0, expandAll: true, latestFull: true, history: [], histIdx: -1 }}
+        retain={{ buffer: '', cursor: 0, expandAll: true, latestFull: true, browseMode: false, browseCursor: 0, inspectExpanded: true, history: [], histIdx: -1 }}
       />,
     );
     await sleep(150);

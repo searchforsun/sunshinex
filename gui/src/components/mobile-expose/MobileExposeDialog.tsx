@@ -1,0 +1,348 @@
+import { useEffect, useRef, useState } from 'react';
+import { Check, CircleAlert, Copy, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
+import { qrSvgDataUrl } from '../../qr';
+import { t } from '../../i18n';
+import { openExternalUrl } from '../../ui-util';
+import { ModalShell } from '../../settings/components';
+import { ChannelsPane } from '../../settings/ChannelsPane';
+import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
+import { useCopyFeedback } from '../../use-copy-feedback';
+
+/**
+ * MobileExposeDialog——手机远程访问弹窗（远程暴露 Task 5，纯呈现件）：
+ * 状态机/fetch/WS 订阅全留宿主（Task 6 App 装配，GET /expose/status + POST enable/disable +
+ * ExposeFrame WS 快照），本组件只按 `state.status` 分支渲染五态：
+ *   off（说明+开启远程访问）/ starting（建立中 spinner 文案）/ running（链接 `{url}/c?tk={token}`
+ *   文本+复制+二维码+刷新链接+关闭隧道）/ failed（error 告警条+重试=onEnable）。
+ * 下载态已随下载回退退役（vendor 内嵌唯一路径——starting 前无网络阶段）。
+ * 「刷新链接」=onEnable：serve enable 重生语义（kill 旧隧道+轮换 token+重 spawn——新 URL 上线
+ * 旧链接旧 cookie 全下线）；「链接已变更」提示归 App 宿主 phone banner（弹窗只服务桌面档）。
+ * 壳面走 ModalShell 组合（D96 单点；EditorModal=ModalShell+form Save/Cancel 尾栏，本弹窗
+ * 无表单提交语义且各态动作不同，故取同壳免 form——backdropClose=false 同 EditorModal 全族
+ * 「编辑性弹窗不点外关」纪律；关闭统一右上 ×，避免与「关闭隧道」 accessible name 相撞）。
+ * 样式零新依赖：sx-editor-modal-body/-fields/-actions 既有令牌直用（actions 按钮组靠右、
+ * primary 实心同语言）；二维码 qr.ts 单点 svg data URL 同步绘（link 换代随渲染换码,零异步窗），
+ * img 尺寸钉 180×180。字符串一律渲染期 t(en,zh)（G14.213 设置面 i18n 纪律）。
+ */
+export interface ExposeViewState {
+  readonly status: 'off' | 'starting' | 'running' | 'failed';
+  /** running 态公网地址（宿主从 status 快照/WS 帧带出；不上屏，仅进二维码与复制面） */
+  readonly url?: string;
+  /** failed 态失败原因（C 端可读文案，宿主喂什么显什么） */
+  readonly error?: string;
+  /** 手机端连接态（反馈轮 2026-11-30「显示手机是否连接，不显示隧道是否运行」）：状态卡据此
+   *  显示已连接/未连接——serve 消费端槽位+存活隧道 WS 双条件，status 轮询/帧面带出 */
+  readonly connected?: boolean;
+}
+
+/** 二维码边长（px，宽高属性钉死；白底面板内居中——参考稿 C 端形态） */
+const QR_SIZE = 240;
+
+/** 固定域名配置指南（docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md 的 GitHub 页）：配置面「?」钮直达——
+ *  用户自带域名模型下唯一要给的东西就是流程说明（2026-12-02 用户裁定「点 ? 直接打开 github 地址」） */
+const CUSTOM_DOMAIN_GUIDE_URL = 'https://github.com/searchforsun/sunshinex/blob/main/docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md';
+
+export function MobileExposeDialog(props: {
+  readonly open: boolean;
+  readonly state: ExposeViewState;
+  /** running 时由宿主从 status 快照外窥或 refresh 响应带出；缺席时 running 显等待行 */
+  readonly token: string | undefined;
+  /** 聊天通道列连接面（反馈轮 2026-11-30「通道移到远程控制处」）：在座=双列（右列嵌 ChannelsPane
+   *  完整通道面）；缺席=旧单列扫码面（旧测试装配/降级） */
+  readonly channelsConn?: ChannelsPaneConn;
+  readonly onClose: () => void;
+  readonly onEnable: () => void;
+  readonly onDisable: () => void;
+  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——配置面回显与模式徽标 */
+  readonly customHost?: string;
+  /** 配置保存回调（宿主 POST /expose/config）：null=成功；字符串=服务端错误文案行内展示。
+   *  缺席=旧测试装配/降级（配置面不渲染） */
+  readonly onSaveCustomHost?: (host: string, token: string) => Promise<string | null>;
+}): JSX.Element | null {
+  const { open, state, token, channelsConn, onClose, onEnable, onDisable, customHost, onSaveCustomHost } = props;
+  const { status: copied, copy } = useCopyFeedback();
+  /** 快捷创建入口（反馈轮 2026-11-30）：飞书=扫码 quick；Telegram=预选 manual——seq 单调递增
+   *  不归零（消费后保持末值：重击同钮/换钮 seq 都严格递增，pane 按 seq 去重必放行新指令）。
+   *  置 null 仅用于测试装配缺省 */
+  const [autoCreate, setAutoCreate] = useState<{ kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null>(null);
+  /** 二次确认（反馈轮 2026-11-30）：刷新=旧链接与二维码立即失效需重扫；停止=手机端断开——
+   *  两操作都弹确认框，确认才执行 */
+  const [confirmAsk, setConfirmAsk] = useState<null | 'regen' | 'stop'>(null);
+  /** 自定义域名配置面草稿（2026-12-02）：开弹窗时回显已存主机名；token 不回显（服务端不出），
+   *  每次保存都需粘贴——token 属敏感凭据。保存结果行内展示（null=成功文案/err=服务端 400 原文） */
+  const [hostDraft, setHostDraft] = useState('');
+  const [tokenDraft, setTokenDraft] = useState('');
+  const [configNote, setConfigNote] = useState<null | { kind: 'ok' | 'err'; text: string }>(null);
+  useEffect(() => {
+    if (!open) return;
+    setHostDraft(customHost ?? '');
+    setTokenDraft('');
+    setConfigNote(null);
+  }, [open, customHost]);
+  const saveCustom = (): void => {
+    if (onSaveCustomHost === undefined) return;
+    // token 兼容整条安装命令（2026-12-02 用户裁定「只给参数」形态：CF 后台给的是
+    // `cloudflared-…exe service install eyJ…` 整条——从中抠出 eyJ 开头的 token 段，用户不用手抠）
+    const rawToken = tokenDraft.trim();
+    const extracted = /eyJ[A-Za-z0-9_-]{20,}/.exec(rawToken);
+    const token = extracted !== null ? extracted[0] : rawToken;
+    void onSaveCustomHost(hostDraft.trim(), token).then((err) => {
+      setConfigNote(err === null
+        ? { kind: 'ok', text: t('Saved. Applies when you enable or refresh the link.', '已保存，开启或刷新链接时生效。') }
+        : { kind: 'err', text: err });
+    });
+  };
+  /** 快建指令序号（反馈轮 2026-11-30 关不掉根修）：ref 单调递增永不归零——消费清 null 后重击，
+   *  或外层弹窗重开致 pane 重挂（seq 游标归零），seq 都严格递增，pane 按 seq 去重必放行 */
+  const autoCreateSeqRef = useRef(0);
+  /** 扫码链接：仅 open 且 running 且 url/token 齐备时成形——关着不算 */
+  const link =
+    open && state.status === 'running' && state.url !== undefined && token !== undefined
+      ? `${state.url}/c?tk=${token}`
+      : undefined;
+  // 二维码（qr.ts 单点,svg data URL 同步绘:link 变化（URL/token 换发）即随渲染换代,零 effect 零异步窗） */
+  const qr = link !== undefined ? qrSvgDataUrl(link) : '';
+  if (!open) return null;
+  return (
+    <ModalShell
+      title={t('Remote access', '远程访问')}
+      titleIcon={<Smartphone size={16} strokeWidth={1.75} aria-hidden="true" />}
+      onClose={onClose}
+      backdropClose={false}
+      modifier="sx-mobile-expose"
+    >
+      <div className="sx-editor-modal-body">
+        {/* 双列（反馈轮 2026-11-30「左手机扫码/右聊天通道」）：channelsConn 缺席（旧测试装配/连接面
+            不支持）时退化为单列扫码面，布局类不挂 */}
+        <div className={`sx-expose-cols${channelsConn !== undefined ? ' two' : ''}`}>
+          <div className="sx-expose-scan">
+              {channelsConn !== undefined && (
+                <h4 className="sx-expose-col-title">
+                  <QrCode size={15} strokeWidth={1.75} aria-hidden="true" />
+                  {t('Phone scan', '手机扫码')}
+                </h4>
+              )}
+              {/* 恒显一行描述(反馈轮 2026-11-30「左右两侧可以对齐」):挂在卡面直属,与右列简介同款式同节奏 */}
+              <p className="sx-provider-hint">
+                  {t('Turn on to create a one-off link, then scan to chat from your phone.', '开启后生成一次性专属链接，手机扫码即可远程对话。')}
+              </p>
+              <div className="sx-editor-modal-fields">
+              {/* C 端状态面(反馈轮 2026-11-30「中间居中显示报错/大 loading」):失败=大警示图标+主文案
+                  「加载失败，请重试。」+小字技术细节+圆形重试图标钮,全部居中一体(无底部按钮分区域);
+                  starting=大 loading 居中+状态一行 */}
+              {state.status === 'starting' && (
+                <div className="sx-expose-center" role="status">
+                  <span className="run-spinner sx-expose-big-spinner" aria-hidden="true" />
+                  <p className="sx-expose-center-title">
+                    {t('Establishing link…', '正在建立链接…')}
+                  </p>
+                </div>
+              )}
+              {state.status === 'failed' && (
+                <div className="sx-expose-center" role="alert">
+                  <CircleAlert size={40} strokeWidth={1.5} aria-hidden="true" />
+                  <p className="sx-expose-center-title">{t('Load failed. Please retry.', '加载失败，请重试。')}</p>
+                  {state.error !== undefined && state.error !== '' && (
+                    <p className="sx-expose-center-detail">{state.error}</p>
+                  )}
+                  <button type="button" className="sx-expose-retry-icon" aria-label={t('Retry', '重试')} onClick={onEnable}>
+                    <RotateCw size={17} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {state.status === 'running' && link === undefined && (
+                <p className="sx-agent-desc" role="status">
+                  {t('Waiting for the tunnel address…', '等待隧道地址…')}
+                </p>
+              )}
+              {/* C 端运行态(反馈轮 2026-11-30 参考稿+「显示手机是否连接」):状态卡在上(手机连接态+
+                  停止带断开图标,二次确认),辅助行(复制/刷新,原始链接不再露出),二维码居中在下 */}
+              {state.status === 'running' && (
+                <div className="sx-expose-status-card">
+                  <div className="sx-expose-status-row">
+                    <span className="sx-expose-status-name">
+                      {state.connected === true ? t('Phone connected', '手机已连接') : t('Phone not connected', '手机未连接')}
+                    </span>
+                    <span className={`sx-api-dot ${state.connected === true ? 'present' : 'missing'}`} aria-hidden="true" />
+                    <button
+                      type="button"
+                      className="sx-expose-stop"
+                      aria-label={t('Stop remote access', '停止远程访问')}
+                      onClick={() => setConfirmAsk('stop')}
+                    >
+                      <Unlink size={14} strokeWidth={1.75} aria-hidden="true" />
+                      {t('Stop', '停止')}
+                    </button>
+                  </div>
+                  <p className="sx-expose-status-desc">
+                    {state.connected === true
+                      ? t('Your phone is controlling this workspace.', '手机正在控制当前工作区。')
+                      : t('Scan with your phone to control this workspace.', '手机扫码连接后即可控制当前工作区。')}
+                  </p>
+                </div>
+              )}
+              {state.status === 'running' && link !== undefined && (
+                <div className="sx-expose-alt-row">
+                  <span className="sx-expose-alt-text">{t('Open on phone', '手机打开')}</span>
+                  <button type="button" onClick={() => copy(link)}>
+                    {copied === 'ok'
+                      ? <Check size={14} strokeWidth={2.25} aria-hidden="true" />
+                      : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
+                    {copied === 'ok' ? t('Copied', '已复制') : t('Copy link', '复制链接')}
+                  </button>
+                  <button type="button" onClick={() => setConfirmAsk('regen')}>
+                    <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {t('Refresh link', '刷新链接')}
+                  </button>
+                </div>
+              )}
+              {state.status === 'running' && (
+                <div className="sx-expose-qr-wrap">
+                  {qr === '' ? (
+                    <p className="sx-agent-desc" role="status">
+                      {t('Generating QR code…', '二维码生成中…')}
+                    </p>
+                  ) : (
+                    <img src={qr} alt={t('Remote access QR code', '远程访问二维码')} width={QR_SIZE} height={QR_SIZE} />
+                  )}
+                </div>
+              )}
+            </div>
+            {state.status === 'off' && (
+              <div className="sx-card-actions sx-editor-modal-actions">
+                <button type="button" className="primary" onClick={onEnable}>
+                  {t('Enable remote access', '开启远程访问')}
+                </button>
+              </div>
+            )}
+            {/* 自定义域名隧道配置面（2026-12-02）：可选——填 Cloudflare 后台 remotely-managed 隧道的
+                公网主机名 + connector token 即切命名隧道（URL 恒定不随机）；两栏全空+保存=清除回
+                快速隧道。保存不中断在跑隧道，下一次开启/刷新链接生效 */}
+            {onSaveCustomHost !== undefined && (
+              <div className="sx-expose-custom">
+                <div className="sx-expose-custom-head">
+                  <Globe size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t('Custom domain tunnel', '自定义域名隧道')}</span>
+                  <span className={`sx-expose-custom-mode${customHost !== undefined && customHost !== '' ? ' on' : ''}`}>
+                    {customHost !== undefined && customHost !== '' ? t('Named tunnel', '命名隧道') : t('Quick tunnel', '临时链接')}
+                  </span>
+                  <button
+                    type="button"
+                    className="sx-expose-custom-help"
+                    aria-label={t('Setup guide', '配置指南')}
+                    data-tip={t('Setup guide', '配置指南')}
+                    onClick={() => openExternalUrl(CUSTOM_DOMAIN_GUIDE_URL)}
+                  >
+                    <HelpCircle size={14} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="sx-expose-custom-row">
+                  <input
+                    value={hostDraft}
+                    placeholder={t('phone.your.domain', 'phone.你的域名')}
+                    aria-label={t('Tunnel hostname', '隧道主机名')}
+                    spellCheck={false}
+                    onChange={(e) => setHostDraft(e.target.value)}
+                  />
+                  <input
+                    value={tokenDraft}
+                    placeholder={customHost !== undefined && customHost !== '' ? t('Token saved — paste to replace', '已保存 Token，粘贴可替换') : t('Token or the install command (eyJ…)', 'Token 或整条安装命令（eyJ…）')}
+                    aria-label={t('Tunnel token', '隧道 Token')}
+                    spellCheck={false}
+                    onChange={(e) => setTokenDraft(e.target.value)}
+                  />
+                  <button type="button" onClick={saveCustom}>{t('Save', '保存')}</button>
+                </div>
+                {/* 本机服务地址（2026-12-02）：Cloudflare 后台 Public Hostname 的 URL 栏要填
+                    localhost:<daemon 端口>——桌面端页面本由该端口伺服，location.port 即现成值；
+                    手机档/标准 https 档端口为空自然隐藏（配置面只在桌面档可达） */}
+                {window.location.port !== '' && (
+                  <div className="sx-expose-custom-local">
+                    <span>{t('Local service URL', '本机服务地址')}</span>
+                    <code>{`localhost:${window.location.port}`}</code>
+                    <span className="sx-expose-custom-local-hint">
+                      {t('Fill this into the Cloudflare "Service URL" field.', '填到 Cloudflare 后台 Service URL 栏。')}
+                    </span>
+                  </div>
+                )}
+                {configNote !== null && (
+                  <p className={`sx-expose-custom-note ${configNote.kind}`} role={configNote.kind === 'err' ? 'alert' : 'status'}>
+                    {configNote.text}
+                  </p>
+                )}
+                <p className="sx-provider-hint">
+                  {t('Bring your own domain: in your Cloudflare dashboard create a Tunnel, route your hostname to this desktop, then paste the hostname and the token (the whole install command works). Leave empty for a temporary link.', '用你自己的域名：在你的 Cloudflare 后台建一条 Tunnel，把域名路由到本机，然后把主机名和 Token（整条安装命令也行）粘贴到这里。留空则使用临时链接。')}
+                </p>
+              </div>
+            )}
+          </div>
+          {/* 右列=聊天通道（反馈轮 2026-11-30「通道移到远程控制处」）：ChannelsPane 原件整嵌入
+              （列表/增改/健康轮询/toast 全在件内，零逻辑复制）；快建入口两钮经 autoOpen 触发
+              （飞书=扫码快速创建；Telegram=预选好的自主创建表单） */}
+          {channelsConn !== undefined && (
+            <div className="sx-expose-channels">
+              <div className="sx-expose-channels-head">
+                <h4>
+                  <MessagesSquare size={15} strokeWidth={1.75} aria-hidden="true" />
+                  {t('Chat channels', '聊天通道')}
+                </h4>
+                <p className="sx-provider-hint">
+                  {t('Feishu / Telegram bots that chat with this workspace.', '接入飞书 / Telegram 机器人，与本工作区对话。')}
+                </p>
+                <div className="sx-expose-quick-row">
+                  <button type="button" className="feishu" onClick={() => setAutoCreate({ kind: 'feishu-quick', seq: (autoCreateSeqRef.current += 1) })}>
+                    <Feather size={15} strokeWidth={1.75} aria-hidden="true" />
+                    {t('Create Feishu bot channel', '创建飞书机器人通道')}
+                  </button>
+                  <button type="button" className="telegram" onClick={() => setAutoCreate({ kind: 'telegram-manual', seq: (autoCreateSeqRef.current += 1) })}>
+                    <Send size={15} strokeWidth={1.75} aria-hidden="true" />
+                    {t('Create Telegram bot channel', '创建Telegram机器人通道')}
+                  </button>
+                </div>
+              </div>
+              <div className="sx-expose-channels-body">
+                <ChannelsPane
+                  conn={channelsConn}
+                  autoOpen={autoCreate}
+                  onAutoOpenConsumed={() => setAutoCreate(null)} /* 消费即清零——外层弹窗重开不再自动弹创建页 */
+                  variant="embedded"
+                />
+              </div>
+            </div>
+          )}
+          {/* 二次确认（反馈轮 2026-11-30）：刷新=链接/二维码立即失效需重扫；停止=手机端断开离线 */}
+          {confirmAsk !== null && (
+            <ModalShell
+              title={confirmAsk === 'regen' ? t('Refresh link', '刷新链接') : t('Stop remote access', '停止远程访问')}
+              onClose={() => setConfirmAsk(null)}
+              modifier="sx-turn-confirm"
+            >
+              <div className="sx-turn-confirm-body">
+              <p className="sx-provider-warn" role="alert">
+                {confirmAsk === 'regen'
+                  ? t('Refreshing invalidates the current link and QR code immediately — the phone must scan again. Continue?', '刷新后，当前链接与二维码将立即失效，手机需要重新扫码。确定继续？')
+                  : t('Stopping disconnects the phone and remote control goes offline until you turn it on again. Continue?', '停止后手机将断开连接，远程控制离线，直到重新开启。确定停止？')}
+              </p>
+              </div>
+              <div className="sx-turn-confirm-actions">
+                <button type="button" onClick={() => setConfirmAsk(null)}>{t('Cancel', '取消')}</button>
+                <button
+                  type="button"
+                  className={confirmAsk === 'stop' ? 'sx-danger-solid' : 'primary'}
+                  onClick={() => {
+                    const ask = confirmAsk;
+                    setConfirmAsk(null);
+                    if (ask === 'regen') onEnable();
+                    if (ask === 'stop') onDisable();
+                  }}
+                >
+                  {confirmAsk === 'regen' ? t('Refresh', '刷新') : t('Confirm stop', '确认停止')}
+                </button>
+              </div>
+            </ModalShell>
+          )}
+        </div>
+      </div>
+    </ModalShell>
+  );
+}

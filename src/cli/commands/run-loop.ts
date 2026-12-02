@@ -1,38 +1,37 @@
 import * as path from 'path';
-import { LoopDeps } from '../../loop/engine';
-import { LoopContext } from '../../types';
-import { LoopTemplate, codeRefactorTemplate, codeReviewTemplate, testLoopTemplate } from '../../loop/templates';
+import { DEFAULT_GOAL_TEMPLATE, resolveTemplate } from '../../loop/templates';
 import { buildDeps } from '../../runtime';
+import { resolveWorktreeLaunchRoot } from '../../entry-shared';
+import { resolveCommandDir, flagList } from '../index';
+import { teardownCliRun } from './run-pipeline';
 import type { CliArgs } from '../index';
 
-/** 规则校验器 opts：与 loop 模板 TemplateOpts.ruleCheckers 同构 */
-export interface TemplateRuleOpts {
-  ruleCheckers?: Record<string, (io: { ctx: LoopContext; goal: string }) => Promise<boolean> | boolean>;
-}
-
-const FACTORIES: Record<string, (deps: LoopDeps, opts?: TemplateRuleOpts) => ReturnType<typeof codeRefactorTemplate>> = {
-  'code-refactor': (d, o) => codeRefactorTemplate(d, o),
-  'test-loop': (d, o) => testLoopTemplate(d, o),
-  'code-review': (d, o) => codeReviewTemplate(d, o),
-};
-
-export function resolveTemplate(deps: LoopDeps, name: string, opts?: TemplateRuleOpts): LoopTemplate {
-  const f = FACTORIES[name];
-  if (!f) throw new Error(`未知模板：${name}（可选 ${Object.keys(FACTORIES).join('/')}）`);
-  return f(deps, opts);
-}
+/** 模板工厂上移 loop 层（规格 D4）；再导出保既有导入点（run-loop.test.ts）不变 */
+export { resolveTemplate };
 
 export async function runLoop(args: CliArgs): Promise<void> {
-  const dir = args.positional[0];
-  if (!dir) throw new Error('用法：sunshinex run <dir> --template=test-loop --goal="目标（验收标准：id=描述）"');
+  // 目录来源统一单点（规格 §6.2）：--workdir 优先于位置路径，裸词报「无法识别命令」不启动
+  const d = resolveCommandDir(args);
+  if (d === undefined) return;
+  const dir = d.dir;
+  if (!dir) throw new Error('用法：sunshinex run <dir> --goal="一句可度量的目标终态（复杂目标可内嵌：验收标准：id=描述）"');
   const root = path.resolve(dir);
+  // 入口一（规格 §7/D5）：--worktree 装配前解析，root 替换为 worktree 路径后走既有装配链（fail-fast 于建树失败）
+  const launchRoot = resolveWorktreeLaunchRoot(args, root);
   const goal = String(args.flags.goal ?? '');
   if (!goal) throw new Error('缺少 --goal="目标（验收标准：id=描述）"');
-  const template = String(args.flags.template ?? 'test-loop');
-  const deps = buildDeps(root, args.flags);
-  const tpl = resolveTemplate(deps, template);
-  console.log(`[run] root=${root} template=${template}`);
+  // 模板为内部装配机制（规格 2026-09-16-goal-template D4）：CLI 用户面恒走标准环，--template 不再是用户参数
+  // root 替换（规格 D5）：--worktree 装配前建树后，既有装配链以树路径整体继承（banner/事实行/沙箱 cwd 全链路同源）
+  // --add-dir（spec 5.3，可重复 flag）：由 flagList 归一收集后随装配透传（三面同源单点 buildDeps）
+  const deps = buildDeps(launchRoot, args.flags, flagList(args.flags, 'add-dir'));
+  const tpl = resolveTemplate(deps, DEFAULT_GOAL_TEMPLATE);
+  console.log(`[run] root=${launchRoot}`);
+  // fork 模型（CLAUDE.md §11）：goal 槽取消，任务指令以链行承载（单发 run 空链起，行为对外不变）
+  deps.context.appendInstructionLine(goal);
   const r = await tpl.engine.run(goal);
-  console.log(JSON.stringify({ status: r.status, iterations: r.iterations, tokensUsed: r.tokensUsed, criteria: r.criteria, reply: r.reply, error: r.error }, null, 2));
-  if (r.status !== 'done') process.exitCode = 1;
+  // O3/O6 观测面：干预双计数 + 工具执行分桶随结果出报（基准集指标面/工具误用数据回流）
+  const stats = deps.askStats();
+  console.log(JSON.stringify({ status: r.status, iterations: r.iterations, tokensUsed: r.tokensUsed, criteria: r.criteria, reply: r.reply, error: r.error, approvals: stats.approvals, asks: stats.asks, toolUsage: deps.registry.usageStats() }, null, 2));
+  // 收尾统一收口（批A R2）：drain/MCP 警告/连接关闭/退出码判定与 pipeline 命令共用单点
+  await teardownCliRun(deps, r.status);
 }

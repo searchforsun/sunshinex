@@ -1,0 +1,548 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Folder, FolderPlus, MessagesSquare } from 'lucide-react';
+import { SunxMark } from '../sunx-icon';
+import type { DirPickerResp, SunxTemplateEntry } from '../connection';
+import type { SunxGroupRow } from '../connection-types';
+import { t } from '../i18n';
+import { DEFAULT_GROUP_ID } from '../group-contract';
+import { errText, pathBasename } from '../ui-util';
+import { DirPicker } from '../pages/DirPicker';
+import { WelcomeProjectPop } from './welcome-project-pop';
+import { NewGroupDialog } from './NewGroupDialog';
+import { useWelcomeWorkspaces } from './use-welcome-workspaces';
+import { usePopOutsideClose } from '../use-pop-outside-close';
+
+/**
+ * 「新建 Sunx」弹窗——创建/编辑双模式(sunx P1 Task 6;2026-11-15 用户裁定「编辑 Sunx 复用创建
+ * 弹窗,禁用工作区」+「编辑 Sunx 支持修改名称和品性」)。
+ *
+ * 创建模式(缺省):三元组表单——姓名(必填)/工作目录(欢迎页 useWelcomeWorkspaces 下拉,创建定死)/
+ * 品性(留空=仅总章程)。提交 conn.newSession(target, undefined, undefined, undefined,
+ * { kind:'sunx', name, charter? }) → 成功走既有 openSession 链路并关弹窗。
+ *
+ * 编辑模式(edit prop 在场):姓名可改(meta.title 显示链+rename 尾追同步行进链——模型下一轮即知
+ * 新名)/工作目录禁用显示(创建定死不可改,域绑定语义)/品性可改(GET /session/:id/charter 预填 →
+ * editCharter 全文替换+尾追替代行)。提交=两端点按变更分派,全 settlement 后 onClose。
+ *
+ * 关闭三径:ESC/点外(遮罩)/取消钮;提交中 busy 锁禁重复提交且三关闭路径拒关(创建=「发出即必建」
+ * 不可取消;编辑=保存在途不可取消)。全局 portal 到 body(WelcomeIsoDialog 同款)。
+ *
+ * 模板挑选(创建模式,sunx P2 Task 6):表单态顶部模板下拉(GET /settings/sunx-templates 惰拉,
+ * 锚=当前 picked),选中回填 name=模板 name、charter=章程全文(回填只是播种——改后以改后为准);
+ * 清单空/惰拉失败=选择器隐藏。被遮蔽行(shadowed)不进选项(生效视图口径)。
+ */
+
+/** 连接面(收窄子集,Connection/ProjectMenuConn 均满足) */
+export interface NewSunxConn {
+  dirpicker(path?: string): Promise<DirPickerResp>;
+  workspaces(): Promise<Array<{ slug: string; root?: string; sessionCount: number }>>;
+  /** 建项目:原生选择器/DirPicker 确认后注册既有目录(幂等,同 root 直返 ok) */
+  createWorkspace(body: { name?: string; path?: string }): Promise<{ ok: true; root: string; slug: string }>;
+  /** 原生选择标记定位(浏览器态 pickWorkspaceFolder 回退;桌面壳 IPC 在场时不走) */
+  locateWorkspace(body: { token: string; roots?: string[] }): Promise<{ path: string | null }>;
+  /** 工作区在他面创建落库时广播(旧桩/降级面缺名即不订阅) */
+  onConfigChanged?(cb: (info: { resource: string; scope?: string; root?: string | null }) => void): () => void;
+  /** 第 5 参 opts(2026-11-15 Task 4):kind/name/charter 透传——缺席字段省发,body 与旧形态逐字节相同 */
+  newSession(root: string, mode?: 'acceptEdits' | 'full-access', worktree?: boolean, branch?: string, opts?: { kind?: 'sunx'; name?: string; charter?: string; groupId?: string }): Promise<{ sessionId: string }>;
+  /** 群列表（2026-11-26 群组规格）：创建/编辑弹窗群字段；缺名=旧 daemon，降级默认群 */
+  sunxGroups?(): Promise<SunxGroupRow[]>;
+  /** 行内新建群组（下拉底部入口） */
+  createSunxGroup?(name: string): Promise<{ ok: true; group: { id: string; name: string } }>;
+  /** 编辑模式换群 */
+  setSessionGroup?(id: string, groupId: string): Promise<{ ok: true; groupId: string }>;
+  /** GET /settings/sunx-templates(sunx P2 Task 6,模板挑选数据源):打开/切换工作目录时惰拉,失败静默 */
+  sunxTemplates(root?: string): Promise<{ entries: SunxTemplateEntry[]; warnings: string[] }>;
+  /** GET /session/:id/charter(编辑模式品性预填) */
+  sessionCharter(id: string): Promise<{ text: string | null; charterRev: number }>;
+  /** POST /session/:id/charter {text}:全文替换,成功回新 rev */
+  editCharter(id: string, text: string): Promise<{ ok: true; charterRev: number }>;
+  /** POST /session/:id/rename {title}:显示名+sunx 尾追同步行(daemon 侧) */
+  renameSession(id: string, title: string): Promise<{ ok: true; title: string }>;
+}
+
+
+interface NewSunxDialogProps {
+  /** 受控开合:母体持态(false=零渲染) */
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly conn: NewSunxConn;
+  /** 创建模式:成功后打开新会话(既有 openSession 链路);编辑模式不消费 */
+  readonly onOpenSession?: (sessionId: string, root: string) => void;
+  /** 编辑模式(2026-11-15 用户裁定「编辑 Sunx 复用创建弹窗,禁用工作区,支持改名+品性」):
+   *  sessionId 寻址;name=当前显示名(预填);root=工作目录(禁用显示,创建定死不可改——域绑定语义);
+   *  提交走 rename+editCharter 双端点 */
+  readonly edit?: { sessionId: string; name: string; root?: string; groupId?: string };
+  /** 创建模式缺省工作目录锚(当前默认工作区 root;宿主 defaultWorkspaceAnchor 单点供值) */
+  readonly defaultRoot?: string;
+  /** 创建模式缺省群（群行 + 进入时=该群；缺省=默认群） */
+  readonly defaultGroupId?: string;
+  /** 编辑模式成功回显(2026-11-15 换挂 ChatTopbar):改名落盘后宿主乐观上屏+侧栏联动
+   *  (adoptTitle 通道——弹窗自管 renameSession,通道不重发,防双尾追同步行) */
+  readonly onEdited?: (name: string) => void;
+}
+
+export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
+  const { open, onClose, conn, onOpenSession } = props;
+  const edit = props.edit;
+  const isEdit = edit !== undefined;
+  const [name, setName] = useState('');
+  const [charter, setCharter] = useState('');
+  /** 工作目录选择面(创建模式):欢迎页同款下拉;编辑模式同字段禁用显示(只示出生根,不可改) */
+  const [browse, setBrowse] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  /** 模板清单(创建模式):空数组=无模板态(选择器隐藏);templateId=下拉当前选中(空串=未选) */
+  const [templates, setTemplates] = useState<SunxTemplateEntry[]>([]);
+  const [templateId, setTemplateId] = useState('');
+  /** 群组字段（2026-11-26 群组规格 §6.3）：groups=清单；groupId=选中；pop=下拉；query=筛选；
+   *  新建群组改为项目选择弹层同款的「新建群组…」行 → NewGroupDialog（2026-11-26 样式重做） */
+  const [groups, setGroups] = useState<SunxGroupRow[]>([]);
+  const [groupId, setGroupId] = useState('');
+  const [groupPop, setGroupPop] = useState(false);
+  const [groupQuery, setGroupQuery] = useState('');
+  const [groupDialogOpen, setGroupDialogOpen] = useState(false);
+  /** 编辑模式品性预填(GET /session/:id/charter;失败=加载失败态,保存禁用+错误行可见——
+   *  2026-11-16 技术债补审 I2:原失败静默置 loaded=true,用户保存吃裸 400 无前置提示) */
+  const [charterLoaded, setCharterLoaded] = useState(false);
+  const [charterError, setCharterError] = useState(false);
+  /** 编辑模式品性回源基线(GET 应答原文;提交时与现文比较——未变不重发) */
+  const [fetchedCharter, setFetchedCharter] = useState<string | null>(null);
+  /** 工作目录(欢迎页 hook 单点复用):picked=选中根(空串=未锚,回源后落默认锚);
+   *  projOpen=下拉弹层;dirOpen=DirPicker 登记面;hint=浏览/登记错误行 */
+  const [picked, setPicked] = useState('');
+  const [projOpen, setProjOpen] = useState(false);
+  const [projQuery, setProjQuery] = useState('');
+  const [hint, setHint] = useState('');
+  const [dirOpen, setDirOpen] = useState(false);
+  const projRef = useRef<HTMLDivElement>(null);
+
+  const { rows, browseFolder, registerFolder } = useWelcomeWorkspaces(conn, undefined, undefined, {
+    setPicked,
+    setProjOpen,
+    setHint,
+    setDirOpen,
+  });
+
+  /** open 翻真即重置表单(创建:草稿不残留;编辑:名=当前显示名,品性异步预填) */
+  useEffect(() => {
+    if (!open) return;
+    setName(isEdit ? (edit?.name ?? '') : '');
+    setCharter('');
+    setBrowse(false);
+    setBusy(false);
+    setError('');
+    setProjOpen(false);
+    setHint('');
+    setDirOpen(false);
+    setCharterError(false);
+    setGroupId(isEdit ? (edit?.groupId ?? '') : (props.defaultGroupId ?? DEFAULT_GROUP_ID));
+    setGroupPop(false);
+    setGroupQuery('');
+    setGroupDialogOpen(false);
+  }, [open]);
+
+  /** 群列表惰拉（创建/编辑群字段）：失败=默认群兜底，不阻塞提交 */
+  useEffect(() => {
+    if (!open) return;
+    if (conn.sunxGroups === undefined) return;
+    let alive = true;
+    conn.sunxGroups().then(
+      (g) => {
+        if (!alive) return;
+        setGroups(g);
+        setGroupId((prev) => prev !== '' ? prev : (g.find((x) => x.isDefault === true)?.id ?? g[0]?.id ?? DEFAULT_GROUP_ID));
+      },
+      () => {
+        if (alive) setGroupId((prev) => (prev !== '' ? prev : DEFAULT_GROUP_ID));
+      },
+    );
+    return () => { alive = false; };
+  }, [conn, open]);
+
+  /** 编辑模式品性预填(GET /session/:id/charter;失败=charterError 可见态) */
+  useEffect(() => {
+    if (!open || !isEdit || edit === undefined) return;
+    let alive = true;
+    conn
+      .sessionCharter(edit.sessionId)
+      .then((r) => {
+        if (!alive) return;
+        setCharter(r.text ?? '');
+        setFetchedCharter(r.text ?? '');
+        setCharterLoaded(true);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setCharter('');
+        setFetchedCharter('');
+        setCharterLoaded(true);
+        setCharterError(true); // 预填失败:禁保存+错误行(替代静默放行吃裸 400)
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+
+  /** 模板清单惰拉(创建模式,P2 Task 6 裁定 5):弹窗打开取一次,root=当前 picked;失败静默 */
+  useEffect(() => {
+    if (!open || isEdit) return;
+    setTemplates([]);
+    setTemplateId('');
+    let alive = true;
+    conn
+      .sunxTemplates(picked.trim() === '' ? undefined : picked)
+      .then((r) => {
+        if (alive) setTemplates(r.entries);
+      })
+      .catch(() => undefined); // 失败静默:清单保持空=选择器隐藏
+    return () => {
+      alive = false;
+    };
+  }, [open, conn, picked]);
+
+  /** 关闭三径之一:ESC。busy(提交在途)拒关;浏览面先回表单(创建模式),表单面才整弹窗关 */
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      if (busy) return;
+      if (browse) {
+        setBrowse(false);
+        return;
+      }
+      onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, browse, busy, onClose]);
+
+  /** 下拉弹层点外收(弹层面+.sx-sunx-ws-bar 锚外 mousedown) */
+  usePopOutsideClose(projOpen, '.proj-pop', '.sx-sunx-ws-bar', () => setProjOpen(false));
+  usePopOutsideClose(groupPop, '.proj-pop', '.sx-sunx-ws-bar', () => setGroupPop(false));
+
+  if (!open) return null;
+
+  /** 提交根(创建=picked 锚定;编辑不消费) */
+  const target = picked.trim() === '' ? 'default' : picked.trim();
+  const isDefaultPicked = (() => {
+    const nm = pathBasename(target);
+    return nm === 'default' || nm.startsWith('sunshinex-default');
+  })();
+  const wsLabel = isDefaultPicked ? t('Default workspace', '默认工作区') : pathBasename(target);
+  /** 编辑模式工作目录显示(禁用态):会话出生根 basename;缺省/默认锚同款「默认工作区」 */
+  const editRootLabel = (() => {
+    const r = edit?.root ?? '';
+    if (r.trim() === '') return t('Default workspace', '默认工作区');
+    const nm = pathBasename(r);
+    return nm === 'default' || nm.startsWith('sunshinex-default') ? t('Default workspace', '默认工作区') : nm;
+  })();
+  /** 姓名必填(trim 后非空)+ busy 锁(提交中禁重复提交) */
+  const canSubmit = name.trim() !== '' && !busy && (isEdit ? charterLoaded && !charterError : groupId !== '');
+
+  /** 创建提交 */
+  const submitCreate = (): void => {
+    if (!canSubmit || onOpenSession === undefined) return;
+    setBusy(true);
+    setError('');
+    // charter 空白不落键(留空=仅总章程);非空原样透传(用户自撰物料逐字进冻结层,连接层同纪律)
+    const text = charter;
+    conn
+      .newSession(target, undefined, undefined, undefined, {
+        kind: 'sunx',
+        name: name.trim(),
+        ...(text.trim() !== '' ? { charter: text } : {}),
+        ...(groupId !== '' && groupId !== DEFAULT_GROUP_ID ? { groupId } : {}),
+      })
+      .then(
+        ({ sessionId }) => {
+          setBusy(false);
+          window.dispatchEvent(new CustomEvent('sunx-groups-changed'));
+          onOpenSession(sessionId, target); // 既有 openSession 链路(宿主装配)
+          onClose();
+        },
+        (err: unknown) => {
+          setBusy(false);
+          // 工作目录被删(2026-11-21 用户补充「选择后创建时文件夹不存在,提示文件夹不存在」):
+          // daemon 报 root does not exist:<path> → 友好化(目录可能已被移动或删除)
+          const msg = errText(err);
+          setError(/root does not exist/i.test(msg)
+            ? t('Working directory no longer exists — it may have been moved or deleted. Pick another folder.', '工作目录不存在——它可能已被移动或删除,请重新选择文件夹。')
+            : msg);
+        },
+      );
+  };
+
+  /** 编辑提交(双端点按变更分派):名称=renameSession(meta.title 显示链+daemon 尾追同步行——模型
+   *  下一轮即知新名;名未变不发,防同名双尾追行);品性=editCharter(全文替换+尾追替代行;文未变不
+   *  重发)。全 settlement 后 onEdited 回显+关弹窗 */
+  const submitEdit = (): void => {
+    if (!canSubmit || edit === undefined) return;
+    setBusy(true);
+    setError('');
+    const nextName = name.trim();
+    const jobs: Array<Promise<unknown>> = [];
+    if (nextName !== edit.name) jobs.push(conn.renameSession(edit.sessionId, nextName));
+    if (charter !== (fetchedCharter ?? '')) jobs.push(conn.editCharter(edit.sessionId, charter));
+    if (edit.groupId !== undefined && groupId !== '' && groupId !== edit.groupId && conn.setSessionGroup !== undefined) {
+      jobs.push(conn.setSessionGroup(edit.sessionId, groupId));
+    }
+    Promise.all(jobs).then(
+      () => {
+        setBusy(false);
+        props.onEdited?.(nextName);
+        onClose();
+      },
+      (err: unknown) => {
+        setBusy(false);
+        setError(errText(err));
+      },
+    );
+  };
+
+  /** 群字段展示/筛选/行内创建（2026-11-26 群组规格 §6.3） */
+  const selectedGroup = groups.find((g) => g.id === groupId);
+  const groupLabel = selectedGroup?.name ?? (groupId === DEFAULT_GROUP_ID ? t('Default group', '默认群组') : groupId);
+  const filteredGroups = groups.filter((g) => g.name.toLowerCase().includes(groupQuery.trim().toLowerCase()));
+
+  const submit = isEdit ? submitEdit : submitCreate;
+
+  return createPortal(
+    // 点外不关（2026-11-25 用户裁定「编辑性弹窗不点空白关闭」——误触空白不丢已填表单;关闭走
+    // ×/取消/Esc;原 busy 拒关守卫随点外关一并退役）
+    <div className="modal-overlay">
+      <div className="modal-body sx-sunx-dialog" role="dialog" aria-label={isEdit ? t('Edit Sunx', '编辑 Sunx') : t('New Sunx', '新建 Sunx')}>
+        <header className="dirpicker-head">
+          {/* 弹窗头名片标(2026-11-17 用户裁定「Sunx 图标是产品名片,欢迎页要加上」):与标题同簇,
+              24px 小号;编辑模式同标(同一实例身份) */}
+          <SunxMark size={24} strokeWidth={3.2} className="sx-sunx-dialog-mark" />
+          <span>{isEdit ? t('Edit Sunx', '编辑 Sunx') : t('New Sunx', '新建 Sunx')}</span>
+          {/* ✕ 同取消钮 disabled={busy}——第三关闭路径 busy 拒关(fix round 1) */}
+          <button type="button" aria-label="close sunx dialog" disabled={busy} onClick={onClose}>
+            ✕
+          </button>
+        </header>
+        {/* 模板挑选(创建模式,P2 Task 6):表单态顶部下拉;无模板数据=不渲染(选择器不阻塞手填)。
+            选中回填 name/charter 可改;shadowed 行不进选项(生效视图口径,模块头注) */}
+        {!isEdit && templates.length > 0 && (
+          <label className="sx-sunx-field">
+            <span>{t('Template', '模板')}</span>
+            <select
+              aria-label={t('Template', '模板')}
+              value={templateId}
+              onChange={(e) => {
+                const id = e.target.value;
+                setTemplateId(id);
+                // 取未遮蔽行（生效视图口径，与 option 列表同谓词）——同 id 双行时 find 裸查会
+                // 命中在列序更早的全局 shadowed 行，回填被顶掉的章程
+                const tpl = templates.find((x) => x.id === id && !x.shadowed);
+                if (tpl) {
+                  setName(tpl.name); // ruling 3:模板 name 回填姓名
+                  setCharter(tpl.charter); // charter 章程全文回填品性(回填可改,以改后为准)
+                }
+              }}
+            >
+              <option value="">{t('Select a template…', '选择模板…')}</option>
+              {templates
+                .filter((x) => !x.shadowed)
+                .map((x) => (
+                  <option key={`${x.source}/${x.id}`} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+        <label className="sx-sunx-field">
+          <span>{t('Name', '姓名')}</span>
+          <input
+            aria-label={t('Name', '姓名')}
+            value={name}
+            maxLength={80} // daemon name trim 帽 80 同口径(Task 4)
+            autoFocus
+            placeholder={t('e.g. Repo steward', '如：仓库管家')}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') submit();
+            }}
+          />
+        </label>
+        {(!isEdit || edit?.groupId !== undefined) && (
+          <div className="sx-sunx-field">
+            <span>{t('Group', '群组')}</span>
+            {isEdit ? (
+              /* 编辑模式=固定群组（2026-11-28 四轮裁定「编辑 Sunx 怎么没有固定的群组」）：
+                 禁用态展示所属群名（与工作目录禁用行同款,域归属语义不可在此改） */
+              <div className="sx-sunx-ws-anchor">
+                <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Group', '群组')} disabled>
+                  <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="wc-pill-label">{groupLabel}</span>
+                </button>
+              </div>
+            ) : (
+            <div className="sx-sunx-ws-anchor">
+              <button
+                type="button"
+                className="choose-project-bar sx-sunx-ws-bar"
+                aria-label={t('Choose group', '选择群组')}
+                onClick={() => { setGroupQuery(''); setProjOpen(false); setGroupPop((v) => !v); }}
+              >
+                <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span className="wc-pill-label">{groupLabel}</span>
+              </button>
+              {groupPop && (
+                <div className="proj-pop" role="menu" aria-label={t('Choose group', '选择群组')}>
+                  {/* 与项目选择弹层同构（2026-11-26 样式重做）：筛选行/行滚动区/底部新建入口 */}
+                  <div className="branch-pop-filter">
+                    <input
+                      autoFocus
+                      value={groupQuery}
+                      aria-label={t('Filter groups', '筛选群组')}
+                      placeholder={t('Filter groups…', '筛选群组…')}
+                      onChange={(e) => setGroupQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter') return;
+                        e.preventDefault();
+                        const first = filteredGroups[0];
+                        if (first !== undefined) { setGroupId(first.id); setGroupPop(false); }
+                      }}
+                    />
+                  </div>
+                  <div className="proj-rows-scroll">
+                    {filteredGroups.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        role="menuitem"
+                        className={`sx-menuitem${g.id === groupId ? ' active' : ''}`}
+                        onClick={() => { setGroupId(g.id); setGroupPop(false); }}
+                      >
+                        <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
+                        {g.name}
+                      </button>
+                    ))}
+                  </div>
+                  {filteredGroups.length === 0 && <div className="proj-empty">{t('No matching group', '无匹配群组')}</div>}
+                  {conn.createSunxGroup !== undefined && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sx-menuitem proj-browse"
+                      onClick={() => { setGroupPop(false); setGroupDialogOpen(true); }}
+                    >
+                      <FolderPlus size={14} strokeWidth={1.75} aria-hidden="true" /> {t('New group…', '新建群组…')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            )}
+          </div>
+        )}
+        {/* 工作目录(2026-11-15 用户实测反馈「不支持手写,参考欢迎页」):choose-project-bar 同款
+            选择条+WelcomeProjectPop 弹层(筛选/默认工作区锚/浏览文件夹…),登记面走 DirPicker
+            overlay(welcome 同构)。anchor 相对容器使弹层向下展开(dialog 内无 welcome-dock 锚)。
+            编辑模式=禁用显示(2026-11-15 用户裁定「复用创建的弹窗,禁用工作区就可以」——创建定死
+            不可改,域绑定语义;只示出生根,无下拉无浏览) */}
+        <div className="sx-sunx-field">
+          <span>{t('Working directory', '工作目录')}</span>
+          {isEdit ? (
+            <div className="sx-sunx-ws-anchor">
+              <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Working directory', '工作目录')} disabled>
+                <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span className="wc-pill-label">{editRootLabel}</span>
+              </button>
+            </div>
+          ) : (
+          <div className="sx-sunx-ws-anchor">
+            <button
+              type="button"
+              className="choose-project-bar sx-sunx-ws-bar"
+              aria-label={t('Choose working directory', '选择工作目录')}
+              onClick={() => {
+                setProjQuery('');
+                setGroupPop(false);
+                setProjOpen((v) => !v);
+              }}
+            >
+              <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span className="wc-pill-label">{wsLabel}</span>
+            </button>
+            {projOpen && (
+              <WelcomeProjectPop
+                rows={rows}
+                picked={picked}
+                query={projQuery}
+                onQuery={setProjQuery}
+                onPick={(r) => {
+                  setPicked(r);
+                  setProjOpen(false);
+                }}
+                onBrowse={() => void browseFolder()}
+                hint={hint}
+                projRef={projRef}
+              />
+            )}
+            {dirOpen && (
+              <div className="modal-overlay" onClick={() => setDirOpen(false)}>
+                <div className="modal-body" onClick={(e) => e.stopPropagation()}>
+                  <DirPicker conn={conn} showManual={false} onCancel={() => setDirOpen(false)} onConfirm={registerFolder} />
+                </div>
+              </div>
+            )}
+          </div>
+          )}
+        </div>
+        <label className="sx-sunx-field">
+          <span>{t('Charter', '品性')}</span>
+          <textarea
+            aria-label={t('Charter', '品性')}
+            rows={6}
+            value={charter}
+            disabled={charterError}
+            placeholder={t('Personality and rules for this Sunx.', '这个 Sunx 的品性与守则')}
+            onChange={(e) => setCharter(e.target.value)}
+          />
+        </label>
+        {charterError && (
+          <p className="dirpicker-error" role="alert">
+            {t('Failed to load current charter — editing is disabled. Close and reopen the dialog to retry.', '品性读取失败,编辑已禁用。关闭弹窗重开可重试。')}
+          </p>
+        )}
+        {error !== '' && (
+          <p className="dirpicker-error" role="alert">
+            {error}
+          </p>
+        )}
+        <footer className="dirpicker-foot">
+          <button type="button" disabled={busy} onClick={onClose}>
+            {t('Cancel', '取消')}
+          </button>
+          <button type="button" className="primary" disabled={!canSubmit} onClick={submit}>
+            {busy
+              ? isEdit
+                ? t('Saving…', '保存中…')
+                : t('Creating…', '创建中…')
+              : isEdit
+                ? t('Save', '保存')
+                : t('Create', '创建')}
+          </button>
+        </footer>
+        {groupDialogOpen && (
+          <NewGroupDialog
+            open
+            conn={conn}
+            onClose={() => setGroupDialogOpen(false)}
+            onCreated={(g) => {
+              setGroupDialogOpen(false);
+              setGroups((prev) => [...prev.filter((x) => x.id !== g.id), { id: g.id, name: g.name }]);
+              setGroupId(g.id);
+              window.dispatchEvent(new CustomEvent('sunx-groups-changed'));
+            }}
+          />
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}

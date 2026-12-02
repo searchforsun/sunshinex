@@ -1,13 +1,47 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { GuardDecision, SecurityGuard } from './guard';
-import { ToolBackend } from '../../types';
-import { DryRun } from './dryrun';
-import { ExecResult } from '../../types';
-import { Result } from '../../result';
+import { PATH_TOOL_NAMES, WRITE_TOOL_NAMES, READONLY_DENY } from './modes';
+import { matchAnyRule } from '../../config/permissions';
+import type { PermissionsConfig } from '../../config/permissions';
+import { ExecOpts, ExecResult, ToolBackend } from '../../types';
+import { dataDirReal, dirReal, resolveDataDir } from '../../config/data-dir';
+import { userConfigDir } from '../../config/env';
+import { loadGlobalSettings, loadProjectSettings } from '../../config/settings';
+import { resolveMemoryConfig } from '../../config/memory-config';
+import { isMemoryPath, MemoryScope } from '../memory/paths';
+import { isWithin } from '../../paths';
+import { Result, fail } from '../../result';
+import { landlockWrap } from './landlock';
 
-/** 需要路径边界校验的工具（安全链规范名） */
-const PATH_TOOLS = new Set(['Read', 'Write', 'Grep']);
+/** 需要路径边界校验的工具（安全链规范名；单一权威在 modes.ts，与 guard 共用防漂移） */
+const PATH_TOOLS = PATH_TOOL_NAMES;
+
+/** .git 内部路径判据（spec D6）：路径任一段为 .git 即命中（仓库 .git 目录与 worktree 指针文件同护）。
+ *  豁免：.git/sunshinex/worktrees/** = 会话隔离工作树落位(2026-11-10 用户裁定迁入项目内)——
+ *  树内文件是会话的工作产物,写保护只护 git 自管状态,不拦自家工作树 */
+function isGitInternalPath(real: string): boolean {
+  const segs = real.split(path.sep);
+  const i = segs.indexOf('.git');
+  if (i === -1) return false;
+  if (segs[i + 1] === 'sunshinex' && segs[i + 2] === 'worktrees') return false;
+  return true;
+}
+
+/** 隔离工作树区判据：<仓>/.git/sunshinex/worktrees/** 子树（与 isGitInternalPath 豁免段同源） */
+function isIsolatedTreePath(real: string): boolean {
+  const segs = real.split(path.sep);
+  const i = segs.indexOf('.git');
+  return i !== -1 && segs[i + 1] === 'sunshinex' && segs[i + 2] === 'worktrees';
+}
+
+/** 技能子树形态判据（2026-11-21 channels §5.3；纯判定零 IO，与 isMemoryPath 同位）：
+ *  路径落于 <dataDir>/skills/** 子树（含目录本身）。isWithin 契约：两侧口径同源——判界处
+ *  字面∪real 双查各以对应形态传入（对齐记忆窄口 isMemoryPath 的两侧同归一纪律） */
+function isSkillsPath(dataDir: string, absPath: string): boolean {
+  return isWithin(path.join(path.resolve(dataDir), 'skills'), path.resolve(absPath));
+}
 
 /** 内置凭据模式集：命中替换为 ***（零依赖；spec 2.3 逐字清单） */
 const MASK_PATTERNS: RegExp[] = [
@@ -26,16 +60,21 @@ export function maskText(text: string): string {
   return out;
 }
 
-/** 统一安全链：guard 守门 → 路径边界 → 后端执行 + dryrun 预览（mask 出口见 maskResult） */
+/** 统一安全链：guard 守门 → 路径边界 → 后端执行（mask 出口见 maskResult） */
 export class SafetyChain {
-  /** 判界基准：root 归一后真实路径（root 可能位于符号链接路径上；不存在时原样回退） */
-  private readonly rootReal: string;
+  /** 判界基准：root 归一后真实路径（root 可能位于符号链接路径上；不存在时原样回退）。
+   *  公开只读：builtin write 的 SUNSHINE.md 回执判据共用同一归一根（§9.3，防双套归一漂移） */
+  readonly rootReal: string;
 
   constructor(
     private guard: SecurityGuard,
     readonly backend: ToolBackend,
-    private dryrun: DryRun,
     private readonly root: string,
+    /** 记忆写 scope（规格 §4.2）：undefined=主链可写 memory/** 整子树；子智能体 fork 传自身 agents/<id> 收窄 */
+    readonly memoryScope?: MemoryScope,
+    /** 域绑定注入缝（2026-11-15 终审 Fix 2）：显式持久化域目录（sunx 域绑定）——记忆判界随域
+     *  （boundaryDataDir 单点）；缺席=resolveDataDir(root) 既有推导逐字节不变 */
+    private readonly dataDirOverride?: string,
   ) {
     // root 可能经符号链接传入；不存在时原样回退；归一遇异常（如权限类）同样防御性原样回退（spec 2.1 兜底条款同源，evaluate 判界层再统一兜底）
     try {
@@ -45,48 +84,471 @@ export class SafetyChain {
     }
   }
 
-  evaluate(tool: string, input: unknown): GuardDecision {
-    const decision = this.guard.preToolUse(tool, input);
-    if (!decision.allowed) return decision;
-
-    if (PATH_TOOLS.has(tool)) {
-      const raw = typeof input === 'object' && input !== null ? (input as { path?: unknown }).path : undefined;
-      return this.resolveSafe(raw);
-    }
-    return { allowed: true };
+  /** 记忆判界基准目录单点（2026-11-15 终审 Fix 2）：注入域优先（dirReal 同法归一——与
+   *  dataDirReal 归一段共用单点防漂移），缺席=resolveDataDir(root) 既有推导（字节不变）。
+   *  narrow gate（字面∪real 双查）与 memoryWriteAllowed（闸内复核）同走本单点——判界与闸
+   *  不再各持一份基准，注入域后两处同步随域（纵深防御恢复） */
+  private boundaryDataDirReal(): string {
+    return this.dataDirOverride !== undefined ? dirReal(this.dataDirOverride) : dataDirReal(this.root);
   }
 
-  /** 异步决策：与 evaluate 同一语义，但 guard 段走 preToolUseAsync（manual ask 标记接入终端化审批） */
+  /** 记忆判界字面基准（realpath 前的字面目录）：注入域=域目录字面，缺席=resolveDataDir(root) */
+  private boundaryDataDirLiteral(): string {
+    return this.dataDirOverride ?? resolveDataDir(this.root);
+  }
+
+  /** 判定骨架单点（C5 收敛）：guard 决策透传（非放行即定论）→ 非路径工具直放 → 路径工具判界（resolveSafe）。
+   *  evaluate（同步 guard 面，测试消费）与 evaluateAsync（生产执行入口 tools.ts）共用本段——「guard →
+   *  PATH_TOOLS → resolveSafe」三步只此一份实现，双骨架漂移消除；路径 raw 由各入口按既有口径提取后传入
+   *  （evaluate 字面 .path 提取 / evaluateAsync rawPath 归一——两入口历史口径差异原样保持，收敛零行为变化） */
+  private decideWithGuard(decision: GuardDecision, tool: string, raw: unknown): GuardDecision {
+    if (!decision.allowed) return decision;
+    if (!PATH_TOOLS.has(tool)) return { allowed: true };
+    return this.resolveSafe(raw, tool);
+  }
+
+  /** 同步评估面（C5 后形态）：guard 同步判定 + 判定骨架单点。生产执行入口是 evaluateAsync（tools.ts），
+   *  本面留在生产 API 上的消费方是既有测试与同步探针——骨架与异步面同源，不再自带第二份实现 */
+  evaluate(tool: string, input: unknown): GuardDecision {
+    const raw = typeof input === 'object' && input !== null ? (input as { path?: unknown }).path : undefined;
+    return this.decideWithGuard(this.guard.preToolUse(tool, input), tool, raw);
+  }
+
+  /** 异步决策（生产执行入口）：guard 段走 preToolUseAsync，判定骨架复用同步面同一单点；acceptEdits 审批请求
+   *  经 guard.resolveAsk 路由（spec 5.1 写/读分支：'always' 目录登记，会话内同目录后续读写免批；
+   *  asker 缺失/失败维持原拒绝，宁停不误）。非路径工具语义不变。 */
   async evaluateAsync(tool: string, input: unknown): Promise<GuardDecision> {
     const decision = await this.guard.preToolUseAsync(tool, input);
-    if (!decision.allowed) return decision;
-
-    if (PATH_TOOLS.has(tool)) {
-      const raw = typeof input === 'object' && input !== null ? (input as { path?: unknown }).path : undefined;
-      return this.resolveSafe(raw);
-    }
-    return { allowed: true };
+    const resolved = this.decideWithGuard(decision, tool, this.rawPath(input));
+    if (resolved.allowed || resolved.ask !== true) return resolved;
+    // 链侧 ask 路由（spec 5.1 写/读分支）：'always' 目录登记，会话内同目录后续读写免批
+    const askDecision = await this.guard.resolveAsk({
+      id: this.guard.nextApprovalId(),
+      kind: WRITE_TOOL_NAMES.has(tool) ? 'write' : 'read',
+      subject: this.rawPath(input),
+      reason: resolved.reason,
+    });
+    if (askDecision === null) return resolved;
+    if (askDecision === 'deny') return { allowed: false, reason: 'COMMAND_DENIED: rejected by user' };
+    if (askDecision === 'always' && resolved.askDir !== undefined) this.guard.allowSessionDir(resolved.askDir);
+    return { allowed: true, safePath: resolved.safePath };
   }
 
-  /** 路径归一判界：存在段 realpathSync 解析符号链接，新建段字面拼接（resolve 产物无 .. 残留）；基准 rootReal；异常按拒绝处理不放行（spec 2.1 兜底条款） */
-  private resolveSafe(raw: unknown): GuardDecision {
+  /** D1 读围栏开关（SUNSHINEX_READ_FENCE，onOff，缺省关） */
+  private readFenceEnabled(): boolean {
+    const v = process.env.SUNSHINEX_READ_FENCE;
+    if (v === 'on' || v === 'true') return true;
+    if (v === 'off' || v === 'false') return false;
+    return false;
+  }
+
+  /** fence 触发后的读判据（spec 5.1 读分支：acceptEdits=ask、其余档=拒） */
+  private readFenceDecision(real: string): GuardDecision {
+    if (this.guard.mode === 'acceptEdits') {
+      return {
+        allowed: false,
+        ask: true,
+        askDir: path.dirname(real),
+        safePath: real,
+        reason: `COMMAND_DENIED: read outside trusted roots requires approval (read fence enabled): ${real}`,
+      };
+    }
+    return { allowed: false, reason: `COMMAND_DENIED: read fence blocks reads outside trusted roots: ${real}` };
+  }
+
+  /** 文件工具规则匹配 specifiers：绝对 posix（去首 /）/ root 相对 posix / basename */
+  private pathRuleSpecifiers(real: string): string[] {
+    const posix = real.split(path.sep).join('/');
+    const noLead = posix.startsWith('/') ? posix.slice(1) : posix;
+    const rel = path.relative(this.rootReal, real).split(path.sep).join('/');
+    const base = posix.slice(posix.lastIndexOf('/') + 1);
+    return [...new Set([noLead, rel, base])];
+  }
+
+  /** 路径工具输入的 path 字段归一读取 */
+  private rawPath(input: unknown): string {
+    if (typeof input === 'object' && input !== null && typeof (input as { path?: unknown }).path === 'string') {
+      return (input as { path: string }).path;
+    }
+    return String(input ?? '');
+  }
+
+  /**
+   * 路径归一判界（spec §5.1 判定序）：存在段 realpathSync 解析符号链接，新建段字面拼接（resolve 产物无 .. 残留）；
+   * 异常按拒绝处理不放行（spec 2.1 兜底条款）。求值序：settings.json → .git → 记忆写窄口（字面∪real 双查）→
+   * 域绑定防漏 → 技能写窄口（字面∪real 双查）→ userConfigDir 白名单恒拒（写族专属，两豁免）→ worktree 主根拒写 →
+   * 用户 deny → 会话目录放行 → 用户 allow → 读分支 → 写分支（信任域放行 → 隔离链根外恒拒 → 数据目录只读 → 档位）。
+   * 产品硬底线先于用户规则（规则只可收窄不可放宽；用户 allow 不可放宽白名单恒拒，2026-11-21 channels §5.3）；
+   * 读分支（D1）信任域内直放、域外缺省全放（fence 开启才收窄：acceptEdits=ask、其余档=拒）；
+   * 写分支（D2/D3）信任域放行——**信任域不含 userConfigDir 整根**（2026-11-21 channels §5.3：其放行语义由
+   * 白名单四面承接，应用档与三容器 projects/sunx/channels 的 data 随之只读）、域外按档位（acceptEdits=ask
+   * 且 askDir 记目录），隔离链根外恒拒；
+   * 数据目录只读在写分支信任域之后求值：root/活动工作树落在 dataDir 子树内的布局（SUNSHINEX_DATA_DIR 重定向、
+   * worktreesRoot 归 dataDir）不得被只读条款误伤——信任域命中即放行，仅两域之外的 dataDir 子树保持只读定性；
+   * 白名单恒拒同享同源豁免（自 root/活动树/信任目录族交给信任域放行，自 dataDir 子树交给两窄口与只读条款，
+   * 上列 root 落 dataDir 子树布局不误伤）。
+   */
+  private resolveSafe(raw: unknown, tool: string): GuardDecision {
     try {
-      const abs = path.resolve(this.root, String(raw ?? ''));
+      // 判界基准：活动根在场（worktree 会话）时相对路径锚活动根，缺省回退主根——相对路径与 exec cwd 同源切换；
+      // 两根均取 realpath 归一后的真实路径为锚（root 经符号链接传入时判界仍正确；归一异常沿构造先例回退词形态）
+      const baseRoot = this.activeRootReal ?? this.rootReal;
+      const abs = path.resolve(baseRoot, String(raw ?? ''));
       let anchor = abs;
       while (!fs.existsSync(anchor)) anchor = path.dirname(anchor);
       const real = fs.realpathSync(anchor) + abs.slice(anchor.length);
-      if (real !== this.rootReal && !real.startsWith(this.rootReal + path.sep)) {
-        return { allowed: false, reason: `COMMAND_DENIED: 路径越出项目 root（真实路径）：${real}` };
+
+      // ── 产品硬底线（spec 5.1：先于用户规则；规则只可收窄不可放宽；写族按 WRITE_TOOL_NAMES 判定——edit 与 write 同保护）──
+      // ① settings.json 两级写保护（用户裁决：配置正名不可被模型改写；拒绝文案英文单语（入链），两级路径各归一一次）
+      if (WRITE_TOOL_NAMES.has(tool) && this.isProtectedSettingsPath(real)) {
+        return { allowed: false, reason: `COMMAND_DENIED: settings.json is protected (edit it manually): ${real}` };
       }
-      return { allowed: true, safePath: real };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return { allowed: false, reason: `COMMAND_DENIED: 路径判界失败：${msg.slice(0, 120)}` };
+      // ② .git/** 写保护（D6）。sunshinex worktrees 子树豁免——树落位(2026-11-10)在主根
+      // .git/sunshinex/worktrees 内,那是隔离会话的工作产物区,不是 git 自管状态
+      if (WRITE_TOOL_NAMES.has(tool) && isGitInternalPath(real)) {
+        return { allowed: false, reason: `COMMAND_DENIED: .git is protected (git state changes go through exec git): ${real}` };
+      }
+      // ③ 记忆写窄口（既有；先于信任域放行，不绕记忆总开关与 scope）。判界随域（2026-11-15 终审
+      // Fix 2）：注入域在场判界=域（boundary 单点），缺席=resolveDataDir 既有推导。
+      // 字面∪real 双查（对齐 realpath 判界不可逃逸语义）：仅查 real 时，dataDir 内 memory 下由模型植入的
+      // 符号链接指向子树之外，realpath 后即不呈记忆形态，窄口失察、写面落到下方写分支档位放行（安全回归）；
+      // 字面形态先查保证「链接形式上是记忆路径」一律进窄口定论，real 形态维持既有判定（链接目标真实落位）
+      const dataDirLiteral = this.boundaryDataDirLiteral();
+      const boundaryReal = this.boundaryDataDirReal();
+      if (
+        WRITE_TOOL_NAMES.has(tool) &&
+        (isMemoryPath(boundaryReal, real) !== null || isMemoryPath(boundaryReal, abs) !== null ||
+          isMemoryPath(dataDirLiteral, real) !== null || isMemoryPath(dataDirLiteral, abs) !== null)
+      ) {
+        const memory = this.memoryWriteAllowed(real);
+        return memory.allowed
+          ? { allowed: true, safePath: real }
+          : { allowed: false, reason: `COMMAND_DENIED: ${memory.reason}: ${real}` };
+      }
+      // ③b 域绑定防漏（2026-11-15 终审 Fix 2）：注入域在场时，旧 projects 推导区（resolveDataDir
+      // (root)）memory/** 的写入恒拒——窄口判界已随域，旧区命中即「跨域写共享记忆区」通道
+      // （链窄口误放行 → 域缝 guardMemoryWrite 判不中 → 裸写绕过六闸），不落信任域/档位放行。
+      // 非 memory 形态的旧区路径不受本条管辖（既有信任域/档位分支照旧）
+      if (
+        WRITE_TOOL_NAMES.has(tool) && this.dataDirOverride !== undefined &&
+        (isMemoryPath(dataDirReal(this.root), real) !== null || isMemoryPath(dataDirReal(this.root), abs) !== null ||
+          isMemoryPath(resolveDataDir(this.root), real) !== null || isMemoryPath(resolveDataDir(this.root), abs) !== null)
+      ) {
+        return { allowed: false, reason: `COMMAND_DENIED: memory writes are domain-bound (write <dataDir>/memory/** in the session domain instead): ${real}` };
+      }
+      // ③c 技能写窄口（2026-11-21 channels §5.3，记忆窄口同构邻位）：仅 <dataDir>/skills/** 放行
+      // （学习技能唯一写入面 learnedSkillsDir——skills.ts learnedSkillsDir 落 <dataDir>/skills），总开关
+      // resolveMemoryConfig().learnedSkills 联动。字面∪real 双查对齐记忆窄口（链接形式上是技能路径即进窄口
+      // 定论）：仅查 real 时，dataDir 内 skills 下由模型植入的符号链接指向子树之外，realpath 后不呈技能形态，
+      // 窄口失察、写面落到下方档位放行（安全回归）
+      if (
+        WRITE_TOOL_NAMES.has(tool) &&
+        (isSkillsPath(boundaryReal, real) || isSkillsPath(boundaryReal, abs) ||
+          isSkillsPath(dataDirLiteral, real) || isSkillsPath(dataDirLiteral, abs))
+      ) {
+        const skills = this.skillsWriteAllowed(real);
+        return skills.allowed
+          ? { allowed: true, safePath: real }
+          : { allowed: false, reason: `COMMAND_DENIED: ${skills.reason}: ${real}` };
+      }
+
+      // ── 信任域布尔（单点求值：读/写分支与白名单豁免共用。自写分支原位上移至白名单豁免判定之前——
+      // 2026-11-21 channels §5.3 最小侵入重排，各布尔语义逐字节不变）──
+      const cfgReal = this.userConfigReal();
+      const inUserConfig = real === cfgReal || isWithin(cfgReal, real);
+      const inActiveRoot = this.activeRootReal !== null && (real === this.activeRootReal || isWithin(this.activeRootReal, real));
+      const inMainRoot = real === this.rootReal || isWithin(this.rootReal, real);
+      const inAdditional = this.additionalDirs.some((d) => real === d || isWithin(d, real));
+
+      // ④ userConfigDir 白名单恒拒（2026-11-21 channels §5.3；写族专属——读路径完全不走本判定）：
+      // 写族路径 ∈ ~/.sunshinex/ 时白名单四面放行（skills/**、agents/**、teams/**、SUNSHINE.md——内容性
+      // 目录，agent 协助修改面），其余一律恒拒：应用档（mcp.json/serve-token/schedules.json/plugins/gui…）
+      // 与三容器 data（projects/sunx/channels 均不在白名单，只读成为自然子集，不再单列条款）写面封死。
+      // 硬底线：不借档位放行（先于档位求值）、用户 allow 不可放宽（先于用户规则面求值）。
+      // 两豁免（防误伤）：路径 ∈ 自 root/活动树/信任目录族交给既有信任域放行（root 落 dataDir 子树的布局
+      // 不得误伤，见方法头注警示）；路径 ∈ 自 dataDir 子树（underDataDir 单点，与数据目录只读条款同源）
+      // 交给既有两窄口与只读条款定论——sessions/teams 等板面运行态由该条款恒拒，本判定不越权代管。
+      if (
+        WRITE_TOOL_NAMES.has(tool) && inUserConfig && !inActiveRoot && !inAdditional && !inMainRoot &&
+        !this.underDataDir(real)
+      ) {
+        return this.userConfigWhitelistAllowed(real)
+          ? { allowed: true, safePath: real }
+          : { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, SUNSHINE.md): ${real}` };
+      }
+      // ⑤ worktree 主根拒写（既有硬底线；主根读类恒开放）。树落位(2026-11-10)在主根
+      // .git/sunshinex/worktrees 内——字面落在主根域,但那是隔离会话的工作树(活动根域),不按主根拒
+      if (this.activeRootReal !== null && WRITE_TOOL_NAMES.has(tool) && !isIsolatedTreePath(real) && (real === this.rootReal || isWithin(this.rootReal, real))) {
+        return { allowed: false, reason: `COMMAND_DENIED: path escapes active worktree root (write outside worktree session): ${real}` };
+      }
+
+      // ── 用户规则面（D5：deny → 会话目录放行 → allow）──
+      const ruleSpecifiers = this.pathRuleSpecifiers(real);
+      if (this.permissions !== undefined && matchAnyRule(this.permissions.deny, tool, ruleSpecifiers)) {
+        return { allowed: false, reason: `COMMAND_DENIED: denied by user permissions rule: ${real}` };
+      }
+      if (this.guard.sessionDirAllowed(real)) return { allowed: true, safePath: real };
+      if (this.permissions !== undefined && matchAnyRule(this.permissions.allow, tool, ruleSpecifiers)) {
+        return { allowed: true, safePath: real };
+      }
+
+      // 读分支（D1）：信任域内直放；域外全盘放行，fence 开启时收窄（acceptEdits=ask、其余档=拒）
+      // （写族走下方写分支——edit 与 write 同审批/同档位语义，不得借读分支域外直放）
+      if (!WRITE_TOOL_NAMES.has(tool)) {
+        if (inUserConfig || inActiveRoot || inAdditional || inMainRoot) return { allowed: true, safePath: real };
+        if (this.underDataDir(real)) return { allowed: true, safePath: real };
+        if (this.readFenceEnabled()) return this.readFenceDecision(real);
+        return { allowed: true, safePath: real };
+      }
+
+      // 写分支（D2/D3）：信任域放行（userConfigDir 整根已移出写信任域——放行语义由上方白名单四面承接，
+      // 2026-11-21 channels §5.3，应用档与三容器 data 只读随之成立）；隔离链根外恒拒（程序化隔离，spec D2 边界）；
+      // 数据目录只读在信任域之后求值（上移会误伤 root/活动树落 dataDir 内的布局，见方法注释）；
+      // 两域之外的 dataDir 子树写仍恒拒（不借档位放行），写通道仅两窄口（<dataDir>/memory/** 与 <dataDir>/skills/**）
+      if (inActiveRoot || inAdditional || inMainRoot) return { allowed: true, safePath: real };
+      if (this.isolatedRootReal !== null) {
+        return { allowed: false, reason: `COMMAND_DENIED: path escapes the isolated worktree root: ${real}` };
+      }
+      if (this.underDataDir(real)) {
+        return {
+          allowed: false,
+          reason: `COMMAND_DENIED: data directory is read-only (only <dataDir>/memory/** and <dataDir>/skills/** are writable): ${real}`,
+        };
+      }
+      const mode = this.guard.mode;
+      if (mode === 'read-only') return { allowed: false, reason: READONLY_DENY };
+      if (mode === 'full-access') return { allowed: true, safePath: real };
+      return {
+        allowed: false,
+        ask: true,
+        askDir: path.dirname(real),
+        safePath: real,
+        reason: `COMMAND_DENIED: write outside trusted roots requires approval: ${real}`,
+      };
+    } catch (error) {
+      return { allowed: false, reason: `COMMAND_DENIED: path boundary check failed: ${error instanceof Error ? error.message.slice(0, 120) : String(error).slice(0, 120)}` };
     }
   }
 
-  run(cmd: string, opts?: { cwd?: string; timeoutMs?: number }): Promise<Result<ExecResult>> {
-    return this.backend.exec(cmd, opts);
+  /** 派生带记忆 scope 的克隆（子智能体 fork 用）：其余依赖引用共享，仅 scope 收窄；原实例零突变 */
+  withMemoryScope(scope: MemoryScope): SafetyChain {
+    return new SafetyChain(this.guard, this.backend, this.root, scope, this.dataDirOverride);
+  }
+
+  /** 域绑定链式注入（2026-11-15 终审 Fix 2）：与构造第 5 参等价的换缝克隆——记忆判界随域；
+   *  其余依赖引用共享，原实例零突变 */
+  withDataDir(dataDir: string): SafetyChain {
+    return new SafetyChain(this.guard, this.backend, this.root, this.memoryScope, dataDir);
+  }
+
+  /** 派生换根克隆（隔离子智能体专用，规格 2026-09-23-subagent-worktree-isolation D6）：root 置换为专属树并携带
+   * isolatedRoot 标记——exec 判界三查仅隔离子链生效；guard/backend/scope 引用共享，活动根态不继承（克隆从缺省态起步，子链 exec cwd 与路径判界天然锚树） */
+  withRoot(root: string): SafetyChain {
+    const child = new SafetyChain(this.guard, this.backend, root, this.memoryScope, this.dataDirOverride);
+    child.permissions = this.permissions;
+    child.additionalDirs = this.additionalDirs;
+    child.isolatedRootPath = root;
+    try {
+      child.isolatedRootReal = fs.existsSync(root) ? fs.realpathSync(root) : root;
+    } catch {
+      child.isolatedRootReal = root;
+    }
+    return child;
+  }
+
+  /** exec cwd 判定单点（规格 §11：exec 的 cwd 锚活动根）：活动根在场取活动根，缺省取装配根——
+   * 链自身持态，主链/子链各自正确（子面 exec 经共享 executor 时不误锚主根） */
+  execCwd(): string {
+    return this.activeRootPath ?? this.root;
+  }
+
+  /** RuntimeSafetyGate 视图：后台分支 landlock 包装（前台在 run 内联；registry 注入的 gate 即链实例，fork 克隆自动携带） */
+  async execWrap(_cmd: string): Promise<ExecOpts['wrap'] | null> {
+    return landlockWrap(this.landlockWritableRoots());
+  }
+
+  /** landlock 可写根（spec 5.4）：活动根/隔离根 ∪ 信任目录 ∪ 会话放行目录 ∪ ~/.sunshinex ∪ 数据目录 ∪ 系统临时目录 */
+  private landlockWritableRoots(): string[] {
+    const base = this.activeRootPath ?? (this.isolatedRootPath ?? this.root);
+    return [base, ...this.additionalDirs, ...this.guard.sessionDirList(), userConfigDir(), dataDirReal(this.root), os.tmpdir()];
+  }
+
+  /**
+   * 记忆写入窄口（规格 §4.2）：仅 <dataDir>/memory/** 放行，且总开关开启、scope 覆盖三者齐备；判定两侧同走 realpath 归一（数据目录自身含符号链接段时不误拒合法写入），符号链接逃逸仍被拒。
+   * 返回**带原因的判定**而非裸 boolean（2026-09-18 审查次要项）：三种拒绝成因（总开关关闭 / 不在记忆子树内 / 越出本代理 scope）分别给出记忆侧可读原因，
+   * 不再与「路径越出项目 root」共用文案——写窄口先于 root 内外分支定论时，调用方只能转述本方法的结论，笼统文案会让「开关在起作用」这一事实不可辨识。
+   * 拒绝理由经工具结果入链（进模型上下文）→ 英文单语，不随 --language 分叉。
+   */
+  private memoryWriteAllowed(real: string): { allowed: true } | { allowed: false; reason: string } {
+    if (!resolveMemoryConfig().autoMemory) {
+      return {
+        allowed: false,
+        reason: 'memory write denied: auto memory is off',
+      };
+    }
+    const dataDir = this.boundaryDataDirReal(); // 判界随域（2026-11-15 终审 Fix 2）：注入域优先，缺席=既有推导
+    if (isMemoryPath(dataDir, real) === null) {
+      return {
+        allowed: false,
+        reason: 'memory write denied: outside the memory subtree (<dataDir>/memory/**)',
+      };
+    }
+    if (this.memoryScope !== undefined && isMemoryPath(dataDir, real, this.memoryScope) === null) {
+      return {
+        allowed: false,
+        reason: `memory write denied: outside the writable memory scope (${this.memoryScope})`,
+      };
+    }
+    return { allowed: true };
+  }
+
+  /**
+   * 技能写入窄口（2026-11-21 channels §5.3，memoryWriteAllowed 同构）：仅 <dataDir>/skills/** 放行
+   * （学习技能唯一写入面 learnedSkillsDir——skills.ts 单点落 <dataDir>/skills），总开关
+   * resolveMemoryConfig().learnedSkills（技能沉淀开关，与记忆窄口 autoMemory 对齐同构）联动；
+   * 无 scope 维度（学习技能按工作区隔离落盘，不存在子智能体收窄形态，路径形状即全部判据）。
+   * 返回**带原因的判定**而非裸 boolean（memoryWriteAllowed 同款纪律）：拒绝成因（总开关关闭 /
+   * 不在技能子树内）分别给出技能侧可读原因，不与「路径越出项目 root」共用文案；
+   * 拒绝理由经工具结果入链（进模型上下文）→ 英文单语，不随 --language 分叉。
+   */
+  private skillsWriteAllowed(real: string): { allowed: true } | { allowed: false; reason: string } {
+    if (!resolveMemoryConfig().learnedSkills) {
+      return {
+        allowed: false,
+        reason: 'skills write denied: learned skills are off',
+      };
+    }
+    if (!isSkillsPath(this.boundaryDataDirReal(), real)) {
+      return {
+        allowed: false,
+        reason: 'skills write denied: outside the skills subtree (<dataDir>/skills/**)',
+      };
+    }
+    return { allowed: true };
+  }
+
+  /** 用户配置根真实路径（存在段 realpathSync 归一，缺失/归一异常按字面回退——构造 rootReal 同法）：
+   *  inUserConfig 信任域布尔与白名单判定共用本单点，防两处归一漂移 */
+  private userConfigReal(): string {
+    const cfg = userConfigDir();
+    try {
+      return fs.existsSync(cfg) ? fs.realpathSync(cfg) : cfg;
+    } catch {
+      return cfg;
+    }
+  }
+
+  /**
+   * userConfigDir 白名单判据（2026-11-21 channels §5.3）：写族路径 ∈ ~/.sunshinex/ 时仅四面放行——
+   * skills/**（用户级技能根，userSkillsDir 缺省根）、agents/**（用户级子智能体定义）、teams/**
+   * （预定义团队用户级根 userTeamsDir；会话级 <dataDir>/teams/<journalId>/ 板面运行态**不在此列**，
+   * 随数据目录只读条款定论）、SUNSHINE.md（单档）；其余一律恒拒。
+   * 四面锚定 userConfigDir 本根首段：缺省形态与 userSkillsDir/userTeamsDir 同根；显式覆盖
+   * （SUNSHINEX_USER_SKILLS_DIR 等）把根挪出 userConfigDir 时，该根已越出本判定管辖，按普通域外路径
+   * 走写分支档位。三容器 data（projects/sunx/channels 的 data）均在白名单外——只读是本判定的
+   * 自然子集，不再单列条款。
+   */
+  private userConfigWhitelistAllowed(real: string): boolean {
+    const cfgReal = this.userConfigReal();
+    if (real === cfgReal) return false; // 配置根本身非白名单（只读定性）
+    if (isWithin(path.join(cfgReal, 'skills'), real)) return true;
+    if (isWithin(path.join(cfgReal, 'agents'), real)) return true;
+    if (isWithin(path.join(cfgReal, 'teams'), real)) return true;
+    return real === path.join(cfgReal, 'SUNSHINE.md');
+  }
+
+  /**
+   * 路径是否落在数据目录子树内（每次惰性求值对齐运行期求值先例，SUNSHINEX_DATA_DIR 测试可重定向）
+   */
+  private underDataDir(real: string): boolean {
+    return isWithin(dataDirReal(this.root), real);
+  }
+
+  /** settings.json 两级硬保护判据（项目级 <root>/.sunshinex/settings.json + 全局 <userConfigDir>/settings.json）：
+   *  两侧同走 realpath 归一（配置文件自身在符号链接路径上时不误判），文件缺失按字面路径比对（合法确定态） */
+  private isProtectedSettingsPath(real: string): boolean {
+    for (const p of [loadProjectSettings(this.root), loadGlobalSettings()]) {
+      let candidate = p;
+      try {
+        candidate = fs.existsSync(p) ? fs.realpathSync(p) : p;
+      } catch {
+        /* 归一异常按字面比对 */
+      }
+      if (real === candidate) return true;
+    }
+    return false;
+  }
+
+  async run(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>> {
+    const gate = this.execCommandAllowed(cmd);
+    if (!gate.allowed) return Promise.resolve(fail('EXEC_OUT_OF_TREE', gate.reason));
+    const wrap = await this.execWrap(cmd);
+    return this.backend.exec(cmd, { ...opts, ...(wrap !== null ? { wrap } : {}) });
+  }
+
+  /** 活动根（worktree 会话）：切换时防御性 realpath 沿构造先例；null=缺省（既有语义逐字节保持） */
+  private activeRootPath: string | null = null;
+  private activeRootReal: string | null = null;
+
+  /** 隔离子链专属树（withRoot 设置；null=非隔离子链，判界零介入） */
+  private isolatedRootPath: string | null = null;
+  private isolatedRootReal: string | null = null;
+
+  /** D5 用户规则（settings permissions 注入面）与 D3 信任目录集（原地变更保引用，fork 克隆共享同一实例） */
+  private permissions: PermissionsConfig | undefined = undefined;
+  private additionalDirs: string[] = [];
+
+  /** 隔离子链 exec 命令判界（规格 2026-09-23-subagent-worktree-isolation §5/D6，对标 CC v2.1.203）：
+   * cwd 恒由程序锚树（execCwd），越树通道只剩命令文本——② git 指针参数越树拒；③ GIT_* 环境赋值/cd 越树拒；
+   * 含运行期替换（$()`）/反引号）的 git 命令不可验证即拒（fail-closed）。非隔离子链零介入。
+   * 拒绝 reason 经工具结果入链（进模型上下文）→ 英文单语 */
+  execCommandAllowed(cmd: string): { allowed: true } | { allowed: false; reason: string } {
+    if (this.isolatedRootReal === null) return { allowed: true };
+    const base = this.isolatedRootPath ?? this.isolatedRootReal;
+    const within = (p: string): boolean => {
+      try {
+        return isWithin(this.isolatedRootReal!, path.resolve(base, p));
+      } catch {
+        return false;
+      }
+    };
+    const tokens = cmd.split(/\s+/).filter((t) => t.length > 0);
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      const kv = /^(--git-dir|--work-tree)=(.*)$/.exec(t);
+      if (kv) {
+        if (!within(kv[2])) return { allowed: false, reason: `command rejected: git pointer escapes the isolated worktree: ${kv[2]}` };
+        continue;
+      }
+      if (t === '--git-dir' || t === '--work-tree' || t === '-C' || t === '-c') {
+        const v = tokens[i + 1];
+        if (v !== undefined && !within(v) && t !== '-c') {
+          return { allowed: false, reason: `command rejected: git pointer escapes the isolated worktree: ${v}` };
+        }
+        if (t === '-c' && v !== undefined && v.includes('=')) {
+          const cfg = v.split('=');
+          const key = cfg[0];
+          const val = cfg.slice(1).join('=');
+          if (key === 'core.worktree' && !within(val)) {
+            return { allowed: false, reason: `command rejected: core.worktree escapes the isolated worktree: ${val}` };
+          }
+        }
+        continue;
+      }
+      const env = /^(GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR)=(.*)$/.exec(t);
+      if (env) {
+        if (!within(env[2])) return { allowed: false, reason: `command rejected: GIT_* env escapes the isolated worktree: ${env[2]}` };
+        continue;
+      }
+      if (t === 'cd') {
+        const v = tokens[i + 1];
+        if (v !== undefined && !within(v)) return { allowed: false, reason: `command rejected: cd escapes the isolated worktree: ${v}` };
+      }
+    }
+    if (/\$\(|`/.test(cmd) && /(^|\s|["'()])git(\s|$|["'])/.test(cmd)) {
+      return { allowed: false, reason: 'command rejected: runtime-computed git command cannot be verified to stay inside the isolated worktree' };
+    }
+    return { allowed: true };
   }
 
   /** 工具结果跨链的唯一脱敏出口：stdout 与 stderr 统一过凭据模式集 */
@@ -94,7 +556,50 @@ export class SafetyChain {
     return { ...result, stdout: maskText(result.stdout), stderr: maskText(result.stderr) };
   }
 
-  preview(cmd: string): string {
-    return maskText(this.dryrun.preview(cmd));
+  /** 活动根原始路径只读视图（builtinTools exec cwd 接缝与 Harness 转发消费；T4 接线） */
+  get activeRoot(): string | null {
+    return this.activeRootPath;
+  }
+
+  /** 进入 worktree 会话：切换活动根（引用不重建即生效）；路径归一沿构造先例（存在段 realpath，异常原样回退） */
+  enterWorktree(tree: string): void {
+    try {
+      this.activeRootReal = fs.existsSync(tree) ? fs.realpathSync(tree) : tree;
+    } catch {
+      this.activeRootReal = tree;
+    }
+    this.activeRootPath = tree;
+  }
+
+  /** 退出 worktree 会话：活动根复位为 null，判定序回落既有 root 语义 */
+  exitWorktree(): void {
+    this.activeRootReal = null;
+    this.activeRootPath = null;
+  }
+
+  /** D5 用户规则注入（路径工具消费；Bash/mcp/web 通道在 guard PolicyEngine） */
+  setPermissions(config: PermissionsConfig): void {
+    this.permissions = config;
+  }
+
+  /** D3 信任目录集：realpath 归一（缺失锚定向上）；原地变更保引用——fork 克隆共享同一实例 */
+  setAdditionalDirs(dirs: string[]): void {
+    const normalized = dirs.map((d) => {
+      try {
+        const abs = path.resolve(d);
+        let anchor = abs;
+        while (!fs.existsSync(anchor)) anchor = path.dirname(anchor);
+        return fs.realpathSync(anchor) + abs.slice(anchor.length);
+      } catch {
+        return path.resolve(d);
+      }
+    });
+    this.additionalDirs.length = 0;
+    this.additionalDirs.push(...normalized);
+  }
+
+  /** D3 追加单个信任目录（/add-dir 运行期通道；与 settings/CLI 三面同源） */
+  addAdditionalDir(dir: string): void {
+    this.setAdditionalDirs([...this.additionalDirs, dir]);
   }
 }

@@ -1,22 +1,22 @@
 import {
   CriterionResult,
-  LimitReason,
+  HistoryStep,
   LoopContext,
   LoopNodeBase,
   LoopTermination,
+  ModelTier,
   NodeOutput,
   SessionEvent,
-  SkillRef,
+  SteerLine,
   StopReason,
 } from '../types';
-import { guardrailStop } from '../harness/guardrail';
+import { guardrailStop, describeGuardrailHit } from '../harness/guardrail';
 import { ModelAdapter, ModelRouter } from '../model/adapter';
-import { Result } from '../result';
-import { ResolvedSkill } from '../harness/skills';
 import { ToolRegistry } from '../harness/tools';
 import { SafetyChain } from '../harness/security/chain';
 import { ContextManager } from '../harness/context';
 import { RunLedger } from '../harness/ledger';
+import { t } from '../i18n';
 
 /** 节点执行函数：async 或同步返回皆可；input 为上一节点输出（首轮 null） */
 export type LoopNodeFn = (ctx: LoopContext, input: NodeOutput | null) => Promise<NodeOutput> | NodeOutput;
@@ -24,12 +24,7 @@ export type LoopNodeFn = (ctx: LoopContext, input: NodeOutput | null) => Promise
 /** 节点：公共字段 + 执行函数（淘汰占位 LoopNode 接口） */
 export type LoopEngineNode = LoopNodeBase & { run: LoopNodeFn };
 
-/** 技能解析接缝：skillRef 调度的装配位（缺省不启用；结构兼容 SkillsFacade） */
-export interface SkillResolver {
-  resolve(id: string, params?: Record<string, string>): Result<ResolvedSkill>;
-}
-
-/** 依赖容器（T4 收紧：显式五件套；router/skills 可选——档位兜底与技能调度为渐进装配位） */
+/** 依赖容器（T4 收紧：显式五件套；router 可选——档位兜底为渐进装配位） */
 export interface LoopDeps {
   safety: SafetyChain;
   registry: ToolRegistry;
@@ -37,12 +32,46 @@ export interface LoopDeps {
   model: ModelAdapter;
   /** 项目根绝对路径（环境事实注入：提示词告知模型工作目录，杜绝相对路径瞎拼） */
   root?: string;
+  /** 活动根提供者（2026-11-23 路线一）：loop 内 Reactor 轮边界环境事实巡检消费——worktree 翻转在
+   *  daemon 主链（loop 模板）同样被尾追 env 行；缺席（fork 图等无接缝装配）=巡检自然 no-op */
+  activeRoot?: () => string | null;
   router?: ModelRouter;
-  skills?: SkillResolver;
   /** 事件流旁路（5A TUI/GUI 公共地基）：透传给循环内构造的 Reactor；缺省零副作用 */
   onEvent?: (e: SessionEvent) => void;
   /** per-run 成本账本透传：Loop/Graph 内构造的 Reactor 同样落 runs/<id>（成本观测不分通道） */
   ledger?: RunLedger;
+  /** 用户级模型档位（run 级常量，对标 Claude Code：模型档位是用户参数）：装配点注入，agent/角色节点原样下传 Reactor */
+  tier?: ModelTier;
+  /** 缺省思考强度（run 级常量，对标 tier）：下传循环内构造的 Reactor；请求级参数、不进提示词 */
+  effort?: import('../types').ReasoningEffort;
+  /** 输出样式分叉（交互面级 run 常量，进稳定段）：装配面注入（TUI=terminal）；缺省回 MARKDOWN_LINE 通用约定 */
+  outputStyle?: import('../types').OutputStyle;
+  /** 会话形态随主链 Reactor 同源透传（2026-11-15 sunx 稳定段分支，fix round 1）：'sunx' = 身份槽替换 +
+   *  编排章程行（prompts/shared.ts 单点；agent 节点 childDeps 原样下传 new Reactor）；缺席=standard 字节不变 */
+  kind?: import('../types').SessionKind;
+  /** 用户中断信号（Esc/Ctrl+C）：agent 节点下传 Reactor；判据模型调用同样尊重（见 nodes.ts modelJudge） */
+  signal?: AbortSignal;
+  /** 运行中穿插通道（对标 CC queued messages，用户→运行时方向）：下传循环内构造的 Reactor，session 主链步边界 drain 消费；fork 私有面不消费（reactor 侧 scope 闸门） */
+  steer?: () => SteerLine[];
+  /** 作用域：session=主链追加（缺省）；fork=私有执行（零主链回写，graph loop 节点用） */
+  scope?: 'session' | 'fork';
+  /** 子智能体执行单元（harness 装配注入，内联 import 规避模块环）：贯通到循环内构造的 Reactor（spawn 预算源挂载） */
+  runner?: import('../harness/subagent').SubagentRunner;
+  /** 后台沉淀管线（装配层注入；CLI 收尾 await drain 用）：纯类型依赖，内联 import 规避模块环 */
+  pipeline?: import('../harness/memory/pipeline').MemoryPipeline;
+  /** MCP 装配就绪门槛（Harness 注入）：run 入口统一 await——mcp__ 工具注册完成后才进首节点；拒绝转确定性 failed（装配期 fail-fast 收敛为节点状态）。
+   *  返回值=会话内热载漂移说明行（2026-10-30：mcp.json 变更重注册后的工具面 diff；引擎按 notice 行落链） */
+  mcpReady?: () => Promise<string[] | void>;
+  /** MCP 连接收口（Harness 注入）：CLI 命令收尾关闭 stdio 子进程，防悬挂事件循环 */
+  mcpClose?: () => Promise<void>;
+  /** MCP 装配警告单·链面（Harness 注入）：一次化口径（同文案只进链一次，恢复摘录后重报）——
+   *  每轮 append 持续失败 server 的同文案即 O(runs) 刷屏（D59）；展示面（TUI 上屏/自检）走 harness.mcpWarnings 全量 */
+  mcpWarnings?: () => string[];
+  /** 沉淀双钩子透传（harness 装配注入）：loop 内构造的 Reactor 与单发 Reactor 同语义——收口零等待入队、全终态触发 */
+  settle?: (r: import('../harness/reactor').SettlePayload) => string | void | Promise<string | void>;
+  settleMemory?: (r: import('../harness/reactor').SettlePayload) => string | void | Promise<string | void>;
+  /** 渲染期图片历史半径（spec §3.2 settings 键 imageHistoryLimit，harness 装配期解析注入）：agent 节点随 deps 下传循环内构造的 Reactor */
+  imageHistoryLimit?: number;
 }
 
 /** Loop 运行结果：终态三分 done/failed/paused；paused 仅用于预算超支（不伪造完成） */
@@ -52,6 +81,8 @@ export interface LoopRunResult {
   tokensUsed: number;
   reply?: string;
   criteria?: CriterionResult[];
+  /** 步骤 history（done 时透传 agent 节点产物）：调用方链式 seed 下一 run 的前缀连续基座 */
+  history?: HistoryStep[];
   state: Record<string, unknown>;
   error?: string;
   /** 终止原因（新增）：done=验收通过；其余为护栏越限或模型失败 */
@@ -78,28 +109,35 @@ export class LoopEngine {
     this.deps = deps;
     this.termination = termination;
     this.hooks = hooks ?? {};
-    if (this.nodes.length === 0) throw new Error('LoopEngine: 节点清单为空');
+    if (this.nodes.length === 0) throw new Error('LoopEngine: node list is empty');
   }
 
-  /** 运行至终态；dryRun 经 ctx.state.__dryRun 透传给节点；skillRef 触发技能首帧注入（解析失败即 failed，不静默） */
+  /** 运行至终态 */
   async run(
     goal: string,
-    opts?: { state?: Record<string, unknown>; dryRun?: boolean; skillRef?: SkillRef },
+    opts?: { state?: Record<string, unknown> },
   ): Promise<LoopRunResult> {
-    if (opts?.skillRef) {
-      if (!this.deps.skills) {
-        return { status: 'failed', iterations: 0, tokensUsed: 0, state: {}, error: 'SKILL_NOT_CONFIGURED: LoopDeps 未装配技能解析器（skills）' };
+    // MCP 装配就绪门槛（fail-fast 收敛为确定性失败）：mcp__ 工具注册完成后才进首节点
+    if (this.deps.mcpReady) {
+      try {
+        const drift = await this.deps.mcpReady();
+        // 会话内热载漂移行落链（2026-10-30）：mcp.json 变更重注册后的工具面 diff——本轮 Reactor 种子
+        // 在其之后捕获（agentNode 逐 run 构造），wire 即携带「新增/移除/更新工具」认知
+        for (const line of Array.isArray(drift) ? drift : []) {
+          this.deps.context.appendChain([{ action: 'notice', observation: line }]);
+        }
+      } catch (e) {
+        return { status: 'failed', iterations: 0, tokensUsed: 0, state: {}, error: `MCP_ASSEMBLY_FAILED: ${e instanceof Error ? e.message : String(e)}` };
       }
-      const resolved = this.deps.skills.resolve(opts.skillRef.id, opts.skillRef.params);
-      if (!resolved.ok) {
-        return { status: 'failed', iterations: 0, tokensUsed: 0, state: {}, error: `${resolved.error.code}: ${resolved.error.message}` };
+      // 降级警告尾追进链（notice 行）：服务器失败只损失该服务器工具，模型与读者按「后到者优先」感知可用面
+      const warnings = this.deps.mcpWarnings?.() ?? [];
+      for (const w of warnings) {
+        this.deps.context.appendChain([{ action: 'notice', observation: `MCP warning: ${w}` }]);
       }
-      const m = resolved.value.manifest;
-      this.deps.context.setSkillBlock(`[Skill] ${m.name}（id=${m.id} v${m.version}）\n${resolved.value.body}`);
     }
     const ctx: LoopContext = {
       iteration: 0,
-      state: { ...(opts?.state ?? {}), goal, ...(opts?.dryRun ? { __dryRun: true } : {}) },
+      state: { ...(opts?.state ?? {}), goal },
       tokensUsed: 0,
       startedAt: Date.now(),
       termination: this.termination,
@@ -119,16 +157,19 @@ export class LoopEngine {
         iteration: ctx.iteration,
         maxIterations: this.termination.maxIterations,
       });
+      // 用户中断（Esc/Ctrl+C）：节点边界最先检查——agent 节点内部经 Reactor 即刻停，引擎在此不再进入下一节点；
+      // 中断走 paused（可续走，同预算语义），修正环保留已完成的上下文，重跑 /goal 继续
+      if (this.deps.signal?.aborted) {
+        return this.finish(ctx, 'paused', { stopReason: 'interrupted', error: t('Task interrupted (Esc/Ctrl+C)', '任务已中断（Esc/Ctrl+C）') });
+      }
       if (hit) {
-        const mapped: Record<LimitReason, { status: LoopRunResult['status']; error: string }> = {
-          deadline: { status: 'failed', error: `执行超时（超过 ${this.termination.timeoutMs}ms）` },
-          budget: {
-            status: 'paused',
-            error: `token 预算超支（used ${ctx.tokensUsed} ≥ max ${this.termination.maxTokens}）`,
-          },
-          'max-steps': { status: 'failed', error: `iteration 上限（${this.termination.maxIterations}）已耗尽` },
-        };
-        const m = mapped[hit];
+        // 状态映射与文案单点（describeGuardrailHit）：与 graph 引擎共用，不再各自手写（文案已分叉过）
+        const m = describeGuardrailHit(hit, {
+          timeoutMs: this.termination.timeoutMs,
+          maxTokens: this.termination.maxTokens,
+          maxIterations: this.termination.maxIterations,
+          tokensUsed: ctx.tokensUsed,
+        });
         return this.finish(ctx, m.status, { error: m.error, stopReason: hit });
       }
 
@@ -137,15 +178,26 @@ export class LoopEngine {
       ctx.tokensUsed += out.tokens; // 引擎统一累加，节点不自管
       this.hooks.onNodeEnd?.(node, out, ctx);
 
+      // 节点返回后若已被中断（agent 内部 reactor 因 signal 提前收束）：立即 paused，不走 fail/判据分支
+      if (this.deps.signal?.aborted) {
+        return this.finish(ctx, 'paused', { stopReason: 'interrupted', error: t('Task interrupted (Esc/Ctrl+C)', '任务已中断（Esc/Ctrl+C）') });
+      }
+
       // ① 验收通过：节点自报 done，或 check 节点全过（pass）→ 成功终态（每步后最先判定，优先于失败与上限）
       if (out.status === 'done' || (node.kind === 'check' && out.status === 'pass')) {
-        return this.finish(ctx, 'done', { reply: out.reply, criteria: out.criteria, stopReason: 'done' });
+        return this.finish(ctx, 'done', { reply: out.reply, criteria: out.criteria, history: out.history, stopReason: 'done' });
+      }
+
+      // ①' 节点请求立即终局（check 判据 impossible / 判据不可恢复错误 → failed；可恢复重试耗尽 → paused；规格 §6）
+      if (out.terminal) {
+        return this.finish(ctx, out.terminal.status, { error: out.terminal.error });
       }
 
       // check 节点 fail = 验收未过（续流至 router 修正环，fail-bounded 由迭代/超时兜底）；其余节点 fail = 硬失败
       if (out.status === 'fail' && node.kind !== 'check') {
+        const detail = out.reply ?? t('(no detail)', '（无说明）');
         return this.finish(ctx, 'failed', {
-          error: `节点 ${node.id} fail：${out.reply ?? '（无说明）'}`,
+          error: t('Node ' + node.id + ' failed: ' + detail, '节点 ' + node.id + ' fail：' + detail),
           ...(out.stopReason !== undefined ? { stopReason: out.stopReason } : {}),
         });
       }
@@ -156,7 +208,7 @@ export class LoopEngine {
         const next = this.index.get(out.route);
         if (next === undefined) {
           return this.finish(ctx, 'failed', {
-            error: `未知 route 目标节点 id：${out.route}`,
+            error: `Unknown route target node id: ${out.route}`,
           });
         }
         cursor = next;
@@ -170,7 +222,7 @@ export class LoopEngine {
   private finish(
     ctx: LoopContext,
     status: LoopRunResult['status'],
-    extra: { reply?: string; criteria?: CriterionResult[]; error?: string; stopReason?: StopReason },
+    extra: { reply?: string; criteria?: CriterionResult[]; history?: HistoryStep[]; error?: string; stopReason?: StopReason },
   ): LoopRunResult {
     const r: LoopRunResult = {
       status,
@@ -180,6 +232,7 @@ export class LoopEngine {
     };
     if (extra.reply !== undefined) r.reply = extra.reply;
     if (extra.criteria !== undefined) r.criteria = extra.criteria;
+    if (extra.history !== undefined) r.history = extra.history;
     if (extra.error !== undefined) r.error = extra.error;
     if (extra.stopReason !== undefined) r.stopReason = extra.stopReason;
     return r;

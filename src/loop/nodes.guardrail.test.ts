@@ -1,3 +1,4 @@
+import type { ChatRequest, ChatResult } from '../types';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'fs';
@@ -13,7 +14,6 @@ import { SafetyChain } from '../harness/security/chain';
 import { SecurityGuard } from '../harness/security/guard';
 import { PolicyEngine } from '../harness/security/policy';
 import { ProcessSandbox } from '../harness/security/sandbox';
-import { DryRun } from '../harness/security/dryrun';
 import { ToolRegistry } from '../harness/tools';
 import { builtinTools } from '../harness/tools/builtin';
 
@@ -22,9 +22,9 @@ class CountingAdapter implements ModelAdapter {
   readonly provider = 'counting';
   calls = 0;
   constructor(private inner: ModelAdapter) {}
-  async complete(prompt: string, hooks?: UsageHooks): Promise<string> {
+  async chat(req: ChatRequest): Promise<ChatResult> {
     this.calls += 1;
-    return this.inner.complete(prompt, hooks);
+    return this.inner.chat(req);
   }
 }
 
@@ -33,15 +33,15 @@ class UsageAdapter implements ModelAdapter {
   readonly provider = 'usage-scripted';
   calls = 0;
   constructor(private inner: ModelAdapter, private perCall: number) {}
-  async complete(prompt: string, hooks?: UsageHooks): Promise<string> {
+  async chat(req: ChatRequest, hooks?: UsageHooks): Promise<ChatResult> {
     this.calls += 1;
     hooks?.onUsage?.(this.perCall);
-    return this.inner.complete(prompt);
+    return this.inner.chat(req);
   }
 }
 
 function makeDeps(tmp: string, model: ModelAdapter): LoopDeps {
-  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'manual'), new ProcessSandbox(), new DryRun(), tmp);
+  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'acceptEdits'), new ProcessSandbox(), tmp);
   const registry = new ToolRegistry();
   for (const t of builtinTools(safety, tmp)) registry.register(t);
   return { safety, registry, context: new ContextManager(tmp, new FileStore(tmp)), model };
@@ -81,6 +81,22 @@ test('agentNode：剩余 token 换算成 Reactor tokenCap，超额同样不调�
   }
 });
 
+test('agentNode：termination.maxTokens 缺省不设——用量流动也不按 budget 收敛（收于 max-steps）', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-an4-'));
+  try {
+    // 每步回传 1 token 且永不 done：无硬顶时用量再大也只由步数收口（预算是兜底不是限制）
+    const model = new UsageAdapter(new ScriptedAdapter(['{"done":false}']), 1);
+    const out = await agentNode(makeDeps(tmp, model), { maxSteps: 1 }).run(
+      ctxOf({ goal: 'x' }, { maxTokens: undefined }),
+      null,
+    );
+    assert.equal(out.stopReason, 'max-steps', '无硬顶时不得冒名 budget 停机');
+    assert.equal(model.calls, 1);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 // 端到端：agent 节点因护栏收敛 → 引擎结果带出同一原因（Task 3 透传 + Task 4 写入）
 test('agentNode → LoopEngine：护栏原因贯通到 LoopRunResult.stopReason', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-an3-'));
@@ -97,6 +113,7 @@ test('agentNode → LoopEngine：护栏原因贯通到 LoopRunResult.stopReason'
     assert.equal(r.status, 'failed');
     assert.equal(r.stopReason, 'budget');
     assert.equal(r.iterations, 1);
+    assert.equal(model.calls, 1, '护栏收敛前恰好一次模型调用（calls 计数有真实消费）');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

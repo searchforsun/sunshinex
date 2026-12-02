@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMarkdown, parseInline, inlineText, alignTable, MdBlock, MdInline } from './markdown';
+import { parseMarkdown, inlineText, alignTable, MdBlock, MdInline } from './markdown';
 import { displayWidth } from './text-band';
 
 test('parseMarkdown：标题各级别', () => {
@@ -28,17 +28,44 @@ test('parseMarkdown：有序列表合并（中文顿号编号同样识别）', (
   assert.deepEqual(list.items.map(inlineText), ['甲', '乙', '丙']);
 });
 
+test('parseMarkdown：全角表格符号归一——全角破折号/管道分隔行照常成表（2026-09-30「表格没了」二期实锤）', () => {
+  for (const divider of ['|---|---|', '|───|───|', '|———|———|', '|－－－|－－－|']) {
+    const blocks = parseMarkdown(`| 包 | 职责 |\n${divider}\n| ai/ | 服务 |`);
+    const table = blocks.find((b) => b.type === 'table') as Extract<MdBlock, { type: 'table' }> | undefined;
+    assert.ok(table, `分隔行 ${divider} 应成表`);
+    assert.equal(table!.headers.map(inlineText).join('|'), '包|职责');
+  }
+  // 全角管道 ｜ 同样归一
+  const fw = parseMarkdown('｜ 包 ｜ 职责 ｜\n｜---｜---｜\n｜ ai/ ｜ 服务 ｜');
+  assert.ok(fw.some((b) => b.type === 'table'), '全角管道行归一后成表');
+  // 分隔行内全角冒号对齐标记归一
+  const colon = parseMarkdown('| 包 | 职责 |\n|：---|---：|\n| ai/ | 服务 |');
+  assert.ok(colon.some((b) => b.type === 'table'), '全角冒号对齐标记归一后成表');
+  // 围栏内的全角破折号零误伤（代码内容原样）
+  const fence = parseMarkdown('```txt\n|───|───|\n```');
+  const fenceBlock = fence.find((b) => b.type === 'fence') as Extract<MdBlock, { type: 'fence' }>;
+  assert.equal(fenceBlock.code, '|───|───|', '围栏内内容原样保留');
+});
+
+test('parseMarkdown：有序列表 start 承接——非 1 首号入 IR（流式分裂续块编号承接）', () => {
+  const blocks = parseMarkdown('11. 接续项\n12. 再续');
+  const list = blocks[0] as Extract<MdBlock, { type: 'list' }>;
+  assert.equal(list.ordered, true);
+  assert.equal(list.start, 11, 'markdown-it start 属性入 IR');
+  const fromOne = parseMarkdown('1. 甲') as Extract<MdBlock, { type: 'list' }>[];
+  assert.equal((fromOne[0] as Extract<MdBlock, { type: 'list' }>).start, undefined, '首号 1 无 start（渲染层 ?? 1 兜底）');
+});
+
 test('parseMarkdown：围栏代码块含语言标签，内容原样', () => {
   const blocks = parseMarkdown('```js\nconst a = 1;\n```');
   assert.equal(blocks.length, 1);
   assert.deepEqual(blocks[0], { type: 'fence', lang: 'js', code: 'const a = 1;' });
 });
 
-test('parseMarkdown：未闭合围栏降级为段落（流式容错）', () => {
+test('parseMarkdown：未闭合围栏按围栏开始处理（流式生成中即时高亮渲染）', () => {
   const blocks = parseMarkdown('```js\nconst a = 1;');
   assert.equal(blocks.length, 1);
-  assert.equal(blocks[0].type, 'paragraph');
-  assert.equal(inlineText((blocks[0] as Extract<MdBlock, { type: 'paragraph' }>).inlines), '```js\nconst a = 1;');
+  assert.deepEqual(blocks[0], { type: 'fence', lang: 'js', code: 'const a = 1;' });
 });
 
 test('parseMarkdown：引用合并多行', () => {
@@ -69,28 +96,24 @@ test('parseMarkdown：段落合并连续普通行，空行分隔块', () => {
   assert.equal(inlineText((blocks[0] as Extract<MdBlock, { type: 'paragraph' }>).inlines), '第一段甲\n第一段乙');
 });
 
-test('parseInline：bold/italic/code/strike 及嵌套', () => {
-  const nodes = parseInline('**加粗** *斜体* `code` ~~删除~~');
-  assert.deepEqual(nodes, [
-    { kind: 'bold', children: [{ kind: 'text', text: '加粗' }] },
-    { kind: 'text', text: ' ' },
-    { kind: 'italic', children: [{ kind: 'text', text: '斜体' }] },
-    { kind: 'text', text: ' ' },
-    { kind: 'code', text: 'code' },
-    { kind: 'text', text: ' ' },
-    { kind: 'strike', children: [{ kind: 'text', text: '删除' }] },
-  ]);
+test('parseMarkdown：全角空格行按空行语义处理（2026-09-28 真机「结论与表格间大段空白」病根——CommonMark 空白行只认 ASCII 空白，全角空格排版行被当正文逐行渲染成大段空白）', () => {
+  // 仅含全角空格（U+3000）的行归一为空行：分隔块语义，不产生正文段
+  const blocks = parseMarkdown('结论\n\n' + '　\n'.repeat(3) + '\u200b\n　 \n第二段');
+  assert.equal(blocks.length, 2, '全角空格行作空行分隔，前后各一段');
+  assert.equal(blocks[0].type, 'paragraph');
+  assert.equal(inlineText((blocks[0] as Extract<MdBlock, { type: 'paragraph' }>).inlines), '结论');
+  assert.equal(blocks[1].type, 'paragraph');
+  assert.equal(inlineText((blocks[1] as Extract<MdBlock, { type: 'paragraph' }>).inlines), '第二段');
+  // 围栏内全角空格行原样保留（代码内容不作空白归一）
+  const fence = parseMarkdown('```\n　\n```\n后文');
+  assert.equal(fence.length, 2);
+  assert.equal((fence[0] as Extract<MdBlock, { type: 'fence' }>).code, '　');
 });
 
-test('parseInline：未闭合标记按字面输出，不吞字', () => {
-  const nodes = parseInline('**未闭合 *斜');
-  assert.equal(inlineText(nodes), '**未闭合 *斜');
-});
-
-test('parseInline：code 内不嵌套解析其它标记', () => {
-  const nodes = parseInline('`**不是粗体**`');
-  assert.deepEqual(nodes, [{ kind: 'code', text: '**不是粗体**' }]);
-});
+// parseInline 三例（bold/italic/code/strike 嵌套、未闭合标记不吞字、code 内不嵌套）随 D29 回看链
+// 退役删除（2026-10-04）：parseInline 产品消费方清零（唯一消费方 MarkdownText 组件退役），行内
+// 形态渲染统一由 md-ansi renderMd 承载，其行内语法面（加粗/行内代码吞符号）已由
+// MessageList.test 的 D29 并轨新形态钉与 md-ansi.test 承接
 
 test('inlineText：递归拼纯文本', () => {
   const inlines: MdInline[] = [

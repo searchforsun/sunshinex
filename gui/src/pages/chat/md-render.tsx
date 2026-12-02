@@ -1,0 +1,714 @@
+import { memo, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { ReactNode } from 'react';
+import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
+import { Check, Copy, Maximize2, Square, WrapText } from 'lucide-react';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import { unified } from 'unified';
+import { toJsxRuntime } from 'hast-util-to-jsx-runtime';
+import type { Components } from 'react-markdown';
+import { t } from '../../i18n';
+import { highlightFence } from '../../highlight';
+import { zoomScale } from '../../ui-zoom';
+import { normRel, openExternalUrl } from '../../ui-util';
+import { Mermaid } from '../../Mermaid';
+import { FileIcon } from '../../file-icon';
+import { useCopyFeedback } from '../../use-copy-feedback';
+import { TipButton } from './RunFooter';
+import { ImageLightbox } from '../../ImageLightbox';
+import { PENDING_IMAGE_SRC } from './stream-md';
+
+/** md 渲染插件单点(2026-10-25 用户报障「数学公式没有渲染」+「特殊显示未渲染」):
+ *  remark:gfm+math;rehype:raw(行内 HTML 如 <u>)+mark(==高亮==,自写文本切分;~下标~^上标^与 GFM 单波浪删除线语法冲突,不收录)+
+ *  sanitize(注:protocols 删除——文件路径 href(C:/ 相对路径)不过协议滤网,导航面由 a
+ *  组件全量拦截(openExternalUrl/file-link span),javascript: 不可达)+katex(throwOnError
+ *  false+errorColor inherit——流式半截公式不闪红错,落定前以正文色呈现)。
+ *  全部 ReactMarkdown 消费面(正文/气泡/尾块/技能体/计划卡/Files/agent 转录)共用同一引用
+ *  (数组身份恒定,memo 内面比较不破)。 */
+/** ==高亮== → <mark>(2026-10-25 扩展语法):rehype 文本节点切分,零依赖手写遍历——
+ *  remark-ins 语义是 <ins>(插入)且外件(sub-super 等)与当前 unified 不兼容,不引;后置执行
+ *  (sanitize 之后,mark 在 tagNames 白名单) */
+function rehypeMark(): (tree: unknown) => void {
+  interface MdNode {
+    type: string;
+    value?: string;
+    tagName?: string;
+    properties?: Record<string, unknown>;
+    children?: MdNode[];
+  }
+  const walk = (node: MdNode): void => {
+    const kids = node.children;
+    if (kids === undefined) return;
+    for (let i = kids.length - 1; i >= 0; i -= 1) {
+      const child = kids[i]!;
+      if (child.type === 'element' || child.type === 'root') {
+        walk(child);
+        continue;
+      }
+      if (child.type !== 'text' || typeof child.value !== 'string' || !child.value.includes('==')) continue;
+      const parts = child.value.split(/==([^=]+)==/);
+      if (parts.length === 1) continue;
+      const out: MdNode[] = [];
+      parts.forEach((seg, idx) => {
+        if (seg === '') return;
+        out.push(idx % 2 === 1 ? { type: 'element', tagName: 'mark', properties: {}, children: [{ type: 'text', value: seg }] } : { type: 'text', value: seg });
+      });
+      kids.splice(i, 1, ...out);
+    }
+  };
+  return (tree: unknown) => walk(tree as MdNode);
+}
+
+export const MD_REMARK_PLUGINS: import('unified').PluggableList = [remarkGfm, remarkMath];
+export const MD_REHYPE_PLUGINS: import('unified').PluggableList = [
+  rehypeRaw,
+  [
+    rehypeSanitize,
+    {
+      ...defaultSchema,
+      tagNames: [...(defaultSchema.tagNames ?? []), 'u', 'mark', 'sub', 'sup', 'details', 'summary'],
+      attributes: {
+        ...defaultSchema.attributes,
+        '*': [...(defaultSchema.attributes?.['*'] ?? []), 'className'],
+        code: [...(defaultSchema.attributes?.code ?? []), 'className'],
+        span: [...(defaultSchema.attributes?.span ?? []), 'className'],
+        div: [...(defaultSchema.attributes?.div ?? []), 'className'],
+      },
+      protocols: undefined,
+    } as typeof defaultSchema,
+  ],
+  rehypeMark,
+  [
+    rehypeKatex,
+    { throwOnError: false, errorColor: 'inherit', strict: 'ignore' },
+  ],
+];
+
+/** hast 级 md 渲染缓存(2026-11-16 流畅轮:切会话/回放批免重解析)。react-markdown 每次 render
+ *  重建 unified processor 并全量跑管线(remark 解析+gfm+math+raw(parse5)+sanitize+katex——
+ *  单条正文数 KB 即毫秒级);会话切换=整树重挂,80 条尾窗 × 管线 = 切换长帧主源。此处:
+ *  ①processor 模块单例(管线只装配一次);②解析产物(hast 树)按 md 原文模块级缓存——重挂载
+ *  /空闲回放批命中即只走 toJsxRuntime(只读树,零管线)。树共享安全性:管线产出即定稿
+ *  (rehype-raw 已整替 raw 节点,sanitize/katex 已内联),消费面(toJsxRuntime/自定义组件)
+ *  只读;urlTransform=keepUrl 恒等,react-markdown post 的 URL 遍历对恒等函数无值差,免跑。
+ *  流式尾块(draft)不进缓存——逐批新串只污染窗口。 */
+const mdProcessor = unified()
+  .use(remarkParse)
+  .use(MD_REMARK_PLUGINS)
+  .use(remarkRehype, { allowDangerousHtml: true })
+  .use(MD_REHYPE_PLUGINS);
+
+const MD_HAST_CACHE_MAX = 300;
+const mdHastCache = new Map<string, unknown>();
+
+function hastOf(md: string): unknown {
+  let tree = mdHastCache.get(md);
+  if (tree === undefined) {
+    tree = mdProcessor.runSync(mdProcessor.parse(md));
+    if (mdHastCache.size >= MD_HAST_CACHE_MAX) mdHastCache.clear(); // 超上限整体清(与 Mermaid svgCache 同口径)
+    mdHastCache.set(md, tree);
+  }
+  return tree;
+}
+
+/** 与 <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS}
+ *  urlTransform={keepUrl} components={...}> 输出逐字节同构(passNode/passKeys/ignoreInvalidStyle
+ *  同 react-markdown post() 缺省装配);缓存命中时跳过整条解析管线 */
+export function renderMdCached(md: string, components: Components): ReactNode {
+  if (md === '') return null;
+  return toJsxRuntime(hastOf(md) as Parameters<typeof toJsxRuntime>[0], toJsxOpts(components));
+}
+
+/** 2026-11-17 实测记录(勿重蹈):曾试「md→JSX 元素树缓存」省切会话重挂的 toJsxRuntime——
+ *  插桩证实命中率 100%(1185/0)但耗时仅 1261→1097ms:实测成本不在元素转换,而在 React
+ *  挂载 DOM 本身,缓存元素树无收益且引入闭包时效风险,已撤。切会话卡顿的正解=首帧只挂
+ *  视口级窗口(后台分批补齐),见 MessageList 窗口初值。 */
+
+/** toJsxRuntime 装配单点:components 形.react-markdown post() 同款豁免——其 Components(ExtraProps)
+ *  形与 h2xr Options 形不完全一致,react-markdown 本体亦以 @ts-expect-error 渡过 */
+function toJsxOpts(components: Components): Parameters<typeof toJsxRuntime>[1] {
+  const opts = { Fragment, ignoreInvalidStyle: true, jsx, jsxs, passKeys: true, passNode: true } as Parameters<typeof toJsxRuntime>[1];
+  (opts as { components?: unknown }).components = components;
+  return opts;
+}
+
+/** 缓存版 Markdown 组件(Chat 转录热路径消费):memo 按 md+components,流式增量只重渲尾块;
+ *  draft=true(流式尾块)绕缓存——逐批新串不进窗口,但 processor 单例仍省装配 */
+export const MarkdownCached = memo(function MarkdownCached({ md, components, draft = false }: { md: string; components: Components; draft?: boolean }): JSX.Element {
+  if (md === '') return <></>;
+  const tree = draft ? mdProcessor.runSync(mdProcessor.parse(md)) : hastOf(md);
+  return <>{toJsxRuntime(tree as Parameters<typeof toJsxRuntime>[0], toJsxOpts(components))}</>;
+});
+
+/** md 渲染域（D32 批C-5 拆分自 Chat.tsx）：链接放行/无链接组件面单例/文件 token 显形名/
+ *  用户气泡与通用 md 组件工厂/代码块卡/Mermaid 容器（lightbox 缩放平移）。Files 页与
+ *  chat/EntryViews 经 Chat 原路径再导出消费。行为零变化（Chat.test/files.test 为锚）。 */
+
+/** G14.124 文件链接放行:react-markdown 缺省 urlTransform 剥非 web 协议(C:/… 全灭)——
+ *  md 链接口径要求 href 原样抵达 a 覆写(file 链接渲染为 span 不产 <a href>,无注入面) */
+export const keepUrl = (url: string): string => url;
+
+/** G14.121 无链接版组件面(导出共享——Files 页 md 预览复用:mermaid/代码块/表格同源) */
+export const mdComponentsPlain = buildMdComponents(() => undefined);
+
+/** G14.121 文件 token 显形名:绝对/相对路径一律显末段文件名(全路径进 title 悬浮) */
+function tokenDisplayName(p: string): string {
+  const dec = safeDecodeHref(p);
+  return dec.split(/[\\/]/).filter((s) => s.length > 0).pop() ?? dec;
+}
+
+/** 百分号编码还原(2026-10-27 用户报告「中文渲染有问题」):CommonMark 归一把非 ASCII 的
+ *  链接 href 落成 percent-encoded(中文文件名全中招,%E5%90%AF… 直出给用户,文件打开也必
+ *  404)——显示与打开口径按段安全解码,非法序列(字面量 % 等)原样保留;分隔符原位保留 */
+export function safeDecodeHref(p: string): string {
+  return p.replace(/[^/\\]+/g, (s) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  });
+}
+
+/** 目录判定上下文(Chat 注入会话级解析:记账表/工作区索引的尾斜杠内部标记):md 链接面据此把
+ *  目录 href 渲染成黄目录;缺省恒 false=文件口径(Files 预览/代理转录无会话索引,回落文件面) */
+export const DirResolverContext = createContext<(p: string) => boolean>(() => false);
+
+/** 目录判定便捷 hook(md 工厂消费面):取上下文解析器(引用恒稳,memo 不破) */
+export function useDirResolver(): (p: string) => boolean {
+  return useContext(DirResolverContext);
+}
+
+/** 目录打开上下文(2026-10-30 用户裁定「正文点目录直接开左侧菜单对应目录并自动展开;目录不在
+ *  左侧项目则按左上角配置的打开方式外开」):App 注入 openDirectoryPath(在册项目→左侧树定位
+ *  展开;否则按 OPEN_DEFAULT_KEY 资源管理器/vscode… 外开)。null=宿主无目录面(代理转录等),
+ *  目录芯片回落 onOpenFile(file 签→目录探测回抛链) */
+export const DirOpenerContext = createContext<((p: string) => void) | null>(null);
+export function useDirOpener(): ((p: string) => void) | null {
+  return useContext(DirOpenerContext);
+}
+
+/** 正文 md 图片解析上下文(2026-10-26 正文支持显示图片):宿主(Chat/Files)注入绑定会话的
+ *  readFile——图片语法 ![alt](路径) 的**工作区路径**(相对/绝对/file:// 剥头)经它读成
+ *  {type:'image',mime,data} 转 dataURL;web/data 形态不走解析直通。null=宿主无会话面
+ *  (代理转录等),文件路径回落 file-chip 形态 */
+export const MdImageContext = createContext<((p: string) => Promise<{ type?: string; mime?: string; data?: string }>) | null>(null);
+
+/** 解析结果按 loader 身份分桶缓存(WeakMap):同一会话同路径只读一次,conn/session 切换自然换桶 */
+const mdImageCache = new WeakMap<object, Map<string, Promise<string | null>>>();
+/** 已落定结果同步镜像:流式尾块晋升头块会重挂 MdImage,首帧即取落定 dataURL——不闪占位 */
+const mdImageResolved = new WeakMap<object, Map<string, string | null>>();
+
+/** 会话座维图片缓存(2026-11-18 切回卡顿实测轮):mdImageLoader 由 Chat 每次挂载新建(useCallback),
+ *  WeakMap 按 loader 身份分桶 ⇒ 切走再切回=新 loader=桶换新,正文图片全部重拉+重解码(重挂后的
+ *  异步 setDurl 再触发一轮重渲)。座键(archiveKey)跨重挂恒定:切回直接命中已落定 dataURL,
+ *  首帧即成图零请求零闪烁。容量按会话数封顶(整体清,与 md 缓存族同口径) */
+export const MdImageKeyContext = createContext<string>('');
+const MD_IMAGE_SEAT_MAX = 6;
+const mdImageSeatCache = new Map<string, Map<string, Promise<string | null>>>();
+const mdImageSeatResolved = new Map<string, Map<string, string | null>>();
+function imageBuckets(seat: string): { cache: Map<string, Promise<string | null>>; resolved: Map<string, string | null> } {
+  let cache = mdImageSeatCache.get(seat);
+  if (cache === undefined) {
+    if (mdImageSeatCache.size >= MD_IMAGE_SEAT_MAX) {
+      mdImageSeatCache.clear();
+      mdImageSeatResolved.clear();
+    }
+    cache = new Map();
+    mdImageSeatCache.set(seat, cache);
+  }
+  let resolved = mdImageSeatResolved.get(seat);
+  if (resolved === undefined) {
+    resolved = new Map();
+    mdImageSeatResolved.set(seat, resolved);
+  }
+  return { cache, resolved };
+}
+
+/** 正文 md 图片件:合理尺寸上限(md-image)+点击开灯箱预览;解析失败回落文件 chip 形态 */
+export function MdImage({ src, alt, onOpenFile }: { src: string; alt: string; onOpenFile?: (p: string) => void }): JSX.Element {
+  const loader = useContext(MdImageContext);
+  const seat = useContext(MdImageKeyContext);
+  const pending = src === PENDING_IMAGE_SRC;
+  const isDirect = /^(https?:|\/\/|data:)/i.test(src);
+  // 工作区路径与 Files 页同一归一口径(ui-util.normRel 单点):/docs/a.png·./docs/a.png 不再 404 落 chip;
+  // 百分号编码同段还原(中文图片名 md 图链同样被 CommonMark 编码)
+  const path = normRel(safeDecodeHref(src.replace(/^file:\/\//i, '')));
+  const settled = seat !== ''
+    ? mdImageSeatResolved.get(seat)?.get(path)
+    : loader !== null ? mdImageResolved.get(loader)?.get(path) : undefined;
+  const [durl, setDurl] = useState<string | null>(settled ?? null);
+  const [failed, setFailed] = useState(settled === null);
+  const [lightbox, setLightbox] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (pending || isDirect || loader === null) return;
+    // 座键在场走会话座桶(跨重挂命中);缺省(面板/测试无宿主)回落 loader 身份桶(old 口径)
+    const buckets = seat !== '' ? imageBuckets(seat) : null;
+    let cache = buckets !== null ? buckets.cache : mdImageCache.get(loader);
+    if (cache === undefined) {
+      cache = new Map();
+      mdImageCache.set(loader, cache);
+    }
+    let hit = cache.get(path);
+    if (hit === undefined) {
+      const resolved = buckets !== null ? buckets.resolved : (mdImageResolved.get(loader) ?? new Map<string, string | null>());
+      if (buckets === null) mdImageResolved.set(loader, resolved);
+      hit = loader(path)
+        .then(
+          (f) => (f.type === 'image' && f.mime !== undefined && f.data !== undefined ? `data:${f.mime};base64,${f.data}` : null),
+          () => null,
+        )
+        .then((d) => {
+          resolved.set(path, d);
+          return d;
+        });
+      cache.set(path, hit);
+    }
+    let alive = true;
+    void hit.then((d) => {
+      if (!alive) return;
+      if (d !== null) setDurl(d);
+      else setFailed(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [path, loader, isDirect, pending]);
+  if (pending) return <span className="md-image-loading" aria-label={alt} />;
+  if (isDirect) {
+    return (
+      <img
+        className="md-image"
+        src={src}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        onClick={() => setLightbox(src)}
+      />
+    );
+  }
+  if (durl !== null) {
+    return (
+      <>
+        <img className="md-image" src={durl} alt={alt} loading="lazy" decoding="async" onClick={() => setLightbox(durl)} />
+        {lightbox !== undefined && <ImageLightbox src={lightbox} onClose={() => setLightbox(undefined)} />}
+      </>
+    );
+  }
+  if (failed) {
+    return (
+      <span
+        role="button"
+        tabIndex={0}
+        className="file-link md-image-miss"
+        data-tip={path}
+        onClick={onOpenFile !== undefined ? () => onOpenFile(path) : undefined}
+        onKeyDown={onOpenFile !== undefined ? (e) => { if (e.key === 'Enter') onOpenFile(path); } : undefined}
+      >
+        <FileIcon path={path} />
+        <span className="file-link-name">{tokenDisplayName(path)}</span>
+      </span>
+    );
+  }
+  return <span className="md-image-loading" aria-label={alt} />;
+}
+
+/** G14.125 用户气泡组件面:标准 md 链接文件化(a 覆写,onOpenFile 在场才可点;web 新窗)——
+ *  非标引用(@token code/裸路径)不做文件渲染(G14.125 去兼容),保持通用 chip 原样;
+ *  isDir=目录解析(目录引用链接显黄目录,undefined=全按文件) */
+/** G14.124 md 原生超链接渲染单件(2026-10-27 技术债轮 G1 收敛——用户气泡/正文两工厂曾逐字双份约
+ *  40 行):非 web 协议 href 视为文件路径,渲染 icon+文件名 file-link(token 同款),点击/回车开侧栏
+ *  file 标签;web 链接 2026-10-25 起点击走系统默认浏览器(preventDefault+openExternalUrl——Electron
+ *  内默认行为是开自家子窗);mailto/锚点/无 onOpenFile 回落原生 <a>(onOpenFile 缺省守卫=用户气泡
+ *  工厂原语义,正文工厂签名本就必传,守卫对其为防御性) */
+function MdLinkA(props: { href?: string; children?: ReactNode; onOpenFile?: (p: string) => void; isDir?: (p: string) => boolean; onOpenDirectory?: (p: string) => void }): JSX.Element {
+  const href = props.href ?? '';
+  const onOpenFile = props.onOpenDirectory !== undefined || props.isDir !== undefined ? (p: string): void => {
+    // 目录分流(2026-10-30):isDir 命中或尾斜杠(既定内部标记,与 openFileTab/拖拽载荷同口径)
+    // → onOpenDirectory(左侧树定位/外开);否则文件原链
+    if (props.isDir?.(p) === true || /[\/]$/.test(p)) props.onOpenDirectory?.(p);
+    else props.onOpenFile?.(p);
+  } : props.onOpenFile;
+  if (onOpenFile === undefined || href === '' || /^(mailto:|#)/i.test(href)) return <a href={href}>{props.children}</a>;
+  if (/^(https?:|\/\/)/i.test(href)) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openExternalUrl(href);
+        }}
+      >
+        {props.children}
+      </a>
+    );
+  }
+  const decoded = safeDecodeHref(href);
+  // 行段锚(#L40-L57)不参与图标扩展名识别(2026-11-14):label/tooltip 保留带锚全串,点击整串交给
+  // openFileTab 拆分(path+line/lineEnd)
+  const iconPath = decoded.replace(/#L\d+(?:-L?\d+)?$/i, '');
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      className="file-link"
+      data-tip={decoded}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpenFile(decoded);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.stopPropagation();
+          onOpenFile(decoded);
+        }
+      }}
+    >
+      <FileIcon path={iconPath} folder={props.isDir?.(decoded)} />
+      <span className="file-link-name">{tokenDisplayName(decoded)}</span>
+    </span>
+  );
+}
+
+export function buildUserMdComponents(onOpenFile: ((p: string) => void) | undefined, isDir?: (p: string) => boolean, onOpenDirectory?: (p: string) => void): Record<string, (props: { children?: ReactNode; className?: string }) => JSX.Element> {
+  return {
+    ...mdComponentsPlain,
+    // 用户气泡围栏：不走 CodeBlock/Mermaid 格式化卡，只保留相对空白位置（pre-wrap）
+    pre(props: { children?: ReactNode }) {
+      const child = Array.isArray(props.children) ? props.children[0] : props.children;
+      const el = child as { props?: { children?: unknown } } | null;
+      const raw = el?.props?.children;
+      const code = (typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.map(String).join('') : String(raw ?? '')).replace(/\r\n?/g, '\n').replace(/\n$/, '');
+      return <pre className="user-bubble-fence">{code}</pre>;
+    },
+    // G14.124/125 用户气泡同款 md 链接文件化(onOpenFile 在场才可点)——渲染单件 MdLinkA
+    a(props: { href?: string; children?: ReactNode }) {
+      return <MdLinkA href={props.href} onOpenFile={onOpenFile} isDir={isDir} onOpenDirectory={onOpenDirectory}>{props.children}</MdLinkA>;
+    },
+  };
+}
+
+type MdComponentsOpts = {
+  /** 围栏未闭合:mermaid 流式 live 试渲(节流成图随流生长,失败保留上一帧成图/无帧中性占位) */
+  mermaidDraft?: boolean;
+  /** 目录打开面(2026-10-30):目录芯片(isDir/尾斜杠)点它 → 左侧树定位展开/区外按打开方式外开 */
+  onOpenDirectory?: (p: string) => void;
+};
+
+/** G14.125 md 组件面工厂(导出——Files 页 md 预览复用,传各自 onOpenFile):pre 分流
+ *  (mermaid 围栏→Mermaid 懒加载/失败回落,其余围栏→CodeBlock hljs+头部)+ table 横滚 +
+ *  md 原生超链接文件化(G14.124:非 web href=文件路径 → icon+文件名 file-link,点击开侧栏;
+ *  web 链接新窗 <a>;非标准 md 引用——裸路径/代码形态 token——不做文件渲染,G14.125 去兼容);
+ *  isDir=目录解析(目录 href 显黄目录,缺省全按文件) */
+export function buildMdComponents(
+  onOpenFile: (p: string) => void,
+  isDir?: (p: string) => boolean,
+  opts?: MdComponentsOpts,
+): Record<string, (props: { children?: ReactNode }) => JSX.Element> {
+  return {
+    pre(props: { children?: ReactNode }) {
+      const child = Array.isArray(props.children) ? props.children[0] : props.children;
+      const el = child as { props?: { className?: string; children?: unknown } } | null;
+      const cls = el?.props?.className ?? '';
+      const raw = el?.props?.children;
+      // react-markdown 保留围栏末行换行(value 尾随 \n)——剥掉一个尾换行,复制面/高亮面拿净代码
+      const code = (typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.map(String).join('') : String(raw ?? '')).replace(/\r\n?/g, '\n').replace(/\n$/, '');
+      if (cls.includes('language-mermaid')) return <MermaidBlock chart={code} draft={opts?.mermaidDraft === true} />;
+      const m = /language-([\w-]+)/.exec(cls);
+      return <CodeBlock code={code} lang={m?.[1]} />;
+    },
+    table(props: { children?: ReactNode }) {
+      return (
+        <div className="table-wrap">
+          <table>{props.children}</table>
+        </div>
+      );
+    },
+    // 2026-10-26 正文支持显示图片:web/data 直通;工作区路径经 MdImageContext 解析为
+    // dataURL(合理尺寸上限+点击开灯箱预览;解析失败回落文件 chip)
+    img(props: { src?: string; alt?: string; children?: ReactNode }) {
+      return <MdImage src={props.src ?? ''} alt={props.alt ?? ''} onOpenFile={onOpenFile} />;
+    },
+    // G14.124 md 原生超链接 → 文件引用(web 链接新窗系统默认浏览器)——渲染单件 MdLinkA
+    a(props: { href?: string; children?: ReactNode }) {
+      return <MdLinkA href={props.href} onOpenFile={onOpenFile} isDir={isDir} onOpenDirectory={opts?.onOpenDirectory}>{props.children}</MdLinkA>;
+    },
+  };
+}
+
+/** 代码块卡(G11 §5.2):surface-code 面+头部栏(语言名+复制钮 hover 浮现)+hljs 高亮;
+ *  代码禁折行(white-space:pre+横滚)——排版错乱主因即旧版强折行。memo 按 code+lang,
+ *  流式增量帧仅末块重算 */
+const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string; lang?: string }): JSX.Element {
+  // G14.205 自动换行切换:默认横向滚动,开启后 pre-wrap 纵向排布(无横向滚动条)
+  const [wrap, setWrap] = useState(false);
+  const { status, copy } = useCopyFeedback();
+  const html = useMemo(() => highlightFence(code, lang), [code, lang]);
+  return (
+    <div className="code-block">
+      <div className="code-head">
+        <span className="code-lang">{lang ?? ''}</span>
+        <span className="code-head-actions">
+          <TipButton
+            className="sx-tip-right"
+            tip={wrap ? t('Overflow scroll', '横向滚动') : t('Wrap long lines', '自动换行')}
+            label="toggle code wrap"
+            icon={<WrapText size={14} strokeWidth={1.75} aria-hidden="true" className={wrap ? 'code-wrap-on' : undefined} />}
+            onClick={() => setWrap((v) => !v)}
+          />
+          <TipButton
+            className="sx-tip-right"
+            tip={status === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+            label="copy code"
+            icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
+            onClick={() => copy(code)}
+          />
+        </span>
+      </div>
+      <pre className={wrap ? 'wrap' : undefined}>
+        <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />
+      </pre>
+    </div>
+  );
+});
+
+/** Mermaid 容器(G11 §5.4):hover 显放大/复制钮;放大=lightbox(遮罩 contain 居中,点击/Esc 关,
+ *  Esc 监听随开关挂卸);复制=源码。回落态(fallback/pending)两钮同样在场——降级不失功能。
+ *  G14.122:渲染失败 → 放大钮收起(浮层只属成功图);浮层内容=克隆已渲 SVG(不二次渲染,
+ *  免 concurrent render 空白);浮层面板下移缩窄,不遮标签条钮
+ *  G14.2xx 视图手感:拖动钳制(内容恒不全丢)、滚轮绕指针缩放、按钮绕视心缩放(不跳) */
+export function MermaidBlock({ chart, onNodeClick, draft = false }: { chart: string; onNodeClick?: (nodeId: string) => void; draft?: boolean }): JSX.Element {
+  const [zoom, setZoom] = useState(false);
+  /** 渲染成败(null=在途/草稿):false 即收放大钮 */
+  const [renderOk, setRenderOk] = useState<boolean | null>(null);
+  /** 2026-10-25 错误文案(Mermaid 上抛,展示面不變):在场时复制钮=报错+源码同复制(此前报错不可复制) */
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  /** G14.2xx 复制回显:useCopyFeedback 单点——图标换 ✓ + tooltip 变「已复制」,1.5s 自回 */
+  const { status, copy: copyChart } = useCopyFeedback();
+  // G14.107 lightbox 视图态:缩放(s)/平移(x,y);滚轮缩放+拖动平移+按钮组(+ % − [] X)
+  const [view, setView] = useState({ x: 0, y: 0, s: 1 });
+  const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
+  /** G14.213 节点点击绑定(消费方语义,如任务 DAG 跳子智能体):内联渲染落定与 lightbox 克隆后各绑一次 */
+  const bindNodes = (root: HTMLElement | null): void => {
+    if (root === null || onNodeClick === undefined) return;
+    for (const g of Array.from(root.querySelectorAll('g.node'))) {
+      const nodeId = g.getAttribute('data-id') ?? g.id.replace(/^flowchart-/, '').replace(/-\d+$/, '');
+      if (nodeId === '') continue;
+      (g as HTMLElement).style.cursor = onNodeClick !== undefined ? 'pointer' : '';
+      g.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        onNodeClick(nodeId);
+      });
+    }
+  };
+  /** G14.122 SVG 克隆源/宿:开盒把行内已渲 SVG 拷进浮层(轻秒开,无重渲竞态);
+   *  baseRef=100% 基准尺寸(克隆时刻实测)——G14.123 真矢量缩放的参照 */
+  const inlineRef = useRef<HTMLDivElement | null>(null);
+  const panRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const baseRef = useRef<{ w: number; h: number } | null>(null);
+  /** G14.2xx 平移钳制:内容与面板每轴恒有 ≥56 本地 px 交集——图拖不出可视区
+   *  (修「拖动后被截断/原始边框外没有渲染」:此前无界,图可整个拖出面板变全空) */
+  const clampView = (v: { x: number; y: number; s: number }): { x: number; y: number; s: number } => {
+    const body = bodyRef.current;
+    const base = baseRef.current;
+    if (body === null || base === null) return v;
+    const z = zoomScale();
+    const panelW = body.getBoundingClientRect().width / z / 2;
+    const panelH = body.getBoundingClientRect().height / z / 2;
+    const m = 56;
+    const axis = (pos: number, half: number, panel: number): number => {
+      const lo = m - panel - half;
+      const hi = panel - m + half;
+      if (lo > hi) return 0; // 极限小窗:居中
+      return Math.min(hi, Math.max(lo, pos));
+    };
+    return { x: axis(v.x, (base.w * v.s) / 2, panelW), y: axis(v.y, (base.h * v.s) / 2, panelH), s: v.s };
+  };
+  /** G14.2xx 缩放:按钮(focal 缺省)绕当前视心——拖身后 +/− 不再跳回面板中心;
+   *  滚轮(focal=指针面板本地坐标)绕指针定针——正在看的位置保持不动 */
+  const zoomAt = (factor: number, focal?: { x: number; y: number }): void => {
+    setView((v) => {
+      const s1 = Math.min(8, Math.max(0.2, Math.round(v.s * factor * 100) / 100));
+      if (s1 === v.s) return v;
+      const k = s1 / v.s;
+      return clampView({
+        x: focal === undefined ? v.x * k : focal.x + (v.x - focal.x) * k,
+        y: focal === undefined ? v.y * k : focal.y + (v.y - focal.y) * k,
+        s: s1,
+      });
+    });
+  };
+  const zoomAtRef = useRef(zoomAt);
+  zoomAtRef.current = zoomAt; // 滚轮原生监听取最新(组件体内函数每渲染换身份)
+  useEffect(() => {
+    if (zoom) setView({ x: 0, y: 0, s: 1 }); // 开盒复位
+  }, [zoom]);
+  useEffect(() => {
+    if (renderOk !== true) return;
+    const t = setTimeout(() => bindNodes(inlineRef.current), 0); // G14.213 内联渲染落定即绑节点点击
+    return () => clearTimeout(t);
+  }, [renderOk]);
+  useEffect(() => {
+    if (zoom && panRef.current !== null && inlineRef.current !== null) {
+      panRef.current.innerHTML = inlineRef.current.innerHTML;
+      const svg = panRef.current.querySelector('svg');
+      if (svg !== null) {
+        const z = zoomScale();
+        const r = svg.getBoundingClientRect();
+        // 2026-10-30 用户报障「预览矢量渲染没了」:基准曾取 contain 适配尺寸——超高图(viewBox 983×8698)
+        // 按高压到 8%,100% 档整图不可读、放到上限 800% 仍不足自然尺寸,观感即「小而糊」。基准改按宽
+        // 适配且不超自然宽(普通/宽图与 contain 同值,行为不变;超高图开盒即可读,纵向靠拖动/滚轮);
+        // 高于面板时初始视图对齐顶部(flex 居中会把顶部裁掉一半)
+        const vb = (svg as SVGSVGElement).viewBox?.baseVal;
+        const body = bodyRef.current?.getBoundingClientRect();
+        if (vb !== undefined && vb.width > 0 && vb.height > 0 && body !== undefined) {
+          const panelW = body.width / z - 32;
+          const panelH = body.height / z - 32;
+          const w = Math.min(vb.width, panelW);
+          const h = (w * vb.height) / vb.width;
+          baseRef.current = { w, h };
+          if (h > panelH) setView((v) => ({ ...v, y: (h - panelH) / 2 }));
+        } else {
+          baseRef.current = { w: r.width / zoomScale(), h: r.height / zoomScale() }; // 视觉→本地(svg 宽高写本地)
+        }
+      }
+      bindNodes(panRef.current); // G14.213 克隆面节点点击重绑(innerHTML 克隆不带监听)
+    }
+  }, [zoom, renderOk]);
+  // G14.123 真矢量缩放:缩放改写 svg 布局宽高(viewBox 按档重排,逐档锐利),transform 只承担平移
+  useEffect(() => {
+    const svg = panRef.current?.querySelector('svg') ?? null;
+    const base = baseRef.current;
+    if (svg === null || base === null) return;
+    svg.style.maxWidth = 'none';
+    svg.style.maxHeight = 'none';
+    // 宿主 .mermaid-svg 是 flex 容器:svg 作 flex 子项缺省可收缩,宽度超面板即被压回面板宽,放大到 ~120% 后
+    // 图不再变大(只剩高度增长与横移)——禁收缩让写入的宽高原样生效
+    svg.style.flexShrink = '0';
+    svg.style.width = `${Math.round(base.w * view.s * 100) / 100}px`;
+    svg.style.height = `${Math.round(base.h * view.s * 100) / 100}px`;
+  }, [view.s, zoom, renderOk]);
+  useEffect(() => {
+    if (!zoom) return;
+    const onKey = (ev: KeyboardEvent): void => {
+      if (ev.key === 'Escape') setZoom(false);
+    };
+    const onMove = (ev: MouseEvent): void => {
+      const d = dragRef.current;
+      if (d === null) return;
+      // client 增量是视觉 px,view.x/y 写本地 transform=视觉/根放缩(ui-zoom.ts 契约)
+      setView((v) => clampView({ ...v, x: d.ox + (ev.clientX - d.sx) / zoomScale(), y: d.oy + (ev.clientY - d.sy) / zoomScale() }));
+    };
+    const onUp = (): void => {
+      dragRef.current = null;
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+  }, [zoom]);
+  // G14.2xx 滚轮缩放挂原生非被动监听:preventDefault 挡背景聊天流跟滚(lightbox 在 .chat
+  // 滚动祖先内),focal=指针位置绕点缩放
+  useEffect(() => {
+    if (!zoom) return;
+    const el = bodyRef.current;
+    if (el === null) return;
+    const onWheel = (ev: WheelEvent): void => {
+      ev.preventDefault();
+      const r = el.getBoundingClientRect();
+      const z = zoomScale();
+      zoomAtRef.current(ev.deltaY < 0 ? 1.15 : 1 / 1.15, {
+        x: (ev.clientX - r.left) / z - r.width / (2 * z),
+        y: (ev.clientY - r.top) / z - r.height / (2 * z),
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoom]);
+  return (
+    <div className="mermaid-block">
+      <div ref={inlineRef} className="mermaid-inline">
+        <Mermaid
+          chart={chart}
+          draft={draft}
+          onStatus={(ok, msg) => {
+            if (draft) {
+              setRenderOk(null);
+              return;
+            }
+            setRenderOk(ok);
+            setErrorMsg(ok ? null : (msg ?? null));
+          }}
+        />
+      </div>
+      {/* 草稿/在途不挂动作钮;成败落定后再显 */}
+      {renderOk !== null && !draft && (
+        <div className="mermaid-actions">
+          {renderOk && (
+            <TipButton className="sx-tip-right" tip={t('Zoom', '放大')} label="zoom mermaid" icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={() => setZoom(true)} />
+          )}
+          <TipButton
+            className="sx-tip-right"
+            tip={status === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+            label="copy mermaid"
+            icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
+            onClick={() => copyChart(errorMsg !== null ? `${errorMsg}\n\n${chart}` : chart)}
+          />
+        </div>
+      )}
+      {/* mermaid 预览 portal 到 body(2026-11-21):.chat-unit 的 contain:layout 是其 fixed 后代的
+          包含块,原地挂载会把 inset:0 面板压进消息块内——与产物菜单「飞了」同根 */}
+      {zoom && createPortal(
+        <div
+          className="mermaid-lightbox"
+          role="dialog"
+          aria-label={t('Mermaid preview', 'Mermaid 预览')}
+          onClick={() => setZoom(false)}
+        >
+          {/* 拖动平移:svg wrapper 上 mousedown 捕获,window move/up 驱动(钳制在 clampView);
+              滚轮缩放=原生非被动监听挂 body(绕指针);内容=克隆 SVG(G14.122,开盒时 useEffect 填充);
+              动作钮随体(不遮标签条) */}
+          <div
+            ref={bodyRef}
+            className="mermaid-lightbox-body"
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => {
+              dragRef.current = { sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y };
+            }}
+          >
+            <div className="mermaid-lb-actions" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+              <button type="button" aria-label={t('Zoom out', '缩小')} onClick={() => zoomAt(1 / 1.2)}>−</button>
+              {/* G14.117 缩放百分比(− + 之间);方框钮=复位视图 */}
+              <span className="mermaid-lb-zoom">{Math.round(view.s * 100)}%</span>
+              <button type="button" aria-label={t('Zoom in', '放大')} onClick={() => zoomAt(1.2)}>+</button>
+              <button type="button" aria-label={t('Reset view', '复位')} onClick={() => setView({ x: 0, y: 0, s: 1 })}>
+                <Square size={14} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button type="button" aria-label={t('Close', '关闭')} onClick={() => setZoom(false)}>✕</button>
+            </div>
+            <div
+              ref={panRef}
+              className="mermaid-lb-pan"
+              style={{ transform: `translate(${view.x}px, ${view.y}px)`, cursor: dragRef.current !== null ? 'grabbing' : 'grab' }}
+            />
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}

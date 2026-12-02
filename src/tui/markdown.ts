@@ -15,7 +15,7 @@ export type MdBlock =
   | { type: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; inlines: MdInline[] }
   | { type: 'paragraph'; inlines: MdInline[] }
   | { type: 'fence'; lang: string; code: string }
-  | { type: 'list'; ordered: boolean; items: MdInline[][] }
+  | { type: 'list'; ordered: boolean; items: MdInline[][]; start?: number }
   | { type: 'quote'; inlines: MdInline[] }
   | { type: 'table'; headers: MdInline[][]; rows: MdInline[][][] }
   | { type: 'hr' };
@@ -95,19 +95,9 @@ function inlineChildrenToMdInline(children: MdToken[]): MdInline[] {
   return out;
 }
 
-/** 行内解析：委托 markdown-it（未闭合标记由 markdown-it 自动按字面回退，不吞字） */
-export function parseInline(text: string): MdInline[] {
-  const tokens = md.parseInline(text, {});
-  const inline = tokens.find((t) => t.type === 'inline');
-  return inline && inline.children ? inlineChildrenToMdInline(inline.children) : [];
-}
-
-/** 转义围栏符（``` / ~~~），使 markdown-it 将其视为普通段落文本（未闭合围栏降级用） */
-function escapeFence(line: string): string {
-  return line.replace(/(```|~~~)/, (m) => m.split('').map((c) => '\\' + c).join(''));
-}
-
-/** 预处理：补偿 markdown-it 不覆盖的 spec 语义（顿号列表、七级标题归 6、未闭合围栏降级段落） */
+// 未闭合围栏：流式生成中开栏行即围栏开始（下游按围栏体即时高亮渲染），原样透传
+// （parseInline 已随 D29 回看链退役删除，2026-10-04——行内形态渲染统一由 md-ansi renderMd 承载，
+//  本层仅存块级解析，唯一消费方 = md-ansi renderGridTable 表格网格回路）
 function preprocess(text: string): string {
   const lines = text.split('\n');
   const out: string[] = [];
@@ -131,10 +121,29 @@ function preprocess(text: string): string {
         for (let k = i; k <= j; k++) out.push(lines[k]);
         i = j + 1;
       } else {
-        out.push(escapeFence(line));
-        for (let k = i + 1; k < lines.length; k++) out.push(lines[k]);
+        // 未闭合围栏：原样透传，由 parseFence 按围栏开始处理（流式生成中即时高亮渲染）
+        for (let k = i; k < lines.length; k++) out.push(lines[k]);
         i = lines.length;
       }
+      continue;
+    }
+    // 全角表格符号归一（2026-09-30「表格没了」二期实锤）：中文模型常发出全角管道/破折号分隔行
+    // （|───|───|、|———|———|、|－－－|－－－|），CommonMark 只认 ASCII 竖线与连字符——
+    // 不归一即整表降级裸文本（探针五分隔线变体实测：ASCII 渲染成表、全角变体全裸）。
+    // 管道行内：全角管道 → |、破折号系 → -；仅含管道/空格/破折号/冒号（任意宽度）的行即分隔行，
+    // 全角冒号对齐标记一并归一。围栏内不经过此分支（上方已整块透传），代码内容零误伤
+    if (/^\s*[｜|]/.test(line)) {
+      // 管道行内全角冒号（对齐标记 ：---/---：）别无语义，并入无条件归一
+      const normalized = line.replace(/｜/g, '|').replace(/[—–―─━－﹘]/g, '-').replace(/：/g, ':');
+      out.push(normalized);
+      i++;
+      continue;
+    }
+    // 全角空格/零宽字符等不可见空白行归一为空行：CommonMark 空白行判定只认 ASCII 空白，
+    // 中文模型按全角空格排版时空行被当正文逐行渲染成大段空白（2026-09-28 真机「结论与表格间大段空白」病根）
+    if (/^[\s\u3000\u200B\u200C\u200D\uFEFF]+$/.test(line)) {
+      out.push('');
+      i++;
       continue;
     }
     // 统一无序列表 marker（`* `/`+ ` → `- `），避免 markdown-it 按 marker 拆分多个 list
@@ -164,17 +173,21 @@ function preprocess(text: string): string {
   return out.join('\n');
 }
 
-/** 列表块 → items（嵌套 list 平铺进 items，保持 IR 扁平形状） */
-function parseListBlock(tokens: MdToken[], i: number): { ordered: boolean; items: MdInline[][]; next: number } {
+/** 列表块 → items（嵌套 list 平铺进 items，保持 IR 扁平形状）；start=有序列表真实首号
+ *  （markdown-it start 属性，首号 ≠1 时在位）——逐行流式分裂的列表续块据此承接真实编号 */
+function parseListBlock(tokens: MdToken[], i: number): { ordered: boolean; items: MdInline[][]; start?: number; next: number } {
   const open = tokens[i];
   const ordered = open.type === 'ordered_list_open';
   const closeType = ordered ? 'ordered_list_close' : 'bullet_list_close';
   const level = open.level;
+  const startAttr = ordered ? open.attrGet('start') : null;
+  // markdown-it 版本差异：start 属性可能存 string 或 number（attrSet 侧决定），两态都收
+  const start = startAttr !== null && startAttr !== undefined && /^\d+$/.test(String(startAttr)) ? Number(startAttr) : undefined;
   const items: MdInline[][] = [];
   let j = i + 1;
   while (j < tokens.length) {
     const t = tokens[j];
-    if (t.type === closeType && t.level === level) return { ordered, items, next: j + 1 };
+    if (t.type === closeType && t.level === level) return { ordered, items, start, next: j + 1 };
     if (t.type === 'list_item_open') {
       const item = parseListItem(tokens, j + 1, t.level);
       items.push(item.inlines, ...item.nested);
@@ -183,7 +196,7 @@ function parseListBlock(tokens: MdToken[], i: number): { ordered: boolean; items
     }
     j++;
   }
-  return { ordered, items, next: j };
+  return { ordered, items, start, next: j };
 }
 
 /** 列表项 → 正文 inline（取首个 inline，跳过其内部嵌套 list） */
@@ -281,7 +294,7 @@ export function parseMarkdown(text: string): MdBlock[] {
     }
     if (t.type === 'bullet_list_open' || t.type === 'ordered_list_open') {
       const res = parseListBlock(tokens, i);
-      blocks.push({ type: 'list', ordered: res.ordered, items: res.items });
+      blocks.push({ type: 'list', ordered: res.ordered, items: res.items, ...(res.start !== undefined ? { start: res.start } : {}) });
       i = res.next;
       continue;
     }
@@ -319,7 +332,7 @@ export function inlineText(inlines: MdInline[]): string {
 
 /** 单元格规范化：去 VS16 变体选择符。⚠️/❤️ 等含 VS16 的歧义宽 emoji，string-width 记宽 2 而
  * Windows 控制台等终端按窄字符渲染，测量与显示不一致会导致表格边框错位；表格内统一按文本呈现（宽 1） */
-export function stripVariationSelector(s: string): string {
+function stripVariationSelector(s: string): string {
   return s.replace(/\uFE0F/g, '');
 }
 
@@ -343,7 +356,8 @@ const TABLE_CHARS = {
 };
 
 /** 表格按显示宽度对齐（cli-table3 + string-width，与 ink 测量同源）：返回 [顶边框, 表头, 表头分隔线,
- * 数据行（行间以实线分隔）, 底边框]；空表头或列数 × 最小宽(2) 超 columns 时返回空数组（降级信号，渲染层回退逐行原文） */
+ *  数据行（行间以实线分隔）, 底边框]；空表头或列数 × 最小宽(2) 超 columns 时返回空数组（降级信号，
+ *  渲染层 md-ansi renderGridTable 回退 prose 路径） */
 export function alignTable(headers: string[], rows: string[][], columns: number): string[] {
   const colCount = headers.length;
   if (colCount === 0 || colCount * 2 > columns) return [];
@@ -384,3 +398,8 @@ export function alignTable(headers: string[], rows: string[][], columns: number)
     cell.split('\n').flatMap((seg) => wrapByWidth(seg, widths[c])).join('\n');
   return build(h.map(wrapCell), r.map((row) => row.map(wrapCell)));
 }
+
+/** markdownRowCount（MarkdownText 渲染行数估算）已随 D29 渲染双链并轨退役删除（2026-10-04）：
+ *  step 行与旧档回放 assistant 的行数账本（tail-rewrite.printedEntryLines）改按 renderMd 真跑
+ *  产物剥码行数计（md-ansi ansiLineCount）——估算口径与渲染口径的漂移面随之消亡，
+ *  差分门禁「计数=真实渲染行数」语义不变 */

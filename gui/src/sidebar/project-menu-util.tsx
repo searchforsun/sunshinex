@@ -1,0 +1,610 @@
+import { useEffect, useRef, useState } from 'react';
+import type { WorkspaceRow } from '../connection';
+import { loadStoredMap, pathBasename, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
+import { t } from '../i18n';
+import { readUsageStats } from '../usage-stats';
+import { useSessionInfoCards } from '../session-info-cards';
+import { zoomScale } from '../ui-zoom';
+import { isTouchMode } from '../touch-hover';
+import { Archive, Check, CircleHelp, Clock, Copy, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Pin } from 'lucide-react';
+
+/** ProjectMenu 纯助手层（D32 中口径件批 PM-1 平移源,行为零变化）:
+ *  模糊匹配/添加工作区图标/已读持久化/显示名与统计行/工作区可见性。 */
+
+/** G14.75 模糊匹配:大小写不敏感子序列(字符依次命中即过);空查询恒真 */
+export function fuzzyHit(text: string, query: string): boolean {
+  if (query.trim() === '') return true;
+  let i = 0;
+  const t = text.toLowerCase();
+  for (const ch of query.trim().toLowerCase()) {
+    i = t.indexOf(ch, i);
+    if (i < 0) return false;
+    i += 1;
+  }
+  return true;
+}
+
+/** 列表浅等(2026-11-16 流畅轮):30s 轮询/聚焦刷新的应答对象恒为新引用——setter 直喂
+ *  即每 30s 换掉 rows/recents 身份,ProjectMenu 及 memo 分区全量重渲。此比较逐项浅等
+ *  (同键集+基本值相等),内容未变则 setter 保旧引用=零重渲。O(n·k) 每 30s 一趟,可忽略 */
+export function listShallowEqual<T extends object>(a: readonly T[] | null, b: readonly T[]): boolean {
+  if (a === null || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i]!;
+    const y = b[i]!;
+    const xk = Object.keys(x);
+    const yk = Object.keys(y);
+    if (xk.length !== yk.length) return false;
+    for (const k of xk) {
+      if (!Object.hasOwn(y, k) || x[k as keyof T] !== y[k as keyof T]) return false;
+    }
+  }
+  return true;
+}
+
+/** 添加工作区图标(2026-10-22 用户裁定定稿):正常文件夹(带页耳)右上角截断,+ 填充缺口,
+ *  + 上侧与文件夹图标上侧(页耳顶 y=3)齐平 */
+export function FolderAddIcon({ size = 16, strokeWidth = 1.75 }: { size?: number; strokeWidth?: number }): JSX.Element {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M22 10.5V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.89L10.25 5.5a2 2 0 0 0 1.66.9H13" />
+      <path d="M18.75 1.5v5.5" />
+      <path d="M15.5 4.25h6.5" />
+    </svg>
+  );
+}
+
+/** 附加面板 + 钮图标(2026-10-23 用户裁定:沿用新建项目图标同款笔形——圆帽粗描 SVG,
+ *  退役文本字符「+」;居中十字,stroke 2 与 FolderAddIcon 同语言) */
+export function PlusAddIcon({ size = 16, strokeWidth = 2 }: { size?: number; strokeWidth?: number }): JSX.Element {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 5.5v13" />
+      <path d="M5.5 12h13" />
+    </svg>
+  );
+}
+
+/** G14.195 已读会话持久化(localStorage `sunshinex.seen-sessions`):id → 最近已读 updatedAt。
+ *  刷新不再全员亮蓝点(原内存 Set「本次运行内」即清空);行 updatedAt 新于已读时刻即重新视为
+ *  未读(真·未读)。容量封顶 200(超出丢最旧),存储满/禁用静默。 */
+const SEEN_KEY = 'sunshinex.seen-sessions';
+export type SeenMap = Record<string, number>;
+export function loadSeenMap(): SeenMap {
+  return loadStoredMap<number>(SEEN_KEY);
+}
+export function persistSeenMap(m: SeenMap): void {
+  persistCappedMap(SEEN_KEY, m, 200, (v) => v);
+}
+
+/** 已成功从服务端读回 /app/seen 的连接集（按 conn 实例隔离，跨测试零串态）：
+ *  远程新域名 localStorage 为空且首拉 /app/seen 抢在 exchange cookie 前 401 时，未落此集前绝不
+ *  直接 PUT /app/seen 整表覆盖服务端 seen.json，须先 GET 权威基线合并再写 */
+const hydratedSeenConns = new WeakSet<object>();
+export function markSeenHydrated(conn: object): void {
+  hydratedSeenConns.add(conn);
+}
+export function isSeenHydrated(conn: object): boolean {
+  return hydratedSeenConns.has(conn);
+}
+
+/** 已读戳单点(2026-10-23 落底层):localStorage 即时 + /app/seen 服务端双写(断链/旧 daemon 静默)。
+ *  返回落库 promise——联动上抛须待其落定,否则侧栏重拉读到旧档(竞态同 pin)。
+ *  conn 取结构性子集(测试桩/旧连接缺 saveAppSeen 即跳过远端,探活口径同 sessionTasks) */
+/** 显式标记未读抑制旗(2026-11-07 用户实测「标记未读蓝点不亮」):顶栏 markUnread 落旗,
+ *  压已读三面(打开面 stamp effects/侧栏自动已读)见旗即跳——蓝点亮到用户再次进入该会话
+ *  (openSession 清旗)为止;localStorage 直写保证跨组件同拍可见 */
+const AUTO_SEEN_SUPPRESS_KEY = 'sunshinex.autoseen-suppress';
+function suppressMap(): Record<string, true> {
+  try {
+    return JSON.parse(localStorage.getItem(AUTO_SEEN_SUPPRESS_KEY) ?? '{}') as Record<string, true>;
+  } catch {
+    return {};
+  }
+}
+export function suppressAutoSeen(journalId: string): void {
+  const m = suppressMap();
+  m[journalId] = true;
+  try {
+    localStorage.setItem(AUTO_SEEN_SUPPRESS_KEY, JSON.stringify(m));
+  } catch {
+    /* 隐私模式静默:蓝点可能被自动压回,尽力而为 */
+  }
+}
+export function autoSeenSuppressed(journalId: string): boolean {
+  return suppressMap()[journalId] === true;
+}
+export function clearAutoSeenSuppressed(journalId: string): void {
+  const m = suppressMap();
+  delete m[journalId];
+  try {
+    localStorage.setItem(AUTO_SEEN_SUPPRESS_KEY, JSON.stringify(m));
+  } catch {
+    /* 静默 */
+  }
+}
+
+export function stampSeen(
+  conn: { appSeen?: () => Promise<{ seen: Record<string, number> }>; saveAppSeen?: (m: Record<string, number>) => Promise<void> },
+  journalId: string,
+  at: number,
+): Promise<void> {
+  const seen = loadSeenMap();
+  seen[journalId] = Math.max(seen[journalId] ?? -1, at);
+  persistSeenMap(seen);
+  if (typeof conn.saveAppSeen !== 'function') return Promise.resolve();
+  if (typeof conn.appSeen === 'function' && !hydratedSeenConns.has(conn)) {
+    return conn.appSeen().then(
+      (r) => {
+        hydratedSeenConns.add(conn);
+        const merged: SeenMap = { ...r.seen };
+        for (const [k, v] of Object.entries(loadSeenMap())) {
+          merged[k] = Math.max(merged[k] ?? -1, v);
+        }
+        merged[journalId] = Math.max(merged[journalId] ?? -1, at);
+        persistSeenMap(merged);
+        return conn.saveAppSeen!(merged).then(() => undefined, () => undefined);
+      },
+      () => undefined,
+    );
+  }
+  return conn.saveAppSeen(seen).then(() => undefined, () => undefined);
+}
+
+/** 遗留档(无 root)显示名:去尾部 hash、dash→空格——slug 是给机器的,人读的是路径词 */
+function legacyName(slug: string): string {
+  return slug.replace(/-[0-9a-f]{8}$/i, '').replace(/-/g, ' ');
+}
+
+/** G14.115 RECENTS 分页显形:默认 10 条(约近 3 天窗),「显示更多」步进 10,上限=全量;收起复位 */
+export const RECENT_VISIBLE_DEFAULT = 10;
+export const RECENT_VISIBLE_STEP = 10;
+
+/** 会话统计行(G14.17 回溯面):旁车 meta 有几段拼几段——轮/步/建档时刻;RECENTS 与搜索行
+ *  tooltip 消费,空 meta 返回 ''(行 tooltip 退化为标题+id)。结构面签名(轮/步/建档时刻,
+ *  本地时区单点——项目组行原 UTC 切片分叉已收编) */
+export function sessionMetaLine(r: { runs?: number; steps?: number; createdAt?: string }, branch?: string): string {
+  // G14.106 会话行 tooltip 收敛两行:会话名称(调用方拼)+「N 轮 M 步 · 创建于 时间」——
+  // tokens/缓存/上文/模型/孤立 id 等全家桶退役。2026-10-24 用户裁定:前插分支信息(如 dev1,有则显)
+  const parts: string[] = [];
+  if (branch) parts.push(branch);
+  // 用量统计开关(2026-11-14):关=tooltip 不带轮次步数段(时刻保留)
+  const usageOn = readUsageStats();
+  if (usageOn && r.runs !== undefined) parts.push(t(`${r.runs} run${r.runs === 1 ? '' : 's'}`, `${r.runs} 轮`));
+  if (usageOn && r.steps !== undefined) parts.push(t(`${r.steps} step${r.steps === 1 ? '' : 's'}`, `${r.steps} 步`));
+  if (r.createdAt !== undefined) parts.push(t(`created ${shortLocalTime(r.createdAt)}`, `创建于 ${shortLocalTime(r.createdAt)}`));
+  return parts.join(' · ');
+}
+
+/** 行内「归档」确认 morph 钮(确认态=红确认钮,常态=归档图标钮;点外取消由宿主
+ *  useConfirmOutsideCancel 承载)——项目组行/最近会话行/置顶行三面同款(D41 G6a 收敛;
+ *  确认态悬浮提示为三面统一补齐——图标钮场景按 §13.1 规则 4 应有提示) */
+function ArchiveConfirmButton(props: {
+  readonly active: boolean;
+  readonly rowId: string;
+  readonly onArm: () => void;
+  readonly onConfirm: () => void;
+}): JSX.Element {
+  // 二次确认统一形态(2026-11-09 用户裁定):同图标原地红底 18px 盒(白 14px 图形),hover tip=确认归档
+  return props.active ? (
+    <button
+      type="button"
+      className="sx-arm"
+      aria-label={`${t('Confirm archive', '确认归档')} ${props.rowId}`}
+      data-tip={t('Confirm archive', '确认归档')}
+      onClick={(e) => {
+        e.stopPropagation();
+        props.onConfirm();
+      }}
+    >
+      <Archive size={14} strokeWidth={2} />
+    </button>
+  ) : (
+    <button
+      type="button"
+      className="sx-iconbtn"
+      data-tip={t('Archive', '归档')}
+      aria-label={`${t('Archive', '归档')} ${props.rowId}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        props.onArm();
+      }}
+    >
+      <Archive size={14} strokeWidth={1.75} />
+    </button>
+  );
+}
+
+/** 会话行悬浮卡数据(2026-10-26 用户裁定四段制):完整会话名/分支/轮次步数/建档时刻;
+ *  2026-10-27 增补:rootPath=所属项目根路径(名下细分割线后换行展示);
+ *  2026-11-22 用户裁定:chatId=平台聊天会话标识(飞书 oc_ 等)——在场时替代根路径行
+ *  (聊天图标+id+复制钮,「hover 显示飞书会话 id,可复制」);
+ *  2026-11-24 用户裁定:chatTitle=聊天名称(单聊=聊天人名称,群聊=群聊名称)——**替代 chatId
+ *  显示**(id 复制仍走行 ⋯ 菜单;chatTitle 缺席回落 chatId 旧行,旧会话兜底) */
+interface SessionRowInfo {
+  readonly branch?: string;
+  readonly runs?: number;
+  readonly steps?: number;
+  readonly createdAt?: string;
+  readonly rootPath?: string;
+  readonly chatId?: string;
+  readonly chatTitle?: string;
+  /** SUNX 所属群组名（2026-11-28 五轮裁定「sunx hover 信息增加群组信息,群组图标+名称」） */
+  readonly group?: string;
+}
+
+/** 会话行悬浮卡(2026-10-26 用户裁定,文本 data-tip 退役):固定宽 280,仅应用宽度不够时收缩
+ *  (min 160);四段信息——①会话名占一到多行(换行不省略)②分支图标+分支名③图标+轮次·步数
+ *  ④时钟图标+建档时刻,②③④各占一行,宽度不够尾部省略。fixed 定位贴侧栏右缘,行垂直居中;
+ *  视觉测量写入本地样式按 D50 契约 /zoomScale() 归一 */
+function SessionHoverCard(props: {
+  readonly label: string;
+  readonly info: SessionRowInfo;
+  /** 锚点视觉坐标(summary 中心)与侧栏右缘(视觉 px) */
+  readonly anchor: { top: number; height: number; menuRight: number };
+  /** 卡上悬停桥(2026-11-11 用户实测「鼠标无法停留」):行 span leave 只延时收卡,卡内 enter
+   *  取消收卡、卡 leave 即收——行与卡之间 4px 缝隙不再打断悬停 */
+  readonly onCardEnter: () => void;
+  readonly onCardLeave: () => void;
+}): JSX.Element {
+  const z = zoomScale();
+  // 低应用宽度不越视口:余量不足时收缩,下限 120(2026-10-27 用户裁定「不要超出视口」)
+  const avail = (window.innerWidth - props.anchor.menuRight - 12) / z;
+  const width = Math.max(120, Math.min(280, avail));
+  const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group } = props.info;
+  // 聊天名称行(2026-11-24 用户裁定「会话 id 换成显示聊天名称」):chatTitle 在场=显示名称
+  // (截断风险 data-tip 全名;id 复制走行 ⋯ 菜单不设复制钮);缺席=回落 chatId 旧行(带复制)
+  const chatName = chatTitle !== undefined && chatTitle !== '' ? chatTitle : chatId;
+  // 用量统计开关(2026-11-14):关=悬停卡隐轮次步数行
+  const usageOn = readUsageStats();
+  const stats: string[] = [];
+  if (usageOn && runs !== undefined) stats.push(t(`${runs} run${runs === 1 ? '' : 's'}`, `${runs} 轮`));
+  if (usageOn && steps !== undefined) stats.push(t(`${steps} step${steps === 1 ? '' : 's'}`, `${steps} 步`));
+  return (
+    <div
+      className="sx-sess-card"
+      style={{ left: (props.anchor.menuRight + 4) / z, top: (props.anchor.top + props.anchor.height / 2) / z, width }}
+      onMouseEnter={props.onCardEnter}
+      onMouseLeave={props.onCardLeave}
+    >
+      <div className="sx-sess-card-name">
+        {props.label}
+        <CardCopy text={props.label} label={t('Copy session name', '复制会话名')} />
+      </div>
+      {/* 2026-10-27 用户裁定:名下细分割线+所属项目根路径(换行不省略,越视口由宽度钳制兜底);
+          2026-11-10 用户裁定:路径/分支行右端复制钮(复制会话名/项目地址/分支名);
+          2026-11-11 用户裁定:路径行补文件夹图标(与分支/轮次行同语言);
+          2026-11-22 用户裁定:通道行 chatId+工作区**两行并存**(工作区行=完整 workspace 目录+
+          复制——「既要显示会话 id,也要显示工作目录」),非通道行回落单根路径行;
+          2026-11-24 用户裁定:聊天行显示**聊天名称**(chatTitle,单聊人名/群聊群名),缺席回落
+          chatId+复制钮旧行(旧会话兜底) */}
+      {/* SUNX 所属群组行（2026-11-28 五轮裁定「hover 信息增加群组信息,群组图标+名称」）：
+          群组图标+群名,紧随会话名,通道行/普通行不传不显 */}
+      {group !== undefined && group !== '' && (
+        <>
+          <div className="sx-sess-card-divider" role="separator" />
+          <div className="sx-sess-card-path">
+            <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{group}</span>
+          </div>
+        </>
+      )}
+      {chatName !== undefined && chatName !== '' && (
+        <>
+          <div className="sx-sess-card-divider" role="separator" />
+          <div className="sx-sess-card-path" data-tip={chatName}>
+            <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{chatName}</span>
+            {(chatTitle === undefined || chatTitle === '') && chatId !== undefined && chatId !== '' && (
+              <CardCopy text={chatId} label={t('Copy chat ID', '复制聊天 ID')} />
+            )}
+          </div>
+        </>
+      )}
+      {rootPath !== undefined && rootPath !== '' && (
+        <>
+          <div className="sx-sess-card-divider" role="separator" />
+          <div className="sx-sess-card-path">
+            <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{rootPath}</span>
+            <CardCopy text={rootPath} label={chatId !== undefined && chatId !== '' ? t('Copy workspace path', '复制工作区路径') : t('Copy project path', '复制项目地址')} />
+          </div>
+        </>
+      )}
+      {branch !== undefined && branch !== '' && (
+        <div className="sx-sess-card-row">
+          <GitBranch size={14} strokeWidth={1.75} />
+          <span>{branch}</span>
+          <CardCopy text={branch} label={t('Copy branch name', '复制分支名')} />
+        </div>
+      )}
+      {stats.length > 0 && (
+        <div className="sx-sess-card-row">
+          <Layers size={14} strokeWidth={1.75} />
+          <span>{stats.join(' · ')}</span>
+        </div>
+      )}
+      {createdAt !== undefined && (
+        <div className="sx-sess-card-row">
+          <Clock size={14} strokeWidth={1.75} />
+          <span>{t(`created ${shortLocalTime(createdAt)}`, `创建于 ${shortLocalTime(createdAt)}`)}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 会话行（项目组行/最近会话行两组共用，D41 G6b 收敛；DOM 以 RECENTS 形为准——projects 行
+ *  注释自称「与最近会话行同款」而 tooltip 落点漂在整行，归一到标题 span）：置顶钮（pin 未传
+ *  =不渲染）+运行/未读状态点+标题（悬浮卡贴标题）+相对时间+归档确认 morph。open 已在
+ *  调用方闭包好各自寻址形（组行 3 参/recents 2 参）与 root 缺省守卫。
+ *  kind 徽标与行内 ⋯「会话操作」菜单退役（2026-11-15 用户实测裁定「Sunx 徽标去掉」「会话操作
+ *  这个入口应该去掉」）：行布局与最近会话完全同款，编辑 Sunx 唯一入口=顶栏 ⋯ 菜单 */
+export function SessionRow(props: {
+  readonly rowId: string;
+  readonly label: string;
+  readonly info: SessionRowInfo;
+  readonly updatedAt: number;
+  readonly active: boolean;
+  readonly running: boolean;
+  /** 会话待确认(2026-10-31 主菜单「?」图标):运行中遇 ask/approval 挂起,转圈换 ? 图标 */
+  readonly awaiting?: boolean;
+  /** 定时任务执行会话(2026-11-21):相对时间左侧挂钟面图标,与定时任务入口同件 */
+  readonly scheduled?: boolean;
+  readonly unseen: boolean;
+  readonly busy: boolean;
+  readonly onOpen: () => void;
+  readonly pin?: { onPin: () => void };
+  readonly confirmId: string;
+  readonly onArm: () => void;
+  readonly onConfirm: () => void;
+}): JSX.Element {
+  const dot =
+    props.awaiting === true ? (
+      // 待确认优先于一切态(用户裁定「转圈图标显示成 ? 问题确认图标」):需要用户输入是当前
+      // 最该被看见的状态,转圈/未读都让位;accent 色呼应可点链接语言
+      <span className="sx-session-dot asking">
+        <CircleHelp size={16} strokeWidth={1.75} />
+      </span>
+    ) : props.running ? (
+      <span className="sx-session-dot running" />
+    ) : props.unseen && !props.active ? (
+      // 当前打开的会话恒已读(2026-10-31 用户裁定「处于当前会话,到自动已读」):active 行不亮
+      // 蓝点——后台 markSeen effect 异步补戳,渲染层此守卫兜即时态(新活动帧落到补戳间隙不闪点)
+      <span className="sx-session-dot unseen" />
+    ) : null;
+  // 悬浮卡显隐(2026-10-26 四段卡替代文本 tip):enter 锚 summary 量位,leave/行点击即收;
+  // 2026-11-11 用户实测「鼠标无法停留」:行 leave 改 140ms 延时收,卡 enter 取消、卡 leave 即收
+  /** 会话信息卡显隐(2026-11-17 用户裁定:普通态不显示,开发者模式缺省开) */
+  const infoCards = useSessionInfoCards();
+  const [hover, setHover] = useState<{ top: number; height: number; menuRight: number } | null>(null);
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const hoverDelayClose = (): void => {
+    window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = window.setTimeout(() => setHover(null), 140);
+  };
+  const hoverCancelClose = (): void => window.clearTimeout(hoverTimer.current);
+  return (
+    <li
+      data-row-id={props.rowId}
+      className={`session-row sx-session-row${props.active ? ' active' : ''}`}
+      data-session-row="1"
+      onClick={() => {
+        hoverCancelClose();
+        setHover(null);
+        if (props.busy) return;
+        props.onOpen();
+      }}
+    >
+      {props.pin !== undefined && (
+        <button type="button" className="sx-pin-btn" data-tip={t('Pin', '置顶')}
+          aria-label={`${t('Pin', '置顶')} ${props.rowId}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            props.pin?.onPin();
+          }}
+        >
+          <Pin size={16} strokeWidth={1.75} />
+        </button>
+      )}
+      {dot}
+      <span className="session-summary" data-id={props.rowId}
+        onMouseEnter={(e) => {
+          if (isTouchMode()) return; // 触摸模式点击会话行即打开会话，不再弹悬浮卡避免与跳转/收抽屉冲突
+          const r = e.currentTarget.getBoundingClientRect();
+          const menu = e.currentTarget.closest('.sx-menu');
+          setHover({ top: r.top, height: r.height, menuRight: menu !== null ? menu.getBoundingClientRect().right : r.right });
+        }}
+        onMouseLeave={hoverDelayClose}
+      >
+        {props.label}
+      </span>
+      {infoCards && hover !== null && (
+        <SessionHoverCard
+          label={props.label}
+          info={props.info}
+          anchor={hover}
+          onCardEnter={hoverCancelClose}
+          onCardLeave={hoverDelayClose}
+        />
+      )}
+      <span className="session-meta">
+        {props.scheduled === true && (
+          <span className="session-sched-icon" data-tip={t('Scheduled task', '定时任务')}>
+            <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        )}
+        {relTime(props.updatedAt)}
+      </span>
+      <span className="session-row-actions">
+        <ArchiveConfirmButton
+          active={props.confirmId === props.rowId}
+          rowId={props.rowId}
+          onArm={props.onArm}
+          onConfirm={props.onConfirm}
+        />
+      </span>
+    </li>
+  );
+}
+
+/** 工作区显示名:真实项目目录名(basename),路径 slug 仅兜底/悬浮(2026-10-08 可读性裁定:
+ *  路径 slug「D-project-bi-mammoth-internal-410e80d4」换行破碎不可读——目录名才是用户心智的项目名) */
+/** default 锚点唯一化(G14.10):临时锚 <tmp>/sunshinex-default 在场时,旧仓库内 default
+ *  工作区行隐藏(目录与历史会话保留,RECENTS/搜索仍可达)——两个「default」行只示其一 */
+export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
+  // G14.34:默认锚点工作区(sunshinex-default,非项目会话的落点)不再入 PROJECTS 列表——
+  // 其会话仍经 RECENTS 可达(attach 只需 root/slug,与工作区行在场与否无关)
+  return rows.filter((r) => {
+    if (r.root === undefined) return true;
+    if (pathBasename(r.root) === 'sunshinex-default') return false; // G14.34:默认锚点不入 PROJECTS(会话走 RECENTS)
+    return true;
+  });
+}
+
+export function wsName(row: { root?: string; slug: string }): string {
+  if (row.root !== undefined && row.root !== '') {
+    const base = pathBasename(row.root);
+    if (base !== '') return base;
+  }
+  return legacyName(row.slug);
+}
+
+/** 默认工作区锚(welcome use-welcome-workspaces 同规则收敛单点):sunshinex-default 锚行 root
+ *  优先,default/sunshinex-default*(带尾哈希变体)同义坍缩次之,全无回落字面 'default'
+ *  (daemon createSession 同规则解析)。新建 Sunx 弹窗缺省工作目录锚消费(sunx P1 Task 6) */
+export function defaultWorkspaceAnchor(rows: WorkspaceRow[] | null): string {
+  const usable = (rows ?? []).filter((r) => r.root !== undefined && r.root !== '');
+  const isDefaultNm = (nm: string): boolean => nm === 'default' || nm.startsWith('sunshinex-default');
+  const anchor =
+    usable.find((r) => r.root !== undefined && pathBasename(r.root) === 'sunshinex-default') ??
+    usable.find((r) => isDefaultNm(pathBasename(r.root ?? r.slug)));
+  return anchor?.root ?? 'default';
+}
+
+/** 行内「确认」morph 点外部取消(2026-10-21 用户裁定:归档/删除二次确认,点击其他地方即取消):
+ *  confirmId 非空时挂 document mousedown——点击落在确认行(data-row-id=confirmId)外即清;
+   mousedown 先于 click,点他行「归档/删除」时先取消旧再入列新,时序自洽。三面共用
+   (归档层删除/项目组行归档/最近会话行归档) */
+export function useConfirmOutsideCancel(confirmId: string, cancel: () => void): void {
+  useEffect(() => {
+    if (confirmId === '') return;
+    const onDown = (e: MouseEvent): void => {
+      const target = e.target instanceof Element ? e.target.closest(`[data-row-id="${confirmId}"]`) : null;
+      if (target !== null) return; // 确认行内点击(含「确认」钮本体)不取消
+      cancel();
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [confirmId, cancel]);
+}
+
+/** 会话行运行态单点(最近/项目组/置顶/归档四处同口径):本会话以 GUI 本地运行集为准(帧驱动即时),
+ *  他会话看 daemon 行标注 liveSessionId(仅 running 运行时才带) */
+export function rowRunning(active: boolean, activeSessionId: string, runningIds: ReadonlySet<string>, liveSessionId: string | undefined): boolean {
+  return active ? runningIds.has(activeSessionId) : liveSessionId !== undefined && liveSessionId !== activeSessionId;
+}
+
+/** 悬浮卡行内复制钮(2026-11-10 用户裁定「右侧三个复制按钮」):14px 图标+24px 命中盒,
+ *  点击写剪贴板原地翻 ✓(2s);失败静默(剪贴板权限被拒时钮无副作用) */
+function CardCopy(props: { text: string; label: string }): JSX.Element {
+  const [ok, setOk] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const copy = (): void => {
+    void navigator.clipboard
+      ?.writeText(props.text)
+      .then(() => {
+        setOk(true);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setOk(false), 2000);
+      })
+      .catch(() => undefined);
+  };
+  return (
+    <button
+      type="button"
+      className="sx-sess-card-copy"
+      aria-label={props.label}
+      data-tip={props.label}
+      onClick={(e) => {
+        e.stopPropagation();
+        copy();
+      }}
+    >
+      {ok ? <Check size={14} strokeWidth={2.25} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
+    </button>
+  );
+}
+
+/** 组头排序弹层 zIndex 单点（D75 收敛,2026-11-16：两处直写魔数退役）——遮罩在下、弹层在上 */
+const SORT_OVERLAY_Z = 44;
+const SORT_POP_Z = 45;
+
+/** 组头排序钮+radio 弹层共用件（D75 收敛,2026-11-16：sunx 二选与 projects 三选近逐字双写
+ *  收编单点）——遮罩点击即收（不挡弹层自身,z 序在弹层之下）、选中项 Check 徽标、选项面经
+ *  items 注入（label 为已 t() 化文案）。buttonMouseDown=sunx 组头同款 mousedown 截断（projects
+ *  头无此语义不传） */
+export function SortPop<M extends string>({ open, ariaLabel, buttonLabel, items, mode, onPick, onClose, onToggle, buttonMouseDown }: {
+  open: boolean;
+  ariaLabel: string;
+  buttonLabel: string;
+  items: ReadonlyArray<{ mode: M; label: string }>;
+  mode: M;
+  onPick: (m: M) => void;
+  onClose: () => void;
+  onToggle: () => void;
+  buttonMouseDown?: (e: React.MouseEvent) => void;
+}): JSX.Element {
+  return (
+    <>
+      {open && (
+        <>
+          <div style={{ position: 'fixed', inset: 0, zIndex: SORT_OVERLAY_Z, background: 'transparent' }} onClick={onClose} />
+          <div className="sx-menu-pop sx-ws-sort-pop" role="menu" aria-label={ariaLabel} style={{ zIndex: SORT_POP_Z }}>
+            {items.map(({ mode: m, label }) => (
+              <button key={m} type="button" role="menuitemradio" aria-checked={mode === m} className={`sx-menuitem${mode === m ? ' sx-ws-sort-active' : ''}`} onClick={() => onPick(m)}>
+                <span className="sx-ws-sort-name">{label}</span>
+                {mode === m && <Check size={14} strokeWidth={2} aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <button
+        type="button"
+        className="sx-iconbtn"
+        aria-label={buttonLabel}
+        // 2026-11-20 用户实测「排序不是 i18n」:buttonLabel 是英文测试钩子(aria 定位用),
+        // 人类可见提示取 ariaLabel(调用点传 t('Sort Sunx','Sunx 排序') 之类)——两者职责分离
+        data-tip={ariaLabel}
+        onMouseDown={buttonMouseDown}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggle();
+        }}
+      >
+        <ListFilter size={14} strokeWidth={1.75} />
+      </button>
+    </>
+  );
+}

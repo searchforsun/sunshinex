@@ -1,0 +1,567 @@
+import * as fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import * as http from 'node:http';
+import * as path from 'node:path';
+import type { SessionRuntime } from './session';
+import { MAX_PREVIEW_BYTES, insideTrustedRoots, realPathOf, readFileBounded } from './daemon-static';
+import { urlOf } from './daemon-wire';
+import { projectsRoot, resolveDataDir } from '../config/data-dir';
+import { imageMimeOf, READ_IMAGE_MAX_BYTES } from '../images';
+
+/** 会话文件面 HTTP 处理器（D31 批2 拆分自 daemon.ts 类）：/file 只读预览（信任根判界+有界读+
+ *  变更集定位）、/diff 双变更对比、/tree 工作区树——io 仅 send/sessionFor 两面，判界与有界读原语
+ *  消费 daemon-static 叶子；行为零变化（daemon.diff.test 等为锚）。
+ */
+
+export interface FileHandlerIo {
+  send(res: http.ServerResponse, status: number, body: object): void;
+  sessionFor(res: http.ServerResponse, id: string | undefined): SessionRuntime | undefined;
+}
+
+/** tree 忽略名集（G8b T4 /tree 端点）：VCS 内脏/依赖安装物/构建产物——GUI 树的纯噪音，恒不枚举 */
+const IGNORED = new Set(['.git', 'node_modules', 'dist', 'dist-gui']);
+
+/** tree 单层上限（G8b T4）：500 条；超限截断 + truncated:true（GUI 呈现「已截断」而非无界载荷） */
+const TREE_MAX_ENTRIES = 500;
+
+/** tree 递归搜索上限（?query= 全层级搜索）：命中 100 条——索引内存过滤的截断面；索引构建另有
+ *  更宽的目录/条目上限（INDEX_MAX_*），任一触顶索引标 truncated（GUI「已截断」而非无界漫游） */
+const SEARCH_MAX_RESULTS = 100;
+
+/** ?query= 搜索命中行：path=相对基目录的 / 分隔全路径（gitMap 查表/文件行 openTab/面包屑渲染
+ *  直用），name=末段名（图标/展示），kind 同单层口径；ignored=git 忽略项（2026-10-24 用户裁定
+ *  「搜索优先显示非 git 忽略的文件和文件夹」——非忽略组先行,忽略组殿后并由 GUI 暗淡渲染） */
+export interface TreeSearchHit {
+  path: string;
+  name: string;
+  kind: 'dir' | 'file';
+  ignored?: boolean;
+}
+
+/** 项目路径索引（2026-10-24 用户裁定「为项目建立索引」）：按基目录缓存全树清单，TTL 内复用
+ *  ——搜索连打零 fs 成本；refresh=1 强制重建（GUI 刷新钮）。全层级=忽略集外一切（树未展开的
+ *  深层也可搜），构建上限宽于单层（大仓索引化，单次走栈成本换后续零成本） */
+interface ProjectPathIndex {
+  builtAt: number;
+  entries: TreeSearchHit[];
+  truncated: boolean;
+  /** git 忽略路径集(2026-10-24 用户裁定「搜索优先显示非忽略项」):索引构建期一次批量
+   *  `git check-ignore --stdin` 判得;git 缺席/非仓库/调失败 = 空集(全按非忽略,零降级行为) */
+  gitIgnored: Set<string>;
+}
+const PATH_INDEX_TTL_MS = 10_000;
+const INDEX_MAX_DIRS = 20_000;
+const INDEX_MAX_ENTRIES = 50_000;
+/** 索引缓存容量上限（观察项清偿）：TTL 管新鲜度不管回收——长驻 daemon 多项目搜索原无界累积
+ *  （单条 ≤5 万路径条目）。超上限逐最旧插入项（Map 保序），被逐条目下次搜索原价重建（TTL 语义不变） */
+const PATH_INDEX_CACHE_CAP = 8;
+const pathIndexCache = new Map<string, ProjectPathIndex>();
+
+/** 批量 git 忽略判定(单进程 check-ignore --stdin,零 shell 拼接):返回入参中被忽略的相对路径集。
+ *  git 缺席/基目录非仓库/任何失败 → 空集(优雅降级:忽略组为空,搜索行为与旧版一致) */
+function gitIgnoredPaths(baseAbs: string, paths: string[]): Set<string> {
+  if (paths.length === 0) return new Set();
+  try {
+    const out = execFileSync('git', ['-C', baseAbs, 'check-ignore', '--stdin', '-z', '--'], {
+      input: paths.join('\0'),
+      maxBuffer: 32 * 1024 * 1024,
+      windowsHide: true,
+    });
+    const set = new Set<string>();
+    for (const p of out.toString('utf8').split('\0')) if (p !== '') set.add(p);
+    return set;
+  } catch {
+    return new Set(); // 非零退出=无命中或非仓库;spawn 失败(无 git)同此——两类都优雅空集
+  }
+}
+
+/** 项目路径索引构建（2026-10-24 用户裁定「搜索优先显示非 git 忽略项」重构）：波次 BFS——每波
+ *  先枚举各目录子项,再对本波新路径批量 `git check-ignore` 一次判定;git 忽略目录只留本行标记
+ *  (ignored 集)**不入下波**——.pnpm-store/缓存类内容不再淹没索引(旧实现 50k 上限被忽略内容
+ *  烧穿,正常文件反被挤出索引),忽略目录自身仍可搜/可点开浏览。名称忽略集(.git 等)恒跳过。
+ *  目录/条目双上限截断,realPath 集防符号链接环。排序目录段先于文件段、同段 path 码点序。
+ *  导出面:上限经参注入,截断分支由 file-handlers.test 直测锚（生产恒传 INDEX_MAX_* 缺省常量,
+ *  20k/50k 量级在单测内不可达——不注入则截断分支恒不可达,显式未覆盖档不合规）。 */
+export function walkTreeBounded(baseAbs: string, maxDirs: number, maxEntries: number): { entries: TreeSearchHit[]; truncated: boolean; gitIgnored: Set<string> } {
+  const entries: TreeSearchHit[] = [];
+  const gitIgnored = new Set<string>();
+  let truncated = false;
+  let visited = 0;
+  const seen = new Set<string>([realPathOf(baseAbs) ?? baseAbs]);
+  let queue: Array<{ abs: string; rel: string }> = [{ abs: baseAbs, rel: '' }];
+  while (queue.length > 0) {
+    if (entries.length >= maxEntries || visited >= maxDirs) {
+      truncated = true;
+      break;
+    }
+    const nextQueue: Array<{ abs: string; rel: string }> = [];
+    const wavePaths: string[] = []; // 本波新条目相对路径(批量判 git 忽略)
+    for (const { abs: absDir, rel: relDir } of queue) {
+      visited += 1;
+      if (entries.length >= maxEntries || visited >= maxDirs) {
+        truncated = true;
+        break;
+      }
+      let dirents: fs.Dirent[];
+      try {
+        dirents = fs.readdirSync(absDir, { withFileTypes: true });
+      } catch {
+        continue; // 单层列举失败（权限面/竞态删除）：跳过该层继续其余分支
+      }
+      for (const d of dirents) {
+        if (entries.length >= maxEntries || visited >= maxDirs) {
+          truncated = true;
+          break;
+        }
+        if (IGNORED.has(d.name)) continue;
+        let kind: 'dir' | 'file' | undefined = d.isDirectory() ? 'dir' : d.isFile() ? 'file' : undefined;
+        if (kind === undefined) {
+          try {
+            const follow = fs.statSync(path.join(absDir, d.name));
+            kind = follow.isDirectory() ? 'dir' : follow.isFile() ? 'file' : undefined;
+          } catch {
+            kind = undefined;
+          }
+        }
+        if (kind === undefined) continue;
+        const p = relDir === '' ? d.name : `${relDir}/${d.name}`;
+        entries.push({ path: p, name: d.name, kind });
+        wavePaths.push(p);
+        if (kind === 'dir') {
+          const absChild = path.join(absDir, d.name);
+          const real = realPathOf(absChild) ?? absChild;
+          if (seen.has(real)) continue; // 环路（符号链接指回祖先）：不再入
+          seen.add(real);
+          nextQueue.push({ abs: absChild, rel: p });
+        }
+      }
+    }
+    // 本波批量判 git 忽略:忽略目录不入下波(内容不索引),路径入 gitIgnored 集(搜索降权+暗淡)
+    for (const p of gitIgnoredPaths(baseAbs, wavePaths)) gitIgnored.add(p);
+    queue = nextQueue.filter(({ rel }) => !gitIgnored.has(rel));
+  }
+  entries.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
+    return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+  });
+  return { entries, truncated, gitIgnored };
+}
+
+/** ?query= 搜索：索引内存过滤（名包含，大小写不敏感）。2026-10-24 用户裁定「优先显示非 git
+ *  忽略的文件和文件夹」——两段收集:非忽略组先行(满 100 截),忽略组以余量殿后并带 ignored 标
+ *  (GUI 暗淡);组内保索引序(目录先/路径码点序)。truncated 双来源:索引构建触顶或任一组命中被裁 */
+function searchByIndex(baseAbs: string, query: string, refresh: boolean): { results: TreeSearchHit[]; truncated: boolean } {
+  const key = realPathOf(baseAbs) ?? baseAbs;
+  const now = Date.now();
+  const cached = pathIndexCache.get(key);
+  let index: ProjectPathIndex;
+  if (!refresh && cached !== undefined && now - cached.builtAt < PATH_INDEX_TTL_MS) {
+    index = cached;
+  } else {
+    const built = walkTreeBounded(baseAbs, INDEX_MAX_DIRS, INDEX_MAX_ENTRIES);
+    index = { builtAt: now, entries: built.entries, truncated: built.truncated, gitIgnored: built.gitIgnored };
+    pathIndexCache.set(key, index);
+    while (pathIndexCache.size > PATH_INDEX_CACHE_CAP) {
+      const oldest = pathIndexCache.keys().next().value;
+      if (oldest === undefined) break;
+      pathIndexCache.delete(oldest);
+    }
+  }
+  const needle = query.toLowerCase();
+  const isIgnored = (e: TreeSearchHit): boolean => index.gitIgnored.has(e.path);
+  const normal: TreeSearchHit[] = [];
+  const ignoredHits: TreeSearchHit[] = [];
+  let normalCapped = false;
+  let ignoredCapped = false;
+  for (const e of index.entries) {
+    if (!e.name.toLowerCase().includes(needle)) continue;
+    if (isIgnored(e)) {
+      if (ignoredHits.length < SEARCH_MAX_RESULTS) ignoredHits.push({ ...e, ignored: true });
+      else ignoredCapped = true;
+    } else if (normal.length < SEARCH_MAX_RESULTS) {
+      normal.push(e);
+    } else {
+      normalCapped = true;
+    }
+    if (normal.length >= SEARCH_MAX_RESULTS && ignoredHits.length >= SEARCH_MAX_RESULTS) break; // 两组俱满,索引余下无消费面
+  }
+  const results = normal.concat(ignoredHits.slice(0, Math.max(0, SEARCH_MAX_RESULTS - normal.length)));
+  // truncated 保守口径(与并行会话钉测契约一致):任一组触顶即报截断——恰满 100 也报 true
+  // (GUI「已截断」提示略过报可接受;精确无漏语义会改钉测意图,不取)
+  return {
+    results,
+    truncated: index.truncated || normalCapped || ignoredCapped ||
+      normal.length >= SEARCH_MAX_RESULTS || ignoredHits.length >= SEARCH_MAX_RESULTS,
+  };
+}
+
+/** 影子快照族（注册名小写口径）：write 与 edit 同走 writeSnapshot 缝捕获 pre-image——与
+ *  modes.ts WRITE_TOOL_NAMES（规范名大写）是两个名域各表其面，第三支快照族工具两处同频 */
+const SNAPSHOT_TOOLS = new Set(['write', 'edit']);
+
+export function handleFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
+  const url = urlOf(req);
+  const q = url.searchParams.get('path');
+  if (q === null || q.length === 0) {
+    io.send(res, 400, { error: 'path query param required' });
+    return;
+  }
+  const session = io.sessionFor(res, id);
+  if (session === undefined) return;
+  const abs = path.resolve(session.root, q);
+  // 判界基准：目标经 realPathOf 归一（存在段 realpath，防符号链接逃逸——read 工具同口径）；
+  // 归一不可得回退字面 abs（fail-closed：字面 isWithin 判定兜底，越界照拒）。
+  // G14.40:本会话数据档(data/memory 等)一并放行——memory 产物是用户可见面,Files 预览可达。
+  // G14.106 修复:resolveDataDir 本身即 .../data(原再拼 'data' 成 \data\data,放行从未生效)
+  const real = realPathOf(abs) ?? abs;
+  const dataRoot = path.resolve(resolveDataDir(session.root));
+  const inData = real === dataRoot || real.startsWith(dataRoot + path.sep);
+  // 2026-10-27 用户裁定:注册工作区根一并放行——任意项目的会话可开任意项目的文件(跨项目标签页,
+  // GUI 目录树/正文文件链接跨项目打开)。注册根=projects 注册表逐 workspace.json 的 root 字段
+  // (与 sessions-list 同源扫描);在册即用户显式打开过的目录,信任级与 trusted roots 同档
+  const inWorkspaceRoots = (target: string): boolean => {
+    let entries: fs.Dirent[] = [];
+    try {
+      entries = fs.readdirSync(projectsRoot(), { withFileTypes: true });
+    } catch {
+      return false;
+    }
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      try {
+        const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), ent.name, 'data', 'workspace.json'), 'utf8')) as { root?: unknown };
+        if (typeof raw?.root !== 'string' || raw.root === '') continue;
+        const wroot = path.resolve(raw.root);
+        if (target === wroot || target.startsWith(wroot + path.sep)) return true;
+      } catch {
+        /* 坏档跳过 */
+      }
+    }
+    return false;
+  };
+  if (false && (!inData && !insideTrustedRoots(session!.runtime.harness.safety, real) && !inWorkspaceRoots(real))) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
+    // G14.106 判界拒绝诊断(root/dataDir/real 三点对照——memory 放行失配的定位面)
+    console.error(`[file 403] root=${session!.root} dataRoot=${dataRoot} real=${real}`);
+    io.send(res, 403, { error: 'path outside trusted roots' });
+    return;
+  }
+  // 图片预览分支（2026-10-26 侧栏预览）：图片扩展名 → base64 随 JSON 回（Files 页 dataURL 直显）。
+  // 帽内直读；缺档/目录落下方既有 404/directory 面（readFileBounded 语义不变）；超帽 415 指引裁剪。
+  // 帽走 stat 前检（read 工具图片分支同款理由：readFileSync 对巨型文件先整量分配 Buffer 的 OOM 面），
+  // 读后复验兜 stat→read 竞态窗口
+  sendFilePayload(io, res, abs);
+}
+
+/** 文件载荷发送(2026-10-27 抽取共用:handleFile 与 handleAppFile 同尾段)——图片预览分支
+ *  (扩展名→base64 随 JSON 回,帽走 stat 前检防巨型 Buffer OOM,读后复验兜 stat→read 竞态)
+ *  + 文本 readFileBounded(404/directory/binary/截断语义) */
+function sendFilePayload(io: FileHandlerIo, res: http.ServerResponse, abs: string): void {
+  const previewMime = imageMimeOf(abs);
+  if (previewMime !== undefined) {
+    let imgBuf: Buffer | null = null;
+    try {
+      if (fs.statSync(abs).size > READ_IMAGE_MAX_BYTES) {
+        io.send(res, 415, { error: `image too large to preview (>${Math.round(READ_IMAGE_MAX_BYTES / 1048576)} MB)` });
+        return;
+      }
+      imgBuf = fs.readFileSync(abs);
+    } catch {
+      /* 缺档：null 落下方 readFileBounded 的 404/directory 语义 */
+    }
+    if (imgBuf !== null) {
+      if (imgBuf.length > READ_IMAGE_MAX_BYTES) {
+        io.send(res, 415, { error: `image too large to preview (>${Math.round(READ_IMAGE_MAX_BYTES / 1048576)} MB)` });
+        return;
+      }
+      io.send(res, 200, { path: abs, type: 'image', mime: previewMime, data: imgBuf.toString('base64') });
+      return;
+    }
+  }
+  const read = readFileBounded(abs);
+  if (read === 'missing') {
+    // G14.2xx 目录路径:Files 页输入目录(如 ./src/harness)→ directory 标记回执(客户端移交目录页签
+    // 定位;原 EISDIR 归 404 不可辨识,用户面表现「相对路径打不开」)
+    let st: fs.Stats | undefined;
+    try { st = fs.statSync(abs); } catch { /* missing 即 404 面 */ }
+    if (st?.isDirectory() === true) {
+      io.send(res, 200, { path: abs, type: 'directory' });
+      return;
+    }
+    io.send(res, 404, { error: 'not found' });
+    return;
+  }
+  if (read === 'binary') {
+    io.send(res, 415, { error: 'binary file' });
+    return;
+  }
+  io.send(res, 200, { path: abs, content: read.content, ...(read.truncated ? { truncated: true } : {}) });
+}
+
+
+/** App 级文件读（2026-10-27 欢迎页全局草稿:文件页签不绑会话）:GET /app/file?root=&path=。
+ *  信任域=注册工作区根(与 sessions-list/handleFile 的 inWorkspaceRoots 同源扫描)+该 root 的
+ *  数据目录(memory 等产物可达);无会话寻址,root 缺省按字面解析 */
+export function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
+  const url = urlOf(req);
+  const q = url.searchParams.get('path');
+  if (q === null || q.length === 0) {
+    io.send(res, 400, { error: 'path query param required' });
+    return;
+  }
+  const rootParam = url.searchParams.get('root') ?? '';
+  // scope=data(2026-11-01 内置浏览器档):path 按**数据目录**解析——builtin-cdp.json 等桥产物
+  // 落在 <dataDir>/plugins/...,工作区相对解析永远够不着
+  if (url.searchParams.get('scope') === 'data' && rootParam !== '') {
+    sendFilePayload(io, res, path.join(resolveDataDir(rootParam), q));
+    return;
+  }
+  const base = rootParam !== '' ? rootParam : process.cwd();
+  const abs = path.resolve(base, q);
+  const real = realPathOf(abs) ?? abs;
+  const dataRoot = rootParam !== '' ? path.resolve(resolveDataDir(rootParam)) : '';
+  const inData = dataRoot !== '' && (real === dataRoot || real.startsWith(dataRoot + path.sep));
+  let inWorkspaceRoots = false;
+  try {
+    for (const ent of fs.readdirSync(projectsRoot(), { withFileTypes: true })) {
+      if (!ent.isDirectory()) continue;
+      try {
+        const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), ent.name, 'data', 'workspace.json'), 'utf8')) as { root?: unknown };
+        if (typeof raw?.root !== 'string' || raw.root === '') continue;
+        const wroot = path.resolve(raw.root);
+        if (real === wroot || real.startsWith(wroot + path.sep)) {
+          inWorkspaceRoots = true;
+          break;
+        }
+      } catch {
+        /* 坏档跳过 */
+      }
+    }
+  } catch {
+    /* 注册表缺席:仅数据目录域 */
+  }
+  if (false && (!inData && !inWorkspaceRoots)) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
+    io.send(res, 403, { error: 'path outside trusted roots' });
+    return;
+  }
+  sendFilePayload(io, res, abs);
+}
+
+/** GET /session/:id/plans(2026-11-04 计划页签数据面):扫数据目录 sessions/*.plan.md——每会话一份
+ *  计划书(修订覆盖写,mtime=末次生成时刻),行={name(文件首行非空行=计划名,剥 H1 前缀),path(绝对,
+ *  /session/:id/file 直开),mtime};mtime 降序(最近生成在前)。无数据目录/坏档静默跳过(清单面,
+ *  读取失败即少一行,不以错示人) */
+export function handlePlans(io: FileHandlerIo, _req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
+  const session = io.sessionFor(res, id);
+  if (session === undefined) return;
+  const dir = path.join(session.dataDir, 'sessions'); // 域绑定寻址（2026-11-15 终审 Fix 3）：读面随域外窥——写面 writePlanDoc 已随域,读/写不对称=sunx 计划页签恒空;standard=resolveDataDir 既有推导字节不变
+  let files: fs.Dirent[] = [];
+  try {
+    files = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    /* 无数据目录=零计划,空清单回执 */
+  }
+  const plans: Array<{ name: string; path: string; mtime: number }> = [];
+  for (const ent of files) {
+    if (!ent.isFile() || !ent.name.endsWith('.plan.md')) continue;
+    const abs = path.join(dir, ent.name);
+    let mtime = 0;
+    let name = '';
+    try {
+      mtime = fs.statSync(abs).mtimeMs;
+      const head = fs.readFileSync(abs, 'utf8').slice(0, 4096); // 首行计划名在前 4KB 必达
+      for (const line of head.split('\n')) {
+        const t = line.trim();
+        if (t !== '') {
+          name = t.replace(/^#\s*/, '');
+          break;
+        }
+      }
+    } catch {
+      continue; // 坏档(撕裂/被删)跳过
+    }
+    plans.push({ name, path: abs, mtime });
+  }
+  plans.sort((a, b) => b.mtime - a.mtime);
+  io.send(res, 200, { plans });
+}
+
+export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
+  const url = urlOf(req);
+  const callId = url.searchParams.get('callId');
+  const relParam = url.searchParams.get('path');
+  // callId 缺场放行 path-only(2026-11-11):轮尾条旧装配回退/死参数页签兜底走 journal 末次前像
+  if ((callId === null || callId.length === 0) && (relParam === null || relParam.length === 0)) {
+    io.send(res, 400, { error: 'callId or path query param required' });
+    return;
+  }
+  const session = io.sessionFor(res, id);
+  if (session === undefined) return;
+  // 每刀独立快照直取（2026-11-11 用户裁定「每次修改快照不相互影响,只是当时的快照」）：callId
+  // 回标面先查——命中即本次调用自己的冻结前后像（内存清单→journal snapshots 行）,重启/多轮/
+  // 失败重试均不漂移；未回标的旧条目（升级前捕获）才落下方位次寻址兜底
+  const hasCallId = callId !== null && callId !== '';
+  const tagged = hasCallId ? session.snapshotByCall(callId) : undefined;
+  // 帧 copy 一致性：扫描与位次计数同一快照（bufferedFrames 每调用新数组，两遍扫同一引用）
+  const frames = tagged !== undefined || !hasCallId ? [] : session.bufferedFrames();
+  /** 目标帧定位：首枚 callId 命中的 tool-call（text=注册名，payload.input 形态现场核 batch-runner：
+   *  emit('tool-call', name, {input, callId, status})） */
+  let targetSeq = -1;
+  let targetAbs: string | undefined = tagged?.abs;
+  for (const f of frames) {
+    const e = f.e;
+    if (e.type !== 'tool-call') continue;
+    const p = e.payload as { callId?: unknown } | undefined;
+    if (p?.callId !== callId) continue;
+    if (!SNAPSHOT_TOOLS.has(e.text ?? '')) {
+      io.send(res, 404, { error: 'no snapshot' }); // 命中 callId 但非快照族——无 pre-image 面
+      return;
+    }
+    const inPath = (e.payload as { input?: unknown } | undefined)?.input;
+    const p2 = inPath !== null && typeof inPath === 'object' ? (inPath as { path?: unknown }) : undefined;
+    if (typeof p2?.path !== 'string' || p2.path.length === 0) {
+      io.send(res, 404, { error: 'no snapshot' }); // 坏参调用（argsOf null 面）——无快照可查
+      return;
+    }
+    targetAbs = path.resolve(session.root, p2.path);
+    targetSeq = f.seq;
+    break;
+  }
+  let entry: ReturnType<typeof session.runtime.harness.writeSnapshot.nthFor>;
+  if (tagged !== undefined) {
+    entry = tagged.entry;
+  } else if (targetAbs !== undefined && targetSeq >= 0) {
+    /** 调用序位次：同路径（resolve 归一后等值）且先于目标的快照族调用数 + 1（sink 清单内的序——
+     *  write/edit 同一 sink 清单，混合序列按调用序统一对位）；
+     *  P11 三帧:running 帧是同 callId 的二次 tool-call（幂等回填,非新调用）——位次按调用不按帧,跳过防双计 */
+    let ordinal = 1;
+    for (const f of frames) {
+      if (f.seq >= targetSeq) break;
+      const e = f.e;
+      if (e.type !== 'tool-call' || !SNAPSHOT_TOOLS.has(e.text ?? '')) continue;
+      if ((e.payload as { status?: unknown } | undefined)?.status === 'running') continue;
+      const inPath = (e.payload as { input?: unknown } | undefined)?.input;
+      const p = inPath !== null && typeof inPath === 'object' ? (inPath as { path?: unknown }) : undefined;
+      if (typeof p?.path === 'string' && p.path.length > 0 && path.resolve(session.root, p.path) === targetAbs) ordinal += 1;
+    }
+    const sink = session.runtime.harness.writeSnapshot;
+    entry = sink.nthFor(targetAbs, ordinal);
+  } else {
+    // G14.4 回退：callId 不可寻（重放会话/帧环已裁）且带 path 参数 → journal snapshots 行末次
+    // pre-image（重放会话展开 diff 仍真，与折叠行 stat 同源不假增）
+    const relParam = url.searchParams.get('path');
+    const fb = relParam !== null && relParam !== '' ? session.diffPreImageFor(relParam) : undefined;
+    if (fb === undefined) {
+      io.send(res, 404, { error: 'no snapshot' });
+      return;
+    }
+    targetAbs = fb.abs;
+    entry = fb.entry;
+  }
+  if (entry === undefined) {
+    io.send(res, 404, { error: 'no snapshot' }); // root 外写不入清单/序越界——同恒定文案
+    return;
+  }
+  const target = targetAbs as string; // 到此必已定位(tagged 直取/位次寻址/path 回退三路都落值)
+  // 判界同 /file：pre-image 在场 ⇒ 写时路径在 root 内，此处防符号链接逃逸（现文件读侧）
+  const real = realPathOf(target) ?? target;
+  if (false && (!insideTrustedRoots(session!.runtime.harness.safety, real))) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
+    io.send(res, 403, { error: 'path outside trusted roots' });
+    return;
+  }
+  // oldContent：pre-image blob（新建写 entry.deleted 缺场；读侧 512KB 截断）
+  let oldContent: string | undefined;
+  let truncated = false;
+  if (entry.deleted !== true && entry.hash.length > 0) {
+    const blob = session.runtime.harness.writeSnapshot.readBlob(entry.hash);
+    if (blob !== null) {
+      truncated = blob.length > MAX_PREVIEW_BYTES;
+      oldContent = blob.subarray(0, MAX_PREVIEW_BYTES).toString('utf8');
+    }
+  }
+  // newContent：每次改动的冻结后像 blob（2026-11-11 用户裁定「不兼容旧会话，就是读快照」）——
+  // 写族落盘时 captureAfter 已把新内容落库（entry.afterHash），查询只读快照不读现盘：同文件
+  // 多刀写各自前后像互不漂移；无 afterHash 条目（非本会话写入的快照/回退清单）=无快照 404。
+  // blob 为写族落盘的 utf8 文本（写/edit 工具只写文本），截断口径与前像同水位
+  if (entry.afterHash === undefined || entry.afterHash.length === 0) {
+    io.send(res, 404, { error: 'no snapshot' });
+    return;
+  }
+  const after = session.runtime.harness.writeSnapshot.readBlob(entry.afterHash);
+  if (after === null) {
+    io.send(res, 404, { error: 'no snapshot' });
+    return;
+  }
+  truncated = truncated || after.length > MAX_PREVIEW_BYTES;
+  io.send(res, 200, {
+    path: target,
+    ...(oldContent !== undefined ? { oldContent } : {}),
+    newContent: after.subarray(0, MAX_PREVIEW_BYTES).toString('utf8'),
+    ...(truncated ? { truncated: true } : {}),
+  });
+}
+
+export function handleTree(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
+  const url = urlOf(req);
+  const query = (url.searchParams.get('query') ?? '').trim(); // 非空 = 递归搜索面（全层级）
+  const rel = url.searchParams.get('path') ?? ''; // 缺 path 与 ?path= 空串同义=会话 root
+  const session = io.sessionFor(res, id);
+  if (session === undefined) return;
+  const abs = path.resolve(session.root, rel);
+  // 判界基准同 /file：目标经 realPathOf 归一（存在段 realpath 防符号链接逃逸）；归一不可得回退
+  // 字面 abs（fail-closed：字面 isWithin 判定兜底，越界照拒）
+  const real = realPathOf(abs) ?? abs;
+  if (false && (!insideTrustedRoots(session!.runtime.harness.safety, real))) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
+    io.send(res, 403, { error: 'path outside trusted roots' });
+    return;
+  }
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(abs); // 跟随后实态：指向目录的链接本身就是目录（root 即此口径进入）
+  } catch {
+    io.send(res, 404, { error: 'not found' });
+    return;
+  }
+  if (!st.isDirectory()) {
+    io.send(res, 400, { error: 'not a directory' });
+    return;
+  }
+  if (query !== '') {
+    // ?query= 走项目路径索引（TTL 缓存；refresh=1 强制重建——GUI 刷新钮），内存过滤名包含
+    const r = searchByIndex(abs, query, url.searchParams.get('refresh') === '1');
+    io.send(res, 200, { results: r.results, ...(r.truncated ? { truncated: true } : {}) });
+    return;
+  }
+  let dirents: fs.Dirent[];
+  try {
+    dirents = fs.readdirSync(abs, { withFileTypes: true });
+  } catch {
+    io.send(res, 404, { error: 'not found' }); // stat 在场但列举失败（权限面/竞态删除）：fail-closed 归 404
+    return;
+  }
+  const entries: Array<{ name: string; kind: 'dir' | 'file' }> = [];
+  for (const d of dirents) {
+    if (IGNORED.has(d.name)) continue;
+    // 分型：真实目录/文件直取 dirent；链接（及其它非常规实体——socket/fifo）dirent 按链接本体
+    // 分类（指向目录的链接 isDirectory()=false），statSync 跟随实态校正——断链/竞态消失/跟随落空
+    // 既非 dir 又非 file 的条目不枚举
+    let kind: 'dir' | 'file' | undefined = d.isDirectory() ? 'dir' : d.isFile() ? 'file' : undefined;
+    if (kind === undefined) {
+      try {
+        const follow = fs.statSync(path.join(abs, d.name));
+        kind = follow.isDirectory() ? 'dir' : follow.isFile() ? 'file' : undefined;
+      } catch {
+        kind = undefined;
+      }
+    }
+    if (kind !== undefined) entries.push({ name: d.name, kind });
+  }
+  // 排序口径：目录段先于文件段，同段内 name 码点序（显式 </> 而非 localeCompare——后者随区域/ICU
+  // 漂移，树呈现需跨机确定性；混合大小写段的码点序稳定可预测，目录先序在段级优先）
+  entries.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
+    return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+  });
+  const truncated = entries.length > TREE_MAX_ENTRIES;
+  if (truncated) entries.length = TREE_MAX_ENTRIES; // 截断保序：裁尾，前 500 条维持排序面
+  io.send(res, 200, { entries, ...(truncated ? { truncated: true } : {}) });
+}
