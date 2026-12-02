@@ -18,6 +18,55 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
 @keyframes sx-expose-gate-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sx-expose-gate-card-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
+/* ===== 远程访问弹窗·自定义域名（2026-12-02 用户裁定重做+三轮同族化）：主面板一行入口钮+独立配置
+   小弹窗；样式全部复制本弹窗既有语言（入口钮=.sx-expose-alt-row button；行=.sx-card-form input
+   surface-soft 底/1px 线框/mono；开关滑钮走 ok/线框令牌），不自造样式 */
+.sx-expose-custom-entry { display: flex; align-items: center; gap: 10px; padding: 0 2px; min-width: 0; }
+.sx-expose-custom-entry button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md);
+  color: var(--fg); min-height: 28px; font-size: calc(12px * var(--fz)); white-space: nowrap; cursor: pointer; }
+.sx-expose-custom-entry button svg { flex: none; }
+.sx-expose-custom-entry button:hover { border-color: var(--border-strong); } /* hover 只加深线框(同停止/复制/刷新钮) */
+/* 启用/禁用开关：off=线框灰钮，on=ok 绿；未配置=禁用态 */
+.sx-expose-custom-switch { position: relative; flex: none; width: 32px; height: 18px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--surface-soft); cursor: pointer; padding: 0;
+  transition: background 150ms ease, border-color 150ms ease; }
+.sx-expose-custom-switch:disabled { opacity: 0.45; cursor: not-allowed; }
+.sx-expose-custom-switch .sx-expose-custom-switch-knob { position: absolute; top: 2px; left: 2px; width: 12px;
+  height: 12px; border-radius: 50%; background: var(--fg-icon); transition: left 150ms ease, background 150ms ease; }
+.sx-expose-custom-switch.on { background: color-mix(in srgb, var(--ok, #34a853) 25%, var(--surface));
+  border-color: var(--ok, #34a853); }
+.sx-expose-custom-switch.on .sx-expose-custom-switch-knob { left: 16px; background: var(--ok, #34a853); }
+/* 配置弹窗行=对齐 .sx-card-form input 族（surface-soft 底/1px 线框/13px mono/30px 高） */
+.sx-expose-custom-pop { width: min(460px, 94vw); min-height: 0; height: auto; }
+.sx-expose-custom-pop .sx-editor-modal-head h3 { font-size: calc(14px * var(--fz)); }
+.sx-expose-custom-body { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 14px; }
+.sx-expose-custom-row { display: flex; flex-direction: column; gap: 4px; }
+.sx-expose-custom-row label { font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
+.sx-expose-custom-row input { width: 100%; box-sizing: border-box; min-height: 30px; background: var(--surface-soft);
+  color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 5px 10px;
+  font: calc(13px * var(--fz)) var(--font-mono); }
+.sx-expose-custom-row input:focus { outline: none; border-color: var(--border-strong, var(--border)); }
+/* 第一行只读地址：与两行输入框同款，右侧内嵌复制钮（点击落剪贴板，√ 回显） */
+.sx-expose-custom-field { position: relative; display: flex; align-items: center; }
+.sx-expose-custom-field input { padding-right: 34px; }
+.sx-expose-custom-copy { position: absolute; right: 4px; display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border: none; background: transparent; color: var(--fg-icon); cursor: pointer;
+  border-radius: var(--radius-sm); padding: 0; }
+.sx-expose-custom-copy:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.sx-expose-custom-help { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+  border: none; background: transparent; color: var(--fg-icon); border-radius: var(--radius-sm); cursor: pointer; padding: 0; }
+.sx-expose-custom-help:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.sx-expose-custom-note { margin: 0; font-size: calc(12px * var(--fz)); color: var(--fg-secondary); }
+.sx-expose-custom-note.err { color: var(--err); }
+/* 底部动作条溢出根修（2026-12-02 实测）：app.css 给 .sx-editor-modal-actions 的负 margin(-20/-18)
+   是抵消 EditorModal body 内衬设计的——本弹窗动作条在 modal 直属层，负 margin 即越界；
+   归零改用自身 padding，分割线通栏到弹窗左右缘 */
+.sx-expose-custom-pop .sx-editor-modal-actions { margin: 0; padding: 12px 18px 16px; border-top: 1px solid var(--border); }
+
+@keyframes sx-expose-gate-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sx-expose-gate-card-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
 /* ===== 远程访问弹窗·自定义域名（2026-12-02 用户裁定重做）：主面板一行入口钮+独立配置小弹窗 ===== */
 .sx-expose-custom-entry { display: flex; align-items: center; gap: 10px; padding: 0 2px; min-width: 0; }
 .sx-expose-custom-entry button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px;
