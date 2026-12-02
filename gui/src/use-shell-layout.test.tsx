@@ -44,7 +44,14 @@ function Probe(props: { settingsOpen: boolean }): React.ReactElement {
   };
   const layout = useShellLayout(deps);
   return (
-    <div ref={shellRef} data-testid="menu" className={layout.menuFloating ? 'sx-menu-float' : ''}>
+    <div
+      ref={shellRef}
+      data-testid="menu"
+      data-menu-w={layout.menuRenderW}
+      data-sidebar-w={layout.sidebarRenderW}
+      data-sidebar-floating={layout.sidebarFloating ? '1' : '0'}
+      className={layout.menuFloating ? 'sx-menu-float' : ''}
+    >
       menu
     </div>
   );
@@ -63,5 +70,30 @@ describe('use-shell-layout 设置页停靠例外(2026-10-30 用户裁定)', () =
     render(<Probe settingsOpen={false} />);
     const menu = screen.getByTestId('menu');
     expect(menu.className).toContain('sx-menu-float');
+  });
+});
+
+describe('use-shell-layout 窄屏浮窗抽屉近全宽(2026-12-02 用户裁定)', () => {
+  it('手机视口 390:左右抽屉宽均=视口−24(留点外关闭带),不再被 240/物理最小宽卡住', () => {
+    setViewport(390);
+    render(<Probe settingsOpen={false} />);
+    const menu = screen.getByTestId('menu');
+    expect(menu.className).toContain('sx-menu-float');
+    expect(menu.dataset.sidebarFloating).toBe('1');
+    expect(menu.dataset.menuW).toBe('366');
+    expect(menu.dataset.sidebarW).toBe('366');
+  });
+
+  it('窄屏但菜单停靠(设置页)与 720 以上的浮窗抽屉维持既有钳制口径', () => {
+    setViewport(390);
+    render(<Probe settingsOpen={true} />);
+    // 设置页例外:菜单停靠,渲染宽按 240 下限压缩(390−340−240 为负 → 240)
+    expect(screen.getByTestId('menu').dataset.menuW).toBe('240');
+    cleanup();
+
+    setViewport(800);
+    render(<Probe settingsOpen={false} />);
+    // 800 本地 px 属宽视口浮窗:维持偏好宽/余量钳制(260 默认偏好 → 240 下限)
+    expect(screen.getByTestId('menu').dataset.menuW).toBe('240');
   });
 });
