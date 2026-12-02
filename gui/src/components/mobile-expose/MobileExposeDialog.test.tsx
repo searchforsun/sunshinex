@@ -195,6 +195,11 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     const first = render(<MobileExposeDialog {...makeProps({ status: 'off' })} customHost="agent.sunshinex.top" onSaveCustomHost={onSaveCustomHost} />);
     expect(screen.getByText(bi('Custom domain tunnel', '自定义域名隧道'))).toBeDefined();
     expect(screen.getByText(bi('Named tunnel', '命名隧道'))).toBeDefined(); // 模式徽标：已配置
+    // 「?」帮助钮（2026-12-02）：点击直达 GitHub 配置指南页
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    fireEvent.click(screen.getByRole('button', { name: bi('Setup guide', '配置指南') }));
+    expect(openSpy).toHaveBeenCalledWith('https://github.com/searchforsun/sunshinex/blob/main/docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md', '_blank', 'noopener,noreferrer');
+    openSpy.mockRestore();
     const host = screen.getByLabelText(bi('Tunnel hostname', '隧道主机名')) as HTMLInputElement;
     expect(host.value).toBe('agent.sunshinex.top'); // 已存主机名回显
     fireEvent.change(host, { target: { value: '  agent2.sunshinex.top  ' } });

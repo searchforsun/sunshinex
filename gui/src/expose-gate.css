@@ -27,6 +27,9 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
 .sx-expose-custom-mode { margin-left: auto; font-size: calc(11px * var(--fz)); padding: 1px 8px;
   border-radius: var(--radius-sm); background: var(--surface); color: var(--fg-secondary); }
 .sx-expose-custom-mode.on { color: var(--ok, #34a853); }
+.sx-expose-custom-help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+  border: none; background: transparent; color: var(--fg-icon); border-radius: var(--radius-sm); cursor: pointer; padding: 0; }
+.sx-expose-custom-help:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
 .sx-expose-custom-row { display: flex; gap: 6px; }
 .sx-expose-custom-row input { flex: 1; min-width: 0; background: var(--surface); color: var(--fg);
   border: 1px solid var(--border); border-radius: var(--radius-md); padding: 5px 8px;

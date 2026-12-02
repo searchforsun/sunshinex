@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CircleAlert, Copy, Feather, Globe, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
+import { Check, CircleAlert, Copy, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
 import { qrSvgDataUrl } from '../../qr';
 import { t } from '../../i18n';
+import { openExternalUrl } from '../../ui-util';
 import { ModalShell } from '../../settings/components';
 import { ChannelsPane } from '../../settings/ChannelsPane';
 import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
@@ -36,6 +37,10 @@ export interface ExposeViewState {
 
 /** 二维码边长（px，宽高属性钉死；白底面板内居中——参考稿 C 端形态） */
 const QR_SIZE = 240;
+
+/** 固定域名配置指南（docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md 的 GitHub 页）：配置面「?」钮直达——
+ *  用户自带域名模型下唯一要给的东西就是流程说明（2026-12-02 用户裁定「点 ? 直接打开 github 地址」） */
+const CUSTOM_DOMAIN_GUIDE_URL = 'https://github.com/searchforsun/sunshinex/blob/main/docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md';
 
 export function MobileExposeDialog(props: {
   readonly open: boolean;
@@ -221,6 +226,15 @@ export function MobileExposeDialog(props: {
                   <span className={`sx-expose-custom-mode${customHost !== undefined && customHost !== '' ? ' on' : ''}`}>
                     {customHost !== undefined && customHost !== '' ? t('Named tunnel', '命名隧道') : t('Quick tunnel', '临时链接')}
                   </span>
+                  <button
+                    type="button"
+                    className="sx-expose-custom-help"
+                    aria-label={t('Setup guide', '配置指南')}
+                    data-tip={t('Setup guide', '配置指南')}
+                    onClick={() => openExternalUrl(CUSTOM_DOMAIN_GUIDE_URL)}
+                  >
+                    <HelpCircle size={14} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
                 </div>
                 <div className="sx-expose-custom-row">
                   <input
