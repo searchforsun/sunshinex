@@ -5275,6 +5275,8 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    + 空态居中（无匹配消息/输入关键词查询提示都垂直水平居中） */
 .sx-group-search { width: var(--sb-w, 420px); border-left: 1px solid var(--border); background: var(--surface); }
 .sx-group-search-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 8px; }
+/* 输入框前置查询图标（2026-11-28 十八轮）：tertiary 灰,flex:none 不被输入挤压 */
+.sx-group-search-glyph { flex: none; color: var(--fg-tertiary); }
 .sx-group-search-bar .sx-setting-input { flex: 1; min-width: 0; width: auto; font-family: var(--font-ui); }
 .sx-group-search .sx-search-modal-list { flex: 1; padding: 0 6px 8px; }
 .sx-group-search .sx-search-empty { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 12px; }
