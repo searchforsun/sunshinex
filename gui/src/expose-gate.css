@@ -111,3 +111,9 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
    是抵消 EditorModal body 内衬设计的——本弹窗动作条在 modal 直属层，负 margin 即越界；
    归零改用自身 padding，分割线通栏到弹窗左右缘 */
 .sx-expose-custom-pop .sx-editor-modal-actions { margin: 0; padding: 12px 18px 16px; border-top: 1px solid var(--border); }
+
+/* ===== 高级设置折叠壳残高泄漏根修（2026-12-02 用户实测「高级设置弄得太高了，漏字了」）：
+   0fr 折叠轨道高度归零，但内衬层 .sx-adv-body-inner 的 padding(2/12) 恒占位——item 溢出 0 高
+   轨道可见 ~14px（露「工作区」字样，头行观感虚高+文字被裁）。body 面加 overflow:hidden+
+   min-height:0 收掉溢出；展开态 1fr 高度不受影响，过渡动画保持 */
+.sx-adv-body { min-height: 0; overflow: hidden; }
