@@ -431,6 +431,9 @@ export function SessionRow(props: {
       <span className="session-summary" data-id={props.rowId}
         onMouseEnter={(e) => {
           if (isTouchMode()) return; // 触摸模式点击会话行即打开会话，不再弹悬浮卡避免与跳转/收抽屉冲突
+          // 浮窗抽屉在座不弹信息卡（2026-12-02 用户裁定「抽屉浮窗下,不再展示侧栏 hover 信息」）：
+          // 抽屉是临时悬浮层,卡(fixed z150)会越出抽屉右缘压住主区
+          if (e.currentTarget.closest('.sx-shell.sx-menu-float') !== null) return;
           const r = e.currentTarget.getBoundingClientRect();
           const menu = e.currentTarget.closest('.sx-menu');
           setHover({ top: r.top, height: r.height, menuRight: menu !== null ? menu.getBoundingClientRect().right : r.right });

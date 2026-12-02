@@ -49,11 +49,11 @@ interface ShellLayout {
   readonly sidebarWidth: number;
 }
 
-/** 浮窗抽屉近全宽(2026-12-02 用户裁定「手机默认/窄边框下左右抽屉宽一些,一比一覆盖都可以」):
- *  窄视口(≤720 本地 px)抽屉恒取 视口−24(留 24px 边供「点外关闭」);宽视口维持既有口径
- *  (左菜单=偏好宽钳制 240..余量 / 右栏=抽屉宽同式)。原 drawerMin()=应用最小物理宽 500 折算
- *  的固定宽在手机上被 dpr 放大后只有 ~143 CSS px(3x 屏),已废 */
-const NARROW_DRAWER_BP = 720;
+/** 浮窗抽屉近全宽(2026-12-02 用户裁定二轮「这么宽不应该占这么多,还应该是窄的;再窄一点时才覆盖 90%
+ *  以上」):仅**真窄屏**(≤480 本地 px,手机竖屏/极窄窗)抽屉取 视口−24(≈94vw,留 24px 边供点外
+ *  关闭);480 以上浮窗维持原「窄抽屉」口径(左菜单=偏好宽钳制 240..余量 / 右栏=296 下限钳制),
+ *  不随视口等比放大。原 drawerMin()=应用最小物理宽 500 折算的固定宽在 3x 手机只剩 ~143 CSS px(已废) */
+const NARROW_DRAWER_BP = 480;
 
 export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   const { shellRef, sidebarRef, resizeCleanupRef, page, settingsOpen, openSessionId, tabCollapsed, tabWidth, setTabStates } = deps;
@@ -142,19 +142,18 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   }, [leftFloatOpen, rightFloatOpen, page, openSessionId, setTabStates]);
   /** 菜单渲染期钳制(2026-10-24 用户裁定压缩顺序:右缘缩窗=侧栏→主栏→菜单→浮窗):视口装不下
    *  右栏最小 296+主栏最小 320 时,菜单先让出富余宽(拖宽态 menuWidth 不丢,只钳渲染),下限 240。
-   *  窄视口浮窗抽屉例外(2026-12-02 用户裁定):取近全宽 drawerWideW,偏好宽不入抽屉 */
+   *  仅真窄屏浮窗例外(2026-12-02 用户裁定):≤480 取近全宽 drawerWideW,偏好宽不入抽屉 */
   const narrowDrawer = viewportW / zoomScale() <= NARROW_DRAWER_BP;
   const drawerWideW = Math.max(200, Math.round(viewportW / zoomScale()) - 24);
   const menuRenderW = narrowDrawer && menuFloating
     ? drawerWideW
     : Math.min(menuWidth, Math.max(240, viewportW / zoomScale() - MAIN_MIN_WIDTH - MIN_TAB_WIDTH));
-  /** 右栏渲染期钳制宽——浮窗态=**抽屉宽**:窄视口(手机/窄窗)近全宽 drawerWideW(2026-12-02
-   *  用户裁定),分栏态=既有钳制:预留主栏最小宽(320),下限 296,菜单让宽口径
+  /** 右栏渲染期钳制宽——**仅真窄屏(≤480)浮窗**取近全宽 drawerWideW(2026-12-02 用户裁定);
+   *  其余(含 480 以上的浮窗)沿用分栏钳制口径:预留主栏最小宽(320),下限 296,菜单让宽口径
    *  (menuFloating?0:menuRenderW) 与 startResize cap() 一致(616~856 区间菜单已关占位 0,
    *  侧栏自 856 起随视口渐进压缩)。视觉/本地换算 /zoomScale() 契约同前 */
-  const sidebarRenderW = sidebarFloating
-    ? drawerWideW // 浮窗:抽屉近全宽,持久宽不带进抽屉
-    : Math.min(tabWidth, Math.max(MIN_TAB_WIDTH, viewportW / zoomScale() - (menuFloating ? 0 : menuRenderW) - MAIN_MIN_WIDTH));
+  const clampedSidebarW = Math.min(tabWidth, Math.max(MIN_TAB_WIDTH, viewportW / zoomScale() - (menuFloating ? 0 : menuRenderW) - MAIN_MIN_WIDTH));
+  const sidebarRenderW = sidebarFloating && narrowDrawer ? drawerWideW : clampedSidebarW;
   /** 右栏实际占宽(未渲染=0:欢迎页/折叠/settings/浮窗态——浮窗不占布局宽,菜单/主栏不受钳) */
   const sidebarOccupied = !settingsOpen && (page === 'chat' || page === 'welcome') && !tabCollapsed && !sidebarFloating ? sidebarRenderW : 0;
 

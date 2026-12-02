@@ -73,7 +73,7 @@ describe('use-shell-layout 设置页停靠例外(2026-10-30 用户裁定)', () =
   });
 });
 
-describe('use-shell-layout 窄屏浮窗抽屉近全宽(2026-12-02 用户裁定)', () => {
+describe('use-shell-layout 真窄屏浮窗抽屉近全宽(2026-12-02 用户裁定)', () => {
   it('手机视口 390:左右抽屉宽均=视口−24(留点外关闭带),不再被 240/物理最小宽卡住', () => {
     setViewport(390);
     render(<Probe settingsOpen={false} />);
@@ -84,7 +84,17 @@ describe('use-shell-layout 窄屏浮窗抽屉近全宽(2026-12-02 用户裁定)'
     expect(menu.dataset.sidebarW).toBe('366');
   });
 
-  it('窄屏但菜单停靠(设置页)与 720 以上的浮窗抽屉维持既有钳制口径', () => {
+  it('480 以上仍是窄抽屉:600 视口菜单 240 / 右栏 296,不随视口等比放大', () => {
+    setViewport(600);
+    render(<Probe settingsOpen={false} />);
+    const menu = screen.getByTestId('menu');
+    expect(menu.className).toContain('sx-menu-float');
+    expect(menu.dataset.sidebarFloating).toBe('1');
+    expect(menu.dataset.menuW).toBe('240');
+    expect(menu.dataset.sidebarW).toBe('296');
+  });
+
+  it('窄屏但菜单停靠(设置页)与 800 宽浮窗维持既有钳制口径', () => {
     setViewport(390);
     render(<Probe settingsOpen={true} />);
     // 设置页例外:菜单停靠,渲染宽按 240 下限压缩(390−340−240 为负 → 240)
