@@ -130,12 +130,15 @@ export function useAppMenu(opts: {
     recordNav({ k: 'welcome' });
   });
   /** 侧栏点会话直达(2026-11-18):在座表命中=直接 openSession 复用运行时(零网络),未命中=false
-   *  走既有 newSession+attach 两步链(首次冷开仍需日志装载,不可免) */
+   *  走既有 newSession+attach 两步链(首次冷开仍需日志装载,不可免)。
+   *  2026-12-02 用户裁定「抽屉状态点击任意会话都关闭菜单栏」:直达路径同样先收浮窗抽屉——
+   *  此前只有冷开路径经 openSessionFromMenu 收抽屉,live 命中路径漏收,抽屉留在原地 */
   const openLiveSeatStable = useStableCallback((journalId: string): boolean => {
     // 仅会话内切换走直达:从欢迎页点会话=一次「打开」(既有 newSession+attach 链语义/收编核对不变)
     if (journalId === '' || page !== 'chat') return false;
     const hit = liveSeatRef.current.get(journalId);
     if (hit === undefined) return false;
+    closeMenuDrawer();
     openSession(hit.sessionId, hit.root, journalId, false, hit.kind);
     return true;
   });

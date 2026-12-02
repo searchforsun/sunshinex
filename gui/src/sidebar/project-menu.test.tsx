@@ -660,7 +660,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     unmount();
   });
 
-  it('浮窗抽屉态打开「新建 Sunx」弹窗即刻隐藏左浮窗，关闭弹窗后触发 onCollapse 收起抽屉', async () => {
+  it('浮窗抽屉态打开「新建 Sunx」弹窗即刻隐藏左浮窗，关闭弹窗后触发 onCollapse 收起抽屉(收起全程保持隐藏不闪回)', async () => {
     const onCollapse = vi.fn();
     const { container, unmount } = renderMenu(makeConn(), { floating: true, onCollapse });
     await screen.findByText('SUNX');
@@ -671,6 +671,8 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     expect(onCollapse).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Cancel|取消/ }));
     await waitFor(() => expect(onCollapse).toHaveBeenCalledTimes(1));
+    // 收起动画期继续挂 behind-modal(抑制窗):抽屉不在收起首帧重新可见(用户裁定无闪回)
+    expect(nav.className).toContain('sx-menu-behind-modal');
     unmount();
   });
 

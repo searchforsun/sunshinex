@@ -841,18 +841,27 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     };
   }, [onNewChat, onOpenSchedules, onOpenSettings, onOpenSettingsItem, openNewSunxDialog]);
 
-  /** 浮窗抽屉态打开新建 Sunx / 新建群组 / 搜索 / 目录选择弹窗时自动隐去左浮窗，关闭弹窗后收起抽屉 */
+  /** 浮窗抽屉态打开新建 Sunx / 新建群组 / 搜索 / 目录选择弹窗时自动隐去左浮窗，关闭弹窗后收起抽屉。
+   *  2026-12-02 用户裁定「点击新的弹窗页面都关闭菜单栏」补齐无闪收起:弹窗关闭瞬间若直接撤隐簇,
+   *  收起动画首帧会把抽屉重新显出一下(闪回);抑制窗覆盖整个收起过程,视觉上抽屉不再回闪 */
   const modalCovering = props.floating === true && (sunxOpen || newGroupOpen || searchOpen || dirOpen);
+  const [suppressAfterModal, setSuppressAfterModal] = useState(false);
   const wasModalCoveringRef = useRef(false);
+  const suppressTimerRef = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (wasModalCoveringRef.current && !modalCovering) {
+      setSuppressAfterModal(true);
+      window.clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = window.setTimeout(() => setSuppressAfterModal(false), 260);
       props.onCollapse?.();
     }
     wasModalCoveringRef.current = modalCovering;
   }, [modalCovering, props.onCollapse]);
+  useEffect(() => () => window.clearTimeout(suppressTimerRef.current), []);
+  const hideForModal = modalCovering || suppressAfterModal;
 
   return (
-    <nav className={`sx-menu${props.closing === true ? ' sx-closing' : ''}${modalCovering ? ' sx-menu-behind-modal' : ''}`} aria-label="projects">
+    <nav className={`sx-menu${props.closing === true ? ' sx-closing' : ''}${hideForModal ? ' sx-menu-behind-modal' : ''}`} aria-label="projects">
       <header className="sx-menu-head" data-drag-band>
         <span className="sx-brand">Sunshinex</span>
         {/* 2026-10-25 前进/后退(全局导航史):品牌右侧左聚(浏览器/IDE 惯例位);菜单收起时
