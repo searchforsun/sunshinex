@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { toDataURL } from 'qrcode';
 import { MobileExposeDialog } from './MobileExposeDialog';
 import type { ExposeViewState } from './MobileExposeDialog';
 import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
@@ -8,11 +7,11 @@ import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
 /**
  * MobileExposeDialog 桩测（远程暴露 Task 5：gui 侧纯呈现件）：状态机/fetch 全留宿主（Task 6
  * 装配），本组件只按 state.status 分支渲染——测试直接喂 props，回调全 vi.fn 断言上抛。
- * 二维码经 vi.mock('qrcode') 固定 data URL（异步 toDataURL 走 findBy 等待）。测试基准语言钉 en
- * （test-setup G14.104），断言走 bi() 双语容忍正则（D37 家族，沿 ChannelsPane.test.tsx）。
+ * 二维码经 qr.ts 单点同步绘 svg data URL（D121 批5 起零异步窗,断言=src 解码含扫码链接）。
+ * 测试基准语言钉 en（test-setup G14.104），断言走 bi() 双语容忍正则（D37 家族，沿 ChannelsPane.test.tsx）。
  *
  * 用例：①open=false 恒 null；②off 态开启钮 → onEnable；③starting 态启动中文案；④running 态
- * URL 文本+二维码 img（toDataURL 收 `{url}/c?tk={token}`）；⑤running 复制钮写剪贴板；⑥刷新
+ * URL 文本+二维码 img（src 收 `{url}/c?tk={token}`）；⑤running 复制钮写剪贴板；⑥刷新
  * 链接/关闭/关闭隧道三回调（反馈轮③：刷新链接走 onEnable——token 轮换并入
  * enable 重生语义，gui 不再调 token/refresh 端点；2026-11-29 再轮按钮名由「重新生成链接」改回
  * 「刷新链接」）；⑦failed 态 error 文本+重试=onEnable；
@@ -23,8 +22,6 @@ import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
 /** 双语容忍正则（D37 家族）：产品面 t() 化，测试环境钉 en，单语钉必脆 */
 const bi = (en: string, zh: string): RegExp =>
   new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
-
-vi.mock('qrcode', () => ({ toDataURL: vi.fn(async () => 'data:image/png;base64,mockqr') }));
 
 /** navigator.clipboard 桩（jsdom 无剪贴板；useCopyFeedback 直写 writeText） */
 const writeText = vi.fn(async (_text: string): Promise<void> => {});
@@ -46,7 +43,6 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
   beforeEach(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     writeText.mockClear();
-    vi.mocked(toDataURL).mockClear();
   });
 
   /** ① open=false 恒 null（EditorModal 同纪律：不开不挂壳） */
@@ -73,16 +69,20 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
   });
 
   /** ⑤ running 态（反馈轮参考稿 C 端形态）：原始链接不上屏；状态卡（隧道运行中+停止）+辅助行
-   *  （复制/刷新）+二维码 img（toDataURL 收 `{url}/c?tk={token}`，img src=mock data URL） */
+   *  （复制/刷新）+二维码 img（svg data URL 同步绘,token 换代随渲染换码） */
   it('shows the status card, alt row and QR (link not exposed) in running state', async () => {
-    render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' })} />);
-    expect(toDataURL).toHaveBeenCalledWith('https://hub.example/c?tk=tk-1');
+    const { rerender } = render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' })} />);
+    const img = screen.getByRole('img', { name: bi('Remote access QR code', '远程访问二维码') }) as HTMLImageElement;
+    const src1 = img.getAttribute('src') ?? '';
+    expect(src1.startsWith('data:image/svg+xml,')).toBe(true); // 二维码居中在下(svg data URL 同步绘)
     expect(screen.queryByText('https://hub.example/c?tk=tk-1')).toBeNull(); // 原始链接不上屏
     expect(screen.getByText(bi('Phone not connected', '手机未连接'))).toBeDefined(); // 状态卡在上
     expect(screen.getByRole('button', { name: bi('Stop remote access', '停止远程访问') })).toBeDefined(); // 状态卡停止钮(带断开图标)
     expect(screen.getByText(bi('Open on phone', '手机打开'))).toBeDefined(); // 辅助行
-    const img = (await screen.findByRole('img', { name: bi('Remote access QR code', '远程访问二维码') })) as HTMLImageElement;
-    expect(img.getAttribute('src')).toBe('data:image/png;base64,mockqr'); // 二维码居中在下
+    // 换代重绘:token 轮换(props 换代)→ 二维码随渲染换码(D121 批5 同步绘契约,原异步 toDataURL 窗退役)
+    rerender(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' }, { token: 'tk-2' })} />);
+    const img2 = screen.getByRole('img', { name: bi('Remote access QR code', '远程访问二维码') }) as HTMLImageElement;
+    expect(img2.getAttribute('src')).not.toBe(src1);
   });
 
   /** ⑥ running 态复制钮：链接原文写入剪贴板 + 「已复制」回显 */

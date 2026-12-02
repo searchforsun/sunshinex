@@ -474,9 +474,8 @@ vi.mock('./connection', () => ({
   createConnection: (opts: ConnectionOpts) => new h.FakeConn(opts),
 }));
 
-// 远程暴露 Task 6:弹窗二维码绘制桩(真 toDataURL 纯 JS 可跑,但 App 装配测只关心链路面——
-// 固定 data URL 免每次真绘,沿 MobileExposeDialog.test 同款手法)
-vi.mock('qrcode', () => ({ toDataURL: vi.fn(async () => 'data:image/png;base64,mockqr') }));
+// 远程暴露弹窗二维码已随 D121 批5 收敛 qr.ts 单点(同步 svg data URL,零依赖零桩——链路面断言
+// 直接消费真实渲染,原 qrcode mock 随依赖卸载退役)
 
 /** highlight.js 抛错注入桩(T1 评审回落收口测):仅含 marker 的输入抛错,其余透传真实现——
  *  既有 Files 页断言(.hljs-keyword 真高亮)不受染 */

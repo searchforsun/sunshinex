@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, CircleAlert, Copy, Feather, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
-import { toDataURL } from 'qrcode';
+import { qrSvgDataUrl } from '../../qr';
 import { t } from '../../i18n';
 import { ModalShell } from '../../settings/components';
 import { ChannelsPane } from '../../settings/ChannelsPane';
@@ -20,8 +20,8 @@ import { useCopyFeedback } from '../../use-copy-feedback';
  * 无表单提交语义且各态动作不同，故取同壳免 form——backdropClose=false 同 EditorModal 全族
  * 「编辑性弹窗不点外关」纪律；关闭统一右上 ×，避免与「关闭隧道」 accessible name 相撞）。
  * 样式零新依赖：sx-editor-modal-body/-fields/-actions 既有令牌直用（actions 按钮组靠右、
- * primary 实心同语言）；二维码 qrcode.toDataURL(dataURL) 异步绘（promise 落定 setQr，卸载/
- * link 换代即废），img 尺寸钉 180×180。字符串一律渲染期 t(en,zh)（G14.213 设置面 i18n 纪律）。
+ * primary 实心同语言）；二维码 qr.ts 单点 svg data URL 同步绘（link 换代随渲染换码,零异步窗），
+ * img 尺寸钉 180×180。字符串一律渲染期 t(en,zh)（G14.213 设置面 i18n 纪律）。
  */
 export interface ExposeViewState {
   readonly status: 'off' | 'starting' | 'running' | 'failed';
@@ -50,7 +50,6 @@ export function MobileExposeDialog(props: {
   readonly onDisable: () => void;
 }): JSX.Element | null {
   const { open, state, token, channelsConn, onClose, onEnable, onDisable } = props;
-  const [qr, setQr] = useState('');
   const { status: copied, copy } = useCopyFeedback();
   /** 快捷创建入口（反馈轮 2026-11-30）：飞书=扫码 quick；Telegram=预选 manual——seq 单调递增
    *  不归零（消费后保持末值：重击同钮/换钮 seq 都严格递增，pane 按 seq 去重必放行新指令）。
@@ -62,30 +61,13 @@ export function MobileExposeDialog(props: {
   /** 快建指令序号（反馈轮 2026-11-30 关不掉根修）：ref 单调递增永不归零——消费清 null 后重击，
    *  或外层弹窗重开致 pane 重挂（seq 游标归零），seq 都严格递增，pane 按 seq 去重必放行 */
   const autoCreateSeqRef = useRef(0);
-  /** 扫码链接：仅 open 且 running 且 url/token 齐备时成形——关着不空转 toDataURL */
+  /** 扫码链接：仅 open 且 running 且 url/token 齐备时成形——关着不算 */
   const link =
     open && state.status === 'running' && state.url !== undefined && token !== undefined
       ? `${state.url}/c?tk=${token}`
       : undefined;
-  /** 二维码重绘单点：link 变化（URL 或 token 换发）即重跑 toDataURL；失败静默回空占位 */
-  useEffect(() => {
-    if (link === undefined) {
-      setQr('');
-      return;
-    }
-    let alive = true;
-    toDataURL(link).then(
-      (dataUrl) => {
-        if (alive) setQr(dataUrl);
-      },
-      () => {
-        if (alive) setQr('');
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, [link]);
+  // 二维码（qr.ts 单点,svg data URL 同步绘:link 变化（URL/token 换发）即随渲染换代,零 effect 零异步窗） */
+  const qr = link !== undefined ? qrSvgDataUrl(link) : '';
   if (!open) return null;
   return (
     <ModalShell

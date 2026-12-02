@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { encode as qrEncode } from 'uqr';
+import { qrSvgOf } from '../qr';
 import { t } from '../i18n';
 import type { QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
 
@@ -89,18 +89,9 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- attempt=重试代次单触发面;onCredentials 经 ref 稳定语义由宿主保证
   }, [attempt, conn]);
 
-  /** uqr encode → SVG path(白底静区 2 模块;C 端观感,零 dangerouslySetInnerHTML) */
-  const qr = verifyUrl !== '' ? qrEncode(verifyUrl) : null;
-  const margin = 2;
-  const size = (qr?.size ?? 0) + margin * 2;
-  let path = '';
-  if (qr !== null) {
-    for (let y = 0; y < qr.data.length; y++) {
-      for (let x = 0; x < qr.data[y]!.length; x++) {
-        if (qr.data[y]![x] === true) path += `M${x + margin},${y + margin}h1v1h-1z`;
-      }
-    }
-  }
+  /** 二维码 path 形（qr.ts 单点,白底静区 2 模块;C 端观感,零 dangerouslySetInnerHTML) */
+  const { size, path } = verifyUrl !== '' ? qrSvgOf(verifyUrl) : { size: 0, path: '' };
+  const hasQr = verifyUrl !== '';
   return (
     <div className="sx-qc" data-status={status}>
       {status === 'unsupported' ? (
@@ -113,7 +104,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
             {status === 'loading' ? (
               <span className="run-spinner sx-qc-spinner" role="status" aria-hidden="true" />
             ) : (
-              qr !== null && (
+              hasQr && (
                 <svg className="sx-qc-svg" role="img" aria-label={t('Feishu QR code', '飞书二维码')} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">
                   <rect x="0" y="0" width={size} height={size} fill="#fff" />
                   <path d={path} fill="#111" />
