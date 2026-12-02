@@ -254,6 +254,25 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     expect(await screen.findByRole('alert')).toBeDefined();
     second.unmount();
+    // 未开启远程访问（off）时切开关：只落开关状态位，不意外拉起隧道（不调 onRefreshLink）
+    const offToggle = vi.fn(async (_on: boolean): Promise<string | null> => null);
+    const offRefresh = vi.fn();
+    const offView = render(
+      <MobileExposeDialog
+        {...makeProps({ status: 'off', url: undefined })}
+        customHost="agent.sunshinex.top"
+        customEnabled={false}
+        onSaveCustomHost={onSaveCustomHost}
+        onToggleCustomEnabled={offToggle}
+        onRefreshLink={offRefresh}
+      />,
+    );
+    fireEvent.click(screen.getByRole('switch', { name: bi('Enable custom domain', '启用自定义域名') }));
+    expect(await screen.findByText(bi('Enable custom domain', '启用自定义域名'))).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: bi('Enable', '启用') }));
+    await waitFor(() => expect(offToggle).toHaveBeenCalledWith(true));
+    expect(offRefresh).not.toHaveBeenCalled();
+    offView.unmount();
     // 清除：两栏全空保存 → 上抛空串（宿主/serve 端 host ''=清除回临时链接）；未配置=开关禁用
     const clear = vi.fn(async (): Promise<string | null> => null);
     const clearView = render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={clear} />);

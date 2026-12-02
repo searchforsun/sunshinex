@@ -106,12 +106,12 @@ export function MobileExposeDialog(props: {
       setConfigNote({ kind: 'err', text: err });
     });
   };
-  /** 开关二次确认的执行臂（confirmAsk 收口单点）：落状态位成功即刷新连接（enable 重生——
-   *  命名/快速双模式切换靠 respawn 落地，用户裁定「开启和关闭后刷新连接」）；失败上抛 toast 面 */
+  /** 开关二次确认的执行臂（confirmAsk 收口单点）：落状态位成功即在已开启态联动刷新连接（enable
+   *  重生——命名/快速双模式切换靠 respawn 落地）；远程访问未开启（off）时只落开关位，不意外拉起隧道 */
   const confirmCustomToggle = (on: boolean): void => {
     if (onToggleCustomEnabled === undefined) return;
     void onToggleCustomEnabled(on).then((err) => {
-      if (err === null) onRefreshLink?.();
+      if (err === null && state.status !== 'off') onRefreshLink?.();
     });
   };
   /** 快建指令序号（反馈轮 2026-11-30 关不掉根修）：ref 单调递增永不归零——消费清 null 后重击，
@@ -416,8 +416,12 @@ export function MobileExposeDialog(props: {
                   : confirmAsk === 'stop'
                     ? t('Stopping disconnects the phone and remote control goes offline until you turn it on again. Continue?', '停止后手机将断开连接，远程控制离线，直到重新开启。确定停止？')
                     : confirmAsk === 'custom-on'
-                      ? t('The link will switch to your custom domain (the QR code changes and the phone must scan again). Continue?', '启用后链接将切换为你的固定域名（二维码变更，手机需重新扫码）。确定启用？')
-                      : t('Disabling falls back to the temporary link (the QR code changes and the phone must scan again). The saved config is kept. Continue?', '停用后回到临时链接（二维码变更，手机需重新扫码）。已保存的配置保留。确定停用？')}
+                      ? (state.status === 'off'
+                        ? t('Your custom domain will be used the next time you enable remote access. Continue?', '启用后，下次开启远程访问将使用你的固定域名。确定启用？')
+                        : t('The link will switch to your custom domain (the QR code changes and the phone must scan again). Continue?', '启用后链接将切换为你的固定域名（二维码变更，手机需重新扫码）。确定启用？'))
+                      : (state.status === 'off'
+                        ? t('Disabling falls back to the temporary link the next time you enable remote access. The saved config is kept. Continue?', '停用后，下次开启远程访问将回到临时链接。已保存的配置保留。确定停用？')
+                        : t('Disabling falls back to the temporary link (the QR code changes and the phone must scan again). The saved config is kept. Continue?', '停用后回到临时链接（二维码变更，手机需重新扫码）。已保存的配置保留。确定停用？'))}
               </p>
               </div>
               <div className="sx-turn-confirm-actions">

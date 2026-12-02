@@ -123,9 +123,9 @@ export function exposeRoutes(ioOf: () => ExposeHandlerIo): ExposeRoute[] {
         io.send(res, 200, body);
       } },
     // 自定义域名隧道配置（2026-12-02）：{host, token} 双字段（dashboard remotely-managed 隧道的
-    // 公网主机名 + connector token）；host 空=清除回快速隧道。{enabled} 单独在场=开关切换（须先有
-    // 配置）——不 respawn，上层切完 enable/刷新链接生效。快照随 transition 重广播，帧面即时可见；
-    // 应答附 customHost/customToken（回显面；token 不入 WS 帧，帧面广播到手机端无敏感值）
+    // 公网主机名 + connector token）；host 空=清除回快速隧道。配置与开关解耦：保存默认关闭、不翻转
+    // 现有开关态。{enabled} 单独在场=开关切换（须先有配置）——不 respawn，上层切完联动刷新链接生效。
+    // 快照随 transition 重广播，帧面即时可见；应答附 customHost/customToken（token 不入 WS 帧）
     { method: 'POST', path: '/expose/config', auth: true, run: async (req, res) => {
         const io = ioOf();
         const parsed = await io.readJson(req);
