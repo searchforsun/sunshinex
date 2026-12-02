@@ -30,6 +30,12 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
 .sx-expose-custom-help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
   border: none; background: transparent; color: var(--fg-icon); border-radius: var(--radius-sm); cursor: pointer; padding: 0; }
 .sx-expose-custom-help:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.sx-expose-custom-local { display: flex; align-items: baseline; gap: 8px; font-size: calc(12px * var(--fz));
+  color: var(--fg-secondary); flex-wrap: wrap; }
+.sx-expose-custom-local code { font: calc(12px * var(--fz)) var(--font-mono); color: var(--fg);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 1px 6px; }
+.sx-expose-custom-local-hint { font-size: calc(11px * var(--fz)); opacity: 0.8; }
 .sx-expose-custom-row { display: flex; gap: 6px; }
 .sx-expose-custom-row input { flex: 1; min-width: 0; background: var(--surface); color: var(--fg);
   border: 1px solid var(--border); border-radius: var(--radius-md); padding: 5px 8px;

@@ -195,6 +195,9 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     const first = render(<MobileExposeDialog {...makeProps({ status: 'off' })} customHost="agent.sunshinex.top" onSaveCustomHost={onSaveCustomHost} />);
     expect(screen.getByText(bi('Custom domain tunnel', '自定义域名隧道'))).toBeDefined();
     expect(screen.getByText(bi('Named tunnel', '命名隧道'))).toBeDefined(); // 模式徽标：已配置
+    // 本机服务地址行（2026-12-02）：Cloudflare 后台 Service URL 要填 localhost:<daemon 端口>——
+    // 桌面端 location.port 即现成值（jsdom 缺省 localhost:3000）
+    expect(screen.getByText(/localhost:\d+/)).toBeDefined();
     // 「?」帮助钮（2026-12-02）：点击直达 GitHub 配置指南页
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
     fireEvent.click(screen.getByRole('button', { name: bi('Setup guide', '配置指南') }));

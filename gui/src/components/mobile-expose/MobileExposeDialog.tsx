@@ -253,6 +253,18 @@ export function MobileExposeDialog(props: {
                   />
                   <button type="button" onClick={saveCustom}>{t('Save', '保存')}</button>
                 </div>
+                {/* 本机服务地址（2026-12-02）：Cloudflare 后台 Public Hostname 的 URL 栏要填
+                    localhost:<daemon 端口>——桌面端页面本由该端口伺服，location.port 即现成值；
+                    手机档/标准 https 档端口为空自然隐藏（配置面只在桌面档可达） */}
+                {window.location.port !== '' && (
+                  <div className="sx-expose-custom-local">
+                    <span>{t('Local service URL', '本机服务地址')}</span>
+                    <code>{`localhost:${window.location.port}`}</code>
+                    <span className="sx-expose-custom-local-hint">
+                      {t('Fill this into the Cloudflare "Service URL" field.', '填到 Cloudflare 后台 Service URL 栏。')}
+                    </span>
+                  </div>
+                )}
                 {configNote !== null && (
                   <p className={`sx-expose-custom-note ${configNote.kind}`} role={configNote.kind === 'err' ? 'alert' : 'status'}>
                     {configNote.text}
