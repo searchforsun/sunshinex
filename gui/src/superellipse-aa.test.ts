@@ -7,6 +7,7 @@ import {
   SPRITE_SCALE,
   SUPERELLIPSE_K,
   _resetSuperellipseAACacheForTest,
+  buildSolidMaskRgba,
   computeCoverageGrid,
   encodeRgbaPngDataUrl,
   parseComputedColor,
@@ -100,6 +101,37 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     expect(card[mid * 4 + 3]).toBe(255);
     expect(card[edgeTop * 4]).toBe(Math.round(255 * 0.92));
     expect(card[edgeTop * 4 + 3]).toBe(255);
+  });
+
+  it('buildSolidMaskRgba 仅对四角做极轻预滤+主题感知 Gamma 校正，直边拉伸带严格不模糊', () => {
+    const grid = computeCoverageGrid(22, 1.5, 1, 2);
+    const lightMask = buildSolidMaskRgba(grid, false);
+    const darkMask = buildSolidMaskRgba(grid, true);
+    const mid = 46 * grid.size + 46;
+    const straightTop = 0 * grid.size + 46;
+
+    // 中心与直边拉伸带严格全不透明、外角严格全透明（零模糊外溢）
+    expect(lightMask[0 * 4 + 3]).toBe(0);
+    expect(darkMask[0 * 4 + 3]).toBe(0);
+    expect(lightMask[mid * 4 + 3]).toBe(255);
+    expect(darkMask[mid * 4 + 3]).toBe(255);
+    expect(lightMask[straightTop * 4 + 3]).toBe(255);
+    expect(darkMask[straightTop * 4 + 3]).toBe(255);
+
+    // 亮色（黑钮叠白）的角部过渡像素感知校正后 alpha 低于暗色（白钮叠黑），补偿 sRGB 2.2 暗坍缩
+    let sumLight = 0;
+    let sumDark = 0;
+    for (let y = 0; y < grid.slice; y++) {
+      for (let x = 0; x < grid.slice; x++) {
+        const i = y * grid.size + x;
+        const o = grid.outer[i]!;
+        if (o > 20 && o < 235) {
+          sumLight += lightMask[i * 4 + 3]!;
+          sumDark += darkMask[i * 4 + 3]!;
+        }
+      }
+    }
+    expect(sumLight).toBeLessThan(sumDark);
   });
 
   it('Electron 新壳启用 cpuRaster 时打 data-cpu-raster="1" 并跳过 9-slice 贴图', () => {
@@ -260,5 +292,11 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     expect(/\.ask-dock \.card-option\.checked \{([^}]*)\}/.exec(css)![1]).not.toContain('var(--accent)');
     expect(css).toContain('.sx-expose-retry-icon:hover { border-color: var(--border-strong); color: var(--fg)');
     expect(css).not.toMatch(/\.sx-raw-editor:focus \{[^}]*var\(--accent\)/);
+    // 多态连接门步条独立低特异性基类，确保 .warn/.error 不被大 :is(...) 压掉；启动页与欢迎页轨道标走 2× 超采样
+    expect(css).toContain("html[data-se-aa='1'] .sx-expose-gate-step {");
+    expect(css).toContain('.welcome-logo > svg {');
+    const indexHtml = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
+    expect(indexHtml).toContain('width="168" height="168"');
+    expect(indexHtml).toContain('transform: scale(0.5)');
   });
 });

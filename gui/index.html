@@ -31,9 +31,12 @@
       }
       html[data-theme='light'] #boot { background: #f9f9f9; color: #1a1c1f; }
       #boot.boot-out { opacity: 0; pointer-events: none; }
-      .boot-mark { opacity: 0.92; }
+      /* 2× 超采样 + 极轻预滤消除 1x 屏倾斜椭圆轨道在 Graphite 4x MSAA 下的锯齿（高分屏撤滤镜） */
+      .boot-mark { position: relative; width: 84px; height: 84px; opacity: 0.92; }
+      .boot-mark > svg { position: absolute; left: 0; top: 0; transform: scale(0.5); transform-origin: 0 0; will-change: transform; filter: blur(0.4px); }
+      @media (min-resolution: 2dppx) { .boot-mark > svg { filter: none; } }
       /* 核星呼吸(与卫星公转同周期 2.6s,行星意象) */
-      .boot-core { transform-origin: 36px 36px; animation: boot-pulse 2.6s ease-in-out infinite; }
+      .boot-core { transform-box: fill-box; transform-origin: center; animation: boot-pulse 2.6s ease-in-out infinite; }
       @keyframes boot-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.72); opacity: 0.55; } }
       /* 字标:延迟淡入,宽字距全大写 */
       .boot-word {
@@ -62,21 +65,23 @@
   <body>
     <!-- 开机画面:mark 几何镜像 welcome-logo/scripts/gen-shell-icon.mjs(改形两侧同步) -->
     <div id="boot" aria-hidden="true">
-      <svg class="boot-mark" width="84" height="84" viewBox="0 0 72 72" fill="none">
-        <g transform="rotate(-15 36 36)">
-          <g stroke="currentColor" stroke-width="2.5">
-            <path d="M52.11 30.17A19 11 0 0 1 52.11 41.83" />
-            <path d="M46.07 45.33A19 11 0 0 1 25.93 45.33" />
-            <path d="M19.89 41.83A19 11 0 0 1 19.89 30.17" />
-            <path d="M25.93 26.67A19 11 0 0 1 46.07 26.67" />
+      <div class="boot-mark">
+        <svg width="168" height="168" viewBox="0 0 72 72" fill="none">
+          <g transform="rotate(-15 36 36)">
+            <g stroke="currentColor" stroke-width="2.5">
+              <path d="M52.11 30.17A19 11 0 0 1 52.11 41.83" />
+              <path d="M46.07 45.33A19 11 0 0 1 25.93 45.33" />
+              <path d="M19.89 41.83A19 11 0 0 1 19.89 30.17" />
+              <path d="M25.93 26.67A19 11 0 0 1 46.07 26.67" />
+            </g>
+            <circle class="boot-core" cx="36" cy="36" r="4.5" fill="currentColor" />
+            <circle r="2.2" fill="currentColor">
+              <!-- 卫星沿轨道椭圆(rx19 ry11 圆心 36,36,同环)公转 -->
+              <animateMotion dur="2.6s" repeatCount="indefinite" path="M 17 36 A 19 11 0 1 0 55 36 A 19 11 0 1 0 17 36" />
+            </circle>
           </g>
-          <circle class="boot-core" cx="36" cy="36" r="4.5" fill="currentColor" />
-          <circle r="2.2" fill="currentColor">
-            <!-- 卫星沿轨道椭圆(rx19 ry11 圆心 36,36,同环)公转 -->
-            <animateMotion dur="2.6s" repeatCount="indefinite" path="M 17 36 A 19 11 0 1 0 55 36 A 19 11 0 1 0 17 36" />
-          </circle>
-        </g>
-      </svg>
+        </svg>
+      </div>
       <div class="boot-word">SUNSHINEX</div>
       <div class="boot-bar"><i></i></div>
     </div>

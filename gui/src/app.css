@@ -1265,7 +1265,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   margin: 0 auto;
   width: 100%;
   padding-top: 28vh;
-}.welcome-hero { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--fg-secondary); }.welcome-logo { color: var(--fg-secondary); }.welcome-tagline { margin: 0; font-size: calc(28px * var(--fz)); font-weight: 500; color: var(--fg-secondary); letter-spacing: 0.01em; }.welcome-dock {
+}.welcome-hero { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--fg-secondary); }.welcome-logo { position: relative; display: inline-block; width: 100px; height: 100px; flex: none; color: var(--fg-secondary); }.welcome-logo > svg { position: absolute; left: 0; top: 0; width: 200%; height: 200%; transform: scale(0.5); transform-origin: 0 0; will-change: transform; filter: blur(0.4px); }@media (min-resolution: 2dppx) { .welcome-logo > svg { filter: none; } }.welcome-tagline { margin: 0; font-size: calc(28px * var(--fz)); font-weight: 500; color: var(--fg-secondary); letter-spacing: 0.01em; }.welcome-dock {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -5778,15 +5778,12 @@ html[data-theme='light'][data-se-aa='1'] #global-tip {
 }
 /* 1px 细描边圆角框与全局表单输入/下拉（保留自身底色与 hover 变色）：纯描边九宫格，border-width 仍 1px 零布局偏移 */
 html[data-se-aa='1'] :is(
-  .sx-expose-gate-step,
   .sx-expose-scan,
   .sx-expose-channels,
   .sx-expose-stop,
   .sx-expose-alt-row button,
   .sx-expose-quick-row button,
   .sx-artifacts-open,
-  .ask-dock .card-option,
-  .ask-dock .card-custom-card,
   .sx-agent-pick .sx-agent-card,
   .sx-setting-input,
   .sx-dd-trigger,
@@ -5817,11 +5814,11 @@ html[data-se-aa='1'] :is(
   .sx-raw-controls select,
   .sx-qc-retry-btn,
   .sx-mcp-envrow button,
-  .ask-dock .ask-actions button:not(.primary),
-  .approval-card .card-actions button:not(.primary),
-  .plan-card .card-actions button:not(.primary),
+  .ask-dock .ask-actions button:where(:not(.primary)),
+  .approval-card .card-actions button:where(:not(.primary)),
+  .plan-card .card-actions button:where(:not(.primary)),
   .sx-add-button,
-  .sx-card-actions:not(.sx-editor-modal-actions) button:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid)
+  .sx-card-actions:where(:not(.sx-editor-modal-actions)) button:where(:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid))
 ),
 html[data-theme='light'][data-se-aa='1'] :is(
   .sx-sunxboard-card,
@@ -5861,16 +5858,21 @@ html[data-se-aa='1'] :is(
   .sx-expose-stop,
   .sx-expose-alt-row button,
   .sx-expose-quick-row button,
-  .ask-dock .ask-actions button:not(.primary),
-  .approval-card .card-actions button:not(.primary),
-  .plan-card .card-actions button:not(.primary),
+  .ask-dock .ask-actions button:where(:not(.primary)),
+  .approval-card .card-actions button:where(:not(.primary)),
+  .plan-card .card-actions button:where(:not(.primary)),
   .sx-add-button,
-  .sx-card-actions:not(.sx-editor-modal-actions) button:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid)
+  .sx-card-actions:where(:not(.sx-editor-modal-actions)) button:where(:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid))
 ):is(:hover, :focus, :focus-visible):not(:disabled),
 html[data-se-aa='1'] :is(.sx-tree-filter, .sx-web-url-box):is(:hover, :focus-within),
 html[data-theme='light'][data-se-aa='1'] :is(.sx-settings-main .sx-raw-controls button, .sx-artifacts-open):hover:not(:disabled) {
   border-color: transparent;
   border-image: var(--se-border-strong) 44 / 22px / 0 stretch;
+}
+/* 带多态语义边线的独立组：与上方长 :is(...) 隔离，避免被深层选择器抬升特异性压掉 .warn/.error/.checked 态 */
+html[data-se-aa='1'] .sx-expose-gate-step {
+  border-color: transparent;
+  border-image: var(--se-border) 44 / 22px / 0 stretch;
 }
 html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info) {
   border-image: var(--se-border-accent-soft) 44 / 22px / 0 stretch;
@@ -5881,11 +5883,12 @@ html[data-se-aa='1'] .sx-expose-gate-step.warn {
 html[data-se-aa='1'] .sx-expose-gate-step.error {
   border-image: var(--se-border-err-soft) 44 / 22px / 0 stretch;
 }
-html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-custom-card:focus-within) {
-  border-image: var(--se-border-strong) 44 / 22px / 0 stretch;
+html[data-se-aa='1'] :is(.ask-dock .card-option, .ask-dock .card-custom-card) {
+  border-color: transparent;
+  border-image: var(--se-border) 44 / 22px / 0 stretch;
 }
-html[data-se-aa='1'] :is(.ask-dock .card-option.checked, .ask-dock .card-custom-card.active) {
-  border-image: var(--se-border-accent) 44 / 22px / 0 stretch;
+html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-custom-card:focus-within, .ask-dock .card-option.checked, .ask-dock .card-custom-card.active) {
+  border-image: var(--se-border-strong) 44 / 22px / 0 stretch;
 }
 
 /* ===== 会话冷开过渡面（2026-12-02 用户反馈「切换会话 3-5s，航向卡了，能不能先切会话再加载」）：

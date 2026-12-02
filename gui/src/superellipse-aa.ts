@@ -411,6 +411,87 @@ function rgbaKey(c: Rgba | null): string {
   return `${c[0]},${c[1]},${c[2]},${Math.round(c[3] * 255)}`;
 }
 
+/**
+ * 为高对比实心按钮（--se-mask-22）生成感知 Gamma + 仅角部极轻高斯预滤的 Alpha 遮罩：
+ * - 1x 屏下深黑钮叠纯白页经 sRGB Gamma 2.2 合成会把 50%–90% 覆盖像素压成近似纯黑，
+ *   造成超椭圆浅斜坡视觉坍缩成硬断层；
+ * - 仅在四角区域施加极轻可分离高斯预滤（亮色 σ=0.25px / 暗色 σ=0.22px，中心直边拉伸带严格不糊），
+ *   并按主题极性做感知线性光 Gamma 校正（亮色 1-(1-c)^(1/1.8)，暗色 c^(1/1.35)），
+ *   消除 1x 屏实心钮角部阶梯感同时保持上下左右直边 100% 锐利。
+ */
+export function buildSolidMaskRgba(grid: CoverageGrid, darkTheme: boolean): Uint8ClampedArray {
+  const { size, slice, outer } = grid;
+  const centerEnd = size - slice;
+  const sigmaCss = darkTheme ? 0.22 : 0.25;
+  const gamma = darkTheme ? 1.35 : 1.8;
+  const sig = sigmaCss * SPRITE_SCALE;
+  const rad = Math.ceil(sig * 2.5);
+  const wts = new Float32Array(rad * 2 + 1);
+  let wsum = 0;
+  for (let i = -rad; i <= rad; i++) {
+    const w = Math.exp(-(i * i) / (2 * sig * sig));
+    wts[i + rad] = w;
+    wsum += w;
+  }
+  for (let i = 0; i < wts.length; i++) wts[i] = wts[i]! / wsum;
+
+  // 水平一维卷积（仅需在 0..size 范围计算）
+  const tmp = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    const row = y * size;
+    for (let x = 0; x < size; x++) {
+      let v = 0;
+      for (let i = -rad; i <= rad; i++) {
+        const xx = x + i < 0 ? 0 : x + i >= size ? size - 1 : x + i;
+        v += (outer[row + xx]! / 255) * wts[i + rad]!;
+      }
+      tmp[row + x] = v;
+    }
+  }
+
+  // 垂直一维卷积（中心直边带严格保持原始覆盖，零模糊）+ 主题极性 Gamma 校正
+  const rgba = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const inStraightY = y >= slice && y < centerEnd;
+    const row = y * size;
+    for (let x = 0; x < size; x++) {
+      const inStraight = inStraightY || (x >= slice && x < centerEnd);
+      let c: number;
+      if (inStraight) {
+        c = outer[row + x]! / 255;
+      } else {
+        let v = 0;
+        for (let i = -rad; i <= rad; i++) {
+          const yy = y + i < 0 ? 0 : y + i >= size ? size - 1 : y + i;
+          v += tmp[yy * size + x]! * wts[i + rad]!;
+        }
+        c = v < 0 ? 0 : v > 1 ? 1 : v;
+      }
+      if (c <= 0) continue;
+      if (c < 1) {
+        c = darkTheme ? c ** (1 / gamma) : 1 - (1 - c) ** (1 / gamma);
+      }
+      rgba[(row + x) * 4 + 3] = Math.round(c * 255);
+    }
+  }
+  return rgba;
+}
+
+function encodeSolidMaskCssUrl(grid: CoverageGrid, darkTheme: boolean): string | null {
+  const key = darkTheme ? 'mask|dark' : 'mask|light';
+  const hit = spriteUrlCache.get(key);
+  if (hit !== undefined) return hit;
+  try {
+    const rgba = buildSolidMaskRgba(grid, darkTheme);
+    const dataUrl = encodeRgbaPngDataUrl(grid.size, grid.size, rgba);
+    const cssUrl = `url("${dataUrl}")`;
+    spriteUrlCache.set(key, cssUrl);
+    return cssUrl;
+  } catch {
+    return null;
+  }
+}
+
 function encodeSpriteCssUrl(grid: CoverageGrid, fill: Rgba | null, stroke: Rgba | null): string | null {
   const key = `${rgbaKey(fill)}|${rgbaKey(stroke)}`;
   const hit = spriteUrlCache.get(key);
@@ -500,9 +581,10 @@ export function syncSuperellipseAA(): boolean {
 
   if (cachedGrid === null) cachedGrid = computeCoverageGrid();
   const grid = cachedGrid;
+  const darkTheme = root.dataset.theme !== 'light';
 
   const entries: ReadonlyArray<readonly [(typeof SE_CSS_VARS)[number], string | null]> = [
-    ['--se-mask-22', encodeSpriteCssUrl(grid, [0, 0, 0, 1], null)],
+    ['--se-mask-22', encodeSolidMaskCssUrl(grid, darkTheme)],
     ['--se-card-surface', encodeSpriteCssUrl(grid, surface, border)],
     ['--se-card-elev', encodeSpriteCssUrl(grid, surfaceElevated ?? surface, border)],
     ['--se-border', encodeSpriteCssUrl(grid, null, border)],
