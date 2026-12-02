@@ -382,6 +382,6 @@ describe('GroupChatPage', () => {
     (conn.sunxGroupSearch as ReturnType<typeof vi.fn>).mockResolvedValue({ results: [] });
     fireEvent.change(input, { target: { value: '不存在的词' } });
     await waitFor(() => expect(conn.sunxGroupSearch).toHaveBeenCalledWith('grp_x', '不存在的词', 50));
-    expect(await screen.findByText('无匹配消息')).toBeDefined();
+    expect(await screen.findByText('无匹配结果')).toBeDefined();
   });
 });

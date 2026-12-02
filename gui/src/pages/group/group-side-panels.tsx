@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, MutableRefObject } from 'react';
-import { MessagesSquare, X } from 'lucide-react';
+import { MessagesSquare, Search, X } from 'lucide-react';
 import type { Connection } from '../../connection';
 import type { SunxGroupSearchHit } from '../../connection-types';
 import { t } from '../../i18n';
@@ -158,6 +158,7 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
       {/* 关键词活滤（2026-11-28 三轮裁定「筛选框 输入关键词查询,去掉后面查询按钮」）：
           输入即查（250ms 去抖,见上方 effect）,Enter 立即 */}
       <div className="sx-group-search-bar">
+        <Search size={14} strokeWidth={1.75} aria-hidden="true" className="sx-group-search-glyph" />
         <input
           ref={searchInputRef}
           className="sx-setting-input"
@@ -171,7 +172,7 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
       <div className="sx-search-modal-list">
         {searchHits.length === 0 && (
           <div className="sx-search-empty">
-            {searchQ.trim() === '' ? t('Type to search', '输入关键词查询') : t('No matches', '无匹配消息')}
+            {t('No matches', '无匹配结果')}
           </div>
         )}
         {searchHits.map((h) => (
