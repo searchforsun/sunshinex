@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { fakeSpawn, URL_LINE, waitFor } from './expose-test-utils';
 import { mkdtempSync, existsSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
 import {
   generateExposeToken, verifyExposeToken, loadExposeState, saveExposeState, EXPOSE_COOKIE, isTunnelRequest,
@@ -60,41 +60,7 @@ describe('expose token', () => {
   });
 });
 
-// ---- Task 2: ExposeManager（cloudflared 子进程生命周期）----
-
-type FakeProc = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; kill: () => boolean };
-
-/** 可编程 fake spawn：进程创建后在一个微任务里跑 script（向 stdout 写行 / emit exit）；kill 即微任务后 exit(null)。
- *  kills 记录被 kill 的进程下标（shutdown/disable 收割钉用） */
-function fakeSpawn(script?: (p: FakeProc, i: number) => void) {
-  const procs: FakeProc[] = [];
-  const calls: { cmd: string; args: string[] }[] = [];
-  const kills: number[] = [];
-  const fn = (cmd: string, args: string[]): FakeProc => {
-    calls.push({ cmd, args });
-    const p = Object.assign(new EventEmitter(), {
-      stdout: new EventEmitter(),
-      stderr: new EventEmitter(),
-      kill: () => { kills.push(procs.indexOf(p)); queueMicrotask(() => p.emit('exit', null)); return true; },
-    }) as FakeProc;
-    procs.push(p);
-    if (script) queueMicrotask(() => script(p, procs.indexOf(p)));
-    return p;
-  };
-  return { fn, procs, calls, kills };
-}
-
-const URL_LINE = '2026-01-01T00:00:00Z +----------------------------------------+\n |  Your quick Tunnel has been created! Visit it at:  |\n |  https://demo-test.trycloudflare.com               |\n +----------------------------------------------------+\n';
-/** 重生测试的第二条 URL 横幅（同形换域——「新 URL 上线」断言可辨） */
-const URL_LINE_2 = URL_LINE.replace('demo-test', 'regen-test');
-
-async function waitFor(cond: () => boolean, ms = 2000): Promise<void> {
-  const deadline = Date.now() + ms;
-  while (!cond()) {
-    if (Date.now() > deadline) throw new Error('waitFor 超时');
-    await new Promise((r) => setTimeout(r, 5));
-  }
-}
+const URL_LINE_2 = URL_LINE.replace('demo-test', 'regen-test'); // 重生测试的第二条 URL 横幅（同形换域——「新 URL 上线」断言可辨）
 
 describe('ExposeManager', () => {
   it('enable→解析 URL→running→持久化；running 再入=重生（kill 旧隧道+token 轮换+重 spawn，2026-11-29 反馈轮③）', async () => {

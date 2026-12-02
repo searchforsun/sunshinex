@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fakeSpawn, URL_LINE } from './expose-test-utils';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -171,7 +172,7 @@ test('⑤ 单消费槽（反馈轮 2026-11-29）：新消费端 exchange 接管�
 });
 
 /** 可编程 fake spawn 的 URL 横幅（同 daemon.expose.test 字面——enable 冷启面用它 settle running） */
-const URL_LINE = '2026-01-01T00:00:00Z +----------------------------------------+\n |  Your quick Tunnel has been created! Visit it at:  |\n |  https://demo-test.trycloudflare.com               |\n +----------------------------------------------------+\n';
+
 
 test('⑥ 链接面变更清槽（反馈轮 2026-11-29）：enable 重生 / disable / token 轮换 → 消费端全量失效（REST 401，须重新 exchange）', async () => {
   const sp = fakeSpawn((p) => { queueMicrotask(() => p.stdout.emit('data', Buffer.from(URL_LINE))); });
@@ -201,15 +202,4 @@ test('⑥ 链接面变更清槽（反馈轮 2026-11-29）：enable 重生 / disa
 /** 从档读当前 token（重生/轮换后取新值用） */
 function loadToken(dataDir: string): string {
   return (JSON.parse(fs.readFileSync(path.join(dataDir, 'expose-state.json'), 'utf8')) as { token: string }).token;
-}
-
-/** 可编程 fake spawn（同 daemon.expose.test 形态：kill 即微任务后 exit(null)，本文件只需最简面） */
-function fakeSpawn(script: (p: { stdout: { emit: (ev: string, buf: Buffer) => void } }) => void): { fn: unknown } {
-  const { EventEmitter } = require('node:events') as typeof import('node:events');
-  const fn = (): unknown => {
-    const p = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), kill: () => true });
-    queueMicrotask(() => script(p as never));
-    return p;
-  };
-  return { fn };
 }

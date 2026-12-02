@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
+import { fakeSpawn, URL_LINE, waitFor, type FakeProc } from './expose-test-utils';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -54,41 +54,6 @@ async function withDaemon(fn: (ctx: Ctx) => Promise<void>, opts: { token?: strin
     } catch {
       // win32：收口后偶发目录锁（watcher/句柄迟滞），不挡断言
     }
-  }
-}
-
-// ---- fake spawn（同 expose.test.ts 形态：EventEmitter 进程，可编程 stdout/exit）----
-
-type FakeProc = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; kill: () => boolean };
-
-/** 可编程 fake spawn：进程创建后在一个微任务里跑 script（向 stdout 写行）；kill 即微任务后 exit(null)。
- *  kills 记录被 kill 的进程下标（teardown 收割钉用） */
-function fakeSpawn(script?: (p: FakeProc) => void): { fn: SpawnFn; procs: FakeProc[]; calls: { cmd: string; args: string[] }[]; kills: number[] } {
-  const procs: FakeProc[] = [];
-  const calls: { cmd: string; args: string[] }[] = [];
-  const kills: number[] = [];
-  const fn = (cmd: string, args: string[]): FakeProc => {
-    calls.push({ cmd, args });
-    const p = Object.assign(new EventEmitter(), {
-      stdout: new EventEmitter(),
-      stderr: new EventEmitter(),
-      kill: () => { kills.push(procs.indexOf(p)); queueMicrotask(() => p.emit('exit', null)); return true; },
-    }) as FakeProc;
-    procs.push(p);
-    if (script) queueMicrotask(() => script(p));
-    return p;
-  };
-  return { fn: fn as unknown as SpawnFn, procs, calls, kills };
-}
-
-/** cloudflared quick tunnel stdout URL 横幅（同 expose.test.ts 字面） */
-const URL_LINE = '2026-01-01T00:00:00Z +----------------------------------------+\n |  Your quick Tunnel has been created! Visit it at:  |\n |  https://demo-test.trycloudflare.com               |\n +----------------------------------------------------+\n';
-
-async function waitFor(pred: () => boolean, timeoutMs: number): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!pred()) {
-    if (Date.now() > deadline) throw new Error('waitFor 超时');
-    await new Promise((r) => setTimeout(r, 20));
   }
 }
 
