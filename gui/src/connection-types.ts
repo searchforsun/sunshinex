@@ -920,10 +920,12 @@ export interface ConfigChangedInfo {
  *  vendor 内嵌唯一路径，starting 前无网络阶段） */
 export interface ExposeSnapshotMsg {
   status: 'off' | 'starting' | 'running' | 'failed';
-  /** running 态隧道公网地址（trycloudflare URL） */
+  /** running 态隧道公网地址（快速隧道=trycloudflare URL；自定义域名=配置的主机名） */
   url?: string;
   /** failed 态失败原因（C 端可读文案） */
   error?: string;
+  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——配置/状态帧双源携带 */
+  customHost?: string;
 }
 
 export interface ConnectionOpts {

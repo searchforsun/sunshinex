@@ -111,12 +111,28 @@ export function exposeRoutes(ioOf: () => ExposeHandlerIo): ExposeRoute[] {
     { method: 'GET', path: '/expose/status', auth: true, run: async (_req, res) => {
         const io = ioOf();
         const snapshot = io.expose.snapshot();
-        const body: { snapshot: ExposeSnapshot; token?: string; phoneConnected?: boolean } = {
+        const body: { snapshot: ExposeSnapshot; token?: string; phoneConnected?: boolean; customHost?: string } = {
           snapshot,
           phoneConnected: phoneConnected(io),
         };
         if (snapshot.status === 'running' && io.exposeToken() !== undefined) body.token = io.exposeToken();
+        const customHost = io.expose.getCustomHost();
+        if (customHost !== undefined) body.customHost = customHost;
         io.send(res, 200, body);
+      } },
+    // 自定义域名隧道配置（2026-12-02）：{host, token} 双字段（dashboard remotely-managed 隧道的
+    // 公网主机名 + connector token）；host 空=清除回快速隧道。不 kill 在跑进程——变更经下一次
+    // enable（重生/开启）生效；快照随 setCustomDomain 内 transition 重广播，帧面即时可见
+    { method: 'POST', path: '/expose/config', auth: true, run: async (req, res) => {
+        const io = ioOf();
+        const parsed = await io.readJson(req);
+        if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
+        const body = parsed.body as { host?: unknown; token?: unknown };
+        if (body.host !== undefined && typeof body.host !== 'string') return io.send(res, 400, { error: 'host must be a string' });
+        if (body.token !== undefined && typeof body.token !== 'string') return io.send(res, 400, { error: 'token must be a string' });
+        const r = io.expose.setCustomDomain(body.host as string | undefined, body.token as string | undefined);
+        if (!r.ok) return io.send(res, 400, { error: r.error });
+        io.send(res, 200, { snapshot: io.expose.snapshot(), customHost: io.expose.getCustomHost() });
       } },
     { method: 'POST', path: '/expose/enable', auth: true, run: async (_req, res) => {
         const io = ioOf();

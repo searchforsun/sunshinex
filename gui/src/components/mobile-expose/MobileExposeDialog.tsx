@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Check, CircleAlert, Copy, Feather, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, CircleAlert, Copy, Feather, Globe, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
 import { qrSvgDataUrl } from '../../qr';
 import { t } from '../../i18n';
 import { ModalShell } from '../../settings/components';
@@ -48,8 +48,13 @@ export function MobileExposeDialog(props: {
   readonly onClose: () => void;
   readonly onEnable: () => void;
   readonly onDisable: () => void;
+  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——配置面回显与模式徽标 */
+  readonly customHost?: string;
+  /** 配置保存回调（宿主 POST /expose/config）：null=成功；字符串=服务端错误文案行内展示。
+   *  缺席=旧测试装配/降级（配置面不渲染） */
+  readonly onSaveCustomHost?: (host: string, token: string) => Promise<string | null>;
 }): JSX.Element | null {
-  const { open, state, token, channelsConn, onClose, onEnable, onDisable } = props;
+  const { open, state, token, channelsConn, onClose, onEnable, onDisable, customHost, onSaveCustomHost } = props;
   const { status: copied, copy } = useCopyFeedback();
   /** 快捷创建入口（反馈轮 2026-11-30）：飞书=扫码 quick；Telegram=预选 manual——seq 单调递增
    *  不归零（消费后保持末值：重击同钮/换钮 seq 都严格递增，pane 按 seq 去重必放行新指令）。
@@ -58,6 +63,25 @@ export function MobileExposeDialog(props: {
   /** 二次确认（反馈轮 2026-11-30）：刷新=旧链接与二维码立即失效需重扫；停止=手机端断开——
    *  两操作都弹确认框，确认才执行 */
   const [confirmAsk, setConfirmAsk] = useState<null | 'regen' | 'stop'>(null);
+  /** 自定义域名配置面草稿（2026-12-02）：开弹窗时回显已存主机名；token 不回显（服务端不出），
+   *  每次保存都需粘贴——token 属敏感凭据。保存结果行内展示（null=成功文案/err=服务端 400 原文） */
+  const [hostDraft, setHostDraft] = useState('');
+  const [tokenDraft, setTokenDraft] = useState('');
+  const [configNote, setConfigNote] = useState<null | { kind: 'ok' | 'err'; text: string }>(null);
+  useEffect(() => {
+    if (!open) return;
+    setHostDraft(customHost ?? '');
+    setTokenDraft('');
+    setConfigNote(null);
+  }, [open, customHost]);
+  const saveCustom = (): void => {
+    if (onSaveCustomHost === undefined) return;
+    void onSaveCustomHost(hostDraft.trim(), tokenDraft.trim()).then((err) => {
+      setConfigNote(err === null
+        ? { kind: 'ok', text: t('Saved. Applies when you enable or refresh the link.', '已保存，开启或刷新链接时生效。') }
+        : { kind: 'err', text: err });
+    });
+  };
   /** 快建指令序号（反馈轮 2026-11-30 关不掉根修）：ref 单调递增永不归零——消费清 null 后重击，
    *  或外层弹窗重开致 pane 重挂（seq 游标归零），seq 都严格递增，pane 按 seq 去重必放行 */
   const autoCreateSeqRef = useRef(0);
@@ -179,6 +203,45 @@ export function MobileExposeDialog(props: {
                 <button type="button" className="primary" onClick={onEnable}>
                   {t('Enable remote access', '开启远程访问')}
                 </button>
+              </div>
+            )}
+            {/* 自定义域名隧道配置面（2026-12-02）：可选——填 Cloudflare 后台 remotely-managed 隧道的
+                公网主机名 + connector token 即切命名隧道（URL 恒定不随机）；两栏全空+保存=清除回
+                快速隧道。保存不中断在跑隧道，下一次开启/刷新链接生效 */}
+            {onSaveCustomHost !== undefined && (
+              <div className="sx-expose-custom">
+                <div className="sx-expose-custom-head">
+                  <Globe size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t('Custom domain tunnel', '自定义域名隧道')}</span>
+                  <span className={`sx-expose-custom-mode${customHost !== undefined && customHost !== '' ? ' on' : ''}`}>
+                    {customHost !== undefined && customHost !== '' ? t('Named tunnel', '命名隧道') : t('Quick tunnel', '临时链接')}
+                  </span>
+                </div>
+                <div className="sx-expose-custom-row">
+                  <input
+                    value={hostDraft}
+                    placeholder={t('phone.your.domain', 'phone.你的域名')}
+                    aria-label={t('Tunnel hostname', '隧道主机名')}
+                    spellCheck={false}
+                    onChange={(e) => setHostDraft(e.target.value)}
+                  />
+                  <input
+                    value={tokenDraft}
+                    placeholder={customHost !== undefined && customHost !== '' ? t('Token saved — paste to replace', '已保存 Token，粘贴可替换') : t('Tunnel token (eyJ…)', '隧道 Token（eyJ…）')}
+                    aria-label={t('Tunnel token', '隧道 Token')}
+                    spellCheck={false}
+                    onChange={(e) => setTokenDraft(e.target.value)}
+                  />
+                  <button type="button" onClick={saveCustom}>{t('Save', '保存')}</button>
+                </div>
+                {configNote !== null && (
+                  <p className={`sx-expose-custom-note ${configNote.kind}`} role={configNote.kind === 'err' ? 'alert' : 'status'}>
+                    {configNote.text}
+                  </p>
+                )}
+                <p className="sx-provider-hint">
+                  {t('Cloudflare dashboard → Tunnels: create one, route your hostname to this desktop, then paste the host and token here.', 'Cloudflare 后台 → Tunnels：建隧道并把你的域名指向本机，然后把主机名和 Token 粘贴到这里。')}
+                </p>
               </div>
             )}
           </div>

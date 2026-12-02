@@ -5,10 +5,27 @@ import { join, resolve } from 'node:path';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { Readable } from 'node:stream';
 
-/** 远程暴露状态（Task 1 原语层；进程管理/鉴权在后续任务建在此之上） */
-export interface ExposeState { enabled: boolean; token: string; url?: string }
+/** 远程暴露状态（Task 1 原语层；进程管理/鉴权在后续任务建在此之上）。
+ *  custom*（2026-12-02 自定义域名隧道）：非空=命名隧道（dashboard remotely-managed）模式——
+ *  spawn `tunnel run --token`（ingress 归 Cloudflare 后台管，公网主机名恒定），缺省=快速隧道
+ *  （trycloudflare 随机域名，stderr 扫 URL） */
+export interface ExposeState { enabled: boolean; token: string; url?: string; customHost?: string; customToken?: string }
 export const EXPOSE_COOKIE = 'sx_expose';
 const STATE_FILE = 'expose-state.json';
+
+/** 自定义域名主机名归一：剥 scheme/路径/端口/末斜杠，只留 hostname（小写）；形状非法（空标签/
+ *  非法字符/无点不是硬错——localhost 级内网主机名放行）返回 undefined */
+export function normalizeExposeHost(raw: string): string | undefined {
+  let h = raw.trim().toLowerCase();
+  if (h === '') return undefined;
+  try {
+    if (h.includes('://')) h = new URL(h).hostname;
+  } catch { /* 非法 URL：走下方裸 hostname 校验 */ }
+  h = h.replace(/\/+.*$/, '').replace(/:\d+$/, '');
+  if (h === '' || h.length > 253) return undefined;
+  if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/.test(h)) return undefined;
+  return h;
+}
 
 /** 32 字节随机 → 256bit base64url token（43 字符，无填充） */
 export function generateExposeToken(): string {
@@ -91,7 +108,12 @@ export function mintConsumerId(): string {
 // ====================================================================
 
 export type ExposeStatus = 'off' | 'starting' | 'running' | 'failed';
-export interface ExposeSnapshot { status: ExposeStatus; url?: string; error?: string }
+export interface ExposeSnapshot { status: ExposeStatus; url?: string; error?: string; customHost?: string }
+
+/** 命名隧道注册就绪横幅（dashboard remotely-managed 模式）：cloudflared 连上 edge 并注册第一条
+ *  连接时 stderr/stdout 打 `Registered tunnel connection`——此刻公网主机名已可用（URL=配置的
+ *  customHost，不随进程变） */
+const NAMED_READY_RE = /Registered tunnel connection/;
 
 /** node ChildProcess 的结构子集——便于测试注入 fake（EventEmitter 形态即可） */
 export interface ChildProcessLike {
@@ -196,6 +218,10 @@ export class ExposeManager {
   private url: string | undefined;
   private error: string | undefined;
   private token = '';
+  /** 自定义域名隧道配置（2026-12-02）：customHost 非空=命名隧道模式（token 模式，ingress 在
+   *  Cloudflare 后台）；档内持久化，重启 restore 自动沿用。配置变更走 POST /expose/config */
+  private customHost: string | undefined;
+  private customToken: string | undefined;
   private enabled = false; // 用户期望态（持久化面）；failed 也算期望开
   private enableInFlight = false; // enable 进行中旗（终审 P1 波顺手项 A）：starting 期重入短路防双 spawn
   private proc: ChildProcessLike | null = null; // 只存最新一个进程引用
@@ -239,7 +265,10 @@ export class ExposeManager {
     // persistState 会以内存值（''/undefined）落盘——ctor 不读档则档内 token 被擦、下次冷启 token
     // 面全换。读档初始化后 disable 幂等保留档内 token（daemon 鉴权面 readExposeToken 同源读档，
     // 两面不漂移）
-    this.token = loadExposeState(deps.dataDir)?.token ?? '';
+    const born = loadExposeState(deps.dataDir);
+    this.token = born?.token ?? '';
+    this.customHost = born?.customHost;
+    this.customToken = born?.customToken;
   }
 
   /** 二进制定位单点：vendor 内嵌命中=包内路径；未命中=PATH 字面 `cloudflared`（dev 装机兜底，不触网）。
@@ -291,6 +320,12 @@ export class ExposeManager {
     this.token = regenerate || typeof st?.token !== 'string' || st.token === '' ? generateExposeToken() : st.token;
     this.persistState();
 
+    // 命名隧道模式预检（2026-12-02）：custom token 缺席（配置面只填了主机名）直接 failed——
+    // 不进 starting 循环空转（spawn 必因 token 校验被 cloudflared 拒，退避重试无意义）
+    if (this.customHost !== undefined && (typeof this.customToken !== 'string' || this.customToken === '')) {
+      return this.failAs('Custom-domain tunnel is configured without a token — paste the tunnel token from the Cloudflare dashboard');
+    }
+
     // 二进制定位与 respawn 同一行口径（resolveBin 单点）
     const bin = this.resolveBin();
     this.transition('starting');
@@ -326,6 +361,7 @@ export class ExposeManager {
     const s: ExposeSnapshot = { status: this.status };
     if (this.url !== undefined) s.url = this.url;
     if (this.error !== undefined) s.error = this.error;
+    if (this.customHost !== undefined) s.customHost = this.customHost;
     return s;
   }
 
@@ -334,6 +370,31 @@ export class ExposeManager {
     this.token = generateExposeToken();
     this.persistState();
     return this.token;
+  }
+
+  /** 当前自定义域名（config 端点/状态帧消费；undefined=快速隧道模式） */
+  getCustomHost(): string | undefined {
+    return this.customHost;
+  }
+
+  /** 配置/清除自定义域名隧道（2026-12-02）：host 空=清除（回快速隧道）；非空=归一后连同
+   *  tunnel token 持久化。不 kill 在跑进程——变更经下一次 enable（重生）生效；当前快照随
+   *  transition 重广播（GUI 帧面即时看到 customHost 更新） */
+  setCustomDomain(rawHost: string | undefined, rawToken: string | undefined): { ok: true } | { ok: false; error: string } {
+    if (rawHost === undefined || rawHost.trim() === '') {
+      this.customHost = undefined;
+      this.customToken = undefined;
+    } else {
+      const host = normalizeExposeHost(rawHost);
+      if (host === undefined) return { ok: false, error: 'invalid hostname' };
+      const tk = typeof rawToken === 'string' ? rawToken.trim() : '';
+      if (tk === '') return { ok: false, error: 'tunnel token required' };
+      this.customHost = host;
+      this.customToken = tk;
+    }
+    this.persistState();
+    this.transition(this.status); // 原状态重广播：帧面带上新 customHost
+    return { ok: true };
   }
 
   /** daemon 启动时调用：持久态 enabled 则自动 enable（status 恒 off → 走冷启档不触发重生——
@@ -359,6 +420,10 @@ export class ExposeManager {
   private persistState(): void {
     const st: ExposeState = { enabled: this.enabled, token: this.token };
     if (this.url !== undefined) st.url = this.url;
+    if (this.customHost !== undefined) {
+      st.customHost = this.customHost;
+      st.customToken = this.customToken;
+    }
     saveExposeState(this.dataDir, st);
   }
 
@@ -392,13 +457,21 @@ export class ExposeManager {
     return this.snapshot();
   }
 
-  /** URL_RE 命中统一入口（stdout/stderr 两路 data 共用）：命中且未 running 时置 running + 持久化 url */
-  private scanUrl(buf: string): void {
+  /** URL 就绪扫描单点（stdout/stderr 两路 data 共用）：快速隧道=扫 trycloudflare 横幅 URL；
+   *  命名隧道（token 模式，2026-12-02）=URL 恒为配置的 customHost，扫 `Registered tunnel
+   *  connection` 注册就绪横幅——任一命中且未 running 时置 running + 持久化 url */
+  private scanReady(buf: string): void {
     if (this.status === 'running') return;
-    const hit = URL_RE.exec(buf);
-    if (hit === null) return;
-    this.clearRegistrationTimer();
-    this.url = hit[0];
+    if (this.customHost !== undefined) {
+      if (!NAMED_READY_RE.test(buf)) return;
+      this.clearRegistrationTimer();
+      this.url = `https://${this.customHost}`;
+    } else {
+      const hit = URL_RE.exec(buf);
+      if (hit === null) return;
+      this.clearRegistrationTimer();
+      this.url = hit[0];
+    }
     this.persistState(); // running + url 落盘（token 保留）
     this.transition('running');
     this.flushWaiters();
@@ -432,7 +505,11 @@ export class ExposeManager {
   }
 
   private startProc(bin: string): void {
-    const args = ['tunnel', '--url', `http://127.0.0.1:${this.port}`, '--no-autoupdate'];
+    // 命名隧道（token 模式，2026-12-02）：ingress 归 Cloudflare 后台（dashboard 配服务地址），
+    // 命令行不带 --url；daemon 端口粘滞（shell preferred-port 机制）保证后台配置的服务地址跨重启有效
+    const args = this.customHost !== undefined
+      ? ['tunnel', 'run', '--token', this.customToken ?? '', '--no-autoupdate']
+      : ['tunnel', '--url', `http://127.0.0.1:${this.port}`, '--no-autoupdate'];
     const proc: ChildProcessLike = this.spawnFn
       ? this.spawnFn(bin, args)
       : nodeSpawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -441,16 +518,16 @@ export class ExposeManager {
     this.stdoutBuf = '';
     this.stderrBuf = '';
     this.stderrTail = '';
-    this.log?.(`expose: spawn cloudflared tunnel --url http://127.0.0.1:${this.port}`);
+    this.log?.(`expose: spawn cloudflared ${this.customHost !== undefined ? `tunnel run --token … (named, https://${this.customHost})` : `tunnel --url http://127.0.0.1:${this.port}`}`);
     proc.stdout?.on('data', (chunk: Buffer | string) => {
       this.stdoutBuf = (this.stdoutBuf + String(chunk)).slice(-STREAM_BUF_CHARS);
-      this.scanUrl(this.stdoutBuf);
+      this.scanReady(this.stdoutBuf);
       this.watchThrottle(this.stdoutBuf);
     });
     proc.stderr?.on('data', (chunk: Buffer | string) => {
       this.stderrBuf = (this.stderrBuf + String(chunk)).slice(-STREAM_BUF_CHARS);
       this.stderrTail = this.stderrBuf.slice(-STDERR_TAIL_CHARS); // 展示面只是尾巴；扫描面用全量缓冲
-      this.scanUrl(this.stderrBuf); // 真机横幅在 stderr；URL 后随框线/提示会把 URL 推出 200 尾窗（大缓冲扫描）
+      this.scanReady(this.stderrBuf); // 真机横幅在 stderr（快速隧道=URL 横幅；命名隧道=注册就绪横幅）
       this.watchThrottle(this.stderrBuf);
     });
     proc.on('exit', (code) => this.onExit(proc, code));

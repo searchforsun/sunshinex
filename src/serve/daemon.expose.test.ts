@@ -312,3 +312,32 @@ test('⑦ daemon teardown 收割 expose 隧道（Task 4 批 B 评审阻断项）
     assert.equal(sp.procs.length, 1, '收口 kill 以引用身份识别，不计崩溃不触发重启');
   }, { exposeSpawn: sp.fn });
 });
+
+test('⑧ POST /expose/config 自定义域名隧道（2026-12-02）：host+token 归一落档、status 附 customHost、非法 400；enable 走命名 spawn（无 --url）+Registered 横幅→url=https://主机名；清除回快速', async () => {
+  const NAMED_READY = '2026-12-02T06:00:00Z INF Registered tunnel connection connIndex=0';
+  const sp = fakeSpawn((p, i) => { queueMicrotask(() => p.stderr.emit('data', Buffer.from(i === 0 ? NAMED_READY : URL_LINE))); });
+  await withDaemon(async ({ http, dataDir }) => {
+    // 配置（scheme/大小写/尾斜杠归一）
+    const cfg = await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: 'https://Phone.Example.COM/', token: ' tk-cf ' }) });
+    assert.equal(cfg.status, 200);
+    assert.equal(((await cfg.json()) as { customHost?: string }).customHost, 'phone.example.com');
+    assert.equal(((await (await fetch(`${http}/expose/status`)).json()) as { customHost?: string }).customHost, 'phone.example.com', 'status 附 customHost');
+    assert.equal(loadExposeState(dataDir)?.customHost, 'phone.example.com', '配置落档');
+    assert.equal(loadExposeState(dataDir)?.customToken, 'tk-cf');
+    // 非法 host 400（配置不变）；host 有值 token 缺 400
+    assert.equal((await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: 'bad_host', token: 't' }) })).status, 400);
+    assert.equal((await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: 'ok.example.com', token: '' }) })).status, 400);
+    // enable → 命名隧道 spawn（args 无 --url）→ Registered 横幅 → running url=配置主机名
+    const en = await fetch(`${http}/expose/enable`, { method: 'POST' });
+    assert.equal(((await en.json()) as { snapshot: ExposeSnapshot }).snapshot.url, 'https://phone.example.com');
+    assert.deepEqual(sp.calls[0]?.args, ['tunnel', 'run', '--token', 'tk-cf', '--no-autoupdate']);
+    // 清除（host 空）→ status 不再带 customHost；下一拍 enable 回快速隧道
+    const clr = await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: '', token: '' }) });
+    assert.equal(clr.status, 200);
+    assert.equal(((await clr.json()) as { customHost?: string }).customHost, undefined);
+    const again = await fetch(`${http}/expose/enable`, { method: 'POST' });
+    assert.equal(((await again.json()) as { snapshot: ExposeSnapshot }).snapshot.url, 'https://demo-test.trycloudflare.com');
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--url', `http://127.0.0.1:${new URL(http).port}`, '--no-autoupdate']);
+    assert.equal(loadExposeState(dataDir)?.customHost, undefined);
+  }, { exposeSpawn: sp.fn });
+});

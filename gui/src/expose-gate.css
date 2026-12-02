@@ -17,3 +17,25 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
 
 @keyframes sx-expose-gate-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sx-expose-gate-card-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ===== 远程访问弹窗·自定义域名隧道配置面（2026-12-02）：本文件承载 expose 面附加样式 ===== */
+.sx-expose-custom { display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); }
+.sx-expose-custom-head { display: flex; align-items: center; gap: 8px; font-size: calc(12px * var(--fz));
+  color: var(--fg-secondary); }
+.sx-expose-custom-head svg { flex: none; color: var(--fg-icon); }
+.sx-expose-custom-mode { margin-left: auto; font-size: calc(11px * var(--fz)); padding: 1px 8px;
+  border-radius: var(--radius-sm); background: var(--surface); color: var(--fg-secondary); }
+.sx-expose-custom-mode.on { color: var(--ok, #34a853); }
+.sx-expose-custom-row { display: flex; gap: 6px; }
+.sx-expose-custom-row input { flex: 1; min-width: 0; background: var(--surface); color: var(--fg);
+  border: 1px solid var(--border); border-radius: var(--radius-md); padding: 5px 8px;
+  font: calc(12px * var(--fz)) var(--font-mono); }
+.sx-expose-custom-row input:focus { outline: none; border-color: var(--border-strong, var(--border)); }
+.sx-expose-custom-row button { flex: none; min-height: 28px; padding: 4px 14px; border: none;
+  border-radius: var(--radius-md); background: var(--fg); color: var(--fg-on-solid);
+  font-size: calc(12px * var(--fz)); cursor: pointer; }
+.sx-expose-custom-row button:hover { background: color-mix(in srgb, var(--fg) 85%, #fff); }
+.sx-expose-custom-note { margin: 0; font-size: calc(12px * var(--fz)); color: var(--fg-secondary); }
+.sx-expose-custom-note.err { color: var(--err); }
+.sx-expose-custom .sx-provider-hint { margin: 0; }

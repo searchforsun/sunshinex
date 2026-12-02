@@ -139,10 +139,17 @@ export function useAppExpose(opts: {
   onExposeGateDismiss(): void;
   onExposeEnable(): void;
   onExposeDisable(): void;
+  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式） */
+  exposeCustomHost: string | undefined;
+  /** 配置保存（host+token）：null=成功；字符串=服务端错误文案（弹窗行内展示） */
+  onExposeConfigure(host: string, token: string): Promise<string | null>;
 } {
   const { connRef, connState } = opts;
   const [exposeState, setExposeState] = useState<ExposeViewState>({ status: 'off' });
   const [exposeToken, setExposeToken] = useState<string | undefined>(undefined);
+  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——status 应答/状态帧双源同步，
+   *  弹窗配置面回显与保存回调消费 */
+  const [exposeCustomHost, setExposeCustomHost] = useState<string | undefined>(undefined);
   const [exposeOpen, setExposeOpen] = useState(false);
   const [exposeUrlChanged, setExposeUrlChanged] = useState(false);
   /** 本会话即隧道进入（反馈轮④）：挂载读一次 sx-expose 标记存 state（手机刷新/重开链接进入档）；
@@ -208,11 +215,12 @@ export function useAppExpose(opts: {
     try {
       const res = await fetch(`${exposeBase()}/expose/status`);
       if (!res.ok) return;
-      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg; token?: string; phoneConnected?: boolean };
+      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg; token?: string; phoneConnected?: boolean; customHost?: string };
       const snap = body?.snapshot;
       if (snap === undefined || typeof snap.status !== 'string') return;
       setExposeState(snap);
       applyExposeConnected(typeof body.phoneConnected === 'boolean' ? body.phoneConnected : undefined);
+      setExposeCustomHost(typeof body.customHost === 'string' && body.customHost !== '' ? body.customHost : undefined);
       applyExposeToken(snap.status === 'running' && typeof body.token === 'string' && body.token !== '' ? body.token : undefined);
       if (snap.status === 'running' && typeof snap.url === 'string' && snap.url !== '') {
         if (exposeShownUrlRef.current === '') {
@@ -234,6 +242,8 @@ export function useAppExpose(opts: {
     if (snapshot === null || typeof snapshot.status !== 'string') return;
     setExposeState(snapshot);
     applyExposeConnected(phoneConnected);
+    // 自定义域名主机名随帧同步（2026-12-02 config 端点后 setCustomDomain 重广播——弹窗配置面即时回显）
+    setExposeCustomHost(typeof snapshot.customHost === 'string' && snapshot.customHost !== '' ? snapshot.customHost : undefined);
     if (snapshot.status === 'running' && typeof snapshot.url === 'string' && snapshot.url !== '') {
       if (exposeShownUrlRef.current !== snapshot.url) {
         // 换发帧:此前展示过不同 url 且本浏览器带隧道标记 → 弹窗提示重扫码
@@ -528,6 +538,28 @@ export function useAppExpose(opts: {
       }
     })();
   }, [applyExposeSnapshot]);
+  /** 自定义域名隧道配置保存（2026-12-02）：POST /expose/config {host, token}——host 空串=清除
+   *  回快速隧道。返回 null=成功；字符串=服务端 400 文案（弹窗配置面行内展示）。配置不 kill 在跑
+   *  进程——生效走下一次 enable（刷新链接/开启），应答快照即重广播面 */
+  const onExposeConfigure = useCallback(async (host: string, token: string): Promise<string | null> => {
+    try {
+      const res = await fetch(`${exposeBase()}/expose/config`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ host, token }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        return body?.error ?? `HTTP ${res.status}`;
+      }
+      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg; customHost?: string };
+      applyExposeSnapshot(body?.snapshot);
+      setExposeCustomHost(typeof body?.customHost === 'string' && body.customHost !== '' ? body.customHost : undefined);
+      return null;
+    } catch {
+      return 'Network error';
+    }
+  }, [applyExposeSnapshot]);
   /** 弹窗开（打开前先 GET /expose/status 刷一次基线/令牌——评审交接 4）;useCallback 全稳依赖=恒定身份 */
   const openExpose = useCallback((): void => {
     void fetchExposeStatus();
@@ -552,5 +584,7 @@ export function useAppExpose(opts: {
     onExposeGateDismiss,
     onExposeEnable,
     onExposeDisable,
+    exposeCustomHost,
+    onExposeConfigure,
   };
 }

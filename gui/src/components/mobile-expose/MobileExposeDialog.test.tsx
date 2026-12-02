@@ -187,4 +187,33 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     fireEvent.click(screen.getByRole('button', { name: bi('Create Feishu bot channel', '创建飞书机器人通道') }));
     expect(await screen.findByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeDefined(); // 快建=扫码件
   });
+
+  /** ⑨ 自定义域名隧道配置面（2026-12-02）：onSaveCustomHost 缺席不渲染（旧装配零感知）；在场=
+   *  面板+模式徽标+回显主机名；保存上抛裁剪值、成功/失败行内展示；两栏全空保存=清除语义上抛 */
+  it('custom-domain config panel: hidden without callback; echoes host; saves trimmed values and shows result inline', async () => {
+    const onSaveCustomHost = vi.fn(async (_host: string, _token: string): Promise<string | null> => null);
+    const first = render(<MobileExposeDialog {...makeProps({ status: 'off' })} customHost="agent.sunshinex.top" onSaveCustomHost={onSaveCustomHost} />);
+    expect(screen.getByText(bi('Custom domain tunnel', '自定义域名隧道'))).toBeDefined();
+    expect(screen.getByText(bi('Named tunnel', '命名隧道'))).toBeDefined(); // 模式徽标：已配置
+    const host = screen.getByLabelText(bi('Tunnel hostname', '隧道主机名')) as HTMLInputElement;
+    expect(host.value).toBe('agent.sunshinex.top'); // 已存主机名回显
+    fireEvent.change(host, { target: { value: '  agent2.sunshinex.top  ' } });
+    fireEvent.change(screen.getByLabelText(bi('Tunnel token', '隧道 Token')), { target: { value: ' tk-eyj ' } });
+    fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
+    await waitFor(() => expect(onSaveCustomHost).toHaveBeenCalledWith('agent2.sunshinex.top', 'tk-eyj'));
+    expect(await screen.findByText(bi('Saved. Applies when you enable or refresh the link.', '已保存，开启或刷新链接时生效。'))).toBeDefined();
+    first.unmount();
+    // 失败：服务端错误文案行内展示（role=alert）
+    const fail = vi.fn(async (): Promise<string | null> => 'invalid hostname');
+    const second = render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={fail} />);
+    fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
+    expect(await screen.findByRole('alert')).toBeDefined();
+    second.unmount();
+    // 清除：两栏全空保存 → 上抛空串（宿主/serve 端 host ''=清除回快速隧道）；未配置=临时链接徽标
+    const clear = vi.fn(async (): Promise<string | null> => null);
+    render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={clear} />);
+    expect(screen.queryByText(bi('Named tunnel', '命名隧道'))).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
+    await waitFor(() => expect(clear).toHaveBeenCalledWith('', ''));
+  });
 });
