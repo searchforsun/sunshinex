@@ -69,7 +69,7 @@ export interface AppShellPanesProps {
   sidebarFloating: LayoutReturn['sidebarFloating'];
   tabState: ReturnType<typeof emptyTabSession>;
   menuFloating: LayoutReturn['menuFloating'];
-  /** 真窄屏(≤480):浮窗抽屉近全宽,窗控簇由 .sx-drawer-wide 隐簇(2026-12-02 用户裁定) */
+  /** 真窄屏(≤480)左菜单近全宽:窗控簇由 .sx-drawer-wide 隐簇(右栏浮窗不隐,窗控正常显示) */
   narrowDrawer: LayoutReturn['narrowDrawer'];
   menuClosed: boolean;
   shellRef: MutableRefObject<HTMLDivElement | null>;
@@ -260,9 +260,10 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
         !sidebarFloating && tabState.collapsed ? 'sx-sidebar-collapsed' : '',
         // 左菜单抽屉面(2026-10-24 三轮裁定):<856 菜单自动关闭;手动重开=悬浮抽屉(fixed 左满高)
         menuFloating && !menuClosed ? 'sx-menu-float' : '',
-        // 真窄屏(手机竖屏)浮窗抽屉近全宽:右缘仅 24px 点外关闭带,与 fixed 窗控簇交叠——由 CSS 隐簇,
-        // 避免「半截 −□×」残影;中宽浮窗抽屉不隐(盖不到窗控,应正常显示)(2026-12-02 用户裁定)
-        narrowDrawer && ((menuFloating && !menuClosed) || (sidebarFloating && !tabState.collapsed)) ? 'sx-drawer-wide' : '',
+        // 左菜单真窄屏近全宽(≤480):右缘仅 24px 点外关闭带,与 fixed 窗控簇交叠——由 CSS 隐簇,
+        // 避免「半截 −□×」残影;右栏浮窗不在此列(2026-12-02 用户复裁定:右侧侧栏浮窗正常显示
+        // [|] −□×,不存在覆盖关系——窗控簇 z90 恒在右抽屉之上)
+        narrowDrawer && menuFloating && !menuClosed ? 'sx-drawer-wide' : '',
         // 群聊页在座（2026-11-28 五轮复裁定「进入群聊后去掉会话的 hover」）：会话行悬浮卡
         // fixed 高层会浮到群页之上,整壳抑制(行 hover 底色不受影响)
         groupChatId !== null ? 'sx-group-open' : '',

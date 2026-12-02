@@ -135,7 +135,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
    窗控簇,左缘圆角+投影示悬浮层级);宽度仍走 inline(渲染期钳制)。注:本规则上方曾有孤儿
    注释尾巴(开头 /* 在往返编辑中丢失),裸文本致浏览器错误恢复吞掉本条——浮窗整模式静默
    半残(抽屉恒占布局宽,dock 补偿却按悬浮让位),2026-10-24 用户实测截图定位 */
-.sx-shell.sx-sidebar-float .sx-sidebar { position: fixed; right: 0; top: 0; bottom: 0; z-index: 95; min-width: 0; max-width: none; /* z80→95(2026-12-02 用户裁定「抽屉应该覆盖 -□×」):浮窗抽屉盖住 fixed 窗控簇(z90,抽屉是临时悬浮层,开着即接管顶带);min-width:0=真窄屏近全宽抽屉不被 296 下限顶出视口 */ border-left: 2px solid var(--border); border-radius: var(--radius-win) 0 0 var(--radius-win); box-shadow: -16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24 用户裁定:抽屉圆角对齐客户端 */
+.sx-shell.sx-sidebar-float .sx-sidebar { position: fixed; right: 0; top: 0; bottom: 0; z-index: 80; min-width: 0; max-width: none; /* z 恒 80(2026-12-02 用户复裁定「右侧侧栏是浮窗,应该正常显示 [|] −□×,不存在覆盖关系」):窗控簇 z90 正常浮于右抽屉之上、可见可点——右抽屉不做任何隐簇/覆盖;min-width:0=真窄屏近全宽抽屉不被 296 下限顶出视口 */ border-left: 2px solid var(--border); border-radius: var(--radius-win) 0 0 var(--radius-win); box-shadow: -16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24 用户裁定:抽屉圆角对齐客户端 */
 /* 2026-10-24 三轮裁定:左菜单抽屉(<856 手动重开态)——fixed 左满高悬浮,宽走 --menu-w(渲染
    钳制值),右缘圆角+投影示层级;拖宽手柄抽屉态无意义隐藏。选中会话/设置/新会话即自动收(App 侧) */
 .sx-shell.sx-menu-float .sx-menu { position: fixed; left: 0; top: 0; bottom: 0; z-index: 95; width: var(--menu-w); padding-top: 0; /* 2026-10-24 用户裁定:抽屉头与窗控簇同高对齐(旧 G10-C13 padding-top:8 下移 8.8 视觉) */ min-width: 0; max-width: calc(100vw - 24px); border-right: 2px solid var(--border); border-radius: 0 var(--radius-win) var(--radius-win) 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24:width 显式落 --menu-w(占位宽拆分后抽屉宽不受 --menu-occ 影响);圆角对齐客户端 */ /* 帽 86vw→100vw−24(2026-12-02 用户裁定「手机/窄边框抽屉宽一些」):宽度由 use-shell-layout 真窄屏(≤480)drawerWideW 落值,480 以上仍是窄抽屉;帽只防越视口;min-width:0 防 240 下限顶出窄屏 */ /* 2026-12-02 z80→95(用户裁定「抽屉应该覆盖 -□×」):浮窗抽屉盖住 fixed 窗控簇(z90),开着即接管顶带;模态(120)/连接门(max)仍在抽屉之上 */
@@ -5421,9 +5421,9 @@ body:has(.sx-editor-modal-backdrop) .sx-wincontrols,
 body:has(.modal-overlay) .sx-wincontrols,
 body:has(.sx-settings-overlay) .sx-wincontrols,
 body:has(.sx-expose-gate) .sx-wincontrols,
-/* 真窄屏(≤480)近全宽抽屉在座才隐簇(2026-12-02 用户裁定「不是主动覆盖吗,为什么要隐藏」):
-   该档抽屉宽=视口−24,右缘 24px 点外关闭带与窗控簇交叠,只抬 z 会留「半截 −□×」残影;
-   中宽浮窗抽屉盖不到窗控,不隐簇——窗控正常显示在抽屉右侧(重叠时由 z95 主动覆盖) */
+/* 仅左侧菜单真窄屏(≤480)近全宽抽屉隐簇(2026-12-02 用户复裁定):该档抽屉宽=视口−24,右缘
+   24px 点外关闭带与窗控簇交叠,只抬 z 会留「半截 −□×」残影;右侧栏浮窗**不隐簇**——窗控簇
+   z90 恒在其上正常显示(用户裁定「右侧侧栏是浮窗,应该正常显示 [|] −□×,不存在覆盖关系」) */
 body:has(.sx-drawer-wide) .sx-wincontrols { visibility: hidden; }
 
 /* ===== 远程暴露反馈轮(2026-11-29)进入过程与异常态面 ===== */
