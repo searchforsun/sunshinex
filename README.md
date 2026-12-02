@@ -29,20 +29,22 @@
 </p>
 <p align="center"><b>对话工作台</b> — 长任务流式输出，Markdown / 表格 / 代码块完整渲染，改动一键查看 Diff</p>
 
-## 产品功能
+## 功能亮点
 
-- **三面入口，同一引擎**：CLI 执行面 + TUI（对标 Claude Code，35 个斜杠命令）+ GUI 桌面端/浏览器（对标 Codex 工作台），共用同一会话内核，会话互通。
-- **Sunx 编排会话与群组**：路由型编排智能体——只拆解分派不执行，后台子任务完成自动唤醒接续；一 Sunx 一独立持久化域，侧栏 SUNX 分组（群组二级树）；群聊页向多个 Sunx 群发任务（@成员/@全体、引用芯片、命令透传），成员互发跨 Sunx 对等消息（send_sunx_messages），看板总览挂群聊页右缘。
-- **GUI 工作台**：15 类页签——对话、Git 审查、任务 DAG、子智能体转录、PTY 终端、内置浏览器（元素拾取）、产物库、记忆、学习技能等；左栏 VSCode 式目录树 + 全层级搜索。
-- **定时任务**：daemon 级调度，落点三种——新建项目会话 / 发已有 Sunx / 发通道绑定聊天（分钟到月度及自定义间隔，支持截止、停启、逐次执行记录），停运/休眠唤醒后到期只补跑一次；会话内可自然语言创建（`create_scheduled_task`）。
-- **IM 通道接入**：飞书 / Telegram 机器人，消息绑定会话双向收发，远程聊天命令（/new /stop /status /model 等 17 条），单聊群聊皆可，通道会话可选 Sunx 编排模式（带品性模板），飞书侧自动权限自检。
-- **多 Agent 编排**：任务板（五态 + 依赖 + 审批门 + 裁决）、长驻 teammate、外部 CLI 执行体（如 claude code）、定向消息，kill -9 崩溃可恢复。
-- **长任务稳定可靠**：验收修正环 + 消息排队（可编辑/重排/插队）+ 跨天 resume、rewind 回退、fork 分叉；计划模式先规划后执行，Worktree 隔离并行任务。
-- **生产级安全**：权限三档（read-only / acceptEdits / full-access）、审批三态（allow / deny / always）、破坏性命令底线拦截、Linux 下 Landlock 内核围栏。
-- **记忆、知识库与联网**：三级记忆注入、学习技能自动沉淀、知识库向量检索（kb_search）；webfetch / websearch 开箱即用。
-- **模型面**：任意 OpenAI 协议兼容供应商，三档算力路由，思考强度七档自动降级，图片输入三面通用；checksum 门禁上下文压缩，超长会话不失真。
-- **开放扩展**：MCP 兼容（热载）、技能多根就近遮蔽（兼容 `.claude` / `.codex` / `.cursor` / `.agents` 资产）、插件治理（内置 browser-use / computer-use）。
-- **一份代码，三平台**：Windows / macOS / Linux 全平台支持，3200+ 自动化测试 + `selfcheck` 全链路自检守护。
+| 功能域 | 亮点 |
+|:---|:---|
+| **三面入口，同一引擎** | TUI 第一入口，对标 Claude Code（35 个斜杠命令）<br>GUI 桌面端 / 浏览器双形态，对标 Codex 工作台<br>CLI 基础执行面——三面共用同一会话内核，会话互通 |
+| **Sunx 编排会话与群组** | 路由型编排智能体：只拆解分派，不亲自执行<br>后台子任务完成自动唤醒接续；一 Sunx 一独立持久化域<br>侧栏 SUNX 分组（群组二级树）+ 看板总览<br>群聊页向多个 Sunx 群发任务（@成员 / @全体、引用芯片、命令透传）；成员间跨 Sunx 对等消息 |
+| **GUI 工作台** | 15 类页签：对话 / Git 审查 / 任务 DAG / 子智能体转录 / PTY 终端 / 内置浏览器 / 产物库 / 记忆 / 学习技能等<br>内置浏览器支持元素拾取<br>左栏 VSCode 式目录树 + 全层级搜索 |
+| **定时任务** | daemon 级调度，到点自动派发任务；落点三种：新建项目会话 / 发已有 Sunx / 发通道绑定聊天<br>周期分钟到月度及自定义间隔，支持截止时间、停启开关、逐次执行记录<br>停运 / 休眠唤醒后到期任务只补跑一次；会话内可用自然语言创建（`create_scheduled_task`） |
+| **IM 通道接入** | 飞书 / Telegram 机器人，消息绑定会话双向收发<br>远程聊天命令 17 条（/new /stop /status /model 等），单聊群聊皆可<br>通道会话可选 Sunx 编排模式（带品性模板）；飞书侧自动权限自检 |
+| **多 Agent 编排** | 任务板：五态流转 + 依赖 + 审批门 + 裁决<br>长驻 teammate + 外部 CLI 执行体（如 claude code）+ 定向消息<br>kill -9 崩溃可恢复 |
+| **长任务稳定可靠** | 验收修正环 + 消息排队（可编辑 / 重排 / 插队）<br>跨天 resume · rewind 回退 · fork 分叉<br>计划模式先规划后执行；Worktree 隔离并行任务 |
+| **生产级安全** | 权限三档：read-only / acceptEdits / full-access<br>审批三态（allow / deny / always）+ 破坏性命令底线拦截<br>Linux 下 Landlock 内核围栏 |
+| **记忆与知识库** | 全局 / 项目 / 会话三级记忆注入；学习技能自动沉淀<br>知识库向量检索（kb_search）<br>webfetch / websearch 联网开箱即用 |
+| **模型面** | 任意 OpenAI 协议兼容供应商；三档算力路由；思考强度七档自动降级<br>图片输入三面通用<br>checksum 门禁上下文压缩，超长会话不失真 |
+| **开放扩展** | MCP 协议兼容（热载）<br>技能多根就近遮蔽，兼容 `.claude` / `.codex` / `.cursor` / `.agents` 既有资产<br>插件治理（内置 browser-use / computer-use 样例） |
+| **一份代码，三平台** | Windows / macOS / Linux 全平台支持<br>3200+ 自动化测试 + `selfcheck` 全链路自检守护 |
 
 ## 架构
 
