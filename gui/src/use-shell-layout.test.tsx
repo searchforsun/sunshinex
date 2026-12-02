@@ -49,6 +49,7 @@ function Probe(props: { settingsOpen: boolean }): React.ReactElement {
       data-testid="menu"
       data-menu-w={layout.menuRenderW}
       data-sidebar-w={layout.sidebarRenderW}
+      data-narrow-drawer={layout.narrowDrawer ? '1' : '0'}
       data-sidebar-floating={layout.sidebarFloating ? '1' : '0'}
       className={layout.menuFloating ? 'sx-menu-float' : ''}
     >
@@ -80,6 +81,7 @@ describe('use-shell-layout 真窄屏浮窗抽屉近全宽(2026-12-02 用户裁�
     const menu = screen.getByTestId('menu');
     expect(menu.className).toContain('sx-menu-float');
     expect(menu.dataset.sidebarFloating).toBe('1');
+    expect(menu.dataset.narrowDrawer).toBe('1');
     expect(menu.dataset.menuW).toBe('366');
     expect(menu.dataset.sidebarW).toBe('366');
   });
@@ -90,6 +92,7 @@ describe('use-shell-layout 真窄屏浮窗抽屉近全宽(2026-12-02 用户裁�
     const menu = screen.getByTestId('menu');
     expect(menu.className).toContain('sx-menu-float');
     expect(menu.dataset.sidebarFloating).toBe('1');
+    expect(menu.dataset.narrowDrawer).toBe('0');
     expect(menu.dataset.menuW).toBe('240');
     expect(menu.dataset.sidebarW).toBe('296');
   });

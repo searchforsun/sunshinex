@@ -5421,10 +5421,10 @@ body:has(.sx-editor-modal-backdrop) .sx-wincontrols,
 body:has(.modal-overlay) .sx-wincontrols,
 body:has(.sx-settings-overlay) .sx-wincontrols,
 body:has(.sx-expose-gate) .sx-wincontrols,
-/* 浮窗抽屉在座同步隐簇(2026-12-02 用户裁定「抽屉应该覆盖 -□×」):抽屉是临时悬浮层,开着即接管
-   顶带;仅抬 z 会留「近全宽抽屉右缘 24px 缝里露半截钮」的残影,显式隐簇一并消掉,层收即复 */
-body:has(.sx-menu-float) .sx-wincontrols,
-body:has(.sx-sidebar-float) .sx-wincontrols { visibility: hidden; }
+/* 真窄屏(≤480)近全宽抽屉在座才隐簇(2026-12-02 用户裁定「不是主动覆盖吗,为什么要隐藏」):
+   该档抽屉宽=视口−24,右缘 24px 点外关闭带与窗控簇交叠,只抬 z 会留「半截 −□×」残影;
+   中宽浮窗抽屉盖不到窗控,不隐簇——窗控正常显示在抽屉右侧(重叠时由 z95 主动覆盖) */
+body:has(.sx-drawer-wide) .sx-wincontrols { visibility: hidden; }
 
 /* ===== 远程暴露反馈轮(2026-11-29)进入过程与异常态面 ===== */
 /* 手机档状态横幅:顶条固定(kicked=err 语义变体;status=提示性)——z 高于主面低于模态(90 窗控) */

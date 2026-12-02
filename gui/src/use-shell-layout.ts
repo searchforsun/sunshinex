@@ -41,6 +41,8 @@ interface ShellLayout {
   readonly menuRenderW: number;
   /** 右栏实际占宽(未渲染=0:欢迎页/折叠/settings/浮窗态——浮窗不挤占主栏/composer) */
   readonly sidebarOccupied: number;
+  /** 真窄屏(≤480 本地 px):浮窗抽屉取近全宽,窗控簇隐簇由 .sx-drawer-wide 消费 */
+  readonly narrowDrawer: boolean;
   /** 右栏渲染期钳制宽(浮窗态=抽屉宽 drawerWideW/window 折算;CSS --drawer-w 消费) */
   readonly sidebarRenderW: number;
   /** 右栏拖宽边条 mousedown 手柄 */
@@ -214,6 +216,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
     setMenuClosed,
     closeMenuDrawer,
     menuRenderW,
+    narrowDrawer,
     sidebarOccupied,
     sidebarRenderW,
     startResize,
