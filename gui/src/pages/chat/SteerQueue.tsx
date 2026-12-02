@@ -35,8 +35,15 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
   const { queued, queueFolded, queuePaused, onResumeQueue, setQueueFolded, setQueued, conn, sessionId, refreshQueued, pauseAndSend, setInput, setImages, entryTexts } = props;
   /** 在途条(立即/插入已点、正文未落):seq 集;任一在途=全部行动作锁定(防连点竞态) */
   const [inflight, setInflight] = useState<ReadonlySet<number>>(() => new Set());
-  // 收口:队列帧已摘除(daemon 已消费)或文本命中正文(用户条落出)即撤转圈
+  // 收口:队列帧已摘除(daemon 已消费)或文本命中正文(用户条落出)即撤转圈。
+  // 2026-11-29 用户裁定「插入转圈过程中点暂停,也要暂停发送重回队列,避免死锁」:暂停横幅在场
+  // (会话已中断,队列暂停)=在途插入不会被注入,文本永不落正文且队列帧不摘——转圈永久锁死全部
+  // 动作(死锁本体);此态下在途条一律解除转圈重回普通排队行(条目仍在队列帧=未被消费,四动作恢复)
   useEffect(() => {
+    if (queuePaused === true) {
+      setInflight((prev) => (prev.size === 0 ? prev : new Set()));
+      return;
+    }
     setInflight((prev) => {
       if (prev.size === 0) return prev;
       const next = new Set<number>();
@@ -48,7 +55,7 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
       }
       return next.size === prev.size ? prev : next;
     });
-  }, [queued, entryTexts]);
+  }, [queued, entryTexts, queuePaused]);
   const markInflight = (seq: number): void => setInflight((s) => (s.has(seq) ? s : new Set(s).add(seq)));
   const locked = inflight.size > 0;
   return (
