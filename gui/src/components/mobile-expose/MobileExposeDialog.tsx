@@ -294,8 +294,25 @@ export function MobileExposeDialog(props: {
               <div className="sx-expose-custom-body">
                 {window.location.port !== '' && (
                   <div className="sx-expose-custom-row">
-                    <label>{t('Local service URL', '本机服务地址')}</label>
-                    <code>{`http://localhost:${window.location.port}`}</code>
+                    <label htmlFor="sx-expose-custom-local">{t('Local service URL', '本机服务地址')}</label>
+                    <div className="sx-expose-custom-field">
+                      <input
+                        id="sx-expose-custom-local"
+                        readOnly
+                        value={`http://localhost:${window.location.port}`}
+                        onFocus={(e) => e.target.select()}
+                      />
+                      <button
+                        type="button"
+                        className="sx-expose-custom-copy"
+                        aria-label={copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+                        onClick={() => copy(`http://localhost:${window.location.port}`)}
+                      >
+                        {copied === 'ok'
+                          ? <Check size={13} strokeWidth={2.25} aria-hidden="true" />
+                          : <Copy size={13} strokeWidth={1.75} aria-hidden="true" />}
+                      </button>
+                    </div>
                   </div>
                 )}
                 <div className="sx-expose-custom-row">

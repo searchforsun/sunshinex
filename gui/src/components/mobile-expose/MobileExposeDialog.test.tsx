@@ -197,9 +197,12 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     // 主面板：仅入口钮+主机名徽标，无内联输入框
     fireEvent.click(screen.getByRole('button', { name: bi('Configure custom domain', '配置自定义域名') }));
     expect(screen.getByText('agent.sunshinex.top')).toBeDefined(); // 入口行徽标
-    // 弹窗在座：三行 + 本机服务地址（jsdom 缺省 localhost:3000）+「?」帮助钮直达指南
+    // 弹窗在座：三行 + 本机服务地址（只读输入框 http://localhost:<jsdom 端口 3000>，行尾复制钮）
     expect(screen.getByText(bi('Custom domain tunnel', '自定义域名隧道'))).toBeDefined();
-    expect(screen.getByText(/localhost:\d+/)).toBeDefined();
+    const localInput = screen.getByLabelText(bi('Local service URL', '本机服务地址')) as HTMLInputElement;
+    expect(localInput.value).toMatch(/^http:\/\/localhost:\d+$/);
+    fireEvent.click(screen.getByRole('button', { name: bi('Copy', '复制') }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(localInput.value));
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
     fireEvent.click(screen.getByRole('button', { name: bi('Setup guide', '配置指南') }));
     expect(openSpy).toHaveBeenCalledWith('https://github.com/searchforsun/sunshinex/blob/main/docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md', '_blank', 'noopener,noreferrer');
