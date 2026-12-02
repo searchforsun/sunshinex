@@ -11,7 +11,7 @@ import type { ChatEntry } from '../../chat-reducer';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { SunxMark } from '../../sunx-icon';
 import { WelcomeLogo } from '../../welcome/welcome-logo';
-import { platformMeta } from '../../sidebar/use-menu-channels';
+import { platformMeta } from '../../channel-platforms';
 import { useUsageStats } from '../../usage-stats';
 import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate } from './transcript-units';
 import { rememberUnitHeight, unitHeightsFor } from './unit-heights';

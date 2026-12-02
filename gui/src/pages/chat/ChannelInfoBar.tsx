@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n';
 import { pathBasename, relTime } from '../../ui-util';
-import { platformMeta } from '../../sidebar/use-menu-channels';
+import { platformMeta } from '../../channel-platforms';
 import { splitBindingKey } from './use-channel-bound';
 import type { ChannelBindingMsg, ChannelConfigMsg } from '../../connection-api';
 import type { WorkspaceRow } from '../../connection';

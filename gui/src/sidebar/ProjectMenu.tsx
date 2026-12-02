@@ -27,7 +27,7 @@ import { ProjectsSection } from './project-menu-projects';
 import { RecentsSection } from './project-menu-recents';
 import { SunxSection } from './project-menu-sunx';
 import { ChannelsSection } from './project-menu-channels';
-import { CHANNELS_CHANGED_EVENT } from './use-menu-channels';
+import { CHANNELS_CHANGED_EVENT } from '../channel-platforms';
 import { ArchiveSection } from './archive-group';
 import { PinnedSection } from './pinned-section';
 import type { PinEntry } from './pin-store';

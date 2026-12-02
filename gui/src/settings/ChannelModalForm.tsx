@@ -2,7 +2,7 @@ import { FolderOpen } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import { t } from '../i18n';
 import { isRemoteExpose } from '../ui-util';
-import { CHANNEL_PLATFORMS, platformMeta } from '../sidebar/use-menu-channels';
+import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner, ModalField } from './components';
 import { MultiSelect, SecretInput, Select } from './controls';
 

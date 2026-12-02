@@ -2,7 +2,7 @@ import { Clock3, Folder, History, MessageSquare, MoreHorizontal, Pencil, Play, T
 import { t } from '../i18n';
 import { pathBasename } from '../ui-util';
 import { SunxIcon } from '../sunx-icon';
-import { platformMeta } from '../sidebar/use-menu-channels';
+import { platformMeta } from '../channel-platforms';
 import { whenOf, whenSummary } from './cycle';
 import type { ScheduleJobView, ScheduleTargetKind } from '../connection';
 

@@ -14,7 +14,7 @@ import { useCopyFeedback } from '../../use-copy-feedback';
 import type { ChatEntry } from '../../chat-reducer';
 import type { WakeRef } from '../../../../src/session/entry';
 import { buildMdComponents, RefTokenChip, rebuildPickTokens, renderMentionSpans, splitBrowserFences, useDirResolver, MarkdownCached, renderMdCached } from '../Chat';
-import { platformMeta } from '../../sidebar/use-menu-channels';
+import { platformMeta } from '../../channel-platforms';
 import { RunChangesBar, RunFooter, TipButton } from './RunFooter';
 import { ArtifactsStrip } from './ArtifactsStrip';
 import { useChangeCards } from '../../change-cards';

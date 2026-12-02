@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { CHANNEL_PLATFORMS } from '../sidebar/use-menu-channels';
+import { CHANNEL_PLATFORMS } from '../channel-platforms';
 import type { ChannelConfigMsg, ChannelHealthRowMsg } from '../connection-api';
 
 /**

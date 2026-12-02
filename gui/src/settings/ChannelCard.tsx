@@ -1,6 +1,6 @@
 import { Pencil, PlugZap, ShieldCheck, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
-import { platformMeta, supportsPermissionCheck } from '../sidebar/use-menu-channels';
+import { platformMeta, supportsPermissionCheck } from '../channel-platforms';
 import { Switch } from './components';
 import { allowLabel, displayNameOf, modeLabel, platformLabel } from './channel-drafts';
 import type { ChannelDraft } from './channel-drafts';

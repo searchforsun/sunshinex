@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { errText, pathBasename } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { SunxIcon } from '../sunx-icon';
-import { platformMeta } from '../sidebar/use-menu-channels';
+import { platformMeta } from '../channel-platforms';
 import type { Connection, ScheduleJobView, ScheduleRunStatus, ScheduleRunView, ScheduleRunTrigger, ScheduleTargetKind } from '../connection';
 
 /**

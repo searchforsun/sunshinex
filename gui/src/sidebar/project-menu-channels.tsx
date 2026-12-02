@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { Archive, ChevronRight, Settings } from 'lucide-react';
 import { t, useLanguage } from '../i18n';
 import { SessionRow as SessionRowView, useConfirmOutsideCancel } from './project-menu-util';
-import { platformMeta } from './use-menu-channels';
+import { platformMeta } from '../channel-platforms';
 import type { ChannelSessionRow } from './use-menu-channels';
 
 /**
