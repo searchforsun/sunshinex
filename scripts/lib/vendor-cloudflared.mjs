@@ -67,16 +67,22 @@ export async function ensureCloudflaredVendor({ vendorDir, version, sha256Table,
       continue;
     }
     const got = sha256Of(src);
-    if (got !== sha256Table[asset].toLowerCase()) die(`sha256 不符：${asset}（期望 ${sha256Table[asset]}，实得 ${got}）`);
+    // 容错口径与下载失败路径（上 catch）同规：release/当前平台=硬闸 die；install 非当前平台=warn 略
+    // （2026-12-02 实测：GitHub release 资产断流时 darwin 件解压/验 hash 失败曾把 win 部署链整条 die 死）
+    const fatal = (msg) => {
+      if (mode === 'release' || a.name === currentPlatform) die(msg);
+      say(`warn：${a.name} 非当前平台校验/解压失败（略）——${msg}`);
+    };
+    if (got !== sha256Table[asset].toLowerCase()) { fatal(`sha256 不符：${asset}（期望 ${sha256Table[asset]}，实得 ${got}）`); continue; }
     downloaded.add(asset);
     if (a.tgz) {
       // tgz 顶层即单二进制 cloudflared——解出后改名落位（运行时不复解，信任链=tgz hash 此处单次闭合）
       const ex = path.join(dl, `extract-${a.name}`);
       fs.mkdirSync(ex, { recursive: true });
       const tar = spawnSync('tar', ['-xzf', src, '-C', ex], { stdio: 'inherit' });
-      if (tar.status !== 0) die(`tgz 解压失败：${asset}`);
+      if (tar.status !== 0) { fatal(`tgz 解压失败：${asset}`); continue; }
       const bin = path.join(ex, 'cloudflared');
-      if (!fs.existsSync(bin)) die(`tgz 解压后未找到 cloudflared 二进制：${asset}`);
+      if (!fs.existsSync(bin)) { fatal(`tgz 解压后未找到 cloudflared 二进制：${asset}`); continue; }
       fs.copyFileSync(bin, dest);
     } else {
       fs.copyFileSync(src, dest);
