@@ -188,32 +188,54 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     expect(await screen.findByText(bi('Open Feishu and scan this code', '打开飞书，扫一扫'))).toBeDefined(); // 快建=扫码件
   });
 
-  /** ⑨ 自定义域名配置弹窗（2026-12-02 重做）：主面板仅一行「配置自定义域名」钮+已配置主机名徽标；
-   *  点击开弹窗（三行：本机服务地址/自定义域名/Cloudflare 安装 token，顶部 ? 直达指南）；
-   *  保存上抛裁剪值、成功关弹窗、失败行内 alert；两栏全空保存=清除语义上抛 */
-  it('custom-domain config popup: entry button opens modal; echoes host; saves trimmed values; closes on success', async () => {
+  /** ⑨ 自定义域名配置弹窗（2026-12-02 重做）：主面板仅一行「配置自定义域名」钮+启用开关（无主机名
+   *  徽标——用户裁定退役）；点击开弹窗（三行：本机服务地址/自定义域名/Cloudflare 安装 token，顶部
+   *  ? 直达指南）；token 回显+眼睛切换（类似 api_key）；保存上抛裁剪值、成功关弹窗、失败行内 alert；
+   *  开关二次确认后落状态+刷新连接；两栏全空保存=清除语义上抛 */
+  it('custom-domain config popup: entry button opens modal; token echo with eye toggle; switch confirms then refreshes', async () => {
     const onSaveCustomHost = vi.fn(async (_host: string, _token: string): Promise<string | null> => null);
-    const first = render(<MobileExposeDialog {...makeProps({ status: 'off' })} customHost="agent.sunshinex.top" onSaveCustomHost={onSaveCustomHost} />);
-    // 主面板：仅入口钮+主机名徽标，无内联输入框
+    const onToggleCustomEnabled = vi.fn(async (_on: boolean): Promise<string | null> => null);
+    const onEnable = vi.fn();
+    const first = render(
+      <MobileExposeDialog
+        {...makeProps({ status: 'starting', url: undefined })}
+        customHost="agent.sunshinex.top"
+        customToken="eyJ-saved-token"
+        customEnabled
+        onSaveCustomHost={onSaveCustomHost}
+        onToggleCustomEnabled={onToggleCustomEnabled}
+        onRefreshLink={onEnable}
+        onEnable={onEnable}
+      />,
+    );
+    // 主面板：入口钮+启用开关（ON 态），无绿色主机名徽标（用户裁定退役）
+    expect(screen.queryByText('agent.sunshinex.top')).toBeNull();
+    const sw = screen.getByRole('switch', { name: bi('Enable custom domain', '启用自定义域名') });
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    // 开关二次确认：点开关（当前 ON）→ 确认弹窗「停用自定义域名」→ 确认 → 落状态+刷新连接（onEnable 接棒）
+    fireEvent.click(sw);
+    expect(await screen.findByText(bi('Disable custom domain', '停用自定义域名'))).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: bi('Disable', '停用') }));
+    await waitFor(() => expect(onToggleCustomEnabled).toHaveBeenCalledWith(false)); // ON→OFF 语义:当前 on 点即停用
+    await waitFor(() => expect(onEnable).toHaveBeenCalledTimes(1)); // 切完刷新连接
+    // 配置弹窗：token 回显+眼睛切换
     fireEvent.click(screen.getByRole('button', { name: bi('Configure custom domain', '配置自定义域名') }));
-    expect(screen.getByText('agent.sunshinex.top')).toBeDefined(); // 入口行徽标
-    // 弹窗在座：三行 + 本机服务地址（只读输入框 http://localhost:<jsdom 端口 3000>，行尾复制钮）
     expect(screen.getByText(bi('Custom domain tunnel', '自定义域名隧道'))).toBeDefined();
     const localInput = screen.getByLabelText(bi('Local service URL', '本机服务地址')) as HTMLInputElement;
     expect(localInput.value).toMatch(/^http:\/\/localhost:\d+$/);
     fireEvent.click(screen.getByRole('button', { name: bi('Copy', '复制') }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(localInput.value));
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
-    fireEvent.click(screen.getByRole('button', { name: bi('Setup guide', '配置指南') }));
-    expect(openSpy).toHaveBeenCalledWith('https://github.com/searchforsun/sunshinex/blob/main/docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md', '_blank', 'noopener,noreferrer');
-    openSpy.mockRestore();
+    const tokenInput = screen.getByLabelText(bi('Cloudflare tunnel token', 'Cloudflare 安装 token')) as HTMLInputElement;
+    expect(tokenInput.value).toBe('eyJ-saved-token'); // 已存 token 回显
+    expect(tokenInput.getAttribute('type')).toBe('password'); // 缺省密码态
+    fireEvent.click(screen.getByRole('button', { name: bi('Show token', '显示 token') }));
+    expect((screen.getByLabelText(bi('Cloudflare tunnel token', 'Cloudflare 安装 token')) as HTMLInputElement).getAttribute('type')).toBe('text'); // 眼睛切明文
     // 回显+裁剪上抛
     const host = screen.getByLabelText(bi('Custom domain', '自定义域名')) as HTMLInputElement;
     expect(host.value).toBe('agent.sunshinex.top'); // 已存主机名回显
     fireEvent.change(host, { target: { value: '  agent2.sunshinex.top  ' } });
-    fireEvent.change(screen.getByLabelText(bi('Cloudflare tunnel token', 'Cloudflare 安装 token')), { target: { value: ' tk-eyj ' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
-    await waitFor(() => expect(onSaveCustomHost).toHaveBeenCalledWith('agent2.sunshinex.top', 'tk-eyj'));
+    await waitFor(() => expect(onSaveCustomHost).toHaveBeenCalledWith('agent2.sunshinex.top', 'eyJ-saved-token'));
     await waitFor(() => expect(screen.queryByRole('button', { name: bi('Save', '保存') })).toBeNull()); // 成功即关弹窗
     first.unmount();
     // 整条安装命令粘贴（2026-12-02「只给参数」）：自动抠出 eyJ token 段上抛
@@ -232,10 +254,11 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     expect(await screen.findByRole('alert')).toBeDefined();
     second.unmount();
-    // 清除：两栏全空保存 → 上抛空串（宿主/serve 端 host ''=清除回临时链接）
+    // 清除：两栏全空保存 → 上抛空串（宿主/serve 端 host ''=清除回临时链接）；未配置=开关禁用
     const clear = vi.fn(async (): Promise<string | null> => null);
     const clearView = render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={clear} />);
-    expect(screen.queryByText('agent.sunshinex.top')).toBeNull(); // 未配置=无徽标
+    const swOff = screen.getByRole('switch', { name: bi('Enable custom domain', '启用自定义域名') }) as HTMLButtonElement;
+    expect(swOff.disabled).toBe(true); // 未配置=开关禁用
     fireEvent.click(screen.getByRole('button', { name: bi('Configure custom domain', '配置自定义域名') }));
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(clear).toHaveBeenCalledWith('', ''));

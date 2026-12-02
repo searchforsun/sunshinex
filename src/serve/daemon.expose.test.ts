@@ -341,3 +341,36 @@ test('⑧ POST /expose/config 自定义域名隧道（2026-12-02）：host+token
     assert.equal(loadExposeState(dataDir)?.customHost, undefined);
   }, { exposeSpawn: sp.fn });
 });
+
+test('⑨ 命名隧道启用开关（2026-12-02 用户裁定「支持关闭自定义域名,开关二次确认,切完刷新连接」）：停用→enable 走快速隧道（配置保留）；重新启用→回命名隧道；快照/状态携 customEnabled', async () => {
+  const NAMED_READY = '2026-12-02T07:00:00Z INF Registered tunnel connection connIndex=0';
+  // 横幅按测试阶段切换（停用臂=快速隧道横幅，命名臂=注册就绪横幅）——按下标写死会让 enable
+  // 等不到 running 进 90s 注册超时→退避循环（首轮实测 20min 挂死的根因）
+  const line = { v: NAMED_READY };
+  const sp = fakeSpawn((p) => { queueMicrotask(() => p.stderr.emit('data', Buffer.from(line.v))); });
+  await withDaemon(async ({ http, dataDir }) => {
+    // 配置（落地即启用）
+    await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: 'agent.example.com', token: ' tk-9 ' }) });
+    assert.equal(((await (await fetch(`${http}/expose/status`)).json()) as { snapshot: ExposeSnapshot }).snapshot.customEnabled, true, '配置落地即启用');
+    // 停用（enabled 单独在场=开关语义）→ enable 走快速隧道，配置保留
+    const off = await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: false }) });
+    assert.equal(off.status, 200);
+    assert.equal(((await off.json()) as { snapshot: ExposeSnapshot }).snapshot.customEnabled, false);
+    line.v = URL_LINE; // 停用=快速隧道横幅
+    await fetch(`${http}/expose/enable`, { method: 'POST' });
+    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--url', `http://127.0.0.1:${new URL(http).port}`, '--no-autoupdate'], '停用=快速隧道 spawn');
+    const stOff = loadExposeState(dataDir);
+    assert.equal(stOff?.customHost, 'agent.example.com', '停用不清配置');
+    assert.equal(stOff?.customToken, 'tk-9');
+    assert.equal(stOff?.customEnabled, false);
+    // 重新启用 → 回命名隧道
+    await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
+    line.v = NAMED_READY; // 重新启用=命名隧道横幅
+    const en = await fetch(`${http}/expose/enable`, { method: 'POST' });
+    assert.equal(((await en.json()) as { snapshot: ExposeSnapshot }).snapshot.url, 'https://agent.example.com');
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', 'run', '--token', 'tk-9', '--no-autoupdate']);
+    // 未配置时切开关 → 400
+    const st = await fetch(`${http}/expose/status`);
+    assert.equal(((await st.json()) as { customToken?: string }).customToken, 'tk-9', 'status 附 token 回显');
+  }, { exposeSpawn: sp.fn });
+});

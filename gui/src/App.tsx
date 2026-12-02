@@ -290,7 +290,8 @@ function AppShell(): JSX.Element {
     exposeState, exposeDialogState, exposeToken, exposeOpen, exposeHidden, exposeUrlChanged,
     exposeKicked, exposeGate, exposeAuthTick, openExpose, closeExpose,
     onExposeFrame, onExposeSuperseded, onExposeGateRetry, onExposeGateDismiss,
-    onExposeEnable, onExposeDisable, exposeCustomHost, onExposeConfigure,
+    onExposeEnable, onExposeDisable, exposeCustomHost, exposeCustomToken, exposeCustomEnabled,
+    onExposeConfigure, onExposeCustomEnabled,
   } = useAppExpose({ connRef, connState });
 
   const connInstance = useConnectionWiring({
@@ -1005,7 +1006,11 @@ function AppShell(): JSX.Element {
         token={exposeToken}
         channelsConn={connInstance ?? undefined}
         customHost={exposeCustomHost}
+        customToken={exposeCustomToken}
+        customEnabled={exposeCustomEnabled}
         onSaveCustomHost={onExposeConfigure}
+        onToggleCustomEnabled={onExposeCustomEnabled}
+        onRefreshLink={onExposeEnable}
         onClose={closeExposeStable}
         onEnable={onExposeEnable}
         onDisable={onExposeDisable}

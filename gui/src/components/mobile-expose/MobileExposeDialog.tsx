@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, CircleAlert, Copy, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
+import { Check, CircleAlert, Copy, Eye, EyeOff, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
 import { qrSvgDataUrl } from '../../qr';
 import { t } from '../../i18n';
 import { openExternalUrl } from '../../ui-util';
@@ -53,28 +53,43 @@ export function MobileExposeDialog(props: {
   readonly onClose: () => void;
   readonly onEnable: () => void;
   readonly onDisable: () => void;
-  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——配置面回显与模式徽标 */
+  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——入口行开关位消费 */
   readonly customHost?: string;
+  /** 已保存的命名隧道 token 回显（2026-12-02 用户裁定「token 支持回显+眼睛显示，类似 api_key」）——
+   *  弹窗打开时灌入输入框，密码态显示 + 行内眼睛切换明文 */
+  readonly customToken?: string;
+  /** 命名隧道启用开关（customHost 在场时有值；false=配置保留但停用走临时链接） */
+  readonly customEnabled?: boolean;
   /** 配置保存回调（宿主 POST /expose/config）：null=成功；字符串=服务端错误文案行内展示。
    *  缺席=旧测试装配/降级（配置面不渲染） */
   readonly onSaveCustomHost?: (host: string, token: string) => Promise<string | null>;
+  /** 启用开关切换回调（宿主 POST /expose/config {enabled}）：本回调只落状态位，成功后宿主侧
+   *  onRefreshLink 接棒刷新连接 */
+  readonly onToggleCustomEnabled?: (on: boolean) => Promise<string | null>;
+  /** 刷新连接（=onEnable 重生语义）：开关二次确认切换成功后自动调用（用户裁定「开启和关闭后
+   *  刷新连接」）；缺席=旧测试装配（开关只落状态不刷新） */
+  readonly onRefreshLink?: () => void;
 }): JSX.Element | null {
-  const { open, state, token, channelsConn, onClose, onEnable, onDisable, customHost, onSaveCustomHost } = props;
+  const { open, state, token, channelsConn, onClose, onEnable, onDisable, customHost, customToken, customEnabled, onSaveCustomHost, onToggleCustomEnabled, onRefreshLink } = props;
   const { status: copied, copy } = useCopyFeedback();
   /** 快捷创建入口（反馈轮 2026-11-30）：飞书=扫码 quick；Telegram=预选 manual——seq 单调递增
    *  不归零（消费后保持末值：重击同钮/换钮 seq 都严格递增，pane 按 seq 去重必放行新指令）。
    *  置 null 仅用于测试装配缺省 */
   const [autoCreate, setAutoCreate] = useState<{ kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null>(null);
-  /** 二次确认（反馈轮 2026-11-30）：刷新=旧链接与二维码立即失效需重扫；停止=手机端断开——
-   *  两操作都弹确认框，确认才执行 */
-  const [confirmAsk, setConfirmAsk] = useState<null | 'regen' | 'stop'>(null);
+  /** 二次确认（反馈轮 2026-11-30）：刷新=旧链接与二维码立即失效需重扫；停止=手机端断开；
+   *  custom-on/off=命名隧道启用开关切换（2026-12-02 用户裁定「开关二次确认,切完刷新连接」）——
+   *  四操作都弹确认框，确认才执行 */
+  const [confirmAsk, setConfirmAsk] = useState<null | 'regen' | 'stop' | 'custom-on' | 'custom-off'>(null);
   /** 自定义域名配置面草稿（2026-12-02）：开弹窗时回显已存主机名；token 不回显（服务端不出），
    *  每次保存都需粘贴——token 属敏感凭据。保存结果行内展示（null=成功文案/err=服务端 400 原文） */
   const [hostDraft, setHostDraft] = useState('');
   const [tokenDraft, setTokenDraft] = useState('');
   const [configNote, setConfigNote] = useState<null | { kind: 'ok' | 'err'; text: string }>(null);
-  /** 配置弹窗开合（2026-12-02 重做）：主面板入口钮打开，保存成功即关（主机名徽标回显在入口行） */
+  /** 配置弹窗开合（2026-12-02 重做）：主面板入口钮打开，保存成功即关（开关位回显在入口行） */
   const [customOpen, setCustomOpen] = useState(false);
+  /** token 明文显示（2026-12-02 用户裁定「回显+眼睛显示，类似 api_key」）：弹窗打开时回灌已存
+   *  token，缺省密码态遮蔽，行内眼睛钮切换明文 */
+  const [tokenVisible, setTokenVisible] = useState(false);
   const saveCustom = (): void => {
     if (onSaveCustomHost === undefined) return;
     // token 兼容整条安装命令（2026-12-02 用户裁定「只给参数」形态：CF 后台给的是
@@ -85,10 +100,18 @@ export function MobileExposeDialog(props: {
     void onSaveCustomHost(hostDraft.trim(), token).then((err) => {
       if (err === null) {
         setConfigNote(null);
-        setCustomOpen(false); // 成功即关：入口行主机名徽标回显结果
+        setCustomOpen(false); // 成功即关：入口行开关位回显结果
         return;
       }
       setConfigNote({ kind: 'err', text: err });
+    });
+  };
+  /** 开关二次确认的执行臂（confirmAsk 收口单点）：落状态位成功即刷新连接（enable 重生——
+   *  命名/快速双模式切换靠 respawn 落地，用户裁定「开启和关闭后刷新连接」）；失败上抛 toast 面 */
+  const confirmCustomToggle = (on: boolean): void => {
+    if (onToggleCustomEnabled === undefined) return;
+    void onToggleCustomEnabled(on).then((err) => {
+      if (err === null) onRefreshLink?.();
     });
   };
   /** 快建指令序号（反馈轮 2026-11-30 关不掉根修）：ref 单调递增永不归零——消费清 null 后重击，
@@ -214,15 +237,16 @@ export function MobileExposeDialog(props: {
                 </button>
               </div>
             )}
-            {/* 自定义域名入口（2026-12-02 用户裁定重做）：主面板只留一行按钮+已配置主机名，
-                配置动作进独立小弹窗（三行：本机服务地址/自定义域名/Cloudflare 安装 token） */}
+            {/* 自定义域名入口（2026-12-02 用户裁定二轮）：按钮右侧外侧启用/禁用开关（二次确认,
+                切完刷新连接）；绿色主机名徽标退役（开关位即状态） */}
             {onSaveCustomHost !== undefined && (
               <div className="sx-expose-custom-entry">
                 <button
                   type="button"
                   onClick={() => {
                     setHostDraft(customHost ?? '');
-                    setTokenDraft('');
+                    setTokenDraft(customToken ?? '');
+                    setTokenVisible(false);
                     setConfigNote(null);
                     setCustomOpen(true);
                   }}
@@ -230,9 +254,18 @@ export function MobileExposeDialog(props: {
                   <Globe size={13} strokeWidth={1.75} aria-hidden="true" />
                   {t('Configure custom domain', '配置自定义域名')}
                 </button>
-                {customHost !== undefined && customHost !== '' && (
-                  <span className="sx-expose-custom-current">{customHost}</span>
-                )}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={customEnabled === true}
+                  aria-label={t('Enable custom domain', '启用自定义域名')}
+                  className={`sx-expose-custom-switch${customEnabled === true ? ' on' : ''}`}
+                  disabled={customHost === undefined || customHost === ''}
+                  title={customHost === undefined || customHost === '' ? t('Configure a custom domain first', '请先配置自定义域名') : undefined}
+                  onClick={() => setConfirmAsk(customEnabled === true ? 'custom-off' : 'custom-on')}
+                >
+                  <span className="sx-expose-custom-switch-knob" aria-hidden="true" />
+                </button>
               </div>
             )}
           </div>
@@ -327,13 +360,26 @@ export function MobileExposeDialog(props: {
                 </div>
                 <div className="sx-expose-custom-row">
                   <label htmlFor="sx-expose-custom-token">{t('Cloudflare tunnel token', 'Cloudflare 安装 token')}</label>
-                  <input
-                    id="sx-expose-custom-token"
-                    value={tokenDraft}
-                    placeholder="eyJ…（整条安装命令也行）"
-                    spellCheck={false}
-                    onChange={(e) => setTokenDraft(e.target.value)}
-                  />
+                  <div className="sx-expose-custom-field">
+                    <input
+                      id="sx-expose-custom-token"
+                      type={tokenVisible ? 'text' : 'password'}
+                      value={tokenDraft}
+                      placeholder="eyJ…（整条安装命令也行）"
+                      spellCheck={false}
+                      onChange={(e) => setTokenDraft(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="sx-expose-custom-copy"
+                      aria-label={tokenVisible ? t('Hide token', '隐藏 token') : t('Show token', '显示 token')}
+                      onClick={() => setTokenVisible((v) => !v)}
+                    >
+                      {tokenVisible
+                        ? <EyeOff size={13} strokeWidth={1.75} aria-hidden="true" />
+                        : <Eye size={13} strokeWidth={1.75} aria-hidden="true" />}
+                    </button>
+                  </div>
                 </div>
                 {configNote !== null && (
                   <p className={`sx-expose-custom-note ${configNote.kind}`} role={configNote.kind === 'err' ? 'alert' : 'status'}>
@@ -347,10 +393,19 @@ export function MobileExposeDialog(props: {
               </div>
             </ModalShell>
           )}
-          {/* 二次确认（反馈轮 2026-11-30）：刷新=链接/二维码立即失效需重扫；停止=手机端断开离线 */}
+          {/* 二次确认（反馈轮 2026-11-30 + 2026-12-02 开关）：刷新=链接/二维码立即失效需重扫；
+              停止=手机端断开离线；custom-on/off=命名隧道启用开关切换（切完自动刷新连接） */}
           {confirmAsk !== null && (
             <ModalShell
-              title={confirmAsk === 'regen' ? t('Refresh link', '刷新链接') : t('Stop remote access', '停止远程访问')}
+              title={
+                confirmAsk === 'regen'
+                  ? t('Refresh link', '刷新链接')
+                  : confirmAsk === 'stop'
+                    ? t('Stop remote access', '停止远程访问')
+                    : confirmAsk === 'custom-on'
+                      ? t('Enable custom domain', '启用自定义域名')
+                      : t('Disable custom domain', '停用自定义域名')
+              }
               onClose={() => setConfirmAsk(null)}
               modifier="sx-turn-confirm"
             >
@@ -358,7 +413,11 @@ export function MobileExposeDialog(props: {
               <p className="sx-provider-warn" role="alert">
                 {confirmAsk === 'regen'
                   ? t('Refreshing invalidates the current link and QR code immediately — the phone must scan again. Continue?', '刷新后，当前链接与二维码将立即失效，手机需要重新扫码。确定继续？')
-                  : t('Stopping disconnects the phone and remote control goes offline until you turn it on again. Continue?', '停止后手机将断开连接，远程控制离线，直到重新开启。确定停止？')}
+                  : confirmAsk === 'stop'
+                    ? t('Stopping disconnects the phone and remote control goes offline until you turn it on again. Continue?', '停止后手机将断开连接，远程控制离线，直到重新开启。确定停止？')
+                    : confirmAsk === 'custom-on'
+                      ? t('The link will switch to your custom domain (the QR code changes and the phone must scan again). Continue?', '启用后链接将切换为你的固定域名（二维码变更，手机需重新扫码）。确定启用？')
+                      : t('Disabling falls back to the temporary link (the QR code changes and the phone must scan again). The saved config is kept. Continue?', '停用后回到临时链接（二维码变更，手机需重新扫码）。已保存的配置保留。确定停用？')}
               </p>
               </div>
               <div className="sx-turn-confirm-actions">
@@ -371,9 +430,17 @@ export function MobileExposeDialog(props: {
                     setConfirmAsk(null);
                     if (ask === 'regen') onEnable();
                     if (ask === 'stop') onDisable();
+                    if (ask === 'custom-on') confirmCustomToggle(true);
+                    if (ask === 'custom-off') confirmCustomToggle(false);
                   }}
                 >
-                  {confirmAsk === 'regen' ? t('Refresh', '刷新') : t('Confirm stop', '确认停止')}
+                  {confirmAsk === 'regen'
+                    ? t('Refresh', '刷新')
+                    : confirmAsk === 'stop'
+                      ? t('Confirm stop', '确认停止')
+                      : confirmAsk === 'custom-on'
+                        ? t('Enable', '启用')
+                        : t('Disable', '停用')}
                 </button>
               </div>
             </ModalShell>

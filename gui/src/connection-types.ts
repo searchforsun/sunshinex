@@ -926,6 +926,8 @@ export interface ExposeSnapshotMsg {
   error?: string;
   /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——配置/状态帧双源携带 */
   customHost?: string;
+  /** 命名隧道启用开关（2026-12-02；customHost 在场时携带；false=配置保留但停用走临时链接） */
+  customEnabled?: boolean;
 }
 
 export interface ConnectionOpts {
