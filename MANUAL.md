@@ -175,6 +175,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "projectsDir": "",                                 // 项目数据根（各工作区分目录的父级）；留空 = ~/.sunshinex/projects，可指向任意盘
   "sunxDir": "",                                     // Sunx 持久化域容器（一 Sunx 一子目录）；留空 = ~/.sunshinex/sunx，切换对新建 Sunx 生效
   "channelsDir": "",                                 // 通道持久化域容器（一聊天一子目录）；留空 = ~/.sunshinex/channels，切换对新建聊天生效
+  "terminalDock": "",                                // 终端下栏 on/off——主对话输入框下方内嵌终端面板显能开关；留空 = on（GUI 设置·通用页可改）
   // "archiveRetentionDays": 30,                      // 归档会话保留天数：daemon 每日后台清理归档超 N 天的会话（真删，含辅助会话）；0 = 永不清理；留空 = 30（设置·存储页可改）
   "userSkillsDir": "",                               // 全局技能目录
   "globalSunshine": "",                              // 全局约定 SUNSHINE.md 所在目录
@@ -601,3 +602,4 @@ known-issue（older Landlock ABI）：较旧内核下如遇 git 或写设备类�
 | 窗口缩放后花屏 / 残影 | 微调窗口大小再触发一次整屏重绘 |
 | 想回看很久之前的内容 | 终端滚动缓冲保留全部输出；`Tab` / `Ctrl+O` 展开查看 |
 | 恢复旧会话报「journal 版本不受支持」 | 会话档为 v3 段级格式且仅认 v:3；删除数据目录 `sessions/` 下旧档即可（`node scripts/purge-legacy-sessions.mjs` 可列出/`--delete` 清理） |
+| 手机打开远程链接报「链接已失效」 | 链接在桌面端被刷新/关闭过（刷新=旧链接旧凭证全失效）：桌面端 GUI 重新生成链接后手机重扫；新设备接管后旧设备提示「其他设备已接管」，点「重新连接」可夺回 |

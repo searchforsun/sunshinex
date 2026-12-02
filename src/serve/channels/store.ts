@@ -5,7 +5,7 @@
 import * as fs from 'node:fs';
 import { writeJsonAtomic } from '../../catalog/io';
 import * as path from 'node:path';
-import { userConfigDir } from '../../config/env';
+import { daemonStateRoot } from '../../config/data-dir';
 import type { Binding } from './model';
 
 export interface ChannelsBindingsStoreFile {
@@ -14,8 +14,7 @@ export interface ChannelsBindingsStoreFile {
 }
 
 export function channelsBindingsFile(): string {
-  const override = process.env.SUNSHINEX_DATA_DIR;
-  return path.join(override !== undefined && override !== '' ? path.resolve(override) : userConfigDir(), 'channels-bindings.json');
+  return path.join(daemonStateRoot(), 'channels-bindings.json');
 }
 
 export class ChannelsBindingsStore {

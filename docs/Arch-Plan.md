@@ -70,7 +70,8 @@ OpenAI 协议兼容适配器（内置 fetch 直连、流式/非流式双路）�
 GUI daemon（HTTP+WS 控制面恒回环、静态资源、catalog 配置热载）之上承载常驻域件：
 
 - **调度器引擎**（schedules/）：daemon 级定时任务（recurrence 周期解析 + executor 派发 + schedules.json 落 userConfigDir），指令落点三种=项目建席 / Sunx 会话 / 通道在座会话；GUI 调度卡/配置/运行记录三面板
-- **IM 通道域**（channels/）：飞书·Telegram 适配器（mock 测试面）、绑定会话双向收发、settings `channels` 条目内联密钥、独立落 channelsDir 容器
+- **IM 通道域**（channels/）：飞书·Telegram 适配器（mock 测试面）、绑定会话双向收发、settings `channels` 条目内联密钥、独立落 channelsDir 容器；扫码快建（quickcreate，飞书设备码流程，凭证过境落 settings）
+- **远程暴露**（expose.ts）：手机远程访问——cloudflared 快速隧道 + 长期 token 鉴权（单消费槽：新消费端接管旧端下线；expose-state.json 落 daemonStateRoot）；GUI 手机扫码接入（连接门四步）+ 飞书快建入口
 - **Sunx 域**（/sunx 路由 + sessionKind 'sunx'）：路由型编排会话——装配期 profile 化（编排章程提示词 + dispatch_task/task_status 分派白名单工具面），独立持久化域 `~/.sunshinex/sunx/<journalId>/data`；sunx-peers 跨实例对等投递
 - **群域 fanout**（sunx-groups / groups-fanout）：群存储 + 房间折叠、群主消息向成员逐目标投递、群控制命令（/stop /clear /continue）
 
@@ -114,6 +115,7 @@ GUI daemon（HTTP+WS 控制面恒回环、静态资源、catalog 配置热载）
 | 定时任务 | 2026-11-20-scheduled-tasks-design.md |
 | IM 通道 | 2026-11-21-channels-design.md |
 | Sunx 群组 | 2026-11-26-sunx-groups-design.md |
+| 远程暴露（手机远程访问） | 2026-11-29-remote-expose-design.md |
 
 会话持久化 + resume、rewind/fork 回溯、事件级落盘、思考强度 effort、终止参数 settings 化、模型侧原生 function calling 迁移等线的设计原文同见 `specs/` 对应日期文档。
 

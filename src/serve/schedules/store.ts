@@ -1,13 +1,12 @@
 import * as fs from 'node:fs';
 import { writeJsonAtomic } from '../../catalog/io';
 import * as path from 'node:path';
-import { userConfigDir } from '../../config/env';
+import { daemonStateRoot } from '../../config/data-dir';
 import { SCHEDULE_RUN_LIMIT } from './model';
 import type { RunRecord, ScheduleJob, StoreFile } from './model';
 
 export function schedulesFile(): string {
-  const override = process.env.SUNSHINEX_DATA_DIR;
-  return path.join(override !== undefined && override !== '' ? path.resolve(override) : userConfigDir(), 'schedules.json');
+  return path.join(daemonStateRoot(), 'schedules.json');
 }
 
 export class ScheduleStore {

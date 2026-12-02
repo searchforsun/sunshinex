@@ -142,6 +142,41 @@ function consumeExposeReconnecting(): boolean {
   }
 }
 
+/** 连接门各步定时（具名族；D33 RENDER_TIMEOUT_MS 先例）：单位毫秒 */
+/** 步 2 配对兜底：WS 久候不至（桌面端睡死/断网）转停驻失败可重试 */
+const EXPOSE_PAIRING_TIMEOUT_MS = 20_000;
+/** 步 3 同步兜底：工作区数据实拉超时转失败可重试 */
+const EXPOSE_SYNC_TIMEOUT_MS = 15_000;
+/** reopenEvents 重开事件流后回 open 的等待上限：超时转网络失败态可重试（不让门面无限空转） */
+const EXPOSE_REOPEN_WAIT_MS = 8_000;
+/** 步 3 ready 后「已连接」短停留，随后收门进控制台 */
+const EXPOSE_GATE_LINGER_MS = 600;
+
+/** daemon 快照 error → 弹窗展示文案（§14 渲染权在前端：daemon 恒英文字面量，gui 按固定签名
+ *  模式表译双语，未命中签名=不可控动态照原样透传） */
+function exposeErrorText(error: string): string {
+  if (/Too many create requests/.test(error)) {
+    return t('Too many create requests — will retry automatically in about 10 minutes', '创建请求过于频繁——约 10 分钟后自动重试');
+  }
+  if (/registration timed out/.test(error)) {
+    return t('Tunnel registration timed out — the cloud did not respond; try again later', '连接建立超时——云端未响应，请稍后重试');
+  }
+  return error;
+}
+
+/** 门内同步步端点清单（换票 200 预发与同步步实拉两路共用单点）：allSettled 不拒——端点失败不锁死入口；
+ *  conn 缺席=null（调用方各自兜底：预发侧留给同步步重发，同步步 await null 即放行） */
+function exposePreSyncOf(conn: Connection | null): Promise<unknown> | null {
+  if (conn === null) return null;
+  return Promise.allSettled([
+    conn.settings(),
+    conn.workspaces(),
+    conn.recentSessions(),
+    conn.appSeen(),
+    conn.appPins(),
+  ]);
+}
+
 /** 2026-10-27 欢迎页全局草稿座:无会话(欢迎页)时侧栏标签落此键——临时会话思想(2026-10-29 定版):发出去(欢迎页建席)整座继承到新会话并重获空座;开既有会话零交集 */
 
 
@@ -546,22 +581,15 @@ function AppShell(): JSX.Element {
         setExposeHidden(true);
         setExposeGate({ step: 1, status: 'active', hint: t('Verified, restoring live connection…', '验证通过，正在恢复连接…') });
         const c = connRef.current;
-        if (c !== null && typeof c.reopenEvents === 'function') {
+        if (c !== null) {
           c.reopenEvents();
           setExposeGate({ step: 2, status: 'active', hint: t('Restoring live connection…', '正在恢复实时连接…') });
-          // 8s 未回 open：转网络失败态可重试（不让门面无限空转；随后 open 也由关闭/fail 面自愈）
+          // 未回 open 超时转网络失败态可重试（随后 open 也由关闭/fail 面自愈）
           window.setTimeout(() => {
             if (connRef.current?.state() !== 'open') gateFail(0, gateNetworkFail());
-          }, 8000);
-          return;
+          }, EXPOSE_REOPEN_WAIT_MS);
         }
-        // 兜底（连接对象无 reopenEvents）：维持原整页重入语义
-        try {
-          sessionStorage.setItem('sx-expose-reconnecting', '1');
-        } catch {
-          // 隐私档忽略
-        }
-        setTimeout(() => location.reload(), 60);
+        // conn 缺席（装配未落定）：守步 1 面，connState 门推进 effect 接管——无事件流可重开
         return;
       }
       setExposeKicked(false); // 重换票即接管:被踢态复位
@@ -570,15 +598,7 @@ function AppShell(): JSX.Element {
       setExposeAuthTick((v) => v + 1); // cookie 已落定:设置/外观/置顶重拉
       window.dispatchEvent(new Event(AUTH_RESTORED_EVENT)); // 立即触发左栏/已读档水合，抢在 WS 恢复会话前就位
       const c = connRef.current;
-      exposePreSyncRef.current = c === null
-        ? null
-        : Promise.allSettled([
-            c.settings(),
-            c.workspaces(),
-            c.recentSessions(),
-            typeof c.appSeen === 'function' ? c.appSeen() : Promise.resolve(),
-            typeof c.appPins === 'function' ? c.appPins() : Promise.resolve(),
-          ]);
+      exposePreSyncRef.current = exposePreSyncOf(c);
       history.replaceState(null, '', location.pathname + location.hash);
       setExposeGate({ step: 2, status: 'active' }); // 鉴权已过 → 等待桌面端配对（connState effect 推进）
     })();
@@ -628,22 +648,15 @@ function AppShell(): JSX.Element {
         actionLabel: t('Retry sync', '重新同步'),
         dismissLabel: t('Enter anyway', '直接进入'),
       });
-    }, 15_000);
+    }, EXPOSE_SYNC_TIMEOUT_MS);
     void (async (): Promise<void> => {
-      const conn = connRef.current;
-      await (preSync ?? Promise.allSettled([
-        conn === null ? Promise.reject(new Error('no conn')) : conn.settings(),
-        conn === null ? Promise.reject(new Error('no conn')) : conn.workspaces(),
-        conn === null ? Promise.reject(new Error('no conn')) : conn.recentSessions(),
-        conn === null || typeof conn.appSeen !== 'function' ? Promise.resolve() : conn.appSeen(),
-        conn === null || typeof conn.appPins !== 'function' ? Promise.resolve() : conn.appPins(),
-      ]));
+      await (preSync ?? exposePreSyncOf(connRef.current));
       if (!alive) return;
       clearTimeout(timeout);
       setExposeGate({ step: 3, status: 'ready' });
       // 收门定时不挂 alive 旗（effect 随 gate→ready 重渲染即 cleanup——挂了就永不再收）；
       // 卸载后 setState React 18 为静默 no-op
-      setTimeout(() => setExposeGate(null), 600); // 「已连接」短停留后收门进控制台
+      setTimeout(() => setExposeGate(null), EXPOSE_GATE_LINGER_MS); // 「已连接」短停留后收门进控制台
     })();
     return () => {
       alive = false;
@@ -662,7 +675,7 @@ function AppShell(): JSX.Element {
         action: 'probe',
         actionLabel: t('Reconnect', '重新连接'),
       });
-    }, 20_000);
+    }, EXPOSE_PAIRING_TIMEOUT_MS);
     return () => clearTimeout(timeout);
   }, [exposeGate, gateFail]);
   /** 门在座期异常折入（kicked/urlChanged）：被接管=warn 态+重连钮；换发=info 态+无钮。
@@ -751,9 +764,8 @@ function AppShell(): JSX.Element {
       }
     })();
   }, [applyExposeSnapshot]);
-  // 「刷新链接」按钮名回归（2026-11-29 再轮；旧刷新按钮走的 token/refresh 端点退役，2026-11-29 反馈轮③）：gui 不再调它——token 轮换并入
-  // enable 重生语义（serve 端点保留不动，仅 API 面退休）。弹窗 running 态「刷新链接」走
-  // onExposeEnable（新 URL+新 token，旧链接旧 cookie 全下线；enable 后补 GET status 链路复用）。
+  // 弹窗「刷新链接」=onExposeEnable 重生语义（token 轮换内联：新 URL+新 token，旧链接旧 cookie 全下线）；
+  // serve token/refresh 端点仅 API 面退休，gui 不调。enable 后补 GET status 链路复用。
   const connInstance = useConnectionWiring({
     sessionRef, chatSinkRef, sideSinksRef, sideParentRef, onJournalMinted, boardPendingRef, boardSeedingRef, boardRecentRef,
     shadowHydrateRef, shadowHydratedRef, shadowHydratingRef, shadowBufRef, shadowCutRef, dropPendingActsRef, connRef,
@@ -1463,7 +1475,7 @@ function AppShell(): JSX.Element {
           固定定位遮罩就地渲染免 portal——开合/六态/二维码全由 expose 簇状态驱动 */}
       <MobileExposeDialog
         open={exposeOpen}
-        state={exposeState}
+        state={exposeState.error !== undefined ? { ...exposeState, error: exposeErrorText(exposeState.error) } : exposeState}
         token={exposeToken}
         channelsConn={connInstance ?? undefined}
         onClose={closeExposeStable}

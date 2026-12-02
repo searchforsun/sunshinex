@@ -278,7 +278,9 @@ interface ModalFieldProps {
 
 /** 高级设置折叠壳（2026-11-29 用户裁定「除了一些必须设置的,其他的设置可以放到高级折叠中;
  *  折叠形式也是 C 端的样式」）:单行头钮(label+chevron 随开合旋转)+展开体——圆角卡面,
- *  非 fieldset 表单语言。开合态本组件自持;defaultOpen 供深链/测试面 */
+ *  非 fieldset 表单语言。开合态本组件自持;defaultOpen 供深链/测试面。展开体恒挂载+
+ *  grid 0fr→1fr 高度过渡（铁律 3 平滑过渡;.sx-collapse 同族,内衬层承载 padding——
+ *  折叠态行高归零零残高） */
 export function AdvancedCollapse({ label, children, defaultOpen = false }: {
   readonly label: ReactNode;
   readonly children: ReactNode;
@@ -291,7 +293,9 @@ export function AdvancedCollapse({ label, children, defaultOpen = false }: {
         <span className="sx-adv-label">{label}</span>
         <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="sx-adv-chev" />
       </button>
-      {open && <div className="sx-adv-body">{children}</div>}
+      <div className="sx-adv-body">
+        <div className="sx-adv-body-inner">{children}</div>
+      </div>
     </div>
   );
 }

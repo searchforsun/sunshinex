@@ -11,7 +11,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.9-339933?logo=nodedotjs&logoColor=white)](docs/PLATFORM.md)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6?logo=windows95&logoColor=white)](docs/PLATFORM.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](CLAUDE.md)
-[![Tests](https://img.shields.io/badge/tests-3200%2B%20passing-4c1)](CLAUDE.md)
+[![Tests](https://img.shields.io/badge/tests-2800%2B%20passing-4c1)](CLAUDE.md)
 
 </div>
 
@@ -38,13 +38,14 @@
 | **GUI 工作台** | 15 类页签：对话 / Git 审查 / 任务 DAG / 子智能体转录 / PTY 终端 / 内置浏览器 / 产物库 / 记忆 / 学习技能等<br>内置浏览器支持元素拾取<br>左栏 VSCode 式目录树 + 全层级搜索 |
 | **定时任务** | daemon 级调度，到点自动派发任务；落点三种：新建项目会话 / 发已有 Sunx / 发通道绑定聊天<br>周期分钟到月度及自定义间隔，支持截止时间、停启开关、逐次执行记录<br>停运 / 休眠唤醒后到期任务只补跑一次；会话内可用自然语言创建（`create_scheduled_task`） |
 | **IM 通道接入** | 飞书 / Telegram 机器人，消息绑定会话双向收发<br>远程聊天命令 17 条（/new /stop /status /model 等），单聊群聊皆可<br>通道会话可选 Sunx 编排模式（带品性模板）；飞书侧自动权限自检 |
+| **手机远程访问** | 一键开启临时安全隧道，长期令牌链接手机扫码直入 GUI<br>单消费槽：新设备接管旧设备自动下线；链接可随时刷新/关闭<br>飞书扫码快速创建通道；弹窗实时显示手机连接态 |
 | **多 Agent 编排** | 任务板：五态流转 + 依赖 + 审批门 + 裁决<br>长驻 teammate + 外部 CLI 执行体（如 claude code）+ 定向消息<br>kill -9 崩溃可恢复 |
 | **长任务稳定可靠** | 验收修正环 + 消息排队（可编辑 / 重排 / 插队）<br>跨天 resume · rewind 回退 · fork 分叉<br>计划模式先规划后执行；Worktree 隔离并行任务 |
 | **生产级安全** | 权限三档：read-only / acceptEdits / full-access<br>审批三态（allow / deny / always）+ 破坏性命令底线拦截<br>Linux 下 Landlock 内核围栏 |
 | **记忆与知识库** | 全局 / 项目 / 会话三级记忆注入；学习技能自动沉淀<br>知识库向量检索（kb_search）<br>webfetch / websearch 联网开箱即用 |
 | **模型面** | 任意 OpenAI 协议兼容供应商；三档算力路由；思考强度七档自动降级<br>图片输入三面通用<br>checksum 门禁上下文压缩，超长会话不失真 |
 | **开放扩展** | MCP 协议兼容（热载）<br>技能多根就近遮蔽，兼容 `.claude` / `.codex` / `.cursor` / `.agents` 既有资产<br>插件治理（内置 browser-use / computer-use 样例） |
-| **一份代码，三平台** | Windows / macOS / Linux 全平台支持<br>3200+ 自动化测试 + `selfcheck` 全链路自检守护 |
+| **一份代码，三平台** | Windows / macOS / Linux 全平台支持<br>2800+ 自动化测试 + `selfcheck` 全链路自检守护 |
 
 ## 架构
 

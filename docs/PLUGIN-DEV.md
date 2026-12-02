@@ -213,7 +213,7 @@ safety 三类 = 插件作者对所贡献工具的**自声明**风险类别；gua
 
 | 类别 | 声明义务 | guard 行为 |
 | --- | --- | --- |
-| `act` | 有副作用的动作 | **按档位分流：read-only 拒、full-access 自动放行、acceptEdits/缺省档弹确认**（2026-11-01 裁定「恒问线」退役——full-access 不再打断全自动桌面/浏览器流；仍先于 allow 短路与 ask 面求值；deny 规则仍最先） |
+| `act` | 有副作用的动作 | **按档位分流：read-only 拒、full-access 自动放行、acceptEdits/缺省档弹确认**（仍先于 allow 短路与 ask 面求值；deny 规则仍最先） |
 | `confirm` | 读但隐私敏感 / 高频需一次放行 | 落穿既有通用审批：acceptEdits 默认 ask、`a` = 会话级一次放行；full-access 自动放行；read-only 拒 |
 | `observe` | 纯只读观察 | 只读白名单资格，各档位直放（对齐 Read/Grep/Glob） |
 
@@ -229,7 +229,7 @@ safety 三类 = 插件作者对所贡献工具的**自声明**风险类别；gua
 
 ### browser-use（包装现成 server）
 
-- 思路：把现成 npm MCP server（`@playwright/mcp`，钉版）经 esbuild 内联为**单宿主束** `server/host.js`（全依赖图含 playwright-core 内联，零外部依赖零补装），manifest 以 `node server/host.js` + `cwd "."` 直启——host 即唯一启动入口（旧裸 CLI 双束形态已停建删除）；运行时为装配期改写的本进程单宿主 HTTP 连接（按会话隔离浏览器上下文；内置插件只有开关）。
+- 思路：把现成 npm MCP server（`@playwright/mcp`，钉版）经 esbuild 内联为**单宿主束** `server/host.js`（全依赖图含 playwright-core 内联，零外部依赖零补装），manifest 以 `node server/host.js` + `cwd "."` 直启——host 即唯一启动入口；运行时为装配期改写的本进程单宿主 HTTP 连接（按会话隔离浏览器上下文；内置插件只有开关）。
 - 构建：`node build.mjs`——产物 gitignore 不入库，发版链 release.mjs 前置现构建；同脚本从 pnpm store 拷贝 playwright-core `browsers.json` 落插件根（束内相对定位依赖）。computer-use 同模式（`server/index.js`）。
 - `configArgs` 机制（settings config → server 参数映射）仅用户级插件承载——browser-use 现状 manifest 无配置面。
 - `safety` 不声明：浏览器操作走既有通用 MCP 审批行为；敏感面建议用户以 deny 规则兜底（如 `deny mcp__browser-use__browser_run_code_unsafe`）。

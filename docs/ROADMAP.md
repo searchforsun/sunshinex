@@ -160,10 +160,11 @@ flowchart TB
 - [x] Sunx 路由型编排会话 + 群聊（catalog sunx 模板 + GUI GroupChatPage）
 - [x] 多 Agent 编排深化（任务板五态 / 审批门 / 裁决 / 长驻 teammate / 外部 CLI 执行体 / 定向消息收件箱 / kill -9 崩溃恢复）
 - [x] 上下文 checksum 压缩 + TUI 消息排队
+- [x] 手机远程访问（daemon ExposeManager + cloudflared 快速隧道 + 长期 token 单消费槽 + 手机连接门；GUI 手机扫码接入、飞书扫码快建通道——规格 docs/superpowers/specs/2026-11-29-remote-expose-design.md）
 
 基线快照（2026-11-29，v0.8.0 发版日）：tsc strict 零报错、主仓全量 1619 例 0 败（另 2 例 win32 符号链接语义平台跳过）+ selfcheck OK、gui 全量 1214 例全绿（含真 daemon e2e）、壳单测 + shell:smoke 双冒烟绿。实施记录见各 plan 执行回写与 reports/。
 
-下一步：远程暴露（daemon ExposeManager + cloudflared 快速隧道 + 长期 token，spec 2026-11-29 定稿、8 任务 TDD 在途）→ 扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）→ 债项跟进（D73 大文件外迁、D110 channels 扫描域裁定）。长任务基准集已于 2026-10-24 落地（6 固定任务），移出待办。
+下一步：扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）→ 债项跟进（D73 大文件外迁、D110 channels 扫描域裁定、D117–D121 增量债批次）。长任务基准集已于 2026-10-24 落地（6 固定任务），移出待办。
 
 ## 6. 验证策略
 

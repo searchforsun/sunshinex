@@ -18,11 +18,17 @@ type BrowserHostMode = 'builtin' | 'default' | 'headless';
 /** 浏览器插件 server 名(manifest mcpServers 键) */
 export const BROWSER_SERVER_NAME = 'browser-use';
 
+/** 系统浏览器档常驻档案路径单点（宿主 --profile 启动参数与 serve 收割判据同源；惰性求值——
+ *  测试可运行期重定向 HOME）：`<userConfigDir>/plugins/browser-use/profile` */
+export function browserUseProfileDir(): string {
+  return path.join(userConfigDir(), 'plugins', 'browser-use', 'profile');
+}
+
 /** 单进程宿主化的插件 server(manifest mcpServers 键)→ 宿主启动脚本与参数。
  *  浏览器 --profile=用户级常驻档案(2026-12-01「使用系统浏览器」档共享持久上下文的落盘位,
  *  登录一次永久保留;位在 userConfigDir——系统浏览器=用户一份身份,不随项目分档) */
 const HOSTED: Record<string, { script: string; args: () => string[] }> = {
-  [BROWSER_SERVER_NAME]: { script: path.join('server', 'host.js'), args: () => ['--mode', browserHostMode(), '--profile', path.join(userConfigDir(), 'plugins', 'browser-use', 'profile')] },
+  [BROWSER_SERVER_NAME]: { script: path.join('server', 'host.js'), args: () => ['--mode', browserHostMode(), '--profile', browserUseProfileDir()] },
   'computer-use': { script: path.join('server', 'index.js'), args: () => ['--http'] },
 };
 

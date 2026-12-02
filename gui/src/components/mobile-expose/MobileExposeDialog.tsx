@@ -14,12 +14,8 @@ import { useCopyFeedback } from '../../use-copy-feedback';
  *   off（说明+开启远程访问）/ starting（建立中 spinner 文案）/ running（链接 `{url}/c?tk={token}`
  *   文本+复制+二维码+刷新链接+关闭隧道）/ failed（error 告警条+重试=onEnable）。
  * 下载态已随下载回退退役（vendor 内嵌唯一路径——starting 前无网络阶段）。
- * 「刷新链接」（2026-11-29 反馈轮③；同日再轮按钮名由「重新生成链接」改回「刷新链接」，
- * 语义不变）=onEnable：serve enable 重生语义（kill 旧隧道+轮换
- * token+重 spawn——新 URL 上线旧链接旧 cookie 全下线）；旧「刷新」按钮走的 token/refresh 端点退役出
- * gui 面（serve API 保留不动）。旧 `urlChanged` prop 一并退役（反馈轮②④：手机档入口自隐后弹窗
- * 在手机不可达，「链接已变更」提示改走 App 宿主 phone banner——弹窗只剩桌面档，URL 变更在桌面
- * 无此提示语义）。
+ * 「刷新链接」=onEnable：serve enable 重生语义（kill 旧隧道+轮换 token+重 spawn——新 URL 上线
+ * 旧链接旧 cookie 全下线）；「链接已变更」提示归 App 宿主 phone banner（弹窗只服务桌面档）。
  * 壳面走 ModalShell 组合（D96 单点；EditorModal=ModalShell+form Save/Cancel 尾栏，本弹窗
  * 无表单提交语义且各态动作不同，故取同壳免 form——backdropClose=false 同 EditorModal 全族
  * 「编辑性弹窗不点外关」纪律；关闭统一右上 ×，避免与「关闭隧道」 accessible name 相撞）。
@@ -143,8 +139,6 @@ export function MobileExposeDialog(props: {
                   {t('Waiting for the tunnel address…', '等待隧道地址…')}
                 </p>
               )}
-              {/* C 端运行态(反馈轮 2026-11-30 参考稿):状态卡在上(运行中+停止),辅助行(复制/刷新,
-                  原始链接不再露出),二维码大图居中在下 */}
               {/* C 端运行态(反馈轮 2026-11-30 参考稿+「显示手机是否连接」):状态卡在上(手机连接态+
                   停止带断开图标,二次确认),辅助行(复制/刷新,原始链接不再露出),二维码居中在下 */}
               {state.status === 'running' && (

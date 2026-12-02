@@ -44,15 +44,15 @@ Sunshinex 是个人开发者的本机通用 AI Agent：以复杂编码长任务�
 
 ## 用户形态与分发
 
-- **用户**：个人开发者的本机 Agent——本机安装运行、数据全本地（`~/.sunshinex/`，含 sunx 独立持久化域）、单实例单机；触达面三路——本机 CLI / TUI / GUI、IM 通道（飞书 / Telegram 单聊群聊绑定会话双向收发）、定时调度落点（新建会话 / 发已有 Sunx / 发通道绑定聊天）——daemon 只绑 loopback，远程触达唯一通路是 IM 通道适配器。
+- **用户**：个人开发者的本机 Agent——本机安装运行、数据全本地（`~/.sunshinex/`，含 sunx 独立持久化域）、单实例单机；触达面四路——本机 CLI / TUI / GUI、手机远程访问（远程暴露线：长期 token 鉴权隧道送达 GUI，单消费槽）、IM 通道（飞书 / Telegram 单聊群聊绑定会话双向收发）、定时调度落点（新建会话 / 发已有 Sunx / 发通道绑定聊天）——daemon 本体只绑 loopback，隧道侧另有长期 token+单消费槽 cookie 鉴权。
 - **分发**：GitHub Release 附件直装为主、npm registry 正式发布为辅（`scripts/release.mjs` 一条命令发版）。
 
 ## 非目标（防漂移）
 
 - 开放域任务（编码之外的文档 / 数据 / 运维）：不专门建设场景纵深——内核自带通用工具面（webfetch / websearch / kb_search / 产物库）+ MCP / 技能生态自然获得。
 - 多租户、多人多账号服务化、企业管控（组织权限 / 审计 / 集中管控）：不做——agent teams（单实例内多智能体协同）与 IM 群聊（单实例服务一个群聊）不属此列，不做账号体系。
-- 对外服务面：不做——daemon 只绑 loopback（127.0.0.1），不开 Web / API 托管，远程触达一律收敛到 IM 通道适配器；调度器只落本机 daemon。
+- 对外服务面：不做——daemon 只绑 loopback（127.0.0.1），不开 Web / API 托管；远程触达收敛两路=IM 通道适配器与远程暴露线（受控 token 鉴权快速隧道送达 GUI，非托管服务面）；调度器只落本机 daemon。
 
 ## 近期排期（归口 ROADMAP）
 
-远程暴露（daemon ExposeManager + cloudflared 快速隧道，spec 2026-11-29 定稿、在途）→ 扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）→ 债项跟进（D73 大文件外迁、D110 channels 扫描域裁定）。长任务基准集已于 2026-10-24 落地，移出待办。量化里程碑与阶段排期见 `docs/ROADMAP.md`。
+扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）→ 债项跟进（D73 大文件外迁、D110 channels 扫描域裁定、D117–D121 增量债批次）。远程暴露已交付（daemon ExposeManager + cloudflared 快速隧道，v0.8.1）。长任务基准集已于 2026-10-24 落地，移出待办。量化里程碑与阶段排期见 `docs/ROADMAP.md`。

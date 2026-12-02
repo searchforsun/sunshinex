@@ -421,6 +421,9 @@ const h = vi.hoisted(() => {
       return Promise.resolve({ state: null }); // 应用级指针档:测试缺省无现场
     }
     async saveAppGuiState(_state: object): Promise<void> {}
+    appSeen(): Promise<{ seen: Record<string, number> }> {
+      return Promise.resolve({ seen: {} }); // 已读档:测试缺省空表(门内同步步 exposePreSyncOf 装配即拉)
+    }
     appPins(): Promise<{ pins: Array<{ id: string; root: string; title?: string; updatedAt?: number }> }> {
       return Promise.resolve({ pins: [] }); // 置顶档:测试缺省无钉(ProjectMenu 装配即拉)
     }

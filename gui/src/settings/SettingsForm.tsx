@@ -220,7 +220,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     groups: [
       { title: { en: 'Context window', zh: '上下文窗口' }, fields: [num('contextWindow'), num('maxTokens'), num('compactionThreshold', { min: 10, max: 95, step: 5, placeholder: '80' })] },
       { title: { en: 'Subagents & team', zh: '子智能体与团队' }, fields: [num('subagentTokenCap'), num('teamTokenCap'), sw('agentTeams')] },
-      { title: { en: 'Steps & loops', zh: '步数与循环' }, fields: [num('maxSteps'), num('maxLoopIterations'), num('maxGraphNodes')] },
+      { title: { en: 'Steps & loops', zh: '步数与循环' }, fields: [num('maxSteps', { min: 1 }), num('maxLoopIterations', { min: 1 }), num('maxGraphNodes', { min: 1 })] },
       {
         title: { en: 'Safety fences', zh: '安全围栏' },
         fields: [

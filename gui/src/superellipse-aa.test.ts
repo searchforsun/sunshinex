@@ -239,7 +239,7 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     expect(css).not.toMatch(/\.sx-raw-controls\s+button:hover[^{]*\{[^}]*border:\s*none/);
     // 亮色下带线框的输入/下拉/线框钮 hover 不再压暗底色（旧 8%~9% 前景混色已撤，改为统一浅底+线框加深）
     expect(css).not.toMatch(/\[data-theme='light'\]\s*:is\(\.sx-setting-input,\s*\.sx-dd-trigger\):hover/);
-    // 远程访问次级钮（停止/复制链接/重新生成/快建通道）同样有线框且 hover 只变线框
+    // 远程访问次级钮（停止/复制链接/刷新链接/快建通道）同样有线框且 hover 只变线框
     for (const sel of ['.sx-expose-stop', '.sx-expose-alt-row button', '.sx-expose-quick-row button']) {
       const hoverRule = new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:hover\\s*\\{([^}]*)\\}`);
       const m = hoverRule.exec(css);

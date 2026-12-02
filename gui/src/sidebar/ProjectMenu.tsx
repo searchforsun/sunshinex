@@ -195,6 +195,9 @@ interface ProjectMenuProps {
 /** runningIds 缺省空集(2026-11-16 流畅轮:模块级单例——内联 `new Set()` 每渲染换身份击穿 memo 分区) */
 const EMPTY_RUNNING: ReadonlySet<string> = new Set();
 
+/** 项目主页外开地址（菜单底栏 GitHub 图标单点；仓库迁移只改此处） */
+const PROJECT_HOME_URL = 'https://github.com/searchforsun/sunshinex';
+
 /** 菜单动作键位角标(2026-11-25 快捷键注册表轮):注册表生效档渲染(用户改键即时跟随;
  *  与设置·快捷键页同源零漂移),单枚紧凑徽标('Ctrl+Shift+O');未绑/已清除不渲染(免死角标) */
 function MenuKbd(props: { readonly id: ShortcutId }): JSX.Element | null {
@@ -1131,7 +1134,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           aria-label="GitHub"
           className="sx-iconbtn sx-github-btn"
           data-tip="GitHub"
-          onClick={() => openExternalUrl('https://github.com/searchforsun/sunshinex')}
+          onClick={() => openExternalUrl(PROJECT_HOME_URL)}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />

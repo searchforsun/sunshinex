@@ -5312,13 +5312,17 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-qc-status.err { color: var(--err); }
 .sx-qc-retry-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); background: transparent; color: var(--fg); font: inherit; font-size: calc(13px * var(--fz)); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
 .sx-qc-retry-btn:hover { background: var(--surface-elevated); }
-/* C 端折叠(高级设置):整宽圆角卡+单行头钮,chevron 随开合旋转;展开体与卡内缘留白 */
+/* C 端折叠(高级设置):整宽圆角卡+单行头钮,chevron 随开合旋转;展开体与卡内缘留白。
+   铁律 3:展开/收合平滑过渡——恒挂载 grid 0fr→1fr 高度过渡(.sx-collapse 同族),
+   padding 落内衬层 sx-adv-body-inner(折叠态行高归零、零残高不跳变) */
 .sx-adv { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-elevated); }
 .sx-adv-head { display: flex; align-items: center; justify-content: space-between; width: 100%; border: none; background: transparent; color: var(--fg-secondary); font: inherit; font-size: calc(13px * var(--fz)); padding: 8px 12px; cursor: pointer; border-radius: var(--radius-md); }
 .sx-adv-head:hover { color: var(--fg); }
-.sx-adv-chev { transition: transform 120ms ease; }
+.sx-adv-chev { transition: transform var(--dur-basic) var(--ease-enter); }
 .sx-adv.open .sx-adv-chev { transform: rotate(180deg); }
-.sx-adv-body { display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 12px; }
+.sx-adv-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-relaxed) var(--ease-enter); }
+.sx-adv.open .sx-adv-body { grid-template-rows: 1fr; }
+.sx-adv-body-inner { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 12px; }
 
 /* 新增通道弹窗固定高（2026-11-29 用户裁定「弹窗高度要固定,不要上下抖动」）:双创建方式/
    二维码状态/高级折叠开合都零位移——恒 500px,超高内容字段区内部滚,取消/保存恒钉底 */

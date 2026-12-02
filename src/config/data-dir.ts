@@ -36,6 +36,15 @@ export function projectsRoot(): string {
   return path.join(userConfigDir(), 'projects');
 }
 
+/** daemon 级状态档根（expose/schedules/channels 绑定三面共用落位根）：SUNSHINEX_DATA_DIR 显式覆盖
+ *  （整目录直指，①同款开发与测试重定向口——测试钉目录、CI 隔离）> 缺省 userConfigDir()。
+ *  与 resolveDataDir 的区别：后者按工作区 slug 分会话域，本根是 daemon 自身状态档（非会话域）的落位面 */
+export function daemonStateRoot(): string {
+  const override = process.env.SUNSHINEX_DATA_DIR;
+  if (override !== undefined && override.length > 0) return path.resolve(override);
+  return userConfigDir();
+}
+
 /** 会话级团队/任务板根：`<dataDir>/teams/<journalId>/`（注册表、板事件、inbox 同会话隔离；不跨会话）。 */
 export function sessionTeamsRoot(dataDir: string, journalId: string): string {
   return path.join(dataDir, 'teams', journalId);

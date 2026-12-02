@@ -17,7 +17,10 @@
  * 轮询循环由 GUI 持有（daemon 无状态中继,凭证只过境不落盘,落盘走既有 PUT /settings/channels）。
  */
 
-/** 飞书品牌注册端点（lark 品牌见同路径 accounts.larksuite.com;首发只接飞书） */
+/** 飞书品牌注册端点（lark 品牌见同路径 accounts.larksuite.com;首发只接飞书）。
+ *  shortcut: 供应商绑死飞书单家——/channels/quick-create/* 路由与协议均无 provider 段;第二家
+ *  （如 Telegram device flow）接入时,路由加 provider 段并参数化端点/协议适配（升级条件=第二家
+ *  快建立项,届时本注记随改造删除） */
 const REGISTRATION_ENDPOINT = 'https://accounts.feishu.cn/oauth/v1/app/registration';
 
 /** begin 请求默认预算(秒;实测 3600)与轮询间隔默认/上限(秒)——服务端值缺席时兜底 */

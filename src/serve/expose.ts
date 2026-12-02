@@ -49,17 +49,22 @@ export function isTunnelRequest(headers: IncomingHttpHeaders): boolean {
   return headers['cf-ray'] !== undefined;
 }
 
-/** 请求头 sx_expose cookie 值解析单点（Task 4：daemon HTTP authorizeHttp 与 WS upgrade 鉴权共用——
- *  两处手写正则收敛于此）：无 cookie 头/未命中/畸形百分号编码一律 undefined（=无效凭证，调用方 401，
- *  不当 500）；值经 decodeURIComponent 还原（/auth/exchange 下发时同参编码，两面对齐） */
-export function cookieTokenOf(headers: IncomingHttpHeaders): string | undefined {
-  const m = (headers.cookie ?? '').match(new RegExp(`(?:^|;\\s*)${EXPOSE_COOKIE}=([^;]+)`));
+/** 请求头指定 cookie 值解析单点（两凭证 cookie 共用）：无 cookie 头/未命中/畸形百分号编码一律
+ *  undefined（=无效凭证，调用方 401，不当 500）；值经 decodeURIComponent 还原（/auth/exchange
+ *  下发时同参编码，两面对齐） */
+function cookieValueOf(headers: IncomingHttpHeaders, name: string): string | undefined {
+  const m = (headers.cookie ?? '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
   if (m === null) return undefined;
   try {
     return decodeURIComponent(m[1]!);
   } catch {
     return undefined;
   }
+}
+
+/** 请求头 sx_expose cookie 值解析（Task 4：daemon HTTP authorizeHttp 与 WS upgrade 鉴权共用） */
+export function cookieTokenOf(headers: IncomingHttpHeaders): string | undefined {
+  return cookieValueOf(headers, EXPOSE_COOKIE);
 }
 
 // ====================================================================
@@ -73,13 +78,7 @@ export const EXPOSE_CONSUMER_COOKIE = 'sx_expose_con';
 
 /** sx_expose_con cookie 值解析（同 cookieTokenOf 口径：畸形=undefined=无效凭证） */
 export function consumerCookieOf(headers: IncomingHttpHeaders): string | undefined {
-  const m = (headers.cookie ?? '').match(new RegExp(`(?:^|;\\s*)${EXPOSE_CONSUMER_COOKIE}=([^;]+)`));
-  if (m === null) return undefined;
-  try {
-    return decodeURIComponent(m[1]!);
-  } catch {
-    return undefined;
-  }
+  return cookieValueOf(headers, EXPOSE_CONSUMER_COOKIE);
 }
 
 /** 消费端 id 铸造：128bit 随机 hex（不可枚举不可猜——id 本身不经鉴权，只作槽位比对） */
@@ -163,7 +162,7 @@ function resolveVendorBinary(vendorDir: string, hashes: Record<string, string>, 
   }
   const expected = hashes[name];
   if (expected === undefined || !verifySha256(p, expected)) {
-    log?.(`expose: vendored ${name} 缺失 hash 表条目或 sha256 不符 → 视为未命中`);
+    log?.(`expose: vendored ${name} hash table miss or sha256 mismatch → treat as not found`);
     return undefined;
   }
   log?.(`expose: using vendored cloudflared (${name})`);
@@ -172,12 +171,10 @@ function resolveVendorBinary(vendorDir: string, hashes: Record<string, string>, 
 
 /**
  * ExposeManager——cloudflared 子进程生命周期（quick tunnel）。
- * 二进制定位（2026-12-01 收敛）：vendor 内嵌是唯一路径（安装包经 extraResources 随包分发，
- * shell:dist 链 ensure-vendor.mjs 保障在位）——命中即包内路径零下载；未命中回落 PATH 字面
- * `cloudflared`（dev 装机兜底）。旧「官方 release 下载回退 + dataDir/bin 落位」兼容面已随
- * 内嵌分发退役（用户裁定「去掉下载等兼容旧代码」）。
- * - enable：off 冷启拉起（档内 token 复用——restore 语义）；running 再入=**重生**（2026-11-29 反馈轮③：
- *   kill 旧隧道（引用身份识别，不计崩溃）+轮换 token（refreshToken 语义内联：新 token 持久化，旧
+ * 二进制定位：vendor 内嵌是唯一路径（安装包经 extraResources 随包分发，shell:dist 链
+ * ensure-vendor.mjs 保障在位）——命中即包内路径零下载；未命中回落 PATH 字面 `cloudflared`（dev 装机兜底）。
+ * - enable：off 冷启拉起（档内 token 复用——restore 语义）；running 再入=**重生**（kill 旧隧道
+ *   （引用身份识别，不计崩溃）+轮换 token（refreshToken 语义内联：新 token 持久化，旧
  *   cookie 立即失效）+重新 spawn → 新 URL 上线、旧 URL 随旧进程死亡失效；单进程在管=任意时刻至多
  *   一个活链接的结构性保证）；stdout/stderr 双路扫 trycloudflare URL，命中置 running + 持久化 url
  * - in-flight starting 期间重入维持短路（返回当前快照不双 spawn）
@@ -203,10 +200,8 @@ export class ExposeManager {
   private enableInFlight = false; // enable 进行中旗（终审 P1 波顺手项 A）：starting 期重入短路防双 spawn
   private proc: ChildProcessLike | null = null; // 只存最新一个进程引用
   private stdoutBuf = '';
-  /** stderr 扫描缓冲（2026-12-01 真机复盘拆分）：扫描面用大缓冲，错误展示面（stderrTail）只留
-   *  尾 200 字符——此前两者共用 200 字符尾窗，cloudflared 建链横幅（框线+URL+配置提示连成一块，
-   *  ~470 字符）把 URL 挤出尾窗「https://」被截，scanUrl 永不命中 → 进程建链成功却卡 starting
-   *  直到 90s 注册超时被杀（假超时） */
+  /** stderr 扫描缓冲与错误展示尾窗分立：扫描面用大缓冲（64K），展示面只留尾 200 字符——
+   *  建链横幅（框线+URL+提示 ~470 字符）会把 URL 推出小尾窗，扫描窗小即「https://」被截丢 */
   private stderrBuf = '';
   private stderrTail = '';
   private failTimes: number[] = [];
@@ -245,6 +240,12 @@ export class ExposeManager {
     // 面全换。读档初始化后 disable 幂等保留档内 token（daemon 鉴权面 readExposeToken 同源读档，
     // 两面不漂移）
     this.token = loadExposeState(deps.dataDir)?.token ?? '';
+  }
+
+  /** 二进制定位单点：vendor 内嵌命中=包内路径；未命中=PATH 字面 `cloudflared`（dev 装机兜底，不触网）。
+   *  enable/respawn 两处共用一行口径 */
+  private resolveBin(): string {
+    return this.vendorBin() ?? 'cloudflared';
   }
 
   /** vendor 内嵌二进制定位（同步零网络）：命中即包内路径；未命中/hash 不符 undefined（测试面经 vendorDir/vendorHashes 注入覆写）。
@@ -290,9 +291,8 @@ export class ExposeManager {
     this.token = regenerate || typeof st?.token !== 'string' || st.token === '' ? generateExposeToken() : st.token;
     this.persistState();
 
-    // 二进制定位单点（下载回退退役后）：vendor 内嵌命中=包内路径（注入面同径，观察断言用）；
-    // 未命中=PATH 字面 `cloudflared`（dev 装机兜底，不触网）
-    const bin = this.vendorBin() ?? 'cloudflared';
+    // 二进制定位与 respawn 同一行口径（resolveBin 单点）
+    const bin = this.resolveBin();
     this.transition('starting');
     this.startProc(bin);
     return new Promise<ExposeSnapshot>((resolve) => this.waiters.push(resolve));
@@ -420,9 +420,9 @@ export class ExposeManager {
     this.clearRegistrationTimer();
     this.url = undefined;
     this.autoRetry = true;
-    // error 先于 transition 落值（2026-12-01 真机复盘）：transition 即 onChange 广播——后置会让
-    // WS 帧的 error 为空，手机/桌面弹窗只见 failed 不见原因
-    this.error = '创建请求过于频繁——约 10 分钟后自动重试';
+    // error 先于 transition 落值：transition 即 onChange 广播——后置会让 WS 帧的 error 为空，
+    // 手机/桌面弹窗只见 failed 不见原因
+    this.error = 'Too many create requests — will retry automatically in about 10 minutes';
     this.transition('failed');
     this.flushWaiters();
     this.restartTimer = setTimeout(() => {
@@ -458,19 +458,14 @@ export class ExposeManager {
     this.registrationTimer = setTimeout(() => this.onRegistrationTimeout(), this.registrationTimeoutMs);
   }
 
-  /** 注册超时（反馈轮 2026-11-30）：URL 久候不至=一次失败——杀进程（引用身份，exit 不双计）+
-   *  既有退避重启/连崩 failed 循环；错误面明示「注册超时」而非笼统 exit */
-  private onRegistrationTimeout(): void {
-    this.registrationTimer = null;
-    const proc = this.proc;
-    if (proc === null || this.status !== 'starting' || !this.enabled) return;
-    if (this.provisionThrottled) { this.scheduleThrottleRetry(); return; } // 429 限流:10 分钟慢重试,不计崩溃
+  /** 失败计窗 + 退避重启/连崩 failed 收口（注册超时与进程退出两路共用）：滑窗过滤+计数；
+   *  窗内达 maxFails 置 failed（error=调用方给定文案），否则指数退避（backoffMs*2^(n-1)）定时不息重启 */
+  private registerFailAndReschedule(errorForMaxFails: string): void {
     const now = Date.now();
     this.failTimes = this.failTimes.filter((t) => now - t < this.failWindowMs);
     this.failTimes.push(now);
-    this.killProc(); // 引用身份清空——exit 事件据此忽略，不与超时双计
     if (this.failTimes.length >= this.maxFails) {
-      this.failAs(`连接建立超时——云端未响应，请稍后重试`);
+      this.failAs(errorForMaxFails);
       return;
     }
     this.transition('starting');
@@ -479,6 +474,17 @@ export class ExposeManager {
       this.restartTimer = null;
       void this.respawn();
     }, delay);
+  }
+
+  /** 注册超时（反馈轮 2026-11-30）：URL 久候不至=一次失败——杀进程（引用身份，exit 不双计）+
+   *  既有退避重启/连崩 failed 循环；错误面明示「注册超时」而非笼统 exit */
+  private onRegistrationTimeout(): void {
+    this.registrationTimer = null;
+    const proc = this.proc;
+    if (proc === null || this.status !== 'starting' || !this.enabled) return;
+    if (this.provisionThrottled) { this.scheduleThrottleRetry(); return; } // 429 限流:10 分钟慢重试,不计崩溃
+    this.killProc(); // 引用身份清空——exit 事件据此忽略，不与超时双计
+    this.registerFailAndReschedule('Tunnel registration timed out — the cloud did not respond; try again later');
   }
 
   private clearRegistrationTimer(): void {
@@ -495,29 +501,16 @@ export class ExposeManager {
     this.clearRegistrationTimer(); // 进程已退：注册超时表随之收（防 90s 句柄钉住事件循环/测试进程）
     if (!this.enabled) return; // disable 竞态兜底
     if (this.provisionThrottled) { this.scheduleThrottleRetry(); return; } // 429 限流:10 分钟慢重试,不计崩溃
-    const now = Date.now();
-    this.failTimes = this.failTimes.filter((t) => now - t < this.failWindowMs);
-    this.failTimes.push(now);
-    if (this.failTimes.length >= this.maxFails) {
-      this.failAs(this.stderrTail !== '' ? this.stderrTail : `cloudflared exit ${code}`);
-      return;
-    }
-    this.transition('starting');
-    const delay = this.backoffMs * 2 ** (this.failTimes.length - 1);
-    this.restartTimer = setTimeout(() => {
-      this.restartTimer = null;
-      void this.respawn();
-    }, delay);
+    this.registerFailAndReschedule(this.stderrTail !== '' ? this.stderrTail : `cloudflared exit ${code}`);
   }
 
-  /** 退避到期后的重启；期间被 disable/failed 则放弃。二进制定位与 enableRun 同一行口径
-   *  （vendorBin 双候选 → PATH 字面），无下载面 */
+  /** 退避/限流到期后的重启；期间被 disable/failed 则放弃（failed 仅限流慢重试放行） */
   private async respawn(): Promise<void> {
     if (this.proc !== null || !this.enabled || this.status === 'off') return;
     if (this.status === 'failed' && !this.autoRetry) return; // failed 默认不自动重试;autoRetry=限流慢重试放行
     this.autoRetry = false;
     this.transition('starting');
-    const bin = this.vendorBin() ?? 'cloudflared';
+    const bin = this.resolveBin();
     if (this.proc !== null || !this.enabled || this.status !== 'starting') return; // 期间被 disable/enable
     this.startProc(bin);
   }

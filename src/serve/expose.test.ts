@@ -148,8 +148,8 @@ describe('ExposeManager', () => {
 
   it('stderr 横幅把 URL 挤出 200 字符错误尾窗仍可检出（2026-12-01 真机复盘回归钉）：URL 后随 >200 字符横幅余量，扫描面用大缓冲不被截', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
-    // 同一 stderr chunk：前导日志(>200 稳态尾窗) + URL 行 + 足量框线/提示余量——旧码 slice(-200)
-    // 后「https://」在 URL 之前被截丢，scanUrl 永不命中 → 90s 假超时；新码大缓冲扫描必命中
+    // 同一 stderr chunk：前导日志(>200 稳态尾窗) + URL 行 + 足量框线/提示余量——扫描窗若只有
+    // 尾 200 字符则「https://」被截丢，scanUrl 永不命中；大缓冲扫描必命中
     const filler = '+'.repeat(250);
     const chunk = `INF Requesting new quick Tunnel on trycloudflare.com...\n${URL_LINE}${filler}\n`;
     assert.ok(chunk.indexOf('https://') < chunk.length - 200, '前置：URL 起点须在尾 200 字符窗之外');
@@ -238,7 +238,7 @@ describe('ExposeManager', () => {
     // 超时1→退避重启（backoffMs 0 即刻 respawn）；超时2→达上限 failed
     await waitFor(() => sp.procs.length === 2, 3000);
     await waitFor(() => m.snapshot().status === 'failed', 3000);
-    assert.match(m.snapshot().error ?? '', /连接建立超时/);
+    assert.match(m.snapshot().error ?? '', /registration timed out/);
     assert.equal(loadExposeState(dir)?.enabled, true, 'failed 仍是期望开（下次 restore 重拉）');
     m.disable();
   });
@@ -249,7 +249,7 @@ describe('ExposeManager', () => {
     const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn, throttleRetryMs: 60_000 });
     const s0 = await m.enable();
     assert.equal(s0.status, 'failed', '限流即 failed（waiters 由 scheduleThrottleRetry flush）');
-    assert.match(s0.error ?? '', /过于频繁.*自动重试/);
+    assert.match(s0.error ?? '', /Too many create requests.*retry automatically/);
     assert.equal(loadExposeState(dir)?.enabled, true, '限流不改期望态（自动重试直至成功）');
     // 不计崩溃窗口:无退避 respawn——短窗内进程数停在 1
     await new Promise((r) => setTimeout(r, 200));
@@ -267,7 +267,7 @@ describe('ExposeManager', () => {
     await m.enable();
     const failed = frames.find((f) => f.status === 'failed');
     assert.ok(failed, 'failed 迁移有广播帧');
-    assert.match(failed?.error ?? '', /过于频繁.*自动重试/, '广播帧 error 在场（旧码后置 error → 帧缺文案）');
+    assert.match(failed?.error ?? '', /Too many create requests.*retry automatically/, '广播帧 error 在场（后置 error → 帧缺文案）');
     m.disable();
   });
 
@@ -389,7 +389,7 @@ describe('ExposeManager vendor', () => {
     void m.enable(); // 不 await：URL 永不至，failed 才 settle——轮询面断言
     await waitFor(() => sp.procs.length === 2, 3000);
     assert.equal(sp.calls[0]?.cmd, fixture, '首轮 enable 即 vendor 路径');
-    assert.equal(sp.calls[1]?.cmd, fixture, 'respawn 仍旧 vendor 路径（旧码坠 ensureBinary → 下载回退假阳性）');
+    assert.equal(sp.calls[1]?.cmd, fixture, 'respawn 仍旧 vendor 路径（resolveBin 单点，无下载面）');
     m.disable(); // 收尾：清退避/慢重试表+杀进程
   });
 });

@@ -23,6 +23,9 @@ dist/
 # 本地手动真实模型冒烟探针（开发机自用、不入库；门禁自检走 pnpm selfcheck / node scripts/release.mjs）
 scripts/*probe*.js
 
+# 本地 CDP 视觉探针（2026-12-01 样式轮的调试脚本,开发机自用、不入库——同上探针惯例;一次性排查稿不进版本库）
+scripts/cdp-*.mjs
+
 # corepack 缓存（COREPACK_HOME 指向仓内时的产物）
 .corepack-home/
 

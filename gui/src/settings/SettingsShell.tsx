@@ -181,8 +181,6 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
     return () => ro.disconnect();
   }, []);
   const [activePane, setActivePane] = useState(requestedPane?.id ?? SETTINGS_NAV[0]!.id); // 默认「通用」
-  /** 窄栏收图标判据挂主区 RO(见 settingsMainRef 块注),此处无独立监听面 */
-  const isCollapsed = collapsed;
   useEffect(() => {
     if (requestedPane !== undefined) setActivePane(requestedPane.id);
   }, [requestedPane]);
@@ -335,7 +333,7 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
           {/* 2026-10-29 用户裁定:返回钮套用侧栏目录视图返回钮同款样式槽(sx-new-chat=图标+文字胶囊) */}
           {/* 悬浮提示带键位:Esc 与本钮同路径回会话态(§快捷键说明页);窄栏收图标态文字隐去,
               名称走 data-tip 右侧浮现(sx-settings-collapsed 样式面) */}
-          <button type="button" className="sx-new-chat" onClick={onBack} aria-label="back to sessions" data-tip={`${t('Back', '返回')} · Esc`} data-tip-pos={isCollapsed ? 'right' : undefined}>
+          <button type="button" className="sx-new-chat" onClick={onBack} aria-label="back to sessions" data-tip={`${t('Back', '返回')} · Esc`} data-tip-pos={collapsed ? 'right' : undefined}>
             <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
             <span>{t('Back', '返回')}</span>
           </button>
@@ -357,8 +355,8 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
                         type="button"
                         className={`sx-settings-nav-item${p.id === activePane ? ' active' : ''}`}
                         aria-current={p.id === activePane ? 'true' : undefined}
-                        data-tip={isCollapsed ? title : undefined}
-                        data-tip-pos={isCollapsed ? 'right' : undefined}
+                        data-tip={collapsed ? title : undefined}
+                        data-tip-pos={collapsed ? 'right' : undefined}
                         onClick={() => setActivePane(p.id)}
                       >
                         {NavIcon !== undefined && <NavIcon className="sx-settings-nav-icon" size={15} strokeWidth={1.75} aria-hidden="true" />}

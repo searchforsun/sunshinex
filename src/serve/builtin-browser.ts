@@ -9,7 +9,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { projectsRoot, resolveDataDir } from '../config/data-dir';
-import { userConfigDir } from '../config/env';
+import { browserUseProfileDir } from '../harness/plugin-host';
 
 /** 融合 meta 落位单点（收割/清扫/meta 周期写/file-handlers 代理面四面共用） */
 export function builtinCdpMetaPath(dataDir: string): string {
@@ -80,8 +80,8 @@ export function reapBuiltinBrowsers(roots: Array<string>): void {
       if (profileLive(path.join(resolveDataDir(root), 'plugins', 'browser-use', 'profile'))) return true;
     }
     // 系统浏览器档常驻档案(2026-12-01):用户级 <userConfigDir>/plugins/browser-use/profile——
-    // 档案锁未持有(无浏览器跑)则免 PS 冷启扫描,与工作区档同判据
-    if (profileLive(path.join(userConfigDir(), 'plugins', 'browser-use', 'profile'))) return true;
+    // 档案锁未持有(无浏览器跑)则免 PS 冷启扫描,与工作区档同判据;路径单点 browserUseProfileDir
+    if (profileLive(browserUseProfileDir())) return true;
     try {
       for (const n of fs.readdirSync(os.tmpdir())) {
         if (!n.startsWith('sunshinex-browser-')) continue;

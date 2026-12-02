@@ -22,7 +22,7 @@ import { restoreTurnFile, turnDiffContent } from './turn-changes';
 import { removeWorktreeForSession } from '../harness/worktree';
 import { ModelSwitcher } from '../model/catalog';
 import { loadProviders } from '../config/providers';
-import { projectsRoot, resolveDataDir, sunxContainerDir, sunxDomainDir } from '../config/data-dir';
+import { daemonStateRoot, projectsRoot, resolveDataDir, sunxContainerDir, sunxDomainDir } from '../config/data-dir';
 import {
   applySettings,
   getSelfFilledSlots,
@@ -143,12 +143,15 @@ export interface WorkspaceRow {
 /** JSON body 上限（1MB）：防无界 body 撑爆 daemon 内存；超限即断连收口 */
 const MAX_BODY_BYTES = 1024 * 1024;
 
+/** expose 双 cookie（token+消费端身份）长效期（30 天，秒）：/auth/exchange 下发面单点——
+ *  链接面月级有效，过期后重新扫码取新 token */
+const EXPOSE_COOKIE_MAX_AGE_S = 2_592_000;
+
 /** expose 档目录（Task 3 隧道强制鉴权）：daemon 级数据目录单点——与 schedulesFile()/channelsBindingsFile()
  *  同源（SUNSHINEX_DATA_DIR 直指 / ~/.sunshinex），expose-state.json 落位处（loadExposeState/saveExposeState
  *  同参消费；Task 4 ExposeManager 构造同此目录） */
 function exposeStateDir(): string {
-  const override = process.env.SUNSHINEX_DATA_DIR;
-  return override !== undefined && override !== '' ? path.resolve(override) : userConfigDir();
+  return daemonStateRoot();
 }
 
 
@@ -191,7 +194,8 @@ export function assembleGuiModel(
  * 全局面：seq 计数（T1 裁定：全局单调而非每会话——跨会话帧不重号，客户端按 sessionId 过滤后仍是
  * 严格递增流）、WS 连接面、激活会话指针。HTTP 面：healthz 免鉴权 + 会话维端点（/session/:id/*）
  * 与裸端点（/submit 等四件 = 激活会话别名，G2 gui 面渐进迁移不破，v1.x 移除）经 Bearer token 鉴权
- * （§4.3：仅回环 + token，远程暴露为 v1 非目标）。WS 事件面：onEvent 单点泵入 → 帧挂 sessionId
+ * （§4.3：仅回环 + token；远程暴露由 ExposeManager 承载——bind 回环仍是鉴权面的第一道，隧道侧另走
+ * 长期 token+单消费槽 cookie）。WS 事件面：onEvent 单点泵入 → 帧挂 sessionId
  * 广播全部连接 + 各会话 512 环形缓冲，连接建立即补发全部会话缓冲（会话序 s1..sN，各内缓冲序——
  * T1 裁定：全部会话，客户端按 sessionId 过滤）；升级同走 Bearer 头鉴权。
  */
@@ -736,8 +740,8 @@ export class GuiDaemon {
   }
 
   /**
-   * 启动 HTTP 控制面：恒绑 127.0.0.1（§4.3 裁定——远程暴露为 v1 非目标，bind 面=鉴权面的第一道）；
-   * port 0 = 系统分配临时端口，回执返回实际监听值（测试并行不撞口）。
+   * 启动 HTTP 控制面：恒绑 127.0.0.1（§4.3 裁定——bind 面=鉴权面的第一道；远程暴露由 ExposeManager
+   * 承载，隧道侧另走长期 token+单消费槽 cookie）；port 0 = 系统分配临时端口，回执返回实际监听值（测试并行不撞口）。
    */
   async start(opts?: GuiDaemonStartOpts): Promise<GuiDaemonHandle> {
     // token 语义(G10 后裁定):undefined = 免鉴权档(服务恒绑 127.0.0.1,本地工具不设密);显式传入才启用鉴权
@@ -1423,8 +1427,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         this.wsHub.closeTunnelClients();
         this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: true });
         res.setHeader('Set-Cookie', [
-          `${EXPOSE_COOKIE}=${encodeURIComponent(this.exposeToken)}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000`,
-          `${EXPOSE_CONSUMER_COOKIE}=${consumer}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000`,
+          `${EXPOSE_COOKIE}=${encodeURIComponent(this.exposeToken)}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${EXPOSE_COOKIE_MAX_AGE_S}`,
+          `${EXPOSE_CONSUMER_COOKIE}=${consumer}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${EXPOSE_COOKIE_MAX_AGE_S}`,
         ]);
         this.send(res, 200, { ok: true });
       } },
@@ -1518,14 +1522,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
   /** expose token 读档单点（ctor + reloadExposeState 共用）：档缺失/JSON 损坏/token 缺键=undefined
-   *  （不击穿 daemon 启动——暴露档属可选旁车，坏档语义等同未启用） */
+   *  （不击穿 daemon 启动——暴露档属可选旁车，坏档语义等同未启用；loadExposeState 全吞异常恒不抛，
+   *  此处无需再兜 try） */
   private readExposeToken(): string | undefined {
-    try {
-      const t = loadExposeState(exposeStateDir())?.token;
-      return typeof t === 'string' && t !== '' ? t : undefined;
-    } catch {
-      return undefined;
-    }
+    const t = loadExposeState(exposeStateDir())?.token;
+    return typeof t === 'string' && t !== '' ? t : undefined;
   }
 
   /** expose 状态热载（Task 3 测试面；Task 4 restore/refreshToken 同步入口）：重读 expose-state.json

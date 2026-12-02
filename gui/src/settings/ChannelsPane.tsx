@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
+import { swrGet, swrSet } from '../swr-cache';
 import { CHANNEL_PLATFORMS, supportsPermissionCheck } from '../sidebar/use-menu-channels';
 import { EditorModal, EmptyState, ErrorBanner, ModalShell } from './components';
 import { ChannelCard } from './ChannelCard';
@@ -67,8 +68,9 @@ const HEALTH_POLL_MS = 5_000;
 const LOAD_TIMEOUT_MS = 8_000;
 
 /** 按 conn 实例隔离的通道快照缓存（远程访问弹窗关闭即卸载，重开首帧直接出上次数据零闪烁，
- *  后台静默刷新；WeakMap 按 conn 实例隔离，单元测试跨例零串态） */
-const channelsCache = new WeakMap<object, { drafts: ChannelDraft[]; health: ChannelHealthRowMsg[]; warnings: string[] }>();
+ *  后台静默刷新；swr-cache 连接级单点同族，键面本面板私有） */
+const CHANNELS_CACHE_KEY = 'channels-pane';
+interface ChannelsCacheShape { drafts: ChannelDraft[]; health: ChannelHealthRowMsg[]; warnings: string[] }
 
 /** 应用名称长度上限(spec §8 终形态:1..80,trim) */
 const NAME_MAX = 80;
@@ -88,7 +90,7 @@ interface ChannelsPaneProps {
 }
 
 export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, variant = 'pane' }: ChannelsPaneProps): JSX.Element {
-  const cached = channelsCache.get(conn);
+  const cached = swrGet<ChannelsCacheShape>(conn, CHANNELS_CACHE_KEY);
   const [drafts, setDrafts] = useState<ChannelDraft[] | null>(() => cached?.drafts ?? null);
   const [health, setHealth] = useState<ChannelHealthRowMsg[]>(() => cached?.health ?? []);
   const [loadError, setLoadError] = useState('');
@@ -126,7 +128,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   }, [clearLoadTimer]);
   /** 任何读/写落定即同步缓存，下次重开远程访问弹窗零闪烁直显 */
   useEffect(() => {
-    if (drafts !== null) channelsCache.set(conn, { drafts, health, warnings: cfgWarnings });
+    if (drafts !== null) swrSet<ChannelsCacheShape>(conn, CHANNELS_CACHE_KEY, { drafts, health, warnings: cfgWarnings });
   }, [conn, drafts, health, cfgWarnings]);
   /** 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):弹窗模型下拉数据源;
    *  拉取失败静默=空列(强度档静态不受影响) */
