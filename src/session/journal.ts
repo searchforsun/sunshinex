@@ -1139,9 +1139,11 @@ export function flushBufferedJournalForPath(filePath: string): void {
   if (j !== undefined) j.flushSync();
 }
 
-/** 缓冲在飞块（flush 已接走、尚未落盘）：taken=写责任已定（异步口已启 I/O 或同步口已收口）——
- *  双口互斥凭据，防同块双写；settled=字节确定已在盘（异步 await 回来/同步写返回）——
- *  flushSync 据此识别「异步 syscall 在飞」窗口（其间缓冲不得越队同步写，保 append-only 行序） */
+/** 缓冲在飞块（flush 登记的链位占位；chunk 由链闭包轮到时懒物料化,登记时恒 ''）：taken=写责任
+ *  已定（异步口已启 I/O / 同步口已收口 / 空占位闭块）——双口互斥凭据，防同块双写；settled=字节
+ *  确定已在盘（异步 await 回来/同步写返回/空占位）——flushSync 据此识别「异步 syscall 在飞」
+ *  窗口（其间缓冲不得越队同步写，保 append-only 行序）。不变式：chunk≠'' ⇒ taken=true（闭包内
+ *  接料与接手之间无 await,同步段原子）——flushSync 永不见「有料未接手」块 */
 interface InFlightChunk {
   path: string;
   chunk: string;
@@ -1270,9 +1272,12 @@ export class SessionJournal {
     }
   }
 
-  /** 批量落盘（缓冲形态）：同步段接走缓冲入在飞链（writeChain 严格保序），异步段逐块 appendFile；
-   *  主档块失败回退缓冲按既序重试（≤maxRetryBytes 防放大），镜像块失败旁路（投影语义）。未缓冲/
-   *  空缓冲=透传 writeChain（幂等，flushJournal 对未缓冲会话零开销） */
+  /** 批量落盘（缓冲形态）：链闭包轮到时才从缓冲接走块内容（懒物料化）——失败回退块 unshift 在
+   *  缓冲前部,其后 younger 链闭包接缓冲即按既序先写老块,append-only 行序在任意「瞬时 appendFile
+   *  拒绝 × 并发 logging」交错下保持（eager 物料化的病根：失败块回退缓冲,而 younger 块已铸好排在
+   *  链前=落盘序倒置,审查 Finding 1）。主档块失败回退缓冲按既序重试（≤maxRetryBytes 防放大），
+   *  镜像块失败旁路（投影语义）。未缓冲/空缓冲=透传 writeChain（幂等，flushJournal 对未缓冲会话
+   *  零开销） */
   flush(): Promise<void> {
     if (this.flushTimer !== null) {
       clearTimeout(this.flushTimer);
@@ -1282,35 +1287,42 @@ export class SessionJournal {
       return this.writeChain;
     }
     const id = this.id;
-    const jsonlChunk = this.jsonlBuf.length > 0 ? this.jsonlBuf.join('') : '';
-    const mirrorChunk = this.mirrorBuf.length > 0 ? this.mirrorBuf.join('') : '';
-    this.jsonlBuf = [];
-    this.jsonlBytes = 0;
-    this.mirrorBuf = [];
     const jsonlPath = path.join(this.dir, id + '.jsonl');
     const mirrorPath = path.join(this.dir, id + '.transcript.md');
-    // 在飞块登记（序=入链序）：flushSync 见未接手块即同步收口——异步口见 taken 跳过自己的
-    // appendFile（防双写；读-your-writes 同 tick 窗口的根修，见 flushSync 行注）
-    const flights: InFlightChunk[] = [];
-    if (jsonlChunk !== '') {
-      const f: InFlightChunk = { path: jsonlPath, chunk: jsonlChunk, taken: false, settled: false };
-      flights.push(f);
-      this.inFlight.push(f);
-    }
-    if (mirrorChunk !== '') {
-      const f: InFlightChunk = { path: mirrorPath, chunk: mirrorChunk, taken: false, settled: false };
-      flights.push(f);
-      this.inFlight.push(f);
-    }
+    // 在飞块登记（懒物料化占位,序=入链序）：块内容在链闭包轮到时接走此刻缓冲;flushSync 见未接手
+    // 占位（chunk=''）即同步收口现缓冲并标记 taken——异步口见标记跳过（防双写;读-your-writes 同
+    // tick 窗口的根修,见 flushSync 行注）
+    const jsonlFlight: InFlightChunk = { path: jsonlPath, chunk: '', taken: false, settled: false };
+    const mirrorFlight: InFlightChunk = { path: mirrorPath, chunk: '', taken: false, settled: false };
+    this.inFlight.push(jsonlFlight, mirrorFlight);
     this.writeChain = this.writeChain.then(async () => {
-      for (const f of flights) {
+      // 接走此刻全部缓冲（含此前失败回退的更老块——unshift 在前=先写）。id 守卫：换档
+      // （rotate/attach）后缓冲属新档,不得被旧档闭包接走（rotate/attach 换档前已 flushSync
+      // 排空旧档缓冲,此处守卫是纵深防御）
+      if (this.id === id && this.jsonlBuf.length > 0) {
+        jsonlFlight.chunk = this.jsonlBuf.join('');
+        this.jsonlBuf = [];
+        this.jsonlBytes = 0;
+      }
+      if (this.id === id && this.mirrorBuf.length > 0) {
+        mirrorFlight.chunk = this.mirrorBuf.join('');
+        this.mirrorBuf = [];
+      }
+      for (const f of [jsonlFlight, mirrorFlight]) {
         if (f.taken) continue; // flushSync 已同步收口（读-your-writes 口）——异步口跳过防双写
+        if (f.chunk === '') {
+          // 懒占位空收口（缓冲已被更早闭包/flushSync 收走）——零 I/O 闭块
+          f.taken = true;
+          f.settled = true;
+          continue;
+        }
         f.taken = true; // 先接手后写：I/O 交付即不接受同步重写
         try {
           await fs.promises.appendFile(f.path, f.chunk, 'utf8');
           f.settled = true;
         } catch {
-          // 主档块失败回退缓冲按既序重试（≤maxRetryBytes 防失败风暴放大）；镜像是投影，失败旁路不重试
+          // 主档块失败回退缓冲前部（回退时本闭包是链首执行者,younger 块要么还在缓冲、要么是
+          // 尚未轮到的懒占位——两者都在本块之后接走,倒置不可能）;镜像是投影,失败旁路不重试
           this.dropFlight(f);
           if (f.path === jsonlPath && this.id === id && f.chunk.length + this.jsonlBytes <= this.maxRetryBytes) {
             this.jsonlBuf.unshift(f.chunk);
@@ -1319,16 +1331,17 @@ export class SessionJournal {
         }
       }
       // 已落地/已回退的块出在飞清单（flushSync 只见未收口块）
-      for (const f of flights) this.dropFlight(f);
+      this.dropFlight(jsonlFlight);
+      this.dropFlight(mirrorFlight);
     });
     return this.writeChain;
   }
 
-  /** 同步排空（shutdown/读-your-writes 面）：定时器取消 → 在飞未接手块按序 appendFileSync 收口
+  /** 同步排空（shutdown/读-your-writes 面）：定时器取消 → 在飞已接料块按序 appendFileSync 收口
    *  （遇异步 syscall 在飞块或同步写失败块即停——其后块皆更年轻，越队写会破坏 append-only 行序=
-   *  链步/锚点面损坏）→ 队列安静时缓冲块同步收口；队列仍阻断则缓冲转投 writeChain 按既序异步
-   *  落地（保序优先，可见性延迟 ms 级）。daemon teardown 先 await flushJournal 再调本方法把
-   *  异步在飞窗收到最小 */
+   *  链步/锚点面损坏；未接料懒占位 chunk='' 跳过,其行随下方缓冲同步收口）→ 队列安静时缓冲块同步
+   *  收口；队列仍阻断则缓冲转投 writeChain 按既序异步落地（保序优先，可见性延迟 ms 级）。
+   *  daemon teardown 先 await flushJournal 再调本方法把异步在飞窗收到最小 */
   flushSync(): void {
     if (this.flushTimer !== null) {
       clearTimeout(this.flushTimer);

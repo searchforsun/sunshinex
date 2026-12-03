@@ -115,3 +115,49 @@ test('4A-4: transient async appendFile failure requeues chunk and succeeds on ne
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('4A-4: rejection while a younger batch is queued preserves append-only order (row-1 before row-2)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-journal-order-'));
+  try {
+    const j = new SessionJournal(tmp, { buffered: true, flushIntervalMs: 5000 });
+    j.startWithId('s5', 3);
+    j.log({ t: 'subagent', e: { type: 'token', text: 'row-1', ts: 1, payload: { subagent: 'w1' } } });
+    const batch1 = j.flush(); // batch 1 dispatched; closure suspends inside the gated appendFile below
+
+    const origAppendAsync = fs.promises.appendFile;
+    let releaseInFlight: () => void = () => undefined;
+    const inFlightGate = new Promise<void>((resolve) => { releaseInFlight = resolve; });
+    let attempts = 0;
+    fs.promises.appendFile = (async (...args: Parameters<typeof origAppendAsync>) => {
+      attempts += 1;
+      if (attempts === 1) {
+        await inFlightGate; // hold batch 1 genuinely in flight
+        throw new Error('EAGAIN simulated');
+      }
+      return origAppendAsync(...args);
+    }) as typeof fs.promises.appendFile;
+
+    try {
+      // batch 1 syscall now suspended mid-flight; queue batch 2 behind it
+      await Promise.race([batch1, new Promise<void>((r) => setTimeout(r, 20))]);
+      j.log({ t: 'subagent', e: { type: 'token', text: 'row-2', ts: 2, payload: { subagent: 'w1' } } });
+      const batch2 = j.flush(); // younger batch materializes/queues while batch 1 is in flight
+      releaseInFlight(); // batch 1 syscall rejects now
+      await batch1;
+      await batch2;
+      await j.flush(); // drain the requeued batch-1 chunk (retry)
+    } finally {
+      fs.promises.appendFile = origAppendAsync;
+    }
+
+    const content = fs.readFileSync(path.join(sessionsDir(tmp), 's5.jsonl'), 'utf8');
+    const i1 = content.indexOf('"row-1"');
+    const i2 = content.indexOf('"row-2"');
+    assert.ok(i1 >= 0, 'row-1 must eventually land on disk');
+    assert.ok(i2 >= 0, 'row-2 must eventually land on disk');
+    assert.ok(i1 < i2, `append-only order violated: row-1 at ${i1}, row-2 at ${i2}\n${content}`);
+    assert.ok(attempts >= 2, 'batch 1 must have been attempted, rejected, and retried');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
