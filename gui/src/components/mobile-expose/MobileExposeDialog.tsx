@@ -251,7 +251,7 @@ export function MobileExposeDialog(props: {
                     setCustomOpen(true);
                   }}
                 >
-                  <Globe size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <Globe size={14} strokeWidth={1.75} aria-hidden="true" />
                   {t('Configure custom domain', '配置自定义域名')}
                 </button>
                 <button
@@ -342,8 +342,8 @@ export function MobileExposeDialog(props: {
                         onClick={() => copy(`http://localhost:${window.location.port}`)}
                       >
                         {copied === 'ok'
-                          ? <Check size={13} strokeWidth={2.25} aria-hidden="true" />
-                          : <Copy size={13} strokeWidth={1.75} aria-hidden="true" />}
+                          ? <Check size={14} strokeWidth={2.25} aria-hidden="true" />
+                          : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
                       </button>
                     </div>
                   </div>
@@ -376,8 +376,8 @@ export function MobileExposeDialog(props: {
                       onClick={() => setTokenVisible((v) => !v)}
                     >
                       {tokenVisible
-                        ? <EyeOff size={13} strokeWidth={1.75} aria-hidden="true" />
-                        : <Eye size={13} strokeWidth={1.75} aria-hidden="true" />}
+                        ? <EyeOff size={14} strokeWidth={1.75} aria-hidden="true" />
+                        : <Eye size={14} strokeWidth={1.75} aria-hidden="true" />}
                     </button>
                   </div>
                 </div>
