@@ -1297,8 +1297,9 @@ export class SessionJournal {
     this.inFlight.push(jsonlFlight, mirrorFlight);
     this.writeChain = this.writeChain.then(async () => {
       // 接走此刻全部缓冲（含此前失败回退的更老块——unshift 在前=先写）。id 守卫：换档
-      // （rotate/attach）后缓冲属新档,不得被旧档闭包接走（rotate/attach 换档前已 flushSync
-      // 排空旧档缓冲,此处守卫是纵深防御）
+      // （rotate/attach）后缓冲属新档,不得被旧档闭包接走——换档前 flushSync 已排空：安静路同步
+      // 收口,阻断路（在飞异步块）经 spillBufferToFrozenFlight 把残余缓冲冻结为旧路径块挂链尾并
+      // 同刻清空缓冲,故换档后缓冲只可能有新 id 行；此处守卫是纵深防御
       if (this.id === id && this.jsonlBuf.length > 0) {
         jsonlFlight.chunk = this.jsonlBuf.join('');
         this.jsonlBuf = [];
@@ -1340,7 +1341,8 @@ export class SessionJournal {
   /** 同步排空（shutdown/读-your-writes 面）：定时器取消 → 在飞已接料块按序 appendFileSync 收口
    *  （遇异步 syscall 在飞块或同步写失败块即停——其后块皆更年轻，越队写会破坏 append-only 行序=
    *  链步/锚点面损坏；未接料懒占位 chunk='' 跳过,其行随下方缓冲同步收口）→ 队列安静时缓冲块同步
-   *  收口；队列仍阻断则缓冲转投 writeChain 按既序异步落地（保序优先，可见性延迟 ms 级）。
+   *  收口；队列仍阻断则 spillBufferToFrozenFlight 把缓冲冻结为旧路径块挂链尾按既序异步落地并同刻
+   *  清空缓冲（保序优先，可见性延迟 ms 级；rotate/attach 换档即依赖此点保证新档空缓冲起步）。
    *  daemon teardown 先 await flushJournal 再调本方法把异步在飞窗收到最小 */
   flushSync(): void {
     if (this.flushTimer !== null) {
@@ -1368,7 +1370,9 @@ export class SessionJournal {
       }
     }
     if (blocked && (this.jsonlBuf.length > 0 || this.mirrorBuf.length > 0)) {
-      void this.flush(); // 缓冲转投链尾：严格保序落地（可见性 ms 级，由链写完成后到达）
+      // 冻结转投链尾（内容/路径铸死当前 id,缓冲同刻清空）：不能走懒物料化 flush()——其闭包以
+      // this.id 守卫接缓冲,rotate/attach 换 id 后旧档行将滞留缓冲、随下次 flush 误入新档
+      this.spillBufferToFrozenFlight();
       return;
     }
     if (this.jsonlBuf.length > 0) {
@@ -1384,11 +1388,53 @@ export class SessionJournal {
     }
   }
 
+  /** flushSync 阻断路转投（缓冲形态）：同步排空被在飞异步块（或同步写失败块）阻断时，此刻立即把
+   *  全部缓冲物料化为「冻结旧路径块」挂 writeChain 链尾——块内容与写盘路径在本调用铸死当前 id，
+   *  闭包执行不再依赖 this.id；缓冲同刻清空。不变式：rotate/attach 换档永远从空缓冲起步——冻结块
+   *  即使在换 id 之后才轮到执行，也照旧落旧 id 路径（旧行归旧档，零跨档泄漏）；链序上它必然晚于
+   *  致阻断的在飞旧路径块（append-only 行序不变）。入在飞清单登记：其后 flushSync 在队列安静窗
+   *  可同步收口（保序前提不变），双口凭 taken/settled 互斥。主档块失败仅当 this.id 仍等于冻结 id
+   *  才回退缓冲重试（id 已换则回退缓冲=跨档泄漏，弃置语义同 flush 的 id 守卫）；镜像失败旁路 */
+  private spillBufferToFrozenFlight(): void {
+    const id = this.id;
+    if (id === undefined) return;
+    const jsonlChunk = this.jsonlBuf.join('');
+    const mirrorChunk = this.mirrorBuf.join('');
+    if (jsonlChunk.length === 0 && mirrorChunk.length === 0) return;
+    const jsonlPath = path.join(this.dir, id + '.jsonl');
+    const mirrorPath = path.join(this.dir, id + '.transcript.md');
+    this.jsonlBuf = [];
+    this.jsonlBytes = 0;
+    this.mirrorBuf = [];
+    const flights: InFlightChunk[] = [];
+    if (jsonlChunk.length > 0) flights.push({ path: jsonlPath, chunk: jsonlChunk, taken: false, settled: false });
+    if (mirrorChunk.length > 0) flights.push({ path: mirrorPath, chunk: mirrorChunk, taken: false, settled: false });
+    this.inFlight.push(...flights);
+    this.writeChain = this.writeChain.then(async () => {
+      for (const f of flights) {
+        if (f.taken) continue; // flushSync 已同步收口（本块曾居队首且队列安静）——异步口跳过防双写
+        f.taken = true; // 先接手后写：I/O 交付即不接受同步重写
+        try {
+          await fs.promises.appendFile(f.path, f.chunk, 'utf8');
+          f.settled = true;
+        } catch {
+          this.dropFlight(f);
+          if (f.path === jsonlPath && this.id === id && f.chunk.length + this.jsonlBytes <= this.maxRetryBytes) {
+            this.jsonlBuf.unshift(f.chunk);
+            this.jsonlBytes += f.chunk.length;
+          }
+        }
+      }
+      for (const f of flights) this.dropFlight(f);
+    });
+  }
+
   /** 收口（会话 teardown/换挂面）：同步排空残余块 + 出活动注册表 + 封账（closed=true，log/flush
    *  终止）——模块级注册表持强引用，不出表则闭档实例跨 daemon 生命周期泄漏；封账后 teardown
    *  迟到的泵行（pty exit 帧回灌等）不再写档/布 40ms 定时器，防 purge 后 appendFile 复活已清档
    *  （Windows 对在途写句柄 EPERM,purge 静默跳过=已删会话档复活,实测 /delete 竞态病根）。
-   *  currentId 保持可读（attachedJournalId 寻址面不塌）；attach/start 可重新启用。 */
+   *  currentId 保持可读（attachedJournalId 寻址面不塌）；封账即永久关闭——后续 log/flush 一律
+   *  丢弃，attach/start 无法重新启用。 */
   dispose(): void {
     this.flushSync();
     this.unregisterActive();

@@ -161,3 +161,57 @@ test('4A-4: rejection while a younger batch is queued preserves append-only orde
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('4A-4: rotate while async write is in flight lands buffered rows in the OLD archive only (zero cross-archive leakage)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-journal-rot-'));
+  try {
+    const j = new SessionJournal(tmp, { buffered: true, flushIntervalMs: 5000 });
+    j.startWithId('s-old', 3);
+
+    const origAppendAsync = fs.promises.appendFile;
+    let releaseInFlight: () => void = () => undefined;
+    const inFlightGate = new Promise<void>((resolve) => { releaseInFlight = resolve; });
+    let attempts = 0;
+    fs.promises.appendFile = (async (...args: Parameters<typeof origAppendAsync>) => {
+      attempts += 1;
+      if (attempts === 1) {
+        await inFlightGate; // hold the first s-old write genuinely in flight
+      }
+      return origAppendAsync(...args);
+    }) as typeof fs.promises.appendFile;
+
+    try {
+      j.log({ t: 'subagent', e: { type: 'token', text: 'old-first-row', ts: 1, payload: { subagent: 'w1' } } });
+      const firstFlush = j.flush();
+      // let the chain turn: first write is now suspended inside the gated appendFile (taken, unsettled)
+      await Promise.race([firstFlush, new Promise<void>((r) => setTimeout(r, 20))]);
+      // user event buffers jsonl+mirror rows; its lifecycle flushSync hits the blocked path (must not drain synchronously)
+      j.log({ t: 'user', text: 'old-buffered-row' });
+      j.rotate('s-new'); // id switches while the first write is still in flight
+      j.log({ t: 'subagent', e: { type: 'token', text: 'new-row', ts: 2, payload: { subagent: 'w1' } } });
+      releaseInFlight();
+      await j.flush(); // awaits the whole chain: gated old write + frozen old spill + new-id batch
+    } finally {
+      fs.promises.appendFile = origAppendAsync;
+    }
+
+    const oldJsonl = fs.readFileSync(path.join(sessionsDir(tmp), 's-old.jsonl'), 'utf8');
+    const newJsonl = fs.readFileSync(path.join(sessionsDir(tmp), 's-new.jsonl'), 'utf8');
+    const iFirst = oldJsonl.indexOf('"old-first-row"');
+    const iBuffered = oldJsonl.indexOf('"old-buffered-row"');
+    assert.ok(iFirst >= 0, 's-old.jsonl must contain old-first-row');
+    assert.ok(iBuffered >= 0, 'blocked-path buffered row must land in the OLD archive, not be stranded');
+    assert.ok(iFirst < iBuffered, `append-only order violated in s-old.jsonl: ${iFirst} vs ${iBuffered}\n${oldJsonl}`);
+    assert.ok(!newJsonl.includes('old-first-row') && !newJsonl.includes('old-buffered-row'),
+      `cross-archive leakage into s-new.jsonl:\n${newJsonl}`);
+    assert.ok(newJsonl.includes('"new-row"'), 's-new.jsonl must contain new-row');
+
+    const oldMirror = fs.readFileSync(path.join(sessionsDir(tmp), 's-old.transcript.md'), 'utf8');
+    assert.ok(oldMirror.includes('[user] old-buffered-row'), 'frozen mirror flight must land in the OLD mirror');
+    assert.ok(!fs.existsSync(path.join(sessionsDir(tmp), 's-new.transcript.md')),
+      'new archive must not inherit old mirror rows');
+    assert.ok(attempts >= 2, 'frozen spill must issue its own appendFile');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
