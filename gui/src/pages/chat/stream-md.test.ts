@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hasUnclosedFence, PENDING_IMAGE_SRC, sealPartialImage, streamMdCut } from './stream-md';
+import { hasUnclosedFence, PENDING_IMAGE_SRC, sealPartialImage, streamMdCut, unclosedFenceLang } from './stream-md';
 
 describe('hasUnclosedFence', () => {
   it('无围栏 / 已闭合 → false', () => {
@@ -70,5 +70,24 @@ describe('sealPartialImage(流式尾块半截图片语法不外露原文)', () =
     expect(sealPartialImage('用 `![alt](')).toBe('用 `![alt](');
     expect(sealPartialImage('```md\n![alt](')).toBe('```md\n![alt](');
     expect(sealPartialImage('![a\n下一行')).toBe('![a\n下一行');
+  });
+});
+
+describe('stream-md 4A-2 linear scan & unclosedFenceLang', () => {
+  it('identifies unclosed fence language and returns null when closed', () => {
+    expect(unclosedFenceLang('plain text')).toBeNull();
+    expect(unclosedFenceLang('```ts\nconst x = 1;')).toBe('ts');
+    expect(unclosedFenceLang('```MERMAID\ngraph TD\nA-->B')).toBe('mermaid');
+    expect(unclosedFenceLang('```\nno lang')).toBe('');
+    expect(unclosedFenceLang('```ts\nconst x = 1;\n```\nafter')).toBeNull();
+  });
+
+  it('handles 200KB unclosed fence with 500 blank lines in single pass without splitting', () => {
+    const body = Array.from({ length: 500 }, (_, i) => `const line${i} = "${'x'.repeat(380)}";`).join('\n\n');
+    const md = `intro paragraph\n\n\`\`\`ts\n${body}`;
+    const cut = streamMdCut(md);
+    expect(cut.head).toBe('intro paragraph');
+    expect(cut.tail.startsWith('```ts\n')).toBe(true);
+    expect(unclosedFenceLang(cut.tail)).toBe('ts');
   });
 });

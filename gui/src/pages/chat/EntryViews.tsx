@@ -27,7 +27,7 @@ import { stripSideNote } from './side-note';
 import type { ComposerEnv } from './edit-composer';
 import { TurnConfirmDialog } from './rewind-confirm';
 import type { RewindOps } from './chat-types';
-import { hasUnclosedFence, sealPartialImage, streamMdCut } from './stream-md';
+import { sealPartialImage, streamMdCut, unclosedFenceLang } from './stream-md';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { SunxIcon } from '../../sunx-icon';
 
@@ -37,7 +37,25 @@ import { SunxIcon } from '../../sunx-icon';
  *  围栏——块越长越贵(O(n²)),与贴底布局一起把主线程吃满,键入回显排队=「输入又卡」。
  *  未闭合围栏期降到 120ms(~8 帧/s)后,代码仍连续出现但阻塞段缩短 4 倍;围栏闭合/流结束
  *  走各自分支即时渲染,最终态不受影响 */
-const STREAM_FENCE_TAIL_MS = 120;
+export const STREAM_FENCE_TAIL_MS = 120;
+/** 超长非围栏尾块(大表格/长清单)同样降频的字符门槛:达到即视为重渲染重灾区 */
+export const STREAM_LONG_TAIL_CHARS = 2048;
+
+/** 尾块节流统一裁决(4A-2):mermaid 未闭合=草稿态 ms=0(自有节流成图链);其他未闭合**代码**
+ *  围栏降频 STREAM_FENCE_TAIL_MS(修复旧 fenceDraft=A&&!A 恒 false 的死节流);非围栏但
+ *  tailMd≥STREAM_LONG_TAIL_CHARS 同样降频;短文本/围栏已闭合/流结束 ms=0 即时追平 */
+export function resolveTailThrottleMs(
+  streaming: boolean,
+  tailMd: string,
+): { mermaidDraft: boolean; throttleMs: number } {
+  if (!streaming) return { mermaidDraft: false, throttleMs: 0 };
+  const openLang = unclosedFenceLang(tailMd);
+  const mermaidDraft = openLang === 'mermaid';
+  if (mermaidDraft) return { mermaidDraft: true, throttleMs: 0 };
+  const needThrottle = openLang !== null || tailMd.length >= STREAM_LONG_TAIL_CHARS;
+  return { mermaidDraft: false, throttleMs: needThrottle ? STREAM_FENCE_TAIL_MS : 0 };
+}
+
 function useThrottledValue(value: string, ms: number): string {
   const [shown, setShown] = useState(value);
   const lastAtRef = useRef(0);
@@ -773,16 +791,15 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
     headMd = cut.head;
     tailMd = sealPartialImage(cut.tail); // 半截图片语法 → 占位图,不外露 md 原文
   }
-  const mermaidDraft = streaming && hasUnclosedFence(tailMd);
+  // 尾块节流统一裁决(见 resolveTailThrottleMs 注):未闭合**代码**围栏降频重渲(修复旧
+  // fenceDraft=streaming&&hasUnclosedFence&&!mermaidDraft 恒 false 的死节流);mermaid 草稿
+  // 有自己的节流成图链走 ms=0;超长非围栏尾块(大表格)同样降频;闭合/流结束即时追平。
+  const { mermaidDraft, throttleMs } = resolveTailThrottleMs(streaming, tailMd);
   const mdcTail = useMemo(
     () => buildMdComponents(onOpenFile ?? (() => undefined), isDir, { mermaidDraft, onOpenDirectory: openDir ?? undefined }),
     [onOpenFile, isDir, mermaidDraft, openDir],
   );
-  // 未闭合**代码**围栏期尾块降频重渲(见 useThrottledValue 注):仅长代码块这一重灾区;
-  // mermaid 草稿有自己的节流成图链,普通段落/表格尾块照旧逐批实时(表格晋升测试为锚)。
-  // 围栏闭合瞬间 hasUnclosedFence 翻假 → ms=0 直通,尾部即时追平
-  const fenceDraft = streaming && hasUnclosedFence(tailMd) && !mermaidDraft;
-  const tailShown = useThrottledValue(tailMd, fenceDraft ? STREAM_FENCE_TAIL_MS : 0);
+  const tailShown = useThrottledValue(tailMd, throttleMs);
   // 办公模式(ui-mode.ts):记忆/技能更新旁白不显示
   if (office && isOfficeHiddenNotice(entry.kind, entry.md)) return <></>;
   if (msg !== null) {
