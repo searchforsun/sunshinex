@@ -4,6 +4,7 @@ import type { Connection } from '../../connection';
 import type { GuiApprovalReq, GuiAskAnswer, GuiAskReq, GuiPlanApprovalReq, GuiPlanDecision, SnapshotResponse } from '../../connection';
 import type { ChatState } from '../../chat-reducer';
 import { applyChatEvent, appendUserMessage, initialChatState, markDanglingRunsStopped, prependSeed, seedChatFromSnapshot } from '../../chat-reducer';
+import { coalesceStreamBatch } from './stream-coalesce';
 import type { SessionEvent, TodoItem } from '../../../../src/types';
 import type { ChatSink } from '../Chat';
 
@@ -126,7 +127,7 @@ export function useSessionEvents(deps: {
       clearTimeout(streamTimerRef.current);
       streamTimerRef.current = null;
     }
-    const batch = streamQueueRef.current;
+    const batch = coalesceStreamBatch(streamQueueRef.current); // 4A-3:窗口内相邻主流增量先合并(减少重渲输入事件数,语义不变)
     if (batch.length === 0) return;
     streamQueueRef.current = [];
     startTransition(() => setChat((c) => {

@@ -368,6 +368,18 @@ export function applySubagentEvent(state: KernelState, e: SessionEvent): KernelS
   return applyEvent(state, { ...e, payload });
 }
 
+/** 开启段寻址 O(1) 快路径(4A-3):openSeg 游标几乎恒指向列尾(开启中段=最新条),尾命中即返回;
+ *  未命中才倒序线性回扫(段边界事件 sealSeg 后游标=-1,不进此函数)——token/reasoning 增量从
+ *  每次 O(N) findIndex 全列扫描降为 O(1) 尾查,长会话流式逐帧成本与档长解耦 */
+function findEntryIndexBySeq(entries: ReadonlyArray<KernelEntry>, seq: number): number {
+  const lastIdx = entries.length - 1;
+  if (lastIdx >= 0 && entries[lastIdx]!.seq === seq) return lastIdx;
+  for (let i = lastIdx - 1; i >= 0; i -= 1) {
+    if (entries[i]!.seq === seq) return i;
+  }
+  return -1;
+}
+
 export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
   const sub = e.payload?.subagent;
   if (typeof sub === 'string' && sub.length > 0) {
@@ -393,7 +405,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       const text = e.text ?? '';
       if (text === '') return state;
       if (state.openSeg >= 0) {
-        const idx = state.entries.findIndex((x) => x.seq === state.openSeg);
+        const idx = findEntryIndexBySeq(state.entries, state.openSeg);
         const cur = idx >= 0 ? state.entries[idx]! : undefined;
         if (cur !== undefined && cur.kind === 'assistant') {
           return { ...state, entries: replaceAt(state.entries, idx, { ...cur, md: cur.md + text }) };
@@ -405,7 +417,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       const text = e.text ?? '';
       if (text === '') return state;
       if (state.openSeg >= 0) {
-        const idx = state.entries.findIndex((x) => x.seq === state.openSeg);
+        const idx = findEntryIndexBySeq(state.entries, state.openSeg);
         const cur = idx >= 0 ? state.entries[idx]! : undefined;
         if (cur !== undefined && cur.kind === 'thinking') {
           return { ...state, entries: replaceAt(state.entries, idx, { ...cur, md: cur.md + text }) };

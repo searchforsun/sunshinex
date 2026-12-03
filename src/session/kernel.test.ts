@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SessionKernel } from './kernel';
+import { SessionKernel, type KernelEvent } from './kernel';
 import { applyEvent, applySeed, initialKernelState, isQuietNotice } from './entry';
 import type { KernelEntry } from './entry';
 import type { SessionEvent } from '../types';
@@ -657,4 +657,73 @@ test('modelSwitch notice 插到尾随回显 user 条之前;无标记/尾非 user
   const s3 = reduce(initialKernelState(), ev('user', 'hi'), ev('model-start', undefined, undefined, 1000));
   const s4 = reduce(s3, ev('notice', 'Model switched from a to b', { modelSwitch: true }));
   assert.equal(s4.entries[2]!.kind, 'notice', '尾非 user 不插队');
+});
+
+// ---- 4A-3: 增量 token/reasoning O(1) 快速路径(pump 跳过 O(N) prevBySeq Map 重建;KernelEvent 语义不变) ----
+
+test('4A-3: incremental token/reasoning appends to openSeg emit zero KernelEvents and preserve final seg-close', () => {
+  const emitted: Array<KernelEvent['t']> = [];
+  const k = new SessionKernel({ onKernelEvent: (ev) => emitted.push(ev.t) });
+  // Seed 500 prior entries to simulate a long session
+  const seeded = Array.from({ length: 500 }, (_, i) => ({
+    seq: i + 1,
+    ts: i,
+    kind: (i % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
+    md: `turn-${i}`,
+    status: 'done' as const,
+  }));
+  k.seed(seeded);
+  emitted.length = 0;
+
+  k.pump({ type: 'token', text: 'hello', ts: 1000 });
+  assert.deepEqual(emitted, ['seg-open']);
+  emitted.length = 0;
+
+  // Spy on entries.map via Array.prototype.map during 50 incremental tokens
+  const origMap = Array.prototype.map;
+  let mapCalls = 0;
+  Array.prototype.map = function (this: unknown, ...args: unknown[]) {
+    mapCalls += 1;
+    return (origMap as (...a: unknown[]) => unknown).apply(this, args);
+  } as unknown as typeof Array.prototype.map;
+  try {
+    for (let i = 0; i < 50; i += 1) {
+      k.pump({ type: 'token', text: ` ${i}`, ts: 1001 + i });
+    }
+  } finally {
+    Array.prototype.map = origMap;
+  }
+
+  assert.equal(mapCalls, 0, 'incremental token appends must skip O(N) prevBySeq Map rebuild');
+  assert.deepEqual<KernelEvent['t'][]>(emitted, []); // 显式 T:deepEqual 是 asserts 函数,裸 [] 会把 emitted 收窄成 never[]
+
+  k.pump({ type: 'done', text: '', ts: 2000 });
+  assert.ok(emitted.includes('seg-close'));
+  const last = k.replay().at(-1)!;
+  assert.equal(last.kind, 'assistant');
+  assert.ok(last.md.startsWith('hello 0 1') && last.md.endsWith(' 49'));
+});
+
+test('4A-3b: reasoning→token 段切换不进快速路径——thinking 封段(seg-close)+assistant 开启(seg-open)事件齐全', () => {
+  const events: Array<KernelEvent['t']> = [];
+  const k = new SessionKernel({ onKernelEvent: (e) => events.push(e.t) });
+  k.pump(ev('model-start', undefined, undefined, 900));
+  events.length = 0;
+  k.pump({ type: 'reasoning', text: 'think', ts: 1000 });
+  assert.deepEqual(events, ['seg-open'], 'thinking 段开启');
+  events.length = 0;
+  k.pump({ type: 'reasoning', text: ' more', ts: 1001 });
+  assert.deepEqual(events, [], 'reasoning 增量走快速路径零事件');
+  events.length = 0;
+  k.pump({ type: 'token', text: 'answer', ts: 1002 });
+  // openSeg 游标 thinking→assistant 切换使快速路径失效:先封 thinking 段再开 assistant 段
+  assert.deepEqual(events, ['seg-close', 'seg-open']);
+  events.length = 0;
+  k.pump({ type: 'token', text: ' more', ts: 1003 });
+  assert.deepEqual(events, [], 'token 增量走快速路径零事件');
+  const es = k.replay();
+  assert.equal(es[es.length - 2]!.kind, 'thinking');
+  assert.equal(es[es.length - 2]!.md, 'think more');
+  assert.equal(es[es.length - 1]!.kind, 'assistant');
+  assert.equal(es[es.length - 1]!.md, 'answer more', '切换后正文在新 assistant 段续拼');
 });
