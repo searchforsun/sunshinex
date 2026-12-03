@@ -639,10 +639,27 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   );
 
   /** 路径→最后改它的轮(2026-11-11 冻结快照面配套):全 entries 汇总,轮尾条据此判最新性——
-   *  后续轮次覆盖过的文件,前面轮次只能看不能撤(用户裁定) */
+   *  后续轮次覆盖过的文件,前面轮次只能看不能撤(用户裁定)。
+   *  4A-6 冻结化:依赖只列结构代次/种子代次/运行态(+末 run 条引用,见下)——entries 每 token
+   *  帧换新引用曾让本 memo 每帧重算并换新 Map,TurnLatestContext 消费面(RunChangesBar)随之
+   *  逐帧重渲。entries 经 ref 取现值(重算拍必见最新),不列依赖 */
+  const entriesForTurnLatestRef = useRef(chat.entries);
+  entriesForTurnLatestRef.current = chat.entries;
+  /** 末个 run 条引用(turn 到达信号):turn 只随轮尾 runmeta 帧落条——晚于 done(idle 态,
+   *  openRun 已闭),内核原位补丁 run 条 meta,structureVersion(长度/首键/尾条 result 三判据)
+   *  与 seedGen 与 running 均不翻,缺此信号冻结 memo 会漏掉轮尾 turn(整条「只能看不能撤」
+   *  误显,直到下次结构变更)。内核条目不可变,meta 补丁=视图对象换新、token 帧恒稳定——
+   *  恰好只在 turn 可变时翻真 */
+  const lastRunEntry = useMemo(() => {
+    for (let i = chat.entries.length - 1; i >= 0; i -= 1) {
+      const en = chat.entries[i]!;
+      if (en.kind === 'run') return en;
+    }
+    return undefined;
+  }, [chat.entries]);
   const turnLatestByPath = useMemo(() => {
     const m = new Map<string, number>();
-    for (const en of chat.entries) {
+    for (const en of entriesForTurnLatestRef.current) {
       if (en.runSeq === undefined || en.turn === undefined) continue;
       for (const tc of en.turn) {
         const k = tc.path.replaceAll('\\', '/');
@@ -651,7 +668,8 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
       }
     }
     return m;
-  }, [chat.entries]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entries 走 ref 快照;lastRunEntry=轮尾 turn 到达信号
+  }, [chat.structureVersion, chat.seedGen, running, lastRunEntry]);
 
   const turnUndoApi = useMemo(() => makeTurnUndoApi(journalId ?? ''), [journalId ?? '']);
 

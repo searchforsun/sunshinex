@@ -33,6 +33,9 @@ const RENDER_WINDOW_STEP = 300; // 手动回放步进(「显示更早」钮/滚�
 // 大块跳变变平滑渐进
 const RENDER_WINDOW_IDLE_STEP = 24;
 export const RENDER_WINDOW_MAX = 600; // 空闲回放天花板(沿旧入口窗口预算);超出部分仍走手动/滚顶回放
+/** 4A-6 空集单点:liveRunSegs 未折叠面恒返本值(引用稳定)——流式逐帧 new Set 会换新 renderUnit,
+ *  击穿 UnitView memo(整窗历史块逐帧全量重渲) */
+const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
 /** 虚拟窗口旁路闸(2026-11-18 结构性改造):jsdom 无布局(clientHeight=0 / gBCR 全零),切片模型
  *  无从测量——整窗逐块直渲,测试面语义与旧实现一致;真浏览器(Chromium/Electron)走虚拟窗口 */
 const LAYOUT_FREE = typeof window !== 'undefined' && typeof window.navigator !== 'undefined' && /jsdom/i.test(window.navigator.userAgent);
@@ -545,15 +548,29 @@ export function MessageList(props: MessageListProps): JSX.Element {
     }
     return out;
   }, [units, liveRunKey]);
-  const liveRunSegs = useMemo(() => {
+  /** 在途轮 seg 块集(4A-6 引用稳定化):未折叠面恒返 EMPTY_STRING_SET;折叠面键集不变沿用旧
+   *  Set 引用(prev 逐位校验)——流式逐帧换新 Set 曾让 renderUnit 每帧换新,击穿 UnitView memo
+   *  (整窗历史块逐帧全量重渲)。键集真变(折叠中该轮增/减段)才换新引用 */
+  const liveRunSegsPrevRef = useRef<ReadonlySet<string>>(EMPTY_STRING_SET);
+  const liveRunSegs = useMemo<ReadonlySet<string>>(() => {
+    if (liveRunKey === undefined || !liveRunFolded) {
+      liveRunSegsPrevRef.current = EMPTY_STRING_SET;
+      return EMPTY_STRING_SET;
+    }
     const out = new Set<string>();
-    if (liveRunKey === undefined || !liveRunFolded) return out;
     let cur: string | undefined;
     for (const u of units) {
       if (u.kind === 'run') cur = u.key;
       else if (u.kind === 'user') cur = undefined;
       else if (u.kind === 'seg' && cur === liveRunKey) out.add(u.key);
     }
+    const prev = liveRunSegsPrevRef.current;
+    if (prev.size === out.size) {
+      let same = true;
+      for (const k of out) if (!prev.has(k)) { same = false; break; }
+      if (same) return prev;
+    }
+    liveRunSegsPrevRef.current = out;
     return out;
   }, [units, liveRunKey, liveRunFolded]);
 
