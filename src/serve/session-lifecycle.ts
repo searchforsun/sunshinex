@@ -42,6 +42,10 @@ export interface SessionLifecycleIo {
   /** 定时任务创建接缝（2026-11-20）：daemon ScheduleEngine 出口——构造 SessionRuntime 时透传，
    *  create_scheduled_task 工具据此落档；缺席（测试/纯终端）=工具不注册 */
   readonly scheduleCreate?: ScheduleCreateSeam;
+  /** create_scheduled_task 落点解析（2026-11-21 用户裁定「SUNX/通道自己创建定时任务」）：按
+   *  sessionId 回填落点（sunx=本实例/通道=本绑定聊天/普通=undefined 即 project）；create/attach
+   *  双链在 opts 装配期闭包绑定各自 id */
+  readonly scheduleTargetFor?: (sessionId: string) => import('../harness/tools/schedule-create-tool').ScheduleCreateTargetDefaults | undefined;
   /** send_channel_message 接缝工厂（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
    *  按 sessionId 产出通道推送出口（daemon channelsEngine.sendToSessionChat 绑定反查投递）——
    *  create/attach 构造 SessionRuntime 时按当次 id 取值透传；缺席=工具不注册 */
@@ -217,7 +221,13 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
     ...(io.channelSendFor !== undefined ? { channelSend: io.channelSendFor(id) } : {}),
     // 域绑定（2026-11-15 sunx P3 Task 2）：dataDir=域——持久化数据面全落域,handler 寻址走 dataDir 外窥
     ...(domainDir !== undefined ? { dataDir: domainDir } : {}),
-    ...(io.scheduleCreate !== undefined ? { scheduleCreate: io.scheduleCreate } : {}),
+    ...(io.scheduleCreate !== undefined
+      ? {
+          scheduleCreate: io.scheduleCreate,
+          // 落点解析按本会话 id 闭包（id 在两处装配点均已铸出）
+          ...(io.scheduleTargetFor !== undefined ? { scheduleCreateTarget: () => io.scheduleTargetFor!(id) } : {}),
+        }
+      : {}),
     ...(io.schedulesFor !== undefined ? { schedulesFor: io.schedulesFor } : {}),
     ...(io.sunxPeersFor !== undefined ? { sunxPeers: io.sunxPeersFor(id) } : {}),
     mintPid: io.mintPid,
@@ -513,7 +523,13 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
     ...(meta.title !== undefined ? { name: meta.title } : {}),
     ...(charter !== null ? { charter } : {}),
     dataDir: domain,
-    ...(io.scheduleCreate !== undefined ? { scheduleCreate: io.scheduleCreate } : {}),
+    ...(io.scheduleCreate !== undefined
+      ? {
+          scheduleCreate: io.scheduleCreate,
+          // 落点解析按本会话 id 闭包（id 在两处装配点均已铸出）
+          ...(io.scheduleTargetFor !== undefined ? { scheduleCreateTarget: () => io.scheduleTargetFor!(id) } : {}),
+        }
+      : {}),
     ...(io.schedulesFor !== undefined ? { schedulesFor: io.schedulesFor } : {}),
     ...(io.channelSendFor !== undefined ? { channelSend: io.channelSendFor(id) } : {}),
     ...(io.sunxPeersFor !== undefined ? { sunxPeers: io.sunxPeersFor(id) } : {}),

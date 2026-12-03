@@ -13,6 +13,13 @@ export interface ScheduleCreateDraft {
   name: string;
   prompt: string;
   root: string;
+  target?: ScheduleCreateTargetDefaults['target'];
+  targetLabel?: string;
+  targetJournalId?: string;
+  targetGroupId?: string;
+  targetChannelId?: string;
+  targetChatId?: string;
+  targetPlatform?: string;
   /** 固定模型 id（继承当前输入框；undefined=执行时用 daemon 默认模型） */
   model?: string;
   effort: ReasoningEffort;
@@ -50,6 +57,20 @@ export interface ScheduleCreateDefaults {
   model?: string;
   effort?: ReasoningEffort;
   mode?: ScheduleCreateMode;
+  /** 指令落点（2026-11-21 用户裁定「SUNX/通道自己创建定时任务」）：sunx/通道会话内工具调用
+   *  默认发给本会话，不新建项目会话；普通会话缺席=project */
+  target?: ScheduleCreateTargetDefaults;
+}
+
+/** 落点解析值（daemon 按会话身份回填；与 serve/schedules ScheduleTargetFields 同形子集） */
+export interface ScheduleCreateTargetDefaults {
+  target: 'project' | 'sunx' | 'channel';
+  targetLabel?: string;
+  targetJournalId?: string;
+  targetGroupId?: string;
+  targetChannelId?: string;
+  targetChatId?: string;
+  targetPlatform?: string;
 }
 
 const UNITS: readonly ScheduleCadenceUnit[] = ['minute', 'hour', 'day', 'weekday', 'week', 'month', 'year'];
@@ -202,10 +223,23 @@ export function makeCreateScheduledTaskTool(
       if (until !== undefined && until <= startAt) {
         throw new CodedToolError('INVALID_ARG', 'until must be after start_at');
       }
+      const targetDefaults = inherited.target;
       const draft: ScheduleCreateDraft = {
         name,
         prompt,
         root,
+        // 落点=宿主按会话身份回填（sunx 实例→本实例;通道聊天→本绑定聊天;普通=project）
+        ...(targetDefaults !== undefined
+          ? {
+              target: targetDefaults.target,
+              ...(targetDefaults.targetLabel !== undefined ? { targetLabel: targetDefaults.targetLabel } : {}),
+              ...(targetDefaults.targetJournalId !== undefined ? { targetJournalId: targetDefaults.targetJournalId } : {}),
+              ...(targetDefaults.targetGroupId !== undefined ? { targetGroupId: targetDefaults.targetGroupId } : {}),
+              ...(targetDefaults.targetChannelId !== undefined ? { targetChannelId: targetDefaults.targetChannelId } : {}),
+              ...(targetDefaults.targetChatId !== undefined ? { targetChatId: targetDefaults.targetChatId } : {}),
+              ...(targetDefaults.targetPlatform !== undefined ? { targetPlatform: targetDefaults.targetPlatform } : {}),
+            }
+          : {}),
         ...(model !== undefined ? { model } : {}),
         effort,
         mode,
@@ -223,7 +257,11 @@ export function makeCreateScheduledTaskTool(
         `workspace: ${root}`,
         `model: ${model ?? 'app default'}; effort: ${effort}; permission: ${mode}`,
         `cadence: ${cadenceText(recurrence)}`,
-        'each trigger opens a new session in that workspace and submits the task prompt.',
+        targetDefaults?.target === 'sunx'
+          ? 'each trigger submits the task prompt into this Sunx session (no new session is created).'
+          : targetDefaults?.target === 'channel'
+            ? 'each trigger submits the task prompt into this channel chat session (no new session is created).'
+            : 'each trigger opens a new session in that workspace and submits the task prompt.',
       ];
       return { exitCode: 0, stdout: lines.join('\n'), stderr: '', timedOut: false };
     },

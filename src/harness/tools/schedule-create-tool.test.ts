@@ -154,4 +154,38 @@ describe('create_scheduled_task', () => {
     const missing = execOf(makeCreateScheduledTaskTool(undefined, '/w'));
     await assert.rejects(() => missing(input()), (e: unknown) => e instanceof CodedToolError && e.code === 'NOT_SUPPORTED');
   });
+
+  test('落点缺省（2026-11-21 用户裁定「SUNX/通道自己创建定时任务」）：defaults.target 透传草稿与回执；普通会话无 target=project', async () => {
+    const { seam, calls } = seamStub();
+    const now = 1_700_000_000_000;
+    // sunx 实例：target=sunx + journalId + groupId
+    const execSunx = execOf(makeCreateScheduledTaskTool(seam, '/w/x', () => now, () => ({
+      model: 'm1', effort: 'high', mode: 'full-access',
+      target: { target: 'sunx' as const, targetJournalId: 'sx-jid', targetGroupId: 'grp_default', targetLabel: '佳佳' },
+    })));
+    const r1 = await execSunx(input());
+    assert.equal(calls[0]!.target, 'sunx');
+    assert.equal(calls[0]!.targetJournalId, 'sx-jid');
+    assert.equal(calls[0]!.targetGroupId, 'grp_default');
+    assert.equal(calls[0]!.targetLabel, '佳佳');
+    assert.match(r1.stdout, /into this Sunx session/);
+
+    // 通道聊天：target=channel + 绑定两段 + 平台
+    const execChan = execOf(makeCreateScheduledTaskTool(seam, '/w/c', () => now, () => ({
+      effort: 'medium', mode: 'full-access',
+      target: { target: 'channel' as const, targetChannelId: 'feishu-1', targetChatId: 'oc_9', targetPlatform: 'feishu', targetLabel: '项目群' },
+    })));
+    const r2 = await execChan(input());
+    assert.equal(calls[1]!.target, 'channel');
+    assert.equal(calls[1]!.targetChannelId, 'feishu-1');
+    assert.equal(calls[1]!.targetChatId, 'oc_9');
+    assert.equal(calls[1]!.targetPlatform, 'feishu');
+    assert.match(r2.stdout, /into this channel chat session/);
+
+    // 普通会话：无 target → 草稿不带 target 字段（validateDraft 缺席=project）
+    const execPlain = execOf(makeCreateScheduledTaskTool(seam, '/w/p', () => now));
+    const r3 = await execPlain(input());
+    assert.equal(calls[2]!.target, undefined);
+    assert.match(r3.stdout, /opens a new session/);
+  });
 });

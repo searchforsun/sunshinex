@@ -7,7 +7,7 @@ import { parseEffort } from '../model/effort';
 import type { ModelTier, ReasoningEffort, SessionKind } from '../types';
 import { ModelSwitcher } from '../model/catalog';
 import type { KernelRuntime } from '../session/runtime';
-import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
+import type { ScheduleCreateSeam, ScheduleCreateTargetDefaults } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
 import type { ApprovalDecision, AskUserAnswer, SessionEvent, SunxPeerRef, TodoItem } from '../types';
@@ -229,6 +229,10 @@ export interface SessionRuntimeOpts {
   /** 定时任务创建接缝（2026-11-20）：daemon 注入 ScheduleEngine 出口，assemble() 透传
    *  createKernelRuntime——create_scheduled_task 工具由它落档/布防；缺席=工具不注册（TUI/CLI） */
   scheduleCreate?: ScheduleCreateSeam;
+  /** create_scheduled_task 落点解析（2026-11-21 用户裁定「SUNX/通道自己创建定时任务」）：daemon
+   *  按会话身份回填——sunx 实例={target:'sunx',journalId},通道聊天会话={target:'channel',绑定键}；
+   *  工具缺省合并进草稿；缺席/普通会话=project（新建会话）原样 */
+  scheduleCreateTarget?: () => import('../harness/tools/schedule-create-tool').ScheduleCreateTargetDefaults | undefined;
   /** send_channel_message 接缝（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
    *  daemon lifecycleIo channelSendFor 按 sessionId 注入，assemble() 透传 harness——
    *  send_channel_message 工具由它投递到绑定聊天；缺席=工具不注册（TUI/CLI） */
@@ -1590,11 +1594,14 @@ ${this.sessionCharter ?? ''}` }
   /** create_scheduled_task 缺省配置（2026-11-20 用户裁定「各种配置复用当前输入框的」）：
    *  取本会话此刻的强度/权限档——工具在模型省参数时落这两个值；plan 映射 acceptEdits
    *  （无人值守任务不能挂计划确认）。工作区由工具默认根兜底，模型全局共享不固定。 */
-  private scheduleCreateDefaults(): { model?: string; effort?: ReasoningEffort; mode: 'read-only' | 'acceptEdits' | 'full-access' } {
+  private scheduleCreateDefaults(): { model?: string; effort?: ReasoningEffort; mode: 'read-only' | 'acceptEdits' | 'full-access' } & { target?: ScheduleCreateTargetDefaults } {
     return {
       ...(this.currentModelId() !== undefined ? { model: this.currentModelId() } : {}),
       ...(this.effort !== undefined ? { effort: this.effort } : {}),
       mode: this.currentMode === 'plan' ? 'acceptEdits' : this.currentMode,
+      // 2026-11-21 用户裁定「SUNX/通道能够自己创建定时任务」：在 sunx 实例/通道聊天会话里
+      // 调 create_scheduled_task，落点默认=本会话（不新建项目会话）；普通会话=project 原样
+      ...(this.opts.scheduleCreateTarget !== undefined ? { target: this.opts.scheduleCreateTarget() } : {}),
     };
   }
 

@@ -516,6 +516,38 @@ export class GuiDaemon {
       watchProject: (root) => this.watchProjectRoot(root),
       unwatchProject: (root) => this.unwatchProjectRoot(root),
       scheduleCreate: this.scheduleCreateSeam,
+      // 落点解析（2026-11-21 用户裁定「SUNX/通道能够自己创建定时任务」）：sunx 实例=发本实例；
+      // 通道绑定会话=发本绑定聊天（含平台快照供 GUI 图标）；普通会话=undefined 即 project
+      scheduleTargetFor: (sessionId) => {
+        const sess = this.sessions.get(sessionId);
+        if (sess === undefined) return undefined;
+        if (sess.sessionKind === 'sunx') {
+          const jid = sess.attachedJournalId;
+          if (jid === undefined) return undefined;
+          const gid = sess.opts.groupId;
+          return {
+            target: 'sunx',
+            targetJournalId: jid,
+            ...(gid !== undefined && gid !== '' ? { targetGroupId: gid } : {}),
+            ...(sess.sessionName !== undefined && sess.sessionName !== '' ? { targetLabel: sess.sessionName } : {}),
+          };
+        }
+        const binding = [...this.channelsBindings.all()].find((b) => b.sessionId === sessionId);
+        if (binding === undefined) return undefined;
+        const i = binding.key.indexOf(':');
+        const channelId = i >= 0 ? binding.key.slice(0, i) : binding.key;
+        const chatId = i >= 0 ? binding.key.slice(i + 1) : '';
+        const platform = this.channelsEngine.configOf(channelId)?.platform;
+        const chatTitle =
+          binding.chatTitle ?? (sess.opts.channelMeta !== undefined ? sess.opts.channelMeta.chatId : '') ?? '';
+        return {
+          target: 'channel',
+          targetChannelId: channelId,
+          targetChatId: chatId,
+          ...(platform !== undefined ? { targetPlatform: platform } : {}),
+          ...(chatTitle !== '' ? { targetLabel: chatTitle } : {}),
+        };
+      },
       // send_channel_message 接缝(spec §6;2026-11-23 用户裁定「补上 send_channel_message」):
       // 按 sessionId 产出通道推送出口——引擎绑定反查投递(未绑定=false,工具报 not_bound)
       channelSendFor: (sessionId) => ({
