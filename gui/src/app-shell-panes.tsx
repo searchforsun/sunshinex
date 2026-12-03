@@ -220,41 +220,47 @@ export interface AppShellPanesProps {
   toggleRightSidebarStable: () => void;
 }
 
-/** 4A-5 sidechat 挂载闸结果(sideReady 是零依赖恒稳闭包——函数身份永不变化,身份比较判不出
- *  sideReleased 放闸):改比其判定结果,辅助对话对账放闸/升级挂真 Chat 即时翻转重渲染,
- *  恢复态页签不滞留「正在恢复辅助对话…」 */
-function sideGateOf(rp: TabRenderProps): boolean | undefined {
-  return rp.params.sideId !== undefined ? rp.sideReady?.(rp.params.sideId) : undefined;
+/** 4A-5 页签体槽 props:sideGate=辅助对话挂载闸**判定值**(AppShellPanes 渲染期自 sideReleased
+ *  现算,见下方 comparator 注) */
+export interface TabPaneSlotProps {
+  tab: TabInstance;
+  renderProps: TabRenderProps;
+  sideGate?: boolean;
 }
 
 /**
- * 4A-5 页签体 memo 槽:AppShellPanes 高频态(草稿直写/板帧/recentVersion/子智能体桶…)不再
- * 逐页签体重渲染——比较面只认会真正改变页签体输出的字段:tab 实例(params/uid/type 随体)、
- * conn/sessionId/root(会话切换)、services(投影/账本整替)、sideGoal 与三组 focus 定位信号、
- * panelRefreshNonce(打开刷新)、catalogTick(记忆/技能清单变点)+ sidechat 挂载闸结果。
+ * 4A-5 页签体 memo 比较器(导出供结构回归测试直测):比较面只认会真正改变页签体输出的字段——
+ * tab 实例(params/uid/type 随体)、conn/sessionId/root(会话切换)、services(投影/账本整替)、
+ * sideGoal 与三组 focus 定位信号、panelRefreshNonce(打开刷新)、catalogTick(记忆/技能清单变点)、
+ * sideGate(辅助对话挂载闸判定值)。
+ * sideGate 必须是**渲染期现算的值**而不能比 sideReady 函数身份:sideReadyStable 是零依赖恒稳
+ * 闭包(读 sideReleasedRef),身份永不变化,身份比较判不出 sideReleased 放闸——恢复态辅助对话
+ * 页签会滞留「正在恢复辅助对话…」;宿主以 sideReleased.has(sideId) 落值,放闸翻转即换值重渲染。
  * 回调身份(openTab/closeTab/upgradeSideChat 等随宿主渲染换新)不参与比较:其语义输入
  * (openSessionId/openRoot/isWelcome)全被 sessionId/root/tab 覆盖,陈旧闭包调用即失真时
  * 上述字段必已变化触发重渲染——见各回调依赖注释(use-app-tabs G14.211 同判例)。
  */
-const TabPaneSlot = memo(function TabPaneSlot(props: {
-  tab: TabInstance;
-  renderProps: TabRenderProps;
-}): JSX.Element {
+export function tabPaneSlotsEqual(a: TabPaneSlotProps, b: TabPaneSlotProps): boolean {
+  return (
+    a.tab === b.tab &&
+    a.renderProps.conn === b.renderProps.conn &&
+    a.renderProps.sessionId === b.renderProps.sessionId &&
+    a.renderProps.root === b.renderProps.root &&
+    a.renderProps.services === b.renderProps.services &&
+    a.renderProps.sideGoal === b.renderProps.sideGoal &&
+    a.renderProps.memoryFocus === b.renderProps.memoryFocus &&
+    a.renderProps.learnedFocus === b.renderProps.learnedFocus &&
+    a.renderProps.bgFocus === b.renderProps.bgFocus &&
+    a.renderProps.panelRefreshNonce === b.renderProps.panelRefreshNonce &&
+    a.renderProps.catalogTick === b.renderProps.catalogTick &&
+    a.sideGate === b.sideGate
+  );
+}
+
+/** 4A-5 页签体 memo 槽(导出供结构回归测试直测):比较面相等即跳过页签体 render 执行 */
+export const TabPaneSlot = memo(function TabPaneSlot(props: TabPaneSlotProps): JSX.Element {
   return <>{tabEntry(props.tab.type).render(props.renderProps)}</>;
-}, (a, b) =>
-  a.tab === b.tab &&
-  a.renderProps.conn === b.renderProps.conn &&
-  a.renderProps.sessionId === b.renderProps.sessionId &&
-  a.renderProps.root === b.renderProps.root &&
-  a.renderProps.services === b.renderProps.services &&
-  a.renderProps.sideGoal === b.renderProps.sideGoal &&
-  a.renderProps.memoryFocus === b.renderProps.memoryFocus &&
-  a.renderProps.learnedFocus === b.renderProps.learnedFocus &&
-  a.renderProps.bgFocus === b.renderProps.bgFocus &&
-  a.renderProps.panelRefreshNonce === b.renderProps.panelRefreshNonce &&
-  a.renderProps.catalogTick === b.renderProps.catalogTick &&
-  sideGateOf(a.renderProps) === sideGateOf(b.renderProps)
-);
+}, tabPaneSlotsEqual);
 
 /** 三栏壳渲染面(D62 专项 自 App.tsx 脚本切割,JSX 体逐字节零改写):消费值全部经 props 解构同名
  *  承接,回调身份由宿主原样透传(memo 边界不变);activeTab 由 tabState 现算(原推导同式)。
@@ -638,9 +644,11 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                       <div className="sx-webslot" style={{ height: '100%' }} />
                     ) : (
                     // 4A-5 memo 槽:比较面(tab/conn/sessionId/root/services/sideGoal/三组 focus/
-                    // panelRefreshNonce/catalogTick/sidechat 挂载闸结果)未变即跳过页签体重渲染
+                    // panelRefreshNonce/catalogTick/sideGate 闸值)未变即跳过页签体重渲染。
+                    // sideGate 渲染期自 sideReleased 现算(sideReadyStable 恒稳身份判不出放闸)
                     <TabPaneSlot
                       tab={t}
+                      sideGate={t.params.sideId !== undefined ? sideReleased.has(t.params.sideId) : undefined}
                       renderProps={{
                         conn: connInstance,
                         // 欢迎页终端(2026-11-14 用户裁定):draft 通道(sessionId 空=openPtyAt(root) 直供
