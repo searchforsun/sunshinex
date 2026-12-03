@@ -17,6 +17,17 @@ export const EMPTY_PROJECTION = (): SessionProjection => ({ board: emptyBoard(),
  *  每 100ms 一次 setState */
 const LIVE_THROTTLE_MS = 100;
 
+/**
+ * 4A-5 侧栏 recentVersion bump 判据(纯函数,单测直测):仅主链 run 起跑/收束(model-start/done
+ * 且 payload.subagent 缺席)才刷侧栏——G14.52 口径收窄。背景:子 Reactor 的起停帧原样并入本会话流,
+ * 旧实现照单 bump=每个 recentVersion 递增都重渲染 App 壳(侧栏+全树),后台任务高频起停即持续白渲;
+ * 子智能体起停不改变会话行运行圆点(G14.2xx 运行态只认主链帧),不刷无副作用。
+ */
+export function shouldBumpRecentVersion(e: SessionEvent): boolean {
+  if (e.type !== 'model-start' && e.type !== 'done') return false;
+  return typeof e.payload?.subagent !== 'string';
+}
+
 /** 活帧节流队列对(板/委派投影 + 子智能体桶折叠);板队项带会话标签——flush 时按当前会话过滤 */
 interface LiveThrottles {
   board: ReturnType<typeof createTrailingQueue<{ sessionId: string; e: SessionEvent }>>;
@@ -129,13 +140,15 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
       onSuperseded,
       onEvent: (sessionId, e: SessionEvent, seq: number) => {
         let sidePassthrough = false;
-        if (e.type === 'model-start' || e.type === 'done') setRecentVersion((v) => v + 1); // G14.52:run 起跑/收束都刷侧栏(运行圆点亮起与熄灭跟手)
         // G14.2xx 运行态按会话记:任一会话起跑点亮其行;收束只熄自己(跨会话切换/恢复不误熄不卡转圈)
         // 后台任务(子智能体)帧不计会话运行态（2026-11-25 用户裁定「后台任务执行中,不是主 agent
         // 执行,不应该显示运行中图标」）:子 Reactor 的 model-start/done 经 subagent.onEvent 原样
         // 并入本会话流（payload.subagent 标记）——旧实现照单点亮/熄灭侧栏转圈,后台任务跑起来
         // 主会话就假运行。运行态只认主链帧(payload.subagent 缺席)
         const subFrame = typeof e.payload?.subagent === 'string';
+        // 4A-5 子智能体隔离:recentVersion bump 收窄到主链起跑/收束(G14.52 原口径含子智能体帧=
+        // 每次 bump 即 App 壳全树重渲染,后台任务起停风暴下侧栏持续白渲)——判据单点 shouldBumpRecentVersion
+        if (shouldBumpRecentVersion(e)) setRecentVersion((v) => v + 1);
         if (e.type === 'model-start' && !subFrame) setRunningIds((s) => (s.has(sessionId) ? s : new Set([...s, sessionId])));
         else if ((e.type === 'done' || e.type === 'error') && !subFrame) setRunningIds((s) => (s.has(sessionId) ? new Set([...s].filter((x) => x !== sessionId)) : s));
         if (sessionId !== sessionRef.current) {

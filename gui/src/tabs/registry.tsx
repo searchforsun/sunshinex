@@ -9,6 +9,7 @@
 import { lazy } from 'react';
 import { useState } from 'react';
 import { SideChatComposer } from './side-chat-composer';
+import { useAgentActivities } from '../agent-activities-context';
 import { t } from '../i18n';
 import { FileText, GitCompare, FileDiff, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
 import { normalizeWebUrl, webPageName } from './tab-meta';
@@ -50,8 +51,6 @@ export interface TabServices {
   readonly teams: readonly { teamId: string; name: string; createdAt: number }[];
   /** 智能体团队停钮 → conn.boardStop */
   readonly onStopTask: (taskId: string) => void;
-  /** G8d 子智能体活动聚合(App 态 applyAgentEvent 归约;Agents 标签只读消费) */
-  readonly agentActivities: import('./agent-activity').AgentActivities;
   /** G14.137 会话待办(todo_write 上抛):任务标签「会话待办」区数据源 */
   readonly todos: import('../../../src/types').TodoItem[];
   /** G14.174 待办批次(每批 todo_write 一卡;Chat 从转录重建上抛)——「待办」页签数据面 */
@@ -178,7 +177,8 @@ interface TabTypeEntry {
 /** G8a 两类 + G8b terminal/directory + G8d diff/agents/web:file(按 path 判重多实例)+ diff(write 调用
  * 按 callId 判重多实例——Chat write 条目 path 钮开档,渲染面 fetchDiff 双列/404 降级)+ 目录(每
  * 会话单例,惰拉树文件行跳 file)+ tasks(每会话单例)+ agents(每会话单例——子智能体活动聚合卡,
- * G8d:payload.subagent 事件流经 App applyAgentEvent 归约,services.agentActivities 注入)+
+ * G8d:payload.subagent 事件流经 App applyAgentEvent 归约,4A-5 起 AgentTabConnected 经
+ * AgentActivitiesContext 订阅)+
  * 终端(nonce 多实例)+ web(by url 判重多实例——裸开档 key='' 聚焦既有,标签体内输入开档) */
 import { Chat } from '../pages/Chat';
 
@@ -186,6 +186,36 @@ import { Chat } from '../pages/Chat';
  *  此前直开 file 签,目录回抛在 Files 页签内打转=空态卡)——缺省回落 openTab 直开 */
 const fileTabOf = (p: TabRenderProps): ((path: string) => void) =>
   p.openFilePath ?? ((path: string) => p.openTab('file', { path }));
+
+/**
+ * 'agent' 转录页签接线壳(4A-5):agentActivities 自 TabServices 解耦,改经 AgentActivitiesContext
+ * 订阅(useAgentActivities)——子智能体活动桶整替只重渲染本页签,不动其他页签体(TabPaneSlot memo
+ * 比较对 services 的相等性不再被子智能体帧打穿)。Props 链与原 render 内联形逐字段一致。
+ */
+function AgentTabConnected(props: { p: TabRenderProps }): JSX.Element {
+  const agentActivities = useAgentActivities();
+  const { p } = props;
+  return (
+    <AgentTranscriptTab
+      conn={p.conn}
+      sessionId={p.sessionId}
+      activities={agentActivities[p.params.label ?? '']}
+      board={p.services.board}
+      teams={p.services.teams}
+      task={p.params.task}
+      focusTaskId={p.params.focusTaskId}
+      onInsertMain={(text: string) => window.dispatchEvent(new CustomEvent('sunshinex:insert-ref', { detail: { text } }))}
+      onSideAsk={(text: string) => p.startSideChat?.(text)}
+      // G14.2xx b 工具行/正文回调链与主对话同构(App openTabInSession 同一开签口径——
+      // read 行点击开文件标签/write ⇄ 开 diff/spawn 名开转录/create_agent_team_task 名定位任务板)
+      onOpenFile={fileTabOf(p)}
+      onOpenDiff={(callId, path) => p.openTab('diff', { callId, path })}
+      onOpenAgent={(label2, agentTitle, task2) => p.openTab('agent', { label: label2, agentTitle, task: task2 })}
+      onOpenLeader={p.services.onOpenLeader}
+      onOpenTask={p.services.onOpenTask}
+    />
+  );
+}
 
 export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
@@ -290,26 +320,8 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // by label 多实例:同 agent 重开=聚焦,异 agent 并存;被动入口(菜单不列)
     resolveKey: (params) => params.label ?? '',
     singleton: false,
-    render: (p) => (
-      <AgentTranscriptTab
-        conn={p.conn}
-        sessionId={p.sessionId}
-        activities={p.services.agentActivities[p.params.label ?? '']}
-        board={p.services.board}
-        teams={p.services.teams}
-        task={p.params.task}
-        focusTaskId={p.params.focusTaskId}
-        onInsertMain={(text: string) => window.dispatchEvent(new CustomEvent('sunshinex:insert-ref', { detail: { text } }))}
-        onSideAsk={(text: string) => p.startSideChat?.(text)}
-        // G14.2xx b 工具行/正文回调链与主对话同构(App openTabInSession 同一开签口径——
-        // read 行点击开文件标签/write ⇄ 开 diff/spawn 名开转录/create_agent_team_task 名定位任务板)
-        onOpenFile={fileTabOf(p)}
-        onOpenDiff={(callId, path) => p.openTab('diff', { callId, path })}
-        onOpenAgent={(label2, agentTitle, task2) => p.openTab('agent', { label: label2, agentTitle, task: task2 })}
-        onOpenLeader={p.services.onOpenLeader}
-        onOpenTask={p.services.onOpenTask}
-      />
-    ),
+    // 4A-5:接线壳订阅 AgentActivitiesContext(activities 不再经 services 下发)
+    render: (p) => <AgentTabConnected p={p} />,
   },
   {
     id: 'bgtasks',

@@ -1,4 +1,4 @@
-import { memo, Suspense, useEffect, useState } from 'react';
+import { memo, useCallback, Suspense, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { GitCompare, Globe, MessageCircle, PanelLeft, SquareTerminal, type LucideIcon } from 'lucide-react';
 import { t, t as tLabel } from './i18n';
@@ -21,9 +21,10 @@ import { TabStrip } from './tabs/TabStrip';
 import { WebTabPool, poolKey, type WebPoolItem } from './tabs/WebTabPool';
 import { IS_SHELL, WindowControls } from './window-shell';
 import { tabEntry } from './tabs/registry';
+import type { TabRenderProps } from './tabs/registry';
 import { TabSkeleton } from './tabs/TabSkeleton';
 import { closeTab, patchTabMeta, WELCOME_TAB_SEAT, emptyTabSession } from './tabs/tab-state';
-import type { TabStates, TabTypeId, TabParams } from './tabs/tab-state';
+import type { TabInstance, TabStates, TabTypeId, TabParams } from './tabs/tab-state';
 import { WelcomeComposer } from './welcome/WelcomeComposer';
 import type { WelcomeGoal } from './welcome/WelcomeComposer';
 import { NavButtons } from './NavButtons';
@@ -219,6 +220,42 @@ export interface AppShellPanesProps {
   toggleRightSidebarStable: () => void;
 }
 
+/** 4A-5 sidechat 挂载闸结果(sideReady 是零依赖恒稳闭包——函数身份永不变化,身份比较判不出
+ *  sideReleased 放闸):改比其判定结果,辅助对话对账放闸/升级挂真 Chat 即时翻转重渲染,
+ *  恢复态页签不滞留「正在恢复辅助对话…」 */
+function sideGateOf(rp: TabRenderProps): boolean | undefined {
+  return rp.params.sideId !== undefined ? rp.sideReady?.(rp.params.sideId) : undefined;
+}
+
+/**
+ * 4A-5 页签体 memo 槽:AppShellPanes 高频态(草稿直写/板帧/recentVersion/子智能体桶…)不再
+ * 逐页签体重渲染——比较面只认会真正改变页签体输出的字段:tab 实例(params/uid/type 随体)、
+ * conn/sessionId/root(会话切换)、services(投影/账本整替)、sideGoal 与三组 focus 定位信号、
+ * panelRefreshNonce(打开刷新)、catalogTick(记忆/技能清单变点)+ sidechat 挂载闸结果。
+ * 回调身份(openTab/closeTab/upgradeSideChat 等随宿主渲染换新)不参与比较:其语义输入
+ * (openSessionId/openRoot/isWelcome)全被 sessionId/root/tab 覆盖,陈旧闭包调用即失真时
+ * 上述字段必已变化触发重渲染——见各回调依赖注释(use-app-tabs G14.211 同判例)。
+ */
+const TabPaneSlot = memo(function TabPaneSlot(props: {
+  tab: TabInstance;
+  renderProps: TabRenderProps;
+}): JSX.Element {
+  return <>{tabEntry(props.tab.type).render(props.renderProps)}</>;
+}, (a, b) =>
+  a.tab === b.tab &&
+  a.renderProps.conn === b.renderProps.conn &&
+  a.renderProps.sessionId === b.renderProps.sessionId &&
+  a.renderProps.root === b.renderProps.root &&
+  a.renderProps.services === b.renderProps.services &&
+  a.renderProps.sideGoal === b.renderProps.sideGoal &&
+  a.renderProps.memoryFocus === b.renderProps.memoryFocus &&
+  a.renderProps.learnedFocus === b.renderProps.learnedFocus &&
+  a.renderProps.bgFocus === b.renderProps.bgFocus &&
+  a.renderProps.panelRefreshNonce === b.renderProps.panelRefreshNonce &&
+  a.renderProps.catalogTick === b.renderProps.catalogTick &&
+  sideGateOf(a.renderProps) === sideGateOf(b.renderProps)
+);
+
 /** 三栏壳渲染面(D62 专项 自 App.tsx 脚本切割,JSX 体逐字节零改写):消费值全部经 props 解构同名
  *  承接,回调身份由宿主原样透传(memo 边界不变);activeTab 由 tabState 现算(原推导同式)。
  *  宿主保留:全部状态/回调装配与非 JSX effects。 */
@@ -241,6 +278,23 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
     });
   }, [openTaskFocus, openAgentTab]);
   const activeTab = tabState.tabs.find((t2) => t2.uid === tabState.activeUid) ?? null;
+  /** 4A-5 页签体恒稳回调簇:原内联箭头逐渲染换新(击穿 TabPaneSlot memo=宿主任一 setState 全
+   *  页签体重渲)。座席/side 放闸经 ref 转发(渲染期同步赋值,回调闭包恒取当帧值),dispatch
+   *  身份本就恒稳——四个回调全零依赖恒等 */
+  const sideSeatRef = useRef(isWelcome ? WELCOME_TAB_SEAT : openSessionId);
+  sideSeatRef.current = isWelcome ? WELCOME_TAB_SEAT : openSessionId;
+  const sideReleasedRef = useRef(sideReleased);
+  sideReleasedRef.current = sideReleased;
+  const onSideGoalDoneStable = useCallback((uid2: string) => {
+    setSideGoals((m) => { const n = new Map(m); n.delete(uid2); return n; });
+  }, [setSideGoals]);
+  const onDraftTextStable = useCallback((uid2: string, v: string) => {
+    setTabStates((s) => patchTabMeta(s, sideSeatRef.current, uid2, { draftText: v }));
+  }, [setTabStates]);
+  const onDraftRefContentsStable = useCallback((uid2: string, json: string) => {
+    setTabStates((s) => patchTabMeta(s, sideSeatRef.current, uid2, { draftRefContents: json }));
+  }, [setTabStates]);
+  const sideReadyStable = useCallback((id: string) => sideReleasedRef.current.has(id), []);
   const [groupSearchOpen, setGroupSearchOpen] = useState(false);
   useEffect(() => {
     setGroupSearchOpen(false);
@@ -583,37 +637,42 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                       // 浏览器页签体=占位框:webview 常驻在应用根的页签池(WebTabPool),按此框对位显示
                       <div className="sx-webslot" style={{ height: '100%' }} />
                     ) : (
-                    tabEntry(t.type).render({
-                      conn: connInstance,
-                      // 欢迎页终端(2026-11-14 用户裁定):draft 通道(sessionId 空=openPtyAt(root) 直供
-                      // cwd=root=当前选工作区;app 域 pty 不绑会话,转移入会话凭盘档 ptyId 直连)
-                      sessionId: isWelcome && t.type === 'terminal' ? '' : openSessionId,
-                      root: isWelcome && t.type === 'terminal' ? (welcomePicked !== '' ? welcomePicked : openRoot) : openRoot,
-                      params: t.params,
-                      services,
-                      uid: t.uid,
-                      openTab: openTabInSession,
-                      openFilePath: openFileTab, // 目录回抛走左树定位/配置打开方式外开(2026-10-30)
-                      closeTab: closeTabInSession,
-                      startSideChat,
-                      openMemory: openMemoryTab,
-                      openLearned: openLearnedTab,
-                      upgradeSideChat,
-                      sideGoal: sideGoals.get(t.uid),
-                      onSideGoalDone: (uid2: string) => setSideGoals((m) => { const n = new Map(m); n.delete(uid2); return n; }),
-                      onDraftText: (uid2: string, v: string) => setTabStates((s) => patchTabMeta(s, isWelcome ? WELCOME_TAB_SEAT : openSessionId, uid2, { draftText: v })),
-                      onDraftRefContents: (uid2: string, json: string) => setTabStates((s) => patchTabMeta(s, isWelcome ? WELCOME_TAB_SEAT : openSessionId, uid2, { draftRefContents: json })),
-                      ptyIdFor,
-                      onPtyAllocated: handlePtyAllocated,
-                      chatSinkRef: t.params.sideId !== undefined ? sideSinkFor(t.params.sideId, openSessionId) : undefined,
-                      sideReady: (id: string) => sideReleased.has(id),
-                      onOpenSunxInstance: openSunxInstance, // sunx P2 Task 8:SUNX 总览页点卡片进实例
-                      memoryFocus,
-                      learnedFocus,
-                      bgFocus,
-                      panelRefreshNonce,
-                      catalogTick,
-                    })
+                    // 4A-5 memo 槽:比较面(tab/conn/sessionId/root/services/sideGoal/三组 focus/
+                    // panelRefreshNonce/catalogTick/sidechat 挂载闸结果)未变即跳过页签体重渲染
+                    <TabPaneSlot
+                      tab={t}
+                      renderProps={{
+                        conn: connInstance,
+                        // 欢迎页终端(2026-11-14 用户裁定):draft 通道(sessionId 空=openPtyAt(root) 直供
+                        // cwd=root=当前选工作区;app 域 pty 不绑会话,转移入会话凭盘档 ptyId 直连)
+                        sessionId: isWelcome && t.type === 'terminal' ? '' : openSessionId,
+                        root: isWelcome && t.type === 'terminal' ? (welcomePicked !== '' ? welcomePicked : openRoot) : openRoot,
+                        params: t.params,
+                        services,
+                        uid: t.uid,
+                        openTab: openTabInSession,
+                        openFilePath: openFileTab, // 目录回抛走左树定位/配置打开方式外开(2026-10-30)
+                        closeTab: closeTabInSession,
+                        startSideChat,
+                        openMemory: openMemoryTab,
+                        openLearned: openLearnedTab,
+                        upgradeSideChat,
+                        sideGoal: sideGoals.get(t.uid),
+                        onSideGoalDone: onSideGoalDoneStable,
+                        onDraftText: onDraftTextStable,
+                        onDraftRefContents: onDraftRefContentsStable,
+                        ptyIdFor,
+                        onPtyAllocated: handlePtyAllocated,
+                        chatSinkRef: t.params.sideId !== undefined ? sideSinkFor(t.params.sideId, openSessionId) : undefined,
+                        sideReady: sideReadyStable,
+                        onOpenSunxInstance: openSunxInstance, // sunx P2 Task 8:SUNX 总览页点卡片进实例
+                        memoryFocus,
+                        learnedFocus,
+                        bgFocus,
+                        panelRefreshNonce,
+                        catalogTick,
+                      }}
+                    />
                     )}
                     </Suspense>
                   </div>
