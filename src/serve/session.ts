@@ -1030,11 +1030,25 @@ ${this.sessionCharter ?? ''}` }
    *  前置完成（runtime/transcript 外窥），本点做两件事——journal 实例挂载 + 落盘订阅重挂
    *  （收养/订阅细节随拆分件 session-journal，D116 批2）。此后 run 的链变更经订阅即时续落
    *  同一 journal 文件；teardown/close 经 dispose seal 收口。
+   *  4A-4：换挂前旧 journal dispose 收口——缓冲形态残余块同步落盘（旧行归旧档，缓冲窗不因换挂
+   *  丢失）+ 出活动注册表（读-your-writes 寻址面不滞留闭档实例）。
    */
   attachJournal(journal: SessionJournal): void {
+    this.journal?.dispose();
     this.journal = journal;
     syncSessionStoresOn(this);
     hookJournalSinkOn(this);
+  }
+
+  /** 缓冲 journal 异步排空（4A-4）：在飞 appendFile 链等待面——daemon teardown 先 await 全会话
+   *  本面再同步兜底 flushJournalSync（严格保序收口）。未缓冲形态透传已决 promise（零开销） */
+  flushJournal(): Promise<void> {
+    return this.journal?.flush() ?? Promise.resolve();
+  }
+
+  /** 缓冲 journal 同步排空（4A-4）：shutdown 安全面——定时器取消+在飞/缓冲块 appendFileSync 落盘 */
+  flushJournalSync(): void {
+    this.journal?.flushSync();
   }
 
   /** 档案出生/收养/落档族迁拆分件 session-journal（D116 批2）：ensureMintedWithBirth 建档单点、
@@ -1163,6 +1177,19 @@ ${this.sessionCharter ?? ''}` }
     }
     if (e.type.startsWith('delegation-')) this.delegations = applyDelegation(this.delegations, e);
     this.kernel.pump(e);
+    // 4A-4 轮尾即批（同步）：主链 done/error（子智能体影子事件 payload.subagent 在场者不计——高频
+    // 扇出面正是批量窗要削的写放大）触发缓冲 journal **同步**排空——轮结束即档面完整（GUI 轮尾读面
+    // runmeta/统计/转录与轮间 attach 恒见全轮，不欠 40ms 批量窗，也不欠异步在飞 I/O 窗）。
+    // 若此处走异步 flush：done→flush 把整轮行接进在飞链、紧随其后的同步读盘（列表摘要/fork/回放）
+    // 落在 appendFile 在飞窗内=读档缺轮尾（实测 session.wake『arm 机制行落档』0!==1 病根）。
+    // 每 run 收尾一次 ≤64KB 同步 append，写放大面不变；尽力落档纪律同 persistKernelEvent。
+    if ((e.type === 'done' || e.type === 'error') && typeof e.payload?.subagent !== 'string') {
+      try {
+        this.journal?.flushSync();
+      } catch {
+        // 尽力落档：轮尾同步排空失败不影响运行收尾面（失败块留缓冲随后续 flush/teardown 重试）
+      }
+    }
     this.opts.broadcast(frame);
   }
 
@@ -1382,6 +1409,14 @@ ${this.sessionCharter ?? ''}` }
           ...(turn.length > 0 ? { turn } : {}),
           ...(artifacts.length > 0 ? { artifacts } : {}),
         });
+        // 4A-4 轮尾行同步落盘：runmeta 是本 run 最后一行——缓冲形态在此同步排空后才广播 runmeta 帧
+        // （下行注「journal 落档后广播」的落档=在盘语义保留），轮后读面（rewind/fork 前缀复制、列表
+        // 摘要、转录投影）恒见完整轮档，不欠 40ms 批量窗也不欠异步在飞 I/O 窗。尽力落档纪律同上
+        try {
+          this.journal?.flushSync();
+        } catch {
+          // 尽力落档：轮尾排空失败不阻断收尾帧（失败块留缓冲，随后续 flush/teardown 重试）
+        }
         // G14.100 runmeta 帧(实时轮汇总条数据源):journal 落档后广播,journal 不广播 GUI 无从感知
         this.pump({
           type: 'runmeta',
@@ -1906,6 +1941,19 @@ ${this.sessionCharter ?? ''}` }
   async dispose(): Promise<void> {
     await this.disposeRuntime(this.runtimeImpl);
     this.journal?.seal(this.runtimeImpl.harness.writeSnapshot.takeUnsealed());
+    // 4A-4 缓冲收口序：seal 行同步排空（缓冲形态不欠批量窗）→ journal.dispose 封账（log/flush 终止
+    // ——teardown 后迟到的 pump 行（pty exit 帧回灌/completion 回执泵等）不再写档/布 40ms 定时器，
+    // 防 purge 后 appendFile 复活已清档）→ 在飞链 settle 兜底（dispose 内 flushSync 可能因异步
+    // syscall 在飞把缓冲转投链尾,须 await 落定）。journal 引用保留——attachedJournalId 寻址面
+    // （delete/archive/fork 后续 HTTP 面按 id 认领）依赖 currentId,置 undefined 即 404 塌面。
+    // 尽力落档：排空失败不阻断收尾（失败块随封账弃置——teardown 后档面已封账）
+    try {
+      this.journal?.flushSync();
+    } catch {
+      // 尽力落档
+    }
+    this.journal?.dispose();
+    await this.journal?.flush();
   }
 
   /** 内脏收口单点（reset 的旧运行时换新后同序收口） */

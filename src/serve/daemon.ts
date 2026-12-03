@@ -944,6 +944,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 0b) 全会话在跑 run 即刻中止（并发）：与单会话序同理——悬挂 run 的 promise 会拖住事件循环/测试
     //    收口；每会话有界等待 2s（Promise.all 并发不叠加）
     await Promise.all([...this.sessions.values()].map((s) => s.abortAndSettle()));
+    // 0b+) 缓冲 journal 收口（4A-4）：先 await 在飞异步 appendFile 链（严格保序落地），再同步兜底
+    //    排空残余块——abort settle 途中的收尾行（done/error 轮尾即批+settle 沉淀）不因批量窗丢失
+    await Promise.all([...this.sessions.values()].map((s) => s.flushJournal()));
+    for (const rt of this.sessions.values()) rt.flushJournalSync();
     // 0c) pty 全量插杀（G8b T3，teardown 插杀处之二）：逐会话 killAllFor 覆盖全部条目（owner 恒为
     //     会话 id——daemon 持 manager、session.ts 不引 pty 的 serve 分层面）。kill 同步注销，exit 帧
     //     异步送达在线 pty WS（尽力投递，网络面下一拍收口）；防孤儿 conpty 拖住 daemon close

@@ -227,6 +227,7 @@ export function readSessionMeta(dataDir: string, id: string): SessionSidecarMeta
  *  与测试同调此单点 */
 export function pruneSideForkArchive(dataDir: string, id: string): void {
   const file = path.join(sessionsDir(dataDir), `${id}.jsonl`);
+  flushBufferedJournalForPath(file); // 4A-4 读-your-writes：重写面前同步收口——缓冲窗内的行不因整档重写丢失
   const kept = fs
     .readFileSync(file, 'utf8')
     .split('\n')
@@ -424,8 +425,10 @@ export function writePlanDoc(dataDir: string, journalId: string, name: string, d
   return file;
 }
 
-/** 逐行解析：坏行（尾行撕裂/中段损坏）停在上一条完整事件并标 truncated（fail-bounded） */
+/** 逐行解析：坏行（尾行撕裂/中段损坏）停在上一条完整事件并标 truncated（fail-bounded）。
+ *  4A-4 读-your-writes：读盘前先同步收口该路径的活动缓冲 journal（缓冲窗内的行落盘后才读） */
 export function parseJournalFile(file: string): ParsedJournal {
+  flushBufferedJournalForPath(file);
   const events: JournalEvent[] = [];
   const lines: string[] = [];
   let truncated = false;
@@ -587,8 +590,10 @@ interface CachedSessionHead {
  *  /sunx/sessions 轮询重复同步 readFileSync 全部 10MB+ 历史 jsonl 阻塞 Electron 主进程事件循环 */
 const sessionHeadCache = new Map<string, CachedSessionHead>();
 
-/** 只读 jsonl 头部前 maxLines 行：先读 16KB，不足 maxLines 行则倍增至 512KB，极端超长首行才兜底全文 */
+/** 只读 jsonl 头部前 maxLines 行：先读 16KB，不足 maxLines 行则倍增至 512KB，极端超长首行才兜底全文。
+ *  4A-4 读-your-writes：摘要/标题读面（parseSessionHead/journalDisplayTitle 消费）同口径先收口缓冲 */
 function readHeadLines(file: string, maxLines = 8): string[] {
+  flushBufferedJournalForPath(file);
   let fd: number;
   try {
     fd = fs.openSync(file, 'r');
@@ -1075,6 +1080,7 @@ export function branchFrom(
   opts?: { now?: Date; inheritLineage?: boolean },
 ): string {
   const srcFile = path.join(sessionsDir(dataDir), sourceId + '.jsonl');
+  flushBufferedJournalForPath(srcFile); // 4A-4 读-your-writes：前缀复制前同步收口——1..upToLine 含缓冲窗末行
   const all = fs.readFileSync(srcFile, 'utf8').split('\n');
   while (all.length > 0 && all[all.length - 1] === '') all.pop();
   if (!Number.isInteger(upToLine) || upToLine < 1 || upToLine > all.length) {
@@ -1105,17 +1111,97 @@ export function branchFrom(
   return newId;
 }
 
-/** 会话日志写面（事件级即时落盘，规格 2026-09-22 D1/D3）：逐事件 appendFileSync、生命周期点写 header；未建档 log 丢弃（空会话零文件） */
+/** 缓冲 journal 选项（4A-4）：buffered=true 走 40ms/64KB 异步批量 appendFile（daemon 活会话子智能体
+ *  token 流性能面——逐事件 appendFileSync 逐 token 阻塞事件循环的病根）；缺省 false=逐事件同步落盘
+ *  （规格 2026-09-22 D1 语义原样，既有同步单测夹具零变化） */
+export interface SessionJournalOptions {
+  /** Enable 40ms/64KB async batched writes (daemon live sessions). Default false keeps sync test fixtures unchanged. */
+  buffered?: boolean;
+  flushIntervalMs?: number;
+  maxBufferBytes?: number;
+  maxRetryBytes?: number;
+}
+
+const DEFAULT_FLUSH_INTERVAL_MS = 40;
+const DEFAULT_MAX_BUFFER_BYTES = 64 * 1024;
+const DEFAULT_MAX_RETRY_BYTES = 8 * 1024 * 1024;
+
+/** 活动缓冲 journal 注册表（键=规范化 .jsonl 绝对路径）：同步读面（parseJournalFile/branchFrom/
+ *  readHeadLines/pruneSideForkArchive）读盘前经 flushBufferedJournalForPath 收口对应 journal——
+ *  读-your-writes 一致性（缓冲窗内的行同步落盘后才读）。teardown/dispose 出表，模块级 Map 不泄漏
+ *  闭档实例跨 daemon 生命周期 */
+const activeBufferedJournals = new Map<string, SessionJournal>();
+
+/** 读-your-writes 收口单点：该路径存在活动缓冲 journal 即同步排空（在飞块+缓冲块一并落盘）。
+ *  读面自动调用，调用方零感知；未登记路径=Map 查空即返（零 IO 开销） */
+export function flushBufferedJournalForPath(filePath: string): void {
+  const j = activeBufferedJournals.get(path.resolve(filePath));
+  if (j !== undefined) j.flushSync();
+}
+
+/** 缓冲在飞块（flush 已接走、尚未落盘）：taken=写责任已定（异步口已启 I/O 或同步口已收口）——
+ *  双口互斥凭据，防同块双写；settled=字节确定已在盘（异步 await 回来/同步写返回）——
+ *  flushSync 据此识别「异步 syscall 在飞」窗口（其间缓冲不得越队同步写，保 append-only 行序） */
+interface InFlightChunk {
+  path: string;
+  chunk: string;
+  taken: boolean;
+  settled: boolean;
+}
+
+/** 会话日志写面（事件级落盘）：未缓冲=逐事件 appendFileSync（规格 2026-09-22 D1 原样）；缓冲
+ *  （4A-4，daemon 活会话）=内存缓冲 40ms/64KB 批量 appendFile——user/snapshots/truncate 事件即
+ *  时触发批量落盘（生命周期点低延迟），子智能体 token 流等高频机械行走定时/定量批量。崩溃丢失
+ *  窗口从「在飞一步」放宽到「一个批量窗」（≤64KB），换 daemon 活会话 token 流零同步阻塞；
+ *  读-your-writes 由活动注册表+读面收口单点保障（见 flushBufferedJournalForPath）。
+ *  未建档 log 丢弃（空会话零文件）。旁车镜像（账本可读面）同批缓冲同批落盘。 */
 export class SessionJournal {
   private id: string | undefined;
   private readonly dir: string;
+  private readonly buffered: boolean;
+  private readonly flushIntervalMs: number;
+  private readonly maxBufferBytes: number;
+  private readonly maxRetryBytes: number;
+  private jsonlBuf: string[] = [];
+  private jsonlBytes = 0;
+  private mirrorBuf: string[] = [];
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private writeChain: Promise<void> = Promise.resolve();
+  private registeredPath: string | undefined;
+  private inFlight: InFlightChunk[] = [];
+  private closed = false;
 
-  constructor(dataDir: string) {
+  constructor(dataDir: string, opts?: SessionJournalOptions) {
     this.dir = sessionsDir(dataDir);
+    this.buffered = opts?.buffered === true;
+    this.flushIntervalMs = opts?.flushIntervalMs ?? DEFAULT_FLUSH_INTERVAL_MS;
+    this.maxBufferBytes = opts?.maxBufferBytes ?? DEFAULT_MAX_BUFFER_BYTES;
+    this.maxRetryBytes = opts?.maxRetryBytes ?? DEFAULT_MAX_RETRY_BYTES;
   }
 
   get currentId(): string | undefined {
     return this.id;
+  }
+
+  /** 活动注册表登记（仅缓冲形态）：换档先出旧路径（rotate/attach 换 id 不留死键），建档/续挂登记
+   *  新路径——读面 flushBufferedJournalForPath 据此寻址 */
+  private registerActive(): void {
+    if (!this.buffered) return;
+    this.unregisterActive();
+    if (this.id !== undefined) {
+      const resolved = path.resolve(this.dir, this.id + '.jsonl');
+      activeBufferedJournals.set(resolved, this);
+      this.registeredPath = resolved;
+    }
+  }
+
+  private unregisterActive(): void {
+    if (this.registeredPath !== undefined) {
+      if (activeBufferedJournals.get(this.registeredPath) === this) {
+        activeBufferedJournals.delete(this.registeredPath);
+      }
+      this.registeredPath = undefined;
+    }
   }
 
   /** 建档（首个持久化事件触发）：生成 id，header 立即写盘。version=档 schema 版本（v1=TUI 词汇;
@@ -1133,38 +1219,190 @@ export class SessionJournal {
     this.startId(id, version);
   }
 
-  /** 轮转（/new）：换新 id，新 header 立即写盘（旧档已在盘零改动）；v3=段级词汇单形态（P11-T2 起 TUI 档 v3） */
+  /** 轮转（/new）：换新 id，新 header 立即写盘（旧档已在盘零改动）；v3=段级词汇单形态（P11-T2 起 TUI 档 v3）。
+   *  缓冲形态换档前同步排空旧档缓冲（旧行归旧档，不随轮转误入新档） */
   rotate(id: string, version = 3): void {
+    this.flushSync();
     this.startId(id, version);
   }
 
-  /** 续挂既有日志（/resume / --continue / 分档）：档已在盘，仅切 id，不重复 header */
+  /** 续挂既有日志（/resume / --continue / 分档）：档已在盘，仅切 id，不重复 header。换 id 前同步排空
+   *  旧档缓冲（旧行归旧档） */
   attach(id: string): void {
+    if (this.id !== id) this.flushSync();
     this.id = id;
+    this.registerActive();
   }
 
-  /** 事件级落盘（规格 D1）：逐事件 append，运行中即写，崩溃丢失窗口=在飞一步；未建档丢弃。
-   *  旁车镜像（账本可读面）：user/终态 seg 事件同步追加人类可读行到 <id>.transcript.md——
-   *  jsonl 是权威事实源（含 base64 快照/增量行，不适合模型直读），transcript 是供模型浏览的投影；
-   *  镜像失败旁路降级不阻断主档落盘 */
+  /** 事件级落盘（规格 D1）：未缓冲=逐事件 append 即时落盘；缓冲=内存缓冲批量异步落盘（40ms 定时 /
+   *  64KB 定量 / user·snapshots·truncate 生命周期点即批）。旁路镜像行（user 与终态 seg）随批缓冲。
+   *  未建档丢弃；dispose 后丢弃（teardown 迟到泵行不再写档/布定时器——purge 后 appendFile 复活
+   *  已清档的根修，currentId 仍可读供 attachedJournalId 寻址面）。 */
   log(event: JournalEvent): void {
-    if (!this.id) return;
-    fs.appendFileSync(path.join(this.dir, this.id + '.jsonl'), JSON.stringify(event) + '\n', 'utf8');
-    this.mirror(event);
+    if (!this.id || this.closed) return;
+    const line = JSON.stringify(event) + '\n';
+    const mirrorLine = this.formatMirrorLine(event);
+    if (!this.buffered) {
+      fs.appendFileSync(path.join(this.dir, this.id + '.jsonl'), line, 'utf8');
+      if (mirrorLine !== undefined) this.writeMirrorSync(mirrorLine);
+      return;
+    }
+    this.jsonlBuf.push(line);
+    this.jsonlBytes += line.length;
+    if (mirrorLine !== undefined) this.mirrorBuf.push(mirrorLine);
+
+    if (event.t === 'user' || event.t === 'snapshots' || event.t === 'truncate' || this.jsonlBytes >= this.maxBufferBytes) {
+      // 生命周期点（user/snapshots/truncate）同步排空：行落盘即读可见（读-your-writes 在生命周期点
+      // 的确定性面——若走异步接块，紧随其后的同步读盘落在 appendFile 在飞窗内=读档缺行，实测
+      // wake/reset 断言面病根）。定量触发（≥maxBufferBytes）仍走异步批量（高频 token 流面，
+      // 写放大削減主目标，每 64KB 至多一次在途 I/O）
+      if (event.t === 'user' || event.t === 'snapshots' || event.t === 'truncate') {
+        this.flushSync();
+      } else {
+        void this.flush();
+      }
+    } else if (this.flushTimer === null) {
+      this.flushTimer = setTimeout(() => {
+        this.flushTimer = null;
+        void this.flush();
+      }, this.flushIntervalMs);
+      this.flushTimer.unref?.();
+    }
   }
 
-  /** transcript 镜像追加（user 事件与终态 seg 行；msg-update 增量/snapshots/seg-update/board 等机械行一概不入镜） */
-  private mirror(event: JournalEvent): void {
+  /** 批量落盘（缓冲形态）：同步段接走缓冲入在飞链（writeChain 严格保序），异步段逐块 appendFile；
+   *  主档块失败回退缓冲按既序重试（≤maxRetryBytes 防放大），镜像块失败旁路（投影语义）。未缓冲/
+   *  空缓冲=透传 writeChain（幂等，flushJournal 对未缓冲会话零开销） */
+  flush(): Promise<void> {
+    if (this.flushTimer !== null) {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
+    if (this.closed || !this.buffered || !this.id || (this.jsonlBuf.length === 0 && this.mirrorBuf.length === 0)) {
+      return this.writeChain;
+    }
+    const id = this.id;
+    const jsonlChunk = this.jsonlBuf.length > 0 ? this.jsonlBuf.join('') : '';
+    const mirrorChunk = this.mirrorBuf.length > 0 ? this.mirrorBuf.join('') : '';
+    this.jsonlBuf = [];
+    this.jsonlBytes = 0;
+    this.mirrorBuf = [];
+    const jsonlPath = path.join(this.dir, id + '.jsonl');
+    const mirrorPath = path.join(this.dir, id + '.transcript.md');
+    // 在飞块登记（序=入链序）：flushSync 见未接手块即同步收口——异步口见 taken 跳过自己的
+    // appendFile（防双写；读-your-writes 同 tick 窗口的根修，见 flushSync 行注）
+    const flights: InFlightChunk[] = [];
+    if (jsonlChunk !== '') {
+      const f: InFlightChunk = { path: jsonlPath, chunk: jsonlChunk, taken: false, settled: false };
+      flights.push(f);
+      this.inFlight.push(f);
+    }
+    if (mirrorChunk !== '') {
+      const f: InFlightChunk = { path: mirrorPath, chunk: mirrorChunk, taken: false, settled: false };
+      flights.push(f);
+      this.inFlight.push(f);
+    }
+    this.writeChain = this.writeChain.then(async () => {
+      for (const f of flights) {
+        if (f.taken) continue; // flushSync 已同步收口（读-your-writes 口）——异步口跳过防双写
+        f.taken = true; // 先接手后写：I/O 交付即不接受同步重写
+        try {
+          await fs.promises.appendFile(f.path, f.chunk, 'utf8');
+          f.settled = true;
+        } catch {
+          // 主档块失败回退缓冲按既序重试（≤maxRetryBytes 防失败风暴放大）；镜像是投影，失败旁路不重试
+          this.dropFlight(f);
+          if (f.path === jsonlPath && this.id === id && f.chunk.length + this.jsonlBytes <= this.maxRetryBytes) {
+            this.jsonlBuf.unshift(f.chunk);
+            this.jsonlBytes += f.chunk.length;
+          }
+        }
+      }
+      // 已落地/已回退的块出在飞清单（flushSync 只见未收口块）
+      for (const f of flights) this.dropFlight(f);
+    });
+    return this.writeChain;
+  }
+
+  /** 同步排空（shutdown/读-your-writes 面）：定时器取消 → 在飞未接手块按序 appendFileSync 收口
+   *  （遇异步 syscall 在飞块或同步写失败块即停——其后块皆更年轻，越队写会破坏 append-only 行序=
+   *  链步/锚点面损坏）→ 队列安静时缓冲块同步收口；队列仍阻断则缓冲转投 writeChain 按既序异步
+   *  落地（保序优先，可见性延迟 ms 级）。daemon teardown 先 await flushJournal 再调本方法把
+   *  异步在飞窗收到最小 */
+  flushSync(): void {
+    if (this.flushTimer !== null) {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
+    if (this.closed || !this.id) return;
+    let blocked = false;
+    for (const f of this.inFlight) {
+      if (f.taken) {
+        if (!f.settled) {
+          blocked = true; // 异步 syscall 在飞——其后块皆更年轻，不得越队同步写
+          break;
+        }
+        continue; // 已确定在盘（同步口早前收口，链回调未及摘除）——继续看更年轻的块
+      }
+      if (f.chunk === '') continue;
+      try {
+        fs.appendFileSync(f.path, f.chunk, 'utf8');
+        f.taken = true;
+        f.settled = true;
+      } catch {
+        blocked = true; // 同步收口失败——本块留异步链按既序重试，其后（含缓冲）不得越队
+        break;
+      }
+    }
+    if (blocked && (this.jsonlBuf.length > 0 || this.mirrorBuf.length > 0)) {
+      void this.flush(); // 缓冲转投链尾：严格保序落地（可见性 ms 级，由链写完成后到达）
+      return;
+    }
+    if (this.jsonlBuf.length > 0) {
+      const chunk = this.jsonlBuf.join('');
+      this.jsonlBuf = [];
+      this.jsonlBytes = 0;
+      fs.appendFileSync(path.join(this.dir, this.id + '.jsonl'), chunk, 'utf8');
+    }
+    if (this.mirrorBuf.length > 0) {
+      const mChunk = this.mirrorBuf.join('');
+      this.mirrorBuf = [];
+      this.writeMirrorSync(mChunk);
+    }
+  }
+
+  /** 收口（会话 teardown/换挂面）：同步排空残余块 + 出活动注册表 + 封账（closed=true，log/flush
+   *  终止）——模块级注册表持强引用，不出表则闭档实例跨 daemon 生命周期泄漏；封账后 teardown
+   *  迟到的泵行（pty exit 帧回灌等）不再写档/布 40ms 定时器，防 purge 后 appendFile 复活已清档
+   *  （Windows 对在途写句柄 EPERM,purge 静默跳过=已删会话档复活,实测 /delete 竞态病根）。
+   *  currentId 保持可读（attachedJournalId 寻址面不塌）；attach/start 可重新启用。 */
+  dispose(): void {
+    this.flushSync();
+    this.unregisterActive();
+    this.closed = true;
+  }
+
+  private dropFlight(f: InFlightChunk): void {
+    const idx = this.inFlight.indexOf(f);
+    if (idx >= 0) this.inFlight.splice(idx, 1);
+  }
+
+  /** transcript 镜像行铸形（user 事件与终态 seg 行；msg-update 增量/snapshots/seg-update/board 等机械行一概不入镜） */
+  private formatMirrorLine(event: JournalEvent): string | undefined {
     let line: string | undefined;
     if (event.t === 'user' && event.text.length > 0) {
       line = `[user] ${event.text}`;
     } else if (event.t === 'seg' && (event.kind === 'user' || event.kind === 'assistant' || event.kind === 'notice' || event.kind === 'error') && event.md.length > 0) {
       line = `[${event.kind}] ${event.md}`;
     }
-    if (line === undefined) return;
-    line = `${line.replace(/\s+/g, ' ').trim().slice(0, 500)}\n`;
+    if (line === undefined) return undefined;
+    return `${line.replace(/\s+/g, ' ').trim().slice(0, 500)}\n`;
+  }
+
+  private writeMirrorSync(chunk: string): void {
+    if (!this.id) return;
     try {
-      fs.appendFileSync(path.join(this.dir, this.id + '.transcript.md'), line, 'utf8');
+      fs.appendFileSync(path.join(this.dir, this.id + '.transcript.md'), chunk, 'utf8');
     } catch {
       /* 旁路：镜像是投影，失败不阻断主档 */
     }
@@ -1181,5 +1419,6 @@ export class SessionJournal {
     fs.mkdirSync(this.dir, { recursive: true });
     const header: JournalHeader = { t: 'header', v: version, id, createdAt: new Date().toISOString() };
     fs.writeFileSync(path.join(this.dir, id + '.jsonl'), JSON.stringify(header) + '\n', 'utf8');
+    this.registerActive();
   }
 }

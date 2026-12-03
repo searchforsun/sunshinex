@@ -263,16 +263,16 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
       return 'ok';
     }
     // 序即正确性(终审 F2):notice 趁运行时在座广播(teardown 后 pump 只入快照不再外发)→ await
-    // teardown(seal 落最后一笔)→ purgeSession——旧序 purge 在前,异步 teardown 的 seal 复活已清档
+    // teardown(seal 落最后一笔)→ purgeSession——旧序 purge 在前,异步 teardown 的 seal 复活已清档。
+    // 4A-4 起同步 purge（退役 Fix 3 的 setTimeout(0) 让位）:teardown→dispose 已把 journal 封账
+    // （closed=true,log/flush 终止）——下方 body 返回后的 completion tool-result 泵
+    // （kernel.pump→persistKernelEvent→journal.log）落封账门即弃行,「迟到写复活已清档」的复活源
+    // 消失,让位不再必要;且异步让位窗内 existsSync 断言/读面可见已删档（竞态实测）,同步 purge 后
+    // 响应即真删,读面恒一致。
     notice('Session deleted');
     await s.teardown();
-    // 真清让位完成回执泵（2026-11-15 终审 Fix 3 实测复活窗）：body 返回后 runCommand 同步泵
-    // completion tool-result 行（kernel.pump→journal append 不设防）——purge 先行必被该迟到写复活
-    // 出僵尸 stub（delete 假成功残留）。setTimeout(0) 让位泵后清档；standard 同通道同一纠正
-    setTimeout(() => {
-      purgeSession(dataDir, jid);
-      purgeSideJournals(dataDir, jid); // 辅助会话档连带删除(2026-11-06 用户裁定:主删则 side 全家清)
-    }, 0);
+    purgeSession(dataDir, jid);
+    purgeSideJournals(dataDir, jid); // 辅助会话档连带删除(2026-11-06 用户裁定:主删则 side 全家清)
     return 'ok';
   }
 
