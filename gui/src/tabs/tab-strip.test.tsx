@@ -166,3 +166,42 @@ describe('TabStrip(spec §1 标签条)', () => {
     expect((screen.getByRole('button', { name: 'new tab' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('页签拖拽重排(2026-12-04 用户裁定「拖动排序要顺滑」:拖动让位共享 use-drag-sort 接线)', () => {
+  const dt = (): DataTransfer => ({ setData: vi.fn(), effectAllowed: '', dropEffect: '' } as unknown as DataTransfer);
+  const dragTabs = (): ReturnType<typeof ensureSession> => {
+    let s = ensureSession({}, 's1', registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'a.ts' }, registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'b.ts' }, registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'c.ts' }, registryProbe());
+    return s;
+  };
+
+  it('dragstart→dragover 活移落点→drop 交 onReorder(空档处 dragend=取消不落)', () => {
+    const handlers = { ...base, onReorder: vi.fn() };
+    render(<TabStrip {...handlers} tabs={dragTabs().s1.tabs} activeUid="file:a.ts" />);
+    const tabs = document.querySelectorAll('.sx-tab');
+    fireEvent.dragStart(tabs[0]!, { dataTransfer: dt() });
+    // dragover 邻位:让位态激活(项挂 inline 过渡)但未落
+    fireEvent.dragOver(tabs[1]!, { dataTransfer: dt() });
+    expect(handlers.onReorder).not.toHaveBeenCalled();
+    expect((tabs[1] as HTMLElement).style.transition).toContain('transform');
+    // dragover 移到第三签再 drop:A 落 C 位,由 onReorder(fromUid,toUid) 落数组
+    fireEvent.dragOver(tabs[2]!, { dataTransfer: dt() });
+    fireEvent.drop(tabs[2]!, { dataTransfer: dt() });
+    expect(handlers.onReorder).toHaveBeenCalledWith('file:a.ts', 'file:c.ts');
+    // dragend 落于 drop 后:态已清,不误触取消滑回
+    fireEvent.dragEnd(tabs[2]!, { dataTransfer: dt() });
+    expect(handlers.onReorder).toHaveBeenCalledTimes(1);
+  });
+
+  it('取消路径:dragstart 后未 drop 即 dragend(松手在条外)→ 不回调 onReorder', () => {
+    const handlers = { ...base, onReorder: vi.fn() };
+    render(<TabStrip {...handlers} tabs={dragTabs().s1.tabs} activeUid="file:a.ts" />);
+    const tabs = document.querySelectorAll('.sx-tab');
+    fireEvent.dragStart(tabs[0]!, { dataTransfer: dt() });
+    fireEvent.dragOver(tabs[2]!, { dataTransfer: dt() });
+    fireEvent.dragEnd(tabs[0]!, { dataTransfer: dt() });
+    expect(handlers.onReorder).not.toHaveBeenCalled();
+  });
+});

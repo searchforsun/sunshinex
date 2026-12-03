@@ -1,9 +1,10 @@
 import { ArrowUpToLine, ChevronDown, CornerDownRight, GripVertical, Image as ImageIcon, PenLine, Trash2 } from 'lucide-react';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import type { Connection } from '../../connection';
 import { RefTokenChip, rebuildPickTokens, renderMentionSpans, splitBrowserFences } from './mention';
+import { useDragSort } from '../../use-drag-sort';
 
 /** 排队 chips 条(D32 第六批批F-2 自 Chat.tsx 平移):折叠摘要行+拖拽排序清单,立即/插入/
  *  放回输入框编辑/删除四动作。内联编辑退役(2026-10-26 用户裁定:队列编辑统一走输入框——
@@ -58,6 +59,10 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
   }, [queued, entryTexts, queuePaused]);
   const markInflight = (seq: number): void => setInflight((s) => (s.has(seq) ? s : new Set(s).add(seq)));
   const locked = inflight.size > 0;
+  // 2026-12-04 用户裁定「拖动排序要顺滑」:拖动让位(共享 use-drag-sort)——行拖过时其余行按
+  // 真实落点平滑滑开,松手清位移像素恒等零跳变;drop 仍走既有本地重排+conn.moveSteer 链
+  const sort = useDragSort('y');
+  const listRef = useRef<HTMLDivElement>(null);
   return (
         <div className="steer-queue" aria-label="queued messages">
           {/* G14.87 折叠摘要行:嵌条头部(欢迎页 options-bar 同形),折叠只留此行不推高 dock */}
@@ -75,19 +80,19 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
           {!queueFolded && (
         <div
           className="steer-list"
+          ref={listRef}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
-            const from = Number(e.dataTransfer.getData('text/steer-seq'));
-            const to = Number((e.target instanceof Element ? e.target.closest('[data-seq]') : null)?.getAttribute('data-seq') ?? NaN);
-            if (Number.isNaN(from) || Number.isNaN(to) || from === to) return;
+            const range = sort.drop();
+            if (range === null || range.from === range.to) return;
             setQueued((qs) => {
               const arr = [...qs];
-              const [m] = arr.splice(from, 1);
-              arr.splice(to, 0, m);
+              const [m] = arr.splice(range.from, 1);
+              arr.splice(range.to, 0, m);
               return arr.map((x, i2) => ({ ...x, seq: i2 }));
             });
-            conn.moveSteer(sessionId, from, to).then(refreshQueued, () => {});
+            conn.moveSteer(sessionId, range.from, range.to).then(refreshQueued, () => {});
           }}
         >
           {/* 暂停横幅（2026-11-23 用户裁定）：中断后队列暂停,首条上侧一行说明+右侧「继续」钮
@@ -105,17 +110,23 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
             return (
             <div
               key={q.seq}
-              data-seq={i}
+              data-sort-item=""
               className="steer-row"
+              style={sort.style(i)}
               draggable={!locked}
               onDragStart={(e) => {
                 if (locked) {
                   e.preventDefault();
                   return;
                 }
+                sort.start(i, listRef.current);
                 e.dataTransfer.setData('text/steer-seq', String(i));
                 e.dataTransfer.effectAllowed = 'move';
               }}
+              onDragOver={() => {
+                if (sort.drag !== null) sort.hover(i);
+              }}
+              onDragEnd={() => sort.revert()}
             >
               <span className="steer-grip" data-tip={locked ? undefined : t('Drag to reorder', '拖拽调整排序')}>
                 <GripVertical size={14} strokeWidth={1.75} aria-hidden="true" />

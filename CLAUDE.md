@@ -101,7 +101,7 @@ src/
   taskboard/          # 智能体团队域模型与协调器（model/board/store/teammate/team-registry/inbox/executors）
   delegation/         # 委派投影（spawn/后台/graph 节点统一生命周期，TUI/GUI 同源）
   session/            # 会话内核：kernel.ts（applyEvent 纯 reducer）、journal.ts（会话档持久化单点：v3 段级行，jsonl 逐字节权威 + transcript.md 镜像 + INDEX.md）、seglog.ts、runtime.ts（TUI/GUI 共用）、wake.ts/timer.ts/wake-host.ts（bg-wake 唤醒与定时）
-  serve/              # GUI daemon：HTTP+WS 控制面（恒回环）、静态资源、PTY 中继、catalog 配置热载；schedules/（daemon 级定时任务引擎：落点三种=项目建席/SUNX/通道，schedules.json 落 userConfigDir）；channels/（IM 通道域：飞书·Telegram 适配、绑定会话双向收发+扫码快建（quickcreate），落 channelsDir 独立容器）；expose.ts（手机远程访问：cloudflared 快速隧道 + 长期 token 单消费槽，expose-state.json 落 daemonStateRoot）；sunx-groups.ts/sunx-peers.ts（群组域与对等投递：群存储+房间折叠/跨 Sunx 消息）、workspace-registry.ts（/workspace 候选面）；/sunx 域路由（sessionKind 'sunx'）；retention/cache 清扫面
+  serve/              # GUI daemon：HTTP+WS 控制面（恒回环）、静态资源、PTY 中继、catalog 配置热载；schedules/（daemon 级定时任务引擎：落点三种=项目建席/SUNX/通道，schedules.json 落 userConfigDir）；channels/（IM 通道域：飞书·Telegram 适配、绑定会话双向收发+扫码快建（quickcreate），落 channelsDir 独立容器）；expose.ts（手机远程访问：cloudflared 快速隧道 + 长期 token 单消费槽，expose-state.json 落 daemonStateRoot）；sunx-groups.ts/sunx-peers.ts（群组域与对等投递：群存储+房间折叠/跨 Sunx 消息）、boot sunx 舰队活跃扫（容器全域 activate:false 后台开座——中断恢复轮/会话内定时唤醒免点击自动执行，归档域跳过）、workspace-registry.ts（/workspace 候选面）；/sunx 域路由（sessionKind 'sunx'）；retention/cache 清扫面
   storage/            # 本地 JSON 存储底座；archive.ts（归档读写单点）
 gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）
 shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；壳与主仓零编译期耦合）

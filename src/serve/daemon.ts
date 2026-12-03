@@ -8,7 +8,7 @@ import { ModelAdapter, parseEffort } from '../model/adapter';
 import type { Result } from '../result';
 import type { SessionRuntime } from './session';
 import type { ApprovalDecision, AskUserAnswer } from '../types';
-import { purgeSession, purgeSideJournals, sideJournalsOf, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
+import { listSessions, purgeSession, purgeSideJournals, sideJournalsOf, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
 import { listCommands } from './commands';
 import { COMMAND_SUPPORT } from './session-commands';
 import { listSunxPeers, deliverSunxPeerMessage } from './sunx-peers';
@@ -864,6 +864,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 通道引擎布防（channels Task 8）：帧订阅先挂 → 配置调和起座（engine.start 内序）——mock/平台
     // 适配器入站自此可达完整会话栈（createSession/submit/steer 同 lifecycleIo 单点）
     this.channelsEngine.start();
+    // sunx 舰队启动即活跃（2026-12-03 用户裁定「应用重启时，所有的sunx都是处于活跃状态」）：
+    // 容器全域后台开座（activate:false 不抢 GUI 当前页）——中断恢复轮/会话内自声明定时唤醒/
+    // 群 @ 与对等投递自此免点击自动执行
+    this.activateSunxFleet();
     // 归档保留期清扫器布防（2026-11-21 spec §4）：schedule 引擎之后——错过窗口（≥24h 未扫）即刻
     // 补扫，否则 5 分钟首扫，此后每 24h；在座会话跳过（runtime 表按 attachedJournalId 反查）
     this.retentionSweeper = new RetentionSweeper({
@@ -2523,6 +2527,54 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
    *  后台路径（对等投递/群 fan-out/群命令）传 {activate:false} 不抢用户当前页 */
   private attachSunxRuntime(journalId: string, opts?: { activate?: boolean }): Result<{ sessionId: string; root: string }> {
     return lifecycle.attachSunxIn(this.lifecycleIo, journalId, opts);
+  }
+
+  /**
+   * sunx 舰队启动活跃扫（2026-12-03 用户裁定「应用重启时，所有的sunx都是处于活跃状态」）：
+   * boot 序（通道引擎起座后）扫 sunx 域容器逐域 listSessions，非归档档逐个后台开座
+   * （attachSunxIn {activate:false}——与群 fan-out/对等投递同链）。attach 全链自带中断恢复轮
+   * （板自愈/台账孤儿/未决挂起素材→R9 重估起跑）、定时调度重布防（过期项补发一次）、群 @ 与
+   * 对等投递接缝——重启后免点击自动执行。归档档跳过：归档=用户收起，且 retention 清扫按
+   * archived 判据清档，活跃扫不得隔挡其保留期清除。尽力而为纪律：单实例失败（根已删/版本
+   * 拒载/档损坏）计数继续不击穿启动；全空容器静默（零 sunx 常态）。
+   */
+  private activateSunxFleet(): void {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(sunxContainerDir(), { withFileTypes: true });
+    } catch {
+      return; // 容器缺席=零 sunx，合法空态
+    }
+    let attached = 0;
+    let archived = 0;
+    let failed = 0;
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      let rows;
+      try {
+        rows = listSessions(path.join(sunxContainerDir(), ent.name, 'data'));
+      } catch {
+        failed += 1;
+        continue;
+      }
+      for (const r of rows) {
+        if (r.archived === true) {
+          archived += 1;
+          continue;
+        }
+        if (this.runtimeByJournal(r.id) !== undefined) continue; // 已在座（attachSunxIn 收编早退同判）
+        try {
+          const res = this.attachSunxRuntime(r.id, { activate: false });
+          if (res.ok) attached += 1;
+          else failed += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+    }
+    if (attached > 0 || archived > 0 || failed > 0) {
+      console.log(`[daemon] sunx fleet active: attached ${attached}, archived skipped ${archived}, failed ${failed}`);
+    }
   }
 
   /** POST /sunx/attach {journalId}（2026-11-15 sunx P3 Task 2）：sunx 重开链——薄委托

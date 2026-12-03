@@ -1,4 +1,5 @@
 import React from 'react';
+import { freezeProbeInit } from './freeze-probe';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { applyZoom, readZoomPref, zoomScale } from './ui-zoom';
@@ -255,3 +256,4 @@ createRoot(root).render(
   mo.observe(document.body, { childList: true, subtree: true, characterData: true });
   scan();
 })();
+freezeProbeInit(); // 冻结探针(localStorage 门控,默认关)

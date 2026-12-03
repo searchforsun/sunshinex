@@ -538,7 +538,10 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
   io.sessions.set(id, session);
   if (opts?.activate !== false) io.setActive(id);
   io.watchProject(shellRoot);
-  const r = attachSessionIn(io, id, journalId);
+  // opts 透传（2026-12-03 根修）：此前内层 attach 丢 opts——activate:false 在 attachSessionIn 末尾
+  // 守卫（opts?.activate !== false）处失守恒置激活，后台开座路径（定时 SUNX 派发/对等投递/群
+  // fan-out/舰队活跃扫）全部违反「activate:false 不抢用户当前页」裁定
+  const r = attachSessionIn(io, id, journalId, opts);
   if (!r.ok) {
     // 壳回收：attach 全链失败（版本拒载/在座运行中竞争等）——出注册表+拆监听,不留幽灵座
     io.sessions.delete(id);

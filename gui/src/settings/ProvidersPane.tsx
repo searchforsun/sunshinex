@@ -1,5 +1,5 @@
 import { Pencil, PlugZap } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
@@ -8,6 +8,7 @@ import type { SettingsFormConn, SettingsPaneDef } from './SettingsForm';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalField, Switch } from './components';
 import { SecretInput, Select } from './controls';
 import { useAutoToast } from '../use-auto-toast';
+import { useDragSort } from '../use-drag-sort';
 import { sanitizeRequestParams } from '../../../src/model/request-params';
 import type { ProviderEntry, ProviderEntryModel, ProviderOpInput, SettingsView } from '../connection';
 
@@ -183,12 +184,13 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
     scope: 'global',
   });
 
-  /** 写面收口:统一 saving 门 + 错误行内 + 成功重拉 */
-  const runOp = (input: Omit<ProviderOpInput, 'scope' | 'root'>): void => {
-    if (saving) return;
+  /** 写面收口:统一 saving 门 + 错误行内 + 成功重拉(返回 promise 供拖拽重排等需要
+   *  区分成败收尾的调用方;旧调用面忽略返回值不受影响) */
+  const runOp = (input: Omit<ProviderOpInput, 'scope' | 'root'>): Promise<void> => {
+    if (saving) return Promise.resolve();
     setSaving(true);
     setActionError('');
-    conn
+    return conn
       .putProviderOp(opInput(input))
       .then(() => {
         setSaving(false);
@@ -203,18 +205,28 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
   const entries = view?.providers.entries ?? [];
 
   /** 源启停(provider 卡右上开关) */
-  const toggleProvider = (e: ProviderEntry): void => runOp({ op: 'setEnabled', name: e.name, enabled: e.enabled === false });
+  const toggleProvider = (e: ProviderEntry): void => {
+    runOp({ op: 'setEnabled', name: e.name, enabled: e.enabled === false });
+  };
 
-  /** 拖拽态(2026-11-17 用户裁定「模型列表支持拖拽调整上下位置」):provider+model 双键,跨源拖不放 */
-  const [dragModel, setDragModel] = useState<{ provider: string; model: string } | null>(null);
+  /** 拖拽态(2026-11-17 用户裁定「模型列表支持拖拽调整上下位置」;2026-12-04 用户裁定
+   *  「拖动排序要顺滑」改拖动让位,共享 use-drag-sort):provider+model 双键,跨源拖不放。
+   *  落库是异步(runOp→服务→load 重拉),holdOnDrop 保持让位帧至服务确认落位(layout effect
+   *  清——落位帧与让位帧像素恒等零跳变);失败 revert 滑回原位 */
+  const sort = useDragSort('y', { holdOnDrop: true });
+  useLayoutEffect(() => {
+    if (sort.isCommitted()) sort.clear();
+    // 仅 view 重拉到达时收 hold 帧;sort 两回调稳定引用不追加触发
+  }, [view, sort.clear, sort.isCommitted]);
 
-  /** 模型行序调整(拖拽):整组 models 按新序回写(行序=默认模型选序 choices[0]) */
+  /** 模型行序调整(拖拽 drop 提交):整组 models 按新序回写(行序=默认模型选序 choices[0]);
+   *  失败(服务落库被拒)让位帧滑回原位,成功由 load 重拉触发的 hold 收帧逻辑清零 */
   const reorderModels = (e: ProviderEntry, from: number, to: number): void => {
     const next = [...e.models];
     const [moved] = next.splice(from, 1);
     if (moved === undefined) return;
     next.splice(to, 0, moved);
-    runOp({ op: 'update', name: e.name, provider: { models: next.map((m) => ({ ...m } as Record<string, unknown>)) } });
+    runOp({ op: 'update', name: e.name, provider: { models: next.map((m) => ({ ...m } as Record<string, unknown>)) } }).catch(() => sort.revert());
   };
 
   /** 模型启停(2026-11-17 用户裁定「模型单独禁用,开关放外面」):整组 models 回写,只翻目标条目 */
@@ -457,26 +469,28 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
                     {e.models.map((m, mi) => (
                       <li
                         key={m.model}
-                        className={`sx-provider-modelitem${m.enabled === false ? ' off' : ''}${dragModel?.model === m.model && dragModel.provider === e.name ? ' dragging' : ''}`}
-                        draggable
+                        data-sort-item=""
+                        className={`sx-provider-modelitem${m.enabled === false ? ' off' : ''}`}
+                        style={sort.style(mi, e.name)}
+                        draggable={!saving}
                         onDragStart={(ev) => {
-                          setDragModel({ provider: e.name, model: m.model });
+                          sort.start(mi, ev.currentTarget.parentElement, e.name);
                           ev.dataTransfer.effectAllowed = 'move';
                           ev.dataTransfer.setData('text/plain', m.model);
                         }}
                         onDragOver={(ev) => {
-                          if (dragModel?.provider === e.name) ev.preventDefault();
+                          if (sort.drag !== null && sort.drag.tag === e.name && sort.drag.from !== mi) {
+                            ev.preventDefault();
+                            sort.hover(mi, e.name);
+                          }
                         }}
                         onDrop={(ev) => {
                           ev.preventDefault();
-                          if (dragModel === null || dragModel.provider !== e.name || dragModel.model === m.model) return;
-                          const from = e.models.findIndex((x) => x.model === dragModel.model);
-                          const to = mi;
-                          setDragModel(null);
-                          if (from < 0 || from === to) return;
-                          reorderModels(e, from, to);
+                          const range = sort.drop();
+                          if (range === null || range.from === range.to) return;
+                          reorderModels(e, range.from, range.to);
                         }}
-                        onDragEnd={() => setDragModel(null)}
+                        onDragEnd={() => sort.revert()}
                       >
                         <span className="sx-provider-modelname">{m.displayName ?? m.model}</span>
                         <span className="sx-provider-chips">

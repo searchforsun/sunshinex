@@ -16,6 +16,7 @@ import { disambiguateTabTitles, type ClosedTab } from './tab-state';
 import { TabSearchPop } from './TabSearchPop';
 import { useDeveloperMode } from '../developer-mode';
 import { onShortcut } from '../shortcuts/dispatch';
+import { useDragSort } from '../use-drag-sort';
 
 /** 2026-10-25 web 站标(用户报障「页签只有地球图标,应显网站图标」):daemon /web/meta 代取的
  *  favicon URL;加载失败(防盗链/离线)退地球图标。img 独立组件——onError 是逐标签的本地态 */
@@ -99,8 +100,9 @@ export function TabStrip(props: TabStripProps): JSX.Element {
   const menuAnchorRef = useRef<HTMLDivElement>(null);
   /** portal 弹层根(不在锚容器内——外点判定须并入,点菜单项勿先被 document 收掉) */
   const menuPopRef = useRef<HTMLDivElement>(null);
-  // G14.111 拖拽重排:draggable 标签 dragstart 记 uid,dragover 命中目标即回调重排(App 落数组)
-  const dragUidRef = useRef<string | null>(null);
+  // 2026-12-04 用户裁定「拖动排序要顺滑」:拖动让位(共享 use-drag-sort)——dragover 活移落点,
+  // 其余页签按真实落点平滑滑开,松手清位移像素恒等零跳变(drop 交 onReorder 落 tabStates 数组)
+  const sort = useDragSort('x');
   // G14.2xx 同名消歧:file 标签撞名时显示最小区分相对路径(chrome 同位);引用随 tabs 变
   const titles = useMemo(() => disambiguateTabTitles(tabs), [tabs]);
   /** G14.2xx 标题截断隐现(chrome 同形:无省略号,溢出即右缘渐隐)——逐标题量溢出打 data-cut */
@@ -207,7 +209,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
       </div>
       {/* 页签+加号同入滚区:宽裕 + 跟末签;溢出才 sticky 贴滚口右缘(= [|] 左,底色盖下层) */}
       <div className="sx-tabstrip-scroll" ref={scrollRef}>
-      {tabs.map((t) => {
+      {tabs.map((t, idx) => {
         const entry = tabEntry(t.type);
         // G14.2xx file 标签撞名 → 最小区分相对路径;其余回落 registry 原题
         // 终端标签题(2026-10-31 用户裁定):项目名;多个终端 1234 递增(项目名 n)
@@ -228,22 +230,30 @@ export function TabStrip(props: TabStripProps): JSX.Element {
             data-title={title}
             data-tip={title}
             data-type={t.type}
+            data-sort-item=""
+            style={sort.style(idx)}
             disabled={disabled}
             draggable={!disabled}
             onDragStart={(e) => {
-              dragUidRef.current = t.uid;
+              sort.start(idx, scrollRef.current);
               e.dataTransfer.effectAllowed = 'move';
               e.dataTransfer.setData('text/tab-uid', t.uid);
             }}
             onDragOver={(e) => {
-              if (dragUidRef.current !== null && dragUidRef.current !== t.uid) e.preventDefault(); // 允许落点
+              if (sort.drag !== null && sort.drag.from !== idx) {
+                e.preventDefault(); // 允许落点
+                sort.hover(idx);
+              }
             }}
             onDrop={(e) => {
               e.preventDefault();
-              const from = dragUidRef.current;
-              dragUidRef.current = null;
-              if (from !== null && from !== t.uid) onReorder?.(from, t.uid);
+              const range = sort.drop();
+              if (range === null || range.from === range.to) return;
+              const fromTab = tabs[range.from];
+              const toTab = tabs[range.to];
+              if (fromTab !== undefined && toTab !== undefined) onReorder?.(fromTab.uid, toTab.uid);
             }}
+            onDragEnd={() => sort.revert()}
             onClick={() => onSelect(t.uid)}
             onAuxClick={(e) => {
               // 鼠标中键关页签(2026-10-31 用户裁定;浏览器同款):button 1=中键;preventDefault

@@ -15,6 +15,7 @@ import { platformMeta } from '../../channel-platforms';
 import { useUsageStats } from '../../usage-stats';
 import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate } from './transcript-units';
 import { rememberUnitHeight, unitHeightsFor } from './unit-heights';
+import { markProgBottom } from './use-chat-scroll';
 import { peekScrollAnchor } from './scroll-mem';
 import type { UnitSpan } from './transcript-units';
 function fmtTokens(n: number): string {
@@ -915,7 +916,14 @@ export function MessageList(props: MessageListProps): JSX.Element {
         if (el !== null && node.getBoundingClientRect().bottom <= cTop) above += h - modelH;
       }
       if (applied > 0) {
-        if (above !== 0 && el !== null) {
+        // 贴底不做视口顶补偿(2026-11-30 冻结排查轮):贴底期 overscan 上方行首次实测,补偿把
+        // scrollTop 顶离底缘→距离门脱闩→逐渲染归底又拉回=上下拉扯;贴底锚是**底缘**——重钉底
+        // (markProgBottom 登记程序位移,不脱闩)。阅读态照旧顶补偿(锚=视口顶,内容稳定不动)
+        const stickNow2 = propsRef.current.chatStickRef?.current === true;
+        if (el !== null && stickNow2) {
+          el.scrollTop = el.scrollHeight;
+          markProgBottom(el);
+        } else if (above !== 0 && el !== null) {
           el.scrollTop += above;
           scrollTopRef.current = el.scrollTop;
         }
