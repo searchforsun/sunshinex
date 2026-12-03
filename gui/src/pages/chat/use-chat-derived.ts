@@ -283,3 +283,45 @@ export function runFooterMapOfStable(prev: ReadonlyMap<string, ChatEntry>, entri
   for (const [k, v] of next) if (prev.get(k) !== v) return next;
   return prev;
 }
+
+export interface TurnLatestInput {
+  readonly entries: ChatEntry[];
+  readonly structureVersion: number;
+  readonly seedGen: number;
+  readonly running: boolean;
+}
+
+/** 路径→最后改它的轮(2026-11-11 冻结快照面配套;4A-6 冻结化,自 Chat.tsx 平移为导出 hook 以便
+ *  结构面回归测试直测生产实现):全 entries 汇总,轮尾条据此判最新性——后续轮次覆盖过的文件,
+ *  前面轮次只能看不能撤(用户裁定)。
+ *  冻结判据四元组(4A-6 fix round 1 起为唯一失效面,回归测试 memo-stability.test.tsx 钉死):
+ *  ①structureVersion(成员增删/首键换/尾条 result 跃迁)②seedGen(重种整列替换)③running
+ *  (run 收口翻面)④末个 run 条引用——turn 只随轮尾 runmeta 帧落条(晚于 done,idle 态内核原位
+ *  补丁 run 条 meta,①②③均不翻),内核条目不可变 ⇒ meta 补丁=视图对象换新、token 帧恒稳定,
+ *  恰好只在 turn 可变时翻真。缺④冻结 Map 会漏掉轮尾 turn(整条「只能看不能撤」误显到下次结构变更)。
+ *  entries 经 ref 取现值(重算拍必见最新),不列依赖——流式 token 帧零重算零换新 */
+export function useTurnLatestByPath(input: TurnLatestInput): ReadonlyMap<string, number> {
+  const { entries, structureVersion, seedGen, running } = input;
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  const lastRunEntry = useMemo(() => {
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const en = entries[i]!;
+      if (en.kind === 'run') return en;
+    }
+    return undefined;
+  }, [entries]);
+  return useMemo(() => {
+    const m = new Map<string, number>();
+    for (const en of entriesRef.current) {
+      if (en.runSeq === undefined || en.turn === undefined) continue;
+      for (const tc of en.turn) {
+        const k = tc.path.replaceAll('\\', '/');
+        const prev = m.get(k);
+        if (prev === undefined || en.runSeq > prev) m.set(k, en.runSeq);
+      }
+    }
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entries 走 ref 快照;lastRunEntry=轮尾 turn 到达信号
+  }, [structureVersion, seedGen, running, lastRunEntry]);
+}

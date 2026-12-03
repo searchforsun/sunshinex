@@ -1,9 +1,17 @@
 import { Fragment, createElement } from 'react';
 import type { ReactNode } from 'react';
-import { render } from '@testing-library/react';
+import { render, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatEntry } from '../../chat-reducer';
 import { RunChangesBar, TurnLatestContext, TurnUndoContext } from './RunFooter';
+import { useTurnLatestByPath } from './use-chat-derived';
+
+interface TurnLatestProps {
+  entries: ChatEntry[];
+  structureVersion: number;
+  seedGen: number;
+  running: boolean;
+}
 
 describe('4A-6 Chat memo stability & RunFooter hooks', () => {
   it('keeps RunChangesBar hook order valid when toggling isRunUndone', () => {
@@ -160,4 +168,46 @@ describe('4A-6 Chat memo stability & RunFooter hooks', () => {
     }
     // 虚拟窗口路径 + RO 桩探针在全量套件并行下超 5s 全局门——单测时长实测 ~4.3s,给 20s 余量
   }, 20_000);
+
+  it('freezes turnLatestByPath across streaming token frames and recomputes on idle runmeta turn patch (4A-6 fix round 1)', () => {
+    // 生产实现直测(useTurnLatestByPath 即 Chat.tsx 调用面本体,零复制)。三段式钉死冻结判据四元组:
+    // ①流式 token 帧(条目引用换新、sv/seedGen/running 恒定)→ Map 引用恒等;
+    // ②done 帧(running 翻 false + run 条收口补丁)→ 失效重算(引用换新);
+    // ③轮尾 runmeta 帧:running=false 且 sv/seedGen 全不变、仅末 run 条对象换新带 turn——
+    //   lastRunEntry 信号单独失效(缺它即「轮尾 turn 漏冻到下次结构变更」的精确回归场景,
+    //   src/serve/session.ts runmeta 帧晚于 done 广播、src/session/entry.ts 原位补丁末 run 条)
+    const userEntry = { key: 'k1', seq: 1, ts: 1, kind: 'user', md: 'hi' } as ChatEntry;
+    const runEntry = { key: 'k2', seq: 2, ts: 2, kind: 'run', md: '', runSeq: 7, streaming: true } as ChatEntry;
+    const makeEntries = (assistantMd: string): ChatEntry[] => [
+      userEntry,
+      runEntry,
+      { key: 'k3', seq: 3, ts: 3, kind: 'assistant', md: assistantMd, streaming: true } as ChatEntry,
+    ];
+
+    const { result, rerender } = renderHook(
+      (props: TurnLatestProps) => useTurnLatestByPath(props),
+      { initialProps: { entries: makeEntries('a'), structureVersion: 1, seedGen: 1, running: true } },
+    );
+    const frozen = result.current;
+    expect(frozen.size).toBe(0); // 在飞轮无 turn
+    for (let i = 0; i < 5; i += 1) {
+      rerender({ entries: makeEntries(`a${'x'.repeat(i + 1)}`), structureVersion: 1, seedGen: 1, running: true });
+    }
+    expect(result.current).toBe(frozen); // 5 帧 token 批零重算零换新
+
+    // done 帧:running 翻面 + run/assistant 条收口换新(reducer replaceAt 语义)→ 重算,内容仍空
+    const sealedRun = { key: 'k2', seq: 2, ts: 2, kind: 'run', md: '', runSeq: 7, endedTs: 10 } as ChatEntry;
+    const sealedAssistant = { key: 'k3', seq: 3, ts: 3, kind: 'assistant', md: 'axxxxx', streaming: undefined } as ChatEntry;
+    rerender({ entries: [userEntry, sealedRun, sealedAssistant], structureVersion: 1, seedGen: 1, running: false });
+    const afterDone = result.current;
+    expect(afterDone).not.toBe(frozen);
+    expect(afterDone.size).toBe(0);
+
+    // 轮尾 runmeta 帧:idle 态仅末 run 条对象换新带 turn,sv/seedGen/running 三元全不变
+    const runmetaRun = { key: 'k2', seq: 2, ts: 2, kind: 'run', md: '', runSeq: 7, endedTs: 10, turn: [{ path: 'src/b.ts', after: 'new' }] } as ChatEntry;
+    rerender({ entries: [userEntry, runmetaRun, sealedAssistant], structureVersion: 1, seedGen: 1, running: false });
+    expect(result.current).not.toBe(afterDone);
+    expect(result.current.get('src/b.ts')).toBe(7);
+    expect(result.current.size).toBe(1);
+  });
 });
