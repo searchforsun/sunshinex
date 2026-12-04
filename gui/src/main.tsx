@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { applyZoom, readZoomPref, zoomScale } from './ui-zoom';
 import { applyFontPreset, readFontPreset } from './font-preset';
+import { freezeProbeInit } from './freeze-probe';
 import { syncPalette } from './palette';
 import { installSuperellipseAA } from './superellipse-aa';
 import { applyCodeFontSize, applyUiFontSize, readCodeFontSize, readUiFontSize } from './font-size';
@@ -170,3 +171,5 @@ initPopClampObserver();
 // 探针期 probe-lock + 溢出宽缓存彻底关死塌缩态 60fps 克隆量宽回路;异步模型名/语言加载
 // 只变 foot 子节点文本(RO 不触发)仍由 foot 局部 MO 顺带重判,手机端不漏挂。
 initPillsTightObserver();
+
+freezeProbeInit(); // 冻结探针(localStorage 门控,默认关)

@@ -4,6 +4,8 @@ import * as crypto from 'node:crypto';
 import * as http from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+import type { IntervalHistogram } from 'node:perf_hooks';
 import { ModelAdapter, parseEffort } from '../model/adapter';
 import type { Result } from '../result';
 import type { SessionRuntime } from './session';
@@ -287,6 +289,9 @@ export class GuiDaemon {
   private readonly expose: ExposeManager;
 
   constructor(opts: GuiDaemonOpts) {
+    // 4C-3 探针收编：SUNSHINEX_PERF_PROBE=1 时启动事件循环延迟采样（字段初始化面建对象，
+    // 此处仅 enable——未开环境变量无对象可启，零开销）
+    this.perfDelay?.enable();
     // expose token 读档（Task 3）：档缺失/损坏=undefined 不击穿启动（坏档语义等同未启用）；鉴权面见 authorizeHttp
     this.exposeToken = this.readExposeToken();
     // expose 管理器（Task 4）：spawn 注入面（测试 fake 不真连）+ 数据目录与鉴权面同源 exposeStateDir()
@@ -1001,6 +1006,21 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
 
+  /** 4C-3 探针收编（spec §5.3）：SUNSHINEX_PERF_PROBE=1 才建事件循环延迟直方图（resolution 20ms，
+   *  ctor 首 enable——按需采样经 GET /debug/perf 暴露 p50/p95/p99/max）；未开环境变量=零对象创建、
+   *  零定时器、路由也不注册（404 原样）。字段声明先于 routes（字段初始化按声明序，条件路由读本值）。
+   *  两条触发式升级门（spec §5.3 原文——第五期是否开启严格按实测数据决定，避免过度设计）：
+   *  - M1（子智能体 .jsonl 落盘内容合并）：Phase 4A–4C 全部上线后，重度多子智能体会话仍出现
+   *    单 .jsonl 文件体积 > 50MB，或切会话/重连 shadowEvents 水合耗时 P95 > 500ms ⇒ 升级方向：
+   *    参照主链 seg 落盘机制，将子智能体高频 token/reasoning 在 journal 侧合并为段级/周期增量行。
+   *  - M2（daemon 迁出 Electron 主进程至 utilityProcess）：Phase 4A–4C 全部上线后，开启
+   *    SUNSHINEX_PERF_PROBE=1 在大仓 + 多后台子智能体并发场景下实测 Electron 主进程事件循环
+   *    延迟 P99 仍 > 100ms（本探针即其采样源），或仍出现肉眼可感知的窗口拖拽/托盘/IPC 卡顿
+   *    ⇒ 升级方向：daemon 宿主迁 Electron utilityProcess，主进程仅保留窗口、托盘与轻量 IPC 转发。 */
+  private readonly perfDelay: IntervalHistogram | undefined = process.env.SUNSHINEX_PERF_PROBE === '1'
+    ? monitorEventLoopDelay({ resolution: 20 })
+    : undefined;
+
   /** 内部路由表（T1 会话中心：会话维端点 + 裸端点激活别名；G2 /snapshot、G3 /steer 平移）；
    *  静态资源走 dispatch 的 GET 兜底分支，不占路由表 */
   private readonly routes: ReadonlyArray<Route> = [
@@ -1450,7 +1470,32 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 远程暴露五端点（D119 批3 外提 serve/expose-handlers 单点）：exchange 单消费槽接管+status/enable/
     // disable/token-refresh 四薄委托——io getter 每请求取当帧触点面（槽位/token 随路由变更即时生效）
     ...exposeRoutes(() => this.exposeHandlerIo),
+    // 4C-3 探针收编（spec §5.3）：仅 SUNSHINEX_PERF_PROBE=1 时注册的内部调试口（鉴权同会话维
+    // 端点 auth:true——既有约定恒验除 healthz）；未开环境变量不注册（404 原样，零对象/零定时器）。
+    // M1/M2 升级门阈值逐字注记见 perfDelay 字段注
+    ...(this.perfDelay !== undefined ? [{
+      method: 'GET',
+      path: '/debug/perf',
+      auth: true,
+      run: async (_req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => this.send(res, 200, { eventLoop: this.eventLoopPerfMs() }),
+    }] : []),
   ];
+
+  /** /debug/perf 采样面（4C-3）：直方图按需读数——p50/p95/p99/max 换算 ns→ms（3 位小数），
+   *  mean/stddev 附加可选；路由仅在探针开启时注册，此处 undefined 分支不可达（防御性全零） */
+  private eventLoopPerfMs(): { p50Ms: number; p95Ms: number; p99Ms: number; maxMs: number; meanMs: number; stddevMs: number } {
+    const nsToMs = (ns: number): number => Math.round((ns / 1e6) * 1000) / 1000;
+    const h = this.perfDelay;
+    if (h === undefined) return { p50Ms: 0, p95Ms: 0, p99Ms: 0, maxMs: 0, meanMs: 0, stddevMs: 0 };
+    return {
+      p50Ms: nsToMs(h.percentile(50)),
+      p95Ms: nsToMs(h.percentile(95)),
+      p99Ms: nsToMs(h.percentile(99)),
+      maxMs: nsToMs(h.max),
+      meanMs: nsToMs(h.mean),
+      stddevMs: nsToMs(h.stddev),
+    };
+  }
 
   /** 路由匹配（段参数 :name）：段数与字面段全等才命中；参数段解码（失败按字面处理，不命中） */
   private matchRoute(method: string, pathname: string): { route: Route; params: Record<string, string> } | undefined {
