@@ -481,8 +481,15 @@ export class SessionRuntime {
     else this.pump({ type: 'notice', text: 'recovery round skipped: session busy', ts: Date.now() });
     return accepted;
   }
-  /** 事件环形缓冲（补发窗口）：pump 单点写入，连接建立即逐会话补发；帧自带 seq+sessionId */
-  private readonly frames: EventFrame[] = [];
+  /** 事件环形缓冲（补发窗口）：pump/emitBypassFrame 单点写入，连接建立即逐会话补发；帧自带
+   *  seq+sessionId。4B-2 定长环形实现（ringHead/ringCount 游标,写入 O(1)）——旧
+   *  Array.push+shift 每次溢出搬移全窗(512 项),子智能体高频流下每帧 O(n)；回放面
+   *  bufferedFrames() 输出顺序与 shift 版逐帧一致（最老先出,session.ring.test 锚） */
+  private readonly frames: (EventFrame | undefined)[] = new Array(EVENT_BUFFER_CAP);
+  /** 下一写入槽位（环形推进） */
+  private ringHead = 0;
+  /** 窗内帧数（≤ EVENT_BUFFER_CAP；未满帽从槽 0 起读,满帽从 ringHead 起读=最老先出） */
+  private ringCount = 0;
   /** 本会话已泵最大 seq（snapshot.lastSeq 同源；全局计数器分配故单调）。
    *  公开 = 拆分件 session-journal shadowJournalEventsOn 水位读数消费（D116 批2） */
   lastSeqNum = 0;
@@ -799,6 +806,13 @@ export class SessionRuntime {
     });
   }
 
+  /** 环窗写入单点（O(1)）：写槽→head 环进→计数至帽不再涨（最老帧被覆写） */
+  private ringPush(frame: EventFrame): void {
+    this.frames[this.ringHead] = frame;
+    this.ringHead = (this.ringHead + 1) % EVENT_BUFFER_CAP;
+    if (this.ringCount < EVENT_BUFFER_CAP) this.ringCount += 1;
+  }
+
   /** 旁路帧发射单点（D88 收敛，原四写——emitShadowFrame/emitQueueFrame/broadcastUserEcho/
    *  emitJournalMinted 各持同一「nextSeq→lastSeqNum→建 EventFrame→frames.push→EVENT_BUFFER_CAP
    *  shift→broadcast」协议不变量）：seq 分配+环形缓冲+广播一处承载，旁路面只构造 SessionEvent
@@ -808,8 +822,7 @@ export class SessionRuntime {
     const seq = this.opts.nextSeq();
     this.lastSeqNum = seq;
     const frame: EventFrame = { kind: 'event', sessionId: this.id, seq, e };
-    this.frames.push(frame);
-    if (this.frames.length > EVENT_BUFFER_CAP) this.frames.shift();
+    this.ringPush(frame);
     this.opts.broadcast(frame);
   }
 
@@ -1106,9 +1119,17 @@ ${this.sessionCharter ?? ''}` }
     return this.delegations;
   }
 
-  /** 补发窗口只读外窥：daemon 连接建立时逐会话全量补发（会话序 s1..sN，各内缓冲序） */
+  /** 补发窗口只读外窥：daemon 连接建立时逐会话全量补发（会话序 s1..sN，各内缓冲序）。
+   *  4B-2 环窗回放面：游标换算输出最老→最新帧的新数组（拷贝快照——file-handlers /diff 扫描
+   *  与位次计数同源引用面不变），顺序与旧 Array.push+shift 版逐帧一致（session.ring.test 锚） */
   bufferedFrames(): readonly EventFrame[] {
-    return this.frames;
+    const out: EventFrame[] = [];
+    const start = this.ringCount < EVENT_BUFFER_CAP ? 0 : this.ringHead;
+    for (let i = 0; i < this.ringCount; i += 1) {
+      const f = this.frames[(start + i) % EVENT_BUFFER_CAP];
+      if (f !== undefined) out.push(f);
+    }
+    return out;
   }
 
   /** G14.2xx b 影子事件全量读面（HTTP 水合端点用）：journal shadow 行（board/delegation/subagent）
@@ -1155,8 +1176,7 @@ ${this.sessionCharter ?? ''}` }
     const seq = this.opts.nextSeq();
     this.lastSeqNum = seq;
     const frame: EventFrame = { kind: 'event', sessionId: this.id, seq, e };
-    this.frames.push(frame);
-    if (this.frames.length > EVENT_BUFFER_CAP) this.frames.shift();
+    this.ringPush(frame);
     // G14.17 meta 素材旁路：run 内末次 usage（turnTotal/cacheHitTotal/promptTotal 累计覆盖语义，
     // 取尾值即本轮全量）与末次 ctx exact 占用——run 收尾一并落旁车 meta
     if (e.type === 'usage') {
@@ -1609,7 +1629,9 @@ ${this.sessionCharter ?? ''}` }
     // (同一 onKernelEvent 挂点,后续段落新行;truncate 前落行——换新后旧条目不再可达)
     this.kernel.truncate(0);
     this.kernel = new SessionKernel({ onKernelEvent: (ev) => this.persistKernelEvent(ev) });
-    this.frames.length = 0;
+    this.frames.fill(undefined); // 4B-2 环窗清空：游标一并归位（回放面即空,session.test ④ 同契约）
+    this.ringHead = 0;
+    this.ringCount = 0;
   }
 
   /** 会话快照（G2 /snapshot 载荷单点平移；G3 增 lastSeq；G5 增 team 段）：粗粒度转录 + board/delegations

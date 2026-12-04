@@ -2251,12 +2251,12 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     await sessionHandlers.handleBranch(this.sessionIo, req, res, id, kind);
   }
 
-  private handleSessionsRecent(res: http.ServerResponse): void {
-    sessionHandlers.handleSessionsRecent(this.sessionIo, res);
+  private async handleSessionsRecent(res: http.ServerResponse): Promise<void> {
+    await sessionHandlers.handleSessionsRecent(this.sessionIo, res);
   }
 
-  private handleSessions(req: http.IncomingMessage, res: http.ServerResponse): void {
-    sessionHandlers.handleSessions(this.sessionIo, req, res);
+  private async handleSessions(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    await sessionHandlers.handleSessions(this.sessionIo, req, res);
   }
   private handleSunxSessions(res: http.ServerResponse): void {
     sessionHandlers.handleSunxSessions(this.sessionIo, res);
@@ -2559,8 +2559,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     fileHandlers.handleDiff(this.fileIo, req, res, id);
   }
 
-  private handleTree(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
-    fileHandlers.handleTree(this.fileIo, req, res, id);
+  private handleTree(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+    return fileHandlers.handleTree(this.fileIo, req, res, id);
   }
 
 

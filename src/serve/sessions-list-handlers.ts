@@ -6,7 +6,7 @@ import { validSessionId } from './session-id';
 import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './session-lifecycle';
 import type { SessionHandlerIo } from './session-handlers';
 import { urlOf } from './daemon-wire';
-import { listSessions, markSessionArchived, sessionsDir, type SessionSidecarMeta } from '../session/journal';
+import { listSessions, listSessionsAsync, markSessionArchived, sessionsDir, type SessionSidecarMeta } from '../session/journal';
 import { projectsRoot, resolveDataDir, sunxContainerDir, sunxDomainDir, channelsContainerDir } from '../config/data-dir';
 import { DEFAULT_GROUP_ID } from './sunx-groups';
 
@@ -16,7 +16,7 @@ import { DEFAULT_GROUP_ID } from './sunx-groups';
  * 消费方经 session-handlers 原路径再导出取用（daemon 路由与 daemon.gui-state.test 零迁移）。
  */
 
-export function handleSessionsRecent(io: SessionHandlerIo, res: http.ServerResponse): void {
+export async function handleSessionsRecent(io: SessionHandlerIo, res: http.ServerResponse): Promise<void> {
   type RecentRow = {
     id: string; updatedAt: number; firstUser?: string; root: string; slug: string;
   } & Partial<Pick<SessionSidecarMeta, 'title' | 'kind' | 'scheduled' | 'runs' | 'steps' | 'tokens' | 'seconds' | 'cacheTokens' | 'promptTokens' | 'childTokens' | 'ctxUsed' | 'ctxWindow' | 'model' | 'effort'>> & { createdAt?: string; liveSessionId?: string };
@@ -27,45 +27,52 @@ export function handleSessionsRecent(io: SessionHandlerIo, res: http.ServerRespo
   // G14.96 历史档降级:workspace.json 缺失(TUI 时代档/落档失败)但 slug 含默认锚点名
   // → 视为默认工作区(root 回锚定路径,attach 可用),不再被过滤出 RECENTS;
   // 非默认命名 undefined=跳过(项目会话归 PROJECTS 各组,组列表由 /workspaces 承载)
+  // 4B-2:逐 slug 扫描走 listSessionsAsync（异步扫盘）,在飞 Promise 收齐后再排序回执
+  const pending: Array<Promise<void>> = [];
   forEachProjectSlug(
     (slug, raw) => (raw !== undefined ? raw : isDefaultWorkspaceSlug(slug) ? defaultScratchRootPath() : undefined),
     (slug, dataDir, root) => {
-      // G14.35:RECENTS 只收默认锚点工作区——先过滤工作区再调用 listSessions，跳过其余全部项目扫盘
+      // G14.35:RECENTS 只收默认锚点工作区——先过滤工作区再调用 listSessionsAsync，跳过其余全部项目扫盘
       if (!isDefaultWorkspaceSlug(root.split(/[\\/]+/).filter(Boolean).pop() ?? '')) return;
-      for (const r of listSessions(dataDir)) {
-        if (r.archived === true) continue; // 2026-10-21 归档滤除:归档会话退出 RECENTS
-        out.push({
-          id: r.id,
-          updatedAt: r.updatedAt,
-          ...(r.firstUser !== undefined ? { firstUser: r.firstUser } : {}),
-          ...(r.title !== undefined ? { title: r.title } : {}),
-          ...(r.kind !== undefined ? { kind: r.kind } : {}), // sunx 形态透出（2026-11-15 P1 Task 4,meta 读面）
-          ...(r.scheduled === true ? { scheduled: true } : {}), // 定时任务执行会话(2026-11-21,侧栏时间左钟面标)
-          ...(r.runs !== undefined ? { runs: r.runs } : {}),
-          ...(r.steps !== undefined ? { steps: r.steps } : {}),
-          ...(r.tokens !== undefined ? { tokens: r.tokens } : {}),
-          ...(r.seconds !== undefined ? { seconds: r.seconds } : {}),
-          ...(r.cacheTokens !== undefined ? { cacheTokens: r.cacheTokens } : {}),
-          ...(r.promptTokens !== undefined ? { promptTokens: r.promptTokens } : {}),
-          ...(r.childTokens !== undefined ? { childTokens: r.childTokens } : {}),
-          ...(r.ctxUsed !== undefined ? { ctxUsed: r.ctxUsed } : {}),
-          ...(r.ctxWindow !== undefined ? { ctxWindow: r.ctxWindow } : {}),
-          ...(r.model !== undefined ? { model: r.model } : {}),
-          ...(r.effort !== undefined ? { effort: r.effort } : {}),
-          ...(r.createdAt !== undefined ? { createdAt: r.createdAt } : {}),
-          root,
-          slug,
-          ...(liveByJournal.get(r.id) !== undefined ? { liveSessionId: liveByJournal.get(r.id) } : {}),
-          ...(awaiting.has(r.id) ? { awaiting: true } : {}),
-        });
-      }
+      pending.push(
+        listSessionsAsync(dataDir).then((rows) => {
+          for (const r of rows) {
+            if (r.archived === true) continue; // 2026-10-21 归档滤除:归档会话退出 RECENTS
+            out.push({
+              id: r.id,
+              updatedAt: r.updatedAt,
+              ...(r.firstUser !== undefined ? { firstUser: r.firstUser } : {}),
+              ...(r.title !== undefined ? { title: r.title } : {}),
+              ...(r.kind !== undefined ? { kind: r.kind } : {}), // sunx 形态透出（2026-11-15 P1 Task 4,meta 读面）
+              ...(r.scheduled === true ? { scheduled: true } : {}), // 定时任务执行会话(2026-11-21,侧栏时间左钟面标)
+              ...(r.runs !== undefined ? { runs: r.runs } : {}),
+              ...(r.steps !== undefined ? { steps: r.steps } : {}),
+              ...(r.tokens !== undefined ? { tokens: r.tokens } : {}),
+              ...(r.seconds !== undefined ? { seconds: r.seconds } : {}),
+              ...(r.cacheTokens !== undefined ? { cacheTokens: r.cacheTokens } : {}),
+              ...(r.promptTokens !== undefined ? { promptTokens: r.promptTokens } : {}),
+              ...(r.childTokens !== undefined ? { childTokens: r.childTokens } : {}),
+              ...(r.ctxUsed !== undefined ? { ctxUsed: r.ctxUsed } : {}),
+              ...(r.ctxWindow !== undefined ? { ctxWindow: r.ctxWindow } : {}),
+              ...(r.model !== undefined ? { model: r.model } : {}),
+              ...(r.effort !== undefined ? { effort: r.effort } : {}),
+              ...(r.createdAt !== undefined ? { createdAt: r.createdAt } : {}),
+              root,
+              slug,
+              ...(liveByJournal.get(r.id) !== undefined ? { liveSessionId: liveByJournal.get(r.id) } : {}),
+              ...(awaiting.has(r.id) ? { awaiting: true } : {}),
+            });
+          }
+        }),
+      );
     },
   );
+  await Promise.all(pending);
   out.sort((a, b) => b.updatedAt - a.updatedAt);
   io.send(res, 200, out.slice(0, 20));
 }
 
-export function handleSessions(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
+export async function handleSessions(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = urlOf(req);
   const root = url.searchParams.get('root');
   if (root === null || root.length === 0) {
@@ -81,7 +88,9 @@ export function handleSessions(io: SessionHandlerIo, req: http.IncomingMessage, 
   // 根/分支。活会话 runtime 自建席起即持真根(树会话=worktree 路径),按 journalId 全量反查(不限
   // running——刚建未跑的会话正是本案);在座行优先现取,离座行走旁车(daemon 重启后 run 收尾已落)
   const runtimeByJournal = byJournal(io.sessions, () => true, (s) => s);
-  const rows = listSessions(resolveDataDir(root)).filter((r) => r.archived !== true).map((r) => {
+  // 4B-2:扫盘走 listSessionsAsync（异步 stat/头读/旁车读,事件循环不被大目录阻塞）——
+  // 行形/滤除/在座标注与同步版逐字段一致
+  const rows = (await listSessionsAsync(resolveDataDir(root))).filter((r) => r.archived !== true).map((r) => {
     const live = liveByJournal.get(r.id);
     const runtime = runtimeByJournal.get(r.id);
     const liveRoot = runtime?.root;

@@ -203,18 +203,34 @@ const SIDECAR_BOOL_KEYS: ReadonlySet<string> = new Set(['side', 'archived', 'sch
 export function readSessionMeta(dataDir: string, id: string): SessionSidecarMeta {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(sessionsDir(dataDir), id + '.meta.json'), 'utf8')) as Record<string, unknown>;
-    const out: SessionSidecarMeta = {};
-    for (const k of SIDECAR_KEYS) {
-      const v = raw[k];
-      if (SIDECAR_STR_KEYS.has(k)) {
-        if (typeof v === 'string' && v.trim() !== '') (out as Record<string, unknown>)[k] = v;
-      } else if (SIDECAR_BOOL_KEYS.has(k)) {
-        if (typeof v === 'boolean') (out as Record<string, unknown>)[k] = v;
-      } else if (typeof v === 'number' && Number.isFinite(v)) {
-        (out as Record<string, unknown>)[k] = v;
-      }
+    return sidecarMetaOf(raw);
+  } catch {
+    return {};
+  }
+}
+
+/** 旁车 JSON → 会话元数据净化单点（sync/async 两读面共享）：键白名单+值类型校验逐字段同判 */
+function sidecarMetaOf(raw: Record<string, unknown>): SessionSidecarMeta {
+  const out: SessionSidecarMeta = {};
+  for (const k of SIDECAR_KEYS) {
+    const v = raw[k];
+    if (SIDECAR_STR_KEYS.has(k)) {
+      if (typeof v === 'string' && v.trim() !== '') (out as Record<string, unknown>)[k] = v;
+    } else if (SIDECAR_BOOL_KEYS.has(k)) {
+      if (typeof v === 'boolean') (out as Record<string, unknown>)[k] = v;
+    } else if (typeof v === 'number' && Number.isFinite(v)) {
+      (out as Record<string, unknown>)[k] = v;
     }
-    return out;
+  }
+  return out;
+}
+
+/** 读会话旁车元数据异步版（4B-2 listSessionsAsync 消费）：fs.promises.readFile 直读,净化单点
+ *  （sidecarMetaOf）与 sync 版共享——缺失/坏 JSON 同归空表 */
+async function readSessionMetaAsync(dataDir: string, id: string): Promise<SessionSidecarMeta> {
+  try {
+    const raw = JSON.parse(await fs.promises.readFile(path.join(sessionsDir(dataDir), id + '.meta.json'), 'utf8')) as Record<string, unknown>;
+    return sidecarMetaOf(raw);
   } catch {
     return {};
   }
@@ -576,7 +592,10 @@ export function reduceJournal(events: JournalEvent[]): JournalReplay {
 
 const HEAD_READ_INITIAL = 16 * 1024;
 const HEAD_READ_CAP = 512 * 1024;
-const SESSION_HEAD_CACHE_CAP = 2000;
+/** 档案头摘要缓存容量（4B-2 由 2000 提至 5000）：listSessionsAsync 异步扫盘共享本缓存——跨年
+ *  长驻 daemon 多工作区多域（projects/sunx/channels）档案键无界增长防線；满额逐最旧插入项
+ *  （Map 保序,非 .clear() 整清——热键零雪崩重读），命中即 delete+set 移尾（LRU 真序） */
+const SESSION_HEAD_CACHE_CAP = 5000;
 
 interface CachedSessionHead {
   readonly mtimeMs: number;
@@ -589,6 +608,16 @@ interface CachedSessionHead {
 /** 档案头 8 行摘要缓存（按 file → {mtimeMs,size} 验鲜）：避免每次 /workspaces、/sessions/recent、
  *  /sunx/sessions 轮询重复同步 readFileSync 全部 10MB+ 历史 jsonl 阻塞 Electron 主进程事件循环 */
 const sessionHeadCache = new Map<string, CachedSessionHead>();
+
+/** 缓存外窥（测试面,journal.listsessions.test 容量治理钉测消费）：现尺寸与键在否的实时视图 */
+export function sessionHeadCacheProbeForTest(): { readonly size: number; has(file: string): boolean } {
+  return {
+    get size(): number {
+      return sessionHeadCache.size;
+    },
+    has: (file: string): boolean => sessionHeadCache.has(file),
+  };
+}
 
 /** 只读 jsonl 头部前 maxLines 行：先读 16KB，不足 maxLines 行则倍增至 512KB，极端超长首行才兜底全文。
  *  4A-4 读-your-writes：摘要/标题读面（parseSessionHead/journalDisplayTitle 消费）同口径先收口缓冲 */
@@ -623,14 +652,48 @@ function readHeadLines(file: string, maxLines = 8): string[] {
   }
 }
 
-function parseSessionHead(file: string, mtimeMs: number, size: number): CachedSessionHead {
-  const hit = sessionHeadCache.get(file);
-  if (hit !== undefined && hit.mtimeMs === mtimeMs && hit.size === size) return hit;
+/** 头行解析异步版（4B-2 listSessionsAsync 消费）：fs.promises.FileHandle 读面,倍增/512KB 兜底/
+ *  缺档空列语义与 sync 版逐语义一致;4A 读-your-writes 同口径先收口缓冲 */
+async function readHeadLinesAsync(file: string, maxLines = 8): Promise<string[]> {
+  flushBufferedJournalForPath(file);
+  let fh: fs.promises.FileHandle;
+  try {
+    fh = await fs.promises.open(file, 'r');
+  } catch {
+    return [];
+  }
+  try {
+    let bytesToRead = HEAD_READ_INITIAL;
+    while (true) {
+      const buf = Buffer.allocUnsafe(bytesToRead);
+      const { bytesRead } = await fh.read(buf, 0, bytesToRead, 0);
+      const lines = buf.toString('utf8', 0, bytesRead).split('\n');
+      if (bytesRead < bytesToRead || lines.length > maxLines) {
+        return lines.slice(0, maxLines);
+      }
+      if (bytesToRead >= HEAD_READ_CAP) {
+        const full = await fs.promises.readFile(file, 'utf8');
+        return full.split('\n').slice(0, maxLines);
+      }
+      bytesToRead *= 2;
+    }
+  } finally {
+    try {
+      await fh.close();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/** 头 8 行 → 摘要字段（parseSessionHead 两路共享单点）：header.createdAt/forkedFrom、首条 user
+ *  行/链首 task 观测;坏行截断停止扫描（事件级落盘在飞崩溃窗口,后续行不可信） */
+function headFieldsFromLines(lines: string[]): { firstUser?: string; forked?: ForkedFrom; headerCreatedAt?: string } {
   let firstUser: string | undefined;
   let forked: ForkedFrom | undefined;
   let headerCreatedAt: string | undefined;
   try {
-    for (const line of readHeadLines(file, 8)) {
+    for (const line of lines) {
       if (!line.trim()) continue;
       try {
         const e = JSON.parse(line) as JournalEvent;
@@ -661,6 +724,27 @@ function parseSessionHead(file: string, mtimeMs: number, size: number): CachedSe
   } catch {
     /* 读失败：无摘要 */
   }
+  return { firstUser, forked, headerCreatedAt };
+}
+
+/** 缓存写入单点（LRU）：满额逐最旧插入项（Map 保序,非整清）,命中读 delete+set 移尾 */
+function sessionHeadCachePut(file: string, entry: CachedSessionHead): CachedSessionHead {
+  if (sessionHeadCache.size >= SESSION_HEAD_CACHE_CAP) {
+    const oldest = sessionHeadCache.keys().next().value;
+    if (oldest !== undefined) sessionHeadCache.delete(oldest);
+  }
+  sessionHeadCache.set(file, entry);
+  return entry;
+}
+
+function parseSessionHead(file: string, mtimeMs: number, size: number): CachedSessionHead {
+  const hit = sessionHeadCache.get(file);
+  if (hit !== undefined && hit.mtimeMs === mtimeMs && hit.size === size) {
+    sessionHeadCache.delete(file); // LRU 移尾（真序:热点档不被满额误逐）
+    sessionHeadCache.set(file, hit);
+    return hit;
+  }
+  const { firstUser, forked, headerCreatedAt } = headFieldsFromLines(readHeadLines(file, 8));
   const entry: CachedSessionHead = {
     mtimeMs,
     size,
@@ -668,12 +752,27 @@ function parseSessionHead(file: string, mtimeMs: number, size: number): CachedSe
     ...(forked !== undefined ? { forked } : {}),
     ...(headerCreatedAt !== undefined ? { headerCreatedAt } : {}),
   };
-  if (sessionHeadCache.size >= SESSION_HEAD_CACHE_CAP) {
-    const oldest = sessionHeadCache.keys().next().value;
-    if (oldest !== undefined) sessionHeadCache.delete(oldest);
+  return sessionHeadCachePut(file, entry);
+}
+
+/** 摘要头解析异步版（4B-2 listSessionsAsync 消费）：共享 sessionHeadCache（验鲜/LRU 同面）,
+ *  未命中走 readHeadLinesAsync——事件循环不被 10MB+ 历史档头读阻塞 */
+async function parseSessionHeadAsync(file: string, mtimeMs: number, size: number): Promise<CachedSessionHead> {
+  const hit = sessionHeadCache.get(file);
+  if (hit !== undefined && hit.mtimeMs === mtimeMs && hit.size === size) {
+    sessionHeadCache.delete(file); // LRU 移尾（真序:热点档不被满额误逐）
+    sessionHeadCache.set(file, hit);
+    return hit;
   }
-  sessionHeadCache.set(file, entry);
-  return entry;
+  const { firstUser, forked, headerCreatedAt } = headFieldsFromLines(await readHeadLinesAsync(file, 8));
+  const entry: CachedSessionHead = {
+    mtimeMs,
+    size,
+    ...(firstUser !== undefined ? { firstUser } : {}),
+    ...(forked !== undefined ? { forked } : {}),
+    ...(headerCreatedAt !== undefined ? { headerCreatedAt } : {}),
+  };
+  return sessionHeadCachePut(file, entry);
 }
 
 /** 会话显示标题单点（fork 命名/快照血缘面消费）：meta.title 优先；未题名扫档头 8 行取首条
@@ -738,6 +837,67 @@ export function listSessions(dataDir: string): SessionMeta[] {
       ...(forked ? { forkedFrom: forked } : {}),
     });
   }
+  const sorted = metas.sort((a, b) => b.updatedAt - a.updatedAt);
+  writeSessionsIndex(dataDir, sorted);
+  return sorted;
+}
+
+/** 列表扫描异步并发度（4B-2）：stat/头读/旁车读三段异步 I/O 的在飞上限——大目录（数百档）
+ *  扫盘不再整段阻塞事件循环,也不无界开连接 */
+const LIST_SESSIONS_CONCURRENCY = 16;
+
+/** 档案列表异步版（4B-2,/sessions 与 /sessions/recent 数据源）：fs.promises.readdir + 有界并发
+ *  （16）stat/头读/旁车读——排序与字段与同步 listSessions 完全一致（journal.listsessions.test
+ *  deep-equal 锚）;head 摘要复用 sessionHeadCache（5000 LRU 帽）;读-your-writes 由
+ *  readHeadLinesAsync 读前 flushBufferedJournalForPath 收口（4A 契约）。sync 版 CLI/既有单测
+ *  零改动保留;INDEX.md 重建同拍（派生物,内容相同即跳写）。竞态删档（readdir→stat 间消失）
+ *  跳过该档,单文件消失不击穿列表（sync 版同语义）。 */
+export async function listSessionsAsync(dataDir: string): Promise<SessionMeta[]> {
+  const dir = sessionsDir(dataDir);
+  let names: string[];
+  try {
+    names = await fs.promises.readdir(dir);
+  } catch {
+    return []; // 无数据目录=零会话（sync 版 existsSync 门同形）
+  }
+  const jsonl = names.filter((name) => name.endsWith('.jsonl'));
+  const metas: SessionMeta[] = [];
+  let cursor = 0;
+  const worker = async (): Promise<void> => {
+    while (cursor < jsonl.length) {
+      const name = jsonl[cursor];
+      cursor += 1;
+      const file = path.join(dir, name);
+      let st: fs.Stats;
+      try {
+        st = await fs.promises.stat(file);
+      } catch {
+        // 扫目录竞态：readdir 与 stat 之间档案被并发删除/轮转清理即 ENOENT——跳过该档案继续,
+        // 不让单文件消失击穿整个列表（sync 版同语义）
+        continue;
+      }
+      const updatedAt = st.mtimeMs;
+      const { firstUser, forked, headerCreatedAt } = await parseSessionHeadAsync(file, st.mtimeMs, st.size);
+      // 血缘标注随摘要单点拼接（/resume 列表展示面）
+      const labeled = forked
+        ? `↳ ${forked.kind} from ${forked.sourceSessionId.slice(0, 8)}${firstUser ? ' · ' + firstUser : ''}`
+        : firstUser;
+      const sid = name.slice(0, -'.jsonl'.length);
+      const side = await readSessionMetaAsync(dataDir, sid);
+      if (side.rewoundTo !== undefined) continue;
+      if (side.side === true) continue; // G14.29:辅助会话不进列表——2026-10-31 用户裁定「不要进主菜单」
+      metas.push({
+        id: sid,
+        file,
+        updatedAt,
+        ...(labeled !== undefined ? { firstUser: labeled } : {}),
+        ...side,
+        ...(headerCreatedAt !== undefined ? { createdAt: headerCreatedAt } : {}),
+        ...(forked ? { forkedFrom: forked } : {}),
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(LIST_SESSIONS_CONCURRENCY, jsonl.length) }, () => worker()));
   const sorted = metas.sort((a, b) => b.updatedAt - a.updatedAt);
   writeSessionsIndex(dataDir, sorted);
   return sorted;

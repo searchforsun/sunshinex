@@ -2,8 +2,9 @@ import { startTransition, useCallback, useEffect, useRef, useState } from 'react
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import type { GuiApprovalReq, GuiAskAnswer, GuiAskReq, GuiPlanApprovalReq, GuiPlanDecision, SnapshotResponse } from '../../connection';
-import type { ChatState } from '../../chat-reducer';
+import type { ChatEntry, ChatState } from '../../chat-reducer';
 import { applyChatEvent, appendUserMessage, initialChatState, markDanglingRunsStopped, prependSeed, seedChatFromSnapshot } from '../../chat-reducer';
+import type { SnapshotTranscriptEntry } from '../../chat-reducer';
 import { coalesceStreamBatch } from './stream-coalesce';
 import type { SessionEvent, TodoItem } from '../../../../src/types';
 import type { ChatSink } from '../Chat';
@@ -14,6 +15,51 @@ import type { ChatSink } from '../Chat';
  *  不符,缓存全量态还会被尾窗整替再重灌=两次可见跳变。档面本来就封顶 2000,一次请求即全量,
  *  分页链成为超限历史(本仓不存在)的死路径;正文/刻度同拍落定 */
 const SNAPSHOT_TAIL_FULL = 2000;
+
+/** 4B-2 命令回显轻量对账尾窗：900ms 对账不再无条件 tail=2000 全量重播种——未核销命令只拉
+ *  小尾窗（20 条,命令回显+回执 notice 必达），合入缺失条目不清全量转录 */
+const ECHO_TAIL_WINDOW = 20;
+
+/** 4B-2 乐观回显双泡收敛（纯函数）：同文 user 条目并存（先落的本地乐观回显 + 后到的权威
+ *  行——实时帧或小窗合入）时去先落者（本地回显 seq 小于权威行）。内核态与视图数组同摘
+ *  （entries 是 k.entries 的派生映射,只摘视图会被下一帧 mapEntries 复活）;成员变更即
+ *  structureVersion +1（4B-1 冻结派生的重建键）。无双泡原样返回（引用恒等,零重渲） */
+function dropOptimisticEchoDuplicate(s: ChatState, text: string): ChatState {
+  const needle = text.trim();
+  let dropIdx = -1;
+  let dupCount = 0;
+  for (let i = 0; i < s.entries.length; i += 1) {
+    const en = s.entries[i];
+    if (en !== undefined && en.kind === 'user' && en.md.trim() === needle) {
+      if (dropIdx < 0) dropIdx = i;
+      dupCount += 1;
+    }
+  }
+  if (dropIdx < 0 || dupCount < 2) return s;
+  const dropped = s.entries[dropIdx];
+  const dropSeq = dropped !== undefined ? Number(dropped.key.slice(1)) : NaN;
+  const kEntries = Number.isFinite(dropSeq) ? s.k.entries.filter((ke) => ke.seq !== dropSeq) : s.k.entries;
+  const entries = s.entries.filter((_, i) => i !== dropIdx);
+  return { ...s, k: { ...s.k, entries: kEntries }, entries, structureVersion: s.structureVersion + 1 };
+}
+
+/** 4B-2 小窗合入（纯函数）：快照尾窗内投影缺的条目按 (kind,md) 判缺补投——命令回显尾窗的实际
+ *  词汇 user/notice/error 可无损合成事件;tool/run/assistant 段等其余谱系跳过（命令不产这些行;
+ *  其权威面仍由切换/重连的既有全量 reseed 承载,与旧行为的差集仅为帧丢失窗内的回显对账）。
+ *  同文已在投影的条目跳过（乐观气泡即 user 行同文,合入权威 user 反致双泡）。零缺失原样返回 */
+function mergeEchoTail(s: ChatState, messages: readonly SnapshotTranscriptEntry[]): ChatState {
+  let next = s;
+  const present = (kind: ChatEntry['kind'], md: string): boolean => s.entries.some((en) => en.kind === kind && en.md === md);
+  for (const m of [...messages].sort((a, b) => a.seq - b.seq)) {
+    const text = typeof m.md === 'string' ? m.md : '';
+    if (text === '') continue;
+    const ts = m.ts ?? Date.now();
+    if (m.kind === 'notice' && !present('notice', text)) next = applyChatEvent(next, { type: 'notice', text, ts });
+    else if (m.kind === 'error' && !present('error', text)) next = applyChatEvent(next, { type: 'error', text, ts });
+    // user 行:同文气泡（乐观回显）在场即不再补投——权威行由后续全量 reseed 对位收敛（键面 k<seq>）
+  }
+  return next;
+}
 
 /** 挂起卡(approval/ask/plan-approval 判别联合;pid 为 daemon 级寻址键)。plan-approval=阶段三
  *  plan-arm 裁决卡(spec §5.1,req {doc,items} 计划书+步骤) */
@@ -306,18 +352,39 @@ export function useSessionEvents(deps: {
 
   /** 命令回显对账(2026-11-24 用户实测「发 / 命令看不到,切换后才看到」):命令行经 daemon pump
    *  广播,WS 帧偶发未达/未路由(瞬态——直调与键入实测 171-179ms 实时上屏;失败窗与座切换/重启
-   *  邻域重合)时只落账不上屏,要手动切换(=重播种)才可见。命令派发成功后 ~900ms 轻量 reseed
-   *  对账:帧已到则快照与缓存 seedSig 判同免整替(零重渲零请求面之外零成本);帧丢了即自动补齐,
-   *  不再依赖用户手动切换。仅命令路径调用(普通文本有本地回显兜底,不靠 WS 帧显示) */
+   *  邻域重合)时只落账不上屏,要手动切换(=重播种)才可见。命令派发成功后 ~900ms 对账。
+   *  4B-2 瘦身(不再无条件 tail=2000 全量重播种):
+   *  - 登记已被核销(pendingCmdEchoRef 为 null——实时 user 帧臂或既有 reseed 已对位)=0 次 HTTP;
+   *  - 未核销才拉 GET snapshot?tail=20 小尾窗(bumpSeq=false 不抬 seq 门,不整替全量转录):
+   *    快照含命令行=journal 已落→清登记+缺失条目小窗合入(mergeEchoTail,丢帧自愈);
+   *    快照仍缺行=同步命令在途→乐观气泡存续,登记留待下次对账。 */
   const echoTimerRef = useRef<number | null>(null);
   const nudgeEcho = useCallback((): void => {
     if (echoTimerRef.current !== null) clearTimeout(echoTimerRef.current);
     echoTimerRef.current = window.setTimeout(() => {
       echoTimerRef.current = null;
       if (seedingRef.current) return; // 播种在途:权威快照马上落,无需对账
-      reseed();
+      if (pendingCmdEchoRef === undefined) return; // 调用方未接登记面(辅助会话等):无从对账
+      const pe = pendingCmdEchoRef.current;
+      if (pe === null || pe.sessionId !== sessionId) return; // 已核销/他座登记:0 次 HTTP(4B-2)
+      void conn
+        .sessionSnapshot(sessionId, { tail: ECHO_TAIL_WINDOW }, { bumpSeq: false })
+        .then(
+          (snap) => {
+            const cur = pendingCmdEchoRef.current;
+            if (cur === null || cur.sessionId !== sessionId) return; // 等待窗内核销(实时帧/全量 reseed)
+            const present = snap.messages.some((m) => m.kind === 'user' && typeof m.md === 'string' && m.md.trim() === cur.text.trim());
+            if (!present) return; // 命令仍在途(journal user 行未落):乐观气泡存续,登记不翻
+            pendingCmdEchoRef.current = null; // 权威行已落档:清登记
+            setChat((c) => mergeEchoTail(c, snap.messages)); // 小窗合入(缺失 notice/error 补投),不清全量转录
+          },
+          () => {
+            // 拉取失败静默:乐观气泡在屏,登记留待下次对账——小窗对账不再惊扰全文(旧全量 reseed
+            // 失败路径倒错误条,命令对账面无此必要)
+          },
+        );
     }, 900);
-  }, [reseed]);
+  }, [conn, sessionId, pendingCmdEchoRef, setChat]);
   useEffect(() => () => {
     if (echoTimerRef.current !== null) clearTimeout(echoTimerRef.current);
   }, []);
@@ -432,6 +499,18 @@ export function useSessionEvents(deps: {
             );
           }
           return; // 队列面事件不入转录投影(applyChatEvent 有守卫,此为省一趟)
+        }
+        // 4B-2 命令回显实时核销臂:登记中的命令其权威 user 回显帧到达=journal 行已广播——
+        // 清登记(900ms 对账即 0 次 HTTP)并在落帧后收敛乐观双泡(同文并存去先落的本地回显)。
+        // 播种窗内不抢:缓冲帧随 reseed 既有对账面收敛(pendingCmdEcho 快照臂)。
+        if (e.type === 'user' && !seedingRef.current && pendingCmdEchoRef !== undefined) {
+          const pe = pendingCmdEchoRef.current;
+          if (pe !== null && pe.sessionId === sessionId && (e.text ?? '').trim() === pe.text.trim()) {
+            pendingCmdEchoRef.current = null;
+            // 先落权威帧再收敛:乐观回显先于本帧在投影,落帧后同文并存才可择权威去乐观
+            startTransition(() => setChat((c) => dropOptimisticEchoDuplicate(applyChatEvent(c, e), pe.text)));
+            return;
+          }
         }
         if (seedingRef.current) {
           pendingRef.current.push({ e, seq }); // 种子在途:缓冲不投(直投会被种子整替清掉)
