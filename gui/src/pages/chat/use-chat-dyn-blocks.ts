@@ -46,6 +46,22 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
     }
     return 0;
   }, [board, entries]);
+  /** 待办「两轮内操作过」判据（2026-11-21 用户裁定「待办不和轮次绑定,但要求两个轮次内操作了该
+   *  待办才显示到顶部」）：最后一次 todo_write 条目的位置 ≥ 倒数第二轮 run 的位置即在窗口内；
+   *  轮次数不足两轮=全在窗口。收尾捕获同口径（刚结束的轮内没碰待办就不落待办快照）。 */
+  const todoTouchIdx = useMemo(() => {
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const e = entries[i]!;
+      if (e.kind === 'tool' && e.name === 'todo_write') return i;
+    }
+    return -1;
+  }, [entries]);
+  const runIdxList = useMemo(() => entries.flatMap((e, i) => (e.kind === 'run' ? [i] : [])), [entries]);
+  const todoInWindow = useMemo(() => {
+    if (todoTouchIdx < 0) return false;
+    const cutoff = runIdxList.length >= 2 ? runIdxList[runIdxList.length - 2]! : 0;
+    return todoTouchIdx >= cutoff;
+  }, [todoTouchIdx, runIdxList]);
   const wasRunningRef = useRef(false);
   const pendingCaptureRef = useRef(false);
   useEffect(() => {
@@ -67,12 +83,18 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
     const lastRun = [...entries].reverse().find((e) => e.kind === 'run');
     const state: 'done' | 'interrupted' = lastRun?.stopped === true ? 'interrupted' : 'done';
     const blocks: Array<{ kind: DynBlockKind; count: number; done?: number }> = [];
-    if (todoTotal > 0) blocks.push({ kind: 'todo', count: todoTotal, done: todoTotal - todoActive });
+    // 待办快照只在「刚结束的轮内真的操作过待办」才落（2026-11-21 用户裁定）——否则旧计数会借
+    // 后续无关轮次一直续命在顶栏
+    const lastRunIdx = (() => {
+      for (let i = entries.length - 1; i >= 0; i -= 1) if (entries[i]!.kind === 'run') return i;
+      return -1;
+    })();
+    if (todoTotal > 0 && todoTouchIdx > lastRunIdx) blocks.push({ kind: 'todo', count: todoTotal, done: todoTotal - todoActive });
     if (sawPlanRef.current) blocks.push({ kind: 'plan', count: 1, done: 0 });
     if (agentTeamsOn && taskCount > 0) blocks.push({ kind: 'task', count: taskCount, done: taskDone });
     if (blocks.length === 0) return;
     setRunBlocksHistory((h) => [{ state, blocks }, ...h].slice(0, 2)); // 最近两轮
-  }, [running, entries, todoTotal, todoActive, taskCount, taskDone, sawPlanInRun, agentTeamsOn, sessionId]);
+  }, [running, entries, todoTotal, todoActive, taskCount, taskDone, sawPlanInRun, agentTeamsOn, sessionId, todoTouchIdx]);
   // 顶栏动态信息块(2026-11-11 用户裁定「最近两轮中最后生效块」,中断轮额外回溯一轮):
   // 运行中=活值(转圈);收尾时把当前四类计数快照进历史(cap 2,最新在前,中断/跳过轮标记 interrupted);
   // 每类取「最近的非零值」——运行中优先,否则最近快照;0 不显示
@@ -82,8 +104,9 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
     // 取最近一个有创建的窗口计数(2026-11-11 用户裁定「一个版包裹,比较好区分」);
     // 后台任务特殊(用户裁定「只有运行中才显示,不管两轮」):有在跑的后台任务才显示,数量=在跑数
     const live: Array<{ kind: DynBlockKind; count: number; done: number; running: boolean }> = [];
-    // 待办全完成即不转圈(2026-11-11 用户裁定「全部完成显示图标就可以」):运行中且有未完成项才算跑
-    if (todoTotal > 0) live.push({ kind: 'todo', count: todoTotal, done: todoTotal - todoActive, running: running && todoActive > 0 });
+    // 待办全完成即不转圈(2026-11-11 用户裁定「全部完成显示图标就可以」):运行中且有未完成项才算跑;
+    // 2026-11-21 用户裁定:仅「两轮内操作过待办」才显示(否则 12/12 完结后仍永挂顶栏)
+    if (todoTotal > 0 && todoInWindow) live.push({ kind: 'todo', count: todoTotal, done: todoTotal - todoActive, running: running && todoActive > 0 });
     if (sawPlanInRun) live.push({ kind: 'plan', count: 1, done: 0, running: planCardCount > 0 });
     if (agentTeamsOn && taskCount > 0) live.push({ kind: 'task', count: taskCount, done: taskDone, running: taskRunning });
     if (bgRunning > 0) live.push({ kind: 'bg', count: bgRunning, done: 0, running: true });
@@ -94,7 +117,7 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
       byKind.set(b.kind, { kind: b.kind, count: b.count, done: b.done, state: b.running ? 'running' : 'done' });
     }
     return [...byKind.values()];
-  }, [running, todoActive, todoTotal, sawPlanInRun, planCardCount, entries, board, taskRunning, bgRunning, agentTeamsOn, runBlocksHistory]);
+  }, [running, todoActive, todoTotal, todoInWindow, sawPlanInRun, planCardCount, entries, board, taskRunning, bgRunning, agentTeamsOn, runBlocksHistory]);
   const lastLiveRun = running
     ? [...entries].reverse().find((e) => e.kind === 'run' && e.streaming === true)
     : undefined;
