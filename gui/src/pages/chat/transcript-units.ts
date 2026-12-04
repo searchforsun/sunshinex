@@ -147,6 +147,18 @@ export function dayUnitSpans(
   return out;
 }
 
+/** 条目 key → 块序号(刻度跳转/未挂载定位用;段内条目指向所在段块)。4B-1 抽纯函数单点:
+ *  MessageList 结构层冻结面据此模块伪装计数(structureKey 未变即零重建) */
+export function unitIndexOfEntryOf(units: readonly UnitSpan[], dayGroups: ReadonlyArray<{ entries: readonly ChatEntry[] }>): Map<string, number> {
+  const m = new Map<string, number>();
+  units.forEach((u, i) => {
+    if (u.kind === 'day') return;
+    const g = dayGroups[u.group]!.entries;
+    for (let k = u.start; k < u.end; k += 1) m.set(g[k]!.key, i);
+  });
+  return m;
+}
+
 /** 未实测单位的估算高度(px;实测后由高度表覆盖)。块自带 est(按 md 长度算)优先;
  *  缺省常数仅作老调用面/日分隔兜底。值影响首帧切片与滚动条比例,偏差在块挂载测量后按
  *  「上方变化回钉」校正,不产生视觉跳动 */

@@ -1,5 +1,6 @@
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import type { ReactNode } from 'react';
+import { memo } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { ComposerCard } from '../../composer/ComposerCard';
 import { ComposerPlusPanel } from '../../composer/ComposerPlusPanel';
@@ -27,8 +28,11 @@ type Mode = 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
  * 跳底钮/审批·计划·问答三态 dock/ComposerCard 装配(@文件面板·$/# 引用面板·/ 命令面板·+ 附加
  * 四链 overlays、权限/模型 pills 双 foot)。与欢迎页同一份 ComposerCard(唯一差异:无项目选择条,
  * .composer 只提供会话语境限宽贴底);输入面逻辑(键分发/守卫/展开)留宿主,本件纯装配渲染。
+ * 4B-1 memo 化:Chat 流式重渲(ChatState 每帧换新)不再连带整个 composer 子树 reconciliation——
+ * 宿主回调面(send/interrupt/setCompRange/composerKeys/renderHighlightSpans/onInputClick 等)
+ * 已按 latest-ref 稳定(4A 约定),数据面(queued/cards/entryTexts/pills 状态)引用各自稳定。
  */
-export function ChatComposerDock(props: {
+export const ChatComposerDock = memo(function ChatComposerDock(props: {
   dockRef: MutableRefObject<HTMLDivElement | null>;
   conn: ChatProps['conn'];
   sessionId: string;
@@ -392,4 +396,4 @@ export function ChatComposerDock(props: {
       )}
     </div>
   );
-}
+});
