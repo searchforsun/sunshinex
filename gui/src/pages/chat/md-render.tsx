@@ -2,6 +2,7 @@ import { memo, createContext, useContext, useEffect, useMemo, useRef, useState }
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
+import { LruMap } from '../../lru-map';
 import { Check, Copy, Maximize2, Square, WrapText } from 'lucide-react';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -105,13 +106,13 @@ const mdProcessor = unified()
   .use(MD_REHYPE_PLUGINS);
 
 const MD_HAST_CACHE_MAX = 300;
-const mdHastCache = new Map<string, unknown>();
+/** 4C-1:整表 .clear() 悬崖 → 真 LRU(命中移尾,超帽淘汰最旧)——达到上限不再雪崩重解析 */
+const mdHastCache = new LruMap<string, unknown>(MD_HAST_CACHE_MAX);
 
 function hastOf(md: string): unknown {
   let tree = mdHastCache.get(md);
   if (tree === undefined) {
     tree = mdProcessor.runSync(mdProcessor.parse(md));
-    if (mdHastCache.size >= MD_HAST_CACHE_MAX) mdHastCache.clear(); // 超上限整体清(与 Mermaid svgCache 同口径)
     mdHastCache.set(md, tree);
   }
   return tree;
@@ -208,18 +209,19 @@ const mdImageResolved = new WeakMap<object, Map<string, string | null>>();
 /** 会话座维图片缓存(2026-11-18 切回卡顿实测轮):mdImageLoader 由 Chat 每次挂载新建(useCallback),
  *  WeakMap 按 loader 身份分桶 ⇒ 切走再切回=新 loader=桶换新,正文图片全部重拉+重解码(重挂后的
  *  异步 setDurl 再触发一轮重渲)。座键(archiveKey)跨重挂恒定:切回直接命中已落定 dataURL,
- *  首帧即成图零请求零闪烁。容量按会话数封顶(整体清,与 md 缓存族同口径) */
+ *  首帧即成图零请求零闪烁。容量按会话数封顶(4C-1:LruMap 真 LRU 淘汰最旧座位,两表 twin 同汰
+ *  ——不再整表 .clear() 雪崩) */
 export const MdImageKeyContext = createContext<string>('');
 const MD_IMAGE_SEAT_MAX = 6;
-const mdImageSeatCache = new Map<string, Map<string, Promise<string | null>>>();
-const mdImageSeatResolved = new Map<string, Map<string, string | null>>();
+const mdImageSeatCache = new LruMap<string, Map<string, Promise<string | null>>>(MD_IMAGE_SEAT_MAX, (seat) => {
+  mdImageSeatResolved.delete(seat); // 座位淘汰:resolved 孪生同步出(不触发对方 onEvict——显式 delete 口径)
+});
+const mdImageSeatResolved = new LruMap<string, Map<string, string | null>>(MD_IMAGE_SEAT_MAX, (seat) => {
+  mdImageSeatCache.delete(seat);
+});
 function imageBuckets(seat: string): { cache: Map<string, Promise<string | null>>; resolved: Map<string, string | null> } {
   let cache = mdImageSeatCache.get(seat);
   if (cache === undefined) {
-    if (mdImageSeatCache.size >= MD_IMAGE_SEAT_MAX) {
-      mdImageSeatCache.clear();
-      mdImageSeatResolved.clear();
-    }
     cache = new Map();
     mdImageSeatCache.set(seat, cache);
   }
@@ -445,14 +447,31 @@ export function buildMdComponents(
   };
 }
 
+/** 4C-2 长尾 DOM 控制常量(spec §5.2):围栏行数 >CODE_COLLAPSE_THRESHOLD 默认折叠,只把前
+ *  CODE_PREVIEW_LINES 行送 highlightFence 与 DOM——agent 落盘 jsonl/日志整段直贴的围栏动辄
+ *  数万行,全量高亮+挂载即数万 span 的长帧主源(切会话/流式双杀)。≤阈值块的渲染面逐字节
+ *  保持原样(高亮入参不变、无折叠条、无包裹层);展开态为块实例私有(useState,重挂即复位);
+ *  复制钮恒取完整原文,不受截断影响 */
+export const CODE_COLLAPSE_THRESHOLD = 300;
+export const CODE_PREVIEW_LINES = 80;
+
 /** 代码块卡(G11 §5.2):surface-code 面+头部栏(语言名+复制钮 hover 浮现)+hljs 高亮;
  *  代码禁折行(white-space:pre+横滚)——排版错乱主因即旧版强折行。memo 按 code+lang,
- *  流式增量帧仅末块重算 */
-const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string; lang?: string }): JSX.Element {
+ *  流式增量帧仅末块重算。
+ *  4C-2:>阈值行且未手动展开 ⇒ 截断发生在高亮入参侧(非 DOM 裁剪)——流式跨阈值帧从上一帧
+ *  全量(≤300 行)直接落预览,不存在「先挂全量再收」的中间帧;折叠条置 pre 尾(.code-foot)。 */
+export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string; lang?: string }): JSX.Element {
   // G14.205 自动换行切换:默认横向滚动,开启后 pre-wrap 纵向排布(无横向滚动条)
   const [wrap, setWrap] = useState(false);
+  // 4C-2 折叠态(块实例私有,重挂复位):false=未手动展开(>阈值行时吃预览截断)
+  const [expanded, setExpanded] = useState(false);
   const { status, copy } = useCopyFeedback();
-  const html = useMemo(() => highlightFence(code, lang), [code, lang]);
+  const lines = useMemo(() => code.split('\n'), [code]);
+  const collapsed = lines.length > CODE_COLLAPSE_THRESHOLD && !expanded;
+  const html = useMemo(
+    () => highlightFence(collapsed ? lines.slice(0, CODE_PREVIEW_LINES).join('\n') : code, lang),
+    [collapsed, lines, code, lang],
+  );
   return (
     <div className="code-block">
       <div className="code-head">
@@ -477,6 +496,11 @@ const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string; lang?:
       <pre className={wrap ? 'wrap' : undefined}>
         <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />
       </pre>
+      {lines.length > CODE_COLLAPSE_THRESHOLD && (
+        <button type="button" className="code-foot" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+          {expanded ? t('Collapse', '收起') : t(`Collapsed, ${lines.length} lines · Expand all`, `已折叠，共 ${lines.length} 行 · 展开全部`)}
+        </button>
+      )}
     </div>
   );
 });

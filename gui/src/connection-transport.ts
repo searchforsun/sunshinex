@@ -1,4 +1,5 @@
 import type { SessionEvent } from '../../src/types';
+import { LruMap } from './lru-map';
 import type { ConnectionState, ConfigChangedInfo, WsFrame, GuiApprovalReq, GuiAskReq, GuiPlanApprovalReq, ExposeSnapshotMsg } from './connection-types';
 
 /** WS 传输状态机（D32 批A′ 拆分自 connection.ts）：连接/退避重连/代次失效/单调 seq 过滤/挂起帧
@@ -33,6 +34,11 @@ interface ConnectionTransport {
   readonly lastSeqBySession: Map<string, number>;
   currentSocket(): WebSocket | undefined;
   close(): void;
+  /** 4B-3 focus 上行单点：声明本连接关注的会话集（主会话+辅助会话）——服务端据此跳过他会话的
+   *  token/reasoning 细帧（状态边界帧恒达）;未调用过的连接=旧客户端形态全量广播零破坏。
+   *  声明同时记账：之后每次（重）连 URL 直携 `?focus=&sides=`——重连首拍回放即精准。
+   *  sessionId 空串（欢迎页无会话）=不声明（no-op,保持全量）。 */
+  sendFocus(sessionId: string, sideIds?: string[]): void;
   /** 终态（4001 踢线）后就地重开（2026-12-02「重新连接平滑过渡」）：换票 200 后不必整页重载——
    *  原 closed 态清退避计数、回到 connecting 并立即 connect；非 closed 态幂等无动作 */
   reopen(): void;
@@ -47,12 +53,26 @@ export function toWsUrl(httpUrl: string): string {
 const BACKOFF_CAP_MS = 30_000;
 /** 退避基数缺省 */
 export const DEFAULT_BACKOFF_BASE_MS = 1_000;
+/** 4C-1 挂起 pid 去重表 FIFO 帽(条):表本体在 createConnectionTransport 内(连接生命周期维) */
+export const SEEN_PIDS_MAX = 2000;
 
-function wsUrl(baseUrl: string): string {
-  let url = baseUrl.replace(/\/+$/, '');
+/** 4B-3 已声明焦点集（sendFocus 记账;(重)连 URL 与 open 后重申共用） */
+interface TransportFocus {
+  sessionId: string;
+  sideIds: string[];
+}
+
+function wsUrl(base: string, focus: TransportFocus | null): string {
+  let url = base.replace(/\/+$/, '');
   // P1 Task 7:?batch=1 声明合帧能力(daemon 据此分路——事件帧 30ms 窗打包,挂起帧直发;
-  // 老客户端不带此参行为逐字节不变)
-  return `${toWsUrl(url)}/events?batch=1`;
+  // 老客户端不带此参行为逐字节不变)。4B-3:已声明焦点集再携 ?focus=&sides=——重连回放面
+  // 首拍即按焦点集精准回放(不等上行消息;URL 与上行消息同一 focusSet 语义)
+  const qs = new URLSearchParams({ batch: '1' });
+  if (focus !== null) {
+    qs.set('focus', focus.sessionId);
+    if (focus.sideIds.length > 0) qs.set('sides', focus.sideIds.join(','));
+  }
+  return `${toWsUrl(url)}/events?${qs.toString()}`;
 }
 
 export function createConnectionTransport(base: string, token: string | undefined, backoffBaseMs: number, cb: TransportCallbacks): ConnectionTransport {
@@ -64,11 +84,33 @@ let failures = 0;
 /** 每会话 seq 基线：连接建立清零（重连=全量重放），sessionSnapshot 应答抬高（防双应用）；
  *  过滤单点 deliver 只读此表 */
 const lastSeqBySession = new Map<string, number>();
-/** G4 挂起 pid 去重表（连接生命周期维，重连不清——重连重发幂等）：同 pid 帧只回调一次；
- *  pid 是 daemon 级铸票，跨会话全局唯一，单 Set 足矣 */
-const seenPids = new Set<string>();
+/** G4 挂起 pid 去重表(连接生命周期维;4C-1 有界化):同 pid 帧只回调一次。pid 是 daemon 级
+ *  铸票,跨会话全局唯一,单表足矣。4C-1 上限 SEEN_PIDS_MAX=2000 的 FIFO 有界集合(只 has/set
+ *  不 get ⇒ LruMap 插入序即 FIFO,超帽淘汰最早入表者);值=sessionId 备查(会话归账面)。
+ *  **4C-1 契约裁量——reset 路径不清表(有意偏离 brief 字面)**:brief/spec 提「在 WS onReset 时
+ *  清空重建」,但两条 reset 路径均被 connection.test 为锚的 G4 幂等契约钉死——①会话 reset 帧
+ *  (⑧:reset 后同 pid 重发仍零回调);②连接级 onReset(⑧ 尾:掉线重连后同 pid 重发仍零回调;
+ *  daemon 侧 /events 接入即 pendingFrames 重发,daemon-ws.ts「挂起重发」)。daemon 在册挂起帧
+ *  每次连接都重发、快照 pending 是 reseed 后卡片唯一来源,清表=重连即重出已显卡(2026-11-28
+ *  「双发 ask 只出一张卡」回归)。内存有界目标由 FIFO 帽完整达成(无界 Set→≤2000,最旧出局);
+ *  跨 daemon 重启撞号由 daemon 侧 pid 进程盐消解(2026-11-28 十一轮根修在 mintPid) */
+const seenPids = new LruMap<string, string>(SEEN_PIDS_MAX);
 /** 连接代次：旧 socket 迟到回调（close 后回放的 onclose、慢到的 snapshot 应答）凭此失效 */
 let generation = 0;
+/** 4B-3 已声明焦点集（null=从未声明=旧客户端形态:URL 不带 focus,open 不重申） */
+let focus: TransportFocus | null = null;
+
+/** focus 帧上行（open 后重申/切换会话即时声明共用单点）：socket 在开态才发——未开态由
+ *  下次 connect() 的 URL ?focus= 兜底（重连回放面已准）;已死连接静默弃（close 面自愈） */
+function sendFocusFrame(): void {
+  const sock = ws;
+  if (focus === null || sock === null || sock.readyState !== 1) return; // 1=OPEN（浏览器常量,桩面友好）
+  try {
+    sock.send(JSON.stringify({ kind: 'focus', sessionId: focus.sessionId, ...(focus.sideIds.length > 0 ? { sideIds: focus.sideIds } : {}) }));
+  } catch {
+    // 已死连接：close 事件统一收口,重连 URL 已带焦点集
+  }
+}
 
 function setState(next: ConnectionState): void {
   status = next;
@@ -88,7 +130,7 @@ function deliver(sessionId: string, seq: number, e: SessionEvent): void {
 function deliverPending(sessionId: string, pid: string, req: unknown, kind: 'approval' | 'ask' | 'plan-approval'): void {
   if (typeof req !== 'object' || req === null) return; // 坏载荷忽略
   if (seenPids.has(pid)) return; // 重连重发/重复帧幂等
-  seenPids.add(pid);
+  seenPids.set(pid, sessionId); // FIFO 有界(4C-1):超 2000 淘汰最早入表者
   if (kind === 'approval') cb.onApproval?.(sessionId, pid, req as GuiApprovalReq);
   else if (kind === 'ask') cb.onAsk?.(sessionId, pid, req as GuiAskReq);
   else cb.onPlanApproval?.(sessionId, pid, req as GuiPlanApprovalReq);
@@ -146,7 +188,7 @@ function connect(): void {
   if (status === 'closed') return;
   const gen = ++generation;
   // subprotocol `bearer.<token>` 鉴权（浏览器 WebSocket 不能自定义请求头，T1 裁定的浏览器路径）
-  const sock = new WebSocket(wsUrl(base), token ? [`bearer.${token}`] : []);
+  const sock = new WebSocket(wsUrl(base, focus), token ? [`bearer.${token}`] : []);
   ws = sock;
 
   sock.onopen = () => {
@@ -159,6 +201,9 @@ function connect(): void {
     failures = 0; // 完全建立才清退避计数
     cb.onReset();
     setState('open');
+    // 4B-3：重连后重申焦点集（URL ?focus= 已让回放面首拍即准,此帧再写服务端连接态作 belt-and-braces;
+    // 从未声明过焦点的连接不发——保持旧客户端全量形态）
+    sendFocusFrame();
   };
   sock.onmessage = (ev: MessageEvent) => {
     if (status === 'closed' || gen !== generation) return;
@@ -230,6 +275,13 @@ function close(): void {
     lastSeqBySession,
     currentSocket: () => ws ?? undefined,
     close,
+    /** 4B-3 focus 上行：记账（后续每次重连 URL 直携）+ 在开态 socket 上即时声明 */
+    sendFocus(sessionId: string, sideIds?: string[]): void {
+      if (sessionId === '') return; // 欢迎页无会话：不声明（保持全量,旧客户端形态）
+      const sides = sideIds !== undefined && sideIds.length > 0 ? [...new Set(sideIds)] : [];
+      focus = { sessionId, sideIds: sides };
+      sendFocusFrame();
+    },
     reopen(): void {
       if (status !== 'closed') return; // 仅终态重启（在用/退避中由既有连接自愈）
       failures = 0;

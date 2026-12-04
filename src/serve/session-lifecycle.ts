@@ -242,13 +242,13 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
   // 会话语义原样）;sunx=出生即铸档（startWithId 以预铸 id 落 header+ensureSunxBirth 补出生行——
   // 持久化实体语义:出生即存在）
   if (isSunx && domainDir !== undefined && journalId !== undefined) {
-    const journal = new SessionJournal(domainDir);
+    const journal = new SessionJournal(domainDir, { buffered: true });
     journal.startWithId(journalId, 3);
     session.attachJournal(journal);
     session.ensureSunxBirth();
   } else {
     // 换座领养（P3 Task 3）=domainDir（既有域,journal 在场）；standard=dataDir（惰性建档既有推导）
-    session.attachJournal(new SessionJournal(domainDir ?? dataDir!));
+    session.attachJournal(new SessionJournal(domainDir ?? dataDir!, { buffered: true }));
   }
   // 任务14 双向同步:会话打开即挂项目配置监听(.sunshinex 缺失由 daemon 侧守护降级跳过——
   // 缺失目录不产告警;目录补建后下次会话打开重试即真实生效,watchXxx 幂等)
@@ -397,7 +397,7 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
   // await 点直落换铸（同步生效）,此处 `session.runtime` 已是最终在座运行时。旧档无行/坏包
   // （restoreSnapshot 拒收）→ snapOk=false,attach 收尾回退出生写（坏档永不阻断恢复）
   const snapOk = replay.snapshot !== undefined && session.runtime.harness.context.restoreSnapshot(replay.snapshot);
-  const journal = new SessionJournal(dataDir);
+  const journal = new SessionJournal(dataDir, { buffered: true });
   journal.attach(journalId);
   session.attachJournal(journal);
   // 物理板已收养 TeamStore:影子板改跟盘面快照(createdAt/durationMs 权威),再 reconcile 收孤儿

@@ -1,4 +1,5 @@
 import hljs from 'highlight.js/lib/common';
+import { LruMap } from './lru-map';
 
 /**
  * G6 代码高亮渲染助手（Files 页消费）：文件名 → highlight.js 语言的映射单点 + HTML 产出。
@@ -63,14 +64,13 @@ function escapeHtml(s: string): string {
 
 /** 高亮产出缓存(2026-11-17 切会话卡顿根修配套):三函数皆纯(同入同出),结果按
  *  种类+语言+原文缓存——切会话重挂时工具行 exec 命令/代码块围栏不再逐条重跑扫描器/hljs。
- *  上限整体清(与 md 缓存族同口径);异常回落串同样入缓存(确定性) */
+ *  4C-1:整表 .clear() 悬崖 → 真 LRU(命中移尾,超帽淘汰最旧);异常回落串同样入缓存(确定性) */
 const HL_CACHE_MAX = 400;
-const hlCache = new Map<string, string>();
+const hlCache = new LruMap<string, string>(HL_CACHE_MAX);
 function hlCached(key: string, run: () => string): string {
   const hit = hlCache.get(key);
   if (hit !== undefined) return hit;
   const out = run();
-  if (hlCache.size >= HL_CACHE_MAX) hlCache.clear();
   hlCache.set(key, out);
   return out;
 }

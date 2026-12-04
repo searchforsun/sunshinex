@@ -574,6 +574,44 @@ export function listGroupSummaries(): SunxGroupSummary[] {
   });
 }
 
+// ─── 群详情 rev（4B-3：GUI 轮询 O(1) 判等单点）──────────────────────────────────────────────────
+
+/** 详情指纹（4B-3）：把「详情响应可见的全部字段」折成一行串——群记录四元 + 成员行全部可见字段
+ *  （id/name/live/running/awaiting/archived/updatedAt/root/runs/steps/asks 条数+pid 串）。指纹变 ⇒
+ *  详情载荷必变（rev 随之自增）;指纹同 ⇒ 载荷同（rev 不动,GUI 判等短路）。房间消息不进详情
+ *  载荷（走 /messages seq 游标增量面）,指纹不含——与旧 GUI 签名轮「新消息不刷详情」行为逐字同。
+ *  4B-4 修:ask pid 串入指纹——单次轮询隙内 ask A 应答并被 ask B 替换时 count 恒 1,仅靠条数
+ *  指纹同 ⇒ rev 不动 ⇒ GUI 判等短路=旧 ask 卡滞留;pid 串折叠后换 pid 即指纹变（rev+1 刷详情）。 */
+export function groupDetailFingerprint(group: SunxGroupRecord, members: readonly SunxGroupMemberRow[]): string {
+  let fp = `${group.id}\u0000${group.name}\u0000${group.createdAt}\u0000${group.updatedAt ?? 0}`;
+  for (const m of members) {
+    fp += `\u0001${m.id}\u0001${m.name}\u0001${m.live ? 1 : 0}\u0001${m.running ? 1 : 0}\u0001${m.awaiting === true ? 1 : 0}`
+      + `\u0001${m.archived === true ? 1 : 0}\u0001${m.updatedAt}\u0001${m.root}\u0001${m.runs ?? -1}\u0001${m.steps ?? -1}\u0001${m.asks?.length ?? 0}`
+      + `\u0001${m.asks?.map((a) => a.pid).join(',') ?? ''}`;
+  }
+  return fp;
+}
+
+/** 群详情 rev 记账器（daemon 每实例一把——单进程单调）：指纹未变 rev 原值（轮询判等短路）;
+ *  指纹变 rev+1。rev 跨进程不持久（daemon 重启后首拍 reseed 为 1）——GUI 只判「rev 与上拍不同
+ *  则刷新」,重启后值变化恒触发一次刷新,语义自洽。 */
+export class GroupDetailRevTracker {
+  private readonly state = new Map<string, { fp: string; rev: number }>();
+
+  /** 取该群当前 rev：首见群 reseed=1;指纹同群原值;指纹变群 rev+1 */
+  revOf(groupId: string, fingerprint: string): number {
+    const prev = this.state.get(groupId);
+    if (prev === undefined) {
+      this.state.set(groupId, { fp: fingerprint, rev: 1 });
+      return 1;
+    }
+    if (prev.fp === fingerprint) return prev.rev;
+    prev.fp = fingerprint;
+    prev.rev += 1;
+    return prev.rev;
+  }
+}
+
 /** 群聊专用控制命令（2026-11-27 用户裁定）：/stop 暂停对应 Sunx 执行（中断+暂停队列）、
  *  /clear 清空对应 Sunx 排队消息、/continue 恢复其队列。不并进普通会话 COMMAND_SUPPORT，
  *  避免普通会话命令面板出现无对应执行面的项。（GUI 命令清单有同名单源镜像，跨进程不导入） */

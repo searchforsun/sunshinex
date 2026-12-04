@@ -283,3 +283,118 @@ export function runFooterMapOfStable(prev: ReadonlyMap<string, ChatEntry>, entri
   for (const [k, v] of next) if (prev.get(k) !== v) return next;
   return prev;
 }
+
+export interface RunFooterInput {
+  readonly entries: ChatEntry[];
+  readonly structureVersion: number;
+  readonly seedGen: number;
+  readonly status: ChatState['status'];
+}
+
+/** 轮尾操作条投影冻结化(4B-1,自 Chat.tsx 逐渲染直调平移为导出 hook):依赖=结构键+status+
+ *  末个 run 条引用——判据与 useTurnLatestByPath 同族:①流式 token/thinking 帧(条目引用换新、
+ *  sv/seedGen/status 恒定)零重算零换新;②done(status 翻 idle+段收口/run 封条,sv 恒定)失效重算;
+ *  ③轮尾 runmeta 帧(晚于 done,仅末 run 条对象换新,sv/status 全不变)——lastRunEntry 信号单独
+ *  失效,缺它即轮尾配对漏冻到下次结构变更。prev 浅等复用旧 Map(runFooterMapOfStable 单点),
+ *  配对真变才换身份 */
+export function useRunFooterOfStable(input: RunFooterInput): ReadonlyMap<string, ChatEntry> {
+  const { entries, structureVersion, seedGen, status } = input;
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  const prevRef = useRef<ReadonlyMap<string, ChatEntry>>(new Map());
+  const lastRunEntry = useMemo(() => {
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const en = entries[i]!;
+      if (en.kind === 'run') return en;
+    }
+    return undefined;
+  }, [entries]);
+  return useMemo(() => {
+    prevRef.current = runFooterMapOfStable(prevRef.current, entriesRef.current, status);
+    return prevRef.current;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entries 走 ref 快照;lastRunEntry=轮尾 runmeta 信号
+  }, [structureVersion, seedGen, status, lastRunEntry]);
+}
+
+/** 4B-1 冻结派生共用了输入面:entries 经 ref 快照,依赖只列结构键(structureVersion+seedGen) */
+export interface FrozenDerivedInput {
+  readonly entries: ChatEntry[];
+  readonly structureVersion: number;
+  readonly seedGen: number;
+}
+
+/** 队列防竞态面:当前会话用户条文本集(trim)。4B-1 冻结化(自 Chat.tsx 内联 memo 平移为导出 hook
+ *  以便回归直测,useTurnLatestByPath 同手法):user 条 append-only(入列即结构变更=sv 翻面),
+ *  纯内容帧(token/thinking delta)零重算零换新——旧实现 deps=[chat.entries] 每 token 帧重建 Set
+ *  并击穿 ChatComposerDock memo(整个 composer 子树逐帧重渲) */
+export function useEntryTexts(input: FrozenDerivedInput): ReadonlySet<string> {
+  const { entries, structureVersion, seedGen } = input;
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  return useMemo(() => {
+    const out = new Set<string>();
+    for (const e of entriesRef.current) {
+      if (e.kind === 'user') out.add(e.md.trim());
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entries 走 ref 快照;依赖=结构键
+  }, [structureVersion, seedGen]);
+}
+
+/** 命令执行中(2026-10-31 用户裁定「命令运行态=可插入的运行态,可中断」):'/' 命令三态系统行未收
+ *  终态(result 未到)即运行中。4B-1 冻结化:依赖=结构键+status——命令行收口(tool-result 原位写入
+ *  尾条)恒伴随 sv 翻面,轮收口(status 翻 idle)兜底重查一次,流式 token 帧零重算。
+ *  输出与逐帧全量扫描恒等:可翻面事件(user/'/'-tool 入列=长度,result 到达=尾条 result 跃迁,
+ *  轮收口=status)全部落在依赖集内 */
+export function useCommandRunning(input: FrozenDerivedInput & { readonly status: ChatState['status'] }): boolean {
+  const { entries, structureVersion, seedGen, status } = input;
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  return useMemo(
+    () => entriesRef.current.some((en) => en.kind === 'tool' && typeof en.name === 'string' && en.name.startsWith('/') && en.result === undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entries 走 ref 快照;依赖=结构键+运行态
+    [structureVersion, seedGen, status],
+  );
+}
+
+export interface TurnLatestInput {
+  readonly entries: ChatEntry[];
+  readonly structureVersion: number;
+  readonly seedGen: number;
+  readonly running: boolean;
+}
+
+/** 路径→最后改它的轮(2026-11-11 冻结快照面配套;4A-6 冻结化,自 Chat.tsx 平移为导出 hook 以便
+ *  结构面回归测试直测生产实现):全 entries 汇总,轮尾条据此判最新性——后续轮次覆盖过的文件,
+ *  前面轮次只能看不能撤(用户裁定)。
+ *  冻结判据四元组(4A-6 fix round 1 起为唯一失效面,回归测试 memo-stability.test.tsx 钉死):
+ *  ①structureVersion(成员增删/首键换/尾条 result 跃迁)②seedGen(重种整列替换)③running
+ *  (run 收口翻面)④末个 run 条引用——turn 只随轮尾 runmeta 帧落条(晚于 done,idle 态内核原位
+ *  补丁 run 条 meta,①②③均不翻),内核条目不可变 ⇒ meta 补丁=视图对象换新、token 帧恒稳定,
+ *  恰好只在 turn 可变时翻真。缺④冻结 Map 会漏掉轮尾 turn(整条「只能看不能撤」误显到下次结构变更)。
+ *  entries 经 ref 取现值(重算拍必见最新),不列依赖——流式 token 帧零重算零换新 */
+export function useTurnLatestByPath(input: TurnLatestInput): ReadonlyMap<string, number> {
+  const { entries, structureVersion, seedGen, running } = input;
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  const lastRunEntry = useMemo(() => {
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const en = entries[i]!;
+      if (en.kind === 'run') return en;
+    }
+    return undefined;
+  }, [entries]);
+  return useMemo(() => {
+    const m = new Map<string, number>();
+    for (const en of entriesRef.current) {
+      if (en.runSeq === undefined || en.turn === undefined) continue;
+      for (const tc of en.turn) {
+        const k = tc.path.replaceAll('\\', '/');
+        const prev = m.get(k);
+        if (prev === undefined || en.runSeq > prev) m.set(k, en.runSeq);
+      }
+    }
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entries 走 ref 快照;lastRunEntry=轮尾 turn 到达信号
+  }, [structureVersion, seedGen, running, lastRunEntry]);
+}

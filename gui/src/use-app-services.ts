@@ -6,7 +6,7 @@ import type { SessionProjection } from './projection';
 import { WELCOME_TAB_SEAT, patchTabMeta, setActive, setCollapsed } from './tabs/tab-state';
 import type { TabStates } from './tabs/tab-state';
 import type { BgTaskRow } from './projection';
-import type { AgentActivity } from './tabs/agent-activity';
+import type { AgentActivity, AgentActivities } from './tabs/agent-activity';
 import type { TabServices } from './tabs/registry';
 import { mergeTodoBatches } from './pages/chat/tool-entry-data';
 import { pathBasename } from './ui-util';
@@ -19,7 +19,9 @@ import type { TodoBatch, ChatSink } from './pages/Chat';
  * 零依赖稳定——services useMemo 不因回写重建;欢迎页页签落 '@welcome' 草稿座,uid 全局唯一
  * 双座都试);智能体团队刷新(快照整替 board/teams/team/delegations,seq 门防吞增量);side
  * 快照并入主投影(2026-11-07「辅助投影挂主对话下」持久化面,开会话/辅助对账落定逐 side 并集
- * 合并)+ memo 派生值面(bgRunningCount/projectNameOfOpenRoot——ChatMemo/TabStripMemo 下发)。
+ * 合并)+ memo 派生值面(bgRunningCount/projectNameOfOpenRoot——ChatMemo/TabStripMemo 下发;4A-5 起
+ *  mergedAgentActivities 亦外提为独立 memo 值经 AgentActivitiesContext 下发——子智能体桶整替
+ *  不再换 services 引用身份,页签体 memo 不再被打穿)。
  */
 export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot }: {
   connRef: RefObject<Connection | null>;
@@ -47,6 +49,9 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
   onActivateTab: (sessionId: string, uid: string) => void;
   onTabMeta: (sessionId: string, uid: string, patch: { url?: string; pageTitle?: string; pageIcon?: string; insert?: string; insertContent?: string }) => void;
   services: TabServices;
+  /** 4A-5 子智能体活动合并桶(自 services 解耦;App 经 AgentActivitiesContext 下发——高频整替
+   *  不再击穿 services 引用身份) */
+  mergedAgentActivities: AgentActivities;
   bgRunningCount: number;
   projectNameOfOpenRoot: string | undefined;
 } {
@@ -121,22 +126,28 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
     [openRoot],
   );
 
+  /** 4A-5 子智能体活动合并桶(自 services 外提):本会话桶+side 会话桶(2026-11-07「辅助投影挂主
+   *  对话下」)原式合并,useMemo 依赖同原 services 口径(agentActivitiesBySession/openSessionId/
+   *  side 父表规模)。App 以 AgentActivitiesContext.Provider 下发——子智能体帧高频整替此桶时
+   *  仅订阅 'agent' 页签重渲染,services 引用身份不再被打穿,TabPaneSlot memo 全量生效 */
+  const mergedAgentActivities = useMemo<AgentActivities>(() => {
+    const merged: Record<string, AgentActivity> = { ...(agentActivitiesBySession[openSessionId] ?? {}) };
+    for (const [sid, parent] of sideParentRef.current) {
+      if (parent !== openSessionId) continue;
+      for (const [label, acts] of Object.entries(agentActivitiesBySession[sid] ?? {})) {
+        const prev = merged[label];
+        merged[label] = prev === undefined ? acts : { ...prev, ...acts };
+      }
+    }
+    return merged;
+  }, [agentActivitiesBySession, openSessionId, sideParentRef.current.size]);
+
   const services = useMemo<TabServices>(
     () => ({
       board: projection.board, delegations: [...projection.delegations], team: [...projection.team], teams: projection.teams, onStopTask: stopTask, onTabMeta, onActivateTab,
-      // 子智能体桶并入 side 会话(2026-11-07「辅助投影挂主对话下」):side 会话跑的子智能体转录
-      // 在主会话开签也有数据;onTodoBatches 下发=辅助待办批次同收主待办页签
-      agentActivities: (() => {
-        const merged = { ...(agentActivitiesBySession[openSessionId] ?? {}) };
-        for (const [sid, parent] of sideParentRef.current) {
-          if (parent !== openSessionId) continue;
-          for (const [label, acts] of Object.entries(agentActivitiesBySession[sid] ?? {})) {
-            const prev = merged[label];
-            merged[label] = prev === undefined ? acts : { ...prev, ...acts };
-          }
-        }
-        return merged;
-      })(), todos: [...projection.sessionTodos], onTodoBatches: setTodoBatches,
+      // 4A-5:agentActivities 移出 services(见 mergedAgentActivities;'agent' 页签经 Context 订阅)——
+      // 子智能体桶整替不再换 services 身份,全部页签体的 memo 比较不再被打穿
+      todos: [...projection.sessionTodos], onTodoBatches: setTodoBatches,
       // 待办=权威播种+转录派生合并后**按标题跨轮归并**（2026-11-25「一个待办跨多轮」:
       // 同标题更新收敛同一待办，首写 key/ts 落定；末位=最近更新的待办）
       todoBatches: mergeTodoBatches([...seededTodoBatches, ...todoBatches]),
@@ -149,7 +160,7 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
           ? Promise.resolve()
           : connRef.current.sessionTasks(openSessionId).then((rows) => setBgTasks(rows)),
     }),
-    [projection, stopTask, onTabMeta, agentActivitiesBySession, openSessionId, todoBatches, seededTodoBatches, taskFocus, openTaskFocus, todoLocateSig, refreshBoard, bgTasks, sideParentRef.current.size, openLeaderBubble],
+    [projection, stopTask, onTabMeta, openSessionId, todoBatches, seededTodoBatches, taskFocus, openTaskFocus, todoLocateSig, refreshBoard, bgTasks, openLeaderBubble],
   );
-  return { onActivateTab, onTabMeta, services, bgRunningCount, projectNameOfOpenRoot };
+  return { onActivateTab, onTabMeta, services, mergedAgentActivities, bgRunningCount, projectNameOfOpenRoot };
 }

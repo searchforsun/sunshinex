@@ -290,7 +290,10 @@ export function useAppTabs(opts: {
     [takePtyId, openSessionId],
   );
 
-  /** 浏览器页签池:全部座位的 web 页签(切会话/收侧栏/进设置不卸载,后台会话 agent 仍可驱动) */
+  /** 浏览器页签池:全部座位的 web 页签(切会话/收侧栏/进设置不卸载,后台会话 agent 仍可驱动)。
+   *  4C-1 上限契约:本表只产页签清单(元数据真源在 tabStates,驱逐/重挂零感知);挂载 guest
+   *  (webview 实例)数由 WebTabPool 按 WEB_TAB_POOL_MAX=6 LRU 治理——驱逐只卸实例,本清单
+   *  与页签档不动,再激活经池挂载路径以 params.url 重挂回航。 */
   const webPoolItems = useMemo<WebPoolItem[]>(
     () => Object.entries(tabStates).flatMap(([seat, st]) => st.tabs.filter((t) => t.type === 'web').map((t) => ({ seat, uid: t.uid, params: t.params }))),
     [tabStates],

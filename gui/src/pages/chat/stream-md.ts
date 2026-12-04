@@ -6,40 +6,75 @@
 /** CommonMark 围栏开/闭行（行首最多 3 空格 + 3 及以上 ` 或 ~） */
 const FENCE_LINE = /^( {0,3})(`{3,}|~{3,})(.*)$/;
 
-/** 文本是否含未闭合的 fenced code（开闭配对手算） */
-export function hasUnclosedFence(md: string): boolean {
+/** 返回末尾未闭合围栏的语言标识（小写首词；无语言返回 ''；全部闭合返回 null） */
+export function unclosedFenceLang(md: string): string | null {
   let inFence = false;
   let fenceChar = '';
   let fenceLen = 0;
-  for (const line of md.split('\n')) {
+  let fenceLang = '';
+  let pos = 0;
+  const len = md.length;
+  while (pos <= len) {
+    const nl = md.indexOf('\n', pos);
+    const end = nl === -1 ? len : nl;
+    const line = md.slice(pos, end);
     const m = FENCE_LINE.exec(line);
-    if (m === null) continue;
-    const marker = m[2]!;
-    const rest = m[3] ?? '';
-    if (!inFence) {
-      inFence = true;
-      fenceChar = marker[0]!;
-      fenceLen = marker.length;
-      continue;
+    if (m !== null) {
+      const marker = m[2]!;
+      const rest = m[3] ?? '';
+      if (!inFence) {
+        inFence = true;
+        fenceChar = marker[0]!;
+        fenceLen = marker.length;
+        fenceLang = rest.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? '';
+      } else if (marker[0] === fenceChar && marker.length >= fenceLen && rest.trim() === '') {
+        inFence = false;
+        fenceLang = '';
+      }
     }
-    if (marker[0] === fenceChar && marker.length >= fenceLen && rest.trim() === '') {
-      inFence = false;
-    }
+    if (nl === -1) break;
+    pos = nl + 1;
   }
-  return inFence;
+  return inFence ? fenceLang : null;
 }
 
-/** 最后一个不落在未闭合围栏内的空行切分；无安全切点则整段进尾块 */
+/** 文本是否含未闭合的 fenced code（开闭配对手算） */
+export function hasUnclosedFence(md: string): boolean {
+  return unclosedFenceLang(md) !== null;
+}
+
+/** 单遍正向扫描：定位最后一个不落在未闭合围栏内的 `\n\n` 切点；无安全切点则整段进尾块 */
 export function streamMdCut(md: string): { head: string; tail: string } {
-  let cut = md.lastIndexOf('\n\n');
-  while (cut >= 0) {
-    const head = md.slice(0, cut);
-    if (!hasUnclosedFence(head)) {
-      return { head, tail: md.slice(cut).replace(/^\n+/, '') };
+  let inFence = false;
+  let fenceChar = '';
+  let fenceLen = 0;
+  let lastSafeCut = -1;
+  let pos = 0;
+  const len = md.length;
+  while (pos <= len) {
+    const nl = md.indexOf('\n', pos);
+    const end = nl === -1 ? len : nl;
+    const line = md.slice(pos, end);
+    const m = FENCE_LINE.exec(line);
+    if (m !== null) {
+      const marker = m[2]!;
+      const rest = m[3] ?? '';
+      if (!inFence) {
+        inFence = true;
+        fenceChar = marker[0]!;
+        fenceLen = marker.length;
+      } else if (marker[0] === fenceChar && marker.length >= fenceLen && rest.trim() === '') {
+        inFence = false;
+      }
     }
-    cut = md.lastIndexOf('\n\n', cut - 1);
+    if (!inFence && nl !== -1 && nl + 1 < len && md.charCodeAt(nl + 1) === 10) {
+      lastSafeCut = nl;
+    }
+    if (nl === -1) break;
+    pos = nl + 1;
   }
-  return { head: '', tail: md };
+  if (lastSafeCut < 0) return { head: '', tail: md };
+  return { head: md.slice(0, lastSafeCut), tail: md.slice(lastSafeCut).replace(/^\n+/, '') };
 }
 
 /** 在途图片占位 src(MdImage 识别为「语法未写完」→ 占位框,不触发读文件) */

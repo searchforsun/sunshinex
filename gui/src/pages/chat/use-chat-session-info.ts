@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import type { ChatState } from '../../chat-reducer';
@@ -60,7 +60,15 @@ useEffect(() => {
   const iv = setInterval(refreshCtx, 4000);
   return () => clearInterval(iv);
 }, [chat.status, refreshCtx, active]);
-/** 会话任务轮数(run 条计数——圆环弹层「轮次」;回放种子条同口径) */
-const runCount = chat.entries.reduce((n, e) => (e.kind === 'run' ? n + 1 : n), 0);
+/** 会话任务轮数(run 条计数——圆环弹层「轮次」;回放种子条同口径)。4B-1 冻结化:run 条 append-only
+ *  (入列/淘汰即 sv 翻面),entries 经 ref 快照、依赖=结构键——流式 token/thinking 帧零重算 */
+const entriesRef = useRef(chat.entries);
+entriesRef.current = chat.entries;
+const runCount = useMemo(() => {
+  let n = 0;
+  for (const e of entriesRef.current) if (e.kind === 'run') n += 1;
+  return n;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- entries 走 ref 快照;依赖=结构键
+}, [chat.structureVersion, chat.seedGen]);
   return { modelInfo, setModelInfo, ctxInfo, refreshCtx, runCount };
 }

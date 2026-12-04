@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Eye, NotebookPen, ShieldCheck, Unlock } from 'lucide-react';
 import { ImageLightbox } from '../ImageLightbox';
 import { initialChatState } from '../chat-reducer';
-import type { ChatEntry, ChatState } from '../chat-reducer';
+import type { ChatState } from '../chat-reducer';
 import { pathBasename } from '../ui-util';
 import type { CmdItem } from '../CommandPalette';
 import { t } from '../i18n';
@@ -22,7 +22,7 @@ import { useCommandPalette } from './chat/use-command-palette';
 import { useChannelJournalInfo } from './chat/use-channel-bound';
 import { TerminalDock } from '../tabs/terminal-dock';
 import { ChatTopbar } from './chat/ChatTopbar';
-import { useChatDerived, runFooterMapOfStable } from './chat/use-chat-derived';
+import { useChatDerived, useCommandRunning, useEntryTexts, useRunFooterOfStable, useTurnLatestByPath } from './chat/use-chat-derived';
 import { flushScrollMem, peekScrollAnchor, peekScrollPos, saveScrollPos } from './chat/scroll-mem';
 import { isProgBottom, markProgBottom, syncOverflowAnchor, useChatScroll, chatAnchorOf } from './chat/use-chat-scroll';
 import { useChatTitle } from './chat/use-chat-title';
@@ -241,12 +241,14 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   const { cmdData: rawCmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady } = useCommandPalette(conn, root);
   // /fork 不入 Sunx 命令清单(2026-11-21 用户裁定「顺带关闭 fork 入口」:分叉出平行实例与
   // 「Sunx 单活跃实例」冲突;worker 层并行靠 dispatch_task,不靠会话分叉)
-  const cmdData = rawCmdData === null ? null : (() => {
+  // 4B-1 memo 化(每渲染 IIFE 换新引用曾击穿 slashPanelItems/ChatComposerDock memo 判等链)
+  const cmdData = useMemo(() => {
+    if (rawCmdData === null) return null;
     const { commands, descriptions, supported } = rawCmdData;
     return kindHint === 'sunx'
       ? { commands: commands.filter((c) => c !== '/fork' && c !== '/plan'), descriptions, supported: supported.filter((c) => c !== '/fork' && c !== '/plan') }
       : rawCmdData;
-  })();
+  }, [rawCmdData, kindHint]);
   // 2026-11-07 用户实测「+ 能实时加出来,/ 不实时」:/ 面板在场即现拉技能清单(运行中新装技能实时可弹)
   // 2026-11-25 输入根治轮:只在「/ 面板由关到开」沿拉一次——旧实现每键都拉(打字 /xxx 时每个
   // 字符一次 IPC 往返,面板明明已开着;技能清单不需要键级刷新)
@@ -299,10 +301,9 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   });
   // 2026-10-26 滚动卡点修复:runFooter 投影引用稳定化——此前逐渲染 new Map,组级 memo 比较器恒失配,
   // 轮询/流式重渲染把整个可见窗 600 条全量重建(滚动中撞上=「鼠标失灵」式冻结);浅等复用旧 Map,
-  // 配对真变(段收口/封条)才换身份
-  const runFooterPrevRef = useRef<ReadonlyMap<string, ChatEntry>>(new Map());
-  runFooterPrevRef.current = runFooterMapOfStable(runFooterPrevRef.current, chat.entries, chat.status);
-  const runFooterByEntry = runFooterPrevRef.current;
+  // 配对真变(段收口/封条)才换身份。4B-1 冻结化(useRunFooterOfStable):流式 token/thinking 帧
+  // 连 O(map) 扫描都免——依赖=[结构键, status, 末个 run 条引用],done/runmeta 翻面才重算
+  const runFooterByEntry = useRunFooterOfStable({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen, status: chat.status });
 
   /** 回退/派生轮寻址簇(fork 序位/rewind 操作面/轮次 checkpoint 通道)收口 use-chat-undo(D62 批I) */
   /** 跨 Sunx 归因定位请求（2026-11-26 用户裁定「和左侧刻度一样,定位到轮次就可以」）：命中本会话
@@ -358,13 +359,14 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
 
   /** 命令执行中(2026-10-31 用户裁定「命令运行态=可插入的运行态,可中断」):命令三态系统行未收终态
    *  (result 未到)即运行中——与 run 同权进 running(composer 显停止钮/插入占位,Enter 走 steer 排队;
-   *  停止钮 → interrupt 端点 → daemon 中止命令) */
-  const commandRunning = chat.entries.some((en) => en.kind === 'tool' && typeof en.name === 'string' && en.name.startsWith('/') && en.result === undefined);
+   *  停止钮 → interrupt 端点 → daemon 中止命令)。4B-1 冻结化(useCommandRunning):流式内容帧
+   *  零扫描,依赖=[结构键, status](命令收口恒伴随尾条 result 跃迁=sv 翻面;轮收口兜底重查) */
+  const commandRunning = useCommandRunning({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen, status: chat.status });
   const running = chat.status === 'running' || commandRunning;
   /** run-live 行/顶部运行态只认真实 run(2026-10-31 用户裁定「步数 tokens 行是普通对话用的,命令期不显」)——命令期 composer 侧运行态走 commandRunning */
   const runLive = chat.status === 'running';
   /** 轮尾改动条+顶栏总改动簇(hasRunChanges 门双 useLiveGitChanges+add/del 汇总)收口 use-chat-changes(D62 批K) */
-  const { liveChanges, changesTotal } = useChatChanges({ conn, sessionId, entries: chat.entries, running, active, sideChat });
+  const { liveChanges, changesTotal } = useChatChanges({ conn, sessionId, entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen, running, active, sideChat });
   /** 浏览器导航跟随(2026-10-31 用户裁定「浏览器默认直接打开侧栏的浏览器」):browser_navigate
    *  工具条落条即上抛目标 url 开 web 页签;lastNavRef 免对同一条目逐帧重开 */
   const lastNavRef = useRef('');
@@ -380,13 +382,13 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     }
   }, [chat.entries, onOpenWeb]);
   /** 队列防竞态面(2026-10-31):当前会话用户条文本集(trim)——SteerQueue 立即/插入转圈直至
-   *  文本命中正文;memo 随条目帧重算 */
-  const entryTexts = useMemo(() => new Set(chat.entries.filter((e) => e.kind === 'user').map((e) => e.md.trim())), [chat.entries]);
+   *  文本命中正文;4B-1 冻结化(useEntryTexts):流式内容帧零重算零换新 */
+  const entryTexts = useEntryTexts({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen });
   // Win 完成通知卡(完成沿+窗口失焦才弹,点击聚焦窗口)收口 use-chat-notify(D62 批I)
   useChatNotify({ running, displayTitle });
   /** G14.63 运行状态行「本轮」口径:末个流式 run 的基线差值(会话累计−轮起点);无基线回退累计 */
   /** G14.80 未决问询卡:ask 挂起时输入框变为选择题表单 */
-  const askCards = cards.filter((c) => c.kind === 'ask');
+  const askCards = useMemo(() => cards.filter((c) => c.kind === 'ask'), [cards]);
   /** G14.91 ask 作答态(dock 级统一提交):pid → {labels, custom};任一题未答不可提交 */
   const [askPicks, setAskPicks] = useState<Record<string, AskPick>>({});
   // 卡组更替(全答提交/跳过/回执移除)即清作答态,防陈旧 pid 累积
@@ -394,11 +396,11 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     if (askCards.length === 0) setAskPicks({});
   }, [askCards.length]);
   /** G14.88 审批卡 dock 化:挂起时 dock 变确认框(输入框/队列隐藏),确认后恢复——与 ask 同形 */
-  const approvalCards = cards.filter((c) => c.kind === 'approval');
+  const approvalCards = useMemo(() => cards.filter((c) => c.kind === 'approval'), [cards]);
   /** 阶段三 plan-arm(spec §5.2):plan-approval 裁决卡——PlanCard(计划书 markdown+步骤+批准/重新计划,
    *  按钮集随 sessMode 自适应:只读域三键选落档/可写域两键维持当前档),dock 挂载与 approval 同形;
    *  回执经 sendPlanApproval(批准落所选档自动解除,重新计划保持) */
-  const planCards = cards.filter((c) => c.kind === 'plan-approval');
+  const planCards = useMemo(() => cards.filter((c) => c.kind === 'plan-approval'), [cards]);
 
   // 顶栏动态信息块+最近两轮快照+轮内步数 tokens 基线差收口 use-chat-dyn-blocks(D62 批I)
   const { dynBlocks, liveSteps, liveTokens } = useChatDynBlocks({ entries: chat.entries, board, todoTotal, todoActive, taskDone, taskRunning, planCardCount: planCards.length, bgRunning, agentTeamsOn, running, sessionId, chatSteps: chat.steps, chatTokens: chat.tokens });
@@ -470,6 +472,10 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     onPlanModeChanged: setSessMode,
     onInterrupted: pauseQueue, // 停止钮联动队列暂停（2026-11-23 用户裁定「中断同时暂停队列」）
   });
+  /** 4B-1 中断面 latest-ref 稳定包装(useChatSubmit 的 interrupt 逐渲染新闭包,直传击穿 dock memo) */
+  const interruptRef = useRef(interrupt);
+  interruptRef.current = interrupt;
+  const interruptStable = useCallback((): void => interruptRef.current(), []);
   /** G14.213 欢迎页接力取用(ref 跳板,声明前置于事件 hook):恒取最新 submitText */
   submitTextRef.current = submitText;
   // 编辑卡 resend 展开跳板:名称→id(2026-11-20 名称插入口径,编辑卡键面/点击面同插名称——
@@ -502,6 +508,11 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     jumpToBottom();
     sendRaw();
   }, [jumpToBottom, sendRaw, input, liveRefEntries, showImgHint]);
+  /** 4B-1 发送面 latest-ref 稳定包装(sendRaw 链上挂内联 onAccepted/onCommandPendingEcho,
+   *  逐渲染换新引用——直传会逐帧击穿 ChatComposerDock memo;分发时取最新闭包,行为零变化) */
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const sendStable = useCallback((): void => sendRef.current(), []);
   const { onInputClick } = useChatComposerSide({
     pickRelRef,
     refContents: refContentsRef,
@@ -514,6 +525,10 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   // side 广播作用域:本面会话 id(非本会话的 side composer 忽略)
   ownSessionId: sideChat === true ? sessionId : undefined,
   });
+  /** 4B-1 点击面 latest-ref 稳定包装(useChatComposerSide 逐渲染新闭包,直传击穿 dock memo) */
+  const onInputClickRef = useRef(onInputClick);
+  onInputClickRef.current = onInputClick;
+  const onInputClickStable = useCallback((): void => onInputClickRef.current(), []);
 
   // composer 输入面键分发与守卫（token 原子性三面/@ 面板//面板/Enter 分流）——分支本体收编
   // use-composer-keys（D32 批G 补批，行为零变化）；共享状态经参数传入，渲染面留宿主
@@ -546,6 +561,18 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     send,
     onOpenMemory,
   });
+  /** 4B-1 键分发面 latest-ref 稳定包装(useComposerKeys 返回逐渲染新对象/新闭包,直传会逐帧
+   *  击穿 ChatComposerDock memo):包装恒定,分发时取最新闭包——行为零变化 */
+  const composerKeysRef = useRef(composerKeys);
+  composerKeysRef.current = composerKeys;
+  const composerKeysStable = useMemo<ReturnType<typeof useComposerKeys>>(() => ({
+    onKeyDown: (e) => composerKeysRef.current.onKeyDown(e),
+    onBeforeInput: (e) => composerKeysRef.current.onBeforeInput(e),
+    onPasteGuard: (e) => composerKeysRef.current.onPasteGuard(e),
+    onCompositionGuard: (e) => composerKeysRef.current.onCompositionGuard(e),
+    onCompositionEndGuard: () => composerKeysRef.current.onCompositionEndGuard(),
+    onSelectGuard: () => composerKeysRef.current.onSelectGuard(),
+  }), []);
 
 
 
@@ -589,6 +616,10 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     hasMentionTokens(text)
       ? renderMentionSpans(text, resolveFileRef, refContentsRef.current, undefined, true, compRange)
       : undefined;
+  /** 4B-1 高亮层 latest-ref 稳定包装(闭包逐渲染重建,直传击穿 ChatComposerDock memo) */
+  const renderHighlightSpansRef = useRef(renderHighlightSpans);
+  renderHighlightSpansRef.current = renderHighlightSpans;
+  const renderHighlightSpansStable = useCallback((text: string): ReactNode => renderHighlightSpansRef.current(text), []);
 
   /** 流区滚动:贴底跟随置态 + G14.213 容量守卫存档(短会话/mermaid 换渲等瞬时塌陷不记不删——
    *  防塌陷窗内杂散 scroll 把非贴底存档误清;贴底删档/非贴底记距底位)。
@@ -639,19 +670,11 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   );
 
   /** 路径→最后改它的轮(2026-11-11 冻结快照面配套):全 entries 汇总,轮尾条据此判最新性——
-   *  后续轮次覆盖过的文件,前面轮次只能看不能撤(用户裁定) */
-  const turnLatestByPath = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const en of chat.entries) {
-      if (en.runSeq === undefined || en.turn === undefined) continue;
-      for (const tc of en.turn) {
-        const k = tc.path.replaceAll('\\', '/');
-        const prev = m.get(k);
-        if (prev === undefined || en.runSeq > prev) m.set(k, en.runSeq);
-      }
-    }
-    return m;
-  }, [chat.entries]);
+   *  后续轮次覆盖过的文件,前面轮次只能看不能撤(用户裁定)。
+   *  4A-6 冻结化(4A-6 fix round 1 抽为导出 hook useTurnLatestByPath,生产调用面原样直测):
+   *  判据四元组见 use-chat-derived.ts——entries 每 token 帧换新引用曾让本 memo 每帧重算并换新
+   *  Map,TurnLatestContext 消费面(RunChangesBar)随之逐帧重渲 */
+  const turnLatestByPath = useTurnLatestByPath({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen, running });
 
   const turnUndoApi = useMemo(() => makeTurnUndoApi(journalId ?? ''), [journalId ?? '']);
 
@@ -818,7 +841,7 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
         inputRef={inputRef}
         running={running}
         seeding={seeding}
-        composerKeys={composerKeys}
+        composerKeys={composerKeysStable}
         setCompRange={setCompRangeGuarded}
         refPal={refPal}
         setRefPal={setRefPal}
@@ -840,8 +863,8 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
         slashPanelItems={slashPanelItems}
         cmdActive={cmdActive}
         setCmdActive={setCmdActive}
-        renderHighlightSpans={renderHighlightSpans}
-        onInputClick={onInputClick}
+        renderHighlightSpans={renderHighlightSpansStable}
+        onInputClick={onInputClickStable}
         terminalDockEnabled={terminalDockEnabled}
         dockOpen={dockOpen}
         setDockOpen={setDockOpen}
@@ -854,8 +877,8 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
         cacheTokens={chat.cacheTokens}
         modelInfo={modelInfo}
         setModelInfo={setModelInfo}
-        send={send}
-        interrupt={interrupt}
+        send={sendStable}
+        interrupt={interruptStable}
         queuePaused={queuePaused}
         onResumeQueue={resumeQueue}
         awaitModelSince={awaitModelSince}

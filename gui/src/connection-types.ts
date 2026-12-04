@@ -268,6 +268,9 @@ export interface SunxGroupDetail {
   group: SunxGroupRow;
   members: SunxGroupMemberRow[];
   owner: { id: string; name: string; kind: 'group' };
+  /** 4B-3 单调版本戳：daemon 对任何 detail 可见变更自增（群记录+成员行指纹单点）。轮询先比 rev，
+   *  相等即 O(1) 短路——不 setState 不全量 stringify。 */
+  rev: number;
 }
 
 export interface SunxGroupMessagesResp {

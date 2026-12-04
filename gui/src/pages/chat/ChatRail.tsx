@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
+import { memo } from 'react';
 import type { ChatEntry } from '../../chat-reducer';
 import { t } from '../../i18n';
 import { rAFConverge } from '../../ui-util';
@@ -59,11 +60,54 @@ function previewText(md: string): string {
   return flat.length > 200 ? `${flat.slice(0, 200)}…` : flat;
 }
 
-export function ChatRail(props: {
+/** 刻度行数据一次算好(2026-11-18 大会话滚动 CPU 轮抽纯函数,4B-1 冻结面直测点):
+ *  行只存条目引用,预览串不再封存——previewText 要对每条正文全文跑正则,长回答(大表格/代码)
+ *  上是 O(总字符);预览只在 hover 那一刻算当前一枚。每部分回复正文(2026-10-31 用户裁定:取该轮
+ *  最后一个正文条——流式/思考分段会把一轮拆成多条 assistant,末条=收束全文)。纯图用户输入
+ *  (2026-11-19 裁定)同样入刻度 */
+interface RailRow { key: string; user: ChatEntry; reply?: ChatEntry }
+
+function buildRailRows(entries: readonly ChatEntry[]): RailRow[] {
+  const out: RailRow[] = [];
+  let pending: RailRow | null = null;
+  for (const e of entries) {
+    if (e.kind === 'user') {
+      // 纯图用户输入也进刻度:判据=正文非空 **或** 带图
+      const hasImages = e.images !== undefined && e.images.length > 0;
+      pending = e.md.trim() !== '' || hasImages ? { key: e.key, user: e } : null;
+      if (pending !== null) out.push(pending);
+      continue;
+    }
+    if (pending !== null && e.kind === 'assistant' && e.md.trim() !== '') pending.reply = e;
+  }
+  return out;
+}
+
+/** 悬停预览的实时 reply 取用(4B-1 fix):按 key 自宿主镜像尾回扫——在途轮恒列尾=O(1),
+ *  未命中(镜像缺拍/群聊页缺镜像)返回 undefined 由调用面回退行内引用 */
+function liveReplyOf(mirror: Readonly<{ current: readonly ChatEntry[] }> | undefined, key: string): ChatEntry | undefined {
+  if (mirror === undefined) return undefined;
+  const entries = mirror.current;
+  for (let i = entries.length - 1; i >= 0; i -= 1) {
+    if (entries[i]!.key === key) return entries[i]!;
+  }
+  return undefined;
+}
+
+export const ChatRail = memo(function ChatRail(props: {
   /** 全量条目(2026-11-18 用户裁定「刻度条一次加载完」:序列=模型而非挂载窗——冷/后台补齐期
    *  刻度即刻完整;点击未挂载条目经 onReveal 先扩窗后落点)。DOM 气泡按 data-entry-key 寻址,
-   *  纯图/空 md 不入列 */
+   *  纯图/空 md 不入列。4B-1:接入 structureVersion/seedGen 的调用面按结构键封存行(纯内容帧
+   *  零重算,entries 经 ref 快照);未接键的调用面(群聊页)退回 entries 身份判等(行为不变) */
   readonly entries: readonly ChatEntry[];
+  /** 条目实时镜像(4B-1 fix,MessageList 直穿):ref **对象**引用恒定、`.current` 恒为最新条目列
+   *  ——行冻结模式下 ChatRail 整段 memo bail-out(流式千帧零重渲),本镜像仍让悬停预览在悬停
+   *  那一刻读到在途轮的最新流式文本(行内 reply 引用停在结构键翻面拍,纯文本流式不翻键)。
+   *  缺省(群聊页等)回落行内引用,行为不变 */
+  readonly entriesRef?: Readonly<{ current: readonly ChatEntry[] }>;
+  /** 派生冻结键(4B-1,MessageList 直穿):两键在场=行冻结模式 */
+  readonly structureVersion?: number;
+  readonly seedGen?: number;
   readonly chatScrollRef: MutableRefObject<HTMLElement | null>;
   /** 辅助对话标记(2026-11-18 起不再门控显隐——辅助会话同样显示刻度行;保留 prop 兼容调用方) */
   readonly sideChat?: boolean;
@@ -75,34 +119,16 @@ export function ChatRail(props: {
   readonly activeKeyAt?: (lineContent: number) => string | null;
 }): JSX.Element {
   const { entries, chatScrollRef, onReveal } = props;
+  /** 4B-1 entries 镜像(行冻结模式快照):重算拍必见最新——行 memo 依赖只列结构键 */
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  const frozenRows = props.structureVersion !== undefined && props.seedGen !== undefined;
+  /** 4B-1 行冻结键:接入键=结构键(纯内容帧零重算);未接入=entries 身份(调用面行为不变) */
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 冻结模式按调用面二选一,挂载期恒定
+  const rows = useMemo(() => buildRailRows(frozenRows ? entriesRef.current : entries), frozenRows ? [props.structureVersion, props.seedGen] : [entries]);
   // 显隐+锚点+中线实测(RO 三值):余量=paddingLeft−18 判显隐;滚动口左缘/中线视觉坐标除以
   // zoomScale 换算回 CSS 坐标注入 fixed 子树(zoom 子树内坐标=视觉/zoom,D50 契约)
 
-  /** 刻度行数据一次算好随 entries 封存(2026-11-18 大会话滚动 CPU 轮):旧实现每次渲染现算
-   *  filter+replyByKey+N 份 previewText(正则剥 markdown)。
-   *  2026-11-19 切换/流式卡顿轮(用户实测「热切换还是会卡一下」「刻度两段加载」):行只存条目引用,
-   *  预览串不再封存——previewText 要对每条正文全文跑正则,长回答(大表格/代码)上是 O(总字符),
-   *  切会话与每个流式 token 都重算 N 份=首帧长任务。预览只在 hover 那一刻算当前一枚(下方
-   *  hoverPreview),DOM 也只挂当前一枚预览卡(旧实现 N×2 个预览 span 常驻) */
-  const rows = useMemo(() => {
-    const out: Array<{ key: string; user: ChatEntry; reply?: ChatEntry }> = [];
-    // 每部分回复正文(2026-10-31 用户裁定:取该轮**最后一个**正文条——流式/思考分段会把一轮拆成
-    // 多条 assistant,末条=收束全文;首条常只是开头段。持续覆盖直至下一用户消息)
-    let pending: { key: string; user: ChatEntry; reply?: ChatEntry } | null = null;
-    for (const e of entries) {
-      if (e.kind === 'user') {
-        // 纯图用户输入也进刻度(2026-11-19 用户裁定「图片要识别成用户输入,刻度也要显示只有图片
-        //  对应的用户输入」):判据=正文非空 **或** 带图——旧实现只看 md,图-only 条不进刻度,
-        //  滚动/跳转少一档;图片条在气泡侧本就独立成行,锚点照常落在其用户条上
-        const hasImages = e.images !== undefined && e.images.length > 0;
-        pending = e.md.trim() !== '' || hasImages ? { key: e.key, user: e } : null;
-        if (pending !== null) out.push(pending);
-        continue;
-      }
-      if (pending !== null && e.kind === 'assistant' && e.md.trim() !== '') pending.reply = e;
-    }
-    return out;
-  }, [entries]);
   /** 键 → 刻度序(滚动判定用;随 rows 封存) */
   const keyIdx = useMemo(() => new Map(rows.map((r, i) => [r.key, i])), [rows]);
   /** hover/focus 的刻度序(-1=无):预览串按需只为这一枚计算 */
@@ -126,10 +152,15 @@ export function ChatRail(props: {
   const hoverPreview = useMemo(() => {
     const r = hover >= 0 ? rows[hover] : undefined;
     if (r === undefined) return null;
+    // 4B-1 fix:回复预览读实时条目——行冻结拍封存的 reply 引用在纯文本流式期会滞留旧正文,
+    // 悬停那一刻经宿主镜像 ref 按 key 尾回扫取最新(在途轮恒列尾=O(1));无镜像 ref 调用面
+    // (群聊页)回落行内引用。user 条 append-only(md 恒不变),行内引用即最新
+    const reply = r.reply !== undefined ? (liveReplyOf(props.entriesRef, r.reply.key) ?? r.reply) : undefined;
     // 纯图条无正文:预览卡显占位文案(图片条数),不落空卡
     const pv = r.user.md.trim() !== '' ? previewText(r.user.md) : t('Image', '图片') + ((r.user.images?.length ?? 0) > 1 ? ` ×${r.user.images!.length}` : '');
-    return { pv, reply: r.reply !== undefined ? previewText(r.reply.md) : undefined };
-  }, [hover, rows]);
+    return { pv, reply: reply !== undefined ? previewText(reply.md) : undefined };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entriesRef 对象引用恒定(宿主镜像),悬停翻拍即读 .current
+  }, [hover, rows, props.entriesRef]);
   // 锚点直写 style 不经 React 提交(十三轮半,果冻效应根因):left/top 若走 state,重渲染
   // 落地比测量晚一拍——拖三栏滑动线/开关菜单时锚点追着布局跑,刻度悬在半空不落新边框。
   // show 仍走 state(挂卸载决策,翻转由 layout effect 当帧补锚)
@@ -419,4 +450,15 @@ export function ChatRail(props: {
       </div>
     </div>
   );
-}
+  // 4B-1 memo 判等面(见下方比较器):entries 不列——行冻结模式(结构键在场)下行数据按
+  // [structureVersion, seedGen] 封存,entries 经 ref 快照,纯内容帧跳过整条刻度重渲;
+  // 未接键调用面(群聊页)按 entries 身份判等(旧行为)。滚动/测量全走 ref 与 DOM 直写
+}, (a, b) =>
+  a.chatScrollRef === b.chatScrollRef
+  && a.sideChat === b.sideChat
+  && a.onReveal === b.onReveal
+  && a.activeKeyAt === b.activeKeyAt
+  && a.structureVersion === b.structureVersion
+  && a.seedGen === b.seedGen
+  && (a.structureVersion !== undefined || a.entries === b.entries),
+);

@@ -136,3 +136,96 @@ test('群组 HTTP：建群/归群/群列表/详情/房间/发送回执/命令/�
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
+
+/* ─── 4B-3：群详情 rev 单调版本戳（GUI 轮询判等单点） ─────────────────────────────────── */
+
+/** 永挂适配器（同 daemon.ws.test 形）：成员 run 停在 model-start——成员行 running=true 可观测 */
+class HangingRevAdapter {
+  readonly provider = 'hanging-rev';
+  calls = 0;
+  async chat(req: { signal?: AbortSignal }): Promise<never> {
+    this.calls++;
+    const signal = req.signal;
+    return new Promise((_, reject) => {
+      if (signal?.aborted) return reject(new Error('Task interrupted'));
+      signal?.addEventListener('abort', () => reject(new Error('Task interrupted')), { once: true });
+    });
+  }
+}
+
+test('群详情 rev：单调整数——无变化轮询同值;改名/成员运行态起落自增（GUI rev 判等前提）', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-group-rev-'));
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  const prevSunx = process.env.SUNSHINEX_SUNX_DIR;
+  process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+  process.env.SUNSHINEX_SUNX_DIR = path.join(tmp, 'sunx');
+  const daemon = new GuiDaemon({ model: new HangingRevAdapter() as unknown as ConstructorParameters<typeof GuiDaemon>[0]['model'] });
+  const s = await daemon.start({ port: 0, token: 'test-token' });
+  const base = `http://127.0.0.1:${s.port}`;
+  try {
+    const created = await (await fetch(`${base}/sunx/groups`, { method: 'POST', headers: AUTH, body: JSON.stringify({ name: 'rev 群' }) })).json() as { group: { id: string } };
+    const gid = created.group.id;
+    const nr = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: tmp, kind: 'sunx', name: 'A', groupId: gid }) });
+    assert.equal(nr.status, 200);
+    const sidA = ((await nr.json()) as { sessionId: string }).sessionId;
+
+    const detail = async (): Promise<{ rev: number; members: Array<{ running: boolean; updatedAt: number }> }> =>
+      (await (await fetch(`${base}/sunx/groups/${gid}`, { headers: AUTH })).json()) as { rev: number; members: Array<{ running: boolean; updatedAt: number }> };
+
+    // 成员行 settle（新建会话的 journal 落盘 mtime 会收尾移动——等成员行 updatedAt 稳定后再断言静止）
+    let settled = await detail();
+    await waitFor(async () => {
+      const cur = await detail();
+      if (cur.members[0]?.updatedAt === settled.members[0]?.updatedAt) return true;
+      settled = cur;
+      return false;
+    }, 5000);
+    // 静止态：rev 为数字;连续两拍无变化 ⇒ 同值（GUI 判等短路的前提）
+    const d0 = settled;
+    assert.equal(typeof d0.rev, 'number', 'rev 在场且为数字');
+    assert.ok(Number.isInteger(d0.rev) && d0.rev >= 1, 'rev 为 ≥1 整数');
+    const d0b = await detail();
+    assert.equal(d0b.rev, d0.rev, '无 detail 可见变更 ⇒ rev 不动');
+
+    // 改名（群记录变更）⇒ rev 自增
+    const ren = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ name: 'rev 群二' }) });
+    assert.equal(ren.status, 200);
+    const d1 = await detail();
+    assert.ok(d1.rev > d0.rev, '改名 ⇒ rev 自增');
+
+    // 成员运行态迁移（挂起 run ⇒ running=true）⇒ rev 自增;中断收束（running=false）再自增
+    const sub = await fetch(`${base}/session/${sidA}/submit`, { method: 'POST', headers: AUTH, body: JSON.stringify({ goal: '挂起跑' }) });
+    assert.equal(sub.status, 202);
+    let d2 = d1;
+    await waitFor(async () => {
+      d2 = await detail();
+      return d2.members[0]?.running === true && d2.rev > d1.rev;
+    }, 5000);
+    assert.ok(d2.rev > d1.rev, '成员 running 翻起 ⇒ rev 自增');
+    const ir = await fetch(`${base}/session/${sidA}/interrupt`, { method: 'POST', headers: AUTH });
+    assert.equal(ir.status, 200);
+    let d3 = d2;
+    await waitFor(async () => {
+      d3 = await detail();
+      return d3.members[0]?.running === false && d3.rev > d2.rev;
+    }, 5000);
+    assert.ok(d3.rev > d2.rev, '成员收束 ⇒ rev 再自增');
+    // 收束后静止（journal 收尾写落定）：rev 稳定
+    let settled3 = await detail();
+    await waitFor(async () => {
+      const cur = await detail();
+      if (cur.members[0]?.updatedAt === settled3.members[0]?.updatedAt) return true;
+      settled3 = cur;
+      return false;
+    }, 5000);
+    const d3b = await detail();
+    assert.equal(d3b.rev, settled3.rev, '静止后 rev 不动');
+  } finally {
+    await s.close();
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prevData;
+    if (prevSunx === undefined) delete process.env.SUNSHINEX_SUNX_DIR;
+    else process.env.SUNSHINEX_SUNX_DIR = prevSunx;
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});

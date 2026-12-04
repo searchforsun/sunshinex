@@ -17,6 +17,17 @@ export const EMPTY_PROJECTION = (): SessionProjection => ({ board: emptyBoard(),
  *  每 100ms 一次 setState */
 const LIVE_THROTTLE_MS = 100;
 
+/**
+ * 4A-5 侧栏 recentVersion bump 判据(纯函数,单测直测):仅主链 run 起跑/收束(model-start/done
+ * 且 payload.subagent 缺席)才刷侧栏——G14.52 口径收窄。背景:子 Reactor 的起停帧原样并入本会话流,
+ * 旧实现照单 bump=每个 recentVersion 递增都重渲染 App 壳(侧栏+全树),后台任务高频起停即持续白渲;
+ * 子智能体起停不改变会话行运行圆点(G14.2xx 运行态只认主链帧),不刷无副作用。
+ */
+export function shouldBumpRecentVersion(e: SessionEvent): boolean {
+  if (e.type !== 'model-start' && e.type !== 'done') return false;
+  return typeof e.payload?.subagent !== 'string';
+}
+
 /** 活帧节流队列对(板/委派投影 + 子智能体桶折叠);板队项带会话标签——flush 时按当前会话过滤 */
 interface LiveThrottles {
   board: ReturnType<typeof createTrailingQueue<{ sessionId: string; e: SessionEvent }>>;
@@ -129,13 +140,15 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
       onSuperseded,
       onEvent: (sessionId, e: SessionEvent, seq: number) => {
         let sidePassthrough = false;
-        if (e.type === 'model-start' || e.type === 'done') setRecentVersion((v) => v + 1); // G14.52:run 起跑/收束都刷侧栏(运行圆点亮起与熄灭跟手)
         // G14.2xx 运行态按会话记:任一会话起跑点亮其行;收束只熄自己(跨会话切换/恢复不误熄不卡转圈)
         // 后台任务(子智能体)帧不计会话运行态（2026-11-25 用户裁定「后台任务执行中,不是主 agent
         // 执行,不应该显示运行中图标」）:子 Reactor 的 model-start/done 经 subagent.onEvent 原样
         // 并入本会话流（payload.subagent 标记）——旧实现照单点亮/熄灭侧栏转圈,后台任务跑起来
         // 主会话就假运行。运行态只认主链帧(payload.subagent 缺席)
         const subFrame = typeof e.payload?.subagent === 'string';
+        // 4A-5 子智能体隔离:recentVersion bump 收窄到主链起跑/收束(G14.52 原口径含子智能体帧=
+        // 每次 bump 即 App 壳全树重渲染,后台任务起停风暴下侧栏持续白渲)——判据单点 shouldBumpRecentVersion
+        if (shouldBumpRecentVersion(e)) setRecentVersion((v) => v + 1);
         if (e.type === 'model-start' && !subFrame) setRunningIds((s) => (s.has(sessionId) ? s : new Set([...s, sessionId])));
         else if ((e.type === 'done' || e.type === 'error') && !subFrame) setRunningIds((s) => (s.has(sessionId) ? new Set([...s].filter((x) => x !== sessionId)) : s));
         if (sessionId !== sessionRef.current) {
@@ -284,5 +297,22 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
     };
     // 装配一次:回调闭包固定取首渲染值,可变面全经 ref 转发(原 AppShell 内联 effect 同口径)
   }, []);
+  // 4B-3 focus 上行单点（brief 裁定:openSessionId 变化与 side 列表变化时经 sendFocus 上行,
+  // debounce/合并不强求——切会话频率低）:本装配每次 App 渲染都在场,focus 键由 ref 现算——
+  // App 随 openSessionId/辅助列表变更重渲染时键变即重发;连接就位（connInstance 非空）才发,
+  // 欢迎页 sessionRef 为空串由 transport 侧 no-op（不声明=全量,旧客户端形态）。服务端语义:
+  // focusSet=开会话+辅助会话,他会话 token/reasoning 被滤,状态边界帧恒达;从未上行过的连接
+  // （含旧客户端/测试工具）全量广播零破坏。
+  const focusSideIds = [...deps.sideParentRef.current.entries()]
+    .filter(([, parent]) => parent === deps.sessionRef.current)
+    .map(([sid]) => sid)
+    .sort();
+  const focusKey = `${deps.sessionRef.current}|${focusSideIds.join(',')}`;
+  useEffect(() => {
+    if (connInstance === null) return;
+    connInstance.sendFocus(deps.sessionRef.current, focusSideIds);
+    // 键=focusKey 现算串（connInstance 就位/会话或辅助列表变化即重发）;refs 现读免陈旧
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connInstance, focusKey]);
   return connInstance;
 }

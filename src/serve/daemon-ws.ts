@@ -1,6 +1,7 @@
 import * as http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { isShadowEvent, type EventFrame, type SessionRuntime } from './session';
+import type { SessionEvent } from '../types';
 import type { DaemonFrame } from './daemon-wire';
 import { BATCH_FLUSH_MS, urlOf } from './daemon-wire';
 import { safeDecode } from './daemon-static';
@@ -10,6 +11,59 @@ import { consumerCookieOf, cookieTokenOf, isTunnelRequest } from './expose';
 /** WS 保活节拍：30s 一 ping；pong 静默超 60s 即 terminate（close 事件统一清理） */
 const PING_INTERVAL_MS = 30_000;
 const PONG_TIMEOUT_MS = 60_000;
+
+/* ─── 4B-3 协议瘦身三谓词（单测锚：daemon-ws.focus.test ③④⑤） ───────────────────────────── */
+
+/** focus 过滤谓词（4B-3）：`focusSet=null`（未声明 focus 的旧客户端/测试工具）恒放行=全量广播
+ *  零破坏（硬红线 1）；已声明连接**仅**跳过「不在 focusSet 的会话」的 `token`/`reasoning` 细粒度帧
+ *  ——状态边界帧（model-start/done/error/tool-call/bg-task/catalog-changed、task- 与 delegation-
+ *  事件族、team-created/teammate-created/agent-message、approval 系挂起帧等）恒达（硬红线 2：
+ *  侧栏转圈/审批徽标/后台计数 100% 实时）。 */
+export function passesFocusFilter(focusSet: ReadonlySet<string> | null, frame: EventFrame): boolean {
+  if (focusSet === null) return true;
+  if (frame.e.type !== 'token' && frame.e.type !== 'reasoning') return true;
+  return focusSet.has(frame.sessionId);
+}
+
+/** 连接 URL 查询 → focusSet（4B-3）：`?focus=<sessionId>`（可携 `&sides=<id1,id2>`——GUI 重连
+ *  时辅助会话一并入集,首拍回放即精准）。focus 缺席/空串 ⇒ null（旧客户端形态全量）。 */
+export function focusSetFromParams(sp: URLSearchParams): Set<string> | null {
+  const focus = sp.get('focus');
+  if (focus === null || focus === '') return null;
+  const set = new Set<string>([focus]);
+  const sides = sp.get('sides');
+  if (sides !== null) {
+    for (const s of sides.split(',')) {
+      if (s !== '') set.add(s);
+    }
+  }
+  return set;
+}
+
+/** token/reasoning 帧的 subagent 归属（payload.subagent；缺席=主链帧） */
+function subagentOf(e: SessionEvent): unknown {
+  const p = e.payload;
+  return p !== undefined && typeof p === 'object' ? (p as { subagent?: unknown }).subagent : undefined;
+}
+
+/** 合帧谓词（4B-3）：仅相邻同 `sessionId`、同 `e.type` ∈ {token,reasoning}、同 `payload.subagent`
+ *  （同为缺席=同）的事件帧可合（拼接 text、取末帧 seq/ts）。保守护栏：任一帧 payload 含 subagent
+ *  之外的其他键、或随行 images ⇒ 不合（拼接会丢载荷,直通原样）。 */
+export function canMergeDeltas(prev: EventFrame, next: EventFrame): boolean {
+  const t = prev.e.type;
+  if (t !== 'token' && t !== 'reasoning') return false;
+  if (prev.e.type !== next.e.type) return false;
+  if (prev.sessionId !== next.sessionId) return false;
+  if (prev.e.images !== undefined || next.e.images !== undefined) return false;
+  for (const e of [prev.e, next.e]) {
+    const p = e.payload;
+    if (p === undefined) continue;
+    for (const k of Object.keys(p)) {
+      if (k !== 'subagent') return false; // 其余载荷键在场的帧保守直通
+    }
+  }
+  return subagentOf(prev.e) === subagentOf(next.e);
+}
 
 /** pty 帧 S→C 下行单点（G8b T3）：readyState 判存——CLOSED/CLOSING 静默丢帧（断线窗口的输出
  *  靠重连 replay 补，不追赶） */
@@ -47,8 +101,10 @@ interface WsHubDeps {
 
 export class WsHub {
   private wss?: WebSocketServer;
-  /** batch 客户端每连接合帧态：buf=窗内事件帧缓冲，timer=在途 flush 定时器（挂载即起表,flush 时清） */
-  private readonly wsClients = new Map<WebSocket, { batch: boolean; buf: EventFrame[]; timer: NodeJS.Timeout | null; consumer?: string }>();
+  /** batch 客户端每连接合帧态：buf=窗内事件帧缓冲，timer=在途 flush 定时器（挂载即起表,flush 时清）；
+   *  4B-3 focusSet=本连接声明的焦点会话集（null=未声明=旧客户端=全量广播），上行 focus 消息/连接
+   *  URL ?focus= 两路写入 */
+  private readonly wsClients = new Map<WebSocket, { batch: boolean; buf: EventFrame[]; timer: NodeJS.Timeout | null; consumer?: string; focusSet: Set<string> | null }>();
   /** 每 pong 时间戳（WeakMap 旁挂，不入连接对象）：ping 心跳判活依据 */
   private readonly wsLastPong = new WeakMap<WebSocket, number>();
   private pingTimer?: NodeJS.Timeout;
@@ -58,17 +114,30 @@ export class WsHub {
 
   constructor(private readonly deps: WsHubDeps) {}
 
-  /** 泵广播面（daemon 级单点）：帧序列化一次逐连接 send——同一连接的帧恒按 pump 调用序到达（ws
+  /** 泵广播面（daemon 级单点）：帧序列化逐连接 send——同一连接的帧恒按 pump 调用序到达（ws
    *  内部发送缓冲有序，无需额外队列）；连接层按 sessionId 分发/过滤（T3）。G4：签名放宽至 DaemonFrame
    *  全并集（挂起/reset 帧与事件帧共用本序列化路径）。
    *  P1 Task 6 分路：batch=1 客户端的事件帧进 30ms 合批窗（buf+timer，flush 打包单帧），挂起/reset
-   *  帧与老客户端走原路直发——老客户端零行为变化（daemon.ws.test ⑥.1 为锚） */
+   *  帧与老客户端走原路直发——老客户端零行为变化（daemon.ws.test ⑥.1 为锚）。
+   *  4B-3：非事件帧（挂起/reset/config-changed/expose）恒全量直发不受 focus 过滤（状态面必达）；
+   *  事件帧先过 passesFocusFilter（未声明 focus 的连接恒过=旧客户端全量），事件帧序列化惰性——
+   *  全 batch 客户端（或全被滤）时零序列化（合帧窗只省不费的反向红利）。 */
   broadcastFrame(frame: DaemonFrame): void {
     if (this.wsClients.size === 0) return;
-    const json = JSON.stringify(frame);
+    if (frame.kind !== 'event') {
+      const json = JSON.stringify(frame);
+      for (const [ws] of this.wsClients) ws.send(json);
+      return;
+    }
+    let json: string | null = null;
     for (const [ws, st] of this.wsClients) {
-      if (st.batch && frame.kind === 'event') this.enqueueBatch(ws, st, frame);
-      else ws.send(json);
+      if (!passesFocusFilter(st.focusSet, frame)) continue;
+      if (st.batch) {
+        this.enqueueBatch(ws, st, frame);
+        continue;
+      }
+      json ??= JSON.stringify(frame);
+      ws.send(json);
     }
   }
 
@@ -92,9 +161,23 @@ export class WsHub {
     }
   }
 
-  /** batch 客户端事件帧入窗：首帧入窗即起 flush 表（在途则跳过），窗内连发攒一帧 */
+  /** batch 客户端事件帧入窗（4B-3 合帧单点）：首帧入窗即起 flush 表（在途则跳过），窗内连发攒一帧。
+   *  入队时检队尾：同会话+同类型(token|reasoning)+同 subagent（canMergeDeltas）⇒ 原地拼接——
+   *  **重建队尾对象**（buf 各连接共享泵侧同一帧对象,绝不可原地改写共享引用,他连接 flush 会见到
+   *  本连接的拼接）;其余一律原样入队。 */
   private enqueueBatch(ws: WebSocket, st: { batch: boolean; buf: EventFrame[]; timer: NodeJS.Timeout | null }, frame: EventFrame): void {
-    st.buf.push(frame);
+    const buf = st.buf;
+    const tail = buf.length > 0 ? buf[buf.length - 1] : undefined;
+    if (tail !== undefined && canMergeDeltas(tail, frame)) {
+      buf[buf.length - 1] = {
+        kind: 'event',
+        sessionId: tail.sessionId,
+        seq: frame.seq, // 取末帧 seq（客户端单调序仍递增,窗内帧数缩减）
+        e: { ...tail.e, text: (tail.e.text ?? '') + (frame.e.text ?? ''), ts: frame.e.ts },
+      };
+    } else {
+      buf.push(frame);
+    }
     if (st.timer === null) {
       st.timer = setTimeout(() => {
         st.timer = null;
@@ -110,10 +193,12 @@ export class WsHub {
     ws.send(JSON.stringify({ kind: 'batch', frames: st.buf.splice(0) }));
   }
 
-  /** 单连接帧投递（连接生命周期补发面）：batch 客户端事件帧走合帧窗，其余直发——挂起重发（无 seq
-   *  幂等帧）不经窗，审批即时性优先 */
+  /** 单连接帧投递（连接生命周期补发面）：事件帧先过本连接 focus 过滤（4B-3——挂起重发恒达:
+   *  approval/ask/plan-approval 非 event 帧,谓词天然放行）,batch 客户端事件帧走合帧窗,其余直发
+   *  ——挂起重发（无 seq 幂等帧）不经窗，审批即时性优先 */
   private deliverTo(ws: WebSocket, frame: DaemonFrame): void {
     const st = this.wsClients.get(ws);
+    if (st !== undefined && frame.kind === 'event' && !passesFocusFilter(st.focusSet, frame)) return;
     if (st !== undefined && st.batch && frame.kind === 'event') this.enqueueBatch(ws, st, frame);
     else ws.send(JSON.stringify(frame));
   }
@@ -157,7 +242,11 @@ export class WsHub {
         wss.handleUpgrade(req, socket, head, (ws) => this.onPtyConnection(ws, safeDecode(m[1]), safeDecode(m[2])));
         return;
       }
-      wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, urlOf(req).searchParams.get('batch') === '1', isTunnel ? consumerCookieOf(req.headers) : undefined));
+      const sp = urlOf(req).searchParams;
+      // 4B-3：`?focus=<sid>`（可携 &sides=a,b）首连即带 focusSet——首拍回放即精准（GUI 重连把
+      // 当前会话+辅助会话一并写进 URL,回放面无需等上行消息）
+      const focusSet = focusSetFromParams(sp);
+      wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, sp.get('batch') === '1', isTunnel ? consumerCookieOf(req.headers) : undefined, focusSet));
     });
     this.pingTimer = setInterval(() => this.heartbeat(), PING_INTERVAL_MS);
     this.wss = wss;
@@ -170,13 +259,38 @@ export class WsHub {
    *  挂起重发无 seq：同 pid 帧可能重复到达（首播+重连），客户端以 pid 去重幂等（G4）。
    *  G14.2xx b shadow 帧不走红窗：板面/委派/子智能体帧（512 环窗对长会话子智能体流必溢出,且 GUI 刷新
    *  时本连接建立常先于会话 attach——回放面够不着）改由 HTTP /session/:id/shadow-events 水合恢复
-   *  （会话打开/重连时 GUI 拉取 journal 全量）,本面只放实时与主链补发窗。 */
-  private onConnection(ws: WebSocket, batch = false, consumer?: string): void {
-    this.wsClients.set(ws, { batch, buf: [], timer: null, consumer });
+   *  （会话打开/重连时 GUI 拉取 journal 全量）,本面只放实时与主链补发窗。
+   *  4B-3 focus：`focusSet` 来自连接 URL ?focus=（首拍即准）或连接后上行 `{kind:'focus'}` 消息——
+   *  回放面同过滤谓词：focus 会话全量（含 token/reasoning）,非 focus 会话仅状态边界帧;挂起帧
+   *  （approval/ask/plan-approval）不受过滤恒重发。focusSet=null（未声明）=旧客户端现状全量零破坏。
+   *  上行消息面：未知 kind/坏帧/非法载荷一律静默忽略（硬红线 6——永不抛）。 */
+  private onConnection(ws: WebSocket, batch = false, consumer?: string, focusSet: Set<string> | null = null): void {
+    this.wsClients.set(ws, { batch, buf: [], timer: null, consumer, focusSet });
     this.wsLastPong.set(ws, Date.now());
     ws.on('pong', () => this.wsLastPong.set(ws, Date.now()));
     // error 必须挂 listener（EventEmitter 契约）：socket 错误细节不倒面，close 统一走清理
     ws.on('error', () => {});
+    ws.on('message', (data) => {
+      const st = this.wsClients.get(ws);
+      if (st === undefined) return;
+      let v: unknown;
+      try {
+        v = JSON.parse(data.toString());
+      } catch {
+        return; // 坏帧忽略：非 JSON/半截帧静默丢弃
+      }
+      if (typeof v !== 'object' || v === null) return;
+      const f = v as { kind?: unknown; sessionId?: unknown; sideIds?: unknown };
+      if (f.kind !== 'focus') return; // 未知 kind 静默忽略（协议只认 focus,其余形态不抛）
+      if (typeof f.sessionId !== 'string' || f.sessionId === '') return;
+      const set = new Set<string>([f.sessionId]);
+      if (Array.isArray(f.sideIds)) {
+        for (const s of f.sideIds) {
+          if (typeof s === 'string' && s !== '') set.add(s);
+        }
+      }
+      st.focusSet = set;
+    });
     ws.on('close', () => this.detach(ws));
     if (consumer !== undefined) this.deps.onConsumerConnected?.();
     for (const session of this.deps.sessions.values()) {
@@ -185,9 +299,9 @@ export class WsHub {
       // 水合(会话打开/重连时 GUI 拉取),本面只放实时与主链补发窗
       for (const f of session.bufferedFrames()) {
         if (isShadowEvent(f.e)) continue;
-        this.deliverTo(ws, f); // batch 客户端经合帧窗(重连补发即成批),老客户端逐帧
+        this.deliverTo(ws, f); // focus 过滤+batch 合帧窗(重连补发即成批)在 deliverTo 单点;老客户端逐帧
       }
-      for (const frame of session.pendingFrames()) this.deliverTo(ws, frame); // 挂起重发(P6 §4:表在会话)
+      for (const frame of session.pendingFrames()) this.deliverTo(ws, frame); // 挂起重发(P6 §4:表在会话;不受 focus 过滤)
     }
     // batch 客户端连接期补发即时收口：补发帧与老客户端同拍抵达(先于/同拍 open)——若留在 30ms 窗,
     // 补发将晚于上层 snapshot 水合(基线已抬高)到达,被客户端单调 seq 过滤丢弃(重连丢帧——e2e T4δ

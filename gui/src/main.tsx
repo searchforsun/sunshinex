@@ -13,6 +13,7 @@ import { applyUsageStats, readUsageStats } from './usage-stats';
 import { applyArtifactCards, readArtifactCards } from './artifact-cards';
 import { applyConciseMode, readConciseMode } from './concise-mode';
 import { installTouchModeTracker, shouldShowTooltip } from './touch-hover';
+import { initPillsTightObserver, initPopClampObserver } from './dom-observers';
 import './app.css';
 import './tool-io.css'; // 工具展开体 I/O 井统一单点(免触 app.css 用户在途编辑面)
 import './expose-gate.css'; // 远程连接门面微调(同上:单独成文件,不触 app.css 在途编辑面)
@@ -156,104 +157,19 @@ createRoot(root).render(
 // (主 dock/欢迎/辅助对话同走 ComposerCard 的 .sx-composer-foot)统一监听:溢出>1px 挂
 // 弹层视口钳位器(2026-10-24 用户裁定「弹窗尽量动态显示在视口内,可左右移动」):开出的
 // 弹层(.sx-menu-pop/.pill-pop/.proj-pop)若越出视口缘,水平 translate 平移回视口内(动态左右
-// 移动,不改锚定语义);关开/缩窗经 MO+resize 重扫,复位不残留。
-(() => {
-  // 2026-11-09 用户实测「分支弹窗还是被侧栏挤走」根修:右栏是兄弟层压在主对话区上(非裁剪祖先),
-  // 只钳视口=弹窗可越过主区右缘被侧栏盖住——可用区改=视口∩最近 .sx-main(缺席回退视口);
-  // 主区宽度变化(开合侧栏/拖宽)经 RO 即重扫(此前只听 DOM 插入与 window resize,侧栏开合两不沾)。
-  // 量测前清上次 translate(与组件自身 transform 独立属性,残留即污染量测)
-  const clampPop = (el: Element): void => {
-    const h = el as HTMLElement;
-    h.style.translate = '';
-    const b = h.getBoundingClientRect();
-    if (b.width === 0) return;
-    // 宿主面板边界(2026-11-09 用户实测审查页分支下拉仍挤走):主对话区或右侧栏——审查页分支下拉
-    // 锚在右栏内,closest('.sx-main') 为空=只钳视口,既不缩宽也不左移
-    const panel = h.closest('.sx-main, .sx-sidebar')?.getBoundingClientRect();
-    let left = 4;
-    let right = window.innerWidth - 4;
-    if (panel !== undefined) {
-      left = Math.max(left, panel.left + 4);
-      right = Math.min(right, panel.right - 4);
-    }
-    let dx = 0;
-    if (b.right > right) dx = right - b.right;
-    if (b.left + dx < left) dx = left - b.left;
-    h.style.translate = dx !== 0 ? `${Math.round(dx)}px 0` : '';
-  };
-  const scan = (): void => {
-    document.querySelectorAll('.sx-menu-pop, .pill-pop, .proj-pop').forEach(clampPop);
-  };
-  const mo = new MutationObserver(() => scan());
-  mo.observe(document.body, { childList: true, subtree: true });
-  window.addEventListener('resize', scan);
-  const ro = new ResizeObserver(scan);
-  ro.observe(document.documentElement);
-  const observeMains = (): void => {
-    document.querySelectorAll('.sx-main, .sx-sidebar').forEach((m) => ro.observe(m));
-  };
-  observeMains();
-  const mo2 = new MutationObserver(observeMains);
-  mo2.observe(document.body, { childList: true, subtree: true });
-  scan();
-})();
+// 移动,不改锚定语义);弹层开关经 MO 重扫,侧栏开合/缩窗经面板 RO 与 resize 重扫,复位不残留。
+// 2026-11-09 用户实测「分支弹窗还是被侧栏挤走」根修:可用区=视口∩最近 .sx-main/.sx-sidebar
+// (右栏是兄弟层压在主对话区上,只钳视口=弹窗可被侧栏盖住);量测前清上次 translate 防污染。
+// 4A-1 实现迁至 ./dom-observers.ts 单点可测:流式转录不再触发全文档弹层扫描
+// (MO 只认新增弹层节点,尺寸变化只听面板级 RO,rAF 合并批量钳位)。
+initPopClampObserver();
 
 // pills-tight(收「完全访问」标签/箭头与 effort 徽标,模型名转右缘渐隐省略);无溢出且距上次
 // 切换>400ms 时试摘——试摘前隐藏克隆量「展开态实际宽度」,展开装得下才真摘(否则塌缩态装得
 // 下→摘→复溢→重挂 400ms 频闪;旧「靠下一帧 RO 回收」在 foot 自身盒不变时恒成立不了)。
-(() => {
-  const managed = new WeakSet<Element>();
-  let lastToggle = 0;
-  const ro = new ResizeObserver((entries) => {
-    for (const entry of entries) judge(entry.target as HTMLElement);
-  });
-  /** 展开态(摘 pills-tight)内容实际宽:克隆脱流 max-content 量宽——scrollWidth 只对可见
-   *  flex 线有意义,塌缩态下量不出展开宽;position:absolute+width:max-content 解除容器钳 */
-  const expandedOverflows = (el: HTMLElement): boolean => {
-    const clone = el.cloneNode(true) as HTMLElement;
-    clone.classList.remove('pills-tight');
-    clone.setAttribute('aria-hidden', 'true');
-    clone.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:max-content;left:0;top:0;';
-    el.parentElement?.appendChild(clone);
-    const w = clone.scrollWidth;
-    clone.remove();
-    return w > el.clientWidth + 1;
-  };
-  const judge = (el: HTMLElement): void => {
-    const lbl = el.querySelector<HTMLElement>('.model-pill .pill-label');
-    const lblClipped = lbl !== null && lbl.scrollWidth > lbl.clientWidth + 1;
-    const over = el.scrollWidth - el.clientWidth;
-    const tight = el.classList.contains('pills-tight');
-    if (!tight && (over > 1 || lblClipped)) {
-      el.classList.add('pills-tight');
-      lastToggle = Date.now();
-    } else if (tight && over <= 1 && !lblClipped && Date.now() - lastToggle > 400 && !expandedOverflows(el)) {
-      el.classList.remove('pills-tight'); // 展开确能装下才摘(400ms 最小保持防抖)
-      lastToggle = Date.now();
-    }
-  };
-  const scan = (): void => {
-    for (const foot of document.querySelectorAll<HTMLElement>('.sx-composer-foot')) {
-      if (!managed.has(foot)) {
-        managed.add(foot);
-        ro.observe(foot);
-      }
-      // 异步模型名/语言加载只变子节点文本不变 foot 盒宽(RO 不触发):每次 DOM 变更顺带重判,
-      // 避免手机端模型名加载后 pills-tight 漏挂把发送钮顶出右缘
-      judge(foot);
-    }
-  };
-  let rafId = 0;
-  const scheduleScan = (): void => {
-    if (rafId !== 0) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = 0;
-      scan();
-    });
-  };
-  // 不监听 attributes,切换 pills-tight 不会回环触发 MutationObserver
-  const mo = new MutationObserver(scheduleScan);
-  mo.observe(document.body, { childList: true, subtree: true, characterData: true });
-  scan();
-})();
+// 4A-1 实现迁至 ./dom-observers.ts 单点可测:监听收窄到 foot 局部 MO+RO(per-foot 状态),
+// 探针期 probe-lock + 溢出宽缓存彻底关死塌缩态 60fps 克隆量宽回路;异步模型名/语言加载
+// 只变 foot 子节点文本(RO 不触发)仍由 foot 局部 MO 顺带重判,手机端不漏挂。
+initPillsTightObserver();
+
 freezeProbeInit(); // 冻结探针(localStorage 门控,默认关)

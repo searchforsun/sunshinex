@@ -892,6 +892,10 @@ export function createConnection(opts: ConnectionOpts): Connection {
         const t2 = setTimeout(() => finish(false), timeoutMs);
       });
     },
+    /** 4B-3 focus 上行（切会话/辅助列表变化时由连接装配层调用）：声明后服务端对本连接跳过
+     *  他会话 token/reasoning 细帧（状态边界帧恒达）;记账进 transport——每次（重）连 URL
+     *  直携 ?focus=&sides=，重连回放首拍即精准 */
+    sendFocus: (sessionId: string, sideIds?: string[]): void => transport.sendFocus(sessionId, sideIds),
     debug: { socket: (): WebSocket | undefined => transport.currentSocket() },
   };
 }

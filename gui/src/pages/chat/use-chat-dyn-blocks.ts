@@ -4,6 +4,15 @@ import type { ChatProps } from './chat-types';
 
 export type DynBlockKind = 'todo' | 'plan' | 'task' | 'bg';
 
+/** 末个谓词命中条目(倒序 for 单点,4B-1:取代 [...entries].reverse().find 的 O(N) 全列拷贝) */
+function lastBy<T extends ChatEntry>(entries: readonly ChatEntry[], pred: (e: ChatEntry) => boolean): T | undefined {
+  for (let i = entries.length - 1; i >= 0; i -= 1) {
+    const e = entries[i]!;
+    if (pred(e)) return e as T;
+  }
+  return undefined;
+}
+
 /**
  * 顶栏动态信息块簇(Chat 外提,D62 批I;2026-11-11 用户裁定「最近两轮中最后生效块」,中断轮额外
  * 回溯一轮):运行中=活值(转圈);收尾时把当前四类计数快照进历史(cap 2,最新在前,中断/跳过轮标记
@@ -80,7 +89,7 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
   useEffect(() => {
     if (!pendingCaptureRef.current || running || entries.length === 0 || sessionId === '') return;
     pendingCaptureRef.current = false;
-    const lastRun = [...entries].reverse().find((e) => e.kind === 'run');
+    const lastRun = lastBy<ChatEntry>(entries, (e) => e.kind === 'run');
     const state: 'done' | 'interrupted' = lastRun?.stopped === true ? 'interrupted' : 'done';
     const blocks: Array<{ kind: DynBlockKind; count: number; done?: number }> = [];
     // 待办快照只在「刚结束的轮内真的操作过待办」才落（2026-11-21 用户裁定）——否则旧计数会借
@@ -98,7 +107,10 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
   // 顶栏动态信息块(2026-11-11 用户裁定「最近两轮中最后生效块」,中断轮额外回溯一轮):
   // 运行中=活值(转圈);收尾时把当前四类计数快照进历史(cap 2,最新在前,中断/跳过轮标记 interrupted);
   // 每类取「最近的非零值」——运行中优先,否则最近快照;0 不显示
-  const dynBlocks = useMemo(() => {
+  // 4B-1 内容浅等复用:四类块 {kind,count,done,state} 全等即沿用旧数组引用——逐帧 new 数组曾
+  // 让 ChatTopbar memo 判等恒失配(顶栏子树逐帧重渲)。recompute 仍随依赖跑,只是零分配直通
+  const dynBlocksPrevRef = useRef<Array<{ kind: DynBlockKind; count: number; done: number; state: 'running' | 'done' }>>([]);
+  const dynBlocksComputed = useMemo(() => {
     // 数量=完整数量(2026-11-11 用户裁定「4 个待办就一直显示 4 个」:总数不随完成收缩);
     // 待办/团队任务=「最近两轮的最近一个版」:团队任务按 createdAt 落进最近两轮的 run 窗口,
     // 取最近一个有创建的窗口计数(2026-11-11 用户裁定「一个版包裹,比较好区分」);
@@ -118,8 +130,17 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
     }
     return [...byKind.values()];
   }, [running, todoActive, todoTotal, todoInWindow, sawPlanInRun, planCardCount, entries, board, taskRunning, bgRunning, agentTeamsOn, runBlocksHistory]);
+  const dynBlocks = useMemo(() => {
+    const prev = dynBlocksPrevRef.current;
+    if (prev.length === dynBlocksComputed.length && prev.every((p, i) => {
+      const c = dynBlocksComputed[i]!;
+      return p.kind === c.kind && p.count === c.count && p.done === c.done && p.state === c.state;
+    })) return prev;
+    dynBlocksPrevRef.current = dynBlocksComputed;
+    return dynBlocksComputed;
+  }, [dynBlocksComputed]);
   const lastLiveRun = running
-    ? [...entries].reverse().find((e) => e.kind === 'run' && e.streaming === true)
+    ? lastBy(entries, (e) => e.kind === 'run' && e.streaming === true)
     : undefined;
   const liveSteps = lastLiveRun?.stepsBase !== undefined ? Math.max(0, chatSteps - lastLiveRun.stepsBase) : chatSteps;
   const liveTokens = lastLiveRun?.tokensBase !== undefined ? Math.max(0, chatTokens - lastLiveRun.tokensBase) : chatTokens;

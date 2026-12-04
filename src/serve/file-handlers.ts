@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import * as http from 'node:http';
 import * as path from 'node:path';
 import type { SessionRuntime } from './session';
@@ -55,7 +55,6 @@ const INDEX_MAX_ENTRIES = 50_000;
 /** 索引缓存容量上限（观察项清偿）：TTL 管新鲜度不管回收——长驻 daemon 多项目搜索原无界累积
  *  （单条 ≤5 万路径条目）。超上限逐最旧插入项（Map 保序），被逐条目下次搜索原价重建（TTL 语义不变） */
 const PATH_INDEX_CACHE_CAP = 8;
-const pathIndexCache = new Map<string, ProjectPathIndex>();
 
 /** 批量 git 忽略判定(单进程 check-ignore --stdin,零 shell 拼接):返回入参中被忽略的相对路径集。
  *  git 缺席/基目录非仓库/任何失败 → 空集(优雅降级:忽略组为空,搜索行为与旧版一致) */
@@ -73,6 +72,35 @@ function gitIgnoredPaths(baseAbs: string, paths: string[]): Set<string> {
   } catch {
     return new Set(); // 非零退出=无命中或非仓库;spawn 失败(无 git)同此——两类都优雅空集
   }
+}
+
+/** 批量 git 忽略判定的异步版（4B-2 daemon 阻塞源异步化）：spawn + stdin 管道分批过滤,事件循环
+ *  不被 git 子进程阻塞。判定语义与同步版逐字节一致：stdout NUL 串解析；git 缺席（error 事件）/
+ *  非仓库/退出码非零（无命中等）→ 空集优雅降级（sync 版 catch 同语义——无命中时 stdout 恒空,
+ *  两版解析结果天然一致） */
+function gitIgnoredPathsAsync(baseAbs: string, paths: string[]): Promise<Set<string>> {
+  if (paths.length === 0) return Promise.resolve(new Set());
+  return new Promise((resolve) => {
+    const set = new Set<string>();
+    const chunks: Buffer[] = [];
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn('git', ['-C', baseAbs, 'check-ignore', '--stdin', '-z', '--'], {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+    } catch {
+      resolve(set); // spawn 同步抛（罕见）:优雅空集
+      return;
+    }
+    child.stdout?.on('data', (c: Buffer) => chunks.push(c));
+    child.on('error', () => resolve(set)); // 无 git 等:优雅空集（close 可能不再来,此处先行收口）
+    child.on('close', () => {
+      for (const p of Buffer.concat(chunks).toString('utf8').split('\0')) if (p !== '') set.add(p);
+      resolve(set);
+    });
+    child.stdin?.end(paths.join('\0'));
+  });
 }
 
 /** 项目路径索引构建（2026-10-24 用户裁定「搜索优先显示非 git 忽略项」重构）：波次 BFS——每波
@@ -147,26 +175,139 @@ export function walkTreeBounded(baseAbs: string, maxDirs: number, maxEntries: nu
   return { entries, truncated, gitIgnored };
 }
 
-/** ?query= 搜索：索引内存过滤（名包含，大小写不敏感）。2026-10-24 用户裁定「优先显示非 git
- *  忽略的文件和文件夹」——两段收集:非忽略组先行(满 100 截),忽略组以余量殿后并带 ignored 标
- *  (GUI 暗淡);组内保索引序(目录先/路径码点序)。truncated 双来源:索引构建触顶或任一组命中被裁 */
-function searchByIndex(baseAbs: string, query: string, refresh: boolean): { results: TreeSearchHit[]; truncated: boolean } {
-  const key = realPathOf(baseAbs) ?? baseAbs;
-  const now = Date.now();
-  const cached = pathIndexCache.get(key);
-  let index: ProjectPathIndex;
-  if (!refresh && cached !== undefined && now - cached.builtAt < PATH_INDEX_TTL_MS) {
-    index = cached;
-  } else {
-    const built = walkTreeBounded(baseAbs, INDEX_MAX_DIRS, INDEX_MAX_ENTRIES);
-    index = { builtAt: now, entries: built.entries, truncated: built.truncated, gitIgnored: built.gitIgnored };
-    pathIndexCache.set(key, index);
-    while (pathIndexCache.size > PATH_INDEX_CACHE_CAP) {
-      const oldest = pathIndexCache.keys().next().value;
-      if (oldest === undefined) break;
-      pathIndexCache.delete(oldest);
+const WAVE_YIELD_DIRS = 200;
+
+/** walkTreeBounded 的异步镜像（4B-2 daemon 阻塞源异步化）：波次 BFS 全链 fs.promises——
+ *  `readdir(withFileTypes)`/`stat`/批量 `git check-ignore --stdin`（spawn+stdin 管道）均异步,
+ *  每处理 200 目录经 `setImmediate` 让出事件循环（大仓索引构建不再整段抢占 Electron 主进程）。
+ *  遍历/分型/环路防护/双上限截断/排序与同步版逐语义一致（file-handlers.async.test deep-equal 锚,
+ *  sync 版 CLI/既有单测零改动保留）。 */
+async function walkTreeBoundedAsyncCore(baseAbs: string, maxDirs: number, maxEntries: number): Promise<{ entries: TreeSearchHit[]; truncated: boolean; gitIgnored: Set<string> }> {
+  const entries: TreeSearchHit[] = [];
+  const gitIgnored = new Set<string>();
+  let truncated = false;
+  let visited = 0;
+  let unyielded = 0; // 距上次让点已处理的目录数（让点纯调度,零状态影响）
+  const seen = new Set<string>([realPathOf(baseAbs) ?? baseAbs]);
+  let queue: Array<{ abs: string; rel: string }> = [{ abs: baseAbs, rel: '' }];
+  const yieldIfDue = async (): Promise<void> => {
+    unyielded += 1;
+    if (unyielded >= WAVE_YIELD_DIRS) {
+      unyielded = 0;
+      await new Promise<void>((r) => setImmediate(r));
     }
+  };
+  while (queue.length > 0) {
+    if (entries.length >= maxEntries || visited >= maxDirs) {
+      truncated = true;
+      break;
+    }
+    const nextQueue: Array<{ abs: string; rel: string }> = [];
+    const wavePaths: string[] = []; // 本波新条目相对路径(批量判 git 忽略)
+    for (const { abs: absDir, rel: relDir } of queue) {
+      visited += 1;
+      await yieldIfDue();
+      if (entries.length >= maxEntries || visited >= maxDirs) {
+        truncated = true;
+        break;
+      }
+      let dirents: fs.Dirent[];
+      try {
+        dirents = await fs.promises.readdir(absDir, { withFileTypes: true });
+      } catch {
+        continue; // 单层列举失败（权限面/竞态删除）：跳过该层继续其余分支
+      }
+      for (const d of dirents) {
+        if (entries.length >= maxEntries || visited >= maxDirs) {
+          truncated = true;
+          break;
+        }
+        if (IGNORED.has(d.name)) continue;
+        let kind: 'dir' | 'file' | undefined = d.isDirectory() ? 'dir' : d.isFile() ? 'file' : undefined;
+        if (kind === undefined) {
+          try {
+            const follow = await fs.promises.stat(path.join(absDir, d.name));
+            kind = follow.isDirectory() ? 'dir' : follow.isFile() ? 'file' : undefined;
+          } catch {
+            kind = undefined;
+          }
+        }
+        if (kind === undefined) continue;
+        const p = relDir === '' ? d.name : `${relDir}/${d.name}`;
+        entries.push({ path: p, name: d.name, kind });
+        wavePaths.push(p);
+        if (kind === 'dir') {
+          const absChild = path.join(absDir, d.name);
+          let real: string | undefined;
+          try {
+            real = await fs.promises.realpath(absChild);
+          } catch {
+            real = absChild; // realpath 落空（竞态删除）回字面——环路防护面语义同 sync 版回退
+          }
+          if (seen.has(real)) continue; // 环路（符号链接指回祖先）：不再入
+          seen.add(real);
+          nextQueue.push({ abs: absChild, rel: p });
+        }
+      }
+    }
+    // 本波批量判 git 忽略:忽略目录不入下波(内容不索引),路径入 gitIgnored 集(搜索降权+暗淡)
+    for (const p of await gitIgnoredPathsAsync(baseAbs, wavePaths)) gitIgnored.add(p);
+    queue = nextQueue.filter(({ rel }) => !gitIgnored.has(rel));
   }
+  entries.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
+    return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+  });
+  return { entries, truncated, gitIgnored };
+}
+
+/** 异步路径索引缓存面（4B-2）：与同步版 pathIndexCache 同 TTL/容量语义,按 root 维度另加单飞
+ *  inFlight Map——并发构建复用同一 Promise,防多连接同拍触发扫描雪崩。 */
+const pathIndexAsyncCache = new Map<string, ProjectPathIndex>();
+const pathIndexInFlight = new Map<string, Promise<ProjectPathIndex>>();
+
+export interface WalkTreeAsyncOpts {
+  maxDirs?: number;
+  maxEntries?: number;
+  /** true=强制重建（GUI 刷新钮 refresh=1 同语义）：跳过 TTL 缓存 */
+  refresh?: boolean;
+}
+
+/** 项目路径索引异步构建（4B-2,?query= 搜索面数据源切此）：输出集合/字段与同步 walkTreeBounded
+ *  完全一致；10s TTL 缓存语义不变；per-root 单飞——缓存冷窗内并发调用共享同一 in-flight Promise
+ *  （底层扫描恰一轮），失败方清 in-flight 不留悬挂。 */
+export async function walkTreeEntriesAsync(baseAbs: string, opts: WalkTreeAsyncOpts = {}): Promise<ProjectPathIndex> {
+  const key = realPathOf(baseAbs) ?? baseAbs;
+  const cached = pathIndexAsyncCache.get(key);
+  if (opts.refresh !== true && cached !== undefined && Date.now() - cached.builtAt < PATH_INDEX_TTL_MS) return cached;
+  const hit = pathIndexInFlight.get(key);
+  if (hit !== undefined) return hit;
+  const build = walkTreeBoundedAsyncCore(baseAbs, opts.maxDirs ?? INDEX_MAX_DIRS, opts.maxEntries ?? INDEX_MAX_ENTRIES).then(
+    (built) => {
+      pathIndexInFlight.delete(key);
+      const index: ProjectPathIndex = { builtAt: Date.now(), entries: built.entries, truncated: built.truncated, gitIgnored: built.gitIgnored };
+      pathIndexAsyncCache.set(key, index);
+      while (pathIndexAsyncCache.size > PATH_INDEX_CACHE_CAP) {
+        const oldest = pathIndexAsyncCache.keys().next().value;
+        if (oldest === undefined) break;
+        pathIndexAsyncCache.delete(oldest);
+      }
+      return index;
+    },
+    (err: unknown) => {
+      pathIndexInFlight.delete(key);
+      throw err;
+    },
+  );
+  pathIndexInFlight.set(key, build);
+  return build;
+}
+
+/** ?query= 搜索的异步版（4B-2）：索引构建走 walkTreeEntriesAsync（TTL+单飞）,内存过滤/两段收集/
+ *  截断保守口径与同步版逐语义一致（旧同步 searchByIndex+pathIndexCache 随 /tree 切异步退役——
+ *  sync walkTreeBounded 本身 CLI/既有单测零改动保留）。 */
+async function searchByIndexAsync(baseAbs: string, query: string, refresh: boolean): Promise<{ results: TreeSearchHit[]; truncated: boolean }> {
+  const index = await walkTreeEntriesAsync(baseAbs, { refresh });
   const needle = query.toLowerCase();
   const isIgnored = (e: TreeSearchHit): boolean => index.gitIgnored.has(e.path);
   const normal: TreeSearchHit[] = [];
@@ -500,7 +641,7 @@ export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: ht
   });
 }
 
-export function handleTree(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
+export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const url = urlOf(req);
   const query = (url.searchParams.get('query') ?? '').trim(); // 非空 = 递归搜索面（全层级）
   const rel = url.searchParams.get('path') ?? ''; // 缺 path 与 ?path= 空串同义=会话 root
@@ -526,8 +667,9 @@ export function handleTree(io: FileHandlerIo, req: http.IncomingMessage, res: ht
     return;
   }
   if (query !== '') {
-    // ?query= 走项目路径索引（TTL 缓存；refresh=1 强制重建——GUI 刷新钮），内存过滤名包含
-    const r = searchByIndex(abs, query, url.searchParams.get('refresh') === '1');
+    // ?query= 走项目路径索引（4B-2 异步构建:TTL 缓存+单飞;refresh=1 强制重建——GUI 刷新钮）,
+    // 内存过滤名包含——大仓索引构建不再阻塞 Electron 主进程
+    const r = await searchByIndexAsync(abs, query, url.searchParams.get('refresh') === '1');
     io.send(res, 200, { results: r.results, ...(r.truncated ? { truncated: true } : {}) });
     return;
   }

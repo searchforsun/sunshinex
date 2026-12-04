@@ -29,6 +29,7 @@ import { useRestoreLast } from './use-restore-last';
 import { useWindowDrag } from './window-shell';
 import { useAppLinks } from './use-app-links';
 import { useAppServices } from './use-app-services';
+import { AgentActivitiesContext } from './agent-activities-context';
 import { useAppOverlays } from './use-app-overlays';
 import { useAppTabs } from './use-app-tabs';
 import { useAppMenu } from './use-app-menu';
@@ -733,8 +734,10 @@ function AppShell(): JSX.Element {
     setOpeningSession(null);
     showOpError(err);
   });
-  /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H) */
-  const { onActivateTab, onTabMeta, services, bgRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
+  /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H);
+   *  4A-5:mergedAgentActivities 自 services 解耦,经 AgentActivitiesContext 下发——子智能体桶
+   *  高频整替只重渲染 'agent' 订阅页签,不再打穿全页签体 memo */
+  const { onActivateTab, onTabMeta, services, mergedAgentActivities, bgRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
   const activeTab = tabState.tabs.find((t) => t.uid === tabState.activeUid) ?? null;
 
   /** 右栏开合(从 WindowControls 内联抽单点):搜索「操作」分类与窗控钮共用同一语义 */
@@ -966,7 +969,11 @@ function AppShell(): JSX.Element {
   };
   return (
     <>
-      <AppShellPanes {...shellPanes} />
+      {/* 4A-5 子智能体活动下发面:mergedAgentActivities 经 Context 供 'agent' 页签订阅(AppShellPanes
+          树内),Provider 随 AppShellPanes 同域——无 Provider 的旧装配/测试桩落空桶缺省 */}
+      <AgentActivitiesContext.Provider value={mergedAgentActivities}>
+        <AppShellPanes {...shellPanes} />
+      </AgentActivitiesContext.Provider>
       {/* 手机档状态横幅（反馈轮「进入过程/异常态」）：kicked（被新设备接管，终态）> 链接已变更
           （隧道换发需重扫）> 连接面（connecting/reconnecting）。仅隧道进入档在座；本机直连零渲染。
           连接过程门在座期整体抑制（门面即更完整的连接/异常呈现，双层同显反而噪声）。

@@ -1,11 +1,18 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { memo } from 'react';
+import { memo, useCallback, useRef } from 'react';
 import type { ChatEntry, ChatState } from '../../chat-reducer';
 import { t } from '../../i18n';
 import { MessageList } from './MessageList';
 import type { MessageListProps } from './MessageList';
 import { SelActionsOverlay } from './SelActionsOverlay';
 import type { ChatProps } from './chat-types';
+
+/** G7 write 展开的 diff 寻址键:条目 callId 直取(无 callId 面 undefined——不拉 diff,恒单列现内容)。
+ *  4A-6 模块级单点:组件内联箭头每渲染换新引用,击穿 ToolEntryView/UnitView memo 判等面 */
+function callIdOf(entry: ChatEntry): string | undefined {
+  const cid = entry.callId;
+  return cid !== undefined && cid.length > 0 ? cid : undefined;
+}
 
 /**
  * 转录区(Chat 外提,D62 批I):更早历史提示条(失败重试/加载中)+ 记忆/学习技能回显点击委托
@@ -27,11 +34,14 @@ export const ChatTranscript = memo(function ChatTranscript(props: Omit<MessageLi
   onSideAsk: ChatProps['onSideAsk'];
 }): JSX.Element {
   const { history, setChat, onOpenMemory, onOpenLearned, onOpenTab, onTodoLocate, onSideAsk, entries, ...list } = props;
-  /** G7 write 展开的 diff 寻址键:条目 callId 直取(无 callId 面 undefined——不拉 diff,恒单列现内容) */
-  const callIdOf = (entry: ChatEntry): string | undefined => {
-    const cid = entry.callId;
-    return cid !== undefined && cid.length > 0 ? cid : undefined;
-  };
+  /** 4A-6 待办定位稳定化:待办行点击适配器经 ref 取最新宿主回调,零依赖 useCallback 恒稳——
+   *  内联箭头每渲染换新引用,流式逐帧击穿 ToolEntryView memo(千条会话逐帧全量重渲) */
+  const todoHandlersRef = useRef({ onOpenTab, onTodoLocate });
+  todoHandlersRef.current = { onOpenTab, onTodoLocate };
+  const onOpenTodosStable = useCallback((todos: Parameters<NonNullable<MessageListProps['onOpenTodos']>>[0], title?: string) => {
+    todoHandlersRef.current.onOpenTab?.('tasks');
+    todoHandlersRef.current.onTodoLocate?.(todos, title);
+  }, []);
   return (
     <>
       {history !== undefined && !history.complete && (
@@ -100,10 +110,7 @@ export const ChatTranscript = memo(function ChatTranscript(props: Omit<MessageLi
         {...list}
         entries={entries}
         callIdOf={callIdOf}
-        onOpenTodos={(todos, title) => {
-          onOpenTab?.('tasks');
-          onTodoLocate?.(todos, title);
-        }}
+        onOpenTodos={onOpenTodosStable}
       />
       </div>
     </>

@@ -14,6 +14,11 @@ import { useTurnLatest } from './use-live-changes';
 import { useUsageStats } from '../../usage-stats';
 import { useUiMode } from '../../ui-mode';
 
+/** 4A-6 测试装配面再导出:TurnLatestContext 与 RunChangesBar 同件消费,
+ *  memo 稳定性测试(memo-stability.test.tsx)单点取用 */
+export { TurnLatestContext } from './use-live-changes';
+export { TurnUndoContext } from './turn-undone-context';
+
 /** run 尾部操作条与变更汇总（D32 批C-1 拆分自 Chat.tsx）：Worked for 时长/复制/分叉钮与
  *  本轮改动文件变更条——纯渲染件，props 注入。行为零变化（Chat.test 为锚）。
  */
@@ -81,6 +86,9 @@ export function RunChangesBar({
   const [armed, setArmed] = useState<string | null>(null);
   const armTimer = useRef<number | undefined>(undefined);
   const office = useUiMode() === 'office';
+  // 4A-6 hook 顺序收口:useTurnLatest 提前到整轮撤销早退之前——早退面二态翻转(切换会话回来/
+  // 撤销持久化落档)曾让 hook 数逐渲染跳变(「Rendered more hooks than during the previous render」)
+  const latestByPath = useTurnLatest();
   // 整轮已撤销(持久化)→ 整条不渲染(切会话/重启回来也不复现,用户裁定)
   if (journalId !== '' && run?.runSeq !== undefined && undoApi.isRunUndone(journalId, run.runSeq)) return null;
   // 旧档 runmeta 兼容:目录项(porcelain '?? dir/' 带尾斜杠)不渲染(2026-11-13 用户裁定「文件夹不计入」;daemon 侧 diffChangeSets 已滤,此处兜旧盘档)
@@ -91,7 +99,6 @@ export function RunChangesBar({
   const turnOf = (path: string): TurnFileChange | undefined => run?.turn?.find((x) => x.path.replaceAll('\\', '/') === path.replaceAll('\\', '/'));
   // 可撤销=有前像 且 本轮是该文件最后一个改它的轮(后续轮次覆盖=只能看不能撤;TurnLatestContext
   // 由全 entries 汇总,服务端 staleness 闸门兜底)
-  const latestByPath = useTurnLatest();
   const undoable = (path: string): boolean => {
     const norm = path.replaceAll('\\', '/');
     const c = turnOf(norm);

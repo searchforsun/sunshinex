@@ -496,6 +496,64 @@ export function prependSeed(
   return { ...s, k, entries: mapped, history, structureVersion: s.structureVersion + 1 }; // 头部插入=结构变更
 }
 
+/** 尾槽快路径(4B-1):token 增量并入开启段的单槽补丁——内核 replaceAt 只换 openSeg 槽位
+ *  (token 事件同长度且 openSeg 恒列尾:任何入列路径先 sealSeg,开启段与列尾之间无条目),
+ *  上次映射缓存(mapCache)在位时复用并行数组/合并数组、只重映射该槽视图(mapOne 单条),
+ *  跳过全列 ②级扫描 + 产物遮蔽过滤 + mergeSplitThinking 全列扫描。
+ *  守卫条件(任一不满足即回退全量路径,正确性优先):
+ *  - 事件=token(reasoning 落 thinking 段,合并视图边界可能变——不快路径);
+ *  - 上下文可缓存(语言/基线与上次一致),新旧内核条目列等长、openSeg/openRun 游标不变;
+ *  - 变更槽恰一个(token replaceAt 语义,尾命中 O(1) 直判,未命中全列回扫确认);
+ *  - 变更槽为 assistant 段(thinking/run 换旧路径);且旧视图对象在合并数组中恰定位一次
+ *    (assistant 视图永不被思考流合并吞并/挪位,从尾回扫定位——流式段恒近列尾)。
+ *  命中时返回补丁后的映射数组并写回 mapCache(键=新内核态,后续帧 ②级复用不受扰);
+ *  产物遮蔽过滤对复用视图幂等(上一帧已滤,新视图无产物),跳过安全 */
+function patchTailTokenEntries(
+  prevK: KernelState,
+  nextK: KernelState,
+  runBases: Record<number, { steps: number; tokens: number }>,
+): ChatEntry[] | null {
+  if (nextK.entries.length !== prevK.entries.length || nextK.openSeg !== prevK.openSeg || nextK.openRun !== prevK.openRun) return null;
+  const hit = mapCache.get(prevK);
+  if (hit === undefined || hit.runBases !== runBases || hit.lang !== getLanguage()) return null;
+  const prevEntries = prevK.entries;
+  const nextEntries = nextK.entries;
+  const n = nextEntries.length;
+  if (n === 0) return null;
+  // 定位变更槽:尾槽引用不同即尾命中(流式常态);否则全列回扫确认恰一(token 事件语义内恒一,防御)
+  let idx = -1;
+  if (nextEntries[n - 1] !== prevEntries[n - 1]) {
+    idx = n - 1;
+  } else {
+    let diffs = 0;
+    for (let i = n - 1; i >= 0; i -= 1) {
+      if (nextEntries[i] !== prevEntries[i]) {
+        diffs += 1;
+        idx = i;
+      }
+    }
+    if (diffs !== 1) return null;
+  }
+  const ke = nextEntries[idx]!;
+  if (ke.kind !== 'assistant') return null; // thinking 合并边界/run 基线翻面走旧路径
+  const oldView = hit.parallel[idx];
+  if (oldView === null) return null;
+  // 旧视图在合并数组中的落位(尾回扫:流式段恒近列尾;定位失败=形态意外,回退全量)
+  let pos = -1;
+  for (let i = hit.mapped.length - 1; i >= 0; i -= 1) {
+    if (hit.mapped[i] === oldView) {
+      pos = i;
+      break;
+    }
+  }
+  if (pos < 0) return null;
+  const view = mapOne(ke, nextK.openSeg === ke.seq, runBases[ke.seq]);
+  const mapped = hit.mapped.slice();
+  mapped[pos] = view;
+  mapCache.set(nextK, { runBases, kernel: nextK.entries, parallel: hit.parallel.slice(0, idx).concat(view, hit.parallel.slice(idx + 1)), mapped, lang: hit.lang });
+  return mapped;
+}
+
 /** 事件面单点：内核归约(转录投影)+ 计数器归约会话统计 → 物化视图重映射。
  *  status: model-start 置 running(水位重置仅在 run 边界——model-start 每模型轮一次,run 内续轮
  *  不重置,否则多轮 run tokens 虚增)、done 回 idle;error 不动(G14.51:done 必发,收口让位) */
@@ -555,6 +613,12 @@ export function applySubagentChatEvent(s: ChatState, e: SessionEvent): ChatState
     next.runBases === s.runBases
   ) {
     return s;
+  }
+  // 4B-1 尾槽快路径:纯 token 增量并入开启段(同长度、单槽替换、基线未动)→ 单槽补丁直返,
+  // structureVersion 恒定(长度/首键/尾条 result 全不变——补丁语义保证)。未命中守卫即回退下方全量路径
+  if (e.type === 'token' && next.runBases === s.runBases) {
+    const patched = patchTailTokenEntries(s.k, k, next.runBases);
+    if (patched !== null) return { ...next, entries: patched, structureVersion: next.structureVersion };
   }
   // P1 structureVersion:成员变更 O(1) 差分——内核 append-only,长度/首键不变即成员集不变;
   // 第三条件:尾条目 result 引用跃迁(tool-result 原位配对——内核换条目对象、视图重映射后

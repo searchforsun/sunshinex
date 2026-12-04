@@ -13,7 +13,7 @@ import { SunxMark } from '../../sunx-icon';
 import { WelcomeLogo } from '../../welcome/welcome-logo';
 import { platformMeta } from '../../channel-platforms';
 import { useUsageStats } from '../../usage-stats';
-import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate } from './transcript-units';
+import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate, unitIndexOfEntryOf } from './transcript-units';
 import { rememberUnitHeight, unitHeightsFor } from './unit-heights';
 import { markProgBottom } from './use-chat-scroll';
 import { peekScrollAnchor } from './scroll-mem';
@@ -34,6 +34,27 @@ const RENDER_WINDOW_STEP = 300; // 手动回放步进(「显示更早」钮/滚�
 // 大块跳变变平滑渐进
 const RENDER_WINDOW_IDLE_STEP = 24;
 export const RENDER_WINDOW_MAX = 600; // 空闲回放天花板(沿旧入口窗口预算);超出部分仍走手动/滚顶回放
+/** 4A-6 空集单点:liveRunSegs 未折叠面恒返本值(引用稳定)——流式逐帧 new Set 会换新 renderUnit,
+ *  击穿 UnitView memo(整窗历史块逐帧全量重渲) */
+const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
+
+/** 4B-1 结构层签名单点:折叠集(hiddenKeys/collapsedRuns)的紧凑签名。两集均为引用稳定的小
+ *  Set(useChatFold useMemo/useState)——签名只在引用换新时重算一次(调用面 ref 守卫),流式
+ *  期 O(1) 直通;structureKey 由它派生,集内容变化必换签名 */
+function setSignature(set: ReadonlySet<string>): string {
+  if (set.size === 0) return '';
+  return Array.from(set).sort().join(',');
+}
+
+/** 结构层数据形态(4B-1 两层模型):结构键翻面时全量构建,纯内容帧(流式 token/thinking)时
+ *  仅尾槽补丁;dayGroups/units/三表/前缀和全部可跨帧复用引用 */
+interface DayGroup { key: string; label: string; entries: ChatEntry[] }
+interface TranscriptModel {
+  entries: ChatEntry[]; // 本次构建/补丁所对齐的 visible 快照
+  dayGroups: DayGroup[];
+  units: UnitSpan[];
+}
+
 /** 虚拟窗口旁路闸(2026-11-18 结构性改造):jsdom 无布局(clientHeight=0 / gBCR 全零),切片模型
  *  无从测量——整窗逐块直渲,测试面语义与旧实现一致;真浏览器(Chromium/Electron)走虚拟窗口 */
 const LAYOUT_FREE = typeof window !== 'undefined' && typeof window.navigator !== 'undefined' && /jsdom/i.test(window.navigator.userAgent);
@@ -407,7 +428,8 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const visible = useMemo(() => (windowed && cut > 0 ? entries.slice(cut) : entries), [windowed, entries, cut]);
   const hiddenCount = entries.length - visible.length;
   /** P1 派生冻结:日分组骨架 memo(区间切分随骨架缓存),成员数组 dayGroups 逐渲染按区间
-   *  slice 重绑最新条目引用(流式尾行实时)——语义与逐帧全量分组等价,省去逐帧 Intl 构造 */
+   *  slice 重绑最新条目引用(流式尾行实时)——语义与逐帧全量分组等价,省去逐帧 Intl 构造。
+   *  4B-1 起成员切片同样冻结(见 dayGroupsStruct/增量层),本 memo 保持原依赖 */
   const daySkeleton = useMemo(() => {
     const gs = groupEntriesByDay(visible);
     let start = 0;
@@ -419,6 +441,25 @@ export function MessageList(props: MessageListProps): JSX.Element {
     // 依赖=骨架判据四元组(visible 的切分只随 sv/seedGen/visibleCount/hiddenKeys 变)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [structureVersion, seedGen, visibleCount, hiddenKeys]);
+  /** 4B-1 结构签名(折叠集引用换新才重算签名,流式期 O(1)):structureKey=派生冻结主键 */
+  const hiddenKeysSigRef = useRef<{ set: ReadonlySet<string>; sig: string } | null>(null);
+  if (hiddenKeysSigRef.current === null || hiddenKeysSigRef.current.set !== hiddenKeys) hiddenKeysSigRef.current = { set: hiddenKeys, sig: setSignature(hiddenKeys) };
+  const collapsedRunsSigRef = useRef<{ set: ReadonlySet<string>; sig: string } | null>(null);
+  if (collapsedRunsSigRef.current === null || collapsedRunsSigRef.current.set !== collapsedRuns) collapsedRunsSigRef.current = { set: collapsedRuns, sig: setSignature(collapsedRuns) };
+  const structureKey = `${structureVersion}|${seedGen}|${hiddenKeysSigRef.current.sig}|${collapsedRunsSigRef.current.sig}`;
+  /** 结构层日分组(4B-1 冻结面):骨架区间切片只在结构键/骨架变化时重建,visible 经 ref 取
+   *  当拍快照(流式帧 visible 换新引用但结构键恒定——memo 不重跑,切片留在补丁链上) */
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  /** 4B-1 fix 全量条目实时镜像(ChatRail 直穿):ref 对象引用恒定、.current 恒为最新 entries——
+   *  ChatRail 整段 memo bail-out 期间悬停预览仍读到在途轮最新流式文本 */
+  const entriesMirrorRef = useRef(entries);
+  entriesMirrorRef.current = entries;
+  const dayGroupsStruct = useMemo<DayGroup[]>(() => daySkeleton.map((s) => ({
+    key: s.key,
+    label: s.label,
+    entries: visibleRef.current.slice(s.start, s.end),
+  })), [daySkeleton, structureKey]);
   /** 虚拟窗口(2026-11-18 结构性改造):窗口内条目按「块」挂载——只挂视口±overscan,上下 spacer
    *  占位;高度表实测优先/估算兜底,视口上方块高度变化同帧回钉 scrollTop(阅读位不动)。
    *  jsdom(无布局)整体旁路:整窗逐块直渲,测试面语义与旧实现逐字一致。 */
@@ -459,18 +500,15 @@ export function MessageList(props: MessageListProps): JSX.Element {
   /** 立即落账入口(换界前冲刷待办;RO effect 挂载时写入) */
   const flushHeightsRef = useRef<(() => void) | null>(null);
   const office = useUiMode() === 'office';
-  /** 日分组(块模型的组边界;memo 免逐渲染 Intl 构造) */
-  const dayGroups = useMemo(() => daySkeleton.map((s) => ({
-    key: s.key,
-    label: s.label,
-    entries: visible.slice(s.start, s.end),
-  })), [daySkeleton, visible]);
+  /** 日分组(块模型的组边界;结构层冻结——结构键不变时引用恒定,成员更新走增量补丁链) */
   /** 块序列(虚拟列表挂载单位;纯投影,不建 React 元素)。2026-11-18 全量模型:千条会话每次渲染
    *  重切全部分组会吃掉流式预算——按组缓存(键=组序号/键/首末条目;折叠态变更整表清空),渲染期
    *  只做扁平化(O(组数)+数组引用拷贝)。
    *  2026-11-19 流式/滑动去重渲:缓存命中还要校验成员条目引用逐位未变——span 对象是 UnitView
    *  memo 的身份指纹,末条正文流式增长时条目对象换新但缓存键不变,不重切=块被 memo 判等跳过,
-   *  正文冻住。成员引用有变即重切该组(只有变化组付 O(n),其余组仍复用旧 span 对象) */
+   *  正文冻住。成员引用有变即重切该组(只有变化组付 O(n),其余组仍复用旧 span 对象)
+   *  4B-1:重切进一步收敛为「结构层 memo(结构键翻面才全量)+ 增量尾槽补丁(纯内容帧只重切
+   *  变更条目所在组)」,组缓存跨两层共用 */
   const spanCacheRef = useRef(new Map<string, UnitSpan[]>());
   const spanEntriesRef = useRef(new Map<string, readonly ChatEntry[]>());
   const spanHiddenRef = useRef(hiddenKeys);
@@ -479,46 +517,154 @@ export function MessageList(props: MessageListProps): JSX.Element {
     spanCacheRef.current.clear();
     spanEntriesRef.current.clear();
   }
-  const units = useMemo(() => {
+  /** 单组切片(组缓存命中校验成员引用,未变组零重切):结构层与补丁层共用单点 */
+  const spansForGroup = useCallback((gi: number, g: DayGroup): UnitSpan[] => {
     const cache = spanCacheRef.current;
     const entriesCache = spanEntriesRef.current;
-    const out: UnitSpan[] = [];
-    const live = new Set<string>();
-    for (let gi = 0; gi < dayGroups.length; gi += 1) {
-      const g = dayGroups[gi]!;
-      const last = g.entries[g.entries.length - 1];
-      // 键只管分组身份(序号/日键/首末):成员集变化由下方条目引用逐位校验兜底——把
-      // structureVersion/seedGen 也放进键,会让一次工具落账(结构变更)整表 miss,
-      // 未变的组也跟着整组换 span/整组重渲;引用校验已覆盖插入/替换/切种
-      const key = `${gi}:${g.key}:${g.entries.length}:${g.entries[0]?.key ?? ''}:${last?.key ?? ''}`;
-      live.add(key);
-      const oldSpans = cache.get(key);
-      const oldEntries = entriesCache.get(key);
-      let spans = oldSpans;
-      if (spans !== undefined) {
-        if (oldEntries === undefined || oldEntries.length !== g.entries.length) {
-          spans = undefined;
-        } else {
-          for (let k = 0; k < g.entries.length; k += 1) {
-            if (oldEntries[k] !== g.entries[k]) { spans = undefined; break; }
-          }
+    const last = g.entries[g.entries.length - 1];
+    // 键只管分组身份(序号/日键/首末):成员集变化由下方条目引用逐位校验兜底——把
+    // structureVersion/seedGen 也放进键,会让一次工具落账(结构变更)整表 miss,
+    // 未变的组也跟着整组换 span/整组重渲;引用校验已覆盖插入/替换/切种
+    const key = `${gi}:${g.key}:${g.entries.length}:${g.entries[0]?.key ?? ''}:${last?.key ?? ''}`;
+    const oldSpans = cache.get(key);
+    const oldEntries = entriesCache.get(key);
+    let spans = oldSpans;
+    if (spans !== undefined) {
+      if (oldEntries === undefined || oldEntries.length !== g.entries.length) {
+        spans = undefined;
+      } else {
+        for (let k = 0; k < g.entries.length; k += 1) {
+          if (oldEntries[k] !== g.entries[k]) { spans = undefined; break; }
         }
       }
-      if (spans === undefined || spans.length === 0) {
-        const fresh = dayUnitSpans(gi, g.key, g.label, g.entries, hiddenKeys, office, isCommandEntry, isOfficeHiddenNotice);
-        // 组重建但只有尾块变化时,未变块沿用旧 span 对象(UnitView memo bail-out)
-        spans = oldSpans === undefined || oldEntries === undefined ? fresh : reuseUnchangedSpans(fresh, oldSpans, oldEntries, g.entries);
-        cache.set(key, spans);
-        entriesCache.set(key, g.entries);
-      }
+    }
+    if (spans === undefined || spans.length === 0) {
+      const fresh = dayUnitSpans(gi, g.key, g.label, g.entries, hiddenKeys, office, isCommandEntry, isOfficeHiddenNotice);
+      // 组重建但只有尾块变化时,未变块沿用旧 span 对象(UnitView memo bail-out)
+      spans = oldSpans === undefined || oldEntries === undefined ? fresh : reuseUnchangedSpans(fresh, oldSpans, oldEntries, g.entries);
+      cache.set(key, spans);
+      entriesCache.set(key, g.entries);
+    }
+    return spans;
+  }, [hiddenKeys, office]);
+  /** 组 → span 序号区间(补丁层定位该组在 units 中的落位;结构层构建时登记,补丁不越界) */
+  const groupSpanRangeRef = useRef<Array<{ start: number; end: number }>>([]);
+  const buildUnitsOf = useCallback((groups: readonly DayGroup[]): UnitSpan[] => {
+    const out: UnitSpan[] = [];
+    const ranges: Array<{ start: number; end: number }> = [];
+    const live = new Set<string>();
+    for (let gi = 0; gi < groups.length; gi += 1) {
+      const g = groups[gi]!;
+      const spans = spansForGroup(gi, g);
+      live.add(`${gi}:${g.key}:${g.entries.length}:${g.entries[0]?.key ?? ''}:${g.entries[g.entries.length - 1]?.key ?? ''}`);
+      ranges.push({ start: out.length, end: out.length + spans.length });
       for (let i = 0; i < spans.length; i += 1) out.push(spans[i]!);
     }
+    const cache = spanCacheRef.current;
+    const entriesCache = spanEntriesRef.current;
     if (cache.size > live.size * 2) {
       for (const k of cache.keys()) if (!live.has(k)) cache.delete(k);
       for (const k of entriesCache.keys()) if (!live.has(k)) entriesCache.delete(k);
     }
+    groupSpanRangeRef.current = ranges;
     return out;
-  }, [dayGroups, hiddenKeys, office, structureVersion, seedGen]);
+  }, [spansForGroup]);
+  const unitsStruct = useMemo(() => buildUnitsOf(dayGroupsStruct), [buildUnitsOf, dayGroupsStruct]);
+  /** 4B-1 两层模型接线:结构键翻面=整模型换新;纯内容帧(entries 换新引用、结构键恒定)=
+   *  尾槽补丁(定位唯一变更槽——回扫比对,非尾槽/多槽=全量回退,零几何差异=零工作直通);
+   *  补丁失败回退=按当拍骨架+visible 现算(组缓存共用,span 身份尽量保留)。快照/统计帧
+   *  (usage/step:数组换新、元素引用全同)=零工作直通 */
+  const modelCacheRef = useRef<TranscriptModel | null>(null);
+  const modelKeyRef = useRef('');
+  let dayGroups: DayGroup[];
+  let units: UnitSpan[];
+  let patchedUnitIdx = -1;
+  /** 全量回退(结构层 memo 未随内容帧重跑的罕见形态):按当拍骨架+visible 现算(组缓存共用) */
+  const fullRebuild = (): { dayGroups: DayGroup[]; units: UnitSpan[] } => {
+    const groups = daySkeleton.map((s) => ({ key: s.key, label: s.label, entries: visible.slice(s.start, s.end) }));
+    return { dayGroups: groups, units: buildUnitsOf(groups) };
+  };
+  if (modelKeyRef.current !== structureKey || modelCacheRef.current === null) {
+    modelKeyRef.current = structureKey;
+    modelCacheRef.current = { entries: visible, dayGroups: dayGroupsStruct, units: unitsStruct };
+    dayGroups = dayGroupsStruct;
+    units = unitsStruct;
+  } else if (visible === modelCacheRef.current.entries) {
+    const cached = modelCacheRef.current;
+    dayGroups = cached.dayGroups;
+    units = cached.units;
+  } else {
+    const cached = modelCacheRef.current;
+    const prev = cached.entries;
+    const n = visible.length;
+    if (n !== prev.length) {
+      // 长度变化(窗口回放切点位移等):全量回退
+      const rebuilt = fullRebuild();
+      dayGroups = rebuilt.dayGroups;
+      units = rebuilt.units;
+      modelCacheRef.current = { entries: visible, dayGroups, units };
+    } else {
+      // 等长:尾部回扫定位变更槽(槽 (i,n) 逐位相等):i<0=零变更统计帧(仅换快照直通);
+      // i=n-1=恰尾槽变更(流式常态)→补丁;其余=多槽/中位变更(工具结果原位补图等)→全量回退
+      let i = n - 1;
+      while (i >= 0 && visible[i] === prev[i]) i -= 1;
+      if (i < 0) {
+        modelCacheRef.current = { ...cached, entries: visible }; // 零元素变更:仅换快照
+        dayGroups = cached.dayGroups;
+        units = cached.units;
+      } else if (i === n - 1) {
+        const patch = patchTailModel(cached, visible[n - 1]!);
+        if (patch !== null) {
+          dayGroups = patch.dayGroups;
+          units = patch.units;
+          patchedUnitIdx = patch.unitIdx;
+          modelCacheRef.current = { entries: visible, dayGroups, units };
+        } else {
+          const rebuilt = fullRebuild();
+          dayGroups = rebuilt.dayGroups;
+          units = rebuilt.units;
+          modelCacheRef.current = { entries: visible, dayGroups, units };
+        }
+      } else {
+        const rebuilt = fullRebuild();
+        dayGroups = rebuilt.dayGroups;
+        units = rebuilt.units;
+        modelCacheRef.current = { entries: visible, dayGroups, units };
+      }
+    }
+  }
+  /** 尾槽补丁(唯一变更槽=流式尾条):组内条目换新→该组重切(单组,组缓存复用其余 span)→
+   *  units 数组槽位替换。三表/前缀和键序不变故上游复用;组块数意外变化即放弃(返回 null 回退) */
+  function patchTailModel(cached: TranscriptModel, tail: ChatEntry): { dayGroups: DayGroup[]; units: UnitSpan[]; unitIdx: number } | null {
+    const ui = unitIndexOfEntryRef.current.get(tail.key);
+    if (ui === undefined) return null; // 不在任何块(office 隐藏等):交由回退分支
+    const u = cached.units[ui];
+    if (u === undefined) return null;
+    const g = cached.dayGroups[u.group];
+    const range = groupSpanRangeRef.current[u.group];
+    if (g === undefined || range === undefined) return null;
+    let idxInGroup = -1;
+    for (let k = u.start; k < u.end; k += 1) {
+      if (g.entries[k]!.key === tail.key) {
+        idxInGroup = k;
+        break;
+      }
+    }
+    if (idxInGroup < 0) return null;
+    const newGroupEntries = g.entries.slice();
+    newGroupEntries[idxInGroup] = tail;
+    const newGroups = cached.dayGroups.slice();
+    newGroups[u.group] = { ...g, entries: newGroupEntries };
+    const spans = spansForGroup(u.group, newGroups[u.group]!);
+    if (spans.length !== range.end - range.start) return null; // 块数变化(遮蔽/折叠翻面):回退全量
+    const newUnits = cached.units.slice();
+    for (let k = 0; k < spans.length; k += 1) newUnits[range.start + k] = spans[k]!;
+    if (newUnits[ui] === cached.units[ui]) return null; // span 未换新(内容面意外):回退保等价
+    return { dayGroups: newGroups, units: newUnits, unitIdx: ui };
+  }
+  /** 补丁位镜像(offsets 尾段重算/派生集复用判据) */
+  const patchedUnitIdxRef = useRef(patchedUnitIdx);
+  patchedUnitIdxRef.current = patchedUnitIdx;
   /** 渲染期取组条目(2026-11-19:renderUnit 回调不再以 dayGroups 身份为依赖——流式每帧 dayGroups
    *  换新会让回调换新→UnitView 全量重渲;组内容变化已由上方成员引用校验反映为 span 换新 */
   const dayGroupsRef = useRef(dayGroups);
@@ -534,37 +680,94 @@ export function MessageList(props: MessageListProps): JSX.Element {
   }, [entries]);
   /** 在途轮已被折叠(用户点了「运行中 …」行):该轮 seg 块走 runFolded 面 */
   const liveRunFolded = liveRunKey !== undefined && collapsedRuns.has(liveRunKey);
-  /** 在途轮块集(run 条起、到下个 user 前):行亮度调档作用域(与折叠无关,只随运行态变) */
-  const liveRunUnitKeys = useMemo(() => {
-    const out = new Set<string>();
-    if (liveRunKey === undefined) return out;
-    let inRun = false;
-    for (const u of units) {
-      if (u.kind === 'run') inRun = u.key === liveRunKey;
-      else if (u.kind === 'user') inRun = false;
-      if (inRun) out.add(u.key);
+  /** 在途轮块集(run 条起、到下个 user 前):行亮度调档作用域(与折叠无关,只随运行态变)。
+   *  4B-1 引用稳定化:集合只随「在途轮 key」或块序列结构翻面而变——尾槽补丁(span 换新键序
+   *  不变)沿用旧 Set 引用,流式逐帧零重算 */
+  const liveRunUnitKeysCacheRef = useRef<{ units: UnitSpan[]; key: string | undefined; set: ReadonlySet<string> } | null>(null);
+  const liveRunUnitKeys = (() => {
+    const c = liveRunUnitKeysCacheRef.current;
+    if (c !== null && c.key === liveRunKey) {
+      if (c.units === units) return c.set;
+      const i = patchedUnitIdxRef.current;
+      if (
+        i >= 0 && i < units.length && c.units.length === units.length
+        && (i === 0 || c.units[i - 1] === units[i - 1])
+        && (i + 1 >= units.length || c.units[i + 1] === units[i + 1])
+      ) {
+        liveRunUnitKeysCacheRef.current = { ...c, units };
+        return c.set;
+      }
     }
-    return out;
-  }, [units, liveRunKey]);
-  const liveRunSegs = useMemo(() => {
     const out = new Set<string>();
-    if (liveRunKey === undefined || !liveRunFolded) return out;
+    if (liveRunKey !== undefined) {
+      let inRun = false;
+      for (const u of units) {
+        if (u.kind === 'run') inRun = u.key === liveRunKey;
+        else if (u.kind === 'user') inRun = false;
+        if (inRun) out.add(u.key);
+      }
+    }
+    liveRunUnitKeysCacheRef.current = { units, key: liveRunKey, set: out };
+    return out;
+  })();
+  /** 在途轮 seg 块集(4A-6 引用稳定化):未折叠面恒返 EMPTY_STRING_SET;折叠面键集不变沿用旧
+   *  Set 引用(prev 逐位校验)——流式逐帧换新 Set 曾让 renderUnit 每帧换新,击穿 UnitView memo
+   *  (整窗历史块逐帧全量重渲)。键集真变(折叠中该轮增/减段)才换新引用 */
+  const liveRunSegsPrevRef = useRef<ReadonlySet<string>>(EMPTY_STRING_SET);
+  const liveRunSegs = useMemo<ReadonlySet<string>>(() => {
+    if (liveRunKey === undefined || !liveRunFolded) {
+      liveRunSegsPrevRef.current = EMPTY_STRING_SET;
+      return EMPTY_STRING_SET;
+    }
+    const out = new Set<string>();
     let cur: string | undefined;
     for (const u of units) {
       if (u.kind === 'run') cur = u.key;
       else if (u.kind === 'user') cur = undefined;
       else if (u.kind === 'seg' && cur === liveRunKey) out.add(u.key);
     }
+    const prev = liveRunSegsPrevRef.current;
+    if (prev.size === out.size) {
+      let same = true;
+      for (const k of out) if (!prev.has(k)) { same = false; break; }
+      if (same) return prev;
+    }
+    liveRunSegsPrevRef.current = out;
     return out;
   }, [units, liveRunKey, liveRunFolded]);
 
-  const unitIndexByKey = useMemo(() => new Map(units.map((u, i) => [u.key, i])), [units]);
+  /** 4B-1 三表缓存(unitIndexByKey/unitIndexOfEntry/userUnitIdx):键=块键集与序——结构翻面
+   *  (全量)才重建;尾槽补丁(span 换新、键序不变)沿用旧表引用,仅换缓存数组指纹;
+   *  邻位校验(补丁槽前后引用逐位相等)守住复用前提 */
+  const mapsCacheRef = useRef<{ units: UnitSpan[]; byKey: Map<string, number>; ofEntry: Map<string, number>; userIdx: number[] } | null>(null);
+  let unitIndexByKey: Map<string, number>;
+  let unitIndexOfEntry: Map<string, number>;
+  let userUnitIdx: number[];
+  const mapsCached = mapsCacheRef.current;
+  const patchIdx = patchedUnitIdx;
+  if (mapsCached !== null && mapsCached.units === units) {
+    unitIndexByKey = mapsCached.byKey;
+    unitIndexOfEntry = mapsCached.ofEntry;
+    userUnitIdx = mapsCached.userIdx;
+  } else if (
+    mapsCached !== null && patchIdx >= 0 && mapsCached.units.length === units.length
+    && mapsCached.units[patchIdx] !== units[patchIdx]
+    && (patchIdx === 0 || mapsCached.units[patchIdx - 1] === units[patchIdx - 1])
+    && (patchIdx + 1 >= units.length || mapsCached.units[patchIdx + 1] === units[patchIdx + 1])
+  ) {
+    mapsCacheRef.current = { ...mapsCached, units };
+    unitIndexByKey = mapsCached.byKey;
+    unitIndexOfEntry = mapsCached.ofEntry;
+    userUnitIdx = mapsCached.userIdx;
+  } else {
+    unitIndexByKey = new Map(units.map((u, i) => [u.key, i] as const));
+    unitIndexOfEntry = unitIndexOfEntryOf(units, dayGroups);
+    const idxs: number[] = [];
+    for (let i = 0; i < units.length; i += 1) if (units[i]!.kind === 'user') idxs.push(i);
+    userUnitIdx = idxs;
+    mapsCacheRef.current = { units, byKey: unitIndexByKey, ofEntry: unitIndexOfEntry, userIdx: userUnitIdx };
+  }
   /** 用户气泡块序号(刻度加亮按模型二分:线所属轮=块顶≤判定线的最后一枚用户块) */
-  const userUnitIdx = useMemo(() => {
-    const out: number[] = [];
-    for (let i = 0; i < units.length; i += 1) if (units[i]!.kind === 'user') out.push(i);
-    return out;
-  }, [units]);
   const userUnitIdxRef = useRef(userUnitIdx);
   userUnitIdxRef.current = userUnitIdx;
   /** 刻度加亮模型反查(线=内容坐标;offsetsRef 同空间):不依赖挂载窗,长正文轮也不断档 */
@@ -590,21 +793,38 @@ export function MessageList(props: MessageListProps): JSX.Element {
   }, []);
   unitIndexByKeyRef.current = unitIndexByKey;
   unitsRef.current = units;
-  /** 条目 key → 块序号(刻度跳转/未挂载定位用;段内条目指向所在段块) */
-  const unitIndexOfEntry = useMemo(() => {
-    const m = new Map<string, number>();
-    units.forEach((u, i) => {
-      if (u.kind === 'day') return;
-      const g = dayGroups[u.group]!.entries;
-      for (let k = u.start; k < u.end; k += 1) m.set(g[k]!.key, i);
-    });
-    return m;
-  }, [units, dayGroups]);
   unitIndexOfEntryRef.current = unitIndexOfEntry;
   const virtual = !LAYOUT_FREE && viewH > 0 && units.length > 0;
   const virtualRef = useRef(virtual);
   virtualRef.current = virtual;
-  const offsets = useMemo(() => prefixOffsets(units, heightsRef.current), [units, heightVer]);
+  /** 前缀和(4B-1 增量层):结构翻面/高度落账=全量重算;尾槽补丁=仅自补丁位起重算尾段
+   *  (heightVer 未变 ⇒ 前段高度表快照有效),前段偏移值逐位不变(earlier offsets untouched),
+   *  流式尾条恰列尾时重算循环长度 1 */
+  const offsetsCacheRef = useRef<{ units: UnitSpan[]; heightVer: number; arr: number[] } | null>(null);
+  const offsets = useMemo(() => {
+    const c = offsetsCacheRef.current;
+    if (c !== null && c.heightVer === heightVer && c.units !== units) {
+      const i = patchedUnitIdxRef.current;
+      if (
+        i >= 0 && i < units.length && c.units.length === units.length && c.units[i] !== units[i]
+        && (i === 0 || c.units[i - 1] === units[i - 1])
+        && (i + 1 >= units.length || c.units[i + 1] === units[i + 1])
+      ) {
+        const arr = c.arr.slice();
+        let acc = arr[i]!;
+        for (let k = i; k < units.length; k += 1) {
+          const u = units[k]!;
+          acc += heightsRef.current.get(u.key) ?? unitEstimate(u.kind, u.entryKind, u.est);
+          arr[k + 1] = acc;
+        }
+        offsetsCacheRef.current = { units, heightVer, arr };
+        return arr;
+      }
+    }
+    const arr = prefixOffsets(units, heightsRef.current);
+    offsetsCacheRef.current = { units, heightVer, arr };
+    return arr;
+  }, [units, heightVer]);
   offsetsRef.current = offsets;
   const totalH = offsets[units.length] ?? 0;
   /** 贴底窗向上加宽块数(2026-11-25 运行轮白屏二修):贴底时渲染窗=模型尾部切片(流式增行
@@ -1151,6 +1371,8 @@ export function MessageList(props: MessageListProps): JSX.Element {
    *  请求下达即置 handled 防重入，完成后 onRevealDone 清宿主信号（切回不重复跳） */
   const revealEntryRef = useRef(revealEntry);
   revealEntryRef.current = revealEntry;
+  /** 4B-1 onReveal 稳定包装(ChatRail memo 判等面):revealEntry 每渲染重建,经 ref 取最新 */
+  const onRevealStable = useCallback((key: string): boolean => revealEntryRef.current(key), []);
   const revealDoneRef = useRef<(() => void) | undefined>(props.onRevealDone);
   revealDoneRef.current = props.onRevealDone;
   const revealHandledRef = useRef(0);
@@ -1366,7 +1588,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
       }}
     >
         {/* 2026-10-26 对话刻度导航条:左侧 sticky 悬浮(不参与内容流),余量自适应显隐 */}
-        <ChatRail entries={entries} chatScrollRef={chatScrollRef} sideChat={sideChat} onReveal={revealEntry} activeKeyAt={activeUserKeyAt} />
+        <ChatRail entries={entries} entriesRef={entriesMirrorRef} structureVersion={structureVersion} seedGen={seedGen} chatScrollRef={chatScrollRef} sideChat={sideChat} onReveal={onRevealStable} activeKeyAt={activeUserKeyAt} />
         {/* 空会话=对应欢迎页 hero(2026-11-17 用户裁定「去掉过时空态,空会话直接显示对应欢迎页」:
             标准会话=WelcomeLogo+欢迎标语(与欢迎页同件同尺),Sunx 会话=SunxMark 名片标+目标标语;
             通道会话=平台大图标+「新会话」(2026-11-22 用户裁定「改回欢迎页样式,图标随应用」——
