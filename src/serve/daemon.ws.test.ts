@@ -484,11 +484,14 @@ test('⑥.2 挂起帧绕过合批直发;batch 客户端断线重连补发完整�
           const r = await fetch(`${ctx.http}/approval/${bApproval.pid}`, { method: 'POST', headers: ctx.H, body: JSON.stringify({ decision: 'allow' }) });
           assert.equal(r.status, 200, '回执应 200');
           await waitFor(() => eventFramesOf(b.frames).some((f) => f.e.type === 'done'), 10_000);
-          // 无丢失:补发+实时事件帧 seq 自 1 起连续升列(单会话 daemon,全局 seq 无跨会话占号)
+          // 无丢失：补发+实时事件帧 seq 单调升列、且仍覆盖首帧 seq=1（4B-3 合帧窗后,窗内相邻 token
+          // 帧合并取末帧 seq——中间 seq 不再逐帧出现是合并的既定语义,信息以 text 拼接全保;
+          // 逐帧连续断言已由老客户端面 ⑤ 锚定,batch 面改锚单调+内容等价）
           const seqs = eventFramesOf(b.frames).map((f) => f.seq);
           assert.ok(seqs.length >= 2, '事件帧非空');
           assert.equal(seqs[0], 1, '首帧 seq=1(补发自缓冲头)');
-          for (let i = 1; i < seqs.length; i++) assert.equal(seqs[i], seqs[i - 1]! + 1, `seq 连续无丢失 @${i}`);
+          for (let i = 1; i < seqs.length; i++) assert.ok(seqs[i]! > seqs[i - 1]!, `seq 单调升列 @${i}`);
+          assert.ok(eventFramesOf(b.frames).filter((f) => f.e.type === 'token').map((f) => f.e.text ?? '').join('').includes('written'), 'token 拼接含 reply 正文（合并信息全保）');
           assert.ok(b.frames.every((f) => f.kind === 'batch' || f.kind === 'approval'), '重连面也零散帧 event');
         } finally {
           b.ws.close();
@@ -498,4 +501,20 @@ test('⑥.2 挂起帧绕过合批直发;batch 客户端断线重连补发完整�
       }
     },
   );
+});
+
+test('⑥.3 4B-3 合帧窗：batch 客户端 30ms 窗内同会话连续 token 合并——text 逐字拼接、seq 取末帧', async () => {
+  await withWsDaemon(new ScriptedAdapter(['{"done":true,"reply":"abcdef"}']), async (ctx) => {
+    const { ws, frames } = (await openCollecting(`${ctx.ws}/?batch=1`)) as { ws: WebSocket; frames: AnyFrame[] };
+    try {
+      await ctx.post('流式一轮');
+      await waitFor(() => eventFramesOf(frames).some((f) => f.e.type === 'done'), 10_000);
+      assert.ok(frames.every((f) => f.kind === 'batch'), 'batch 客户端只收 batch 帧');
+      const tokens = eventFramesOf(frames).filter((f) => f.e.type === 'token');
+      assert.equal(tokens.map((f) => f.e.text ?? '').join(''), 'abcdef', 'token text 拼接=reply 正文（合并语义等价）');
+      assert.equal(tokens.length, 1, '同步逐字符 6 连 token 全在单窗内——合并为 1 帧');
+    } finally {
+      ws.close();
+    }
+  });
 });

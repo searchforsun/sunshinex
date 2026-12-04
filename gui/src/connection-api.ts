@@ -520,6 +520,10 @@ export interface Connection {
    *  resolve(true),超时 resolve(false)(调用方自决兜底)——欢迎页接力提交先等开门:daemon 广播
    *  事件帧不排队,握手期发出的提交其 run/token 帧永久丢失(GUI 停在等待待态空转) */
   whenOpen(timeoutMs?: number): Promise<boolean>;
+  /** 4B-3 focus 上行（连接装配层切会话/辅助列表变化时调用）：声明本连接关注的会话集
+   *  （开会话+辅助会话）——服务端据此跳过他会话 token/reasoning 细帧（状态边界帧恒达）。
+   *  从未调用的连接=旧客户端形态全量广播零破坏;sessionId 空串（欢迎页）=不声明 no-op */
+  sendFocus(sessionId: string, sideIds?: string[]): void;
   /** 测试钩子（e2e 断链注入专用）：当前底层 socket（无连接 undefined）——产品面勿消费 */
   debug: { socket(): WebSocket | undefined };
 }

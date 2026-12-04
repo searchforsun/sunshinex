@@ -297,5 +297,22 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
     };
     // 装配一次:回调闭包固定取首渲染值,可变面全经 ref 转发(原 AppShell 内联 effect 同口径)
   }, []);
+  // 4B-3 focus 上行单点（brief 裁定:openSessionId 变化与 side 列表变化时经 sendFocus 上行,
+  // debounce/合并不强求——切会话频率低）:本装配每次 App 渲染都在场,focus 键由 ref 现算——
+  // App 随 openSessionId/辅助列表变更重渲染时键变即重发;连接就位（connInstance 非空）才发,
+  // 欢迎页 sessionRef 为空串由 transport 侧 no-op（不声明=全量,旧客户端形态）。服务端语义:
+  // focusSet=开会话+辅助会话,他会话 token/reasoning 被滤,状态边界帧恒达;从未上行过的连接
+  // （含旧客户端/测试工具）全量广播零破坏。
+  const focusSideIds = [...deps.sideParentRef.current.entries()]
+    .filter(([, parent]) => parent === deps.sessionRef.current)
+    .map(([sid]) => sid)
+    .sort();
+  const focusKey = `${deps.sessionRef.current}|${focusSideIds.join(',')}`;
+  useEffect(() => {
+    if (connInstance === null) return;
+    connInstance.sendFocus(deps.sessionRef.current, focusSideIds);
+    // 键=focusKey 现算串（connInstance 就位/会话或辅助列表变化即重发）;refs 现读免陈旧
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connInstance, focusKey]);
   return connInstance;
 }

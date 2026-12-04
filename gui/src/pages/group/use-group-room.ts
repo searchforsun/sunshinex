@@ -89,6 +89,8 @@ export function useGroupRoom(opts: {
   /** 回到底部钮显隐（2026-11-28 三轮裁定「发送按钮正上方要有回到底部按钮」）：非贴底(80px 同主对话)即显 */
   const [atBottom, setAtBottom] = useState(true);
   const cursorRef = useRef(0);
+  /** 4B-3 详情 rev 水位：轮询判等单点（同 rev 即短路）;NaN=未种/rev 缺席（旧 daemon 退化为逐拍刷新） */
+  const detailRevRef = useRef<number>(Number.NaN);
   const messagesRef = useRef<SunxRoomMessage[]>([]);
   const atBottomRef = useRef(true);
   /** run 收尾跳高亮自灭定时器（revealSeq 3s 自灭） */
@@ -147,6 +149,8 @@ export function useGroupRoom(opts: {
         conn.sunxGroupMessages(groupId, { limit: 200 }),
       ]);
       setDetail(d);
+      // 4B-3：装载即种 rev 水位——随后轮询同 rev 直接短路（不重 setDetail）
+      detailRevRef.current = typeof d.rev === 'number' ? d.rev : Number.NaN;
       // 滚动位置恢复（2026-11-28 七轮）：上次离开时的 scrollTop 初载回放（内容高度基本同构）；
       // 无存档=贴底跟随（atBottomRef 缺省 true,跟随 effect 兜底）。有存档先落非贴底——
       // 否则首帧 [messages] 跟随 effect 抢先跳底,rAF 恢复被顶掉
@@ -229,18 +233,48 @@ export function useGroupRoom(opts: {
 
   // 成员状态（running/awaiting）刷新：ask_question 挂起在成员会话，群页据此弹同一张 ask 卡并跳转。
   // 2026-11-30 群聊卡顿轮：daemon 每拍都回全新 JSON,身份永不同——按签名判等,无变化不 setDetail
-  // （旧实现每 1.5s 无条件 setState=整页全量气泡重渲,滚动/打字全被轮询打断）
-  const detailSigRef = useRef('');
+  // （旧实现每 1.5s 无条件 setState=整页全量气泡重渲,滚动/打字全被轮询打断）。
+  // 4B-3 rev 判等轮：daemon 详情响应带单调整数 rev（任何 detail 可见变更自增,sunx-groups
+  // 群指纹单点）——相等即 O(1) 短路:不 setState、不做全量 JSON.stringify（旧签名轮每拍
+  // stringify 整 detail 是本页 1.5s 恒定 CPU 开销病根）。rev 缺席（旧 daemon）⇒ NaN≠NaN
+  // 恒判变化=退化为逐拍刷新（与旧签名轮前行为等价,只少 stringify）。document.hidden 暂停
+  // interval;visibilitychange 回可见立即拉一次并恢复。
   useEffect(() => {
-    const id = window.setInterval(() => {
+    detailRevRef.current = Number.NaN; // 切群复位:新群首拍必刷新
+    let timer: number | undefined = undefined;
+    const tick = (): void => {
+      if (document.hidden) return; // 暂停双保险（事件丢失/节拍竞态时零拉取兜底）
       void conn.sunxGroupDetail(groupId).then((d) => {
-        const sig = JSON.stringify(d);
-        if (sig === detailSigRef.current) return;
-        detailSigRef.current = sig;
+        const rev = typeof d.rev === 'number' ? d.rev : Number.NaN;
+        if (rev === detailRevRef.current) return; // O(1) 判等:零 setState 零 stringify
+        detailRevRef.current = rev;
         setDetail(d);
       }, () => undefined);
-    }, 1500);
-    return () => window.clearInterval(id);
+    };
+    const start = (): void => {
+      if (timer === undefined) timer = window.setInterval(tick, 1500);
+    };
+    const stop = (): void => {
+      if (timer !== undefined) {
+        window.clearInterval(timer);
+        timer = undefined;
+      }
+    };
+    const onVisibility = (): void => {
+      if (document.hidden) {
+        stop(); // 隐藏即暂停（无拉取无 setState）
+        return;
+      }
+      tick(); // 回可见立即一次（不等下一拍）
+      start();
+    };
+    if (document.hidden) stop();
+    else start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [conn, groupId]);
 
   useEffect(() => {

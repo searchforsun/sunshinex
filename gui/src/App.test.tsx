@@ -459,6 +459,11 @@ const h = vi.hoisted(() => {
     reopenEvents(): void {
       this.reopenEventsCalls += 1;
     }
+    /** 4B-3 focus 上行（连接装配层切会话/辅助列表变化时调用）：记录最后一次声明面（sideIds 拷贝） */
+    focusCalls: Array<{ sessionId: string; sideIds: string[] }> = [];
+    sendFocus(sessionId: string, sideIds?: string[]): void {
+      this.focusCalls.push({ sessionId, sideIds: [...(sideIds ?? [])] });
+    }
     state(): ConnectionState {
       return this.stateVal;
     }
@@ -694,6 +699,20 @@ describe('路由骨架:welcome | chat(Chat 页挂载)', () => {
     await screen.findByLabelText('welcome');
     expect(screen.queryByLabelText('message input')).toBeNull();
     expect(screen.getByRole('button', GROUP_HEAD)).toBeDefined();
+    unmount();
+  });
+
+  it('4B-3 focus 上行：开会话即 sendFocus(会话 id);回欢迎页不再上行(空会话=no-op 不声明)', async () => {
+    const { conn, unmount } = await enterChat();
+    // 开会话后装配层已声明焦点=当前会话(服务端据此滤他会话 token/reasoning,边界帧恒达)
+    expect(conn.focusCalls.length).toBeGreaterThan(0);
+    expect(conn.focusCalls.at(-1)).toEqual({ sessionId: 's1', sideIds: [] });
+    // 回欢迎页:sessionRef 清空 → sendFocus no-op(不声明=保持全量),focusCalls 不增长
+    const callsAtChat = conn.focusCalls.length;
+    fireEvent.click(screen.getByRole('button', { name: /new chat/i }));
+    await screen.findByLabelText('welcome');
+    await act(async () => { await Promise.resolve(); });
+    expect(conn.focusCalls.length).toBe(callsAtChat);
     unmount();
   });
 

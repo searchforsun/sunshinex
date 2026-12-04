@@ -16,6 +16,7 @@ import { fanoutGroupSend, type GroupsFanoutIo } from './groups-fanout';
 import {
   createGroup, deleteGroup, groupById, listGroupMembers,
   listGroupSummaries, prepareGroupSend, readRoom, renameGroup, searchRoom,
+  groupDetailFingerprint, GroupDetailRevTracker,
 } from './sunx-groups';
 import { listChanges, changeContent, commitChanges, pushChanges, restoreChange, gitStatusMap, gitBranches, branchDiffStat, createBranch, checkoutBranch, commitAndCheckout, stageChanges, unstageChanges, discardUnstaged, workspaceFiles, fetchRemoteBranches } from './session-changes';
 import { restoreTurnFile, turnDiffContent } from './turn-changes';
@@ -2294,13 +2295,22 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     this.send(res, 200, { ok: true });
   }
 
+  /** 群详情 rev 记账器（4B-3）：详情响应带单调整数 rev——GUI 轮询先比 rev 相等即 O(1) 短路
+   *  （不 setState 不全量 stringify）。指纹=rebuild 详情的同一批输入（群记录+成员行全部可见字段）,
+   *  任何 detail 可见变更（改名/成员进出/归档/运行态起落/ask 挂起增减/runs·steps 推进）指纹必变
+   *  ⇒ rev 自增;静止轮询 rev 原值。 */
+  private readonly groupDetailRevs = new GroupDetailRevTracker();
+
   private handleSunxGroupDetail(res: http.ServerResponse, id: string): void {
     const group = groupById(id);
     if (group === undefined) return this.send(res, 404, { error: 'group not found' });
+    const members = listGroupMembers(id, this.sessions);
+    const rev = this.groupDetailRevs.revOf(id, groupDetailFingerprint(group, members));
     this.send(res, 200, {
       group,
-      members: listGroupMembers(id, this.sessions),
+      members,
       owner: { id, name: '群主', kind: 'group' },
+      rev,
     });
   }
 

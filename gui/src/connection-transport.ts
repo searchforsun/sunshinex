@@ -33,6 +33,11 @@ interface ConnectionTransport {
   readonly lastSeqBySession: Map<string, number>;
   currentSocket(): WebSocket | undefined;
   close(): void;
+  /** 4B-3 focus 上行单点：声明本连接关注的会话集（主会话+辅助会话）——服务端据此跳过他会话的
+   *  token/reasoning 细帧（状态边界帧恒达）;未调用过的连接=旧客户端形态全量广播零破坏。
+   *  声明同时记账：之后每次（重）连 URL 直携 `?focus=&sides=`——重连首拍回放即精准。
+   *  sessionId 空串（欢迎页无会话）=不声明（no-op,保持全量）。 */
+  sendFocus(sessionId: string, sideIds?: string[]): void;
   /** 终态（4001 踢线）后就地重开（2026-12-02「重新连接平滑过渡」）：换票 200 后不必整页重载——
    *  原 closed 态清退避计数、回到 connecting 并立即 connect；非 closed 态幂等无动作 */
   reopen(): void;
@@ -48,11 +53,23 @@ const BACKOFF_CAP_MS = 30_000;
 /** 退避基数缺省 */
 export const DEFAULT_BACKOFF_BASE_MS = 1_000;
 
-function wsUrl(baseUrl: string): string {
-  let url = baseUrl.replace(/\/+$/, '');
+/** 4B-3 已声明焦点集（sendFocus 记账;(重)连 URL 与 open 后重申共用） */
+interface TransportFocus {
+  sessionId: string;
+  sideIds: string[];
+}
+
+function wsUrl(base: string, focus: TransportFocus | null): string {
+  let url = base.replace(/\/+$/, '');
   // P1 Task 7:?batch=1 声明合帧能力(daemon 据此分路——事件帧 30ms 窗打包,挂起帧直发;
-  // 老客户端不带此参行为逐字节不变)
-  return `${toWsUrl(url)}/events?batch=1`;
+  // 老客户端不带此参行为逐字节不变)。4B-3:已声明焦点集再携 ?focus=&sides=——重连回放面
+  // 首拍即按焦点集精准回放(不等上行消息;URL 与上行消息同一 focusSet 语义)
+  const qs = new URLSearchParams({ batch: '1' });
+  if (focus !== null) {
+    qs.set('focus', focus.sessionId);
+    if (focus.sideIds.length > 0) qs.set('sides', focus.sideIds.join(','));
+  }
+  return `${toWsUrl(url)}/events?${qs.toString()}`;
 }
 
 export function createConnectionTransport(base: string, token: string | undefined, backoffBaseMs: number, cb: TransportCallbacks): ConnectionTransport {
@@ -69,6 +86,20 @@ const lastSeqBySession = new Map<string, number>();
 const seenPids = new Set<string>();
 /** 连接代次：旧 socket 迟到回调（close 后回放的 onclose、慢到的 snapshot 应答）凭此失效 */
 let generation = 0;
+/** 4B-3 已声明焦点集（null=从未声明=旧客户端形态:URL 不带 focus,open 不重申） */
+let focus: TransportFocus | null = null;
+
+/** focus 帧上行（open 后重申/切换会话即时声明共用单点）：socket 在开态才发——未开态由
+ *  下次 connect() 的 URL ?focus= 兜底（重连回放面已准）;已死连接静默弃（close 面自愈） */
+function sendFocusFrame(): void {
+  const sock = ws;
+  if (focus === null || sock === null || sock.readyState !== 1) return; // 1=OPEN（浏览器常量,桩面友好）
+  try {
+    sock.send(JSON.stringify({ kind: 'focus', sessionId: focus.sessionId, ...(focus.sideIds.length > 0 ? { sideIds: focus.sideIds } : {}) }));
+  } catch {
+    // 已死连接：close 事件统一收口,重连 URL 已带焦点集
+  }
+}
 
 function setState(next: ConnectionState): void {
   status = next;
@@ -146,7 +177,7 @@ function connect(): void {
   if (status === 'closed') return;
   const gen = ++generation;
   // subprotocol `bearer.<token>` 鉴权（浏览器 WebSocket 不能自定义请求头，T1 裁定的浏览器路径）
-  const sock = new WebSocket(wsUrl(base), token ? [`bearer.${token}`] : []);
+  const sock = new WebSocket(wsUrl(base, focus), token ? [`bearer.${token}`] : []);
   ws = sock;
 
   sock.onopen = () => {
@@ -159,6 +190,9 @@ function connect(): void {
     failures = 0; // 完全建立才清退避计数
     cb.onReset();
     setState('open');
+    // 4B-3：重连后重申焦点集（URL ?focus= 已让回放面首拍即准,此帧再写服务端连接态作 belt-and-braces;
+    // 从未声明过焦点的连接不发——保持旧客户端全量形态）
+    sendFocusFrame();
   };
   sock.onmessage = (ev: MessageEvent) => {
     if (status === 'closed' || gen !== generation) return;
@@ -230,6 +264,13 @@ function close(): void {
     lastSeqBySession,
     currentSocket: () => ws ?? undefined,
     close,
+    /** 4B-3 focus 上行：记账（后续每次重连 URL 直携）+ 在开态 socket 上即时声明 */
+    sendFocus(sessionId: string, sideIds?: string[]): void {
+      if (sessionId === '') return; // 欢迎页无会话：不声明（保持全量,旧客户端形态）
+      const sides = sideIds !== undefined && sideIds.length > 0 ? [...new Set(sideIds)] : [];
+      focus = { sessionId, sideIds: sides };
+      sendFocusFrame();
+    },
     reopen(): void {
       if (status !== 'closed') return; // 仅终态重启（在用/退避中由既有连接自愈）
       failures = 0;
