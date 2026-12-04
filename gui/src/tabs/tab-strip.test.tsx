@@ -205,3 +205,22 @@ describe('页签拖拽重排(2026-12-04 用户裁定「拖动排序要顺滑」:
     expect(handlers.onReorder).not.toHaveBeenCalled();
   });
 });
+
+describe('页签拖拽 drop 允许面(2026-12-04 用户报障「移动后又弹回」回归钉)', () => {
+  const dt = (): DataTransfer => ({ setData: vi.fn(), effectAllowed: '', dropEffect: '' } as unknown as DataTransfer);
+
+  it('让位预览中源签会滑到指针下方:松手命中滚区容器(源签/空隙同此)也按最后经过页签位落', () => {
+    const handlers = { ...base, onReorder: vi.fn() };
+    let s = ensureSession({}, 's1', registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'a.ts' }, registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'b.ts' }, registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'c.ts' }, registryProbe());
+    render(<TabStrip {...handlers} tabs={s.s1.tabs} activeUid="file:a.ts" />);
+    const tabs = document.querySelectorAll('.sx-tab');
+    fireEvent.dragStart(tabs[0]!, { dataTransfer: dt() });
+    fireEvent.dragOver(tabs[2]!, { dataTransfer: dt() });
+    // drop 直接落在滚区容器(非页签自身):容器级放行+提交,不再退回取消
+    fireEvent.drop(document.querySelector('.sx-tabstrip-scroll')!, { dataTransfer: dt() });
+    expect(handlers.onReorder).toHaveBeenCalledWith('file:a.ts', 'file:c.ts');
+  });
+});

@@ -170,7 +170,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
    ☰ 呼出(z 96)/遮罩点击即收;宽视口还原内联分栏。菜单拖宽手柄浮层态无意义,隐藏 */
 /* G12 左栏拖宽手柄:flex 件 + 负 margin 自覆盖在 nav 右缘(零布局占位),与右栏手柄同语言 */.sx-menu-resizer { flex: none; width: 8px; margin-left: -8px; cursor: col-resize; z-index: 5; user-select: none; }.sx-menu-resizer:hover, .sx-menu-resizer.active { background: color-mix(in srgb, var(--fg) 20%, transparent); }
 
-/* 标签条(T3 消费;G8d U-D21 圆润 polish) */.sx-tabstrip { display: flex; align-items: center; gap: 2px; padding: 4px 6px; overflow-x: auto; flex: none; }.sx-tab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-md); /* G14.103 */ color: var(--fg-secondary); white-space: nowrap; }.sx-tab:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+/* 标签条(T3 消费;G8d U-D21 圆润 polish) */.sx-tabstrip { display: flex; align-items: center; gap: 2px; padding: 4px 6px; overflow-x: auto; flex: none; }.sx-tab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-md); /* G14.103 */ color: var(--fg-secondary); white-space: nowrap; cursor: grab; }.sx-tab:active { cursor: grabbing; }.sx-tab:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
 /* 活动标签 pill:accent 15% 混色底+文字 --fg-0;G8d-T1 补(裁定③)加 accent 1px 描边——
    混色底对 bg-2 悬停明度相近(仅色相/文字可辨),描边令活动/悬停即刻可辨(border-box 零布局移) */.sx-tab.active { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 /* 跳转定位行级蓝亮(ui-util markJumpHighlight 消费,2026-11-24 用户裁定口径):记忆/学习技能/
@@ -4310,7 +4310,8 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .terminal-dock-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--fg-secondary); }
 /* 页签定长(2026-11-11 用户裁定「和侧栏页签一样,固定长度显示,过长隐藏,随整体宽度变窄」):
    flex 1 1 0 均分 + min 56px/max 200px 逐字同 .sx-tabstrip .sx-tab 口径;X 钮 flex:none 不被挤 */
-.terminal-dock-tab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: none; border-radius: var(--radius-md); font: calc(14px * var(--fz)) var(--font-ui); color: var(--fg-secondary); white-space: nowrap; cursor: pointer; flex: 1 1 0; min-width: 56px; max-width: 200px; overflow: hidden; }
+.terminal-dock-tab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: none; border-radius: var(--radius-md); font: calc(14px * var(--fz)) var(--font-ui); color: var(--fg-secondary); white-space: nowrap; cursor: grab; flex: 1 1 0; min-width: 56px; max-width: 200px; overflow: hidden; }
+.terminal-dock-tab:active { cursor: grabbing; }
 .terminal-dock-tab { color: var(--fg-secondary); }
 .terminal-dock-tab:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
 .terminal-dock-tab.active { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); } /* 颜色口径=侧栏页签逐字同式(透明 8% 混色):条底=var(--surface) 与侧栏同,合成后两处 pill 同色(2026-11-11 用户实测仍有色差,基座回退透明混) */

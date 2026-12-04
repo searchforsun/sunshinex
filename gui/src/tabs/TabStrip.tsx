@@ -208,7 +208,23 @@ export function TabStrip(props: TabStripProps): JSX.Element {
         )}
       </div>
       {/* 页签+加号同入滚区:宽裕 + 跟末签;溢出才 sticky 贴滚口右缘(= [|] 左,底色盖下层) */}
-      <div className="sx-tabstrip-scroll" ref={scrollRef}>
+      {/* drop 允许面=整条滚区(容器级):让位预览中源页签会滑到指针下方,松手命中源签/片间空隙
+          须同样落点(最后经过的页签位)——只逐签放行会让松手落空成「弹回」(2026-12-04 用户报障) */}
+      <div
+        className="sx-tabstrip-scroll"
+        ref={scrollRef}
+        onDragOver={(e) => {
+          if (sort.drag !== null) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const range = sort.drop();
+          if (range === null || range.from === range.to) return;
+          const fromTab = tabs[range.from];
+          const toTab = tabs[range.to];
+          if (fromTab !== undefined && toTab !== undefined) onReorder?.(fromTab.uid, toTab.uid);
+        }}
+      >
       {tabs.map((t, idx) => {
         const entry = tabEntry(t.type);
         // G14.2xx file 标签撞名 → 最小区分相对路径;其余回落 registry 原题
@@ -239,19 +255,8 @@ export function TabStrip(props: TabStripProps): JSX.Element {
               e.dataTransfer.effectAllowed = 'move';
               e.dataTransfer.setData('text/tab-uid', t.uid);
             }}
-            onDragOver={(e) => {
-              if (sort.drag !== null && sort.drag.from !== idx) {
-                e.preventDefault(); // 允许落点
-                sort.hover(idx);
-              }
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              const range = sort.drop();
-              if (range === null || range.from === range.to) return;
-              const fromTab = tabs[range.from];
-              const toTab = tabs[range.to];
-              if (fromTab !== undefined && toTab !== undefined) onReorder?.(fromTab.uid, toTab.uid);
+            onDragOver={() => {
+              if (sort.drag !== null && sort.drag.from !== idx) sort.hover(idx); // 落点=最后经过的页签位
             }}
             onDragEnd={() => sort.revert()}
             onClick={() => onSelect(t.uid)}

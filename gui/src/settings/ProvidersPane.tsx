@@ -465,7 +465,20 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
                 {e.models.length === 0 ? (
                   <p className="sx-provider-hint">{t('No models yet.', '暂无模型。')}</p>
                 ) : (
-                  <ul className="sx-provider-modellist">
+                  /* drop 允许面=整张模型清单(容器级):让位预览中源行会滑到指针下方,松手命中
+                      源行/行间空隙须同样落点——只逐行放行会让松手落空成滑回(2026-12-04 页签同款报障) */
+                  <ul
+                    className="sx-provider-modellist"
+                    onDragOver={(ev) => {
+                      if (sort.drag !== null && sort.drag.tag === e.name) ev.preventDefault();
+                    }}
+                    onDrop={(ev) => {
+                      ev.preventDefault();
+                      const range = sort.drop();
+                      if (range === null || range.from === range.to) return;
+                      reorderModels(e, range.from, range.to);
+                    }}
+                  >
                     {e.models.map((m, mi) => (
                       <li
                         key={m.model}
@@ -478,17 +491,8 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
                           ev.dataTransfer.effectAllowed = 'move';
                           ev.dataTransfer.setData('text/plain', m.model);
                         }}
-                        onDragOver={(ev) => {
-                          if (sort.drag !== null && sort.drag.tag === e.name && sort.drag.from !== mi) {
-                            ev.preventDefault();
-                            sort.hover(mi, e.name);
-                          }
-                        }}
-                        onDrop={(ev) => {
-                          ev.preventDefault();
-                          const range = sort.drop();
-                          if (range === null || range.from === range.to) return;
-                          reorderModels(e, range.from, range.to);
+                        onDragOver={() => {
+                          if (sort.drag !== null && sort.drag.tag === e.name && sort.drag.from !== mi) sort.hover(mi, e.name);
                         }}
                         onDragEnd={() => sort.revert()}
                       >
