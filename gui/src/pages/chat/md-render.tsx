@@ -2,6 +2,7 @@ import { memo, createContext, useContext, useEffect, useMemo, useRef, useState }
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
+import { LruMap } from '../../lru-map';
 import { Check, Copy, Maximize2, Square, WrapText } from 'lucide-react';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -105,13 +106,13 @@ const mdProcessor = unified()
   .use(MD_REHYPE_PLUGINS);
 
 const MD_HAST_CACHE_MAX = 300;
-const mdHastCache = new Map<string, unknown>();
+/** 4C-1:整表 .clear() 悬崖 → 真 LRU(命中移尾,超帽淘汰最旧)——达到上限不再雪崩重解析 */
+const mdHastCache = new LruMap<string, unknown>(MD_HAST_CACHE_MAX);
 
 function hastOf(md: string): unknown {
   let tree = mdHastCache.get(md);
   if (tree === undefined) {
     tree = mdProcessor.runSync(mdProcessor.parse(md));
-    if (mdHastCache.size >= MD_HAST_CACHE_MAX) mdHastCache.clear(); // 超上限整体清(与 Mermaid svgCache 同口径)
     mdHastCache.set(md, tree);
   }
   return tree;
@@ -208,18 +209,19 @@ const mdImageResolved = new WeakMap<object, Map<string, string | null>>();
 /** 会话座维图片缓存(2026-11-18 切回卡顿实测轮):mdImageLoader 由 Chat 每次挂载新建(useCallback),
  *  WeakMap 按 loader 身份分桶 ⇒ 切走再切回=新 loader=桶换新,正文图片全部重拉+重解码(重挂后的
  *  异步 setDurl 再触发一轮重渲)。座键(archiveKey)跨重挂恒定:切回直接命中已落定 dataURL,
- *  首帧即成图零请求零闪烁。容量按会话数封顶(整体清,与 md 缓存族同口径) */
+ *  首帧即成图零请求零闪烁。容量按会话数封顶(4C-1:LruMap 真 LRU 淘汰最旧座位,两表 twin 同汰
+ *  ——不再整表 .clear() 雪崩) */
 export const MdImageKeyContext = createContext<string>('');
 const MD_IMAGE_SEAT_MAX = 6;
-const mdImageSeatCache = new Map<string, Map<string, Promise<string | null>>>();
-const mdImageSeatResolved = new Map<string, Map<string, string | null>>();
+const mdImageSeatCache = new LruMap<string, Map<string, Promise<string | null>>>(MD_IMAGE_SEAT_MAX, (seat) => {
+  mdImageSeatResolved.delete(seat); // 座位淘汰:resolved 孪生同步出(不触发对方 onEvict——显式 delete 口径)
+});
+const mdImageSeatResolved = new LruMap<string, Map<string, string | null>>(MD_IMAGE_SEAT_MAX, (seat) => {
+  mdImageSeatCache.delete(seat);
+});
 function imageBuckets(seat: string): { cache: Map<string, Promise<string | null>>; resolved: Map<string, string | null> } {
   let cache = mdImageSeatCache.get(seat);
   if (cache === undefined) {
-    if (mdImageSeatCache.size >= MD_IMAGE_SEAT_MAX) {
-      mdImageSeatCache.clear();
-      mdImageSeatResolved.clear();
-    }
     cache = new Map();
     mdImageSeatCache.set(seat, cache);
   }

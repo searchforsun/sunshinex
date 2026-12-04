@@ -733,6 +733,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
           conn={connInstance}
           items={webPoolItems}
           visibleKey={(page === 'chat' || page === 'welcome') && !settingsOpen && !schedulesMain && !tabState.collapsed && activeTab?.type === 'web' ? poolKey(curSeatRef.current, activeTab.uid) : null}
+          activeKey={activeTab?.type === 'web' ? poolKey(curSeatRef.current, activeTab.uid) : null}
+          runningSeats={runningIds}
           anchorRef={tabBodyRef}
           root={openRoot}
           draftSeat={WELCOME_TAB_SEAT}

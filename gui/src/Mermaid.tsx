@@ -3,6 +3,7 @@ import { watchThemeChange } from './theme';
 import { effectivePalette, mixHex } from './palette';
 import type { Palette } from './palette';
 import { codeFontSize, codeFontFamily } from './font-preset';
+import { LruMap } from './lru-map';
 
 /**
  * Mermaid 图渲染(G10-C3c):代码分包(不进主 bundle;G14.2xx 起模块加载即预取 chunk——
@@ -66,8 +67,10 @@ function mermaidThemeVars(): Record<string, string | boolean> {
  *  失败归一 undefined,由渲染处按错误回落 */
 const mermaidReady: Promise<typeof import('mermaid') | undefined> = import('mermaid').catch(() => undefined);
 
-/** 渲染缓存(主题+图源→svg):进程内存态;超上限整体清(图源重复率低,LRU 不值得) */
-const svgCache = new Map<string, string>();
+/** 渲染缓存(主题+图源→svg):进程内存态。4C-1:整表 .clear() 悬崖 → 真 LRU(命中移尾,
+ *  超 SVG_CACHE_MAX 淘汰最旧;帽值维持原 200 不变) */
+const SVG_CACHE_MAX = 200;
+const svgCache = new LruMap<string, string>(SVG_CACHE_MAX);
 const cacheKey = (theme: string, chart: string): string => `${theme}\u0000${chart}`;
 const RENDER_TIMEOUT_MS = 5_000;
 /** 流式 live 试渲节流间隔:半截图随流成形的最大延迟上界(首帧不受限) */
@@ -196,8 +199,7 @@ export function Mermaid({
         const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('mermaid timeout')), RENDER_TIMEOUT_MS));
         const r = (await Promise.race([mermaid.render(idRef.current, repairMermaid(chart)), timeout])) as { svg: string };
         if (!alive) return;
-        if (svgCache.size >= 200) svgCache.clear();
-        svgCache.set(key, r.svg);
+        svgCache.set(key, r.svg); // LruMap:超帽自动淘汰最旧(不再整表清)
         setSvg(r.svg);
         setFailed(null);
         onStatusRef.current?.(true);
@@ -270,8 +272,7 @@ export function Mermaid({
           if (src === chartNow) {
             const key = cacheKey(effectivePalette().id, src);
             if (liveCachedKeyRef.current !== null) svgCache.delete(liveCachedKeyRef.current);
-            if (svgCache.size >= 200) svgCache.clear();
-            svgCache.set(key, r.svg);
+            svgCache.set(key, r.svg); // LruMap:超帽自动淘汰最旧(不再整表清)
             liveCachedKeyRef.current = key;
           }
           setSvg(r.svg);

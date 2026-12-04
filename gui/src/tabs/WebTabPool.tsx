@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { Connection } from '../connection';
 import { zoomScale } from '../ui-zoom';
@@ -10,7 +10,18 @@ import { WebTab } from './WebTab';
  *  可见项=当前座位活动的 web 页签,按侧栏页签体占位框(anchorRef)逐帧对位;其余离屏(不 display:none
  *  ——隐藏的 guest 停止出帧,agent 截图黑屏)。
  *  分区:会话座位 persist:sx-<浏览器键>(daemon /browser-key,=journalId,重启保留登录态,与浏览器插件
- *  MCP 连接同键);欢迎页草稿座位用内存分区(发送后迁入会话座位即换分区重挂) */
+ *  MCP 连接同键);欢迎页草稿座位用内存分区(发送后迁入会话座位即换分区重挂)。
+ *  4C-1 LRU 上限:挂载 guest(webview 实例)数 ≤ WEB_TAB_POOL_MAX=6,超帽按 lastTouch 旧→新驱逐
+ *  (只卸 guest 实例;tabState 元数据 URL/标题/位置由宿主管,池项占位不动)——被驱逐页签再次激活时
+ *  经既有挂载路径重挂并以 params.url 回航。保护豁免(硬红线,驱逐候选剔除):
+ *  ① 可见 guest(visibleKey)与活跃座位的活动 web 页签(activeKey——侧栏收起/设置页时仍保护);
+ *  ② CDP/agent 租约信号:所在会话座在 runningSeats(=App runningIds,model-start..done)或
+ *     最近 WEB_TAB_DRIVER_LEASE_MS 内有驱动信号(onActivate——壳面 builtin:activate-webcontents,
+ *     即 facade 导航/输入/截图对该页签的 CDP 目标激活)。**信号选型说明**:CDP facade(src/serve/
+ *     cdp-facade.ts)按 targetId 在主进程跟踪,GUI 侧无逐页签租务档;最近 60s 驱动信号经既有
+ *     onActivate 回调即达本池,runningSeats 经 app-shell-panes 下发——两者并取(会话在跑但思考
+ *     间隙>60s 时仍由 runningIds 兜底)。全部超帽项均受保护 → 临时超帽不驱逐,下一次激活/关闭
+ *     事件(治理 effect 随 items/visibleKey/activeKey/runningSeats 重跑)再回收。 */
 export interface WebPoolItem {
   readonly seat: string;
   readonly uid: string;
@@ -22,6 +33,46 @@ const DRAFT_PARTITION = 'sx-draft';
 /** 池项身份=座位+uid(tab-state seatKey 单点;2026-11-08 用户报障「切会话还能看到上一个会话的浏览器页签」) */
 export const poolKey = seatKey;
 
+/** 挂载 guest(webview 实例)上限(4C-1;池项条数不受此限——驱逐只卸实例) */
+export const WEB_TAB_POOL_MAX = 6;
+
+/** CDP/agent 驱动租约窗:onActivate(builtin:activate-webcontents)在此窗内视为活跃租约 */
+export const WEB_TAB_DRIVER_LEASE_MS = 60_000;
+
+/** 4C-1 驱逐计划纯面(单测锚):挂载 guest 键集按 lastTouch 旧→新出,数量=溢出数;
+ *  visibleKey/activeKey/runningSeats 会话座/驱动租约窗内者全数豁免;全受保护 → 返回空
+ *  (临时超帽)。 */
+export function planGuestEviction(inp: {
+  /** 在挂(未驱逐)guest 键,池序 */
+  keys: readonly string[];
+  visibleKey: string | null;
+  /** 活跃座位的活动 web 页签键(与 visibleKey 独立——隐藏态仍保护) */
+  activeKey: string | null;
+  runningSeats: ReadonlySet<string>;
+  /** guest 键 → 会话座(runningSeats 判定用) */
+  seatsByKey: ReadonlyMap<string, string>;
+  lastTouch: ReadonlyMap<string, number>;
+  /** 最近一次驱动信号时间(onActivate 记账) */
+  driverAt: ReadonlyMap<string, number>;
+  now: number;
+}): string[] {
+  const overflow = inp.keys.length - WEB_TAB_POOL_MAX;
+  if (overflow <= 0) return [];
+  const exempt = new Set<string>();
+  if (inp.visibleKey !== null) exempt.add(inp.visibleKey);
+  if (inp.activeKey !== null) exempt.add(inp.activeKey);
+  for (const [key, seat] of inp.seatsByKey) {
+    if (inp.runningSeats.has(seat)) exempt.add(key);
+  }
+  for (const [key, at] of inp.driverAt) {
+    if (inp.now - at < WEB_TAB_DRIVER_LEASE_MS) exempt.add(key);
+  }
+  return inp.keys
+    .filter((k) => !exempt.has(k))
+    .sort((a, b) => (inp.lastTouch.get(a) ?? 0) - (inp.lastTouch.get(b) ?? 0))
+    .slice(0, overflow);
+}
+
 /** 离屏位置(远离视口但保持真实尺寸,guest 照常布局/出帧) */
 const OFFSCREEN_X = -100_000;
 
@@ -29,6 +80,8 @@ export function WebTabPool({
   conn,
   items,
   visibleKey,
+  activeKey,
+  runningSeats,
   anchorRef,
   root,
   draftSeat,
@@ -40,6 +93,10 @@ export function WebTabPool({
   items: readonly WebPoolItem[];
   /** 当前应显示的页签 poolKey(座位+uid;null=全部离屏) */
   visibleKey: string | null;
+  /** 活跃座位的活动 web 页签 poolKey(4C-1 保护豁免①的隐藏态面;缺省=null) */
+  activeKey?: string | null;
+  /** 活跃会话座集(=App runningIds;4C-1 保护豁免②会话面;缺省=空集) */
+  runningSeats?: ReadonlySet<string>;
   /** 侧栏活动页签体(占位框)——可见项按其视口矩形对位 */
   anchorRef: MutableRefObject<HTMLDivElement | null>;
   root: string;
@@ -65,6 +122,88 @@ export function WebTabPool({
       );
     }
   }, [items, conn, draftSeat]);
+
+  /** 4C-1 LRU 记账:lastTouch(可见/激活即刷新)与 driverAt(CDP/agent 驱动信号),键=poolKey。
+   *  ref 而非 state:纯记账面,重渲不因账本触发。 */
+  const lastTouchRef = useRef(new Map<string, number>());
+  const driverAtRef = useRef(new Map<string, number>());
+  /** 已驱逐 guest 键(实例卸载;池项占位与宿主 tabState 元数据不动)。 */
+  const [evicted, setEvicted] = useState<ReadonlySet<string>>(() => new Set<string>());
+
+  /** 可见/激活即触账(4C-1):首次入池=first-seen 时点;visibleKey/activeKey 每次随渲染刷新 */
+  useEffect(() => {
+    const now = Date.now();
+    const live = new Set<string>();
+    for (const it of items) {
+      const key = poolKey(it.seat, it.uid);
+      live.add(key);
+      if (!lastTouchRef.current.has(key)) lastTouchRef.current.set(key, now);
+    }
+    if (visibleKey !== null) lastTouchRef.current.set(visibleKey, now);
+    if (activeKey != null && activeKey !== visibleKey) lastTouchRef.current.set(activeKey, now);
+    // 关闭页签的账目回收(items 已不含的键出账;驱逐标记随键失效——GC 面)
+    for (const book of [lastTouchRef.current, driverAtRef.current]) {
+      for (const key of [...book.keys()]) {
+        if (!live.has(key)) book.delete(key);
+      }
+    }
+  }, [items, visibleKey, activeKey]);
+
+  /** CDP/agent 驱动信号记账(壳面 builtin:activate-webcontents → WebTab onActivate):
+   *  驱动=使用,同时刷新 lastTouch 与 driverAt(60s 租约窗)。 */
+  const recordDriverTouch = useCallback((seat: string, uid: string): void => {
+    const key = poolKey(seat, uid);
+    const now = Date.now();
+    lastTouchRef.current.set(key, now);
+    driverAtRef.current.set(key, now);
+    // 驱动一个已驱逐页签(guest 已销毁时正常不可达;防御面:信号在场即重挂)
+    setEvicted((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  }, []);
+
+  /** 4C-1 治理:挂载 guest 超帽 → 按计划驱逐(lastTouch 旧→新,豁免可见/活跃/runningSeats/
+   *  驱动租约)。全受保护 → 临时超帽,effect 随 items/visibleKey/activeKey/runningSeats 重跑
+   *  (即下一次激活/关闭事件)再回收。 */
+  useEffect(() => {
+    const seatsByKey = new Map<string, string>();
+    const mounted: string[] = [];
+    for (const it of items) {
+      const key = poolKey(it.seat, it.uid);
+      seatsByKey.set(key, it.seat);
+      if (!evicted.has(key)) mounted.push(key);
+    }
+    const kill = planGuestEviction({
+      keys: mounted,
+      visibleKey,
+      activeKey: activeKey ?? null,
+      runningSeats: runningSeats ?? new Set<string>(),
+      seatsByKey,
+      lastTouch: lastTouchRef.current,
+      driverAt: driverAtRef.current,
+      now: Date.now(),
+    });
+    if (kill.length === 0) return;
+    setEvicted((prev) => {
+      const next = new Set(prev);
+      for (const key of kill) next.add(key);
+      return next;
+    });
+  }, [items, visibleKey, activeKey, runningSeats, evicted]);
+
+  /** 被驱逐页签再次可见 → 经既有挂载路径重挂(出驱逐集;guest 以 params.url 初航回原址) */
+  useEffect(() => {
+    if (visibleKey === null) return;
+    setEvicted((prev) => {
+      if (!prev.has(visibleKey)) return prev;
+      const next = new Set(prev);
+      next.delete(visibleKey);
+      return next;
+    });
+  }, [visibleKey]);
 
   /** 池项元素表(直写寻址;回调 ref 挂卸维护;键=poolKey) */
   const itemEls = useRef(new Map<string, HTMLDivElement>());
@@ -124,7 +263,9 @@ export function WebTabPool({
             style={{ position: 'fixed', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--surface)', ...(vis ? {} : { left: OFFSCREEN_X, top: 0 }) }}
             {...(vis ? {} : { inert: '' as unknown as boolean, 'aria-hidden': true })}
           >
-            {part !== undefined && (
+            {/* 4C-1:驱逐=只卸 guest 实例(占位 div 保留——身份/对位面不变);再激活由上方
+                effect 出驱逐集后走同一挂载路径 */}
+            {part !== undefined && !evicted.has(key) && (
               <WebTab
                 key={part}
                 conn={conn}
@@ -134,7 +275,10 @@ export function WebTabPool({
                 partition={part}
                 onMeta={(uid, patch) => onMeta(it.seat, uid, patch)}
                 onClose={() => onClose(it.seat, it.uid)}
-                onActivate={() => onActivate(it.seat, it.uid)}
+                onActivate={() => {
+                  recordDriverTouch(it.seat, it.uid);
+                  onActivate(it.seat, it.uid);
+                }}
               />
             )}
           </div>

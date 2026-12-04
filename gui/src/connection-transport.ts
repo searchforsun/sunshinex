@@ -1,4 +1,5 @@
 import type { SessionEvent } from '../../src/types';
+import { LruMap } from './lru-map';
 import type { ConnectionState, ConfigChangedInfo, WsFrame, GuiApprovalReq, GuiAskReq, GuiPlanApprovalReq, ExposeSnapshotMsg } from './connection-types';
 
 /** WS 传输状态机（D32 批A′ 拆分自 connection.ts）：连接/退避重连/代次失效/单调 seq 过滤/挂起帧
@@ -52,6 +53,8 @@ export function toWsUrl(httpUrl: string): string {
 const BACKOFF_CAP_MS = 30_000;
 /** 退避基数缺省 */
 export const DEFAULT_BACKOFF_BASE_MS = 1_000;
+/** 4C-1 挂起 pid 去重表 FIFO 帽(条):表本体在 createConnectionTransport 内(连接生命周期维) */
+export const SEEN_PIDS_MAX = 2000;
 
 /** 4B-3 已声明焦点集（sendFocus 记账;(重)连 URL 与 open 后重申共用） */
 interface TransportFocus {
@@ -81,9 +84,17 @@ let failures = 0;
 /** 每会话 seq 基线：连接建立清零（重连=全量重放），sessionSnapshot 应答抬高（防双应用）；
  *  过滤单点 deliver 只读此表 */
 const lastSeqBySession = new Map<string, number>();
-/** G4 挂起 pid 去重表（连接生命周期维，重连不清——重连重发幂等）：同 pid 帧只回调一次；
- *  pid 是 daemon 级铸票，跨会话全局唯一，单 Set 足矣 */
-const seenPids = new Set<string>();
+/** G4 挂起 pid 去重表(连接生命周期维;4C-1 有界化):同 pid 帧只回调一次。pid 是 daemon 级
+ *  铸票,跨会话全局唯一,单表足矣。4C-1 上限 SEEN_PIDS_MAX=2000 的 FIFO 有界集合(只 has/set
+ *  不 get ⇒ LruMap 插入序即 FIFO,超帽淘汰最早入表者);值=sessionId 备查(会话归账面)。
+ *  **4C-1 契约裁量——reset 路径不清表(有意偏离 brief 字面)**:brief/spec 提「在 WS onReset 时
+ *  清空重建」,但两条 reset 路径均被 connection.test 为锚的 G4 幂等契约钉死——①会话 reset 帧
+ *  (⑧:reset 后同 pid 重发仍零回调);②连接级 onReset(⑧ 尾:掉线重连后同 pid 重发仍零回调;
+ *  daemon 侧 /events 接入即 pendingFrames 重发,daemon-ws.ts「挂起重发」)。daemon 在册挂起帧
+ *  每次连接都重发、快照 pending 是 reseed 后卡片唯一来源,清表=重连即重出已显卡(2026-11-28
+ *  「双发 ask 只出一张卡」回归)。内存有界目标由 FIFO 帽完整达成(无界 Set→≤2000,最旧出局);
+ *  跨 daemon 重启撞号由 daemon 侧 pid 进程盐消解(2026-11-28 十一轮根修在 mintPid) */
+const seenPids = new LruMap<string, string>(SEEN_PIDS_MAX);
 /** 连接代次：旧 socket 迟到回调（close 后回放的 onclose、慢到的 snapshot 应答）凭此失效 */
 let generation = 0;
 /** 4B-3 已声明焦点集（null=从未声明=旧客户端形态:URL 不带 focus,open 不重申） */
@@ -119,7 +130,7 @@ function deliver(sessionId: string, seq: number, e: SessionEvent): void {
 function deliverPending(sessionId: string, pid: string, req: unknown, kind: 'approval' | 'ask' | 'plan-approval'): void {
   if (typeof req !== 'object' || req === null) return; // 坏载荷忽略
   if (seenPids.has(pid)) return; // 重连重发/重复帧幂等
-  seenPids.add(pid);
+  seenPids.set(pid, sessionId); // FIFO 有界(4C-1):超 2000 淘汰最早入表者
   if (kind === 'approval') cb.onApproval?.(sessionId, pid, req as GuiApprovalReq);
   else if (kind === 'ask') cb.onAsk?.(sessionId, pid, req as GuiAskReq);
   else cb.onPlanApproval?.(sessionId, pid, req as GuiPlanApprovalReq);

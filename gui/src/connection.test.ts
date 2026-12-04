@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach , type MockInstance } f
 import type { GuiAskAnswer } from './connection-types';
 import type { SessionEvent } from '../../src/types';
 import { emptyBoard } from './projection';
+import { SEEN_PIDS_MAX } from './connection-transport';
 import { createConnection } from './connection';
 import type { Connection, SnapshotResponse, SettingsView } from './connection';
 
@@ -479,6 +480,32 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     ws2.recvAsk('s2', 'p-ask', askReq);
     expect(approvals).toHaveLength(2);
     expect(asks).toHaveLength(1);
+  });
+
+  it('⑧c 4C-1 seenPids FIFO 有界(SEEN_PIDS_MAX=2000):超帽淘汰最早入表者——挤出 pid 重发再投,在册 pid 重发仍幂等', () => {
+    const approvals: Array<[string, string]> = [];
+    conn = createConnection({
+      baseUrl: 'http://x',
+      token: 't',
+      onEvent: () => {},
+      onReset: () => {},
+      onApproval: (sessionId, pid) => approvals.push([sessionId, pid]),
+      backoffBaseMs: 1,
+    });
+    const ws = last();
+    ws.openNow();
+    const req = { id: 'ap-1', kind: 'write', subject: 'x', reason: 'y' };
+    // 2001 个异 pid:全部首投(去重表满,最早的 p-0 被挤出)
+    for (let i = 0; i <= SEEN_PIDS_MAX; i += 1) ws.recvApproval('s1', `p-${i}`, req);
+    expect(approvals).toHaveLength(SEEN_PIDS_MAX + 1);
+    // 在册 pid(最新)重发:仍幂等零新增
+    ws.recvApproval('s1', `p-${SEEN_PIDS_MAX}`, req);
+    expect(approvals).toHaveLength(SEEN_PIDS_MAX + 1);
+    // 最早入表 pid(p-0)已被 FIFO 挤出:重发再投(有界的既定代价;daemon pid 进程盐保证跨重启不撞号)
+    ws.recvApproval('s1', 'p-0', req);
+    expect(approvals).toHaveLength(SEEN_PIDS_MAX + 2);
+    expect(approvals[0]).toEqual(['s1', 'p-0']);
+    expect(approvals.at(-1)).toEqual(['s1', 'p-0']);
   });
 
   it('⑧b 阶段三 plan-arm plan-approval 挂起帧路由+回执 HTTP 面(spec §5.1):同 approval/ask 通道加 kind 分支——pid 去重/坏形态忽略/POST /plan-approval/:pid 决策体 {approved,feedback?}', async () => {
