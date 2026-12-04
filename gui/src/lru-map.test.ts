@@ -173,4 +173,28 @@ describe('images-cache 双帽(4C-1)', () => {
     expect(probe.entries).toBeLessThanOrEqual(IMAGES_CACHE_MAX_ENTRIES);
     expect(probe.bytes).toBeLessThanOrEqual(IMAGES_CACHE_MAX_BYTES);
   });
+
+  it('Fix Round 1 回归:淘汰后可重解吸——in-flight settle 即释,miss 重拉重新落定(不再恒 \'\' 破图)', async () => {
+    let smallCalls = 0;
+    let bigCalls = 0;
+    const countingConn = (counter: () => void, data: string): Connection =>
+      ({ appFile: (): Promise<AppFileRsp> => { counter(); return Promise.resolve({ type: 'image', mime: 'image/png', data }); } } as unknown as Connection);
+    const small = 'D'.repeat(64);
+    const { result, rerender } = renderHook(({ srcs }) => useResolvedImages(countingConn(() => { smallCalls += 1; }, small), '/r4', srcs), { initialProps: { srcs: ['docs/one.png'] } });
+    await flush();
+    expect(result.current).toEqual([`data:image/png;base64,${small}`]); // 首解吸落定
+    expect(smallCalls).toBe(1);
+    // 双帽淘汰:一条超字节帽巨图入场(>24MB)→ 循环淘汰至空,one.png 出表
+    const huge = 'A'.repeat(25 * 1024 * 1024);
+    renderHook(() => useResolvedImages(countingConn(() => { bigCalls += 1; }, huge), '/r4', ['docs/big.png']));
+    await flush();
+    expect(bigCalls).toBe(1);
+    expect(imagesCacheProbe().has('/r4\ndocs/one.png')).toBe(false);
+    // 重渲同键:memo miss 且 in-flight 幽灵已释 → 重拉(修复前:inflight 永占 → 恒 '' → 消费面裸路径破图)
+    rerender({ srcs: ['docs/one.png'] });
+    await flush();
+    expect(smallCalls).toBe(2);
+    expect(result.current).toEqual([`data:image/png;base64,${small}`]); // 重新落定,不再 ''
+    expect(imagesCacheProbe().bytes).toBeLessThanOrEqual(IMAGES_CACHE_MAX_BYTES);
+  });
 });

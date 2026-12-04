@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { WEB_TAB_POOL_MAX, WebTabPool, planGuestEviction, poolKey, type WebPoolItem } from './tabs/WebTabPool';
 import type { Connection } from './connection';
 
@@ -32,6 +32,8 @@ interface PoolOpts {
   visible: string | null;
   active?: string | null;
   running?: readonly string[];
+  /** 缺省 no-op;驱动信号记账测试注入 spy */
+  onActivate?: (seat: string, uid: string) => void;
 }
 
 function poolJsx(opts: PoolOpts): JSX.Element {
@@ -47,7 +49,7 @@ function poolJsx(opts: PoolOpts): JSX.Element {
       draftSeat="s1"
       onMeta={() => {}}
       onClose={() => {}}
-      onActivate={() => {}}
+      onActivate={opts.onActivate ?? (() => {})}
     />
   );
 }
@@ -79,11 +81,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** 阶段一:6 页签(恰满帽)依次访问,记 distinct lastTouch */
-function visitSix(rerender: Rerender): void {
+/** 阶段一:6 页签(恰满帽)依次访问,记 distinct lastTouch;base 可携 onActivate 等覆盖面 */
+function visitSix(rerender: Rerender, base: Partial<PoolOpts> = {}): void {
   for (let k = 1; k <= 6; k += 1) {
     clock += 1_000;
-    rerenderPool(rerender, { items: mkItems(6), visible: key(`w${k}`) });
+    rerenderPool(rerender, { items: mkItems(6), visible: key(`w${k}`), ...base });
   }
 }
 
@@ -189,6 +191,45 @@ describe('WebTabPool LRU 治理(4C-1)', () => {
     expect(container.querySelectorAll('webview')).toHaveLength(6);
     expect(items(container)).toHaveLength(6);
     expect(guest(container, 'w2')).not.toBeNull();
+  });
+
+  it('Fix Round 1:onActivate 驱动信号经池记账 → CDP 租约窗内 guest 免驱逐(壳桥 builtin:activate-webcontents 全链)', () => {
+    clock = 7_000_000;
+    // 壳桥桩:WebTab 挂载即订阅 onActivateWebContents;收集全部回调,按 webContentsId 寻址
+    const cbs: Array<(id: number) => void> = [];
+    (window as unknown as { sunshinexWindow?: unknown }).sunshinexWindow = {
+      onActivateWebContents: (cb: (id: number) => void): (() => void) => {
+        cbs.push(cb);
+        return () => {
+          const i = cbs.indexOf(cb);
+          if (i >= 0) cbs.splice(i, 1);
+        };
+      },
+    };
+    const onActivate = vi.fn();
+    try {
+      const { container, rerender } = renderPool({ items: mkItems(6), visible: key('w1'), onActivate });
+      visitSix(rerender, { onActivate });
+      // 仅给 w1 的 webview 桩 getWebContentsId=42,经壳桥广播 id=42:只有 w1 命中 →
+      // 池 recordDriverTouch(w1)(lastTouch+driverAt 记账)+ onActivate 上抛
+      const w1wv = guest(container, 'w1') as unknown as { getWebContentsId?: () => number };
+      expect(w1wv).not.toBeNull();
+      w1wv.getWebContentsId = () => 42;
+      act(() => {
+        for (const cb of [...cbs]) cb(42);
+      });
+      expect(onActivate).toHaveBeenCalledTimes(1);
+      expect(onActivate).toHaveBeenCalledWith('s1', 'w1');
+      // 第 7 页签入场:w1(最旧 lastTouch)本应被逐,但 60s 租约窗内驱动信号豁免 → 次旧 w2 出局
+      clock += 1_000;
+      rerenderPool(rerender, { items: mkItems(7), visible: key('w6'), onActivate });
+      expect(container.querySelectorAll('webview')).toHaveLength(WEB_TAB_POOL_MAX);
+      expect(guest(container, 'w1')).not.toBeNull();
+      expect(guest(container, 'w2')).toBeNull();
+      expect(guest(container, 'w7')).not.toBeNull();
+    } finally {
+      delete (window as unknown as { sunshinexWindow?: unknown }).sunshinexWindow;
+    }
   });
 });
 

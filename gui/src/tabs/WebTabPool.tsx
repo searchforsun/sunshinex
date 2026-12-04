@@ -141,12 +141,22 @@ export function WebTabPool({
     }
     if (visibleKey !== null) lastTouchRef.current.set(visibleKey, now);
     if (activeKey != null && activeKey !== visibleKey) lastTouchRef.current.set(activeKey, now);
-    // 关闭页签的账目回收(items 已不含的键出账;驱逐标记随键失效——GC 面)
+    // 关闭页签的账目回收(items 已不含的键出账:lastTouch/driverAt 与驱逐标记同批 GC)
     for (const book of [lastTouchRef.current, driverAtRef.current]) {
       for (const key of [...book.keys()]) {
         if (!live.has(key)) book.delete(key);
       }
     }
+    setEvicted((prev) => {
+      let next: Set<string> | null = null;
+      for (const key of prev) {
+        if (!live.has(key)) {
+          if (next === null) next = new Set(prev);
+          next.delete(key);
+        }
+      }
+      return next ?? prev;
+    });
   }, [items, visibleKey, activeKey]);
 
   /** CDP/agent 驱动信号记账(壳面 builtin:activate-webcontents → WebTab onActivate):

@@ -30,7 +30,7 @@
 | `gui/src/highlight.ts` | Modify | Replace `hlCache` (400) with `LruMap` |
 | `gui/src/Mermaid.tsx` | Modify | Replace `svgCache` (200) with `LruMap` |
 | `gui/src/images-cache.ts` | Modify | Dual-cap LRU (80 entries, byte-estimate ≤24MB), evict-oldest loop |
-| `gui/src/connection-transport.ts` | Modify | `seenPids` bounded at 2000 (FIFO) + clear on reset |
+| `gui/src/connection-transport.ts` | Modify | `seenPids` bounded at 2000 (FIFO only) — reset-clear deliberately omitted (fix round 1 ruling: both reset paths are test-anchored G4 reconnect-dedup contracts; clearing would resurface duplicate pending cards) |
 | `gui/src/tabs/WebTabPool.tsx` + `gui/src/use-app-tabs.ts` | Modify | Pool LRU-6 with `lastTouch`, active/CDP exemptions, deferred reclaim |
 | `gui/src/web-tab-pool.test.tsx` | Create | LRU eviction, exemption, remount-on-return tests |
 | `gui/src/pages/chat/md-render-code.test.tsx` | Create | Code collapse: 300/301 boundary, preview lines, copy-full, expand/collapse |
@@ -49,7 +49,7 @@
 - `LruMap<K, V>` with `constructor(cap: number, onEvict?: (k: K, v: V) => void)`, `get` (promotes), `set` (evicts oldest past cap), `has`, `delete`, `clear`, `size`.
 - `images-cache`: dual cap enforced on every insert (byte estimate = dataURL string length); evict-oldest until both bounds satisfied.
 - `WebTabPool`: pool of live guests ≤ `WEB_TAB_POOL_MAX = 6`; `lastTouch` refreshed on activate/visibility; eviction picks the oldest non-protected guest; protected = (a) visible web tab of the active seat, (b) guest with an active CDP/agent lease signal (inspect how builtin-browser/CDP facade tracks targets — if a per-tab lease flag does not exist, treat "session in `runningIds` OR a CDP target attach recorded for that tab uid within the last 60s" as the lease signal; document the chosen signal in code); if all over-cap candidates are protected, allow temporary exceed and retry reclaim on the next activate/close event. Eviction destroys the guest; remount happens via the existing pool mount path when the tab is shown again (metadata untouched).
-- `seenPids`: FIFO cap 2000, cleared in the existing reset path.
+- `seenPids`: FIFO cap 2000 only — reset-clear deliberately omitted (fix round 1 ruling: both reset paths are test-anchored G4 reconnect-dedup contracts; daemon re-sends pendingFrames on every WS connect, so clearing resurfaces duplicate pending cards).
 
 - [ ] **Step 1:** Failing tests first (`lru-map.test.ts`, `web-tab-pool.test.tsx` — LRU eviction order incl. hot-key survival, exemption of active + CDP-leased guests, temporary-exceed then reclaim, remount-on-return preserves tab metadata; plus cache-cap probes in existing cache-related tests if present). Verify RED.
 - [ ] **Step 2:** Implement per contracts. Replace every `.clear()`-on-overflow cache cliff found in the three parse caches and md image seats with `LruMap` (keep existing cap constants). Verify GREEN + full GUI suite + typecheck.

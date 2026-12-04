@@ -30,12 +30,13 @@ export function imagesCacheProbe(): { entries: number; bytes: number; has(key: s
   return { entries: memo.size, bytes, has: (key) => memo.has(key) };
 }
 
-/** 插入单点(then/catch 共用):写入后循环淘汰最旧直至双帽同时成立。单条即超字节帽 → 淘汰至
- *  空(该图每次渲染重拉不驻留;24MB 级 dataURL 属病态面)。 */
+/** 插入单点(then/catch 共用):写入后循环淘汰最旧直至双帽同时成立。**保底最新条**:字节帽
+ *  循环永不淘汰表内唯一条(=刚插入者)——单条即超 24MB 的病态图允许瞬时越帽驻留,否则自逐 →
+ *  in-flight 已释 → 下一次渲染 miss 再拉 → 自逐… 无限重拉/重渲环(Fix Round 1 回归测试实证)。 */
 function memoPut(key: string, value: string): void {
+  bytes += value.length - (memo.peek(key)?.length ?? 0);
   memo.set(key, value); // 条数帽:超帽淘汰走 onEvict(自动扣字节)
-  bytes += value.length;
-  while (memo.size > 0 && bytes > IMAGES_CACHE_MAX_BYTES) {
+  while (memo.size > 1 && bytes > IMAGES_CACHE_MAX_BYTES) {
     const oldest = memo.firstKey() as string;
     bytes -= (memo.peek(oldest) as string).length;
     memo.delete(oldest); // 字节帽淘汰=显式 delete(不经 onEvict,上方已扣)
@@ -72,10 +73,13 @@ export function useResolvedImages(conn: Connection | null, root: string | undefi
       void conn
         .appFile(root, src)
         .then((r) => {
+          inflight.delete(key); // settle 即释(Fix Round 1):被双帽淘汰的键可重走 miss → 重拉,
+          // 否则 in-flight 幽灵永久占位 → 驱逐图永远 ''(消费面回落裸路径=破图)
           memoPut(key, r.type === 'image' && r.mime !== undefined && r.data !== undefined ? `data:${r.mime};base64,${r.data}` : FAILED);
           setTick((t) => t + 1);
         })
         .catch(() => {
+          inflight.delete(key); // settle 即释(失败同样缓存 FAILED,重渲走 memo 命中不再重拉)
           memoPut(key, FAILED); // 缺档/端点失败:占位面(原始图片已删也要有标识)
           setTick((t) => t + 1);
         });
