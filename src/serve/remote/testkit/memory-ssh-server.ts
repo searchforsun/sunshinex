@@ -18,29 +18,46 @@
  */
 import * as ssh2 from 'ssh2';
 
-/** 单步回放脚本:一次 exec 的三面(stdout/stderr/exit,均可缺省)。 */
+/** 单步回放脚本:一次 exec 的三面(stdout/stderr/exit,均可缺省);hang=真时通道挂起不退出
+ *  (供 pool 的 execKill/timeoutMs 杀通道路径测试,信号到达才终结)。 */
 export interface MemoryExecStep {
   stdout?: string;
   stderr?: string;
   exit?: number;
+  hang?: boolean;
 }
 
-/** 夹具句柄:port 回环端口 + close 收尾;execs 记录被 exec 的命令行(断言用)。 */
+/** 夹具选项:rejectPassword=真时拒绝 password 认证(测 pool 的 keyboard-interactive 回退)。 */
+export interface MemorySshServerOptions {
+  rejectPassword?: boolean;
+}
+
+/** 夹具句柄:port 回环端口 + close 收尾;execs 记录被 exec 的命令行(断言用);clientCount
+ *  查存活连接数(pool「单 Client 复用/闲置收线」断言用)。 */
 export interface MemorySshServerHandle {
   port: number;
   close(): Promise<void>;
   /** 已消费的 exec 记录(命令行原样,顺序即消费序) */
   readonly execs: Array<{ command: string }>;
+  /** 存活 SSH 连接数 */
+  clientCount(): number;
 }
 
 /** 固定 host key(模块级生成一次,进程内恒同;ed25519,纯内存生成零盘 IO)。 */
 const HOST_KEY = ssh2.utils.generateKeyPairSync('ed25519');
 
-export async function startMemorySshServer(script: MemoryExecStep[]): Promise<MemorySshServerHandle> {
+export async function startMemorySshServer(script: MemoryExecStep[], opts: MemorySshServerOptions = {}): Promise<MemorySshServerHandle> {
   const execs: Array<{ command: string }> = [];
   // script 取步游标(全局 FIFO;并发连接共享)
   let cursor = 0;
   const connections: ssh2.Connection[] = [];
+  // 挂起中的通道(hang 步):signal 到达时逐个终结
+  const hangs: Array<{ stream: ssh2.ServerChannel; exitCode: number }> = [];
+
+  /** POSIX 信号 → 终结退出码(128+n 惯例)。SSH 线上信号名无 SIG 前缀(ssh2 客户端把
+   *  SIGKILL 剥成 KILL 发送),查表前统一剥前缀。 */
+  const SIGNAL_NO: Record<string, number> = { HUP: 1, INT: 2, QUIT: 3, KILL: 9, TERM: 15 };
+  const signalCodeOf = (name: string): number => 128 + (SIGNAL_NO[name.toUpperCase().replace(/^SIG/, '')] ?? 0);
 
   const server = new ssh2.Server({ hostKeys: [HOST_KEY.private] }, (client) => {
     connections.push(client);
@@ -48,11 +65,28 @@ export async function startMemorySshServer(script: MemoryExecStep[]): Promise<Me
       const i = connections.indexOf(client);
       if (i >= 0) connections.splice(i, 1);
     });
-    // 认证全收(头注裁定):夹具只服务连接层集成测试
-    client.on('authentication', (ctx) => ctx.accept());
+    // 认证:全收为缺省;rejectPassword=真时拒 password(逼 client 走 keyboard-interactive 回退)
+    client.on('authentication', (ctx) => {
+      if (opts.rejectPassword === true && ctx.method === 'password') return ctx.reject();
+      return ctx.accept();
+    });
     // ssh2 server 面:连接 → session → exec(三层;exec 挂在 Session 上,不在 Connection)
     client.on('session', (accept) => {
       const session = accept();
+      session.on('signal', (_accept, _reject, info) => {
+        // signal 请求无回包语义(ssh2 客户端 wantReply=false,accept 未定义,不可调)
+        for (const rec of hangs) {
+          try {
+            rec.exitCode = signalCodeOf(info.name);
+            rec.stream.exit(rec.exitCode);
+            rec.stream.end();
+            rec.stream.close();
+          } catch {
+            /* 通道已关 */
+          }
+        }
+        hangs.length = 0;
+      });
       session.on('exec', (acceptExec, _rejectExec, info) => {
         const stream = acceptExec();
         execs.push({ command: info.command });
@@ -62,6 +96,14 @@ export async function startMemorySshServer(script: MemoryExecStep[]): Promise<Me
           stream.stderr.write('[memory-ssh-server] script exhausted\n');
           stream.exit(1);
           stream.end();
+          return;
+        }
+        if (step.hang === true) {
+          // 挂起步:不写 exit/end,通道常开,等 signal(或 client 主动关)终结
+          const rec = { stream, exitCode: 0 };
+          hangs.push(rec);
+          if (step.stdout !== undefined) stream.write(step.stdout);
+          if (step.stderr !== undefined) stream.stderr.write(step.stderr);
           return;
         }
         if (step.stdout !== undefined) stream.write(step.stdout);
@@ -84,6 +126,7 @@ export async function startMemorySshServer(script: MemoryExecStep[]): Promise<Me
   return {
     port,
     execs,
+    clientCount: () => connections.length,
     close(): Promise<void> {
       return new Promise((ok) => {
         // 先踢既有 SSH 连接(end = SSH disconnect + socket 收尾),再关底层监听

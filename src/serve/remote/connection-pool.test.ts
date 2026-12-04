@@ -1,0 +1,381 @@
+/**
+ * 连接池测试(spec §4 连接池 + RemoteChannel 面):真 ssh2 Client 连内存 ssh2 夹具
+ * (testkit/memory-ssh-server),覆盖 ensure 复用单 Client/引用计数/release 闲置窗/isReady/
+ * stateOf/TOFU 指纹/归一化中文错误(握手超时三分支)/断线退避重连/launcher 缝/SFTP 面
+ * (sftpFactory 假件缝)。全部回环,零真外连、零真 sshd。
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as net from 'node:net';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { startMemorySshServer } from './testkit/memory-ssh-server';
+import { ConnectionPool, type RemoteChannel } from './connection-pool';
+import { HostStore } from './host-store';
+
+/** 测试档参数:短超时/短闲置窗/快退避——生产缺省值(pool 内 15s×3/60s/1s-30s)在测试里太慢 */
+const POOL_OPTS = {
+  readyTimeoutMs: 3000,
+  keepaliveIntervalMs: 1000,
+  keepaliveCountMax: 3,
+  idleCloseMs: 80,
+  retryBaseMs: 40,
+  retryMaxMs: 120,
+};
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((ok) => setTimeout(ok, ms));
+}
+
+function tmpStoreFile(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-pool-'));
+  return path.join(dir, 'remote-hosts.json');
+}
+
+async function addHost(store: HostStore, port: number): Promise<string> {
+  const host = store.add({ name: 't', host: 't@127.0.0.1', port, auth: 'password', password: 't', enabled: true });
+  return host.id;
+}
+
+/** 内存 SFTP 假件(读写表):只实现 RemoteChannel sftp 面用到的基础原语;父目录逐级 mkdir
+ *  由 RemoteChannel.sftpWrite 自己做——假件故意不自动建父目录,逼真路径被测到。 */
+interface FakeSftp {
+  files: Map<string, Buffer>;
+  dirs: Set<string>;
+}
+function fakeSftpFactory(): { factory: NonNullable<ConstructorParameters<typeof ConnectionPool>[1]>['sftpFactory']; backend: FakeSftp } {
+  const backend: FakeSftp = { files: new Map(), dirs: new Set(['/']) };
+  const norm = (p: string): string => (p.startsWith('/') ? p : `/${p}`);
+  const parentOf = (p: string): string => {
+    const i = p.lastIndexOf('/');
+    return i <= 0 ? '/' : p.slice(0, i);
+  };
+  const factory = async (): Promise<unknown> => ({
+    readFile(p: string, cb: (err: Error | undefined, buf: Buffer) => void): void {
+      const f = backend.files.get(norm(p));
+      if (f === undefined) return cb(new Error(`no such file: ${p}`), undefined as unknown as Buffer);
+      cb(undefined, Buffer.from(f));
+    },
+    writeFile(p: string, data: Buffer, cb: (err?: Error) => void): void {
+      backend.files.set(norm(p), Buffer.from(data));
+      cb();
+    },
+    stat(p: string, cb: (err: Error | undefined, st: { isDirectory(): boolean }) => void): void {
+      if (backend.files.has(norm(p))) return cb(undefined, { isDirectory: () => false });
+      if (backend.dirs.has(norm(p))) return cb(undefined, { isDirectory: () => true });
+      cb(new Error(`no such file: ${p}`), undefined as unknown as { isDirectory(): boolean });
+    },
+    readdir(p: string, cb: (err: Error | undefined, list: Array<{ filename: string }>) => void): void {
+      const dir = norm(p);
+      if (!backend.dirs.has(dir)) return cb(new Error(`no such dir: ${p}`), []);
+      const names = new Set<string>();
+      for (const f of backend.files.keys()) {
+        const parent = parentOf(f);
+        if (parent === dir) names.add(f.slice(dir === '/' ? 1 : dir.length + 1));
+      }
+      for (const d of backend.dirs) {
+        const parent = parentOf(d);
+        if (parent === dir) names.add(d.slice(dir === '/' ? 1 : dir.length + 1));
+      }
+      cb(undefined, [...names].map((filename) => ({ filename })));
+    },
+    unlink(p: string, cb: (err?: Error) => void): void {
+      if (!backend.files.has(norm(p))) return cb(new Error(`no such file: ${p}`));
+      backend.files.delete(norm(p));
+      cb();
+    },
+    mkdir(p: string, cb: (err?: Error) => void): void {
+      backend.dirs.add(norm(p));
+      cb();
+    },
+  });
+  return { factory: factory as NonNullable<ConstructorParameters<typeof ConnectionPool>[1]>['sftpFactory'], backend };
+}
+
+test('ensure → exec 面:exitCode 0/stdout 回放,cmd 带 cwd 组合;连接复用单 Client(引用计数)', async () => {
+  const srv = await startMemorySshServer([{ stdout: 'hi\n', exit: 0 }, { stdout: 'yo\n', exit: 2 }]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const pool = new ConnectionPool(store, POOL_OPTS);
+  try {
+    const ch = await pool.ensure(id);
+    assert.equal(pool.isReady(id), true);
+    // 并发二次 ensure:复用同一 Client(夹具存活连接数恒 1)
+    const ch2 = await pool.ensure(id);
+    assert.equal(pool.stateOf(id)!.refs, 2);
+    assert.equal(srv.clientCount(), 1, '每 hostId 至多 1 条连接');
+    assert.equal(ch, ch2, '同 host 的 channel 是同一实例');
+    // exec 面:cwd 组合进命令行 + 流回放 + exit 透传
+    const chunks: Array<{ stream: string; chunk: string }> = [];
+    const { execId } = await ch.execStart({ cmd: 'echo hi', cwd: '/tmp/w' });
+    const r1 = await ch.execWait(execId, (stream, chunk) => chunks.push({ stream, chunk }));
+    assert.deepEqual(r1, { exitCode: 0 });
+    assert.equal(srv.execs[0]!.command.includes('echo hi'), true);
+    assert.equal(srv.execs[0]!.command.includes('/tmp/w'), true, 'cwd 以 cd 前缀组合进命令行');
+    assert.deepEqual(chunks, [{ stream: 'stdout', chunk: 'hi\n' }]);
+    // 第二次 exec:引用计数不变(2),步进回放取下一步
+    const { execId: e2 } = await ch.execStart({ cmd: 'echo yo', cwd: '/tmp/w' });
+    const r2 = await ch.execWait(e2);
+    assert.deepEqual(r2, { exitCode: 2 });
+    assert.equal(pool.stateOf(id)!.refs, 2);
+    // release ×2:归零仍在闲置窗,isReady 仍真;close 后假
+    pool.release(id);
+    pool.release(id);
+    assert.equal(pool.stateOf(id)!.refs, 0);
+    assert.equal(pool.isReady(id), true, '闲置窗内连接不拆');
+    pool.close();
+    assert.equal(pool.isReady(id), false);
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
+test('release 归零闲置到期自动收线(idleCloseMs 注入短窗)', async () => {
+  const srv = await startMemorySshServer([]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const pool = new ConnectionPool(store, { ...POOL_OPTS, idleCloseMs: 60 });
+  try {
+    await pool.ensure(id);
+    pool.release(id);
+    assert.equal(pool.isReady(id), true, '刚 release 仍在闲置窗');
+    await sleep(250);
+    assert.equal(pool.isReady(id), false, '闲置到期收线');
+    assert.equal(srv.clientCount(), 0, 'Client 已断开');
+    assert.equal(pool.stateOf(id)!.state, 'idle');
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
+test('TOFU:首连记录指纹进档案;指纹一致重连通过;指纹变化拒连(中文文案)', async () => {
+  const srv1 = await startMemorySshServer([]);
+  const file = tmpStoreFile();
+  const store = new HostStore(file);
+  const id = await addHost(store, srv1.port);
+  const pool1 = new ConnectionPool(store, POOL_OPTS);
+  try {
+    await pool1.ensure(id);
+    const fp = store.get(id)!.hostKeyFingerprint;
+    assert.match(fp ?? '', /^sha256:[0-9a-f]{64}$/, '首连 TOFU 记录 sha256 指纹');
+    pool1.close();
+    // 新实例同 host key(夹具固定 key):指纹一致 → 连接通过
+    const srv2 = await startMemorySshServer([]);
+    const pool2 = new ConnectionPool(store, POOL_OPTS);
+    try {
+      store.update(id, { port: srv2.port });
+      await pool2.ensure(id);
+      assert.equal(pool2.isReady(id), true, '指纹一致重连通过');
+      pool2.close();
+      // 指纹被换 → 拒连(中文文案点名指纹变化)
+      const tampered = 'sha256:' + '0'.repeat(64);
+      store.update(id, { hostKeyFingerprint: tampered });
+      const pool3 = new ConnectionPool(store, POOL_OPTS);
+      try {
+        await assert.rejects(pool3.ensure(id), /指纹变化.*拒连|host key/, '指纹变化必须拒连');
+        assert.equal(pool3.isReady(id), false);
+      } finally {
+        pool3.close();
+      }
+    } finally {
+      pool2.close();
+      await srv2.close();
+    }
+  } finally {
+    pool1.close();
+    await srv1.close();
+  }
+});
+
+test('归一化中文错误:握手超时分支(黑洞 TCP)与连接拒绝分支(端口关闭)', async () => {
+  const store = new HostStore(tmpStoreFile());
+  const pool = new ConnectionPool(store, { ...POOL_OPTS, readyTimeoutMs: 500 });
+  try {
+    // 黑洞:TCP 三次握手成功但永不出 SSH banner → ssh2 握手超时
+    const blackhole = net.createServer((sock) => { sock.resume(); sock.on('error', () => { /* 静默 */ }); });
+    const bhPort = await new Promise<number>((ok) => blackhole.listen(0, '127.0.0.1', () => {
+      ok((blackhole.address() as net.AddressInfo).port);
+    }));
+    const id1 = await addHost(store, bhPort);
+    try {
+      await assert.rejects(pool.ensure(id1), /握手超时/, '黑洞必须落握手超时分支');
+    } finally {
+      await new Promise<void>((ok) => blackhole.close(() => ok()));
+    }
+    // 端口关闭:ECONNREFUSED → 归一化中文(通用分支,中文文案带原始原因)
+    const dead = await startMemorySshServer([]);
+    const deadPort = dead.port;
+    await dead.close();
+    const id2 = await addHost(store, deadPort);
+    await assert.rejects(pool.ensure(id2), /SSH 连接失败/, '端口关闭走归一化通用分支');
+    assert.equal(pool.isReady(id2), false);
+    assert.equal(pool.stateOf(id2)!.state, 'error', '失败态外窥');
+  } finally {
+    pool.close();
+  }
+});
+
+test('档案缺席/禁用:ensure 归一化拒绝', async () => {
+  const store = new HostStore(tmpStoreFile());
+  const pool = new ConnectionPool(store, POOL_OPTS);
+  try {
+    await assert.rejects(pool.ensure('no-such-id'), /不存在/);
+    const id = store.add({ name: 'off', host: 't@127.0.0.1', port: 1, auth: 'password', password: 't', enabled: false }).id;
+    await assert.rejects(pool.ensure(id), /禁用/);
+  } finally {
+    pool.close();
+  }
+});
+
+test('断线退避重连:server 拆线后按退避自动重连新端口(store 档案热更生效)', async () => {
+  const srvA = await startMemorySshServer([{ stdout: 'a\n', exit: 0 }]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srvA.port);
+  const pool = new ConnectionPool(store, POOL_OPTS);
+  try {
+    await pool.ensure(id);
+    await srvA.close(); // 拆线:连接层错误
+    await assert.ok(await (async () => {
+      for (let i = 0; i < 50; i++) {
+        await sleep(20);
+        if (pool.isReady(id) !== true) return true; // 300ms 内离开 ready
+      }
+      return false;
+    })(), '拆线后 isReady 翻假');
+    // 换新端口(同 host key 固定),档案热更;退避重连(40ms 起)应自愈
+    const srvB = await startMemorySshServer([{ stdout: 'b\n', exit: 0 }]);
+    try {
+      store.update(id, { port: srvB.port });
+      const deadline = Date.now() + 3000;
+      while (!pool.isReady(id) && Date.now() < deadline) await sleep(20);
+      assert.equal(pool.isReady(id), true, '退避重连自愈到新 server');
+      const ch = await pool.ensure(id);
+      const { execId } = await ch.execStart({ cmd: 'echo b', cwd: '/tmp' });
+      assert.deepEqual(await ch.execWait(execId), { exitCode: 0 });
+    } finally {
+      await srvB.close();
+    }
+  } finally {
+    pool.close();
+    void srvA;
+  }
+});
+
+test('keyboard-interactive 回退:password 形态在 password 被拒的服务器上经 KI 自愈连接', async () => {
+  const srv = await startMemorySshServer([{ stdout: 'ki\n', exit: 0 }], { rejectPassword: true });
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const pool = new ConnectionPool(store, POOL_OPTS);
+  try {
+    await pool.ensure(id); // password 被拒 → tryKeyboard + keyboard-interactive 事件回填口令
+    assert.equal(pool.isReady(id), true);
+    const ch = await pool.ensure(id);
+    const { execId } = await ch.execStart({ cmd: 'echo ki', cwd: '/tmp' });
+    assert.deepEqual(await ch.execWait(execId), { exitCode: 0 });
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
+test('launcher 缝:注入的自造 channel 原样成为 ensure 产物(部署器可插拔)', async () => {
+  const srv = await startMemorySshServer([]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const stub: RemoteChannel = {
+    execStart: async () => ({ execId: 'stub' }),
+    execWait: async () => ({ exitCode: 0 }),
+    execKill: async () => { /* stub */ },
+    sftpRead: async () => Buffer.alloc(0),
+    sftpWrite: async () => { /* stub */ },
+    sftpStat: async () => null,
+    sftpReaddir: async () => [],
+    sftpUnlink: async () => { /* stub */ },
+    openPty: async () => { throw new Error('stub'); },
+    close: () => { /* stub */ },
+  };
+  const pool = new ConnectionPool(store, { ...POOL_OPTS, launcher: async () => stub });
+  try {
+    const ch = await pool.ensure(id);
+    assert.equal(ch, stub, 'launcher 产物直通');
+    pool.close();
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
+test('SFTP 面(假件缝):sftpWrite 逐级建父目录/读回/stat 缺档 null/readdir/unlink', async () => {
+  const srv = await startMemorySshServer([]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const { factory, backend } = fakeSftpFactory();
+  const pool = new ConnectionPool(store, { ...POOL_OPTS, sftpFactory: factory });
+  try {
+    const ch = await pool.ensure(id);
+    const payload = Buffer.from('hello sftp');
+    await ch.sftpWrite('/a/b/c.txt', payload); // 假件不自动建父目录——逐级 mkdir 必须发生在 channel 内
+    assert.equal(await ch.sftpRead('/a/b/c.txt').then((b) => b.toString('utf8')), 'hello sftp');
+    assert.deepEqual(await ch.sftpStat('/a/b/c.txt'), { isDirectory: false });
+    assert.equal(await ch.sftpStat('/a/b/none'), null, '缺档回 null');
+    assert.ok(backend.dirs.has('/a') && backend.dirs.has('/a/b'), '父目录逐级 mkdir 落表');
+    const names = await ch.sftpReaddir('/a/b');
+    assert.deepEqual(names, ['c.txt']);
+    await ch.sftpUnlink('/a/b/c.txt');
+    assert.equal(backend.files.has('/a/b/c.txt'), false);
+    assert.equal(await ch.sftpStat('/a/b/c.txt'), null);
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
+test('execKill 杀挂起通道:execWait 回 aborted;timeoutMs 到点自杀', async () => {
+  const srv = await startMemorySshServer([
+    { stdout: 'hang1\n', exit: 0, hang: true },
+    { stdout: 'hang2\n', exit: 0, hang: true },
+  ]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const pool = new ConnectionPool(store, POOL_OPTS);
+  try {
+    const ch = await pool.ensure(id);
+    // execKill:显式杀
+    const { execId } = await ch.execStart({ cmd: 'long-run', cwd: '/tmp' });
+    const r = ch.execWait(execId);
+    await sleep(50);
+    await ch.execKill(execId, 'SIGKILL');
+    const done = await r;
+    assert.equal(done.aborted, true, 'execKill 后 aborted 真值');
+    assert.equal(done.exitCode, 137, 'SIGKILL → 128+9 惯例码');
+    // timeoutMs:到点自杀
+    const { execId: e2 } = await ch.execStart({ cmd: 'long-run-2', cwd: '/tmp', timeoutMs: 120 });
+    const r2 = await ch.execWait(e2);
+    assert.equal(r2.aborted, true);
+    assert.equal(r2.exitCode, 137);
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
+/** 类型面锚:PtyStreamHandle 形状编译期可见(运行期冒烟:openPty 对夹具可拒绝但不崩连接)。 */
+test('openPty:夹具不实现 shell → 归一化拒绝且连接不受损', async () => {
+  const srv = await startMemorySshServer([{ stdout: 'ok\n', exit: 0 }]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const pool = new ConnectionPool(store, POOL_OPTS);
+  try {
+    const ch = await pool.ensure(id);
+    await assert.rejects(ch.openPty({ cwd: '/tmp', cols: 80, rows: 24 }), Error, '夹具无 shell 面,openPty 落错误路径');
+    // 连接不受损:exec 仍可用
+    const { execId } = await ch.execStart({ cmd: 'echo ok', cwd: '/tmp' });
+    assert.deepEqual(await ch.execWait(execId), { exitCode: 0 });
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
