@@ -127,6 +127,7 @@ export function useLiveGitChanges(
    *  恢复/窗口回焦/git-changed 事件立即复位 10s 并刷新。 */
   useEffect(() => {
     if (!enabled) return;
+    let disposed = false; // 卸载/enabled 翻面门:在途 load 落定的 .then 续体不得再装定时器(零僵尸链)
     let timer: ReturnType<typeof setTimeout> | null = null;
     const clear = (): void => {
       if (timer !== null) {
@@ -135,6 +136,7 @@ export function useLiveGitChanges(
       }
     };
     const scheduleNext = (): void => {
+      if (disposed) return; // cleanup 后在途应答落定不复活链
       clear();
       timer = setTimeout(() => {
         timer = null;
@@ -142,17 +144,22 @@ export function useLiveGitChanges(
       }, intervalRef.current);
     };
     const tick = (): void => {
+      if (disposed) return;
       if (document.visibilityState !== 'visible') return; // hidden=暂停:恢复可见/回焦面重启链
       void load().then((dur) => {
+        if (disposed) return; // 卸载竞窗(大会话 /changes ~0.7s 在途):落定不再装定时器
         intervalRef.current = nextPollInterval(dur, intervalRef.current);
         scheduleNext();
       });
     };
     /** 事件面:复位 10s 基线+立即刷新+链重启(git-changed/回焦/恢复可见三口共用) */
     const resetAndRefresh = (): void => {
+      if (disposed) return;
       intervalRef.current = POLL_MS;
       clear();
-      void load().then(scheduleNext);
+      void load().then(() => {
+        if (!disposed) scheduleNext();
+      });
     };
     const onVisible = (): void => {
       if (document.visibilityState === 'visible') resetAndRefresh();
@@ -162,6 +169,7 @@ export function useLiveGitChanges(
     document.addEventListener('visibilitychange', onVisible);
     scheduleNext(); // 首拉由上方挂载 effect 承载,本链管后续周期
     return () => {
+      disposed = true;
       clear();
       intervalRef.current = POLL_MS; // 换会话/停用回基线
       window.removeEventListener('focus', resetAndRefresh);

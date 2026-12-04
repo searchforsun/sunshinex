@@ -21,6 +21,20 @@ import type { ChatSink } from '../Chat';
 import type { Connection } from '../../connection';
 import type { SessionEvent } from '../../../../src/types';
 
+/** flushStream 计数缝:flushStream 每次必经 coalesceStreamBatch(空队列亦然)——③ 用它钉
+ *  「回显核销臂先冲刷流式队列再落权威帧」的结构序(排队 delta 不被回显气泡倒序插队) */
+let coalesceCalls = 0;
+vi.mock('./stream-coalesce', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('./stream-coalesce')>();
+  return {
+    ...mod,
+    coalesceStreamBatch: (queue: SessionEvent[]): SessionEvent[] => {
+      coalesceCalls += 1;
+      return mod.coalesceStreamBatch(queue);
+    },
+  };
+});
+
 /**
  * 4B-2 nudgeEcho 瘦身契约钉测（轻量命令回显对账,不再无条件 tail=2000 全量重播种）:
  * ①实时 user 帧已核销 pendingCmdEchoRef ⇒ 900ms 对账 0 次 HTTP（不再拉快照）;
@@ -85,6 +99,7 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     setLanguage('en');
     cleanup();
     localStorage.clear();
+    coalesceCalls = 0;
   });
 
   it('①实时 user 帧核销登记 ⇒ 900ms 对账 0 次快照 HTTP;乐观气泡不翻倍', async () => {
@@ -145,5 +160,26 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     expect(nudgeArgs[2]).toEqual({ bumpSeq: false }); // 辅助拉取不抬 seq 门
     // 合入收敛:乐观气泡与权威行同文→单气泡(DOM 契约 .entry-user>.user-bubble 计数)
     expect(userBubbles()).toBe(1);
+  });
+
+  it('③fix:回显核销臂先冲刷流式队列再落权威帧(结构序——排队 delta 不被回显气泡倒序插队)', async () => {
+    // 结构钉法:生产 32ms 合批窗在 vitest 下被 Vite 静态替换(MODE 恒 'test'→STREAM_BATCH_MS=0,
+    // delta 永不真排队),运行时无法构造真实倒序——改钉 flushStream 的执行序不变式:flushStream
+    // 每次必经 coalesceStreamBatch(空队列亦然),回显核销臂处理 user 帧时计数必 +1(先冲刷后落账,
+    // 同拍同步序即保证排队 delta 先于气泡落投影);漏掉 flushStream 即红(修前验证过)。
+    mountWithSnapshot(() => emptySnap());
+    await act(async () => {}); // 挂载播种落定
+    await sendCommand();
+    const before = coalesceCalls;
+    // 同拍场景:更早 seq 的 assistant delta(生产在 32ms 合批窗内排队),随后匹配的 user 回显帧到达
+    act(() => sinkRef.current!.on({ type: 'token', text: '回答内容', ts: Date.now() }, 4));
+    const afterToken = coalesceCalls;
+    act(() => sinkRef.current!.on({ type: 'user', text: '/status', ts: Date.now() }, 5));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    expect(afterToken).toBe(before); // token 直投路径(test 模式)不触发冲刷——计数缝只量 flushStream
+    expect(coalesceCalls).toBe(before + 1); // 回显核销臂落权威帧前先 flushStream(空队列亦冲刷)——漏掉即排队 delta 被气泡倒序插队
+    expect(userBubbles()).toBe(1); // 双泡收敛面不回归(乐观去,权威留)
   });
 });

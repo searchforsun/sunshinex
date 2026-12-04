@@ -137,4 +137,33 @@ describe('useLiveGitChanges 请求收口(多会话卡顿轮)', () => {
     });
     expect(calls).toHaveBeenCalledTimes(5);
   });
+
+  it('4B-2 fix:卸载时在途 load 落定不复活轮询链(零僵尸定时器)', async () => {
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    let phase: 'fast' | 'gated' = 'fast';
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const calls = vi.fn(() => (phase === 'fast' ? Promise.resolve({ files }) : gate.then(() => ({ files }))));
+    const { unmount } = renderHook(() => useLiveGitChanges(calls, 's-zombie', false, true));
+    await act(async () => {
+      vi.advanceTimersByTime(100); // 挂载首拉(快)落定
+    });
+    expect(calls).toHaveBeenCalledTimes(1);
+    phase = 'gated';
+    await act(async () => {
+      vi.advanceTimersByTime(POLL_MS); // tick#1 起拍:load 在途(闸门扣住未决)
+    });
+    expect(calls).toHaveBeenCalledTimes(2);
+    unmount(); // 卸载:tick#1 的 load 仍未决——cleanup 后其落定不得再装定时器
+    await act(async () => {
+      release(); // 在途应答此刻落定
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(POLL_MS * 12); // 若存在僵尸链,任一周期内必再拉
+    });
+    expect(calls).toHaveBeenCalledTimes(2); // 零僵尸:无第 3 次 /changes
+  });
 });

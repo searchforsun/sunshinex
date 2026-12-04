@@ -49,7 +49,8 @@ function dropOptimisticEchoDuplicate(s: ChatState, text: string): ChatState {
  *  同文已在投影的条目跳过（乐观气泡即 user 行同文,合入权威 user 反致双泡）。零缺失原样返回 */
 function mergeEchoTail(s: ChatState, messages: readonly SnapshotTranscriptEntry[]): ChatState {
   let next = s;
-  const present = (kind: ChatEntry['kind'], md: string): boolean => s.entries.some((en) => en.kind === kind && en.md === md);
+  // 判缺面读累积态(next):同一尾窗内两条同文缺失条目只补首条,不重复落列
+  const present = (kind: ChatEntry['kind'], md: string): boolean => next.entries.some((en) => en.kind === kind && en.md === md);
   for (const m of [...messages].sort((a, b) => a.seq - b.seq)) {
     const text = typeof m.md === 'string' ? m.md : '';
     if (text === '') continue;
@@ -507,6 +508,7 @@ export function useSessionEvents(deps: {
           const pe = pendingCmdEchoRef.current;
           if (pe !== null && pe.sessionId === sessionId && (e.text ?? '').trim() === pe.text.trim()) {
             pendingCmdEchoRef.current = null;
+            flushStream(); // 先冲刷排队流式增量:回显帧不得越过更早 seq 的 assistant/thinking 批(转录序不变式,同 done/error 臂)
             // 先落权威帧再收敛:乐观回显先于本帧在投影,落帧后同文并存才可择权威去乐观
             startTransition(() => setChat((c) => dropOptimisticEchoDuplicate(applyChatEvent(c, e), pe.text)));
             return;
