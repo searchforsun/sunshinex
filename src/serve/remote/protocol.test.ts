@@ -12,13 +12,19 @@ import {
 
 const MB = 1024 * 1024;
 
-test('半包不吐 / 分界后仍欠 / 粘包补齐 / 坏 JSON 抛(task-2 简报 Step 1 四锚逐字)', () => {
-  // 吐帧时机裁定(以本锚断言为准):第二推块内 hello 行已跨分界仍须吐 [],第三推行界到齐一次吐 2 帧
+test('四锚(2026-11-24 控制器裁定:行刷新语义):半包不吐 / 见行界即吐·半包滞留 / 粘包一次吐多帧 / 坏 JSON 抛', () => {
+  // 行刷新裁定:缓冲见行界 \n 即刻吐帧,不等块尾恰落在行界(SSH 分块任意,滞留会请求-响应互等死锁);
+  // 计划简报锚「分界后仍欠 → []」系计划文本错误,以控制器裁定为准
   const p = new FrameParser();
   assert.deepEqual(p.push('{"kind":"hello",'), []); // 半包不吐
-  assert.deepEqual(p.push('"version":"1"}\n{"kind":"evt"'), []); // 分界后仍欠
-  const frames = p.push(',"event":"x","params":{}}\n'); // 粘包补齐
-  assert.equal(frames.length, 2);
+  // 块内行界到 → 即刻吐 hello;块尾 `{"kind":"evt"` 未分界,滞留半包
+  assert.deepEqual(p.push('"version":"1"}\n{"kind":"evt"'), [{ kind: 'hello', version: '1' }]);
+  // 粘包块一次吐多帧:先补齐滞留半包 evt{x},同块内第二整行 evt{y} 随后即吐
+  const frames = p.push(',"event":"x","params":{}}\n{"kind":"evt","event":"y","params":{}}\n');
+  assert.deepEqual(frames, [
+    { kind: 'evt', event: 'x', params: {} },
+    { kind: 'evt', event: 'y', params: {} },
+  ]);
   assert.throws(() => p.push('not-json\n')); // 坏 JSON 抛
 });
 

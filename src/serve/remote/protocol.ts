@@ -9,12 +9,11 @@
  * - 「单帧 1MB 上限即整体 fail」:超限行抛 Error 后连接不可续,调用方(池/server)收到异常必须
  *   拆链重来,不得跳帧续跑——跳帧会让后续帧对不上号,比断链更危险。
  * - 未分界缓冲也按上限抛(不等 \n):防恶意/失控对端发无界行撑爆内存;分界完整帧超限同样抛。
+ * - 吐帧时机(2026-11-24 控制器裁定:行刷新语义;计划简报锚「分界后仍欠 → []」系计划文本错误):
+ *   缓冲内见行界 \n 即刻吐出该帧,不等块尾恰落在行界——SSH 流分块任意,块中完整帧若滞留,
+ *   会与对端请求-响应互等死锁;粘包块一次吐多帧,残余未分界半包照旧滞留(半包不吐)。
  * - 解码不校验帧形状(不验 kind/必填字段):校验是消费方(分发器)的职责,编解码只负责
  *   「行 ↔ 对象」单点转换;半包锚测试的 `{"kind":"hello","version":"1"}` 缺字段也须照吐。
- * - 吐帧时机(以简报锚断言逐字为准,task-1 同款裁定):push 块末未落在行界(缓冲不以 \n 收尾)
- *   则整块欠账不吐——哪怕块内已有跨过分界的完整帧也滞留,等行界一并吐出(锚:第二推「分界后
- *   仍欠」断言 [],第三推「粘包补齐」断言 2 帧)。行界即吐、非行界全欠,语义简单且对下游
- *   (池/server)无歧义;对端逐帧写、块界随机,延迟上界 = 下一个块。
  * - 不用流式/正则拆行,indexOf('\n') 手撸:JSON-lines 无转义换行(JSON.stringify 保证),
  *   行内不会出现裸 \n,手撸即完备。
  */
@@ -72,22 +71,14 @@ function decodeLine(line: string): RemoteFrame {
   return JSON.parse(line) as RemoteFrame;
 }
 
-/** 行缓冲解码器:喂 stdin 流的字符串块,吐齐了的帧。半包不吐、粘包一次补齐、坏 JSON/超限抛。
- *  吐帧时机见头注裁定:块末到行界(\n 收尾)才把账上帧一并吐出,非行界整块欠账返回 []。
- *  抛出后本实例状态不可信(整体 fail),调用方应弃用实例并拆链。 */
+/** 行缓冲解码器:喂 stdin 流的字符串块,吐齐了的帧。行刷新语义(头注裁定):见行界即吐,
+ *  半包滞留、粘包一次吐齐、坏 JSON/超限抛。抛出后本实例状态不可信(整体 fail),调用方应
+ *  弃用实例并拆链。 */
 export class FrameParser {
   private buf = '';
 
   push(chunk: string): RemoteFrame[] {
     this.buf += chunk;
-    if (!this.buf.endsWith('\n')) {
-      // 未到行界:整块欠账不吐;未分界残余超限即抛(防无界行内存膨胀,不等分界)
-      if (Buffer.byteLength(this.buf, 'utf8') > MAX_FRAME_BYTES) {
-        throw new Error(`sunx-remote undelimited buffer exceeds ${MAX_FRAME_BYTES} bytes limit`);
-      }
-      return [];
-    }
-    // 块末是行界:缓冲整体见底,逐行解码一次性吐齐(粘包补齐)
     const frames: RemoteFrame[] = [];
     let nl = this.buf.indexOf('\n');
     while (nl >= 0) {
@@ -95,6 +86,10 @@ export class FrameParser {
       this.buf = this.buf.slice(nl + 1);
       frames.push(decodeLine(line));
       nl = this.buf.indexOf('\n');
+    }
+    // 尾部未分界残余超限即抛(防无界行内存膨胀;分界帧的超限已在 decodeLine 拦截)
+    if (Buffer.byteLength(this.buf, 'utf8') > MAX_FRAME_BYTES) {
+      throw new Error(`sunx-remote undelimited buffer exceeds ${MAX_FRAME_BYTES} bytes limit`);
     }
     return frames;
   }
