@@ -103,10 +103,16 @@ export function readJsoncDoc(file: string): { exists: boolean; raw: string; doc:
   }
 }
 
-export function writeJsonAtomic(file: string, text: string): void {
+/** 原子写 JSON 文件:同目录 tmp + rename(崩溃/并发读者至多见旧或新,不见半截)。
+ *  mode(可选,POSIX 位):传 0o600 供凭据类档(serve-token 先例 fs.writeFileSync mode 0o600;
+ *  2026-12-04 I-3 审查裁定:remote-hosts.json 内联 password/keyPassphrase,落盘 0600)——
+ *  Windows 忽略 POSIX 位,权限由用户 profile 目录 ACL 继承,本参数在 win32 无副作用。
+ *  缺省 undefined 保持既有 25 处调用零变化。 */
+export function writeJsonAtomic(file: string, text: string, mode?: number): void {
   ensureDir(path.dirname(file));
   const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${Date.now()}.tmp`);
-  fs.writeFileSync(tmp, text);
+  // rename 同盘原子换装:目标文件的模式即 tmp 的模式,写 tmp 时落 mode 即终态(无需事后 chmod)
+  fs.writeFileSync(tmp, text, mode !== undefined ? { mode } : undefined);
   fs.renameSync(tmp, file);
 }
 

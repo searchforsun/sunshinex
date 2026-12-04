@@ -379,3 +379,80 @@ test('openPty:夹具不实现 shell → 归一化拒绝且连接不受损', asyn
     await srv.close();
   }
 });
+
+/* ---------- 二轮审查修复覆盖(I-1/I-2/I-4) ---------- */
+
+test('close 收口在途建连:pending ensure 同步拒绝,底层 socket 不悬挂(I-1)', async () => {
+  let open = 0;
+  // 黑洞:TCP 三次握手成功但永不出 SSH banner——建连必然滞留在途
+  const blackhole = net.createServer((sock) => {
+    open++;
+    sock.resume();
+    sock.on('close', () => open--);
+    sock.on('error', () => { /* 静默 */ });
+  });
+  const port = await new Promise<number>((ok) => blackhole.listen(0, '127.0.0.1', () => {
+    ok((blackhole.address() as net.AddressInfo).port);
+  }));
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, port);
+  const pool = new ConnectionPool(store, { ...POOL_OPTS, readyTimeoutMs: 30000 });
+  try {
+    const pending = pool.ensure(id);
+    await sleep(120); // 建连滞留在途(握手无响应)
+    assert.equal(open, 1, '黑洞已接住在途连接');
+    pool.close();
+    await assert.rejects(pending, /连接池已关闭/, '在途 ensure 必须被 close 同步拒绝(不等握手超时)');
+    await sleep(50);
+    assert.equal(open, 0, '在途 Client 已拆,socket 不悬挂');
+  } finally {
+    await new Promise<void>((ok) => blackhole.close(() => ok()));
+  }
+});
+
+test('exec 记录/流块有界驻留:记录封顶不单调增长,迟到回放首播即弃(I-2)', async () => {
+  const steps = Array.from({ length: 320 }, (_, i) => ({ stdout: `${i}\n`, exit: 0 }));
+  const srv = await startMemorySshServer(steps);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const pool = new ConnectionPool(store, POOL_OPTS);
+  try {
+    const ch = await pool.ensure(id);
+    // 白盒内窥(有界性属内部不变量,不经公共面):记录表封顶 256
+    const inner = ch as unknown as { execs: Map<string, { settled?: unknown; chunks: Array<{ chunk: string }> }> };
+    for (let i = 0; i < 300; i++) {
+      const { execId } = await ch.execStart({ cmd: `x${i}`, cwd: '/tmp' });
+      const r = await ch.execWait(execId);
+      assert.equal(r.exitCode, 0);
+    }
+    assert.ok(inner.execs.size <= 256, `记录数封顶不随次数增长(actual=${inner.execs.size})`);
+    // 迟到带 onStream 回放:首播拿到尾部留痕且随即弃chunks;二次回放无块但结果仍缓存
+    const lastId = 'x-300';
+    const seen: string[] = [];
+    const r1 = await ch.execWait(lastId, (_s, c) => seen.push(c));
+    assert.deepEqual(r1, { exitCode: 0 });
+    assert.deepEqual(seen, ['299\n']);
+    assert.equal(inner.execs.get(lastId)!.chunks.length, 0, '首播即弃留痕');
+    const seen2: string[] = [];
+    const r2 = await ch.execWait(lastId, (_s, c) => seen2.push(c));
+    assert.deepEqual(r2, { exitCode: 0 }, '缓存结果仍在');
+    assert.deepEqual(seen2, [], '二次回放无块(已弃)');
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
+test('认证失败分支:password 与 keyboard-interactive 均被拒 → 归一化中文「认证失败」(I-4)', async () => {
+  const srv = await startMemorySshServer([], { rejectPassword: true, rejectKeyboardInteractive: true });
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const pool = new ConnectionPool(store, POOL_OPTS);
+  try {
+    await assert.rejects(pool.ensure(id), /认证失败/, '双拒路径必须落「认证失败」文案(password+KI 全枯)');
+    assert.equal(pool.isReady(id), false);
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});

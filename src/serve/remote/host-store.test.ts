@@ -111,3 +111,15 @@ test('referencingWorkspaces:扫 workspace.json 的 root 含 ssh://<id>/ 前缀,�
   assert.deepEqual(store.referencingWorkspaces('h1', scanRoot), ['hit']);
   assert.deepEqual(store.referencingWorkspaces('none', scanRoot), [], '无引用回空');
 });
+
+test('凭据档落盘 0600(内联 password 属敏感凭据,I-3;Windows 忽略 POSIX 位由 profile ACL 继承)', () => {
+  const file = tmpFile();
+  const store = new HostStore(file);
+  store.add(mkHost({ auth: 'password', password: 'secret' }));
+  if (process.platform !== 'win32') {
+    const st = fs.statSync(file);
+    assert.equal(st.mode & 0o777, 0o600, `POSIX 位应为 0600(actual=${(st.mode & 0o777).toString(8)})`);
+  } else {
+    assert.equal(fs.readFileSync(file, 'utf8').includes('secret'), true, 'win32:文件可读即过(ACL 继承,POSIX 位无语义)');
+  }
+});

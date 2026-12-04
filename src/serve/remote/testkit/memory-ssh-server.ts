@@ -7,8 +7,9 @@
  * 裁定:
  * - **host key 固定**(模块级生成一次,进程内所有实例同 key):pool 的 TOFU 断言需要跨连接
  *   /跨实例指纹稳定;模块级常量即「固定 host key 便于断言」的最低成本实现。
- * - 认证全收(password/publickey/agent/keyboard-interactive/none 一律 accept):夹具只服务
- *   连接层集成测试,不做认证拒绝语义(spec §7 的「认证失败」分支由真机或后续夹具扩展覆盖)。
+ * - 认证:none 恒拒(真 sshd 语义,防凭据路径被缺省首试的 none 短路;I-4 审查裁定),其余
+ *   password/publickey/agent/keyboard-interactive 一律 accept——夹具只服务连接层集成测试;
+ *   「认证失败」分支经 rejectPassword+rejectKeyboardInteractive 双拒挂点结构性可达。
  * - script 为**全局 FIFO**:多 client 并发连接共享同一回放序列(并发测试断言两连接合计消费
  *   完全部步);步耗尽后再 exec 回 exit 1 + stderr 提示,让测试用例尽早暴露脚本步数不足。
  * - exec 绝不带 PTY(T2 审查接线约束:PTY 会把 LF→CRLF 混进协议行)——夹具裸 exec 回放,
@@ -27,9 +28,11 @@ export interface MemoryExecStep {
   hang?: boolean;
 }
 
-/** 夹具选项:rejectPassword=真时拒绝 password 认证(测 pool 的 keyboard-interactive 回退)。 */
+/** 夹具选项:rejectPassword / rejectKeyboardInteractive=真时分别拒绝对应认证方法(测 pool 的
+ *  keyboard-interactive 回退与「认证失败」归一化分支)。 */
 export interface MemorySshServerOptions {
   rejectPassword?: boolean;
+  rejectKeyboardInteractive?: boolean;
 }
 
 /** 夹具句柄:port 回环端口 + close 收尾;execs 记录被 exec 的命令行(断言用);clientCount
@@ -65,9 +68,16 @@ export async function startMemorySshServer(script: MemoryExecStep[], opts: Memor
       const i = connections.indexOf(client);
       if (i >= 0) connections.splice(i, 1);
     });
-    // 认证:全收为缺省;rejectPassword=真时拒 password(逼 client 走 keyboard-interactive 回退)
+    // 认证:none 恒拒(真 sshd 语义——ssh2 客户端缺省先试 none,收了它凭据路径就永远走不到,
+    // KI 回退/认证失败分支都会被 none 短路;2026-12-04 I-4 审查裁定)。其余全收为缺省;
+    // rejectPassword+rejectKeyboardInteractive 同真 = 凭据全拒(publickey/agent 一并拒——
+    // 本机可能挂真 ssh-agent,只拒 password/KI 会被 agent 的真公钥「救活」),逼出「认证失败」
+    // 归一化分支;rejectPassword 单真 = 逼 client 走 keyboard-interactive 回退
     client.on('authentication', (ctx) => {
+      if (ctx.method === 'none') return ctx.reject();
+      if (opts.rejectPassword === true && opts.rejectKeyboardInteractive === true) return ctx.reject();
       if (opts.rejectPassword === true && ctx.method === 'password') return ctx.reject();
+      if (opts.rejectKeyboardInteractive === true && ctx.method === 'keyboard-interactive') return ctx.reject();
       return ctx.accept();
     });
     // ssh2 server 面:连接 → session → exec(三层;exec 挂在 Session 上,不在 Connection)

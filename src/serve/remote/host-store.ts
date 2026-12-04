@@ -170,7 +170,9 @@ export class HostStore {
 
   private persist(): void {
     try {
-      writeJsonAtomic(this.file, JSON.stringify(this.data));
+      // 凭据档落盘 0600(I-3 审查裁定:内联 password/keyPassphrase 属敏感凭据,serve-token
+      // 先例同款;Windows ACL 由用户 profile 目录继承,POSIX 位才具真语义)
+      writeJsonAtomic(this.file, JSON.stringify(this.data), 0o600);
     } catch (e) {
       console.error('[remote-hosts] persist failed:', e instanceof Error ? e.message : String(e));
     }

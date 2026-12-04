@@ -101,7 +101,7 @@ export function normalizeSSHConnectError(raw: unknown, readyTimeoutMs: number): 
   if (/encrypted private key|passphrase|private key.*decrypt/i.test(msg)) {
     return new Error(`私钥口令(passphrase)缺失或错误,无法解密私钥:请核对主机档案的 keyPath 与 keyPassphrase(${msg})`);
   }
-  if (/all (specified )?authentication methods failed|authentication failed|no supported authentication|not allowed/i.test(msg)) {
+  if (/authentication methods? failed|authentication failed|no supported authentication|not allowed/i.test(msg)) {
     return new Error(`SSH 认证失败:口令(密码)不正确或凭据不被服务器接受——请核对用户名/密码/密钥(${msg})`);
   }
   return new Error(`SSH 连接失败:${msg}`);
@@ -150,7 +150,8 @@ function defaultSftpFactory(conn: ssh2.Client): Promise<SftpLike> {
 interface ExecRecord {
   id: string;
   stream?: ssh2.ClientChannel;
-  /** execWait 前到达的块全量留痕——execWait 时回放,保证不丢 execStart→execWait 间隙的流 */
+  /** execWait 前到达的块全量留痕——execWait 时回放,保证不丢 execStart→execWait 间隙的流;
+   *  settle 后截为尾部留痕且首播即弃(bounded retention,I-2 审查裁定) */
   chunks: Array<{ stream: 'stdout' | 'stderr'; chunk: string }>;
   liveWaiters: Set<(stream: 'stdout' | 'stderr', chunk: string) => void>;
   exitCode?: number | null;
@@ -160,6 +161,12 @@ interface ExecRecord {
   settleCbs: Array<{ ok: (r: { exitCode: number; aborted?: boolean }) => void; no: (e: Error) => void; onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void }>;
   timeoutTimer?: NodeJS.Timeout;
 }
+
+/** 已终结 exec 记录保留上限(I-2:长连 execs 记录表不单调增长;超出删最老,迟到 execWait
+ *  得「未知 execId」——bounded retention 裁定,正常消费面 execStart→execWait 不受影响) */
+const EXEC_RETENTION_MAX = 256;
+/** 已终结记录的流块留痕字节上限(迟到 onStream 回放取尾部;约 64KB,至多略超一块) */
+const EXEC_TAIL_BYTES = 64 * 1024;
 
 /** ssh2 Client 直连的裸通道面:exec 每次开独立 channel(不带 PTY),sftp 面共享一条 SFTP 会话。 */
 class RawChannel implements RemoteChannel {
@@ -180,6 +187,7 @@ class RawChannel implements RemoteChannel {
       settleCbs: [],
     };
     this.execs.set(rec.id, rec);
+    this.pruneExecRecords();
     const full = composeRemoteCommand(params.cmd, params.cwd, params.env);
     await new Promise<void>((ok, no) => {
       this.client.exec(full, (err, stream) => {
@@ -212,14 +220,17 @@ class RawChannel implements RemoteChannel {
     const rec = this.execs.get(execId);
     if (rec === undefined) throw new Error(`未知 execId:${execId}`);
     if (rec.settled !== undefined) {
-      // 迟到的 execWait:同样回放留痕块(与在途路径同语义),再回缓存结果
-      if (onStream !== undefined) for (const c of rec.chunks) onStream(c.stream, c.chunk);
+      // 迟到的 execWait:回放尾部留痕块(I-2:settle 时已截尾)且首播即弃,再回缓存结果
+      if (onStream !== undefined) {
+        for (const c of rec.chunks) onStream(c.stream, c.chunk);
+        rec.chunks = [];
+      }
       return rec.settled;
     }
     return new Promise((ok, no) => {
       rec.settleCbs.push({ ok, no, onStream });
       if (onStream !== undefined) {
-        // 回放 execStart→execWait 间隙已到的块,再挂实况(保序不重不漏)
+        // 回放 execStart→execWait 间隙已到的块,再挂实况(保序不重不漏;在途不弃——后续块仍来)
         for (const c of rec.chunks) onStream(c.stream, c.chunk);
         rec.liveWaiters.add(onStream);
       }
@@ -267,7 +278,31 @@ class RawChannel implements RemoteChannel {
     }
     rec.settleCbs = [];
     rec.liveWaiters.clear();
-    // 记录保留(execWait 迟到调用可拿缓存结果);连接拆链时 close() 统一清
+    // 流块留痕截为尾部(I-2:已终结记录不持全量流,防长连内存单调增长;首播即弃见 execWait)
+    this.keepTailChunks(rec);
+  }
+
+  /** 流块留痕截尾:保留末尾约 EXEC_TAIL_BYTES(至多略超一块)。 */
+  private keepTailChunks(rec: ExecRecord): void {
+    let total = 0;
+    let start = 0;
+    for (let i = rec.chunks.length - 1; i >= 0; i--) {
+      total += Buffer.byteLength(rec.chunks[i]!.chunk, 'utf8');
+      if (total > EXEC_TAIL_BYTES) {
+        start = i + 1;
+        break;
+      }
+    }
+    if (start > 0) rec.chunks = rec.chunks.slice(start);
+  }
+
+  /** 已终结记录淘汰(I-2):插入新记录后把最老的已终结记录裁到 EXEC_RETENTION_MAX 内。 */
+  private pruneExecRecords(): void {
+    if (this.execs.size <= EXEC_RETENTION_MAX) return;
+    for (const [id, rec] of this.execs) {
+      if (this.execs.size <= EXEC_RETENTION_MAX) break;
+      if (rec.settled !== undefined) this.execs.delete(id);
+    }
   }
 
   private async getSftp(): Promise<SftpLike> {
@@ -422,6 +457,10 @@ interface PoolEntry {
   client?: ssh2.Client;
   channel?: RemoteChannel;
   connecting?: Promise<RemoteChannel>;
+  /** 在途建连的 Client(ready 前挂这里,落成后挪 entry.client)——teardown 收口面(I-1) */
+  connectingClient?: ssh2.Client;
+  /** 在途建连的中止器:teardown/close 同步拒绝在途 attempt,不依赖 socket 事件回环(I-1) */
+  connectingAbort?: (reason: string) => void;
   idleTimer?: NodeJS.Timeout;
   retryTimer?: NodeJS.Timeout;
   retryAttempt: number;
@@ -566,10 +605,28 @@ export class ConnectionPool {
     let seenFingerprint: string | undefined;
     const client = new ssh2.Client();
 
+    // 在途跟踪登记(I-1):teardown/close 经 connectingAbort 同步收口,不经 socket 事件回环
+    entry.connectingClient = client;
+    const clearInflight = (): void => {
+      if (entry.connectingClient === client) entry.connectingClient = undefined;
+      entry.connectingAbort = undefined;
+    };
+    const abortNow = (reason: string): void => {
+      if (settled) return;
+      settled = true;
+      clearInflight();
+      client.end();
+      const e = new Error(reason);
+      entry.state = 'error';
+      entry.error = e.message;
+      reject(e);
+    };
+    entry.connectingAbort = abortNow;
+
     const fail = (raw: unknown): void => {
       if (settled) return;
       settled = true;
-      if (entry.client === client) entry.client = undefined;
+      clearInflight();
       client.end();
       const e = normalizeSSHConnectError(raw, this.opts.readyTimeoutMs);
       entry.state = 'error';
@@ -605,8 +662,12 @@ export class ConnectionPool {
     }
 
     try {
-      await new Promise<void>((ok) => {
+      await new Promise<void>((ok, no) => {
+        // ready 之外的 error/close 也落 inner promise——abort/拆链时本 async 帧不悬挂泄漏
+        const bail = (e: unknown): void => no(e instanceof Error ? e : new Error(String(e)));
         client.once('ready', () => ok());
+        client.once('error', bail);
+        client.once('close', () => bail(new Error('SSH 连接被意外关闭')));
         client.connect(config);
       });
     } catch (e) {
@@ -614,10 +675,15 @@ export class ConnectionPool {
       return;
     }
     if (settled) return; // 竞态:ready 后即刻拆链
+    if (this.closed) {
+      abortNow('连接池已关闭,中止在途建连'); // I-1:close 后握手成功也不许落座
+      return;
+    }
 
     // TOFU:首连记录指纹进档案;已记录且不同 → 拒连(简化裁定:成功后比对,见头注)
     if (seenFingerprint === undefined) {
       settled = true;
+      clearInflight();
       entry.state = 'error';
       entry.error = 'SSH host key 指纹未能获取';
       client.end();
@@ -627,6 +693,7 @@ export class ConnectionPool {
     const stored = this.store.get(hostId);
     if (stored === undefined) {
       settled = true;
+      clearInflight();
       entry.state = 'error';
       entry.error = `远程主机档案不存在:${hostId}`;
       client.end();
@@ -637,6 +704,7 @@ export class ConnectionPool {
       this.store.update(hostId, { hostKeyFingerprint: seenFingerprint });
     } else if (stored.hostKeyFingerprint !== seenFingerprint) {
       settled = true;
+      clearInflight();
       entry.state = 'error';
       entry.error = `SSH host key 指纹变化,拒绝连接:主机 ${current.name} 的指纹由 ${stored.hostKeyFingerprint} 变为 ${seenFingerprint}`;
       client.end();
@@ -652,14 +720,20 @@ export class ConnectionPool {
         : this.rawChannelFrom(client);
     } catch (e) {
       settled = true;
+      clearInflight();
       entry.state = 'error';
       entry.error = `远程通道初始化失败:${e instanceof Error ? e.message : String(e)}`;
       client.end();
       reject(new Error(entry.error));
       return;
     }
+    if (this.closed) {
+      abortNow('连接池已关闭,中止在途建连'); // launcher 异步缝返回时池已关:同样不许落座
+      return;
+    }
 
     settled = true;
+    clearInflight();
     entry.client = client;
     entry.channel = channel;
     entry.retryAttempt = 0;
@@ -757,6 +831,18 @@ export class ConnectionPool {
       const client = entry.client;
       entry.client = undefined;
       client.end();
+    }
+    // 在途建连同席收口(I-1):同步拒绝在途 attempt(不依赖 socket 事件回环)+ end 未落成的
+    // Client——否则 close() 后握手仍会成功并悬挂一条无人管的外连
+    if (entry.connectingAbort !== undefined) {
+      const abort = entry.connectingAbort;
+      entry.connectingAbort = undefined;
+      abort('连接池已关闭,中止在途建连');
+    }
+    if (entry.connectingClient !== undefined) {
+      const pending = entry.connectingClient;
+      entry.connectingClient = undefined;
+      pending.end();
     }
     entry.state = 'idle';
     entry.error = undefined;
