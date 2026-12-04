@@ -1009,6 +1009,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   /** 4C-3 探针收编（spec §5.3）：SUNSHINEX_PERF_PROBE=1 才建事件循环延迟直方图（resolution 20ms，
    *  ctor 首 enable——按需采样经 GET /debug/perf 暴露 p50/p95/p99/max）；未开环境变量=零对象创建、
    *  零定时器、路由也不注册（404 原样）。字段声明先于 routes（字段初始化按声明序，条件路由读本值）。
+   *  直方图为进程生命周期累计（不分会话/时间窗）——M2 实测取干净窗口前先重启 daemon。
    *  两条触发式升级门（spec §5.3 原文——第五期是否开启严格按实测数据决定，避免过度设计）：
    *  - M1（子智能体 .jsonl 落盘内容合并）：Phase 4A–4C 全部上线后，重度多子智能体会话仍出现
    *    单 .jsonl 文件体积 > 50MB，或切会话/重连 shadowEvents 水合耗时 P95 > 500ms ⇒ 升级方向：
@@ -1472,17 +1473,21 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     ...exposeRoutes(() => this.exposeHandlerIo),
     // 4C-3 探针收编（spec §5.3）：仅 SUNSHINEX_PERF_PROBE=1 时注册的内部调试口（鉴权同会话维
     // 端点 auth:true——既有约定恒验除 healthz）；未开环境变量不注册（404 原样，零对象/零定时器）。
-    // M1/M2 升级门阈值逐字注记见 perfDelay 字段注
+    // journal.bufferedSessions=常量 0（评审裁定口径）：暂无廉价导出的缓冲席统计（buffered journal
+    // 批写面均为档实例私有态，外提全局计数非「trivially available」），按 brief 允许的 0 占位——
+    // 将来落地计数源时此处单点换真值。M1/M2 升级门阈值逐字注记见 perfDelay 字段注
     ...(this.perfDelay !== undefined ? [{
       method: 'GET',
       path: '/debug/perf',
       auth: true,
-      run: async (_req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => this.send(res, 200, { eventLoop: this.eventLoopPerfMs() }),
+      run: async (_req: http.IncomingMessage, res: http.ServerResponse): Promise<void> =>
+        this.send(res, 200, { eventLoop: this.eventLoopPerfMs(), journal: { bufferedSessions: 0 } }),
     }] : []),
   ];
 
   /** /debug/perf 采样面（4C-3）：直方图按需读数——p50/p95/p99/max 换算 ns→ms（3 位小数），
-   *  mean/stddev 附加可选；路由仅在探针开启时注册，此处 undefined 分支不可达（防御性全零） */
+   *  mean/stddev 附加可选；路由仅在探针开启时注册，此处 undefined 分支不可达（防御性全零）。
+   *  mean/stddev 在零样本直方图上为 NaN——Number.isFinite 护栏归零，保证响应数值面 total */
   private eventLoopPerfMs(): { p50Ms: number; p95Ms: number; p99Ms: number; maxMs: number; meanMs: number; stddevMs: number } {
     const nsToMs = (ns: number): number => Math.round((ns / 1e6) * 1000) / 1000;
     const h = this.perfDelay;
@@ -1492,8 +1497,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       p95Ms: nsToMs(h.percentile(95)),
       p99Ms: nsToMs(h.percentile(99)),
       maxMs: nsToMs(h.max),
-      meanMs: nsToMs(h.mean),
-      stddevMs: nsToMs(h.stddev),
+      meanMs: Number.isFinite(h.mean) ? nsToMs(h.mean) : 0,
+      stddevMs: Number.isFinite(h.stddev) ? nsToMs(h.stddev) : 0,
     };
   }
 
