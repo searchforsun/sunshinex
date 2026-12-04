@@ -1602,6 +1602,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 
 /* 代码块卡(§5.2):禁折行横滚+头部栏;复制钮 hover 浮现。外距 16 上下(2026-11-04 用户裁定:
 块底与后续内容贴太近分不清归属——块级卡与 .table-wrap 同档 16px) */.code-block { margin: 16px 0; background: var(--surface-code); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; }.code-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 6px 0 12px; }.code-lang { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg-icon); }.code-head .sx-tip { opacity: 0; transition: opacity var(--dur-basic) var(--ease-enter); }.code-block:hover .code-head .sx-tip, .code-head .sx-tip:focus-visible { opacity: 1; }.code-block pre { margin: 0; padding: 12px 14px; background: transparent; border: none; border-radius: 0; overflow-x: auto; }.code-block pre code { display: block; font: var(--f-code, 12.5px)/1.7 var(--font-mono); white-space: pre; overflow-wrap: normal; background: transparent; border-radius: 0; padding: 0; } /* G14.213 显式复位:嵌入面(.files-md 等)行内 code 规则不得渗入块代码——底色恒由本卡承担 */
+/* 4C-2 长尾折叠条(>300 行围栏预览尾钮):concise-fold 同语言(无底/灰字档,hover 亮),贴 pre 底全宽 */
+.code-foot { display: block; width: 100%; text-align: center; padding: 6px 8px; border: none; border-top: 1px solid var(--border-subtle); background: transparent; color: var(--fg-tertiary); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; }
+.code-foot:hover, .code-foot:focus-visible { color: var(--fg-secondary); background: color-mix(in srgb, var(--fg) 4%, transparent); }
 /* hljs 令牌泛化(原 .files-view 前缀收敛为全局——hljs 类只在代码上下文出现) */
 
 /* 正文排版定靶(§5.1):行距/标题阶梯/行内码/列表/hr/链接/图片 *//* md 标题阶梯(2026-11-07 用户裁定二轮「GitHub 标准(2em 起)差太大信息密度低,标题不小于正文」):
@@ -1933,16 +1936,17 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .chat .entry-tool + .entry-assistant .entry-md-body > :first-child { margin-top: 0; }
 /* Working 状态行下横分割线(状态与执行流分隔) */.entry-run.live, .entry-run.sealed { border-bottom: 1px solid var(--border); padding-bottom: 6px; }
 
-/* ===== G14.13 exec 执行中态:波纹(外扩环+文字流光) ===== */.exec-running { color: var(--fg-secondary); }
-/* G14.88 运行行=纯流光文字(工具图标+波纹框退役——双图标视感,用户裁定) */.exec-running-text {
-  background: linear-gradient(90deg, var(--fg-tertiary) 40%, var(--fg) 50%, var(--fg-tertiary) 60%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text; background-clip: text;
-  color: transparent;
-  animation: exec-shimmer 1.6s linear infinite;
+/* ===== G14.13 exec 执行中态:波纹 ===== */.exec-running { color: var(--fg-secondary); }
+/* G14.88 运行行=流光文字 → 4C-2 无损减负:原 background-position+background-clip:text 渐变动画
+   每帧触发文本重光栅化(流式并发执行期 CPU 瓦片重绘主源之一),改纯合成层 opacity 呼吸
+   (1↔0.55,零重排零重绘零文本重光栅)。基色取原渐变主档 --fg-tertiary(80% 宽度);
+   prefers-reduced-motion 由全局降级块(transition/animation 时长 0.01ms+iteration 1)冻结为静态 */
+.exec-running-text {
+  color: var(--fg-tertiary);
+  animation: exec-shimmer 1.6s ease-in-out infinite;
   white-space: nowrap;
 }
-@keyframes exec-shimmer { 0% { background-position: 120% 0; } 100% { background-position: -80% 0; } }
+@keyframes exec-shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
 /* ===== G14.14 模型 pill 强度徽标(替代 · 分割的特殊样式标识) ===== */.model-effort-chip {
   display: inline-flex; align-items: center;

@@ -447,14 +447,31 @@ export function buildMdComponents(
   };
 }
 
+/** 4C-2 长尾 DOM 控制常量(spec §5.2):围栏行数 >CODE_COLLAPSE_THRESHOLD 默认折叠,只把前
+ *  CODE_PREVIEW_LINES 行送 highlightFence 与 DOM——agent 落盘 jsonl/日志整段直贴的围栏动辄
+ *  数万行,全量高亮+挂载即数万 span 的长帧主源(切会话/流式双杀)。≤阈值块的渲染面逐字节
+ *  保持原样(高亮入参不变、无折叠条、无包裹层);展开态为块实例私有(useState,重挂即复位);
+ *  复制钮恒取完整原文,不受截断影响 */
+export const CODE_COLLAPSE_THRESHOLD = 300;
+export const CODE_PREVIEW_LINES = 80;
+
 /** 代码块卡(G11 §5.2):surface-code 面+头部栏(语言名+复制钮 hover 浮现)+hljs 高亮;
  *  代码禁折行(white-space:pre+横滚)——排版错乱主因即旧版强折行。memo 按 code+lang,
- *  流式增量帧仅末块重算 */
-const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string; lang?: string }): JSX.Element {
+ *  流式增量帧仅末块重算。
+ *  4C-2:>阈值行且未手动展开 ⇒ 截断发生在高亮入参侧(非 DOM 裁剪)——流式跨阈值帧从上一帧
+ *  全量(≤300 行)直接落预览,不存在「先挂全量再收」的中间帧;折叠条置 pre 尾(.code-foot)。 */
+export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string; lang?: string }): JSX.Element {
   // G14.205 自动换行切换:默认横向滚动,开启后 pre-wrap 纵向排布(无横向滚动条)
   const [wrap, setWrap] = useState(false);
+  // 4C-2 折叠态(块实例私有,重挂复位):false=未手动展开(>阈值行时吃预览截断)
+  const [expanded, setExpanded] = useState(false);
   const { status, copy } = useCopyFeedback();
-  const html = useMemo(() => highlightFence(code, lang), [code, lang]);
+  const lines = useMemo(() => code.split('\n'), [code]);
+  const collapsed = lines.length > CODE_COLLAPSE_THRESHOLD && !expanded;
+  const html = useMemo(
+    () => highlightFence(collapsed ? lines.slice(0, CODE_PREVIEW_LINES).join('\n') : code, lang),
+    [collapsed, lines, code, lang],
+  );
   return (
     <div className="code-block">
       <div className="code-head">
@@ -479,6 +496,11 @@ const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string; lang?:
       <pre className={wrap ? 'wrap' : undefined}>
         <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />
       </pre>
+      {lines.length > CODE_COLLAPSE_THRESHOLD && (
+        <button type="button" className="code-foot" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+          {expanded ? t('Collapse', '收起') : t(`Collapsed, ${lines.length} lines · Expand all`, `已折叠，共 ${lines.length} 行 · 展开全部`)}
+        </button>
+      )}
     </div>
   );
 });
