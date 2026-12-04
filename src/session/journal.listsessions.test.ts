@@ -127,3 +127,38 @@ test('listSessionsAsync:空/缺数据目录=空列(同步版同形)', async () =
   assert.deepEqual(await listSessionsAsync(missing), []);
   assert.deepEqual(await listSessionsAsync(missing), listSessions(missing));
 });
+
+test('读失败降级:头读「中读」I/O 错误不抛——listSessions/Async 退化无摘要条目(4B-4 修)', async (t) => {
+  // 回归面:提炼 headFieldsFromLines 后 readHeadLines 的调用点移出了旧 parseSessionHead 的
+  // try 域（"读失败：无摘要"）——开档自守仍在(openSync/promises.open catch→空列),但**中读**
+  // (readSync / 512KB 兜底 promises.readFile)一旦 EIO 即越出解析器:sync listSessions 整体抛出、
+  // async 版 reject(/sessions 路由 500)。修后两路调用点 try/catch 兜回,行仍在列、退化为无摘要。
+  // 判别钉法:mock 两个中读面直接抛 EIO(目录开档等开失败路径本就自守,钉不到本回归)。
+  const dataDir = tmpDataDir('sx-list-readfail-');
+  try {
+    const dir = sessionsDir(dataDir);
+    // ≥256KB 超长单行档:sync 路径首个 readSync 即触 mock;async 路径逐档倍增至 512KB 兜底
+    // promises.readFile 触 mock(FileHandle.read 不经 fs.readSync JS 面,mock 不可达,故借兜底面)
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'io-fail.jsonl'),
+      `${JSON.stringify({ t: 'header', v: 3, id: 'io-fail', createdAt: '2026-12-01T00:00:00.000Z' })}\n${'x'.repeat(300_000)}`,
+      'utf8',
+    );
+    const ioErr = (): never => { throw Object.assign(new Error('EIO: simulated mid-read failure'), { code: 'EIO' }); };
+    t.mock.method(fs, 'readSync', ioErr as typeof fs.readSync);
+    t.mock.method(fs.promises, 'readFile', ioErr as typeof fs.promises.readFile);
+
+    const sync = listSessions(dataDir); // 修前:此处整体抛 EIO
+    const rowSync = sync.find((r) => r.id === 'io-fail');
+    assert.ok(rowSync !== undefined, 'sync:读失败档仍在列(不抛)');
+    assert.equal(rowSync.firstUser, undefined, 'sync:退化为无摘要形态');
+
+    const rows = await listSessionsAsync(dataDir); // 修前:此 Promise reject EIO
+    const row = rows.find((r) => r.id === 'io-fail');
+    assert.ok(row !== undefined, 'async:读失败档仍在列(不 reject)');
+    assert.equal(row.firstUser, undefined, 'async:退化为无摘要形态');
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});

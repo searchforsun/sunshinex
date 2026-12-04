@@ -744,7 +744,16 @@ function parseSessionHead(file: string, mtimeMs: number, size: number): CachedSe
     sessionHeadCache.set(file, hit);
     return hit;
   }
-  const { firstUser, forked, headerCreatedAt } = headFieldsFromLines(readHeadLines(file, 8));
+  // 读失败降级契约（4B-4 修）:readHeadLines 曾在 parseSessionHead 旧 try 域内（"读失败：无摘要"）,
+  // 提炼 headFieldsFromLines 后读面移出 catch 域——此处 try/catch 兜回:中读 I/O 错误不再让
+  // sync listSessions 抛出/async 版 reject（路由 500）,退化无摘要条目
+  let fields: ReturnType<typeof headFieldsFromLines> = {};
+  try {
+    fields = headFieldsFromLines(readHeadLines(file, 8));
+  } catch {
+    /* 读失败：无摘要 */
+  }
+  const { firstUser, forked, headerCreatedAt } = fields;
   const entry: CachedSessionHead = {
     mtimeMs,
     size,
@@ -764,7 +773,15 @@ async function parseSessionHeadAsync(file: string, mtimeMs: number, size: number
     sessionHeadCache.set(file, hit);
     return hit;
   }
-  const { firstUser, forked, headerCreatedAt } = headFieldsFromLines(await readHeadLinesAsync(file, 8));
+  // 读失败降级契约同 sync 版（4B-4 修）:await readHeadLinesAsync 曾等价落在旧 try 域内,
+  // 提炼后读面移出——此处 try/catch 兜回,listSessionsAsync 读失败退化无摘要而非 reject（500）
+  let fields: ReturnType<typeof headFieldsFromLines> = {};
+  try {
+    fields = headFieldsFromLines(await readHeadLinesAsync(file, 8));
+  } catch {
+    /* 读失败：无摘要 */
+  }
+  const { firstUser, forked, headerCreatedAt } = fields;
   const entry: CachedSessionHead = {
     mtimeMs,
     size,

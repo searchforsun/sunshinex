@@ -577,14 +577,17 @@ export function listGroupSummaries(): SunxGroupSummary[] {
 // ─── 群详情 rev（4B-3：GUI 轮询 O(1) 判等单点）──────────────────────────────────────────────────
 
 /** 详情指纹（4B-3）：把「详情响应可见的全部字段」折成一行串——群记录四元 + 成员行全部可见字段
- *  （id/name/live/running/awaiting/archived/updatedAt/root/runs/steps/asks 条数）。指纹变 ⇒
+ *  （id/name/live/running/awaiting/archived/updatedAt/root/runs/steps/asks 条数+pid 串）。指纹变 ⇒
  *  详情载荷必变（rev 随之自增）;指纹同 ⇒ 载荷同（rev 不动,GUI 判等短路）。房间消息不进详情
- *  载荷（走 /messages seq 游标增量面）,指纹不含——与旧 GUI 签名轮「新消息不刷详情」行为逐字同。 */
+ *  载荷（走 /messages seq 游标增量面）,指纹不含——与旧 GUI 签名轮「新消息不刷详情」行为逐字同。
+ *  4B-4 修:ask pid 串入指纹——单次轮询隙内 ask A 应答并被 ask B 替换时 count 恒 1,仅靠条数
+ *  指纹同 ⇒ rev 不动 ⇒ GUI 判等短路=旧 ask 卡滞留;pid 串折叠后换 pid 即指纹变（rev+1 刷详情）。 */
 export function groupDetailFingerprint(group: SunxGroupRecord, members: readonly SunxGroupMemberRow[]): string {
   let fp = `${group.id}\u0000${group.name}\u0000${group.createdAt}\u0000${group.updatedAt ?? 0}`;
   for (const m of members) {
     fp += `\u0001${m.id}\u0001${m.name}\u0001${m.live ? 1 : 0}\u0001${m.running ? 1 : 0}\u0001${m.awaiting === true ? 1 : 0}`
-      + `\u0001${m.archived === true ? 1 : 0}\u0001${m.updatedAt}\u0001${m.root}\u0001${m.runs ?? -1}\u0001${m.steps ?? -1}\u0001${m.asks?.length ?? 0}`;
+      + `\u0001${m.archived === true ? 1 : 0}\u0001${m.updatedAt}\u0001${m.root}\u0001${m.runs ?? -1}\u0001${m.steps ?? -1}\u0001${m.asks?.length ?? 0}`
+      + `\u0001${m.asks?.map((a) => a.pid).join(',') ?? ''}`;
   }
   return fp;
 }

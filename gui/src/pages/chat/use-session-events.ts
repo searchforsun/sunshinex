@@ -21,21 +21,22 @@ const SNAPSHOT_TAIL_FULL = 2000;
 const ECHO_TAIL_WINDOW = 20;
 
 /** 4B-2 乐观回显双泡收敛（纯函数）：同文 user 条目并存（先落的本地乐观回显 + 后到的权威
- *  行——实时帧或小窗合入）时去先落者（本地回显 seq 小于权威行）。内核态与视图数组同摘
- *  （entries 是 k.entries 的派生映射,只摘视图会被下一帧 mapEntries 复活）;成员变更即
- *  structureVersion +1（4B-1 冻结派生的重建键）。无双泡原样返回（引用恒等,零重渲） */
+ *  行——实时帧或小窗合入）时摘乐观回显。本函数仅在权威 user 帧刚落账后被调用——回显恒为
+ *  其紧邻前驱,即匹配序列的**倒数第二个**（末位=刚落的权威行）。不可摘首个匹配:重复发送同一条
+ *  命令时投影为 [权威#1, 本地回显, 权威#2],摘首匹配会误删权威#1（seq 过滤连 k.entries 一并
+ *  丢,直到下次全量 reseed 才回来=可见投影回归,4B-4 修）。单发场景匹配恰为 [回显,权威],
+ *  倒数第二=首个,行为与旧实现逐字节同。内核态与视图数组同摘（entries 是 k.entries 的派生
+ *  映射,只摘视图会被下一帧 mapEntries 复活）;成员变更即 structureVersion +1（4B-1 冻结派生
+ *  的重建键）。无双泡原样返回（引用恒等,零重渲） */
 function dropOptimisticEchoDuplicate(s: ChatState, text: string): ChatState {
   const needle = text.trim();
-  let dropIdx = -1;
-  let dupCount = 0;
+  const matches: number[] = [];
   for (let i = 0; i < s.entries.length; i += 1) {
     const en = s.entries[i];
-    if (en !== undefined && en.kind === 'user' && en.md.trim() === needle) {
-      if (dropIdx < 0) dropIdx = i;
-      dupCount += 1;
-    }
+    if (en !== undefined && en.kind === 'user' && en.md.trim() === needle) matches.push(i);
   }
-  if (dropIdx < 0 || dupCount < 2) return s;
+  if (matches.length < 2) return s;
+  const dropIdx = matches[matches.length - 2]!;
   const dropped = s.entries[dropIdx];
   const dropSeq = dropped !== undefined ? Number(dropped.key.slice(1)) : NaN;
   const kEntries = Number.isFinite(dropSeq) ? s.k.entries.filter((ke) => ke.seq !== dropSeq) : s.k.entries;

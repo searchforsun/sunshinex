@@ -80,6 +80,15 @@ function userBubbles(): number {
   return [...document.querySelectorAll('.entry-user .user-bubble')].filter((el) => (el.textContent ?? '').trim() === '/status').length;
 }
 
+/** 转录行序面(.entry-user/.entry-notice 文档序;排除命令结果卡/fork 横幅两类特型 notice)——
+ *  ④ 用它钉「误摘首个权威行」回归:同文重复发送后权威#1/回显#2 气泡同文同形,计数不可判别,
+ *  只有行序可分辨摘掉的是权威#1(user,notice,user=对)还是它(notice,user,user=错) */
+function transcriptKinds(): string[] {
+  return [...document.querySelectorAll('.entry-user, .entry-notice')]
+    .filter((el) => !(el.classList.contains('cmd-entry') || el.classList.contains('fork-origin')))
+    .map((el) => (el.classList.contains('entry-user') ? 'user' : 'notice'));
+}
+
 function emptySnap(): Record<string, unknown> {
   return { messages: [], status: 'idle', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0 };
 }
@@ -181,5 +190,46 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     expect(afterToken).toBe(before); // token 直投路径(test 模式)不触发冲刷——计数缝只量 flushStream
     expect(coalesceCalls).toBe(before + 1); // 回显核销臂落权威帧前先 flushStream(空队列亦冲刷)——漏掉即排队 delta 被气泡倒序插队
     expect(userBubbles()).toBe(1); // 双泡收敛面不回归(乐观去,权威留)
+  });
+
+  it('④fix:同文命令重复发送——两条权威行都保留,仅摘各乐观回显;后续全量 reseed 与盘面对位不丢行', async () => {
+    // 4B-4 回归(修前此用例红):修前 dropIdx=首个匹配,重复发送时投影 [权威#1, 回显#2, 权威#2]
+    // 的 dupCount=3 → 误摘权威#1(视图摘除+k.entries 按 seq 一并滤掉,直到下次全量 reseed 才
+    // 回来)。修后摘倒数第二个匹配(=刚落权威行的紧邻前驱,即乐观回显)。判别面:两发之间垫一条
+    // 权威 notice 回执行——同文气泡计数新旧都为 2,只有行序可分辨(user,notice,user=对 vs
+    // notice,user,user=错)。
+    let snap = emptySnap();
+    mountWithSnapshot(() => snap);
+    await act(async () => {}); // 挂载播种落定
+    await sendCommand(); // 第 1 次发送:乐观回显#1 入列
+    act(() => sinkRef.current!.on({ type: 'user', text: '/status', ts: Date.now() }, 5)); // 权威#1 实时帧:摘回显#1(单发场景与旧实现同径)
+    act(() => sinkRef.current!.on({ type: 'notice', text: 'status: ok', ts: Date.now() }, 6)); // 命令回执 notice(权威行,垫在两发之间作行序锚)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    expect(transcriptKinds()).toEqual(['user', 'notice']);
+    await sendCommand(); // 第 2 次发送(同文):乐观回显#2 入列 → [权威#1, notice, 回显#2]
+    act(() => sinkRef.current!.on({ type: 'user', text: '/status', ts: Date.now() }, 7)); // 权威#2 实时帧:应摘回显#2
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    expect(transcriptKinds()).toEqual(['user', 'notice', 'user']); // 权威#1 仍在列(修前此处=notice,user,user 即红)
+    expect(userBubbles()).toBe(2); // 两条权威行全保留
+    // 后续全量 reseed(sink.reset):快照=双权威 user 行+notice——投影与盘面对位,不丢行不叠泡
+    snap = {
+      ...emptySnap(),
+      messages: [
+        { seq: 11, ts: 1, kind: 'user', md: '/status' },
+        { seq: 12, ts: 2, kind: 'notice', md: 'status: ok' },
+        { seq: 13, ts: 3, kind: 'user', md: '/status' },
+      ],
+      lastSeq: 13,
+    };
+    act(() => sinkRef.current!.reset());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(transcriptKinds()).toEqual(['user', 'notice', 'user']); // reseed 后同序同长——一致
+    expect(userBubbles()).toBe(2);
   });
 });

@@ -5,8 +5,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
-  DEFAULT_GROUP_ID, appendRoomCommand, appendRoomDelivery, appendRoomHuman, appendRoomPeer, createGroup, deleteGroup,
-  groupById, inferQuote, lastMessageAt, listGroupMembers, listGroups, prepareGroupSend, readRoom, renameGroup, replyPreviewOf, roomPath, searchRoom,
+  DEFAULT_GROUP_ID, GroupDetailRevTracker, appendRoomCommand, appendRoomDelivery, appendRoomHuman, appendRoomPeer, createGroup, deleteGroup,
+  groupById, groupDetailFingerprint, inferQuote, lastMessageAt, listGroupMembers, listGroups, prepareGroupSend, readRoom, renameGroup, replyPreviewOf, roomPath, searchRoom,
   type GroupLiveSession,
 } from './sunx-groups';
 import { enumerateContainerSessions } from './sessions-list-handlers';
@@ -256,4 +256,24 @@ test('listGroupMembers：透出成员会话 ask pending（pid/req）供群页 as
   assert.equal(rows.length, 1);
   assert.equal(rows[0]!.awaiting, true);
   assert.deepEqual(rows[0]!.asks, [{ pid: 'p1', req: { question: 'Q?', options: [{ label: '是' }] } }]);
+});
+
+test('groupDetailFingerprint：ask 换 pid（条数同）指纹必变——rev 计数器随之自增（4B-4 修）', () => {
+  // 回归面:同一轮询隙内成员的 ask A 被应答并由 ask B 替换时 asks 条数恒 1——4B-4 修前指纹只
+  // 折叠条数 → 指纹同 → rev 不动 → GUI 判等短路 → 旧 ask 卡滞留。修后 pid 串入指纹,换 pid 即变。
+  const group = { id: 'grp_fp', name: '指纹群', createdAt: 1 };
+  const member = (asks: Array<{ pid: string; req: unknown }> | undefined, awaiting: boolean) =>
+    ({ id: 'jid_a', name: 'A', live: true, running: false, awaiting, updatedAt: 1, root: '', ...(asks !== undefined ? { asks } : {}) });
+  const askA = member([{ pid: 'pA', req: { question: 'A?' } }], true);
+  const askB = member([{ pid: 'pB', req: { question: 'B?' } }], true);
+  const noAsk = member(undefined, false);
+
+  assert.notEqual(groupDetailFingerprint(group, [askA]), groupDetailFingerprint(group, [askB]), '同条数异 pid 指纹必不同');
+  assert.notEqual(groupDetailFingerprint(group, [askA]), groupDetailFingerprint(group, [noAsk]), 'ask 有无比指纹必不同');
+
+  const tracker = new GroupDetailRevTracker();
+  const rev1 = tracker.revOf('grp_fp', groupDetailFingerprint(group, [askA]));
+  assert.equal(tracker.revOf('grp_fp', groupDetailFingerprint(group, [askA])), rev1, '指纹同 rev 原值（轮询判等短路不回归）');
+  assert.equal(tracker.revOf('grp_fp', groupDetailFingerprint(group, [askB])), rev1 + 1, 'ask A→B 换 pid:rev+1（修前恒等旧 ask 卡滞留）');
+  assert.equal(tracker.revOf('grp_fp', groupDetailFingerprint(group, [noAsk])), rev1 + 2, 'ask 清除:rev+1（既有行为不回归）');
 });
