@@ -83,12 +83,28 @@ function buildRailRows(entries: readonly ChatEntry[]): RailRow[] {
   return out;
 }
 
+/** 悬停预览的实时 reply 取用(4B-1 fix):按 key 自宿主镜像尾回扫——在途轮恒列尾=O(1),
+ *  未命中(镜像缺拍/群聊页缺镜像)返回 undefined 由调用面回退行内引用 */
+function liveReplyOf(mirror: Readonly<{ current: readonly ChatEntry[] }> | undefined, key: string): ChatEntry | undefined {
+  if (mirror === undefined) return undefined;
+  const entries = mirror.current;
+  for (let i = entries.length - 1; i >= 0; i -= 1) {
+    if (entries[i]!.key === key) return entries[i]!;
+  }
+  return undefined;
+}
+
 export const ChatRail = memo(function ChatRail(props: {
   /** 全量条目(2026-11-18 用户裁定「刻度条一次加载完」:序列=模型而非挂载窗——冷/后台补齐期
    *  刻度即刻完整;点击未挂载条目经 onReveal 先扩窗后落点)。DOM 气泡按 data-entry-key 寻址,
    *  纯图/空 md 不入列。4B-1:接入 structureVersion/seedGen 的调用面按结构键封存行(纯内容帧
    *  零重算,entries 经 ref 快照);未接键的调用面(群聊页)退回 entries 身份判等(行为不变) */
   readonly entries: readonly ChatEntry[];
+  /** 条目实时镜像(4B-1 fix,MessageList 直穿):ref **对象**引用恒定、`.current` 恒为最新条目列
+   *  ——行冻结模式下 ChatRail 整段 memo bail-out(流式千帧零重渲),本镜像仍让悬停预览在悬停
+   *  那一刻读到在途轮的最新流式文本(行内 reply 引用停在结构键翻面拍,纯文本流式不翻键)。
+   *  缺省(群聊页等)回落行内引用,行为不变 */
+  readonly entriesRef?: Readonly<{ current: readonly ChatEntry[] }>;
   /** 派生冻结键(4B-1,MessageList 直穿):两键在场=行冻结模式 */
   readonly structureVersion?: number;
   readonly seedGen?: number;
@@ -136,10 +152,15 @@ export const ChatRail = memo(function ChatRail(props: {
   const hoverPreview = useMemo(() => {
     const r = hover >= 0 ? rows[hover] : undefined;
     if (r === undefined) return null;
+    // 4B-1 fix:回复预览读实时条目——行冻结拍封存的 reply 引用在纯文本流式期会滞留旧正文,
+    // 悬停那一刻经宿主镜像 ref 按 key 尾回扫取最新(在途轮恒列尾=O(1));无镜像 ref 调用面
+    // (群聊页)回落行内引用。user 条 append-only(md 恒不变),行内引用即最新
+    const reply = r.reply !== undefined ? (liveReplyOf(props.entriesRef, r.reply.key) ?? r.reply) : undefined;
     // 纯图条无正文:预览卡显占位文案(图片条数),不落空卡
     const pv = r.user.md.trim() !== '' ? previewText(r.user.md) : t('Image', '图片') + ((r.user.images?.length ?? 0) > 1 ? ` ×${r.user.images!.length}` : '');
-    return { pv, reply: r.reply !== undefined ? previewText(r.reply.md) : undefined };
-  }, [hover, rows]);
+    return { pv, reply: reply !== undefined ? previewText(reply.md) : undefined };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entriesRef 对象引用恒定(宿主镜像),悬停翻拍即读 .current
+  }, [hover, rows, props.entriesRef]);
   // 锚点直写 style 不经 React 提交(十三轮半,果冻效应根因):left/top 若走 state,重渲染
   // 落地比测量晚一拍——拖三栏滑动线/开关菜单时锚点追着布局跑,刻度悬在半空不落新边框。
   // show 仍走 state(挂卸载决策,翻转由 layout effect 当帧补锚)

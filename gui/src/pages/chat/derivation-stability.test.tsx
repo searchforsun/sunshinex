@@ -1,5 +1,5 @@
 import { createElement, memo } from 'react';
-import { render, renderHook } from '@testing-library/react';
+import { act, fireEvent, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionEvent } from '../../../../src/types';
 import type { ChatEntry, ChatState } from '../../chat-reducer';
@@ -411,5 +411,87 @@ describe('4B-1 frozen derivation hooks', () => {
     cur = applyChatEvent(cur, ev({ type: 'done', text: 'body f0 f1 f2 f3 f4', ts: ++ts }));
     rerender(hookInputOf(cur));
     expect(result.current).not.toBe(frozen);
+  });
+});
+
+// ---------- Fix round 1:悬停预览读实时流式文本(行冻结不破) ----------
+describe('4B-1 fix round 1: ChatRail live hover preview over frozen rows', () => {
+  /** ChatRail.test.tsx 同款几何桩:.chat 800×600、pad 40(余量门 pad−18≥17 开),用户气泡按表落位 */
+  const stubGeometry = (chat: HTMLElement, tops: Map<string, number>): { restore: () => void } => {
+    const origGBCR = Element.prototype.getBoundingClientRect;
+    const origGCS = window.getComputedStyle;
+    const rectOf = (top: number, height: number): DOMRect =>
+      ({ top, bottom: top + height, height, width: 800, left: 40, right: 840, x: 40, y: top, toJSON: (): undefined => undefined }) as DOMRect;
+    Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
+      if (this === chat) return rectOf(0, 600);
+      const k = this.getAttribute?.('data-entry-key');
+      if (k !== null && k !== undefined) return rectOf(tops.get(k) ?? 0, 10);
+      return origGBCR.call(this);
+    };
+    window.getComputedStyle = ((el: Element, pe?: string | null): CSSStyleDeclaration => {
+      const st = pe === undefined ? origGCS(el) : origGCS(el, pe);
+      return el === chat ? ({ ...st, paddingLeft: '40px' } as CSSStyleDeclaration) : st;
+    }) as typeof getComputedStyle;
+    return {
+      restore: (): void => {
+        Element.prototype.getBoundingClientRect = origGBCR;
+        window.getComputedStyle = origGCS;
+        document.body.innerHTML = '';
+      },
+    };
+  };
+
+  it('rows stay frozen across streaming (zero rail rebuilds) and hovering the last tick shows the latest streamed text', async () => {
+    vi.doUnmock('./ChatRail'); // 本测用真实 ChatRail(其余测用探针 mock:0 重渲已由其覆盖)
+    const { ChatRail } = await import('./ChatRail');
+    const mk = (key: string, kind: 'user' | 'assistant', md: string): ChatEntry => ({ key, kind, md, seq: 1, ts: 0 }) as unknown as ChatEntry;
+    const chat = document.createElement('div');
+    chat.className = 'chat';
+    const tops = new Map<string, number>([['u1', 0], ['u2', 100]]);
+    for (const key of ['u1', 'u2']) {
+      const node = document.createElement('div');
+      node.className = 'entry-user';
+      node.setAttribute('data-entry-key', key);
+      chat.appendChild(node);
+    }
+    document.body.appendChild(chat);
+    const { restore } = stubGeometry(chat, tops);
+    try {
+      // 两轮(≥MIN_USERS):行=[u1→r1, u2→r2];结构键(1|1)封存行
+      const u1 = mk('u1', 'user', 'q1');
+      const r1 = mk('r1', 'assistant', 'reply-v0 ');
+      const u2 = mk('u2', 'user', 'q2');
+      const r2 = mk('r2', 'assistant', 'answer-v0 ');
+      const entries0 = [u1, r1, u2, r2];
+      // 稳定镜像 ref(MessageList 直穿形态:对象引用恒定,.current 恒最新)
+      const mirror: { current: readonly ChatEntry[] } = { current: entries0 };
+      const view = render(<ChatRail entries={entries0} entriesRef={mirror} structureVersion={1} seedGen={1} chatScrollRef={{ current: chat }} />);
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 120)); // 首亮沉降门(挂载即有行=40ms 档,取余量)
+      });
+      let ticks = document.querySelectorAll<HTMLButtonElement>('.sx-rail-tick');
+      expect(ticks.length).toBe(2);
+
+      // 纯文本流式 5 帧:条目换新但只落在镜像 .current(MessageList memo bail-out 期间的真实形态)
+      // ——ChatRail 不重渲,行冻结(刻度数恒定)
+      for (let b = 1; b <= 5; b += 1) {
+        mirror.current = [u1, r1, u2, { ...r2, md: `answer-v${b} ` }];
+      }
+      ticks = document.querySelectorAll<HTMLButtonElement>('.sx-rail-tick');
+      expect(ticks.length).toBe(2); // 行冻结:流式帧零重算零新刻度
+      expect(view.container.querySelectorAll('.sx-rail-tick').length).toBe(2);
+
+      // 悬停在途轮刻度 → 预览=镜像里最新流式正文(answer-v5),非冻结拍封存的 answer-v0
+      fireEvent.mouseEnter(ticks[1]!);
+      expect(document.querySelector('.sx-rail-pv-reply')!.textContent).toBe('answer-v5');
+      fireEvent.mouseLeave(ticks[1]!);
+
+      // 历史轮(镜像中条目未变)悬停照旧读行内 reply
+      fireEvent.mouseEnter(ticks[0]!);
+      expect(document.querySelector('.sx-rail-pv-reply')!.textContent).toBe('reply-v0');
+      view.unmount();
+    } finally {
+      restore();
+    }
   });
 });

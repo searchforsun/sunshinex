@@ -52,7 +52,6 @@ interface TranscriptModel {
   entries: ChatEntry[]; // 本次构建/补丁所对齐的 visible 快照
   dayGroups: DayGroup[];
   units: UnitSpan[];
-  patchedUnitIdx: number; // -1=结构层全量产物;>=0=补丁位(该槽 span 换新,键序不变)
 }
 
 /** 虚拟窗口旁路闸(2026-11-18 结构性改造):jsdom 无布局(clientHeight=0 / gBCR 全零),切片模型
@@ -451,6 +450,10 @@ export function MessageList(props: MessageListProps): JSX.Element {
    *  当拍快照(流式帧 visible 换新引用但结构键恒定——memo 不重跑,切片留在补丁链上) */
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
+  /** 4B-1 fix 全量条目实时镜像(ChatRail 直穿):ref 对象引用恒定、.current 恒为最新 entries——
+   *  ChatRail 整段 memo bail-out 期间悬停预览仍读到在途轮最新流式文本 */
+  const entriesMirrorRef = useRef(entries);
+  entriesMirrorRef.current = entries;
   const dayGroupsStruct = useMemo<DayGroup[]>(() => daySkeleton.map((s) => ({
     key: s.key,
     label: s.label,
@@ -582,7 +585,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
   };
   if (modelKeyRef.current !== structureKey || modelCacheRef.current === null) {
     modelKeyRef.current = structureKey;
-    modelCacheRef.current = { entries: visible, dayGroups: dayGroupsStruct, units: unitsStruct, patchedUnitIdx: -1 };
+    modelCacheRef.current = { entries: visible, dayGroups: dayGroupsStruct, units: unitsStruct };
     dayGroups = dayGroupsStruct;
     units = unitsStruct;
   } else if (visible === modelCacheRef.current.entries) {
@@ -598,7 +601,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
       const rebuilt = fullRebuild();
       dayGroups = rebuilt.dayGroups;
       units = rebuilt.units;
-      modelCacheRef.current = { entries: visible, dayGroups, units, patchedUnitIdx: -1 };
+      modelCacheRef.current = { entries: visible, dayGroups, units };
     } else {
       // 等长:尾部回扫定位变更槽(槽 (i,n) 逐位相等):i<0=零变更统计帧(仅换快照直通);
       // i=n-1=恰尾槽变更(流式常态)→补丁;其余=多槽/中位变更(工具结果原位补图等)→全量回退
@@ -614,18 +617,18 @@ export function MessageList(props: MessageListProps): JSX.Element {
           dayGroups = patch.dayGroups;
           units = patch.units;
           patchedUnitIdx = patch.unitIdx;
-          modelCacheRef.current = { entries: visible, dayGroups, units, patchedUnitIdx };
+          modelCacheRef.current = { entries: visible, dayGroups, units };
         } else {
           const rebuilt = fullRebuild();
           dayGroups = rebuilt.dayGroups;
           units = rebuilt.units;
-          modelCacheRef.current = { entries: visible, dayGroups, units, patchedUnitIdx: -1 };
+          modelCacheRef.current = { entries: visible, dayGroups, units };
         }
       } else {
         const rebuilt = fullRebuild();
         dayGroups = rebuilt.dayGroups;
         units = rebuilt.units;
-        modelCacheRef.current = { entries: visible, dayGroups, units, patchedUnitIdx: -1 };
+        modelCacheRef.current = { entries: visible, dayGroups, units };
       }
     }
   }
@@ -1577,7 +1580,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
       }}
     >
         {/* 2026-10-26 对话刻度导航条:左侧 sticky 悬浮(不参与内容流),余量自适应显隐 */}
-        <ChatRail entries={entries} structureVersion={structureVersion} seedGen={seedGen} chatScrollRef={chatScrollRef} sideChat={sideChat} onReveal={onRevealStable} activeKeyAt={activeUserKeyAt} />
+        <ChatRail entries={entries} entriesRef={entriesMirrorRef} structureVersion={structureVersion} seedGen={seedGen} chatScrollRef={chatScrollRef} sideChat={sideChat} onReveal={onRevealStable} activeKeyAt={activeUserKeyAt} />
         {/* 空会话=对应欢迎页 hero(2026-11-17 用户裁定「去掉过时空态,空会话直接显示对应欢迎页」:
             标准会话=WelcomeLogo+欢迎标语(与欢迎页同件同尺),Sunx 会话=SunxMark 名片标+目标标语;
             通道会话=平台大图标+「新会话」(2026-11-22 用户裁定「改回欢迎页样式,图标随应用」——

@@ -316,13 +316,6 @@ export function useRunFooterOfStable(input: RunFooterInput): ReadonlyMap<string,
   }, [structureVersion, seedGen, status, lastRunEntry]);
 }
 
-export interface TurnLatestInput {
-  readonly entries: ChatEntry[];
-  readonly structureVersion: number;
-  readonly seedGen: number;
-  readonly running: boolean;
-}
-
 /** 4B-1 冻结派生共用了输入面:entries 经 ref 快照,依赖只列结构键(structureVersion+seedGen) */
 export interface FrozenDerivedInput {
   readonly entries: ChatEntry[];
