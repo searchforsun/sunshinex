@@ -18,6 +18,10 @@
  *   正面承载——本类三面 sftpRead/sftpWrite/sftpReaddir 直通,不设同步替身。
  * - **wrap(Landlock 前缀)不支持**:fail NOT_SUPPORTED 显式拒——本地围栏产物(launcher 路径/参数)
  *   在远程机无意义,静默忽略即安全降级,违 spec §7 显式降级禁令。
+ * - **readFileBuffer 二进制面 + 缺档 ENOENT 归一**(Task 8,spec §7 通道化/五处显式降级):
+ *   图片直读经 readFileBuffer(sftpRead 原生 Buffer,readFile utf8 装不下二进制);readFile/
+ *   readFileBuffer 缺档归一 code:'ENOENT'——builtin edit 引导文案特判依赖 err.code(T5 审查携带),
+ *   消息原文保留,其余错误不归一(见 normalizeMissing 注)。
  * - **超时计时后端自管**,不经 channel.execStart({timeoutMs}):通道级超时会远端杀进程,与
  *   「到点不杀转后台」(ProcessSandbox D5 裁定)冲突;非转后台路径到点由本类 execKill(SIGKILL)
  *   收割,对齐 ProcessSandbox 超时杀语义。
@@ -158,11 +162,39 @@ export class SshBackend implements ToolBackend {
     void this.channel.execKill(execId, signal ?? 'SIGKILL').catch(() => { /* 通道已断:远端随连接收割 */ });
   }
 
-  /** 读文件(SFTP→utf8 串,ProcessSandbox.readFileSync 同返 string);缺档/权限按通道原始错误
-   *  抛出(builtin.ts「backend.readFile 抛原始错误」消费契约同形) */
+  /** 缺档归一(T5 审查携带,Task 8):通道原始错误无 errno code,builtin edit 的缺档引导文案特判
+   *  `(err as ErrnoException).code === 'ENOENT'` 会漏判(误报成权限/未知错,把模型引去覆写真实目标
+   *  的反面——漏引导去 write)。判据:通道/ssh2 缺档形态归一——假件与连接池包装串均含 no such file
+   *  (RawChannel 契约),ssh2 SFTP 的 SSH_FX_NO_SUCH_FILE(code 2) 同判;其余错误原样透传不归一。 */
+  private normalizeMissing(err: unknown): Error {
+    const e = err instanceof Error ? err : new Error(String(err));
+    const code = (err as { code?: string | number } | undefined)?.code;
+    if (code !== undefined && code !== 2) return e;
+    if (code === 2 || /no such file/i.test(e.message)) {
+      return Object.assign(new Error(e.message), { code: 'ENOENT' });
+    }
+    return e;
+  }
+
+  /** 读文件(SFTP→utf8 串,ProcessSandbox.readFileSync 同返 string);缺档归一 code:'ENOENT'
+   *  (normalizeMissing,T5 审查携带——「抛原始错误」契约的 code 面补齐,消息原文保留) */
   async readFile(absPath: string): Promise<string> {
-    const buf = await this.channel.sftpRead(absPath);
-    return buf.toString('utf8');
+    try {
+      const buf = await this.channel.sftpRead(absPath);
+      return buf.toString('utf8');
+    } catch (e) {
+      throw this.normalizeMissing(e);
+    }
+  }
+
+  /** 二进制整量读(Task 8 可选面,types.ts 头注裁定同记):通道 sftpRead 原生 Buffer 直返
+   *  (不经 utf8 解码——builtin 图片分支字节级承载);缺档归一同 readFile */
+  async readFileBuffer(absPath: string): Promise<Buffer> {
+    try {
+      return await this.channel.sftpRead(absPath);
+    } catch (e) {
+      throw this.normalizeMissing(e);
+    }
   }
 
   /** 写入含父目录自动创建(ProcessSandbox 同语义;逐级 mkdir 由通道 sftpWrite 契约承载);

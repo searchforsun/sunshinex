@@ -525,8 +525,15 @@ export interface ToolBackend {
   execBackground?(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void }): Promise<Result<{ pid: number }>>;
   /** 按进程组/进程树终止后台任务（task_stop 单点后端） */
   killBackground?(pid: number): void;
-  /** 读文件（异步化裁定见接口头注）：utf8 串；缺档/权限按实现抛原始错误 */
+  /** 读文件（异步化裁定见接口头注）：utf8 串；缺档/权限按实现抛原始错误（SshBackend 归一缺档
+   *  为 code:'ENOENT'，Task 8——builtin edit 的缺档引导文案特判依赖 err.code，远程通道原始错误
+   *  无 code 会漏判）。可选成员（2026-12-04 Task 6 随 sandbox:ToolBackend 拓宽上收）——假件/后续后端可缺席 */
   readFile(absPath: string): Promise<string>;
+  /** 二进制整量读（Task 8 可选面,图片直读承载,报告裁定同记）：readFile 的 utf8 串装不下二进制
+   *  （有损替换字符),builtin read 图片分支原为本地 fs Buffer 直读——远程通道化由此面承载
+   *  （ProcessSandbox=fs.readFileSync 无编码,行为逐字节等价;SshBackend=通道 sftpRead 原生 Buffer,
+   *  缺档同归一 code:'ENOENT'）。缺席=旧假件/后续后端零改动,builtin 回落本地 fs 直读(仅假件可达) */
+  readFileBuffer?(absPath: string): Promise<Buffer>;
   /** 写入含父目录自动创建（维持现行 write 语义）；调用方必须 await */
   writeFile(absPath: string, content: string): Promise<void>;
   /** 递归枚举（相对路径串数组，node_modules/.git/dist 跳过，glob 分段语义） */

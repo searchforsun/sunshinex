@@ -134,6 +134,12 @@ export class ProcessSandbox implements ToolBackend {
     return fs.readFileSync(absPath, 'utf8');
   }
 
+  /** 二进制整量读（Task 8 可选面,types.ts 头注裁定同记）：无编码 fs 读,与 builtin 图片分支原
+   *  直读形态逐字节等价（Buffer 原样返回,不经 utf8 解码） */
+  async readFileBuffer(absPath: string): Promise<Buffer> {
+    return fs.readFileSync(absPath);
+  }
+
   /** 后台执行（后台任务线）：spawn 后台任务，task_stop 收割；stdout/stderr 增量回调供 TaskRegistry 流式落盘。
    *  提交即返回 pid，不等待进程退出；进程退出经 onExit 回调落终态（exitCode 语义同 exec：0=成功，非 0/信号=失败）。
    *  平台形态（spawn/detached/进程组收割）只允许落本文件（CLAUDE.md §14）：win32 恒非 detached——

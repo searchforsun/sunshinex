@@ -455,3 +455,25 @@ test('对齐:listFiles 同输入输出一致(真实临时目录 ↔ 同构假树
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+/* ---------- Task 8 降级面:readFileBuffer 二进制面 + 缺档 ENOENT 归一 ---------- */
+
+test('readFileBuffer:二进制字节往返(图片直读承载——readFile 的 utf8 串装不下二进制)', async () => {
+  const ch = new FakeChannel();
+  const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0xfe, 0x7f]);
+  ch.files.set('/proj/img.png', bytes);
+  const out = await new SshBackend(ch).readFileBuffer('/proj/img.png');
+  assert.ok(out.equals(bytes), '字节级往返(不经 utf8 解码)');
+});
+
+test('readFile/readFileBuffer 缺档归一 code ENOENT(T5 审查携带:edit 缺档特判依赖 err.code)', async () => {
+  const b = new SshBackend(new FakeChannel());
+  await assert.rejects(
+    () => b.readFile('/proj/missing.txt'),
+    (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT',
+  );
+  await assert.rejects(
+    () => b.readFileBuffer('/proj/missing.bin'),
+    (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT',
+  );
+});
