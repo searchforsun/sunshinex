@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { EmptyState, ErrorBanner, ModalShell } from './components';
@@ -94,10 +94,25 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
     );
   };
 
-  /** 删除:单击即删(brief 不设确认弹窗;带引用服务端 409 拒——错误行透「仍有工作区引用(slug
-   *  列表):请先移除…」原文引导,档案不误删);成功重拉(行消失) */
+  /** 删除:二次确认翻转态(Task 14 携带;T13 原单击即删翻案——未引用主机单击即删不可恢复):
+   *  「删除」一击翻「确认删除?」(红底钮),3s 内再点才真删;失焦/3s 超时/点他行删除复位。
+   *  行级单份状态(confirmDelId 存主机 id,''=无),不引入弹窗组件;带引用服务端 409 拒链不变 */
+  const [confirmDelId, setConfirmDelId] = useState('');
+  const confirmDelTimer = useRef<number | undefined>(undefined);
+  const armDelete = (id: string): void => {
+    window.clearTimeout(confirmDelTimer.current);
+    setConfirmDelId(id);
+    setActionError('');
+    confirmDelTimer.current = window.setTimeout(() => setConfirmDelId(''), 3000);
+  };
+  const disarmDelete = (): void => {
+    window.clearTimeout(confirmDelTimer.current);
+    setConfirmDelId('');
+  };
+  useEffect(() => () => window.clearTimeout(confirmDelTimer.current), []); // 卸载清计时器
   const deleteHost = (h: RemoteHost): void => {
     if (busy !== null) return;
+    disarmDelete();
     setBusy({ id: h.id, kind: 'delete' });
     setActionError('');
     conn.remoteHostDelete(h.id).then(
@@ -183,8 +198,21 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   >
                     {t('Edit', '编辑')}
                   </button>
-                  <button type="button" disabled={busy !== null} onClick={() => deleteHost(h)}>
-                    {busyHere && busy.kind === 'delete' ? t('Deleting…', '删除中…') : t('Delete', '删除')}
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    className={confirmDelId === h.id ? 'sx-del-arm' : undefined}
+                    onBlur={confirmDelId === h.id ? disarmDelete : undefined}
+                    onClick={() => {
+                      if (confirmDelId === h.id) deleteHost(h);
+                      else armDelete(h.id);
+                    }}
+                  >
+                    {busyHere && busy.kind === 'delete'
+                      ? t('Deleting…', '删除中…')
+                      : confirmDelId === h.id
+                        ? t('Confirm delete?', '确认删除?')
+                        : t('Delete', '删除')}
                   </button>
                 </span>
               </div>

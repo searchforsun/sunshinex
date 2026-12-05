@@ -5975,3 +5975,6 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 项目/工作目录下拉远程行名尾 🖥 徽标(proj-pop 行 flex;贴名右缘,悬浮提示走 data-tip) */
 .proj-pop .sx-menuitem .proj-remote { margin-left: auto; flex: none; display: inline-flex; color: var(--fg-tertiary); }
 .proj-pop .sx-menuitem .proj-remote svg { flex: none; }
+/* 远程主机删除确认翻转态(T14 携带):「确认删除?」红底白字,3s 内再点生效/失焦复位 */
+.sx-rc-head-acts button.sx-del-arm { background: var(--err); color: #fff; border-color: transparent; }
+.sx-rc-head-acts button.sx-del-arm:hover { background: color-mix(in srgb, var(--err) 85%, #000); color: #fff; }

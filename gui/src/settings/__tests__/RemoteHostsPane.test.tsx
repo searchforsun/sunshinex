@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { RemoteHostsPane } from '../RemoteHostsPane';
 import type { RemoteHostsPaneConn } from '../RemoteHostsPane';
 import type { RemoteHost, RemoteHostInput } from '../../connection-types';
@@ -124,13 +124,47 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
   });
 
   it('删除 409:带引用拒绝=错误行透服务端中文(「仍有工作区引用(slug 列表)…」原文),行不摘', async () => {
-    setup({ deleteReject: new Error('仍有工作区引用该主机(web-a、web-b):请先移除或切换相关工作区后再删除') });
+    const { deleteCalls } = setup({ deleteReject: new Error('仍有工作区引用该主机(web-a、web-b):请先移除或切换相关工作区后再删除') });
     expect(await screen.findByText('web-01')).toBeDefined();
-    fireEvent.click(screen.getAllByRole('button', { name: bi('Delete', '删除') })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: bi('Delete', '删除') })[0]!); // 一击=翻转确认态
+    const confirm = screen.getByRole('button', { name: bi('Confirm delete?', '确认删除?') });
+    expect(deleteCalls).toEqual([]); // 确认态不发包
+    fireEvent.click(confirm); // 二击生效
     const banner = await screen.findByRole('alert');
     expect(banner.textContent).toContain('仍有工作区引用该主机(web-a、web-b)');
     expect(banner.textContent).toContain('请先移除或切换相关工作区后再删除');
     expect(screen.getByText('web-01')).toBeDefined(); // 409=档案未删,行留列
+    expect(deleteCalls).toEqual(['h1']);
+  });
+
+  it('删除二次确认翻转(Task 14 携带):「删除」一击翻「确认删除?」不发请求;失焦复位回「删除」', async () => {
+    const { deleteCalls } = setup();
+    expect(await screen.findByText('web-01')).toBeDefined();
+    const del = screen.getAllByRole('button', { name: bi('Delete', '删除') })[0]!;
+    fireEvent.click(del); // 一击:翻转确认态,零请求
+    expect(screen.getByRole('button', { name: bi('Confirm delete?', '确认删除?') })).toBeDefined();
+    expect(deleteCalls).toEqual([]);
+    fireEvent.blur(screen.getByRole('button', { name: bi('Confirm delete?', '确认删除?') })); // 失焦复位
+    expect(screen.getAllByRole('button', { name: bi('Delete', '删除') }).length).toBe(4);
+    expect(deleteCalls).toEqual([]);
+    fireEvent.click(screen.getAllByRole('button', { name: bi('Delete', '删除') })[0]!); // 再走一遍:二击才真删
+    fireEvent.click(screen.getByRole('button', { name: bi('Confirm delete?', '确认删除?') }));
+    await waitFor(() => expect(deleteCalls).toEqual(['h1']));
+  });
+
+  it('删除确认 3s 超时自动复位:超时后确认态退回「删除」,再点需重新翻转(不发请求)', async () => {
+    const { deleteCalls } = setup();
+    await screen.findByText('web-01'); // 清单沉降走真定时器(fake 段内不做异步等待)
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getAllByRole('button', { name: bi('Delete', '删除') })[0]!);
+      expect(screen.getByRole('button', { name: bi('Confirm delete?', '确认删除?') })).toBeDefined();
+      act(() => { vi.advanceTimersByTime(3000); }); // 3s 超时
+      expect(screen.getAllByRole('button', { name: bi('Delete', '删除') }).length).toBe(4); // 复位
+      expect(deleteCalls).toEqual([]); // 超时=未删
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('测试钮:行级 loading 态(测试中…禁再发)→成功重拉刷状态点', async () => {
