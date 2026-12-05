@@ -97,7 +97,12 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
    两条缝随缩放分别显形）。方形钮改整图拉伸蒙版（mask-size 100% 100%）：零切片零缝,超椭圆
    剪影逐像素同形（92×92 精灵等比缩放）。仅限方形钮（.send/语音 solo 恒 32×32）；宽形文字钮
    拉伸会畸变角部曲率,仍走九宫格（高 30px 的横向缝在深色钮上不可见,未在报告面） */
-html[data-se-aa='1'] :is(.sx-composer .send::before, .sx-composer .sx-voice-btn.solo:not(.listening)::before) {
+/* 方形钮改整图拉伸蒙版（mask-size 100% 100%）：零切片零缝,超椭圆剪影逐像素同形（92×92 精灵等比
+   缩放）。仅限方形钮（.send/语音 solo 恒 32×32）；宽形文字钮拉伸会畸变角部曲率,仍走九宫格
+   （高 30px 的横向缝在深色钮上不可见,未在报告面）。注意 ::before 不可入 :is()（伪元素入 :is()
+   =整条选择器无效被静默丢弃,c2c7b447 首版即栽在这里）——两臂平写 */
+html[data-se-aa='1'] .sx-composer .send::before,
+html[data-se-aa='1'] .sx-composer .sx-voice-btn.solo:not(.listening)::before {
   -webkit-mask-box-image: none;
   -webkit-mask-image: var(--se-mask-22);
   -webkit-mask-size: 100% 100%;
