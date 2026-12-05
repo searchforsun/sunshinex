@@ -195,3 +195,31 @@ test('②f 穿链翻译(审查 C-1④):root URI→远端路径——exec cwd=翻
   await assert.rejects(h.sandbox.exec('echo y', { cwd: 'ssh://t1/~/proj' }), /~ 不展开/, 'cwd 呈 tilde 形态即拒');
   assert.throws(() => new Harness({ root: 'ssh://t1/~/proj', backend: new SshBackend(channel), learnSkills: false }), /~ 不展开/, 'tilde root 装配期 fail-fast');
 });
+
+test('②g 越界归一(fix round 2):`..` 形态先归一再判信任域——acceptEdits 域外写 ask/拒,与本地分支同输入对齐', async () => {
+  const channel = fakeChannel({ files: { '/home/u/proj/src/a.ts': 'body' } });
+  const h = new Harness({ root: 'ssh://t1/home/u/proj', backend: new SshBackend(channel), mode: 'acceptEdits', learnSkills: false });
+  // 相对 `..` 逃逸:归一后 /home/escape/x.txt 落域外 → acceptEdits ask(asker 缺席=COMMAND_DENIED 确定拒)
+  const esc1 = await h.tools.execute('write', { path: '../../escape/x.txt', content: 'x' }, h.safety);
+  assert.ok(!esc1.ok, '../../escape/x.txt 不放行');
+  assert.match(esc1.ok ? '' : esc1.error.message, /write outside trusted roots requires approval: \/home\/escape\/x\.txt/, '拒绝理由带归一后逃逸路径(归一先于判定)');
+  // 绝对形态夹 `..`:同归一落域外 → 同拒
+  const esc2 = await h.tools.execute('write', { path: '/home/u/proj/../escape/x.txt', content: 'x' }, h.safety);
+  assert.ok(!esc2.ok, '/home/u/proj/../escape/x.txt 不放行');
+  assert.match(esc2.ok ? '' : esc2.error.message, /requires approval: \/home\/u\/escape\/x\.txt/, '绝对形态同归一落域外(单个 .. 弹 proj 一段)');
+  assert.deepEqual(channel.sftpWrites, [], '域外写零落通道');
+  // 域内归一形态:src/../src/a.ts → /home/u/proj/src/a.ts → 正常放行,safePath 输出归一后形态
+  const inDomain = await h.tools.execute('write', { path: 'src/../src/a.ts', content: 'normalized' }, h.safety);
+  assert.ok(inDomain.ok, `域内归一形态放行:${JSON.stringify(inDomain)}`);
+  assert.deepEqual(channel.sftpWrites, ['/home/u/proj/src/a.ts'], '写入落归一后路径');
+  // 本地分支同输入对齐:本地 tmp root + acceptEdits,../ 逃逸同被 ask/拒(行为对齐锚)
+  const localRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sunx-local-parity-'));
+  try {
+    const hl = new Harness({ root: localRoot, mode: 'acceptEdits', learnSkills: false });
+    const localEsc = await hl.tools.execute('write', { path: '../escape/x.txt', content: 'x' }, hl.safety);
+    assert.ok(!localEsc.ok, '本地分支 ../ 逃逸同拒');
+    assert.match(localEsc.ok ? '' : localEsc.error.message, /write outside trusted roots requires approval/, '同档位同理由面(路径为本地归一形态)');
+  } finally {
+    fs.rmSync(localRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});

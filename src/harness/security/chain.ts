@@ -37,6 +37,24 @@ function isIsolatedTreePath(real: string): boolean {
   return i !== -1 && segs[i + 1] === 'sunshinex' && segs[i + 2] === 'worktrees';
 }
 
+/** POSIX 段归一(fix round 2,resolveSafeRemote 专用):相对路径先挂 base,再折叠 '.'/'..'/空段(//)
+ *  ——'..' 相对 base 弹段、根界不越(弹到 '/' 止)。**禁本地 path.resolve**:win32 会把远端串解成
+ *  本地盘杂交串;归一必须在信任域前缀判定之前,`../` 逃逸形态归一后落域外,与本地分支
+ *  (path.resolve 归一后判界,chain resolveSafe:196)同输入同行为 */
+function posixNormalizedWithin(base: string, p: string): string {
+  const abs = p.startsWith('/') ? p : `${base}/${p}`;
+  const out: string[] = [];
+  for (const seg of abs.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (out.length > 0) out.pop(); // 根界:out 空(已到 '/')不再弹
+      continue;
+    }
+    out.push(seg);
+  }
+  return `/${out.join('/')}`;
+}
+
 /** 技能子树形态判据（2026-11-21 channels §5.3；纯判定零 IO，与 isMemoryPath 同位）：
  *  路径落于 <dataDir>/skills/** 子树（含目录本身）。isWithin 契约：两侧口径同源——判界处
  *  字面∪real 双查各以对应形态传入（对齐记忆窄口 isMemoryPath 的两侧同归一纪律） */
@@ -345,13 +363,16 @@ export class SafetyChain {
   /** 远程形态路径判界（审查 C-1 翻译面）：`ssh://` root 会话的路径工具判界不走本地 fs——远端信任域
    *  = root 的 path 段前缀（base），归一化安全路径 = 相对拼接 `<base>/<rel>`（POSIX '/'，禁 path.join），
    *  档位语义镜像本地写分支域外三档（read-only 拒 / full-access 放 / acceptEdits ask 记远端目录）。
+   *  **归一先于信任域判定**（fix round 2）：`..` 段按 POSIX 语义先折叠（posixNormalizedWithin）再判
+   *  前缀——否则 `../../escape/x.txt` 以原样串命中 base 前缀误判信任域，acceptEdits 下越界写无 ask
+   *  （本地分支 path.resolve 归一后才判，同输入会被 ask——安全对等性）；safePath 输出归一后形态。
    *  本地盘专属条款（settings.json 保护/worktree 拒写/dataDir 只读/userConfig 白名单/读围栏/会话目录
    *  登记）对远程形态不适用（登记演进）；用户 deny/allow 规则面（spec D5 同序）保留——specifiers 按
    *  远端 POSIX 串计（全 '/' 分隔，无本地 sep 换算）。 */
   private resolveSafeRemote(raw: unknown, tool: string): GuardDecision {
     const baseN = this.remoteRootBase!.replace(/\/+$/, '');
-    const rawPath = String(raw ?? '');
-    const abs = rawPath.startsWith('/') ? rawPath : `${baseN}/${rawPath}`;
+    // 归一先于信任域判定(fix round 2):'..' 逃逸形态归一后落域外,档位三档与本地分支同输入同行为
+    const abs = posixNormalizedWithin(baseN, String(raw ?? ''));
     const trusted = abs === baseN || abs.startsWith(`${baseN}/`);
     const noLead = abs.startsWith('/') ? abs.slice(1) : abs;
     const relBase = baseN.startsWith('/') ? baseN.slice(1) : baseN;
