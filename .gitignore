@@ -1,5 +1,9 @@
 node_modules/
 dist/
+# 远程 server bundle 产物(scripts/bundle-remote-server.mjs 生成,spec 2026-11-24 §5):
+# 产物不入 git,但随 npm 包分发(package.json files 已列 dist-remote,files 面压过 gitignore,
+# vendor/cloudflared 同款先例)——daemon 运行时靠本地这份 server.cjs 做部署上传
+dist-remote/
 .pnpm-store/
 .npm-cache/
 .data/
