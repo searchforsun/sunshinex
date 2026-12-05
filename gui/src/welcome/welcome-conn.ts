@@ -34,6 +34,8 @@ export interface WelcomeComposerConn {
     keys: Array<{ key: string; value: string | null }>;
     providers: { choices: Array<{ id: string; model: string; effort?: string }> };
   }>;
+  /** 桌面语音输入转写(2026-12-05,可选——旧测试桩缺名=桌面引擎不可用守卫):录音→daemon 代理转写 */
+  transcribeAudio?(body: { audio: string; mime: string }): Promise<{ text: string }>;
   /** G14.121 工作区文件索引(@ 文件面板;posix 相对路径+mtime 倒序=最近改动优先);
    *  dirs=尾斜杠目录清单(@面板滤出文件夹;旧 daemon 无此字段 → undefined) */
   workspaceFiles(root: string): Promise<{ files: Array<{ path: string; mtime: number }>; dirs?: string[] }>;

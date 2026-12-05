@@ -28,8 +28,12 @@ export interface RunResult {
   tokensUsed?: number;
   /** 输出 tokens 累计（completion_tokens；token 速度分子。端点不回传缺场） */
   completionUsed?: number;
-  /** 模型生成时长累计 ms（不含工具执行；token 速度分母，与 completionUsed 同源成对） */
+  /** 模型请求时长累计 ms（不含工具执行；decode 窗=genMs−ttftMs） */
   genMs?: number;
+  /** 首字延迟累计 ms（请求发出→首增量，仅流式轮计；平均 TTFT=ttftMs/ttftRounds） */
+  ttftMs?: number;
+  /** 计得首字延迟的模型轮数（TTFT 平均的分母） */
+  ttftRounds?: number;
   /** 路由观测：本 run 实际生效的最后一次决策（模型偏好覆盖时以偏好为准） */
   route?: RouteDecision;
   /** 终止原因（新增）：done=正常完成；model-error=模型失败；其余为护栏越限 */
@@ -238,12 +242,16 @@ export class Reactor {
     let cacheHitTokens = 0; // prompt 缓存命中累计（adapter onCache 回传聚合）
     let promptTokens = 0; // prompt tokens 累计（缓存命中率分母，与缓存命中同量纲）
     let completionUsed = 0; // 输出 tokens 累计（completion_tokens；token 速度分子——端点不回传恒 0=速度隐藏）
-    let genMs = 0; // 模型生成时长累计 ms（请求发出→usage 帧到达；不含工具执行——速度=completionUsed/genMs）
+    let genMs = 0; // 模型请求时长累计 ms（请求发出→usage 帧到达；不含工具执行）
+    let ttftMs = 0; // 首字延迟累计 ms（请求发出→首增量，仅流式轮计——平均 TTFT=ttftMs/ttftRounds）
+    let ttftRounds = 0; // 计得首字延迟的模型轮数（非流式轮整响应一次到达，无 TTFT 语义不计数）
     let usageBase = 0; // per-request 覆盖语义基线：usage 是单请求全量值（流式末帧回传），跨请求累加、请求内覆盖
     let cacheBase = 0;
     let promptBase = 0;
     let completionBase = 0;
     let genMsBase = 0;
+    let ttftBase = 0;
+    let ttftRoundsBase = 0;
     const startedAt = Date.now();
 
     // spawn 预算源挂载（仅装配注入 runner 的 reactor）：子智能体 token 硬顶与父级剩余解耦——只认
@@ -354,10 +362,13 @@ export class Reactor {
         promptBase = promptTokens;
         completionBase = completionUsed;
         genMsBase = genMs;
-        // 生成时长（速度分母）计时窗口=本请求发出→usage 帧到达（usage 帧恒流式末帧）：重复帧取 max
-        // 幂等；usage 不回传的端点 roundGenMs 恒 0=速度隐藏。仅计模型请求，工具执行不占窗
+        ttftBase = ttftMs;
+        ttftRoundsBase = ttftRounds;
+        // 生成计时窗口=本请求发出→usage 帧到达（usage 帧恒流式末帧）：重复帧取 max 幂等；
+        // usage 不回传的端点 roundGenMs 恒 0=速度隐藏。仅计模型请求，工具执行不占窗
         const reqStart = Date.now();
         let roundGenMs = 0;
+        let roundTtftMs: number | undefined;
         const outcome = await this.chatRound(adapter, steps, step, compactedUpToStep, {
           onCache: (c) => {
             if (c > 0) cacheHitTokens = cacheBase + c;
@@ -372,11 +383,19 @@ export class Reactor {
           onCompletion: (c) => {
             if (c > 0) completionUsed = completionBase + c;
           },
+          onFirstDelta: () => {
+            // TTFT 拆分（2026-12-05 用户裁定）：首增量时刻−请求起点；每请求至多计一次（适配器侧已去重）
+            if (roundTtftMs === undefined) roundTtftMs = Math.max(0, Date.now() - reqStart);
+          },
           onUsage: (t) => {
             if (t > 0) tokensUsed = usageBase + t;
             roundGenMs = Math.max(roundGenMs, Date.now() - reqStart);
             genMs = genMsBase + roundGenMs;
-            this.emit('usage', undefined, { tokens: t, turnTotal: tokensUsed, cacheHitTotal: cacheHitTokens, promptTotal: promptTokens, completionTotal: completionUsed, genMsTotal: Math.round(genMs) });
+            // 流式轮拆 ttft（速度分母=genMs−ttft 纯解码窗）；非流式轮无增量整窗按解码计（ttft 0、不计数）
+            const ttft = roundTtftMs ?? 0;
+            ttftMs = ttftBase + ttft;
+            if (roundTtftMs !== undefined) ttftRounds = ttftRoundsBase + 1;
+            this.emit('usage', undefined, { tokens: t, turnTotal: tokensUsed, cacheHitTotal: cacheHitTokens, promptTotal: promptTokens, completionTotal: completionUsed, genMsTotal: Math.round(genMs), ttftMsTotal: Math.round(ttftMs), ttftRoundsTotal: ttftRounds });
           },
           onReasoning: (t) => this.emit('reasoning', t),
         }, opts?.effort, this.deps.signal);
@@ -519,11 +538,13 @@ export class Reactor {
       tokensUsed,
       ...(completionUsed > 0 ? { completionUsed } : {}),
       ...(genMs > 0 ? { genMs: Math.round(genMs) } : {}),
+      ...(ttftMs > 0 ? { ttftMs: Math.round(ttftMs) } : {}),
+      ...(ttftRounds > 0 ? { ttftRounds } : {}),
       stopReason,
     });
     // spawn 预算源摘除：只在 run 存续期有效，防 run 外孤儿派生（Runner INVALID_STATE 兜底）
     this.deps.runner?.detachParent();
-    return { steps, done, reply, tokensUsed, route, stopReason, ...(completionUsed > 0 ? { completionUsed } : {}), ...(genMs > 0 ? { genMs: Math.round(genMs) } : {}), ...(compactedUpToStep > 0 ? { compactedUpTo: compactedUpToStep } : {}) };
+    return { steps, done, reply, tokensUsed, route, stopReason, ...(completionUsed > 0 ? { completionUsed } : {}), ...(genMs > 0 ? { genMs: Math.round(genMs) } : {}), ...(ttftMs > 0 ? { ttftMs: Math.round(ttftMs) } : {}), ...(ttftRounds > 0 ? { ttftRounds } : {}), ...(compactedUpToStep > 0 ? { compactedUpTo: compactedUpToStep } : {}) };
   }
 
   /** 事件发射器：仅旁路通知；onEvent 缺省为零开销空转 */

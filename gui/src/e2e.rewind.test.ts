@@ -99,10 +99,10 @@ describe('编辑发送全链路:真 daemon + App(2026-11-05)', () => {
       fireEvent.keyDown(goal, { key: 'Enter' });
       await waitFor(() => expect(fgSeat(container).textContent).toContain('答一'), { timeout: 15_000 });
       await waitFor(() => expect(fgSeat(container).querySelector('.run-live-line')).toBeNull(), { timeout: 15_000 });
-      // 语音输入轮(2026-12-05):空闲+空草稿=声纹麦占位,发送钮只在有草稿时回位——运行收束
-      // 改判「停止钮退场+语音钮在座」(原 send 恒显时代的断言)
+      // 语音输入轮(2026-12-05):运行收束改判「停止钮退场」(原 send 恒显时代的断言)。
+      // 三轮裁定后语音钮「不可用不渲染」——本测 line-94 注入壳桥 window.sunshinex(桌面态),
+      // 语音视为不可用恒隐,故不再断言语音钮在座。
       await waitFor(() => expect(container.querySelector('button[aria-label="stop"]')).toBeNull(), { timeout: 15_000 });
-      await waitFor(() => expect(container.querySelector('button[aria-label="voice input"]')).not.toBeNull(), { timeout: 15_000 });
       await waitDaemonIdle(s.port, root); // 权威 idle 落定再提交问二(防 steer 排队/发送拦截竞窗)
 
       const input = screen.getByLabelText('message input');

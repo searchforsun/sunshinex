@@ -83,12 +83,28 @@ export function fmtTokens(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k tokens` : `${n} tokens`;
 }
 
-/** token 速度格式(2026-12-05 用户裁定「显示 token 的速度…精确到小数点一位」):输出 tokens/生成秒
- *  →「42.3 tok/s」恒一位小数。任一元缺场、输出为 0(端点不回 completion_tokens)或生成时长不足
- *  500ms(分母过小示数抖动)回 undefined=消费面整项隐藏 */
-export function fmtSpeed(completionTokens: number | undefined, genMs: number | undefined): string | undefined {
-  if (completionTokens === undefined || genMs === undefined || completionTokens <= 0 || genMs < 500) return undefined;
-  return `${(completionTokens / (genMs / 1000)).toFixed(1)} tok/s`;
+/** token 速度格式(2026-12-05 用户裁定「显示 token 的速度…精确到小数点一位」;二轮裁定「TTFT 单独
+ *  拆开」):纯解码速度=输出 tokens/解码秒(解码窗=genMs−ttftMs,首字等待不占窗)→「42.3 tok/s」
+ *  恒一位小数。任一元缺场、输出为 0(端点不回 completion_tokens)或解码窗不足 500ms(分母过小示数
+ *  抖动)回 undefined=消费面整项隐藏;旧档无 ttftMs 字段=整窗按解码计(行为同前) */
+export function fmtSpeed(completionTokens: number | undefined, genMs: number | undefined, ttftMs?: number): string | undefined {
+  if (completionTokens === undefined || genMs === undefined || completionTokens <= 0) return undefined;
+  const decodeMs = genMs - (ttftMs ?? 0);
+  if (decodeMs < 500) return undefined;
+  return `${(completionTokens / (decodeMs / 1000)).toFixed(1)} tok/s`;
+}
+
+/** 平均首字延迟(TTFT)秒值(2026-12-05 用户裁定「TTFT 单独拆开显示」):ttftMs/ttftRounds →
+ *  「1.2s」恒一位小数。轮数缺场/为 0(纯非流式端点无 TTFT 语义)回 undefined */
+export function fmtTtftValue(ttftMs: number | undefined, ttftRounds: number | undefined): string | undefined {
+  if (ttftMs === undefined || ttftRounds === undefined || ttftRounds <= 0 || ttftMs <= 0) return undefined;
+  return `${(ttftMs / ttftRounds / 1000).toFixed(1)}s`;
+}
+
+/** 带标签形态(轮尾统计行用,弹层行有 .k 标签走 fmtTtftValue):「TTFT 1.2s」/「首字 1.2s」 */
+export function fmtTtft(ttftMs: number | undefined, ttftRounds: number | undefined): string | undefined {
+  const v = fmtTtftValue(ttftMs, ttftRounds);
+  return v === undefined ? undefined : `${t('TTFT', '首字')} ${v}`;
 }
 
 /** 字节量格式(存储页体积/toast,2026-11-21):B 直显,KB 起一位小数(≥100 取整) */

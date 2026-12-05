@@ -52,7 +52,7 @@ function ctxOf(state: Record<string, unknown>, over: Partial<LoopTermination> = 
     iteration: 0,
     state,
     tokensUsed: 0,
-    completionUsed: 0,
+    completionUsed: 0, ttftMs: 0, ttftRounds: 0,
     genMs: 0,
     startedAt: Date.now(),
     termination: { maxIterations: 4, maxTokens: 1_000, timeoutMs: 60_000, ...over },

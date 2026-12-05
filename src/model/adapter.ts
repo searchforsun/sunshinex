@@ -34,6 +34,9 @@ export interface UsageHooks {
   onCache?: (tokens: number) => void;
   /** 输出 tokens（OpenAI 标准 usage.completion_tokens；token 速度分子。端点不回传则永不触发） */
   onCompletion?: (tokens: number) => void;
+  /** 本请求首个增量到达（content/reasoning/tool_call 任一，每请求至多一次；仅流式路触发——
+   *  TTFT=请求发出→本钩子，由调用方持请求起点计时。非流式轮整响应一次到达，无 TTFT 语义） */
+  onFirstDelta?: () => void;
   /** 思考增量（SSE reasoning_content / reasoning 键）；端点不回传则永不触发 */
   onReasoning?: (delta: string) => void;
 }
@@ -309,6 +312,12 @@ export class OpenAIAdapter implements ModelAdapter {
       const shards = new Map<number, { id?: string; name?: string; args: string }>();
       let finish: ChatResult['finish'] = 'stop';
       const decoder = new TextDecoder();
+      let firstDeltaFired = false;
+      const fireFirstDelta = (): void => {
+        if (firstDeltaFired) return;
+        firstDeltaFired = true;
+        hooks?.onFirstDelta?.();
+      };
       for await (const chunk of resp.body) {
         buffer += decoder.decode(chunk, { stream: true });
         const frames = buffer.split('\n\n');
@@ -333,14 +342,18 @@ export class OpenAIAdapter implements ModelAdapter {
               const d = choice?.delta;
               const reason = d?.reasoning_content ?? d?.reasoning;
               if (reason) {
+                fireFirstDelta();
                 reasoningFull += reason;
                 hooks?.onReasoning?.(reason);
               }
               if (d?.content) {
+                fireFirstDelta();
                 full += d.content;
                 onDelta(d.content);
               }
-              for (const tc of d?.tool_calls ?? []) {
+              const toolShards = d?.tool_calls ?? [];
+              if (toolShards.length > 0) fireFirstDelta();
+              for (const tc of toolShards) {
                 const shard = shards.get(tc.index) ?? { args: '' };
                 if (tc.id !== undefined) shard.id = tc.id;
                 if (tc.function?.name !== undefined) shard.name = tc.function.name;

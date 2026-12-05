@@ -126,8 +126,11 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   cacheTokens: number;
   /** 会话累计输出 tokens(completion 水位;圆环弹层 token 速度分子) */
   completionTokens?: number;
-  /** 会话模型生成时长累计 ms(圆环弹层 token 速度分母) */
+  /** 会话模型请求时长累计 ms(解码窗=genMs−ttftMs) */
   genMs?: number;
+  /** 会话首字延迟累计 ms 与计得轮数(圆环弹层平均 TTFT) */
+  ttftMs?: number;
+  ttftRounds?: number;
   modelInfo: Awaited<ReturnType<ChatProps['conn']['sessionModel']>> | null;
   setModelInfo: Dispatch<SetStateAction<Awaited<ReturnType<ChatProps['conn']['sessionModel']>> | null>>;
   send: () => void;
@@ -383,6 +386,8 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
               cacheTokens={cacheTokens}
               completionTokens={props.completionTokens}
               genMs={props.genMs}
+              ttftMs={props.ttftMs}
+              ttftRounds={props.ttftRounds}
               modelInfo={modelInfo}
               setModelInfo={setModelInfo}
               sessEffort={sessEffort}

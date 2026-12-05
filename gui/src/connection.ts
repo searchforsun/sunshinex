@@ -789,6 +789,10 @@ export function createConnection(opts: ConnectionOpts): Connection {
     probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }> {
       return postJson('/settings/providers/probe', { name });
     },
+    /** 桌面语音输入转写（2026-12-05）：POST /transcribe，音频 base64 → 厂商转写（daemon 代理） */
+    transcribeAudio(body: { audio: string; mime: string }): Promise<{ text: string }> {
+      return postJson('/transcribe', body);
+    },
     mcpServers(root?: string): Promise<{ servers: McpRow[] }> {
       return getJson<{ servers: McpRow[] }>(root === undefined ? '/settings/mcp' : `/settings/mcp?root=${encodeURIComponent(root)}`);
     },

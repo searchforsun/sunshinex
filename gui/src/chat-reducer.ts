@@ -54,9 +54,12 @@ export interface ChatEntry {
   /** run 专用（G11 状态行）：封段统计——meta 映射(steps=runSteps 优先,「本轮」口径) */
   steps?: number;
   tokens?: number;
-  /** run 专用:输出 tokens 累计与模型生成时长 ms(token 速度两元;端点不回 completion_tokens 缺场=速度隐藏) */
+  /** run 专用:输出 tokens 累计与模型请求时长 ms(token 速度两元;端点不回 completion_tokens 缺场=速度隐藏) */
   completionTokens?: number;
   genMs?: number;
+  /** run 专用:首字延迟累计 ms 与计得轮数(平均 TTFT=ttftMs/ttftRounds;仅流式轮计) */
+  ttftMs?: number;
+  ttftRounds?: number;
   /** run 专用：收段时刻 */
   endedTs?: number;
   /** G14.209 run 专用:停止态(中断/失败收口——运行条显「已停止」不显时长) */
@@ -93,8 +96,11 @@ export interface ChatState {
   cacheTokens: number;
   /** 会话累计输出 tokens（completion_tokens 水位；token 速度分子,全局圆环消费） */
   completionTokens: number;
-  /** 会话模型生成时长累计 ms（usage.genMsTotal 水位；token 速度分母） */
+  /** 会话模型请求时长累计 ms（usage.genMsTotal 水位；解码窗=genMs−ttftMs） */
   genMs: number;
+  /** 会话首字延迟累计 ms 与计得轮数（usage.ttft*Total 水位；平均 TTFT=ttftMs/ttftRounds） */
+  ttftMs: number;
+  ttftRounds: number;
 /** 内部记账（勿消费）：run-open 基线（seq → 当时累计 steps/tokens）——open run 条「本轮」减数。
  *  P9:usage 水位记账已上收内核统计面(ChatState 不再持) */
   runBases: Record<number, { steps: number; tokens: number }>;
@@ -125,7 +131,7 @@ export interface ChatState {
 }
 
 export function initialChatState(): ChatState {
-  return { k: initialKernelState(), entries: [], status: 'idle', tokens: 0, steps: 0, cacheTokens: 0, completionTokens: 0, genMs: 0, runBases: {}, structureVersion: 0, seedGen: 0 };
+  return { k: initialKernelState(), entries: [], status: 'idle', tokens: 0, steps: 0, cacheTokens: 0, completionTokens: 0, genMs: 0, ttftMs: 0, ttftRounds: 0, runBases: {}, structureVersion: 0, seedGen: 0 };
 }
 
 /** snapshot.messages 载荷形态（gui 侧契约声明;P2 起即内核条目形,meta 对位 RunMeta） */
@@ -157,6 +163,8 @@ export interface SnapshotTranscriptEntry {
     cacheTokens?: number;
     completionTokens?: number;
     genMs?: number;
+    ttftMs?: number;
+    ttftRounds?: number;
     endedTs?: number;
     stopped?: boolean;
     changes?: Array<{ path: string; status: string; added: number | null; deleted: number | null; newLines?: number }>;
@@ -234,6 +242,8 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
         if (m.tokens !== undefined) view.tokens = m.tokens;
         if (m.completionTokens !== undefined) view.completionTokens = m.completionTokens;
         if (m.genMs !== undefined) view.genMs = m.genMs;
+        if (m.ttftMs !== undefined) view.ttftMs = m.ttftMs;
+        if (m.ttftRounds !== undefined) view.ttftRounds = m.ttftRounds;
         if (m.seconds !== undefined) view.seconds = m.seconds;
         if (m.stopped === true) view.stopped = true;
         if (m.endedTs !== undefined && m.endedTs > 0) view.endedTs = m.endedTs;
@@ -461,10 +471,10 @@ export function seedChatFromSnapshot(
   for (const m of messages) mdLen += m.md.length;
   const seedSig = `${messages.length}|${messages[0]?.seq ?? -1}|${messages[messages.length - 1]?.seq ?? -1}|${cursors.openRun}|${cursors.openSeg}|${mdLen}`;
   // cast 依据:快照转录档即内核条目的盘面直录(v3 seg 行=kernelEventRows 单点映射),形状契约由装载侧背书
-  const s: ChatState = { k: applySeed(initialKernelState(), messages as unknown as ReadonlyArray<KernelEntry & { seq?: number }>), entries: [], status, tokens: 0, steps: 0, cacheTokens: 0, completionTokens: 0, genMs: 0, runBases: {}, structureVersion: 1, seedGen: ++seedGenCounter, seedSig };
+  const s: ChatState = { k: applySeed(initialKernelState(), messages as unknown as ReadonlyArray<KernelEntry & { seq?: number }>), entries: [], status, tokens: 0, steps: 0, cacheTokens: 0, completionTokens: 0, genMs: 0, ttftMs: 0, ttftRounds: 0, runBases: {}, structureVersion: 1, seedGen: ++seedGenCounter, seedSig };
   s.k = { ...s.k, openRun: cursors.openRun, openSeg: cursors.openSeg };
   // P9:计数器自 run meta 在 applySeed 内重建(零推导)——G14.18 回放会话累计不从零起
-  const seeded: ChatState = { ...s, tokens: s.k.stats.sessionTotalTokens, steps: s.k.stats.sessionSteps, cacheTokens: s.k.stats.sessionCacheTokens, completionTokens: s.k.stats.sessionCompletionTokens, genMs: s.k.stats.sessionGenMs };
+  const seeded: ChatState = { ...s, tokens: s.k.stats.sessionTotalTokens, steps: s.k.stats.sessionSteps, cacheTokens: s.k.stats.sessionCacheTokens, completionTokens: s.k.stats.sessionCompletionTokens, genMs: s.k.stats.sessionGenMs, ttftMs: s.k.stats.sessionTtftMs, ttftRounds: s.k.stats.sessionTtftRounds };
   // open-run 基线注入(2026-10-31 用户实测「切换会话后运行中步数/tokens 乱掉」;底层收口=内核
   // open run meta 随统计前进+runmeta 行增量落档,快照/装载两侧在飞回合统计精确)——基线=run-open
   // 时刻累计=窗口重建累计 − 在飞回合自身(runmeta.runSteps/tokens 即回合口径),live step/usage 帧
@@ -609,7 +619,7 @@ export function applySubagentChatEvent(s: ChatState, e: SessionEvent): ChatState
   const k = withToolResultImages(applySubagentEvent(s.k, e), s.k, e); // 剥 subagent 标签走同一内核归约(子智能体转录与主对话同构)+工具结果图片原位落条
   // P9 统计面:计数器唯一权威在内核 stats,此处直投影零记账;P10 status 亦读内核
   // (openRun>=0 即 running——视图层 model-start/done 推导退役)
-  let next: ChatState = { ...s, k, status: k.openRun >= 0 ? 'running' : 'idle', tokens: k.stats.sessionTotalTokens, steps: k.stats.sessionSteps, cacheTokens: k.stats.sessionCacheTokens, completionTokens: k.stats.sessionCompletionTokens, genMs: k.stats.sessionGenMs };
+  let next: ChatState = { ...s, k, status: k.openRun >= 0 ? 'running' : 'idle', tokens: k.stats.sessionTotalTokens, steps: k.stats.sessionSteps, cacheTokens: k.stats.sessionCacheTokens, completionTokens: k.stats.sessionCompletionTokens, genMs: k.stats.sessionGenMs, ttftMs: k.stats.sessionTtftMs, ttftRounds: k.stats.sessionTtftRounds };
   if (e.type === 'model-start' && s.status === 'idle' && k.openRun >= 0) {
     // run-open 基线记账(G14.63「本轮」减数;openRun 即本轮新开 run 条)——基线取事件前累计
     next = { ...next, runBases: { ...s.runBases, [k.openRun]: { steps: s.steps, tokens: s.tokens } } };
@@ -623,6 +633,8 @@ export function applySubagentChatEvent(s: ChatState, e: SessionEvent): ChatState
     next.cacheTokens === s.cacheTokens &&
     next.completionTokens === s.completionTokens &&
     next.genMs === s.genMs &&
+    next.ttftMs === s.ttftMs &&
+    next.ttftRounds === s.ttftRounds &&
     next.runBases === s.runBases
   ) {
     return s;

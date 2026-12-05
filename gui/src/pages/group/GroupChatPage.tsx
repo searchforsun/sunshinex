@@ -657,6 +657,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                 setMentionOpen={setMentionOpen}
                 setInput={setInput}
                 inputRef={inputRef}
+                conn={conn}
               />
             }
             overlays={

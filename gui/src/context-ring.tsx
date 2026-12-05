@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from './i18n';
 import { useUsageStats } from './usage-stats';
-import { fmtSpeed } from './ui-util';
+import { fmtSpeed, fmtTtftValue } from './ui-util';
 import { zoomScale } from './ui-zoom';
 import { isTouchMode } from './touch-hover';
 
@@ -31,8 +31,11 @@ interface ContextRingProps {
   cacheTokens: number;
   /** 会话累计输出 tokens(completion_tokens 水位;token 速度分子) */
   completionTokens?: number;
-  /** 会话模型生成时长累计 ms(token 速度分母) */
+  /** 会话模型请求时长累计 ms(解码窗=genMs−ttftMs) */
   genMs?: number;
+  /** 会话首字延迟累计 ms 与计得轮数(平均 TTFT=ttftMs/ttftRounds) */
+  ttftMs?: number;
+  ttftRounds?: number;
   /** 弹层将显示(悬停进入/聚焦/点开)——调用方拉新数据 */
   onOpen?: () => void;
 }
@@ -74,7 +77,7 @@ function level(pct: number): 0 | 1 | 2 {
 }
 
 export function ContextRing(props: ContextRingProps): JSX.Element {
-  const { used, window: win, parts, runs, steps, tokens, cacheTokens, completionTokens, genMs, onOpen } = props;
+  const { used, window: win, parts, runs, steps, tokens, cacheTokens, completionTokens, genMs, ttftMs, ttftRounds, onOpen } = props;
   // 用量统计开关(2026-11-14 用户裁定「转圈里的具体数字只留百分比,除了第一行总的」):关=构成段
   // 只留百分比(去括号去具体 tokens)、轮次/步数行整行隐、缓存命中率只留百分比
   const usageOn = useUsageStats();
@@ -202,12 +205,19 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
               <span className="v">{`${runs} / ${steps}`}</span>
             </div>
           )}
-          {/* 2026-12-05 用户裁定「全局 token 速度显示在缓存命中率上面一行」:会话均速=输出 tokens
-              累计/生成时长累计,一位小数;同轮次/步数行归用量统计开关(关=隐),任一元缺场整行隐藏 */}
-          {usageOn && fmtSpeed(completionTokens, genMs) !== undefined && (
+          {/* 2026-12-05 用户裁定「全局 token 速度显示在缓存命中率上面一行」:会话纯解码均速=输出
+              tokens 累计/解码窗累计(二轮裁定 TTFT 拆开:首字等待不占速度分母),一位小数;同轮次/
+              步数行归用量统计开关(关=隐),任一元缺场整行隐藏。TTFT 平均值紧随其后同行区 */}
+          {usageOn && fmtSpeed(completionTokens, genMs, ttftMs) !== undefined && (
             <div className="ctx-pop-row">
               <span className="k">{t('Token speed', 'token 速度')}</span>
-              <span className="v">{fmtSpeed(completionTokens, genMs)}</span>
+              <span className="v">{fmtSpeed(completionTokens, genMs, ttftMs)}</span>
+            </div>
+          )}
+          {usageOn && fmtTtftValue(ttftMs, ttftRounds) !== undefined && (
+            <div className="ctx-pop-row">
+              <span className="k">{t('TTFT', '首字延迟')}</span>
+              <span className="v">{fmtTtftValue(ttftMs, ttftRounds)}</span>
             </div>
           )}
           {/* 缓存命中率上方分割线恒显(2026-11-14 用户复裁定「缓存命中不是有一行线分割吗」):

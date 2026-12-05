@@ -35,24 +35,42 @@ function mkConn(): WelcomeComposerConn {
 beforeEach(() => {
   setLanguage('en');
   localStorage.clear();
+  // 语音可用性桩(2026-12-05 三轮:不可用不渲染——jsdom 无 API,不桩则语音钮恒隐)
+  class FakeVoiceRec {
+    lang = '';
+    start(): void {}
+    stop(): void {}
+    abort(): void {}
+  }
+  (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = FakeVoiceRec;
 });
 
-describe('欢迎页语音输入占位(2026-12-05 二轮:声纹麦恒在)', () => {
-  it('空草稿:声纹麦独占槽位,发送钮不在', async () => {
+describe('欢迎页语音输入占位(2026-12-05 三轮:solo 白底/不可用不渲染)', () => {
+  it('空草稿:solo 白底声纹麦独占发送槽位,发送钮不在', async () => {
     render(<WelcomeComposer conn={mkConn()} onOpened={vi.fn()} />);
     await screen.findByLabelText('welcome goal');
-    expect(screen.getByRole('button', { name: 'voice input' })).toBeTruthy();
+    const mic = screen.getByRole('button', { name: 'voice input' });
+    expect(mic.className).toContain('solo');
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
   });
 
-  it('落字:发送回位且声纹麦恒在其左侧(写到一半随时续说);清空回声纹麦独占', async () => {
+  it('落字:发送回位且无底声纹麦恒在其左侧(写到一半随时续说);清空回 solo 独占', async () => {
     render(<WelcomeComposer conn={mkConn()} onOpened={vi.fn()} />);
     const goal = await screen.findByLabelText('welcome goal');
     fireEvent.change(goal, { target: { value: 'do it' } });
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'voice input' })).toBeTruthy();
+    const mic = screen.getByRole('button', { name: 'voice input' });
+    expect(mic.className).not.toContain('solo');
     fireEvent.change(goal, { target: { value: '' } });
-    expect(screen.getByRole('button', { name: 'voice input' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'voice input' }).className).toContain('solo');
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
+  });
+
+  it('语音不可用(API 缺席):语音钮不渲染,发送钮回旧形常在(三轮裁定③)', async () => {
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    render(<WelcomeComposer conn={mkConn()} onOpened={vi.fn()} />);
+    await screen.findByLabelText('welcome goal');
+    expect(screen.queryByRole('button', { name: 'voice input' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 });

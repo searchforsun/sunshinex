@@ -8,6 +8,7 @@ type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
 import { baseModelName } from './EntryViews';
 import { PlusAddIcon } from '../../sidebar/project-menu-util';
 import { useDeveloperMode } from '../../developer-mode';
+import { useShortcutKeys } from '../../shortcuts/store';
 import { useVoiceInput } from '../../composer/use-voice-input';
 import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
 // ModeIcon 值回引宿主(调用期解绑,EntryViews 同款先例;Chat 原路径再导出保 WelcomeComposer 消费)
@@ -107,8 +108,11 @@ interface PillsRightProps {
   readonly cacheTokens: number;
   /** 会话累计输出 tokens(completion 水位;圆环弹层 token 速度分子) */
   readonly completionTokens?: number;
-  /** 会话模型生成时长累计 ms(圆环弹层 token 速度分母) */
+  /** 会话模型请求时长累计 ms(解码窗=genMs−ttftMs) */
   readonly genMs?: number;
+  /** 会话首字延迟累计 ms 与计得轮数(圆环弹层平均 TTFT) */
+  readonly ttftMs?: number;
+  readonly ttftRounds?: number;
   /** 形态单源：sessionModel 返回类型直推（含图片能力位，防内联窄化漂移；explicitDefault 位 2026-10-28 T11 退役） */
   readonly modelInfo: SessionModelInfo | null;
   readonly setModelInfo: Dispatch<SetStateAction<SessionModelInfo | null>>;
@@ -139,16 +143,22 @@ interface PillsRightProps {
 export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
   const { pillOpen, setPillOpen, conn, sessionId, ctxInfo, refreshCtx, runCount, steps, tokens, cacheTokens, modelInfo, setModelInfo, sessEffort, setSessEffort, running, input, send, interrupt, connState, seeding, sendLoading, hasImages } = props;
   const dev = useDeveloperMode();
-  // 语音输入(2026-12-05):状态矩阵(2026-12-05 二轮用户裁定「发送钮左侧应该有语音按钮,不然
-  // 写到一半想语音输入没入口」)——
-  //   语音钮恒在(接线面):默认(空草稿)独占槽位;落字/运行中后恒在发送·停止左侧(随时续说)
-  //   发送钮:有草稿/发送中才回位(空草稿=语音钮独占);未接线面回旧形(发送常在,语音恒隐)
+  // 语音输入(2026-12-05):状态矩阵(三轮用户裁定——「发送钮左侧应有语音按钮」「独占发送槽位
+  // 时用发送钮同款白底,在发送钮左侧时去掉白底」「语音不可使用就不显示」)——
+  //   语音钮:接线且可用才渲染;默认(空草稿)solo 白底独占发送槽位;落字/运行中后无底从属位
+  //           (恒在发送·停止左侧,写到一半随时续说)
+  //   发送钮:有草稿/发送中才回位(空草稿=语音钮独占);未接线或语音不可用=回旧形(发送常在)
   //   停止钮:运行中+空草稿(G14.89 口径不变)
-  const voice = useVoiceInput({ input, setValue: props.setInput ?? noSetValue, inputRef: props.inputRef ?? { current: null } });
+  const voice = useVoiceInput({ input, setValue: props.setInput ?? noSetValue, inputRef: props.inputRef ?? { current: null }, conn });
   const voiceWired = props.setInput !== undefined && props.inputRef !== undefined;
+  const voiceActive = voiceWired && voice.supported;
   const hasContent = input.trim() !== '' || hasImages === true;
   const sendingBusy = sendLoading === true && !running;
-  const showVoice = voiceWired;
+  const showVoice = voiceActive;
+  /** 独占发送槽位(solo):发送/停止都不在座 → 白底主动作位(同 .send 形);录音态回 warn 律动 */
+  const voiceSolo = showVoice && !running && !hasContent && !sendingBusy;
+  // 语音快捷键展示(改键感知:tooltip 随覆盖档热更;用户清除=裸文案)
+  const voiceKeys = useShortcutKeys('composer.voice');
   return (
           <div className="composer-pills composer-pills-right">
             {/* 2026-11-10 终端下栏入口(G14.18 圆环左邻):settings·terminalDock=on 才渲染(旁路面
@@ -168,6 +178,8 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
               cacheTokens={cacheTokens}
               completionTokens={props.completionTokens}
               genMs={props.genMs}
+              ttftMs={props.ttftMs}
+              ttftRounds={props.ttftRounds}
               onOpen={refreshCtx}
             />
             )}
@@ -224,18 +236,19 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 停止钮只在「无正文且无图」时出现。2026-12-05 语音轮:接线面空草稿=声纹麦占位,
                 发送钮让位(未接线面回旧形:发送常在) */}
             {showVoice && (
-              /* 语音输入(2026-12-05):声纹麦(VoiceWaveIcon)——录音态 warn 律动+呼吸光环;
+              /* 语音输入(2026-12-05):声纹麦(VoiceWaveIcon)——solo(独占发送槽位)白底同 .send
+                 形,从属位无底;录音态 warn 律动+呼吸光环;桌面转写在途=spinner(transcribing);
                  失败短提示气泡锚按钮上方,6s 自清 */
               <div className="sx-voice-anchor">
                 <button
                   type="button"
-                  className={'sx-voice-btn' + (voice.listening ? ' listening' : '')}
+                  className={'sx-voice-btn' + (voice.listening ? ' listening' : '') + (voiceSolo ? ' solo' : '') + (voice.transcribing ? ' transcribing' : '')}
                   aria-label={voice.listening ? 'stop voice input' : 'voice input'}
                   aria-pressed={voice.listening}
-                  data-tip={voice.listening ? t('Stop voice', '停止语音') : t('Voice input', '语音输入')}
+                  data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
                   onClick={voice.toggle}
                 >
-                  <VoiceWaveIcon size={16} active={voice.listening} />
+                  {voice.transcribing ? <span className="run-spinner" aria-hidden="true" /> : <VoiceWaveIcon size={16} active={voice.listening} />}
                 </button>
                 {voice.error !== null && <div className="sx-voice-err" role="status">{voice.error}</div>}
               </div>
@@ -245,7 +258,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 <Square size={14} strokeWidth={2.5} aria-hidden="true" />
               </button>
             )}
-            {(hasContent || !voiceWired || sendingBusy) && (
+            {(hasContent || !voiceActive || sendingBusy) && (
               <button
                 type="button"
                 className={`send tip-right${sendLoading === true ? ' loading' : ''}`}

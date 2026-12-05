@@ -13,6 +13,7 @@ import { useRefCatalog } from '../pages/chat/use-chat-ref-entries';
 import { ComposerCard } from '../composer/ComposerCard';
 import { useVoiceInput } from '../composer/use-voice-input';
 import { VoiceWaveIcon } from '../composer/VoiceWaveIcon';
+import { useShortcutKeys } from '../shortcuts/store';
 import { ModeMenu, sessionModeLabel } from '../composer/mode-menu';
 import { useWelcomeImages } from './use-welcome-images';
 import { ImageLightbox } from '../ImageLightbox';
@@ -152,10 +153,13 @@ export function WelcomeComposer({
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, []);
   const goalRef = useRef<HTMLTextAreaElement | null>(null);
-  /** 语音输入(2026-12-05):听写文以起听光标为锚合成进 goal;默认(空草稿)声纹麦占位发送钮 */
-  const voice = useVoiceInput({ input: goal, setValue: setGoal, inputRef: goalRef });
+  /** 语音输入(2026-12-05):听写文以起听光标为锚合成进 goal;默认(空草稿)声纹麦占位发送钮;
+      桌面壳=录音→daemon 转写引擎(conn 注入,WelcomeComposerConn 可选 transcribeAudio) */
+  const voice = useVoiceInput({ input: goal, setValue: setGoal, inputRef: goalRef, conn });
   /** 草稿有内容(正文或附图):语音钮让位发送钮的判定单点(与发送禁用口径同源) */
   const hasDraftContent = goal.trim() !== '' || images.length > 0;
+  /** 语音快捷键展示(改键感知;用户清除=裸文案) */
+  const voiceKeys = useShortcutKeys('composer.voice');
   const guards = useWelcomeTokenGuards(goal, goalRef, setGoal);
 
   /** G14.126 @文件名 记账:选中面板行时 basename → 相对路径(发送期展开解析) */
@@ -779,25 +783,24 @@ export function WelcomeComposer({
                 />
               )}
               </div>
-              {/* 语音输入(2026-12-05):声纹麦恒在(二轮裁定「发送左侧应有语音钮,写到一半想语音
-                  输入没入口」)——默认(空草稿)独占槽位;落字后恒在发送钮左侧随时续说;busy(建会话
-                  在途)只留发送钮 */}
-              {!busy && (
+              {/* 语音输入(2026-12-05 三轮):不可用不渲染;solo(空草稿独占发送槽位)白底同 .send
+                  形,落字后无底从属位恒在发送钮左侧(写到一半随时续说);busy(建会话在途)只留发送钮 */}
+              {!busy && voice.supported && (
                 <div className="sx-voice-anchor">
                   <button
                     type="button"
-                    className={'sx-voice-btn' + (voice.listening ? ' listening' : '')}
+                    className={'sx-voice-btn' + (voice.listening ? ' listening' : '') + (!hasDraftContent ? ' solo' : '') + (voice.transcribing ? ' transcribing' : '')}
                     aria-label={voice.listening ? 'stop voice input' : 'voice input'}
                     aria-pressed={voice.listening}
-                    data-tip={voice.listening ? t('Stop voice', '停止语音') : t('Voice input', '语音输入')}
+                    data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
                     onClick={voice.toggle}
                   >
-                    <VoiceWaveIcon size={16} active={voice.listening} />
+                    {voice.transcribing ? <span className="run-spinner" aria-hidden="true" /> : <VoiceWaveIcon size={16} active={voice.listening} />}
                   </button>
                   {voice.error !== null && <div className="sx-voice-err" role="status">{voice.error}</div>}
                 </div>
               )}
-              {(hasDraftContent || busy) && (
+              {(hasDraftContent || busy || !voice.supported) && (
               <button
                 type="button"
                 className="send"

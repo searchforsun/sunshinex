@@ -7,6 +7,7 @@ import * as path from 'node:path';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import type { IntervalHistogram } from 'node:perf_hooks';
 import { ModelAdapter, parseEffort } from '../model/adapter';
+import { handleTranscribeRequest } from './transcribe';
 import type { Result } from '../result';
 import type { SessionRuntime } from './session';
 import type { ApprovalDecision, AskUserAnswer } from '../types';
@@ -1432,6 +1433,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'PUT', path: '/settings/providers/op', auth: true, run: (req, res) => this.handleProvidersOp(req, res) },
     // 提供方连通探测(2026-11-17 用户裁定「模型列表加测试链接图标」):GET {baseUrl}/models,零 token
     { method: 'POST', path: '/settings/providers/probe', auth: true, run: async (req, res) => configHandlers.handleProvidersProbe(this.configIo, req, res) },
+    // 桌面语音输入(2026-12-05):录音 base64 → 厂商 /audio/transcriptions 代理(transcribe.ts 单点;
+    // 密钥恒 daemon 侧出站零回显;配置=语义键 transcribeProvider/transcribeModel)
+    { method: 'POST', path: '/transcribe', auth: true, run: async (req, res) => this.handleTranscribe(req, res) },
     { method: 'PUT', path: '/settings/permissions/op', auth: true, run: (req, res) => this.handlePermissionsOp(req, res) },
     // 通道面（channels Task 9，spec §2/§8.3）：/settings/channels 结构化键写面（全局豁免单档——
     // 带 root 400/warnings 非空 400；写后 applyConfigs 热生效 + config-changed 直发，configIo 薄委托）
@@ -2008,6 +2012,18 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   private handleSettingsGet(req: http.IncomingMessage, res: http.ServerResponse): void {
     configHandlers.handleSettingsGet(this.configIo, req, res);
+  }
+
+  /** POST /transcribe（2026-12-05 桌面语音输入）：录音 base64 → 厂商 /audio/transcriptions 代理。
+   *  音频体量大（wav 16kHz≈32KB/s，上限 120s≈3.8MB → base64 ≈5MB），读体上限 16MB（图片随行
+   *  32MB 同款放宽先例）；核心解析/出站在 serve/transcribe 单点（deps 注入可单测） */
+  private async handleTranscribe(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const parsed = await this.readJson(req, 16 * 1024 * 1024);
+    if (!parsed.ok) {
+      this.send(res, parsed.status, { error: parsed.error });
+      return;
+    }
+    await handleTranscribeRequest((r, status, body) => this.send(r, status, body), res, parsed.body);
   }
 
   private async handleSettingsPut(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {

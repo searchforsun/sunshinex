@@ -80,15 +80,24 @@ describe('GroupChatPage', () => {
     expect(onOpenMember).toHaveBeenCalledWith('jid_a', 2); // runSeq 随归因行定位该轮（七轮半）
   });
 
-  it('语音输入（2026-12-05 二轮）：空草稿声纹麦独占,落字后声纹麦恒在发送左侧并存', async () => {
+  it('语音输入（2026-12-05 三轮）：空草稿 solo 白底声纹麦独占,落字后无底声纹麦+发送并存', async () => {
+    // 可用性桩(jsdom 无 SpeechRecognition,不桩则语音钮按三轮裁定恒隐)
+    class FakeVoiceRec {
+      lang = '';
+      start(): void {}
+      stop(): void {}
+      abort(): void {}
+    }
+    (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = FakeVoiceRec;
     const conn = makeConn();
     render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
     await screen.findByText('研发群');
-    expect(screen.getByRole('button', { name: 'voice input' })).toBeTruthy();
+    const mic = screen.getByRole('button', { name: 'voice input' });
+    expect(mic.className).toContain('solo');
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
     const input = screen.getByPlaceholderText('使用 @ 选择成员，@全体成员 进行分派') as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: '给成员的话' } });
-    expect(screen.getByRole('button', { name: 'voice input' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'voice input' }).className).not.toContain('solo');
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 

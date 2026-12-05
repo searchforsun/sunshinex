@@ -57,6 +57,14 @@ describe('registry 键串', () => {
       seen.add(d.keys);
     }
   });
+
+  it('语音输入动作在册(composer.voice,默认 Alt+V;改键/冲突检测按 id 自动纳管)', () => {
+    const def = SHORTCUT_DEFS.find((d) => d.id === 'composer.voice');
+    expect(def).toBeDefined();
+    expect(def!.keys).toBe('Alt+V');
+    expect(def!.group).toBe('app'); // 可编辑分组 → 设置·快捷键页行内可录制改键
+    expect(shortcutConflict('Alt+V')).toBe('composer.voice'); // 反查命中(无他键冲突)
+  });
 });
 
 describe('store 覆盖档', () => {

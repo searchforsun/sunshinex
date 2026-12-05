@@ -62,6 +62,11 @@ export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
   channelsDir: 'SUNSHINEX_CHANNELS_DIR',
   embeddingBaseUrl: 'SUNSHINEX_EMBEDDING_BASE_URL',
   embeddingModel: 'SUNSHINEX_EMBEDDING_MODEL',
+  // 语音转写(2026-12-05 桌面语音输入):transcribeProvider=providers 条目名(缺省=首个持密钥
+  // 条目),transcribeModel=该厂商 /audio/transcriptions 的音频模型 id(缺省 whisper-1)——
+  // GUI 录音(wav)→ POST /transcribe → daemon 代理调用,密钥恒 daemon 侧(浏览器 Web Speech 不经此)
+  transcribeProvider: 'SUNSHINEX_TRANSCRIBE_PROVIDER',
+  transcribeModel: 'SUNSHINEX_TRANSCRIBE_MODEL',
   websearchProvider: 'SUNSHINEX_WEBSEARCH_PROVIDER',
   websearchEndpoint: 'SUNSHINEX_WEBSEARCH_ENDPOINT',
   websearchApiKey: 'SUNSHINEX_BING_API_KEY',

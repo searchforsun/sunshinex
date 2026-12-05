@@ -1066,7 +1066,18 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .sx-voice-btn.listening .sx-voice-b3 { animation: sx-voice-bar-a 0.9s ease-in-out 0.21s infinite alternate; }
 @keyframes sx-voice-bar-a { from { transform: scaleY(0.5); } to { transform: scaleY(1.7); } }
 @keyframes sx-voice-bar-b { from { transform: scaleY(0.62); } to { transform: scaleY(1); } }
-.sx-voice-err { position: absolute; bottom: calc(100% + 10px); right: 0; z-index: 30; max-width: 240px; white-space: normal; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--elev-prominent); padding: 4px 8px; font-size: calc(12px * var(--fz)); color: var(--warn); }
+/* solo(独占发送槽位,2026-12-05 三轮用户裁定「在输入按钮位置=原来的白色底;在发送钮左侧才
+   去掉白底」):与 .send 同款实心前景圆(--send-bg/::before 构造逐字同源,含下方光栅化兼容)。
+   录音态除外(:not(.listening))——白底+warn 律动混色违和,录音即回 warn 洗色形态 */
+.sx-composer .sx-voice-btn.solo:not(.listening) { --send-bg: var(--fg); z-index: 0; background: none; color: var(--fg-on-solid); }
+.sx-composer .sx-voice-btn.solo:not(.listening):hover { --send-bg: color-mix(in srgb, var(--fg) 85%, #fff); background: none; color: var(--fg-on-solid); }
+.sx-composer .sx-voice-btn.solo:not(.listening)::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--send-bg); filter: blur(0.45px); transition: background var(--dur-basic) var(--ease-enter); }
+/* 桌面转写在途(transcribing):图标换 run-spinner;白底(solo)下转圈用 fg-on-solid(send loading 同款反白),从属位用默认灰 */
+.sx-voice-btn.transcribing { pointer-events: none; }
+.sx-composer .sx-voice-btn.solo .run-spinner { width: 14px; height: 14px; background: none; border-color: transparent; border-top-color: var(--fg-on-solid); border-right-color: var(--fg-on-solid); border-bottom-color: var(--fg-on-solid); border-width: 3px; }
+.sx-voice-err { position: absolute; bottom: calc(100% + 10px); right: 0; z-index: 30; width: max-content; max-width: 280px; white-space: normal; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--elev-prominent); padding: 4px 8px; font-size: calc(12px * var(--fz)); color: var(--warn); }
+/* width:max-content 必带:气泡是 absolute,收缩宽默认被包含块(.sx-voice-anchor=32px 钮宽)钳死,
+   CJK 逐字换行成竖条(2026-12-05 用户实测);max-content 显式按整行取宽,max-width 封顶换行 */
 @media (prefers-reduced-motion: reduce) {
   .sx-voice-btn.listening::after { animation: none; opacity: 0.5; }
   .sx-voice-btn.listening .sx-voice-bar { animation: none; }
@@ -5766,11 +5777,13 @@ body:has(.sx-drawer-wide) .sx-wincontrols { visibility: hidden; }
 /* ===== 全局超椭圆抗锯齿(2026-12-01 方案 1+2，保 superellipse(1.5) 22px 弧度不变) ===== */
 /* 方案 1：Electron 桌面壳已通过 disable-gpu-rasterization 走 CPU Skia 256 级解析抗锯齿，
    原生超椭圆已零阶梯，撤发送钮旧 0.45px blur 羽化避免边缘发虚 */
-html[data-cpu-raster='1'] .sx-composer .send::before { filter: none; }
+html[data-cpu-raster='1'] .sx-composer .send::before,
+html[data-cpu-raster='1'] .sx-composer .sx-voice-btn.solo:not(.listening)::before { filter: none; }
 
 /* 方案 2：低 DPR 外部桌面浏览器（dpr * zoom < 2，Skia Graphite 4x MSAA 环境）启用 2× 九宫格
    预抗锯齿 PNG（superellipse-aa.ts 生成 --se-* 变量，slice=44 对应 22px，零布局偏移、不损 ClearType） */
-html[data-se-aa='1'] .sx-composer .send::before {
+html[data-se-aa='1'] .sx-composer .send::before,
+html[data-se-aa='1'] .sx-composer .sx-voice-btn.solo:not(.listening)::before {
   filter: none;
   border-radius: 0;
   -webkit-mask-box-image: var(--se-mask-22) 44 fill / 22px / 0 stretch;

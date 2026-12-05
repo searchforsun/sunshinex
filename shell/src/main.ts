@@ -206,6 +206,11 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow = win;
     win.setMenu(null);
     Menu.setApplicationMenu(null); // 托盘右键菜单独立建template,不受应用菜单清空影响
+    // 麦克风放行(2026-12-05 桌面语音输入):GUI 录音经 getUserMedia 采集 PCM→daemon 转写。
+    // 显式 handler 钉住「全允许」默认面(Electron 缺 handler 时本就自动批准,显式化防上游默认
+    // 收紧;不在壳层做权限收窄——单用户本机工具,安全第一道=回环绑定,GUI/daemon 侧自有权限面)
+    win.webContents.session.setPermissionRequestHandler((_wc, _permission, callback) => callback(true));
+    win.webContents.session.setPermissionCheckHandler(() => true);
     // webview guest 安全纪律(2026-11-01 M1 融合):禁 node/preload(guest 只是无痕页面容器)+
     // http(s)/about 之外的 src 拒挂;弹窗(window.open/_blank)不开原生子窗,转发 GUI 开新侧栏页签
     app.on('web-contents-created', (_event, wc) => {

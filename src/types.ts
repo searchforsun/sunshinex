@@ -142,8 +142,12 @@ export interface LoopContext {
   tokensUsed: number;
   /** 输出 tokens 跨节点累加（agent 节点透传；LoopRunResult 同名透传） */
   completionUsed: number;
-  /** 模型生成时长 ms 跨节点累加（agent 节点透传；LoopRunResult 同名透传） */
+  /** 模型请求时长 ms 跨节点累加（agent 节点透传；LoopRunResult 同名透传） */
   genMs: number;
+  /** 首字延迟 ms 跨节点累加（agent 节点透传；LoopRunResult 同名透传） */
+  ttftMs: number;
+  /** 计得首字延迟的模型轮数跨节点累加（agent 节点透传；LoopRunResult 同名透传） */
+  ttftRounds: number;
   startedAt: number;
   termination: LoopTermination;
 }
@@ -174,8 +178,12 @@ export interface NodeOutput {
   tokens: number;
   /** 输出 tokens（agent 节点透传 Reactor 的 completionUsed；引擎跨节点累加——token 速度分子） */
   completionUsed?: number;
-  /** 模型生成时长 ms（agent 节点透传 Reactor 的 genMs；引擎跨节点累加——token 速度分母） */
+  /** 模型请求时长 ms（agent 节点透传 Reactor 的 genMs；引擎跨节点累加） */
   genMs?: number;
+  /** 首字延迟 ms（agent 节点透传 Reactor 的 ttftMs；引擎跨节点累加） */
+  ttftMs?: number;
+  /** 计得首字延迟的模型轮数（agent 节点透传；引擎跨节点累加） */
+  ttftRounds?: number;
   /** 内层步骤 history（agent 节点透传，供调用方链式 seed 下一 run） */
   history?: HistoryStep[];
   /** 内层执行的终止原因（agent 节点透传 Reactor 的 stopReason） */
@@ -608,8 +616,12 @@ export interface RunOutcome {
   tokensUsed: number;
   /** 输出 tokens 累计（completion_tokens；token 速度分子。端点不回传缺场） */
   completionUsed?: number;
-  /** 模型生成时长累计 ms（不含工具执行；token 速度分母，与 completionUsed 同源成对） */
+  /** 模型请求时长累计 ms（不含工具执行；decode 窗=genMs−ttftMs） */
   genMs?: number;
+  /** 首字延迟累计 ms（仅流式轮计；平均 TTFT=ttftMs/ttftRounds） */
+  ttftMs?: number;
+  /** 计得首字延迟的模型轮数 */
+  ttftRounds?: number;
   stopReason?: StopReason;
   /** 本 run 的步骤 history：/plan 逐步执行经 seedHistory 续入下一 run（前缀缓存连续性） */
   history?: HistoryStep[];

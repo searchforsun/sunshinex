@@ -443,6 +443,10 @@ export interface Connection {
   putProviderOp(input: ProviderOpInput): Promise<void>;
   /** 提供方连通探测(2026-11-17 模型列表测试钮):daemon 侧 GET {baseUrl}/models,零 token */
   probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }>;
+  /** POST /transcribe（2026-12-05 桌面语音输入）：录音(wav) base64 → daemon 代理 → 配置厂商的
+   *  /audio/transcriptions，密钥恒 daemon 侧出站零回显。非 200 以 HTTP 失败抛错（消息含 status；
+   *  503 transcribe-not-configured=未配置提供方/密钥——GUI 引导设置页「语音转写」） */
+  transcribeAudio(body: { audio: string; mime: string }): Promise<{ text: string }>;
   /** GET /settings/mcp?root=（T4）：两级遮蔽清单（项目全量 source='project' + 全局逐名 shadowed 标记） */
   mcpServers(root?: string): Promise<{ servers: McpRow[] }>;
   /** POST /settings/mcp/probe {root?, name}（T4）：单台真探测联合应答（失败即结果非错误码，见
