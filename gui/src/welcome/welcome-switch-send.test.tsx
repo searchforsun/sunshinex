@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WelcomeComposer } from './WelcomeComposer';
 import { setLanguage } from '../i18n';
 import type { WelcomeComposerConn } from './welcome-conn';
@@ -151,6 +151,34 @@ describe('欢迎页远程工作区降级隐藏(Task 14)', () => {
     fireEvent.click(pill); // 权限菜单
     const menu = await screen.findByRole('menu', { name: 'approval mode menu' });
     expect(menu.textContent).toContain('Runs on the remote machine');
+  });
+
+  it('修复环 F1:本地武装隔离后切远程根 → 发送载荷不携 worktree=true(发送单点远程守卫)', async () => {
+    localStorage.setItem('sx-welcome:project', '/w/repo');
+    localStorage.setItem('sx-welcome:isolate', '1'); // 本地 git 仓武装(持久恢复单闸)
+    const conn = mkConn();
+    // 清单本地+远程两行(远程 basename 唯一,防同名命中本地行;远程行在册防 picked 回默认)
+    conn.workspaces = vi.fn(async () => [
+      { slug: 'repo', root: '/w/repo', sessionCount: 0 },
+      { slug: 'remote', root: 'ssh://h1/home/remote-proj', sessionCount: 0 },
+    ]);
+    const onOpened = vi.fn();
+    render(<WelcomeComposer conn={conn} onOpened={onOpened} />);
+    await screen.findByText('main'); // 本地分支到齐
+    const pill = screen.getByRole('button', { name: 'isolate workspace' });
+    expect(pill.getAttribute('aria-pressed')).toBe('true'); // 武装态已恢复
+    fireEvent.change(screen.getByLabelText('welcome goal'), { target: { value: 'do it' } });
+    // 切远程 git 根(T9 通道拉到分支清单)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose project' }));
+    const menu = await screen.findByRole('menu', { name: 'Projects' });
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'remote-proj' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'isolate workspace' })).toBeNull()); // pill 随远程根隐藏
+    fireEvent.click(screen.getByRole('button', { name: 'send' }));
+    await waitFor(() =>
+      // 守卫锚:worktree 参数恒 false——未修前 isolateArmed=true 会弹「将创建新分支」框,发送不发生
+      expect(conn.newSession).toHaveBeenCalledWith('ssh://h1/home/remote-proj', undefined, false, undefined),
+    );
+    expect(onOpened).toHaveBeenCalledWith('s9', 'ssh://h1/home/remote-proj', 'do it', undefined);
   });
 
   it('full-access 本地:零远程注脚(菜单与 pill tip 均不注)', async () => {

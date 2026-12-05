@@ -107,6 +107,11 @@ export function WelcomeComposer({
    *  首次开启弹说明框(益处/代价),armed 后再点即解除。仅 git 项目可开(gitBr 在场判定);
    *  武装态持久(2026-11-12 用户裁定,同项目/分支一族) */
   const [isolate, setIsolate] = useState<boolean>(readPersistedIsolate);
+  /* 远程工作区锚面(Task 14,spec §9;修复环 F1):picked 为 ssh:// 形态时——worktree 隔离入口
+     不渲染(harness T8 服务端单点拒,前端隐藏=双保险;分支 pill 不受累,git 通道 T9 已支持远程);
+     full-access 会话提示注「将在远程机器执行」(pill tip+权限菜单行说明同源注脚)。
+     声明位=隔离态旁(下方 send/doSend 的隔离守卫派生同源,一处可读) */
+  const pickedRemote = picked !== '' && isRemoteRoot(picked);
   const [isoOpen, setIsoOpen] = useState(false);
   /** 发送前切换确认(2026-11-10 用户裁定「选择不切换,发送时统一落地」):非隔离+选了异于当前
    *  的分支 → 弹「切换并发送」(branchDiffStat 代价面;脏树带提交信息框) */
@@ -233,8 +238,10 @@ export function WelcomeComposer({
       return;
     }
     // 隔离但未选异于当前的分支(pick 当前分支=清空选中,treeBranch 缺场即 daemon 静默随机建
-    // worktree-<随机名>)→ 先弹「将创建新分支」确认;留空确认=显式同意随机(一次性通行证)
-    const isolateArmed = isolate === true && gitBr !== null && gitBr.current !== '';
+    // worktree-<随机名>)→ 先弹「将创建新分支」确认;留空确认=显式同意随机(一次性通行证)。
+    // 修复环 F1:远程根(!pickedRemote)即视为未武装——pill 已隐藏而武装态经持久化/本地→远程
+    // 切换仍在,无此守卫会弹「将创建新分支」框/携 worktree=true 发送(daemon 400)
+    const isolateArmed = isolate === true && !pickedRemote && gitBr !== null && gitBr.current !== '';
     if (isolateArmed && selectedBranch === '' && opts?.isoRandom !== true) {
       setIsoNewName('');
       setIsoBranchPending(true);
@@ -247,7 +254,8 @@ export function WelcomeComposer({
     const g = expandedGoal(target);
     if ((g === '' && images.length === 0) || target === '' || busy) return;
     const imgs = images.length > 0 ? images : undefined;
-    const isolateOn = isolate === true && gitBr !== null && gitBr.current !== '';
+    // 修复环 F1:发送单点远程守卫——远程根武装态不落请求(worktree 参数恒 false,载荷无 worktree)
+    const isolateOn = isolate === true && !pickedRemote && gitBr !== null && gitBr.current !== '';
     const treeBranch = isolateOn && selectedBranch !== '' ? selectedBranch : undefined;
     const proceed = (): void => {
       conn
@@ -322,10 +330,6 @@ export function WelcomeComposer({
     return nm === 'default' || nm.startsWith('sunshinex-default');
   })();
   const projName = picked === '' ? t('Choose project', '选择项目') : isDefaultPicked ? t('Default workspace', '默认工作区') : baseName(picked);
-  /* 远程工作区锚面(Task 14,spec §9):picked 为 ssh:// 形态时——worktree 隔离入口不渲染
-     (harness T8 服务端单点拒,前端隐藏=双保险;分支 pill 不受累,git 通道 T9 已支持远程);
-     full-access 会话提示注「将在远程机器执行」(pill tip+权限菜单行说明同源注脚) */
-  const pickedRemote = picked !== '' && isRemoteRoot(picked);
   const { welcomeCmdActive, setWelcomeCmdActive, setWelcomeSlashDismissed, fetchWelcomeSkills, welcomeSlashItems, slashItemsAt } = useWelcomeSlash(conn, picked, goal, goalRef);
   const { gitBr, branchOpen, setBranchOpen, branchRef, selectedBranch, pick: pickBranch, createBranchOnly, fetchRemote, setSelectedBranch: setSelBranch } = useWelcomeBranch(conn, picked, isDefaultPicked, setHint);
   const { rows, browseFolder, registerFolder } = useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen, setHint, setDirOpen });
