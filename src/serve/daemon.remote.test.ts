@@ -407,3 +407,23 @@ describe('daemon.remote(Task 7 远程工作区注册/WorkspaceRow kind)', () => 
     }
   });
 });
+
+/** Task 8 降级面锚(spec §7 治理清单):daemon root/.sunshinex fs.watch 远程形态不挂——
+ *  现状核证:watchProjectRoot 已有 isRemoteRoot 显式短路(daemon.ts,T7 落),本锚钉行为:
+ *  远程会话出生不产项目监听;本地对照(.sunshinex 在场)照常挂载零变化。 */
+describe('daemon.remote(Task 8 降级面锚)', () => {
+  test('watch 不挂:远程 createSession 后 isProjectWatched=false;本地对照(.sunshinex 在场)=true', async () => {
+    const fp = fakePool(['t1']);
+    await withDaemon(fp.pool, async ({ daemon, tmp, newSession }) => {
+      await newSession('ssh://t1/home/u/proj');
+      const watcher = (daemon as unknown as { watcher: { isProjectWatched(root: string): boolean } }).watcher;
+      assert.equal(watcher.isProjectWatched('ssh://t1/home/u/proj'), false, '远程形态不挂项目监听(显式短路)');
+
+      // 本地对照:普通目录带 .sunshinex 即挂载(watchProject 既有语义零变化)
+      const localRoot = path.join(tmp, 'localproj');
+      fs.mkdirSync(path.join(localRoot, '.sunshinex'), { recursive: true });
+      await newSession(localRoot);
+      assert.equal(watcher.isProjectWatched(localRoot), true, '本地照常挂载');
+    });
+  });
+});

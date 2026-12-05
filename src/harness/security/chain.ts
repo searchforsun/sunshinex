@@ -104,10 +104,17 @@ export class SafetyChain {
     // 本地形态 undefined，判界走既有本地 fs 面
     this.remoteRootBase = isRemoteRoot(root) ? remoteRootPathStrict(root) : undefined;
     // root 可能经符号链接传入；不存在时原样回退；归一遇异常（如权限类）同样防御性原样回退（spec 2.1 兜底条款同源，evaluate 判界层再统一兜底）
-    try {
-      this.rootReal = fs.existsSync(root) ? fs.realpathSync(root) : root;
-    } catch {
+    // Task 8 显式化（现状核证：existsSync('ssh://…') 恒 false 走原串回退——行为对但靠巧合,且
+    // win32 对 URI 串做本地 fs stat 探测是垃圾语义,spec §3 禁）：远程形态跳过本地探测,rootReal
+    // 直接用 root 原串（判界基准=remoteRootBase 同源自 root,resolveSafeRemote 承接全部路径判界）
+    if (isRemoteRoot(root)) {
       this.rootReal = root;
+    } else {
+      try {
+        this.rootReal = fs.existsSync(root) ? fs.realpathSync(root) : root;
+      } catch {
+        this.rootReal = root;
+      }
     }
   }
 

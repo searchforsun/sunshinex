@@ -154,3 +154,16 @@ test('withRoot 克隆共享 permissions/additionalDirs；隔离链根外写恒�
     assert.ok(!child.evaluate('Write', { path: outside }).allowed);
   });
 });
+
+/* ---------- Task 8 降级面锚:远程 root rootReal 原串直用 ---------- */
+
+test('远程 root:rootReal 构造期原串直用,无本地 fs 探测分支(显式早退,T8 显式化)', () => {
+  // 现状核证:existsSync('ssh://…') 恒 false 走原串回退(行为正确但靠巧合)——本锚钉显式分支语义:
+  // 构造不触本地 fs,rootReal 与判界基准(remoteRootBase)同源自 root 原串
+  const guard = new SecurityGuard(new PolicyEngine(), 'full-access');
+  const chain = new SafetyChain(guard, new ProcessSandbox(), 'ssh://t1/home/u/proj');
+  assert.equal(chain.rootReal, 'ssh://t1/home/u/proj');
+  const d = chain.evaluate('Read', { path: 'src/a.ts' });
+  assert.equal(d.allowed, true);
+  assert.equal((d as { safePath?: string }).safePath, '/home/u/proj/src/a.ts', '远程判界面照常(resolveSafeRemote)');
+});
