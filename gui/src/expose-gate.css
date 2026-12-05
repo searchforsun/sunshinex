@@ -82,3 +82,25 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
 .sx-chat-opening-inline { display: flex; align-items: center; justify-content: center; gap: 12px;
   padding: 64px 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 .sx-chat-opening-inline .run-spinner { width: 22px; height: 22px; flex: none; }
+
+/* ===== 顶栏弹性占位带两形态统一（2026-12-05 用户实测「浏览器/手机模式下 diff 统计不在右侧」）：
+   app.css 3139 只给 .sx-desktop（Electron 壳）态的 sx-topbar-drag flex:1——浏览器/手机形态这条
+   带宽为 0,排在带后的 chat-changes-total（diff 统计）/群聊入口贴不上右缘,紧跟左侧标题聚簇。
+   带与一切按钮几何互斥、JS 拖拽在浏览器态本就 no-op,两形态同给 flex:1 即右贴语义统一
+   （同特异度靠本文件后置加载序覆盖,app.css 在途面不触） */
+.sx-shell .sx-topbar-drag { flex: 1; align-self: stretch; user-select: none; }
+
+/* ===== 超椭圆蒙版小尺寸接缝根修（2026-12-05 用户实测「输入按钮有竖线/十字线」）：
+   app.css 5785 se-aa 面给 ::before 用 -webkit-mask-box-image 九宫格（slice 44 = 22px×2）——
+   元素边长 < 44px（发送/语音钮 30~40px 常态）时四角切片互相重叠,切片切割线穿过蒙版渐变
+   边缘,合成留下 <1 半透明缝 = 白圆内纵向/横向细灰线（用户先见「竖线」后见「十字线」,即
+   两条缝随缩放分别显形）。方形钮改整图拉伸蒙版（mask-size 100% 100%）：零切片零缝,超椭圆
+   剪影逐像素同形（92×92 精灵等比缩放）。仅限方形钮（.send/语音 solo 恒 32×32）；宽形文字钮
+   拉伸会畸变角部曲率,仍走九宫格（高 30px 的横向缝在深色钮上不可见,未在报告面） */
+html[data-se-aa='1'] :is(.sx-composer .send::before, .sx-composer .sx-voice-btn.solo:not(.listening)::before) {
+  -webkit-mask-box-image: none;
+  -webkit-mask-image: var(--se-mask-22);
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+}
