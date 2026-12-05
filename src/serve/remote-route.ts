@@ -58,8 +58,12 @@ export function remoteJoin(base: string, rel: string): string {
 }
 
 /** 远端判界:abs 恰为 base 或在其直接之下(base 先归一去尾斜杠)——本地 startsWith(base+sep)
- *  同语义的远端镜像;不越根返回 true。 */
+ *  同语义的远端镜像;不越根返回 true。base='/'(远端根工作区,`ssh://host/` 可注册形态)恒
+ *  within——根即远端文件系统全域,remoteJoin 的 .. 段折叠已在根钳制,无域外形态(I-1 审查修复:
+ *  原实现 base='/' 时 startsWith('//') 恒假,changeContent/safeRels/restoreChange 对一切路径
+ *  误判 CHANGES_PATH 400)。 */
 export function remoteWithin(base: string, abs: string): boolean {
+  if (base === '/') return true;
   const b = base.length > 1 ? base.replace(/\/+$/, '') : base;
   return abs === b || abs.startsWith(`${b}/`);
 }

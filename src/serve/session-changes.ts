@@ -723,7 +723,8 @@ export async function workspaceFiles(root: string): Promise<{ files: Array<{ pat
  *  深度(≤4)/双 cap(文件 600/目录 300)/WS_INDEX_SKIP 同表/git 忽略集同源(gitIgnoredSet 经 git()
  *  单点自动落通道)/目录尾斜杠清单/文件形状 {path,mtime} 与本地逐字段同;文件走「目录先记账不停走」
  *  同款(cap 满额目录仍完整)。差异裁定:通道 sftpStat 无 mtime(T3「stat 面只答在不在」)——mtime
- *  记 0,排序退化为 BFS 入列稳定序(@ 面板可用,近改优先降级;待通道面扩 mtime 再补)。 */
+ *  记 0,排序退化为遍历序——await 逐目录递归即 DFS 先序,与本地 DFS 序一致(@ 面板可用,近改优先
+ *  降级;待通道面扩 mtime 再补)。 */
 async function workspaceFilesRemote(ch: RemoteChannel, root: string): Promise<{ files: Array<{ path: string; mtime: number }>; dirs: string[] }> {
   const base = remoteRootPathStrict(root);
   let rootSt: { isDirectory: boolean } | null = null;
@@ -777,6 +778,6 @@ async function workspaceFilesRemote(ch: RemoteChannel, root: string): Promise<{ 
     }
   };
   await walk('', 0);
-  out.sort((x, y) => y.mtime - x.mtime); // 全 0 稳定排序=入列序(见头注裁定)
+  out.sort((x, y) => y.mtime - x.mtime); // 全 0 稳定排序=DFS 先序遍历序(见头注裁定)
   return { files: out, dirs };
 }

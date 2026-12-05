@@ -63,10 +63,13 @@ function fakeRemoteFs(opts: { dirs?: string[]; files?: Record<string, string | B
 interface ExecScript {
   match: (cmd: string) => boolean;
   stdout?: string;
+  /** stderr 回放(修复环 M-5a:失败路径锚——exitCode≠0 时 gitRemote 的 err 摘要取 stderr 面) */
+  stderr?: string;
   exitCode?: number;
 }
 
-/** 假通道:exec 留痕+脚本回放(顺序取首个命中);sftp stat/read/unlink 走内存 fs,unlink 留痕 */
+/** 假通道:exec 留痕+脚本回放(顺序取首个命中;stdout/stderr 分流,修复环 M-5a 补 stderr 面);
+ *  sftp stat/read/unlink 走内存 fs,unlink 留痕 */
 function fakeChannel(
   fsOpts: { dirs?: string[]; files?: Record<string, string | Buffer> },
   execs: ExecScript[] = [],
@@ -89,7 +92,10 @@ function fakeChannel(
     async execWait(id, onStream) {
       const cmd = cmdById.get(id) ?? '';
       const script = execs.find((s) => s.match(cmd));
-      if (script?.stdout !== undefined && script.stdout !== '' && onStream !== undefined) onStream('stdout', script.stdout);
+      if (onStream !== undefined) {
+        if (script?.stdout !== undefined && script.stdout !== '') onStream('stdout', script.stdout);
+        if (script?.stderr !== undefined && script.stderr !== '') onStream('stderr', script.stderr);
+      }
       return { exitCode: script?.exitCode ?? 0 };
     },
     async execKill() {},
@@ -307,6 +313,62 @@ describe('daemon 远程 git 全家桶通道分发(Task 9)', () => {
         { path: 'b.txt', status: 'untracked' },
       ], '本地 porcelain 解析同形(真 git)');
       assert.equal(ch.execStarts.length, 0, '本地会话零通道调用');
+    });
+  });
+
+  test('⑦ 远端根工作区(ssh://host/ 形态,I-1):判界不再误 400——changeContent/safeRels/restoreChange 域内放行', async () => {
+    const ch = fakeChannel(
+      { files: { '/a.txt': 'work line\n' } },
+      [
+        { match: (c) => c.includes('--numstat') && c.includes('HEAD'), stdout: '3\t1\ta.txt\n' },
+        { match: (c) => c.includes('status'), stdout: '## main\n M a.txt\n' },
+        { match: (c) => c.includes('show') && c.includes('HEAD:a.txt'), stdout: 'head line\n' },
+      ],
+    );
+    await withDaemon(fakePool(['t1'], ch), async ({ base, newSession }) => {
+      const sid = await newSession('ssh://t1/'); // 远端根工作区:remoteRootPathStrict='/'
+      // changeContent:修复前 remoteWithin('/') 对一切路径恒假 → 400;修复后域内放行
+      const r = await fetch(`${base}/session/${sid}/changes/content?path=${encodeURIComponent('a.txt')}`, { headers: AUTH });
+      assert.equal(r.status, 200, '远端根形态判界放行(修复前恒 400)');
+      const b = (await r.json()) as { path: string; oldContent?: string; newContent: string };
+      assert.equal(b.oldContent, 'head line\n', 'git show HEAD:a.txt 经通道');
+      assert.equal(b.newContent, 'work line\n', '磁盘面 sftpRead /a.txt');
+      // safeRels(discard paths 判界):修复前一切路径误 CHANGES_PATH 400
+      const d = await fetch(`${base}/session/${sid}/changes/discard`, { method: 'POST', headers: AUTH, body: JSON.stringify({ paths: ['a.txt'] }) });
+      assert.equal(d.status, 200, 'discard paths 判界放行');
+      // restoreChange 判界:HEAD 在场 → checkout 落通道
+      const s = await fetch(`${base}/session/${sid}/changes/restore`, { method: 'POST', headers: AUTH, body: JSON.stringify({ path: 'a.txt' }) });
+      assert.equal(s.status, 200, 'restore 判界放行');
+      const show = ch.execStarts.find((e) => e.cmd.includes('show'));
+      assert.ok(show, 'show 落通道');
+      assert.equal(show!.cwd, '/', 'exec cwd=远端根(/)');
+      assert.equal(show!.cmd, `git -C '/' show HEAD:a.txt`, '命令形态 git -C / show HEAD:<rel>');
+    });
+  });
+
+  test('⑧ 远程命令失败路径(M-5a):exitCode≠0 → fail 形状与本地 catch 对齐(stderr 摘要透出/全空落 git failed)', async () => {
+    // 有 stderr:gitRemote err 摘要取 stderr 尾行(本地 execFile catch 的 stderr 面同源同形)
+    const ch = fakeChannel(gitFs(), [{ match: (c) => c.includes('status'), exitCode: 128, stderr: 'fatal: not a git repository\n' }]);
+    await withDaemon(fakePool(['t1'], ch), async ({ base, newSession }) => {
+      const sid = await newSession(ROOT_URI);
+      const r = await fetch(`${base}/session/${sid}/changes`, { headers: AUTH });
+      assert.equal(r.status, 500, 'CHANGES_STATUS 失败 → 500');
+      const b = (await r.json()) as { error: { code: string; message: string } };
+      assert.equal(b.error.code, 'CHANGES_STATUS', 'fail code 形状');
+      assert.equal(b.error.message, 'fatal: not a git repository', 'stderr 去尾空白摘要(本地 catch 同形)');
+      const st = ch.execStarts.find((e) => e.cmd.includes('status'));
+      assert.ok(st, 'status 落通道');
+      assert.equal(st!.cwd, BASE, 'exec cwd=远端路径');
+    });
+    // stdout/stderr 全空:msg 空串回落 'git failed'(本地 `msg || 'git failed'` 兜底同形)
+    const ch2 = fakeChannel(gitFs(), [{ match: (c) => c.includes('status'), exitCode: 1 }]);
+    await withDaemon(fakePool(['t1'], ch2), async ({ base, newSession }) => {
+      const sid = await newSession(ROOT_URI);
+      const r = await fetch(`${base}/session/${sid}/changes`, { headers: AUTH });
+      assert.equal(r.status, 500);
+      const b = (await r.json()) as { error: { code: string; message: string } };
+      assert.equal(b.error.code, 'CHANGES_STATUS');
+      assert.equal(b.error.message, 'git failed', '空输出回落常量文案(本地同兜底)');
     });
   });
 });

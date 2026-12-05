@@ -276,8 +276,8 @@ describe('daemon 远程 file/tree 通道分发(Task 9)', () => {
       const ci = ch.execStarts.find((e) => e.cmd.includes('check-ignore'));
       assert.ok(ci, 'check-ignore 落通道');
       assert.equal(ci!.cwd, BASE, 'exec cwd=远端路径');
-      assert.ok(ci!.cmd.includes('-z'), 'check-ignore -z NUL 串解析面');
-      assert.ok(ci!.cmd.includes("'ign-dir'") || ci!.cmd.includes('ign-dir'), '路径以 argv 形态下达(协议 exec 无 stdin 面)');
+      assert.equal(ci!.cmd, `git -C '${BASE}' check-ignore -z -- ign-dir .gitignore needle-top.ts needle.ignlog`,
+        '命令形态精确锚(修复环 M-5d):-C 引用 cwd/-z NUL 解析面/路径 argv 裸形下达且序=波次枚举序');
     });
   });
 
