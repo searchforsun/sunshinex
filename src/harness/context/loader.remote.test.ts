@@ -18,12 +18,18 @@ import { ContextLoader } from './loader';
 import { SshBackend } from '../security/ssh-sandbox';
 import type { RemoteChannel, PtyStreamHandle } from '../../serve/remote/connection-pool';
 
-/** 远程通道假件:内存文件表 + sftpRead 调用留痕(断言「确经通道读」,而非本地 fs) */
-function fakeChannel(files: Record<string, string>): RemoteChannel & { reads: string[] } {
+/** 远程通道假件:内存文件表(可变,set/remove 驱动「内容变更/档消失」场景)+ sftpRead 调用留痕 */
+function fakeChannel(files: Record<string, string>): RemoteChannel & { reads: string[]; set(p: string, s: string): void; remove(p: string): void } {
   const table = new Map<string, Buffer>(Object.entries(files).map(([p, s]) => [p, Buffer.from(s, 'utf8')]));
   const reads: string[] = [];
   return {
     reads,
+    set(p, s) {
+      table.set(p, Buffer.from(s, 'utf8'));
+    },
+    remove(p) {
+      table.delete(p);
+    },
     async execStart() {
       return { execId: 'x-1' };
     },
@@ -53,6 +59,7 @@ function fakeChannel(files: Record<string, string>): RemoteChannel & { reads: st
 }
 
 const REMOTE_ROOT = 'ssh://t1/home/u/proj';
+const SUNSHINE_PATH = '/home/u/proj/SUNSHINE.md';
 const NO_GLOBAL = path.join(os.tmpdir(), 'sunshinex-loader-remote-nonexistent', 'GLOBAL.md');
 
 test('warmRemote 预取走通道:root/SUNSHINE.md 与 @import 同经 sftpRead(远端 POSIX 拼接路径)', async () => {
@@ -94,4 +101,24 @@ test('warmRemote 本地 root no-op(零通道调用、零行为变化)', async ()
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('warmRemote 每 run 重 warm(审查 I-1):一致 false 不换装,变更/消失 true 换装,持续缺档 false', async () => {
+  const ch = fakeChannel({ [SUNSHINE_PATH]: 'v1\n' });
+  const backend = new SshBackend(ch);
+  const loader = new ContextLoader(REMOTE_ROOT, NO_GLOBAL);
+  assert.equal(await loader.warmRemote(backend), true, '首读=变更(快照重建一次)');
+  const readsAfterFirst = ch.reads.length;
+  assert.equal(await loader.warmRemote(backend), false, '内容一致:不换装(防 ctx-snap 刷屏)');
+  assert.ok(ch.reads.length > readsAfterFirst, '撤销 once-only 阀:每 run 仍重读通道');
+  assert.equal(loader.readSunshinex(), 'v1\n', '缓存未换装,回放原内容');
+
+  ch.set(SUNSHINE_PATH, 'v2\n');
+  assert.equal(await loader.warmRemote(backend), true, '内容变化=变更');
+  assert.equal(loader.readSunshinex(), 'v2\n', '缓存换装,回放新内容');
+
+  ch.remove(SUNSHINE_PATH);
+  assert.equal(await loader.warmRemote(backend), true, '档消失=变更(缓存清空)');
+  assert.equal(loader.readSunshinex(), null, '消失后回放 null(零条目重建)');
+  assert.equal(await loader.warmRemote(backend), false, '持续缺档=无变化(空 vs 空)');
 });

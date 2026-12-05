@@ -337,14 +337,29 @@ export function builtinTools(
         // 模型视觉（批后伴随 user 帧入 wire）与 GUI 工具行缩略图（tool-result 事件 payload.images）
         // 共用既有通道；文本通道读二进制只会出 mojibake，故图片扩展名在此截流。
         // 缺档/读失败落文本路径继承 backend 原错误语义；超帽出文本指引不内联（journal 行也免巨型 base64）
-        // Task 8 通道化(spec §7,报告裁定同记):原本地 fs statSync/readFileSync 直读对远程 root 全是
+        // Task 8 通道化(spec §7,报告裁定同记):原本地 fs readFileSync 直读对远程 root 全是
         // 杂交路径探测——改经 backend.readFileBuffer(Buffer 面,readFile utf8 装不下二进制);
         // ProcessSandbox=fs.readFileSync 无编码逐字节等价,SshBackend=通道 sftpRead。
-        // 「帽走在读前」的 statSync OOM 早退随通道化退役:统一读后验帽(观察行为逐字节同——超帽同
-        // 文案不内联;病态巨型文件的全量读入风险由读后指引承接,本地/远程双形态分叉代价更高)。
+        // 「帽走在读前」的 statSync OOM 预剪按审查 I-3 补回**本地分支**(超帽早退不全量分配);
+        // 远程形态无本地 stat 面(statSync 对远端 POSIX 串是垃圾探测,spec §3 禁),统一读后验帽
+        // (观察行为逐字节同——超帽同文案不内联;SFTP 侧 sftpRead 本就整量传输,早退在本面无从承载)。
         // 缺席 readFileBuffer 的旧假件回落本地 fs 直读(仅测试桩可达,生产两后端均已实现)。
         const imageMime = imageMimeOf(abs);
         if (imageMime !== undefined) {
+          if (!isRemoteRoot(root)) {
+            // 本地 OOM 预剪(审查 I-3):帽走在读前——readFileSync/readFileBuffer 对巨型「.png」
+            // (如 4GB)会先整量分配 Buffer 再返回;statSync 失败(缺档等)按 -1 跳过预剪,
+            // 读失败由下方 catch 落文本路径继承 backend 原错误语义
+            let size = -1;
+            try {
+              size = fs.statSync(abs).size;
+            } catch {
+              /* 缺档/权限:跳过预剪,读路径如实报错 */
+            }
+            if (size > READ_IMAGE_MAX_BYTES) {
+              return execOut(`[image] ${path.basename(abs)} (${imageMime}, ${(size / 1048576).toFixed(1)} MB) exceeds the ${Math.round(READ_IMAGE_MAX_BYTES / 1048576)} MB inline cap — crop it or convert to a smaller format, then re-read`);
+            }
+          }
           let buf: Buffer | null = null;
           try {
             buf = backend.readFileBuffer !== undefined ? await backend.readFileBuffer(abs) : fs.readFileSync(abs);

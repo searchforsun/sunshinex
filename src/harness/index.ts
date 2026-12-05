@@ -527,16 +527,18 @@ export class Harness {
       for (const w of fresh) reportedMcpWarnings.add(w);
       return fresh;
     };
-    // SUNSHINE.md 通道预热合成（Task 8,spec §7 通道化;loader.ts 头注裁定同记）:远程 root 的装配链
-    // 全同步,SFTP 预取只能落异步点——mcpReady 是每 run 入口恒经的 await 点(engine.run 首节点前),
-    // 借它合成「预热一次(幂等阀在 loader)→ 快照重建」。回种过的快照不重建(冻结语义=本地 attach
-    // 同款:回种基线随档走,磁盘 diff 交漂移检测如实尾追)。预热失败不挡 run(降级=无项目指令层,
-    // 与缺档同形——通道抖动不应炸装配);本地形态 warmRemote no-op,合成层恒零开销直通。
+    // SUNSHINE.md 通道预热合成（Task 8;审查 I-1 控制器裁定「每 run 重 warm」,loader.ts 头注同记）:
+    // 远程 root 的装配链全同步,SFTP 读只能落异步点——mcpReady 是每 run 入口恒经的 await 点
+    // (engine.run 首节点前),借它合成「重 warm(≤5 次 sftpRead/run 根档+import)→ 内容变更才重建快照」:
+    // 一致不 reload(防 ctx-snap 刷屏),/init 经通道写盘后下一 run 即生效(本地 /init reloadContext
+    // 刷新点语义对齐)。回种过的快照不重建(冻结语义=本地 attach 同款:回种基线随档走,磁盘 diff 交
+    // 漂移检测如实尾追)。预热失败不挡 run(降级=无项目指令层,与缺档同形——通道抖动不应炸装配);
+    // 本地形态 warmRemote no-op,合成层恒零开销直通。
     const sunshineWarmReady = isRemoteRoot(base)
       ? async (): Promise<void> => {
           try {
-            const warmed = await this.context.loader.warmRemote(this.sandbox);
-            if (warmed && !this.context.snapshotRestored) this.context.reloadContext();
+            const changed = await this.context.loader.warmRemote(this.sandbox);
+            if (changed && !this.context.snapshotRestored) this.context.reloadContext();
           } catch {
             /* 预热失败降级为无项目指令层(缺档同形),不挡 run */
           }

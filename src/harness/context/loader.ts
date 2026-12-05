@@ -15,8 +15,10 @@ import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
  * - **同步面裁定(报告同记)**:装配链 createSessionIn→new SessionRuntime→assemble→new Harness→
  *   new ContextManager **全同步**,SFTP 天生异步装不进构造期——预取只能落在异步点。生产接线在
  *   Harness 把 warmRemote 合成进 mcpReady(每 run 入口恒 await,harness/index.ts 头注同记):
- *   首轮 run 前预热一次+快照重建,此后冻结语义与本地构造期读盘同构;attach 回种过的快照不再重建
- *   (ContextManager.snapshotRestored 门,漂移基线随回种档走=本地同款语义)。
+ *   **每 run 重 warm,内容变更才重建快照**(审查 I-1 控制器裁定,撤销初版 once-only 冻结阀——
+ *   /init 经通道写盘后下一 run 即生效,与本地 /init reloadContext 刷新点语义对齐;一致不 reload
+ *   防 ctx-snap 刷屏);attach 回种过的快照不重建(ContextManager.snapshotRestored 门,漂移基线
+ *   随回种档走=本地同款语义)。
  * - 远程 @import 展开同经通道(预热期递归读,深度≤4 与本地同规);缺档静默跳过(本地同形)。
  */
 
@@ -61,13 +63,12 @@ function readLocalFile(p: string): string | null {
 
 /** 分层指令加载：全局 ~/.sunshinex/SUNSHINE.md → 项目 SUNSHINE.md（全局在前、项目更近模型注意力）；均支持 @path import 展开（递归 4 层） */
 export class ContextLoader {
-  /** 远程形态缓存(warmRemote 预取产物):远端路径串→原文;undefined=未预热(远程读恒 null),
-   *  null 键不落——预热「读过但缺档」以 missing 集登记,防重复通道读 */
+  /** 远程形态缓存(warmRemote 产物):远端路径串→原文——**上次 warm 的通道态**。每 run 重 warm
+   *  时先读入候选表再与缓存逐项比对(键集+值),一致不动、变更才换装(审查 I-1 裁定,头注同记);
+   *  缺档不落键——消失档以键集差判定为变更。 */
   private readonly remoteCache = new Map<string, string>();
   /** 远程判界基准(spec §3 同款):`ssh://` root 的远端 path 段;本地形态 undefined */
   private readonly remoteBase: string | undefined;
-  /** 预热幂等阀:同一 loader 实例只走一次通道(后续 run 入口合成的 warm 调用零开销直通) */
-  private warmed = false;
 
   constructor(
     private root: string,
@@ -99,25 +100,34 @@ export class ContextLoader {
   }
 
   /** 远程 SUNSHINE.md 通道预热(spec §7 通道化,头注裁定):backend.readFile 根档+@import 递归档
-   *  (深度≤4 本地同规)逐次读入缓存。返回是否有任何档读到(缺档 false=装配照常零条目)。
-   *  本地形态 no-op(装配链不经此,守门只为误用防御);已预热幂等直通 false(零二次通道读) */
+   *  (深度≤4 本地同规)读入候选表,与缓存逐项比对后换装。返回 true=**内容有变**(含首次读到、
+   *  内容变化、档消失)——调用方(Harness mcpReady 合成面)据此决定是否重建快照;false=与上次
+   *  一致(防 ctx-snap 刷屏)。**每 run 重 warm**(审查 I-1 控制器裁定,撤销 once-only 冻结阀):
+   *  /init 经通道写盘后下一 run 即生效(与本地 /init reloadContext 刷新点语义对齐);成本=每 run
+   *  根档+import 个位数次 sftpRead(小项目实测 ≤5 次/run)。首读即缺档 false(缓存空 vs 空,无变化
+   *  无重建必要);缺档后出现/反之以键集差判定变更。本地形态恒 no-op false。 */
   async warmRemote(backend: ToolBackend): Promise<boolean> {
-    if (this.remoteBase === undefined || this.warmed) return false;
-    this.warmed = true;
+    if (this.remoteBase === undefined) return false;
+    const candidate = new Map<string, string>();
     const readViaChannel = async (p: string): Promise<string | null> => {
-      if (this.remoteCache.has(p)) return this.remoteCache.get(p)!;
+      if (candidate.has(p)) return candidate.get(p)!;
       let text: string | null;
       try {
         text = await backend.readFile(p);
       } catch {
-        text = null; // 缺档/权限:null 同本地缺档语义(import 缺档静默跳过)
+        text = null; // 缺档/权限:null 同本地缺档语义(import 缺档静默跳过,不落键)
       }
-      if (text !== null) this.remoteCache.set(p, text);
+      if (text !== null) candidate.set(p, text);
       return text;
     };
     const rootPath = projectSunshinePath(this.root);
     const rootText = await readViaChannel(rootPath);
-    if (rootText === null) return false;
+    if (rootText === null) {
+      // 缺档:旧缓存有货=档消失=变更(换装空缓存,快照重建落零条目);一直缺档=false 零动作
+      if (this.remoteCache.size === 0) return false;
+      this.remoteCache.clear();
+      return true;
+    }
     // @import 递归预热(BFS,深度≤4 与本地 collect 同规):import 行格式与 collect 同一正则,
     // 目标相对**所在档**目录解析(本地 path.resolve 同语义,POSIX 字符串拼接)
     let frontier: Array<{ file: string; text: string }> = [{ file: rootPath, text: rootText }];
@@ -135,7 +145,15 @@ export class ContextLoader {
       }
       frontier = next;
     }
-    return true;
+    // 变更判定:键集+值逐项比对(一致不换装不重建;任一不同即换装)
+    const changed =
+      candidate.size !== this.remoteCache.size ||
+      [...candidate].some(([k, v]) => this.remoteCache.get(k) !== v);
+    if (changed) {
+      this.remoteCache.clear();
+      for (const [k, v] of candidate) this.remoteCache.set(k, v);
+    }
+    return changed;
   }
 
   /** 项目层读缝:远程=预热缓存回放(缺=null);本地=注入读缝(缺省 fs,缺档 null) */
