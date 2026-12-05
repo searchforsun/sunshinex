@@ -146,6 +146,13 @@ export class SshBackend implements ToolBackend {
     return this.channel.execWait(execId, onStream);
   }
 
+  /** 远程后台收割（ToolBackend.killExec 兑现,Task 6 接线）：channel.execKill 直通——后台账本
+   *  task_stop 承接,缺省 SIGKILL(ProcessSandbox.abortKill 同语义);通道已断静默(远端进程随
+   *  连接死,spec §5 生命周期挂连接)。 */
+  killExec(execId: string, signal?: string): void {
+    void this.channel.execKill(execId, signal ?? 'SIGKILL').catch(() => { /* 通道已断:远端随连接收割 */ });
+  }
+
   /** 读文件(SFTP→utf8 串,ProcessSandbox.readFileSync 同返 string);缺档/权限按通道原始错误
    *  抛出(builtin.ts「backend.readFile 抛原始错误」消费契约同形) */
   async readFile(absPath: string): Promise<string> {

@@ -269,6 +269,34 @@ export function builtinTools(
           ledger.append(task.id, '[moved to background after timeout]\n');
           return execOut(`${task.id} moved to background after timeout — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
         }
+        if (r.ok && r.value.timedOut && r.value.execId) {
+          // 远程后台分支（2026-12-04 Task 5/6 裁定）：ExecResult.execId 承载存活远程进程（child↔execId
+          // 互斥单出）——账本结构沿用现行形态（submit/append/finish + stop 句柄,零新面）;收流/收口经
+          // backend.waitBackground(execId)（通道 execWait 直通）,收割 task_stop 经 backend.killExec
+          // (通道 execKill)。通道断链→waitBackground reject→任务落 failed（远程进程随连接死,如实终态）
+          const ledger = tasks!;
+          const task = ledger.submit({ kind: 'exec', label: execLabel(cmd), ...(title !== '' ? { title } : {}), ownerRun: ledger.currentOwner() });
+          if (r.value.stdout !== '') ledger.append(task.id, r.value.stdout);
+          if (r.value.stderr !== '') ledger.append(task.id, r.value.stderr);
+          const execId = r.value.execId;
+          const wait = backend.waitBackground;
+          if (wait !== undefined) {
+            void wait
+              .call(backend, execId, (_stream, chunk) => ledger.append(task.id, chunk))
+              .then(
+                (res) => ledger.finish(task.id, res.exitCode === 0 ? 'done' : 'failed', { exitCode: res.exitCode }),
+                () => {
+                  ledger.append(task.id, '[remote connection lost — the process dies with the connection]\n');
+                  ledger.finish(task.id, 'failed');
+                },
+              );
+          } else {
+            ledger.finish(task.id, 'failed');
+          }
+          task.stop = () => backend.killExec?.(execId);
+          ledger.append(task.id, '[moved to background after timeout]\n');
+          return execOut(`${task.id} moved to background after timeout — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
+        }
         if (r.ok) return { ...r.value, stdout: fitOut('exec', r.value.stdout) };
         // CodedToolError 保码过界（§4 错误分域）：EXEC_TIMEOUT/EXEC_FAILED 以原码交 registry——
         // 旧形态裸 throw 字符串化即被洗成 EXEC_FAILED（双前缀 message 靠下游 startsWith 消化的病根）
