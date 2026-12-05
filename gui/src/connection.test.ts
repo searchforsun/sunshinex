@@ -914,4 +914,66 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     ws.onmessage?.({ data: JSON.stringify({ kind: 'batch', frames: [{ kind: 'hello' }, { kind: 'event', sessionId: 's1', seq: 9, e: ev('done', 6) }] }) });
     expect(got).toEqual([['s1', 1], ['s2', 2], ['s1', 3], ['s1', 9]]);
   });
+
+  // remote 主机面(remote-workspace-ssh Task 11,spec §9):六方法封装——URL/verb/body 形状、
+  // {hosts} 信封解包、id 编码、凭据载荷原样透传(布尔位应答不回显)
+  it('⑭ remote 主机面六方法:remoteHosts 解包 {hosts}/create 全量 body/update 部分补丁(显式空串=清除语义原样透传)/delete/test/dirpicker 的 URL 与 verb', async () => {
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
+    const host = {
+      id: 'h1', name: 'box', host: 'ops@10.0.0.8', port: 22, auth: 'key' as const,
+      keyPath: '/home/me/id_ed25519', hasPassphrase: true, hasPassword: false,
+      enabled: true, state: 'ready' as const, lastError: '上次连接失败:auth=key 但 keyPath 缺失',
+    };
+    fetchQueue.push(
+      ok({ hosts: [host] }), // remoteHosts(应答信封 {hosts:[...]})
+      ok({ ok: true, host }), // remoteHostCreate(成功回投影行,凭据不回显)
+      ok({ ok: true, host }), // remoteHostUpdate(PATCH 部分更新)
+      ok({ ok: true }), // remoteHostDelete
+      ok({ ok: true, state: 'ready' }), // remoteHostTest
+      ok({ path: '/srv', parent: '/', dirs: ['apps', 'logs'] }), // remoteDirpicker
+    );
+    await expect(conn.remoteHosts()).resolves.toEqual([host]); // 解包 body.hosts——信封不外泄
+    const input = {
+      name: 'box', host: 'ops@10.0.0.8', port: 22, auth: 'key' as const,
+      keyPath: '/home/me/id_ed25519', keyPassphrase: 'pp', password: '', enabled: true,
+    };
+    await expect(conn.remoteHostCreate(input)).resolves.toEqual({ ok: true, host });
+    await expect(conn.remoteHostUpdate('h 1', { enabled: false, keyPassphrase: '' })).resolves.toEqual({ ok: true, host });
+    await expect(conn.remoteHostDelete('h 1')).resolves.toEqual({ ok: true });
+    await expect(conn.remoteHostTest('h1')).resolves.toEqual({ ok: true, state: 'ready' });
+    await expect(conn.remoteDirpicker('h1', '/srv')).resolves.toEqual({ path: '/srv', parent: '/', dirs: ['apps', 'logs'] });
+    expect(
+      fetchLog.map((f) => ({ url: f.url, method: f.init?.method, body: f.init?.body })),
+    ).toEqual([
+      { url: 'http://127.0.0.1:7788/remote/hosts', method: undefined, body: undefined },
+      { url: 'http://127.0.0.1:7788/remote/hosts', method: 'POST', body: JSON.stringify(input) },
+      { url: 'http://127.0.0.1:7788/remote/hosts/h%201', method: 'PATCH', body: JSON.stringify({ enabled: false, keyPassphrase: '' }) },
+      { url: 'http://127.0.0.1:7788/remote/hosts/h%201', method: 'DELETE', body: undefined },
+      { url: 'http://127.0.0.1:7788/remote/hosts/h1/test', method: 'POST', body: JSON.stringify({}) },
+      { url: 'http://127.0.0.1:7788/remote/dirpicker?host=h1&path=%2Fsrv', method: undefined, body: undefined },
+    ]);
+    // 写面头:Bearer + json(POST/PATCH);读面 GET 缺省
+    expect(fetchLog[1]?.init?.headers).toEqual({ authorization: 'Bearer tok', 'content-type': 'application/json' });
+    expect(fetchLog[2]?.init?.headers).toEqual({ authorization: 'Bearer tok', 'content-type': 'application/json' });
+    // dirpicker path 缺省省参(服务端 '/' 远端根)
+    fetchQueue.push(ok({ path: '/', parent: '/', dirs: [] }));
+    await expect(conn.remoteDirpicker('h2')).resolves.toEqual({ path: '/', parent: '/', dirs: [] });
+    expect(fetchLog.at(-1)!.url).toBe('http://127.0.0.1:7788/remote/dirpicker?host=h2');
+  });
+
+  it('⑮ remote 面错误上抛:重名 409/带引用删除 409/test 400 归一化中文——opError 读体透出服务端真因,不裸显 path->status', async () => {
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
+    // create 重名 409:{error} 原文透出
+    fetchQueue.push({ ok: false, status: 409, json: async () => ({ error: '同名主机档案已存在:box' }) });
+    await expect(conn.remoteHostCreate({ name: 'box', host: 'h', auth: 'agent' })).rejects.toThrow('同名主机档案已存在:box');
+    // delete 带引用 409:slug 列表随服务端文案透出
+    fetchQueue.push({ ok: false, status: 409, json: async () => ({ error: '仍有工作区引用该主机(demo、w2):请先移除或切换相关工作区后再删除' }) });
+    await expect(conn.remoteHostDelete('h1')).rejects.toThrow('仍有工作区引用该主机(demo、w2)');
+    // test 连接失败 400:归一化中文错误(ok:false 位在场不扰 error 读取)
+    fetchQueue.push({ ok: false, status: 400, json: async () => ({ ok: false, error: '连接失败 (box):all auth attempts failed' }) });
+    await expect(conn.remoteHostTest('h1')).rejects.toThrow('连接失败 (box):all auth attempts failed');
+    // update 未知 id 404(体无 error 字段):回落 <path> -> <status> 旧格式
+    fetchQueue.push(errResp(404));
+    await expect(conn.remoteHostUpdate('gone', { enabled: false })).rejects.toThrow('/remote/hosts/gone -> 404');
+  });
 });
