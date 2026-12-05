@@ -4,10 +4,12 @@
  * ~/.sunshinex/remote/。部署发生在协议会话建立前(鸡生蛋解耦,简报 Interfaces 钉死)——
  * conn 只依赖裸 ssh2 连接级访问器 `{exec, sftpRead, sftpWrite, sftpStat}`,不经 RemoteChannel;
  * 池侧(Task 6 接线)负责从 ssh2 Client 造出该访问器,launcher 缝内先 ensureDeployed 再拉起。
- * 流程(简报 Step 7 锚):探测(`bash -lc 'echo $HOME && node --version'`,HOME 与 node 版本
- * 一趟取回;缺 bash/node<22 → 归一化中文错误含安装指引)→ 读远程 version 档与本地三元组比对
- * → 缺/不符则 SFTP 写 `server.cjs.new` → exec `mv -f` 原子换装 → sha256 读回复核 → 补写
- * version 档 → 返回 {version, launched}。
+ * 流程(简报 Step 7 锚):探测(`bash -lc 'printf "SUNX_HOME=%s\n" "$HOME"; node --version'`,
+ * HOME 与 node 版本一趟取回;HOME 按 SUNX_HOME= marker 前缀行提取——bash -lc 登录 shell 的
+ * profile stdout 噪音(banner/new mail/nvm 警告)排在前面,首行提取会静默落垃圾目录,审查
+ * I-1 防线;缺 bash/node<22/marker 缺失 → 归一化中文错误含安装指引)→ 读远程 version 档与
+ * 本地三元组比对 → 缺/不符则 SFTP 写 `server.cjs.new` → exec `mv -f` 原子换装 → sha256
+ * 读回复核 → 补写 version 档 → 返回 {version, launched}。
  * 裁定:
  * - 远程布局 ~/.sunshinex/remote/{server.cjs, server.cjs.new, version};HOME 由探测 exec 取
  *   具体路径——SFTP 不展开 ~,须落绝对路径;路径含单引号可能(极端 HOME)经 sh 单引号转义。
@@ -80,15 +82,24 @@ function probeError(detail: string, seenVersion?: string): Error {
   return new Error(`远程 node 环境不可用(${detail}${ver}):sunshinex 远程 server 需要 bash 登录 shell 且 PATH 内 node ≥ ${MIN_NODE_MAJOR}——请在远程机安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org 或系统包管理器)并确认登录 shell 可直接运行 node,然后重试`);
 }
 
+/** HOME 提取 marker(行首前缀):bash -lc 是登录 shell,/etc/profile、~/.bash_profile 的任何
+ *  stdout 输出(banner/You have new mail/nvm 警告)会排在我们自己的输出之前——home 不能按
+ *  「第一非空行」取(审查 I-1:噪音会被当成 HOME,部署静默落垃圾目录),必须按 marker 前缀
+ *  行提取;marker 缺失即探测输出异常归一化报错,绝不拿噪音行凑数。 */
+const HOME_MARKER = 'SUNX_HOME=';
+
 /** 探测一趟取回 HOME 与 node 版本(登录 shell:继承用户完整 PATH,spec §5「解决非交互 PATH
- *  短板」同口径)。返回 {home, nodeVersion};node 缺失/过旧/输出异常 → 归一化错误。 */
+ *  短板」同口径)。HOME 按 SUNX_HOME= marker 前缀行提取(头注:profile 噪音防线,I-1),
+ *  node 版本按 ^v\d+ 行识别(自带噪音免疫)。返回 {home, nodeVersion};node 缺失/过旧/
+ *  marker 缺失 → 归一化错误。 */
 async function probeRemote(conn: DeployConn): Promise<{ home: string; nodeVersion: string }> {
-  const probe = await conn.exec(`bash -lc 'echo "$HOME" && node --version'`);
+  const probe = await conn.exec(`bash -lc 'printf "${HOME_MARKER}%s\\n" "$HOME"; node --version'`);
   if (probe.code !== 0) {
     throw probeError(`bash -lc 'node --version' 退出码 ${probe.code},stderr:${probe.stderr.trim().slice(0, 200) || '(空)'}`);
   }
   const lines = probe.stdout.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
-  const home = lines[0] ?? '';
+  const homeLine = lines.find((l) => l.startsWith(HOME_MARKER));
+  const home = homeLine !== undefined ? homeLine.slice(HOME_MARKER.length).trim() : '';
   const nodeLine = lines.find((l) => /^v\d+/.test(l));
   const major = nodeLine !== undefined ? Number(nodeLine.slice(1).split('.')[0]) : NaN;
   if (home.length === 0 || Number.isNaN(major)) {

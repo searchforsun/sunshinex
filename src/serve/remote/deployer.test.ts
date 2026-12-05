@@ -35,7 +35,8 @@ function fakeConn(opts: { probe?: { code: number; stdout: string; stderr: string
     async exec(cmd) {
       remote.execCalls.push(cmd);
       if (cmd.includes('node --version')) {
-        return opts.probe ?? { code: 0, stdout: '/home/t\nv24.3.0\n', stderr: '' };
+        // 缺省探测输出带 SUNX_HOME= marker(deployer 按前缀提取,审查 I-1 契约)
+        return opts.probe ?? { code: 0, stdout: 'SUNX_HOME=/home/t\nv24.3.0\n', stderr: '' };
       }
       if (cmd.startsWith('mv -f ')) {
         const m = /^mv -f '(.*)' '(.*)'$/.exec(cmd);
@@ -190,8 +191,8 @@ test('node 缺失 / 版本过低 / bash 缺失:归一化中文错误含安装指
     const { conn } = fakeConn({ probe: { code: 127, stdout: '', stderr: 'bash: node: command not found' } });
     await assert.rejects(ensureDeployed(conn, fx.archive), /node ≥ 22/, '错误须含版本要求');
     await assert.rejects(ensureDeployed(conn, fx.archive), /安装|升级/, '错误须含安装指引');
-    // node 过低(探测成功但 major < 22)
-    const { conn: c2 } = fakeConn({ probe: { code: 0, stdout: '/home/t\nv18.19.0\n', stderr: '' } });
+    // node 过低(探测成功但 major < 22;marker 在,版本行旧)
+    const { conn: c2 } = fakeConn({ probe: { code: 0, stdout: 'SUNX_HOME=/home/t\nv18.19.0\n', stderr: '' } });
     await assert.rejects(ensureDeployed(c2, fx.archive), /版本过低/);
     await assert.rejects(ensureDeployed(c2, fx.archive), /v18\.19\.0/, '错误带实探版本');
     // bash 缺失(127 + bash 线索)
@@ -203,6 +204,31 @@ test('node 缺失 / 版本过低 / bash 缺失:归一化中文错误含安装指
   } finally {
     fx.cleanup();
   }
+});
+
+test('profile 噪音防线(审查 I-1):banner/new mail/nvm 警告先吐不污染 HOME,marker 行提取真 HOME', async () => {
+  const fx = archiveFixture();
+  const { conn, remote } = fakeConn({
+    probe: {
+      code: 0,
+      stdout: 'Welcome to Ubuntu 22.04.3 LTS\nYou have new mail.\nnvm: warning: not switching shells\nSUNX_HOME=/home/t\nv24.3.0\n',
+      stderr: '',
+    },
+  });
+  try {
+    const r = await ensureDeployed(conn, fx.archive);
+    assert.deepEqual(r, { version: '0.8.0', launched: true }, '噪音存在不阻断部署');
+    // 换装命令路径须落真 HOME(~/.sunshinex/remote),不得是噪音首行
+    const mv = remote.execCalls.find((c) => c.startsWith('mv -f '));
+    assert.equal(mv, `mv -f '${NEW_PATH}' '${SERVER_PATH}'`, 'HOME 取 marker 行,部署落 ~/.sunshinex/remote');
+    assert.deepEqual(remote.files.get(SERVER_PATH), fx.bundle);
+  } finally {
+    fx.cleanup();
+  }
+  // 噪音存在但 marker 缺失:归一化报错,绝不拿噪音行凑 HOME(防静默落垃圾目录)
+  const { conn: c2 } = fakeConn({ probe: { code: 0, stdout: 'Welcome to Ubuntu 22.04.3 LTS\nv24.3.0\n', stderr: '' } });
+  await assert.rejects(ensureDeployed(c2, fx.archive), /探测输出异常/);
+  fx.cleanup();
 });
 
 test('mv 换装失败(远端 mv 报错)→ 归一化报错,不写 version 档', async () => {
