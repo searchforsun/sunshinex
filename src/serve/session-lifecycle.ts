@@ -17,6 +17,9 @@ import { findSunxJournalOwner } from './sessions-list-handlers';
 import { validSessionId } from './session-id';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
+import type { ToolBackend } from '../types';
+import { isRemoteRoot } from '../config/root-scheme';
+import { backendForRoot, type RemoteBackendPool } from './remote/backend-factory';
 
 /**
  * 会话生命周期域(2026-10-27 技术债轮 自 daemon.ts 外提,D31 骨架域续批,行为零变化):
@@ -57,6 +60,10 @@ export interface SessionLifecycleIo {
    *  按 sessionId 产出活实例枚举/投递出口（daemon 会话表+域容器）——create/attach 构造
    *  SessionRuntime 时按当次 id 取值透传；缺席=两件工具不注册 */
   readonly sunxPeersFor?: (sessionId: string) => SunxPeersSeam;
+  /** 远程连接池（spec 2026-11-24 远程工作区 SSH §7,Task 6）：`ssh://` root 的会话在构造期经
+   *  backendForRoot(root, pool) 解析执行后端（SshBackend——host 未连接即确定失败,不静默回退
+   *  本地执行）；缺席=远程 root 建会话直接拒（daemon 级装配面,测试注假池） */
+  readonly remotePool?: RemoteBackendPool;
 }
 
 /** root 缺省锚字面量单点（GUI 欢迎页非项目会话的缺省锚，serve 侧解析面同源引用） */
@@ -152,14 +159,33 @@ export interface CreateSessionOpts {
  * 惰性建档不变（出生写收口:首实质事件落档时铸造,幽灵会话语义原样）。
  */
 export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: CreateSessionOpts): Result<{ sessionId: string }> {
-  const abs = root === DEFAULT_ROOT_LITERAL ? defaultScratchRoot() : path.resolve(root);
-  let st: fs.Stats;
-  try {
-    st = fs.statSync(abs);
-  } catch {
-    return fail('INVALID_ARG', `root does not exist: ${abs}`);
+  // 远程形态分发（spec §3「createSessionIn 的 statSync 门按形态分发」）：`ssh://` root 不经本地
+  // path.resolve/statSync（daemon 禁止对远程 root 跑本地 path API,§3;远程路径存在性由通道 stat
+  // 面承担——Task 6 以「host 已连+workspace.json 注册」为准入,通道 stat 校验归 serve 路由任务）
+  const isRemote = isRemoteRoot(root);
+  const abs = root === DEFAULT_ROOT_LITERAL ? defaultScratchRoot() : (isRemote ? root : path.resolve(root));
+  if (!isRemote) {
+    let st: fs.Stats;
+    try {
+      st = fs.statSync(abs);
+    } catch {
+      return fail('INVALID_ARG', `root does not exist: ${abs}`);
+    }
+    if (!st.isDirectory()) return fail('INVALID_ARG', `root is not a directory: ${abs}`);
   }
-  if (!st.isDirectory()) return fail('INVALID_ARG', `root is not a directory: ${abs}`);
+  // 执行后端解析（Task 6,spec §7）：ssh:// root 经 backendForRoot(remotePool) 造 SshBackend——
+  // 未连接抛中文错误转 INVALID_STATE（HTTP 面 400）,绝不静默回退本地执行（命令在错机器上跑）
+  let backend: ToolBackend | undefined;
+  if (isRemote) {
+    if (io.remotePool === undefined) {
+      return fail('INVALID_STATE', `远程连接池未装配:无法打开远程工作区(${root})`);
+    }
+    try {
+      backend = backendForRoot(abs, io.remotePool);
+    } catch (e) {
+      return fail('INVALID_STATE', e instanceof Error ? e.message : String(e));
+    }
+  }
   const isSunx = opts?.kind === 'sunx';
   const adoptDomain = opts?.dataDir; // 换座缝（P3 Task 3）：领养既有域（分支/回退链直调,HTTP 面不透传）
   // standard：workspace.json 注册（树会话跳过——既有裁定原样）；sunx/换座领养：整块跳过（域不进 /workspaces）
@@ -230,6 +256,8 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
       : {}),
     ...(io.schedulesFor !== undefined ? { schedulesFor: io.schedulesFor } : {}),
     ...(io.sunxPeersFor !== undefined ? { sunxPeers: io.sunxPeersFor(id) } : {}),
+    // 执行后端（Task 6）：远程 root=解析好的 SshBackend;本地=缺席零变化
+    ...(backend !== undefined ? { backend } : {}),
     mintPid: io.mintPid,
   });
   io.sessions.set(id, session);
@@ -503,8 +531,24 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
   }
   const meta = readSessionMeta(domain, journalId);
   const shellRoot = meta.root;
-  if (shellRoot === undefined || !fs.existsSync(shellRoot)) {
+  // 远程形态分发（spec §3「attach 的 fs.existsSync 同口径」）：`ssh://` root 不做本地存在性检查
+  // (本地 fs 永远不存在远程路径;存活面=host 连接态,由下方 backendForRoot 的 isReady 门承担)
+  const shellRootRemote = shellRoot !== undefined && isRemoteRoot(shellRoot);
+  if (shellRoot === undefined || (!shellRootRemote && !fs.existsSync(shellRoot))) {
     return fail('INVALID_ARG', `sunx session root missing: ${journalId}`);
+  }
+  // 执行后端解析（Task 6,与 createSessionIn 同一门）：远程壳构造期解析 SshBackend,未连接确定失败
+  // (壳尚未入注册表,直接 fail 不留幽灵座);绝不静默回退本地执行
+  let backend: ToolBackend | undefined;
+  if (shellRootRemote) {
+    if (io.remotePool === undefined) {
+      return fail('INVALID_STATE', `远程连接池未装配:无法恢复远程 sunx 会话(${shellRoot})`);
+    }
+    try {
+      backend = backendForRoot(shellRoot, io.remotePool);
+    } catch (e) {
+      return fail('INVALID_STATE', e instanceof Error ? e.message : String(e));
+    }
   }
   // 壳 charter 源（reCast 同口径）：meta.charterText（编辑文——POST /charter 同拍落盘）优先,
   // 缺席（旧档/未编辑过）回落档上末条合法快照的出生文;都无=null=无品性层（构造键缺席同形）
@@ -533,6 +577,8 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
     ...(io.schedulesFor !== undefined ? { schedulesFor: io.schedulesFor } : {}),
     ...(io.channelSendFor !== undefined ? { channelSend: io.channelSendFor(id) } : {}),
     ...(io.sunxPeersFor !== undefined ? { sunxPeers: io.sunxPeersFor(id) } : {}),
+    // 执行后端（Task 6）：远程壳=解析好的 SshBackend;本地=缺席零变化
+    ...(backend !== undefined ? { backend } : {}),
     mintPid: io.mintPid,
   });
   io.sessions.set(id, session);

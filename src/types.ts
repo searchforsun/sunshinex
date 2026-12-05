@@ -531,6 +531,16 @@ export interface ToolBackend {
   writeFile(absPath: string, content: string): Promise<void>;
   /** 递归枚举（相对路径串数组，node_modules/.git/dist 跳过，glob 分段语义） */
   listFiles(root: string, pattern: string): Promise<string[]>;
+  /** 当前 run 的中止信号装配（运行中断面，两实现 ProcessSandbox/SshBackend 同语义）：submit 装入、
+   *  轮收束/重置清空。可选成员（2026-12-04 Task 6 随 sandbox:ToolBackend 拓宽上收）——假件/后续后端可缺席 */
+  setRunSignal?(signal: AbortSignal | undefined): void;
+  /** 在跑 run 信号外窥（前台阻塞型工具经工厂 getter 接入中断面；无 run 在途 undefined）。可选，缺席=无中断面 */
+  readonly currentRunSignal?: AbortSignal | undefined;
+  /** 远程后台收口透传（2026-12-04 Task 5/6 裁定）：超时转后台的 ExecResult.execId 承载存活远程进程——
+   *  后台账本经它继续等退出与流（SshBackend 实现=channel.execWait 直通）；缺席=后端无远程后台面 */
+  waitBackground?(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }>;
+  /** 远程后台收割（Task 6 接线）：按通道 execKill 杀远程进程树（task_stop 承接）；缺席=无远程后台面 */
+  killExec?(execId: string, signal?: string): void;
 }
 
 /** 权限决策 */

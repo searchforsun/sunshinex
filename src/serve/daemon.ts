@@ -86,6 +86,11 @@ import {
 import { ExposeManager, isTunnelRequest, loadExposeState, verifyExposeToken } from './expose';
 import type { SpawnFn } from './expose';
 import { authorizeTunnelRequest, exposeRoutes, phoneConnected, type ExposeHandlerIo } from './expose-handlers';
+import { HostStore, remoteHostsFile } from './remote/host-store';
+import { ConnectionPool } from './remote/connection-pool';
+import { createLauncher } from './remote/launcher';
+import type { RemoteBackendPool } from './remote/backend-factory';
+import { isRemoteRoot } from '../config/root-scheme';
 
 export { LOOPBACK_HOST } from './daemon-wire';
 // 壳装配序依赖(2026-10-23):桌面壳在 buildModel 前须跑 settings 链(全局 env 块=API key、
@@ -114,6 +119,15 @@ interface GuiDaemonOpts {
   /** expose spawn 注入（Task 4 测试面）：透传 ExposeManager deps.spawn——测试注入 fake 不真拉
    *  cloudflared；缺省 undefined=nodeSpawn 真实拉起（vendor 内嵌唯一路径，未命中 PATH 字面兜底） */
   exposeSpawn?: SpawnFn;
+  /** 远程主机档案档路径（Task 6）：缺省 remoteHostsFile()（~/.sunshinex/remote-hosts.json）。
+   *  测试注入临时档——schedulesFile 同款裸跑警示（HostStore 构造期读档） */
+  remoteHostsFile?: string;
+  /** 远程连接池注入（Task 6 测试面）：测试注入假池（RemoteBackendPool 结构面+close）短路真池
+   *  （不建 HostStore 不真连 ssh2）；缺省=真池（HostStore + launcher 装配:部署→拉起→协议握手） */
+  remotePool?: RemoteBackendPool & { close(): void };
+  /** 远程 server bundle 目录（Task 6,launcher 消费）：缺省 <cwd>/dist-remote（staticRoot 同款
+   *  cwd 相对先例）；测试指向临时目录 */
+  remoteBundleDir?: string;
 }
 
 /** start 入参：port 缺省 0（临时端口，返回实际监听值）；token 缺省随机 24 字节 hex（规格 §4.3） */
@@ -287,6 +301,10 @@ export class GuiDaemon {
    *  handler（enable/refresh 各在变更后 reloadExposeState）——refreshToken 换 token 不经状态迁移、
    *  onChange 不触发，故不选 onChange 作同步单点；onChange 只承担 ExposeFrame 广播（ctor 内接线） */
   private readonly expose: ExposeManager;
+  /** 远程连接池（Task 6,spec §4):每 hostId 单 ssh2 Client+RemoteChannel(exec 三方法走协议帧)——
+   *  会话创建链经 lifecycleIo.remotePool → backendForRoot 解析 SshBackend 注入 Harness;引用计数
+   *  接线(ensure/release 挂会话生死)归 serve 路由任务,当前连接随 daemon 生命周期存活 */
+  private readonly remotePool: RemoteBackendPool & { close(): void };
 
   constructor(opts: GuiDaemonOpts) {
     // 4C-3 探针收编：SUNSHINEX_PERF_PROBE=1 时启动事件循环延迟采样（字段初始化面建对象，
@@ -307,6 +325,13 @@ export class GuiDaemon {
     // （进程内订阅 seam 面向会话/通道帧，隧道状态通知无进程内消费面）
     this.expose.onChange((snapshot) =>
       this.wsHub.broadcastFrame({ kind: 'expose', snapshot, phoneConnected: phoneConnected(this.exposeHandlerIo) }));
+    // 远程连接池（Task 6,spec §4/§7 daemon 网关共存):真池=HostStore(档案注入缝,裸跑警示同
+    // schedulesFile)+launcher(部署器 ensureDeployed→bash -lc 拉起 server.cjs→协议握手——launcher.ts);
+    // 测试注假池短路真池装配(不读档案不真连)。池生命周期=daemon(start 后在场,teardown close 收口)
+    this.remotePool = opts.remotePool ?? new ConnectionPool(
+      new HostStore(opts.remoteHostsFile ?? remoteHostsFile()),
+      { launcher: createLauncher({ bundleDir: opts.remoteBundleDir ?? path.resolve('dist-remote') }) },
+    );
     this.staticRoot = opts.staticRoot ?? path.resolve('dist-gui');
     this.model = opts.model;
     this.providerRoot = opts.providerRoot ?? process.cwd();
@@ -576,6 +601,9 @@ export class GuiDaemon {
           .list()
           .filter((j) => j.enabled && j.ended !== true && j.root === root && j.nextRunAt !== null)
           .map((j) => ({ name: j.name, nextRunAt: j.nextRunAt })),
+      // 远程连接池（Task 6,spec §7）：ssh:// root 建会话时经 backendForRoot 解析 SshBackend——
+      // 未连接中文报错转 400,不静默回退本地执行
+      remotePool: this.remotePool,
 
     };
   }
@@ -611,6 +639,7 @@ export class GuiDaemon {
    *  幂等，同 root 已监听则跳过）。返回是否真实挂载（create 面据此决定是否广播 skills 帧——
    *  无 `.sunshinex` 的纯新目录不产假帧） */
   private watchProjectRoot(root: string): boolean {
+    if (isRemoteRoot(root)) return false; // 远程形态不挂(spec §7 治理清单:无热重载,登记演进——显式短路)
     if (!fs.existsSync(path.join(root, '.sunshinex'))) return false;
     this.watcher.watchProject(root);
     return true;
@@ -921,6 +950,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 通道引擎收口（channels Task 8，与 schedule 引擎同位、先停外连）：适配器全量 stop + 投影摘帧
     // 订阅——外连面在 WS/HTTP/会话收口前断（挂起审批表 engine 内保留，重启不丢回执面）
     this.channelsEngine.stop();
+    // 远程连接池收口（Task 6）：拆协议会话(exec 通道 end→远程 server stdin EOF 自杀)+断 ssh2 Client
+    // ——外连面同序先行;在跑 run 的在途 execWait 由协议会话断链路径 reject(EXEC_FAILED),0b 步中止收口兜底
+    this.remotePool.close();
     // 归档保留期清扫器摘除（与 schedule 引擎同生命周期）
     this.retentionSweeper?.stop();
     this.retentionSweeper = undefined;

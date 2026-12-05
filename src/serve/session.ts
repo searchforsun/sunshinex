@@ -241,6 +241,11 @@ export interface SessionRuntimeOpts {
    *  daemon lifecycleIo sunxPeersFor 按 sessionId 注入，assemble() 透传 harness——
    *  list_sunx_peers/send_sunx_messages 由它枚举活实例/投递；缺席=工具不注册（TUI/CLI/子面） */
   sunxPeers?: SunxPeersSeam;
+  /** 执行后端（spec 2026-11-24 远程工作区 SSH §7,Task 6）：`ssh://` root 的会话由
+   *  session-lifecycle 构造期经 backendForRoot(remotePool) 解析后注入（SshBackend——exec/文件
+   *  工具链落 SSH 通道远端），assemble() 透传 createKernelRuntime → buildHarness → new Harness
+   *  的 opts.backend；缺席=Harness 缺省 ProcessSandbox,本地零变化 */
+  backend?: import('../types').ToolBackend;
 }
 
 /** 会话模式（G10-C1b，spec §3.2）：read-only/acceptEdits/full-access 为权限档（=PermissionMode）；
@@ -908,6 +913,9 @@ ${this.sessionCharter ?? ''}` }
       ...(this.opts.channelSend !== undefined ? { channelSend: this.opts.channelSend } : {}),
       // 跨 Sunx 对等消息接缝（2026-11-26）：daemon 注入活实例枚举/投递口——在场即注册两件工具
       ...(this.opts.sunxPeers !== undefined ? { sunxPeers: this.opts.sunxPeers } : {}),
+      // 执行后端透传（Task 6,spec §7）：构造链解析好的 SshBackend 进 Harness 装配点一行分支——
+      // 缺席（本地会话）=undefined,Harness 缺省 ProcessSandbox,本地零变化
+      ...(this.opts.backend !== undefined ? { backend: this.opts.backend } : {}),
       // todo_write 接缝（todos 字段单点收写）：批准时宿主按 Steps 播种,执行期模型 todo_write 自管维护
       onTodos: (items) => {
         this.todos = items;
@@ -1277,7 +1285,7 @@ ${this.sessionCharter ?? ''}` }
     if (armed) this.activeGoal = goal;
     const abort = new AbortController();
     // G14.2xx 立即停止:run 信号装入沙箱——interrupt 时在途 exec 子进程即刻收割(不再等步边界)
-    this.runtimeImpl.harness.sandbox.setRunSignal(abort.signal);
+    this.runtimeImpl.harness.sandbox.setRunSignal?.(abort.signal);
     const startedAt = Date.now();
     // G14.100 本轮改动基线(run 前 git 变动集):收尾差集=本轮 bash 面增量(runmeta.changes 供 GUI 汇总
     // 条;2026-11-11 快照族路径已改冻结快照面,git 面只补 bash 改动)。基线 promise 收尾 await——
@@ -1500,7 +1508,7 @@ ${this.sessionCharter ?? ''}` }
         // 中断/异常)→退出覆盖(批准路径已在落档钩退出,此处幂等);退出计划工具武装随 currentMode
         if (this.runtimeImpl.harness.security.overrideActive) this.runtimeImpl.harness.security.exitModeOverride();
         // G14.2xx 立即停止:轮收束即摘 run 信号(在途 exec 收割只属本轮;下轮 submit 重装)
-        this.runtimeImpl.harness.sandbox.setRunSignal(undefined);
+        this.runtimeImpl.harness.sandbox.setRunSignal?.(undefined);
         // G14.89 轮收束自动发下一轮:队列非空即取队首续跑(排队语义=等当前轮完成自动发);
         // interrupted(用户主动停)不续——停止即停,队列留存由用户决定;余下条目保序回队
         // (P5:取走/回队均走内核——steer 行落档+queue 帧广播随发)

@@ -1,4 +1,4 @@
-import type { AskUserSeam, OutputStyle, SessionKind, SteerLine, SubagentSpawnInput, TodoItem } from '../types';
+import type { AskUserSeam, OutputStyle, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
 import * as path from 'path';
 import { PerceptionEngine } from './perception';
 import { CodedToolError, ToolRegistry, jsonAbsent } from './tools';
@@ -170,6 +170,12 @@ export interface HarnessOptions {
    *  既有推导（逐字节同今日）。**工作 root 语义不可漂移**——sandbox cwd/safePath 信任根/perception/
    *  worktree 锚仍绑 base，只有持久化数据面走本接缝 */
   dataDir?: string;
+  /** 执行后端接缝（spec 2026-11-24 远程工作区 SSH §7,Task 6）：root scheme 为 `ssh://` 的远程会话
+   *  由 serve 装配链（daemon → session-lifecycle → SessionRuntime.assemble → createKernelRuntime）
+   *  经 backendForRoot 解析后注入 SshBackend——exec/文件工具链全部落 SSH 通道远端。缺席=本地
+   *  ProcessSandbox（既有形态,本地路径零变化）；安全判界仍本地 root 字符串不变（spec §7 治理清单
+   *  的通道化/降级面归后续任务） */
+  backend?: ToolBackend;
 }
 
 /** Harness 门面：聚合五大能力，上层只依赖此门面 */
@@ -177,7 +183,9 @@ export class Harness {
   readonly perception: PerceptionEngine;
   readonly tools: ToolRegistry;
   readonly security: SecurityGuard;
-  readonly sandbox: ProcessSandbox;
+  /** 执行后端（ToolBackend 单点:ProcessSandbox | SshBackend）——SafetyChain/backend 工具面/exec
+   *  后台账本统一消费;Task 6 起随 opts.backend 注入,缺席=本地形态零变化 */
+  readonly sandbox: ToolBackend;
   readonly safety: SafetyChain;
   readonly context: ContextManager;
   /** 主模型适配器（TUI/GUI 装配 planner 等子运行时复用） */
@@ -290,7 +298,9 @@ export class Harness {
     const ledger = new RunLedger(store);
     this.perception = new PerceptionEngine(base);
     this.tools = new ToolRegistry();
-    this.sandbox = new ProcessSandbox();
+    // 装配点一行分支(spec §7 BackendFactory 锚,Task 6):注入后端优先,缺席=本地 ProcessSandbox——
+    // SafetyChain/skill/团队 facade 的 base 不动,安全判界仍本地 root 字符串
+    this.sandbox = opts.backend ?? new ProcessSandbox();
     // MCP 登记制闸门构造期同步注入（两级 mcp.json ∪ 插件贡献，一次合成避免双算——userServerNames 传用户名单名集合，
     // 插件同名 server 被用户遮蔽）：guard 在工具注册前即持名单。
     // enabled=false 整机停用（2026-10-26）：guard 名单与装配面同跳过——停用服务器的工具既不注册也不放行
