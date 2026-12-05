@@ -353,6 +353,8 @@ export function SideChatComposer(props: {
           interrupt={() => undefined}
           connState="open"
           seeding={false}
+          setInput={setText}
+          inputRef={inputRef}
         />
       }
       belowInput={undefined}

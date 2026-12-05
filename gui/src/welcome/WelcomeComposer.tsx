@@ -11,6 +11,8 @@ import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refT
 import type { RefPal } from '../pages/chat/ref-palette';
 import { useRefCatalog } from '../pages/chat/use-chat-ref-entries';
 import { ComposerCard } from '../composer/ComposerCard';
+import { useVoiceInput } from '../composer/use-voice-input';
+import { VoiceWaveIcon } from '../composer/VoiceWaveIcon';
 import { ModeMenu, sessionModeLabel } from '../composer/mode-menu';
 import { useWelcomeImages } from './use-welcome-images';
 import { ImageLightbox } from '../ImageLightbox';
@@ -150,6 +152,10 @@ export function WelcomeComposer({
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, []);
   const goalRef = useRef<HTMLTextAreaElement | null>(null);
+  /** 语音输入(2026-12-05):听写文以起听光标为锚合成进 goal;默认(空草稿)声纹麦占位发送钮 */
+  const voice = useVoiceInput({ input: goal, setValue: setGoal, inputRef: goalRef });
+  /** 草稿有内容(正文或附图):语音钮让位发送钮的判定单点(与发送禁用口径同源) */
+  const hasDraftContent = goal.trim() !== '' || images.length > 0;
   const guards = useWelcomeTokenGuards(goal, goalRef, setGoal);
 
   /** G14.126 @文件名 记账:选中面板行时 basename → 相对路径(发送期展开解析) */
@@ -773,6 +779,25 @@ export function WelcomeComposer({
                 />
               )}
               </div>
+              {/* 语音输入(2026-12-05):声纹麦恒在(二轮裁定「发送左侧应有语音钮,写到一半想语音
+                  输入没入口」)——默认(空草稿)独占槽位;落字后恒在发送钮左侧随时续说;busy(建会话
+                  在途)只留发送钮 */}
+              {!busy && (
+                <div className="sx-voice-anchor">
+                  <button
+                    type="button"
+                    className={'sx-voice-btn' + (voice.listening ? ' listening' : '')}
+                    aria-label={voice.listening ? 'stop voice input' : 'voice input'}
+                    aria-pressed={voice.listening}
+                    data-tip={voice.listening ? t('Stop voice', '停止语音') : t('Voice input', '语音输入')}
+                    onClick={voice.toggle}
+                  >
+                    <VoiceWaveIcon size={16} active={voice.listening} />
+                  </button>
+                  {voice.error !== null && <div className="sx-voice-err" role="status">{voice.error}</div>}
+                </div>
+              )}
+              {(hasDraftContent || busy) && (
               <button
                 type="button"
                 className="send"
@@ -784,6 +809,7 @@ export function WelcomeComposer({
               >
                 <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
               </button>
+              )}
             </>
           }
         />

@@ -507,7 +507,7 @@ export class SessionRuntime {
    *  公开 = 拆分件 session-approval 注册/回执/回填三写点消费（D116 批2；bindStopAudit 取消面同读） */
   readonly pending = new Map<string, PendingEntry>();
   /** G14.17 run 内 usage/ctx 末值（pump 旁路捕获，run 收尾落旁车 meta 后随下次 submit 清零） */
-  private runUsage?: { total: number; cache: number; prompt: number };
+  private runUsage?: { total: number; cache: number; prompt: number; completion: number; genMs: number };
   private runCtxUsed?: number;
   /** 会话 todo 批次权威投影(2026-10-31 用户裁定「任务历史持久化可见」):attach 自 journal 全量行
    *  派生(seedTodoBatches)+live 随段级事件增量维护(trackTodoEvent)——内核环形窗 CAP 2000 之外的
@@ -1185,6 +1185,8 @@ ${this.sessionCharter ?? ''}` }
         total: typeof p.turnTotal === 'number' ? p.turnTotal : 0,
         cache: typeof p.cacheHitTotal === 'number' ? p.cacheHitTotal : 0,
         prompt: typeof p.promptTotal === 'number' ? p.promptTotal : 0,
+        completion: typeof p.completionTotal === 'number' ? p.completionTotal : 0,
+        genMs: typeof p.genMsTotal === 'number' ? p.genMsTotal : 0,
       };
     } else if (e.type === 'ctx' && typeof e.payload?.used === 'number') {
       this.runCtxUsed = e.payload.used;
@@ -1413,6 +1415,9 @@ ${this.sessionCharter ?? ''}` }
         runEndedAt = endedTs; // 轮收尾观察面（Task 4）：与 runmeta endedTs 同源
         const seconds = Math.max(1, Math.round((endedTs - startedAt) / 1000));
         runSeconds = seconds; // 轮收尾观察面（Task 4）：与 runmeta seconds 同源
+        // token 速度两元（输出 tokens + 生成时长 ms）：reactor outcome 为权威终值，usage 末帧旁路兜底
+        const completionUsed = outcome?.completionUsed ?? this.runUsage?.completion ?? 0;
+        const genMsUsed = outcome?.genMs ?? this.runUsage?.genMs ?? 0;
         this.journal?.log({
           t: 'runmeta',
           // G14.210 停止态入档:中断/失败收口(非 done)→GUI 回放运行条显「已停止」
@@ -1424,6 +1429,8 @@ ${this.sessionCharter ?? ''}` }
           ...(this.kernel.turnSteps() > 0 ? { runSteps: this.kernel.turnSteps() } : {}),
           tokens: outcome?.tokensUsed,
           ...(this.runUsage !== undefined ? { cacheTokens: this.runUsage.cache } : {}),
+          ...(completionUsed > 0 ? { completionTokens: completionUsed } : {}),
+          ...(genMsUsed > 0 ? { genMs: genMsUsed } : {}),
           endedTs,
           ...(runChanges.length > 0 ? { changes: runChanges } : {}),
           ...(turn.length > 0 ? { turn } : {}),
@@ -1447,6 +1454,8 @@ ${this.sessionCharter ?? ''}` }
             ...(this.kernel.turnSteps() > 0 ? { runSteps: this.kernel.turnSteps() } : {}),
             tokens: outcome?.tokensUsed,
             ...(this.runUsage !== undefined ? { cacheTokens: this.runUsage.cache } : {}),
+            ...(completionUsed > 0 ? { completionTokens: completionUsed } : {}),
+            ...(genMsUsed > 0 ? { genMs: genMsUsed } : {}),
             endedTs,
             ...(runChanges.length > 0 ? { changes: runChanges } : {}),
             ...(turn.length > 0 ? { turn } : {}),

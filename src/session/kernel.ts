@@ -103,6 +103,8 @@ export class SessionKernel {
             ...(st.sessionSteps - this.runStepsBase > 0 ? { runSteps: st.sessionSteps - this.runStepsBase } : {}),
             ...(st.turnTokens > 0 ? { tokens: st.turnTokens } : {}),
             ...(st.turnCacheTokens > 0 ? { cacheTokens: st.turnCacheTokens } : {}),
+            ...(st.turnCompletionTokens > 0 ? { completionTokens: st.turnCompletionTokens } : {}),
+            ...(st.turnGenMs > 0 ? { genMs: st.turnGenMs } : {}),
           };
           const before = runEntry.meta ?? {};
           const changed = (Object.keys(meta) as Array<keyof typeof meta>).some((k) => meta[k] !== (before as typeof meta)[k]);

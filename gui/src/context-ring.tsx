@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from './i18n';
 import { useUsageStats } from './usage-stats';
+import { fmtSpeed } from './ui-util';
 import { zoomScale } from './ui-zoom';
 import { isTouchMode } from './touch-hover';
 
@@ -28,6 +29,10 @@ interface ContextRingProps {
   tokens: number;
   /** 会话累计缓存命中 tokens */
   cacheTokens: number;
+  /** 会话累计输出 tokens(completion_tokens 水位;token 速度分子) */
+  completionTokens?: number;
+  /** 会话模型生成时长累计 ms(token 速度分母) */
+  genMs?: number;
   /** 弹层将显示(悬停进入/聚焦/点开)——调用方拉新数据 */
   onOpen?: () => void;
 }
@@ -69,7 +74,7 @@ function level(pct: number): 0 | 1 | 2 {
 }
 
 export function ContextRing(props: ContextRingProps): JSX.Element {
-  const { used, window: win, parts, runs, steps, tokens, cacheTokens, onOpen } = props;
+  const { used, window: win, parts, runs, steps, tokens, cacheTokens, completionTokens, genMs, onOpen } = props;
   // 用量统计开关(2026-11-14 用户裁定「转圈里的具体数字只留百分比,除了第一行总的」):关=构成段
   // 只留百分比(去括号去具体 tokens)、轮次/步数行整行隐、缓存命中率只留百分比
   const usageOn = useUsageStats();
@@ -195,6 +200,14 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
             <div className="ctx-pop-row">
               <span className="k">{t('Turns / Steps', '轮次 / 步数')}</span>
               <span className="v">{`${runs} / ${steps}`}</span>
+            </div>
+          )}
+          {/* 2026-12-05 用户裁定「全局 token 速度显示在缓存命中率上面一行」:会话均速=输出 tokens
+              累计/生成时长累计,一位小数;同轮次/步数行归用量统计开关(关=隐),任一元缺场整行隐藏 */}
+          {usageOn && fmtSpeed(completionTokens, genMs) !== undefined && (
+            <div className="ctx-pop-row">
+              <span className="k">{t('Token speed', 'token 速度')}</span>
+              <span className="v">{fmtSpeed(completionTokens, genMs)}</span>
             </div>
           )}
           {/* 缓存命中率上方分割线恒显(2026-11-14 用户复裁定「缓存命中不是有一行线分割吗」):

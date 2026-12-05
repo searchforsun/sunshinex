@@ -13,6 +13,13 @@ export function extractPromptTokens(data: unknown): number {
   return typeof tokens === 'number' && Number.isFinite(tokens) ? tokens : 0;
 }
 
+/** 从 OpenAI 标准响应解析 usage.completion_tokens（输出 token 速度分子；端点不回传则永不触发——
+ *  速度显示回 0 即隐藏，不做 total−prompt 推算兜底：reasoning 计入口径各异，推算必虚） */
+export function extractCompletionTokens(data: unknown): number {
+  const tokens = (data as { usage?: { completion_tokens?: unknown } } | null)?.usage?.completion_tokens;
+  return typeof tokens === 'number' && Number.isFinite(tokens) ? tokens : 0;
+}
+
 /** 从 OpenAI 标准响应解析 prompt 缓存命中 tokens：仅认 usage.prompt_tokens_details.cached_tokens（缺失或三方私有字段一律回 0，不做任何第三方 API 适配） */
 export function extractCacheTokens(data: unknown): number {
   const usage = (data as { usage?: Record<string, unknown> } | null)?.usage;

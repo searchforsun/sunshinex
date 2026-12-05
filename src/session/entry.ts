@@ -24,6 +24,10 @@ export interface RunMeta {
   runSteps?: number;
   tokens?: number;
   cacheTokens?: number;
+  /** 输出 tokens 累计（completion_tokens；token 速度分子。端点不回传缺场=速度隐藏） */
+  completionTokens?: number;
+  /** 模型生成时长累计 ms（不含工具执行；token 速度分母，与 completionTokens 同源成对） */
+  genMs?: number;
   endedTs?: number;
   /** 停止态(中断/失败收口)——回放运行条显「已停止」 */
   stopped?: boolean;
@@ -126,10 +130,16 @@ export interface SessionStats {
   turnCacheTokens: number;
   turnPromptTokens: number;
   turnChildTokens: number;
+  turnCompletionTokens: number;
+  /** 当前 run 模型生成时长累计 ms（usage.genMsTotal 水位；session 级速度=输出 tokens/生成时长） */
+  turnGenMs: number;
   sessionTotalTokens: number;
   sessionCacheTokens: number;
   sessionPromptTokens: number;
   sessionChildTokens: number;
+  sessionCompletionTokens: number;
+  /** 会话模型生成时长累计 ms（跨 run 求和；种子自 run meta genMs 重建） */
+  sessionGenMs: number;
   sessionSteps: number;
   sessionTurns: number;
   ctxUsed: number;
@@ -140,8 +150,8 @@ export interface SessionStats {
 
 function zeroSessionStats(): SessionStats {
   return {
-    turnStartedAt: 0, turnTokens: 0, turnCacheTokens: 0, turnPromptTokens: 0, turnChildTokens: 0,
-    sessionTotalTokens: 0, sessionCacheTokens: 0, sessionPromptTokens: 0, sessionChildTokens: 0,
+    turnStartedAt: 0, turnTokens: 0, turnCacheTokens: 0, turnPromptTokens: 0, turnChildTokens: 0, turnCompletionTokens: 0, turnGenMs: 0,
+    sessionTotalTokens: 0, sessionCacheTokens: 0, sessionPromptTokens: 0, sessionChildTokens: 0, sessionCompletionTokens: 0, sessionGenMs: 0,
     sessionSteps: 0, sessionTurns: 0, ctxUsed: 0, ctxExact: false, childWatermarks: {},
   };
 }
@@ -555,20 +565,25 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       return {
         ...next,
         openRun: next.nextSeq - 1,
-        stats: { ...next.stats, turnStartedAt: e.ts, turnTokens: 0, turnCacheTokens: 0, turnPromptTokens: 0, turnChildTokens: 0, sessionTurns: next.stats.sessionTurns + 1 },
+        stats: { ...next.stats, turnStartedAt: e.ts, turnTokens: 0, turnCacheTokens: 0, turnPromptTokens: 0, turnChildTokens: 0, turnCompletionTokens: 0, turnGenMs: 0, sessionTurns: next.stats.sessionTurns + 1 },
       };
     }
     case 'usage': {
-      // P9 统计面:水位差值法(reactor turnTotal=run 内单调累计,per-request 全量叠基线跨帧幂等)。
-      // 子智能体 usage 已在前置守卫分流(per-child 水位),此处恒为主链
+      // P9 统计面:水位差值法(reactor turnTotal=run 内单调累计,per-request 全量值叠基线跨帧幂等)。
+      // 子智能体 usage 已在前置守卫分流(per-child 水位),此处恒为主链。
+      // completion/genMs 同水位(run 内单调累计——输出 tokens 与生成时长,token 速度两元)
       const p = e.payload ?? {};
       if (typeof p.turnTotal !== 'number') return state;
       const turnDelta = Math.max(0, p.turnTotal - state.stats.turnTokens);
       const cacheTotal = typeof p.cacheHitTotal === 'number' ? p.cacheHitTotal : null;
       const promptTotal = typeof p.promptTotal === 'number' ? p.promptTotal : null;
+      const completionTotal = typeof p.completionTotal === 'number' ? p.completionTotal : null;
+      const genMsTotal = typeof p.genMsTotal === 'number' ? p.genMsTotal : null;
       const cacheDelta = cacheTotal !== null ? Math.max(0, cacheTotal - state.stats.turnCacheTokens) : 0;
       const promptDelta = promptTotal !== null ? Math.max(0, promptTotal - state.stats.turnPromptTokens) : 0;
-      if (turnDelta === 0 && cacheDelta === 0 && promptDelta === 0 && p.turnTotal === state.stats.turnTokens) return state;
+      const completionDelta = completionTotal !== null ? Math.max(0, completionTotal - state.stats.turnCompletionTokens) : 0;
+      const genMsDelta = genMsTotal !== null ? Math.max(0, genMsTotal - state.stats.turnGenMs) : 0;
+      if (turnDelta === 0 && cacheDelta === 0 && promptDelta === 0 && completionDelta === 0 && genMsDelta === 0 && p.turnTotal === state.stats.turnTokens) return state;
       return {
         ...state,
         stats: {
@@ -577,6 +592,8 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
           sessionTotalTokens: state.stats.sessionTotalTokens + turnDelta,
           ...(cacheTotal !== null ? { turnCacheTokens: cacheTotal, sessionCacheTokens: state.stats.sessionCacheTokens + cacheDelta } : {}),
           ...(promptTotal !== null ? { turnPromptTokens: promptTotal, sessionPromptTokens: state.stats.sessionPromptTokens + promptDelta } : {}),
+          ...(completionTotal !== null ? { turnCompletionTokens: completionTotal, sessionCompletionTokens: state.stats.sessionCompletionTokens + completionDelta } : {}),
+          ...(genMsTotal !== null ? { turnGenMs: genMsTotal, sessionGenMs: state.stats.sessionGenMs + genMsDelta } : {}),
         },
       };
     }
@@ -638,6 +655,8 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
             ...(run.meta ?? {}),
             ...(seconds !== undefined ? { seconds } : {}),
             ...(typeof p.tokensUsed === 'number' ? { tokens: p.tokensUsed } : {}),
+            ...(typeof p.completionUsed === 'number' && p.completionUsed > 0 ? { completionTokens: p.completionUsed } : {}),
+            ...(typeof p.genMs === 'number' && p.genMs > 0 ? { genMs: p.genMs } : {}),
             ...(stopped ? { stopped: true } : {}),
             endedTs: e.ts,
             ...(steps > 0 ? { steps, runSteps } : {}),
@@ -669,6 +688,8 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
         ...(typeof p.runSteps === 'number' ? { runSteps: p.runSteps } : {}),
         ...(typeof p.tokens === 'number' ? { tokens: p.tokens } : {}),
         ...(typeof p.cacheTokens === 'number' ? { cacheTokens: p.cacheTokens } : {}),
+        ...(typeof p.completionTokens === 'number' && p.completionTokens > 0 ? { completionTokens: p.completionTokens } : {}),
+        ...(typeof p.genMs === 'number' && p.genMs > 0 ? { genMs: p.genMs } : {}),
         ...(typeof p.endedTs === 'number' ? { endedTs: p.endedTs } : {}),
         ...(p.stopped === true ? { stopped: true } : {}),
         ...(changes !== undefined && changes.length > 0 ? { changes } : {}),
@@ -709,9 +730,11 @@ export function applySeed(state: KernelState, entries: ReadonlyArray<Omit<Kernel
     if (dropped !== undefined && dropped.kind === 'tool') st = { ...st, pending: st.pending.filter((p) => p.seq !== dropped.seq) };
   }
   // 统计面重建(P9):会话累计自历史 run meta 派生(G14.18 口径——回放会话累计不从零起);
-  // tokens/cache 逐 run 求和,steps 取末次覆盖值(载荷为累计口径),turns 数 run 条
+  // tokens/cache/completion/genMs 逐 run 求和,steps 取末次覆盖值(载荷为累计口径),turns 数 run 条
   let totalTokens = 0;
   let totalCache = 0;
+  let totalCompletion = 0;
+  let totalGenMs = 0;
   let steps = 0;
   let turns = 0;
   for (const e of st.entries) {
@@ -720,12 +743,14 @@ export function applySeed(state: KernelState, entries: ReadonlyArray<Omit<Kernel
       if (e.meta !== undefined) {
         totalTokens += e.meta.tokens ?? 0;
         totalCache += e.meta.cacheTokens ?? 0;
+        totalCompletion += e.meta.completionTokens ?? 0;
+        totalGenMs += e.meta.genMs ?? 0;
         steps = Math.max(steps, e.meta.steps ?? 0);
       }
     }
   }
-  if (totalTokens > 0 || totalCache > 0 || steps > 0 || turns > 0) {
-    st = { ...st, stats: { ...st.stats, sessionTotalTokens: totalTokens, sessionCacheTokens: totalCache, sessionSteps: steps, sessionTurns: turns } };
+  if (totalTokens > 0 || totalCache > 0 || totalCompletion > 0 || totalGenMs > 0 || steps > 0 || turns > 0) {
+    st = { ...st, stats: { ...st.stats, sessionTotalTokens: totalTokens, sessionCacheTokens: totalCache, sessionCompletionTokens: totalCompletion, sessionGenMs: totalGenMs, sessionSteps: steps, sessionTurns: turns } };
   }
   return { ...st, nextSeq: maxSeq + 1 };
 }

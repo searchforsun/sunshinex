@@ -2,7 +2,7 @@ import { useContext, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Check, ChevronDown, ChevronRight, Copy, GitFork, Undo2 } from 'lucide-react';
 import { t } from '../../i18n';
-import { fmtTokens, pathBasename } from '../../ui-util';
+import { fmtTokens, fmtSpeed, pathBasename } from '../../ui-util';
 import { messageTimeMs } from '../../ui-util';
 import { loadTurnUndone, undonePaths, TurnUndoContext } from './turn-undone-context';
 import { useCopyFeedback } from '../../use-copy-feedback';
@@ -31,6 +31,9 @@ export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry 
   const { status, copy } = useCopyFeedback();
   const usageOn = useUsageStats(); // 用量统计开关(2026-11-14):关=隐步数+tokens,时刻保留
   const time = run?.endedTs !== undefined ? messageTimeMs(run.endedTs) : undefined;
+  // 2026-12-05 用户裁定「token 速度显示到每轮花费 tokens 后面」:输出 tokens/生成时长,一位小数;
+  // 任一元缺场(旧档/端点不回 completion_tokens)整项隐藏
+  const speed = fmtSpeed(run?.completionTokens, run?.genMs);
   return (
     <div className="run-footer">
       <TipButton
@@ -44,6 +47,7 @@ export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry 
         <span className="run-stats">
           {usageOn && run?.steps !== undefined && <span>{t(`${run.steps} steps`, `${run.steps} 步`)}</span>}
           {usageOn && run?.tokens !== undefined && <span>{fmtTokens(run.tokens)}</span>}
+          {usageOn && speed !== undefined && <span>{speed}</span>}
           {time !== undefined && <span>{time}</span>}
         </span>
       )}

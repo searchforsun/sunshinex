@@ -205,6 +205,8 @@ export function agentNode(deps: LoopDeps, opts?: { maxSteps?: number }): LoopEng
         status: r.done ? 'done' : 'fail',
         reply: r.reply,
         tokens: r.tokensUsed ?? 0,
+        ...(r.completionUsed !== undefined ? { completionUsed: r.completionUsed } : {}),
+        ...(r.genMs !== undefined ? { genMs: r.genMs } : {}),
         history: r.steps,
         ...(r.stopReason !== undefined ? { stopReason: r.stopReason } : {}),
       };

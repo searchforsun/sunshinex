@@ -26,6 +26,10 @@ export interface RunResult {
   done: boolean;
   reply?: string;
   tokensUsed?: number;
+  /** 输出 tokens 累计（completion_tokens；token 速度分子。端点不回传缺场） */
+  completionUsed?: number;
+  /** 模型生成时长累计 ms（不含工具执行；token 速度分母，与 completionUsed 同源成对） */
+  genMs?: number;
   /** 路由观测：本 run 实际生效的最后一次决策（模型偏好覆盖时以偏好为准） */
   route?: RouteDecision;
   /** 终止原因（新增）：done=正常完成；model-error=模型失败；其余为护栏越限 */
@@ -233,9 +237,13 @@ export class Reactor {
     let tokensUsed = 0; // 真实模型用量累计（adapter usage 回传聚合）
     let cacheHitTokens = 0; // prompt 缓存命中累计（adapter onCache 回传聚合）
     let promptTokens = 0; // prompt tokens 累计（缓存命中率分母，与缓存命中同量纲）
+    let completionUsed = 0; // 输出 tokens 累计（completion_tokens；token 速度分子——端点不回传恒 0=速度隐藏）
+    let genMs = 0; // 模型生成时长累计 ms（请求发出→usage 帧到达；不含工具执行——速度=completionUsed/genMs）
     let usageBase = 0; // per-request 覆盖语义基线：usage 是单请求全量值（流式末帧回传），跨请求累加、请求内覆盖
     let cacheBase = 0;
     let promptBase = 0;
+    let completionBase = 0;
+    let genMsBase = 0;
     const startedAt = Date.now();
 
     // spawn 预算源挂载（仅装配注入 runner 的 reactor）：子智能体 token 硬顶与父级剩余解耦——只认
@@ -344,6 +352,12 @@ export class Reactor {
         usageBase = tokensUsed;
         cacheBase = cacheHitTokens;
         promptBase = promptTokens;
+        completionBase = completionUsed;
+        genMsBase = genMs;
+        // 生成时长（速度分母）计时窗口=本请求发出→usage 帧到达（usage 帧恒流式末帧）：重复帧取 max
+        // 幂等；usage 不回传的端点 roundGenMs 恒 0=速度隐藏。仅计模型请求，工具执行不占窗
+        const reqStart = Date.now();
+        let roundGenMs = 0;
         const outcome = await this.chatRound(adapter, steps, step, compactedUpToStep, {
           onCache: (c) => {
             if (c > 0) cacheHitTokens = cacheBase + c;
@@ -355,9 +369,14 @@ export class Reactor {
               this.emit('ctx', undefined, { used: p, exact: true });
             }
           },
+          onCompletion: (c) => {
+            if (c > 0) completionUsed = completionBase + c;
+          },
           onUsage: (t) => {
             if (t > 0) tokensUsed = usageBase + t;
-            this.emit('usage', undefined, { tokens: t, turnTotal: tokensUsed, cacheHitTotal: cacheHitTokens, promptTotal: promptTokens });
+            roundGenMs = Math.max(roundGenMs, Date.now() - reqStart);
+            genMs = genMsBase + roundGenMs;
+            this.emit('usage', undefined, { tokens: t, turnTotal: tokensUsed, cacheHitTotal: cacheHitTokens, promptTotal: promptTokens, completionTotal: completionUsed, genMsTotal: Math.round(genMs) });
           },
           onReasoning: (t) => this.emit('reasoning', t),
         }, opts?.effort, this.deps.signal);
@@ -498,11 +517,13 @@ export class Reactor {
       steps: steps.length,
       runSteps: done && reply !== '' ? Math.max(runStepCount, 1) : runStepCount,
       tokensUsed,
+      ...(completionUsed > 0 ? { completionUsed } : {}),
+      ...(genMs > 0 ? { genMs: Math.round(genMs) } : {}),
       stopReason,
     });
     // spawn 预算源摘除：只在 run 存续期有效，防 run 外孤儿派生（Runner INVALID_STATE 兜底）
     this.deps.runner?.detachParent();
-    return { steps, done, reply, tokensUsed, route, stopReason, ...(compactedUpToStep > 0 ? { compactedUpTo: compactedUpToStep } : {}) };
+    return { steps, done, reply, tokensUsed, route, stopReason, ...(completionUsed > 0 ? { completionUsed } : {}), ...(genMs > 0 ? { genMs: Math.round(genMs) } : {}), ...(compactedUpToStep > 0 ? { compactedUpTo: compactedUpToStep } : {}) };
   }
 
   /** 事件发射器：仅旁路通知；onEvent 缺省为零开销空转 */

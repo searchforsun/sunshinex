@@ -79,6 +79,10 @@ export interface LoopRunResult {
   status: 'done' | 'failed' | 'paused';
   iterations: number;
   tokensUsed: number;
+  /** 输出 tokens 跨节点累加（agent 节点透传；RunOutcome 同名透传——token 速度分子） */
+  completionUsed?: number;
+  /** 模型生成时长 ms 跨节点累加（agent 节点透传；RunOutcome 同名透传——token 速度分母） */
+  genMs?: number;
   reply?: string;
   criteria?: CriterionResult[];
   /** 步骤 history（done 时透传 agent 节点产物）：调用方链式 seed 下一 run 的前缀连续基座 */
@@ -139,6 +143,8 @@ export class LoopEngine {
       iteration: 0,
       state: { ...(opts?.state ?? {}), goal },
       tokensUsed: 0,
+      completionUsed: 0,
+      genMs: 0,
       startedAt: Date.now(),
       termination: this.termination,
     };
@@ -176,6 +182,8 @@ export class LoopEngine {
       const out = await node.run(ctx, input);
       ctx.iteration += 1; // iterations = 已完成的节点执行步（所有终态统一按此报告）
       ctx.tokensUsed += out.tokens; // 引擎统一累加，节点不自管
+      ctx.completionUsed += out.completionUsed ?? 0; // token 速度两元同口径跨节点累加（时长/输出只在 agent 节点产出）
+      ctx.genMs += out.genMs ?? 0;
       this.hooks.onNodeEnd?.(node, out, ctx);
 
       // 节点返回后若已被中断（agent 内部 reactor 因 signal 提前收束）：立即 paused，不走 fail/判据分支
@@ -229,6 +237,8 @@ export class LoopEngine {
       iterations: ctx.iteration,
       tokensUsed: ctx.tokensUsed,
       state: ctx.state,
+      ...(ctx.completionUsed > 0 ? { completionUsed: ctx.completionUsed } : {}),
+      ...(ctx.genMs > 0 ? { genMs: Math.round(ctx.genMs) } : {}),
     };
     if (extra.reply !== undefined) r.reply = extra.reply;
     if (extra.criteria !== undefined) r.criteria = extra.criteria;

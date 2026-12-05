@@ -1050,6 +1050,27 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    「loading 用真转圈,箭头自转滑稽」:loading 渲染 run-spinner 环(组件侧替换 svg,箭头旋转规则退役),
    环色用 fg-on-solid(发送钮为实心前景底,--fg 系配色在底上不可见),尺寸 14px 中心对齐 */
 .sx-composer .send .run-spinner { width: 14px; height: 14px; background: none; border-color: transparent; border-top-color: var(--fg-on-solid); border-right-color: var(--fg-on-solid); border-bottom-color: var(--fg-on-solid); border-width: 3px; }
+/* ===== 语音输入(2026-12-05):声纹麦钮(VoiceWaveIcon 三声波棒+托架弧) =====
+   静默=32px 幽灵圆钮(pill 同语言:透明底/fg 次级色/hover 6% 洗色);
+   录音=warn 律动三棒+呼吸光环(「控制中」徽标同语言:sx-controlling-pulse 同族);
+   失败短提示=按钮上方浮泡(sx-voice-err,6s 自清);reduced-motion 停律动停光环 */
+.sx-voice-anchor { position: relative; display: inline-flex; flex: none; }
+.sx-voice-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: none; border-radius: 999px; background: none; color: var(--fg-secondary); position: relative; transition: background var(--dur-basic) var(--ease-enter), color var(--dur-basic) var(--ease-enter); }
+.sx-voice-btn:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg); }
+.sx-voice-btn.listening { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.sx-voice-btn.listening::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; border: 1.5px solid var(--warn); opacity: 0; animation: sx-voice-halo 1.6s ease-out infinite; pointer-events: none; }
+@keyframes sx-voice-halo { 0% { opacity: 0.7; transform: scale(1); } 70% { opacity: 0; transform: scale(1.35); } 100% { opacity: 0; transform: scale(1.35); } }
+.sx-voice-btn .sx-voice-bar { transform-box: fill-box; transform-origin: center; }
+.sx-voice-btn.listening .sx-voice-b1 { animation: sx-voice-bar-a 0.82s ease-in-out infinite alternate; }
+.sx-voice-btn.listening .sx-voice-b2 { animation: sx-voice-bar-b 0.68s ease-in-out infinite alternate; }
+.sx-voice-btn.listening .sx-voice-b3 { animation: sx-voice-bar-a 0.9s ease-in-out 0.21s infinite alternate; }
+@keyframes sx-voice-bar-a { from { transform: scaleY(0.5); } to { transform: scaleY(1.7); } }
+@keyframes sx-voice-bar-b { from { transform: scaleY(0.62); } to { transform: scaleY(1); } }
+.sx-voice-err { position: absolute; bottom: calc(100% + 10px); right: 0; z-index: 30; max-width: 240px; white-space: normal; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--elev-prominent); padding: 4px 8px; font-size: calc(12px * var(--fz)); color: var(--warn); }
+@media (prefers-reduced-motion: reduce) {
+  .sx-voice-btn.listening::after { animation: none; opacity: 0.5; }
+  .sx-voice-btn.listening .sx-voice-bar { animation: none; }
+}
 /* 会话语境(G9-B4 平移):限宽居中+贴底;.composer 由 ComposerCard 卡根复用,不再持卡面样式 */.composer {
   flex: none;
   width: calc(100% - 32px);

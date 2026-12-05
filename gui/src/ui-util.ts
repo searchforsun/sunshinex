@@ -83,6 +83,14 @@ export function fmtTokens(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k tokens` : `${n} tokens`;
 }
 
+/** token 速度格式(2026-12-05 用户裁定「显示 token 的速度…精确到小数点一位」):输出 tokens/生成秒
+ *  →「42.3 tok/s」恒一位小数。任一元缺场、输出为 0(端点不回 completion_tokens)或生成时长不足
+ *  500ms(分母过小示数抖动)回 undefined=消费面整项隐藏 */
+export function fmtSpeed(completionTokens: number | undefined, genMs: number | undefined): string | undefined {
+  if (completionTokens === undefined || genMs === undefined || completionTokens <= 0 || genMs < 500) return undefined;
+  return `${(completionTokens / (genMs / 1000)).toFixed(1)} tok/s`;
+}
+
 /** 字节量格式(存储页体积/toast,2026-11-21):B 直显,KB 起一位小数(≥100 取整) */
 export function fmtBytes(n: number): string {
   if (!Number.isFinite(n) || n < 1024) return `${Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0} B`;

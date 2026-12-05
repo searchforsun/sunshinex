@@ -80,6 +80,18 @@ describe('GroupChatPage', () => {
     expect(onOpenMember).toHaveBeenCalledWith('jid_a', 2); // runSeq 随归因行定位该轮（七轮半）
   });
 
+  it('语音输入（2026-12-05 二轮）：空草稿声纹麦独占,落字后声纹麦恒在发送左侧并存', async () => {
+    const conn = makeConn();
+    render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    expect(screen.getByRole('button', { name: 'voice input' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
+    const input = screen.getByPlaceholderText('使用 @ 选择成员，@全体成员 进行分派') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: '给成员的话' } });
+    expect(screen.getByRole('button', { name: 'voice input' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
+  });
+
   it('composer 发送：@ 面板选成员（@ 按钮已退役）→ sunxGroupSend（无文件/上下文/终端入口）', async () => {
     const conn = makeConn();
     render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);

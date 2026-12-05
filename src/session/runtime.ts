@@ -200,6 +200,8 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
         done: r.status === 'done',
         ...(r.reply !== undefined ? { reply: r.reply } : {}),
         tokensUsed: r.tokensUsed,
+        ...(r.completionUsed !== undefined ? { completionUsed: r.completionUsed } : {}),
+        ...(r.genMs !== undefined ? { genMs: r.genMs } : {}),
         ...(r.stopReason !== undefined ? { stopReason: r.stopReason } : {}),
         ...(r.history !== undefined && r.history.length > 0 ? { history: r.history } : {}),
       };
