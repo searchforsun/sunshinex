@@ -90,7 +90,8 @@ import { HostStore, remoteHostsFile } from './remote/host-store';
 import { ConnectionPool } from './remote/connection-pool';
 import { createLauncher } from './remote/launcher';
 import type { RemoteBackendPool } from './remote/backend-factory';
-import { isRemoteRoot } from '../config/root-scheme';
+import { isRemoteRoot, parseRemoteRoot } from '../config/root-scheme';
+import { setRemoteChannelResolver } from './remote-route';
 
 export { LOOPBACK_HOST } from './daemon-wire';
 // 壳装配序依赖(2026-10-23):桌面壳在 buildModel 前须跑 settings 链(全局 env 块=API key、
@@ -349,6 +350,16 @@ export class GuiDaemon {
       hosts!, // 真池分支(缺 opts.remotePool)此刻档案必已建——上行的 undefined 分支只在假池时触达
       { launcher: createLauncher({ bundleDir: opts.remoteBundleDir ?? path.resolve('dist-remote') }) },
     );
+    // Task 9 路由判定单点注入:serve 文件/git 全族(remote-route.remoteChannelOf)经本闭包取池
+    // ready 通道(channelIfReady 同步取值,沿 T7 io 访问器先例——handlers 不 import pool 单例);
+    // 畸形 URI 解析失败回 undefined → 调用面走本地降级(会话装配期已校验,生产不应触达)
+    setRemoteChannelResolver((root) => {
+      try {
+        return this.remotePool.channelIfReady(parseRemoteRoot(root).hostId);
+      } catch {
+        return undefined;
+      }
+    });
     this.staticRoot = opts.staticRoot ?? path.resolve('dist-gui');
     this.model = opts.model;
     this.providerRoot = opts.providerRoot ?? process.cwd();
@@ -1242,11 +1253,13 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/sessions', auth: true, run: async (req, res) => this.handleSessions(req, res) },
     { method: 'GET', path: '/sessions/recent', auth: true, run: async (_req, res) => this.handleSessionsRecent(res) },
     { method: 'GET', path: '/commands', auth: true, run: async (_req, res) => this.send(res, 200, { ...listCommands(), supported: COMMAND_SUPPORT }) },
-    // G14.113 分支清单/切换(欢迎页分支选择弹窗;root 必传 query/body)
+    // G14.113 分支清单/切换(欢迎页分支选择弹窗;root 必传 query/body)。
+    // root 入参统一经 rootArg(Task 9):远程形态保 ssh:// URI 原样(session-changes 路由单点按
+    // URI 判定+拆远端路径;path.resolve 会把 URI 揉成本地杂交串),本地维持 resolve 归一(既有语义)
     { method: 'GET', path: '/git/branches', auth: true, run: async (req, res) => {
         const root = urlOf(req).searchParams.get('root') ?? '';
         if (root === '') return this.send(res, 400, { error: 'root query param required' });
-        this.send(res, 200, await gitBranches(path.resolve(root)));
+        this.send(res, 200, await gitBranches(this.rootArg(root)));
       } },
     // 新建分支不切换(2026-11-10 用户裁定「欢迎页创建分支只创建」)
     { method: 'POST', path: '/git/branch-create', auth: true, run: async (req, res) => {
@@ -1254,7 +1267,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
         const b = parsed.body as { root?: unknown; branch?: unknown };
         if (typeof b.root !== 'string' || typeof b.branch !== 'string') return this.send(res, 400, { error: 'root and branch required' });
-        const r = await createBranch(path.resolve(b.root), b.branch);
+        const r = await createBranch(this.rootArg(b.root), b.branch);
         if (!r.ok) return this.send(res, r.error.code === 'BRANCH_NAME' ? 400 : 409, { error: r.error.message, code: r.error.code });
         this.send(res, 200, { ok: true });
       } },
@@ -1265,7 +1278,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
         const b = parsed.body as { root?: unknown };
         if (typeof b.root !== 'string' || b.root === '') return this.send(res, 400, { error: 'root required' });
-        const r = await fetchRemoteBranches(path.resolve(b.root));
+        const r = await fetchRemoteBranches(this.rootArg(b.root));
         // 非 git 根 400 语义错;其余(引用枚举失败)409 可读错——远程不可达只降级 warning 不整单失败
         if (!r.ok) return this.send(res, r.error.code === 'NOT_GIT' ? 400 : 409, { error: r.error.message, code: r.error.code });
         this.send(res, 200, { ok: true, fetched: r.value.fetched, ...(r.value.warning !== undefined ? { warning: r.value.warning } : {}) });
@@ -1276,7 +1289,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         const root = q.get('root') ?? '';
         const branch = q.get('branch') ?? '';
         if (root === '' || branch === '') return this.send(res, 400, { error: 'root and branch query params required' });
-        const r = await branchDiffStat(path.resolve(root), branch);
+        const r = await branchDiffStat(this.rootArg(root), branch);
         if (!r.ok) return this.send(res, r.error.code === 'NOT_GIT' ? 404 : 400, { error: r.error.message, code: r.error.code });
         this.send(res, 200, r.value);
       } },
@@ -1284,7 +1297,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/workspace/files', auth: true, run: async (req, res) => {
         const root = urlOf(req).searchParams.get('root') ?? '';
         if (root === '') return this.send(res, 400, { error: 'root query param required' });
-        const idx = await workspaceFiles(path.resolve(root));
+        const idx = await workspaceFiles(this.rootArg(root));
         this.send(res, 200, { files: idx.files, dirs: idx.dirs });
       } },
     // Web 标签页名/站标(2026-10-25 用户报障「页签只显 host+地球图标」):iframe 跨域拒访,页名/
@@ -1301,7 +1314,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         const branch = (parsed.body as { branch?: unknown }).branch;
         const create = (parsed.body as { create?: unknown }).create === true;
         if (typeof root !== 'string' || typeof branch !== 'string') return this.send(res, 400, { error: 'root and branch required' });
-        const r = await checkoutBranch(path.resolve(root), branch, create);
+        const r = await checkoutBranch(this.rootArg(root), branch, create);
         // DIRTY_TREE=未提交改动阻断切换:409 带 code,前端弹「提交并切换」确认(2026-11-09 用户裁定)
         if (!r.ok) return this.send(res, r.error.code === 'DIRTY_TREE' ? 409 : 400, { error: r.error.message, code: r.error.code });
         this.send(res, 200, { ok: true });
@@ -1312,7 +1325,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         const b = parsed.body as { root?: unknown; branch?: unknown; create?: unknown; message?: unknown };
         if (typeof b.root !== 'string' || typeof b.branch !== 'string') return this.send(res, 400, { error: 'root and branch required' });
         const message = typeof b.message === 'string' && b.message.trim() !== '' ? b.message : `chore: commit pending changes before switching to ${b.branch}`;
-        const r = await commitAndCheckout(path.resolve(b.root), b.branch, b.create === true, message);
+        const r = await commitAndCheckout(this.rootArg(b.root), b.branch, b.create === true, message);
         if (!r.ok) return this.send(res, 400, { error: r.error.message, code: r.error.code });
         this.send(res, 200, { ok: true });
       } },
@@ -2210,6 +2223,14 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       send: (res, status, body) => this.send(res, status, body),
       sessionFor: (res, id) => this.sessionFor(res, id),
     };
+  }
+
+  /** git/workspaces 裸端点 root 入参(Task 9 路由单点配套):远程形态保 ssh:// URI 原样——
+   *  session-changes/file-handlers 的路由判定单点按 URI 判「远端/本地」并拆远端 path 段,本地
+   *  path.resolve 会把 URI 揉成 `<cwd>\ssh:\...` 杂交串(git 全家桶静默空的根因之一);本地维持
+   *  resolve 归一(既有语义字节不变)。 */
+  private rootArg(root: string): string {
+    return isRemoteRoot(root) ? root : path.resolve(root);
   }
 
   // ---------- D31 批3 分域：工作区面迁 workspace-handlers.ts（io 两面）、pty 面迁 pty-handlers.ts
