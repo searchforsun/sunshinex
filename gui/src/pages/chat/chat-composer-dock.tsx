@@ -18,6 +18,7 @@ import { ComposerPillsLeft, ComposerPillsRight } from './ComposerPills';
 import { useComposerKeys } from './use-composer-keys';
 import type { ChatProps } from './chat-types';
 import { applyFilePick, chaseScrollBottom, dropRefsOf, insertRefBase, insertRefPick, insertRefToken } from '../../ui-util';
+import { isRemoteRoot } from '../../root-scheme';
 import { t } from '../../i18n';
 
 type QueuedRow = { seq: number; text: string; images?: string[] };
@@ -360,6 +361,8 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
               conn={conn}
               sessionId={sessionId}
               allowPlan={props.allowPlan}
+              /* 远程工作区根(Task 14):full-access pill 提示与权限菜单注「将在远程机器执行」 */
+              remoteRoot={root !== undefined && root !== '' && isRemoteRoot(root)}
               terminalDockEnabled={terminalDockEnabled}
               dockOpen={dockOpen}
               onToggleDock={() => setDockOpen((v) => !v)}

@@ -39,3 +39,37 @@ describe('Files 目录探测', () => {
     expect(closeSelf).not.toHaveBeenCalled();
   });
 });
+
+/** 远程工作区「外部打开」钮降级隐藏(remote-workspace-ssh Task 14,spec §9):daemon editors
+ *  直调对远程根 400 拒(T10 面),前端隐藏=双保险;本地 root 照常。 */
+describe('Files 远程 root 外开钮降级隐藏(Task 14)', () => {
+  it('远程 root(ssh://):「外部打开」钮不渲染', async () => {
+    const { queryByRole, findByRole } = render(
+      <Files
+        conn={{ readFile: () => Promise.resolve({ path: 'a.ts', type: 'file' as const, content: 'ok' }) } as unknown as Connection}
+        sessionId="s1"
+        initialPath="a.ts"
+        root="ssh://h1/home/u/proj"
+        onOpenFile={vi.fn()}
+        closeSelf={vi.fn()}
+      />,
+    );
+    await findByRole('button', { name: 'path actions' }); // 文件头到齐
+    expect(queryByRole('button', { name: 'open externally' })).toBeNull();
+  });
+
+  it('本地 root:「外部打开」钮照常(现行语义零变化)', async () => {
+    const { getByRole, findByRole } = render(
+      <Files
+        conn={{ readFile: () => Promise.resolve({ path: 'a.ts', type: 'file' as const, content: 'ok' }) } as unknown as Connection}
+        sessionId="s1"
+        initialPath="a.ts"
+        root="D:/w/proj"
+        onOpenFile={vi.fn()}
+        closeSelf={vi.fn()}
+      />,
+    );
+    await findByRole('button', { name: 'path actions' }); // 文件头到齐
+    expect(getByRole('button', { name: 'open externally' })).toBeDefined();
+  });
+});

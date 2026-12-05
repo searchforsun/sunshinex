@@ -5,6 +5,7 @@ import { OpenSplit } from './OpenSplit';
 import { artifactKey, artifactKindLabel, artifactTitleOf, type Artifact } from '../../artifacts';
 import { t } from '../../i18n';
 import { openExternalUrl } from '../../ui-util';
+import { isRemoteRoot } from '../../root-scheme';
 import { useCopyFeedback } from '../../use-copy-feedback';
 import { useArtifactCards } from '../../artifact-cards';
 import type { Connection } from '../../connection';
@@ -104,6 +105,8 @@ export function ArtifactCardView({ a, conn, root, actions, variant = 'strip' }: 
       <OpenSplit
         conn={conn}
         useEditors
+        /* 远程工作区根(Task 14):桌面编辑器下拉隐藏(直调 400 双保险),应用内预览主钮保留 */
+        remoteRoot={root !== undefined && isRemoteRoot(root)}
         onOpError={actions.onOpError}
         ariaLabel={`${t('Open', '打开')} ${name}`}
         onOpenDefault={() => actions.onOpenFile?.(a.path)}

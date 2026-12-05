@@ -29,11 +29,14 @@ async function loadEditors(conn: Connection): Promise<Array<{ id: string; name: 
  *  菜单;菜单项点击=立即执行。useEditors=true(file 类)=菜单由 /app/editors 实装清单+系统默认装配
  *  (原生图标+反误触缺省);否则用调用方 items(url=系统浏览器/command=复制命令)。主钮文案统一「打开」,
  *  兜底复制路径短暂回显「已复制」 */
-export function OpenSplit({ conn, onOpError, useEditors = false, label, onOpenDefault, onOpenWith, items = [], ariaLabel, placement = 'below' }: {
+export function OpenSplit({ conn, onOpError, useEditors = false, label, onOpenDefault, onOpenWith, items = [], ariaLabel, placement = 'below', remoteRoot }: {
   conn?: Connection;
   onOpError?: (err: unknown) => void;
   /** useEditors=true(file 类)=菜单由 /app/editors 实装清单+系统默认装配,onOpenWith 承接选择 */
   useEditors?: boolean;
+  /** 远程工作区根(Task 14,spec §9):true=file 类产物不装配本地编辑器下拉(daemon editors 直调
+   *  对远程根 400 拒[T10 面],前端隐藏=双保险);主钮=应用内预览不受影响 */
+  remoteRoot?: boolean;
   /** 纵向开向:默认 below+视口放不下自动翻上(SessionRowMenu 承接;2026-11-14 用户裁定
    *  「默认下边,下边不能展示,翻到上边」,撤恒 above) */
   placement?: 'below' | 'above';
@@ -111,8 +114,8 @@ export function OpenSplit({ conn, onOpError, useEditors = false, label, onOpenDe
       ]
     : items;
 
-  // 远程模式下 file 类产物不展示桌面编辑器下拉（VS Code/Cursor/系统默认均调桌面本机进程），仅留应用内「打开」预览钮
-  const hideCaret = useEditors && isRemoteExpose();
+  // 远程模式/远程工作区根(Task 14)下 file 类产物不展示桌面编辑器下拉（VS Code/Cursor/系统默认均调桌面本机进程，远端路径不可达），仅留应用内「打开」预览钮
+  const hideCaret = useEditors && (isRemoteExpose() || remoteRoot === true);
   return (
     <span className="sx-artifacts-open">
       <button type="button" className="sx-artifacts-openbtn" aria-label={ariaLabel} onClick={onOpenDefault}>

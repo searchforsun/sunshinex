@@ -11,7 +11,8 @@ import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refT
 import type { RefPal } from '../pages/chat/ref-palette';
 import { useRefCatalog } from '../pages/chat/use-chat-ref-entries';
 import { ComposerCard } from '../composer/ComposerCard';
-import { ModeMenu, sessionModeLabel } from '../composer/mode-menu';
+import { ModeMenu, sessionModeLabel, sessionModeTip } from '../composer/mode-menu';
+import { isRemoteRoot } from '../root-scheme';
 import { useWelcomeImages } from './use-welcome-images';
 import { ImageLightbox } from '../ImageLightbox';
 import { EffortChip } from '../effort-slider';
@@ -321,6 +322,10 @@ export function WelcomeComposer({
     return nm === 'default' || nm.startsWith('sunshinex-default');
   })();
   const projName = picked === '' ? t('Choose project', '选择项目') : isDefaultPicked ? t('Default workspace', '默认工作区') : baseName(picked);
+  /* 远程工作区锚面(Task 14,spec §9):picked 为 ssh:// 形态时——worktree 隔离入口不渲染
+     (harness T8 服务端单点拒,前端隐藏=双保险;分支 pill 不受累,git 通道 T9 已支持远程);
+     full-access 会话提示注「将在远程机器执行」(pill tip+权限菜单行说明同源注脚) */
+  const pickedRemote = picked !== '' && isRemoteRoot(picked);
   const { welcomeCmdActive, setWelcomeCmdActive, setWelcomeSlashDismissed, fetchWelcomeSkills, welcomeSlashItems, slashItemsAt } = useWelcomeSlash(conn, picked, goal, goalRef);
   const { gitBr, branchOpen, setBranchOpen, branchRef, selectedBranch, pick: pickBranch, createBranchOnly, fetchRemote, setSelectedBranch: setSelBranch } = useWelcomeBranch(conn, picked, isDefaultPicked, setHint);
   const { rows, browseFolder, registerFolder } = useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen, setHint, setDirOpen });
@@ -377,8 +382,9 @@ export function WelcomeComposer({
               )}
             </div>
           )}
-          {/* 工作区隔离 pill(2026-11-10,git 项目才显):武装态高亮;首开弹益处/代价说明框 */}
-          {gitBr !== null && gitBr.current !== '' && (
+          {/* 工作区隔离 pill(2026-11-10,git 项目才显;Task 14:远程 root 不渲染——worktree
+              签出在远程工作区被 harness 显式拒,双保险前端隐藏):武装态高亮;首开弹益处/代价说明框 */}
+          {!pickedRemote && gitBr !== null && gitBr.current !== '' && (
             <button
               type="button"
               className={`composer-pill isolate-pill${isolate ? ' on' : ''}`}
@@ -719,8 +725,9 @@ export function WelcomeComposer({
                   className={'composer-pill' + (mode === 'full-access' ? ' mode-pill-warn' : '')}
                   aria-label="approval mode"
                   aria-expanded={modeOpen}
-                  // D51 G-4:窄栏塌缩(sx-main-narrow)时 tooltip 承载当前模式名——与会话内 pill 同构
-                  data-tip={sessionModeLabel(mode)}
+                  // D51 G-4:窄栏塌缩(sx-main-narrow)时 tooltip 承载当前模式名——与会话内 pill 同构;
+                  // Task 14:远程 root 且 full-access 时追加「将在远程机器执行」注脚
+                  data-tip={sessionModeTip(mode, pickedRemote)}
                   onClick={() => setModeOpen((v) => !v)}
                 >
                   {/* G14.133 分档图标与菜单同源(ModeIcon)——静态 Hand 两套渲染退役;
@@ -734,6 +741,7 @@ export function WelcomeComposer({
                   <ModeMenu
                     mode={mode}
                     ariaLabel="approval mode menu"
+                    remoteRoot={pickedRemote}
                     onPick={(m) => {
                       setMode(m);
                       setModeOpen(false);
