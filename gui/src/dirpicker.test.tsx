@@ -149,7 +149,8 @@ describe('DirPicker 两段式(源选择 + 目录浏览;Task 12)', () => {
 
   /** 远程能力 conn 桩:remoteHosts/remoteDirpicker/remoteHostCreate/remoteHostTest 全假件+调用记录 */
   const mkHost = (over: Partial<RemoteHost> & Pick<RemoteHost, 'id' | 'name' | 'host'>): RemoteHost => ({
-    auth: 'agent', enabled: true, ...over,
+    auth: 'agent', enabled: true, hasPassphrase: false, hasPassword: false, state: 'idle', // T13 收窄后必有位
+    ...over,
   });
   const remoteConn = (opts?: {
     hosts?: RemoteHost[];
@@ -161,7 +162,7 @@ describe('DirPicker 两段式(源选择 + 目录浏览;Task 12)', () => {
     const rdpCalls: Array<{ host: string; path?: string }> = [];
     const createCalls: RemoteHostInput[] = [];
     const testCalls: string[] = [];
-    const created: RemoteHost = { id: 'h-new', name: 'newbox', host: 'u@n.example', auth: 'agent', enabled: true };
+    const created: RemoteHost = { id: 'h-new', name: 'newbox', host: 'u@n.example', auth: 'agent', enabled: true, hasPassphrase: false, hasPassword: false, state: 'idle' };
     const conn = {
       dirpicker: (path?: string) => {
         dpCalls.push(path);

@@ -10,22 +10,52 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
  * (`user@hostname` 或 ~/.ssh/config 别名,必填)/SSH port(可选,1-65535 整数,轻校验在前、
  * 服务端 400 形状门兜底)/认证形态三值(agent|key|password)/SSH key 路径(auth=key 时)/口令
  * (密码框显隐切换,SecretInput 眼睛钮;key 口令与 password 二选一按 auth 形态——同一输入框,
- *  标签/落字段随形态切换)。提交链:onCreate(input) 落定才 onTest(id)(调用序契约,测试钉死),
- *  成功行内勾态;失败(创建 409 重名/形状 400 或测试连接失败)错误行透服务端中文(opError 纪律)。
- * 组件零 conn 依赖——操作面经 props 注入(onCreate/onTest),DirPicker 内联卡与设置 pane 各自传
- * connection 的 remoteHostCreate/remoteHostTest 即可复用。
+ *  标签/落字段随形态切换)。
+ *
+ * 提交链(创建模式):onCreate(input) 落定才 onTest(id)(调用序契约,测试钉死),成功行内勾态;
+ * 失败(创建 409 重名/形状 400 或测试连接失败)错误行透服务端中文(opError 纪律)。
+ *
+ * 编辑模式(T13):initial 在场即编辑——name/host/port/auth/keyPath 逐字段预填;口令**永不回显**
+ * (serve 投影只报 hasPassphrase/hasPassword 布尔位),布尔驱动「口令已设置,留空保持」占位语义
+ * ——口令框留空=patch 省参(不改,patchJson JSON.stringify 丢 undefined 字段,服务端 PATCH 缺省
+ * 不动),输入非空=更新该口令。port 清空=省参(不改——服务端 PATCH 无 port 置空语义,1-65535
+ * 形状门不放行 null/0,编辑面如实「清不掉」)。提交链:onUpdate(patch) 落定即成功,不自动测试
+ * (pane 行有独立测试钮)。组件零 conn 依赖——操作面经 props 注入,DirPicker 内联卡(创建)与
+ * 设置 pane(创建+编辑)各自传 connection 封装即可复用。
+ *
+ * T13 携带清偿:①secret 单一 state 跨 auth 形态残留——切 auth 即清空(旧形态口令不串新形态
+ * 载荷);②auth=password 口令留空省参→create 成功 test 失败主机留 error 态——创建模式提交前
+ * 行内拦缺口令(编辑模式 hasPassword=true 时留空合法=保持)。
  */
 
-export interface RemoteHostFormProps {
+/** 创建模式 props(initial 缺省):onCreate 必选,T12 DirPicker 内联卡消费形 */
+export interface RemoteHostCreateProps {
+  /** 编辑模式预填(缺席=创建模式)——判别键 */
+  initial?: undefined;
   /** 创建主机档案(POST /remote/hosts 封装);失败抛 Error(服务端中文透错误行) */
   onCreate: (input: RemoteHostInput) => Promise<{ ok: true; host: RemoteHost }>;
   /** 连接测试(POST /remote/hosts/:id/test 封装);在场=创建成功后自动测试;缺席=只创建 */
   onTest?: (id: string) => Promise<{ ok: true; state: 'ready' }>;
   /** 成功回抛(create+test 全落定;宿主刷新清单/收表单自决——T12 内联卡保留勾态,T13 关弹窗) */
   onCreated?: (host: RemoteHost) => void;
-  /** 收起表单(可选——T12 内联卡传,T13 弹窗面可不传) */
+  /** 收起表单(可选——T12 内联卡传,T13 弹窗面传=关弹窗) */
   onCancel?: () => void;
 }
+
+/** 编辑模式 props(initial 在场):预填+onUpdate(patch)——T13 设置 pane 编辑复用同一字段面 */
+export interface RemoteHostEditProps {
+  /** 编辑模式预填行(serve 投影——口令只有布尔位,永不回显) */
+  initial: RemoteHost;
+  /** 部分更新(PATCH /remote/hosts/:id 封装;缺省字段不动);失败抛 Error(409 重名/400 形状) */
+  onUpdate: (patch: Partial<RemoteHostInput>) => Promise<{ ok: true; host: RemoteHost }>;
+  /** 编辑模式不自动测试(pane 行独立测试钮)——形参留位与创建模式对齐,现无消费方 */
+  onTest?: undefined;
+  /** 成功回抛(与创建模式同名同形——宿主刷新清单/收弹窗) */
+  onCreated?: (host: RemoteHost) => void;
+  onCancel?: () => void;
+}
+
+export type RemoteHostFormProps = RemoteHostCreateProps | RemoteHostEditProps;
 
 /** 认证形态选项(auth 三值;标签双语) */
 const AUTH_OPTIONS: ReadonlyArray<{ v: 'agent' | 'key' | 'password'; en: string; zh: string }> = [
@@ -34,21 +64,38 @@ const AUTH_OPTIONS: ReadonlyArray<{ v: 'agent' | 'key' | 'password'; en: string;
   { v: 'password', en: 'Password', zh: '密码' },
 ];
 
-export function RemoteHostForm({ onCreate, onTest, onCreated, onCancel }: RemoteHostFormProps): JSX.Element {
-  const [name, setName] = useState('');
-  const [host, setHost] = useState('');
-  const [port, setPort] = useState('');
-  const [auth, setAuth] = useState<'agent' | 'key' | 'password'>('agent');
-  const [keyPath, setKeyPath] = useState('');
-  /** 口令(auth=password → SSH password;auth=key → key passphrase;agent 无口令不渲染) */
+/** 「口令已设置,留空保持」占位(编辑模式 hasPassword/hasPassphrase 布尔驱动) */
+const SECRET_KEEP_HINT = {
+  en: 'Set — leave blank to keep',
+  zh: '口令已设置,留空保持',
+} as const;
+
+export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
+  /** 编辑模式判别:initial 在场即编辑(props 二臂判别单点) */
+  const editing = props.initial !== undefined;
+  const initial = props.initial;
+  const onCreate = 'onCreate' in props ? props.onCreate : undefined;
+  const onUpdate = 'onUpdate' in props ? props.onUpdate : undefined;
+  const onTest = props.onTest;
+  const onCreated = props.onCreated;
+  const onCancel = props.onCancel;
+  // 预填:编辑模式逐字段回填投影真值(port 缺省=未设,空串呈现);创建模式全空
+  const [name, setName] = useState(initial?.name ?? '');
+  const [host, setHost] = useState(initial?.host ?? '');
+  const [port, setPort] = useState(initial?.port !== undefined ? String(initial.port) : '');
+  const [auth, setAuth] = useState<'agent' | 'key' | 'password'>(initial?.auth ?? 'agent');
+  const [keyPath, setKeyPath] = useState(initial?.keyPath ?? '');
+  /** 口令(auth=password → SSH password;auth=key → key passphrase;agent 无口令不渲染)。
+   *  恒空起券(编辑模式口令不回显——serve 只报布尔位) */
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
 
-  /** 提交:行内校验(host 必填/port 形态)→ 组装载荷(空字段省参,语义同 PATCH 空串=不动)→
-   *  create→test 调用序 → 勾态+onCreated。Name 空=派生自 host @ 后段(服务端 create 必备 name,
-   *  派生规则与「SSH host 形态」自洽:别名/hostname 原样,`u@h` 取 h 段) */
+  /** 提交:行内校验(host 必填/port 形态/password 形态口令非空[编辑已设=留空合法])→ 组装
+   *  载荷(空字段省参:创建=不落该字段;编辑=PATCH 缺省不动「空串=不改」)→ 创建模式
+   *  create→test 调用序/编辑模式单腿 update → 勾态+onCreated。Name 空=派生自 host @ 后段
+   *  (服务端 create 必备 name,派生规则与「SSH host 形态」自洽:别名/hostname 原样,`u@h` 取 h 段) */
   const submit = (): void => {
     if (busy) return;
     const hostTrim = host.trim();
@@ -66,9 +113,42 @@ export function RemoteHostForm({ onCreate, onTest, onCreated, onCancel }: Remote
       }
       portNum = n;
     }
+    // T13 携带②:password 形态口令留空=拦在提交前(省参会让 create 成功而 test 必败,主机留
+    // error 态);编辑模式已设口令(hasPassword)时留空合法=保持旧值
+    if (auth === 'password' && secret === '' && !(initial !== undefined && initial.hasPassword)) {
+      setError(t('SSH password is required for password auth', '密码认证必须填写 SSH 密码'));
+      return;
+    }
     const nameTrim = name.trim();
+    const derivedName = nameTrim !== '' ? nameTrim : (hostTrim.split('@').pop() ?? hostTrim);
+    if (editing && onUpdate !== undefined) {
+      // 编辑 patch(空串=不改裁定):name/host/auth 恒带(必填字段 trim 回写);port/keyPath/
+      // 口令非空才入参——留空=省参=服务端不动;secret 只落当前形态对应字段(切形态已清空,
+      // 不串字段)
+      const patch: Partial<RemoteHostInput> = { name: derivedName, host: hostTrim, auth };
+      if (portNum !== undefined) patch.port = portNum;
+      if (auth === 'key' && keyPath.trim() !== '') patch.keyPath = keyPath.trim();
+      if (auth === 'password' && secret !== '') patch.password = secret;
+      if (auth === 'key' && secret !== '') patch.keyPassphrase = secret;
+      setBusy(true);
+      setError('');
+      setDone(false);
+      onUpdate(patch).then(
+        (updated) => {
+          setBusy(false);
+          setDone(true);
+          onCreated?.(updated.host);
+        },
+        (e: unknown) => {
+          setBusy(false);
+          setError(errText(e));
+        },
+      );
+      return;
+    }
+    if (onCreate === undefined) return; // 二臂判别兜底(类型上不可达)
     const input: RemoteHostInput = {
-      name: nameTrim !== '' ? nameTrim : (hostTrim.split('@').pop() ?? hostTrim),
+      name: derivedName,
       host: hostTrim,
       auth,
       ...(portNum !== undefined ? { port: portNum } : {}),
@@ -102,8 +182,11 @@ export function RemoteHostForm({ onCreate, onTest, onCreated, onCancel }: Remote
     );
   };
 
+  /** 「口令已设置,留空保持」占位判据:编辑模式且当前形态对应布尔位为真 */
+  const secretKeep = initial !== undefined && (auth === 'password' ? initial.hasPassword : initial.hasPassphrase);
+
   return (
-    <div className="sx-remote-host-form" aria-label={t('Add SSH connection', '添加 SSH 连接')}>
+    <div className="sx-remote-host-form" aria-label={editing ? t('Edit SSH connection', '编辑 SSH 连接') : t('Add SSH connection', '添加 SSH 连接')}>
       <label className="sx-remote-host-field">
         <span>{t('Name (optional)', '名称(可选)')}</span>
         <input
@@ -141,7 +224,12 @@ export function RemoteHostForm({ onCreate, onTest, onCreated, onCancel }: Remote
           ariaLabel={t('Authentication', '认证方式')}
           value={auth}
           options={AUTH_OPTIONS.map((o) => ({ v: o.v, l: t(o.en, o.zh) }))}
-          onChange={(v) => setAuth(v as 'agent' | 'key' | 'password')}
+          onChange={(v) => {
+            // T13 携带①:切形态即清口令——单一 secret state 跨形态残留会让旧口令串进新形态
+            // 载荷(password 串成 keyPassphrase 等),清空保二选一语义纯净
+            setAuth(v as 'agent' | 'key' | 'password');
+            setSecret('');
+          }}
         />
       </div>
       {auth === 'key' && (
@@ -159,13 +247,24 @@ export function RemoteHostForm({ onCreate, onTest, onCreated, onCancel }: Remote
       {auth === 'password' && (
         <div className="sx-remote-host-field">
           <span>{t('SSH password', 'SSH 密码')}</span>
-          <SecretInput ariaLabel={t('SSH password', 'SSH 密码')} value={secret} onChange={setSecret} autoComplete="new-password" />
+          <SecretInput
+            ariaLabel={t('SSH password', 'SSH 密码')}
+            value={secret}
+            placeholder={secretKeep ? t(SECRET_KEEP_HINT.en, SECRET_KEEP_HINT.zh) : undefined}
+            onChange={setSecret}
+            autoComplete="new-password"
+          />
         </div>
       )}
       {auth === 'key' && (
         <div className="sx-remote-host-field">
           <span>{t('Key passphrase (optional)', '密钥口令(可选)')}</span>
-          <SecretInput ariaLabel={t('Key passphrase (optional)', '密钥口令(可选)')} value={secret} onChange={setSecret} />
+          <SecretInput
+            ariaLabel={t('Key passphrase (optional)', '密钥口令(可选)')}
+            value={secret}
+            placeholder={secretKeep ? t(SECRET_KEEP_HINT.en, SECRET_KEEP_HINT.zh) : undefined}
+            onChange={setSecret}
+          />
         </div>
       )}
       {error !== '' && (
@@ -175,7 +274,8 @@ export function RemoteHostForm({ onCreate, onTest, onCreated, onCancel }: Remote
       )}
       {done && (
         <p className="sx-remote-host-done" role="status">
-          <span aria-hidden="true">✓</span> <span>{t('Added — connection OK', '已添加——连接正常')}</span>
+          <span aria-hidden="true">✓</span>{' '}
+          <span>{editing ? t('Saved', '已保存') : t('Added — connection OK', '已添加——连接正常')}</span>
         </p>
       )}
       <div className="sx-remote-host-actions">
@@ -185,7 +285,13 @@ export function RemoteHostForm({ onCreate, onTest, onCreated, onCancel }: Remote
           </button>
         )}
         <button type="button" className="primary" disabled={busy} onClick={submit}>
-          {busy ? t('Adding…', '添加中…') : t('Add and test', '添加并测试')}
+          {editing
+            ? busy
+              ? t('Saving…', '保存中…')
+              : t('Save', '保存')
+            : busy
+              ? t('Adding…', '添加中…')
+              : t('Add and test', '添加并测试')}
         </button>
       </div>
     </div>

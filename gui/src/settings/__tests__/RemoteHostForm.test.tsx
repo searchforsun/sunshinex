@@ -10,7 +10,9 @@ import type { RemoteHost, RemoteHostInput } from '../../connection-types';
  * 调用序 create→test)/onCreated(host) 成功回抛/onCancel 收起。字段面:Name(可选,空=派生自
  * host)/SSH host(user@hostname 或 ~/.ssh/config 别名,必填)/SSH port(可选,1-65535 整数)/
  * 认证形态三值/SSH key 路径(auth=key 时)/口令(password 框显隐切换;key 口令与 password 二选一
- * 按 auth 形态)。成功行内勾态;失败错误行透服务端中文。
+ * 按 auth 形态)。成功行内勾态;失败错误行透服务端中文。T13 携带清偿:切 auth 形态即清口令
+ * (secret 跨形态不残留)/password 形态口令留空=行内拦缺不发;T13 编辑模式(initial 在场):
+ * 逐字段预填+口令不回显(「已设置,留空保持」占位)+空串提交=patch 省参不改。
  */
 
 /** 双语容忍正解(D37 家族,dirpicker.test 同款):测试环境钉 en,单语 zh 钉必脆——双语 regex */
@@ -19,6 +21,13 @@ const bi = (en: string, zh: string): RegExp =>
 
 const createdHost: RemoteHost = {
   id: 'h-new', name: 'box', host: 'ops@10.0.0.8', port: 22, auth: 'key', enabled: true,
+  hasPassphrase: false, hasPassword: false, state: 'idle', // T13 收窄后必有位(serve 投影恒落键)
+};
+
+/** 编辑模式预填行(T13):key 形态+已设口令(hasPassphrase=true——占位「留空保持」判据) */
+const editHost: RemoteHost = {
+  id: 'h-edit', name: 'box', host: 'ops@10.0.0.8', port: 22, auth: 'key', keyPath: '~/.ssh/id_ed25519',
+  enabled: true, hasPassphrase: true, hasPassword: false, state: 'ready',
 };
 
 /** 认证形态切换(自绘 Select 弹层制,非原生 select):trigger 点开→option 点选 */
@@ -146,5 +155,66 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
     releaseTest?.({ ok: true, state: 'ready' });
     await waitFor(() => expect(screen.getByText(bi('Added — connection OK', '已添加——连接正常'))).toBeDefined());
     expect(slow).toHaveBeenCalledTimes(1); // 双击只发一次
+  });
+
+  // ---- T13 携带清偿(secret 跨形态残留/password 行内拦缺)+编辑模式(initial 预填/空串=不改) ----
+
+  it('T13 携带①:切 auth 形态即清口令——旧形态口令不串进新形态载荷', async () => {
+    const { onCreate } = setup();
+    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'x@box' } });
+    pickAuth('Password', '密码');
+    fireEvent.change(screen.getByLabelText(bi('SSH password', 'SSH 密码')), { target: { value: 'p@ss' } });
+    pickAuth('Key file', '密钥文件'); // 切走:secret 清空
+    pickAuth('Password', '密码'); // 切回:口令框应为空
+    fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
+    expect(await screen.findByText(bi('SSH password is required for password auth', '密码认证必须填写 SSH 密码'))).toBeDefined();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it('T13 携带②:auth=password 口令留空=行内拦缺(不发)——create 成功 test 必败主机不再出生', async () => {
+    const { onCreate } = setup();
+    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'x@box' } });
+    pickAuth('Password', '密码');
+    fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
+    expect(screen.getByText(bi('SSH password is required for password auth', '密码认证必须填写 SSH 密码'))).toBeDefined();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it('编辑模式:initial 逐字段预填+口令不回显(「已设置,留空保持」占位);空串提交=patch 省参不改', async () => {
+    const onUpdate = vi.fn(async (_patch: Partial<RemoteHostInput>) => ({
+      ok: true as const,
+      host: { ...editHost, name: 'box-renamed' },
+    }));
+    const onCreated = vi.fn();
+    render(<RemoteHostForm initial={editHost} onUpdate={onUpdate} onCreated={onCreated} />);
+    // 预填:name/host/port/keyPath 回填投影真值;口令框恒空(serve 无明文凭据)
+    expect((screen.getByLabelText(bi('Name (optional)', '名称(可选)')) as HTMLInputElement).value).toBe('box');
+    expect((screen.getByLabelText(bi('SSH host', 'SSH 主机')) as HTMLInputElement).value).toBe('ops@10.0.0.8');
+    expect((screen.getByLabelText(bi('SSH port (optional)', 'SSH 端口(可选)')) as HTMLInputElement).value).toBe('22');
+    expect((screen.getByLabelText(bi('SSH key path (optional)', 'SSH 私钥路径(可选)')) as HTMLInputElement).value).toBe('~/.ssh/id_ed25519');
+    const phrase = screen.getByLabelText(bi('Key passphrase (optional)', '密钥口令(可选)')) as HTMLInputElement;
+    expect(phrase.value).toBe('');
+    expect(phrase.placeholder).toMatch(bi('Set — leave blank to keep', '口令已设置,留空保持'));
+    // 空串提交=不改:patch 无 keyPassphrase 键(PATCH 缺省不动;改 name 走通全链)
+    fireEvent.change(screen.getByLabelText(bi('Name (optional)', '名称(可选)')), { target: { value: 'box-renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(onUpdate).toHaveBeenCalledWith({ name: 'box-renamed', host: 'ops@10.0.0.8', auth: 'key', port: 22, keyPath: '~/.ssh/id_ed25519' });
+    expect((onUpdate.mock.calls[0]![0] as Partial<RemoteHostInput>).keyPassphrase).toBeUndefined();
+    expect(await screen.findByText(bi('Saved', '已保存'))).toBeDefined();
+    expect(onCreated).toHaveBeenCalledWith({ ...editHost, name: 'box-renamed' });
+  });
+
+  it('编辑模式:输入口令=入 patch 对应字段;提交钮=保存/保存中(无测试钮链)', async () => {
+    const onUpdate = vi.fn(async (_patch: Partial<RemoteHostInput>) => ({ ok: true as const, host: editHost }));
+    render(<RemoteHostForm initial={editHost} onUpdate={onUpdate} />);
+    fireEvent.change(screen.getByLabelText(bi('Key passphrase (optional)', '密钥口令(可选)')), { target: { value: 'new-phrase' } });
+    const submit = screen.getByRole('button', { name: bi('Save', '保存') }) as HTMLButtonElement;
+    fireEvent.click(submit);
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(onUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ keyPassphrase: 'new-phrase' }));
+    const patch = onUpdate.mock.calls[0]![0] as Partial<RemoteHostInput>;
+    expect(patch.password).toBeUndefined(); // key 口令不串 password 字段
+    expect(submit.textContent).toMatch(bi('Save', '保存')); // 编辑钮=保存(无「添加并测试」链)
   });
 });

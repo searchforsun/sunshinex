@@ -171,8 +171,10 @@ export type RemoteHostState = 'idle' | 'connecting' | 'ready' | 'error';
 
 /** GET/POST/PATCH /remote/hosts 行（对齐 serve RemoteHostView 投影）。**凭据不出户**：内联
  *  password/keyPassphrase 永不回传，只报 hasPassword/hasPassphrase 布尔位（HostStore 档 0600
- *  落盘同源裁定）；state/lastError=连接池最近观测（可选防旧 daemon）；keyPath 缺席=auth:'key'
- *  未配路径（矛盾在连接期归一化报错，服务端不替用户猜） */
+ *  落盘同源裁定）；keyPath 缺席=auth:'key' 未配路径（矛盾在连接期归一化报错，服务端不替用户猜）。
+ *  hasPassphrase/hasPassword/state 必有（T13 携带清偿：以 T10 serve handlers.ts hostView 投影为
+ *  准——三键恒在场，state 缺池按 'idle' 落键；gui 可选声明与 serve 必有投影不符，收窄对齐）；
+ *  lastError=池最近错误，仅 error 行随带（缺席=无错） */
 export interface RemoteHost {
   id: string;
   name: string;
@@ -180,10 +182,10 @@ export interface RemoteHost {
   port?: number;
   auth: 'agent' | 'key' | 'password';
   keyPath?: string;
-  hasPassphrase?: boolean;
-  hasPassword?: boolean;
+  hasPassphrase: boolean;
+  hasPassword: boolean;
   enabled: boolean;
-  state?: RemoteHostState;
+  state: RemoteHostState;
   lastError?: string;
 }
 
