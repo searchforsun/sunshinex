@@ -168,8 +168,10 @@ const EXEC_RETENTION_MAX = 256;
 /** 已终结记录的流块留痕字节上限(迟到 onStream 回放取尾部;约 64KB,至多略超一块) */
 const EXEC_TAIL_BYTES = 64 * 1024;
 
-/** ssh2 Client 直连的裸通道面:exec 每次开独立 channel(不带 PTY),sftp 面共享一条 SFTP 会话。 */
-class RawChannel implements RemoteChannel {
+/** ssh2 Client 直连的裸通道面:exec 每次开独立 channel(不带 PTY),sftp 面共享一条 SFTP 会话。
+ *  导出(Task 6):launcher 协议通道以它为基类——sftp 三面 + openPty 逐字节复用,仅 exec 三方法
+ *  改走协议会话(见 launcher.ts LauncherChannel),零第二份 sftp/openPty 拼装。 */
+export class RawChannel implements RemoteChannel {
   private seq = 0;
   private readonly execs = new Map<string, ExecRecord>();
   private sftpP: Promise<SftpLike> | undefined;
@@ -527,6 +529,15 @@ export class ConnectionPool {
   isReady(hostId: string): boolean {
     const entry = this.entries.get(hostId);
     return entry !== undefined && entry.state === 'ready' && entry.client !== undefined;
+  }
+
+  /** 同步取 ready 通道(Task 6 BackendFactory 装配缝):ready 才有值,未连回 undefined——
+   *  会话装配链全同步(构造期一行分支),ensure 的异步面进不来;引用计数不打(会话生死→
+   *  release 的接线归 serve 路由任务,远程连接当前随 daemon 生命周期存活,pool.close 收口)。 */
+  channelIfReady(hostId: string): RemoteChannel | undefined {
+    const entry = this.entries.get(hostId);
+    if (entry === undefined || entry.state !== 'ready' || entry.channel === undefined) return undefined;
+    return entry.channel;
   }
 
   stateOf(hostId: string): PoolEntryState {
