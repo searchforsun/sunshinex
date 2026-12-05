@@ -7,7 +7,8 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
 /**
  * 「添加 SSH 连接」表单单点(remote-workspace-ssh Task 12,spec §9;Task 13 设置 pane 复用同一
  * 组件——表单语义/字段/提交链只写这一份):Name(可选,空=派生自 host @ 后段)/SSH host
- * (`user@hostname` 或 ~/.ssh/config 别名,必填)/SSH port(可选,1-65535 整数,轻校验在前、
+ * (`user@hostname` 或 IP,必填;~/.ssh/config 别名可填但需本机可直接解析——HostName/端口/
+ * 私钥路径等配置应用不读取,请在表单如实填写)/SSH port(可选,1-65535 整数,轻校验在前、
  * 服务端 400 形状门兜底)/认证形态三值(agent|key|password)/SSH key 路径(auth=key 时)/口令
  * (密码框显隐切换,SecretInput 眼睛钮;key 口令与 password 二选一按 auth 形态——同一输入框,
  *  标签/落字段随形态切换)。

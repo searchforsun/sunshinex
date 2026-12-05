@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectEditors, detectEditorsAsync, editorCandidates } from './editors-handlers';
+import type * as http from 'node:http';
+import { detectEditors, detectEditorsAsync, editorCandidates, handleEditorsOpen } from './editors-handlers';
+import type { SessionHandlerIo } from './session-handlers';
 
 /** 预设应用安装态探测:同 id 多档取首个命中,缺席不列(用户裁定「只有实际安装的才显示」) */
 test('detectEditors: 只列存在的应用,同 id 用户级优先系统级', () => {
@@ -72,4 +74,39 @@ test('detectEditorsAsync: 静态位优先于注册表/PATH shim(先命中先得�
     () => Promise.resolve('D:\\reg\\VS Code'),
   );
   assert.equal(editors.find((e) => e.id === 'vscode')?.exe, 'C:\\u\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe');
+});
+
+// ---- 远程工作区禁用编辑器打开(spec §8「直调 400 明确报错」;T14 GUI 四处藏钮的 daemon 侧
+// 双保险面):ssh:// 形态 root 直调 → 400 + 中文文案。io 只 mock readJson/send 两口(handler
+// 在 400 早退前不触其余面),req/res 经 mock readJson/send 直通 ----
+
+test('handleEditorsOpen: 远程 root(ssh://)直调 400 拒——远程工作区不支持编辑器打开', async () => {
+  const sent: Array<{ status: number; body: object }> = [];
+  const io = {
+    readJson: async (): Promise<{ ok: true; body: unknown }> => ({
+      ok: true,
+      body: { path: 'src/app.ts', id: 'explorer', root: 'ssh://01HXABCDEF/home/u/proj' },
+    }),
+    send: (_res: http.ServerResponse, status: number, body: object): void => {
+      sent.push({ status, body });
+    },
+  } as unknown as SessionHandlerIo;
+  await handleEditorsOpen(io, {} as http.IncomingMessage, {} as http.ServerResponse);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]!.status, 400);
+  assert.deepEqual(sent[0]!.body, { error: '远程工作区不支持编辑器打开' });
+});
+
+test('handleEditorsOpen: 本地 root 直调不触远程拒面(走既有打开链,root 缺省/本地串均放行)', async () => {
+  // 只锚 400 早退不误伤:body 无 root 时不得命中远程分支——无 root+缺 path 走参数校验 400,
+  // 证明执行流越过远程分支落到既有校验(文案与远程分支可区分)
+  const sent: Array<{ status: number; body: object }> = [];
+  const io = {
+    readJson: async (): Promise<{ ok: true; body: unknown }> => ({ ok: true, body: { path: '', id: 'explorer' } }),
+    send: (_res: http.ServerResponse, status: number, body: object): void => {
+      sent.push({ status, body });
+    },
+  } as unknown as SessionHandlerIo;
+  await handleEditorsOpen(io, {} as http.IncomingMessage, {} as http.ServerResponse);
+  assert.deepEqual(sent[0], { status: 400, body: { error: 'path and id required' } });
 });
