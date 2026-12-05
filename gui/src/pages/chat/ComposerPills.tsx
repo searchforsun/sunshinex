@@ -147,7 +147,8 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
   // 时用发送钮同款白底,在发送钮左侧时去掉白底」「语音不可使用就不显示」)——
   //   语音钮:接线且可用才渲染;默认(空草稿)solo 白底独占发送槽位;落字/运行中后无底从属位
   //           (恒在发送·停止左侧,写到一半随时续说)
-  //   发送钮:有草稿/发送中才回位(空草稿=语音钮独占);未接线或语音不可用=回旧形(发送常在)
+  //   发送钮:有草稿/发送中才回位(空草稿=语音钮独占);未接线或语音不可用=回旧形(发送常在,
+  //           运行中除外——运行中空草稿只显停止,2026-12-06 用户实测双按钮并存根修)
   //   停止钮:运行中+空草稿(G14.89 口径不变)
   const voice = useVoiceInput({ input, setValue: props.setInput ?? noSetValue, inputRef: props.inputRef ?? { current: null }, conn });
   const voiceWired = props.setInput !== undefined && props.inputRef !== undefined;
@@ -258,7 +259,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 <Square size={14} strokeWidth={2.5} aria-hidden="true" />
               </button>
             )}
-            {(hasContent || !voiceActive || sendingBusy) && (
+            {(hasContent || sendingBusy || (!voiceActive && !running)) && (
               <button
                 type="button"
                 className={`send tip-right${sendLoading === true ? ' loading' : ''}`}

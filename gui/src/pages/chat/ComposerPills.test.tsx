@@ -80,13 +80,20 @@ describe('ComposerPillsRight(模型 pill 菜单 current 判定,L-1 锚)', () => 
   });
 });
 
-function mountRight(opts: { running?: boolean; input?: string; hasImages?: boolean; wired?: boolean }): void {
+/** 关档 conn(总开关 off;voiceActive=false → 回旧形形态验证用) */
+const OFF_CONN = {
+  setSessionModel: vi.fn().mockResolvedValue(undefined),
+  setSessionEffort: vi.fn().mockResolvedValue(undefined),
+  settings: vi.fn(async () => ({ keys: [], providers: { choices: [], apiKeyPresent: {} } })),
+} as unknown as Connection;
+
+function mountRight(opts: { running?: boolean; input?: string; hasImages?: boolean; wired?: boolean; conn?: Connection }): void {
   const wired = opts.wired !== false;
   render(
     <ComposerPillsRight
       pillOpen={null}
       setPillOpen={() => {}}
-      conn={CONN}
+      conn={opts.conn ?? CONN}
       sessionId="s1"
       ctxInfo={null}
       refreshCtx={() => {}}
@@ -185,6 +192,20 @@ describe('ComposerPillsRight 语音输入状态矩阵(2026-12-05 三轮+开关�
       />,
     );
     await screen.findByRole('button', { name: 'send' }); // 回位
+    expect(screen.queryByRole('button', { name: 'voice input' })).toBeNull();
+  });
+
+  it('总开关关+运行中+空草稿:只显停止钮,发送箭头不并存(2026-12-06 双按钮并存根修锚)', async () => {
+    mountRight({ running: true, conn: OFF_CONN });
+    await screen.findByRole('button', { name: 'stop' });
+    expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'voice input' })).toBeNull();
+  });
+
+  it('总开关关+运行中+有草稿:只显发送钮(入队口径,停止不并存)', async () => {
+    mountRight({ running: true, input: '补话', conn: OFF_CONN });
+    await screen.findByRole('button', { name: 'send' });
+    expect(screen.queryByRole('button', { name: 'stop' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'voice input' })).toBeNull();
   });
 
