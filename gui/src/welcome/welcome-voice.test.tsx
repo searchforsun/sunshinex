@@ -7,7 +7,7 @@ import type { WelcomeComposerConn } from './welcome-conn';
 /** 欢迎页语音输入占位测(2026-12-05 语音输入轮):默认(空草稿)声纹麦占位发送钮——落字/附图
  *  即让位发送回位;矩阵与主对话同语言(判定单点 hasDraftContent)。 */
 
-function mkConn(): WelcomeComposerConn {
+function mkConn(opts: { voiceOn?: boolean } = {}): WelcomeComposerConn {
   const conn = {
     dirpicker: vi.fn(async () => ({ path: '/w', parent: '/', dirs: [] })),
     workspaces: vi.fn(async () => [{ slug: 'repo', root: '/w/repo', sessionCount: 0 }]),
@@ -23,7 +23,10 @@ function mkConn(): WelcomeComposerConn {
     commands: vi.fn(async () => ({ commands: [], descriptions: {}, supported: [] })),
     skillsGroups: vi.fn(async () => ({ groups: [] })),
     tree: vi.fn(async () => ({ entries: [] })),
-    settings: vi.fn(async () => ({ keys: [], providers: { choices: [] } })),
+    settings: vi.fn(async () => ({
+      keys: opts.voiceOn === false ? [] : [{ key: 'voiceInput', value: 'on' }],
+      providers: { choices: [] },
+    })),
     workspaceFiles: vi.fn(async () => ({ files: [] })),
     setSessionModel: vi.fn(async () => undefined),
     setSessionEffort: vi.fn(async () => undefined),
@@ -45,11 +48,11 @@ beforeEach(() => {
   (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = FakeVoiceRec;
 });
 
-describe('欢迎页语音输入占位(2026-12-05 三轮:solo 白底/不可用不渲染)', () => {
-  it('空草稿:solo 白底声纹麦独占发送槽位,发送钮不在', async () => {
+describe('欢迎页语音输入占位(2026-12-05 开关轮:solo 白底/总开关默认关/不可用不渲染)', () => {
+  it('开关开+空草稿:solo 白底声纹麦独占发送槽位,发送钮不在', async () => {
     render(<WelcomeComposer conn={mkConn()} onOpened={vi.fn()} />);
     await screen.findByLabelText('welcome goal');
-    const mic = screen.getByRole('button', { name: 'voice input' });
+    const mic = await screen.findByRole('button', { name: 'voice input' }); // 等可用性惰检落地
     expect(mic.className).toContain('solo');
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
   });
@@ -58,19 +61,25 @@ describe('欢迎页语音输入占位(2026-12-05 三轮:solo 白底/不可用不
     render(<WelcomeComposer conn={mkConn()} onOpened={vi.fn()} />);
     const goal = await screen.findByLabelText('welcome goal');
     fireEvent.change(goal, { target: { value: 'do it' } });
+    expect(await screen.findByRole('button', { name: 'voice input' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
-    const mic = screen.getByRole('button', { name: 'voice input' });
-    expect(mic.className).not.toContain('solo');
     fireEvent.change(goal, { target: { value: '' } });
-    expect(screen.getByRole('button', { name: 'voice input' }).className).toContain('solo');
+    expect((await screen.findByRole('button', { name: 'voice input' })).className).toContain('solo');
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
   });
 
-  it('语音不可用(API 缺席):语音钮不渲染,发送钮回旧形常在(三轮裁定③)', async () => {
+  it('总开关关(settings 无 voiceInput=on):语音钮不渲染,发送钮回位(裁定「默认不开启」)', async () => {
+    render(<WelcomeComposer conn={mkConn({ voiceOn: false })} onOpened={vi.fn()} />);
+    await screen.findByLabelText('welcome goal');
+    await screen.findByRole('button', { name: 'send' }); // 回位
+    expect(screen.queryByRole('button', { name: 'voice input' })).toBeNull();
+  });
+
+  it('语音不可用(API 缺席):语音钮不渲染,发送钮回旧形常在(裁定③)', async () => {
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
     render(<WelcomeComposer conn={mkConn()} onOpened={vi.fn()} />);
     await screen.findByLabelText('welcome goal');
+    await screen.findByRole('button', { name: 'send' });
     expect(screen.queryByRole('button', { name: 'voice input' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 });

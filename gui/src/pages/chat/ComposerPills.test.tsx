@@ -6,8 +6,8 @@ import { ComposerPillsRight } from './ComposerPills';
 /** ComposerPills 首个直测(L-1:db5bf3e②「模型 current 按 baseModelName 显示名比对」此前零测试
  *  锚——daemon /model 回模型名而 choices id 带 provider 前缀,旧严格相等比对恒 false,当前项
  *  ✓/强调色永不亮)。判别力:换回「c.id === current」旧实现,带前缀 id 用例即红。
- *  2026-12-05 增语音输入状态矩阵锚(三轮):空草稿=solo 白底声纹麦独占/有草稿=无底声纹麦+发送
- *  并存/运行中=声纹麦+停止·发送/不可用(API 缺席)不渲染语音钮回旧形。 */
+ *  2026-12-05 增语音输入状态矩阵锚(三轮+开关轮):voiceInput=on 总闸开 → solo 白底/从属位
+ *  无底/不可用不渲染;可用性为 settings 惰检,断言一律 await findByRole(等惰检落地)。 */
 
 /** 最小假 SpeechRecognition(jsdom 无此 API;supported 判定需 API 在场) */
 class FakeVoiceRec {
@@ -19,14 +19,16 @@ class FakeVoiceRec {
   abort(): void {}
 }
 
-beforeEach(() => {
-  (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = FakeVoiceRec;
-});
-
 const CONN = {
   setSessionModel: vi.fn().mockResolvedValue(undefined),
   setSessionEffort: vi.fn().mockResolvedValue(undefined),
+  // 语音总开关开(开关轮):CONN 桩补 settings——voiceInput=on 且无持密钥条目(桌面路径闭)
+  settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { choices: [], apiKeyPresent: {} } })),
 } as unknown as Connection;
+
+beforeEach(() => {
+  (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = FakeVoiceRec;
+});
 
 function mountModelPill(current: string | undefined): void {
   render(
@@ -109,58 +111,95 @@ function mountRight(opts: { running?: boolean; input?: string; hasImages?: boole
   );
 }
 
-describe('ComposerPillsRight 语音输入状态矩阵(2026-12-05 三轮:solo 白底/从属位无底/不可用不渲染)', () => {
-  it('接线+闲+空草稿:solo 白底声纹麦独占发送槽位,发送/停止都不在', () => {
+describe('ComposerPillsRight 语音输入状态矩阵(2026-12-05 三轮+开关轮:solo 白底/从属位无底/总开关默认关)', () => {
+  it('接线+闲+空草稿:solo 白底声纹麦独占发送槽位,发送/停止都不在', async () => {
     mountRight({});
-    const mic = screen.getByRole('button', { name: 'voice input' });
-    expect(mic).toBeTruthy();
+    const mic = await screen.findByRole('button', { name: 'voice input' }); // 等可用性惰检落地
     expect(mic.className).toContain('solo'); // 独占发送槽位=白底(同 .send 形,三轮裁定①)
     expect(mic.getAttribute('data-tip')).toContain('Alt+V'); // 快捷键随 tooltip(改键感知热更)
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'stop' })).toBeNull();
   });
 
-  it('接线+闲+纯图附件(正文空):声纹麦+发送并存,声纹麦转从属位无底(三轮裁定②)', () => {
+  it('接线+闲+纯图附件(正文空):声纹麦+发送并存,声纹麦转从属位无底(三轮裁定②)', async () => {
     mountRight({ hasImages: true });
-    const mic = screen.getByRole('button', { name: 'voice input' });
+    const mic = await screen.findByRole('button', { name: 'voice input' });
     expect(mic.className).not.toContain('solo');
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 
-  it('接线+闲+有草稿:无底声纹麦在发送左侧(写到一半随时续说,二轮裁定)', () => {
+  it('接线+闲+有草稿:无底声纹麦在发送左侧(写到一半随时续说,二轮裁定)', async () => {
     mountRight({ input: '要发的正文' });
-    const mic = screen.getByRole('button', { name: 'voice input' });
+    const mic = await screen.findByRole('button', { name: 'voice input' });
     expect(mic.className).not.toContain('solo');
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 
-  it('接线+运行中+空草稿:无底声纹麦在停止钮左侧(G14.89 停止口径不变)', () => {
+  it('接线+运行中+空草稿:无底声纹麦在停止钮左侧(G14.89 停止口径不变)', async () => {
     mountRight({ running: true });
-    const mic = screen.getByRole('button', { name: 'voice input' });
+    const mic = await screen.findByRole('button', { name: 'voice input' });
     expect(mic.className).not.toContain('solo');
     expect(screen.getByRole('button', { name: 'stop' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
   });
 
-  it('接线+运行中+有草稿:无底声纹麦在入队发送左侧(G14.89 运行中有内容=发送口径不变)', () => {
+  it('接线+运行中+有草稿:无底声纹麦在入队发送左侧(G14.89 运行中有内容=发送口径不变)', async () => {
     mountRight({ running: true, input: '运行中补话' });
-    expect(screen.getByRole('button', { name: 'voice input' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'voice input' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'stop' })).toBeNull();
   });
 
-  it('语音不可用(API 缺席):语音钮不渲染(三轮裁定③),发送钮回旧形常在', () => {
-    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
-    mountRight({});
+  it('总开关关(settings 无 voiceInput=on):语音钮不渲染,发送钮回位(裁定「默认不开启」)', async () => {
+    // 换关档 conn:settings 返回空 keys
+    const offConn = {
+      setSessionModel: vi.fn().mockResolvedValue(undefined),
+      setSessionEffort: vi.fn().mockResolvedValue(undefined),
+      settings: vi.fn(async () => ({ keys: [], providers: { choices: [], apiKeyPresent: {} } })),
+    } as unknown as Connection;
+    render(
+      <ComposerPillsRight
+        pillOpen={null}
+        setPillOpen={() => {}}
+        conn={offConn}
+        sessionId="s1"
+        ctxInfo={null}
+        refreshCtx={() => {}}
+        runCount={0}
+        steps={0}
+        tokens={0}
+        cacheTokens={0}
+        modelInfo={null}
+        setModelInfo={() => {}}
+        sessEffort="medium"
+        setSessEffort={() => {}}
+        running={false}
+        input=""
+        hasImages={false}
+        send={() => {}}
+        interrupt={() => {}}
+        connState="open"
+        seeding={false}
+        setInput={() => {}}
+        inputRef={{ current: null }}
+      />,
+    );
+    await screen.findByRole('button', { name: 'send' }); // 回位
     expect(screen.queryByRole('button', { name: 'voice input' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 
-  it('桌面壳态(壳桥在场):同视为不可用,语音钮不渲染', () => {
+  it('语音不可用(API 缺席):语音钮不渲染(裁定③),发送钮回旧形常在', async () => {
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    mountRight({});
+    await screen.findByRole('button', { name: 'send' }); // 回位(惰检收口后)
+    expect(screen.queryByRole('button', { name: 'voice input' })).toBeNull();
+  });
+
+  it('桌面壳态(壳桥在场):语音钮不渲染(CONN 无 transcribeAudio=桌面引擎闭),发送回位', async () => {
     (window as unknown as { sunshinex?: unknown }).sunshinex = { pickFolder: () => undefined };
     mountRight({});
+    await screen.findByRole('button', { name: 'send' });
     expect(screen.queryByRole('button', { name: 'voice input' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
     delete (window as unknown as { sunshinex?: unknown }).sunshinex;
   });
 

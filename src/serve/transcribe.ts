@@ -43,6 +43,12 @@ export async function handleTranscribeRequest(
 ): Promise<void> {
   const env = deps?.env ?? process.env;
   const doFetch = deps?.fetchImpl ?? fetch;
+  // 总开关守卫(2026-12-05 用户裁定「提供开关,默认不开启」):settings voiceInput 缺省/off 时
+  // 一律拒——GUI 面按钮已隐,此处兜底防旁路客户端直打端点
+  if (env['SUNSHINEX_VOICE_INPUT'] !== 'on') {
+    send(res, 503, { error: 'voice-input-disabled', hint: 'enable voice input in settings → 通用 → 语音输入' });
+    return;
+  }
   const shape = (typeof body === 'object' && body !== null ? body : {}) as { audio?: unknown; mime?: unknown };
   const audio = typeof shape.audio === 'string' ? shape.audio.trim() : '';
   if (audio === '') {

@@ -37,12 +37,19 @@ class FakeRecognition {
   }
 }
 
-function Harness(): JSX.Element {
+/** 桩 conn(总开关 on;开关轮:可用性=voiceInput on+引擎能力,经 settings 惰检) */
+const SETTINGS_CONN: VoiceConn = {
+  settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })),
+  transcribeAudio: vi.fn(async () => ({ text: '' })),
+};
+
+function Harness({ conn = SETTINGS_CONN }: { conn?: VoiceConn } = {}): JSX.Element {
   const [text, setText] = useState('');
   const ref = useRef<HTMLTextAreaElement | null>(null);
-  const voice = useVoiceInput({ input: text, setValue: setText, inputRef: ref });
+  const voice = useVoiceInput({ input: text, setValue: setText, inputRef: ref, conn });
   return (
     <>
+      <span role="note">{voice.supported ? 'voice-supported' : 'voice-unsupported'}</span>
       <textarea ref={ref} aria-label="ta" value={text} onChange={(e) => setText(e.target.value)} />
       <button type="button" aria-label={voice.listening ? 'stop voice input' : 'voice input'} onClick={voice.toggle}>
         {voice.listening ? 'on' : 'off'}
@@ -87,8 +94,26 @@ function DesktopHarness({ conn, recorder }: { conn: VoiceConn; recorder: VoiceRe
   );
 }
 
-describe('useVoiceInput 桌面引擎(壳桥在场:录音→daemon 转写,无 interim 一次落框)', () => {
-  it('providers 任一持密钥 → supported;转写链:起录→收束→文本合成进草稿光标锚位', async () => {
+describe('useVoiceInput 桌面引擎(壳桥在场)', () => {
+  it('引擎① 系统听写(桥有 voiceDictate):零配置可用(无持密钥条目也不影响),toggle 聚焦输入框并唤起', async () => {
+    const voiceDictate = vi.fn();
+    (window as unknown as { sunshinex?: unknown }).sunshinex = { pickFolder: () => undefined, voiceDictate };
+    const conn: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { apiKeyPresent: {} } })), // 零持密钥
+    };
+    render(<DesktopHarness conn={conn} recorder={{ start: vi.fn(), stop: vi.fn(async () => ({ blob: new ArrayBuffer(8), mime: 'audio/wav' })), abort: vi.fn() }} />);
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported')); // 系统听写=零配置
+    fireEvent.change(ta(), { target: { value: '前' } });
+    ta().setSelectionRange(1, 1);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
+    });
+    expect(document.activeElement).toBe(ta()); // 听写落点=OS 键盘焦点,先钉输入框
+    expect(voiceDictate).toHaveBeenCalledTimes(1); // 唤起系统语音键入
+    await act(async () => {});
+  });
+
+  it('引擎② 厂商批量转写(桥无 voiceDictate):录音→daemon 转写,无 interim 一次落框', async () => {
     (window as unknown as { sunshinex?: unknown }).sunshinex = { pickFolder: () => undefined };
     const transcribeAudio = vi.fn(async () => ({ text: '桌面听写' }));
     const recorder: VoiceRecorder = {
@@ -98,7 +123,7 @@ describe('useVoiceInput 桌面引擎(壳桥在场:录音→daemon 转写,无 int
     };
     const conn: VoiceConn = {
       transcribeAudio,
-      settings: vi.fn(async () => ({ providers: { apiKeyPresent: { main: true } } })),
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { apiKeyPresent: { main: true } } })),
     };
     render(<DesktopHarness conn={conn} recorder={recorder} />);
     await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported'));
@@ -129,7 +154,7 @@ describe('useVoiceInput 桌面引擎(壳桥在场:录音→daemon 转写,无 int
     };
     const conn: VoiceConn = {
       transcribeAudio,
-      settings: vi.fn(async () => ({ providers: { apiKeyPresent: { main: true } } })),
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { apiKeyPresent: { main: true } } })),
     };
     render(<DesktopHarness conn={conn} recorder={recorder} />);
     await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported'));
@@ -143,7 +168,7 @@ describe('useVoiceInput 桌面引擎(壳桥在场:录音→daemon 转写,无 int
     // 零持密钥档:换 conn 重渲(supported 惰检失败=不可用)
     const poor: VoiceConn = {
       transcribeAudio,
-      settings: vi.fn(async () => ({ providers: { apiKeyPresent: { main: false } } })),
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { apiKeyPresent: { main: false } } })),
     };
     render(<DesktopHarness conn={poor} recorder={recorder} />);
     await waitFor(() => {
@@ -234,14 +259,14 @@ describe('useVoiceInput(听写合成链)', () => {
     expect(screen.getByRole('button', { name: 'voice input' }).textContent).toBe('off');
   });
 
-  it('钩子降级路径:无 API 时 toggle 出「不支持」提示(按钮隐藏由消费面负责,三轮裁定③)', () => {
+  it('钩子降级路径:无 API 但有转写通道 → 批量起录,jsdom 无 mediaDevices 出 HTTPS 提示', async () => {
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
     render(<Harness />);
-    act(() => {
+    await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
     });
-    expect(screen.getByRole('status').textContent).toContain('语音识别');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('HTTPS'));
   });
 
   it('桌面壳态(壳桥 window.sunshinex 在场):supported=false(Electron 缺语音服务,消费面不渲染)', () => {
@@ -256,10 +281,112 @@ describe('useVoiceInput(听写合成链)', () => {
   });
 });
 
+describe('useVoiceInput 浏览器降级(Web Speech 不可达 → 录音转写;远程页/国内网络常态)', () => {
+  /** 起听即 network 错的识别桩(模拟谷歌语音服务不可达) */
+  class NetFailRec {
+    static latest: NetFailRec | null = null;
+    lang = '';
+    continuous = false;
+    interimResults = false;
+    onresult: ((e: unknown) => void) | null = null;
+    onerror: ((e: { error: string }) => void) | null = null;
+    onend: (() => void) | null = null;
+    constructor() {
+      NetFailRec.latest = this;
+    }
+    start(): void {
+      setTimeout(() => this.onerror?.({ error: 'network' }), 0);
+    }
+    stop(): void {}
+    abort(): void {}
+  }
+
+  it('起听遇 network 致命错:自动降级录音转写(起录音机),收束后文本落框;降级闸后续直走批量', async () => {
+    (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = NetFailRec;
+    const transcribeAudio = vi.fn(async () => ({ text: '降级转写' }));
+    const recorder: VoiceRecorder = {
+      start: vi.fn(async () => undefined),
+      stop: vi.fn(async () => ({ blob: new ArrayBuffer(8), mime: 'audio/wav' })),
+      abort: vi.fn(),
+    };
+    const conn: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })),
+      transcribeAudio,
+    };
+    function FallbackHarness(): JSX.Element {
+      const [text, setText] = useState('');
+      const ref = useRef<HTMLTextAreaElement | null>(null);
+      const voice = useVoiceInput({ input: text, setValue: setText, inputRef: ref, conn, recorderFactory: () => recorder });
+      return (
+        <>
+          <span role="note">{voice.supported ? 'voice-supported' : 'voice-unsupported'}</span>
+          <textarea ref={ref} aria-label="ta" value={text} onChange={(e) => setText(e.target.value)} />
+          <button type="button" aria-label={voice.listening ? 'stop voice input' : 'voice input'} onClick={voice.toggle}>
+            {voice.transcribing ? 'busy' : voice.listening ? 'on' : 'off'}
+          </button>
+          {voice.error !== null && <div role="status">{voice.error}</div>}
+        </>
+      );
+    }
+    render(<FallbackHarness />);
+    await screen.findByText('voice-supported'); // API 在场即可用(降级兜底)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' })); // 起听→network 错→自动起录
+    });
+    await waitFor(() => expect(recorder.start).toHaveBeenCalled()); // 无缝切录音机
+    expect(screen.getByRole('button', { name: 'stop voice input' }).textContent).toBe('on');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'stop voice input' })); // 收束→转写
+    });
+    await waitFor(() => expect(transcribeAudio).toHaveBeenCalled());
+    await waitFor(() => expect(ta().value).toBe('降级转写'));
+    // 降级闸:第二次点击直走批量(不再碰打不通的识别桩)
+    expect(NetFailRec.latest).not.toBeNull();
+    const callsBefore = NetFailRec.latest ? 1 : 0;
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
+    });
+    await waitFor(() => expect(recorder.start).toHaveBeenCalledTimes(2));
+    expect((NetFailRec.latest === null ? 0 : 1)).toBe(callsBefore); // 识别桩未被再次实例化
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'stop voice input' }));
+    });
+    await waitFor(() => expect(transcribeAudio).toHaveBeenCalledTimes(2));
+  });
+
+  it('无识别 API 且无转写通道 → 「不支持」老文案', async () => {
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+    const noBatch: VoiceConn = { settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })) };
+    render(<Harness conn={noBatch} />);
+    await screen.findByText('voice-unsupported');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
+    });
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('不支持语音识别'));
+  });
+
+  it('页面无 mediaDevices(非安全上下文/http 远程)→ 批量起录出 HTTPS 提示', async () => {
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+    const withBatch: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })),
+      transcribeAudio: vi.fn(async () => ({ text: 'x' })),
+    };
+    render(<Harness conn={withBatch} />);
+    await screen.findByText('voice-supported'); // 转写通道在场即可用
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' })); // 直走批量→jsdom 无 mediaDevices
+    });
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('HTTPS'));
+  });
+});
+
 describe('useVoiceInput 快捷键裁决(composer.voice/Alt+V 缺省,voice-bus 首问即答)', () => {
-  it('可见面响应:Alt+V 起听并消费键;再按收束(键面与按钮点击同路 toggle)', () => {
+  it('可见面响应:Alt+V 起听并消费键;再按收束(键面与按钮点击同路 toggle)', async () => {
     const uninstall = installShortcutDispatcher();
     render(<Harness />);
+    await screen.findByText('voice-supported'); // 等可用性惰检落地(开关轮:缺省关)
     const e1 = kd('v', { altKey: true });
     act(() => {
       window.dispatchEvent(e1); // act 包裹:setListening 的受控重渲同步落 DOM
@@ -275,12 +402,12 @@ describe('useVoiceInput 快捷键裁决(composer.voice/Alt+V 缺省,voice-bus �
     uninstall();
   });
 
-  it('inert 隐藏页签(keep-alive)让位:不响应不消费', () => {
+  it('inert 隐藏页签(keep-alive)让位:不响应不消费', async () => {
     const uninstall = installShortcutDispatcher();
     function InertHarness(): JSX.Element {
       const [text, setText] = useState('');
       const ref = useRef<HTMLTextAreaElement | null>(null);
-      const voice = useVoiceInput({ input: text, setValue: setText, inputRef: ref });
+      const voice = useVoiceInput({ input: text, setValue: setText, inputRef: ref, conn: SETTINGS_CONN });
       return (
         <div ref={(el) => el?.setAttribute('inert', '')}>
           <textarea ref={ref} aria-label="ta" value={text} onChange={(e) => setText(e.target.value)} />
@@ -291,6 +418,7 @@ describe('useVoiceInput 快捷键裁决(composer.voice/Alt+V 缺省,voice-bus �
       );
     }
     render(<InertHarness />);
+    await act(async () => {}); // 等惰检微任务队列清空(结果与让位无关,仅求稳定)
     const e = kd('v', { altKey: true });
     act(() => {
       window.dispatchEvent(e);
@@ -300,10 +428,13 @@ describe('useVoiceInput 快捷键裁决(composer.voice/Alt+V 缺省,voice-bus �
     uninstall();
   });
 
-  it('双面挂载:首个可见面独占响应,不双触发', () => {
+  it('双面挂载:首个可见面独占响应,不双触发', async () => {
     const uninstall = installShortcutDispatcher();
     const one = render(<Harness />);
     const two = render(<Harness />);
+    await waitFor(() => {
+      expect(screen.getAllByText('voice-supported')).toHaveLength(2);
+    });
     const e = kd('v', { altKey: true });
     act(() => {
       window.dispatchEvent(e);
@@ -323,11 +454,13 @@ describe('useVoiceInput 快捷键裁决(composer.voice/Alt+V 缺省,voice-bus �
     uninstall();
   });
 
-  it('语音不可用(API 缺席):Alt+V 放行不拦(裁定③的键面延伸)', () => {
+  it('语音不可用(API 缺席且无转写通道):Alt+V 放行不拦(裁定③的键面延伸)', async () => {
     const uninstall = installShortcutDispatcher();
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
-    render(<Harness />);
+    const noBatch: VoiceConn = { settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })) };
+    render(<Harness conn={noBatch} />);
+    await screen.findByText('voice-unsupported'); // 惰检收口(API 缺席且无转写通道=不可用)
     const e = kd('v', { altKey: true });
     act(() => {
       window.dispatchEvent(e);

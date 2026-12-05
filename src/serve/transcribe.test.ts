@@ -33,9 +33,20 @@ const okFetch = (asserts?: (url: string, init: RequestInit) => void): typeof fet
   return fn;
 };
 
+const ON = { SUNSHINEX_VOICE_INPUT: 'on' };
+
+test('总开关缺省/关 → 503 voice-input-disabled(裁定「默认不开启」;GUI 面按钮已隐,此处兜底旁路)', async () => {
+  for (const env of [{}, { SUNSHINEX_VOICE_INPUT: 'off' }]) {
+    const { sent, run } = harness({ providers: [{ name: 'a', baseUrl: 'https://x' }], resolveKey: () => 'k', env }, { audio: 'aGk=' });
+    await run();
+    assert.equal(sent[0]!.status, 503);
+    assert.equal(sent[0]!.body['error'], 'voice-input-disabled');
+  }
+});
+
 test('audio 缺/非串 → 400', async () => {
   for (const body of [{}, { audio: 123 }, { mime: 'audio/wav' }]) {
-    const { sent, run } = harness(undefined, body);
+    const { sent, run } = harness({ env: ON }, body);
     await run();
     assert.equal(sent[0]!.status, 400);
     assert.ok(String(sent[0]!.body['error']).includes('audio required'));
@@ -44,24 +55,24 @@ test('audio 缺/非串 → 400', async () => {
 
 test('指名条目不存在 → 404;存在但密钥缺 → 503 provider-key-missing', async () => {
   const providers = [{ name: 'a', baseUrl: 'https://x/v1' }];
-  const missing = harness({ providers, resolveKey: () => undefined, env: { SUNSHINEX_TRANSCRIBE_PROVIDER: 'ghost' } }, { audio: 'aGk=' });
+  const missing = harness({ providers, resolveKey: () => undefined, env: { ...ON, SUNSHINEX_TRANSCRIBE_PROVIDER: 'ghost' } }, { audio: 'aGk=' });
   await missing.run();
   assert.equal(missing.sent[0]!.status, 404);
   assert.ok(String(missing.sent[0]!.body['error']).includes('ghost'));
 
-  const nokey = harness({ providers, resolveKey: () => undefined, env: { SUNSHINEX_TRANSCRIBE_PROVIDER: 'a' } }, { audio: 'aGk=' });
+  const nokey = harness({ providers, resolveKey: () => undefined, env: { ...ON, SUNSHINEX_TRANSCRIBE_PROVIDER: 'a' } }, { audio: 'aGk=' });
   await nokey.run();
   assert.equal(nokey.sent[0]!.status, 503);
   assert.equal(nokey.sent[0]!.body['error'], 'transcribe-provider-key-missing');
 });
 
 test('零条目/无持密钥条目 → 503 transcribe-not-configured', async () => {
-  const none = harness({ providers: [], env: {} }, { audio: 'aGk=' });
+  const none = harness({ providers: [], env: ON }, { audio: 'aGk=' });
   await none.run();
   assert.equal(none.sent[0]!.status, 503);
   assert.equal(none.sent[0]!.body['error'], 'transcribe-not-configured');
 
-  const unkeyed = harness({ providers: [{ name: 'a', baseUrl: 'https://x/v1' }], resolveKey: () => undefined, env: {} }, { audio: 'aGk=' });
+  const unkeyed = harness({ providers: [{ name: 'a', baseUrl: 'https://x/v1' }], resolveKey: () => undefined, env: ON }, { audio: 'aGk=' });
   await unkeyed.run();
   assert.equal(unkeyed.sent[0]!.status, 503);
   assert.equal(unkeyed.sent[0]!.body['error'], 'transcribe-not-configured');
@@ -75,7 +86,7 @@ test('出站形状:baseUrl 去尾斜杠拼 /audio/transcriptions、Bearer 密钥
     { name: 'main', baseUrl: 'https://gw.example/v1/' },
   ];
   const { sent, run } = harness(
-    { providers, resolveKey: (n) => (n === 'main' ? 'sk-test' : undefined), env: { SUNSHINEX_TRANSCRIBE_MODEL: 'SenseVoiceSmall' }, fetchImpl },
+    { providers, resolveKey: (n) => (n === 'main' ? 'sk-test' : undefined), env: { ...ON, SUNSHINEX_TRANSCRIBE_MODEL: 'SenseVoiceSmall' }, fetchImpl },
     { audio: 'aGk=', mime: 'audio/wav' },
   );
   await run();
@@ -94,7 +105,7 @@ test('出站形状:baseUrl 去尾斜杠拼 /audio/transcriptions、Bearer 密钥
 test('模型缺省 whisper-1;上游非 ok → 502 透 status/detail', async () => {
   const bad: typeof fetch = (async () =>
     ({ ok: false, status: 422, text: async () => 'unsupported model' }) as unknown as Response) as typeof fetch;
-  const { sent, run } = harness({ providers: [{ name: 'a', baseUrl: 'https://x' }], resolveKey: () => 'k', env: {}, fetchImpl: bad }, { audio: 'aGk=' });
+  const { sent, run } = harness({ providers: [{ name: 'a', baseUrl: 'https://x' }], resolveKey: () => 'k', env: ON, fetchImpl: bad }, { audio: 'aGk=' });
   await run();
   assert.equal(sent[0]!.status, 502);
   assert.ok(String(sent[0]!.body['error']).includes('422'));
@@ -105,7 +116,7 @@ test('上游不可达(fetch 掷) → 502 unreachable', async () => {
   const boom: typeof fetch = (async () => {
     throw new Error('ECONNREFUSED');
   }) as typeof fetch;
-  const { sent, run } = harness({ providers: [{ name: 'a', baseUrl: 'https://x' }], resolveKey: () => 'k', env: {}, fetchImpl: boom }, { audio: 'aGk=' });
+  const { sent, run } = harness({ providers: [{ name: 'a', baseUrl: 'https://x' }], resolveKey: () => 'k', env: ON, fetchImpl: boom }, { audio: 'aGk=' });
   await run();
   assert.equal(sent[0]!.status, 502);
   assert.equal(sent[0]!.body['error'], 'transcription upstream unreachable');

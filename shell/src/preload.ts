@@ -84,4 +84,7 @@ contextBridge.exposeInMainWorld('sunshinex', {
    *  Electron ≥32 File.path 退役,渲染层拿不到拖入项绝对路径——webUtils.getPathForFile 必须在
    *  preload 侧调(官方推荐 contextBridge 暴露形;浏览器态缺席,消费面 ?. 容忍) */
   dropPath: (file: File): string => webUtils.getPathForFile(file),
+  /** 语音听写(2026-12-05 桌面实时听写):渲染层点语音钮/Alt+V 后经此唤起 Windows 语音键入
+   *  (主进程 keybd_event 发 Win+H)——系统面板往焦点输入框逐字打字,实时零配置 */
+  voiceDictate: (): void => void ipcRenderer.send('voice:dictate'),
 });

@@ -132,15 +132,20 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
   channelsDir: { label: { en: 'Channels data directory', zh: '通道数据目录' }, en: 'Channels persistence container directory', zh: '通道持久化容器目录' },
   embeddingBaseUrl: { label: { en: 'Embedding API URL', zh: 'Embedding API 地址' }, en: 'Embedding API base URL', zh: 'Embedding API 地址' },
   embeddingModel: { label: { en: 'Embedding model', zh: 'Embedding 模型' }, en: 'Embedding model id', zh: 'Embedding 模型 id' },
+  voiceInput: {
+    label: { en: 'Voice button', zh: '语音按钮' },
+    en: 'Show the voice button in the message box, off by default',
+    zh: '在输入框显示语音按钮,默认关闭',
+  },
   transcribeProvider: {
-    label: { en: 'Transcription provider', zh: '语音转写提供方' },
-    en: 'Provider name (from providers list) hosting /audio/transcriptions; empty = first provider with an API key',
-    zh: '提供 /audio/transcriptions 的 providers 条目名；留空 = 第一个配了密钥的提供方',
+    label: { en: 'Transcription provider', zh: '转写提供方' },
+    en: 'Empty = first provider with an API key; desktop fallback engine (system dictation is preferred)',
+    zh: '留空 = 第一个配了密钥的提供方(桌面端备选引擎,系统听写优先)',
   },
   transcribeModel: {
-    label: { en: 'Transcription model', zh: '语音转写模型' },
-    en: 'Audio model id at that provider (e.g. whisper-1 / SenseVoiceSmall), default whisper-1 — desktop voice input uses it',
-    zh: '该提供方的音频模型 id（如 whisper-1 / SenseVoiceSmall），缺省 whisper-1 —— 桌面端语音输入消费',
+    label: { en: 'Transcription model', zh: '转写模型' },
+    en: 'e.g. whisper-1 / SenseVoiceSmall, default whisper-1',
+    zh: '如 whisper-1 / SenseVoiceSmall,缺省 whisper-1',
   },
   websearchProvider: { label: { en: 'Search provider', zh: '搜索提供方' }, en: 'Web search provider', zh: '网页搜索提供方' },
   websearchEndpoint: { label: { en: 'Search endpoint', zh: '搜索端点' }, en: 'Web search endpoint', zh: '网页搜索端点' },
@@ -195,6 +200,7 @@ const SELECT_DEFAULT_VALUES: Record<string, string> = {
   agentTeams: 'on',
   terminalDock: 'off',
   websearchProvider: 'bing-html',
+  voiceInput: 'off',
 };
 const modelCombo = (key: string): SettingsFieldDef => ({ key, control: 'combo' });
 
@@ -210,9 +216,9 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
         { v: 'en', l: 'English' },
         { v: 'zh-CN', l: '简体中文' },
       ]), sw('terminalDock')] },
-      // 语音转写(2026-12-05 桌面语音输入):录音 → daemon 代理 → 厂商 /audio/transcriptions;
-      // 提供方留空=首个持密钥条目,模型缺省 whisper-1(浏览器形态走 Web Speech 不经此)
-      { title: { en: 'Voice transcription', zh: '语音转写' }, fields: [text('transcribeProvider'), text('transcribeModel', 'whisper-1')] },
+      // 语音输入(2026-12-05 用户裁定「提供开关,默认不开启」):开关总闸管按钮显隐;
+      // 转写两行为桌面引擎附属配置(浏览器走 Web Speech 不消费),文案已简化
+      { title: { en: 'Voice input', zh: '语音输入' }, fields: [sw('voiceInput'), text('transcribeProvider'), text('transcribeModel', 'whisper-1')] },
     ],
   },
   {

@@ -46,6 +46,10 @@ function makeConn(): Connection {
     replyAsk: vi.fn(async () => undefined),
     sunxGroupMessages: vi.fn(async () => ({ group: { id: 'grp_x', name: '研发群' }, messages, cursor: 2, hasMore: false })),
     sunxGroupSend: vi.fn(async () => ({ ok: true as const, messageId: 'm3', seq: 3, targets: [] })),
+    settings: vi.fn(async () => ({
+      keys: [{ key: 'voiceInput', value: 'on' }],
+      providers: { choices: [{ id: 'm1', model: 'm1' }], apiKeyPresent: { m1: true } },
+    })),
     sunxGroupSearch: vi.fn(async () => ({ results: [] })),
     renameSunxGroup: vi.fn(async () => ({ ok: true as const, group: { id: 'grp_x', name: '研发群' } })),
     createSunxGroup: vi.fn(async () => ({ ok: true as const, group: { id: 'grp_y', name: '新群' } })),
@@ -81,7 +85,7 @@ describe('GroupChatPage', () => {
   });
 
   it('语音输入（2026-12-05 三轮）：空草稿 solo 白底声纹麦独占,落字后无底声纹麦+发送并存', async () => {
-    // 可用性桩(jsdom 无 SpeechRecognition,不桩则语音钮按三轮裁定恒隐)
+    // 可用性桩(jsdom 无 SpeechRecognition,不桩则语音钮按裁定恒隐)
     class FakeVoiceRec {
       lang = '';
       start(): void {}
@@ -92,7 +96,7 @@ describe('GroupChatPage', () => {
     const conn = makeConn();
     render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
     await screen.findByText('研发群');
-    const mic = screen.getByRole('button', { name: 'voice input' });
+    const mic = await screen.findByRole('button', { name: 'voice input' }); // 等可用性惰检落地
     expect(mic.className).toContain('solo');
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
     const input = screen.getByPlaceholderText('使用 @ 选择成员，@全体成员 进行分派') as HTMLTextAreaElement;
