@@ -1,11 +1,19 @@
 import * as pty from 'node-pty';
 import type { IPty } from 'node-pty';
+import { isRemoteRoot } from '../config/root-scheme';
+import type { PtyStreamHandle } from './remote/connection-pool';
 
 /**
  * 通用 pty 会话管理（G8b 终端目录 T2）：daemon 终端路由的进程面单点——spawn 建条目、
  * 64KB 环形缓冲供 WS 重放（T3 专用重放帧消费）、resize/write 直通、kill 幂等、
  * `killAllFor(owner)` 供 daemon dispose/teardown 按会话锚批量清杀（防孤儿 conpty）。
  * 本层零 daemon 依赖：纯进程管理，id/owner 均由调用方（daemon）铸造与解释。
+ * Task 10（spec 2026-11-24 远程工作区 SSH §4/§8）增远程分支：cwd=`ssh://` 形态经 daemon
+ * 注入的 remotePtyFactory 产 PtyStreamHandle（池 ready 通道 openPty），由 SshPtySession
+ * 包装为同一 PtySession 面——owner/replay/回收（killAllFor/replaysFor/注销）逻辑全复用
+ * 现行注册表；replay 语义不变（环形/回种/CPR 防线外提 PtySessionBase 基类两实现共用）。
+ * `bash -lc 'cd <path> && exec bash -i'` 命令形态落在 openPty 实现面（connection-pool,
+ * 与 server 拉起同 bash 前提），本层不感知命令细节。
  */
 
 /** spawn 入参（daemon 传入；`owner` 为 daemon 会话 id——killAllFor 的清杀锚） */
@@ -32,6 +40,13 @@ interface PtySession {
 export const RING_LIMIT = 65536;
 
 /**
+ * 远程 pty 工厂（daemon 注入，Task 10 控制器裁定 remotePtyFactory）：cwd=`ssh://` 形态 →
+ * 池 ready 通道 openPty 产 PtyStreamHandle。dims 第二参把初始窗面送进 openPty（shell pty
+ * 请求必带 cols/rows；cwd 单参表达不了——对简报 `remotePtyFactory(cwd)` 的最小扩形）。
+ */
+export type RemotePtyFactory = (cwd: string, dims: { cols: number; rows: number }) => Promise<PtyStreamHandle>;
+
+/**
  * win32 收口所需的 node-pty 1.1.0 内部形（仅 ConPTY 收口用，全部可选——内部结构变更时
  * 自动退化为 no-op 而非崩溃；非 win32 平台不触达）
  */
@@ -40,11 +55,14 @@ interface WinPtyAgentInternals {
   readonly _conoutSocketWorker?: { dispose?: () => void };
 }
 
-/** PtySession 实现：环形缓冲 + 多订阅回调数组 + exit 注销回-manager */
-class PtySessionImpl implements PtySession {
+/**
+ * PtySession 数据面基类（Task 10 从 PtySessionImpl 外提）：环形回放/回种历史/CPR ESC[6n
+ * 应答防线/订阅回调/exit 注销编排——本地 node-pty 与远程 ssh2 channel 两实现共用一套，
+ * replay 语义逐字节同（T10「replay 语义不变——数据流同接口」裁定）。子类只供三个传输触点
+ * （doWrite/doResize/doKill）与两个事件入口（pump=输出块、finish=退出码）。
+ */
+abstract class PtySessionBase implements PtySession {
   readonly id: string;
-  private readonly proc: IPty;
-  private readonly unregister: () => void;
   private ring = '';
   /** 回种历史与实时环分存:新壳输出(ConPTY 每次 resize 整屏重绘)只挤实时环,不挤掉历史 */
   private readonly history: string;
@@ -57,24 +75,41 @@ class PtySessionImpl implements PtySession {
   private exited = false;
   private killedByUs = false;
 
-  constructor(id: string, proc: IPty, unregister: () => void, seed = '') {
+  constructor(id: string, private readonly unregister: () => void, rows: number, seed = '') {
     this.id = id;
-    this.proc = proc;
-    this.unregister = unregister;
     this.history = seed === '' ? '' : `${seed.slice(-RING_LIMIT)}\r\n`;
     if (this.history !== '') {
-      // 续屏 shell 以 inherit cursor 启动(见 spawn):首帧 ESC[6n 等终端报光标位置才开始输出。
+      // 续屏 shell 以 inherit cursor 启动(见 PtySessionImpl):首帧 ESC[6n 等终端报光标位置才开始输出。
       // 终端迟迟不连/不答则 shell 永挂——兜底按「光标在末行」代答
       this.cprFallback = setTimeout(() => {
-        if (!this.cprAnswered && !this.exited) this.write(`\x1b[${proc.rows};1R`);
+        if (!this.cprAnswered && !this.exited) this.doWrite(`\x1b[${rows};1R`);
       }, 5000);
     }
-    proc.onData((data) => {
-      this.ring += data;
-      if (this.ring.length > RING_LIMIT) this.ring = this.ring.slice(-RING_LIMIT);
-      for (const cb of this.dataCbs) cb(data);
-    });
-    proc.onExit(({ exitCode }) => this.handleExit(exitCode));
+  }
+
+  /** 输出块入口（传输层 data 事件）：环形缓冲 + 订阅分发 */
+  protected pump(data: string): void {
+    this.ring += data;
+    if (this.ring.length > RING_LIMIT) this.ring = this.ring.slice(-RING_LIMIT);
+    for (const cb of this.dataCbs) cb(data);
+  }
+
+  /** 退出单点：注销先行（订阅者内 has 已→false）→ 订阅回放 → 传输层收尾钩子 */
+  protected finish(exitCode: number): void {
+    if (this.exited) return;                   // 双发兜底(exit 事件仅一次,防御性)
+    this.exited = true;
+    if (this.cprFallback !== undefined) clearTimeout(this.cprFallback);
+    this.unregister();
+    for (const cb of this.exitCbs) cb(exitCode);
+    this.onExited();
+  }
+
+  /** 退出后传输层收尾钩子（本地=win32 ConPTY 补刀；远程=无） */
+  protected onExited(): void {}
+
+  /** kill 已标记（本地 ConPTY 收口分支判据：kill 路径 node-pty 自会 dispose） */
+  protected get wasKilledByUs(): boolean {
+    return this.killedByUs;
   }
 
   write(data: string): void {
@@ -83,20 +118,19 @@ class PtySessionImpl implements PtySession {
       this.cprAnswered = true;
       if (this.cprFallback !== undefined) clearTimeout(this.cprFallback);
     }
-    this.proc.write(data);
+    this.doWrite(data);
   }
 
   resize(cols: number, rows: number): void {
-    if (this.exited) return;                   // conpty 已 exit 后 resize 会 throw(agent 守卫)
-    if (cols === this.proc.cols && rows === this.proc.rows) return; // 同尺寸不转发:ConPTY 每次 resize 整屏重绘
-    this.proc.resize(cols, rows);
+    if (this.exited) return;                   // 已退出的传输层 resize 会 throw(本地 agent 守卫)
+    this.doResize(cols, rows);
   }
 
   kill(): void {
     if (this.exited || this.killedByUs) return; // 幂等（重复 kill/kill 后 exit 双触达均静默）
     this.killedByUs = true;
     this.unregister();                         // 同步摘条目：killAllFor 后 size 即归零（不等 exit 事件）
-    this.proc.kill();                          // exit 事件仍会异步送达 onExit 订阅者
+    this.doKill();                             // exit 事件仍会异步送达 onExit 订阅者
   }
 
   replay(): string {
@@ -112,13 +146,30 @@ class PtySessionImpl implements PtySession {
     this.exitCbs.push(cb);
   }
 
-  private handleExit(exitCode: number): void {
-    if (this.exited) return;                   // conpty 双发兜底(exit 事件仅一次,防御性)
-    this.exited = true;
-    if (this.cprFallback !== undefined) clearTimeout(this.cprFallback);
-    this.unregister();                         // 注销先行：onExit 回调内 has 已→false
-    for (const cb of this.exitCbs) cb(exitCode);
-    this.closeConptyIfNeeded();
+  protected abstract doWrite(data: string): void;
+  protected abstract doResize(cols: number, rows: number): void;
+  protected abstract doKill(): void;
+}
+
+/** PtySession 本地实现：node-pty 进程面（环形/CPR/订阅面在基类） */
+class PtySessionImpl extends PtySessionBase {
+  constructor(id: string, private readonly proc: IPty, unregister: () => void, seed = '') {
+    super(id, unregister, proc.rows, seed);
+    proc.onData((data) => this.pump(data));
+    proc.onExit(({ exitCode }) => this.finish(exitCode));
+  }
+
+  protected doWrite(data: string): void {
+    this.proc.write(data);
+  }
+
+  protected doResize(cols: number, rows: number): void {
+    if (cols === this.proc.cols && rows === this.proc.rows) return; // 同尺寸不转发:ConPTY 每次 resize 整屏重绘
+    this.proc.resize(cols, rows);
+  }
+
+  protected doKill(): void {
+    this.proc.kill();
   }
 
   /**
@@ -128,8 +179,8 @@ class PtySessionImpl implements PtySession {
    * 故仅在自然退出（!killedByUs）时补刀：destroy inSocket + dispose conout worker
    * （后者 1s drain 后 worker.terminate()）。全部走可选内部形：探测不到即跳过。
    */
-  private closeConptyIfNeeded(): void {
-    if (process.platform !== 'win32' || this.killedByUs) return;
+  protected override onExited(): void {
+    if (process.platform !== 'win32' || this.wasKilledByUs) return;
     try {
       const agent = (this.proc as unknown as { _agent?: WinPtyAgentInternals })._agent;
       agent?._inSocket?.destroy?.();
@@ -140,19 +191,75 @@ class PtySessionImpl implements PtySession {
   }
 }
 
+/**
+ * PtySession 远程实现（Task 10）：包装 PtyStreamHandle（池 ready 通道 openPty 产物——ssh2
+ * exec 带 `{pty:true, term:'xterm-256color'}` 通道跑 `bash -lc 'cd <path> && exec bash -i'`，
+ * 命令形态见 connection-pool.openPty）。六面桥接：channel 'data' → pump（环形回放/订阅）；
+ * write → channel.write；resize → handle.resize（channel.setWindow）；kill → handle.kill
+ * （SIGKILL+关通道兜底；幂等/注销由基类承担）；exit → handle.exited 落定即 finish——通道
+ * close 未带 exit 时 exitCode=null 按 0 报（GUI 只判「退场」，语义与本地 shell 自然退出一致）。
+ */
+export class SshPtySession extends PtySessionBase {
+  constructor(id: string, private readonly handle: PtyStreamHandle, unregister: () => void, rows: number, seed = '') {
+    super(id, unregister, rows, seed);
+    handle.channel.on('data', (c: Buffer | string) => this.pump(typeof c === 'string' ? c : c.toString('utf8')));
+    void handle.exited.then((r) => this.finish(r.exitCode ?? 0));
+  }
+
+  protected doWrite(data: string): void {
+    try {
+      this.handle.channel.write(data);
+    } catch {
+      /* 通道已死：exited 落定前的窄竞态窗，静默（基类 finish 随 exited promise 送达） */
+    }
+  }
+
+  protected doResize(cols: number, rows: number): void {
+    this.handle.resize(cols, rows);
+  }
+
+  protected doKill(): void {
+    this.handle.kill();
+  }
+}
+
 /** pty 会话注册表：id → 会话；条目内联 owner 供 killAllFor 反查 */
 interface PtyEntry {
   readonly owner: string;
-  readonly session: PtySessionImpl;
+  readonly session: PtySession;                // 本地/远程两实现同一面（Task 10 收窄为接口）
 }
 
 /** PtyManager：daemon 持有的 pty 总注册表（spawn/get/ownerOf/has/kill/killAllFor/size） */
 export class PtyManager {
   private readonly sessions = new Map<string, PtyEntry>();
+  private remotePtyFactory: RemotePtyFactory | undefined;
 
-  /** spawn 真进程建条目；id 撞名 throw（不先建进程，防泄漏） */
-  spawn(id: string, opts: PtySpawnOptions): PtySession {
+  /** 注入/撤销远程 pty 工厂（daemon 构造期一行；测试假 handle 同缝——handlers 不 import 池单例） */
+  setRemotePtyFactory(fn: RemotePtyFactory | undefined): void {
+    this.remotePtyFactory = fn;
+  }
+
+  /**
+   * spawn 真进程建条目；id 撞名 throw（不先建进程，防泄漏）。cwd=`ssh://` 远程形态走注入
+   * 工厂（Task 10）：openPty 是异步面，本方法整 async（本地分支多一次微任务 await，行为
+   * 不变）；工厂缺席/未连接/通道 openPty 失败 throw 中文错——调用方（allocPty）catch 转 400。
+   */
+  async spawn(id: string, opts: PtySpawnOptions): Promise<PtySession> {
     if (this.sessions.has(id)) throw new Error(`pty id exists: ${id}`);
+    if (isRemoteRoot(opts.cwd)) {
+      if (this.remotePtyFactory === undefined) {
+        throw new Error('远程终端面未装配:当前守护进程不支持远程目录终端');
+      }
+      const handle = await this.remotePtyFactory(opts.cwd, { cols: opts.cols, rows: opts.rows });
+      // 工厂在途窗的撞名兜底：同 id 二次 spawn 已在途——弃 handle（关通道防孤儿）再报撞名
+      if (this.sessions.has(id)) {
+        try { handle.kill(); } catch { /* 已断 */ }
+        throw new Error(`pty id exists: ${id}`);
+      }
+      const session = new SshPtySession(id, handle, () => { this.sessions.delete(id); }, opts.rows, opts.seed);
+      this.sessions.set(id, { owner: opts.owner, session });
+      return session;
+    }
     const proc = pty.spawn(opts.file, [...opts.args], {
       cwd: opts.cwd,
       cols: opts.cols,

@@ -360,6 +360,17 @@ export class GuiDaemon {
         return undefined;
       }
     });
+    // Task 10 pty 远程分支注入:cwd=ssh:// 形态的终端经池 ready 通道 openPty(未连接 throw 中文错
+    // →allocPty 400;路径取 URI path 段,§3 裁定 daemon 不对远程路径跑本地 path API)。App 级终端
+    // v1 仅本地(pty-handlers 400 拒),本工厂只服务会话维终端页签
+    this.ptyManager.setRemotePtyFactory(async (cwd, dims) => {
+      const { hostId, path: remotePath } = parseRemoteRoot(cwd);
+      const ch = this.remotePool.channelIfReady(hostId);
+      if (ch === undefined) {
+        throw new Error(`远程主机未连接(${hostId}):请先连接该远程主机(设置 → 远程主机 → 连接测试通过)后再打开远程终端`);
+      }
+      return ch.openPty({ cwd: remotePath, cols: dims.cols, rows: dims.rows });
+    });
     this.staticRoot = opts.staticRoot ?? path.resolve('dist-gui');
     this.model = opts.model;
     this.providerRoot = opts.providerRoot ?? process.cwd();
@@ -978,9 +989,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 通道引擎收口（channels Task 8，与 schedule 引擎同位、先停外连）：适配器全量 stop + 投影摘帧
     // 订阅——外连面在 WS/HTTP/会话收口前断（挂起审批表 engine 内保留，重启不丢回执面）
     this.channelsEngine.stop();
-    // 远程连接池收口（Task 6）：拆协议会话(exec 通道 end→远程 server stdin EOF 自杀)+断 ssh2 Client
-    // ——外连面同序先行;在跑 run 的在途 execWait 由协议会话断链路径 reject(EXEC_FAILED),0b 步中止收口兜底
-    this.remotePool.close();
     // 归档保留期清扫器摘除（与 schedule 引擎同生命周期）
     this.retentionSweeper?.stop();
     this.retentionSweeper = undefined;
@@ -1020,10 +1028,17 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     for (const rt of this.sessions.values()) rt.flushJournalSync();
     // 0c) pty 全量插杀（G8b T3，teardown 插杀处之二）：逐会话 killAllFor 覆盖全部条目（owner 恒为
     //     会话 id——daemon 持 manager、session.ts 不引 pty 的 serve 分层面）。kill 同步注销，exit 帧
-    //     异步送达在线 pty WS（尽力投递，网络面下一拍收口）；防孤儿 conpty 拖住 daemon close
+    //     异步送达在线 pty WS（尽力投递，网络面下一拍收口）；防孤儿 conpty 拖住 daemon close。
+    //     Task 10 收口序裁定:**先于 remotePool.close()**——池拆线会令远程 pty 通道（ssh2 channel）
+    //     异步 exit 注销,注销条目不进 allReplays/replaysFor 收存面;先 seal（replay 落盘+回种源）后
+    //     拆池,远程终端的尾屏才不丢（本地 pty 先杀与池无交互,序不变）
     for (const [id, rt] of [...this.sessions.entries()]) {
       this.sealAndKillPtyFor(id, rt.attachedJournalId);
     }
+    // 远程连接池收口（Task 6,Task 10 收口序后移至此）:拆协议会话(exec 通道 end→远程 server stdin
+    // EOF 自杀)+断 ssh2 Client——在跑 run 的在途 execWait 由协议会话断链路径 reject(EXEC_FAILED)
+    // （0b 步已先中止,此处是残余兜底）;远程 pty 通道随 Client end 异步收口（replay 已 seal）
+    this.remotePool.close();
     // 1) WS 面先收（daemon-ws hub.close：停 ping 计时器，逐连接 1001 Going Away 后 wss.close，
     //    pty 专用 WS 同拍退场）——先于 HTTP server close，升级连接与请求连接同序退场，server close
     //    时无存活的升级套接字拖尾

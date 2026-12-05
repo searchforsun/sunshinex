@@ -152,9 +152,12 @@ export function resolveArchive(bundleDir: string): RemoteServerArchive & { versi
   return { bundlePath, version: manifest.version, sha256: manifest.sha256 };
 }
 
-/** 协议通道(RawChannel 基类复用 sftp 面 + openPty,exec 三方法改走协议会话;见头注 (d))。 */
+/** 协议通道(RawChannel 基类复用 sftp 面 + openPty,exec 三方法改走协议会话;见头注 (d))。
+ *  Task 10 ②③:ping/onLost 两面桥接协议会话——池通道级心跳的探活请求(server v1 方法面 ping
+ *  直通)与通道死亡监视(协议会话断链转接池既有断线重连)。裸 RawChannel 不实现两面(可选面,
+ *  池自动降级跳过)。 */
 class LauncherChannel extends RawChannel {
-  constructor(client: ssh2.Client, private readonly session: ProtocolSession, opts: PoolOptions = {}) {
+  constructor(client: ssh2.Client, private readonly session: ProtocolSession, opts: PoolOptions = {}, private readonly lostCbs: Array<(e: Error) => void> = []) {
     super(client, opts);
   }
 
@@ -168,6 +171,16 @@ class LauncherChannel extends RawChannel {
 
   override async execKill(execId: string, signal?: string): Promise<void> {
     await this.session.execKill(execId, signal);
+  }
+
+  /** 协议 ping(Task 10 ②):池心跳探活——server v1 方法面 ping,结果形状不关心,只判成败。 */
+  ping(): Promise<void> {
+    return this.session.request('ping', {}).then(() => undefined);
+  }
+
+  /** 通道死亡监视(Task 10 ③):协议会话断链(onBroken)回传全部订阅者(池挂的终结监视)。 */
+  onLost(cb: (err: Error) => void): void {
+    this.lostCbs.push(cb);
   }
 
   /** 协议会话收口 + exec 通道 end(SFTP 子系统随连接生命周期,不单独收——头注裁定)。 */
@@ -200,10 +213,12 @@ export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client) 
     });
     // server stderr = 日志(不入协议)→ 诊断出口直透
     stream.stderr?.on('data', (c: Buffer) => onDiag(c.toString('utf8').replace(/\n$/, '')));
-    // (c) 协议会话握手(hello 10s;protocol/版本校验不符明确报错)
+    // (c) 协议会话握手(hello 10s;protocol/版本校验不符明确报错)。onBroken=通道死亡回传
+    // (Task 10 ③):断链经 lostCbs 转接 LauncherChannel.onLost 订阅者(池挂的终结监视)
+    const lostCbs: Array<(e: Error) => void> = [];
     const session = new ProtocolSession(
       { stdin: stream, stdout: stream, end: () => stream.end() },
-      { expectedVersion: archive.version, onDiagnostics: onDiag },
+      { expectedVersion: archive.version, onDiagnostics: onDiag, onBroken: (err) => { for (const cb of lostCbs) cb(err); } },
     );
     try {
       await session.handshake();
@@ -217,6 +232,6 @@ export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client) 
       throw e;
     }
     // (d) RemoteChannel:exec 走协议;sftp/openPty 复用 RawChannel 基类(同一 Client)
-    return new LauncherChannel(conn, session);
+    return new LauncherChannel(conn, session, {}, lostCbs);
   };
 }

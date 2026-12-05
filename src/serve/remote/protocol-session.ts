@@ -44,6 +44,10 @@ export interface ProtocolSessionOpts {
   expectedVersion?: string;
   /** 诊断行出口(server stderr 直透/噪音行/超时记录);缺省丢弃 */
   onDiagnostics?: (line: string) => void;
+  /** 通道死亡回传(Task 10 自愈③):teardown(任何原因:stdin end/通道 close/协议解析失败/
+   *  主动 close)即回调 err——launcher 经此把断链转接给池 onLost 监视面(既有断线重连)。
+   *  主动 close 也触发:池拆线路径 onConnectionLost 由 closed 标志/条目比对天然去重,无害 */
+  onBroken?: (err: Error) => void;
 }
 
 /** exec 流面(通道 RawChannel 对齐:onStream(stream, chunk))。 */
@@ -71,6 +75,7 @@ export class ProtocolSession {
   private readonly resTimeoutMs: number;
   private readonly expectedVersion?: string;
   private readonly onDiag: (line: string) => void;
+  private readonly onBroken?: (err: Error) => void;
   private closed = false;
   private buf = '';
   /** 噪音窗(hello 前)开关:hello 落地即转严格解析(FrameParser 接管残余缓冲) */
@@ -86,6 +91,7 @@ export class ProtocolSession {
     this.resTimeoutMs = opts.resTimeoutMs ?? 30_000;
     this.expectedVersion = opts.expectedVersion;
     this.onDiag = opts.onDiagnostics ?? (() => {});
+    this.onBroken = opts.onBroken;
     duplex.stdout.on('data', (c: Buffer | string) => this.feed(typeof c === 'string' ? c : c.toString('utf8')));
     // 断链双事件(ssh2 通道发 close;子进程 pipe 发 end+close):幂等 teardown
     duplex.stdout.on('end', () => this.teardown());
@@ -410,6 +416,7 @@ export class ProtocolSession {
       clearTimeout(w.timer);
       w.no(err);
     }
+    this.onBroken?.(err); // 通道死亡回传(Task 10 自愈③,单飞 teardown 内恰一次)
     this.onDiag('[sunx-remote] 协议会话已断开收口');
   }
 }

@@ -4,9 +4,14 @@ import { clearReplay, loadReplay, saveReplay } from './pty-replay-store';
 import { defaultScratchRoot, DEFAULT_ROOT_LITERAL } from './session-lifecycle';
 import type { SessionRuntime } from './session';
 import type { PtyManager } from './pty';
+import { isRemoteRoot } from '../config/root-scheme';
 
 /** pty 面 HTTP 处理器（D31 批3 拆分自 daemon.ts 类）：alloc（会话内分配伪终端，ptyId 铸造经 io
  *  回调注入——daemon 持单调 seq）/kill。WS 帧中继不在此（attachWs 升级路径留 daemon 传输域）。
+ *  Task 10（spec 2026-11-24 远程工作区 SSH §4/§8）：spawn 改 await PtyManager.spawn（远程分支
+ *  openPty 异步面），工厂缺席/未连接/openPty 失败的 throw 统一 catch 转 400 中文透出；App 级
+ *  终端（handleAppPtyAlloc）v1 仅本地——远程 root 400「App 级终端暂不支持远程目录」（远程 root
+ *  的终端入口在会话维终端页签）。
  */
 
 export interface PtyHandlerIo {
@@ -25,7 +30,8 @@ async function allocPty(
   io: PtyHandlerIo,
   req: http.IncomingMessage,
   res: http.ServerResponse,
-  /** 校验后调用(错误优先级保序:400 形状错先于 404 定位错);undefined=已回 404。
+  /** 校验后调用(错误优先级保序:400 形状错先于 404 定位错);undefined=响应已回(404 定位错/
+   *  Task 10 App 级远程 400),调用方直返。
    *  2026-11-14 用户实测「欢迎页终端默认打开报错」根修:resolve 改收单次 readJson 的解析体——
    *  此前 handleAppPtyAlloc 自读一次(root)+本函数再读一次(cols/rows),请求流只可消费一次,
    *  第二读恒空流 400 'invalid json body',/app/pty 全坏(cols/rows 进 allocPty 起未再被测) */
@@ -51,16 +57,23 @@ async function allocPty(
   const prev = typeof body?.prevPtyId === 'string' && body.prevPtyId !== '' ? body.prevPtyId : undefined;
   const seed = prev !== undefined ? loadReplay(prev) : undefined;
   const file = shellFile();
-  io.ptyManager.spawn(ptyId, {
-    file,
-    args: shellArgs(),
-    cwd: located.cwd,
-    cols,
-    rows,
-    owner: located.owner,
-    env: process.env as Record<string, string>,
-    seed,
-  });
+  // spawn 异步面（Task 10 远程分支 openPty）：工厂缺席/远程未连接/通道 openPty 失败的 throw
+  // 统一 400 中文透出——远程终端失败是可预期的用户面错误（比 dispatch 兜底 500 更可读）
+  try {
+    await io.ptyManager.spawn(ptyId, {
+      file,
+      args: shellArgs(),
+      cwd: located.cwd,
+      cols,
+      rows,
+      owner: located.owner,
+      env: process.env as Record<string, string>,
+      seed,
+    });
+  } catch (e) {
+    io.send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+    return;
+  }
   if (prev !== undefined) clearReplay(prev);
   io.send(res, 200, { ptyId });
 }
@@ -90,7 +103,9 @@ export function handlePtyKill(io: PtyHandlerIo, res: http.ServerResponse, id: st
 }
 
 /** App 级 pty 分配（2026-10-27 用户裁定:欢迎页全局草稿——终端页签不绑会话）:root 直供 cwd
- *  （缺省落临时目录）,owner='@app'（与会话 pty 分域;回收走 handleAppPtyKill） */
+ *  （缺省落临时目录）,owner='@app'（与会话 pty 分域;回收走 handleAppPtyKill）。Task 10:v1
+ *  仅本地——远程 root（ssh:// 形态）400「App 级终端暂不支持远程目录」（远程目录的终端入口 =
+ *  会话维终端页签,App 级草稿无会话锚也无 dirpicker 的主机语义,不放开） */
 export async function handleAppPtyAlloc(io: PtyHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   // root 由 allocPty 单次读取的解析体直供(2026-11-14 双读根修,见 allocPty 注)
   return allocPty(io, req, res, (body) => {
@@ -98,6 +113,10 @@ export async function handleAppPtyAlloc(io: PtyHandlerIo, req: http.IncomingMess
     // 解析为 <tmp>/sunshinex-default(defaultScratchRoot 单点,与 createSession 同规则),不再 cwd='default' 相对目录
     const raw = typeof body?.root === 'string' && body.root !== '' ? body.root : undefined;
     const root = raw === undefined ? os.tmpdir() : raw === DEFAULT_ROOT_LITERAL ? defaultScratchRoot() : raw;
+    if (isRemoteRoot(root)) {
+      io.send(res, 400, { error: 'App 级终端暂不支持远程目录:请在远程工作区的会话内打开终端' });
+      return undefined;
+    }
     return { cwd: root, owner: '@app' };
   });
 }

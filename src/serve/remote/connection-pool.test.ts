@@ -456,3 +456,132 @@ test('认证失败分支:password 与 keyboard-interactive 均被拒 → 归一�
     await srv.close();
   }
 });
+
+/* ---------- Task 10:通道级心跳 ping(②)+ 通道级死亡自愈(③,T6 登记项清偿) ---------- */
+
+/** 心跳/自愈测试的协议通道桩:可编程 ping(onLost 记账给测试手动触发);其余面最小实现。 */
+function pingableStub(opts: { ping?: () => Promise<void>; onLost?: (cb: (e: Error) => void) => void } = {}): RemoteChannel {
+  return {
+    execStart: async () => ({ execId: 'stub' }),
+    execWait: async () => ({ exitCode: 0 }),
+    execKill: async () => { /* stub */ },
+    sftpRead: async () => Buffer.alloc(0),
+    sftpWrite: async () => { /* stub */ },
+    sftpStat: async () => null,
+    sftpReaddir: async () => [],
+    sftpUnlink: async () => { /* stub */ },
+    openPty: async () => { throw new Error('stub'); },
+    close: () => { /* stub */ },
+    ...(opts.ping !== undefined ? { ping: opts.ping } : {}),
+    ...(opts.onLost !== undefined ? { onLost: opts.onLost } : {}),
+  };
+}
+
+/** 轮询等待(短间隔,池心跳/退避窗均为几十 ms 级)。 */
+async function waitFor(pred: () => boolean, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!pred()) {
+    if (Date.now() > deadline) throw new Error('waitFor 超时');
+    await sleep(10);
+  }
+}
+
+test('心跳 ping(②):ready 通道周期协议 ping;单次失败成功即清零;连续 2 次失败判死走退避重连', async () => {
+  const srv = await startMemorySshServer([]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  let pings = 0;
+  let fail = false;
+  const stub = pingableStub({
+    ping: async () => {
+      pings += 1;
+      if (fail) throw new Error('模拟心跳超时');
+    },
+  });
+  let launcherCalls = 0;
+  const pool = new ConnectionPool(store, { ...POOL_OPTS, pingIntervalMs: 30, launcher: async () => { launcherCalls += 1; return stub; } });
+  try {
+    const ch = await pool.ensure(id); // refs=1:判死后走退避重连
+    assert.equal(ch, stub);
+    await waitFor(() => pings >= 2, 3000); // 成功期心跳持续
+    assert.equal(pool.stateOf(id).state, 'ready');
+
+    fail = true; // 第 1 次失败
+    const mark = pings;
+    await waitFor(() => pings >= mark + 1, 2000);
+    assert.equal(pool.stateOf(id).state, 'ready', '单次失败不判死');
+    fail = false; // 成功清零失败计数
+    await sleep(POOL_OPTS.retryBaseMs * 2);
+    fail = true; // 连续 2 次失败 → 判死
+    await waitFor(() => launcherCalls >= 2, 5000); // onConnectionLost(refs>0) → 退避重连 → launcher 重拉
+    await waitFor(() => pool.stateOf(id).state === 'ready', 5000);
+    assert.equal(pool.stateOf(id).state, 'ready', '判死后退避重连回 ready');
+    assert.equal(pool.isReady(id), true);
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
+test('心跳跳过裸通道:无 ping 面的 launcher 通道零 ping 不误判(launcher 缝既有锚复用形态)', async () => {
+  const srv = await startMemorySshServer([]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const stub = pingableStub(); // 无 ping 面
+  const pool = new ConnectionPool(store, { ...POOL_OPTS, pingIntervalMs: 20, launcher: async () => stub });
+  try {
+    await pool.ensure(id);
+    await sleep(80); // 多个心跳窗
+    assert.equal(pool.stateOf(id).state, 'ready', '无 ping 面通道跳过心跳,状态不受扰');
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
+test('通道死亡自愈(③):协议通道 onLost 回传 → end Client + 既有断线重连(launcher 重拉)', async () => {
+  const srv = await startMemorySshServer([]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  let launcherCalls = 0;
+  let lostCb: ((e: Error) => void) | undefined;
+  const stub = pingableStub({ onLost: (cb) => { lostCb = cb; } });
+  const pool = new ConnectionPool(store, { ...POOL_OPTS, launcher: async () => { launcherCalls += 1; return stub; } });
+  try {
+    const ch = await pool.ensure(id); // refs=1
+    assert.equal(ch, stub);
+    assert.equal(launcherCalls, 1);
+    assert.ok(lostCb !== undefined, '池在通道落成时挂死亡监视');
+    lostCb!(new Error('远程 server 进程死亡(模拟:ssh 连接仍活)'));
+    // refs>0 → 退避重连:launcher 重拉(部署/拉起/握手全链),回 ready
+    await waitFor(() => launcherCalls >= 2 && pool.stateOf(id).state === 'ready', 5000);
+    assert.equal(pool.stateOf(id).state, 'ready');
+    assert.equal(await pool.ensure(id), stub, 'ensure 复用重连后的通道');
+    await waitFor(() => srv.clientCount() === 1, 3000, ); // 旧 Client 已 end 补刀,只余重连的新连接
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
+test('通道死亡无引用:归 idle 不重连(下次 ensure 现连);Client 已 end 不漏池外活连接', async () => {
+  const srv = await startMemorySshServer([]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  let launcherCalls = 0;
+  let lostCb: ((e: Error) => void) | undefined;
+  const stub = pingableStub({ onLost: (cb) => { lostCb = cb; } });
+  const pool = new ConnectionPool(store, { ...POOL_OPTS, idleCloseMs: 60, launcher: async () => { launcherCalls += 1; return stub; } });
+  try {
+    await pool.ensure(id);
+    pool.release(id); // refs 归零(闲置窗内)
+    lostCb!(new Error('远程 server 进程死亡(模拟)'));
+    assert.equal(pool.stateOf(id).state, 'idle', '无引用归 idle(既有断线路径语义,不退避重连)');
+    assert.equal(launcherCalls, 1, 'idle 不触发重连');
+    await waitFor(() => srv.clientCount() === 0, 3000); // onLost 收口先 end Client:无池外漏连接
+    assert.equal(pool.isReady(id), false);
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});

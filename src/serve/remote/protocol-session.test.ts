@@ -249,3 +249,34 @@ test('⑨ 本端造超限帧照发(1MB 上限是对端拆链防线,T2 裁定口�
   assert.ok(encodeFrame({ id: 'probe', kind: 'req', method: 'ping', params: null }).endsWith('\n'), 'encodeFrame 自带行界(消费面勿再补)');
   assert.ok(p instanceof Promise, '超限帧本端照发(对端拆链后走断链路径 reject)');
 });
+
+/* ---------- Task 10:通道死亡回传 onBroken(自愈③的桥接面) ---------- */
+
+test('onBroken:断链即回传一次(远程连接已断开);主动 close 同样回传但 teardown 单飞不重复', async () => {
+  const duplex = fakeDuplex();
+  const broken: Error[] = [];
+  const session = new ProtocolSession(duplex, { onBroken: (e) => broken.push(e) });
+  const hs = session.handshake();
+  duplex.feed(JSON.stringify({ kind: 'hello', version: '1.2.3', protocol: PROTOCOL_VERSION, node: 'v24' }) + '\n');
+  await hs;
+  assert.equal(broken.length, 0, '握手期无回传');
+
+  duplex.emitEnd(); // 断链(stdin end)→ teardown → 回传
+  assert.equal(broken.length, 1, '断链回传恰一次');
+  assert.match(broken[0]!.message, /远程连接已断开/);
+
+  session.close(); // 主动 close:teardown 单飞(closed 已置),不再重复回传
+  assert.equal(broken.length, 1, 'teardown 单飞,close 不重复回传');
+});
+
+test('onBroken:协议解析失败整体 fail 拆链也回传(hello 后坏 JSON)', async () => {
+  const duplex = fakeDuplex();
+  const broken: Error[] = [];
+  const session = new ProtocolSession(duplex, { onBroken: (e) => broken.push(e) });
+  const hs = session.handshake();
+  duplex.feed(JSON.stringify({ kind: 'hello', version: '1.2.3', protocol: PROTOCOL_VERSION, node: 'v24' }) + '\n');
+  await hs;
+  duplex.feed('not-json\n'); // 严格窗坏 JSON → teardown(解析失败)
+  assert.equal(broken.length, 1);
+  assert.match(broken[0]!.message, /解析失败|已断开/);
+});

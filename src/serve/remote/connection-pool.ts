@@ -20,6 +20,15 @@
  * - exec 通道**绝不带 PTY**(T2 审查约束:PTY 会把 LF→CRLF 混进协议行);cwd/env 以 shell
  *   组合(`cd '<cwd>' && env K=V <cmd>`)落进命令行——与 ZCode buildRemoteServerCommand 的
  *   env 前缀同构;cmd 原样透传不改写。
+ * Task 10 携带项清偿(T6 登记 ②③,控制器 2026-12-05 派发裁定):
+ * - **通道级心跳 ping**:ready 通道每 pingIntervalMs(缺省 30s)发一次协议 ping,连续 2 次失败
+ *   判死——end Client 后走既有断线重连(onConnectionLost→退避→launcher 重拉)。裸通道无 ping
+ *   面(RawChannel 不实现)自动跳过——ssh2 keepalive 15s×3 已兜连接级活性,协议 ping 专探
+ *   「连接活而 server 死」的半死态。
+ * - **通道级死亡自愈**:RemoteChannel 增可选 onLost 监视面(launcher 协议通道经 ProtocolSession
+ *   断链回传;裸通道无)。池在通道落成时挂监视:通道死(ssh 连接仍活)→ end Client(正常断线路径
+ *   Client 已死,这里是补刀防池外漏一条活连接)→ onConnectionLost 既有断线重连。
+ * - **单主机拆线 discard**:DELETE 主机档案后立即收线,不等闲置窗/daemon close。
  */
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
@@ -38,7 +47,9 @@ export interface PtyStreamHandle {
   resize(cols: number, rows: number): void;
 }
 
-/** 远程通道(SshBackend 与 serve 路由共用面;task-3 简报 Interfaces 节形状,逐字兑现)。 */
+/** 远程通道(SshBackend 与 serve 路由共用面;task-3 简报 Interfaces 节形状,逐字兑现)。
+ *  ping/onLost 两面为 Task 10 扩展的**可选**面(协议通道 LauncherChannel 实现;裸 RawChannel
+ *  与既有假件不实现即自动降级,零涟漪)。 */
 export interface RemoteChannel {
   execStart(params: { cmd: string; cwd: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ execId: string }>;
   execWait(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }>;
@@ -53,6 +64,12 @@ export interface RemoteChannel {
   /** ssh2 channel {pty:true}(openPty 绝不用于协议帧——协议走裸 exec) */
   openPty(opts: { cwd: string; cols: number; rows: number }): Promise<PtyStreamHandle>;
   close(): void;
+  /** 协议 ping(池通道级心跳探活面,Task 10 ②):server v1 方法面 ping 直通;缺席=裸通道,池跳过 */
+  ping?(): Promise<void>;
+  /** 通道死亡监视(池通道级自愈面,Task 10 ③):协议会话断链(server 进程死亡/协议帧解析失败
+   *  等任何原因)即回传 err——池 end Client 后走既有断线重连。缺席=裸通道(连接死亡由 ssh2
+   *  Client 事件兜),池不挂监视 */
+  onLost?(cb: (err: Error) => void): void;
 }
 
 /** SFTP 最小面(注入缝的类型收口):ssh2 SFTPWrapper 结构兼容,测试假件按本形状实现。 */
@@ -80,13 +97,15 @@ export interface PoolOptions {
   launcher?: (conn: ssh2.Client) => Promise<RemoteChannel>;
   /** SFTP 注入缝:测试注内存假件;生产缺省 ssh2 conn.sftp() */
   sftpFactory?: (conn: ssh2.Client) => Promise<SftpLike>;
-  /** 以下参数仅测试调速用:生产缺省=spec §4 值(keepalive 15s×3 / 握手 60s / 闲置 60s / 退避 1s-30s) */
+  /** 以下参数仅测试调速用:生产缺省=spec §4 值(keepalive 15s×3 / 握手 60s / 闲置 60s / 退避 1s-30s / 心跳 30s×2) */
   readyTimeoutMs?: number;
   keepaliveIntervalMs?: number;
   keepaliveCountMax?: number;
   idleCloseMs?: number;
   retryBaseMs?: number;
   retryMaxMs?: number;
+  /** 通道级心跳间隔(Task 10 ②):ready 通道每此间隔发协议 ping,连续 2 次失败判死;0/负=禁用心跳 */
+  pingIntervalMs?: number;
 }
 
 /* ---------- 错误归一化(三分支中文文案,ZCode normalizeSSHConnectError 同构) ---------- */
@@ -465,17 +484,19 @@ interface PoolEntry {
   connectingAbort?: (reason: string) => void;
   idleTimer?: NodeJS.Timeout;
   retryTimer?: NodeJS.Timeout;
+  /** 通道级心跳定时器(Task 10 ②):ready 期挂,拆线/断线摘除 */
+  pingTimer?: NodeJS.Timeout;
   retryAttempt: number;
 }
 
 export class ConnectionPool {
   private readonly entries = new Map<string, PoolEntry>();
-  private readonly opts: Required<Pick<PoolOptions, 'readyTimeoutMs' | 'keepaliveIntervalMs' | 'keepaliveCountMax' | 'idleCloseMs' | 'retryBaseMs' | 'retryMaxMs'>> &
+  private readonly opts: Required<Pick<PoolOptions, 'readyTimeoutMs' | 'keepaliveIntervalMs' | 'keepaliveCountMax' | 'idleCloseMs' | 'retryBaseMs' | 'retryMaxMs' | 'pingIntervalMs'>> &
     Pick<PoolOptions, 'launcher' | 'sftpFactory'>;
   private closed = false;
 
   constructor(private readonly store: HostStore, options: PoolOptions = {}) {
-    // 缺省=spec §4:keepalive 15s×3 / 握手 60s / 归零闲置 60s / 退避 1s 起 30s 封顶
+    // 缺省=spec §4:keepalive 15s×3 / 握手 60s / 归零闲置 60s / 退避 1s 起 30s 封顶 / 心跳 30s
     this.opts = {
       readyTimeoutMs: options.readyTimeoutMs ?? 60000,
       keepaliveIntervalMs: options.keepaliveIntervalMs ?? 15000,
@@ -483,6 +504,7 @@ export class ConnectionPool {
       idleCloseMs: options.idleCloseMs ?? 60000,
       retryBaseMs: options.retryBaseMs ?? 1000,
       retryMaxMs: options.retryMaxMs ?? 30000,
+      pingIntervalMs: options.pingIntervalMs ?? 30000,
       ...(options.launcher !== undefined ? { launcher: options.launcher } : {}),
       ...(options.sftpFactory !== undefined ? { sftpFactory: options.sftpFactory } : {}),
     };
@@ -549,6 +571,12 @@ export class ConnectionPool {
       refs: entry.refs,
       ...(entry.error !== undefined ? { error: entry.error } : {}),
     };
+  }
+
+  /** 单主机拆线(Task 10):DELETE 主机档案后立即收线(不等 60s 闲置窗/daemon close)——
+   *  档案已删,连接面随档案终结。幂等,未知 id 静默。 */
+  discard(hostId: string): void {
+    this.teardownEntry(hostId);
   }
 
   /** teardown:清全部定时器、拆 channel、断 Client。 */
@@ -749,6 +777,15 @@ export class ConnectionPool {
     entry.channel = channel;
     entry.retryAttempt = 0;
     entry.state = 'ready';
+    // 通道级死亡监视(Task 10 自愈③):server 进程死亡(ssh 连接仍活)——协议会话断链经 onLost
+    // 回传,先 end Client(onConnectionLost 只拆账本不 end Client:正常断线路径 Client 已死无需
+    // end,这里是补刀防「通道死而 Client 活」漏一条池外活连接),再走既有断线重连(退避→launcher
+    // 重拉)。client 闭包即本 attempt 的 Client——重连后旧回调对旧 Client 早退(entry.client 已换)
+    channel.onLost?.((err) => {
+      try { client.end(); } catch { /* 已断 */ }
+      this.onConnectionLost(hostId, err, client);
+    });
+    this.startPing(hostId, entry);
     resolve(channel);
   }
 
@@ -806,11 +843,49 @@ export class ConnectionPool {
     entry.channel?.close();
     entry.channel = undefined;
     entry.error = err.message;
+    this.stopPing(entry); // 心跳随通道终结(重连 ready 后 startPing 重挂,fails 计数一并归零)
     if (entry.refs > 0) {
       entry.state = 'connecting';
       this.scheduleRetry(hostId, entry);
     } else {
       entry.state = 'idle';
+    }
+  }
+
+  /**
+   * 通道级心跳(Task 10 ②,T6 登记项清偿):ready 通道每 pingIntervalMs 发一次协议 ping,
+   * 连续 2 次失败判死——end Client 后走既有断线重连(onConnectionLost→退避→launcher 重拉)。
+   * 成功即清零失败计数(「连续」语义);裸通道(无 ping 面)与 0/负间隔配置自动空转。
+   */
+  private startPing(hostId: string, entry: PoolEntry): void {
+    this.stopPing(entry);
+    if (this.opts.pingIntervalMs <= 0) return;
+    let fails = 0;
+    entry.pingTimer = setInterval(() => {
+      const ch = entry.channel;
+      const client = entry.client;
+      if (ch === undefined || client === undefined || entry.state !== 'ready' || this.closed) return;
+      if (ch.ping === undefined) return; // 裸通道:连接级活性由 ssh2 keepalive 兜,无协议 ping 面
+      void ch.ping().then(
+        () => { fails = 0; },
+        (e: unknown) => {
+          if (this.closed || entry.state !== 'ready' || entry.client !== client) return;
+          fails += 1;
+          if (fails >= 2) {
+            try { client.end(); } catch { /* 已断 */ }
+            this.onConnectionLost(hostId, new Error(`远程通道心跳连续 ${fails} 次无响应,判定连接死亡:${e instanceof Error ? e.message : String(e)}`), client);
+          }
+        },
+      );
+    }, this.opts.pingIntervalMs);
+    entry.pingTimer.unref?.();
+  }
+
+  /** 心跳摘除(拆线/断线共用;幂等) */
+  private stopPing(entry: PoolEntry): void {
+    if (entry.pingTimer !== undefined) {
+      clearInterval(entry.pingTimer);
+      entry.pingTimer = undefined;
     }
   }
 
@@ -836,6 +911,7 @@ export class ConnectionPool {
     if (entry.retryTimer !== undefined) clearTimeout(entry.retryTimer);
     entry.idleTimer = undefined;
     entry.retryTimer = undefined;
+    this.stopPing(entry);
     entry.channel?.close();
     entry.channel = undefined;
     if (entry.client !== undefined) {
