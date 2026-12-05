@@ -3,16 +3,54 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Result, ok, fail } from '../result';
 import type { ChangeFile } from '../types';
+import { remoteChannelOf, remoteJoin, remoteWithin, shellSafeArg, shq } from './remote-route';
+import { remoteRootPathStrict } from '../config/root-scheme';
+import type { RemoteChannel } from './remote/connection-pool';
 
 /**
  * G14.99 工作区未提交变动面（Diff 标签数据源）：git 只读探测 + commit/push 执行。
  * 全部经 execFile 参数数组（零 shell 拼接，message/路径不进命令行解析），cwd 钉 session root。
  * 非 git 仓库 → 零文件空态（前端示「不是 git 仓库」引导）；错误回 Result 带 stderr 摘要。
+ *
+ * Task 9（spec §8,简报裁定「T8 报告登记的 session-changes 族静默空在本任务清偿」）：git 全家桶
+ * 按工作区形态分发——git() 单点(:15-17 execFile)增协议分支(remoteChannelOf 非 undefined →
+ * execStart+execWait,stdout 解析复用),status/numstat/show/restore/add/commit/push/branch/checkout
+ * 等纯 git 面自动落通道;fs 直触面(.git 探测/untracked 读/丢弃删/diff 磁盘面)逐处补远程镜像
+ * (sftpStat/sftpRead/sftpUnlink),判界走 remoteJoin+remoteWithin(§3 远端禁本地 path API)。
+ * .git 探测结果缓存于通道生命周期(WeakMap,重连=新通道=重探)。
  */
 
 const MAX_DIFF_BYTES = 512 * 1024;
 
+/** git() 单点的协议分支(Task 9 路由单点):execStart+execWait——命令形态 `git -C <远端路径> <args>`
+ *  (cwd 钉远端路径),args 逐参 shellSafeArg(白名单裸形/含空格引用,与本地 argv 序同形,零 shell
+ *  拼接语义不破);stdout 解析与本地版共用(调用面 regex 不动);exitCode!==0 → stderr(空则 stdout)
+ *  尾 3 行 400 字摘要,与本地 err 回执同形;通道异常(断连/协议错)同归 {ok:false} 调用面降级。 */
+async function gitRemote(ch: RemoteChannel, base: string, args: string[]): Promise<{ ok: true; out: string } | { ok: false; err: string }> {
+  const cmd = `git -C ${shq(base)}${args.length > 0 ? ` ${args.map(shellSafeArg).join(' ')}` : ''}`;
+  try {
+    const { execId } = await ch.execStart({ cmd, cwd: base });
+    let out = '';
+    let errOut = '';
+    const { exitCode } = await ch.execWait(execId, (stream, chunk) => {
+      if (stream === 'stdout') out += chunk;
+      else errOut += chunk;
+    });
+    if (exitCode !== 0) {
+      const src = errOut.trim() !== '' ? errOut : out;
+      const msg = src.trim().split('\n').slice(-3).join(' | ').slice(0, 400);
+      return { ok: false, err: msg || 'git failed' };
+    }
+    return { ok: true, out };
+  } catch (e) {
+    return { ok: false, err: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 function git(root: string, args: string[]): Promise<{ ok: true; out: string } | { ok: false; err: string }> {
+  // Task 9 路由判定单点:远程 root(池通道在)→ 协议 exec;本地 undefined 走原 execFile 路径
+  const ch = remoteChannelOf(root);
+  if (ch !== undefined) return gitRemote(ch, remoteRootPathStrict(root), args);
   return new Promise((resolve) => {
     execFile('git', ['-C', root, ...args], { maxBuffer: 4 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
       if (err !== null) {
@@ -25,9 +63,45 @@ function git(root: string, args: string[]): Promise<{ ok: true; out: string } | 
   });
 }
 
+/** .git 在场探测(Task 9 路由单点分支):本地 fs.existsSync(root/.git) 原语义;远程 sftpStat
+ *  <远端路径>/.git——结果缓存于通道生命周期(WeakMap 随通道回收;重连=新通道=重探)。 */
+const remoteGitDirCache = new WeakMap<RemoteChannel, boolean>();
+async function hasGitDir(root: string): Promise<boolean> {
+  const ch = remoteChannelOf(root);
+  if (ch === undefined) return fs.existsSync(path.join(root, '.git'));
+  const cached = remoteGitDirCache.get(ch);
+  if (cached !== undefined) return cached;
+  let hit = false;
+  try {
+    hit = (await ch.sftpStat(remoteJoin(remoteRootPathStrict(root), '.git'))) !== null;
+  } catch {
+    hit = false;
+  }
+  remoteGitDirCache.set(ch, hit);
+  return hit;
+}
+
+/** untracked 文本读面(Task 9 路由单点分支):本地 fs.readFileSync utf8 原语义;远程 sftpRead
+ *  (远端 POSIX 拼装);缺档/断连 → null(调用面回 0,与本地 catch 同降级)。 */
+async function readUntrackedText(root: string, rel: string): Promise<string | null> {
+  const ch = remoteChannelOf(root);
+  if (ch === undefined) {
+    try {
+      return fs.readFileSync(path.join(root, rel), 'utf8');
+    } catch {
+      return null;
+    }
+  }
+  try {
+    return (await ch.sftpRead(remoteJoin(remoteRootPathStrict(root), rel))).toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
 /** 未提交变动清单：working tree + index 合并视图（git status --porcelain 单源，numstat 补行数） */
 export async function listChanges(root: string): Promise<Result<{ branch: string; files: ChangeFile[]; staged?: ChangeFile[]; unstaged?: ChangeFile[] }>> {
-  if (!fs.existsSync(path.join(root, '.git'))) return ok({ branch: '', files: [] });
+  if (!(await hasGitDir(root))) return ok({ branch: '', files: [] });
   const st = await git(root, ['status', '--porcelain=v1', '-b']);
   if (!st.ok) return fail('CHANGES_STATUS', st.err);
   const lines = st.out.split('\n').filter((l) => l.trim().length > 0);
@@ -62,11 +136,8 @@ export async function listChanges(root: string): Promise<Result<{ branch: string
             : 'modified';
     let newLines: number | undefined;
     if (untracked) {
-      try {
-        newLines = fs.readFileSync(path.join(root, rel), 'utf8').split('\n').filter((l, i2, a) => i2 < a.length - 1 || l.trim() !== '').length;
-      } catch {
-        newLines = 0;
-      }
+      const text = await readUntrackedText(root, rel);
+      newLines = text === null ? 0 : text.split('\n').filter((l, i2, a) => i2 < a.length - 1 || l.trim() !== '').length;
     }
     files.push({
       path: rel,
@@ -116,12 +187,8 @@ async function listChangeAreas(root: string, statusLines: string[]): Promise<{ s
     if (raw === '') continue;
     const rel = x === 'R' || y === 'R' ? (raw.split('->').pop() ?? raw).trim() : raw;
     if (x === '?' && y === '?') {
-      let newLines = 0;
-      try {
-        newLines = fs.readFileSync(path.join(root, rel), 'utf8').split('\n').filter((l, i2, a) => i2 < a.length - 1 || l.trim() !== '').length;
-      } catch {
-        newLines = 0;
-      }
+      const text = await readUntrackedText(root, rel);
+      const newLines = text === null ? 0 : text.split('\n').filter((l, i2, a) => i2 < a.length - 1 || l.trim() !== '').length;
       unstaged.push({ path: rel, status: 'untracked', added: null, deleted: null, newLines });
       continue;
     }
@@ -144,6 +211,9 @@ export async function changeContent(
   relPath: string,
   area?: 'staged' | 'unstaged',
 ): Promise<Result<{ path: string; oldContent?: string; newContent: string; truncated: boolean; deleted: boolean }>> {
+  // Task 9 路由判定单点:远程 → 通道镜像(git show 面 git() 自动落通道;磁盘面 sftpRead)
+  const ch = remoteChannelOf(root);
+  if (ch !== undefined) return changeContentRemote(ch, root, relPath, area);
   const abs = path.resolve(root, relPath);
   if (!abs.startsWith(path.resolve(root))) return fail('CHANGES_PATH', 'path outside workspace');
   const rel = relPath.replaceAll(path.sep, '/');
@@ -168,11 +238,44 @@ export async function changeContent(
   return ok({ path: relPath.replaceAll(path.sep, '/'), ...(oldContent !== undefined ? { oldContent } : {}), newContent, truncated, deleted });
 }
 
+/** changeContent 远程镜像(Task 9 路由单点分支)：判界 remoteJoin+remoteWithin(本地 resolve/startsWith
+ *  的远端镜像,§3 远端禁本地 path API);git show/:面 经 git() 单点自动落通道;磁盘面 sftpRead——
+ *  旧像优先级/截断口径(字符数)/deleted 语义与本地逐字段同;回执 path 恒 / 分隔(远端 POSIX 面)。 */
+async function changeContentRemote(
+  ch: RemoteChannel,
+  root: string,
+  relPath: string,
+  area?: 'staged' | 'unstaged',
+): Promise<Result<{ path: string; oldContent?: string; newContent: string; truncated: boolean; deleted: boolean }>> {
+  const base = remoteRootPathStrict(root);
+  if (!remoteWithin(base, remoteJoin(base, relPath))) return fail('CHANGES_PATH', 'path outside workspace');
+  const rel = relPath.replaceAll('\\', '/');
+  const head = await git(root, ['show', `HEAD:${rel}`]);
+  const index = area !== undefined ? await git(root, ['show', `:${rel}`]) : undefined;
+  const oldSrc = area === 'unstaged' && index !== undefined && index.ok ? index : head;
+  const oldContent = oldSrc.ok ? oldSrc.out : undefined;
+  let newContent = '';
+  let deleted = false;
+  if (area === 'staged') {
+    if (index !== undefined && index.ok) newContent = index.out;
+    else deleted = true; // 暂存区已删
+  } else {
+    try {
+      newContent = (await ch.sftpRead(remoteJoin(base, relPath))).toString('utf8');
+    } catch {
+      deleted = true; // 磁盘已删（working tree 删除态）——old 全行删
+    }
+  }
+  const truncated = newContent.length > MAX_DIFF_BYTES;
+  if (truncated) newContent = newContent.slice(0, MAX_DIFF_BYTES);
+  return ok({ path: rel, ...(oldContent !== undefined ? { oldContent } : {}), newContent, truncated, deleted });
+}
+
 /** G14.112 目录树 git 状态映射(含 ignored 目录折叠):path(仓库相对,/分隔,目录尾带/)
  *  → 状态码(VSCode 词汇:modified/added/untracked/deleted/renamed/ignored)。ignored 由
  *  status --ignored 折叠目录级产出(不逐文件展开,.npm-cache 等量级可控) */
 export async function gitStatusMap(root: string): Promise<Result<{ branch: string; map: Record<string, string> }>> {
-  if (!fs.existsSync(path.join(root, '.git'))) return ok({ branch: '', map: {} });
+  if (!(await hasGitDir(root))) return ok({ branch: '', map: {} });
   const st = await git(root, ['status', '--porcelain=v1', '-b', '--ignored=matching']);
   if (!st.ok) return fail('CHANGES_STATUS', st.err);
   const lines = st.out.split('\n').filter((l) => l.trim().length > 0);
@@ -212,8 +315,21 @@ export async function commitChanges(root: string, message: string, stagedOnly = 
   return ok({ out: c.out });
 }
 
-/** 路径入参收口:仓库相对、不越根(暂存/取消暂存/丢弃三面共用) */
+/** 路径入参收口:仓库相对、不越根(暂存/取消暂存/丢弃三面共用)。Task 9 路由单点分支:远程判界走
+ *  remoteJoin 归一+remoteWithin(本地 resolve/startsWith 的远端镜像,§3);rel 重算=切根前缀(本地
+ *  path.relative 镜像),恰为根时 rel=''(与本地 relative 同式)。 */
 function safeRels(root: string, paths: readonly string[]): Result<string[]> {
+  const ch = remoteChannelOf(root);
+  if (ch !== undefined) {
+    const rbase = remoteRootPathStrict(root);
+    const out: string[] = [];
+    for (const p of paths) {
+      const abs = remoteJoin(rbase, p);
+      if (!remoteWithin(rbase, abs)) return fail('CHANGES_PATH', `path outside workspace: ${p}`);
+      out.push(abs === rbase ? '' : abs.slice(rbase.length + 1));
+    }
+    return ok(out);
+  }
   const base = path.resolve(root);
   const out: string[] = [];
   for (const p of paths) {
@@ -264,9 +380,14 @@ export async function discardUnstaged(root: string, paths?: readonly string[]): 
     const r = await git(root, ['restore', '--worktree', '--', ...tracked]);
     if (!r.ok) return fail('DISCARD_FAIL', r.err);
   }
+  // untracked 丢弃删除(Task 9 路由单点分支):远程 sftpUnlink(远端 POSIX 拼装)替代本地 rmSync
+  // ——通道面无递归删,targets 恒文件行(porcelain 目录行已被 listChanges 过滤),unlink 足覆盖;
+  // 失败语义同本地(catch → DISCARD_FAIL 带 message)
+  const ch = remoteChannelOf(root);
   for (const f of targets.filter((x) => x.status === 'untracked')) {
     try {
-      fs.rmSync(path.join(root, f.path), { force: true, recursive: true });
+      if (ch !== undefined) await ch.sftpUnlink(remoteJoin(remoteRootPathStrict(root), f.path));
+      else fs.rmSync(path.join(root, f.path), { force: true, recursive: true });
     } catch (e) {
       return fail('DISCARD_FAIL', e instanceof Error ? e.message : String(e));
     }
@@ -293,17 +414,21 @@ export async function pushChanges(root: string): Promise<Result<{ out: string }>
 /** G14.113 分支清单+当前分支(欢迎页分支选择弹窗;非 git 目录 → branches 空数组)。
  *  occupied=worktree 占用清单(2026-11-10 用户裁定「已签出禁用+标记」;porcelain 实测,含主工作区) */
 export async function gitBranches(root: string): Promise<{ current: string; branches: string[]; occupied?: Record<string, string> }> {
-  if (!fs.existsSync(path.join(root, '.git'))) return { current: '', branches: [] };
+  if (!(await hasGitDir(root))) return { current: '', branches: [] };
   const r = await git(root, ['branch', '--format=%(refname:short)']);
   if (!r.ok) return { current: '', branches: [] };
   const branches = r.out.split('\n').map((l) => l.replace(/^\*\s*/, '').trim()).filter((l) => l.length > 0);
   const cur = await git(root, ['branch', '--show-current']);
   let occupied: Record<string, string> | undefined;
-  try {
-    const { listWorktreeBranches } = await import('../harness/worktree');
-    occupied = listWorktreeBranches(root).occupied;
-  } catch {
-    // 清单失败=不标记(菜单全可选,发送/切换时 daemon 仍兜底实测)
+  // Task 9 路由单点分支:worktree 占用清单是本地 fs 面,远程工作区不适用(通道形态恒不标记——
+  // 菜单全可选,发送/切换时 daemon 仍兜底实测);本地原语义零变化
+  if (remoteChannelOf(root) === undefined) {
+    try {
+      const { listWorktreeBranches } = await import('../harness/worktree');
+      occupied = listWorktreeBranches(root).occupied;
+    } catch {
+      // 清单失败=不标记(菜单全可选,发送/切换时 daemon 仍兜底实测)
+    }
   }
   return { current: cur.ok ? cur.out.trim() : branches[0] ?? '', branches, ...(occupied !== undefined ? { occupied } : {}) };
 }
@@ -321,7 +446,7 @@ export async function createBranch(root: string, branch: string): Promise<Result
  *  建本地跟踪分支(已存在跳过)——新建即出现在分支清单,选中/切换/隔离走既有语义零新增;
  *  fetched=本次新建清单(GUI 提示「拉取 N 个」),无远程/无新分支=空数组 */
 export async function fetchRemoteBranches(root: string): Promise<Result<{ fetched: string[]; warning?: string }>> {
-  if (!fs.existsSync(path.join(root, '.git'))) return fail('NOT_GIT', 'not a git repository');
+  if (!(await hasGitDir(root))) return fail('NOT_GIT', 'not a git repository');
   // 拉取失败不整单失败(2026-11-13 用户实测「拉取500」:远程不可达/凭据缺失时 git fetch 报
   // RPC failed 直接 500 太生硬):记 warning 后仍按**本地已有远程引用**建余下分支——
   // 用户上次 fetch 过的远程分支照样能拉到本地;无引用可建时 warning 原文回显
@@ -377,12 +502,30 @@ function numstatTotals(out: string): { files: number; added: number; deleted: nu
 /** untracked 文件行数(脏面 ± 用):512KB 封顶按字节 \n 计(不再整文件 utf8 解码——大未跟踪
  *  文件曾是代价面拉取的隐形大头);超限计件不计行(确认面够用,审查页仍走 listChanges 全量) */
 const UNTRACKED_LINES_CAP = 512 * 1024;
-function untrackedLineCount(root: string, rel: string): number {
+/** untracked 文件行数(Task 9 路由单点分支):本地 statSync 前验帽原语义;远程 sftpStat 分型+整量
+ *  sftpRead 后**读后验帽**(T8「统一读后验帽」同构——通道 sftpStat 无 size 前验面,超帽计件不计行);
+ *  字节 \n 计数式与本地逐行同。 */
+async function untrackedLineCount(root: string, rel: string): Promise<number> {
+  const ch = remoteChannelOf(root);
+  if (ch === undefined) {
+    try {
+      const abs = path.join(root, rel);
+      const s = fs.statSync(abs);
+      if (!s.isFile() || s.size > UNTRACKED_LINES_CAP) return 0;
+      const buf = fs.readFileSync(abs);
+      let n = 0;
+      for (let i = buf.indexOf(10); i !== -1; i = buf.indexOf(10, i + 1)) n += 1;
+      return buf.length > 0 && buf[buf.length - 1] !== 10 ? n + 1 : n;
+    } catch {
+      return 0;
+    }
+  }
   try {
-    const abs = path.join(root, rel);
-    const s = fs.statSync(abs);
-    if (!s.isFile() || s.size > UNTRACKED_LINES_CAP) return 0;
-    const buf = fs.readFileSync(abs);
+    const abs = remoteJoin(remoteRootPathStrict(root), rel);
+    const st = await ch.sftpStat(abs);
+    if (st === null || st.isDirectory) return 0;
+    const buf = await ch.sftpRead(abs);
+    if (buf.length > UNTRACKED_LINES_CAP) return 0;
     let n = 0;
     for (let i = buf.indexOf(10); i !== -1; i = buf.indexOf(10, i + 1)) n += 1;
     return buf.length > 0 && buf[buf.length - 1] !== 10 ? n + 1 : n;
@@ -399,7 +542,7 @@ function untrackedLineCount(root: string, rel: string): number {
  *  6.7s)确认框空转半分钟观感。代价面只要三个数:status 脏清单/HEAD numstat 脏±/分支 numstat
  *  切换±三读并发,墙钟=最慢单读;目录行(?? dir/)不计(2026-11-13 审查页同口径) */
 export async function branchDiffStat(root: string, branch: string): Promise<Result<{ files: number; added: number; deleted: number; dirty: number; dirtyAdded: number; dirtyDeleted: number; missing: boolean }>> {
-  if (!fs.existsSync(path.join(root, '.git'))) return fail('NOT_GIT', 'not a git repository');
+  if (!(await hasGitDir(root))) return fail('NOT_GIT', 'not a git repository');
   if (/[^\w./-]/.test(branch) || branch.startsWith('-')) return fail('BRANCH_NAME', 'invalid branch name');
   const [st, headNum, branchNum] = await Promise.all([
     git(root, ['status', '--porcelain=v1']),
@@ -420,7 +563,7 @@ export async function branchDiffStat(root: string, branch: string): Promise<Resu
       const raw = line.slice(3).trim().replace(/^"|"$/g, '').replaceAll('\\', '/');
       if (raw === '' || (line.startsWith('??') && raw.endsWith('/'))) continue;
       dirty += 1;
-      if (line.startsWith('??')) dirtyAdded += untrackedLineCount(root, raw);
+      if (line.startsWith('??')) dirtyAdded += await untrackedLineCount(root, raw);
     }
   }
   if (!branchNum.ok) return ok({ files: 0, added: 0, deleted: 0, dirty, dirtyAdded, dirtyDeleted, missing: true }); // 分支不存在(新建面):确认不示数
@@ -446,6 +589,27 @@ export async function commitAndCheckout(root: string, branch: string, create: bo
 /** G14.100 撤销变动：restore 回 HEAD（tracked）；本轮新建（HEAD 无此文件）→ 删除。
  *  多轮未提交链下 restore 回最近提交(上一状态语义近似,对齐 Codex) */
 export async function restoreChange(root: string, relPath: string): Promise<Result<{ out: string }>> {
+  // Task 9 路由判定单点:远程 → 通道镜像(cat-file/checkout 经 git() 落通道;新建件删除 sftpUnlink)
+  const ch = remoteChannelOf(root);
+  if (ch !== undefined) {
+    const rbase = remoteRootPathStrict(root);
+    const abs = remoteJoin(rbase, relPath);
+    if (!remoteWithin(rbase, abs)) return fail('CHANGES_PATH', 'path outside workspace');
+    const rel = relPath.replaceAll('\\', '/');
+    const head = await git(root, ['cat-file', '-e', `HEAD:${rel}`]);
+    if (head.ok) {
+      const r = await git(root, ['checkout', 'HEAD', '--', rel]);
+      if (!r.ok) return fail('RESTORE_FAIL', r.err);
+      return ok({ out: `restored ${relPath}` });
+    }
+    // HEAD 无 → 本轮新建:删除(远端 POSIX 面)
+    try {
+      await ch.sftpUnlink(abs);
+    } catch (e) {
+      return fail('RESTORE_FAIL', e instanceof Error ? e.message : String(e));
+    }
+    return ok({ out: `removed ${relPath}` });
+  }
   const abs = path.resolve(root, relPath);
   if (!abs.startsWith(path.resolve(root))) return fail('CHANGES_PATH', 'path outside workspace');
   const head = await git(root, ['cat-file', '-e', `HEAD:${relPath.replaceAll(path.sep, '/')}`]);
@@ -478,7 +642,7 @@ export function diffChangeSets(base: ChangeFile[], now: ChangeFile[]): ChangeFil
 /** G14.124 git 忽略集(status --ignored=matching 的 '!!' 行;目录项带尾斜杠):索引/@ 面板滤除。
  *  非 git 目录/命令失败静默空集(索引降级可用) */
 async function gitIgnoredSet(root: string): Promise<Set<string>> {
-  if (!fs.existsSync(path.join(root, '.git'))) return new Set();
+  if (!(await hasGitDir(root))) return new Set();
   const r = await git(root, ['status', '--porcelain=v1', '--ignored=matching']);
   if (!r.ok) return new Set();
   const out = new Set<string>();
@@ -501,6 +665,10 @@ const WS_INDEX_SKIP = new Set([
   '.pnpm-store', '.cache', 'coverage', '.zcode', 'tmp', 'temp',
 ]);
 export async function workspaceFiles(root: string): Promise<{ files: Array<{ path: string; mtime: number }>; dirs: string[] }> {
+  // Task 9 路由判定单点:远程 → sftpReaddir 递归镜像(简报裁定「workspaceFiles → sftpReaddir 递归,
+  // 对齐本地输出形状」)
+  const ch = remoteChannelOf(root);
+  if (ch !== undefined) return workspaceFilesRemote(ch, root);
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) return { files: [], dirs: [] };
   const ign = await gitIgnoredSet(root);
   const cap = { n: 600 };
@@ -548,5 +716,67 @@ export async function workspaceFiles(root: string): Promise<{ files: Array<{ pat
   };
   walk('', 0);
   out.sort((x, y) => y.mtime - x.mtime);
+  return { files: out, dirs };
+}
+
+/** workspaceFiles 远程镜像(Task 9 路由单点分支,简报「sftpReaddir 递归,对齐本地输出形状」):
+ *  深度(≤4)/双 cap(文件 600/目录 300)/WS_INDEX_SKIP 同表/git 忽略集同源(gitIgnoredSet 经 git()
+ *  单点自动落通道)/目录尾斜杠清单/文件形状 {path,mtime} 与本地逐字段同;文件走「目录先记账不停走」
+ *  同款(cap 满额目录仍完整)。差异裁定:通道 sftpStat 无 mtime(T3「stat 面只答在不在」)——mtime
+ *  记 0,排序退化为 BFS 入列稳定序(@ 面板可用,近改优先降级;待通道面扩 mtime 再补)。 */
+async function workspaceFilesRemote(ch: RemoteChannel, root: string): Promise<{ files: Array<{ path: string; mtime: number }>; dirs: string[] }> {
+  const base = remoteRootPathStrict(root);
+  let rootSt: { isDirectory: boolean } | null = null;
+  try {
+    rootSt = await ch.sftpStat(base);
+  } catch {
+    rootSt = null;
+  }
+  if (rootSt === null || !rootSt.isDirectory) return { files: [], dirs: [] };
+  const ign = await gitIgnoredSet(root);
+  const cap = { n: 600 };
+  const dcap = { n: 300 };
+  const out: Array<{ path: string; mtime: number }> = [];
+  const dirs: string[] = [];
+  /** rel 或其任一祖先目录命中忽略集(与本地同式) */
+  const ignoredRel = (rel: string): boolean => {
+    let acc = '';
+    for (const seg of rel.split('/')) {
+      acc = acc === '' ? seg : `${acc}/${seg}`;
+      if (ign.has(acc) || ign.has(`${acc}/`)) return true;
+    }
+    return false;
+  };
+  const walk = async (rel: string, depth: number): Promise<void> => {
+    if (depth > 4 || dcap.n <= 0) return;
+    let names: string[];
+    try {
+      names = await ch.sftpReaddir(rel === '' ? base : remoteJoin(base, rel));
+    } catch {
+      return; // 单层列举失败(权限面/竞态删除):跳过该层(本地 catch 同语义)
+    }
+    for (const name of names) {
+      const rel2 = rel === '' ? name : `${rel}/${name}`;
+      let s: { isDirectory: boolean } | null = null;
+      try {
+        s = await ch.sftpStat(remoteJoin(base, rel2));
+      } catch {
+        s = null; // 竞态亡条目:跳过
+      }
+      if (s === null) continue;
+      if (s.isDirectory) {
+        if (WS_INDEX_SKIP.has(name) || ignoredRel(rel2) || dcap.n <= 0) continue;
+        dirs.push(`${rel2}/`);
+        dcap.n -= 1;
+        await walk(rel2, depth + 1);
+        continue;
+      }
+      if (ignoredRel(rel2) || cap.n <= 0) continue;
+      out.push({ path: rel2, mtime: 0 }); // 通道面无 mtime——记 0(见函数头注裁定)
+      cap.n -= 1;
+    }
+  };
+  await walk('', 0);
+  out.sort((x, y) => y.mtime - x.mtime); // 全 0 稳定排序=入列序(见头注裁定)
   return { files: out, dirs };
 }
