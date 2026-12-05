@@ -20,13 +20,15 @@
 import { ProcessSandbox } from '../../harness/security/sandbox';
 import { SshBackend } from '../../harness/security/ssh-sandbox';
 import type { ToolBackend } from '../../types';
-import type { RemoteChannel } from './connection-pool';
+import type { PoolEntryState, RemoteChannel } from './connection-pool';
 import { isRemoteRoot, parseRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 连接池结构最小面(ConnectionPool 满足;测试注假件)。Task 7 扩可选引用计数面:注册面
  *  (workspace-handlers 远程分支)的一次性 stat 走 ensure/release 配对(短暂 +1,stat 后即还);
  *  缺席(既有假池测试)=daemon 侧回 channelIfReady 同步取值兜底(T6 偏差 2 同语义:refs 恒 0,
- *  无 idle-close 副作用)。挂会话生死的全生命周期引用归 serve 路由任务,不经本面。 */
+ *  无 idle-close 副作用)。挂会话生死的全生命周期引用归 serve 路由任务,不经本面。
+ *  Task 10 扩可选运维面:discard(DELETE 主机后立即拆线,不等闲置窗)/stateOf(GET /remote/hosts
+ *  列表带池状态,spec §4)——均缺席降级(假池无状态面按 idle,无 discard 不拆线)。 */
 export interface RemoteBackendPool {
   isReady(hostId: string): boolean;
   channelIfReady(hostId: string): RemoteChannel | undefined;
@@ -34,6 +36,10 @@ export interface RemoteBackendPool {
   ensure?(hostId: string): Promise<RemoteChannel>;
   /** 释放一个引用(ensure 配对) */
   release?(hostId: string): void;
+  /** 单主机拆线(Task 10):DELETE 主机档案后立即收线;假池可缺席 */
+  discard?(hostId: string): void;
+  /** 池状态外窥(spec §4 hosts 列表带 state;缺席=假池无状态面,调用方按 idle 兜底) */
+  stateOf?(hostId: string): PoolEntryState;
 }
 
 /** root scheme → 执行后端(见头注):`ssh://` → SshBackend(ready 通道);本地 → ProcessSandbox;

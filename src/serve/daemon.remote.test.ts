@@ -80,8 +80,18 @@ function fakeChannel(chOpts?: { dirs?: string[]; files?: string[] }): RemoteChan
       if (dirs.has(p)) return { isDirectory: true };
       return files.has(p) ? { isDirectory: false } : null;
     },
-    async sftpReaddir() {
-      return [];
+    async sftpReaddir(p) {
+      // Task 10 升级:名册按 dirs/files 表推导直接子项(原恒 []——dirpicker 通道面需要真枚举;
+      // T7 消费面只用 stat,无既有锚依赖空名册)
+      const parentOf = (full: string): string => {
+        const i = full.lastIndexOf('/');
+        return i <= 0 ? '/' : full.slice(0, i);
+      };
+      if (!dirs.has(p)) return [];
+      const names = new Set<string>();
+      for (const d of dirs) if (d !== p && parentOf(d) === p) names.add(d.slice(p === '/' ? 1 : p.length + 1));
+      for (const f of files.keys()) if (parentOf(f) === p) names.add(f.slice(p === '/' ? 1 : p.length + 1));
+      return [...names];
     },
     async sftpUnlink() {},
     async openPty() {
@@ -425,5 +435,142 @@ describe('daemon.remote(Task 8 降级面锚)', () => {
       await newSession(localRoot);
       assert.equal(watcher.isProjectWatched(localRoot), true, '本地照常挂载');
     });
+  });
+});
+
+/* ---------- Task 10:/remote 运维面路由集成锚(spec §4/§8)——路由注册/io 装配/broadcast ---------- */
+
+/** 运维面假池:在 T7 假池基础上扩 stateOf/discard 可选面 + 记账(GET state 透出/test 两态/DELETE 拆线)。 */
+function opsPool(readyIds: string[], channel?: RemoteChannel): RemoteBackendPool & {
+  close(): void;
+  ensures(): string[];
+  releases(): string[];
+  discards(): string[];
+  refsOf(id: string): number;
+} {
+  const ch = channel ?? fakeChannel();
+  const ensures: string[] = [];
+  const releases: string[] = [];
+  const discards: string[] = [];
+  const refs = new Map<string, number>();
+  const ready = new Set(readyIds);
+  return {
+    isReady: (id: string) => ready.has(id),
+    channelIfReady: (id: string) => (ready.has(id) ? ch : undefined),
+    async ensure(id: string): Promise<RemoteChannel> {
+      // 运维面语义:ensure 即「按需连接」——档案在(测试档案注入)则成功;ready 与否不影响
+      // (真池 ensure 对未连 id 走现连)。失败形态的透出已由 handlers 单测锚,此处锚配对面。
+      ensures.push(id);
+      refs.set(id, (refs.get(id) ?? 0) + 1);
+      return ch;
+    },
+    release(id: string): void {
+      releases.push(id);
+      refs.set(id, Math.max(0, (refs.get(id) ?? 0) - 1));
+    },
+    discard(id: string): void { discards.push(id); },
+    stateOf: (id: string) => ({ hostId: id, state: ready.has(id) ? ('ready' as const) : ('idle' as const), refs: refs.get(id) ?? 0 }),
+    ensures: () => ensures,
+    releases: () => releases,
+    discards: () => discards,
+    refsOf: (id: string) => refs.get(id) ?? 0,
+    close() { /* 记账面,无真资源 */ },
+  } as unknown as ReturnType<typeof opsPool>;
+}
+
+describe('daemon.remote(Task 10 /remote 运维面路由)', () => {
+  test('⑩a GET /remote/hosts 投影+POST/PATCH/DELETE 全链+config-changed remote-hosts 帧(onFrame 直发捕获)', async () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t10-'));
+    try {
+      const hosts = new HostStore(path.join(baseDir, 'remote-hosts.json'));
+      const pool = opsPool([]);
+      await withDaemon(pool, async ({ daemon, base }) => {
+        const frames: Array<{ kind?: string; resource?: string }> = [];
+        const off = daemon.onFrame((f) => frames.push(f as { kind?: string; resource?: string }));
+        try {
+          // POST(路由注册/io 装配的真凭实据)
+          const made = await fetch(`${base}/remote/hosts`, { method: 'POST', headers: AUTH, body: JSON.stringify({ name: '主机一', host: 'u@h1', port: 22, auth: 'key', keyPath: '/k', password: 'PW', enabled: true }) });
+          assert.equal(made.status, 200, 'POST 200');
+          const row = ((await made.json()) as { host: { id: string; hasPassword: boolean; state: string } }).host;
+          assert.equal(row.hasPassword, true, '投影 hasPassword');
+          assert.equal(row.state, 'idle');
+          assert.equal((await (await fetch(`${base}/remote/hosts`, { headers: AUTH })).text()).includes('PW'), false, '清单凭据原值不出户');
+
+          // PATCH
+          const patched = await fetch(`${base}/remote/hosts/${row.id}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ enabled: false }) });
+          assert.equal(patched.status, 200);
+          const pj = (await patched.json()) as { host: { enabled: boolean } };
+          assert.equal(pj.host.enabled, false);
+
+          // DELETE(无引用)→ discard 立即拆线
+          const del = await fetch(`${base}/remote/hosts/${row.id}`, { method: 'DELETE', headers: AUTH });
+          assert.equal(del.status, 200);
+          assert.deepEqual(pool.discards(), [row.id], 'discard 立即拆线');
+
+          // config-changed remote-hosts 帧:POST/PATCH/DELETE 各一(onFrame 进程内订阅=WS 广播同拍面)
+          const hits = frames.filter((f) => f.kind === 'config-changed' && f.resource === 'remote-hosts');
+          assert.equal(hits.length, 3, '三次写面各出一帧(GUI 重拉)');
+        } finally {
+          off();
+        }
+      }, { hosts });
+    } finally {
+      fs.rmSync(baseDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  });
+
+  test('⑩b POST :id/test 两态:ready 探状态零 ensure(不拆线);未连 ensure+release 配对;归一化错误透出', async () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t10-'));
+    try {
+      const hosts = new HostStore(path.join(baseDir, 'remote-hosts.json'));
+      const ch = fakeChannel();
+      const made = hosts.add({ name: '甲', host: 'u@h', auth: 'agent', enabled: true });
+      const ready = opsPool([made.id], ch);
+      const offline = opsPool([], ch);
+      // 两池同档案形态:withDaemon 每例新 daemon,档案经 remoteHostStore 注入(临时档同例复用)
+      await withDaemon(ready, async ({ base }) => {
+        const r = await fetch(`${base}/remote/hosts/${made.id}/test`, { method: 'POST', headers: AUTH });
+        assert.equal(r.status, 200);
+        assert.deepEqual(await r.json(), { ok: true, state: 'ready' });
+        assert.deepEqual(ready.ensures(), [], 'ready 只探状态:ensure 零调用(60s 闲置窗不因 test 拆线)');
+        assert.deepEqual(ready.releases(), []);
+      }, { hosts });
+      await withDaemon(offline, async ({ base }) => {
+        const r = await fetch(`${base}/remote/hosts/${made.id}/test`, { method: 'POST', headers: AUTH });
+        assert.equal(r.status, 200);
+        assert.deepEqual(await r.json(), { ok: true, state: 'ready' });
+        assert.deepEqual(offline.ensures(), [made.id], '未连 ensure');
+        assert.deepEqual(offline.releases(), [made.id], '立即 release(无会话持有场景)');
+        assert.equal(offline.refsOf(made.id), 0, '引用归零');
+
+        // 未知 id 404
+        const ghost = await fetch(`${base}/remote/hosts/ghost/test`, { method: 'POST', headers: AUTH });
+        assert.equal(ghost.status, 404);
+      }, { hosts });
+      void ch;
+    } finally {
+      fs.rmSync(baseDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  });
+
+  test('⑩c GET /remote/dirpicker?host=&path=:目录浏览落通道,形状 {path,parent,dirs}', async () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t10-'));
+    try {
+      const hosts = new HostStore(path.join(baseDir, 'remote-hosts.json'));
+      const h = hosts.add({ name: '甲', host: 'u@h', auth: 'agent', enabled: true });
+      const ch = fakeChannel({ dirs: ['/home', '/home/u', '/home/u/proj'], files: ['/home/u/f.txt'] });
+      const pool = opsPool([h.id], ch);
+      await withDaemon(pool, async ({ base }) => {
+        const r = await fetch(`${base}/remote/dirpicker?host=${encodeURIComponent(h.id)}&path=${encodeURIComponent('/home/u')}`, { headers: AUTH });
+        assert.equal(r.status, 200);
+        assert.deepEqual(await r.json(), { path: '/home/u', parent: '/home', dirs: ['proj'] }, 'DirPickerResp 形状复用,parent 手拆');
+        assert.equal(pool.refsOf(h.id), 0, 'ensure/release 配对归零');
+        // 主机不存在 404
+        const ghost = await fetch(`${base}/remote/dirpicker?host=ghost`, { headers: AUTH });
+        assert.equal(ghost.status, 404);
+      }, { hosts });
+    } finally {
+      fs.rmSync(baseDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
   });
 });

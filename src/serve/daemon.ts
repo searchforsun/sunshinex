@@ -90,6 +90,8 @@ import { HostStore, remoteHostsFile } from './remote/host-store';
 import { ConnectionPool } from './remote/connection-pool';
 import { createLauncher } from './remote/launcher';
 import type { RemoteBackendPool } from './remote/backend-factory';
+import * as remoteHandlers from './remote/handlers';
+import type { RemoteHostsHandlerIo } from './remote/handlers';
 import { isRemoteRoot, parseRemoteRoot } from '../config/root-scheme';
 import { setRemoteChannelResolver } from './remote-route';
 
@@ -781,6 +783,21 @@ export class GuiDaemon {
       sessions: this.sessions,
       activeSessionId: () => this.activeId(),
       releaseSession: (id) => this.releaseSession(id),
+    };
+  }
+
+  /** /remote 运维面触点面（Task 10，scheduleHandlerIo/channelsHandlerIo 同模式 getter）：send/
+   *  readJson 复用 daemon 单点；hosts=HostStore 单例注入（T7 硬约束——禁另建实例；假池且未注
+   *  remoteHostStore 时 undefined→handlers 400「面未装配」，T6「假池不读档案」语义保留）；pool
+   *  走 RemoteBackendPool 结构面（stateOf/discard 为可选扩面，真池 ConnectionPool 恒有）；broadcast=
+   *  变更后 config-changed remote-hosts 帧直发（GUI 重拉主机清单，schedules/channels 先例） */
+  private get remoteHandlerIo(): RemoteHostsHandlerIo {
+    return {
+      send: (res, status, body) => this.send(res, status, body),
+      readJson: (req, cap) => this.readJson(req, cap),
+      hosts: this.remoteHosts,
+      pool: this.remotePool,
+      broadcast: () => this.broadcastFrame({ kind: 'config-changed', resource: 'remote-hosts', scope: 'global', root: null }),
     };
   }
 
@@ -1544,6 +1561,15 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       this.watcher.suppress('settings', 'global', null);
       this.broadcastFrame({ kind: 'config-changed', resource: 'settings', scope: 'global', root: null });
     }) },
+    // 远程主机运维面（Task 10，spec 2026-11-24 远程工作区 SSH §4/§8）：主机 CRUD + 连接测试 +
+    // 远程目录浏览——GUI Task 11-13 数据源。handler 薄层经 remoteHandlerIo 取 HostStore 单例
+    // （T7 硬约束）与池结构面；写面成功 broadcast config-changed remote-hosts 帧（GUI 重拉）
+    { method: 'GET', path: '/remote/hosts', auth: true, run: async (_req, res) => remoteHandlers.handleHostsList(this.remoteHandlerIo, res) },
+    { method: 'POST', path: '/remote/hosts', auth: true, run: async (req, res) => remoteHandlers.handleHostsCreate(this.remoteHandlerIo, req, res) },
+    { method: 'PATCH', path: '/remote/hosts/:id', auth: true, run: async (req, res, p) => remoteHandlers.handleHostsUpdate(this.remoteHandlerIo, req, res, p.id) },
+    { method: 'DELETE', path: '/remote/hosts/:id', auth: true, run: async (_req, res, p) => remoteHandlers.handleHostsDelete(this.remoteHandlerIo, res, p.id) },
+    { method: 'POST', path: '/remote/hosts/:id/test', auth: true, run: async (_req, res, p) => remoteHandlers.handleHostsTest(this.remoteHandlerIo, res, p.id) },
+    { method: 'GET', path: '/remote/dirpicker', auth: true, run: async (req, res) => remoteHandlers.handleRemoteDirpicker(this.remoteHandlerIo, req, res) },
     // 裸端点 = 激活会话别名（G3 兼容裁定：G2 gui 面不破，v1.x 移除）；无 active 409
     { method: 'POST', path: '/submit', auth: true, run: (req, res) => this.handleSubmit(req, res, undefined) },
     { method: 'POST', path: '/steer', auth: true, run: (req, res) => this.handleSteer(req, res, undefined) },

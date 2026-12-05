@@ -7,7 +7,7 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { remoteWithin, remoteJoin } from './remote-route';
+import { remoteWithin, remoteJoin, posixDirname } from './remote-route';
 
 describe('remote-route 判界/拼装边界(修复环 I-1)', () => {
   test('base=/ 恒 within(远端根工作区无域外形态,I-1 修复锚)', () => {
@@ -29,5 +29,19 @@ describe('remote-route 判界/拼装边界(修复环 I-1)', () => {
     assert.equal(remoteJoin('/', 'a.txt'), '/a.txt', '根拼一级');
     assert.equal(remoteJoin('/home/u/proj', '../evil.txt'), '/home/u/evil.txt', '非根 .. 折叠出界(由 remoteWithin 拒)');
     assert.equal(remoteJoin('/', '../evil.txt'), '/evil.txt', '根处 .. 钳制,坍缩为根下');
+  });
+});
+
+/* ---------- Task 10:posixDirname 手拆(dirpicker parent 面,§3 禁本地 path API) ---------- */
+
+describe('remote-route posixDirname(Task 10)', () => {
+  test('POSIX dirname 手拆:根自父/一级归根/尾斜杠归一/空串兜根', () => {
+    assert.equal(posixDirname('/home/u'), '/home');
+    assert.equal(posixDirname('/home'), '/', '一级路径无更上层,根自父');
+    assert.equal(posixDirname('/'), '/', '根自父');
+    assert.equal(posixDirname('/home/u/'), '/home', '尾斜杠先归一');
+    assert.equal(posixDirname('/a/b/c.txt'), '/a/b');
+    assert.equal(posixDirname(''), '/', '空串兜根(确定形态)');
+    assert.equal(posixDirname('//'), '/', '重复根归一');
   });
 });

@@ -9,9 +9,10 @@
  * remoteHost/remoteStat io 访问器先例)——handlers 不 import pool 单例;测试以假池注入同缝。
  * 解析器缺席(undefined)= 未装配(直构 session-changes/file-handlers 单测的本地形态)恒走本地。
  *
- * 附带远端路径两面(§3 裁定「daemon 不对远程路径跑本地 path API」,serve 路由消费的纯串运算):
+ * 附带远端路径面(§3 裁定「daemon 不对远程路径跑本地 path API」,serve 路由消费的纯串运算):
  * - remoteJoin:POSIX resolve 语义拼装(rel 以 / 开头=远端绝对;. / .. 段折叠;结果恒 / 开头)。
  * - remoteWithin:判界(abs 与 base 等值或在其下)——本地 path.resolve+startsWith 的远端镜像。
+ * - posixDirname(Task 10):POSIX dirname 手拆(dirpicker 的 parent 面,禁本地 path API)。
  * - shq:单引号安全引用(协议 exec 的 cwd/env 组合同款,connection-pool shq 的 serve 侧镜像;
  *   不从 pool 内部件导出,避免 serve→pool 实现件依赖)。
  */
@@ -55,6 +56,15 @@ export function remoteJoin(base: string, rel: string): string {
     absorb(rel);
   }
   return `/${segments.join('/')}`;
+}
+
+/** 远端 POSIX dirname(Task 10 dirpicker parent 面,§3 裁定手拆禁本地 path API):'/home/u' →
+ *  '/home';'/a' → '/'(无更上层,根自父);'/' → '/';尾斜杠先归一('/home/u/' → '/home')。 */
+export function posixDirname(p: string): string {
+  if (p === '' || p === '/') return '/';
+  const noTrail = p.endsWith('/') ? p.slice(0, -1) : p;
+  const i = noTrail.lastIndexOf('/');
+  return i <= 0 ? '/' : noTrail.slice(0, i);
 }
 
 /** 远端判界:abs 恰为 base 或在其直接之下(base 先归一去尾斜杠)——本地 startsWith(base+sep)
