@@ -495,6 +495,10 @@ export interface ExecResult {
   timedOut: boolean;
   /** 超时转后台（后台任务线规格 D5）：timedOut=true 时携带仍存活的子进程，调用方登记后台任务并接管输出流 */
   child?: import('child_process').ChildProcess;
+  /** 远程形态进程句柄（2026-12-04 Task 5 裁定）：SshBackend 无本机 child——超时转后台时以通道
+   *  execId 承载存活远程进程（与 child 互斥单出），后台任务线经 SshBackend.waitBackground(execId)
+   *  收口输出流与退出码、收割经通道 execKill */
+  execId?: string;
   /** 工具结果随行图片（dataURL，MCP image content/截屏回流）：链行 images 通道的数据源；
    *  生产者负责视觉规范编码（≤1568 边/JPEG q0.85），harness 层零转码 */
   images?: string[];

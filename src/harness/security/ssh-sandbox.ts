@@ -1,0 +1,230 @@
+/**
+ * SSH 执行后端(spec 2026-11-24 远程工作区 SSH §7;任务 5):ToolBackend 的 ssh 预留位兑现——
+ * harness 工具链(exec/readFile/writeFile/listFiles)在远程工作区经 RemoteChannel
+ * (serve/remote/connection-pool.ts,Task 3)落远端执行,不直接触碰 ssh2。
+ * 语义对齐锚:ProcessSandbox(sandbox.ts)——EXEC_ABORTED/EXEC_TIMEOUT/EXEC_FAILED 三码、120s
+ * 前台窗、超时不杀转后台、runSignal 面(setRunSignal/currentRunSignal)、listFiles 输出形状
+ * (相对路径串数组,node_modules/.git/dist 跳过,glob 分段语义)逐字段对齐;两后端同输入
+ * 对齐测试(ssh-sandbox.test.ts)把守漂移。
+ * 裁定(2026-12-04,任务 5 简报补充):
+ * - **execBackground/killBackground 不实现**(ToolBackend 可选成员留空):types.ts 形状为
+ *   {pid:number}/killBackground(pid:number),远程进程句柄是通道 execId(字符串 `x-N`),数值化
+ *   pid 不可取——远程后台任务线统一走 exec + timeoutToBackground + waitBackground(execId) 收口
+ *   (ProcessSandbox 超时转后台同语义;types.ts:517「平台形态只允许落 ProcessSandbox」同品味)。
+ * - **ExecResult 增可选 execId**(types.ts,头注记裁定):转后台时无本机 child,以 execId 承载
+ *   存活远程进程(child↔execId 互斥单出),供后台任务线(Task 6+ 接线)收口与收割。
+ * - **同步面 readFile/listFiles 显式报错**:SFTP 面天生异步,同步签名(string/string[])装不下
+ *   通道往返——按 spec §7「显式降级,不静默假成功」直接抛错指路异步面 readFileAsync/listFilesAsync;
+ *   harness 消费面(builtin.ts/loader)改异步接线属 Task 6/8,不在本任务面。
+ * - **writeFile 实现为 async**(Promise<void>):接口返回 void,TS void 返回兼容规则放行——
+ *   调用方必须 await(不 await 即写竞态),同为 Task 6 接线约束。
+ * - **wrap(Landlock 前缀)不支持**:fail NOT_SUPPORTED 显式拒——本地围栏产物(launcher 路径/参数)
+ *   在远程机无意义,静默忽略即安全降级,违 spec §7 显式降级禁令。
+ * - **超时计时后端自管**,不经 channel.execStart({timeoutMs}):通道级超时会远端杀进程,与
+ *   「到点不杀转后台」(ProcessSandbox D5 裁定)冲突;非转后台路径到点由本类 execKill(SIGKILL)
+ *   收割,对齐 ProcessSandbox 超时杀语义。
+ * - 转后台后前台聚合器仍挂通道 liveWaiter 至 settle(通道面无摘除 API):聚合串有 32MB/1MB 封顶,
+ *   后续输出继续送达至进程退出,由后台账本的 waitBackground 并行收口,无害。
+ */
+import type { RemoteChannel } from '../../serve/remote/connection-pool';
+import { ExecOpts, ExecResult, ToolBackend } from '../../types';
+import { Result, ok, fail } from '../../result';
+import { escapeRegExp } from '../../textmatch';
+
+/** 前台聚合封顶(ProcessSandbox 转后台路径同值):stdout 32MB、stderr 1MB,超出截断不再累积 */
+const STDOUT_CAP = 32 * 1024 * 1024;
+const STDERR_CAP = 1024 * 1024;
+/** 前台窗口缺省(ProcessSandbox 同值):2026-11-13 用户裁定「exec 超过 120s 就转后台」 */
+const DEFAULT_TIMEOUT_MS = 120_000;
+
+export class SshBackend implements ToolBackend {
+  readonly name = 'ssh';
+
+  /** 当前 run 的中止信号(ProcessSandbox 同面):submit 装入、轮收束/重置清空——已中止的 run
+   *  不再拉起命令;会话单 run 锁 ⇒ 实例级单信号安全。转后台不经此(后台任务独立于 run 存活) */
+  private runSignal?: AbortSignal;
+
+  constructor(private readonly channel: RemoteChannel, runSignal?: AbortSignal) {
+    this.runSignal = runSignal;
+  }
+
+  setRunSignal(signal: AbortSignal | undefined): void {
+    this.runSignal = signal;
+  }
+
+  /** 在跑 run 信号外窥(ProcessSandbox 同面):前台阻塞型工具经工厂 getter 接入中断面;无 run 在途 undefined */
+  get currentRunSignal(): AbortSignal | undefined {
+    return this.runSignal;
+  }
+
+  async exec(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>> {
+    // 已中止的 run 不再拉起命令(ProcessSandbox 同语义:副作用风险 + 收割白等)
+    if (this.runSignal?.aborted === true) return fail('EXEC_ABORTED', 'aborted by user');
+    if (opts?.wrap !== undefined) {
+      return fail('NOT_SUPPORTED', `远程后端不支持 landlock wrap(本地安全围栏无法在远程机生效):${cmd}`);
+    }
+    const timeoutMs = opts?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    // 远程 root 即 cwd,调用方必传;缺省 '.' 兜底(不猜路径——通道侧 cd '.' 即登录 home 语义)
+    const cwd = opts?.cwd ?? '.';
+    let started: { execId: string };
+    try {
+      started = await this.channel.execStart({ cmd, cwd }); // 裁定:不带通道级 timeoutMs(见头注)
+    } catch (e) {
+      // execStart 通道层失败(断链/通道不可用):EXEC_FAILED 带原始信息(ProcessSandbox spawn error 同面)
+      return fail('EXEC_FAILED', e instanceof Error ? e.message : String(e));
+    }
+    const execId = started.execId;
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    let abortedBySignal = false;
+    let timedOut = false;
+    const onStream = (stream: 'stdout' | 'stderr', chunk: string): void => {
+      if (stream === 'stdout') {
+        if (stdout.length < STDOUT_CAP) stdout += chunk;
+      } else if (stderr.length < STDERR_CAP) {
+        stderr += chunk;
+      }
+    };
+    return new Promise<Result<ExecResult>>((resolve) => {
+      let timer: NodeJS.Timeout | undefined;
+      const finish = (r: Result<ExecResult>): void => {
+        if (settled) return;
+        settled = true;
+        if (timer !== undefined) clearTimeout(timer);
+        resolve(r);
+      };
+      timer = setTimeout(() => {
+        if (opts?.timeoutToBackground === true) {
+          // 到点不杀(ProcessSandbox D5 同裁定):execId 转后台交调用方——后台账本登记后经
+          // waitBackground(execId) 继续收口输出流与退出码;前台结果带 execId(无 child)
+          finish(ok({ exitCode: 0, stdout, stderr, timedOut: true, execId }));
+        } else {
+          timedOut = true;
+          // 非转后台路径:到点收割(对齐 ProcessSandbox 超时杀),settle 后落 EXEC_TIMEOUT
+          void this.channel.execKill(execId, 'SIGKILL').catch(() => { /* 通道已断:settle 由断链路径落 */ });
+        }
+      }, timeoutMs);
+      const onAbort = (): void => {
+        if (settled) return; // 已转后台:不追杀(ProcessSandbox D5 同裁定,后台任务独立于 run 存活)
+        abortedBySignal = true;
+        void this.channel.execKill(execId, 'SIGKILL').catch(() => { /* 同上 */ });
+      };
+      if (this.runSignal !== undefined) {
+        if (this.runSignal.aborted) onAbort();
+        else this.runSignal.addEventListener('abort', onAbort, { once: true });
+      }
+      this.channel.execWait(execId, onStream).then(
+        (r) => {
+          if (abortedBySignal) {
+            // run 信号收割在途命令:落 EXEC_ABORTED(优先级最高,转录如实显「已中止」)
+            finish(fail('EXEC_ABORTED', 'aborted by user'));
+          } else if (r.aborted === true) {
+            // 带标记的外来中止:唯一现实来源是本类计时器(见上)——按超时落;
+            // 其余外杀(serve 路由 exec.kill 等)按中止语义落,不假成功
+            finish(timedOut
+              ? fail('EXEC_TIMEOUT', `command timed out: ${cmd}`)
+              : fail('EXEC_ABORTED', 'aborted by user'));
+          } else if (r.exitCode === 0) {
+            // 与计时器竞态:进程已先行自然退出,如实落真实结果(不因计时器到点而误报超时)
+            finish(ok({ exitCode: 0, stdout, stderr, timedOut: false }));
+          } else {
+            // 非零退出:EXEC_FAILED,message 取 stderr(ProcessSandbox 前台路径同面)
+            finish(fail('EXEC_FAILED', stderr || `command failed with exit code ${r.exitCode}`));
+          }
+        },
+        (e) => {
+          // 通道层错误(断链拆 wait 等):EXEC_FAILED 带原始信息
+          finish(fail('EXEC_FAILED', e instanceof Error ? e.message : String(e)));
+        },
+      );
+    });
+  }
+
+  /** 超时转后台的收口透传(裁定):后台任务线(Task 6+ 接线)持 execId 调本方法继续等退出与流;
+   *  形状即 channel.execWait 的 {exitCode, aborted?}——进程收割(execKill/远端自然退出)后 settle。
+   *  正常 start→紧接 wait 无感;exec 记录有界驻留(256 条封顶),勿跨数百次 exec 拿老 id 等。 */
+  waitBackground(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }> {
+    return this.channel.execWait(execId, onStream);
+  }
+
+  /** 同步读(ToolBackend 面):远程形态不可同步实现(SFTP 天生异步)——显式报错不假成功(spec §7),
+   *  真实读取走 readFileAsync;harness 消费面改异步接线属 Task 6/8 */
+  readFile(absPath: string): string {
+    throw new Error(`SshBackend 同步 readFile 不可用(SFTP 面天生异步):${absPath} 请走 readFileAsync(harness 消费面接线属 Task 6/8)`);
+  }
+
+  /** 异步读(SFTP):utf8 解码为串(ProcessSandbox.readFileSync 同返 string);缺档/权限按通道
+   *  原始错误抛出(builtin.ts「backend.readFile 抛原始错误」消费契约同形) */
+  async readFileAsync(absPath: string): Promise<string> {
+    const buf = await this.channel.sftpRead(absPath);
+    return buf.toString('utf8');
+  }
+
+  /** 写入含父目录自动创建(ProcessSandbox 同语义;逐级 mkdir 由通道 sftpWrite 契约承载)。
+   *  async 实现见头注裁定:接口返回 void 不强制等待,调用方必须 await(不 await 即写竞态) */
+  async writeFile(absPath: string, content: string): Promise<void> {
+    await this.channel.sftpWrite(absPath, Buffer.from(content, 'utf8'));
+  }
+
+  /** 同步枚举(ToolBackend 面):同 readFile 裁定,显式报错指路 listFilesAsync(_pattern 仅签名占位) */
+  listFiles(root: string, _pattern: string): string[] {
+    throw new Error(`SshBackend 同步 listFiles 不可用(SFTP 面天生异步):${root} 请走 listFilesAsync(harness 消费面接线属 Task 6/8)`);
+  }
+
+  /** 异步枚举(SFTP):sftpStat 判目录递归,输出形状对齐 ProcessSandbox.listFiles——相对路径串
+   *  数组('/' 分隔;远程路径本就 POSIX,禁本地 path API,spec §3)、node_modules/.git/dist 跳过、
+   *  globToRegex 分段语义(sandbox.ts 私有版逐字节同构,见文末函数注)。root 缺档/非目录按错误
+   *  抛出(ProcessSandbox readdirSync ENOENT 同面);条目 stat 竞态缺档按不存在跳过 */
+  async listFilesAsync(root: string, pattern: string): Promise<string[]> {
+    const re = new RegExp(globToRegex(pattern));
+    const st = await this.channel.sftpStat(root);
+    if (st === null) throw new Error(`远程目录不存在:${root}`);
+    if (!st.isDirectory) throw new Error(`远程路径不是目录:${root}`);
+    const base = root.replace(/[/\\]+$/, '');
+    const out: string[] = [];
+    const walk = async (dir: string, relBase: string): Promise<void> => {
+      const names = await this.channel.sftpReaddir(dir);
+      for (const name of names) {
+        if (name === 'node_modules' || name === '.git' || name === 'dist') continue;
+        const rel = relBase.length === 0 ? name : `${relBase}/${name}`;
+        const full = `${dir}/${name}`;
+        const s = await this.channel.sftpStat(full);
+        if (s === null) continue; // 枚举间隙被删:按不存在处理(诚实面,不假造条目)
+        if (s.isDirectory) await walk(full, rel);
+        else if (re.test(rel)) out.push(rel);
+      }
+    };
+    await walk(base.length === 0 ? '/' : base, '');
+    return out;
+  }
+}
+
+/** 文件路径 glob 转正则:与 sandbox.ts globToRegex(私有未导出)逐字节同构——双星斜杠匹配零个或
+ *  多个目录段,单星与问号不跨段。彼处未导出、本任务不改上游文件,故留本地同构副本;漂移由两后端
+ *  同输入对齐测试(ssh-sandbox.test.ts「listFiles 同输入输出一致」)把守 */
+function globToRegex(pattern: string): string {
+  let out = '^';
+  let i = 0;
+  while (i < pattern.length) {
+    const c = pattern[i];
+    if (c === '*') {
+      let j = i;
+      while (pattern[j] === '*') j++;
+      if (pattern[j] === '/') {
+        out += '(?:[^/]*/)*';
+        i = j + 1;
+      } else {
+        out += '[^/]*';
+        i = j;
+      }
+    } else if (c === '?') {
+      out += '[^/]';
+      i++;
+    } else {
+      out += escapeRegExp(c);
+      i++;
+    }
+  }
+  return out + '$';
+}
