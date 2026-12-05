@@ -83,6 +83,10 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
   padding: 64px 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 .sx-chat-opening-inline .run-spinner { width: 22px; height: 22px; flex: none; }
 
+/* ===== 底栏收紧态隐藏终端下栏入口（2026-12-05 用户裁定「没有地方显示终端图标就隐藏」）：
+   pills-tight=底栏实测溢出态（dom-observers 挂类），此时模型名已被压到残名——终端入口整钮让位 */
+.sx-composer-foot.pills-tight .terminal-dock-entry { display: none; }
+
 /* ===== 顶栏弹性占位带两形态统一（2026-12-05 用户实测「浏览器/手机模式下 diff 统计不在右侧」）：
    app.css 3139 只给 .sx-desktop（Electron 壳）态的 sx-topbar-drag flex:1——浏览器/手机形态这条
    带宽为 0,排在带后的 chat-changes-total（diff 统计）/群聊入口贴不上右缘,紧跟左侧标题聚簇。

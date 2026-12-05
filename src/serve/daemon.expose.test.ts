@@ -260,7 +260,7 @@ test('⑥ daemon 启动 restore：持久态 enabled:true 自动拉起隧道（sp
   };
   await mk(true, async ({ port, calls, procs }) => {
     assert.equal(procs.length, 1, '持久态 enabled:true → restore 自动 spawn（fake 注入面）');
-    assert.deepEqual(calls[0]?.args, ['tunnel', '--url', `http://127.0.0.1:${port}`, '--no-autoupdate'], '隧道 --url 指向实际监听端口（ctor 占位 0 → start 回填钉）');
+    assert.deepEqual(calls[0]?.args, ['tunnel', '--protocol', 'http2', '--url', `http://127.0.0.1:${port}`, '--no-autoupdate'], '隧道 --url 指向实际监听端口（ctor 占位 0 → start 回填钉）');
   });
   await mk(false, async ({ procs }) => {
     assert.equal(procs.length, 0, '持久态 enabled:false → restore 不拉起');
@@ -334,14 +334,14 @@ test('⑧ POST /expose/config 自定义域名隧道（2026-12-02）：host+token
     assert.equal((await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) })).status, 200);
     const en = await fetch(`${http}/expose/enable`, { method: 'POST' });
     assert.equal(((await en.json()) as { snapshot: ExposeSnapshot }).snapshot.url, 'https://phone.example.com');
-    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--no-autoupdate', 'run', '--token', 'tk-cf']);
+    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--protocol', 'http2', '--no-autoupdate', 'run', '--token', 'tk-cf']);
     // 清除（host 空）→ status 不再带 customHost；下一拍 enable 回快速隧道
     const clr = await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: '', token: '' }) });
     assert.equal(clr.status, 200);
     assert.equal(((await clr.json()) as { customHost?: string }).customHost, undefined);
     const again = await fetch(`${http}/expose/enable`, { method: 'POST' });
     assert.equal(((await again.json()) as { snapshot: ExposeSnapshot }).snapshot.url, 'https://demo-test.trycloudflare.com');
-    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--url', `http://127.0.0.1:${new URL(http).port}`, '--no-autoupdate']);
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--protocol', 'http2', '--url', `http://127.0.0.1:${new URL(http).port}`, '--no-autoupdate']);
     assert.equal(loadExposeState(dataDir)?.customHost, undefined);
   }, { exposeSpawn: sp.fn });
 });
@@ -359,7 +359,7 @@ test('⑨ 命名隧道启用开关（2026-12-02 用户裁定「保存默认关�
     await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: 'agent.example.com', token: ' tk-9 ' }) });
     assert.equal(((await (await fetch(`${http}/expose/status`)).json()) as { snapshot: ExposeSnapshot }).snapshot.customEnabled, false, '保存配置默认关闭');
     await fetch(`${http}/expose/enable`, { method: 'POST' });
-    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--url', `http://127.0.0.1:${new URL(http).port}`, '--no-autoupdate'], '默认关闭=快速隧道 spawn');
+    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--protocol', 'http2', '--url', `http://127.0.0.1:${new URL(http).port}`, '--no-autoupdate'], '默认关闭=快速隧道 spawn');
     // 打开开关 → 命名隧道（--no-autoupdate 在 run 前）
     const onRes = await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
     assert.equal(onRes.status, 200);
@@ -367,7 +367,7 @@ test('⑨ 命名隧道启用开关（2026-12-02 用户裁定「保存默认关�
     line.v = NAMED_READY;
     const en = await fetch(`${http}/expose/enable`, { method: 'POST' });
     assert.equal(((await en.json()) as { snapshot: ExposeSnapshot }).snapshot.url, 'https://agent.example.com');
-    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--no-autoupdate', 'run', '--token', 'tk-9']);
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--protocol', 'http2', '--no-autoupdate', 'run', '--token', 'tk-9']);
     // 开关开启时修改配置：不翻转开关（配置与开关不联动）
     const editOn = await fetch(`${http}/expose/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: 'agent2.example.com', token: 'tk-9b' }) });
     assert.equal(((await editOn.json()) as { snapshot: ExposeSnapshot }).snapshot.customEnabled, true, '改配置保持原启用态');
@@ -377,7 +377,7 @@ test('⑨ 命名隧道启用开关（2026-12-02 用户裁定「保存默认关�
     assert.equal(((await off.json()) as { snapshot: ExposeSnapshot }).snapshot.customEnabled, false);
     line.v = URL_LINE;
     await fetch(`${http}/expose/enable`, { method: 'POST' });
-    assert.deepEqual(sp.calls[2]?.args, ['tunnel', '--url', `http://127.0.0.1:${new URL(http).port}`, '--no-autoupdate'], '停用=快速隧道 spawn');
+    assert.deepEqual(sp.calls[2]?.args, ['tunnel', '--protocol', 'http2', '--url', `http://127.0.0.1:${new URL(http).port}`, '--no-autoupdate'], '停用=快速隧道 spawn');
     const stOff = loadExposeState(dataDir);
     assert.equal(stOff?.customHost, 'agent2.example.com', '停用不清配置');
     assert.equal(stOff?.customToken, 'tk-9b');

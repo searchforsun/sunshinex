@@ -102,6 +102,6 @@ C:\Users\<你的用户名>\AppData\Roaming\sunshinex-shell\daemon-port.json
 | --- | --- |
 | 保存提示 `tunnel token required` | Token 栏只贴了域名或粘贴不完整——整条安装命令重新复制粘贴 |
 | 保存提示 `invalid hostname` | 主机名格式不对（检查是否混入了 `https://`、路径或多余字符——有 scheme 也能识别，但形状非法会被拒） |
-| 开启后一直「正在建立链接…」 | 检查第三步的 URL 端口是否与本机 `daemon-port.json` 一致；Cloudflare 后台该隧道连接器状态是否「HEALTHY」 |
-| 手机打开提示「链接已失效」 | 票据被「刷新链接」轮换过——重新扫码/取新链接 |
-| 想换域名 | Cloudflare 后台隧道详情页 + Add route 加新 Published application + 弹窗里改主机名保存 → 刷新链接 |
+| 开启后一直「正在建立链接…」或时好时坏 | 检查当前网络是否**封了出站 7844 端口**（Cloudflare 隧道传输口，TCP/UDP 都要放行；应用已恒走 TCP http2 传输，但端口被整封时任何隧道都建不起来）——换网或放行端口；另注意电脑同时连着 WLAN+网线双网时路由漂移也会时断时续，建议只留一个 |
+| 手机打开提示「链接已失效」 | 票据被「刷新链接」或固定域名开关切换轮换过——用桌面端最新二维码重新扫/重新复制链接 |
+| 想换域名 | Cloudflare 后台隧道详情页 + Add route 加新 Published application + 弹窗里改主机名保存 → 开关启用刷新链接 |

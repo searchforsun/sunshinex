@@ -87,7 +87,7 @@ describe('ExposeManager', () => {
     assert.equal(loadExposeState(dir)?.url, 'https://demo-test.trycloudflare.com');
     // spawn 面：tunnel --url 指向本地 daemon 端口 + --no-autoupdate
     assert.equal(sp.calls.length, 1);
-    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
+    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--protocol', 'http2', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
     // 重生（反馈轮③）：running 再入不再幂等早退——kill 旧隧道进程（引用身份识别，不计崩溃不触发
     // 重启）+轮换 token（refreshToken 语义内联：新 token 持久化，旧 cookie 立即失效）+重新 spawn
     // → 新 URL 上线、旧 URL（旧进程死）失效；单进程在管=任意时刻至多一个活链接（结构性保证）
@@ -96,7 +96,7 @@ describe('ExposeManager', () => {
     assert.equal(again.status, 'running');
     assert.equal(sp.procs.length, 2, '重生=第二根进程 spawn');
     assert.equal(sp.kills.length, 1, '旧隧道进程被 kill');
-    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--protocol', 'http2', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
     const t2 = loadExposeState(dir)?.token;
     assert.notEqual(t1, t2, 'token 轮换并持久化');
     assert.equal(verifyExposeToken(t1!, t2!), false, '旧 cookie（旧 token）校验即失效');
@@ -357,7 +357,7 @@ describe('ExposeManager named tunnel（2026-12-02 自定义域名·dashboard tok
     const quick = await m.enable();
     assert.equal(quick.status, 'running');
     assert.equal(quick.url, 'https://demo-test.trycloudflare.com');
-    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
+    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--protocol', 'http2', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
     // 打开开关后刷新（enable 重生）→ 命名隧道 spawn（--no-autoupdate 置于 run 之前）
     assert.ok(m.setCustomEnabled(true).ok);
     line.v = READY_LINE;
@@ -366,7 +366,7 @@ describe('ExposeManager named tunnel（2026-12-02 自定义域名·dashboard tok
     assert.equal(s.url, 'https://phone.example.com');
     assert.equal(s.customHost, 'phone.example.com');
     assert.equal(s.customEnabled, true);
-    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--no-autoupdate', 'run', '--token', 'tk-cf-1']);
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--protocol', 'http2', '--no-autoupdate', 'run', '--token', 'tk-cf-1']);
     const st = loadExposeState(dir);
     assert.equal(st?.url, 'https://phone.example.com');
     assert.equal(st?.customHost, 'phone.example.com');
@@ -375,7 +375,7 @@ describe('ExposeManager named tunnel（2026-12-02 自定义域名·dashboard tok
     const again = await m.enable();
     assert.equal(again.status, 'running');
     assert.equal(again.url, 'https://phone.example.com');
-    assert.deepEqual(sp.calls[2]?.args, ['tunnel', '--no-autoupdate', 'run', '--token', 'tk-cf-1']);
+    assert.deepEqual(sp.calls[2]?.args, ['tunnel', '--protocol', 'http2', '--no-autoupdate', 'run', '--token', 'tk-cf-1']);
     m.disable();
   });
 
@@ -419,7 +419,7 @@ describe('ExposeManager named tunnel（2026-12-02 自定义域名·dashboard tok
     const s = await m.enable(); // 重生臂：清除后下一拍回快速隧道
     assert.equal(s.status, 'running');
     assert.equal(s.url, 'https://demo-test.trycloudflare.com');
-    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--protocol', 'http2', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
     assert.equal(loadExposeState(dir)?.customHost, undefined);
     m.disable();
   });

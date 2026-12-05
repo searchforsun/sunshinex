@@ -547,10 +547,13 @@ export class ExposeManager {
   private startProc(bin: string): void {
     // 命名隧道（token 模式，2026-12-02）：ingress 归 Cloudflare 后台（dashboard 配服务地址），
     // 命令行不带 --url；--no-autoupdate 是 tunnel 级参数，必须置于 `run` 子命令之前（放 run 后会被
-    // urfave/cli 拒为未定义 flag 并在 stdout 打用法后 exit 0）。开关停用即回快速隧道，配置保留随时切回
+    // urfave/cli 拒为未定义 flag 并在 stdout 打用法后 exit 0）。开关停用即回快速隧道，配置保留随时切回。
+    // --protocol http2（2026-12-05 用户实测「手机打不开链接」复盘）：家用/办公网常封出站 UDP 7844
+    // （QUIC 传输），auto 档会陷在 quic 重试风暴里分钟级不落网、偶发回退时好时坏——恒走 http2
+    // （TCP 7844）在通/不通两网都秒连，稳定性优先于 QUIC 弱网增益
     const args = this.namedActive()
-      ? ['tunnel', '--no-autoupdate', 'run', '--token', this.customToken ?? '']
-      : ['tunnel', '--url', `http://127.0.0.1:${this.port}`, '--no-autoupdate'];
+      ? ['tunnel', '--protocol', 'http2', '--no-autoupdate', 'run', '--token', this.customToken ?? '']
+      : ['tunnel', '--protocol', 'http2', '--url', `http://127.0.0.1:${this.port}`, '--no-autoupdate'];
     const proc: ChildProcessLike = this.spawnFn
       ? this.spawnFn(bin, args)
       : nodeSpawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
