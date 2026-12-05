@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { setLanguage } from '../i18n';
+import { applyDeveloperMode } from '../developer-mode';
 import { SunxSection } from './project-menu-sunx';
 import { RecentsSection } from './project-menu-recents';
 import type { SessionRow } from '../connection';
@@ -187,5 +188,34 @@ describe('会话行退役面(2026-11-15 用户裁定「Sunx 标签去掉」「�
     expect(container.querySelectorAll('.sx-sunx-badge').length).toBe(0);
     // 归档确认 morph 钮仍在(行内唯一动作,与最近会话行同款)
     expect(screen.getAllByRole('button', { name: /^归档 / }).length).toBe(2);
+  });
+});
+
+describe('远程根行悬浮卡(Task 14,spec §9)', () => {
+  it('sunx/最近行远程 root:信息卡显「远程工作区」通用标与远端路径(行上无 hostName,root 谓词判定);本地根零远程标', () => {
+    applyDeveloperMode(true); // 信息卡 devGated:测试钉开发者模式(经 apply 接线 devRead 派生源)
+    try {
+      // SUNX 组:远程根行(域行 root=ssh:// 形态);卡定位走本渲染根(行间 hover 态互不串档)
+      const remote = renderSection([sunxRow('jr', 'ssh://h1/home/u/proj', 'rem')]);
+      const summary = remote.container.querySelector('.session-summary');
+      expect(summary).not.toBeNull();
+      fireEvent.mouseEnter(summary!);
+      const card = remote.container.querySelector('.sx-sess-card');
+      expect(card).not.toBeNull();
+      expect(card!.textContent).toContain('远程工作区'); // 通用标(行上无 hostName)
+      expect(card!.textContent).toContain('/home/u/proj'); // 远端路径(URI 剥壳显示,复制仍 URI 原样)
+      remote.unmount();
+      // 本地根行(RECENTS 同 SessionRowView 面,自动同权):无远程标
+      const local = render(<RecentsSection {...recentsProps([sunxRow('jl', 'D:/w/loc', 'loc')])} />);
+      const lsummary = local.container.querySelector('.session-summary');
+      fireEvent.mouseEnter(lsummary!);
+      const lcard = local.container.querySelector('.sx-sess-card');
+      expect(lcard).not.toBeNull();
+      expect(lcard!.textContent).not.toContain('远程工作区');
+      fireEvent.mouseLeave(lsummary!);
+      local.unmount();
+    } finally {
+      applyDeveloperMode(false);
+    }
   });
 });

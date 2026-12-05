@@ -1,6 +1,7 @@
 import { t } from '../i18n';
-import { Folder } from 'lucide-react';
+import { Folder, Monitor } from 'lucide-react';
 import { isRemoteExpose, pathBasename } from '../ui-util';
+import { isRemoteRoot } from '../root-scheme';
 import { FolderAddIcon } from '../sidebar/ProjectMenu';
 
 /** D62 批E 自 WelcomeComposer 平移的项目弹层(筛选 2026-11-11 用户裁定:与分支弹层同款,仅筛不建):
@@ -69,6 +70,14 @@ export function WelcomeProjectPop({
             const nm = baseName(r.root ?? r.slug);
             return nm === 'default' || nm.startsWith('sunshinex-default') ? t('Default workspace', '默认工作区') : nm;
           })()}
+          {/* 远程工作区行 🖥 徽标(Task 14,spec §9):root 谓词判定(ssh:// 形态),名尾小屏标+
+              悬浮提示;选中后确认链 newSession(root) URI 原样透传(daemon 已支持,零改口) */}
+          {r.root !== undefined && isRemoteRoot(r.root) && (
+            <span className="proj-remote" data-tip={t('Remote workspace', '远程工作区')}>
+              {/* 14px(§13.1 规则 7 icon-min 源码扫描硬门:可点行内图标 <14 即红) */}
+              <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+          )}
         </button>
       ))}
       </div>
