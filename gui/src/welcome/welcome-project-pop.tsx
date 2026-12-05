@@ -75,7 +75,7 @@ export function WelcomeProjectPop({
       {projRows.length === 0 && <div className="proj-empty">{t('No matching project', '无匹配项目')}</div>}
       {!isRemoteExpose() && (
         <button type="button" role="menuitem" className="sx-menuitem proj-browse" onClick={onBrowse}>
-          <FolderAddIcon size={14} /> {t('Browse folders…', '浏览文件夹…')}
+          <FolderAddIcon size={14} /> {t('Choose working directory…', '选择工作目录…')}
         </button>
       )}
       {hint !== '' && <div className="proj-hint">{hint}</div>}

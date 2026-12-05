@@ -43,7 +43,7 @@ export interface WelcomeGoal {
 /** 欢迎页 composer(Codex home 形,G10 用户裁定二轮):
  *  构图=logo+大标题居中偏上,composer 簇贴底;Choose project 独立圆角条嵌在输入卡上沿之后
  *  (卡盖住条下沿,Codex 叠卡形),点击弹层向上浮出(overlay 不推布局):已注册项目可点选 +
- *  「浏览文件夹…」走原生风格 DirPicker 建新项目;footer 左右分列(+审批 左/模型+圆发送 右) */
+ *  「选择工作目录…」(Task 12 文案)走原生风格 DirPicker 建新项目;footer 左右分列(+审批 左/模型+圆发送 右) */
 export function WelcomeComposer({
   conn,
   presetRoot,
@@ -92,7 +92,7 @@ export function WelcomeComposer({
   const [projOpen, setProjOpen] = useState(false);
   /** 项目弹层筛选(2026-11-11 用户裁定:与分支筛选同款,仅筛不建);开弹层时清空 */
   const [projQuery, setProjQuery] = useState('');
-  /** G14.51 浏览器态服务端目录选择弹层(Browse folders 无桌面壳时) */
+  /** G14.51 浏览器态服务端目录选择弹层(选择工作目录… 无桌面壳时) */
   const [dirOpen, setDirOpen] = useState(false);
   /** + 附加面板(G12 三轮):命令/技能列表浮层(卡顶同宽);文件区需会话,欢迎页不渲染 */
   const [plusOpen, setPlusOpen] = useState(false);

@@ -8,7 +8,7 @@ import type { SessionRow } from '../connection';
 
 /**
  * 新建 Sunx 创建弹窗(sunx P1 Task 6;2026-11-15 工作目录改版=欢迎页 useWelcomeWorkspaces 单点
- * 复用+WelcomeProjectPop 弹层):姓名(必填,空禁提交)/工作目录(下拉选已有工作区,浏览文件夹…
+ * 复用+WelcomeProjectPop 弹层):姓名(必填,空禁提交)/工作目录(下拉选已有工作区,选择工作目录…
  * 可添加新目录——壳 IPC pickFolder→createWorkspace 登记,默认锚置顶)/品性(Charter,文本域可空=
  * 仅总章程)。提交 conn.newSession(target,undefined,undefined,undefined,{kind:'sunx',name,charter?})
  * → 成功走既有 openSession 链路打开并关弹窗。附 RECENTS 头钮退役负断言与侧栏 kind 徽标两件
@@ -221,14 +221,14 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     );
   });
 
-  it('浏览文件夹=纯路径选择(2026-11-21 解耦):不登记工作区,载荷 root=所选目录', async () => {
+  it('选择工作目录=纯路径选择(2026-11-21 解耦;2026-11-24 文案改):不登记工作区,载荷 root=所选目录', async () => {
     const conn = makeConn();
     (window as unknown as { sunshinex: unknown }).sunshinex = {
       pickFolder: vi.fn(async () => 'D:/new-dir'),
     };
     render(<Harness conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Choose working directory', '选择工作目录') }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Browse folders…', '浏览文件夹…') }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Choose working directory…', '选择工作目录…') }));
     // 纯选择:零 createWorkspace(项目登记留给发送期 createSession;sunx 域整块不进 /workspaces)
     await waitFor(() => expect(screen.getByText('new-dir')).toBeDefined());
     expect(conn.createWorkspace).not.toHaveBeenCalled();

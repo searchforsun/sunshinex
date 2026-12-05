@@ -440,7 +440,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
           </div>
         )}
         {/* 工作目录(2026-11-15 用户实测反馈「不支持手写,参考欢迎页」):choose-project-bar 同款
-            选择条+WelcomeProjectPop 弹层(筛选/默认工作区锚/浏览文件夹…),登记面走 DirPicker
+            选择条+WelcomeProjectPop 弹层(筛选/默认工作区锚/选择工作目录…),登记面走 DirPicker
             overlay(welcome 同构)。anchor 相对容器使弹层向下展开(dialog 内无 welcome-dock 锚)。
             编辑模式=禁用显示(2026-11-15 用户裁定「复用创建的弹窗,禁用工作区就可以」——创建定死
             不可改,域绑定语义;只示出生根,无下拉无浏览) */}
