@@ -3,6 +3,7 @@ import { freezeProbeInit } from './freeze-probe';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { applyZoom, readZoomPref, zoomScale } from './ui-zoom';
+import { initGuiLanguage } from './i18n';
 import { applyFontPreset, readFontPreset } from './font-preset';
 import { syncPalette } from './palette';
 import { installSuperellipseAA } from './superellipse-aa';
@@ -31,6 +32,7 @@ installSuperellipseAA(); // 超椭圆低 DPR 预抗锯齿补偿 / Electron CPU �
 applyUiFontSize(readUiFontSize());
 applyCodeFontSize(readCodeFontSize());
 applyUiMode(readUiMode());
+initGuiLanguage(); // 启动语言先于挂载(localStorage 缓存→浏览器语言;真源=daemon settings,装配后覆写,见 i18n.ts)
 applyDarkBubbles(readDarkBubbles());
 applyDarkCode(readDarkCode());
 applyUsageStats(readUsageStats());

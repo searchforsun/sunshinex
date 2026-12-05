@@ -8,7 +8,7 @@ import { ArtifactCardsRow, ChangeCardsRow, CodeFontRow, SessionInfoCardsRow, Con
 import type { SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
-import { parseLanguage, setLanguage, t } from '../i18n';
+import { parseLanguage, setGuiLanguage, t } from '../i18n';
 import { useAutoToast } from '../use-auto-toast';
 import { FolderOpen } from 'lucide-react';
 import { DirPicker, type DirPickerConn } from '../pages/DirPicker';
@@ -134,18 +134,18 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
   embeddingModel: { label: { en: 'Embedding model', zh: 'Embedding 模型' }, en: 'Embedding model id', zh: 'Embedding 模型 id' },
   voiceInput: {
     label: { en: 'Voice button', zh: '语音按钮' },
-    en: 'Show the voice button in the message box, off by default',
-    zh: '在输入框显示语音按钮,默认关闭',
+    en: 'Show the voice button in the message box',
+    zh: '在输入框显示语音按钮',
   },
   transcribeProvider: {
     label: { en: 'Transcription provider', zh: '转写提供方' },
-    en: 'Empty = first provider with an API key; desktop fallback engine (system dictation is preferred)',
-    zh: '留空 = 第一个配了密钥的提供方(桌面端备选引擎,系统听写优先)',
+    en: 'Provider for desktop voice transcription; empty picks automatically',
+    zh: '桌面语音的转写服务,不填自动选择',
   },
   transcribeModel: {
     label: { en: 'Transcription model', zh: '转写模型' },
-    en: 'e.g. whisper-1 / SenseVoiceSmall, default whisper-1',
-    zh: '如 whisper-1 / SenseVoiceSmall,缺省 whisper-1',
+    en: 'Audio model, e.g. whisper-1',
+    zh: '音频模型,如 whisper-1',
   },
   websearchProvider: { label: { en: 'Search provider', zh: '搜索提供方' }, en: 'Web search provider', zh: '网页搜索提供方' },
   websearchEndpoint: { label: { en: 'Search endpoint', zh: '搜索端点' }, en: 'Web search endpoint', zh: '网页搜索端点' },
@@ -447,7 +447,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
         if (fd.key === 'language' && typeof v === 'string') {
           const p = parseLanguage(v);
           if (p !== undefined) {
-            setLanguage(p);
+            setGuiLanguage(p);
             onLanguageChanged?.();
           }
         }
