@@ -972,6 +972,9 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     // test 连接失败 400:归一化中文错误(ok:false 位在场不扰 error 读取)
     fetchQueue.push({ ok: false, status: 400, json: async () => ({ ok: false, error: '连接失败 (box):all auth attempts failed' }) });
     await expect(conn.remoteHostTest('h1')).rejects.toThrow('连接失败 (box):all auth attempts failed');
+    // remoteDirpicker GET 失败同纪律(T12;T11 审查携带收敛:getJsonOp 读体透中文,不裸显 path->status)
+    fetchQueue.push({ ok: false, status: 400, json: async () => ({ error: '远程主机未连接(box):请先在设置中连接后再浏览目录' }) });
+    await expect(conn.remoteDirpicker('h1', '/srv')).rejects.toThrow('远程主机未连接(box):请先在设置中连接后再浏览目录');
     // update 未知 id 404(体无 error 字段):回落 <path> -> <status> 旧格式
     fetchQueue.push(errResp(404));
     await expect(conn.remoteHostUpdate('gone', { enabled: false })).rejects.toThrow('/remote/hosts/gone -> 404');

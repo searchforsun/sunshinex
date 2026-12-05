@@ -5935,3 +5935,34 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-chat-opening .run-spinner { width: 15px; height: 15px; flex: none; }
 @keyframes sx-chat-opening-fade { from { opacity: 0; } to { opacity: 1; } }
 
+
+/* === DirPicker 两段式源选择屏(remote-workspace-ssh Task 12,spec §9):计算机列表行(此电脑/
+   远程主机 主行+副行+状态点)/「＋ 添加 SSH 连接…」内联表单卡/← 返回钮。第二屏目录浏览
+   样式全复用现行 .dirpicker-* 族零新增 === */
+.dp-src-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  padding: 7px 8px; border-radius: var(--radius-sm); color: var(--fg); font-size: calc(14px * var(--fz));
+}
+.dp-src-row:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+.dp-src-icon { flex: none; font-size: calc(14px * var(--fz)); line-height: 1; }
+.dp-src-dot { flex: none; font-size: calc(13px * var(--fz)); line-height: 1; width: 1.2em; text-align: center; }
+.dp-src-dot.is-ready { color: var(--ok); }
+.dp-src-dot.is-idle { color: var(--fg-secondary); }
+.dp-src-dot.is-error { color: var(--err); }
+.dp-src-main { flex: none; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-src-sub { margin-left: auto; color: var(--fg-secondary); font-size: calc(12px * var(--fz)); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-add-row { color: var(--fg-secondary); }
+.dp-add-row:hover { color: var(--fg); }
+.dp-add-card { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px; background: var(--surface-soft); display: flex; flex-direction: column; gap: 8px; }
+.dp-back { flex: none; }
+.sx-remote-host-form { display: flex; flex-direction: column; gap: 8px; }
+.sx-remote-host-field { display: flex; flex-direction: column; gap: 3px; }
+.sx-remote-host-field > span { color: var(--fg-secondary); font-size: calc(12px * var(--fz)); }
+.sx-remote-host-field input { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) inherit; min-width: 0; }
+.sx-remote-host-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sx-remote-host-actions button { padding: 4px 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }
+.sx-remote-host-actions button:hover:not(:disabled) { border-color: var(--border-strong); }
+.sx-remote-host-actions button.primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }
+.sx-remote-host-actions button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
+.sx-remote-host-actions button:disabled { opacity: 0.5; cursor: default; }
+.sx-remote-host-done { margin: 0; color: var(--ok); font-size: calc(14px * var(--fz)); }
