@@ -6,7 +6,7 @@
  *   转后台后中止不追杀(D5 裁定对齐)
  * - 超时转后台:ok{timedOut:true, execId} 且通道未收到级 timeoutMs(后端自管计时裁定)
  * - 超时非转后台:execKill(SIGKILL) 收割 → fail EXEC_TIMEOUT
- * - readFileAsync utf8 往返;writeFile 对假 sftp 表断言逐级 mkdir;listFilesAsync 嵌套假件 glob 过滤
+ * - readFile utf8 往返;writeFile 对假 sftp 表断言逐级 mkdir;listFiles 嵌套假件 glob 过滤
  * - runSignal 面外窥(setRunSignal/currentRunSignal)
  * - 对齐断言:同一输入下 SshBackend 与 ProcessSandbox 的 ExecResult 形状逐字段一致(本地 sandbox 真跑对照)
  * 假件契约:与 RawChannel(connection-pool.ts)同形——sftpWrite 含父目录逐级 mkdir、execKill 对
@@ -324,12 +324,12 @@ test('超时非转后台:execKill(SIGKILL) 收割,fail EXEC_TIMEOUT', async () =
 
 /* ---------- 文件面 ---------- */
 
-test('readFileAsync:sftpRead utf8 解码为串(中文往返);缺档按通道原始错误抛出', async () => {
+test('readFile:sftpRead utf8 解码为串(中文往返);缺档按通道原始错误抛出', async () => {
   const ch = new FakeChannel();
   ch.files.set('/work/笔记.md', Buffer.from('# 内容 ✓\n', 'utf8'));
   const sb = new SshBackend(ch);
-  assert.equal(await sb.readFileAsync('/work/笔记.md'), '# 内容 ✓\n');
-  await assert.rejects(() => sb.readFileAsync('/work/缺档.md'), /远程读文件失败/);
+  assert.equal(await sb.readFile('/work/笔记.md'), '# 内容 ✓\n');
+  await assert.rejects(() => sb.readFile('/work/缺档.md'), /远程读文件失败/);
 });
 
 test('writeFile:经通道 sftpWrite 逐级 mkdir(假表断言)+ utf8 内容', async () => {
@@ -341,7 +341,7 @@ test('writeFile:经通道 sftpWrite 逐级 mkdir(假表断言)+ utf8 内容', as
   assert.equal(ch.files.get('/work/a/b/c.txt')!.toString('utf8'), '内容 ✓');
 });
 
-test('listFilesAsync:递归枚举 + glob 分段过滤 + node_modules/.git/dist 跳过(相对路径 / 分隔)', async () => {
+test('listFiles:递归枚举 + glob 分段过滤 + node_modules/.git/dist 跳过(相对路径 / 分隔)', async () => {
   const ch = new FakeChannel();
   for (const f of ['/proj/a.ts', '/proj/sub/b.ts', '/proj/sub/deep/c.ts', '/proj/readme.md', '/proj/node_modules/n.ts', '/proj/.git/g.ts', '/proj/dist/d.ts']) {
     ch.files.set(f, Buffer.from(''));
@@ -354,20 +354,20 @@ test('listFilesAsync:递归枚举 + glob 分段过滤 + node_modules/.git/dist �
   ch.dirs.add('/proj/dist');
   const sb = new SshBackend(ch);
   assert.deepEqual(
-    (await sb.listFilesAsync('/proj', '**/*.ts')).sort(),
+    (await sb.listFiles('/proj', '**/*.ts')).sort(),
     ['a.ts', 'sub/b.ts', 'sub/deep/c.ts'],
     '双星斜杠跨零或多段',
   );
-  assert.deepEqual(await sb.listFilesAsync('/proj', '*.ts'), ['a.ts'], '单星不跨段');
-  assert.deepEqual(await sb.listFilesAsync('/proj', 'sub/*.ts'), ['sub/b.ts'], '带前缀分段匹配');
+  assert.deepEqual(await sb.listFiles('/proj', '*.ts'), ['a.ts'], '单星不跨段');
+  assert.deepEqual(await sb.listFiles('/proj', 'sub/*.ts'), ['sub/b.ts'], '带前缀分段匹配');
 });
 
-test('listFilesAsync:root 缺档/非目录按错误抛出(ProcessSandbox ENOENT 同面)', async () => {
+test('listFiles:root 缺档/非目录按错误抛出(ProcessSandbox ENOENT 同面)', async () => {
   const ch = new FakeChannel();
   ch.files.set('/proj/file.txt', Buffer.from(''));
   const sb = new SshBackend(ch);
-  await assert.rejects(() => sb.listFilesAsync('/nope', '**/*'), /远程目录不存在/);
-  await assert.rejects(() => sb.listFilesAsync('/proj/file.txt', '**/*'), /远程路径不是目录/);
+  await assert.rejects(() => sb.listFiles('/nope', '**/*'), /远程目录不存在/);
+  await assert.rejects(() => sb.listFiles('/proj/file.txt', '**/*'), /远程路径不是目录/);
 });
 
 /* ---------- 对齐断言:同一输入下与 ProcessSandbox 的 ExecResult 形状逐字段一致 ---------- */
@@ -447,8 +447,8 @@ test('对齐:listFiles 同输入输出一致(真实临时目录 ↔ 同构假树
     }
     for (const d of ['/proj', '/proj/sub', '/proj/sub/deep', '/proj/node_modules', '/proj/.git', '/proj/dist']) ch.dirs.add(d);
     const remote = new SshBackend(ch);
-    const localOut = local.listFiles(tmp, '**/*.ts').sort();
-    const remoteOut = (await remote.listFilesAsync('/proj', '**/*.ts')).sort();
+    const localOut = (await local.listFiles(tmp, '**/*.ts')).sort();
+    const remoteOut = (await remote.listFiles('/proj', '**/*.ts')).sort();
     assert.deepEqual(remoteOut, localOut);
     assert.deepEqual(remoteOut, ['a.ts', 'sub/b.ts', 'sub/deep/c.ts']);
   } finally {

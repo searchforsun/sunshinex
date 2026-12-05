@@ -513,7 +513,9 @@ export interface ExecOpts {
   wrap?: { file: string; args: string[] };
 }
 
-/** Tool 执行后端：命令与文件 IO 的统一执行面（process 现行，Docker/SSH 预留接口位） */
+/** Tool 执行后端：命令与文件 IO 的统一执行面（process 现行，Docker/SSH 预留接口位）
+ *  2026-12-05 远程工作区 spec 裁定：文件三面（readFile/writeFile/listFiles）异步化——SFTP 天生异步，
+ *  同步签名装不下远程通道往返，远程形态由 SshBackend 以 SFTP 承载（本地 ProcessSandbox 包 async，行为零变化） */
 export interface ToolBackend {
   /** 后端标识，如 process / docker / ssh */
   readonly name: string;
@@ -523,12 +525,12 @@ export interface ToolBackend {
   execBackground?(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void }): Promise<Result<{ pid: number }>>;
   /** 按进程组/进程树终止后台任务（task_stop 单点后端） */
   killBackground?(pid: number): void;
-  /** 挂起/恢复后台任务进程树（GUI 暂停钮后端）：win32 走 ntdll 挂起（树枚举），POSIX SIGSTOP/SIGCONT。
-   *  返回 true=树已挂起/恢复（账本据此翻状态），false=进程已死等不可挂起（状态不动） */
-  readFile(absPath: string): string;
-  /** 写入含父目录自动创建（维持现行 write 语义） */
-  writeFile(absPath: string, content: string): void;
-  listFiles(root: string, pattern: string): string[];
+  /** 读文件（异步化裁定见接口头注）：utf8 串；缺档/权限按实现抛原始错误 */
+  readFile(absPath: string): Promise<string>;
+  /** 写入含父目录自动创建（维持现行 write 语义）；调用方必须 await */
+  writeFile(absPath: string, content: string): Promise<void>;
+  /** 递归枚举（相对路径串数组，node_modules/.git/dist 跳过，glob 分段语义） */
+  listFiles(root: string, pattern: string): Promise<string[]>;
 }
 
 /** 权限决策 */

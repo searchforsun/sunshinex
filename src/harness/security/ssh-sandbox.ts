@@ -13,11 +13,9 @@
  *   (ProcessSandbox 超时转后台同语义;types.ts:517「平台形态只允许落 ProcessSandbox」同品味)。
  * - **ExecResult 增可选 execId**(types.ts,头注记裁定):转后台时无本机 child,以 execId 承载
  *   存活远程进程(child↔execId 互斥单出),供后台任务线(Task 6+ 接线)收口与收割。
- * - **同步面 readFile/listFiles 显式报错**:SFTP 面天生异步,同步签名(string/string[])装不下
- *   通道往返——按 spec §7「显式降级,不静默假成功」直接抛错指路异步面 readFileAsync/listFilesAsync;
- *   harness 消费面(builtin.ts/loader)改异步接线属 Task 6/8,不在本任务面。
- * - **writeFile 实现为 async**(Promise<void>):接口返回 void,TS void 返回兼容规则放行——
- *   调用方必须 await(不 await 即写竞态),同为 Task 6 接线约束。
+ * - **文件三面原生异步**(2026-12-05 控制器裁定,撤销初版「同步面抛错」形态):ToolBackend 接口
+ *   异步化(readFile/writeFile/listFiles → Promise,types.ts 头注同记),SFTP 天然异步由接口签名
+ *   正面承载——本类三面 sftpRead/sftpWrite/sftpReaddir 直通,不设同步替身。
  * - **wrap(Landlock 前缀)不支持**:fail NOT_SUPPORTED 显式拒——本地围栏产物(launcher 路径/参数)
  *   在远程机无意义,静默忽略即安全降级,违 spec §7 显式降级禁令。
  * - **超时计时后端自管**,不经 channel.execStart({timeoutMs}):通道级超时会远端杀进程,与
@@ -148,35 +146,24 @@ export class SshBackend implements ToolBackend {
     return this.channel.execWait(execId, onStream);
   }
 
-  /** 同步读(ToolBackend 面):远程形态不可同步实现(SFTP 天生异步)——显式报错不假成功(spec §7),
-   *  真实读取走 readFileAsync;harness 消费面改异步接线属 Task 6/8 */
-  readFile(absPath: string): string {
-    throw new Error(`SshBackend 同步 readFile 不可用(SFTP 面天生异步):${absPath} 请走 readFileAsync(harness 消费面接线属 Task 6/8)`);
-  }
-
-  /** 异步读(SFTP):utf8 解码为串(ProcessSandbox.readFileSync 同返 string);缺档/权限按通道
-   *  原始错误抛出(builtin.ts「backend.readFile 抛原始错误」消费契约同形) */
-  async readFileAsync(absPath: string): Promise<string> {
+  /** 读文件(SFTP→utf8 串,ProcessSandbox.readFileSync 同返 string);缺档/权限按通道原始错误
+   *  抛出(builtin.ts「backend.readFile 抛原始错误」消费契约同形) */
+  async readFile(absPath: string): Promise<string> {
     const buf = await this.channel.sftpRead(absPath);
     return buf.toString('utf8');
   }
 
-  /** 写入含父目录自动创建(ProcessSandbox 同语义;逐级 mkdir 由通道 sftpWrite 契约承载)。
-   *  async 实现见头注裁定:接口返回 void 不强制等待,调用方必须 await(不 await 即写竞态) */
+  /** 写入含父目录自动创建(ProcessSandbox 同语义;逐级 mkdir 由通道 sftpWrite 契约承载);
+   *  调用方必须 await(接口已 Promise 化,2026-12-05 裁定) */
   async writeFile(absPath: string, content: string): Promise<void> {
     await this.channel.sftpWrite(absPath, Buffer.from(content, 'utf8'));
   }
 
-  /** 同步枚举(ToolBackend 面):同 readFile 裁定,显式报错指路 listFilesAsync(_pattern 仅签名占位) */
-  listFiles(root: string, _pattern: string): string[] {
-    throw new Error(`SshBackend 同步 listFiles 不可用(SFTP 面天生异步):${root} 请走 listFilesAsync(harness 消费面接线属 Task 6/8)`);
-  }
-
-  /** 异步枚举(SFTP):sftpStat 判目录递归,输出形状对齐 ProcessSandbox.listFiles——相对路径串
+  /** 递归枚举(SFTP):sftpStat 判目录递归,输出形状对齐 ProcessSandbox.listFiles——相对路径串
    *  数组('/' 分隔;远程路径本就 POSIX,禁本地 path API,spec §3)、node_modules/.git/dist 跳过、
    *  globToRegex 分段语义(sandbox.ts 私有版逐字节同构,见文末函数注)。root 缺档/非目录按错误
    *  抛出(ProcessSandbox readdirSync ENOENT 同面);条目 stat 竞态缺档按不存在跳过 */
-  async listFilesAsync(root: string, pattern: string): Promise<string[]> {
+  async listFiles(root: string, pattern: string): Promise<string[]> {
     const re = new RegExp(globToRegex(pattern));
     const st = await this.channel.sftpStat(root);
     if (st === null) throw new Error(`远程目录不存在:${root}`);

@@ -148,8 +148,10 @@ export function builtinTools(
 
   /** 写族落盘共用尾段（D41 留座清偿：write/edit 两执行器同构序列收敛）：记忆闸门 → 影子快照
    *  捕获 → 落盘 → diff 统计 → 快照过期回执。oldContent=调用方已持有的 pre-image（edit 读原文
-   *  做替换后直传）；缺省=现场试读（write 面无先读，读失败按无 pre-image 计全增）。verb=回执动词 */
-  const commitFileWrite = (absPath: string, finalContent: string, oldContent: string | undefined, verb: 'written' | 'edited'): ExecResult => {
+   *  做替换后直传）；缺省=现场试读（write 面无先读，读失败按无 pre-image 计全增）。verb=回执动词。
+   *  async 化（2026-12-05 ToolBackend 文件三面异步化裁定）：backend.readFile/writeFile 返 Promise，
+   *  此处 await——本地实现已决 Promise 即续，行为零变化 */
+  const commitFileWrite = async (absPath: string, finalContent: string, oldContent: string | undefined, verb: 'written' | 'edited'): Promise<ExecResult> => {
     if (memory) {
       // 记忆写入接缝（规格 §4.4）：命中记忆路径走接缝（校验/规范化/索引/容量回执）；scope 只接
       // safety.memoryScope（undefined | agents/<id>），显式 'main' 由调用面收窄（生产链写窄口先拒）
@@ -164,12 +166,12 @@ export function builtinTools(
     let pre = oldContent;
     if (pre === undefined) {
       try {
-        pre = backend.readFile(target);
+        pre = await backend.readFile(target);
       } catch {
         pre = undefined;
       }
     }
-    backend.writeFile(target, finalContent);
+    await backend.writeFile(target, finalContent);
     // 每次改动的后像快照（2026-11-11 用户裁定「不兼容旧会话，就是读快照」）：紧跟 capture 落库
     // 写入的新内容——/diff 查询面读冻结前后像 blob（before→after），不再读现盘（多刀写同文件
     // 时逐刀快照互不漂移）
@@ -322,7 +324,7 @@ export function builtinTools(
             };
           }
         }
-        const content = backend.readFile(abs);
+        const content = await backend.readFile(abs);
         readGuard?.record(abs, content); // 先读守卫:读成功即记快照(edit 校验基准;图片分支无文本读不记)
         if (range === '') return execOut(fitOut('read', content));
         // 形态语义：L<a>-<b> 闭区间；L<a> 与 L<a>- 同义（a 行到尾）；L-<b>（前 b 行）；越界钳制到文件实际范围
@@ -421,7 +423,7 @@ export function builtinTools(
         const target = resolveProjectPath(root, p);
         let content: string;
         try {
-          content = backend.readFile(target);
+          content = await backend.readFile(target);
         } catch (err) {
           // 仅缺失(ENOENT)引导去 write;权限/目录等如实上抛——误报 file not found 会把模型引去覆写真实存在的目标
           if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') throw err;
@@ -491,20 +493,20 @@ export function builtinTools(
         // 与 read/write 同一锚点语义：缺省项目根、相对路径按项目根解析（绝对路径原样）——缺省落 '.' 会按进程 cwd 解析，从父目录启动会话时与 glob 锚点分裂
         const target = resolveProjectPath(root, String(input.path ?? '.'));
         if (!fs.statSync(target).isDirectory()) {
-          const content = backend.readFile(target);
+          const content = await backend.readFile(target);
           const lines = content.split('\n').filter((l) => new RegExp(pattern).test(l));
           // 零命中附提示行：避免「ok 但静默空」被误判为通道故障
           if (lines.length === 0) return execOut(fitOut('grep', `no matches for pattern "${pattern}" in ${target}; try a shorter substring of the expected text`));
           return execOut(fitOut('grep', lines.join('\n')));
         }
         // 目录模式复用后端遍历：与 glob 工具同一跳过集（node_modules/.git/dist），glob 过滤与遍历匹配口径一致
-        const files = backend.listFiles(target, globFilter ?? '**/*');
+        const files = await backend.listFiles(target, globFilter ?? '**/*');
         const re = new RegExp(pattern);
         const out: string[] = [];
         for (const rel of files) {
           let content: string;
           try {
-            content = backend.readFile(path.join(target, rel));
+            content = await backend.readFile(path.join(target, rel));
           } catch {
             continue; // 不可读文件（权限/二进制）跳过，不中断整体检索
           }
@@ -536,7 +538,7 @@ export function builtinTools(
       executor: async (input: ToolInput) => {
         // glob 锚活动根（D19-b）：worktree 会话中与 read/grep/exec 同树（chain PATH_TOOLS 无 Glob、无 safePath
         // 注入——锚点须在此自取活动根），缺省回装配根；防「glob 看得到、read 读不到」的锚点分裂变体
-        const files = backend.listFiles(activeRoot?.() ?? root, String(input.pattern ?? '*'));
+        const files = await backend.listFiles(activeRoot?.() ?? root, String(input.pattern ?? '*'));
         // 零命中附提示行：避免「ok 但静默空」被误判为通道故障
         if (files.length === 0) return execOut(`no files match pattern "${String(input.pattern ?? '*')}" under project root; try a wildcard such as **/*fragment*`);
         return execOut(fitOut('glob', files.join('\n')));
@@ -873,7 +875,7 @@ export function builtinTools(
           if (p === '') throw new CodedToolError('INVALID_ARG', 'kind=file requires path');
           const abs = resolveProjectPath(root, p);
           try {
-            backend.readFile(abs);
+            await backend.readFile(abs);
           } catch {
             throw new CodedToolError('INVALID_ARG', `declared file does not exist on disk: ${p} — create it first, then declare`);
           }
