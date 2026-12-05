@@ -29,19 +29,27 @@ export function parseRemoteRoot(root: string): { hostId: string; path: string } 
   return { hostId: rest.slice(0, slash), path: decodeURIComponent(rest.slice(slash)) };
 }
 
+/** 远端路径段的严格形态校验(Task 7 注册面拆出的原始 path 串消费面):规则与文案同 remoteRootPath
+ *  Strict——path 必须 '/' 开头(绝对路径),`~` 简写**不展开**(首段为 '~' 即拒)。拆成独立函数的
+ *  缘由:注册面必须在 remoteRootOf **拼装前**校验原始 path——非 '/' 开头的 path(如 `~/proj`)拼进
+ *  URI 后 `~` 被编码进 hostId 段(`ssh://id%7E/proj`),解析回读已非原串,拼装后再验是马后炮。
+ *  remoteRootPathStrict 委托本函数,校验权威不拆两份。合法时原样返回 path(供调用面链式取用)。 */
+export function remotePathStrict(p: string): string {
+  if (!p.startsWith('/')) {
+    throw new Error(`远程工作区路径必须为绝对路径(以 / 开头):${p}`);
+  }
+  if (p === '/~' || p.startsWith('/~/')) {
+    throw new Error(`远程工作区路径不支持 ~ 简写(远端 ~ 不展开,请改用绝对路径注册工作区):${p}`);
+  }
+  return p;
+}
+
 /** 远程 root 的远端绝对路径段(严格形态,Task 6 审查 C-1 裁定):path 段必须 '/' 开头(绝对路径)——
  *  `~` 简写**不展开**(首段为 '~' 即拒):URI 翻译面拿它当远端 cwd/文件基址,tilde 形态会落成字面
  *  '~' 目录恒败。归一化中文错误(注册面校验归 Task 7,翻译/装配处先挡)。非远程 root 调它抛
  *  invalid root(调用面自律:先 isRemoteRoot)。 */
 export function remoteRootPathStrict(root: string): string {
-  const { path } = parseRemoteRoot(root);
-  if (!path.startsWith('/')) {
-    throw new Error(`远程工作区路径必须为绝对路径(以 / 开头):${root}`);
-  }
-  if (path === '/~' || path.startsWith('/~/')) {
-    throw new Error(`远程工作区路径不支持 ~ 简写(远端 ~ 不展开,请改用绝对路径注册工作区):${root}`);
-  }
-  return path;
+  return remotePathStrict(parseRemoteRoot(root).path);
 }
 
 /** 拼装 `ssh://<hostId>/<path>`:path 为远端绝对路径(自带前导 `/`),encodeURIComponent 后把

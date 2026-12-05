@@ -23,10 +23,17 @@ import type { ToolBackend } from '../../types';
 import type { RemoteChannel } from './connection-pool';
 import { isRemoteRoot, parseRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
-/** 连接池结构最小面(ConnectionPool 满足;测试注假件)。 */
+/** 连接池结构最小面(ConnectionPool 满足;测试注假件)。Task 7 扩可选引用计数面:注册面
+ *  (workspace-handlers 远程分支)的一次性 stat 走 ensure/release 配对(短暂 +1,stat 后即还);
+ *  缺席(既有假池测试)=daemon 侧回 channelIfReady 同步取值兜底(T6 偏差 2 同语义:refs 恒 0,
+ *  无 idle-close 副作用)。挂会话生死的全生命周期引用归 serve 路由任务,不经本面。 */
 export interface RemoteBackendPool {
   isReady(hostId: string): boolean;
   channelIfReady(hostId: string): RemoteChannel | undefined;
+  /** 取连接(引用计数 +1;失败抛归一化中文错误,含「档案不存在/已禁用」前置门) */
+  ensure?(hostId: string): Promise<RemoteChannel>;
+  /** 释放一个引用(ensure 配对) */
+  release?(hostId: string): void;
 }
 
 /** root scheme → 执行后端(见头注):`ssh://` → SshBackend(ready 通道);本地 → ProcessSandbox;

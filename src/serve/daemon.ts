@@ -122,6 +122,9 @@ interface GuiDaemonOpts {
   /** 远程主机档案档路径（Task 6）：缺省 remoteHostsFile()（~/.sunshinex/remote-hosts.json）。
    *  测试注入临时档——schedulesFile 同款裸跑警示（HostStore 构造期读档） */
   remoteHostsFile?: string;
+  /** 远程主机档案实例注入（Task 7,WorkspaceRow hostName 查档/注册面 enabled 门消费）:测试注假池
+   *  时不建档案(T6「假池不读档案」语义保留),需 hostName 断言的测试经本缝注入临时档 HostStore */
+  remoteHostStore?: HostStore;
   /** 远程连接池注入（Task 6 测试面）：测试注入假池（RemoteBackendPool 结构面+close）短路真池
    *  （不建 HostStore 不真连 ssh2）；缺省=真池（HostStore + launcher 装配:部署→拉起→协议握手） */
   remotePool?: RemoteBackendPool & { close(): void };
@@ -155,6 +158,13 @@ export interface WorkspaceRow {
   sessionCount: number;
   /** 注册目录创建时刻(birthtimeMs;2026-10-31 项目排序「创建时间」维度;旧档/平台不支持=可缺省) */
   createdAt?: number;
+  /** 工作区形态(Task 7,spec §3):root 谓词推导——`ssh://` 形态=remote;本地=local;无档历史行
+   *  (root 缺省,不可 attach)本字段缺省不参与形态分组。可选字段=响应形状向后兼容(旧 GUI 忽略) */
+  kind?: 'local' | 'remote';
+  /** remote 行:主机 id(root URI 拆解)与显示名(HostStore 档案查;缺档/已删主机=空串,行仍出列
+   *  ——降级可见,GUI 侧按 hostName 空串自行渲染「主机已删」占位) */
+  hostId?: string;
+  hostName?: string;
 }
 
 
@@ -305,6 +315,10 @@ export class GuiDaemon {
    *  会话创建链经 lifecycleIo.remotePool → backendForRoot 解析 SshBackend 注入 Harness;引用计数
    *  接线(ensure/release 挂会话生死)归 serve 路由任务,当前连接随 daemon 生命周期存活 */
   private readonly remotePool: RemoteBackendPool & { close(): void };
+  /** 远程主机档案单例(Task 7):注册面 enabled 门与 WorkspaceRow hostName 查档共用;真池路径与池
+   *  共享同一实例(池按 id 寻档连接),测试注假池且未注 remoteHostStore 时缺省 undefined(T6「假池
+   *  不读档案」语义保留)——hostName 查档降级空串,行仍出列 */
+  private readonly remoteHosts: HostStore | undefined;
 
   constructor(opts: GuiDaemonOpts) {
     // 4C-3 探针收编：SUNSHINEX_PERF_PROBE=1 时启动事件循环延迟采样（字段初始化面建对象，
@@ -327,9 +341,12 @@ export class GuiDaemon {
       this.wsHub.broadcastFrame({ kind: 'expose', snapshot, phoneConnected: phoneConnected(this.exposeHandlerIo) }));
     // 远程连接池（Task 6,spec §4/§7 daemon 网关共存):真池=HostStore(档案注入缝,裸跑警示同
     // schedulesFile)+launcher(部署器 ensureDeployed→bash -lc 拉起 server.cjs→协议握手——launcher.ts);
-    // 测试注假池短路真池装配(不读档案不真连)。池生命周期=daemon(start 后在场,teardown close 收口)
+    // 测试注假池短路真池装配(不读档案不真连;Task 7 起可另注 remoteHostStore 供 hostName 查档)。
+    // 池生命周期=daemon(start 后在场,teardown close 收口)
+    const hosts = opts.remoteHostStore ?? (opts.remotePool !== undefined ? undefined : new HostStore(opts.remoteHostsFile ?? remoteHostsFile()));
+    this.remoteHosts = hosts;
     this.remotePool = opts.remotePool ?? new ConnectionPool(
-      new HostStore(opts.remoteHostsFile ?? remoteHostsFile()),
+      hosts!, // 真池分支(缺 opts.remotePool)此刻档案必已建——上行的 undefined 分支只在假池时触达
       { launcher: createLauncher({ bundleDir: opts.remoteBundleDir ?? path.resolve('dist-remote') }) },
     );
     this.staticRoot = opts.staticRoot ?? path.resolve('dist-gui');
@@ -2209,7 +2226,38 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       afterCreate: (root) => {
         if (this.watchProjectRoot(root)) this.broadcastFrame({ kind: 'config-changed', resource: 'skills', scope: 'project', root });
       },
+      // Task 7 远程注册面两访问器(最小面裁定见 workspace-handlers.ts 头注):remoteHost=档案查
+      // (注册 enabled 门+清单 hostName 共用);remoteStat=一次性通道 stat(ensure/release 配对在
+      // remoteStatFor 收口,handler 侧不碰连接管理)
+      remoteHost: (hostId) => {
+        const h = this.remoteHosts?.get(hostId);
+        return h === undefined ? undefined : { name: h.name, enabled: h.enabled };
+      },
+      remoteStat: (hostId, p) => this.remoteStatFor(hostId, p),
     };
+  }
+
+  /** 注册面一次性 stat(Task 7):真池 ensure/release 配对(引用计数短暂 +1,stat 后即还——挂会话
+   *  生死的全生命周期引用归 serve 路由任务,不经此面);假池无 ensure(RemoteBackendPool 结构面,
+   *  T6 测试假件)回 channelIfReady 同步取值兜底(refs 恒 0,无 idle-close 副作用——T6 偏差 2 同
+   *  语义)。失败一律 {ok:false, error:中文}:档案不存在/已禁用(ensure 前置门)与连接失败
+   *  (normalizeSSHConnectError 归一化)都由 HTTP 400 透传;sftpStat 本身不抛(缺档回 null)。 */
+  private async remoteStatFor(hostId: string, p: string): Promise<{ ok: true; isDirectory: boolean } | { ok: false; error: string }> {
+    if (this.remotePool.ensure === undefined) {
+      const ch = this.remotePool.channelIfReady(hostId);
+      if (ch === undefined) return { ok: false, error: `远程主机未连接(${hostId}):请先连接该远程主机后再注册远程工作区` };
+      return { ok: true, isDirectory: (await ch.sftpStat(p))?.isDirectory === true };
+    }
+    try {
+      const ch = await this.remotePool.ensure(hostId);
+      try {
+        return { ok: true, isDirectory: (await ch.sftpStat(p))?.isDirectory === true };
+      } finally {
+        this.remotePool.release?.(hostId); // ensure/release 结构上成对;缺 release 的畸形假件不崩(引用记账让位于稳态)
+      }
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
   }
 
   private get ptyIo(): PtyHandlerIo {

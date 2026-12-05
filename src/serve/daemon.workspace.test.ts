@@ -95,6 +95,10 @@ interface WorkspaceRow {
   slug: string;
   mtime: number;
   sessionCount: number;
+  /** Task 7 透出字段(本地对照组锚用):kind=local/hostId/hostName */
+  kind?: 'local' | 'remote';
+  hostId?: string;
+  hostName?: string;
 }
 
 test('① GET /workspaces：createSession 落 workspace.json（root 反解）；历史工作区无档 slug-only；sessionCount=sessions jsonl 数；无 token 401', async () => {
@@ -129,6 +133,10 @@ test('① GET /workspaces：createSession 落 workspace.json（root 反解）；
     assert.ok(aRow.slug.length > 0, 'slug 非空');
     assert.equal(aRow.sessionCount, 1, 'root-a sessions jsonl 计数（手工档;占座壳零档）');
     assert.ok(typeof aRow.mtime === 'number' && aRow.mtime > 0, 'mtime=dataDir mtime');
+    // Task 7 本地对照组零变化锚:本地行 kind='local'、无 hostId/hostName(行为面只增透出字段)
+    assert.equal(aRow.kind, 'local', '本地行 kind=local(root 谓词推导)');
+    assert.equal(aRow.hostId, undefined, '本地行无 hostId');
+    assert.equal(aRow.hostName, undefined, '本地行无 hostName');
 
     const bRow = rows.find((x) => x.root === path.resolve(rootB));
     assert.ok(bRow, 'root-b 行同样反解（注册表恒全量——下拉可选中刚建 0 会话工作区）');
@@ -138,6 +146,7 @@ test('① GET /workspaces：createSession 落 workspace.json（root 反解）；
     assert.ok(legacy, '历史工作区行在场（slug 目录 + data 存在即列）');
     assert.equal(legacy.root, undefined, '无 workspace.json → root undefined（前端不可 attach）');
     assert.equal(legacy.sessionCount, 1, '历史档计数照常');
+    assert.equal(legacy.kind, undefined, '无档历史行 kind 缺省(不可 attach,不参与形态分组)');
   });
 });
 
