@@ -76,7 +76,7 @@ export class ProtocolSession {
   /** 噪音窗(hello 前)开关:hello 落地即转严格解析(FrameParser 接管残余缓冲) */
   private strict = false;
   private strictParser: FrameParser | undefined;
-  private helloWaiter?: { ok: (h: RemoteHelloFrame) => void; no: (e: Error) => void; timer: NodeJS.Timeout };
+  private helloWaiter?: { ok: (h: RemoteHelloFrame) => void; no: (e: Error) => void; timer: NodeJS.Timeout | undefined };
   private reqSeq = 0;
   private readonly reqs = new Map<string, { method: string; ok: (result: unknown) => void; no: (e: Error) => void; timer?: NodeJS.Timeout }>();
   private readonly execs = new Map<string, ExecRecord>();
@@ -96,13 +96,21 @@ export class ProtocolSession {
    *  校验不符/超时即抛(Error,中文明确文案),调用方(launcher)须拆链重试。 */
   handshake(): Promise<RemoteHelloFrame> {
     if (this.closed) return Promise.reject(new Error('远程连接已断开'));
+    // 二次调用防孤儿 waiter(审查 I-1):握手在途再调即拒——hello 单帧语义,第二个 waiter 永无
+    // 交付源,悬挂即泄漏
+    if (this.helloWaiter !== undefined) {
+      return Promise.reject(new Error('远程 server 握手已在途:请等待当前握手收束(成功或超时)后再试'));
+    }
     return new Promise((ok, no) => {
-      const timer = setTimeout(() => {
+      const w = { ok, no, timer: undefined as NodeJS.Timeout | undefined };
+      w.timer = setTimeout(() => {
         if (this.helloWaiter === w) this.helloWaiter = undefined;
-        no(new Error(`远程 server 握手超时(${Math.round(this.helloTimeoutMs / 1000)} 秒):server 未在限时内报告 hello 帧,请检查远程 node 环境与部署状态后重试`));
+        const e = new Error(`远程 server 握手超时(${Math.round(this.helloTimeoutMs / 1000)} 秒):server 未在限时内报告 hello 帧,请检查远程 node 环境与部署状态后重试`);
+        no(e);
+        // 超时即收口(审查 I-1):hello 未立=协议面未立,半开会话(dispatch 窗仍开)是孤儿资源
+        this.teardown(e);
       }, this.helloTimeoutMs);
-      timer.unref?.();
-      const w = { ok, no, timer };
+      w.timer.unref?.();
       this.helloWaiter = w;
     });
   }
@@ -145,7 +153,9 @@ export class ProtocolSession {
   /** 协议 exec 事件面等待:exit 即 settle 并摘订阅(裁定:此后同 execId 的 data 尾帧静默丢弃)。 */
   execWait(execId: string, onStream?: ExecStreamFn): Promise<{ exitCode: number; aborted?: boolean }> {
     const rec = this.execs.get(execId);
-    if (rec === undefined) throw new Error(`未知 execId:${execId}`);
+    // 未知 execId 统一 reject 形态(审查 I-2):本类方法面恒 async 契约(Promise),同步 throw 会把
+    // 失败从 await 链搬到调用栈,调用方 rejects 断言/错误路径收不到
+    if (rec === undefined) return Promise.reject(new Error(`未知 execId:${execId}`));
     if (rec.settled !== undefined) {
       // 迟到的 execWait:回放尾部留痕(首播即弃)后回终值(RawChannel 同语义)
       if (onStream !== undefined) {
@@ -216,6 +226,11 @@ export class ProtocolSession {
         this.enterStrict();
         this.deliverHello(frame);
         return;
+      }
+      if (frame !== undefined) {
+        // 合法 JSON 但非 hello(审查 M-2):server 不该在握手前发帧——记诊断可辨(丢帧静默会伪装成
+        // 「hello 超时」),不中断握手等待
+        this.onDiag(`[sunx-remote] hello 前收到非 hello 帧(kind=${(frame as { kind?: string }).kind}),已忽略`);
       }
       nl = this.buf.indexOf('\n');
     }

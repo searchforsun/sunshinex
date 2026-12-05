@@ -113,37 +113,39 @@ async function withDaemon<T>(pool: RemoteBackendPool & { close(): void }, fn: (c
 }
 
 describe('daemon.remote(Task 6 假池注入)', () => {
-  test('③a POST /session/new {root:ssh://…} 200 → sandbox.name=ssh,exec 工具调用落假通道(cwd=远程 root)', async () => {
+  test('③a POST /session/new {root:ssh://…} 200 → sandbox.name=ssh,exec 工具调用落假通道(cwd=翻译后远端路径)', async () => {
     const fp = fakePool(['t1']);
     await withDaemon(fp.pool, async ({ daemon, base }) => {
-      const r = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: 'ssh://t1/~/proj' }) });
+      const r = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: 'ssh://t1/home/u/proj' }) });
       assert.equal(r.status, 200, '远程 root 建会话应 200');
       const { sessionId } = (await r.json()) as { sessionId: string };
       const sess = daemon.get(sessionId);
       assert.ok(sess !== undefined, '会话入注册表');
       assert.equal(sess!.runtime.harness.sandbox.name, 'ssh', '装配点分支:SshBackend 注入 Harness');
 
-      // exec 工具链落假通道(工具 executor → safety.run → backend.exec → channel.execStart/execWait)
+      // exec 工具链落假通道(工具 executor → safety.run → backend.exec → channel.execStart/execWait):
+      // execCwd 产出 root URI(ssh://…),后端边界翻译拆出远端 path 段——通道拿到的恒是已翻译 cwd
+      // (审查 C-1:root URI→远端路径翻译面,server spawn 不再吃 URI 形态恒 ENOENT)
       const out = await sess!.runtime.harness.tools.execute('exec', { command: 'echo hi', purpose: null, kind: 'inspect' }, sess!.runtime.harness.safety);
       assert.ok(out.ok, `exec 工具应成功:${JSON.stringify(out)}`);
       assert.ok(out.ok && out.value.stdout.includes('remote-ok'), '输出经通道回传');
-      assert.deepEqual(fp.channel().execStarts, [{ cmd: 'echo hi', cwd: 'ssh://t1/~/proj' }], '命令与远程 root cwd 落通道(daemon 不对远程路径跑本地 path API)');
+      assert.deepEqual(fp.channel().execStarts, [{ cmd: 'echo hi', cwd: '/home/u/proj' }], '命令落通道,cwd=翻译后远端路径(root URI 拆 path 段,daemon 不对远程路径跑本地 path API)');
 
       // 远程工作区注册:workspace.json 落 ssh:// root(spec §3)
-      const ws = JSON.parse(fs.readFileSync(path.join(resolveDataDir('ssh://t1/~/proj'), 'workspace.json'), 'utf8')) as { root: string };
-      assert.equal(ws.root, 'ssh://t1/~/proj', 'workspace.json 注册远程 root');
+      const ws = JSON.parse(fs.readFileSync(path.join(resolveDataDir('ssh://t1/home/u/proj'), 'workspace.json'), 'utf8')) as { root: string };
+      assert.equal(ws.root, 'ssh://t1/home/u/proj', 'workspace.json 注册远程 root');
     });
   });
 
   test('③b 远程主机未连接:400 中文报错,会话不落座', async () => {
     const fp = fakePool(['t1']);
     await withDaemon(fp.pool, async ({ base }) => {
-      const r = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: 'ssh://offline/~/x' }) });
+      const r = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: 'ssh://offline/home/x' }) });
       assert.equal(r.status, 400, '未连接建会话 400');
       const body = (await r.json()) as { error: string };
       assert.match(body.error, /远程主机未连接/, '中文错误透传');
       // 对照:已连 host 建会话照常(隔离失败路径——失败只打未连的那一个 root)
-      const r2 = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: 'ssh://t1/~/x' }) });
+      const r2 = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: 'ssh://t1/home/x' }) });
       assert.equal(r2.status, 200, '已连 host 建会话照常');
     });
   });

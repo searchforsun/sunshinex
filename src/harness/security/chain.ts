@@ -14,6 +14,7 @@ import { isMemoryPath, MemoryScope } from '../memory/paths';
 import { isWithin } from '../../paths';
 import { Result, fail } from '../../result';
 import { landlockWrap } from './landlock';
+import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 需要路径边界校验的工具（安全链规范名；单一权威在 modes.ts，与 guard 共用防漂移） */
 const PATH_TOOLS = PATH_TOOL_NAMES;
@@ -66,6 +67,10 @@ export class SafetyChain {
    *  公开只读：builtin write 的 SUNSHINE.md 回执判据共用同一归一根（§9.3，防双套归一漂移） */
   readonly rootReal: string;
 
+  /** 远程形态判界基准（审查 C-1）：`ssh://` root 的远端绝对路径段；本地形态 undefined。
+   *  resolveSafe 入口按它分发（远程串判界 vs 本地 fs 判界），见 resolveSafeRemote */
+  private readonly remoteRootBase: string | undefined;
+
   constructor(
     private guard: SecurityGuard,
     readonly backend: ToolBackend,
@@ -76,6 +81,10 @@ export class SafetyChain {
      *  （boundaryDataDir 单点）；缺席=resolveDataDir(root) 既有推导逐字节不变 */
     private readonly dataDirOverride?: string,
   ) {
+    // 远程形态（审查 C-1 翻译面）：`ssh://` root 时提取远端绝对路径段为判界基准——严格形态
+    // （~ 不展开/非 '/' 开头）在装配期归一化中文失败（harness 直构远程会话同样 fail-fast）；
+    // 本地形态 undefined，判界走既有本地 fs 面
+    this.remoteRootBase = isRemoteRoot(root) ? remoteRootPathStrict(root) : undefined;
     // root 可能经符号链接传入；不存在时原样回退；归一遇异常（如权限类）同样防御性原样回退（spec 2.1 兜底条款同源，evaluate 判界层再统一兜底）
     try {
       this.rootReal = fs.existsSync(root) ? fs.realpathSync(root) : root;
@@ -189,6 +198,9 @@ export class SafetyChain {
    * 上列 root 落 dataDir 子树布局不误伤）。
    */
   private resolveSafe(raw: unknown, tool: string): GuardDecision {
+    // 远程形态分发（审查 C-1）：`ssh://` root 的路径工具判界走远端形态面——本地 fs 判界（resolve/
+    // existsSync/realpathSync）对远程路径串全是垃圾语义（产杂交串/误判信任域）
+    if (this.remoteRootBase !== undefined) return this.resolveSafeRemote(raw, tool);
     try {
       // 判界基准：活动根在场（worktree 会话）时相对路径锚活动根，缺省回退主根——相对路径与 exec cwd 同源切换；
       // 两根均取 realpath 归一后的真实路径为锚（root 经符号链接传入时判界仍正确；归一异常沿构造先例回退词形态）
@@ -328,6 +340,44 @@ export class SafetyChain {
     } catch (error) {
       return { allowed: false, reason: `COMMAND_DENIED: path boundary check failed: ${error instanceof Error ? error.message.slice(0, 120) : String(error).slice(0, 120)}` };
     }
+  }
+
+  /** 远程形态路径判界（审查 C-1 翻译面）：`ssh://` root 会话的路径工具判界不走本地 fs——远端信任域
+   *  = root 的 path 段前缀（base），归一化安全路径 = 相对拼接 `<base>/<rel>`（POSIX '/'，禁 path.join），
+   *  档位语义镜像本地写分支域外三档（read-only 拒 / full-access 放 / acceptEdits ask 记远端目录）。
+   *  本地盘专属条款（settings.json 保护/worktree 拒写/dataDir 只读/userConfig 白名单/读围栏/会话目录
+   *  登记）对远程形态不适用（登记演进）；用户 deny/allow 规则面（spec D5 同序）保留——specifiers 按
+   *  远端 POSIX 串计（全 '/' 分隔，无本地 sep 换算）。 */
+  private resolveSafeRemote(raw: unknown, tool: string): GuardDecision {
+    const baseN = this.remoteRootBase!.replace(/\/+$/, '');
+    const rawPath = String(raw ?? '');
+    const abs = rawPath.startsWith('/') ? rawPath : `${baseN}/${rawPath}`;
+    const trusted = abs === baseN || abs.startsWith(`${baseN}/`);
+    const noLead = abs.startsWith('/') ? abs.slice(1) : abs;
+    const relBase = baseN.startsWith('/') ? baseN.slice(1) : baseN;
+    const rel = noLead.startsWith(`${relBase}/`) ? noLead.slice(relBase.length + 1) : noLead;
+    const specifiers = [...new Set([noLead, rel, noLead.slice(noLead.lastIndexOf('/') + 1)])];
+    if (this.permissions !== undefined && matchAnyRule(this.permissions.deny, tool, specifiers)) {
+      return { allowed: false, reason: `COMMAND_DENIED: denied by user permissions rule: ${abs}` };
+    }
+    if (this.permissions !== undefined && matchAnyRule(this.permissions.allow, tool, specifiers)) {
+      return { allowed: true, safePath: abs };
+    }
+    if (!WRITE_TOOL_NAMES.has(tool)) {
+      // 读：D1 fence 缺省关且为本地盘围栏，远程形态不设（登记演进）——缺省全放与本地缺省语义对齐
+      return { allowed: true, safePath: abs };
+    }
+    if (trusted) return { allowed: true, safePath: abs };
+    const mode = this.guard.mode;
+    if (mode === 'read-only') return { allowed: false, reason: READONLY_DENY };
+    if (mode === 'full-access') return { allowed: true, safePath: abs };
+    return {
+      allowed: false,
+      ask: true,
+      askDir: abs.slice(0, Math.max(abs.lastIndexOf('/'), 1)) || '/',
+      safePath: abs,
+      reason: `COMMAND_DENIED: write outside trusted roots requires approval: ${abs}`,
+    };
   }
 
   /** 派生带记忆 scope 的克隆（子智能体 fork 用）：其余依赖引用共享，仅 scope 收窄；原实例零突变 */

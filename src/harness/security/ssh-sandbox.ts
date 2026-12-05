@@ -28,6 +28,7 @@ import type { RemoteChannel } from '../../serve/remote/connection-pool';
 import { ExecOpts, ExecResult, ToolBackend } from '../../types';
 import { Result, ok, fail } from '../../result';
 import { escapeRegExp } from '../../textmatch';
+import { remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 前台聚合封顶(ProcessSandbox 转后台路径同值):stdout 32MB、stderr 1MB,超出截断不再累积 */
 const STDOUT_CAP = 32 * 1024 * 1024;
@@ -62,8 +63,12 @@ export class SshBackend implements ToolBackend {
       return fail('NOT_SUPPORTED', `远程后端不支持 landlock wrap(本地安全围栏无法在远程机生效):${cmd}`);
     }
     const timeoutMs = opts?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-    // 远程 root 即 cwd,调用方必传;缺省 '.' 兜底(不猜路径——通道侧 cd '.' 即登录 home 语义)
-    const cwd = opts?.cwd ?? '.';
+    // cwd 边界翻译单点(审查 C-1 裁定):chain.execCwd→builtin exec→本类——cwd 呈 `ssh://` root 形态
+    // 即拆出远端 path 段作为真正 cwd(严格形态:非 '/' 开头/tilde 归一化中文错误);非 ssh:// 形态
+    // ('.' 缺省兜底——通道侧 cd '.' 即登录 home 语义)原样。全部 cwd 产出点(execCwd/工具链)收口此处,
+    // 远端 server spawn 拿到的恒是已翻译路径
+    const cwdRaw = opts?.cwd ?? '.';
+    const cwd = cwdRaw.startsWith('ssh://') ? remoteRootPathStrict(cwdRaw) : cwdRaw;
     let started: { execId: string };
     try {
       started = await this.channel.execStart({ cmd, cwd }); // 裁定:不带通道级 timeoutMs(见头注)

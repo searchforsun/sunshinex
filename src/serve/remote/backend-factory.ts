@@ -21,7 +21,7 @@ import { ProcessSandbox } from '../../harness/security/sandbox';
 import { SshBackend } from '../../harness/security/ssh-sandbox';
 import type { ToolBackend } from '../../types';
 import type { RemoteChannel } from './connection-pool';
-import { isRemoteRoot, parseRemoteRoot } from '../../config/root-scheme';
+import { isRemoteRoot, parseRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 连接池结构最小面(ConnectionPool 满足;测试注假件)。 */
 export interface RemoteBackendPool {
@@ -34,6 +34,9 @@ export interface RemoteBackendPool {
 export function backendForRoot(root: string, pool: RemoteBackendPool): ToolBackend {
   if (!isRemoteRoot(root)) return new ProcessSandbox();
   const { hostId } = parseRemoteRoot(root);
+  // 严格形态门(审查 C-1⑤):远程 path 段必须 '/' 开头绝对路径,~ 不展开——装配期确定失败
+  // (归一化中文错误→HTTP 400),不等到首条 exec 才在翻译处炸
+  remoteRootPathStrict(root);
   if (!pool.isReady(hostId)) {
     throw new Error(`远程主机未连接(${hostId}):请先连接该远程主机(设置 → 远程主机 → 连接测试通过)后再打开远程工作区`);
   }

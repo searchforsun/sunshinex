@@ -74,7 +74,7 @@ function fakeChannel(opts: { stdout?: string; files?: Record<string, string>; di
 
 test('②a remote root + 注入 SshBackend:harness.sandbox.name===ssh,exec 经通道落远端', async () => {
   const channel = fakeChannel({ stdout: 'remote-echo' });
-  const h = new Harness({ root: 'ssh://t1/~/proj', backend: new SshBackend(channel), learnSkills: false });
+  const h = new Harness({ root: 'ssh://t1/home/u/proj', backend: new SshBackend(channel), learnSkills: false });
   assert.equal(h.sandbox.name, 'ssh', '装配点一行分支兑现(注入优先)');
   const r = await h.sandbox.exec('echo hi', { cwd: '/home/u/proj' });
   assert.ok(r.ok, `exec 成功:${JSON.stringify(r)}`);
@@ -88,7 +88,7 @@ test('②b 文件三件经通道:readFile/sftpRead、writeFile/sftpWrite(内容 
     dirs: ['/home/u/proj', '/home/u/proj/src'],
     listings: { '/home/u/proj': ['src', 'README.md'], '/home/u/proj/src': ['app.ts'] },
   });
-  const h = new Harness({ root: 'ssh://t1/~/proj', backend: new SshBackend(channel), learnSkills: false });
+  const h = new Harness({ root: 'ssh://t1/home/u/proj', backend: new SshBackend(channel), learnSkills: false });
   // readFile → SFTP
   assert.equal(await h.sandbox.readFile('/home/u/proj/README.md'), 'remote-read');
   assert.deepEqual(channel.sftpReads, ['/home/u/proj/README.md']);
@@ -114,7 +114,7 @@ test('②c 本地 root 对照组零变化:缺省装配 sandbox 仍 ProcessSandbo
 
 test('②d 注入后端即 SafetyChain.backend(工具面消费单点)与 run 中断面', async () => {
   const channel = fakeChannel({});
-  const h = new Harness({ root: 'ssh://t1/~/proj', backend: new SshBackend(channel), learnSkills: false });
+  const h = new Harness({ root: 'ssh://t1/home/u/proj', backend: new SshBackend(channel), learnSkills: false });
   assert.equal(h.safety.backend.name, 'ssh', '链后端=注入(工具面经它路由)');
   // 中断面:ToolBackend.setRunSignal 可选成员上收后,session 装配链的 ?. 调用对 SshBackend 生效
   const signal = new AbortController().signal;
@@ -144,7 +144,7 @@ test('②e 超时转后台 execId 闭环:后台账本登记→waitBackground 收
   Object.assign(backend, {
     exec: (cmd: string, opts?: { timeoutMs?: number }) => origExec(cmd, { ...opts, timeoutMs: 40 }),
   });
-  const h = new Harness({ root: 'ssh://t1/~/proj', backend, learnSkills: false });
+  const h = new Harness({ root: 'ssh://t1/home/u/proj', backend, learnSkills: false });
   // exec 工具(前台超时转后台路径:wantsBg=true——tasks 在场且非 sleep)
   const out = await h.tools.execute('exec', { command: 'ping -n 60 127.0.0.1', purpose: 'long watch', kind: 'execute' }, h.safety);
   assert.ok(out.ok, `转后台回执成功:${JSON.stringify(out)}`);
@@ -175,4 +175,23 @@ test('②e 超时转后台 execId 闭环:后台账本登记→waitBackground 收
   b2.killExec('x-9', 'SIGTERM');
   await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(channel2.killed, [{ execId: 'x-9', signal: 'SIGTERM' }], 'killExec 信号透传');
+});
+
+test('②f 穿链翻译(审查 C-1④):root URI→远端路径——exec cwd=翻译后 path 段、read 相对路径→sftpRead 远端绝对路径', async () => {
+  const channel = fakeChannel({
+    files: { '/home/u/proj/src/a.ts': 'remote-body' },
+  });
+  const h = new Harness({ root: 'ssh://t1/home/u/proj', backend: new SshBackend(channel), learnSkills: false });
+  // exec 工具:cwd=execCwd()=root URI → 后端边界翻译拆 path 段
+  const ex = await h.tools.execute('exec', { command: 'echo x', purpose: null, kind: 'inspect' }, h.safety);
+  assert.ok(ex.ok, `exec 工具成功:${JSON.stringify(ex)}`);
+  assert.deepEqual(channel.execStarts, [{ cmd: 'echo x', cwd: '/home/u/proj' }], 'exec cwd=翻译后远端路径(非 ssh:// URI 原样)');
+  // read 工具:相对路径 src/a.ts → resolveProjectPath 远程分支字符串拼接(禁 path.join 杂交串)
+  const rd = await h.tools.execute('read', { path: 'src/a.ts', range: null }, h.safety);
+  assert.ok(rd.ok, `read 工具成功:${JSON.stringify(rd)}`);
+  assert.ok(rd.ok && rd.value.stdout.includes('remote-body'), '内容经通道回传');
+  assert.deepEqual(channel.sftpReads, ['/home/u/proj/src/a.ts'], '相对路径→远端绝对路径拼接(/home/u/proj/src/a.ts)');
+  // tilde 裁定(审查 C-1⑤):~ 简写不展开——翻译处归一化中文错误;装配面同拒(链构造期严格形态)
+  await assert.rejects(h.sandbox.exec('echo y', { cwd: 'ssh://t1/~/proj' }), /~ 不展开/, 'cwd 呈 tilde 形态即拒');
+  assert.throws(() => new Harness({ root: 'ssh://t1/~/proj', backend: new SshBackend(channel), learnSkills: false }), /~ 不展开/, 'tilde root 装配期 fail-fast');
 });

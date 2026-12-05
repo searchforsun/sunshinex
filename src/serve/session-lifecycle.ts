@@ -194,7 +194,9 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
     dataDir = adoptDomain;
   } else if (!isSunx) {
     dataDir = resolveDataDir(abs);
-    if (worktreeMainRootOf(abs) === undefined) {
+    // 远程 root 早退(审查 M-1):worktreeMainRootOf 是本地 fs 探测(path.join(root,'.git') 对
+    // `ssh://` 形态是垃圾本地路径)——远程形态无树会话语义,直接按非树处理
+    if (isRemoteRoot(abs) || worktreeMainRootOf(abs) === undefined) {
       // 树会话不注册工作区(2026-11-10 用户报障「树会话自立伪项目 wt-*」根修):写入会**覆写主项目
       // workspace.json**(resolveDataDir 已重定向同目录)——/workspaces 反解出树路径,侧栏多出伪项目
       // 且主项目行根错乱。树会话归主项目分组,注册面跳过

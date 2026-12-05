@@ -29,6 +29,21 @@ export function parseRemoteRoot(root: string): { hostId: string; path: string } 
   return { hostId: rest.slice(0, slash), path: decodeURIComponent(rest.slice(slash)) };
 }
 
+/** 远程 root 的远端绝对路径段(严格形态,Task 6 审查 C-1 裁定):path 段必须 '/' 开头(绝对路径)——
+ *  `~` 简写**不展开**(首段为 '~' 即拒):URI 翻译面拿它当远端 cwd/文件基址,tilde 形态会落成字面
+ *  '~' 目录恒败。归一化中文错误(注册面校验归 Task 7,翻译/装配处先挡)。非远程 root 调它抛
+ *  invalid root(调用面自律:先 isRemoteRoot)。 */
+export function remoteRootPathStrict(root: string): string {
+  const { path } = parseRemoteRoot(root);
+  if (!path.startsWith('/')) {
+    throw new Error(`远程工作区路径必须为绝对路径(以 / 开头):${root}`);
+  }
+  if (path === '/~' || path.startsWith('/~/')) {
+    throw new Error(`远程工作区路径不支持 ~ 简写(远端 ~ 不展开,请改用绝对路径注册工作区):${root}`);
+  }
+  return path;
+}
+
 /** 拼装 `ssh://<hostId>/<path>`:path 为远端绝对路径(自带前导 `/`),encodeURIComponent 后把
  *  已编码斜杠(%2F)复原为 `/`——层次在形态里以真实斜杠呈现,拼装↔解析 roundtrip 逐字还原原路径 */
 export function remoteRootOf(hostId: string, p: string): string {

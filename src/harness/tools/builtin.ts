@@ -18,6 +18,7 @@ import { ToolOutputArchive, PREVIEW_CHARS, TOOL_OUTPUT_CHAR_LIMIT } from './outp
 import { TaskRegistry, wakeHintSuffix } from '../tasks';
 import { MemoryWriteSeam } from '../memory/writer';
 import { MemoryScope } from '../memory/paths';
+import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 工具入参路径归一单点：绝对路径原样（信封即语义），相对路径按项目根解析——兑现 schema 声明的
  *  "relative to the project root"。缺此归一相对路径按 Node 进程 cwd 解析，从父目录启动会话时
@@ -26,6 +27,15 @@ import { MemoryScope } from '../memory/paths';
  *  测试桩链直调 executor 时仍需相对路径归一；锚的是**装配根**而非安全链活动根（worktree 会话中
  *  与 safePath 的活动根语义有差——生产面不可达，桩面语义如此声明） */
 function resolveProjectPath(root: string, p: string): string {
+  if (isRemoteRoot(root)) {
+    // 远程分支(审查 C-1 裁定,spec §3「daemon 禁对远程 root 跑本地 path API」):相对路径解析走
+    // 字符串拼接——root 拆出远端绝对路径段后 `<path>/<rel>` POSIX '/',**禁 path.join**(会把
+    // `ssh://host/...` 解成本地相对路径产杂交串)。严格形态(~ 不展开/非 '/' 开头归一化中文错误)。
+    // **远端相对解析仅 POSIX 形态——Windows 远程须绝对路径**(登记演进)
+    const base = remoteRootPathStrict(root);
+    if (p.startsWith('/')) return p; // 远端绝对路径原样(信封即语义)
+    return `${base.replace(/\/+$/, '')}/${p}`;
+  }
   return path.isAbsolute(p) ? p : path.join(root, p);
 }
 import { createWorktree, readRegistry, isDirty, randomWorktreeName } from '../worktree';

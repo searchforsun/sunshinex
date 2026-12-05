@@ -107,11 +107,33 @@ test('① 握手:hello 落地 resolve;protocol/version 不符明确报错;hello 
     const hello = await hs;
     assert.equal(hello.kind, 'hello');
   }
-  // hello 超时(压缩到 30ms)
+  // hello 超时(压缩到 30ms):reject 且会话收口(审查 I-1:超时不留半开 dispatch 窗)
   {
     const duplex = fakeDuplex();
     const session = new ProtocolSession(duplex, { helloTimeoutMs: 30 });
     await assert.rejects(session.handshake(), /握手超时/);
+    await assert.rejects(session.execStart({ cmd: 'x', cwd: '/' }), /远程连接已断开/, '超时后协议面已收口,后续请求同拒');
+  }
+  // 握手在途二次调用:即拒防孤儿 waiter(审查 I-1)
+  {
+    const duplex = fakeDuplex();
+    const session = new ProtocolSession(duplex);
+    const hs1 = session.handshake();
+    await assert.rejects(session.handshake(), /握手已在途/, '二次握手调用即拒');
+    duplex.feed(JSON.stringify({ kind: 'hello', version: 'v', protocol: PROTOCOL_VERSION, node: 'n' }) + '\n');
+    await hs1; // 首个 waiter 照常交付
+  }
+  // 噪音窗「合法 JSON 非 hello」行:记诊断不中断(审查 M-2)
+  {
+    const seen: string[] = [];
+    const duplex = fakeDuplex();
+    const session = new ProtocolSession(duplex, { onDiagnostics: (l) => seen.push(l) });
+    const hs = session.handshake();
+    duplex.feed(JSON.stringify({ kind: 'evt', event: 'exec.data', params: {} }) + '\n');
+    duplex.feed(JSON.stringify({ kind: 'hello', version: 'v', protocol: PROTOCOL_VERSION, node: 'n' }) + '\n');
+    const hello = await hs;
+    assert.equal(hello.kind, 'hello');
+    assert.ok(seen.some((l) => l.includes('非 hello 帧') && l.includes('evt')), '合法 JSON 非 hello 行有诊断');
   }
 });
 
@@ -178,7 +200,7 @@ test('④ abort=true 的 exec.exit 带 aborted 标记;未知 execId 的 wait 抛
   await startP;
   feedEvt(duplex, 'exec.exit', { execId: 'e-1', exitCode: 137, aborted: true });
   assert.deepEqual(await session.execWait('e-1'), { exitCode: 137, aborted: true });
-  assert.throws(() => session.execWait('e-404'), /未知 execId/);
+  await assert.rejects(session.execWait('e-404'), /未知 execId/, '未知 execId 统一 reject 形态(审查 I-2:与通道 async 契约一致)');
 });
 
 test('⑤ execKill:发 exec.kill 请求,res{} 收口', async () => {

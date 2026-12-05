@@ -68,26 +68,32 @@ test('①a ssh:// root → SshBackend(name=ssh);本地 root → ProcessSandbox(n
 
 test('①b hostId 解析自 root(ssh://<hostId>/<path>),isReady 按它问池', () => {
   const pool = fakePool(fakeChannel(), ['host-abc']);
-  backendForRoot('ssh://host-abc/~/x', pool);
+  backendForRoot('ssh://host-abc/home/x', pool);
   assert.deepEqual(pool.isReadyCalls, ['host-abc'], 'isReady 问询键=parseRemoteRoot 的 hostId');
 });
 
 test('①c 未连接:中文错误点名 hostId,不静默回退本地', () => {
   const pool = fakePool(fakeChannel(), []);
-  assert.throws(() => backendForRoot('ssh://offline-1/~/x', pool), /远程主机未连接\(offline-1\)/, '错误含 hostId 且中文');
+  assert.throws(() => backendForRoot('ssh://offline-1/home/x', pool), /远程主机未连接\(offline-1\)/, '错误含 hostId 且中文');
   // 窄竞态窗口(isReady 真但通道已不在):同文案确定失败
   const flaky: RemoteBackendPool = {
     isReady: () => true,
     channelIfReady: () => undefined,
   };
-  assert.throws(() => backendForRoot('ssh://racy/~/x', flaky), /远程主机未连接\(racy\)/);
+  assert.throws(() => backendForRoot('ssh://racy/home/x', flaky), /远程主机未连接\(racy\)/);
+});
+
+test('①e 严格形态门(审查 C-1⑤):tilde 简写/装配期归一化中文错误(isReady 之前即拒)', () => {
+  const pool = fakePool(fakeChannel(), ['t1']);
+  assert.throws(() => backendForRoot('ssh://t1/~/proj', pool), /~ 不展开/, 'tilde 形态装配期即拒(~ 不展开)');
+  assert.throws(() => backendForRoot('ssh://t1/home/u/proj', fakePool(fakeChannel(), [])), /远程主机未连接/, '合法形态仍走 isReady 门');
 });
 
 test('①d 同一 root 两次调用连接复用:两个后端实例,同一通道承载(exec 落同池)', async () => {
   const channel = fakeChannel();
   const pool = fakePool(channel, ['ready-9']);
-  const b1 = backendForRoot('ssh://ready-9/~/proj', pool);
-  const b2 = backendForRoot('ssh://ready-9/~/proj', pool);
+  const b1 = backendForRoot('ssh://ready-9/home/proj', pool);
+  const b2 = backendForRoot('ssh://ready-9/home/proj', pool);
   assert.notEqual(b1, b2, '每次调用新 SshBackend 实例(Harness 每次装配各持一个)');
   await b1.exec('echo a', { cwd: '/x' });
   await b2.exec('echo b', { cwd: '/x' });
