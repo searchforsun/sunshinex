@@ -269,8 +269,18 @@ export function createConnection(opts: ConnectionOpts): Connection {
     editCharter(id: string, text: string) {
       return postJson<{ ok: true; charterRev: number }>('/session/' + encodeURIComponent(id) + '/charter', { text });
     },
-    createWorkspace(body: { name?: string; path?: string }) {
+    // remote=远程工作区注册（T7,spec §3）：{hostId,path} 直发——daemon 校验档案/enabled/远端
+    // 路径（stat 门）后落 workspace.json root=`ssh://` URI；注册面（path/remote 分支）**不收
+    // name**（daemon 侧 name 仅「按名建目录」分支消费,公共项目组件 Task B1 核证）——显示名别名
+    // 由下方 renameWorkspace 补链
+    createWorkspace(body: { name?: string; path?: string; remote?: { hostId: string; path: string } }) {
       return postJson<{ ok: true; root: string; slug: string }>('/workspace/create', body);
+    },
+    /** 工作区显示名别名（2026-12-06 项目显示名别名面,POST /workspaces/rename {slug,name}）：
+     *  trim/60 码元限长/控制符由服务端 400 中文兜底;空串=清除别名;成功经 daemon afterRename
+     *  广播 config-changed('workspaces') 全局帧（侧栏重拉） */
+    renameWorkspace(slug: string, name: string) {
+      return postJson<{ ok: true }>('/workspaces/rename', { slug, name });
     },
     /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回 */
     async hideWorkspace(slug: string) {

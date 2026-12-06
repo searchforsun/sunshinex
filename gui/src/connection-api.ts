@@ -247,8 +247,13 @@ export interface Connection {
    *  (append-only 替代行进链+charterRev 递增)——成功回新 rev;空白 text 400、非 sunx 409 抛错 */
   editCharter(id: string, text: string): Promise<{ ok: true; charterRev: number }>;
   /** 建项目(G10-C11):原生文件选择器确认后注册/创建工作区。name=浏览器态(projectsRoot 下建)
-   *  / path=桌面壳态(注册既有目录);同名幂等返回既有行 */
-  createWorkspace(body: { name?: string; path?: string }): Promise<{ ok: true; root: string; slug: string }>;
+   *  / path=桌面壳态(注册既有目录)/ remote=远程工作区注册(T7,{hostId,path} 直发,daemon 落
+   *  ssh:// URI 档);同名幂等返回既有行。注意注册面(path/remote 分支)daemon **不收 name**
+   *  (公共项目组件 Task B1 核证)——显示名别名走下方 renameWorkspace 补链 */
+  createWorkspace(body: { name?: string; path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
+  /** 工作区显示名别名(2026-12-06 项目显示名别名面,POST /workspaces/rename {slug,name}):
+   *  name trim(空串=清除别名)/超长 60 码元/控制符服务端 400 中文兜底;成功广播 workspaces 帧 */
+  renameWorkspace(slug: string, name: string): Promise<{ ok: true }>;
   /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回 */
   hideWorkspace(slug: string): Promise<void>;
   /** G14.69 原生选择定位:按标记文件全盘找所选目录绝对路径(超时/未找到 path:null) */
