@@ -180,6 +180,9 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "userSkillsDir": "",                               // 全局技能目录
   "globalSunshine": "",                              // 全局约定 SUNSHINE.md 所在目录
   "shell": "",                                       // 命令执行 shell（POSIX 兼容）；Windows 留空自动探测 Git Bash，无则 PowerShell，末位 cmd 兜底
+  // "voiceInput": "on",                              // 桌面语音输入总闸：on 时输入框显语音钮（Win+H 系统听写/浏览器 Web Speech/厂商转写三引擎，GUI 设置·语音转写组可改）；留空 = off
+  // "transcribeProvider": "",                        // 语音转写 providers 条目名；留空 = 首个持密钥条目（密钥恒 daemon 侧,浏览器 Web Speech 不经此）
+  // "transcribeModel": "",                           // 语音转写音频模型 id（该厂商 /audio/transcriptions 端点）；留空 = whisper-1
 
   // ── 权限规则与信任目录（deny/allow 语法见「六、权限模式与审批」）──
   "permissions": {
