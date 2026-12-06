@@ -8,11 +8,11 @@ import type { SessionRow } from '../connection';
 
 /**
  * 新建 Sunx 创建弹窗(sunx P1 Task 6;2026-11-15 工作目录改版=欢迎页 useWelcomeWorkspaces 单点
- * 复用+WelcomeProjectPop 弹层):姓名(必填,空禁提交)/工作目录(下拉选已有工作区,选择工作目录…
- * 可添加新目录——壳 IPC pickFolder→createWorkspace 登记,默认锚置顶)/品性(Charter,文本域可空=
- * 仅总章程)。提交 conn.newSession(target,undefined,undefined,undefined,{kind:'sunx',name,charter?})
- * → 成功走既有 openSession 链路打开并关弹窗。附 RECENTS 头钮退役负断言与侧栏 kind 徽标两件
- * (入口唯一化/徽标为已交付面,测试同档归置)。
+ * 复用;公共项目组件 C2 起弹层=project-picker/ProjectSelect,底部入口=ProjectCreateDialog 组件一):
+ * 姓名(必填,空禁提交)/工作目录(下拉选已有工作区,选择工作目录… 走创建项目弹窗登记,默认锚置顶)/
+ * 品性(Charter,文本域可空=仅总章程)。提交 conn.newSession(target,undefined,undefined,undefined,
+ * {kind:'sunx',name,charter?})→ 成功走既有 openSession 链路打开并关弹窗。附 RECENTS 头钮退役
+ * 负断言与侧栏 kind 徽标两件(入口唯一化/徽标为已交付面,测试同档归置)。
  */
 
 /** 双语容忍正解(D37 家族,dirpicker.test 同款):产品面 t() 化后,测试环境钉 en,单语钉必脆 */
@@ -40,17 +40,16 @@ function makeConn(
   const fallbackTemplates: ReturnType<typeof vi.fn<SunxTemplatesFn>> = vi.fn(
     async (..._: Parameters<SunxTemplatesFn>): Promise<{ entries: []; warnings: string[] }> => ({ entries: [], warnings: [] }),
   );
-  return {
-    newSession: newSessionImpl !== undefined ? vi.fn(newSessionImpl) : fallback,
-    dirpicker: vi.fn(async (path?: string) => ({ path: path ?? '/home', parent: '/home', dirs: ['proj'] })),
-    sunxTemplates: sunxTemplatesImpl !== undefined ? vi.fn(sunxTemplatesImpl) : fallbackTemplates,
-    workspaces: vi.fn(async () => [{ slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 }]),
-    createWorkspace: vi.fn(async (body: { path?: string }) => ({ ok: true as const, root: body.path ?? '', slug: body.path ?? '' })),
-    locateWorkspace: vi.fn(async () => ({ path: null })),
-    sessionCharter: vi.fn(async () => ({ text: null, charterRev: 1 })),
-    editCharter: vi.fn(async () => ({ ok: true as const, charterRev: 2 })),
-    renameSession: vi.fn(async () => ({ ok: true as const, title: 'x' })),
-  };
+    return {
+      newSession: newSessionImpl !== undefined ? vi.fn(newSessionImpl) : fallback,
+      dirpicker: vi.fn(async (path?: string) => ({ path: path ?? '/home', parent: '/home', dirs: ['proj'] })),
+      sunxTemplates: sunxTemplatesImpl !== undefined ? vi.fn(sunxTemplatesImpl) : fallbackTemplates,
+      workspaces: vi.fn(async () => [{ slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 }]),
+      createWorkspace: vi.fn(async (body: { path?: string }) => ({ ok: true as const, root: body.path ?? '', slug: body.path ?? '' })),
+      sessionCharter: vi.fn(async () => ({ text: null, charterRev: 1 })),
+      editCharter: vi.fn(async () => ({ ok: true as const, charterRev: 2 })),
+      renameSession: vi.fn(async () => ({ ok: true as const, title: 'x' })),
+    };
 }
 
 /** 受控开合宿主:open 态内持,onClose 翻 false(母体裁定 open prop + onClose) */
@@ -221,17 +220,32 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     );
   });
 
-  it('选择工作目录=纯路径选择(2026-11-21 解耦;2026-11-24 文案改):不登记工作区,载荷 root=所选目录', async () => {
+  it('选择工作目录…=创建项目弹窗(公共项目组件 C2,组件一):桥选文件夹→创建登记→root 收编进载荷', async () => {
     const conn = makeConn();
+    // 桌面壳假桥:pickFolder 回全路径(创建弹窗源文件夹第一臂;旧两段式 pickWorkspaceFolder 面退役)
     (window as unknown as { sunshinex: unknown }).sunshinex = {
       pickFolder: vi.fn(async () => 'D:/new-dir'),
     };
+    // 创建=登记:stub 桥接 daemon 落档语义——createWorkspace 落定后 /workspaces 清单含新行
+    // (真链:refreshRows 回源即见;不落则 useWelcomeWorkspaces 幽灵守卫会把 picked 拉回默认锚)
+    conn.workspaces = vi.fn(async () => {
+      const calls = (conn.createWorkspace as ReturnType<typeof vi.fn>).mock.calls as Array<[{ path?: string }]>;
+      return [
+        { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+        ...calls.map((c) => ({ slug: c[0]?.path ?? '', root: c[0]?.path ?? '', sessionCount: 0 })),
+      ];
+    });
     render(<Harness conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Choose working directory', '选择工作目录') }));
+    // 底部入口行 → ProjectCreateDialog(portal 弹窗;旧 DirPicker 两段式登记面退役)
     fireEvent.click(await screen.findByRole('menuitem', { name: bi('Choose working directory…', '选择工作目录…') }));
-    // 纯选择:零 createWorkspace(项目登记留给发送期 createSession;sunx 域整块不进 /workspaces)
-    await waitFor(() => expect(screen.getByText('new-dir')).toBeDefined());
-    expect(conn.createWorkspace).not.toHaveBeenCalled();
+    expect(await screen.findByRole('dialog', { name: bi('Create project', '创建项目') })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
+    await waitFor(() => expect(screen.getByText('D:/new-dir')).toBeDefined()); // 路径行回填(桥回全路径)
+    fireEvent.click(screen.getByRole('button', { name: bi('Create project', '创建项目') }));
+    // 创建=登记链:{path} 注册(注册面不收 name;basename 名零补链)→ onConfirm(root) 回抛收编
+    await waitFor(() => expect(conn.createWorkspace).toHaveBeenCalledWith({ path: 'D:/new-dir' }));
+    await waitFor(() => expect(screen.getByText('new-dir')).toBeDefined()); // 选择条显示收编根 basename
     fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '丁' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() =>
@@ -239,7 +253,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     );
   });
 
-  it('远程工作区行(Task 14,spec §9):下拉行带 🖥 徽标,选中后载荷 root=ssh:// URI 原样透传(daemon 已支持)', async () => {
+  it('远程工作区行(Task 14,spec §9;C2 前缀分流):下拉行前缀 Monitor 小屏标,选中后载荷 root=ssh:// URI 原样透传(daemon 已支持)', async () => {
     const conn = makeConn();
     conn.workspaces = vi.fn(async () => [
       { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
@@ -248,10 +262,10 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     render(<Harness conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Choose working directory', '选择工作目录') }));
     const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
-    // 远程行带 🖥 徽标(basename 显示,ssh:// 前缀不示);本地行零徽标
+    // 远程行前缀 Monitor(C2 前缀图标分流;basename 显示,ssh:// 前缀不示);默认锚行不带图标
     const remRow = within(menu).getByRole('menuitem', { name: 'proj' });
     expect(remRow.querySelector('.proj-remote')).not.toBeNull();
-    expect(within(menu).getByRole('menuitem', { name: bi('Default workspace', '默认工作区') }).querySelector('.proj-remote')).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: bi('Default workspace', '默认工作区') }).querySelector('svg')).toBeNull();
     fireEvent.click(remRow); // 选中远程工作区(确认链零改口)
     expect(screen.queryByRole('menu')).toBeNull();
     fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '戊' } });

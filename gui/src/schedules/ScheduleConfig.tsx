@@ -4,8 +4,8 @@ import { t } from '../i18n';
 import { errText, pathBasename } from '../ui-util';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { useWelcomeWorkspaces } from '../welcome/use-welcome-workspaces';
-import { WelcomeProjectPop } from '../welcome/welcome-project-pop';
-import { DirPicker } from '../pages/DirPicker';
+import { ProjectSelect } from '../project-picker/ProjectSelect';
+import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { baseModelName, ModeIcon } from '../pages/Chat';
 import { ComposerCard } from '../composer/ComposerCard';
 import { EffortChip } from '../effort-slider';
@@ -440,7 +440,9 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const [projOpen, setProjOpen] = useState(false);
   const [projQuery, setProjQuery] = useState('');
   const [hint, setHint] = useState('');
-  const [dirOpen, setDirOpen] = useState(false);
+  /** 「创建项目」弹窗(公共项目组件·组件二 C2):工作区 pill 弹层底部入口改开 ProjectCreateDialog
+   *  (组件一)——旧 DirPicker 两段式对外触发面退役 */
+  const [createOpen, setCreateOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -467,22 +469,20 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     const heldRoot = job?.root;
     if (heldRoot === undefined || heldRoot === '') return conn;
     return {
-      workspaces: async (): Promise<Array<{ slug: string; root?: string; sessionCount: number }>> => {
+      workspaces: async (): Promise<Array<{ slug: string; root?: string; sessionCount: number; name?: string; kind?: 'local' | 'remote'; hostId?: string; hostName?: string }>> => {
         const list = await conn.workspaces();
         return list.some((r) => r.root === heldRoot) ? list : [...list, { slug: heldRoot, root: heldRoot, sessionCount: 0 }];
       },
       createWorkspace: conn.createWorkspace,
-      locateWorkspace: conn.locateWorkspace,
       onConfigChanged: conn.onConfigChanged,
     };
   }, [conn, job?.root]);
-  const { rows, browseFolder, registerFolder } = useWelcomeWorkspaces(wsConn, job?.root, 0, {
+  const { rows, refreshRows, adoptWorkspace } = useWelcomeWorkspaces(wsConn, job?.root, 0, {
     setPicked,
     setProjOpen,
     setHint,
-    setDirOpen,
   });
-  usePopOutsideClose(projOpen, '.proj-pop', '.sx-schedule-ws-anchor', () => setProjOpen(false));
+  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop', '.sx-schedule-ws-anchor', () => setProjOpen(false));
   usePopOutsideClose(modelOpen, '.sx-schedule-model-pop', '.sx-schedule-model-pill', () => setModelOpen(false));
   usePopOutsideClose(modeOpen, '.mode-pop', '.sx-schedule-mode-pill', () => setModeOpen(false));
   usePopOutsideClose(targetOpen, '.sx-schedule-target-pop', '.sx-schedule-target-anchor', () => setTargetOpen(false));
@@ -684,21 +684,20 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     );
   };
 
-  // Esc 层级：本面弹层（工作区/目标/强度/权限/DirPicker）先收，不连带退页；Select 自己的 Esc 在弹层内收
+  // Esc 层级：本面弹层（工作区/目标/强度/权限）先收，不连带退页；Select 自己的 Esc 在弹层内收
   useEffect(() => {
-    if (!projOpen && !modelOpen && !modeOpen && !dirOpen && !targetOpen) return;
+    if (!projOpen && !modelOpen && !modeOpen && !createOpen && !targetOpen) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       setProjOpen(false);
       setModelOpen(false);
       setModeOpen(false);
-      setDirOpen(false);
       setTargetOpen(false);
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [projOpen, modelOpen, modeOpen, dirOpen, targetOpen]);
+  }, [projOpen, modelOpen, modeOpen, createOpen, targetOpen]);
 
   const nextLabel = nextPreview !== null ? new Date(nextPreview).toLocaleString() : '—';
   const targetRows = target === 'sunx' ? (sunxRows ?? []) : (chanRows ?? []);
@@ -866,7 +865,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                   {projOpen && (
-                    <WelcomeProjectPop
+                    <ProjectSelect
                       rows={rows}
                       picked={picked}
                       query={projQuery}
@@ -875,17 +874,25 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                         setPicked(root);
                         setProjOpen(false);
                       }}
-                      onBrowse={() => void browseFolder()}
+                      conn={conn}
+                      onCreateProject={() => setCreateOpen(true)}
+                      onRenamed={refreshRows}
                       hint={hint}
                       projRef={projRef}
                     />
                   )}
-                  {dirOpen && (
-                    <div className="modal-overlay" onClick={() => setDirOpen(false)}>
-                      <div className="modal-body" onClick={(e) => e.stopPropagation()}>
-                        <DirPicker conn={conn} showManual={false} onCancel={() => setDirOpen(false)} onConfirm={registerFolder} />
-                      </div>
-                    </div>
+                  {/* 创建项目弹窗(组件一;conn=整只 Connection 满足 ProjectCreateConn):成功回抛
+                      =收编选中+清单静默回源(欢迎页/NewSunxDialog 同口径) */}
+                  {createOpen && (
+                    <ProjectCreateDialog
+                      conn={conn}
+                      onConfirm={(root) => {
+                        setCreateOpen(false);
+                        adoptWorkspace(root);
+                        refreshRows();
+                      }}
+                      onCancel={() => setCreateOpen(false)}
+                    />
                   )}
                 </div>
               ) : (

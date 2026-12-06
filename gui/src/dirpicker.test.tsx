@@ -357,8 +357,9 @@ describe('DirPicker 两段式(源选择 + 目录浏览;Task 12)', () => {
     unmount();
   });
 
-  it('文案锚:入口行「选择工作目录…」(欢迎页/新建 Sunx 弹窗同款)— welcome-project-pop 单点', async () => {
-    // 见 welcome/NewSunxDialog.test.tsx 浏览锚(同步改);此处钉 DirPicker 面自身标题不变
+  it('文案锚:两屏标题(第一屏「选择计算机」/第二屏「选择工作区目录」)——设置表 path 字段与组件一内嵌浏览件消费面', async () => {
+    // 见 welcome/NewSunxDialog.test.tsx 浏览锚(公共项目组件 C2 后其底部入口改走 ProjectCreateDialog);
+    // 此处钉 DirPicker 面自身标题不变(设置表 path 字段择目录仍消费本件)
     const { conn } = remoteConn();
     render(<DirPicker conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     expect(await screen.findByText(bi('Choose a computer', '选择计算机'))).toBeDefined(); // 第一屏标题

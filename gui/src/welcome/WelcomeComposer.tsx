@@ -3,9 +3,9 @@ import { t } from '../i18n';
 import { useUiMode } from '../ui-mode';
 import { ArrowUp, ChevronDown, Folder, FolderGit2, GitBranch } from 'lucide-react';
 import { WelcomeHeldBranchDialog, WelcomeIsoBranchDialog, WelcomeIsoDialog, WelcomeSwitchDialog } from './welcome-send-dialogs';
-import { WelcomeProjectPop } from './welcome-project-pop';
+import { ProjectSelect } from '../project-picker/ProjectSelect';
+import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, insertRefToken } from '../ui-util';
-import { DirPicker } from '../pages/DirPicker';
 import { atomicRange, baseModelName, expandFileRefs, hasMentionTokens, ModeIcon, rankFileHits, renderMentionSpans, slashTokenAt, tokenDeleteRange, tokenSpanAt } from '../pages/Chat';
 import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../pages/chat/ref-palette';
 import type { RefPal } from '../pages/chat/ref-palette';
@@ -97,8 +97,9 @@ export function WelcomeComposer({
   const [projOpen, setProjOpen] = useState(false);
   /** 项目弹层筛选(2026-11-11 用户裁定:与分支筛选同款,仅筛不建);开弹层时清空 */
   const [projQuery, setProjQuery] = useState('');
-  /** G14.51 浏览器态服务端目录选择弹层(选择工作目录… 无桌面壳时) */
-  const [dirOpen, setDirOpen] = useState(false);
+  /** 「创建项目」弹窗(公共项目组件·组件二 C2):底部入口「选择工作目录…」改开 ProjectCreateDialog
+   *  (组件一)——旧 DirPicker 两段式对外触发面退役(目录浏览收编弹窗内三臂) */
+  const [createOpen, setCreateOpen] = useState(false);
   /** + 附加面板(G12 三轮):命令/技能列表浮层(卡顶同宽);文件区需会话,欢迎页不渲染 */
   const [plusOpen, setPlusOpen] = useState(false);
   const [hint, setHint] = useState('');
@@ -210,7 +211,10 @@ export function WelcomeComposer({
   usePopOutsideClose(modelOpen, '.sx-menu-pop', '[aria-label="model"]', () => setModelOpen(false));
   usePopOutsideClose(modeOpen, '.sx-menu-pop', '[aria-label="approval mode"]', () => setModeOpen(false));
 
-  usePopOutsideClose(projOpen, '.proj-pop', '.choose-project-bar', () => setProjOpen(false));
+  // 弹层外点收:面板选择器并 .sx-session-row-pop——行菜单(SessionRowMenu portal 到 body)在座时
+  // 点选菜单项不收本弹层(收口语义声明,D49 各弹层各表其面;旧 DirPicker 弹层在座即顺带收的口径
+  // 不变:ProjectCreateDialog 全屏 portal 点外仍照收)
+  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop', '.choose-project-bar', () => setProjOpen(false));
   // + 面板外点收(面板内点与 + 钮自持);2026-10-31 用户裁定:主动点开 + 即拉最新技能清单(5s 节流在 fetch 侧)
   usePopOutsideClose(plusOpen, '.sx-plus-panel', '.composer-plus-btn', () => setPlusOpen(false));
   useEffect(() => {
@@ -347,7 +351,7 @@ export function WelcomeComposer({
   const projName = picked === '' ? t('Choose project', '选择项目') : isDefaultPicked ? t('Default workspace', '默认工作区') : baseName(picked);
   const { welcomeCmdActive, setWelcomeCmdActive, setWelcomeSlashDismissed, fetchWelcomeSkills, welcomeSlashItems, slashItemsAt } = useWelcomeSlash(conn, picked, goal, goalRef);
   const { gitBr, branchOpen, setBranchOpen, branchRef, selectedBranch, pick: pickBranch, createBranchOnly, fetchRemote, setSelectedBranch: setSelBranch } = useWelcomeBranch(conn, picked, isDefaultPicked, setHint);
-  const { rows, browseFolder, registerFolder } = useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen, setHint, setDirOpen });
+  const { rows, refreshRows, adoptWorkspace } = useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen, setHint });
   // 选择持久化+分支恢复单次闸(2026-11-12/13 用户裁定,细节见 use-welcome-persisted)
   useWelcomePersistedPicks({ picked, selectedBranch, isolate, gitBr, setSelBranch });
   /** 选项条窄宽隐现(2026-11-12 用户裁定「过窄自动隐现工作区/分支名,不换行不超视口」):
@@ -472,7 +476,7 @@ export function WelcomeComposer({
             内联 modal-overlay 的 fixed 会被困住落底部 */}
         {isoOpen && <WelcomeIsoDialog onConfirm={() => { setIsolate(true); setIsoOpen(false); }} onClose={() => setIsoOpen(false)} />}
         {projOpen && (
-          <WelcomeProjectPop
+          <ProjectSelect
             rows={rows}
             picked={picked}
             query={projQuery}
@@ -481,17 +485,26 @@ export function WelcomeComposer({
               setPicked(root);
               setProjOpen(false);
             }}
-            onBrowse={() => void browseFolder()}
+            conn={conn}
+            onCreateProject={() => setCreateOpen(true)}
+            onRenamed={refreshRows}
             hint={hint}
             projRef={projRef}
           />
         )}
-        {dirOpen && (
-          <div className="modal-overlay" onClick={() => setDirOpen(false)}>
-            <div className="modal-body" onClick={(e) => e.stopPropagation()}>
-              <DirPicker conn={conn} showManual={false} onCancel={() => setDirOpen(false)} onConfirm={registerFolder} />
-            </div>
-          </div>
+        {/* 「创建项目」弹窗(组件一):成功 onConfirm(root) 回抛=收编选中+清单静默回源(行为对齐
+            旧 registerFolder 后回源口径,新建项目免切页即入选中条);取消=关弹窗(选择弹层随
+            全屏 portal 点外收,旧 DirPicker 同拍口径) */}
+        {createOpen && (
+          <ProjectCreateDialog
+            conn={conn}
+            onConfirm={(root) => {
+              setCreateOpen(false);
+              adoptWorkspace(root);
+              refreshRows();
+            }}
+            onCancel={() => setCreateOpen(false)}
+          />
         )}
         {/* 输入卡 = 会话中同一份 ComposerCard(唯一差异:欢迎页在卡外多项目选择条)。
             highlight 第5参 composer=true(2026-11-06 用户实测「光标越来越多偏」根修):漏传=

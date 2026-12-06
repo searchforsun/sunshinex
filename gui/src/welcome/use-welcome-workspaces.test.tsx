@@ -15,7 +15,8 @@ const noop = (): void => undefined;
 
 function useHarness(presetRoot: string | undefined, presetSeq: number, init = '') {
   const [picked, setPicked] = useState(init);
-  useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen: noop, setHint: noop, setDirOpen: noop });
+  // C2 收敛:io 只剩三 setter(旧 setDirOpen 随两段式浏览面退役摘除)
+  useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen: noop, setHint: noop });
   return picked;
 }
 

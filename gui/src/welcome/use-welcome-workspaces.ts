@@ -1,27 +1,42 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
-import { t } from '../i18n';
 import { pruneRecentDirs, readRecentDirs, rememberDir } from './recent-dirs';
-import { pathBasename, pickWorkspaceFolder } from '../ui-util';
+import { pathBasename } from '../ui-util';
 import type { WelcomeComposerConn } from './welcome-conn';
 
-/** 欢迎页工作区清单簇（D62 批C，2026-11-07 自 WelcomeComposer 外提——行为零变化）：rows 回源三通道
- *  （挂载/preset/config-changed 300ms 合帧）+ default 锚定去重投影 + 三入口登记收口（桌面壳对话框/
- *  浏览器态对话框/DirPicker 确认）。picked/projOpen/dirOpen/hint 态留宿主，setter 直传零语义变化。 */
+/** 工作区清单行(WorkspaceRow 结构子集+别名/远程归属字段透传):conn.workspaces()(整只
+ *  Connection=daemon GET /workspaces 行)运行时自带 name/kind/hostId/hostName——类型面显式
+ *  放行,ProjectSelect 项目选择行消费(别名优先显示/远程行后缀) */
+export type WelcomeWorkspaceRow = {
+  slug: string;
+  root?: string;
+  sessionCount: number;
+  name?: string;
+  kind?: 'local' | 'remote';
+  hostId?: string;
+  hostName?: string;
+};
+
+/** 欢迎页工作区清单簇（D62 批C，2026-11-07 自 WelcomeComposer 外提;公共项目组件 Task C2 收敛:
+ *  「选择工作目录…」两段式浏览登记面(browseFolder/registerFolder/locateWorkspace 定位链)随
+ *  ProjectSelect 公共化退役——目录选择收编 ProjectCreateDialog 三臂,本 hook 只剩「清单+选中」）:
+ *  rows 回源三通道（挂载/preset/config-changed 300ms 合帧）+ default 锚定去重投影 + 纯路径选中
+ *  收口（2026-11-21 用户裁定「工作目录选择与底层项目解耦」——不调 createWorkspace 不写档,登记
+ *  由发送期 createSession 在 daemon 侧完成）。picked/projOpen/hint 态留宿主,setter 直传零语义变化。 */
 export function useWelcomeWorkspaces(
-  /** 结构子集(P2 2026-11-15 NewSunxDialog 复用放宽):数据面只消费这四成员——原 WelcomeComposerConn
-   *  整面要求会把弹窗 conn 桩逼成全量;Pick 保留 onConfigChanged 的可选性 */
-  conn: Pick<WelcomeComposerConn, 'workspaces' | 'createWorkspace' | 'locateWorkspace' | 'onConfigChanged'> & { dirpicker?: WelcomeComposerConn['dirpicker'] },
+  /** 结构子集(C2 再放宽:数据面只消费这两成员+可选 dirpicker 浏览历史探活;原 createWorkspace/
+   *  locateWorkspace 两成员随两段式退役摘除——旧测试桩多给键不受影响) */
+  conn: Pick<WelcomeComposerConn, 'workspaces' | 'onConfigChanged'> & { dirpicker?: WelcomeComposerConn['dirpicker'] },
   presetRoot: string | undefined,
   presetSeq: number | undefined,
   io: {
     setPicked: Dispatch<SetStateAction<string>>;
     setProjOpen: (v: boolean) => void;
+    /** 旧两段式浏览错误行槽位保留(宿主 hint 面自持;C2 后 hook 自身不再写) */
     setHint: (msg: string) => void;
-    setDirOpen: (v: boolean) => void;
   },
 ) {
-  const { setPicked, setProjOpen, setHint, setDirOpen } = io;
-  const [rows, setRows] = useState<Array<{ slug: string; root?: string; sessionCount: number }>>([]);
+  const { setPicked, setProjOpen } = io;
+  const [rows, setRows] = useState<WelcomeWorkspaceRow[]>([]);
   /** 浏览历史（localStorage,非项目登记——2026-11-21）:未登记目录也留在下拉里可选 */
   const [recents, setRecents] = useState<string[]>(() => readRecentDirs());
   /** 打开组件时验证历史目录仍存在（2026-11-21 用户补充「文件夹被删除:打开时验证,不存在剔除」）：
@@ -42,7 +57,8 @@ export function useWelcomeWorkspaces(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  /** 下拉行 = 已登记项目 + 历史目录（按 root 去重,项目优先保序;slug 用 root 占位,标签仍走 basename） */
+  /** 下拉行 = 已登记项目 + 历史目录（按 root 去重,项目优先保序;slug 用 root 占位,标签仍走
+   *  basename/别名;登记行携带的 name/kind/hostId/hostName 原样透传=ProjectSelect 行面数据源） */
   const displayRows = (() => {
     const seen = new Set(rows.map((r) => (r.root ?? r.slug).toLowerCase()));
     const extra = recents
@@ -51,7 +67,7 @@ export function useWelcomeWorkspaces(
     return extra.length === 0 ? rows : [...rows, ...extra];
   })();
   /** 项目列表回源（挂载 + 创建/登记成功后静默重拉——本地 append 只保即时可见,mtime 排序/会话计数/
-   *  侧栏对齐都要以 /workspaces 为准;2026-10-30 创建提速后加载缺口收口） */
+   *  侧栏对齐都要以 /workspaces 为准） */
   const refreshRows = (): void => {
     conn.workspaces().then(
       (list) => {
@@ -89,8 +105,7 @@ export function useWelcomeWorkspaces(
   /** 预选工作区(G10-C16):项目行「+」带来的 preset——每次入口(seq 递增)即选中(用户仍可在条上切换);
    *  「新对话」入口(无 preset,seq 递增)回默认工作区(2026-11-14 用户裁定「最近会话点新增,会话回不到
    *  默认工作区了？？」——翻案 2026-11-12「保留当前选择」档:持久化仍管切会话/重开,唯显式新对话
-   *  入口强制回默认,持久档同步清写);同拍回源项目列表:侧栏「添加工作区」只经本 preset 通知欢迎页
-   *  (组件已挂载不重拉,下拉还是挂载时快照——新建项目不入列,切页才显) */
+   *  入口强制回默认,持久档同步清写);同拍回源项目列表 */
   useEffect(() => {
     if (presetRoot !== undefined && presetRoot !== '') {
       setPicked(presetRoot);
@@ -107,8 +122,9 @@ export function useWelcomeWorkspaces(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presetRoot, presetSeq]);
   /** 他面创建回源(2026-10-30 用户实测「侧栏建项目后欢迎页下拉不显,切页才出」的跨面收口):
-   *  config-changed 任一帧即静默重拉 /workspaces(daemon afterCreate 建项目必广播;skills
-   *  等高频帧顺带重拉只是幂等 GET)。300ms 合帧防抖;conn 缺 onConfigChanged(旧桩)不订阅 */
+   *  config-changed 任一帧即静默重拉 /workspaces(daemon afterCreate/afterRename 建项目/改名
+   *  必广播;skills 等高频帧顺带重拉只是幂等 GET)。300ms 合帧防抖;conn 缺 onConfigChanged
+   *  (旧桩)不订阅 */
   useEffect(() => {
     if (typeof conn.onConfigChanged !== 'function') return;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -125,46 +141,15 @@ export function useWelcomeWorkspaces(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conn]);
-  /** 浏览新文件夹(G10 用户裁定 + G14.51 收口):桌面壳走 IPC 系统对话框(回全路径);浏览器态
-   *  开服务端 DirPicker 逐级浏览——两路都回「既有目录」绝对路径,daemon {path} 分支只登记不建
-   *  目录(旧 showDirectoryPicker 拿不到路径按 name 建目录的行为废除)。已登记幂等(daemon
-   *  workspace.json 同 root 直返 ok)。 */
-  /** 登记成功收口单点(三入口共用:桌面壳对话框/浏览器态对话框/DirPicker 确认):
-   *  幂等追加(slug 判重)+选中+收项目菜单+静默回源(skills 闸随 picked 重置+列表与侧栏/mtime 对齐) */
   /** 纯路径收口(2026-11-21 用户裁定「工作目录选择与底层项目解耦:只有真正发送消息/创建 Sunx 时
    *  才创建项目」):选中即落 picked,不调 createWorkspace、不写 workspace.json——登记由发送期
    *  createSession(root) 在 daemon 侧完成(standard 才登记;sunx 域整块跳过,不进 /workspaces)。
-   *  候选清单(rows)保持只读:未登记目录选完即用,basename 直接显示 */
+   *  候选清单(rows)保持只读:未登记目录选完即用,basename 直接显示。
+   *  C2 增补:ProjectCreateDialog 创建成功回抛亦走本收口(创建面已登记,本收口只选中+进历史) */
   const adoptPickedPath = (root: string): void => {
     setPicked(root);
     setProjOpen(false);
     if (root.trim() !== '') setRecents(rememberDir(root)); // 浏览/选中的目录进下拉历史（2026-11-21）
   };
-  const browseFolder = async (): Promise<void> => {
-    setHint('');
-    const shell = window.sunshinex;
-    if (typeof shell?.pickFolder === 'function') {
-      const p = await shell.pickFolder();
-      if (p === null) return;
-      adoptPickedPath(p);
-      return;
-    }
-    // G14.194 浏览器态也走 Win 原生对话框(showDirectoryPicker+标记定位,同侧栏添加工作区);
-    // 取消静默;不支持/权限被拒/定位超时 → 回退自建 DirPicker
-    const picked = await pickWorkspaceFolder((q) => conn.locateWorkspace(q));
-    if (picked === null) return;
-    if (picked !== 'unsupported' && picked !== 'denied' && picked !== 'timeout') {
-      adoptPickedPath(picked.path);
-      return;
-    }
-    if (picked === 'denied') setHint(t('Folder permission denied', '文件夹写权限被拒'));
-    if (picked === 'timeout') setHint(t('Could not locate the picked folder', '未能定位所选文件夹'));
-    setDirOpen(true);
-  };
-  /** DirPicker 确认:只选中路径(不登记——同桌面壳后段口径) */
-  const registerFolder = (p: string): void => {
-    setDirOpen(false);
-    adoptPickedPath(p);
-  };
-  return { rows: displayRows, refreshRows, adoptWorkspace: adoptPickedPath, browseFolder, registerFolder };
+  return { rows: displayRows, refreshRows, adoptWorkspace: adoptPickedPath };
 }
