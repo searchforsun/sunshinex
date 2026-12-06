@@ -6065,7 +6065,23 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-pcd-picked .dirpicker-path { flex: 1 1 auto; min-width: 0; margin: 0; }
 .sx-pcd-repick { flex: none; padding: 4px 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 .sx-pcd-repick:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }
-/* 内嵌浏览面板位:大按钮/路径行之下整宽展开(面板本体=dirpicker 类族零新增) */
+/* 内嵌浏览面板位(独立「选择文件夹」弹窗体,面板本体=dirpicker 类族零新增) */
 .sx-pcd-browse { display: flex; flex-direction: column; gap: 8px; }
 /* 隐藏目录 toggle 行(远程浏览面板):胶囊开关+行文案,行任意处点击同拨(label 包裹) */
 .sx-pcd-hiddenrow { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fz)); color: var(--fg); }
+/* 内嵌态弹层(2026-12-07 用户实测「通道里不显示工作区项目组件」根修:.proj-pop 缺省绝对定位
+   脱离文档流,无锚容器即隐形)——static 文档流+控件盒面,作表单字段本体 */
+.proj-pop.proj-pop-inline { position: static; bottom: auto; left: 0; width: 100%; z-index: auto; box-shadow: none; border: 1px solid var(--border); background: var(--surface-soft); }
+/* 设备下拉远程行 ⋯ 显形时让位副行(连接目标),防文字与钮重叠(ProjectSelect proj-own 同款让位) */
+.dp-src-sub { transition: opacity var(--dur-basic) var(--ease-enter); }
+.proj-pop .proj-row-wrap:hover .dp-src-sub,
+.proj-pop .proj-row-wrap:focus-within .dp-src-sub { opacity: 0; }
+/* 编辑弹窗禁用展示行(设备/源文件夹)与名称输入同高和谐(2026-12-07 用户实测「高度太窄」):
+   输入框同款盒面(soft 底+边框+圆角)+对齐行高 */
+.sx-pcd-locked .dirpicker-path { display: flex; align-items: center; min-height: 34px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); padding: 6px 12px; }
+/* 远程主机卡信息竖排块(2026-12-07 用户裁定「主机信息美化,系统版本/用户和 ip 等竖着展示」):
+   标签窄列+mono 值列,悬挂对齐头行状态点 */
+.sx-remote-host-info { display: flex; flex-direction: column; gap: 3px; margin: 2px 0 0 22px; }
+.sx-remote-host-info-row { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.sx-remote-host-info-label { flex: none; width: 56px; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
+.sx-remote-host-info-value { min-width: 0; font: calc(12px * var(--fz)) var(--font-mono); color: var(--fg-secondary); overflow-wrap: anywhere; }

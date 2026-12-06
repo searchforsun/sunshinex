@@ -84,6 +84,7 @@ export function ProjectSelect({
   onRenamed,
   hint,
   projRef,
+  embedded = false,
 }: {
   rows: ProjectSelectRow[];
   picked: string;
@@ -98,6 +99,9 @@ export function ProjectSelect({
   onRenamed?: () => void;
   hint: string;
   projRef: React.Ref<HTMLDivElement>;
+  /** 内嵌态(2026-12-07 通道高级设置用):.proj-pop 缺省绝对定位(弹层形态),无锚容器即隐形——
+   *  embedded 转 static 文档流+控件盒面,作表单字段本体(通道 modal 无锚场景) */
+  embedded?: boolean;
 }): JSX.Element {
   const q = query.trim().toLowerCase();
   /** 行显示名单点(行渲染/筛选同源):委托公共单点(消费方选中条回显同源,别名回显一致) */
@@ -140,7 +144,7 @@ export function ProjectSelect({
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; slug: string; name: string } | null>(null);
   const canRename = conn?.renameWorkspace !== undefined;
   return (
-    <div className="proj-pop" role="menu" aria-label={t('Projects', '项目')} ref={projRef}>
+    <div className={`proj-pop${embedded ? ' proj-pop-inline' : ''}`} role="menu" aria-label={t('Projects', '项目')} ref={projRef}>
       {/* 筛选行(2026-11-11 用户裁定:与分支弹层同款,仅筛不建);按项目名(含别名)/路径包含匹配 */}
       <div className="branch-pop-filter">
         <input

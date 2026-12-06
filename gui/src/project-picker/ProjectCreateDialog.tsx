@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, FolderOpen, FolderPlus, Monitor } from 'lucide-react';
+import { ChevronDown, FolderOpen, FolderPlus, Monitor, MoreHorizontal } from 'lucide-react';
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { t } from '../i18n';
 import { errText, pathBasename } from '../ui-util';
@@ -22,11 +22,13 @@ import { usePopOutsideClose } from '../use-pop-outside-close';
  *   ●○⨯ 状态点,DirPicker 源行同语言）/「＋ 添加远程设备…」→ 既有「添加 SSH 连接」ModalShell
  *   （RemoteHostForm,portal,T12 同款）→ 成功关 SSH 弹窗+清单回源+**设备下拉自动选中新设备**
  *   （创建完自动返回语义,2026-12-06 用户裁定）。
- * - 源文件夹:大按钮区（图标+「选择文件夹」+说明文案）;选中后回填路径行。「选择文件夹」三臂:
+ * - 源文件夹:大按钮区（图标+「选择文件夹」）;选中后回填路径行。「选择文件夹」三臂:
  *   ①本机+桌面壳（window.sunshinex.pickFolder 在,env-global.d.ts 桥）→ 系统资源管理器;
- *   ②本机+浏览器（无桥）→ 内嵌 web 目录浏览（现行 dirpicker 数据源,DirBrowsePanel）;
- *   ③远程设备 → 内嵌远程目录浏览（remoteDirpicker + 「显示隐藏目录」toggle:缺省过滤 `.` 前缀,
- *   开=全列——纯前端过滤零 daemon 改动）。
+ *   ②本机+浏览器（无桥）→ 独立目录浏览弹窗（2026-12-07 用户裁定「单独一个弹窗」——内层
+ *   ModalShell+DirBrowsePanel,现行 dirpicker 数据源）;
+ *   ③远程设备 → 同一浏览弹窗（remoteDirpicker + 「显示隐藏目录」toggle:缺省过滤 `.` 前缀,
+ *   开=全列——纯前端过滤零 daemon 改动）。设备下拉远程行 hover ⋯ →「编辑主机」弹窗
+ *   （RemoteHostForm 编辑臂复用,2026-12-07 用户裁定）。
  *
  * 创建链（Task B1 daemon 核证裁定）:POST /workspace/create 注册面（path/remote 分支）**不收
  * name**（daemon 仅「按名建目录」分支消费 name;Task A 只做了 rename 面）——故创建 body 一律
@@ -54,6 +56,8 @@ export interface ProjectCreateConn {
   remoteDirpicker?(host: string, path?: string): Promise<DirPickerResp>;
   /** 添加 SSH 连接表单写面(缺席=「＋ 添加远程设备…」入口不渲染,清单只读降级) */
   remoteHostCreate?(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
+  /** 远程主机编辑写面(2026-12-07 用户裁定「设备下拉右侧三个点弹编辑弹窗」;缺席=行 ⋯ 不渲染) */
+  remoteHostUpdate?(id: string, patch: Partial<RemoteHostInput>): Promise<{ ok: true; host: RemoteHost }>;
   /** 连接测试(缺席=表单只创建不测试) */
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
 }
@@ -82,8 +86,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
   const [hostError, setHostError] = useState('');
   /** 设备下拉弹层开合 */
   const [devPop, setDevPop] = useState(false);
-  /** 「＋ 添加远程设备…」→ 既有「添加 SSH 连接」ModalShell(T12 同款) */
+  /** 「＋ 添加远程设备…」→ 既有「添加 SSH 连接」ModalShell(T12 同款);editHost=设备下拉行 ⋯
+   *  →「编辑主机」弹窗(2026-12-07 用户裁定,RemoteHostForm 编辑臂单点复用) */
   const [showAdd, setShowAdd] = useState(false);
+  const [editHost, setEditHost] = useState<RemoteHost | null>(null);
   /** 源文件夹选中路径(本地=绝对路径 / 远程=远端绝对路径——create body 原样直发,GUI 零 URI 拼装) */
   const [folder, setFolder] = useState('');
   /** 内嵌浏览面板开合:null=收;'local'=本地 web 浏览(无桥回落);主机 id=远程浏览 */
@@ -193,9 +199,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
     );
   };
 
-  /** SSH 弹窗在座时 Esc 归 SSH 弹窗(本壳 onClose 哑——两壳 document 捕获段都会被触发,守卫防双关) */
+  /** SSH 弹窗/文件夹浏览弹窗/编辑主机弹窗在座时 Esc 归内层弹窗(本壳 onClose 哑——多壳 document
+   *  捕获段都会被触发,守卫防双关) */
   const shellClose = (): void => {
-    if (!showAdd) onCancel();
+    if (!showAdd && browse === null && editHost === null) onCancel();
   };
 
   const deviceLabel =
@@ -212,11 +219,9 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
       onClose={shellClose}
     >
       <div className="sx-pcd-body">
-        {/* ---- 项目名称(可空;缺省=文件夹 basename;60 码元限长) ---- */}
-        <ModalField
-          label={t('Project name', '项目名称')}
-          hint={t('Optional — defaults to the folder name', '可空——缺省为文件夹名')}
-        >
+        {/* ---- 项目名称(可空;缺省=文件夹 basename;60 码元限长。说明 hint 退役:2026-12-07
+                用户裁定「多余提示」——placeholder 如:web-shop 足示样例) ---- */}
+        <ModalField label={t('Project name', '项目名称')}>
           <input
             className="sx-setting-input"
             aria-label={t('Project name', '项目名称')}
@@ -260,20 +265,40 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
                   const dot = h.state === 'ready' ? '●' : h.state === 'error' ? '⨯' : '○';
                   const dotCls = h.state === 'ready' ? 'is-ready' : h.state === 'error' ? 'is-error' : 'is-idle';
                   return (
-                    <button
-                      key={h.id}
-                      type="button"
-                      role="menuitem"
-                      className={`sx-menuitem${device === h.id ? ' active' : ''}`}
-                      title={h.lastError}
-                      onClick={() => pickDevice(h.id)}
-                    >
-                      <span className={`dp-src-dot ${dotCls}`} aria-hidden="true">
-                        {dot}
-                      </span>
-                      <span className="dp-src-main">{h.name}</span>
-                      <span className="dp-src-sub">{`${h.host}${h.port !== undefined ? `:${h.port}` : ''}`}</span>
-                    </button>
+                    // 行包装 div(proj-row-wrap 定位锚):hover ⋯ 绝对定位右缘——2026-12-07 用户裁定
+                    // 「远程设备下拉右侧也有三个点弹编辑弹窗」;CSS 显形规则复用 proj-pop 同族
+                    <div className="proj-row-wrap" role="presentation" key={h.id}>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={`sx-menuitem${device === h.id ? ' active' : ''}`}
+                        title={h.lastError}
+                        onClick={() => pickDevice(h.id)}
+                      >
+                        <span className={`dp-src-dot ${dotCls}`} aria-hidden="true">
+                          {dot}
+                        </span>
+                        <span className="dp-src-main">{h.name}</span>
+                        <span className="dp-src-sub">{`${h.host}${h.port !== undefined ? `:${h.port}` : ''}`}</span>
+                      </button>
+                      {conn.remoteHostUpdate !== undefined && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-haspopup="dialog"
+                          className="sx-iconbtn proj-row-more"
+                          aria-label={`${t('Edit', '编辑')} ${h.name}`}
+                          data-tip={t('Edit', '编辑')}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditHost(h);
+                          }}
+                        >
+                          <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
                 {hosts === null && hostError === '' && <div className="proj-empty">{t('Loading…', '加载中…')}</div>}
@@ -293,7 +318,9 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
             )}
           </div>
         </ModalField>
-        {/* ---- 源文件夹(大按钮区 → 选中回填路径行;三臂见头注) ---- */}
+        {/* ---- 源文件夹(大按钮区 → 选中回填路径行;三臂见头注。浏览态独立成弹窗:2026-12-07
+                用户裁定「选择文件夹是单独一个弹窗」——本弹窗内只留大按钮/路径行,浏览面板在
+                ModalShell 内层壳展开) ---- */}
         <ModalField label={t('Source folder', '源文件夹')}>
           {folder === '' ? (
             <div className="sx-pcd-srczone">
@@ -312,22 +339,6 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
               </button>
             </div>
           )}
-          {browse !== null && (
-            <div className="sx-pcd-browse">
-              <DirBrowsePanel
-                load={(path) =>
-                  browse === 'local'
-                    ? conn.dirpicker(path)
-                    : conn.remoteDirpicker!(browse, path)
-                }
-                hiddenToggle={browse !== 'local'}
-                onConfirm={(p) => {
-                  setFolder(p);
-                  setBrowse(null);
-                }}
-              />
-            </div>
-          )}
         </ModalField>
         {error !== '' && (
           <p className="dirpicker-error" role="alert">
@@ -343,6 +354,53 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
           {busy ? t('Creating…', '创建中…') : t('Create project', '创建项目')}
         </button>
       </footer>
+      {/* 「选择文件夹」浏览弹窗(2026-12-07 用户裁定独立弹窗):无桌面壳桥(浏览器态)本机/远程设备
+          两臂在内层 ModalShell 展开目录浏览面板(portal 到 body=叠顶;本机有桥臂走系统资源管理器
+          不经此)。选择此目录 → 回填路径行+收弹窗;Esc/× =收浏览弹窗(shellClose 守卫) */}
+      {browse !== null && (
+        <ModalShell
+          title={t('Choose folder', '选择文件夹')}
+          portal
+          backdropClose={false}
+          onClose={() => setBrowse(null)}
+        >
+          <div className="sx-pcd-browse">
+            <DirBrowsePanel
+              load={(path) =>
+                browse === 'local'
+                  ? conn.dirpicker(path)
+                  : conn.remoteDirpicker!(browse, path)
+              }
+              hiddenToggle={browse !== 'local'}
+              onConfirm={(p) => {
+                setFolder(p);
+                setBrowse(null);
+              }}
+            />
+          </div>
+        </ModalShell>
+      )}
+      {/* 设备下拉行 ⋯ →「编辑主机」弹窗(2026-12-07 用户裁定):RemoteHostForm 编辑臂单点复用
+          (initial 预填+onUpdate PATCH);成功=清单回源+收弹窗(设备选中态不变——id 寻档,改名不断链) */}
+      {editHost !== null && conn.remoteHostUpdate !== undefined && (
+        <ModalShell
+          title={t(`Edit host · ${editHost.name}`, `编辑主机 · ${editHost.name}`)}
+          portal
+          backdropClose={false}
+          onClose={() => setEditHost(null)}
+        >
+          <RemoteHostForm
+            key={editHost.id}
+            initial={editHost}
+            onUpdate={(patch) => conn.remoteHostUpdate!(editHost.id, patch)}
+            onCreated={() => {
+              refreshHosts();
+              setEditHost(null);
+            }}
+            onCancel={() => setEditHost(null)}
+          />
+        </ModalShell>
+      )}
       {/* 「＋ 添加远程设备…」→「添加 SSH 连接」正经弹窗(RemoteHostForm 单点表单件,T12 同款;
           portal 到 body 后于本壳挂载=叠顶)。成功=关 SSH 弹窗+清单回源+设备下拉自动选中新设备
           (创建完自动返回语义,2026-12-06 用户裁定) */}

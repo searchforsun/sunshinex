@@ -33,6 +33,8 @@ export interface RemoteHost {
   enabled: boolean;
   /** 首连 TOFU 记录的 host key 指纹(`sha256:<hex>`);缺省=尚未首连,首连后由 pool 写入 */
   hostKeyFingerprint?: string;
+  /** 远端系统描述(test 面 `uname -sr` 探测回填;缺省=未探测/探测失败——展示面缺省不显) */
+  os?: string;
 }
 
 export interface HostStoreFile {

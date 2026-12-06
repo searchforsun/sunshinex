@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Pencil, PlugZap } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
-import { EmptyState, ErrorBanner, ModalShell } from './components';
+import { ConfirmDeleteButton, EmptyState, ErrorBanner, ModalShell } from './components';
 import { RemoteHostForm } from './RemoteHostForm';
 import type { RemoteHost, RemoteHostInput } from '../connection-types';
 
@@ -36,11 +37,6 @@ export interface RemoteHostsPaneConn {
   remoteHostTest(id: string): Promise<{ ok: true; state: 'ready' }>;
 }
 
-/** 行级操作在途(测试/删除共用单门——单行在途即全列禁再发,防并发写竞态) */
-interface RowBusy {
-  readonly id: string;
-  readonly kind: 'test' | 'delete';
-}
 
 /** 弹窗态:add=创建表单;edit=编辑表单(携投影行预填) */
 type PaneModal = { readonly mode: 'add' } | { readonly mode: 'edit'; readonly host: RemoteHost };
@@ -53,11 +49,12 @@ interface RemoteHostsPaneProps {
 }
 
 export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps): JSX.Element {
-  /** 主机清单(null=首拉中);loadError=清单拉取失败;actionError=测试/删除写面错误行 */
+  /** 主机清单(null=首拉中);loadError=清单拉取失败;rowErrors=行内错误(2026-12-07 用户裁定
+   *  「错误提示应该在配置卡片内」——测试/删除失败进各自主机卡,不再挂 pane 级横幅) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [busy, setBusy] = useState<RowBusy | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null); // 行级操作在途(测试/删除共用单门——单行在途即全列禁再发,防并发写竞态)
   const [modal, setModal] = useState<PaneModal | null>(null);
 
   /** 读面单拉(重试钮/tick 重拉/写面成功后回源共用单点;失败落 loadError 错误条) */
@@ -76,53 +73,38 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
     load();
   }, [load, refreshTick]);
 
-  /** 连接测试:行级 loading(测试中…);成功重拉(池观测 state 投影刷新),失败错误行透服务端
-   *  归一化中文(400 连接失败文案直达,不裸显 status) */
+  /** 连接测试:行级 loading(测试中…);成功重拉(池观测 state 投影刷新),失败错误**进该行卡**
+   *  (服务端归一化中文,400 连接失败文案直达) */
   const testHost = (h: RemoteHost): void => {
-    if (busy !== null) return;
-    setBusy({ id: h.id, kind: 'test' });
-    setActionError('');
+    if (busyId !== null) return;
+    setBusyId(h.id);
+    setRowErrors((m) => ({ ...m, [h.id]: '' }));
     conn.remoteHostTest(h.id).then(
       () => {
-        setBusy(null);
+        setBusyId(null);
         load();
       },
       (err: unknown) => {
-        setBusy(null);
-        setActionError(errText(err));
+        setBusyId(null);
+        setRowErrors((m) => ({ ...m, [h.id]: errText(err) }));
       },
     );
   };
 
-  /** 删除:二次确认翻转态(Task 14 携带;T13 原单击即删翻案——未引用主机单击即删不可恢复):
-   *  「删除」一击翻「确认删除?」(红底钮),3s 内再点才真删;失焦/3s 超时/点他行删除复位。
-   *  行级单份状态(confirmDelId 存主机 id,''=无),不引入弹窗组件;带引用服务端 409 拒链不变 */
-  const [confirmDelId, setConfirmDelId] = useState('');
-  const confirmDelTimer = useRef<number | undefined>(undefined);
-  const armDelete = (id: string): void => {
-    window.clearTimeout(confirmDelTimer.current);
-    setConfirmDelId(id);
-    setActionError('');
-    confirmDelTimer.current = window.setTimeout(() => setConfirmDelId(''), 3000);
-  };
-  const disarmDelete = (): void => {
-    window.clearTimeout(confirmDelTimer.current);
-    setConfirmDelId('');
-  };
-  useEffect(() => () => window.clearTimeout(confirmDelTimer.current), []); // 卸载清计时器
+  /** 删除:二次确认=ConfirmDeleteButton 单点(两段武装,ProvidersPane 同件);失败错误进该行卡
+   *  (带引用服务端 409 拒链文案原样) */
   const deleteHost = (h: RemoteHost): void => {
-    if (busy !== null) return;
-    disarmDelete();
-    setBusy({ id: h.id, kind: 'delete' });
-    setActionError('');
+    if (busyId !== null) return;
+    setBusyId(h.id);
+    setRowErrors((m) => ({ ...m, [h.id]: '' }));
     conn.remoteHostDelete(h.id).then(
       () => {
-        setBusy(null);
+        setBusyId(null);
         load();
       },
       (err: unknown) => {
-        setBusy(null);
-        setActionError(errText(err));
+        setBusyId(null);
+        setRowErrors((m) => ({ ...m, [h.id]: errText(err) }));
       },
     );
   };
@@ -139,10 +121,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
         <button
           type="button"
           className="sx-add-button"
-          onClick={() => {
-            setActionError('');
-            setModal({ mode: 'add' });
-          }}
+          onClick={() => setModal({ mode: 'add' })}
         >
           {t('+ New host', '+ 添加主机')}
         </button>
@@ -165,15 +144,17 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
           )}
         </>
       )}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
       {loading && <EmptyState text={t('Loading…', '加载中…')} />}
       {!loading && hosts !== null && hosts.length === 0 && <EmptyState text={t('No hosts yet.', '暂无主机。')} />}
-      {/* 主机行卡(sx-rc 克隆形):状态点(●○⨯ 同 DirPicker)+name 主行/host:port 副行+操作簇 */}
+      {/* 主机行卡:头行(状态点+别名+图标操作簇:测试 PlugZap/编辑 Pencil/删除 ConfirmDeleteButton
+          icon——2026-12-07 用户裁定「按钮应该是三个图标,参考模型配置」)+信息竖排块(2026-12-07
+          用户裁定「主机信息美化,系统版本/用户和 ip 等竖着展示」:连接目标/认证形态/系统/密钥路径) */}
       <ul className="sx-rc-list">
         {(hosts ?? []).map((h) => {
           const dot = h.state === 'ready' ? '●' : h.state === 'error' ? '⨯' : '○';
           const dotCls = h.state === 'ready' ? 'is-ready' : h.state === 'error' ? 'is-error' : 'is-idle';
-          const busyHere = busy !== null && busy.id === h.id;
+          const authLabel = h.auth === 'password' ? t('Password', '密码') : h.auth === 'key' ? t('Key file', '密钥文件') : t('Agent', '代理');
+          const rowError = rowErrors[h.id] !== undefined && rowErrors[h.id] !== '' ? rowErrors[h.id] : h.state === 'error' ? h.lastError : undefined;
           return (
             <li key={h.id} className="sx-rc">
               <div className="sx-rc-head">
@@ -182,43 +163,64 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   {dot}
                 </span>
                 <span className="sx-rc-title">{h.name}</span>
-                <span className="sx-rc-subtitle">{`${h.host}${h.port !== undefined ? `:${h.port}` : ''}`}</span>
                 {!h.enabled && <span className="sx-rc-subtitle">{t('Disabled', '已停用')}</span>}
                 <span className="sx-rc-head-acts">
-                  <button type="button" disabled={busy !== null} onClick={() => testHost(h)}>
-                    {busyHere && busy.kind === 'test' ? t('Testing…', '测试中…') : t('Test', '测试')}
+                  <button
+                    type="button"
+                    className="sx-iconbtn"
+                    aria-label={`${t('Test connection', '测试连接')} ${h.name}`}
+                    data-tip={t('Test connection', '测试连接')}
+                    disabled={busyId !== null}
+                    onClick={() => testHost(h)}
+                  >
+                    <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    disabled={busy !== null}
-                    onClick={() => {
-                      setActionError('');
-                      setModal({ mode: 'edit', host: h });
-                    }}
+                    className="sx-iconbtn"
+                    aria-label={`${t('Edit', '编辑')} ${h.name}`}
+                    data-tip={t('Edit', '编辑')}
+                    disabled={busyId !== null}
+                    onClick={() => setModal({ mode: 'edit', host: h })}
                   >
-                    {t('Edit', '编辑')}
+                    <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    className={confirmDelId === h.id ? 'sx-del-arm' : undefined}
-                    onBlur={confirmDelId === h.id ? disarmDelete : undefined}
-                    onClick={() => {
-                      if (confirmDelId === h.id) deleteHost(h);
-                      else armDelete(h.id);
-                    }}
-                  >
-                    {busyHere && busy.kind === 'delete'
-                      ? t('Deleting…', '删除中…')
-                      : confirmDelId === h.id
-                        ? t('Confirm delete?', '确认删除?')
-                        : t('Delete', '删除')}
-                  </button>
+                  <ConfirmDeleteButton
+                    icon
+                    ariaLabel={`${t('Delete', '删除')} ${h.name}`}
+                    dataTip={t('Delete', '删除')}
+                    disabled={busyId !== null}
+                    onConfirm={() => deleteHost(h)}
+                  />
                 </span>
               </div>
-              {/* error 行最近错误随列(服务端归一化中文,池观测投影) */}
-              {h.state === 'error' && h.lastError !== undefined && h.lastError !== '' && (
-                <div className="sx-provider-warn sx-remote-host-row-error">{h.lastError}</div>
+              {/* 信息竖排块:连接目标(用户@主机:端口,mono)/认证形态/远端系统(test 面 uname 探测
+                  回填,缺省不显)/密钥路径(auth=key 且设了路径) */}
+              <div className="sx-remote-host-info">
+                <div className="sx-remote-host-info-row">
+                  <span className="sx-remote-host-info-label">{t('Address', '连接目标')}</span>
+                  <span className="sx-remote-host-info-value">{`${h.host}${h.port !== undefined ? `:${h.port}` : ''}`}</span>
+                </div>
+                <div className="sx-remote-host-info-row">
+                  <span className="sx-remote-host-info-label">{t('Auth', '认证')}</span>
+                  <span className="sx-remote-host-info-value">{authLabel}</span>
+                </div>
+                {h.os !== undefined && h.os !== '' && (
+                  <div className="sx-remote-host-info-row">
+                    <span className="sx-remote-host-info-label">{t('System', '系统')}</span>
+                    <span className="sx-remote-host-info-value">{h.os}</span>
+                  </div>
+                )}
+                {h.auth === 'key' && h.keyPath !== undefined && h.keyPath !== '' && (
+                  <div className="sx-remote-host-info-row">
+                    <span className="sx-remote-host-info-label">{t('Key', '密钥')}</span>
+                    <span className="sx-remote-host-info-value">{h.keyPath}</span>
+                  </div>
+                )}
+              </div>
+              {/* 错误行进卡(2026-12-07 用户裁定):行操作失败文案 > 池观测最近错误,取一显一 */}
+              {rowError !== undefined && rowError !== '' && (
+                <div className="sx-provider-warn sx-remote-host-row-error" role="alert">{rowError}</div>
               )}
             </li>
           );

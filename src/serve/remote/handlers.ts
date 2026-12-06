@@ -55,6 +55,8 @@ export interface RemoteHostView {
   hasPassword: boolean;
   state: PoolEntryPhase;
   lastError?: string;
+  /** 远端系统描述(test 面探测回填,头注;缺省=未探测) */
+  os?: string;
 }
 
 /** 面未装配文案(daemon 假池且未注档案;T6「假池不读档案」语义的 HTTP 面)。 */
@@ -75,6 +77,7 @@ function hostView(h: RemoteHost, pool: RemoteBackendPool): RemoteHostView {
     hasPassword: typeof h.password === 'string' && h.password !== '',
     state: st?.state ?? 'idle',
     ...(st?.error !== undefined && st.error !== '' ? { lastError: st.error } : {}),
+    ...(h.os !== undefined && h.os !== '' ? { os: h.os } : {}),
   };
 }
 
@@ -189,8 +192,9 @@ export function handleHostsDelete(io: RemoteHostsHandlerIo, res: http.ServerResp
 /**
  * POST /remote/hosts/:id/test——连接测试(test 面引用计数硬约束,头注裁定逐字):
  * 已 ready 只探状态不拆线(channelIfReady 命中即 200,零 ensure/release/零通道调用);未连才
- * ensure+立即 release(引用归零,闲置窗到期自然收线)。归一化错误(pool 内 normalizeSSHConnectError)
- * 400 透出。注意:此面不广播(无配置变更)。
+ * ensure+立即 release(引用归零,闲置窗到期自然收线;release 前**顺路探测远端系统描述**
+ * `uname -sr` 回填档案 os 字段——2026-12-07 用户裁定主机卡片展示系统版本,失败静默不挡结论)。
+ * 归一化错误(pool 内 normalizeSSHConnectError)400 透出。os 回填时广播 remote-hosts 帧(GUI 刷新)。
  */
 export async function handleHostsTest(io: RemoteHostsHandlerIo, res: http.ServerResponse, id: string): Promise<void> {
   if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
@@ -202,11 +206,33 @@ export async function handleHostsTest(io: RemoteHostsHandlerIo, res: http.Server
     return io.send(res, 400, { ok: false, error: `远程主机未连接(${id}):当前连接池不支持按需连接` });
   }
   try {
-    await io.pool.ensure(id);
+    const ch = await io.pool.ensure(id);
+    const os = await probeRemoteOs(ch);
+    if (os !== undefined && io.hosts.get(id)?.os !== os) {
+      io.hosts.update(id, { os });
+      io.broadcast?.();
+    }
     io.pool.release?.(id);
     io.send(res, 200, { ok: true, state: 'ready' as const });
   } catch (e) {
     io.send(res, 400, { ok: false, error: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/** 远端系统描述探测(`uname -sr`,5s 超时):stdout 首行折叠空白截 80 码元;任何失败=undefined
+ *  (展示面缺省不显——探测是顺路增强,不是测试结论的一部分)。 */
+async function probeRemoteOs(ch: RemoteChannel): Promise<string | undefined> {
+  try {
+    const { execId } = await ch.execStart({ cmd: 'uname -sr', cwd: '/', timeoutMs: 5000 });
+    let out = '';
+    const r = await ch.execWait(execId, (stream, chunk) => {
+      if (stream === 'stdout') out += chunk;
+    });
+    if (r.exitCode !== 0) return undefined;
+    const line = out.replace(/\s+/g, ' ').trim();
+    return line === '' ? undefined : line.slice(0, 80);
+  } catch {
+    return undefined;
   }
 }
 

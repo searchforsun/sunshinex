@@ -104,11 +104,9 @@ export function useRenameWorkspace(
         }}
       >
         <div className="sx-pcd-body">
-          {/* ---- 项目名称(唯一可编辑面;60 码元限长) ---- */}
-          <ModalField
-            label={t('Project name', '项目名称')}
-            hint={t('Up to 60 characters', '最多 60 个字符')}
-          >
+          {/* ---- 项目名称(唯一可编辑面;60 码元限长。「最多 60 个字符」hint 退役:2026-12-07
+                  用户裁定「不要显示字数限制」——native maxLength 静默兜底) ---- */}
+          <ModalField label={t('Project name', '项目名称')}>
             <input
               className="sx-setting-input"
               aria-label={t('Project name', '项目名称')}

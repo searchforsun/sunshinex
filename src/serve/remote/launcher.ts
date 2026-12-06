@@ -200,9 +200,15 @@ export function launchCommand(version: string): string {
 export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client) => Promise<RemoteChannel> {
   // bundle 目录解析链(2026-12-06 桌面端实测:CWD=system32 时 path.resolve('dist-remote') 落系统目录——
   // 快捷方式/服务形态无 repo CWD;对齐 serve.ts staticRoot 双链口径):①模块锚定(<包根>/dist-remote,
-  // dist/serve/remote/launcher.js 三级上溯,安装与仓库两形态同真)→ ②CWD/dist-remote(开发显式覆盖位)
-  const moduleAnchor = path.resolve(__dirname, '..', '..', '..', 'dist-remote');
-  const bundleDir = opts.bundleDir ?? (fs.existsSync(path.join(moduleAnchor, 'remote-server.version')) ? moduleAnchor : path.resolve('dist-remote'));
+  // dist/serve/remote/launcher.js 三级上溯,仓库与 resources/app-dist 安装束同真)→ ②resources 平铺位
+  // (2026-12-07 安装包实测:electron-builder extraResources 落 <root>/resources/dist-remote,app-dist
+  // 二级上溯命中)→ ③CWD/dist-remote(开发显式覆盖位)
+  const candidates = [
+    path.resolve(__dirname, '..', '..', '..', 'dist-remote'),
+    path.resolve(__dirname, '..', '..', 'dist-remote'),
+  ];
+  const found = candidates.find((dir) => fs.existsSync(path.join(dir, 'remote-server.version')));
+  const bundleDir = opts.bundleDir ?? (found !== undefined ? found : path.resolve('dist-remote'));
   const onDiag = opts.onDiagnostics ?? (() => {});
   return async (conn: ssh2.Client): Promise<RemoteChannel> => {
     // (a) 部署(裸访问器,协议会话建立前;版本档三键对齐即秒级跳过)

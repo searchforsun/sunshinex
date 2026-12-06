@@ -20,6 +20,11 @@ extraResources:
   # daemon 双入口 esbuild CJS 束（H3-T2 build:app 产物）
   - from: ./build/app-dist
     to: app-dist
+  # 远程 server bundle（2026-12-07 安装包实测「远程通道初始化失败:bundle 缺失」根修）：daemon
+  # 拉起远程连接时按 launcher 解析链上传部署——装机落 resources/dist-remote，链上 ②resources
+  # 平铺位（app-dist 二级上溯）候选命中；shell:dist 前置 pnpm build 已产出（缺文件 builder 报错）
+  - from: ../dist-remote
+    to: dist-remote
   # cloudflared 内嵌二进制（反馈轮 2026-11-30「随安装包走,不下载」）：链上前置 ensure-vendor.mjs
   # 保证四平台件在位（缺则官方源钉版本下载+sha256 校验）；装机落 resources/vendor/cloudflared——
   # ExposeManager resolveVendorBinary 打包臂候选命中,零下载零弹窗

@@ -103,7 +103,8 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
   it('编辑预填与空串不改:弹窗逐字段回填投影真值;口令不回显+「留空保持」占位;patch 无口令键', async () => {
     const { updateCalls } = setup();
     expect(await screen.findByText('db-01')).toBeDefined();
-    fireEvent.click(screen.getAllByRole('button', { name: bi('Edit', '编辑') })[0]!);
+    // 行操作=图标钮(2026-12-07 用户裁定「三个图标,参考模型配置」):aria-label 资源名后缀
+    fireEvent.click(screen.getByRole('button', { name: bi('Edit web-01', '编辑 web-01') }));
     // 弹窗标题=编辑主机 · web-01(textContent 含表单标签,用 contain 不用锚定 regex)
     expect((await screen.findByRole('dialog')).textContent).toContain('Edit host · web-01');
     expect((screen.getByLabelText(bi('Name (optional)', '名称(可选)')) as HTMLInputElement).value).toBe('web-01');
@@ -111,7 +112,7 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     expect((screen.getByLabelText(bi('Host', '主机')) as HTMLInputElement).value).toBe('10.0.0.8');
     expect((screen.getByLabelText(bi('Port (optional)', '端口(可选)')) as HTMLInputElement).value).toBe('22');
     // db-01 行(auth=password,hasPassword=true):口令框空+占位语义(密码形态拦缺被已设布尔豁免)
-    fireEvent.click(screen.getAllByRole('button', { name: bi('Edit', '编辑') })[1]!);
+    fireEvent.click(screen.getByRole('button', { name: bi('Edit db-01', '编辑 db-01') }));
     await screen.findByRole('dialog');
     const pwd = screen.getByLabelText(bi('SSH password', 'SSH 密码')) as HTMLInputElement;
     expect(pwd.value).toBe('');
@@ -125,52 +126,58 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); // 保存成功关弹窗
   });
 
-  it('删除 409:带引用拒绝=错误行透服务端中文(「仍有工作区引用(slug 列表)…」原文),行不摘', async () => {
+  it('删除 409:带引用拒绝=错误行透服务端中文(「仍有工作区引用(slug 列表)…」原文,进该行卡不挂 pane 横幅),行不摘', async () => {
     const { deleteCalls } = setup({ deleteReject: new Error('仍有工作区引用该主机(web-a、web-b):请先移除或切换相关工作区后再删除') });
     expect(await screen.findByText('web-01')).toBeDefined();
-    fireEvent.click(screen.getAllByRole('button', { name: bi('Delete', '删除') })[0]!); // 一击=翻转确认态
-    const confirm = screen.getByRole('button', { name: bi('Confirm delete?', '确认删除?') });
-    expect(deleteCalls).toEqual([]); // 确认态不发包
-    fireEvent.click(confirm); // 二击生效
-    const banner = await screen.findByRole('alert');
-    expect(banner.textContent).toContain('仍有工作区引用该主机(web-a、web-b)');
-    expect(banner.textContent).toContain('请先移除或切换相关工作区后再删除');
+    const del = screen.getByRole('button', { name: bi('Delete web-01', '删除 web-01') });
+    fireEvent.click(del); // 一击=武装(ConfirmDeleteButton 单点,icon 形态 aria 恒定)
+    expect(del.className).toContain('sx-del-confirm');
+    expect(deleteCalls).toEqual([]); // 武装态不发包
+    fireEvent.click(del); // 二击生效
+    // db-01 fixture 行本就带池观测 error alert——定位「带目标文案」的那条(web-01 行卡内)
+    const alert = await waitFor(() => {
+      const hit = screen.getAllByRole('alert').find((a) => a.textContent?.includes('仍有工作区引用该主机(web-a、web-b)'));
+      expect(hit).toBeDefined();
+      return hit!;
+    });
+    expect(alert.textContent).toContain('请先移除或切换相关工作区后再删除');
     expect(screen.getByText('web-01')).toBeDefined(); // 409=档案未删,行留列
     expect(deleteCalls).toEqual(['h1']);
   });
 
-  it('删除二次确认翻转(Task 14 携带):「删除」一击翻「确认删除?」不发请求;失焦复位回「删除」', async () => {
+  it('删除二次确认翻转(ConfirmDeleteButton 单点):一击武装不发请求;失焦解除;再武装+确认才真删', async () => {
     const { deleteCalls } = setup();
     expect(await screen.findByText('web-01')).toBeDefined();
-    const del = screen.getAllByRole('button', { name: bi('Delete', '删除') })[0]!;
-    fireEvent.click(del); // 一击:翻转确认态,零请求
-    expect(screen.getByRole('button', { name: bi('Confirm delete?', '确认删除?') })).toBeDefined();
+    const del = screen.getByRole('button', { name: bi('Delete web-01', '删除 web-01') });
+    fireEvent.click(del); // 一击:武装(sx-del-confirm),零请求
+    expect(del.className).toContain('sx-del-confirm');
     expect(deleteCalls).toEqual([]);
-    fireEvent.blur(screen.getByRole('button', { name: bi('Confirm delete?', '确认删除?') })); // 失焦复位
-    expect(screen.getAllByRole('button', { name: bi('Delete', '删除') }).length).toBe(4);
+    fireEvent.blur(del); // 失焦解除
+    expect(del.className).not.toContain('sx-del-confirm');
     expect(deleteCalls).toEqual([]);
-    fireEvent.click(screen.getAllByRole('button', { name: bi('Delete', '删除') })[0]!); // 再走一遍:二击才真删
-    fireEvent.click(screen.getByRole('button', { name: bi('Confirm delete?', '确认删除?') }));
+    fireEvent.click(del); // 再走一遍:二击才真删
+    fireEvent.click(del);
     await waitFor(() => expect(deleteCalls).toEqual(['h1']));
   });
 
-  it('删除确认 3s 超时自动复位:超时后确认态退回「删除」,再点需重新翻转(不发请求)', async () => {
+  it('删除确认 3s 超时自动复位:超时后解除武装,再点需重新翻转(不发请求)', async () => {
     const { deleteCalls } = setup();
     await screen.findByText('web-01'); // 清单沉降走真定时器(fake 段内不做异步等待)
     vi.useFakeTimers();
     try {
-      fireEvent.click(screen.getAllByRole('button', { name: bi('Delete', '删除') })[0]!);
-      expect(screen.getByRole('button', { name: bi('Confirm delete?', '确认删除?') })).toBeDefined();
+      const del = screen.getByRole('button', { name: bi('Delete web-01', '删除 web-01') });
+      fireEvent.click(del);
+      expect(del.className).toContain('sx-del-confirm');
       act(() => { vi.advanceTimersByTime(3000); }); // 3s 超时
-      expect(screen.getAllByRole('button', { name: bi('Delete', '删除') }).length).toBe(4); // 复位
+      expect(del.className).not.toContain('sx-del-confirm'); // 复位
       expect(deleteCalls).toEqual([]); // 超时=未删
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('测试钮:行级 loading 态(测试中…禁再发)→成功重拉刷状态点', async () => {
-    // 慢 test 挂起期行钮=测试中…且禁用(双击只发一次),落定后重拉(状态点随池观测刷新)
+  it('测试钮:图标钮行级禁用(在途禁再发)→成功重拉刷状态点', async () => {
+    // 慢 test 挂起期行钮禁用(双击只发一次),落定后重拉(状态点随池观测刷新)
     let releaseTest: (() => void) | undefined;
     const gate = new Promise<{ ok: true; state: 'ready' }>((res) => { releaseTest = () => res({ ok: true, state: 'ready' }); });
     const testSpy = vi.fn((_id: string) => gate);
@@ -187,21 +194,22 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     };
     render(<RemoteHostsPane conn={conn} />);
     await screen.findByText('web-01');
-    fireEvent.click(screen.getAllByRole('button', { name: bi('Test', '测试') })[0]!);
-    const testing = await screen.findByRole('button', { name: bi('Testing…', '测试中…') });
-    expect((testing as HTMLButtonElement).disabled).toBe(true); // 在途禁再发
-    fireEvent.click(testing); // 双击只发一次
+    const testBtn = screen.getByRole('button', { name: bi('Test connection web-01', '测试连接 web-01') }) as HTMLButtonElement;
+    fireEvent.click(testBtn);
+    expect(testBtn.disabled).toBe(true); // 在途禁再发
+    fireEvent.click(testBtn); // 双击只发一次
     releaseTest!();
-    await waitFor(() => expect(screen.getAllByRole('button', { name: bi('Test', '测试') }).length).toBeGreaterThan(0));
+    await waitFor(() => expect((screen.getByRole('button', { name: bi('Test connection web-01', '测试连接 web-01') }) as HTMLButtonElement).disabled).toBe(false));
     expect(testSpy).toHaveBeenCalledTimes(1);
     expect(hostsCalls.length).toBeGreaterThanOrEqual(2); // 成功 → 清单重拉(池观测 ready 刷点)
   });
 
-  it('测试钮失败:错误行透服务端归一化中文(连接失败原因直达)', async () => {
+  it('测试钮失败:错误进该行卡透服务端归一化中文(连接失败原因直达,不挂 pane 横幅)', async () => {
     setup({ testReject: new Error('连接失败:认证方式全部尝试失败') });
     await screen.findByText('web-01');
-    fireEvent.click(screen.getAllByRole('button', { name: bi('Test', '测试') })[0]!);
-    expect((await screen.findByRole('alert')).textContent).toContain('连接失败:认证方式全部尝试失败');
+    fireEvent.click(screen.getByRole('button', { name: bi('Test connection web-01', '测试连接 web-01') }));
+    // db-01 fixture 行本就带池观测 error alert——定位「带目标文案」的那条(web-01 行卡内)
+    await waitFor(() => expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('连接失败:认证方式全部尝试失败'))).toBe(true));
   });
 
   it('config-changed 收帧重拉:refreshTick 递增=外部改动信号 → remoteHosts 重拉(零轮询)', async () => {

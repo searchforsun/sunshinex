@@ -190,6 +190,8 @@ export interface RemoteHost {
   enabled: boolean;
   state: RemoteHostState;
   lastError?: string;
+  /** 远端系统描述(test 面 uname 探测回填;缺省=未探测——主机卡片展示用) */
+  os?: string;
 }
 
 /** POST（全量）/PATCH（部分）写面载荷（对齐 serve hostFieldError 形状门）：create 必备

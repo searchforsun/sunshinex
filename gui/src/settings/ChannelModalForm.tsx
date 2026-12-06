@@ -139,6 +139,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             {...(remoteHosts !== undefined ? { conn: { remoteHosts } } : {})}
             hint=""
             projRef={projRef}
+            embedded
           />
         </ModalField>
         {/* 会话模式(2026-11-24 用户裁定「创建通道时支持选择模式:普通会话还是 Sunx」):Sunx=各聊天
