@@ -229,6 +229,10 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   /** 2026-10-24 用户裁定:会话行 hover tooltip 附分支信息(如 dev1)——按工作区 root 拉 gitBranches
    *  current 缓存(失败落 '' 防重试风暴);ProjectsSection 消费 */
   const [branchByRoot, setBranchByRoot] = useState<Record<string, string>>(() => swrGet<Record<string, string>>(conn, 'menu:branchByRoot') ?? {});
+  /** 远程设备地址映射(hostId→{label 主机显示名, addr 档案 host 串 user@hostname/ip};公共项目组件
+   *  C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」):loadWorkspaces 每轮随行,挂
+   *  Sections hover 设备行;缺席键=设备行只显主机名/通用标 */
+  const [hostAddrById, setHostAddrById] = useState<Record<string, string>>(() => swrGet<Record<string, string>>(conn, 'menu:hostAddrById') ?? {});
   /** 分支缓存镜像 ref(2026-11-07 用户实测「置顶/归档卡+Failed to fetch」根修):state 值原在
    *  loadWorkspaces 闭包与 effect deps 双现——每个分支应答都重跑全部加载请求=请求风暴,daemon
    *  忙时(会话运行中)同源 fetch 被重置=「Failed to fetch」+动作假卡。ref 直读即只拉一次 */
@@ -295,6 +299,19 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const { isUnseen, markSeen, markJournal, loadSeen, journalOfSession } = useMenuSeen(conn, openSessions, activeSessionId);
 
   const loadWorkspaces = useCallback((): void => {
+    // 设备地址 join(C3):remoteHosts 与工作区清单同轮刷新;SWR 缓存键面 menu:hostAddrById 同族
+    conn.remoteHosts?.().then(
+      (list) => {
+        const map: Record<string, string> = {};
+        for (const h of list) map[h.id] = h.host;
+        setHostAddrById((prev) => {
+          const next = { ...prev, ...map };
+          swrSet<Record<string, string>>(conn, 'menu:hostAddrById', next);
+          return Object.keys(next).length === Object.keys(prev).length && next === prev ? prev : next;
+        });
+      },
+      () => undefined, // 静默:设备行降级主机名/通用标
+    );
     conn.workspaces().then(
       (list) => {
         // 2026-11-16 流畅轮:浅等守卫——30s 轮询/聚焦刷新内容未变时保旧引用,下游 memo 分区零重渲
@@ -987,6 +1004,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             loadArchived();
             setArchiveOpen(true);
           }}
+          hostAddrById={hostAddrById}
         />
         )}
         {!archiveOpen && (
@@ -1045,6 +1063,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           sessionsBySlug={sessionsBySlug}
           sessionsErrorBySlug={sessionsErrorBySlug}
           activeRoot={activeRoot}
+          hostAddrById={hostAddrById}
           activeSessionId={activeSessionId}
           runningIds={runningIds}
           journalOfSession={journalOfSession}
@@ -1092,6 +1111,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
               onArchiveRow={archiveRow}
               pinnedIds={pinnedIds}
               onPinRow={pinSessionRow}
+              hostAddrById={hostAddrById}
             />
           </>
         )}

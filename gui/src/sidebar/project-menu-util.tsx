@@ -269,6 +269,10 @@ interface SessionRowInfo {
   /** remote 行主机显示名(remote-workspace-ssh Task 14):仅项目组行可携(WorkspaceRow.hostName
    *  透传);Sunx/最近行无主机档案,经 root 谓词给「远程工作区」通用标 */
   readonly hostName?: string;
+  /** remote 行设备地址(公共项目组件 C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」):
+   *  档案 host 串(user@hostname/ip),ProjectMenu 按 remoteHosts join 合成透传;缺席=设备行只显
+   *  主机名/通用标 */
+  readonly deviceAddr?: string;
 }
 
 /** 会话行悬浮卡(2026-10-26 用户裁定,文本 data-tip 退役):固定宽 280,仅应用宽度不够时收缩
@@ -289,7 +293,7 @@ function SessionHoverCard(props: {
   // 低应用宽度不越视口:余量不足时收缩,下限 120(2026-10-27 用户裁定「不要超出视口」)
   const avail = (window.innerWidth - props.anchor.menuRight - 12) / z;
   const width = Math.max(120, Math.min(280, avail));
-  const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group, hostName } = props.info;
+  const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group, hostName, deviceAddr } = props.info;
   // 远程 root 面(Task 14):root 谓词判定(禁手拼 startsWith)——远程行卡=Monitor 图标+主机行
   // (主机名缺=「远程工作区」通用标,Sunx/最近行同权);路径剥壳显示远端绝对路径,复制仍 URI 原样
   const remote = rootPath !== undefined && rootPath !== '' && isRemoteRoot(rootPath);
@@ -302,6 +306,8 @@ function SessionHoverCard(props: {
     }
   }
   const hostLabel = hostName !== undefined && hostName !== '' ? hostName : t('Remote workspace', '远程工作区');
+  // 设备归属行(C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」):Monitor+主机名·用户@IP
+  // (地址=档案 host 串,缺席只显主机名);路径行回归纯路径(主机归属不再拼进路径行,免重复)
   // 聊天名称行(2026-11-24 用户裁定「会话 id 换成显示聊天名称」):chatTitle 在场=显示名称
   // (截断风险 data-tip 全名;id 复制走行 ⋯ 菜单不设复制钮);缺席=回落 chatId 旧行(带复制)
   const chatName = chatTitle !== undefined && chatTitle !== '' ? chatTitle : chatId;
@@ -353,12 +359,18 @@ function SessionHoverCard(props: {
       )}
       {/* 远程行(Task 14):Folder 换 Monitor 小屏标,路径段=「主机名(缺=远程工作区通称) · 远端
           绝对路径」剥壳显示;复制钮仍取 rootPath 原样(ssh:// URI 是机器可用寻址形) */}
+      {remote && (
+        <div className="sx-sess-card-row">
+          <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span>{deviceAddr !== undefined && deviceAddr !== '' ? `${hostLabel} · ${deviceAddr}` : hostLabel}</span>
+        </div>
+      )}
       {rootPath !== undefined && rootPath !== '' && (
         <>
           <div className="sx-sess-card-divider" role="separator" />
           <div className="sx-sess-card-path">
             {remote ? <Monitor size={14} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={14} strokeWidth={1.75} aria-hidden="true" />}
-            <span>{remote ? `${hostLabel} · ${remotePath ?? rootPath}` : rootPath}</span>
+            <span>{remote ? (remotePath ?? rootPath) : rootPath}</span>
             <CardCopy text={rootPath} label={chatId !== undefined && chatId !== '' ? t('Copy workspace path', '复制工作区路径') : t('Copy project path', '复制项目地址')} />
           </div>
         </>

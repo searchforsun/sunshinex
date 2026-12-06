@@ -59,6 +59,9 @@ interface ProjectsSectionProps {
   readonly onOpenDirectory: (root: string) => void;
   /** 2026-10-24 用户裁定:会话行 hover tooltip 分支信息(root→current branch;ProjectMenu 缓存拉取) */
   readonly branchByRoot?: Record<string, string>;
+  /** 远程设备地址映射(hostId→档案 host 串 user@hostname/ip;公共项目组件 C3 hover 设备行数据源,
+   *  ProjectMenu 按 remoteHosts join 合成;可选——缺席设备行只显主机名/通用标) */
+  readonly hostAddrById?: Record<string, string>;
   readonly activeRoot: string;
   readonly activeSessionId: string;
   readonly runningIds: ReadonlySet<string>;
@@ -333,6 +336,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                                 rootPath: sr.root !== undefined && sr.root !== '' ? sr.root : root,
                                 // 主机名随组(Task 14):远程组行卡显主机显示名(本地组不落键,卡面零变化)
                                 ...(row.kind === 'remote' && row.hostName !== undefined && row.hostName !== '' ? { hostName: row.hostName } : {}),
+                                // 设备地址(C3,2026-12-06 用户裁定「hover 加所属设备 ip 用户」):ProjectMenu 按
+                                // remoteHosts join 合成 hostId→host 串透传;缺映射=设备行只显主机名/通用标
+                                ...(row.kind === 'remote' && row.hostId !== undefined && props.hostAddrById?.[row.hostId] !== undefined ? { deviceAddr: props.hostAddrById[row.hostId] } : {}),
                               }}
                               updatedAt={sr.updatedAt}
                               active={active}

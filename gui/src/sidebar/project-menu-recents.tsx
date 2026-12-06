@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import type { SessionRow } from '../connection';
 import { t, useLanguage } from '../i18n';
 import { ChevronRight, SquarePen } from 'lucide-react';
+import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { RECENT_VISIBLE_DEFAULT, SessionRow as SessionRowView, useConfirmOutsideCancel } from './project-menu-util';
 
 /** RECENTS 区(D32 批PM-4 自 ProjectMenu 平移,行为零变化):分区头(折叠 + 默认工作区✎)
@@ -32,6 +33,9 @@ interface RecentsSectionProps {
    *  onPinRow 载荷携 kind 快照(PinEntry 形态字段,菜单分支消费) */
   readonly pinnedIds: ReadonlySet<string>;
   readonly onPinRow: (row: { id: string; root: string; title?: string; updatedAt: number; kind?: string }) => void;
+  /** 远程设备地址映射(hostId→档案 host 串;C3 hover 设备行数据源,ProjectMenu join 透传;
+   *  可选——缺席设备行只显「远程工作区」通用标) */
+  readonly hostAddrById?: Record<string, string>;
 }
 
 export const RecentsSection = memo(function RecentsSection(props: RecentsSectionProps): JSX.Element {
@@ -103,7 +107,14 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
                 key={`${r.root}/${r.id}`}
                 rowId={r.id}
                 label={label}
-                info={{ runs: r.runs, steps: r.steps, createdAt: r.createdAt, rootPath: r.root }}
+                info={{ runs: r.runs, steps: r.steps, createdAt: r.createdAt, rootPath: r.root,
+                  // 设备地址(C3,2026-12-06 用户裁定「hover 加所属设备 ip 用户」):远程 root 拆 hostId 查映射
+                  ...(isRemoteRoot(r.root ?? '') && (() => {
+                    try {
+                      const hid = parseRemoteRoot(r.root ?? '').hostId;
+                      return hid !== undefined && props.hostAddrById?.[hid] !== undefined ? { deviceAddr: props.hostAddrById[hid] } : {};
+                    } catch { return {}; }
+                  })()) }}
                 updatedAt={r.updatedAt}
                 active={active}
                 running={running}

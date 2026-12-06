@@ -7,6 +7,7 @@ import { memo, useMemo, useState } from 'react';
 import type { SessionRow, SunxGroupRow } from '../connection';
 import { t, useLanguage } from '../i18n';
 import { Archive, ChevronRight, FolderPlus, MessagesSquare } from 'lucide-react';
+import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { SunxIcon } from '../sunx-icon';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
 import { DEFAULT_GROUP_ID } from '../group-contract';
@@ -46,6 +47,9 @@ interface SunxSectionProps {
   readonly onOpenGroupChat?: (groupId: string) => void;
   readonly activeSunxGroupId?: string;
   readonly onOpenArchive?: () => void;
+  /** 远程设备地址映射(hostId→档案 host 串;C3 hover 设备行数据源,ProjectMenu join 透传;
+   *  可选——缺席设备行只显「远程工作区」通用标) */
+  readonly hostAddrById?: Record<string, string>;
 }
 
 interface GroupView {
@@ -256,7 +260,15 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                         rowId={sr.id}
                         label={label}
                         /* 群组随卡（2026-11-28 五轮裁定「sunx hover 信息增加群组信息,群组图标+名称」） */
-                        info={{ runs: sr.runs, steps: sr.steps, createdAt: sr.createdAt, rootPath: sr.root, group: g.name }}
+                        info={{ runs: sr.runs, steps: sr.steps, createdAt: sr.createdAt, rootPath: sr.root, group: g.name,
+                          // 设备地址(C3,2026-12-06 用户裁定「hover 加所属设备 ip 用户」):远程 root 拆 hostId
+                          // 查映射,缺席=设备行「远程工作区」通用标
+                          ...(isRemoteRoot(sr.root ?? '') && (() => {
+                            try {
+                              const hid = parseRemoteRoot(sr.root ?? '').hostId;
+                              return hid !== undefined && props.hostAddrById?.[hid] !== undefined ? { deviceAddr: props.hostAddrById[hid] } : {};
+                            } catch { return {}; }
+                          })()) }}
                         updatedAt={sr.updatedAt}
                         active={active}
                         running={running}
