@@ -6014,9 +6014,22 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-ws-remote { display: inline-flex; align-items: center; gap: 3px; flex: none; color: var(--fg-tertiary); }
 .sx-ws-remote svg { flex: none; }
 .sx-ws-host { font-size: calc(11px * var(--fz)); line-height: 1.2; color: var(--fg-tertiary); white-space: nowrap; }
-/* 项目/工作目录下拉远程行名尾 🖥 徽标(proj-pop 行 flex;贴名右缘,悬浮提示走 data-tip) */
-.proj-pop .sx-menuitem .proj-remote { margin-left: auto; flex: none; display: inline-flex; color: var(--fg-tertiary); }
+/* 项目/工作目录下拉远程行前缀 Monitor 小屏标(公共项目组件 C2:前缀分流=本地 Folder/远程
+   Monitor,旧「名尾徽标」随分流退役;类名沿用 proj-remote 测试锚零迁移) */
+.proj-pop .sx-menuitem .proj-remote { flex: none; display: inline-flex; color: var(--fg-tertiary); }
 .proj-pop .sx-menuitem .proj-remote svg { flex: none; }
+/* 后置所属(公共项目组件 C2 行改动点③):远程行 `主机名 · 用户` 弱化小字贴行右缘(margin-left:auto
+   推右,默认锚行/本地行不渲染);行 hover 让位于 ⋯ 动作位(互斥显隐,侧栏「整簇淡入覆盖名尾」
+   同语言——实底盖字在三种宿主面(欢迎卡/弹窗/定时页)色都对不上,故用互斥渐隐) */
+.proj-pop .sx-menuitem .proj-own { margin-left: auto; flex: none; padding-left: 10px; font-size: calc(11px * var(--fz)); line-height: 1.2; color: var(--fg-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity var(--dur-basic) var(--ease-enter); }
+/* 行 hover ⋯(C2 行改动点④):绝对定位贴行右缘,静默态隐没不占位(侧栏 ws-row-actions 同惯例),
+   行 hover/focus-within 显形;同拍所属小字渐隐让位(同位互斥) */
+.proj-pop .proj-row-wrap { position: relative; }
+.proj-pop .proj-row-more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity var(--dur-basic) var(--ease-enter); }
+.proj-pop .proj-row-wrap:hover .proj-row-more,
+.proj-pop .proj-row-wrap:focus-within .proj-row-more { opacity: 1; pointer-events: auto; }
+.proj-pop .proj-row-wrap:hover .proj-own,
+.proj-pop .proj-row-wrap:focus-within .proj-own { opacity: 0; }
 /* 远程主机删除确认翻转态(T14 携带):「确认删除?」红底白字,3s 内再点生效/失焦复位 */
 .sx-rc-head-acts button.sx-del-arm { background: var(--err); color: #fff; border-color: transparent; }
 .sx-rc-head-acts button.sx-del-arm:hover { background: color-mix(in srgb, var(--err) 85%, #000); color: #fff; }

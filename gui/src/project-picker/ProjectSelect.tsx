@@ -1,0 +1,238 @@
+import { useEffect, useState } from 'react';
+import { Folder, Monitor, MoreHorizontal, SquarePen } from 'lucide-react';
+import type { RemoteHost } from '../connection';
+import { t } from '../i18n';
+import { isRemoteExpose, pathBasename } from '../ui-util';
+import { isRemoteRoot } from '../root-scheme';
+import { FolderAddIcon } from '../sidebar/project-menu-util';
+import { SessionRowMenu } from '../sidebar/session-row-menu';
+import { useRenameWorkspace } from './use-rename-workspace';
+
+/**
+ * 项目选择下拉(公共项目组件·组件二 Task C2,2026-12-06)——自 welcome/welcome-project-pop.tsx
+ * 公共化:筛选行+工作区行滚动区+底部入口三段结构、默认工作区/默认锚特殊行(basename 'default'/
+ * 'sunshinex-default*' 同义坍缩为「默认工作区」置顶)、Enter 唯一命中即选(多命中选首个,空列表
+ * 不动作)等现行语义逐字保留;三消费方(欢迎页 WelcomeComposer/新建 Sunx 弹窗/定时任务
+ * ScheduleConfig)同件装配,清单/选中/提示全经 props 注入零闭包依赖。
+ *
+ * 行改动点(相对旧 WelcomeProjectPop):
+ * ①前缀图标——本地 Folder / 远程 Monitor(≥14px 硬门,§13.1 icon-min);旧「名尾 🖥 徽标」
+ *   随前缀分流退役(远程判定用 isRemoteRoot 谓词,禁手拼 startsWith);默认工作区/默认锚行
+ *   不带图标(缺省锚非实体项目,现行语义)。
+ * ②项目名 = WorkspaceRow.name 别名优先(Task A daemon 透出),无别名回 basename;筛选同步
+ *   匹配别名(别名也是「项目名」的一部分)。
+ * ③后置所属——远程行追加 `主机名 · 用户`(conn.remoteHosts 在场才拉清单;数据:row.hostId →
+ *   join 主机档案取 name/host;主机名 row.hostName 优先,缺失回档案 name、再回 host 按最后一个
+ *   '@' 拆 hostname 段——splitHostField(C1)同口径;用户段=host '@' 前段,裸 host 档无用户段
+ *   只示主机名;conn 缺 remoteHosts=降级无后缀,清单拉取失败静默同降)。
+ * ④行 hover ⋯ → 行菜单「重命名」(SessionRowMenu 小菜单)→ use-rename-workspace 单点弹窗
+ *   (ModalShell 小输入窗,名称预填别名/basename,60 码元限长)→ conn.renameWorkspace 落档 →
+ *   成功 onRenamed 回调(宿主重拉清单即时上屏)。conn 缺 renameWorkspace=无行菜单(降级)。
+ *   默认工作区/默认锚行不带图标后缀菜单(缺省锚非实体项目,现行语义)。
+ *
+ * 底部入口「选择工作目录…」:onClick=onCreateProject(宿主开组件一 ProjectCreateDialog,成功
+ * onConfirm(root) 回抛宿主收编选中)——旧 DirPicker 两段式对外触发面就此退役(DirBrowsePanel
+ * 内部浏览件保留给 ProjectCreateDialog 消费);onCreateProject 缺席=入口不渲染。conn 缺席=
+ * 降级无后缀无行菜单无创建入口(纯本地桩无感);远程暴露面(isRemoteExpose)沿用现行口径
+ * 不出入口。
+ */
+
+/** 行数据面(rows 注入;WorkspaceRow 结构子集+useWelcomeWorkspaces 合成的 default 锚行兼容) */
+export interface ProjectSelectRow {
+  slug: string;
+  root?: string;
+  sessionCount?: number;
+  /** 工作区形态(remote-workspace-ssh T7;前缀分流判据走 isRemoteRoot 谓词,kind 仅透传) */
+  kind?: 'local' | 'remote';
+  /** 工作区显示名别名(Task A 透出;空串/缺档=无别名,显示回 basename) */
+  name?: string;
+  /** remote 行:主机档案 id(后置所属 join 键;缺档=无后缀降级) */
+  hostId?: string;
+  /** remote 行:主机显示名(HostStore 档案查;空串=「主机已删」占位——回档案 name/host 拆段) */
+  hostName?: string;
+}
+
+/** 连接面(收窄子集;App 实传整只 Connection 运行时满足,旧测试桩可选成员缺名即降级) */
+export interface ProjectSelectConn {
+  /** 显示名别名写面(POST /workspaces/rename;缺席=无行菜单) */
+  renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
+  /** 远程主机清单(后置所属数据源;缺席=无后缀) */
+  remoteHosts?(): Promise<RemoteHost[]>;
+}
+
+/** 默认锚判定单点(basename 'default'/'sunshinex-default*' 同义;use-welcome-workspaces 同规则) */
+const isDefaultName = (nm: string): boolean => nm === 'default' || nm.startsWith('sunshinex-default');
+
+export function ProjectSelect({
+  rows,
+  picked,
+  query,
+  onQuery,
+  onPick,
+  conn,
+  onCreateProject,
+  onRenamed,
+  hint,
+  projRef,
+}: {
+  rows: ProjectSelectRow[];
+  picked: string;
+  query: string;
+  onQuery: (v: string) => void;
+  onPick: (root: string) => void;
+  /** 连接面(可选;缺席=降级无后缀无行菜单无创建入口,纯本地无感) */
+  conn?: ProjectSelectConn;
+  /** 底部入口回调(宿主开 ProjectCreateDialog;缺席=入口不渲染) */
+  onCreateProject?: () => void;
+  /** 行菜单改名落档成功回调(宿主重拉 /workspaces 清单;缺席=回源交 daemon 广播链) */
+  onRenamed?: () => void;
+  hint: string;
+  projRef: React.Ref<HTMLDivElement>;
+}): JSX.Element {
+  const q = query.trim().toLowerCase();
+  /** 行显示名单点(行渲染/筛选同源):默认锚特殊行=「默认工作区」;其余别名优先回 basename */
+  const rowLabel = (r: ProjectSelectRow): string => {
+    const nm = pathBasename(r.root ?? r.slug);
+    if (isDefaultName(nm)) return t('Default workspace', '默认工作区');
+    const alias = (r.name ?? '').trim();
+    return alias !== '' ? alias : nm;
+  };
+  const projRows =
+    q === ''
+      ? rows
+      : rows.filter((r) => rowLabel(r).toLowerCase().includes(q) || (r.root ?? '').toLowerCase().includes(q));
+  /** 远程主机档案清单(挂载拉取;conn 缺 remoteHosts=不拉=后缀恒缺;失败静默=空档无 join 同降) */
+  const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
+  useEffect(() => {
+    if (typeof conn?.remoteHosts !== 'function') return;
+    let alive = true;
+    conn.remoteHosts().then(
+      (list) => {
+        if (alive) setHosts(list);
+      },
+      () => {
+        if (alive) setHosts([]);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [conn]);
+  /** 后置所属「主机名 · 用户」单点(仅远程行消费;段全空=无后缀):row.hostName 优先 → 档案
+   *  name → host '@' 尾段(hostname);用户段=host '@' 前段(裸 host 档无用户段只示主机名) */
+  const hostOwn = (r: ProjectSelectRow): string => {
+    const host = (hosts ?? []).find((h) => h.id === r.hostId);
+    const addr = host?.host ?? '';
+    const at = addr.lastIndexOf('@');
+    const user = at >= 0 ? addr.slice(0, at) : '';
+    const hn = (r.hostName ?? '').trim() !== '' ? (r.hostName ?? '').trim() : (host?.name ?? '').trim();
+    const seg = hn !== '' ? hn : at >= 0 ? addr.slice(at + 1) : addr;
+    if (seg === '') return '';
+    return user !== '' ? `${seg} · ${user}` : seg;
+  };
+  /** 行菜单「重命名」(SessionRowMenu;use-rename-workspace 单点弹窗) */
+  const { beginRename, renameDialog } = useRenameWorkspace(conn, onRenamed);
+  const [rowMenu, setRowMenu] = useState<{ x: number; y: number; slug: string; name: string } | null>(null);
+  const canRename = conn?.renameWorkspace !== undefined;
+  return (
+    <div className="proj-pop" role="menu" aria-label={t('Projects', '项目')} ref={projRef}>
+      {/* 筛选行(2026-11-11 用户裁定:与分支弹层同款,仅筛不建);按项目名(含别名)/路径包含匹配 */}
+      <div className="branch-pop-filter">
+        <input
+          autoFocus
+          value={query}
+          aria-label={t('Filter projects', '筛选项目')}
+          placeholder={t('Filter projects…', '筛选项目…')}
+          onChange={(e) => onQuery(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter=唯一命中即选,多命中选首个,空列表不动作(现行语义逐字保留)
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const first = projRows[0];
+            if (first !== undefined) onPick(first.root ?? '');
+          }}
+        />
+      </div>
+      {/* 工作区行滚动区(2026-11-21 用户裁定「最多显示四个,筛选/浏览固定」):仅此层纵向滚动 */}
+      <div className="proj-rows-scroll">
+        {projRows.map((r) => {
+          const label = rowLabel(r);
+          const isDefault = isDefaultName(pathBasename(r.root ?? r.slug));
+          const remote = r.root !== undefined && isRemoteRoot(r.root); // 谓词判定(Task 14;禁手拼)
+          const own = remote ? hostOwn(r) : '';
+          return (
+            <div className={`proj-row-wrap${canRename && !isDefault ? ' with-menu' : ''}`} key={r.slug}>
+              <button
+                type="button"
+                role="menuitem"
+                className={`sx-menuitem${r.root === picked ? ' active' : ''}`}
+                onClick={() => onPick(r.root ?? '')}
+              >
+                {/* 前缀图标分流(行改动点①):远程 Monitor/本地 Folder;默认锚行不带图标(非实体项目)。
+                    14px(§13.1 规则 7 icon-min 源码扫描硬门:可点行内图标 <14 即红) */}
+                {remote ? (
+                  <Monitor size={14} strokeWidth={1.75} aria-hidden="true" className="proj-remote" />
+                ) : (
+                  !isDefault && <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+                )}
+                {label}
+                {/* 后置所属(行改动点③):远程行 `主机名 · 用户`,弱化小字贴行右缘;aria-hidden=
+                    补充视觉信息不入可及名(行名保持=项目名,读屏主语义不混入主机档案) */}
+                {own !== '' && (
+                  <span className="proj-own" aria-hidden="true" data-tip={t('Remote workspace', '远程工作区')}>
+                    {own}
+                  </span>
+                )}
+              </button>
+              {/* 行 hover ⋯(行改动点④;CSS 显形同侧栏 ws-row-actions 惯例,focus-within 兜键盘):
+                  默认锚行不出(非实体项目);conn 缺 renameWorkspace=不出(降级) */}
+              {canRename && !isDefault && (
+                <button
+                  type="button"
+                  className="sx-iconbtn proj-row-more"
+                  aria-label={`${t('Project actions', '项目操作')} ${label}`}
+                  data-tip={t('Project actions', '项目操作')}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const b = e.currentTarget.getBoundingClientRect();
+                    setRowMenu((v) => (v?.slug === r.slug ? null : { x: Math.round(b.right), y: Math.round(b.bottom), slug: r.slug, name: label }));
+                  }}
+                >
+                  <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {projRows.length === 0 && <div className="proj-empty">{t('No matching project', '无匹配项目')}</div>}
+      {/* 底部入口(现行口径:远程暴露面不出):onClick=onCreateProject——宿主开 ProjectCreateDialog
+          (组件一),旧 DirPicker 两段式对外触发面退役;onCreateProject/conn 缺席=入口不渲染 */}
+      {!isRemoteExpose() && conn !== undefined && onCreateProject !== undefined && (
+        <button type="button" role="menuitem" className="sx-menuitem proj-browse" onClick={onCreateProject}>
+          <FolderAddIcon size={14} /> {t('Choose working directory…', '选择工作目录…')}
+        </button>
+      )}
+      {hint !== '' && <div className="proj-hint">{hint}</div>}
+      {/* 行菜单(SessionRowMenu 小菜单,portal 到 body fixed 定位随锚点;选择即回调+关) */}
+      {rowMenu !== null && (
+        <SessionRowMenu
+          x={rowMenu.x}
+          y={rowMenu.y}
+          onClose={() => setRowMenu(null)}
+          items={[
+            {
+              id: 'rename',
+              label: t('Rename project', '重命名项目'),
+              icon: <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />,
+              onSelect: () => beginRename({ slug: rowMenu.slug, name: rowMenu.name }),
+            },
+          ]}
+        />
+      )}
+      {/* 重命名弹窗(use-rename-workspace 单点;conn 缺写面=恒 null) */}
+      {renameDialog}
+    </div>
+  );
+}

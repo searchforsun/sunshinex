@@ -152,6 +152,9 @@ export interface WorkspaceRow {
   slug: string;
   mtime: number;
   sessionCount: number;
+  /** 工作区显示名别名(2026-12-06 项目显示名别名面,Task A daemon GET /workspaces 同读档点透出;
+   *  空串/缺档不出=可选字段向后兼容)——项目选择行/侧栏组头显示别名优先,无别名回 basename */
+  name?: string;
   /** 注册目录创建时刻(birthtimeMs;旧 daemon 不带=可缺省,排序「创建时间」维度回退 mtime) */
   createdAt?: number;
   /** 工作区形态(remote-workspace-ssh T7,spec §3;daemon root 谓词推导):'remote'=SSH 远程主机
