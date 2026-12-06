@@ -107,7 +107,8 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     // SSH 弹窗(portal)展开 RemoteHostForm
     expect(await screen.findByRole('dialog', { name: bi('Add SSH connection', '添加 SSH 连接') })).toBeDefined();
     fireEvent.change(screen.getByLabelText(bi('Name (optional)', '名称(可选)')), { target: { value: 'New box' } });
-    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'u@10.0.0.9' } });
+    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'u' } }); // C1 拆分:用户名独立行
+    fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: '10.0.0.9' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     // 成功:SSH 弹窗收+清单回源+设备下拉自动选中新设备
     await waitFor(() => expect(screen.queryByRole('dialog', { name: bi('Add SSH connection', '添加 SSH 连接') })).toBeNull());

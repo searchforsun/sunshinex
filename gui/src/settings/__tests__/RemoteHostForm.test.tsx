@@ -7,12 +7,15 @@ import type { RemoteHost, RemoteHostInput } from '../../connection-types';
  * RemoteHostForm 表单件桩测(remote-workspace-ssh Task 12):「添加 SSH 连接」单点表单组件
  * (gui/src/settings/RemoteHostForm.tsx)——Task 12 DirPicker 内联卡与 Task 13 设置 pane 复用
  * 同一组件,props 契约在此钉死:onCreate(input) 必选/onTest(id) 可选(在场=创建后自动连接测试,
- * 调用序 create→test)/onCreated(host) 成功回抛/onCancel 收起。字段面:Name(可选,空=派生自
- * host)/SSH host(user@hostname 或 ~/.ssh/config 别名,必填)/SSH port(可选,1-65535 整数)/
- * 认证形态三值/SSH key 路径(auth=key 时)/口令(password 框显隐切换;key 口令与 password 二选一
- * 按 auth 形态)。成功行内勾态;失败错误行透服务端中文。T13 携带清偿:切 auth 形态即清口令
- * (secret 跨形态不残留)/password 形态口令留空=行内拦缺不发;T13 编辑模式(initial 在场):
- * 逐字段预填+口令不回显(「已设置,留空保持」占位)+空串提交=patch 省参不改。
+ * 调用序 create→test)/onCreated(host) 成功回抛/onCancel 收起。字段面(C1 重组,2026-12-06
+ * 用户裁定「主机名+端口同行,用户名独立一行」):Name(可选,空=派生自组合后 host @ 后段)/
+ * 主机+端口(同行双列;主机必填,端口可选 1-65535 整数)+ 用户名(独立整行,必填)——提交组合
+ * host=`${用户名}@${主机}`(daemon 档仍 user@hostname 形态,契约零变)/认证形态三值/SSH key
+ * 路径(auth=key 时)/口令(password 框显隐切换;key 口令与 password 二选一按 auth 形态)。
+ * 成功行内勾态;失败错误行透服务端中文。T13 携带清偿:切 auth 形态即清口令(secret 跨形态
+ * 不残留)/password 形态口令留空=行内拦缺不发;T13 编辑模式(initial 在场):逐字段预填
+ * (host 按最后一个 @ 拆分回填用户名/主机)+口令不回显(「已设置,留空保持」占位)+空串提交=
+ * patch 省参不改。
  */
 
 /** 双语容忍正解(D37 家族,dirpicker.test 同款):测试环境钉 en,单语 zh 钉必脆——双语 regex */
@@ -56,11 +59,12 @@ function setup(overrides?: { onTest?: (id: string) => Promise<{ ok: true; state:
 }
 
 describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pane 单点)', () => {
-  it('字段在场:Name 可选/SSH host/port/认证三值;auth=key 时 key 路径出现且口令标签=密钥口令', async () => {
+  it('字段在场:Name 可选/主机+端口(同行)/用户名/认证三值;auth=key 时 key 路径出现且口令标签=密钥口令', async () => {
     setup();
     expect(screen.getByLabelText(bi('Name (optional)', '名称(可选)'))).toBeDefined();
-    expect(screen.getByLabelText(bi('SSH host', 'SSH 主机'))).toBeDefined();
-    expect(screen.getByLabelText(bi('SSH port (optional)', 'SSH 端口(可选)'))).toBeDefined();
+    expect(screen.getByLabelText(bi('Host', '主机'))).toBeDefined();
+    expect(screen.getByLabelText(bi('Port (optional)', '端口(可选)'))).toBeDefined();
+    expect(screen.getByLabelText(bi('Username', '用户名'))).toBeDefined();
     expect(screen.getByLabelText(bi('Authentication', '认证方式'))).toBeDefined();
     // 缺省 auth=agent(零配置最少);key 路径不在场
     expect(screen.queryByLabelText(bi('SSH key path (optional)', 'SSH 私钥路径(可选)'))).toBeNull();
@@ -79,17 +83,18 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
     expect((screen.getByLabelText(bi('SSH password', 'SSH 密码')) as HTMLInputElement).type).toBe('text');
   });
 
-  it('提交=create+test 调用序,载荷按 auth 形态组装;Name 空=派生自 host(@ 后段);成功行内勾态+onCreated', async () => {
+  it('提交=create+test 调用序,载荷按 auth 形态组装(用户名+主机组合为 `用户名@主机`);Name 空=派生自组合 host(@ 后段);成功行内勾态+onCreated', async () => {
     const { onCreate, onTest, onCreated } = setup({ onTest: async () => ({ ok: true, state: 'ready' }) });
-    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'ops@10.0.0.8' } });
-    fireEvent.change(screen.getByLabelText(bi('SSH port (optional)', 'SSH 端口(可选)')), { target: { value: '2222' } });
+    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'ops' } });
+    fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: '10.0.0.8' } });
+    fireEvent.change(screen.getByLabelText(bi('Port (optional)', '端口(可选)')), { target: { value: '2222' } });
     pickAuth('Key file', '密钥文件');
     fireEvent.change(screen.getByLabelText(bi('SSH key path (optional)', 'SSH 私钥路径(可选)')), { target: { value: '~/.ssh/id_ed25519' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
     expect(onCreate).toHaveBeenCalledWith({
-      name: '10.0.0.8', // Name 留空=派生自 host(@ 后段)
-      host: 'ops@10.0.0.8',
+      name: '10.0.0.8', // Name 留空=派生自组合后 host(@ 后段)
+      host: 'ops@10.0.0.8', // 用户名 ops + 主机 10.0.0.8 组合落档(daemon 契约形态)
       port: 2222,
       auth: 'key',
       keyPath: '~/.ssh/id_ed25519',
@@ -103,7 +108,8 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
 
   it('auth=password 时口令进 password 字段;key 口令(auth=key)进 keyPassphrase——二选一按形态', async () => {
     const { onCreate } = setup();
-    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'ali@example.com' } });
+    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'ali' } });
+    fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: 'example.com' } });
     pickAuth('Password', '密码');
     fireEvent.change(screen.getByLabelText(bi('SSH password', 'SSH 密码')), { target: { value: 'p@ss' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
@@ -114,20 +120,25 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
     await waitFor(() => expect(onCreate).toHaveBeenLastCalledWith({ name: 'example.com', host: 'ali@example.com', auth: 'key', keyPassphrase: 'phrase' }));
   });
 
-  it('缺 onTest 只创建不测试;失败错误行透服务端中文(onCreate reject);host 空/端口坏=行内校验不发', async () => {
+  it('缺 onTest 只创建不测试;失败错误行透服务端中文(onCreate reject);主机空/用户名空/端口坏=行内校验不发', async () => {
     const { onCreate, onCreated } = setup({ onCreateReject: new Error('同名主机档案已存在:box') });
-    // host 空:行内校验,不发
+    // 主机空:行内校验,不发
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
-    expect(screen.getByText(bi('SSH host is required', 'SSH 主机必填'))).toBeDefined();
+    expect(screen.getByText(bi('Host is required', '主机必填'))).toBeDefined();
+    expect(onCreate).not.toHaveBeenCalled();
+    // 仅填主机(用户名留空):必填拦,不发
+    fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: 'box' } });
+    fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
+    expect(screen.getByText(bi('Username is required', '用户名必填'))).toBeDefined();
     expect(onCreate).not.toHaveBeenCalled();
     // 端口坏:行内校验
-    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'box' } });
-    fireEvent.change(screen.getByLabelText(bi('SSH port (optional)', 'SSH 端口(可选)')), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'ops' } });
+    fireEvent.change(screen.getByLabelText(bi('Port (optional)', '端口(可选)')), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     expect(screen.getByText(bi('Port must be an integer between 1 and 65535', '端口必须是 1-65535 的整数'))).toBeDefined();
     expect(onCreate).not.toHaveBeenCalled();
     // 合法提交但服务端 409 中文:错误行透原文,onCreated 不回调
-    fireEvent.change(screen.getByLabelText(bi('SSH port (optional)', 'SSH 端口(可选)')), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(bi('Port (optional)', '端口(可选)')), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     expect(await screen.findByText('同名主机档案已存在:box')).toBeDefined();
     expect(onCreated).not.toHaveBeenCalled();
@@ -146,7 +157,8 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
     );
     fireEvent.click(screen.getByRole('button', { name: bi('Cancel', '取消') }));
     expect(onCancel).toHaveBeenCalledTimes(1);
-    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'slow@box' } });
+    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'slow' } });
+    fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: 'box' } });
     const submit = screen.getByRole('button', { name: bi('Add and test', '添加并测试') }) as HTMLButtonElement;
     fireEvent.click(submit);
     await waitFor(() => expect(onCreate).toHaveBeenCalled());
@@ -161,7 +173,8 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
 
   it('T13 携带①:切 auth 形态即清口令——旧形态口令不串进新形态载荷', async () => {
     const { onCreate } = setup();
-    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'x@box' } });
+    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'x' } });
+    fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: 'box' } });
     pickAuth('Password', '密码');
     fireEvent.change(screen.getByLabelText(bi('SSH password', 'SSH 密码')), { target: { value: 'p@ss' } });
     pickAuth('Key file', '密钥文件'); // 切走:secret 清空
@@ -173,7 +186,8 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
 
   it('T13 携带②:auth=password 口令留空=行内拦缺(不发)——create 成功 test 必败主机不再出生', async () => {
     const { onCreate } = setup();
-    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'x@box' } });
+    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'x' } });
+    fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: 'box' } });
     pickAuth('Password', '密码');
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     expect(screen.getByText(bi('SSH password is required for password auth', '密码认证必须填写 SSH 密码'))).toBeDefined();
@@ -187,15 +201,18 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
     }));
     const onCreated = vi.fn();
     render(<RemoteHostForm initial={editHost} onUpdate={onUpdate} onCreated={onCreated} />);
-    // 预填:name/host/port/keyPath 回填投影真值;口令框恒空(serve 无明文凭据)
+    // 预填:name/port/keyPath 回填投影真值;host 拆分回填(`ops@10.0.0.8` → 用户名 ops+主机 10.0.0.8);
+    // 口令框恒空(serve 无明文凭据)
     expect((screen.getByLabelText(bi('Name (optional)', '名称(可选)')) as HTMLInputElement).value).toBe('box');
-    expect((screen.getByLabelText(bi('SSH host', 'SSH 主机')) as HTMLInputElement).value).toBe('ops@10.0.0.8');
-    expect((screen.getByLabelText(bi('SSH port (optional)', 'SSH 端口(可选)')) as HTMLInputElement).value).toBe('22');
+    expect((screen.getByLabelText(bi('Username', '用户名')) as HTMLInputElement).value).toBe('ops');
+    expect((screen.getByLabelText(bi('Host', '主机')) as HTMLInputElement).value).toBe('10.0.0.8');
+    expect((screen.getByLabelText(bi('Port (optional)', '端口(可选)')) as HTMLInputElement).value).toBe('22');
     expect((screen.getByLabelText(bi('SSH key path (optional)', 'SSH 私钥路径(可选)')) as HTMLInputElement).value).toBe('~/.ssh/id_ed25519');
     const phrase = screen.getByLabelText(bi('Key passphrase (optional)', '密钥口令(可选)')) as HTMLInputElement;
     expect(phrase.value).toBe('');
     expect(phrase.placeholder).toMatch(bi('Set — leave blank to keep', '口令已设置,留空保持'));
-    // 空串提交=不改:patch 无 keyPassphrase 键(PATCH 缺省不动;改 name 走通全链)
+    // 空串提交=不改:patch 无 keyPassphrase 键(PATCH 缺省不动;改 name 走通全链);host 组合回
+    // `用户名@主机` 落档形态
     fireEvent.change(screen.getByLabelText(bi('Name (optional)', '名称(可选)')), { target: { value: 'box-renamed' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
@@ -216,5 +233,32 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
     const patch = onUpdate.mock.calls[0]![0] as Partial<RemoteHostInput>;
     expect(patch.password).toBeUndefined(); // key 口令不串 password 字段
     expect(submit.textContent).toMatch(bi('Save', '保存')); // 编辑钮=保存(无「添加并测试」链)
+  });
+
+  it('C1 预填拆分:initial.host 按最后一个 @ 解析——多 @ 形态用户名段含 @ 也取尾段为主机;历史裸别名档用户名空+主机原样(保存须补用户名过必填拦)', async () => {
+    const onUpdate = vi.fn(async (_patch: Partial<RemoteHostInput>) => ({ ok: true as const, host: editHost }));
+    // 多 @:`deploy@jump@gw.corp` → 用户名 `deploy@jump` + 主机 `gw.corp`(lastIndexOf 取尾段)
+    render(<RemoteHostForm initial={{ ...editHost, host: 'deploy@jump@gw.corp' }} onUpdate={onUpdate} />);
+    expect((screen.getByLabelText(bi('Username', '用户名')) as HTMLInputElement).value).toBe('deploy@jump');
+    expect((screen.getByLabelText(bi('Host', '主机')) as HTMLInputElement).value).toBe('gw.corp');
+    // 组合回 `deploy@jump@gw.corp` 落档(拆分-组合 roundtrip 无损)
+    fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect((onUpdate.mock.calls[0]![0] as Partial<RemoteHostInput>).host).toBe('deploy@jump@gw.corp');
+  });
+
+  it('C1 历史裸别名档:initial.host 无 @ → 用户名预填空+主机原样;留空提交=用户名必填拦(patch 不发)', async () => {
+    const onUpdate = vi.fn(async (_patch: Partial<RemoteHostInput>) => ({ ok: true as const, host: editHost }));
+    render(<RemoteHostForm initial={{ ...editHost, host: 'lab-alias' }} onUpdate={onUpdate} />);
+    expect((screen.getByLabelText(bi('Username', '用户名')) as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText(bi('Host', '主机')) as HTMLInputElement).value).toBe('lab-alias');
+    fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
+    expect(screen.getByText(bi('Username is required', '用户名必填'))).toBeDefined();
+    expect(onUpdate).not.toHaveBeenCalled();
+    // 补用户名后保存:组合 `ops@lab-alias` 落档
+    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'ops' } });
+    fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect((onUpdate.mock.calls[0]![0] as Partial<RemoteHostInput>).host).toBe('ops@lab-alias');
   });
 });

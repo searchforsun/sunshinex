@@ -6,23 +6,30 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
 
 /**
  * 「添加 SSH 连接」表单单点(remote-workspace-ssh Task 12,spec §9;Task 13 设置 pane 复用同一
- * 组件——表单语义/字段/提交链只写这一份):Name(可选,空=派生自 host @ 后段)/SSH host
- * (`user@hostname` 或 IP,必填;~/.ssh/config 别名可填但需本机可直接解析——HostName/端口/
- * 私钥路径等配置应用不读取,请在表单如实填写)/SSH port(可选,1-65535 整数,轻校验在前、
- * 服务端 400 形状门兜底)/认证形态三值(agent|key|password)/SSH key 路径(auth=key 时)/口令
- * (密码框显隐切换,SecretInput 眼睛钮;key 口令与 password 二选一按 auth 形态——同一输入框,
- *  标签/落字段随形态切换)。
+ * 组件——表单语义/字段/提交链只写这一份):Name(可选,空=派生自 host @ 后段)/SSH 连接目标
+ * 三字段拆分(2026-12-06 用户裁定「主机名+端口同行,用户名独立一行」,替代单行 `user@hostname`
+ * 组合输入):主机(hostname/IP/~/.ssh/config 别名——别名需本机可直接解析,HostName/端口/私钥
+ * 路径等配置应用不读取,请在表单如实填写)+ 端口(同行,主机宽列/端口窄列;可选,1-65535 整数,
+ * 轻校验在前、服务端 400 形状门兜底)+ 用户名(独立整行,必填——典型 SSH 语义)。认证形态三值
+ * (agent|key|password)/SSH key 路径(auth=key 时)/口令(密码框显隐切换,SecretInput 眼睛钮;
+ * key 口令与 password 二选一按 auth 形态——同一输入框,标签/落字段随形态切换)。
+ *
+ * 提交组合(daemon/ssh2 契约零变,落档仍 `user@hostname` 形态):用户名非空 →
+ * host=`${用户名}@${主机}`;为空(理论被用户名必填拦,防御仍组合裸主机)→ host=主机。port 仅
+ * 非空入参。
  *
  * 提交链(创建模式):onCreate(input) 落定才 onTest(id)(调用序契约,测试钉死),成功行内勾态;
  * 失败(创建 409 重名/形状 400 或测试连接失败)错误行透服务端中文(opError 纪律)。
  *
- * 编辑模式(T13):initial 在场即编辑——name/host/port/auth/keyPath 逐字段预填;口令**永不回显**
- * (serve 投影只报 hasPassphrase/hasPassword 布尔位),布尔驱动「口令已设置,留空保持」占位语义
- * ——口令框留空=patch 省参(不改,patchJson JSON.stringify 丢 undefined 字段,服务端 PATCH 缺省
- * 不动),输入非空=更新该口令。port 清空=省参(不改——服务端 PATCH 无 port 置空语义,1-65535
- * 形状门不放行 null/0,编辑面如实「清不掉」)。提交链:onUpdate(patch) 落定即成功,不自动测试
- * (pane 行有独立测试钮)。组件零 conn 依赖——操作面经 props 注入,DirPicker 内联卡(创建)与
- * 设置 pane(创建+编辑)各自传 connection 封装即可复用。
+ * 编辑模式(T13):initial 在场即编辑——name/port/auth/keyPath 逐字段预填;host 预填**拆分回填**
+ * (splitHostField 按最后一个 @ 解析:`_USER@HOST` 形态 → 用户名/主机各回其位;无 @ → 用户名空+
+ * 主机原样——兼容历史裸别名档,保存时须补用户名过必填拦);口令**永不回显**(serve 投影只报
+ * hasPassphrase/hasPassword 布尔位),布尔驱动「口令已设置,留空保持」占位语义——口令框留空=
+ * patch 省参(不改,patchJson JSON.stringify 丢 undefined 字段,服务端 PATCH 缺省不动),输入非空=
+ * 更新该口令。port 清空=省参(不改——服务端 PATCH 无 port 置空语义,1-65535 形状门不放行 null/0,
+ * 编辑面如实「清不掉」)。提交链:onUpdate(patch) 落定即成功,不自动测试(pane 行有独立测试钮)。
+ * 组件零 conn 依赖——操作面经 props 注入,DirPicker 内联卡(创建)与设置 pane(创建+编辑)各自传
+ * connection 封装即可复用。
  *
  * T13 携带清偿:①secret 单一 state 跨 auth 形态残留——切 auth 即清空(旧形态口令不串新形态
  * 载荷);②auth=password 口令留空省参→create 成功 test 失败主机留 error 态——创建模式提交前
@@ -58,6 +65,13 @@ export interface RemoteHostEditProps {
 
 export type RemoteHostFormProps = RemoteHostCreateProps | RemoteHostEditProps;
 
+/** host 档拆分单点:按**最后一个 @** 解析 `_USER@HOST` 形态(用户名/主机各回其位;用户名段本身
+ *  可含 @ 的罕见形态也正确取尾段为主机);无 @ → 用户名空+主机原样(兼容历史裸别名档) */
+function splitHostField(host: string): { user: string; hostname: string } {
+  const at = host.lastIndexOf('@');
+  return at === -1 ? { user: '', hostname: host } : { user: host.slice(0, at), hostname: host.slice(at + 1) };
+}
+
 /** 认证形态选项(auth 三值;标签双语) */
 const AUTH_OPTIONS: ReadonlyArray<{ v: 'agent' | 'key' | 'password'; en: string; zh: string }> = [
   { v: 'agent', en: 'Agent (ssh-agent)', zh: '代理(ssh-agent)' },
@@ -80,9 +94,12 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   const onTest = props.onTest;
   const onCreated = props.onCreated;
   const onCancel = props.onCancel;
-  // 预填:编辑模式逐字段回填投影真值(port 缺省=未设,空串呈现);创建模式全空
+  // 预填:编辑模式逐字段回填投影真值(port 缺省=未设,空串呈现);创建模式全空。host 档拆分回填
+  // (splitHostField 按最后一个 @):`_USER@HOST` → 用户名/主机各归其位;裸别名档 → 用户名空
   const [name, setName] = useState(initial?.name ?? '');
-  const [host, setHost] = useState(initial?.host ?? '');
+  const hostPrefill = splitHostField(initial?.host ?? '');
+  const [hostName, setHostName] = useState(hostPrefill.hostname);
+  const [userName, setUserName] = useState(hostPrefill.user);
   const [port, setPort] = useState(initial?.port !== undefined ? String(initial.port) : '');
   const [auth, setAuth] = useState<'agent' | 'key' | 'password'>(initial?.auth ?? 'agent');
   const [keyPath, setKeyPath] = useState(initial?.keyPath ?? '');
@@ -93,17 +110,25 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
 
-  /** 提交:行内校验(host 必填/port 形态/password 形态口令非空[编辑已设=留空合法])→ 组装
-   *  载荷(空字段省参:创建=不落该字段;编辑=PATCH 缺省不动「空串=不改」)→ 创建模式
-   *  create→test 调用序/编辑模式单腿 update → 勾态+onCreated。Name 空=派生自 host @ 后段
-   *  (服务端 create 必备 name,派生规则与「SSH host 形态」自洽:别名/hostname 原样,`u@h` 取 h 段) */
+  /** 提交:行内校验(主机必填/用户名必填/port 形态/password 形态口令非空[编辑已设=留空合法])
+   *  → 组合 host(`用户名@主机`;daemon 档仍 user@hostname 形态,契约零变)→ 组装载荷(空字段
+   *  省参:创建=不落该字段;编辑=PATCH 缺省不动「空串=不改」)→ 创建模式 create→test 调用序/
+   *  编辑模式单腿 update → 勾态+onCreated。Name 空=派生自组合后 host @ 后段(服务端 create 必备
+   *  name,派生规则与「SSH host 形态」自洽:别名/hostname 原样,`u@h` 取 h 段) */
   const submit = (): void => {
     if (busy) return;
-    const hostTrim = host.trim();
+    const hostTrim = hostName.trim();
     if (hostTrim === '') {
-      setError(t('SSH host is required', 'SSH 主机必填'));
+      setError(t('Host is required', '主机必填'));
       return;
     }
+    const userTrim = userName.trim();
+    if (userTrim === '') {
+      setError(t('Username is required', '用户名必填'));
+      return;
+    }
+    // 提交组合:用户名非空 → `用户名@主机`;为空理论被上方必填拦,防御仍组合裸主机
+    const composedHost = userTrim !== '' ? `${userTrim}@${hostTrim}` : hostTrim;
     const portTrim = port.trim();
     let portNum: number | undefined;
     if (portTrim !== '') {
@@ -121,12 +146,12 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
       return;
     }
     const nameTrim = name.trim();
-    const derivedName = nameTrim !== '' ? nameTrim : (hostTrim.split('@').pop() ?? hostTrim);
+    const derivedName = nameTrim !== '' ? nameTrim : (composedHost.split('@').pop() ?? composedHost);
     if (editing && onUpdate !== undefined) {
       // 编辑 patch(空串=不改裁定):name/host/auth 恒带(必填字段 trim 回写);port/keyPath/
       // 口令非空才入参——留空=省参=服务端不动;secret 只落当前形态对应字段(切形态已清空,
       // 不串字段)
-      const patch: Partial<RemoteHostInput> = { name: derivedName, host: hostTrim, auth };
+      const patch: Partial<RemoteHostInput> = { name: derivedName, host: composedHost, auth };
       if (portNum !== undefined) patch.port = portNum;
       if (auth === 'key' && keyPath.trim() !== '') patch.keyPath = keyPath.trim();
       if (auth === 'password' && secret !== '') patch.password = secret;
@@ -150,7 +175,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
     if (onCreate === undefined) return; // 二臂判别兜底(类型上不可达)
     const input: RemoteHostInput = {
       name: derivedName,
-      host: hostTrim,
+      host: composedHost,
       auth,
       ...(portNum !== undefined ? { port: portNum } : {}),
       ...(auth === 'key' && keyPath.trim() !== '' ? { keyPath: keyPath.trim() } : {}),
@@ -193,30 +218,44 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
         <input
           aria-label={t('Name (optional)', '名称(可选)')}
           value={name}
-          maxLength={80}
+          maxLength={60}
           placeholder={t('e.g. Office server', '如:办公室服务器')}
           onChange={(e) => setName(e.target.value)}
         />
       </label>
+      {/* 主机+端口同行(2026-12-06 用户裁定:主机宽列/端口窄列,css 网格双列) */}
+      <div className="sx-remote-host-row">
+        <label className="sx-remote-host-field">
+          <span>{t('Host', '主机')}</span>
+          <input
+            aria-label={t('Host', '主机')}
+            value={hostName}
+            placeholder={t('Hostname or IP', '主机名或 IP')}
+            spellCheck={false}
+            onChange={(e) => setHostName(e.target.value)}
+          />
+        </label>
+        <label className="sx-remote-host-field">
+          <span>{t('Port (optional)', '端口(可选)')}</span>
+          <input
+            aria-label={t('Port (optional)', '端口(可选)')}
+            value={port}
+            inputMode="numeric"
+            placeholder="22"
+            spellCheck={false}
+            onChange={(e) => setPort(e.target.value)}
+          />
+        </label>
+      </div>
+      {/* 用户名独立整行(必填——典型 SSH 语义;提交时与主机组合为 `用户名@主机` 落档) */}
       <label className="sx-remote-host-field">
-        <span>{t('SSH host', 'SSH 主机')}</span>
+        <span>{t('Username', '用户名')}</span>
         <input
-          aria-label={t('SSH host', 'SSH 主机')}
-          value={host}
-          placeholder="user@hostname"
+          aria-label={t('Username', '用户名')}
+          value={userName}
+          placeholder="root"
           spellCheck={false}
-          onChange={(e) => setHost(e.target.value)}
-        />
-      </label>
-      <label className="sx-remote-host-field">
-        <span>{t('SSH port (optional)', 'SSH 端口(可选)')}</span>
-        <input
-          aria-label={t('SSH port (optional)', 'SSH 端口(可选)')}
-          value={port}
-          inputMode="numeric"
-          placeholder="22"
-          spellCheck={false}
-          onChange={(e) => setPort(e.target.value)}
+          onChange={(e) => setUserName(e.target.value)}
         />
       </label>
       <div className="sx-remote-host-field">

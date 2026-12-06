@@ -86,14 +86,15 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     expect(screen.getByText(bi('Disabled', '已停用'))).toBeDefined(); // 停用行标
   });
 
-  it('添加表单提交:「+ 添加主机」开弹窗→create+test 调用序→成功关弹窗+清单重拉', async () => {
+  it('添加表单提交:「+ 添加主机」开弹窗→create+test 调用序(用户名+主机组合 `用户名@主机`)→成功关弹窗+清单重拉', async () => {
     const { createCalls, testCalls, hostsCalls } = setup();
     fireEvent.click(screen.getByRole('button', { name: bi('+ New host', '+ 添加主机') }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toBeDefined();
-    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'ops@10.0.0.8' } });
+    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'ops' } });
+    fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: '10.0.0.8' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
-    await waitFor(() => expect(createCalls).toEqual([{ name: '10.0.0.8', host: 'ops@10.0.0.8', auth: 'agent' }]));
+    await waitFor(() => expect(createCalls).toEqual([{ name: '10.0.0.8', host: 'ops@10.0.0.8', auth: 'agent' }])); // 组合形态与旧单行输入落档一致
     await waitFor(() => expect(testCalls).toEqual(['h-new'])); // create 落定才 test(表单内建序)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); // 成功关弹窗
     expect(hostsCalls.length).toBeGreaterThanOrEqual(2); // onCreated → 清单重拉
@@ -106,8 +107,9 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     // 弹窗标题=编辑主机 · web-01(textContent 含表单标签,用 contain 不用锚定 regex)
     expect((await screen.findByRole('dialog')).textContent).toContain('Edit host · web-01');
     expect((screen.getByLabelText(bi('Name (optional)', '名称(可选)')) as HTMLInputElement).value).toBe('web-01');
-    expect((screen.getByLabelText(bi('SSH host', 'SSH 主机')) as HTMLInputElement).value).toBe('ops@10.0.0.8');
-    expect((screen.getByLabelText(bi('SSH port (optional)', 'SSH 端口(可选)')) as HTMLInputElement).value).toBe('22');
+    expect((screen.getByLabelText(bi('Username', '用户名')) as HTMLInputElement).value).toBe('ops'); // host 档拆分回填
+    expect((screen.getByLabelText(bi('Host', '主机')) as HTMLInputElement).value).toBe('10.0.0.8');
+    expect((screen.getByLabelText(bi('Port (optional)', '端口(可选)')) as HTMLInputElement).value).toBe('22');
     // db-01 行(auth=password,hasPassword=true):口令框空+占位语义(密码形态拦缺被已设布尔豁免)
     fireEvent.click(screen.getAllByRole('button', { name: bi('Edit', '编辑') })[1]!);
     await screen.findByRole('dialog');

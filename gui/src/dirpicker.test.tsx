@@ -328,8 +328,9 @@ describe('DirPicker 两段式(源选择 + 目录浏览;Task 12)', () => {
     const { conn, createCalls, testCalls, rdpCalls } = remoteConn();
     render(<DirPicker conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Add SSH connection…', '添加 SSH 连接…') }));
-    expect(screen.getByLabelText(bi('SSH host', 'SSH 主机'))).toBeDefined(); // 弹窗(portal 到 body)内表单
-    fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'u@n.example' } });
+    expect(screen.getByLabelText(bi('Host', '主机'))).toBeDefined(); // 弹窗(portal 到 body)内表单
+    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'u' } }); // C1 拆分:用户名独立行
+    fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: 'n.example' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     await waitFor(() => expect(createCalls).toHaveLength(1));
     await waitFor(() => expect(testCalls).toEqual(['h-new'])); // create 落定才 test
