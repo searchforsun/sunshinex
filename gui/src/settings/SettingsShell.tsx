@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, Settings, SlidersHorizontal, Cpu, Radio, Database, Keyboard,
   Gauge, Brain, BookOpen, ScrollText, Terminal, Sparkles, Plug, Puzzle,
-  Bot, Users, ShieldCheck, Braces,
+  Bot, Users, ShieldCheck, Braces, Server,
 } from 'lucide-react';
 import { t } from '../i18n';
 import { swrGet, swrSet } from '../swr-cache';
@@ -30,6 +30,8 @@ import { TeamsPane } from './TeamsPane';
 import type { TeamsPaneConn } from './TeamsPane';
 import { ShortcutsPane } from './ShortcutsPane';
 import { StoragePane } from './StoragePane';
+import { RemoteHostsPane } from './RemoteHostsPane';
+import type { RemoteHostsPaneConn } from './RemoteHostsPane';
 import type { SettingsScope, ScopeOption } from './components';
 import { defaultScopeOptions, scopeTargetLabel } from './components';
 import type { WorkspaceRow } from '../connection';
@@ -78,8 +80,12 @@ import type { SettingsCreatePane } from './create-in-chat';
  * 同步本壳 targetRoot。④提供方页即全局(模型/提供方全局豁免)——本壳不再向 ProvidersPane
  * 下发 root/scope/选项面,页面工具栏只留新增钮。
  * 2026-11-04 agents-teams P1 Task 3:高级组 agents 后插「智能体团队」
- * (TeamsPane,spec §6.2):teams 三端点(GET 清单/PUT op 写面/GET body 章程全文)接线,五件套
- * (root/scope/onScopeChange/scopeOptions/refreshTick.teams)下发同款,目标选择器状态留本壳。
+ *  (TeamsPane,spec §6.2):teams 三端点(GET 清单/PUT op 写面/GET body 章程全文)接线,五件套
+ *  (root/scope/onScopeChange/scopeOptions/refreshTick.teams)下发同款,目标选择器状态留本壳。
+ *  2026-11-24 remote-workspace-ssh Task 13:基础组插「远程主机」(RemoteHostsPane,spec §9;
+ *  Codex Settings → Connections 同位)——主机档案机器级全局档,channels pane 即全局先例:壳不下发
+ *  root/scope,只下发 refreshTick['remote-hosts'](T10 handlers CRUD 直发 config-changed 帧,
+ *  pane 收帧重拉清单)。
  */
 
 /** 壳连接面:全部面板连接面的并集(结构满足即收,App 传整只 Connection)。
@@ -91,8 +97,9 @@ import type { SettingsCreatePane } from './create-in-chat';
  *  2026-10-29 目标选择器并入 workspaces()(GET /workspaces 注册表——五资源页作用域下拉的
  *  注册项目清单数据源;既有端点,零新造)。2026-11-04 agents-teams P1 Task 3 并入
  *  TeamsPaneConn(teams 三端点:teamsView/putTeamOp/teamBody——成员多选数据源复用
- *  AgentsPaneConn.agentsView) */
-export interface SettingsShellConn extends SettingsFormConn, ProvidersPaneConn, McpPaneConn, PluginsPaneConn, AgentsPaneConn, TeamsPaneConn, SkillsPaneConn, PermissionsPaneConn, GlobalRulesPaneConn, ConfigChangedSource, Omit<RawPaneConn, 'settings'> {
+ *  AgentsPaneConn.agentsView)。2026-11-24 remote-workspace-ssh T13 并入 RemoteHostsPaneConn
+ *  (remote 主机 CRUD+test 五方法,channels 并集先例同款——T11 Connection 已落,结构满足零新造) */
+export interface SettingsShellConn extends SettingsFormConn, ProvidersPaneConn, McpPaneConn, PluginsPaneConn, AgentsPaneConn, TeamsPaneConn, SkillsPaneConn, PermissionsPaneConn, GlobalRulesPaneConn, ConfigChangedSource, RemoteHostsPaneConn, Omit<RawPaneConn, 'settings'> {
   /** GET /workspaces:工作区注册表扫描(T2;行含 slug+root——root 缺档历史行不可选) */
   workspaces(): Promise<WorkspaceRow[]>;
   /** GET/POST /cache(2026-11-21 存储页):缓存清点与受控清理 */
@@ -112,6 +119,7 @@ const ADVANCED_IDS = new Set(SETTINGS_GROUPS.filter((g) => g.advanced === true).
 const NAV_ICONS: Record<string, typeof SlidersHorizontal> = {
   general: SlidersHorizontal,
   providers: Cpu,
+  remote: Server,
   channels: Radio,
   storage: Database,
   shortcuts: Keyboard,
@@ -293,6 +301,11 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
       case 'providers':
         // 2026-10-29 用户裁定:提供方页即全局——不下发 root/scope/下拉选项(页面不再提供项目切换)
         return <ProvidersPane key="providers" conn={conn} refreshTick={refreshTick.providers} />;
+      case 'remote':
+        // 远程主机(remote-workspace-ssh T13,spec §9):主机档案机器级全局档,channels pane 即
+        // 全局先例——不下发 root/scope;refreshTick['remote-hosts']=T10 handlers CRUD 直发帧,
+        // pane 收帧重拉清单(外部/他窗改档实时回显)
+        return <RemoteHostsPane key="remote" conn={conn} refreshTick={refreshTick['remote-hosts']} />;;
       // case 'channels' 撤除(反馈轮 2026-11-30):通道面迁远程访问弹窗右列,设置壳不再承载
       case 'mcp':
         return <McpPane key="mcp" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.mcp} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('mcp') : undefined} />;

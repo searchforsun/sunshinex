@@ -18,6 +18,7 @@ import { ToolOutputArchive, PREVIEW_CHARS, TOOL_OUTPUT_CHAR_LIMIT } from './outp
 import { TaskRegistry, wakeHintSuffix } from '../tasks';
 import { MemoryWriteSeam } from '../memory/writer';
 import { MemoryScope } from '../memory/paths';
+import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 工具入参路径归一单点：绝对路径原样（信封即语义），相对路径按项目根解析——兑现 schema 声明的
  *  "relative to the project root"。缺此归一相对路径按 Node 进程 cwd 解析，从父目录启动会话时
@@ -26,6 +27,15 @@ import { MemoryScope } from '../memory/paths';
  *  测试桩链直调 executor 时仍需相对路径归一；锚的是**装配根**而非安全链活动根（worktree 会话中
  *  与 safePath 的活动根语义有差——生产面不可达，桩面语义如此声明） */
 function resolveProjectPath(root: string, p: string): string {
+  if (isRemoteRoot(root)) {
+    // 远程分支(审查 C-1 裁定,spec §3「daemon 禁对远程 root 跑本地 path API」):相对路径解析走
+    // 字符串拼接——root 拆出远端绝对路径段后 `<path>/<rel>` POSIX '/',**禁 path.join**(会把
+    // `ssh://host/...` 解成本地相对路径产杂交串)。严格形态(~ 不展开/非 '/' 开头归一化中文错误)。
+    // **远端相对解析仅 POSIX 形态——Windows 远程须绝对路径**(登记演进)
+    const base = remoteRootPathStrict(root);
+    if (p.startsWith('/')) return p; // 远端绝对路径原样(信封即语义)
+    return `${base.replace(/\/+$/, '')}/${p}`;
+  }
   return path.isAbsolute(p) ? p : path.join(root, p);
 }
 import { createWorktree, readRegistry, isDirty, randomWorktreeName } from '../worktree';
@@ -148,8 +158,10 @@ export function builtinTools(
 
   /** 写族落盘共用尾段（D41 留座清偿：write/edit 两执行器同构序列收敛）：记忆闸门 → 影子快照
    *  捕获 → 落盘 → diff 统计 → 快照过期回执。oldContent=调用方已持有的 pre-image（edit 读原文
-   *  做替换后直传）；缺省=现场试读（write 面无先读，读失败按无 pre-image 计全增）。verb=回执动词 */
-  const commitFileWrite = (absPath: string, finalContent: string, oldContent: string | undefined, verb: 'written' | 'edited'): ExecResult => {
+   *  做替换后直传）；缺省=现场试读（write 面无先读，读失败按无 pre-image 计全增）。verb=回执动词。
+   *  async 化（2026-12-05 ToolBackend 文件三面异步化裁定）：backend.readFile/writeFile 返 Promise，
+   *  此处 await——本地实现已决 Promise 即续，行为零变化 */
+  const commitFileWrite = async (absPath: string, finalContent: string, oldContent: string | undefined, verb: 'written' | 'edited'): Promise<ExecResult> => {
     if (memory) {
       // 记忆写入接缝（规格 §4.4）：命中记忆路径走接缝（校验/规范化/索引/容量回执）；scope 只接
       // safety.memoryScope（undefined | agents/<id>），显式 'main' 由调用面收窄（生产链写窄口先拒）
@@ -164,12 +176,12 @@ export function builtinTools(
     let pre = oldContent;
     if (pre === undefined) {
       try {
-        pre = backend.readFile(target);
+        pre = await backend.readFile(target);
       } catch {
         pre = undefined;
       }
     }
-    backend.writeFile(target, finalContent);
+    await backend.writeFile(target, finalContent);
     // 每次改动的后像快照（2026-11-11 用户裁定「不兼容旧会话，就是读快照」）：紧跟 capture 落库
     // 写入的新内容——/diff 查询面读冻结前后像 blob（before→after），不再读现盘（多刀写同文件
     // 时逐刀快照互不漂移）
@@ -267,6 +279,34 @@ export function builtinTools(
           ledger.append(task.id, '[moved to background after timeout]\n');
           return execOut(`${task.id} moved to background after timeout — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
         }
+        if (r.ok && r.value.timedOut && r.value.execId) {
+          // 远程后台分支（2026-12-04 Task 5/6 裁定）：ExecResult.execId 承载存活远程进程（child↔execId
+          // 互斥单出）——账本结构沿用现行形态（submit/append/finish + stop 句柄,零新面）;收流/收口经
+          // backend.waitBackground(execId)（通道 execWait 直通）,收割 task_stop 经 backend.killExec
+          // (通道 execKill)。通道断链→waitBackground reject→任务落 failed（远程进程随连接死,如实终态）
+          const ledger = tasks!;
+          const task = ledger.submit({ kind: 'exec', label: execLabel(cmd), ...(title !== '' ? { title } : {}), ownerRun: ledger.currentOwner() });
+          if (r.value.stdout !== '') ledger.append(task.id, r.value.stdout);
+          if (r.value.stderr !== '') ledger.append(task.id, r.value.stderr);
+          const execId = r.value.execId;
+          const wait = backend.waitBackground;
+          if (wait !== undefined) {
+            void wait
+              .call(backend, execId, (_stream, chunk) => ledger.append(task.id, chunk))
+              .then(
+                (res) => ledger.finish(task.id, res.exitCode === 0 ? 'done' : 'failed', { exitCode: res.exitCode }),
+                () => {
+                  ledger.append(task.id, '[remote connection lost — the process dies with the connection]\n');
+                  ledger.finish(task.id, 'failed');
+                },
+              );
+          } else {
+            ledger.finish(task.id, 'failed');
+          }
+          task.stop = () => backend.killExec?.(execId);
+          ledger.append(task.id, '[moved to background after timeout]\n');
+          return execOut(`${task.id} moved to background after timeout — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
+        }
         if (r.ok) return { ...r.value, stdout: fitOut('exec', r.value.stdout) };
         // CodedToolError 保码过界（§4 错误分域）：EXEC_TIMEOUT/EXEC_FAILED 以原码交 registry——
         // 旧形态裸 throw 字符串化即被洗成 EXEC_FAILED（双前缀 message 靠下游 startsWith 消化的病根）
@@ -297,17 +337,32 @@ export function builtinTools(
         // 模型视觉（批后伴随 user 帧入 wire）与 GUI 工具行缩略图（tool-result 事件 payload.images）
         // 共用既有通道；文本通道读二进制只会出 mojibake，故图片扩展名在此截流。
         // 缺档/读失败落文本路径继承 backend 原错误语义；超帽出文本指引不内联（journal 行也免巨型 base64）
+        // Task 8 通道化(spec §7,报告裁定同记):原本地 fs readFileSync 直读对远程 root 全是
+        // 杂交路径探测——改经 backend.readFileBuffer(Buffer 面,readFile utf8 装不下二进制);
+        // ProcessSandbox=fs.readFileSync 无编码逐字节等价,SshBackend=通道 sftpRead。
+        // 「帽走在读前」的 statSync OOM 预剪按审查 I-3 补回**本地分支**(超帽早退不全量分配);
+        // 远程形态无本地 stat 面(statSync 对远端 POSIX 串是垃圾探测,spec §3 禁),统一读后验帽
+        // (观察行为逐字节同——超帽同文案不内联;SFTP 侧 sftpRead 本就整量传输,早退在本面无从承载)。
+        // 缺席 readFileBuffer 的旧假件回落本地 fs 直读(仅测试桩可达,生产两后端均已实现)。
         const imageMime = imageMimeOf(abs);
         if (imageMime !== undefined) {
-          let buf: Buffer | null = null;
-          try {
-            // 帽走在读前：readFileSync 对巨型「.png」（如 4GB）会先整量分配 Buffer 再返回——OOM 面；
-            // stat→read 之间文件长大的竞态窗口由读后复验兜底
-            const size = fs.statSync(abs).size;
+          if (!isRemoteRoot(root)) {
+            // 本地 OOM 预剪(审查 I-3):帽走在读前——readFileSync/readFileBuffer 对巨型「.png」
+            // (如 4GB)会先整量分配 Buffer 再返回;statSync 失败(缺档等)按 -1 跳过预剪,
+            // 读失败由下方 catch 落文本路径继承 backend 原错误语义
+            let size = -1;
+            try {
+              size = fs.statSync(abs).size;
+            } catch {
+              /* 缺档/权限:跳过预剪,读路径如实报错 */
+            }
             if (size > READ_IMAGE_MAX_BYTES) {
               return execOut(`[image] ${path.basename(abs)} (${imageMime}, ${(size / 1048576).toFixed(1)} MB) exceeds the ${Math.round(READ_IMAGE_MAX_BYTES / 1048576)} MB inline cap — crop it or convert to a smaller format, then re-read`);
             }
-            buf = fs.readFileSync(abs);
+          }
+          let buf: Buffer | null = null;
+          try {
+            buf = backend.readFileBuffer !== undefined ? await backend.readFileBuffer(abs) : fs.readFileSync(abs);
           } catch {
             /* 缺档/权限：null 落文本路径，backend.readFile 抛原始错误 */
           }
@@ -322,7 +377,7 @@ export function builtinTools(
             };
           }
         }
-        const content = backend.readFile(abs);
+        const content = await backend.readFile(abs);
         readGuard?.record(abs, content); // 先读守卫:读成功即记快照(edit 校验基准;图片分支无文本读不记)
         if (range === '') return execOut(fitOut('read', content));
         // 形态语义：L<a>-<b> 闭区间；L<a> 与 L<a>- 同义（a 行到尾）；L-<b>（前 b 行）；越界钳制到文件实际范围
@@ -421,7 +476,7 @@ export function builtinTools(
         const target = resolveProjectPath(root, p);
         let content: string;
         try {
-          content = backend.readFile(target);
+          content = await backend.readFile(target);
         } catch (err) {
           // 仅缺失(ENOENT)引导去 write;权限/目录等如实上抛——误报 file not found 会把模型引去覆写真实存在的目标
           if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') throw err;
@@ -491,20 +546,20 @@ export function builtinTools(
         // 与 read/write 同一锚点语义：缺省项目根、相对路径按项目根解析（绝对路径原样）——缺省落 '.' 会按进程 cwd 解析，从父目录启动会话时与 glob 锚点分裂
         const target = resolveProjectPath(root, String(input.path ?? '.'));
         if (!fs.statSync(target).isDirectory()) {
-          const content = backend.readFile(target);
+          const content = await backend.readFile(target);
           const lines = content.split('\n').filter((l) => new RegExp(pattern).test(l));
           // 零命中附提示行：避免「ok 但静默空」被误判为通道故障
           if (lines.length === 0) return execOut(fitOut('grep', `no matches for pattern "${pattern}" in ${target}; try a shorter substring of the expected text`));
           return execOut(fitOut('grep', lines.join('\n')));
         }
         // 目录模式复用后端遍历：与 glob 工具同一跳过集（node_modules/.git/dist），glob 过滤与遍历匹配口径一致
-        const files = backend.listFiles(target, globFilter ?? '**/*');
+        const files = await backend.listFiles(target, globFilter ?? '**/*');
         const re = new RegExp(pattern);
         const out: string[] = [];
         for (const rel of files) {
           let content: string;
           try {
-            content = backend.readFile(path.join(target, rel));
+            content = await backend.readFile(path.join(target, rel));
           } catch {
             continue; // 不可读文件（权限/二进制）跳过，不中断整体检索
           }
@@ -536,7 +591,7 @@ export function builtinTools(
       executor: async (input: ToolInput) => {
         // glob 锚活动根（D19-b）：worktree 会话中与 read/grep/exec 同树（chain PATH_TOOLS 无 Glob、无 safePath
         // 注入——锚点须在此自取活动根），缺省回装配根；防「glob 看得到、read 读不到」的锚点分裂变体
-        const files = backend.listFiles(activeRoot?.() ?? root, String(input.pattern ?? '*'));
+        const files = await backend.listFiles(activeRoot?.() ?? root, String(input.pattern ?? '*'));
         // 零命中附提示行：避免「ok 但静默空」被误判为通道故障
         if (files.length === 0) return execOut(`no files match pattern "${String(input.pattern ?? '*')}" under project root; try a wildcard such as **/*fragment*`);
         return execOut(fitOut('glob', files.join('\n')));
@@ -873,7 +928,7 @@ export function builtinTools(
           if (p === '') throw new CodedToolError('INVALID_ARG', 'kind=file requires path');
           const abs = resolveProjectPath(root, p);
           try {
-            backend.readFile(abs);
+            await backend.readFile(abs);
           } catch {
             throw new CodedToolError('INVALID_ARG', `declared file does not exist on disk: ${p} — create it first, then declare`);
           }

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Folder, FolderPlus, MessagesSquare } from 'lucide-react';
+import { Folder, FolderPlus, MessagesSquare, Monitor } from 'lucide-react';
 import { SunxMark } from '../sunx-icon';
 import type { DirPickerResp, SunxTemplateEntry } from '../connection';
 import type { SunxGroupRow } from '../connection-types';
 import { t } from '../i18n';
 import { DEFAULT_GROUP_ID } from '../group-contract';
+import { isRemoteRoot } from '../root-scheme';
 import { errText, pathBasename } from '../ui-util';
 import { DirPicker } from '../pages/DirPicker';
 import { WelcomeProjectPop } from './welcome-project-pop';
@@ -229,6 +230,9 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
     const nm = pathBasename(target);
     return nm === 'default' || nm.startsWith('sunshinex-default');
   })();
+  /** 远程锚面(Task 14):picked 为 ssh:// 形态时选择条换 Monitor 小屏标——确认链零改口
+      (newSession(root) URI 原样透传,daemon 侧已支持) */
+  const targetRemote = isRemoteRoot(target);
   const wsLabel = isDefaultPicked ? t('Default workspace', '默认工作区') : pathBasename(target);
   /** 编辑模式工作目录显示(禁用态):会话出生根 basename;缺省/默认锚同款「默认工作区」 */
   const editRootLabel = (() => {
@@ -440,7 +444,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
           </div>
         )}
         {/* 工作目录(2026-11-15 用户实测反馈「不支持手写,参考欢迎页」):choose-project-bar 同款
-            选择条+WelcomeProjectPop 弹层(筛选/默认工作区锚/浏览文件夹…),登记面走 DirPicker
+            选择条+WelcomeProjectPop 弹层(筛选/默认工作区锚/选择工作目录…),登记面走 DirPicker
             overlay(welcome 同构)。anchor 相对容器使弹层向下展开(dialog 内无 welcome-dock 锚)。
             编辑模式=禁用显示(2026-11-15 用户裁定「复用创建的弹窗,禁用工作区就可以」——创建定死
             不可改,域绑定语义;只示出生根,无下拉无浏览) */}
@@ -449,7 +453,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
           {isEdit ? (
             <div className="sx-sunx-ws-anchor">
               <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Working directory', '工作目录')} disabled>
-                <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+                {isRemoteRoot(edit?.root ?? '') ? <Monitor size={14} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={14} strokeWidth={1.75} aria-hidden="true" />}
                 <span className="wc-pill-label">{editRootLabel}</span>
               </button>
             </div>
@@ -465,7 +469,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
                 setProjOpen((v) => !v);
               }}
             >
-              <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+              {targetRemote ? <Monitor size={14} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={14} strokeWidth={1.75} aria-hidden="true" />}
               <span className="wc-pill-label">{wsLabel}</span>
             </button>
             {projOpen && (

@@ -14,17 +14,20 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { userConfigDir } from './env';
+import { isRemoteRoot } from './root-scheme';
 
 /** 工作区 slug：绝对路径确定性折叠（非安全字符 → '-'，截长 60）+ 12 位摘要尾巴防撞名与超长。
- *  2026-10-23 用户裁定：项目 id 不做旧档兼容（8→12 位，老工作区目录整删重注册即可） */
+ *  2026-10-23 用户裁定：项目 id 不做旧档兼容（8→12 位，老工作区目录整删重注册即可）。
+ *  2026-11-24 远程工作区 SSH §3：`ssh://` 形态 root 不经 path.resolve（会把远程形态解成本地
+ *  相对路径）——原样作折叠/摘要键，远程域与本地域 slug 语义一致、零变化 */
 export function projectSlug(root: string): string {
-  const abs = path.resolve(root);
-  const base = abs
+  const key = isRemoteRoot(root) ? root : path.resolve(root);
+  const base = key
     .replace(/[^A-Za-z0-9._-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60)
     .replace(/-+$/g, '');
-  const digest = crypto.createHash('sha1').update(abs).digest('hex').slice(0, 12);
+  const digest = crypto.createHash('sha1').update(key).digest('hex').slice(0, 12);
   return `${base.length > 0 ? base : 'project'}-${digest}`;
 }
 

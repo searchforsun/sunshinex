@@ -5,7 +5,10 @@ import { ExecOpts, ExecResult, ToolBackend } from '../../types';
 import { Result, ok, fail } from '../../result';
 import { escapeRegExp } from '../../textmatch';
 
-/** process 执行后端：命令与文件 IO 的统一执行面；Docker/SSH 后端同接口预留，1D 不实现 */
+/** process 执行后端：命令与文件 IO 的统一执行面；Docker/SSH 后端同接口预留，1D 不实现。
+ *  文件三面异步化裁定（2026-12-05 远程工作区 spec，types.ts ToolBackend 头注同记）：readFile/
+ *  writeFile/listFiles 改 Promise——SFTP 天生异步，同步签名装不下远程通道往返；本类实现逻辑
+ *  逐字不动仅包 async（已决 Promise 即返，行为零变化），远程形态由 SshBackend 以 SFTP 承载 */
 export class ProcessSandbox implements ToolBackend {
   readonly name = 'process';
 
@@ -126,8 +129,15 @@ export class ProcessSandbox implements ToolBackend {
     });
   }
 
-  readFile(absPath: string): string {
+  /** 读文件（异步化裁定见类头注；fs 实现逐字不动包 async） */
+  async readFile(absPath: string): Promise<string> {
     return fs.readFileSync(absPath, 'utf8');
+  }
+
+  /** 二进制整量读（Task 8 可选面,types.ts 头注裁定同记）：无编码 fs 读,与 builtin 图片分支原
+   *  直读形态逐字节等价（Buffer 原样返回,不经 utf8 解码） */
+  async readFileBuffer(absPath: string): Promise<Buffer> {
+    return fs.readFileSync(absPath);
   }
 
   /** 后台执行（后台任务线）：spawn 后台任务，task_stop 收割；stdout/stderr 增量回调供 TaskRegistry 流式落盘。
@@ -185,13 +195,14 @@ export class ProcessSandbox implements ToolBackend {
     }
   }
 
-  /** 写入含父目录自动创建（维持现行 write 语义） */
-  writeFile(absPath: string, content: string): void {
+  /** 写入含父目录自动创建（维持现行 write 语义；异步化裁定见类头注，调用方必须 await） */
+  async writeFile(absPath: string, content: string): Promise<void> {
     fs.mkdirSync(path.dirname(absPath), { recursive: true });
     fs.writeFileSync(absPath, content, 'utf8');
   }
 
-  listFiles(root: string, pattern: string): string[] {
+  /** 递归枚举（异步化裁定见类头注；遍历实现逐字不动包 async） */
+  async listFiles(root: string, pattern: string): Promise<string[]> {
     const re = new RegExp(globToRegex(pattern));
     const out: string[] = [];
     const walk = (d: string) => {

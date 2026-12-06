@@ -6,8 +6,7 @@
  *  tool_result 与 tool_use 的 callId 配对按发序 FIFO 尽力而为(外部 CLI 输出非契约面)。
  *  分层口径:board 只依赖 ExternalExecutorLike 最小接口(本文件产),真装配在 harness/index.ts;
  *  本文件只依赖 sandbox/tasks/types/executor 接口,零 board 反向引用(无环)。 */
-import type { SessionEvent } from '../../types';
-import type { ProcessSandbox } from '../../harness/security/sandbox';
+import type { SessionEvent, ToolBackend } from '../../types';
 import type { TaskRegistry } from '../../harness/tasks';
 import type { Executor } from '../executor';
 import type { Inbox } from '../inbox';
@@ -19,7 +18,9 @@ export interface ExternalExecutorLike {
 }
 
 interface ExternalCliExecutorDeps {
-  sandbox: ProcessSandbox;
+  /** 执行后端(Task 6 起随 root scheme 可注入 SshBackend):本执行体只消费 execBackground/
+   *  killBackground 两可选成员——缺席(远程后端未实现)在 execute 入口确定降级 unavailable */
+  sandbox: ToolBackend;
   registry: TaskRegistry;
   onEvent?: (e: SessionEvent) => void;
   /** 外部 CLI 命令名,缺省 'claude'(claude code stream-json 方言) */
@@ -216,9 +217,12 @@ export class ExternalCliExecutor implements ExternalExecutorLike, Executor {
       exitCode = code;
       settleExit(code);
     };
-    // 拉起:throw 与 Result fail 均降级 unavailable(CLI 不在 PATH 等)
+    // 拉起:throw 与 Result fail 均降级 unavailable(CLI 不在 PATH 等;后端无 execBackground 同降级)
     let pid = 0;
     try {
+      if (this.deps.sandbox.execBackground === undefined) {
+        return this.settle(ledgerTask.id, { ok: false, reply: 'external executor unavailable: backend has no execBackground', tokens: 0 });
+      }
       const spawned = await this.deps.sandbox.execBackground(
         `${this.command} -p ${shellQuote(task.spec)} --output-format stream-json`,
         { onData, onExit },
@@ -232,7 +236,7 @@ export class ExternalCliExecutor implements ExternalExecutorLike, Executor {
       const kill = (): void => {
         if (pid > 0) {
           try {
-            this.deps.sandbox.killBackground(pid);
+            this.deps.sandbox.killBackground?.(pid);
           } catch {
             // kill 失败吞(进程已死等):调用方 finish 单点已兜底,不向上炸
           }
@@ -255,7 +259,7 @@ export class ExternalCliExecutor implements ExternalExecutorLike, Executor {
     if (this.currentPid === pid) this.currentPid = 0;
     this.stops.delete(task.id);
     if (outcome === 'timeout') {
-      this.deps.sandbox.killBackground(pid); // 进程树收割(sandbox 单点);迟到的 onExit 幂等无害
+      this.deps.sandbox.killBackground?.(pid); // 进程树收割(sandbox 单点);迟到的 onExit 幂等无害
       return this.settle(ledgerTask.id, { ok: false, reply: 'external executor timed out', tokens: tokensSoFar });
     }
     const finished = exitCode === 0 && conclusion !== undefined;
@@ -275,7 +279,7 @@ export class ExternalCliExecutor implements ExternalExecutorLike, Executor {
   /** stop 单点:杀在飞进程(kill 后 sandbox 经 onExit 收口,run 自然终值) */
   private stopCurrent(): void {
     if (this.currentPid > 0) {
-      this.deps.sandbox.killBackground(this.currentPid);
+      this.deps.sandbox.killBackground?.(this.currentPid);
       this.currentPid = 0;
     }
   }

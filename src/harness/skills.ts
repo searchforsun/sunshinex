@@ -5,6 +5,7 @@ import { Result, ok, fail } from '../result';
 import { projectsRoot, resolveDataDir, userSkillsDir } from '../config/data-dir';
 import { homeDir } from '../config/env';
 import { loadEffectivePlugins } from '../config/plugins';
+import { isRemoteRoot } from '../config/root-scheme';
 
 const FRONTMATTER = /^---\s*\n([\s\S]*?)\n---/;
 
@@ -56,8 +57,12 @@ function userSkillDirs(): string[] {
   return [userSkillsDir(), ...USER_SKILL_ROOTS_ASC.map((dot) => path.join(homeDir(), dot, 'skills')).reverse()];
 }
 
-/** 项目技能目录（升序） */
+/** 项目技能目录（升序）。Task 8 远程降级(spec §7「显式降级」,报告同记):远程 root 下五根是
+ *  **远端机**目录——本地 path.join(`ssh://…`) 产杂交串再 existsSync 是垃圾本地探测(spec §3 禁
+ *  本地 path API;现状核证:杂交串探测 existsSync 恒 false 本就静默空),显式早退空清单+头注登记。
+ *  user 根(HOME/覆盖)与 learned 根(本地数据目录 resolveDataDir 对远程 root 的归约)不受影响。 */
 function projectSkillDirs(root: string): string[] {
+  if (isRemoteRoot(root)) return []; // 远程形态不装项目五根(user/learned 照常,见头注)
   return PROJECT_SKILL_ROOTS_ASC.map((dot) => path.join(root, dot, 'skills'));
 }
 

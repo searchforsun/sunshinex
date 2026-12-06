@@ -15,6 +15,18 @@ export function sessionModeLabel(mode: SessionMode): string {
         : t('Full access', '完全访问');
 }
 
+/** 远程 root 提示注脚（remote-workspace-ssh Task 14,spec §9）：full-access 在远程工作区将落到
+ *  远端机器执行——pill 悬浮提示与权限菜单 full-access 行同源注脚（双语键就地成对） */
+export function remoteModeNote(): string {
+  return t('Runs on the remote machine', '将在远程机器执行');
+}
+
+/** pill 悬浮提示（Task 14）：远程 root 且 full-access 时在模式名后追加远程注脚；其余四态零变化 */
+export function sessionModeTip(mode: SessionMode, remoteRoot?: boolean): string {
+  const label = sessionModeLabel(mode);
+  return mode === 'full-access' && remoteRoot === true ? `${label} · ${remoteModeNote()}` : label;
+}
+
 type ModeMenuRow = { separator: true } | { m: SessionMode; label: string; desc: string; icon: JSX.Element; disabled?: boolean };
 
 /** 权限菜单（spec §3.4 四项两段单点——会话内 ComposerPills 与欢迎页 WelcomeComposer 两 pill 同源，
@@ -23,8 +35,10 @@ type ModeMenuRow = { separator: true } | { m: SessionMode; label: string; desc: 
  *  不可选（data-tip=即将可用）。选中派发经 onPick 回调，弹层关闭归调用方（两面关闭时机语义不同）。
  *  allowPlan=false（2026-11-20 定时任务配置）只显三权限档——定时触发无人值守，plan 会挂确认。
  *  leading（2026-11-27 群聊裁定「权限弹层把主对话的搬过来」）：群聊「跟随成员」档复用同一弹层
- *  皮肤——置顶插一行富行（图标+名称+说明），active/onPick 由调用方注入；不传=主对话行为零变化。 */
-export function ModeMenu({ mode, ariaLabel, onPick, allowPlan = true, leading }: { mode: SessionMode | null; ariaLabel: string; onPick: (m: SessionMode) => void; allowPlan?: boolean; leading?: { label: string; desc: string; icon: JSX.Element; active: boolean; onPick: () => void } }): JSX.Element {
+ *  皮肤——置顶插一行富行（图标+名称+说明），active/onPick 由调用方注入；不传=主对话行为零变化。
+ *  remoteRoot（Task 14）：远程工作区（ssh:// 形态根）时 full-access 行说明尾注「将在远程机器执行」
+ *  ——执行面语义变化要落在选择点上，两面（会话内/欢迎页）一个单点注齐。 */
+export function ModeMenu({ mode, ariaLabel, onPick, allowPlan = true, leading, remoteRoot }: { mode: SessionMode | null; ariaLabel: string; onPick: (m: SessionMode) => void; allowPlan?: boolean; leading?: { label: string; desc: string; icon: JSX.Element; active: boolean; onPick: () => void }; remoteRoot?: boolean }): JSX.Element {
   const modeRows: ModeMenuRow[] = [
     ...(allowPlan
       ? ([
@@ -34,7 +48,7 @@ export function ModeMenu({ mode, ariaLabel, onPick, allowPlan = true, leading }:
       : []),
     { m: 'read-only' as const, label: t('Read-only', '只读模式'), desc: t('Read-only analysis, no changes', '只读分析，不改文件'), icon: <Eye size={15} strokeWidth={1.75} aria-hidden="true" /> },
     { m: 'acceptEdits' as const, label: t('Workspace edits', '工作区编辑'), desc: t('Direct edits in-workspace, asks outside', '工作区内直接改，域外需确认'), icon: <ShieldCheck size={15} strokeWidth={1.75} aria-hidden="true" /> },
-    { m: 'full-access' as const, label: t('Full access', '完全访问'), desc: t('Fully automatic, blocks destructive commands', '全自动执行，仅拦破坏性命令'), icon: <Unlock size={15} strokeWidth={1.75} aria-hidden="true" /> },
+    { m: 'full-access' as const, label: t('Full access', '完全访问'), desc: t('Fully automatic, blocks destructive commands', '全自动执行，仅拦破坏性命令') + (remoteRoot === true ? ` · ${remoteModeNote()}` : ''), icon: <Unlock size={15} strokeWidth={1.75} aria-hidden="true" /> },
   ];
   return (
     <div className="sx-menu-pop pill-pop mode-pop" role="menu" aria-label={ariaLabel}>

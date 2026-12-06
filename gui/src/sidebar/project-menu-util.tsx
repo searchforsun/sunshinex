@@ -6,7 +6,8 @@ import { readUsageStats } from '../usage-stats';
 import { useSessionInfoCards } from '../session-info-cards';
 import { zoomScale } from '../ui-zoom';
 import { isTouchMode } from '../touch-hover';
-import { Archive, Check, CircleHelp, Clock, Copy, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Pin } from 'lucide-react';
+import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
+import { Archive, Check, CircleHelp, Clock, Copy, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Monitor, Pin } from 'lucide-react';
 
 /** ProjectMenu 纯助手层（D32 中口径件批 PM-1 平移源,行为零变化）:
  *  模糊匹配/添加工作区图标/已读持久化/显示名与统计行/工作区可见性。 */
@@ -82,6 +83,20 @@ export function PlusAddIcon({ size = 16, strokeWidth = 2 }: { size?: number; str
       <path d="M12 5.5v13" />
       <path d="M5.5 12h13" />
     </svg>
+  );
+}
+
+/** 远程工作区徽标(remote-workspace-ssh Task 14,spec §9):Folder 图标旁 Monitor 小屏标
+ *  + 主机显示名小字(WorkspaceRow.hostName 透传;hostName 空=「主机已删」降级行,仅徽标零字)。
+ *  项目分组组头单消费面(判定走行上 kind==='remote'——T7 数据面口径,不在本件重推 root 谓词)。
+ *  尺寸 14(§13.1 规则 7 icon-min 源码扫描硬门:可点元素内图标 <14 即红;徽标居组头钮内,12 不合规) */
+export function RemoteWsBadge({ hostName }: { hostName?: string }): JSX.Element {
+  const named = hostName !== undefined && hostName !== '';
+  return (
+    <span className="sx-ws-remote" data-remote-ws="1">
+      <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
+      {named && <span className="sx-ws-host">{hostName}</span>}
+    </span>
   );
 }
 
@@ -251,6 +266,9 @@ interface SessionRowInfo {
   readonly chatTitle?: string;
   /** SUNX 所属群组名（2026-11-28 五轮裁定「sunx hover 信息增加群组信息,群组图标+名称」） */
   readonly group?: string;
+  /** remote 行主机显示名(remote-workspace-ssh Task 14):仅项目组行可携(WorkspaceRow.hostName
+   *  透传);Sunx/最近行无主机档案,经 root 谓词给「远程工作区」通用标 */
+  readonly hostName?: string;
 }
 
 /** 会话行悬浮卡(2026-10-26 用户裁定,文本 data-tip 退役):固定宽 280,仅应用宽度不够时收缩
@@ -271,7 +289,19 @@ function SessionHoverCard(props: {
   // 低应用宽度不越视口:余量不足时收缩,下限 120(2026-10-27 用户裁定「不要超出视口」)
   const avail = (window.innerWidth - props.anchor.menuRight - 12) / z;
   const width = Math.max(120, Math.min(280, avail));
-  const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group } = props.info;
+  const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group, hostName } = props.info;
+  // 远程 root 面(Task 14):root 谓词判定(禁手拼 startsWith)——远程行卡=Monitor 图标+主机行
+  // (主机名缺=「远程工作区」通用标,Sunx/最近行同权);路径剥壳显示远端绝对路径,复制仍 URI 原样
+  const remote = rootPath !== undefined && rootPath !== '' && isRemoteRoot(rootPath);
+  let remotePath = rootPath;
+  if (remote && rootPath !== undefined) {
+    try {
+      remotePath = parseRemoteRoot(rootPath).path;
+    } catch {
+      remotePath = rootPath; // 谓词过而解析炸=配置畸变,原样兜底不渲染空行
+    }
+  }
+  const hostLabel = hostName !== undefined && hostName !== '' ? hostName : t('Remote workspace', '远程工作区');
   // 聊天名称行(2026-11-24 用户裁定「会话 id 换成显示聊天名称」):chatTitle 在场=显示名称
   // (截断风险 data-tip 全名;id 复制走行 ⋯ 菜单不设复制钮);缺席=回落 chatId 旧行(带复制)
   const chatName = chatTitle !== undefined && chatTitle !== '' ? chatTitle : chatId;
@@ -321,12 +351,14 @@ function SessionHoverCard(props: {
           </div>
         </>
       )}
+      {/* 远程行(Task 14):Folder 换 Monitor 小屏标,路径段=「主机名(缺=远程工作区通称) · 远端
+          绝对路径」剥壳显示;复制钮仍取 rootPath 原样(ssh:// URI 是机器可用寻址形) */}
       {rootPath !== undefined && rootPath !== '' && (
         <>
           <div className="sx-sess-card-divider" role="separator" />
           <div className="sx-sess-card-path">
-            <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{rootPath}</span>
+            {remote ? <Monitor size={14} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={14} strokeWidth={1.75} aria-hidden="true" />}
+            <span>{remote ? `${hostLabel} · ${remotePath ?? rootPath}` : rootPath}</span>
             <CardCopy text={rootPath} label={chatId !== undefined && chatId !== '' ? t('Copy workspace path', '复制工作区路径') : t('Copy project path', '复制项目地址')} />
           </div>
         </>

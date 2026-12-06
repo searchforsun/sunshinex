@@ -10,11 +10,17 @@ import { writeJsonAtomic } from '../catalog/io';
 import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './session-lifecycle';
 import { readHiddenSlugs } from './workspace-registry';
 import { listSessions } from '../session/journal';
+import { isRemoteRoot, parseRemoteRoot, remotePathStrict, remoteRootOf } from '../config/root-scheme';
 import type { WorkspaceRow } from './daemon';
 
 /** 工作区面 HTTP 处理器（D31 批3 拆分自 daemon.ts 类）：locate（标记文件全盘定位）/create（注册+建
  *  目录+落 SUNSHINE.md）/workspaces 清单/dirpicker 目录浏览——io 两面（send/readJson）；盘符扫描与
  *  标记追踪为模块纯助手。行为零变化（daemon.test 为锚）。
+ *  Task 7（spec 2026-11-24 远程工作区 SSH §3）：create 增 remote 分支（{remote:{hostId,path}}）——
+ *  档案/enabled 门+严格路径校验+一次性通道 stat 后落 workspace.json root=`ssh://` URI,幂等/隐藏档
+ *  摘除与本地分支共用现行代码路径(root 换 URI 串);workspaces 清单行透 kind/hostId/hostName。
+ *  最小面裁定:io 不透 pool/HostStore 本体,只开两根可选访问器(remoteHost/remoteStat,见接口注)——
+ *  handler 侧不做连接管理,daemon 侧收口 ensure/release 配对;两面缺席=远程注册面未装配(400)。
  */
 
 export interface WorkspaceHandlerIo {
@@ -23,6 +29,14 @@ export interface WorkspaceHandlerIo {
   /** 创建/登记成功后的静默补全钩子（2026-10-30：创建提速后加载缺口收口——daemon 侧挂项目 watcher
    *  + 广播 skills 帧；GUI 侧回源 rows/重置 skills 闸）。幂等登记路径同样触发（重新添加也该加载） */
   afterCreate?(root: string): void;
+  /** 远程主机档案查（Task 7）：hostId → {name, enabled}；缺档回 undefined。注册面的「档案+enabled」
+   *  门与 workspaces 清单 hostName 查档共用本单访问器——不透 HostStore 本体（io 面收敛,daemon 持
+   *  唯一实例）。缺席=远程注册面未装配 */
+  remoteHost?(hostId: string): { name: string; enabled: boolean } | undefined;
+  /** 远程一次性 stat（Task 7）：注册面校验远端路径在不在/是不是目录。daemon 侧实现收口
+   *  pool.ensure/release 配对（一次性短暂 stat,stat 后即还;失败以 {ok:false,error:中文} 回——
+   *  HTTP 400 透传归一化文案）。缺席=远程注册面未装配 */
+  remoteStat?(hostId: string, p: string): Promise<{ ok: true; isDirectory: boolean } | { ok: false; error: string }>;
 }
 
 export async function handleWorkspaceLocate(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -85,11 +99,38 @@ async function walkForMarker(roots: string[], token: string, capMs: number): Pro
 export async function handleWorkspaceCreate(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
-  const body = parsed.body as { name?: unknown; path?: unknown };
+  const body = parsed.body as { name?: unknown; path?: unknown; remote?: unknown };
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const extPath = typeof body.path === 'string' ? path.resolve(body.path) : '';
   let root: string;
-  if (extPath !== '') {
+  // Task 7 远程分支（spec §3）:body.remote 在场即走远程注册(remote 优先于 path/name 两形态)——
+  // 顺序铁律:档案/enabled 门 → 严格路径校验(tilde 400,root-scheme 归一化中文文案) → 一次性通道
+  // stat(ensure/release 配对收口在 daemon 侧 io.remoteStat)→ 落 workspace.json root=URI。stat 校验
+  // 是注册面准入的实打(远程 statSync 门在 createSessionIn 已跳过,注册时验一次是唯一远端存在性校验点)
+  const remoteRaw = body.remote;
+  if (remoteRaw !== null && typeof remoteRaw === 'object' && !Array.isArray(remoteRaw)) {
+    const rb = remoteRaw as { hostId?: unknown; path?: unknown };
+    const hostId = typeof rb.hostId === 'string' ? rb.hostId.trim() : '';
+    const remotePath = typeof rb.path === 'string' ? rb.path : '';
+    if (hostId === '' || remotePath === '') return io.send(res, 400, { error: '远程工作区注册需要 remote.hostId 与 remote.path' });
+    if (io.remoteHost === undefined || io.remoteStat === undefined) {
+      return io.send(res, 400, { error: '远程注册面未装配:当前守护进程不支持远程工作区' });
+    }
+    const host = io.remoteHost(hostId);
+    if (host === undefined) return io.send(res, 400, { error: `远程主机不存在(${hostId}):请先在设置 → 远程主机中添加档案` });
+    if (!host.enabled) return io.send(res, 400, { error: `远程主机已禁用:${host.name}——请先启用后再注册工作区` });
+    // 严格形态门(绝对路径/禁 tilde,root-scheme 归一化中文文案)——必须在 remoteRootOf 拼装**前**
+    // 对原始 path 校验:非 '/' 开头的 path 拼进 URI 后 '~' 会被编码进 hostId 段,拼装后再验是马后炮
+    try {
+      remotePathStrict(remotePath);
+    } catch (e) {
+      return io.send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+    }
+    root = remoteRootOf(hostId, remotePath);
+    const st = await io.remoteStat(hostId, remotePath);
+    if (!st.ok) return io.send(res, 400, { error: st.error }); // 连接失败等:归一化中文错误透传
+    if (!st.isDirectory) return io.send(res, 400, { error: '远程路径不存在或不是目录' });
+  } else if (extPath !== '') {
     let st: fs.Stats;
     try {
       st = fs.statSync(extPath);
@@ -103,6 +144,8 @@ export async function handleWorkspaceCreate(io: WorkspaceHandlerIo, req: http.In
     root = path.join(projectsRoot(), name);
     fs.mkdirSync(root, { recursive: true });
   }
+  // 以下与本地分支共用(root 已按形态定形:本地=绝对路径,远程=ssh:// URI)——projectSlug 对远程
+  // root 原样作折叠/摘要键(data-dir 单点裁定),幂等早退按 root 串全等比对,隐藏档摘除按 slug 同名
   const dataDir = path.join(projectsRoot(), projectSlug(root), 'data');
   const wsFile = path.join(dataDir, 'workspace.json');
   // 重新添加即原地加回(2026-10-23):注册命中即从隐藏档摘除——含既有档幂等早退路径,故置于此
@@ -196,8 +239,36 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
     // G14.165 回退:注册表恒全量(欢迎页项目下拉要能选到刚建 0 会话的工作区);
     // 0 会话残渣的隐藏归 GUI 侧栏渲染层(sessionCount>0 门)
     const sessionCount = listSessions(dataDir).length;
+    // Task 7 kind 透出（spec §3,GUI 侧栏远程组消费归 Task 11）:root 谓词推导——`ssh://` 形态=
+    // remote(hostId 自 URI 拆解;hostName 查档案,缺档/已删主机留空串,行仍出列=降级可见);本地=
+    // local;无档历史行(不可 attach)kind 缺省不参与形态分组。响应形状向后兼容(kind 等为新可选
+    // 字段,旧 GUI 忽略)。坏形态 URI(手改档)hostId/hostName 留空不抛——行照出
+    let kind: 'local' | 'remote' | undefined;
+    let hostId: string | undefined;
+    let hostName: string | undefined;
+    if (root !== undefined && isRemoteRoot(root)) {
+      kind = 'remote';
+      try {
+        const hid = parseRemoteRoot(root).hostId;
+        hostId = hid;
+        hostName = io.remoteHost?.(hid)?.name ?? '';
+      } catch {
+        // ssh:// 前缀但形态不合法(无 hostId 段):hostId/hostName 留空,行仍出列
+      }
+    } else if (root !== undefined) {
+      kind = 'local';
+    }
     // createdAt=注册目录创建时刻(birthtime;2026-10-31 用户裁定项目排序「创建时间」维度的数据面)
-    rows.push({ ...(root !== undefined ? { root } : {}), slug: ent.name, mtime: st.mtimeMs, sessionCount, createdAt: st.birthtimeMs });
+    rows.push({
+      ...(root !== undefined ? { root } : {}),
+      ...(kind !== undefined ? { kind } : {}),
+      ...(hostId !== undefined ? { hostId } : {}),
+      ...(hostName !== undefined ? { hostName } : {}),
+      slug: ent.name,
+      mtime: st.mtimeMs,
+      sessionCount,
+      createdAt: st.birthtimeMs,
+    });
   }
   rows.sort((a, b) => b.mtime - a.mtime);
   io.send(res, 200, rows);

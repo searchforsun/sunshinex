@@ -14,7 +14,8 @@ import { ComposerCard } from '../composer/ComposerCard';
 import { useVoiceInput } from '../composer/use-voice-input';
 import { VoiceWaveIcon } from '../composer/VoiceWaveIcon';
 import { useShortcutKeys } from '../shortcuts/store';
-import { ModeMenu, sessionModeLabel } from '../composer/mode-menu';
+import { ModeMenu, sessionModeLabel, sessionModeTip } from '../composer/mode-menu';
+import { isRemoteRoot } from '../root-scheme';
 import { useWelcomeImages } from './use-welcome-images';
 import { ImageLightbox } from '../ImageLightbox';
 import { EffortChip } from '../effort-slider';
@@ -46,7 +47,7 @@ export interface WelcomeGoal {
 /** 欢迎页 composer(Codex home 形,G10 用户裁定二轮):
  *  构图=logo+大标题居中偏上,composer 簇贴底;Choose project 独立圆角条嵌在输入卡上沿之后
  *  (卡盖住条下沿,Codex 叠卡形),点击弹层向上浮出(overlay 不推布局):已注册项目可点选 +
- *  「浏览文件夹…」走原生风格 DirPicker 建新项目;footer 左右分列(+审批 左/模型+圆发送 右) */
+ *  「选择工作目录…」(Task 12 文案)走原生风格 DirPicker 建新项目;footer 左右分列(+审批 左/模型+圆发送 右) */
 export function WelcomeComposer({
   conn,
   presetRoot,
@@ -95,7 +96,7 @@ export function WelcomeComposer({
   const [projOpen, setProjOpen] = useState(false);
   /** 项目弹层筛选(2026-11-11 用户裁定:与分支筛选同款,仅筛不建);开弹层时清空 */
   const [projQuery, setProjQuery] = useState('');
-  /** G14.51 浏览器态服务端目录选择弹层(Browse folders 无桌面壳时) */
+  /** G14.51 浏览器态服务端目录选择弹层(选择工作目录… 无桌面壳时) */
   const [dirOpen, setDirOpen] = useState(false);
   /** + 附加面板(G12 三轮):命令/技能列表浮层(卡顶同宽);文件区需会话,欢迎页不渲染 */
   const [plusOpen, setPlusOpen] = useState(false);
@@ -109,6 +110,11 @@ export function WelcomeComposer({
    *  首次开启弹说明框(益处/代价),armed 后再点即解除。仅 git 项目可开(gitBr 在场判定);
    *  武装态持久(2026-11-12 用户裁定,同项目/分支一族) */
   const [isolate, setIsolate] = useState<boolean>(readPersistedIsolate);
+  /* 远程工作区锚面(Task 14,spec §9;修复环 F1):picked 为 ssh:// 形态时——worktree 隔离入口
+     不渲染(harness T8 服务端单点拒,前端隐藏=双保险;分支 pill 不受累,git 通道 T9 已支持远程);
+     full-access 会话提示注「将在远程机器执行」(pill tip+权限菜单行说明同源注脚)。
+     声明位=隔离态旁(下方 send/doSend 的隔离守卫派生同源,一处可读) */
+  const pickedRemote = picked !== '' && isRemoteRoot(picked);
   const [isoOpen, setIsoOpen] = useState(false);
   /** 发送前切换确认(2026-11-10 用户裁定「选择不切换,发送时统一落地」):非隔离+选了异于当前
    *  的分支 → 弹「切换并发送」(branchDiffStat 代价面;脏树带提交信息框) */
@@ -242,8 +248,10 @@ export function WelcomeComposer({
       return;
     }
     // 隔离但未选异于当前的分支(pick 当前分支=清空选中,treeBranch 缺场即 daemon 静默随机建
-    // worktree-<随机名>)→ 先弹「将创建新分支」确认;留空确认=显式同意随机(一次性通行证)
-    const isolateArmed = isolate === true && gitBr !== null && gitBr.current !== '';
+    // worktree-<随机名>)→ 先弹「将创建新分支」确认;留空确认=显式同意随机(一次性通行证)。
+    // 修复环 F1:远程根(!pickedRemote)即视为未武装——pill 已隐藏而武装态经持久化/本地→远程
+    // 切换仍在,无此守卫会弹「将创建新分支」框/携 worktree=true 发送(daemon 400)
+    const isolateArmed = isolate === true && !pickedRemote && gitBr !== null && gitBr.current !== '';
     if (isolateArmed && selectedBranch === '' && opts?.isoRandom !== true) {
       setIsoNewName('');
       setIsoBranchPending(true);
@@ -256,7 +264,8 @@ export function WelcomeComposer({
     const g = expandedGoal(target);
     if ((g === '' && images.length === 0) || target === '' || busy) return;
     const imgs = images.length > 0 ? images : undefined;
-    const isolateOn = isolate === true && gitBr !== null && gitBr.current !== '';
+    // 修复环 F1:发送单点远程守卫——远程根武装态不落请求(worktree 参数恒 false,载荷无 worktree)
+    const isolateOn = isolate === true && !pickedRemote && gitBr !== null && gitBr.current !== '';
     const treeBranch = isolateOn && selectedBranch !== '' ? selectedBranch : undefined;
     const proceed = (): void => {
       conn
@@ -387,8 +396,9 @@ export function WelcomeComposer({
               )}
             </div>
           )}
-          {/* 工作区隔离 pill(2026-11-10,git 项目才显):武装态高亮;首开弹益处/代价说明框 */}
-          {gitBr !== null && gitBr.current !== '' && (
+          {/* 工作区隔离 pill(2026-11-10,git 项目才显;Task 14:远程 root 不渲染——worktree
+              签出在远程工作区被 harness 显式拒,双保险前端隐藏):武装态高亮;首开弹益处/代价说明框 */}
+          {!pickedRemote && gitBr !== null && gitBr.current !== '' && (
             <button
               type="button"
               className={`composer-pill isolate-pill${isolate ? ' on' : ''}`}
@@ -729,8 +739,9 @@ export function WelcomeComposer({
                   className={'composer-pill' + (mode === 'full-access' ? ' mode-pill-warn' : '')}
                   aria-label="approval mode"
                   aria-expanded={modeOpen}
-                  // D51 G-4:窄栏塌缩(sx-main-narrow)时 tooltip 承载当前模式名——与会话内 pill 同构
-                  data-tip={sessionModeLabel(mode)}
+                  // D51 G-4:窄栏塌缩(sx-main-narrow)时 tooltip 承载当前模式名——与会话内 pill 同构;
+                  // Task 14:远程 root 且 full-access 时追加「将在远程机器执行」注脚
+                  data-tip={sessionModeTip(mode, pickedRemote)}
                   onClick={() => setModeOpen((v) => !v)}
                 >
                   {/* G14.133 分档图标与菜单同源(ModeIcon)——静态 Hand 两套渲染退役;
@@ -744,6 +755,7 @@ export function WelcomeComposer({
                   <ModeMenu
                     mode={mode}
                     ariaLabel="approval mode menu"
+                    remoteRoot={pickedRemote}
                     onPick={(m) => {
                       setMode(m);
                       setModeOpen(false);

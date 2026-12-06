@@ -75,6 +75,9 @@ export interface KernelRuntimeOpts {
    *  HarnessOptions.sunxPeers 同名同域——透传 buildHarness；缺席=两件执行期 NOT_SUPPORTED 降级。
    *  同 channelSend 的转发根修（首版漏转发致新建 sunx 报 NOT_SUPPORTED） */
   sunxPeers?: SunxPeersSeam;
+  /** 执行后端接缝（spec 2026-11-24 远程工作区 SSH §7,Task 6）：`ssh://` root 的远程会话由 serve
+   *  装配链经 backendForRoot 解析后注入（SshBackend）；缺席=Harness 缺省 ProcessSandbox,本地零变化 */
+  backend?: import('../types').ToolBackend;
 }
 
 /** `RunOutcome` 按全局约束登记在 `src/types.ts`（跨模块共享）；此处按原路径再导出，既有 `./runtime` 导入点无需改动 */
@@ -120,6 +123,9 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     // 检查，两键静默丢失——daemon 会话拿不到 send_channel_message / list_sunx_peers / send_sunx_messages）
     ...(opts.channelSend !== undefined ? { channelSend: opts.channelSend } : {}),
     ...(opts.sunxPeers !== undefined ? { sunxPeers: opts.sunxPeers } : {}),
+    // 执行后端透传（Task 6,buildHarness 的 Omit<Partial<HarnessOptions>,'kb'> 形态自动收）：
+    // 缺席=undefined,Harness 缺省 ProcessSandbox,本地装配逐字节不变
+    ...(opts.backend !== undefined ? { backend: opts.backend } : {}),
   });
   // 定时任务创建工具（2026-11-20）：接缝在场即注册（标准会话全量面/太阳面白名单各自生效），
   // 先于 face 派生——sunx 白名单面按 derive 快照取交集，晚注册不会进白名单面

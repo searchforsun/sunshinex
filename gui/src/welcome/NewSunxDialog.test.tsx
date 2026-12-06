@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { useState } from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { NewSunxDialog } from './NewSunxDialog';
 import type { NewSunxConn } from './NewSunxDialog';
 import { RecentsSection } from '../sidebar/project-menu-recents';
@@ -8,7 +8,7 @@ import type { SessionRow } from '../connection';
 
 /**
  * 新建 Sunx 创建弹窗(sunx P1 Task 6;2026-11-15 工作目录改版=欢迎页 useWelcomeWorkspaces 单点
- * 复用+WelcomeProjectPop 弹层):姓名(必填,空禁提交)/工作目录(下拉选已有工作区,浏览文件夹…
+ * 复用+WelcomeProjectPop 弹层):姓名(必填,空禁提交)/工作目录(下拉选已有工作区,选择工作目录…
  * 可添加新目录——壳 IPC pickFolder→createWorkspace 登记,默认锚置顶)/品性(Charter,文本域可空=
  * 仅总章程)。提交 conn.newSession(target,undefined,undefined,undefined,{kind:'sunx',name,charter?})
  * → 成功走既有 openSession 链路打开并关弹窗。附 RECENTS 头钮退役负断言与侧栏 kind 徽标两件
@@ -221,14 +221,14 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     );
   });
 
-  it('浏览文件夹=纯路径选择(2026-11-21 解耦):不登记工作区,载荷 root=所选目录', async () => {
+  it('选择工作目录=纯路径选择(2026-11-21 解耦;2026-11-24 文案改):不登记工作区,载荷 root=所选目录', async () => {
     const conn = makeConn();
     (window as unknown as { sunshinex: unknown }).sunshinex = {
       pickFolder: vi.fn(async () => 'D:/new-dir'),
     };
     render(<Harness conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Choose working directory', '选择工作目录') }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Browse folders…', '浏览文件夹…') }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Choose working directory…', '选择工作目录…') }));
     // 纯选择:零 createWorkspace(项目登记留给发送期 createSession;sunx 域整块不进 /workspaces)
     await waitFor(() => expect(screen.getByText('new-dir')).toBeDefined());
     expect(conn.createWorkspace).not.toHaveBeenCalled();
@@ -236,6 +236,29 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() =>
       expect(conn.newSession).toHaveBeenCalledWith('D:/new-dir', undefined, undefined, undefined, { kind: 'sunx', name: '丁' }),
+    );
+  });
+
+  it('远程工作区行(Task 14,spec §9):下拉行带 🖥 徽标,选中后载荷 root=ssh:// URI 原样透传(daemon 已支持)', async () => {
+    const conn = makeConn();
+    conn.workspaces = vi.fn(async () => [
+      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+      { slug: 'ws-rem', root: 'ssh://h1/home/u/proj', sessionCount: 2 },
+    ]);
+    render(<Harness conn={conn} />);
+    fireEvent.click(await screen.findByRole('button', { name: bi('Choose working directory', '选择工作目录') }));
+    const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
+    // 远程行带 🖥 徽标(basename 显示,ssh:// 前缀不示);本地行零徽标
+    const remRow = within(menu).getByRole('menuitem', { name: 'proj' });
+    expect(remRow.querySelector('.proj-remote')).not.toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: bi('Default workspace', '默认工作区') }).querySelector('.proj-remote')).toBeNull();
+    fireEvent.click(remRow); // 选中远程工作区(确认链零改口)
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '戊' } });
+    fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
+    await waitFor(() =>
+      // 载荷 root=ssh:// URI 原样透传(T6/T7 链;daemon createSession/注册已支持)
+      expect(conn.newSession).toHaveBeenCalledWith('ssh://h1/home/u/proj', undefined, undefined, undefined, { kind: 'sunx', name: '戊' }),
     );
   });
 });

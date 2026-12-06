@@ -10,6 +10,7 @@ import { monacoCodeFontOptions } from '../font-preset';
 import { t } from '../i18n';
 import { FileIcon } from '../file-icon';
 import { isAbsPath, isRemoteExpose, normRel, OPEN_DEFAULT_KEY } from '../ui-util';
+import { isRemoteRoot } from '../root-scheme';
 import { MdImageContext } from './chat/md-render';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { TipButton } from './chat/RunFooter';
@@ -89,6 +90,9 @@ function resolveHref(mdPath: string, href: string): string {
 
 export function Files({ conn, sessionId, initialPath, initialLine, initialLineEnd, lineNonce, root, onOpenFile, closeSelf, onSideAsk }: FilesProps): JSX.Element {
   const [load, setLoad] = useState<LoadState>(EMPTY_LOAD);
+  /** 远程工作区根(Task 14,spec §9):ssh:// 形态会话根——「外部打开」钮不渲染(daemon editors
+   *  直调对远程根 400 拒[T10 面],前端隐藏=双保险);本地路径/缺省零变化 */
+  const rootRemote = root !== undefined && root !== '' && isRemoteRoot(root);
   /** G7 请求序守卫：发号单调节点——发请求 ++,应答落定时号不匹配即过期丢弃 */
   const requestIdRef = useRef(0);
   const theme = useSxTheme();
@@ -312,7 +316,8 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
               >
                 <MoreHorizontal size={14} strokeWidth={1.75} />
               </button>
-              {!isRemoteExpose() && (
+              {/* 远程工作区根不渲染(Task 14):外部打开走本机桌面应用,远端路径不可达 */}
+              {!isRemoteExpose() && !rootRemote && (
                 <button
                   type="button"
                   className="sx-iconbtn"

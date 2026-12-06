@@ -24,6 +24,8 @@ import type {
   PermissionOpInput,
   PluginRow,
   ProviderOpInput,
+  RemoteHost,
+  RemoteHostInput,
   CacheClearResp,
   CacheStatusResp,
   ScheduleDraft,
@@ -93,6 +95,15 @@ export function createConnection(opts: ConnectionOpts): Connection {
     return (await res.json()) as T;
   }
 
+  /** GET 带 opError 应答（remoteDirpicker 专面,Task 12;T11 审查携带收敛）:GET 失败原走 getJson
+   *  裸 status（`<path> -> 400`）丢服务端中文文案——「远程主机未连接…请先连接」类引导直达
+   *  DirPicker 弹窗错误行,须读体透出 {error}。体缺/非 JSON/无 error 字段回落旧格式（opError 容错面） */
+  async function getJsonOp<T>(path: string): Promise<T> {
+    const res = await fetch(`${base}${path}`, { headers: authHeaders });
+    if (!res.ok) throw await opError(path, res);
+    return (await res.json()) as T;
+  }
+
   async function post(path: string, body?: unknown): Promise<void> {
     const res = await fetch(`${base}${path}`, {
       method: 'POST',
@@ -158,6 +169,18 @@ export function createConnection(opts: ConnectionOpts): Connection {
       body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`${path} -> ${res.status}`);
+    return (await res.json()) as T;
+  }
+
+  /** POST 带 JSON 应答+失败 opError（remote 主机面 Task 11）：与 putJson 同纪律——409 重名/
+   *  400 形状·归一化连接失败的服务端中文 {error} 直达 GUI 错误条，不裸显 path->status */
+  async function postJsonOp<T>(path: string, body: unknown): Promise<T> {
+    const res = await fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw await opError(path, res);
     return (await res.json()) as T;
   }
 
@@ -631,6 +654,40 @@ export function createConnection(opts: ConnectionOpts): Connection {
     channelSessions() {
       // 裸 SessionRow[]（sunxSessions 同款消费形，无信封）
       return getJson<SessionRow[]>('/channels/sessions');
+    },
+    // ---- 远程主机面（remote-workspace-ssh Task 11，spec §4/§9）：路径/应答形状与 serve
+    // remote/handlers.ts 逐字对齐；id 恒 encodeURIComponent；schedules/channels 封装形态同款 ----
+    async remoteHosts(): Promise<RemoteHost[]> {
+      // T10 审查裁定契约：应答信封 {hosts:[...]}——解包 body.hosts（行形=布尔位投影，凭据明文不出户）
+      const r = await getJson<{ hosts: RemoteHost[] }>('/remote/hosts');
+      return r.hosts;
+    },
+    remoteHostCreate(input: RemoteHostInput) {
+      // 全量写面：重名 409/形状 400 经 postJsonOp→opError 透出服务端中文文案；成功回投影行（凭据不回显）
+      return postJsonOp<{ ok: true; host: RemoteHost }>('/remote/hosts', input);
+    },
+    remoteHostUpdate(id: string, patch: Partial<RemoteHostInput>) {
+      // 部分更新（缺省字段不动；凭据显式空串=清除语义）——patchJson 失败 opError 同纪律
+      return patchJson<{ ok: true; host: RemoteHost }>(`/remote/hosts/${encodeURIComponent(id)}`, patch);
+    },
+    async remoteHostDelete(id: string): Promise<{ ok: true }> {
+      // deleteSchedule 同款 del+组装 ok；带引用工作区 409（slug 列表随服务端文案透出）/
+      // 未知 id 404 经 opError 透出
+      await del(`/remote/hosts/${encodeURIComponent(id)}`);
+      return { ok: true };
+    },
+    remoteHostTest(id: string) {
+      // 连接测试（已 ready 只探状态不拆线）：失败 400 {ok:false,error} 归一化中文经 postJsonOp 透出
+      return postJsonOp<{ ok: true; state: 'ready' }>(`/remote/hosts/${encodeURIComponent(id)}/test`, {});
+    },
+    remoteDirpicker(host: string, path?: string): Promise<DirPickerResp> {
+      // 远程目录浏览（T12 弹窗数据源）：应答 {path,parent,dirs} 与本地 dirpicker 同形；
+      // host 必带（服务端 400 守卫），path 缺省省参（服务端 '/'，远端根）。
+      // 失败走 getJsonOp→opError 透服务端中文（T11 审查携带:裸 status 丢「远程主机未连接…」
+      // 引导文案,T12 弹窗错误行要原样示出）
+      const q = new URLSearchParams({ host });
+      if (path !== undefined) q.set('path', path);
+      return getJsonOp<DirPickerResp>(`/remote/dirpicker?${q.toString()}`);
     },
     sessionSubmit(id: string, goal: string, images?: string[]): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/submit`, { goal, ...(images !== undefined && images.length > 0 ? { images } : {}) });

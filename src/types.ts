@@ -511,6 +511,10 @@ export interface ExecResult {
   timedOut: boolean;
   /** 超时转后台（后台任务线规格 D5）：timedOut=true 时携带仍存活的子进程，调用方登记后台任务并接管输出流 */
   child?: import('child_process').ChildProcess;
+  /** 远程形态进程句柄（2026-12-04 Task 5 裁定）：SshBackend 无本机 child——超时转后台时以通道
+   *  execId 承载存活远程进程（与 child 互斥单出），后台任务线经 SshBackend.waitBackground(execId)
+   *  收口输出流与退出码、收割经通道 execKill */
+  execId?: string;
   /** 工具结果随行图片（dataURL，MCP image content/截屏回流）：链行 images 通道的数据源；
    *  生产者负责视觉规范编码（≤1568 边/JPEG q0.85），harness 层零转码 */
   images?: string[];
@@ -525,7 +529,9 @@ export interface ExecOpts {
   wrap?: { file: string; args: string[] };
 }
 
-/** Tool 执行后端：命令与文件 IO 的统一执行面（process 现行，Docker/SSH 预留接口位） */
+/** Tool 执行后端：命令与文件 IO 的统一执行面（process 现行，Docker/SSH 预留接口位）
+ *  2026-12-05 远程工作区 spec 裁定：文件三面（readFile/writeFile/listFiles）异步化——SFTP 天生异步，
+ *  同步签名装不下远程通道往返，远程形态由 SshBackend 以 SFTP 承载（本地 ProcessSandbox 包 async，行为零变化） */
 export interface ToolBackend {
   /** 后端标识，如 process / docker / ssh */
   readonly name: string;
@@ -535,12 +541,29 @@ export interface ToolBackend {
   execBackground?(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void }): Promise<Result<{ pid: number }>>;
   /** 按进程组/进程树终止后台任务（task_stop 单点后端） */
   killBackground?(pid: number): void;
-  /** 挂起/恢复后台任务进程树（GUI 暂停钮后端）：win32 走 ntdll 挂起（树枚举），POSIX SIGSTOP/SIGCONT。
-   *  返回 true=树已挂起/恢复（账本据此翻状态），false=进程已死等不可挂起（状态不动） */
-  readFile(absPath: string): string;
-  /** 写入含父目录自动创建（维持现行 write 语义） */
-  writeFile(absPath: string, content: string): void;
-  listFiles(root: string, pattern: string): string[];
+  /** 读文件（异步化裁定见接口头注）：utf8 串；缺档/权限按实现抛原始错误（SshBackend 归一缺档
+   *  为 code:'ENOENT'，Task 8——builtin edit 的缺档引导文案特判依赖 err.code，远程通道原始错误
+   *  无 code 会漏判）。可选成员（2026-12-04 Task 6 随 sandbox:ToolBackend 拓宽上收）——假件/后续后端可缺席 */
+  readFile(absPath: string): Promise<string>;
+  /** 二进制整量读（Task 8 可选面,图片直读承载,报告裁定同记）：readFile 的 utf8 串装不下二进制
+   *  （有损替换字符),builtin read 图片分支原为本地 fs Buffer 直读——远程通道化由此面承载
+   *  （ProcessSandbox=fs.readFileSync 无编码,行为逐字节等价;SshBackend=通道 sftpRead 原生 Buffer,
+   *  缺档同归一 code:'ENOENT'）。缺席=旧假件/后续后端零改动,builtin 回落本地 fs 直读(仅假件可达) */
+  readFileBuffer?(absPath: string): Promise<Buffer>;
+  /** 写入含父目录自动创建（维持现行 write 语义）；调用方必须 await */
+  writeFile(absPath: string, content: string): Promise<void>;
+  /** 递归枚举（相对路径串数组，node_modules/.git/dist 跳过，glob 分段语义） */
+  listFiles(root: string, pattern: string): Promise<string[]>;
+  /** 当前 run 的中止信号装配（运行中断面，两实现 ProcessSandbox/SshBackend 同语义）：submit 装入、
+   *  轮收束/重置清空。可选成员（2026-12-04 Task 6 随 sandbox:ToolBackend 拓宽上收）——假件/后续后端可缺席 */
+  setRunSignal?(signal: AbortSignal | undefined): void;
+  /** 在跑 run 信号外窥（前台阻塞型工具经工厂 getter 接入中断面；无 run 在途 undefined）。可选，缺席=无中断面 */
+  readonly currentRunSignal?: AbortSignal | undefined;
+  /** 远程后台收口透传（2026-12-04 Task 5/6 裁定）：超时转后台的 ExecResult.execId 承载存活远程进程——
+   *  后台账本经它继续等退出与流（SshBackend 实现=channel.execWait 直通）；缺席=后端无远程后台面 */
+  waitBackground?(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }>;
+  /** 远程后台收割（Task 6 接线）：按通道 execKill 杀远程进程树（task_stop 承接）；缺席=无远程后台面 */
+  killExec?(execId: string, signal?: string): void;
 }
 
 /** 权限决策 */

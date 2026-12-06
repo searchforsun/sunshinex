@@ -1,4 +1,4 @@
-import type { AskUserSeam, OutputStyle, SessionKind, SteerLine, SubagentSpawnInput, TodoItem } from '../types';
+import type { AskUserSeam, OutputStyle, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
 import * as path from 'path';
 import { PerceptionEngine } from './perception';
 import { CodedToolError, ToolRegistry, jsonAbsent } from './tools';
@@ -56,6 +56,7 @@ import { loadPermissions } from '../config/permissions';
 import { resolveImageHistoryLimit } from '../config/image-history';
 import { agentTeamsEnabled } from '../config/agent-teams';
 import * as fs from 'fs';
+import { isRemoteRoot } from '../config/root-scheme';
 import { McpHost } from './mcp/client';
 import { hostedPluginServer, isHostedServer } from './plugin-host';
 import type { KnowledgeBase } from './knowledge';
@@ -170,6 +171,12 @@ export interface HarnessOptions {
    *  既有推导（逐字节同今日）。**工作 root 语义不可漂移**——sandbox cwd/safePath 信任根/perception/
    *  worktree 锚仍绑 base，只有持久化数据面走本接缝 */
   dataDir?: string;
+  /** 执行后端接缝（spec 2026-11-24 远程工作区 SSH §7,Task 6）：root scheme 为 `ssh://` 的远程会话
+   *  由 serve 装配链（daemon → session-lifecycle → SessionRuntime.assemble → createKernelRuntime）
+   *  经 backendForRoot 解析后注入 SshBackend——exec/文件工具链全部落 SSH 通道远端。缺席=本地
+   *  ProcessSandbox（既有形态,本地路径零变化）；安全判界仍本地 root 字符串不变（spec §7 治理清单
+   *  的通道化/降级面归后续任务） */
+  backend?: ToolBackend;
 }
 
 /** Harness 门面：聚合五大能力，上层只依赖此门面 */
@@ -177,7 +184,9 @@ export class Harness {
   readonly perception: PerceptionEngine;
   readonly tools: ToolRegistry;
   readonly security: SecurityGuard;
-  readonly sandbox: ProcessSandbox;
+  /** 执行后端（ToolBackend 单点:ProcessSandbox | SshBackend）——SafetyChain/backend 工具面/exec
+   *  后台账本统一消费;Task 6 起随 opts.backend 注入,缺席=本地形态零变化 */
+  readonly sandbox: ToolBackend;
   readonly safety: SafetyChain;
   readonly context: ContextManager;
   /** 主模型适配器（TUI/GUI 装配 planner 等子运行时复用） */
@@ -290,7 +299,9 @@ export class Harness {
     const ledger = new RunLedger(store);
     this.perception = new PerceptionEngine(base);
     this.tools = new ToolRegistry();
-    this.sandbox = new ProcessSandbox();
+    // 装配点一行分支(spec §7 BackendFactory 锚,Task 6):注入后端优先,缺席=本地 ProcessSandbox——
+    // SafetyChain/skill/团队 facade 的 base 不动,安全判界仍本地 root 字符串
+    this.sandbox = opts.backend ?? new ProcessSandbox();
     // MCP 登记制闸门构造期同步注入（两级 mcp.json ∪ 插件贡献，一次合成避免双算——userServerNames 传用户名单名集合，
     // 插件同名 server 被用户遮蔽）：guard 在工具注册前即持名单。
     // enabled=false 整机停用（2026-10-26）：guard 名单与装配面同跳过——停用服务器的工具既不注册也不放行
@@ -516,6 +527,30 @@ export class Harness {
       for (const w of fresh) reportedMcpWarnings.add(w);
       return fresh;
     };
+    // SUNSHINE.md 通道预热合成（Task 8;审查 I-1 控制器裁定「每 run 重 warm」,loader.ts 头注同记）:
+    // 远程 root 的装配链全同步,SFTP 读只能落异步点——mcpReady 是每 run 入口恒经的 await 点
+    // (engine.run 首节点前),借它合成「重 warm(≤5 次 sftpRead/run 根档+import)→ 内容变更才重建快照」:
+    // 一致不 reload(防 ctx-snap 刷屏),/init 经通道写盘后下一 run 即生效(本地 /init reloadContext
+    // 刷新点语义对齐)。回种过的快照不重建(冻结语义=本地 attach 同款:回种基线随档走,磁盘 diff 交
+    // 漂移检测如实尾追)。预热失败不挡 run(降级=无项目指令层,与缺档同形——通道抖动不应炸装配);
+    // 本地形态 warmRemote no-op,合成层恒零开销直通。
+    const sunshineWarmReady = isRemoteRoot(base)
+      ? async (): Promise<void> => {
+          try {
+            const changed = await this.context.loader.warmRemote(this.sandbox);
+            if (changed && !this.context.snapshotRestored) this.context.reloadContext();
+          } catch {
+            /* 预热失败降级为无项目指令层(缺档同形),不挡 run */
+          }
+        }
+      : undefined;
+    if (sunshineWarmReady !== undefined) {
+      const baseMcpReady = this.mcpReady;
+      this.mcpReady = async () => {
+        await sunshineWarmReady();
+        return baseMcpReady();
+      };
+    }
     this.settleHooks = {
       settle: (r: SettlePayload) => this.pipeline.enqueue({ kind: 'learned', ...r }),
       settleMemory: (r: SettlePayload) => this.pipeline.enqueue({ kind: 'memory', ...r }),

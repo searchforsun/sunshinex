@@ -12,7 +12,7 @@ import { useShortcutKeys } from '../../shortcuts/store';
 import { useVoiceInput } from '../../composer/use-voice-input';
 import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
 // ModeIcon 值回引宿主(调用期解绑,EntryViews 同款先例;Chat 原路径再导出保 WelcomeComposer 消费)
-import { ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
+import { ModeMenu, sessionModeLabel, sessionModeTip } from '../../composer/mode-menu';
 import { ModeIcon } from '../Chat';
 
 /** composer 双 pill 簇(D32 第六批批F-1 自 Chat.tsx 平移,行为零变化):左=+附加面板/审批模式,
@@ -31,11 +31,17 @@ interface PillsLeftProps {
   readonly sessionId: string;
   /** false=不列计划模式（Sunx） */
   readonly allowPlan?: boolean;
+  /** 远程工作区根（Task 14,spec §9）：true=会话根为 ssh:// 形态——full-access 的 pill 悬浮提示
+   *  与权限菜单行说明注「将在远程机器执行」（缺省/本地=零注脚,行为零变化） */
+  readonly remoteRoot?: boolean;
 }
 
 export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?: boolean; dockOpen?: boolean; onToggleDock?: () => void }): JSX.Element {
   const { pillOpen, setPillOpen, sessMode, setSessMode, conn, sessionId } = props;
   const modeLabel = sessionModeLabel(sessMode);
+  // 悬浮提示与标签分叉(Task 14):远程 root 且 full-access 时 tip 追加「将在远程机器执行」注脚,
+  // pill 标签仍裸模式名(窄栏塌缩面 tip 承载文案,同构不塌行)
+  const modeTip = sessionModeTip(sessMode, props.remoteRoot);
   return (
           <div className="composer-pills">
             {/* 与欢迎页同构(G12 三轮):+ 开附加面板(卡顶同宽浮层:命令/技能/文件) */}
@@ -56,7 +62,7 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
                 className={'composer-pill' + (sessMode === 'full-access' ? ' mode-pill-warn' : '')}
                 aria-label="session mode"
                 aria-expanded={pillOpen === 'mode'}
-                data-tip={modeLabel}
+                data-tip={modeTip}
                 onClick={() => setPillOpen((v) => (v === 'mode' ? null : 'mode'))}
               >
                 <ModeIcon mode={sessMode} />
@@ -69,6 +75,7 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
                   mode={sessMode}
                   ariaLabel="session mode menu"
                   allowPlan={props.allowPlan !== false}
+                  remoteRoot={props.remoteRoot}
                   onPick={(m) => {
                     setPillOpen(null);
                     setSessMode(m);

@@ -19,6 +19,8 @@ import type {
   PermissionOpInput,
   PluginRow,
   ProviderOpInput,
+  RemoteHost,
+  RemoteHostInput,
   CacheClearResp,
   CacheStatusResp,
   ScheduleDraft,
@@ -199,6 +201,31 @@ export interface Connection {
   /** GET /channels/sessions：通道域会话枚举（侧栏「通道」组数据源）——应答=裸 SessionRow[]
    *  （GET /sunx/sessions 同款无信封；行 root=域目录 GUI attach 直寻址，kind 钉 'channel'） */
   channelSessions(): Promise<SessionRow[]>;
+  /** 远程主机面（remote-workspace-ssh Task 11，spec §4/§9）：daemon /remote* 运维端点全封装——
+   *  主机 CRUD / 连接测试 / 远程目录浏览。读面恒布尔位投影（凭据明文不出户，见 RemoteHost）；
+   *  写面错误（400 形状门/409 重名·工作区引用/400 归一化连接失败）以 HTTP 失败抛错且透出
+   *  服务端中文 {error} 文案（opError 纪律，不裸显 path->status）；T12 DirPicker 弹窗/
+   *  T13 设置 pane/T14 侧栏徽标全消费本面 */
+  /** GET /remote/hosts：主机档案全列+池状态投影——T10 契约应答信封 {hosts:[...]}，解包
+   *  body.hosts（行形 RemoteHost，state/lastError 随行） */
+  remoteHosts(): Promise<RemoteHost[]>;
+  /** POST /remote/hosts body=RemoteHostInput（全量，id 由 store 生成）：重名 409 {error}/形状
+   *  400 {error} 以 HTTP 失败抛错；成功 200 {ok:true,host}（行形同读面，凭据不回显） */
+  remoteHostCreate(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
+  /** PATCH /remote/hosts/:id body=Partial<RemoteHostInput>（部分更新，缺省字段不动；凭据显式
+   *  空串=清除语义）：未知 id 404/重名 409/空 patch 400 以 HTTP 失败抛错；成功 200 {ok:true,host} */
+  remoteHostUpdate(id: string, patch: Partial<RemoteHostInput>): Promise<{ ok: true; host: RemoteHost }>;
+  /** DELETE /remote/hosts/:id：带引用工作区 409 {error}（slug 列表随服务端文案透出——GUI 据此
+   *  引导先移引用）/未知 id 404；成功 200 {ok:true}（连接面随档案立即收线，daemon 侧裁定） */
+  remoteHostDelete(id: string): Promise<{ ok: true }>;
+  /** POST /remote/hosts/:id/test：连接测试（已 ready 只探状态不拆线——test 面引用计数硬约束）；
+   *  成功 200 {ok:true,state:'ready'}；连接失败 400 {ok:false,error}（归一化中文文案经 opError
+   *  直达 GUI 错误条）、未知 id 404 */
+  remoteHostTest(id: string): Promise<{ ok: true; state: 'ready' }>;
+  /** GET /remote/dirpicker?host=&path=（T12 远程目录弹窗数据源）：应答 {path,parent,dirs} 与本地
+   *  dirpicker 同形（DirPickerResp）；host 必带（服务端 400 守卫），path 缺省省参（服务端 '/',
+   *  远端根）；目录名码点序，仅目录入列（逐项 stat 过滤，服务端裁定） */
+  remoteDirpicker(host: string, path?: string): Promise<DirPickerResp>;
   /** GET /sessions/recent：跨工作区扁平最近会话（G10-C2 侧栏 Recents 区） */
   recentSessions(): Promise<Array<SessionRow & { root: string; slug: string }>>;
   /** GET /session/:id/model：模型 pill 数据源(G10-C4;choices 空=不可切)。

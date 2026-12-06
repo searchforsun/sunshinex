@@ -1,0 +1,101 @@
+import { describe, it, expect } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { setLanguage } from '../i18n';
+import { ProjectsSection } from './project-menu-projects';
+import type { SessionRow, WorkspaceRow } from '../connection';
+import { applyDeveloperMode } from '../developer-mode';
+
+// i18n 语言钉:断言走中文文案(project-menu-sunx.test 同款先例)
+setLanguage('zh');
+
+/**
+ * 项目分组远程徽标 + 行信息卡主机名(remote-workspace-ssh Task 14,spec §9):
+ * ①远程工作区组头 Folder 图标旁 Monitor 徽标(+主机显示名小字;名缺=仅徽标),本地组零徽标;
+ * ②组内会话行悬浮卡消费 hostName(WorkspaceRow 透传;本地组行无主机行)。
+ * 排序/折叠/归档/移除/钉选全为现行语义(数据按现行 WorkspaceRow 出列),本文件只锁视觉面。
+ */
+
+const FIXED_TS = 1_728_000_000_000;
+
+/** 行夹具:本地/远程(带主机名)/远程(主机名空=「主机已删」降级行,T7 数据面如实出列) */
+const localRow: WorkspaceRow = { slug: 'loc', root: 'D:/w/loc', mtime: 1, sessionCount: 1, kind: 'local' };
+const remoteRow: WorkspaceRow = { slug: 'rem', root: 'ssh://h1/home/u/proj', mtime: 2, sessionCount: 2, kind: 'remote', hostId: 'h1', hostName: 'web-01' };
+const remoteNoNameRow: WorkspaceRow = { slug: 'rem2', root: 'ssh://h2/srv/x', mtime: 3, sessionCount: 0, kind: 'remote', hostId: 'h2' };
+
+function sess(id: string): SessionRow {
+  return { id, file: `${id}.jsonl`, updatedAt: FIXED_TS, firstUser: `会话 ${id}` } as SessionRow;
+}
+
+function renderProjects(rows: WorkspaceRow[] | null, over: Partial<Parameters<typeof ProjectsSection>[0]> = {}) {
+  return render(
+    <ProjectsSection
+      projectsOpen
+      onToggleProjects={() => undefined}
+      busy={false}
+      onAddWorkspace={() => undefined}
+      actionError=""
+      rows={rows}
+      listError=""
+      openSlugs={new Set(['rem', 'loc'])}
+      sessionsBySlug={{}}
+      sessionsErrorBySlug={{}}
+      showAllBySlug={{}}
+      onGroupShowMore={() => undefined}
+      onRemoveWorkspace={() => undefined}
+      onOpenDirectory={() => undefined}
+      activeRoot=""
+      activeSessionId=""
+      runningIds={new Set()}
+      journalOfSession={new Map()}
+      isUnseen={() => false}
+      onToggleGroup={() => undefined}
+      onComposeIn={() => undefined}
+      onAttach={() => undefined}
+      onArchiveRow={() => undefined}
+      pinnedIds={new Set()}
+      onPinRow={() => undefined}
+      {...over}
+    />,
+  );
+}
+
+describe('ProjectsSection 远程工作区徽标(Task 14,spec §9)', () => {
+  it('组头徽标:kind=remote 组显 Monitor 徽标+主机名小字;本地组零徽标;主机名空=仅徽标', () => {
+    const { container } = renderProjects([localRow, remoteRow, remoteNoNameRow]);
+    // 两个远程组各一枚徽标;徽标内 svg(Monitor)在场
+    const badges = container.querySelectorAll('.sx-ws-remote');
+    expect(badges.length).toBe(2);
+    for (const b of badges) expect(b.querySelector('svg')).not.toBeNull();
+    // 主机名小字仅随有名字的远程组(web-01);无名远程组仅徽标零主机字
+    expect(screen.getByText('web-01')).toBeDefined();
+    expect(container.textContent).not.toContain('h2');
+    // 本地组头(.sx-ws-folder)无徽标伴随
+    const localHead = container.querySelector('[data-root="D:/w/loc"]');
+    expect(localHead).not.toBeNull();
+    expect(localHead!.querySelector('.sx-ws-remote')).toBeNull();
+  });
+
+  it('组内会话行悬浮卡主机名:远程组行卡显主机名+Monitor;本地组行卡无主机行(信息卡开=开发者模式)', () => {
+    applyDeveloperMode(true); // 信息卡缺省开但普通态恒关(devGated)——测试钉开发者模式
+    try {
+      const { container } = renderProjects([remoteRow, localRow], {
+        sessionsBySlug: { rem: [sess('j1')], loc: [sess('j2')] },
+      });
+      const summaries = container.querySelectorAll('.session-summary');
+      expect(summaries.length).toBe(2); // 两行(默认 updated 序:rem mtime 新在前)
+      // 卡定位走行 li 内(卡挂在自己 li 里;两行 hover 态互不串档,行间查询逐行圈定)
+      fireEvent.mouseEnter(summaries[0]!); // 远程组行 → 卡带主机名
+      const card = summaries[0]!.closest('li')!.querySelector('.sx-sess-card');
+      expect(card).not.toBeNull();
+      expect(card!.textContent).toContain('web-01');
+      fireEvent.mouseLeave(summaries[0]!);
+      fireEvent.mouseEnter(summaries[1]!); // 本地组行 → 卡无主机字
+      const localCard = summaries[1]!.closest('li')!.querySelector('.sx-sess-card');
+      expect(localCard).not.toBeNull();
+      expect(localCard!.textContent).not.toContain('web-01');
+      fireEvent.mouseLeave(summaries[1]!);
+    } finally {
+      applyDeveloperMode(false);
+    }
+  });
+});

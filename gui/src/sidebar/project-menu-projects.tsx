@@ -6,7 +6,7 @@ import { isRemoteExpose } from '../ui-util';
 import { Archive, ChevronRight, Folder, FolderOpen, FolderTree, MoreHorizontal, SquarePen, X } from 'lucide-react';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
 import { SessionRowMenu } from './session-row-menu';
-import { FolderAddIcon, visibleWorkspaces, wsName } from './project-menu-util';
+import { FolderAddIcon, RemoteWsBadge, visibleWorkspaces, wsName } from './project-menu-util';
 
 /** 项目排序模式(2026-10-31 用户裁定三选):created=创建时间新→旧 / updated=更新时间新→旧 /
  *  natural=名称自然顺序;选择持久化 localStorage */
@@ -227,6 +227,10 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                       <span className="sx-ws-folder" aria-hidden="true">
                         {groupOpen ? <FolderOpen size={16} strokeWidth={1.75} /> : <Folder size={16} strokeWidth={1.75} />}
                       </span>
+                      {/* 远程工作区徽标(Task 14,spec §9):Folder 旁 Monitor 小屏标+主机名小字
+                          (kind==='remote' 判据;hostName 空=仅徽标)——混排分组排序/折叠/归档/移除/
+                          钉选语义零改动,数据按现行 WorkspaceRow 出列 */}
+                      {row.kind === 'remote' && <RemoteWsBadge hostName={row.hostName} />}
                       <span className="ws-slug sx-ws-name">{wsName(row)}</span>
                     </button>
                     {/* 2026-10-28 用户裁定:计数徽章移出组头按钮,作为行内均匀项贴 ⋯ 簇左侧
@@ -319,6 +323,8 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                                 steps: sr.steps,
                                 createdAt: sr.createdAt,
                                 rootPath: sr.root !== undefined && sr.root !== '' ? sr.root : root,
+                                // 主机名随组(Task 14):远程组行卡显主机显示名(本地组不落键,卡面零变化)
+                                ...(row.kind === 'remote' && row.hostName !== undefined && row.hostName !== '' ? { hostName: row.hostName } : {}),
                               }}
                               updatedAt={sr.updatedAt}
                               active={active}

@@ -11,8 +11,9 @@ import { isWithin } from '../paths';
  *  （预览语义而非 413——Ruling 1 修正：截断标记让 GUI 呈现「文件过大已截断」而非直接拒读） */
 export const MAX_PREVIEW_BYTES = 512 * 1024;
 
-/** 二进制探测窗（首 8KB）：UTF-8 文本不含 \0，命中即按二进制拒（415）——预览面只服务文本 */
-const BINARY_PROBE_BYTES = 8 * 1024;
+/** 二进制探测窗（首 8KB）：UTF-8 文本不含 \0，命中即按二进制拒（415）——预览面只服务文本。
+ *  导出(Task 9):远程文件读面(sendFilePayloadRemote)同窗同判,截断/二进制语义逐字段对齐 */
+export const BINARY_PROBE_BYTES = 8 * 1024;
 
 /** 静态缺失提示（G1 裁定恒定文案；G3 起 dist-gui 在场则 GET 挂静态，缺场仍回此形态） */
 export const GUI_ASSETS_HINT = 'GUI assets not built — run pnpm --filter gui build (G2)';

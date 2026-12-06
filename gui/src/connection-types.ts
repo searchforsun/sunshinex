@@ -154,6 +154,53 @@ export interface WorkspaceRow {
   sessionCount: number;
   /** 注册目录创建时刻(birthtimeMs;旧 daemon 不带=可缺省,排序「创建时间」维度回退 mtime) */
   createdAt?: number;
+  /** 工作区形态(remote-workspace-ssh T7,spec §3;daemon root 谓词推导):'remote'=SSH 远程主机
+   *  工作区('ssh://' 形态 root)、'local'=本地;缺席=旧 daemon/无档历史行(不参与形态分组)——
+   *  侧栏徽标(T14)判据单点 */
+  kind?: 'local' | 'remote';
+  /** remote 行:主机档案 id(root URI 拆解;缺档/已删主机行仍出列——降级可见) */
+  hostId?: string;
+  /** remote 行:主机显示名(HostStore 档案查;空串=「主机已删」占位渲染判据) */
+  hostName?: string;
+}
+
+// ─── 远程主机面（remote-workspace-ssh Task 11，spec §4/§9；字段形与 serve remote/handlers.ts 应答同形，gui 不跨层引 serve 类型） ─────────────────────────
+
+/** 远程主机连接池档位（对齐 serve connection-pool PoolEntryPhase）：hosts 列表随行的池最近观测投影 */
+export type RemoteHostState = 'idle' | 'connecting' | 'ready' | 'error';
+
+/** GET/POST/PATCH /remote/hosts 行（对齐 serve RemoteHostView 投影）。**凭据不出户**：内联
+ *  password/keyPassphrase 永不回传，只报 hasPassword/hasPassphrase 布尔位（HostStore 档 0600
+ *  落盘同源裁定）；keyPath 缺席=auth:'key' 未配路径（矛盾在连接期归一化报错，服务端不替用户猜）。
+ *  hasPassphrase/hasPassword/state 必有（T13 携带清偿：以 T10 serve handlers.ts hostView 投影为
+ *  准——三键恒在场，state 缺池按 'idle' 落键；gui 可选声明与 serve 必有投影不符，收窄对齐）；
+ *  lastError=池最近错误，仅 error 行随带（缺席=无错） */
+export interface RemoteHost {
+  id: string;
+  name: string;
+  host: string;
+  port?: number;
+  auth: 'agent' | 'key' | 'password';
+  keyPath?: string;
+  hasPassphrase: boolean;
+  hasPassword: boolean;
+  enabled: boolean;
+  state: RemoteHostState;
+  lastError?: string;
+}
+
+/** POST（全量）/PATCH（部分）写面载荷（对齐 serve hostFieldError 形状门）：create 必备
+ *  name/host/auth；update 走 Partial——缺省字段不动，keyPath/keyPassphrase/password 显式空串=
+ *  清除语义（服务端裁定）；port 1-65535 整数、auth 三值由服务端 400 守卫（文案恒中文） */
+export interface RemoteHostInput {
+  name: string;
+  host: string;
+  port?: number;
+  auth: 'agent' | 'key' | 'password';
+  keyPath?: string;
+  keyPassphrase?: string;
+  password?: string;
+  enabled?: boolean;
 }
 
 /** GET /sessions?root= 行（T2，对齐主仓 session/journal.ts SessionMeta 实际返回）：id=journal id；

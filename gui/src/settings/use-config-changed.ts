@@ -34,12 +34,15 @@ export interface ConfigChangedSource {
 function zeroTicks(): Record<ResourceKind, number> {
   // teams 键自 2026-11-04 agents-teams P1 起为正式消费面——TeamsPane 经 refreshTick.teams 订阅
   // (config-changed 重拉信号,SettingsShell renderPane 下发);键位不再是并行 WIP 预留位
-  return { mcp: 0, agents: 0, teams: 0, plugins: 0, skills: 0, providers: 0, permissions: 0, settings: 0, sunshine: 0 };
+  // remote-hosts 键自 2026-11-24 remote-workspace-ssh T10 起——主机 CRUD 直发帧,T13 设置 pane
+  // 收帧重拉主机清单(Task 11 连接面随 wire ResourceKind 扩段补键)
+  return { mcp: 0, agents: 0, teams: 0, plugins: 0, skills: 0, providers: 0, permissions: 0, settings: 0, sunshine: 0, 'remote-hosts': 0 };
 }
 
 /** 资源种类全集(守卫面零分配——帧热路径不建对象;teams 键 2026-11-04 起由 TeamsPane 在场消费;
- *  sunshine 键 2026-11-05 起由全局规范面板消费——外部/他窗改全局 SUNSHINE.md 即重拉) */
-const RESOURCE_KEYS: ReadonlyArray<ResourceKind> = ['mcp', 'agents', 'teams', 'plugins', 'skills', 'providers', 'permissions', 'settings', 'sunshine'];
+ *  sunshine 键 2026-11-05 起由全局规范面板消费——外部/他窗改全局 SUNSHINE.md 即重拉;
+ *  remote-hosts 键 2026-11-24 T10 起由 /remote handlers 直发——GUI 主机清单重拉信号) */
+const RESOURCE_KEYS: ReadonlyArray<ResourceKind> = ['mcp', 'agents', 'teams', 'plugins', 'skills', 'providers', 'permissions', 'settings', 'sunshine', 'remote-hosts'];
 
 /** 资源种类守卫:gui 建模外的 resource 字符串归 null(帧静默忽略) */
 function asResourceKind(v: string): ResourceKind | null {

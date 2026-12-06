@@ -3,6 +3,7 @@ import { Archive, ArchiveRestore, Check, ChevronDown, Code2, Copy, GitCompare, H
 import { icons as vscodeIcons } from '@iconify-json/vscode-icons';
 import { t } from '../../i18n';
 import { editorIconCached, editorIconPut, isRemoteExpose, OPEN_DEFAULT_KEY } from '../../ui-util';
+import { isRemoteRoot } from '../../root-scheme';
 import { SESSION_KIND_SUNX } from '../../connection';
 import type { Connection } from '../../connection';
 import type { NavControls } from '../../nav-history';
@@ -146,6 +147,11 @@ interface ChatTopbarProps {
  *  App/会话 hook 的稳定回调)与打字无关,memo 让按键帧整段跳过重渲 */
 export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.Element {
   const { fixedTitle, titleEditing, titleDraft, setTitleDraft, commitTitle, setTitleEditing, displayTitle, sessionKind, onAdoptTitle, sessionId, channelChatId, blocks, computerUseActive, conn, onOpenTab, onOpError, archived, onArchive, journalId, root, onSessionsMutated, pins: pinsList, persistPins, menuClosed, onToggleMenu, nav, changesTotal, onOpenGroupChat } = props;
+  // 远程工作区根(Task 14,spec §9):ssh:// 形态会话根——「打开」分体钮(资源管理器/编辑器)不渲染,
+  // 编辑器清单探测同拍跳过(daemon editors 直调对远程根 400 拒[T10 面],前端隐藏=双保险);
+  // root==='default' 字面量与本地路径不受影响,远程暴露模式既有隐藏面不变。
+  // 声明位=解构后即刻(编辑器探测 effect 依赖数组渲染期求值,后置 const 落 TDZ)
+  const rootRemote = root !== undefined && root !== '' && isRemoteRoot(root);
   /** 「编辑 Sunx」双模式弹窗编辑态(2026-11-15 用户裁定「复用创建弹窗,禁用工作区」;portal 自挂,
    *  挂载点随 header 尾。原 CharterDialog 退役——功能并入 NewSunxDialog 编辑模式) */
   const [charterOpen, setCharterOpen] = useState(false);
@@ -180,7 +186,8 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
   /** 预取前置(2026-10-28 用户反馈:菜单首开才拉,窗口期渲染 1/4 加载态):进入会话即拉
     应用列表+逐个原生图标——菜单打开时全部热数据 */
   useEffect(() => {
-    if (isRemoteExpose() || typeof conn.editorsList !== 'function') return; // 远程模式隐藏本地打开入口；测试桩/旧 daemon 优雅跳过
+    // 远程模式/远程工作区根(Task 14)隐藏本地打开入口——探测一并跳过;测试桩/旧 daemon 优雅跳过
+    if (isRemoteExpose() || rootRemote || typeof conn.editorsList !== 'function') return;
     let alive = true;
     void conn
       .editorsList()
@@ -194,7 +201,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
     return () => {
       alive = false;
     };
-  }, [conn, onOpError]);
+  }, [conn, onOpError, rootRemote]);
   const toggleEditorMenu = (anchor: HTMLElement): void => {
     if (editorMenu !== null) {
       setEditorMenu(null);
@@ -438,8 +445,9 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
           </button>
         )}
         {/* 「打开」分体钮:常驻顶栏(工作区功能不随菜单开关隐现);主钮=默认应用开工作区,
-            ∨=已装预设菜单(✓=当前默认,点选即换即开)。远程模式隐藏(在手机端打开桌面应用无意义且占窄顶栏) */}
-        {(fixedTitle === '' || isRemoteExpose() ? null : (
+            ∨=已装预设菜单(✓=当前默认,点选即换即开)。远程模式隐藏(在手机端打开桌面应用无意义且占窄顶栏);
+            远程工作区根同样隐藏(Task 14:桌面应用打不开远端路径,直调 400 双保险前端隐藏) */}
+        {(fixedTitle === '' || isRemoteExpose() || rootRemote ? null : (
         /* 2026-10-27 用户裁定:辅助对话(fixedTitle==='')去掉工作区应用选择分体钮——旁路面不操作工作区 */
         <span className="sx-open-split" style={{ opacity: root === undefined || root === '' ? 0.4 : 1 }}>
           <button

@@ -8,8 +8,11 @@ export type Scope = 'global' | 'project';
 
 /** catalog 面覆盖的资源种类；'teams' = 预定义智能体团队（catalog/teams 写通知，Task 3）——watcher
  *  侧 teams 目录映射 P1 已接线（watch.ts mapFilename teams 段 + watchGlobal/watchProject teams
- *  子目录 spec），teams 写经 notifyCatalogWrite 直发帧 + watcher suppress 防回声，与 agents 同套 */
-export type ResourceKind = 'mcp' | 'agents' | 'plugins' | 'skills' | 'providers' | 'permissions' | 'settings' | 'teams' | 'sunshine';
+ *  子目录 spec），teams 写经 notifyCatalogWrite 直发帧 + watcher suppress 防回声，与 agents 同套；
+ *  'remote-hosts' = 远程主机档案（Task 10，spec §4 HTTP 面）——daemon 侧变更由 /remote handlers
+ *  直发帧（schedules/channels 直发先例；remote-hosts.json 不入 watcher mapFilename，外部直改档
+ *  无帧与 schedules.json 同口径），GUI 收帧重拉主机清单 */
+export type ResourceKind = 'mcp' | 'agents' | 'plugins' | 'skills' | 'providers' | 'permissions' | 'settings' | 'teams' | 'sunshine' | 'remote-hosts';
 
 /**
  * 列举产物：entries + warnings（D7 容错口径的列举形态——缺文件/畸形条目不算错，

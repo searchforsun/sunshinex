@@ -3,15 +3,21 @@ import { execFileSync, spawn } from 'node:child_process';
 import * as http from 'node:http';
 import * as path from 'node:path';
 import type { SessionRuntime } from './session';
-import { MAX_PREVIEW_BYTES, insideTrustedRoots, realPathOf, readFileBounded } from './daemon-static';
+import { MAX_PREVIEW_BYTES, insideTrustedRoots, realPathOf, readFileBounded, BINARY_PROBE_BYTES } from './daemon-static';
 import { urlOf } from './daemon-wire';
 import { projectsRoot, resolveDataDir } from '../config/data-dir';
 import { imageMimeOf, READ_IMAGE_MAX_BYTES } from '../images';
+import { remoteChannelOf, remoteJoin, shellSafeArg, shq } from './remote-route';
+import { remoteRootPathStrict } from '../config/root-scheme';
+import type { RemoteChannel } from './remote/connection-pool';
 
 /** 会话文件面 HTTP 处理器（D31 批2 拆分自 daemon.ts 类）：/file 只读预览（信任根判界+有界读+
  *  变更集定位）、/diff 双变更对比、/tree 工作区树——io 仅 send/sessionFor 两面，判界与有界读原语
  *  消费 daemon-static 叶子；行为零变化（daemon.diff.test 等为锚）。
- */
+ *  Task 9（spec §8）：handleFile/handleAppFile/handleTree 与项目路径索引 walk 增远程分支——路由
+ *  判定单点 remoteChannelOf(root)（remote-route.ts,daemon 构造期注入）非 undefined 即走通道
+ *  sftp 面:有界读/截断/二进制/目录标记/跳过集/排序/双上限截断逐字段对齐本地;远端路径一律
+ *  remoteJoin POSIX 归一(§3 禁本地 path API)。 */
 
 export interface FileHandlerIo {
   send(res: http.ServerResponse, status: number, body: object): void;
@@ -103,6 +109,26 @@ function gitIgnoredPathsAsync(baseAbs: string, paths: string[]): Promise<Set<str
   });
 }
 
+/** 批量 git 忽略判定的远程版（Task 9 路由单点分支）：协议 exec **无 stdin 面**——check-ignore
+ *  路径以 argv 形态下达(逐参 shellSafeArg 引用,git -C 远端路径),解析与本地版一致(stdout NUL 串);
+ *  exitCode!==0(无命中=1/非仓库=128)或通道异常 → 空集优雅降级(本地版 catch 同语义)。 */
+async function gitIgnoredPathsRemoteAsync(ch: RemoteChannel, base: string, paths: string[]): Promise<Set<string>> {
+  const set = new Set<string>();
+  if (paths.length === 0) return set;
+  try {
+    const { execId } = await ch.execStart({ cmd: `git -C ${shq(base)} check-ignore -z -- ${paths.map(shellSafeArg).join(' ')}`, cwd: base });
+    let out = '';
+    const { exitCode } = await ch.execWait(execId, (stream, chunk) => {
+      if (stream === 'stdout') out += chunk;
+    });
+    if (exitCode !== 0) return set;
+    for (const p of out.split('\0')) if (p !== '') set.add(p);
+  } catch {
+    /* 连接断/协议错:空集降级(忽略组为空,搜索仍可用) */
+  }
+  return set;
+}
+
 /** 项目路径索引构建（2026-10-24 用户裁定「搜索优先显示非 git 忽略项」重构）：波次 BFS——每波
  *  先枚举各目录子项,再对本波新路径批量 `git check-ignore` 一次判定;git 忽略目录只留本行标记
  *  (ignored 集)**不入下波**——.pnpm-store/缓存类内容不再淹没索引(旧实现 50k 上限被忽略内容
@@ -166,6 +192,73 @@ export function walkTreeBounded(baseAbs: string, maxDirs: number, maxEntries: nu
     }
     // 本波批量判 git 忽略:忽略目录不入下波(内容不索引),路径入 gitIgnored 集(搜索降权+暗淡)
     for (const p of gitIgnoredPaths(baseAbs, wavePaths)) gitIgnored.add(p);
+    queue = nextQueue.filter(({ rel }) => !gitIgnored.has(rel));
+  }
+  entries.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
+    return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+  });
+  return { entries, truncated, gitIgnored };
+}
+
+/** walkTreeBoundedAsyncCore 的远程镜像（Task 9 路由单点分支）：波次 BFS 全链通道面——
+ *  sftpReaddir(无类型)+逐项 sftpStat 分型(跟随符号链接同本地 statSync)、IGNORED 名集同表恒跳、
+ *  波次批量 check-ignore 走协议 exec(gitIgnoredPathsRemoteAsync,忽略目录不入下波)、seen 以远端
+ *  归一路径串为键(无 realpath 面:防环=路径等值;sftpStat 跟链下自指环被 seen 断)、双上限截断与
+ *  排序(目录先/同段 path 码点序)与本地 async core 逐语义对齐。 */
+async function walkTreeBoundedRemoteAsyncCore(ch: RemoteChannel, base: string, maxDirs: number, maxEntries: number): Promise<{ entries: TreeSearchHit[]; truncated: boolean; gitIgnored: Set<string> }> {
+  const entries: TreeSearchHit[] = [];
+  const gitIgnored = new Set<string>();
+  let truncated = false;
+  let visited = 0;
+  const seen = new Set<string>([base]);
+  let queue: Array<{ abs: string; rel: string }> = [{ abs: base, rel: '' }];
+  while (queue.length > 0) {
+    if (entries.length >= maxEntries || visited >= maxDirs) {
+      truncated = true;
+      break;
+    }
+    const nextQueue: Array<{ abs: string; rel: string }> = [];
+    const wavePaths: string[] = []; // 本波新条目相对路径(批量判 git 忽略)
+    for (const { abs: absDir, rel: relDir } of queue) {
+      visited += 1;
+      if (entries.length >= maxEntries || visited >= maxDirs) {
+        truncated = true;
+        break;
+      }
+      let names: string[];
+      try {
+        names = await ch.sftpReaddir(absDir);
+      } catch {
+        continue; // 单层列举失败（权限面/竞态删除）：跳过该层继续其余分支
+      }
+      for (const name of names) {
+        if (entries.length >= maxEntries || visited >= maxDirs) {
+          truncated = true;
+          break;
+        }
+        if (IGNORED.has(name)) continue;
+        let kind: 'dir' | 'file' | undefined;
+        try {
+          const st = await ch.sftpStat(remoteJoin(absDir, name)); // readdir 无类型,stat 跟随实态分型
+          kind = st === null ? undefined : st.isDirectory ? 'dir' : 'file';
+        } catch {
+          kind = undefined;
+        }
+        if (kind === undefined) continue;
+        const p = relDir === '' ? name : `${relDir}/${name}`;
+        entries.push({ path: p, name, kind });
+        wavePaths.push(p);
+        if (kind === 'dir') {
+          const absChild = remoteJoin(absDir, name);
+          if (seen.has(absChild)) continue; // 环路（路径串等值,无 realpath 面）：不再入
+          seen.add(absChild);
+          nextQueue.push({ abs: absChild, rel: p });
+        }
+      }
+    }
+    // 本波批量判 git 忽略:忽略目录不入下波(内容不索引),路径入 gitIgnored 集(搜索降权+暗淡)
+    for (const p of await gitIgnoredPathsRemoteAsync(ch, base, wavePaths)) gitIgnored.add(p);
     queue = nextQueue.filter(({ rel }) => !gitIgnored.has(rel));
   }
   entries.sort((a, b) => {
@@ -278,11 +371,25 @@ export interface WalkTreeAsyncOpts {
  *  （底层扫描恰一轮），失败方清 in-flight 不留悬挂。 */
 export async function walkTreeEntriesAsync(baseAbs: string, opts: WalkTreeAsyncOpts = {}): Promise<ProjectPathIndex> {
   const key = realPathOf(baseAbs) ?? baseAbs;
+  return cachedPathIndex(key, opts.refresh === true, () =>
+    walkTreeBoundedAsyncCore(baseAbs, opts.maxDirs ?? INDEX_MAX_DIRS, opts.maxEntries ?? INDEX_MAX_ENTRIES));
+}
+
+/** 项目路径索引远程构建(Task 9 路由单点分支)：缓存/单飞/容量淘汰与本地共用同一 face——key=调用面
+ *  组合键(root URI+目标路径,NUL 连接防碰撞;同 root 子目录索引互不串,与本地 realPathOf(abs) 键
+ *  同语义);构建器换 walkTreeBoundedRemoteAsyncCore。 */
+async function walkTreeEntriesRemoteAsync(ch: RemoteChannel, cacheKey: string, base: string, opts: WalkTreeAsyncOpts = {}): Promise<ProjectPathIndex> {
+  return cachedPathIndex(cacheKey, opts.refresh === true, () =>
+    walkTreeBoundedRemoteAsyncCore(ch, base, opts.maxDirs ?? INDEX_MAX_DIRS, opts.maxEntries ?? INDEX_MAX_ENTRIES));
+}
+
+/** 索引缓存共用体（Task 9 抽取：本地/远程两构建器共享 TTL/单飞/容量语义,行为零变化）。 */
+async function cachedPathIndex(key: string, refresh: boolean, buildCore: () => Promise<{ entries: TreeSearchHit[]; truncated: boolean; gitIgnored: Set<string> }>): Promise<ProjectPathIndex> {
   const cached = pathIndexAsyncCache.get(key);
-  if (opts.refresh !== true && cached !== undefined && Date.now() - cached.builtAt < PATH_INDEX_TTL_MS) return cached;
+  if (refresh !== true && cached !== undefined && Date.now() - cached.builtAt < PATH_INDEX_TTL_MS) return cached;
   const hit = pathIndexInFlight.get(key);
   if (hit !== undefined) return hit;
-  const build = walkTreeBoundedAsyncCore(baseAbs, opts.maxDirs ?? INDEX_MAX_DIRS, opts.maxEntries ?? INDEX_MAX_ENTRIES).then(
+  const build = buildCore().then(
     (built) => {
       pathIndexInFlight.delete(key);
       const index: ProjectPathIndex = { builtAt: Date.now(), entries: built.entries, truncated: built.truncated, gitIgnored: built.gitIgnored };
@@ -308,6 +415,13 @@ export async function walkTreeEntriesAsync(baseAbs: string, opts: WalkTreeAsyncO
  *  sync walkTreeBounded 本身 CLI/既有单测零改动保留）。 */
 async function searchByIndexAsync(baseAbs: string, query: string, refresh: boolean): Promise<{ results: TreeSearchHit[]; truncated: boolean }> {
   const index = await walkTreeEntriesAsync(baseAbs, { refresh });
+  return filterIndexHits(index, query);
+}
+
+/** ?query= 搜索过滤面（Task 9 抽取共用：本地/远程同一索引形状,过滤逻辑单点不再两份）。
+ *  needle 小写包含;非忽略组先行、忽略组殿后带标(2026-10-24 用户裁定);截断保守口径与并行会话
+ *  钉测契约一致(与并行会话钉测契约一致:任一组触顶即报截断——恰满 100 也报 true)。 */
+function filterIndexHits(index: ProjectPathIndex, query: string): { results: TreeSearchHit[]; truncated: boolean } {
   const needle = query.toLowerCase();
   const isIgnored = (e: TreeSearchHit): boolean => index.gitIgnored.has(e.path);
   const normal: TreeSearchHit[] = [];
@@ -349,6 +463,13 @@ export function handleFile(io: FileHandlerIo, req: http.IncomingMessage, res: ht
   }
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
+  // 路由判定单点(Task 9):远程 root → 通道 sftp 面;远端 abs 经 remoteJoin POSIX 归一(§3 禁本地
+  // path API,path.resolve 对 URI 产杂交串)。sendFilePayloadRemote 内部全捕获不拒——void 直发。
+  const remoteCh = remoteChannelOf(session.root);
+  if (remoteCh !== undefined) {
+    void sendFilePayloadRemote(io, res, remoteCh, session.root, q);
+    return;
+  }
   const abs = path.resolve(session.root, q);
   // 判界基准：目标经 realPathOf 归一（存在段 realpath，防符号链接逃逸——read 工具同口径）；
   // 归一不可得回退字面 abs（fail-closed：字面 isWithin 判定兜底，越界照拒）。
@@ -438,10 +559,68 @@ function sendFilePayload(io: FileHandlerIo, res: http.ServerResponse, abs: strin
   io.send(res, 200, { path: abs, content: read.content, ...(read.truncated ? { truncated: true } : {}) });
 }
 
+/** 远程文件载荷（Task 9 路由单点分支,handleFile/handleAppFile 共尾段）：与 sendFilePayload 同规则
+ *  逐字段对齐——图片扩展名 base64 随 JSON 回(帽走**读后验**:通道 sftpRead 本就整量传输,T8 裁定
+ *  「统一读后验帽」同构,超帽 415 同文案)、文本面 sftpRead 后首 8KB \0 二进制拒(415 同文案)、
+ *  >512KB 截断(truncated:true,字节口径与 readFileBounded 同)、缺档 404+目录标记(type:'directory')。
+ *  远端 abs=remoteJoin(remoteRootPathStrict(root), q)(POSIX 归一;畸形 root 在此收口 404——会话
+ *  装配期已校验,生产不应触达)。全部 await 面 try/catch 收口,本函数不 reject(调用面 void 直发)。 */
+async function sendFilePayloadRemote(io: FileHandlerIo, res: http.ServerResponse, ch: RemoteChannel, rootUri: string, q: string): Promise<void> {
+  let abs: string;
+  try {
+    abs = remoteJoin(remoteRootPathStrict(rootUri), q);
+  } catch {
+    io.send(res, 404, { error: 'not found' });
+    return;
+  }
+  const previewMime = imageMimeOf(abs);
+  if (previewMime !== undefined) {
+    try {
+      const imgBuf = await ch.sftpRead(abs);
+      if (imgBuf.length > READ_IMAGE_MAX_BYTES) {
+        io.send(res, 415, { error: `image too large to preview (>${Math.round(READ_IMAGE_MAX_BYTES / 1048576)} MB)` });
+        return;
+      }
+      io.send(res, 200, { path: abs, type: 'image', mime: previewMime, data: imgBuf.toString('base64') });
+      return;
+    } catch {
+      /* 缺档:落下方文本面 404/目录语义 */
+    }
+  }
+  let buf: Buffer | null = null;
+  try {
+    buf = await ch.sftpRead(abs);
+  } catch {
+    buf = null;
+  }
+  if (buf === null) {
+    let st: { isDirectory: boolean } | null = null;
+    try {
+      st = await ch.sftpStat(abs);
+    } catch {
+      st = null;
+    }
+    if (st?.isDirectory === true) {
+      io.send(res, 200, { path: abs, type: 'directory' });
+      return;
+    }
+    io.send(res, 404, { error: 'not found' });
+    return;
+  }
+  if (buf.subarray(0, Math.min(buf.length, BINARY_PROBE_BYTES)).includes(0)) {
+    io.send(res, 415, { error: 'binary file' });
+    return;
+  }
+  const truncated = buf.length > MAX_PREVIEW_BYTES;
+  io.send(res, 200, { path: abs, content: buf.subarray(0, MAX_PREVIEW_BYTES).toString('utf8'), ...(truncated ? { truncated: true } : {}) });
+}
+
 
 /** App 级文件读（2026-10-27 欢迎页全局草稿:文件页签不绑会话）:GET /app/file?root=&path=。
  *  信任域=注册工作区根(与 sessions-list/handleFile 的 inWorkspaceRoots 同源扫描)+该 root 的
- *  数据目录(memory 等产物可达);无会话寻址,root 缺省按字面解析 */
+ *  数据目录(memory 等产物可达);无会话寻址,root 缺省按字面解析。
+ *  Task 9（spec §8）：远程注册根 → sendFilePayloadRemote 通道读面(与 /file 同规则同尾段);
+ *  scope=data 已先行分流恒本地数据目录,不受路由影响。 */
 export function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = urlOf(req);
   const q = url.searchParams.get('path');
@@ -455,6 +634,15 @@ export function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage, res:
   if (url.searchParams.get('scope') === 'data' && rootParam !== '') {
     sendFilePayload(io, res, path.join(resolveDataDir(rootParam), q));
     return;
+  }
+  // 路由判定单点(Task 9):远程 root → 通道读面(sendFilePayloadRemote 内部全捕获不拒——void 直发);
+  // 判定先行于本地信任域扫描(远端路径本地 fs 摸不到,扫描无意义)
+  if (rootParam !== '') {
+    const remoteCh = remoteChannelOf(rootParam);
+    if (remoteCh !== undefined) {
+      void sendFilePayloadRemote(io, res, remoteCh, rootParam, q);
+      return;
+    }
   }
   const base = rootParam !== '' ? rootParam : process.cwd();
   const abs = path.resolve(base, q);
@@ -647,6 +835,12 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
   const rel = url.searchParams.get('path') ?? ''; // 缺 path 与 ?path= 空串同义=会话 root
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
+  // 路由判定单点(Task 9):远程 root → 通道 sftp 面(单层 readdir/stat 分型 / ?query= 远程波次索引)
+  const remoteCh = remoteChannelOf(session.root);
+  if (remoteCh !== undefined) {
+    await handleTreeRemote(io, res, remoteCh, session.root, rel, query, url.searchParams.get('refresh') === '1');
+    return;
+  }
   const abs = path.resolve(session.root, rel);
   // 判界基准同 /file：目标经 realPathOf 归一（存在段 realpath 防符号链接逃逸）；归一不可得回退
   // 字面 abs（fail-closed：字面 isWithin 判定兜底，越界照拒）
@@ -705,5 +899,63 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
   });
   const truncated = entries.length > TREE_MAX_ENTRIES;
   if (truncated) entries.length = TREE_MAX_ENTRIES; // 截断保序：裁尾，前 500 条维持排序面
+  io.send(res, 200, { entries, ...(truncated ? { truncated: true } : {}) });
+}
+
+/** 会话树远程分支(Task 9 路由单点):?query= 走远程波次索引(walkTreeEntriesRemoteAsync,缓存键=
+ *  root URI+目标路径 NUL 连接——同 root 子目录索引互不串,与本地 realPathOf(abs) 键同语义);
+ *  单层走 sftpStat 守门(缺档 404/非目录 400 同本地)+sftpReaddir 枚举+逐项 sftpStat 跟随分型
+ *  (本地「dirent 直取+statSync 校正」的远端镜像——readdir 无类型,stat 跟随实态)+IGNORED 同表
+ *  恒跳+目录先序/同段 name 码点序+>TREE_MAX_ENTRIES 裁尾 truncated——输出形状与本地逐字段一致。
+ *  远端路径一律 remoteJoin POSIX 归一(§3 远端禁本地 path API)。 */
+async function handleTreeRemote(io: FileHandlerIo, res: http.ServerResponse, ch: RemoteChannel, rootUri: string, rel: string, query: string, refresh: boolean): Promise<void> {
+  const base = remoteRootPathStrict(rootUri);
+  const target = remoteJoin(base, rel);
+  if (query !== '') {
+    const index = await walkTreeEntriesRemoteAsync(ch, `${rootUri}\u0000${target}`, target, { refresh });
+    const r = filterIndexHits(index, query);
+    io.send(res, 200, { results: r.results, ...(r.truncated ? { truncated: true } : {}) });
+    return;
+  }
+  let st: { isDirectory: boolean } | null = null;
+  try {
+    st = await ch.sftpStat(target); // 跟随后实态:指向目录的链接本身就是目录(root 即此口径进入)
+  } catch {
+    st = null;
+  }
+  if (st === null) {
+    io.send(res, 404, { error: 'not found' });
+    return;
+  }
+  if (!st.isDirectory) {
+    io.send(res, 400, { error: 'not a directory' });
+    return;
+  }
+  let names: string[];
+  try {
+    names = await ch.sftpReaddir(target);
+  } catch {
+    io.send(res, 404, { error: 'not found' }); // stat 在场但列举失败(权限面/竞态删除):fail-closed 归 404
+    return;
+  }
+  const entries: Array<{ name: string; kind: 'dir' | 'file' }> = [];
+  for (const name of names) {
+    if (IGNORED.has(name)) continue;
+    let kind: 'dir' | 'file' | undefined;
+    try {
+      const s = await ch.sftpStat(remoteJoin(target, name));
+      kind = s === null ? undefined : s.isDirectory ? 'dir' : 'file';
+    } catch {
+      kind = undefined; // 断链/竞态消失/跟随落空:不枚举(同本地既非 dir 又非 file 不入)
+    }
+    if (kind !== undefined) entries.push({ name, kind });
+  }
+  // 排序口径与本地同款:目录段先于文件段,同段内 name 码点序(显式 </> 非 localeCompare——跨机确定性)
+  entries.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
+    return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+  });
+  const truncated = entries.length > TREE_MAX_ENTRIES;
+  if (truncated) entries.length = TREE_MAX_ENTRIES; // 截断保序:裁尾,前 500 条维持排序面
   io.send(res, 200, { entries, ...(truncated ? { truncated: true } : {}) });
 }
