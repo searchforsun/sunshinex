@@ -14,7 +14,11 @@ import { resolveDataDir, projectsRoot } from '../config/data-dir';
  *  /sessions?root= 列档、/dirpicker 目录选择、/session/:id/attach 播种链与转录并续写 journal；
  *  T2 扩：createSession 出生 journal（惰性建档→首 run 链持久）、chain 派生转录播种（msg 缺席兜底，
  *  Ruling 5 零重复）、POST /session/:id/delete 受控删除（2026-10-21 门禁:running 409/未归档 409/
- *  归档态 purgeSession 真清） */
+ *  归档态 purgeSession 真清）；
+ *  ⑩ 2026-12-06 项目显示名别名面（纯显示层）：POST /workspaces/rename {slug,name}——name 键
+ *  读-改-写落 workspace.json（既有字段保护/幂等/空串清除/超长·控制符 400 中文/缺档 404），
+ *  GET /workspaces 透 name，config-changed('workspaces') 全局帧广播，两条注册链
+ *  （/workspace/create 早退 + /session/new createSessionIn 同 root 早退）重入不冲掉 name */
 
 /** 挂起适配器（同 session.test.ts 惯例）：模型调用永挂直至 signal 中止——delete「running 409」面的
  *  运行中锁中正模拟 */
@@ -99,6 +103,8 @@ interface WorkspaceRow {
   kind?: 'local' | 'remote';
   hostId?: string;
   hostName?: string;
+  /** 2026-12-06 项目显示名别名透出(⑩ 锚用) */
+  name?: string;
 }
 
 test('① GET /workspaces：createSession 落 workspace.json（root 反解）；历史工作区无档 slug-only；sessionCount=sessions jsonl 数；无 token 401', async () => {
@@ -546,4 +552,89 @@ test('⑨ POST /workspace/hide：slug 入隐藏档→/workspaces 不出列（盘
     else process.env.HOME = prevHome;
     fs.rmSync(tmpHome, { recursive: true, force: true });
   }
+});
+
+test('⑩ POST /workspaces/rename（2026-12-06 项目显示名别名面，纯显示层）：成功写档保既有字段/幂等/空串清除/超长·控制符·非字符串 400 中文/坏 slug 400/缺档 404；GET /workspaces 出 name；config-changed workspaces 全局帧广播；两条注册链（create 早退 + session/new）重入不冲掉 name', async () => {
+  await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
+    const { base, tmp, daemon, newSession } = ctx;
+    const root = path.join(tmp, 'root-rename');
+    fs.mkdirSync(root, { recursive: true });
+    const reg = await fetch(`${base}/workspace/create`, { method: 'POST', headers: AUTH, body: JSON.stringify({ path: root }) });
+    assert.equal(reg.status, 200, '注册工作区 200');
+    const { slug } = (await reg.json()) as { slug: string };
+    const wsFile = path.join(projectsRoot(), slug, 'data', 'workspace.json');
+    // 预置既有字段（未来扩展键）：读-改-写「保护既有字段（非整档重建只剩 root+name）」的对照面
+    fs.writeFileSync(wsFile, JSON.stringify({ root: path.resolve(root), futureKey: 'keep-me' }, null, 2), 'utf8');
+
+    // 广播探针（进程内帧订阅 seam，channels Task 8 测试针法——config-changed 直发帧进程内同拍可收）
+    const frames: Array<{ kind: string; resource?: string; scope?: string; root?: unknown }> = [];
+    const off = daemon.onFrame((f) => frames.push(f as { kind: string }));
+
+    // 成功改名：trim 落档 + root/既有字段原样（读-改-写）
+    const r = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: '  别名甲  ' }) });
+    assert.equal(r.status, 200, '改名 200');
+    assert.deepEqual(await r.json(), { ok: true, slug, name: '别名甲' }, '回执 trim 后别名');
+    const onDisk = JSON.parse(fs.readFileSync(wsFile, 'utf8')) as { root: string; name?: string; futureKey?: string };
+    assert.equal(onDisk.name, '别名甲', 'name 落档');
+    assert.equal(onDisk.futureKey, 'keep-me', '既有字段保留（非整档重建）');
+    assert.equal(onDisk.root, path.resolve(root), 'root 原样（slug/路径/数据档全不动）');
+    assert.ok(frames.some((f) => f.kind === 'config-changed' && f.resource === 'workspaces' && f.scope === 'global' && f.root === null),
+      'config-changed workspaces 全局帧广播（侧栏重拉）');
+
+    // 幂等：同名重复提交 ok
+    const again = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: '别名甲' }) });
+    assert.equal(again.status, 200, '同名重复提交幂等 ok');
+
+    // GET /workspaces 出 name（与 root 同一读档点透出，不二次读盘）
+    const rows = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
+    assert.equal(rows.find((x) => x.slug === slug)?.name, '别名甲', '清单行透出 name');
+
+    // rename 后注册链重入不冲掉 name：
+    // ① /workspace/create 幂等早退（T7 注册尾段 raw.root===root 早退分支天然不覆写档）
+    const rec = await fetch(`${base}/workspace/create`, { method: 'POST', headers: AUTH, body: JSON.stringify({ path: root }) });
+    assert.equal(rec.status, 200, '重新登记走幂等早退 200');
+    // ② /session/new（createSessionIn 同 root 幂等早退——本任务补读-比-写，不整档覆写）
+    await newSession(root);
+    const afterRereg = JSON.parse(fs.readFileSync(wsFile, 'utf8')) as { name?: string; futureKey?: string };
+    assert.equal(afterRereg.name, '别名甲', '两条注册链重入都不冲掉 name');
+    assert.equal(afterRereg.futureKey, 'keep-me', '重入同样不冲既有字段');
+
+    // 空串（trim 后）清除别名：档面摘 name 键，清单行回无别名
+    const clear = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: '   ' }) });
+    assert.equal(clear.status, 200, '空串清除 200');
+    assert.deepEqual(await clear.json(), { ok: true, slug, name: '' }, '清除回执 name 空串');
+    const cleared = JSON.parse(fs.readFileSync(wsFile, 'utf8')) as { name?: string; futureKey?: string };
+    assert.equal('name' in cleared, false, '空串清除=摘键（档面不留空壳）');
+    assert.equal(cleared.futureKey, 'keep-me', '清除同样保既有字段');
+    const rows2 = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
+    assert.equal(rows2.find((x) => x.slug === slug)?.name, undefined, '清除后清单行无 name');
+
+    // 非法别名 400 中文：超长 / 控制符 / 非字符串
+    const tooLong = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: '甲'.repeat(61) }) });
+    assert.equal(tooLong.status, 400, '超长 400');
+    assert.match(((await tooLong.json()) as { error: string }).error, /显示名过长/, '超长中文文案');
+    const ctrl = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: 'bad\nname' }) });
+    assert.equal(ctrl.status, 400, '控制符 400');
+    assert.match(((await ctrl.json()) as { error: string }).error, /控制字符/, '控制符中文文案');
+    const nonStr = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: 42 }) });
+    assert.equal(nonStr.status, 400, '非字符串 400');
+
+    // 60 码点边界合法（上限恰在界内）
+    const edge = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: '甲'.repeat(60) }) });
+    assert.equal(edge.status, 200, '恰 60 字符合法');
+
+    // 坏 slug 400（handleWorkspaceHide 同口径）：分隔符 / '..' / 空串
+    for (const bad of ['a/b', 'a\\b', '..', '']) {
+      const badRes = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug: bad, name: 'x' }) });
+      assert.equal(badRes.status, 400, `坏 slug(${JSON.stringify(bad)})400`);
+    }
+
+    // 缺档 404：slug 目录+data 在但无 workspace.json（历史档形态——rename 必须点名到档，404）
+    const legacySlug = 'legacy-rename-deadbeef';
+    fs.mkdirSync(path.join(projectsRoot(), legacySlug, 'data'), { recursive: true });
+    const nf = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug: legacySlug, name: 'x' }) });
+    assert.equal(nf.status, 404, '无注册档 404');
+
+    off();
+  });
 });

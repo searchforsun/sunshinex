@@ -169,6 +169,9 @@ export interface WorkspaceRow {
    *  ——降级可见,GUI 侧按 hostName 空串自行渲染「主机已删」占位) */
   hostId?: string;
   hostName?: string;
+  /** 项目显示名别名(2026-12-06 项目选择器 rename 面,纯显示层):workspace.json name 键透出——
+   *  缺省=无别名(GUI 回退 basename 显示);slug/root/路径/数据档全不动 */
+  name?: string;
 }
 
 
@@ -1192,6 +1195,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/workspace/create', auth: true, run: (req, res) => this.handleWorkspaceCreate(req, res) },
     // 移除工作区(2026-10-23):slug 入隐藏档,仅摘出侧栏;数据保留,重新 create 即原地加回
     { method: 'POST', path: '/workspace/hide', auth: true, run: (req, res) => this.handleWorkspaceHide(req, res) },
+    // 项目显示名别名(2026-12-06 项目选择器 rename 面):workspace.json name 键置/摘——纯显示层,
+    // slug/root/路径/数据档不动;成功即 config-changed('workspaces')全局帧广播(侧栏重拉)
+    { method: 'POST', path: '/workspaces/rename', auth: true, run: (req, res) => this.handleWorkspaceRename(req, res) },
     // G14.69 原生选择定位:浏览器态 showDirectoryPicker 拿不到绝对路径——GUI 在所选目录落标记
     // 文件,daemon 全盘 BFS 找标记即得绝对路径(限时/噪声目录跳过/roots 可覆写供测试)
     { method: 'POST', path: '/workspace/locate', auth: true, run: (req, res) => this.handleWorkspaceLocate(req, res) },
@@ -2304,6 +2310,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       afterCreate: (root) => {
         if (this.watchProjectRoot(root)) this.broadcastFrame({ kind: 'config-changed', resource: 'skills', scope: 'project', root });
       },
+      // 改名成功广播(2026-12-06 项目显示名别名面):config-changed 'workspaces' 全局帧(侧栏重拉
+      // 清单)——remote-hosts 直发同形态(scope global/root null;清单是全局面,非单项目 skills 帧)
+      afterRename: () => {
+        this.broadcastFrame({ kind: 'config-changed', resource: 'workspaces', scope: 'global', root: null });
+      },
       // Task 7 远程注册面两访问器(最小面裁定见 workspace-handlers.ts 头注):remoteHost=档案查
       // (注册 enabled 门+清单 hostName 共用);remoteStat=一次性通道 stat(ensure/release 配对在
       // remoteStatFor 收口,handler 侧不碰连接管理)
@@ -2357,6 +2368,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   private async handleWorkspaceHide(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     await workspaceHandlers.handleWorkspaceHide(this.workspaceIo, req, res);
+  }
+
+  private async handleWorkspaceRename(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    await workspaceHandlers.handleWorkspaceRename(this.workspaceIo, req, res);
   }
 
   private handleWorkspaces(res: http.ServerResponse): void {

@@ -19,6 +19,10 @@ import type { WorkspaceRow } from './daemon';
  *  Task 7（spec 2026-11-24 远程工作区 SSH §3）：create 增 remote 分支（{remote:{hostId,path}}）——
  *  档案/enabled 门+严格路径校验+一次性通道 stat 后落 workspace.json root=`ssh://` URI,幂等/隐藏档
  *  摘除与本地分支共用现行代码路径(root 换 URI 串);workspaces 清单行透 kind/hostId/hostName。
+ *  2026-12-06 项目显示名别名面:rename（POST /workspaces/rename {slug,name}）——workspace.json
+ *  name 键置/摘,纯显示层（slug/root/路径/数据档全不动）;读-改-写保护既有字段（非整档重建）,
+ *  空串=清除别名;成功经 io.afterRename 广播 config-changed('workspaces')全局帧（侧栏重拉）;
+ *  workspaces 清单行透 name（与 root 同一读档点,不二次读盘）。
  *  最小面裁定:io 不透 pool/HostStore 本体,只开两根可选访问器(remoteHost/remoteStat,见接口注)——
  *  handler 侧不做连接管理,daemon 侧收口 ensure/release 配对;两面缺席=远程注册面未装配(400)。
  */
@@ -29,6 +33,9 @@ export interface WorkspaceHandlerIo {
   /** 创建/登记成功后的静默补全钩子（2026-10-30：创建提速后加载缺口收口——daemon 侧挂项目 watcher
    *  + 广播 skills 帧；GUI 侧回源 rows/重置 skills 闸）。幂等登记路径同样触发（重新添加也该加载） */
   afterCreate?(root: string): void;
+  /** 改名成功后的广播钩子（2026-12-06 项目显示名别名面）：daemon 侧广播 config-changed('workspaces',
+   *  global) 帧供侧栏重拉清单（afterCreate 同形态——仅成功写档路径触发，400/404 不广播） */
+  afterRename?(): void;
   /** 远程主机档案查（Task 7）：hostId → {name, enabled}；缺档回 undefined。注册面的「档案+enabled」
    *  门与 workspaces 清单 hostName 查档共用本单访问器——不透 HostStore 本体（io 面收敛,daemon 持
    *  唯一实例）。缺席=远程注册面未装配 */
@@ -202,6 +209,55 @@ export async function handleWorkspaceHide(io: WorkspaceHandlerIo, req: http.Inco
   io.send(res, 200, { ok: true, slug });
 }
 
+/** 项目显示名别名长度上限（2026-12-06 项目选择器 rename 面）：纯显示层别名，超长即拒——
+ *  GUI 输入框同上限对齐；60 字符按 Unicode 码点计（length 即码点数，代理对个别计入上限内） */
+const WORKSPACE_NAME_MAX = 60;
+
+/** 别名非法控制符（C0 + C1 + DEL）：换行/制表/不可见控制位都拒——显示名进侧栏单行渲染 */
+const WORKSPACE_NAME_CTRL = /[\u0000-\u001F\u007F-\u009F]/;
+
+/** POST /workspaces/rename {slug, name}（2026-12-06 项目显示名别名面，纯显示层）：workspace.json
+ *  name 键置/摘——slug/root/路径/数据档全不动。slug 校验同 handleWorkspaceHide 口径（非空/无路径
+ *  分隔/拒 '..'）；name 字符串 trim：空串=清除别名（显示回退 basename，由 GUI 兜底），超长（>60
+ *  码点）/含控制符 400 中文；读-改-写 **保护既有字段**（除 root 外未来可能有别的键——非整档重建，
+ *  root 原样保留）；同名重复提交幂等 ok；成功经 io.afterRename 广播（侧栏重拉）。无档/坏档/无
+ *  root 键 404（无可改名对象，与 hide 的「无档静默」不同——rename 必须点名到档） */
+export async function handleWorkspaceRename(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const parsed = await io.readJson(req);
+  if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
+  const body = parsed.body as { slug?: unknown; name?: unknown } | null;
+  const slug = body?.slug;
+  if (typeof slug !== 'string' || slug === '' || slug === '..' || /[\\/]/.test(slug)) return io.send(res, 400, { error: 'invalid slug' });
+  const rawName = body?.name;
+  if (typeof rawName !== 'string') return io.send(res, 400, { error: '显示名非法:必须为字符串' });
+  const name = rawName.trim();
+  if (name !== '') {
+    if (name.length > WORKSPACE_NAME_MAX) return io.send(res, 400, { error: `显示名过长（上限 ${WORKSPACE_NAME_MAX} 字符）` });
+    if (WORKSPACE_NAME_CTRL.test(name)) return io.send(res, 400, { error: '显示名含非法控制字符' });
+  }
+  const wsFile = path.join(projectsRoot(), slug, 'data', 'workspace.json');
+  let raw: Record<string, unknown>;
+  try {
+    const parsedJson: unknown = JSON.parse(fs.readFileSync(wsFile, 'utf8'));
+    if (parsedJson === null || typeof parsedJson !== 'object' || Array.isArray(parsedJson)) throw new Error('not an object');
+    raw = parsedJson as Record<string, unknown>;
+    if (typeof raw.root !== 'string' || raw.root.length === 0) throw new Error('no root');
+  } catch {
+    return io.send(res, 404, { error: `工作区不存在（无注册档）:${slug}` });
+  }
+  // 读-改-写：spread 保既有键（未来扩展字段不丢），root 原样；name 置/摘（空串=摘键，档面不留空壳）
+  const next: Record<string, unknown> = { ...raw };
+  if (name !== '') next.name = name;
+  else delete next.name;
+  try {
+    fs.writeFileSync(wsFile, JSON.stringify(next, null, 2));
+  } catch (e) {
+    return io.send(res, 500, { error: `写注册档失败:${e instanceof Error ? e.message : String(e)}` });
+  }
+  io.afterRename?.();
+  io.send(res, 200, { ok: true, slug, name });
+}
+
 export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerResponse): void {
   const rows: WorkspaceRow[] = [];
   let entries: fs.Dirent[];
@@ -225,9 +281,13 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
     }
     if (!st.isDirectory()) continue;
     let root: string | undefined;
+    let name: string | undefined;
     try {
-      const raw = JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
+      // name 别名（2026-12-06 项目显示名别名面）与 root 同一读档点取出（不二次读盘）；空串视为
+      // 无别名（rename 清除后档面不留键,手改空串同样降级不透出）
+      const raw = JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { root?: unknown; name?: unknown };
       if (typeof raw?.root === 'string' && raw.root.length > 0) root = raw.root;
+      if (typeof raw?.name === 'string' && raw.name.length > 0) name = raw.name;
     } catch {
       // 历史工作区无档/坏档 → slug-only（root undefined，前端不可 attach）
     }
@@ -264,6 +324,8 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
       ...(kind !== undefined ? { kind } : {}),
       ...(hostId !== undefined ? { hostId } : {}),
       ...(hostName !== undefined ? { hostName } : {}),
+      // 显示名别名（2026-12-06 rename 面）：可选字段向后兼容（旧 GUI 忽略），缺省=无别名
+      ...(name !== undefined ? { name } : {}),
       slug: ent.name,
       mtime: st.mtimeMs,
       sessionCount,

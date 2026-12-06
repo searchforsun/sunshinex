@@ -9,6 +9,8 @@
  * (GET /workspaces)——假池补 ensure/release 引用计数面(注册面一次性 stat 配对裁定),档案注入缝
  * remoteHostStore(hostName 查档/enabled 门);withDaemon 环境钉改 PROJECTS_DIR+HOME(注册面落盘走
  * projectsRoot,GET /workspaces 扫描面才看得见;T6 断言经 resolveDataDir 重算同一路径零漂移)。
+ * ⑦g 追加(2026-12-06 项目显示名别名面):远程行 rename 同面成立——ssh:// root 档同走读-改-写,
+ * root URI 原样不动,GET /workspaces 远程行透 name(kind 形态不受影响)。
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -411,6 +413,34 @@ describe('daemon.remote(Task 7 远程工作区注册/WorkspaceRow kind)', () => 
         const ab = (await att.json()) as { sessionId: string; root: string };
         assert.equal(ab.sessionId, s1, 'idle 在座收编:返回原会话');
         assert.equal(ab.root, root, '回执 root=URI 原样');
+      }, { hosts });
+    } finally {
+      fs.rmSync(baseDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  });
+
+  test('⑦g 远程行 rename 同面成立(2026-12-06 项目显示名别名面):ssh:// root 档读-改-写,root URI 原样;GET /workspaces 远程行透 name', async () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t7-'));
+    try {
+      const { hosts, hostId } = hostStoreWith(baseDir);
+      const root = `ssh://${hostId}/home/u/proj`;
+      const fp = fakePool([hostId], { dirs: ['/home/u/proj'] });
+      await withDaemon(fp.pool, async ({ base }) => {
+        const reg = await fetch(`${base}/workspace/create`, { method: 'POST', headers: AUTH, body: JSON.stringify({ remote: { hostId, path: '/home/u/proj' } }) });
+        assert.equal(reg.status, 200, '远程注册 200');
+        const { slug } = (await reg.json()) as { slug: string };
+
+        const rn = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: '远端别名' }) });
+        assert.equal(rn.status, 200, '远程行 rename 200(本地/远程同 handler 面)');
+        const ws = JSON.parse(fs.readFileSync(path.join(projectsRoot(), slug, 'data', 'workspace.json'), 'utf8')) as { root: string; name?: string };
+        assert.equal(ws.root, root, 'root URI 原样(纯显示层,路径面不动)');
+        assert.equal(ws.name, '远端别名', 'name 落档');
+
+        const rows = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
+        const row = rows.find((x) => x.root === root);
+        assert.ok(row, '远程行仍出列');
+        assert.equal(row!.name, '远端别名', '远程清单行透 name');
+        assert.equal(row!.kind, 'remote', 'kind 形态不受 rename 影响');
       }, { hosts });
     } finally {
       fs.rmSync(baseDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

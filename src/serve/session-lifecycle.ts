@@ -202,7 +202,19 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
       // 且主项目行根错乱。树会话归主项目分组,注册面跳过
       try {
         fs.mkdirSync(dataDir, { recursive: true });
-        fs.writeFileSync(path.join(dataDir, 'workspace.json'), JSON.stringify({ root: abs }) + '\n', 'utf8');
+        // 同 root 幂等早退(2026-12-06 项目显示名别名面):workspace.json 上除 root 外还有 name 别名
+        // 等显示层键,每次开会话都整档覆写会把它们冲掉——先读后写,同 root 已注册即不落笔(既有档
+        // 原样保留,handleWorkspaceCreate 注册尾段 raw.root===root 早退同口径);异 root/无档/坏档
+        // 才按新注册覆写(既有语义零变化)
+        const wsFile = path.join(dataDir, 'workspace.json');
+        let registered = false;
+        try {
+          const raw = JSON.parse(fs.readFileSync(wsFile, 'utf8')) as { root?: unknown };
+          registered = raw?.root === abs;
+        } catch {
+          // 无档/坏档:按新初始化覆写
+        }
+        if (!registered) fs.writeFileSync(wsFile, JSON.stringify({ root: abs }) + '\n', 'utf8');
       } catch {
         // 落档尽力:写失败只让 /workspaces 降级 slug-only,不影响会话装配
       }
