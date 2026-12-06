@@ -211,10 +211,11 @@ export function WelcomeComposer({
   usePopOutsideClose(modelOpen, '.sx-menu-pop', '[aria-label="model"]', () => setModelOpen(false));
   usePopOutsideClose(modeOpen, '.sx-menu-pop', '[aria-label="approval mode"]', () => setModeOpen(false));
 
-  // 弹层外点收:面板选择器并 .sx-session-row-pop——行菜单(SessionRowMenu portal 到 body)在座时
-  // 点选菜单项不收本弹层(收口语义声明,D49 各弹层各表其面;旧 DirPicker 弹层在座即顺带收的口径
-  // 不变:ProjectCreateDialog 全屏 portal 点外仍照收)
-  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop', '.choose-project-bar', () => setProjOpen(false));
+  // 弹层外点收:面板选择器并 .sx-session-row-pop(行菜单在座点选不收)+ .sx-editor-modal-backdrop
+  // (行菜单「重命名」弹窗 ModalShell portal 到 body,在座时弹窗内 mousedown 不收本弹层——否则
+  // 首次点输入框/保存即卸载弹层连带弹窗,改名静默丢,review Critical-1 修复)。全屏弹窗点外照收
+  // =旧口径不变
+  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop, .sx-editor-modal-backdrop', '.choose-project-bar', () => setProjOpen(false));
   // + 面板外点收(面板内点与 + 钮自持);2026-10-31 用户裁定:主动点开 + 即拉最新技能清单(5s 节流在 fetch 侧)
   usePopOutsideClose(plusOpen, '.sx-plus-panel', '.composer-plus-btn', () => setPlusOpen(false));
   useEffect(() => {

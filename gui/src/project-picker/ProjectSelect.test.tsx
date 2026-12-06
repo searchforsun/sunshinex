@@ -162,7 +162,7 @@ describe('ProjectSelect 行菜单「重命名」(行改动点④)', () => {
   it('行 hover ⋯ → SessionRowMenu → 重命名弹窗(预填别名,60 码元 maxLength)→ 提交 renameWorkspace → onRenamed', async () => {
     const { conn, onRenamed } = renderPop();
     const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
-    const more = within(menu).getByRole('button', { name: `Project actions Alpha 项目` });
+    const more = within(menu).getByRole('menuitem', { name: 'Project actions Alpha 项目' });
     fireEvent.click(more);
     fireEvent.click(await screen.findByRole('menuitem', { name: bi('Rename project', '重命名项目') }));
     const dialog = await screen.findByRole('dialog', { name: bi('Rename project', '重命名项目') });
@@ -181,7 +181,7 @@ describe('ProjectSelect 行菜单「重命名」(行改动点④)', () => {
       conn: makeConn({ renameWorkspace: vi.fn(async () => Promise.reject(new Error('显示名含非法控制字符'))) }),
     });
     const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
-    fireEvent.click(within(menu).getByRole('button', { name: `Project actions Alpha 项目` }));
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Project actions Alpha 项目' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: bi('Rename project', '重命名项目') }));
     const dialog = await screen.findByRole('dialog', { name: bi('Rename project', '重命名项目') });
     fireEvent.click(within(dialog).getByRole('button', { name: bi('Save', '保存') }));
@@ -191,20 +191,32 @@ describe('ProjectSelect 行菜单「重命名」(行改动点④)', () => {
     expect(conn.renameWorkspace).toHaveBeenCalledTimes(1);
   });
 
+  it('ARIA 形态(review M-2):⋯ 钮=menuitem+haspopup/expanded 级联子菜单形,行包装 div=presentation(menu 子项全 menuitem 族)', async () => {
+    renderPop();
+    const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
+    const more = within(menu).getByRole('menuitem', { name: 'Project actions Alpha 项目' });
+    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    expect(more.getAttribute('aria-expanded')).toBe('false'); // 行菜单未开
+    fireEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true'); // 子菜单在座(expanded 跟随)
+    // 行包装 div=presentation:定位锚不入 menu 子项语义(menu 直接可及子项保持 menuitem 族)
+    expect(within(menu).getByRole('menuitem', { name: 'Alpha 项目' }).closest('.proj-row-wrap')!.getAttribute('role')).toBe('presentation');
+  });
+
   it('降级:conn 缺 renameWorkspace=行无 ⋯;默认锚行永无 ⋯(conn 在场也不出);conn 缺席=无后缀无菜单无底部入口', async () => {
     const { rerender } = renderPop({ conn: makeConn({ renameWorkspace: undefined, remoteHosts: undefined }) });
     let menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
-    expect(within(menu).queryByRole('button', { name: /^Project actions/ })).toBeNull(); // 行菜单降级
+    expect(within(menu).queryByRole('menuitem', { name: /^Project actions/ })).toBeNull(); // 行菜单降级
     expect(within(menu).getByRole('menuitem', { name: 'proj' }).querySelector('.proj-own')).toBeNull(); // 缺 remoteHosts 无后缀
     // conn 在场:默认锚行无 ⋯(非实体项目),普通行有
     rerender(<ProjectSelect rows={baseRows()} picked="" query="" onQuery={() => undefined} onPick={vi.fn()} conn={makeConn()} hint="" projRef={{ current: null }} />);
     menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
-    expect(within(menu).queryByRole('button', { name: new RegExp('^Project actions (?:Default workspace|默认工作区)$') })).toBeNull();
-    expect(within(menu).getByRole('button', { name: 'Project actions proj' })).not.toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: new RegExp('^Project actions (?:Default workspace|默认工作区)$') })).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: 'Project actions proj' })).not.toBeNull();
     // conn 缺席(纯本地桩):无后缀无 ⋯ 无创建入口
     rerender(<ProjectSelect rows={baseRows()} picked="" query="" onQuery={() => undefined} onPick={vi.fn()} conn={undefined} hint="网络异常" projRef={{ current: null }} />);
     menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
-    expect(within(menu).queryByRole('button', { name: /^Project actions/ })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: /^Project actions/ })).toBeNull();
     expect(within(menu).queryByRole('menuitem', { name: bi('Choose working directory…', '选择工作目录…') })).toBeNull();
     expect(screen.getByText('网络异常')).toBeDefined(); // hint 槽位照常
   });

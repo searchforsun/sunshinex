@@ -275,6 +275,32 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
       expect(conn.newSession).toHaveBeenCalledWith('ssh://h1/home/u/proj', undefined, undefined, undefined, { kind: 'sunx', name: '戊' }),
     );
   });
+
+  it('review Critical-1 回归锚:行菜单「重命名」弹窗(ModalShell portal)内 mousedown 不收工作目录弹层,弹窗可交互 Save 发出 rename', async () => {
+    // 原缺陷:点外收面板串不含 ModalShell 背板 → 弹窗内首次 mousedown(点输入框/保存)即
+    // setProjOpen(false) → {projOpen && <ProjectSelect/>} 整体卸载连带弹窗,click 永不落按钮,
+    // 改名静默丢。锚须真发 mousedown(fireEvent.click 不发,旧锚全部逃逸即此因)。
+    const conn = makeConn();
+    conn.renameWorkspace = vi.fn(async () => ({ ok: true as const }));
+    conn.workspaces = vi.fn(async () => [
+      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+      { slug: 'p1', root: 'D:/w/alpha', sessionCount: 2 },
+    ]);
+    render(<Harness conn={conn} />);
+    fireEvent.click(await screen.findByRole('button', { name: bi('Choose working directory', '选择工作目录') }));
+    const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Project actions alpha' })); // 行 ⋯(menuitem 级联形)
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Rename project', '重命名项目') }));
+    const dialog = await screen.findByRole('dialog', { name: bi('Rename project', '重命名项目') });
+    const input = within(dialog).getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement;
+    expect(input.value).toBe('alpha'); // 预填=basename(无别名)
+    fireEvent.mouseDown(input); // ← 缺陷路径:弹窗内原生 mousedown
+    expect(screen.getByRole('menu', { name: bi('Projects', '项目') })).toBeDefined(); // 弹层未被误杀
+    expect(within(dialog).getByLabelText(bi('Project name', '项目名称'))).toBeDefined(); // 弹窗未被连带卸载
+    fireEvent.click(within(dialog).getByRole('button', { name: bi('Save', '保存') }));
+    await waitFor(() => expect(conn.renameWorkspace).toHaveBeenCalledWith('p1', 'alpha')); // 改名真正发出
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: bi('Rename project', '重命名项目') })).toBeNull()); // 成功即关
+  });
 });
 
 describe('NewSunxDialog 模板挑选(sunx P2 Task 6:GET /settings/sunx-templates 惰拉→选择回填 name/charter 可改)', () => {

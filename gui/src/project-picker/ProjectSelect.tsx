@@ -161,7 +161,9 @@ export function ProjectSelect({
           const remote = r.root !== undefined && isRemoteRoot(r.root); // 谓词判定(Task 14;禁手拼)
           const own = remote ? hostOwn(r) : '';
           return (
-            <div className={`proj-row-wrap${canRename && !isDefault ? ' with-menu' : ''}`} key={r.slug}>
+            // role=presentation:行包装 div(定位锚)不入 menu 子项语义(ARIA menu 子项须
+            // menuitem 族——审查 M-2);⋯ 钮同取 menuitem+haspopup=级联子菜单正确形态
+            <div className="proj-row-wrap" role="presentation" key={r.slug}>
               <button
                 type="button"
                 role="menuitem"
@@ -185,10 +187,15 @@ export function ProjectSelect({
                 )}
               </button>
               {/* 行 hover ⋯(行改动点④;CSS 显形同侧栏 ws-row-actions 惯例,focus-within 兜键盘):
-                  默认锚行不出(非实体项目);conn 缺 renameWorkspace=不出(降级) */}
+                  默认锚行不出(非实体项目);conn 缺 renameWorkspace=不出(降级)。role=menuitem+
+                  haspopup/expanded=menu 内级联子菜单项的 ARIA 正形(裸 role=button 打破 menu
+                  父子——审查 M-2) */}
               {canRename && !isDefault && (
                 <button
                   type="button"
+                  role="menuitem"
+                  aria-haspopup="menu"
+                  aria-expanded={rowMenu?.slug === r.slug}
                   className="sx-iconbtn proj-row-more"
                   aria-label={`${t('Project actions', '项目操作')} ${label}`}
                   data-tip={t('Project actions', '项目操作')}

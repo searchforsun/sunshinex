@@ -482,7 +482,9 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     setProjOpen,
     setHint,
   });
-  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop', '.sx-schedule-ws-anchor', () => setProjOpen(false));
+  // 弹层点外收(面板选择器并 .sx-session-row-pop 行菜单在座点选不收、.sx-editor-modal-backdrop
+  // 「重命名」弹窗在座弹窗内 mousedown 不收——首点输入框/保存即连带卸载改名静默丢,review Critical-1)
+  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop, .sx-editor-modal-backdrop', '.sx-schedule-ws-anchor', () => setProjOpen(false));
   usePopOutsideClose(modelOpen, '.sx-schedule-model-pop', '.sx-schedule-model-pill', () => setModelOpen(false));
   usePopOutsideClose(modeOpen, '.mode-pop', '.sx-schedule-mode-pill', () => setModeOpen(false));
   usePopOutsideClose(targetOpen, '.sx-schedule-target-pop', '.sx-schedule-target-anchor', () => setTargetOpen(false));

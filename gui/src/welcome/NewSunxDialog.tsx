@@ -229,8 +229,9 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   }, [open, browse, busy, onClose]);
 
   /** 下拉弹层点外收(弹层面+.sx-sunx-ws-bar 锚外 mousedown;面板选择器并 .sx-session-row-pop——
-   *  行菜单在座点选不收本弹层,WelcomeComposer 同口径) */
-  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop', '.sx-sunx-ws-bar', () => setProjOpen(false));
+   *  行菜单在座点选不收,并 .sx-editor-modal-backdrop——「重命名」弹窗(ModalShell portal)在座
+   *  弹窗内 mousedown 不收本弹层,否则首点输入框/保存即连带卸载弹窗改名静默丢(review Critical-1) */
+  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop, .sx-editor-modal-backdrop', '.sx-sunx-ws-bar', () => setProjOpen(false));
   usePopOutsideClose(groupPop, '.proj-pop', '.sx-sunx-ws-bar', () => setGroupPop(false));
 
   if (!open) return null;
