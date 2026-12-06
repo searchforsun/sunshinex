@@ -78,7 +78,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
   it('弹窗结构三段(项目名称/设备/源文件夹)+footer(取消/创建项目):未选源文件夹时创建钮禁用;纯本地桩设备下拉坍缩仅此电脑', async () => {
     const conn = makeConn({ remoteHosts: undefined, remoteDirpicker: undefined, remoteHostCreate: undefined, renameWorkspace: undefined });
     render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
-    expect(screen.getByLabelText(bi('Project name', '项目名称'))).toBeDefined(); // 项目名称段
+    expect(screen.getByLabelText(bi('Workspace project name', '工作区项目名称'))).toBeDefined(); // 项目名称段
     fireEvent.click(screen.getByRole('button', { name: bi('Device', '设备') })); // 设备段下拉
     expect(screen.getByRole('menuitem', { name: bi('This PC', '此电脑') })).toBeDefined();
     expect(screen.queryByRole('menuitem', { name: /Add remote device/ })).toBeNull(); // 缺 remoteHostCreate=入口不渲染(只读桩降级)
@@ -122,7 +122,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
     await waitFor(() => expect(screen.getByText('D:/x/web-shop')).toBeDefined()); // 选中回填路径行
     expect(conn.dirpicker).not.toHaveBeenCalled(); // 桥在场:不开内嵌浏览
-    expect((screen.getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement).value).toBe('web-shop'); // 缺省=目录 basename
+    expect((screen.getByLabelText(bi('Workspace project name', '工作区项目名称')) as HTMLInputElement).value).toBe('web-shop'); // 缺省=目录 basename
     expect(screen.getByRole('button', { name: bi('Change…', '更换…') })).toBeDefined(); // 选中态可重选
   });
 
@@ -135,7 +135,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     expect(await screen.findByText('D:/home/w')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: bi('Choose this directory', '选择此目录') }));
     await waitFor(() => expect(screen.getByText('D:/home/w')).toBeDefined()); // 回填路径行
-    expect((screen.getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement).value).toBe('w'); // basename 回填
+    expect((screen.getByLabelText(bi('Workspace project name', '工作区项目名称')) as HTMLInputElement).value).toBe('w'); // basename 回填
     expect(screen.queryByText(bi('SunshineX can read and edit these folders', 'SunshineX 可读取和编辑这些文件夹'))).toBeNull(); // 大按钮区退役=选中态
   });
 
@@ -180,7 +180,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     fireEvent.click(screen.getByRole('button', { name: bi('Choose this directory', '选择此目录') }));
     await waitFor(() => expect(screen.getByText('/home/u/proj')).toBeDefined()); // 路径行回填
     // 手改名称(nameDirty 闩:此后换名不再被 basename 覆盖)
-    const nameInput = screen.getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement;
+    const nameInput = screen.getByLabelText(bi('Workspace project name', '工作区项目名称')) as HTMLInputElement;
     expect(nameInput.value).toBe('proj'); // 远端路径 basename 先回填
     fireEvent.change(nameInput, { target: { value: 'My proj' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create workspace project', '创建工作区项目') }));
@@ -197,7 +197,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     render(<ProjectCreateDialog conn={conn} onConfirm={onConfirm} onCancel={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
     await waitFor(() => expect(screen.getByText('D:/x/custom')).toBeDefined());
-    fireEvent.change(screen.getByLabelText(bi('Project name', '项目名称')), { target: { value: 'badname' } });
+    fireEvent.change(screen.getByLabelText(bi('Workspace project name', '工作区项目名称')), { target: { value: 'badname' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create workspace project', '创建工作区项目') }));
     await waitFor(() => expect(screen.getByText('显示名含非法控制字符')).toBeDefined());
     expect(onConfirm).not.toHaveBeenCalled();
@@ -207,7 +207,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
   it('名称上限 60 UTF-16 码元:输入框 maxLength=60(native 计数与后端 name.length 对齐)', () => {
     const conn = makeConn();
     render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
-    const input = screen.getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement;
+    const input = screen.getByLabelText(bi('Workspace project name', '工作区项目名称')) as HTMLInputElement;
     expect(input.maxLength).toBe(60); // 属性面(非「码点」量纲——progress.md 携带项)
   });
 });

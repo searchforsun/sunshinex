@@ -214,12 +214,12 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
       <div className="sx-pcd-body">
         {/* ---- 项目名称(可空;缺省=文件夹 basename;60 码元限长) ---- */}
         <ModalField
-          label={t('Project name', '项目名称')}
+          label={t('Workspace project name', '工作区项目名称')}
           hint={t('Optional — defaults to the folder name', '可空——缺省为文件夹名')}
         >
           <input
             className="sx-setting-input"
-            aria-label={t('Project name', '项目名称')}
+            aria-label={t('Workspace project name', '工作区项目名称')}
             value={name}
             maxLength={NAME_MAX} // native maxLength=UTF-16 码元计数,与后端 name.length 判长对齐
             placeholder={t('e.g. web-shop', '如:web-shop')}

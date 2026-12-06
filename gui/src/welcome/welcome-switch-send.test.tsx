@@ -169,7 +169,7 @@ describe('欢迎页远程工作区降级隐藏(Task 14)', () => {
     expect(pill.getAttribute('aria-pressed')).toBe('true'); // 武装态已恢复
     fireEvent.change(screen.getByLabelText('welcome goal'), { target: { value: 'do it' } });
     // 切远程 git 根(T9 通道拉到分支清单)
-    fireEvent.click(screen.getByRole('button', { name: 'Choose project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose workspace project' }));
     const menu = await screen.findByRole('menu', { name: 'Projects' });
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'remote-proj' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'isolate workspace' })).toBeNull()); // pill 随远程根隐藏

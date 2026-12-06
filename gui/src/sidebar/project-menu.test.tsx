@@ -417,7 +417,7 @@ describe('ProjectMenu T6 侧栏行归档钮(确认 morph)+ 组头归档入口', 
     fireEvent.click(screen.getByRole('button', { name: 'workspace actions p1' }));
     fireEvent.click(screen.getByText('Edit workspace project'));
     const dialog = await screen.findByRole('dialog', { name: 'Edit workspace project' });
-    const input = within(dialog).getByLabelText('Project name') as HTMLInputElement;
+    const input = within(dialog).getByLabelText('Workspace project name') as HTMLInputElement;
     expect(input.value).toBe('p1'); // 预填=wsName(无别名回 basename)
     fireEvent.change(input, { target: { value: '仓库管家' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));

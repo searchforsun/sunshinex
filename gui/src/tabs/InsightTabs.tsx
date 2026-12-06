@@ -323,7 +323,7 @@ export function MemoryTab({
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {root === '' && (
-        <BoardEmptyState title={t('No project selected', '未选择项目')} hint={t('Select a project to view memory', '选择项目后可查看记忆')} />
+        <BoardEmptyState title={t('No workspace project selected', '未选择工作区项目')} hint={t('Select a workspace project to view memory', '选择工作区项目后可查看记忆')} />
       )}
       {root !== '' && data !== null && data.length === 0 && (
         <BoardEmptyState title={t('No persistent memory yet', '暂无持久记忆')} hint={t('Memories saved by the agent will appear here.', '智能体保存的记忆会显示在这里。')} />
@@ -457,7 +457,7 @@ export function LearnedSkillsTab({
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {root === '' && (
-        <BoardEmptyState title={t('No project selected', '未选择项目')} hint={t('Select a project to view learned skills', '选择项目后可查看学习技能')} />
+        <BoardEmptyState title={t('No workspace project selected', '未选择工作区项目')} hint={t('Select a workspace project to view learned skills', '选择工作区项目后可查看学习技能')} />
       )}
       {root !== '' && data !== null && learned.length === 0 && (
         <BoardEmptyState title={t('No learned skills yet', '暂无学习技能')} hint={t('Skills the agent learns will appear here.', '智能体学到的技能会显示在这里。')} />

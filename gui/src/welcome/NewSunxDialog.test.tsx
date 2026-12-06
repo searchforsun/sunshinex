@@ -292,11 +292,11 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Project actions alpha' })); // 行 ⋯(menuitem 级联形)
     fireEvent.click(await screen.findByRole('menuitem', { name: bi('Edit workspace project', '编辑工作区项目') }));
     const dialog = await screen.findByRole('dialog', { name: bi('Edit workspace project', '编辑工作区项目') });
-    const input = within(dialog).getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement;
+    const input = within(dialog).getByLabelText(bi('Workspace project name', '工作区项目名称')) as HTMLInputElement;
     expect(input.value).toBe('alpha'); // 预填=basename(无别名)
     fireEvent.mouseDown(input); // ← 缺陷路径:弹窗内原生 mousedown
     expect(screen.getByRole('menu', { name: bi('Projects', '项目') })).toBeDefined(); // 弹层未被误杀
-    expect(within(dialog).getByLabelText(bi('Project name', '项目名称'))).toBeDefined(); // 弹窗未被连带卸载
+    expect(within(dialog).getByLabelText(bi('Workspace project name', '工作区项目名称'))).toBeDefined(); // 弹窗未被连带卸载
     fireEvent.click(within(dialog).getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(conn.renameWorkspace).toHaveBeenCalledWith('p1', 'alpha')); // 改名真正发出
     await waitFor(() => expect(screen.queryByRole('dialog', { name: bi('Edit workspace project', '编辑工作区项目') })).toBeNull()); // 成功即关

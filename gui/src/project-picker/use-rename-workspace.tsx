@@ -105,12 +105,12 @@ export function useRenameWorkspace(
         <div className="sx-pcd-body">
           {/* ---- 项目名称(唯一可编辑面;60 码元限长) ---- */}
           <ModalField
-            label={t('Project name', '项目名称')}
+            label={t('Workspace project name', '工作区项目名称')}
             hint={t('Up to 60 characters', '最多 60 个字符')}
           >
             <input
               className="sx-setting-input"
-              aria-label={t('Project name', '项目名称')}
+              aria-label={t('Workspace project name', '工作区项目名称')}
               value={draft}
               maxLength={NAME_MAX} // native maxLength=UTF-16 码元计数,与后端 name.length 判长对齐
               autoFocus

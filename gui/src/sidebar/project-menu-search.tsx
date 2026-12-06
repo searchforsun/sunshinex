@@ -186,7 +186,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
         <SearchCatBar
           cats={[
             { id: 'all', en: 'All', zh: '全部' },
-            { id: 'project', en: 'Projects', zh: '项目' },
+            { id: 'project', en: 'Projects', zh: '工作区项目' },
             { id: 'session', en: 'Sessions', zh: '会话' },
             { id: 'sunx', en: 'SUNX', zh: 'SUNX' },
             ...(onOpenSchedule !== undefined ? [{ id: 'schedule', en: 'Scheduled', zh: '定时任务' }] : []),
@@ -199,7 +199,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
         <div className="sx-search-modal-list">
           {showProjects && (
             <>
-              <SearchSectionHead label={t('Projects', '项目')} />
+              <SearchSectionHead label={t('Projects', '工作区项目')} />
               {projects.map((r, i) => (
                 <button
                   key={r.slug}

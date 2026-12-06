@@ -101,7 +101,7 @@ export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsPro
   /** 记录目标（2026-11-21）：旧记录 target 缺席=项目；label 优先快照，回退根 basename */
   const targetOf = (run: ScheduleRunView): { kind: ScheduleTargetKind; type: string; label: string } => {
     const kind: ScheduleTargetKind = run.target === 'sunx' || run.target === 'channel' ? run.target : 'project';
-    const type = kind === 'sunx' ? t('SUNX', 'SUNX') : kind === 'channel' ? t('Channel', '通道') : t('Project', '项目');
+    const type = kind === 'sunx' ? t('SUNX', 'SUNX') : kind === 'channel' ? t('Channel', '通道') : t('Project', '工作区项目');
     const label = run.targetLabel ?? (kind === 'project' ? pathBasename(run.root) : '');
     return { kind, type, label };
   };

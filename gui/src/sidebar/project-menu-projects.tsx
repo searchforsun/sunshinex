@@ -137,7 +137,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             }
           }}
         >
-          <span>{t('Projects', '项目')}</span>
+          <span>{t('Projects', '工作区项目')}</span>
           <ChevronRight size={14}
             strokeWidth={2}
             aria-hidden="true"
@@ -148,7 +148,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             {/* 排序钮(2026-10-31 用户裁定:归档左侧)+三选弹层(SortPop 共用件) */}
             <SortPop
               open={sortOpen}
-              ariaLabel={t('Sort projects', '项目排序')}
+              ariaLabel={t('Sort workspace projects', '工作区项目排序')}
               buttonLabel="sort projects"
               items={(['created', 'updated', 'natural'] as const).map((m) => ({ mode: m, label: t(WS_SORT_LABELS[m].en, WS_SORT_LABELS[m].zh) }))}
               mode={wsSort}
@@ -188,7 +188,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
               </li>
             )}
             {rows !== null && shownWorkspaces.length === 0 && (
-              <li className="home-empty">{t('No projects yet', '暂无项目')}</li>
+              <li className="home-empty">{t('No workspace projects yet', '暂无工作区项目')}</li>
             )}
             {actionError !== '' && (
               <li className="home-error" role="alert">
@@ -292,7 +292,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                           type="button"
                           aria-label={`new session in ${row.slug}`}
                           className="sx-iconbtn"
-                          data-tip={t('New chat in this project', '在此项目中新对话')}
+                          data-tip={t('New chat in this workspace project', '在此工作区项目中新对话')}
                           onClick={() => onComposeIn(root)}
                         >
                           <SquarePen size={14} strokeWidth={1.75} />

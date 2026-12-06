@@ -139,7 +139,7 @@ export function ProjectSelect({
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; slug: string; name: string } | null>(null);
   const canRename = conn?.renameWorkspace !== undefined;
   return (
-    <div className="proj-pop" role="menu" aria-label={t('Projects', '项目')} ref={projRef}>
+    <div className="proj-pop" role="menu" aria-label={t('Projects', '工作区项目')} ref={projRef}>
       {/* 筛选行(2026-11-11 用户裁定:与分支弹层同款,仅筛不建);按项目名(含别名)/路径包含匹配 */}
       <div className="branch-pop-filter">
         <input
@@ -202,7 +202,7 @@ export function ProjectSelect({
                   aria-expanded={rowMenu?.slug === r.slug}
                   className="sx-iconbtn proj-row-more"
                   aria-label={`${t('Project actions', '项目操作')} ${label}`}
-                  data-tip={t('Project actions', '项目操作')}
+                  data-tip={t('Workspace project actions', '工作区项目操作')}
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();

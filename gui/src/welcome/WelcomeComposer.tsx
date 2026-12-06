@@ -371,7 +371,7 @@ export function WelcomeComposer({
           <button
             type="button"
             className="choose-project-bar"
-            aria-label={t('Choose project', '选择项目')}
+            aria-label={t('Choose workspace project', '选择工作区项目')}
             onClick={() => {
               setProjQuery('');
               setProjOpen((v) => !v);

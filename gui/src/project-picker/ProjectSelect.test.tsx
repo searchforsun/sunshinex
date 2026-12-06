@@ -166,7 +166,7 @@ describe('ProjectSelect 行菜单「重命名」(行改动点④)', () => {
     fireEvent.click(more);
     fireEvent.click(await screen.findByRole('menuitem', { name: bi('Edit workspace project', '编辑工作区项目') }));
     const dialog = await screen.findByRole('dialog', { name: bi('Edit workspace project', '编辑工作区项目') });
-    const input = within(dialog).getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement;
+    const input = within(dialog).getByLabelText(bi('Workspace project name', '工作区项目名称')) as HTMLInputElement;
     expect(input.value).toBe('Alpha 项目'); // 预填=别名优先
     expect(input.maxLength).toBe(60); // UTF-16 码元限长(native maxLength)
     fireEvent.change(input, { target: { value: '改后名' } });
