@@ -205,7 +205,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
 
   return (
     <ModalShell
-      title={t('Create project', '创建项目')}
+      title={t('Create workspace project', '创建工作区项目')}
       portal
       backdropClose={false}
       modifier="sx-pcd"
@@ -302,7 +302,6 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
                 <FolderOpen size={16} strokeWidth={1.75} aria-hidden="true" />
                 <span className="sx-pcd-src-main">{t('Choose a folder', '选择文件夹')}</span>
               </button>
-              <p className="sx-pcd-src-hint">{t('SunshineX can read and edit these folders', 'SunshineX 可读取和编辑这些文件夹')}</p>
             </div>
           ) : (
             <div className="sx-pcd-picked">
@@ -341,7 +340,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
           {t('Cancel', '取消')}
         </button>
         <button type="button" className="primary" disabled={busy || folder === ''} onClick={submit}>
-          {busy ? t('Creating…', '创建中…') : t('Create project', '创建项目')}
+          {busy ? t('Creating…', '创建中…') : t('Create workspace project', '创建工作区项目')}
         </button>
       </footer>
       {/* 「＋ 添加远程设备…」→「添加 SSH 连接」正经弹窗(RemoteHostForm 单点表单件,T12 同款;

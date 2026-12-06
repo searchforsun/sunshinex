@@ -5991,7 +5991,7 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .dp-add-row { color: var(--fg-secondary); }
 .dp-add-row:hover { color: var(--fg); }
 .dp-back { flex: none; }
-.sx-remote-host-form { display: flex; flex-direction: column; gap: 8px; }
+.sx-remote-host-form { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 16px; } /* 内边距(2026-12-06 用户实测「弹窗贴边」):字段距弹窗缘留白,ModalShell 卡体不自带内距 */
 /* 主机+端口同行(2026-12-06 用户裁定):主机宽列撑满/端口窄列定宽;手机档/窄窗口(视口 ≤520px)
  * 退单列防挤压(主机+端口先折、用户名整行保持)。视口查询(非容器查询):三消费方链上无
  * container-type 祖先,C1 初版的 @container 死代码(I-1 修复裁定);断点真可达——EditorModal
@@ -6058,9 +6058,9 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-pcd-src:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); background: color-mix(in srgb, var(--fg) 3%, var(--surface-soft)); }
 .sx-pcd-src:disabled { opacity: 0.55; cursor: default; }
 .sx-pcd-src-main { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
-.sx-pcd-src-hint { margin: 0; text-align: center; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
 /* 选中回填路径行:图标+路径(mono,dirpicker-path 令牌)+「更换…」弱化钮 */
 .sx-pcd-picked { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sx-pcd-locked { opacity: 0.72; } /* 编辑工作区项目:设备/源文件夹禁用展示(归属可见不可改) */
 .sx-pcd-picked > svg { flex: none; color: var(--fg-tertiary); }
 .sx-pcd-picked .dirpicker-path { flex: 1 1 auto; min-width: 0; margin: 0; }
 .sx-pcd-repick { flex: none; padding: 4px 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }

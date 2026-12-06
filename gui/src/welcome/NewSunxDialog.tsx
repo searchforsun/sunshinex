@@ -8,7 +8,7 @@ import { t } from '../i18n';
 import { DEFAULT_GROUP_ID } from '../group-contract';
 import { isRemoteRoot } from '../root-scheme';
 import { errText, pathBasename } from '../ui-util';
-import { ProjectSelect } from '../project-picker/ProjectSelect';
+import { ProjectSelect, projectRowLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { NewGroupDialog } from './NewGroupDialog';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
@@ -245,7 +245,9 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   /** 远程锚面(Task 14):picked 为 ssh:// 形态时选择条换 Monitor 小屏标——确认链零改口
       (newSession(root) URI 原样透传,daemon 侧已支持) */
   const targetRemote = isRemoteRoot(target);
-  const wsLabel = isDefaultPicked ? t('Default workspace', '默认工作区') : pathBasename(target);
+  const wsLabel = isDefaultPicked
+    ? t('Default workspace', '默认工作区')
+    : projectRowLabel({ root: target, name: (rows.find((r) => r.root === target) as { name?: string } | undefined)?.name }, t); // 别名回显(2026-12-06 用户裁定:回显同显工作区项目别名)
   /** 编辑模式工作目录显示(禁用态):会话出生根 basename;缺省/默认锚同款「默认工作区」 */
   const editRootLabel = (() => {
     const r = edit?.root ?? '';

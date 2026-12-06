@@ -82,8 +82,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     fireEvent.click(screen.getByRole('button', { name: bi('Device', '设备') })); // 设备段下拉
     expect(screen.getByRole('menuitem', { name: bi('This PC', '此电脑') })).toBeDefined();
     expect(screen.queryByRole('menuitem', { name: /Add remote device/ })).toBeNull(); // 缺 remoteHostCreate=入口不渲染(只读桩降级)
-    expect(screen.getByText(bi('SunshineX can read and edit these folders', 'SunshineX 可读取和编辑这些文件夹'))).toBeDefined(); // 源文件夹段说明文案
-    const create = screen.getByRole('button', { name: bi('Create project', '创建项目') }) as HTMLButtonElement;
+    const create = screen.getByRole('button', { name: bi('Create workspace project', '创建工作区项目') }) as HTMLButtonElement;
     expect(create.disabled).toBe(true); // 源文件夹未选:创建禁用
     expect(screen.getByRole('button', { name: bi('Cancel', '取消') })).toBeDefined();
   });
@@ -162,7 +161,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     render(<ProjectCreateDialog conn={conn} onConfirm={onConfirm} onCancel={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
     await waitFor(() => expect(screen.getByText('D:/x/web-shop')).toBeDefined());
-    fireEvent.click(screen.getByRole('button', { name: bi('Create project', '创建项目') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Create workspace project', '创建工作区项目') }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
     expect(conn.createWorkspace).toHaveBeenCalledWith({ path: 'D:/x/web-shop' }); // 逐字段:无 name 键
     expect(conn.renameWorkspace).not.toHaveBeenCalled(); // 名=basename:零冗余别名落档
@@ -184,7 +183,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     const nameInput = screen.getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement;
     expect(nameInput.value).toBe('proj'); // 远端路径 basename 先回填
     fireEvent.change(nameInput, { target: { value: 'My proj' } });
-    fireEvent.click(screen.getByRole('button', { name: bi('Create project', '创建项目') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Create workspace project', '创建工作区项目') }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
     expect(conn.createWorkspace).toHaveBeenCalledWith({ remote: { hostId: 'h1', path: '/home/u/proj' } }); // T7 形态
     expect(conn.renameWorkspace).toHaveBeenCalledWith('p-remote', 'My proj'); // Task A rename 面补链
@@ -199,7 +198,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
     await waitFor(() => expect(screen.getByText('D:/x/custom')).toBeDefined());
     fireEvent.change(screen.getByLabelText(bi('Project name', '项目名称')), { target: { value: 'badname' } });
-    fireEvent.click(screen.getByRole('button', { name: bi('Create project', '创建项目') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Create workspace project', '创建工作区项目') }));
     await waitFor(() => expect(screen.getByText('显示名含非法控制字符')).toBeDefined());
     expect(onConfirm).not.toHaveBeenCalled();
     expect(conn.createWorkspace).toHaveBeenCalledTimes(1); // 项目已建(create 成功)

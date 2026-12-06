@@ -239,10 +239,10 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     fireEvent.click(await screen.findByRole('button', { name: bi('Choose working directory', '选择工作目录') }));
     // 底部入口行 → ProjectCreateDialog(portal 弹窗;旧 DirPicker 两段式登记面退役)
     fireEvent.click(await screen.findByRole('menuitem', { name: bi('Choose working directory…', '选择工作目录…') }));
-    expect(await screen.findByRole('dialog', { name: bi('Create project', '创建项目') })).toBeDefined();
+    expect(await screen.findByRole('dialog', { name: bi('Create workspace project', '创建工作区项目') })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
     await waitFor(() => expect(screen.getByText('D:/new-dir')).toBeDefined()); // 路径行回填(桥回全路径)
-    fireEvent.click(screen.getByRole('button', { name: bi('Create project', '创建项目') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Create workspace project', '创建工作区项目') }));
     // 创建=登记链:{path} 注册(注册面不收 name;basename 名零补链)→ onConfirm(root) 回抛收编
     await waitFor(() => expect(conn.createWorkspace).toHaveBeenCalledWith({ path: 'D:/new-dir' }));
     await waitFor(() => expect(screen.getByText('new-dir')).toBeDefined()); // 选择条显示收编根 basename
@@ -276,7 +276,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     );
   });
 
-  it('review Critical-1 回归锚:行菜单「重命名」弹窗(ModalShell portal)内 mousedown 不收工作目录弹层,弹窗可交互 Save 发出 rename', async () => {
+  it('review Critical-1 回归锚:行菜单「编辑工作区项目」弹窗(ModalShell portal)内 mousedown 不收工作目录弹层,弹窗可交互 Save 发出 rename', async () => {
     // 原缺陷:点外收面板串不含 ModalShell 背板 → 弹窗内首次 mousedown(点输入框/保存)即
     // setProjOpen(false) → {projOpen && <ProjectSelect/>} 整体卸载连带弹窗,click 永不落按钮,
     // 改名静默丢。锚须真发 mousedown(fireEvent.click 不发,旧锚全部逃逸即此因)。
@@ -290,8 +290,8 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     fireEvent.click(await screen.findByRole('button', { name: bi('Choose working directory', '选择工作目录') }));
     const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Project actions alpha' })); // 行 ⋯(menuitem 级联形)
-    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Rename project', '重命名项目') }));
-    const dialog = await screen.findByRole('dialog', { name: bi('Rename project', '重命名项目') });
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Edit workspace project', '编辑工作区项目') }));
+    const dialog = await screen.findByRole('dialog', { name: bi('Edit workspace project', '编辑工作区项目') });
     const input = within(dialog).getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement;
     expect(input.value).toBe('alpha'); // 预填=basename(无别名)
     fireEvent.mouseDown(input); // ← 缺陷路径:弹窗内原生 mousedown
@@ -299,7 +299,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     expect(within(dialog).getByLabelText(bi('Project name', '项目名称'))).toBeDefined(); // 弹窗未被连带卸载
     fireEvent.click(within(dialog).getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(conn.renameWorkspace).toHaveBeenCalledWith('p1', 'alpha')); // 改名真正发出
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: bi('Rename project', '重命名项目') })).toBeNull()); // 成功即关
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: bi('Edit workspace project', '编辑工作区项目') })).toBeNull()); // 成功即关
   });
 });
 

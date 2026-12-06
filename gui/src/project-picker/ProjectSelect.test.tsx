@@ -108,20 +108,20 @@ describe('ProjectSelect(公共项目组件·组件二)行面', () => {
   it('筛选:别名片段命中别名行;Enter 唯一命中即选,多命中选首个;无命中=空态且 Enter 不动作', async () => {
     const { onPick, rerender } = renderPop();
     // 别名筛选(行改动点②:别名也是项目名)
-    fireEvent.change(screen.getByLabelText(bi('Filter projects', '筛选项目')), { target: { value: 'alpha' } });
+    fireEvent.change(screen.getByLabelText(bi('Filter workspace projects', '筛选工作区项目')), { target: { value: 'alpha' } });
     expect(screen.getByRole('menuitem', { name: 'Alpha 项目' })).toBeDefined();
     expect(screen.queryByRole('menuitem', { name: 'proj' })).toBeNull();
-    fireEvent.keyDown(screen.getByLabelText(bi('Filter projects', '筛选项目')), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByLabelText(bi('Filter workspace projects', '筛选工作区项目')), { key: 'Enter' });
     await waitFor(() => expect(onPick).toHaveBeenCalledWith('D:/w/alpha')); // 唯一命中即选
     // 多命中=选首个(默认锚置顶)
     rerender(<QueryHarness rows={baseRows()} picked="D:/tmp/sunshinex-default" query="o" onQuery={() => undefined} onPick={onPick} conn={makeConn()} onCreateProject={vi.fn()} hint="" projRef={{ current: null }} />);
-    fireEvent.change(screen.getByLabelText(bi('Filter projects', '筛选项目')), { target: { value: 'o' } });
-    fireEvent.keyDown(screen.getByLabelText(bi('Filter projects', '筛选项目')), { key: 'Enter' });
+    fireEvent.change(screen.getByLabelText(bi('Filter workspace projects', '筛选工作区项目')), { target: { value: 'o' } });
+    fireEvent.keyDown(screen.getByLabelText(bi('Filter workspace projects', '筛选工作区项目')), { key: 'Enter' });
     await waitFor(() => expect(onPick).toHaveBeenLastCalledWith('D:/tmp/sunshinex-default'));
     // 无命中=空态文案,Enter 不动作
-    fireEvent.change(screen.getByLabelText(bi('Filter projects', '筛选项目')), { target: { value: 'zzz' } });
+    fireEvent.change(screen.getByLabelText(bi('Filter workspace projects', '筛选工作区项目')), { target: { value: 'zzz' } });
     expect(screen.getByText(bi('No matching project', '无匹配项目'))).toBeDefined();
-    fireEvent.keyDown(screen.getByLabelText(bi('Filter projects', '筛选项目')), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByLabelText(bi('Filter workspace projects', '筛选工作区项目')), { key: 'Enter' });
     expect(onPick).toHaveBeenCalledTimes(2); // 空列表不动作
   });
 
@@ -164,8 +164,8 @@ describe('ProjectSelect 行菜单「重命名」(行改动点④)', () => {
     const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
     const more = within(menu).getByRole('menuitem', { name: 'Project actions Alpha 项目' });
     fireEvent.click(more);
-    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Rename project', '重命名项目') }));
-    const dialog = await screen.findByRole('dialog', { name: bi('Rename project', '重命名项目') });
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Edit workspace project', '编辑工作区项目') }));
+    const dialog = await screen.findByRole('dialog', { name: bi('Edit workspace project', '编辑工作区项目') });
     const input = within(dialog).getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement;
     expect(input.value).toBe('Alpha 项目'); // 预填=别名优先
     expect(input.maxLength).toBe(60); // UTF-16 码元限长(native maxLength)
@@ -173,7 +173,7 @@ describe('ProjectSelect 行菜单「重命名」(行改动点④)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(conn.renameWorkspace).toHaveBeenCalledWith('p1', '改后名'));
     await waitFor(() => expect(onRenamed).toHaveBeenCalledTimes(1)); // 宿主重拉清单
-    expect(screen.queryByRole('dialog', { name: bi('Rename project', '重命名项目') })).toBeNull(); // 成功即关
+    expect(screen.queryByRole('dialog', { name: bi('Edit workspace project', '编辑工作区项目') })).toBeNull(); // 成功即关
   });
 
   it('重命名失败:错误行可见+弹窗不关(重按重试),onRenamed 不发', async () => {
@@ -182,11 +182,11 @@ describe('ProjectSelect 行菜单「重命名」(行改动点④)', () => {
     });
     const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Project actions Alpha 项目' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Rename project', '重命名项目') }));
-    const dialog = await screen.findByRole('dialog', { name: bi('Rename project', '重命名项目') });
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Edit workspace project', '编辑工作区项目') }));
+    const dialog = await screen.findByRole('dialog', { name: bi('Edit workspace project', '编辑工作区项目') });
     fireEvent.click(within(dialog).getByRole('button', { name: bi('Save', '保存') }));
     expect(await screen.findByRole('alert')).toBeDefined();
-    expect(screen.getByRole('dialog', { name: bi('Rename project', '重命名项目') })).toBeDefined(); // 弹窗停留
+    expect(screen.getByRole('dialog', { name: bi('Edit workspace project', '编辑工作区项目') })).toBeDefined(); // 弹窗停留
     expect(onRenamed).not.toHaveBeenCalled();
     expect(conn.renameWorkspace).toHaveBeenCalledTimes(1);
   });

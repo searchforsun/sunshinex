@@ -133,7 +133,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     expect(((await screen.findByLabelText(bi('App name', '应用名称'))) as HTMLInputElement).value).toBe('我的TG');
     expect((screen.getByRole('button', { name: bi('Platform', '平台') }) as HTMLButtonElement).disabled).toBe(true);
     await openAdvanced(); // 工作区/权限模式在高级折叠(2026-11-29 C 端化)
-    expect((screen.getByLabelText(bi('Workspace', '工作区')) as HTMLInputElement).value).toBe('D:/proj/a');
+    expect((screen.getByLabelText(bi('Manual path (optional)', '手动路径(可选)')) as HTMLInputElement).value).toBe('D:/proj/a');
     expect(screen.getByRole('button', { name: bi('Access mode', '权限模式') }).textContent).toContain('Accept edits');
     // 回显已存 secret（缺省密文形态）
     const tokenInput = () => screen.getByLabelText(bi('Bot Token', 'Bot Token')) as HTMLInputElement;

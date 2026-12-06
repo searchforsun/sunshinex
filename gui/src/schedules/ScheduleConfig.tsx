@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Calendar, ChevronDown, ChevronLeft, ChevronRight, Folder, MessageSquare, type LucideIcon } from 'lucide-react';
 import { t } from '../i18n';
-import { errText, pathBasename } from '../ui-util';
+import { errText } from '../ui-util';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { useWelcomeWorkspaces } from '../welcome/use-welcome-workspaces';
-import { ProjectSelect } from '../project-picker/ProjectSelect';
+import { ProjectSelect, projectRowLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { baseModelName, ModeIcon } from '../pages/Chat';
 import { ComposerCard } from '../composer/ComposerCard';
@@ -593,9 +593,9 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const wsLabel = useMemo(() => {
     const r = picked.trim();
     if (r === '' || r === 'default') return t('Default workspace', '默认工作区');
-    const b = pathBasename(r);
-    return b === 'default' || b.startsWith('sunshinex-default') ? t('Default workspace', '默认工作区') : b;
-  }, [picked]);
+    const row = rows.find((x) => x.root === r) as { name?: string } | undefined;
+    return projectRowLabel({ root: r, name: row?.name }, t); // 别名回显(2026-12-06 用户裁定)
+  }, [picked, rows]);
   const customSrc = job !== undefined ? { recurrence: job.recurrence, startAt: job.startAt } : undefined;
 
   // 预览（250ms 防抖）：调度态任一变更即按同一 buildWhen 计算下一次触发；不是每日新算 now 的锚，

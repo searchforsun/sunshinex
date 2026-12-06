@@ -1,10 +1,12 @@
 import { FolderOpen } from 'lucide-react';
+import { useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { t } from '../i18n';
 import { isRemoteExpose } from '../ui-util';
 import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner, ModalField } from './components';
 import { MultiSelect, SecretInput, Select } from './controls';
+import { ProjectSelect } from '../project-picker/ProjectSelect';
 
 /** 思考强度档(2026-11-23 用户裁定「可以选择默认的模型和强度」):EFFORT_ORDER 子集(滑杆同款
  *  六档,标签复用 effortLabel);'' =跟随全局默认(选项前置) */
@@ -23,13 +25,24 @@ import type { SunxTemplateEntry } from '../connection-types';
  *    应用名称+高级折叠——**凭证缺席**(app_id/app_secret 由扫码协议回传,见 ChannelQuickCreate)。
  * 表单真值经 setForm 上抛（Pane 自持），校验错误行内（formError）。
  */
-export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder, modelChoices, sunxTemplates, variant = 'full' }: {
+export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder, modelChoices, sunxTemplates, variant = 'full', workspaceRows = [], remoteHosts }: {
   readonly modal: ChannelModal;
   readonly form: ChannelForm;
   readonly setForm: Dispatch<SetStateAction<ChannelForm>>;
   readonly formError: string;
   /** 工作区文件夹选择(路径与执行环境页同款):window.sunshinex.pickFolder */
   readonly onPickFolder: () => void;
+  /** 工作区行清单(公共项目组件 C2+:高级设置工作区字段换 ProjectSelect;缺省空列=无项目可挑) */
+  readonly workspaceRows?: ReadonlyArray<{
+    readonly slug: string;
+    readonly root?: string;
+    readonly name?: string;
+    readonly kind?: 'local' | 'remote';
+    readonly hostId?: string;
+    readonly hostName?: string;
+  }>;
+  /** 远程主机清单(ProjectSelect 后置所属数据源;可选——缺席后缀降级) */
+  readonly remoteHosts?: () => Promise<import('../connection-types').RemoteHost[]>;
   /** 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):GET /models choices */
   readonly modelChoices: ReadonlyArray<{ id: string; model: string }>;
   /** 品性模板清单(GET /settings/sunx-templates 未遮蔽行,Pane 弹窗开启时拉取):选中即全文回填
@@ -40,6 +53,9 @@ export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder
 }): JSX.Element {
   const quick = variant === 'quick';
   const FeishuIcon = platformMeta('feishu').Icon;
+  /** 工作区项目弹层筛选草稿(ProjectSelect 受控面) */
+  const [wsQuery, setWsQuery] = useState('');
+  const projRef = useRef<HTMLDivElement | null>(null);
   return (
     <>
       {/* 平台(2026-11-29 C 端化:quick=钉飞书图钉行,图标=平台权威 Feather(2026-11-29 用户裁定
@@ -114,12 +130,26 @@ export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder
       {/* 高级折叠(2026-11-29 用户裁定):非常设项全部收进 C 端折叠——工作区/会话模式/权限模式/
           默认模型/思考强度/准入/聊天命令;内容与拆分前逐字节一致 */}
       <AdvancedCollapse label={t('Advanced', '高级设置')}>
-        <ModalField label={t('Workspace', '工作区')}>
+        <ModalField label={t('Workspace project', '工作区项目')}>
+          {/* 公共项目组件·组件二(2026-12-06 用户裁定「通道高级设置也用这个组件选择」):清单选择
+              +后缀所属;conn 缺席面=纯清单(无后缀),原文本输入保留为手动路径(任意路径兼容) */}
+          <ProjectSelect
+            rows={workspaceRows.map((r) => ({ ...r, sessionCount: 0 }))}
+            picked={form.rootText}
+            query={wsQuery}
+            onQuery={setWsQuery}
+            onPick={(root) => setForm({ ...form, rootText: root })}
+            {...(remoteHosts !== undefined ? { conn: { remoteHosts } } : {})}
+            hint=""
+            projRef={projRef}
+          />
+        </ModalField>
+        <ModalField label={t('Manual path (optional)', '手动路径(可选)')}>
           <div className="sx-setting-path">
             <input
               type="text"
               className="sx-setting-input"
-              aria-label={t('Workspace', '工作区')}
+              aria-label={t('Manual path (optional)', '手动路径(可选)')}
               value={form.rootText}
               placeholder={t('Default workspace', '默认工作区')}
               onChange={(e) => setForm({ ...form, rootText: e.target.value })}

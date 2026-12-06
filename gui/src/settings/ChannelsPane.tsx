@@ -13,6 +13,7 @@ import { notifyChannelsChanged } from '../channel-platforms';
 import { SESSION_DELETED_EVENT } from '../session-events';
 import type { ChannelDraft, ChannelForm, ChannelModal } from './channel-drafts';
 import type { ChannelConfigMsg, ChannelHealthRowMsg, ChannelPermissionRowMsg, QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
+import type { RemoteHost } from '../connection-types';
 import type { SunxTemplateEntry } from '../connection-types';
 import type { WorkspaceRow } from '../connection';
 
@@ -53,6 +54,9 @@ export interface ChannelsPaneConn {
    *  模式=Sunx 时挑选数据源;可选——旧桩缺省时模板下拉隐藏,textarea 直填不受影响 */
   sunxTemplates?(): Promise<{ entries: SunxTemplateEntry[]; warnings: string[] }>;
   workspaces(): Promise<WorkspaceRow[]>;
+  /** 远程主机清单(公共项目组件 C2+:通道高级设置工作区字段换 ProjectSelect 的后置所属数据源;
+   *  可选——旧桩缺席时后缀降级) */
+  remoteHosts?(): Promise<RemoteHost[]>;
   /** GET /channels/:id/permissions（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗
    *  说明,卡片一个按钮」）:可选——旧测试桩缺席时按钮/自动检测静默跳过 */
   channelPermissions?(id: string): Promise<{ ok: boolean; rows: ChannelPermissionRowMsg[]; error?: string }>;
@@ -91,6 +95,11 @@ interface ChannelsPaneProps {
 
 export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, variant = 'pane' }: ChannelsPaneProps): JSX.Element {
   const cached = swrGet<ChannelsCacheShape>(conn, CHANNELS_CACHE_KEY);
+  /** 工作区行清单(公共项目组件 C2+:通道弹窗工作区字段换 ProjectSelect;挂载拉取一次,失败空降) */
+  const [wsRows, setWsRows] = useState<WorkspaceRow[]>([]);
+  useEffect(() => {
+    conn.workspaces?.().then((r) => setWsRows(r)).catch(() => setWsRows([]));
+  }, [conn]);
   const [drafts, setDrafts] = useState<ChannelDraft[] | null>(() => cached?.drafts ?? null);
   const [health, setHealth] = useState<ChannelHealthRowMsg[]>(() => cached?.health ?? []);
   const [loadError, setLoadError] = useState('');
@@ -578,7 +587,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
               }}
             />
           )}
-          <ChannelModalForm modal={modal} form={formState} setForm={setForm} formError={formError} onPickFolder={pickWorkspaceFolder} modelChoices={modelChoices} sunxTemplates={sunxTemplates} variant={modal.mode === 'add' && createMode === 'quick' ? 'quick' : 'full'} />
+          <ChannelModalForm modal={modal} form={formState} setForm={setForm} formError={formError} onPickFolder={pickWorkspaceFolder} modelChoices={modelChoices} sunxTemplates={sunxTemplates} variant={modal.mode === 'add' && createMode === 'quick' ? 'quick' : 'full'} workspaceRows={wsRows} {...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {})} />
         </EditorModal>
       )}
       {/* 删除确认弹窗(2026-11-23 用户裁定「弹窗确认,不是原地二次确认」):文案明示真删除

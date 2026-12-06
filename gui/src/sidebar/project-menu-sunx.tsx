@@ -178,6 +178,9 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
       <div className={`sx-collapse sx-collapse-sunx${open ? ' open' : ''}`}>
         {rows !== null && (
         <ul className="workspace-list sx-groups" aria-label="sunx sessions">
+        {rows !== null && groupViews.length === 0 && (
+          <li className="no-sessions">{t('No groups yet', '暂无群组')}</li>
+        )}
         {groupViews.map((g) => {
           const groupOpen = !collapsed.has(g.id);
           return (

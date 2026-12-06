@@ -6,7 +6,7 @@ import { isRemoteExpose, pathBasename } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { FolderAddIcon } from '../sidebar/project-menu-util';
 import { SessionRowMenu } from '../sidebar/session-row-menu';
-import { useRenameWorkspace } from './use-rename-workspace';
+import { useRenameWorkspace, workspaceEditSnapshot } from './use-rename-workspace';
 
 /**
  * 项目选择下拉(公共项目组件·组件二 Task C2,2026-12-06)——自 welcome/welcome-project-pop.tsx
@@ -25,7 +25,7 @@ import { useRenameWorkspace } from './use-rename-workspace';
  *   join 主机档案取 name/host;主机名 row.hostName 优先,缺失回档案 name、再回 host 按最后一个
  *   '@' 拆 hostname 段——splitHostField(C1)同口径;用户段=host '@' 前段,裸 host 档无用户段
  *   只示主机名;conn 缺 remoteHosts=降级无后缀,清单拉取失败静默同降)。
- * ④行 hover ⋯ → 行菜单「重命名」(SessionRowMenu 小菜单)→ use-rename-workspace 单点弹窗
+ * ④行 hover ⋯ → 行菜单「编辑工作区项目」(SessionRowMenu 小菜单)→ use-rename-workspace 单点回显弹窗(设备/文件夹禁用展示)
  *   (ModalShell 小输入窗,名称预填别名/basename,60 码元限长)→ conn.renameWorkspace 落档 →
  *   成功 onRenamed 回调(宿主重拉清单即时上屏)。conn 缺 renameWorkspace=无行菜单(降级)。
  *   默认工作区/默认锚行不带图标后缀菜单(缺省锚非实体项目,现行语义)。
@@ -63,6 +63,15 @@ export interface ProjectSelectConn {
 /** 默认锚判定单点(basename 'default'/'sunshinex-default*' 同义;use-welcome-workspaces 同规则) */
 const isDefaultName = (nm: string): boolean => nm === 'default' || nm.startsWith('sunshinex-default');
 
+/** 行显示名公共单点(组件内行渲染/筛选 + 消费方选中条回显共用,2026-12-06 用户裁定「回显也要显示
+ *  定义的项目别名」):默认锚=「默认工作区」;其余别名优先回 basename。r.slug 可缺(消费方合成行)。 */
+export function projectRowLabel(r: { root?: string; slug?: string; name?: string }, t: (en: string, zh: string) => string): string {
+  const nm = pathBasename(r.root ?? r.slug ?? '');
+  if (isDefaultName(nm)) return t('Default workspace', '默认工作区');
+  const alias = (r.name ?? '').trim();
+  return alias !== '' ? alias : nm;
+}
+
 export function ProjectSelect({
   rows,
   picked,
@@ -90,13 +99,8 @@ export function ProjectSelect({
   projRef: React.Ref<HTMLDivElement>;
 }): JSX.Element {
   const q = query.trim().toLowerCase();
-  /** 行显示名单点(行渲染/筛选同源):默认锚特殊行=「默认工作区」;其余别名优先回 basename */
-  const rowLabel = (r: ProjectSelectRow): string => {
-    const nm = pathBasename(r.root ?? r.slug);
-    if (isDefaultName(nm)) return t('Default workspace', '默认工作区');
-    const alias = (r.name ?? '').trim();
-    return alias !== '' ? alias : nm;
-  };
+  /** 行显示名单点(行渲染/筛选同源):委托公共单点(消费方选中条回显同源,别名回显一致) */
+  const rowLabel = (r: ProjectSelectRow): string => projectRowLabel(r, t);
   const projRows =
     q === ''
       ? rows
@@ -141,8 +145,8 @@ export function ProjectSelect({
         <input
           autoFocus
           value={query}
-          aria-label={t('Filter projects', '筛选项目')}
-          placeholder={t('Filter projects…', '筛选项目…')}
+          aria-label={t('Filter workspace projects', '筛选工作区项目')}
+          placeholder={t('Filter workspace projects…', '筛选工作区项目…')}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             // Enter=唯一命中即选,多命中选首个,空列表不动作(现行语义逐字保留)
@@ -230,10 +234,15 @@ export function ProjectSelect({
           onClose={() => setRowMenu(null)}
           items={[
             {
-              id: 'rename',
-              label: t('Rename project', '重命名项目'),
+              id: 'edit',
+              label: t('Edit workspace project', '编辑工作区项目'),
               icon: <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />,
-              onSelect: () => beginRename({ slug: rowMenu.slug, name: rowMenu.name }),
+              onSelect: () => {
+                // 编辑快照按 slug 回查全形行(设备/文件夹禁用展示的标签合成源)
+                const row = rows.find((x) => x.slug === rowMenu.slug);
+                if (row === undefined) return;
+                beginRename(workspaceEditSnapshot(row));
+              },
             },
           ]}
         />

@@ -99,3 +99,20 @@ describe('ProjectsSection 远程工作区徽标(Task 14,spec §9)', () => {
     }
   });
 });
+
+/** 空态判据=可见集(2026-12-06 用户裁定「怎么没有暂无项目占位」):行集非空但可见集为空
+ *  (仅剩默认锚点 sunshinex-default,visibleWorkspaces G14.34 滤除)同样出「暂无项目」引导行,
+ *  项目区不再裸组头 */
+describe('项目空态(可见集判据)', () => {
+  it('仅默认锚点被滤 → 「暂无项目」出,零组行', () => {
+    const { container } = renderProjects([
+      { slug: 'sunshinex-default', root: 'C:/Users/x/AppData/Local/Temp/sunshinex-default', mtime: 1, sessionCount: 1, kind: 'local' },
+    ]);
+    expect(screen.getByText('暂无项目')).toBeDefined();
+    expect(container.querySelector('.workspace-item')).toBeNull(); // 滤除的锚点不出组行
+  });
+  it('可见集非空 → 引导行不出(常规回归锚)', () => {
+    renderProjects([localRow]);
+    expect(screen.queryByText('暂无项目')).toBeNull();
+  });
+});

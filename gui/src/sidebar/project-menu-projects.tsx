@@ -100,6 +100,10 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
   };
   /** 组头 ⋯ 移除弹层(2026-10-23):存锚点坐标+slug,弹层随组头右缘下开 */
   const [removeAsk, setRemoveAsk] = useState<{ slug: string; x: number; y: number } | null>(null);
+  /** 可见工作区集(排序+默认锚点滤除单点):列表渲染与空态判据同源——2026-12-06 用户裁定
+   *  「怎么没有暂无项目占位」:行集非空但可见集为空(仅剩默认锚点 sunshinex-default 被滤)时
+   *  同样出「暂无项目」引导行,项目区不再裸组头 */
+  const shownWorkspaces = visibleWorkspaces(sortRows(rows ?? [], wsSort));
   if (archiveMode === true) {
     /* 归档层(2026-10-21 用户裁定):组头=「归档会话」+X 退出(无折叠无归档/新增钮);列表体=归档行 */
     return (
@@ -183,7 +187,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                   : listError}
               </li>
             )}
-            {rows !== null && rows.length === 0 && (
+            {rows !== null && shownWorkspaces.length === 0 && (
               <li className="home-empty">{t('No projects yet', '暂无项目')}</li>
             )}
             {actionError !== '' && (
@@ -191,7 +195,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 {actionError}
               </li>
             )}
-            {visibleWorkspaces(sortRows(rows ?? [], wsSort)).map((row) => {
+            {shownWorkspaces.map((row) => {
               const root = row.root; // const 捕获:root 收窄可入回调
               // 本组数据/开合态(2026-11-18 多组同开:各行只读自己的桶,互不串档)
               const groupSessions = sessionsBySlug[row.slug] ?? null;
@@ -375,8 +379,8 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
               ...(onRenameWorkspace !== undefined
                 ? [
                     {
-                      id: 'rename',
-                      label: t('Rename project', '重命名项目'),
+                      id: 'edit',
+                      label: t('Edit workspace project', '编辑工作区项目'),
                       icon: <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />,
                       onSelect: () => {
                         const row = (rows ?? []).find((x) => x.slug === removeAsk.slug);

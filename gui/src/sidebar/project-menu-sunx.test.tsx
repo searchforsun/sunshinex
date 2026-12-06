@@ -12,8 +12,8 @@ setLanguage('zh');
 /**
  * SUNX 过滤组(sunx P2 Task 7,spec §10;2026-11-15 用户实测裁定改版):平铺单列——工作区分节头
  * 退役(「sunshinex-default」根标签行去掉),行布局与最近会话完全同款(recent-list/SessionRow,
- * 左对齐含状态图标);kind 徽标与会话行 ⋯「会话操作」菜单退役;默认群空桶零占位(2026-12-06 用户
- * 裁定「不要有默认群组的占位」),真实群组空态常驻(组头+「暂无Sunx」);
+ * 左对齐含状态图标);kind 徽标与会话行 ⋯「会话操作」菜单退役;伪默认群组行退役,零群组行时出
+ * 「暂无群组」整段引导行(2026-12-06 用户裁定终版),真实群组空态常驻(组头+「暂无Sunx」);
  * 组头动作簇(数量/看板/排序/归档/新建,可选 guard);条目点击=attachSunx 链。
  */
 
@@ -52,27 +52,28 @@ function renderSection(
 }
 
 describe('SunxSection(侧栏 SUNX 过滤组;2026-11-15 平铺改版)', () => {
-  it('默认群组空桶零占位(2026-12-06 用户裁定「不要有默认群组的占位，不要有就兼容」):rows 空列=只出组头,零组行零「暂无Sunx」;装载中(null)瞬态零渲染', () => {
+  it('空态引导行(2026-12-06 用户裁定终版「怎么没有暂无群组的占位」):伪默认群组行退役,rows 空列=组头+「暂无群组」引导行;装载中(null)瞬态零渲染', () => {
     const empty = renderSection([]);
     expect(empty.container.querySelector('.sx-side-head')).not.toBeNull(); // 组头恒显
-    expect(empty.container.querySelector('.workspace-item')).toBeNull(); // 默认群空桶不出组行
-    expect(screen.queryByText('暂无Sunx')).toBeNull(); // 占位空态随空桶一并退役
+    expect(empty.container.querySelector('.workspace-item')).toBeNull(); // 伪「默认群组」行不出
+    expect(screen.getByText('暂无群组')).toBeDefined(); // 整段引导行(recents no-sessions 同款)
     empty.unmount();
     const loading = renderSection(null);
     expect(loading.container.querySelector('.sx-side-head')).not.toBeNull(); // 装载中瞬态不闪占位
     expect(loading.container.querySelector('.no-sessions')).toBeNull();
   });
 
-  it('默认群组有成员照常渲染;真实群组空态仍常驻(组头+「暂无Sunx」)', () => {
+  it('默认群组有成员照常渲染;真实群组空态仍常驻(组头+「暂无Sunx」);有群组行时整段引导行不出', () => {
     const withMembers = renderSection([sunxRow('j1', 'D:/w/alpha', 'alpha')]);
     expect(screen.getByText('默认群组')).toBeDefined(); // 虚拟桶有实体即出
     expect(screen.getByText('sunx 会话 j1')).toBeDefined();
+    expect(screen.queryByText('暂无群组')).toBeNull(); // 引导行只在零群组行时出
     withMembers.unmount();
-    // 真实空群=用户新建实体,空态常驻(与默认群空桶退役区分)
+    // 真实空群=用户新建实体,空态常驻(与默认群伪行退役区分)
     const emptyReal = renderSection([], { groups: [{ id: 'grp_a', name: '研发群' }] });
     expect(screen.getByText('研发群')).toBeDefined();
     expect(screen.getByText('暂无Sunx')).toBeDefined();
-    expect(emptyReal.container.querySelector('.workspace-item')!.textContent).toContain('研发群');
+    expect(screen.queryByText('暂无群组')).toBeNull(); // 群组行在场,整段引导行不重复出
     emptyReal.unmount();
   });
 
@@ -160,9 +161,10 @@ describe('归档行滤除(分组面)', () => {
     const count = container.querySelector('.sx-sunx-count');
     expect(count?.textContent).toBe('1'); // 计数 chip 滤后口径
   });
-  it('全组已归档=默认群空桶零占位(2026-12-06 裁定随空桶退役;行集仍有数据,归档层取数不断供)', () => {
+  it('全组已归档=整段「暂无群组」引导行(2026-12-06 终版;行集仍有数据,归档层取数不断供)', () => {
     const { container } = renderSection([sunxRow('j2', 'D:/w/alpha', 'alpha', { archived: true })]);
-    expect(screen.queryByText('暂无Sunx')).toBeNull(); // 滤后空=默认群空桶,占位不渲染
+    expect(screen.getByText('暂无群组')).toBeDefined(); // 滤后零群组行=整段引导行
+    expect(container.querySelector('.workspace-item')).toBeNull();
     expect(container.querySelectorAll('.session-list .session-row').length).toBe(0);
     const count = container.querySelector('.sx-sunx-count');
     expect(count?.textContent).toBe('0'); // 计数 chip 滤后口径
