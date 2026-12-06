@@ -3,13 +3,14 @@ import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { t } from '../i18n';
 import { remoteRootOf } from '../root-scheme';
 import { RemoteHostForm } from '../settings/RemoteHostForm';
+import { ModalShell } from '../settings/components';
 
 /**
  * 服务端目录选择器(G3.5 首页会话创建入口)——两段式统一弹窗(remote-workspace-ssh Task 12,
  * spec §9;2026-11-24 用户裁定「先选计算机、再选目录」,候选「下拉内二级菜单」落选留档):
  * 第一屏源选择 = 计算机列表——「💻 此电脑」(进第二屏本地浏览,现行交互逐字保留)+ 各 enabled
  * 远程主机行(名称主行 / `user@host:port` 副行 / 状态点 ●已连接 ○未连接 ⨯错误,state/lastError
- * 驱动)+「＋ 添加 SSH 连接…」内联展开 RemoteHostForm(gui/src/settings 单点表单件,Task 13
+ * 驱动)+「＋ 添加 SSH 连接…」ModalShell 弹窗展开 RemoteHostForm(gui/src/settings 单点表单件,Task 13 起;2026-12-06 用户裁定改正经弹窗退役内联贴边卡)
  * 设置 pane 复用;提交即 remoteHostCreate+remoteHostTest,成功行内勾态,失败透服务端中文);
  * 第二屏 = 选定计算机的目录浏览(远程走 remoteDirpicker 通道枚举,本地复用现行 dirpicker 数据源
  * 与现行逐级/前往/自定义路径交互),头含 ← 返回(回源选择)。
@@ -232,18 +233,29 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
             {hostError}
           </p>
         )}
-        {/* 「＋ 添加 SSH 连接…」内联展开 RemoteHostForm(单点表单件,Task 13 设置 pane 复用);
+        {/* 「＋ 添加 SSH 连接…」→ ModalShell 正经弹窗(2026-12-06 用户裁定:遵循仓库既有弹窗
+            样式,内联贴边卡退役;与设置页 pane 同款 ModalShell+RemoteHostForm 组合,portal 脱离
+            本遮罩层)。成功即关弹窗+清单回源+直接进入该主机远程目录浏览(添加工作区同款顺滑流);
             清单拉取失败降级不渲染(防误操作);缺 remoteHostCreate=入口不渲染(只读桩降级) */}
         {conn.remoteHostCreate !== undefined && hostError === '' && (
           showAdd ? (
-            <div className="dp-add-card">
+            <ModalShell
+              title={t('Add SSH connection', '添加 SSH 连接')}
+              portal
+              backdropClose={false}
+              onClose={() => setShowAdd(false)}
+            >
               <RemoteHostForm
                 onCreate={conn.remoteHostCreate}
                 {...(conn.remoteHostTest !== undefined ? { onTest: conn.remoteHostTest } : {})}
-                onCreated={() => refreshHosts()}
+                onCreated={(h: RemoteHost) => {
+                  refreshHosts();
+                  setShowAdd(false);
+                  enterSource(h.id);
+                }}
                 onCancel={() => setShowAdd(false)}
               />
-            </div>
+            </ModalShell>
           ) : (
             <button type="button" className="dp-src-row dp-add-row" onClick={() => setShowAdd(true)}>
               <span className="dp-src-icon" aria-hidden="true">＋</span>

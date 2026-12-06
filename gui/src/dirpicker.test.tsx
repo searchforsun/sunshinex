@@ -322,17 +322,20 @@ describe('DirPicker 两段式(源选择 + 目录浏览;Task 12)', () => {
     expect(await screen.findByText(bi('This PC', '此电脑'))).toBeDefined();
   });
 
-  it('添加 SSH 连接卡:内联展开 RemoteHostForm,提交 create+test 调用序,成功勾态+清单即时回源', async () => {
-    const { conn, createCalls, testCalls } = remoteConn();
+  it('添加 SSH 连接 = ModalShell 弹窗(遵循仓库弹窗样式):提交 create+test 调用序,成功关弹窗+清单回源+直接进入该主机远程浏览', async () => {
+    const { conn, createCalls, testCalls, rdpCalls } = remoteConn();
     render(<DirPicker conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Add SSH connection…', '添加 SSH 连接…') }));
-    expect(screen.getByLabelText(bi('SSH host', 'SSH 主机'))).toBeDefined(); // 表单内联展开
+    expect(screen.getByLabelText(bi('SSH host', 'SSH 主机'))).toBeDefined(); // 弹窗(portal 到 body)内表单
     fireEvent.change(screen.getByLabelText(bi('SSH host', 'SSH 主机')), { target: { value: 'u@n.example' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     await waitFor(() => expect(createCalls).toHaveLength(1));
     await waitFor(() => expect(testCalls).toEqual(['h-new'])); // create 落定才 test
-    expect(await screen.findByText(bi('Added — connection OK', '已添加——连接正常'))).toBeDefined();
-    // 清单即时回源:新主机行出列(remoteHosts 二次拉取)
+    // 成功即关弹窗+直接进入该主机远程浏览(添加工作区同款顺滑流):rdp 以新 host 发起
+    await waitFor(() => expect(rdpCalls.some((c) => c.host === 'h-new')).toBe(true));
+    expect(screen.queryByRole('button', { name: bi('Add SSH connection…', '添加 SSH 连接…') })).toBeNull(); // 已不在源屏
+    // 返回源屏:清单已回源(remoteHosts 二次拉取),新主机行出列
+    fireEvent.click(await screen.findByRole('button', { name: bi('Back to computers', '返回计算机列表') }));
     expect(await screen.findByText('newbox')).toBeDefined();
   });
 
