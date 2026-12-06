@@ -431,7 +431,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     loadSeen(); // 2026-10-23 已读/未读态落底层:与钉档同拍重拉(顶栏标记为未读经 recentVersion bump 驱动)
   }, [loadWorkspaces, loadArchived, loadSeen, recentVersion]); // G14.52:run 起跑经 App recentVersion bump 驱动刷新(liveSessionId 圆点跟手);branchByRoot 走 ref(风暴根修)
 
-  /** config-changed 回源(2026-11-11):他面(欢迎页输入框「选择工作目录…」/他窗)创建/登记工作区后
+  /** config-changed 回源(2026-11-11):他面(欢迎页输入框「添加工作区项目…」/他窗)创建/登记工作区后
    *  daemon afterCreate 广播帧——300ms 合帧防抖(skills 等高频帧幂等 GET)静默重拉组列表,新项目
    *  免切页即显。conn 缺 onConfigChanged(旧测试桩)不订阅 */
   useEffect(() => {

@@ -30,7 +30,8 @@ import { useRenameWorkspace, workspaceEditSnapshot } from './use-rename-workspac
  *   成功 onRenamed 回调(宿主重拉清单即时上屏)。conn 缺 renameWorkspace=无行菜单(降级)。
  *   默认工作区/默认锚行不带图标后缀菜单(缺省锚非实体项目,现行语义)。
  *
- * 底部入口「选择工作目录…」:onClick=onCreateProject(宿主开组件一 ProjectCreateDialog,成功
+ * 底部入口「添加工作区项目…」(2026-12-06 用户裁定「入口处是工作区项目,内部弹窗还是使用项目」:
+ * 弹层内部文案=「项目」族,入口按钮带全名):onClick=onCreateProject(宿主开组件一 ProjectCreateDialog,成功
  * onConfirm(root) 回抛宿主收编选中)——旧 DirPicker 两段式对外触发面就此退役(DirBrowsePanel
  * 内部浏览件保留给 ProjectCreateDialog 消费);onCreateProject 缺席=入口不渲染。conn 缺席=
  * 降级无后缀无行菜单无创建入口(纯本地桩无感);远程暴露面(isRemoteExpose)沿用现行口径
@@ -139,14 +140,14 @@ export function ProjectSelect({
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; slug: string; name: string } | null>(null);
   const canRename = conn?.renameWorkspace !== undefined;
   return (
-    <div className="proj-pop" role="menu" aria-label={t('Projects', '工作区项目')} ref={projRef}>
+    <div className="proj-pop" role="menu" aria-label={t('Projects', '项目')} ref={projRef}>
       {/* 筛选行(2026-11-11 用户裁定:与分支弹层同款,仅筛不建);按项目名(含别名)/路径包含匹配 */}
       <div className="branch-pop-filter">
         <input
           autoFocus
           value={query}
-          aria-label={t('Filter workspace projects', '筛选工作区项目')}
-          placeholder={t('Filter workspace projects…', '筛选工作区项目…')}
+          aria-label={t('Filter projects', '筛选项目')}
+          placeholder={t('Filter projects…', '筛选项目…')}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             // Enter=唯一命中即选,多命中选首个,空列表不动作(现行语义逐字保留)
@@ -202,7 +203,7 @@ export function ProjectSelect({
                   aria-expanded={rowMenu?.slug === r.slug}
                   className="sx-iconbtn proj-row-more"
                   aria-label={`${t('Project actions', '项目操作')} ${label}`}
-                  data-tip={t('Workspace project actions', '工作区项目操作')}
+                  data-tip={t('Project actions', '项目操作')}
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -222,7 +223,7 @@ export function ProjectSelect({
           (组件一),旧 DirPicker 两段式对外触发面退役;onCreateProject/conn 缺席=入口不渲染 */}
       {!isRemoteExpose() && conn !== undefined && onCreateProject !== undefined && (
         <button type="button" role="menuitem" className="sx-menuitem proj-browse" onClick={onCreateProject}>
-          <FolderAddIcon size={14} /> {t('Choose working directory…', '选择工作目录…')}
+          <FolderAddIcon size={14} /> {t('Add workspace project…', '添加工作区项目…')}
         </button>
       )}
       {hint !== '' && <div className="proj-hint">{hint}</div>}

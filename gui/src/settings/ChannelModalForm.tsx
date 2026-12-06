@@ -1,8 +1,6 @@
-import { FolderOpen } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { t } from '../i18n';
-import { isRemoteExpose } from '../ui-util';
 import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner, ModalField } from './components';
 import { MultiSelect, SecretInput, Select } from './controls';
@@ -25,13 +23,11 @@ import type { SunxTemplateEntry } from '../connection-types';
  *    应用名称+高级折叠——**凭证缺席**(app_id/app_secret 由扫码协议回传,见 ChannelQuickCreate)。
  * 表单真值经 setForm 上抛（Pane 自持），校验错误行内（formError）。
  */
-export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder, modelChoices, sunxTemplates, variant = 'full', workspaceRows = [], remoteHosts }: {
+export function ChannelModalForm({ modal, form, setForm, formError, modelChoices, sunxTemplates, variant = 'full', workspaceRows = [], remoteHosts }: {
   readonly modal: ChannelModal;
   readonly form: ChannelForm;
   readonly setForm: Dispatch<SetStateAction<ChannelForm>>;
   readonly formError: string;
-  /** 工作区文件夹选择(路径与执行环境页同款):window.sunshinex.pickFolder */
-  readonly onPickFolder: () => void;
   /** 工作区行清单(公共项目组件 C2+:高级设置工作区字段换 ProjectSelect;缺省空列=无项目可挑) */
   readonly workspaceRows?: ReadonlyArray<{
     readonly slug: string;
@@ -131,8 +127,9 @@ export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder
           默认模型/思考强度/准入/聊天命令;内容与拆分前逐字节一致 */}
       <AdvancedCollapse label={t('Advanced', '高级设置')}>
         <ModalField label={t('Workspace project', '工作区项目')}>
-          {/* 公共项目组件·组件二(2026-12-06 用户裁定「通道高级设置也用这个组件选择」):清单选择
-              +后缀所属;conn 缺席面=纯清单(无后缀),原文本输入保留为手动路径(任意路径兼容) */}
+          {/* 公共项目组件·组件二(2026-12-06 用户裁定「通道高级设置也用这个组件选择」+同日
+              「手动路径整行移除」——工作区只经组件挑/添加,不再留手输口):清单选择+后缀所属;
+              conn 缺席面=纯清单(无后缀) */}
           <ProjectSelect
             rows={workspaceRows.map((r) => ({ ...r, sessionCount: 0 }))}
             picked={form.rootText}
@@ -143,29 +140,6 @@ export function ChannelModalForm({ modal, form, setForm, formError, onPickFolder
             hint=""
             projRef={projRef}
           />
-        </ModalField>
-        <ModalField label={t('Manual path (optional)', '手动路径(可选)')}>
-          <div className="sx-setting-path">
-            <input
-              type="text"
-              className="sx-setting-input"
-              aria-label={t('Manual path (optional)', '手动路径(可选)')}
-              value={form.rootText}
-              placeholder={t('Default workspace', '默认工作区')}
-              onChange={(e) => setForm({ ...form, rootText: e.target.value })}
-              spellCheck={false}
-            />
-            {!isRemoteExpose() && (
-              <button
-                type="button"
-                className="sx-setting-path-btn"
-                aria-label={`${t('Browse', '浏览')} ${t('Workspace', '工作区')}`}
-                onClick={onPickFolder}
-              >
-                <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            )}
-          </div>
         </ModalField>
         {/* 会话模式(2026-11-24 用户裁定「创建通道时支持选择模式:普通会话还是 Sunx」):Sunx=各聊天
             建 Sunx 编排会话(品性冻结层,/new 重建仅品性复用——会话级,全异步驱动);展开品性模板下拉+

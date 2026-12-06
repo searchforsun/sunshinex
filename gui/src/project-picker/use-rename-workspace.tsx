@@ -6,7 +6,8 @@ import { parseRemoteRoot } from '../root-scheme';
 import { FolderOpen, Monitor } from 'lucide-react';
 
 /**
- * 工作区项目编辑弹窗单点(公共项目组件;2026-12-06 用户裁定「重命名项目→编辑工作区项目」:
+ * 工作区项目编辑弹窗单点(公共项目组件;2026-12-06 用户裁定「重命名项目→编辑工作区项目」+同日
+ * 追加「入口处是工作区项目,内部弹窗还是使用项目」:弹窗标题=「编辑项目」,入口菜单项保留全名;
  * 回显与创建弹窗同款三段结构,仅项目名称可编辑,设备/源文件夹禁用展示但可见——编辑者能看到
  * 项目归属,不只改个名)——同一弹窗两个消费方共用:①ProjectSelect 行 hover ⋯ 行菜单(项目选择
  * 下拉内);②侧栏 ProjectMenu 组头 ⋯ 菜单。hook 持弹窗开合/草稿/在途/错误态,`beginRename`
@@ -50,7 +51,7 @@ export function useRenameWorkspace(
   /** 改名落档成功回调(宿主重拉清单;缺席=只关窗,清单回源交 daemon 广播链) */
   onRenamed?: () => void,
 ): {
-  /** 开「编辑工作区项目」弹窗:快照=row 全形(设备/文件夹标签合成源) */
+  /** 开「编辑项目」弹窗:快照=row 全形(设备/文件夹标签合成源) */
   beginRename: (row: WorkspaceEditSnapshot) => void;
   /** 弹窗 JSX(宿主只管渲染;conn 缺 renameWorkspace=恒 null=全降级) */
   renameDialog: JSX.Element | null;
@@ -94,7 +95,7 @@ export function useRenameWorkspace(
   const renameDialog =
     target !== null && conn?.renameWorkspace !== undefined ? (
       <ModalShell
-        title={t('Edit workspace project', '编辑工作区项目')}
+        title={t('Edit project', '编辑项目')}
         portal
         backdropClose={false}
         modifier="sx-pcd"
@@ -105,12 +106,12 @@ export function useRenameWorkspace(
         <div className="sx-pcd-body">
           {/* ---- 项目名称(唯一可编辑面;60 码元限长) ---- */}
           <ModalField
-            label={t('Workspace project name', '工作区项目名称')}
+            label={t('Project name', '项目名称')}
             hint={t('Up to 60 characters', '最多 60 个字符')}
           >
             <input
               className="sx-setting-input"
-              aria-label={t('Workspace project name', '工作区项目名称')}
+              aria-label={t('Project name', '项目名称')}
               value={draft}
               maxLength={NAME_MAX} // native maxLength=UTF-16 码元计数,与后端 name.length 判长对齐
               autoFocus

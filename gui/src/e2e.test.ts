@@ -787,7 +787,7 @@ describe('G4/G6 工作区编辑审批闭环:UI 切 Workspace edits 建会话 →
       // —— 工作区编辑会话经 UI 真面建立:项目下拉选测试工作区 → 审批选择器切「Workspace edits」(acceptEdits)
       //    → 目标提交。提交前等注册表就绪(picked 落定,G14.51:过早 Enter 会因 target='' 早退)——
       await waitFor(() => expect(screen.getByText('Default workspace', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
-      fireEvent.click(screen.getByLabelText('Choose project'));
+      fireEvent.click(screen.getByLabelText('Choose workspace project'));
       fireEvent.click(await screen.findByRole('menuitem', { name: 'root' })); // env.root 尾段=测试工作区行
       fireEvent.click(screen.getByLabelText('approval mode'));
       fireEvent.click(await screen.findByText(/Workspace edits|工作区编辑/));

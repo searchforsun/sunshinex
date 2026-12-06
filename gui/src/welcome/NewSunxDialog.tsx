@@ -457,16 +457,17 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             )}
           </div>
         )}
-        {/* 工作目录(2026-11-15 用户实测反馈「不支持手写,参考欢迎页」):choose-project-bar 同款
+        {/* 工作区项目(2026-11-15 用户实测反馈「不支持手写,参考欢迎页」;2026-12-06 术语裁定
+            「入口处是工作区项目」——字段名从「工作目录」改挂公共组件名):choose-project-bar 同款
             选择条+ProjectSelect 弹层(公共项目组件 C2:筛选/别名/远程后置所属/行菜单重命名/默认
             工作区锚),底部入口=ProjectCreateDialog(组件一,登记走创建链)。anchor 相对容器使弹层
             向下展开(dialog 内无 welcome-dock 锚)。编辑模式=禁用显示(2026-11-15 用户裁定「复用
             创建的弹窗,禁用工作区就可以」——创建定死不可改,域绑定语义;只示出生根,无下拉无浏览) */}
         <div className="sx-sunx-field">
-          <span>{t('Working directory', '工作目录')}</span>
+          <span>{t('Workspace project', '工作区项目')}</span>
           {isEdit ? (
             <div className="sx-sunx-ws-anchor">
-              <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Working directory', '工作目录')} disabled>
+              <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Workspace project', '工作区项目')} disabled>
                 {isRemoteRoot(edit?.root ?? '') ? <Monitor size={14} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={14} strokeWidth={1.75} aria-hidden="true" />}
                 <span className="wc-pill-label">{editRootLabel}</span>
               </button>
@@ -476,7 +477,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             <button
               type="button"
               className="choose-project-bar sx-sunx-ws-bar"
-              aria-label={t('Choose working directory', '选择工作目录')}
+              aria-label={t('Choose workspace project', '选择工作区项目')}
               onClick={() => {
                 setProjQuery('');
                 setGroupPop(false);

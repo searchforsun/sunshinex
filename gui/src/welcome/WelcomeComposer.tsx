@@ -97,7 +97,7 @@ export function WelcomeComposer({
   const [projOpen, setProjOpen] = useState(false);
   /** 项目弹层筛选(2026-11-11 用户裁定:与分支筛选同款,仅筛不建);开弹层时清空 */
   const [projQuery, setProjQuery] = useState('');
-  /** 「创建项目」弹窗(公共项目组件·组件二 C2):底部入口「选择工作目录…」改开 ProjectCreateDialog
+  /** 「创建项目」弹窗(公共项目组件·组件二 C2):底部入口「添加工作区项目…」改开 ProjectCreateDialog
    *  (组件一)——旧 DirPicker 两段式对外触发面退役(目录浏览收编弹窗内三臂) */
   const [createOpen, setCreateOpen] = useState(false);
   /** + 附加面板(G12 三轮):命令/技能列表浮层(卡顶同宽);文件区需会话,欢迎页不渲染 */

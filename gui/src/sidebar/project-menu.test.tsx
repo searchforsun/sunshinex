@@ -162,19 +162,19 @@ describe('ProjectMenu(G14.9 launcher IA:RECENTS 主列表 + 项目启动器)', (
     expect(onOpenSession).not.toHaveBeenCalled(); // 失败不打开(宿主清面+toast)
   });
 
-  it('「+ 添加工作区」:开「创建工作区项目」弹窗(Task B1 公共化)→ 无桥回落内嵌 web 浏览 → 确认登记既有目录(只登记不建目录)', async () => {
+  it('「+ 添加工作区」:开「创建项目」弹窗(Task B1 公共化)→ 无桥回落内嵌 web 浏览 → 确认登记既有目录(只登记不建目录)', async () => {
     const conn = makeConn();
     const onComposeIn = vi.fn();
     renderMenu(conn, { onComposeIn });
     fireEvent.click(screen.getByRole('button', { name: 'add workspace' }));
     // 创建项目弹窗(Task B1):设备下拉/源文件夹三臂移入弹窗——原两段式 DirPicker 直选面退役
-    await screen.findByRole('dialog', { name: 'Create workspace project' });
+    await screen.findByRole('dialog', { name: 'Create project' });
     fireEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
     // 无桥(测试无 window.sunshinex):内嵌 web 浏览(现行 dirpicker 数据源,桩回 D:/w)
     await screen.findByText('D:/w');
     fireEvent.click(screen.getByRole('button', { name: /^(?:Choose this directory|选择此目录)$/ }));
     await waitFor(() => expect(screen.getByText('D:/w').className).toContain('dirpicker-path')); // 路径行回填
-    fireEvent.click(screen.getByRole('button', { name: 'Create workspace project' })); // footer 主钮=创建链
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' })); // footer 主钮=创建链
     // {path} 分支=登记既有目录,创建 body 不传 name(daemon 注册面不收,Task B1 核证);
     // 旧 {name} 建目录分支不再被 GUI 触达
     await waitFor(() => expect(conn.createWorkspace).toHaveBeenCalledWith({ path: 'D:/w' }));
@@ -188,10 +188,10 @@ describe('ProjectMenu(G14.9 launcher IA:RECENTS 主列表 + 项目启动器)', (
     Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => 'D:/w/p9' } });
     renderMenu(conn, { onComposeIn });
     fireEvent.click(screen.getByRole('button', { name: 'add workspace' }));
-    await screen.findByRole('dialog', { name: 'Create workspace project' });
+    await screen.findByRole('dialog', { name: 'Create project' });
     fireEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
     await waitFor(() => expect(screen.getByText('D:/w/p9')).toBeDefined()); // 桥回全路径:路径行回填
-    fireEvent.click(screen.getByRole('button', { name: 'Create workspace project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(conn.createWorkspace).toHaveBeenCalledWith({ path: 'D:/w/p9' }));
     await waitFor(() => expect(onComposeIn).toHaveBeenCalledWith('D:/w/p9'));
     delete (window as { sunshinex?: unknown }).sunshinex;
@@ -416,14 +416,14 @@ describe('ProjectMenu T6 侧栏行归档钮(确认 morph)+ 组头归档入口', 
     // 重命名项与移除项同菜单(SessionRowMenu);项序=重命名在前(C2 新增)
     fireEvent.click(screen.getByRole('button', { name: 'workspace actions p1' }));
     fireEvent.click(screen.getByText('Edit workspace project'));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit workspace project' });
-    const input = within(dialog).getByLabelText('Workspace project name') as HTMLInputElement;
+    const dialog = await screen.findByRole('dialog', { name: 'Edit project' });
+    const input = within(dialog).getByLabelText('Project name') as HTMLInputElement;
     expect(input.value).toBe('p1'); // 预填=wsName(无别名回 basename)
     fireEvent.change(input, { target: { value: '仓库管家' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(conn.renameWorkspace).toHaveBeenCalledWith('p1', '仓库管家'));
     await waitFor(() => expect(conn.workspaces).toHaveBeenCalledTimes(2)); // 成功重拉(组头即时同名)
-    expect(screen.queryByRole('dialog', { name: 'Edit workspace project' })).toBeNull(); // 成功即关
+    expect(screen.queryByRole('dialog', { name: 'Edit project' })).toBeNull(); // 成功即关
   });
 
   it('归档层入口:点组头归档钮→下侧整替为归档列表(覆盖项目/最近会话,组头换「归档会话」+X);点 X 退出还原', async () => {

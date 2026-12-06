@@ -459,19 +459,6 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       .finally(() => setSavingId(''));
   };
 
-  /** 工作区文件夹选择(路径与执行环境页同款):window.sunshinex.pickFolder → 返回路径落草稿;
-   *  取消(null)零动作。空值 = 聊天专属工作区(自动) */
-  const pickWorkspaceFolder = (): void => {
-    const nativePick = window.sunshinex?.pickFolder;
-    if (nativePick === undefined) return;
-    void nativePick(formState.rootText !== '' ? formState.rootText : undefined).then(
-      (p) => {
-        if (p !== null) setForm((f) => ({ ...f, rootText: p }));
-      },
-      () => undefined,
-    );
-  };
-
   const loading = drafts === null && loadError === '';
   const busy = savingId !== '';
   const editingDraft = modal?.mode === 'edit' ? drafts?.find((d) => d.id === modal.id) : undefined;
@@ -587,7 +574,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
               }}
             />
           )}
-          <ChannelModalForm modal={modal} form={formState} setForm={setForm} formError={formError} onPickFolder={pickWorkspaceFolder} modelChoices={modelChoices} sunxTemplates={sunxTemplates} variant={modal.mode === 'add' && createMode === 'quick' ? 'quick' : 'full'} workspaceRows={wsRows} {...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {})} />
+          <ChannelModalForm modal={modal} form={formState} setForm={setForm} formError={formError} modelChoices={modelChoices} sunxTemplates={sunxTemplates} variant={modal.mode === 'add' && createMode === 'quick' ? 'quick' : 'full'} workspaceRows={wsRows} {...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {})} />
         </EditorModal>
       )}
       {/* 删除确认弹窗(2026-11-23 用户裁定「弹窗确认,不是原地二次确认」):文案明示真删除

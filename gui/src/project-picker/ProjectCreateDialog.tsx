@@ -205,7 +205,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
 
   return (
     <ModalShell
-      title={t('Create workspace project', '创建工作区项目')}
+      title={t('Create project', '创建项目')}
       portal
       backdropClose={false}
       modifier="sx-pcd"
@@ -214,12 +214,12 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
       <div className="sx-pcd-body">
         {/* ---- 项目名称(可空;缺省=文件夹 basename;60 码元限长) ---- */}
         <ModalField
-          label={t('Workspace project name', '工作区项目名称')}
+          label={t('Project name', '项目名称')}
           hint={t('Optional — defaults to the folder name', '可空——缺省为文件夹名')}
         >
           <input
             className="sx-setting-input"
-            aria-label={t('Workspace project name', '工作区项目名称')}
+            aria-label={t('Project name', '项目名称')}
             value={name}
             maxLength={NAME_MAX} // native maxLength=UTF-16 码元计数,与后端 name.length 判长对齐
             placeholder={t('e.g. web-shop', '如:web-shop')}
@@ -340,7 +340,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
           {t('Cancel', '取消')}
         </button>
         <button type="button" className="primary" disabled={busy || folder === ''} onClick={submit}>
-          {busy ? t('Creating…', '创建中…') : t('Create workspace project', '创建工作区项目')}
+          {busy ? t('Creating…', '创建中…') : t('Create project', '创建项目')}
         </button>
       </footer>
       {/* 「＋ 添加远程设备…」→「添加 SSH 连接」正经弹窗(RemoteHostForm 单点表单件,T12 同款;
