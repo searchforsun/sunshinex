@@ -32,8 +32,9 @@ async function buildShellMain() {
 // daemon 树打包束（H3-T2）：以主仓 dist 编译产物为入口（不碰 src）——
 // daemon.js + runtime.js 两入口各出一件自含 CJS 束（build/app-dist/{daemon,runtime}.cjs），
 // 打包态经 electron-builder 落 resourcesPath/app-dist（paths.ts 打包臂同构指向）。
-// external 仅 'node-pty'——原生模块（.node 二进制）不可内联进 JS 束，束内保留 require('node-pty'),
-// 运行时从 packaged node_modules 解析；其余依赖（ws/MCP SDK/markdown 系）皆纯 JS,全内联单文件化。
+// external 'node-pty' 与 'cpu-features'——原生模块（.node 二进制）不可内联进 JS 束，束内保留 require,
+// 运行时从 packaged node_modules 解析；其余依赖（ws/MCP SDK/ssh2/markdown 系）皆纯 JS,全内联单文件化。
+// cpu-features 是 ssh2 的可选原生件（ssh2 侧 try/catch 守护，缺编译产物回退纯 JS），esbuild 仍须静态可解故外部化。
 // 入口用对象形定名：目录形公共祖先是 dist/,会多摊出 serve/ 层级而非平铺 {daemon,runtime}.cjs。
 async function buildAppDist() {
   await build({
@@ -48,7 +49,7 @@ async function buildAppDist() {
     format: 'cjs',
     target: 'node20',
     minify: false,
-    external: ['node-pty'],
+    external: ['node-pty', 'cpu-features'],
     logLevel: 'info',
   });
 }
