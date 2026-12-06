@@ -6,7 +6,9 @@ import { remoteRootOf } from './root-scheme';
 
 /**
  * DirPicker 组件桩测(G8e-T3 回迁):G8a-T5 删 home.test.tsx 时本 describe 随文件退役——组件
- * 本体尚在(ProjectMenu「+ 添加工作区」模态消费),组件级 props/行为契约回归独立成档。conn 全桩
+ * 本体尚在(NewSunxDialog/欢迎页弹层消费;2026-12-06 公共项目组件 Task B1 起主菜单「添加工作区」
+ * 入口改 ProjectCreateDialog,DirPicker 对外两段式形态暂留,收敛归组件二),组件级 props/行为
+ * 契约回归独立成档。conn 全桩
  * (仅 dirpicker 面,不出网),App/e2e 面的装配链各归其档。props 契约:conn(只要 dirpicker)/
  * onConfirm(path, mode)/onCancel——与 G8a 前等价(G6 mode 面起 onConfirm 带勾选态;权限档改名后
  * mode ∈ 'acceptEdits' | 'full-access',勾选=工作区编辑会话)。Task 12 两段式面见第二 describe。

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { Connection, ScheduleJobView, SessionRow, SunxGroupRow, SunxTemplateEntry, WorkspaceRow } from '../connection';
-import { errText, openExternalUrl, pickWorkspaceFolder } from '../ui-util';
+import { errText, openExternalUrl } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { t } from '../i18n';
 import { SESSION_ARCHIVE_CHANGED_EVENT } from '../session-events';
 import { ArrowLeft, Clock, PanelLeft, Search, Settings, Smartphone, SquarePen } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
-import { DirPicker } from '../pages/DirPicker';
+import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { NewSunxDialog } from '../welcome/NewSunxDialog';
 import { NewGroupDialog } from '../welcome/NewGroupDialog';
 import { DirectoryTab } from '../tabs/DirectoryTab';
@@ -51,7 +51,7 @@ export const AUTH_RESTORED_EVENT = 'sx-auth-restored';
  * 组列表(GET /workspaces):组头(chevron+Folder+slug+会话数)点击展开惰拉 GET /sessions?root=
  * (slug 守卫照搬 Home——openSlugRef 过期应答丢弃);root 缺场历史组禁用不可展开;组内「+」
  * 回欢迎页预选该项目(审批模式由欢迎页选择器承载,G10-C16);会话行 Attach 两步(newSession 装配壳
- * → attach 播种)→ onOpenSession(sessionId, root)。Projects 分区头「+」开原生文件选择器(选完自动建项目, G10-C11);品牌行查找钮开项目/会话搜索面板 + 30s 定时自动刷新(G10-C13);
+ * → attach 播种)→ onOpenSession(sessionId, root)。Projects 分区头「+」开「创建项目」弹窗(公共项目组件 Task B1,2026-12-06——设备下拉/源文件夹三臂/create+rename 补链全在弹窗内,原原生文件选择器直选面退役);品牌行查找钮开项目/会话搜索面板 + 30s 定时自动刷新(G10-C13);
  * Home 的 modal-overlay 结构原样)。连接态显示退役(G10:一体本地,无连接语义可显)。
  * activeRoot 组自动展开(T5 App 壳传当前活动工作区;自动加开自己,不关其他已开组)。
  * 样式用 app.css T1 的 sx- 类 + Home 既有测试钩子类(workspace-、ws-、session- 前缀与
@@ -89,8 +89,17 @@ export interface ProjectMenuConn {
   /** GET /settings/sunx-templates(sunx P2 Task 6,NewSunxDialog 模板挑选数据源;只读面无写端点。
    *  App 实传整只 Connection 运行时满足) */
   sunxTemplates(root?: string): Promise<{ entries: SunxTemplateEntry[]; warnings: string[] }>;
-  /** 建项目(G10-C11):原生选择器确认后注册/创建工作区 */
-  createWorkspace(body: { name?: string; path?: string }): Promise<{ ok: true; root: string; slug: string }>;
+  /** 建项目(G10-C11):原生选择器确认后注册/创建工作区;remote=远程注册(T7,创建项目弹窗入列) */
+  createWorkspace(body: { name?: string; path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
+  /** 工作区显示名别名(2026-12-06 rename 面;创建项目弹窗非 basename 名补链)。可选(旧测试桩缺名
+   *  =弹窗内跳过补链;App 实传整只 Connection 运行时满足) */
+  renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
+  /** 远程主机清单/目录浏览/SSH 表单写面(公共项目组件 Task B1 创建项目弹窗设备下拉;可选声明同
+   *  schedules 先例:旧测试桩缺名=设备下拉坍缩为仅此电脑,App 实传整只 Connection 运行时满足) */
+  remoteHosts?(): Promise<import('../connection-types').RemoteHost[]>;
+  remoteDirpicker?(host: string, path?: string): Promise<{ path: string; parent: string; dirs: string[] }>;
+  remoteHostCreate?(input: import('../connection-types').RemoteHostInput): Promise<{ ok: true; host: import('../connection-types').RemoteHost }>;
+  remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
   /** 移除工作区(2026-10-23):仅摘出侧栏,数据保留;重新 create 即原地加回 */
   hideWorkspace(slug: string): Promise<void>;
   /** G14.69 原生选择定位:按标记文件找所选目录绝对路径 */
@@ -232,8 +241,10 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   /** 最近显形簇(开合/逐步显形)收口 use-menu-sections(D62 批J) */
   const { recentsOpen, recentLimit, toggleRecents, recentsShowMore, recentsCollapse } = useMenuRecentsDisplay(recents);
   const [listError, setListError] = useState('');
-  /** G14.51 浏览器态服务端目录选择弹层(添加工作区无桌面壳时) */
-  const [dirOpen, setDirOpen] = useState(false);
+  /** 「创建项目」弹窗(公共项目组件 Task B1,2026-12-06):「添加工作区」入口公共化——原 G14.51
+   *  两段式 DirPicker 直选面退役(浏览器态目录浏览并入弹窗内嵌浏览面板, DirPicker 本体暂留
+   *  NewSunxDialog/欢迎页/ScheduleConfig 消费点,归下任务「组件二」收敛) */
+  const [createOpen, setCreateOpen] = useState(false);
   /** 「新建 Sunx」弹窗(sunx P1 Task 6;2026-11-15 用户实测反馈「怎么没有对应入口」:入口提为
    *  顶部快捷区行——与「新对话」主钮真同级(RECENTS 头簇的小钮用户看不见);成功后不走欢迎页,
    *  直接 openSession 打开新会话) */
@@ -733,57 +744,24 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     return m;
   }, [recents]);
 
-  /** 「+ 添加工作区」(G10-C11 + G14.51 收口):桌面壳走 IPC 系统对话框(回全路径);浏览器态
-   *  开服务端 DirPicker 逐级浏览——两路都回「既有目录」绝对路径,daemon {path} 分支只登记不建
-   *  目录(旧按 name 在 projectsRoot 下 mkdir 的行为废除)。登记后回欢迎页预选该项目。 */
-  /** 登记链单点（D102 收敛：pickFolder/showDirectoryPicker/registerFolder 三份
-   *  「createWorkspace({path}).then(loadWorkspaces+onComposeIn).catch(errText)」同构；
-   *  useCallback 恒稳——pickAndAdd 判等面依赖） */
-  const registerAndCompose = useCallback((path: string): void => {
-    conn
-      .createWorkspace({ path })
-      .then((res) => {
-        loadWorkspaces(); // 建项目落位即刷新组列表
-        onComposeIn(res.root); // 纯回调无 busy,目标提交即刻可用
-      })
-      .catch((err: unknown) => setActionError(errText(err)));
-  }, [conn, loadWorkspaces, onComposeIn]);
-  const pickAndAdd = useCallback((): void => {
-    setActionError('');
-    const shell = window.sunshinex;
-    if (typeof shell?.pickFolder === 'function') {
-      void shell.pickFolder().then((p) => {
-        if (p === null) return;
-        registerAndCompose(p);
-      });
-      return;
-    }
-    // G14.69 浏览器态:原生系统文件夹选择(showDirectoryPicker)→ 标记文件定位绝对路径→登记;
-    // 取消静默;不支持/权限被拒/定位超时 → 回退自建目录浏览
-    void pickWorkspaceFolder((q) => conn.locateWorkspace(q)).then((r) => {
-      if (r === null) return;
-      if (r !== 'unsupported' && r !== 'denied' && r !== 'timeout') {
-        registerAndCompose(r.path);
-        return;
-      }
-      setDirOpen(true);
-    });
-  }, [conn, loadWorkspaces, onComposeIn, registerAndCompose]);
-  /** 分区回调簇(2026-11-16 流畅轮:useCallback 恒稳——五 memo 分区的判等面,内联箭头每渲染
-   *  换新即全分区每帧重渲) */
+  /** 「+ 添加工作区」(G10-C11;Task B1 公共化):开「创建项目」弹窗——设备下拉/源文件夹三臂
+   *  (桌面壳桥系统对话框/内嵌 web 浏览/远程浏览)与 create+rename 补链全在弹窗内;成功回宿主
+   *  重拉清单+回欢迎页预选(行为对齐现行 createWorkspace 后回源)。 */
   const addWorkspaceFromHead = useCallback((e: ReactMouseEvent<HTMLButtonElement>): void => {
     e.stopPropagation();
     setActionError('');
-    pickAndAdd();
-  }, [pickAndAdd]);
+    setCreateOpen(true);
+  }, []);
   const attachSunxFromRow = useCallback((_root: string, journalId: string, updatedAt?: number): void => {
     attachSunxJournal(journalId, updatedAt); // P3 Task 3:条目点击=attachSunx 链(root 参数退役——journalId 直寻址重开)
   }, [attachSunxJournal]);
-  /** DirPicker 确认:登记所选既有目录为工作区(同桌面壳后段;已登记幂等) */
-  const registerFolder = (p: string): void => {
-    setDirOpen(false);
-    registerAndCompose(p);
-  };
+  /** 创建项目弹窗成功链(Task B1):清单重拉(组列表即时归位,现行 registerAndCompose 同拍)+
+   *  回欢迎页预选该项目(root=daemon 应答真根,本地绝对路径/远程 ssh:// URI 原样) */
+  const onProjectCreated = useCallback((root: string): void => {
+    setCreateOpen(false);
+    loadWorkspaces(); // 建项目落位即刷新组列表
+    onComposeIn(root); // 纯回调无 busy,目标提交即刻可用
+  }, [loadWorkspaces, onComposeIn]);
 
   /** 新建 Sunx 成功链(sunx P1 Task 6):清单重拉(组计数/Recents 即时归位)+ 既有 openSession
    *  链路打开新会话(回调用经 App 装配——抽屉态自动收抽屉,同 attach 行为) */
@@ -846,7 +824,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
    *  若等 effect 里再设抑制态,收起前会先画出一帧可见抽屉(用户实测「侧栏闪一下」)。改为一开即锁
    *  modalUsedRef(渲染期判定,永不主动清):抽屉收起即卸载,下次打开自然是新实例;弹窗在座与
    *  收起动画全程 visibility:hidden,不再闪 */
-  const modalCovering = props.floating === true && (sunxOpen || newGroupOpen || searchOpen || dirOpen);
+  const modalCovering = props.floating === true && (sunxOpen || newGroupOpen || searchOpen || createOpen);
   const wasModalCoveringRef = useRef(false);
   const modalUsedRef = useRef(false);
   if (modalCovering) modalUsedRef.current = true;
@@ -1104,14 +1082,16 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             />
           </>
         )}
-        {dirOpen && (
-          <div className="modal-overlay" onClick={() => setDirOpen(false)}>
-            <div className="modal-body" onClick={(e) => e.stopPropagation()}>
-              <DirPicker conn={conn} showManual={false} onCancel={() => setDirOpen(false)} onConfirm={registerFolder} />
-            </div>
-          </div>
+        {/* 「创建项目」弹窗(公共项目组件 Task B1):组件全局 portal 到 body,挂载点随原 dirOpen
+            弹层惯例;conn 缺可选远程面=设备下拉降级仅此电脑(旧桩容忍) */}
+        {createOpen && (
+          <ProjectCreateDialog
+            conn={conn}
+            onConfirm={onProjectCreated}
+            onCancel={() => setCreateOpen(false)}
+          />
         )}
-        {/* 「新建 Sunx」创建弹窗(sunx P1 Task 6):组件全局 portal 到 body,挂载点随 dirOpen 弹层惯例 */}
+        {/* 「新建 Sunx」创建弹窗(sunx P1 Task 6):组件全局 portal 到 body,挂载点随「创建项目」弹层惯例 */}
         {sunxOpen && (
           <NewSunxDialog
             open

@@ -6012,3 +6012,39 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 远程主机删除确认翻转态(T14 携带):「确认删除?」红底白字,3s 内再点生效/失焦复位 */
 .sx-rc-head-acts button.sx-del-arm { background: var(--err); color: #fff; border-color: transparent; }
 .sx-rc-head-acts button.sx-del-arm:hover { background: color-mix(in srgb, var(--err) 85%, #000); color: #fff; }
+
+/* ─── 公共项目组件·创建项目弹窗(Task B1,2026-12-06):ModalShell 修饰类+源文件夹大按钮区。
+   纯加法段:壳/表单控件/弹层/浏览区全复用既有令牌(sx-editor-modal/sx-modal-field/
+   sx-setting-input/sx-sunx-ws-anchor/proj-pop/dirpicker-*),此处只补本弹窗特有件 ─── */
+/* 弹窗宽度:表单+内嵌浏览面板口径,比编辑器编辑弹窗窄一档(modal-body 560 同档);
+   100vw-32 除 zoom 与 DirPicker modal-body 同式(手机/缩放双容错) */
+.sx-editor-modal.sx-pcd { width: min(560px, calc((100vw - 32px) / var(--ui-zoom, 1))); }
+/* 体:字段纵向节奏对齐 sx-editor-modal-fields 弹窗档(gap 14);foot 前留错误行位 */
+.sx-pcd-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; overflow-y: auto; }
+.sx-pcd-foot { padding: 12px 20px 16px; border-top: 1px solid var(--border); flex: none; }
+/* 设备条 chevron 贴右(选择条语义=弹出箭头;wc-pill-label 吃余量)。色随钮 currentColor
+   (sx-sunx-ws-bar=--fg),§13.1 亮度门以 opacity 降存在感——fg-secondary/tertiary 直作图标钮色违scan */
+.sx-pcd .sx-sunx-ws-bar .sx-pcd-chev { margin-left: auto; flex: none; opacity: 0.75; }
+/* 源文件夹大按钮区(未选中态):大按钮(图标+主文案纵向居中,软底+描边,hover 提亮一档)+
+   说明文案行(出钮外——可及名纯净,读屏直达「选择文件夹」动作);令牌系 surface-soft/border/radius */
+.sx-pcd-srczone { display: flex; flex-direction: column; gap: 6px; }
+.sx-pcd-src {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: 100%; padding: 18px 16px;
+  background: var(--surface-soft); color: var(--fg-secondary);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+}
+.sx-pcd-src:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); background: color-mix(in srgb, var(--fg) 3%, var(--surface-soft)); }
+.sx-pcd-src:disabled { opacity: 0.55; cursor: default; }
+.sx-pcd-src-main { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
+.sx-pcd-src-hint { margin: 0; text-align: center; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
+/* 选中回填路径行:图标+路径(mono,dirpicker-path 令牌)+「更换…」弱化钮 */
+.sx-pcd-picked { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sx-pcd-picked > svg { flex: none; color: var(--fg-tertiary); }
+.sx-pcd-picked .dirpicker-path { flex: 1 1 auto; min-width: 0; margin: 0; }
+.sx-pcd-repick { flex: none; padding: 4px 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+.sx-pcd-repick:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }
+/* 内嵌浏览面板位:大按钮/路径行之下整宽展开(面板本体=dirpicker 类族零新增) */
+.sx-pcd-browse { display: flex; flex-direction: column; gap: 8px; }
+/* 隐藏目录 toggle 行(远程浏览面板):胶囊开关+行文案,行任意处点击同拨(label 包裹) */
+.sx-pcd-hiddenrow { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fz)); color: var(--fg); }

@@ -162,23 +162,38 @@ describe('ProjectMenu(G14.9 launcher IA:RECENTS 主列表 + 项目启动器)', (
     expect(onOpenSession).not.toHaveBeenCalled(); // 失败不打开(宿主清面+toast)
   });
 
-  it('「+ 添加工作区」:浏览器态开服务端 DirPicker → 确认登记既有目录(G14.51 只登记不建目录)', async () => {
+  it('「+ 添加工作区」:开「创建项目」弹窗(Task B1 公共化)→ 无桥回落内嵌 web 浏览 → 确认登记既有目录(只登记不建目录)', async () => {
     const conn = makeConn();
-    renderMenu(conn);
+    const onComposeIn = vi.fn();
+    renderMenu(conn, { onComposeIn });
     fireEvent.click(screen.getByRole('button', { name: 'add workspace' }));
-    // DirPicker 弹层在场(缺省 home 起;桩回 D:/w)——确认取当前浏览路径
-    await screen.findByRole('dialog', { name: 'choose directory' });
-    fireEvent.click(await screen.findByRole('button', { name: /^(?:Choose this directory|选择此目录)$/ }));
-    // {path} 分支=登记既有目录;旧 {name} 建目录分支不再被 GUI 触达
+    // 创建项目弹窗(Task B1):设备下拉/源文件夹三臂移入弹窗——原两段式 DirPicker 直选面退役
+    await screen.findByRole('dialog', { name: 'Create project' });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
+    // 无桥(测试无 window.sunshinex):内嵌 web 浏览(现行 dirpicker 数据源,桩回 D:/w)
+    await screen.findByText('D:/w');
+    fireEvent.click(screen.getByRole('button', { name: /^(?:Choose this directory|选择此目录)$/ }));
+    await waitFor(() => expect(screen.getByText('D:/w').className).toContain('dirpicker-path')); // 路径行回填
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' })); // footer 主钮=创建链
+    // {path} 分支=登记既有目录,创建 body 不传 name(daemon 注册面不收,Task B1 核证);
+    // 旧 {name} 建目录分支不再被 GUI 触达
     await waitFor(() => expect(conn.createWorkspace).toHaveBeenCalledWith({ path: 'D:/w' }));
+    // 成功链:宿主重拉清单+回欢迎页预选该项目(行为对齐现行 createWorkspace 后回源)
+    await waitFor(() => expect(onComposeIn).toHaveBeenCalledWith('D:/w'));
   });
 
-  it('「+ 添加工作区」:桌面壳 IPC 回全路径 → createWorkspace({path}) 直登(不开弹层)', async () => {
+  it('「+ 添加工作区」:桌面壳 IPC(假桥 pickFolder)→ 弹窗路径行回填 → 创建项目直登', async () => {
     const conn = makeConn();
+    const onComposeIn = vi.fn();
     Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => 'D:/w/p9' } });
-    renderMenu(conn);
+    renderMenu(conn, { onComposeIn });
     fireEvent.click(screen.getByRole('button', { name: 'add workspace' }));
+    await screen.findByRole('dialog', { name: 'Create project' });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
+    await waitFor(() => expect(screen.getByText('D:/w/p9')).toBeDefined()); // 桥回全路径:路径行回填
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(conn.createWorkspace).toHaveBeenCalledWith({ path: 'D:/w/p9' }));
+    await waitFor(() => expect(onComposeIn).toHaveBeenCalledWith('D:/w/p9'));
     delete (window as { sunshinex?: unknown }).sunshinex;
   });
 });
@@ -483,14 +498,16 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     // sessionsOf(sessionsOf 只在组展开惰拉)
     await waitFor(() => expect(conn.sunxSessions).toHaveBeenCalled());
     expect(conn.roots.length).toBe(0); // 零 sessionsOf 调用(域枚举替位)
-    // SUNX 分组常驻(2026-11-15 用户裁定):全空列 → 组头恒显+空态引导行,列表空
+    // 默认群组空桶零占位(2026-12-06 用户裁定「不要有默认群组的占位，不要有就兼容」):
+    // 全空列 → 组头恒显+列表壳常驻,零组行零空态引导行
     first.unmount();
     const conn2 = makeConn(); // sunxSessions 空列桩
     const second = renderMenu(conn2);
     await second.findByText('demo goal');
     const emptyList = second.container.querySelector('ul[aria-label="sunx sessions"]');
     expect(emptyList).not.toBeNull(); // 列表壳常驻
-    expect(emptyList!.querySelector('.no-sessions')?.textContent).toContain('No Sunx yet'); // 空态行(本文件不钉 zh)
+    expect(emptyList!.querySelector('.workspace-item')).toBeNull(); // 默认群空桶不出组行
+    expect(emptyList!.querySelector('.no-sessions')).toBeNull(); // 空态行随空桶退役
   });
 
   it('条目点击=attachSunx 链(journalId 寻址重开,不再 newSession(root)+attach)→ onOpenSession', async () => {
