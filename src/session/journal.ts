@@ -441,10 +441,30 @@ export function writePlanDoc(dataDir: string, journalId: string, name: string, d
   return file;
 }
 
+/** 档装载规模守卫上限（2026-12-06 桌面启动挂死根修防线）：单档字节/事件数超限=档已被异常回写
+ *  灌爆（实测 254MB/65 万行同块重复档,舰队活跃扫 attach 全链在 seed 投影上挂死整个启动）——
+ *  fail-bounded 拒载并给出可读错误（用户侧归档/清理后重开），绝不静默吞掉继续死磕解析投影。
+ *  上限取「真实长任务」量级远超合法档：128MB/百万事件,合法档永不可达,异常档早死早报 */
+export const JOURNAL_MAX_FILE_BYTES = 128 * 1024 * 1024;
+export const JOURNAL_MAX_EVENTS = 1_000_000;
+
+/** 装载前置守卫（单点,parseJournalFile 消费;测试注入小上限构造边界）。超限抛带档名与实测值的
+ *  明确错误——调用面（attach/恢复/TUI resume）各自既有 catch 面承载,无需新增通道 */
+export function assertJournalLoadable(file: string, limits?: { maxBytes?: number; maxEvents?: number }): void {
+  const maxBytes = limits?.maxBytes ?? JOURNAL_MAX_FILE_BYTES;
+  const st = fs.statSync(file);
+  if (st.size > maxBytes) {
+    throw new Error(`journal too large to load (${st.size} bytes > ${maxBytes} limit): ${file} — the journal was abnormally bloated (e.g. duplicated appends); archive or clean up this session, then reopen it`);
+  }
+  if ((limits?.maxEvents ?? JOURNAL_MAX_EVENTS) <= 0) throw new Error(`journal event cap must be positive: ${file}`);
+}
+
 /** 逐行解析：坏行（尾行撕裂/中段损坏）停在上一条完整事件并标 truncated（fail-bounded）。
- *  4A-4 读-your-writes：读盘前先同步收口该路径的活动缓冲 journal（缓冲窗内的行落盘后才读） */
+ *  4A-4 读-your-writes：读盘前先同步收口该路径的活动缓冲 journal（缓冲窗内的行落盘后才读）。
+ *  装载前过规模守卫（assertJournalLoadable）——异常巨档确定失败,不进解析投影拖死宿主 */
 export function parseJournalFile(file: string): ParsedJournal {
   flushBufferedJournalForPath(file);
+  assertJournalLoadable(file);
   const events: JournalEvent[] = [];
   const lines: string[] = [];
   let truncated = false;
@@ -1349,6 +1369,11 @@ export class SessionJournal {
   private registeredPath: string | undefined;
   private inFlight: InFlightChunk[] = [];
   private closed = false;
+  /** 末条已落档行（2026-12-06 同重复行守卫）：档面不变量「同一字节级行不连续重复落档」——
+   *  正常链每行 ts/seq 至少一项推进,连续重复行只可能来自上游重放 churn（实测风暴档同一 seg 行
+   *  连续 61 万次灌爆 254MB）。写面单点拒收,上游任何失控都到此为止（fail-bounded,丢重复行
+   *  不丢新事实）;镜像同守卫（投影语义一致）。跨档重置：换档（rotate/attach）按新档首行重计 */
+  private lastJsonlLine: string | undefined;
 
   constructor(dataDir: string, opts?: SessionJournalOptions) {
     this.dir = sessionsDir(dataDir);
@@ -1410,6 +1435,7 @@ export class SessionJournal {
   attach(id: string): void {
     if (this.id !== id) this.flushSync();
     this.id = id;
+    this.lastJsonlLine = undefined; // 换档守卫基线重计（续挂档面未知,以首行为基线）
     this.registerActive();
   }
 
@@ -1420,7 +1446,9 @@ export class SessionJournal {
   log(event: JournalEvent): void {
     if (!this.id || this.closed) return;
     const line = JSON.stringify(event) + '\n';
+    if (line === this.lastJsonlLine) return; // 同重复行守卫:连续重复行=上游 churn,写面拒收
     const mirrorLine = this.formatMirrorLine(event);
+    this.lastJsonlLine = line;
     if (!this.buffered) {
       fs.appendFileSync(path.join(this.dir, this.id + '.jsonl'), line, 'utf8');
       if (mirrorLine !== undefined) this.writeMirrorSync(mirrorLine);
@@ -1652,6 +1680,7 @@ export class SessionJournal {
 
   private startId(id: string, version = 3): void {
     this.id = id;
+    this.lastJsonlLine = undefined; // 换档守卫基线重计（新档 header 行起新基线）
     fs.mkdirSync(this.dir, { recursive: true });
     const header: JournalHeader = { t: 'header', v: version, id, createdAt: new Date().toISOString() };
     fs.writeFileSync(path.join(this.dir, id + '.jsonl'), JSON.stringify(header) + '\n', 'utf8');

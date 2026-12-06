@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SessionJournal, parseJournalFile, sessionsDir } from './journal';
+import { SessionJournal, parseJournalFile, sessionsDir, assertJournalLoadable } from './journal';
 
 test('4A-4: buffered SessionJournal batches 200 subagent tokens asynchronously with byte-exact parity', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-journal-buf-'));
@@ -211,6 +211,50 @@ test('4A-4: rotate while async write is in flight lands buffered rows in the OLD
     assert.ok(!fs.existsSync(path.join(sessionsDir(tmp), 's-new.transcript.md')),
       'new archive must not inherit old mirror rows');
     assert.ok(attempts >= 2, 'frozen spill must issue its own appendFile');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('2026-12-06 同重复行守卫:连续字节级行重复拒收(上游 churn 到写面为止),换档基线重计', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-journal-dup-'));
+  try {
+    const j = new SessionJournal(path.join(tmp, 'dup'), { buffered: true });
+    j.startWithId('s1', 3);
+    const dupRow = { t: 'seg' as const, kind: 'assistant' as const, md: 'same', ts: 1000, seq: 7 };
+    j.log(dupRow);
+    j.log(dupRow); // 同行第二次=拒收
+    j.log(dupRow); // 同行第三次=拒收
+    j.log({ t: 'seg', kind: 'assistant', md: 'next', ts: 1001, seq: 8 }); // 新事实行照常落
+    j.flushSync();
+    const file = path.join(sessionsDir(path.join(tmp, 'dup')), 's1.jsonl');
+    const rows = fs.readFileSync(file, 'utf8').trim().split('\n').slice(1);
+    assert.equal(rows.length, 2, `header 之外应恰 2 行(重复行拒收),实得 ${rows.length}`);
+    assert.match(rows[0], /"seq":7/);
+    assert.match(rows[1], /"seq":8/);
+
+    // 换档后基线重计:新档再落同一内容行不误杀
+    j.attach('s2');
+    j.log({ t: 'seg', kind: 'assistant', md: 'same', ts: 1000, seq: 7 });
+    j.log({ t: 'seg', kind: 'assistant', md: 'same', ts: 1000, seq: 7 });
+    j.flushSync();
+    const file2 = path.join(sessionsDir(path.join(tmp, 'dup')), 's2.jsonl');
+    const rows2 = fs.readFileSync(file2, 'utf8').trim().split('\n'); // attach 续挂不写 header:文件仅 1 行事实行
+    assert.equal(rows2.length, 1, '新档首行不误杀,连续重复仍拒收');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('2026-12-06 档规模守卫:超限档确定失败并带可读错误(不进解析投影)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-journal-cap-'));
+  try {
+    const dir = path.join(tmp, 'cap');
+    fs.mkdirSync(path.join(dir, 'sessions'), { recursive: true });
+    const file = path.join(dir, 'sessions', 'big.jsonl');
+    fs.writeFileSync(file, '{"t":"header","v":3,"id":"big","createdAt":"x"}\n', 'utf8');
+    assert.throws(() => assertJournalLoadable(file, { maxBytes: 1 }), /journal too large to load/);
+    assert.doesNotThrow(() => assertJournalLoadable(file));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
