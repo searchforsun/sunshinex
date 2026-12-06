@@ -51,6 +51,10 @@ interface ProjectsSectionProps {
   readonly onGroupShowMore: (slug: string) => void;
   /** 移除工作区(2026-10-23 用户裁定):组头 ⋯→移除——仅摘出侧栏,数据保留;重新添加即原地加回 */
   readonly onRemoveWorkspace: (slug: string) => void;
+  /** 组头 ⋯→重命名(公共项目组件 C2):use-rename-workspace 单点弹窗由宿主(ProjectMenu)装配,
+   *  本区只回抛整行(slug 寻址+预填名=宿主取别名优先);缺席(conn 缺 renameWorkspace 旧桩)=
+   *  菜单项不渲染(降级) */
+  readonly onRenameWorkspace?: (row: WorkspaceRow) => void;
   /** 目录页签(2026-10-23 用户裁定):组头目录钮——开当前会话/项目第一会话的目录页签 */
   readonly onOpenDirectory: (root: string) => void;
   /** 2026-10-24 用户裁定:会话行 hover tooltip 分支信息(root→current branch;ProjectMenu 缓存拉取) */
@@ -81,7 +85,7 @@ interface ProjectsSectionProps {
 
 export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSectionProps): JSX.Element {
   useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,2026-11-16 混排根修)
-  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, sessionsErrorBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onOpenDirectory } = props;
+  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, sessionsErrorBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
@@ -365,12 +369,29 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             x={removeAsk.x}
             y={removeAsk.y}
             onClose={() => setRemoveAsk(null)}
-            items={[{
-              id: 'remove',
-              label: t('Remove workspace', '移除工作区'),
-              icon: <X size={14} strokeWidth={1.75} aria-hidden="true" />,
-              onSelect: () => onRemoveWorkspace(removeAsk.slug),
-            }]}
+            items={[
+              // 重命名(公共项目组件 C2):use-rename-workspace 单点弹窗,宿主按行装配;conn 缺
+              // 写面=项不渲染(降级)。renameAsk 带整行回抛(slug 寻址+预填名宿主自取)
+              ...(onRenameWorkspace !== undefined
+                ? [
+                    {
+                      id: 'rename',
+                      label: t('Rename project', '重命名项目'),
+                      icon: <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />,
+                      onSelect: () => {
+                        const row = (rows ?? []).find((x) => x.slug === removeAsk.slug);
+                        if (row !== undefined) onRenameWorkspace(row);
+                      },
+                    },
+                  ]
+                : []),
+              {
+                id: 'remove',
+                label: t('Remove workspace', '移除工作区'),
+                icon: <X size={14} strokeWidth={1.75} aria-hidden="true" />,
+                onSelect: () => onRemoveWorkspace(removeAsk.slug),
+              },
+            ]}
           />
         )}
     </>

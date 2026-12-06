@@ -503,8 +503,10 @@ export function SessionRow(props: {
   );
 }
 
-/** 工作区显示名:真实项目目录名(basename),路径 slug 仅兜底/悬浮(2026-10-08 可读性裁定:
- *  路径 slug「D-project-bi-mammoth-internal-410e80d4」换行破碎不可读——目录名才是用户心智的项目名) */
+/** 工作区显示名:别名(Task A 透出 WorkspaceRow.name;公共项目组件 C2 侧栏组头「重命名」的
+ *  上屏面——改名落档后组头即时同名)优先,无别名回真实项目目录名(basename),路径 slug 仅兜底
+ *  (2026-10-08 可读性裁定:路径 slug「D-project-bi-mammoth-internal-410e80d4」换行破碎不可读
+ *  ——目录名才是用户心智的项目名) */
 /** default 锚点唯一化(G14.10):临时锚 <tmp>/sunshinex-default 在场时,旧仓库内 default
  *  工作区行隐藏(目录与历史会话保留,RECENTS/搜索仍可达)——两个「default」行只示其一 */
 export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
@@ -517,7 +519,9 @@ export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
   });
 }
 
-export function wsName(row: { root?: string; slug: string }): string {
+export function wsName(row: { root?: string; slug: string; name?: string }): string {
+  const alias = (row.name ?? '').trim();
+  if (alias !== '') return alias; // 显示名别名优先(2026-12-06 rename 面;无别名回 basename)
   if (row.root !== undefined && row.root !== '') {
     const base = pathBasename(row.root);
     if (base !== '') return base;

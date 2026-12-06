@@ -47,12 +47,12 @@ function makeConn(): ProjectMenuConn & { roots: string[] } {
     appSeen: vi.fn(async () => ({ seen: {} })), // 已读档(2026-10-23 落底层)
     saveAppSeen: vi.fn(async () => undefined),
     hideWorkspace: vi.fn(async () => undefined), // 移除工作区(2026-10-23)
+    renameWorkspace: vi.fn(async () => ({ ok: true as const })), // 显示名别名(公共项目组件 C2 组头重命名)
     archivedSessions: vi.fn(async () => [
       // 归档区(2026-10-21 侧栏 ArchiveSection)数据面:跨工作区聚合行
       { id: 'a1', slug: 'p1', root: 'D:/w/p1', title: '已归档会话', updatedAt: FIXED_TS, archivedAt: FIXED_TS },
     ]) as never,
     deleteSession: vi.fn(async () => undefined), // 受控删除(归档区红删除确认面)
-    locateWorkspace: async () => ({ path: null }),
     gitBranches: async () => ({ current: '', branches: [] }),
     // sunx P2 Task 7:品性读写面桩(CharterDialog 弹窗链;ProjectMenuConn 新增面)
     sessionCharter: vi.fn(async () => ({ text: 'STUB CHARTER', charterRev: 1 })),
@@ -407,6 +407,23 @@ describe('ProjectMenu T6 侧栏行归档钮(确认 morph)+ 组头归档入口', 
     fireEvent.click(screen.getByText('Remove workspace'));
     await waitFor(() => expect(conn.hideWorkspace).toHaveBeenCalledWith('p2'));
     await waitFor(() => expect(conn.workspaces).toHaveBeenCalledTimes(2)); // 挂载 1 + 移除后重拉
+  });
+
+  it('组头 ⋯→重命名(公共项目组件 C2):菜单项开 use-rename-workspace 单点弹窗(预填 basename),保存 renameWorkspace(slug,name) 且清单重拉', async () => {
+    const conn = makeConn();
+    renderMenu(conn);
+    await screen.findByText('demo goal');
+    // 重命名项与移除项同菜单(SessionRowMenu);项序=重命名在前(C2 新增)
+    fireEvent.click(screen.getByRole('button', { name: 'workspace actions p1' }));
+    fireEvent.click(screen.getByText('Rename project'));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename project' });
+    const input = within(dialog).getByLabelText('Project name') as HTMLInputElement;
+    expect(input.value).toBe('p1'); // 预填=wsName(无别名回 basename)
+    fireEvent.change(input, { target: { value: '仓库管家' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(conn.renameWorkspace).toHaveBeenCalledWith('p1', '仓库管家'));
+    await waitFor(() => expect(conn.workspaces).toHaveBeenCalledTimes(2)); // 成功重拉(组头即时同名)
+    expect(screen.queryByRole('dialog', { name: 'Rename project' })).toBeNull(); // 成功即关
   });
 
   it('归档层入口:点组头归档钮→下侧整替为归档列表(覆盖项目/最近会话,组头换「归档会话」+X);点 X 退出还原', async () => {

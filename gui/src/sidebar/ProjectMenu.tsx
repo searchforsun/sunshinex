@@ -9,6 +9,7 @@ import { ArrowLeft, Clock, PanelLeft, Search, Settings, Smartphone, SquarePen } 
 import { SunxIcon } from '../sunx-icon';
 import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
+import { useRenameWorkspace } from '../project-picker/use-rename-workspace';
 import { NewSunxDialog } from '../welcome/NewSunxDialog';
 import { NewGroupDialog } from '../welcome/NewGroupDialog';
 import { DirectoryTab } from '../tabs/DirectoryTab';
@@ -16,6 +17,7 @@ import { NavButtons } from '../NavButtons';
 import type { NavControls } from '../nav-history';
 import {
   listShallowEqual,
+  wsName,
 } from './project-menu-util';
 import { useMenuSeen } from './use-menu-seen';
 import { useMenuSearch } from './use-menu-search';
@@ -102,8 +104,6 @@ export interface ProjectMenuConn {
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
   /** 移除工作区(2026-10-23):仅摘出侧栏,数据保留;重新 create 即原地加回 */
   hideWorkspace(slug: string): Promise<void>;
-  /** G14.69 原生选择定位:按标记文件找所选目录绝对路径 */
-  locateWorkspace(body: { token: string; roots?: string[] }): Promise<{ path: string | null }>;
   /** 2026-10-24 用户裁定:会话行 hover tooltip 分支信息(source=gitBranches.current) */
   gitBranches(root: string): Promise<{ current: string; branches: string[] }>;
   /** attach:daemon 可能收编同 journal 在座会话(运行中刷新恢复)——返回**实际** sessionId */
@@ -752,6 +752,18 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     setActionError('');
     setCreateOpen(true);
   }, []);
+  /** 组头 ⋯「重命名」(公共项目组件·组件二 C2):use-rename-workspace 单点弹窗(与 ProjectSelect
+   *  行菜单同一弹窗),预填名=别名优先回 basename(wsName 单点);成功 loadWorkspaces 重拉清单
+   *  (组头即时同名;daemon afterRename 广播帧双走幂等)。conn 缺 renameWorkspace(旧桩)=
+   *  ProjectsSection 菜单项不渲染(降级)。B1 携带项:ProjectMenuConn 死声明 locateWorkspace
+   *  已随两段式选择面退役一并摘除 */
+  const renameWs = useRenameWorkspace(conn, loadWorkspaces);
+  const onRenameWorkspace = useCallback(
+    (row: WorkspaceRow): void => {
+      renameWs.beginRename({ slug: row.slug, name: wsName(row) });
+    },
+    [renameWs.beginRename], // beginRename useCallback 恒稳(use-rename-workspace;memo 分区判等面)
+  );
   const attachSunxFromRow = useCallback((_root: string, journalId: string, updatedAt?: number): void => {
     attachSunxJournal(journalId, updatedAt); // P3 Task 3:条目点击=attachSunx 链(root 参数退役——journalId 直寻址重开)
   }, [attachSunxJournal]);
@@ -1016,6 +1028,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           projectsOpen={projectsOpen}
           onToggleProjects={toggleProjects}
           onRemoveWorkspace={removeWorkspace}
+          {...(conn.renameWorkspace !== undefined ? { onRenameWorkspace } : {})}
           onOpenDirectory={onOpenDirectory}
           branchByRoot={branchByRoot}
           busy={busy}
@@ -1091,6 +1104,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             onCancel={() => setCreateOpen(false)}
           />
         )}
+        {/* 「重命名项目」弹窗(公共项目组件 Task C2):组头 ⋯→重命名与 ProjectSelect 行菜单同一
+            单点弹窗(use-rename-workspace);conn 缺 renameWorkspace=菜单项不渲染,弹窗恒 null */}
+        {renameWs.renameDialog}
         {/* 「新建 Sunx」创建弹窗(sunx P1 Task 6):组件全局 portal 到 body,挂载点随「创建项目」弹层惯例 */}
         {sunxOpen && (
           <NewSunxDialog
