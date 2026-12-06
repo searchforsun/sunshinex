@@ -19,8 +19,9 @@ import { MD_IMAGE_STRIP_RE } from './md-image-syntax';
  *   且 ≥2 条用户消息——余量=滚动容器 padding-left−18(限宽由对称 padding 承担,满宽档/平台档
  *   同口径);贴边 6+hover 刻度 24 仍不侵入列起位(18+17=35>30);
  * - 居中:刻度串几何中线=滚动口视觉中线(rect 中心 /zoomScale),inner translateY(-50%) 精确
- *   落中线(弃 10vh..90vh 视口带,顶栏/composer 不对称致假居中)。不做列高上限:overflow 裁剪
- *   容器会切掉刻度按钮的绝对定位预览卡(2026-10-27 裁定保预览)。
+ *   落中线(弃 10vh..90vh 视口带,顶栏/composer 不对称致假居中)。列高限=76vh 与滚区净高取小
+ *   (2026-12-06 用户裁定「刻度串收进对话区」,railAnchor cap 注),超限条内滚(预览卡 2026-11-20
+ *   已移出列表,内滚裁切不再波及)。
  */
 
 /** 呼吸参数(单一出处:组件测量门控与 CSS 视觉同口径) */
@@ -32,18 +33,33 @@ const MIN_USERS = 2;
  *  2026-10-28 用户实测「导航条宽/短/跑到顶部」:容器 display:none(keep-alive 隐藏席/换页瞬间)
  *  时 rect 全 0——旧零尺寸守卫仍产出 (HUG_LEFT,0) 坐标并被 measure 写入 inner,把刻度钉死窗顶;
  *  RO 交付停滞期无改写机会即滞留(2026-11-07 用户报障「刚生成时出现在左上角」)。现零尺寸返回
- *  null=坐标不写、显隐保持上一态(容器 display:none 时 fixed 子树本就不可见,恢复由 RO 非零重测) */
-function railAnchor(el: HTMLElement): { show: boolean; left: number; top: number } | null {
+ *  null=坐标不写、显隐保持上一态(容器 display:none 时 fixed 子树本就不可见,恢复由 RO 非零重测)。
+ *  cap=刻度串限高(2026-12-06 用户裁定「刻度串收进对话区」):76vh 视口带(2026-11-20「齿轮」裁定)
+ *  与滚区净高取小——下栏/输入框占高后滚区比视口矮,原 76vh 固定带会探出对话区(顶部顶到窗顶、
+ *  底部压到下栏);呼吸位上下各留(视口带按 12vh/侧,滚区带压到 48px/侧封顶),下限 96px 保可滚 */
+function railAnchor(el: HTMLElement): { show: boolean; left: number; top: number; cap: number } | null {
   const pad = Number.parseFloat(getComputedStyle(el).paddingLeft);
   if (!Number.isFinite(pad)) return null;
   const rect = el.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return null;
   const z = zoomScale() || 1;
+  const breath = Math.min(window.innerHeight * 0.12, 48);
+  const cap = Math.max(Math.min(window.innerHeight * 0.76, rect.height - breath * 2), 96);
   return {
     show: pad - 18 >= SHOW_MIN_MARGIN,
     left: Number.isFinite(rect.left) ? Math.round(rect.left / z + HUG_LEFT) : HUG_LEFT,
     top: Number.isFinite(rect.top) ? Math.round((rect.top + rect.height / 2) / z) : 0,
+    cap: Math.round(cap / z),
   };
+}
+
+/** 锚点/限高直写单点(测量/挂载即锚/重挂补锚三面同口径;不经 React 提交——果冻效应根因,见组件内注) */
+function applyRailGeo(a: { left: number; top: number; cap: number }, inner: HTMLElement | null, list: HTMLElement | null): void {
+  if (inner !== null) {
+    inner.style.left = `${a.left}px`;
+    inner.style.top = `${a.top}px`;
+  }
+  if (list !== null && list.style.maxHeight !== `${a.cap}px`) list.style.maxHeight = `${a.cap}px`;
 }
 
 /** 气泡文本 → 预览文本:剥 markdown 痕迹,限 200 字(预览卡 8 行封顶,CSS line-clamp 兜底) */
@@ -165,6 +181,8 @@ export const ChatRail = memo(function ChatRail(props: {
   // 落地比测量晚一拍——拖三栏滑动线/开关菜单时锚点追着布局跑,刻度悬在半空不落新边框。
   // show 仍走 state(挂卸载决策,翻转由 layout effect 当帧补锚)
   const innerRef = useRef<HTMLDivElement | null>(null);
+  /** 刻度列表节点(限高直写面,2026-12-06 刻度串收进对话区——见 railAnchor cap 注) */
+  const listRef = useRef<HTMLDivElement | null>(null);
   const [show, setShow] = useState(false);
   /** 首亮放行门(2026-10-31 用户复测「稳定门后仍会跳」):两次相同测量可能都落在内容未渲染的
    *  过渡布局上,条目落位后照样跳——改为时限放行:挂载 350ms 沉降期内的测量只静默写坐标不放行
@@ -182,11 +200,7 @@ export const ChatRail = memo(function ChatRail(props: {
     const measure = (): void => {
       const a = railAnchor(el);
       if (a === null) return; // 零尺寸/异常:坐标与显隐都保持上一态,绝不写 (6,0) 毒化坐标
-      const inner = innerRef.current;
-      if (inner !== null) {
-        inner.style.left = `${a.left}px`;
-        inner.style.top = `${a.top}px`;
-      }
+      applyRailGeo(a, innerRef.current, listRef.current);
       setShow((p) => {
         if (p) return a.show ? p : false; // 已亮:只随余量门收起,位置继续实时跟随
         return revealAtRef.current && a.show; // 未亮:沉降期(350ms)不放行,亮起即终位
@@ -236,13 +250,9 @@ export const ChatRail = memo(function ChatRail(props: {
   useLayoutEffect(() => {
     if (!show) return;
     const el = chatScrollRef.current;
-    const inner = innerRef.current;
-    if (el === null || inner === null) return;
+    if (el === null) return;
     const a = railAnchor(el);
-    if (a !== null) {
-      inner.style.left = `${a.left}px`;
-      inner.style.top = `${a.top}px`;
-    }
+    if (a !== null) applyRailGeo(a, innerRef.current, listRef.current);
   }, [show, chatScrollRef]);
   /** 当前滚动位置正对的刻度(九轮):视口下缘上 40px 分界——最后一条顶边越线的用户气泡;
    *  scroll rAF 节流单点,加重显色不加长(长度变化只在 hover)。
@@ -409,17 +419,14 @@ export const ChatRail = memo(function ChatRail(props: {
           const sc = chatScrollRef.current;
           if (el !== null && sc !== null) {
             const a = railAnchor(sc);
-            if (a !== null) {
-              el.style.left = `${a.left}px`;
-              el.style.top = `${a.top}px`;
-            }
+            if (a !== null) applyRailGeo(a, el, listRef.current);
           }
         }}
         className="sx-rail-inner"
         role="navigation"
         aria-label={t('Session outline rail', '会话刻度导航')}
       >
-        <div className="sx-rail-list">
+        <div className="sx-rail-list" ref={listRef}>
           {rows.map((r, i) => (
             <button
               key={r.key}

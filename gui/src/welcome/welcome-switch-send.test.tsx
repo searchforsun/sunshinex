@@ -192,3 +192,31 @@ describe('欢迎页远程工作区降级隐藏(Task 14)', () => {
     expect(menu.textContent).not.toContain('Runs on the remote machine');
   });
 });
+
+describe('欢迎页模型清单 config-changed 重拉(2026-12-06 用户报障「新加的模型不在模型列表」)', () => {
+  it('设置页加模型落库帧到来即重拉 settings:模型菜单出现新模型,不再滞留挂载快照', async () => {
+    const conn = mkConn();
+    const subscribers: Array<(f: { resource: string }) => void> = [];
+    (conn as unknown as { onConfigChanged: unknown }).onConfigChanged = vi.fn((cb: (f: { resource: string }) => void) => {
+      subscribers.push(cb);
+      return () => undefined;
+    });
+    const choices: { list: Array<{ id: string }> } = { list: [{ id: 'glm-5.3' }] };
+    let pulls = 0;
+    const settingsMock = vi.fn(async () => {
+      pulls += 1;
+      return { keys: [], providers: { choices: choices.list } };
+    });
+    (conn as unknown as { settings: unknown }).settings = settingsMock;
+    render(<WelcomeComposer conn={conn} onOpened={vi.fn()} />);
+    // 挂载快照:菜单只有旧清单一枚
+    fireEvent.click(await screen.findByRole('button', { name: 'model' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['glm-5.3']);
+    // 设置页 modelAdd 落库:daemon config-changed('providers') 帧直发 → 重拉 settings
+    choices.list = [{ id: 'glm-5.3' }, { id: 'glm-5.4' }];
+    const pullsBefore = pulls;
+    for (const cb of subscribers) cb({ resource: 'providers' });
+    await screen.findByText('glm-5.4'); // 菜单在场,重拉后新模型即刻出现
+    expect(pulls).toBeGreaterThan(pullsBefore); // 帧到即重拉(composer 内 voice-input 等他消费面不钉绝对次数)
+  });
+});

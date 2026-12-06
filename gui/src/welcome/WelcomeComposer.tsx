@@ -21,6 +21,7 @@ import { ImageLightbox } from '../ImageLightbox';
 import { EffortChip } from '../effort-slider';
 import { PlusAddIcon } from '../sidebar/project-menu-util';
 import type { WelcomeComposerConn } from './welcome-conn';
+import { useConfigChanged } from '../settings/use-config-changed';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { useWelcomeFiles } from './use-welcome-files';
@@ -191,6 +192,10 @@ export function WelcomeComposer({
     }
   }, [goal]);
 
+  // 模型清单/缺省模型(2026-12-06 用户报障「新加的模型不在模型列表」):挂载拉取 + config-changed
+  // settings/providers 帧重拉——曾只挂载快照一次,设置页加模型后欢迎页菜单滞留旧清单(daemon 侧
+  // refreshModelLayer 热载的是共享切换器,补 GUI 重拉信号即闭环;会话内 pill 同款机制 use-chat-session-info)
+  const cfgTicks = useConfigChanged(conn);
   useEffect(() => {
     conn.settings().then(
       (view) => {
@@ -199,7 +204,7 @@ export function WelcomeComposer({
       },
       () => undefined,
     );
-  }, [conn]);
+  }, [conn, cfgTicks.settings, cfgTicks.providers]);
 
   // 弹层外点收(模型/审批模式两弹层;usePopOutsideClose 单点,面板内点与锚钮自持)
   usePopOutsideClose(modelOpen, '.sx-menu-pop', '[aria-label="model"]', () => setModelOpen(false));

@@ -3158,7 +3158,9 @@ input.sx-setting-input { width: 100%; }
 }
 /* 刻度列表限高内滚(2026-11-20 用户裁定「刻度不要超过上下视口,并留有一定距离,过多就上下滚动,
    像齿轮一样」):中线锚定下给上下各留 12vh 呼吸位,超出的刻度在条内滚轮滚动——overscroll
-   contain 阻断滚动链(滚到头不再带动聊天正文),滚动条隐去保持细线观感 */
+   contain 阻断滚动链(滚到头不再带动聊天正文),滚动条隐去保持细线观感。
+   76vh 为预测量兜底;测量单点(ChatRail railAnchor cap)随滚区实测净高再收
+   (2026-12-06 用户裁定「刻度串收进对话区」:下栏/输入框占高后滚区矮于视口带,不再探出) */
 .sx-rail-list { display: flex; flex-direction: column; gap: 1px; max-height: 76vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .sx-rail-list::-webkit-scrollbar { width: 0; height: 0; } /* 十二轮半:间距实砍——上轮仅 gap 4→2,但条到条视觉节距=盒高(12)+gap+条高(1.5)≈14px 主导,用户看不出;盒高 12→8+gap→1,节距≈9px */
 .sx-rail-tick {

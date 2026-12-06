@@ -36,6 +36,7 @@ import { GroupSearchPanel, GroupSunxPanel } from './group-side-panels';
 import { GroupAskDock, GroupComposerPills, GroupDialogs, GroupMessagesEmpty, GroupTopbar } from './group-page-parts';
 import { capGroupCache, groupDrafts, useGroupRoom } from './use-group-room';
 import { useGroupVirtualWindow } from './use-group-virtual-window';
+import { useConfigChanged } from '../../settings/use-config-changed';
 
 /** 群三缓存（房间/滚动/草稿）+缓存帽+测试复位缝随 D114 批5 迁 use-group-room——此处再导出保
  *  既有导入面（group-chat-page.test 消费 resetGroupChatCachesForTests）。 */
@@ -89,6 +90,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [images, setImages] = useState<string[]>([]);
   /** 模型/权限选择（2026-11-27 用户裁定）：空串=跟随成员；发送时随 body 透传，daemon 逐个 set */
   const [models, setModels] = useState<Array<{ id: string; model: string }>>([]);
+  /** config-changed tick(模型清单重拉信号,2026-12-06 用户报障同类面——见 models effect 注) */
+  const cfgTicks = useConfigChanged(conn);
   const [model, setModel] = useState('');
   const [mode, setMode] = useState<'' | 'read-only' | 'acceptEdits' | 'full-access'>('');
   /** 模型/权限 pill 弹层（2026-11-27 二轮裁定：换主对话同件——ModeMenu 富行弹层） */
@@ -163,8 +166,14 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
       (r) => setSupported([...new Set([...r.supported, ...SUNX_GROUP_COMMANDS])].filter((c) => c !== '/plan')),
       () => setSupported([...SUNX_GROUP_COMMANDS]),
     );
-    void conn.models().then((r) => setModels(r.choices), () => setModels([]));
   }, [conn, groupId]);
+
+  // 模型清单(2026-12-06 用户报障「新加的模型不在模型列表」同类面):挂载/切群拉取 + config-changed
+  // settings/providers 帧重拉(daemon 收帧前已热载共享切换器,refreshModelLayer 同口径)——独立 effect
+  // (装草稿 effect 不随帧重跑,回群覆写输入面属其既有语义)
+  useEffect(() => {
+    void conn.models().then((r) => setModels(r.choices), () => setModels([]));
+  }, [conn, groupId, cfgTicks.settings, cfgTicks.providers]);
 
   // 草稿保活（与上行恢复配对）：输入/图片变化即落驻留表（切群/关页再回不丢）
   useEffect(() => {

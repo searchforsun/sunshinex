@@ -25,9 +25,12 @@ export type { ConfigChangedInfo };
 /** 合并窗(毫秒):同 resource 帧到达间隔小于此值合并为单次 tick 递增 */
 const CONFIG_CHANGED_DEBOUNCE_MS = 200;
 
-/** 订阅源窄面(Connection 结构满足即收;pane conn 面未含时经 SettingsShellConn 并入) */
+/** 订阅源窄面(Connection 结构满足即收;pane conn 面未含时经 SettingsShellConn 并入)。
+ *  帧载荷松形( WelcomeComposerConn 等窄面 conn 同构入订):gui 建模外的 resource 由
+ *  asResourceKind 守卫静默忽略;onConfigChanged 可选(2026-12-06 起窄面 conn 也入订阅——
+ *  缺名运行期守卫不订阅恒零 tick,既有桩零改动续跑) */
 export interface ConfigChangedSource {
-  onConfigChanged(cb: (f: ConfigChangedInfo) => void): () => void;
+  onConfigChanged?(cb: (f: { resource: string; scope?: string; root?: string | null }) => void): () => void;
 }
 
 /** 全零 tick 初值(useState 惰性初始化单点;键序=ResourceKind 全集) */
@@ -36,13 +39,15 @@ function zeroTicks(): Record<ResourceKind, number> {
   // (config-changed 重拉信号,SettingsShell renderPane 下发);键位不再是并行 WIP 预留位
   // remote-hosts 键自 2026-11-24 remote-workspace-ssh T10 起——主机 CRUD 直发帧,T13 设置 pane
   // 收帧重拉主机清单(Task 11 连接面随 wire ResourceKind 扩段补键)
-  return { mcp: 0, agents: 0, teams: 0, plugins: 0, skills: 0, providers: 0, permissions: 0, settings: 0, sunshine: 0, 'remote-hosts': 0 };
+  // workspaces 键自 2026-12-06 工作区显示名别名面(5e8e6010)起入全集——rename 直发全局帧,侧栏
+  // 经 WS 帧直连重拉,设置 tick 暂无订阅者;穷举记录补键同步(ResourceKind 扩段遗留,typecheck 红)
+  return { mcp: 0, agents: 0, teams: 0, plugins: 0, skills: 0, providers: 0, permissions: 0, settings: 0, sunshine: 0, 'remote-hosts': 0, workspaces: 0 };
 }
 
 /** 资源种类全集(守卫面零分配——帧热路径不建对象;teams 键 2026-11-04 起由 TeamsPane 在场消费;
  *  sunshine 键 2026-11-05 起由全局规范面板消费——外部/他窗改全局 SUNSHINE.md 即重拉;
  *  remote-hosts 键 2026-11-24 T10 起由 /remote handlers 直发——GUI 主机清单重拉信号) */
-const RESOURCE_KEYS: ReadonlyArray<ResourceKind> = ['mcp', 'agents', 'teams', 'plugins', 'skills', 'providers', 'permissions', 'settings', 'sunshine', 'remote-hosts'];
+const RESOURCE_KEYS: ReadonlyArray<ResourceKind> = ['mcp', 'agents', 'teams', 'plugins', 'skills', 'providers', 'permissions', 'settings', 'sunshine', 'remote-hosts', 'workspaces'];
 
 /** 资源种类守卫:gui 建模外的 resource 字符串归 null(帧静默忽略) */
 function asResourceKind(v: string): ResourceKind | null {

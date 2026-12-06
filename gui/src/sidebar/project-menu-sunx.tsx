@@ -98,7 +98,10 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
       if (sortMode === 'name') g.members.sort((a, b) => (a.title ?? a.id).localeCompare(b.title ?? b.id));
       else g.members.sort((a, b) => b.updatedAt - a.updatedAt);
     }
-    return base;
+    // 默认群组零成员即不渲染（2026-12-06 用户裁定「不要有默认群组的占位，不要有就兼容」）：
+    // 默认群是虚拟桶（行 groupId 缺失=默认群），非用户新建的实体——空桶不再出组头+「暂无Sunx」
+    // 占位；真实群组空态仍常驻。id 同判兜底合成路径（未知 gid 合成行 isDefault 未标记）。
+    return base.filter((g) => !((g.isDefault === true || g.id === DEFAULT_GROUP_ID) && g.members.length === 0));
   }, [groups, sortMode, t, visibleRows]);
 
   const total = visibleRows?.length ?? 0;

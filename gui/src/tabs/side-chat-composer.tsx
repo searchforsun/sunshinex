@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { t } from '../i18n';
+import { useConfigChanged } from '../settings/use-config-changed';
 import type { Connection } from '../connection';
 import { ComposerCard } from '../composer/ComposerCard';
 import { ComposerPillsLeft, ComposerPillsRight } from '../pages/chat/ComposerPills';
@@ -77,6 +78,9 @@ export function SideChatComposer(props: {
   const [sessMode, setSessMode] = useState<'read-only' | 'acceptEdits' | 'full-access' | 'plan'>('full-access');
   const [modelInfo, setModelInfo] = useState<{ current?: string; choices: Array<{ id: string; model: string; baseUrl: string; effort?: string; supportsImages?: boolean }> } | null>(null);
   const [sessEffort, setSelEffort] = useState<string | undefined>('medium');
+  // 模型清单(2026-12-06 用户报障「新加的模型不在模型列表」同类面):挂载拉取 + config-changed
+  // settings/providers 帧重拉(daemon 收帧前已热载共享切换器)——曾只挂载快照一次,设置页加模型后滞留旧清单
+  const cfgTicks = useConfigChanged(conn);
   useEffect(() => {
     conn.settings().then(
       (view) => {
@@ -89,7 +93,7 @@ export function SideChatComposer(props: {
       },
       () => undefined,
     );
-  }, [conn]);
+  }, [conn, cfgTicks.settings, cfgTicks.providers]);
   // pills/+ 面板外点收(Chat.tsx 495 同款:面板内点与 + 钮自持,弹层内点不收——模型连选+强度不闪收)
   useEffect(() => {
     if (pillOpen === null) return;
