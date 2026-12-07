@@ -870,7 +870,26 @@ export function rebuildPickTokens(md: string, ledger: Map<string, string> = refC
  *  `[文件名 L30-L35](./相对路径#L30-L35)`,其余 `[文件名](./相对路径)`;标准 ./ 相对格式,
  *  daemon 相对会话根解析;纯文件名 token 经 resolve 解析(选中记账/最近索引兜底),解析不到原样保留。
  *  目录引用(token 尾斜杠 `@src/`,或 resolve 命中带尾斜杠的索引目录项):href 保尾斜杠——
- *  气泡链接面(FileIcon 尾斜杠判目录)显黄目录,点击交 Files 目录移交;头名剥尾斜杠 */
+ *  气泡链接面(FileIcon 尾斜杠判目录)显黄目录,点击交 Files 目录移交;头名剥尾斜杠。
+ *  default/缺省工作区(2026-12-07 用户实测「外部拖拽 topics 发给模型只是裸 @topics」):无会话根,
+ *  相对 ./ 链接无处解析保持原样;**账本命中的绝对路径(外部拖拽根外落账)照常展开**——气泡层
+ *  renderMentionSpans 本就按账本渲染可点芯片,展开面不分叉模型才拿得到真路径 */
+const REF_TOKEN_RE = /@([\w./:\\-]+)/g;
+/** 单 token → md 链接构造(解析路径已在手;两分支共用,rel 空串由调用方守卫) */
+const refLinkOf = (p: string, rel: string): string => {
+  const anchor = /^(.*):(L\d+(?:-L\d+)?)$/.exec(p);
+  const pathPart = anchor !== null ? anchor[1] : p;
+  const lines = anchor !== null ? anchor[2] : '';
+  const bare = pathPart.replace(/[\\/]+$/, '');
+  const isDirRef = /[\\/]$/.test(pathPart);
+  const name = bare.split(/[\\/]/).pop() ?? bare;
+  const dirHref = isDirRef || /[\\/]$/.test(rel);
+  const relBody = rel.replace(/^\.\//, '').replace(/[\\/]+$/, '');
+  const head = anchor !== null ? `${name} ${lines}` : name;
+  // 绝对路径原样作 href(勿加 ./ —— 否则 ./D:\proj\src/ 畸形,Files/目录开签全挂)
+  const hrefCore = isAbsPath(relBody) ? relBody : `./${relBody}`;
+  return `[${head}](${hrefCore}${dirHref ? '/' : ''}${lines !== '' ? `#${lines}` : ''})`;
+};
 /** / 令牌解析:caret 前 /词。atStart=开头(内置命令面板)/中间(不弹面板;/skill-id 软引用=纯文本)。原 Chat.tsx 模块层导出
  *  (App 欢迎页 /命令 目标分流复用)下沉本件——与 atomicRange/tokenSpanAt 同族原语单点 */
 export const slashTokenAt = (text: string, caret: number): { query: string; from: number; atStart: boolean } | null => {
@@ -884,23 +903,25 @@ export function expandFileRefs(
   root: string | undefined,
   resolve?: (name: string) => string | undefined,
 ): string {
-  if (root === undefined || root === '' || root === 'default') return text;
-  return text.replace(/@([\w./:\\-]+)/g, (raw, p: string) => {
+  if (root === undefined || root === '' || root === 'default') {
+    // 无根只放行绝对路径解析命中(相对解析无根可依,原样保留)
+    return text.replace(REF_TOKEN_RE, (raw, p: string) => {
+      const anchor = /^(.*):(L\d+(?:-L\d+)?)$/.exec(p);
+      const bare = (anchor !== null ? anchor[1] : p).replace(/[\\/]+$/, '');
+      const name = bare.split(/[\\/]/).pop() ?? bare;
+      const rel = /[\\/]/.test(bare) ? bare : resolve?.(name);
+      return rel !== undefined && rel !== '' && isAbsPath(rel.replace(/^\.\//, '').replace(/[\\/]+$/, '')) ? refLinkOf(p, rel) : raw;
+    });
+  }
+  return text.replace(REF_TOKEN_RE, (raw, p: string) => {
     const anchor = /^(.*):(L\d+(?:-L\d+)?)$/.exec(p);
     const pathPart = anchor !== null ? anchor[1] : p;
-    const lines = anchor !== null ? anchor[2] : '';
     const bare = pathPart.replace(/[\\/]+$/, '');
-    const isDirRef = /[\\/]$/.test(pathPart);
     const name = bare.split(/[\\/]/).pop() ?? bare;
     // 含路径分隔(含 Win \)即整段路径;否则短写走 resolve
     const rel = /[\\/]/.test(bare) ? bare : resolve?.(name);
     if (rel === undefined || rel === '') return raw;
-    const dirHref = isDirRef || /[\\/]$/.test(rel);
-    const relBody = rel.replace(/^\.\//, '').replace(/[\\/]+$/, '');
-    const head = anchor !== null ? `${name} ${lines}` : name;
-    // 绝对路径原样作 href(勿加 ./ —— 否则 ./D:\proj\src/ 畸形,Files/目录开签全挂)
-    const hrefCore = isAbsPath(relBody) ? relBody : `./${relBody}`;
-    return `[${head}](${hrefCore}${dirHref ? '/' : ''}${lines !== '' ? `#${lines}` : ''})`;
+    return refLinkOf(p, rel);
   });
 }
 

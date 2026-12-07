@@ -183,6 +183,26 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
     expect(expandFileRefs('default @src/a.ts 保持', 'default')).toBe('default @src/a.ts 保持');
   });
 
+  it('default/无根工作区:账本命中绝对路径(外部拖拽根外落账)照常展开,相对解析保持原样(2026-12-07 用户实测拖 topics 发给模型只是裸 @topics)', () => {
+    // 外部拖拽(default 会话根外)→ dropRefsOf 落账绝对路径 → resolve 命中展开绝对链接
+    const abs = 'C:/Users/sunshine/.sunshinex/projects/ws/data/memory/topics/';
+    expect(expandFileRefs('看 @topics', 'default', (n) => (n === 'topics' ? abs : undefined))).toBe(
+      `看 [topics](${abs.replace(/\/$/, '')}/)`,
+    );
+    // 无根(undefined)同口径
+    expect(expandFileRefs('看 @topics', undefined, (n) => (n === 'topics' ? abs : undefined))).toBe(
+      `看 [topics](${abs.replace(/\/$/, '')}/)`,
+    );
+    // 相对解析无根可依:保持原样(相对 ./ 链接 daemon 无从解析)
+    expect(expandFileRefs('看 @topics', 'default', (n) => (n === 'topics' ? 'memory/topics/' : undefined))).toBe(
+      '看 @topics',
+    );
+    // 带行锚形态同步展开
+    expect(expandFileRefs('看 @a.ts:L30-L35', 'default', (n) => (n === 'a.ts' ? 'D:/ws/a.ts' : undefined))).toBe(
+      '看 [a.ts L30-L35](D:/ws/a.ts#L30-L35)',
+    );
+  });
+
   it('目录引用展开:@src/ 尾斜杠标记 → href 保尾斜杠(黄目录渲染/Files 目录移交);resolve 命中带尾斜杠目录项同效', () => {
     // 全相对路径 + 尾斜杠(拖目录/面板选目录的直写形态)
     expect(expandFileRefs('看 @gui/src/ 结构', 'D:/ws/demo')).toBe('看 [src](./gui/src/) 结构');
@@ -1173,7 +1193,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     await flushed();
     fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w1', input: { taskIds: ['spawn-20261102T084100Z-ab12'], timeoutSeconds: 1800 } } });
     fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'w1' } });
-    const row = [...document.querySelectorAll('.entry-tool')].find((x) => /Wait for task|等待|task_wait/.test(x.textContent ?? ''));
+    const row = [...document.querySelectorAll('.entry-tool')].find((x) => /Wait|等待|task_wait/.test(x.textContent ?? '')); // 2026-12-07 动词分型:Waiting on subagents/等待子智能体
     expect(row?.textContent).toContain('后台spawn测试');
     expect(row?.querySelector('.tool-summary')?.textContent).not.toMatch(/\bspawn\b(?!测试)/);
   });
@@ -1194,9 +1214,11 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fire({ type: 'tool-result', text: 'done', ts: Date.now(), payload: { callId: 'w3' } });
     const rows = [...document.querySelectorAll('.entry-tool')].filter((x) => {
       const t = x.textContent ?? '';
-      return t.includes('Wait for task') || t.includes('等待') || t.includes('task_wait');
+      return t.includes('Wait') || t.includes('等待') || t.includes('task_wait');
     });
-    expect(rows[0]!.textContent).toContain('分析：TUI 交互面, 分析：GUI 交互面'); // 板 id 直查映射
+    // 2026-12-07 等待行竖排堆叠(一行一目标):多目标不再逗号拼接,逐名断言
+    expect(rows[0]!.textContent).toContain('分析：TUI 交互面'); // 板 id 直查映射
+    expect(rows[0]!.textContent).toContain('分析：GUI 交互面');
     expect(rows[1]!.textContent).toContain('分析：TUI 交互面'); // 台账长 id 剥尾+剥 task- 前缀命中
     expect(rows[1]!.textContent).not.toContain('task-t2-20261015T153105Z'); // 不显全 id
     expect(rows[2]!.textContent).toMatch(/全部后台任务|all background tasks/); // null 语义本地化
