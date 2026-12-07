@@ -295,6 +295,9 @@ interface SessionRowInfo {
  *  视觉测量写入本地样式按 D50 契约 /zoomScale() 归一 */
 function SessionHoverCard(props: {
   readonly label: string;
+  /** 卡头行副段(2026-12-07 用户裁定「hover 怎么不显示聊天名称」:头行=会话名主段+聊天名副段,
+   *  一主一副与行同形——此前点串头行/独立聊天行两版都不对,聊天名不缺席也不重复独行) */
+  readonly labelSub?: string;
   readonly info: SessionRowInfo;
   /** 锚点视觉坐标(summary 中心)与侧栏右缘(视觉 px) */
   readonly anchor: { top: number; height: number; menuRight: number };
@@ -322,8 +325,8 @@ function SessionHoverCard(props: {
   const hostLabel = hostName !== undefined && hostName !== '' ? hostName : t('Remote workspace', '远程工作区');
   // 设备归属行(C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」;2026-12-07 云图标):Cloud+主机名·用户@IP
   // (地址=档案 host 串,缺席只显主机名);路径行回归纯路径(主机归属不再拼进路径行,免重复)
-  // 聊天名称行退役(2026-12-07 用户裁定「hover 不要显示聊天名,和下面多余显示」):行副段已带
-  // 聊天名(通道行一主一副),卡内不再重复;chatId 仍参与根路径复制钮文案分叉(398 行)
+  // 聊天名独立行退役(2026-12-07 用户裁定「不要多余显示」);聊天名改入头行副段(同日「hover 怎么
+  // 不显示聊天名称」——头行=会话名主+聊天名副,一主一副);chatId 仍参与根路径复制钮文案分叉
   // 用量统计开关(2026-11-14):关=悬停卡隐轮次步数行
   const usageOn = readUsageStats();
   const stats: string[] = [];
@@ -338,6 +341,8 @@ function SessionHoverCard(props: {
     >
       <div className="sx-sess-card-name">
         {props.label}
+        {/* 聊天名副段(一主一副,与侧栏行同款 two-part-sub);chatId 兜底臂不进头行(旧行语义已退) */}
+        {props.labelSub !== undefined && props.labelSub !== '' && <span className="two-part-sub">{props.labelSub}</span>}
         <CardCopy text={props.label} label={t('Copy session name', '复制会话名')} />
       </div>
       {/* 2026-10-27 用户裁定:名下细分割线+所属项目根路径(换行不省略,越视口由宽度钳制兜底);
@@ -510,6 +515,7 @@ export function SessionRow(props: {
       {infoCards && hover !== null && (
         <SessionHoverCard
           label={props.label}
+          {...(props.labelSub !== undefined && props.labelSub !== '' ? { labelSub: props.labelSub } : {})}
           info={props.info}
           anchor={hover}
           onCardEnter={hoverCancelClose}

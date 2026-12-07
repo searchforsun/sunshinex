@@ -6082,15 +6082,17 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
   background: var(--surface-soft); color: var(--fg-secondary);
   border: 1px solid var(--border); border-radius: var(--radius-md);
 }
-/* 选中态同高占位(仅创建弹窗臂;编辑弹窗 sx-pcd-picked 行不受影响):内容行居中于 120px 区 */
+/* 选中态同高占位(仅创建弹窗臂;编辑弹窗 sx-pcd-picked 行不受影响):区高 120 恒定——内容行
+   顶齐(2026-12-08 用户裁定「不要居中,就正常显示在源文件夹下面」:行贴标签下方,余量留下方) */
 .sx-pcd-zone { min-height: 120px; }
+.sx-pcd-picked.sx-pcd-zone { align-items: flex-start; }
 .sx-pcd-src:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); background: color-mix(in srgb, var(--fg) 3%, var(--surface-soft)); }
 .sx-pcd-src:disabled { opacity: 0.55; cursor: default; }
 .sx-pcd-src-main { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
 /* 一主一副复合标签(2026-12-07 用户裁定「全局所有 · 分隔改一主一副:主要信息+定位信息,副段
-   小一点暗一点」):TwoPartLabel 拆段显形——主段原样,副段 12px 暗色跟上(pill/侧栏会话行/弹层行
-   通用,如通道行聊天名/项目 pill 设备名/sunx 行群组名) */
-.two-part-sub { font-size: calc(12px * var(--fz)); color: var(--fg-tertiary); margin-left: 6px; }
+   小一点暗一点」;2026-12-08 追加「副字号小一号就可以,不要小太多」12→13px):TwoPartLabel 拆段
+   显形——主段原样,副段 13px 暗色跟上(pill/侧栏会话行/hover 头行/弹层行通用) */
+.two-part-sub { font-size: calc(13px * var(--fz)); color: var(--fg-tertiary); margin-left: 6px; }
 /* 选中回填路径行:图标+路径(mono,dirpicker-path 令牌)+「更换」弱化钮(无省略号,2026-12-07 用户裁定) */
 .sx-pcd-picked { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sx-pcd-locked { opacity: 0.72; } /* 编辑工作区项目:设备/源文件夹禁用展示(归属可见不可改) */
