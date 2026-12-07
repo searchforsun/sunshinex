@@ -212,12 +212,12 @@ describe('远程根行悬浮卡(Task 14,spec §9)', () => {
   it('sunx/最近行远程 root:信息卡显「远程工作区」通用标与远端路径(行上无 hostName,root 谓词判定);本地根零远程标', () => {
     applyDeveloperMode(true); // 信息卡 devGated:测试钉开发者模式(经 apply 接线 devRead 派生源)
     try {
-      // SUNX 组:远程根行(域行 root=ssh:// 形态);卡定位走本渲染根(行间 hover 态互不串档)
+      // SUNX 组:远程根行(域行 root=ssh:// 形态);卡挂 body 层(2026-12-07 portal 根修),查询锚点同步 body
       const remote = renderSection([sunxRow('jr', 'ssh://h1/home/u/proj', 'rem')]);
       const summary = remote.container.querySelector('.session-summary');
       expect(summary).not.toBeNull();
       fireEvent.mouseEnter(summary!);
-      const card = remote.container.querySelector('.sx-sess-card');
+      const card = document.body.querySelector('.sx-sess-card');
       expect(card).not.toBeNull();
       expect(card!.textContent).toContain('远程工作区'); // 通用标(行上无 hostName)
       expect(card!.textContent).toContain('/home/u/proj'); // 远端路径(URI 剥壳显示,复制仍 URI 原样)
@@ -226,7 +226,7 @@ describe('远程根行悬浮卡(Task 14,spec §9)', () => {
       const local = render(<RecentsSection {...recentsProps([sunxRow('jl', 'D:/w/loc', 'loc')])} />);
       const lsummary = local.container.querySelector('.session-summary');
       fireEvent.mouseEnter(lsummary!);
-      const lcard = local.container.querySelector('.sx-sess-card');
+      const lcard = document.body.querySelector('.sx-sess-card');
       expect(lcard).not.toBeNull();
       expect(lcard!.textContent).not.toContain('远程工作区');
       fireEvent.mouseLeave(lsummary!);

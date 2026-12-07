@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { WorkspaceRow } from '../connection';
 import { loadStoredMap, pathBasename, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
 import { t } from '../i18n';
@@ -306,7 +307,7 @@ function SessionHoverCard(props: {
   const stats: string[] = [];
   if (usageOn && runs !== undefined) stats.push(t(`${runs} run${runs === 1 ? '' : 's'}`, `${runs} 轮`));
   if (usageOn && steps !== undefined) stats.push(t(`${steps} step${steps === 1 ? '' : 's'}`, `${steps} 步`));
-  return (
+  const card = (
     <div
       className="sx-sess-card"
       style={{ left: (props.anchor.menuRight + 4) / z, top: (props.anchor.top + props.anchor.height / 2) / z, width }}
@@ -387,6 +388,10 @@ function SessionHoverCard(props: {
       )}
     </div>
   );
+  // 卡挂 body 层(2026-12-07 用户实测「hover 信息应该在最上面」——卡被 composer 盖住):
+  // fixed z150 只在根层叠上下文里恒顶;挂行 li 内时被菜单链层叠上下文压进主区之下
+  // (ref-chip-preview「挂 body 层避 chat-dock transform 包含块劫持」同族先例)
+  return createPortal(card, document.body);
 }
 
 /** 会话行（项目组行/最近会话行两组共用，D41 G6b 收敛；DOM 以 RECENTS 形为准——projects 行

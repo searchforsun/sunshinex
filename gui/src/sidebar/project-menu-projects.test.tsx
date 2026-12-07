@@ -91,14 +91,19 @@ describe('ProjectsSection 远程组头(2026-12-07 用户裁定「云图标 项�
       });
       const summaries = container.querySelectorAll('.session-summary');
       expect(summaries.length).toBe(2); // 两行(默认 updated 序:rem mtime 新在前)
-      // 卡定位走行 li 内(卡挂在自己 li 里;两行 hover 态互不串档,行间查询逐行圈定)
+      // 卡挂 body 层(2026-12-07 portal 根修);行 leave=140ms 延时收,切行时两卡短暂并存——
+      // 取 body 内 DOM 序最后一卡(=当前 hover 行新挂卡)断言
+      const lastCard = (): HTMLElement | null => {
+        const cards = document.body.querySelectorAll<HTMLElement>('.sx-sess-card');
+        return cards[cards.length - 1] ?? null;
+      };
       fireEvent.mouseEnter(summaries[0]!); // 远程组行 → 卡带主机名
-      const card = summaries[0]!.closest('li')!.querySelector('.sx-sess-card');
+      const card = lastCard();
       expect(card).not.toBeNull();
       expect(card!.textContent).toContain('web-01');
       fireEvent.mouseLeave(summaries[0]!);
       fireEvent.mouseEnter(summaries[1]!); // 本地组行 → 卡无主机字
-      const localCard = summaries[1]!.closest('li')!.querySelector('.sx-sess-card');
+      const localCard = lastCard();
       expect(localCard).not.toBeNull();
       expect(localCard!.textContent).not.toContain('web-01');
       fireEvent.mouseLeave(summaries[1]!);
