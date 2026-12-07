@@ -171,13 +171,14 @@ describe('ScheduleConfig 上下三段', () => {
     render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await screen.findByText(bi('Title', '标题'));
     pick(bi('Repeat', '周期'), bi('Months', '月'));
-    // 几号=1..31 换行网格单选（默认 1 → 选 15；2026-12-07 用户裁定）
+    // 几号=点开下拉 → 1..31 网格单选（默认 1 → 选 15；2026-12-07 用户裁定）
+    fireEvent.click(screen.getByRole('button', { name: bi('Day of month', '几号') }));
     const grid = screen.getByRole('listbox', { name: bi('Day of month', '几号') });
     fireEvent.click(within(grid).getByRole('option', { name: '15' }));
     pick(bi('Hour', '小时'), '07');
     pick(bi('Minute', '分钟'), '00');
     expect(screen.getByText(/Every 1 mo on day 15 at 07:00|每月 15 日 07:00/)).toBeDefined();
-    expect(grid.querySelector('.sx-schedule-monthday-day.is-selected')?.textContent).toBe('15');
+    expect(screen.getByRole('button', { name: bi('Day of month', '几号') }).textContent).toContain('15');
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));

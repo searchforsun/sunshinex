@@ -85,26 +85,65 @@ function TimeSelects({
   );
 }
 
-/** 星期多选（sx-dd 弹层语言；至少保留一天——空集在保存面会被拦，这里直接不让清空） */
+/** 月「几号」下拉（2026-12-07 用户裁定「点开下拉，1-31 换行网格单选高亮」）：sx-dd 语言——
+ *  trigger 显示「第 N 号」，弹层内 7 列日格（对齐截止月历日格视觉），点外/Esc 收起 */
 function MonthDayGrid({ value, onChange }: { value: number; onChange: (d: number) => void }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent): void => {
+      if (wrapRef.current !== null && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, [open]);
   return (
-    <div className="sx-schedule-monthday" role="listbox" aria-label={t('Day of month', '几号')}>
-      {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-        <button
-          key={d}
-          type="button"
-          role="option"
-          aria-selected={d === value}
-          className={`sx-schedule-monthday-day${d === value ? ' is-selected' : ''}`}
-          onClick={() => onChange(d)}
-        >
-          {d}
-        </button>
-      ))}
+    <div className="sx-dd sx-schedule-dd sx-schedule-monthday" ref={wrapRef}>
+      <button
+        type="button"
+        className="sx-dd-trigger"
+        aria-label={t('Day of month', '几号')}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="sx-dd-value">{t(`Day ${value}`, `第 ${value} 号`)}</span>
+        <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="sx-dd-pop sx-schedule-monthday-pop" role="listbox" aria-label={t('Day of month', '几号')}>
+          {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+            <button
+              key={d}
+              type="button"
+              role="option"
+              aria-selected={d === value}
+              className={`sx-schedule-monthday-day${d === value ? ' is-selected' : ''}`}
+              onClick={() => {
+                onChange(d);
+                setOpen(false);
+              }}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
+/** 星期多选（sx-dd 弹层语言；至少保留一天——空集在保存面会被拦，这里直接不让清空） */
 function WeekdaySelect({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }): JSX.Element {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -1129,6 +1168,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                   className={`composer-pill sx-schedule-mode-pill${mode === 'full-access' ? ' mode-pill-warn' : ''}`}
                   aria-label="approval mode"
                   aria-expanded={modeOpen}
+                  data-tip={sessionModeLabel(mode)}
                   onClick={() => setModeOpen((v) => !v)}
                 >
                   <ModeIcon mode={mode} />
@@ -1158,6 +1198,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 className="composer-pill model-pill sx-schedule-model-pill"
                 aria-label="model"
                 aria-expanded={modelOpen}
+                data-tip={model ?? defaultModel ?? modelChoices[0]?.id}
                 onClick={() => setModelOpen((v) => !v)}
               >
                 {baseModelName(model ?? defaultModel ?? modelChoices[0]?.id)}
