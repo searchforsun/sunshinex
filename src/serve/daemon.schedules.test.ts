@@ -456,7 +456,7 @@ test('create_scheduled_task 工具：模型自然语言创建走同一 engine；
     },
     '{"done":true,"reply":"已创建"}',
   ]);
-  await withSchedulesDaemon(async ({ base, tmp }) => {
+  await withSchedulesDaemon(async ({ base, tmp, daemon }) => {
     const created = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: tmp }) });
     assert.equal(created.status, 200);
     const { sessionId } = (await created.json()) as { sessionId: string };
@@ -485,5 +485,12 @@ test('create_scheduled_task 工具：模型自然语言创建走同一 engine；
     assert.deepEqual(jobs[0]!.recurrence, { unit: 'day', every: 1, at: '09:00' });
     assert.equal(jobs[0]!.effort, 'high', 'effort 缺省继承当前输入框');
     assert.equal(jobs[0]!.mode, 'read-only', 'mode 缺省继承当前输入框');
+    // 落点缺省=当前会话（2026-12-07 用户裁定「加上指定当前会话也是必然要做的事」）：
+    // project + 调用会话自身的 journal id
+    const j0 = jobs[0] as Job & { target?: string; targetJournalId?: string };
+    assert.equal(j0.target, 'project');
+    const selfJid = daemon.get(sessionId)?.attachedJournalId;
+    assert.ok(selfJid !== undefined, '调用会话已铸档');
+    assert.equal(j0.targetJournalId, selfJid, '工具缺省落点=调用会话自身');
   }, undefined, model);
 });

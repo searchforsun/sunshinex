@@ -637,20 +637,28 @@ export class GuiDaemon {
           };
         }
         const binding = [...this.channelsBindings.all()].find((b) => b.sessionId === sessionId);
-        if (binding === undefined) return undefined;
-        const i = binding.key.indexOf(':');
-        const channelId = i >= 0 ? binding.key.slice(0, i) : binding.key;
-        const chatId = i >= 0 ? binding.key.slice(i + 1) : '';
-        const platform = this.channelsEngine.configOf(channelId)?.platform;
-        const chatTitle =
-          binding.chatTitle ?? (sess.opts.channelMeta !== undefined ? sess.opts.channelMeta.chatId : '') ?? '';
-        return {
-          target: 'channel',
-          targetChannelId: channelId,
-          targetChatId: chatId,
-          ...(platform !== undefined ? { targetPlatform: platform } : {}),
-          ...(chatTitle !== '' ? { targetLabel: chatTitle } : {}),
-        };
+        if (binding !== undefined) {
+          const i = binding.key.indexOf(':');
+          const channelId = i >= 0 ? binding.key.slice(0, i) : binding.key;
+          const chatId = i >= 0 ? binding.key.slice(i + 1) : '';
+          const platform = this.channelsEngine.configOf(channelId)?.platform;
+          const chatTitle =
+            binding.chatTitle ?? (sess.opts.channelMeta !== undefined ? sess.opts.channelMeta.chatId : '') ?? '';
+          return {
+            target: 'channel',
+            targetChannelId: channelId,
+            targetChatId: chatId,
+            ...(platform !== undefined ? { targetPlatform: platform } : {}),
+            ...(chatTitle !== '' ? { targetLabel: chatTitle } : {}),
+          };
+        }
+        // 普通项目会话（2026-12-07 用户裁定「加上指定当前会话也是必然要做的事」）：工具缺省=
+        // 发本会话（project+自身 journal）；未铸档（零消息会话）回退每次新建。label 取当前标题
+        const jid = sess.attachedJournalId;
+        if (jid === undefined) return undefined;
+        let title = sess.sessionName ?? '';
+        if (title === '') title = readSessionMeta(sess.dataDir, jid).title ?? '';
+        return { target: 'project', targetJournalId: jid, ...(title !== '' ? { targetLabel: title } : {}) };
       },
       // send_channel_message 接缝(spec §6;2026-11-23 用户裁定「补上 send_channel_message」):
       // 按 sessionId 产出通道推送出口——引擎绑定反查投递(未绑定=false,工具报 not_bound)

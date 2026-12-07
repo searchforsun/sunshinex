@@ -187,5 +187,16 @@ describe('create_scheduled_task', () => {
     const r3 = await execPlain(input());
     assert.equal(calls[2]!.target, undefined);
     assert.match(r3.stdout, /opens a new session/);
+
+    // 项目会话自指（2026-12-07 用户裁定「加上指定当前会话也是必然要做的事」）：project+自身 journal
+    const execSelf = execOf(makeCreateScheduledTaskTool(seam, '/w/s', () => now, () => ({
+      effort: 'medium', mode: 'read-only',
+      target: { target: 'project' as const, targetJournalId: 'self-jid', targetLabel: '迁移方案' },
+    })));
+    const r4 = await execSelf(input());
+    assert.equal(calls[3]!.target, 'project');
+    assert.equal(calls[3]!.targetJournalId, 'self-jid');
+    assert.equal(calls[3]!.targetLabel, '迁移方案');
+    assert.match(r4.stdout, /into this very session/);
   });
 });

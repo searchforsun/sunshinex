@@ -261,7 +261,9 @@ export function makeCreateScheduledTaskTool(
           ? 'each trigger submits the task prompt into this Sunx session (no new session is created).'
           : targetDefaults?.target === 'channel'
             ? 'each trigger submits the task prompt into this channel chat session (no new session is created).'
-            : 'each trigger opens a new session in that workspace and submits the task prompt.',
+            : targetDefaults?.target === 'project' && targetDefaults.targetJournalId !== undefined
+              ? 'each trigger submits the task prompt into this very session (no new session is created; if a run is in progress the prompt is queued).'
+              : 'each trigger opens a new session in that workspace and submits the task prompt.',
       ];
       return { exitCode: 0, stdout: lines.join('\n'), stderr: '', timedOut: false };
     },
