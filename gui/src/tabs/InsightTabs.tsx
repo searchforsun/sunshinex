@@ -527,8 +527,9 @@ export function LearnedSkillsTab({
 
 /** 子智能体页(2026-12-07 用户裁定「后台任务页签拆成两个,一个是后台命令,一个是子智能体(同步和
  *  异步的)」):同步腿=Chat 转录派生(subagentRows origin='sync',内联结论);异步腿=后台账本 spawn 行
- *  (origin='async')。行制与后台命令页同语言:状态点+机器人+名+来源标识+时长+创建时间;
- *  点击开该子智能体转录页 */
+ *  (origin='async')。行制与后台命令页同语言:tb-card 卡面+todo-card-head 行=状态点+机器人+名+
+ *  时长+创建时间(2026-12-07 用户实测「还是不一样」——此前自造 subagent-card 无 CSS,卡面/内距
+ *  全失;现直接复用 tb-card 标记,与 BgTasksTab 逐类名同形)。点击开该子智能体转录页 */
 export function SubagentsTab({
   rows,
   focus,
@@ -572,13 +573,20 @@ export function SubagentsTab({
                   if (el !== null && r.origin === 'async') rowRefs.current.set(r.key, el);
                   else rowRefs.current.delete(r.key);
                 }}
-                className="subagent-card"
+                className="tb-card"
               >
-                <button
-                  type="button"
-                  className="todo-card-head subagent-main"
+                <div
+                  className="todo-card-head"
+                  role="button"
+                  tabIndex={0}
                   data-tip={r.prompt ?? r.name}
                   onClick={() => openSubagent?.(r.name)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openSubagent?.(r.name);
+                    }
+                  }}
                 >
                   <span className={`tb-status-dot bg-${running ? 'running' : failed ? 'failed' : 'done'}`} aria-hidden="true" />
                   <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />
@@ -591,7 +599,7 @@ export function SubagentsTab({
                     <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
                     {shortStampMs(r.ts)}
                   </span>
-                </button>
+                </div>
               </section>
             );
           })}
