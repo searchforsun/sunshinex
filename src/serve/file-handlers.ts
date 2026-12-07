@@ -228,7 +228,7 @@ async function walkTreeBoundedRemoteAsyncCore(ch: RemoteChannel, base: string, m
       }
       let names: string[];
       try {
-        names = await ch.sftpReaddir(absDir);
+        names = (await ch.sftpReaddir(absDir)).filter((n) => n !== '.' && n !== '..'); // 部分 sshd 吐相对条目,恒滤
       } catch {
         continue; // 单层列举失败（权限面/竞态删除）：跳过该层继续其余分支
       }
@@ -933,7 +933,7 @@ async function handleTreeRemote(io: FileHandlerIo, res: http.ServerResponse, ch:
   }
   let names: string[];
   try {
-    names = await ch.sftpReaddir(target);
+    names = (await ch.sftpReaddir(target)).filter((n) => n !== '.' && n !== '..'); // 部分 sshd 吐相对条目,恒滤
   } catch {
     io.send(res, 404, { error: 'not found' }); // stat 在场但列举失败(权限面/竞态删除):fail-closed 归 404
     return;

@@ -6106,7 +6106,10 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 设备下拉副行跟随(2026-12-07 用户裁定「ip和用户跟在设备名后面」;状态标独占最右) */
 .proj-pop .sx-menuitem .dp-src-sub { margin-left: 6px; }
 /* 统一远程状态标(2026-12-07 用户裁定「状态图标+文字」三处一致:设置卡前侧/会话 hover 右侧/设备下拉右侧) */
-.sx-remote-status { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: none; font-size: calc(12px * var(--fz)); line-height: 1.2; }
+.sx-remote-status { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: none; font-size: calc(12px * var(--fz)); line-height: 1.2; color: var(--fg-secondary); transition: opacity var(--dur-basic) var(--ease-enter); } /* 文字次级色(2026-12-07 用户裁定「太亮」——状态色只在圆点上) */
+.proj-pop .proj-row-wrap:hover .sx-remote-status,
+.proj-pop .proj-row-wrap:focus-within .sx-remote-status { opacity: 0; } /* 行 hover 状态标让位 ⋯(proj-own 同款互斥) */
+.proj-pop .proj-row-more { z-index: 1; } /* ⋯ 恒在 actionable 层,不与行内内容互叠 */
 .sx-remote-status .dp-src-dot { width: auto; }
 .sx-rc-head .sx-remote-status { margin-left: 0; } /* 设置页卡前侧:状态标领起,不推右 */
 

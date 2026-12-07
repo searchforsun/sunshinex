@@ -281,7 +281,9 @@ export async function handleRemoteDirpicker(io: RemoteHostsHandlerIo, req: http.
     }
   }
   try {
-    const names = await ch.sftpReaddir(p);
+    // 恒滤 '.'/'..'(2026-12-07 实机:部分 sshd READDIR 会吐相对条目,面板把 '..' 当目录渲染;
+    // 上级导航由 parent 字段承担)——形状过滤与面板前端过滤无关,此处是数据面净化
+    const names = (await ch.sftpReaddir(p)).filter((n) => n !== '.' && n !== '..');
     // 目录过滤逐项 stat(通道 readdir 只回名册无类型;单条 stat 失败/缺档跳过,不整单失败)
     const typed = await Promise.all(names.map(async (name) => {
       const child = p === '/' ? `/${name}` : `${p}/${name}`; // POSIX 手拼(§3 禁本地 path API)

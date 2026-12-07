@@ -87,7 +87,11 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
   const canConfirm = current !== null || custom.trim() !== '';
   // 隐藏目录过滤(纯前端):hiddenToggle 在场且未开启=滤 `.` 前缀;其余(本地分支/已开启)=全列
   const hideDots = hiddenToggle && !showHidden;
-  const dirs = (current?.dirs ?? []).filter((d) => (hideDots ? !d.startsWith('.') : true));
+  // 恒滤 '.'/'..'(2026-12-07 实机:部分 sshd READDIR 吐相对条目,曾把 '..' 当目录渲染;上级导航
+  // 走「↑ 上级」行,与「显示隐藏目录」开关无关——开关只管 `.` 前缀的普通隐藏目录)
+  const dirs = (current?.dirs ?? [])
+    .filter((d) => d !== '.' && d !== '..')
+    .filter((d) => (hideDots ? !d.startsWith('.') : true));
   const filteredCount = hideDots && (current?.dirs.length ?? 0) !== dirs.length;
   // 合并路径行(2026-12-07 用户裁定「布局参考示意图」):单输入框=当前路径(可改)+跳转+显示
   // 隐藏目录(文字按,非胶囊)——旧「当前路径展示行+自定义行+胶囊开关行」三段合并;手输未跳转时
