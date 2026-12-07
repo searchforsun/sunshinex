@@ -427,14 +427,15 @@ describe('ScheduleConfig 上下三段', () => {
     await waitFor(() => expect(sunxSessions).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole('button', { name: bi('Sunx session', 'Sunx 会话') }));
     fireEvent.change(screen.getByLabelText(bi('Filter Sunx sessions…', '筛选 Sunx 会话…')), { target: { value: '运维' } });
-    fireEvent.click(await screen.findByText('默认群组 · 运维助手'));
+    // 一主一副(2026-12-07 用户裁定):行=会话名主段+群组副段,主段 span 可单独寻
+    fireEvent.click(await screen.findByText('运维助手'));
     expect(screen.getByRole('button', { name: bi('Sunx session', 'Sunx 会话') }).textContent).toContain('运维助手');
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(1));
     const body = createSchedule.mock.calls[0]![0];
     expect(body.target).toBe('sunx');
     expect(body.targetJournalId).toBe('sj1');
-    expect(body.targetLabel).toBe('默认群组 · 运维助手');
+    expect(body.targetLabel).toBe('运维助手 · 默认群组'); // 一主一副:会话名主段在前
   });
 
   it('指令落点 通道：切页签→筛选选绑定聊天→保存带 channelId/chatId/label（2026-11-21）', async () => {
@@ -452,7 +453,8 @@ describe('ScheduleConfig 上下三段', () => {
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '巡检' } });
     fireEvent.click(screen.getByRole('tab', { name: bi('Channel', '通道') }));
     fireEvent.click(await screen.findByRole('button', { name: bi('Channel chat', '通道聊天') }));
-    fireEvent.click(await screen.findByText('飞书 · 项目群'));
+    // 一主一副(2026-12-07):行标题=通道名主段+聊天名副段拆段显形,副段 span 可单独寻
+    fireEvent.click(await screen.findByText('项目群'));
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(1));
     const body = createSchedule.mock.calls[0]![0];

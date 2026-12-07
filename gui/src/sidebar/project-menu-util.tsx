@@ -264,8 +264,9 @@ function ArchiveConfirmButton(props: {
  *  2026-10-27 增补:rootPath=所属项目根路径(名下细分割线后换行展示);
  *  2026-11-22 用户裁定:chatId=平台聊天会话标识(飞书 oc_ 等)——在场时替代根路径行
  *  (聊天图标+id+复制钮,「hover 显示飞书会话 id,可复制」);
- *  2026-11-24 用户裁定:chatTitle=聊天名称(单聊=聊天人名称,群聊=群聊名称)——**替代 chatId
- *  显示**(id 复制仍走行 ⋯ 菜单;chatTitle 缺席回落 chatId 旧行,旧会话兜底) */
+ *  2026-11-24 用户裁定:chatTitle=聊天名称(单聊=聊天人名称,群聊=群聊名称);
+ *  2026-12-07 用户裁定:卡内聊天行退役(「hover 不要显示聊天名」——聊天名已在侧栏通道行副段),
+ *  chatTitle 仅随档透传保留(数据面不动),chatId 仍参与根路径复制钮文案分叉 */
 interface SessionRowInfo {
   readonly branch?: string;
   readonly runs?: number;
@@ -306,7 +307,7 @@ function SessionHoverCard(props: {
   // 低应用宽度不越视口:余量不足时收缩,下限 120(2026-10-27 用户裁定「不要超出视口」)
   const avail = (window.innerWidth - props.anchor.menuRight - 12) / z;
   const width = Math.max(120, Math.min(280, avail));
-  const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group, hostName, deviceAddr, deviceState } = props.info;
+  const { branch, runs, steps, createdAt, rootPath, chatId, group, hostName, deviceAddr, deviceState } = props.info;
   // 远程 root 面(Task 14;2026-12-07 云图标):root 谓词判定(禁手拼 startsWith)——远程行卡=Cloud 图标+主机行
   // (主机名缺=「远程工作区」通用标,Sunx/最近行同权);路径剥壳显示远端绝对路径,复制仍 URI 原样
   const remote = rootPath !== undefined && rootPath !== '' && isRemoteRoot(rootPath);
@@ -321,9 +322,8 @@ function SessionHoverCard(props: {
   const hostLabel = hostName !== undefined && hostName !== '' ? hostName : t('Remote workspace', '远程工作区');
   // 设备归属行(C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」;2026-12-07 云图标):Cloud+主机名·用户@IP
   // (地址=档案 host 串,缺席只显主机名);路径行回归纯路径(主机归属不再拼进路径行,免重复)
-  // 聊天名称行(2026-11-24 用户裁定「会话 id 换成显示聊天名称」):chatTitle 在场=显示名称
-  // (截断风险 data-tip 全名;id 复制走行 ⋯ 菜单不设复制钮);缺席=回落 chatId 旧行(带复制)
-  const chatName = chatTitle !== undefined && chatTitle !== '' ? chatTitle : chatId;
+  // 聊天名称行退役(2026-12-07 用户裁定「hover 不要显示聊天名,和下面多余显示」):行副段已带
+  // 聊天名(通道行一主一副),卡内不再重复;chatId 仍参与根路径复制钮文案分叉(398 行)
   // 用量统计开关(2026-11-14):关=悬停卡隐轮次步数行
   const usageOn = readUsageStats();
   const stats: string[] = [];
@@ -345,8 +345,8 @@ function SessionHoverCard(props: {
           2026-11-11 用户裁定:路径行补文件夹图标(与分支/轮次行同语言);
           2026-11-22 用户裁定:通道行 chatId+工作区**两行并存**(工作区行=完整 workspace 目录+
           复制——「既要显示会话 id,也要显示工作目录」),非通道行回落单根路径行;
-          2026-11-24 用户裁定:聊天行显示**聊天名称**(chatTitle,单聊人名/群聊群名),缺席回落
-          chatId+复制钮旧行(旧会话兜底) */}
+          2026-12-07 用户裁定:聊天名行退役(「hover 不要显示聊天名,和下面多余显示」——聊天名
+          已在侧栏通道行副段,卡内不重复;chatId 保留为根路径复制钮文案分叉+行 ⋯ 菜单复制) */}
       {/* SUNX 所属群组行（2026-11-28 五轮裁定「hover 信息增加群组信息,群组图标+名称」）：
           群组图标+群名,紧随会话名,通道行/普通行不传不显 */}
       {group !== undefined && group !== '' && (
@@ -355,18 +355,6 @@ function SessionHoverCard(props: {
           <div className="sx-sess-card-path">
             <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>{group}</span>
-          </div>
-        </>
-      )}
-      {chatName !== undefined && chatName !== '' && (
-        <>
-          <div className="sx-sess-card-divider" role="separator" />
-          <div className="sx-sess-card-path" data-tip={chatName}>
-            <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{chatName}</span>
-            {(chatTitle === undefined || chatTitle === '') && chatId !== undefined && chatId !== '' && (
-              <CardCopy text={chatId} label={t('Copy chat ID', '复制聊天 ID')} />
-            )}
           </div>
         </>
       )}
@@ -435,6 +423,9 @@ function SessionHoverCard(props: {
 export function SessionRow(props: {
   readonly rowId: string;
   readonly label: string;
+  /** 行副段(2026-12-07 用户裁定「全局 · 分隔改一主一副」:通道行=会话名主+聊天名副;缺省=单段)。
+   *  只上行显形——悬浮卡头行只显主段(label),聊天名不再重复入卡(同日「hover 不要显示聊天名」) */
+  readonly labelSub?: string;
   readonly info: SessionRowInfo;
   readonly updatedAt: number;
   readonly active: boolean;
@@ -513,6 +504,8 @@ export function SessionRow(props: {
         onMouseLeave={hoverDelayClose}
       >
         {props.label}
+        {/* 行副段(一主一副;two-part-sub=12px 暗色,与 pill 副段/项目行 proj-own 同语言) */}
+        {props.labelSub !== undefined && props.labelSub !== '' && <span className="two-part-sub">{props.labelSub}</span>}
       </span>
       {infoCards && hover !== null && (
         <SessionHoverCard

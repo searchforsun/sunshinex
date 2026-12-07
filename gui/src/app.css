@@ -6087,6 +6087,10 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-pcd-src:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); background: color-mix(in srgb, var(--fg) 3%, var(--surface-soft)); }
 .sx-pcd-src:disabled { opacity: 0.55; cursor: default; }
 .sx-pcd-src-main { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
+/* 一主一副复合标签(2026-12-07 用户裁定「全局所有 · 分隔改一主一副:主要信息+定位信息,副段
+   小一点暗一点」):TwoPartLabel 拆段显形——主段原样,副段 12px 暗色跟上(pill/侧栏会话行/弹层行
+   通用,如通道行聊天名/项目 pill 设备名/sunx 行群组名) */
+.two-part-sub { font-size: calc(12px * var(--fz)); color: var(--fg-tertiary); margin-left: 6px; }
 /* 选中回填路径行:图标+路径(mono,dirpicker-path 令牌)+「更换」弱化钮(无省略号,2026-12-07 用户裁定) */
 .sx-pcd-picked { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sx-pcd-locked { opacity: 0.72; } /* 编辑工作区项目:设备/源文件夹禁用展示(归属可见不可改) */

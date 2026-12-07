@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner, ModalField } from './components';
 import { MultiSelect, SecretInput, Select } from './controls';
-import { ProjectSelect, pillDeviceLabel, projectRowLabel } from '../project-picker/ProjectSelect';
+import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { isRemoteRoot } from '../root-scheme';
 
@@ -63,7 +63,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
   const wsPickedRow = wsPicked === '' ? undefined : workspaceRows.find((r) => r.root === wsPicked) as { name?: string; hostName?: string } | undefined;
   const pickedLabel = wsPicked === '' || wsPicked === 'default'
     ? t('Default workspace', '默认工作区')
-    : `${pillDeviceLabel(wsPicked, wsPickedRow, t)} · ${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name }, t)}`;
+    : `${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name }, t)} · ${pillDeviceLabel(wsPicked, wsPickedRow, t)}`; // 一主一副(2026-12-07 用户裁定):项目主+设备副,TwoPartLabel 拆段显形
   return (
     <>
       {/* 平台(2026-11-29 C 端化:quick=钉飞书图钉行,图标=平台权威 Feather(2026-11-29 用户裁定
@@ -154,7 +154,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
               }}
             >
               {wsPicked !== '' && isRemoteRoot(wsPicked) ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
-              <span className="wc-pill-label">{pickedLabel}</span>
+              <span className="wc-pill-label"><TwoPartLabel text={pickedLabel} /></span>
               <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="sx-pcd-chev" />
             </button>
             {wsOpen && (

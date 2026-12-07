@@ -82,6 +82,21 @@ export function pillDeviceLabel(root: string, row: { hostName?: string } | undef
   return hn !== '' ? hn : t('Remote workspace', '远程工作区');
 }
 
+/** 复合标签两段渲染(2026-12-07 用户裁定「全局所有 · 分隔改一主一副:主要信息+定位信息,副段
+ *  小一点暗一点」):文本按首个 ' · ' 拆主/副两段,副段 two-part-sub(12px 暗色);无分隔=单段
+ *  原样。生产者侧负责把「主信息」拼在前(pill=项目名 · 设备名;sunx 行=会话名 · 群组;通道行
+ *  =会话/通道名 · 聊天名),本件只管拆分显形——落档文本(targetLabel 等)仍整串原样。 */
+export function TwoPartLabel(props: { readonly text: string }): JSX.Element {
+  const i = props.text.indexOf(' · ');
+  if (i < 0) return <>{props.text}</>;
+  return (
+    <>
+      <span className="two-part-main">{props.text.slice(0, i)}</span>
+      <span className="two-part-sub">{props.text.slice(i + 3)}</span>
+    </>
+  );
+}
+
 export function ProjectSelect({
   rows,
   picked,

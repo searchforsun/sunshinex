@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { useUiMode } from '../ui-mode';
 import { ArrowUp, ChevronDown, Cloud, Folder, FolderGit2, GitBranch, Monitor } from 'lucide-react';
 import { WelcomeHeldBranchDialog, WelcomeIsoBranchDialog, WelcomeIsoDialog, WelcomeSwitchDialog } from './welcome-send-dialogs';
-import { ProjectSelect, pillDeviceLabel } from '../project-picker/ProjectSelect';
+import { ProjectSelect, pillDeviceLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, insertRefToken } from '../ui-util';
 import { atomicRange, baseModelName, expandFileRefs, hasMentionTokens, ModeIcon, rankFileHits, renderMentionSpans, slashTokenAt, tokenDeleteRange, tokenSpanAt } from '../pages/Chat';
@@ -349,11 +349,11 @@ export function WelcomeComposer({
     const nm = baseName(picked);
     return nm === 'default' || nm.startsWith('sunshinex-default');
   })();
-  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 此电脑|远程名称 · 项目名称,全局统一;
-   *  默认锚不带设备段」):未选=选择项目(Folder),默认锚=默认工作区(Monitor),实体项目=设备段 ·
-   *  项目名——项目名=别名优先回 basename(2026-12-07 用户确认「所有明面上显示项目名,不是文件
-   *  夹名」;与侧栏 wsName/ProjectSelect projectRowLabel 同口径)。图标随选中分流(渲染位同判据)。
-   *  声明位=rows 之后(设备段/别名查行)。 */
+  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
+   *  「全局 · 分隔改一主一副:项目主信息+设备定位信息(小一点暗一点)」):未选=选择项目(Folder),
+   *  默认锚=默认工作区(Monitor),实体项目=项目名 · 设备段——项目名=别名优先回 basename(主段在前,
+   *  TwoPartLabel 拆段显形;与侧栏 wsName/ProjectSelect projectRowLabel 同口径)。图标随选中分流
+   *  (渲染位同判据)。声明位=rows 之后(设备段/别名查行)。 */
   const { welcomeCmdActive, setWelcomeCmdActive, setWelcomeSlashDismissed, fetchWelcomeSkills, welcomeSlashItems, slashItemsAt } = useWelcomeSlash(conn, picked, goal, goalRef);
   const { gitBr, branchOpen, setBranchOpen, branchRef, selectedBranch, pick: pickBranch, createBranchOnly, fetchRemote, setSelectedBranch: setSelBranch } = useWelcomeBranch(conn, picked, isDefaultPicked, setHint);
   const { rows, refreshRows, adoptWorkspace } = useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen, setHint });
@@ -363,7 +363,7 @@ export function WelcomeComposer({
     ? t('Choose project', '选择项目')
     : isDefaultPicked
       ? t('Default workspace', '默认工作区')
-      : `${pillDeviceLabel(picked, pickedRow, t)} · ${pickedAlias !== '' ? pickedAlias : baseName(picked)}`;
+      : `${pickedAlias !== '' ? pickedAlias : baseName(picked)} · ${pillDeviceLabel(picked, pickedRow, t)}`;
   // 选择持久化+分支恢复单次闸(2026-11-12/13 用户裁定,细节见 use-welcome-persisted)
   useWelcomePersistedPicks({ picked, selectedBranch, isolate, gitBr, setSelBranch });
   /** 选项条窄宽隐现(2026-11-12 用户裁定「过窄自动隐现工作区/分支名,不换行不超视口」):
@@ -396,7 +396,7 @@ export function WelcomeComposer({
             ) : (
               <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
             )}
-            <span className="wc-pill-label">{projName}</span>
+            <span className="wc-pill-label"><TwoPartLabel text={projName} /></span>
           </button>
           {/* G14.113 分支选择 pill(git 目录才显):当前分支+弹层切换 */}
           {gitBr !== null && gitBr.current !== '' && (

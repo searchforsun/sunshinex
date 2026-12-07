@@ -203,17 +203,18 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                       // 即转圈」(liveSessionId 在场且非当前座就恒显),活着的空闲会话全部假运行
                       const running = active ? runningIds.has(activeSessionId) : sr.status === 'running';
                       const title = sr.title ?? sr.firstUser ?? t('New session', '新会话');
-                      // 行标签=聊天名称 · 会话标题（2026-11-25 用户裁定「零层级分组:组内聚排+行内
-                      // 聊天名」）:聊天信息缺席（非通道行/旧档无 chatId）时退回纯会话标题
+                      // 行=一主一副(2026-12-07 用户裁定「全局 · 分隔改一主一副;通道:会话名称{聊天名称}」):
+                      // 主=会话标题,副=聊天名称(小号暗色,labelSub)——旧「聊天名 · 会话标题」点串退役;
+                      // 悬浮卡头行只显主段(同日「hover 不要显示聊天名」)
                       const chatName = sr.chatTitle ?? sr.chatId;
-                      const label = chatName !== undefined && chatName !== ''
-                        ? `${chatName} · ${title}`
-                        : title;
+                      const label = title;
+                      const labelSub = chatName !== undefined && chatName !== '' ? chatName : undefined;
                       return (
                         <SessionRowView
                           key={sr.id}
                           rowId={sr.id}
                           label={label}
+                          {...(labelSub !== undefined ? { labelSub } : {})}
                           info={{
                             runs: sr.runs,
                             steps: sr.steps,

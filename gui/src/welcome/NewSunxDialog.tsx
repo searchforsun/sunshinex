@@ -8,7 +8,7 @@ import { t } from '../i18n';
 import { DEFAULT_GROUP_ID } from '../group-contract';
 import { isRemoteRoot } from '../root-scheme';
 import { errText, pathBasename } from '../ui-util';
-import { ProjectSelect, pillDeviceLabel, projectRowLabel } from '../project-picker/ProjectSelect';
+import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { NewGroupDialog } from './NewGroupDialog';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
@@ -245,18 +245,19 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   /** 远程锚面(Task 14):picked 为 ssh:// 形态时选择条换云图标——确认链零改口
       (newSession(root) URI 原样透传,daemon 侧已支持) */
   const targetRemote = isRemoteRoot(target);
-  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 此电脑|远程名称 · 项目名称,全局统一;
-   *  默认锚不带设备段」):设备段=pillDeviceLabel 单点,项目名沿用别名回显 */
+  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
+   *  「全局 · 分隔改一主一副:项目主信息+设备定位信息」):主段=项目名(别名回显),副段=设备,
+   *  TwoPartLabel 拆段显形 */
   const wsLabel = isDefaultPicked
     ? t('Default workspace', '默认工作区')
-    : `${pillDeviceLabel(target, rows.find((r) => r.root === target) as { hostName?: string } | undefined, t)} · ${projectRowLabel({ root: target, name: (rows.find((r) => r.root === target) as { name?: string } | undefined)?.name }, t)}`; // 别名回显(2026-12-06 用户裁定:回显同显工作区项目别名)
-  /** 编辑模式工作目录显示(禁用态):会话出生根 设备段 · basename;缺省/默认锚同款「默认工作区」 */
+    : `${projectRowLabel({ root: target, name: (rows.find((r) => r.root === target) as { name?: string } | undefined)?.name }, t)} · ${pillDeviceLabel(target, rows.find((r) => r.root === target) as { hostName?: string } | undefined, t)}`; // 别名回显(2026-12-06 用户裁定:回显同显工作区项目别名)
+  /** 编辑模式工作目录显示(禁用态):会话出生根 项目名(basename) · 设备段;缺省/默认锚同款「默认工作区」 */
   const editRootLabel = (() => {
     const r = edit?.root ?? '';
     if (r.trim() === '') return t('Default workspace', '默认工作区');
     const nm = pathBasename(r);
     if (nm === 'default' || nm.startsWith('sunshinex-default')) return t('Default workspace', '默认工作区');
-    return `${pillDeviceLabel(r, rows.find((x) => x.root === r) as { hostName?: string } | undefined, t)} · ${nm}`;
+    return `${nm} · ${pillDeviceLabel(r, rows.find((x) => x.root === r) as { hostName?: string } | undefined, t)}`;
   })();
   /** 姓名必填(trim 后非空)+ busy 锁(提交中禁重复提交) */
   const canSubmit = name.trim() !== '' && !busy && (isEdit ? charterLoaded && !charterError : groupId !== '');
@@ -472,7 +473,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             <div className="sx-sunx-ws-anchor">
               <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Workspace project', '工作区项目')} disabled>
                 {isRemoteRoot(edit?.root ?? '') ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
-                <span className="wc-pill-label">{editRootLabel}</span>
+                <span className="wc-pill-label"><TwoPartLabel text={editRootLabel} /></span>
               </button>
             </div>
           ) : (
@@ -488,7 +489,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
               }}
             >
               {targetRemote ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
-              <span className="wc-pill-label">{wsLabel}</span>
+              <span className="wc-pill-label"><TwoPartLabel text={wsLabel} /></span>
             </button>
             {projOpen && (
               <ProjectSelect
