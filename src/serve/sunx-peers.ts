@@ -4,10 +4,19 @@
 // 与 GET /sunx/sessions 同底座；行内容原样（名称/品性零翻译——用户裁定「内容是什么就是什么」）。
 // 投递=对方视角的**用户消息**语义（用户气泡直接入队）：idle→submitExternal（回显帧+起轮），
 // running→steer（排队，轮收束补跑）；来源归因 fromSunx 由本层按 caller 会话补全（工具壳不持身份）。
+// 三道护栏（2026-12-07 用户裁定「要加上限流和循环检测……发送时检测相关消息在排队,工具上给出提示」）：
+// 发送方滑动窗限流（RateGuard）、目标方连环深度上限拒发（peerTurnDepth——多方环上任一节点到
+// 顶即断链）、排队重复拒发+队列深度随回执透出（queuedAhead——异步排队实时性可见）。
 import { readSessionMeta } from '../session/journal';
+import type { SteerItem } from '../session/kernel';
 import type { SunxPeerInfo, SunxPeerSendResult } from '../harness/tools/sunx-peer-tools';
 import type { SunxPeerRef } from '../types';
 import { DEFAULT_GROUP_ID, appendRoomPeer, effectiveGroupIdOf, groupById, inferQuote, lastMessageAt, liveByJournal, scanSunxContainerSessions } from './sunx-groups';
+import type { RateGuard } from '../rate-guard';
+
+/** 连环深度上限（2026-12-07 用户裁定）：目标连续由对等消息触发的轮数到顶即拒收——发送方工具
+ *  收到可读错误自然停链。与 WakeController maxChain=10 同量级（单节点自主活动人感安全水位） */
+const PEER_LOOP_DEPTH_CAP = 8;
 
 /** 会话表最小结构面（daemon Map 直引用；测试注入轻量桩） */
 export interface PeersSessionLike {
@@ -21,6 +30,10 @@ export interface PeersSessionLike {
   /** 在飞轮次锚（kernel run 条目 seq；空闲=-1——随归因下行,GUI 点击归因行据此定位发送轮） */
   openRunSeq(): number;
   pendingSnapshot(): ReadonlyArray<unknown>;
+  /** 对等连环深度（连续对等触发轮数——循环检测判据；语义见 SessionRuntime 字段注） */
+  peerTurnDepth(): number;
+  /** steer 排队非破坏快照（重复检测+queuedAhead 计数数据源） */
+  steerQueueItems(): ReadonlyArray<SteerItem>;
   submitExternal(text: string, images?: string[], fromSunx?: SunxPeerRef): { ok: boolean; status?: number };
   steer(text: string, images?: string[], fromSunx?: SunxPeerRef): void;
 }
@@ -109,7 +122,8 @@ export function listSunxPeers(sessions: ReadonlyMap<string, PeersSessionLike>, c
 }
 
 /** 目标投递核心（不写房间）：解析/attach 目标、群/归档校验、用户消息语义。工具路径与群主 fan-out
- *  共用；quote 仅供群主显式引用时把引用块放进目标成员的消息正文。 */
+ *  共用；quote 仅供群主显式引用时把引用块放进目标成员的消息正文。护栏：连环深度上限拒发（防两方
+ *  乒乓与多方环）+ 排队重复拒发 + queuedAhead 随回执透出（异步排队实时性可见）。 */
 export function deliverToTarget(
   sessions: ReadonlyMap<string, PeersSessionLike>,
   from: SunxPeerRef,
@@ -121,6 +135,10 @@ export function deliverToTarget(
     quote?: { name: string; text: string };
     /** 随行图片（群主 fan-out；工具消息暂无图片）：dataURL 列，原样进目标用户消息 */
     images?: string[];
+    /** 要求实时送达（2026-12-07 用户裁定）：目标忙或有排队即强制阻断，回执带排队元数据
+     *  （条数/来源方名单/其中己方条数——**不含内容**：其他 Sunx 的消息内容是它们与目标的
+     *  对话，第三方发送方不可见；内容披露面=目标会话的队列 chips，用户永远可见） */
+    realtime?: boolean;
   },
 ): SunxPeerSendResult {
   let target = liveByJournal(sessions).get(to);
@@ -148,20 +166,48 @@ export function deliverToTarget(
   if (target.pendingSnapshot().length > 0) {
     return { ok: false, error: `cannot deliver to ${name}: awaiting input - answer its question in its session first` };
   }
+  // 循环检测闸（2026-12-07 用户裁定）：目标连续对等触发轮数到顶即拒收——错误回发送方工具（模型面
+  // 可读），环在首个到顶节点关门。多方环/两方乒乓/级联同式覆盖（每节点深度都在涨）
+  if (target.peerTurnDepth() >= PEER_LOOP_DEPTH_CAP) {
+    return {
+      ok: false,
+      error: `cannot deliver to ${name}: peer loop guard hit (${PEER_LOOP_DEPTH_CAP}+ peer-triggered turns in a row without user input, it stopped accepting peer messages) - do not keep messaging; summarize the state and report to the user, or send to the group id (owner channel) instead`,
+    };
+  }
   const quoteLine = opts?.quote !== undefined ? `> [${opts.quote.name}] ${opts.quote.text}\n` : '';
   const body = `[fromSunx: ${from.name} (${from.id})] ${quoteLine}${text}\n\n(From another Sunx, not from the user. Reply to that Sunx with send_sunx_messages, to="${from.id}".)`;
+  // 排队可见性（2026-12-07 用户裁定「检测相关消息在排队,工具上给出提示」）：完全同文重复（同发送方
+  // +同正文）已在队=拒发（重发不会加速处理——确定性防重）；其余情形队列深度随回执透出
+  const queuedItems = target.steerQueueItems();
+  // 实时闸（2026-12-07 用户裁定「选择实时,有排队则强制阻断,返回排队的信息」）：忙或有排队即拒，
+  // 元数据出队——条数/来源方名单/己方条数，零内容（隔离口径：其他 Sunx 与目标之间的对话内容
+  // 对第三方发送方不可见；内容披露面=目标会话队列 chips，用户永远可见）
+  if (opts?.realtime === true && (target.status() !== 'idle' || queuedItems.length > 0)) {
+    const senders = [...new Set(queuedItems.map((it) => it.fromSunx?.name).filter((n): n is string => n !== undefined && n !== ''))];
+    const mine = queuedItems.filter((it) => it.fromSunx?.id === from.id).length;
+    const meta = queuedItems.length > 0
+      ? ` (${queuedItems.length} queued, senders: ${senders.length > 0 ? senders.join(', ') : '(peer replies in flight)'}${mine > 0 ? `, ${mine} of them yours` : ''}; message content not exposed)`
+      : ' (a run is in flight)';
+    return {
+      ok: false,
+      error: `cannot deliver to ${name} in realtime${meta} - send again without realtime=true to queue for later delivery, or retry when it is idle`,
+    };
+  }
+  if (queuedItems.some((it) => it.fromSunx?.id === from.id && it.text === body)) {
+    return { ok: false, error: `an identical message from you is already queued at ${name} - it will be processed when its current run ends; do not resend` };
+  }
   if (target.status() === 'idle') {
     const r = target.submitExternal(body, opts?.images, from);
     if (r.ok) return { ok: true, name, queued: false };
     // 受理竞态（idle→running 间隙）：回退入队（channels router 409 回退 steer 同口径）
     if (r.status === 409) {
       target.steer(body, opts?.images, from);
-      return { ok: true, name, queued: true };
+      return { ok: true, name, queued: true, queuedAhead: queuedItems.length };
     }
     return { ok: false, error: `cannot deliver to ${name}: submit rejected` };
   }
   target.steer(body, opts?.images, from);
-  return { ok: true, name, queued: true };
+  return { ok: true, name, queued: true, queuedAhead: queuedItems.length };
 }
 
 /** 投递（群作用域；归因按 caller 会话补全后随 submit/steer 落链）：
@@ -178,14 +224,24 @@ export function deliverSunxPeerMessage(
   text: string,
   /** 在座化缝（daemon 注入 attachSunxIn 薄委托）：目标存在但未打开→attach 后投递（与点侧栏行同链）。
    *  缺席（测试/CLI）=未在座即拒 */
-  opts?: { ensureLive?: (journalId: string) => boolean },
+  opts?: {
+    ensureLive?: (journalId: string) => boolean;
+    /** 发送方滑动窗限流闸（daemon 注入 RateGuard 单实例）：超窗返回错误文案不投递；
+     *  缺席（测试）=不限流。群目标（房间回写）同计——刷屏同样是发送方行为 */
+    rateGuard?: RateGuard;
+    /** 要求实时送达（工具 realtime=true 透传）：目标忙/有排队即强制阻断并回排队元数据；
+     *  群目标（房间回写）天然即时，忽略此旗 */
+    realtime?: boolean;
+  },
 ): SunxPeerSendResult {
   const from = callerRef(sessions, callerId);
   if (from === undefined) return { ok: false, error: 'caller session has no journal yet - cannot send_sunx_messages before your first run' };
   if (to === from.id) return { ok: false, error: 'cannot send_sunx_messages to yourself' };
   const groupId = callerGroup(sessions, callerId);
 
-  // 群目标（回群主）：群 id 必须=caller 自己的群；只写房间，不投任何会话
+  // 群目标（回群主）：群 id 必须=caller 自己的群；只写房间，不投任何会话。
+  // **不限流**（2026-12-07 用户裁定「限流后,可以发送给用户或者群主」）：房间回写=止损汇报通道，
+  // 限流拦截期间必须保持畅通（零模型调用的廉价写,环风险为零——房间消息不触发任何轮）
   if (to.startsWith('grp_')) {
     if (to !== groupId) return { ok: false, error: `cannot send_sunx_messages to ${to}: not your group` };
     const group = groupById(to);
@@ -199,6 +255,11 @@ export function deliverSunxPeerMessage(
     });
     return { ok: true, name: group.name, queued: false, kind: 'group' };
   }
+
+  // 发送方限流闸（2026-12-07 用户裁定，仅拦实例间互发——群主通道已在上方先行放行）：窗口超限
+  // 即拒（错误模型面可读，escapeHint 指明逃生通道=用户会话答复或群主房间，止损路径永远畅通）
+  const rateError = opts?.rateGuard?.check(from.id, 'report to the user by ending your turn with a summary, or send to the group id (owner channel, not rate limited)');
+  if (rateError !== undefined) return { ok: false, error: rateError };
 
   const r = deliverToTarget(sessions, from, to, text, { ...(opts ?? {}), groupId });
   if (!r.ok) return r;

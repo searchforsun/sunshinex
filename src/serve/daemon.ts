@@ -15,6 +15,7 @@ import { listSessions, purgeSession, purgeSideJournals, sideJournalsOf, readSess
 import { listCommands } from './commands';
 import { COMMAND_SUPPORT } from './session-commands';
 import { listSunxPeers, deliverSunxPeerMessage } from './sunx-peers';
+import { RateGuard } from '../rate-guard';
 import { fanoutGroupSend, type GroupsFanoutIo } from './groups-fanout';
 import {
   createGroup, deleteGroup, groupById, listGroupMembers,
@@ -296,6 +297,8 @@ export class GuiDaemon {
   private readonly scheduleStore: ScheduleStore;
   private readonly scheduleExecutor: ScheduleExecutor;
   private readonly scheduleEngine: ScheduleEngine;
+  /** 对等消息发送限流闸（2026-12-07 用户裁定）：daemon 单实例（键=发送方 journalId 滑动窗） */
+  private readonly peerRateGuard: RateGuard;
   /** 通道引擎（2026-11-21 channels Task 8）：router/projector/适配器装配单点，start/stop 随 daemon
    *  生命周期；public readonly 供测试（mockAdapter 注入面）与后续 handlers（GET /channels/* 端点）消费 */
   readonly channelsEngine: ChannelsEngine;
@@ -385,6 +388,10 @@ export class GuiDaemon {
     // 这里会读真实用户档，且 start() 对逾期任务补跑（真模型、真会话）——裸跑必须
     // `--require scripts/test-env.cjs`（批量走测试 runner 已自动注入），或用 opts.schedulesFile 注入临时档。
     this.scheduleStore = new ScheduleStore(opts.schedulesFile ?? schedulesFile());
+    // 对等消息发送限流闸（2026-12-07 用户裁定「成员互发要加上限流和循环检测」+「限流后,可以发送
+    // 给用户或者群主」）：daemon 单实例跨会话聚合（键=发送方 journalId），缺省 60s/5 条；仅拦实例间
+    // 互发——群主房间通道（grp_）与用户会话回复是止损汇报面，恒不限流
+    this.peerRateGuard = new RateGuard();
     this.scheduleExecutor = new ScheduleExecutor({
       // 通道绑定会话复用（2026-11-25 用户裁定②「定时/唤醒落最新会话,sunx 只有一个活的」）：
       // 同根+通道绑定+在座的会话即触发目标（闲=新轮,忙=排队）——不另建席
@@ -654,10 +661,14 @@ export class GuiDaemon {
       // 按 sessionId 产出枚举/投递出口——daemon 会话表（活实例判据）+ sunx 域容器（名称/品行/活动）
       sunxPeersFor: (sessionId) => ({
         list: async () => listSunxPeers(this.sessions, sessionId),
-        send: async (to, text) =>
+        send: async (to, text, sendOpts) =>
           deliverSunxPeerMessage(this.sessions, sessionId, to, text, {
             // 未在座实例投递=先 attach 开座（与点侧栏 SUNX 行同一重开链）
             ensureLive: (jid) => this.attachSunxRuntime(jid, { activate: false }).ok,
+            // 发送方滑动窗限流（2026-12-07 用户裁定）——超窗错误模型面可读
+            rateGuard: this.peerRateGuard,
+            // realtime=true 透传（2026-12-07 用户裁定）：目标忙/有排队强制阻断，回执带排队元数据
+            ...(sendOpts?.realtime !== undefined ? { realtime: sendOpts.realtime } : {}),
           }),
       }),
       // 定时分派清单接缝（2026-11-25 用户裁定④「定时任务也要在任务状态中显示,显示何时执行」）:

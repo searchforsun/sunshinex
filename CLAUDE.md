@@ -62,6 +62,7 @@ src/
   runtime.ts          # 运行时装配根（buildHarness 单点；CLI/TUI/GUI 三面共用）
   paths.ts            # 路径工具单点（isWithin 子树判界，§13）
   textmatch.ts        # 文本匹配原语单点（escapeRegExp/globToRegex）
+  rate-guard.ts       # 发送方滑动窗限流闸单点（RateGuard 60s/5 条——sunx 对等与团队消息共用；逃生通道由调用方豁免/写进错误）
   slug.ts             # slug 折叠单点（ASCII 小写折叠）
   idstamp.ts          # UTC 紧凑时间戳单点（可排序标识段）
   i18n.ts             # 外观双语 t(en, zh) 调用时求值（§14）
@@ -127,8 +128,8 @@ SUNSHINE.md          # 项目业务配置
   - builtin（`tools/builtin.ts`）：`exec` / `read` / `write` / `edit` / `grep` / `glob` / `webfetch` / `websearch` / `kb_search` / `skill` / `todo_write` / `memory_write` / `ask_question` / `worktree` / `load_subagent` / `load_agent_teams` / `exit_plan`（挂起型出牌工具，plan 接缝在场恒注入）/ `report_artifacts`（artifacts 接缝在场时注册）
   - 另册：`spawn`（subagent.ts 工厂）/ `task_stop` / `task_wait`（仅 exec/spawn 台账；板 id 走点名 `agent_team_task_wait/stop`）；用户面列任务走 `/tasks`，不另增模型工具
   - Sunx face 档案表（SESSION_FACE_PROFILES，kind='sunx' 才注册；standard 零注册）：`dispatch_task`（分派即返回两段式，只分派一次性子智能体）/ `task_status`（恒窥视台账查询，状态分档）
-  - Sunx 对等两件（`tools/sunx-peer-tools.ts` 工厂，daemon `sunxPeersFor` 按 sessionId 注入接缝；两件恒注册——face 白名单精确集合不变量，接缝缺席执行期 NOT_SUPPORTED 确定降级）：`list_sunx_peers`（同群实例人读清单+群目标行）/ `send_sunx_messages`（跨 Sunx 投递，对方视角=用户气泡，busy 排队）
-  - 智能体团队八件套（`agentTeams` 门禁，缺省开）：`create_agent_team` / `create_agent_teammate` / `create_agent_team_task` / `update_agent_team_task` / `get_agent_team_board` / `send_agent_team_message` / `agent_team_task_wait`（仅板任务）/ `agent_team_task_stop`；板态 `pending/running/success/failed/cancelled`；关开关则不注入且 GUI 隐页签
+  - Sunx 对等两件（`tools/sunx-peer-tools.ts` 工厂，daemon `sunxPeersFor` 按 sessionId 注入接缝；两件恒注册——face 白名单精确集合不变量，接缝缺席执行期 NOT_SUPPORTED 确定降级）：`list_sunx_peers`（同群实例人读清单+群目标行）/ `send_sunx_messages`（跨 Sunx 投递，对方视角=用户气泡，busy 排队；护栏三闸 2026-12-07：发送方滑动窗限流 RateGuard 60s/5 条**仅拦实例间互发**（用户会话回复与 grp_ 群主房间通道是止损汇报面恒不限流——2026-12-07 用户裁定「限流后,可以发送给用户或者群主」）、目标连环深度上限 peerTurnDepth=8 拒发防两方乒乓与多方环（用户输入归零/唤醒轮中性）、排队同文重复拒发+queuedAhead 随回执透出——报错与队列深度均模型面可见且内含逃生指引；`realtime=true` 实时旗 2026-12-07 用户裁定：目标忙/有排队强制阻断，回执只出排队元数据（条数/来源方/己方条数）**零内容泄露**——其他 Sunx 的消息内容对第三方发送方不可见（隔离口径，披露面=目标会话队列 chips 归用户））
+  - 智能体团队八件套（`agentTeams` 门禁，缺省开）：`create_agent_team` / `create_agent_teammate` / `create_agent_team_task` / `update_agent_team_task` / `get_agent_team_board` / `send_agent_team_message` / `agent_team_task_wait`（仅板任务）/ `agent_team_task_stop`；板态 `pending/running/success/failed/cancelled`；关开关则不注入且 GUI 隐页签；`send_agent_team_message` 带发送方滑动窗限流（2026-12-07 用户裁定——RateGuard harness 单实例两面共享，仅拦 teammate→teammate 平级互发，teammate→leader 与 leader→teammate 双向豁免：主 agent 与当前执行体的协调/升级面恒畅通，闸键=队:成员名跨队不串账）
   - 插件贡献工具以 `mcp__<server>__<tool>` 前缀进模型面，不入内置清单；guard 按 manifest `safety` 三类驱动问线（`act` 按档位分流：read-only 拒、full-access 自动放行、acceptEdits/缺省档弹确认；`confirm` 通用 ask+会话一次放行、`observe` 直放），未声明走通用 MCP 审批；schema 由 server 经 `tools/list` 下发，harness 不手写
 - **原始工具面复用**：原始操作能靠既有原子工具+既有参数完成的一律不新增专属工具；核心 harness 能力（记忆/技能/子智能体/任务停止）可为模型定义专属工具。工具清单属稳定段（§10）——每加一个工具即一次全量前缀断点，新增须论证并经用户裁决
 - **工具参数声明化**：每工具必须 JSON Schema 声明 `parameters`（function calling strict 口径——`additionalProperties` 显式闭合、可选项 null 联合进 `required`；自由入参属例外须显式登记宽松点），无 schema 不得入清单

@@ -1,4 +1,5 @@
 import type { AskUserSeam, OutputStyle, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
+import { RateGuard } from '../rate-guard';
 import * as path from 'path';
 import { PerceptionEngine } from './perception';
 import { CodedToolError, ToolRegistry, jsonAbsent } from './tools';
@@ -229,6 +230,10 @@ export class Harness {
   readonly team: TeamRegistry;
   /** agent 间消息收件箱：会话 teams 根下 main/inbox/<agent>.jsonl；主链与 teammate 面共用 */
   readonly inbox: FileInbox;
+  /** 团队消息发送限流闸（2026-12-07 用户裁定「智能体团队之间也加上限流」）：harness 单实例两面共享
+   *  （leader 面与 teammate 派生面同一 FileInbox 同理）；仅拦 teammate→teammate 平级互发——teammate→
+   *  leader（逃生=主 agent）与 leader→teammate（主 agent 协调当前执行体）双向豁免（message-tools 内判） */
+  private readonly teamMsgRateGuard = new RateGuard();
   /** 成员 inbox 消费位点（与 inbox 同会话根；adoptSessionTeams 同批切换） */
   private readonly inboxCursors: InboxCursorStore;
   /** 工作区数据根（adoptSessionTeams 拼会话 teams 路径） */
@@ -348,12 +353,14 @@ export class Harness {
     // 后台任务账本直播(GUI 侧栏/顶栏计数):submit/finish 旁路;adopt 重放不经 onChange。
     // 板任务派发登记(boardDispatch)不直播(2026-11-03 用户裁定「等待团队任务不进后台任务面」)——
     // 团队任务呈现归任务板,/tasks 端点同口径过滤。
-    // bg-wake 终态分流汇（spec §3.1）：done/failed 先行分流 onFinished（板任务也纳入，过滤归
-    // WakeController），在 boardDispatch 显示过滤**之前**——GUI 显示裁定不受影响
+    // bg-wake 终态分流汇（spec §3.1）：终态先行分流 onFinished（板任务也纳入，过滤归
+    // WakeController），在 boardDispatch 显示过滤**之前**——GUI 显示裁定不受影响。
+    // 2026-12-07 用户裁定「后台命令和子智能体异常结束也要支持唤醒」：stopped（含 interrupt/
+    // cascade 级联终止）一并分流，不再只 done/failed——收口原因随回执透出（receiptBody）
     if (opts.onEvent !== undefined || opts.wake !== undefined) {
       const emit = opts.onEvent;
       this.tasks.setOnChange((task) => {
-        if ((task.status === 'done' || task.status === 'failed') && opts.wake !== undefined) {
+        if (task.status !== 'running' && opts.wake !== undefined) {
           opts.wake.onFinished(task); // 唤醒汇：终态全量（含板任务），过滤归 WakeController（§3.1）
         }
         if (task.boardDispatch === true) return; // 既有 GUI 显示过滤（11-03 裁定）原样保留
@@ -654,6 +661,8 @@ export class Harness {
               ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
               from: () => name,
               ...teammateSendTargets(this.team, teamId, name),
+              // 发送方限流闸（2026-12-07 用户裁定）：teammate→teammate 平级互发受窗（leader 双向豁免）
+              rateGuard: this.teamMsgRateGuard,
             }),
             tasks: this.tasks, // task_wait 换装 exec-only(自动转后台可等;板任务不可等)
             ask: opts.ask, // 路由 ask 接缝(缺席=undefined → 维持剔除旧制)
@@ -817,6 +826,9 @@ export class Harness {
         knownRecipients: () => this.team.aliveNames(),
         from: () => LEADER_RECIPIENT,
         recipientTeamId: (name) => this.team.teamIdOf(name),
+        // 限流闸透传（2026-12-07 用户裁定）：leader 面豁免在 message-tools 内判——主 agent 协调当前
+        // 执行体恒不限流,闸单实例两面共享与 teammate 面同账本（键含队 id 不串账）
+        rateGuard: this.teamMsgRateGuard,
       }));
     }
     // P7:稳定段观测面装配口径缓存(outputStyle 是 run 级常量)——harness.stableSegment 与 reactor

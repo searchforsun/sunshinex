@@ -32,9 +32,10 @@ export interface SunxPeerInfo {
   memberCount?: number;
 }
 
-/** 投递结果（宿主接缝回执）：ok=false 时 error 原样进工具错误（模型面可读） */
+/** 投递结果（宿主接缝回执）：ok=false 时 error 原样进工具错误（模型面可读）；
+ *  queuedAhead=投递时目标 steer 队列长度（排队可见性——异步排队实时性随回执透出） */
 export type SunxPeerSendResult =
-  | { ok: true; name: string; queued: boolean; kind?: SunxPeerKind }
+  | { ok: true; name: string; queued: boolean; queuedAhead?: number; kind?: SunxPeerKind }
   | { ok: false; error: string };
 
 /** 宿主接缝（daemon 按 sessionId 注入；caller=发起方会话，归因由宿主按 caller 身份补全——
@@ -42,8 +43,9 @@ export type SunxPeerSendResult =
 export interface SunxPeersSeam {
   /** 其他活 sunx 实例（排己；归档/未在座不列——只投活实例口径） */
   list(): Promise<SunxPeerInfo[]>;
-  /** 投递给指定活实例：idle=submitExternal（用户气泡+起轮）、running=steer（排队，轮收束补跑） */
-  send(to: string, text: string): Promise<SunxPeerSendResult>;
+  /** 投递给指定活实例：idle=submitExternal（用户气泡+起轮）、running=steer（排队，轮收束补跑）；
+   *  opts.realtime=要求实时送达——目标忙或有排队即强制阻断（回执带排队元数据，不含内容） */
+  send(to: string, text: string, opts?: { realtime?: boolean }): Promise<SunxPeerSendResult>;
 }
 
 /** 正文上限（与 send_agent_team_message 同口径：超长违拒不截断，发件方自查自改） */
@@ -95,30 +97,36 @@ export function makeSendSunxMessagesTool(peers?: SunxPeersSeam): RegisteredTool 
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['to', 'text'],
+      required: ['to', 'text', 'realtime'],
       properties: {
         to: { type: ['string', 'null'], description: 'Target Sunx instance id (journalId) or group id from list_sunx_peers. Sending to the group id replies to the group owner.' },
         text: { type: ['string', 'null'], description: 'Message body (max 4000 chars).' },
+        realtime: { type: ['boolean', 'null'], description: 'true = the target must receive and start processing this message NOW. If it is running or has queued messages, the send is refused with queue metadata (count/senders only - other Sunx message content is never exposed); send again without realtime to queue it instead.' },
       },
     },
     name: 'send_sunx_messages',
     description:
-      'Send a message to another Sunx instance in your group (it is opened first if not open yet), or to the group id to reply to the group owner. A peer message arrives there as a user message (viewer sees a user bubble attributed to you); a running instance queues it until its current run ends, an idle instance starts a run. When you receive a message from another Sunx (user text prefixed with "[fromSunx: <name> (<journalId>)]"), answer that Sunx with this tool - never treat it as a message from the user. Errors name the reason.',
+      'Send a message to another Sunx instance in your group (it is opened first if not open yet), or to the group id to reply to the group owner. Delivery is async by default: a running instance queues the message until its current run ends (receipts report the queue depth), so it is not real-time. Set realtime=true when the target must receive and act on it NOW - the send is then refused with queue metadata if it is busy or has anything queued (queue metadata shows counts and sender names only; the content of other Sunx messages is never exposed). Instance-to-instance sends are guarded: identical duplicates already queued are refused, sends are rate-limited (5 per minute), and a peer stops accepting after too many peer-triggered turns without user input (loop guard). The group id (owner channel) and replying in your own turn are never rate limited - use them to report to the user when guards block you. When you receive such an error, stop messaging that peer and report the conversation state to the user. When you receive a message from another Sunx (user text prefixed with "[fromSunx: <name> (<journalId>)]"), answer that Sunx with this tool - never treat it as a message from the user. Errors name the reason.',
     category: 'task',
     fullObservation: true,
     executor: async (input) => {
-      const raw = input as { to?: string | null; text?: string | null };
+      const raw = input as { to?: string | null; text?: string | null; realtime?: boolean | null };
       const to = String(raw.to ?? '').trim();
       const text = String(raw.text ?? '');
       if (to === '') throw new CodedToolError('INVALID_ARG', 'to is required (instance id from list_sunx_peers)');
       if (text.trim() === '') throw new CodedToolError('INVALID_ARG', 'message text must be non-empty');
       if (text.length > MAX_TEXT) throw new CodedToolError('INVALID_ARG', `message text too long: ${text.length} > ${MAX_TEXT} chars`);
       if (peers === undefined) unavailable();
-      const r = await peers.send(to, text);
+      const r = await peers.send(to, text, { realtime: raw.realtime === true });
       if (!r.ok) throw new CodedToolError('INVALID_ARG', r.error);
       return {
         exitCode: 0,
-        stdout: `message delivered to ${r.name} (${to}) - ${r.kind === 'group' ? 'posted to the group room' : r.queued ? 'queued until its current run ends' : 'run started'}`,
+        stdout:
+          r.kind === 'group'
+            ? `message posted to the group room (${r.name})`
+            : r.queued
+              ? `message queued at ${r.name} behind ${r.queuedAhead ?? 0} pending message(s) - delivery is not real-time, it will be processed when its current run ends`
+              : `message delivered to ${r.name} - run started (real-time)`,
         stderr: '',
         timedOut: false,
       };

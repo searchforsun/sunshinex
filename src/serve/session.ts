@@ -506,6 +506,12 @@ export class SessionRuntime {
    *  journal 行（seg/seg-update/run-open/truncate;chain/compact/runmeta 行为既有路径）——
    *  collector 与 G14.213b 第二 jsonl 退役,装载走 attach 位 reduceSegRows */
   private kernel: SessionKernel;
+  /** 对等连环深度（2026-12-07 用户裁定「成员互发要加循环检测」）：连续由对等消息触发的轮数
+   *  （中间无真实用户输入）——run 起点记账（submit 内：fromSunx 在场+1/缺席归零/wake 中性）。
+   *  deliverToTarget 对 ≥CAP 的目标拒发：环上任一节点到顶即断链——两方乒乓、多方环（A→B→C→A）
+   *  与广播级联同式覆盖（环上每节点都在收,深度都在涨,首个到顶者关门）。重启归零（会话级活性护栏,
+   *  非账本）；内存态不落档 */
+  private peerTurnDepthN = 0;
   /** 挂起表（P6 §4 下沉,spec 裁定「挂起是会话事件,不随连接生灭」）：approval/ask 未决条目,
    *  pid=daemon 铸造票据（opts.mintPid）;resolve 后即删（重复回执 404 判据）。daemon 保留网络
    *  寻址（pid 铸造/回执路由/帧传输）与本表只读外窥（快照合并/WS 重发）。
@@ -1263,6 +1269,11 @@ ${this.sessionCharter ?? ''}` }
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
     if (wake === undefined) {
       this.wake.markUserActivity(); // 用户路径：连续唤醒计数归零（唤醒路径不重置）
+      // 对等连环深度记账（2026-12-07 用户裁定「成员互发要加循环检测」）：run 起点判定——本轮由
+      // 对等消息触发（fromSunx 在场）深度+1，真实用户/通道/定时分派提交（fromSunx 缺席）归零；
+      // 唤醒轮（wake 在场）中性不动（系统续跑不属用户输入也不属对等输入）。steer 排队不计——
+      // 深度在出队起轮那拍随 fromSunx 判定（重复计数源=队列排水重提交，天然规避）。
+      this.peerTurnDepthN = fromSunx !== undefined ? this.peerTurnDepthN + 1 : 0;
       // 模型切换说明补显（2026-11-23 用户裁定「发出消息后才显示」+2026-11-24 二轮「提示应该在
       // 上面/模型不感知」）：挂起说明在本条消息发出时只落转录面（payload modelSwitch 标记——GUI
       // 回显 user 条先入核、说明帧后到，内核按标记插到回显之前=提示在消息上方）；不落链面——
@@ -1851,6 +1862,17 @@ ${this.sessionCharter ?? ''}` }
    *  广播整列快照，GUI 队列 chips 随即清空。暂停态不回滚（清队列≠恢复执行）。 */
   clearSteer(): number {
     return this.kernel.steerTakePending().length;
+  }
+
+  /** 对等连环深度外窥（deliverToTarget 拒发判据；语义见字段注） */
+  peerTurnDepth(): number {
+    return this.peerTurnDepthN;
+  }
+
+  /** 对等排队读面（2026-12-07 用户裁定「发送时检测相关消息在排队,工具上给出提示」）：steer 队列
+   *  非破坏快照（SteerItem 携 text+fromSunx）——deliverToTarget 的重复检测与 queuedAhead 计数数据源 */
+  steerQueueItems(): ReadonlyArray<SteerItem> {
+    return this.kernel.steerPendingItems();
   }
 
   /** fork 血缘读数(header 单行读+按 journalId 缓存):kind='fork' 主链分档才显(side=辅助档不显,
