@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { ChevronDown, Cloud, Monitor } from 'lucide-react';
+import { Cloud, Monitor } from 'lucide-react';
 import { t } from '../i18n';
 import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner, ModalField } from './components';
@@ -155,7 +155,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             >
               {wsPicked !== '' && isRemoteRoot(wsPicked) ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
               <span className="wc-pill-label"><TwoPartLabel text={pickedLabel} /></span>
-              <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="sx-pcd-chev" />
+              {/* 无 ChevronDown(2026-12-08 用户实测「多了一个V图标」:NewSunxDialog 同款选择条无箭头,这颗是多的) */}
             </button>
             {wsOpen && (
               <ProjectSelect
