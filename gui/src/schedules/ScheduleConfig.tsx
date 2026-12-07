@@ -43,6 +43,8 @@ const MINUTE_OPTIONS: SelectOption[] = Array.from({ length: 60 }, (_, i) => ({ v
 const DAY_OPTIONS: SelectOption[] = Array.from({ length: 31 }, (_, i) => ({ v: String(i + 1), l: String(i + 1) }));
 /** 分钟级间隔档（2026-12-07 用户裁定「定时任务可指定到分钟级别」）：常用档位枚举 */
 const N_MINUTE_OPTIONS: SelectOption[] = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => ({ v: String(n), l: String(n) }));
+/** 秒位档（2026-12-07 用户裁定「每分钟可以选择秒数」）：0..55 每 5 秒一档 */
+const SS_OPTIONS: SelectOption[] = Array.from({ length: 12 }, (_, i) => ({ v: String(i * 5), l: pad2(i * 5) }));
 const HOUR_VALUES = Array.from({ length: 24 }, (_, i) => i);
 const MINUTE_VALUES = Array.from({ length: 60 }, (_, i) => i);
 /** 滚轮行高（与 app.css .sx-wheel-item 同值；居中偏移=可视区 5 行，上下各留 2 行） */
@@ -819,6 +821,15 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 onChange={(v) => setWhen((w) => ({ ...w, everyMinutes: Number(v) }))}
               />
               <span className="sx-schedule-when-inline">{t('min', '分钟')}</span>
+              <span className="sx-schedule-when-inline">{t('at second', '第')}</span>
+              <Select
+                className="sx-schedule-dd sx-schedule-dd-num"
+                value={pad2(when.second)}
+                options={SS_OPTIONS}
+                ariaLabel={t('Second', '秒')}
+                onChange={(v) => setWhen((w) => ({ ...w, second: Number(v) }))}
+              />
+              <span className="sx-schedule-when-inline">{t('sec', '秒')}</span>
             </>
           )}
           {when.cadence === 'hourly' && (
