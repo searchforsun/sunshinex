@@ -351,16 +351,19 @@ export function WelcomeComposer({
   })();
   /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 此电脑|远程名称 · 项目名称,全局统一;
    *  默认锚不带设备段」):未选=选择项目(Folder),默认锚=默认工作区(Monitor),实体项目=设备段 ·
-   *  项目名。图标随选中分流(pill 渲染位同判据)。声明位=rows 之后(设备段查行 hostName)。 */
+   *  项目名——项目名=别名优先回 basename(2026-12-07 用户确认「所有明面上显示项目名,不是文件
+   *  夹名」;与侧栏 wsName/ProjectSelect projectRowLabel 同口径)。图标随选中分流(渲染位同判据)。
+   *  声明位=rows 之后(设备段/别名查行)。 */
   const { welcomeCmdActive, setWelcomeCmdActive, setWelcomeSlashDismissed, fetchWelcomeSkills, welcomeSlashItems, slashItemsAt } = useWelcomeSlash(conn, picked, goal, goalRef);
   const { gitBr, branchOpen, setBranchOpen, branchRef, selectedBranch, pick: pickBranch, createBranchOnly, fetchRemote, setSelectedBranch: setSelBranch } = useWelcomeBranch(conn, picked, isDefaultPicked, setHint);
   const { rows, refreshRows, adoptWorkspace } = useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen, setHint });
-  const pickedRow = picked === '' || isDefaultPicked ? undefined : rows.find((r) => r.root === picked) as { hostName?: string } | undefined;
+  const pickedRow = picked === '' || isDefaultPicked ? undefined : rows.find((r) => r.root === picked) as { name?: string; hostName?: string } | undefined;
+  const pickedAlias = (pickedRow?.name ?? '').trim();
   const projName = picked === ''
     ? t('Choose project', '选择项目')
     : isDefaultPicked
       ? t('Default workspace', '默认工作区')
-      : `${pillDeviceLabel(picked, pickedRow, t)} · ${baseName(picked)}`;
+      : `${pillDeviceLabel(picked, pickedRow, t)} · ${pickedAlias !== '' ? pickedAlias : baseName(picked)}`;
   // 选择持久化+分支恢复单次闸(2026-11-12/13 用户裁定,细节见 use-welcome-persisted)
   useWelcomePersistedPicks({ picked, selectedBranch, isolate, gitBr, setSelBranch });
   /** 选项条窄宽隐现(2026-11-12 用户裁定「过窄自动隐现工作区/分支名,不换行不超视口」):
