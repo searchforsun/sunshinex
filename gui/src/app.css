@@ -6116,9 +6116,10 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .dp-src-sub { transition: opacity var(--dur-basic) var(--ease-enter); }
 .proj-pop .proj-row-wrap:hover .dp-src-sub,
 .proj-pop .proj-row-wrap:focus-within .dp-src-sub { opacity: 0; }
-/* 编辑弹窗禁用展示行(设备/源文件夹)与名称输入同高和谐(2026-12-07 用户实测「高度太窄」):
-   输入框同款盒面(soft 底+边框+圆角)+对齐行高 */
-.sx-pcd-locked .dirpicker-path { display: flex; align-items: center; min-height: 34px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); padding: 6px 12px; }
+/* 弹窗设备/源文件夹行输入框同款盒面(soft 底+边框+圆角+34px 同高)——编辑弹窗禁用展示与
+   创建弹窗选中回填行共用(2026-12-07 用户实测「选中行高太窄,看编辑页的高度」:此前仅
+   sx-pcd-locked 臂有盒面,创建弹窗选中行裸文本矮一截) */
+.sx-pcd-picked .dirpicker-path { display: flex; align-items: center; min-height: 34px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); padding: 6px 12px; }
 /* 远程主机卡信息竖排块(2026-12-07 用户裁定「主机信息美化,系统版本/用户和 ip 等竖着展示」):
    标签窄列+mono 值列,悬挂对齐头行状态点 */
 .sx-remote-host-info { display: flex; flex-direction: column; gap: 3px; margin: 2px 0 0 22px; }
