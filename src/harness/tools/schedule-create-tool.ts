@@ -230,6 +230,11 @@ export function makeCreateScheduledTaskTool(
         },
         start_at: { type: ['string', 'null'], description: 'ISO-8601 first allowed run / recurrence anchor; JSON null = now' },
         until: { type: ['string', 'null'], description: 'ISO-8601 inclusive deadline; JSON null = no deadline' },
+        target: {
+          type: ['string', 'null'],
+          enum: ['self', 'new_session', null],
+          description: 'Where each trigger submits. "new_session" (default when omitted) opens a fresh session in the workspace each run; "self" submits into THIS session (queued if busy). Honored only for ordinary project sessions — inside Sunx/channel sessions the task always targets this Sunx instance / channel chat and this parameter is ignored.',
+        },
       },
     },
     executor: async (input) => {
