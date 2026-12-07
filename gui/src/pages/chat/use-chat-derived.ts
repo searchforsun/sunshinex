@@ -107,8 +107,10 @@ function spawnNameOf(input: { label?: unknown; agent_id?: unknown } | undefined)
 }
 
 /** 等待行可显名的后台任务:子智能体(后台 spawn,可链接转录页)与具名 exec(purpose,纯文本——2026-11-07
- *  后台命令必须命名,办公模式等待行因此可显任务名;无名 exec 仍不显,以免露命令原文) */
-type WaitTaskRef = { name: string; prompt?: string; kind?: 'exec' };
+ *  后台命令必须命名,办公模式等待行因此可显任务名;无名 exec 仍不显,以免露命令原文)。
+ *  kind 双值显式(2026-12-07 用户裁定「区分等待后台命令/等待子智能体」):spawn 腿落 'subagent',
+ *  exec 腿落 'exec';undefined=未入映射(转录无出处,类型不可辨) */
+type WaitTaskRef = { name: string; prompt?: string; kind?: 'exec' | 'subagent' };
 
 export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string) => WaitTaskRef | undefined {
   const m = new Map<string, WaitTaskRef>();
@@ -125,7 +127,7 @@ export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string)
     const name = spawnNameOf(input);
     const taskId = backgroundTaskIdOf(e.result?.text ?? e.result?.full ?? '');
     if (name === '' || taskId === undefined) continue;
-    m.set(taskId, { name, ...(typeof input.prompt === 'string' ? { prompt: input.prompt } : {}) });
+    m.set(taskId, { name, kind: 'subagent', ...(typeof input.prompt === 'string' ? { prompt: input.prompt } : {}) });
   }
   return (id: string) => {
     const short = id.replace(/-\d{8}T\d{6}Z-[0-9a-z]+$/i, '');
@@ -397,4 +399,40 @@ export function useTurnLatestByPath(input: TurnLatestInput): ReadonlyMap<string,
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- entries 走 ref 快照;lastRunEntry=轮尾 turn 到达信号
   }, [structureVersion, seedGen, running, lastRunEntry]);
+}
+
+/** 同步 spawn 子智能体清单行(2026-12-07 用户裁定「子智能体页签含同步和异步的」):异步腿=后台账本
+ *  (bgTasks kind='subagent',页签面直取);同步腿=转录 spawn 调用未转后台者(结果=内联结论)。
+ *  4B-1 同口径:按结构键调用,行只存标量 */
+export interface SubagentListRow {
+  key: string;
+  name: string;
+  prompt?: string;
+  origin: 'sync' | 'async';
+  status: string;
+  ts: number;
+  exitCode?: number;
+}
+
+export function syncSubagentsOf(entries: readonly ChatEntry[]): SubagentListRow[] {
+  const out: SubagentListRow[] = [];
+  for (const e of entries) {
+    if (e.kind !== 'tool' || e.name !== 'spawn') continue;
+    const input = (e.input ?? {}) as Record<string, unknown>;
+    const name = spawnNameOf(input);
+    if (name === '') continue;
+    // 转后台回执在场=异步腿(后台账本行已在页),只收同步内联完成者
+    const receipt = e.result?.text ?? e.result?.full ?? '';
+    if (backgroundTaskIdOf(receipt) !== undefined) continue;
+    const status = e.status ?? 'done';
+    out.push({
+      key: e.key,
+      name,
+      ...(typeof input.prompt === 'string' && input.prompt !== '' ? { prompt: input.prompt } : {}),
+      origin: 'sync',
+      status: status === 'pending' || status === 'running' ? 'running' : status === 'failed' ? 'failed' : 'done',
+      ts: e.ts ?? 0,
+    });
+  }
+  return out;
 }

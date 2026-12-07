@@ -59,20 +59,21 @@ function renderProjects(rows: WorkspaceRow[] | null, over: Partial<Parameters<ty
   );
 }
 
-describe('ProjectsSection 远程组头(2026-12-07 用户裁定「云图标 项目名 主机地址」)', () => {
-  it('远程组=Cloud 图标+项目名+地址后缀;本地组=Folder 开合图标+零后缀;档案缺=零后缀静默降级', () => {
+describe('ProjectsSection 远程组头(2026-12-07 用户裁定「云图标 项目名 主机标识;默认主机名,详情只在编辑/hover 露」)', () => {
+  it('远程组=Cloud 图标+项目名+主机标识后缀(别名优先,缺别名回地址);本地组=Folder+零后缀;双缺=零后缀', () => {
     const { container } = renderProjects([localRow, remoteRow, remoteNoNameRow], {
-      hostAddrById: { h1: 'root@192.168.10.110' },
+      hostAddrById: { h1: 'root@192.168.10.110', h2: 'root@10.0.0.2' },
     });
-    // 有档远程组(h1):地址后缀在场(名尾弱化小字)
+    // 有别名远程组(h1):后缀=别名 web-01(不显地址——详情只在编辑/hover 露)
     const remHead = container.querySelector('[data-root="ssh://h1/home/u/proj"]');
     expect(remHead).not.toBeNull();
-    expect(remHead!.querySelector('.sx-ws-addr')?.textContent).toBe('root@192.168.10.110');
-    // 无档远程组(h2,hostAddrById 缺键):零后缀静默降级
+    expect(remHead!.querySelector('.sx-ws-addr')?.textContent).toBe('web-01');
+    expect(remHead!.textContent).not.toContain('root@192.168.10.110');
+    // 无别名远程组(h2):后缀回退主机地址
     const noNameHead = container.querySelector('[data-root="ssh://h2/srv/x"]');
     expect(noNameHead).not.toBeNull();
-    expect(noNameHead!.querySelector('.sx-ws-addr')).toBeNull();
-    // 本地组头:零地址后缀(本机项目不带设备段)
+    expect(noNameHead!.querySelector('.sx-ws-addr')?.textContent).toBe('root@10.0.0.2');
+    // 本地组头:零后缀(本机项目不带设备段)
     const localHead = container.querySelector('[data-root="D:/w/loc"]');
     expect(localHead).not.toBeNull();
     expect(localHead!.querySelector('.sx-ws-addr')).toBeNull();

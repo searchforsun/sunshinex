@@ -777,9 +777,12 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const renameWs = useRenameWorkspace(conn, loadWorkspaces);
   const onRenameWorkspace = useCallback(
     (row: WorkspaceRow): void => {
-      renameWs.beginRename(workspaceEditSnapshot(row)); // 快照全形:设备/文件夹禁用展示标签合成源
+      // 快照全形:设备/文件夹禁用展示标签合成源;addr=主机地址串(2026-12-07 用户裁定「详情在
+      // 编辑时露」——hostAddrById 查表,SWR 缓存面与侧栏后缀同源)
+      const addr = row.hostId !== undefined ? hostAddrById[row.hostId] : undefined;
+      renameWs.beginRename(workspaceEditSnapshot({ ...row, ...(addr !== undefined ? { addr } : {}) }));
     },
-    [renameWs.beginRename], // beginRename useCallback 恒稳(use-rename-workspace;memo 分区判等面)
+    [renameWs.beginRename, hostAddrById], // beginRename useCallback 恒稳(use-rename-workspace;memo 分区判等面)
   );
   const attachSunxFromRow = useCallback((_root: string, journalId: string, updatedAt?: number): void => {
     attachSunxJournal(journalId, updatedAt); // P3 Task 3:条目点击=attachSunx 链(root 参数退役——journalId 直寻址重开)

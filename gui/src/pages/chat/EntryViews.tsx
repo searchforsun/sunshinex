@@ -297,7 +297,7 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry }: { en
                用户裁定「思考最少 1s,向上取整」——亚秒/0 值不再显 0 秒) */
             <span className="exec-running-text">{t(`Thinking ${Math.max(1, Math.ceil(elapsed ?? 0))}s`, `思考中 ${Math.max(1, Math.ceil(elapsed ?? 0))}秒`)}</span>
           ) : entry.seconds !== undefined ? (
-            t(`Thought for ${Math.max(1, Math.ceil(entry.seconds))}s`, `思考 ${Math.max(1, Math.ceil(entry.seconds))}秒`)
+            t(`Thought for ${Math.max(1, Math.ceil(entry.seconds))}s`, `思考了 ${Math.max(1, Math.ceil(entry.seconds))}秒`)
           ) : (
             t('Thought', '思考')
           )}

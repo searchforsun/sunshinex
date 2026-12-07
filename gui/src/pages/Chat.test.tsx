@@ -1270,7 +1270,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fire({ type: 'tool-call', text: 'read', ts: Date.now(), payload: { callId: 'r2', input: { path: 'b.ts' } } });
     fire({ type: 'tool-result', text: 'bbb', ts: Date.now(), payload: { callId: 'r2' } });
     const head = document.querySelector('.tool-group-head')!;
-    expect(head.textContent).toMatch(/Inspected ×2|查阅了 2 次/); // 聚合头计数文案(2026-11-13 taxonomy:查阅组)
+    expect(head.textContent).toMatch(/Read files ×2|查阅了 2 次文件/); // 聚合头计数文案(2026-11-13 taxonomy:查阅组)
     const members = document.querySelector('.tool-group-members')!;
     expect(members.classList.contains('open')).toBe(false); // 缺省收起
     expect(members.querySelectorAll('.entry-tool')).toHaveLength(2); // 成员挂载但 CSS 收起
@@ -1292,7 +1292,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w2', input: { taskIds: ['t2'] } } });
     // 第二个同类执行时才成组:计数 ×2+头流光
     const head = document.querySelector('.tool-group-head')!;
-    expect(head.textContent).toMatch(/Waited on tasks ×2|等待了 2 次任务/);
+    expect(head.textContent).toMatch(/Waited on tasks ×2|等待了 2 项任务/);
     expect(head.querySelector('.exec-running-text')).not.toBeNull();
     expect(document.querySelectorAll('.tool-group-members .entry-tool')).toHaveLength(2);
     expect(document.querySelector('.tool-ghost')).toBeNull(); // 成组原地显示,无渐收过程(2026-10-27 裁定)
@@ -1306,11 +1306,11 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'e1' } });
     fire({ type: 'tool-call', text: 'exec', ts: Date.now(), payload: { callId: 'e2', input: { command: 'pwd', kind: 'inspect' } } });
     fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'e2' } });
-    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Inspected ×2|查阅了 2 次/);
+    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Read files ×2|查阅了 2 次文件/);
     expect(document.querySelector('.tool-ghost')).toBeNull(); // 成组原地显示,无渐收过程(2026-10-27 裁定)
     fire({ type: 'tool-call', text: 'exec', ts: Date.now(), payload: { callId: 'e3', input: { command: 'cat app.log', kind: 'inspect' } } });
     // 运行中直进组:计数 ×3 实时增+头流光,无独立行无 ghost(成员行流光标签+命令同行)
-    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Inspected ×3|查阅了 3 次/);
+    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Read files ×3|查阅了 3 次文件/);
     expect(document.querySelector('.tool-group-head')!.querySelector('.exec-running-text')).not.toBeNull();
     expect(document.querySelectorAll('.tool-group-members .entry-tool')).toHaveLength(3);
     expect(document.querySelectorAll('.seg-inner > .entry-tool')).toHaveLength(0);
@@ -1318,7 +1318,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fire({ type: 'tool-result', text: 'hi', ts: Date.now(), payload: { callId: 'e3' } });
     // 完成:计数 ×3 恒定,流光退场;taxonomy 后 3 条只读 exec 仍归查阅组(2026-11-13 裁定),
     // 组名不因收束回到旧的「执行了 N 次命令」——上一条运行中断言同款
-    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Inspected ×3|查阅了 3 次/);
+    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Read files ×3|查阅了 3 次文件/);
     expect(document.querySelector('.tool-group-head')!.querySelector('.exec-running-text')).toBeNull();
     expect(document.querySelectorAll('.tool-group-members .entry-tool')).toHaveLength(3);
     expect(document.querySelectorAll('.seg-inner > .entry-tool')).toHaveLength(0);
@@ -1720,7 +1720,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fireTool('e1', 'exec', { command: 'git status', kind: 'inspect' });
     fireTool('g1', 'grep', { pattern: 'x' });
     const head = document.querySelector('.tool-group-head')!;
-    expect(head.textContent).toMatch(/Inspected ×3|查阅了 3 次/); // 三种查阅面同类合一
+    expect(head.textContent).toMatch(/Read files ×3|查阅了 3 次文件/); // 三种查阅面同类合一
     expect(document.querySelectorAll('.tool-group-head')).toHaveLength(1);
     // 搜索组:webfetch + websearch 相邻成组,与查阅组不同类(被非同类切断)
     fireTool('w1', 'websearch', { query: 'codex' });

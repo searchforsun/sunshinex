@@ -235,9 +235,10 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                       data-root={root} /* 2026-10-23:路径 tooltip 退役后,测试定位改走无视觉 data-root */
                       onClick={() => onToggleGroup(row)}
                     >
-                      {/* 项目位图标分流(2026-12-07 用户裁定「项目分组远程行=云图标 项目名 主机地址」):
-                          远程 Cloud/本地 Folder(开合换态);名后缀=主机地址(hostAddrById 按 hostId
-                          查表,档案缺/拉取失败静默降级零后缀)——远程徽标(☁+别名)形态就此退役 */}
+                      {/* 项目位图标分流(2026-12-07 用户裁定「项目分组远程行=云图标 项目名 主机标识」):
+                          远程 Cloud/本地 Folder(开合换态);名后缀=主机标识(2026-12-07 追加裁定「默认
+                          是主机名(别名),详情只在编辑/hover 露」——别名优先,缺别名回主机地址
+                          (hostAddrById 查表),双缺零后缀) */}
                       <span className="sx-ws-folder" aria-hidden="true">
                         {row.kind === 'remote' ? (
                           <Cloud size={16} strokeWidth={1.75} />
@@ -248,9 +249,12 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                         )}
                       </span>
                       <span className="ws-slug sx-ws-name">{wsName(row)}</span>
-                      {row.kind === 'remote' && row.hostId !== undefined && props.hostAddrById?.[row.hostId] !== undefined && (
-                        <span className="sx-ws-addr">{props.hostAddrById[row.hostId]}</span>
-                      )}
+                      {(() => {
+                        const alias = (row.hostName ?? '').trim();
+                        const addr = row.hostId !== undefined ? props.hostAddrById?.[row.hostId] : undefined;
+                        const suffix = alias !== '' ? alias : (addr ?? '');
+                        return suffix !== '' && row.kind === 'remote' && <span className="sx-ws-addr">{suffix}</span>;
+                      })()}
                     </button>
                     {/* 2026-10-28 用户裁定:计数徽章移出组头按钮,作为行内均匀项贴 ⋯ 簇左侧
                         (与行尾按钮同距同节奏;点击同切换组展开) */}

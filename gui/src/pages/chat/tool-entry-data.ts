@@ -70,13 +70,36 @@ export function mergeTodoBatches(batches: ReadonlyArray<TodoBatch>): TodoBatch[]
   return [...byGroup.values()].sort((x, y) => (x.updatedTs ?? x.ts) - (y.updatedTs ?? y.ts));
 }
 
+/** task_wait 等待类型判定(2026-12-07 用户裁定「区分等待后台命令/等待子智能体」):
+ *  逐 id 经映射解析 kind(exec=后台命令;undefined kind 或 spawn=子智能体;未入映射=不可辨)。
+ *  'exec'/'agent'=全类;'mixed'=显式数组混类或有可辨有不可辨;'any'=taskIds 非数组(含 null=等全部);
+ *  'unknown'=显式数组但无一可辨(回落泛称「等待任务」) */
+export type WaitClass = 'exec' | 'agent' | 'mixed' | 'any' | 'unknown';
+
+export function waitClassOf(taskIds: unknown, taskAgentOf: ((id: string) => { kind?: string } | undefined) | undefined): WaitClass {
+  if (!Array.isArray(taskIds) || taskIds.length === 0) return 'any';
+  let execs = 0;
+  let agents = 0;
+  for (const raw of taskIds) {
+    if (typeof raw !== 'string' || raw === '') continue;
+    const ref = taskAgentOf !== undefined ? taskAgentOf(raw) : undefined;
+    if (ref === undefined) continue;
+    if (ref.kind === 'exec') execs += 1;
+    else agents += 1;
+  }
+  if (execs === 0 && agents === 0) return 'unknown';
+  if (execs > 0 && agents > 0) return 'mixed';
+  return execs > 0 ? 'exec' : 'agent';
+}
+
 /** 工具折叠行动词双语展示单点(2026-11-05 用户裁定:EN 不再露原始工具名——两语都见名知意,
- *  EN 首字母大写;未登记工具(MCP 引入等)回退原名)。G14.216 zh 命名口径不变——读取/写入/执行/
- *  查阅/查找/搜索/抓取/停止/取消/分派/提问 + 加载技能、保存记忆、更新待办、等待任务、
+ *  EN 首字母大写;未登记工具(MCP 引入等)回退原名)。G14.216 zh 命名口径——读取/写入/执行/
+ *  搜索(grep,2026-12-07 用户裁定「工具思考行文案更自然」:行动词与运行态「正在搜索」同语言)/
+ *  查找/抓取/停止/取消/分派/提问 + 加载技能、保存记忆、更新待办、等待任务、
  *  检索知识库、创建任务、设置依赖、分派子智能体、加载智能体团队、加载子智能体 */
 const TOOL_VERBS: Record<string, { en: string; zh: string }> = {
   read: { en: 'Read', zh: '读取' }, write: { en: 'Write', zh: '写入' }, edit: { en: 'Edit', zh: '编辑' },
-  exec: { en: 'Exec', zh: '执行' }, grep: { en: 'Grep', zh: '查阅' }, glob: { en: 'Glob', zh: '查找' },
+  exec: { en: 'Exec', zh: '执行' }, grep: { en: 'Grep', zh: '搜索' }, glob: { en: 'Glob', zh: '查找' },
   skill: { en: 'Load skill', zh: '加载技能' }, webfetch: { en: 'Fetch', zh: '抓取' }, websearch: { en: 'Search', zh: '搜索' },
   memory_write: { en: 'Save memory', zh: '保存记忆' },
   todo_write: { en: 'Update todos', zh: '更新待办' }, worktree: { en: 'Worktree', zh: '工作树' },

@@ -78,9 +78,10 @@ const GROUP_KIND_OF: Record<string, ToolGroupKind> = {
 };
 
 const GROUP_META: Record<ToolGroupKind, { icon: LucideIcon; label: (n: number) => [string, string] }> = {
-  inspect: { icon: FolderSearch, label: (n) => [`Inspected ×${n}`, `查阅了 ${n} 次`] },
+  // 2026-12-07 用户裁定「工具思考行文案更自然」:聚合头带量词名词——「查阅了 N 次文件」「等待了 N 项任务」
+  inspect: { icon: FolderSearch, label: (n) => [`Read files ×${n}`, `查阅了 ${n} 次文件`] },
   websearch: { icon: Globe, label: (n) => [`Searched the web ×${n}`, `搜索了 ${n} 次网页`] },
-  wait: { icon: Hourglass, label: (n) => [`Waited on tasks ×${n}`, `等待了 ${n} 次任务`] },
+  wait: { icon: Hourglass, label: (n) => [`Waited on tasks ×${n}`, `等待了 ${n} 项任务`] },
 };
 
 /** 执行中判定(P11 与 ToolEntryView 折叠行同口径:三态 status 直读——md 占位判定退役) */
