@@ -553,7 +553,7 @@ export function SubagentsTab({
     el.scrollIntoView({ block: 'center' });
     markJumpHighlight(el);
   }, [focus, rows]);
-  const chrono = [...rows].sort((a, b) => a.ts - b.ts);
+  const chrono = [...rows].sort((a, b) => b.ts - a.ts); // 最新在上(与后台命令页同排序)
   const durOf = (r: import('../pages/chat/use-chat-derived').SubagentListRow): string =>
     fmtDur(Math.max(0, (r.endedAt ?? now) - r.ts));
   return (
@@ -583,7 +583,6 @@ export function SubagentsTab({
                   <span className={`tb-status-dot bg-${running ? 'running' : failed ? 'failed' : 'done'}`} aria-hidden="true" />
                   <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />
                   <span className="todo-card-goal" data-tip={r.name}>{r.name}</span>
-                  <span className="subagent-origin">{r.origin === 'sync' ? t('sync', '同步') : t('background', '后台')}</span>
                   <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
                     <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
                     {durOf(r)}

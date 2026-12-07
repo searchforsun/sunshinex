@@ -1,4 +1,4 @@
-import { Bot, ChevronRight, SquareTerminal } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Fragment, memo, useEffect, useState } from 'react';
 import { t } from '../../i18n';
 import type { ChatEntry } from '../../chat-reducer';
@@ -171,13 +171,25 @@ export const ToolEntryView = memo(function ToolEntryView({
           return { id, kind: kind as 'exec' | 'subagent' | undefined, name: taskNameOf !== undefined ? taskNameOf(id) : id };
         })
     : [];
-  /** task_wait 行动词按类型分型(2026-12-07 用户裁定):等待后台命令/等待子智能体/等待后台任务
-   *  (混类或 null=等全部);不可辨回落 zhToolName 泛称「等待任务」。office 模式沿用既有行不掺此型 */
+  /** task_wait 行动词(2026-12-07 用户裁定「一行一个目标,区分后台命令/子智能体」):逐目标按类
+   *  分型×运行/完成两态——运行态=正在等待后台命令/子智能体(流光),完成态=等待后台命令/子智能体;
+   *  不可辨回落泛称(等待任务/正在等待任务)。office 模式沿用既有行不掺此型 */
+  const waitLineVerb = toolName === 'task_wait' && !office
+    ? (kind: 'exec' | 'subagent' | undefined): string => {
+        if (executing) {
+          if (kind === 'exec') return t('Waiting for background commands', '正在等待后台命令');
+          if (kind === 'subagent') return t('Waiting for subagents', '正在等待子智能体');
+          return t('Waiting for tasks', '正在等待任务');
+        }
+        if (kind === 'exec') return t('Waited for background commands', '等待后台命令');
+        if (kind === 'subagent') return t('Waited for subagents', '等待子智能体');
+        return t('Wait for task', '等待任务');
+      }
+    : undefined;
+  /** 整行动词(null=等全部在跑,类不可辨):等待后台任务;运行态由 runningLabel 分型(正在等待后台任务) */
   const waitVerb = toolName === 'task_wait' && !office
     ? (() => {
         const c = waitClassOf(input.taskIds, taskAgentOf);
-        if (c === 'exec') return t('Waiting on background commands', '等待后台命令');
-        if (c === 'agent') return t('Waiting on subagents', '等待子智能体');
         if (c === 'mixed' || c === 'any') return t('Waiting on background tasks', '等待后台任务');
         return undefined;
       })()
@@ -345,7 +357,40 @@ export const ToolEntryView = memo(function ToolEntryView({
   // 只显说明:插件/MCP 类恒是;exec 仅办公模式(编程=说明头+命令明细)。跳转保留集(spawn/团队/文件/
   // 计划/待办/问询/等待团队任务)不吞——行内链接是入口(2026-11-07 用户裁定「发送团队消息两模式都可点」)
   const purposeOnly = purpose !== undefined && !isOfficeStandaloneTool(toolName) && (toolName !== 'exec' || office);
-  const collapsed = purposeOnly ? purposeHead : officeBare ? verbSpan : (
+  const collapsed = purposeOnly ? purposeHead : officeBare ? verbSpan
+    : toolName === 'task_wait' && !office && waitTasks.length > 0 ? (
+      /* 2026-12-07 用户裁定「一行一个目标=一行完整工具行,行距=普通工具行,完成显示同样结果」:
+         每目标一行(行图标+动词+名链接,gap 6px 同 .tool-summary),动词逐目标分型×两态;
+         回执仍挂整次调用(点任一行展开=该次调用输入与回执);链接路由随类型分立 */
+      <span className="tool-link-stack">
+        {waitTasks.map((task, i) => {
+          const verb = waitLineVerb !== undefined ? waitLineVerb(task.kind) : zhToolName(toolName);
+          return (
+            <span key={`${task.id}:${i}`} className="tool-wait-line">
+              <ToolIcon verb="task_wait" />
+              {executing ? (
+                <span className="tool-verb exec-running">
+                  <span className="exec-running-text">{verb}</span>
+                </span>
+              ) : (
+                <span className="tool-verb">{verb}</span>
+              )}
+              <span
+                role="button"
+                tabIndex={-1}
+                className="tool-file-base tool-agent-link tool-link-chip"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenTask?.(task.kind === 'subagent' ? `bgsub:${task.id}` : `bg:${task.id}`);
+                }}
+              >
+                {task.name}
+              </span>
+            </span>
+          );
+        })}
+      </span>
+    ) : (
     <>
       {verbSpan}
       {path !== undefined && (isWrite || toolName === 'read') ? (
@@ -625,42 +670,10 @@ export const ToolEntryView = memo(function ToolEntryView({
           ))}
         </span>
       ) : !hideTargetWhileRunning && toolName === 'task_wait' ? (
-        /* G14.167 折叠行带等待任务名(链接定位行;null=等全部在跑)。
-         * 2026-12-07 用户裁定「一行只显一个目标」:目标竖排堆叠,每行=类型小图标+名链接
-         * (后台命令开后台命令页签/子智能体开子智能体页签,路由随类型分立);回执仍挂整次调用 */
-        waitTasks.length > 0 && onOpenTask !== undefined ? (
-          <span className="tool-link-stack">
-            {waitTasks.map((task, i) => (
-              <span key={`${task.id}:${i}`} className="tool-link-line">
-                {task.kind === 'exec' ? (
-                  <SquareTerminal size={14} strokeWidth={1.75} aria-hidden="true" className="tool-link-kind" />
-                ) : task.kind === 'subagent' ? (
-                  <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="tool-link-kind" />
-                ) : null}
-                <span
-                  role="button"
-                  tabIndex={-1}
-                  className="tool-file-base tool-agent-link tool-link-chip"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenTask(task.kind === 'subagent' ? `bgsub:${task.id}` : `bg:${task.id}`);
-                  }}
-                >
-                  {task.name}
-                </span>
-              </span>
-            ))}
-          </span>
-        ) : (
-          <span className="tool-file-base tool-cmd">
-            {' '}
-            {waitTasks.length > 0
-              ? waitTasks.map((x) => x.name).join(', ')
-              : Array.isArray(input.taskIds)
-                ? ''
-                : t('all background tasks', '全部后台任务')}
-          </span>
-        )
+        /* G14.167 null=等全部在跑(显式数组的逐目标行走 collapsed 首分支,不经此处) */
+        <span className="tool-file-base tool-cmd">
+          {' '}{Array.isArray(input.taskIds) ? '' : t('all background tasks', '全部后台任务')}
+        </span>
       ) : !hideTargetWhileRunning && toolName === 'agent_team_task_wait' ? (
         /* 板等待:链接开智能体团队定位对应任务卡(与 task_wait 后台账本分立) */
         waitTasks.length > 0 && onOpenTask !== undefined ? (
@@ -799,7 +812,7 @@ export const ToolEntryView = memo(function ToolEntryView({
           }
         }}
       >
-        <ToolIcon verb={toolName} />
+        {!(toolName === 'task_wait' && waitTasks.length > 0) && <ToolIcon verb={toolName} />}
         {collapsed}
         {expandable && <ChevronRight className="tool-chev" size={14} strokeWidth={1.75} aria-hidden="true" />}
       </button>

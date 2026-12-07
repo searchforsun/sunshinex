@@ -418,7 +418,8 @@ export interface SubagentListRow {
 
 export function syncSubagentsOf(entries: readonly ChatEntry[]): SubagentListRow[] {
   const out: SubagentListRow[] = [];
-  for (const e of entries) {
+  for (let i = 0; i < entries.length; i += 1) {
+    const e = entries[i]!;
     if (e.kind !== 'tool' || e.name !== 'spawn') continue;
     const input = (e.input ?? {}) as Record<string, unknown>;
     const name = spawnNameOf(input);
@@ -427,6 +428,10 @@ export function syncSubagentsOf(entries: readonly ChatEntry[]): SubagentListRow[
     const receipt = e.result?.text ?? e.result?.full ?? '';
     if (backgroundTaskIdOf(receipt) !== undefined) continue;
     const status = e.status ?? 'done';
+    // 时长终点(2026-12-07 用户报障「同步子智能体执行时间对不上」):条目 ts=起点无终点字段——
+    // 近似=次条目 ts(转录后继事件时刻≥结果落定);无后继=在跑/尾条,时长实时跳
+    const next = entries[i + 1];
+    const endedAt = next !== undefined && (next.ts ?? 0) > (e.ts ?? 0) ? next.ts : undefined;
     out.push({
       key: e.key,
       name,
@@ -434,6 +439,7 @@ export function syncSubagentsOf(entries: readonly ChatEntry[]): SubagentListRow[
       origin: 'sync',
       status: status === 'pending' || status === 'running' ? 'running' : 'done',
       ts: e.ts ?? 0,
+      ...(endedAt !== undefined ? { endedAt } : {}),
     });
   }
   return out;

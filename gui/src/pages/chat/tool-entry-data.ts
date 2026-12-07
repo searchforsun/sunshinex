@@ -277,7 +277,7 @@ const RUNNING_LABELS: Record<string, [string, string]> = {
   create_agent_team: ['Creating team', '正在创建智能体团队'],
   update_agent_team_task: ['Updating team task', '正在更新团队任务'], get_agent_team_board: ['Reading team board', '正在查看团队看板'], probe: ['Probing', '正在探测'],
   send_agent_team_message: ['Sending team message', '正在发送团队消息'], get_task: ['Reading task', '正在读取任务'],
-  task_wait: ['Waiting for tasks', '正在等待任务'],
+  task_wait: ['Waiting for background tasks', '正在等待后台任务'], // null=等全部在跑(2026-12-07 用户裁定运行态动词分型,显式数组按目标类逐行)
   agent_team_task_wait: ['Waiting for team tasks', '正在等待团队任务'],
   task_stop: ['Stopping task', '正在停止任务'],
   agent_team_task_stop: ['Stopping team task', '正在停止团队任务'],
