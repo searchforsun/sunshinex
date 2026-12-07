@@ -3,10 +3,10 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { SessionRow, WorkspaceRow } from '../connection';
 import { t, useLanguage } from '../i18n';
 import { isRemoteExpose } from '../ui-util';
-import { Archive, ChevronRight, Folder, FolderOpen, FolderTree, MoreHorizontal, SquarePen, X } from 'lucide-react';
+import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHorizontal, SquarePen, X } from 'lucide-react';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
 import { SessionRowMenu } from './session-row-menu';
-import { FolderAddIcon, RemoteWsBadge, visibleWorkspaces, wsName } from './project-menu-util';
+import { FolderAddIcon, visibleWorkspaces, wsName } from './project-menu-util';
 
 /** 项目排序模式(2026-10-31 用户裁定三选):created=创建时间新→旧 / updated=更新时间新→旧 /
  *  natural=名称自然顺序;选择持久化 localStorage */
@@ -235,14 +235,22 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                       data-root={root} /* 2026-10-23:路径 tooltip 退役后,测试定位改走无视觉 data-root */
                       onClick={() => onToggleGroup(row)}
                     >
+                      {/* 项目位图标分流(2026-12-07 用户裁定「项目分组远程行=云图标 项目名 主机地址」):
+                          远程 Cloud/本地 Folder(开合换态);名后缀=主机地址(hostAddrById 按 hostId
+                          查表,档案缺/拉取失败静默降级零后缀)——远程徽标(☁+别名)形态就此退役 */}
                       <span className="sx-ws-folder" aria-hidden="true">
-                        {groupOpen ? <FolderOpen size={16} strokeWidth={1.75} /> : <Folder size={16} strokeWidth={1.75} />}
+                        {row.kind === 'remote' ? (
+                          <Cloud size={16} strokeWidth={1.75} />
+                        ) : groupOpen ? (
+                          <FolderOpen size={16} strokeWidth={1.75} />
+                        ) : (
+                          <Folder size={16} strokeWidth={1.75} />
+                        )}
                       </span>
-                      {/* 远程工作区徽标(Task 14,spec §9):Folder 旁 Monitor 小屏标+主机名小字
-                          (kind==='remote' 判据;hostName 空=仅徽标)——混排分组排序/折叠/归档/移除/
-                          钉选语义零改动,数据按现行 WorkspaceRow 出列 */}
-                      {row.kind === 'remote' && <RemoteWsBadge hostName={row.hostName} />}
                       <span className="ws-slug sx-ws-name">{wsName(row)}</span>
+                      {row.kind === 'remote' && row.hostId !== undefined && props.hostAddrById?.[row.hostId] !== undefined && (
+                        <span className="sx-ws-addr">{props.hostAddrById[row.hostId]}</span>
+                      )}
                     </button>
                     {/* 2026-10-28 用户裁定:计数徽章移出组头按钮,作为行内均匀项贴 ⋯ 簇左侧
                         (与行尾按钮同距同节奏;点击同切换组展开) */}

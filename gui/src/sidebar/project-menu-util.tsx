@@ -86,22 +86,11 @@ export function PlusAddIcon({ size = 16, strokeWidth = 2 }: { size?: number; str
   );
 }
 
-/** 远程工作区徽标(remote-workspace-ssh Task 14,spec §9;2026-12-07 用户裁定「非本机电脑显示
- *  云图标」——Monitor 小屏标换 Cloud):Folder 图标旁云小屏标 + 主机显示名小字(WorkspaceRow.
- *  hostName 透传;hostName 空=「主机已删」降级行,仅徽标零字)。
- *  项目分组组头单消费面(判定走行上 kind==='remote'——T7 数据面口径,不在本件重推 root 谓词)。
- *  尺寸 14(§13.1 规则 7 icon-min 源码扫描硬门:可点元素内图标 <14 即红;徽标居组头钮内,12 不合规) */
-export function RemoteWsBadge({ hostName }: { hostName?: string }): JSX.Element {
-  const named = hostName !== undefined && hostName !== '';
-  return (
-    <span className="sx-ws-remote" data-remote-ws="1">
-      <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
-      {named && <span className="sx-ws-host">{hostName}</span>}
-    </span>
-  );
-}
-
-/** G14.195 已读会话持久化(localStorage `sunshinex.seen-sessions`):id → 最近已读 updatedAt。
+/** 远程工作区徽标(remote-workspace-ssh Task 14)退役注(2026-12-07 用户裁定「项目分组远程行=
+ *  云图标 项目名 主机地址」):☁+别名小徽标形态撤——远程行渲染并入 ProjectsSection 组头
+ *  (Cloud 项目位图标+.sx-ws-addr 地址后缀),本件不再承载。
+ *
+ * G14.195 已读会话持久化(localStorage `sunshinex.seen-sessions`):id → 最近已读 updatedAt。
  *  刷新不再全员亮蓝点(原内存 Set「本次运行内」即清空);行 updatedAt 新于已读时刻即重新视为
  *  未读(真·未读)。容量封顶 200(超出丢最旧),存储满/禁用静默。 */
 const SEEN_KEY = 'sunshinex.seen-sessions';

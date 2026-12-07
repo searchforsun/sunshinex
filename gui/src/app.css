@@ -6009,11 +6009,9 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-remote-host-actions button:disabled { opacity: 0.5; cursor: default; }
 .sx-remote-host-done { margin: 0; color: var(--ok); font-size: calc(14px * var(--fz)); }
 
-/* ─── 远程工作区徽标(remote-workspace-ssh Task 14,spec §9):侧栏组头/下拉行/删除确认翻转 ─── */
-/* 组头 Folder 旁 Monitor 小屏标 + 主机显示名小字(hostName 空=仅徽标;随行基线不撑行高) */
-.sx-ws-remote { display: inline-flex; align-items: center; gap: 3px; flex: none; color: var(--fg-tertiary); }
-.sx-ws-remote svg { flex: none; }
-.sx-ws-host { font-size: calc(11px * var(--fz)); line-height: 1.2; color: var(--fg-tertiary); white-space: nowrap; }
+/* ─── 远程组头(2026-12-07 用户裁定「云图标 项目名 主机地址」;旧 ☁+别名徽标形态退役) ─── */
+/* 远程组头地址后缀:名尾弱化小字,越行省略 */
+.sx-ws-addr { margin-left: 2px; min-width: 0; flex: 0 1 auto; font-size: calc(11px * var(--fz)); line-height: 1.2; color: var(--fg-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 项目/工作目录下拉远程行前缀 Monitor 小屏标(公共项目组件 C2:前缀分流=本地 Folder/远程
    Monitor,旧「名尾徽标」随分流退役;类名沿用 proj-remote 测试锚零迁移) */
 .proj-pop .sx-menuitem .proj-remote { flex: none; display: inline-flex; color: var(--fg-tertiary); }

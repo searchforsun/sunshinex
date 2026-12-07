@@ -59,20 +59,27 @@ function renderProjects(rows: WorkspaceRow[] | null, over: Partial<Parameters<ty
   );
 }
 
-describe('ProjectsSection 远程工作区徽标(Task 14,spec §9)', () => {
-  it('组头徽标:kind=remote 组显 Monitor 徽标+主机名小字;本地组零徽标;主机名空=仅徽标', () => {
-    const { container } = renderProjects([localRow, remoteRow, remoteNoNameRow]);
-    // 两个远程组各一枚徽标;徽标内 svg(Monitor)在场
-    const badges = container.querySelectorAll('.sx-ws-remote');
-    expect(badges.length).toBe(2);
-    for (const b of badges) expect(b.querySelector('svg')).not.toBeNull();
-    // 主机名小字仅随有名字的远程组(web-01);无名远程组仅徽标零主机字
-    expect(screen.getByText('web-01')).toBeDefined();
-    expect(container.textContent).not.toContain('h2');
-    // 本地组头(.sx-ws-folder)无徽标伴随
+describe('ProjectsSection 远程组头(2026-12-07 用户裁定「云图标 项目名 主机地址」)', () => {
+  it('远程组=Cloud 图标+项目名+地址后缀;本地组=Folder 开合图标+零后缀;档案缺=零后缀静默降级', () => {
+    const { container } = renderProjects([localRow, remoteRow, remoteNoNameRow], {
+      hostAddrById: { h1: 'root@192.168.10.110' },
+    });
+    // 有档远程组(h1):地址后缀在场(名尾弱化小字)
+    const remHead = container.querySelector('[data-root="ssh://h1/home/u/proj"]');
+    expect(remHead).not.toBeNull();
+    expect(remHead!.querySelector('.sx-ws-addr')?.textContent).toBe('root@192.168.10.110');
+    // 无档远程组(h2,hostAddrById 缺键):零后缀静默降级
+    const noNameHead = container.querySelector('[data-root="ssh://h2/srv/x"]');
+    expect(noNameHead).not.toBeNull();
+    expect(noNameHead!.querySelector('.sx-ws-addr')).toBeNull();
+    // 本地组头:零地址后缀(本机项目不带设备段)
     const localHead = container.querySelector('[data-root="D:/w/loc"]');
     expect(localHead).not.toBeNull();
-    expect(localHead!.querySelector('.sx-ws-remote')).toBeNull();
+    expect(localHead!.querySelector('.sx-ws-addr')).toBeNull();
+    // 项目位图标分流:三组头 sx-ws-folder 内 svg 在场(远程 Cloud/本地 Folder)
+    for (const head of [remHead!, noNameHead!, localHead!]) {
+      expect(head.querySelector('.sx-ws-folder svg')).not.toBeNull();
+    }
   });
 
   it('组内会话行悬浮卡主机名:远程组行卡显主机名+Monitor;本地组行卡无主机行(信息卡开=开发者模式)', () => {
