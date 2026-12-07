@@ -76,6 +76,10 @@ export function mergeTodoBatches(batches: ReadonlyArray<TodoBatch>): TodoBatch[]
  *  'unknown'=显式数组但无一可辨(回落泛称「等待任务」) */
 export type WaitClass = 'exec' | 'agent' | 'mixed' | 'any' | 'unknown';
 
+/** 后台任务 id → 转录映射引用(名/提示词/类别):exec=后台命令、subagent=子智能体、undefined kind=未入映射。
+ *  等待行类型动词/聚合头分型/子智能体页共用此形(2026-12-07 用户裁定「区分等待后台命令/等待子智能体」) */
+export type TaskAgentRef = { name: string; prompt?: string; kind?: 'exec' | 'subagent' };
+
 export function waitClassOf(taskIds: unknown, taskAgentOf: ((id: string) => { kind?: string } | undefined) | undefined): WaitClass {
   if (!Array.isArray(taskIds) || taskIds.length === 0) return 'any';
   let execs = 0;
@@ -371,7 +375,7 @@ export function parseAskAnswer(result: string):
  *    容错同拍,剥后任务名映射/回执正则都能命中）；
  *  - 人名优先：taskAgentOf 转录映射（后台命令 purpose 名/后台 spawn goal 名）命中即用,命令原文
  *    （回执 label=exec 台账 label=命令行）只作无名 exec 的兜底 */
-export function taskOpNameOf(toolName: string, input: Record<string, unknown>, resultText: string, taskNameOf: ((id: string) => string | undefined) | undefined, taskAgentOf?: (id: string) => { name: string; prompt?: string; kind?: 'exec' } | undefined): string | undefined {
+export function taskOpNameOf(toolName: string, input: Record<string, unknown>, resultText: string, taskNameOf: ((id: string) => string | undefined) | undefined, taskAgentOf?: (id: string) => TaskAgentRef | undefined): string | undefined {
   if (!TASK_OP_TOOLS.has(toolName)) return undefined;
   const id = typeof input.taskId === 'string' && input.taskId !== '' ? input.taskId : undefined;
   if (id === undefined) return undefined;

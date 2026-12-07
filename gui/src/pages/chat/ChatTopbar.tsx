@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, Check, ChevronDown, Code2, Copy, GitCompare, Hourglass, ListTodo, MailOpen, MessagesSquare, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, Bot, Check, ChevronDown, Code2, Copy, GitCompare, ListTodo, MailOpen, MessagesSquare, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, SquareTerminal, UsersRound } from 'lucide-react';
 import { icons as vscodeIcons } from '@iconify-json/vscode-icons';
 import { t } from '../../i18n';
 import { editorIconCached, editorIconPut, isRemoteExpose, OPEN_DEFAULT_KEY } from '../../ui-util';
@@ -23,7 +23,7 @@ import { COPY_RESET_MS } from '../../use-copy-feedback';
  *  (挂载点去掉 collapsed 门);③幽灵钮化——无底色。
  *  G14.2xx 用户裁定:常显(旧「顶栏 hover 浮现」退役);三钮图标统一灰色转圈(待办钮的绿对号
  *  退役——对号读作「已完成数」与计数语义相反;todoActive 本就是 in_progress+pending 之和) */
-export type DynBlockKind = 'todo' | 'plan' | 'task' | 'bg';
+export type DynBlockKind = 'todo' | 'plan' | 'task' | 'bgcmd' | 'bgagent';
 export interface DynBlock {
   kind: DynBlockKind;
   count: number;
@@ -33,11 +33,13 @@ export interface DynBlock {
   state: 'running' | 'done';
 }
 
-const DYN_META: Record<DynBlockKind, { label: string; icon: typeof ListTodo; tab: 'tasks' | 'agents' | 'bgtasks' | 'plans' }> = {
+const DYN_META: Record<DynBlockKind, { label: string; icon: typeof ListTodo; tab: 'tasks' | 'agents' | 'bgtasks' | 'plans' | 'subagents' }> = {
   todo: { label: '待办', icon: ListTodo, tab: 'tasks' },
   plan: { label: '计划', icon: NotebookPen, tab: 'plans' },
   task: { label: '团队任务', icon: UsersRound, tab: 'agents' }, // 团队域=双人(2026-11-26;Bot 归子智能体)
-  bg: { label: '后台任务', icon: Hourglass, tab: 'bgtasks' },
+  // 后台两枚分立(2026-12-07 用户裁定「区分后台命令/子智能体」;子智能体钮开子智能体页签)
+  bgcmd: { label: '后台命令', icon: SquareTerminal, tab: 'bgtasks' },
+  bgagent: { label: '子智能体', icon: Bot, tab: 'subagents' },
 };
 
 /** 顶栏动态信息块(2026-11-11 用户裁定改版):最近两轮(中断轮额外回溯)每类「最后生效块」的终态——
@@ -45,7 +47,7 @@ const DYN_META: Record<DynBlockKind, { label: string; icon: typeof ListTodo; tab
  *  旧「运行中才显、收束即隐」行为退役 */
 function ChatDynButtons({ blocks, onOpenTab }: {
   blocks: readonly DynBlock[];
-  onOpenTab?: (type: 'tasks' | 'agents' | 'bgtasks' | 'plans') => void;
+  onOpenTab?: (type: 'tasks' | 'agents' | 'bgtasks' | 'plans' | 'subagents') => void;
 }): JSX.Element | null {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [tight, setTight] = useState(false);

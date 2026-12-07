@@ -91,7 +91,7 @@ export function ModeIcon({ mode, size = 13 }: { mode: 'read-only' | 'acceptEdits
 
 /** G14.95 slash 面板令牌解析:原语下沉 mention.ts(与 atomicRange 同族单点),原路径再导出保消费方 */
 
-export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSeeded, onOpenFile, onOpenDiff, onOpenTurnDiff, onOpenAgent, onOpenWeb, onRunInTerminal, onOpenMemory, onOpenLearned, onOpenTask, board, teams, members, onFork, onOpError, onOpenArtifacts, pendingGoal, onPendingGoalDone, root, onRenamed, onSideChat, fixedTitle, kindHint, sideChat, journalId, onTodos, initialInsert, initialInsertContent, onInsertConsumed, onTodoBatches, onOpenTab, agentTeamsOn = true, bgRunning = 0, chatMem, onSessionsMutated, pins, persistPins, menuClosed, onToggleMenu, nav, onRunStart, leaderFocus, onSideAsk, onTodoLocate, onOpenSession, onOpenSunx, onOpenSunxBubble, onOpenGroupChat, sunxPeerFocus, onSunxPeerFocusDone, onRewind, ptyIdFor, onPtyAllocated, onCloseDockTab }: ChatProps): JSX.Element {
+export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSeeded, onOpenFile, onOpenDiff, onOpenTurnDiff, onOpenAgent, onOpenWeb, onRunInTerminal, onOpenMemory, onOpenLearned, onOpenTask, board, teams, members, onFork, onOpError, onOpenArtifacts, pendingGoal, onPendingGoalDone, root, onRenamed, onSideChat, fixedTitle, kindHint, sideChat, journalId, onTodos, initialInsert, initialInsertContent, onInsertConsumed, onTodoBatches, onOpenTab, agentTeamsOn = true, bgCmdRunning = 0, bgAgentRunning = 0, chatMem, onSessionsMutated, pins, persistPins, menuClosed, onToggleMenu, nav, onRunStart, leaderFocus, onSideAsk, onTodoLocate, onOpenSession, onOpenSunx, onOpenSunxBubble, onOpenGroupChat, sunxPeerFocus, onSunxPeerFocusDone, onRewind, ptyIdFor, onPtyAllocated, onCloseDockTab }: ChatProps): JSX.Element {
   /** G14.213 滚动位存档键:journal 档案 id(稳定)优先,缺省回落 sessionId(测试桩/旁路面) */
   const archiveKey = journalId !== undefined && journalId !== '' ? journalId : sessionId;
   /** 通道会话信息(2026-11-22 用户裁定系列):journalId 命中绑定档 → 空态平台图标 hero、
@@ -403,7 +403,7 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   const planCards = useMemo(() => cards.filter((c) => c.kind === 'plan-approval'), [cards]);
 
   // 顶栏动态信息块+最近两轮快照+轮内步数 tokens 基线差收口 use-chat-dyn-blocks(D62 批I)
-  const { dynBlocks, liveSteps, liveTokens } = useChatDynBlocks({ entries: chat.entries, board, todoTotal, todoActive, taskDone, taskRunning, planCardCount: planCards.length, bgRunning, agentTeamsOn, running, sessionId, chatSteps: chat.steps, chatTokens: chat.tokens });
+  const { dynBlocks, liveSteps, liveTokens } = useChatDynBlocks({ entries: chat.entries, board, todoTotal, todoActive, taskDone, taskRunning, planCardCount: planCards.length, bgCmdRunning, bgAgentRunning, agentTeamsOn, running, sessionId, chatSteps: chat.steps, chatTokens: chat.tokens });
   /** G14.74 回到底部钮:非贴底即显(滚动 handler 里置态,值不变时 React 自动跳过重渲染) */
   const [atBottom, setAtBottom] = useState(scrollRestoreRef.current === null); // G14.212 恢复中非贴底:跳底钮即显
   /** 等待模型待态(2026-10-27):idle 提交被接受→run-open 落地之间的空窗计时——上游首 token

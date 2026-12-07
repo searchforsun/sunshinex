@@ -32,8 +32,7 @@ export interface RenameWorkspaceConn {
   renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
 }
 
-/** 编辑快照(行全形;设备/文件夹禁用展示的标签合成源)。addr=主机地址串(user@ip,2026-12-07
- *  用户裁定「详情在编辑时露」——设备行=别名 · 地址;别名缺省回 hostId) */
+/** 编辑快照(行全形;设备/文件夹禁用展示的标签合成源) */
 export interface WorkspaceEditSnapshot {
   slug: string;
   root: string;
@@ -41,7 +40,6 @@ export interface WorkspaceEditSnapshot {
   kind?: 'local' | 'remote';
   hostId?: string;
   hostName?: string;
-  addr?: string;
 }
 
 /** 项目名称上限:60 UTF-16 码元(native maxLength 计数单位),与后端 WORKSPACE_NAME_MAX=60 对齐 */
@@ -125,17 +123,13 @@ export function useRenameWorkspace(
             />
           </ModalField>
           {/* ---- 设备(禁用展示:归属可见不可改——编辑不改执行位置,迁移=删除重建;图标分流
-                  远程 Cloud/本地 Monitor。2026-12-07 用户裁定「详情在编辑时露」:远程行=
-                  别名 · 地址(别名缺省回 hostId,地址随快照在场才显) ---- */}
+                  远程 Cloud/本地 Monitor;显示=主机别名(缺档回 hostId),地址详情不在此露
+                  (2026-12-07 用户裁定:编辑面保持别名,详情只在侧栏 hover 卡露) ---- */}
           <ModalField label={t('Device', '设备')}>
             <div className="sx-pcd-picked sx-pcd-locked">
               {target.kind === 'remote' ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
               <span className="dirpicker-path">
-                {(() => {
-                  if (target.kind !== 'remote') return t('This PC', '此电脑');
-                  const alias = (target.hostName ?? '').trim() !== '' ? (target.hostName ?? '').trim() : (target.hostId ?? '');
-                  return target.addr !== undefined && target.addr !== '' ? `${alias} · ${target.addr}` : alias;
-                })()}
+                {target.kind === 'remote' ? (target.hostName ?? target.hostId ?? '') : t('This PC', '此电脑')}
               </span>
             </div>
           </ModalField>
@@ -175,8 +169,7 @@ export function useRenameWorkspace(
   return { beginRename, renameDialog };
 }
 
-/** 供调用方合成快照的便利函数(slug 必带;name 缺省回 basename——别名优先由调用方先行;
- *  addr 可选透传=编辑弹窗设备行详情段数据源) */
+/** 供调用方合成快照的便利函数(slug 必带;name 缺省回 basename——别名优先由调用方先行) */
 export function workspaceEditSnapshot(row: {
   slug: string;
   root?: string;
@@ -184,7 +177,6 @@ export function workspaceEditSnapshot(row: {
   kind?: 'local' | 'remote';
   hostId?: string;
   hostName?: string;
-  addr?: string;
 }): WorkspaceEditSnapshot {
   const alias = (row.name ?? '').trim();
   return {
@@ -194,6 +186,5 @@ export function workspaceEditSnapshot(row: {
     ...(row.kind !== undefined ? { kind: row.kind } : {}),
     ...(row.hostId !== undefined ? { hostId: row.hostId } : {}),
     ...(row.hostName !== undefined ? { hostName: row.hostName } : {}),
-    ...(row.addr !== undefined ? { addr: row.addr } : {}),
   };
 }

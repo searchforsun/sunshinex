@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, FolderSearch, Globe, Hourglass, type LucideIcon } from 'lucide-react';
 import { t } from '../../i18n';
+import { waitClassOf } from './tool-entry-data';
 import type { ChatEntry } from '../../chat-reducer';
 import { useConciseMode } from '../../concise-mode';
 
@@ -62,12 +63,15 @@ function ConciseIcon(): JSX.Element {
  *  成员保持出牌顺序,非同类行/思考行天然切断分组;编辑/写入行携 diff 统计与文件身份,恒独立
  *  不聚合（2026-10-22 用户裁定）。
  *  2026-11-13 用户裁定分组 taxonomy(「查阅 还是 执行…影响大的不能折叠,有交互的不能折叠」):
- *  - 查阅组 inspect=read/grep/glob/exec(kind='inspect' 显式声明)——「查阅了 N 次」
+ *  - 查阅组 inspect=read/grep/glob/exec(kind='inspect' 显式声明)——「查阅了 N 次文件」
  *  - 网页搜索组 websearch=webfetch/websearch——「搜索了 N 次网页」
- *  - 等待组 wait=task_wait——「等待了 N 次任务」(不变)
+ *  - 等待组 wait=task_wait——按等待类型分头(2026-12-07 用户裁定「区分等待后台命令/等待子
+ *    智能体」):wait:exec=「等待后台命令 ×N」/wait:agent=「等待子智能体 ×N」/wait:mixed
+ *    (混类或 null=等全部)=「等待后台任务 ×N」/wait(无一可辨,旧档/桩)=「等待了 N 项任务」;
+ *    相邻同类才成组,类型异即切断
  *  - **执行类 exec(kind='execute'/缺声明)不折叠**:产生副作用的命令影响大,每条独立原生行;
  *    类型由模型在调用时声明(schema kind 枚举),前端零文本猜测 */
-type ToolGroupKind = 'inspect' | 'websearch' | 'wait';
+type ToolGroupKind = 'inspect' | 'websearch' | 'wait' | 'wait:exec' | 'wait:agent' | 'wait:mixed';
 
 /** 聚合面工具清单（查阅/网页搜索/等待三类高频噪声行；spawn、task 系、ask 等语义行与编辑/写入行
  *  （携 diff 统计）与**执行类 exec** 保持独立不聚合） */
@@ -78,10 +82,14 @@ const GROUP_KIND_OF: Record<string, ToolGroupKind> = {
 };
 
 const GROUP_META: Record<ToolGroupKind, { icon: LucideIcon; label: (n: number) => [string, string] }> = {
-  // 2026-12-07 用户裁定「工具思考行文案更自然」:聚合头带量词名词——「查阅了 N 次文件」「等待了 N 项任务」
+  // 2026-12-07 用户裁定「工具思考行文案更自然」:聚合头带量词名词——「查阅了 N 次文件」;
+  // 等待头按类型分立(同裁定「区分等待后台命令/等待子智能体」),不可辨回落泛称
   inspect: { icon: FolderSearch, label: (n) => [`Read files ×${n}`, `查阅了 ${n} 次文件`] },
   websearch: { icon: Globe, label: (n) => [`Searched the web ×${n}`, `搜索了 ${n} 次网页`] },
   wait: { icon: Hourglass, label: (n) => [`Waited on tasks ×${n}`, `等待了 ${n} 项任务`] },
+  'wait:exec': { icon: Hourglass, label: (n) => [`Waited on background commands ×${n}`, `等待后台命令 ×${n}`] },
+  'wait:agent': { icon: Hourglass, label: (n) => [`Waited on subagents ×${n}`, `等待子智能体 ×${n}`] },
+  'wait:mixed': { icon: Hourglass, label: (n) => [`Waited on background tasks ×${n}`, `等待后台任务 ×${n}`] },
 };
 
 /** 执行中判定(P11 与 ToolEntryView 折叠行同口径:三态 status 直读——md 占位判定退役) */
@@ -89,7 +97,7 @@ function executingOf(entry: ChatEntry): boolean {
   return entry.status === 'pending' || entry.status === 'running';
 }
 
-function groupKindOf(entry: ChatEntry): ToolGroupKind | undefined {
+function groupKindOf(entry: ChatEntry, taskAgentOf: ((id: string) => { kind?: string } | undefined) | undefined): ToolGroupKind | undefined {
   if (entry.name === undefined) return undefined;
   if (entry.name === 'exec') {
     // exec 分组读**模型显式声明**(2026-11-13 用户裁定「让模型自己调用 exec 时指定类型」):schema
@@ -97,7 +105,16 @@ function groupKindOf(entry: ChatEntry): ToolGroupKind | undefined {
     const declared = entry.input !== undefined ? (entry.input as Record<string, unknown>).kind : undefined;
     return declared === 'inspect' ? 'inspect' : undefined;
   }
-  return GROUP_KIND_OF[entry.name];
+  const base = GROUP_KIND_OF[entry.name];
+  if (entry.name === 'task_wait' && base === 'wait') {
+    // 等待组按类型分头(2026-12-07 用户裁定):相邻同类才成组——类型异即切断为另一组头
+    const c = waitClassOf(entry.input !== undefined ? (entry.input as Record<string, unknown>).taskIds : undefined, taskAgentOf);
+    if (c === 'exec') return 'wait:exec';
+    if (c === 'agent') return 'wait:agent';
+    if (c === 'mixed' || c === 'any') return 'wait:mixed';
+    return 'wait';
+  }
+  return base;
 }
 
 /** 段内相邻折叠节点：entry=思考/隐正文（切断相邻性），tool=单行（非聚合面/完成段计数 1），group=聚合 */
@@ -109,7 +126,7 @@ type SegNode =
 /** 段内相邻折叠（纯函数，出牌顺序即成员顺序）：连续同类工具行 >1 折成组，其余保持单行。
  *  2026-10-25 用户裁定（替代「运行中段 1 条即成组」）：单条（含运行中）恒原生行——执行中单行
  *  自带流光标签；第二个同类工具行出牌才成组，聚合计数不小于 2 */
-export function buildSegNodes(seg: ChatEntry[]): SegNode[] {
+export function buildSegNodes(seg: ChatEntry[], taskAgentOf?: (id: string) => { kind?: string } | undefined): SegNode[] {
   const nodes: SegNode[] = [];
   let open: { kind: ToolGroupKind; entries: ChatEntry[] } | null = null;
   const flush = (): void => {
@@ -127,7 +144,7 @@ export function buildSegNodes(seg: ChatEntry[]): SegNode[] {
       nodes.push({ type: 'entry', entry });
       continue;
     }
-    const kind = groupKindOf(entry);
+    const kind = groupKindOf(entry, taskAgentOf);
     if (kind !== undefined && open !== null && open.kind === kind) {
       open.entries.push(entry);
       continue;
@@ -167,6 +184,7 @@ function segPropsEqual(prev: ToolSegBlockProps, next: ToolSegBlockProps): boolea
   return prev.seg.length === next.seg.length
     && prev.seg.every((e, i) => e === next.seg[i])
     && prev.closed === next.closed
+    && prev.taskAgentOf === next.taskAgentOf
     && prev.runFolded === next.runFolded
     && prev.renderTool === next.renderTool
     && prev.renderThinking === next.renderThinking
@@ -177,6 +195,8 @@ function segPropsEqual(prev: ToolSegBlockProps, next: ToolSegBlockProps): boolea
 interface ToolSegBlockProps {
   seg: ChatEntry[];
   closed: boolean;
+  /** 等待类型解析(task_wait 聚合头分型,2026-12-07 用户裁定;App 转录映射,MessageList 稳定化直穿) */
+  taskAgentOf?: (id: string) => { kind?: string } | undefined;
   /** 在途轮已被折叠(2026-11-26 用户裁定「运行中折叠=取最后一个正文和一个工具/思考行,不管
    *  这个工具/思考行是什么形式」):该段不加简洁折叠层——末条工具/思考行按展开态本来的样子
    *  直接显示(工具行/思考行/逃逸行各是自己),不套「运行了命令 · 查阅了文件」汇总头 */
@@ -195,6 +215,7 @@ interface ToolSegBlockProps {
 export const ToolSegBlock = memo(function ToolSegBlock({
   seg,
   closed,
+  taskAgentOf,
   runFolded,
   renderTool,
   renderThinking,
@@ -204,7 +225,7 @@ export const ToolSegBlock = memo(function ToolSegBlock({
   /** 简洁折叠面判定(段内含并入面工具行才加折叠层;逃逸行恒独立) */
   const concise = useConciseMode();
   const foldableEarly = concise && isConciseFoldableSeg(seg);
-  const nodes = buildSegNodes(seg);
+  const nodes = buildSegNodes(seg, taskAgentOf);
   /** 展开态（聚合头点击）：gkey 集合——键含首成员 key，计数增长键不变、展开态跨渲染保持 */
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   /** 聚合头锚定 rAF 句柄（卸载清理；窗口自终止） */

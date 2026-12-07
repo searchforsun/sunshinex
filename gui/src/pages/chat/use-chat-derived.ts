@@ -173,7 +173,7 @@ export { isComputerUseControlTool };
 
 export function useChatDerived(deps: ChatDerivedDeps): {
   taskNameOf: (id: string) => string;
-  taskAgentOf: (id: string) => { name: string; prompt?: string; kind?: 'exec' } | undefined;
+  taskAgentOf: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined;
   teamNameOf: (ref: string) => string;
   todoBatches: TodoBatch[];
   todoActive: number;
@@ -430,7 +430,7 @@ export function syncSubagentsOf(entries: readonly ChatEntry[]): SubagentListRow[
       name,
       ...(typeof input.prompt === 'string' && input.prompt !== '' ? { prompt: input.prompt } : {}),
       origin: 'sync',
-      status: status === 'pending' || status === 'running' ? 'running' : status === 'failed' ? 'failed' : 'done',
+      status: status === 'pending' || status === 'running' ? 'running' : 'done',
       ts: e.ts ?? 0,
     });
   }

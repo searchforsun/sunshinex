@@ -737,7 +737,7 @@ function AppShell(): JSX.Element {
   /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H);
    *  4A-5:mergedAgentActivities 自 services 解耦,经 AgentActivitiesContext 下发——子智能体桶
    *  高频整替只重渲染 'agent' 订阅页签,不再打穿全页签体 memo */
-  const { onActivateTab, onTabMeta, services, mergedAgentActivities, bgRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
+  const { onActivateTab, onTabMeta, services, mergedAgentActivities, bgCmdRunningCount, bgAgentRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
   const activeTab = tabState.tabs.find((t) => t.uid === tabState.activeUid) ?? null;
 
   /** 右栏开合(从 WindowControls 内联抽单点):搜索「操作」分类与窗控钮共用同一语义 */
@@ -896,7 +896,8 @@ function AppShell(): JSX.Element {
     openTabLit,
     openArtifactsTab,
     agentTeamsOn,
-    bgRunningCount,
+    bgCmdRunningCount,
+    bgAgentRunningCount,
     projection,
     setTodoBatches,
     leaderFocus,

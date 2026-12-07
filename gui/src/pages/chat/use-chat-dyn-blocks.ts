@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatEntry } from '../../chat-reducer';
 import type { ChatProps } from './chat-types';
 
-export type DynBlockKind = 'todo' | 'plan' | 'task' | 'bg';
+export type DynBlockKind = 'todo' | 'plan' | 'task' | 'bgcmd' | 'bgagent';
 
 /** 末个谓词命中条目(倒序 for 单点,4B-1:取代 [...entries].reverse().find 的 O(N) 全列拷贝) */
 function lastBy<T extends ChatEntry>(entries: readonly ChatEntry[], pred: (e: ChatEntry) => boolean): T | undefined {
@@ -21,7 +21,7 @@ function lastBy<T extends ChatEntry>(entries: readonly ChatEntry[], pred: (e: Ch
  * 团队任务「最近一个版」计数(2026-11-11 用户裁定):最近两轮的 run 窗口内按 createdAt 归位,
  * 取最近一个有创建的窗口的任务数(一个版=一次编排创建的一批);捕获面与显示面共用。
  */
-export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDone, taskRunning, planCardCount, bgRunning, agentTeamsOn, running, sessionId, chatSteps, chatTokens }: {
+export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDone, taskRunning, planCardCount, bgCmdRunning, bgAgentRunning, agentTeamsOn, running, sessionId, chatSteps, chatTokens }: {
   entries: ChatEntry[];
   board: ChatProps['board'];
   todoTotal: number;
@@ -29,7 +29,8 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
   taskDone: number;
   taskRunning: boolean;
   planCardCount: number;
-  bgRunning: number;
+  bgCmdRunning: number;
+  bgAgentRunning: number;
   agentTeamsOn: boolean;
   running: boolean;
   sessionId: string;
@@ -121,7 +122,9 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
     if (todoTotal > 0 && todoInWindow) live.push({ kind: 'todo', count: todoTotal, done: todoTotal - todoActive, running: running && todoActive > 0 });
     if (sawPlanInRun) live.push({ kind: 'plan', count: 1, done: 0, running: planCardCount > 0 });
     if (agentTeamsOn && taskCount > 0) live.push({ kind: 'task', count: taskCount, done: taskDone, running: taskRunning });
-    if (bgRunning > 0) live.push({ kind: 'bg', count: bgRunning, done: 0, running: true });
+    // 后台两枚分立(2026-12-07 用户裁定「区分后台命令/子智能体」):各有在跑才显示,数量=在跑数
+    if (bgCmdRunning > 0) live.push({ kind: 'bgcmd', count: bgCmdRunning, done: 0, running: true });
+    if (bgAgentRunning > 0) live.push({ kind: 'bgagent', count: bgAgentRunning, done: 0, running: true });
     const byKind = new Map<string, { kind: DynBlockKind; count: number; done: number; state: 'running' | 'done' }>();
     for (const b of live) {
       const prev = byKind.get(b.kind);
@@ -129,7 +132,7 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
       byKind.set(b.kind, { kind: b.kind, count: b.count, done: b.done, state: b.running ? 'running' : 'done' });
     }
     return [...byKind.values()];
-  }, [running, todoActive, todoTotal, todoInWindow, sawPlanInRun, planCardCount, entries, board, taskRunning, bgRunning, agentTeamsOn, runBlocksHistory]);
+  }, [running, todoActive, todoTotal, todoInWindow, sawPlanInRun, planCardCount, entries, board, taskRunning, bgCmdRunning, bgAgentRunning, agentTeamsOn, runBlocksHistory]);
   const dynBlocks = useMemo(() => {
     const prev = dynBlocksPrevRef.current;
     if (prev.length === dynBlocksComputed.length && prev.every((p, i) => {

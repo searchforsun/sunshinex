@@ -1872,6 +1872,13 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   white-space: nowrap;
 }
 .tool-link-sep { color: var(--fg-tertiary); flex: none; }
+/* task_wait 等待行竖排堆叠(2026-12-07 用户裁定「一行只显一个目标」):每行=类型小图标(终端=后台
+   命令/机器人=子智能体)+名链接;行容器允许换行(堆叠块占满整行,动词行在上) */
+.tool-link-stack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; flex: 1 1 100%; }
+.tool-link-line { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; max-width: 100%; }
+.tool-link-line .tool-link-chip { flex: 0 1 auto; }
+.tool-link-kind { color: var(--fg-tertiary); flex: none; align-self: center; }
+.tool-summary-stack { flex-wrap: wrap; row-gap: 1px; }
 .tool-link-chip {
   flex: 0 1 auto;
   min-width: 3ch;

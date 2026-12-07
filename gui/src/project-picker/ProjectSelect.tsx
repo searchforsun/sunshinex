@@ -248,12 +248,10 @@ export function ProjectSelect({
               label: t('Edit workspace project', '编辑工作区项目'),
               icon: <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />,
               onSelect: () => {
-                // 编辑快照按 slug 回查全形行(设备/文件夹禁用展示的标签合成源);addr=主机地址串
-                // (2026-12-07 用户裁定「详情在编辑时露」,挂载期已拉的 hosts 清单查表)
+                // 编辑快照按 slug 回查全形行(设备/文件夹禁用展示的标签合成源)
                 const row = rows.find((x) => x.slug === rowMenu.slug);
                 if (row === undefined) return;
-                const addr = (hosts ?? []).find((h) => h.id === row.hostId)?.host;
-                beginRename(workspaceEditSnapshot({ ...row, ...(addr !== undefined ? { addr } : {}) }));
+                beginRename(workspaceEditSnapshot(row));
               },
             },
           ]}

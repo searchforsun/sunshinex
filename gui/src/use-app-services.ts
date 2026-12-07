@@ -19,7 +19,7 @@ import type { TodoBatch, ChatSink } from './pages/Chat';
  * 零依赖稳定——services useMemo 不因回写重建;欢迎页页签落 '@welcome' 草稿座,uid 全局唯一
  * 双座都试);智能体团队刷新(快照整替 board/teams/team/delegations,seq 门防吞增量);side
  * 快照并入主投影(2026-11-07「辅助投影挂主对话下」持久化面,开会话/辅助对账落定逐 side 并集
- * 合并)+ memo 派生值面(bgRunningCount/projectNameOfOpenRoot——ChatMemo/TabStripMemo 下发;4A-5 起
+ * 合并)+ memo 派生值面(bgCmdRunningCount/bgAgentRunningCount/projectNameOfOpenRoot——ChatMemo/TabStripMemo 下发;4A-5 起
  *  mergedAgentActivities 亦外提为独立 memo 值经 AgentActivitiesContext 下发——子智能体桶整替
  *  不再换 services 引用身份,页签体 memo 不再被打穿)。
  */
@@ -52,7 +52,8 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
   /** 4A-5 子智能体活动合并桶(自 services 解耦;App 经 AgentActivitiesContext 下发——高频整替
    *  不再击穿 services 引用身份) */
   mergedAgentActivities: AgentActivities;
-  bgRunningCount: number;
+  bgCmdRunningCount: number;
+  bgAgentRunningCount: number;
   projectNameOfOpenRoot: string | undefined;
 } {
   /** 任务板停钮：pending|running → boardStop。失败倒 Chat error 条。 */
@@ -120,7 +121,9 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
     };
   }, [openSessionId, sideListing, mergeSideSnapshot, connRef, sideParentRef]);
   /** memo 值面(2026-11-16 流畅轮):ChatMemo/TabStripMemo 下发的派生数值——useMemo 免内联重建 */
-  const bgRunningCount = useMemo(() => bgTasks.filter((r) => r.status === 'running').length, [bgTasks]);
+  // 顶栏后台计数按类分立(2026-12-07 用户裁定「区分后台命令/子智能体」):exec=后台命令、subagent=子智能体
+  const bgCmdRunningCount = useMemo(() => bgTasks.filter((r) => r.status === 'running' && r.kind === 'exec').length, [bgTasks]);
+  const bgAgentRunningCount = useMemo(() => bgTasks.filter((r) => r.status === 'running' && r.kind === 'subagent').length, [bgTasks]);
   const projectNameOfOpenRoot = useMemo(
     () => (openRoot !== '' ? pathBasename(openRoot.replace(/[\/]+$/, '')) : undefined),
     [openRoot],
@@ -162,5 +165,5 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
     }),
     [projection, stopTask, onTabMeta, openSessionId, todoBatches, seededTodoBatches, taskFocus, openTaskFocus, todoLocateSig, refreshBoard, bgTasks, openLeaderBubble],
   );
-  return { onActivateTab, onTabMeta, services, mergedAgentActivities, bgRunningCount, projectNameOfOpenRoot };
+  return { onActivateTab, onTabMeta, services, mergedAgentActivities, bgCmdRunningCount, bgAgentRunningCount, projectNameOfOpenRoot };
 }

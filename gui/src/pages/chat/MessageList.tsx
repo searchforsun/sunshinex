@@ -91,7 +91,7 @@ export interface MessageListProps {
   readonly onOpenTask?: (ref: string) => void;
   readonly taskNameOf: (id: string) => string;
   /** 后台任务 id → 子智能体(办公模式等待行链接转录页;use-chat-derived taskAgentResolverOf) */
-  readonly taskAgentOf?: (id: string) => { name: string; prompt?: string; kind?: 'exec' } | undefined;
+  readonly taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined;
   readonly teamNameOf?: (ref: string) => string;
   readonly teams?: readonly { teamId: string; name: string }[];
   readonly collapsedRuns: ReadonlySet<string>;
@@ -1258,6 +1258,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
           key={u.key}
           seg={segEntries}
           closed={hiddenKeys.has(segEntries[0]!.key)}
+          taskAgentOf={taskAgentOfStable}
           runFolded={liveRunSegs.has(u.key)}
           renderTool={renderTool}
           renderThinking={renderThinking}
