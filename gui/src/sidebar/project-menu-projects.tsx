@@ -61,6 +61,8 @@ interface ProjectsSectionProps {
   /** 远程设备地址映射(hostId→档案 host 串 user@hostname/ip;公共项目组件 C3 hover 设备行数据源,
    *  ProjectMenu 按 remoteHosts join 合成;可选——缺席设备行只显主机名/通用标) */
   readonly hostAddrById?: Record<string, string>;
+  /** 主机连接状态 join 表(2026-12-07 用户裁定「hover 信息也显示连接状态」;hostId→池观测态) */
+  readonly hostStateById?: Record<string, 'ready' | 'idle' | 'connecting' | 'error'>;
   readonly activeRoot: string;
   readonly activeSessionId: string;
   readonly runningIds: ReadonlySet<string>;
@@ -348,6 +350,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                                 // 设备地址(C3,2026-12-06 用户裁定「hover 加所属设备 ip 用户」):ProjectMenu 按
                                 // remoteHosts join 合成 hostId→host 串透传;缺映射=设备行只显主机名/通用标
                                 ...(row.kind === 'remote' && row.hostId !== undefined && props.hostAddrById?.[row.hostId] !== undefined ? { deviceAddr: props.hostAddrById[row.hostId] } : {}),
+                                ...(row.kind === 'remote' && row.hostId !== undefined && props.hostStateById?.[row.hostId] !== undefined ? { deviceState: props.hostStateById[row.hostId] } : {}),
                               }}
                               updatedAt={sr.updatedAt}
                               active={active}

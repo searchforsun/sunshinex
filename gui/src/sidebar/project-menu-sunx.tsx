@@ -50,6 +50,8 @@ interface SunxSectionProps {
   /** 远程设备地址映射(hostId→档案 host 串;C3 hover 设备行数据源,ProjectMenu join 透传;
    *  可选——缺席设备行只显「远程工作区」通用标) */
   readonly hostAddrById?: Record<string, string>;
+  /** 主机连接状态 join 表(2026-12-07 用户裁定「hover 信息也显示连接状态」) */
+  readonly hostStateById?: Record<string, 'ready' | 'idle' | 'connecting' | 'error'>;
 }
 
 interface GroupView {
@@ -266,7 +268,8 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                           ...(isRemoteRoot(sr.root ?? '') && (() => {
                             try {
                               const hid = parseRemoteRoot(sr.root ?? '').hostId;
-                              return hid !== undefined && props.hostAddrById?.[hid] !== undefined ? { deviceAddr: props.hostAddrById[hid] } : {};
+                              const st = props.hostStateById?.[hid];
+                              return hid !== undefined && props.hostAddrById?.[hid] !== undefined ? { deviceAddr: props.hostAddrById[hid], ...(st !== undefined ? { deviceState: st } : {}) } : {};
                             } catch { return {}; }
                           })()) }}
                         updatedAt={sr.updatedAt}

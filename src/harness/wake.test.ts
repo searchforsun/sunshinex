@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import { buildHarness } from '../runtime';
 import { wakeHintSuffix, WAKE_HINT } from './tasks';
 
-test('harness wake 接缝：终态分流 onFinished；stopped 不分流；wakeHint 装配', () => {
+test('harness wake 接缝：终态全量分流 onFinished(stopped 纳入,2026-12-07 用户裁定「异常结束也要支持唤醒」)；wakeHint 装配', () => {
   const seen: Array<{ id: string; status: string }> = [];
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bgwake-'));
   const h = buildHarness(root, { wake: { onFinished: (t) => seen.push({ id: t.id, status: t.status }), hint: true } });
@@ -17,7 +17,10 @@ test('harness wake 接缝：终态分流 onFinished；stopped 不分流；wakeHi
   h.tasks.finish(t1.id, 'done');
   const t2 = h.tasks.submit({ kind: 'exec', label: 'cmd2', ownerRun: 'main' });
   h.tasks.finish(t2.id, 'stopped', { marker: '[stopped: process exit]' });
-  assert.deepEqual(seen, [{ id: t1.id, status: 'done' }]); // stopped 不分流
+  assert.deepEqual(seen, [
+    { id: t1.id, status: 'done' },
+    { id: t2.id, status: 'stopped' },
+  ]); // 终态全量分流(含 stopped)
   assert.equal(h.tasks.wakeHint, true);
   assert.equal(wakeHintSuffix(h.tasks), WAKE_HINT); // currentOwner 缺省 main
 });

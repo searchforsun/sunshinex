@@ -359,6 +359,15 @@ export class GuiDaemon {
       hosts!, // 真池分支(缺 opts.remotePool)此刻档案必已建——上行的 undefined 分支只在假池时触达
       { launcher: createLauncher({ bundleDir: opts.remoteBundleDir ?? path.resolve('dist-remote') }) },
     );
+    // 启动自动重连(2026-12-07 用户裁定「重启时自动触发重连,不要等报错」):daemon 起池即对全部
+    // enabled 主机 fire-and-forget ensure——状态点随连接落定自翻(ready 绿/error 红带最近错误),
+    // 会话/工具链首用即热通道;失败不阻塞启动(dot 呈 ⨯,hover 见原因)。仅自建真池生效(测试注入
+    // 假池不触发,refs 记账面零扰动);无 ensure 静默跳过
+    if (opts.remotePool === undefined && hosts !== undefined && typeof this.remotePool.ensure === 'function') {
+      for (const h of hosts.list().filter((x) => x.enabled)) {
+        void this.remotePool.ensure(h.id).catch(() => { /* 状态点如实呈 error,不阻塞 daemon 启动 */ });
+      }
+    }
     // Task 9 路由判定单点注入:serve 文件/git 全族(remote-route.remoteChannelOf)经本闭包取池
     // ready 通道(channelIfReady 同步取值,沿 T7 io 访问器先例——handlers 不 import pool 单例);
     // 畸形 URI 解析失败回 undefined → 调用面走本地降级(会话装配期已校验,生产不应触达)
@@ -374,9 +383,13 @@ export class GuiDaemon {
     // v1 仅本地(pty-handlers 400 拒),本工厂只服务会话维终端页签
     this.ptyManager.setRemotePtyFactory(async (cwd, dims) => {
       const { hostId, path: remotePath } = parseRemoteRoot(cwd);
-      const ch = this.remotePool.channelIfReady(hostId);
+      // 惰性重连(2026-12-07 用户裁定「断连不拦,远程面提示」):ready 通道优先,未连走 ensure
+      // 按需重连(启动自动重连漏掉/中途断开的场景);真不可达=归一化连接错误透出
+      const ch = this.remotePool.channelIfReady(hostId) ?? (this.remotePool.ensure !== undefined
+        ? await this.remotePool.ensure(hostId)
+        : undefined);
       if (ch === undefined) {
-        throw new Error(`远程主机未连接(${hostId}):请先连接该远程主机(设置 → 远程主机 → 连接测试通过)后再打开远程终端`);
+        throw new Error(`远程终端通道不可用(${hostId}):远程已断开且当前连接池不支持按需重连`);
       }
       return ch.openPty({ cwd: remotePath, cols: dims.cols, rows: dims.rows });
     });

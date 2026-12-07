@@ -6,14 +6,14 @@
  * opts.backend),harness 装配点一行分支(`opts.backend ?? new ProcessSandbox()`)兑现。
  * 裁定:
  * - **同步面**:会话装配链(createSessionIn → new SessionRuntime → assemble → new Harness)全同步,
- *   pool.ensure 是异步面进不来——本工厂按简报语义取「isReady 校验(未连 fail 中文错误)→ ready
- *   通道」:isReady 门 + pool.channelIfReady(池 T3 加的同步取值面,即 ensure 的 ready 分支产出)。
- *   引用计数(ensure/release 挂会话生死)归 serve 路由任务接线,远程连接当前随 daemon 生命周期
- *   存活(pool.close 收口)。
- * - pool 形参收窄为结构最小面(RemoteBackendPool:isReady + channelIfReady)——测试注假件免构造
- *   HostStore/ssh2,ConnectionPool 结构性满足。
- * - 未连接即抛中文错误(「远程主机未连接」):装配期确定失败,不静默回退本地执行(静默回退=命令
- *   在错机器上跑,危害最大)。
+ *   pool.ensure 是异步面进不来——通道以**惰性函数源**注入 SshBackend(2026-12-07 用户裁定
+ *   「远程断连不拦会话」):装配期不再要求 host 已连(isReady 门撤),首条远程操作经通道源
+ *   channelIfReady→ensure 按需重连;失败错误(归一化中文)在操作面透出,绝不静默回退本地执行
+ *   (静默回退=命令在错机器上跑,危害最大)。
+ * - pool 形参收窄为结构最小面(RemoteBackendPool:isReady + channelIfReady + ensure?)——测试注
+ *   假件免构造 HostStore/ssh2,ConnectionPool 结构性满足。
+ * - 严格 URI 形态门仍在装配期(畸形 `ssh://` root 同步 400);启动自动重连见 daemon.ts 起池段
+ *   (enabled 主机 fire-and-forget ensure,状态点自翻)。
  * - 本地形态返回 ProcessSandbox 新实例(单测锚 name==='process');serve 链只对 isRemoteRoot 调本
  *   工厂(缺席=undefined → Harness 缺省,本地装配逐字节不变)。
  */
@@ -42,21 +42,22 @@ export interface RemoteBackendPool {
   stateOf?(hostId: string): PoolEntryState;
 }
 
-/** root scheme → 执行后端(见头注):`ssh://` → SshBackend(ready 通道);本地 → ProcessSandbox;
- *  远程未连接 → 抛中文错误(装配期确定失败)。 */
+/** root scheme → 执行后端(见头注):`ssh://` → SshBackend(惰性通道源);本地 → ProcessSandbox。
+ *  2026-12-07 用户裁定「远程断连不拦会话」:装配期不再要求 host 已连(isReady 门撤)——会话
+ *  打开/创建恒成功,首条远程操作经通道源按需重连(channelIfReady 命中即用,未连 ensure);
+ *  真不可达=归一化连接错误在操作面透出(模型工具/终端/目录同语言),不静默回退本地执行。 */
 export function backendForRoot(root: string, pool: RemoteBackendPool): ToolBackend {
   if (!isRemoteRoot(root)) return new ProcessSandbox();
   const { hostId } = parseRemoteRoot(root);
   // 严格形态门(审查 C-1⑤):远程 path 段必须 '/' 开头绝对路径,~ 不展开——装配期确定失败
   // (归一化中文错误→HTTP 400),不等到首条 exec 才在翻译处炸
   remoteRootPathStrict(root);
-  if (!pool.isReady(hostId)) {
-    throw new Error(`远程主机未连接(${hostId}):请先连接该远程主机(设置 → 远程主机 → 连接测试通过)后再打开远程工作区`);
-  }
-  const channel = pool.channelIfReady(hostId);
-  if (channel === undefined) {
-    // isReady 与取值间的窄竞态窗口:连接恰在此刻断——同文案确定失败,不猜
-    throw new Error(`远程主机未连接(${hostId}):请先连接该远程主机(设置 → 远程主机 → 连接测试通过)后再打开远程工作区`);
-  }
-  return new SshBackend(channel);
+  return new SshBackend(async () => {
+    const ready = pool.channelIfReady(hostId);
+    if (ready !== undefined) return ready;
+    if (pool.ensure === undefined) {
+      throw new Error(`远程主机未连接(${hostId}):远程已断开且当前连接池不支持按需重连`);
+    }
+    return pool.ensure(hostId);
+  });
 }

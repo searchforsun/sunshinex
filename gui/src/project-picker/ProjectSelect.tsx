@@ -132,17 +132,15 @@ export function ProjectSelect({
       alive = false;
     };
   }, [conn]);
-  /** 后置所属「主机名 · 用户」单点(仅远程行消费;段全空=无后缀):row.hostName 优先 → 档案
-   *  name → host '@' 尾段(hostname);用户段=host '@' 前段(裸 host 档无用户段只示主机名) */
+  /** 行尾设备名称单点(仅远程行消费;空=无后缀):row.hostName 优先 → 档案 name → host '@' 尾段
+   *  (hostname)。2026-12-07 用户裁定「只包含设备名称,不包含用户名」——旧「主机名 · 用户」
+   *  复合段退役;显示面紧跟项目名(样式 .proj-own) */
   const hostOwn = (r: ProjectSelectRow): string => {
     const host = (hosts ?? []).find((h) => h.id === r.hostId);
     const addr = host?.host ?? '';
     const at = addr.lastIndexOf('@');
-    const user = at >= 0 ? addr.slice(0, at) : '';
     const hn = (r.hostName ?? '').trim() !== '' ? (r.hostName ?? '').trim() : (host?.name ?? '').trim();
-    const seg = hn !== '' ? hn : at >= 0 ? addr.slice(at + 1) : addr;
-    if (seg === '') return '';
-    return user !== '' ? `${seg} · ${user}` : seg;
+    return hn !== '' ? hn : at >= 0 ? addr.slice(at + 1) : addr;
   };
   /** 行菜单「重命名」(SessionRowMenu;use-rename-workspace 单点弹窗) */
   const { beginRename, renameDialog } = useRenameWorkspace(conn, onRenamed);

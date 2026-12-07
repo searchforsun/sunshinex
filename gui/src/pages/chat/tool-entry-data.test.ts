@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fileLabelOf, taskOpNameOf, toolTargetOf, zhToolName } from './tool-entry-data';
+import { fileLabelOf, taskOpNameOf, toolTargetOf, waitClassOf, zhToolName } from './tool-entry-data';
 
 /** task_stop 折叠行任务名解析（2026-11-17 用户实测「停止行显示命令原文,不是后台任务名称」+
  *  「taskid 不对(带 task 前缀)」三修回归）：人名(purpose/转录映射)优先→回执 label 兜底;
@@ -74,5 +74,23 @@ describe('create_scheduled_task 工具行', () => {
     expect(label).toMatch(/^(Create scheduled task|创建定时任务)$/);
     expect(toolTargetOf('create_scheduled_task', { name: '晨间巡检' })).toBe('晨间巡检');
     expect(toolTargetOf('create_scheduled_task', {})).toBeUndefined();
+  });
+});
+
+describe('waitClassOf(2026-12-07 用户裁定「区分等待后台命令/等待子智能体」)', () => {
+  const res = (m: Record<string, { kind?: string } | undefined>) => (id: string) => m[id];
+
+  test('显式数组全类判定:全 exec=exec、全 spawn=agent、混类/不可辨混合=mixed、无一可辨=unknown、非数组=any', () => {
+    const r = res({ 't1': { kind: 'exec' }, 't2': { kind: 'exec' }, 's1': { kind: 'subagent' }, 's2': { kind: undefined } });
+    expect(waitClassOf(['t1', 't2'], r)).toBe('exec');
+    expect(waitClassOf(['s1'], r)).toBe('agent');
+    expect(waitClassOf(['s1', 's2'], r)).toBe('agent'); // spawn 旧映射无 kind=子智能体
+    expect(waitClassOf(['t1', 's1'], r)).toBe('mixed');
+    expect(waitClassOf(['t1', 'ghost'], r)).toBe('mixed'); // 可辨+不可辨混合
+    expect(waitClassOf(['ghost'], r)).toBe('unknown');
+    expect(waitClassOf(null, r)).toBe('any');
+    expect(waitClassOf(undefined, r)).toBe('any');
+    expect(waitClassOf([], r)).toBe('any');
+    expect(waitClassOf(['t1'], undefined)).toBe('unknown'); // 无解析器(桩面)回落泛称
   });
 });

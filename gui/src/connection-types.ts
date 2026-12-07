@@ -187,6 +187,9 @@ export interface RemoteHost {
   keyPath?: string;
   hasPassphrase: boolean;
   hasPassword: boolean;
+  /** 明文凭据回显(2026-12-07 用户裁定:编辑表单预填,眼睛可见;空=未设) */
+  password?: string;
+  keyPassphrase?: string;
   enabled: boolean;
   state: RemoteHostState;
   lastError?: string;

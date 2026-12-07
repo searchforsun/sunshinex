@@ -173,8 +173,9 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
     }
     if (!st.isDirectory()) return fail('INVALID_ARG', `root is not a directory: ${abs}`);
   }
-  // 执行后端解析（Task 6,spec §7）：ssh:// root 经 backendForRoot(remotePool) 造 SshBackend——
-  // 未连接抛中文错误转 INVALID_STATE（HTTP 面 400）,绝不静默回退本地执行（命令在错机器上跑）
+  // 执行后端解析（Task 6,spec §7;2026-12-07 用户裁定「远程断连不拦会话」）：ssh:// root 经
+  // backendForRoot(remotePool) 造惰性 SshBackend——装配期不再要求 host 已连,会话打开/创建恒成功;
+  // 首条远程操作按需重连,失败错误中文透出(绝不静默回退本地执行——命令在错机器上跑)
   let backend: ToolBackend | undefined;
   if (isRemote) {
     if (io.remotePool === undefined) {
@@ -183,6 +184,7 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
     try {
       backend = backendForRoot(abs, io.remotePool);
     } catch (e) {
+      // 仅剩形态门(URI 畸形)会到这——断连不再抛
       return fail('INVALID_STATE', e instanceof Error ? e.message : String(e));
     }
   }
@@ -546,13 +548,13 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
   const meta = readSessionMeta(domain, journalId);
   const shellRoot = meta.root;
   // 远程形态分发（spec §3「attach 的 fs.existsSync 同口径」）：`ssh://` root 不做本地存在性检查
-  // (本地 fs 永远不存在远程路径;存活面=host 连接态,由下方 backendForRoot 的 isReady 门承担)
+  // (本地 fs 永远不存在远程路径;远程存活面不拦会话——2026-12-07 用户裁定「断连可打开会话」,
+  // 远程操作面按需重连+错误透出)
   const shellRootRemote = shellRoot !== undefined && isRemoteRoot(shellRoot);
   if (shellRoot === undefined || (!shellRootRemote && !fs.existsSync(shellRoot))) {
     return fail('INVALID_ARG', `sunx session root missing: ${journalId}`);
   }
-  // 执行后端解析（Task 6,与 createSessionIn 同一门）：远程壳构造期解析 SshBackend,未连接确定失败
-  // (壳尚未入注册表,直接 fail 不留幽灵座);绝不静默回退本地执行
+  // 执行后端解析（Task 6,与 createSessionIn 同门;断连不拦——惰性通道源按需重连）
   let backend: ToolBackend | undefined;
   if (shellRootRemote) {
     if (io.remotePool === undefined) {
@@ -561,6 +563,7 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
     try {
       backend = backendForRoot(shellRoot, io.remotePool);
     } catch (e) {
+      // 仅剩形态门(URI 畸形)会到这——断连不再抛
       return fail('INVALID_STATE', e instanceof Error ? e.message : String(e));
     }
   }

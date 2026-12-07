@@ -191,6 +191,8 @@ function AppShell(): JSX.Element {
   const [seededTodoBatches, setSeededTodoBatches] = useState<import('./pages/Chat').TodoBatch[]>([]);
   /** 后台任务账本(bg-task 直播 + 开会话/手动 GET 播种;顶栏计数与后台任务页签同源) */
   const [bgTasks, setBgTasks] = useState<import('./projection').BgTaskRow[]>([]);
+  /** 同步 spawn 子智能体清单(Chat 转录派生 hoist,2026-12-07 子智能体页签;异步腿=bgTasks kind 过滤) */
+  const [subagentRows, setSubagentRows] = useState<import('./pages/chat/use-chat-derived').SubagentListRow[]>([]);
   /** 记忆/学习技能清单变点(catalog-changed 递增 → 对应页签重拉) */
   const [catalogTick, setCatalogTick] = useState({ memory: 0, learned: 0 });
   /** G14.176 create_agent_team_task 行点开的定位信号(任务板滚动高亮对应卡) */
@@ -688,7 +690,7 @@ function AppShell(): JSX.Element {
   const {
     memoryFocus, openMemoryTab, learnedFocus, openLearnedTab, menuDir,
     openProjectDirectory, openDirectoryPath, openFileTab, openFileFromTree, openSunxInstance,
-    bgFocus, openTaskFocus, setMenuDir,
+    bgFocus, subagentFocus, openTaskFocus, setMenuDir,
   } = useAppLinks({ connInstance, connRef, openRoot, openSessionId, openSession, openTabInSession, openBoardTab, setTaskFocus, setMenuClosed, showOpError });
   /** 跨 Sunx 归因行点击（2026-11-26 用户裁定「点击气泡上蓝色 sunx 名字定位到对应发送气泡的轮次中」）：
    *  打开发送方实例（attachSunx 直寻址重开）+ 下发该轮定位信号——Chat 播种后滚到对应 run 并闪光； 
@@ -957,6 +959,9 @@ function AppShell(): JSX.Element {
     memoryFocus,
     learnedFocus,
     bgFocus,
+    subagentFocus,
+    subagentRows,
+    setSubagentRows,
     panelRefreshNonce,
     catalogTick,
     dev,

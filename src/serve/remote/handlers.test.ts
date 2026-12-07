@@ -139,7 +139,7 @@ function tmpStore(): HostStore {
 }
 
 describe('remote handlers — GET/POST /remote/hosts', () => {
-  test('GET 清单:state/lastError/hasPassphrase/hasPassword 投影,凭据原值不出户', () => {
+  test('GET 清单:state/lastError/hasPassphrase/hasPassword 投影+凭据明文回显(2026-12-07 用户裁定「ssh密码可以回显」——推翻旧「凭据不出户」:单机自有工具,编辑表单预填需要)', () => {
     const hosts = tmpStore();
     hosts.add({ name: '甲', host: 'u@a', auth: 'password', password: 'SECRET-PW', enabled: true });
     hosts.add({ name: '乙', host: 'u@b', auth: 'key', keyPath: '/keys/id_ed25519', keyPassphrase: 'SECRET-PP', enabled: false });
@@ -152,12 +152,12 @@ describe('remote handlers — GET/POST /remote/hosts', () => {
     assert.equal(rows.length, 2);
     assert.deepEqual(rows[0], {
       id: ids[0], name: '甲', host: 'u@a', auth: 'password', enabled: true,
-      hasPassphrase: false, hasPassword: true, state: 'idle',
-    }, '甲:idle/有密码投影;port/keyPath 缺省不出字段');
+      hasPassphrase: false, hasPassword: true, password: 'SECRET-PW', state: 'idle',
+    }, '甲:idle/有密码投影+明文回显;port/keyPath 缺省不出字段');
     assert.equal(rows[1]!.state, 'ready', '乙:池 stateOf 透出');
     const text = JSON.stringify(sent[0]!.body);
-    assert.equal(text.includes('SECRET-PW'), false, '内联 password 原值永不回传');
-    assert.equal(text.includes('SECRET-PP'), false, '内联 keyPassphrase 原值永不回传');
+    assert.equal(text.includes('SECRET-PW'), true, 'password 明文回显(编辑表单预填)');
+    assert.equal(text.includes('SECRET-PP'), true, 'keyPassphrase 明文回显');
     assert.equal(text.includes('/keys/id_ed25519'), true, 'keyPath 非凭据,照透(GUI 表单预填)');
   });
 

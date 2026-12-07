@@ -7,7 +7,7 @@ import type { ProjectSelectConn, ProjectSelectRow } from './ProjectSelect';
 
 /**
  * ProjectSelect 桩测(公共项目组件·组件二 Task C2):行面前缀分流(本地 Folder/远程 Monitor/
- * 默认锚无图标)+别名优先显示/筛选含别名+Enter 唯一命中即选/后置所属「主机名 · 用户」三态
+ * 默认锚无图标)+别名优先显示/筛选含别名+Enter 唯一命中即选/后置所属=设备名称(单段,去用户)
  * (hostName 优先→档案 name→host 拆段;裸 host 无用户段只示主机名;缺 remoteHosts/join miss
  * 降级无后缀)/行菜单「重命名」(⋯→SessionRowMenu→use-rename-workspace 弹窗,预填别名/60 码元
  * maxLength/成功 onRenamed/失败错误行不关窗)+降级面(conn 缺席=无后缀无菜单无创建入口)/
@@ -125,20 +125,22 @@ describe('ProjectSelect(公共项目组件·组件二)行面', () => {
     expect(onPick).toHaveBeenCalledTimes(2); // 空列表不动作
   });
 
-  it('后置所属:远程行 `主机名 · 用户`(hostName 优先→档案 name;host 按 user@hostname 拆段;本地/默认行无后缀)', async () => {
+  it('后置所属=设备名称(2026-12-07 用户裁定「只含设备名,不含用户名」;hostName 优先→档案 name→host 尾段;本地/默认行无后缀)', async () => {
     const { rerender } = renderPop();
     let menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
-    // hostName 空 → 回档案 name;host=alice@web-01.corp 拆用户段 alice
-    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'proj' }).textContent).toContain('Office server · alice'));
+    // hostName 空 → 回档案 name;host=alice@web-01.corp 只示 name(用户段退役)
+    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'proj' }).textContent).toContain('Office server'));
+    expect(within(menu).getByRole('menuitem', { name: 'proj' }).textContent).not.toContain('alice');
     expect(within(menu).getByRole('menuitem', { name: bi('Default workspace', '默认工作区') }).querySelector('.proj-own')).toBeNull();
     expect(within(menu).getByRole('menuitem', { name: 'Alpha 项目' }).querySelector('.proj-own')).toBeNull();
-    // hostName 优先:行带 hostName 时覆盖档案 name(用户段仍拆 host)
+    // hostName 优先:行带 hostName 时覆盖档案 name
     const rows = baseRows();
     rows[2] = { ...rows[2]!, hostName: '办公机' };
     rerender(<ProjectSelect rows={rows} picked="D:/tmp/sunshinex-default" query="" onQuery={() => undefined} onPick={vi.fn()} conn={makeConn()} hint="" projRef={{ current: null }} />);
     menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
-    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'proj' }).textContent).toContain('办公机 · alice'));
-    // 裸 host 档(无 @;行 hostName 空):无用户段只示主机名
+    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'proj' }).textContent).toContain('办公机'));
+    expect(within(menu).getByRole('menuitem', { name: 'proj' }).textContent).not.toContain('alice');
+    // 裸 host 档(无 @;行 hostName 空):回 host 尾段
     const bare = makeConn({ remoteHosts: vi.fn(async () => [mkHost({ id: 'h1', name: '', host: 'lab.dev' })]) });
     rerender(<ProjectSelect rows={baseRows()} picked="" query="" onQuery={() => undefined} onPick={vi.fn()} conn={bare} hint="" projRef={{ current: null }} />);
     menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });

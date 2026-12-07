@@ -210,14 +210,15 @@ describe('daemon.remote(Task 6 假池注入)', () => {
     });
   });
 
-  test('③b 远程主机未连接:400 中文报错,会话不落座', async () => {
+  test('③b 断连建会话不拦(2026-12-07 用户裁定「远程断连也可以打开会话」):200 落座,远程操作面才按需重连/报错', async () => {
     const fp = fakePool(['t1']);
     await withDaemon(fp.pool, async ({ base }) => {
+      // 断连 root(假池无 ensure=按需重连也不可用):会话仍落座,惰性源在首条远程操作时才报错
       const r = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: 'ssh://offline/home/x' }) });
-      assert.equal(r.status, 400, '未连接建会话 400');
-      const body = (await r.json()) as { error: string };
-      assert.match(body.error, /远程主机未连接/, '中文错误透传');
-      // 对照:已连 host 建会话照常(隔离失败路径——失败只打未连的那一个 root)
+      assert.equal(r.status, 200, '断连建会话 200(不拦)');
+      const body = (await r.json()) as { sessionId: string };
+      assert.match(body.sessionId, /^sun-/, '会话 id 正常铸造');
+      // 对照:已连 host 建会话照常
       const r2 = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: 'ssh://t1/home/x' }) });
       assert.equal(r2.status, 200, '已连 host 建会话照常');
     });
@@ -524,7 +525,7 @@ describe('daemon.remote(Task 10 /remote 运维面路由)', () => {
           const row = ((await made.json()) as { host: { id: string; hasPassword: boolean; state: string } }).host;
           assert.equal(row.hasPassword, true, '投影 hasPassword');
           assert.equal(row.state, 'idle');
-          assert.equal((await (await fetch(`${base}/remote/hosts`, { headers: AUTH })).text()).includes('PW'), false, '清单凭据原值不出户');
+          assert.equal((await (await fetch(`${base}/remote/hosts`, { headers: AUTH })).text()).includes('PW'), true, '清单凭据明文回显(2026-12-07 用户裁定「ssh密码可以回显」,编辑表单预填)');
 
           // PATCH
           const patched = await fetch(`${base}/remote/hosts/${row.id}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ enabled: false }) });

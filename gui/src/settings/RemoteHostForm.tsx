@@ -95,7 +95,9 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   const onCreated = props.onCreated;
   const onCancel = props.onCancel;
   // 预填:编辑模式逐字段回填投影真值(port 缺省=未设,空串呈现);创建模式全空。host 档拆分回填
-  // (splitHostField 按最后一个 @):`_USER@HOST` → 用户名/主机各归其位;裸别名档 → 用户名空
+  // (splitHostField 按最后一个 @):`_USER@HOST` → 用户名/主机各归其位;裸别名档 → 用户名空。
+  // 口令回显(2026-12-07 用户裁定「ssh密码是可以回显的」,推翻旧「凭据不回显」——单机自有工具,
+  // serve 投影直接带出明文,眼睛可见;按当前形态预填对应字段,切形态回切各自回显)
   const [name, setName] = useState(initial?.name ?? '');
   const hostPrefill = splitHostField(initial?.host ?? '');
   const [hostName, setHostName] = useState(hostPrefill.hostname);
@@ -104,8 +106,9 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   const [auth, setAuth] = useState<'agent' | 'key' | 'password'>(initial?.auth ?? 'agent');
   const [keyPath, setKeyPath] = useState(initial?.keyPath ?? '');
   /** 口令(auth=password → SSH password;auth=key → key passphrase;agent 无口令不渲染)。
-   *  恒空起券(编辑模式口令不回显——serve 只报布尔位) */
-  const [secret, setSecret] = useState('');
+   *  编辑模式按形态回显真值(投影 password/keyPassphrase);切形态回切各自回显值 */
+  const secretPrefill = initial?.auth === 'password' ? (initial?.password ?? '') : (initial?.keyPassphrase ?? '');
+  const [secret, setSecret] = useState(secretPrefill);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
@@ -214,9 +217,9 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   return (
     <div className="sx-remote-host-form" aria-label={editing ? t('Edit SSH connection', '编辑 SSH 连接') : t('Add SSH connection', '添加 SSH 连接')}>
       <label className="sx-remote-host-field">
-        <span>{t('Name (optional)', '名称(可选)')}</span>
+        <span>{t('Device', '设备')}</span>
         <input
-          aria-label={t('Name (optional)', '名称(可选)')}
+          aria-label={t('Device', '设备')}
           value={name}
           maxLength={60}
           placeholder={t('e.g. Office server', '如:办公室服务器')}
@@ -265,10 +268,10 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
           value={auth}
           options={AUTH_OPTIONS.map((o) => ({ v: o.v, l: t(o.en, o.zh) }))}
           onChange={(v) => {
-            // T13 携带①:切形态即清口令——单一 secret state 跨形态残留会让旧口令串进新形态
-            // 载荷(password 串成 keyPassphrase 等),清空保二选一语义纯净
+            // 切形态:口令框回切各自回显值(2026-12-07 回显裁定——编辑模式两形态各有投影真值,
+            // 不再互串也不清空;创建模式无投影,清空保持纯净)
             setAuth(v as 'agent' | 'key' | 'password');
-            setSecret('');
+            setSecret(initial?.auth === undefined ? '' : v === 'password' ? (initial?.password ?? '') : (initial?.keyPassphrase ?? ''));
           }}
         />
       </div>

@@ -359,6 +359,25 @@ test('文件三面 canonical root URI 翻译(2026-12-07 实机缺陷根修):ssh:
   assert.ok(ch.files.has('/plain/f.txt'));
 });
 
+test('惰性通道源(2026-12-07 用户裁定「断连不拦会话」):函数源逐调用取通道,取数失败 EXEC_FAILED 透出', async () => {
+  const ch = new FakeChannel();
+  let calls = 0;
+  const sb = new SshBackend(async () => {
+    calls++;
+    return ch;
+  });
+  const r = await sb.exec('echo x', { cwd: '/x' });
+  assert.equal(r.ok, true);
+  await sb.writeFile('/f.txt', 'a');
+  assert.equal(calls, 2, '每次操作经源取通道');
+  // 源拒绝=操作面中文失败(断连且重连拒绝场景)
+  const failing = new SshBackend(async () => {
+    throw new Error('远程主机未连接(off):远程已断开');
+  });
+  const r2 = await failing.exec('echo y', { cwd: '/x' });
+  assert.ok(!r2.ok && /远程主机未连接/.test(r2.error.message));
+});
+
 test('listFiles:递归枚举 + glob 分段过滤 + node_modules/.git/dist 跳过(相对路径 / 分隔)', async () => {
   const ch = new FakeChannel();
   for (const f of ['/proj/a.ts', '/proj/sub/b.ts', '/proj/sub/deep/c.ts', '/proj/readme.md', '/proj/node_modules/n.ts', '/proj/.git/g.ts', '/proj/dist/d.ts']) {

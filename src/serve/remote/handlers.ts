@@ -42,7 +42,9 @@ export interface RemoteHostsHandlerIo {
   broadcast?(): void;
 }
 
-/** GUI 投影行(凭据不出户;Task 11 connection-types RemoteHost 消费形状)。 */
+/** GUI 投影行(Task 11 connection-types RemoteHost 消费形状;2026-12-07 用户裁定「ssh密码是可
+ *  以回显的」——凭据明文随投影带出供编辑表单回显,推翻旧「凭据不出户」:单机自有工具,档案
+ *  本就 0600 落本机盘)。 */
 export interface RemoteHostView {
   id: string;
   name: string;
@@ -53,6 +55,9 @@ export interface RemoteHostView {
   enabled: boolean;
   hasPassphrase: boolean;
   hasPassword: boolean;
+  /** 明文凭据回显(编辑表单预填;空=未设) */
+  password?: string;
+  keyPassphrase?: string;
   state: PoolEntryPhase;
   lastError?: string;
   /** 远端系统描述(test 面探测回填,头注;缺省=未探测) */
@@ -75,6 +80,8 @@ function hostView(h: RemoteHost, pool: RemoteBackendPool): RemoteHostView {
     enabled: h.enabled,
     hasPassphrase: typeof h.keyPassphrase === 'string' && h.keyPassphrase !== '',
     hasPassword: typeof h.password === 'string' && h.password !== '',
+    ...(typeof h.password === 'string' && h.password !== '' ? { password: h.password } : {}),
+    ...(typeof h.keyPassphrase === 'string' && h.keyPassphrase !== '' ? { keyPassphrase: h.keyPassphrase } : {}),
     state: st?.state ?? 'idle',
     ...(st?.error !== undefined && st.error !== '' ? { lastError: st.error } : {}),
     ...(h.os !== undefined && h.os !== '' ? { os: h.os } : {}),

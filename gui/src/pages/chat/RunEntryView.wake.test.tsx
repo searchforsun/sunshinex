@@ -62,6 +62,17 @@ expect(getByText(/Worked for/)).toBeTruthy(); // 既有 sealed 文案原样在�
     expect(onOpenTask).toHaveBeenCalledWith('task-t3');
   });
 
+  it('类型分型(2026-12-07 用户裁定「唤醒的改成后台命令/子智能体」):exec=后台命令/subagent=子智能体,无 kind 旧档回落后台任务', () => {
+    const { container, rerender } = render(
+      <RunEntryView entry={{ ...base, seconds: 3 }} wake={[{ id: 'x1', kind: 'exec', name: '构建前端' }]} />,
+    );
+    expect(container.textContent).toMatch(/Woken by background command 构建前端/);
+    rerender(<RunEntryView entry={{ ...base, seconds: 3 }} wake={[{ id: 'x2', kind: 'subagent', name: '评审员' }]} />);
+    expect(container.textContent).toMatch(/Woken by subagent 评审员/);
+    rerender(<RunEntryView entry={{ ...base, seconds: 3 }} wake={[{ id: 'x3', name: '旧档无名类' }]} />);
+    expect(container.textContent).toMatch(/Woken by background task 旧档无名类/); // 无 kind 回落泛称
+  });
+
   it('无名：通用形态整行无点击元素；「后台任务」恒为纯文本', () => {
     const onOpenTask = vi.fn();
     const { getByText, queryByRole, container } = render(<RunEntryView entry={{ ...base, seconds: 5 }} wake={[{ id: 'x2' }]} onOpenTask={onOpenTask} />);

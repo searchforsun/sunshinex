@@ -71,18 +71,20 @@ function setup(opts?: {
 }
 
 describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
-  it('列表渲染:name 主行/host:port 副行/状态点 ●○⨯ 同 DirPicker 形态;error 行最近错误随列;停用行带「已停用」', async () => {
+  it('列表渲染:name 主行/连接目标/认证/状态点 ●○⨯;连接态错误不铺文案只落状态点(⨯,原因悬停可见);停用行带「已停用」', async () => {
     setup();
     expect(await screen.findByText('web-01')).toBeDefined();
-    expect(screen.getByText('ops@10.0.0.8:22')).toBeDefined(); // host+port 副行
-    expect(screen.getByText('alice@db.lan')).toBeDefined(); // 无 port 副行=host 裸值
+    expect(screen.getByText('ops@10.0.0.8:22')).toBeDefined(); // 连接目标值
+    expect(screen.getByText('alice@db.lan')).toBeDefined(); // 无 port=host 裸值
     expect(screen.getByText('idle-01')).toBeDefined();
     // 状态点三形态(DirPicker 同款字符):●ready ○缺省 ⨯error
     expect(screen.getByText('●')).toBeDefined();
     expect(screen.getByText('⨯')).toBeDefined();
     expect(screen.getAllByText('○').length).toBe(2); // idle + 停用行(缺省态)
-    // error 行最近错误随列(服务端归一化中文投影)
-    expect(screen.getByText('连接失败:all auth attempts failed')).toBeDefined();
+    // 连接态错误不铺文案(2026-12-07 用户裁定「只显示状态标」);原因在状态点 title 悬停
+    const errDot = screen.getByText('⨯');
+    expect(errDot.getAttribute('title')).toBe('连接失败:all auth attempts failed');
+    expect(screen.queryByText('连接失败:all auth attempts failed')).toBeNull();
     expect(screen.getByText(bi('Disabled', '已停用'))).toBeDefined(); // 停用行标
   });
 
@@ -107,7 +109,7 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     fireEvent.click(screen.getByRole('button', { name: bi('Edit web-01', '编辑 web-01') }));
     // 弹窗标题=编辑主机 · web-01(textContent 含表单标签,用 contain 不用锚定 regex)
     expect((await screen.findByRole('dialog')).textContent).toContain('Edit host · web-01');
-    expect((screen.getByLabelText(bi('Name (optional)', '名称(可选)')) as HTMLInputElement).value).toBe('web-01');
+    expect((screen.getByLabelText(bi('Device', '设备')) as HTMLInputElement).value).toBe('web-01');
     expect((screen.getByLabelText(bi('Username', '用户名')) as HTMLInputElement).value).toBe('ops'); // host 档拆分回填
     expect((screen.getByLabelText(bi('Host', '主机')) as HTMLInputElement).value).toBe('10.0.0.8');
     expect((screen.getByLabelText(bi('Port (optional)', '端口(可选)')) as HTMLInputElement).value).toBe('22');
@@ -204,12 +206,13 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     expect(hostsCalls.length).toBeGreaterThanOrEqual(2); // 成功 → 清单重拉(池观测 ready 刷点)
   });
 
-  it('测试钮失败:错误进该行卡透服务端归一化中文(连接失败原因直达,不挂 pane 横幅)', async () => {
+  it('测试钮失败:只落状态标不铺错误文案(2026-12-07 用户裁定;池 error 投影经重拉上卡,原因悬停状态点可见)', async () => {
     setup({ testReject: new Error('连接失败:认证方式全部尝试失败') });
     await screen.findByText('web-01');
     fireEvent.click(screen.getByRole('button', { name: bi('Test connection web-01', '测试连接 web-01') }));
-    // db-01 fixture 行本就带池观测 error alert——定位「带目标文案」的那条(web-01 行卡内)
-    await waitFor(() => expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('连接失败:认证方式全部尝试失败'))).toBe(true));
+    await waitFor(() => expect((screen.getByRole('button', { name: bi('Test connection web-01', '测试连接 web-01') }) as HTMLButtonElement).disabled).toBe(false));
+    // 卡内不出现测试失败文案(连接态错误只落状态点;db-01 fixture 的池观测 error 行不涉此文案)
+    expect(screen.queryAllByRole('alert').some((a) => a.textContent?.includes('连接失败:认证方式全部尝试失败'))).toBe(false);
   });
 
   it('config-changed 收帧重拉:refreshTick 递增=外部改动信号 → remoteHosts 重拉(零轮询)', async () => {

@@ -84,15 +84,20 @@ export function waitClassOf(taskIds: unknown, taskAgentOf: ((id: string) => { ki
   if (!Array.isArray(taskIds) || taskIds.length === 0) return 'any';
   let execs = 0;
   let agents = 0;
+  let unresolved = 0;
   for (const raw of taskIds) {
     if (typeof raw !== 'string' || raw === '') continue;
     const ref = taskAgentOf !== undefined ? taskAgentOf(raw) : undefined;
-    if (ref === undefined) continue;
+    if (ref === undefined) {
+      unresolved += 1;
+      continue;
+    }
     if (ref.kind === 'exec') execs += 1;
     else agents += 1;
   }
   if (execs === 0 && agents === 0) return 'unknown';
-  if (execs > 0 && agents > 0) return 'mixed';
+  // 不可辨 id 在场即 mixed(它可能是任一类,单一类标签会说谎);全可辨同类才是纯类
+  if (unresolved > 0 || (execs > 0 && agents > 0)) return 'mixed';
   return execs > 0 ? 'exec' : 'agent';
 }
 

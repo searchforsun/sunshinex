@@ -633,9 +633,9 @@ export const ToolEntryView = memo(function ToolEntryView({
             {waitTasks.map((task, i) => (
               <span key={`${task.id}:${i}`} className="tool-link-line">
                 {task.kind === 'exec' ? (
-                  <SquareTerminal size={12} strokeWidth={1.75} aria-hidden="true" className="tool-link-kind" />
+                  <SquareTerminal size={14} strokeWidth={1.75} aria-hidden="true" className="tool-link-kind" />
                 ) : task.kind === 'subagent' ? (
-                  <Bot size={12} strokeWidth={1.75} aria-hidden="true" className="tool-link-kind" />
+                  <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="tool-link-kind" />
                 ) : null}
                 <span
                   role="button"

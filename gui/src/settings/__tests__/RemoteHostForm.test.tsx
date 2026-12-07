@@ -14,7 +14,7 @@ import type { RemoteHost, RemoteHostInput } from '../../connection-types';
  * 路径(auth=key 时)/口令(password 框显隐切换;key 口令与 password 二选一按 auth 形态)。
  * 成功行内勾态;失败错误行透服务端中文。T13 携带清偿:切 auth 形态即清口令(secret 跨形态
  * 不残留)/password 形态口令留空=行内拦缺不发;T13 编辑模式(initial 在场):逐字段预填
- * (host 按最后一个 @ 拆分回填用户名/主机)+口令不回显(「已设置,留空保持」占位)+空串提交=
+ * (host 按最后一个 @ 拆分回填用户名/主机)+口令回显(2026-12-07 用户裁定,投影明文预填)+提交=
  * patch 省参不改。
  */
 
@@ -27,10 +27,10 @@ const createdHost: RemoteHost = {
   hasPassphrase: false, hasPassword: false, state: 'idle', // T13 收窄后必有位(serve 投影恒落键)
 };
 
-/** 编辑模式预填行(T13):key 形态+已设口令(hasPassphrase=true——占位「留空保持」判据) */
+/** 编辑模式预填行(T13;2026-12-07 回显裁定补 keyPassphrase 明文投影):key 形态+已设口令 */
 const editHost: RemoteHost = {
   id: 'h-edit', name: 'box', host: 'ops@10.0.0.8', port: 22, auth: 'key', keyPath: '~/.ssh/id_ed25519',
-  enabled: true, hasPassphrase: true, hasPassword: false, state: 'ready',
+  enabled: true, hasPassphrase: true, hasPassword: false, state: 'ready', keyPassphrase: 'old-phrase',
 };
 
 /** 认证形态切换(自绘 Select 弹层制,非原生 select):trigger 点开→option 点选 */
@@ -61,7 +61,7 @@ function setup(overrides?: { onTest?: (id: string) => Promise<{ ok: true; state:
 describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pane 单点)', () => {
   it('字段在场:Name 可选/主机+端口(同行)/用户名/认证三值;auth=key 时 key 路径出现且口令标签=密钥口令', async () => {
     setup();
-    expect(screen.getByLabelText(bi('Name (optional)', '名称(可选)'))).toBeDefined();
+    expect(screen.getByLabelText(bi('Device', '设备'))).toBeDefined();
     expect(screen.getByLabelText(bi('Host', '主机'))).toBeDefined();
     expect(screen.getByLabelText(bi('Port (optional)', '端口(可选)'))).toBeDefined();
     expect(screen.getByLabelText(bi('Username', '用户名'))).toBeDefined();
@@ -194,30 +194,26 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
     expect(onCreate).not.toHaveBeenCalled();
   });
 
-  it('编辑模式:initial 逐字段预填+口令不回显(「已设置,留空保持」占位);空串提交=patch 省参不改', async () => {
+  it('编辑模式:initial 逐字段预填+口令回显(2026-12-07 用户裁定「ssh密码可以回显」——投影明文进框,眼睛可见);保存原值随 patch 回写', async () => {
     const onUpdate = vi.fn(async (_patch: Partial<RemoteHostInput>) => ({
       ok: true as const,
       host: { ...editHost, name: 'box-renamed' },
     }));
     const onCreated = vi.fn();
     render(<RemoteHostForm initial={editHost} onUpdate={onUpdate} onCreated={onCreated} />);
-    // 预填:name/port/keyPath 回填投影真值;host 拆分回填(`ops@10.0.0.8` → 用户名 ops+主机 10.0.0.8);
-    // 口令框恒空(serve 无明文凭据)
-    expect((screen.getByLabelText(bi('Name (optional)', '名称(可选)')) as HTMLInputElement).value).toBe('box');
+    // 预填:name/port/keyPath/口令全量回填投影真值;host 拆分回填(`ops@10.0.0.8` → 用户名 ops+主机 10.0.0.8)
+    expect((screen.getByLabelText(bi('Device', '设备')) as HTMLInputElement).value).toBe('box');
     expect((screen.getByLabelText(bi('Username', '用户名')) as HTMLInputElement).value).toBe('ops');
     expect((screen.getByLabelText(bi('Host', '主机')) as HTMLInputElement).value).toBe('10.0.0.8');
     expect((screen.getByLabelText(bi('Port (optional)', '端口(可选)')) as HTMLInputElement).value).toBe('22');
     expect((screen.getByLabelText(bi('SSH key path (optional)', 'SSH 私钥路径(可选)')) as HTMLInputElement).value).toBe('~/.ssh/id_ed25519');
     const phrase = screen.getByLabelText(bi('Key passphrase (optional)', '密钥口令(可选)')) as HTMLInputElement;
-    expect(phrase.value).toBe('');
-    expect(phrase.placeholder).toMatch(bi('Set — leave blank to keep', '口令已设置,留空保持'));
-    // 空串提交=不改:patch 无 keyPassphrase 键(PATCH 缺省不动;改 name 走通全链);host 组合回
-    // `用户名@主机` 落档形态
-    fireEvent.change(screen.getByLabelText(bi('Name (optional)', '名称(可选)')), { target: { value: 'box-renamed' } });
+    expect(phrase.value).toBe('old-phrase'); // 回显:投影明文进框(眼睛钮可见)
+    // 保存:未改口令=原值随 patch 回写(幂等);host 组合回 `用户名@主机` 落档形态
+    fireEvent.change(screen.getByLabelText(bi('Device', '设备')), { target: { value: 'box-renamed' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
-    expect(onUpdate).toHaveBeenCalledWith({ name: 'box-renamed', host: 'ops@10.0.0.8', auth: 'key', port: 22, keyPath: '~/.ssh/id_ed25519' });
-    expect((onUpdate.mock.calls[0]![0] as Partial<RemoteHostInput>).keyPassphrase).toBeUndefined();
+    expect(onUpdate).toHaveBeenCalledWith({ name: 'box-renamed', host: 'ops@10.0.0.8', auth: 'key', port: 22, keyPath: '~/.ssh/id_ed25519', keyPassphrase: 'old-phrase' });
     expect(await screen.findByText(bi('Saved', '已保存'))).toBeDefined();
     expect(onCreated).toHaveBeenCalledWith({ ...editHost, name: 'box-renamed' });
   });

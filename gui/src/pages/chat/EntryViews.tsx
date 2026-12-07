@@ -149,9 +149,17 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
       {first.name}
     </span>
   ) : undefined;
+  // 前缀按任务类分型(2026-12-07 用户裁定「唤醒的改成后台命令/子智能体」):exec=后台命令、
+  // subagent=子智能体;板任务/旧档无 kind 回落泛称「后台任务」。中文有名尾段「唤醒」同构随类
+  const wakeLead = (() => {
+    if (first === undefined) return undefined;
+    if (first.kind === 'exec') return first.name !== undefined ? t('Woken by background command ', '后台命令 ') : t('Woken by background command', '后台命令唤醒');
+    if (first.kind === 'subagent') return first.name !== undefined ? t('Woken by subagent ', '子智能体 ') : t('Woken by subagent', '子智能体唤醒');
+    return first.name !== undefined ? t('Woken by background task ', '后台任务 ') : t('Woken by background task', '后台任务唤醒');
+  })();
   const wakePrefix = first !== undefined ? (
     <span className="wake-prefix">
-      <span className="wake-lead">{first.name !== undefined ? t('Woken by background task ', '后台任务 ') : t('Woken by background task', '后台任务唤醒')}</span>
+      <span className="wake-lead">{wakeLead}</span>
       {first.name !== undefined && nameEl}
       {/* 尾段仅中文语法需要(「后台任务 X 唤醒」);en 语序尾段为空,空 key 不进 i18n 表 */}
       {first.name !== undefined && getLanguage() === 'zh' && <span className="wake-tail">唤醒</span>}

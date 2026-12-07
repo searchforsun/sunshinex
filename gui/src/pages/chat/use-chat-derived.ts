@@ -410,8 +410,10 @@ export interface SubagentListRow {
   prompt?: string;
   origin: 'sync' | 'async';
   status: string;
+  /** 起始时刻(时长基准;同步=转录 ts,异步=账本 startedAt) */
   ts: number;
-  exitCode?: number;
+  /** 终态时刻(异步腿;缺省=在跑,时长实时跳) */
+  endedAt?: number;
 }
 
 export function syncSubagentsOf(entries: readonly ChatEntry[]): SubagentListRow[] {

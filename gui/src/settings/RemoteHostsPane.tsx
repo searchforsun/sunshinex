@@ -49,11 +49,12 @@ interface RemoteHostsPaneProps {
 }
 
 export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps): JSX.Element {
-  /** 主机清单(null=首拉中);loadError=清单拉取失败;rowErrors=行内错误(2026-12-07 用户裁定
-   *  「错误提示应该在配置卡片内」——测试/删除失败进各自主机卡,不再挂 pane 级横幅) */
+  /** 主机清单(null=首拉中);loadError=清单拉取失败;delError=删除失败行内提示(2026-12-07
+   *  用户裁定「只显示状态标」:连接态错误一律只落状态点(⨯+hover 原因),卡内不铺错误文案;
+   *  删除 409(带引用)是操作反馈非状态,保留单行瞬态提示) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const [delError, setDelError] = useState<{ id: string; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null); // 行级操作在途(测试/删除共用单门——单行在途即全列禁再发,防并发写竞态)
   const [modal, setModal] = useState<PaneModal | null>(null);
 
@@ -73,30 +74,29 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
     load();
   }, [load, refreshTick]);
 
-  /** 连接测试:行级 loading(测试中…);成功重拉(池观测 state 投影刷新),失败错误**进该行卡**
-   *  (服务端归一化中文,400 连接失败文案直达) */
+  /** 连接测试:行级在途禁再发;成败都只落状态点(池观测投影经重拉刷新,⨯ 时 hover 状态点见
+   *  最近原因)——卡内不再铺错误文案(2026-12-07 用户裁定) */
   const testHost = (h: RemoteHost): void => {
     if (busyId !== null) return;
     setBusyId(h.id);
-    setRowErrors((m) => ({ ...m, [h.id]: '' }));
     conn.remoteHostTest(h.id).then(
       () => {
         setBusyId(null);
         load();
       },
-      (err: unknown) => {
+      () => {
         setBusyId(null);
-        setRowErrors((m) => ({ ...m, [h.id]: errText(err) }));
+        load(); // 池 error 态投影(dot ⨯)即时上卡
       },
     );
   };
 
-  /** 删除:二次确认=ConfirmDeleteButton 单点(两段武装,ProvidersPane 同件);失败错误进该行卡
-   *  (带引用服务端 409 拒链文案原样) */
+  /** 删除:二次确认=ConfirmDeleteButton 单点(两段武装,ProvidersPane 同件);失败=行内瞬态提示
+   *  (带引用服务端 409 拒链文案原样——操作反馈面,非状态显示) */
   const deleteHost = (h: RemoteHost): void => {
     if (busyId !== null) return;
     setBusyId(h.id);
-    setRowErrors((m) => ({ ...m, [h.id]: '' }));
+    setDelError(null);
     conn.remoteHostDelete(h.id).then(
       () => {
         setBusyId(null);
@@ -104,7 +104,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
       },
       (err: unknown) => {
         setBusyId(null);
-        setRowErrors((m) => ({ ...m, [h.id]: errText(err) }));
+        setDelError({ id: h.id, text: errText(err) });
       },
     );
   };
@@ -154,7 +154,6 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
           const dot = h.state === 'ready' ? '●' : h.state === 'error' ? '⨯' : '○';
           const dotCls = h.state === 'ready' ? 'is-ready' : h.state === 'error' ? 'is-error' : 'is-idle';
           const authLabel = h.auth === 'password' ? t('Password', '密码') : h.auth === 'key' ? t('Key file', '密钥文件') : t('Agent', '代理');
-          const rowError = rowErrors[h.id] !== undefined && rowErrors[h.id] !== '' ? rowErrors[h.id] : h.state === 'error' ? h.lastError : undefined;
           return (
             <li key={h.id} className="sx-rc">
               <div className="sx-rc-head">
@@ -218,9 +217,10 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   </div>
                 )}
               </div>
-              {/* 错误行进卡(2026-12-07 用户裁定):行操作失败文案 > 池观测最近错误,取一显一 */}
-              {rowError !== undefined && rowError !== '' && (
-                <div className="sx-provider-warn sx-remote-host-row-error" role="alert">{rowError}</div>
+              {/* 删除失败瞬态提示(2026-12-07 用户裁定「只显示状态标」:连接态错误一律只落状态点
+                  ⨯,hover 状态点见最近原因;此行仅删除 409 等操作反馈,随下次操作清除) */}
+              {delError !== null && delError.id === h.id && delError.text !== '' && (
+                <div className="sx-provider-warn sx-remote-host-row-error" role="alert">{delError.text}</div>
               )}
             </li>
           );

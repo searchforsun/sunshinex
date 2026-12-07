@@ -45,10 +45,13 @@ export interface RunMeta {
 }
 
 /** 唤醒引用（bg-wake spec §5.1）：id=账本寻址键；name=人读任务名（写入端解析一次，无业务含义缺省——
- *  exec 无 purpose、subagent 回退段、板上无 title）；board=板任务（点击路由团队管理页签，boardRef=板 id） */
+ *  exec 无 purpose、subagent 回退段、板上无 title）；board=板任务（点击路由团队管理页签，boardRef=板 id）；
+ *  kind=账本类（2026-12-07 用户裁定「唤醒行区分后台命令/子智能体」——显示层前缀按类分型；板任务不带
+ *  kind、旧档无 kind 双双回落泛称「后台任务」） */
 export interface WakeRef {
   id: string;
   name?: string;
+  kind?: 'exec' | 'subagent';
   board?: true;
   boardRef?: string;
 }

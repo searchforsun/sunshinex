@@ -524,3 +524,80 @@ export function LearnedSkillsTab({
     </div>
   );
 }
+
+/** 子智能体页(2026-12-07 用户裁定「后台任务页签拆成两个,一个是后台命令,一个是子智能体(同步和
+ *  异步的)」):同步腿=Chat 转录派生(subagentRows origin='sync',内联结论);异步腿=后台账本 spawn 行
+ *  (origin='async')。行制与后台命令页同语言:状态点+机器人+名+来源标识+时长+创建时间;
+ *  点击开该子智能体转录页 */
+export function SubagentsTab({
+  rows,
+  focus,
+  openSubagent,
+}: {
+  rows: ReadonlyArray<import('../pages/chat/use-chat-derived').SubagentListRow>;
+  focus?: { id: string; nonce: number };
+  openSubagent?: (label: string) => void;
+}): JSX.Element {
+  const [now, setNow] = useState(Date.now());
+  const hasRunning = rows.some((r) => r.status === 'running');
+  useEffect(() => {
+    if (!hasRunning) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [hasRunning]);
+  const rowRefs = useRef(new Map<string, HTMLElement>());
+  useEffect(() => {
+    if (focus === undefined) return;
+    const el = rowRefs.current.get(focus.id);
+    if (el === null || el === undefined) return;
+    el.scrollIntoView({ block: 'center' });
+    markJumpHighlight(el);
+  }, [focus, rows]);
+  const chrono = [...rows].sort((a, b) => a.ts - b.ts);
+  const durOf = (r: import('../pages/chat/use-chat-derived').SubagentListRow): string =>
+    fmtDur(Math.max(0, (r.endedAt ?? now) - r.ts));
+  return (
+    <div className="insight-tab" aria-label={t('Subagents', '子智能体')}>
+      {chrono.length === 0 ? (
+        <BoardEmptyState title={t('No subagents yet', '暂无子智能体')} hint={t('Sync and background subagents will appear here.', '同步与后台子智能体会显示在这里。')} />
+      ) : (
+        <div className="todo-cards" aria-label="subagents">
+          {chrono.map((r) => {
+            const running = r.status === 'running';
+            const failed = r.status === 'failed';
+            return (
+              <section
+                key={r.key}
+                ref={(el) => {
+                  if (el !== null && r.origin === 'async') rowRefs.current.set(r.key, el);
+                  else rowRefs.current.delete(r.key);
+                }}
+                className="subagent-card"
+              >
+                <button
+                  type="button"
+                  className="todo-card-head subagent-main"
+                  data-tip={r.prompt ?? r.name}
+                  onClick={() => openSubagent?.(r.name)}
+                >
+                  <span className={`tb-status-dot bg-${running ? 'running' : failed ? 'failed' : 'done'}`} aria-hidden="true" />
+                  <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />
+                  <span className="todo-card-goal" data-tip={r.name}>{r.name}</span>
+                  <span className="subagent-origin">{r.origin === 'sync' ? t('sync', '同步') : t('background', '后台')}</span>
+                  <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
+                    <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {durOf(r)}
+                  </span>
+                  <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
+                    <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {shortStampMs(r.ts)}
+                  </span>
+                </button>
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

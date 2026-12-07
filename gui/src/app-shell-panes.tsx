@@ -209,6 +209,10 @@ export interface AppShellPanesProps {
   memoryFocus: AppLinksReturn['memoryFocus'];
   learnedFocus: AppLinksReturn['learnedFocus'];
   bgFocus: AppLinksReturn['bgFocus'];
+  subagentFocus: AppLinksReturn['subagentFocus'];
+  /** 同步 spawn 子智能体清单(Chat 派生 hoist;子智能体页签数据源之一) */
+  subagentRows: import('./pages/chat/use-chat-derived').SubagentListRow[];
+  setSubagentRows: (rows: import('./pages/chat/use-chat-derived').SubagentListRow[]) => void;
   panelRefreshNonce: number | undefined;
   catalogTick: { memory: number; learned: number };
   dev: boolean;
@@ -252,6 +256,8 @@ export function tabPaneSlotsEqual(a: TabPaneSlotProps, b: TabPaneSlotProps): boo
     a.renderProps.memoryFocus === b.renderProps.memoryFocus &&
     a.renderProps.learnedFocus === b.renderProps.learnedFocus &&
     a.renderProps.bgFocus === b.renderProps.bgFocus &&
+    a.renderProps.subagentFocus === b.renderProps.subagentFocus &&
+    a.renderProps.subagentRows === b.renderProps.subagentRows &&
     a.renderProps.panelRefreshNonce === b.renderProps.panelRefreshNonce &&
     a.renderProps.catalogTick === b.renderProps.catalogTick &&
     a.sideGate === b.sideGate
@@ -268,7 +274,7 @@ export const TabPaneSlot = memo(function TabPaneSlot(props: TabPaneSlotProps): J
  *  宿主保留:全部状态/回调装配与非 JSX effects。 */
 export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
   const {
-    openDirectoryPath, openingSession, onOpenPending, onOpenFailed, sidebarFloating, tabState, menuFloating, menuClosed, narrowDrawer, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgCmdRunningCount, bgAgentRunningCount, projection, setTodoBatches, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenMenuIds, tabCloseActiveStable, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, panelRefreshNonce, catalogTick, dev, opError, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
+    openDirectoryPath, openingSession, onOpenPending, onOpenFailed, sidebarFloating, tabState, menuFloating, menuClosed, narrowDrawer, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgCmdRunningCount, bgAgentRunningCount, projection, setTodoBatches, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenMenuIds, tabCloseActiveStable, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, subagentFocus, subagentRows, setSubagentRows, panelRefreshNonce, catalogTick, dev, opError, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
   } = props;
 
   /** $/# 点击跳转注册（2026-11-28 九轮「普通会话 $/# 仍点不开侧栏」根修）：注册上移 App 壳层,
@@ -462,6 +468,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                       teams={projection.teams}
                       members={projection.team}
                       onTodoBatches={setTodoBatches}
+                      onSubagents={setSubagentRows}
                       leaderFocus={leaderFocus}
                       onSideAsk={startSideChat}
                       onTodoLocate={todoLocateStable}
@@ -559,7 +566,6 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               <SchedulePage
                 conn={connInstance}
                 onOpenSession={openJournalSessionStable}
-                currentJournalId={openJournalId}
                 onExit={closeSchedulesStable}
                 focusJobId={scheduleFocus ?? undefined}
                 /* 菜单开着时页内不再放菜单钮（设置页同构：标题行只有标题）；收进抽屉后留一个重开入口 */
@@ -680,6 +686,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                         memoryFocus,
                         learnedFocus,
                         bgFocus,
+                        subagentFocus,
+                        subagentRows,
                         panelRefreshNonce,
                         catalogTick,
                       }}

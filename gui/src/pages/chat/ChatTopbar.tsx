@@ -115,7 +115,7 @@ interface ChatTopbarProps {
   readonly blocks?: readonly import('./ChatTopbar').DynBlock[];
 
   readonly conn: Connection;
-  readonly onOpenTab?: ((type: 'tasks' | 'agents' | 'bgtasks' | 'diff' | 'plans') => void);
+  readonly onOpenTab?: ((type: 'tasks' | 'agents' | 'bgtasks' | 'diff' | 'plans' | 'subagents') => void);
   /** 工作区未提交改动总量(2026-11-10 用户裁定「主会话顶部实时展示总改动,点击开审查页」);null=无变动/非 git */
   readonly changesTotal?: { add: number; del: number } | null;
   /** 「打开」分体钮失败可见化面(D57④:App showOpError 经 Chat 透传,探测/打开失败 sx-toast) */

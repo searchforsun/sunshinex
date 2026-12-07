@@ -47,8 +47,16 @@ export class SshBackend implements ToolBackend {
    *  不再拉起命令;会话单 run 锁 ⇒ 实例级单信号安全。转后台不经此(后台任务独立于 run 存活) */
   private runSignal?: AbortSignal;
 
-  constructor(private readonly channel: RemoteChannel, runSignal?: AbortSignal) {
+  /** 通道源(2026-12-07 用户裁定「远程断连不拦会话」):具名通道=既连面(测试/池 ready 分支直供,
+   *  语义零变);取数函数=惰性面——每次远程操作先经池取通道(channelIfReady 命中即用,未连
+   *  ensure 按需重连),断连不再装配期拦,失败错误(归一化中文)在操作面透出 */
+  constructor(private readonly channelSource: RemoteChannel | (() => Promise<RemoteChannel>), runSignal?: AbortSignal) {
     this.runSignal = runSignal;
+  }
+
+  /** 取通道单点:函数源逐调用取(池面 channelIfReady/ensure 自决),具名通道恒同 */
+  private open(): Promise<RemoteChannel> {
+    return typeof this.channelSource === 'function' ? this.channelSource() : Promise.resolve(this.channelSource);
   }
 
   setRunSignal(signal: AbortSignal | undefined): void {
@@ -73,9 +81,16 @@ export class SshBackend implements ToolBackend {
     // 远端 server spawn 拿到的恒是已翻译路径
     const cwdRaw = opts?.cwd ?? '.';
     const cwd = cwdRaw.startsWith('ssh://') ? remoteRootPathStrict(cwdRaw) : cwdRaw;
+    let ch: RemoteChannel;
+    try {
+      ch = await this.open();
+    } catch (e) {
+      // 通道取数失败(断连且重连拒绝/档案缺等):EXEC_FAILED 带原始信息(ProcessSandbox spawn error 同面)
+      return fail('EXEC_FAILED', e instanceof Error ? e.message : String(e));
+    }
     let started: { execId: string };
     try {
-      started = await this.channel.execStart({ cmd, cwd }); // 裁定:不带通道级 timeoutMs(见头注)
+      started = await ch.execStart({ cmd, cwd }); // 裁定:不带通道级 timeoutMs(见头注)
     } catch (e) {
       // execStart 通道层失败(断链/通道不可用):EXEC_FAILED 带原始信息(ProcessSandbox spawn error 同面)
       return fail('EXEC_FAILED', e instanceof Error ? e.message : String(e));
@@ -109,19 +124,19 @@ export class SshBackend implements ToolBackend {
         } else {
           timedOut = true;
           // 非转后台路径:到点收割(对齐 ProcessSandbox 超时杀),settle 后落 EXEC_TIMEOUT
-          void this.channel.execKill(execId, 'SIGKILL').catch(() => { /* 通道已断:settle 由断链路径落 */ });
+          void ch.execKill(execId, 'SIGKILL').catch(() => { /* 通道已断:settle 由断链路径落 */ });
         }
       }, timeoutMs);
       const onAbort = (): void => {
         if (settled) return; // 已转后台:不追杀(ProcessSandbox D5 同裁定,后台任务独立于 run 存活)
         abortedBySignal = true;
-        void this.channel.execKill(execId, 'SIGKILL').catch(() => { /* 同上 */ });
+        void ch.execKill(execId, 'SIGKILL').catch(() => { /* 同上 */ });
       };
       if (this.runSignal !== undefined) {
         if (this.runSignal.aborted) onAbort();
         else this.runSignal.addEventListener('abort', onAbort, { once: true });
       }
-      this.channel.execWait(execId, onStream).then(
+      ch.execWait(execId, onStream).then(
         (r) => {
           if (abortedBySignal) {
             // run 信号收割在途命令:落 EXEC_ABORTED(优先级最高,转录如实显「已中止」)
@@ -151,15 +166,20 @@ export class SshBackend implements ToolBackend {
   /** 超时转后台的收口透传(裁定):后台任务线(Task 6+ 接线)持 execId 调本方法继续等退出与流;
    *  形状即 channel.execWait 的 {exitCode, aborted?}——进程收割(execKill/远端自然退出)后 settle。
    *  正常 start→紧接 wait 无感;exec 记录有界驻留(256 条封顶),勿跨数百次 exec 拿老 id 等。 */
-  waitBackground(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }> {
-    return this.channel.execWait(execId, onStream);
+  async waitBackground(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }> {
+    // 惰性面:转后台跨调用取通道——重连后的新通道无旧 execId(RawChannel 未知 id 报错),即
+    // 「远程进程随连接收割」既有语义如实透出,不假装续接
+    const ch = await this.open();
+    return ch.execWait(execId, onStream);
   }
 
   /** 远程后台收割（ToolBackend.killExec 兑现,Task 6 接线）：channel.execKill 直通——后台账本
    *  task_stop 承接,缺省 SIGKILL(ProcessSandbox.abortKill 同语义);通道已断静默(远端进程随
    *  连接死,spec §5 生命周期挂连接)。 */
   killExec(execId: string, signal?: string): void {
-    void this.channel.execKill(execId, signal ?? 'SIGKILL').catch(() => { /* 通道已断:远端随连接收割 */ });
+    void this.open()
+      .then((ch) => ch.execKill(execId, signal ?? 'SIGKILL'))
+      .catch(() => { /* 通道已断:远端随连接收割 */ });
   }
 
   /** 缺档归一(T5 审查携带,Task 8):通道原始错误无 errno code,builtin edit 的缺档引导文案特判
@@ -188,7 +208,7 @@ export class SshBackend implements ToolBackend {
    *  (normalizeMissing,T5 审查携带——「抛原始错误」契约的 code 面补齐,消息原文保留) */
   async readFile(absPath: string): Promise<string> {
     try {
-      const buf = await this.channel.sftpRead(this.remoteAbs(absPath));
+      const buf = await (await this.open()).sftpRead(this.remoteAbs(absPath));
       return buf.toString('utf8');
     } catch (e) {
       throw this.normalizeMissing(e);
@@ -199,7 +219,7 @@ export class SshBackend implements ToolBackend {
    *  (不经 utf8 解码——builtin 图片分支字节级承载);缺档归一同 readFile */
   async readFileBuffer(absPath: string): Promise<Buffer> {
     try {
-      return await this.channel.sftpRead(this.remoteAbs(absPath));
+      return await (await this.open()).sftpRead(this.remoteAbs(absPath));
     } catch (e) {
       throw this.normalizeMissing(e);
     }
@@ -208,7 +228,8 @@ export class SshBackend implements ToolBackend {
   /** 写入含父目录自动创建(ProcessSandbox 同语义;逐级 mkdir 由通道 sftpWrite 契约承载);
    *  调用方必须 await(接口已 Promise 化,2026-12-05 裁定) */
   async writeFile(absPath: string, content: string): Promise<void> {
-    await this.channel.sftpWrite(this.remoteAbs(absPath), Buffer.from(content, 'utf8'));
+    const ch = await this.open();
+    await ch.sftpWrite(this.remoteAbs(absPath), Buffer.from(content, 'utf8'));
   }
 
   /** 递归枚举(SFTP):sftpStat 判目录递归,输出形状对齐 ProcessSandbox.listFiles——相对路径串
@@ -218,18 +239,19 @@ export class SshBackend implements ToolBackend {
   async listFiles(root: string, pattern: string): Promise<string[]> {
     const re = new RegExp(globToRegex(pattern));
     const base0 = this.remoteAbs(root);
-    const st = await this.channel.sftpStat(base0);
+    const ch = await this.open();
+    const st = await ch.sftpStat(base0);
     if (st === null) throw new Error(`远程目录不存在:${root}`);
     if (!st.isDirectory) throw new Error(`远程路径不是目录:${root}`);
     const base = base0.replace(/[/\\]+$/, '');
     const out: string[] = [];
     const walk = async (dir: string, relBase: string): Promise<void> => {
-      const names = await this.channel.sftpReaddir(dir);
+      const names = await ch.sftpReaddir(dir);
       for (const name of names) {
         if (name === 'node_modules' || name === '.git' || name === 'dist') continue;
         const rel = relBase.length === 0 ? name : `${relBase}/${name}`;
         const full = `${dir}/${name}`;
-        const s = await this.channel.sftpStat(full);
+        const s = await ch.sftpStat(full);
         if (s === null) continue; // 枚举间隙被删:按不存在处理(诚实面,不假造条目)
         if (s.isDirectory) await walk(full, rel);
         else if (re.test(rel)) out.push(rel);

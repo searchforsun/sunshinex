@@ -260,10 +260,13 @@ interface SessionRowInfo {
   /** remote 行主机显示名(remote-workspace-ssh Task 14):仅项目组行可携(WorkspaceRow.hostName
    *  透传);Sunx/最近行无主机档案,经 root 谓词给「远程工作区」通用标 */
   readonly hostName?: string;
-  /** remote 行设备地址(公共项目组件 C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」):
-   *  档案 host 串(user@hostname/ip),ProjectMenu 按 remoteHosts join 合成透传;缺席=设备行只显
-   *  主机名/通用标 */
+  /** remote 行设备地址(公共项目组件 C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」;
+   *  2026-12-07 追加「设备/地址分两行」):档案 host 串(user@hostname/ip),ProjectMenu 按
+   *  remoteHosts join 合成透传;缺席=无地址行 */
   readonly deviceAddr?: string;
+  /** remote 行连接状态(2026-12-07 用户裁定「hover 信息也显示连接状态」):池观测投影
+   *  (ready/idle/connecting/error),ProjectMenu 按 remoteHosts join 合成透传;缺席=无状态标 */
+  readonly deviceState?: 'ready' | 'idle' | 'connecting' | 'error';
 }
 
 /** 会话行悬浮卡(2026-10-26 用户裁定,文本 data-tip 退役):固定宽 280,仅应用宽度不够时收缩
@@ -284,7 +287,7 @@ function SessionHoverCard(props: {
   // 低应用宽度不越视口:余量不足时收缩,下限 120(2026-10-27 用户裁定「不要超出视口」)
   const avail = (window.innerWidth - props.anchor.menuRight - 12) / z;
   const width = Math.max(120, Math.min(280, avail));
-  const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group, hostName, deviceAddr } = props.info;
+  const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group, hostName, deviceAddr, deviceState } = props.info;
   // 远程 root 面(Task 14;2026-12-07 云图标):root 谓词判定(禁手拼 startsWith)——远程行卡=Cloud 图标+主机行
   // (主机名缺=「远程工作区」通用标,Sunx/最近行同权);路径剥壳显示远端绝对路径,复制仍 URI 原样
   const remote = rootPath !== undefined && rootPath !== '' && isRemoteRoot(rootPath);
@@ -348,14 +351,33 @@ function SessionHoverCard(props: {
           </div>
         </>
       )}
-      {/* 远程行(Task 14;2026-12-07 用户裁定云图标):Folder 换 Cloud 小屏标,路径段=「主机名
-          (缺=远程工作区通称) · 远端绝对路径」剥壳显示;复制钮仍取 rootPath 原样(ssh:// URI 是
-          机器可用寻址形) */}
+      {/* 远程两行(2026-12-07 用户裁定「设备和主机地址分两行」+「hover 信息也显示连接状态」):
+          ①设备行=Cloud+设备名,右贴连接状态标(已连接绿/未连接/连接中灰、错误红——池观测投影);
+          ②地址行=Cloud+档案地址串(user@ip)。旧「设备名 · 地址」复合单行退役 */}
       {remote && (
-        <div className="sx-sess-card-row">
-          <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>{deviceAddr !== undefined && deviceAddr !== '' ? `${hostLabel} · ${deviceAddr}` : hostLabel}</span>
-        </div>
+        <>
+          <div className="sx-sess-card-row">
+            <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{hostLabel}</span>
+            {deviceState !== undefined && (
+              <span className={`sx-sess-card-status is-${deviceState}`}>
+                {deviceState === 'ready'
+                  ? t('Connected', '已连接')
+                  : deviceState === 'connecting'
+                    ? t('Connecting', '连接中')
+                    : deviceState === 'error'
+                      ? t('Error', '错误')
+                      : t('Disconnected', '未连接')}
+              </span>
+            )}
+          </div>
+          {deviceAddr !== undefined && deviceAddr !== '' && (
+            <div className="sx-sess-card-row">
+              <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>{deviceAddr}</span>
+            </div>
+          )}
+        </>
       )}
       {rootPath !== undefined && rootPath !== '' && (
         <>

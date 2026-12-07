@@ -52,7 +52,7 @@ describe('toWakeRefs', () => {
     );
     assert.deepEqual(keys, ['task-t3']); // 接缝钉死：boardTitleOf 收 label(dispatchTag)，不是账本完整 id
     assert.deepEqual(refs, [
-      { id: 'x1', name: '构建前端' },
+      { id: 'x1', kind: 'exec', name: '构建前端' },
       { id: 'task-t3-20261114T091530Z-ab12', board: true, boardRef: 'task-t3', name: '修复登录' },
     ]);
   });
@@ -77,7 +77,7 @@ describe('toWakeRefs', () => {
       (key) => (key === 'task-t3' ? '修复登录' : undefined),
     );
     assert.deepEqual(refs, [
-      { id: same, name: '构建前端' },
+      { id: same, kind: 'exec', name: '构建前端' },
       { id: same, board: true, boardRef: 'task-t3', name: '修复登录' },
     ]);
   });
@@ -217,16 +217,16 @@ describe('WakeController', () => {
   };
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-  test('登记条件：stopped 不登记、fork 归属不登记、重复 id 去重；板任务纳入', async () => {
+  test('登记条件：stopped 异常终态纳入(2026-12-07 用户裁定「异常结束也要支持唤醒」)、fork 归属不登记、重复 id 去重；板任务纳入', async () => {
     const { c, fired } = mk();
-    c.onTaskFinished(task({ status: 'stopped' }));
+    c.onTaskFinished(task({ id: 't-stop', status: 'stopped' }));
     c.onTaskFinished(task({ ownerRun: 'fork:x' }));
     c.onTaskFinished(task({ boardDispatch: true, ownerRun: 'fork:y' })); // 板任务纳入（三次裁定）
     c.onTaskFinished(task());
     c.onTaskFinished(task());
     await sleep(30);
     assert.equal(fired.length, 1);
-    assert.equal(fired[0]?.length, 2); // exec + board 各一
+    assert.equal(fired[0]?.length, 3); // exec(stopped) + exec(done) + board 各一
   });
 
   test('busy 时入 pending；轮收束取走起轮；interrupted 保留', () => {

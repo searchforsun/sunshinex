@@ -496,12 +496,14 @@ export class ConnectionPool {
   private closed = false;
 
   constructor(private readonly store: HostStore, options: PoolOptions = {}) {
-    // 缺省=spec §4:keepalive 15s×3 / 握手 60s / 归零闲置 60s / 退避 1s 起 30s 封顶 / 心跳 30s
+    // 缺省:keepalive 15s×3 / 握手 60s / 退避 1s 起 30s 封顶 / 心跳 30s。idleCloseMs 生产缺省
+    // 0=禁用归零闲置拆线(2026-12-07 用户裁定「一会就自动断链」——连接常驻,keepalive 保活,
+    // 断线退避重连;spec §4 的 60s 闲置窗退役,仅测试注小窗保留拆线路径)
     this.opts = {
       readyTimeoutMs: options.readyTimeoutMs ?? 60000,
       keepaliveIntervalMs: options.keepaliveIntervalMs ?? 15000,
       keepaliveCountMax: options.keepaliveCountMax ?? 3,
-      idleCloseMs: options.idleCloseMs ?? 60000,
+      idleCloseMs: options.idleCloseMs ?? 0,
       retryBaseMs: options.retryBaseMs ?? 1000,
       retryMaxMs: options.retryMaxMs ?? 30000,
       pingIntervalMs: options.pingIntervalMs ?? 30000,
@@ -533,12 +535,14 @@ export class ConnectionPool {
     return ch;
   }
 
-  /** 释放一个引用:归零后进入闲置窗(idleCloseMs)到期断 Client(窗内复用零开销)。 */
+  /** 释放一个引用:归零后进入闲置窗(idleCloseMs)到期断 Client(窗内复用零开销)。
+   *  idleCloseMs=0 禁用闲置拆线(2026-12-07 用户裁定「为什么一会就自动断链」——生产缺省改
+   *  常连:keepalive 15s×3 保活,断线走退避重连;仅测试注小窗调速时走拆线路径)。 */
   release(hostId: string): void {
     const entry = this.entries.get(hostId);
     if (entry === undefined || entry.refs <= 0) return;
     entry.refs--;
-    if (entry.refs === 0 && entry.state === 'ready') {
+    if (entry.refs === 0 && entry.state === 'ready' && this.opts.idleCloseMs > 0) {
       entry.idleTimer = setTimeout(() => {
         entry.idleTimer = undefined;
         this.teardownEntry(hostId);
