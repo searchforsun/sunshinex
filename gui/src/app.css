@@ -846,9 +846,11 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
 .user-from-channel-badge { position: relative; display: inline-flex; align-items: center; gap: 6px; color: var(--fg-secondary); font-weight: 500; cursor: default; max-width: 100%; }
 .user-from-channel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-from-channel-pop {
-  position: absolute; top: 100%; right: 0; z-index: 90;
+  /* 2026-12-08 用户裁定「用户 id 显示到上面,不是下面覆盖了用户消息」:面板翻到名称行上方
+     (bottom:100%),桥接内距随移到底部(鼠标下移入面板不断悬停) */
+  position: absolute; bottom: 100%; right: 0; z-index: 90;
   display: inline-flex; align-items: center; gap: 4px;
-  padding: 7px 4px 4px 8px; /* 顶部 6px 桥接内距:移入面板不打断悬停 */
+  padding: 4px 4px 7px 8px; /* 底部 6px 桥接内距:移入面板不打断悬停 */
   background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm);
   box-shadow: var(--elev-prominent); white-space: nowrap;
   font: calc(12px * var(--fz)) var(--font-mono, var(--font-ui)); color: var(--fg-secondary);
