@@ -111,8 +111,8 @@ describe('ScheduleConfig 上下三段', () => {
     expect(screen.getByText(bi('Instruction', '指令'))).toBeDefined();
     const nameInput = screen.getByLabelText(bi('Title', '标题')) as HTMLInputElement;
     expect(nameInput.value).toMatch(/Untitled scheduled task|未命名定时任务/);
-    expect(screen.getByRole('button', { name: bi('Repeat', '周期') }).textContent).toMatch(/Daily|每天/);
-    expect(screen.getByText(/Daily at 09:00|每天 09:00/)).toBeDefined();
+    expect(screen.getByRole('button', { name: bi('Repeat', '周期') }).textContent).toMatch(/Days|天/);
+    expect(screen.getByText(/Every 1 d at 09:00|每天 09:00/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     const before = Date.now();
@@ -134,15 +134,15 @@ describe('ScheduleConfig 上下三段', () => {
     const { conn, createSchedule } = makeConn();
     render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await screen.findByText(bi('Title', '标题'));
-    pick(bi('Repeat', '周期'), bi('Hourly', '每小时'));
+    pick(bi('Repeat', '周期'), bi('Hours', '小时'));
     pick(bi('Minute', '分钟'), '30');
-    expect(screen.getByText(/Hourly at :30|每小时第 30 分钟/)).toBeDefined();
+    expect(screen.getByText(/Every 1 h at :30|每小时第 30 分钟/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(1));
     const body = createSchedule.mock.calls[0]![0];
-    expect(body.recurrence).toEqual({ unit: 'hour', every: 1 });
+    expect(body.recurrence).toEqual({ unit: 'hour', every: 1, at: '00:30' });
     const anchor = new Date(body.startAt);
     expect([anchor.getMinutes(), anchor.getSeconds(), anchor.getMilliseconds()]).toEqual([30, 0, 0]);
   });
@@ -151,13 +151,13 @@ describe('ScheduleConfig 上下三段', () => {
     const { conn, createSchedule } = makeConn();
     render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await screen.findByText(bi('Title', '标题'));
-    pick(bi('Repeat', '周期'), bi('Weekly', '每周'));
+    pick(bi('Repeat', '周期'), bi('Weeks', '周'));
     fireEvent.click(screen.getByRole('button', { name: bi('Weekdays', '星期') }));
     fireEvent.click(screen.getByRole('option', { name: bi('Wed', '周三') }));
     fireEvent.click(screen.getByRole('button', { name: bi('Weekdays', '星期') })); // 收起多选
     pick(bi('Hour', '小时'), '08');
     pick(bi('Minute', '分钟'), '15');
-    expect(screen.getByText(/Weekly on Mon, Wed at 08:15|每周一、周三 08:15/)).toBeDefined();
+    expect(screen.getByText(/Every 1 w on Mon, Wed at 08:15|每周一、周三 08:15/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
@@ -170,11 +170,11 @@ describe('ScheduleConfig 上下三段', () => {
     const { conn, createSchedule } = makeConn();
     render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await screen.findByText(bi('Title', '标题'));
-    pick(bi('Repeat', '周期'), bi('Monthly', '每月'));
+    pick(bi('Repeat', '周期'), bi('Months', '月'));
     pick(bi('Day of month', '日'), '15');
     pick(bi('Hour', '小时'), '07');
     pick(bi('Minute', '分钟'), '00');
-    expect(screen.getByText(/Monthly on day 15 at 07:00|每月 15 日 07:00/)).toBeDefined();
+    expect(screen.getByText(/Every 1 mo on day 15 at 07:00|每月 15 日 07:00/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
@@ -192,7 +192,7 @@ describe('ScheduleConfig 上下三段', () => {
 
     expect((screen.getByLabelText(bi('Title', '标题')) as HTMLInputElement).value).toBe('巡检');
     expect((screen.getByLabelText(bi('Instruction', '指令')) as HTMLTextAreaElement).value).toBe('检查仓库');
-    expect(screen.getByRole('button', { name: bi('Repeat', '周期') }).textContent).toMatch(/Weekly|每周/);
+    expect(screen.getByRole('button', { name: bi('Repeat', '周期') }).textContent).toMatch(/Weeks|周/);
     expect(screen.getByRole('button', { name: bi('Weekdays', '星期') }).textContent).toMatch(/Mon|周一/);
     expect(screen.getByRole('button', { name: bi('Hour', '小时') }).textContent).toContain('08');
     expect(screen.getByRole('button', { name: bi('Minute', '分钟') }).textContent).toContain('15');

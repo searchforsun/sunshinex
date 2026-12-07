@@ -20,6 +20,7 @@ import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { platformMeta } from '../channel-platforms';
 import { CADENCE_OPTIONS, buildWhen, formatStamp, pad2, weekdayLabel, weekdayListLabel, whenOf, whenSummary } from './cycle';
 import type { ScheduleCadence, ScheduleWhen } from './cycle';
+import { INTERVAL_OPTIONS } from './cycle';
 
 /**
  * 定时任务配置页（2026-11-20 用户裁定第二版）：上下布局三段——标题 / 调度一行 / 指令。
@@ -41,10 +42,12 @@ interface ScheduleConfigProps {
 const HOUR_OPTIONS: SelectOption[] = Array.from({ length: 24 }, (_, i) => ({ v: pad2(i), l: pad2(i) }));
 const MINUTE_OPTIONS: SelectOption[] = Array.from({ length: 60 }, (_, i) => ({ v: pad2(i), l: pad2(i) }));
 const DAY_OPTIONS: SelectOption[] = Array.from({ length: 31 }, (_, i) => ({ v: String(i + 1), l: String(i + 1) }));
-/** 分钟级间隔档（2026-12-07 用户裁定「定时任务可指定到分钟级别」）：常用档位枚举 */
-const N_MINUTE_OPTIONS: SelectOption[] = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => ({ v: String(n), l: String(n) }));
-/** 秒位档（2026-12-07 用户裁定「每分钟可以选择秒数」）：0..55 每 5 秒一档 */
-const SS_OPTIONS: SelectOption[] = Array.from({ length: 12 }, (_, i) => ({ v: String(i * 5), l: pad2(i * 5) }));
+/** 「每隔 N」档位（按周期单位取常用档；当前值不在档内时动态并入——编辑既有任务不丢值） */
+function intervalOptions(cadence: Exclude<ScheduleCadence, 'custom'>, current: number): SelectOption[] {
+  const list = INTERVAL_OPTIONS[cadence];
+  const out = list.includes(current) ? [...list] : [...list, current].sort((a, b) => a - b);
+  return out.map((n) => ({ v: String(n), l: String(n) }));
+}
 const HOUR_VALUES = Array.from({ length: 24 }, (_, i) => i);
 const MINUTE_VALUES = Array.from({ length: 60 }, (_, i) => i);
 /** 滚轮行高（与 app.css .sx-wheel-item 同值；居中偏移=可视区 5 行，上下各留 2 行） */
@@ -674,7 +677,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   // 保存/创建钮仅在两必填项齐备时可点（2026-11-20 用户裁定：指令与调度都填了之后才能保存）
   // 2026-11-21：SUNX/通道落点必须选好目标才可保存
   const targetReady = target === 'project' || (target === 'sunx' ? sunxJid !== '' : chanId !== '' && chatId !== '');
-  const canSave = prompt.trim() !== '' && targetReady && (when.cadence !== 'weekly' || when.weekdays.length > 0);
+  const canSave = prompt.trim() !== '' && targetReady && (when.cadence !== 'week' || when.weekdays.length > 0);
 
   const save = (): void => {
     if (busy) return;
@@ -687,7 +690,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
       setError(t('Instruction is required', '指令必填'));
       return;
     }
-    if (when.cadence === 'weekly' && when.weekdays.length === 0) {
+    if (when.cadence === 'week' && when.weekdays.length === 0) {
       setError(t('Pick at least one weekday', '至少选择一个星期'));
       return;
     }
@@ -810,30 +813,25 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
             ariaLabel={t('Repeat', '周期')}
             onChange={(v) => setWhen((w) => ({ ...w, cadence: v as ScheduleCadence }))}
           />
-          {when.cadence === 'minute' && (
+          {/* 每隔 N（2026-12-07 用户裁定「每隔 {} 分钟/小时/天/周/月」）：档位按单位，当前值动态并入 */}
+          {when.cadence !== 'custom' && (
             <>
               <span className="sx-schedule-when-inline">{t('every', '每隔')}</span>
               <Select
                 className="sx-schedule-dd sx-schedule-dd-num"
-                value={String(when.everyMinutes)}
-                options={N_MINUTE_OPTIONS}
-                ariaLabel={t('Interval minutes', '间隔分钟')}
-                onChange={(v) => setWhen((w) => ({ ...w, everyMinutes: Number(v) }))}
+                value={String(when.every)}
+                options={intervalOptions(when.cadence, when.every)}
+                ariaLabel={t('Every', '每隔')}
+                onChange={(v) => setWhen((w) => ({ ...w, every: Number(v) }))}
               />
-              <span className="sx-schedule-when-inline">{t('min', '分钟')}</span>
-              <span className="sx-schedule-when-inline">{t('at second', '第')}</span>
-              <Select
-                className="sx-schedule-dd sx-schedule-dd-num"
-                value={pad2(when.second)}
-                options={SS_OPTIONS}
-                ariaLabel={t('Second', '秒')}
-                onChange={(v) => setWhen((w) => ({ ...w, second: Number(v) }))}
-              />
-              <span className="sx-schedule-when-inline">{t('sec', '秒')}</span>
             </>
           )}
-          {when.cadence === 'hourly' && (
+          {when.cadence === 'minute' && (
+            <span className="sx-schedule-when-inline">{t('minutes', '分钟')}</span>
+          )}
+          {when.cadence === 'hour' && (
             <>
+              <span className="sx-schedule-when-inline">{t('hours', '小时')}</span>
               <span className="sx-schedule-when-inline">{t('at minute', '第')}</span>
               <Select
                 className="sx-schedule-dd sx-schedule-dd-num"
@@ -845,16 +843,20 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
               <span className="sx-schedule-when-inline">{t('past the hour', '分钟')}</span>
             </>
           )}
-          {when.cadence === 'daily' && (
-            <TimeSelects
-              hour={when.hour}
-              minute={when.minute}
-              onHour={(v) => setWhen((w) => ({ ...w, hour: v }))}
-              onMinute={(v) => setWhen((w) => ({ ...w, minute: v }))}
-            />
-          )}
-          {when.cadence === 'weekly' && (
+          {when.cadence === 'day' && (
             <>
+              <span className="sx-schedule-when-inline">{t('days', '天')}</span>
+              <TimeSelects
+                hour={when.hour}
+                minute={when.minute}
+                onHour={(v) => setWhen((w) => ({ ...w, hour: v }))}
+                onMinute={(v) => setWhen((w) => ({ ...w, minute: v }))}
+              />
+            </>
+          )}
+          {when.cadence === 'week' && (
+            <>
+              <span className="sx-schedule-when-inline">{t('weeks', '周')}</span>
               <WeekdaySelect value={when.weekdays} onChange={(days) => setWhen((w) => ({ ...w, weekdays: days }))} />
               <TimeSelects
                 hour={when.hour}
@@ -864,8 +866,9 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
               />
             </>
           )}
-          {when.cadence === 'monthly' && (
+          {when.cadence === 'month' && (
             <>
+              <span className="sx-schedule-when-inline">{t('months', '月')}</span>
               <Select
                 className="sx-schedule-dd sx-schedule-dd-day"
                 value={String(when.dayOfMonth)}
