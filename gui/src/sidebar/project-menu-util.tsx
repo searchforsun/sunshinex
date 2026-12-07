@@ -379,6 +379,9 @@ function SessionHoverCard(props: {
           路径行回 Folder(文件还是文件图标) */}
       {remote && (
         <>
+          {/* 分割线(2026-12-08 用户裁定「第一个也加上一个分割线」:头行下首行(设备行)与其余
+              行同形,群组/聊天/路径行都带分隔,设备行不例外) */}
+          <div className="sx-sess-card-divider" role="separator" />
           <div className="sx-sess-card-row">
             <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>{hostLabel}</span>
