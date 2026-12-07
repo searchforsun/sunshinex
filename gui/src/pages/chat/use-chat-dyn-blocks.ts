@@ -21,7 +21,7 @@ function lastBy<T extends ChatEntry>(entries: readonly ChatEntry[], pred: (e: Ch
  * 团队任务「最近一个版」计数(2026-11-11 用户裁定):最近两轮的 run 窗口内按 createdAt 归位,
  * 取最近一个有创建的窗口的任务数(一个版=一次编排创建的一批);捕获面与显示面共用。
  */
-export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDone, taskRunning, planCardCount, bgCmdRunning, bgAgentRunning, agentTeamsOn, running, sessionId, chatSteps, chatTokens }: {
+export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDone, taskRunning, planCardCount, bgCmdRunning, bgAgentRunning, subagentCounts, agentTeamsOn, running, sessionId, chatSteps, chatTokens }: {
   entries: ChatEntry[];
   board: ChatProps['board'];
   todoTotal: number;
@@ -31,6 +31,8 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
   planCardCount: number;
   bgCmdRunning: number;
   bgAgentRunning: number;
+  /** 子智能体全量计数(App 单点:同步腿+后台账本 spawn;2026-12-08 常驻语义) */
+  subagentCounts?: { running: number; done: number };
   agentTeamsOn: boolean;
   running: boolean;
   sessionId: string;
@@ -122,9 +124,15 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
     if (todoTotal > 0 && todoInWindow) live.push({ kind: 'todo', count: todoTotal, done: todoTotal - todoActive, running: running && todoActive > 0 });
     if (sawPlanInRun) live.push({ kind: 'plan', count: 1, done: 0, running: planCardCount > 0 });
     if (agentTeamsOn && taskCount > 0) live.push({ kind: 'task', count: taskCount, done: taskDone, running: taskRunning });
-    // 后台两枚分立(2026-12-07 用户裁定「区分后台命令/子智能体」):各有在跑才显示,数量=在跑数
+    // 后台两枚分立(2026-12-07 用户裁定「区分后台命令/子智能体」):后台命令=有在跑才显,数量=在跑数;
+    // 子智能体钮常驻(2026-12-08 用户裁定「子智能体数量常驻显示」):有运行中=转圈+运行数,无运行=
+    // Bot 图标+已完成数——计数=同步腿(subagentRows)+后台账本(spawn)全量(App subagentCounts 单点下发);
+    // 计数面缺场(旧测试桩/旁路挂载)沿用旧行为(有在跑才显),不凭空常驻
     if (bgCmdRunning > 0) live.push({ kind: 'bgcmd', count: bgCmdRunning, done: 0, running: true });
-    if (bgAgentRunning > 0) live.push({ kind: 'bgagent', count: bgAgentRunning, done: 0, running: true });
+    const agentRunning = subagentCounts !== undefined ? subagentCounts.running : bgAgentRunning;
+    if (subagentCounts !== undefined || bgAgentRunning > 0) {
+      live.push({ kind: 'bgagent', count: agentRunning > 0 ? agentRunning : (subagentCounts?.done ?? 0), done: 0, running: agentRunning > 0 });
+    }
     const byKind = new Map<string, { kind: DynBlockKind; count: number; done: number; state: 'running' | 'done' }>();
     for (const b of live) {
       const prev = byKind.get(b.kind);
@@ -132,7 +140,7 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
       byKind.set(b.kind, { kind: b.kind, count: b.count, done: b.done, state: b.running ? 'running' : 'done' });
     }
     return [...byKind.values()];
-  }, [running, todoActive, todoTotal, todoInWindow, sawPlanInRun, planCardCount, entries, board, taskRunning, bgCmdRunning, bgAgentRunning, agentTeamsOn, runBlocksHistory]);
+  }, [running, todoActive, todoTotal, todoInWindow, sawPlanInRun, planCardCount, entries, board, taskRunning, bgCmdRunning, bgAgentRunning, subagentCounts, agentTeamsOn, runBlocksHistory]);
   const dynBlocks = useMemo(() => {
     const prev = dynBlocksPrevRef.current;
     if (prev.length === dynBlocksComputed.length && prev.every((p, i) => {

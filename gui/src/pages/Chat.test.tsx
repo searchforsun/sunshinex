@@ -1933,6 +1933,36 @@ describe('G14.177 顶栏动态计数按钮', () => {
     expect(document.querySelector('.chat-dyn-btn')?.className).toContain('dyn-done'); // 中断不再单独示态(2026-11-11 简化)
     second.unmount();
   });
+
+  it('子智能体钮常驻(2026-12-08 用户裁定):有运行=转圈+运行数,无运行=Bot图标+已完成数;计数面缺场沿用旧行为', async () => {
+    const onOpenTab = vi.fn();
+    const first = render(
+      <Chat conn={connOf([], 'idle')} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onOpenTab={onOpenTab} subagentCounts={{ running: 2, done: 3 }} />,
+    );
+    await flushed();
+    const runBtn = document.querySelector('.chat-dyn-btn.dyn-running');
+    expect(runBtn?.textContent).toContain('2'); // 运行中的数量
+    expect(runBtn?.querySelector('.run-spinner')).not.toBeNull(); // 运行图标(转圈)
+    expect(runBtn?.textContent).toContain('子智能体');
+    fireEvent.click(runBtn!);
+    expect(onOpenTab).toHaveBeenCalledWith('subagents');
+    // 无运行中 → 子智能体图标+已完成数(dyn-done,无转圈)
+    first.rerender(
+      <Chat conn={connOf([], 'idle')} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onOpenTab={onOpenTab} subagentCounts={{ running: 0, done: 3 }} />,
+    );
+    await flushed();
+    const doneBtn = document.querySelector('.chat-dyn-btn.dyn-done');
+    expect(doneBtn?.textContent).toContain('3');
+    expect(doneBtn?.querySelector('.run-spinner')).toBeNull();
+    first.unmount();
+    // 计数面缺场(App 旁路挂载/旧测试桩)+无在跑 → 沿用旧行为:不凭空常驻
+    const legacy = render(
+      <Chat conn={connOf([], 'idle')} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onOpenTab={onOpenTab} />,
+    );
+    await flushed();
+    expect(legacy.container.querySelector('.chat-dyn-btn')).toBeNull();
+    legacy.unmount();
+  });
 });
 
 describe('G14.181 用户气泡限高折叠', () => {

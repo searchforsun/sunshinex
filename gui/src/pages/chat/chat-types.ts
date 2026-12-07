@@ -99,6 +99,10 @@ export interface ChatProps {
   bgCmdRunning?: number;
   /** 在跑子智能体数(spawn 账本;同步 spawn 无账本不入此数) */
   bgAgentRunning?: number;
+  /** 子智能体全量计数(2026-12-08 用户裁定「子智能体数量常驻显示」):running=在跑数(同步腿+
+   *  后台账本 spawn 全量),done=已完成数——顶栏子智能体钮常驻:有运行=转圈+运行数,无运行=
+   *  Bot 图标+已完成数;缺面(旧测试桩/旁路挂载)沿用旧行为(有在跑才显) */
+  subagentCounts?: { running: number; done: number };
   /** G14.172 task_wait 行任务名解析材料(任务板投影;App 注入会话板) */
   board?: TaskBoardState;
   /** 队名解析材料(get_agent_team_board/create_agent_team 链接;App 注入投影 teams) */

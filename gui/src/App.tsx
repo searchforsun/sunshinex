@@ -193,6 +193,22 @@ function AppShell(): JSX.Element {
   const [bgTasks, setBgTasks] = useState<import('./projection').BgTaskRow[]>([]);
   /** 同步 spawn 子智能体清单(Chat 转录派生 hoist,2026-12-07 子智能体页签;异步腿=bgTasks kind 过滤) */
   const [subagentRows, setSubagentRows] = useState<import('./pages/chat/use-chat-derived').SubagentListRow[]>([]);
+  /** 子智能体全量计数(2026-12-08 用户裁定「顶栏子智能体数量常驻显示」):同步腿(subagentRows)+
+   *  后台账本 spawn 全量合并计数——顶栏钮有运行=转圈+运行数,无运行=Bot+已完成数 */
+  const subagentCounts = useMemo(() => {
+    let running = 0;
+    let done = 0;
+    for (const r of subagentRows) {
+      if (r.status === 'running') running += 1;
+      else done += 1;
+    }
+    for (const r of bgTasks) {
+      if (r.kind !== 'subagent') continue;
+      if (r.status === 'running') running += 1;
+      else done += 1;
+    }
+    return { running, done };
+  }, [subagentRows, bgTasks]);
   /** 记忆/学习技能清单变点(catalog-changed 递增 → 对应页签重拉) */
   const [catalogTick, setCatalogTick] = useState({ memory: 0, learned: 0 });
   /** G14.176 create_agent_team_task 行点开的定位信号(任务板滚动高亮对应卡) */
@@ -900,6 +916,7 @@ function AppShell(): JSX.Element {
     agentTeamsOn,
     bgCmdRunningCount,
     bgAgentRunningCount,
+    subagentCounts,
     projection,
     setTodoBatches,
     leaderFocus,
