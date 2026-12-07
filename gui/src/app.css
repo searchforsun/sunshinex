@@ -2243,6 +2243,8 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .todo-card-goal-link { cursor: pointer; }
 
 .todo-card-goal { flex: 1; min-width: 0; font-size: calc(14px * var(--fz)); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 子智能体页行(2026-12-07 后台任务页签拆分):来源标识(同步/后台)三级前景小字,行头复用 todo-card-head */
+.subagent-origin { flex: none; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
 /* 2026-11-25「去掉和用户消息的绑定」:卡头 goal 位改为静态「当前待办」标签(原为用户气泡回链,
    userKey 定位面随裁撤退役),不用 accent 强调,与时间戳同层级 */
 .todo-card-goal { color: var(--fg-secondary); font-weight: 400; }
@@ -4856,7 +4858,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-schedule-when { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 30px; }
 .sx-schedule-dd { flex: none; }
 .sx-schedule-when .sx-dd-trigger { height: 30px; padding: 0 10px; font-size: var(--sx-font); border-radius: var(--radius-md); background: var(--surface-soft); }
-.sx-schedule-dd-unit { width: 96px; }
+.sx-schedule-dd-unit { width: 112px; } /* 112=「每 N 分钟」完整显示（2026-12-07 用户裁定，96px 截省略号） */
 .sx-schedule-dd-num { width: 62px; }
 .sx-schedule-dd-day { width: 74px; }
 .sx-schedule-weekdays { width: 150px; }
@@ -4869,6 +4871,11 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 指令复用输入框：正文/底栏 pills 全部随配置页字号（与标题输入框同字号），最低 14px */
 .sx-schedule-instruction .sx-composer { font-size: var(--sx-font); }
 .sx-schedule-instruction .sx-composer-input { min-height: 112px; font-size: var(--sx-font); line-height: calc(var(--sx-font) * var(--f-base-lh, 1.6)); }
+/* 配置页底栏窄端（2026-12-07 用户裁定「不要一下就都变成图标，先省略名称，放不下才图标；hover 可看信息」）：
+   覆盖全局 pills-tight 的「标签整体隐藏」——配置页保留 pill 文本（省略+收缩），图标恒在 */
+.sx-schedule-instruction .sx-composer-foot.pills-tight .sx-composer-foot-left .pill-label { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sx-schedule-instruction .sx-composer-foot.pills-tight .sx-composer-foot-left .composer-pill { flex: 0 1 auto; min-width: 0; }
+.sx-schedule-instruction .sx-composer-foot-left .composer-pill .pill-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sx-schedule-instruction .composer-pill, .sx-schedule-instruction .model-effort-chip, .sx-schedule-instruction .effort-scale, .sx-schedule-instruction .mode-item-name, .sx-schedule-instruction .mode-item-desc, .sx-schedule-instruction .sx-menu-pop .sx-menuitem { font-size: var(--sx-font); }
 .sx-schedule-editor .proj-pop, .sx-schedule-editor .proj-pop .sx-menuitem { font-size: var(--sx-font); }
 /* ===== 指令落点三选一(2026-11-21 用户裁定):项目=原工作区链;SUNX/通道=选已有会话(只选不建) ===== */
@@ -4943,7 +4950,12 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-wheel-item:hover { color: var(--fg); }
 .sx-wheel-item.is-active { color: var(--fg); font-weight: 600; }
 .sx-schedule-error { margin: 0; color: var(--err); font-size: var(--sx-font); }
+
+/* 指定会话弹层行 hover（2026-12-07 用户裁定「会话要加上选中那一行的 hover 显示」） */
+.sx-schedule-target-pop .sx-menuitem:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.sx-schedule-target-pop .sx-menuitem:disabled { opacity: 0.45; }
 .sx-schedule-ws-anchor .proj-pop { top: auto; bottom: calc(100% + 6px); left: 0; width: min(320px, calc(100vw - 32px)); }
+.sx-schedule-projsess-anchor .proj-pop { top: auto; bottom: calc(100% + 6px); left: 0; width: min(320px, calc(100vw - 32px)); }
 /* ===== 定时任务执行记录表(scheduled-tasks Task 9,spec §9.5):状态点复用 .tb-status-dot,
    失败原因 err 色、跳过/中断原因与补跑延迟灰字,会话列 accent 文本链(无按钮边框) ===== */
 /* 记录列表面=产物卡同色（亮色 fg 4% / 暗色 bubble-user），不另加边框 */
@@ -6026,7 +6038,7 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 后置所属(公共项目组件 C2 行改动点③):远程行 `主机名 · 用户` 弱化小字贴行右缘(margin-left:auto
    推右,默认锚行/本地行不渲染);行 hover 让位于 ⋯ 动作位(互斥显隐,侧栏「整簇淡入覆盖名尾」
    同语言——实底盖字在三种宿主面(欢迎卡/弹窗/定时页)色都对不上,故用互斥渐隐) */
-.proj-pop .sx-menuitem .proj-own { margin-left: auto; flex: none; padding-left: 10px; font-size: calc(11px * var(--fz)); line-height: 1.2; color: var(--fg-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity var(--dur-basic) var(--ease-enter); }
+.proj-pop .sx-menuitem .proj-own { margin-left: 6px; flex: 0 1 auto; min-width: 0; font-size: calc(12px * var(--fz)); line-height: 1.2; color: var(--fg-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity var(--dur-basic) var(--ease-enter); } /* 2026-12-07 用户裁定:设备名称紧跟项目名(不贴右缘)+字号 11→12;内容=设备名(去用户段) */
 /* 行 hover ⋯(C2 行改动点④):绝对定位贴行右缘,静默态隐没不占位(侧栏 ws-row-actions 同惯例),
    行 hover/focus-within 显形;同拍所属小字渐隐让位(同位互斥) */
 .proj-pop .proj-row-wrap { position: relative; }
@@ -6091,3 +6103,8 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-remote-host-info-row { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .sx-remote-host-info-label { flex: none; width: 56px; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
 .sx-remote-host-info-value { min-width: 0; font: calc(12px * var(--fz)) var(--font-mono); color: var(--fg-secondary); overflow-wrap: anywhere; }
+/* 会话 hover 卡连接状态标(2026-12-07 用户裁定「hover 信息也显示连接状态」):设备行右贴小字 */
+.sx-sess-card-status { margin-left: auto; flex: none; font-size: calc(11px * var(--fz)); line-height: 1.2; }
+.sx-sess-card-status.is-ready { color: var(--ok); }
+.sx-sess-card-status.is-idle, .sx-sess-card-status.is-connecting { color: var(--fg-secondary); }
+.sx-sess-card-status.is-error { color: var(--err); }

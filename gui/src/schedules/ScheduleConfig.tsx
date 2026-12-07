@@ -36,9 +36,6 @@ interface ScheduleConfigProps {
   readonly defaultModel: string;
   readonly onSaved: (job: ScheduleJobView) => void;
   readonly onBack: () => void;
-  /** 当前打开会话的 journal id（2026-12-07 用户裁定「项目=可指定本会话或新建」）：指定会话
-   *  选择器置顶「当前会话」快捷项；空串/缺席=不显示 */
-  readonly currentJournalId?: string;
 }
 
 const HOUR_OPTIONS: SelectOption[] = Array.from({ length: 24 }, (_, i) => ({ v: pad2(i), l: pad2(i) }));
@@ -439,7 +436,7 @@ function TargetPickPop({
   );
 }
 
-export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack, currentJournalId }: ScheduleConfigProps): JSX.Element {
+export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: ScheduleConfigProps): JSX.Element {
   const initialWhen = useMemo(() => whenOf(job), [job]);
   const [when, setWhen] = useState<ScheduleWhen>(initialWhen);
   const [until, setUntil] = useState<number | undefined>(job?.until);
@@ -1059,6 +1056,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack, curre
                     className="composer-pill"
                     aria-label={t('Target session', '指定会话')}
                     aria-expanded={projSessOpen}
+                    data-tip={`${t('Target session', '指定会话')}: ${projSessionJid !== '' ? (projSessionLabel !== '' ? projSessionLabel : projSessionJid) : t('New session each run', '每次新建会话')}`}
                     onClick={() => {
                       setProjSessQuery('');
                       setProjSessRows(null);
@@ -1083,9 +1081,6 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack, curre
                       onQuery={setProjSessQuery}
                       rows={[
                         { id: '', title: t('New session each run', '每次新建会话') },
-                        ...(currentJournalId !== undefined && currentJournalId !== '' && !(projSessRows ?? []).some((r) => r.id === currentJournalId)
-                          ? [{ id: currentJournalId, title: t('Current session', '当前会话') }]
-                          : []),
                         ...(projSessRows ?? []),
                       ]}
                       empty={
