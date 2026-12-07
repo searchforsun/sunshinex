@@ -365,6 +365,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
           title={t('Choose folder', '选择文件夹')}
           portal
           backdropClose={false}
+          modifier="sx-pcd sx-pcd-browse-shell"
           onClose={() => setBrowse(null)}
         >
           <div className="sx-pcd-browse">
