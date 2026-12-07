@@ -1955,6 +1955,13 @@ describe('G14.177 顶栏动态计数按钮', () => {
     expect(doneBtn?.textContent).toContain('3');
     expect(doneBtn?.querySelector('.run-spinner')).toBeNull();
     first.unmount();
+    // 零史(0/0)不显(2026-12-08 用户实测「0 子智能体」圈红):从无子智能体的会话不挂 0 计数钮
+    const zero = render(
+      <Chat conn={connOf([], 'idle')} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onOpenTab={onOpenTab} subagentCounts={{ running: 0, done: 0 }} />,
+    );
+    await flushed();
+    expect(zero.container.querySelector('.chat-dyn-btn')).toBeNull();
+    zero.unmount();
     // 计数面缺场(App 旁路挂载/旧测试桩)+无在跑 → 沿用旧行为:不凭空常驻
     const legacy = render(
       <Chat conn={connOf([], 'idle')} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onOpenTab={onOpenTab} />,

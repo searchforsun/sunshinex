@@ -127,11 +127,13 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
     // 后台两枚分立(2026-12-07 用户裁定「区分后台命令/子智能体」):后台命令=有在跑才显,数量=在跑数;
     // 子智能体钮常驻(2026-12-08 用户裁定「子智能体数量常驻显示」):有运行中=转圈+运行数,无运行=
     // Bot 图标+已完成数——计数=同步腿(subagentRows)+后台账本(spawn)全量(App subagentCounts 单点下发);
-    // 计数面缺场(旧测试桩/旁路挂载)沿用旧行为(有在跑才显),不凭空常驻
+    // 常驻边界=零史不显(2026-12-08 用户实测「0 子智能体」圈红):从无子智能体的会话顶栏挂 0 计数
+    // 纯噪音,与全族「0 不显示」同规;计数面缺场(旧测试桩/旁路挂载)同口径自然归此(有在跑才显)
     if (bgCmdRunning > 0) live.push({ kind: 'bgcmd', count: bgCmdRunning, done: 0, running: true });
     const agentRunning = subagentCounts !== undefined ? subagentCounts.running : bgAgentRunning;
-    if (subagentCounts !== undefined || bgAgentRunning > 0) {
-      live.push({ kind: 'bgagent', count: agentRunning > 0 ? agentRunning : (subagentCounts?.done ?? 0), done: 0, running: agentRunning > 0 });
+    const agentDone = subagentCounts?.done ?? 0;
+    if (agentRunning + agentDone > 0) {
+      live.push({ kind: 'bgagent', count: agentRunning > 0 ? agentRunning : agentDone, done: 0, running: agentRunning > 0 });
     }
     const byKind = new Map<string, { kind: DynBlockKind; count: number; done: number; state: 'running' | 'done' }>();
     for (const b of live) {
