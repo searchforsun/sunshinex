@@ -38,7 +38,6 @@ function renderProjects(rows: WorkspaceRow[] | null, over: Partial<Parameters<ty
       listError=""
       openSlugs={new Set(['rem', 'loc'])}
       sessionsBySlug={{}}
-      sessionsErrorBySlug={{}}
       showAllBySlug={{}}
       onGroupShowMore={() => undefined}
       onRemoveWorkspace={() => undefined}

@@ -263,11 +263,13 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const [openSlugs, setOpenSlugs] = useState<ReadonlySet<string>>(() => swrGet<ReadonlySet<string>>(conn, 'menu:openSlugs') ?? new Set());
   const openSlugsRef = useRef<ReadonlySet<string>>(openSlugs);
   openSlugsRef.current = openSlugs;
-  /** 组会话行/错误/「显示更多」按 slug 分桶:各组独立惰拉、独立报错、独立放开 */
+  /** 组会话行/「显示更多」按 slug 分桶:各组独立惰拉、独立放开。拉取失败静默降级
+   *  (2026-12-07 用户裁定「经常爆出 Fail fetch 不应该显示」:30s 轮询/run bump 高频重拉下,
+   *  daemon 忙时网络抖动 err.message 直上屏=导航面间歇爆错;对齐 recents/remoteHosts 静默先例,
+   *  SWR 旧数据保留,下轮重拉自愈) */
   const [sessionsBySlug, setSessionsBySlug] = useState<Record<string, SessionRow[] | null>>(
     () => swrGet<Record<string, SessionRow[] | null>>(conn, 'menu:sessionsBySlug') ?? {},
   );
-  const [sessionsErrorBySlug, setSessionsErrorBySlug] = useState<Record<string, string>>({});
   /** attach/组内新建/添加工作区在途(按钮禁用防双发) */
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -503,11 +505,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             );
           }
         },
-        (err: unknown) => {
-          if (!openSlugsRef.current.has(slug)) return;
-          const msg = err instanceof Error ? err.message : String(err);
-          setSessionsErrorBySlug((prev) => (prev[slug] === msg ? prev : { ...prev, [slug]: msg }));
-        },
+        () => undefined, // 静默:导航面错误行退役(2026-12-07 用户裁定),SWR 旧数据保留,下轮重拉自愈
       );
     },
     [conn],
@@ -520,7 +518,6 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       setGroupOpen(row.slug, true);
       setShowAllBySlug((prev) => (prev[row.slug] === undefined || prev[row.slug] === false ? prev : { ...prev, [row.slug]: false }));
       setSessionsBySlug((prev) => (prev[row.slug] === undefined ? { ...prev, [row.slug]: null } : prev));
-      setSessionsErrorBySlug((prev) => (prev[row.slug] === undefined || prev[row.slug] === '' ? prev : { ...prev, [row.slug]: '' }));
       loadSessions(row.root, row.slug);
     },
     [loadSessions, setGroupOpen],
@@ -1061,7 +1058,6 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           showAllBySlug={showAllBySlug}
           onGroupShowMore={groupShowMore}
           sessionsBySlug={sessionsBySlug}
-          sessionsErrorBySlug={sessionsErrorBySlug}
           activeRoot={activeRoot}
           hostAddrById={hostAddrById}
           activeSessionId={activeSessionId}

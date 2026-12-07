@@ -43,9 +43,8 @@ interface ProjectsSectionProps {
   readonly listError: string;
   /** 展开中的组 slug 集(2026-11-18 用户裁定「打开项目菜单不要自动关闭另一个项目的」:多组同开) */
   readonly openSlugs: ReadonlySet<string>;
-  /** 组会话行/错误按 slug 分桶(各组独立惰拉) */
+  /** 组会话行按 slug 分桶(各组独立惰拉;拉取失败静默降级——导航面错误行退役,下轮轮询自愈) */
   readonly sessionsBySlug: Readonly<Record<string, SessionRow[] | null>>;
-  readonly sessionsErrorBySlug: Readonly<Record<string, string>>;
   /** G14.2xx 组内会话默认收窄:24h 内活跃全显(上限 10),显示更多放全量,收起复位(按组分桶) */
   readonly showAllBySlug: Readonly<Record<string, boolean>>;
   readonly onGroupShowMore: (slug: string) => void;
@@ -88,7 +87,7 @@ interface ProjectsSectionProps {
 
 export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSectionProps): JSX.Element {
   useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,2026-11-16 混排根修)
-  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, sessionsErrorBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory } = props;
+  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
@@ -202,7 +201,6 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
               const root = row.root; // const 捕获:root 收窄可入回调
               // 本组数据/开合态(2026-11-18 多组同开:各行只读自己的桶,互不串档)
               const groupSessions = sessionsBySlug[row.slug] ?? null;
-              const groupSessionsError = sessionsErrorBySlug[row.slug] ?? '';
               const groupOpen = openSlugs.has(row.slug);
               // G14.2xx 组内会话默认收窄:默认显 24h 内活跃(最多 10;活跃不足 10 有几条显几条),
               // 「显示更多」放全量、「收起」复位;当前打开的会话恒显(避免点开后从列表消失)
@@ -318,7 +316,6 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                   {root !== undefined && (
                     <div className={`sx-collapse${groupOpen ? ' open' : ''}`}>
                       <ul className="session-list" aria-label="sessions">
-                        {groupSessionsError !== '' && <li className="home-error">{groupSessionsError}</li>}
                         {/* G14.35:RECENTS 只收默认锚点会话,组内列表恢复展示本项目全部会话 */}
                         {groupSessions !== null && groupSessions.length === 0 && (
                           <li className="no-sessions">{t('No sessions', '暂无会话')}</li>
