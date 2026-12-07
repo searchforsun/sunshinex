@@ -22,6 +22,8 @@ import { ScheduleRuns } from './ScheduleRuns';
 interface SchedulePageProps {
   readonly conn: Connection;
   readonly onOpenSession: (journalId: string, root: string, kind?: 'sunx') => void;
+  /** 当前打开会话的 journal id（2026-12-07）：项目落点指定会话选择器的「当前会话」快捷项 */
+  readonly currentJournalId?: string;
   readonly onExit: () => void;
   /** 左侧菜单开合（菜单收起时仍能从本页重开；App 传 toggleMenuStable） */
   readonly onToggleMenu?: () => void;
@@ -66,7 +68,8 @@ function emptyText(filter: Filter): string {
   }
 }
 
-export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCreateInChat, focusJobId }: SchedulePageProps): JSX.Element {
+export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCreateInChat, focusJobId,
+  currentJournalId,}: SchedulePageProps): JSX.Element {
   /** 连接级 SWR 缓存（2026-12-02 用户反馈「进入定时任务页面每次都会加载，没有缓存」）：重进
    *  本页首帧直出上次列表，后台照常 10s 轮询/挂载即拉对齐——不再每次白屏「加载中…」等往返 */
   const warm = swrGet<{ jobs: ScheduleJobView[]; defaultModel: string }>(conn, 'schedules:list');
@@ -469,6 +472,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
               defaultModel={defaultModel}
               onSaved={saved}
               onBack={() => backToList(editing?.id)}
+              currentJournalId={currentJournalId}
             />
           )}
           {view.kind === 'records' && recordsJob !== undefined && (

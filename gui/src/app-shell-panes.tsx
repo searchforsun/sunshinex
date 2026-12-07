@@ -559,6 +559,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               <SchedulePage
                 conn={connInstance}
                 onOpenSession={openJournalSessionStable}
+                currentJournalId={openJournalId}
                 onExit={closeSchedulesStable}
                 focusJobId={scheduleFocus ?? undefined}
                 /* 菜单开着时页内不再放菜单钮（设置页同构：标题行只有标题）；收进抽屉后留一个重开入口 */

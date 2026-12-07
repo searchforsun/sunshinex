@@ -483,4 +483,23 @@ describe('ScheduleConfig 上下三段', () => {
     expect(rows[0]!.textContent).not.toContain('oc_1');
     expect(rows[0]!.querySelector('svg')).not.toBeNull();
   });
+
+  it('指定会话选择器：置顶「当前会话」快捷项，选中后保存带其 journalId（2026-12-07）', async () => {
+    const { conn, createSchedule } = makeConn();
+    conn.sessionsOf = (async () => [
+      { id: 'other-jid', firstUser: '别的会话', updatedAt: 1, file: '/d/o.jsonl' },
+    ]) as never;
+    render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} currentJournalId="cur-jid" />);
+    await screen.findByText(bi('Title', '标题'));
+    fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '巡检' } });
+    fireEvent.click(screen.getByRole('button', { name: bi('Target session', '指定会话') }));
+    const cur = await screen.findByText(bi('Current session', '当前会话'));
+    fireEvent.click(cur);
+    fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
+    await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(1));
+    const body = createSchedule.mock.calls[0]![0];
+    expect(body.target).toBe('project');
+    expect(body.targetJournalId).toBe('cur-jid');
+  });
+
 });
