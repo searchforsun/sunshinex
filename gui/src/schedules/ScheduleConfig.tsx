@@ -41,7 +41,6 @@ interface ScheduleConfigProps {
 
 const HOUR_OPTIONS: SelectOption[] = Array.from({ length: 24 }, (_, i) => ({ v: pad2(i), l: pad2(i) }));
 const MINUTE_OPTIONS: SelectOption[] = Array.from({ length: 60 }, (_, i) => ({ v: pad2(i), l: pad2(i) }));
-const DAY_OPTIONS: SelectOption[] = Array.from({ length: 31 }, (_, i) => ({ v: String(i + 1), l: String(i + 1) }));
 /** 「每隔 N」档位（按周期单位取常用档；当前值不在档内时动态并入——编辑既有任务不丢值） */
 function intervalOptions(cadence: Exclude<ScheduleCadence, 'custom'>, current: number): SelectOption[] {
   const list = INTERVAL_OPTIONS[cadence];
@@ -87,6 +86,25 @@ function TimeSelects({
 }
 
 /** 星期多选（sx-dd 弹层语言；至少保留一天——空集在保存面会被拦，这里直接不让清空） */
+function MonthDayGrid({ value, onChange }: { value: number; onChange: (d: number) => void }): JSX.Element {
+  return (
+    <div className="sx-schedule-monthday" role="listbox" aria-label={t('Day of month', '几号')}>
+      {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+        <button
+          key={d}
+          type="button"
+          role="option"
+          aria-selected={d === value}
+          className={`sx-schedule-monthday-day${d === value ? ' is-selected' : ''}`}
+          onClick={() => onChange(d)}
+        >
+          {d}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function WeekdaySelect({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }): JSX.Element {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -297,7 +315,6 @@ function DeadlinePicker({ value, onChange }: { value: number | undefined; onChan
         aria-label={t('Deadline', '截止时间')}
         aria-haspopup="dialog"
         aria-expanded={open}
-        data-tip={label}
         onClick={() => setOpen((v) => !v)}
       >
         <Calendar size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -401,6 +418,7 @@ function TargetPickPop({
   onQuery,
   rows,
   empty,
+  pickedId,
   onPick,
 }: {
   readonly ariaLabel: string;
@@ -409,6 +427,8 @@ function TargetPickPop({
   readonly onQuery: (v: string) => void;
   readonly rows: readonly TargetOpt[];
   readonly empty: string;
+  /** 当前选中 id（2026-12-07 用户裁定「会话下拉要显示哪一个被选中」）：行加 active 高亮 */
+  readonly pickedId?: string;
   readonly onPick: (id: string) => void;
 }): JSX.Element {
   return (
@@ -425,7 +445,7 @@ function TargetPickPop({
       {rows.map((r) => {
         const Icon = r.icon;
         return (
-          <button key={r.id} type="button" role="menuitem" className="sx-menuitem" onClick={() => onPick(r.id)}>
+          <button key={r.id} type="button" role="menuitem" className={`sx-menuitem${pickedId !== undefined && r.id === pickedId ? ' active' : ''}`} onClick={() => onPick(r.id)}>
             {Icon !== undefined && <Icon size={16} strokeWidth={1.75} aria-hidden="true" />}
             <span className="sx-schedule-target-opt">
               <span className="sx-schedule-target-opt-title">{r.title}</span>
@@ -869,14 +889,8 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
           {when.cadence === 'month' && (
             <>
               <span className="sx-schedule-when-inline">{t('months', '月')}</span>
-              <Select
-                className="sx-schedule-dd sx-schedule-dd-day"
-                value={String(when.dayOfMonth)}
-                options={DAY_OPTIONS}
-                ariaLabel={t('Day of month', '日')}
-                onChange={(v) => setWhen((w) => ({ ...w, dayOfMonth: Number(v) }))}
-              />
-              <span className="sx-schedule-when-inline">{t('day', '日')}</span>
+              {/* 几号=1..31 换行网格（2026-12-07 用户裁定「显示哪几天选中，1-31 换行合理排列」，对齐截止月历日格） */}
+              <MonthDayGrid value={when.dayOfMonth} onChange={(d) => setWhen((w) => ({ ...w, dayOfMonth: d }))} />
               <TimeSelects
                 hour={when.hour}
                 minute={when.minute}
@@ -1026,6 +1040,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                             : t('No bound channel chats', '暂无已绑定的通道聊天')
                           : t('No matches', '无匹配项')
                       }
+                      pickedId={target === 'sunx' ? sunxJid : `${chanId}:${chatId}`}
                       onPick={(id) => {
                         if (target === 'sunx') {
                           const row = (sunxRows ?? []).find((r) => r.id === id);
@@ -1059,7 +1074,6 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     className="composer-pill"
                     aria-label={t('Target session', '指定会话')}
                     aria-expanded={projSessOpen}
-                    data-tip={`${t('Target session', '指定会话')}: ${projSessionJid !== '' ? (projSessionLabel !== '' ? projSessionLabel : projSessionJid) : t('New session each run', '每次新建会话')}`}
                     onClick={() => {
                       setProjSessQuery('');
                       setProjSessRows(null);
@@ -1093,6 +1107,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                             ? t('No sessions in this workspace', '该工作区暂无会话')
                             : t('No matches', '无匹配项')
                       }
+                      pickedId={projSessionJid}
                       onPick={(id) => {
                         if (id === '') {
                           setProjSessionJid('');
@@ -1114,7 +1129,6 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                   className={`composer-pill sx-schedule-mode-pill${mode === 'full-access' ? ' mode-pill-warn' : ''}`}
                   aria-label="approval mode"
                   aria-expanded={modeOpen}
-                  data-tip={sessionModeLabel(mode)}
                   onClick={() => setModeOpen((v) => !v)}
                 >
                   <ModeIcon mode={mode} />
@@ -1144,7 +1158,6 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 className="composer-pill model-pill sx-schedule-model-pill"
                 aria-label="model"
                 aria-expanded={modelOpen}
-                data-tip={model ?? defaultModel ?? modelChoices[0]?.id}
                 onClick={() => setModelOpen((v) => !v)}
               >
                 {baseModelName(model ?? defaultModel ?? modelChoices[0]?.id)}

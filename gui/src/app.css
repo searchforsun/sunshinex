@@ -4950,6 +4950,19 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-wheel-item:hover { color: var(--fg); }
 .sx-wheel-item.is-active { color: var(--fg); font-weight: 600; }
 .sx-schedule-error { margin: 0; color: var(--err); font-size: var(--sx-font); }
+/* 月「几号」1..31 换行网格（2026-12-07 用户裁定「显示哪几天选中，1-31 换行合理排列」）：
+   7 列日格，对齐截止月历日格视觉；单选高亮 */
+.sx-schedule-monthday { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; flex: 1; min-width: 0; }
+.sx-schedule-monthday-day { height: 26px; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--fg); font-size: var(--sx-font); font-variant-numeric: tabular-nums; }
+.sx-schedule-monthday-day:hover:not(.is-selected) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.sx-schedule-monthday-day.is-selected { background: var(--fg); color: var(--fg-on-solid); font-weight: 500; }
+/* 弹层随应用宽度收放（2026-12-07 用户实测「会话弹窗没有根据应用宽度调整，导致下侧页面被挤出」）：
+   宽度钳到内容区可用宽（100vw − 左菜单实占 − 24px 余量），不再恒 320/340 溢出窄窗 */
+.sx-schedule-ws-anchor .proj-pop, .sx-schedule-target-anchor .proj-pop { width: min(320px, calc(100vw - var(--menu-occ, 0px) - 24px)); }
+/* 底栏左簇：内容超宽时裁切（2026-12-07 用户实测「优先省略会话名，不要溢出覆盖右侧」）——
+   会话 pill 收缩权重最高（flex-shrink 3），先省略会话名，其余 pill 后缩 */
+.sx-schedule-instruction .sx-composer-foot-left { overflow: hidden; }
+.sx-schedule-instruction .sx-schedule-projsess-anchor .composer-pill, .sx-schedule-instruction .sx-schedule-target-pill { flex-shrink: 3; }
 
 /* 指定会话弹层行 hover（2026-12-07 用户裁定「会话要加上选中那一行的 hover 显示」） */
 .sx-schedule-target-pop .sx-menuitem:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
