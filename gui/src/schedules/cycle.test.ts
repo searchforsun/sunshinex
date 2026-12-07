@@ -2,12 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { buildWhen, whenOf, whenSummary, weekdayListLabel } from './cycle';
 import type { ScheduleWhen } from './cycle';
 
-const hourly = (minute: number): ScheduleWhen => ({ cadence: 'hourly', hour: 0, minute, weekdays: [1], dayOfMonth: 1 });
-const daily = (hour: number, minute: number): ScheduleWhen => ({ cadence: 'daily', hour, minute, weekdays: [1], dayOfMonth: 1 });
+const EM = 5;
+const hourly = (minute: number): ScheduleWhen => ({ cadence: 'hourly', hour: 0, minute, weekdays: [1], dayOfMonth: 1, everyMinutes: EM });
+const daily = (hour: number, minute: number): ScheduleWhen => ({ cadence: 'daily', hour, minute, weekdays: [1], dayOfMonth: 1, everyMinutes: EM });
 
 describe('调度值映射（周期 → recurrence/锚点）', () => {
   it('whenOf：新建缺省每天 09:00；四档识别；分钟/年/多倍间隔归 custom', () => {
-    expect(whenOf()).toEqual({ cadence: 'daily', hour: 9, minute: 0, weekdays: [1], dayOfMonth: 1 });
+    expect(whenOf()).toEqual({ cadence: 'daily', hour: 9, minute: 0, weekdays: [1], dayOfMonth: 1, everyMinutes: EM });
     const start = new Date(2026, 10, 20, 10, 42, 0, 0).getTime();
     expect(whenOf({ recurrence: { unit: 'hour', every: 1 }, startAt: start })).toMatchObject({ cadence: 'hourly', minute: 42 });
     expect(whenOf({ recurrence: { unit: 'day', every: 1, at: '08:15' }, startAt: start })).toMatchObject({ cadence: 'daily', hour: 8, minute: 15 });
@@ -15,7 +16,7 @@ describe('调度值映射（周期 → recurrence/锚点）', () => {
     expect(whenOf({ recurrence: { unit: 'week', every: 1, weekdays: [3, 1], at: '10:30' }, startAt: start })).toMatchObject({ cadence: 'weekly', weekdays: [1, 3], hour: 10, minute: 30 });
     expect(whenOf({ recurrence: { unit: 'month', every: 1, dayOfMonth: 5, at: '07:00' }, startAt: start })).toMatchObject({ cadence: 'monthly', dayOfMonth: 5 });
     expect(whenOf({ recurrence: { unit: 'year', every: 1, month: 3, day: 5, at: '09:00' }, startAt: start }).cadence).toBe('custom');
-    expect(whenOf({ recurrence: { unit: 'minute', every: 15 }, startAt: start }).cadence).toBe('custom');
+    expect(whenOf({ recurrence: { unit: 'minute', every: 15 }, startAt: start })).toMatchObject({ cadence: 'minute', everyMinutes: 15 });
     expect(whenOf({ recurrence: { unit: 'day', every: 2, at: '09:00' }, startAt: start }).cadence).toBe('custom');
   });
 
@@ -31,27 +32,41 @@ describe('调度值映射（周期 → recurrence/锚点）', () => {
     const now = new Date(2026, 10, 20, 10, 40, 0, 0).getTime();
     expect(buildWhen(daily(9, 5), now)).toEqual({ recurrence: { unit: 'day', every: 1, at: '09:05' }, startAt: now });
     expect(
-      buildWhen({ cadence: 'weekly', hour: 10, minute: 30, weekdays: [5, 1, 3, 3], dayOfMonth: 1 }, now),
+      buildWhen({ cadence: 'weekly', hour: 10, minute: 30, weekdays: [5, 1, 3, 3], dayOfMonth: 1, everyMinutes: EM }, now),
     ).toEqual({ recurrence: { unit: 'week', every: 1, weekdays: [1, 3, 5], at: '10:30' }, startAt: now });
     expect(
-      buildWhen({ cadence: 'monthly', hour: 7, minute: 0, weekdays: [1], dayOfMonth: 15 }, now),
+      buildWhen({ cadence: 'monthly', hour: 7, minute: 0, weekdays: [1], dayOfMonth: 15, everyMinutes: EM }, now),
     ).toEqual({ recurrence: { unit: 'month', every: 1, dayOfMonth: 15, at: '07:00' }, startAt: now });
     const custom = { recurrence: { unit: 'year' as const, every: 1, month: 3, day: 5, at: '09:00' }, startAt: 123 };
-    expect(buildWhen({ cadence: 'custom', hour: 9, minute: 0, weekdays: [1], dayOfMonth: 1 }, now, custom)).toEqual(custom);
+    expect(buildWhen({ cadence: 'custom', hour: 9, minute: 0, weekdays: [1], dayOfMonth: 1, everyMinutes: EM }, now, custom)).toEqual(custom);
   });
 
   it('人话说明/星期标签：不同周期不同文案；每 + 周一、周三 不叠「周周」', () => {
-    expect(whenSummary({ cadence: 'hourly', hour: 0, minute: 30, weekdays: [1], dayOfMonth: 1 })).toEqual({
+    expect(whenSummary({ cadence: 'hourly', hour: 0, minute: 30, weekdays: [1], dayOfMonth: 1, everyMinutes: EM })).toEqual({
       en: 'Hourly at :30',
       zh: '每小时第 30 分钟',
     });
     expect(whenSummary(daily(9, 0)).zh).toBe('每天 09:00');
-    expect(whenSummary({ cadence: 'weekly', hour: 9, minute: 0, weekdays: [1, 3], dayOfMonth: 1 })).toEqual({
+    expect(whenSummary({ cadence: 'weekly', hour: 9, minute: 0, weekdays: [1, 3], dayOfMonth: 1, everyMinutes: EM })).toEqual({
       en: 'Weekly on Mon, Wed at 09:00',
       zh: '每周一、周三 09:00',
     });
-    expect(whenSummary({ cadence: 'monthly', hour: 9, minute: 0, weekdays: [1], dayOfMonth: 15 }).zh).toBe('每月 15 日 09:00');
-    expect(whenSummary({ cadence: 'custom', hour: 9, minute: 0, weekdays: [1], dayOfMonth: 1 }).zh).toBe('沿用原有自定义周期');
+    expect(whenSummary({ cadence: 'monthly', hour: 9, minute: 0, weekdays: [1], dayOfMonth: 15, everyMinutes: EM }).zh).toBe('每月 15 日 09:00');
+    expect(whenSummary({ cadence: 'custom', hour: 9, minute: 0, weekdays: [1], dayOfMonth: 1, everyMinutes: EM }).zh).toBe('沿用原有自定义周期');
     expect(weekdayListLabel([5, 1, 3, 3])).toEqual({ en: 'Mon, Wed, Fri', zh: '周一、周三、周五' });
+  });
+
+  it('minute（2026-12-07 用户裁定「定时任务可指定到分钟级别」）：whenOf 识别 every、buildWhen=unit minute + 分钟整锚、人话说明', () => {
+    const start = new Date(2026, 11, 7, 9, 17, 0, 0).getTime();
+    expect(whenOf({ recurrence: { unit: 'minute', every: 15 }, startAt: start })).toMatchObject({ cadence: 'minute', everyMinutes: 15 });
+    const now = new Date(2026, 11, 7, 9, 17, 45, 678).getTime();
+    const built = buildWhen({ cadence: 'minute', hour: 0, minute: 0, weekdays: [1], dayOfMonth: 1, everyMinutes: 20 }, now);
+    expect(built.recurrence).toEqual({ unit: 'minute', every: 20 });
+    const anchor = new Date(built.startAt);
+    expect([anchor.getSeconds(), anchor.getMilliseconds()]).toEqual([0, 0]);
+    expect(whenSummary({ cadence: 'minute', hour: 0, minute: 0, weekdays: [1], dayOfMonth: 1, everyMinutes: 20 })).toEqual({
+      en: 'Every 20 min',
+      zh: '每 20 分钟',
+    });
   });
 });

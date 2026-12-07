@@ -186,6 +186,8 @@ export function validateDraft(raw: unknown, now: number): { ok: true; value: Sch
   if (target === 'channel' && (targetChannelId === '' || targetChatId === '')) {
     return { ok: false, error: 'targetChannelId and targetChatId required for channel target' };
   }
+  // project（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：targetJournalId 可选——
+  // 在场=发该已有项目会话（忙=排队）；缺席=每次触发新建会话（原行为）
   const rec = validateRecurrence(raw.recurrence);
   if (!rec.ok) return rec;
   if (typeof raw.startAt !== 'number' || !Number.isFinite(raw.startAt)) return { ok: false, error: 'startAt required' };
@@ -208,6 +210,7 @@ export function validateDraft(raw: unknown, now: number): { ok: true; value: Sch
       target,
       ...(targetLabel !== undefined ? { targetLabel } : {}),
       ...(target === 'sunx' ? { targetJournalId, ...(targetGroupId !== '' ? { targetGroupId } : {}) } : {}),
+      ...(target === 'project' && targetJournalId !== '' ? { targetJournalId } : {}),
       ...(target === 'channel' ? { targetChannelId, targetChatId, ...(targetPlatform !== '' ? { targetPlatform } : {}) } : {}),
     },
   };

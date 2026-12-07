@@ -523,3 +523,60 @@ test('run：通道目标发给绑定聊天会话——忙(409)=steer；无会话
     }, 0);
   });
 });
+
+test('run：项目指定会话目标（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）——发已有会话不建席，忙=steer；缺目标记 failed', () => {
+  const dir = tmpData();
+  const store = new ScheduleStore(path.join(dir, 'schedules.json'));
+  const j = job({ id: 'pj', root: 'D:/w/proj', target: 'project', targetJournalId: 'pj-jid', targetLabel: '迁移方案' });
+  store.upsert(j);
+  const session = new FakeSession(dir);
+  (session as unknown as { id: string }).id = 'pj-live';
+  (session as unknown as { root: string }).root = 'D:/w/proj';
+  const steered: string[] = [];
+  const s2 = session as unknown as {
+    submitExternal: () => { ok: false; status: 409; error: string };
+    steer: (g: string) => void;
+    setMode: (m: string) => Promise<'ok' | 'busy'>;
+    setModel: (m: string) => boolean;
+  };
+  s2.submitExternal = () => ({ ok: false, status: 409, error: 'run in progress' });
+  s2.steer = (g) => steered.push(g);
+  s2.setMode = async () => 'ok';
+  s2.setModel = () => true;
+  let created = 0;
+  const ex = new ScheduleExecutor({
+    createSession: () => { created += 1; return { ok: true, value: { sessionId: 'nope' } }; },
+    getSession: () => session as never,
+    releaseSession: () => undefined,
+    activeSessionId: () => undefined,
+    projectTargetSession: (root, jid) => (root === 'D:/w/proj' && jid === 'pj-jid' ? (session as never) : undefined),
+  }, store);
+  ex.run(j, 'schedule', 5);
+  return new Promise<void>((resolve) => {
+    setTimeout(() => {
+      assert.deepEqual(steered, ['检查'], '项目会话忙=steer 排队');
+      assert.equal(created, 0, '指定会话目标绝不建席');
+      const run = store.get('pj')!.runs[0]!;
+      assert.equal(run.target, 'project');
+      assert.equal(run.targetLabel, '迁移方案');
+      assert.equal(run.journalId, session.attachedJournalId);
+
+      const j2 = job({ id: 'pj2', root: 'D:/w/proj', target: 'project', targetJournalId: 'missing' });
+      store.upsert(j2);
+      const ex2 = new ScheduleExecutor({
+        createSession: () => { created += 1; return { ok: true, value: { sessionId: 'nope' } }; },
+        getSession: () => undefined,
+        releaseSession: () => undefined,
+        activeSessionId: () => undefined,
+        projectTargetSession: () => undefined,
+      }, store);
+      ex2.run(j2, 'schedule');
+      assert.equal(created, 0, '目标不可用也不建席');
+      const failed = store.get('pj2')!.runs[0]!;
+      assert.equal(failed.status, 'failed');
+      assert.match(failed.error ?? '', /Project session is not available/);
+      resolve();
+    }, 0);
+  });
+});
+

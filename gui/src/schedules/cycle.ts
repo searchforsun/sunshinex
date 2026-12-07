@@ -3,10 +3,13 @@ import type { ScheduleRecurrence } from '../connection-types';
 /** 配置页调度口径（2026-11-20 用户裁定「调度一行、不同周期不同时间、最大是月、去掉开始时间」）：
  *  hourly/daily/weekly/monthly 四档自适应控件；custom=编辑既有非四档（分钟/年/多倍间隔）任务时
  *  保留原 recurrence 不动，避免静默改语义。所有时间取本地墙钟 HH:mm。 */
-export type ScheduleCadence = 'hourly' | 'daily' | 'weekly' | 'monthly' | 'custom';
+export type ScheduleCadence = 'minute' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'custom';
 
 export interface ScheduleWhen {
   cadence: ScheduleCadence;
+  /** 分钟级间隔（2026-12-07 用户裁定「所有定时任务可以指定到分钟级别」）：cadence='minute' 用，
+   *  每 N 分钟触发一次（recurrence unit='minute' every=N） */
+  everyMinutes: number;
   /** 0..23（daily/weekly/monthly 的时间；hourly 不用） */
   hour: number;
   /** 0..59（hourly 的分钟锚；daily/weekly/monthly 的分钟） */
@@ -19,6 +22,7 @@ export interface ScheduleWhen {
 
 /** 周期下拉四档（custom 不出现在新建下拉；编辑既有自定义任务时由 whenOf 识别） */
 export const CADENCE_OPTIONS: ReadonlyArray<{ id: Exclude<ScheduleCadence, 'custom'>; label: { en: string; zh: string } }> = [
+  { id: 'minute', label: { en: 'Every N min', zh: '每 N 分钟' } },
   { id: 'hourly', label: { en: 'Hourly', zh: '每小时' } },
   { id: 'daily', label: { en: 'Daily', zh: '每天' } },
   { id: 'weekly', label: { en: 'Weekly', zh: '每周' } },
@@ -64,7 +68,7 @@ function parseAt(at: string | undefined, fallbackTs: number): { h: number; m: nu
 
 /** 既有任务 → 编辑态调度值；四档外（minute/year/多倍 every）判 custom，弹层控件仍填合理初值。 */
 export function whenOf(src?: { recurrence: ScheduleRecurrence; startAt: number }): ScheduleWhen {
-  const fallback: ScheduleWhen = { cadence: 'daily', hour: 9, minute: 0, weekdays: [1], dayOfMonth: 1 };
+  const fallback: ScheduleWhen = { cadence: 'daily', hour: 9, minute: 0, weekdays: [1], dayOfMonth: 1, everyMinutes: 5 };
   if (src === undefined) return fallback;
   const { recurrence: rec, startAt } = src;
   const d = new Date(startAt);
@@ -74,7 +78,9 @@ export function whenOf(src?: { recurrence: ScheduleRecurrence; startAt: number }
     minute: rec.unit === 'hour' ? d.getMinutes() : m,
     weekdays: rec.unit === 'week' && rec.weekdays !== undefined && rec.weekdays.length > 0 ? [...new Set(rec.weekdays)].sort((a, b) => a - b) : [1],
     dayOfMonth: rec.dayOfMonth ?? d.getDate(),
+    everyMinutes: rec.unit === 'minute' && rec.every >= 1 ? rec.every : 5,
   };
+  if (rec.unit === 'minute') return { cadence: 'minute', ...base };
   if (rec.unit === 'hour' && rec.every === 1) return { cadence: 'hourly', ...base };
   if (rec.unit === 'day' && rec.every === 1) return { cadence: 'daily', ...base };
   if (rec.unit === 'weekday') return { cadence: 'weekly', ...base, weekdays: [1, 2, 3, 4, 5] };
@@ -96,6 +102,12 @@ export function buildWhen(
   if (when.cadence === 'custom') {
     if (custom !== undefined) return { recurrence: custom.recurrence, startAt: custom.startAt };
     return { recurrence: { unit: 'day', every: 1, at: hhmm(when.hour, when.minute) }, startAt: now };
+  }
+  if (when.cadence === 'minute') {
+    const every = Math.max(1, Math.min(720, Math.round(when.everyMinutes)));
+    const anchor = new Date(now);
+    anchor.setSeconds(0, 0);
+    return { recurrence: { unit: 'minute', every }, startAt: anchor.getTime() };
   }
   if (when.cadence === 'hourly') {
     const anchor = new Date(now);
@@ -122,6 +134,8 @@ export function buildWhen(
 export function whenSummary(when: ScheduleWhen): { en: string; zh: string } {
   const time = hhmm(when.hour, when.minute);
   switch (when.cadence) {
+    case 'minute':
+      return { en: `Every ${when.everyMinutes} min`, zh: `每 ${when.everyMinutes} 分钟` };
     case 'hourly':
       return { en: `Hourly at :${pad2(when.minute)}`, zh: `每小时第 ${when.minute} 分钟` };
     case 'daily':

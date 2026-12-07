@@ -450,6 +450,27 @@ export class GuiDaemon {
           return undefined;
         }
       },
+      // 项目指定会话目标（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：在座直接用；
+      // 离座按 root 建席+attach 复活（attachSessionIn 会设 GUI active——存旧值还原，不抢当前页）
+      projectTargetSession: (root, journalId) => {
+        const live = this.runtimeByJournal(journalId);
+        if (live !== undefined) return live;
+        const prevActive = this.active;
+        try {
+          const created = this.createSession(root, { activate: false });
+          if (!created.ok) return undefined;
+          const attached = this.attach(created.value.sessionId, journalId);
+          if (!attached.ok) {
+            this.releaseSession(created.value.sessionId);
+            return undefined;
+          }
+          return this.sessions.get(created.value.sessionId);
+        } catch {
+          return undefined;
+        } finally {
+          this.active = prevActive;
+        }
+      },
       createSession: (root, opts) => this.createSession(root, opts),
       getSession: (id) => this.sessions.get(id),
       releaseSession: (id) => this.releaseSession(id),
