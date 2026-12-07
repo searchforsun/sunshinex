@@ -7,6 +7,7 @@ import { ModalField, ModalShell } from '../settings/components';
 import { RemoteHostForm } from '../settings/RemoteHostForm';
 import { DirBrowsePanel } from './DirBrowsePanel';
 import { usePopOutsideClose } from '../use-pop-outside-close';
+import { RemoteStatusBadge } from '../sidebar/project-menu-util';
 
 /**
  * 创建项目弹窗（公共项目组件·组件一,Task B1,2026-12-06）——「添加工作区」公共入口:
@@ -265,12 +266,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
                   {t('This PC', '此电脑')}
                 </button>
                 {(hosts ?? []).map((h) => {
-                  // 状态点:●已连接 ○未连接 ⨯错误(state 池观测投影;dp-src-dot 令牌,DirPicker 源行同语言)
-                  const dot = h.state === 'ready' ? '●' : h.state === 'error' ? '⨯' : '○';
-                  const dotCls = h.state === 'ready' ? 'is-ready' : h.state === 'error' ? 'is-error' : 'is-idle';
                   return (
-                    // 行包装 div(proj-row-wrap 定位锚):hover ⋯ 绝对定位右缘——2026-12-07 用户裁定
-                    // 「远程设备下拉右侧也有三个点弹编辑弹窗」;CSS 显形规则复用 proj-pop 同族
+                    // 行包装 div(proj-row-wrap 定位锚):hover ⋯ 绝对定位右缘;行形=云图标+设备名+
+                    // 地址跟随+状态标独占最右(2026-12-07 用户裁定「左侧云图标,ip和用户跟在设备名
+                    // 后面,状态图标显示在最右侧」——统一状态标 RemoteStatusBadge)
                     <div className="proj-row-wrap" role="presentation" key={h.id}>
                       <button
                         type="button"
@@ -279,11 +278,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
                         title={h.lastError}
                         onClick={() => pickDevice(h.id)}
                       >
-                        <span className={`dp-src-dot ${dotCls}`} aria-hidden="true">
-                          {dot}
-                        </span>
+                        <Cloud size={14} strokeWidth={1.75} aria-hidden="true" className="proj-remote" />
                         <span className="dp-src-main">{h.name}</span>
                         <span className="dp-src-sub">{`${h.host}${h.port !== undefined ? `:${h.port}` : ''}`}</span>
+                        <RemoteStatusBadge state={h.state} title={h.lastError} />
                       </button>
                       {conn.remoteHostUpdate !== undefined && (
                         <button

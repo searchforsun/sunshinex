@@ -8,7 +8,7 @@ import { useSessionInfoCards } from '../session-info-cards';
 import { zoomScale } from '../ui-zoom';
 import { isTouchMode } from '../touch-hover';
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
-import { Archive, Check, CircleHelp, Cloud, Clock, Copy, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Pin } from 'lucide-react';
+import { Archive, Check, CircleHelp, Cloud, Clock, Copy, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Pin, Server } from 'lucide-react';
 
 /** ProjectMenu 纯助手层（D32 中口径件批 PM-1 平移源,行为零变化）:
  *  模糊匹配/添加工作区图标/已读持久化/显示名与统计行/工作区可见性。 */
@@ -91,7 +91,26 @@ export function PlusAddIcon({ size = 16, strokeWidth = 2 }: { size?: number; str
  *  云图标 项目名 主机地址」):☁+别名小徽标形态撤——远程行渲染并入 ProjectsSection 组头
  *  (Cloud 项目位图标+.sx-ws-addr 地址后缀),本件不再承载。
  *
- * G14.195 已读会话持久化(localStorage `sunshinex.seen-sessions`):id → 最近已读 updatedAt。
+ * 统一远程状态标(2026-12-07 用户裁定「状态图标+文字,三处一致」):●已连接 / ○已断开 /
+ * ○连接中 / ⨯连接失败——设置页主机卡前侧、会话 hover 设备行右侧、设备下拉行右侧同款。
+ * title 透传=状态点悬停看最近原因(池观测 lastError)。 */
+export function RemoteStatusBadge({ state, title }: { state: 'ready' | 'idle' | 'connecting' | 'error'; title?: string }): JSX.Element {
+  const meta = state === 'ready'
+    ? { ch: '●', cls: 'is-ready', text: t('Connected', '已连接') }
+    : state === 'connecting'
+      ? { ch: '○', cls: 'is-idle', text: t('Connecting', '连接中') }
+      : state === 'error'
+        ? { ch: '⨯', cls: 'is-error', text: t('Connect failed', '连接失败') }
+        : { ch: '○', cls: 'is-idle', text: t('Disconnected', '已断开') };
+  return (
+    <span className={`sx-remote-status ${meta.cls}`} title={title}>
+      <span className={`dp-src-dot ${meta.cls}`} aria-hidden="true">{meta.ch}</span>
+      <span>{meta.text}</span>
+    </span>
+  );
+}
+
+/** G14.195 已读会话持久化(localStorage `sunshinex.seen-sessions`):id → 最近已读 updatedAt。
  *  刷新不再全员亮蓝点(原内存 Set「本次运行内」即清空);行 updatedAt 新于已读时刻即重新视为
  *  未读(真·未读)。容量封顶 200(超出丢最旧),存储满/禁用静默。 */
 const SEEN_KEY = 'sunshinex.seen-sessions';
@@ -351,29 +370,20 @@ function SessionHoverCard(props: {
           </div>
         </>
       )}
-      {/* 远程两行(2026-12-07 用户裁定「设备和主机地址分两行」+「hover 信息也显示连接状态」):
-          ①设备行=Cloud+设备名,右贴连接状态标(已连接绿/未连接/连接中灰、错误红——池观测投影);
-          ②地址行=Cloud+档案地址串(user@ip)。旧「设备名 · 地址」复合单行退役 */}
+      {/* 远程两行+状态标(2026-12-07 用户裁定):①设备行=Cloud+设备名,右贴统一状态标
+          (RemoteStatusBadge:状态图标+文字,与设置卡/设备下拉同款);②地址行=Server 图标+
+          档案地址串(user@ip)——「三个同样图标换一下:文件行文件图标,设备行云,地址行 Server」。
+          路径行回 Folder(文件还是文件图标) */}
       {remote && (
         <>
           <div className="sx-sess-card-row">
             <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>{hostLabel}</span>
-            {deviceState !== undefined && (
-              <span className={`sx-sess-card-status is-${deviceState}`}>
-                {deviceState === 'ready'
-                  ? t('Connected', '已连接')
-                  : deviceState === 'connecting'
-                    ? t('Connecting', '连接中')
-                    : deviceState === 'error'
-                      ? t('Error', '错误')
-                      : t('Disconnected', '未连接')}
-              </span>
-            )}
+            {deviceState !== undefined && <RemoteStatusBadge state={deviceState} title={props.info.deviceAddr} />}
           </div>
           {deviceAddr !== undefined && deviceAddr !== '' && (
             <div className="sx-sess-card-row">
-              <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
+              <Server size={14} strokeWidth={1.75} aria-hidden="true" />
               <span>{deviceAddr}</span>
             </div>
           )}
@@ -383,7 +393,7 @@ function SessionHoverCard(props: {
         <>
           <div className="sx-sess-card-divider" role="separator" />
           <div className="sx-sess-card-path">
-            {remote ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={14} strokeWidth={1.75} aria-hidden="true" />}
+            <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>{remote ? (remotePath ?? rootPath) : rootPath}</span>
             <CardCopy text={rootPath} label={chatId !== undefined && chatId !== '' ? t('Copy workspace path', '复制工作区路径') : t('Copy project path', '复制项目地址')} />
           </div>

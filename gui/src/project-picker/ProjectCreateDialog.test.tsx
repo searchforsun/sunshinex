@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { ProjectCreateDialog } from './ProjectCreateDialog';
 import type { ProjectCreateConn } from './ProjectCreateDialog';
@@ -103,11 +103,12 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: bi('Device', '设备') }));
     fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add remote device…', '添加远程设备…') }));
-    // SSH 弹窗(portal)展开 RemoteHostForm
-    expect(await screen.findByRole('dialog', { name: bi('Add SSH connection', '添加 SSH 连接') })).toBeDefined();
-    fireEvent.change(screen.getByLabelText(bi('Name (optional)', '名称(可选)')), { target: { value: 'New box' } });
-    fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'u' } }); // C1 拆分:用户名独立行
-    fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: '10.0.0.9' } });
+    // SSH 弹窗(portal)展开 RemoteHostForm——表单字段圈定弹窗内(2026-12-07 字段名改「设备」,
+    // 与外层创建弹窗设备条同名,须 within 圈定)
+    const sshDlg = await screen.findByRole('dialog', { name: bi('Add SSH connection', '添加 SSH 连接') });
+    fireEvent.change(within(sshDlg).getByLabelText(bi('Device', '设备')), { target: { value: 'New box' } });
+    fireEvent.change(within(sshDlg).getByLabelText(bi('Username', '用户名')), { target: { value: 'u' } }); // C1 拆分:用户名独立行
+    fireEvent.change(within(sshDlg).getByLabelText(bi('Host', '主机')), { target: { value: '10.0.0.9' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     // 成功:SSH 弹窗收+清单回源+设备下拉自动选中新设备
     await waitFor(() => expect(screen.queryByRole('dialog', { name: bi('Add SSH connection', '添加 SSH 连接') })).toBeNull());
@@ -130,9 +131,11 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     const conn = makeConn();
     render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
-    expect(await screen.findByText('D:/home')).toBeDefined(); // 面板首载缺省起径
+    // 合并路径行(2026-12-07):输入框=当前路径(可改)
+    const pathInput = () => screen.getByLabelText(bi('Directory path', '目录路径')) as HTMLInputElement;
+    await waitFor(() => expect(pathInput().value).toBe('D:/home')); // 面板首载缺省起径
     fireEvent.click(screen.getByRole('button', { name: 'w' })); // 逐级
-    expect(await screen.findByText('D:/home/w')).toBeDefined();
+    await waitFor(() => expect(pathInput().value).toBe('D:/home/w'));
     fireEvent.click(screen.getByRole('button', { name: bi('Choose folder', '选择文件夹') }));
     await waitFor(() => expect(screen.getByText('D:/home/w')).toBeDefined()); // 回填路径行
     expect((screen.getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement).value).toBe('w'); // basename 回填
@@ -144,14 +147,14 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     await pickHost('Office server');
     fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
-    expect(await screen.findByText('/home/u')).toBeDefined();
+    await waitFor(() => expect((screen.getByLabelText(bi('Directory path', '目录路径')) as HTMLInputElement).value).toBe('/home/u'));
     expect(conn.remoteDirpicker).toHaveBeenCalledWith('h1', undefined); // 绑定所选主机
     expect(screen.queryByRole('button', { name: '.git' })).toBeNull(); // 缺省:点目录过滤(纯前端)
     expect(screen.getByRole('button', { name: 'proj' })).toBeDefined();
-    fireEvent.click(screen.getByLabelText(bi('Show hidden directories', '显示隐藏目录'))); // toggle 开
+    fireEvent.click(screen.getByRole('button', { name: bi('Show hidden directories', '显示隐藏目录') })); // toggle 开(文字按)
     expect(screen.getByRole('button', { name: '.git' })).toBeDefined(); // 开=全列
     expect(screen.getByRole('button', { name: '.cache' })).toBeDefined();
-    expect(screen.getByLabelText(bi('Show hidden directories', '显示隐藏目录'))).toBeDefined(); // 胶囊开关(Switch 令牌)在场
+    expect(screen.getByRole('button', { name: bi('Show hidden directories', '显示隐藏目录') }).getAttribute('aria-pressed')).toBe('true'); // 文字按在场(压态)
   });
 
   it('创建本地(名称回填 basename):createWorkspace({path}) **不传 name**(daemon 注册面不收)→零补链→onConfirm(root, basename)', async () => {
@@ -174,9 +177,10 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     render(<ProjectCreateDialog conn={conn} onConfirm={onConfirm} onCancel={() => {}} />);
     await pickHost('Office server');
     fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
-    await screen.findByText('/home/u');
+    const pathInput = () => screen.getByLabelText(bi('Directory path', '目录路径')) as HTMLInputElement;
+    await waitFor(() => expect(pathInput().value).toBe('/home/u'));
     fireEvent.click(screen.getByRole('button', { name: 'proj' }));
-    await screen.findByText('/home/u/proj');
+    await waitFor(() => expect(pathInput().value).toBe('/home/u/proj'));
     fireEvent.click(screen.getByRole('button', { name: bi('Choose folder', '选择文件夹') }));
     await waitFor(() => expect(screen.getByText('/home/u/proj')).toBeDefined()); // 路径行回填
     // 手改名称(nameDirty 闩:此后换名不再被 basename 覆盖)

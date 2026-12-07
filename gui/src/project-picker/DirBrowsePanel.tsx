@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Folder } from 'lucide-react';
 import { t } from '../i18n';
-import { Switch } from '../settings/components';
 import type { DirPickerResp } from '../connection';
 
 /**
@@ -90,6 +89,16 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
   const hideDots = hiddenToggle && !showHidden;
   const dirs = (current?.dirs ?? []).filter((d) => (hideDots ? !d.startsWith('.') : true));
   const filteredCount = hideDots && (current?.dirs.length ?? 0) !== dirs.length;
+  // 合并路径行(2026-12-07 用户裁定「布局参考示意图」):单输入框=当前路径(可改)+跳转+显示
+  // 隐藏目录(文字按,非胶囊)——旧「当前路径展示行+自定义行+胶囊开关行」三段合并;手输未跳转时
+  // 输入框内容优先(确认面沿用 custom 非空优先语义)
+  const inputPath = custom !== '' ? custom : (current?.path ?? '');
+  const go = (): void => {
+    const target = inputPath.trim();
+    if (target === '') return;
+    loadAt(target);
+    setCustom(''); // 装载成功后清手输,输入框回落显示新当前路径
+  };
   // 有效选中(自定义非空优先):弹窗 footer 确认钮数据源——上报经 effect(装载首载/逐级/前往/
   // 手输全部收敛到 custom/current 两 state,单一 effect 覆盖全变化源)
   const effective = custom.trim() !== '' ? custom.trim() : (current?.path ?? '');
@@ -100,8 +109,33 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
 
   return (
     <div className="dirbrowse-panel">
-      <div className="dirpicker-path" aria-label="current path">
-        {current?.path ?? (loading ? t('Loading…', '加载中…') : '')}
+      <div className="dirpicker-custom">
+        <input
+          aria-label={t('Directory path', '目录路径')}
+          value={inputPath}
+          placeholder={t('or type an absolute path', '或输入绝对路径')}
+          spellCheck={false}
+          onChange={(e) => setCustom(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && inputPath.trim() !== '') {
+              e.preventDefault();
+              go();
+            }
+          }}
+        />
+        <button type="button" disabled={inputPath.trim() === '' || loading} onClick={go}>
+          {t('Jump', '跳转')}
+        </button>
+        {hiddenToggle && (
+          <button
+            type="button"
+            className="dir-toggle"
+            aria-pressed={showHidden}
+            onClick={() => setShowHidden((v) => !v)}
+          >
+            {t('Show hidden directories', '显示隐藏目录')}
+          </button>
+        )}
       </div>
       {error !== '' && (
         <p className="dirpicker-error" role="alert">
@@ -136,32 +170,10 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
               : t('No subdirectories', '无子目录')}
           </li>
         )}
+        {current === null && loading && (
+          <li className="dir-empty">{t('Loading…', '加载中…')}</li>
+        )}
       </ul>
-      <div className="dirpicker-custom">
-        <input
-          aria-label="custom path"
-          value={custom}
-          placeholder={t('or type an absolute path', '或输入绝对路径')}
-          onChange={(e) => setCustom(e.target.value)}
-        />
-        <button
-          type="button"
-          disabled={custom.trim() === ''}
-          onClick={() => {
-            const typed = custom.trim();
-            if (typed !== '') loadAt(typed);
-          }}
-        >
-          {t('Go', '前往')}
-        </button>
-      </div>
-      {hiddenToggle && (
-        <label className="sx-pcd-hiddenrow">
-          {/* 胶囊开关=设置页 Switch 令牌(黑白灰设计语言);点行任意处同拨动 */}
-          <Switch on={showHidden} onToggle={() => setShowHidden((v) => !v)} ariaLabel={t('Show hidden directories', '显示隐藏目录')} />
-          <span>{t('Show hidden directories', '显示隐藏目录')}</span>
-        </label>
-      )}
       {!hideConfirm && (
         <footer className="dirpicker-foot">
           <button type="button" className="primary" disabled={!canConfirm} onClick={() => onConfirm?.(custom.trim() !== '' ? custom.trim() : (current?.path ?? ''))}>

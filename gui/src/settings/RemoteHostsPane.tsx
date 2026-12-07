@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pencil, PlugZap } from 'lucide-react';
+import { RemoteStatusBadge } from '../sidebar/project-menu-util';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { ConfirmDeleteButton, EmptyState, ErrorBanner, ModalShell } from './components';
@@ -151,16 +152,13 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
           用户裁定「主机信息美化,系统版本/用户和 ip 等竖着展示」:连接目标/认证形态/系统/密钥路径) */}
       <ul className="sx-rc-list">
         {(hosts ?? []).map((h) => {
-          const dot = h.state === 'ready' ? '●' : h.state === 'error' ? '⨯' : '○';
-          const dotCls = h.state === 'ready' ? 'is-ready' : h.state === 'error' ? 'is-error' : 'is-idle';
           const authLabel = h.auth === 'password' ? t('Password', '密码') : h.auth === 'key' ? t('Key file', '密钥文件') : t('Agent', '代理');
           return (
             <li key={h.id} className="sx-rc">
               <div className="sx-rc-head">
-                {/* 状态点:池最近观测投影;lastError 悬浮(title)——错误主因一瞥可达 */}
-                <span className={`dp-src-dot ${dotCls}`} title={h.lastError} aria-hidden="true">
-                  {dot}
-                </span>
+                {/* 状态标领起卡前侧(2026-12-07 用户裁定「状态图标+文字,设置页卡片前侧」;统一
+                    RemoteStatusBadge——hover 状态标可见最近原因) */}
+                <RemoteStatusBadge state={h.state} title={h.lastError} />
                 <span className="sx-rc-title">{h.name}</span>
                 {!h.enabled && <span className="sx-rc-subtitle">{t('Disabled', '已停用')}</span>}
                 <span className="sx-rc-head-acts">

@@ -171,7 +171,7 @@ describe('ProjectMenu(G14.9 launcher IA:RECENTS 主列表 + 项目启动器)', (
     await screen.findByRole('dialog', { name: 'Create project' });
     fireEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
     // 无桥(测试无 window.sunshinex):内嵌 web 浏览(现行 dirpicker 数据源,桩回 D:/w)
-    await screen.findByText('D:/w');
+    await waitFor(() => expect((screen.getByLabelText('Directory path') as HTMLInputElement).value).toBe('D:/w'));
     fireEvent.click(screen.getByRole('button', { name: /^(?:Choose folder|选择文件夹)$/ }));
     await waitFor(() => expect(screen.getByText('D:/w').className).toContain('dirpicker-path')); // 路径行回填
     fireEvent.click(screen.getByRole('button', { name: 'Create project' })); // footer 主钮=创建链

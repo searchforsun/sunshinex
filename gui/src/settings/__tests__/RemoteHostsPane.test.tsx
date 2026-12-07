@@ -81,9 +81,9 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     expect(screen.getByText('●')).toBeDefined();
     expect(screen.getByText('⨯')).toBeDefined();
     expect(screen.getAllByText('○').length).toBe(2); // idle + 停用行(缺省态)
-    // 连接态错误不铺文案(2026-12-07 用户裁定「只显示状态标」);原因在状态点 title 悬停
-    const errDot = screen.getByText('⨯');
-    expect(errDot.getAttribute('title')).toBe('连接失败:all auth attempts failed');
+    // 连接态错误不铺文案(2026-12-07 用户裁定「只显示状态标」);原因在状态标 title 悬停
+    const errBadge = screen.getByText('⨯').closest('.sx-remote-status');
+    expect(errBadge?.getAttribute('title')).toBe('连接失败:all auth attempts failed');
     expect(screen.queryByText('连接失败:all auth attempts failed')).toBeNull();
     expect(screen.getByText(bi('Disabled', '已停用'))).toBeDefined(); // 停用行标
   });

@@ -6030,7 +6030,8 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 
 /* ─── 远程组头(2026-12-07 用户裁定「云图标 项目名 主机地址」;旧 ☁+别名徽标形态退役) ─── */
 /* 远程组头地址后缀:名尾弱化小字,越行省略 */
-.sx-ws-addr { margin-left: 2px; min-width: 0; flex: 0 1 auto; font-size: calc(11px * var(--fz)); line-height: 1.2; color: var(--fg-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-group-head:has(.sx-ws-addr) .sx-ws-name { flex: 0 1 auto; } /* 2026-12-07 用户裁定「设备名称跟在项目名后面,不在最右侧」:有后缀时项目名不撑满 */
+.sx-ws-addr { margin-left: 6px; min-width: 0; flex: 0 1 auto; font-size: calc(12px * var(--fz)); line-height: 1.2; color: var(--fg-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 项目/工作目录下拉远程行前缀 Monitor 小屏标(公共项目组件 C2:前缀分流=本地 Folder/远程
    Monitor,旧「名尾徽标」随分流退役;类名沿用 proj-remote 测试锚零迁移) */
 .proj-pop .sx-menuitem .proj-remote { flex: none; display: inline-flex; color: var(--fg-tertiary); }
@@ -6084,12 +6085,10 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-pcd-repick:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }
 /* 内嵌浏览面板位(独立「选择文件夹」弹窗体,面板本体=dirpicker 类族零新增;2026-12-07 用户裁定
    「应该显示出来文件区域」——弹窗内列表区加高+行内目录图标对齐) */
-.sx-pcd-browse { display: flex; flex-direction: column; gap: 8px; }
-.sx-pcd-browse .dirpicker-list { max-height: 300px; }
+.sx-pcd-browse { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 0; } /* 2026-12-07 用户裁定「不要贴边」:面板距弹窗缘留白(footer 自带) */
+.sx-pcd-browse .dirpicker-list { max-height: 300px; min-height: 260px; } /* 参考示意图:列表区大而稳 */
 .dirbrowse-panel .dir-parent, .dirbrowse-panel .dir-entry { display: flex; align-items: center; gap: 8px; }
 .dirbrowse-panel .dir-parent svg, .dirbrowse-panel .dir-entry svg { flex: none; color: var(--fg-tertiary); }
-/* 隐藏目录 toggle 行(远程浏览面板):胶囊开关+行文案,行任意处点击同拨(label 包裹) */
-.sx-pcd-hiddenrow { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fz)); color: var(--fg); }
 /* 设备下拉远程行 ⋯ 显形时让位副行(连接目标),防文字与钮重叠(ProjectSelect proj-own 同款让位) */
 .dp-src-sub { transition: opacity var(--dur-basic) var(--ease-enter); }
 .proj-pop .proj-row-wrap:hover .dp-src-sub,
@@ -6103,8 +6102,16 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-remote-host-info-row { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .sx-remote-host-info-label { flex: none; width: 56px; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
 .sx-remote-host-info-value { min-width: 0; font: calc(12px * var(--fz)) var(--font-mono); color: var(--fg-secondary); overflow-wrap: anywhere; }
-/* 会话 hover 卡连接状态标(2026-12-07 用户裁定「hover 信息也显示连接状态」):设备行右贴小字 */
-.sx-sess-card-status { margin-left: auto; flex: none; font-size: calc(11px * var(--fz)); line-height: 1.2; }
-.sx-sess-card-status.is-ready { color: var(--ok); }
-.sx-sess-card-status.is-idle, .sx-sess-card-status.is-connecting { color: var(--fg-secondary); }
-.sx-sess-card-status.is-error { color: var(--err); }
+
+/* 设备下拉副行跟随(2026-12-07 用户裁定「ip和用户跟在设备名后面」;状态标独占最右) */
+.proj-pop .sx-menuitem .dp-src-sub { margin-left: 6px; }
+/* 统一远程状态标(2026-12-07 用户裁定「状态图标+文字」三处一致:设置卡前侧/会话 hover 右侧/设备下拉右侧) */
+.sx-remote-status { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: none; font-size: calc(12px * var(--fz)); line-height: 1.2; }
+.sx-remote-status .dp-src-dot { width: auto; }
+.sx-rc-head .sx-remote-status { margin-left: 0; } /* 设置页卡前侧:状态标领起,不推右 */
+
+/* 目录路径合并行(2026-12-07 用户裁定):路径输入+跳转+显示隐藏目录(文字按,非胶囊开关) */
+.dirpicker-custom .dir-toggle { flex: none; padding: 4px 8px; background: transparent; border: none; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); cursor: pointer; }
+.dirpicker-custom .dir-toggle:hover { color: var(--fg); }
+.dirpicker-custom .dir-toggle[aria-pressed="true"] { color: var(--fg); }
+.dirpicker-custom input { padding: 6px 10px; }
