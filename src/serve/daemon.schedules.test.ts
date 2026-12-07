@@ -447,6 +447,7 @@ test('create_scheduled_task 工具：模型自然语言创建走同一 engine；
             recurrence: { unit: 'day', every: 1, at: '09:00', weekdays: null, day_of_month: null, month: null, day: null },
             start_at: null,
             until: null,
+            target: 'self',
             root: null,
             effort: null,
             mode: null,
@@ -491,6 +492,6 @@ test('create_scheduled_task 工具：模型自然语言创建走同一 engine；
     assert.equal(j0.target, 'project');
     const selfJid = daemon.get(sessionId)?.attachedJournalId;
     assert.ok(selfJid !== undefined, '调用会话已铸档');
-    assert.equal(j0.targetJournalId, selfJid, '工具缺省落点=调用会话自身');
+    assert.equal(j0.targetJournalId, selfJid, '显式 target:self=发当前会话');
   }, undefined, model);
 });

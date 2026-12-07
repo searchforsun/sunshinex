@@ -623,6 +623,8 @@ export class GuiDaemon {
       // 落点解析（2026-11-21 用户裁定「SUNX/通道能够自己创建定时任务」）：sunx 实例=发本实例；
       // 通道绑定会话=发本绑定聊天（含平台快照供 GUI 图标）；普通会话=undefined 即 project
       scheduleTargetFor: (sessionId) => {
+        // 身份形态（2026-12-07 用户确认设计）：只回「我是谁」，落点由工具 target 参数决定——
+        // sunx/通道恒发自己；project 缺省每次新建，显式 target:'self' 才发当前会话
         const sess = this.sessions.get(sessionId);
         if (sess === undefined) return undefined;
         if (sess.sessionKind === 'sunx') {
@@ -630,10 +632,10 @@ export class GuiDaemon {
           if (jid === undefined) return undefined;
           const gid = sess.opts.groupId;
           return {
-            target: 'sunx',
-            targetJournalId: jid,
-            ...(gid !== undefined && gid !== '' ? { targetGroupId: gid } : {}),
-            ...(sess.sessionName !== undefined && sess.sessionName !== '' ? { targetLabel: sess.sessionName } : {}),
+            kind: 'sunx',
+            journalId: jid,
+            ...(gid !== undefined && gid !== '' ? { groupId: gid } : {}),
+            ...(sess.sessionName !== undefined && sess.sessionName !== '' ? { label: sess.sessionName } : {}),
           };
         }
         const binding = [...this.channelsBindings.all()].find((b) => b.sessionId === sessionId);
@@ -645,20 +647,18 @@ export class GuiDaemon {
           const chatTitle =
             binding.chatTitle ?? (sess.opts.channelMeta !== undefined ? sess.opts.channelMeta.chatId : '') ?? '';
           return {
-            target: 'channel',
-            targetChannelId: channelId,
-            targetChatId: chatId,
-            ...(platform !== undefined ? { targetPlatform: platform } : {}),
-            ...(chatTitle !== '' ? { targetLabel: chatTitle } : {}),
+            kind: 'channel',
+            channelId,
+            chatId,
+            ...(platform !== undefined ? { platform } : {}),
+            ...(chatTitle !== '' ? { label: chatTitle } : {}),
           };
         }
-        // 普通项目会话（2026-12-07 用户裁定「加上指定当前会话也是必然要做的事」）：工具缺省=
-        // 发本会话（project+自身 journal）；未铸档（零消息会话）回退每次新建。label 取当前标题
         const jid = sess.attachedJournalId;
-        if (jid === undefined) return undefined;
+        if (jid === undefined) return { kind: 'project' }; // 未铸档：'self' 会报 INVALID_ARG
         let title = sess.sessionName ?? '';
         if (title === '') title = readSessionMeta(sess.dataDir, jid).title ?? '';
-        return { target: 'project', targetJournalId: jid, ...(title !== '' ? { targetLabel: title } : {}) };
+        return { kind: 'project', journalId: jid, ...(title !== '' ? { label: title } : {}) };
       },
       // send_channel_message 接缝(spec §6;2026-11-23 用户裁定「补上 send_channel_message」):
       // 按 sessionId 产出通道推送出口——引擎绑定反查投递(未绑定=false,工具报 not_bound)
