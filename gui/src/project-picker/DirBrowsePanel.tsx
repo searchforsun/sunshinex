@@ -36,9 +36,12 @@ export interface DirBrowsePanelProps {
   hideConfirm?: boolean;
   /** 有效选中变化上报(自定义输入非空优先,否则当前浏览路径):弹窗 footer 确认钮数据源 */
   onSelectionChange?: (path: string) => void;
+  /** 初始定位路径(「更换」臂 2026-12-07 用户裁定「更换进去之后要定位到当前选择的文件夹」:
+   *  宿主传入当前选中目录,挂载首载即落在该层;空/缺省=数据源缺省起径) */
+  initialPath?: string;
 }
 
-export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmLabel, hideConfirm = false, onSelectionChange }: DirBrowsePanelProps): JSX.Element {
+export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmLabel, hideConfirm = false, onSelectionChange, initialPath }: DirBrowsePanelProps): JSX.Element {
   const [current, setCurrent] = useState<DirPickerResp | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -49,7 +52,8 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    load(undefined).then(
+    // 初始定位(更换臂):宿主传入当前选中目录则首载该层,否则数据源缺省起径(本机 home/远程根)
+    load(initialPath !== undefined && initialPath !== '' ? initialPath : undefined).then(
       (resp) => {
         if (!alive) return;
         setCurrent(resp);

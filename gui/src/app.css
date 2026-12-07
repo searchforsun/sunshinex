@@ -6063,25 +6063,31 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 弹窗宽度:表单+内嵌浏览面板口径,比编辑器编辑弹窗窄一档(modal-body 560 同档);
    100vw-32 除 zoom 与 DirPicker modal-body 同式(手机/缩放双容错) */
 .sx-editor-modal.sx-pcd { width: min(560px, calc((100vw - 32px) / var(--ui-zoom, 1))); }
-/* 体:字段纵向节奏对齐 sx-editor-modal-fields 弹窗档(gap 14);foot 前留错误行位 */
-.sx-pcd-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; overflow-y: auto; }
+/* 体:字段纵向节奏对齐 sx-editor-modal-fields 弹窗档(gap 14);foot 前留错误行位。
+   overflow visible(2026-12-07 用户裁定「下拉框在最上层,不要被覆盖」+「选中后弹窗高度不要
+   变化,避免出现纵向滚动条」):设备下拉 proj-pop 绝对定位逸出体框,z30 盖静态 footer/越出壳底
+   也不被体裁剪——表单紧凑(名称+设备+源区)远小于壳 88vh,无需体滚 */
+.sx-pcd-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; overflow-y: visible; }
 .sx-pcd-foot { padding: 12px 20px 16px; border-top: 1px solid var(--border); flex: none; }
 /* 设备条 chevron 贴右(选择条语义=弹出箭头;wc-pill-label 吃余量)。色随钮 currentColor
    (sx-sunx-ws-bar=--fg),§13.1 亮度门以 opacity 降存在感——fg-secondary/tertiary 直作图标钮色违scan */
 .sx-pcd .sx-sunx-ws-bar .sx-pcd-chev { margin-left: auto; flex: none; opacity: 0.75; }
-/* 源文件夹大按钮区(未选中态):大按钮(图标+主文案纵向居中,软底+描边,hover 提亮一档)+
-   说明文案行(出钮外——可及名纯净,读屏直达「选择文件夹」动作);令牌系 surface-soft/border/radius */
+/* 源文件夹大按钮区(未选中态):大按钮(图标+主文案纵向居中,软底+描边,hover 提亮一档);
+   令牌系 surface-soft/border/radius。min-height 120(2026-12-07 用户裁定「选择文件夹再高一些」)
+   +与选中态(.sx-pcd-zone)同高——弹窗高度不随选中变化 */
 .sx-pcd-srczone { display: flex; flex-direction: column; gap: 6px; }
 .sx-pcd-src {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  width: 100%; padding: 18px 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; min-height: 120px; padding: 12px 16px;
   background: var(--surface-soft); color: var(--fg-secondary);
   border: 1px solid var(--border); border-radius: var(--radius-md);
 }
+/* 选中态同高占位(仅创建弹窗臂;编辑弹窗 sx-pcd-picked 行不受影响):内容行居中于 120px 区 */
+.sx-pcd-zone { min-height: 120px; }
 .sx-pcd-src:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); background: color-mix(in srgb, var(--fg) 3%, var(--surface-soft)); }
 .sx-pcd-src:disabled { opacity: 0.55; cursor: default; }
 .sx-pcd-src-main { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
-/* 选中回填路径行:图标+路径(mono,dirpicker-path 令牌)+「更换…」弱化钮 */
+/* 选中回填路径行:图标+路径(mono,dirpicker-path 令牌)+「更换」弱化钮(无省略号,2026-12-07 用户裁定) */
 .sx-pcd-picked { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sx-pcd-locked { opacity: 0.72; } /* 编辑工作区项目:设备/源文件夹禁用展示(归属可见不可改) */
 .sx-pcd-picked > svg { flex: none; color: var(--fg-tertiary); }

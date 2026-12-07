@@ -96,6 +96,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     expect(document.querySelector('.dp-src-dot.is-error')!.textContent).toBe('⨯'); // error=⨯
     expect(screen.getByRole('menuitem', { name: /Office server/ }).textContent).toContain('u@10.0.0.5:22'); // host:port 副行
     expect(screen.getByRole('menuitem', { name: bi('Add remote device…', '添加远程设备…') })).toBeDefined();
+    expect(document.querySelector('.proj-pop .proj-rows-scroll')).not.toBeNull(); // 设备行区 138px=4 行内滚(2026-12-07 用户裁定「参考项目选择」)
   });
 
   it('添加远程设备→既有「添加 SSH 连接」ModalShell(RemoteHostForm)→成功=关 SSH 弹窗+设备自动选中新设备(创建完自动返回)', async () => {
@@ -124,7 +125,9 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     await waitFor(() => expect(screen.getByText('D:/x/web-shop')).toBeDefined()); // 选中回填路径行
     expect(conn.dirpicker).not.toHaveBeenCalled(); // 桥在场:不开内嵌浏览
     expect((screen.getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement).value).toBe('web-shop'); // 缺省=目录 basename
-    expect(screen.getByRole('button', { name: bi('Change…', '更换…') })).toBeDefined(); // 选中态可重选
+    expect(screen.getByRole('button', { name: bi('Change', '更换') })).toBeDefined(); // 选中态可重选(无省略号,2026-12-07 用户裁定)
+    fireEvent.click(screen.getByRole('button', { name: bi('Change', '更换') })); // 重选:定位到当前目录(桥臂 defaultPath)
+    expect((window.sunshinex as unknown as { pickFolder: ReturnType<typeof vi.fn> }).pickFolder).toHaveBeenCalledWith('D:/x/web-shop');
   });
 
   it('本机+浏览器(无桥):回落内嵌 web 目录浏览(现行 dirpicker 数据源)→逐级→确认回填路径行', async () => {
@@ -156,6 +159,22 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     expect(screen.getByRole('button', { name: '.cache' })).toBeDefined();
     // 文案随态切换:开=「收起隐藏目录」+压态(2026-12-07 用户裁定)
     expect(screen.getByRole('button', { name: bi('Collapse hidden directories', '收起隐藏目录') }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('更换定位(2026-12-07 用户裁定「更换进去之后要定位到当前选择的文件夹」):浏览弹窗重开 initialPath=当前选中路径', async () => {
+    const conn = makeConn();
+    render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
+    await pickHost('Office server');
+    fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
+    const pathInput = () => screen.getByLabelText(bi('Directory path', '目录路径')) as HTMLInputElement;
+    await waitFor(() => expect(pathInput().value).toBe('/home/u'));
+    fireEvent.click(screen.getByRole('button', { name: 'proj' })); // 逐级到 /home/u/proj
+    await waitFor(() => expect(pathInput().value).toBe('/home/u/proj'));
+    fireEvent.click(screen.getByRole('button', { name: bi('Choose folder', '选择文件夹') }));
+    await waitFor(() => expect(screen.getByText('/home/u/proj')).toBeDefined()); // 路径行回填
+    fireEvent.click(screen.getByRole('button', { name: bi('Change', '更换') })); // 重开浏览弹窗
+    expect(conn.remoteDirpicker).toHaveBeenCalledWith('h1', '/home/u/proj'); // 首载=当前选中层(非远程根)
+    await waitFor(() => expect(pathInput().value).toBe('/home/u/proj'));
   });
 
   it('创建本地(名称回填 basename):createWorkspace({path}) **不传 name**(daemon 注册面不收)→零补链→onConfirm(root, basename)', async () => {

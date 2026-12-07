@@ -20,10 +20,13 @@ import { RemoteStatusBadge } from '../sidebar/project-menu-util';
  * - 项目名称:可空;缺省=取目录 basename（选中文件夹回填,用户手改后以手改为准——nameDirty 单向闩）;
  *   上限 60 **UTF-16 码元**（native maxLength 计数与后端 name.length 对齐,勿用「码点」量纲）。
  * - 设备:popover 下拉——「此电脑」/ 各 enabled 远程主机行（name 主行·`host:port` 副行·
- *   ●○⨯ 状态点,DirPicker 源行同语言）/「＋ 添加远程设备…」→ 既有「添加 SSH 连接」ModalShell
+ *   状态标,DirPicker 源行同语言;行区 proj-rows-scroll 138px=4 行内滚,入口行固定区外,
+ *   2026-12-07 用户裁定「参考项目选择」）/「＋ 添加远程设备…」→ 既有「添加 SSH 连接」ModalShell
  *   （RemoteHostForm,portal,T12 同款）→ 成功关 SSH 弹窗+清单回源+**设备下拉自动选中新设备**
- *   （创建完自动返回语义,2026-12-06 用户裁定）。
- * - 源文件夹:大按钮区（图标+「选择文件夹」）;选中后回填路径行。「选择文件夹」三臂:
+ *   （创建完自动返回语义,2026-12-06 用户裁定）。弹层不体裁剪:.sx-pcd-body overflow visible,
+ *   proj-pop 逸出覆盖 footer（z30 静态 footer 之上,同日用户裁定「下拉框在最上层」）。
+ * - 源文件夹:大按钮区（图标+「选择文件夹」,min-height 与选中态同高——弹窗高度不随选中变化,
+ *   2026-12-07 用户裁定）;选中后回填路径行（「更换」无省略号,重选定位到当前目录）。三臂:
  *   ①本机+桌面壳（window.sunshinex.pickFolder 在,env-global.d.ts 桥）→ 系统资源管理器;
  *   ②本机+浏览器（无桥）→ 独立目录浏览弹窗（2026-12-07 用户裁定「单独一个弹窗」——内层
  *   ModalShell+DirBrowsePanel,现行 dirpicker 数据源）;
@@ -148,13 +151,14 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
   };
 
   /** 「选择文件夹」三臂(头注):桌面壳桥 → 系统资源管理器;本机无桥 → 浏览弹窗;远程 → 浏览弹窗。
-   *  已在选中态(路径行)再按=重选(更换语义同臂)。 */
+   *  已在选中态(路径行)再按=重选(更换语义同臂);重选定位到当前选中目录(2026-12-07 用户裁定:
+   *  桥臂 defaultPath 直传/浏览弹窗臂 initialPath——非首次选择不再回落起径)。 */
   const chooseFolder = (): void => {
     setBrowseSel('');
     if (device === 'local') {
       const shell = window.sunshinex;
       if (typeof shell?.pickFolder === 'function') {
-        void shell.pickFolder().then((p) => {
+        void shell.pickFolder(folder !== '' ? folder : undefined).then((p) => {
           if (p !== null && p !== '') {
             setFolder(p); // 桥回全路径:回填路径行(取消=null 静默)
             setBrowse(null);
@@ -255,60 +259,65 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
             </button>
             {devPop && (
               <div className="proj-pop" role="menu" aria-label={t('Device', '设备')}>
-                {/* 此电脑行:Monitor 14px(§13.1 icon-min 硬门);远程面缺席也恒显(纯本地零坍缩) */}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={`sx-menuitem${device === 'local' ? ' active' : ''}`}
-                  onClick={() => pickDevice('local')}
-                >
-                  <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {t('This PC', '此电脑')}
-                </button>
-                {(hosts ?? []).map((h) => {
-                  return (
-                    // 行包装 div(proj-row-wrap 定位锚):hover ⋯ 绝对定位右缘;行形=云图标+设备名+
-                    // 地址跟随+状态标独占最右(2026-12-07 用户裁定「左侧云图标,ip和用户跟在设备名
-                    // 后面,状态图标显示在最右侧」——统一状态标 RemoteStatusBadge)
-                    <div className="proj-row-wrap" role="presentation" key={h.id}>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={`sx-menuitem${device === h.id ? ' active' : ''}`}
-                        title={h.lastError}
-                        onClick={() => pickDevice(h.id)}
-                      >
-                        <Cloud size={14} strokeWidth={1.75} aria-hidden="true" className="proj-remote" />
-                        <span className="dp-src-main">{h.name}</span>
-                        <span className="dp-src-sub">{`${h.host}${h.port !== undefined ? `:${h.port}` : ''}`}</span>
-                        <RemoteStatusBadge state={h.state} title={h.lastError} />
-                      </button>
-                      {conn.remoteHostUpdate !== undefined && (
+                {/* 设备行区(2026-12-07 用户裁定「最多显示 4 个行高,多的内部纵向滚动,参考项目选择」):
+                    此电脑+主机行收进 proj-rows-scroll(138px=4 行内滚,sx-sunx-ws-anchor 作用域既有
+                    规则),「添加远程设备…」入口固定区外(.proj-browse 惯例) */}
+                <div className="proj-rows-scroll">
+                  {/* 此电脑行:Monitor 14px(§13.1 icon-min 硬门);远程面缺席也恒显(纯本地零坍缩) */}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={`sx-menuitem${device === 'local' ? ' active' : ''}`}
+                    onClick={() => pickDevice('local')}
+                  >
+                    <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {t('This PC', '此电脑')}
+                  </button>
+                  {(hosts ?? []).map((h) => {
+                    return (
+                      // 行包装 div(proj-row-wrap 定位锚):hover ⋯ 绝对定位右缘;行形=云图标+设备名+
+                      // 地址跟随+状态标独占最右(2026-12-07 用户裁定「左侧云图标,ip和用户跟在设备名
+                      // 后面,状态图标显示在最右侧」——统一状态标 RemoteStatusBadge)
+                      <div className="proj-row-wrap" role="presentation" key={h.id}>
                         <button
                           type="button"
                           role="menuitem"
-                          aria-haspopup="dialog"
-                          className="sx-iconbtn proj-row-more"
-                          aria-label={`${t('Edit', '编辑')} ${h.name}`}
-                          data-tip={t('Edit', '编辑')}
-                          onMouseDown={(e) => e.stopPropagation()}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditHost(h);
-                          }}
+                          className={`sx-menuitem${device === h.id ? ' active' : ''}`}
+                          title={h.lastError}
+                          onClick={() => pickDevice(h.id)}
                         >
-                          <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+                          <Cloud size={14} strokeWidth={1.75} aria-hidden="true" className="proj-remote" />
+                          <span className="dp-src-main">{h.name}</span>
+                          <span className="dp-src-sub">{`${h.host}${h.port !== undefined ? `:${h.port}` : ''}`}</span>
+                          <RemoteStatusBadge state={h.state} title={h.lastError} />
                         </button>
-                      )}
-                    </div>
-                  );
-                })}
-                {hosts === null && hostError === '' && <div className="proj-empty">{t('Loading…', '加载中…')}</div>}
-                {hostError !== '' && (
-                  <p className="dirpicker-error" role="alert">
-                    {hostError}
-                  </p>
-                )}
+                        {conn.remoteHostUpdate !== undefined && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            aria-haspopup="dialog"
+                            className="sx-iconbtn proj-row-more"
+                            aria-label={`${t('Edit', '编辑')} ${h.name}`}
+                            data-tip={t('Edit', '编辑')}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditHost(h);
+                            }}
+                          >
+                            <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {hosts === null && hostError === '' && <div className="proj-empty">{t('Loading…', '加载中…')}</div>}
+                  {hostError !== '' && (
+                    <p className="dirpicker-error" role="alert">
+                      {hostError}
+                    </p>
+                  )}
+                </div>
                 {/* 「＋ 添加远程设备…」→ 既有「添加 SSH 连接」ModalShell(portal 脱离本弹窗层);
                     清单拉取失败降级不渲染(防误操作),缺 remoteHostCreate=入口不渲染(只读桩降级) */}
                 {conn.remoteHostCreate !== undefined && hostError === '' && (
@@ -333,11 +342,11 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
               </button>
             </div>
           ) : (
-            <div className="sx-pcd-picked">
+            <div className="sx-pcd-picked sx-pcd-zone">
               <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
               <span className="dirpicker-path">{folder}</span>
               <button type="button" className="sx-pcd-repick" onClick={chooseFolder} disabled={busy}>
-                {t('Change…', '更换…')}
+                {t('Change', '更换')}
               </button>
             </div>
           )}
@@ -375,6 +384,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
                   ? conn.dirpicker(path)
                   : conn.remoteDirpicker!(browse, path)
               }
+              initialPath={folder !== '' ? folder : undefined}
               hiddenToggle={browse !== 'local'}
               hideConfirm
               onSelectionChange={setBrowseSel}
