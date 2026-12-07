@@ -1873,15 +1873,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   white-space: nowrap;
 }
 .tool-link-sep { color: var(--fg-tertiary); flex: none; }
-/* task_wait 等待行竖排堆叠(2026-12-07 用户裁定「一行只显一个目标」):每行=类型小图标(终端=后台
-   命令/机器人=子智能体)+名链接;行容器允许换行(堆叠块占满整行,动词行在上) */
-/* task_wait 等待行竖排(2026-12-07 用户裁定「一行一个目标,行距=普通工具行」):每行=完整工具行
-   (行图标+动词+名链接,gap 6px 与 .tool-summary 同——行距一致),多行时 chevron 绝对定位居中右缘 */
-.tool-link-stack { display: inline-flex; flex-direction: column; align-items: flex-start; row-gap: 2px; min-width: 0; flex: 1 1 100%; }
-.tool-wait-line { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
-.tool-wait-line .tool-link-chip { flex: 0 1 auto; }
-.tool-summary-stack { position: relative; flex-wrap: wrap; }
-.tool-summary-stack .tool-chev { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+/* task_wait 等待行竖排堆叠(2026-12-07 用户裁定「一行只显一个目标」)——2026-12-07 第三轮退役:
+   每目标已升格为独立完整 .entry.entry-tool 行(ToolEntry task_wait 早出支),行距/chevron 贴名
+   全吃普通行既有规则,stack 专属类(tool-link-stack/tool-wait-line/tool-summary-stack)随之撤销 */
 .tool-link-chip {
   flex: 0 1 auto;
   min-width: 3ch;
@@ -4877,11 +4871,6 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 指令复用输入框：正文/底栏 pills 全部随配置页字号（与标题输入框同字号），最低 14px */
 .sx-schedule-instruction .sx-composer { font-size: var(--sx-font); }
 .sx-schedule-instruction .sx-composer-input { min-height: 112px; font-size: var(--sx-font); line-height: calc(var(--sx-font) * var(--f-base-lh, 1.6)); }
-/* 配置页底栏窄端（2026-12-07 用户裁定「不要一下就都变成图标，先省略名称，放不下才图标；hover 可看信息」）：
-   覆盖全局 pills-tight 的「标签整体隐藏」——配置页保留 pill 文本（省略+收缩），图标恒在 */
-.sx-schedule-instruction .sx-composer-foot.pills-tight .sx-composer-foot-left .pill-label { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.sx-schedule-instruction .sx-composer-foot.pills-tight .sx-composer-foot-left .composer-pill { flex: 0 1 auto; min-width: 0; }
-.sx-schedule-instruction .sx-composer-foot-left .composer-pill .pill-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sx-schedule-instruction .composer-pill, .sx-schedule-instruction .model-effort-chip, .sx-schedule-instruction .effort-scale, .sx-schedule-instruction .mode-item-name, .sx-schedule-instruction .mode-item-desc, .sx-schedule-instruction .sx-menu-pop .sx-menuitem { font-size: var(--sx-font); }
 .sx-schedule-editor .proj-pop, .sx-schedule-editor .proj-pop .sx-menuitem { font-size: var(--sx-font); }
 /* ===== 指令落点三选一(2026-11-21 用户裁定):项目=原工作区链;SUNX/通道=选已有会话(只选不建) ===== */
@@ -4959,19 +4948,12 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 月「几号」1..31 换行网格（2026-12-07 用户裁定「显示哪几天选中，1-31 换行合理排列」）：
    7 列日格，对齐截止月历日格视觉；单选高亮 */
 .sx-schedule-monthday-pop { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; min-width: 224px; padding: 8px; }
-/* 调度行下拉（周期/每隔/时/分/几号）内的 data-tip 气泡一律不渲染（2026-12-07 用户裁定「多余的 hover」：
-   档位短文本完整可见；同时避免气泡浮在弹层首行造成「下拉框出不来」的错觉） */
-.sx-schedule-when [data-tip]:hover::after, .sx-schedule-when [data-tip]:hover::before { display: none !important; }
 .sx-schedule-monthday-day { height: 26px; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--fg); font-size: var(--sx-font); font-variant-numeric: tabular-nums; }
 .sx-schedule-monthday-day:hover:not(.is-selected) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
 .sx-schedule-monthday-day.is-selected { background: var(--fg); color: var(--fg-on-solid); font-weight: 500; }
 /* 弹层随应用宽度收放（2026-12-07 用户实测「会话弹窗没有根据应用宽度调整，导致下侧页面被挤出」）：
    宽度钳到内容区可用宽（100vw − 左菜单实占 − 24px 余量），不再恒 320/340 溢出窄窗 */
 .sx-schedule-ws-anchor .proj-pop, .sx-schedule-target-anchor .proj-pop { width: min(320px, calc(100vw - var(--menu-occ, 0px) - 24px)); }
-/* 底栏左簇：内容超宽时裁切（2026-12-07 用户实测「优先省略会话名，不要溢出覆盖右侧」）——
-   会话 pill 收缩权重最高（flex-shrink 3），先省略会话名，其余 pill 后缩 */
-.sx-schedule-instruction .sx-composer-foot-left { overflow: hidden; }
-.sx-schedule-instruction .sx-schedule-projsess-anchor .composer-pill, .sx-schedule-instruction .sx-schedule-target-pill { flex-shrink: 3; }
 
 /* 指定会话弹层行 hover（2026-12-07 用户裁定「会话要加上选中那一行的 hover 显示」） */
 .sx-schedule-target-pop .sx-menuitem:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); }

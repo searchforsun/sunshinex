@@ -1216,12 +1216,13 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
       const t = x.textContent ?? '';
       return t.includes('Wait') || t.includes('等待') || t.includes('task_wait');
     });
-    // 2026-12-07 等待行竖排堆叠(一行一目标):多目标不再逗号拼接,逐名断言
+    // 2026-12-07 第三轮(每目标=独立完整 entry 行):w1 两目标拆两行,行间不再合并;w2 单目标一行
     expect(rows[0]!.textContent).toContain('分析：TUI 交互面'); // 板 id 直查映射
-    expect(rows[0]!.textContent).toContain('分析：GUI 交互面');
-    expect(rows[1]!.textContent).toContain('分析：TUI 交互面'); // 台账长 id 剥尾+剥 task- 前缀命中
-    expect(rows[1]!.textContent).not.toContain('task-t2-20261015T153105Z'); // 不显全 id
-    expect(rows[2]!.textContent).toMatch(/全部后台任务|all background tasks/); // null 语义本地化
+    expect(rows[0]!.textContent).not.toContain('分析：GUI 交互面'); // 各行各目标
+    expect(rows[1]!.textContent).toContain('分析：GUI 交互面');
+    expect(rows[2]!.textContent).toContain('分析：TUI 交互面'); // 台账长 id 剥尾+剥 task- 前缀命中
+    expect(rows[2]!.textContent).not.toContain('task-t2-20261015T153105Z'); // 不显全 id
+    expect(rows[3]!.textContent).toMatch(/全部后台任务|all background tasks/); // null 语义本地化
   });
 
   it('task_* 折叠行带任务名(update_agent_team_task/task_stop/set_dependency 经 taskNameOf;task_stop 完成态取回执 label;set_dependency 双名箭头)', async () => {

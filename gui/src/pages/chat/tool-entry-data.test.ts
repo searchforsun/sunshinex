@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fileLabelOf, taskOpNameOf, toolTargetOf, waitClassOf, zhToolName } from './tool-entry-data';
+import { fileLabelOf, splitWaitReceipts, taskOpNameOf, toolTargetOf, waitClassOf, zhToolName } from './tool-entry-data';
 
 /** task_stop 折叠行任务名解析（2026-11-17 用户实测「停止行显示命令原文,不是后台任务名称」+
  *  「taskid 不对(带 task 前缀)」三修回归）：人名(purpose/转录映射)优先→回执 label 兜底;
@@ -92,5 +92,39 @@ describe('waitClassOf(2026-12-07 用户裁定「区分等待后台命令/等待�
     expect(waitClassOf(undefined, r)).toBe('any');
     expect(waitClassOf([], r)).toBe('any');
     expect(waitClassOf(['t1'], undefined)).toBe('unknown'); // 无解析器(桩面)回落泛称
+  });
+});
+
+describe('splitWaitReceipts(2026-12-07 用户实测「两个任务要分开展开详情」)', () => {
+  const receipt = [
+    'all target tasks finished (2)',
+    'echo-a-20261207T1 (exec) done, exit 0 — 后台任务A: 4秒耗时',
+    'start: 22:18:05',
+    '[exit 0]',
+    'echo-b-20261207T2 (exec) done, exit 0 — 后台任务B: 8秒耗时',
+    'task-B done: 22:18:13',
+    '[exit 0]',
+  ].join('\n');
+
+  test('按 `<id> (` 行锚逐块拆分:块尾=下一锚前,各块含头行与输出尾', () => {
+    const map = splitWaitReceipts(receipt, ['echo-a-20261207T1', 'echo-b-20261207T2']);
+    expect(map.get('echo-a-20261207T1')).toBe([
+      'echo-a-20261207T1 (exec) done, exit 0 — 后台任务A: 4秒耗时',
+      'start: 22:18:05',
+      '[exit 0]',
+    ].join('\n'));
+    expect(map.get('echo-b-20261207T2')).toBe([
+      'echo-b-20261207T2 (exec) done, exit 0 — 后台任务B: 8秒耗时',
+      'task-B done: 22:18:13',
+      '[exit 0]',
+    ].join('\n'));
+  });
+
+  test('未现身的 id 不入 Map(运行态/异常面退非展开行);头行不入任何块', () => {
+    const map = splitWaitReceipts(receipt, ['echo-a-20261207T1', 'ghost']);
+    expect(map.has('echo-a-20261207T1')).toBe(true);
+    expect(map.has('ghost')).toBe(false);
+    expect([...map.values()].join('\n')).not.toContain('all target tasks finished');
+    expect(splitWaitReceipts('', ['x']).size).toBe(0);
   });
 });

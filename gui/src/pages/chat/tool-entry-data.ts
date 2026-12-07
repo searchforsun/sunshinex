@@ -101,6 +101,29 @@ export function waitClassOf(taskIds: unknown, taskAgentOf: ((id: string) => { ki
   return execs > 0 ? 'exec' : 'agent';
 }
 
+/** task_wait 回执逐目标拆分(2026-12-07 用户实测「两个任务要分开展开详情」):回执文本=头行+
+ *  逐任务块(task-wait.ts receiptBody——块首行恒 `<id> (<kind>) <status>…`),按行首锚 `<id> (`
+ *  切块,块尾=下一锚行前(或文末)。行内输出尾可能任意,锚要求恰为请求 id 起始(误配概率可忽略);
+ *  未现身的 id(旧 daemon/异常面)不入 Map——调用方据此退非展开行 */
+export function splitWaitReceipts(resultText: string, ids: readonly string[]): Map<string, string> {
+  const lines = resultText.split('\n');
+  const anchors: Array<{ id: string; line: number }> = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    for (const id of ids) {
+      if (lines[i]!.startsWith(`${id} (`)) {
+        anchors.push({ id, line: i });
+        break;
+      }
+    }
+  }
+  const map = new Map<string, string>();
+  for (let a = 0; a < anchors.length; a += 1) {
+    const to = a + 1 < anchors.length ? anchors[a + 1]!.line : lines.length;
+    map.set(anchors[a]!.id, lines.slice(anchors[a]!.line, to).join('\n').trimEnd());
+  }
+  return map;
+}
+
 /** 工具折叠行动词双语展示单点(2026-11-05 用户裁定:EN 不再露原始工具名——两语都见名知意,
  *  EN 首字母大写;未登记工具(MCP 引入等)回退原名)。G14.216 zh 命名口径——读取/写入/执行/
  *  搜索(grep,2026-12-07 用户裁定「工具思考行文案更自然」:行动词与运行态「正在搜索」同语言)/

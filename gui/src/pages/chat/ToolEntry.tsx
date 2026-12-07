@@ -6,7 +6,8 @@ import type { Connection } from '../../connection';
 import { FileIcon } from '../../file-icon';
 import { ImageLightbox } from '../../ImageLightbox';
 import type { DiffResp } from '../../connection';
-import { runningLabelOf, taskOpDepNameOf, taskOpNameOf, waitClassOf, zhToolName, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf } from './tool-entry-data';
+import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, zhToolName, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf } from './tool-entry-data';
+import { stripAnsi } from '../../highlight';
 import { ReadImageBody } from './tool-entry-media';
 import { ToolIcon } from './tool-entry-icon';
 import { ToolEntryBody } from './tool-entry-body';
@@ -77,6 +78,8 @@ export const ToolEntryView = memo(function ToolEntryView({
   onOpenSunxBubble?: (journalId: string, text: string) => void;
 }): JSX.Element {
   const [expanded, setExpanded] = useState(false);
+  /** task_wait 逐目标行展开态(2026-12-07 用户实测「两个任务要分开展开详情」):按目标序号各自开合 */
+  const [waitOpen, setWaitOpen] = useState<ReadonlySet<number>>(new Set());
   /** 办公模式(ui-mode.ts):行不可展开(read 行整行开文件=跳转保留);文件行去 +/- 统计;非跳转行只显
    *  类动词头(「执行了命令」),命令/目标原文不显 */
   const office = useUiMode() === 'office';
@@ -357,40 +360,7 @@ export const ToolEntryView = memo(function ToolEntryView({
   // 只显说明:插件/MCP 类恒是;exec 仅办公模式(编程=说明头+命令明细)。跳转保留集(spawn/团队/文件/
   // 计划/待办/问询/等待团队任务)不吞——行内链接是入口(2026-11-07 用户裁定「发送团队消息两模式都可点」)
   const purposeOnly = purpose !== undefined && !isOfficeStandaloneTool(toolName) && (toolName !== 'exec' || office);
-  const collapsed = purposeOnly ? purposeHead : officeBare ? verbSpan
-    : toolName === 'task_wait' && !office && waitTasks.length > 0 ? (
-      /* 2026-12-07 用户裁定「一行一个目标=一行完整工具行,行距=普通工具行,完成显示同样结果」:
-         每目标一行(行图标+动词+名链接,gap 6px 同 .tool-summary),动词逐目标分型×两态;
-         回执仍挂整次调用(点任一行展开=该次调用输入与回执);链接路由随类型分立 */
-      <span className="tool-link-stack">
-        {waitTasks.map((task, i) => {
-          const verb = waitLineVerb !== undefined ? waitLineVerb(task.kind) : zhToolName(toolName);
-          return (
-            <span key={`${task.id}:${i}`} className="tool-wait-line">
-              <ToolIcon verb="task_wait" />
-              {executing ? (
-                <span className="tool-verb exec-running">
-                  <span className="exec-running-text">{verb}</span>
-                </span>
-              ) : (
-                <span className="tool-verb">{verb}</span>
-              )}
-              <span
-                role="button"
-                tabIndex={-1}
-                className="tool-file-base tool-agent-link tool-link-chip"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenTask?.(task.kind === 'subagent' ? `bgsub:${task.id}` : `bg:${task.id}`);
-                }}
-              >
-                {task.name}
-              </span>
-            </span>
-          );
-        })}
-      </span>
-    ) : (
+  const collapsed = purposeOnly ? purposeHead : officeBare ? verbSpan : (
     <>
       {verbSpan}
       {path !== undefined && (isWrite || toolName === 'read') ? (
@@ -796,12 +766,78 @@ export const ToolEntryView = memo(function ToolEntryView({
   const expandable = (!office || officeExpandable) && (!isRead || isReadImage);
   const bodyMounted = !office || officeExpandable;
 
+  /** task_wait 逐目标行(2026-12-07 用户实测第三轮「chevron 贴名/两任务分开展开详情/行距和其他一样」):
+   *  每目标=独立完整 .entry.entry-tool 行(行距吃条目间既有配对规则,与普通工具行同节奏),行内=
+   *  图标+动词(分型×两态)+名链接+chevron(内联贴名,同普通行——此前 stack 版 chevron 被撑到行右缘);
+   *  各自展开各自回执(splitWaitReceipts 按 `<id> (` 行锚切块,tool-io-pre 与通用展开体同款卡片);
+   *  运行态/回执未落=不可展开(无 chevron)。null=等全部(无显式目标)不经此支维持单行 */
+  if (toolName === 'task_wait' && !office && waitTasks.length > 0) {
+    const receipts = splitWaitReceipts(resultText, waitTasks.map((w) => w.id));
+    return (
+      <>
+        {waitTasks.map((task, i) => {
+          const verb = waitLineVerb !== undefined ? waitLineVerb(task.kind) : zhToolName(toolName);
+          const receipt = executing ? undefined : receipts.get(task.id);
+          const expandableRow = receipt !== undefined && receipt !== '';
+          const open = waitOpen.has(i);
+          return (
+            <div key={`${task.id}:${i}`} className={`entry entry-tool${open ? ' open' : ''}`} data-tool="task_wait">
+              <button
+                type="button"
+                className="tool-summary"
+                aria-expanded={expandableRow ? open : undefined}
+                onClick={() => {
+                  if (!expandableRow) return;
+                  setWaitOpen((cur) => {
+                    const next = new Set(cur);
+                    if (next.has(i)) next.delete(i);
+                    else next.add(i);
+                    return next;
+                  });
+                  window.dispatchEvent(new Event('sx-row-toggle')); // 贴地时展开/收起→滚动跟随(use-chat-scroll)
+                }}
+              >
+                <ToolIcon verb="task_wait" />
+                {executing ? (
+                  <span className="tool-verb exec-running">
+                    <span className="exec-running-text">{verb}</span>
+                  </span>
+                ) : (
+                  <span className="tool-verb">{verb}</span>
+                )}
+                <span
+                  role="button"
+                  tabIndex={-1}
+                  className="tool-file-base tool-agent-link tool-link-chip"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenTask?.(task.kind === 'subagent' ? `bgsub:${task.id}` : `bg:${task.id}`);
+                  }}
+                >
+                  {task.name}
+                </span>
+                {expandableRow && <ChevronRight className="tool-chev" size={14} strokeWidth={1.75} aria-hidden="true" />}
+              </button>
+              {expandableRow && (
+                <div className={`tool-body${open ? ' open' : ''}`} aria-hidden={!open}>
+                  <div className="tool-body-inner">
+                    <pre className="tool-io-pre">{stripAnsi(receipt ?? '')}</pre>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </>
+    );
+  }
+
 
   return (
     <div className={`entry entry-tool${expanded && bodyMounted ? ' open' : ''}`} data-tool={toolName || undefined} data-msg-to={messageToLeader ? 'leader' : messageTo !== '' ? messageTo : undefined} data-msg-text={messageText !== '' ? messageText : undefined}>
       <button
         type="button"
-        className={`tool-summary${!expandable && !isRead ? ' tool-summary-static' : ''}${toolName === 'task_wait' && waitTasks.length > 1 ? ' tool-summary-stack' : ''}`}
+        className={`tool-summary${!expandable && !isRead ? ' tool-summary-static' : ''}`}
         aria-expanded={expandable ? expanded : undefined}
         onClick={() => {
           if (isRead && (!isReadImage || office)) onOpenFile?.(path!); // 办公模式读图行不可展开,整行开文件看图
@@ -812,7 +848,7 @@ export const ToolEntryView = memo(function ToolEntryView({
           }
         }}
       >
-        {!(toolName === 'task_wait' && waitTasks.length > 0) && <ToolIcon verb={toolName} />}
+        <ToolIcon verb={toolName} />
         {collapsed}
         {expandable && <ChevronRight className="tool-chev" size={14} strokeWidth={1.75} aria-hidden="true" />}
       </button>
