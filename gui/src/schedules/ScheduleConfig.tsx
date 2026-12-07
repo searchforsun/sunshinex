@@ -18,7 +18,7 @@ import type { Connection, ScheduleDraft, ScheduleJobView, ScheduleMode, Schedule
 import { SunxIcon } from '../sunx-icon';
 import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { platformMeta } from '../channel-platforms';
-import { CADENCE_OPTIONS, buildWhen, formatStamp, pad2, weekdayLabel, weekdayListLabel, whenOf, whenSummary } from './cycle';
+import { CADENCE_OPTIONS, buildWhen, formatStamp, monthDayListLabel, pad2, weekdayLabel, weekdayListLabel, whenOf, whenSummary } from './cycle';
 import type { ScheduleCadence, ScheduleWhen } from './cycle';
 import { INTERVAL_OPTIONS } from './cycle';
 
@@ -71,6 +71,7 @@ function TimeSelects({
         value={pad2(hour)}
         options={HOUR_OPTIONS}
         ariaLabel={t('Hour', '小时')}
+        noTip
         onChange={(v) => onHour(Number(v))}
       />
       <span className="sx-schedule-time-colon" aria-hidden="true">:</span>
@@ -79,15 +80,16 @@ function TimeSelects({
         value={pad2(minute)}
         options={MINUTE_OPTIONS}
         ariaLabel={t('Minute', '分钟')}
+        noTip
         onChange={(v) => onMinute(Number(v))}
       />
     </span>
   );
 }
 
-/** 月「几号」下拉（2026-12-07 用户裁定「点开下拉，1-31 换行网格单选高亮」）：sx-dd 语言——
- *  trigger 显示「第 N 号」，弹层内 7 列日格（对齐截止月历日格视觉），点外/Esc 收起 */
-function MonthDayGrid({ value, onChange }: { value: number; onChange: (d: number) => void }): JSX.Element {
+/** 月「几号」多选下拉（2026-12-07 用户裁定「显示成 1、3、4日，支持多选」）：sx-dd 语言——
+ *  trigger 显示「1、3、4日」，弹层内 7 列 1-31 网格多选高亮（至少保留一天），点外/Esc 收起 */
+function MonthDayGrid({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }): JSX.Element {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -107,6 +109,13 @@ function MonthDayGrid({ value, onChange }: { value: number; onChange: (d: number
       document.removeEventListener('keydown', onKey, true);
     };
   }, [open]);
+  const toggle = (d: number): void => {
+    const has = value.includes(d);
+    if (has && value.length <= 1) return;
+    const next = has ? value.filter((x) => x !== d) : [...value, d].sort((a, b) => a - b);
+    onChange(next);
+  };
+  const label = monthDayListLabel(value);
   return (
     <div className="sx-dd sx-schedule-dd sx-schedule-monthday" ref={wrapRef}>
       <button
@@ -117,26 +126,31 @@ function MonthDayGrid({ value, onChange }: { value: number; onChange: (d: number
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="sx-dd-value">{t(`Day ${value}`, `第 ${value} 号`)}</span>
+        <span className="sx-dd-value">{t(label.en, label.zh)}</span>
         <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
       </button>
       {open && (
-        <div className="sx-dd-pop sx-schedule-monthday-pop" role="listbox" aria-label={t('Day of month', '几号')}>
-          {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-            <button
-              key={d}
-              type="button"
-              role="option"
-              aria-selected={d === value}
-              className={`sx-schedule-monthday-day${d === value ? ' is-selected' : ''}`}
-              onClick={() => {
-                onChange(d);
-                setOpen(false);
-              }}
-            >
-              {d}
-            </button>
-          ))}
+        <div
+          className="sx-dd-pop sx-schedule-monthday-pop"
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label={t('Day of month', '几号')}
+        >
+          {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
+            const on = value.includes(d);
+            return (
+              <button
+                key={d}
+                type="button"
+                role="option"
+                aria-selected={on}
+                className={`sx-schedule-monthday-day${on ? ' is-selected' : ''}`}
+                onClick={() => toggle(d)}
+              >
+                {d}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -873,6 +887,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
               ...(when.cadence === 'custom' ? [{ v: 'custom', l: t('Custom (keep)', '自定义（沿用）') }] : []),
             ]}
             ariaLabel={t('Repeat', '周期')}
+            noTip
             onChange={(v) => setWhen((w) => ({ ...w, cadence: v as ScheduleCadence }))}
           />
           {/* 每隔 N（2026-12-07 用户裁定「每隔 {} 分钟/小时/天/周/月」）：档位按单位，当前值动态并入 */}
@@ -884,6 +899,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 value={String(when.every)}
                 options={intervalOptions(when.cadence, when.every)}
                 ariaLabel={t('Every', '每隔')}
+                noTip
                 onChange={(v) => setWhen((w) => ({ ...w, every: Number(v) }))}
               />
             </>
@@ -900,6 +916,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 value={pad2(when.minute)}
                 options={MINUTE_OPTIONS}
                 ariaLabel={t('Minute', '分钟')}
+                noTip
                 onChange={(v) => setWhen((w) => ({ ...w, minute: Number(v) }))}
               />
               <span className="sx-schedule-when-inline">{t('past the hour', '分钟')}</span>
@@ -931,8 +948,8 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
           {when.cadence === 'month' && (
             <>
               <span className="sx-schedule-when-inline">{t('months', '月')}</span>
-              {/* 几号=1..31 换行网格（2026-12-07 用户裁定「显示哪几天选中，1-31 换行合理排列」，对齐截止月历日格） */}
-              <MonthDayGrid value={when.dayOfMonth} onChange={(d) => setWhen((w) => ({ ...w, dayOfMonth: d }))} />
+              {/* 几号=1..31 多选换行网格（2026-12-07 用户裁定「显示成 1、3、4日，支持多选」） */}
+              <MonthDayGrid value={when.daysOfMonth} onChange={(days) => setWhen((w) => ({ ...w, daysOfMonth: days }))} />
               <TimeSelects
                 hour={when.hour}
                 minute={when.minute}
@@ -992,10 +1009,12 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     type="button"
                     className="composer-pill"
                     aria-label={t('Workspace', '工作区')}
+                    data-tip={wsLabel}
                     aria-expanded={projOpen}
                     onClick={() => {
                       setProjQuery('');
                       setProjSessRows(null); // 根可能被改选——会话清单缓存作废
+                      setProjSessOpen(false); // 与指定会话弹层互斥（2026-12-07 用户裁定）
                       setProjOpen((v) => !v);
                     }}
                   >
@@ -1041,6 +1060,15 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     type="button"
                     className="composer-pill sx-schedule-target-pill"
                     aria-label={target === 'sunx' ? t('Sunx session', 'Sunx 会话') : t('Channel chat', '通道聊天')}
+                    data-tip={
+                      target === 'sunx'
+                        ? sunxLabel !== ''
+                          ? sunxLabel
+                          : t('Select Sunx session', '选择 Sunx 会话')
+                        : chanLabel !== ''
+                          ? chanLabel
+                          : t('Select channel chat', '选择通道聊天')
+                    }
                     aria-expanded={targetOpen}
                     onClick={() => {
                       setTargetQuery('');
@@ -1117,10 +1145,18 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     type="button"
                     className="composer-pill"
                     aria-label={t('Target session', '指定会话')}
+                    data-tip={
+                      projSessionJid !== ''
+                        ? projSessionLabel !== ''
+                          ? projSessionLabel
+                          : t('Pinned session', '已选会话')
+                        : t('New session each run', '每次新建会话')
+                    }
                     aria-expanded={projSessOpen}
                     onClick={() => {
                       setProjSessQuery('');
                       setProjSessRows(null);
+                      setProjOpen(false); // 与工作区弹层互斥（2026-12-07 用户裁定）
                       setProjSessOpen((v) => !v);
                     }}
                   >

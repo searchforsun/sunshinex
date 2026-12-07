@@ -166,25 +166,26 @@ describe('ScheduleConfig 上下三段', () => {
     expect(body.recurrence).toEqual({ unit: 'week', every: 1, weekdays: [1, 3], at: '08:15' });
   });
 
-  it('每月：几号 1-31 网格单选 + 时:分；payload dayOfMonth/at（2026-12-07 用户裁定）', async () => {
+  it('每月：几号 1-31 网格多选 + 时:分；payload daysOfMonth/at（2026-12-07 用户裁定）', async () => {
     const { conn, createSchedule } = makeConn();
     render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await screen.findByText(bi('Title', '标题'));
     pick(bi('Repeat', '周期'), bi('Months', '月'));
-    // 几号=点开下拉 → 1..31 网格单选（默认 1 → 选 15；2026-12-07 用户裁定）
+    // 几号=点开下拉 → 1..31 网格多选（默认 1 → 勾选 3、15；2026-12-07 用户裁定）
     fireEvent.click(screen.getByRole('button', { name: bi('Day of month', '几号') }));
     const grid = screen.getByRole('listbox', { name: bi('Day of month', '几号') });
+    fireEvent.click(within(grid).getByRole('option', { name: '3' }));
     fireEvent.click(within(grid).getByRole('option', { name: '15' }));
     pick(bi('Hour', '小时'), '07');
     pick(bi('Minute', '分钟'), '00');
-    expect(screen.getByText(/Every 1 mo on day 15 at 07:00|每月 15 日 07:00/)).toBeDefined();
-    expect(screen.getByRole('button', { name: bi('Day of month', '几号') }).textContent).toContain('15');
+    expect(screen.getByText(/Every 1 mo on day 1, 3, 15 at 07:00|每月 1、3、15日 07:00/)).toBeDefined();
+    expect(screen.getByRole('button', { name: bi('Day of month', '几号') }).textContent).toMatch(/Day 1, 3, 15|1、3、15日/);
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(1));
     const body = createSchedule.mock.calls[0]![0];
-    expect(body.recurrence).toEqual({ unit: 'month', every: 1, dayOfMonth: 15, at: '07:00' });
+    expect(body.recurrence).toEqual({ unit: 'month', every: 1, daysOfMonth: [1, 3, 15], at: '07:00' });
   });
 
   it('编辑态：全字段预填；保存走 updateSchedule，startAt 改 now、截止预填并保留', async () => {

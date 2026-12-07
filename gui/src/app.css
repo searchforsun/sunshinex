@@ -4949,7 +4949,10 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-schedule-error { margin: 0; color: var(--err); font-size: var(--sx-font); }
 /* 月「几号」1..31 换行网格（2026-12-07 用户裁定「显示哪几天选中，1-31 换行合理排列」）：
    7 列日格，对齐截止月历日格视觉；单选高亮 */
-.sx-schedule-monthday-pop { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; min-width: 224px; padding: 8px; }
+.sx-schedule-monthday { max-width: 150px; }
+.sx-schedule-monthday .sx-dd-trigger { max-width: 100%; }
+.sx-schedule-monthday .sx-dd-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-schedule-monthday-pop { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; width: 224px; min-width: 224px; padding: 8px; }
 .sx-schedule-monthday-day { height: 26px; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--fg); font-size: var(--sx-font); font-variant-numeric: tabular-nums; }
 .sx-schedule-monthday-day:hover:not(.is-selected) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
 .sx-schedule-monthday-day.is-selected { background: var(--fg); color: var(--fg-on-solid); font-weight: 500; }

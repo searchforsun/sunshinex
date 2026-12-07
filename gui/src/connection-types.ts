@@ -848,6 +848,7 @@ export interface ScheduleRecurrence {
   at?: string;
   weekdays?: number[];
   dayOfMonth?: number;
+  daysOfMonth?: number[];
   month?: number;
   day?: number;
 }

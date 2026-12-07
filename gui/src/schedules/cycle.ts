@@ -15,8 +15,8 @@ export interface ScheduleWhen {
   minute: number;
   /** ISO 星期 1=周一..7=周日（week 用；有序去重） */
   weekdays: number[];
-  /** 1..31（month 用） */
-  dayOfMonth: number;
+  /** 1..31（month 用；有序去重，支持多选） */
+  daysOfMonth: number[];
 }
 
 /** 周期下拉五档（custom 不出现在新建下拉；编辑既有年/多倍 day 等任务时由 whenOf 识别） */
@@ -28,13 +28,15 @@ export const CADENCE_OPTIONS: ReadonlyArray<{ id: Exclude<ScheduleCadence, 'cust
   { id: 'month', label: { en: 'Months', zh: '月' } },
 ];
 
-/** 「每隔 N」档位（按单位给常用档；当前值不在档内时由 UI 动态并入） */
+const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
+
+/** 「每隔 N」连续整数档位（分钟 1..60 / 小时 1..24 / 天 1..31 / 周 1..52 / 月 1..12） */
 export const INTERVAL_OPTIONS: Readonly<Record<'minute' | 'hour' | 'day' | 'week' | 'month', ReadonlyArray<number>>> = {
-  minute: [1, 2, 3, 5, 10, 15, 20, 30, 45],
-  hour: [1, 2, 3, 4, 6, 8, 12],
-  day: [1, 2, 3, 5, 7, 10, 15, 30],
-  week: [1, 2, 3],
-  month: [1, 2, 3, 6],
+  minute: range(60),
+  hour: range(24),
+  day: range(31),
+  week: range(52),
+  month: range(12),
 };
 
 const WEEKDAY_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -66,6 +68,14 @@ export function weekdayListLabel(days: readonly number[]): { en: string; zh: str
   };
 }
 
+export function monthDayListLabel(days: readonly number[]): { en: string; zh: string } {
+  const sorted = [...new Set(days)].sort((a, b) => a - b);
+  return {
+    en: `Day ${sorted.join(', ')}`,
+    zh: `${sorted.join('、')}日`,
+  };
+}
+
 /** HH:mm → {h,m}（坏值回落 09:00） */
 function parseAt(at: string | undefined, fallbackTs: number): { h: number; m: number } {
   const m = at !== undefined ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(at) : null;
@@ -76,18 +86,22 @@ function parseAt(at: string | undefined, fallbackTs: number): { h: number; m: nu
 
 /** 既有任务 → 编辑态调度值；五档外（年/多倍 day 等）判 custom，控件仍填合理初值。 */
 export function whenOf(src?: { recurrence: ScheduleRecurrence; startAt: number }): ScheduleWhen {
-  const fallback: ScheduleWhen = { cadence: 'day', every: 1, hour: 9, minute: 0, weekdays: [1], dayOfMonth: 1 };
+  const fallback: ScheduleWhen = { cadence: 'day', every: 1, hour: 9, minute: 0, weekdays: [1], daysOfMonth: [1] };
   if (src === undefined) return fallback;
   const { recurrence: rec, startAt } = src;
   const d = new Date(startAt);
   const { h, m } = parseAt(rec.at, startAt);
   const every = rec.every >= 1 ? rec.every : 1;
+  const daysOfMonth =
+    rec.daysOfMonth !== undefined && rec.daysOfMonth.length > 0
+      ? [...new Set(rec.daysOfMonth)].sort((a, b) => a - b)
+      : [rec.dayOfMonth ?? d.getDate()];
   const base = {
     every,
     hour: h,
     minute: rec.unit === 'hour' && rec.at === undefined ? d.getMinutes() : m,
     weekdays: rec.unit === 'week' && rec.weekdays !== undefined && rec.weekdays.length > 0 ? [...new Set(rec.weekdays)].sort((a, b) => a - b) : [1],
-    dayOfMonth: rec.dayOfMonth ?? d.getDate(),
+    daysOfMonth,
   };
   if (rec.unit === 'minute') return { cadence: 'minute', ...base, hour: 0 };
   if (rec.unit === 'hour') return { cadence: 'hour', ...base };
@@ -133,8 +147,9 @@ export function buildWhen(
       startAt: now,
     };
   }
+  const mdays = [...new Set(when.daysOfMonth)].sort((a, b) => a - b);
   return {
-    recurrence: { unit: 'month', every, dayOfMonth: when.dayOfMonth, at: hhmm(when.hour, when.minute) },
+    recurrence: { unit: 'month', every, daysOfMonth: mdays.length > 0 ? mdays : [1], at: hhmm(when.hour, when.minute) },
     startAt: now,
   };
 }
@@ -162,11 +177,13 @@ export function whenSummary(when: ScheduleWhen): { en: string; zh: string } {
         zh: when.every === 1 ? `每${w.zh} ${time}` : `每 ${when.every} 周${w.zh} ${time}`,
       };
     }
-    case 'month':
+    case 'month': {
+      const md = monthDayListLabel(when.daysOfMonth);
       return {
-        en: `Every ${when.every} mo on day ${when.dayOfMonth} at ${time}`,
-        zh: when.every === 1 ? `每月 ${when.dayOfMonth} 日 ${time}` : `每 ${when.every} 月 ${when.dayOfMonth} 日 ${time}`,
+        en: `Every ${when.every} mo on ${md.en.toLowerCase()} at ${time}`,
+        zh: when.every === 1 ? `每月 ${md.zh} ${time}` : `每 ${when.every} 月 ${md.zh} ${time}`,
       };
+    }
     case 'custom':
       return { en: 'Keep the existing custom cadence', zh: '沿用原有自定义周期' };
   }

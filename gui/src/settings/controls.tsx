@@ -79,9 +79,11 @@ export function Select(props: {
   /** 包裹层附加类(2026-10-29 用户裁定:工具栏作用域/项目下拉定宽——sx-dd-fixed 150px,
    *  超长项目名 ellipsis 截断;不随内容伸缩) */
   readonly className?: string;
+  /** 禁用触发器与选项的全局 data-tip 气泡（短文本完整可见时无需冗余 hover 提示） */
+  readonly noTip?: boolean;
   readonly onChange: (v: string) => void;
 }): JSX.Element {
-  const { value, options, disabled = false, title, ariaLabel, placeholder, className, onChange } = props;
+  const { value, options, disabled = false, title, ariaLabel, placeholder, className, noTip = false, onChange } = props;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -168,7 +170,7 @@ export function Select(props: {
         aria-expanded={open}
         aria-controls={listId}
         disabled={disabled}
-        data-tip={title}
+        data-tip={noTip ? undefined : title}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onTriggerKey}
       >
@@ -189,7 +191,7 @@ export function Select(props: {
                   aria-selected={o.v === value}
                   className={`sx-dd-opt${i === active ? ' active' : ''}`}
                   ref={o.v === value ? activeRef : undefined}
-                  data-tip={o.l} /* 长项目名省略后 hover 显全名(2026-10-31 用户裁定);data-tip=
+                  data-tip={noTip ? undefined : o.l} /* 长项目名省略后 hover 显全名(2026-10-31 用户裁定);data-tip=
                                     项目统一气泡面(全局单例层),title 原生提示与项目风格不合已退役 */
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(o.v)}

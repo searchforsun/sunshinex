@@ -23,6 +23,7 @@ const cases: Array<{ name: string; rec: Recurrence; start: number; after: number
   { name: 'week：每周一', rec: { unit: 'week', every: 1, weekdays: [1], at: '09:00' }, start: at(2026, 11, 20, 9, 0), after: at(2026, 11, 20, 9, 0), want: [2026, 11, 23, 9, 0] },
   { name: 'week：每周五（下一次在下周）', rec: { unit: 'week', every: 1, weekdays: [5], at: '09:00' }, start: at(2026, 11, 20, 9, 0), after: at(2026, 11, 20, 9, 0), want: [2026, 11, 27, 9, 0] },
   { name: 'month：每月 20 日', rec: { unit: 'month', every: 1, dayOfMonth: 20, at: '09:00' }, start: at(2026, 11, 20, 9, 0), after: at(2026, 11, 20, 9, 0), want: [2026, 12, 20, 9, 0] },
+  { name: 'month：多日 daysOfMonth=[1,3,15] 取当月下一日', rec: { unit: 'month', every: 1, daysOfMonth: [15, 1, 3], at: '09:00' }, start: at(2026, 11, 1, 9, 0), after: at(2026, 11, 1, 9, 0), want: [2026, 11, 3, 9, 0] },
   { name: 'month：31 日遇短月跳过', rec: { unit: 'month', every: 1, dayOfMonth: 31, at: '09:00' }, start: at(2026, 1, 31, 9, 0), after: at(2026, 1, 31, 9, 0), want: [2026, 3, 31, 9, 0] },
   { name: 'year：每年 6/1', rec: { unit: 'year', every: 1, month: 6, day: 1, at: '09:00' }, start: at(2026, 6, 1, 9, 0), after: at(2026, 6, 1, 9, 0), want: [2027, 6, 1, 9, 0] },
   { name: 'year：2/29 只在闰年', rec: { unit: 'year', every: 1, month: 2, day: 29, at: '09:00' }, start: at(2024, 2, 29, 9, 0), after: at(2024, 2, 29, 9, 0), want: [2028, 2, 29, 9, 0] },

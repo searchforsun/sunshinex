@@ -32,6 +32,7 @@ export interface Recurrence {
   at?: string;
   weekdays?: number[];
   dayOfMonth?: number;
+  daysOfMonth?: number[];
   month?: number;
   day?: number;
 }
@@ -129,8 +130,15 @@ export function validateRecurrence(raw: unknown): { ok: true; value: Recurrence 
     if (!raw.weekdays.every((x) => Number.isInteger(x) && x >= 1 && x <= 7)) return { ok: false, error: 'recurrence.weekdays must be 1..7' };
   }
   if (unit === 'month') {
-    const d = optionalInt(raw.dayOfMonth);
-    if (d === undefined || d < 1 || d > 31) return { ok: false, error: 'recurrence.dayOfMonth must be 1..31' };
+    if (Array.isArray(raw.daysOfMonth)) {
+      if (raw.daysOfMonth.length === 0) return { ok: false, error: 'recurrence.daysOfMonth required' };
+      if (!raw.daysOfMonth.every((x) => Number.isInteger(x) && x >= 1 && x <= 31)) {
+        return { ok: false, error: 'recurrence.daysOfMonth must be 1..31' };
+      }
+    } else {
+      const d = optionalInt(raw.dayOfMonth);
+      if (d === undefined || d < 1 || d > 31) return { ok: false, error: 'recurrence.dayOfMonth must be 1..31' };
+    }
   }
   if (unit === 'year') {
     const m = optionalInt(raw.month);
@@ -147,6 +155,7 @@ export function validateRecurrence(raw: unknown): { ok: true; value: Recurrence 
       every,
       ...(typeof raw.at === 'string' ? { at: raw.at } : {}),
       ...(Array.isArray(raw.weekdays) ? { weekdays: [...new Set(raw.weekdays as number[])].sort((a, b) => a - b) } : {}),
+      ...(Array.isArray(raw.daysOfMonth) ? { daysOfMonth: [...new Set(raw.daysOfMonth as number[])].sort((a, b) => a - b) } : {}),
       ...(optionalInt(raw.dayOfMonth) !== undefined ? { dayOfMonth: optionalInt(raw.dayOfMonth) } : {}),
       ...(optionalInt(raw.month) !== undefined ? { month: optionalInt(raw.month) } : {}),
       ...(optionalInt(raw.day) !== undefined ? { day: optionalInt(raw.day) } : {}),
