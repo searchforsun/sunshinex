@@ -199,14 +199,19 @@ export function launchCommand(version: string): string {
 /** launcher 工厂:产出连接池 PoolOptions.launcher 缝的实现 `(conn) => Promise<RemoteChannel>`。 */
 export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client) => Promise<RemoteChannel> {
   // bundle 目录解析链(2026-12-06 桌面端实测:CWD=system32 时 path.resolve('dist-remote') 落系统目录——
-  // 快捷方式/服务形态无 repo CWD;对齐 serve.ts staticRoot 双链口径):①模块锚定(<包根>/dist-remote,
-  // dist/serve/remote/launcher.js 三级上溯,仓库与 resources/app-dist 安装束同真)→ ②resources 平铺位
-  // (2026-12-07 安装包实测:electron-builder extraResources 落 <root>/resources/dist-remote,app-dist
-  // 二级上溯命中)→ ③CWD/dist-remote(开发显式覆盖位)
+  // 快捷方式/服务形态无 repo CWD;2026-12-07 安装包实测二修:打包束 __dirname=resources/app-dist,
+  // 旧「二级上溯」落安装根而非 resources,双候选全空回退 system32):①模块锚定(<包根>/dist-remote,
+  // dist/serve/remote/launcher.js 三级上溯=仓库 tsc 形)→ ②resources 平铺位(一级上溯:
+  // resources/app-dist → resources/dist-remote,electron-builder extraResources 落点)→
+  // ③Electron resourcesPath 直拼(不依赖 __dirname 语义,daemon 居 Electron 进程内恒有)→
+  // ④CWD/dist-remote(开发显式覆盖位)。注意 createLauncher 在 daemon 启动期即冻结 bundleDir——
+  // 改动部署产物后须重启 daemon(重启应用)再连接。
   const candidates = [
     path.resolve(__dirname, '..', '..', '..', 'dist-remote'),
-    path.resolve(__dirname, '..', '..', 'dist-remote'),
+    path.resolve(__dirname, '..', 'dist-remote'),
   ];
+  const resourcesPath = (process as { resourcesPath?: unknown }).resourcesPath;
+  if (typeof resourcesPath === 'string' && resourcesPath !== '') candidates.push(path.join(resourcesPath, 'dist-remote'));
   const found = candidates.find((dir) => fs.existsSync(path.join(dir, 'remote-server.version')));
   const bundleDir = opts.bundleDir ?? (found !== undefined ? found : path.resolve('dist-remote'));
   const onDiag = opts.onDiagnostics ?? (() => {});
