@@ -176,11 +176,19 @@ export class SshBackend implements ToolBackend {
     return e;
   }
 
+  /** 远端绝对路径翻译单点(2026-12-07 实机缺陷根修:文件三面此前原样透传 canonical root URI,
+   *  SFTP 把 `ssh://<hostId>/<abs>` 当**相对路径**在登录 home 下建了字面 `ssh:/…` 目录——exec
+   *  cwd 的同款边界翻译(T6 C-1)漏了文件面):`ssh://` 形态拆出远端 path 段(remoteRootPathStrict
+   *  严格形态门,中文错误);其余形态原样(调用面已译场景兜底) */
+  private remoteAbs(p: string): string {
+    return p.startsWith('ssh://') ? remoteRootPathStrict(p) : p;
+  }
+
   /** 读文件(SFTP→utf8 串,ProcessSandbox.readFileSync 同返 string);缺档归一 code:'ENOENT'
    *  (normalizeMissing,T5 审查携带——「抛原始错误」契约的 code 面补齐,消息原文保留) */
   async readFile(absPath: string): Promise<string> {
     try {
-      const buf = await this.channel.sftpRead(absPath);
+      const buf = await this.channel.sftpRead(this.remoteAbs(absPath));
       return buf.toString('utf8');
     } catch (e) {
       throw this.normalizeMissing(e);
@@ -191,7 +199,7 @@ export class SshBackend implements ToolBackend {
    *  (不经 utf8 解码——builtin 图片分支字节级承载);缺档归一同 readFile */
   async readFileBuffer(absPath: string): Promise<Buffer> {
     try {
-      return await this.channel.sftpRead(absPath);
+      return await this.channel.sftpRead(this.remoteAbs(absPath));
     } catch (e) {
       throw this.normalizeMissing(e);
     }
@@ -200,7 +208,7 @@ export class SshBackend implements ToolBackend {
   /** 写入含父目录自动创建(ProcessSandbox 同语义;逐级 mkdir 由通道 sftpWrite 契约承载);
    *  调用方必须 await(接口已 Promise 化,2026-12-05 裁定) */
   async writeFile(absPath: string, content: string): Promise<void> {
-    await this.channel.sftpWrite(absPath, Buffer.from(content, 'utf8'));
+    await this.channel.sftpWrite(this.remoteAbs(absPath), Buffer.from(content, 'utf8'));
   }
 
   /** 递归枚举(SFTP):sftpStat 判目录递归,输出形状对齐 ProcessSandbox.listFiles——相对路径串
@@ -209,10 +217,11 @@ export class SshBackend implements ToolBackend {
    *  抛出(ProcessSandbox readdirSync ENOENT 同面);条目 stat 竞态缺档按不存在跳过 */
   async listFiles(root: string, pattern: string): Promise<string[]> {
     const re = new RegExp(globToRegex(pattern));
-    const st = await this.channel.sftpStat(root);
+    const base0 = this.remoteAbs(root);
+    const st = await this.channel.sftpStat(base0);
     if (st === null) throw new Error(`远程目录不存在:${root}`);
     if (!st.isDirectory) throw new Error(`远程路径不是目录:${root}`);
-    const base = root.replace(/[/\\]+$/, '');
+    const base = base0.replace(/[/\\]+$/, '');
     const out: string[] = [];
     const walk = async (dir: string, relBase: string): Promise<void> => {
       const names = await this.channel.sftpReaddir(dir);

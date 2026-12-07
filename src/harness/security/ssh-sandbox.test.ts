@@ -341,6 +341,24 @@ test('writeFile:经通道 sftpWrite 逐级 mkdir(假表断言)+ utf8 内容', as
   assert.equal(ch.files.get('/work/a/b/c.txt')!.toString('utf8'), '内容 ✓');
 });
 
+test('文件三面 canonical root URI 翻译(2026-12-07 实机缺陷根修):ssh:// 形态拆远端 path 段,非 URI 原样', async () => {
+  const ch = new FakeChannel();
+  const sb = new SshBackend(ch);
+  // write:URI 形态落到远端绝对路径(缺陷现场=原样透传时 SFTP 在 home 下建字面 `ssh:/…` 目录)
+  await sb.writeFile('ssh://h1/root/hello-remote.txt', 'remote-ok');
+  assert.ok(ch.files.has('/root/hello-remote.txt'), '写面按远端绝对路径落盘');
+  assert.ok(!ch.files.has('ssh:/h1/root/hello-remote.txt'), '不得出现字面 ssh:/ 目录');
+  // read:同译(写读往返)
+  assert.equal(await sb.readFile('ssh://h1/root/hello-remote.txt'), 'remote-ok');
+  // listFiles:root=URI 同译(sftpStat 收到远端绝对路径)
+  ch.dirs.add('/root');
+  const out = await sb.listFiles('ssh://h1/root', '*');
+  assert.deepEqual(out, ['hello-remote.txt']);
+  // 非 ssh:// 形态原样(exec cwd 同款兜底口径)
+  await sb.writeFile('/plain/f.txt', 'x');
+  assert.ok(ch.files.has('/plain/f.txt'));
+});
+
 test('listFiles:递归枚举 + glob 分段过滤 + node_modules/.git/dist 跳过(相对路径 / 分隔)', async () => {
   const ch = new FakeChannel();
   for (const f of ['/proj/a.ts', '/proj/sub/b.ts', '/proj/sub/deep/c.ts', '/proj/readme.md', '/proj/node_modules/n.ts', '/proj/.git/g.ts', '/proj/dist/d.ts']) {
