@@ -154,7 +154,8 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     fireEvent.click(screen.getByRole('button', { name: bi('Show hidden directories', '显示隐藏目录') })); // toggle 开(文字按)
     expect(screen.getByRole('button', { name: '.git' })).toBeDefined(); // 开=全列
     expect(screen.getByRole('button', { name: '.cache' })).toBeDefined();
-    expect(screen.getByRole('button', { name: bi('Show hidden directories', '显示隐藏目录') }).getAttribute('aria-pressed')).toBe('true'); // 文字按在场(压态)
+    // 文案随态切换:开=「收起隐藏目录」+压态(2026-12-07 用户裁定)
+    expect(screen.getByRole('button', { name: bi('Collapse hidden directories', '收起隐藏目录') }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('创建本地(名称回填 basename):createWorkspace({path}) **不传 name**(daemon 注册面不收)→零补链→onConfirm(root, basename)', async () => {

@@ -137,7 +137,7 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
             aria-pressed={showHidden}
             onClick={() => setShowHidden((v) => !v)}
           >
-            {t('Show hidden directories', '显示隐藏目录')}
+            {showHidden ? t('Collapse hidden directories', '收起隐藏目录') : t('Show hidden directories', '显示隐藏目录')}
           </button>
         )}
       </div>
@@ -149,8 +149,10 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
       <ul className="dirpicker-list" aria-label="directory listing">
         {current !== null && (
           <li>
+            {/* 上级行与其他条目同形:文件夹图标 + ..(2026-12-07 用户裁定) */}
             <button type="button" className="dir-parent" disabled={atRoot} onClick={() => loadAt(current.parent)}>
-              {t('↑ Up', '↑ 上级')}
+              <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+              {t('..', '..')}
             </button>
           </li>
         )}

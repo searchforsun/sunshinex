@@ -449,7 +449,7 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
 .tok-num { color: var(--syntax-literal); }
 .tok-cmt { color: var(--syntax-comment); font-style: italic; }
 
-/* === DirPicker 模态(modal-overlay 遮罩半透黑;modal-body=bg-1+10px 圆+投影;z65=盖定时任务层 60、低于抽屉 80/设置 85/窗控 90) === */.modal-overlay { position: fixed; inset: 0; z-index: 65; background: rgba(1, 4, 9, 0.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); /* 同步:压暗+轻模糊 */ display: flex; align-items: center; justify-content: center; }.modal-body { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 20px; max-width: min(560px, calc((100vw - 32px) / var(--ui-zoom, 1))); max-height: calc(100vh - 64px); overflow: auto; }.dirpicker { width: 440px; max-width: 100%; display: flex; flex-direction: column; gap: 8px; }.dirpicker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fg); font-weight: 600; }.dirpicker-head button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; min-width: 32px; min-height: 32px; border-radius: var(--radius-sm); color: var(--fg-icon); } /* 远程暴露 Task 7(批C)触控站点D:24→min 32(弹窗头关闭钮=移动端高频;modal 头行空间充裕) */.dirpicker-head button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.dirpicker-path { font: calc(14px * var(--fz)) var(--font-mono); color: var(--fg-secondary); background: var(--surface-soft); border-radius: var(--radius-sm); padding: 4px 8px; overflow-wrap: anywhere; }.dirpicker-error { margin: 0; color: var(--err); font-size: calc(14px * var(--fz)); }.dirpicker-list { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 1px; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-composer); max-height: 240px; overflow-y: auto; }.dir-parent, .dir-entry { display: block; width: 100%; text-align: left; padding: 3px 8px; border-radius: var(--radius-sm); color: var(--fg); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; }.dir-parent { color: var(--fg-secondary); }.dir-parent:hover:not(:disabled), .dir-entry:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.dir-empty { padding: 3px 8px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.dirpicker-custom { display: flex; gap: 6px; }.dirpicker-custom input { flex: 1; min-width: 0; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-mono); }.dirpicker-custom button { flex: none; padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.dirpicker-custom button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.dirpicker-mode { display: flex; flex-direction: column; gap: 2px; }.mode-option { display: flex; align-items: center; gap: 6px; font-size: calc(14px * var(--fz)); color: var(--fg); }.mode-hint { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.dirpicker-foot { display: flex; justify-content: flex-end; gap: 8px; }.rename-dialog { min-width: min(380px, calc((100vw - 32px) / var(--ui-zoom, 1))); }.rename-dialog .dirpicker-head { margin-bottom: 4px; }.rename-dialog .dirpicker-foot { margin-top: 16px; }.rename-dialog .dirpicker-foot .primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }.rename-dialog .dirpicker-foot .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); } /* hover=原色提亮(2026-12-01 同上裁定) */ /* 2026-10-24 用户裁定:确认钮实心 accent 主行动作 */ /* 2026-10-24 用户裁定:改名弹窗按钮位优化(右下+留白) */.dirpicker-foot button { padding: 4px 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.dirpicker-foot button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }
+/* === DirPicker 模态(modal-overlay 遮罩半透黑;modal-body=bg-1+10px 圆+投影;z65=盖定时任务层 60、低于抽屉 80/设置 85/窗控 90) === */.modal-overlay { position: fixed; inset: 0; z-index: 65; background: rgba(1, 4, 9, 0.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); /* 同步:压暗+轻模糊 */ display: flex; align-items: center; justify-content: center; }.modal-body { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 20px; max-width: min(560px, calc((100vw - 32px) / var(--ui-zoom, 1))); max-height: calc(100vh - 64px); overflow: auto; }.dirpicker { width: 440px; max-width: 100%; display: flex; flex-direction: column; gap: 8px; }.dirpicker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fg); font-weight: 600; }.dirpicker-head button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; min-width: 32px; min-height: 32px; border-radius: var(--radius-sm); color: var(--fg-icon); } /* 远程暴露 Task 7(批C)触控站点D:24→min 32(弹窗头关闭钮=移动端高频;modal 头行空间充裕) */.dirpicker-head button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.dirpicker-path { font: calc(14px * var(--fz)) var(--font-mono); color: var(--fg-secondary); background: var(--surface-soft); border-radius: var(--radius-sm); padding: 4px 8px; overflow-wrap: anywhere; }.dirpicker-error { margin: 0; color: var(--err); font-size: calc(14px * var(--fz)); }.dirpicker-list { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 2px; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-composer); max-height: 240px; overflow-y: auto; }.dir-parent, .dir-entry { display: block; width: 100%; text-align: left; padding: 3px 8px; border-radius: var(--radius-sm); color: var(--fg); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; }.dir-parent { color: var(--fg-secondary); }.dir-parent:hover:not(:disabled), .dir-entry:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.dir-empty { padding: 3px 8px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.dirpicker-custom { display: flex; gap: 6px; }.dirpicker-custom input { flex: 1; min-width: 0; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-mono); }.dirpicker-custom button { flex: none; padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.dirpicker-custom button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.dirpicker-mode { display: flex; flex-direction: column; gap: 2px; }.mode-option { display: flex; align-items: center; gap: 6px; font-size: calc(14px * var(--fz)); color: var(--fg); }.mode-hint { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.dirpicker-foot { display: flex; justify-content: flex-end; gap: 8px; }.rename-dialog { min-width: min(380px, calc((100vw - 32px) / var(--ui-zoom, 1))); }.rename-dialog .dirpicker-head { margin-bottom: 4px; }.rename-dialog .dirpicker-foot { margin-top: 16px; }.rename-dialog .dirpicker-foot .primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }.rename-dialog .dirpicker-foot .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); } /* hover=原色提亮(2026-12-01 同上裁定) */ /* 2026-10-24 用户裁定:确认钮实心 accent 主行动作 */ /* 2026-10-24 用户裁定:改名弹窗按钮位优化(右下+留白) */.dirpicker-foot button { padding: 4px 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.dirpicker-foot button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }
 
 /* === token-gate(无连接门面:居中卡+暗色输入+hint;#root 无定位祖——absolute 对视口居中) === */.token-gate { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100vw - 48px)); display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); }.token-gate label { display: flex; flex-direction: column; gap: 4px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.token-gate input { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 10px; font: calc(14px * var(--fz)) var(--font-mono); }.token-gate button[type='submit'] { align-self: flex-start; padding: 5px 18px; background: var(--fg); border: 1px solid transparent; border-radius: var(--radius-md); color: var(--fg-on-solid); }.token-gate button[type='submit']:hover { background: color-mix(in srgb, var(--fg) 85%, #fff); }.token-gate .hint { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 
@@ -1335,7 +1335,8 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   background: var(--surface-elevated); border-radius: var(--radius-lg);
   box-shadow: var(--elev-prominent); padding: 4px;
 }
-.proj-rows-scroll { max-height: 138px; overflow-y: auto; }.proj-browse { display: flex; align-items: center; gap: 8px; color: var(--fg-secondary); border-top: 1px solid var(--border-subtle); border-radius: 0 0 var(--radius-sm) var(--radius-sm); padding-top: 6px; margin-top: 4px; }
+.proj-rows-scroll { max-height: 138px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+.proj-pop > .sx-menuitem { margin-bottom: 1px; } /* 设备下拉平铺行(此电脑/主机行/添加入口)同距 */.proj-browse { display: flex; align-items: center; gap: 8px; color: var(--fg-secondary); border-top: 1px solid var(--border-subtle); border-radius: 0 0 var(--radius-sm) var(--radius-sm); padding-top: 6px; margin-top: 4px; }
 /* (G12:welcome-input-card/foot 退役——输入卡样式单源在 .sx-composer 段) */
 
 /* ===== G10 欢迎页项目弹层(basename 条目/系统对话框提示) ===== */.proj-hint { padding: 6px 10px; font-size: calc(14px * var(--fz)); color: var(--warn); border-top: 1px solid var(--border-subtle); margin-top: 4px; }
@@ -1874,11 +1875,13 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .tool-link-sep { color: var(--fg-tertiary); flex: none; }
 /* task_wait 等待行竖排堆叠(2026-12-07 用户裁定「一行只显一个目标」):每行=类型小图标(终端=后台
    命令/机器人=子智能体)+名链接;行容器允许换行(堆叠块占满整行,动词行在上) */
-.tool-link-stack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; flex: 1 1 100%; }
-.tool-link-line { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; max-width: 100%; }
-.tool-link-line .tool-link-chip { flex: 0 1 auto; }
-.tool-link-kind { color: var(--fg-tertiary); flex: none; align-self: center; }
-.tool-summary-stack { flex-wrap: wrap; row-gap: 1px; }
+/* task_wait 等待行竖排(2026-12-07 用户裁定「一行一个目标,行距=普通工具行」):每行=完整工具行
+   (行图标+动词+名链接,gap 6px 与 .tool-summary 同——行距一致),多行时 chevron 绝对定位居中右缘 */
+.tool-link-stack { display: inline-flex; flex-direction: column; align-items: flex-start; row-gap: 2px; min-width: 0; flex: 1 1 100%; }
+.tool-wait-line { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.tool-wait-line .tool-link-chip { flex: 0 1 auto; }
+.tool-summary-stack { position: relative; flex-wrap: wrap; }
+.tool-summary-stack .tool-chev { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
 .tool-link-chip {
   flex: 0 1 auto;
   min-width: 3ch;
@@ -1981,11 +1984,15 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    (1↔0.55,零重排零重绘零文本重光栅)。基色取原渐变主档 --fg-tertiary(80% 宽度);
    prefers-reduced-motion 由全局降级块(transition/animation 时长 0.01ms+iteration 1)冻结为静态 */
 .exec-running-text {
-  color: var(--fg-tertiary);
-  animation: exec-shimmer 1.6s ease-in-out infinite;
+  /* 流光扫光(2026-12-07 用户裁定「流光改呼吸了,改回来」——8b143203 曾为合成器优化改 opacity 呼吸,还原) */
+  background: linear-gradient(90deg, var(--fg-tertiary) 40%, var(--fg) 50%, var(--fg-tertiary) 60%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+  animation: exec-shimmer 1.6s linear infinite;
   white-space: nowrap;
 }
-@keyframes exec-shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes exec-shimmer { 0% { background-position: 120% 0; } 100% { background-position: -80% 0; } }
 
 /* ===== G14.14 模型 pill 强度徽标(替代 · 分割的特殊样式标识) ===== */.model-effort-chip {
   display: inline-flex; align-items: center;
@@ -2243,8 +2250,6 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .todo-card-goal-link { cursor: pointer; }
 
 .todo-card-goal { flex: 1; min-width: 0; font-size: calc(14px * var(--fz)); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 子智能体页行(2026-12-07 后台任务页签拆分):来源标识(同步/后台)三级前景小字,行头复用 todo-card-head */
-.subagent-origin { flex: none; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
 /* 2026-11-25「去掉和用户消息的绑定」:卡头 goal 位改为静态「当前待办」标签(原为用户气泡回链,
    userKey 定位面随裁撤退役),不用 accent 强调,与时间戳同层级 */
 .todo-card-goal { color: var(--fg-secondary); font-weight: 400; }
@@ -2722,6 +2727,7 @@ input.sx-setting-input { width: 100%; }
 .sx-dd-pop {
   position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40;
   margin: 0; padding: 5px; list-style: none;
+  display: flex; flex-direction: column; gap: 1px; /* 2026-12-07 用户裁定:选项间 1px 间隔,hover 可辨 */
   background: var(--surface-elevated); border-radius: var(--radius-lg);
   box-shadow: var(--elev-prominent);
   max-height: 264px; overflow-y: auto;
@@ -5175,7 +5181,8 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    行高 32px×4+间距 ≈ 138px 可视;欢迎页 dock 版 280px 上限不变 */
 .sx-sunx-ws-anchor .proj-pop { max-height: none; overflow: visible; }
 .sx-sunx-ws-anchor .proj-pop > .proj-pop-scroll,
-.sx-sunx-ws-anchor .proj-pop .proj-rows-scroll { max-height: 138px; overflow-y: auto; }
+.sx-sunx-ws-anchor .proj-pop .proj-rows-scroll { max-height: 138px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+.proj-pop > .sx-menuitem { margin-bottom: 1px; } /* 设备下拉平铺行(此电脑/主机行/添加入口)同距 */
 
 /* 通道组行 >V(2026-11-25 用户裁定终版「hover 显形正确,位置错」根修):名称 span .sx-ws-name
    flex:1 撑满整行把箭头顶到最右缘(被行尾 ⚙ 簇覆盖=「hover 没显示」真根因)——通道组头收窄
@@ -6132,7 +6139,7 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .dirpicker-custom .dir-toggle[aria-pressed="true"] { color: var(--fg); }
 .dirpicker-custom input { padding: 6px 10px; }
 /* 选择文件夹弹窗固定高度(2026-12-07 用户裁定「不要根据内容变化」):整窗恒高,列表区弹性伸缩 */
-.sx-editor-modal.sx-pcd-browse-shell { height: min(620px, calc((100vh - 64px) / var(--ui-zoom, 1))); width: min(560px, calc((100vw - 32px) / var(--ui-zoom, 1))); }
+.sx-editor-modal.sx-pcd-browse-shell { height: min(520px, calc((100vh - 64px) / var(--ui-zoom, 1))); width: min(560px, calc((100vw - 32px) / var(--ui-zoom, 1))); }
 .sx-pcd-browse-shell .sx-pcd-browse { flex: 1 1 auto; min-height: 0; }
 .sx-pcd-browse-shell .dirbrowse-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .sx-pcd-browse-shell .dirpicker-list { flex: 1 1 auto; min-height: 0; max-height: none; }
