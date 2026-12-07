@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import { ChevronDown, Cloud, Monitor } from 'lucide-react';
 import { t } from '../i18n';
 import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner, ModalField } from './components';
 import { MultiSelect, SecretInput, Select } from './controls';
-import { ProjectSelect } from '../project-picker/ProjectSelect';
+import { ProjectSelect, pillDeviceLabel, projectRowLabel } from '../project-picker/ProjectSelect';
+import { usePopOutsideClose } from '../use-pop-outside-close';
+import { isRemoteRoot } from '../root-scheme';
 
 /** 思考强度档(2026-11-23 用户裁定「可以选择默认的模型和强度」):EFFORT_ORDER 子集(滑杆同款
  *  六档,标签复用 effortLabel);'' =跟随全局默认(选项前置) */
@@ -49,9 +52,18 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
 }): JSX.Element {
   const quick = variant === 'quick';
   const FeishuIcon = platformMeta('feishu').Icon;
-  /** 工作区项目弹层筛选草稿(ProjectSelect 受控面) */
+  /** 工作区项目弹层开合+筛选草稿(2026-12-07 用户裁定「通道用 sunx 同款样式」——pill 条+锚定
+   *  弹层,替代 v1 内嵌静态列表);pickedLabel=选中条统一样式(图标 设备名 · 项目名,默认锚
+   *  不带设备段,与欢迎页/新建 Sunx/定时任务同源单点) */
   const [wsQuery, setWsQuery] = useState('');
+  const [wsOpen, setWsOpen] = useState(false);
   const projRef = useRef<HTMLDivElement | null>(null);
+  usePopOutsideClose(wsOpen, '.proj-pop', '.sx-sunx-ws-bar', () => setWsOpen(false));
+  const wsPicked = form.rootText.trim();
+  const wsPickedRow = wsPicked === '' ? undefined : workspaceRows.find((r) => r.root === wsPicked) as { name?: string; hostName?: string } | undefined;
+  const pickedLabel = wsPicked === '' || wsPicked === 'default'
+    ? t('Default workspace', '默认工作区')
+    : `${pillDeviceLabel(wsPicked, wsPickedRow, t)} · ${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name }, t)}`;
   return (
     <>
       {/* 平台(2026-11-29 C 端化:quick=钉飞书图钉行,图标=平台权威 Feather(2026-11-29 用户裁定
@@ -127,20 +139,40 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
           默认模型/思考强度/准入/聊天命令;内容与拆分前逐字节一致 */}
       <AdvancedCollapse label={t('Advanced', '高级设置')}>
         <ModalField label={t('Workspace project', '工作区项目')}>
-          {/* 公共项目组件·组件二(2026-12-06 用户裁定「通道高级设置也用这个组件选择」+同日
-              「手动路径整行移除」——工作区只经组件挑/添加,不再留手输口):清单选择+后缀所属;
-              conn 缺席面=纯清单(无后缀) */}
-          <ProjectSelect
-            rows={workspaceRows.map((r) => ({ ...r, sessionCount: 0 }))}
-            picked={form.rootText}
-            query={wsQuery}
-            onQuery={setWsQuery}
-            onPick={(root) => setForm({ ...form, rootText: root })}
-            {...(remoteHosts !== undefined ? { conn: { remoteHosts } } : {})}
-            hint=""
-            projRef={projRef}
-            embedded
-          />
+          {/* 公共项目组件·组件二(2026-12-06 用户裁定「通道高级设置也用这个组件选择」+2026-12-07
+              「用 sunx 的样式,别直接显示下拉」+「手动路径整行移除」):pill 选择条(sunx 同款
+              choose-project-bar)+锚定弹层,选中条=统一样式(图标 设备名 · 项目名) */}
+          <div className="sx-sunx-ws-anchor">
+            <button
+              type="button"
+              className="choose-project-bar sx-sunx-ws-bar"
+              aria-label={t('Workspace project', '工作区项目')}
+              aria-expanded={wsOpen}
+              onClick={() => {
+                setWsQuery('');
+                setWsOpen((v) => !v);
+              }}
+            >
+              {wsPicked !== '' && isRemoteRoot(wsPicked) ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
+              <span className="wc-pill-label">{pickedLabel}</span>
+              <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="sx-pcd-chev" />
+            </button>
+            {wsOpen && (
+              <ProjectSelect
+                rows={workspaceRows.map((r) => ({ ...r, sessionCount: 0 }))}
+                picked={form.rootText}
+                query={wsQuery}
+                onQuery={setWsQuery}
+                onPick={(root) => {
+                  setForm({ ...form, rootText: root });
+                  setWsOpen(false);
+                }}
+                {...(remoteHosts !== undefined ? { conn: { remoteHosts } } : {})}
+                hint=""
+                projRef={projRef}
+              />
+            )}
+          </div>
         </ModalField>
         {/* 会话模式(2026-11-24 用户裁定「创建通道时支持选择模式:普通会话还是 Sunx」):Sunx=各聊天
             建 Sunx 编排会话(品性冻结层,/new 重建仅品性复用——会话级,全异步驱动);展开品性模板下拉+

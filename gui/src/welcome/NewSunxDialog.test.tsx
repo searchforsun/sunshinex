@@ -245,7 +245,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     fireEvent.click(screen.getByRole('button', { name: bi('Create project', '创建项目') }));
     // 创建=登记链:{path} 注册(注册面不收 name;basename 名零补链)→ onConfirm(root) 回抛收编
     await waitFor(() => expect(conn.createWorkspace).toHaveBeenCalledWith({ path: 'D:/new-dir' }));
-    await waitFor(() => expect(screen.getByText('new-dir')).toBeDefined()); // 选择条显示收编根 basename
+    await waitFor(() => expect(screen.getByText((c) => c.includes('new-dir'))).toBeDefined()); // 选择条统一样式(2026-12-07):设备段 · basename
     fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '丁' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() =>

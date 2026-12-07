@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Calendar, ChevronDown, ChevronLeft, ChevronRight, Folder, MessageSquare, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Calendar, ChevronDown, ChevronLeft, ChevronRight, Cloud, MessageSquare, Monitor, type LucideIcon } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { usePopOutsideClose } from '../use-pop-outside-close';
+import { isRemoteRoot } from '../root-scheme';
 import { useWelcomeWorkspaces } from '../welcome/use-welcome-workspaces';
-import { ProjectSelect, projectRowLabel } from '../project-picker/ProjectSelect';
+import { ProjectSelect, pillDeviceLabel, projectRowLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { baseModelName, ModeIcon } from '../pages/Chat';
 import { ComposerCard } from '../composer/ComposerCard';
@@ -590,11 +591,13 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     );
   }, [conn]);
   const summary = whenSummary(when);
+  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 此电脑|远程名称 · 项目名称,全局统一;
+   *  默认锚不带设备段」):设备段=pillDeviceLabel 单点,项目名沿用别名回显(图标渲染位同判据) */
   const wsLabel = useMemo(() => {
     const r = picked.trim();
     if (r === '' || r === 'default') return t('Default workspace', '默认工作区');
-    const row = rows.find((x) => x.root === r) as { name?: string } | undefined;
-    return projectRowLabel({ root: r, name: row?.name }, t); // 别名回显(2026-12-06 用户裁定)
+    const row = rows.find((x) => x.root === r) as { name?: string; hostName?: string } | undefined;
+    return `${pillDeviceLabel(r, row, t)} · ${projectRowLabel({ root: r, name: row?.name }, t)}`; // 别名回显(2026-12-06 用户裁定)
   }, [picked, rows]);
   const customSrc = job !== undefined ? { recurrence: job.recurrence, startAt: job.startAt } : undefined;
 
@@ -862,7 +865,8 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                       setProjOpen((v) => !v);
                     }}
                   >
-                    <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {/* 图标随选中分流(2026-12-07 用户裁定):默认锚/本地 Monitor/远程 Cloud */}
+                    {picked.trim() !== '' && picked.trim() !== 'default' && isRemoteRoot(picked.trim()) ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
                     <span className="pill-label">{wsLabel}</span>
                     <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>

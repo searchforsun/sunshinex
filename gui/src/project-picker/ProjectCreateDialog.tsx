@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, FolderOpen, FolderPlus, Monitor, MoreHorizontal } from 'lucide-react';
+import { ChevronDown, Cloud, FolderOpen, FolderPlus, Monitor, MoreHorizontal } from 'lucide-react';
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { t } from '../i18n';
 import { errText, pathBasename } from '../ui-util';
@@ -87,9 +87,11 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
   /** 设备下拉弹层开合 */
   const [devPop, setDevPop] = useState(false);
   /** 「＋ 添加远程设备…」→ 既有「添加 SSH 连接」ModalShell(T12 同款);editHost=设备下拉行 ⋯
-   *  →「编辑主机」弹窗(2026-12-07 用户裁定,RemoteHostForm 编辑臂单点复用) */
+   *  →「编辑主机」弹窗(2026-12-07 用户裁定,RemoteHostForm 编辑臂单点复用);browseSel=浏览
+   *  弹窗内实时有效选中(footer 确认钮数据源,DirBrowsePanel onSelectionChange 上报) */
   const [showAdd, setShowAdd] = useState(false);
   const [editHost, setEditHost] = useState<RemoteHost | null>(null);
+  const [browseSel, setBrowseSel] = useState('');
   /** 源文件夹选中路径(本地=绝对路径 / 远程=远端绝对路径——create body 原样直发,GUI 零 URI 拼装) */
   const [folder, setFolder] = useState('');
   /** 内嵌浏览面板开合:null=收;'local'=本地 web 浏览(无桥回落);主机 id=远程浏览 */
@@ -144,9 +146,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
     setError('');
   };
 
-  /** 「选择文件夹」三臂(头注):桌面壳桥 → 系统资源管理器;本机无桥 → 内嵌 web 浏览;远程 → 内嵌
-   *  远程浏览。已在选中态(路径行)再按=重选(更换语义同臂)。 */
+  /** 「选择文件夹」三臂(头注):桌面壳桥 → 系统资源管理器;本机无桥 → 浏览弹窗;远程 → 浏览弹窗。
+   *  已在选中态(路径行)再按=重选(更换语义同臂)。 */
   const chooseFolder = (): void => {
+    setBrowseSel('');
     if (device === 'local') {
       const shell = window.sunshinex;
       if (typeof shell?.pickFolder === 'function') {
@@ -244,7 +247,8 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
               aria-label={t('Device', '设备')}
               onClick={() => setDevPop((v) => !v)}
             >
-              <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
+              {/* 设备图标分流(2026-12-07 用户裁定「非本机电脑显示云图标」):此电脑 Monitor/远程 Cloud */}
+              {device === 'local' ? <Monitor size={14} strokeWidth={1.75} aria-hidden="true" /> : <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />}
               <span className="wc-pill-label">{deviceLabel}</span>
               <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="sx-pcd-chev" />
             </button>
@@ -354,9 +358,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
           {busy ? t('Creating…', '创建中…') : t('Create project', '创建项目')}
         </button>
       </footer>
-      {/* 「选择文件夹」浏览弹窗(2026-12-07 用户裁定独立弹窗):无桌面壳桥(浏览器态)本机/远程设备
-          两臂在内层 ModalShell 展开目录浏览面板(portal 到 body=叠顶;本机有桥臂走系统资源管理器
-          不经此)。选择此目录 → 回填路径行+收弹窗;Esc/× =收浏览弹窗(shellClose 守卫) */}
+      {/* 「选择文件夹」浏览弹窗(2026-12-07 用户裁定独立弹窗+同日「显示文件区域,footer 取消/
+          选择文件夹」):无桌面壳桥(浏览器态)本机/远程设备两臂在内层 ModalShell 展开目录浏览
+          面板(portal 到 body=叠顶;本机有桥臂走系统资源管理器不经此)。面板内建确认页脚收起,
+          确认上移弹窗 footer=取消/选择文件夹(2026-12-07 用户裁定);Esc/× =收浏览弹窗(shellClose 守卫) */}
       {browse !== null && (
         <ModalShell
           title={t('Choose folder', '选择文件夹')}
@@ -372,12 +377,27 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
                   : conn.remoteDirpicker!(browse, path)
               }
               hiddenToggle={browse !== 'local'}
-              onConfirm={(p) => {
-                setFolder(p);
-                setBrowse(null);
-              }}
+              hideConfirm
+              onSelectionChange={setBrowseSel}
             />
           </div>
+          <footer className="dirpicker-foot sx-pcd-foot">
+            <button type="button" onClick={() => setBrowse(null)}>
+              {t('Cancel', '取消')}
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={browseSel === ''}
+              onClick={() => {
+                if (browseSel === '') return;
+                setFolder(browseSel);
+                setBrowse(null);
+              }}
+            >
+              {t('Choose folder', '选择文件夹')}
+            </button>
+          </footer>
         </ModalShell>
       )}
       {/* 设备下拉行 ⋯ →「编辑主机」弹窗(2026-12-07 用户裁定):RemoteHostForm 编辑臂单点复用

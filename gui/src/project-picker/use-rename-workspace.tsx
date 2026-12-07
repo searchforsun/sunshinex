@@ -3,7 +3,7 @@ import { errText, pathBasename } from '../ui-util';
 import { t } from '../i18n';
 import { ModalField, ModalShell } from '../settings/components';
 import { parseRemoteRoot } from '../root-scheme';
-import { FolderOpen, Monitor } from 'lucide-react';
+import { Cloud, FolderOpen, Monitor } from 'lucide-react';
 
 /**
  * 工作区项目编辑弹窗单点(公共项目组件;2026-12-06 用户裁定「重命名项目→编辑工作区项目」+同日
@@ -122,10 +122,11 @@ export function useRenameWorkspace(
               }}
             />
           </ModalField>
-          {/* ---- 设备(禁用展示:归属可见不可改——编辑不改执行位置,迁移=删除重建) ---- */}
+          {/* ---- 设备(禁用展示:归属可见不可改——编辑不改执行位置,迁移=删除重建;图标分流
+                  远程 Cloud/本地 Monitor,2026-12-07 用户裁定「非本机电脑显示云图标」) ---- */}
           <ModalField label={t('Device', '设备')}>
             <div className="sx-pcd-picked sx-pcd-locked">
-              <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
+              {target.kind === 'remote' ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
               <span className="dirpicker-path">
                 {target.kind === 'remote' ? (target.hostName ?? target.hostId ?? '') : t('This PC', '此电脑')}
               </span>

@@ -103,7 +103,7 @@ describe('编辑发送全链路:真 daemon + App(2026-11-05)', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'add workspace' })).toBeDefined(), { timeout: 10_000 });
       Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => root } });
       await addWorkspaceViaDialog();
-      await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 15_000 });
+      await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 15_000 });
       const goal = screen.getByLabelText('welcome goal');
       fireEvent.change(goal, { target: { value: '问一' } });
       fireEvent.keyDown(goal, { key: 'Enter' });

@@ -133,7 +133,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     expect(await screen.findByText('D:/home')).toBeDefined(); // 面板首载缺省起径
     fireEvent.click(screen.getByRole('button', { name: 'w' })); // 逐级
     expect(await screen.findByText('D:/home/w')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: bi('Choose this directory', '选择此目录') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Choose folder', '选择文件夹') }));
     await waitFor(() => expect(screen.getByText('D:/home/w')).toBeDefined()); // 回填路径行
     expect((screen.getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement).value).toBe('w'); // basename 回填
     expect(screen.queryByText(bi('SunshineX can read and edit these folders', 'SunshineX 可读取和编辑这些文件夹'))).toBeNull(); // 大按钮区退役=选中态
@@ -177,7 +177,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     await screen.findByText('/home/u');
     fireEvent.click(screen.getByRole('button', { name: 'proj' }));
     await screen.findByText('/home/u/proj');
-    fireEvent.click(screen.getByRole('button', { name: bi('Choose this directory', '选择此目录') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Choose folder', '选择文件夹') }));
     await waitFor(() => expect(screen.getByText('/home/u/proj')).toBeDefined()); // 路径行回填
     // 手改名称(nameDirty 闩:此后换名不再被 basename 覆盖)
     const nameInput = screen.getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement;

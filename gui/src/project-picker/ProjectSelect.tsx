@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Folder, Monitor, MoreHorizontal, SquarePen } from 'lucide-react';
+import { Cloud, Folder, MoreHorizontal, SquarePen } from 'lucide-react';
 import type { RemoteHost } from '../connection';
 import { t } from '../i18n';
 import { isRemoteExpose, pathBasename } from '../ui-util';
@@ -73,6 +73,15 @@ export function projectRowLabel(r: { root?: string; slug?: string; name?: string
   return alias !== '' ? alias : nm;
 }
 
+/** 选中条设备段公共单点(2026-12-07 用户裁定「欢迎页选中显示 图标(电脑或云) 此电脑|远程名称
+ *  项目名称,全局统一」):远程=主机别名(缺档回「远程工作区」通称)/本地=「此电脑」。图标随
+ *  设备分流(远程 Cloud/本地 Monitor),默认锚不带设备段(非实体项目)。 */
+export function pillDeviceLabel(root: string, row: { hostName?: string } | undefined, t: (en: string, zh: string) => string): string {
+  if (!isRemoteRoot(root)) return t('This PC', '此电脑');
+  const hn = (row?.hostName ?? '').trim();
+  return hn !== '' ? hn : t('Remote workspace', '远程工作区');
+}
+
 export function ProjectSelect({
   rows,
   picked,
@@ -84,7 +93,6 @@ export function ProjectSelect({
   onRenamed,
   hint,
   projRef,
-  embedded = false,
 }: {
   rows: ProjectSelectRow[];
   picked: string;
@@ -99,9 +107,6 @@ export function ProjectSelect({
   onRenamed?: () => void;
   hint: string;
   projRef: React.Ref<HTMLDivElement>;
-  /** 内嵌态(2026-12-07 通道高级设置用):.proj-pop 缺省绝对定位(弹层形态),无锚容器即隐形——
-   *  embedded 转 static 文档流+控件盒面,作表单字段本体(通道 modal 无锚场景) */
-  embedded?: boolean;
 }): JSX.Element {
   const q = query.trim().toLowerCase();
   /** 行显示名单点(行渲染/筛选同源):委托公共单点(消费方选中条回显同源,别名回显一致) */
@@ -144,7 +149,7 @@ export function ProjectSelect({
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; slug: string; name: string } | null>(null);
   const canRename = conn?.renameWorkspace !== undefined;
   return (
-    <div className={`proj-pop${embedded ? ' proj-pop-inline' : ''}`} role="menu" aria-label={t('Projects', '项目')} ref={projRef}>
+    <div className="proj-pop" role="menu" aria-label={t('Projects', '项目')} ref={projRef}>
       {/* 筛选行(2026-11-11 用户裁定:与分支弹层同款,仅筛不建);按项目名(含别名)/路径包含匹配 */}
       <div className="branch-pop-filter">
         <input
@@ -179,10 +184,10 @@ export function ProjectSelect({
                 className={`sx-menuitem${r.root === picked ? ' active' : ''}`}
                 onClick={() => onPick(r.root ?? '')}
               >
-                {/* 前缀图标分流(行改动点①):远程 Monitor/本地 Folder;默认锚行不带图标(非实体项目)。
-                    14px(§13.1 规则 7 icon-min 源码扫描硬门:可点行内图标 <14 即红) */}
+                {/* 前缀图标分流(行改动点①;2026-12-07 用户裁定「非本机电脑显示云图标」):远程
+                    Cloud/本地 Folder;默认锚行不带图标(非实体项目)。14px(§13.1 icon-min 硬门) */}
                 {remote ? (
-                  <Monitor size={14} strokeWidth={1.75} aria-hidden="true" className="proj-remote" />
+                  <Cloud size={14} strokeWidth={1.75} aria-hidden="true" className="proj-remote" />
                 ) : (
                   !isDefault && <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
                 )}

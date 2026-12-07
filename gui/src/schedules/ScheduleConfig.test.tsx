@@ -364,7 +364,7 @@ describe('ScheduleConfig 上下三段', () => {
     const job = makeJob({ root: 'D:/w/ghost' });
     render(<ScheduleConfig conn={conn} job={job} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await waitFor(() => expect(releases.length).toBeGreaterThan(0));
-    expect(screen.getByText('ghost')).toBeDefined();
+    expect(screen.getByText((c) => c.includes('ghost'))).toBeDefined(); // 选中条统一样式(2026-12-07):设备段 · basename
 
     await act(async () => {
       let resolve: ((rows: Array<{ slug: string; root?: string; sessionCount: number }>) => void) | undefined;
@@ -372,7 +372,7 @@ describe('ScheduleConfig 上下三段', () => {
         resolve([{ slug: 'default', root: 'default', sessionCount: 0 }]);
       }
     });
-    expect(screen.getByText('ghost')).toBeDefined();
+    expect(screen.getByText((c) => c.includes('ghost'))).toBeDefined();
 
     fireEvent.change(screen.getByLabelText(bi('Title', '标题')), { target: { value: '巡检二' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));

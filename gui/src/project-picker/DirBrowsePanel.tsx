@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Folder } from 'lucide-react';
 import { t } from '../i18n';
 import { Switch } from '../settings/components';
 import type { DirPickerResp } from '../connection';
@@ -25,15 +26,20 @@ import type { DirPickerResp } from '../connection';
 export interface DirBrowsePanelProps {
   /** 取数单点:入参 path 缺省=数据源缺省起径(本地 home/远程根) */
   load: (path?: string) => Promise<DirPickerResp>;
-  /** 确认:回抛所选目录(自定义非空优先) */
-  onConfirm: (path: string) => void;
+  /** 确认:回抛所选目录(自定义非空优先);hideConfirm 臂可缺(确认上移弹窗 footer) */
+  onConfirm?: (path: string) => void;
   /** 「显示隐藏目录」toggle(远程分支);缺省 false=不出 toggle 且不过滤(本地分支原样) */
   hiddenToggle?: boolean;
   /** 确认钮文案(缺省「选择此目录」) */
   confirmLabel?: string;
+  /** 收起内建确认页脚(2026-12-07 独立浏览弹窗形态:确认上移到弹窗 footer,宿主经
+   *  onSelectionChange 拿实时有效选中) */
+  hideConfirm?: boolean;
+  /** 有效选中变化上报(自定义输入非空优先,否则当前浏览路径):弹窗 footer 确认钮数据源 */
+  onSelectionChange?: (path: string) => void;
 }
 
-export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmLabel }: DirBrowsePanelProps): JSX.Element {
+export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmLabel, hideConfirm = false, onSelectionChange }: DirBrowsePanelProps): JSX.Element {
   const [current, setCurrent] = useState<DirPickerResp | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -84,6 +90,13 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
   const hideDots = hiddenToggle && !showHidden;
   const dirs = (current?.dirs ?? []).filter((d) => (hideDots ? !d.startsWith('.') : true));
   const filteredCount = hideDots && (current?.dirs.length ?? 0) !== dirs.length;
+  // 有效选中(自定义非空优先):弹窗 footer 确认钮数据源——上报经 effect(装载首载/逐级/前往/
+  // 手输全部收敛到 custom/current 两 state,单一 effect 覆盖全变化源)
+  const effective = custom.trim() !== '' ? custom.trim() : (current?.path ?? '');
+  useEffect(() => {
+    if (onSelectionChange !== undefined && effective !== '') onSelectionChange(effective);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 上报回调不追(宿主 setState 稳定)
+  }, [effective]);
 
   return (
     <div className="dirbrowse-panel">
@@ -111,6 +124,7 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
               disabled={loading}
               onClick={() => loadAt(current!.path === '' ? d : `${current!.path}/${d}`)}
             >
+              <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
               {d}
             </button>
           </li>
@@ -148,11 +162,13 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
           <span>{t('Show hidden directories', '显示隐藏目录')}</span>
         </label>
       )}
-      <footer className="dirpicker-foot">
-        <button type="button" className="primary" disabled={!canConfirm} onClick={() => onConfirm(custom.trim() !== '' ? custom.trim() : (current?.path ?? ''))}>
-          {confirmLabel ?? t('Choose this directory', '选择此目录')}
-        </button>
-      </footer>
+      {!hideConfirm && (
+        <footer className="dirpicker-foot">
+          <button type="button" className="primary" disabled={!canConfirm} onClick={() => onConfirm?.(custom.trim() !== '' ? custom.trim() : (current?.path ?? ''))}>
+            {confirmLabel ?? t('Choose this directory', '选择此目录')}
+          </button>
+        </footer>
+      )}
     </div>
   );
 }

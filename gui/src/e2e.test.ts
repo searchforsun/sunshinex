@@ -501,7 +501,7 @@ describe('T4δ 会话切换独立:两 Chat 先后打开投影隔离 + 经 UI 返
       await backHome();
             Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
       await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '新的任务' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -613,7 +613,7 @@ describe('G3 冒烟①②:首页 New session(DirPicker)→ 提交流式渲染 �
     //    不再另走会话输入二段提交(会撞 run 锁 409)——
         Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
     await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '流式冒烟' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -847,7 +847,7 @@ describe('2026-10-21 受控删除:归档态 journalId 直调 daemon API → 真�
       const openByPicker = async (): Promise<void> => {
                 Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
         await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '新的任务' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -930,7 +930,7 @@ describe('G6 Board 全链:队卡 + 五态行 → DAG 节点 → Stop → cancell
 
       Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
       await addWorkspaceViaDialog();
-      await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+      await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
       const goalInput = screen.getByLabelText('welcome goal');
       fireEvent.change(goalInput, { target: { value: '新的任务' } });
       fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -1008,7 +1008,7 @@ describe('G7 write 执行 + fetchDiff 双列:full-access 域内写(预置旧文�
       // —— full-access 会话经 UI 真面建立(缺省档,不勾工作区编辑;G8a:经「+ 添加工作区」)——
             Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
       await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '新的任务' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -1223,7 +1223,7 @@ describe('G8a-T6 场景A(G8d-T6 重写;G14.27 零标签空态→菜单开任务�
       // —— 建会话(「+ 添加工作区」DirPicker 缺省 auto)→ chat ——
             Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
       await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '新的任务' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -1324,7 +1324,7 @@ describe('G8a-T6 场景B(看板消费·任务标签):CARDS 全链 → 切任务�
       // —— 建会话 → chat(任务页改经「+」菜单显式开)——
             Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
       await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '新的任务' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -1403,7 +1403,7 @@ describe('G8b 场景①:目录树开文件——fixture dirA/fileA.ts → 左菜
       // —— 建会话(「+ 添加工作区」DirPicker 缺省 auto)→ chat(默认「任务」标签活动)——
             Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
       await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '新的任务' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -1490,7 +1490,7 @@ describe('G8b 场景②:pty 全链——终端标签降级面(App)+ 裸 WS 分�
       //    无布局(clientWidth=0)→ 降级面在场(渲染面不造假;链路面归下方裸 ws 验证)——
             Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
       await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '新的任务' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -1633,7 +1633,7 @@ describe('G8c 场景①:设置改键全链——通用面板改 language 保存 
       //    等选择条示项目名(picked 落定)再提交——过早 Enter 会因 target='' 早退(G14.51)——
             Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => root } });
       await addWorkspaceViaDialog();
-      await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 }); // root 尾段
+      await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 }); // root 尾段
       const goal = await screen.findByLabelText('welcome goal');
       fireEvent.change(goal, { target: { value: '设置冒烟' } });
       fireEvent.keyDown(goal, { key: 'Enter' });
@@ -1704,7 +1704,7 @@ describe('G8c 场景②:MCP 探测失败态 + 智能体增删改——bad 卡测
       // —— 建会话(项目 root,DirPicker 流)→ chat → 设置态(底栏设置钮,settingsRoot=root)——
             Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
       await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '新的任务' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -1792,7 +1792,7 @@ describe('G8d-T6 场景B(Agents live 卡·标签聚合):CARDS fork 子智能体�
       // —— 建会话 → chat(默认「任务」标签活动;Agents 聚合是 App 态另轨,不依赖标签在场)——
             Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
       await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '新的任务' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
@@ -1851,7 +1851,7 @@ describe('G8d-T6 场景C:Web 标签——+菜单裸开 → url 输入 localhost 
       // —— 建会话(标签条需会话在场才可用)→ +菜单「浏览器」裸开档(G14.2xx 浏览器原生化:裸开档 title=浏览器)——
             Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => env.root } });
       await addWorkspaceViaDialog();
-    await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 5_000 });
     const goalInput = screen.getByLabelText('welcome goal');
     fireEvent.change(goalInput, { target: { value: '新的任务' } });
     fireEvent.keyDown(goalInput, { key: 'Enter' });
