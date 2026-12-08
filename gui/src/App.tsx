@@ -6,6 +6,7 @@ import type { SessionProjection } from './projection';
 import { EMPTY_PROJECTION, useConnectionWiring } from './use-connection-wiring';
 import type { ChatSink } from './pages/Chat';
 import { registryProbe } from './tabs/registry';
+import { newId } from '../../src/ids';
 import { SESSION_DELETED_EVENT } from './session-events';
 import { ensureSession, setCollapsed, emptyTabSession, adoptStaleSeats, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import { isGroupChatId } from './group-contract';
@@ -590,7 +591,7 @@ function AppShell(): JSX.Element {
     setBootReady(true); // 开机就绪轮:恢复会话首个快照播种落地=内容整装,放行开机画面(幂等)
   });
   const runInTerminalStable = useStableCallback((command: string): void => {
-    openTabInSession('terminal', { nonce: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, seedCmd: command });
+    openTabInSession('terminal', { nonce: newId('term'), seedCmd: command });
   });
   const todoLocateStable = useStableCallback((todos: Array<{ text: string; status: string }>): void => {
     openTabType('tasks');

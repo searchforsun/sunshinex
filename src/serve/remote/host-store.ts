@@ -10,10 +10,10 @@
  * `ssh://<id>/` 前缀的工作区 slug,供 DELETE 主机 409 判定(Task 9);扫描根注入式——
  * 测试传临时根,缺省才落 projectsRoot(config/data-dir 单点)。
  */
-import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { writeJsonAtomic } from '../../catalog/io';
+import { newId } from '../../ids';
 import { projectsRoot } from '../../config/data-dir';
 import { userConfigDir } from '../../config/env';
 
@@ -47,9 +47,10 @@ export function remoteHostsFile(): string {
   return path.join(userConfigDir(), 'remote-hosts.json');
 }
 
-/** 新档案 id:时间戳段(可排序,ULID 品味)+ 随机尾巴防撞。纯生成函数,无全局状态。 */
+/** 新档案 id(2026-12-08 用户裁定「前缀_UUIDv4」):host_<uuid>——旧「36stamp+16hex」裸方言退役
+ *  (可排序品味退役:列表排序走存储序,id 只做标识)。纯生成函数,无全局状态。 */
 function newHostId(): string {
-  return `${Date.now().toString(36)}${crypto.randomBytes(8).toString('hex')}`;
+  return newId('host');
 }
 
 /** 条目形状宽容过滤口径(channels store 同款):id/name/host 非空 string + auth 三值枚举 +

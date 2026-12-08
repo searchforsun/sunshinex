@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { SideChatComposer } from './side-chat-composer';
 import { useAgentActivities } from '../agent-activities-context';
 import { t } from '../i18n';
+import { newId } from '../../../src/ids';
 import { FileText, GitCompare, FileDiff, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
 import { normalizeWebUrl, webPageName } from './tab-meta';
 import type { SingletonProbe, TabTypeId, TabParams } from './tab-state';
@@ -414,7 +415,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // nonce 即判重键:mintParams 铸唯一 → 多实例并存;无 nonce 开档 key='' 互判重(聚焦既有)
     resolveKey: (params) => params.nonce ?? '',
     singleton: false,
-    mintParams: () => ({ nonce: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` }),
+    mintParams: () => ({ nonce: newId('term') }),
     render: (p) => (
       <TerminalTab
         conn={p.conn}
@@ -495,7 +496,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
             onOpenFile={fileTabOf(p)}
             onOpenDiff={(callId, path) => p.openTab('diff', { callId, path })}
             onOpenWeb={(url) => p.openTab('web', { url })}
-        onRunInTerminal={(command) => p.openTab('terminal', { nonce: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, seedCmd: command })}
+        onRunInTerminal={(command) => p.openTab('terminal', { nonce: newId('term'), seedCmd: command })}
             onOpenMemory={p.openMemory}
             onOpenLearned={p.openLearned}
             onOpenAgent={(label, agentTitle, task) => p.openTab('agent', { label, agentTitle, task })}
@@ -534,7 +535,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         refreshNonce={p.panelRefreshNonce}
         onOpenFile={fileTabOf(p)}
         onOpenWeb={(url) => p.openTab('web', { url })}
-        onRunInTerminal={(command) => p.openTab('terminal', { nonce: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, seedCmd: command })}
+        onRunInTerminal={(command) => p.openTab('terminal', { nonce: newId('term'), seedCmd: command })}
       />
     ),
   },

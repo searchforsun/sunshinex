@@ -151,7 +151,7 @@ test('schedules CRUD / enabled / run / records：触发建普通会话并落标�
     assert.equal(on.enabled, true);
 
     const run = (await (await fetch(`${base}/schedules/${job.id}/run`, { method: 'POST', headers: AUTH })).json()) as { runId: string };
-    assert.ok(run.runId.startsWith('run-'));
+    assert.ok(run.runId.startsWith('run_'));
 
     const runRows = await waitRuns(base, job.id, (rs) => rs.length > 0 && rs[0]!.status !== 'running');
     const runRow = runRows[0]!;

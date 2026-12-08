@@ -1,9 +1,9 @@
-import { randomBytes } from 'node:crypto';
 import { defaultScratchRoot } from '../session-lifecycle';
 import type { CreateSessionOpts } from '../session-lifecycle';
 import type { Result } from '../../result';
 import type { RunEndInfo, SessionRuntime } from '../session';
 import { purgeSession, writeSessionMeta } from '../../session/journal';
+import { newId } from '../../ids';
 import type { RunRecord, RunStatus, RunTrigger, ScheduleJob, ScheduleTargetKind } from './model';
 import type { ScheduleStore } from './store';
 
@@ -30,8 +30,9 @@ interface ScheduleExecutorIo {
   now?: () => number;
 }
 
+/** runId 铸造(2026-12-08 用户裁定「前缀_UUIDv4」):run_<uuid>——旧 run-+8hex(仅 32bit 防撞)退役 */
 function newRunId(): string {
-  return `run-${randomBytes(4).toString('hex')}`;
+  return newId('run');
 }
 function pad(n: number): string {
   return String(n).padStart(2, '0');

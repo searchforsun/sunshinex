@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { newId } from '../ids';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -100,9 +101,10 @@ export function consumerCookieOf(headers: IncomingHttpHeaders): string | undefin
   return cookieValueOf(headers, EXPOSE_CONSUMER_COOKIE);
 }
 
-/** 消费端 id 铸造：128bit 随机 hex（不可枚举不可猜——id 本身不经鉴权，只作槽位比对） */
+/** 消费端 id 铸造(2026-12-08 用户裁定「前缀_UUIDv4」):cons_<uuid>——旧 128bit 裸 hex 退役,
+ *  122bit 熵不变(不可枚举不可猜——id 本身不经鉴权,只作槽位比对) */
 export function mintConsumerId(): string {
-  return randomBytes(16).toString('hex');
+  return newId('cons');
 }
 
 // ====================================================================

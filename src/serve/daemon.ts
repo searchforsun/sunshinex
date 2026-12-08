@@ -1,11 +1,11 @@
 // 警告过滤必须首个 import（node:sqlite 实验横幅在 import 链内即发射）
 import '../warning-filter';
-import * as crypto from 'node:crypto';
 import * as http from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import type { IntervalHistogram } from 'node:perf_hooks';
+import { randomUuid } from '../ids';
 import { ModelAdapter, parseEffort } from '../model/adapter';
 import { handleTranscribeRequest } from './transcribe';
 import type { Result } from '../result';
@@ -234,9 +234,9 @@ export function assembleGuiModel(
  * 广播全部连接 + 各会话 512 环形缓冲，连接建立即补发全部会话缓冲（会话序 s1..sN，各内缓冲序——
  * T1 裁定：全部会话，客户端按 sessionId 过滤）；升级同走 Bearer 头鉴权。
  */
-/** 挂起 pid 进程盐（8 位随机；2026-11-28 十一轮「双发 ask 只出一张卡」）：pid 跨重启不撞号——
- *  GUI 挂起帧按 pid 幂等去重,裸序号重启从头编会被旧代次残留误判为重发丢弃 */
-const pidSalt = Math.random().toString(36).slice(2, 10);
+/** 挂起 pid 进程盐（2026-11-28 十一轮「双发 ask 只出一张卡」；2026-12-08 统一随机单点 randomUuid）：
+ *  pid 跨重启不撞号——GUI 挂起帧按 pid 幂等去重,裸序号重启从头编会被旧代次残留误判为重发丢弃 */
+const pidSalt = randomUuid();
 
 export class GuiDaemon {
   private readonly model: ModelAdapter;
@@ -263,7 +263,7 @@ export class GuiDaemon {
    *  纯进程内序号重启归零即撞上新进程的活 pty(连错壳)、落盘回放档也被同号覆盖 */
   private readonly ptyManager = new PtyManager();
   private ptySeq = 0;
-  private readonly ptyBoot = crypto.randomBytes(3).toString('hex');
+  private readonly ptyBoot = randomUuid(); // 统一随机单点(2026-12-08):旧 3 字节 hex 退役,pty-<boot>-<n> 模板不变
   /** 回放周期落盘(5s,只写有变化的条目):落盘原只在 teardown 尾段——壳关闭有界等待 5s 常截断,
    *  强杀/崩溃则全丢,重启后终端回不到原屏。lastSaved 记每条上次落盘文本,未变不写 */
   private ptyPersistTimer: ReturnType<typeof setInterval> | undefined;

@@ -1,4 +1,5 @@
 import { StorageAdapter } from '../storage/adapter';
+import { newId } from '../ids';
 
 /** 单次 run 账目条目：成本（tokens）与路由观测（决策）随 run 收尾聚合落盘 */
 interface RunLedgerEntry {
@@ -17,7 +18,7 @@ export class RunLedger {
   constructor(private store: StorageAdapter) {}
 
   record(entry: Omit<RunLedgerEntry, 'id' | 'createdAt'>): string {
-    const id = `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const id = newId('run'); // 统一 id(2026-12-08 用户裁定「前缀_UUIDv4」):旧 run-<36stamp>-<6 位尾> 方言退役
     const full: RunLedgerEntry = { ...entry, id, createdAt: new Date().toISOString() };
     this.store.write(`runs/${id}`, full);
     const index = this.store.read<string[]>('runs/_index', []);

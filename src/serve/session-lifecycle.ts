@@ -1,7 +1,7 @@
-import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { newId } from '../ids';
 import { ok, fail } from '../result';
 import type { Result } from '../result';
 import { SessionRuntime } from './session';
@@ -12,7 +12,7 @@ import { ModelSwitcher } from '../model/catalog';
 import { SessionJournal, journalDisplayTitle, newSessionId, parseJournalFile, purgeSession, readSessionMeta, reduceJournal, sessionsDir, type JournalEvent } from '../session/journal';
 import { reduceSteerRows, reduceSegRows, crashWindowEntries, entriesToChainSteps } from '../session/seglog';
 import type { RestoredInterrupted } from '../session/wake';
-import { projectsRoot, projectSlug, resolveDataDir, sunxDomainDir, worktreeMainRootOf } from '../config/data-dir';
+import { projectsRoot, resolveDataDir, sunxDomainDir, worktreeMainRootOf } from '../config/data-dir';
 import { findSunxJournalOwner } from './sessions-list-handlers';
 import { validSessionId } from './session-id';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
@@ -93,13 +93,13 @@ export function defaultScratchRoot(): string {
   return dir;
 }
 
-/** 会话 id(2026-10-23 用户裁定):sun-{项目摘要12}-{随机8hex}——项目段确定性(会话 id 即可见
- *  项目归属),随机段 4 字节 hex 单进程防撞,撞库重掷(注册表查重)。形态为 validSessionId
- *  ([A-Za-z0-9_-])子集;退役 s<n> 单调草档(重启即重号、跨项目不可归因) */
-function mintSessionId(sessions: Map<string, SessionRuntime>, root: string): string {
-  const project = projectSlug(root).slice(-12);
+/** 会话 id（2026-12-08 用户裁定「所有随机 id 统一 前缀_UUIDv4」）：`sess_` + UUID v4（ids.ts 单点),
+ *  sunx 与 standard 同前缀同格式——旧「sun-{项目摘要12}-{8hex}」方言（2026-10-23 裁定,项目段
+ *  确定性可见归属）退役:项目归属以 meta/journal 域为准,id 不再承载。撞库重掷循环保留
+ *  （注册表查重,122bit 熵下纯兜底）。破坏性更新:旧档不迁移不删除,字符集仍过 validSessionId */
+function mintSessionId(sessions: Map<string, SessionRuntime>): string {
   for (;;) {
-    const id = `sun-${project}-${crypto.randomBytes(4).toString('hex')}`;
+    const id = newId('sess');
     if (!sessions.has(id)) return id;
   }
 }
@@ -224,7 +224,7 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
   }
   // 会话 id(2026-10-23 用户裁定):sun-{项目摘要12}-{随机8}——退役 s<n> 单调草档(重启即重号、
   // 跨项目不可归因);项目段=工作区 slug 摘要尾(确定性,会话 id 即可见归属),随机段单进程防撞
-  const id = mintSessionId(io.sessions, abs);
+  const id = mintSessionId(io.sessions);
   // sunx 出生即铸档（P3 Task 2）：journalId 先铸（纯铸造零 IO）——域目录路径=sunxDomainDir(journalId)
   // 依赖它；域目录先于档存在（journal header 随后落域内 sessions/）。换座领养（P3 Task 3）：域已存在
   // （journal 手术已落域）——不铸 id 不 mkdir，直接绑定
@@ -572,7 +572,7 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
   const replay = reduceJournal(parseJournalFile(file).events);
   if (replay.version !== 3) return fail('INVALID_ARG', `unsupported journal version: ${String(replay.version)} (v3 required)`);
   const charter = meta.charterText ?? replay.snapshot?.sig.charter ?? null;
-  const id = mintSessionId(io.sessions, shellRoot);
+  const id = mintSessionId(io.sessions);
   const session = new SessionRuntime({
     id,
     root: shellRoot,

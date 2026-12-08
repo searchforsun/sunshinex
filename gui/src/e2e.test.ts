@@ -109,7 +109,7 @@ async function liveSessionIds(port: number): Promise<string[]> {
  *  running),DOM 反查 running/idle 通吃 */
 function openSessionId(): string {
   const id = document.querySelector('.chat-title')?.getAttribute('data-session-id') ?? '';
-  if (!/^sun-[0-9a-f]{12}-[0-9a-f]{8}$/.test(id)) throw new Error(`chat-title 无 data-session-id: ${id}`);
+  if (!/^sess_[0-9a-f]{8}-[0-9a-f]{4}/.test(id)) throw new Error(`chat-title 无 data-session-id: ${id}`);
   return id;
 }
 
@@ -146,7 +146,7 @@ function teamIdFromReq(req: ChatRequest): string | undefined {
     const m = req.messages[i]!;
     if (m.role !== 'tool' && m.role !== 'user' && m.role !== 'assistant') continue;
     const text = typeof m.content === 'string' ? m.content : '';
-    const hit = /teamId=([a-z0-9-]+)/i.exec(text);
+    const hit = /teamId=([a-z0-9_-]+)/i.exec(text);
     if (hit) return hit[1];
   }
   return undefined;
@@ -368,7 +368,7 @@ describe('G2 无头验收(会话维迁移):真 daemon 全链 → sessionSnapshot
   it('全链:newSession → 初始空 snapshot → sessionSubmit → 事件流至 done(idle 收敛)→ 转录/板/委派落位;帧全挂 sessionId', async () => {
     // —— 建会话(T2:无 root 预选,daemon 空注册表起步——首会话经 POST /session/new)——
     const { sessionId: s1 } = await conn.newSession(env.root);
-    expect(s1).toMatch(/^sun-[0-9a-f]{12}-[0-9a-f]{8}$/); // 2026-10-23 id 新方言:sun-项目摘要-随机段
+    expect(s1).toMatch(/^sess_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/); // 2026-12-08 统一 id:sess_<uuid>
 
     // —— 初始 snapshot:空板空转录 idle(连接装配的冷启动面)——
     const snap0 = await conn.sessionSnapshot(s1);

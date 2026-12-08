@@ -113,19 +113,19 @@ describe('后台 exec 任务名解析(purpose 优先,2026-11-07)', () => {
   const bg = (key: string, input: Record<string, unknown>, receipt: string): ChatEntry =>
     ({ key, kind: 'tool', md: '', name: 'exec', input, result: { ok: true, text: receipt } }) as unknown as ChatEntry;
   const entries = [
-    bg('k1', { purpose: '启动开发服务器', command: 'npm run dev', background: true }, 'task dev-1 started (output: x)'),
-    bg('k2', { purpose: null, command: 'sleep 99' }, 'command moved to background after timeout: task slp-2 (output: y)'),
-    bg('k3', { purpose: '跑全量测试', command: 'pnpm test' }, 'command moved to background after timeout: task tst-3 (output: z)'),
+    bg('k1', { purpose: '启动开发服务器', command: 'npm run dev', background: true }, 'task_1d2e3f4a-5b6c-4d7e-8f90-112233445566 started in background — 启动开发服务器 (output: x)'),
+    bg('k2', { purpose: null, command: 'sleep 99' }, 'task_2e3f4a5b-6c7d-4e8f-9a01-223344556677 moved to background after timeout — sleep 99 (output: y)'),
+    bg('k3', { purpose: '跑全量测试', command: 'pnpm test' }, 'task_3f4a5b6c-7d8e-4f90-ab12-334455667788 moved to background after timeout — 跑全量测试 (output: z)'),
   ];
-  it('等待行名:有 purpose 显任务名,无则命令原文;办公模式解析只认具名任务', () => {
+  it('等待行名:有 purpose 显任务名,无则命令原文;办公模式解析只认具名任务(2026-12-08 统一 id 夹具)', () => {
     const name = taskNameResolverOf(entries, undefined);
-    expect(name('dev-1')).toBe('启动开发服务器');
-    expect(name('slp-2')).toBe('sleep 99');
-    expect(name('tst-3')).toBe('跑全量测试');
+    expect(name('task_1d2e3f4a-5b6c-4d7e-8f90-112233445566')).toBe('启动开发服务器');
+    expect(name('task_2e3f4a5b-6c7d-4e8f-9a01-223344556677')).toBe('sleep 99');
+    expect(name('task_3f4a5b6c-7d8e-4f90-ab12-334455667788')).toBe('跑全量测试');
     const ref = taskAgentResolverOf(entries);
-    expect(ref('dev-1')).toEqual({ name: '启动开发服务器', kind: 'exec' });
-    expect(ref('tst-3')).toEqual({ name: '跑全量测试', kind: 'exec' });
-    expect(ref('slp-2')).toBeUndefined();
+    expect(ref('task_1d2e3f4a-5b6c-4d7e-8f90-112233445566')).toEqual({ name: '启动开发服务器', kind: 'exec' });
+    expect(ref('task_3f4a5b6c-7d8e-4f90-ab12-334455667788')).toEqual({ name: '跑全量测试', kind: 'exec' });
+    expect(ref('task_2e3f4a5b-6c7d-4e8f-9a01-223344556677')).toBeUndefined();
   });
 });
 

@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { ContextItem, HistoryStep, ModelTier, ReasoningEffort, SessionEvent } from '../types';
 import type { WakeRef } from './entry';
-import { utcCompactStamp } from '../idstamp';
+import { newId } from '../ids';
 // ChatItem/TodoItem 仍住在 TUI 会话控制器（D80① 外迁留档残留：type-only 边，运行时零依赖；
 // 彻底消除待 v1/v2 msg 行淘汰数据格式迁移，独立议题）
 import type { ChatItem, TodoItem } from '../tui/session';
@@ -387,9 +387,11 @@ interface JournalReplay {
   snapshot?: CtxSnapshot;
 }
 
-/** 会话 id：UTC 紧凑时间戳 + 4 位随机尾（文件名安全、可排序） */
-export function newSessionId(now = new Date()): string {
-  return `${utcCompactStamp(now)}-${Math.random().toString(36).slice(2, 6)}`;
+/** 会话 id（2026-12-08 用户裁定「所有随机 id 统一 前缀_UUIDv4」）：`sess_` + UUID v4（ids.ts 单点,
+ *  文件名安全）。旧「UTC 紧凑时间戳+4 位随机尾」方言退役——列表排序走 updatedAt,id 可排序契约
+ *  不再依赖 id 本身（破坏性更新:旧档不迁移不删除,字符集仍过 validSessionId） */
+export function newSessionId(): string {
+  return newId('sess');
 }
 
 /** 会话日志目录：<dataDir>/sessions */
@@ -1293,7 +1295,7 @@ export function branchFrom(
   }
   const header = JSON.parse(kept[0]) as JournalHeader;
   if (header.t !== 'header') throw new Error('INVALID_ARG: source journal line 1 is not a header');
-  const newId = newSessionId(opts?.now);
+  const freshId = newSessionId();
   const now = (opts?.now ?? new Date()).toISOString();
   // spread 保持原字段序，id/createdAt 原位覆盖，forkedFrom 尾追
   // inheritLineage(GUI 回退):新档是同一会话的延续,不记 rewind 血缘(列表摘要不出「↳ rewind from」);
@@ -1302,10 +1304,10 @@ export function branchFrom(
   const lineage = opts?.inheritLineage === true
     ? (inherited !== undefined && inherited.upToLine <= upToLine ? { forkedFrom: inherited } : {})
     : { forkedFrom: { sourceSessionId: sourceId, upToLine, kind } };
-  const newHeader: JournalHeader = { ...headerRest, id: newId, createdAt: now, ...lineage };
+  const newHeader: JournalHeader = { ...headerRest, id: freshId, createdAt: now, ...lineage };
   fs.mkdirSync(sessionsDir(dataDir), { recursive: true });
-  fs.writeFileSync(path.join(sessionsDir(dataDir), newId + '.jsonl'), [JSON.stringify(newHeader), ...kept.slice(1)].join('\n') + '\n', 'utf8');
-  return newId;
+  fs.writeFileSync(path.join(sessionsDir(dataDir), freshId + '.jsonl'), [JSON.stringify(newHeader), ...kept.slice(1)].join('\n') + '\n', 'utf8');
+  return freshId;
 }
 
 /** 缓冲 journal 选项（4A-4）：buffered=true 走 40ms/64KB 异步批量 appendFile（daemon 活会话子智能体

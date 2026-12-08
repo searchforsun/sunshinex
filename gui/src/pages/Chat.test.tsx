@@ -1179,74 +1179,73 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     expect(rows[2]!.textContent).toMatch(/创建智能体团队|Create agent team/);
   });
 
-  it('task_wait 后台 spawn:展示名取 spawn 行 label(CJK label 的 id 业务段会塌成 spawn 碎片)', async () => {
+  it('task_wait 后台 spawn:展示名取 spawn 行 label(2026-12-08 统一 id,回执=<uuid> started in background — 名)', async () => {
     mountChat([
       {
         seq: 1,
         kind: 'tool',
         name: 'spawn',
         input: { prompt: '算一下', label: '后台spawn测试', background: true, agent_id: null, tools: null, isolation: null },
-        result: { text: 'task spawn-20261102T084100Z-ab12 started (output: /tmp/x.log)', ok: true },
+        result: { text: 'task_2c7e81d4-6b3a-4f2e-9a8d-1b2c3d4e5f60 started in background — 后台spawn测试 (output: /tmp/x.log)', ok: true },
         md: '',
       },
     ] as never);
     await flushed();
-    fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w1', input: { taskIds: ['spawn-20261102T084100Z-ab12'], timeoutSeconds: 1800 } } });
+    fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w1', input: { taskIds: ['task_2c7e81d4-6b3a-4f2e-9a8d-1b2c3d4e5f60'], timeoutSeconds: 1800 } } });
     fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'w1' } });
     const row = [...document.querySelectorAll('.entry-tool')].find((x) => /Wait|等待|task_wait/.test(x.textContent ?? '')); // 2026-12-07 动词分型:Waiting on subagents/等待子智能体
     expect(row?.textContent).toContain('后台spawn测试');
-    expect(row?.querySelector('.tool-summary')?.textContent).not.toMatch(/\bspawn\b(?!测试)/);
+    expect(row?.querySelector('.tool-summary')?.textContent).not.toMatch(/task_2c7e81d4/);
   });
 
-  it('G14.167 task_wait 折叠行带等待任务名(G14.172 转录自建映射:台账长 id 剥尾/剥前缀命中 create_agent_team_task 标题;null=全部后台任务)', async () => {
-    // 历史/重启场景板投影为空——任务名从转录里的 create_agent_team_task 回执重建(task tN created → 标题)
+  it('G14.167 task_wait 折叠行带等待任务名(G14.172 转录自建映射:回执 id= 本名直查 create_agent_team_task 标题;null=全部后台任务;2026-12-08 统一 id 后旧台账剥尾/剥前缀兜底退役)', async () => {
+    // 历史/重启场景板投影为空——任务名从转录里的 create_agent_team_task 回执重建(id=… → 标题)
     // P11 T7/T8:标题直读 entry.input 字段;任务 id 提取读 result 回执文本(tool md 恒空——夹具 md:'' 钉字段单源)
+    const bid2 = 'task_1e2d3c4b-5a69-4788-9abb-cddeeff00112';
+    const bid3 = 'task_9a8b7c6d-5e4f-4332-9110-aabbccddeeff';
     mountChat([
-      { seq: 1, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '分析：TUI 交互面', spec: 'x', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: 'task t2 created; dispatch is automatic', ok: true }, md: '' },
-      { seq: 2, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '分析：GUI 交互面', spec: 'y', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: 'task t3 created; dispatch is automatic', ok: true }, md: '' },
+      { seq: 1, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '分析：TUI 交互面', spec: 'x', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: `task "分析：TUI 交互面" created (id=${bid2}); wait with agent_team_task_wait taskIds=["${bid2}"] (or other board ids)`, ok: true }, md: '' },
+      { seq: 2, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '分析：GUI 交互面', spec: 'y', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: `task "分析：GUI 交互面" created (id=${bid3}); wait with agent_team_task_wait taskIds=["${bid3}"] (or other board ids)`, ok: true }, md: '' },
     ] as never);
     await flushed();
-    fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w1', input: { taskIds: ['t2', 't3'], timeoutSeconds: 1800 } } });
+    fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w1', input: { taskIds: [bid2, bid3], timeoutSeconds: 1800 } } });
     fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'w1' } });
-    fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w2', input: { taskIds: ['task-t2-20261015T153105Z-da2n'], timeoutSeconds: 1800 } } });
-    fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'w2' } });
     fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w3', input: { taskIds: null, timeoutSeconds: 30 } } });
     fire({ type: 'tool-result', text: 'done', ts: Date.now(), payload: { callId: 'w3' } });
-    const rows = [...document.querySelectorAll('.entry-tool')].filter((x) => {
-      const t = x.textContent ?? '';
-      return t.includes('Wait') || t.includes('等待') || t.includes('task_wait');
-    });
-    // 2026-12-07 第三轮(每目标=独立完整 entry 行):w1 两目标拆两行,行间不再合并;w2 单目标一行
+    const rows = [...document.querySelectorAll('.entry-tool')].filter((x) => x.getAttribute('data-tool') === 'task_wait'); // 回执含 wait 字样,文本过滤会误捕 create 行——按工具名精确锚定
+    // 2026-12-07 第三轮(每目标=独立完整 entry 行):w1 两目标拆两行,行间不再合并
     expect(rows[0]!.textContent).toContain('分析：TUI 交互面'); // 板 id 直查映射
     expect(rows[0]!.textContent).not.toContain('分析：GUI 交互面'); // 各行各目标
     expect(rows[1]!.textContent).toContain('分析：GUI 交互面');
-    expect(rows[2]!.textContent).toContain('分析：TUI 交互面'); // 台账长 id 剥尾+剥 task- 前缀命中
-    expect(rows[2]!.textContent).not.toContain('task-t2-20261015T153105Z'); // 不显全 id
-    expect(rows[3]!.textContent).toMatch(/全部后台任务|all background tasks/); // null 语义本地化
+    expect(rows[0]!.querySelector('.tool-summary')?.textContent).not.toContain(bid2.slice(0, 12)); // 折叠壳不显裸 id(展开体回执自带 id,不属展示面)
+    expect(rows[2]!.textContent).toMatch(/全部后台任务|all background tasks/); // null 语义本地化
   });
 
-  it('task_* 折叠行带任务名(update_agent_team_task/task_stop/set_dependency 经 taskNameOf;task_stop 完成态取回执 label;set_dependency 双名箭头)', async () => {
+  it('task_* 折叠行带任务名(update_agent_team_task/task_stop/set_dependency 经 taskNameOf;task_stop 完成态取回执 label;set_dependency 双名箭头;2026-12-08 统一 id 夹具)', async () => {
+    const bid1 = 'task_6f5e4d3c-2b1a-4c9d-8e7f-001122334455';
+    const bid2 = 'task_aabbccdd-eeff-4a1b-8c9d-6677889900aa';
+    const stopId = 'task_77aa88bb-99cc-4d2e-9f30-441122334455';
     mountChat([
       // 标题直读 entry.input;任务 id 提取读 result 回执文本(tool md 恒空)
-      { seq: 1, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '架构评审', spec: 'x', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: 'task t1 created; dispatch is automatic', ok: true }, md: '' },
-      { seq: 2, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '用例补齐', spec: 'y', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: 'task t2 created; dispatch is automatic', ok: true }, md: '' },
+      { seq: 1, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '架构评审', spec: 'x', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: `task "架构评审" created (id=${bid1}); wait with agent_team_task_wait taskIds=["${bid1}"] (or other board ids)`, ok: true }, md: '' },
+      { seq: 2, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '用例补齐', spec: 'y', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: `task "用例补齐" created (id=${bid2}); wait with agent_team_task_wait taskIds=["${bid2}"] (or other board ids)`, ok: true }, md: '' },
     ] as never);
     await flushed();
-    fire({ type: 'tool-call', text: 'update_agent_team_task', ts: Date.now(), payload: { callId: 'r1', input: { taskId: 't1', action: 'assign', assignee: 'w1' } } });
+    fire({ type: 'tool-call', text: 'update_agent_team_task', ts: Date.now(), payload: { callId: 'r1', input: { taskId: bid1, action: 'assign', assignee: 'w1' } } });
     fire({ type: 'tool-result', text: 'assigned', ts: Date.now(), payload: { callId: 'r1' } });
-    fire({ type: 'tool-call', text: 'task_stop', ts: Date.now(), payload: { callId: 'st1', input: { taskId: 'exec-20261017T101010Z-ab12' } } });
-    fire({ type: 'tool-result', text: 'task exec-20261017T101010Z-ab12 stopped (架构分析)', ts: Date.now(), payload: { callId: 'st1' } });
-    fire({ type: 'tool-call', text: 'set_dependency', ts: Date.now(), payload: { callId: 'd1', input: { taskId: 't2', dependsOn: 't1' } } });
+    fire({ type: 'tool-call', text: 'task_stop', ts: Date.now(), payload: { callId: 'st1', input: { taskId: stopId } } });
+    fire({ type: 'tool-result', text: `${stopId} stopped — 架构分析`, ts: Date.now(), payload: { callId: 'st1' } });
+    fire({ type: 'tool-call', text: 'set_dependency', ts: Date.now(), payload: { callId: 'd1', input: { taskId: bid2, dependsOn: bid1 } } });
     fire({ type: 'tool-result', text: 'dependency added', ts: Date.now(), payload: { callId: 'd1' } });
     // 行过滤用规范化 en 标签(2026-11-05)+task_stop 行以回执内 exec id 锚定(折叠壳不显,textContent 全量含)
-    const rows = [...document.querySelectorAll('.entry-tool')].filter((x) => /Update team task|Set dependency|exec-20261017T101010Z/.test(x.textContent ?? ''));
+    const rows = [...document.querySelectorAll('.entry-tool')].filter((x) => /Update team task|Set dependency|77aa88bb/.test(x.textContent ?? ''));
     expect(rows).toHaveLength(3);
     // 断言钉折叠壳(.tool-summary)——entry 全量 textContent 含隐藏展开体(原始结果行自带 id,不属折叠行展示面)
     const sum = (i: number): string => rows[i]!.querySelector('.tool-summary')?.textContent ?? '';
     expect(sum(0)).toContain('架构评审'); // 板任务名跟行(转录映射)
-    expect(sum(0)).not.toContain('t1'); // 不显裸 id
+    expect(sum(0)).not.toContain(bid1.slice(0, 12)); // 不显裸 id
     expect(sum(1)).toContain('架构分析'); // 后台 id 走回执 label 兜底(非 board 面)
-    expect(sum(1)).not.toContain('exec-20261017'); // 不显台账长 id
+    expect(sum(1)).not.toContain('77aa88bb'); // 不显台账长 id
     expect(sum(2)).toContain('用例补齐'); // set_dependency 双名:任务 ← 依赖目标
     expect(sum(2)).toContain('←');
     expect(sum(2)).toContain('架构评审');

@@ -1,10 +1,10 @@
 // Sunx 群组（2026-11-26 群组规格）：群存储 + 默认群 + 房间日志。本模块只做持久化与房间折叠，
 // 不认 daemon 会话表；投递/命令执行经 deps 注入（daemon 接线），避免与 sunx-peers 形成环。
 // 群目录：`<sunx 容器>-groups/`（跟随 SUNSHINEX_SUNX_DIR），groups.json + `<gid>/room.jsonl`。
-import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { sunxContainerDir, sunxGroupsDir } from '../config/data-dir';
+import { newId } from '../ids';
 import { listSessions, readSessionMeta } from '../session/journal';
 import type { SunxPeerRef } from '../types';
 import { COMMAND_SUPPORT } from './session-commands';
@@ -31,10 +31,11 @@ function groupsFile(): string {
   return path.join(sunxGroupsDir(), 'groups.json');
 }
 
-/** 群 id：`grp_` + 12 位 hex；与 journalId/sessionId 不撞前缀 */
+/** 群 id（2026-12-08 用户裁定「前缀_UUIDv4」）：`grp_` + UUID v4——旧 12 位 hex(仅 48bit)退役;
+ *  与会话 `sess_` 前缀不撞,`grp_default` 保留字面缺省群不变 */
 function mintGroupId(existing: ReadonlySet<string>): string {
   for (;;) {
-    const id = `grp_${crypto.randomBytes(6).toString('hex')}`;
+    const id = newId('grp');
     if (!existing.has(id)) return id;
   }
 }
@@ -249,8 +250,9 @@ function appendRoomLine(groupId: string, line: Omit<RoomMsgLine, 'seq'> | Omit<R
   return seq;
 }
 
+/** 消息 id(2026-12-08 用户裁定「前缀_UUIDv4」):msg_<uuid>——旧 m_<36stamp>_2hex(仅 16bit)退役 */
 function mintMessageId(): string {
-  return `m_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`;
+  return newId('msg');
 }
 
 function firstLine(text: string): string {

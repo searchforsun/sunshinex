@@ -1,9 +1,9 @@
-import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { MemoryStore } from '../harness/memory/store';
+import { newId } from '../ids';
 import { globalSunshinePath, readGlobalSunshineText, writeGlobalSunshine } from '../harness/context/loader';
 import { strArr, strRecord } from '../config';
 import { urlOf } from './daemon-wire';
@@ -1002,7 +1002,7 @@ export function handleAgentsGet(io: ConfigHandlerIo, req: http.IncomingMessage, 
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
   const root = rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : undefined;
-  const projectRoot = root ?? path.join(os.tmpdir(), `sunshinex-agents-empty-${crypto.randomUUID()}`);
+  const projectRoot = root ?? path.join(os.tmpdir(), newId('agents-empty')); // 统一随机单点(2026-12-08):旧 randomUUID 裸拼退役
   io.send(res, 200, { builtins: builtinAgentRoles(), view: loadAgentsView(projectRoot, userConfigDir()) });
 }
 

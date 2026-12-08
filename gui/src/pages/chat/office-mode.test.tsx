@@ -195,14 +195,14 @@ describe('具名后台命令(exec purpose,2026-11-07 用户裁定)', () => {
 describe('编程模式等待行显 exec 任务名(2026-11-07)', () => {
   it('后台命令有描述即显描述(不显命令原文),点击定位后台任务页签', () => {
     const entries = [
-      { key: 'k1', kind: 'tool', md: '', name: 'exec', input: { purpose: '启动开发服务器', command: 'npm run dev', background: true }, result: { ok: true, text: 'task dev-1 started (output: x)' } },
+      { key: 'k1', kind: 'tool', md: '', name: 'exec', input: { purpose: '启动开发服务器', command: 'npm run dev', background: true }, result: { ok: true, text: 'task_4a5b6c7d-8e9f-4a01-bc23-5566778899aa started in background — 启动开发服务器 (output: x)' } },
     ] as unknown as ChatEntry[];
     const tasks: string[] = [];
-    const r = render(<ToolEntryView entry={tool('w', 'task_wait', { taskIds: ['dev-1'] })} conn={conn} sessionId="s" onOpenTask={(id) => tasks.push(id)} taskNameOf={taskNameResolverOf(entries, undefined)} />);
+    const r = render(<ToolEntryView entry={tool('w', 'task_wait', { taskIds: ['task_4a5b6c7d-8e9f-4a01-bc23-5566778899aa'] })} conn={conn} sessionId="s" onOpenTask={(id) => tasks.push(id)} taskNameOf={taskNameResolverOf(entries, undefined)} />);
     const link = r.container.querySelector<HTMLElement>('.tool-agent-link')!;
     expect(link.textContent).toBe('启动开发服务器');
     expect(r.container.textContent).not.toContain('npm run dev');
     fireEvent.click(link);
-    expect(tasks).toEqual(['bg:dev-1']);
+    expect(tasks).toEqual(['bg:task_4a5b6c7d-8e9f-4a01-bc23-5566778899aa']);
   });
 });

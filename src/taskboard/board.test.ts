@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { TaskBoard } from './board';
+import { UNIFIED_ID_RE } from '../ids';
 import { TeamStore } from './store';
 import { makeTeammateTools } from './teammate-tools';
 import { AgentTeamRegistry, MemoryAgentTeamStore } from './team-registry';
@@ -636,11 +637,11 @@ test('set_dependency 环检测;限流;id 方言', async () => {
     if (!cyc.ok) assert.match(cyc.error.message, /cycle/);
     const d = h.board.create({ teamId: h.teamId, title: 'D', spec: 'd', dependsOn: [idAnchor] });
     assert.ok(d.ok);
-    assert.match(d.value.taskId, /^task-[a-z0-9][a-z0-9-]*-[a-z0-9]{4}$/);
-    assert.ok(d.value.taskId.startsWith('task-d-'));
+    // 统一 id(2026-12-08 前缀_UUIDv4):task_<uuid>,标题不再进 id(旧 slug 方言退役)
+    assert.match(d.value.taskId, /^task_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     const cjk = h.board.create({ teamId: h.teamId, title: '解析器重构', spec: 'cjk', dependsOn: [idAnchor] });
     assert.ok(cjk.ok);
-    assert.match(cjk.value.taskId, /^task-board-[a-z0-9]{4}$/);
+    assert.match(cjk.value.taskId, UNIFIED_ID_RE);
     // anchor failed 不占 open;已有 A/B/D/cjk 共 4 个 pending,再补到 64
     for (let i = 0; i < 60; i++) h.board.create({ teamId: h.teamId, title: `bulk${i}`, spec: 'x', dependsOn: [idAnchor] });
     const over = h.board.create({ teamId: h.teamId, title: 'over', spec: 'x', dependsOn: [idAnchor] });

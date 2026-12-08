@@ -10,7 +10,6 @@ import { CodedToolError, RegisteredTool } from '../tools';
 import type { BackgroundTask, TaskRegistry } from '../tasks';
 import type { TaskBoard } from '../../taskboard/board';
 import { BOARD_TERMINAL, type TaskStatus } from '../../taskboard/model';
-import { dispatchTag } from '../../taskboard/board';
 
 /** 等待阻塞范围(2026-11-13 用户裁定「task_wait 给一个时间范围 1-30 分钟,模型按具体情况设置」):
  *  模型声明的 timeoutSeconds 钳进 [60, 1800]——防 30 分钟死等不加节制,也防误传 1s 使等待形同虚设;
@@ -445,7 +444,7 @@ export function makeAgentTeamTaskWaitTool(
 
       const correlateBoardFromLedger = (hit: BackgroundTask): string | undefined => {
         for (const bt of Object.values(boardTasks)) {
-          if (hit.label === dispatchTag(bt.id) || hit.label === bt.id) return bt.id;
+          if (hit.label === bt.id) return bt.id; // 板派发台账 label=板 id 本名(2026-12-08 统一 id)
         }
         return undefined;
       };
@@ -507,7 +506,7 @@ export function makeAgentTeamTaskWaitTool(
       ids = [...new Set(ids)];
       const result = await waitMixed(tasks, ids, board, boardWaitIds, timeoutSeconds, signal);
       // bg-wake 终态回执消费标记（spec §3.1）：台账侧终态行置 receipted；板侧终态 id 经
-      // markBoardReceipted 按 dispatchTag 标签匹配 boardDispatch 台账行
+      // markBoardReceipted 按板 id 标签匹配 boardDispatch 台账行
       const doneIds = result.tasks.filter((x) => x.status !== 'running').map((x) => x.id);
       if (doneIds.length > 0) tasks.markReceipted(doneIds);
       const terminalBoardIds = boardWaitIds.filter((id) => BOARD_TERMINAL.has(board.snapshot().tasks[id]?.status ?? 'pending'));

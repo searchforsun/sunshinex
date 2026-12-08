@@ -73,9 +73,21 @@ interface RespLike {
   ok: boolean;
   status: number;
   json: () => Promise<unknown>;
+  /** res.clone()(96d7d43f:delete 409 refs 解析走克隆流)——桩同形,克隆体共享同 JSON 载荷 */
+  clone: () => RespLike;
 }
-const ok = (json: unknown = {}): RespLike => ({ ok: true, status: 200, json: async () => json });
-const errResp = (status: number): RespLike => ({ ok: false, status, json: async () => ({}) });
+const ok = (json: unknown = {}): RespLike => {
+  const r: RespLike = { ok: true, status: 200, json: async () => json, clone: () => r };
+  return r;
+};
+const err = (status: number, body: unknown): RespLike => {
+  const r: RespLike = { ok: false, status, json: async () => body, clone: () => r };
+  return r;
+};
+const errResp = (status: number): RespLike => {
+  const r: RespLike = { ok: false, status, json: async () => ({}), clone: () => r };
+  return r;
+};
 const snap = (lastSeq: number): FullSnapshot => ({
   messages: [],
   board: emptyBoard(),
@@ -716,7 +728,7 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
   it('⑪ G8c 设置写面(PUT/POST):putSettings/putSettingsRaw/putMcpServers/putAgent/mcpProbe 的 URL/verb/body;void PUT 不解析应答体(200 空体过);非 2xx 抛错含 status', async () => {
     conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
     // void 写面应答不解析:json() 一经调用即抛——锁「200 {ok} 只查 ok 不读体」(空体 200 同过)
-    const bareOk = (): RespLike => ({ ok: true, status: 200, json: async () => { throw new Error('test: void PUT must not read body'); } });
+    const bareOk = (): RespLike => { const r: RespLike = { ok: true, status: 200, json: async () => { throw new Error('test: void PUT must not read body'); }, clone: () => r }; return r; };
     const servers = [
       { name: 'fs', command: 'npx', args: ['-y', 'fs-mcp'], env: { KEY: 'V' } },
       { name: 'remote', transport: 'http' as const, url: 'https://mcp.x' },
@@ -776,7 +788,7 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
 
   it('⑪b T23 putAgentOp(PUT /settings/agents op 四值):URL 钉死既有端点(agents 面无独立 /op——T23 评审修补,path 断言对该缺陷类别免疫)+ global 省 root 的 body 面', async () => {
     conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
-    const bareOk = (): RespLike => ({ ok: true, status: 200, json: async () => { throw new Error('test: void PUT must not read body'); } });
+    const bareOk = (): RespLike => { const r: RespLike = { ok: true, status: 200, json: async () => { throw new Error('test: void PUT must not read body'); }, clone: () => r }; return r; };
     fetchQueue.push(
       bareOk(), // enable project(root 带)
       bareOk(), // disable global(root 省参)
@@ -801,12 +813,12 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
   it('⑪c 2026-10-29 用户裁定 op 族错误透出:非 2xx 读应答体 {error,hint} 组装(hint 随原文拼接);体无 error 字段回落 <path> -> <status> 旧格式', async () => {
     conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
     // 409 + {error,hint}:GUI 行内错误条呈服务端真因,非裸 path->status 连接层格式
-    fetchQueue.push({ ok: false, status: 409, json: async () => ({ error: 'model m9 not found in provider p2', hint: 'use raw editor' }) });
+    fetchQueue.push(err(409, { error: 'model m9 not found in provider p2', hint: 'use raw editor' }));
     await expect(
       conn.putProviderOp({ op: 'modelMove', scope: 'global', name: 'p2', model: 'm9', direction: 'up' }),
     ).rejects.toThrow('model m9 not found in provider p2 — use raw editor');
     // 409 + {error} 无 hint:原样透出
-    fetchQueue.push({ ok: false, status: 409, json: async () => ({ error: 'file contains comments' }) });
+    fetchQueue.push(err(409, { error: 'file contains comments' }));
     await expect(conn.putMcpOp({ op: 'add', scope: 'global', name: 'fs', server: {} })).rejects.toThrow('file contains comments');
     // 体无 error 字段(errResp 形):回落 <path> -> <status> 旧格式
     fetchQueue.push(errResp(404));
@@ -815,9 +827,9 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
 
   it('⑪d scheduled-tasks putJson/del 失败同走 opError 透出:服务端 {error,hint} 到 GUI,不裸显 path->status', async () => {
     conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
-    fetchQueue.push({ ok: false, status: 400, json: async () => ({ error: 'name must be 1..80 chars' }) });
+    fetchQueue.push(err(400, { error: 'name must be 1..80 chars' }));
     await expect(conn.updateSchedule('sch 1', {} as never)).rejects.toThrow('name must be 1..80 chars');
-    fetchQueue.push({ ok: false, status: 404, json: async () => ({ error: 'unknown schedule', hint: 'refresh the list' }) });
+    fetchQueue.push(err(404, { error: 'unknown schedule', hint: 'refresh the list' }));
     await expect(conn.deleteSchedule('sch-1')).rejects.toThrow('unknown schedule — refresh the list');
     // 路径编码面一并钉住(与既有 deleteSession 同款)
     expect(fetchLog.map((f) => f.url)).toEqual([
@@ -964,16 +976,16 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
   it('⑮ remote 面错误上抛:重名 409/带引用删除 409/test 400 归一化中文——opError 读体透出服务端真因,不裸显 path->status', async () => {
     conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
     // create 重名 409:{error} 原文透出
-    fetchQueue.push({ ok: false, status: 409, json: async () => ({ error: '同名主机档案已存在:box' }) });
+    fetchQueue.push(err(409, { error: '同名主机档案已存在:box' }));
     await expect(conn.remoteHostCreate({ name: 'box', host: 'h', auth: 'agent' })).rejects.toThrow('同名主机档案已存在:box');
     // delete 带引用 409:slug 列表随服务端文案透出
-    fetchQueue.push({ ok: false, status: 409, json: async () => ({ error: '仍有工作区引用该主机(demo、w2):请先移除或切换相关工作区后再删除' }) });
+    fetchQueue.push(err(409, { error: '仍有工作区引用该主机(demo、w2):请先移除或切换相关工作区后再删除' }));
     await expect(conn.remoteHostDelete('h1')).rejects.toThrow('仍有工作区引用该主机(demo、w2)');
     // test 连接失败 400:归一化中文错误(ok:false 位在场不扰 error 读取)
-    fetchQueue.push({ ok: false, status: 400, json: async () => ({ ok: false, error: '连接失败 (box):all auth attempts failed' }) });
+    fetchQueue.push(err(400, { ok: false, error: '连接失败 (box):all auth attempts failed' }));
     await expect(conn.remoteHostTest('h1')).rejects.toThrow('连接失败 (box):all auth attempts failed');
     // remoteDirpicker GET 失败同纪律(T12;T11 审查携带收敛:getJsonOp 读体透中文,不裸显 path->status)
-    fetchQueue.push({ ok: false, status: 400, json: async () => ({ error: '远程主机未连接(box):请先在设置中连接后再浏览目录' }) });
+    fetchQueue.push(err(400, { error: '远程主机未连接(box):请先在设置中连接后再浏览目录' }));
     await expect(conn.remoteDirpicker('h1', '/srv')).rejects.toThrow('远程主机未连接(box):请先在设置中连接后再浏览目录');
     // update 未知 id 404(体无 error 字段):回落 <path> -> <status> 旧格式
     fetchQueue.push(errResp(404));

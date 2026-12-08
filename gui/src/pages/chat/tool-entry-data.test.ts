@@ -5,29 +5,31 @@ import { fileLabelOf, splitWaitReceipts, taskOpNameOf, toolTargetOf, waitClassOf
  *  「taskid 不对(带 task 前缀)」三修回归）：人名(purpose/转录映射)优先→回执 label 兜底;
  *  taskId「task 」前缀剥除归一(resolveId 容错同拍) */
 describe('taskOpNameOf', () => {
-  const receipt = 'task find-name-swift-20261117T022449Z-z2ww stopped (find / -name "x.jar" 2>/dev/null | head)';
+  // 回执现行格式(2026-11-17 根治):「<id> stopped — <label>」;2026-12-08 统一 id 后旧形「task <id> stopped (label)」兜底退役
+  const receipt = 'task_0aa11bb2-cc33-4d44-9e55-ff6677889900 stopped — find / -name "x.jar" 2>/dev/null | head';
+  const stopId = 'task_0aa11bb2-cc33-4d44-9e55-ff6677889900';
 
   test('task_stop：taskAgentOf purpose 人名优先——命令原文回执 label 不再当任务名示出', () => {
-    const name = taskOpNameOf('task_stop', { taskId: 'find-name-swift-20261117T022449Z-z2ww' }, receipt, () => 'find-name-swift', (id) =>
-      id === 'find-name-swift-20261117T022449Z-z2ww' ? { name: '查找 swift framework JsonForm 类定义', kind: 'exec' } : undefined,
+    const name = taskOpNameOf('task_stop', { taskId: stopId }, receipt, () => 'find-name-swift', (id) =>
+      id === stopId ? { name: '查找 swift framework JsonForm 类定义', kind: 'exec' } : undefined,
     );
     expect(name).toBe('查找 swift framework JsonForm 类定义');
   });
 
   test('task_stop：「task <id>」前缀照抄形态剥除归一——映射与回执正则按裸 id 命中', () => {
-    const name = taskOpNameOf('task_stop', { taskId: 'task find-name-swift-20261117T022449Z-z2ww' }, receipt, undefined, (id) =>
-      id === 'find-name-swift-20261117T022449Z-z2ww' ? { name: '查找 swift framework JsonForm 类定义', kind: 'exec' } : undefined,
+    const name = taskOpNameOf('task_stop', { taskId: `task ${stopId}` }, receipt, undefined, (id) =>
+      id === stopId ? { name: '查找 swift framework JsonForm 类定义', kind: 'exec' } : undefined,
     );
     expect(name).toBe('查找 swift framework JsonForm 类定义');
   });
 
   test('task_stop：新格式回执「<id> stopped — <任务名>」直接出任务名', () => {
-    const name = taskOpNameOf('task_stop', { taskId: 'find-name-swift-20261117T022449Z-z2ww' }, 'find-name-swift-20261117T022449Z-z2ww stopped — 查找 swift framework JsonForm 类定义', undefined);
+    const name = taskOpNameOf('task_stop', { taskId: stopId }, `${stopId} stopped — 查找 swift framework JsonForm 类定义`, undefined);
     expect(name).toBe('查找 swift framework JsonForm 类定义');
   });
 
   test('task_stop：无名 exec（无 purpose 映射）回执 label 兜底', () => {
-    const name = taskOpNameOf('task_stop', { taskId: 'find-name-swift-20261117T022449Z-z2ww' }, receipt, undefined);
+    const name = taskOpNameOf('task_stop', { taskId: stopId }, receipt, undefined);
     expect(name).toBe('find / -name "x.jar" 2>/dev/null | head');
   });
 

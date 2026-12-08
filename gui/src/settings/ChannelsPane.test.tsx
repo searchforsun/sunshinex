@@ -99,8 +99,8 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(putChannels).toHaveBeenCalledTimes(1));
     const savedRow = (putChannels.mock.calls[0]![0] as ChannelConfigMsg[])[0]!;
-    // id 随机生成(2026-11-22 用户裁定「feishu-1 太草率,应该 feishu-{随机字符}」)
-    expect(savedRow.id).toMatch(/^telegram-[a-z0-9]{5}$/);
+    // id 随机生成(2026-12-08 用户裁定「所有随机 id 统一 前缀_UUIDv4」——平台即前缀,2026-11-22 5 位尾方言退役)
+    expect(savedRow.id).toMatch(/^telegram_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(savedRow.platform).toBe('telegram');
     expect(savedRow.name).toBe('我的TG');
     expect(savedRow.secret).toBe('tok-secret');

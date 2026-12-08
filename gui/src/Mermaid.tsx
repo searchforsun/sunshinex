@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { newId } from '../../src/ids';
 import { watchThemeChange } from './theme';
 import { effectivePalette, mixHex } from './palette';
 import type { Palette } from './palette';
@@ -148,7 +149,7 @@ export function Mermaid({
 }): JSX.Element {
   const [svg, setSvg] = useState<string | null>(() => (draft ? null : svgCache.get(cacheKey(effectivePalette().id, chart)) ?? liveFrameFor(chart)));
   const [failed, setFailed] = useState<string | null>(null);
-  const idRef = useRef(`mmd-${Math.random().toString(36).slice(2)}`);
+  const idRef = useRef(newId('mmd'));
   const liveLastRef = useRef(0);
   const liveSeqRef = useRef(0);
   const [themeTick, setThemeTick] = useState(0);

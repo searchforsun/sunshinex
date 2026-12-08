@@ -9,11 +9,11 @@ import { mergeTodoBatches } from './tool-entry-data';
  *  经 deps 注入 chat/board 与上抛回调;P11 T7 字段单源——工具条 name/input 直读内核条目
  *  (工具 input 旁路暂存与 md 首行解析双通道退役)。 */
 
-/** G14.172 任务名映射(转录自建):create_agent_team_task 回执 `task tN created` → 标题——板投影是内存态
- *  (daemon 重启即空),历史会话的任务名只能从转录回执重建;task-tN 台账业务段一并入表。
+/** G14.172 任务名映射(转录自建):create_agent_team_task 回执 `task "…" created (id=…)` → 标题——板投影是内存态
+ *  (daemon 重启即空),历史会话的任务名只能从转录回执重建。
  *  P11 T7:标题直读 entry.input(name/input 内核字段全量随档);P11 T8:任务 id 取 result
  *  回执文本(text 优先,full 兜底)——tool md 恒空,回执不再落 md。
- *  2026-10-25 后台 exec 命令映射:`task <id> started` / 超时转后台 `task <id> (output:` → 完整命令
+ *  2026-10-25 后台 exec 命令映射:回执裸 id 起头(2026-11-17 根治形)→ 完整命令
  *  (input.command)——等待行显完整命令而非命令头标签(用户裁定「不要只显示命令头」)。
  *  G14.2xx b:抽纯函数单点——主对话 hook 与子智能体转录页(activities.chat.entries)同源消费 */
 function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
@@ -23,11 +23,11 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
     const input = e.input ?? {};
     const title = typeof input.title === 'string' ? input.title.trim() : '';
     const receipt = e.result?.text ?? e.result?.full ?? '';
-    // 名优先回执 `task "…" created (id=…)` 取 id=;旧形态 `task <id> created` 兜底
-    const created = /id=([^\s);,]+)/.exec(receipt) ?? /task (\S+) created/.exec(receipt);
+    // 名优先回执 `task "…" created (id=…)` 取 id=(2026-12-08 统一 id 后旧形态兜底与 task- 前缀
+    // 别名行退役——delegationId=板 id 本名,无需别名键)
+    const created = /id=([^\s);,]+)/.exec(receipt);
     if (title !== '' && created !== null) {
       m.set(created[1]!, title);
-      m.set(`task-${created[1]!}`, title);
     }
   }
   for (const e of entries) {
@@ -36,8 +36,8 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
     const command = execPurposeOf(e) ?? (typeof e.input?.command === 'string' ? e.input.command.trim().replace(/\s+/g, ' ') : '');
     if (command === '') continue;
     // 回执格式 2026-11-17 根治:裸 id 起头+「started in background/moved to background」(不再冠
-    //   task 名词——模型照抄「task <id>」当 taskId 曾致 task_stop INVALID_ARG 误报重试);旧格式
-    //   历史档 fallback 保留(旧转录回执仍是 task <id> started 旧形)——解析走 backgroundTaskIdOf 单点
+    //   task 名词——模型照抄「task <id>」当 taskId 曾致 task_stop INVALID_ARG 误报重试);2026-12-08
+    //   统一 id 后旧格式历史档 fallback 一并退役——解析走 backgroundTaskIdOf 单点
     const taskId = backgroundTaskIdOf(e.result?.text ?? e.result?.full ?? '');
     if (taskId !== undefined) m.set(taskId, command);
   }
@@ -53,24 +53,18 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
   return m;
 }
 
-/** G14.172 任务 id → 展示名单点:board 直查 → 转录映射(剥台账时间戳尾/剥 task- 前缀两级) → 短 id 兜底
- *  ——用户裁决「等待任务显示任务名称,不要用 id」。
+/** G14.172 任务 id → 展示名单点：board 直查 → 转录映射 → 原 id 兜底——用户裁决「等待任务显示
+ *  任务名称,不要用 id」。统一 id(2026-12-08 前缀_UUIDv4)后台账剥尾/剥 task- 前缀两级兜底退役
+ *  (映射键=回执 id= 本名,与等待行 id 同源直查)。
  *  G14.2xx b:纯函数单点(依赖入参 entries+board),主对话 hook 与子智能体转录页同源 */
 export function taskNameResolverOf(entries: readonly ChatEntry[], board: TaskBoardState | undefined): (id: string) => string {
   const taskTitleMap = taskTitleMapOf(entries);
   return (id: string): string => {
-    const probe = (cand: string): string | undefined => {
-      const fromMap = taskTitleMap.get(cand);
-      if (fromMap !== undefined) return fromMap;
-      const t = board?.tasks[cand];
-      return t !== undefined && t.title !== '' ? t.title : undefined;
-    };
-    if (taskTitleMap.has(id) || board?.tasks[id] !== undefined) {
-      const hit = probe(id);
-      if (hit !== undefined) return hit;
-    }
-    const short = id.replace(/-\d{8}T\d{6}Z-[0-9a-z]+$/i, '');
-    return probe(short) ?? probe(short.replace(/^task-/, '')) ?? short;
+    const fromMap = taskTitleMap.get(id);
+    if (fromMap !== undefined) return fromMap;
+    const t = board?.tasks[id];
+    if (t !== undefined && t.title !== '') return t.title;
+    return id;
   };
 }
 
@@ -84,16 +78,13 @@ function execPurposeOf(e: ChatEntry): string | undefined {
   return flat === '' ? undefined : flat;
 }
 
-/** 后台回执 → 任务 id 单点（D97 收敛：started/moved 新旧形正则原文件内 4 处且备选分支集已漂移
- *  ——taskAgentResolverOf spawn 腿只认旧形）。统一全谱：新形裸 id 起头（started/moved in|to
- *  background，moved 负向 lookahead 排除旧形首词「command」），旧形历史档 fallback（task <id>
- *  started / command moved…task <id>）——全谱对旧形命中一致，新形即修复漂移面。未命中 undefined */
+/** 后台回执 → 任务 id 单点（D97 收敛：started/moved 正则原文件内 4 处且备选分支集已漂移）：
+ *  回执恒裸 id 起头（2026-11-17 根治后新形；2026-12-08 统一 id 后旧形历史档 fallback 退役）。
+ *  未命中 undefined */
 function backgroundTaskIdOf(receipt: string): string | undefined {
   const hit =
     /^(\S+) started in background/.exec(receipt) ??
-    /task (\S+) started/.exec(receipt) ??
-    /^(?!command )(\S+) moved to background/.exec(receipt) ??
-    /command moved to background after timeout: task (\S+)/.exec(receipt);
+    /^(?!command )(\S+) moved to background/.exec(receipt);
   return hit !== null ? hit[1]! : undefined;
 }
 
@@ -129,10 +120,7 @@ export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string)
     if (name === '' || taskId === undefined) continue;
     m.set(taskId, { name, kind: 'subagent', ...(typeof input.prompt === 'string' ? { prompt: input.prompt } : {}) });
   }
-  return (id: string) => {
-    const short = id.replace(/-\d{8}T\d{6}Z-[0-9a-z]+$/i, '');
-    return m.get(id) ?? m.get(short) ?? m.get(short.replace(/^task-/, ''));
-  };
+  return (id: string) => m.get(id); // 统一 id(2026-12-08):映射键=回执 id= 本名,旧台账剥尾/剥前缀兜底退役
 }
 
 /** 队名解析:投影 teams 直查 → 转录 create_agent_team 回执映射 → 原 ref 兜底 */

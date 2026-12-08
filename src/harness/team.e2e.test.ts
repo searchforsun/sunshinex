@@ -206,7 +206,7 @@ test('e2e spec 验收:3 teammate 消化 7 任务——claim 分担/依赖序/全
     const final = h.taskboard.snapshot().tasks;
     assert.equal(final[idByTitle.get('T1')!]!.status, 'success', 'T1 应 success');
     for (const s of specs) assert.equal(final[idByTitle.get(s.title)!]!.status, 'success', `${s.title} 应 success`);
-    // delegation-started ×7:delegationId 集 = dispatchTag(板 id) 集(新方言=板 id 本形);label = teammate 名(UI 执行体视角行名)
+    // delegation-started ×7:delegationId 集 = 板 id 本名集(2026-12-08 统一 id);label = teammate 名(UI 执行体视角行名)
     const started = events.filter((e) => e.type === 'delegation-started' && p(e).kind === 'subagent');
     assert.equal(started.length, 7, 'delegation-started 恰 7 条');
     assert.deepEqual([...new Set(started.map((e) => p(e).delegationId))].sort(), [...idByTitle.values()].sort());

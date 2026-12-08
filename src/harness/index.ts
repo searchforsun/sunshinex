@@ -1,5 +1,6 @@
 import type { AskUserSeam, OutputStyle, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
 import { RateGuard } from '../rate-guard';
+import { newId } from '../ids';
 import * as path from 'path';
 import { PerceptionEngine } from './perception';
 import { CodedToolError, ToolRegistry, jsonAbsent } from './tools';
@@ -450,8 +451,9 @@ export class Harness {
     let mcpEverRegistered = false; // 是否曾真实注册过工具面（未注册过的新配置不产漂移行——模型没见过旧面）
     const mcpToolSnapshot = (): Map<string, string> =>
       new Map(this.tools.list().filter((t) => t.name.startsWith('mcp__')).map((t) => [t.name, t.description]));
-    /** 无会话身份(TUI/测试)时的浏览器键:本 harness 实例专属(会话间隔离,不跨进程持久) */
-    const fallbackBrowserKey = `proc-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+    /** 无会话身份(TUI/测试)时的浏览器键:本 harness 实例专属(会话间隔离,不跨进程持久);
+     *  2026-12-08 统一随机单点 newId('proc')——旧 proc-<pid>-<8 位 base36> 退役 */
+    const fallbackBrowserKey = newId('proc');
     this.mcpReady = async (): Promise<string[]> => {
       const freshUser = loadMcpServers(base);
       const freshPlugin = pluginMcpServers(base, { userServerNames: new Set(freshUser.map((s) => s.name)) });
@@ -644,7 +646,7 @@ export class Harness {
           root: base,
           store,
           board: this.taskboard,
-          // 板任务台账：execute 内 submit(dispatchTag)——agent_team_task_wait/stop 可等可停；成员实体本身不进账本
+          // 板任务台账：execute 内 submit(label=板 id 本名)——agent_team_task_wait/stop 可等可停；成员实体本身不进账本
           tasks: this.tasks,
           // 回合边界注入(T3 agent-message):worker 每轮 execute 前 drainInbox——与 send_agent_team_message
           // 两面共用同一 FileInbox 实例,leader↔teammate 消息闭环单点

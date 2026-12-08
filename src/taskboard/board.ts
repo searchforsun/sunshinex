@@ -1,7 +1,7 @@
 import type { SessionEvent } from '../types';
 import type { TaskRegistry } from '../harness/tasks';
 import { fail, ok, Result } from '../result';
-import { slugify } from '../slug';
+import { newId } from '../ids';
 import {
   applyBoardEvent, BOARD_TERMINAL, BoardEvent, BoardTask, dispatchable, emptyBoard, hasCycle,
   recoverOnLoad, TaskBoardState, TaskStatus, transitionError, transitionLegal,
@@ -10,12 +10,6 @@ import type { TeamStoreBackend } from './store';
 import type { TeamRegistry } from './teammate';
 import type { AgentTeamRegistry } from './team-registry';
 import type { ExternalExecutorLike } from './executors/external-cli';
-
-/** 派发登记/委派标签(台账方言单点):旧 tN 板 id(恢复档)补 task- 前缀保 resolveId 归一命中;
- *  新方言 id(task-<业务段>-<随机码>)自带类别段,原样透传防 task-task- 叠加。delegationId 同用本形态 */
-export function dispatchTag(taskId: string): string {
-  return /^t\d+$/.test(taskId) ? `task-${taskId}` : taskId;
-}
 
 const RESTART_RUNNING_NOTE = 'interrupted by restart (execution lost — recreate the task if needed)';
 const RESTART_PENDING_NOTE = 'no live executors after restart — recreate the task if needed';
@@ -222,7 +216,9 @@ export class TaskBoard {
         );
       }
     }
-    const genId = (): string => `task-${slugify(input.title, { max: 16, fallback: 'board' })}-${Math.random().toString(36).slice(2, 6)}`;
+    // 统一 id(2026-12-08 用户裁定「前缀_UUIDv4」):task_<uuid>——旧「task-<slug16>-<4 位尾>」
+    // 方言退役(标题由 task-created 事件 title 列承载);撞库重掷循环保留兜底
+    const genId = (): string => newId('task');
     let taskId = genId();
     while (this.state.tasks[taskId] !== undefined) taskId = genId();
     const ev: BoardEvent = {
@@ -460,7 +456,7 @@ export class TaskBoard {
 
   private async executeExternal(task: BoardTask, executor: ExternalExecutorLike): Promise<void> {
     if (!this.markClaimed(task.id, 'external-cli')) return;
-    const delegationId = dispatchTag(task.id);
+    const delegationId = task.id; // 统一 id(2026-12-08):委派标识=板 id 本名(旧 dispatchTag tN 补前缀方言随统一退役)
     this.emit('delegation-started', { delegationId, kind: 'external-cli', label: delegationId });
     const startedAt = this.now();
     let r: { ok: boolean; reply: string; tokens: number };

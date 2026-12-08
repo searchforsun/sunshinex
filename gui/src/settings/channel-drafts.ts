@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { newId } from '../../../src/ids';
 import { CHANNEL_PLATFORMS } from '../channel-platforms';
 import type { ChannelConfigMsg, ChannelHealthRowMsg } from '../connection-api';
 
@@ -225,14 +226,12 @@ export const toMsg = (d: ChannelDraft): ChannelConfigMsg => {
   };
 };
 
-/** 新卡 id 生成（2026-11-22 用户裁定「feishu-1 太草率,应该 feishu-{随机字符}」）：
- *  `<平台>-<5 位小写无混淆字符>`（去 0/1/l/o/i/v），碰撞重掷（同批草稿查重） */
+/** 新卡 id 生成（2026-12-08 用户裁定「所有随机 id 统一 前缀_UUIDv4」）：
+ *  `<平台>_<uuid>`——平台即前缀（feishu/telegram/mock/dingtalk/wecom 全小写 slug）,碰撞重掷
+ *  （同批草稿查重）。旧「<平台>-5 位无混淆字符」（2026-11-22 裁定）随统一退役 */
 export function newChannelId(platform: string, drafts: ChannelDraft[]): string {
-  const alphabet = 'abcdefghjkmnpqrstuwxyz23456789';
   for (;;) {
-    let suffix = '';
-    for (let i = 0; i < 5; i++) suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
-    const id = `${platform}-${suffix}`;
+    const id = newId(platform);
     if (!drafts.some((d) => d.id === id)) return id;
   }
 }

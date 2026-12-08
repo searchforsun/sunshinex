@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { UNIFIED_ID_RE } from '../ids';
 import {
   DEFAULT_GROUP_ID, GroupDetailRevTracker, appendRoomCommand, appendRoomDelivery, appendRoomHuman, appendRoomPeer, createGroup, deleteGroup,
   groupById, groupDetailFingerprint, inferQuote, lastMessageAt, listGroupMembers, listGroups, prepareGroupSend, readRoom, renameGroup, replyPreviewOf, roomPath, searchRoom,
@@ -31,7 +32,7 @@ test('默认群惰性补种；建群/重名/改名/删空群/默认群不可删'
   const c = createGroup('研发群');
   assert.equal(c.ok, true);
   if (!c.ok) return;
-  assert.match(c.group.id, /^grp_[0-9a-f]{12}$/, '群 id 前缀/长度');
+  assert.match(c.group.id, UNIFIED_ID_RE, '群 id 统一形态 grp_<uuid>(2026-12-08,旧 12 位 hex 退役)');
   assert.equal(groupById(c.group.id)?.name, '研发群');
 
   assert.equal(createGroup('研发群').ok, false, '重名 409');

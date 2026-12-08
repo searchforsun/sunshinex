@@ -1,4 +1,5 @@
 import { compactSessionChain, sessionContextBreakdown } from '../harness/context';
+import { newId } from '../ids';
 import { isModelSummarizer } from '../harness/context/summarizer';
 import { t } from '../i18n';
 import { removeLearnedSkill } from '../harness/skills';
@@ -43,7 +44,7 @@ export async function runCommand(s: SessionRuntime, line: string, capture?: (tex
   s.pump({ type: 'user', text: line, ts: Date.now(), ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}) });
   // 命令执行三态(2026-10-31 用户裁定「与工具行三态一致」):tool-call 行=执行中(波纹),tool-result
   // 行=完成/失败终态——同步命令不再只落孤立 notice;回执文本经 notice 捕获为结果载荷
-  const callId = `cmd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const callId = newId('cmd'); // 统一随机单点(2026-12-08):旧 Date.now+6 位 base36 退役
   s.pump({ type: 'tool-call', text: cmd, payload: { input: {}, callId, status: 'pending' }, ts: Date.now() });
   let resultText = '';
   const notice = (text: string): void => {

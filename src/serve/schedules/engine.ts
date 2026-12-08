@@ -1,8 +1,8 @@
-import { randomBytes } from 'node:crypto';
 import { jobView } from './model';
 import type { ScheduleDraft, ScheduleJob, ScheduleJobView, RunTrigger } from './model';
 import { nextRunAt } from './recurrence';
 import type { ScheduleStore } from './store';
+import { newId } from '../../ids';
 
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
@@ -14,8 +14,9 @@ interface ScheduleEngineDeps {
   clearTimeoutImpl?: (h: unknown) => void;
 }
 
+/** jobId 铸造(2026-12-08 用户裁定「前缀_UUIDv4」):sched_<uuid>——旧 sch-+8hex(仅 32bit 防撞)退役 */
 function newJobId(): string {
-  return `sch-${randomBytes(4).toString('hex')}`;
+  return newId('sched');
 }
 
 /** 「下一次（含当前时刻）」：仅 create 用 now-1，让此刻的锚点也能成为第一次 */
@@ -191,7 +192,7 @@ export class ScheduleEngine {
     const latest = this.store.get(id)!;
     if (latest.runs.some((r) => r.status === 'running')) {
       // 跳过原因（spec §9.5）：记录表灰字 reason 非空——不填则 GUI 只能显示空注记
-      this.store.addRun(id, { id: `run-${randomBytes(4).toString('hex')}`, trigger: 'schedule', scheduledAt: planned, startedAt: now, endedAt: now, status: 'skipped', root: job.root, error: 'previous run still running' });
+      this.store.addRun(id, { id: newId('run'), trigger: 'schedule', scheduledAt: planned, startedAt: now, endedAt: now, status: 'skipped', root: job.root, error: 'previous run still running' });
     } else {
       this.execute(latest, 'schedule', planned);
     }

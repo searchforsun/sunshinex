@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { assembleBoardTasks, driveBoardPipeline } from './commands/run-pipeline';
+import { UNIFIED_ID_RE } from '../ids';
 import { templateToTaskSpecs } from '../graph/templates';
 import { TaskBoard } from '../taskboard/board';
 import { TeamStore } from '../taskboard/store';
@@ -79,7 +80,7 @@ test('宏测：两段装配落板（idMap/依赖边）+ settle 驱动，五任�
     assert.deepEqual([...idMap.keys()], ['planner', 'developer', 'test-verify', 'reviewer', 'delivery-gate']);
     const ids = [...idMap.values()];
     assert.equal(new Set(ids).size, 5, '五任务 id 互异');
-    for (const id of ids) assert.match(id, /^task-[a-z0-9][a-z0-9-]*-[a-z0-9]{4}$/, `板 id 新方言: ${id}`);
+    for (const id of ids) assert.match(id, UNIFIED_ID_RE, `板 id 统一形态: ${id}`);
     // 依赖边落板（板内 taskId 口径）+ 任务 title/spec 承载模板映射
     const id = (name: string): string => idMap.get(name)!;
     const st0 = board.snapshot();

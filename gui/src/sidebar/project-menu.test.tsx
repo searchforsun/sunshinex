@@ -21,7 +21,9 @@ function makeConn(): ProjectMenuConn & { roots: string[] } {
     workspaces: vi.fn(async () => [
       { slug: 'p1', root: 'D:/w/p1', sessionCount: 1, mtime: Date.now() },
       { slug: 'p2', root: undefined, sessionCount: 1, mtime: Date.now() },
-      { slug: 'p3-junk', root: 'C:/Temp/sunshinex/harness-x', sessionCount: 0, mtime: Date.now() },
+      { slug: 'p3-junk', root: 'C:/Temp/sunshinex/harness-x', sessionCount: 1, mtime: Date.now() },
+      // 2026-12-08 裁定③:0 会话行由 visibleWorkspaces 滤除(不入 PROJECTS;下拉不受影响)——滤除断言见首例尾部
+      { slug: 'p4-empty', root: 'C:/Temp/sunshinex/empty-proj', sessionCount: 0, mtime: Date.now() },
     ] as never),
     sessionsOf: async (root: string) => {
       sessionsOfRoots.push(root);
@@ -90,7 +92,8 @@ describe('ProjectMenu(G14.9 launcher IA:RECENTS 主列表 + 项目启动器)', (
     renderMenu(conn, { onComposeIn });
     expect(await screen.findByText('p1')).toBeTruthy();
     expect(screen.getByText('p2')).toBeTruthy();
-    expect(screen.getByText('harness-x')).toBeTruthy(); // 0 会话档照常入册(行文案=root basename, G14.189 回退)
+    expect(screen.getByText('harness-x')).toBeTruthy(); // 行文案=root basename(G14.189 回退;count≥1 行照常入册)
+    expect(screen.queryByText('empty-proj')).toBeNull(); // 2026-12-08 裁定③:0 会话行滤除
     expect((document.querySelector('.sx-group-head:disabled') as HTMLButtonElement).disabled).toBe(true); // root 缺场组禁用(路径 tooltip 已退役,disabled 即缺场标记)
     // 组行点击=展开:惰拉 sessionsOf,组内会话行在场(组行/RECENTS 行/recents 去重前同文——取首个)
     fireEvent.click(await screen.findByText('p1'));
@@ -237,7 +240,7 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     renderMenu(conn, { onComposeIn: vi.fn() });
     await screen.findByText('p1');
     fireEvent.click(screen.getByRole('button', { name: 'search' }));
-    // 会话聚合回包落定(项目 3 + 会话 2:可见工作区 p1/harness-x 各一条同题会话)
+    // 会话聚合回包落定(项目 3 + 会话 2:可见工作区 p1/p2/harness-x——0 会话 p4-empty 已滤除;前两者各一条同题会话)
     await waitFor(() => expect(screen.getAllByText('demo goal').length).toBeGreaterThanOrEqual(2));
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((t) => t.textContent)).toEqual(['All', 'Projects', 'Sessions', 'SUNX', 'Actions']);
@@ -392,20 +395,22 @@ describe('ProjectMenu T6 侧栏行归档钮(确认 morph)+ 组头归档入口', 
     // p1:root+1 会话 → 钮在,点击上抛 root
     fireEvent.click(screen.getByRole('button', { name: 'open directory p1' }));
     expect(onOpenDirectory).toHaveBeenCalledWith('D:/w/p1');
-    // 2026-10-27 常驻裁定:p3-junk 0 会话 → 钮照渲染(点击即建席开树视图)
+    // 2026-10-27 常驻裁定:root 在场 → 钮照渲染(点击即建席开树视图;0 会话行已随裁定③整体滤除)
     expect(screen.getByRole('button', { name: 'open directory p3-junk' })).toBeDefined();
     // p2:root 缺场(历史档) → 钮不渲染
     expect(screen.queryByRole('button', { name: 'open directory p2' })).toBeNull();
   });
 
-  it('组头 ⋯→移除工作区(2026-10-23 用户裁定):弹层项调 hideWorkspace(slug) 且清单重拉', async () => {
+  it('组头 ⋯→移除项目(2026-10-23 裁定+2026-12-08 二选弹窗):菜单项开 ModalShell,确认(默认仅移除)调 hideWorkspace(slug,false) 且清单重拉', async () => {
     const conn = makeConn();
     renderMenu(conn);
     await screen.findByText('demo goal');
     // slug-only 历史行同样可移除(⋯ 不设 root 门槛)
     fireEvent.click(screen.getByRole('button', { name: 'workspace actions p2' }));
-    fireEvent.click(screen.getByText('Remove workspace'));
-    await waitFor(() => expect(conn.hideWorkspace).toHaveBeenCalledWith('p2'));
+    fireEvent.click(screen.getByText('Remove project')); // 菜单项更名(4ca78017:删除项对齐「编辑工作区项目」语序)
+    // 二选弹窗(fee191f7 ⑤):默认仅移除(数据保留)——确认钮「Remove」落库
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(conn.hideWorkspace).toHaveBeenCalledWith('p2', false));
     await waitFor(() => expect(conn.workspaces).toHaveBeenCalledTimes(2)); // 挂载 1 + 移除后重拉
   });
 

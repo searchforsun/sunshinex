@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowDown, CornerUpLeft, Users, X } from 'lucide-react';
+import { newId } from '../../../../src/ids';
 import type { NavControls } from '../../nav-history';
 import type { Connection } from '../../connection';
 import type { SunxGroupMemberRow, SunxRoomTarget } from '../../connection-types';
@@ -274,7 +275,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         ...(model !== '' ? { model } : {}),
         ...(effort !== '' ? { effort } : {}),
         ...(mode !== '' ? { mode } : {}),
-        clientMsgId: `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        clientMsgId: newId('cmsg'),
       });
       setInput('');
       setMentions([]);

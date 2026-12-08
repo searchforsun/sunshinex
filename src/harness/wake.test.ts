@@ -1,6 +1,6 @@
 // bg-wake 批C：harness 侧三接缝测试——opts.wake 终态分流汇（stopped 不分流、boardDispatch 过滤前）、
 // wakeHint 宿主闸① 装配开关、receipted 消费标记（markReceipted 直置 / markBoardReceipted 板 id →
-// dispatchTag 标签匹配台账行）。
+// 板 id 本名标签匹配台账行,2026-12-08 统一 id 后 dispatchTag 单点退役）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -37,9 +37,9 @@ test('未注入 wake（CLI 形态）：不分流、无提示', () => {
 test('receipted：markReceipted/isReceipted/markBoardReceipted', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bgwake1-'));
   const h = buildHarness(root);
-  const t = h.tasks.submit({ kind: 'subagent', label: 'task-t3', boardDispatch: true, ownerRun: 'fork:m1' });
+  const t = h.tasks.submit({ kind: 'subagent', label: 'bd-3', boardDispatch: true, ownerRun: 'fork:m1' });
   assert.equal(h.tasks.isReceipted(t.id), false);
-  h.tasks.markBoardReceipted(['t3']); // 板 id → dispatchTag 标签匹配台账行
+  h.tasks.markBoardReceipted(['bd-3']); // 板 id 本名匹配台账行 label
   assert.equal(h.tasks.isReceipted(t.id), true);
   const t2 = h.tasks.submit({ kind: 'exec', label: 'c', ownerRun: 'main' });
   h.tasks.markReceipted([t2.id]);

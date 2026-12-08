@@ -2,8 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CodedToolError } from './tools';
-import { slugify } from '../slug';
-import { utcCompactStamp } from '../idstamp';
+import { newId } from '../ids';
 
 /** 后台任务记录（后台任务线规格 D2/D3）：账本可选持久化（会话绑定 <dataDir>/tasks/ledger-<journalId>.jsonl，
  *  submit 全量/finish 增量行、装载重放，见 TaskLedgerRow）；缺省纯内存。输出流式追加 <dataDir>/tasks/<id>.log */
@@ -25,7 +24,7 @@ export interface BackgroundTask {
   /** 停止执行单点（exec=进程 kill、subagent=中断线 abort）；提交方挂载，账本透传——kill 与 abort 两类差异收敛在提交方闭包，账本零 kind 分派 */
   stop?: () => void;
   /** 板任务派发登记（2026-11-03 用户裁定「等待团队任务不进后台任务面」）：teammate 执行板任务时
-   *  向账本登记 dispatchTag 条目，仅供 task_wait/agent_team_task_wait 等待面与台账回执消费——
+   *  向账本登记板 id 本名条目（2026-12-08 统一 id 后 dispatchTag 单点退役），仅供 task_wait/agent_team_task_wait 等待面与台账回执消费——
    *  GUI 后台任务面（/tasks 端点 + bg-task 直播事件）按此标过滤，团队任务的呈现归任务板。
    *  落在 task 对象随 submit 行持久化，账本重放后仍携带 */
   boardDispatch?: boolean;
@@ -112,9 +111,10 @@ export class TaskRegistry {
     }
   }
 
-  /** 板任务终态回执标记：板 id → dispatchTag 标签匹配 boardDispatch 台账行（teammate execute 登记口径） */
+  /** 板任务终态回执标记：板 id 匹配 boardDispatch 台账行（teammate execute 登记口径=label=板 id 本名，
+   *  2026-12-08 统一 id 后 dispatchTag 单点退役） */
   markBoardReceipted(boardIds: readonly string[]): void {
-    const tags = new Set(boardIds.flatMap((id) => [id, /^t\d+$/.test(id) ? `task-${id}` : id]));
+    const tags = new Set(boardIds);
     for (const t of this.tasks.values()) {
       if (t.boardDispatch === true && tags.has(t.label)) t.receipted = true;
     }
@@ -211,8 +211,9 @@ export class TaskRegistry {
   }
 
   submit(input: { kind: 'exec' | 'subagent'; label: string; title?: string; ownerRun?: string; boardDispatch?: boolean }): BackgroundTask {
-    const gen = (): string =>
-      `${slugify(input.label, { max: 16, fallback: input.kind })}-${utcCompactStamp()}-${Math.random().toString(36).slice(2, 6)}`;
+    // 统一 id(2026-12-08 用户裁定「前缀_UUIDv4」):task_<uuid>——旧「label slug16-UTC stamp-4 位尾」
+    // 方言退役(label 全称由本记录 label/title 列承载,id 只做标识);撞 id/日志文件重掷循环保留兜底
+    const gen = (): string => newId('task');
     let id = gen();
     while (this.tasks.has(id) || fs.existsSync(path.join(this.tasksDir, 'tasks', `${id}.log`))) id = gen();
     const outputFilePath = path.join(this.tasksDir, 'tasks', `${id}.log`);
@@ -298,33 +299,23 @@ export class TaskRegistry {
   }
 
   /**
-   * id 归一单点(task_wait/task_stop 共用):模型按板 id/委派 id 调等待与停止是高频调用形态(真机
-   * t5,t6,t7,t8 全量报错)。台账 id=slug(label)+ts+rand,板任务 label=dispatchTag(板 id):
-   * - 旧 tN 恢复档:标签 task-tN → 台账 id 形如 task-tN-<ts>-<rand>,按 task-tN- 前缀命中;
-   * - 新方言(2026-10-19「t1/t2 无意义」裁决)task-<业务段>-<随机码>:标签=板 id,台账 id 再带
-   *   时间戳随机尾,且台账业务段截 16(slug 方言)——板 id 超长时按其 slug16 前缀唯一命中;
-   *   多命中取最近提交(重派发后旧条目让位);
-   * 直接命中优先;无前缀命中原样透传由调用面报 INVALID_ARG
+   * id 归一单点(task_wait/task_stop 共用)：直接命中优先。统一 id(2026-12-08 用户裁定
+   * 「前缀_UUIDv4」)后 id 恒 41 字符,模型截抄前缀宽容——task_<uuid 形态> ≥8 字符按前缀命中,
+   * 多命中取最近提交(重派发后旧条目让位);旧 tN/slug16 方言特判随统一 id 退役(旧档不迁移)。
+   * 无前缀命中原样透传由调用面报 INVALID_ARG
    */
   resolveId(id: string): string {
     // 「task <id>」前缀容错(2026-11-17 用户实测「taskid 不对,停止报错重试两次」):exec 转后台/
     //   提交回执原文是「task <id> started / moved to background: task <id>」,模型照抄带前缀形态
     //   传 task_stop/task_wait 的 taskId——剥前缀归一本名,首调即中,免 INVALID_ARG 重试。
-    //   台账 id 恒无空格(slug/tN),「task 」带空格前缀不可能 legit,剥离零误伤
+    //   台账 id 恒无空格(统一 id/历史 slug 均无),「task 」带空格前缀不可能 legit,剥离零误伤
     const bare = /^task\s+(.+)$/.exec(id.trim());
     if (bare !== null) id = bare[1]!;
     if (this.tasks.has(id)) return id;
-    const legacy = /^(?:task-)?(t\d+)$/.exec(id);
-    const modern = /^task-[a-z0-9][a-z0-9-]*-[a-z0-9]{4}$/.exec(id);
-    let prefix: string | null = null;
-    if (legacy !== null) prefix = `task-${legacy[1]}-`;
-    else if (modern !== null) {
-      // 台账业务段截 16(slug 方言):板 id 超 16 时台账 id 以其 slug16 形态存在,前缀照 slug16 取
-      const short = slugify(id, { max: 16, fallback: '' });
-      prefix = `${short.length > 0 ? short : id}-`;
-    }
-    if (prefix !== null) {
-      const hits = this.list().filter((t) => t.id.startsWith(prefix));
+    // 前缀命中门槛:≥8 字符且是 task_<hex/连字符> 形态(≥8 防裸 'task_'/'task_8' 全量误吞,
+    // 形态门挡历史 slug/未知方言误命中——未知 id 一律透传报错,不静默猜)
+    if (id.length >= 8 && /^task_[0-9a-f-]+$/.test(id)) {
+      const hits = this.list().filter((t) => t.id.startsWith(id));
       if (hits.length > 0) return hits.reduce((a, b) => (b.startedAt > a.startedAt ? b : a)).id;
     }
     return id;

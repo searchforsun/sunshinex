@@ -114,7 +114,7 @@ test('run：建会话/设强度/标题/提交/记录成功（done→succeeded）
   const released: string[] = [];
   const ex = new ScheduleExecutor({ createSession: () => ({ ok: true, value: { sessionId: 's1' } }), getSession: () => session as never, releaseSession: (id) => released.push(id), activeSessionId: () => undefined }, store);
   const runId = ex.run(j, 'schedule', 5)!;
-  assert.ok(runId.startsWith('run-'));
+  assert.ok(runId.startsWith('run_'));
   assert.equal(session.effort, 'high');
   assert.deepEqual(session.submitted, ['检查']);
   const run = store.get('j')!.runs[0]!;
@@ -174,7 +174,7 @@ test('run：submit 失败释放会话、清出生档/meta 并记录 failed', () 
   const released: string[] = [];
   const ex = new ScheduleExecutor({ createSession: () => ({ ok: true, value: { sessionId: 's1' } }), getSession: () => session as never, releaseSession: (id) => released.push(id), activeSessionId: () => undefined }, store);
   const runId = ex.run(j, 'manual')!;
-  assert.ok(runId.startsWith('run-'));
+  assert.ok(runId.startsWith('run_'));
   assert.deepEqual(released, ['s1']);
   assert.deepEqual(jidFiles(dir), [], '出生 journal/meta 应被清除');
   const run = store.get('j')!.runs[0]!;
@@ -200,7 +200,7 @@ test('run：root default 解析 + mode/activate 透传 + setEffort', () => {
     activeSessionId: () => undefined,
   }, store);
   const runId = ex.run(j, 'manual')!;
-  assert.ok(runId.startsWith('run-'));
+  assert.ok(runId.startsWith('run_'));
   assert.equal(calls.length, 1);
   assert.equal(calls[0]!.root, defaultScratchRoot());
   assert.deepEqual(calls[0]!.opts, { mode: 'full-access', activate: false });
@@ -322,7 +322,7 @@ test('run：ensureJournalMinted/meta 写失败也不抛，释放并记录 failed
   const exA = new ScheduleExecutor({ createSession: () => ({ ok: true, value: { sessionId: 's1' } }), getSession: () => mintSession as never, releaseSession: (id) => releasedA.push(id), activeSessionId: () => undefined }, store);
   let runId: string | undefined;
   assert.doesNotThrow(() => { runId = exA.run(j, 'manual'); });
-  assert.ok(runId !== undefined && runId.startsWith('run-'));
+  assert.ok(runId !== undefined && runId.startsWith('run_'));
   assert.deepEqual(releasedA, ['s1']);
   assert.deepEqual(jidFiles(dir), []);
   const runA = store.get('j')!.runs[0]!;
@@ -338,7 +338,7 @@ test('run：ensureJournalMinted/meta 写失败也不抛，释放并记录 failed
   const exB = new ScheduleExecutor({ createSession: () => ({ ok: true, value: { sessionId: 's2' } }), getSession: () => metaSession as never, releaseSession: (id) => releasedB.push(id), activeSessionId: () => undefined }, store);
   let runIdB: string | undefined;
   assert.doesNotThrow(() => { runIdB = exB.run(j, 'manual'); });
-  assert.ok(runIdB !== undefined && runIdB.startsWith('run-'));
+  assert.ok(runIdB !== undefined && runIdB.startsWith('run_'));
   assert.deepEqual(releasedB, ['s2']);
   const runB = store.get('j')!.runs.find((r) => r.id === runIdB)!;
   assert.equal(runB.status, 'failed');
@@ -376,7 +376,7 @@ test('run：通道绑定会话复用（2026-11-25 用户裁定②「定时/唤�
     reuseChannelSession: () => session as never,
   }, store);
   const runId = ex.run(j, 'schedule', 5)!;
-  assert.ok(runId.startsWith('run-'));
+  assert.ok(runId.startsWith('run_'));
   assert.equal(extSubmitted.length, 1, 'submitExternal 直提');
   assert.equal(session.submitted.length, 0, '非 steer');
   assert.equal(created.length, 0, '零建席(复用座)');
@@ -406,7 +406,7 @@ test('run：通道绑定会话复用（2026-11-25 用户裁定②「定时/唤�
     reuseChannelSession: () => session2 as never,
   }, store);
   const id2 = ex2.run(j, 'schedule')!;
-  assert.ok(id2.startsWith('run-'));
+  assert.ok(id2.startsWith('run_'));
   assert.deepEqual(steered, ['检查'], '忙=steer 排队不丢');
   assert.equal(created.length, 0, '忙路径同样零建席');
 });
@@ -435,7 +435,7 @@ test('run：SUNX 目标发给已有会话（不建席）——透传强度/模�
     activeSessionId: () => undefined,
     sunxTargetSession: (jid) => (jid === 'sx-jid' ? (session as never) : undefined),
   }, store);
-  assert.ok(ex.run(j, 'schedule', 5)!.startsWith('run-'));
+  assert.ok(ex.run(j, 'schedule', 5)!.startsWith('run_'));
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(calls.ext, ['检查'], 'submitExternal 直提目标会话');
   assert.deepEqual(session.effortCalls, ['high'], '强度透传');

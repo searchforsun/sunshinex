@@ -14,7 +14,7 @@ test('create:生成 teamId 并可读；空名拒绝', () => {
   const reg = new AgentTeamRegistry(new MemoryAgentTeamStore());
   const r = reg.create('Alpha');
   assert.ok(r.ok);
-  assert.match(r.value.teamId, /^team-/);
+  assert.match(r.value.teamId, /^team_[0-9a-f]{8}-/, '统一 id(2026-12-08 前缀_UUIDv4):team_<uuid>');
   assert.equal(reg.get(r.value.teamId)?.name, 'Alpha');
   const bad = reg.create('');
   assert.equal(bad.ok, false);
@@ -36,7 +36,7 @@ test('File store: create 落盘后可新实例读回', () => {
     const reg = new AgentTeamRegistry(new AgentTeamRegistryStore(teamsRoot));
     const r = reg.create('Ship');
     assert.ok(r.ok);
-    assert.match(r.value.teamId, /^team-ship-/);
+    assert.match(r.value.teamId, /^team_[0-9a-f]{8}-/, '统一 id(2026-12-08):团队名不再进 id(旧 team-<slug>-<4尾> 退役)');
     assert.ok(fs.existsSync(path.join(teamsRoot, 'registry.json')));
     const reg2 = new AgentTeamRegistry(new AgentTeamRegistryStore(teamsRoot));
     assert.equal(reg2.get(r.value.teamId)?.name, 'Ship');

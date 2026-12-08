@@ -10,6 +10,7 @@ import type { DaemonFrame } from './daemon-wire';
 import { ScriptedAdapter } from '../model/adapter';
 import type { ModelAdapter } from '../model/adapter';
 import type { ChatRequest, ChatResult } from '../types';
+import { UNIFIED_ID_RE } from '../ids';
 import { SEMANTIC_KEYS, applySettings, loadGlobalSettings, loadProjectSettings, resetSelfFilledSlots, stripJsonComments } from '../config/settings';
 import { approveMcpServer } from '../catalog/approvals';
 
@@ -147,12 +148,12 @@ test('② POST /session/new：合法 root 200 回 sessionId=s1 且置激活；�
 
     // 合法创建：sun-{项目摘要12}-{随机8} 形态、置激活、daemon.get 可达（s<n> 单调草档已退役）
     const sid = await ctx.newSession();
-    assert.match(sid, /^sun-[0-9a-f]{12}-[0-9a-f]{8}$/, '会话 id 形态：sun-项目摘要-随机段（2026-10-23 用户裁定）');
+    assert.match(sid, UNIFIED_ID_RE, '会话 id 统一形态 sess_<uuid>（2026-12-08 用户裁定,旧 sun-摘要-随机 2026-10-23 方言退役）');
     assert.equal(daemon.activeId(), sid, '创建即置激活');
     assert.equal(daemon.get(sid)?.root, path.resolve(tmp), 'get() 回会话且 root 为解析后绝对路径');
     const second = (await (await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: tmp }) })).json()) as { ok: boolean; sessionId: string };
     assert.equal(second.ok, true, '同 root 多会话允许');
-    assert.match(second.sessionId, /^sun-[0-9a-f]{12}-[0-9a-f]{8}$/, '第二会话同形态');
+    assert.match(second.sessionId, UNIFIED_ID_RE, '第二会话同形态');
     assert.notEqual(second.sessionId, sid, '随机段两会话不同号');
     assert.equal(daemon.activeId(), second.sessionId, '最近创建者激活');
 
@@ -535,7 +536,7 @@ test('⑩ pty 全链：分配→WS 回环→断线重连重放→DELETE kill(幂
     const alloc = await fetch(`${base}/session/${sid}/pty`, { method: 'POST', headers: AUTH, body: JSON.stringify({ cols: 80, rows: 24 }) });
     assert.equal(alloc.status, 200, 'POST /session/:id/pty 应 200');
     const { ptyId } = (await alloc.json()) as { ptyId: string };
-    assert.match(ptyId, /^pty-[0-9a-f]{6}-\d+$/, 'ptyId 方言 pty-<启动段>-<n>(跨重启唯一)');
+    assert.match(ptyId, /^pty-[0-9a-f-]+\d+$/, 'ptyId 方言 pty-<启动段>-<n>(跨重启唯一;启动段=randomUuid 统一单点 2026-12-08)');
     const nf = await fetch(`${base}/session/sX/pty`, { method: 'POST', headers: AUTH, body: '{}' });
     assert.equal(nf.status, 404, '未知会话分配 → 404');
 

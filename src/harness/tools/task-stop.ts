@@ -6,35 +6,31 @@ import { CodedToolError, RegisteredTool } from '../tools';
 import type { BackgroundTask, TaskRegistry, TaskStopReason } from '../tasks';
 import type { TeamRegistry } from '../../taskboard/teammate';
 import { BOARD_TERMINAL } from '../../taskboard/model';
-import { dispatchTag, type TaskBoard } from '../../taskboard/board';
+import type { TaskBoard } from '../../taskboard/board';
 import { fail, ok, type Result } from '../../result';
 
 function receipt(stdout: string): { exitCode: number; stdout: string; stderr: string; timedOut: boolean } {
   return { exitCode: 0, stdout, stderr: '', timedOut: false };
 }
 
-/** 板键：原生 id、旧档 task-tN、或台账 label（dispatchTag）反查 */
+/** 板键：原生 id 直查，或台账 label（=板派发登记的板 id 本名）反查（2026-12-08 统一 id 后
+ *  旧档 task-tN 补前缀方言随 dispatchTag 单点退役） */
 function boardKeyOf(board: TaskBoard, tasks: TaskRegistry, rawId: string): string | undefined {
   const snap = board.snapshot().tasks;
   if (snap[rawId] !== undefined) return rawId;
-  const legacy = /^task-(t\d+)$/.exec(rawId);
-  if (legacy !== null && snap[legacy[1]] !== undefined) return legacy[1];
   const ledger = tasks.get(tasks.resolveId(rawId));
   if (ledger === undefined) return undefined;
   if (snap[ledger.label] !== undefined) return ledger.label;
-  const fromTag = /^task-(t\d+)$/.exec(ledger.label);
-  if (fromTag !== null && snap[fromTag[1]] !== undefined) return fromTag[1];
   return undefined;
 }
 
-/** 板任务对应的台账条目：resolveId(板 id / dispatchTag) 优先，external-cli 标签兜底 */
+/** 板任务对应的台账条目：resolveId(板 id) 优先，external-cli 标签兜底 */
 function ledgerForBoard(tasks: TaskRegistry, boardKey: string, rawId: string): BackgroundTask | undefined {
-  const tag = dispatchTag(boardKey);
-  for (const id of [rawId, boardKey, tag]) {
+  for (const id of [rawId, boardKey]) {
     const hit = tasks.get(tasks.resolveId(id));
     if (hit !== undefined) return hit;
   }
-  const labels = new Set([tag, `external-${boardKey}`]);
+  const labels = new Set([boardKey, `external-${boardKey}`]);
   const hits = tasks.list().filter((t) => labels.has(t.label));
   if (hits.length === 0) return undefined;
   return hits.reduce((a, b) => (b.startedAt > a.startedAt ? b : a));

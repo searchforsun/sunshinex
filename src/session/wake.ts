@@ -28,12 +28,11 @@ export function resolveWakeName(
   return t.label !== 'subagent' ? t.label : undefined;
 }
 
-/** 登记任务 → 唤醒引用。板任务板名解析键=台账 label（=dispatchTag 形态）：遗留 task-tN 命中宿主
- *  锚定正则剥前缀归一命中板，新方言板 id 原样透传直接命中 board.tasks 键——账本 id（slug-时间戳-
- *  随机尾）两种形态都不是，恒 miss；boardRef 同用 label（TaskBoardTab 定位 resolveId 面直接命中） */
+/** 登记任务 → 唤醒引用。板任务板名解析键=台账 label（=板派发登记的板 id 本名，2026-12-08 统一 id
+ *  后旧 task-tN 方言退役）：boardRef 即板 id（TaskBoardTab 定位 resolveId 面直接命中） */
 export function toWakeRefs(
   tasks: ReadonlyArray<{ id: string; kind: 'exec' | 'subagent'; label: string; title?: string; boardDispatch?: boolean }>,
-  boardTitleOf: (dispatchTag: string) => string | undefined,
+  boardTitleOf: (boardTaskId: string) => string | undefined,
 ): WakeRef[] {
   return tasks.map((t) => {
     if (t.boardDispatch === true) {

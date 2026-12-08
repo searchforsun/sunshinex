@@ -4,7 +4,7 @@ import { relTime } from '../ui-util';
 import { t } from '../i18n';
 import { Clock, Folder, Keyboard, Search, Settings, Zap } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
-import { fuzzyHit, sessionMetaLine, wsName } from './project-menu-util';
+import { fuzzyHit, sessionMetaLine, visibleWorkspaces, wsName } from './project-menu-util';
 import { SearchCatBar, SearchSectionHead, useSearchListNav } from '../search-kit';
 import { SETTINGS_SEARCH_ITEMS } from '../settings/settings-search';
 import type { SettingsSearchItem } from '../settings/settings-search';
@@ -74,7 +74,8 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
   const [cat, setCat] = useState<SearchCat>('all');
   const inputRef = useRef<HTMLInputElement>(null);
   const q = query.trim();
-  const projects = (rows ?? []).filter((r) => fuzzyHit(wsName(r) + ' ' + r.slug, query));
+  // 项目行同侧栏渲染门(2026-12-08 裁定③:0 会话/hidden 行不入 PROJECTS——会话仍可经 Sessions 组搜到)
+  const projects = visibleWorkspaces(rows ?? []).filter((r) => fuzzyHit(wsName(r) + ' ' + r.slug, query));
   const sessions = (allSessions ?? [])
     .filter((r) => fuzzyHit((r.title ?? r.firstUser ?? '') + ' ' + r.id, query))
     .sort((a, b) => b.updatedAt - a.updatedAt)

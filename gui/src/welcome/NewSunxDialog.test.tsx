@@ -262,10 +262,11 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     render(<Harness conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Choose workspace project', '选择工作区项目') }));
     const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
-    // 远程行前缀 Monitor(C2 前缀图标分流;basename 显示,ssh:// 前缀不示);默认锚行不带图标
+    // 远程行前缀 Monitor(C2 前缀图标分流;basename 显示,ssh:// 前缀不示);默认锚行同带 Monitor
+    // (cde6e19a 推翻 12-07「默认锚无图标」:此电脑语义与选中条一致)
     const remRow = within(menu).getByRole('menuitem', { name: 'proj' });
     expect(remRow.querySelector('.proj-remote')).not.toBeNull();
-    expect(within(menu).getByRole('menuitem', { name: bi('Default workspace', '默认工作区') }).querySelector('svg')).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: bi('Default workspace', '默认工作区') }).querySelector('svg')).not.toBeNull();
     fireEvent.click(remRow); // 选中远程工作区(确认链零改口)
     expect(screen.queryByRole('menu')).toBeNull();
     fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '戊' } });
