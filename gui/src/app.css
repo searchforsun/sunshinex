@@ -207,7 +207,8 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 .workspace-item:hover .ws-row-actions,
 .workspace-item:focus-within .ws-row-actions { opacity: 1; pointer-events: auto; }
 .ws-row-actions > * { position: relative; }
-/* G8e-T1 三面①组头 active(row.root===activeRoot 加类):竖 accent 条+bg-2——会话行 active 同款 */.sx-group-head.active { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+/* 组头 active(当前会话所属组)底色退役(2026-12-08 用户裁定「sunshinex 的选中灰色背景」去掉)——
+   G8e-T1 的 8% 灰底与各处 transparent 中和规则一并清出 */
 /* G8e-T1 补:chevron 旋转过渡(旋角由组件内联 transform 落,类只承载过渡) */.sx-chevron { display: inline-flex; flex: none; color: var(--fg-icon); transition: transform 0.15s ease; }.sx-session-row { display: flex; width: 100%; align-items: center; gap: 6px; padding: 4px 12px 4px 34px; color: var(--fg); text-align: left; border-radius: var(--radius-sm); }
 /* G14.2xx 组内「显示更多」尾行:与会话行同位(left 4/pad 24)、弱化灰 */
 .session-more { display: block; width: 100%; text-align: left; padding: 4px 12px 4px 34px; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); cursor: pointer; border-radius: var(--radius-sm); } .session-more:hover { color: var(--fg-secondary); background: color-mix(in srgb, var(--fg) 6%, transparent); } /* G14.190 文字 x=38 与项目名 s 对齐;2026-10-27 修编辑残缺:此处曾残留 .sx-session-row 的孤儿声明体+悬空闭括号(141 行同名规则已有同款声明),postcss 解析整表失败 */.sx-session-row:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
@@ -707,7 +708,6 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
   border-radius: var(--radius-sm);
 }
 .sx-session-row:hover .attach,.sx-session-row:focus-within .attach { opacity: 1; }.sx-group-head.active {
-  background: var(--surface-soft);
   border-radius: var(--radius-composer); /* G14.204 */
 }
 
@@ -1418,7 +1418,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* 项目行只在鼠标落上时 hover;打开会话不回亮所属组行(避免重复高亮) *//* 2026-10-23 用户裁定:项目行 hover 无底色,只有行尾按钮各自高亮 */
 .workspace-item:hover > .workspace-row {
   background: transparent;
-}.sx-group-head:hover, .sx-group-head.active, .sx-group-head.active { background: transparent; }
+}.sx-group-head:hover { background: transparent; }
 
 /* G10-C10 分区节奏统一:品牌/新对话/分区头/列表间距成比例,不再挤作一团 */.sx-new-chat { margin: 0 8px 5px; }.sx-side-head { padding: 0 8px; margin: 3px 0 2px; }.sx-groups { margin: 0; padding: 0 4px; }.recent-list { margin: 0; padding: 0 4px 8px 4px; } /* G14.190 */
 
@@ -1800,7 +1800,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   color: var(--fg-icon);
   opacity: 0;
   transition: transform var(--dur-basic) var(--ease-enter), opacity var(--dur-basic) var(--ease-enter);
-}.sx-side-head-btn:hover .sx-side-chev { opacity: 1; }.sx-side-chev.open { transform: rotate(90deg); }.sx-side-head-btn .sx-iconbtn { margin-left: 0; }.sx-group-head { margin-block: 1px; }.sx-session-row { margin-block: 1px; }.workspace-item { margin-block: 1px; } /* 2026-10-22 用户裁定:所有 hover 行间隔 1px,工作区行不与相邻行贴边 */.workspace-item:has(> .workspace-row .sx-group-head.active) > .workspace-row { background: transparent; }.sx-group-head.active { background: transparent; }
+}.sx-side-head-btn:hover .sx-side-chev { opacity: 1; }.sx-side-chev.open { transform: rotate(90deg); }.sx-side-head-btn .sx-iconbtn { margin-left: 0; }.sx-group-head { margin-block: 1px; }.sx-session-row { margin-block: 1px; }.workspace-item { margin-block: 1px; } /* 2026-10-22 用户裁定:所有 hover 行间隔 1px,工作区行不与相邻行贴边 */
 
 
 /* G10-C19 分区头动作钮:hover 显示(PROJECTS 头的 + ;RECENTS 头的 New chat 常显) */.sx-side-head-btn .sx-iconbtn { opacity: 0; transition: opacity var(--dur-basic) var(--ease-enter); }
@@ -5781,12 +5781,11 @@ body:has(.sx-drawer-wide) .sx-wincontrols { visibility: hidden; }
 /* ===== 亮色灰阶再提亮(2026-12-01 反馈轮:主菜单 / 侧栏各页 / 定时任务仍有偏深灰块) =====
    ①--surface-soft 令牌已由 #ececec 提至 #f2f2f2(见顶部亮色令牌块,四套亮色配色同步调浅)——
    工具行/变更行/DAG 节点/产物缩略图/搜索分类 chip/频道卡外壳随令牌一次性变亮;
-   ②亮色下仍以 8–9% 前景混色铺底的选中态与小型静态块(页签/会话行/组头/设置导航/命令面板行/
+   ②亮色下仍以 8–9% 前景混色铺底的选中态与小型静态块(页签/会话行/设置导航/命令面板行/
    chip/权限档位/插件类型/kbd/时分轮高亮带)统一降到 6%;导航类悬停由 8% 降到 5%,选中仍强于悬停;
-   暗色全部不动。 */
+   暗色全部不动。(组头 .sx-group-head.active 底色已随 2026-12-08 用户裁定整体退役,不入本组) */
 [data-theme='light'] :is(
   .sx-tab.active,
-  .sx-group-head.active,
   .sx-session-row.active,
   .sx-settings-nav-item.active,
   .cmd-item.active,
