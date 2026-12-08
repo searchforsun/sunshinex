@@ -277,21 +277,24 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                       >
                         {row.sessionCount}
                       </button>
-                      {/* 组头 ⋯ 移除钮(2026-10-23 用户裁定:hover 显形 sx-iconbtn 同款,居新会话钮左侧;点击弹「移除」) */}
-                      <button
-                        type="button"
-                        aria-label={`workspace actions ${row.slug}`}
-                        className="sx-iconbtn"
-                        data-tip={t('Workspace actions', '工作区操作')}
-                        onMouseDown={(e) => e.stopPropagation()} // 锚钮自身不触发 document 外点收(toggle 不被击穿)
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const r = e.currentTarget.getBoundingClientRect();
-                          setRemoveAsk((v) => (v?.slug === row.slug ? null : { slug: row.slug, x: Math.round(r.right), y: Math.round(r.bottom) }));
-                        }}
-                      >
-                        <MoreHorizontal size={14} strokeWidth={1.75} />
-                      </button>
+                      {/* 组头 ⋯ 操作钮(2026-10-23 用户裁定:hover 显形 sx-iconbtn 同款,居新会话钮左侧;
+                          2026-12-08 用户裁定「远程控制不显示编辑/删除/移除按钮」:暴露面整钮收起) */}
+                      {!isRemoteExpose() && (
+                        <button
+                          type="button"
+                          aria-label={`workspace actions ${row.slug}`}
+                          className="sx-iconbtn"
+                          data-tip={t('Workspace actions', '工作区操作')}
+                          onMouseDown={(e) => e.stopPropagation()} // 锚钮自身不触发 document 外点收(toggle 不被击穿)
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const r = e.currentTarget.getBoundingClientRect();
+                            setRemoveAsk((v) => (v?.slug === row.slug ? null : { slug: row.slug, x: Math.round(r.right), y: Math.round(r.bottom) }));
+                          }}
+                        >
+                          <MoreHorizontal size={14} strokeWidth={1.75} />
+                        </button>
+                      )}
                       {/* 组头目录钮(2026-10-23 用户裁定):⋯ 与新会话之间——开当前会话/项目第一会话的
                           目录页签 */}
                       {root !== undefined && (
@@ -393,14 +396,15 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             })}
           </ul>
         </div>
-        {removeAsk !== null && (
+        {removeAsk !== null && !isRemoteExpose() && (
           <SessionRowMenu
             x={removeAsk.x}
             y={removeAsk.y}
             onClose={() => setRemoveAsk(null)}
             items={[
               // 重命名(公共项目组件 C2):use-rename-workspace 单点弹窗,宿主按行装配;conn 缺
-              // 写面=项不渲染(降级)。renameAsk 带整行回抛(slug 寻址+预填名宿主自取)
+              // 写面=项不渲染(降级)。renameAsk 带整行回抛(slug 寻址+预填名宿主自取)。
+              // 远程暴露面整菜单收起(2026-12-08 用户裁定「远程控制不显示编辑/删除/移除按钮」)
               ...(onRenameWorkspace !== undefined
                 ? [
                     {

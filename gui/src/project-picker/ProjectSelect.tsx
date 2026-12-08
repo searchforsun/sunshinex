@@ -255,7 +255,7 @@ export function ProjectSelect({
                   默认锚行不出(非实体项目);conn 缺 renameWorkspace=不出(降级)。role=menuitem+
                   haspopup/expanded=menu 内级联子菜单项的 ARIA 正形(裸 role=button 打破 menu
                   父子——审查 M-2) */}
-              {canRename && !isDefault && (
+              {canRename && !isDefault && !isRemoteExpose() && (
                 <button
                   type="button"
                   role="menuitem"
@@ -293,7 +293,7 @@ export function ProjectSelect({
           x={rowMenu.x}
           y={rowMenu.y}
           onClose={() => setRowMenu(null)}
-          items={[
+          items={!isRemoteExpose() ? [
             {
               id: 'edit',
               label: t('Edit workspace project', '编辑工作区项目'),
@@ -321,7 +321,7 @@ export function ProjectSelect({
                   },
                 ]
               : []),
-          ]}
+          ] : []}
         />
       )}
       {/* 删除项目弹窗(2026-12-08 用户裁定语义「项目删除=删除下拉选项;绑定的 [项目][通道]
