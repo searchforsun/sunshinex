@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pencil, PlugZap } from 'lucide-react';
+import { Pencil, PlugZap, Trash2 } from 'lucide-react';
 import { RemoteStatusBadge } from '../sidebar/project-menu-util';
 import { t } from '../i18n';
 import { errText, isRemoteExpose } from '../ui-util';
-import { ConfirmDeleteButton, EmptyState, ErrorBanner, ModalShell } from './components';
+import { EmptyState, ErrorBanner, ModalShell } from './components';
 import { RemoteHostForm } from './RemoteHostForm';
 import type { RemoteHost, RemoteHostInput } from '../connection-types';
 
@@ -50,17 +50,16 @@ interface RemoteHostsPaneProps {
 }
 
 export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps): JSX.Element {
-  /** 主机清单(null=首拉中);loadError=清单拉取失败;delError=删除失败行内提示(2026-12-07
-   *  用户裁定「只显示状态标」:连接态错误一律只落状态点(⨯+hover 原因),卡内不铺错误文案;
-   *  删除 409(带引用)是操作反馈非状态,保留单行瞬态提示) */
+  /** 主机清单(null=首拉中);loadError=清单拉取失败(2026-12-08 删除错误转弹窗内错误行,
+   *  行内 delError 位退役) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [delError, setDelError] = useState<{ id: string; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null); // 行级操作在途(测试/删除共用单门——单行在途即全列禁再发,防并发写竞态)
   const [modal, setModal] = useState<PaneModal | null>(null);
-  /** 删除阻断弹窗(2026-12-08 用户裁定「删除主机弹窗显示关联项目名称,否则阻断」):409 refs
-   *  名单在座=列项目名+阻断(无删除钮),先删关联项目再删主机 */
-  const [refsDlg, setRefsDlg] = useState<{ name: string; refs: string[] } | null>(null);
+  /** 删除确认弹窗(2026-12-08 用户裁定「删除按钮直接弹出二次确认弹窗,不用再显示红色按钮,
+   *  不然就变成三次确认」):单击删除图标即弹(确认态);确认时 409 refs 在座=转阻断态
+   *  (逐行项目名,仅「知道了」——先删关联项目再删主机) */
+  const [confirmDlg, setConfirmDlg] = useState<{ host: RemoteHost; phase: 'confirm' | 'blocked'; refs: string[]; busy: boolean; error: string } | null>(null);
 
   /** 读面单拉(重试钮/tick 重拉/写面成功后回源共用单点;失败落 loadError 错误条) */
   const load = useCallback((): void => {
@@ -95,26 +94,24 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
     );
   };
 
-  /** 删除:二次确认=ConfirmDeleteButton 单点(两段武装,ProvidersPane 同件);失败=行内瞬态提示
-   *  (带引用服务端 409 拒链文案原样——操作反馈面,非状态显示)。2026-12-08 用户裁定「删除主机
-   *  弹窗显示关联项目名称,否则阻断」:409 refs 名单在座=阻断弹窗(逐行项目名,无删除钮) */
-  const deleteHost = (h: RemoteHost): void => {
-    if (busyId !== null) return;
-    setBusyId(h.id);
-    setDelError(null);
-    conn.remoteHostDelete(h.id).then(
+  /** 删除:确认弹窗(原 ConfirmDeleteButton 两段武装退役——单击图标即弹 ModalShell);确认面
+   *  「删除」真正发删:409 refs 在座=弹窗转阻断态(逐行项目名,仅「知道了」),其余错误=弹窗
+   *  内错误行(重试面),成功=关弹窗+清单回源 */
+  const confirmDelete = (): void => {
+    if (confirmDlg === null || confirmDlg.busy) return;
+    setConfirmDlg({ ...confirmDlg, busy: true, error: '' });
+    conn.remoteHostDelete(confirmDlg.host.id).then(
       () => {
-        setBusyId(null);
+        setConfirmDlg(null);
         load();
       },
       (err: unknown) => {
-        setBusyId(null);
         const refs = (err as Error & { refs?: unknown }).refs;
         if (Array.isArray(refs) && refs.length > 0 && refs.every((r) => typeof r === 'string')) {
-          setRefsDlg({ name: h.name, refs });
+          setConfirmDlg({ ...confirmDlg, phase: 'blocked', refs, busy: false, error: '' });
           return;
         }
-        setDelError({ id: h.id, text: errText(err) });
+        setConfirmDlg({ ...confirmDlg, busy: false, error: errText(err) });
       },
     );
   };
@@ -201,13 +198,19 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   >
                     <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
-                  <ConfirmDeleteButton
-                    icon
-                    ariaLabel={`${t('Delete', '删除')} ${h.name}`}
-                    dataTip={t('Delete', '删除')}
+                  {/* 删除(2026-12-08 用户裁定「删除按钮直接弹出二次确认弹窗,不用再显示红色
+                      按钮,不然就变成三次确认」):单击即弹确认 ModalShell(承载引用时弹窗转
+                      阻断列表),两段武装红钮退役 */}
+                  <button
+                    type="button"
+                    className="sx-iconbtn"
+                    aria-label={`${t('Delete', '删除')} ${h.name}`}
+                    data-tip={t('Delete', '删除')}
                     disabled={busyId !== null}
-                    onConfirm={() => deleteHost(h)}
-                  />
+                    onClick={() => setConfirmDlg({ host: h, phase: 'confirm', refs: [] })}
+                  >
+                    <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
                 </span>
               </div>
               {/* 信息竖排块:连接目标(用户@主机:端口,mono)/认证形态/远端系统(test 面 uname 探测
@@ -234,11 +237,6 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   </div>
                 )}
               </div>
-              {/* 删除失败瞬态提示(2026-12-07 用户裁定「只显示状态标」:连接态错误一律只落状态点
-                  ⨯,hover 状态点见最近原因;此行仅删除 409 等操作反馈,随下次操作清除) */}
-              {delError !== null && delError.id === h.id && delError.text !== '' && (
-                <div className="sx-provider-warn sx-remote-host-row-error" role="alert">{delError.text}</div>
-              )}
               {/* 测试/初始化阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段
                   测试结果,从上到下显示;报错信息不一直显示」):最近一次尝试逐行 ✓/•/✗,随阶段
                   帧流式补行;level=ok 完成/run 进行中/err 失败(错误归属所在阶段,不再铺整卡) */}
@@ -291,30 +289,51 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
           )}
         </ModalShell>
       )}
-      {/* 删除阻断弹窗(2026-12-08 用户裁定「弹窗内显示项目名称,否则阻断禁用删除」):409 refs
-          在座=逐行项目名+仅「知道了」关闭(无删除路径——先删关联项目再删主机) */}
-      {refsDlg !== null && (
+      {/* 删除确认弹窗(2026-12-08 用户裁定「直接弹出二次确认弹窗,不用再显示红色按钮」):
+          confirm 态=取消/删除(红,不可恢复提示);确认时 409 refs 在座=转 blocked 态(逐行
+          项目名,仅「知道了」——先删关联项目再删主机) */}
+      {confirmDlg !== null && (
         <ModalShell
-          title={t(`Delete host · ${refsDlg.name}`, `删除主机 · ${refsDlg.name}`)}
-          onClose={() => setRefsDlg(null)}
+          title={t(`Delete host · ${confirmDlg.host.name}`, `删除主机 · ${confirmDlg.host.name}`)}
+          onClose={() => { if (!confirmDlg.busy) setConfirmDlg(null); }}
           modifier="sx-turn-confirm"
           portal
           closeButton={false}
         >
           <div className="sx-turn-confirm-body">
-            <p>{t('This host is referenced by the following projects — remove them first, then delete the host:', '以下项目仍引用该主机——请先移除/切换这些项目的工作区,再删除主机:')}</p>
-            <ul className="sx-turn-confirm-files">
-              {refsDlg.refs.map((r) => (
-                <li key={r}>
-                  <span>{r}</span>
-                </li>
-              ))}
-            </ul>
+            {confirmDlg.phase === 'confirm' ? (
+              <>
+                <p>{t(`Delete host "${confirmDlg.host.name}" (${confirmDlg.host.host})? This cannot be undone.`, `删除主机「${confirmDlg.host.name}」(${confirmDlg.host.host})?此操作不可恢复。`)}</p>
+                {confirmDlg.error !== '' && <p className="sx-turn-confirm-note" style={{ color: 'var(--err)' }}>{confirmDlg.error}</p>}
+              </>
+            ) : (
+              <>
+                <p>{t('This host is referenced by the following projects — remove them first, then delete the host:', '以下项目仍引用该主机——请先移除/切换这些项目的工作区,再删除主机:')}</p>
+                <ul className="sx-turn-confirm-files">
+                  {confirmDlg.refs.map((r) => (
+                    <li key={r}>
+                      <span>{r}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
           <div className="sx-turn-confirm-actions">
-            <button type="button" onClick={() => setRefsDlg(null)}>
-              {t('Got it', '知道了')}
-            </button>
+            {confirmDlg.phase === 'blocked' ? (
+              <button type="button" onClick={() => setConfirmDlg(null)}>
+                {t('Got it', '知道了')}
+              </button>
+            ) : (
+              <>
+                <button type="button" disabled={confirmDlg.busy} onClick={() => setConfirmDlg(null)}>
+                  {t('Cancel', '取消')}
+                </button>
+                <button type="button" className="sx-danger-solid" disabled={confirmDlg.busy} onClick={confirmDelete}>
+                  {confirmDlg.busy ? t('Deleting…', '删除中…') : t('Delete', '删除')}
+                </button>
+              </>
+            )}
           </div>
         </ModalShell>
       )}

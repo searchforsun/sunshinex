@@ -143,54 +143,39 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); // 保存成功关弹窗
   });
 
-  it('删除 409:带引用拒绝=错误行透服务端中文(「仍有工作区引用(slug 列表)…」原文,进该行卡不挂 pane 横幅),行不摘', async () => {
-    const { deleteCalls } = setup({ deleteReject: new Error('仍有工作区引用该主机(web-a、web-b):请先移除或切换相关工作区后再删除') });
+  it('删除 409:单击删除图标即弹确认 ModalShell;确认时带引用拒绝=弹窗转阻断列表(逐行项目名+「知道了」),行不摘', async () => {
+    const refsErr = Object.assign(new Error('仍有工作区引用该主机(web-a、web-b):请先移除或切换相关工作区后再删除'), { refs: ['web-a', 'web-b'] });
+    const { deleteCalls } = setup({ deleteReject: refsErr });
     expect(await screen.findByText('web-01')).toBeDefined();
-    const del = screen.getByRole('button', { name: bi('Delete web-01', '删除 web-01') });
-    fireEvent.click(del); // 一击=武装(ConfirmDeleteButton 单点,icon 形态 aria 恒定)
-    expect(del.className).toContain('sx-del-confirm');
-    expect(deleteCalls).toEqual([]); // 武装态不发包
-    fireEvent.click(del); // 二击生效
-    // db-01 fixture 行本就带池观测 error alert——定位「带目标文案」的那条(web-01 行卡内)
-    const alert = await waitFor(() => {
-      const hit = screen.getAllByRole('alert').find((a) => a.textContent?.includes('仍有工作区引用该主机(web-a、web-b)'));
-      expect(hit).toBeDefined();
-      return hit!;
-    });
-    expect(alert.textContent).toContain('请先移除或切换相关工作区后再删除');
-    expect(screen.getByText('web-01')).toBeDefined(); // 409=档案未删,行留列
-    expect(deleteCalls).toEqual(['h1']);
-  });
-
-  it('删除二次确认翻转(ConfirmDeleteButton 单点):一击武装不发请求;失焦解除;再武装+确认才真删', async () => {
-    const { deleteCalls } = setup();
-    expect(await screen.findByText('web-01')).toBeDefined();
-    const del = screen.getByRole('button', { name: bi('Delete web-01', '删除 web-01') });
-    fireEvent.click(del); // 一击:武装(sx-del-confirm),零请求
-    expect(del.className).toContain('sx-del-confirm');
-    expect(deleteCalls).toEqual([]);
-    fireEvent.blur(del); // 失焦解除
-    expect(del.className).not.toContain('sx-del-confirm');
-    expect(deleteCalls).toEqual([]);
-    fireEvent.click(del); // 再走一遍:二击才真删
-    fireEvent.click(del);
+    fireEvent.click(screen.getByRole('button', { name: bi('Delete web-01', '删除 web-01') })); // 单击即弹(两段红钮退役)
+    const dlg = await screen.findByRole('dialog');
+    expect(dlg.textContent).toContain('web-01'); // 确认面带目标主机名
+    expect(screen.getByRole('button', { name: bi('Delete', '删除') })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: bi('Delete', '删除') })); // 确认面真删
     await waitFor(() => expect(deleteCalls).toEqual(['h1']));
+    // 409 refs 在座=弹窗转阻断态:逐行项目名(alias 名单)+仅「知道了」
+    expect(await screen.findByText('web-a')).toBeDefined();
+    expect(screen.getByText('web-b')).toBeDefined();
+    expect(screen.getByRole('button', { name: bi('Got it', '知道了') })).toBeDefined();
+    expect(screen.queryByRole('button', { name: bi('Delete', '删除') })).toBeNull();
+    expect(screen.getByText('web-01')).toBeDefined(); // 409=档案未删,行留列
   });
 
-  it('删除确认 3s 超时自动复位:超时后解除武装,再点需重新翻转(不发请求)', async () => {
+  it('删除二次确认(单击图标即弹 ModalShell):取消关闭零请求;再开确认真删+关弹窗', async () => {
     const { deleteCalls } = setup();
-    await screen.findByText('web-01'); // 清单沉降走真定时器(fake 段内不做异步等待)
-    vi.useFakeTimers();
-    try {
-      const del = screen.getByRole('button', { name: bi('Delete web-01', '删除 web-01') });
-      fireEvent.click(del);
-      expect(del.className).toContain('sx-del-confirm');
-      act(() => { vi.advanceTimersByTime(3000); }); // 3s 超时
-      expect(del.className).not.toContain('sx-del-confirm'); // 复位
-      expect(deleteCalls).toEqual([]); // 超时=未删
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(await screen.findByText('web-01')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: bi('Delete web-01', '删除 web-01') }));
+    const dlg = await screen.findByRole('dialog');
+    expect(screen.getByRole('button', { name: bi('Delete', '删除') })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: bi('Cancel', '取消') }));
+    expect(deleteCalls).toEqual([]); // 取消不发
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: bi('Delete web-01', '删除 web-01') }));
+    await screen.findByRole('dialog');
+    fireEvent.click(screen.getByRole('button', { name: bi('Delete', '删除') }));
+    await waitFor(() => expect(deleteCalls).toEqual(['h1']));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    void dlg;
   });
 
   it('测试钮:图标钮行级禁用(在途禁再发)→成功重拉刷状态点', async () => {

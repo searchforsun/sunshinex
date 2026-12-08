@@ -27,7 +27,7 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 import { urlOf } from '../daemon-wire';
 import { projectsRoot } from '../../config/data-dir';
-import { remotePathStrict } from '../../config/root-scheme';
+import { isRemoteRoot, parseRemoteRoot, remotePathStrict } from '../../config/root-scheme';
 import { posixDirname, remoteJoin } from '../remote-route';
 import type { HostStore, RemoteHost } from './host-store';
 import type { PoolEntryPhase, RemoteChannel, RemoteTestStage } from './connection-pool';
@@ -196,15 +196,34 @@ export function handleHostsDelete(io: RemoteHostsHandlerIo, res: http.ServerResp
   if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: `远程主机档案不存在:${id}` });
   const refs = io.hosts.referencingWorkspaces(id);
   if (refs.length > 0) {
-    // 引用名解析(别名优先回 slug):host-store 只持 slug,名称读注册档 name 键(读不到回 slug)
+    // 引用名解析(2026-12-08 用户裁定「显示成名称,不然用户怎么找」):别名优先;无别名回 root
+    // 尾段(remote=远端路径尾段,本地=路径尾段)——slug 是内部折叠键,用户对不上号
     const refNames = refs.map((slug) => {
+      let alias = '';
+      let root: string | undefined;
       try {
-        const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), slug, 'data', 'workspace.json'), 'utf8')) as { name?: unknown };
-        const nm = typeof raw?.name === 'string' ? raw.name.trim() : '';
-        return nm !== '' ? nm : slug;
+        const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), slug, 'data', 'workspace.json'), 'utf8')) as { name?: unknown; root?: unknown };
+        if (typeof raw?.name === 'string') alias = raw.name.trim();
+        if (typeof raw?.root === 'string' && raw.root.length > 0) root = raw.root;
       } catch {
-        return slug;
+        // 无档:回 slug
       }
+      if (alias !== '') return alias;
+      if (root !== undefined) {
+        if (isRemoteRoot(root)) {
+          try {
+            const p = parseRemoteRoot(root).path.replace(/\/+$/, '');
+            const base = p.slice(p.lastIndexOf('/') + 1);
+            if (base !== '') return base;
+          } catch {
+            // 畸形 URI:回 slug
+          }
+        } else {
+          const base = path.basename(root.replace(/[\\/]+$/, ''));
+          if (base !== '') return base;
+        }
+      }
+      return slug;
     });
     return io.send(res, 409, { error: `仍有工作区引用该主机(${refNames.join('、')}):请先移除或切换相关工作区后再删除`, refs: refNames });
   }
@@ -225,6 +244,9 @@ export async function handleHostsTest(io: RemoteHostsHandlerIo, res: http.Server
   if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
   if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: `远程主机档案不存在:${id}` });
   if (io.pool.channelIfReady(id) !== undefined) {
+    // 快路径(已连接在座):重置台账为单条结论+广播(2026-12-08 用户裁定「点击测试连接没有
+    // 反应」——在座臂也要有本轮反馈,GUI 阶段行即时刷新)
+    io.pool.noteStages?.(id, 'ok', '已连接——连接正常');
     return io.send(res, 200, { ok: true, state: 'ready' as const });
   }
   if (io.pool.ensure === undefined) {
