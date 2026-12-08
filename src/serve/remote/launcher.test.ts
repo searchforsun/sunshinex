@@ -160,7 +160,8 @@ function fakeClient(opts: { home: string; launchVersionOverride?: string; launch
       // 拉起:spawn 真 node server.cjs(deployed 产物;版本 env 与命令注入值同源)
       if (cmd.includes('server.cjs')) {
         assert.ok(cmd.startsWith('env SUNSHINEX_REMOTE_VERSION='), `拉起命令版本前缀形态不符:${cmd}`);
-        assert.ok(cmd.includes(`bash -lc 'exec node ~/.sunshinex/remote/server.cjs'`), `拉起命令形态不符:${cmd}`);
+        // 2026-12-08 自动安装:PATH 前置守卫(自装 node 目录在才 export)+ exec node
+        assert.ok(cmd.includes(`bash -lc '[ -d "$HOME/.sunshinex/node/bin" ] && export PATH="$HOME/.sunshinex/node/bin:$PATH"; exec node ~/.sunshinex/remote/server.cjs'`), `拉起命令形态不符:${cmd}`);
         const version = opts.launchVersionOverride ?? /SUNSHINEX_REMOTE_VERSION='([^']*)'/.exec(cmd)?.[1] ?? '';
         const serverPath = path.join(home, '.sunshinex', 'remote', 'server.cjs');
         const child = spawn(process.execPath, [serverPath], {
@@ -341,10 +342,11 @@ test('⑦ bundle 缺失中文报错(bundleDir 无产物 → pnpm bundle:remote �
   await assert.rejects(launcher(fc.client), /远程 server bundle 缺失.*pnpm bundle:remote/);
 });
 
-test('⑧ launchCommand 形态锚:env 版本前缀 + bash -lc exec node(禁 PTY 由裸 exec 保证)', () => {
+test('⑧ launchCommand 形态锚:env 版本前缀 + PATH 前置守卫 + bash -lc exec node(禁 PTY 由裸 exec 保证)', () => {
   const cmd = launchCommand('1.2.3');
   assert.ok(cmd.startsWith(`env SUNSHINEX_REMOTE_VERSION='1.2.3' bash -lc`), cmd);
-  assert.ok(cmd.includes(`'exec node ~/.sunshinex/remote/server.cjs'`), cmd);
+  // 2026-12-08 自动安装:自装 node 目录守卫前置(目录缺=空操作,登录 PATH 零改动)
+  assert.ok(cmd.includes(`'[ -d "$HOME/.sunshinex/node/bin" ] && export PATH="$HOME/.sunshinex/node/bin:$PATH"; exec node ~/.sunshinex/remote/server.cjs'`), cmd);
   // 版本值带单引号的极端形态经 shq 转义不破命令
   assert.ok(launchCommand(`a'b`).includes(`'a'\\''b'`));
   // ensureDeployed 直接 import 锚(部署语义单测在 deployer.test,此处只锚装配面引用真实存在)

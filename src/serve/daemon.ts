@@ -360,8 +360,12 @@ export class GuiDaemon {
       // bundleDir 透传(2026-12-07 安装包实测「安装根 dist-remote 缺失」三修根因):缺省**不落
       // CWD 兜底**——显式值会整体旁路 launcher 候选链(模块锚/resources 平铺/resourcesPath/
       // CWD 四候选),打包应用 CWD 恒=安装目录 → 恒指安装根(重装即清)→ 恒报缺失;undefined 时
-      // 由 launcher.ts 候选链自决(链尾自带 CWD 兜底),opts.remoteBundleDir 仅测试/显式覆盖用
-      { launcher: createLauncher({ bundleDir: opts.remoteBundleDir }) },
+      // 由 launcher.ts 候选链自决(链尾自带 CWD 兜底),opts.remoteBundleDir 仅测试/显式覆盖用。
+      // onHostEvent=远程 node 自动安装初始化进度帧(remote-hosts 直发,GUI 状态点 hover 可见)
+      {
+        launcher: createLauncher({ bundleDir: opts.remoteBundleDir }),
+        onHostEvent: () => this.broadcastFrame({ kind: 'config-changed', resource: 'remote-hosts', scope: 'global', root: null }),
+      },
     );
     // 启动自动重连(2026-12-07 用户裁定「重启时自动触发重连,不要等报错」):daemon 起池即对全部
     // enabled 主机 fire-and-forget ensure——状态点随连接落定自翻(ready 绿/error 红带最近错误),

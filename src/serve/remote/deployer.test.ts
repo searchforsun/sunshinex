@@ -184,23 +184,95 @@ test('sha256 不符自动重传一次:首写损坏被复核拦下,重传后过;�
   }
 });
 
-test('node 缺失 / 版本过低 / bash 缺失:归一化中文错误含安装指引', async () => {
+test('node 缺失 / 版本过低 / bash 缺失(autoNode=false 钉死报错臂):归一化中文错误含安装指引', async () => {
   const fx = archiveFixture();
   try {
-    // node 缺失(exec 非 0)
-    const { conn } = fakeConn({ probe: { code: 127, stdout: '', stderr: 'bash: node: command not found' } });
-    await assert.rejects(ensureDeployed(conn, fx.archive), /node ≥ 22/, '错误须含版本要求');
-    await assert.rejects(ensureDeployed(conn, fx.archive), /安装|升级/, '错误须含安装指引');
+    // node 缺失(exec 非 0;stdout 带 marker=home 可提取,autoNode=false 下不触发自动安装)
+    const { conn } = fakeConn({ probe: { code: 127, stdout: 'SUNX_HOME=/home/t\n', stderr: 'bash: node: command not found' } });
+    await assert.rejects(ensureDeployed(conn, fx.archive, { autoNode: false }), /node ≥ 22/, '错误须含版本要求');
+    await assert.rejects(ensureDeployed(conn, fx.archive, { autoNode: false }), /安装|升级/, '错误须含安装指引');
     // node 过低(探测成功但 major < 22;marker 在,版本行旧)
     const { conn: c2 } = fakeConn({ probe: { code: 0, stdout: 'SUNX_HOME=/home/t\nv18.19.0\n', stderr: '' } });
-    await assert.rejects(ensureDeployed(c2, fx.archive), /版本过低/);
-    await assert.rejects(ensureDeployed(c2, fx.archive), /v18\.19\.0/, '错误带实探版本');
-    // bash 缺失(127 + bash 线索)
+    await assert.rejects(ensureDeployed(c2, fx.archive, { autoNode: false }), /版本过低/);
+    await assert.rejects(ensureDeployed(c2, fx.archive, { autoNode: false }), /v18\.19\.0/, '错误带实探版本');
+    // bash 缺失(127 + bash 线索;marker 无 → home 缺,即便 autoNode=true 也不装(home 落点未知))
     const { conn: c3 } = fakeConn({ probe: { code: 127, stdout: '', stderr: 'bash: command not found' } });
     await assert.rejects(ensureDeployed(c3, fx.archive), /bash/);
     // 探测输出异常(无 HOME 无版本)
     const { conn: c4 } = fakeConn({ probe: { code: 0, stdout: '', stderr: '' } });
     await assert.rejects(ensureDeployed(c4, fx.archive), /node ≥ 22/);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('自动安装(2026-12-08 用户裁定「初次连接提供一个初始化的过程」):node 缺失→下载→上传→解包→重探→部署走通', async () => {
+  const fx = archiveFixture();
+  const { conn, remote } = fakeConn({ probe: { code: 127, stdout: 'SUNX_HOME=/home/t\n', stderr: 'bash: node: command not found' } });
+  // 假件:uname -s/-m 探测;解包命令视为「安装成功」→ 后续 node --version 探测转自装版本
+  const untarCmds: string[] = [];
+  const origExec = conn.exec.bind(conn);
+  let installed = false;
+  (conn as { exec: typeof conn.exec }).exec = async (cmd) => {
+    if (cmd === 'uname -s') return { code: 0, stdout: 'Linux\n', stderr: '' };
+    if (cmd === 'uname -m') return { code: 0, stdout: 'x86_64\n', stderr: '' };
+    if (cmd.includes('tar -xzf')) {
+      untarCmds.push(cmd);
+      installed = true;
+      return { code: 0, stdout: '', stderr: '' };
+    }
+    if (installed && cmd.includes('node --version')) return { code: 0, stdout: 'SUNX_HOME=/home/t\nv22.14.0\n', stderr: '' };
+    return origExec(cmd);
+  };
+  try {
+    const progress: string[] = [];
+    const r = await ensureDeployed(conn, fx.archive, {
+      fetchTarball: async (url) => {
+        assert.ok(url.includes('node-'), '下载 url=发行包形态');
+        return Buffer.from('NODE_TARBALL_BYTES');
+      },
+      onNodeInstallProgress: (m) => progress.push(m),
+    });
+    assert.deepEqual(r, { version: '0.8.0', launched: true }, '安装后部署走通');
+    // tarball 上传到远程暂居位 + 解包命令(落自装目录,strip-components=1,后清理)
+    assert.ok(remote.sftpWrites.includes('/home/t/.sunshinex/node.tar.gz'), 'tarball 先 SFTP 上传');
+    assert.equal(untarCmds.length, 1, '解包恰一次');
+    assert.ok(untarCmds[0]!.includes("mkdir -p '/home/t/.sunshinex/node'"), '解包落自装目录');
+    assert.ok(untarCmds[0]!.includes('--strip-components=1'), '自带目录布局剥壳');
+    assert.ok(untarCmds[0]!.includes("rm -f '/home/t/.sunshinex/node.tar.gz'"), '解包后清理 tarball');
+    assert.ok(progress.length > 0, '进度回调有步骤');
+    // 拉起命令含 PATH 前置守卫(自装 node 优先)
+    assert.ok(remote.execCalls.some((c) => c.includes('.sunshinex/node/bin')), '探测/验证命令带自装目录 PATH 前置');
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('自动安装不可治愈臂不装:bash 缺失/架构不支持落手动指引;解包失败报归一化错误', async () => {
+  const fx = archiveFixture();
+  try {
+    // bash 缺失(marker 无 → home 缺 → 即便缺 node 也不安装)
+    const { conn } = fakeConn({ probe: { code: 127, stdout: '', stderr: 'bash: command not found' } });
+    await assert.rejects(ensureDeployed(conn, fx.archive), /bash: command not found/);
+    // 架构不支持(uname -m 未知;探测臂仍回 127 缺 node 让流程走到 uname)
+    const { conn: c2 } = fakeConn({ probe: { code: 127, stdout: 'SUNX_HOME=/home/t\n', stderr: 'bash: node: command not found' } });
+    (c2 as { exec: typeof c2.exec }).exec = async (cmd) => {
+      if (cmd.includes('node --version')) return { code: 127, stdout: 'SUNX_HOME=/home/t\n', stderr: 'bash: node: command not found' };
+      if (cmd === 'uname -s') return { code: 0, stdout: 'Linux\n', stderr: '' };
+      if (cmd === 'uname -m') return { code: 0, stdout: 'mips\n', stderr: '' };
+      return { code: 0, stdout: '', stderr: '' };
+    };
+    await assert.rejects(ensureDeployed(c2, fx.archive), /架构不支持自动安装/);
+    // 解包失败(tar 非 0;探测臂同样回 127 缺 node 让流程走到 tar)
+    const { conn: c3 } = fakeConn({ probe: { code: 127, stdout: 'SUNX_HOME=/home/t\n', stderr: 'bash: node: command not found' } });
+    (c3 as { exec: typeof c3.exec }).exec = async (cmd) => {
+      if (cmd.includes('node --version')) return { code: 127, stdout: 'SUNX_HOME=/home/t\n', stderr: 'bash: node: command not found' };
+      if (cmd === 'uname -s') return { code: 0, stdout: 'Linux\n', stderr: '' };
+      if (cmd === 'uname -m') return { code: 0, stdout: 'x86_64\n', stderr: '' };
+      if (cmd.includes('tar -xzf')) return { code: 2, stdout: '', stderr: 'tar: something bad' };
+      return { code: 0, stdout: '', stderr: '' };
+    };
+    await assert.rejects(ensureDeployed(c3, fx.archive, { fetchTarball: async () => Buffer.from('X') }), /远程解包 Node\.js 失败/);
   } finally {
     fx.cleanup();
   }

@@ -33,6 +33,8 @@
  */
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { PROTOCOL_VERSION } from './protocol';
 
 /** 裸 ssh2 连接级访问器(部署面最小缝;Task 6 池侧从 ssh2 Client 造出,测试注假件)。 */
@@ -71,15 +73,98 @@ const VERSION_BASENAME = 'version';
 /** 探测要求:远程登录 shell PATH 内 node 主版本 ≥ 22(spec §5 远程前提;package engines 同值)。 */
 const MIN_NODE_MAJOR = 22;
 
+/** ---------- 远程 node 自动安装(2026-12-08 用户裁定「初次连接提供一个初始化的过程,远程
+ *  准备环境」:node 缺失/过旧不再只报错,首次连接自动准备环境) ----------
+ *  策略(免 sudo,不碰系统包管理器——不改动用户系统环境):桌面侧下载 nodejs.org/dist 官方
+ *  linux tar.gz(钉版 LTS;~/.sunshinex/remote-node-cache 本地缓存,重装主机零重复下载)→
+ *  SFTP 上传远程 ~/.sunshinex/node.tar.gz → 远程 tar 解包到 ~/.sunshinex/node(--strip-
+ *  components=1,自带目录布局)→ 探测/拉起命令 PATH 前置 $HOME/.sunshinex/node/bin(守卫式:
+ *  目录在才前置,远程登录 PATH 本身零改动)。架构 uname -m 映射 x86_64→x64 / aarch64|arm64→
+ *  arm64;其余(macOS/Alpine musl/罕见架构)落手动指引错误——装不了就不装,绝不碰系统。 */
+export const LOCAL_NODE_DIR = '.sunshinex/node';
+const NODE_REMOTE_VERSION = 'v22.14.0';
+
+/** 探测/拉起共用的 PATH 前置守卫(自装 node 优先于系统 PATH;目录缺=空操作;launcher 拉起
+ *  命令同源消费)。 */
+export function nodePathPrepend(): string {
+  return `[ -d "$HOME/${LOCAL_NODE_DIR}/bin" ] && export PATH="$HOME/${LOCAL_NODE_DIR}/bin:$PATH";`;
+}
+
+/** 探测失败分类(NodeEnvError.installable):true=node 缺失(127/command not found)或版本
+ *  过旧——自动安装可治愈;false=bash 缺失/输出异常等环境级问题(装 node 治不了,保留手动
+ *  指引)。home=marker 提取的 HOME(可安装臂的解包落点;缺失=''时不可安装)。 */
+export class NodeEnvError extends Error {
+  constructor(message: string, readonly installable: boolean, readonly home: string) {
+    super(message);
+  }
+}
+
+/** uname -m → nodejs.org 发行包架构段(null=不支持自动安装的架构)。 */
+export function nodeArchOf(unameM: string): 'x64' | 'arm64' | null {
+  const m = unameM.trim().toLowerCase();
+  if (m === 'x86_64' || m === 'amd64' || m === 'x64') return 'x64';
+  if (m === 'aarch64' || m === 'arm64') return 'arm64';
+  return null;
+}
+
+/** 缺省下载面:官方 dist tar.gz + 本地缓存(~/.sunshinex/remote-node-cache;命中即读零下载)。 */
+async function fetchNodeTarball(url: string, cacheFile: string): Promise<Buffer> {
+  fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+  if (fs.existsSync(cacheFile)) return fs.readFileSync(cacheFile);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Node.js 发行包下载失败(HTTP ${res.status}):${url}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  fs.writeFileSync(cacheFile, buf);
+  return buf;
+}
+
+export interface NodeInstallOpts {
+  /** 远程 HOME(探测臂 marker 提取;解包落点与 tarball 暂存都拼在这下面) */
+  home: string;
+  /** tarball 下载注入缝(测试桩;缺省 https 下载+本地缓存) */
+  fetchTarball?: (url: string) => Promise<Buffer>;
+  /** 步骤进度(池侧转写档案 lastError+广播,GUI 状态点 hover 可见) */
+  onProgress?: (msg: string) => void;
+}
+
+/** 远程安装 node(免 sudo;头注策略):下载/缓存→上传→解包→自装目录探测复核。 */
+export async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promise<{ home: string; nodeVersion: string }> {
+  const progress = (m: string): void => opts.onProgress?.(m);
+  progress('检测远程架构…');
+  const [kernel, machine] = [await conn.exec('uname -s'), await conn.exec('uname -m')];
+  if (kernel.stdout.trim() !== 'Linux') {
+    throw new Error(`远程自动安装仅支持 Linux 远程机(实探 ${kernel.stdout.trim() || '未知'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org 或系统包管理器)后重试`);
+  }
+  const arch = nodeArchOf(machine.stdout);
+  if (arch === null) {
+    throw new Error(`远程架构不支持自动安装(实探 ${machine.stdout.trim() || '未知'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org)后重试`);
+  }
+  progress(`下载 Node.js ${NODE_REMOTE_VERSION}(${arch})发行包…`);
+  const url = `https://nodejs.org/dist/${NODE_REMOTE_VERSION}/node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`;
+  const cacheFile = path.join(os.homedir(), '.sunshinex', 'remote-node-cache', `node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`);
+  const tarball = opts.fetchTarball !== undefined ? await opts.fetchTarball(url) : await fetchNodeTarball(url, cacheFile);
+  progress('上传 Node.js 到远程机(数十 MB,视网络需数十秒)…');
+  const home = opts.home.replace(/\/+$/, '');
+  const tgz = `${home}/.sunshinex/node.tar.gz`;
+  const nodeDir = `${home}/${LOCAL_NODE_DIR}`;
+  await conn.sftpWrite(tgz, tarball);
+  progress('远程解包…');
+  const untar = await conn.exec(`mkdir -p ${shq(nodeDir)} && tar -xzf ${shq(tgz)} -C ${shq(nodeDir)} --strip-components=1 && rm -f ${shq(tgz)}`);
+  if (untar.code !== 0) {
+    throw new Error(`远程解包 Node.js 失败(退出码 ${untar.code},stderr:${untar.stderr.trim().slice(0, 200) || '(空)'}):请确认远程机有 tar/gzip 后重试`);
+  }
+  const verify = await conn.exec(`bash -lc '${nodePathPrepend()} node --version'`);
+  const vLine = verify.stdout.split(/\r?\n/).map((l) => l.trim()).find((l) => /^v\d+/.test(l));
+  const major = vLine !== undefined ? Number(vLine.slice(1).split('.')[0]) : NaN;
+  if (verify.code !== 0 || Number.isNaN(major) || major < MIN_NODE_MAJOR) {
+    throw new Error(`自动安装后 node 仍不可用(${verify.stderr.trim().slice(0, 120) || vLine || '(无输出)'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
+  }
+  return { home: opts.home, nodeVersion: vLine! };
+}
+
 /** sh 单引号安全引用(pool 同款惯例;' → '\'' 转义)。 */
 function shq(v: string): string {
   return `'${v.replace(/'/g, `'\\''`)}'`;
-}
-
-/** 归一化探测错误:统一中文 + 安装指引(简报 Step 7 锚「缺 bash/node<22 → 归一化错误含指引」)。 */
-function probeError(detail: string, seenVersion?: string): Error {
-  const ver = seenVersion !== undefined ? `,实探 ${seenVersion}` : '';
-  return new Error(`远程 node 环境不可用(${detail}${ver}):sunshinex 远程 server 需要 bash 登录 shell 且 PATH 内 node ≥ ${MIN_NODE_MAJOR}——请在远程机安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org 或系统包管理器)并确认登录 shell 可直接运行 node,然后重试`);
 }
 
 /** HOME 提取 marker(行首前缀):bash -lc 是登录 shell,/etc/profile、~/.bash_profile 的任何
@@ -88,25 +173,32 @@ function probeError(detail: string, seenVersion?: string): Error {
  *  行提取;marker 缺失即探测输出异常归一化报错,绝不拿噪音行凑数。 */
 const HOME_MARKER = 'SUNX_HOME=';
 
+/** 归一化错误文案尾缀(手动安装指引;自动安装臂仅在安装也失败时才把底层错误透给用户)。 */
+function probeGuidance(): string {
+  return `sunshinex 远程 server 需要 bash 登录 shell 且 PATH 内 node ≥ ${MIN_NODE_MAJOR}——请在远程机安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org 或系统包管理器)并确认登录 shell 可直接运行 node,然后重试`;
+}
+
 /** 探测一趟取回 HOME 与 node 版本(登录 shell:继承用户完整 PATH,spec §5「解决非交互 PATH
- *  短板」同口径)。HOME 按 SUNX_HOME= marker 前缀行提取(头注:profile 噪音防线,I-1),
- *  node 版本按 ^v\d+ 行识别(自带噪音免疫)。返回 {home, nodeVersion};node 缺失/过旧/
- *  marker 缺失 → 归一化错误。 */
+ *  短板」同口径;PATH 前置守卫=自装 node 目录优先,node 缺失/过旧抛 NodeEnvError(installable
+ *  标注能否自动安装治愈)。HOME 按 SUNX_HOME= marker 前缀行提取(头注 I-1),node 版本按
+ *  ^v\d+ 行识别(自带噪音免疫);返回 {home, nodeVersion}。 */
 async function probeRemote(conn: DeployConn): Promise<{ home: string; nodeVersion: string }> {
-  const probe = await conn.exec(`bash -lc 'printf "${HOME_MARKER}%s\\n" "$HOME"; node --version'`);
-  if (probe.code !== 0) {
-    throw probeError(`bash -lc 'node --version' 退出码 ${probe.code},stderr:${probe.stderr.trim().slice(0, 200) || '(空)'}`);
-  }
+  const probe = await conn.exec(`bash -lc '${nodePathPrepend()} printf "${HOME_MARKER}%s\\n" "$HOME"; node --version'`);
+  // HOME 解析在退出码判定之前:node 缺失(非 0 退出)时 printf 已吐 marker——可安装臂需要 home
   const lines = probe.stdout.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
   const homeLine = lines.find((l) => l.startsWith(HOME_MARKER));
   const home = homeLine !== undefined ? homeLine.slice(HOME_MARKER.length).trim() : '';
+  if (probe.code !== 0) {
+    const nodeMissing = probe.code === 127 || /command not found/i.test(probe.stderr);
+    throw new NodeEnvError(`远程 node 环境不可用(bash -lc 'node --version' 退出码 ${probe.code},stderr:${probe.stderr.trim().slice(0, 200) || '(空)'}):${probeGuidance()}`, nodeMissing, home);
+  }
   const nodeLine = lines.find((l) => /^v\d+/.test(l));
   const major = nodeLine !== undefined ? Number(nodeLine.slice(1).split('.')[0]) : NaN;
   if (home.length === 0 || Number.isNaN(major)) {
-    throw probeError(`探测输出异常:${JSON.stringify(probe.stdout.slice(0, 200))}`);
+    throw new NodeEnvError(`远程 node 环境不可用(探测输出异常:${JSON.stringify(probe.stdout.slice(0, 200))}):${probeGuidance()}`, false, home);
   }
   if (major < MIN_NODE_MAJOR) {
-    throw probeError(`远程 node 版本过低,需要 node ≥ ${MIN_NODE_MAJOR}`, nodeLine);
+    throw new NodeEnvError(`远程 node 环境不可用(远程 node 版本过低,实探 ${nodeLine},需要 node ≥ ${MIN_NODE_MAJOR}):${probeGuidance()}`, true, home);
   }
   return { home, nodeVersion: nodeLine! };
 }
@@ -146,9 +238,35 @@ async function uploadSwapAndVerify(conn: DeployConn, bundle: Buffer, newPath: st
   throw new Error(`server bundle sha256 复核不符(重传一次后仍不一致):期望 ${expectedSha.slice(0, 16)}…,远程实得 ${lastSha.slice(0, 16)}…——请检查远程磁盘/传输面后重试`);
 }
 
-/** 部署主流程(幂等;并发单飞由池侧保证,见头注)。 */
-export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArchive): Promise<DeployResult> {
-  const { home } = await probeRemote(conn);
+export interface DeployOpts {
+  /** node 探测失败时自动安装(缺省 true——2026-12-08 用户裁定「初次连接提供一个初始化的
+   *  过程,远程准备环境」;测试可显式 false 钉死报错臂/免下载面) */
+  autoNode?: boolean;
+  /** 安装步骤进度(池侧转写档案 lastError+广播) */
+  onNodeInstallProgress?: (msg: string) => void;
+  /** tarball 下载注入缝(测试桩;缺省 https 下载+本地缓存) */
+  fetchTarball?: (url: string) => Promise<Buffer>;
+}
+
+/** 部署主流程(幂等;并发单飞由池侧保证,见头注)。node 缺失/过旧 + autoNode → 先自动安装
+ *  再重探(初始化过程;installable=false 的环境级问题不装,原样报手动指引)。 */
+export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArchive, opts: DeployOpts = {}): Promise<DeployResult> {
+  let probe: { home: string; nodeVersion: string };
+  try {
+    probe = await probeRemote(conn);
+  } catch (e) {
+    if (opts.autoNode !== false && e instanceof NodeEnvError && e.installable && e.home !== '') {
+      opts.onNodeInstallProgress?.(`远程 node 环境不可用,自动安装 Node.js ${NODE_REMOTE_VERSION}…`);
+      probe = await installRemoteNode(conn, {
+        home: e.home,
+        onProgress: opts.onNodeInstallProgress,
+        ...(opts.fetchTarball !== undefined ? { fetchTarball: opts.fetchTarball } : {}),
+      });
+    } else {
+      throw e;
+    }
+  }
+  const { home } = probe;
   // 远程路径按 §3 裁定不经本地 path API:HOME 字符串拼接固定 POSIX 布局(尾斜杠归一)
   const dir = `${home.replace(/\/+$/, '')}/${REMOTE_DIR}`;
   const serverPath = `${dir}/${SERVER_BASENAME}`;

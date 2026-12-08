@@ -26,7 +26,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type * as ssh2 from 'ssh2';
-import { ensureDeployed, type DeployConn, type RemoteServerArchive } from './deployer';
+import { ensureDeployed, nodePathPrepend, type DeployConn, type RemoteServerArchive } from './deployer';
 import { ProtocolSession } from './protocol-session';
 import { RawChannel, type PoolOptions, type RemoteChannel } from './connection-pool';
 
@@ -191,13 +191,16 @@ class LauncherChannel extends RawChannel {
 }
 
 /** 拉起命令(spec §5/controller 裁定):env 前缀注入版本(与部署 manifest 同源)→ bash -lc 登录
- *  shell(exec node,继承用户完整 PATH;~ 由 bash -c 词展开)。禁 PTY 由 conn.exec 裸通道保证。 */
+ *  shell(exec node,继承用户完整 PATH;~ 由 bash -c 词展开)。PATH 前置守卫=自装 node 目录
+ *  (~/.sunshinex/node/bin,自动安装落点)优先于系统 PATH——目录缺=空操作,登录 PATH 零改动。
+ *  禁 PTY 由 conn.exec 裸通道保证。 */
 export function launchCommand(version: string): string {
-  return `env SUNSHINEX_REMOTE_VERSION=${shq(version)} bash -lc 'exec node ~/.sunshinex/remote/server.cjs'`;
+  return `env SUNSHINEX_REMOTE_VERSION=${shq(version)} bash -lc '${nodePathPrepend()} exec node ~/.sunshinex/remote/server.cjs'`;
 }
 
-/** launcher 工厂:产出连接池 PoolOptions.launcher 缝的实现 `(conn) => Promise<RemoteChannel>`。 */
-export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client) => Promise<RemoteChannel> {
+/** launcher 工厂:产出连接池 PoolOptions.launcher 缝的实现 `(conn, hooks) => Promise<RemoteChannel>`
+ *  (hooks.onNodeInstallProgress=远程 node 自动安装步骤进度,池侧转写档案 lastError+广播)。 */
+export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client, hooks?: { onNodeInstallProgress?: (msg: string) => void }) => Promise<RemoteChannel> {
   // bundle 目录解析链(2026-12-06 桌面端实测:CWD=system32 时 path.resolve('dist-remote') 落系统目录——
   // 快捷方式/服务形态无 repo CWD;2026-12-07 安装包实测二修:打包束 __dirname=resources/app-dist,
   // 旧「二级上溯」落安装根而非 resources,双候选全空回退 system32):①模块锚定(<包根>/dist-remote,
@@ -215,10 +218,11 @@ export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client) 
   const found = candidates.find((dir) => fs.existsSync(path.join(dir, 'remote-server.version')));
   const bundleDir = opts.bundleDir ?? (found !== undefined ? found : path.resolve('dist-remote'));
   const onDiag = opts.onDiagnostics ?? (() => {});
-  return async (conn: ssh2.Client): Promise<RemoteChannel> => {
-    // (a) 部署(裸访问器,协议会话建立前;版本档三键对齐即秒级跳过)
+  return async (conn: ssh2.Client, hooks?: { onNodeInstallProgress?: (msg: string) => void }): Promise<RemoteChannel> => {
+    // (a) 部署(裸访问器,协议会话建立前;版本档三键对齐即秒级跳过;node 缺失/过旧=自动安装,
+    //     2026-12-08 用户裁定「初次连接提供一个初始化的过程,远程准备环境」)
     const archive = resolveArchive(bundleDir);
-    await ensureDeployed(deployConnOf(conn), archive);
+    await ensureDeployed(deployConnOf(conn), archive, { onNodeInstallProgress: hooks?.onNodeInstallProgress });
     // (b) 裸 exec 通道拉起(禁 PTY;版本 env 前缀注入)
     const stream = await new Promise<ssh2.ClientChannel>((ok, no) => {
       conn.exec(launchCommand(archive.version), (err, s) => {

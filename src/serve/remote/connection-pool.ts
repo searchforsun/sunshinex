@@ -93,8 +93,11 @@ export interface PoolEntryState {
 }
 
 export interface PoolOptions {
-  /** 部署器注入缝(Task 4):缺省 rawChannelFrom 直接给裸 exec/sftp 面 */
-  launcher?: (conn: ssh2.Client) => Promise<RemoteChannel>;
+  /** 部署器注入缝(Task 4):缺省 rawChannelFrom 直接给裸 exec/sftp 面;hooks.onNodeInstallProgress
+   *  =远程 node 自动安装步骤进度(池侧转写档案 lastError+onHostEvent 广播,GUI hover 可见) */
+  launcher?: (conn: ssh2.Client, hooks?: { onNodeInstallProgress?: (msg: string) => void }) => Promise<RemoteChannel>;
+  /** 主机面事件(自动安装进度转写档案 lastError 后回调;daemon 接 remote-hosts 帧广播) */
+  onHostEvent?: () => void;
   /** SFTP 注入缝:测试注内存假件;生产缺省 ssh2 conn.sftp() */
   sftpFactory?: (conn: ssh2.Client) => Promise<SftpLike>;
   /** 以下参数仅测试调速用:生产缺省=spec §4 值(keepalive 15s×3 / 握手 60s / 闲置 60s / 退避 1s-30s / 心跳 30s×2) */
@@ -492,7 +495,7 @@ interface PoolEntry {
 export class ConnectionPool {
   private readonly entries = new Map<string, PoolEntry>();
   private readonly opts: Required<Pick<PoolOptions, 'readyTimeoutMs' | 'keepaliveIntervalMs' | 'keepaliveCountMax' | 'idleCloseMs' | 'retryBaseMs' | 'retryMaxMs' | 'pingIntervalMs'>> &
-    Pick<PoolOptions, 'launcher' | 'sftpFactory'>;
+    Pick<PoolOptions, 'launcher' | 'sftpFactory' | 'onHostEvent'>;
   private closed = false;
 
   constructor(private readonly store: HostStore, options: PoolOptions = {}) {
@@ -755,11 +758,17 @@ export class ConnectionPool {
       return;
     }
 
-    // channel 落成:launcher 缝(Task 4 部署器)优先,缺省裸 exec/sftp 面
+    // channel 落成:launcher 缝(Task 4 部署器)优先,缺省裸 exec/sftp 面;安装进度钩=entry.error
+    // 转写(hostView lastError 投影=stateOf().error,GUI 状态点 hover 逐步可见)+onHostEvent 广播
     let channel: RemoteChannel;
     try {
       channel = this.opts.launcher !== undefined
-        ? await this.opts.launcher(client)
+        ? await this.opts.launcher(client, {
+            onNodeInstallProgress: (msg) => {
+              entry.error = msg;
+              this.opts.onHostEvent?.();
+            },
+          })
         : this.rawChannelFrom(client);
     } catch (e) {
       settled = true;
@@ -781,6 +790,10 @@ export class ConnectionPool {
     entry.channel = channel;
     entry.retryAttempt = 0;
     entry.state = 'ready';
+    // 初始化进度文本清账(2026-12-08 自动安装:进度经 entry.error 转写,连成就绪=环境就绪,
+    // 残留步骤文案会一直挂在状态点 title 上);广播让 GUI 即时收敛
+    entry.error = undefined;
+    this.opts.onHostEvent?.();
     // 通道级死亡监视(Task 10 自愈③):server 进程死亡(ssh 连接仍活)——协议会话断链经 onLost
     // 回传,先 end Client(onConnectionLost 只拆账本不 end Client:正常断线路径 Client 已死无需
     // end,这里是补刀防「通道死而 Client 活」漏一条池外活连接),再走既有断线重连(退避→launcher
