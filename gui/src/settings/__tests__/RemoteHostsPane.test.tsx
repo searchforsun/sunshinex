@@ -108,9 +108,11 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     expect(dialog).toBeDefined();
     fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'ops' } });
     fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: '10.0.0.8' } });
+    // 缺省 auth=password(2026-12-08 用户裁定「优先使用密码验证」):口令必填,补齐再提交
+    fireEvent.change(screen.getByLabelText(bi('SSH password', 'SSH 密码')), { target: { value: 'pw' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
-    await waitFor(() => expect(createCalls).toEqual([{ name: '10.0.0.8', host: 'ops@10.0.0.8', auth: 'agent' }])); // 组合形态与旧单行输入落档一致
-    await waitFor(() => expect(testCalls).toEqual(['h-new'])); // create 落定才 test(表单内建序)
+    await waitFor(() => expect(createCalls).toEqual([{ name: '10.0.0.8', host: 'ops@10.0.0.8', auth: 'password', password: 'pw' }])); // 组合形态+缺省密码形态
+    await waitFor(() => expect(testCalls).toEqual(['h-new'])); // create 落定才 test(pane 编排:关弹窗→清单重拉→初始化)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); // 成功关弹窗
     expect(hostsCalls.length).toBeGreaterThanOrEqual(2); // onCreated → 清单重拉
   });

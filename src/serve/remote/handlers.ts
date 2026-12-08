@@ -232,11 +232,17 @@ export async function handleHostsTest(io: RemoteHostsHandlerIo, res: http.Server
   }
 }
 
-/** 远端系统描述探测(`uname -sr`,5s 超时):stdout 首行折叠空白截 80 码元;任何失败=undefined
- *  (展示面缺省不显——探测是顺路增强,不是测试结论的一部分)。 */
+/** 远端系统描述探测(2026-12-08 用户裁定「系统识别不到是 ubuntu 版本吗」:发行版名优先——
+ *  /etc/os-release 的 PRETTY_NAME(Ubuntu 26.04.1 LTS 等),读不到回落 uname -sr 内核串;
+ *  5s 超时;stdout 首行折叠空白截 80 码元;任何失败=undefined(展示面缺省不显——探测是顺路
+ *  增强,不是测试结论的一部分)。 */
 async function probeRemoteOs(ch: RemoteChannel): Promise<string | undefined> {
   try {
-    const { execId } = await ch.execStart({ cmd: 'uname -sr', cwd: '/', timeoutMs: 5000 });
+    const { execId } = await ch.execStart({
+      cmd: `bash -lc 'p=""; . /etc/os-release 2>/dev/null && [ -n "$PRETTY_NAME" ] && p="$PRETTY_NAME"; [ -z "$p" ] && p="$(uname -sr)"; printf "%s" "$p"'`,
+      cwd: '/',
+      timeoutMs: 5000,
+    });
     let out = '';
     const r = await ch.execWait(execId, (stream, chunk) => {
       if (stream === 'stdout') out += chunk;

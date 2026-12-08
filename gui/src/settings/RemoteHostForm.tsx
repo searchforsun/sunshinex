@@ -72,11 +72,11 @@ function splitHostField(host: string): { user: string; hostname: string } {
   return at === -1 ? { user: '', hostname: host } : { user: host.slice(0, at), hostname: host.slice(at + 1) };
 }
 
-/** 认证形态选项(auth 三值;标签双语) */
+/** 认证形态选项(auth 三值;标签双语)。密码置顶(2026-12-08 用户裁定「优先使用密码验证」) */
 const AUTH_OPTIONS: ReadonlyArray<{ v: 'agent' | 'key' | 'password'; en: string; zh: string }> = [
-  { v: 'agent', en: 'Agent (ssh-agent)', zh: '代理(ssh-agent)' },
-  { v: 'key', en: 'Key file', zh: '密钥文件' },
   { v: 'password', en: 'Password', zh: '密码' },
+  { v: 'key', en: 'Key file', zh: '密钥文件' },
+  { v: 'agent', en: 'Agent (ssh-agent)', zh: '代理(ssh-agent)' },
 ];
 
 /** 「口令已设置,留空保持」占位(编辑模式 hasPassword/hasPassphrase 布尔驱动) */
@@ -103,7 +103,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   const [hostName, setHostName] = useState(hostPrefill.hostname);
   const [userName, setUserName] = useState(hostPrefill.user);
   const [port, setPort] = useState(initial?.port !== undefined ? String(initial.port) : '');
-  const [auth, setAuth] = useState<'agent' | 'key' | 'password'>(initial?.auth ?? 'agent');
+  const [auth, setAuth] = useState<'agent' | 'key' | 'password'>(initial?.auth ?? 'password'); // 缺省密码优先(2026-12-08 用户裁定)
   const [keyPath, setKeyPath] = useState(initial?.keyPath ?? '');
   /** 口令(auth=password → SSH password;auth=key → key passphrase;agent 无口令不渲染)。
    *  编辑模式按形态回显真值(投影 password/keyPassphrase);切形态回切各自回显值 */

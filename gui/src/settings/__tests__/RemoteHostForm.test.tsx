@@ -66,7 +66,7 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
     expect(screen.getByLabelText(bi('Port (optional)', '端口(可选)'))).toBeDefined();
     expect(screen.getByLabelText(bi('Username', '用户名'))).toBeDefined();
     expect(screen.getByLabelText(bi('Authentication', '认证方式'))).toBeDefined();
-    // 缺省 auth=agent(零配置最少);key 路径不在场
+    // 缺省 auth=password(2026-12-08 用户裁定「优先使用密码验证」);key 路径不在场
     expect(screen.queryByLabelText(bi('SSH key path (optional)', 'SSH 私钥路径(可选)'))).toBeNull();
     // 切 auth=key:key 路径出现,口令=密钥口令;切 auth=password:口令=SSH 密码
     pickAuth('Key file', '密钥文件');
@@ -137,8 +137,9 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     expect(screen.getByText(bi('Port must be an integer between 1 and 65535', '端口必须是 1-65535 的整数'))).toBeDefined();
     expect(onCreate).not.toHaveBeenCalled();
-    // 合法提交但服务端 409 中文:错误行透原文,onCreated 不回调
+    // 合法提交但服务端 409 中文:错误行透原文,onCreated 不回调(缺省 auth=password,须带口令)
     fireEvent.change(screen.getByLabelText(bi('Port (optional)', '端口(可选)')), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(bi('SSH password', 'SSH 密码')), { target: { value: 'p@ss' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     expect(await screen.findByText('同名主机档案已存在:box')).toBeDefined();
     expect(onCreated).not.toHaveBeenCalled();
@@ -159,6 +160,8 @@ describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pan
     expect(onCancel).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'slow' } });
     fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: 'box' } });
+    // 缺省 auth=password:口令必填拦在提交前,补口令再走 busy 锁断言
+    fireEvent.change(screen.getByLabelText(bi('SSH password', 'SSH 密码')), { target: { value: 'p@ss' } });
     const submit = screen.getByRole('button', { name: bi('Add and test', '添加并测试') }) as HTMLButtonElement;
     fireEvent.click(submit);
     await waitFor(() => expect(onCreate).toHaveBeenCalled());

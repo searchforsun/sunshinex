@@ -110,6 +110,8 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     fireEvent.change(within(sshDlg).getByLabelText(bi('Device', '设备')), { target: { value: 'New box' } });
     fireEvent.change(within(sshDlg).getByLabelText(bi('Username', '用户名')), { target: { value: 'u' } }); // C1 拆分:用户名独立行
     fireEvent.change(within(sshDlg).getByLabelText(bi('Host', '主机')), { target: { value: '10.0.0.9' } });
+    // 缺省 auth=password(2026-12-08 用户裁定「优先使用密码验证」):口令必填拦,补口令再提交
+    fireEvent.change(within(sshDlg).getByLabelText(bi('SSH password', 'SSH 密码')), { target: { value: 'pw' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     // 成功:SSH 弹窗收+清单回源+设备下拉自动选中新设备
     await waitFor(() => expect(screen.queryByRole('dialog', { name: bi('Add SSH connection', '添加 SSH 连接') })).toBeNull());
