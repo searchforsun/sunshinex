@@ -165,8 +165,9 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
               <span className="wc-pill-label"><TwoPartLabel text={pickedLabel} /></span>
               {/* 无 ChevronDown(2026-12-08 用户实测「多了一个V图标」:NewSunxDialog 同款选择条无箭头,这颗是多的) */}
             </button>
-            {/* 完整复用(2026-12-08 用户裁定):行 ⋯ 编辑菜单+常驻「添加工作区项目…」入口
-                (project 在场才有——conn 传 renameWorkspace/创建浏览全形) */}
+            {/* 完整复用(2026-12-08 用户裁定「通道 sunx 项目 欢迎页,各个地方这个组件都是一个,
+                数据源也都一样」):行 ⋯ 编辑+删除+常驻「添加工作区项目…」入口——conn 全形
+                (rename/创建/浏览/引用/注销)自 project 穿线,能力缺一即对应功能降级 */}
             {wsOpen && (
               <ProjectSelect
                 rows={workspaceRows.map((r) => ({ ...r, sessionCount: 0 }))}
@@ -177,8 +178,15 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
                   setForm({ ...form, rootText: root });
                   setWsOpen(false);
                 }}
-                {...(project !== undefined && project.conn.renameWorkspace !== undefined
-                  ? { conn: { renameWorkspace: project.conn.renameWorkspace, ...(remoteHosts !== undefined ? { remoteHosts } : {}) } }
+                {...(project !== undefined
+                  ? {
+                      conn: {
+                        ...(project.conn.renameWorkspace !== undefined ? { renameWorkspace: project.conn.renameWorkspace } : {}),
+                        ...(project.conn.workspaceRefs !== undefined ? { workspaceRefs: project.conn.workspaceRefs } : {}),
+                        ...(project.conn.deleteWorkspace !== undefined ? { deleteWorkspace: project.conn.deleteWorkspace } : {}),
+                        ...(remoteHosts !== undefined ? { remoteHosts } : {}),
+                      },
+                    }
                   : remoteHosts !== undefined
                     ? { conn: { remoteHosts } }
                     : {})}

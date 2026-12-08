@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pencil, PlugZap, Trash2 } from 'lucide-react';
-import { RemoteStatusBadge } from '../sidebar/project-menu-util';
+import { RemoteStatusBadge, CardCopy } from '../sidebar/project-menu-util';
 import { t } from '../i18n';
 import { errText, isRemoteExpose } from '../ui-util';
 import { EmptyState, ErrorBanner, ModalShell } from './components';
@@ -207,7 +207,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                     aria-label={`${t('Delete', '删除')} ${h.name}`}
                     data-tip={t('Delete', '删除')}
                     disabled={busyId !== null}
-                    onClick={() => setConfirmDlg({ host: h, phase: 'confirm', refs: [] })}
+                    onClick={() => setConfirmDlg({ host: h, phase: 'confirm', refs: [], busy: false, error: '' })}
                   >
                     <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
@@ -313,6 +313,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   {confirmDlg.refs.map((r) => (
                     <li key={r}>
                       <span>{r}</span>
+                      <CardCopy text={r} label={t('Copy project name', '复制项目名')} />
                     </li>
                   ))}
                 </ul>

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as assert from 'node:assert/strict';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { RemoteHostsPane } from '../RemoteHostsPane';
 import type { RemoteHostsPaneConn } from '../RemoteHostsPane';
 import type { RemoteHost, RemoteHostInput } from '../../connection-types';

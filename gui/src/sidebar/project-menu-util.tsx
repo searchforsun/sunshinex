@@ -622,7 +622,9 @@ export function rowRunning(active: boolean, activeSessionId: string, runningIds:
 
 /** 悬浮卡行内复制钮(2026-11-10 用户裁定「右侧三个复制按钮」):14px 图标+24px 命中盒,
  *  点击写剪贴板原地翻 ✓(2s);失败静默(剪贴板权限被拒时钮无副作用) */
-function CardCopy(props: { text: string; label: string }): JSX.Element {
+/** 复制钮单点(悬浮卡/删除弹窗引用行共用;2026-12-08 用户裁定「每行一个框,右侧加上复制图标」):
+ *  点击写剪贴板,✓ 回显 2s 自复位 */
+export function CardCopy(props: { text: string; label: string }): JSX.Element {
   const [ok, setOk] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const copy = (): void => {

@@ -64,6 +64,10 @@ export interface ProjectCreateConn {
   remoteHostUpdate?(id: string, patch: Partial<RemoteHostInput>): Promise<{ ok: true; host: RemoteHost }>;
   /** 连接测试(缺席=表单只创建不测试) */
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
+  /** 项目引用面/注销(2026-12-08 用户裁定「通道 sunx 项目 欢迎页各个地方组件统一」:通道表单
+   *  project.conn 穿线给内嵌 ProjectSelect 的行菜单删除项;缺席=删除项降级隐藏) */
+  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }>;
+  deleteWorkspace?(slug: string): Promise<{ ok: true }>;
 }
 
 interface ProjectCreateDialogProps {

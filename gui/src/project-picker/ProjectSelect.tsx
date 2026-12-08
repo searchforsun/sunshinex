@@ -4,7 +4,7 @@ import type { RemoteHost } from '../connection';
 import { t } from '../i18n';
 import { isRemoteExpose, pathBasename } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
-import { FolderAddIcon } from '../sidebar/project-menu-util';
+import { FolderAddIcon, CardCopy } from '../sidebar/project-menu-util';
 import { SessionRowMenu } from '../sidebar/session-row-menu';
 import { useRenameWorkspace, workspaceEditSnapshot } from './use-rename-workspace';
 import { ModalShell } from '../settings/components';
@@ -309,7 +309,7 @@ export function ProjectSelect({
               ? [
                   {
                     id: 'delete',
-                    label: t('Delete project', '删除项目'),
+                    label: t('Delete workspace project', '删除工作区项目'),
                     icon: <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />,
                     danger: true,
                     onSelect: () => {
@@ -324,11 +324,11 @@ export function ProjectSelect({
       )}
       {/* 删除项目弹窗(2026-12-08 用户裁定语义「项目删除=删除下拉选项;绑定的 [项目][通道]
           [SUNX] 是会话数据承载,需先删除承载或更换绑定(通道可更换)」):refs 拉取中→会话标题+
-          通道名逐行展示;承载未清(会话>0 或通道引用)=删除钮禁用+清除指引;全清后确认→
-          deleteWorkspace(注销注册,下拉选项移除)→onRemoved 回源 */}
+          通道名逐行展示(每行右侧复制钮);承载未清(会话>0 或通道引用)=只显「知道了」(②裁定
+          禁用删除钮不渲染,避免三次确认观感);全清后确认→deleteWorkspace(注销注册)→onRemoved */}
       {deleteDlg !== null && (
         <ModalShell
-          title={t('Delete project', '删除项目')}
+          title={t('Delete workspace project', '删除工作区项目')}
           onClose={() => setDeleteDlg(null)}
           modifier="sx-turn-confirm"
           portal
@@ -350,6 +350,7 @@ export function ProjectSelect({
                         <li key={c.name}>
                           <span>{c.name}</span>
                           <span className="sx-turn-confirm-tag">{c.platform}</span>
+                          <CardCopy text={c.name} label={t('Copy channel name', '复制通道名')} />
                         </li>
                       ))}
                     </ul>
@@ -364,6 +365,7 @@ export function ProjectSelect({
                       {deleteDlg.refs.sessions.titles.slice(0, 6).map((s, i) => (
                         <li key={i}>
                           <span>{s}</span>
+                          <CardCopy text={s} label={t('Copy session title', '复制会话标题')} />
                         </li>
                       ))}
                     </ul>
@@ -381,26 +383,39 @@ export function ProjectSelect({
             {deleteDlg.error !== '' && <p className="sx-turn-confirm-note" style={{ color: 'var(--err)' }}>{deleteDlg.error}</p>}
           </div>
           <div className="sx-turn-confirm-actions">
-            <button type="button" onClick={() => setDeleteDlg(null)}>
-              {t('Cancel', '取消')}
-            </button>
-            <button
-              type="button"
-              className="sx-danger-solid"
-              disabled={deleteDlg.refs === null || deleteDlg.refs.channels.length > 0 || deleteDlg.refs.sessions.count > 0}
-              title={deleteDlg.refs !== null && (deleteDlg.refs.channels.length > 0 || deleteDlg.refs.sessions.count > 0) ? t('Clear bound channels and sessions first', '请先清除绑定的通道与会话') : undefined}
-              onClick={() => {
-                conn?.deleteWorkspace?.(deleteDlg.slug).then(
-                  () => {
-                    setDeleteDlg(null);
-                    onRemoved?.();
-                  },
-                  (e: unknown) => setDeleteDlg({ ...deleteDlg, error: e instanceof Error ? e.message : String(e) }),
+            {(() => {
+              const blocked = deleteDlg.refs !== null && (deleteDlg.refs.channels.length > 0 || deleteDlg.refs.sessions.count > 0);
+              if (blocked) {
+                return (
+                  <button type="button" onClick={() => setDeleteDlg(null)}>
+                    {t('Got it', '知道了')}
+                  </button>
                 );
-              }}
-            >
-              {t('Delete project', '删除项目')}
-            </button>
+              }
+              return (
+                <>
+                  <button type="button" onClick={() => setDeleteDlg(null)}>
+                    {t('Cancel', '取消')}
+                  </button>
+                  <button
+                    type="button"
+                    className="sx-danger-solid"
+                    disabled={deleteDlg.refs === null}
+                    onClick={() => {
+                      conn?.deleteWorkspace?.(deleteDlg.slug).then(
+                        () => {
+                          setDeleteDlg(null);
+                          onRemoved?.();
+                        },
+                        (e: unknown) => setDeleteDlg({ ...deleteDlg, error: e instanceof Error ? e.message : String(e) }),
+                      );
+                    }}
+                  >
+                    {t('Delete workspace project', '删除工作区项目')}
+                  </button>
+                </>
+              );
+            })()}
           </div>
         </ModalShell>
       )}
