@@ -231,9 +231,12 @@ test('自动安装(2026-12-08 用户裁定「初次连接提供一个初始化�
         assert.ok(url.includes('node-'), '下载 url=发行包形态');
         return Buffer.from('NODE_TARBALL_BYTES');
       },
-      onNodeInstallProgress: (m) => progress.push(m),
+      onStage: (level, m) => progress.push(`${level}:${m}`),
     });
     assert.deepEqual(r, { version: '0.8.0', launched: true }, '安装后部署走通');
+    assert.ok(progress.some((p) => p.startsWith('run:下载 Node.js')), '阶段含下载步骤');
+    assert.ok(progress.some((p) => p.startsWith('ok:Node.js')), '阶段含安装完成');
+    assert.ok(progress.some((p) => p.startsWith('ok:远程 server 部署完成')), '阶段含部署完成');
     // tarball 上传到远程暂居位 + 解包命令(落自装目录,strip-components=1,后清理)
     assert.ok(remote.sftpWrites.includes('/home/t/.sunshinex/node.tar.gz'), 'tarball 先 SFTP 上传');
     assert.equal(untarCmds.length, 1, '解包恰一次');

@@ -27,7 +27,7 @@ import { urlOf } from '../daemon-wire';
 import { remotePathStrict } from '../../config/root-scheme';
 import { posixDirname, remoteJoin } from '../remote-route';
 import type { HostStore, RemoteHost } from './host-store';
-import type { PoolEntryPhase, RemoteChannel } from './connection-pool';
+import type { PoolEntryPhase, RemoteChannel, RemoteTestStage } from './connection-pool';
 import type { RemoteBackendPool } from './backend-factory';
 
 /** HTTP 触点(daemon 单点注入,send/readJson 沿现行 handler 惯例;schedules/channels 同模式)。 */
@@ -62,6 +62,9 @@ export interface RemoteHostView {
   lastError?: string;
   /** 远端系统描述(test 面探测回填,头注;缺省=未探测) */
   os?: string;
+  /** 最近一次连接/初始化的阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个
+   *  阶段测试结果,从上到下」;pool stateOf 透出,缺省=未试/无记录) */
+  stages?: RemoteTestStage[];
 }
 
 /** 面未装配文案(daemon 假池且未注档案;T6「假池不读档案」语义的 HTTP 面)。 */
@@ -84,6 +87,7 @@ function hostView(h: RemoteHost, pool: RemoteBackendPool): RemoteHostView {
     ...(typeof h.keyPassphrase === 'string' && h.keyPassphrase !== '' ? { keyPassphrase: h.keyPassphrase } : {}),
     state: st?.state ?? 'idle',
     ...(st?.error !== undefined && st.error !== '' ? { lastError: st.error } : {}),
+    ...(st?.stages !== undefined && st.stages.length > 0 ? { stages: st.stages } : {}),
     ...(h.os !== undefined && h.os !== '' ? { os: h.os } : {}),
   };
 }
@@ -213,7 +217,9 @@ export async function handleHostsTest(io: RemoteHostsHandlerIo, res: http.Server
     return io.send(res, 400, { ok: false, error: `远程主机未连接(${id}):当前连接池不支持按需连接` });
   }
   try {
-    const ch = await io.pool.ensure(id);
+    // 阶段事件镜像回调:每阶段推 remote-hosts 广播帧(GUI 卡片逐行流式渲染测试过程,
+    // 2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上到下显示」)
+    const ch = await io.pool.ensure(id, { onStage: () => io.broadcast?.() });
     const os = await probeRemoteOs(ch);
     if (os !== undefined && io.hosts.get(id)?.os !== os) {
       io.hosts.update(id, { os });

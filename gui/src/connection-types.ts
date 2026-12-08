@@ -195,6 +195,9 @@ export interface RemoteHost {
   lastError?: string;
   /** 远端系统描述(test 面 uname 探测回填;缺省=未探测——主机卡片展示用) */
   os?: string;
+  /** 最近一次连接/初始化的阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个
+   *  阶段测试结果,从上到下」;卡片 stages 区逐行渲染,缺省=未试/无记录) */
+  stages?: Array<{ msg: string; level: 'ok' | 'run' | 'err'; ts: number }>;
 }
 
 /** POST（全量）/PATCH（部分）写面载荷（对齐 serve hostFieldError 形状门）：create 必备

@@ -123,14 +123,17 @@ export interface NodeInstallOpts {
   home: string;
   /** tarball 下载注入缝(测试桩;缺省 https 下载+本地缓存) */
   fetchTarball?: (url: string) => Promise<Buffer>;
-  /** 步骤进度(池侧转写档案 lastError+广播,GUI 状态点 hover 可见) */
-  onProgress?: (msg: string) => void;
+  /** 阶段回调(池侧推入 stages 台账+广播,GUI 卡片逐行可见) */
+  onStage?: DeployStageHook;
 }
+
+/** 阶段回调统一形(level=ok 完成/run 进行中/err 失败;msg 面向用户直显)。 */
+export type DeployStageHook = (level: 'ok' | 'run' | 'err', msg: string) => void;
 
 /** 远程安装 node(免 sudo;头注策略):下载/缓存→上传→解包→自装目录探测复核。 */
 export async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promise<{ home: string; nodeVersion: string }> {
-  const progress = (m: string): void => opts.onProgress?.(m);
-  progress('检测远程架构…');
+  const stage = (level: 'ok' | 'run' | 'err', msg: string): void => opts.onStage?.(level, msg);
+  stage('run', '检测远程架构…');
   const [kernel, machine] = [await conn.exec('uname -s'), await conn.exec('uname -m')];
   if (kernel.stdout.trim() !== 'Linux') {
     throw new Error(`远程自动安装仅支持 Linux 远程机(实探 ${kernel.stdout.trim() || '未知'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org 或系统包管理器)后重试`);
@@ -139,26 +142,28 @@ export async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts)
   if (arch === null) {
     throw new Error(`远程架构不支持自动安装(实探 ${machine.stdout.trim() || '未知'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org)后重试`);
   }
-  progress(`下载 Node.js ${NODE_REMOTE_VERSION}(${arch})发行包…`);
+  stage('run', `下载 Node.js ${NODE_REMOTE_VERSION}(${arch})发行包…`);
   const url = `https://nodejs.org/dist/${NODE_REMOTE_VERSION}/node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`;
   const cacheFile = path.join(os.homedir(), '.sunshinex', 'remote-node-cache', `node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`);
   const tarball = opts.fetchTarball !== undefined ? await opts.fetchTarball(url) : await fetchNodeTarball(url, cacheFile);
-  progress('上传 Node.js 到远程机(数十 MB,视网络需数十秒)…');
+  stage('run', '上传 Node.js 到远程机(数十 MB,视网络需数十秒)…');
   const home = opts.home.replace(/\/+$/, '');
   const tgz = `${home}/.sunshinex/node.tar.gz`;
   const nodeDir = `${home}/${LOCAL_NODE_DIR}`;
   await conn.sftpWrite(tgz, tarball);
-  progress('远程解包…');
+  stage('run', '远程解包…');
   const untar = await conn.exec(`mkdir -p ${shq(nodeDir)} && tar -xzf ${shq(tgz)} -C ${shq(nodeDir)} --strip-components=1 && rm -f ${shq(tgz)}`);
   if (untar.code !== 0) {
     throw new Error(`远程解包 Node.js 失败(退出码 ${untar.code},stderr:${untar.stderr.trim().slice(0, 200) || '(空)'}):请确认远程机有 tar/gzip 后重试`);
   }
+  stage('run', '校验自装 node…');
   const verify = await conn.exec(`bash -lc '${nodePathPrepend()} node --version'`);
   const vLine = verify.stdout.split(/\r?\n/).map((l) => l.trim()).find((l) => /^v\d+/.test(l));
   const major = vLine !== undefined ? Number(vLine.slice(1).split('.')[0]) : NaN;
   if (verify.code !== 0 || Number.isNaN(major) || major < MIN_NODE_MAJOR) {
     throw new Error(`自动安装后 node 仍不可用(${verify.stderr.trim().slice(0, 120) || vLine || '(无输出)'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
   }
+  stage('ok', `Node.js ${vLine} 安装完成`);
   return { home: opts.home, nodeVersion: vLine! };
 }
 
@@ -242,8 +247,8 @@ export interface DeployOpts {
   /** node 探测失败时自动安装(缺省 true——2026-12-08 用户裁定「初次连接提供一个初始化的
    *  过程,远程准备环境」;测试可显式 false 钉死报错臂/免下载面) */
   autoNode?: boolean;
-  /** 安装步骤进度(池侧转写档案 lastError+广播) */
-  onNodeInstallProgress?: (msg: string) => void;
+  /** 阶段回调(环境探测/自动安装/server 部署各步骤,池侧推 stages 台账+广播) */
+  onStage?: DeployStageHook;
   /** tarball 下载注入缝(测试桩;缺省 https 下载+本地缓存) */
   fetchTarball?: (url: string) => Promise<Buffer>;
 }
@@ -254,14 +259,16 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
   let probe: { home: string; nodeVersion: string };
   try {
     probe = await probeRemote(conn);
+    opts.onStage?.('ok', `环境探测完成(node ${probe.nodeVersion})`);
   } catch (e) {
     if (opts.autoNode !== false && e instanceof NodeEnvError && e.installable && e.home !== '') {
-      opts.onNodeInstallProgress?.(`远程 node 环境不可用,自动安装 Node.js ${NODE_REMOTE_VERSION}…`);
+      opts.onStage?.('run', `自动安装 Node.js ${NODE_REMOTE_VERSION}…`);
       probe = await installRemoteNode(conn, {
         home: e.home,
-        onProgress: opts.onNodeInstallProgress,
+        onStage: opts.onStage,
         ...(opts.fetchTarball !== undefined ? { fetchTarball: opts.fetchTarball } : {}),
       });
+      opts.onStage?.('ok', '环境初始化完成');
     } else {
       throw e;
     }
@@ -278,13 +285,16 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
     && remoteVersion.version === archive.version
     && remoteVersion.sha256 === archive.sha256
     && remoteVersion.protocol === PROTOCOL_VERSION) {
+    opts.onStage?.('ok', '远程 server 已就绪(版本一致)');
     return { version: archive.version, launched: false }; // 三键全对齐:秒级跳过
   }
 
+  opts.onStage?.('run', '部署远程 server…');
   const bundle = fs.readFileSync(archive.bundlePath);
   await uploadSwapAndVerify(conn, bundle, newPath, serverPath, archive.sha256);
   // 复核通过才写 version 档(档=「内容已验证」凭证;复核不过不写,下次重连自然重部署)
   const manifest = { version: archive.version, sha256: archive.sha256, protocol: PROTOCOL_VERSION };
   await conn.sftpWrite(versionPath, Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8'));
+  opts.onStage?.('ok', '远程 server 部署完成');
   return { version: archive.version, launched: true };
 }

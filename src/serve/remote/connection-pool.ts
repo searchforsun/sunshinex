@@ -90,13 +90,16 @@ export interface PoolEntryState {
   state: PoolEntryPhase;
   refs: number;
   error?: string;
+  /** 最近一次连接尝试的阶段台账(空=未试/旧档;hostView 投影到 GUI 卡片逐行渲染) */
+  stages?: RemoteTestStage[];
 }
 
 export interface PoolOptions {
-  /** 部署器注入缝(Task 4):缺省 rawChannelFrom 直接给裸 exec/sftp 面;hooks.onNodeInstallProgress
-   *  =远程 node 自动安装步骤进度(池侧转写档案 lastError+onHostEvent 广播,GUI hover 可见) */
-  launcher?: (conn: ssh2.Client, hooks?: { onNodeInstallProgress?: (msg: string) => void }) => Promise<RemoteChannel>;
-  /** 主机面事件(自动安装进度转写档案 lastError 后回调;daemon 接 remote-hosts 帧广播) */
+  /** 部署器注入缝(Task 4):缺省 rawChannelFrom 直接给裸 exec/sftp 面;hooks.onStage=部署/自动
+   *  安装各阶段事件(池推入 stages 台账+onHostEvent 广播,GUI 卡片逐行可见——2026-12-08 用户
+   *  裁定「点击测试连接有一个过程显示各个阶段测试结果」) */
+  launcher?: (conn: ssh2.Client, hooks?: { onStage?: (level: 'ok' | 'run' | 'err', msg: string) => void }) => Promise<RemoteChannel>;
+  /** 主机面事件(stages 台账变化后回调;daemon 接 remote-hosts 帧广播) */
   onHostEvent?: () => void;
   /** SFTP 注入缝:测试注内存假件;生产缺省 ssh2 conn.sftp() */
   sftpFactory?: (conn: ssh2.Client) => Promise<SftpLike>;
@@ -474,10 +477,21 @@ export class RawChannel implements RemoteChannel {
 
 /* ---------- 连接池 ---------- */
 
+/** 连接/初始化阶段台账行(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,
+ *  从上到下显示」):level=ok 完成/run 进行中/err 失败;msg 面向用户直显;ts=毫秒时刻。 */
+export interface RemoteTestStage {
+  msg: string;
+  level: 'ok' | 'run' | 'err';
+  ts: number;
+}
+
 interface PoolEntry {
   refs: number;
   state: PoolEntryPhase;
   error?: string;
+  /** 最近一次连接尝试的阶段台账(每次 attemptConnect 开头重置;stateOf 透出经 hostView
+   *  投影到 GUI 卡片;仅内存不落档——台账=「最近一次尝试」的过程显示) */
+  stages: RemoteTestStage[];
   client?: ssh2.Client;
   channel?: RemoteChannel;
   connecting?: Promise<RemoteChannel>;
@@ -516,8 +530,9 @@ export class ConnectionPool {
   }
 
   /** 取连接(引用计数 +1):ready 即复用;connecting 即搭车;否则起新连接。失败抛归一化
-   *  中文错误(引用计数只在成功后 +1——失败调用方不占坑)。 */
-  async ensure(hostId: string): Promise<RemoteChannel> {
+   *  中文错误(引用计数只在成功后 +1——失败调用方不占坑)。hooks.onStage=本次尝试的阶段
+   *  事件镜像(测试面注入,逐阶段回调;后台重连不注入,台账仍记录但不回调)。 */
+  async ensure(hostId: string, hooks?: { onStage?: (stage: RemoteTestStage) => void }): Promise<RemoteChannel> {
     if (this.closed) throw new Error('连接池已关闭');
     const entry = this.entryFor(hostId);
     if (entry.idleTimer !== undefined) {
@@ -533,7 +548,7 @@ export class ConnectionPool {
       entry.refs++;
       return ch;
     }
-    const ch = await this.connectEntry(hostId, entry);
+    const ch = await this.connectEntry(hostId, entry, hooks);
     entry.refs++;
     return ch;
   }
@@ -576,7 +591,8 @@ export class ConnectionPool {
       hostId,
       state: entry.state,
       refs: entry.refs,
-      ...(entry.error !== undefined ? { error: entry.error } : {}),
+      ...(entry.error !== undefined && entry.error !== '' ? { error: entry.error } : {}),
+      ...(entry.stages.length > 0 ? { stages: entry.stages } : {}),
     };
   }
 
@@ -599,14 +615,15 @@ export class ConnectionPool {
   private entryFor(hostId: string): PoolEntry {
     let entry = this.entries.get(hostId);
     if (entry === undefined) {
-      entry = { refs: 0, state: 'idle', retryAttempt: 0 };
+      entry = { refs: 0, state: 'idle', retryAttempt: 0, stages: [] };
       this.entries.set(hostId, entry);
     }
     return entry;
   }
 
-  /** 发起连接(整条链:Client → 认证 → TOFU 指纹比对 → channel 落成)。 */
-  private connectEntry(hostId: string, entry: PoolEntry): Promise<RemoteChannel> {
+  /** 发起连接(整条链:Client → 认证 → TOFU 指纹比对 → channel 落成)。hooks.onStage=阶段
+   *  事件镜像回调(测试面注入;台账恒记,回调缺省=后台重连静默)。 */
+  private connectEntry(hostId: string, entry: PoolEntry, hooks?: { onStage?: (stage: RemoteTestStage) => void }): Promise<RemoteChannel> {
     const host = this.store.get(hostId);
     if (host === undefined) {
       entry.state = 'error';
@@ -626,7 +643,7 @@ export class ConnectionPool {
     entry.error = undefined;
 
     const attempt = new Promise<RemoteChannel>((resolve, reject) => {
-      void this.attemptConnect(hostId, entry, host, resolve, reject);
+      void this.attemptConnect(hostId, entry, host, resolve, reject, hooks);
     });
     entry.connecting = attempt;
     // 收尾清 connecting(成功/失败都清),防后到 ensure 搭上一趟已完的车
@@ -644,12 +661,25 @@ export class ConnectionPool {
     host: RemoteHost,
     resolve: (ch: RemoteChannel) => void,
     reject: (e: Error) => void,
+    hooks?: { onStage?: (stage: RemoteTestStage) => void },
   ): Promise<void> {
     const host_ = host; // 每次连接尝试重读档案(退避重连期间端口/凭据热更生效)
     const current = this.store.get(hostId) ?? host_;
     let settled = false;
     let seenFingerprint: string | undefined;
     const client = new ssh2.Client();
+
+    // 阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上到下」):
+    // 每次尝试开头重置;恒记 entry.stages(stateOf→hostView 投影),hooks.onStage 在场=测试面
+    // 在听(逐阶段镜像回调,handleHostsTest 转广播帧刷 GUI)
+    entry.stages = [];
+    const stage = (level: 'ok' | 'run' | 'err', msg: string): void => {
+      const s: RemoteTestStage = { msg, level, ts: Date.now() };
+      entry.stages.push(s);
+      hooks?.onStage?.(s);
+      this.opts.onHostEvent?.();
+    };
+    stage('run', '建立 SSH 连接…');
 
     // 在途跟踪登记(I-1):teardown/close 经 connectingAbort 同步收口,不经 socket 事件回环
     entry.connectingClient = client;
@@ -660,6 +690,7 @@ export class ConnectionPool {
     const abortNow = (reason: string): void => {
       if (settled) return;
       settled = true;
+      stage('err', reason);
       clearInflight();
       client.end();
       const e = new Error(reason);
@@ -672,9 +703,10 @@ export class ConnectionPool {
     const fail = (raw: unknown): void => {
       if (settled) return;
       settled = true;
+      const e = normalizeSSHConnectError(raw, this.opts.readyTimeoutMs);
+      stage('err', e.message);
       clearInflight();
       client.end();
-      const e = normalizeSSHConnectError(raw, this.opts.readyTimeoutMs);
       entry.state = 'error';
       entry.error = e.message;
       reject(e);
@@ -729,6 +761,7 @@ export class ConnectionPool {
     // TOFU:首连记录指纹进档案;已记录且不同 → 拒连(简化裁定:成功后比对,见头注)
     if (seenFingerprint === undefined) {
       settled = true;
+      stage('err', 'SSH host key 指纹未能获取');
       clearInflight();
       entry.state = 'error';
       entry.error = 'SSH host key 指纹未能获取';
@@ -749,29 +782,30 @@ export class ConnectionPool {
     if (stored.hostKeyFingerprint === undefined) {
       this.store.update(hostId, { hostKeyFingerprint: seenFingerprint });
     } else if (stored.hostKeyFingerprint !== seenFingerprint) {
+      const tofuMsg = `SSH host key 指纹变化,拒绝连接:主机 ${current.name} 的指纹由 ${stored.hostKeyFingerprint} 变为 ${seenFingerprint}`;
       settled = true;
+      stage('err', tofuMsg);
       clearInflight();
       entry.state = 'error';
-      entry.error = `SSH host key 指纹变化,拒绝连接:主机 ${current.name} 的指纹由 ${stored.hostKeyFingerprint} 变为 ${seenFingerprint}`;
+      entry.error = tofuMsg;
       client.end();
-      reject(new Error(`${entry.error}(若确为主机重装/换 key,请删除档案 hostKeyFingerprint 后重试)`));
+      reject(new Error(`${tofuMsg}(若确为主机重装/换 key,请删除档案 hostKeyFingerprint 后重试)`));
       return;
     }
 
-    // channel 落成:launcher 缝(Task 4 部署器)优先,缺省裸 exec/sftp 面;安装进度钩=entry.error
-    // 转写(hostView lastError 投影=stateOf().error,GUI 状态点 hover 逐步可见)+onHostEvent 广播
+    // SSH 链路全通(TOFU 过):环境准备阶段交 launcher(部署器:探测/自动安装/部署)
+    stage('ok', 'SSH 连接与认证成功');
+
+    // channel 落成:launcher 缝(Task 4 部署器)优先,缺省裸 exec/sftp 面;阶段事件推入台账
+    // +广播(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上到下显示」)
     let channel: RemoteChannel;
     try {
       channel = this.opts.launcher !== undefined
-        ? await this.opts.launcher(client, {
-            onNodeInstallProgress: (msg) => {
-              entry.error = msg;
-              this.opts.onHostEvent?.();
-            },
-          })
+        ? await this.opts.launcher(client, { onStage: (level, msg) => stage(level, msg) })
         : this.rawChannelFrom(client);
     } catch (e) {
       settled = true;
+      stage('err', e instanceof Error ? e.message : String(e));
       clearInflight();
       entry.state = 'error';
       entry.error = `远程通道初始化失败:${e instanceof Error ? e.message : String(e)}`;
@@ -790,10 +824,10 @@ export class ConnectionPool {
     entry.channel = channel;
     entry.retryAttempt = 0;
     entry.state = 'ready';
-    // 初始化进度文本清账(2026-12-08 自动安装:进度经 entry.error 转写,连成就绪=环境就绪,
-    // 残留步骤文案会一直挂在状态点 title 上);广播让 GUI 即时收敛
+    // 连成就绪:初始化终态行(残留 run 行停在此处即「最后一步完成」的观感)+错误文本清账+广播
+    for (const s of entry.stages) if (s.level === 'run') s.level = 'ok';
+    stage('ok', '远程环境就绪');
     entry.error = undefined;
-    this.opts.onHostEvent?.();
     // 通道级死亡监视(Task 10 自愈③):server 进程死亡(ssh 连接仍活)——协议会话断链经 onLost
     // 回传,先 end Client(onConnectionLost 只拆账本不 end Client:正常断线路径 Client 已死无需
     // end,这里是补刀防「通道死而 Client 活」漏一条池外活连接),再走既有断线重连(退避→launcher

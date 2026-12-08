@@ -20,7 +20,7 @@
 import { ProcessSandbox } from '../../harness/security/sandbox';
 import { SshBackend } from '../../harness/security/ssh-sandbox';
 import type { ToolBackend } from '../../types';
-import type { PoolEntryState, RemoteChannel } from './connection-pool';
+import type { PoolEntryState, RemoteChannel, RemoteTestStage } from './connection-pool';
 import { isRemoteRoot, parseRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 连接池结构最小面(ConnectionPool 满足;测试注假件)。Task 7 扩可选引用计数面:注册面
@@ -32,8 +32,9 @@ import { isRemoteRoot, parseRemoteRoot, remoteRootPathStrict } from '../../confi
 export interface RemoteBackendPool {
   isReady(hostId: string): boolean;
   channelIfReady(hostId: string): RemoteChannel | undefined;
-  /** 取连接(引用计数 +1;失败抛归一化中文错误,含「档案不存在/已禁用」前置门) */
-  ensure?(hostId: string): Promise<RemoteChannel>;
+  /** 取连接(引用计数 +1;失败抛归一化中文错误,含「档案不存在/已禁用」前置门);hooks.onStage
+   *  =阶段事件镜像(测试面注入逐阶段回调,后台重连不注入) */
+  ensure?(hostId: string, hooks?: { onStage?: (stage: RemoteTestStage) => void }): Promise<RemoteChannel>;
   /** 释放一个引用(ensure 配对) */
   release?(hostId: string): void;
   /** 单主机拆线(Task 10):DELETE 主机档案后立即收线;假池可缺席 */

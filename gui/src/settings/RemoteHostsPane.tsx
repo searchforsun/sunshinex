@@ -220,6 +220,19 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
               {delError !== null && delError.id === h.id && delError.text !== '' && (
                 <div className="sx-provider-warn sx-remote-host-row-error" role="alert">{delError.text}</div>
               )}
+              {/* 测试/初始化阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段
+                  测试结果,从上到下显示;报错信息不一直显示」):最近一次尝试逐行 ✓/•/✗,随阶段
+                  帧流式补行;level=ok 完成/run 进行中/err 失败(错误归属所在阶段,不再铺整卡) */}
+              {(h.stages ?? []).length > 0 && (
+                <ol className="sx-remote-stages" aria-label={`${t('Test stages', '测试阶段')} ${h.name}`}>
+                  {(h.stages ?? []).map((s, i) => (
+                    <li key={i} className={`sx-remote-stage is-${s.level}`}>
+                      <span className="sx-remote-stage-mark" aria-hidden="true">{s.level === 'ok' ? '✓' : s.level === 'err' ? '✗' : '•'}</span>
+                      <span className="sx-remote-stage-msg">{s.msg}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </li>
           );
         })}
@@ -245,12 +258,14 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
               onCancel={() => setModal(null)}
             />
           ) : (
+            /* 添加流程(2026-12-08 用户裁定「添加配置先保存,关闭弹窗再进行初始化过程」):
+               落档即收弹窗,初始化(分阶段测试)在卡片上流式进行——不在表单里等测试结果 */
             <RemoteHostForm
               onCreate={conn.remoteHostCreate}
-              onTest={conn.remoteHostTest}
-              onCreated={() => {
+              onCreated={(created) => {
                 setModal(null);
                 load();
+                testHost(created);
               }}
               onCancel={() => setModal(null)}
             />

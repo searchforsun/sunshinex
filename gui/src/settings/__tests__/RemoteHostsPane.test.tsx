@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import * as assert from 'node:assert/strict';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { RemoteHostsPane } from '../RemoteHostsPane';
 import type { RemoteHostsPaneConn } from '../RemoteHostsPane';
@@ -27,6 +28,18 @@ const hostsFixture: RemoteHost[] = [
   mkHost({ id: 'h2', name: 'db-01', host: 'alice@db.lan', auth: 'password', hasPassword: true, state: 'error', lastError: '连接失败:all auth attempts failed' }),
   mkHost({ id: 'h3', name: 'idle-01', host: 'ci@ci.lan' }),
   mkHost({ id: 'h4', name: 'storage', host: 'x@x.lan', enabled: false }),
+];
+
+/** 带阶段台账行(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上到下」) */
+const stagesFixture: RemoteHost[] = [
+  mkHost({
+    id: 'h9', name: 'fresh-box', host: 'root@10.9.9.9', state: 'ready',
+    stages: [
+      { msg: '建立 SSH 连接…', level: 'ok', ts: 1 },
+      { msg: 'SSH 连接与认证成功', level: 'ok', ts: 2 },
+      { msg: '下载 Node.js v22.14.0(x64)发行包…', level: 'run', ts: 3 },
+    ],
+  }),
 ];
 
 /** conn 桩:五方法全假件+调用记录(hosts 可编程重拉断言/update patch 捕获/test/delete 可编程拒) */
@@ -213,6 +226,17 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: bi('Test connection web-01', '测试连接 web-01') }) as HTMLButtonElement).disabled).toBe(false));
     // 卡内不出现测试失败文案(连接态错误只落状态点;db-01 fixture 的池观测 error 行不涉此文案)
     expect(screen.queryAllByRole('alert').some((a) => a.textContent?.includes('连接失败:认证方式全部尝试失败'))).toBe(false);
+  });
+
+  it('阶段台账渲染(2026-12-08 用户裁定「各个阶段测试结果从上到下」):✓/•/✗ 逐行,run 行在列', async () => {
+    setup({ hosts: stagesFixture });
+    expect(await screen.findByText('fresh-box')).toBeDefined();
+    const list = screen.getByLabelText('Test stages fresh-box');
+    expect(list.querySelectorAll('.sx-remote-stage')).toHaveLength(3);
+    // 从上到下顺序=台账序;进行中(run)行与完成(ok)行并存
+    const marks = [...list.querySelectorAll('.sx-remote-stage-mark')].map((n) => n.textContent);
+    assert.deepEqual(marks, ['✓', '✓', '•']);
+    expect(list.textContent).toContain('下载 Node.js v22.14.0');
   });
 
   it('config-changed 收帧重拉:refreshTick 递增=外部改动信号 → remoteHosts 重拉(零轮询)', async () => {

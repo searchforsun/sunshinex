@@ -6125,6 +6125,16 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-remote-host-info-row { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .sx-remote-host-info-label { flex: none; width: 56px; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
 .sx-remote-host-info-value { min-width: 0; font: calc(12px * var(--fz)) var(--font-mono); color: var(--fg-secondary); overflow-wrap: anywhere; }
+/* 测试/初始化阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上
+   到下显示;报错信息不一直显示」):卡内竖排逐行 ✓/•/✗,ok=次级/run=次级(err=红);mono 小字,
+   行距紧凑,悬挂对齐信息块 */
+.sx-remote-stages { list-style: none; margin: 10px 0 0; padding: 10px 0 0 22px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 4px; }
+.sx-remote-stage { display: flex; align-items: baseline; gap: 8px; font: calc(12px * var(--fz)) var(--font-mono); min-width: 0; color: var(--fg-secondary); }
+.sx-remote-stage-mark { flex: none; width: 1em; text-align: center; }
+.sx-remote-stage.is-ok .sx-remote-stage-mark { color: var(--ok, #3fb950); }
+.sx-remote-stage.is-run .sx-remote-stage-mark { color: var(--fg-tertiary); }
+.sx-remote-stage.is-err { color: var(--err); }
+.sx-remote-stage-msg { min-width: 0; overflow-wrap: anywhere; }
 
 /* 设备下拉副行跟随(2026-12-07 用户裁定「ip和用户跟在设备名后面」;状态标独占最右) */
 .proj-pop .sx-menuitem .dp-src-sub { margin-left: 6px; }
