@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import type { DirPickerResp, RemoteHost, RemoteHostInput } from './connection';
-import { DirPicker } from './pages/DirPicker';
-import { remoteRootOf } from './root-scheme';
+import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../../connection';
+import { DirPicker } from '../DirPicker';
+import { remoteRootOf } from '../../root-scheme';
 
 /**
  * DirPicker 组件桩测(G8e-T3 回迁):G8a-T5 删 home.test.tsx 时本 describe 随文件退役——组件

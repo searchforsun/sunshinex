@@ -4,8 +4,8 @@ import { EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, ScopeSel
 import { ModalField } from '../../components/modal-shell';
 import type { ScopeOption } from '../components';
 import { Select } from '../../components/controls';
-import { useConfigChanged } from '../use-config-changed';
-import type { ConfigChangedInfo, ConfigChangedSource } from '../use-config-changed';
+import { useConfigChanged } from '../../use-config-changed';
+import type { ConfigChangedInfo, ConfigChangedSource } from '../../use-config-changed';
 import type { SourceBadgeProps } from '../SourceBadge';
 
 /**

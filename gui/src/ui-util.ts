@@ -493,3 +493,20 @@ export function markJumpHighlight(el: Element, ms = 3000): void {
   el.addEventListener('click', clear, true); // 点被亮的行立即熄灭(捕获=先于行内 toggle)
   jumpLit.set(scope, { el, timer });
 }
+
+/** 旧档 slug → 显示名清洗（截尾部 8 hex 随机段,连字符转空格;wsName 回退面） */
+export function legacyWsName(slug: string): string {
+  return slug.replace(/-[0-9a-f]{8}$/i, '').replace(/-/g, ' ');
+}
+
+/** 工作区行显名单点（原落 sidebar/project-menu-util,Q 类 tabs→sidebar 反向腿收敛 2026-12-08——
+ *  SunxBoardTab/sidebar 双域消费中性直连）：显示名别名优先,回 basename,再回 legacy 清洗 */
+export function wsName(row: { root?: string; slug: string; name?: string }): string {
+  const alias = (row.name ?? '').trim();
+  if (alias !== '') return alias; // 显示名别名优先(2026-12-06 rename 面;无别名回 basename)
+  if (row.root !== undefined && row.root !== '') {
+    const base = pathBasename(row.root);
+    if (base !== '') return base;
+  }
+  return legacyWsName(row.slug);
+}

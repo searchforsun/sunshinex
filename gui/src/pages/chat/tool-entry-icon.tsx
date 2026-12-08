@@ -1,6 +1,7 @@
 import { AlarmClock, AppWindow, BookOpen, Bot, Brain, CalendarClock, ClipboardCheck, ClipboardList, Clock, FilePenLine, FileText, FolderSearch, GitBranch, GitMerge, Globe, Hourglass, Kanban, ListChecks, ListPlus, ListTodo, MessageCircleQuestion, NotebookPen, MousePointerClick, Package, PenLine, Puzzle, Radar, Search, Send, Sparkles, Square, SquareTerminal, Telescope, UserPlus, UsersRound, Wrench, type LucideIcon } from 'lucide-react';
 import { COMPUTER_USE_PREFIX } from './computer-use-contract';
-import { mcpToolParts } from './tool-entry-data';
+import { mcpToolParts } from '../../tool-names';
+import {  } from './tool-entry-data';
 
 /** 工具动词 → 图标(渲染面映射;md 形态不变,未知工具通用件);智能体团队工具专属图标(去扳手默认) */
 const TOOL_ICONS: Record<string, LucideIcon> = {

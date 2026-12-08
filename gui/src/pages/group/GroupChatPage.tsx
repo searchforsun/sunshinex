@@ -37,7 +37,7 @@ import { GroupSearchPanel, GroupSunxPanel } from './group-side-panels';
 import { GroupAskDock, GroupComposerPills, GroupDialogs, GroupMessagesEmpty, GroupTopbar } from './group-page-parts';
 import { capGroupCache, groupDrafts, useGroupRoom } from './use-group-room';
 import { useGroupVirtualWindow } from './use-group-virtual-window';
-import { useConfigChanged } from '../../settings/use-config-changed';
+import { useConfigChanged } from '../../use-config-changed';
 
 /** 群三缓存（房间/滚动/草稿）+缓存帽+测试复位缝随 D114 批5 迁 use-group-room——此处再导出保
  *  既有导入面（group-chat-page.test 消费 resetGroupChatCachesForTests）。 */

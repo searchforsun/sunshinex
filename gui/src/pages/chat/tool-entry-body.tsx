@@ -10,7 +10,8 @@ import type { ChatEntry } from '../../chat-reducer';
 import type { DiffResp } from '../../connection';
 import { DiffLines } from '../../diff-lines';
 import { mdComponentsPlain, MarkdownCached } from '../Chat';
-import { mcpToolParts, parseAskAnswer, parseAskInput, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
+import { mcpToolParts } from '../../tool-names';
+import { parseAskAnswer, parseAskInput, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
 import { ToolImageThumb } from './tool-entry-media';
 
 /** 工具行展开体（D62 批B，2026-11-07 自 ToolEntry.tsx 外提——宿主留折叠行+壳+拉取态）：按 toolName

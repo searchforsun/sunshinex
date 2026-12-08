@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { errText } from '../ui-util';
 import type { PluginRow } from '../connection';
 import { Select } from '../components/controls';
-import { zhToolName } from '../pages/chat/ToolEntry';
+import { zhToolName } from '../tool-names';
 import { EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
 import type { SettingsScope, ScopeOption } from './components';

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { fileLabelOf, splitWaitReceipts, taskOpNameOf, toolTargetOf, waitClassOf, zhToolName } from './tool-entry-data';
+import { fileLabelOf, splitWaitReceipts, taskOpNameOf, toolTargetOf, waitClassOf } from './tool-entry-data';
+import { zhToolName } from '../../tool-names';
 
 /** task_stop 折叠行任务名解析（2026-11-17 用户实测「停止行显示命令原文,不是后台任务名称」+
  *  「taskid 不对(带 task 前缀)」三修回归）：人名(purpose/转录映射)优先→回执 label 兜底;

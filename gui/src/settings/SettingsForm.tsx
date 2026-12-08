@@ -11,7 +11,7 @@ import { swrGet, swrSet } from '../swr-cache';
 import { parseLanguage, setGuiLanguage, t } from '../i18n';
 import { useAutoToast } from '../use-auto-toast';
 import { FolderOpen } from 'lucide-react';
-import { DirPicker, type DirPickerConn } from '../pages/DirPicker';
+import { DirPicker, type DirPickerConn } from './DirPicker';
 import { useDeveloperMode } from '../developer-mode';
 
 /**

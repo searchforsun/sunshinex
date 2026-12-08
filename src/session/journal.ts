@@ -447,8 +447,8 @@ export function writePlanDoc(dataDir: string, journalId: string, name: string, d
  *  灌爆（实测 254MB/65 万行同块重复档,舰队活跃扫 attach 全链在 seed 投影上挂死整个启动）——
  *  fail-bounded 拒载并给出可读错误（用户侧归档/清理后重开），绝不静默吞掉继续死磕解析投影。
  *  上限取「真实长任务」量级远超合法档：128MB/百万事件,合法档永不可达,异常档早死早报 */
-export const JOURNAL_MAX_FILE_BYTES = 128 * 1024 * 1024;
-export const JOURNAL_MAX_EVENTS = 1_000_000;
+const JOURNAL_MAX_FILE_BYTES = 128 * 1024 * 1024;
+const JOURNAL_MAX_EVENTS = 1_000_000;
 
 /** 装载前置守卫（单点,parseJournalFile 消费;测试注入小上限构造边界）。超限抛带档名与实测值的
  *  明确错误——调用面（attach/恢复/TUI resume）各自既有 catch 面承载,无需新增通道 */
@@ -759,12 +759,18 @@ function sessionHeadCachePut(file: string, entry: CachedSessionHead): CachedSess
   return entry;
 }
 
+/** 缓存命中刷新单点（LRU 移尾,parseSessionHead/parseSessionHeadAsync 两读面同消费）：验鲜命中
+ *  后 delete+set 移到 Map 尾（真序:热点档不被满额误逐）——移尾动作只写这一份。 */
+function sessionHeadCacheTouch(file: string, hit: CachedSessionHead): CachedSessionHead {
+  sessionHeadCache.delete(file);
+  sessionHeadCache.set(file, hit);
+  return hit;
+}
+
 function parseSessionHead(file: string, mtimeMs: number, size: number): CachedSessionHead {
   const hit = sessionHeadCache.get(file);
   if (hit !== undefined && hit.mtimeMs === mtimeMs && hit.size === size) {
-    sessionHeadCache.delete(file); // LRU 移尾（真序:热点档不被满额误逐）
-    sessionHeadCache.set(file, hit);
-    return hit;
+    return sessionHeadCacheTouch(file, hit);
   }
   // 读失败降级契约（4B-4 修）:readHeadLines 曾在 parseSessionHead 旧 try 域内（"读失败：无摘要"）,
   // 提炼 headFieldsFromLines 后读面移出 catch 域——此处 try/catch 兜回:中读 I/O 错误不再让
@@ -791,9 +797,7 @@ function parseSessionHead(file: string, mtimeMs: number, size: number): CachedSe
 async function parseSessionHeadAsync(file: string, mtimeMs: number, size: number): Promise<CachedSessionHead> {
   const hit = sessionHeadCache.get(file);
   if (hit !== undefined && hit.mtimeMs === mtimeMs && hit.size === size) {
-    sessionHeadCache.delete(file); // LRU 移尾（真序:热点档不被满额误逐）
-    sessionHeadCache.set(file, hit);
-    return hit;
+    return sessionHeadCacheTouch(file, hit);
   }
   // 读失败降级契约同 sync 版（4B-4 修）:await readHeadLinesAsync 曾等价落在旧 try 域内,
   // 提炼后读面移出——此处 try/catch 兜回,listSessionsAsync 读失败退化无摘要而非 reject（500）
@@ -1330,6 +1334,12 @@ const DEFAULT_MAX_RETRY_BYTES = 8 * 1024 * 1024;
  *  读-your-writes 一致性（缓冲窗内的行同步落盘后才读）。teardown/dispose 出表，模块级 Map 不泄漏
  *  闭档实例跨 daemon 生命周期 */
 const activeBufferedJournals = new Map<string, SessionJournal>();
+
+/** 活动缓冲席计数（4A-4 注册表外窥；daemon /debug/perf 探针消费——D123③ 恒 0 占位换真值,
+ *  注册表本就是集中面,评审时「非 trivially available」前提已随 4A-4 落地过期）。 */
+export function bufferedSessionCount(): number {
+  return activeBufferedJournals.size;
+}
 
 /** 读-your-writes 收口单点：该路径存在活动缓冲 journal 即同步排空（在飞块+缓冲块一并落盘）。
  *  读面自动调用，调用方零感知；未登记路径=Map 查空即返（零 IO 开销） */

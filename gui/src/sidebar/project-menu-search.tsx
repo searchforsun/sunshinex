@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { ScheduleJobView, SessionRow, WorkspaceRow } from '../connection';
-import { relTime } from '../ui-util';
+import {  relTime , wsName } from '../ui-util';
 import { t } from '../i18n';
 import { Clock, Folder, Keyboard, Search, Settings, Zap } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
-import { fuzzyHit, sessionMetaLine, visibleWorkspaces, wsName } from './project-menu-util';
+import { fuzzyHit, sessionMetaLine, visibleWorkspaces } from './project-menu-util';
 import { SearchCatBar, SearchSectionHead, useSearchListNav } from '../search-kit';
 import { SETTINGS_SEARCH_ITEMS } from '../settings/settings-search';
 import type { SettingsSearchItem } from '../settings/settings-search';

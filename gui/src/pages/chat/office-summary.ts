@@ -4,7 +4,7 @@
  * 接入的第三方 MCP 显「执行了 工具名」;其余(技能/等待等)保留本地化工具名。参数一律不显。
  */
 import { t } from '../../i18n';
-import { MCP_TOOL_LABELS, mcpToolParts, zhToolName } from './tool-entry-data';
+import { MCP_TOOL_LABELS, mcpToolParts, zhToolName } from '../../tool-names';
 
 const CATEGORY_LABEL: Record<string, () => string> = {
   read: () => t('Searched files', '查询了文件'),

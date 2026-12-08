@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { ResourceKind } from '../../../src/catalog/types';
-import type { ConfigChangedInfo } from '../connection-types';
+import type { ResourceKind } from '../../src/catalog/types';
+import type { ConfigChangedInfo } from './connection-types';
 
 /** 帧载荷类型再出口(hook 单一消费面——pane 侧不必探 connection-types) */
 export type { ConfigChangedInfo };

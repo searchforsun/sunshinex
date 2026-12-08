@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import type { ChatState } from '../../chat-reducer';
-import { useConfigChanged } from '../../settings/use-config-changed';
+import { useConfigChanged } from '../../use-config-changed';
 
 /** 模型 pill 数据形态单源：sessionModel 返回类型直推（choices 内含 supportsImages 图片能力位），防三处内联漂移 */
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;

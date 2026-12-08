@@ -33,7 +33,7 @@ import { slashItemsFor } from './chat/use-command-palette';
 import { useChatFold } from './chat/use-chat-fold';
 import { ChatScrollbar } from './chat/ChatScrollbar';
 import { useSessionEvents } from './chat/use-session-events';
-import { useConfigChanged } from '../settings/use-config-changed';
+import { useConfigChanged } from '../use-config-changed';
 import { useChatUndo } from './chat/use-chat-undo';
 import { useChatDynBlocks } from './chat/use-chat-dyn-blocks';
 import { useChatDraft } from './chat/use-chat-draft';

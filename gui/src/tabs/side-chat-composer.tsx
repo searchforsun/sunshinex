@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { t } from '../i18n';
-import { useConfigChanged } from '../settings/use-config-changed';
+import { useConfigChanged } from '../use-config-changed';
 import type { Connection } from '../connection';
 import { ComposerCard } from '../composer/ComposerCard';
 import { ComposerPillsLeft, ComposerPillsRight } from '../pages/chat/ComposerPills';

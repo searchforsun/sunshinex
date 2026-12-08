@@ -132,10 +132,6 @@ export function stampSeen(
 }
 
 /** 遗留档(无 root)显示名:去尾部 hash、dash→空格——slug 是给机器的,人读的是路径词 */
-function legacyName(slug: string): string {
-  return slug.replace(/-[0-9a-f]{8}$/i, '').replace(/-/g, ' ');
-}
-
 /** G14.115 RECENTS 分页显形:默认 10 条(约近 3 天窗),「显示更多」步进 10,上限=全量;收起复位 */
 export const RECENT_VISIBLE_DEFAULT = 10;
 export const RECENT_VISIBLE_STEP = 10;
@@ -508,16 +504,6 @@ export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
     if (pathBasename(r.root) === 'sunshinex-default') return false; // G14.34:默认锚点不入 PROJECTS(会话走 RECENTS)
     return true;
   });
-}
-
-export function wsName(row: { root?: string; slug: string; name?: string }): string {
-  const alias = (row.name ?? '').trim();
-  if (alias !== '') return alias; // 显示名别名优先(2026-12-06 rename 面;无别名回 basename)
-  if (row.root !== undefined && row.root !== '') {
-    const base = pathBasename(row.root);
-    if (base !== '') return base;
-  }
-  return legacyName(row.slug);
 }
 
 /** 默认工作区锚(welcome use-welcome-workspaces 同规则收敛单点):sunshinex-default 锚行 root

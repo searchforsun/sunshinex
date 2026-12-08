@@ -6,7 +6,8 @@ import type { Connection } from '../../connection';
 import { FileIcon } from '../../file-icon';
 import { ImageLightbox } from '../../ImageLightbox';
 import type { DiffResp } from '../../connection';
-import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, zhToolName, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf } from './tool-entry-data';
+import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf } from './tool-entry-data';
+import { zhToolName } from '../../tool-names';
 import { stripAnsi } from '../../highlight';
 import { ReadImageBody } from './tool-entry-media';
 import { ToolIcon } from './tool-entry-icon';
@@ -890,4 +891,4 @@ export const ToolEntryView = memo(function ToolEntryView({
 
 /** websearch stdout → 结构化条目(2026-11-01 展开面链接化):格式=「N. 标题⏎ 空格+URL⏎ 摘要(可多行)」,
  *  记录界=下一行「N. 」;不匹配整段返回空数组(退回原文展示) */
-export { mcpToolParts, type TodoBatch, zhToolName, toolTargetOf, commandRunningLabel, fileLabelOf, writeStatOf } from './tool-entry-data';
+export { type TodoBatch, toolTargetOf, commandRunningLabel, fileLabelOf, writeStatOf } from './tool-entry-data';

@@ -7,7 +7,8 @@ import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHoriz
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
 import { SessionRowMenu } from '../components/session-row-menu';
 import { FolderAddIcon } from '../components/project-row-ui';
-import { visibleWorkspaces, wsName } from './project-menu-util';
+import { visibleWorkspaces } from './project-menu-util';
+import { wsName } from '../ui-util';
 import { ModalShell } from '../components/modal-shell';
 
 /** 项目排序模式(2026-10-31 用户裁定三选):created=创建时间新→旧 / updated=更新时间新→旧 /
