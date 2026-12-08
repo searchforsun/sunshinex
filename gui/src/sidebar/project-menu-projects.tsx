@@ -359,6 +359,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                               scheduled={sr.scheduled === true}
                               unseen={isUnseen(sr.id, sr.updatedAt)}
                               busy={busy}
+                              hoverCard={false} /* 2026-12-08 用户裁定:项目分组组内会话行 hover 不出信息卡 */
                               onOpen={() => {
                                 if (root === undefined) return;
                                 onAttach(sr.root !== undefined && sr.root !== '' ? sr.root : root, sr.id, sr.updatedAt);
