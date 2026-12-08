@@ -252,11 +252,11 @@ export async function handleWorkspaceDelete(io: WorkspaceHandlerIo, req: http.In
   }
   const sessionRows = listSessions(dataDir);
   if (sessionRows.length > 0) {
-    return io.send(res, 409, { error: `该项目仍有 ${sessionRows.length} 个会话——请先删除这些会话后再删除项目`, sessions: sessionRows.length });
+    return io.send(res, 409, { error: `该项目仍有 ${sessionRows.length} 个会话,请先删除这些会话后再删除项目`, sessions: sessionRows.length });
   }
   const bound = (io.channelRoots?.() ?? []).filter((c) => c.root !== undefined && c.root === root);
   if (bound.length > 0) {
-    return io.send(res, 409, { error: `该项目仍被通道引用(${bound.map((c) => c.name).join('、')}):请先删除或更换绑定后再删除项目`, channels: bound.map((c) => c.name) });
+    return io.send(res, 409, { error: `该项目仍被通道引用:${bound.map((c) => c.name).join('、')}。请先删除或更换绑定后再删除项目`, channels: bound.map((c) => c.name) });
   }
   if (root !== undefined) {
     clearAppGuiStatePointer(root);
@@ -285,11 +285,21 @@ export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMe
     return io.send(res, 404, { error: `工作区不存在（无注册档）:${slug}` });
   }
   const dataDir = path.join(projectsRoot(), slug, 'data');
-  const sessions = listSessions(dataDir).map((m) => (m.firstUser ?? '').trim()).filter((s) => s !== '').slice(0, 20);
+  const metas = listSessions(dataDir);
+  // 会话行(2026-12-08 用户裁定「标题弱如 1,用户怎么找」扩展):标题+更新时刻(弱标题如「1」
+  // 靠时刻分辨);时间本地格式 MM-DD HH:mm。截前 20 条防超长项目撑爆弹窗
+  const stamp = (ms: number): string => {
+    const d = new Date(ms);
+    const p = (n: number): string => String(n).padStart(2, '0');
+    return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+  const items = metas
+    .slice(0, 20)
+    .map((m) => ({ title: (m.firstUser ?? '').trim() || '未命名会话', time: stamp(m.updatedAt) }));
   const channels = (io.channelRoots?.() ?? [])
     .filter((c) => c.root !== undefined && c.root === root)
     .map((c) => ({ name: c.name, platform: c.platform }));
-  io.send(res, 200, { slug, root: root ?? '', sessions: { count: listSessions(dataDir).length, titles: sessions }, channels });
+  io.send(res, 200, { slug, root: root ?? '', sessions: { count: metas.length, items }, channels });
 }
 
 /** 项目显示名别名长度上限（2026-12-06 项目选择器 rename 面）：纯显示层别名，超长即拒——

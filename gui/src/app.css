@@ -3939,6 +3939,8 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .sx-turn-confirm-actions button.sx-danger-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--err-solid) 88%, #fff); }
 .sx-turn-confirm-files { list-style: none; margin: 0; padding: 6px 8px; max-height: 160px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); font: calc(14px * var(--fz)) var(--font-mono); }
 .sx-turn-confirm-files li { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; overflow-wrap: anywhere; }
+/* 勾选行(2026-12-08 用户裁定「优化微调」:勾选排版收类,去调用面 inline style) */
+.sx-turn-confirm-check { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }
 .sx-turn-confirm-tag { flex: none; color: var(--fg-secondary); font-family: inherit; }
 /* 确认弹窗按钮栏=EditorModal 尾栏同构（2026-11-24 用户报障「删除弹窗按钮离边框太远,和其他
    弹窗不一致」:旧值在 460px 弹窗侧衬 24px(嵌 body 12px 时)/rewind 面 12px 三面三个值——
@@ -6130,9 +6132,9 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-remote-host-info-label { flex: none; width: 56px; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
 .sx-remote-host-info-value { min-width: 0; font: calc(12px * var(--fz)) var(--font-mono); color: var(--fg-secondary); overflow-wrap: anywhere; }
 /* 测试/初始化阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上
-   到下显示;报错信息不一直显示」):卡内竖排逐行 ✓/•/✗,ok=次级/run=次级(err=红);mono 小字,
-   行距紧凑,悬挂对齐信息块 */
-.sx-remote-stages { list-style: none; margin: 10px 0 0; padding: 10px 0 0 22px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 4px; }
+   到下显示;报错信息不一直显示」+同日「边框包裹,符合项目风格」):边框盒包裹(confirm-files 同
+   风格:border+圆角+内距),逐行 ✓/•/✗ mono 小字;ok=次级/run=次级(err=红) */
+.sx-remote-stages { list-style: none; margin: 10px 0 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in srgb, var(--fg) 2%, transparent); display: flex; flex-direction: column; gap: 4px; }
 .sx-remote-stage { display: flex; align-items: baseline; gap: 8px; font: calc(12px * var(--fz)) var(--font-mono); min-width: 0; color: var(--fg-secondary); }
 .sx-remote-stage-mark { flex: none; width: 1em; text-align: center; }
 .sx-remote-stage.is-ok .sx-remote-stage-mark { color: var(--ok, #3fb950); }

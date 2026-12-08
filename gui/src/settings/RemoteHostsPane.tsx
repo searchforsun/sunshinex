@@ -304,12 +304,12 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
           <div className="sx-turn-confirm-body">
             {confirmDlg.phase === 'confirm' ? (
               <>
-                <p>{t(`Delete host "${confirmDlg.host.name}" (${confirmDlg.host.host})? This cannot be undone.`, `删除主机「${confirmDlg.host.name}」(${confirmDlg.host.host})?此操作不可恢复。`)}</p>
+                <p>{t(`Delete host "${confirmDlg.host.name}"? Connection target ${confirmDlg.host.host}. This cannot be undone.`, `将删除主机「${confirmDlg.host.name}」,连接目标 ${confirmDlg.host.host}。此操作不可恢复。`)}</p>
                 {confirmDlg.error !== '' && <p className="sx-turn-confirm-note" style={{ color: 'var(--err)' }}>{confirmDlg.error}</p>}
               </>
             ) : (
               <>
-                <p>{t('This host is referenced by the following projects — remove them first, then delete the host:', '以下项目仍引用该主机——请先移除/切换这些项目的工作区,再删除主机:')}</p>
+                <p>{t('This host is referenced by the following projects. Remove or switch them first, then delete the host:', '以下项目仍引用该主机,请先移除或切换这些项目的工作区,再删除主机:')}</p>
                 <ul className="sx-turn-confirm-files">
                   {confirmDlg.refs.map((r) => (
                     <li key={r}>

@@ -259,8 +259,9 @@ export interface Connection {
    *  数据已清),缺省=仅移除 */
   hideWorkspace(slug: string, deleteSessions?: boolean): Promise<void>;
   /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
-   *  sessions=count+标题(项目自身会话),channels=配置指向该 root 的通道名 */
-  workspaceRefs(slug: string): Promise<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }>;
+   *  sessions=count+items(标题+更新时刻,弱标题如「1」靠时刻分辨),channels=配置指向该 root
+   *  的通道名 */
+  workspaceRefs(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; time: string }> }; channels: Array<{ name: string; platform: string }> }>;
   /** 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」):
    *  删 data 注册档(下拉选项消失,承载已清为前置) */
   deleteWorkspace(slug: string): Promise<{ ok: true }>;

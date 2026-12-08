@@ -63,7 +63,7 @@ export interface ProjectSelectConn {
   remoteHosts?(): Promise<RemoteHost[]>;
   /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」;
    *  缺席=行菜单删除项降级隐藏) */
-  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }>;
+  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; time: string }> }; channels: Array<{ name: string; platform: string }> }>;
   /** 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」;
    *  缺席=删除项降级隐藏) */
   deleteWorkspace?(slug: string): Promise<{ ok: true }>;
@@ -174,8 +174,8 @@ export function ProjectSelect({
   const { beginRename, renameDialog } = useRenameWorkspace(conn, onRenamed);
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; slug: string; name: string } | null>(null);
   const canRename = conn?.renameWorkspace !== undefined;
-  /** 删除项目弹窗态(2026-12-08 用户裁定④):refs=null=拉取中;channels 引用在场=删除钮禁用阻断 */
-  const [deleteDlg, setDeleteDlg] = useState<{ slug: string; name: string; refs: { sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> } | null; error: string } | null>(null);
+  /** 删除项目弹窗态(2026-12-08 用户裁定④):refs=null=拉取中;会话/通道承载在场=删除钮不渲染 */
+  const [deleteDlg, setDeleteDlg] = useState<{ slug: string; name: string; refs: { sessions: { count: number; items: Array<{ title: string; time: string }> }; channels: Array<{ name: string; platform: string }> } | null; error: string } | null>(null);
   useEffect(() => {
     if (deleteDlg === null || deleteDlg.refs !== null || conn?.workspaceRefs === undefined) return;
     let alive = true;
@@ -184,7 +184,7 @@ export function ProjectSelect({
         if (alive) setDeleteDlg((v) => (v !== null && v.slug === deleteDlg.slug ? { ...v, refs } : v));
       },
       (e: unknown) => {
-        if (alive) setDeleteDlg((v) => (v !== null && v.slug === deleteDlg.slug ? { ...v, refs: { sessions: { count: 0, titles: [] }, channels: [] }, error: e instanceof Error ? e.message : String(e) } : v));
+        if (alive) setDeleteDlg((v) => (v !== null && v.slug === deleteDlg.slug ? { ...v, refs: { sessions: { count: 0, items: [] }, channels: [] }, error: e instanceof Error ? e.message : String(e) } : v));
       },
     );
     return () => {
@@ -343,7 +343,7 @@ export function ProjectSelect({
                 {deleteDlg.refs.channels.length > 0 && (
                   <>
                     <p className="sx-turn-confirm-note" style={{ color: 'var(--err)' }}>
-                      {t('Channels still bound to this project — delete them or switch their workspace first:', '以下通道仍绑定该项目——请先删除通道或在设置中更换其工作区绑定:')}
+                      {t('Channels still bound to this project. Delete them or switch their workspace first:', '以下通道仍绑定该项目,请先删除通道或在设置中更换其工作区绑定:')}
                     </p>
                     <ul className="sx-turn-confirm-files">
                       {deleteDlg.refs.channels.map((c) => (
@@ -359,13 +359,16 @@ export function ProjectSelect({
                 {deleteDlg.refs.sessions.count > 0 ? (
                   <>
                     <p className="sx-turn-confirm-note" style={{ color: deleteDlg.refs.channels.length > 0 ? undefined : 'var(--err)' }}>
-                      {t(`This project still has ${deleteDlg.refs.sessions.count} session(s) — delete them in the sidebar first:`, `该项目仍有 ${deleteDlg.refs.sessions.count} 个会话——请先在侧栏项目组中删除这些会话:`)}
+                      {t(`This project still has ${deleteDlg.refs.sessions.count} sessions. Delete them in the sidebar first:`, `该项目仍有 ${deleteDlg.refs.sessions.count} 个会话,请先在侧栏项目组中删除这些会话:`)}
                     </p>
                     <ul className="sx-turn-confirm-files">
-                      {deleteDlg.refs.sessions.titles.slice(0, 6).map((s, i) => (
+                      {deleteDlg.refs.sessions.items.slice(0, 6).map((s, i) => (
                         <li key={i}>
-                          <span>{s}</span>
-                          <CardCopy text={s} label={t('Copy session title', '复制会话标题')} />
+                          <span>
+                            {s.title}
+                            {s.time !== '' && <span className="sx-turn-confirm-tag" style={{ marginLeft: 8 }}>{s.time}</span>}
+                          </span>
+                          <CardCopy text={s.title} label={t('Copy session title', '复制会话标题')} />
                         </li>
                       ))}
                     </ul>
@@ -375,7 +378,7 @@ export function ProjectSelect({
                 )}
                 {deleteDlg.refs.sessions.count === 0 && deleteDlg.refs.channels.length === 0 && (
                   <p className="sx-turn-confirm-note">
-                    {t('Deleting removes the project from the picker. Your project files are not touched.', '删除只会移除下拉选项(注销注册),项目文件不受影响。')}
+                    {t('Deleting removes the project from the picker. Your project files are not touched.', '删除只移除下拉选项,项目文件不受影响。')}
                   </p>
                 )}
               </>

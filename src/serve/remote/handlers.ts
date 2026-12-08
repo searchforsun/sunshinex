@@ -226,7 +226,7 @@ export function handleHostsDelete(io: RemoteHostsHandlerIo, res: http.ServerResp
       }
       return slug;
     });
-    return io.send(res, 409, { error: `仍有工作区引用该主机(${refNames.join('、')}):请先移除或切换相关工作区后再删除`, refs: refNames });
+    return io.send(res, 409, { error: `仍有工作区引用该主机:${refNames.join('、')}。请先移除或切换这些项目的工作区,再删除主机`, refs: refNames });
   }
   io.hosts.remove(id);
   io.pool.discard?.(id); // 档案已删,连接面随档案终结(假池无 discard 静默跳过)
@@ -247,7 +247,7 @@ export async function handleHostsTest(io: RemoteHostsHandlerIo, res: http.Server
   if (io.pool.channelIfReady(id) !== undefined) {
     // 快路径(已连接在座):重置台账为单条结论+广播(2026-12-08 用户裁定「点击测试连接没有
     // 反应」——在座臂也要有本轮反馈,GUI 阶段行即时刷新)
-    io.pool.noteStages?.(id, 'ok', '已连接——连接正常');
+    io.pool.noteStages?.(id, 'ok', '已连接,连接正常');
     return io.send(res, 200, { ok: true, state: 'ready' as const });
   }
   if (io.pool.ensure === undefined) {

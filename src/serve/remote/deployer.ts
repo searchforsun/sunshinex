@@ -137,13 +137,13 @@ async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promi
   stage('run', '检测远程环境…');
   const [kernel, machine] = [await conn.exec('uname -s'), await conn.exec('uname -m')];
   if (kernel.stdout.trim() !== 'Linux') {
-    throw new Error(`远程自动安装仅支持 Linux 远程机(实探 ${kernel.stdout.trim() || '未知'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org 或系统包管理器)后重试`);
+    throw new Error(`远程自动安装仅支持 Linux 远程机,实探 ${kernel.stdout.trim() || '未知'}。请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
   }
   const arch = nodeArchOf(machine.stdout);
   if (arch === null) {
-    throw new Error(`远程架构不支持自动安装(实探 ${machine.stdout.trim() || '未知'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org)后重试`);
+    throw new Error(`远程架构不支持自动安装,实探 ${machine.stdout.trim() || '未知'}。请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
   }
-  stage('run', `下载 Node.js ${NODE_REMOTE_VERSION}(${arch})发行包…`);
+  stage('run', `下载 Node.js ${NODE_REMOTE_VERSION} ${arch} 发行包…`);
   const url = `https://nodejs.org/dist/${NODE_REMOTE_VERSION}/node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`;
   const cacheFile = path.join(os.homedir(), '.sunshinex', 'remote-node-cache', `node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`);
   const tarball = opts.fetchTarball !== undefined ? await opts.fetchTarball(url) : await fetchNodeTarball(url, cacheFile);
@@ -260,7 +260,7 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
   let probe: { home: string; nodeVersion: string };
   try {
     probe = await probeRemote(conn);
-    opts.onStage?.('ok', `环境探测(node ${probe.nodeVersion})`);
+    opts.onStage?.('ok', `环境探测完成,node ${probe.nodeVersion}`);
   } catch (e) {
     if (opts.autoNode !== false && e instanceof NodeEnvError && e.installable && e.home !== '') {
       opts.onStage?.('run', `自动安装 Node.js ${NODE_REMOTE_VERSION}…`);
@@ -285,7 +285,7 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
     && remoteVersion.version === archive.version
     && remoteVersion.sha256 === archive.sha256
     && remoteVersion.protocol === PROTOCOL_VERSION) {
-    opts.onStage?.('ok', '远程 server 已就绪(版本一致)');
+    opts.onStage?.('ok', '远程 server 已就绪,版本一致');
     return { version: archive.version, launched: false }; // 三键全对齐:秒级跳过
   }
 

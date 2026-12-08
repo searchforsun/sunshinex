@@ -439,9 +439,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             <div className="sx-turn-confirm-body">
               <p>{t(`Remove "${removeDlg.name}" from the sidebar project list?`, `将「${removeDlg.name}」从侧栏项目列表中移除?`)}</p>
               <p className="sx-turn-confirm-note">
-                {t('Removing only hides it — the project stays selectable, and re-adding restores its sessions.', '仅移除:项目仍可在下拉中选用,重新添加即可找回全部会话。')}
+                {t('Removing only hides it. The project stays selectable, and re-adding restores its sessions.', '仅移除:项目仍可在下拉中选用,重新添加即可找回全部会话。')}
               </p>
-              <label className="sx-turn-confirm-note" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label className="sx-turn-confirm-check">
                 <input
                   type="checkbox"
                   checked={removeDlg.deleteSessions}

@@ -289,9 +289,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
       await postJson<{ ok: true }>('/workspace/hide', { slug, ...(deleteSessions === true ? { deleteSessions: true } : {}) });
     },
     /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
-     *  sessions=count+标题(项目自身会话),channels=配置指向该 root 的通道名 */
-    async workspaceRefs(slug: string): Promise<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }> {
-      return getJson<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }>(`/workspace/refs?slug=${encodeURIComponent(slug)}`);
+     *  sessions=count+items(标题+更新时刻),channels=配置指向该 root 的通道名 */
+    async workspaceRefs(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; time: string }> }; channels: Array<{ name: string; platform: string }> }> {
+      return getJson<{ sessions: { count: number; items: Array<{ title: string; time: string }> }; channels: Array<{ name: string; platform: string }> }>(`/workspace/refs?slug=${encodeURIComponent(slug)}`);
     },
     /** 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」):
      *  409{error} 经 opError 透服务端中文(重按=重查) */
