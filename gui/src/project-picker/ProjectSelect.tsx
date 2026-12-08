@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Cloud, Folder, Monitor, MoreHorizontal, SquarePen, Trash2 } from 'lucide-react';
+import { SunxIcon } from '../sunx-icon';
+import { platformMeta } from '../channel-platforms';
 import type { RemoteHost } from '../connection';
 import { t } from '../i18n';
 import { isRemoteExpose, pathBasename } from '../ui-util';
@@ -63,7 +65,7 @@ export interface ProjectSelectConn {
   remoteHosts?(): Promise<RemoteHost[]>;
   /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」;
    *  缺席=行菜单删除项降级隐藏) */
-  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string }> }; channels: Array<{ name: string; platform: string }> }>;
+  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>;
   /** 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」;
    *  缺席=删除项降级隐藏) */
   deleteWorkspace?(slug: string): Promise<{ ok: true }>;
@@ -175,7 +177,7 @@ export function ProjectSelect({
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; slug: string; name: string } | null>(null);
   const canRename = conn?.renameWorkspace !== undefined;
   /** 删除项目弹窗态(2026-12-08 用户裁定④):refs=null=拉取中;会话/通道承载在场=删除钮不渲染 */
-  const [deleteDlg, setDeleteDlg] = useState<{ slug: string; name: string; refs: { sessions: { count: number; items: Array<{ title: string; kind: string }> }; channels: Array<{ name: string; platform: string }> } | null; error: string } | null>(null);
+  const [deleteDlg, setDeleteDlg] = useState<{ slug: string; name: string; refs: { sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> } | null; error: string } | null>(null);
   useEffect(() => {
     if (deleteDlg === null || deleteDlg.refs !== null || conn?.workspaceRefs === undefined) return;
     let alive = true;
@@ -362,18 +364,23 @@ export function ProjectSelect({
                       {t(`This project still has ${deleteDlg.refs.sessions.count} sessions. Delete them in the sidebar first:`, `该项目仍有 ${deleteDlg.refs.sessions.count} 个会话,请先在侧栏项目组中删除这些会话:`)}
                     </p>
                     <ul className="sx-turn-confirm-files">
-                      {deleteDlg.refs.sessions.items.map((s, i) => (
+                      {deleteDlg.refs.sessions.items.map((s, i) => {
+                        // 副标题后缀(2026-12-08 用户裁定「不是单纯类别名,是对应的项目名称/sunx
+                        // 群聊名称/通道名称,前置对应图标区分」):承载图标+承载实名随行
+                        const ParentIcon = s.kind === 'sunx' ? SunxIcon : s.kind === 'channel' && s.platform !== '' ? platformMeta(s.platform).Icon : Folder;
+                        return (
                         <li key={i}>
                           <span>
                             {s.title}
-                            {/* 副标题后缀(2026-12-08 用户裁定「不要时间,加副标题后缀」):承载形态随行 */}
-                            <span className="sx-turn-confirm-tag" style={{ marginLeft: 8 }}>
-                              {s.kind === 'sunx' ? t('SUNX session', 'SUNX 会话') : s.kind === 'channel' ? t('Channel session', '通道会话') : t('Project session', '项目会话')}
+                            <span className="sx-turn-confirm-tag" style={{ marginLeft: 8, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <ParentIcon size={12} strokeWidth={1.75} aria-hidden="true" />
+                              {s.parent}
                             </span>
                           </span>
                           <CardCopy text={s.title} label={t('Copy session title', '复制会话标题')} />
                         </li>
-                      ))}
+                        );
+                      })}
                     </ul>
                   </>
                 ) : (

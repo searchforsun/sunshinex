@@ -2394,7 +2394,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       remoteStat: (hostId, p) => this.remoteStatFor(hostId, p),
       // 通道配置投影(2026-12-08 项目引用面 /workspace/refs 数据源):loadChannels 全局档单点,
       // root==='auto'(聊天专属域)=不指向任何项目,折 undefined 过滤
-      channelRoots: () => loadChannels().value.map((c) => ({ name: c.name ?? '', platform: c.platform, root: c.root === 'auto' ? undefined : c.root })),
+      channelRoots: () => loadChannels().value.map((c) => ({ id: c.id, name: c.name ?? '', platform: c.platform, root: c.root === 'auto' ? undefined : c.root })),
     };
   }
 

@@ -9,6 +9,7 @@ import { clearAppGuiStatePointer, removePinsByRoot } from './app-state-handlers'
 import { writeJsonAtomic } from '../catalog/io';
 import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './session-lifecycle';
 import { readHiddenSlugs } from './workspace-registry';
+import { groupById } from './sunx-groups';
 import { listSessions, readSessionMeta } from '../session/journal';
 import { isRemoteRoot, parseRemoteRoot, remotePathStrict, remoteRootOf } from '../config/root-scheme';
 import type { WorkspaceRow } from './daemon';
@@ -45,9 +46,9 @@ export interface WorkspaceHandlerIo {
    *  HTTP 400 透传归一化文案）。缺席=远程注册面未装配 */
   remoteStat?(hostId: string, p: string): Promise<{ ok: true; isDirectory: boolean } | { ok: false; error: string }>;
   /** 通道配置投影（2026-12-08 项目引用面 /workspace/refs 数据源之一）：channelRoots 回全部通道
-   *  配置的 {name,platform,root(root==='auto' 折 undefined)};daemon 侧 loadChannels() 单点。
+   *  配置的 {id,name,platform,root(root==='auto' 折 undefined)};daemon 侧 loadChannels() 单点。
    *  缺席=引用面通道段恒空（旧桩降级） */
-  channelRoots?(): Array<{ name: string; platform: string; root?: string }>;
+  channelRoots?(): Array<{ id: string; name: string; platform: string; root?: string }>;
 }
 
 export async function handleWorkspaceLocate(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -286,14 +287,31 @@ export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMe
   }
   const dataDir = path.join(projectsRoot(), slug, 'data');
   const metas = listSessions(dataDir);
-  // 会话行(2026-12-08 用户裁定「不要时间,加副标题后缀:是项目会话/SUNX 会话/通道会话」+
-  // 「会话名称要最新」):标题=meta.title(改名/最新)优先回落首条摘要;副标题=承载形态
-  // (sidecar kind/channel 出生标记)。截前 20 条防超长项目撑爆弹窗
+  // 会话行(2026-12-08 用户裁定「副标题不是类别名,是对应的项目名称/sunx 群聊名称/通道名称,
+  // 前置对应图标区分」+「会话名称要最新」):标题=meta.title(改名/最新)优先回落首条摘要;
+  // parent=承载实名(sunx=群聊名[groupId 反查]/通道=配置名[channel id 反查]/项目=本项目名),
+  // platform 随行供 GUI 前置平台图标。截前 20 条防超长项目撑爆弹窗
+  const wsName = (() => {
+    try {
+      const nm = (JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { name?: unknown }).name;
+      return typeof nm === 'string' && nm.trim() !== '' ? nm.trim() : slug;
+    } catch {
+      return slug;
+    }
+  })();
+  const channelCfgs = io.channelRoots?.() ?? [];
   const items = metas.slice(0, 20).map((m) => {
     const meta = readSessionMeta(dataDir, m.id);
     const title = (meta.title ?? m.firstUser ?? '').trim() || '未命名会话';
-    const kind = meta.channel !== undefined && meta.channel !== '' ? 'channel' : meta.kind === 'sunx' ? 'sunx' : 'project';
-    return { title, kind };
+    if (meta.channel !== undefined && meta.channel !== '') {
+      const cfg = channelCfgs.find((c) => c.id === meta.channel);
+      return { title, kind: 'channel', parent: cfg?.name ?? meta.channel, platform: cfg?.platform ?? '' };
+    }
+    if (meta.kind === 'sunx') {
+      const g = groupById(meta.groupId ?? '');
+      return { title, kind: 'sunx', parent: g?.name ?? (meta.groupId ?? 'SUNX'), platform: '' };
+    }
+    return { title, kind: 'project', parent: wsName, platform: '' };
   });
   const channels = (io.channelRoots?.() ?? [])
     .filter((c) => c.root !== undefined && c.root === root)

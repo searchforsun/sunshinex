@@ -67,7 +67,7 @@ export interface ChannelsPaneConn {
   remoteHostCreate?(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
   /** 项目引用面/注销(2026-12-08 用户裁定「通道项目下拉行菜单删除项」;可选缺席=删除项降级) */
-  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string }> }; channels: Array<{ name: string; platform: string }> }>;
+  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>;
   deleteWorkspace?(slug: string): Promise<{ ok: true }>;
   /** GET /channels/:id/permissions（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗
    *  说明,卡片一个按钮」）:可选——旧测试桩缺席时按钮/自动检测静默跳过 */
