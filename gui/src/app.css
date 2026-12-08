@@ -2647,11 +2647,13 @@ html[data-theme='light'] .files-selbar button:hover { background: color-mix(in s
   border-radius: var(--radius-composer);
 }
 .sx-new-chat:hover:not(:disabled),
-.workspace-toggle.sx-group-head:hover,
 .session-row.sx-session-row:hover,
 .session-row.sx-session-row.active {
   background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
+/* 项目分组组头 hover 无底色(2026-12-08 用户裁定「项目行的 hover 灰色背景去掉」)——
+   本段曾把组头 hover 并入 8% 灰底通用组,压过 2026-10-23 裁定的 transparent 规则;摘出后
+   行尾按钮(计数/⋯/目录/新会话)各自高亮不变 */
 .sx-groups,
 .recent-list {
   padding-left: 4px;
@@ -4864,6 +4866,9 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-schedule-dd-num { width: 62px; }
 .sx-schedule-dd-day { width: 74px; }
 .sx-schedule-weekdays { width: 150px; }
+/* 每隔 N 数字输入框（2026-12-08 用户裁定「纯数字计数 >0」）：替代下拉，居中数字，风格同标题输入框 */
+.sx-schedule-every-input { width: 56px; height: 30px; padding: 0 8px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); font: 400 var(--sx-font)/var(--f-base-lh, 1.6) var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; outline: none; }
+.sx-schedule-every-input:hover, .sx-schedule-every-input:focus { outline: none; }
 .sx-schedule-weekday-pop, .sx-schedule-time .sx-dd-pop { min-width: 84px; }
 .sx-schedule-time { display: inline-flex; align-items: center; gap: 4px; }
 .sx-schedule-time-colon { color: var(--fg-secondary); font-variant-numeric: tabular-nums; }
