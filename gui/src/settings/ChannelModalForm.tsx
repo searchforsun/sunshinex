@@ -6,6 +6,7 @@ import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner, ModalField } from './components';
 import { MultiSelect, SecretInput, Select } from './controls';
 import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
+import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/ProjectCreateDialog';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { isRemoteRoot } from '../root-scheme';
 
@@ -26,7 +27,7 @@ import type { SunxTemplateEntry } from '../connection-types';
  *    应用名称+高级折叠——**凭证缺席**(app_id/app_secret 由扫码协议回传,见 ChannelQuickCreate)。
  * 表单真值经 setForm 上抛（Pane 自持），校验错误行内（formError）。
  */
-export function ChannelModalForm({ modal, form, setForm, formError, modelChoices, sunxTemplates, variant = 'full', workspaceRows = [], remoteHosts }: {
+export function ChannelModalForm({ modal, form, setForm, formError, modelChoices, sunxTemplates, variant = 'full', workspaceRows = [], remoteHosts, project }: {
   readonly modal: ChannelModal;
   readonly form: ChannelForm;
   readonly setForm: Dispatch<SetStateAction<ChannelForm>>;
@@ -42,6 +43,10 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
   }>;
   /** 远程主机清单(ProjectSelect 后置所属数据源;可选——缺席后缀降级) */
   readonly remoteHosts?: () => Promise<import('../connection-types').RemoteHost[]>;
+  /** 公共项目组件完整能力(2026-12-08 用户裁定「通道工作区选择直接复用已有:行 ⋯ 编辑+常驻
+   *  添加入口+创建弹窗」;可选——缺席=对应能力降级隐藏,旧行为)。conn=ProjectCreateConn
+   *  全形(创建/改名/浏览面),refreshRows=清单回源(改名/创建成功后宿主重拉) */
+  readonly project?: { conn: ProjectCreateConn; refreshRows: () => void };
   /** 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):GET /models choices */
   readonly modelChoices: ReadonlyArray<{ id: string; model: string }>;
   /** 品性模板清单(GET /settings/sunx-templates 未遮蔽行,Pane 弹窗开启时拉取):选中即全文回填
@@ -57,6 +62,9 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
    *  不带设备段,与欢迎页/新建 Sunx/定时任务同源单点) */
   const [wsQuery, setWsQuery] = useState('');
   const [wsOpen, setWsOpen] = useState(false);
+  /** 「添加工作区项目…」入口(2026-12-08 用户裁定复用完整组件):创建弹窗(ProjectCreateDialog
+   *  portal 叠顶;成功=收编选中+清单回源) */
+  const [createOpen, setCreateOpen] = useState(false);
   const projRef = useRef<HTMLDivElement | null>(null);
   usePopOutsideClose(wsOpen, '.proj-pop', '.sx-sunx-ws-bar', () => setWsOpen(false));
   const wsPicked = form.rootText.trim();
@@ -157,6 +165,8 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
               <span className="wc-pill-label"><TwoPartLabel text={pickedLabel} /></span>
               {/* 无 ChevronDown(2026-12-08 用户实测「多了一个V图标」:NewSunxDialog 同款选择条无箭头,这颗是多的) */}
             </button>
+            {/* 完整复用(2026-12-08 用户裁定):行 ⋯ 编辑菜单+常驻「添加工作区项目…」入口
+                (project 在场才有——conn 传 renameWorkspace/创建浏览全形) */}
             {wsOpen && (
               <ProjectSelect
                 rows={workspaceRows.map((r) => ({ ...r, sessionCount: 0 }))}
@@ -167,7 +177,13 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
                   setForm({ ...form, rootText: root });
                   setWsOpen(false);
                 }}
-                {...(remoteHosts !== undefined ? { conn: { remoteHosts } } : {})}
+                {...(project !== undefined && project.conn.renameWorkspace !== undefined
+                  ? { conn: { renameWorkspace: project.conn.renameWorkspace, ...(remoteHosts !== undefined ? { remoteHosts } : {}) } }
+                  : remoteHosts !== undefined
+                    ? { conn: { remoteHosts } }
+                    : {})}
+                {...(project !== undefined ? { onCreateProject: () => setCreateOpen(true) } : {})}
+                {...(project !== undefined ? { onRenamed: project.refreshRows } : {})}
                 hint=""
                 projRef={projRef}
               />
@@ -300,6 +316,19 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
         </ModalField>
       </AdvancedCollapse>
       {formError !== '' && <ErrorBanner text={formError} />}
+      {/* 「添加工作区项目…」创建弹窗(2026-12-08 用户裁定复用组件一):portal 叠顶;成功=收编
+          选中(rootText)+清单回源(改名/新建行即时上列) */}
+      {createOpen && project !== undefined && (
+        <ProjectCreateDialog
+          conn={project.conn}
+          onConfirm={(root) => {
+            setForm({ ...form, rootText: root });
+            setCreateOpen(false);
+            project.refreshRows();
+          }}
+          onCancel={() => setCreateOpen(false)}
+        />
+      )}
     </>
   );
 }

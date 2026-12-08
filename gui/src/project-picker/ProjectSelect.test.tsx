@@ -92,17 +92,18 @@ afterEach(() => {
 });
 
 describe('ProjectSelect(公共项目组件·组件二)行面', () => {
-  it('前缀分流:默认锚行无图标,本地行 Folder,远程行 Monitor 前缀小屏标;别名优先显示,选中行 active', async () => {
+  it('前缀分流:默认锚行 Monitor 前置图标且常驻第一(2026-12-08 用户裁定),本地行 Folder,远程行 Cloud;别名优先显示,选中行 active', async () => {
     renderPop();
     const menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
     const defRow = within(menu).getByRole('menuitem', { name: bi('Default workspace', '默认工作区') });
-    expect(defRow.querySelector('svg')).toBeNull(); // 默认锚行不带图标(非实体项目)
+    expect(defRow.querySelector('svg')).not.toBeNull(); // 默认锚行 Monitor(此电脑语义,2026-12-08 裁定)
     expect(defRow.className).toContain('active'); // picked 锚定行高亮
+    expect(within(menu).getAllByRole('menuitem')[0]).toBe(defRow); // 默认工作区常驻第一
     const aliasRow = within(menu).getByRole('menuitem', { name: 'Alpha 项目' }); // 别名优先(非 basename)
     expect(aliasRow.querySelector('svg')).not.toBeNull();
     expect(aliasRow.querySelector('.proj-remote')).toBeNull(); // 本地行无远程屏标
     const remRow = within(menu).getByRole('menuitem', { name: 'proj' }); // 远程行 basename 显示
-    expect(remRow.querySelector('.proj-remote')).not.toBeNull(); // 前缀 Monitor(C2 分流)
+    expect(remRow.querySelector('.proj-remote')).not.toBeNull(); // 前缀 Cloud(远程)
   });
 
   it('筛选:别名片段命中别名行;Enter 唯一命中即选,多命中选首个;无命中=空态且 Enter 不动作', async () => {

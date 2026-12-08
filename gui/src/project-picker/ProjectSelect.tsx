@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Cloud, Folder, MoreHorizontal, SquarePen } from 'lucide-react';
+import { Cloud, Folder, Monitor, MoreHorizontal, SquarePen } from 'lucide-react';
 import type { RemoteHost } from '../connection';
 import { t } from '../i18n';
 import { isRemoteExpose, pathBasename } from '../ui-util';
@@ -180,9 +180,13 @@ export function ProjectSelect({
           }}
         />
       </div>
-      {/* 工作区行滚动区(2026-11-21 用户裁定「最多显示四个,筛选/浏览固定」):仅此层纵向滚动 */}
+      {/* 工作区行滚动区(2026-11-21 用户裁定「最多显示四个,筛选/浏览固定」):仅此层纵向滚动。
+          2026-12-08 用户裁定:默认工作区常驻第一(稳定排序,其余保持原序)+默认锚行补前置图标
+          (Monitor,此电脑语义与选中条一致) */}
       <div className="proj-rows-scroll">
-        {projRows.map((r) => {
+        {[...projRows]
+          .sort((a, b) => Number(isDefaultName(pathBasename(b.root ?? b.slug))) - Number(isDefaultName(pathBasename(a.root ?? a.slug))))
+          .map((r) => {
           const label = rowLabel(r);
           const isDefault = isDefaultName(pathBasename(r.root ?? r.slug));
           const remote = r.root !== undefined && isRemoteRoot(r.root); // 谓词判定(Task 14;禁手拼)
@@ -197,12 +201,14 @@ export function ProjectSelect({
                 className={`sx-menuitem${r.root === picked ? ' active' : ''}`}
                 onClick={() => onPick(r.root ?? '')}
               >
-                {/* 前缀图标分流(行改动点①;2026-12-07 用户裁定「非本机电脑显示云图标」):远程
-                    Cloud/本地 Folder;默认锚行不带图标(非实体项目)。14px(§13.1 icon-min 硬门) */}
+                {/* 前缀图标分流(2026-12-08 用户裁定:默认锚=Monitor 此电脑语义,常驻第一;
+                    远程 Cloud/本地 Folder)。14px(§13.1 icon-min 硬门) */}
                 {remote ? (
                   <Cloud size={14} strokeWidth={1.75} aria-hidden="true" className="proj-remote" />
+                ) : isDefault ? (
+                  <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
                 ) : (
-                  !isDefault && <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
                 )}
                 {label}
                 {/* 后置所属(行改动点③):远程行 `主机名 · 用户`,弱化小字贴行右缘;aria-hidden=
