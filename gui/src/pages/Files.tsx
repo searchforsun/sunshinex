@@ -9,7 +9,7 @@ import { monacoLangOf, useSxTheme } from '../monaco-setup';
 import { monacoCodeFontOptions } from '../font-preset';
 import { t } from '../i18n';
 import { FileIcon } from '../file-icon';
-import { isAbsPath, isRemoteExpose, normRel, OPEN_DEFAULT_KEY } from '../ui-util';
+import { isAbsPath, isRemoteExpose, joinWsPath, normRel, OPEN_DEFAULT_KEY } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { MdImageContext } from './chat/md-render';
 import { useCopyFeedback } from '../use-copy-feedback';
@@ -161,9 +161,33 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
 
   /** 加载单点：trim 空 no-op；请求期间保留旧文（切换不闪空）,失败倒错误态不静默 */
   /** 文件读取单点(2026-10-27 欢迎页全局草稿):无会话(欢迎页草稿座)走 /app/file(root 信任域),
-   *  有会话走既有 /session/:id/file */
+   *  有会话走既有 /session/:id/file。2026-12-08 用户裁定「点击正文文件打不开,主要是远程主机,
+   *  相对路径无法定位到远程主机文件夹」:404 时按变体重试——①剥 root 尾段前缀(链接形态
+   *  games/README.md,root=/usr/local/games → README.md);②root join(裸相对补全) */
   const readFileOf = useCallback(
-    (p: string): Promise<FileResp> => (sessionId === '' ? conn.appFile(root ?? '', p) : conn.readFile(sessionId, p)),
+    async (p: string): Promise<FileResp> => {
+      const rootTail = (() => {
+        const r = (root ?? '').replace(/[\\/]+$/, '');
+        const i = Math.max(r.lastIndexOf('/'), r.lastIndexOf('\\'));
+        return i >= 0 ? r.slice(i + 1) : r;
+      })();
+      const pn = p.replace(/\\/g, '/');
+      try {
+        return await (sessionId === '' ? conn.appFile(root ?? '', p) : conn.readFile(sessionId, p));
+      } catch (e) {
+        const variants: string[] = [];
+        if (rootTail !== '' && pn.startsWith(`${rootTail}/`)) variants.push(pn.slice(rootTail.length + 1));
+        if (root !== undefined && root !== '' && !isAbsPath(p)) variants.push(joinWsPath(root, p));
+        for (const v of variants) {
+          try {
+            return await (sessionId === '' ? conn.appFile(root ?? '', v) : conn.readFile(sessionId, v));
+          } catch {
+            // 变体也 404:继续下一变体
+          }
+        }
+        throw e;
+      }
+    },
     [conn, sessionId, root],
   );
   const fetchFile = useCallback(

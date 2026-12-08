@@ -1386,6 +1386,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   background: none;
   border: none;
 }.sx-session-dot.unseen::before { content: ''; width: 6px; height: 6px; border-radius: 50%; corner-shape: initial; background: var(--accent); }.sx-ws-folder { display: inline-flex; flex: none; color: var(--fg-secondary); }
+.sx-ws-folder.is-err { color: var(--err); } /* 2026-12-08 用户裁定:连接失败云图标变红(复连成功随状态帧回落) */
 
 /* G10-C7 会话标题:可点击改名(文件夹图标+省略号),编辑态为描边输入框 */.chat-title-btn {
   display: inline-flex; align-items: center; gap: 6px;
@@ -3948,8 +3949,8 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .sx-turn-confirm-check { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }
 /* 中性确认钮(2026-12-08 用户裁定「移除按钮应该是黑色的」):黑实心,与破坏性红钮
    (sx-danger-solid)成对——非破坏性主确认用黑 */
-.sx-confirm-solid { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }
-.sx-confirm-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
+.sx-turn-confirm-actions button.sx-confirm-solid { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }
+.sx-turn-confirm-actions button.sx-confirm-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
 .sx-turn-confirm-tag { flex: none; color: var(--fg-secondary); font-family: inherit; }
 /* 确认弹窗按钮栏=EditorModal 尾栏同构（2026-11-24 用户报障「删除弹窗按钮离边框太远,和其他
    弹窗不一致」:旧值在 460px 弹窗侧衬 24px(嵌 body 12px 时)/rewind 面 12px 三面三个值——

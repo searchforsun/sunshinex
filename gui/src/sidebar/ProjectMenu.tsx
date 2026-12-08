@@ -1057,6 +1057,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           projectsOpen={projectsOpen}
           onToggleProjects={toggleProjects}
           onRemoveWorkspace={removeWorkspace}
+          {...(onOpenSettingsItem !== undefined ? { onOpenHostSettings: () => onOpenSettingsItem('remote') } : {})}
           {...(conn.renameWorkspace !== undefined ? { onRenameWorkspace } : {})}
           onOpenDirectory={onOpenDirectory}
           branchByRoot={branchByRoot}

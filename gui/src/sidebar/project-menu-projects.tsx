@@ -3,7 +3,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { SessionRow, WorkspaceRow } from '../connection';
 import { t, useLanguage } from '../i18n';
 import { isRemoteExpose } from '../ui-util';
-import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHorizontal, SquarePen, X } from 'lucide-react';
+import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHorizontal, Settings, SquarePen, X } from 'lucide-react';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
 import { SessionRowMenu } from '../components/session-row-menu';
 import { FolderAddIcon } from '../components/project-row-ui';
@@ -67,6 +67,9 @@ interface ProjectsSectionProps {
   readonly hostAddrById?: Record<string, string>;
   /** 主机连接状态 join 表(2026-12-07 用户裁定「hover 信息也显示连接状态」;hostId→池观测态) */
   readonly hostStateById?: Record<string, 'ready' | 'idle' | 'connecting' | 'error'>;
+  /** 远程主机设置跳转(2026-12-08 用户裁定「远程主机的三个点处,增加远程主机配置按钮,点击
+   *  跳转远程主机设置页面」;缺席=菜单项不渲染) */
+  readonly onOpenHostSettings?: () => void;
   readonly activeRoot: string;
   readonly activeSessionId: string;
   readonly runningIds: ReadonlySet<string>;
@@ -93,7 +96,7 @@ interface ProjectsSectionProps {
 
 export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSectionProps): JSX.Element {
   useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,2026-11-16 混排根修)
-  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory } = props;
+  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory, onOpenHostSettings } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
@@ -246,8 +249,10 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                           远程 Cloud/本地 Folder(开合换态);名后缀=主机标识(2026-12-07 追加裁定「默认
                           是主机名(别名),详情只在编辑/hover 露」——别名优先,缺别名回主机地址
                           (hostAddrById 查表),双缺零后缀) */}
-                      <span className="sx-ws-folder" aria-hidden="true">
+                      <span className={`sx-ws-folder${row.kind === 'remote' && row.hostId !== undefined && props.hostStateById?.[row.hostId] === 'error' ? ' is-err' : ''}`} aria-hidden="true">
                         {row.kind === 'remote' ? (
+                          // 连接失败云图标变红(2026-12-08 用户实测「无法连接远程主机时,云图标变成红色」:
+                          // hostStateById 池观测 error → err 色标,复连成功随状态帧回落)
                           <Cloud size={16} strokeWidth={1.75} />
                         ) : groupOpen ? (
                           <FolderOpen size={16} strokeWidth={1.75} />
@@ -396,15 +401,18 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             })}
           </ul>
         </div>
-        {removeAsk !== null && !isRemoteExpose() && (
+        {removeAsk !== null && !isRemoteExpose() && (() => {
+          // 目标行(removeAsk 期 rows 已在;供远程主机设置项判型)
+          const askRow = (rows ?? []).find((x) => x.slug === removeAsk.slug);
+          return (
           <SessionRowMenu
             x={removeAsk.x}
             y={removeAsk.y}
             onClose={() => setRemoveAsk(null)}
             items={[
               // 重命名(公共项目组件 C2):use-rename-workspace 单点弹窗,宿主按行装配;conn 缺
-              // 写面=项不渲染(降级)。renameAsk 带整行回抛(slug 寻址+预填名宿主自取)。
-              // 远程暴露面整菜单收起(2026-12-08 用户裁定「远程控制不显示编辑/删除/移除按钮」)
+              // 写面=项不渲染(降级)。远程暴露面整菜单收起(2026-12-08 用户裁定「远程控制不
+              // 显示编辑/删除/移除按钮」)
               ...(onRenameWorkspace !== undefined
                 ? [
                     {
@@ -418,18 +426,30 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                     },
                   ]
                 : []),
+              // 远程主机设置(2026-12-08 用户裁定「远程主机的三个点处,增加远程主机配置按钮,点击
+              // 跳转远程主机设置页面」):远程行专属,宿主 onOpenHostSettings 跳设置远程主机面
+              ...(askRow?.kind === 'remote' && onOpenHostSettings !== undefined
+                ? [
+                    {
+                      id: 'host-settings',
+                      label: t('Remote host settings', '远程主机设置'),
+                      icon: <Settings size={14} strokeWidth={1.75} aria-hidden="true" />,
+                      onSelect: () => onOpenHostSettings(),
+                    },
+                  ]
+                : []),
               {
                 id: 'remove',
                 label: t('Remove project', '移除项目'),
                 icon: <X size={14} strokeWidth={1.75} aria-hidden="true" />,
                 onSelect: () => {
-                  const row = (rows ?? []).find((x) => x.slug === removeAsk.slug);
-                  setRemoveDlg({ slug: removeAsk.slug, name: row !== undefined ? wsName(row) : removeAsk.slug, deleteSessions: false });
+                  setRemoveDlg({ slug: removeAsk.slug, name: askRow !== undefined ? wsName(askRow) : removeAsk.slug, deleteSessions: false });
                 },
               },
             ]}
           />
-        )}
+          );
+        })()}
         {/* 移除弹窗(2026-12-08 用户裁定「弹窗二次确认是否同时删除会话数据,还是只是移除项目,
             再次添加可显示当前项目会话数据」+同日「文案仔细斟酌」):默认仅移除(数据保留,重新
             添加找回会话),勾选=彻底铲除(全部会话永久删除,按钮转红) */}
