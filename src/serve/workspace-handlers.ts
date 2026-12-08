@@ -294,7 +294,6 @@ export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMe
     return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   };
   const items = metas
-    .slice(0, 20)
     .map((m) => ({ title: (m.firstUser ?? '').trim() || '未命名会话', time: stamp(m.updatedAt) }));
   const channels = (io.channelRoots?.() ?? [])
     .filter((c) => c.root !== undefined && c.root === root)

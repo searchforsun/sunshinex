@@ -362,7 +362,7 @@ export function ProjectSelect({
                       {t(`This project still has ${deleteDlg.refs.sessions.count} sessions. Delete them in the sidebar first:`, `该项目仍有 ${deleteDlg.refs.sessions.count} 个会话,请先在侧栏项目组中删除这些会话:`)}
                     </p>
                     <ul className="sx-turn-confirm-files">
-                      {deleteDlg.refs.sessions.items.slice(0, 6).map((s, i) => (
+                      {deleteDlg.refs.sessions.items.map((s, i) => (
                         <li key={i}>
                           <span>
                             {s.title}
