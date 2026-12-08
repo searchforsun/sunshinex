@@ -120,6 +120,25 @@ export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string)
     if (name === '' || taskId === undefined) continue;
     m.set(taskId, { name, kind: 'subagent', ...(typeof input.prompt === 'string' ? { prompt: input.prompt } : {}) });
   }
+  // dispatch_task 腿(2026-12-08 用户裁定「分派任务跳子智能体页/唤醒也是子智能体唤醒」):
+  // dispatch=分派一次性子智能体(harness spawnBackground 单源 subagent.ts:536 kind:'subagent',
+  // 回执同形 `<id> started in background — <名> (output: …)`)——kind 恒 subagent;名=label,
+  // 无 label 取回执名段;说明=spec
+  for (const e of entries) {
+    if (e.kind !== 'tool' || e.name !== 'dispatch_task') continue;
+    const input = e.input ?? {};
+    const receipt = e.result?.text ?? e.result?.full ?? '';
+    const taskId = backgroundTaskIdOf(receipt);
+    if (taskId === undefined) continue;
+    const label = spawnNameOf(input);
+    const receiptName = / started in background — (.+?) \(output: /.exec(receipt)?.[1]?.trim() ?? '';
+    const name = label !== '' ? label : receiptName;
+    m.set(taskId, {
+      name,
+      kind: 'subagent',
+      ...(typeof input.spec === 'string' && input.spec !== '' ? { prompt: input.spec } : {}),
+    });
+  }
   return (id: string) => m.get(id); // 统一 id(2026-12-08):映射键=回执 id= 本名,旧台账剥尾/剥前缀兜底退役
 }
 

@@ -678,8 +678,9 @@ export const ToolEntryView = memo(function ToolEntryView({
         )
       ) : !hideTargetWhileRunning && toolName === 'dispatch_task' && dispatchLabel !== '' ? (
         /* 分派回执行(2026-11-16 用户实测「分派任务要和子智能体一样显示蓝色任务名和超链接」):
-           名=入参 label 蓝链,点开后台任务页签定位(bg: 前缀=task_stop/task_wait 同族;id 取自
-           回执——入参无 taskId 面);回执全文仍在展开体(模型契约原文不动) */
+           名=入参 label 蓝链——dispatch=分派一次性子智能体(harness spawnBackground 单源),
+           点开子智能体页签定位(2026-12-08 用户裁定「分派任务也要跳转到子智能体页签」;
+           bgsub: 前缀=openSubagentFocus;id 取自回执——入参无 taskId 面);回执全文仍在展开体 */
         onOpenTask !== undefined && dispatchReceiptId !== undefined ? (
           <span
             role="button"
@@ -687,7 +688,7 @@ export const ToolEntryView = memo(function ToolEntryView({
             className="tool-file-base tool-agent-link"
             onClick={(e) => {
               e.stopPropagation();
-              onOpenTask(`bg:${dispatchReceiptId}`);
+              onOpenTask(`bgsub:${dispatchReceiptId}`);
             }}
           >
             {' '}{dispatchLabel}

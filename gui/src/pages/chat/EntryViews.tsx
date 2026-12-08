@@ -118,7 +118,7 @@ export function baseModelName(id: string | undefined): string {
  *  保留。memo 包裹:sealed 行 entry/tokens 双稳定→不随 token 帧重渲;tick 是组件内部 state 自驱动,
  *  memo 不影响;tokens 变化(usage 帧)仍重渲(期望行为)。种子历史无 run 条,重连后自下一轮
  *  model-start 恢复(spec §0) */
-export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, onOpenTask }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; onOpenTask?: (ref: string) => void }): JSX.Element {
+export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, onOpenTask, taskAgentOf }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; onOpenTask?: (ref: string) => void; /** kind 自愈映射(转录回执单点;旧档 wake 无 kind 时补辨分型) */ taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined }): JSX.Element {
   const [, setTick] = useState(0);
   const streaming = entry.streaming === true;
   useEffect(() => {
@@ -129,6 +129,15 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
   // bg-wake 批F(spec §6):唤醒前缀——只有任务名可点(bg:<账本id>/板 id 路由,stopPropagation 鼠标+键盘
   // 都不触发折叠);「后台任务」「唤醒」恒静态,无名整行纯文本无点击元素。悬浮提示 data-tip(§13.1 禁原生 title)
   const first = wake?.[0];
+  // kind 自愈(2026-12-08 用户裁定「唤醒也是子智能体唤醒,跳转也要到子智能体页」):daemon 侧 kind
+  // 缺席(旧档 wake 引用/旧 daemon 帧)时按转录回执映射(taskAgentOf)补辨——dispatch/spawn 腿=
+  // 子智能体,exec 腿=后台命令;板任务不参与映射(板名解析自带 board 面)。路由随型:bgsub:=
+  // 子智能体页签定位,bg:=后台命令页
+  const firstKind = first === undefined
+    ? undefined
+    : first.board === true
+      ? first.kind
+      : (first.kind ?? taskAgentOf?.(first.id)?.kind);
   const nameEl = first !== undefined && first.name !== undefined ? (
     <span
       className="wake-name"
@@ -136,13 +145,13 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
       tabIndex={0}
       onClick={(e) => {
         e.stopPropagation();
-        onOpenTask?.(first.board === true ? (first.boardRef ?? first.id) : `bg:${first.id}`);
+        onOpenTask?.(first.board === true ? (first.boardRef ?? first.id) : `${firstKind === 'subagent' ? 'bgsub' : 'bg'}:${first.id}`);
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           e.stopPropagation();
-          onOpenTask?.(first.board === true ? (first.boardRef ?? first.id) : `bg:${first.id}`);
+          onOpenTask?.(first.board === true ? (first.boardRef ?? first.id) : `${firstKind === 'subagent' ? 'bgsub' : 'bg'}:${first.id}`);
         }
       }}
     >
@@ -150,11 +159,11 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
     </span>
   ) : undefined;
   // 前缀按任务类分型(2026-12-07 用户裁定「唤醒的改成后台命令/子智能体」):exec=后台命令、
-  // subagent=子智能体;板任务/旧档无 kind 回落泛称「后台任务」。中文有名尾段「唤醒」同构随类
+  // subagent=子智能体;板任务/映射也无出处才回落泛称「后台任务」。中文有名尾段「唤醒」同构随类
   const wakeLead = (() => {
     if (first === undefined) return undefined;
-    if (first.kind === 'exec') return first.name !== undefined ? t('Woken by background command ', '后台命令 ') : t('Woken by background command', '后台命令唤醒');
-    if (first.kind === 'subagent') return first.name !== undefined ? t('Woken by subagent ', '子智能体 ') : t('Woken by subagent', '子智能体唤醒');
+    if (firstKind === 'exec') return first.name !== undefined ? t('Woken by background command ', '后台命令 ') : t('Woken by background command', '后台命令唤醒');
+    if (firstKind === 'subagent') return first.name !== undefined ? t('Woken by subagent ', '子智能体 ') : t('Woken by subagent', '子智能体唤醒');
     return first.name !== undefined ? t('Woken by background task ', '后台任务 ') : t('Woken by background task', '后台任务唤醒');
   })();
   const wakePrefix = first !== undefined ? (
