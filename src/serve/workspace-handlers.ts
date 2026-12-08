@@ -293,8 +293,25 @@ export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMe
   // platform 随行供 GUI 前置平台图标。截前 20 条防超长项目撑爆弹窗
   const wsName = (() => {
     try {
-      const nm = (JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { name?: unknown }).name;
-      return typeof nm === 'string' && nm.trim() !== '' ? nm.trim() : slug;
+      const rawW = JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { name?: unknown; root?: unknown };
+      const nm = typeof rawW?.name === 'string' ? rawW.name.trim() : '';
+      if (nm !== '') return nm;
+      // 无别名(2026-12-08 用户裁定「项目怎么不是项目名称」:slug 是内部折叠键用户对不上号)
+      // → 回 root 尾段(远端拆 path 尾段,本地取路径尾段)
+      const rt = typeof rawW?.root === 'string' ? rawW.root : '';
+      if (isRemoteRoot(rt)) {
+        try {
+          const p = parseRemoteRoot(rt).path.replace(/\/+$/, '');
+          const base = p.slice(p.lastIndexOf('/') + 1);
+          if (base !== '') return base;
+        } catch {
+          // 畸形 URI:回 slug
+        }
+      } else if (rt !== '') {
+        const base = path.basename(rt.replace(/[\\/]+$/, ''));
+        if (base !== '') return base;
+      }
+      return slug;
     } catch {
       return slug;
     }
