@@ -293,6 +293,12 @@ export function createConnection(opts: ConnectionOpts): Connection {
     async workspaceRefs(slug: string): Promise<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }> {
       return getJson<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }>(`/workspace/refs?slug=${encodeURIComponent(slug)}`);
     },
+    /** 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」):
+     *  409{error} 经 opError 透服务端中文(重按=重查) */
+    async deleteWorkspace(slug: string): Promise<{ ok: true }> {
+      await postJson<{ ok: true }>('/workspace/delete', { slug });
+      return { ok: true };
+    },
     locateWorkspace(body: { token: string; roots?: string[] }) {
       return postJson<{ path: string | null }>('/workspace/locate', body);
     },

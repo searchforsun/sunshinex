@@ -1259,6 +1259,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/workspace/create', auth: true, run: (req, res) => this.handleWorkspaceCreate(req, res) },
     // 移除工作区(2026-10-23):slug 入隐藏档,仅摘出侧栏;数据保留,重新 create 即原地加回
     { method: 'POST', path: '/workspace/hide', auth: true, run: (req, res) => this.handleWorkspaceHide(req, res) },
+    // 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」)
+    { method: 'POST', path: '/workspace/delete', auth: true, run: (req, res) => this.handleWorkspaceDelete(req, res) },
     // 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
     // sessions=count+标题,channels=配置指向该 root 的通道名
     { method: 'GET', path: '/workspace/refs', auth: true, run: async (req, res) => workspaceHandlers.handleWorkspaceRefs(this.workspaceIo, req, res) },
@@ -2438,6 +2440,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   private async handleWorkspaceHide(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     await workspaceHandlers.handleWorkspaceHide(this.workspaceIo, req, res);
+  }
+
+  private async handleWorkspaceDelete(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    await workspaceHandlers.handleWorkspaceDelete(this.workspaceIo, req, res);
   }
 
   private async handleWorkspaceRename(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {

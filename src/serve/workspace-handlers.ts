@@ -230,6 +230,46 @@ export async function handleWorkspaceHide(io: WorkspaceHandlerIo, req: http.Inco
   io.send(res, 200, { ok: true, slug, ...(root !== undefined ? { root } : {}) });
 }
 
+/** POST /workspace/delete {slug}（2026-12-08 用户裁定语义收紧「项目删除就是删除这个项目的
+ *  下拉选项;其绑定的 [项目][通道][SUNX] 才是会话数据承载,需要先将这些承载删除或者更换绑定
+ *  (通道可更换)」):注销注册=删 data 注册档(workspace.json+sessions+data 目录)——下拉选项
+ *  消失且不再可「重新添加找回会话」(承载已清,这是真删)。守卫:承载未清即 409(会话在场/
+ *  通道仍指向该项目,GUI 弹窗已阻断,服务端再拦一道);成功清 lastRoot 指针+钉。项目文件夹
+ *  本体(用户代码)绝不触碰——只删注册数据目录。 */
+export async function handleWorkspaceDelete(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const parsed = await io.readJson(req);
+  if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
+  const body = parsed.body as { slug?: unknown } | null;
+  const slug = body?.slug;
+  if (typeof slug !== 'string' || slug === '' || slug === '..' || /[\\/]/.test(slug)) return io.send(res, 400, { error: 'invalid slug' });
+  const dataDir = path.join(projectsRoot(), slug, 'data');
+  let root: string | undefined;
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
+    if (typeof raw?.root === 'string' && raw.root.length > 0) root = raw.root;
+  } catch {
+    return io.send(res, 404, { error: `工作区不存在（无注册档）:${slug}` });
+  }
+  const sessionRows = listSessions(dataDir);
+  if (sessionRows.length > 0) {
+    return io.send(res, 409, { error: `该项目仍有 ${sessionRows.length} 个会话——请先删除这些会话后再删除项目`, sessions: sessionRows.length });
+  }
+  const bound = (io.channelRoots?.() ?? []).filter((c) => c.root !== undefined && c.root === root);
+  if (bound.length > 0) {
+    return io.send(res, 409, { error: `该项目仍被通道引用(${bound.map((c) => c.name).join('、')}):请先删除或更换绑定后再删除项目`, channels: bound.map((c) => c.name) });
+  }
+  if (root !== undefined) {
+    clearAppGuiStatePointer(root);
+    removePinsByRoot(root);
+  }
+  try {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  } catch (e) {
+    return io.send(res, 500, { error: `删除注册数据失败:${e instanceof Error ? e.message : String(e)}` });
+  }
+  io.send(res, 200, { ok: true, slug });
+}
+
 /** GET /workspace/refs?slug=（2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,
  *  否则阻断」引用面):sessions=该项目全部会话行(count+标题,firstUser 摘要),channels=配置
  *  工作区指向该 root 的通道名(name+platform,sunx/普通通道同字段)。无档 404;channelRoots
