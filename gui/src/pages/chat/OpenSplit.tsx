@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
-import { SessionRowMenu, type SessionRowMenuItem } from '../../sidebar/session-row-menu';
+import { SessionRowMenu, type SessionRowMenuItem } from '../../components/session-row-menu';
 import { editorIconCached, editorIconPut, isRemoteExpose } from '../../ui-util';
 import { t } from '../../i18n';
 import type { Connection } from '../../connection';

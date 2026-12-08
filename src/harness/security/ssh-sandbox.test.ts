@@ -19,7 +19,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { ProcessSandbox } from './sandbox';
 import { SshBackend } from './ssh-sandbox';
-import type { RemoteChannel, PtyStreamHandle } from '../../serve/remote/connection-pool';
+import type { RemoteChannel, PtyStreamHandle } from '../../types';
 
 /* ---------- channel 内存假件(RawChannel 契约同形,行为可脚本化) ---------- */
 

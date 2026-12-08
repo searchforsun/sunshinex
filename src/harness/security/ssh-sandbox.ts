@@ -28,10 +28,10 @@
  * - 转后台后前台聚合器仍挂通道 liveWaiter 至 settle(通道面无摘除 API):聚合串有 32MB/1MB 封顶,
  *   后续输出继续送达至进程退出,由后台账本的 waitBackground 并行收口,无害。
  */
-import type { RemoteChannel } from '../../serve/remote/connection-pool';
-import { ExecOpts, ExecResult, ToolBackend } from '../../types';
+
+import { ExecOpts, ExecResult, ToolBackend, type RemoteChannel } from '../../types';
+import { globToRegex } from './sandbox';
 import { Result, ok, fail } from '../../result';
-import { escapeRegExp } from '../../textmatch';
 import { remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 前台聚合封顶(ProcessSandbox 转后台路径同值):stdout 32MB、stderr 1MB,超出截断不再累积 */
@@ -234,7 +234,7 @@ export class SshBackend implements ToolBackend {
 
   /** 递归枚举(SFTP):sftpStat 判目录递归,输出形状对齐 ProcessSandbox.listFiles——相对路径串
    *  数组('/' 分隔;远程路径本就 POSIX,禁本地 path API,spec §3)、node_modules/.git/dist 跳过、
-   *  globToRegex 分段语义(sandbox.ts 私有版逐字节同构,见文末函数注)。root 缺档/非目录按错误
+   *  globToRegex 分段语义(sandbox.ts 导出单点,同源消费)。root 缺档/非目录按错误
    *  抛出(ProcessSandbox readdirSync ENOENT 同面);条目 stat 竞态缺档按不存在跳过 */
   async listFiles(root: string, pattern: string): Promise<string[]> {
     const re = new RegExp(globToRegex(pattern));
@@ -260,33 +260,4 @@ export class SshBackend implements ToolBackend {
     await walk(base.length === 0 ? '/' : base, '');
     return out;
   }
-}
-
-/** 文件路径 glob 转正则:与 sandbox.ts globToRegex(私有未导出)逐字节同构——双星斜杠匹配零个或
- *  多个目录段,单星与问号不跨段。彼处未导出、本任务不改上游文件,故留本地同构副本;漂移由两后端
- *  同输入对齐测试(ssh-sandbox.test.ts「listFiles 同输入输出一致」)把守 */
-function globToRegex(pattern: string): string {
-  let out = '^';
-  let i = 0;
-  while (i < pattern.length) {
-    const c = pattern[i];
-    if (c === '*') {
-      let j = i;
-      while (pattern[j] === '*') j++;
-      if (pattern[j] === '/') {
-        out += '(?:[^/]*/)*';
-        i = j + 1;
-      } else {
-        out += '[^/]*';
-        i = j;
-      }
-    } else if (c === '?') {
-      out += '[^/]';
-      i++;
-    } else {
-      out += escapeRegExp(c);
-      i++;
-    }
-  }
-  return out + '$';
 }

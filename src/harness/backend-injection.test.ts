@@ -13,7 +13,7 @@ import * as path from 'node:path';
 import { Harness } from './index';
 import { ProcessSandbox } from './security/sandbox';
 import { SshBackend } from './security/ssh-sandbox';
-import type { RemoteChannel } from '../serve/remote/connection-pool';
+import type { RemoteChannel } from '../types';
 
 /** 假通道:exec 面回放固定 stdout/exit;sftp 面内存文件表+目录表;记录调用(四件断言面)。 */
 function fakeChannel(opts: { stdout?: string; files?: Record<string, string>; dirs?: string[]; listings?: Record<string, string[]> } = {}): RemoteChannel & {

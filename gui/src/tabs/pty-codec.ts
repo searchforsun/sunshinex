@@ -1,5 +1,5 @@
 /**
- * G8b pty 帧编解码(纯函数,零依赖)——daemon pty 专用 WS(T3)线上协议的 gui 侧收发:
+ * G8b pty 帧编解码(纯函数;唯一依赖=b64.ts 零依赖编码叶)——daemon pty 专用 WS(T3)线上协议的 gui 侧收发:
  * C→S `{"t":"in","b":base64}` / `{"t":"resize","cols":N,"rows":N}`
  * S→C `{"t":"replay"|"data","b"}` / `{"t":"exit","code"}` / `{"t":"error","message"}`
  * base64 必须走 TextEncoder/Decoder + btoa/atob 组合:btoa 直吃字符串按 latin1 码元编码,
@@ -7,13 +7,11 @@
  * 喂 btoa;解码反向镜像。T3 增补语义:未知 ptyId 的 error 帧 + close 由 PtySocket 状态面
  * 承接,本层只管字面编解码。
  */
+import { bytesToBase64 } from '../b64';
 
-/** UTF-8 安全 base64 编码向:string → TextEncoder 字节 → 逐字节二进制串 → btoa */
+/** UTF-8 安全 base64 编码向:string → TextEncoder 字节 → 分块 binary 串 → btoa(b64.ts 单点委托)。 */
 function utf8ToB64(s: string): string {
-  const bytes = new TextEncoder().encode(s);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin);
+  return bytesToBase64(new TextEncoder().encode(s));
 }
 
 /**

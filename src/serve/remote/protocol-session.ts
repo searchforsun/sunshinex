@@ -25,6 +25,7 @@
  *   launcher 传入(与部署 manifest 同源),hello.version 不符即拒——部署与拉起版本漂移防线。
  */
 import { encodeFrame, FrameParser, PROTOCOL_VERSION, type RemoteEvtFrame, type RemoteFrame, type RemoteHelloFrame, type RemoteResFrame } from './protocol';
+import { EXEC_RETENTION_MAX, EXEC_TAIL_BYTES, pruneSettledExecs, tailChunkScan } from './connection-pool';
 
 /** 协议会话挂载的 stdio 双工面:stdin 写帧、stdout 读帧、end 收口。ssh2 ClientChannel 与
  *  child_process 子进程 pipe 均天然满足(前者 end=拆通道,后者 end=stdin EOF → server 自杀)。 */
@@ -63,12 +64,8 @@ interface ExecRecord {
   settled?: { exitCode: number; aborted?: boolean };
 }
 
-/** 已终结记录保留上限(池 RawChannel EXEC_RETENTION_MAX 同值):迟到 execWait 得「未知 execId」。 */
-const EXEC_RETENTION_MAX = 256;
 /** 间隙缓冲字节上限:超出丢最老(防 execStart→execWait 间隙被巨量输出撑爆;正常消费间隙为微任务级)。 */
 const EXEC_BUFFER_MAX_BYTES = 1024 * 1024;
-/** 已终结记录留痕截尾(池同值约 64KB)。 */
-const EXEC_TAIL_BYTES = 64 * 1024;
 
 export class ProtocolSession {
   private readonly helloTimeoutMs: number;
@@ -370,28 +367,16 @@ export class ProtocolSession {
 
   private keepTailChunks(rec: ExecRecord): void {
     if (rec.chunkBytes <= EXEC_TAIL_BYTES) return;
-    let total = 0;
-    let start = 0;
-    for (let i = rec.chunks.length - 1; i >= 0; i--) {
-      total += Buffer.byteLength(rec.chunks[i]!.chunk, 'utf8');
-      if (total > EXEC_TAIL_BYTES) {
-        start = i + 1;
-        break;
-      }
-    }
+    const { start, bytes } = tailChunkScan(rec.chunks, EXEC_TAIL_BYTES);
     if (start > 0) {
       rec.chunks = rec.chunks.slice(start);
-      rec.chunkBytes = total;
+      rec.chunkBytes = bytes;
     }
   }
 
   /** 已终结记录淘汰(I-2):插入新记录后把最老的已终结记录裁到上限内(运行中记录不裁)。 */
   private pruneExecRecords(): void {
-    if (this.execs.size <= EXEC_RETENTION_MAX) return;
-    for (const [id, rec] of this.execs) {
-      if (this.execs.size <= EXEC_RETENTION_MAX) break;
-      if (rec.settled !== undefined) this.execs.delete(id);
-    }
+    pruneSettledExecs(this.execs, EXEC_RETENTION_MAX);
   }
 
   /** 断链收口(单飞):拒绝全部在途请求与未决 wait(「远程连接已断开」),事件总线清。 */

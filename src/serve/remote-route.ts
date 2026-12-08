@@ -13,11 +13,10 @@
  * - remoteJoin:POSIX resolve 语义拼装(rel 以 / 开头=远端绝对;. / .. 段折叠;结果恒 / 开头)。
  * - remoteWithin:判界(abs 与 base 等值或在其下)——本地 path.resolve+startsWith 的远端镜像。
  * - posixDirname(Task 10):POSIX dirname 手拆(dirpicker 的 parent 面,禁本地 path API)。
- * - shq:单引号安全引用(协议 exec 的 cwd/env 组合同款,connection-pool shq 的 serve 侧镜像;
- *   不从 pool 内部件导出,避免 serve→pool 实现件依赖)。
+ * - shq:单引号安全引用单点(pool/deployer/launcher 的 cd/env 组合同源消费,2026-12-08 收敛);
  */
 import { isRemoteRoot } from '../config/root-scheme';
-import type { RemoteChannel } from './remote/connection-pool';
+import type { RemoteChannel } from '../types';
 
 /** 池通道解析器(daemon 构造期注入):root → ready 通道或 undefined */
 type RemoteChannelResolver = (root: string) => RemoteChannel | undefined;

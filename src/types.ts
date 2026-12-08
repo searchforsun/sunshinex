@@ -566,6 +566,42 @@ export interface ToolBackend {
   killExec?(execId: string, signal?: string): void;
 }
 
+/** PTY 通道句柄（serve pty 路由消费；原落 serve/remote/connection-pool，Q 类 harness→serve 反向 type 边收敛 2026-12-08）：channel 即 ssh2 原生 ClientChannel（stdin/stdout 复用）。 */
+export interface PtyStreamHandle {
+  channel: import('ssh2').ClientChannel;
+  /** 进程退出(解析 exit code/signal;通道关闭未收到 exit 时 exitCode=null) */
+  exited: Promise<{ exitCode: number | null; signal?: string }>;
+  /** 发信号杀进程(缺省 SIGKILL;信号不被服务器支持时连带关通道兜底) */
+  kill(signal?: string): void;
+  resize(cols: number, rows: number): void;
+}
+
+/** 远程通道（SshBackend 与 serve 路由共用面，task-3 简报 Interfaces 节形状逐字兑现；原落
+ *  serve/remote/connection-pool，Q 类 harness→serve 反向 type 边收敛 2026-12-08——共用契约随中性
+ *  types 单点，双向消费面直连）。ping/onLost 两面为 Task 10 扩展的**可选**面（协议通道
+ *  LauncherChannel 实现；裸 RawChannel 与既有假件不实现即自动降级，零涟漪）。 */
+export interface RemoteChannel {
+  execStart(params: { cmd: string; cwd: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ execId: string }>;
+  execWait(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }>;
+  execKill(execId: string, signal?: string): Promise<void>;
+  sftpRead(p: string): Promise<Buffer>;
+  /** 写文件,含父目录逐级 mkdir(ProcessSandbox.writeFile 同语义) */
+  sftpWrite(p: string, content: Buffer): Promise<void>;
+  /** 缺档回 null(只回答「在不在」,stat 错误一律按不在,不区分权限/抖动) */
+  sftpStat(p: string): Promise<{ isDirectory: boolean } | null>;
+  sftpReaddir(p: string): Promise<string[]>;
+  sftpUnlink(p: string): Promise<void>;
+  /** ssh2 channel {pty:true}(openPty 绝不用于协议帧——协议走裸 exec) */
+  openPty(opts: { cwd: string; cols: number; rows: number }): Promise<PtyStreamHandle>;
+  close(): void;
+  /** 协议 ping(池通道级心跳探活面,Task 10 ②):server v1 方法面 ping 直通;缺席=裸通道,池跳过 */
+  ping?(): Promise<void>;
+  /** 通道死亡监视(池通道级自愈面,Task 10 ③):协议会话断链(server 进程死亡/协议帧解析失败
+   *  等任何原因)即回传 err——池 end Client 后走既有断线重连。缺席=裸通道(连接死亡由 ssh2
+   *  Client 事件兜),池不挂监视 */
+  onLost?(cb: (err: Error) => void): void;
+}
+
 /** 权限决策 */
 export type PermissionDecision = 'allow' | 'ask' | 'deny';
 

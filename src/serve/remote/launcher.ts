@@ -28,18 +28,15 @@ import * as path from 'node:path';
 import type * as ssh2 from 'ssh2';
 import { ensureDeployed, nodePathPrepend, type DeployConn, type RemoteServerArchive } from './deployer';
 import { ProtocolSession } from './protocol-session';
-import { RawChannel, type PoolOptions, type RemoteChannel } from './connection-pool';
+import { ensureSftpParentDirs, RawChannel, type PoolOptions } from './connection-pool';
+import { shq } from '../remote-route';
+import type { RemoteChannel } from '../../types';
 
 export interface LauncherOptions {
   /** 本地 bundle 目录(含 server.cjs + remote-server.version);缺省 <cwd>/dist-remote */
   bundleDir?: string;
   /** 诊断行出口(server stderr 直透/握手噪音记录);缺省 console.error 吞不掉的静默丢弃 */
   onDiagnostics?: (line: string) => void;
-}
-
-/** sh 单引号安全引用(pool/deployer 同款惯例;' → '\'' 转义)。 */
-function shq(v: string): string {
-  return `'${v.replace(/'/g, `'\\''`)}'`;
 }
 
 /** ssh2 Client 裸 exec 一趟(禁 PTY;收集 stdout/stderr/退出码,通道 close 落定)。 */
@@ -72,24 +69,6 @@ function getSftp(client: ssh2.Client): Promise<ssh2.SFTPWrapper> {
       ok(s);
     });
   });
-}
-
-/** 父目录逐级 mkdir(RawChannel.ensureParentDirs 同构副本:部署器头注裁定目录创建归访问器面;
- *  已存在/失败层级静默跳过,真错误由随后的 writeFile 依据实情报出)。 */
-async function ensureSftpParentDirs(sftp: ssh2.SFTPWrapper, p: string): Promise<void> {
-  const sep = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
-  if (sep <= 0) return;
-  const dirs: string[] = [];
-  let cur = p.slice(0, sep);
-  while (cur.length > 0 && cur !== '/' && cur !== '\\') {
-    dirs.unshift(cur);
-    const i = Math.max(cur.lastIndexOf('/'), cur.lastIndexOf('\\'));
-    if (i <= 0) break;
-    cur = cur.slice(0, i);
-  }
-  for (const d of dirs) {
-    await new Promise<void>((ok) => sftp.mkdir(d, () => ok()));
-  }
 }
 
 /** 部署面裸访问器(T4 DeployConn):从同一 ssh2 Client 造——不经 RemoteChannel(鸡生蛋解耦)。 */
@@ -128,7 +107,7 @@ function deployConnOf(client: ssh2.Client): DeployConn {
 }
 
 /** 本地 bundle 读取(bundleDir 下 server.cjs + remote-server.version;任一缺失中文报错)。 */
-export function resolveArchive(bundleDir: string): RemoteServerArchive & { version: string } {
+function resolveArchive(bundleDir: string): RemoteServerArchive & { version: string } {
   const bundlePath = path.join(bundleDir, 'server.cjs');
   const versionFile = path.join(bundleDir, 'remote-server.version');
   let raw: string;

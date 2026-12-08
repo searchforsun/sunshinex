@@ -9,7 +9,7 @@ import type { Connection } from '../../connection';
 import type { NavControls } from '../../nav-history';
 import { NavButtons } from '../../NavButtons';
 import { NewSunxDialog } from '../../welcome/NewSunxDialog';
-import { SessionRowMenu } from '../../sidebar/session-row-menu';
+import { SessionRowMenu } from '../../components/session-row-menu';
 import { isSeenHydrated, loadSeenMap, markSeenHydrated, persistSeenMap, stampSeen, suppressAutoSeen } from '../../sidebar/project-menu-util';
 import type { PinEntry } from '../../sidebar/pin-store';
 import { COPY_RESET_MS } from '../../use-copy-feedback';

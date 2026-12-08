@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SettingsKeyRow, SettingsView } from '../connection';
 import { SourceBadge } from './SourceBadge';
-import { Combo, Select } from './controls';
-import type { SelectOption } from './controls';
+import { Combo, Select } from '../components/controls';
+import type { SelectOption } from '../components/controls';
 import { EmptyState, SearchBar, Switch } from './components';
 import { ArtifactCardsRow, ChangeCardsRow, CodeFontRow, SessionInfoCardsRow, ConciseModeRow, DarkBubblesRow, DarkCodeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
 import type { SettingsScope } from './components';

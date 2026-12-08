@@ -34,43 +34,14 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as ssh2 from 'ssh2';
 import { HostStore, type RemoteHost } from './host-store';
+import { shq } from '../remote-route';
+import { SIGNAL_NUMBERS } from './protocol';
+import type { PtyStreamHandle, RemoteChannel } from '../../types';
 
-/* ---------- 共享面类型(Task 5 SshBackend 与 serve 路由消费) ---------- */
+/* ---------- 共享面类型 ---------- */
 
-/** PTY 通道句柄(serve pty 路由消费):channel 即 ssh2 原生 ClientChannel(stdin/stdout 复用)。 */
-export interface PtyStreamHandle {
-  channel: ssh2.ClientChannel;
-  /** 进程退出(解析 exit code/signal;通道关闭未收到 exit 时 exitCode=null) */
-  exited: Promise<{ exitCode: number | null; signal?: string }>;
-  /** 发信号杀进程(缺省 SIGKILL;信号不被服务器支持时连带关通道兜底) */
-  kill(signal?: string): void;
-  resize(cols: number, rows: number): void;
-}
-
-/** 远程通道(SshBackend 与 serve 路由共用面;task-3 简报 Interfaces 节形状,逐字兑现)。
- *  ping/onLost 两面为 Task 10 扩展的**可选**面(协议通道 LauncherChannel 实现;裸 RawChannel
- *  与既有假件不实现即自动降级,零涟漪)。 */
-export interface RemoteChannel {
-  execStart(params: { cmd: string; cwd: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ execId: string }>;
-  execWait(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }>;
-  execKill(execId: string, signal?: string): Promise<void>;
-  sftpRead(p: string): Promise<Buffer>;
-  /** 写文件,含父目录逐级 mkdir(ProcessSandbox.writeFile 同语义) */
-  sftpWrite(p: string, content: Buffer): Promise<void>;
-  /** 缺档回 null(只回答「在不在」,stat 错误一律按不在,不区分权限/抖动) */
-  sftpStat(p: string): Promise<{ isDirectory: boolean } | null>;
-  sftpReaddir(p: string): Promise<string[]>;
-  sftpUnlink(p: string): Promise<void>;
-  /** ssh2 channel {pty:true}(openPty 绝不用于协议帧——协议走裸 exec) */
-  openPty(opts: { cwd: string; cols: number; rows: number }): Promise<PtyStreamHandle>;
-  close(): void;
-  /** 协议 ping(池通道级心跳探活面,Task 10 ②):server v1 方法面 ping 直通;缺席=裸通道,池跳过 */
-  ping?(): Promise<void>;
-  /** 通道死亡监视(池通道级自愈面,Task 10 ③):协议会话断链(server 进程死亡/协议帧解析失败
-   *  等任何原因)即回传 err——池 end Client 后走既有断线重连。缺席=裸通道(连接死亡由 ssh2
-   *  Client 事件兜),池不挂监视 */
-  onLost?(cb: (err: Error) => void): void;
-}
+// PtyStreamHandle / RemoteChannel 两共用契约落 src/types.ts 单点（Q 类 harness→serve 反向 type 边
+// 收敛 2026-12-08）——harness/security/ssh-sandbox 与 serve 双向消费面直连中性 types，本文件不再持有定义。
 
 /** SFTP 最小面(注入缝的类型收口):ssh2 SFTPWrapper 结构兼容,测试假件按本形状实现。 */
 export interface SftpLike {
@@ -79,7 +50,26 @@ export interface SftpLike {
   stat(p: string, cb: (err: Error | undefined, st: { isDirectory(): boolean }) => void): void;
   readdir(p: string, cb: (err: Error | undefined, list: Array<{ filename: string }>) => void): void;
   unlink(p: string, cb: (err?: Error) => void): void;
-  mkdir(p: string, cb: (err?: Error) => void): void;
+  mkdir(p: string, cb: (err?: Error | null) => void): void;
+}
+
+/** 父目录逐级 mkdir(ProcessSandbox.writeFile 同语义;launcher 部署面同消费单点):远端路径手拆
+ *  分隔符(/ 与 \\ 取最后出现者;§3 裁定 daemon 不对远程路径跑本地 path API)。已存在/失败的
+ *  层级静默跳过——真错误由随后的 writeFile 依据实情报出。 */
+export async function ensureSftpParentDirs(s: Pick<SftpLike, 'mkdir'>, p: string): Promise<void> {
+  const sep = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
+  if (sep <= 0) return; // 根下裸名,无父目录可建
+  const dirs: string[] = [];
+  let cur = p.slice(0, sep);
+  while (cur.length > 0 && cur !== '/' && cur !== '\\') {
+    dirs.unshift(cur);
+    const i = Math.max(cur.lastIndexOf('/'), cur.lastIndexOf('\\'));
+    if (i <= 0) break;
+    cur = cur.slice(0, i);
+  }
+  for (const d of dirs) {
+    await new Promise<void>((ok) => s.mkdir(d, () => ok()));
+  }
 }
 
 export type PoolEntryPhase = 'idle' | 'connecting' | 'ready' | 'error';
@@ -137,11 +127,6 @@ function fingerprintOf(key: Buffer): string {
   return `sha256:${crypto.createHash('sha256').update(key).digest('hex')}`;
 }
 
-/** shell 单引号安全引用(cd/env 组合用;'。→ '\'' 惯例)。 */
-function shq(v: string): string {
-  return `'${v.replace(/'/g, `'\\''`)}'`;
-}
-
 /** cwd/env → 命令行组合:`cd '<cwd>' && env K=V <cmd>`(头注裁定:env 前缀同构 ZCode)。 */
 function composeRemoteCommand(cmd: string, cwd: string, env?: Record<string, string>): string {
   const segs: string[] = [];
@@ -154,8 +139,6 @@ function composeRemoteCommand(cmd: string, cwd: string, env?: Record<string, str
   return segs.join(' && ');
 }
 
-/** POSIX 信号 → 128+n 惯例退出码(SIGKILL=137);未知信号按 128。 */
-const SIGNAL_NUMBERS: Record<string, number> = { SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGTERM: 15 };
 function signalExitCode(signal: string): number {
   return 128 + (SIGNAL_NUMBERS[signal] ?? 0);
 }
@@ -189,9 +172,35 @@ interface ExecRecord {
 
 /** 已终结 exec 记录保留上限(I-2:长连 execs 记录表不单调增长;超出删最老,迟到 execWait
  *  得「未知 execId」——bounded retention 裁定,正常消费面 execStart→execWait 不受影响) */
-const EXEC_RETENTION_MAX = 256;
+export const EXEC_RETENTION_MAX = 256;
 /** 已终结记录的流块留痕字节上限(迟到 onStream 回放取尾部;约 64KB,至多略超一块) */
-const EXEC_TAIL_BYTES = 64 * 1024;
+export const EXEC_TAIL_BYTES = 64 * 1024;
+
+/** 流块尾部扫描纯件(protocol-session 同消费单点):自尾向前累计 UTF-8 字节,越过 tailBytes 处
+ *  截断。返回 start=保留起点切片(0=全留)、bytes=扫描累计字节(截断时=保留集+越界块,消费方
+ *  各按原语义落账)。 */
+export function tailChunkScan(chunks: ReadonlyArray<{ chunk: string }>, tailBytes: number): { start: number; bytes: number } {
+  let total = 0;
+  let start = 0;
+  for (let i = chunks.length - 1; i >= 0; i--) {
+    total += Buffer.byteLength(chunks[i]!.chunk, 'utf8');
+    if (total > tailBytes) {
+      start = i + 1;
+      break;
+    }
+  }
+  return { start, bytes: total };
+}
+
+/** 已终结记录淘汰纯件(I-2;protocol-session 同消费单点):把 map 裁到 max 内,只删已终结记录
+ *  (settled 缺席=在途,不裁)。 */
+export function pruneSettledExecs<K, V extends { settled?: unknown }>(map: Map<K, V>, max: number): void {
+  if (map.size <= max) return;
+  for (const [id, rec] of map) {
+    if (map.size <= max) break;
+    if (rec.settled !== undefined) map.delete(id);
+  }
+}
 
 /** ssh2 Client 直连的裸通道面:exec 每次开独立 channel(不带 PTY),sftp 面共享一条 SFTP 会话。
  *  导出(Task 6):launcher 协议通道以它为基类——sftp 三面 + openPty 逐字节复用,仅 exec 三方法
@@ -311,25 +320,13 @@ export class RawChannel implements RemoteChannel {
 
   /** 流块留痕截尾:保留末尾约 EXEC_TAIL_BYTES(至多略超一块)。 */
   private keepTailChunks(rec: ExecRecord): void {
-    let total = 0;
-    let start = 0;
-    for (let i = rec.chunks.length - 1; i >= 0; i--) {
-      total += Buffer.byteLength(rec.chunks[i]!.chunk, 'utf8');
-      if (total > EXEC_TAIL_BYTES) {
-        start = i + 1;
-        break;
-      }
-    }
+    const { start } = tailChunkScan(rec.chunks, EXEC_TAIL_BYTES);
     if (start > 0) rec.chunks = rec.chunks.slice(start);
   }
 
   /** 已终结记录淘汰(I-2):插入新记录后把最老的已终结记录裁到 EXEC_RETENTION_MAX 内。 */
   private pruneExecRecords(): void {
-    if (this.execs.size <= EXEC_RETENTION_MAX) return;
-    for (const [id, rec] of this.execs) {
-      if (this.execs.size <= EXEC_RETENTION_MAX) break;
-      if (rec.settled !== undefined) this.execs.delete(id);
-    }
+    pruneSettledExecs(this.execs, EXEC_RETENTION_MAX);
   }
 
   private async getSftp(): Promise<SftpLike> {
@@ -357,32 +354,13 @@ export class RawChannel implements RemoteChannel {
 
   async sftpWrite(p: string, content: Buffer): Promise<void> {
     const s = await this.getSftp();
-    await this.ensureParentDirs(s, p);
+    await ensureSftpParentDirs(s, p);
     return new Promise((ok, no) => {
       s.writeFile(p, content, (err) => {
         if (err !== undefined) return no(new Error(`远程写文件失败(${p}):${err.message}`));
         ok();
       });
     });
-  }
-
-  /** 父目录逐级 mkdir(ProcessSandbox.writeFile 同语义):远端路径手拆分隔符(/ 与 \\ 取最后
-   *  出现者;§3 裁定 daemon 不对远程路径跑本地 path API)。已存在/失败的层级静默跳过——
-   *  真错误由随后的 writeFile 依据实情报出。 */
-  private async ensureParentDirs(s: SftpLike, p: string): Promise<void> {
-    const sep = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
-    if (sep <= 0) return; // 根下裸名,无父目录可建
-    const dirs: string[] = [];
-    let cur = p.slice(0, sep);
-    while (cur.length > 0 && cur !== '/' && cur !== '\\') {
-      dirs.unshift(cur);
-      const i = Math.max(cur.lastIndexOf('/'), cur.lastIndexOf('\\'));
-      if (i <= 0) break;
-      cur = cur.slice(0, i);
-    }
-    for (const d of dirs) {
-      await new Promise<void>((ok) => s.mkdir(d, () => ok()));
-    }
   }
 
   async sftpStat(p: string): Promise<{ isDirectory: boolean } | null> {
@@ -680,15 +658,25 @@ export class ConnectionPool {
 
     // 阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上到下」):
     // 每次尝试开头重置;恒记 entry.stages(stateOf→hostView 投影),hooks.onStage 在场=测试面
-    // 在听(逐阶段镜像回调,handleHostsTest 转广播帧刷 GUI)
+    // 在听(逐阶段镜像回调,handleHostsTest 转广播帧刷 GUI)。
+    // 文案节奏(同日用户裁定「连接过程提示文案斟酌」):run 行=进行中,推进时**原地收口**
+    // (前一条 run 行转 ok 并去尾「…」)——检查清单一行一步,不堆叠重复行
     entry.stages = [];
     const stage = (level: 'ok' | 'run' | 'err', msg: string): void => {
+      // 原地收口只发生在正常推进(ok)时:err 行前一条 run 行保持 •(被打断的步骤如实呈进行中断)
+      if (level !== 'err') {
+        const last = entry.stages[entry.stages.length - 1];
+        if (last !== undefined && last.level === 'run') {
+          last.level = 'ok';
+          last.msg = last.msg.replace(/…$/, '');
+        }
+      }
       const s: RemoteTestStage = { msg, level, ts: Date.now() };
       entry.stages.push(s);
       hooks?.onStage?.(s);
       this.opts.onHostEvent?.();
     };
-    stage('run', '建立 SSH 连接…');
+    stage('run', '建立 SSH 连接与认证…');
 
     // 在途跟踪登记(I-1):teardown/close 经 connectingAbort 同步收口,不经 socket 事件回环
     entry.connectingClient = client;
@@ -802,8 +790,8 @@ export class ConnectionPool {
       return;
     }
 
-    // SSH 链路全通(TOFU 过):环境准备阶段交 launcher(部署器:探测/自动安装/部署)
-    stage('ok', 'SSH 连接与认证成功');
+    // SSH 链路全通(TOFU 过):环境准备阶段交 launcher(部署器:探测/自动安装/部署)——
+    // 「SSH 连接与认证」行由部署器首阶段推进时原地收口(auto-complete),不另起重复行
 
     // channel 落成:launcher 缝(Task 4 部署器)优先,缺省裸 exec/sftp 面;阶段事件推入台账
     // +广播(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上到下显示」)

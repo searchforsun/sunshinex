@@ -16,6 +16,7 @@
  *   ClearType 亚像素文字与 box-shadow。
  */
 
+import { bytesToBase64 } from './b64';
 import { watchThemeChange } from './theme';
 import { zoomScale } from './ui-zoom';
 
@@ -159,13 +160,7 @@ export function encodeRgbaPngDataUrl(width: number, height: number, rgba: Uint8C
   // IEND
   writeChunk('IEND', 0, () => {});
 
-  // 分块转 binary string 再 btoa（避免超长参数触发 apply 栈溢）
-  let bin = '';
-  const CHUNK = 8192;
-  for (let i = 0; i < out.length; i += CHUNK) {
-    bin += String.fromCharCode(...out.subarray(i, Math.min(i + CHUNK, out.length)));
-  }
-  return `data:image/png;base64,${btoa(bin)}`;
+  return `data:image/png;base64,${bytesToBase64(out)}`;
 }
 
 /** 判定点 (x, y) 是否在左上角象限 [0, r]×[0, r] 内缩 inset 后的超椭圆轮廓内 */

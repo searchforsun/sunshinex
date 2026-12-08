@@ -23,8 +23,7 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
  *
  * 编辑模式(T13):initial 在场即编辑——name/port/auth/keyPath 逐字段预填;host 预填**拆分回填**
  * (splitHostField 按最后一个 @ 解析:`_USER@HOST` 形态 → 用户名/主机各回其位;无 @ → 用户名空+
- * 主机原样——兼容历史裸别名档,保存时须补用户名过必填拦);口令**永不回显**(serve 投影只报
- * hasPassphrase/hasPassword 布尔位),布尔驱动「口令已设置,留空保持」占位语义——口令框留空=
+ * 主机原样——兼容历史裸别名档,保存时须补用户名过必填拦);口令按形态**回显真值**(2026-12-07 用户裁定「ssh密码是可以回显的」,serve 投影直带明文;切形态回切各自回显),显隐眼睛钮随行——口令框留空=
  * patch 省参(不改,patchJson JSON.stringify 丢 undefined 字段,服务端 PATCH 缺省不动),输入非空=
  * 更新该口令。port 清空=省参(不改——服务端 PATCH 无 port 置空语义,1-65535 形状门不放行 null/0,
  * 编辑面如实「清不掉」)。提交链:onUpdate(patch) 落定即成功,不自动测试(pane 行有独立测试钮)。
@@ -65,9 +64,9 @@ export interface RemoteHostEditProps {
 
 export type RemoteHostFormProps = RemoteHostCreateProps | RemoteHostEditProps;
 
-/** host 档拆分单点:按**最后一个 @** 解析 `_USER@HOST` 形态(用户名/主机各回其位;用户名段本身
+/** host 档拆分单点(ProjectSelect hostOwn 同消费):按**最后一个 @** 解析 `_USER@HOST` 形态(用户名/主机各回其位;用户名段本身
  *  可含 @ 的罕见形态也正确取尾段为主机);无 @ → 用户名空+主机原样(兼容历史裸别名档) */
-function splitHostField(host: string): { user: string; hostname: string } {
+export function splitHostField(host: string): { user: string; hostname: string } {
   const at = host.lastIndexOf('@');
   return at === -1 ? { user: '', hostname: host } : { user: host.slice(0, at), hostname: host.slice(at + 1) };
 }

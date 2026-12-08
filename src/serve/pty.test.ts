@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type * as ssh2 from 'ssh2';
 import { PtyManager, SshPtySession, RING_LIMIT } from './pty.js';
-import type { PtyStreamHandle } from './remote/connection-pool';
+import type { PtyStreamHandle } from '../types';
 import { handleAppPtyAlloc, type PtyHandlerIo } from './pty-handlers';
 
 const cwd = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pty-t-'));

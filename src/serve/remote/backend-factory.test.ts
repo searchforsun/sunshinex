@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { ProcessSandbox } from '../../harness/security/sandbox';
 import { SshBackend } from '../../harness/security/ssh-sandbox';
 import { backendForRoot, type RemoteBackendPool } from './backend-factory';
-import type { RemoteChannel } from './connection-pool';
+import type { RemoteChannel } from '../../types';
 
 /** 假通道:只记录 execStart 调用(复用断言面),其余面抛错(本测不触)。 */
 function fakeChannel(): RemoteChannel & { started: Array<{ cmd: string; cwd: string }> } {

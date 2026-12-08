@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { RemoteHostForm } from '../RemoteHostForm';
+import { RemoteHostForm } from '../remote-host-form';
 import type { RemoteHost, RemoteHostInput } from '../../connection-types';
 
 /**

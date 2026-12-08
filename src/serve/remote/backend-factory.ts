@@ -20,7 +20,8 @@
 import { ProcessSandbox } from '../../harness/security/sandbox';
 import { SshBackend } from '../../harness/security/ssh-sandbox';
 import type { ToolBackend } from '../../types';
-import type { PoolEntryState, RemoteChannel, RemoteTestStage } from './connection-pool';
+import type { PoolEntryState, RemoteTestStage } from './connection-pool';
+import type { RemoteChannel } from '../../types';
 import { isRemoteRoot, parseRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 连接池结构最小面(ConnectionPool 满足;测试注假件)。Task 7 扩可选引用计数面:注册面

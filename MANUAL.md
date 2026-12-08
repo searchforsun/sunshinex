@@ -208,7 +208,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   // ── 通道（IM 接入，GUI 通道页编辑，一般无需手改；详见 MANUAL-GUI「通道」节）──
   // "channels": [
   //   {
-  //     "id": "feishu-a1b2c", "platform": "feishu", "enabled": true,
+  //     "id": "feishu_9f2c7ab4-1d3e-4a5b-8c9d-0e1f2a3b4c5d", "platform": "feishu", "enabled": true,
   //     "name": "我的飞书机器人", "secret": "",          // 应用名称；密钥内联条目（secret），缺席 = 未配置
   //     "root": "auto", "mode": "read-only",            // root "auto" = 聊天专属工作区；也可为项目路径
   //     "allow": { "kind": "first-user" },              // first-user | list（+userIds） | all
@@ -262,6 +262,8 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 ├── settings.json               # 全局配置（第二节；含 providers / plugins / mcpApprovals / mcpDenied）
 ├── mcp.json                    # 全局 MCP 服务器登记（被项目级 .sunshinex/mcp.json 同名遮蔽；不过批准阀）
 ├── schedules.json              # 定时任务定义与执行记录（GUI「定时任务」页；daemon 级，跨工作区）
+├── remote-hosts.json           # SSH 远程主机档案（名称/host/端口/凭据；GUI「设置·远程主机」，见 MANUAL-GUI「远程工作区（SSH）」节）
+├── expose-state.json           # 手机远程访问隧道状态（长期令牌/自定义域名绑定；daemon 级，缺省落 userConfigDir）
 ├── plugins/<id>/               # 用户级插件（plugin.json + 资源；同 id 遮蔽内置，见 6.4）
 ├── agents/<id>/agent.md        # 全局子智能体（frontmatter 可选 enabled，缺省开；见 5.3）
 ├── teams/<id>/team.md          # 全局预定义团队（frontmatter name/description/members/lead/enabled，正文=章程；项目级同名遮蔽，见 5.6）

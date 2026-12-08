@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { SessionRowMenu, type SessionRowMenuItem } from './session-row-menu';
+import { SessionRowMenu, type SessionRowMenuItem } from '../session-row-menu';
 
 /** SessionRowMenu 组件直测(D49 L 项清偿:此前零直测,仅经 Chat.test/project-menu.test 间接覆盖):
  *  items 渲染三形(menuitem/divider/disabled)、选择即回调+关、四路关闭(外点 mousedown/Esc/

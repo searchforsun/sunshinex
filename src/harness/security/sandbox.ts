@@ -224,7 +224,7 @@ export class ProcessSandbox implements ToolBackend {
 
 /** 文件路径 glob 转正则：双星号斜杠匹配零个或多个目录段，单星号与问号不跨越斜杠
  *  （路径分段语义，与 textmatch 简单 glob（`*` 跨任意字符）分立，刻意不分流——listFiles 匹配行为逐字节保持） */
-function globToRegex(pattern: string): string {
+export function globToRegex(pattern: string): string {
   let out = '^';
   let i = 0;
   while (i < pattern.length) {

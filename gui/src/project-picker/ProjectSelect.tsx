@@ -4,10 +4,11 @@ import type { RemoteHost } from '../connection';
 import { t } from '../i18n';
 import { isRemoteExpose, pathBasename } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
-import { FolderAddIcon, CardCopy } from '../sidebar/project-menu-util';
-import { SessionRowMenu } from '../sidebar/session-row-menu';
+import { FolderAddIcon, CardCopy } from '../components/project-row-ui';
+import { splitHostField } from '../components/remote-host-form';
+import { SessionRowMenu } from '../components/session-row-menu';
 import { useRenameWorkspace, workspaceEditSnapshot } from './use-rename-workspace';
-import { ModalShell } from '../settings/components';
+import { ModalShell } from '../components/modal-shell';
 
 /**
  * 项目选择下拉(公共项目组件·组件二 Task C2,2026-12-06)——自 welcome/welcome-project-pop.tsx
@@ -166,9 +167,8 @@ export function ProjectSelect({
   const hostOwn = (r: ProjectSelectRow): string => {
     const host = (hosts ?? []).find((h) => h.id === r.hostId);
     const addr = host?.host ?? '';
-    const at = addr.lastIndexOf('@');
     const hn = (r.hostName ?? '').trim() !== '' ? (r.hostName ?? '').trim() : (host?.name ?? '').trim();
-    return hn !== '' ? hn : at >= 0 ? addr.slice(at + 1) : addr;
+    return hn !== '' ? hn : splitHostField(addr).hostname;
   };
   /** 行菜单「重命名」(SessionRowMenu;use-rename-workspace 单点弹窗) */
   const { beginRename, renameDialog } = useRenameWorkspace(conn, onRenamed);

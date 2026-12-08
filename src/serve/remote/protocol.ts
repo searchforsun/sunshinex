@@ -1,3 +1,7 @@
+/** POSIX 信号 → 128+n 惯例退出码表(connection-pool signalExitCode 与 server exec.exit 同表;
+ *  落本单点免双写——server bundle 与池侧逐字同源)。 */
+export const SIGNAL_NUMBERS: Record<string, number> = { SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGTERM: 15 };
+
 /**
  * sunx-remote 帧协议编解码单点(spec 2026-11-24 远程工作区 SSH §6):daemon 与远程 server 之间
  * 跑在 SSH exec 通道 stdio 上的 JSON-lines 协议(stdout = 帧流,\n 分界;stderr 是日志不入协议)。

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Select } from './controls';
+import { Select } from '../components/controls';
 import { t } from '../i18n';
 import { useRawEditor } from '../use-raw-editor';
 import type { SettingsScope } from './components';

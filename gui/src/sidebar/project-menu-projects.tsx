@@ -5,9 +5,10 @@ import { t, useLanguage } from '../i18n';
 import { isRemoteExpose } from '../ui-util';
 import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHorizontal, SquarePen, X } from 'lucide-react';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
-import { SessionRowMenu } from './session-row-menu';
-import { FolderAddIcon, visibleWorkspaces, wsName } from './project-menu-util';
-import { ModalShell } from '../settings/components';
+import { SessionRowMenu } from '../components/session-row-menu';
+import { FolderAddIcon } from '../components/project-row-ui';
+import { visibleWorkspaces, wsName } from './project-menu-util';
+import { ModalShell } from '../components/modal-shell';
 
 /** 项目排序模式(2026-10-31 用户裁定三选):created=创建时间新→旧 / updated=更新时间新→旧 /
  *  natural=名称自然顺序;选择持久化 localStorage */
@@ -414,7 +415,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 : []),
               {
                 id: 'remove',
-                label: t('Remove workspace', '移除工作区'),
+                label: t('Remove project', '移除项目'),
                 icon: <X size={14} strokeWidth={1.75} aria-hidden="true" />,
                 onSelect: () => {
                   const row = (rows ?? []).find((x) => x.slug === removeAsk.slug);
@@ -425,30 +426,33 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
           />
         )}
         {/* 移除弹窗(2026-12-08 用户裁定「弹窗二次确认是否同时删除会话数据,还是只是移除项目,
-            再次添加可显示当前项目会话数据」):ModalShell 确认形态(rewind-confirm 同款);二选+
-            项目名展示;确认=onRemoveWorkspace 二参 */}
+            再次添加可显示当前项目会话数据」+同日「文案仔细斟酌」):默认仅移除(数据保留,重新
+            添加找回会话),勾选=彻底铲除(全部会话永久删除,按钮转红) */}
         {removeDlg !== null && (
           <ModalShell
-            title={t('Remove workspace', '移除工作区')}
+            title={t('Remove project', '移除项目')}
             onClose={() => setRemoveDlg(null)}
             modifier="sx-turn-confirm"
             portal
             closeButton={false}
           >
             <div className="sx-turn-confirm-body">
-              <p>{t(`Remove "${removeDlg.name}" from the sidebar?`, `将「${removeDlg.name}」从侧栏移除?`)}</p>
+              <p>{t(`Remove "${removeDlg.name}" from the sidebar project list?`, `将「${removeDlg.name}」从侧栏项目列表中移除?`)}</p>
+              <p className="sx-turn-confirm-note">
+                {t('Removing only hides it — the project stays selectable, and re-adding restores its sessions.', '仅移除:项目仍可在下拉中选用,重新添加即可找回全部会话。')}
+              </p>
               <label className="sx-turn-confirm-note" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <input
                   type="checkbox"
                   checked={removeDlg.deleteSessions}
                   onChange={(e) => setRemoveDlg({ ...removeDlg, deleteSessions: e.target.checked })}
                 />
-                <span>{t('Also delete session data (cannot be restored)', '同时删除会话数据(不可恢复)')}</span>
+                <span>{t('Also delete all session data (permanent)', '同时删除全部会话数据(永久)')}</span>
               </label>
-              <p className="sx-turn-confirm-note">
+              <p className="sx-turn-confirm-note" style={{ color: removeDlg.deleteSessions ? 'var(--err)' : undefined }}>
                 {removeDlg.deleteSessions
-                  ? t('Session journals of this project will be deleted. Re-adding the project will show an empty group.', '该项目全部会话数据将被删除;重新添加后项目组为空。')
-                  : t('Session data is kept — re-adding the project restores its sessions.', '会话数据保留——重新添加项目即可显示当前会话。')}
+                  ? t('All sessions of this project will be permanently deleted. This cannot be undone.', '该项目的全部会话将被永久删除,此操作不可恢复。')
+                  : t('Session data is kept.', '会话数据保留。')}
               </p>
             </div>
             <div className="sx-turn-confirm-actions">
@@ -463,7 +467,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                   setRemoveDlg(null);
                 }}
               >
-                {removeDlg.deleteSessions ? t('Remove and delete sessions', '移除并删除会话') : t('Remove only', '仅移除')}
+                {removeDlg.deleteSessions ? t('Remove and delete sessions', '移除并删除会话') : t('Remove', '移除')}
               </button>
             </div>
           </ModalShell>

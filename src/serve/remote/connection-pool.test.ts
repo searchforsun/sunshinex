@@ -11,7 +11,8 @@ import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { startMemorySshServer } from './testkit/memory-ssh-server';
-import { ConnectionPool, type RemoteChannel } from './connection-pool';
+import { ConnectionPool } from './connection-pool';
+import type { RemoteChannel } from '../../types';
 import { HostStore } from './host-store';
 
 /** 测试档参数:短超时/短闲置窗/快退避——生产缺省值(pool 内 15s×3/60s/1s-30s)在测试里太慢 */

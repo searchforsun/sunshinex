@@ -3,11 +3,12 @@ import { ChevronDown, Cloud, FolderOpen, FolderPlus, Monitor, MoreHorizontal } f
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { t } from '../i18n';
 import { errText, pathBasename } from '../ui-util';
-import { ModalField, ModalShell } from '../settings/components';
-import { RemoteHostForm } from '../settings/RemoteHostForm';
+import { ModalField, ModalShell } from '../components/modal-shell';
+import { NAME_MAX } from './use-rename-workspace';
+import { RemoteHostForm } from '../components/remote-host-form';
 import { DirBrowsePanel } from './DirBrowsePanel';
 import { usePopOutsideClose } from '../use-pop-outside-close';
-import { RemoteStatusBadge } from '../sidebar/project-menu-util';
+import { RemoteStatusBadge } from '../components/project-row-ui';
 
 /**
  * 创建项目弹窗（公共项目组件·组件一,Task B1,2026-12-06）——「添加工作区」公共入口:
@@ -76,10 +77,6 @@ interface ProjectCreateDialogProps {
   readonly onConfirm: (root: string, name: string) => void;
   readonly onCancel: () => void;
 }
-
-/** 项目名称上限:60 UTF-16 码元(native maxLength 计数单位),与后端 WORKSPACE_NAME_MAX=60
- *  (name.length 判)对齐——progress.md 携带项:勿用「码点」量纲 */
-const NAME_MAX = 60;
 
 export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreateDialogProps): JSX.Element {
   /** 远程能力(双成员同时在场才出远程源行——部分注入桩的降级守卫,DirPicker 同判) */

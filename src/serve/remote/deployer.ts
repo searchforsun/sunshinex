@@ -36,6 +36,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { PROTOCOL_VERSION } from './protocol';
+import { shq } from '../remote-route';
 
 /** 裸 ssh2 连接级访问器(部署面最小缝;Task 6 池侧从 ssh2 Client 造出,测试注假件)。 */
 export interface DeployConn {
@@ -81,7 +82,7 @@ const MIN_NODE_MAJOR = 22;
  *  components=1,自带目录布局)→ 探测/拉起命令 PATH 前置 $HOME/.sunshinex/node/bin(守卫式:
  *  目录在才前置,远程登录 PATH 本身零改动)。架构 uname -m 映射 x86_64→x64 / aarch64|arm64→
  *  arm64;其余(macOS/Alpine musl/罕见架构)落手动指引错误——装不了就不装,绝不碰系统。 */
-export const LOCAL_NODE_DIR = '.sunshinex/node';
+const LOCAL_NODE_DIR = '.sunshinex/node';
 const NODE_REMOTE_VERSION = 'v22.14.0';
 
 /** 探测/拉起共用的 PATH 前置守卫(自装 node 优先于系统 PATH;目录缺=空操作;launcher 拉起
@@ -93,14 +94,14 @@ export function nodePathPrepend(): string {
 /** 探测失败分类(NodeEnvError.installable):true=node 缺失(127/command not found)或版本
  *  过旧——自动安装可治愈;false=bash 缺失/输出异常等环境级问题(装 node 治不了,保留手动
  *  指引)。home=marker 提取的 HOME(可安装臂的解包落点;缺失=''时不可安装)。 */
-export class NodeEnvError extends Error {
+class NodeEnvError extends Error {
   constructor(message: string, readonly installable: boolean, readonly home: string) {
     super(message);
   }
 }
 
 /** uname -m → nodejs.org 发行包架构段(null=不支持自动安装的架构)。 */
-export function nodeArchOf(unameM: string): 'x64' | 'arm64' | null {
+function nodeArchOf(unameM: string): 'x64' | 'arm64' | null {
   const m = unameM.trim().toLowerCase();
   if (m === 'x86_64' || m === 'amd64' || m === 'x64') return 'x64';
   if (m === 'aarch64' || m === 'arm64') return 'arm64';
@@ -131,9 +132,9 @@ export interface NodeInstallOpts {
 export type DeployStageHook = (level: 'ok' | 'run' | 'err', msg: string) => void;
 
 /** 远程安装 node(免 sudo;头注策略):下载/缓存→上传→解包→自装目录探测复核。 */
-export async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promise<{ home: string; nodeVersion: string }> {
+async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promise<{ home: string; nodeVersion: string }> {
   const stage = (level: 'ok' | 'run' | 'err', msg: string): void => opts.onStage?.(level, msg);
-  stage('run', '检测远程架构…');
+  stage('run', '检测远程环境…');
   const [kernel, machine] = [await conn.exec('uname -s'), await conn.exec('uname -m')];
   if (kernel.stdout.trim() !== 'Linux') {
     throw new Error(`远程自动安装仅支持 Linux 远程机(实探 ${kernel.stdout.trim() || '未知'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org 或系统包管理器)后重试`);
@@ -146,20 +147,20 @@ export async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts)
   const url = `https://nodejs.org/dist/${NODE_REMOTE_VERSION}/node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`;
   const cacheFile = path.join(os.homedir(), '.sunshinex', 'remote-node-cache', `node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`);
   const tarball = opts.fetchTarball !== undefined ? await opts.fetchTarball(url) : await fetchNodeTarball(url, cacheFile);
-  stage('run', '上传 Node.js 到远程机(数十 MB,视网络需数十秒)…');
+  stage('run', '上传到远程机…');
   const home = opts.home.replace(/\/+$/, '');
   const tgz = `${home}/.sunshinex/node.tar.gz`;
   const nodeDir = `${home}/${LOCAL_NODE_DIR}`;
   await conn.sftpWrite(tgz, tarball);
-  stage('run', '远程解包…');
+
   const untar = await conn.exec(`mkdir -p ${shq(nodeDir)} && tar -xzf ${shq(tgz)} -C ${shq(nodeDir)} --strip-components=1 && rm -f ${shq(tgz)}`);
   if (untar.code !== 0) {
     throw new Error(`远程解包 Node.js 失败(退出码 ${untar.code},stderr:${untar.stderr.trim().slice(0, 200) || '(空)'}):请确认远程机有 tar/gzip 后重试`);
   }
-  stage('run', '校验自装 node…');
+
   const verify = await conn.exec(`bash -lc '${nodePathPrepend()} node --version'`);
   const vLine = verify.stdout.split(/\r?\n/).map((l) => l.trim()).find((l) => /^v\d+/.test(l));
-  const major = vLine !== undefined ? Number(vLine.slice(1).split('.')[0]) : NaN;
+  const major = vLine !== undefined ? parseNodeMajor(vLine) : NaN;
   if (verify.code !== 0 || Number.isNaN(major) || major < MIN_NODE_MAJOR) {
     throw new Error(`自动安装后 node 仍不可用(${verify.stderr.trim().slice(0, 120) || vLine || '(无输出)'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
   }
@@ -167,9 +168,9 @@ export async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts)
   return { home: opts.home, nodeVersion: vLine! };
 }
 
-/** sh 单引号安全引用(pool 同款惯例;' → '\'' 转义)。 */
-function shq(v: string): string {
-  return `'${v.replace(/'/g, `'\\''`)}'`;
+/** node 版本行 → major 数字(v24.x → 24;install verify 与 probe 两处同消费)。 */
+function parseNodeMajor(line: string): number {
+  return /^v\d+/.test(line) ? Number(line.slice(1).split('.')[0]) : NaN;
 }
 
 /** HOME 提取 marker(行首前缀):bash -lc 是登录 shell,/etc/profile、~/.bash_profile 的任何
@@ -198,7 +199,7 @@ async function probeRemote(conn: DeployConn): Promise<{ home: string; nodeVersio
     throw new NodeEnvError(`远程 node 环境不可用(bash -lc 'node --version' 退出码 ${probe.code},stderr:${probe.stderr.trim().slice(0, 200) || '(空)'}):${probeGuidance()}`, nodeMissing, home);
   }
   const nodeLine = lines.find((l) => /^v\d+/.test(l));
-  const major = nodeLine !== undefined ? Number(nodeLine.slice(1).split('.')[0]) : NaN;
+  const major = nodeLine !== undefined ? parseNodeMajor(nodeLine) : NaN;
   if (home.length === 0 || Number.isNaN(major)) {
     throw new NodeEnvError(`远程 node 环境不可用(探测输出异常:${JSON.stringify(probe.stdout.slice(0, 200))}):${probeGuidance()}`, false, home);
   }
@@ -259,7 +260,7 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
   let probe: { home: string; nodeVersion: string };
   try {
     probe = await probeRemote(conn);
-    opts.onStage?.('ok', `环境探测完成(node ${probe.nodeVersion})`);
+    opts.onStage?.('ok', `环境探测(node ${probe.nodeVersion})`);
   } catch (e) {
     if (opts.autoNode !== false && e instanceof NodeEnvError && e.installable && e.home !== '') {
       opts.onStage?.('run', `自动安装 Node.js ${NODE_REMOTE_VERSION}…`);
@@ -268,7 +269,6 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
         onStage: opts.onStage,
         ...(opts.fetchTarball !== undefined ? { fetchTarball: opts.fetchTarball } : {}),
       });
-      opts.onStage?.('ok', '环境初始化完成');
     } else {
       throw e;
     }
@@ -295,6 +295,6 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
   // 复核通过才写 version 档(档=「内容已验证」凭证;复核不过不写,下次重连自然重部署)
   const manifest = { version: archive.version, sha256: archive.sha256, protocol: PROTOCOL_VERSION };
   await conn.sftpWrite(versionPath, Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8'));
-  opts.onStage?.('ok', '远程 server 部署完成');
+  // 完成收口交池侧终行推进(run 行原地转 ok——「部署远程 server」一行即结,不另起重复行)
   return { version: archive.version, launched: true };
 }

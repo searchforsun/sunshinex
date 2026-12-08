@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RestorePlan } from '../../connection';
 import { t } from '../../i18n';
-import { ModalShell } from '../../settings/components';
+import { ModalShell } from '../../components/modal-shell';
 
 /** 回退二次确认弹窗(2026-11-05):取消 / 回退会话 / 回退会话和文件。挂 body——转录行在 content-visibility
  *  容器内,fixed 遮罩会被裁。文件清单为空或拉取失败时「和文件」置灰(没有可回退的记录) */

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { t } from '../i18n';
+import { bytesToBase64 } from '../b64';
 import { PcmRecorder } from './pcm-recorder';
 import type { VoiceRecorder } from './pcm-recorder';
 import { registerVoiceResponder } from './voice-bus';
@@ -289,11 +290,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
     setTranscribing(true);
     try {
       const { blob, mime } = await rec.stop();
-      const bytes = new Uint8Array(blob);
-      let bin = '';
-      const CH = 0x8000;
-      for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode(...bytes.subarray(i, i + CH));
-      const audio = btoa(bin);
+      const audio = bytesToBase64(new Uint8Array(blob));
       const out = await conn.transcribeAudio({ audio, mime });
       const text = out.text.trim();
       if (text !== '') {

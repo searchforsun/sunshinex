@@ -15,7 +15,7 @@ import { SecurityGuard } from '../security/guard';
 import { SafetyChain } from '../security/chain';
 import { SshBackend } from '../security/ssh-sandbox';
 import { builtinTools } from './builtin';
-import type { RemoteChannel, PtyStreamHandle } from '../../serve/remote/connection-pool';
+import type { RemoteChannel, PtyStreamHandle } from '../../types';
 
 /** 最小 PNG 字节(builtin.read-image.test 同款:魔数+占位,读取面只按扩展名分流) */
 const PNG_BYTES = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 7)]);

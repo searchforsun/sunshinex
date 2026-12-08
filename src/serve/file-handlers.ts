@@ -9,7 +9,7 @@ import { projectsRoot, resolveDataDir } from '../config/data-dir';
 import { imageMimeOf, READ_IMAGE_MAX_BYTES } from '../images';
 import { remoteChannelOf, remoteJoin, shellSafeArg, shq } from './remote-route';
 import { remoteRootPathStrict } from '../config/root-scheme';
-import type { RemoteChannel } from './remote/connection-pool';
+import type { RemoteChannel } from '../types';
 
 /** 会话文件面 HTTP 处理器（D31 批2 拆分自 daemon.ts 类）：/file 只读预览（信任根判界+有界读+
  *  变更集定位）、/diff 双变更对比、/tree 工作区树——io 仅 send/sessionFor 两面，判界与有界读原语

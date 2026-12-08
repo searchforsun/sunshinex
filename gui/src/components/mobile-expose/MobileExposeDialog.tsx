@@ -3,7 +3,7 @@ import { Check, CircleAlert, Copy, Eye, EyeOff, Feather, Globe, HelpCircle, Mess
 import { qrSvgDataUrl } from '../../qr';
 import { t } from '../../i18n';
 import { openExternalUrl } from '../../ui-util';
-import { ModalShell } from '../../settings/components';
+import { ModalShell } from '../../components/modal-shell';
 import { ChannelsPane } from '../../settings/ChannelsPane';
 import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
 import { useCopyFeedback } from '../../use-copy-feedback';

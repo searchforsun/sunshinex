@@ -14,7 +14,7 @@ import { isRemoteRoot } from '../root-scheme';
 import { MdImageContext } from './chat/md-render';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { TipButton } from './chat/RunFooter';
-import { SessionRowMenu } from '../sidebar/session-row-menu';
+import { SessionRowMenu } from '../components/session-row-menu';
 import { buildMdComponents, keepUrl, MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS } from './Chat';
 
 /**

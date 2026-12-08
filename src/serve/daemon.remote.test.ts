@@ -19,10 +19,11 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { GuiDaemon, type WorkspaceRow } from './daemon';
 import { ScriptedAdapter } from '../model/adapter';
-import { projectSlug, projectsRoot, resolveDataDir } from '../config/data-dir';
+import { projectsRoot, resolveDataDir } from '../config/data-dir';
+import { UNIFIED_ID_RE } from '../ids';
 import { readSessionMeta } from '../session/journal';
 import { HostStore } from './remote/host-store';
-import type { RemoteChannel } from './remote/connection-pool';
+import type { RemoteChannel } from '../types';
 import type { RemoteBackendPool } from './remote/backend-factory';
 
 const AUTH = { authorization: 'Bearer test-token', 'content-type': 'application/json' } as Record<string, string>;
@@ -217,7 +218,7 @@ describe('daemon.remote(Task 6 假池注入)', () => {
       const r = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: 'ssh://offline/home/x' }) });
       assert.equal(r.status, 200, '断连建会话 200(不拦)');
       const body = (await r.json()) as { sessionId: string };
-      assert.match(body.sessionId, /^sun-/, '会话 id 正常铸造');
+      assert.match(body.sessionId, /^sess_/, '会话 id 正常铸造(统一 sess_ 前缀,2026-12-08)');
       // 对照:已连 host 建会话照常
       const r2 = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: 'ssh://t1/home/x' }) });
       assert.equal(r2.status, 200, '已连 host 建会话照常');
@@ -364,15 +365,18 @@ describe('daemon.remote(Task 7 远程工作区注册/WorkspaceRow kind)', () => 
         const rows2 = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
         assert.equal(rows2.filter((x) => x.root === root).length, 1, '重复注册仍单行');
 
-        // hide → 不出列(数据不动);重注册 → 原地加回(kind/hostName 照透)
+        // hide → 行仍出列带 hidden:true(2026-12-08 语义收紧:服务端零滤除,侧栏渲染层滤除、下拉照常可见);重注册 → 隐藏档摘除+原地加回(kind/hostName 照透)
         const hide = await fetch(`${base}/workspace/hide`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug }) });
         assert.equal(hide.status, 200);
         const rows3 = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
-        assert.equal(rows3.some((x) => x.slug === slug), false, '隐藏后不出列');
+        const hiddenRow = rows3.find((x) => x.slug === slug);
+        assert.ok(hiddenRow, '隐藏行仍在列(服务端零滤除)');
+        assert.equal(hiddenRow!.hidden, true, '隐藏行带 hidden:true');
         assert.equal((await mk()).status, 200, '重注册 200');
         const rows4 = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
         const back = rows4.find((x) => x.slug === slug);
         assert.ok(back, '重注册原地加回');
+        assert.notEqual(back!.hidden, true, '重注册摘隐藏档');
         assert.equal(back!.kind, 'remote', '加回行 kind=remote');
         assert.equal(back!.hostName, '主机一', '加回行 hostName 照透');
       }, { hosts });
@@ -381,7 +385,7 @@ describe('daemon.remote(Task 7 远程工作区注册/WorkspaceRow kind)', () => 
     }
   });
 
-  test('⑦f mint 远程分支:会话 id 摘要段对同一 root 确定(projectSlug 尾 12 hex,无分隔符/冒号);run 后 journal meta root=URI 原样;attach 回读收编 root=URI', { timeout: 30_000 }, async () => {
+  test('⑦f mint 远程分支:会话 id 统一形态 sess_<uuid>(2026-12-08 裁定,id 不再承载项目摘要段);run 后 journal meta root=URI 原样;attach 回读收编 root=URI', { timeout: 30_000 }, async () => {
     const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t7-'));
     try {
       const { hosts, hostId } = hostStoreWith(baseDir);
@@ -390,12 +394,9 @@ describe('daemon.remote(Task 7 远程工作区注册/WorkspaceRow kind)', () => 
       await withDaemon(fp.pool, async ({ daemon, base, newSession }) => {
         const s1 = await newSession(root);
         const s2 = await newSession(root);
-        const re = /^sun-([0-9a-f]{12})-[0-9a-f]{8}$/;
-        const m1 = re.exec(s1);
-        const m2 = re.exec(s2);
-        assert.ok(m1 && m2, `id 形态 sun-<12hex摘要>-<8hex随机>:${s1}/${s2}`);
-        assert.equal(m1![1], m2![1], '同一 root 摘要段确定');
-        assert.equal(m1![1], projectSlug(root).slice(-12), '摘要段=projectSlug(root) 尾 12 位(确定性键,远程 root 原样入哈希,不经本地 path API)');
+        const re = UNIFIED_ID_RE;
+        assert.match(s1, re, `id 统一形态 sess_<uuid>:${s1}`);
+        assert.match(s2, re);
         assert.ok(!/[/:\\]/.test(s1), 'id 无路径分隔符/冒号污染');
 
         // run 一轮 → 收尾写旁车 meta.root=URI 原样(attach 回读 roundtrip 的读面)

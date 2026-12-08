@@ -6,7 +6,7 @@ import { EffortChip, EffortSlider } from '../../effort-slider';
 import type { Connection, ConnectionState } from '../../connection';
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
 import { baseModelName } from './EntryViews';
-import { PlusAddIcon } from '../../sidebar/project-menu-util';
+import { PlusAddIcon } from '../../components/project-row-ui';
 import { useDeveloperMode } from '../../developer-mode';
 import { useShortcutKeys } from '../../shortcuts/store';
 import { useVoiceInput } from '../../composer/use-voice-input';

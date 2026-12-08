@@ -19,7 +19,7 @@ import { isRemoteRoot } from '../root-scheme';
 import { useWelcomeImages } from './use-welcome-images';
 import { ImageLightbox } from '../ImageLightbox';
 import { EffortChip } from '../effort-slider';
-import { PlusAddIcon } from '../sidebar/project-menu-util';
+import { PlusAddIcon } from '../components/project-row-ui';
 import type { WelcomeComposerConn } from './welcome-conn';
 import { useConfigChanged } from '../settings/use-config-changed';
 import { usePopOutsideClose } from '../use-pop-outside-close';

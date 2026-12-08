@@ -13,7 +13,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { GuiDaemon } from './daemon';
 import { ScriptedAdapter } from '../model/adapter';
-import type { RemoteChannel } from './remote/connection-pool';
+import type { RemoteChannel } from '../types';
 import type { RemoteBackendPool } from './remote/backend-factory';
 
 const AUTH = { authorization: 'Bearer test-token', 'content-type': 'application/json' } as Record<string, string>;

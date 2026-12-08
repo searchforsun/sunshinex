@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { errText, pathBasename } from '../ui-util';
 import { t } from '../i18n';
-import { ModalField, ModalShell } from '../settings/components';
+import { ModalField, ModalShell } from '../components/modal-shell';
 import { parseRemoteRoot } from '../root-scheme';
 import { Cloud, FolderOpen, Monitor } from 'lucide-react';
 
@@ -42,8 +42,8 @@ export interface WorkspaceEditSnapshot {
   hostName?: string;
 }
 
-/** 项目名称上限:60 UTF-16 码元(native maxLength 计数单位),与后端 WORKSPACE_NAME_MAX=60 对齐 */
-const NAME_MAX = 60;
+/** 项目名称上限:60 UTF-16 码元(native maxLength 计数单位),与后端 WORKSPACE_NAME_MAX=60 对齐(ProjectCreateDialog 同消费) */
+export const NAME_MAX = 60;
 
 export function useRenameWorkspace(
   /** 连接面(可选:ProjectSelect 的 conn prop 本身可缺席=纯本地降级;缺 renameWorkspace 同效) */

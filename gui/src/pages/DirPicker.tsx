@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { t } from '../i18n';
 import { remoteRootOf } from '../root-scheme';
-import { RemoteHostForm } from '../settings/RemoteHostForm';
-import { ModalShell } from '../settings/components';
+import { RemoteHostForm } from '../components/remote-host-form';
+import { ModalShell } from '../components/modal-shell';
 
 /**
  * 服务端目录选择器(G3.5 首页会话创建入口)——两段式统一弹窗(remote-workspace-ssh Task 12,

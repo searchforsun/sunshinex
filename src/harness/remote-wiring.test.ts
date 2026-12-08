@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Harness } from './index';
 import { SshBackend } from './security/ssh-sandbox';
-import type { RemoteChannel, PtyStreamHandle } from '../serve/remote/connection-pool';
+import type { RemoteChannel, PtyStreamHandle } from '../types';
 
 /** 远程通道假件:内存文件表(可变,set/delete 驱动「内容变更/档消失」场景)+ sftpRead 留痕 */
 function fakeChannel(files: Record<string, string>): RemoteChannel & { reads: string[]; set(p: string, s: string): void; remove(p: string): void } {

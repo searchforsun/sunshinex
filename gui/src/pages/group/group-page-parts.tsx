@@ -17,7 +17,7 @@ import { AskCard, pickAnswered } from '../chat/PendingCards';
 import type { AskPick } from '../chat/PendingCards';
 import { AskPager } from '../chat/AskPager';
 import { EffortChip, EffortSlider } from '../../effort-slider';
-import { PlusAddIcon } from '../../sidebar/project-menu-util';
+import { PlusAddIcon } from '../../components/project-row-ui';
 import { ModeIcon } from '../Chat';
 import { ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
 import { useVoiceInput } from '../../composer/use-voice-input';

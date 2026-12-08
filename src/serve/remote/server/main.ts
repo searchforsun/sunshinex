@@ -24,13 +24,12 @@
  *   兜底(POSIX sshd 会话拆链信号;win32 不投递,零成本挂着)。
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { encodeFrame, FrameParser, PROTOCOL_VERSION, type RemoteFrame, type RemoteReqFrame } from '../protocol';
+import { encodeFrame, FrameParser, PROTOCOL_VERSION, SIGNAL_NUMBERS, type RemoteFrame, type RemoteReqFrame } from '../protocol';
 
 /** server 版本(见头注裁定:env 注入,缺省回落)。 */
 const SERVER_VERSION = process.env['SUNSHINEX_REMOTE_VERSION'] ?? '0.0.0-dev';
 
 /** POSIX 信号 → 128+n 惯例退出码(pool signalExitCode 同表;未知信号按 128)。 */
-const SIGNAL_NUMBERS: Record<string, number> = { SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGTERM: 15 };
 
 /** execId 单调序号(e-1 起;进程内自洽,重连重起新进程重置无碍——daemon 按 execId 全局路由
  *  以「单连接内唯一」为前提,连接断即全量失效,spec §5 生命周期挂连接)。 */

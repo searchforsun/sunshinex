@@ -5,7 +5,7 @@ import { Result, ok, fail } from '../result';
 import type { ChangeFile } from '../types';
 import { remoteChannelOf, remoteJoin, remoteWithin, shellSafeArg, shq } from './remote-route';
 import { remoteRootPathStrict } from '../config/root-scheme';
-import type { RemoteChannel } from './remote/connection-pool';
+import type { RemoteChannel } from '../types';
 
 /**
  * G14.99 工作区未提交变动面（Diff 标签数据源）：git 只读探测 + commit/push 执行。

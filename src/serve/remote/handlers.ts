@@ -30,7 +30,8 @@ import { projectsRoot } from '../../config/data-dir';
 import { isRemoteRoot, parseRemoteRoot, remotePathStrict } from '../../config/root-scheme';
 import { posixDirname, remoteJoin } from '../remote-route';
 import type { HostStore, RemoteHost } from './host-store';
-import type { PoolEntryPhase, RemoteChannel, RemoteTestStage } from './connection-pool';
+import type { PoolEntryPhase, RemoteTestStage } from './connection-pool';
+import type { RemoteChannel } from '../../types';
 import type { RemoteBackendPool } from './backend-factory';
 
 /** HTTP 触点(daemon 单点注入,send/readJson 沿现行 handler 惯例;schedules/channels 同模式)。 */

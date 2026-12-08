@@ -17,7 +17,8 @@ import {
 } from './handlers';
 import { HostStore } from './host-store';
 import type { RemoteBackendPool } from './backend-factory';
-import type { PoolEntryState, RemoteChannel } from './connection-pool';
+import type { PoolEntryState } from './connection-pool';
+import type { RemoteChannel } from '../../types';
 
 // referencingWorkspaces 缺省扫 projectsRoot()——钉本文件私有根(进程级,测试文件即进程)
 const PROJECTS = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-handlers-proj-'));

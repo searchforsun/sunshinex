@@ -8,7 +8,7 @@ import type { CmdItem } from '../../CommandPalette';
 import { applyFilePick, dropRefsOf, insertRefPick } from '../../ui-util';
 import { zoomScale } from '../../ui-zoom';
 import { t } from '../../i18n';
-import { PlusAddIcon } from '../../sidebar/project-menu-util';
+import { PlusAddIcon } from '../../components/project-row-ui';
 import { FilePalette, RefPalette, fileHit, hasMentionTokens, rankFileHits, refContentRegistry, renderMentionSpans, slashTokenAt, splitMentionTokens } from './mention';
 import { refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from './ref-palette';
 import type { RefItem, RefPal } from './ref-palette';

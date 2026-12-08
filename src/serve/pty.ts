@@ -1,7 +1,7 @@
 import * as pty from 'node-pty';
 import type { IPty } from 'node-pty';
 import { isRemoteRoot } from '../config/root-scheme';
-import type { PtyStreamHandle } from './remote/connection-pool';
+import type { PtyStreamHandle } from '../types';
 
 /**
  * 通用 pty 会话管理（G8b 终端目录 T2）：daemon 终端路由的进程面单点——spawn 建条目、

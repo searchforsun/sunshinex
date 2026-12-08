@@ -39,8 +39,6 @@ import { useShortcutKeys } from '../shortcuts/store';
 import { comboParts } from '../shortcuts/registry';
 import type { ShortcutId } from '../shortcuts/registry';
 
-// FolderAddIcon 消费方(App.tsx)零迁移:原路径再导出
-export { FolderAddIcon } from './project-menu-util';
 
 /** 手机档鉴权完成事件（2026-12-01 连接过程门）：App 门内同步步派发——本组件监听整组重拉左栏
  *  数据（?tk= 进入期挂载首拉抢在 cookie 落定前 401 的自愈缝；字符串常量导出供 App 同名派发，
