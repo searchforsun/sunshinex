@@ -229,8 +229,18 @@ export function createConnection(opts: ConnectionOpts): Connection {
         : `?before=${page.before}&limit=${page.limit}`;
     const resp = await getJson<SnapshotResponse & { lastSeq: number }>(`/session/${encodeURIComponent(id)}/snapshot${q}`);
     if (opts?.bumpSeq === false) return resp;
-    if (gen === transport.generation() && resp.lastSeq > (transport.lastSeqBySession.get(id) ?? 0)) {
-      transport.lastSeqBySession.set(id, resp.lastSeq);
+    if (gen === transport.generation()) {
+      // D124 根修（2026-12-08,T4δ/G3 回复丢失实证链）:水位只抬到快照**实际交付**的最后一帧。
+      // resp.lastSeq=全流位置（含 assistant 段行等非 kernel-entry 帧——段行按设计走 WS 帧通道,
+      // daemon.contract ⑤ 契约钉其=已收帧最大 seq 供缺口判定,不可动）;若按它抬门,段行帧
+      // (seq ∈ (lastMsgSeq, lastSeq])被当重放全灭=回复永不到（4B-2 轻量对账下无自愈面）。
+      // 防双应用语义不变:水位=已应用内容末帧,≤ 丢(快照已含),> 投。
+      const lastMsgSeq = resp.messages !== undefined && resp.messages.length > 0
+        ? (resp.messages[resp.messages.length - 1]?.seq ?? resp.lastSeq)
+        : 0;
+      if (lastMsgSeq > (transport.lastSeqBySession.get(id) ?? 0)) {
+        transport.lastSeqBySession.set(id, lastMsgSeq);
+      }
     }
     return resp;
   }

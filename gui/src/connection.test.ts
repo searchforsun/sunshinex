@@ -88,8 +88,8 @@ const errResp = (status: number): RespLike => {
   const r: RespLike = { ok: false, status, json: async () => ({}), clone: () => r };
   return r;
 };
-const snap = (lastSeq: number): FullSnapshot => ({
-  messages: [],
+const snap = (lastSeq: number, messages: FullSnapshot['messages'] = []): FullSnapshot => ({
+  messages,
   board: emptyBoard(),
   delegations: [],
   status: 'idle',
@@ -295,14 +295,35 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     });
     const ws = last();
     ws.openNow();
-    fetchQueue.push(ok(snap(7)));
+    fetchQueue.push(ok(snap(7, [{ type: 'user', ts: 1, seq: 7 } as unknown as import('../../src/types').KernelEntry])));
     const resp = await conn.sessionSnapshot('s1');
     expect(resp.lastSeq).toBe(7);
     await flush();
-    ws.recv('s1', 7, ev('token', 1)); // ≤ 快照基线 → 丢(种子替换投影后双应用防线)
+    ws.recv('s1', 7, ev('token', 1)); // ≤ 快照基线(末帧 seq=7=快照实际交付面) → 丢(种子替换投影后双应用防线)
     ws.recv('s1', 8, ev('token', 2)); // > → 投
     ws.recv('s2', 3, ev('token', 3)); // 他会话独立基线 → 投
     expect(seen).toEqual(['s1:8', 's2:3']);
+  });
+
+  it('⑤d 水位只抬到快照实际交付末帧(D124 根修锚:resp.lastSeq=全流位置含 assistant 段行,段行走 WS 帧通道——按 lastSeq 抬门则段行帧 (lastMsgSeq,lastSeq] 被当重放全灭=T4δ/G3 回复永不到;换回按 lastSeq 抬本例 5..8 即灭)', async () => {
+    const seen: string[] = [];
+    conn = createConnection({
+      baseUrl: 'http://x',
+      token: 't',
+      onEvent: (sessionId, _e, seq) => seen.push(`${sessionId}:${seq}`),
+      onReset: () => {},
+      backoffBaseMs: 1,
+    });
+    const ws = last();
+    ws.openNow();
+    // 段行离差形态:快照 lastSeq=8(全流含 seg 帧)而交付面 messages 末帧 seq=4(kernel entries 不含段行)
+    fetchQueue.push(ok(snap(8, [{ type: 'user', ts: 1, seq: 4 } as unknown as import('../../src/types').KernelEntry])));
+    await conn.sessionSnapshot('s1');
+    await flush();
+    ws.recv('s1', 5, ev('assistant', 1)); // ∈ (4,8] 段行帧 → 投(旧实现按 lastSeq=8 抬门即灭)
+    ws.recv('s1', 8, ev('assistant', 2)); // 同窗边界帧 → 投
+    ws.recv('s1', 4, ev('token', 3)); // ≤ 交付末帧 4 → 丢(快照已含,防双应用)
+    expect(seen).toEqual(['s1:5', 's1:8']);
   });
 
   it('⑤c bumpSeq=false 辅助拉取不抬过滤基线(2026-11-04 根修锚:批准后 mode 轻同步拉快照若抬门,回执落定 executor 同拍恢复的在途 tool-result 帧被当重放吞=交稿行永卡提交中)', async () => {
