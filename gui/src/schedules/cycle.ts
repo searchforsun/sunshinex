@@ -28,17 +28,6 @@ export const CADENCE_OPTIONS: ReadonlyArray<{ id: Exclude<ScheduleCadence, 'cust
   { id: 'month', label: { en: 'Months', zh: '月' } },
 ];
 
-const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
-
-/** 「每隔 N」连续整数档位（分钟 1..60 / 小时 1..24 / 天 1..31 / 周 1..52 / 月 1..12） */
-export const INTERVAL_OPTIONS: Readonly<Record<'minute' | 'hour' | 'day' | 'week' | 'month', ReadonlyArray<number>>> = {
-  minute: range(60),
-  hour: range(24),
-  day: range(31),
-  week: range(52),
-  month: range(12),
-};
-
 const WEEKDAY_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WEEKDAY_ZH = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 

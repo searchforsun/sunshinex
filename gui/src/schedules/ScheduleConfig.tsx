@@ -20,7 +20,6 @@ import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { platformMeta } from '../channel-platforms';
 import { CADENCE_OPTIONS, buildWhen, formatStamp, monthDayListLabel, pad2, weekdayLabel, weekdayListLabel, whenOf, whenSummary } from './cycle';
 import type { ScheduleCadence, ScheduleWhen } from './cycle';
-import { INTERVAL_OPTIONS } from './cycle';
 
 /**
  * 定时任务配置页（2026-11-20 用户裁定第二版）：上下布局三段——标题 / 调度一行 / 指令。
@@ -41,12 +40,6 @@ interface ScheduleConfigProps {
 
 const HOUR_OPTIONS: SelectOption[] = Array.from({ length: 24 }, (_, i) => ({ v: pad2(i), l: pad2(i) }));
 const MINUTE_OPTIONS: SelectOption[] = Array.from({ length: 60 }, (_, i) => ({ v: pad2(i), l: pad2(i) }));
-/** 「每隔 N」档位（按周期单位取常用档；当前值不在档内时动态并入——编辑既有任务不丢值） */
-function intervalOptions(cadence: Exclude<ScheduleCadence, 'custom'>, current: number): SelectOption[] {
-  const list = INTERVAL_OPTIONS[cadence];
-  const out = list.includes(current) ? [...list] : [...list, current].sort((a, b) => a - b);
-  return out.map((n) => ({ v: String(n), l: String(n) }));
-}
 const HOUR_VALUES = Array.from({ length: 24 }, (_, i) => i);
 const MINUTE_VALUES = Array.from({ length: 60 }, (_, i) => i);
 /** 滚轮行高（与 app.css .sx-wheel-item 同值；居中偏移=可视区 5 行，上下各留 2 行） */
@@ -516,6 +509,11 @@ function TargetPickPop({
 export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: ScheduleConfigProps): JSX.Element {
   const initialWhen = useMemo(() => whenOf(job), [job]);
   const [when, setWhen] = useState<ScheduleWhen>(initialWhen);
+  /** 每隔输入框草稿（允许清空/中间态；失焦回落到当前值；2026-12-08 用户裁定数字输入框） */
+  const [everyDraft, setEveryDraft] = useState(String(initialWhen.every));
+  useEffect(() => {
+    setEveryDraft(String(when.every));
+  }, [when.every]);
   const [until, setUntil] = useState<number | undefined>(job?.until);
   const [name, setName] = useState(job?.name ?? t('Untitled scheduled task', '未命名定时任务'));
   const [prompt, setPrompt] = useState(job?.prompt ?? '');
@@ -890,17 +888,23 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
             noTip
             onChange={(v) => setWhen((w) => ({ ...w, cadence: v as ScheduleCadence }))}
           />
-          {/* 每隔 N（2026-12-07 用户裁定「每隔 {} 分钟/小时/天/周/月」）：档位按单位，当前值动态并入 */}
+          {/* 每隔 N（2026-12-08 用户裁定「纯数字计数 >0 的数字输入框」）：仅正整数，失焦非法回落 1 */}
           {when.cadence !== 'custom' && (
             <>
               <span className="sx-schedule-when-inline">{t('every', '每隔')}</span>
-              <Select
-                className="sx-schedule-dd sx-schedule-dd-num"
-                value={String(when.every)}
-                options={intervalOptions(when.cadence, when.every)}
-                ariaLabel={t('Every', '每隔')}
-                noTip
-                onChange={(v) => setWhen((w) => ({ ...w, every: Number(v) }))}
+              <input
+                className="sx-schedule-every-input"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                aria-label={t('Every', '每隔')}
+                value={everyDraft}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  setEveryDraft(digits);
+                  const n = Number(digits);
+                  if (digits !== '' && n >= 1) setWhen((w) => ({ ...w, every: Math.min(9999, n) }));
+                }}
+                onBlur={() => setEveryDraft(String(when.every))}
               />
             </>
           )}
