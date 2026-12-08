@@ -82,7 +82,7 @@ describe('ProjectsSection 远程组头(2026-12-07 用户裁定「云图标 项�
     }
   });
 
-  it('组内会话行 hover 不出信息卡(2026-12-08 用户裁定「项目分组行的hover不用显示」;RECENTS/SUNX 行不受影响)', () => {
+  it('组内会话行悬浮卡主机名:远程组行卡显主机名+Monitor;本地组行卡无主机行(信息卡开=开发者模式)', () => {
     applyDeveloperMode(true); // 信息卡缺省开但普通态恒关(devGated)——测试钉开发者模式
     try {
       const { container } = renderProjects([remoteRow, localRow], {
@@ -90,11 +90,21 @@ describe('ProjectsSection 远程组头(2026-12-07 用户裁定「云图标 项�
       });
       const summaries = container.querySelectorAll('.session-summary');
       expect(summaries.length).toBe(2); // 两行(默认 updated 序:rem mtime 新在前)
-      fireEvent.mouseEnter(summaries[0]!); // 远程组行 → hoverCard=false,不挂卡
-      expect(document.body.querySelector('.sx-sess-card')).toBeNull();
+      // 卡挂 body 层(2026-12-07 portal 根修);行 leave=140ms 延时收,切行时两卡短暂并存——
+      // 取 body 内 DOM 序最后一卡(=当前 hover 行新挂卡)断言
+      const lastCard = (): HTMLElement | null => {
+        const cards = document.body.querySelectorAll<HTMLElement>('.sx-sess-card');
+        return cards[cards.length - 1] ?? null;
+      };
+      fireEvent.mouseEnter(summaries[0]!); // 远程组行 → 卡带主机名
+      const card = lastCard();
+      expect(card).not.toBeNull();
+      expect(card!.textContent).toContain('web-01');
       fireEvent.mouseLeave(summaries[0]!);
-      fireEvent.mouseEnter(summaries[1]!); // 本地组行 → 同口径
-      expect(document.body.querySelector('.sx-sess-card')).toBeNull();
+      fireEvent.mouseEnter(summaries[1]!); // 本地组行 → 卡无主机字
+      const localCard = lastCard();
+      expect(localCard).not.toBeNull();
+      expect(localCard!.textContent).not.toContain('web-01');
       fireEvent.mouseLeave(summaries[1]!);
     } finally {
       applyDeveloperMode(false);

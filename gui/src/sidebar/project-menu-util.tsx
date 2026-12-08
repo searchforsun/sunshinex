@@ -459,8 +459,6 @@ export function SessionRow(props: {
   readonly confirmId: string;
   readonly onArm: () => void;
   readonly onConfirm: () => void;
-  /** hover 信息卡开关(缺省开;项目分组组内会话行传 false——2026-12-08 用户裁定不显示) */
-  readonly hoverCard?: boolean;
 }): JSX.Element {
   const dot =
     props.awaiting === true ? (
@@ -514,9 +512,6 @@ export function SessionRow(props: {
       <span className="session-summary" data-id={props.rowId}
         onMouseEnter={(e) => {
           if (isTouchMode()) return; // 触摸模式点击会话行即打开会话，不再弹悬浮卡避免与跳转/收抽屉冲突
-          // 项目分组组内会话行不弹信息卡(2026-12-08 用户裁定「项目分组行的hover不用显示」):
-          // 组内行会话名/时刻已可见,信息卡与组语境重复(RECENTS/SUNX 行不受影响)
-          if (props.hoverCard === false) return;
           // 浮窗抽屉在座不弹信息卡（2026-12-02 用户裁定「抽屉浮窗下,不再展示侧栏 hover 信息」）：
           // 抽屉是临时悬浮层,卡(fixed z150)会越出抽屉右缘压住主区
           if (e.currentTarget.closest('.sx-shell.sx-menu-float') !== null) return;
