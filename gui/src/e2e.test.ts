@@ -314,8 +314,22 @@ async function startDaemon(
       if (prevUserProfile === undefined) delete process.env.USERPROFILE;
       else process.env.USERPROFILE = prevUserProfile;
       // Windows cwd 锁迟滞兜底(G8b pty 场景引入,daemon.test rmTmp 同款):pty shell 以 tmp 为
-      // cwd,teardown killAllFor 后句柄释放可迟于本拍(EPERM)——maxRetries/retryDelay 走 fs 内建重试
-      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      // cwd,teardown killAllFor 后句柄释放可迟于本拍(EPERM)——先让出数拍等 conpty 退出异步
+      // 释放(全量并发下 2s 内建重试实测不够),最终失败按尽力而为收口:残留 %TEMP% 目录留系统
+      // 清理,teardown 不炸测试(D124,2026-12-08)
+      for (let i = 0; i < 5; i++) {
+        try {
+          fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+          return;
+        } catch {
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+      try {
+        fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      } catch {
+        /* 句柄仍未释放(T4 Windows 收割取舍)——best-effort,测试不红 */
+      }
     },
   };
 }
