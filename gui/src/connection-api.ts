@@ -254,8 +254,13 @@ export interface Connection {
   /** 工作区显示名别名(2026-12-06 项目显示名别名面,POST /workspaces/rename {slug,name}):
    *  name trim(空串=清除别名)/超长 60 码元/控制符服务端 400 中文兜底;成功广播 workspaces 帧 */
   renameWorkspace(slug: string, name: string): Promise<{ ok: true }>;
-  /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回 */
-  hideWorkspace(slug: string): Promise<void>;
+  /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回。
+   *  2026-12-08 用户裁定「移除项目弹窗二选」:deleteSessions=true 连带清会话档(可重加但会话
+   *  数据已清),缺省=仅移除 */
+  hideWorkspace(slug: string, deleteSessions?: boolean): Promise<void>;
+  /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
+   *  sessions=count+标题(项目自身会话),channels=配置指向该 root 的通道名 */
+  workspaceRefs(slug: string): Promise<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }>;
   /** G14.69 原生选择定位:按标记文件全盘找所选目录绝对路径(超时/未找到 path:null) */
   locateWorkspace(body: { token: string; roots?: string[] }): Promise<{ path: string | null }>;
   /** POST /session/:id/model|tier|effort|mode:运行中切换(下一轮生效;G10-C1b/C2b) */

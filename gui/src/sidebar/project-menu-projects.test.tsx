@@ -17,10 +17,11 @@ setLanguage('zh');
 
 const FIXED_TS = 1_728_000_000_000;
 
-/** 行夹具:本地/远程(带主机名)/远程(主机名空=「主机已删」降级行,T7 数据面如实出列) */
+/** 行夹具:本地/远程(带主机名)/远程(主机名空=「主机已删」降级行,T7 数据面如实出列)——
+ *  sessionCount≥1(2026-12-08 ③侧栏项目组=会话>0 门:0 会话行不入组,夹具对齐真实可现行) */
 const localRow: WorkspaceRow = { slug: 'loc', root: 'D:/w/loc', mtime: 1, sessionCount: 1, kind: 'local' };
 const remoteRow: WorkspaceRow = { slug: 'rem', root: 'ssh://h1/home/u/proj', mtime: 2, sessionCount: 2, kind: 'remote', hostId: 'h1', hostName: 'web-01' };
-const remoteNoNameRow: WorkspaceRow = { slug: 'rem2', root: 'ssh://h2/srv/x', mtime: 3, sessionCount: 0, kind: 'remote', hostId: 'h2' };
+const remoteNoNameRow: WorkspaceRow = { slug: 'rem2', root: 'ssh://h2/srv/x', mtime: 3, sessionCount: 1, kind: 'remote', hostId: 'h2' };
 
 function sess(id: string): SessionRow {
   return { id, file: `${id}.jsonl`, updatedAt: FIXED_TS, firstUser: `会话 ${id}` } as SessionRow;

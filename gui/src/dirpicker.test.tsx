@@ -331,6 +331,8 @@ describe('DirPicker 两段式(源选择 + 目录浏览;Task 12)', () => {
     expect(screen.getByLabelText(bi('Host', '主机'))).toBeDefined(); // 弹窗(portal 到 body)内表单
     fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'u' } }); // C1 拆分:用户名独立行
     fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: 'n.example' } });
+    // 缺省 auth=password(2026-12-08 用户裁定「优先使用密码验证」):口令必填拦,补口令再提交
+    fireEvent.change(screen.getByLabelText(bi('SSH password', 'SSH 密码')), { target: { value: 'pw' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     await waitFor(() => expect(createCalls).toHaveLength(1));
     await waitFor(() => expect(testCalls).toEqual(['h-new'])); // create 落定才 test

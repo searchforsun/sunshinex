@@ -282,9 +282,16 @@ export function createConnection(opts: ConnectionOpts): Connection {
     renameWorkspace(slug: string, name: string) {
       return postJson<{ ok: true }>('/workspaces/rename', { slug, name });
     },
-    /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回 */
-    async hideWorkspace(slug: string) {
-      await postJson<{ ok: true }>('/workspace/hide', { slug });
+    /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回。
+     *  2026-12-08 用户裁定「移除项目弹窗二选」:deleteSessions=true 连带清会话档(可重加但
+     *  会话数据已清),缺省=仅移除 */
+    async hideWorkspace(slug: string, deleteSessions?: boolean) {
+      await postJson<{ ok: true }>('/workspace/hide', { slug, ...(deleteSessions === true ? { deleteSessions: true } : {}) });
+    },
+    /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
+     *  sessions=count+标题(项目自身会话),channels=配置指向该 root 的通道名 */
+    async workspaceRefs(slug: string): Promise<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }> {
+      return getJson<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }>(`/workspace/refs?slug=${encodeURIComponent(slug)}`);
     },
     locateWorkspace(body: { token: string; roots?: string[] }) {
       return postJson<{ path: string | null }>('/workspace/locate', body);
@@ -681,9 +688,20 @@ export function createConnection(opts: ConnectionOpts): Connection {
       return patchJson<{ ok: true; host: RemoteHost }>(`/remote/hosts/${encodeURIComponent(id)}`, patch);
     },
     async remoteHostDelete(id: string): Promise<{ ok: true }> {
-      // deleteSchedule 同款 del+组装 ok；带引用工作区 409（slug 列表随服务端文案透出）/
-      // 未知 id 404 经 opError 透出
-      await del(`/remote/hosts/${encodeURIComponent(id)}`);
+      // 带引用工作区 409(2026-12-08 用户裁定「删除主机弹窗列关联项目名,否则阻断」):refs 名单
+      // 随错误对象附着(err.refs=项目名数组,设置面删除弹窗逐行渲染);未知 id 404 经 opError 透出
+      const res = await fetch(`${base}/remote/hosts/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders });
+      if (!res.ok) {
+        const clone = res.clone(); // opError 会消费 res 体——refs 解析走克隆流(clone 须在消费前)
+        const err = await opError(`/remote/hosts/${id}`, res);
+        let doc: unknown = null;
+        try { doc = await clone.json(); } catch { /* 不可解析:无 refs */ }
+        const refs = (doc as { refs?: unknown })?.refs;
+        if (Array.isArray(refs) && refs.every((r) => typeof r === 'string')) {
+          (err as Error & { refs?: string[] }).refs = refs;
+        }
+        throw err;
+      }
       return { ok: true };
     },
     remoteHostTest(id: string) {

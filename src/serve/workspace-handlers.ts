@@ -44,6 +44,10 @@ export interface WorkspaceHandlerIo {
    *  pool.ensure/release 配对（一次性短暂 stat,stat 后即还;失败以 {ok:false,error:中文} 回——
    *  HTTP 400 透传归一化文案）。缺席=远程注册面未装配 */
   remoteStat?(hostId: string, p: string): Promise<{ ok: true; isDirectory: boolean } | { ok: false; error: string }>;
+  /** 通道配置投影（2026-12-08 项目引用面 /workspace/refs 数据源之一）：channelRoots 回全部通道
+   *  配置的 {name,platform,root(root==='auto' 折 undefined)};daemon 侧 loadChannels() 单点。
+   *  缺席=引用面通道段恒空（旧桩降级） */
+  channelRoots?(): Array<{ name: string; platform: string; root?: string }>;
 }
 
 export async function handleWorkspaceLocate(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -155,13 +159,14 @@ export async function handleWorkspaceCreate(io: WorkspaceHandlerIo, req: http.In
   // root 原样作折叠/摘要键(data-dir 单点裁定),幂等早退按 root 串全等比对,隐藏档摘除按 slug 同名
   const dataDir = path.join(projectsRoot(), projectSlug(root), 'data');
   const wsFile = path.join(dataDir, 'workspace.json');
-  // 重新添加即原地加回(2026-10-23):注册命中即从隐藏档摘除——含既有档幂等早退路径,故置于此
   const hidden = readHiddenSlugs();
-  if (hidden.delete(projectSlug(root))) writeHiddenSlugs(hidden);
   if (fs.existsSync(wsFile)) {
+    // 重新添加即原地加回(2026-10-23):既有档(幂等早退/重添加既有目录)→ 从隐藏档摘除——
+    // 「移除项目不影响项目选择下拉框,再次添加可显示当前项目会话数据」(2026-12-08 用户裁定)
     try {
       const raw = JSON.parse(fs.readFileSync(wsFile, 'utf8')) as { root?: unknown };
       if (raw?.root === root) {
+        if (hidden.delete(projectSlug(root))) writeHiddenSlugs(hidden);
         io.afterCreate?.(root);
         return io.send(res, 200, { ok: true, root, slug: projectSlug(root) });
       }
@@ -169,16 +174,18 @@ export async function handleWorkspaceCreate(io: WorkspaceHandlerIo, req: http.In
       // 坏档:按新初始化覆写
     }
   }
+  // 新注册臂(2026-12-08 用户裁定「创建项目不要自动在项目分组下创建,只有真正发送第一个会话
+  // 时才创建」):注册即入隐藏档(侧栏项目组不出现;/workspaces 清单与项目选择下拉照常可见),
+  // 首会话落座(/session/new 摘除臂)才出组
+  if (hidden.add(projectSlug(root))) writeHiddenSlugs(hidden);
   fs.mkdirSync(path.join(dataDir, 'sessions'), { recursive: true });
   fs.writeFileSync(wsFile, JSON.stringify({ root }, null, 2));
   io.afterCreate?.(root);
   io.send(res, 200, { ok: true, root, slug: projectSlug(root) });
 }
 
-/** 移除工作区隐藏档(2026-10-23 用户裁定:组头 ⋯→移除——仅摘出侧栏,数据/目录不动;
- *  重新「添加工作区」即原地加回,历史会话原样回来):userConfigDir/gui/workspace-hidden.json
- *  (slug 数组;机器级,与 pins/seen 同目录同分层口径) */
-function workspaceHiddenFile(): string {
+/** 移除工作区隐藏档(userConfigDir/gui/workspace-hidden.json;session 首会话摘除臂同源消费) */
+export function workspaceHiddenFile(): string {
   return path.join(userConfigDir(), 'gui', 'workspace-hidden.json');
 }
 
@@ -187,18 +194,24 @@ function writeHiddenSlugs(slugs: Set<string>): void {
 }
 
 /** 移除工作区:slug 入隐藏档(扫描过滤,盘上数据/目录不动)+ 清指向它的「上次打开」指针
- *  (治「手动删除/移除后刷新复活」——恢复现场不再按死指针重建目录) */
+ *  (治「手动删除/移除后刷新复活」——恢复现场不再按死指针重建目录)。2026-12-08 用户裁定
+ *  「移除项目时弹窗二选:是否同时删除会话数据,还是只是移除项目,再次添加可显示当前项目
+ *  会话数据」:deleteSessions=true 连带清该工作区全部会话档(data/sessions 递归删——项目会话
+ *  数据=daemon 本地 data-dir 单点,远程工作区同样落本机注册目录),仅移除臂(缺省)数据原样。 */
 export async function handleWorkspaceHide(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
-  const slug = (parsed.body as { slug?: unknown } | null)?.slug;
+  const body = parsed.body as { slug?: unknown; deleteSessions?: unknown } | null;
+  const slug = body?.slug;
   if (typeof slug !== 'string' || slug === '' || slug === '..' || /[\\/]/.test(slug)) return io.send(res, 400, { error: 'invalid slug' });
   const slugs = readHiddenSlugs();
   slugs.add(slug);
   writeHiddenSlugs(slugs);
+  let root: string | undefined;
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), slug, 'data', 'workspace.json'), 'utf8')) as { root?: unknown };
     if (typeof raw?.root === 'string' && raw.root.length > 0) {
+      root = raw.root;
       clearAppGuiStatePointer(raw.root);
       // 钉随隐藏工作区一并摘除：钉仍显示可点开,开钉即重写 lastRoot 令指针清理被旁路(复活病根走钉路径回流)
       removePinsByRoot(raw.root);
@@ -206,7 +219,37 @@ export async function handleWorkspaceHide(io: WorkspaceHandlerIo, req: http.Inco
   } catch {
     // 无档:无指针/钉可清
   }
-  io.send(res, 200, { ok: true, slug });
+  if (body?.deleteSessions === true) {
+    // 会话数据真删(2026-12-08 用户裁定「同时删除会话数据」臂):data/sessions 递归清;目录缺场幂等
+    try {
+      fs.rmSync(path.join(projectsRoot(), slug, 'data', 'sessions'), { recursive: true, force: true });
+    } catch {
+      // 删档竞态(文件占用等):移除照旧生效,残留会话档由「重新添加可见」语义兜底,不阻断
+    }
+  }
+  io.send(res, 200, { ok: true, slug, ...(root !== undefined ? { root } : {}) });
+}
+
+/** GET /workspace/refs?slug=（2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,
+ *  否则阻断」引用面):sessions=该项目全部会话行(count+标题,firstUser 摘要),channels=配置
+ *  工作区指向该 root 的通道名(name+platform,sunx/普通通道同字段)。无档 404;channelRoots
+ *  缺席(旧 io 桩)=通道段恒空。 */
+export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
+  const slug = urlOf(req).searchParams.get('slug') ?? '';
+  if (slug === '' || slug === '..' || /[\\/]/.test(slug)) return io.send(res, 400, { error: 'invalid slug' });
+  let root: string | undefined;
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), slug, 'data', 'workspace.json'), 'utf8')) as { root?: unknown };
+    if (typeof raw?.root === 'string' && raw.root.length > 0) root = raw.root;
+  } catch {
+    return io.send(res, 404, { error: `工作区不存在（无注册档）:${slug}` });
+  }
+  const dataDir = path.join(projectsRoot(), slug, 'data');
+  const sessions = listSessions(dataDir).map((m) => (m.firstUser ?? '').trim()).filter((s) => s !== '').slice(0, 20);
+  const channels = (io.channelRoots?.() ?? [])
+    .filter((c) => c.root !== undefined && c.root === root)
+    .map((c) => ({ name: c.name, platform: c.platform }));
+  io.send(res, 200, { slug, root: root ?? '', sessions: { count: listSessions(dataDir).length, titles: sessions }, channels });
 }
 
 /** 项目显示名别名长度上限（2026-12-06 项目选择器 rename 面）：纯显示层别名，超长即拒——
@@ -271,7 +314,9 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
   const hidden = readHiddenSlugs(); // 循环外读一次（隐藏档不随枚举变更，N 工作区 N 次重读盘纯浪费）
   for (const ent of entries) {
     if (!ent.isDirectory()) continue;
-    if (hidden.has(ent.name)) continue; // 2026-10-23 移除工作区:隐藏档命中即不出列(数据保留,重新添加即回)
+    // 2026-12-08 用户裁定「移除项目不影响项目选择下拉框(已实现)」语义收紧:隐藏行不再服务端滤除,
+    // 行带 hidden:true 透出——侧栏项目组渲染层滤除(项目组=会话>0 且未移除),下拉/选择器照常可见
+    const isHidden = hidden.has(ent.name);
     const dataDir = path.join(projectsRoot(), ent.name, 'data');
     let st: fs.Stats;
     try {
@@ -330,6 +375,7 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
       mtime: st.mtimeMs,
       sessionCount,
       createdAt: st.birthtimeMs,
+      ...(isHidden ? { hidden: true } : {}),
     });
   }
   rows.sort((a, b) => b.mtime - a.mtime);

@@ -7,6 +7,7 @@ import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHoriz
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
 import { SessionRowMenu } from './session-row-menu';
 import { FolderAddIcon, visibleWorkspaces, wsName } from './project-menu-util';
+import { ModalShell } from '../settings/components';
 
 /** 项目排序模式(2026-10-31 用户裁定三选):created=创建时间新→旧 / updated=更新时间新→旧 /
  *  natural=名称自然顺序;选择持久化 localStorage */
@@ -48,8 +49,9 @@ interface ProjectsSectionProps {
   /** G14.2xx 组内会话默认收窄:24h 内活跃全显(上限 10),显示更多放全量,收起复位(按组分桶) */
   readonly showAllBySlug: Readonly<Record<string, boolean>>;
   readonly onGroupShowMore: (slug: string) => void;
-  /** 移除工作区(2026-10-23 用户裁定):组头 ⋯→移除——仅摘出侧栏,数据保留;重新添加即原地加回 */
-  readonly onRemoveWorkspace: (slug: string) => void;
+  /** 移除工作区(2026-10-23 用户裁定):组头 ⋯→移除——仅摘出侧栏,数据保留;重新添加即原地加回。
+   *  2026-12-08 用户裁定「移除弹窗二选」:deleteSessions=true 连带清该项目全部会话档 */
+  readonly onRemoveWorkspace: (slug: string, deleteSessions?: boolean) => void;
   /** 组头 ⋯→重命名(公共项目组件 C2):use-rename-workspace 单点弹窗由宿主(ProjectMenu)装配,
    *  本区只回抛整行(slug 寻址+预填名=宿主取别名优先);缺席(conn 缺 renameWorkspace 旧桩)=
    *  菜单项不渲染(降级) */
@@ -104,6 +106,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
   };
   /** 组头 ⋯ 移除弹层(2026-10-23):存锚点坐标+slug,弹层随组头右缘下开 */
   const [removeAsk, setRemoveAsk] = useState<{ slug: string; x: number; y: number } | null>(null);
+  /** 移除弹窗(2026-12-08 用户裁定「弹窗二次确认是否同时删除会话数据,还是只是移除项目,再次
+   *  添加可显示当前项目会话数据」):deleteSessions 勾选态;确认即 onRemoveWorkspace 二参回抛 */
+  const [removeDlg, setRemoveDlg] = useState<{ slug: string; name: string; deleteSessions: boolean } | null>(null);
   /** 可见工作区集(排序+默认锚点滤除单点):列表渲染与空态判据同源——2026-12-06 用户裁定
    *  「怎么没有暂无项目占位」:行集非空但可见集为空(仅剩默认锚点 sunshinex-default 被滤)时
    *  同样出「暂无项目」引导行,项目区不再裸组头 */
@@ -411,10 +416,57 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 id: 'remove',
                 label: t('Remove workspace', '移除工作区'),
                 icon: <X size={14} strokeWidth={1.75} aria-hidden="true" />,
-                onSelect: () => onRemoveWorkspace(removeAsk.slug),
+                onSelect: () => {
+                  const row = (rows ?? []).find((x) => x.slug === removeAsk.slug);
+                  setRemoveDlg({ slug: removeAsk.slug, name: row !== undefined ? wsName(row) : removeAsk.slug, deleteSessions: false });
+                },
               },
             ]}
           />
+        )}
+        {/* 移除弹窗(2026-12-08 用户裁定「弹窗二次确认是否同时删除会话数据,还是只是移除项目,
+            再次添加可显示当前项目会话数据」):ModalShell 确认形态(rewind-confirm 同款);二选+
+            项目名展示;确认=onRemoveWorkspace 二参 */}
+        {removeDlg !== null && (
+          <ModalShell
+            title={t('Remove workspace', '移除工作区')}
+            onClose={() => setRemoveDlg(null)}
+            modifier="sx-turn-confirm"
+            portal
+            closeButton={false}
+          >
+            <div className="sx-turn-confirm-body">
+              <p>{t(`Remove "${removeDlg.name}" from the sidebar?`, `将「${removeDlg.name}」从侧栏移除?`)}</p>
+              <label className="sx-turn-confirm-note" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={removeDlg.deleteSessions}
+                  onChange={(e) => setRemoveDlg({ ...removeDlg, deleteSessions: e.target.checked })}
+                />
+                <span>{t('Also delete session data (cannot be restored)', '同时删除会话数据(不可恢复)')}</span>
+              </label>
+              <p className="sx-turn-confirm-note">
+                {removeDlg.deleteSessions
+                  ? t('Session journals of this project will be deleted. Re-adding the project will show an empty group.', '该项目全部会话数据将被删除;重新添加后项目组为空。')
+                  : t('Session data is kept — re-adding the project restores its sessions.', '会话数据保留——重新添加项目即可显示当前会话。')}
+              </p>
+            </div>
+            <div className="sx-turn-confirm-actions">
+              <button type="button" onClick={() => setRemoveDlg(null)}>
+                {t('Cancel', '取消')}
+              </button>
+              <button
+                type="button"
+                className={removeDlg.deleteSessions ? 'sx-danger-solid' : ''}
+                onClick={() => {
+                  onRemoveWorkspace(removeDlg.slug, removeDlg.deleteSessions);
+                  setRemoveDlg(null);
+                }}
+              >
+                {removeDlg.deleteSessions ? t('Remove and delete sessions', '移除并删除会话') : t('Remove only', '仅移除')}
+              </button>
+            </div>
+          </ModalShell>
         )}
     </>
   );

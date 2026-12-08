@@ -23,6 +23,8 @@ export interface SessionRowMenuItem {
   active?: boolean;
   /** 禁用项(灰显不可点,如运行中的归档) */
   disabled?: boolean;
+  /** 危险项(2026-12-08 用户裁定「删除图标+按钮,红色标识」):label 红色(图标继承 currentColor) */
+  danger?: boolean;
   /** 分隔线项( label/图标忽略,渲染为分隔线) */
   divider?: boolean;
   /** 2026-11-06 用户裁定:复制回显项——选中后不即关,留菜单 COPY_RESET_MS 显 ✓ 尾标再自动关
@@ -93,6 +95,7 @@ export function SessionRowMenu({ x, y, anchorTop, items, onClose, placement = 'b
             type="button"
             role="menuitem"
             className={`sx-menuitem${it.active === true ? " sx-menuitem-active" : ""}`}
+            style={it.danger === true ? { color: 'var(--err)' } : undefined}
             aria-current={it.active === true ? 'true' : undefined}
             disabled={it.disabled}
             onClick={() => {

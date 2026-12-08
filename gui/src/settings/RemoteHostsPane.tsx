@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pencil, PlugZap } from 'lucide-react';
 import { RemoteStatusBadge } from '../sidebar/project-menu-util';
 import { t } from '../i18n';
-import { errText } from '../ui-util';
+import { errText, isRemoteExpose } from '../ui-util';
 import { ConfirmDeleteButton, EmptyState, ErrorBanner, ModalShell } from './components';
 import { RemoteHostForm } from './RemoteHostForm';
 import type { RemoteHost, RemoteHostInput } from '../connection-types';
@@ -58,6 +58,9 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
   const [delError, setDelError] = useState<{ id: string; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null); // 行级操作在途(测试/删除共用单门——单行在途即全列禁再发,防并发写竞态)
   const [modal, setModal] = useState<PaneModal | null>(null);
+  /** 删除阻断弹窗(2026-12-08 用户裁定「删除主机弹窗显示关联项目名称,否则阻断」):409 refs
+   *  名单在座=列项目名+阻断(无删除钮),先删关联项目再删主机 */
+  const [refsDlg, setRefsDlg] = useState<{ name: string; refs: string[] } | null>(null);
 
   /** 读面单拉(重试钮/tick 重拉/写面成功后回源共用单点;失败落 loadError 错误条) */
   const load = useCallback((): void => {
@@ -93,7 +96,8 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
   };
 
   /** 删除:二次确认=ConfirmDeleteButton 单点(两段武装,ProvidersPane 同件);失败=行内瞬态提示
-   *  (带引用服务端 409 拒链文案原样——操作反馈面,非状态显示) */
+   *  (带引用服务端 409 拒链文案原样——操作反馈面,非状态显示)。2026-12-08 用户裁定「删除主机
+   *  弹窗显示关联项目名称,否则阻断」:409 refs 名单在座=阻断弹窗(逐行项目名,无删除钮) */
   const deleteHost = (h: RemoteHost): void => {
     if (busyId !== null) return;
     setBusyId(h.id);
@@ -105,6 +109,11 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
       },
       (err: unknown) => {
         setBusyId(null);
+        const refs = (err as Error & { refs?: unknown }).refs;
+        if (Array.isArray(refs) && refs.length > 0 && refs.every((r) => typeof r === 'string')) {
+          setRefsDlg({ name: h.name, refs });
+          return;
+        }
         setDelError({ id: h.id, text: errText(err) });
       },
     );
@@ -112,6 +121,16 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
 
   const loading = hosts === null && loadError === '';
   const editing = modal !== null && modal.mode === 'edit' ? modal.host : null;
+  // 远程暴露面(①手机控制,2026-12-08 用户裁定「远程控制时同样不显示远程主机设置页」):
+  // 主机档案管理属桌面本机面,手机控制态整页收起(钩子已全部在场,门放 hooks 后合法)
+  if (isRemoteExpose()) {
+    return (
+      <section className="sx-settings-form" aria-label="settings pane remote">
+        <h2>{t('Remote hosts', '远程主机')}</h2>
+        <EmptyState text={t('Manage remote hosts on the desktop app.', '请在桌面端管理远程主机。')} />
+      </section>
+    );
+  }
   return (
     <section className="sx-settings-form" aria-label="settings pane remote">
       <h2>{t('Remote hosts', '远程主机')}</h2>
@@ -270,6 +289,33 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
               onCancel={() => setModal(null)}
             />
           )}
+        </ModalShell>
+      )}
+      {/* 删除阻断弹窗(2026-12-08 用户裁定「弹窗内显示项目名称,否则阻断禁用删除」):409 refs
+          在座=逐行项目名+仅「知道了」关闭(无删除路径——先删关联项目再删主机) */}
+      {refsDlg !== null && (
+        <ModalShell
+          title={t(`Delete host · ${refsDlg.name}`, `删除主机 · ${refsDlg.name}`)}
+          onClose={() => setRefsDlg(null)}
+          modifier="sx-turn-confirm"
+          portal
+          closeButton={false}
+        >
+          <div className="sx-turn-confirm-body">
+            <p>{t('This host is referenced by the following projects — remove them first, then delete the host:', '以下项目仍引用该主机——请先移除/切换这些项目的工作区,再删除主机:')}</p>
+            <ul className="sx-turn-confirm-files">
+              {refsDlg.refs.map((r) => (
+                <li key={r}>
+                  <span>{r}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="sx-turn-confirm-actions">
+            <button type="button" onClick={() => setRefsDlg(null)}>
+              {t('Got it', '知道了')}
+            </button>
+          </div>
         </ModalShell>
       )}
     </section>

@@ -520,11 +520,14 @@ test('⑨ POST /workspace/hide：slug 入隐藏档→/workspaces 不出列（盘
       const H = { authorization: 'Bearer test-token' } as Record<string, string>;
       const slug = ((await (await fetch(`${base}/workspaces`, { headers: H })).json()) as Array<{ slug: string }>)[0]!.slug;
 
-      // hide → 不出列；盘上数据/目录不动
+      // hide → 行仍出列但带 hidden:true(2026-12-08 语义收紧:「移除项目不影响下拉框」——服务端
+      // 不滤除,侧栏渲染层滤除);盘上数据/目录不动
       const hide = await fetch(`${base}/workspace/hide`, { method: 'POST', headers: { ...AUTH }, body: JSON.stringify({ slug }) });
       assert.equal(hide.status, 200);
-      const rows = (await (await fetch(`${base}/workspaces`, { headers: H })).json()) as Array<{ slug: string }>;
-      assert.equal(rows.some((r) => r.slug === slug), false, '隐藏后不出列');
+      const rows = (await (await fetch(`${base}/workspaces`, { headers: H })).json()) as Array<{ slug: string; hidden?: boolean }>;
+      const hiddenRow = rows.find((r) => r.slug === slug);
+      assert.ok(hiddenRow !== undefined, '隐藏行仍出列(下拉不受影响)');
+      assert.equal(hiddenRow.hidden, true, '隐藏行带 hidden:true 标记(侧栏渲染层滤除)');
       assert.ok(fs.existsSync(path.join(projectsRoot(), slug, 'data', 'workspace.json')), '移除仅摘列表——数据/目录不动');
 
       // 指针清理：lastRoot 指向该工作区时 hide 即连 lastJournalId 摘除（刷新复活病根）

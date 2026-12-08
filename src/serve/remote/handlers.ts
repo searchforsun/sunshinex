@@ -22,8 +22,11 @@
  *   与 schedules.json 同口径,daemon 写是唯一变更源)。
  * - **面未装配**:hosts=undefined(daemon 假池且未注档案)恒 400 明示——不静默空表。
  */
+import * as fs from 'node:fs';
 import * as http from 'node:http';
+import * as path from 'node:path';
 import { urlOf } from '../daemon-wire';
+import { projectsRoot } from '../../config/data-dir';
 import { remotePathStrict } from '../../config/root-scheme';
 import { posixDirname, remoteJoin } from '../remote-route';
 import type { HostStore, RemoteHost } from './host-store';
@@ -185,14 +188,25 @@ export async function handleHostsUpdate(io: RemoteHostsHandlerIo, req: http.Inco
   io.send(res, 200, { ok: true, host: hostView(updated, io.pool) });
 }
 
-/** DELETE /remote/hosts/:id:referencingWorkspaces 命中 409(「仍有工作区引用」)→ remove +
+/** DELETE /remote/hosts/:id:referencingWorkspaces 命中 409(「仍有工作区引用」+refs=关联项目
+ *  名名单[别名优先回 slug],2026-12-08 用户裁定「删除主机弹窗显示项目名称,否则阻断」)→ remove +
  *  pool.discard 立即收线(不等闲置窗)→ broadcast → 200;未知 id 404。 */
 export function handleHostsDelete(io: RemoteHostsHandlerIo, res: http.ServerResponse, id: string): void {
   if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
   if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: `远程主机档案不存在:${id}` });
   const refs = io.hosts.referencingWorkspaces(id);
   if (refs.length > 0) {
-    return io.send(res, 409, { error: `仍有工作区引用该主机(${refs.join('、')}):请先移除或切换相关工作区后再删除` });
+    // 引用名解析(别名优先回 slug):host-store 只持 slug,名称读注册档 name 键(读不到回 slug)
+    const refNames = refs.map((slug) => {
+      try {
+        const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), slug, 'data', 'workspace.json'), 'utf8')) as { name?: unknown };
+        const nm = typeof raw?.name === 'string' ? raw.name.trim() : '';
+        return nm !== '' ? nm : slug;
+      } catch {
+        return slug;
+      }
+    });
+    return io.send(res, 409, { error: `仍有工作区引用该主机(${refNames.join('、')}):请先移除或切换相关工作区后再删除`, refs: refNames });
   }
   io.hosts.remove(id);
   io.pool.discard?.(id); // 档案已删,连接面随档案终结(假池无 discard 静默跳过)

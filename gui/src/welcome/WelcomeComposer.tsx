@@ -507,6 +507,7 @@ export function WelcomeComposer({
             conn={conn}
             onCreateProject={() => setCreateOpen(true)}
             onRenamed={refreshRows}
+            onRemoved={refreshRows}
             hint={hint}
             projRef={projRef}
           />

@@ -563,7 +563,12 @@ export function SessionRow(props: {
 export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
   // G14.34:默认锚点工作区(sunshinex-default,非项目会话的落点)不再入 PROJECTS 列表——
   // 其会话仍经 RECENTS 可达(attach 只需 root/slug,与工作区行在场与否无关)
+  // 2026-12-08 用户裁定③「创建项目不要自动在项目分组下创建,只有真正发送第一个会话时才创建」
+  // +「移除项目不影响项目选择下拉框(下拉照常可见)」:项目组=会话>0 且未移除(hidden)——
+  // 0 会话残渣/已移除行由本渲染层滤除(/workspaces 行照出,下拉不受影响)
   return rows.filter((r) => {
+    if (r.hidden === true) return false;
+    if (r.sessionCount === 0) return false;
     if (r.root === undefined) return true;
     if (pathBasename(r.root) === 'sunshinex-default') return false; // G14.34:默认锚点不入 PROJECTS(会话走 RECENTS)
     return true;

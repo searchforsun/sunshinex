@@ -155,6 +155,9 @@ export interface WorkspaceRow {
   /** 工作区显示名别名(2026-12-06 项目显示名别名面,Task A daemon GET /workspaces 同读档点透出;
    *  空串/缺档不出=可选字段向后兼容)——项目选择行/侧栏组头显示别名优先,无别名回 basename */
   name?: string;
+  /** 移除(隐藏)标记(2026-12-08 用户裁定「移除项目不影响项目选择下拉框」):侧栏项目组渲染层
+   *  滤除(hidden+0 会话),下拉/选择器照常可见 */
+  hidden?: boolean;
   /** 注册目录创建时刻(birthtimeMs;旧 daemon 不带=可缺省,排序「创建时间」维度回退 mtime) */
   createdAt?: number;
   /** 工作区形态(remote-workspace-ssh T7,spec §3;daemon root 谓词推导):'remote'=SSH 远程主机

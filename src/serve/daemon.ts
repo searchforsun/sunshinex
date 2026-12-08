@@ -173,6 +173,9 @@ export interface WorkspaceRow {
   /** 项目显示名别名(2026-12-06 项目选择器 rename 面,纯显示层):workspace.json name 键透出——
    *  缺省=无别名(GUI 回退 basename 显示);slug/root/路径/数据档全不动 */
   name?: string;
+  /** 移除(隐藏)标记(2026-12-08 用户裁定「移除项目不影响项目选择下拉框」):行在隐藏档→true;
+   *  侧栏项目组渲染层滤除,下拉/选择器照常可见(服务端不再滤除) */
+  hidden?: boolean;
 }
 
 
@@ -1256,6 +1259,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/workspace/create', auth: true, run: (req, res) => this.handleWorkspaceCreate(req, res) },
     // 移除工作区(2026-10-23):slug 入隐藏档,仅摘出侧栏;数据保留,重新 create 即原地加回
     { method: 'POST', path: '/workspace/hide', auth: true, run: (req, res) => this.handleWorkspaceHide(req, res) },
+    // 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
+    // sessions=count+标题,channels=配置指向该 root 的通道名
+    { method: 'GET', path: '/workspace/refs', auth: true, run: async (req, res) => workspaceHandlers.handleWorkspaceRefs(this.workspaceIo, req, res) },
     // 项目显示名别名(2026-12-06 项目选择器 rename 面):workspace.json name 键置/摘——纯显示层,
     // slug/root/路径/数据档不动;成功即 config-changed('workspaces')全局帧广播(侧栏重拉)
     { method: 'POST', path: '/workspaces/rename', auth: true, run: (req, res) => this.handleWorkspaceRename(req, res) },
@@ -2384,6 +2390,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         return h === undefined ? undefined : { name: h.name, enabled: h.enabled };
       },
       remoteStat: (hostId, p) => this.remoteStatFor(hostId, p),
+      // 通道配置投影(2026-12-08 项目引用面 /workspace/refs 数据源):loadChannels 全局档单点,
+      // root==='auto'(聊天专属域)=不指向任何项目,折 undefined 过滤
+      channelRoots: () => loadChannels().value.map((c) => ({ name: c.name ?? '', platform: c.platform, root: c.root === 'auto' ? undefined : c.root })),
     };
   }
 

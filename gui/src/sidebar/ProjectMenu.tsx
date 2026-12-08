@@ -103,7 +103,10 @@ export interface ProjectMenuConn {
   remoteHostCreate?(input: import('../connection-types').RemoteHostInput): Promise<{ ok: true; host: import('../connection-types').RemoteHost }>;
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
   /** 移除工作区(2026-10-23):仅摘出侧栏,数据保留;重新 create 即原地加回 */
-  hideWorkspace(slug: string): Promise<void>;
+  hideWorkspace(slug: string, deleteSessions?: boolean): Promise<void>;
+  /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」;
+   *  ProjectSelect 行菜单删除项数据源;缺席=删除项降级隐藏) */
+  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }>;
   /** 2026-10-24 用户裁定:会话行 hover tooltip 分支信息(source=gitBranches.current) */
   gitBranches(root: string): Promise<{ current: string; branches: string[] }>;
   /** attach:daemon 可能收编同 journal 在座会话(运行中刷新恢复)——返回**实际** sessionId */
@@ -475,9 +478,10 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   }, []);
 
   /** 移除工作区(2026-10-23):conn.hideWorkspace 落库后刷新清单;若它正展开即收(多组同开只收自己)。
-   *  数据保留——重新「添加工作区」即原地加回 */
-  const removeWorkspace = useCallback((slug: string): void => {
-    conn.hideWorkspace(slug).then(
+   *  数据保留——重新「添加工作区」即原地加回。2026-12-08 用户裁定「移除弹窗二选」:
+   *  deleteSessions=true 连带清该项目全部会话档(可重加,会话数据已清) */
+  const removeWorkspace = useCallback((slug: string, deleteSessions?: boolean): void => {
+    conn.hideWorkspace(slug, deleteSessions).then(
       () => {
         if (openSlugsRef.current.has(slug)) {
           setGroupOpen(slug, false);

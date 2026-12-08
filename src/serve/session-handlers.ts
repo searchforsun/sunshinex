@@ -8,6 +8,10 @@ import type { AskUserAnswer } from '../types';
 import type { ModelAdapter } from '../model/adapter';
 import { createKernelRuntime } from '../session/runtime';
 import { DEFAULT_ROOT_LITERAL, type CreateSessionOpts } from './session-lifecycle';
+import { projectSlug } from '../config/data-dir';
+import { readHiddenSlugs } from './workspace-registry';
+import { writeJsonAtomic } from '../catalog/io';
+import { workspaceHiddenFile } from './workspace-handlers';
 
 /** sidecar 问询墙钟上限（fork/ask 旁车一次性调用，与主链长任务预算解耦） */
 const FORK_ABORT_TIMEOUT_MS = 180_000;
@@ -760,6 +764,17 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
   if (!r.ok) {
     io.send(res, 400, { error: r.error.message });
     return;
+  }
+  // 首会话落座=项目分组「创建」时机(2026-12-08 用户裁定「创建项目不要自动在项目分组下创建,
+  // 只有真正发送第一个会话时才创建」:创建注册面已自动隐藏,此处从隐藏档摘除让侧栏组出现;
+  // 摘除幂等——default 草稿锚/worktree 派生 slug 不在隐藏档时零副作用)
+  try {
+    const slugs = readHiddenSlugs();
+    if (slugs.delete(projectSlug(root))) {
+      writeJsonAtomic(workspaceHiddenFile(), JSON.stringify([...slugs]));
+    }
+  } catch {
+    // 隐藏档不可读/不可写:分组显隐降级为上次状态,不挡会话创建
   }
   io.send(res, 200, { ok: true, sessionId: r.value.sessionId, ...(wtInfo !== undefined ? { worktree: wtInfo } : {}) });
 }

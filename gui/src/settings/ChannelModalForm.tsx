@@ -184,6 +184,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
                     : {})}
                 {...(project !== undefined ? { onCreateProject: () => setCreateOpen(true) } : {})}
                 {...(project !== undefined ? { onRenamed: project.refreshRows } : {})}
+                {...(project !== undefined ? { onRemoved: project.refreshRows } : {})}
                 hint=""
                 projRef={projRef}
               />

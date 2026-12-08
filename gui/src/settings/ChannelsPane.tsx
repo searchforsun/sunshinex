@@ -65,6 +65,9 @@ export interface ChannelsPaneConn {
   remoteDirpicker?(host: string, path?: string): Promise<import('../connection').DirPickerResp>;
   remoteHostCreate?(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
+  /** 项目引用面/移除(2026-12-08 用户裁定「通道项目下拉行菜单删除项」;可选缺席=删除项降级) */
+  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; titles: string[] }; channels: Array<{ name: string; platform: string }> }>;
+  hideWorkspace?(slug: string, deleteSessions?: boolean): Promise<void>;
   /** GET /channels/:id/permissions（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗
    *  说明,卡片一个按钮」）:可选——旧测试桩缺席时按钮/自动检测静默跳过 */
   channelPermissions?(id: string): Promise<{ ok: boolean; rows: ChannelPermissionRowMsg[]; error?: string }>;
@@ -586,7 +589,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
               }}
             />
           )}
-          <ChannelModalForm modal={modal} form={formState} setForm={setForm} formError={formError} modelChoices={modelChoices} sunxTemplates={sunxTemplates} variant={modal.mode === 'add' && createMode === 'quick' ? 'quick' : 'full'} workspaceRows={wsRows} {...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {})} {...(conn.dirpicker !== undefined && conn.createWorkspace !== undefined && conn.renameWorkspace !== undefined ? { project: { conn: { dirpicker: conn.dirpicker, createWorkspace: conn.createWorkspace, renameWorkspace: conn.renameWorkspace, ...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {}), ...(conn.remoteDirpicker !== undefined ? { remoteDirpicker: conn.remoteDirpicker } : {}), ...(conn.remoteHostCreate !== undefined ? { remoteHostCreate: conn.remoteHostCreate } : {}), ...(conn.remoteHostTest !== undefined ? { remoteHostTest: conn.remoteHostTest } : {}) }, refreshRows: loadWsRows } } : {})} />
+          <ChannelModalForm modal={modal} form={formState} setForm={setForm} formError={formError} modelChoices={modelChoices} sunxTemplates={sunxTemplates} variant={modal.mode === 'add' && createMode === 'quick' ? 'quick' : 'full'} workspaceRows={wsRows} {...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {})} {...(conn.dirpicker !== undefined && conn.createWorkspace !== undefined && conn.renameWorkspace !== undefined ? { project: { conn: { dirpicker: conn.dirpicker, createWorkspace: conn.createWorkspace, renameWorkspace: conn.renameWorkspace, ...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {}), ...(conn.remoteDirpicker !== undefined ? { remoteDirpicker: conn.remoteDirpicker } : {}), ...(conn.remoteHostCreate !== undefined ? { remoteHostCreate: conn.remoteHostCreate } : {}), ...(conn.remoteHostTest !== undefined ? { remoteHostTest: conn.remoteHostTest } : {}), ...(conn.workspaceRefs !== undefined ? { workspaceRefs: conn.workspaceRefs } : {}), ...(conn.hideWorkspace !== undefined ? { hideWorkspace: conn.hideWorkspace } : {}) }, refreshRows: loadWsRows } } : {})} />
         </EditorModal>
       )}
       {/* 删除确认弹窗(2026-11-23 用户裁定「弹窗确认,不是原地二次确认」):文案明示真删除
