@@ -295,7 +295,7 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     });
     const ws = last();
     ws.openNow();
-    fetchQueue.push(ok(snap(7, [{ type: 'user', ts: 1, seq: 7 } as unknown as import('../../src/types').KernelEntry])));
+    fetchQueue.push(ok(snap(7, [{ kind: 'user', md: '', ts: 1, seq: 7 }])));
     const resp = await conn.sessionSnapshot('s1');
     expect(resp.lastSeq).toBe(7);
     await flush();
@@ -317,11 +317,11 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     const ws = last();
     ws.openNow();
     // 段行离差形态:快照 lastSeq=8(全流含 seg 帧)而交付面 messages 末帧 seq=4(kernel entries 不含段行)
-    fetchQueue.push(ok(snap(8, [{ type: 'user', ts: 1, seq: 4 } as unknown as import('../../src/types').KernelEntry])));
+    fetchQueue.push(ok(snap(8, [{ kind: 'user', md: '', ts: 1, seq: 4 }])));
     await conn.sessionSnapshot('s1');
     await flush();
-    ws.recv('s1', 5, ev('assistant', 1)); // ∈ (4,8] 段行帧 → 投(旧实现按 lastSeq=8 抬门即灭)
-    ws.recv('s1', 8, ev('assistant', 2)); // 同窗边界帧 → 投
+    ws.recv('s1', 5, ev('token', 1)); // ∈ (4,8] 段行帧 → 投(旧实现按 lastSeq=8 抬门即灭)
+    ws.recv('s1', 8, ev('token', 2)); // 同窗边界帧 → 投
     ws.recv('s1', 4, ev('token', 3)); // ≤ 交付末帧 4 → 丢(快照已含,防双应用)
     expect(seen).toEqual(['s1:5', 's1:8']);
   });

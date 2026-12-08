@@ -11,6 +11,12 @@ import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { SunxIcon } from '../sunx-icon';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
 import { DEFAULT_GROUP_ID } from '../group-contract';
+import {
+  ENTITY_DRAG_MIME,
+  formatEntityMdLink,
+  serializeEntityDrag,
+  type EntityRef,
+} from '../pages/chat/entity-ref';
 
 const COLLAPSED_KEY = 'sunshinex.sunx-groups.collapsed';
 
@@ -57,6 +63,7 @@ interface SunxSectionProps {
 interface GroupView {
   id: string;
   name: string;
+  file?: string;
   isDefault: boolean;
   members: Array<SessionRow & { root: string; slug: string }>;
 }
@@ -79,15 +86,15 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
   const groupViews = useMemo<GroupView[]>(() => {
     const base: GroupView[] = [];
     const seen = new Set<string>();
-    const add = (id: string, name: string, isDefault: boolean): void => {
+    const add = (id: string, name: string, isDefault: boolean, file?: string): void => {
       if (seen.has(id)) return;
       seen.add(id);
-      base.push({ id, name, isDefault, members: [] });
+      base.push({ id, name, ...(file !== undefined && file !== '' ? { file } : {}), isDefault, members: [] });
     };
     if (groups !== null && groups.length > 0) {
       // 默认群名显示层中文化（2026-11-28 七轮「每次重启后群聊名称怎么回到英文了」）：daemon
       // 存档名为英文 'Default group',显示层按 isDefault 直接本地化（用户自定义改名不在此列）
-      for (const g of groups) add(g.id, g.isDefault === true && (g.name === '默认群组' || g.name === 'Default group') ? t('Default group', '默认群组') : g.name, g.isDefault === true);
+      for (const g of groups) add(g.id, g.isDefault === true && (g.name === '默认群组' || g.name === 'Default group') ? t('Default group', '默认群组') : g.name, g.isDefault === true, g.file);
     } else {
       add(DEFAULT_GROUP_ID, t('Default group', '默认群组'), true);
     }
@@ -196,6 +203,18 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                   type="button"
                   className={`workspace-toggle sx-group-head sx-sunx-group-head${activeSunxGroupId === g.id ? ' active' : ''}`}
                   aria-expanded={groupOpen}
+                  draggable
+                  onDragStart={(e) => {
+                    const grpRef: EntityRef = {
+                      kind: 'group',
+                      id: g.id,
+                      label: g.name,
+                      ...(g.file !== undefined ? { file: g.file } : {}),
+                    };
+                    e.dataTransfer.setData(ENTITY_DRAG_MIME, serializeEntityDrag(grpRef));
+                    e.dataTransfer.setData('text/plain', formatEntityMdLink(grpRef));
+                    e.dataTransfer.effectAllowed = 'copy';
+                  }}
                   onClick={() => toggleGroup(g.id)}
                 >
                   {/* 群组图标占项目文件夹位（2026-11-26 用户裁定「群组名称左侧加上群组图标」「和其他分图标对齐」）:
@@ -282,6 +301,13 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                         confirmId={confirmId}
                         onArm={() => setConfirmId(sr.id)}
                         onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}
+                        dragEntity={{
+                          kind: 'sunx',
+                          id: sr.id,
+                          label,
+                          ...(sr.file !== undefined && sr.file !== '' ? { file: sr.file } : {}),
+                          ...(sr.root !== undefined && sr.root !== '' ? { root: sr.root } : {}),
+                        }}
                       />
                     );
                   })}

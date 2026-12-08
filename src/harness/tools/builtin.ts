@@ -221,7 +221,7 @@ export function builtinTools(
         },
       },
       name: 'exec',
-      description: `Execute a shell command inside the project sandbox; always pass \`kind\` to declare whether the command only inspects (read-only, folded in the UI) or executes (side effects, always shown individually); commands running longer than 120 seconds are automatically moved to the background (the process keeps running; poll the output file or block with task_wait); ${budgetNote} — pipe through head/tail/grep to keep large outputs focused`,
+      description: `Execute a shell command inside the project sandbox; always pass \`kind\` to declare whether the command only inspects (read-only, folded in the UI) or executes (side effects, always shown individually); commands running longer than 120 seconds are automatically moved to the background (the process keeps running; if the receipt confirms automatic wake-up, prefer ending the turn after synchronous work to resume on completion — otherwise poll the output file or block with task_wait); ${budgetNote} — pipe through head/tail/grep to keep large outputs focused`,
       category: 'bash',
       display: { verb: 'EXEC', targetFields: ['command'] },
       executor: async (input: ToolInput, runtimeSafety) => {

@@ -347,14 +347,24 @@ ${task.spec}` },
     let r: RunResult;
     try {
       const tokenCap = subagentTokenCapEnv();
-      r = await reactor.run(
-        { goal: `task ${task.id}` },
-        {
-          scope: 'fork',
-          maxSteps: reactorMaxStepsEnv() ?? 400,
-          ...(tokenCap !== undefined ? { tokenCap } : {}),
-          deadlineAt: Date.now() + this.taskTimeoutMs,
-        },
+      // teammate 归属作用域（2026-12-09 对齐 SubagentRunner fork 作用域）：成员内部起后台 exec 时
+      // ownerRun='teammate:<name>' 而非缺省 'main'——闸② wakeHintGate 准确判否（不向成员误发
+      // 自动唤醒提示），且其内部 exec 终态不会误唤醒主链 leader；板任务本体已在上方以 boardDispatch:true
+      // 登记，完成后仍正常唤醒主链
+      const runInScope = <T>(fn: () => Promise<T>): Promise<T> =>
+        typeof this.deps.tasks?.runInOwnerScope === 'function'
+          ? this.deps.tasks.runInOwnerScope(`teammate:${this.name}`, fn)
+          : fn();
+      r = await runInScope(() =>
+        reactor.run(
+          { goal: `task ${task.id}` },
+          {
+            scope: 'fork',
+            maxSteps: reactorMaxStepsEnv() ?? 400,
+            ...(tokenCap !== undefined ? { tokenCap } : {}),
+            deadlineAt: Date.now() + this.taskTimeoutMs,
+          },
+        ),
       );
     } catch (e) {
       // 异常收口不向上抛——claim 循环/runTask 不因单任务炸停。信号中止回写 cancelled

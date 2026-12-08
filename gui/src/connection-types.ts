@@ -270,6 +270,8 @@ export interface SessionRow {
 export interface SunxGroupRow {
   id: string;
   name: string;
+  /** 群聊房间磁盘绝对路径（room.jsonl；2026-12-09 会话/群聊 chip 引用消费） */
+  file?: string;
   isDefault?: boolean;
   memberCount?: number;
   lastMessageAt?: number;

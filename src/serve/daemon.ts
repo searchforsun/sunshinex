@@ -462,7 +462,11 @@ export class GuiDaemon {
         }
         if (dataDir === undefined) return undefined;
         try {
-          const created = this.createSession(path.dirname(dataDir), { activate: false });
+          // 壳显式领养聊天域 dataDir（2026-12-08 通道域落档缝同拍）：不再依赖 root 归约
+          // （resolveDataDir(域目录) 在测试环境被 SUNSHINEX_DATA_DIR 覆盖短路,生产虽两态同归,
+          // 显式缝与 router 落档缝同纪律零歧义）。壳根=域目录,attach 读 meta.root 后自动回挂
+          // 项目真根（rehomeRoot 既有链,档案在盘即重挂）——定时执行 cwd 与出生通道一致
+          const created = this.createSession(path.dirname(dataDir), { activate: false, dataDir });
           if (!created.ok) return undefined;
           // activate:false——定时执行不抢用户当前页（createSessionIn/attachSessionIn 同选项）
           const attached = this.attach(created.value.sessionId, jid, { activate: false });
@@ -1317,6 +1321,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // （未知域/坏 id/根缺场）/INVALID_STATE→409（在座运行中竞争）；200 {ok,sessionId,root}（并置激活）。
     // GUI 侧 Task 3 切数据源——本端点为 connection.attachSunx 封装的就绪面
     { method: 'POST', path: '/sunx/attach', auth: true, run: (req, res) => this.handleSunxAttach(req, res) },
+    // 会话 chip 直达重开链（2026-12-09）：POST /sessions/attach-by-id {journalId}——在座热命中直接激活，
+    // 否则三容器（sunx/projects/channels）+ SUNSHINEX_DATA_DIR 自动寻址建壳并 attach，跨项目/远程/SUNX/通道统一入口
+    { method: 'POST', path: '/sessions/attach-by-id', auth: true, run: (req, res) => this.handleAttachById(req, res) },
     // GET /sunx/sessions（2026-11-15 sunx P3 Task 3 数据源改向）：sunx 域容器全域枚举——GUI SUNX
     // 组/总览页数据源单点（宿主 /sessions 聚合不再过路 sunx）
     { method: 'GET', path: '/sunx/sessions', auth: true, run: async (_req, res) => this.handleSunxSessions(res) },
@@ -2910,6 +2917,93 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     }
     // sunx 域重开恒 sunx(2026-11-17 同拍:GUI 首帧即知形态)
     this.send(res, 200, { ok: true, sessionId: r.value.sessionId, root: r.value.root, kind: 'sunx' });
+  }
+
+  /** POST /sessions/attach-by-id {journalId}（2026-12-09 会话 chip 点击直达单点）：
+   *  仅凭 journalId 统一打开任意域会话——在座热命中直接激活返回，否则按三容器
+   *  （sunx → projects → channels，及 SUNSHINEX_DATA_DIR 显式重定向兜底）寻址建壳并 attach。 */
+  private async handleAttachById(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const parsed = await this.readJson(req);
+    if (!parsed.ok) {
+      this.send(res, parsed.status, { error: parsed.error });
+      return;
+    }
+    const journalId = (parsed.body as { journalId?: unknown } | null)?.journalId;
+    if (typeof journalId !== 'string' || !validSessionId(journalId)) {
+      this.send(res, 400, { error: 'journalId must be a valid session id' });
+      return;
+    }
+    const live = this.runtimeByJournal(journalId);
+    if (live !== undefined) {
+      this.active = live.id;
+      this.send(res, 200, {
+        ok: true,
+        sessionId: live.id,
+        root: live.root,
+        ...(live.sessionKind !== undefined ? { kind: live.sessionKind } : {}),
+      });
+      return;
+    }
+    if (findSunxJournalOwner(journalId) !== undefined) {
+      const r = this.attachSunxRuntime(journalId);
+      if (!r.ok) {
+        this.send(res, r.error.code === 'INVALID_STATE' ? 409 : 400, { error: r.error.message });
+        return;
+      }
+      this.send(res, 200, { ok: true, sessionId: r.value.sessionId, root: r.value.root, kind: 'sunx' });
+      return;
+    }
+    let targetRoot: string | undefined;
+    const owner = findJournalOwner(projectsRoot(), journalId);
+    if (owner !== undefined) {
+      try {
+        const ws = JSON.parse(fs.readFileSync(path.join(owner.dataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
+        if (typeof ws?.root === 'string' && ws.root.length > 0) targetRoot = ws.root;
+      } catch {
+        // 历史工作区无 workspace.json 时由下方默认锚点兜底
+      }
+      if (targetRoot === undefined && lifecycle.isDefaultWorkspaceSlug(owner.slug)) {
+        targetRoot = lifecycle.defaultScratchRootPath();
+      }
+    }
+    if (targetRoot === undefined) {
+      const chanDataDir = findChannelsJournalOwner(journalId);
+      if (chanDataDir !== undefined) targetRoot = path.dirname(chanDataDir);
+    }
+    if (targetRoot === undefined && process.env.SUNSHINEX_DATA_DIR !== undefined && process.env.SUNSHINEX_DATA_DIR.length > 0) {
+      const envDataDir = path.resolve(process.env.SUNSHINEX_DATA_DIR);
+      if (fs.existsSync(path.join(sessionsDir(envDataDir), `${journalId}.jsonl`))) {
+        try {
+          const ws = JSON.parse(fs.readFileSync(path.join(envDataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
+          if (typeof ws?.root === 'string' && ws.root.length > 0) targetRoot = ws.root;
+        } catch {
+          // 显式数据目录无 workspace.json 时回退默认锚点
+        }
+        targetRoot = targetRoot ?? lifecycle.defaultScratchRootPath();
+      }
+    }
+    if (targetRoot === undefined) {
+      this.send(res, 404, { error: 'unknown session' });
+      return;
+    }
+    const created = this.createSession(targetRoot);
+    if (!created.ok) {
+      this.send(res, 400, { error: created.error.message });
+      return;
+    }
+    const attached = this.attach(created.value.sessionId, journalId);
+    if (!attached.ok) {
+      this.releaseSession(created.value.sessionId);
+      this.send(res, attached.error.code === 'INVALID_STATE' ? 409 : 400, { error: attached.error.message });
+      return;
+    }
+    const finalSess = this.sessions.get(attached.value.sessionId);
+    this.send(res, 200, {
+      ok: true,
+      sessionId: attached.value.sessionId,
+      root: attached.value.root,
+      ...(finalSess?.sessionKind !== undefined ? { kind: finalSess.sessionKind } : {}),
+    });
   }
 
   private handleFile(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {

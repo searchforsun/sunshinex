@@ -18,7 +18,7 @@ import { DEFAULT_GROUP_ID } from './sunx-groups';
 
 export async function handleSessionsRecent(io: SessionHandlerIo, res: http.ServerResponse): Promise<void> {
   type RecentRow = {
-    id: string; updatedAt: number; firstUser?: string; root: string; slug: string;
+    id: string; file: string; updatedAt: number; firstUser?: string; root: string; slug: string;
   } & Partial<Pick<SessionSidecarMeta, 'title' | 'kind' | 'scheduled' | 'runs' | 'steps' | 'tokens' | 'seconds' | 'cacheTokens' | 'promptTokens' | 'childTokens' | 'ctxUsed' | 'ctxWindow' | 'model' | 'effort'>> & { createdAt?: string; liveSessionId?: string };
   const out: RecentRow[] = [];
   const liveByJournal = liveSessionByJournal(io.sessions); // G14.52:行附活跃会话 id(运行圆点直比)
@@ -40,6 +40,7 @@ export async function handleSessionsRecent(io: SessionHandlerIo, res: http.Serve
             if (r.archived === true) continue; // 2026-10-21 归档滤除:归档会话退出 RECENTS
             out.push({
               id: r.id,
+              file: r.file,
               updatedAt: r.updatedAt,
               ...(r.firstUser !== undefined ? { firstUser: r.firstUser } : {}),
               ...(r.title !== undefined ? { title: r.title } : {}),
@@ -180,6 +181,7 @@ export function enumerateContainerSessions(opts: {
       const status = statusByJournal.get(r.id);
       out.push({
         id: r.id,
+        file: r.file,
         ...(r.title !== undefined ? { title: r.title } : {}),
         ...(r.firstUser !== undefined ? { firstUser: r.firstUser } : {}),
         kind: opts.kind, // 域容器恒该 kind（裁定：容器=纯域，不读 meta，杂散目录不误标）

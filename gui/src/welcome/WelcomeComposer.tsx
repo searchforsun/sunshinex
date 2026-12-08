@@ -7,6 +7,7 @@ import { ProjectSelect, pillDeviceLabel, TwoPartLabel } from '../project-picker/
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, insertRefToken } from '../ui-util';
 import { atomicRange, baseModelName, expandFileRefs, hasMentionTokens, ModeIcon, rankFileHits, renderMentionSpans, slashTokenAt, tokenDeleteRange, tokenSpanAt } from '../pages/Chat';
+import { entityRefRegister, expandEntityRefs, insertEntityChip, type EntityRef } from '../pages/chat/entity-ref';
 import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../pages/chat/ref-palette';
 import type { RefPal } from '../pages/chat/ref-palette';
 import { useRefCatalog } from '../pages/chat/use-chat-ref-entries';
@@ -172,11 +173,19 @@ export function WelcomeComposer({
 
   /** G14.126 @文件名 记账:选中面板行时 basename → 相对路径(发送期展开解析) */
   const pickRelRef = useRef(new Map<string, string>());
-  // @引用账本回灌(芯片/短写展开依赖;随草稿落盘,重启恢复)
+  const entityRefsRef = useRef(new Map<string, EntityRef>());
+  // @引用与实体引用账本回灌(芯片/短写展开依赖;随草稿落盘,重启恢复)
   try {
     const rawPicks = localStorage.getItem('sx-draft:welcome:refs');
     if (rawPicks !== null) {
       for (const [k, v] of JSON.parse(rawPicks) as Array<[string, string]>) pickRelRef.current.set(k, v);
+    }
+    const rawEnts = localStorage.getItem('sx-draft:welcome:entities');
+    if (rawEnts !== null) {
+      for (const [k, v] of JSON.parse(rawEnts) as Array<[string, EntityRef]>) {
+        entityRefsRef.current.set(k, v);
+        entityRefRegister(k, v);
+      }
     }
   } catch {
     // 档损坏即弃
@@ -188,6 +197,9 @@ export function WelcomeComposer({
     try {
       localStorage.setItem('sx-draft:welcome', goal);
       localStorage.setItem('sx-draft:welcome:refs', JSON.stringify([...pickRelRef.current]));
+      if (goal.includes('⟦')) {
+        localStorage.setItem('sx-draft:welcome:entities', JSON.stringify([...entityRefsRef.current]));
+      }
     } catch {
       // 隐私模式写失败静默
     }
@@ -230,11 +242,14 @@ export function WelcomeComposer({
   /** 草稿发送期展开单点(send/doSend 两份重复,D85 收敛):名称→id(目录已装载才生效,未装载
    *  原样=R5 纪律) → @短写→相对路径(会话内 submitText 展开为 md 链接) */
   const expandedGoal = (target: string): string =>
-    expandFileRefs(expandRefNames(goal, refEntries), target, (name) => {
-      const picked = pickRelRef.current.get(name);
-      if (picked !== undefined) return picked;
-      return filePalFiles.find((f) => (pathBasename(f)) === name);
-    }).trim();
+    expandEntityRefs(
+      expandFileRefs(expandRefNames(goal, refEntries), target, (name) => {
+        const picked = pickRelRef.current.get(name);
+        if (picked !== undefined) return picked;
+        return filePalFiles.find((f) => (pathBasename(f)) === name);
+      }),
+      entityRefsRef.current,
+    ).trim();
   const send = (opts?: { isoRandom?: boolean }): void => {
     // 提交目标回落 preset(G10-C16 竞态收口:组内 + 的 preset effect 与提交赛跑时,以 preset 为准)
     const target = picked !== '' ? picked : (presetRoot ?? '');
@@ -533,11 +548,15 @@ export function WelcomeComposer({
         <ComposerCard
           label="welcome goal"
           inputRef={goalRef}
+          entityLedger={entityRefsRef}
           images={images}
           onRemoveImage={(i) => setImages((cur) => cur.filter((_, idx) => idx !== i))}
           onImageOpen={setLightboxSrc}
           onPasteFiles={attachImages}
-          highlight={hasMentionTokens(goal) ? renderMentionSpans(goal, (n) => pickRelRef.current.get(n) ?? filePalFiles.find((f) => pathBasename(f) === n), undefined, undefined, true) : undefined}
+          highlight={hasMentionTokens(goal) ? renderMentionSpans(goal, (n) => pickRelRef.current.get(n) ?? filePalFiles.find((f) => pathBasename(f) === n), undefined, undefined, true, null, entityRefsRef.current) : undefined}
+          onDropEntity={(ref) => {
+            insertEntityChip(ref, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: entityRefsRef.current });
+          }}
           onDropFile={(rel) => {
             // 与会话内同构:拖入 → @文件名短写+账本记绝对/相对路径(insertRefToken 单点,目录保尾斜杠标记)
             insertRefToken(rel, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: pickRelRef.current });
@@ -754,6 +773,10 @@ export function WelcomeComposer({
               setPlusOpen={setPlusOpen}
               attachImages={attachImages}
               pickRelRef={pickRelRef}
+              onInsertEntity={(ref) => {
+                insertEntityChip(ref, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: entityRefsRef.current });
+                setPlusOpen(false);
+              }}
             />
           }
           belowInput={error !== '' ? <div className="proj-hint" role="alert">{error}</div> : undefined}

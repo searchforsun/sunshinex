@@ -3,6 +3,13 @@ import type { ClipboardEvent, CompositionEvent, FormEvent, KeyboardEvent, Mutabl
 import { X } from 'lucide-react';
 import { t } from '../i18n';
 import { canonicalizeRefTokens, tokenSpanAt } from '../pages/chat/mention';
+import {
+  ENTITY_DRAG_MIME,
+  entityRefRegistry,
+  parseEntityDrag,
+  rebuildEntityTokens,
+  type EntityRef,
+} from '../pages/chat/entity-ref';
 
 /**
  * 统一 composer 卡(G12 用户裁定「不要两个版本」):欢迎页与会话中共用同一份输入卡实现——
@@ -62,6 +69,10 @@ interface ComposerCardProps {
   /** 外部拖拽(2026-11-14 资源管理器拖文件/文件夹进输入框):OS 落盘路径经壳桥解出,
    *  宿主面归一为 @短写高亮链接(与会话内拖入同语言);浏览器态/无桥缺席不注册 */
   onDropPaths?: (paths: string[]) => void;
+  /** 2026-12-09 左侧菜单会话/群聊拖入（text/sunshinex-entity） */
+  onDropEntity?: (ref: EntityRef) => void;
+  /** 会话私有实体引用账本（粘贴实体 Markdown 链接时自动折回 ⟦   显示名⟧ 芯片并落账） */
+  entityLedger?: MutableRefObject<Map<string, EntityRef> | null>;
   /** 图片附件(2026-10-26):待发 dataURL 列(缺省/空=无条);缩略图条在输入框上方 */
   images?: string[];
   onRemoveImage?: (index: number) => void;
@@ -88,6 +99,8 @@ export function ComposerCard({
   onInputClick,
   onDropFile,
   onDropPaths,
+  onDropEntity,
+  entityLedger,
   images,
   onRemoveImage,
   onImageOpen,
@@ -169,13 +182,35 @@ export function ComposerCard({
   });
   /** IME 组字起点(组字段范围上抛用;null=无组字) */
   const compStartRef = useRef<number | null>(null);
-  /** 粘贴分流:剪贴板带图片文件即接管(图片不进文本,token 守卫无意义);纯文本粘贴走守卫 */
+  /** 粘贴分流:剪贴板带图片文件即接管(图片不进文本,token 守卫无意义);含实体链接自动折回短 chip 零光标漂移;纯文本粘贴走守卫 */
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>): void => {
     const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
     if (files.length > 0 && onPasteFiles !== undefined) {
       e.preventDefault();
       onPasteFiles(files);
       return;
+    }
+    const plain = e.clipboardData?.getData('text/plain') ?? '';
+    if (plain.includes('](')) {
+      const ledger = entityLedger?.current ?? entityRefRegistry;
+      const folded = rebuildEntityTokens(plain, ledger);
+      if (folded !== plain) {
+        e.preventDefault();
+        const ta = e.currentTarget;
+        const s0 = ta.selectionStart ?? value.length;
+        const e0 = ta.selectionEnd ?? s0;
+        const span = s0 === e0 ? tokenSpanAt(value, s0) : null;
+        const start = span !== null ? span[1] : s0;
+        const end = span !== null ? span[1] : e0;
+        const next = value.slice(0, start) + folded + value.slice(end);
+        onChange(next);
+        const caret = start + folded.length;
+        requestAnimationFrame(() => {
+          const el = inputRef?.current ?? taRef.current;
+          el?.setSelectionRange(caret, caret);
+        });
+        return;
+      }
     }
     onPasteGuard?.(e);
   };
@@ -243,12 +278,21 @@ export function ComposerCard({
           onSelect={onSelectGuard}
           onClick={() => onInputClick?.()}
           onDragOver={(e) => {
-            // sunshinex-file=内部树拖入;Files=外部 OS 拖拽(资源管理器文件/文件夹)——两类都放行
-            // 放置(拦 text/plain 原生插入绝对路径——欢迎页未接 onDropFile 时曾整段路径进框)
+            // sunshinex-entity=左菜单会话/群聊拖入;sunshinex-file=内部树拖入;Files=外部 OS 拖拽
             const types = [...e.dataTransfer.types];
-            if (types.includes('text/sunshinex-file') || types.includes('Files')) e.preventDefault();
+            if (types.includes(ENTITY_DRAG_MIME) || types.includes('text/sunshinex-file') || types.includes('Files')) e.preventDefault();
           }}
           onDrop={(e) => {
+            const rawEntity = e.dataTransfer.getData(ENTITY_DRAG_MIME);
+            if (rawEntity !== '') {
+              const parsed = parseEntityDrag(rawEntity);
+              if (parsed !== null) {
+                e.preventDefault();
+                e.stopPropagation();
+                onDropEntity?.(parsed);
+                return;
+              }
+            }
             const rel = e.dataTransfer.getData('text/sunshinex-file');
             if (rel !== '') {
               e.preventDefault();

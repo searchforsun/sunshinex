@@ -9,6 +9,16 @@ import { useCopyFeedback } from '../../use-copy-feedback';
 import { TipButton } from './RunFooter';
 import { isAbsPath } from '../../ui-util';
 import type { RefItem } from './ref-palette';
+import {
+  entityComposerIcoClass,
+  EntityLinkChip,
+  entityTipOf,
+  getEntityOpenHandler,
+  lookupEntityRef,
+  parseEntityHref,
+  rebuildEntityTokens,
+  type EntityRef,
+} from './entity-ref';
 
 /** @ 引用域（D32 批C-5 拆分自 Chat.tsx）：@ 文件模糊匹配与面板渲染件、mention token 解析/
  *  原子编辑判定（整删/原子区间/beforeinput 判定/caret 定位）/输入框高亮/发送期展开/用户气泡
@@ -437,7 +447,7 @@ export function tokenSpanAt(text: string, caret: number): [number, number] | nul
  *  (内部标记,插入/显示文本无斜杠;token 自带尾斜杠的直写形态同样识别)。
  *  2026-11-04 §3.1:agent/team 走尾分支同款 `hn-${kind}` 类(hn-agent/hn-team,CSS 侧取
  *  --accent/--warn 区分,不新增硬编码色) */
-export const renderMentionSpans = (text: string, lookup?: (name: string) => string | undefined, refContents?: ReadonlyMap<string, string>, onOpenFile?: (p: string) => void, composer?: boolean, compRange?: { start: number; end: number } | null): ReactNode => {
+export const renderMentionSpans = (text: string, lookup?: (name: string) => string | undefined, refContents?: ReadonlyMap<string, string>, onOpenFile?: (p: string) => void, composer?: boolean, compRange?: { start: number; end: number } | null, entityRefs?: ReadonlyMap<string, EntityRef>): ReactNode => {
   // IME 组字段压平(2026-11-05 用户实测「组字期芯片消失」根修):与组字范围交叠的 token 渲染为
   // 普通段——叠层恒可见(既有芯片保留),组字串以普通前景色由叠层绘制(textarea 恒透明,单绘制)
   let pos = 0;
@@ -452,12 +462,32 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
     const composingOverlap = compRange !== undefined && compRange !== null && ts < compRange.end && te > compRange.start;
     if (tk.kind === 'plain' || composingOverlap) return <span key={i}>{tk.text}</span>;
     if (tk.kind === 'mdlink') {
-      // 发送期展开落档的文件引用链接形态(2026-11-04 用户裁定「当作特殊 chip,不露 md 原文;
-      // 2026-11-04 续:与输入框完全一致」)=composer 文件芯片同构:FileIcon+全名(accent)+
-      // 弱色 :行段(冒号在内,与 @token 形态逐字同构);有跳转通道即点击开文件(剥 #行锚)
+      // 发送期展开落档的文件/实体引用链接形态：实体链接（会话 .jsonl / 群聊 / 子智能体 / 团队 /
+      // 后台命令）优先交 EntityLinkChip 渲染（输入框手打原文态保持原文等宽高亮不偏光标）；其余回落文件芯片
       const m2 = /^\[([^\]\n]+)\]\(([^()\s]+)\)$/.exec(tk.text);
       const full = m2?.[1] ?? tk.text;
       const href = m2?.[2] ?? '';
+      const entity = href !== '' ? parseEntityHref(href, { label: full }) : null;
+      if (entity !== null) {
+        if (composer === true) {
+          const open = getEntityOpenHandler();
+          return (
+            <span
+              key={i}
+              className="hn hn-entity-raw"
+              data-entity-kind={entity.kind}
+              data-entity-id={entity.id}
+              data-tip={entityTipOf(entity)}
+              onClick={open !== null ? () => open(entity) : undefined}
+              onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
+              style={open !== null ? { cursor: 'pointer' } : undefined}
+            >
+              {tk.text}
+            </span>
+          );
+        }
+        return <EntityLinkChip key={i} entity={entity} label={full} />;
+      }
       const anchorM = / (L\d+(?:-L\d+)?)$/.exec(full);
       const range = anchorM?.[1] ?? '';
       const name = range !== '' ? full.slice(0, full.length - range.length - 1) : full;
@@ -514,6 +544,34 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const padM = /^ +/.exec(inner);
       const pad = padM !== null ? padM[0] : '';
       inner = inner.slice(pad.length);
+      // 2026-12-09 实体 chip（会话 / 子智能体 / 团队 / 后台命令）：命中 entityRefs / 全局实体注册表时
+      // 复用同一零偏移 mask 图标机制（输入框）或 EntityLinkChip（气泡/队列），点击直达对应会话/侧栏
+      const entity = lookupEntityRef(tk.text, entityRefs);
+      if (entity !== undefined) {
+        if (composer === true) {
+          const open = getEntityOpenHandler();
+          const icoCls = entityComposerIcoClass(entity.kind, entity.platform);
+          return (
+            <span
+              key={i}
+              className={`hn hn-ref hn-entity-chip${open !== null ? ' hn-ref-link' : ''}`}
+              data-entity-kind={entity.kind}
+              data-entity-id={entity.id}
+              data-tip={entityTipOf(entity)}
+              onClick={open !== null ? (e) => { e.preventDefault(); e.stopPropagation(); open(entity); } : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              <span className={`hn-ref-pad ${icoCls}`} aria-hidden="true">
+                <span className="hn-ref-at">⟦</span>
+                {pad}
+              </span>
+              {inner}
+              <span className="hn-ref-at" aria-hidden="true">⟧</span>
+            </span>
+          );
+        }
+        return <EntityLinkChip key={i} entity={entity} label={inner} />;
+      }
       // composer/编辑卡:按草稿顺序重编号(编号一致性,见 refSeq 注);键(tk.text)不变。
       // 2026-11-07 用户裁定「去掉·」:片段计数后缀直接拼数字(文本片段/文本片段2/文本片段3);
       // 网页# 形态含数字 id,仍以 · 分隔计数,正则分型拆开防回溯误吞(网页#t-12 被拆 base+t+2)
@@ -850,11 +908,11 @@ export function splitBrowserFences(md: string): Array<{ text: string } | { fence
 /** 编辑回填重 token 化(2026-11-04 用户裁定「编辑页也保持 chip」):载入的展开档文按围栏折回
  *  token 并记账(写传入账本+会话注册表),composer 恢复芯片态;重发经 expandRefContents 展开
  *  回原形态(browser 围栏体原样含标记,终端/正文片段重围栏化)。账本缺省=会话注册表(展开面有兜底) */
-export function rebuildPickTokens(md: string, ledger: Map<string, string> = refContentRegistry): string {
+export function rebuildPickTokens(md: string, ledger: Map<string, string> = refContentRegistry, entityLedger?: Map<string, EntityRef>): string {
   const out: string[] = [];
   for (const seg of splitBrowserFences(md)) {
     if ('text' in seg) {
-      out.push(seg.text);
+      out.push(entityLedger !== undefined ? rebuildEntityTokens(seg.text, entityLedger) : rebuildEntityTokens(seg.text));
       continue;
     }
     const content = seg.kind === 'browser-element' ? `\`\`\`browser-element\n${seg.fence}\`\`\`` : seg.fence;

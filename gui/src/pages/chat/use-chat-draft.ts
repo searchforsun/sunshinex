@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { refContentConsume } from './mention';
+import { entityRefRegister, type EntityRef } from './entity-ref';
 
 /** 进程内未落盘草稿镜像(2026-11-25 输入粘滞轮):停顿窗内的最新文本以内存为权威(对齐
  *  scroll-mem 手法)——同键重挂(换座/弹窗重开)初始化读档先查镜像再落 localStorage;flush
@@ -23,11 +24,13 @@ const DRAFT_MAXAGE_MS = 2000;
  * 往返);首问 token 内容入私有账本亦渲染期直写(2026-11-07 实测时序根修:子组件 ComposerCard 的
  * 规范化 effect 先于本组件 effect 执行,种子晚于改名=键对不上=回落全局注册表取到别会话内容)。
  */
-export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent }: {
+export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent, entityRefsRef }: {
   archiveKey: string;
   refContentsRef: { current: Map<string, string> };
   initialInsert: string | undefined;
   initialInsertContent: string | undefined;
+  /** 2026-12-09 实体引用账本（会话/子智能体/后台命令 chip，随草稿同键持久化） */
+  entityRefsRef?: { current: Map<string, EntityRef> };
 }): { input: string; setInput: Dispatch<SetStateAction<string>> } {
   const [input, setInput] = useState<string>(() => {
     const mirrored = draftMem.get(archiveKey);
@@ -70,6 +73,10 @@ export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initia
       if (text.includes('⟦') && now - lastRefsFlushAtRef.current >= 5000) {
         lastRefsFlushAtRef.current = now;
         localStorage.setItem(`sx-draft-refs:${key}`, JSON.stringify([...refContentsRef.current]));
+        // 实体引用账本随拍落盘（会话 chip 草稿恢复）：键空间与片段账本独立， EntityRef 小对象开销可忽略
+        if (entityRefsRef !== undefined) {
+          localStorage.setItem(`sx-draft-entities:${key}`, JSON.stringify([...entityRefsRef.current]));
+        }
       }
     } catch {
       // 隐私模式等写失败静默:草稿是尽力而为的会话便利,不入错误面
@@ -109,11 +116,17 @@ export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initia
       if (carried !== null && carried !== '' && (localStorage.getItem(`sx-draft:${archiveKey}`) ?? '') === '') {
         localStorage.setItem(`sx-draft:${archiveKey}`, carried);
         localStorage.setItem(`sx-draft-refs:${archiveKey}`, localStorage.getItem(`sx-draft-refs:${oldKey}`) ?? '[]');
+        localStorage.setItem(`sx-draft-entities:${archiveKey}`, localStorage.getItem(`sx-draft-entities:${oldKey}`) ?? '[]');
         localStorage.removeItem(`sx-draft:${oldKey}`);
         localStorage.removeItem(`sx-draft-refs:${oldKey}`);
+        localStorage.removeItem(`sx-draft-entities:${oldKey}`);
         setInput(carried);
         const refs = JSON.parse(localStorage.getItem(`sx-draft-refs:${archiveKey}`) ?? '[]') as Array<[string, string]>;
         for (const [k, v] of refs) refContentsRef.current.set(k, v);
+        if (entityRefsRef !== undefined) {
+          const ents = JSON.parse(localStorage.getItem(`sx-draft-entities:${archiveKey}`) ?? '[]') as Array<[string, EntityRef]>;
+          for (const [k, v] of ents) entityRefsRef.current.set(k, v);
+        }
       }
     } catch {
       // 档损坏静默:草稿尽力而为
@@ -129,6 +142,16 @@ export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initia
       const rawRefs = localStorage.getItem(`sx-draft-refs:${archiveKey}`);
       if (rawRefs !== null) {
         for (const [tk, c] of JSON.parse(rawRefs) as Array<[string, string]>) refContentsRef.current.set(tk, c);
+      }
+      // 实体引用账本回灌（只补不清）：token → EntityRef 恢复 chip 语义与点击跳转
+      if (entityRefsRef !== undefined) {
+        const rawEnts = localStorage.getItem(`sx-draft-entities:${archiveKey}`);
+        if (rawEnts !== null) {
+          for (const [tk, v] of JSON.parse(rawEnts) as Array<[string, EntityRef]>) {
+            entityRefsRef.current.set(tk, v);
+            entityRefRegister(tk, v); // 全局注册表兜底（编辑卡/气泡渲染无账本 prop 面）
+          }
+        }
       }
     } catch {
       // 档损坏即弃:芯片失去内容是尽力而为面的失败,不入错误面

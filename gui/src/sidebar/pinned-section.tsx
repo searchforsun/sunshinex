@@ -4,6 +4,14 @@ import { t, useLanguage } from '../i18n';
 import { relTime } from '../ui-util';
 import { rowRunning, useConfirmOutsideCancel } from './project-menu-util';
 import type { PinEntry } from './pin-store';
+import { isRemoteRoot } from '../root-scheme';
+import {
+  ENTITY_DRAG_MIME,
+  formatEntityMdLink,
+  lookupSessionMetaHint,
+  serializeEntityDrag,
+  type EntityRef,
+} from '../pages/chat/entity-ref';
 
 /** 置顶会话分组(2026-10-21 用户裁定):「项目」上方常驻层,不支持折叠;无置顶会话不渲染
  *  (宿主判空)。行=会话行同构:状态点(运行/未读)+标题+右槽[时间⇄归档](默认显时间,hover
@@ -55,6 +63,29 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
               key={p.id}
               data-row-id={p.id}
               className="sx-pin-item"
+              draggable
+              onDragStart={(e) => {
+                const hint = lookupSessionMetaHint(p.id);
+                const kind: EntityRef['kind'] =
+                  p.kind === 'sunx'
+                    ? 'sunx'
+                    : p.kind === 'channel'
+                      ? 'channel'
+                      : isRemoteRoot(p.root)
+                        ? 'remote'
+                        : (hint?.kind ?? 'session');
+                const ref: EntityRef = {
+                  kind,
+                  id: p.id,
+                  label: p.title || p.id,
+                  ...(hint?.file !== undefined ? { file: hint.file } : {}),
+                  ...(hint?.platform !== undefined ? { platform: hint.platform } : {}),
+                  ...(p.root !== '' ? { root: p.root } : {}),
+                };
+                e.dataTransfer.setData(ENTITY_DRAG_MIME, serializeEntityDrag(ref));
+                e.dataTransfer.setData('text/plain', formatEntityMdLink(ref));
+                e.dataTransfer.effectAllowed = 'copy';
+              }}
               onClick={() => {
                 if (!busy) onOpenSession(p.root, p.id, p.updatedAt);
               }}

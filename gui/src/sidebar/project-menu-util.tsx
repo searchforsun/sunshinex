@@ -10,6 +10,13 @@ import { isTouchMode } from '../touch-hover';
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { CardCopy, RemoteStatusBadge } from '../components/project-row-ui';
 import { Archive, Check, CircleHelp, Cloud, Clock, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Pin, Server } from 'lucide-react';
+import {
+  ENTITY_DRAG_MIME,
+  formatEntityMdLink,
+  registerSessionMetaHint,
+  serializeEntityDrag,
+  type EntityRef,
+} from '../pages/chat/entity-ref';
 
 /** ProjectMenu 纯助手层（D32 中口径件批 PM-1 平移源,行为零变化）:
  *  模糊匹配/添加工作区图标/已读持久化/显示名与统计行/工作区可见性。 */
@@ -390,6 +397,8 @@ export function SessionRow(props: {
   readonly confirmId: string;
   readonly onArm: () => void;
   readonly onConfirm: () => void;
+  /** 2026-12-09 左侧菜单拖拽入输入框载荷（传值即 draggable，携带 text/sunshinex-entity） */
+  readonly dragEntity?: EntityRef;
 }): JSX.Element {
   const dot =
     props.awaiting === true ? (
@@ -416,11 +425,34 @@ export function SessionRow(props: {
     hoverTimer.current = window.setTimeout(() => setHover(null), 140);
   };
   const hoverCancelClose = (): void => window.clearTimeout(hoverTimer.current);
+  // 侧栏加载到真实会话元数据时同步写入轻缓存（补齐自定义目录/协议兜底的精确类型与平台图标）
+  const dragEntity = props.dragEntity;
+  useEffect(() => {
+    if (dragEntity === undefined) return;
+    registerSessionMetaHint(dragEntity.id, {
+      kind: dragEntity.kind,
+      ...(dragEntity.platform !== undefined ? { platform: dragEntity.platform } : {}),
+      title: dragEntity.label,
+      ...(dragEntity.file !== undefined ? { file: dragEntity.file } : {}),
+    });
+  }, [dragEntity]);
   return (
     <li
       data-row-id={props.rowId}
       className={`session-row sx-session-row${props.active ? ' active' : ''}`}
       data-session-row="1"
+      draggable={dragEntity !== undefined}
+      onDragStart={
+        dragEntity !== undefined
+          ? (e) => {
+              hoverCancelClose();
+              setHover(null);
+              e.dataTransfer.setData(ENTITY_DRAG_MIME, serializeEntityDrag(dragEntity));
+              e.dataTransfer.setData('text/plain', formatEntityMdLink(dragEntity));
+              e.dataTransfer.effectAllowed = 'copy';
+            }
+          : undefined
+      }
       onClick={() => {
         hoverCancelClose();
         setHover(null);

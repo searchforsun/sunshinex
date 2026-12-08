@@ -236,6 +236,14 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                           confirmId={confirmId}
                           onArm={() => setConfirmId(sr.id)}
                           onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}
+                          dragEntity={{
+                            kind: 'channel',
+                            id: sr.id,
+                            label,
+                            ...(sr.file !== undefined && sr.file !== '' ? { file: sr.file } : {}),
+                            ...(sr.platform !== undefined ? { platform: sr.platform } : {}),
+                            ...(sr.root !== undefined && sr.root !== '' ? { root: sr.root } : {}),
+                          }}
                         />
                       );
                     })}

@@ -130,6 +130,13 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
                 confirmId={confirmId}
                 onArm={() => setConfirmId(r.id)}
                 onConfirm={() => { setConfirmId(''); onArchiveRow(r.id, true); }}
+                dragEntity={{
+                  kind: r.kind === 'sunx' ? 'sunx' : r.kind === 'channel' ? 'channel' : isRemoteRoot(r.root ?? '') ? 'remote' : 'session',
+                  id: r.id,
+                  label,
+                  ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
+                  ...(r.root !== undefined && r.root !== '' ? { root: r.root } : {}),
+                }}
               />
             );
           })}

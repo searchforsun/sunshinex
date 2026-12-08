@@ -49,6 +49,15 @@ export const PARALLEL_TOOLS_LIMIT = 16;
 const PARALLEL_POLICY_LINE =
   `Batch independent calls proactively: calls with no ordering dependencies run concurrently when grouped in one round (up to ${PARALLEL_TOOLS_LIMIT}); put a call after any call it depends on or that mutates the same state — such batches run serially in list order.`;
 
+/** 异步与事件驱动政策（2026-12-09 用户裁定「保守平衡版」）：主链在宿主支持自动唤醒（回执确认完成后自动唤醒，
+ *  或具备定时唤醒工具）时，对长耗时后台/团队工作优先做完手头同步工作后直接回复并收轮、靠事件唤醒接续，避免用
+ *  阻塞等待占住主会话；短小且本轮立即依赖的工作仍保持同步。无自动唤醒环境（CLI 一次性 run、fork 子智能体、
+ *  teammate）必须同步完成或等齐所需结果再给最终回复。
+ *  作为共享静态行落在稳定段（父链与 fork 子代逐字节一致，零击穿前缀缓存），以自条件替代代码侧删行；不点名
+ *  sunx 专属工具（dispatch_task），保持 standard/clean worker 提示词纯度 */
+export const ASYNC_WAKE_POLICY_LINE =
+  'Async & event-driven flow: when automatic wake-up is available (for example, a background/team receipt confirms you will be woken on completion, or wake-up scheduling tools are present), prefer finishing your immediate synchronous work, replying, and ending the turn rather than blocking on long-running work; keep quick work needed right now synchronous. Without automatic wake-up (including when running as a subagent or worker), finish or wait for required work before your final reply.';
+
 /** 异常收敛行：参数性失败立刻换参重发；原样重试上限两次，超限换路/跳步/收束三路并列、判断权在模型——防同参死循环空烧。
  *  三路枚举必须留在本静态行：运行时重复批拒绝行按设计只陈述现象不指挥模型（reactor.converge.test.ts「拒绝行不指挥模型」），
  *  压缩措辞须保住四个受测短语（at most twice / fixed parameters / skip the step / conclude with an answer — you decide） */
@@ -109,6 +118,14 @@ export const FILE_PATH_LINE =
  *  行文不被图片打断；GUI 正文图片按半宽渲染（md-render），路径口径同文件链接行 */
 export const IMAGE_PLACEMENT_LINE =
   'When showing images in your reply with Markdown image syntax (![alt](path)), place them together at the end of the reply, after all the text, using the same path rules as file links; do not insert images between paragraphs.';
+
+/** 实体芯片引用行（2026-12-09 用户裁定）：会话、子智能体（含智能体团队成员/团队）、后台命令在回复中
+ *  以 Markdown 链接呈现——会话直接用其磁盘 .jsonl 绝对路径（群聊用 room.jsonl，仅知 ID 时可回退
+ *  session:/sunx:/channel:/group: 协议），子智能体/团队成员/团队/后台命令用语义协议（亦兼容
+ *  <dataDir>/tasks/<task_id>.log 路径）；GUI 渲染为带类型图标前缀的可点击 chip（点击直达对应会话或
+ *  右侧栏页签），模型收到用户消息中的同类链接可直接按路径 read 原始 .jsonl / .log 记录。恒英文单语 */
+export const ENTITY_REF_LINE =
+  'When referencing another session, subagent, agent-team member/team, or background command in your reply, output a Markdown link with the display name as link text: for sessions use the absolute path to its .jsonl file (for example [Session Title](C:/Users/me/.sunshinex/projects/<slug>/data/sessions/<id>.jsonl) or .../sunx-groups/<grp_id>/room.jsonl; if only the id is known, use session:<id>, sunx:<id>, channel:<id>, or group:<grp_id>); for subagents, agent-team members/teams, and background commands use [Name](subagent:<task_id-or-label>), [Member](member:<name>), [Team](team:<team_id>), or [Label](bg:<task_id>) (background command and async subagent logs live at <dataDir>/tasks/<task_id>.log). The UI renders these links as clickable chips; when user messages include session .jsonl links, read those files directly to inspect their transcripts.';
 
 // —— Sunx 系统总章程（2026-11-14 设计 §6/§17.1「系统总章程」层 + 2026-11-15 控制裁定：常量收本模块单点、
 //    英文单语、全部 Sunx 实例字节一致——跨实例前缀共享最大化；kind='sunx' 分支消费，其余会话零接触） ——
@@ -203,6 +220,7 @@ export function stableSegmentOf(opts: {
     PHASE_SENTENCE_LINE,
     TOOL_POLICY_LINE,
     PARALLEL_POLICY_LINE,
+    ASYNC_WAKE_POLICY_LINE,
     ERROR_CONVERGENCE_LINE,
     REFERENCE_DATA_LINE,
     TASK_FOCUS_LINE,
@@ -219,6 +237,7 @@ export function stableSegmentOf(opts: {
     ...(opts.dataDir !== undefined ? [dataDirLine(opts.root ?? opts.contextRoot, opts.dataDir)] : []),
     FILE_PATH_LINE,
     IMAGE_PLACEMENT_LINE,
+    ENTITY_REF_LINE,
     ...(sunx ? SUNX_CHARTER_LINES : []),
     ...(opts.sunxWorkerTail ? [SUNX_WORKER_TAIL] : []),
   ].join('\n');

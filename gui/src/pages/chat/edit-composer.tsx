@@ -10,6 +10,7 @@ import { zoomScale } from '../../ui-zoom';
 import { t } from '../../i18n';
 import { PlusAddIcon } from '../../components/project-row-ui';
 import { FilePalette, RefPalette, fileHit, hasMentionTokens, rankFileHits, refContentRegistry, renderMentionSpans, slashTokenAt, splitMentionTokens } from './mention';
+import { insertEntityChip, lookupEntityRef, type EntityRef } from './entity-ref';
 import { refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from './ref-palette';
 import type { RefItem, RefPal } from './ref-palette';
 import { slashItemsFor, useCommandPalette } from './use-command-palette';
@@ -180,6 +181,11 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
             sessionId={sessionId}
             root={root}
             onAttachImages={onAddImageFiles}
+            onInsertEntity={(ref) => {
+              insertEntityChip(ref, { get: () => value, set: onChange, ta: () => taRef.current, ledger: editEntityLedger.current });
+              setPillOpen(null);
+              taRef.current?.focus();
+            }}
             onInsert={(text) => {
               onChange((v: string) => (v.trim() === '' ? text : `${v.replace(/\s+$/, '')} ${text}`));
               setPillOpen(null);
@@ -324,11 +330,20 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
       if (c !== undefined) editLedger.current.set(tk.text, c);
     }
   }
+  /** 2026-12-09 编辑卡实体账本（会话/子智能体/后台命令 chip）：渲染期从全局注册表补种（幂等） */
+  const editEntityLedger = useRef(new Map<string, EntityRef>());
+  for (const tk of splitMentionTokens(value)) {
+    if (tk.kind === 'ref' && !editEntityLedger.current.has(tk.text)) {
+      const e = lookupEntityRef(tk.text);
+      if (e !== undefined) editEntityLedger.current.set(tk.text, e);
+    }
+  }
   return (
     <div className="user-edit-composer" ref={cardRef}>
       <ComposerCard
         label="edit message"
         refLedger={editLedger}
+        entityLedger={editEntityLedger}
         value={value}
         placeholder={t('Edit message', '编辑消息')}
         rows={Math.min(6, Math.max(1, (value.match(/\n/g) ?? []).length + 1))}
@@ -342,7 +357,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
         onSelectGuard={composerKeys.onSelectGuard}
         overlays={<div className="user-edit-overlay-zone" ref={zoneRef}>{overlay}</div>}
         inputRef={taRef}
-        highlight={hasMentionTokens(value) ? renderMentionSpans(value, resolveFileRef, undefined, onOpenFile, true, compRange) : undefined}
+        highlight={hasMentionTokens(value) ? renderMentionSpans(value, resolveFileRef, undefined, onOpenFile, true, compRange, editEntityLedger.current) : undefined}
         onDropFile={(rel) => {
           const bare = rel.replace(/[\\/]+$/, '');
           const isDir = bare !== rel;
@@ -362,6 +377,9 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
             onChange((prev: string) => prev.slice(0, pos) + `@${base} ` + prev.slice(pos));
           }
           taRef.current?.focus();
+        }}
+        onDropEntity={(ref) => {
+          insertEntityChip(ref, { get: () => value, set: onChange, ta: () => taRef.current, ledger: editEntityLedger.current });
         }}
         images={images}
         onRemoveImage={onRemoveImage}

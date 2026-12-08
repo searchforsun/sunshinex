@@ -551,7 +551,7 @@ describe('daemon.remote(Task 10 /remote 运维面路由)', () => {
     }
   });
 
-  test('⑩b POST :id/test 两态:ready 探状态零 ensure(不拆线);未连 ensure+release 配对;归一化错误透出', async () => {
+  test('⑩b POST :id/test 重建连接(98103806 裁定「测试连接改重建连接」):ready 在座也 discard 拆线→全链 ensure→release 归零;未连同链;归一化错误透出', async () => {
     const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t10-'));
     try {
       const hosts = new HostStore(path.join(baseDir, 'remote-hosts.json'));
@@ -564,8 +564,9 @@ describe('daemon.remote(Task 10 /remote 运维面路由)', () => {
         const r = await fetch(`${base}/remote/hosts/${made.id}/test`, { method: 'POST', headers: AUTH });
         assert.equal(r.status, 200);
         assert.deepEqual(await r.json(), { ok: true, state: 'ready' });
-        assert.deepEqual(ready.ensures(), [], 'ready 只探状态:ensure 零调用(60s 闲置窗不因 test 拆线)');
-        assert.deepEqual(ready.releases(), []);
+        assert.deepEqual(ready.discards(), [made.id], 'ready 在座先 discard 拆现有连接(重建语义)');
+        assert.deepEqual(ready.ensures(), [made.id], 'discard 后全链 ensure(完整初始化)');
+        assert.deepEqual(ready.releases(), [made.id], '完成即 release(引用归零,闲置窗语义)');
       }, { hosts });
       await withDaemon(offline, async ({ base }) => {
         const r = await fetch(`${base}/remote/hosts/${made.id}/test`, { method: 'POST', headers: AUTH });

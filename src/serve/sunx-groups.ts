@@ -480,6 +480,7 @@ export interface SunxGroupMemberRow {
 export interface SunxGroupSummary {
   id: string;
   name: string;
+  file: string;
   isDefault: boolean;
   memberCount: number;
   lastMessageAt?: number;
@@ -567,6 +568,7 @@ export function listGroupSummaries(): SunxGroupSummary[] {
     return {
       id: g.id,
       name: g.name,
+      file: roomPath(g.id),
       isDefault: g.id === DEFAULT_GROUP_ID,
       memberCount: counts.get(g.id) ?? 0,
       ...(last !== undefined ? { lastMessageAt: last } : {}),

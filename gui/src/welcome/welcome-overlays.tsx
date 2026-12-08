@@ -7,6 +7,7 @@ import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { refPickLabel, refPanelItems as buildRefPanelItems } from '../pages/chat/ref-palette';
 import type { RefEntries, RefPal } from '../pages/chat/ref-palette';
 import { ComposerPlusPanel } from '../composer/ComposerPlusPanel';
+import type { EntityRef } from '../pages/chat/entity-ref';
 
 import type { WelcomeComposerConn } from './welcome-conn';
 
@@ -35,6 +36,7 @@ export function WelcomeOverlays({
   setPlusOpen,
   attachImages,
   pickRelRef,
+  onInsertEntity,
 }: {
   conn: WelcomeComposerConn;
   goal: string;
@@ -58,6 +60,7 @@ export function WelcomeOverlays({
   setPlusOpen: Dispatch<SetStateAction<boolean>>;
   attachImages: (files: File[]) => void;
   pickRelRef: React.MutableRefObject<Map<string, string>>;
+  onInsertEntity?: (ref: EntityRef) => void;
 }): JSX.Element {
   return (
     <>
@@ -126,6 +129,7 @@ export function WelcomeOverlays({
           conn={conn}
           root={picked !== '' ? picked : undefined}
           onAttachImages={attachImages}
+          onInsertEntity={onInsertEntity}
           onInsert={(text) => {
             setGoal((v) => (v.trim() === '' ? text : `${v.replace(/\s+$/, '')} ${text}`));
             setPlusOpen(false);

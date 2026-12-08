@@ -1,10 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ImagePlus } from 'lucide-react';
 import { t } from '../i18n';
 import { useDeveloperMode } from '../developer-mode';
 import { cmdDescOf } from '../CommandPalette';
 import { IMAGE_ACCEPT } from '../images';
 import { FileIcon } from '../file-icon';
+import { pathBasename } from '../ui-util';
+import { isRemoteRoot } from '../root-scheme';
+import type { SessionRow, SunxGroupRow, WorkspaceRow } from '../connection-types';
+import {
+  EntityChipIcon,
+  entityTipOf,
+  registerSessionMetaHint,
+  type EntityRef,
+} from '../pages/chat/entity-ref';
 
 /**
  * 「+」附加面板(G12 统一 composer):浮在输入卡上方、与卡同宽(absolute left/right 0,锚
@@ -32,6 +41,14 @@ interface PlusPanelConn {
   tree(sessionId: string, path?: string): Promise<{ entries: Array<{ name: string; kind: 'dir' | 'file' }>; truncated?: boolean }>;
   /** G14.128 工作区文件索引(文件区平铺:名+相对目录,最近改动优先);缺省回落 tree 浏览 */
   workspaceFiles?(root: string): Promise<{ files: Array<{ path: string; mtime: number }> }>;
+  /** 2026-12-09 会话选择区数据源（与左侧菜单同源，可选——桩面缺席即不拉取） */
+  workspaces?(): Promise<Array<Omit<WorkspaceRow, 'mtime'> & { mtime?: number }>>;
+  sessionsOf?(root: string): Promise<SessionRow[]>;
+  recentSessions?(): Promise<Array<SessionRow & { root: string; slug: string }>>;
+  sunxSessions?(): Promise<SessionRow[]>;
+  sunxGroups?(): Promise<SunxGroupRow[]>;
+  channelSessions?(): Promise<SessionRow[]>;
+  settingsChannels?(): Promise<{ channels: Array<{ id: string; name?: string; platform?: string }> }>;
 }
 
 function parentOf(path: string): string {
@@ -48,6 +65,9 @@ export function ComposerPlusPanel({
   sessionId,
   root,
   onInsert,
+  onInsertEntity,
+  currentJournalId,
+  sessionEntities,
   onAttachImages,
   excludeCommands,
   extraCommands,
@@ -59,6 +79,12 @@ export function ComposerPlusPanel({
   /** 工作区 root(skills 的 project 组源);缺省只拉 user/learned */
   root?: string;
   onInsert: (text: string) => void;
+  /** 2026-12-09 选择会话 / 群聊 / 本会话子智能体或后台命令，插入可点实体 chip */
+  onInsertEntity?: (ref: EntityRef) => void;
+  /** 当前会话 journalId（会话选择列表自动排除自身） */
+  currentJournalId?: string;
+  /** 当前会话实时实体清单（同步/异步子智能体、团队成员/团队、后台命令） */
+  sessionEntities?: readonly EntityRef[];
   /** 图片附件(2026-10-26 置首区):文件选择承接(装载+钳制在调用面);未配不渲染附件区 */
   onAttachImages?: (files: File[]) => void;
   /** 命令区剔除项（群聊页 Sunx 无计划模式：'/plan' 不进 + 面板；普通会话缺省零变化） */
@@ -210,6 +236,171 @@ export function ComposerPlusPanel({
     };
   }, [conn, root]);
 
+  /** 2026-12-09 左侧菜单会话清单（项目/最近/SUNX/群聊/通道同源聚合，排除归档与自身，按最近活动降序） */
+  interface SessionPickItem {
+    readonly ref: EntityRef;
+    readonly source: string;
+    readonly updatedAt: number;
+  }
+  const canPickSessions =
+    onInsertEntity !== undefined &&
+    (conn.recentSessions !== undefined ||
+      conn.workspaces !== undefined ||
+      conn.sunxSessions !== undefined ||
+      conn.channelSessions !== undefined);
+  const [sessionPicks, setSessionPicks] = useState<SessionPickItem[] | null>(null);
+  const [sessionQuery, setSessionQuery] = useState('');
+  useEffect(() => {
+    if (!canPickSessions) {
+      setSessionPicks(null);
+      return;
+    }
+    let alive = true;
+    void (async () => {
+      const [wsRes, recRes, sunxRes, grpRes, chanRes, chanCfgRes] = await Promise.all([
+        conn.workspaces?.().catch(() => [] as Array<Omit<WorkspaceRow, 'mtime'> & { mtime?: number }>) ?? Promise.resolve([] as Array<Omit<WorkspaceRow, 'mtime'> & { mtime?: number }>),
+        conn.recentSessions?.().catch(() => [] as Array<SessionRow & { root: string; slug: string }>) ?? Promise.resolve([]),
+        conn.sunxSessions?.().catch(() => [] as SessionRow[]) ?? Promise.resolve([]),
+        conn.sunxGroups?.().catch(() => [] as SunxGroupRow[]) ?? Promise.resolve([]),
+        conn.channelSessions?.().catch(() => [] as SessionRow[]) ?? Promise.resolve([]),
+        conn.settingsChannels?.().catch(() => ({ channels: [] as Array<{ id: string; name?: string; platform?: string }> })) ?? Promise.resolve({ channels: [] }),
+      ]);
+      const wsTargets = wsRes
+        .filter((w) => w.hidden !== true && w.sessionCount > 0 && w.root !== undefined && w.root !== '' && pathBasename(w.root) !== 'sunshinex-default')
+        .sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))
+        .slice(0, 16);
+      const wsSessions =
+        conn.sessionsOf !== undefined
+          ? await Promise.all(
+              wsTargets.map((w) =>
+                conn
+                  .sessionsOf!(w.root!)
+                  .then((rows) => ({ ws: w, rows }))
+                  .catch(() => ({ ws: w, rows: [] as SessionRow[] })),
+              ),
+            )
+          : [];
+      if (!alive) return;
+
+      const byKey = new Map<string, SessionPickItem>();
+      const push = (item: SessionPickItem): void => {
+        if (currentJournalId !== undefined && currentJournalId !== '' && item.ref.id === currentJournalId) return;
+        const k = `${item.ref.kind === 'group' ? 'group' : 'sess'}:${item.ref.id}`;
+        const prev = byKey.get(k);
+        if (prev === undefined || item.updatedAt > prev.updatedAt) {
+          byKey.set(k, item);
+        }
+        registerSessionMetaHint(item.ref.id, {
+          kind: item.ref.kind,
+          ...(item.ref.platform !== undefined ? { platform: item.ref.platform } : {}),
+          title: item.ref.label,
+          ...(item.ref.file !== undefined ? { file: item.ref.file } : {}),
+        });
+      };
+
+      const groupNameById = new Map(grpRes.map((g) => [g.id, g.name]));
+      const chanMetaById = new Map(chanCfgRes.channels.map((c) => [c.id, c]));
+
+      for (const { ws, rows } of wsSessions) {
+        const wsLabel = ws.name !== undefined && ws.name !== '' ? ws.name : pathBasename(ws.root ?? ws.slug);
+        const kind: EntityRef['kind'] = ws.kind === 'remote' || isRemoteRoot(ws.root ?? '') ? 'remote' : 'session';
+        for (const r of rows) {
+          if (r.archived === true) continue;
+          const label = r.title ?? r.firstUser ?? t('New session', '新会话');
+          push({
+            ref: {
+              kind,
+              id: r.id,
+              label,
+              ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
+              root: r.root ?? ws.root,
+            },
+            source: ws.hostName !== undefined && ws.hostName !== '' ? `${wsLabel} · ${ws.hostName}` : wsLabel,
+            updatedAt: r.updatedAt,
+          });
+        }
+      }
+      for (const r of recRes) {
+        if (r.archived === true) continue;
+        const label = r.title ?? r.firstUser ?? t('New session', '新会话');
+        const kind: EntityRef['kind'] =
+          r.kind === 'sunx' ? 'sunx' : r.kind === 'channel' ? 'channel' : isRemoteRoot(r.root) ? 'remote' : 'session';
+        push({
+          ref: {
+            kind,
+            id: r.id,
+            label,
+            ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
+            root: r.root,
+          },
+          source: t('Recents', '最近会话'),
+          updatedAt: r.updatedAt,
+        });
+      }
+      for (const r of sunxRes) {
+        if (r.archived === true) continue;
+        const label = r.title ?? r.firstUser ?? t('New session', '新会话');
+        const gName = r.groupId !== undefined ? groupNameById.get(r.groupId) : undefined;
+        push({
+          ref: {
+            kind: 'sunx',
+            id: r.id,
+            label,
+            ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
+            ...(r.root !== undefined ? { root: r.root } : {}),
+          },
+          source: gName !== undefined && gName !== '' ? `SUNX · ${gName}` : 'SUNX',
+          updatedAt: r.updatedAt,
+        });
+      }
+      for (const g of grpRes) {
+        if (g.isDefault === true && (g.memberCount ?? 0) === 0) continue;
+        push({
+          ref: {
+            kind: 'group',
+            id: g.id,
+            label: g.name,
+            ...(g.file !== undefined && g.file !== '' ? { file: g.file } : {}),
+          },
+          source: t('SUNX group', 'SUNX 群聊'),
+          updatedAt: g.lastMessageAt ?? g.updatedAt ?? g.createdAt ?? 0,
+        });
+      }
+      for (const r of chanRes) {
+        if (r.archived === true) continue;
+        const label = r.title ?? r.firstUser ?? t('New session', '新会话');
+        const cfg = r.channel !== undefined ? chanMetaById.get(r.channel) : undefined;
+        push({
+          ref: {
+            kind: 'channel',
+            id: r.id,
+            label,
+            ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
+            ...(cfg?.platform !== undefined ? { platform: cfg.platform } : {}),
+            ...(r.root !== undefined ? { root: r.root } : {}),
+          },
+          source: cfg?.name ?? r.channel ?? t('Channel', '通道'),
+          updatedAt: r.updatedAt,
+        });
+      }
+
+      const list = [...byKey.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+      setSessionPicks(list);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [canPickSessions, conn, currentJournalId]);
+
+  const filteredSessions = useMemo(() => {
+    if (sessionPicks === null) return null;
+    const q = sessionQuery.trim().toLowerCase();
+    if (q === '') return sessionPicks.slice(0, 40);
+    return sessionPicks
+      .filter((it) => it.ref.label.toLowerCase().includes(q) || it.source.toLowerCase().includes(q) || it.ref.id.toLowerCase().includes(q))
+      .slice(0, 40);
+  }, [sessionPicks, sessionQuery]);
+
   /** 高度不足量测(2026-11-10 用户裁定「不足以展示全部弹窗高度就把输入框整体覆盖」):锚上方空间
    *  < 满高 360 即挂 cover 类——面板整体下移覆盖 composer,不再向上裁切 */
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -256,6 +447,63 @@ export function ComposerPlusPanel({
               if (files.length > 0) onAttachImages(files);
             }}
           />
+        </>
+      )}
+      {/* 2026-12-09 会话引用区（普通态常显，拉取左侧菜单全部会话与群聊，点击插入可点芯片） */}
+      {canPickSessions && onInsertEntity !== undefined && (
+        <>
+          <div className="sx-plus-sec">{t('Sessions', '会话')}</div>
+          {sessionPicks !== null && sessionPicks.length > 6 && (
+            <div className="sx-plus-search-wrap">
+              <input
+                type="text"
+                className="sx-plus-search"
+                aria-label={t('Filter sessions', '筛选会话')}
+                placeholder={t('Filter sessions…', '筛选会话…')}
+                value={sessionQuery}
+                onChange={(e) => setSessionQuery(e.target.value)}
+                onKeyDown={(e) => e.stopPropagation()}
+              />
+            </div>
+          )}
+          {filteredSessions === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+          {filteredSessions !== null && filteredSessions.length === 0 && (
+            <div className="sx-plus-empty">{t('No sessions', '暂无会话')}</div>
+          )}
+          {filteredSessions?.map((it) => (
+            <button
+              key={`${it.ref.kind}:${it.ref.id}`}
+              type="button"
+              role="menuitem"
+              className="sx-plus-row"
+              data-tip={entityTipOf(it.ref)}
+              onClick={() => onInsertEntity(it.ref)}
+            >
+              <EntityChipIcon kind={it.ref.kind} platform={it.ref.platform} />
+              <span className="sx-plus-name">{it.ref.label}</span>
+              {it.source !== '' && <span className="sx-plus-desc">{it.source}</span>}
+            </button>
+          ))}
+        </>
+      )}
+      {/* 2026-12-09 本会话子智能体 / 智能体团队 / 后台命令快捷引用区 */}
+      {onInsertEntity !== undefined && sessionEntities !== undefined && sessionEntities.length > 0 && (
+        <>
+          <div className="sx-plus-sec">{t('Subagents & commands', '子智能体与后台命令')}</div>
+          {sessionEntities.map((ent) => (
+            <button
+              key={`${ent.kind}:${ent.id}`}
+              type="button"
+              role="menuitem"
+              className="sx-plus-row"
+              data-tip={entityTipOf(ent)}
+              onClick={() => onInsertEntity(ent)}
+            >
+              <EntityChipIcon kind={ent.kind} platform={ent.platform} />
+              <span className="sx-plus-name">{ent.label}</span>
+              <span className="sx-plus-desc">{ent.id}</span>
+            </button>
+          ))}
         </>
       )}
       {/* 2026-11-17 裁定:命令/技能/子智能体/团队四分区普通态收起(逃生面:/ $ # 键盘直达不变) */}

@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import { applyChatEvent, appendUserMessage } from '../../chat-reducer';
 import { expandFileRefs, expandRefContents } from './mention';
+import { expandEntityRefs, type EntityRef } from './entity-ref';
 import { expandRefNames, type RefEntries } from './ref-palette';
 
 /** §7 提交路径单点(D32 第六批批F-7a 自 Chat.tsx 平移):idle→submit/running→steer;
@@ -23,6 +24,8 @@ export function useChatSubmit(deps: {
   readonly resolveFileRef: (name: string) => string | undefined;
   /** 2026-11-04 元素/终端片段引用账本(token→全量内容,发送期展开) */
   readonly refContents: ReadonlyMap<string, string>;
+  /** 2026-12-09 实体引用账本（会话/子智能体/后台命令 chip：⟦   显示名⟧ → EntityRef，发送期展开为标准 Markdown 链接） */
+  readonly entityRefs?: ReadonlyMap<string, EntityRef>;
   /** $/# 引用目录(2026-11-20 名称插入口径):草稿插的是名称,发送期按目录还原成 id */
   readonly refEntries?: RefEntries;
   readonly cmdData: { commands: string[]; descriptions: Record<string, string>; supported: string[] } | null;
@@ -59,7 +62,7 @@ export function useChatSubmit(deps: {
   send: () => void;
   interrupt: () => void;
 } {
-  const { conn, sessionId, running, sessMode, root, resolveFileRef, refContents, refEntries, cmdData, getCmdDataReady, onCommandEcho, onCommandPendingEcho, setChat, onSideChat, refreshQueued, input, setInput, images, setImages, onAccepted, sendBlocked, onPlanModeChanged, onInterrupted } = deps;
+  const { conn, sessionId, running, sessMode, root, resolveFileRef, refContents, entityRefs, refEntries, cmdData, getCmdDataReady, onCommandEcho, onCommandPendingEcho, setChat, onSideChat, refreshQueued, input, setInput, images, setImages, onAccepted, sendBlocked, onPlanModeChanged, onInterrupted } = deps;
 /** §7 提交路径单点(idle→submit/running→steer):composer 与编辑卡共用。
  *  本地回显新条,失败倒 error 条(既有逻辑)再 rethrow——编辑卡借 Promise 结果保卡保草稿
  *  (spec §9:提交失败草稿不丢);成功 resolve;空文本且无图 resolve 忽略 */
@@ -69,7 +72,9 @@ const submitText = useCallback(
     // G14.124 @短写 → md 绝对链接(模型/正文/气泡统一 md 链接口径);命令面(/开头)不展开
     // 2026-11-20 名称→id(用户裁定「发送给 agent 时再拼上 id」):$名称/#名称 按目录还原成 id,
     // 模型契约不变(名称只是输入框的显示层);目录未装载=原样(len 零变化)
-    const named = refEntries !== undefined ? expandRefNames(text, refEntries) : text;
+    // 2026-12-09 实体 chip:⟦   显示名⟧ → [显示名](绝对路径或语义协议)（会话 .jsonl 直达模型 read 面）
+    const withEntities = entityRefs !== undefined ? expandEntityRefs(text, entityRefs) : expandEntityRefs(text);
+    const named = refEntries !== undefined ? expandRefNames(withEntities, refEntries) : withEntities;
     const expanded = expandRefContents(expandFileRefs(named, root, resolveFileRef), refContents).trim();
     const trimmed = expanded.trim();
     if (trimmed === '' && !hasImages) return Promise.resolve();

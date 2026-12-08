@@ -384,6 +384,13 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                               confirmId={confirmId}
                               onArm={() => setConfirmId(sr.id)}
                               onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}
+                              dragEntity={{
+                                kind: row.kind === 'remote' ? 'remote' : 'session',
+                                id: sr.id,
+                                label,
+                                ...(sr.file !== undefined && sr.file !== '' ? { file: sr.file } : {}),
+                                ...(root !== undefined ? { root: sr.root !== undefined && sr.root !== '' ? sr.root : root } : {}),
+                              }}
                             />
                           );
                             })}

@@ -554,6 +554,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
     async attachSunx(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }> {
       return postJson<{ sessionId: string; root: string; kind?: string }>(`/sunx/attach`, { journalId });
     },
+    async attachById(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }> {
+      return postJson<{ sessionId: string; root: string; kind?: string }>(`/sessions/attach-by-id`, { journalId });
+    },
     sunxSessions() {
       return getJson<SessionRow[]>('/sunx/sessions');
     },

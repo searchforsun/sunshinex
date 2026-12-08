@@ -42,6 +42,7 @@ import { useChatSeenArchive } from './chat/use-chat-seen-archive';
 import { useChatTerminalDock } from './chat/use-chat-terminal-dock';
 import { useCollapseTransition } from '../use-collapse-transition';
 import { expandFileRefs, expandRefContents, hasMentionTokens, renderMentionSpans, slashTokenAt } from './chat/mention';
+import { expandEntityRefs, type EntityRef } from './chat/entity-ref';
 export { atomicRange, expandFileRefs, fileHit, FilePalette, hasMentionTokens, rankFileHits, rebuildPickTokens, RefTokenChip, renderMentionSpans, renderUserMd, slashTokenAt, splitBrowserFences, splitMentionTokens, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt } from './chat/mention';
 export type { MentionToken, TokenGuardVerdict } from './chat/mention';
 export { buildMdComponents, buildUserMdComponents, keepUrl, mdComponentsPlain, MermaidBlock, MD_REMARK_PLUGINS, MD_REHYPE_PLUGINS, MarkdownCached, renderMdCached } from './chat/md-render';
@@ -91,7 +92,7 @@ export function ModeIcon({ mode, size = 13 }: { mode: 'read-only' | 'acceptEdits
 
 /** G14.95 slash 面板令牌解析:原语下沉 mention.ts(与 atomicRange 同族单点),原路径再导出保消费方 */
 
-export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSeeded, onOpenFile, onOpenDiff, onOpenTurnDiff, onOpenAgent, onOpenWeb, onRunInTerminal, onOpenMemory, onOpenLearned, onOpenTask, board, teams, members, onFork, onOpError, onOpenArtifacts, pendingGoal, onPendingGoalDone, root, onRenamed, onSideChat, fixedTitle, kindHint, sideChat, journalId, onTodos, onSubagents, initialInsert, initialInsertContent, onInsertConsumed, onTodoBatches, onOpenTab, agentTeamsOn = true, bgCmdRunning = 0, bgAgentRunning = 0, subagentCounts, chatMem, onSessionsMutated, pins, persistPins, menuClosed, onToggleMenu, nav, onRunStart, leaderFocus, onSideAsk, onTodoLocate, onOpenSession, onOpenSunx, onOpenSunxBubble, onOpenGroupChat, sunxPeerFocus, onSunxPeerFocusDone, onRewind, ptyIdFor, onPtyAllocated, onCloseDockTab }: ChatProps): JSX.Element {
+export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSeeded, onOpenFile, onOpenDiff, onOpenTurnDiff, onOpenAgent, onOpenWeb, onRunInTerminal, onOpenMemory, onOpenLearned, onOpenTask, board, teams, members, onFork, onOpError, onOpenArtifacts, pendingGoal, onPendingGoalDone, root, onRenamed, onSideChat, fixedTitle, kindHint, sideChat, journalId, onTodos, onSubagents, initialInsert, initialInsertContent, onInsertConsumed, onTodoBatches, onOpenTab, agentTeamsOn = true, bgCmdRunning = 0, bgAgentRunning = 0, bgTasks, subagentCounts, chatMem, onSessionsMutated, pins, persistPins, menuClosed, onToggleMenu, nav, onRunStart, leaderFocus, onSideAsk, onTodoLocate, onOpenSession, onOpenSunx, onOpenSunxBubble, onOpenGroupChat, sunxPeerFocus, onSunxPeerFocusDone, onRewind, ptyIdFor, onPtyAllocated, onCloseDockTab }: ChatProps): JSX.Element {
   /** G14.213 滚动位存档键:journal 档案 id(稳定)优先,缺省回落 sessionId(测试桩/旁路面) */
   const archiveKey = journalId !== undefined && journalId !== '' ? journalId : sessionId;
   /** 通道会话信息(2026-11-22 用户裁定系列):journalId 命中绑定档 → 空态平台图标 hero、
@@ -120,7 +121,9 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   /** 2026-10-26 用户裁定:输入草稿按会话持久化(localStorage 键=journalId 优先同滚动存档口径);
    *  草稿存档/键迁移/芯片账本回灌+首问种子收口 use-chat-draft(D62 批I) */
   const refContentsRef = useRef(new Map<string, string>());
-  const { input, setInput } = useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent });
+  /** 2026-12-09 实体引用账本（会话/群聊/子智能体/后台命令 chip）：随草稿同键持久化+回灌 */
+  const entityRefsRef = useRef(new Map<string, EntityRef>());
+  const { input, setInput } = useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent, entityRefsRef });
 
   /** 2026-11-10 终端下栏:显能读 settings·terminalDock(on/off,缺省 on;use-chat-session-info
    *  同款挂载拉取+config-changed 重拉),面板显隐本地态(入口钮切;设置翻 off 即卸载 dock)。
@@ -235,7 +238,7 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     root,
     resolveFileRef,
     // 排队(steer)路径同口径:ref token 先展开全量再走 @ 文件展开
-    (text, r, resolve) => expandRefContents(expandFileRefs(text, r, resolve), refContentsRef.current),
+    (text, r, resolve) => expandEntityRefs(expandRefContents(expandFileRefs(text, r, resolve), refContentsRef.current), entityRefsRef.current),
     setChat,
   );
   const { cmdData: rawCmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady } = useCommandPalette(conn, root);
@@ -409,9 +412,39 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
    *  重算——流式内容帧零重算(4B-1 同口径);异步腿由 App bgTasks 直供页签,此处只上抛同步腿 */
   const onSubagentsRef = useRef(onSubagents);
   onSubagentsRef.current = onSubagents;
+  const syncSubagentList = useMemo(() => syncSubagentsOf(chat.entries), [chat.structureVersion, chat.seedGen, chat.entries]);
   useEffect(() => {
-    onSubagentsRef.current?.(syncSubagentsOf(chat.entries));
-  }, [chat.structureVersion, chat.seedGen, chat.entries]);
+    onSubagentsRef.current?.(syncSubagentList);
+  }, [syncSubagentList]);
+
+  /** 2026-12-09 当前会话可引用实体清单（同步/异步子智能体 + 智能体团队成员/团队 + 后台命令，供 + 面板快捷插入 chip） */
+  const sessionEntities = useMemo<EntityRef[]>(() => {
+    const out: EntityRef[] = [];
+    const seen = new Set<string>();
+    const add = (r: EntityRef): void => {
+      const k = `${r.kind}:${r.id}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push(r);
+    };
+    for (const r of bgTasks ?? []) {
+      if (r.kind === 'subagent') {
+        add({ kind: 'subagent', id: r.id, label: r.title ?? r.label });
+      } else {
+        add({ kind: 'bg', id: r.id, label: r.title ?? r.label });
+      }
+    }
+    for (const s of syncSubagentList) {
+      add({ kind: 'subagent', id: s.name, label: s.name });
+    }
+    for (const m of members ?? []) {
+      add({ kind: 'member', id: m.name, label: m.name });
+    }
+    for (const tm of teams ?? []) {
+      add({ kind: 'team', id: tm.teamId, label: tm.name });
+    }
+    return out;
+  }, [bgTasks, syncSubagentList, members, teams]);
   /** G14.74 回到底部钮:非贴底即显(滚动 handler 里置态,值不变时 React 自动跳过重渲染) */
   const [atBottom, setAtBottom] = useState(scrollRestoreRef.current === null); // G14.212 恢复中非贴底:跳底钮即显
   /** 等待模型待态(2026-10-27):idle 提交被接受→run-open 落地之间的空窗计时——上游首 token
@@ -461,6 +494,7 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     root,
     resolveFileRef,
     refContents: refContentsRef.current,
+    entityRefs: entityRefsRef.current,
     refEntries: liveRefEntries, // 2026-11-20 名称→id 发送期展开(目录+本会话实时同源)
     cmdData,
     getCmdDataReady,
@@ -488,7 +522,7 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   submitTextRef.current = submitText;
   // 编辑卡 resend 展开跳板:名称→id(2026-11-20 名称插入口径,编辑卡键面/点击面同插名称——
   // 不还原则模型收裸名称,主链契约破坏;D85 与 submitText 同序) → @短写 → 片段
-  expandRefsRef.current = (text) => expandRefContents(expandFileRefs(expandRefNames(text, liveRefEntries), root, resolveFileRef), refContentsRef.current);
+  expandRefsRef.current = (text) => expandRefContents(expandEntityRefs(expandFileRefs(expandRefNames(text, liveRefEntries), root, resolveFileRef), entityRefsRef.current), refContentsRef.current);
   /** 2026-10-26 用户裁定:发送即跳底——视口停在上文时发新消息,立即置回贴底跟随
    *  (stick 先置 true:发送回显帧与本轮流式内容随后由既有贴底 effect 接管不脱手) */
   const jumpToBottom = useCallback((): void => {
@@ -622,7 +656,7 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   }, []);
   const renderHighlightSpans = (text: string): ReactNode =>
     hasMentionTokens(text)
-      ? renderMentionSpans(text, resolveFileRef, refContentsRef.current, undefined, true, compRange)
+      ? renderMentionSpans(text, resolveFileRef, refContentsRef.current, undefined, true, compRange, entityRefsRef.current)
       : undefined;
   /** 4B-1 高亮层 latest-ref 稳定包装(闭包逐渲染重建,直传击穿 ChatComposerDock memo) */
   const renderHighlightSpansRef = useRef(renderHighlightSpans);
@@ -838,6 +872,9 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
         sessEffort={sessEffort}
         setSessEffort={setSessEffort}
         refContentsRef={refContentsRef}
+        entityRefsRef={entityRefsRef}
+        journalId={journalId}
+        sessionEntities={sessionEntities}
         pendingImages={pendingImages}
         setPendingImages={setPendingImages}
         setLightboxSrc={setLightboxSrc}

@@ -24,6 +24,7 @@ import { useCopyFeedback } from '../../use-copy-feedback';
 import { TipButton } from './RunFooter';
 import { ImageLightbox } from '../../ImageLightbox';
 import { PENDING_IMAGE_SRC } from './stream-md';
+import { EntityLinkChip, parseEntityHref, TaskKindResolverContext } from './entity-ref';
 
 /** md 渲染插件单点(2026-10-25 用户报障「数学公式没有渲染」+「特殊显示未渲染」):
  *  remark:gfm+math;rehype:raw(行内 HTML 如 <u>)+mark(==高亮==,自写文本切分;~下标~^上标^与 GFM 单波浪删除线语法冲突,不收录)+
@@ -329,8 +330,26 @@ export function MdImage({ src, alt, onOpenFile }: { src: string; alt: string; on
  *  file 标签;web 链接 2026-10-25 起点击走系统默认浏览器(preventDefault+openExternalUrl——Electron
  *  内默认行为是开自家子窗);mailto/锚点/无 onOpenFile 回落原生 <a>(onOpenFile 缺省守卫=用户气泡
  *  工厂原语义,正文工厂签名本就必传,守卫对其为防御性) */
+function childrenTextOf(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(childrenTextOf).join('');
+  if (node !== null && typeof node === 'object' && 'props' in node) {
+    return childrenTextOf((node as { props?: { children?: ReactNode } }).props?.children);
+  }
+  return '';
+}
+
 function MdLinkA(props: { href?: string; children?: ReactNode; onOpenFile?: (p: string) => void; isDir?: (p: string) => boolean; onOpenDirectory?: (p: string) => void }): JSX.Element {
+  const resolveTaskKind = useContext(TaskKindResolverContext);
   const href = props.href ?? '';
+  const labelText = childrenTextOf(props.children).trim();
+  // 2026-12-09 实体芯片拦截：会话 .jsonl 绝对路径（含群聊 room.jsonl）及 session:/sunx:/channel:/
+  // remote:/group:/subagent:/member:/team:/board:/bg: 协议（与本会话 tasks/<id>.log）优先渲染为
+  // 带类型图标前缀的可点击实体芯片，不落普通文件芯片
+  const entity = href !== '' ? parseEntityHref(href, { label: labelText, resolveTaskKind: resolveTaskKind ?? undefined }) : null;
+  if (entity !== null) {
+    return <EntityLinkChip entity={entity} label={labelText !== '' ? labelText : entity.label} />;
+  }
   const onOpenFile = props.onOpenDirectory !== undefined || props.isDir !== undefined ? (p: string): void => {
     // 目录分流(2026-10-30):isDir 命中或尾斜杠(既定内部标记,与 openFileTab/拖拽载荷同口径)
     // → onOpenDirectory(左侧树定位/外开);否则文件原链

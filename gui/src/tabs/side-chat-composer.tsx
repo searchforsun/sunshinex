@@ -6,6 +6,7 @@ import type { Connection } from '../connection';
 import { ComposerCard } from '../composer/ComposerCard';
 import { ComposerPillsLeft, ComposerPillsRight } from '../pages/chat/ComposerPills';
 import { expandFileRefs, expandRefContents, fileHit, FilePalette, hasMentionTokens, rankFileHits, RefPalette, refContentConsume, renderMentionSpans, slashTokenAt } from '../pages/chat/mention';
+import { expandEntityRefs, insertEntityChip, type EntityRef } from '../pages/chat/entity-ref';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { slashItemsFor, useCommandPalette } from '../pages/chat/use-command-palette';
 import { useComposerKeys } from '../pages/chat/use-composer-keys';
@@ -46,6 +47,8 @@ export function SideChatComposer(props: {
   const composingRef = useRef(false);
   const pickRelRef = useRef(new Map<string, string>());
   const refContentsRef = useRef(new Map<string, string>());
+  /** 2026-12-09 实体引用账本（会话/子智能体/后台命令 chip）：随草稿 gui-state 落盘回灌 */
+  const entityRefsRef = useRef(new Map<string, EntityRef>());
   const [filePal, setFilePal] = useState<{ query: string; from: number } | null>(null);
   const [filePalFiles, setFilePalFiles] = useState<string[]>([]);
   const [filePalActive, setFilePalActive] = useState(0);
@@ -159,7 +162,7 @@ export function SideChatComposer(props: {
     if (busy) return;
     // 名称→id 发送期还原（D85 与主对话 submitText 同序:名称展开 → @ 展开 → 片段展开——
     // 键面/点击面插的是名称,不还原则模型收到裸名称,主链契约破坏）
-    const trimmed = expandRefContents(expandFileRefs(expandRefNames(text, refEntries), root, resolveFileRef), refContentsRef.current).trim();
+    const trimmed = expandEntityRefs(expandRefContents(expandFileRefs(expandRefNames(text, refEntries), root, resolveFileRef), refContentsRef.current), entityRefsRef.current).trim();
     if (trimmed === '') return;
     onSend(trimmed);
   };
@@ -294,6 +297,10 @@ export function SideChatComposer(props: {
         <ComposerPlusPanel
           conn={conn}
           root={root}
+          onInsertEntity={(ref) => {
+            insertEntityChip(ref, { get: () => text, set: setText, ta: () => inputRef.current, ledger: entityRefsRef.current });
+            setPillOpen(null);
+          }}
           onInsert={(t2) => {
             setText((v) => (v.trim() === '' ? t2 : `${v.replace(/\s+$/, '')} ${t2}`));
             setPillOpen(null);
@@ -307,6 +314,10 @@ export function SideChatComposer(props: {
       label="side chat draft"
       inputRef={inputRef}
       refLedger={refContentsRef}
+      entityLedger={entityRefsRef}
+      onDropEntity={(ref) => {
+        insertEntityChip(ref, { get: () => text, set: setText, ta: () => inputRef.current, ledger: entityRefsRef.current });
+      }}
       value={text}
       rows={Math.min(6, Math.max(1, (text.match(/\n/g) ?? []).length + 1))}
       placeholder={t('Questions here do not affect the main task', '提问不影响主任务')}
@@ -323,7 +334,7 @@ export function SideChatComposer(props: {
       highlight={
         /* refContents=会话私有账本优先(2026-11-07 串扰根修):全局注册表键跨会话共享,同键异内容
            时 hover 取到别的会话的片段——私有账本命中即不落全局。纯文本不挂叠层(2026-11-19) */
-        hasMentionTokens(text) ? renderMentionSpans(text, (n) => pickRelRef.current.get(n) ?? filePalFiles.find((f) => pathBasename(f) === n), refContentsRef.current, undefined, true) : undefined
+        hasMentionTokens(text) ? renderMentionSpans(text, (n) => pickRelRef.current.get(n) ?? filePalFiles.find((f) => pathBasename(f) === n), refContentsRef.current, undefined, true, null, entityRefsRef.current) : undefined
       }
       footLeft={
         <ComposerPillsLeft

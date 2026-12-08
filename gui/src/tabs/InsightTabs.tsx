@@ -549,7 +549,8 @@ export function SubagentsTab({
   const rowRefs = useRef(new Map<string, HTMLElement>());
   useEffect(() => {
     if (focus === undefined) return;
-    const el = rowRefs.current.get(focus.id);
+    const hit = rows.find((r) => r.key === focus.id) ?? rows.find((r) => r.name === focus.id);
+    const el = hit !== undefined ? rowRefs.current.get(hit.key) : rowRefs.current.get(focus.id);
     if (el === null || el === undefined) return;
     el.scrollIntoView({ block: 'center' });
     markJumpHighlight(el);
@@ -570,7 +571,7 @@ export function SubagentsTab({
               <section
                 key={r.key}
                 ref={(el) => {
-                  if (el !== null && r.origin === 'async') rowRefs.current.set(r.key, el);
+                  if (el !== null) rowRefs.current.set(r.key, el);
                   else rowRefs.current.delete(r.key);
                 }}
                 className="tb-card"

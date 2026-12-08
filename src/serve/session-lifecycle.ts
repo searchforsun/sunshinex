@@ -128,6 +128,12 @@ export interface CreateSessionOpts {
   /** 通道元信息（2026-11-23 用户裁定「平台/聊天 id/应用名进系统上下文」）：装配透传 ContextManager
    *  会话冻结层——出生定版一次不重写（前缀缓存纪律）；仅通道域会话传入（router createOpts） */
   channelMeta?: { platform: string; chatId: string; appName?: string };
+  /** 聊天域目录（2026-12-08 修复「通道会话进项目组、通道组空」）：channelMeta 会话的数据域显式缝——
+   *  旧实现 resolveDataDir(abs) 归约仅在 root=auto 时落聊天域,root=项目路径的通道档落 projects 域
+   *  （侧栏进项目组、/channels/sessions 扫容器恒空）。路由铸 `channelChatDomainDir(cfg.id,chatId)`
+   *  传入,sunx 出生铸档落域;缺省（无缝旧装配/直调方）按旧路径降级。与 dataDir（换座领养,不铸档）
+   *  语义分离:本缝=新铸档入域 */
+  channelDomainDir?: string;
   /** 域绑定覆写（换座缝,见接口注）：传入=领养既有域目录（不铸档不注册工作区） */
   dataDir?: string;
   /** 固定模型 id（2026-11-20 定时任务）：装配 per-session 适配器（不切 daemon 全局选择）——
@@ -235,10 +241,11 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
   } else if (isSunx) {
     journalId = newSessionId();
     // 通道域 Sunx 会话（2026-11-25 用户裁定「sunx 模式下的 session data 也应该放到同一个应用的
-    // 某个会话下」）：channelMeta 在场=通道聊天会话——域落**聊天域 data**（resolveDataDir 归约
-    // channels/<chatKey>/data,与该聊天 standard 会话同域:通道组直觉入口,SUNX 组零重叠）;
+    // 某个会话下」）：channelMeta 在场=通道聊天会话——域落**聊天域**。2026-12-08 修复:旧实现
+    // resolveDataDir(abs) 归约仅在 root=auto 时成立,root=项目路径的通道（数字1 实测）档落 projects
+    // 域→侧栏进项目组、通道组空——路由显式传 channelDomainDir 缝恒落聊天域;缺省按旧路径降级。
     // 缺省=手建 Sunx,域落全局 sunx 容器（既有语义零变化）
-    domainDir = opts?.channelMeta !== undefined ? resolveDataDir(abs) : sunxDomainDir(journalId);
+    domainDir = opts?.channelDomainDir ?? (opts?.channelMeta !== undefined ? resolveDataDir(abs) : sunxDomainDir(journalId));
     fs.mkdirSync(domainDir, { recursive: true });
   }
   // P6 §4 挂起表下沉会话:daemon 只注入网络寻址两接缝(mintPid/broadcast)——注册/守卫(ghost 硬化

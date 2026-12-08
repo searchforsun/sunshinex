@@ -2655,11 +2655,15 @@ describe('全局规范 GET/PUT /settings/sunshine(2026-11-05 设置页「全局�
 // ---------- 通道引擎挂进 GuiDaemon(Task 8,spec §2/§7):onFrame 进程内订阅 seam + 引擎生命周期 + e2e mock 通道 ----------
 
 /** 通道 e2e 样板(照 withDaemon 隔离形态):数据目录钉 tmp + GuiDaemon 注入临时 bindings 档与 mock
- *  通道配置(enabled,root=tmp,allow all)——引擎随 daemon.start 调和起座;close 后临时档随 tmp 回收 */
+ *  通道配置(enabled,root=tmp,allow all)——引擎随 daemon.start 调和起座;close 后临时档随 tmp 回收。
+ *  channels 容器同钉 tmp(2026-12-08 通道域落档缝:channelChatDomainDir 按 channelsContainerDir 铸域,
+ *  不钉=域落到真实 ~/.sunshinex/channels 污染用户数据) */
 async function withChannelsDaemon(fn: (ctx: { daemon: GuiDaemon; base: string; tmp: string; bindingsFile: string }) => Promise<void>, configsOf?: (tmp: string) => unknown[]): Promise<void> {
   const tmp = tmpdir('sunshinex-serve-ch-');
   const prevData = process.env.SUNSHINEX_DATA_DIR;
+  const prevChannels = process.env.SUNSHINEX_CHANNELS_DIR;
   process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+  process.env.SUNSHINEX_CHANNELS_DIR = path.join(tmp, 'channels');
   const bindingsFile = path.join(tmp, 'channels-bindings.json');
   try {
     const daemon = new GuiDaemon({
@@ -2679,6 +2683,8 @@ async function withChannelsDaemon(fn: (ctx: { daemon: GuiDaemon; base: string; t
   } finally {
     if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
     else process.env.SUNSHINEX_DATA_DIR = prevData;
+    if (prevChannels === undefined) delete process.env.SUNSHINEX_CHANNELS_DIR;
+    else process.env.SUNSHINEX_CHANNELS_DIR = prevChannels;
     rmTmp(tmp);
   }
 }
@@ -2703,16 +2709,20 @@ describe('通道引擎挂进 GuiDaemon(Task 8)', () => {
       assert.ok(binding.sessionId.length > 0, '绑定指向新建通道会话');
       // ack 受理文本回 IM(mock.sent;定向回复可带 @Alice 前缀,关键词断言不受影响)
       await waitFor(() => mock.sent.some((m) => m.text.includes('已受理')), 3000);
-      // 会话注册表出现新会话(GET /sessions 按数据目录列行,出生 journalId 对位——首 run 落盘后可见)
+      // 会话注册表出现新会话(2026-12-08 通道域落档缝:journal 落聊天域 <channels容器>/im-m1-c1/data
+      // ——严格三分容器,root=项目路径也不落 projects 域;侧栏通道组数据源 GET /channels/sessions
+      // 容器扫描列行对位,kind 钉 'channel'。GET /sessions?root= 在测试环境被 SUNSHINEX_DATA_DIR
+      // 覆盖短路(resolveDataDir 显式覆盖=权威),生产无覆盖两路同归)
       assert.ok(binding.journalId !== undefined, '通道会话出生即铸 journal(router seatAndTag)');
+      const chatDomainData = path.join(tmp, 'channels', 'im-m1-c1', 'data');
       await waitFor(() => {
         try {
-          const rows = fs.readdirSync(path.join(tmp, 'data', 'sessions')).filter((f) => f === `${binding.journalId}.jsonl`);
+          const rows = fs.readdirSync(path.join(chatDomainData, 'sessions')).filter((f) => f === `${binding.journalId}.jsonl`);
           return rows.length > 0;
         } catch { return false; }
       }, 5000);
-      const rows = (await (await fetch(`${base}/sessions?root=${encodeURIComponent(tmp)}`, { headers: AUTH })).json()) as Array<{ id: string }>;
-      assert.ok(rows.some((r) => r.id === binding.journalId), 'GET /sessions 出现通道新会话');
+      const chRows = (await (await fetch(`${base}/channels/sessions`, { headers: AUTH })).json()) as Array<{ id: string; kind: string; channel: string }>;
+      assert.ok(chRows.some((r) => r.id === binding.journalId && r.kind === 'channel' && r.channel === 'm1'), 'GET /channels/sessions 出现通道新会话(容器扫描,通道组数据源)');
     });
   });
 
@@ -3025,7 +3035,8 @@ describe('通道 HTTP 面(Task 9)', () => {
       assert.equal(list2.bindings.length, 0, 'GET bindings 少一条(归零)');
       await waitFor(() => daemon.get(boundSession) === undefined, 3000);
       assert.ok(daemon.get(other) !== undefined, 'active 会话不受扰');
-      const journalFile = path.join(tmp, 'data', 'sessions', `${bound.journalId as string}.jsonl`);
+      // journal 留盘(解除绑定不删档):通道会话档在聊天域(2026-12-08 域落档缝)
+      const journalFile = path.join(tmp, 'channels', 'im-m1-c1', 'data', 'sessions', `${bound.journalId as string}.jsonl`);
       assert.ok(fs.existsSync(journalFile), 'journal 留盘(解除绑定不删档)');
       // 重复 DELETE → 404(非幂等,写面从严)
       const del2 = await fetch(`${base}/channels/bindings/m1:c1`, { method: 'DELETE', headers: AUTH });

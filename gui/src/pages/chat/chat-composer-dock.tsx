@@ -12,6 +12,7 @@ import { ApprovalCard } from './PendingCards';
 import type { AskPick } from './PendingCards';
 import { PlanCard } from './PlanCard';
 import { fileHit, FilePalette, rankFileHits, RefPalette, slashTokenAt } from './mention';
+import { insertEntityChip, type EntityRef } from './entity-ref';
 import { refPickLabel, refTokenAt } from './ref-palette';
 import type { RefEntries, RefPal } from './ref-palette';
 import { ComposerPillsLeft, ComposerPillsRight } from './ComposerPills';
@@ -74,6 +75,9 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   sessEffort: string | undefined;
   setSessEffort: Dispatch<SetStateAction<string | undefined>>;
   refContentsRef: { current: Map<string, string> };
+  entityRefsRef: MutableRefObject<Map<string, EntityRef>>;
+  journalId?: string;
+  sessionEntities?: readonly EntityRef[];
   pendingImages: string[];
   setPendingImages: Dispatch<SetStateAction<string[]>>;
   setLightboxSrc: Dispatch<SetStateAction<string | undefined>>;
@@ -316,7 +320,13 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                 conn={conn}
                 sessionId={sessionId}
                 root={root}
+                currentJournalId={props.journalId}
+                sessionEntities={props.sessionEntities}
                 onAttachImages={addImageFiles}
+                onInsertEntity={(ref) => {
+                  insertEntityChip(ref, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: props.entityRefsRef.current });
+                  setPillOpen(null);
+                }}
                 onInsert={(text) => {
                   // 2026-11-05 用户裁定:+面板智能体/团队区插整 token(`$id `/`#id `)——与命令/技能
                   // 行同款落文本即收,不再有裸符号触发行(引用面板交给输入触发)
@@ -346,8 +356,12 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
             ) : null
           }
           inputRef={inputRef}
+          entityLedger={props.entityRefsRef}
           highlight={renderHighlightSpans(input)}
           onInputClick={onInputClick}
+          onDropEntity={(ref) => {
+            insertEntityChip(ref, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: props.entityRefsRef.current });
+          }}
           onDropFile={(rel) => {
             // G14.144 拖入文件 → caret 处插 @短写(insertRefToken 单点;G14.211 光标钉位随单点)
             insertRefToken(rel, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: pickRelRef.current });

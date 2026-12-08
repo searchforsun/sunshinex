@@ -511,6 +511,7 @@ function AppShell(): JSX.Element {
 
   /** 返回欢迎态的壳层清场(记录面分离:backHome 记史,导航回放经 applyNav 复用本函数) */
   const leaveToWelcome = useStableCallback((): void => {
+    console.error('[T4δ-BOUNCE]', new Error('bounce-stack').stack);
     setOpeningSession(null); // 回欢迎页=放弃在途冷开过渡面
     setSchedulesMain(false);
     setCachedSeats([]); // 回欢迎页释放驻留 DOM(内存有界;再开走 chatMem 快路径)
@@ -753,6 +754,25 @@ function AppShell(): JSX.Element {
     setOpeningSession(null);
     showOpError(err);
   });
+  /** 2026-12-09 实体 chip 点击打开任意会话（本地项目 / 远程 SSH / SUNX / 通道）：
+   *  先走热快路径 openLiveSeatStable（零往返秒切），否则显过渡面并走 daemon /sessions/attach-by-id */
+  const openSessionByIdStable = useStableCallback((journalId: string, kindHint?: string, root?: string): void => {
+    if (journalId === '') return;
+    if (openLiveSeatStable(journalId)) return;
+    const conn = connRef.current;
+    if (conn === null) return;
+    beginOpeningSessionStable(journalId, root ?? '');
+    const p =
+      typeof conn.attachById === 'function'
+        ? conn.attachById(journalId)
+        : kindHint === 'sunx'
+          ? conn.attachSunx(journalId)
+          : Promise.reject(new Error('attachById unavailable'));
+    void p.then(
+      (r) => openSession(r.sessionId, r.root || root || '', journalId, false, r.kind ?? kindHint),
+      failOpeningSessionStable,
+    );
+  });
   /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H);
    *  4A-5:mergedAgentActivities 自 services 解耦,经 AgentActivitiesContext 下发——子智能体桶
    *  高频整替只重渲染 'agent' 订阅页签,不再打穿全页签体 memo */
@@ -967,6 +987,7 @@ function AppShell(): JSX.Element {
     sideSinkFor,
     sideReleased,
     openSunxInstance,
+    openSessionByIdStable,
     groupChatId,
     onOpenSunxGroupChat: openSunxGroupChat,
     onCloseSunxGroupChat: closeSunxGroupChat,
