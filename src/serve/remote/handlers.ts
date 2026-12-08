@@ -235,27 +235,21 @@ export function handleHostsDelete(io: RemoteHostsHandlerIo, res: http.ServerResp
 }
 
 /**
- * POST /remote/hosts/:id/test——连接测试(test 面引用计数硬约束,头注裁定逐字):
- * 已 ready 只探状态不拆线(channelIfReady 命中即 200,零 ensure/release/零通道调用);未连才
- * ensure+立即 release(引用归零,闲置窗到期自然收线;release 前**顺路探测远端系统描述**
- * `uname -sr` 回填档案 os 字段——2026-12-07 用户裁定主机卡片展示系统版本,失败静默不挡结论)。
- * 归一化错误(pool 内 normalizeSSHConnectError)400 透出。os 回填时广播 remote-hosts 帧(GUI 刷新)。
+ * POST /remote/hosts/:id/test——重建连接(2026-12-08 用户裁定「测试连接不是测一下联通性,
+ * 应该改成重建连接,走一遍完整的初始化流程;初始化期间不能再次点击」):先 discard 拆现有连接
+ * (若有),再全链 ensure——SSH 握手/TOFU/环境探测/自动安装/server 部署/握手各阶段经 hooks
+ * 镜像广播(GUI 卡片逐行流式),完成即 release(引用归零,闲置窗语义)+顺路探测远端系统描述
+ * 回填档案 os 字段(失败静默不挡结论)。归一化错误 400 透出。
  */
 export async function handleHostsTest(io: RemoteHostsHandlerIo, res: http.ServerResponse, id: string): Promise<void> {
   if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
   if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: `远程主机档案不存在:${id}` });
-  if (io.pool.channelIfReady(id) !== undefined) {
-    // 快路径(已连接在座):重置台账为单条结论+广播(2026-12-08 用户裁定「点击测试连接没有
-    // 反应」——在座臂也要有本轮反馈,GUI 阶段行即时刷新)
-    io.pool.noteStages?.(id, 'ok', '已连接,连接正常');
-    return io.send(res, 200, { ok: true, state: 'ready' as const });
-  }
   if (io.pool.ensure === undefined) {
     return io.send(res, 400, { ok: false, error: `远程主机未连接(${id}):当前连接池不支持按需连接` });
   }
   try {
-    // 阶段事件镜像回调:每阶段推 remote-hosts 广播帧(GUI 卡片逐行流式渲染测试过程,
-    // 2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上到下显示」)
+    // 重建:先拆现有连接(在座 server 进程随通道终结),再走全链初始化——阶段广播逐行上卡
+    io.pool.discard?.(id);
     const ch = await io.pool.ensure(id, { onStage: () => io.broadcast?.() });
     const os = await probeRemoteOs(ch);
     if (os !== undefined && io.hosts.get(id)?.os !== os) {

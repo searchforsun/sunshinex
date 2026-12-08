@@ -3939,8 +3939,17 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .sx-turn-confirm-actions button.sx-danger-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--err-solid) 88%, #fff); }
 .sx-turn-confirm-files { list-style: none; margin: 0; padding: 6px 8px; max-height: 160px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); font: calc(14px * var(--fz)) var(--font-mono); }
 .sx-turn-confirm-files li { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; overflow-wrap: anywhere; }
+.sx-turn-confirm-files li { align-items: center; }
+/* 引用行复制钮(2026-12-08 用户裁定「右侧复制按钮看不到」):sx-sess-card-copy 默认 opacity 0
+   (悬浮卡 hover 显形语义)——弹窗内恒显,次级色 hover 提亮 */
+.sx-turn-confirm-files .sx-sess-card-copy { opacity: 1; color: var(--fg-secondary); }
+.sx-turn-confirm-files .sx-sess-card-copy:hover { color: var(--fg); }
 /* 勾选行(2026-12-08 用户裁定「优化微调」:勾选排版收类,去调用面 inline style) */
 .sx-turn-confirm-check { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }
+/* 中性确认钮(2026-12-08 用户裁定「移除按钮应该是黑色的」):黑实心,与破坏性红钮
+   (sx-danger-solid)成对——非破坏性主确认用黑 */
+.sx-confirm-solid { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }
+.sx-confirm-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
 .sx-turn-confirm-tag { flex: none; color: var(--fg-secondary); font-family: inherit; }
 /* 确认弹窗按钮栏=EditorModal 尾栏同构（2026-11-24 用户报障「删除弹窗按钮离边框太远,和其他
    弹窗不一致」:旧值在 460px 弹窗侧衬 24px(嵌 body 12px 时)/rewind 面 12px 三面三个值——
@@ -6021,7 +6030,7 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .dp-src-dot.is-ready { color: var(--ok); }
 .dp-src-dot.is-idle { color: var(--fg-secondary); }
 .dp-src-dot.is-error { color: var(--err); }
-.dp-src-main { flex: none; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-src-main { flex: none; /* 2026-12-08 用户裁定「主机名称不要单独加粗」:常规字重 */ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dp-src-sub { margin-left: auto; color: var(--fg-secondary); font-size: calc(12px * var(--fz)); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dp-add-row { color: var(--fg-secondary); }
 .dp-add-row:hover { color: var(--fg); }
@@ -6097,6 +6106,8 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
    顶齐(2026-12-08 用户裁定「不要居中,就正常显示在源文件夹下面」:行贴标签下方,余量留下方) */
 .sx-pcd-zone { min-height: 120px; }
 .sx-pcd-picked.sx-pcd-zone { align-items: flex-start; }
+.sx-pcd-picked.sx-pcd-zone > svg { margin-top: 10px; } /* 文件夹图标相对 34px 盒光学居中 */
+.sx-pcd-picked.sx-pcd-zone .sx-pcd-repick { margin-top: 2px; } /* 更换钮同光学对齐 */
 .sx-pcd-src:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); background: color-mix(in srgb, var(--fg) 3%, var(--surface-soft)); }
 .sx-pcd-src:disabled { opacity: 0.55; cursor: default; }
 .sx-pcd-src-main { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }

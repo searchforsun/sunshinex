@@ -462,7 +462,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
               </button>
               <button
                 type="button"
-                className={removeDlg.deleteSessions ? 'sx-danger-solid' : ''}
+                className={removeDlg.deleteSessions ? 'sx-danger-solid' : 'sx-confirm-solid'}
                 onClick={() => {
                   onRemoveWorkspace(removeDlg.slug, removeDlg.deleteSessions);
                   setRemoveDlg(null);

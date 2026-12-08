@@ -67,7 +67,7 @@ export interface ProjectCreateConn {
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
   /** 项目引用面/注销(2026-12-08 用户裁定「通道 sunx 项目 欢迎页各个地方组件统一」:通道表单
    *  project.conn 穿线给内嵌 ProjectSelect 的行菜单删除项;缺席=删除项降级隐藏) */
-  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; time: string }> }; channels: Array<{ name: string; platform: string }> }>;
+  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string }> }; channels: Array<{ name: string; platform: string }> }>;
   deleteWorkspace?(slug: string): Promise<{ ok: true }>;
 }
 

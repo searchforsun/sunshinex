@@ -196,12 +196,12 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     };
     render(<RemoteHostsPane conn={conn} />);
     await screen.findByText('web-01');
-    const testBtn = screen.getByRole('button', { name: bi('Test connection web-01', '测试连接 web-01') }) as HTMLButtonElement;
+    const testBtn = screen.getByRole('button', { name: bi('Rebuild connection web-01', '重建连接 web-01') }) as HTMLButtonElement;
     fireEvent.click(testBtn);
     expect(testBtn.disabled).toBe(true); // 在途禁再发
     fireEvent.click(testBtn); // 双击只发一次
     releaseTest!();
-    await waitFor(() => expect((screen.getByRole('button', { name: bi('Test connection web-01', '测试连接 web-01') }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole('button', { name: bi('Rebuild connection web-01', '重建连接 web-01') }) as HTMLButtonElement).disabled).toBe(false));
     expect(testSpy).toHaveBeenCalledTimes(1);
     expect(hostsCalls.length).toBeGreaterThanOrEqual(2); // 成功 → 清单重拉(池观测 ready 刷点)
   });
@@ -209,8 +209,8 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
   it('测试钮失败:只落状态标不铺错误文案(2026-12-07 用户裁定;池 error 投影经重拉上卡,原因悬停状态点可见)', async () => {
     setup({ testReject: new Error('连接失败:认证方式全部尝试失败') });
     await screen.findByText('web-01');
-    fireEvent.click(screen.getByRole('button', { name: bi('Test connection web-01', '测试连接 web-01') }));
-    await waitFor(() => expect((screen.getByRole('button', { name: bi('Test connection web-01', '测试连接 web-01') }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: bi('Rebuild connection web-01', '重建连接 web-01') }));
+    await waitFor(() => expect((screen.getByRole('button', { name: bi('Rebuild connection web-01', '重建连接 web-01') }) as HTMLButtonElement).disabled).toBe(false));
     // 卡内不出现测试失败文案(连接态错误只落状态点;db-01 fixture 的池观测 error 行不涉此文案)
     expect(screen.queryAllByRole('alert').some((a) => a.textContent?.includes('连接失败:认证方式全部尝试失败'))).toBe(false);
   });

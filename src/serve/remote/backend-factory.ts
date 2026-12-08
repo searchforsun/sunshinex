@@ -36,8 +36,6 @@ export interface RemoteBackendPool {
   /** 取连接(引用计数 +1;失败抛归一化中文错误,含「档案不存在/已禁用」前置门);hooks.onStage
    *  =阶段事件镜像(测试面注入逐阶段回调,后台重连不注入) */
   ensure?(hostId: string, hooks?: { onStage?: (stage: RemoteTestStage) => void }): Promise<RemoteChannel>;
-  /** 测试面快路径阶段重置(ready 在座臂:重置台账单条结果+广播;可选——假池缺席静默) */
-  noteStages?(hostId: string, level: 'ok' | 'run' | 'err', msg: string): void;
   /** 释放一个引用(ensure 配对) */
   release?(hostId: string): void;
   /** 单主机拆线(Task 10):DELETE 主机档案后立即收线;假池可缺席 */

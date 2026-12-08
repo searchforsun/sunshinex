@@ -562,14 +562,6 @@ export class ConnectionPool {
     return entry.channel;
   }
 
-  /** 测试面快路径阶段重置(2026-12-08 用户裁定「点击测试连接没有反应」:ready 在座臂原直返
-   *  200 零反馈——重置台账为单条结果行+广播,GUI 立即看到本轮测试结论)。未知 id 静默。 */
-  noteStages(hostId: string, level: 'ok' | 'run' | 'err', msg: string): void {
-    const entry = this.entries.get(hostId);
-    if (entry === undefined) return;
-    entry.stages = [{ msg, level, ts: Date.now() }];
-    this.opts.onHostEvent?.();
-  }
 
   stateOf(hostId: string): PoolEntryState {
     const entry = this.entries.get(hostId);

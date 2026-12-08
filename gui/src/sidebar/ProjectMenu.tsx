@@ -104,7 +104,7 @@ export interface ProjectMenuConn {
   hideWorkspace(slug: string, deleteSessions?: boolean): Promise<void>;
   /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」;
    *  ProjectSelect 行菜单删除项数据源;缺席=删除项降级隐藏) */
-  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; time: string }> }; channels: Array<{ name: string; platform: string }> }>;
+  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string }> }; channels: Array<{ name: string; platform: string }> }>;
   /** 2026-10-24 用户裁定:会话行 hover tooltip 分支信息(source=gitBranches.current) */
   gitBranches(root: string): Promise<{ current: string; branches: string[] }>;
   /** attach:daemon 可能收编同 journal 在座会话(运行中刷新恢复)——返回**实际** sessionId */

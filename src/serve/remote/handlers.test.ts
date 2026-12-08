@@ -289,8 +289,8 @@ describe('remote handlers — PATCH/DELETE :id', () => {
   });
 });
 
-describe('remote handlers — POST :id/test(test 面引用计数硬约束)', () => {
-  test('ready 只探状态不拆线:channelIfReady 命中即 200,零 ensure/零 release/零通道调用', async () => {
+describe('remote handlers — POST :id/test(重建连接语义,2026-12-08 用户裁定)', () => {
+  test('重建:ready 在座也 discard 拆线→全链 ensure→release(完整初始化流程,非只探状态)', async () => {
     const hosts = tmpStore();
     const h = hosts.add({ name: 'H', host: 'u@h', auth: 'agent', enabled: true });
     const ch = fakeChannel([]);
@@ -300,10 +300,10 @@ describe('remote handlers — POST :id/test(test 面引用计数硬约束)', () 
     const { io, sent } = fakeIo(hosts, pool);
     await handleHostsTest(io, NULL_RES, h.id);
     assert.deepEqual(sent, [{ status: 200, body: { ok: true, state: 'ready' } }]);
-    assert.deepEqual(pool.ensures, [], 'ready 面 ensure 零调用(60s 闲置窗不因 test 拆线)');
-    assert.deepEqual(pool.releases, [], 'release 零调用');
-    assert.equal(pingCalls, 0, '探状态=零通道调用(不拆线)');
-    assert.deepEqual(pool.discards, []);
+    assert.deepEqual(pool.discards, [h.id], '重建=先拆现有连接');
+    assert.deepEqual(pool.ensures, [h.id], '拆后全链 ensure(完整初始化流程)');
+    assert.deepEqual(pool.releases, [h.id], 'ensure 后立即 release');
+    assert.deepEqual(pool.refsOf(h.id), 0, '引用归零');
   });
 
   test('未连 ensure+立即 release:refs 配对归零;失败 400 归一化文案透出', async () => {

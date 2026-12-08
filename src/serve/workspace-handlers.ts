@@ -9,7 +9,7 @@ import { clearAppGuiStatePointer, removePinsByRoot } from './app-state-handlers'
 import { writeJsonAtomic } from '../catalog/io';
 import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './session-lifecycle';
 import { readHiddenSlugs } from './workspace-registry';
-import { listSessions } from '../session/journal';
+import { listSessions, readSessionMeta } from '../session/journal';
 import { isRemoteRoot, parseRemoteRoot, remotePathStrict, remoteRootOf } from '../config/root-scheme';
 import type { WorkspaceRow } from './daemon';
 
@@ -286,15 +286,15 @@ export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMe
   }
   const dataDir = path.join(projectsRoot(), slug, 'data');
   const metas = listSessions(dataDir);
-  // 会话行(2026-12-08 用户裁定「标题弱如 1,用户怎么找」扩展):标题+更新时刻(弱标题如「1」
-  // 靠时刻分辨);时间本地格式 MM-DD HH:mm。截前 20 条防超长项目撑爆弹窗
-  const stamp = (ms: number): string => {
-    const d = new Date(ms);
-    const p = (n: number): string => String(n).padStart(2, '0');
-    return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  };
-  const items = metas
-    .map((m) => ({ title: (m.firstUser ?? '').trim() || '未命名会话', time: stamp(m.updatedAt) }));
+  // 会话行(2026-12-08 用户裁定「不要时间,加副标题后缀:是项目会话/SUNX 会话/通道会话」+
+  // 「会话名称要最新」):标题=meta.title(改名/最新)优先回落首条摘要;副标题=承载形态
+  // (sidecar kind/channel 出生标记)。截前 20 条防超长项目撑爆弹窗
+  const items = metas.slice(0, 20).map((m) => {
+    const meta = readSessionMeta(dataDir, m.id);
+    const title = (meta.title ?? m.firstUser ?? '').trim() || '未命名会话';
+    const kind = meta.channel !== undefined && meta.channel !== '' ? 'channel' : meta.kind === 'sunx' ? 'sunx' : 'project';
+    return { title, kind };
+  });
   const channels = (io.channelRoots?.() ?? [])
     .filter((c) => c.root !== undefined && c.root === root)
     .map((c) => ({ name: c.name, platform: c.platform }));

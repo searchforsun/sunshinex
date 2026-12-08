@@ -182,8 +182,8 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   <button
                     type="button"
                     className="sx-iconbtn"
-                    aria-label={`${t('Test connection', '测试连接')} ${h.name}`}
-                    data-tip={t('Test connection', '测试连接')}
+                    aria-label={`${t('Rebuild connection', '重建连接')} ${h.name}`}
+                    data-tip={t('Rebuild connection', '重建连接')}
                     disabled={busyId !== null}
                     onClick={() => testHost(h)}
                   >
