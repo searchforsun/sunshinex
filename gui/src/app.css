@@ -1399,7 +1399,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   height: 26px; width: 100%; box-sizing: border-box; padding: 0 8px;
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--surface); color: var(--fg);
-  font-size: calc(14px * var(--fz)); font-weight: 500; outline: none;
+  font-size: calc(14px * var(--fz)); outline: none;
+  /* 2026-12-09 用户实测「重命名会话输入怎么加粗」:500 是内联改标题时代的标题字重遗留,
+     内联退役后类被重命名弹窗复用,随常规字重 */
 }
 
 /* ===== G10-C8 侧栏几何统一:行盒一致(左右内缩 8px/高 32/radius-md),hover 全同形;
