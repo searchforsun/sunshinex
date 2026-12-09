@@ -9,7 +9,12 @@ test('stableSegmentOf: ENTITY_REF_LINE 紧随 IMAGE_PLACEMENT_LINE，且全英�
   const lines = a.split('\n');
   assert.equal(lines.indexOf(ENTITY_REF_LINE), lines.indexOf(IMAGE_PLACEMENT_LINE) + 1);
   assert.ok(!/[\u4e00-\u9fa5]/.test(ENTITY_REF_LINE), '提示词恒英文单语');
-  for (const needle of ['.jsonl', 'subagent:', 'member:', 'team:', 'bg:', 'tasks/<task_id>.log']) {
+  for (const needle of ['.jsonl', 'session:', 'subagent:', 'member:', 'team:', 'board:', 'bg:']) {
     assert.ok(ENTITY_REF_LINE.includes(needle), `应包含关键契约标记 ${needle}`);
   }
+  // 2026-12-09 二轮精简锚：不复活示例路径与 .log 位置说明（dataDirLine 已承载任务日志位置）,
+  // 行长受控（系统提示词重量纪律）
+  assert.ok(!ENTITY_REF_LINE.includes('for example'), '不保留具体示例路径（砍示例,防误导）');
+  assert.ok(!ENTITY_REF_LINE.includes('.log'), '.log 位置说明退役（dataDirLine 单点承载）');
+  assert.ok(ENTITY_REF_LINE.length < 500, `行长精简受控（实际 ${ENTITY_REF_LINE.length} 字符）`);
 });

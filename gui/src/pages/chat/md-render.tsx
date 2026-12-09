@@ -24,7 +24,7 @@ import { useCopyFeedback } from '../../use-copy-feedback';
 import { TipButton } from './RunFooter';
 import { ImageLightbox } from '../../ImageLightbox';
 import { PENDING_IMAGE_SRC } from './stream-md';
-import { EntityLinkChip, parseEntityHref, TaskKindResolverContext } from './entity-ref';
+import { EntityLinkChip, parseEntityHref } from './entity-ref';
 
 /** md 渲染插件单点(2026-10-25 用户报障「数学公式没有渲染」+「特殊显示未渲染」):
  *  remark:gfm+math;rehype:raw(行内 HTML 如 <u>)+mark(==高亮==,自写文本切分;~下标~^上标^与 GFM 单波浪删除线语法冲突,不收录)+
@@ -340,13 +340,12 @@ function childrenTextOf(node: ReactNode): string {
 }
 
 function MdLinkA(props: { href?: string; children?: ReactNode; onOpenFile?: (p: string) => void; isDir?: (p: string) => boolean; onOpenDirectory?: (p: string) => void }): JSX.Element {
-  const resolveTaskKind = useContext(TaskKindResolverContext);
   const href = props.href ?? '';
   const labelText = childrenTextOf(props.children).trim();
   // 2026-12-09 实体芯片拦截：会话 .jsonl 绝对路径（含群聊 room.jsonl）及 session:/sunx:/channel:/
-  // remote:/group:/subagent:/member:/team:/board:/bg: 协议（与本会话 tasks/<id>.log）优先渲染为
-  // 带类型图标前缀的可点击实体芯片，不落普通文件芯片
-  const entity = href !== '' ? parseEntityHref(href, { label: labelText, resolveTaskKind: resolveTaskKind ?? undefined }) : null;
+  // remote:/group:/subagent:/member:/team:/board:/bg: 协议优先渲染为带类型图标前缀的可点击实体
+  // 芯片；普通文件（含 <dataDir>/tasks/<task_id>.log 任务日志——日志即普通文件）回落文件芯片
+  const entity = href !== '' ? parseEntityHref(href, { label: labelText }) : null;
   if (entity !== null) {
     return <EntityLinkChip entity={entity} label={labelText !== '' ? labelText : entity.label} />;
   }

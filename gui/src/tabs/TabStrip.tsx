@@ -7,7 +7,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, FileText, ChevronsDown, Globe, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { X, Plus, FileText, ChevronsDown, Globe, PanelLeft } from 'lucide-react';
 import { t } from '../i18n';
 import { zoomScale } from '../ui-zoom';
 import { FileIcon, hasFileTypeIcon } from '../file-icon';
@@ -188,8 +188,9 @@ export function TabStrip(props: TabStripProps): JSX.Element {
 
   return (
     <div className="sx-tabstrip" ref={rootRef} style={stripStyle} data-tip={stripTitle} data-drag-band>
-      {/* 2026-12-09 主区覆盖开关(2026-12-09 用户复裁定「放最左侧,在搜索钮左边」):点击隐藏/还原
-          主对话区,侧栏占满余宽;图标随态翻转(PanelLeftClose=可覆盖 / PanelLeftOpen=可还原) */}
+      {/* 2026-12-09 主区覆盖开关(2026-12-09 用户复裁定「放最左侧,在搜索钮左边」;2026-12-09 二轮
+          「图标用已有 [|] 同款,不要里面的箭头」:与窗控簇侧栏开关同一 PanelLeft 字形,态由 tooltip 区分):
+          点击隐藏/还原主对话区,侧栏占满余宽 */}
       {mainToggle !== undefined && (
         <div style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}>
           <button
@@ -199,7 +200,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
             data-tip={mainToggle.hidden ? t('Show main chat', '显示主对话') : t('Cover main chat', '覆盖主对话')}
             onClick={mainToggle.onToggle}
           >
-            {mainToggle.hidden ? <PanelLeftOpen size={15} strokeWidth={1.75} /> : <PanelLeftClose size={15} strokeWidth={1.75} />}
+            <PanelLeft size={15} strokeWidth={1.75} />
           </button>
         </div>
       )}

@@ -5,32 +5,22 @@ import { useDeveloperMode } from '../developer-mode';
 import { cmdDescOf } from '../CommandPalette';
 import { IMAGE_ACCEPT } from '../images';
 import { FileIcon } from '../file-icon';
-import { pathBasename } from '../ui-util';
-import { isRemoteRoot } from '../root-scheme';
-import type { SessionRow, SunxGroupRow, WorkspaceRow } from '../connection-types';
-import {
-  EntityChipIcon,
-  entityTipOf,
-  registerSessionMetaHint,
-  type EntityRef,
-} from '../pages/chat/entity-ref';
+import { EntityChipIcon, type EntityRef } from '../pages/chat/entity-ref';
+import { useSessionPicks, type SessionPicksConn } from './use-session-picks';
 
 /**
  * 「+」附加面板(G12 统一 composer):浮在输入卡上方、与卡同宽(absolute left/right 0,锚
- * `.sx-composer`,经 ComposerCard overlays 槽渲染)。六区列表:
- * - 附件(2026-10-26 图片功能,置首):图片选择——系统文件资源管理器(input type=file
- *   accept=image/*),多选;调用面 onAttachImages 承接装载与 ≤8 张钳制。欢迎页不传不渲染;
- * - 命令:GET /commands,点击插入 `/cmd `(回车执行——会话内走 / 命令通道);
- * - 技能:GET /settings/skills 三源(project/user/learned)按 id 去重合并,点击插入 `/<id>`
- *   (G14.213 skills 纯文本语义:不再走 /skill <id> 命令形态——daemon 已 400);
- * - 智能体(2026-11-05 用户裁定,与技能区同构):agentsView 内置四角色+两级注册表生效集
- *   (builtin-first 去重),点击插入 `$<id> `——$ 软引用纯文本,提交链零改动;
- * - 智能体团队(同上):teamsView 生效集,点击插入 `#<id> `;
- * - 文件:仅会话内(sessionId 在场)——GET /session/:id/tree 逐级浏览工作区目录,点击文件插入
- *   相对路径;欢迎页无会话不渲染此区。
- * 插入即收口:调用面 onInsert 负责落文本+关面板+焦点回输入框。
+ * `.sx-composer`,经 ComposerCard overlays 槽渲染)。分区列表:
+ * - 附件(2026-10-26 图片功能,置首):图片选择——系统文件资源管理器,多选;欢迎页不传不渲染;
+ * - 会话(2026-12-09):左侧菜单同源全域会话+群聊(use-session-picks 单点),带筛选,点击插实体芯片;
+ * - 子智能体/智能体团队(2026-11-05 目录面;2026-12-09 用户裁定「提前」恒显):agentsView/teamsView
+ *   生效集,点击插 `$<id> `/`#<id> ` 软引用(模型契约不变);
+ * - 后台命令(2026-12-09 用户裁定「单独分出」):本会话运行实例,点击插实体芯片开右栏页签;
+ * - 命令/技能(2026-11-17 普通态收起,/ 键盘直达不变);
+ * - 文件:仅会话内(sessionId 在场);欢迎页无会话不渲染此区。
+ * 插入即收口:调用面 onInsert/onInsertEntity 负责落文本/芯片+关面板+焦点回输入框。
  */
-interface PlusPanelConn {
+interface PlusPanelConn extends SessionPicksConn {
   commands(): Promise<{ commands: string[]; descriptions: Record<string, string>; supported: string[] }>;
   skillsGroups(root?: string): Promise<{
     groups: Array<{ source: string; skills: Array<{ id: string; name?: string; description?: string; disabled?: boolean }> }>;
@@ -41,14 +31,6 @@ interface PlusPanelConn {
   tree(sessionId: string, path?: string): Promise<{ entries: Array<{ name: string; kind: 'dir' | 'file' }>; truncated?: boolean }>;
   /** G14.128 工作区文件索引(文件区平铺:名+相对目录,最近改动优先);缺省回落 tree 浏览 */
   workspaceFiles?(root: string): Promise<{ files: Array<{ path: string; mtime: number }> }>;
-  /** 2026-12-09 会话选择区数据源（与左侧菜单同源，可选——桩面缺席即不拉取） */
-  workspaces?(): Promise<Array<Omit<WorkspaceRow, 'mtime'> & { mtime?: number }>>;
-  sessionsOf?(root: string): Promise<SessionRow[]>;
-  recentSessions?(): Promise<Array<SessionRow & { root: string; slug: string }>>;
-  sunxSessions?(): Promise<SessionRow[]>;
-  sunxGroups?(): Promise<SunxGroupRow[]>;
-  channelSessions?(): Promise<SessionRow[]>;
-  settingsChannels?(): Promise<{ channels: Array<{ id: string; name?: string; platform?: string }> }>;
 }
 
 function parentOf(path: string): string {
@@ -67,7 +49,7 @@ export function ComposerPlusPanel({
   onInsert,
   onInsertEntity,
   currentJournalId,
-  sessionEntities,
+  bgCommands,
   onAttachImages,
   excludeCommands,
   extraCommands,
@@ -79,12 +61,12 @@ export function ComposerPlusPanel({
   /** 工作区 root(skills 的 project 组源);缺省只拉 user/learned */
   root?: string;
   onInsert: (text: string) => void;
-  /** 2026-12-09 选择会话 / 群聊 / 本会话子智能体或后台命令，插入可点实体 chip */
+  /** 2026-12-09 选择会话 / 群聊 / 本会话后台命令，插入可点实体 chip */
   onInsertEntity?: (ref: EntityRef) => void;
   /** 当前会话 journalId（会话选择列表自动排除自身） */
   currentJournalId?: string;
-  /** 当前会话实时实体清单（同步/异步子智能体、团队成员/团队、后台命令） */
-  sessionEntities?: readonly EntityRef[];
+  /** 当前会话后台命令清单（bgCommands 独立分区数据源；子智能体/团队引用由 $/# 面板承载） */
+  bgCommands?: readonly EntityRef[];
   /** 图片附件(2026-10-26 置首区):文件选择承接(装载+钳制在调用面);未配不渲染附件区 */
   onAttachImages?: (files: File[]) => void;
   /** 命令区剔除项（群聊页 Sunx 无计划模式：'/plan' 不进 + 面板；普通会话缺省零变化） */
@@ -236,162 +218,9 @@ export function ComposerPlusPanel({
     };
   }, [conn, root]);
 
-  /** 2026-12-09 左侧菜单会话清单（项目/最近/SUNX/群聊/通道同源聚合，排除归档与自身，按最近活动降序） */
-  interface SessionPickItem {
-    readonly ref: EntityRef;
-    readonly source: string;
-    readonly updatedAt: number;
-  }
-  const canPickSessions =
-    onInsertEntity !== undefined &&
-    (conn.recentSessions !== undefined ||
-      conn.workspaces !== undefined ||
-      conn.sunxSessions !== undefined ||
-      conn.channelSessions !== undefined);
-  const [sessionPicks, setSessionPicks] = useState<SessionPickItem[] | null>(null);
+  /** 2026-12-09 左侧菜单会话清单（use-session-picks 共享 hook 单点：＋ 面板与 @ 面板同源） */
+  const sessionPicks = useSessionPicks(conn, currentJournalId);
   const [sessionQuery, setSessionQuery] = useState('');
-  useEffect(() => {
-    if (!canPickSessions) {
-      setSessionPicks(null);
-      return;
-    }
-    let alive = true;
-    void (async () => {
-      const [wsRes, recRes, sunxRes, grpRes, chanRes, chanCfgRes] = await Promise.all([
-        conn.workspaces?.().catch(() => [] as Array<Omit<WorkspaceRow, 'mtime'> & { mtime?: number }>) ?? Promise.resolve([] as Array<Omit<WorkspaceRow, 'mtime'> & { mtime?: number }>),
-        conn.recentSessions?.().catch(() => [] as Array<SessionRow & { root: string; slug: string }>) ?? Promise.resolve([]),
-        conn.sunxSessions?.().catch(() => [] as SessionRow[]) ?? Promise.resolve([]),
-        conn.sunxGroups?.().catch(() => [] as SunxGroupRow[]) ?? Promise.resolve([]),
-        conn.channelSessions?.().catch(() => [] as SessionRow[]) ?? Promise.resolve([]),
-        conn.settingsChannels?.().catch(() => ({ channels: [] as Array<{ id: string; name?: string; platform?: string }> })) ?? Promise.resolve({ channels: [] }),
-      ]);
-      const wsTargets = wsRes
-        .filter((w) => w.hidden !== true && w.sessionCount > 0 && w.root !== undefined && w.root !== '' && pathBasename(w.root) !== 'sunshinex-default')
-        .sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))
-        .slice(0, 16);
-      const wsSessions =
-        conn.sessionsOf !== undefined
-          ? await Promise.all(
-              wsTargets.map((w) =>
-                conn
-                  .sessionsOf!(w.root!)
-                  .then((rows) => ({ ws: w, rows }))
-                  .catch(() => ({ ws: w, rows: [] as SessionRow[] })),
-              ),
-            )
-          : [];
-      if (!alive) return;
-
-      const byKey = new Map<string, SessionPickItem>();
-      const push = (item: SessionPickItem): void => {
-        if (currentJournalId !== undefined && currentJournalId !== '' && item.ref.id === currentJournalId) return;
-        const k = `${item.ref.kind === 'group' ? 'group' : 'sess'}:${item.ref.id}`;
-        const prev = byKey.get(k);
-        if (prev === undefined || item.updatedAt > prev.updatedAt) {
-          byKey.set(k, item);
-        }
-        registerSessionMetaHint(item.ref.id, {
-          kind: item.ref.kind,
-          ...(item.ref.platform !== undefined ? { platform: item.ref.platform } : {}),
-          title: item.ref.label,
-          ...(item.ref.file !== undefined ? { file: item.ref.file } : {}),
-        });
-      };
-
-      const groupNameById = new Map(grpRes.map((g) => [g.id, g.name]));
-      const chanMetaById = new Map(chanCfgRes.channels.map((c) => [c.id, c]));
-
-      for (const { ws, rows } of wsSessions) {
-        const wsLabel = ws.name !== undefined && ws.name !== '' ? ws.name : pathBasename(ws.root ?? ws.slug);
-        const kind: EntityRef['kind'] = ws.kind === 'remote' || isRemoteRoot(ws.root ?? '') ? 'remote' : 'session';
-        for (const r of rows) {
-          if (r.archived === true) continue;
-          const label = r.title ?? r.firstUser ?? t('New session', '新会话');
-          push({
-            ref: {
-              kind,
-              id: r.id,
-              label,
-              ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
-              root: r.root ?? ws.root,
-            },
-            source: ws.hostName !== undefined && ws.hostName !== '' ? `${wsLabel} · ${ws.hostName}` : wsLabel,
-            updatedAt: r.updatedAt,
-          });
-        }
-      }
-      for (const r of recRes) {
-        if (r.archived === true) continue;
-        const label = r.title ?? r.firstUser ?? t('New session', '新会话');
-        const kind: EntityRef['kind'] =
-          r.kind === 'sunx' ? 'sunx' : r.kind === 'channel' ? 'channel' : isRemoteRoot(r.root) ? 'remote' : 'session';
-        push({
-          ref: {
-            kind,
-            id: r.id,
-            label,
-            ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
-            root: r.root,
-          },
-          source: t('Recents', '最近会话'),
-          updatedAt: r.updatedAt,
-        });
-      }
-      for (const r of sunxRes) {
-        if (r.archived === true) continue;
-        const label = r.title ?? r.firstUser ?? t('New session', '新会话');
-        const gName = r.groupId !== undefined ? groupNameById.get(r.groupId) : undefined;
-        push({
-          ref: {
-            kind: 'sunx',
-            id: r.id,
-            label,
-            ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
-            ...(r.root !== undefined ? { root: r.root } : {}),
-          },
-          source: gName !== undefined && gName !== '' ? `SUNX · ${gName}` : 'SUNX',
-          updatedAt: r.updatedAt,
-        });
-      }
-      for (const g of grpRes) {
-        if (g.isDefault === true && (g.memberCount ?? 0) === 0) continue;
-        push({
-          ref: {
-            kind: 'group',
-            id: g.id,
-            label: g.name,
-            ...(g.file !== undefined && g.file !== '' ? { file: g.file } : {}),
-          },
-          source: t('SUNX group', 'SUNX 群聊'),
-          updatedAt: g.lastMessageAt ?? g.updatedAt ?? g.createdAt ?? 0,
-        });
-      }
-      for (const r of chanRes) {
-        if (r.archived === true) continue;
-        const label = r.title ?? r.firstUser ?? t('New session', '新会话');
-        const cfg = r.channel !== undefined ? chanMetaById.get(r.channel) : undefined;
-        push({
-          ref: {
-            kind: 'channel',
-            id: r.id,
-            label,
-            ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
-            ...(cfg?.platform !== undefined ? { platform: cfg.platform } : {}),
-            ...(r.root !== undefined ? { root: r.root } : {}),
-          },
-          source: cfg?.name ?? r.channel ?? t('Channel', '通道'),
-          updatedAt: r.updatedAt,
-        });
-      }
-
-      const list = [...byKey.values()].sort((a, b) => b.updatedAt - a.updatedAt);
-      setSessionPicks(list);
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [canPickSessions, conn, currentJournalId]);
-
   const filteredSessions = useMemo(() => {
     if (sessionPicks === null) return null;
     const q = sessionQuery.trim().toLowerCase();
@@ -449,8 +278,8 @@ export function ComposerPlusPanel({
           />
         </>
       )}
-      {/* 2026-12-09 会话引用区（普通态常显，拉取左侧菜单全部会话与群聊，点击插入可点芯片） */}
-      {canPickSessions && onInsertEntity !== undefined && (
+      {/* 2026-12-09 会话引用区（普通态常显，use-session-picks 单点聚合，点击插入可点芯片） */}
+      {onInsertEntity !== undefined && sessionPicks !== null && (
         <>
           <div className="sx-plus-sec">{t('Sessions', '会话')}</div>
           {sessionPicks !== null && sessionPicks.length > 6 && (
@@ -476,7 +305,6 @@ export function ComposerPlusPanel({
               type="button"
               role="menuitem"
               className="sx-plus-row"
-              data-tip={entityTipOf(it.ref)}
               onClick={() => onInsertEntity(it.ref)}
             >
               <EntityChipIcon kind={it.ref.kind} platform={it.ref.platform} />
@@ -486,27 +314,53 @@ export function ComposerPlusPanel({
           ))}
         </>
       )}
-      {/* 2026-12-09 本会话子智能体 / 智能体团队 / 后台命令快捷引用区 */}
-      {onInsertEntity !== undefined && sessionEntities !== undefined && sessionEntities.length > 0 && (
+      {/* 2026-12-09 用户裁定「+ 中已有子智能体和团队,将他们提前,后台命令单独分出」：
+          目录子智能体/智能体团队分区提前至会话区后（恒显,不再折叠）；行只显显示名——
+          id 不上屏(用户裁定「用户不关心 id」)。点击仍插 `$<id> `/`#<id> ` 软引用（模型契约不变） */}
+      {conn.agentsView !== undefined && (
         <>
-          <div className="sx-plus-sec">{t('Subagents & commands', '子智能体与后台命令')}</div>
-          {sessionEntities.map((ent) => (
+          <div className="sx-plus-sec">{t('Sub-agents', '子智能体')}</div>
+          {agents === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+          {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{t('No sub-agents', '暂无子智能体')}</div>}
+          {agents?.map((a) => (
+            <button key={`$${a.id}`} type="button" role="menuitem" className="sx-plus-row" onClick={() => onInsert(`$${a.id} `)}>
+              <span className="sx-plus-name">{a.name}</span>
+            </button>
+          ))}
+        </>
+      )}
+      {conn.teamsView !== undefined && (
+        <>
+          <div className="sx-plus-sec">{t('Agent Teams', '智能体团队')}</div>
+          {teams === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+          {teams !== null && teams.length === 0 && <div className="sx-plus-empty">{t('No teams', '暂无团队')}</div>}
+          {teams?.map((tm) => (
+            <button key={`#${tm.id}`} type="button" role="menuitem" className="sx-plus-row" onClick={() => onInsert(`#${tm.id} `)}>
+              <span className="sx-plus-name">{tm.name}</span>
+            </button>
+          ))}
+        </>
+      )}
+      {/* 后台命令独立分区（2026-12-09 用户裁定）：本会话运行实例 entity chip，点击开右栏后台命令页签；
+          子智能体运行实例不上 + （右栏子智能体页签承载,目录引用走上方分区/$/#） */}
+      {onInsertEntity !== undefined && bgCommands !== undefined && bgCommands.length > 0 && (
+        <>
+          <div className="sx-plus-sec">{t('Background commands', '后台命令')}</div>
+          {bgCommands.map((ent) => (
             <button
               key={`${ent.kind}:${ent.id}`}
               type="button"
               role="menuitem"
               className="sx-plus-row"
-              data-tip={entityTipOf(ent)}
               onClick={() => onInsertEntity(ent)}
             >
               <EntityChipIcon kind={ent.kind} platform={ent.platform} />
               <span className="sx-plus-name">{ent.label}</span>
-              <span className="sx-plus-desc">{ent.id}</span>
             </button>
           ))}
         </>
       )}
-      {/* 2026-11-17 裁定:命令/技能/子智能体/团队四分区普通态收起(逃生面:/ $ # 键盘直达不变) */}
+      {/* 2026-11-17 裁定:命令/技能分区普通态收起(逃生面:/ 键盘直达不变;子智能体/团队已提前恒显) */}
       {!dev && (
         <button type="button" role="menuitem" className="sx-plus-row" aria-expanded={showTools} onClick={() => setShowTools((v) => !v)}>
           {showTools ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />}
@@ -534,34 +388,6 @@ export function ComposerPlusPanel({
           <span className="sx-plus-desc">{s.desc}</span>
         </button>
       ))}
-      {/* 智能体/智能体团队区(2026-11-05 用户裁定:与技能区同构的实体分组,置于技能后)——
-          内置四角色+生效集(builtin-first 去重),点击插 `$<id> `/`#<id> `($ # 软引用纯文本) */}
-      {conn.agentsView !== undefined && (
-        <>
-          <div className="sx-plus-sec">{t('Sub-agents', '子智能体')}</div>
-          {agents === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
-          {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{t('No sub-agents', '暂无子智能体')}</div>}
-          {agents?.map((a) => (
-            <button key={`$${a.id}`} type="button" role="menuitem" className="sx-plus-row" data-tip={a.name} onClick={() => onInsert(`$${a.id} `)}>
-              <span className="sx-plus-name">{a.id}</span>
-              <span className="sx-plus-desc">{a.name}</span>
-            </button>
-          ))}
-        </>
-      )}
-      {conn.teamsView !== undefined && (
-        <>
-          <div className="sx-plus-sec">{t('Agent Teams', '智能体团队')}</div>
-          {teams === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
-          {teams !== null && teams.length === 0 && <div className="sx-plus-empty">{t('No teams', '暂无团队')}</div>}
-          {teams?.map((tm) => (
-            <button key={`#${tm.id}`} type="button" role="menuitem" className="sx-plus-row" data-tip={tm.name} onClick={() => onInsert(`#${tm.id} `)}>
-              <span className="sx-plus-name">{tm.id}</span>
-              <span className="sx-plus-desc">{tm.name}</span>
-            </button>
-          ))}
-        </>
-      )}
         </>
       )}
       {/* G14.128 文件区:root 索引在场即渲染(欢迎页也可用);否则会话内回落 tree 浏览 */}

@@ -3,7 +3,7 @@ import type { ClipboardEvent, CompositionEvent, Dispatch, FormEvent, KeyboardEve
 import type { Connection } from '../../connection';
 import type { CmdItem } from '../../CommandPalette';
 
-import { atomicRange, rankFileHits, slashTokenAt, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt } from './mention';
+import { atomicRange, fileHit, rankFileHits, slashTokenAt, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt, type AtEntityRow } from './mention';
 import type { RefEntries, RefPal } from './ref-palette';
 import { refPanelItems, refPickLabel, refTokenAt } from './ref-palette';
 import { slashItemsFor } from './use-command-palette';
@@ -44,6 +44,11 @@ export function useComposerKeys(deps: {
   readonly setFilePalActive: Dispatch<SetStateAction<number>>;
   /** 工作区文件索引懒加载（@ 面板每次命中即拉） */
   readonly loadWorkspaceFiles: () => Promise<string[]>;
+  /** 2026-12-09 @ 面板实体候选（会话/后台命令/板任务；子智能体与团队由 $/# 承载不入 @）。
+   *  可选——未传=纯文件面板（欢迎页/编辑卡/侧聊等既有面零变化） */
+  readonly atEntities?: ReadonlyArray<AtEntityRow>;
+  /** @ 实体行选中（键盘 Enter/点击同一分派）：替换 @query 区间为实体短芯片 */
+  readonly onPickAtEntity?: (row: AtEntityRow, anchor: { atFrom: number; queryLen: number }) => void;
   /** @短写 → 相对路径记账表（发送期 expandFileRefs 解析第一优先） */
   readonly pickRelRef: MutableRefObject<Map<string, string>>;
   /** $/# 引用面板态（agents-teams P1 Task 4，spec §3.2——形态/活性锚/键控全镜像 @ 面板） */
@@ -75,7 +80,7 @@ export function useComposerKeys(deps: {
   onSelectGuard: () => void;
 } {
   // conn/sessionId 随整行直跑分支退役(2026-11-06)自解构移除,接口字段保留(调用面零改)
-  const { input, setInput, inputRef, composingRef, filePal, setFilePal, filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, pickRelRef, refPal, setRefPal, refEntries, refActive, setRefActive, loadRefEntries, cmdData, setCmdData, cmdActive, setCmdActive, skills, send, onOpenMemory } = deps;
+  const { input, setInput, inputRef, composingRef, filePal, setFilePal, filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, pickRelRef, atEntities, onPickAtEntity, refPal, setRefPal, refEntries, refActive, setRefActive, loadRefEntries, cmdData, setCmdData, cmdActive, setCmdActive, skills, send, onOpenMemory } = deps;
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     // G14.212 token 原子性:不可在 token 中间落字(字符键/空格/IME Process)——阻止并把
@@ -195,11 +200,16 @@ export function useComposerKeys(deps: {
       setFilePal(null);
     }
     if (atMatch !== null || (filePal !== null && input[filePal.from] === '@')) {
-      const items = rankFileHits(filePalFiles, filePal?.query ?? '');
+      // 2026-12-09 @ 面板实体组（会话/后台命令/板任务）+ 文件组扁平单游标：实体行在前、文件行
+      // 在后,↑↓/Enter 跨组循环(全局索引);实体过滤与渲染面 filterAtEntities 同口径(fileHit 名称/id)
+      const q = filePal?.query ?? atMatch?.[1] ?? '';
+      const entRows = (atEntities ?? []).filter((r) => fileHit(r.label, q) || fileHit(r.ref.id, q));
+      const items = rankFileHits(filePalFiles, q);
+      const total = entRows.length + items.length;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        if (items.length > 0) {
-          setFilePalActive((a) => (e.key === 'ArrowDown' ? (a + 1) % items.length : (a - 1 + items.length) % items.length));
+        if (total > 0) {
+          setFilePalActive((a) => (e.key === 'ArrowDown' ? (a + 1) % total : (a - 1 + total) % total));
           setFilePal((fp) => fp ?? { query: '', from: 0 });
         }
         return;
@@ -209,9 +219,18 @@ export function useComposerKeys(deps: {
         setFilePal(null);
         return;
       }
-      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && items.length > 0) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && total > 0) {
         e.preventDefault();
-        const rel = items[Math.min(filePalActive, items.length - 1)];
+        const idx = Math.min(filePalActive, total - 1);
+        // 实体行:替换 @query 区间为短芯片(键盘路与点击面同一 insertEntityPick 分派)
+        if (idx < entRows.length) {
+          onPickAtEntity?.(entRows[idx]!, {
+            atFrom: filePal?.from ?? caret - (atMatch?.[1]?.length ?? 0) - 1,
+            queryLen: (filePal?.query ?? '').length,
+          });
+          return;
+        }
+        const rel = items[idx - entRows.length]!;
         // G14.126 选中只插短写 @文件名(输入框显形=图标+文件名);相对路径记入账本,
         // 发送期 expandFileRefs 据此展开为 md 绝对链接——applyFilePick 单点(D86;
         // 键盘路无钉:textarea 已焦点,setInput 程序化改值后光标随尾)

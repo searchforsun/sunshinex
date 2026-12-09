@@ -119,13 +119,12 @@ export const FILE_PATH_LINE =
 export const IMAGE_PLACEMENT_LINE =
   'When showing images in your reply with Markdown image syntax (![alt](path)), place them together at the end of the reply, after all the text, using the same path rules as file links; do not insert images between paragraphs.';
 
-/** 实体芯片引用行（2026-12-09 用户裁定）：会话、子智能体（含智能体团队成员/团队）、后台命令在回复中
- *  以 Markdown 链接呈现——会话直接用其磁盘 .jsonl 绝对路径（群聊用 room.jsonl，仅知 ID 时可回退
- *  session:/sunx:/channel:/group: 协议），子智能体/团队成员/团队/后台命令用语义协议（亦兼容
- *  <dataDir>/tasks/<task_id>.log 路径）；GUI 渲染为带类型图标前缀的可点击 chip（点击直达对应会话或
- *  右侧栏页签），模型收到用户消息中的同类链接可直接按路径 read 原始 .jsonl / .log 记录。恒英文单语 */
+/** 实体芯片引用行（2026-12-09 用户裁定；同日二轮「提示词要优化精简——系统提示词比较重,不要过度
+ *  误导 agent」：从 ~900 字符砍半，只保留格式契约本身，删示例路径/.log 位置（后者 dataDirLine 已承载））：
+ *  会话用磁盘 .jsonl 绝对路径（仅知 id 时协议兜底）、其余实体用语义协议，GUI 渲染为可点芯片。
+ *  恒英文单语 */
 export const ENTITY_REF_LINE =
-  'When referencing another session, subagent, agent-team member/team, or background command in your reply, output a Markdown link with the display name as link text: for sessions use the absolute path to its .jsonl file (for example [Session Title](C:/Users/me/.sunshinex/projects/<slug>/data/sessions/<id>.jsonl) or .../sunx-groups/<grp_id>/room.jsonl; if only the id is known, use session:<id>, sunx:<id>, channel:<id>, or group:<grp_id>); for subagents, agent-team members/teams, and background commands use [Name](subagent:<task_id-or-label>), [Member](member:<name>), [Team](team:<team_id>), or [Label](bg:<task_id>) (background command and async subagent logs live at <dataDir>/tasks/<task_id>.log). The UI renders these links as clickable chips; when user messages include session .jsonl links, read those files directly to inspect their transcripts.';
+  'Reference sessions, subagents, agent teams/members, and background commands as Markdown links with the display name as link text: sessions by the absolute path to their .jsonl file (if only the id is known, session:<id>, sunx:<id>, channel:<id>, or group:<id>), and subagent:<task_id-or-label>, member:<name>, team:<team_id>, board:<task_id>, or bg:<task_id> for the rest. The UI renders these links as clickable chips; when a user message includes a session .jsonl link, read that file directly.';
 
 // —— Sunx 系统总章程（2026-11-14 设计 §6/§17.1「系统总章程」层 + 2026-11-15 控制裁定：常量收本模块单点、
 //    英文单语、全部 Sunx 实例字节一致——跨实例前缀共享最大化；kind='sunx' 分支消费，其余会话零接触） ——

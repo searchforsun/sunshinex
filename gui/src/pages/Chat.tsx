@@ -42,7 +42,9 @@ import { useChatSeenArchive } from './chat/use-chat-seen-archive';
 import { useChatTerminalDock } from './chat/use-chat-terminal-dock';
 import { useCollapseTransition } from '../use-collapse-transition';
 import { expandFileRefs, expandRefContents, hasMentionTokens, renderMentionSpans, slashTokenAt } from './chat/mention';
-import { expandEntityRefs, type EntityRef } from './chat/entity-ref';
+import { expandEntityRefs, insertEntityPick, type EntityRef } from './chat/entity-ref';
+import { filterAtEntities, type AtEntityRow } from './chat/mention';
+import { useSessionPicks } from '../composer/use-session-picks';
 export { atomicRange, expandFileRefs, fileHit, FilePalette, hasMentionTokens, rankFileHits, rebuildPickTokens, RefTokenChip, renderMentionSpans, renderUserMd, slashTokenAt, splitBrowserFences, splitMentionTokens, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt } from './chat/mention';
 export type { MentionToken, TokenGuardVerdict } from './chat/mention';
 export { buildMdComponents, buildUserMdComponents, keepUrl, mdComponentsPlain, MermaidBlock, MD_REMARK_PLUGINS, MD_REHYPE_PLUGINS, MarkdownCached, renderMdCached } from './chat/md-render';
@@ -417,34 +419,46 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     onSubagentsRef.current?.(syncSubagentList);
   }, [syncSubagentList]);
 
-  /** 2026-12-09 当前会话可引用实体清单（同步/异步子智能体 + 智能体团队成员/团队 + 后台命令，供 + 面板快捷插入 chip） */
-  const sessionEntities = useMemo<EntityRef[]>(() => {
-    const out: EntityRef[] = [];
-    const seen = new Set<string>();
-    const add = (r: EntityRef): void => {
-      const k = `${r.kind}:${r.id}`;
-      if (seen.has(k)) return;
-      seen.add(k);
-      out.push(r);
-    };
+  /** 2026-12-09 后台命令清单（＋ 面板「后台命令」独立分区数据源；子智能体/团队引用由提前的
+   *  目录分区与 $/# 面板承载——用户裁定「+ 中已有子智能体和团队,后台命令单独分出」） */
+  const bgCommands = useMemo<EntityRef[]>(
+    () => (bgTasks ?? []).filter((r) => r.kind !== 'subagent').map((r) => ({ kind: 'bg' as const, id: r.id, label: r.title ?? r.label })),
+    [bgTasks],
+  );
+
+  /** 2026-12-09 @ 面板实体候选（用户裁定「@ 也能显示会话,后台命令,任务」；子智能体与团队由
+   *  $/# 承载不入 @）：会话域(use-session-picks 共享聚合)+后台命令+板任务 */
+  const sessionPicks = useSessionPicks(conn, journalId);
+  const atEntities = useMemo<AtEntityRow[]>(() => {
+    const rows: AtEntityRow[] = [];
+    for (const it of sessionPicks ?? []) {
+      rows.push({ ref: it.ref, label: it.ref.label, ...(it.source !== '' ? { sub: it.source } : {}) });
+    }
     for (const r of bgTasks ?? []) {
-      if (r.kind === 'subagent') {
-        add({ kind: 'subagent', id: r.id, label: r.title ?? r.label });
-      } else {
-        add({ kind: 'bg', id: r.id, label: r.title ?? r.label });
-      }
+      if (r.kind === 'subagent') continue;
+      rows.push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
     }
-    for (const s of syncSubagentList) {
-      add({ kind: 'subagent', id: s.name, label: s.name });
+    for (const t of Object.values(board?.tasks ?? {})) {
+      rows.push({ ref: { kind: 'board', id: t.id, label: t.title }, label: t.title });
     }
-    for (const m of members ?? []) {
-      add({ kind: 'member', id: m.name, label: m.name });
-    }
-    for (const tm of teams ?? []) {
-      add({ kind: 'team', id: tm.teamId, label: tm.name });
-    }
-    return out;
-  }, [bgTasks, syncSubagentList, members, teams]);
+    return rows;
+  }, [sessionPicks, bgTasks, board]);
+  const onPickAtEntity = useCallback((row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
+    insertEntityPick(row.ref, {
+      ...anchor,
+      get: () => input,
+      setText: setInput,
+      ledger: entityRefsRef.current,
+      close: () => setFilePal(null),
+    });
+  }, [input, setInput]);
+  /** @ 面板渲染行（按当前 @query 过滤——与键盘链 filterAtEntities 同口径）+ 4B-1 latest-ref 稳定包装 */
+  const atEntityRows = useMemo(() => filterAtEntities(atEntities, filePal?.query ?? ''), [atEntities, filePal]);
+  const onPickAtEntityRef = useRef(onPickAtEntity);
+  onPickAtEntityRef.current = onPickAtEntity;
+  const onPickAtEntityRowStable = useCallback((row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
+    onPickAtEntityRef.current(row, anchor);
+  }, []);
   /** G14.74 回到底部钮:非贴底即显(滚动 handler 里置态,值不变时 React 自动跳过重渲染) */
   const [atBottom, setAtBottom] = useState(scrollRestoreRef.current === null); // G14.212 恢复中非贴底:跳底钮即显
   /** 等待模型待态(2026-10-27):idle 提交被接受→run-open 落地之间的空窗计时——上游首 token
@@ -587,6 +601,8 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     setFilePalActive,
     loadWorkspaceFiles,
     pickRelRef,
+    atEntities,
+    onPickAtEntity,
     refPal,
     setRefPal,
     refEntries: liveRefEntries, // 键盘 ↑↓/Enter 与渲染面同源(含本会话实时团队/任务)
@@ -874,7 +890,9 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
         refContentsRef={refContentsRef}
         entityRefsRef={entityRefsRef}
         journalId={journalId}
-        sessionEntities={sessionEntities}
+        bgCommands={bgCommands}
+        atEntityRows={atEntityRows}
+        onPickAtEntityRow={onPickAtEntityRowStable}
         pendingImages={pendingImages}
         setPendingImages={setPendingImages}
         setLightboxSrc={setLightboxSrc}

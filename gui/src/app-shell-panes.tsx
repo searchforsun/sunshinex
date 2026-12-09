@@ -20,8 +20,6 @@ import { refKindOf, setRefOpenHandler } from './pages/chat/mention';
 import {
   EntityOpenerContext,
   setEntityOpenHandler,
-  setTaskKindResolver,
-  TaskKindResolverContext,
   type EntityRef,
 } from './pages/chat/entity-ref';
 import { TabStrip } from './tabs/TabStrip';
@@ -327,12 +325,6 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
   const teamMembersRef = useRef(projection.team);
   teamMembersRef.current = projection.team;
 
-  const resolveTaskKind = useCallback((taskId: string): 'exec' | 'subagent' | undefined => {
-    const hit = bgTasksRef.current?.find((r) => r.id === taskId);
-    if (hit === undefined) return undefined;
-    return hit.kind === 'subagent' ? 'subagent' : 'exec';
-  }, []);
-
   const openEntityRef = useCallback((ref: EntityRef): void => {
     switch (ref.kind) {
       case 'group':
@@ -377,13 +369,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
   }, [onOpenSunxGroupChat, openSessionByIdStable, openTaskFocus]);
 
   useEffect(() => {
-    const offOpen = setEntityOpenHandler(openEntityRef);
-    const offTask = setTaskKindResolver(resolveTaskKind);
-    return () => {
-      offOpen();
-      offTask();
-    };
-  }, [openEntityRef, resolveTaskKind]);
+    return setEntityOpenHandler(openEntityRef);
+  }, [openEntityRef]);
   const activeTab = tabState.tabs.find((t2) => t2.uid === tabState.activeUid) ?? null;
   /** 4A-5 页签体恒稳回调簇:原内联箭头逐渲染换新(击穿 TabPaneSlot memo=宿主任一 setState 全
    *  页签体重渲)。座席/side 放闸经 ref 转发(渲染期同步赋值,回调闭包恒取当帧值),dispatch
@@ -411,7 +398,6 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
   const groupChatVisible = groupChatId !== null && !settingsOpen && !schedulesMain;
   return (
     <EntityOpenerContext.Provider value={openEntityRef}>
-    <TaskKindResolverContext.Provider value={resolveTaskKind}>
     <DirOpenerContext.Provider value={openDirectoryPath}>
     <div
       className={[
@@ -867,7 +853,6 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
       />
     </div>
     </DirOpenerContext.Provider>
-    </TaskKindResolverContext.Provider>
     </EntityOpenerContext.Provider>
   );
 }

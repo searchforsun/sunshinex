@@ -169,8 +169,10 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
     }
   });
   /** 右栏渲染期钳制宽——分栏态:预留主栏最小宽(320),下限 296;**主区覆盖态(mainHidden)=占满
-   *  余宽**(不预留主栏、不受持久宽钳)。视觉/本地换算 /zoomScale() 契约同前 */
-  const menuOccW = menuFloating ? 0 : menuRenderW;
+   *  余宽**(不预留主栏、不受持久宽钳)。菜单让宽口径 menuOccW 与壳根 --menu-occ 完全同式
+   *  (menuClosed||menuFloating→0;2026-12-09 用户实测「左菜单关闭后右栏出现空白区」根修:
+   *  旧口径只判 menuFloating,菜单关闭后占满宽仍减菜单宽=右缘留白)。视觉/本地换算 /zoomScale() 契约同前 */
+  const menuOccW = menuClosed || menuFloating ? 0 : menuRenderW;
   const clampedSidebarW = mainHidden
     ? Math.max(MIN_TAB_WIDTH, Math.round(viewportW / zoomScale()) - menuOccW)
     : Math.min(tabWidth, Math.max(MIN_TAB_WIDTH, viewportW / zoomScale() - menuOccW - MAIN_MIN_WIDTH));
@@ -207,7 +209,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
     const cap = (): number =>
       sidebarFloating
         ? window.innerWidth / zoomScale() - 24
-        : window.innerWidth / zoomScale() - (menuFloating ? 0 : menuRenderW) - MAIN_MIN_WIDTH;
+        : window.innerWidth / zoomScale() - menuOccW - MAIN_MIN_WIDTH;
     // 起拖基线取「当前渲染宽」(G14.2xx 纪律):浮窗=floatWidth 持久值/缺省,分栏=持久宽钳制
     const curW = sidebarFloating ? floatClampedW : Math.min(tabWidth, cap());
     const startWidth = Math.min(curW, cap());

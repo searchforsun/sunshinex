@@ -4,15 +4,16 @@ import { createPortal } from 'react-dom';
 import { zoomScale } from '../../ui-zoom';
 import { t } from '../../i18n';
 import { FileIcon } from '../../file-icon';
-import { Check, Copy, FileText, Globe, SquareTerminal } from 'lucide-react';
+import { Check, Copy, FileText, Globe, ListTodo, SquareTerminal } from 'lucide-react';
+import { Bot, Users } from 'lucide-react';
 import { useCopyFeedback } from '../../use-copy-feedback';
 import { TipButton } from './RunFooter';
 import { isAbsPath } from '../../ui-util';
 import type { RefItem } from './ref-palette';
 import {
   entityComposerIcoClass,
+  EntityChipIcon,
   EntityLinkChip,
-  entityTipOf,
   getEntityOpenHandler,
   lookupEntityRef,
   parseEntityHref,
@@ -66,28 +67,76 @@ export function rankFileHits(files: string[], query: string, cap = 12): string[]
     .map((x) => x.f);
 }
 
+/** @ 面板实体行（2026-12-09 用户裁定「@ 也能显示会话,后台命令,任务」；子智能体与团队由 $/# 承载不进 @） */
+export interface AtEntityRow {
+  ref: EntityRef;
+  label: string;
+  sub?: string;
+}
+
+/** 实体分组头（会话域归并一组；后台命令/团队任务独立组） */
+export function atEntityHeadOf(kind: EntityRef['kind']): string {
+  return kind === 'bg' ? t('Background commands', '后台命令')
+    : kind === 'board' ? t('Team tasks', '团队任务')
+    : t('Sessions', '会话');
+}
+
+/** @ 实体候选过滤（名称/id 子序列命中，与文件 fileHit 同口径） */
+export function filterAtEntities(rows: ReadonlyArray<AtEntityRow>, query: string): AtEntityRow[] {
+  return rows.filter((r) => fileHit(r.label, query) || fileHit(r.ref.id, query));
+}
+
 /** G14.85 @ 文件面板:工作区文件清单(G14.134 行=文件名+紧跟的相对目录后缀;
- *  G14.121 导出共享——欢迎页复用;G14.135 通栏定位不随 @ 移动) */
+ *  G14.121 导出共享——欢迎页 composer 同一面板;G14.135 通栏定位不随 @ 移动);
+ *  2026-12-09 实体组扩展:entityRows 在场时面板前段按 kind 分组渲染实体行(全局 active 索引
+ *  跨组循环,键盘链在 use-composer-keys),文件组随后——两类行共用同一游标 */
 export function FilePalette({
   items,
   active,
   onPick,
   onHover,
+  entityRows,
+  onPickEntity,
 }: {
   items: string[];
   active: number;
   onPick: (p: string) => void;
   onHover: (i: number) => void;
+  entityRows?: ReadonlyArray<AtEntityRow>;
+  onPickEntity?: (row: AtEntityRow) => void;
 }): JSX.Element {
   // G14.163 ↑↓ 移动时选中项滚入可视区(block:nearest 最小滚动;过滤后 items 变也跟随)
   const activeRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     activeRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [active, items]);
+  }, [active, items, entityRows]);
+  const ents = entityRows ?? [];
+  const entCount = ents.length;
   return (
     <div className="file-palette" role="listbox" aria-label={t('Workspace files', '工作区文件')}>
-      <div className="sx-plus-sec">{t('Files', '文件')}</div>
-      {items.length === 0 && <div className="file-palette-empty">{t('No matching files', '无匹配文件')}</div>}
+      {ents.map((row, gi) => {
+        const showHead = gi === 0 || ents[gi - 1]!.ref.kind !== row.ref.kind;
+        return (
+          <Fragment key={`at-ent:${row.ref.kind}:${row.ref.id}`}>
+            {showHead && <div className="sx-plus-sec">{atEntityHeadOf(row.ref.kind)}</div>}
+            <button
+              ref={gi === active ? activeRef : undefined}
+              type="button"
+              role="option"
+              aria-selected={gi === active}
+              className={`file-palette-row${gi === active ? ' active' : ''}`}
+              onMouseEnter={() => onHover(gi)}
+              onClick={() => onPickEntity?.(row)}
+            >
+              <EntityChipIcon kind={row.ref.kind} platform={row.ref.platform} />
+              <span className="file-palette-name">{row.label}</span>
+              {row.sub !== undefined && <span className="file-palette-dir">{row.sub}</span>}
+            </button>
+          </Fragment>
+        );
+      })}
+      {entCount > 0 && <div className="sx-plus-sec">{t('Files', '文件')}</div>}
+      {items.length === 0 && entCount === 0 && <div className="file-palette-empty">{t('No matching files', '无匹配文件')}</div>}
       {items.map((f, i) => {
         // 目录项(工作区索引 dirs,尾斜杠内部标记):黄目录图标(FileIcon 尾斜杠判)即区分,
         // 名/父目录后缀按剥斜杠取,显示不再追加斜杠
@@ -95,15 +144,16 @@ export function FilePalette({
         const si = bare.lastIndexOf('/');
         const base = si < 0 ? bare : bare.slice(si + 1);
         const dir = si < 0 ? '' : bare.slice(0, si + 1);
+        const gi = entCount + i; // 全局游标=实体行数+文件序(键盘链跨组循环,use-composer-keys 同源)
         return (
           <button
             key={f}
-            ref={i === active ? activeRef : undefined}
+            ref={gi === active ? activeRef : undefined}
             type="button"
             role="option"
-            aria-selected={i === active}
-            className={`file-palette-row${i === active ? ' active' : ''}`}
-            onMouseEnter={() => onHover(i)}
+            aria-selected={gi === active}
+            className={`file-palette-row${gi === active ? ' active' : ''}`}
+            onMouseEnter={() => onHover(gi)}
             onClick={() => onPick(f)}
           >
             <FileIcon path={f} />
@@ -171,19 +221,24 @@ export function RefPalette({
               onMouseEnter={() => onHover(i)}
               onClick={() => onPick(item)}
             >
+              {/* 2026-12-09 用户裁定「优化 # $ 成图标前缀」：$=机器人(子智能体/成员)、#=团队、
+                  本会话任务=清单——与实体芯片图标语言统一；插入 token 仍为 `$id `/`#id `(契约不变) */}
               <span className={`ref-palette-sym ref-palette-sym-${item.sym === '$' ? 'agent' : 'team'}`} aria-hidden="true">
-                {item.sym}
+                {item.sym === '$' ? (
+                  <Bot size={14} strokeWidth={1.75} />
+                ) : item.section === 'Live tasks' ? (
+                  <ListTodo size={14} strokeWidth={1.75} />
+                ) : (
+                  <Users size={14} strokeWidth={1.75} />
+                )}
               </span>
-              {/* 2026-11-20 用户裁定「符号面板显示名称不是标识,用户不感知标识」:名称主显,
-                  标识仅作无名条目的兜底(名称缺省/同 id 时)——id 留给模型契约与 tooltip */}
+              {/* 2026-11-20 用户裁定「符号面板显示名称不是标识,用户不感知标识」;2026-12-09 续裁
+                  「id 后缀一并去」——行只显名称,无名条目回落 id */}
               <span className="ref-palette-name">{item.name !== '' && item.name !== item.id ? item.name : item.id}</span>
               {item.note !== undefined && (
                 <span className="ref-palette-note">
                   {item.note === 'running' ? t('running', '运行中') : t('waiting', '等待')}
                 </span>
-              )}
-              {item.name !== '' && item.name !== item.id && (
-                <span className="ref-palette-id ref-palette-id-dim" title={item.id}>{item.id}</span>
               )}
             </button>
           </Fragment>
@@ -477,7 +532,6 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
               className="hn hn-entity-raw"
               data-entity-kind={entity.kind}
               data-entity-id={entity.id}
-              data-tip={entityTipOf(entity)}
               onClick={open !== null ? () => open(entity) : undefined}
               onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
               style={open !== null ? { cursor: 'pointer' } : undefined}
@@ -557,7 +611,6 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
               className={`hn hn-ref hn-entity-chip${open !== null ? ' hn-ref-link' : ''}`}
               data-entity-kind={entity.kind}
               data-entity-id={entity.id}
-              data-tip={entityTipOf(entity)}
               onClick={open !== null ? (e) => { e.preventDefault(); e.stopPropagation(); open(entity); } : undefined}
               onMouseDown={(e) => e.preventDefault()}
             >

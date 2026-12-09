@@ -66,11 +66,13 @@ describe('entity-ref: path & scheme parsing', () => {
     expect(parseEntityHref('bg:task_333', { label: '跑全量测试' })).toMatchObject({ kind: 'bg', id: 'task_333', label: '跑全量测试' });
   });
 
-  it('resolves tasks/<id>.log via resolveTaskKind and falls back to null when unknown', () => {
-    const logPath = 'C:/Users/me/.sunshinex/projects/p-123/data/tasks/task_aaa.log';
-    expect(parseEntityHref(logPath, { resolveTaskKind: () => 'exec' })).toMatchObject({ kind: 'bg', id: 'task_aaa' });
-    expect(parseEntityHref(logPath, { resolveTaskKind: () => 'subagent' })).toMatchObject({ kind: 'subagent', id: 'task_aaa' });
-    expect(parseEntityHref(logPath, { resolveTaskKind: () => undefined })).toBeNull();
+  it('treats tasks/<id>.log as an ordinary file (log = file, task refs only via bg:/subagent:)', () => {
+    // 2026-12-09 用户裁定「输出的日志怎么识别成智能体了,不应该是普通文件吗」:dispatch_task
+    // 等后台任务日志一律回落普通文件(点击=文件预览),不再按会话台账判型
+    expect(parseEntityHref('C:/Users/me/.sunshinex/projects/p-123/data/tasks/task_aaa.log')).toBeNull();
+    expect(parseEntityHref('C:/Users/me/.sunshinex/sunx/sess_x/data/tasks/task_aaa.log')).toBeNull();
+    // 任务引用仍走显式协议
+    expect(parseEntityHref('bg:task_aaa', { label: '跑测试' })).toMatchObject({ kind: 'bg', id: 'task_aaa' });
   });
 
   it('does not misclassify ordinary files, Windows paths, or web URLs', () => {

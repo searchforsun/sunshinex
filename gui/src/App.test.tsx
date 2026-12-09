@@ -596,9 +596,12 @@ async function enterChat(): Promise<{ conn: Conn; unmount: () => void }> {
   return { conn, unmount };
 }
 
-const fire = (conn: Conn, e: SessionEvent, seq = 0): void => {
+/** 投递本会话帧——wire seq 单调递增(ed38f0cd 幂等去重口径:恒 0 会被 seqSeen 弃,与 Chat.test
+ *  fire helper 同一修正);显式 seq 入参(影子水合对账等特形)原样透传 */
+let appFireSeq = 0;
+const fire = (conn: Conn, e: SessionEvent, seq?: number): void => {
   conn.shadowResp.events.push(e); // 真 daemon 语义:直播帧同时落 journal(影子水合读档可见)
-  act(() => conn.opts.onEvent('s1', e, seq));
+  act(() => conn.opts.onEvent('s1', e, seq ?? ++appFireSeq));
 };
 
 const fireOther = (conn: Conn, e: SessionEvent): void => {
@@ -676,7 +679,8 @@ describe('路由骨架:welcome | chat(Chat 页挂载)', () => {
     const ta = (await screen.findByLabelText('welcome goal')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '$' } });
     const box = await screen.findByRole('listbox', { name: 'Sub-agents and agent teams' }); // App.test 全局 en 语言
-    expect([...box.querySelectorAll('.ref-palette-id')].map((el) => el.textContent)).toEqual(['planner', 'developer']);
+    // 2026-12-09 图标前缀+去 id 后缀:行探针改按名称(ref-palette-name)
+    expect([...box.querySelectorAll('.ref-palette-name')].map((el) => el.textContent)).toEqual(['Planner', 'Dev']);
     fireEvent.keyDown(ta, { key: 'Enter' });
     // 名称显形(2026-11-20 用户裁定「# $ 后面只跟上名称,用户不感知 id」;D85 收敛前欢迎页是
     // 旧代裸 id 面):插 `$Planner `,发送期 expandedGoal 按目录还原 $planner(ref-palette

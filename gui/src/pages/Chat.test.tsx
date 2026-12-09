@@ -2345,8 +2345,8 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '$' } });
     await screen.findByRole('listbox', { name: '子智能体与智能体团队' }); // 面板开
-    const ids = (): Array<string | null> => [...document.querySelectorAll('.ref-palette-id')].map((el) => el.textContent);
-    expect(ids()).toEqual(['devx', 'planner']); // $ 单域=仅智能体(2026-11-05 裁定:teams 不混列);shadowed devx 不重复列
+    const names = (): Array<string | null> => [...document.querySelectorAll('.ref-palette-name')].map((el) => el.textContent);
+    expect(names()).toEqual(['Dev X', 'Planner']); // $ 单域=仅智能体(2026-11-05 裁定:teams 不混列);shadowed devx 不重复列
     expect([...document.querySelectorAll('.ref-palette .sx-plus-sec')].map((el) => el.textContent)).toEqual(['子智能体']); // 分组头(2026-11-05 裁定:无符号首行,组头直接打头)
     const agentsView = (conn as unknown as Record<string, unknown>).agentsView as ReturnType<typeof vi.fn>;
     expect(agentsView).toHaveBeenCalledTimes(1); // 首触懒加载单次
@@ -2363,14 +2363,14 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '$' } });
     await screen.findByRole('listbox', { name: '子智能体与智能体团队' });
-    const activeId = (): string => document.querySelector('.ref-palette-row.active .ref-palette-id')?.textContent ?? '';
-    expect(activeId()).toBe('devx'); // 游标起点=首行
+    const activeName = (): string => document.querySelector('.ref-palette-row.active .ref-palette-name')?.textContent ?? '';
+    expect(activeName()).toBe('Dev X'); // 游标起点=首行
     fireEvent.keyDown(ta, { key: 'ArrowDown' });
-    expect(activeId()).toBe('planner');
+    expect(activeName()).toBe('Planner');
     fireEvent.keyDown(ta, { key: 'ArrowDown' });
-    expect(activeId()).toBe('devx'); // 单域尾行循环回卷首($/# 拆开后无跨组编号)
+    expect(activeName()).toBe('Dev X'); // 单域尾行循环回卷首($/# 拆开后无跨组编号)
     fireEvent.keyDown(ta, { key: 'ArrowUp' });
-    expect(activeId()).toBe('planner'); // 回退可逆
+    expect(activeName()).toBe('Planner'); // 回退可逆
     fireEvent.keyDown(ta, { key: 'Enter' });
     expect(ta.value).toBe('$Planner '); // 名称插入口径(2026-11-20;发送期还原 $planner)
     expect(document.querySelector('.ref-palette')).toBeNull();
@@ -2384,8 +2384,8 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '#' } });
     await screen.findByRole('listbox', { name: '子智能体与智能体团队' });
-    expect([...document.querySelectorAll('.ref-palette-id')].map((el) => el.textContent)).toEqual(['core-team']); // devx 不混列
-    expect(document.querySelectorAll('.ref-palette-row')[0]?.textContent).toContain('#'); // 符号着色行自明(无组头文字)
+    expect([...document.querySelectorAll('.ref-palette-name')].map((el) => el.textContent)).toEqual(['Core']); // devx 不混列
+    expect(document.querySelectorAll('.ref-palette-row')[0]?.querySelector('.ref-palette-sym svg')).not.toBeNull(); // 图标前缀行自明(2026-12-09 裁定,无组头文字)
     fireEvent.keyDown(ta, { key: 'Enter' });
     // 2026-11-20 名称插入口径:插入名称(Core),发送期再还原 id
     expect(ta.value).toBe('#Core ');
@@ -2476,10 +2476,10 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '$' } });
     await screen.findByRole('listbox', { name: '子智能体与智能体团队' });
-    expect([...document.querySelectorAll('.ref-palette-id')].map((el) => el.textContent)).toEqual([
-      'planner',
-      'developer',
-      'tester',
+    expect([...document.querySelectorAll('.ref-palette-name')].map((el) => el.textContent)).toEqual([
+      'Planner',
+      'Dev',
+      'Tester',
     ]); // 内置在前;同 id 注册行去重(keep-first=内置优先,registry builtin-first 同口径)
   });
 
@@ -2509,11 +2509,11 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     // 2026-11-17 普通态四分区收起:有收起行则先展开(开发者模式装配时四区直接在座;本测断言的是分区自身语义)
     const disclosure = screen.queryByText('浏览命令与技能');
     if (disclosure !== null) fireEvent.click(disclosure);
-    await screen.findByText('devx'); // 智能体/团队区数据异步落位
+    await screen.findByText('Dev X'); // 智能体/团队区数据异步落位(2026-12-09 行显名不显 id;分区提前恒显)
     const secs = (): Array<string | null> => [...document.querySelectorAll('.sx-plus-sec')].map((el) => el.textContent);
-    expect(secs()).toContain('子智能体'); // 实体分组在座(技能后)
+    expect(secs()).toContain('子智能体'); // 实体分组在座
     expect(secs()).toContain('智能体团队');
-    const agentRow = [...document.querySelectorAll('.sx-plus-row')].find((el) => el.querySelector('.sx-plus-name')?.textContent === 'devx');
+    const agentRow = [...document.querySelectorAll('.sx-plus-row')].find((el) => el.querySelector('.sx-plus-name')?.textContent === 'Dev X');
     fireEvent.click(agentRow!);
     expect(ta.value).toBe('$devx '); // 整 token 插入(尾随空格)
     expect(document.querySelector('.ref-palette')).toBeNull(); // 完整 token 不触发引用面板

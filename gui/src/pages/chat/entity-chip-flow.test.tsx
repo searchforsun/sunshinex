@@ -10,7 +10,6 @@ import {
   mintEntityToken,
   serializeEntityDrag,
   setEntityOpenHandler,
-  TaskKindResolverContext,
   type EntityRef,
 } from './entity-ref';
 import { ComposerCard } from '../../composer/ComposerCard';
@@ -41,21 +40,21 @@ describe('entity chip rendering & interactions', () => {
 
     const { container } = render(
       <EntityOpenerContext.Provider value={(ref) => opened.push(ref)}>
-        <TaskKindResolverContext.Provider value={(id) => (id === 'task_bg2' ? 'exec' : undefined)}>
-          <ReactMarkdown
-            remarkPlugins={MD_REMARK_PLUGINS}
-            rehypePlugins={MD_REHYPE_PLUGINS}
-            urlTransform={keepUrl}
-            components={buildMdComponents((p) => openedFiles.push(p))}
-          >
-            {md}
-          </ReactMarkdown>
-        </TaskKindResolverContext.Provider>
+        <ReactMarkdown
+          remarkPlugins={MD_REMARK_PLUGINS}
+          rehypePlugins={MD_REHYPE_PLUGINS}
+          urlTransform={keepUrl}
+          components={buildMdComponents((p) => openedFiles.push(p))}
+        >
+          {md}
+        </ReactMarkdown>
       </EntityOpenerContext.Provider>,
     );
 
     const chips = container.querySelectorAll('.entity-link');
-    expect(chips.length).toBe(10);
+    expect(chips.length).toBe(9);
+    // 2026-12-09 用户裁定「用户不关心 id,不需要 hover 显示」:实体芯片零悬浮信息(名称自明)
+    for (const el of chips) expect(el.getAttribute('data-tip')).toBeNull();
     expect([...chips].map((el) => el.getAttribute('data-entity-kind'))).toEqual([
       'session',
       'remote',
@@ -65,7 +64,6 @@ describe('entity chip rendering & interactions', () => {
       'subagent',
       'member',
       'team',
-      'bg',
       'bg',
     ]);
 
@@ -80,14 +78,16 @@ describe('entity chip rendering & interactions', () => {
       'member:developer',
       'team:team_1',
       'bg:task_bg1',
-      'bg:task_bg2',
     ]);
 
-    // 普通文件仍然走 onOpenFile，不被误拦截
-    const fileChip = [...container.querySelectorAll('.file-link')].find((el) => !el.classList.contains('entity-link'));
-    expect(fileChip).toBeDefined();
-    fireEvent.click(fileChip!);
-    expect(openedFiles).toEqual(['./src/app.ts']);
+    // 普通文件（含 tasks/<id>.log 任务日志——日志即普通文件）仍走 onOpenFile，不被误拦截
+    const fileChips = [...container.querySelectorAll('.file-link')].filter((el) => !el.classList.contains('entity-link'));
+    expect(fileChips.length).toBe(2);
+    for (const chip of fileChips) fireEvent.click(chip);
+    expect(openedFiles).toEqual([
+      'C:/Users/me/.sunshinex/projects/app-123/data/tasks/task_bg2.log',
+      './src/app.ts',
+    ]);
   });
 
   it('renders entity chips in user bubble and composer highlight with click navigation', () => {
@@ -205,8 +205,7 @@ describe('entity chip rendering & interactions', () => {
       <ComposerPlusPanel
         conn={conn}
         currentJournalId="sess_cur"
-        sessionEntities={[
-          { kind: 'subagent', id: 'task_sub9', label: '代码审查员' },
+        bgCommands={[
           { kind: 'bg', id: 'task_cmd9', label: '运行测试' },
         ]}
         onInsert={() => undefined}
@@ -220,12 +219,11 @@ describe('entity chip rendering & interactions', () => {
     expect(screen.getByText('历史讨论')).toBeTruthy();
     expect(screen.getByText('飞书反馈')).toBeTruthy();
     expect(screen.getByText('开发群')).toBeTruthy();
-    expect(screen.getByText('代码审查员')).toBeTruthy();
     expect(screen.getByText('运行测试')).toBeTruthy();
 
     fireEvent.click(screen.getByText('历史讨论'));
     fireEvent.click(screen.getByText('飞书反馈'));
-    fireEvent.click(screen.getByText('代码审查员'));
+    fireEvent.click(screen.getByText('运行测试'));
     expect(picked).toEqual([
       {
         kind: 'session',
@@ -242,9 +240,9 @@ describe('entity chip rendering & interactions', () => {
         platform: 'feishu',
       },
       {
-        kind: 'subagent',
-        id: 'task_sub9',
-        label: '代码审查员',
+        kind: 'bg',
+        id: 'task_cmd9',
+        label: '运行测试',
       },
     ]);
   });

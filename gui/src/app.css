@@ -1233,7 +1233,11 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   padding: 5px 8px; border-radius: var(--radius-sm);
   border: none; background: transparent; color: var(--fg);
   font-size: calc(14px * var(--fz)); cursor: pointer; text-align: left;
-}.ref-palette-row.active, .ref-palette-row:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.ref-palette-id { font-family: var(--font-mono); font-weight: 500; }.ref-palette-name { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 符号着色:$ / # 徽标同源变量(--accent/--warn,不新增硬编码色) */.ref-palette-sym-agent { color: var(--accent); }.ref-palette-sym-team { color: var(--warn); }
+}.ref-palette-row.active, .ref-palette-row:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.ref-palette-name { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 2026-12-09 用户裁定「# $ 变图标前缀」:sym 槽=14px 图标容器(机器人=子智能体/成员 accent、
+   团队/任务=warn),色别沿用同源变量(--accent/--warn,不新增硬编码色);dim id 后缀退役(不感知 id) */
+.ref-palette-sym { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; }
+.ref-palette-sym-agent { color: var(--accent); }.ref-palette-sym-team { color: var(--warn); }
 
 /* G14.87:排队嵌入条(欢迎页 options-bar 同形——比卡窄 16px 居中、暗一档、上两角全圆下两角
  * 取直坐在输入卡顶,无独立卡感);行透明无边框,hover 显选中背景;折叠摘要行不推高 dock */.steer-queue {
@@ -4131,8 +4135,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
   border: 1px solid var(--border-subtle);
   background: var(--surface); color: var(--fg);
   font-size: calc(14px * var(--fz)); outline: none;
-}
-.sx-plus-search:focus { border-color: var(--accent); }
+} /* 焦点态不加 accent 描边(2026-12-09 用户裁定「不要蓝色边框线,不符合项目风格」) */
 
 /* 2026-11-07 用户裁定「原生三角原始,换现代交互」:设置卡折叠条(详情/章程/探针等 details
    summary)统一胶囊开关——去原生三角,chevron 随开合旋转,面底语言同 ghost 钮(hover 提亮,
@@ -4888,10 +4891,9 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    surface-elevated=#fff 在近白页面上几乎无面,补同款亮色覆写;暗色保持 elevated(#212121)不变 */
 [data-theme='light'] .sx-sunxboard-card { background: color-mix(in srgb, var(--fg) 4%, transparent); }
 [data-theme='light'] .sx-sunxboard-card:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
-/* $/# 面板行(2026-11-20 用户裁定「显示名称不是标识」):名称主显(fg),id 降为行尾弱色小字
-   (hover title 仍可查 id)——原 id 等宽 500 字重居首、名称 tertiary 暗淡,读者先撞标识 */
+/* $/# 面板行(2026-11-20 用户裁定「显示名称不是标识」;2026-12-09 二轮「id 后缀一并去,
+   用户不感知 id」):行只显名称 */
 .ref-palette-name { color: var(--fg); font-size: calc(14px * var(--fz)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ref-palette-id.ref-palette-id-dim { margin-left: auto; font-family: var(--font-mono); font-weight: 400; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); opacity: .75; flex: none; }
 /* $/# 引用点击跳转(2026-11-20 用户裁定「点击能跳转到指定团队/成员,和页面蓝色超链接一致」):
    token 本身已按域着色(#team=warn、$agent=accent);可跳转时补与正文链接同款 hover 下划线 +
    pointer 指针(颜色不动,保留域分色语义) */
@@ -4899,7 +4901,6 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .hn-ref-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 /* $/# 面板实时段注记(2026-11-20):任务行尾状态小字(运行中/等待),颜色走三段弱色 */
 .ref-palette-note { flex: none; margin-left: auto; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
-.ref-palette-row .ref-palette-id.ref-palette-id-dim { margin-left: 6px; }
 /* ===== 定时任务配置页(2026-11-20 第二版):上下三段 + 单行调度 + 自绘下拉/多选 ===== */
 .sx-schedule-editor { display: flex; flex-direction: column; gap: 18px; }
 .sx-schedule-editor-head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 2px; }

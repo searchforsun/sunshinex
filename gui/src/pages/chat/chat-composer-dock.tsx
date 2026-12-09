@@ -11,8 +11,8 @@ import { AskDock } from './AskDock';
 import { ApprovalCard } from './PendingCards';
 import type { AskPick } from './PendingCards';
 import { PlanCard } from './PlanCard';
-import { fileHit, FilePalette, rankFileHits, RefPalette, slashTokenAt } from './mention';
 import { insertEntityChip, type EntityRef } from './entity-ref';
+import { fileHit, FilePalette, rankFileHits, RefPalette, slashTokenAt, type AtEntityRow } from './mention';
 import { refPickLabel, refTokenAt } from './ref-palette';
 import type { RefEntries, RefPal } from './ref-palette';
 import { ComposerPillsLeft, ComposerPillsRight } from './ComposerPills';
@@ -77,7 +77,10 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   refContentsRef: { current: Map<string, string> };
   entityRefsRef: MutableRefObject<Map<string, EntityRef>>;
   journalId?: string;
-  sessionEntities?: readonly EntityRef[];
+  bgCommands?: readonly EntityRef[];
+  /** 2026-12-09 @ 面板实体组（会话/后台命令/板任务,已按 query 过滤;子智能体与团队由 $/# 承载） */
+  atEntityRows?: readonly AtEntityRow[];
+  onPickAtEntityRow?: (row: AtEntityRow, anchor: { atFrom: number; queryLen: number }) => void;
   pendingImages: string[];
   setPendingImages: Dispatch<SetStateAction<string[]>>;
   setLightboxSrc: Dispatch<SetStateAction<string | undefined>>;
@@ -304,12 +307,15 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                 }}
               />
             ) : // G14.121 @ 文件面板(此前数据链在而渲染面缺失——@ 弹窗从未出现的根因):命中才渲染;
-              // G14.211 锚点校验:@ 已被整删/程序化改写后 filePal 残留,锚位不再是 '@' 即不渲染
-              filePal !== null && input[filePal.from] === '@' && filePalFiles.some((f) => fileHit(f, filePal.query)) ? (
+              // G14.211 锚点校验:@ 已被整删/程序化改写后 filePal 残留,锚位不再是 '@' 即不渲染;
+              // 2026-12-09 实体组扩展:实体命中即渲染(文件零命中也开——会话/命令/任务在列)
+              filePal !== null && input[filePal.from] === '@' && ((props.atEntityRows?.length ?? 0) > 0 || filePalFiles.some((f) => fileHit(f, filePal.query))) ? (
               <FilePalette
                 items={rankFileHits(filePalFiles, filePal.query)}
-                active={Math.min(filePalActive, 11)}
+                active={Math.min(filePalActive, (props.atEntityRows?.length ?? 0) + 11)}
                 onHover={setFilePalActive}
+                entityRows={props.atEntityRows}
+                onPickEntity={(row) => props.onPickAtEntityRow?.(row, { atFrom: filePal.from, queryLen: filePal.query.length })}
                 onPick={(p) => {
                   // G14.126 短写显形+记账;G14.211 焦点回框+光标钉 token 右沿——applyFilePick 单点(D86)
                   applyFilePick(pickRelRef, setInput, { rel: p, atFrom: filePal.from, queryLen: filePal.query.length, close: () => setFilePal(null), pinTo: () => inputRef.current });
@@ -321,7 +327,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                 sessionId={sessionId}
                 root={root}
                 currentJournalId={props.journalId}
-                sessionEntities={props.sessionEntities}
+                bgCommands={props.bgCommands}
                 onAttachImages={addImageFiles}
                 onInsertEntity={(ref) => {
                   insertEntityChip(ref, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: props.entityRefsRef.current });

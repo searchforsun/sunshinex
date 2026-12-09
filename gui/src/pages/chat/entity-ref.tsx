@@ -1,7 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Bot, Cloud, ListTodo, MessageSquare, MessagesSquare, SquareTerminal, Users } from 'lucide-react';
-import { t } from '../../i18n';
 import { SunxIcon } from '../../sunx-icon';
 import { platformMeta } from '../../channel-platforms';
 
@@ -80,22 +79,8 @@ export function getEntityOpenHandler(): EntityOpenFn | null {
   return entityOpenHandler;
 }
 
-/** 正文 Markdown 消费的跳转与任务分型上下文（AppShellPanes / Chat 注入） */
+/** 正文 Markdown 消费的跳转上下文（AppShellPanes 注入） */
 export const EntityOpenerContext = createContext<EntityOpenFn | null>(null);
-export const TaskKindResolverContext = createContext<((taskId: string) => 'exec' | 'subagent' | undefined) | null>(null);
-
-/** 全局任务分型解析兜底（供不挂 React Context 的用户气泡 / SteerQueue 使用；身份守卫卸载） */
-type TaskKindResolverFn = (taskId: string) => 'exec' | 'subagent' | undefined;
-let taskKindResolver: TaskKindResolverFn | null = null;
-export function setTaskKindResolver(fn: TaskKindResolverFn | null): () => void {
-  taskKindResolver = fn;
-  return () => {
-    if (taskKindResolver === fn) taskKindResolver = null;
-  };
-}
-export function resolveTaskKindGlobal(taskId: string): 'exec' | 'subagent' | undefined {
-  return taskKindResolver?.(taskId);
-}
 
 function decodeHrefSafe(raw: string): string {
   try {
@@ -149,14 +134,14 @@ function inferPlatformFromChannelDomain(domain: string): string | undefined {
 }
 
 /**
- * 解析 Markdown 链接 href → 实体引用；非实体链接（普通文件/目录/网页/mailto/锚点）返回 null。
- * 优先级：显式语义协议 → 磁盘会话/群聊 .jsonl(.transcript.md) 绝对路径 → 磁盘 tasks/<id>.log（需命中分型）。
+ * 解析 Markdown 链接 href → 实体引用；非实体链接（普通文件/目录/网页/mailto/锚点，含
+ * <dataDir>/tasks/<task_id>.log 任务日志——日志即普通文件）返回 null。
+ * 优先级：显式语义协议 → 磁盘会话/群聊 .jsonl(.transcript.md) 绝对路径。
  */
 export function parseEntityHref(
   rawHref: string,
   opts?: {
     label?: string;
-    resolveTaskKind?: (taskId: string) => 'exec' | 'subagent' | undefined;
   },
 ): EntityRef | null {
   const trimmed = rawHref.trim().replace(/^<(.+)>$/, '$1');
@@ -271,15 +256,10 @@ export function parseEntityHref(
     };
   }
 
-  // 3) 后台命令 / 异步子智能体日志：.../tasks/(task_xxx).log（由当前会话 bgTasks 判定分型；未命中则回落普通文件）
-  const taskM = /(?:^|\/)tasks\/(task_[A-Za-z0-9._-]+)\.log$/i.exec(norm);
-  if (taskM !== null) {
-    const taskId = taskM[1]!;
-    const resolved = opts?.resolveTaskKind?.(taskId) ?? resolveTaskKindGlobal(taskId);
-    if (resolved === 'subagent') return { kind: 'subagent', id: taskId, file: norm, label: labelOf(taskId) };
-    if (resolved === 'exec') return { kind: 'bg', id: taskId, file: norm, label: labelOf(taskId) };
-    return null;
-  }
+  // 2026-12-09 用户裁定「输出的日志就是普通文件」：<dataDir>/tasks/<task_id>.log 等 .log 路径
+  // 一律回落普通文件芯片（点击=文件预览看日志）；任务引用只走 bg:/subagent: 显式协议。
+  // （此前按本会话 bgTasks 台账自动判型——dispatch_task 日志被误判成子智能体芯片，跳侧栏
+  // 而不开文件，与「路径就是文件」的用户心智冲突，撤销。）
 
   return null;
 }
@@ -414,6 +394,21 @@ export function insertEntityChip(
   });
 }
 
+/** @ 面板实体行选中插入（2026-12-09 用户裁定「@ 也能显示会话,后台命令,任务」；镜像 insertRefPick 单点：
+ *  替换 @query 区间为 `⟦   显示名⟧ ` 短原子 token，分隔符守卫+尾随空格即终态，落账并关面板 */
+export function insertEntityPick(
+  ref: EntityRef,
+  opts: { atFrom: number; queryLen: number; get: () => string; setText: (u: (prev: string) => string) => void; ledger: Map<string, EntityRef>; close: () => void },
+): void {
+  const tok = mintEntityToken(ref, opts.get(), opts.ledger);
+  opts.setText((prev) => {
+    const head = prev.slice(0, opts.atFrom);
+    const sep = head !== '' && /\S$/.test(head) ? ' ' : '';
+    return head + sep + tok + ' ' + prev.slice(Math.max(opts.atFrom + 1 + opts.queryLen, opts.atFrom));
+  });
+  opts.close();
+}
+
 /** 发送期展开：把输入框里的实体 `⟦   名称⟧` token 展开为 `[名称](绝对路径或协议)`；片段 token 原样留给 expandRefContents */
 export function expandEntityRefs(text: string, ledger?: ReadonlyMap<string, EntityRef>): string {
   if (!text.includes('⟦')) return text;
@@ -428,12 +423,11 @@ export function expandEntityRefs(text: string, ledger?: ReadonlyMap<string, Enti
 export function rebuildEntityTokens(
   text: string,
   ledger: Map<string, EntityRef> = entityRefRegistry,
-  resolveTaskKind?: (taskId: string) => 'exec' | 'subagent' | undefined,
 ): string {
   if (!text.includes('](')) return text;
   let running = text;
   running = running.replace(/\[([^\]\n]+)\]\(([^()\s]+)\)/g, (raw, label: string, href: string) => {
-    const parsed = parseEntityHref(href, { label, resolveTaskKind });
+    const parsed = parseEntityHref(href, { label });
     if (parsed === null) return raw;
     return mintEntityToken(parsed, running, ledger);
   });
@@ -490,33 +484,6 @@ export function entityComposerIcoClass(kind: EntityRefKind, platform?: string): 
   }
 }
 
-export function entityKindLabel(kind: EntityRefKind, platform?: string): string {
-  switch (kind) {
-    case 'session': return t('Session', '会话');
-    case 'remote': return t('Remote session', '远程会话');
-    case 'sunx': return t('SUNX session', 'SUNX 会话');
-    case 'channel': {
-      if (platform !== undefined && platform !== '') {
-        const meta = platformMeta(platform);
-        return t(`${meta.en} session`, `${meta.zh}会话`);
-      }
-      return t('Channel session', '通道会话');
-    }
-    case 'group': return t('SUNX group', 'SUNX 群聊');
-    case 'subagent': return t('Subagent', '子智能体');
-    case 'member': return t('Team agent', '团队成员');
-    case 'team': return t('Agent team', '智能体团队');
-    case 'board': return t('Team task', '团队任务');
-    case 'bg': return t('Background command', '后台命令');
-  }
-}
-
-export function entityTipOf(ref: EntityRef): string {
-  const kindText = entityKindLabel(ref.kind, ref.platform);
-  const detail = ref.file !== undefined && ref.file !== '' ? ref.file : ref.id;
-  return `${kindText} · ${detail}`;
-}
-
 /** 统一 14px 类型图标前缀（正文 / 用户气泡 / + 面板共用，满足 icon-min ≥ 14px） */
 export function EntityChipIcon({ kind, platform }: { kind: EntityRefKind; platform?: string }): JSX.Element {
   switch (kind) {
@@ -571,7 +538,6 @@ export function EntityLinkChip({
       className="file-link entity-link"
       data-entity-kind={entity.kind}
       data-entity-id={entity.id}
-      data-tip={entityTipOf(entity)}
       onClick={handleOpen}
       onMouseDown={(e) => { if (opener !== undefined) e.preventDefault(); }}
       onKeyDown={(e) => {
