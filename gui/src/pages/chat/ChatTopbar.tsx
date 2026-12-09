@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, Bot, Check, ChevronDown, Code2, Copy, GitCompare, ListTodo, MailOpen, MessagesSquare, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, SquareTerminal, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, Bot, Check, ChevronDown, Cloud, Code2, Copy, GitCompare, ListTodo, MailOpen, MessagesSquare, Monitor, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, SquareTerminal, UsersRound } from 'lucide-react';
 import { icons as vscodeIcons } from '@iconify-json/vscode-icons';
 import { t } from '../../i18n';
 import { editorIconCached, editorIconPut, isRemoteExpose, OPEN_DEFAULT_KEY } from '../../ui-util';
@@ -505,6 +505,14 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
         ) : (
           <span className="chat-title" data-tip={displayTitle} /* 2026-10-25 用户裁定:hover 只显完整会话名,不缀 sessionId/tokens/steps */
             data-session-id={sessionId} /* 机器可读面(e2e openSessionId 解析锚点,视觉零影响) */>
+            {/* 设备图标(2026-12-09 用户实测「远程项目的会话顶栏没有云图标」;2026-12-07 设备图标
+                全局统一裁定的顶栏补齐):远程工作区 Cloud/本地 Monitor,无根不显——项目下拉同款
+                分流(isRemoteRoot 谓词单点,禁手拼前缀) */}
+            {root !== undefined && root !== '' && (
+              <span className="chat-title-dev" aria-hidden="true">
+                {rootRemote ? <Cloud size={13} strokeWidth={1.75} /> : <Monitor size={13} strokeWidth={1.75} />}
+              </span>
+            )}
             <span className="chat-title-btn">
               <span className={`chat-title-text${titleClipped ? ' clipped' : ''}`} ref={titleRef}>{displayTitle}</span>
             </span>

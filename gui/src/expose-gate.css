@@ -94,6 +94,11 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
    （同特异度靠本文件后置加载序覆盖,app.css 在途面不触） */
 .sx-shell .sx-topbar-drag { flex: 1; align-self: stretch; user-select: none; }
 
+/* ===== 顶栏会话标题设备图标（2026-12-09 用户实测「远程项目的会话顶栏没有云图标」）：
+   2026-12-07 设备图标全局统一裁定的顶栏补齐（远程 Cloud/本地 Monitor,项目下拉同款分流）——
+   13px 次级色随标题行 gap 排布（app.css 在途面不触,本后置表承载） */
+.chat-title-dev { display: inline-flex; align-items: center; flex: none; color: var(--fg-secondary); }
+
 /* ===== 超椭圆蒙版小尺寸接缝根修（2026-12-05 用户实测「输入按钮有竖线/十字线」）：
    app.css 5785 se-aa 面给 ::before 用 -webkit-mask-box-image 九宫格（slice 44 = 22px×2）——
    元素边长 < 44px（发送/语音钮 30~40px 常态）时四角切片互相重叠,切片切割线穿过蒙版渐变

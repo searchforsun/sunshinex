@@ -49,3 +49,26 @@ describe('ChatTopbar 远程 root 编辑器打开钮降级隐藏(Task 14)', () =>
     expect((screen.getByRole('button', { name: 'open workspace' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('ChatTopbar 会话标题设备图标(2026-12-09 用户实测「远程项目的会话顶栏没有云图标」)', () => {
+  it("远程 root(ssh://):标题前显 Cloud(2026-12-07 设备图标全局统一的顶栏补齐)", () => {
+    render(<ChatTopbar {...base} conn={makeConn()} root="ssh://h1/home/u/proj" />);
+    const dev = document.querySelector('.chat-title-dev');
+    expect(dev).not.toBeNull();
+    expect(dev!.querySelector('svg.lucide-cloud')).not.toBeNull();
+    expect(dev!.querySelector('svg.lucide-monitor')).toBeNull();
+  });
+
+  it("本地 root:标题前显 Monitor(设备分流同款)", () => {
+    render(<ChatTopbar {...base} conn={makeConn()} root="D:/w/proj" />);
+    const dev = document.querySelector('.chat-title-dev');
+    expect(dev).not.toBeNull();
+    expect(dev!.querySelector('svg.lucide-monitor')).not.toBeNull();
+    expect(dev!.querySelector('svg.lucide-cloud')).toBeNull();
+  });
+
+  it('root 缺席(旁路面):不渲染设备图标', () => {
+    render(<ChatTopbar {...base} conn={makeConn()} />);
+    expect(document.querySelector('.chat-title-dev')).toBeNull();
+  });
+});
