@@ -43,6 +43,17 @@ describe('entity-ref: path & scheme parsing', () => {
     expect(r).toMatchObject({ kind: 'channel', id: 'sess_custom_1', platform: 'telegram', label: 'TG 通知' });
   });
 
+  it('resolves custom SUNSHINEX_SUNX_DIR containers (settings-driven paths, not hardcoded roots)', () => {
+    // 自定义 sunx 容器：域目录即 journalId 的自反形状 <jid>/data/sessions/<jid>.jsonl
+    const sunxCustom = parseEntityHref('D:/mydata/sess_sx9/data/sessions/sess_sx9.jsonl', { label: '自定义域' });
+    expect(sunxCustom).toMatchObject({ kind: 'sunx', id: 'sess_sx9', label: '自定义域' });
+    // 自定义群容器（sunxGroupsDir = <容器>-groups）：grp_ 前缀通配兜底
+    const grpCustom = parseEntityHref('D:/mydata-groups/grp_9/room.jsonl', { label: '自定群' });
+    expect(grpCustom).toMatchObject({ kind: 'group', id: 'grp_9', label: '自定群' });
+    // 项目 slug ≠ 会话 id 的普通项目档不会被自反形状误判
+    expect(parseEntityHref('D:/mydata/projects/app-1234567890ab/data/sessions/sess_p9.jsonl')).toMatchObject({ kind: 'session', id: 'sess_p9' });
+  });
+
   it('parses explicit semantic schemes for sessions, subagents, team members/teams, and bg commands', () => {
     expect(parseEntityHref('session:sess_1', { label: 'S1' })).toMatchObject({ kind: 'session', id: 'sess_1', label: 'S1' });
     expect(parseEntityHref('sunx:sess_2', { label: 'X2' })).toMatchObject({ kind: 'sunx', id: 'sess_2', label: 'X2' });

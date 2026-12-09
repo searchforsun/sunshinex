@@ -204,20 +204,30 @@ export function parseEntityHref(
     .replace(/^file:\/\//i, '')
     .replace(/\\/g, '/');
 
-  // 2a) SUNX 群聊房间：.../sunx-groups/<grp_id>/room.jsonl
-  const grpM = /(?:^|\/)sunx-groups\/([^/]+)\/room\.jsonl$/i.exec(norm);
+  // 2a) SUNX 群聊房间：.../sunx-groups/<grp_id>/room.jsonl（缺省容器）——容器名随 SUNSHINEX_SUNX_DIR
+  //  可自定义（sunxGroupsDir=<容器>-groups），故再兜一层 grp_ 前缀通配（群 id 统一 grp_ 前缀，room.jsonl 专名唯一）
+  const grpM = /(?:^|\/)sunx-groups\/([^/]+)\/room\.jsonl$/i.exec(norm)
+    ?? /(?:^|\/)(grp_[A-Za-z0-9._-]+)\/room\.jsonl$/i.exec(norm);
   if (grpM !== null) {
     const id = grpM[1]!;
     const hint = lookupSessionMetaHint(id);
     return { kind: 'group', id, file: norm, label: labelOf(hint?.title ?? id) };
   }
 
-  // 2b) SUNX 会话：.../sunx/<domain>/data/sessions/<id>.(jsonl|transcript.md)
+  // 2b) SUNX 会话：.../sunx/<domain>/data/sessions/<id>.(jsonl|transcript.md)（缺省容器）——
+  //  自定义容器（SUNSHINEX_SUNX_DIR）再兜「域自名形态」：域目录即 journalId（出生即铸档单会话独占域），
+  //  .../<jid>/data/sessions/<jid>.jsonl 的自反形状是 sunx 域独有的，projects/channels 档不会命中
   const sunxM = /(?:^|\/)sunx\/[^/]+\/data\/sessions\/([^/]+?)\.(?:jsonl|transcript\.md)$/i.exec(norm);
   if (sunxM !== null) {
     const id = sunxM[1]!;
     const hint = lookupSessionMetaHint(id);
     return { kind: 'sunx', id, file: norm, label: labelOf(hint?.title ?? id) };
+  }
+  const sunxSelfM = /(?:^|\/)(sess_[A-Za-z0-9._-]+)\/data\/sessions\/\1\.(?:jsonl|transcript\.md)$/i.exec(norm);
+  if (sunxSelfM !== null) {
+    const id = sunxSelfM[1]!;
+    const hint = lookupSessionMetaHint(id);
+    return { kind: hint?.kind ?? 'sunx', id, file: norm, label: labelOf(hint?.title ?? id) };
   }
 
   // 2c) 通道会话：.../channels/<domain>/data/sessions/<id>.(jsonl|transcript.md)
