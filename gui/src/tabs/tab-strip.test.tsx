@@ -91,6 +91,20 @@ describe('TabStrip(spec §1 标签条)', () => {
     expect(handlers.onClose).toHaveBeenCalledWith('file:a.ts');
   });
 
+  it('2026-12-09 主区覆盖开关:mainToggle 在场渲染 [|] 钮(点击回调/tooltip 随态),缺席不渲染', () => {
+    const onToggle = vi.fn();
+    const { rerender, unmount } = render(<TabStrip {...base} tabs={[]} activeUid={null} mainToggle={{ hidden: false, onToggle }} />);
+    const btn = screen.getByRole('button', { name: 'toggle main area' });
+    expect(/覆盖主对话|Cover main chat/.test(btn.getAttribute('data-tip') ?? '')).toBe(true);
+    fireEvent.click(btn);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    rerender(<TabStrip {...base} tabs={[]} activeUid={null} mainToggle={{ hidden: true, onToggle }} />);
+    expect(/显示主对话|Show main chat/.test(screen.getByRole('button', { name: 'toggle main area' }).getAttribute('data-tip') ?? '')).toBe(true);
+    unmount();
+    render(<TabStrip {...base} tabs={[]} activeUid={null} />);
+    expect(screen.queryByRole('button', { name: 'toggle main area' })).toBeNull();
+  });
+
   it('2026-10-25 web 标签页名+站标:pageTitle 优先(百度一下),pageIcon 渲染 favicon img,加载失败退地球', () => {
     let s = ensureSession({}, 's1', registryProbe());
     s = openTab(s, 's1', 'web', { url: 'baidu.com', pageTitle: '百度一下，你就知道', pageIcon: 'https://www.baidu.com/img/baidu.ico' }, registryProbe());

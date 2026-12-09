@@ -139,7 +139,8 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 /* 2026-10-24 三轮裁定:左菜单抽屉(<856 手动重开态)——fixed 左满高悬浮,宽走 --menu-w(渲染
    钳制值),右缘圆角+投影示层级;拖宽手柄抽屉态无意义隐藏。选中会话/设置/新会话即自动收(App 侧) */
 .sx-shell.sx-menu-float .sx-menu { position: fixed; left: 0; top: 0; bottom: 0; z-index: 95; width: var(--menu-w); padding-top: 0; /* 2026-10-24 用户裁定:抽屉头与窗控簇同高对齐(旧 G10-C13 padding-top:8 下移 8.8 视觉) */ min-width: 0; max-width: calc(100vw - 24px); border-right: 2px solid var(--border); border-radius: 0 var(--radius-win) var(--radius-win) 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24:width 显式落 --menu-w(占位宽拆分后抽屉宽不受 --menu-occ 影响);圆角对齐客户端 */ /* 帽 86vw→100vw−24(2026-12-02 用户裁定「手机/窄边框抽屉宽一些」):宽度由 use-shell-layout 真窄屏(≤480)drawerWideW 落值,480 以上仍是窄抽屉;帽只防越视口;min-width:0 防 240 下限顶出窄屏 */ /* 2026-12-02 z80→95(用户裁定「抽屉应该覆盖 -□×」):浮窗抽屉盖住 fixed 窗控簇(z90),开着即接管顶带;模态(120)/连接门(max)仍在抽屉之上 */
-.sx-shell.sx-menu-float .sx-menu-resizer { display: none; }
+/* 2026-12-09 用户裁定③:菜单浮窗抽屉同样可调宽——手柄解禁显示(抽屉右缘 flex 件,与分栏同位),
+   帽=视口−24 在 use-menu-resize floatMode 单点(min 240);点外关闭带仍在(手柄命中区不越帽) */
 /* 浮窗抽屉态打开新建 Sunx / 新建群组 / 搜索弹窗时立即隐去左浮窗本体（保挂载让弹窗存续，放行内嵌搜索弹层） */
 .sx-menu.sx-menu-behind-modal { visibility: hidden; pointer-events: none; box-shadow: none; }
 .sx-menu.sx-menu-behind-modal .modal-overlay { visibility: visible; pointer-events: auto; }
@@ -3485,7 +3486,14 @@ input.sx-setting-input { width: 100%; }
   width: var(--drawer-w, calc(100% - var(--menu-occ, 0px) - 24px));
   max-width: none;
 }
-.sx-shell.sx-sidebar-float .sx-resizer { display: none; } /* 抽屉不可调节,拖宽手柄隐藏(同菜单抽屉 4d69da4 惯例) */
+/* 2026-12-09 用户裁定③「浮窗抽屉可随意调宽,有最大最小宽度」:拖宽手柄解禁显示(2026-10-29
+   「抽屉不可调节」退役)——右抽屉手柄仍在左缘(-4px 骑边命中,与分栏同语言),宽度钳制与持久在
+   use-shell-layout(min 296 / max 视口−24,浮窗宽独立档 sunshinex.sidebarFloatWidth 不串分栏偏好) */
+
+/* 2026-12-09 用户裁定②「[|] 覆盖主对话」:主区隐藏态——右栏 max-width 免主栏预留(占满余宽),
+   拖宽手柄停用隐藏(占满态无拖宽对象) */
+.sx-shell.sx-main-hidden .sx-sidebar { max-width: calc(100vw - var(--menu-occ, 0px)); }
+.sx-shell.sx-main-hidden .sx-resizer { display: none; }
 
 /* ===== 面板开合平滑(2026-11-18 用户裁定「应用的侧栏、菜单栏,下栏,展开和关闭要平滑效果」) =====
    三块此前均条件渲染(开=挂载/关=立即卸载),过渡无从跑起:宿主改用 useCollapseTransition——

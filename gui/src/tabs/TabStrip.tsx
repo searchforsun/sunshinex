@@ -7,7 +7,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, FileText, ChevronsDown, Globe } from 'lucide-react';
+import { X, Plus, FileText, ChevronsDown, Globe, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { t } from '../i18n';
 import { zoomScale } from '../ui-zoom';
 import { FileIcon, hasFileTypeIcon } from '../file-icon';
@@ -48,6 +48,9 @@ interface TabStripProps {
   readonly onReopenClosed?: (index: number) => void;
   /** 额外隐藏于「+」菜单的类型(如 agentTeams 关闭时藏 agents) */
   readonly hiddenMenuIds?: ReadonlySet<string>;
+  /** 2026-12-09 用户裁定「侧栏左侧增加 [|] 图标按钮直接打开和关闭主对话区域」:主区覆盖/还原
+   *  开关(主区隐藏时侧栏占满余宽);缺席=不渲染(浮窗抽屉态宿主不传——浮窗恒覆盖层无需本钮) */
+  readonly mainToggle?: { hidden: boolean; onToggle: () => void };
 }
 
 /** 「+」菜单原序(2026-11-17 用户裁定「顺序不要动」):content → session → tools 拍平渲染,
@@ -85,6 +88,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
     recentClosed,
     onReopenClosed,
     hiddenMenuIds,
+    mainToggle,
   } = props;
   const [menuOpen, setMenuOpen] = useState(false);
   const dev = useDeveloperMode();
@@ -184,7 +188,22 @@ export function TabStrip(props: TabStripProps): JSX.Element {
 
   return (
     <div className="sx-tabstrip" ref={rootRef} style={stripStyle} data-tip={stripTitle} data-drag-band>
-      {/* G14.2xx 标签搜索弹窗触发钮(最左;纵向列打开的/最近关闭的标签页) */}
+      {/* 2026-12-09 主区覆盖开关(2026-12-09 用户复裁定「放最左侧,在搜索钮左边」):点击隐藏/还原
+          主对话区,侧栏占满余宽;图标随态翻转(PanelLeftClose=可覆盖 / PanelLeftOpen=可还原) */}
+      {mainToggle !== undefined && (
+        <div style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}>
+          <button
+            type="button"
+            aria-label="toggle main area"
+            className="sx-iconbtn"
+            data-tip={mainToggle.hidden ? t('Show main chat', '显示主对话') : t('Cover main chat', '覆盖主对话')}
+            onClick={mainToggle.onToggle}
+          >
+            {mainToggle.hidden ? <PanelLeftOpen size={15} strokeWidth={1.75} /> : <PanelLeftClose size={15} strokeWidth={1.75} />}
+          </button>
+        </div>
+      )}
+      {/* G14.2xx 标签搜索弹窗触发钮(主区开关右侧;纵向列打开的/最近关闭的标签页) */}
       <div style={{ position: 'relative', display: 'inline-flex', flex: 'none' }} ref={searchAnchorRef}>
         <button
           type="button"

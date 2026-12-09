@@ -678,6 +678,22 @@ function AppShell(): JSX.Element {
   /** 活动标签滚动容器(自绘 vbar 数据源):仅活动 tabbody 绑定——keep-alive 隐藏面零监听零几何 */
   const tabBodyRef = useRef<HTMLDivElement | null>(null);
 
+  /** 2026-12-09 用户裁定「侧栏左侧 [|] 按钮直接打开和关闭主对话区域」:主区覆盖态(持久化,
+   *  浮窗抽屉/侧栏折叠态自动复位)。useShellLayout(mainHidden 进几何链)与 AppShellPanes
+   *  (按钮渲染/<main> 隐藏)双消费 */
+  const [mainHidden, setMainHidden] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sunshinex.mainHidden') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('sunshinex.mainHidden', mainHidden ? '1' : '0');
+    } catch { /* 隐私模式降级:内存态生效 */ }
+  }, [mainHidden]);
+
   /** 三栏几何簇(use-shell-layout 单点,2026-10-27 技术债轮 D53 批C-1 外提):视口跟踪/浮窗阈值/
    *  抽屉态/菜单与右栏渲染期钳制/占宽/拖宽手柄,判定序与裁定注释随码在钩子内 */
   const {
@@ -699,6 +715,7 @@ function AppShell(): JSX.Element {
     page,
     settingsOpen,
     openSessionId,
+    mainHidden,
     tabCollapsed: tabState.collapsed,
     tabWidth: tabState.width,
     setTabStates,
@@ -870,6 +887,8 @@ function AppShell(): JSX.Element {
     onOpenPending: beginOpeningSessionStable,
     onOpenFailed: failOpeningSessionStable,
     sidebarFloating,
+    mainHidden,
+    setMainHidden,
     tabState,
     menuFloating,
     menuClosed,

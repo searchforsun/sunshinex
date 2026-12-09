@@ -25,8 +25,8 @@ afterEach(() => {
   delete (window as { innerWidth?: unknown }).innerWidth;
 });
 
-/** 探针:deps 按 App.tsx useShellLayout 装配形态(page=settings/settingsOpen 注入) */
-function Probe(props: { settingsOpen: boolean }): React.ReactElement {
+/** 探针:deps 按 App.tsx useShellLayout 装配形态(page/settingsOpen/mainHidden 注入) */
+function Probe(props: { settingsOpen: boolean; page?: string; mainHidden?: boolean }): React.ReactElement {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
@@ -35,9 +35,10 @@ function Probe(props: { settingsOpen: boolean }): React.ReactElement {
     shellRef,
     sidebarRef,
     resizeCleanupRef,
-    page: 'settings',
+    page: props.page ?? 'settings',
     settingsOpen: props.settingsOpen,
     openSessionId: '',
+    mainHidden: props.mainHidden ?? false,
     tabCollapsed: false,
     tabWidth: 296,
     setTabStates,
@@ -86,14 +87,15 @@ describe('use-shell-layout 真窄屏浮窗抽屉近全宽(2026-12-02 用户裁�
     expect(menu.dataset.sidebarW).toBe('366');
   });
 
-  it('480 以上仍是窄抽屉:600 视口菜单 240 / 右栏 296,不随视口等比放大', () => {
+  it('480 以上浮窗抽屉随偏好宽(2026-12-09 用户裁定③「浮窗可随意调宽」):600 视口菜单 260/右栏 296', () => {
     setViewport(600);
     render(<Probe settingsOpen={false} />);
     const menu = screen.getByTestId('menu');
     expect(menu.className).toContain('sx-menu-float');
     expect(menu.dataset.sidebarFloating).toBe('1');
     expect(menu.dataset.narrowDrawer).toBe('0');
-    expect(menu.dataset.menuW).toBe('240');
+    // 浮窗=覆盖层,菜单宽不再被「主栏+右栏最小宽」预留钳制——帽=视口−24,偏好宽 260 直出
+    expect(menu.dataset.menuW).toBe('260');
     expect(menu.dataset.sidebarW).toBe('296');
   });
 
@@ -106,7 +108,32 @@ describe('use-shell-layout 真窄屏浮窗抽屉近全宽(2026-12-02 用户裁�
 
     setViewport(800);
     render(<Probe settingsOpen={false} />);
-    // 800 本地 px 属宽视口浮窗:维持偏好宽/余量钳制(260 默认偏好 → 240 下限)
-    expect(screen.getByTestId('menu').dataset.menuW).toBe('240');
+    // 800 本地 px 属宽视口浮窗:帽=视口−24(2026-12-09 浮窗可调宽),偏好宽 260 直出
+    expect(screen.getByTestId('menu').dataset.menuW).toBe('260');
+  });
+
+  it('浮窗拖宽持久档(2026-12-09 用户裁定③):floatWidth 独立生效,钳 [296, 视口−24]', () => {
+    localStorage.setItem('sunshinex.sidebarFloatWidth', '500');
+    try {
+      setViewport(600);
+      render(<Probe settingsOpen={false} />);
+      expect(screen.getByTestId('menu').dataset.sidebarW).toBe('500');
+      cleanup();
+
+      // 超帽残留(窗口缩窄)被钳到视口−24
+      localStorage.setItem('sunshinex.sidebarFloatWidth', '2000');
+      setViewport(600);
+      render(<Probe settingsOpen={false} />);
+      expect(screen.getByTestId('menu').dataset.sidebarW).toBe('576');
+    } finally {
+      localStorage.removeItem('sunshinex.sidebarFloatWidth');
+    }
+  });
+
+  it('主区覆盖态(2026-12-09 用户裁定②):mainHidden=true 分栏右栏占满余宽(免主栏预留)', () => {
+    setViewport(800);
+    render(<Probe settingsOpen={false} page="chat" mainHidden={true} />);
+    // 800 视口菜单已转浮窗(occ=0)→ 右栏占满 800;还原态(min(296, 800−320)=296)对照见首组钉
+    expect(screen.getByTestId('menu').dataset.sidebarW).toBe('800');
   });
 });

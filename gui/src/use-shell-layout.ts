@@ -21,6 +21,8 @@ export interface ShellLayoutDeps {
   readonly page: string;
   readonly settingsOpen: boolean;
   readonly openSessionId: string;
+  /** 2026-12-09 主区覆盖态([|] 开关):true=主对话区隐藏,右栏占满余宽(拖宽手柄停用) */
+  readonly mainHidden: boolean;
   /** 会话标签态的两项几何入参(width=持久宽,collapsed=折叠) */
   readonly tabCollapsed: boolean;
   readonly tabWidth: number;
@@ -58,14 +60,12 @@ interface ShellLayout {
 const NARROW_DRAWER_BP = 480;
 
 export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
-  const { shellRef, sidebarRef, resizeCleanupRef, page, settingsOpen, openSessionId, tabCollapsed, tabWidth, setTabStates } = deps;
+  const { shellRef, sidebarRef, resizeCleanupRef, page, settingsOpen, openSessionId, mainHidden, tabCollapsed, tabWidth, setTabStates } = deps;
 
-  /** G12 左栏宽度可调(use-menu-resize 单点):菜单宽与拖宽手柄逻辑见钩子;占宽 thunk 延迟求值
-   *  (sidebarOccupied 在本链后段才成值,箭头体消费时已定义) */
-  const { menuWidth, startMenuResize } = useMenuResize(shellRef, () => sidebarOccupied);
   /** 视口宽跟踪(2026-10-23 越视口修复的数据源):持久宽只在拖拽中钳制,窗口缩窄/换页后
    *  渲染态从不重钳——残留宽令 .sx-menu 被 max-width 挤成缝隙、三栏行整体溢出视口。
-   *  resize 即重渲,渲染期钳制以实时视口重算。 */
+   *  resize 即重渲,渲染期钳制以实时视口重算。(2026-12-09 上移至 useMenuResize 之前:
+   *  浮窗拖宽帽需要 menuFloating 先成值) */
   const [viewportW, setViewportW] = useState(() => window.innerWidth);
   useEffect(() => {
     // resize 响应降频(2026-10-28 迟滞感续修):窗口拖大/缩小每事件一整树重渲,渲染+全窗 reflow
@@ -109,6 +109,10 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
    *  (--menu-occ 由 0 改为钳后 menuRenderW);chat/welcome 页行为零变化;设置关闭后窄宽仍按
    *  上式原规则转浮窗。sidebarFloating(右栏)不在此判定,设置页本就不渲染右栏,不受影响 */
   const menuFloating = !settingsOpen && viewportW / zoomScale() < 240 + MAIN_MIN_WIDTH + MIN_TAB_WIDTH;
+  /** G12 左栏宽度可调(use-menu-resize 单点):菜单宽与拖宽手柄逻辑见钩子;占宽 thunk 延迟求值
+   *  (sidebarOccupied 在本链后段才成值,箭头体消费时已定义)。2026-12-09 浮窗抽屉=覆盖层,
+   *  拖宽帽放宽为视口−24(floatMode 传入) */
+  const { menuWidth, startMenuResize } = useMenuResize(shellRef, () => sidebarOccupied, menuFloating);
   /** 菜单关闭态(手动点品牌收起/<856 自动关;顶栏 logo 重开) */
   const [menuClosed, setMenuClosed] = useState(false);
   const closeMenuDrawer = (): void => {
@@ -144,18 +148,38 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   }, [leftFloatOpen, rightFloatOpen, page, openSessionId, setTabStates]);
   /** 菜单渲染期钳制(2026-10-24 用户裁定压缩顺序:右缘缩窗=侧栏→主栏→菜单→浮窗):视口装不下
    *  右栏最小 296+主栏最小 320 时,菜单先让出富余宽(拖宽态 menuWidth 不丢,只钳渲染),下限 240。
-   *  仅真窄屏浮窗例外(2026-12-02 用户裁定):≤480 取近全宽 drawerWideW,偏好宽不入抽屉 */
+   *  仅真窄屏浮窗例外(2026-12-02 用户裁定):≤480 取近全宽 drawerWideW,偏好宽不入抽屉。
+   *  2026-12-09 用户裁定「浮窗抽屉可随意调宽,有最大最小宽度」:非窄屏浮窗=覆盖层,帽放宽为
+   *  视口−24(留点外关闭边);窄屏仍恒近全宽(2026-12-02 手机裁定不动) */
   const narrowDrawer = viewportW / zoomScale() <= NARROW_DRAWER_BP;
   const drawerWideW = Math.max(200, Math.round(viewportW / zoomScale()) - 24);
   const menuRenderW = narrowDrawer && menuFloating
     ? drawerWideW
-    : Math.min(menuWidth, Math.max(240, viewportW / zoomScale() - MAIN_MIN_WIDTH - MIN_TAB_WIDTH));
-  /** 右栏渲染期钳制宽——**仅真窄屏(≤480)浮窗**取近全宽 drawerWideW(2026-12-02 用户裁定);
-   *  其余(含 480 以上的浮窗)沿用分栏钳制口径:预留主栏最小宽(320),下限 296,菜单让宽口径
-   *  (menuFloating?0:menuRenderW) 与 startResize cap() 一致(616~856 区间菜单已关占位 0,
-   *  侧栏自 856 起随视口渐进压缩)。视觉/本地换算 /zoomScale() 契约同前 */
-  const clampedSidebarW = Math.min(tabWidth, Math.max(MIN_TAB_WIDTH, viewportW / zoomScale() - (menuFloating ? 0 : menuRenderW) - MAIN_MIN_WIDTH));
-  const sidebarRenderW = sidebarFloating && narrowDrawer ? drawerWideW : clampedSidebarW;
+    : menuFloating
+      ? Math.min(menuWidth, Math.max(240, Math.round(viewportW / zoomScale()) - 24))
+      : Math.min(menuWidth, Math.max(240, viewportW / zoomScale() - MAIN_MIN_WIDTH - MIN_TAB_WIDTH));
+  /** 右栏浮窗宽(2026-12-09 用户裁定「浮窗抽屉可随意调宽」):floatWidth=拖宽持久值(localStorage,
+   *  null=未拖过走旧缺省——窄屏近全宽/其余沿用分栏钳制口径);钳制 [296, 视口−24] */
+  const [floatWidth, setFloatWidth] = useState<number | null>(() => {
+    try {
+      const raw = Number(localStorage.getItem('sunshinex.sidebarFloatWidth'));
+      return Number.isFinite(raw) && raw >= MIN_TAB_WIDTH ? raw : null;
+    } catch {
+      return null;
+    }
+  });
+  /** 右栏渲染期钳制宽——分栏态:预留主栏最小宽(320),下限 296;**主区覆盖态(mainHidden)=占满
+   *  余宽**(不预留主栏、不受持久宽钳)。视觉/本地换算 /zoomScale() 契约同前 */
+  const menuOccW = menuFloating ? 0 : menuRenderW;
+  const clampedSidebarW = mainHidden
+    ? Math.max(MIN_TAB_WIDTH, Math.round(viewportW / zoomScale()) - menuOccW)
+    : Math.min(tabWidth, Math.max(MIN_TAB_WIDTH, viewportW / zoomScale() - menuOccW - MAIN_MIN_WIDTH));
+  const floatDefaultW = narrowDrawer ? drawerWideW : Math.min(tabWidth, Math.max(MIN_TAB_WIDTH, viewportW / zoomScale() - menuOccW - MAIN_MIN_WIDTH));
+  const floatClampedW = Math.min(
+    Math.max(floatWidth ?? floatDefaultW, MIN_TAB_WIDTH),
+    Math.max(MIN_TAB_WIDTH, Math.round(viewportW / zoomScale()) - 24),
+  );
+  const sidebarRenderW = sidebarFloating ? floatClampedW : clampedSidebarW;
   /** 右栏实际占宽(未渲染=0:欢迎页/折叠/settings/浮窗态——浮窗不占布局宽,菜单/主栏不受钳) */
   const sidebarOccupied = !settingsOpen && (page === 'chat' || page === 'welcome') && !tabCollapsed && !sidebarFloating ? sidebarRenderW : 0;
 
@@ -170,22 +194,28 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
    *  再拖本边条),不取渲染宽则向窄拖先空走死区 */
   const startResize = (e: ReactMouseEvent<HTMLDivElement>): void => {
     if (tabCollapsed || (page !== 'chat' && page !== 'welcome')) return;
-    if (sidebarFloating) return; // 浮窗抽屉不可调节(2026-10-29 用户裁定):宽度恒=抽屉宽 drawerWideW
+    if (mainHidden) return; // 主区覆盖态:右栏已占满余宽,拖宽手柄无对象(2026-12-09)
     e.preventDefault(); // 拖宽期间禁原生文本选择拖选(G8e 终审 B;.sx-resizer 另挂 user-select:none)
     const el = e.currentTarget;
     el.classList.add('active');
     const startX = e.clientX;
-    // 拖拽上界:分栏预留主栏最小宽(菜单已关口径同 sidebarRenderW);下限 296 在 setWidth 单点
-    // (起拖定格,拖拽中无 resize 事件模式不翻转)。视口项 /zoomScale 归一;菜单让宽/主栏最小宽
+    // 拖拽上界:分栏=预留主栏最小宽(菜单已关口径同 sidebarRenderW);浮窗抽屉(2026-12-09 用户
+    // 裁定「浮窗可随意调宽,有最大最小宽度」)=覆盖层不占布局宽,帽放宽为视口−24(留点外关闭边),
+    // 下限 296 在 setWidth/floatWidth 单点。视口项 /zoomScale 归一;菜单让宽/主栏最小宽
     // 为本地 px 常数不除 zoom——与渲染钳制同一口径(2026-10-27 技术债轮:常数误除 zoom 致非 100%
     // 缩放下拖宽上界松于渲染钳制,mouseup 落态>渲染宽=可见回跳+持久档失真)
-    const cap = (): number => window.innerWidth / zoomScale() - (menuFloating ? 0 : menuRenderW) - MAIN_MIN_WIDTH;
-    const startWidth = Math.min(tabWidth, cap());
+    const cap = (): number =>
+      sidebarFloating
+        ? window.innerWidth / zoomScale() - 24
+        : window.innerWidth / zoomScale() - (menuFloating ? 0 : menuRenderW) - MAIN_MIN_WIDTH;
+    // 起拖基线取「当前渲染宽」(G14.2xx 纪律):浮窗=floatWidth 持久值/缺省,分栏=持久宽钳制
+    const curW = sidebarFloating ? floatClampedW : Math.min(tabWidth, cap());
+    const startWidth = Math.min(curW, cap());
     let next = startWidth;
     shellRef.current?.classList.add('sx-dragging'); // 拖拽期 iframe 指针事件让位(见 CSS .sx-dragging)
     const sessionId = page === 'welcome' ? WELCOME_TAB_SEAT : openSessionId; // 草稿座宽度档(常量单点,App 座同源)
     const onMove = (ev: MouseEvent): void => {
-      // G14.2xx 用户裁定:无固定最大宽,但受中栏最小宽约束——中栏触底即停,右栏不越视口。
+      // G14.2xx 用户裁定:无固定最大宽,但受触底约束——分栏=中栏最小宽,浮窗=视口−24。
       // zoom 契约:clientX/startX 与上界均为视觉 px,宽度状态是本地 px——delta 与上界同 /zoomScale()
       next = Math.max(MIN_TAB_WIDTH, Math.min(cap(), startWidth + (startX - ev.clientX) / zoomScale()));
       if (sidebarRef.current !== null) sidebarRef.current.style.width = `${next}px`;
@@ -197,9 +227,17 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
       window.removeEventListener('mouseup', stop);
       resizeCleanupRef.current = null;
       // 内联宽清场+终值落态同批提交(同一事件任务内,无中间绘制帧)——宽度自此归 CSS
-      // var(--sb-w) 管(窗口缩放纯 CSS 逐帧钳,果冻根除),拖拽直写值不残留覆盖
+      // var(--sb-w/--drawer-w) 管(窗口缩放纯 CSS 逐帧钳,果冻根除),拖拽直写值不残留覆盖
       if (sidebarRef.current !== null) sidebarRef.current.style.width = '';
-      setTabStates((s) => setWidth(s, sessionId, next));
+      if (sidebarFloating) {
+        // 浮窗抽屉宽独立持久(2026-12-09):不写分栏偏好档(tabWidth),两态互不串宽
+        setFloatWidth(next);
+        try {
+          localStorage.setItem('sunshinex.sidebarFloatWidth', String(next));
+        } catch { /* 隐私模式降级:内存态生效 */ }
+      } else {
+        setTabStates((s) => setWidth(s, sessionId, next));
+      }
     };
     resizeCleanupRef.current = stop;
     window.addEventListener('mousemove', onMove);

@@ -75,10 +75,14 @@ function breadcrumbSegments(path: string, root: string | undefined): string[] {
   return norm.split('/').filter(Boolean);
 }
 
-/** G14.125 md 内相对 href → 绝对路径（相对当前 md 所在目录解析，支持 ./ 与 ../；绝对 href 原样） */
-function resolveHref(mdPath: string, href: string): string {
+/** G14.125 md 内相对 href → 绝对路径（相对当前 md 所在目录解析，支持 ./ 与 ../；绝对 href 原样）。
+ *  2026-12-09 用户实测「md 文件里的相对路径不能跳转」根修：目录截取必须先归一化再找分隔符——
+ *  Windows 下 daemon 回的是反斜杠绝对路径，旧实现 lastIndexOf('/') 在原始串上恒 -1 → dir 截空，
+ *  相对 href 被当工作区根相对路径打开（项目根下不存在=404），跳转静默落空。 */
+export function resolveHref(mdPath: string, href: string): string {
   if (/^[a-zA-Z]:[\\/]/.test(href) || href.startsWith('/')) return href;
-  const dir = mdPath.replace(/\\/g, '/').slice(0, Math.max(mdPath.lastIndexOf('/'), 0));
+  const norm = mdPath.replace(/\\/g, '/');
+  const dir = norm.slice(0, Math.max(norm.lastIndexOf('/'), 0));
   const out: string[] = [];
   for (const seg of `${dir}/${href}`.split('/')) {
     if (seg === '' || seg === '.') continue;
@@ -436,8 +440,11 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   {preview ? <CodeXml size={14} strokeWidth={1.75} /> : <Eye size={14} strokeWidth={1.75} />}
                 </button>
               )}
-              {!isMd && !isImage && (
-                /* G14.2xx 自动换行钮(正文代码块同款):仅源码视图在场——md 预览本就纵向排布 */
+              {/* 2026-12-09 用户裁定「md 源文件增加整体换行按钮,和代码块换行一致」:md 源码视图
+                  同样可切自动换行(消费面=下方 Monaco wordWrap 同一 wrap 态);md 预览态不渲染
+                  (Monaco 不在座,开关无对象) */}
+              {!isImage && !(isMd && preview) && (
+                /* G14.2xx 自动换行(正文代码块同款交互):源码视图默认横向滚动,开启后 wordWrap 纵向排布(无横向滚动条) */
                 <button
                   type="button"
                   className="files-act"
