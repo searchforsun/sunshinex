@@ -138,8 +138,10 @@ function installRafStub(): { count: () => number; reset: () => void; drain: () =
   };
 }
 /** 投递本会话帧(seq 恒 1——页面不过滤 seq,连接层职责) */
+let fireSeq = 0; // wire seq 单调递增(真实协议口径——按 seq 去重面要求逐帧递增,恒 1 会被幂等弃)
 function fire(e: SessionEvent): void {
-  act(() => sinkRef.current!.on(e, 1));
+  fireSeq += 1;
+  act(() => sinkRef.current!.on(e, fireSeq));
 }
 
 describe('Chat 会话流 Codex 形(B3b)', () => {
@@ -1968,6 +1970,26 @@ describe('G14.177 顶栏动态计数按钮', () => {
     await flushed();
     expect(legacy.container.querySelector('.chat-dyn-btn')).toBeNull();
     legacy.unmount();
+  });
+
+  it('live 帧按 wire seq 幂等去重(2026-12-09 错序二轮):环形补发重放帧(同 seq)整帧弃,结构行不双应用', async () => {
+    mountChat([] as never);
+    await flushed();
+    const s1 = fireSeq + 1;
+    fire({ type: 'tool-call', text: 'exec', ts: Date.now(), payload: { callId: 'c1', input: { command: 'echo x' } } });
+    const s2 = fireSeq + 1;
+    fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'c1' } });
+    await flushed();
+    const before = document.querySelectorAll('.entry-tool').length;
+    expect(before).toBeGreaterThan(0);
+    // WS 重连环形补发:同 seq 同帧原样再达——整帧弃(行数不变),不在案的新 seq 帧照常应用
+    act(() => sinkRef.current!.on({ type: 'tool-call', text: 'exec', ts: Date.now(), payload: { callId: 'c1', input: { command: 'echo x' } } }, s1));
+    act(() => sinkRef.current!.on({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'c1' } }, s2));
+    await flushed();
+    expect(document.querySelectorAll('.entry-tool').length).toBe(before);
+    fire({ type: 'tool-call', text: 'exec', ts: Date.now(), payload: { callId: 'c2', input: { command: 'echo y' } } });
+    await flushed();
+    expect(document.querySelectorAll('.entry-tool').length).toBe(before + 1); // 新 seq 帧不受去重影响
   });
 });
 

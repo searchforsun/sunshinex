@@ -159,6 +159,25 @@ export function useSessionEvents(deps: {
   const [seeding, setSeeding] = useState(true);
   /** seeding 的同步镜像:sink.on 闭包经 ref 读(状态更新异步,事件路径须即时判) */
   const seedingRef = useRef(true);
+  /** live 帧按 wire seq 有界去重(2026-12-09 用户实测「重启后首个会话发消息,工具行先于运行中行」):
+   *  WS 重连时 daemon 环形缓冲补发(连接建立即逐会话补发)+在途帧交错重放,重放的 model-start/
+   *  token 等帧原样再应用=结构行重复/错位(运行行落工具行后)。FIFO 帽同 SEEN_PIDS 纪律;reset
+   *  (连接重开=可能换 daemon 纪元,seq 从头计数)即清表——播种门(lastSeq)管补发窗,本表管重复帧 */
+  const seenSeqRef = useRef<{ fifo: number[]; set: Set<number> }>({ fifo: [], set: new Set() });
+  const seqSeen = (seq: number): boolean => seenSeqRef.current.set.has(seq);
+  const seqMark = (seq: number): void => {
+    const s = seenSeqRef.current;
+    if (s.set.has(seq)) return;
+    s.set.add(seq);
+    s.fifo.push(seq);
+    while (s.fifo.length > 2000) {
+      const old = s.fifo.shift();
+      if (old !== undefined) s.set.delete(old);
+    }
+  };
+  const seqReset = (): void => {
+    seenSeqRef.current = { fifo: [], set: new Set() };
+  };
   /** 种子在途窗到达的本会话帧缓冲(reseed 清空重来;unmount 随组件销毁) */
   const pendingRef = useRef<Array<{ e: SessionEvent; seq: number }>>([]);
   /** 流式转录帧合并(2026-11-19 长会话滑动轮):每个 token 一次 setChat 会把增长中的整段
@@ -295,7 +314,7 @@ export function useSessionEvents(deps: {
         // 不落档)——快照 messages 已含横幅条目,GUI 零注入;此前 GUI 重播种追加=每次重进漂到转录底部
         let replayed = false;
         for (const f of pendingRef.current) {
-          if (f.seq > snap.lastSeq) { next = applyChatEvent(next, f.e); replayed = true; } // ≤ 切割序:种子已含,丢(双应用防线)
+          if (f.seq > snap.lastSeq) { seqMark(f.seq); next = applyChatEvent(next, f.e); replayed = true; } // ≤ 切割序:种子已含,丢(双应用防线)
         }
         pendingRef.current = [];
         seedingRef.current = false;
@@ -557,10 +576,13 @@ export function useSessionEvents(deps: {
             return;
           }
         }
+        if (seqSeen(seq)) return; // 环形补发/重连重放帧已在案:幂等弃(见 seenSeqRef 注)
         if (seedingRef.current) {
+          seqMark(seq);
           pendingRef.current.push({ e, seq }); // 种子在途:缓冲不投(直投会被种子整替清掉)
           return;
         }
+        seqMark(seq);
         // 终态帧立即冲刷(先按序落账排队帧,再投终态),其余帧按 STREAM_BATCH_MS 合批——见 streamQueueRef 注
         if (e.type === 'done' || e.type === 'error') {
           flushStream();
@@ -586,10 +608,12 @@ export function useSessionEvents(deps: {
       onPlanApproval: (pid, req) => addPlanCard({ kind: 'plan-approval', pid, req }),
       resetSession: () => {
         setCards([]); // daemon reset 已 deny/dismissed 回填该会话全部挂起——本地卡随之清
+        seqReset(); // reset=连接重开(可能换 daemon 纪元):去重表清,重播种门接管补发窗
         reseed();
       },
     };
     sinkRef.current = sink;
+    seqReset(); // 会话(重)注册:去重表按本会话本连接纪元重开(换 daemon 纪元 seq 从头计数,旧表必清)
     reseed();
     return () => {
       // 身份守卫(keep-alive 两实例并存):只清自己注册的 sink——切走瞬间新旧交替不误清新前台
