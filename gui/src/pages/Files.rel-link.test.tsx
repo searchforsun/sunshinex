@@ -49,3 +49,43 @@ describe('resolveHref：md 相对链接相对本文件目录解析', () => {
     await waitFor(() => expect(onOpenFile).toHaveBeenCalledWith('D:/proj/.agents/skills/mw-xalert/references/middleware-template.md'));
   });
 });
+
+/** 2026-12-09 用户实测「从目录树还是无法打开文件,是不是有 ssh 前缀」回归钉:树开签产物是
+ *  `ssh://<hostId>/<远端绝对路径>` 形态(joinWsPath 随 root 拼装),直发 daemon 会被远端分支
+ *  remoteJoin 当相对段拼穿(ssh: 成一个段)→404。readFileOf 入口须 remoteAbsOf 剥成远端绝对
+ *  `/root/gitproj/a.py` 再读;正文相对链接(two)不受影响,一并钉住。 */
+describe('readFileOf:远程 ssh:// 树开签形态剥前缀直读', () => {
+  it('initialPath=ssh://host/root/gitproj/a.py → readFile 收到 /root/gitproj/a.py', async () => {
+    const readFile = vi.fn((_sid: string, p: string) =>
+      p.startsWith('/')
+        ? Promise.resolve({ path: p, type: 'file' as const, content: 'print(1)\n' })
+        : Promise.reject(Object.assign(new Error('not found'), { status: 404 })),
+    );
+    render(
+      <Files
+        conn={{ readFile } as unknown as Connection}
+        sessionId="s1"
+        initialPath="ssh://host_5c0aaa23/root/gitproj/tests/test_utils.py"
+        root="ssh://host_5c0aaa23/root/gitproj"
+      />,
+    );
+    await waitFor(() => expect(readFile).toHaveBeenCalledWith('s1', '/root/gitproj/tests/test_utils.py'));
+  });
+
+  it('正文相对链接形态照旧直读(回归不劣化)', async () => {
+    const readFile = vi.fn((_sid: string, p: string) =>
+      p === 'tests/test_utils.py'
+        ? Promise.resolve({ path: 'tests/test_utils.py', type: 'file' as const, content: 'print(1)\n' })
+        : Promise.reject(Object.assign(new Error('not found'), { status: 404 })),
+    );
+    render(
+      <Files
+        conn={{ readFile } as unknown as Connection}
+        sessionId="s1"
+        initialPath="tests/test_utils.py"
+        root="ssh://host_5c0aaa23/root/gitproj"
+      />,
+    );
+    await waitFor(() => expect(readFile).toHaveBeenCalledWith('s1', 'tests/test_utils.py'));
+  });
+});

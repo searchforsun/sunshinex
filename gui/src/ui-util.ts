@@ -130,14 +130,29 @@ export function pathSegments(p: string): string[] {
  *  Files×1——默认应用口径靠字符串耦合,收单点) */
 export const OPEN_DEFAULT_KEY = 'sunshinex.open-default';
 
-/** 文件系统绝对路径判定(浏览器无 node:path):Win 盘符/UNC;Posix 前导 /。
- *  开签/拖拽经 joinWsPath 的产物走此门;会话相对 md 图仍用 normRel(剥前导 /)。 */
+/** 文件系统绝对路径判定(浏览器无 node:path):Win 盘符/UNC;Posix 前导 /;远程工作区 URI 形态
+ *  `ssh://<hostId>/<远端绝对路径>`(2026-12-09 用户实测「从目录树还是无法打开文件,是不是有 ssh
+ *  前缀」根修之一——joinWsPath 链上 DirectoryTab.absOf 已产出该形态,openFileFromTree 二次 join
+ *  因不识形态双写前缀成垃圾路径)。开签/拖拽经 joinWsPath 的产物走此门;会话相对 md 图仍用
+ *  normRel(剥前导 /)。 */
 export function isAbsPath(p: string): boolean {
   const t = p.trim();
   if (t === '') return false;
+  if (t.startsWith('ssh://')) return true;
   if (/^[a-zA-Z]:[\\/]/.test(t)) return true;
   if (t.startsWith('\\\\') || t.startsWith('//')) return true;
   return t.startsWith('/');
+}
+
+/** 远程工作区 URI 形态剥出远端绝对路径:`ssh://<hostId>/root/gitproj/a.py` → `/root/gitproj/a.py`
+ *  (hostId 至首个 / 止,形态语义见主仓 src/config/root-scheme.ts 头注);非该形态原样,畸形无路径
+ *  段返回空串。daemon /file 远端分支 remoteJoin 对 / 开头 q 即按远端绝对走——树开签/文件链接的
+ *  joinWsPath 产物经此归一后可直读(2026-12-09 同上实测根修之二)。 */
+export function remoteAbsOf(p: string): string {
+  const t = p.trim();
+  if (!t.startsWith('ssh://')) return t;
+  const i = t.indexOf('/', 6);
+  return i === -1 ? '' : t.slice(i);
 }
 
 /** 剥 md/拖放畸形前缀(./ 叠层、file://)后判绝对;相对保留。目录点击/开签入参归一。 */

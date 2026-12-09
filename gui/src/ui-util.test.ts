@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chaseScrollBottom, cleanPathInput, isAbsPath, joinWsPath, lightFirstPanelRow, messageTimeMs, normRel, rAFConverge, workspaceOfAbs } from './ui-util';
+import { chaseScrollBottom, cleanPathInput, isAbsPath, joinWsPath, lightFirstPanelRow, messageTimeMs, normRel, rAFConverge, remoteAbsOf, workspaceOfAbs } from './ui-util';
 import { setLanguage } from './i18n';
 
 /** rAFConverge/chaseScrollBottom 特征化钉(2026-10-27 技术债轮 D54② 抽取前先锚):
@@ -145,6 +145,20 @@ describe('isAbsPath / joinWsPath / normRel(跨项目绝对路径)', () => {
     expect(isAbsPath('/w/root-a/file.ts')).toBe(true);
     expect(isAbsPath('README.md')).toBe(false);
     expect(isAbsPath('dir/a.ts')).toBe(false);
+  });
+
+  it('isAbsPath/joinWsPath/remoteAbsOf:远程 ssh:// URI 形态(2026-12-09 树开签双写前缀根修)', () => {
+    // 形态谓词:ssh:// 即绝对(joinWsPath 二次 join 不再双写前缀——树开签链 absOf 产物直通)
+    expect(isAbsPath('ssh://host_5c0aaa23/root/gitproj/tests/a.py')).toBe(true);
+    expect(joinWsPath('ssh://host_5c0aaa23/root/gitproj', 'tests/a.py')).toBe('ssh://host_5c0aaa23/root/gitproj/tests/a.py');
+    const joined = joinWsPath('ssh://host_5c0aaa23/root/gitproj', 'tests/a.py');
+    expect(joinWsPath('ssh://host_5c0aaa23/root/gitproj', joined)).toBe(joined); // 幂等:二次 join 原样
+    // 剥前缀:远端绝对路径(daemon remoteJoin 对 / 开头 q 按远端绝对命中)
+    expect(remoteAbsOf('ssh://host_5c0aaa23/root/gitproj/tests/a.py')).toBe('/root/gitproj/tests/a.py');
+    expect(remoteAbsOf('/root/gitproj/a.py')).toBe('/root/gitproj/a.py'); // 非该形态原样
+    expect(remoteAbsOf('tests/a.py')).toBe('tests/a.py');
+    expect(remoteAbsOf('ssh://hostid')).toBe(''); // 畸形无路径段
+    expect(remoteAbsOf('ssh://host_x/root/gitproj/')).toBe('/root/gitproj/');
   });
 
   it('joinWsPath:相对拼绝对;已绝对原样;目录尾斜杠保留', () => {
