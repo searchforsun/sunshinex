@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Calendar, ChevronDown, ChevronLeft, ChevronRight, Cloud, FileText, MessageSquare, Monitor, type LucideIcon } from 'lucide-react';
 import { t } from '../i18n';
-import { errText } from '../ui-util';
+import { errText, openSettingsPane } from '../ui-util';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { isRemoteRoot } from '../root-scheme';
 import { useWelcomeWorkspaces } from '../welcome/use-welcome-workspaces';
@@ -1040,6 +1040,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                       conn={conn}
                       onCreateProject={() => setCreateOpen(true)}
                       onRenamed={refreshRows}
+                      onOpenRemoteHostSettings={() => openSettingsPane('remote')}
                       hint={hint}
                       projRef={projRef}
                     />

@@ -7,7 +7,7 @@ import type { SunxGroupRow } from '../connection-types';
 import { t } from '../i18n';
 import { DEFAULT_GROUP_ID } from '../group-contract';
 import { isRemoteRoot } from '../root-scheme';
-import { errText, pathBasename } from '../ui-util';
+import { errText, openSettingsPane, pathBasename } from '../ui-util';
 import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { NewGroupDialog } from './NewGroupDialog';
@@ -505,6 +505,10 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
                 onCreateProject={() => setCreateOpen(true)}
                 onRenamed={refreshRows}
                 onRemoved={refreshRows}
+                onOpenRemoteHostSettings={() => {
+                  onClose(); // 跳转设置页先收本弹窗(设置是页级面,被弹窗盖住即不可见)
+                  openSettingsPane('remote');
+                }}
                 hint={hint}
                 projRef={projRef}
               />

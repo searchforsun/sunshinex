@@ -1,3 +1,4 @@
+import { openSettingsPane } from '../ui-util';
 import { useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { Cloud, Monitor } from 'lucide-react';
@@ -194,6 +195,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
                 {...(project !== undefined ? { onCreateProject: () => setCreateOpen(true) } : {})}
                 {...(project !== undefined ? { onRenamed: project.refreshRows } : {})}
                 {...(project !== undefined ? { onRemoved: project.refreshRows } : {})}
+                onOpenRemoteHostSettings={() => openSettingsPane('remote')}
                 hint=""
                 projRef={projRef}
               />

@@ -40,7 +40,7 @@ import { AppShellPanes, type AppShellPanesProps } from './app-shell-panes';
 export { emptyTabCardIds } from './app-shell-panes';
 import { useAppRewind } from './use-app-rewind';
 import { useHeavyTabLru } from './use-heavy-tab-lru';
-import { prefetchEditorIcons } from './ui-util';
+import { OPEN_SETTINGS_PANE_EVENT, prefetchEditorIcons } from './ui-util';
 import { cacheClearResultText, clearCacheAll } from './cache-clear';
 import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
@@ -758,6 +758,17 @@ function AppShell(): JSX.Element {
     closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage });
+  // 「远程主机配置」菜单跳转事件（ProjectSelect 行菜单,2026-12-09 用户裁定「远程项目三个点下
+  // 加远程主机配置,点击跳转设置页」）：窗口事件解耦弹窗族层级（AUTH_RESTORED_EVENT 先例）——
+  // openSettingsPaneStable 为 useStableCallback 恒定身份,监听依赖零抖动
+  useEffect(() => {
+    const onOpenSettingsPane = (e: Event): void => {
+      const pane = (e as CustomEvent<string>).detail;
+      if (typeof pane === 'string' && pane !== '') openSettingsPaneStable(pane);
+    };
+    window.addEventListener(OPEN_SETTINGS_PANE_EVENT, onOpenSettingsPane);
+    return () => window.removeEventListener(OPEN_SETTINGS_PANE_EVENT, onOpenSettingsPane);
+  }, [openSettingsPaneStable]);
   /** 会话冷开过渡面开始/失败（2026-12-02 用户反馈「切换会话 3-5s 导航卡住」）：侧栏冷点先收
    *  抽屉/退层并盖主区平滑面（begin 在 attach 前发），attach 失败清面+toast（抽屉已收，行内错误
    *  不可见故上抛）。成功经 openSession 单点收面。 */

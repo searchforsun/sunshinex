@@ -5,7 +5,7 @@ import { ArrowUp, ChevronDown, Cloud, Folder, FolderGit2, GitBranch, Monitor } f
 import { WelcomeHeldBranchDialog, WelcomeIsoBranchDialog, WelcomeIsoDialog, WelcomeSwitchDialog } from './welcome-send-dialogs';
 import { ProjectSelect, pillDeviceLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
-import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, insertRefToken } from '../ui-util';
+import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, insertRefToken, openSettingsPane } from '../ui-util';
 import { atomicRange, baseModelName, expandFileRefs, hasMentionTokens, ModeIcon, rankFileHits, renderMentionSpans, slashTokenAt, tokenDeleteRange, tokenSpanAt } from '../pages/Chat';
 import { entityRefRegister, expandEntityRefs, insertEntityChip, type EntityRef } from '../pages/chat/entity-ref';
 import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../pages/chat/ref-palette';
@@ -523,6 +523,7 @@ export function WelcomeComposer({
             onCreateProject={() => setCreateOpen(true)}
             onRenamed={refreshRows}
             onRemoved={refreshRows}
+            onOpenRemoteHostSettings={() => openSettingsPane('remote')}
             hint={hint}
             projRef={projRef}
           />

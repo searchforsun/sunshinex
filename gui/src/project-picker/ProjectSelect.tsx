@@ -119,6 +119,7 @@ export function ProjectSelect({
   onCreateProject,
   onRenamed,
   onRemoved,
+  onOpenRemoteHostSettings,
   hint,
   projRef,
 }: {
@@ -136,6 +137,10 @@ export function ProjectSelect({
   /** 行菜单删除/移除落档成功回调(2026-12-08 用户裁定「删除项目」;宿主重拉清单,缺席=回源
    *  交 daemon 广播链) */
   onRemoved?: () => void;
+  /** 远程行菜单「远程主机配置」回调(2026-12-09 用户裁定「远程项目三个点下加远程主机配置,
+   *  点击跳转设置页」):宿主组合 onClose+openSettingsPane('remote')(ui-util 事件,App 壳监听
+   *  openSettingsPaneStable)。缺席=项不渲染(接缝缺席不渲染惯例,纯本地桩无感) */
+  onOpenRemoteHostSettings?: () => void;
   hint: string;
   projRef: React.Ref<HTMLDivElement>;
 }): JSX.Element {
@@ -305,6 +310,21 @@ export function ProjectSelect({
                 beginRename(workspaceEditSnapshot(row));
               },
             },
+            // 远程主机配置(2026-12-09 用户裁定「远程项目三个点下加远程主机配置,点击跳转设置页」):
+            // 仅远程行+宿主回调在场(接缝缺席不渲染);跳转=ui-util 事件,App 壳 openSettingsPaneStable('remote')
+            ...(onOpenRemoteHostSettings !== undefined && (() => {
+              const mr = rows.find((x) => x.slug === rowMenu.slug);
+              return mr !== undefined && mr.root !== undefined && isRemoteRoot(mr.root);
+            })()
+              ? [
+                  {
+                    id: 'remote-host',
+                    label: t('Remote host settings', '远程主机配置'),
+                    icon: <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />,
+                    onSelect: () => onOpenRemoteHostSettings(),
+                  },
+                ]
+              : []),
             // 删除项目(2026-12-08 用户裁定「项目右侧三个点,删除图标+按钮,红色标识,点击弹窗
             // 确认,提示相关的 sunx 和通道名称,否则阻断」):conn 缺 refs/注销面=项不渲染(降级)
             ...(conn?.workspaceRefs !== undefined && conn?.deleteWorkspace !== undefined

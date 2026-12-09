@@ -525,3 +525,14 @@ export function wsName(row: { root?: string; slug: string; name?: string }): str
   }
   return legacyWsName(row.slug);
 }
+
+
+/** 设置窗格跳转事件（2026-12-09 用户裁定「项目下拉框远程项目三个点加远程主机配置,点击跳转设置页」）：
+ *  ProjectSelect 行菜单「远程主机配置」等「任意层级直达设置窗格」场景——窗口事件解耦
+ *  （AUTH_RESTORED_EVENT 先例），弹窗族/深层页面零 prop 钻透；App 壳监听后
+ *  openSettingsPaneStable(detail)（'remote'=远程主机窗格,SettingsShell pane id 单点） */
+export const OPEN_SETTINGS_PANE_EVENT = 'sx-open-settings-pane';
+
+export function openSettingsPane(pane: string): void {
+  window.dispatchEvent(new CustomEvent<string>(OPEN_SETTINGS_PANE_EVENT, { detail: pane }));
+}
