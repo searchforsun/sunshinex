@@ -864,6 +864,16 @@ export function createConnection(opts: ConnectionOpts): Connection {
       if (refresh === true) qp.set('refresh', '1'); // 强制索引重建(刷新钮)
       return getJson<TreeSearchResp>(`/session/${encodeURIComponent(sessionId)}/tree?${qp.toString()}`);
     },
+    async treeByRoot(root: string, path = ''): Promise<TreeResp> {
+      const qp = new URLSearchParams({ root });
+      if (path !== '') qp.set('path', path);
+      return getJson<TreeResp>(`/app/tree?${qp.toString()}`);
+    },
+    async searchTreeByRoot(root: string, query: string, refresh = false): Promise<TreeSearchResp> {
+      const qp = new URLSearchParams({ root, query });
+      if (refresh) qp.set('refresh', '1');
+      return getJson<TreeSearchResp>(`/app/tree?${qp.toString()}`);
+    },
     // ---- G8c T7 设置面：root 缺省省查询参（tree/dirpicker 同款——空串 root 服务端不可靠）；写面
     // root 缺省省 body 字段（newSession mode 同款）----
     settings(root?: string): Promise<SettingsView> {

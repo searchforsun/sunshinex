@@ -1,11 +1,12 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, RefreshCw, ChevronsDownUp, Search, X } from 'lucide-react';
+import { ChevronRight, Cloud, Monitor, RefreshCw, ChevronsDownUp, Search, X } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { Connection, TreeEntry, TreeSearchHit } from '../connection';
 import type { TabTypeId, TabParams } from './tab-state';
 import { FileIcon } from '../file-icon';
 import { t } from '../i18n';
 import { joinWsPath } from '../ui-util';
+import { isRemoteRoot } from '../root-scheme';
 import { SearchCatBar, useSearchListNav } from '../search-kit';
 
 /**
@@ -84,6 +85,14 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
   const searchSeq = useRef(0);
   /** G14.2xx 定位去重:同一路径只定位一次(重开同路径不重放) */
   const locatedRef = useRef<string | undefined>(undefined);
+  /** 浏览设备(2026-12-09 用户裁定「侧栏本地和远程的目录都能打开」):'session'=会话设备
+   *  (缺省,既有语义);'local'=宿主机「此电脑」浏览(root 寻址 /app/tree,基=本机用户目录)。
+   *  仅远程会话出切换段(本地会话的树本来就是本机,零分叉);会话切换回会话设备 */
+  const [dev, setDev] = useState<'session' | 'local'>('session');
+  /** 此电脑浏览基目录(/app/tree 响应回带,本机用户目录绝对路径)——命中面 abs→rel 剥离用 */
+  const [localBase, setLocalBase] = useState('');
+  /** 此电脑行 rel→abs 映射(树层拉取时随 entries.abs 累计;开签/拖拽载荷直用绝对路径) */
+  const absByRelRef = useRef<Record<string, string>>({});
 
   const setNode = useCallback((path: string, s: NodeState): void => {
     setNodes((m) => new Map(m).set(path, s));
@@ -91,8 +100,13 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
 
   /** G14.112 git 状态映射(path → modified/untracked/deleted/renamed/ignored):树节点着色/徽标/暗淡 */
   const [gitMap, setGitMap] = useState<Record<string, string>>({});
-  /** 2026-10-24 状态新鲜度:git 状态重拉单点(mount/刷新钮/每次提交搜索顺带——多层级文件状态实时渲染面) */
+  /** 2026-10-24 状态新鲜度:git 状态重拉单点(mount/刷新钮/每次提交搜索顺带——多层级文件状态实时渲染面);
+   *  此电脑浏览面无 git 语义(git 状态是会话根概念,本机任意目录无)——空集即无徽标无暗淡 */
   const gitRefresh = useCallback((): void => {
+    if (dev === 'local') {
+      setGitMap({});
+      return;
+    }
     (conn.gitStatus?.(sessionId) ?? Promise.resolve({ branch: '', map: {} })).then(
       (r) => setGitMap(r.map ?? {}),
       // 拉取失败回空集:未知状态不显示徽标/暗淡——保留旧值会让上一会话的 M/U 徽标跨会话脏态
@@ -101,13 +115,27 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
     );
   }, [conn, sessionId]);
 
-  /** root 单层拉取单点(mount/刷新钮两处同构;重置语义=恒重拉无缓存判定) */
+  /** root 单层拉取单点(mount/刷新钮两处同构;重置语义=恒重拉无缓存判定)。此电脑面走 root 寻址
+   *  /app/tree(基=本机用户目录,行携带 abs——开签/拖拽载荷直用绝对路径,rel→abs 映射随层累计) */
   const fetchRoot = useCallback((): void => {
+    if (dev === 'local') {
+      void conn.treeByRoot('').then(
+        (r) => {
+          setLocalBase(r.base ?? '');
+          const map: Record<string, string> = {};
+          for (const e of r.entries) if (e.abs !== undefined) map[e.name] = e.abs;
+          absByRelRef.current = map;
+          setNode('', { status: 'loaded', entries: r.entries, truncated: r.truncated === true });
+        },
+        (err: unknown) => setNode('', { status: 'error', message: err instanceof Error ? err.message : String(err) }),
+      );
+      return;
+    }
     void conn.tree(sessionId).then(
       (r) => setNode('', { status: 'loaded', entries: r.entries, truncated: r.truncated === true }),
       (err: unknown) => setNode('', { status: 'error', message: err instanceof Error ? err.message : String(err) }),
     );
-  }, [conn, sessionId, setNode]);
+  }, [conn, sessionId, dev, setNode]);
 
   /** 单层拉取单点(locate/命中目录行/toggleDir 三处同构);缓存判定归一口径=「已载或在途免拉,
    *  错误层重试」(调用方判,与 toggleDir 既有口径一致——原 locate 恒重拉/命中行 loading 态重拉
@@ -115,31 +143,51 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
   const fetchLayer = useCallback(
     (dir: string): void => {
       setNode(dir, { status: 'loading' });
-      void conn.tree(sessionId, dir).then(
+      const req =
+        dev === 'local'
+          ? conn.treeByRoot('', dir).then((r) => {
+              const map: Record<string, string> = {};
+              for (const e of r.entries) if (e.abs !== undefined) map[`${dir}/${e.name}`] = e.abs;
+              absByRelRef.current = { ...absByRelRef.current, ...map };
+              return r;
+            })
+          : conn.tree(sessionId, dir);
+      void req.then(
         (r) => setNode(dir, { status: 'loaded', entries: r.entries, truncated: r.truncated === true }),
         (err: unknown) => setNode(dir, { status: 'error', message: err instanceof Error ? err.message : String(err) }),
       );
     },
-    [conn, sessionId, setNode],
+    [conn, sessionId, dev, setNode],
   );
 
-  /** mount/会话切换拉 root:整体重置(层缓存+展开集+过滤)再拉新会话 root */
+  /** mount/会话切换拉 root:整体重置(层缓存+展开集+过滤)再拉新会话 root;设备切换同款重置 */
   useEffect(() => {
     setNodes(INITIAL_NODES);
     setExpanded(INITIAL_EXPANDED);
     setFilter('');
+    absByRelRef.current = {};
     gitRefresh();
     fetchRoot();
-  }, [conn, sessionId, setNode, gitRefresh, fetchRoot]);
+  }, [conn, sessionId, dev, setNode, gitRefresh, fetchRoot]);
+
+  /** 会话切换回会话设备(此电脑浏览不跨会话续留——每台设备是会话维的临视面) */
+  useEffect(() => {
+    setDev('session');
+  }, [sessionId]);
 
   /** 搜索单点(防抖定时器/刷新钮共用):git 状态顺带重拉(文件状态实时渲染);refreshIndex=true
-   *  强制服务端索引重建。seq 守卫乱序回包(慢包不覆盖新词结果)。 */
+   *  强制服务端索引重建重搜(服务端 refresh=1)。seq 守卫乱序回包(慢包不覆盖新词结果)。
+   *  此电脑面走 root 寻址搜索(命中 path=宿主机绝对路径,开签直用)。 */
   const runSearch = useCallback(
     (q: string, refreshIndex: boolean): void => {
       const seq = ++searchSeq.current;
       setSearch({ status: 'loading' });
       gitRefresh();
-      (conn.searchTree?.(sessionId, q, refreshIndex) ?? Promise.resolve({ results: [] })).then(
+      const req =
+        dev === 'local'
+          ? conn.searchTreeByRoot('', q, refreshIndex)
+          : (conn.searchTree?.(sessionId, q, refreshIndex) ?? Promise.resolve({ results: [] }));
+      void req.then(
         (r) => {
           if (searchSeq.current === seq) setSearch({ status: 'loaded', hits: r.results ?? [], truncated: r.truncated === true });
         },
@@ -148,7 +196,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
         },
       );
     },
-    [conn, sessionId, gitRefresh],
+    [conn, sessionId, dev, gitRefresh],
   );
 
   /** 动作钮:刷新 = 整树重置重拉 + git 状态重拉;搜索在场时强制索引重建重搜(服务端 refresh=1) */
@@ -163,12 +211,14 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
     if (q !== '') runSearch(q, true);
     // 树载荷本身逐目录异步落位,转圈走短窗(600ms)兜底——避免无 in-flight 信号时永转
     window.setTimeout(() => setRefreshing(false), 600);
-  }, [conn, sessionId, setNode, gitRefresh, fetchRoot, filter, runSearch, refreshing]);
+  }, [conn, sessionId, setNode, gitRefresh, fetchRoot, filter, runSearch, refreshing, dev]);
 
   const collapseAll = useCallback((): void => setExpanded(new Set()), []);
 
-  /** G14.2xx 定位(Files 页目录移交):locate 相对目录变更 → 祖先链逐层展开+拉取(目标目录全可见) */
+  /** G14.2xx 定位(Files 页目录移交):locate 相对目录变更 → 祖先链逐层展开+拉取(目标目录全可见);
+   *  此电脑面无会话根定位语义(locate 是会话根相对形态),跳过 */
   useEffect(() => {
+    if (dev === 'local') return;
     if (locate === undefined || locate === '' || locatedRef.current === locate) return;
     locatedRef.current = locate;
     const rel = locate.replace(/\\/g, '/').replace(/^\.\/+/, '').replace(/^\/+/, '').replace(/\/+$/, '');
@@ -228,9 +278,15 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
     fetchLayer(dirPath);
   };
 
-  /** 开签/拖拽载荷:有 root 时一律绝对路径——欢迎页与跨项目会话树相对路径会绑错会话根 404 */
+  /** 开签/拖拽载荷:有 root 时一律绝对路径——欢迎页与跨项目会话树相对路径会绑错会话根 404。
+   *  此电脑面:rel→abs 映射直取(树层拉取随行累计;命中面未载层回落原样——命中 path 本身就是
+   *  宿主机绝对路径,Files 读面形状判机接手) */
   const absOf = (rel: string, asDir = false): string => {
     const marked = asDir && !/[\\/]$/.test(rel) ? `${rel}/` : rel;
+    if (dev === 'local') {
+      const a = absByRelRef.current[marked.replace(/[\\/]+$/, '')];
+      return a !== undefined ? (asDir ? `${a}/` : a) : marked;
+    }
     return root !== undefined && root !== '' ? joinWsPath(root, marked) : marked;
   };
 
@@ -438,14 +494,40 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
   };
 
   const wsName = root !== undefined && root !== '' ? (root.split(/[\\/]+/).filter(Boolean).pop() ?? root) : undefined;
+  const isRemote = root !== undefined && isRemoteRoot(root);
 
   return (
     <div className="sx-tree" aria-label="directory tree">
-      {/* 头行(VSCode explorer 同位):工作区名 + 刷新/全部折叠 */}
+      {/* 头行(VSCode explorer 同位):工作区名 + 设备切换(远程会话:☁ 远程主机/💻 此电脑,2026-12-09
+          用户裁定「侧栏本地和远程的目录都能打开」) + 刷新/全部折叠 */}
       {wsName !== undefined && (
         <div className="sx-tree-head">
-          <span className="sx-tree-head-name" data-tip={root}>{wsName}</span>
+          <span className="sx-tree-head-name" data-tip={dev === 'local' ? localBase || t('This PC', '此电脑') : root}>
+            {dev === 'local' ? t('This PC', '此电脑') : wsName}
+          </span>
           <span className="sx-tree-head-actions">
+            {isRemote && (
+              <span className="sx-tree-devseg" role="group" aria-label={t('Browse device', '浏览设备')}>
+                <button
+                  type="button"
+                  className={`sx-tree-devbtn${dev === 'session' ? ' active' : ''}`}
+                  aria-pressed={dev === 'session'}
+                  aria-label={t('Remote host', '远程主机')}
+                  onClick={() => setDev('session')}
+                >
+                  <Cloud size={13} strokeWidth={1.75} />
+                </button>
+                <button
+                  type="button"
+                  className={`sx-tree-devbtn${dev === 'local' ? ' active' : ''}`}
+                  aria-pressed={dev === 'local'}
+                  aria-label={t('This PC', '此电脑')}
+                  onClick={() => setDev('local')}
+                >
+                  <Monitor size={13} strokeWidth={1.75} />
+                </button>
+              </span>
+            )}
             <button type="button" className="sx-iconbtn" aria-label="refresh" data-tip={t('Refresh', '刷新')} onClick={refresh}>
               <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
             </button>

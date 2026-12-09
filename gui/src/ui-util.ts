@@ -536,3 +536,11 @@ export const OPEN_SETTINGS_PANE_EVENT = 'sx-open-settings-pane';
 export function openSettingsPane(pane: string): void {
   window.dispatchEvent(new CustomEvent<string>(OPEN_SETTINGS_PANE_EVENT, { detail: pane }));
 }
+
+
+/** Windows 宿主机绝对路径判据（2026-12-09 文件读面形状判机）：盘符（C:/ C:\）或 UNC（\…）——
+ *  远程会话里该形态=宿主机（daemon 机器）绝对路径，直走本机读；POSIX /… 形态不算（远端/本机
+ *  双可能，读面先会话设备 404 再回退本机） */
+export function isWinAbs(p: string): boolean {
+  return /^[A-Za-z]:[\/]/.test(p) || p.startsWith('\\');
+}

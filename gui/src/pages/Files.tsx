@@ -9,7 +9,7 @@ import { monacoLangOf, useSxTheme } from '../monaco-setup';
 import { monacoCodeFontOptions } from '../font-preset';
 import { t } from '../i18n';
 import { FileIcon } from '../file-icon';
-import { isAbsPath, isRemoteExpose, joinWsPath, normRel, OPEN_DEFAULT_KEY, remoteAbsOf } from '../ui-util';
+import { isAbsPath, isRemoteExpose, joinWsPath, normRel, OPEN_DEFAULT_KEY, remoteAbsOf, isWinAbs } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { MdImageContext } from './chat/md-render';
 import { useCopyFeedback } from '../use-copy-feedback';
@@ -179,9 +179,22 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
         return i >= 0 ? r.slice(i + 1) : r;
       })();
       const pn = remoteAbsOf(p.replace(/\\/g, '/'));
+      // 设备形状判机（2026-12-09 用户裁定「正文中的绝对路径…本地和远程都能打开」）：远程会话里
+      // ① 盘符/UNC=宿主机绝对路径——远端 remoteJoin 会把它拼穿成杂交串，直走本机读（/app/file
+      //    root 空分支对绝对 path 无边界）；② POSIX /…=先会话设备（远端 sftp），404 落本机回退
+      //    （只读无害；POSIX 守护机形态同样被覆盖）。仅远程会话分叉，本地形态零变化。
+      const hostLocal = rootRemote === true && isWinAbs(pn);
       try {
+        if (hostLocal) return await conn.appFile('', pn);
         return await (sessionId === '' ? conn.appFile(root ?? '', pn) : conn.readFile(sessionId, pn));
       } catch (e) {
+        if (rootRemote === true && !hostLocal && /->\s*404$/.test(e instanceof Error ? e.message : String(e))) {
+          try {
+            return await conn.appFile('', pn); // 远端没有→本机回退（宿主机数据目录/转录镜像等）
+          } catch {
+            // 本机也没有：落既有变体重试/上抛
+          }
+        }
         const variants: string[] = [];
         if (rootTail !== '' && pn.startsWith(`${rootTail}/`)) variants.push(pn.slice(rootTail.length + 1));
         if (root !== undefined && root !== '' && !isAbsPath(p)) variants.push(joinWsPath(root, p));

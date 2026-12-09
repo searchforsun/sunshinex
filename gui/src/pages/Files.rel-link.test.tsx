@@ -89,3 +89,62 @@ describe('readFileOf:远程 ssh:// 树开签形态剥前缀直读', () => {
     await waitFor(() => expect(readFile).toHaveBeenCalledWith('s1', 'tests/test_utils.py'));
   });
 });
+
+
+/** 2026-12-09 用户裁定「正文中的绝对路径…本地和远程都能打开」回归钉:远程会话读面形状判机——
+ *  盘符/UNC=宿主机绝对路径直走 appFile 本机读(远端 remoteJoin 会拼穿);POSIX 先会话设备(远端
+ *  sftp)404 落本机回退;远端命中不回退(会话设备优先,零回归锚)。 */
+describe('readFileOf:远程会话设备形状判机', () => {
+  it('盘符形态 → 直走 appFile 本机读(不走会话远程臂)', async () => {
+    const readFile = vi.fn();
+    const appFile = vi.fn((_root: string, p: string) =>
+      Promise.resolve({ path: p, type: 'file' as const, content: 'local data' }),
+    );
+    render(
+      <Files
+        conn={{ readFile, appFile } as unknown as Connection}
+        sessionId="s1"
+        initialPath="D:/sunshinex/projects/x/data/sessions/sess_1.transcript.md"
+        root="ssh://h1/root/gitproj"
+      />,
+    );
+    await waitFor(() => expect(appFile).toHaveBeenCalledWith('', 'D:/sunshinex/projects/x/data/sessions/sess_1.transcript.md'));
+    expect(readFile).not.toHaveBeenCalled();
+  });
+
+  it('POSIX 形态先会话设备,404 落 appFile 本机回退', async () => {
+    const readFile = vi.fn((_sid: string) =>
+      Promise.reject(Object.assign(new Error('not found -> 404'), { status: 404 })),
+    );
+    const appFile = vi.fn((_root: string, p: string) =>
+      Promise.resolve({ path: p, type: 'file' as const, content: 'local posix data' }),
+    );
+    render(
+      <Files
+        conn={{ readFile, appFile } as unknown as Connection}
+        sessionId="s1"
+        initialPath="/home/u/proj/README.md"
+        root="ssh://h1/root/gitproj"
+      />,
+    );
+    await waitFor(() => expect(appFile).toHaveBeenCalledWith('', '/home/u/proj/README.md'));
+    expect(readFile).toHaveBeenCalledWith('s1', '/home/u/proj/README.md');
+  });
+
+  it('POSIX 形态远端命中不回退(会话设备优先零回归)', async () => {
+    const readFile = vi.fn((_sid: string, p: string) =>
+      Promise.resolve({ path: p, type: 'file' as const, content: 'remote data' }),
+    );
+    const appFile = vi.fn();
+    render(
+      <Files
+        conn={{ readFile, appFile } as unknown as Connection}
+        sessionId="s1"
+        initialPath="/root/gitproj/a.py"
+        root="ssh://h1/root/gitproj"
+      />,
+    );
+    await waitFor(() => expect(readFile).toHaveBeenCalledWith('s1', '/root/gitproj/a.py'));
+    expect(appFile).not.toHaveBeenCalled();
+  });
+});

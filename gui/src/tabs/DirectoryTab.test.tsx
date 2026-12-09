@@ -189,3 +189,42 @@ describe('DirectoryTab(左菜单 dirview 承载的目录树;原 G8b 目录标签
     expect(openTabCalls).toEqual([['file', { path: '/w/root-a/b.ts' }]]);
   });
 });
+
+
+/** 2026-12-09 用户裁定「侧栏本地和远程的目录都能打开」:远程会话树头设备切换段——此电脑档走
+ *  treeByRoot(root 寻址 /app/tree,基=本机用户目录,行携带 abs),行开签载荷=行 abs(宿主机绝对
+ *  路径,Files 读面形状判机接手);切回远程走会话树。 */
+describe('DirectoryTab 此电脑设备切换', () => {
+  it('远程会话切此电脑:treeByRoot 拉 homedir 树,行 abs 开签;切回远程走会话树', async () => {
+    const { conn, treeCalls, openTabCalls } = stubConn();
+    const treeByRootCalls: Array<[string, string]> = [];
+    (conn as unknown as { treeByRoot: (root: string, path?: string) => Promise<TreeResp> }).treeByRoot = (root: string, path = '') => {
+      treeByRootCalls.push([root, path]);
+      return Promise.resolve({
+        base: 'C:/Users/u',
+        entries: [
+          { name: 'docs', kind: 'dir' as const, abs: 'C:/Users/u/docs' },
+          { name: 'n.txt', kind: 'file' as const, abs: 'C:/Users/u/n.txt' },
+        ],
+      });
+    };
+    render(
+      <DirectoryTab
+        conn={conn}
+        sessionId="s1"
+        root="ssh://h1/root/gitproj"
+        openTab={(type, params) => openTabCalls.push([type, params])}
+      />,
+    );
+    // 切此电脑:treeByRoot('', '') 拉 homedir 树;头行显「此电脑」
+    fireEvent.click(screen.getByRole('button', { name: 'This PC' }));
+    await waitFor(() => expect(treeByRootCalls).toEqual([['', '']]));
+    expect(screen.getByText('This PC')).toBeDefined();
+    // 点文件行:开签载荷=行 abs(宿主机绝对路径)
+    click('n.txt');
+    expect(openTabCalls).toEqual([['file', { path: 'C:/Users/u/n.txt' }]]);
+    // 切回远程:走会话树(sessionId 寻址,零变化钉)
+    fireEvent.click(screen.getByRole('button', { name: 'Remote host' }));
+    await waitFor(() => expect(treeCalls).toEqual([['s1', ''], ['s1', '']]));
+  });
+});

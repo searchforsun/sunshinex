@@ -371,4 +371,18 @@ describe('daemon 远程 file/tree 通道分发(Task 9)', () => {
       assert.equal(ch.readCalls.length, 0, '本地会话零 sftp 调用');
     });
   });
+
+  test('/app/tree root 寻址树（2026-12-09「侧栏本地和远程目录都能打开」）：ssh:// root 不绑会话走通道面,行形与会话树一致', async () => {
+    const ch = fakeChannel(treeFs());
+    await withDaemon(fakePool(['t1'], ch), async ({ base, newSession }) => {
+      const sid = await newSession(ROOT_URI); // 远程会话在场不影响 /app/tree(不绑会话)——顺带证
+      void sid;
+      const r = await fetch(`${base}/app/tree?root=${encodeURIComponent(ROOT_URI)}`, { headers: AUTH });
+      assert.equal(r.status, 200);
+      const body = (await r.json()) as { entries: Array<{ name: string; kind: string }>; truncated?: boolean };
+      const names = body.entries.map((e) => e.name).sort();
+      assert.deepEqual(names, ['.hidden', 'big.bin', 'binfile', 'pic.png', 'readme.md', 'src']);
+      assert.equal(body.entries.every((e) => 'abs' in e), false, '远程分支行不带 abs(v1 仅本地浏览面带)');
+    });
+  });
 });

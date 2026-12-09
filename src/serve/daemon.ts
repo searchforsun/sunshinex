@@ -1358,6 +1358,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 2026-10-27 欢迎页全局草稿:App 级文件读（注册工作区根信任域,不绑会话;handler 同步,async 包一层
     // 适配 Route.run 的 Promise<void> 契约——f08cbd6 带伤入库,HEAD tsc 不通,技术债轮补直）
     { method: 'GET', path: '/app/file', auth: true, run: async (req, res) => fileHandlers.handleAppFile(this.fileIo, req, res) },
+    // 侧栏「此电脑」浏览树（2026-12-09 用户裁定「侧栏本地和远程的目录都能打开」）：root 寻址不绑
+    // 会话——本地形态缺省 homedir、ssh:// root 走通道远端面（handleTreeRemote 复用）；行携带 abs
+    // 绝对路径（GUI 开签免二次拼接，见 handleAppTree）
+    { method: 'GET', path: '/app/tree', auth: true, run: async (req, res) => fileHandlers.handleAppTree(this.fileIo, req, res) },
     // G4 挂起回执面：pid 为 daemon 级挂起票据（会话无关路由——pid 本身寻址，无会话维前缀）
     { method: 'POST', path: '/approval/:pid', auth: true, run: (req, res, p) => this.handleApprovalReply(req, res, p.pid) },
     { method: 'POST', path: '/ask/:pid/reply', auth: true, run: (req, res, p) => this.handleAskReply(req, res, p.pid) },

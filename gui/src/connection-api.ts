@@ -458,6 +458,13 @@ export interface Connection {
   /** GET /session/:id/tree?query=（全层级搜索）：服务端项目路径索引（TTL 缓存，refresh=true 强制
    *  重建）内存过滤名包含（忽略集外全层级，100 命中有界，truncated 标截断）；403/404/400 同 tree */
   searchTree(sessionId: string, query: string, refresh?: boolean): Promise<TreeSearchResp>;
+  /** GET /app/tree?root=&path=（2026-12-09 侧栏「此电脑」浏览）：root 寻址不绑会话——本地形态
+   *  base=显式路径或缺省 homedir、ssh:// root 走通道远端面；单层语义/忽略集/排序/截断同 tree；
+   *  本地分支行携带 abs 绝对路径、响应回带 base */
+  treeByRoot(root: string, path?: string): Promise<TreeResp>;
+  /** GET /app/tree?query=（root 寻址全层级搜索，同 searchTree 语义）：本地面命中路径为绝对
+   *  （宿主机开签直用） */
+  searchTreeByRoot(root: string, query: string, refresh?: boolean): Promise<TreeSearchResp>;
   /** G8c T7 设置面方法族（T8/T9 Settings 面全数据面；签名与 task-7 brief 逐字对齐）。root 缺省
    *  = 无项目上下文的仅全局面（服务端同裁定：query 参整体省略，空串 root 不可靠）；写面恒项目级
    *  （400 缺 root），全局编辑走 raw */

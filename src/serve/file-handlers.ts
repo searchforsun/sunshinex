@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import * as http from 'node:http';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import type { SessionRuntime } from './session';
 import { MAX_PREVIEW_BYTES, insideTrustedRoots, realPathOf, readFileBounded, BINARY_PROBE_BYTES } from './daemon-static';
@@ -849,6 +850,16 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
     io.send(res, 403, { error: 'path outside trusted roots' });
     return;
   }
+  await sendLocalTreeEntries(io, res, abs, query, url.searchParams.get('refresh') === '1', false, false);
+}
+
+/** 本地树单层列举收口（handleTree / handleAppTree 共用核,D109 收敛先例）：stat 守门（缺档 404/
+ *  非目录 400 同文案）→ ?query= 项目路径索引（searchByIndexAsync,TTL 缓存+refresh=1 强制重建）
+ *  → readdir 分型跟随（dirent 直取+statSync 校正,既非 dir 又非 file 不枚举）→ 目录先序/同段
+ *  name 码点序（显式 </> 非 localeCompare,跨机确定性）→ TREE_MAX_ENTRIES 裁尾 truncated。
+ *  withAbs=true 行携带 abs 绝对路径；absHits=true ?query= 命中路径改写为绝对（/app/tree 宿主机
+ *  浏览面——GUI 开签免二次拼接歧义,绝对路径直接过 Files 读面形状判机;会话树不带,零载荷膨胀） */
+async function sendLocalTreeEntries(io: FileHandlerIo, res: http.ServerResponse, abs: string, query: string, refresh: boolean, withAbs: boolean, absHits: boolean): Promise<void> {
   let st: fs.Stats;
   try {
     st = fs.statSync(abs); // 跟随后实态：指向目录的链接本身就是目录（root 即此口径进入）
@@ -863,8 +874,12 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
   if (query !== '') {
     // ?query= 走项目路径索引（4B-2 异步构建:TTL 缓存+单飞;refresh=1 强制重建——GUI 刷新钮）,
     // 内存过滤名包含——大仓索引构建不再阻塞 Electron 主进程
-    const r = await searchByIndexAsync(abs, query, url.searchParams.get('refresh') === '1');
-    io.send(res, 200, { results: r.results, ...(r.truncated ? { truncated: true } : {}) });
+    const r = await searchByIndexAsync(abs, query, refresh);
+    // absHits（/app/tree）:命中 path 相对基目录,改写绝对（win32 join 出的反斜杠归一 '/',GUI/模型面恒 '/' 口径）
+    const results = absHits
+      ? r.results.map((h) => ({ ...h, path: path.join(abs, h.path).split(path.sep).join('/') }))
+      : r.results;
+    io.send(res, 200, { results, ...(r.truncated ? { truncated: true } : {}) });
     return;
   }
   let dirents: fs.Dirent[];
@@ -874,7 +889,7 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
     io.send(res, 404, { error: 'not found' }); // stat 在场但列举失败（权限面/竞态删除）：fail-closed 归 404
     return;
   }
-  const entries: Array<{ name: string; kind: 'dir' | 'file' }> = [];
+  const entries: Array<{ name: string; kind: 'dir' | 'file'; abs?: string }> = [];
   for (const d of dirents) {
     if (IGNORED.has(d.name)) continue;
     // 分型：真实目录/文件直取 dirent；链接（及其它非常规实体——socket/fifo）dirent 按链接本体
@@ -889,7 +904,7 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
         kind = undefined;
       }
     }
-    if (kind !== undefined) entries.push({ name: d.name, kind });
+    if (kind !== undefined) entries.push({ name: d.name, kind, ...(withAbs ? { abs: path.join(abs, d.name) } : {}) });
   }
   // 排序口径：目录段先于文件段，同段内 name 码点序（显式 </> 而非 localeCompare——后者随区域/ICU
   // 漂移，树呈现需跨机确定性；混合大小写段的码点序稳定可预测，目录先序在段级优先）
@@ -900,6 +915,33 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
   const truncated = entries.length > TREE_MAX_ENTRIES;
   if (truncated) entries.length = TREE_MAX_ENTRIES; // 截断保序：裁尾，前 500 条维持排序面
   io.send(res, 200, { entries, ...(truncated ? { truncated: true } : {}) });
+}
+
+/** App 级 root 寻址树面（2026-12-09 用户裁定「侧栏本地和远程的目录都能打开」）：不绑会话——
+ *  root 查询参数寻址：ssh:// root=远端机全域（handleTreeRemote 通道面原样复用）；本地形态
+ *  base=root 显式路径或缺省 os.homedir()（/dirpicker 同款浏览缺省）。本地分支行携带 abs 绝对
+ *  路径（sendLocalTreeEntries withAbs）——GUI「此电脑」树开签免二次拼接歧义。单层语义/忽略集/
+ *  排序/TREE_MAX_ENTRIES 与 /session/:id/tree 逐字段一致。 */
+export async function handleAppTree(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const url = urlOf(req);
+  const query = (url.searchParams.get('query') ?? '').trim();
+  const rel = url.searchParams.get('path') ?? '';
+  const refresh = url.searchParams.get('refresh') === '1';
+  const rootParam = (url.searchParams.get('root') ?? '').trim();
+  const remoteCh = remoteChannelOf(rootParam);
+  if (remoteCh !== undefined) {
+    await handleTreeRemote(io, res, remoteCh, rootParam, rel, query, refresh);
+    return;
+  }
+  const base = rootParam !== '' ? path.resolve(rootParam) : os.homedir();
+  const abs = path.resolve(base, rel);
+  // 响应统一回带解析基目录（base=实际列举根——rel 绝对形态覆盖后随 abs）——GUI 命中面 abs→rel
+  // 剥离与树定位换算用（sendLocalTreeEntries 的 io 包装注入,单层/索引两分支都带）
+  const ioBase: FileHandlerIo = {
+    send: (res, status, body) => io.send(res, status, { ...(body as Record<string, unknown>), base: path.resolve(abs) }),
+    sessionFor: io.sessionFor,
+  };
+  await sendLocalTreeEntries(ioBase, res, abs, query, refresh, true, true);
 }
 
 /** 会话树远程分支(Task 9 路由单点):?query= 走远程波次索引(walkTreeEntriesRemoteAsync,缓存键=

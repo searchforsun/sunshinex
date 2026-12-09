@@ -430,12 +430,18 @@ export interface DiffResp {
 export interface TreeEntry {
   name: string;
   kind: 'dir' | 'file';
+  /** /app/tree 宿主机浏览面（2026-12-09「侧栏本地和远程目录都能打开」）下发的绝对路径——
+   *  GUI「此电脑」树开签免二次拼接（会话树不带,载荷零膨胀） */
+  abs?: string;
 }
 
 /** GET /session/:id/tree?path= 载荷（G8b T4）：path=相对会话 root 的目录路径（缺省 ''=root，
  *  判界一致性由服务端保证——403 越界/404 不存在/400 非目录以 HTTP 失败抛错）；truncated=true
  *  表示超服务端上限截断（T4 定 500 行）——目录树行尾「…已截断」标记的判据 */
 export interface TreeResp {
+  /** /app/tree 宿主机浏览面回带解析基目录（本地=缺省 homedir 的绝对路径）——命中面 abs→rel
+   *  剥离与树定位换算用；会话树不带 */
+  base?: string;
   entries: TreeEntry[];
   truncated?: boolean;
 }
