@@ -43,7 +43,7 @@ import { useChatTerminalDock } from './chat/use-chat-terminal-dock';
 import { useCollapseTransition } from '../use-collapse-transition';
 import { expandFileRefs, expandRefContents, hasMentionTokens, renderMentionSpans, slashTokenAt } from './chat/mention';
 import { expandEntityRefs, insertEntityPick, type EntityRef } from './chat/entity-ref';
-import { filterAtEntities, type AtEntityRow } from './chat/mention';
+import { filterAtEntities, setSlashIconResolver, type AtEntityRow } from './chat/mention';
 import { useSessionPicks } from '../composer/use-session-picks';
 export { atomicRange, expandFileRefs, fileHit, FilePalette, hasMentionTokens, rankFileHits, rebuildPickTokens, RefTokenChip, renderMentionSpans, renderUserMd, slashTokenAt, splitBrowserFences, splitMentionTokens, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt } from './chat/mention';
 export type { MentionToken, TokenGuardVerdict } from './chat/mention';
@@ -430,18 +430,22 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
    *  $/# 承载不入 @）：会话域(use-session-picks 共享聚合)+后台命令+板任务 */
   const sessionPicks = useSessionPicks(conn, journalId);
   const atEntities = useMemo<AtEntityRow[]>(() => {
-    const rows: AtEntityRow[] = [];
+    // 2026-12-09 用户裁定「不要分太多组」:按组序桶排(项目→远程项目→SUNX[含群聊]→通道→
+    // 后台命令→团队任务),桶内保持最近活动序——@ 面板分组断行连续,不因域交错拆成多段
+    const rows: AtEntityRow[][] = [[], [], [], [], [], []];
+    const bucketOf = (k: EntityRef['kind']): number =>
+      k === 'session' ? 0 : k === 'remote' ? 1 : k === 'sunx' || k === 'group' ? 2 : k === 'channel' ? 3 : k === 'bg' ? 4 : 5;
     for (const it of sessionPicks ?? []) {
-      rows.push({ ref: it.ref, label: it.ref.label, ...(it.source !== '' ? { sub: it.source } : {}) });
+      rows[bucketOf(it.ref.kind)].push({ ref: it.ref, label: it.ref.label, ...(it.source !== '' ? { sub: it.source } : {}) });
     }
     for (const r of bgTasks ?? []) {
       if (r.kind === 'subagent') continue;
-      rows.push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
+      rows[4].push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
     }
     for (const t of Object.values(board?.tasks ?? {})) {
-      rows.push({ ref: { kind: 'board', id: t.id, label: t.title }, label: t.title });
+      rows[5].push({ ref: { kind: 'board', id: t.id, label: t.title }, label: t.title });
     }
-    return rows;
+    return rows.flat();
   }, [sessionPicks, bgTasks, board]);
   const onPickAtEntity = useCallback((row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(row.ref, {
@@ -619,6 +623,20 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     send,
     onOpenMemory,
   });
+  /** 2026-12-09 / 命令/技能图标解析单点注册（mention 模块单点,输入框高亮/气泡/队列渲染共用）：
+   *  已注册命令(supported 清单)或技能(skills 清单)才渲染图标前缀;mid-typing 未知名原样。
+   *  ref 转发取最新 cmdData/skills,注册一次零重挂 */
+  const cmdDataRef = useRef(cmdData);
+  cmdDataRef.current = cmdData;
+  const skillsRef = useRef(skills);
+  skillsRef.current = skills;
+  useEffect(() => {
+    return setSlashIconResolver((word, kind) =>
+      kind === 'cmd'
+        ? (cmdDataRef.current?.supported.some((c) => c.toLowerCase() === `/${word.toLowerCase()}`) ?? false)
+        : (skillsRef.current?.some((s) => s.id === word) ?? false),
+    );
+  }, []);
   /** 4B-1 键分发面 latest-ref 稳定包装(useComposerKeys 返回逐渲染新对象/新闭包,直传会逐帧
    *  击穿 ChatComposerDock memo):包装恒定,分发时取最新闭包——行为零变化 */
   const composerKeysRef = useRef(composerKeys);

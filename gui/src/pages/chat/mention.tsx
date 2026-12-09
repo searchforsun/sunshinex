@@ -5,7 +5,7 @@ import { zoomScale } from '../../ui-zoom';
 import { t } from '../../i18n';
 import { FileIcon } from '../../file-icon';
 import { Check, Copy, FileText, Globe, ListTodo, SquareTerminal } from 'lucide-react';
-import { Bot, Users } from 'lucide-react';
+import { Bot, Command, Sparkles, Users } from 'lucide-react';
 import { useCopyFeedback } from '../../use-copy-feedback';
 import { TipButton } from './RunFooter';
 import { isAbsPath } from '../../ui-util';
@@ -74,11 +74,15 @@ export interface AtEntityRow {
   sub?: string;
 }
 
-/** 实体分组头（会话域归并一组；后台命令/团队任务独立组） */
+/** 实体分组头（2026-12-09 用户裁定「不要分太多组：项目 / 远程项目 / SUNX / 通道」——
+ *  会话域按落位域分四组,SUNX 群聊并入 SUNX 组(行自有群聊图标区分);后台命令/团队任务独立组） */
 export function atEntityHeadOf(kind: EntityRef['kind']): string {
   return kind === 'bg' ? t('Background commands', '后台命令')
     : kind === 'board' ? t('Team tasks', '团队任务')
-    : t('Sessions', '会话');
+    : kind === 'channel' ? t('Channels', '通道')
+    : kind === 'remote' ? t('Remote projects', '远程项目')
+    : kind === 'sunx' || kind === 'group' ? t('SUNX', 'SUNX')
+    : t('Projects', '项目');
 }
 
 /** @ 实体候选过滤（名称/id 子序列命中，与文件 fileHit 同口径） */
@@ -115,7 +119,9 @@ export function FilePalette({
   return (
     <div className="file-palette" role="listbox" aria-label={t('Workspace files', '工作区文件')}>
       {ents.map((row, gi) => {
-        const showHead = gi === 0 || ents[gi - 1]!.ref.kind !== row.ref.kind;
+        // 分组断行按**组头文案**判(2026-12-09 用户裁定「不要分太多组」):SUNX 群聊并入 SUNX 组,
+        // 不会因 kind 交错把同头拆成多段
+        const showHead = gi === 0 || atEntityHeadOf(ents[gi - 1]!.ref.kind) !== atEntityHeadOf(row.ref.kind);
         return (
           <Fragment key={`at-ent:${row.ref.kind}:${row.ref.id}`}>
             {showHead && <div className="sx-plus-sec">{atEntityHeadOf(row.ref.kind)}</div>}
@@ -297,6 +303,19 @@ export function setRefOpenHandler(fn: RefOpenFn | null): () => void {
   refOpenHandler = fn;
   return () => {
     if (refOpenHandler === fn) refOpenHandler = null; // 只清自己的注册
+  };
+}
+
+/** / 命令/技能图标解析单点（2026-12-09 用户裁定「/ 添加命令或者技能,也设计两种图标,选中时显示
+ *  到输入框和气泡中」）：宿主（Chat）注册「词是否为已注册命令/技能」，已注册渲染图标前缀
+ *  （命令=终端、技能=星火,透明 / 字形保宽镜像零漂移,与 $/# 同手法）；未注册词（mid-typing/
+ *  普通斜杠词）原样。身份守卫卸载（setRefOpenHandler 同款先例） */
+type SlashIconResolverFn = (word: string, kind: 'cmd' | 'skill') => boolean;
+let slashIconResolver: SlashIconResolverFn | null = null;
+export function setSlashIconResolver(fn: SlashIconResolverFn | null): () => void {
+  slashIconResolver = fn;
+  return () => {
+    if (slashIconResolver === fn) slashIconResolver = null;
   };
 }
 
@@ -567,11 +586,14 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const tokenBody = tk.text.slice(1);
       // 人名 @ 提及不渲染成文件/文件夹 chip（2026-11-25 用户裁定「用户气泡的非文件图标不要渲染成
       // 文件夹」）:无解析面且 token 不像路径（无 /、\、.、:）=聊天里 @ 的是人不是文件——保留纯文本
-      if (lookup === undefined && !/[\\/.:]/.test(tokenBody)) return <span key={i}>{tk.text}</span>;
+      // 2026-12-09 用户裁定「@ 提前收敛,图标跟随选中内容渲染」:仅 路径形 token(含 / \ . 行锚)
+      // 或 解析命中(选中记账/索引)渲染文件芯片;@query mid-typing 未命中=原样文本(不预挂图标)
       const anchor = /^(.*)(:L\d+(?:-L\d+)?)$/.exec(tokenBody);
       const pathNoAnchor = tokenBody.replace(/:L\d+(?:-L\d+)?$/, '');
       const bare = pathNoAnchor.replace(/[\\/]+$/, '');
-      const isDir = /[\\/]$/.test(pathNoAnchor) || /[\\/]$/.test(lookup?.(bare) ?? '');
+      const hit = lookup !== undefined ? lookup(bare) : undefined;
+      if (hit === undefined && !/[\\/.:]/.test(pathNoAnchor)) return <span key={i}>{tk.text}</span>;
+      const isDir = /[\\/]$/.test(pathNoAnchor) || /[\\/]$/.test(hit ?? '');
       return (
         <span key={i} className="hn hn-file">
           <span className="hn-file-ico" aria-hidden="true">
@@ -656,8 +678,15 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       // 草稿里是名称、气泡里是 id——两侧都归一成 id 供跳转/查名
       const id = refIds.get(`${sym}${body}`) ?? body;
       const label = refLabels.get(`${sym}${id}`);
-      const display = label !== undefined ? `${sym}${label}` : tk.text;
       const open = refOpenHandler;
+      // 2026-12-09 用户裁定「$/# 图标前缀(机器人/团队),团队统一蓝色,用图标区分」：透明符号
+      // 字形保宽(composer 镜像零漂移,file token 同手法)+14px 图标覆盖,显形文本剥符号只留名;
+      // 契约不变(token 原文/发送期展开/点击跳转均照旧)。
+      // 2026-12-09 二轮「图标也在选中后才显示」(与 @ 同口径):仅注册目录/本会话实时实体命中
+      // (refLabels)渲染图标;未注册词(mid-typing 半截名/普通 $var/#词)原样着色文本
+      if (!refLabels.has(`${sym}${id}`)) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
+      const Icon = sym === '$' ? Bot : Users;
+      const name = label !== undefined ? label : body;
       return (
         <span
           key={i}
@@ -667,7 +696,24 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
           onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
           style={open !== null ? { cursor: 'pointer' } : undefined}
         >
-          {display}
+          <span className="hn-sym-t" aria-hidden="true">{sym}</span>
+          <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
+          {name}
+        </span>
+      );
+    }
+    if (tk.kind === 'cmd' || tk.kind === 'skill') {
+      // 2026-12-09 用户裁定「/ 命令/技能也用两种图标,选中时显示到输入框和气泡」：已注册命令/
+      // 技能渲染 透明/ 字形+图标覆盖(与 $/# 同手法,镜像零漂移);未注册词原样。
+      // 2026-12-09 二轮「命令图标换 ⌘」:Terminal 与后台命令/执行工具同形——系统命令=Command(⌘)
+      const word = tk.text.slice(1);
+      if (!slashIconResolver?.(word, tk.kind)) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
+      const Icon = tk.kind === 'cmd' ? Command : Sparkles;
+      return (
+        <span key={i} className={`hn hn-${tk.kind}`}>
+          <span className="hn-sym-t" aria-hidden="true">/</span>
+          <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
+          {word}
         </span>
       );
     }

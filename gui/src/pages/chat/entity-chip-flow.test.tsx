@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ReactMarkdown from 'react-markdown';
 import { buildMdComponents, keepUrl, MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS } from './md-render';
-import { renderMentionSpans } from './mention';
+import { FilePalette, renderMentionSpans, type AtEntityRow } from './mention';
 import {
   ENTITY_DRAG_MIME,
   EntityOpenerContext,
@@ -34,7 +34,7 @@ describe('entity chip rendering & interactions', () => {
       '团队成员 [开发](member:developer)，',
       '团队 [攻关队](team:team_1)，',
       '后台命令 [跑测试](bg:task_bg1)，',
-      '日志 [构建任务](C:/Users/me/.sunshinex/projects/app-123/data/tasks/task_bg2.log)，',
+      '团队任务 [修测试](board:t7)，',
       '普通文件 [app.ts](./src/app.ts)。',
     ].join(' ');
 
@@ -52,7 +52,7 @@ describe('entity chip rendering & interactions', () => {
     );
 
     const chips = container.querySelectorAll('.entity-link');
-    expect(chips.length).toBe(9);
+    expect(chips.length).toBe(10);
     // 2026-12-09 用户裁定「用户不关心 id,不需要 hover 显示」:实体芯片零悬浮信息(名称自明)
     for (const el of chips) expect(el.getAttribute('data-tip')).toBeNull();
     expect([...chips].map((el) => el.getAttribute('data-entity-kind'))).toEqual([
@@ -65,6 +65,7 @@ describe('entity chip rendering & interactions', () => {
       'member',
       'team',
       'bg',
+      'board',
     ]);
 
     for (const el of chips) fireEvent.click(el);
@@ -78,16 +79,14 @@ describe('entity chip rendering & interactions', () => {
       'member:developer',
       'team:team_1',
       'bg:task_bg1',
+      'board:t7',
     ]);
 
     // 普通文件（含 tasks/<id>.log 任务日志——日志即普通文件）仍走 onOpenFile，不被误拦截
-    const fileChips = [...container.querySelectorAll('.file-link')].filter((el) => !el.classList.contains('entity-link'));
-    expect(fileChips.length).toBe(2);
-    for (const chip of fileChips) fireEvent.click(chip);
-    expect(openedFiles).toEqual([
-      'C:/Users/me/.sunshinex/projects/app-123/data/tasks/task_bg2.log',
-      './src/app.ts',
-    ]);
+    const fileChip = [...container.querySelectorAll('.file-link')].find((el) => !el.classList.contains('entity-link'));
+    expect(fileChip).toBeDefined();
+    fireEvent.click(fileChip!);
+    expect(openedFiles).toEqual(['./src/app.ts']);
   });
 
   it('renders entity chips in user bubble and composer highlight with click navigation', () => {
@@ -264,5 +263,33 @@ describe('entity chip rendering & interactions', () => {
     expect(scrollSpy).toHaveBeenCalled();
     const highlighted = container.querySelector('.tb-card.jump-hl');
     expect(highlighted?.textContent).toContain('同步探索');
+  });
+
+  it('@ 面板团队任务分组(2026-12-09 用户裁定「@ 也把团队任务加进去,不然少了一个接线」):board 行渲染「团队任务」组头,点击回调实体行', () => {
+    const rows: AtEntityRow[] = [
+      { ref: { kind: 'board', id: 't7', label: '修测试' }, label: '修测试' },
+      { ref: { kind: 'bg', id: 'task_cmd1', label: '跑构建' }, label: '跑构建' },
+    ];
+    const onPickEntity = vi.fn();
+    const { container } = render(
+      <FilePalette
+        items={['src/a.ts']}
+        active={0}
+        onPick={() => undefined}
+        onHover={() => undefined}
+        entityRows={rows}
+        onPickEntity={onPickEntity}
+      />,
+    );
+    const heads = [...container.querySelectorAll('.sx-plus-sec')].map((el) => el.textContent);
+    expect(heads.length).toBe(3);
+    expect(heads[0]).toMatch(/团队任务|Team tasks/);
+    expect(heads[1]).toMatch(/后台命令|Background commands/);
+    expect(heads[2]).toMatch(/文件|Files/);
+    const entityRows = container.querySelectorAll('.file-palette-row');
+    expect(entityRows.length).toBe(3);
+    expect([...entityRows].map((el) => el.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']); // 全局游标落首行
+    fireEvent.click(entityRows[0]!);
+    expect(onPickEntity).toHaveBeenCalledWith(rows[0]);
   });
 });

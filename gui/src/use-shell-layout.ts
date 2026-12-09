@@ -136,7 +136,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
       if (target === null) return;
       // 模态/菜单弹层在浮窗之上，点击弹层不关底层抽屉
       if (target.closest('.sx-editor-modal-backdrop, .modal-overlay, .sx-menu-pop, .sx-dd-pop, .sx-settings-overlay, .sx-expose-gate') !== null) return;
-      if (leftFloatOpen && target.closest('.sx-menu, .sx-menu-toggle, .sx-menu-reopen, [aria-label="toggle menu"]') === null) {
+      if (leftFloatOpen && target.closest('.sx-menu, .sx-menu-resizer, .sx-menu-toggle, .sx-menu-reopen, [aria-label="toggle menu"]') === null) {
         setMenuClosed(true);
       }
       if (rightFloatOpen && target.closest('.sx-sidebar, [aria-label="toggle side panel"]') === null) {

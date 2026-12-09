@@ -221,6 +221,8 @@ export function ComposerPlusPanel({
   /** 2026-12-09 左侧菜单会话清单（use-session-picks 共享 hook 单点：＋ 面板与 @ 面板同源） */
   const sessionPicks = useSessionPicks(conn, currentJournalId);
   const [sessionQuery, setSessionQuery] = useState('');
+  /** 技能筛选(2026-12-09 用户裁定「技能下面也要添加一行筛选框」) */
+  const [skillQuery, setSkillQuery] = useState('');
   const filteredSessions = useMemo(() => {
     if (sessionPicks === null) return null;
     const q = sessionQuery.trim().toLowerCase();
@@ -380,14 +382,30 @@ export function ComposerPlusPanel({
         </button>
       ))}
       <div className="sx-plus-sec">{t('Skills', '技能')}</div>
+      {/* 2026-12-09 用户裁定「技能下面也要添加一行筛选框」:清单 >6 行才弹(零噪音,会话区同口径) */}
+      {skills !== null && skills.length > 6 && (
+        <div className="sx-plus-search-wrap">
+          <input
+            type="text"
+            className="sx-plus-search"
+            aria-label={t('Filter skills', '筛选技能')}
+            placeholder={t('Filter skills…', '筛选技能…')}
+            value={skillQuery}
+            onChange={(e) => setSkillQuery(e.target.value)}
+            onKeyDown={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
       {skills === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
       {skills !== null && skills.length === 0 && <div className="sx-plus-empty">{t('No skills', '暂无技能')}</div>}
-      {skills?.map((s) => (
-        <button key={s.id} type="button" role="menuitem" className="sx-plus-row" data-tip={s.desc} onClick={() => onInsert(`/${s.id} `)}>
-          <span className="sx-plus-name">{s.id}</span>
-          <span className="sx-plus-desc">{s.desc}</span>
-        </button>
-      ))}
+      {skills
+        ?.filter((s) => skillQuery.trim() === '' || s.id.toLowerCase().includes(skillQuery.trim().toLowerCase()) || s.desc.toLowerCase().includes(skillQuery.trim().toLowerCase()))
+        .map((s) => (
+          <button key={s.id} type="button" role="menuitem" className="sx-plus-row" data-tip={s.desc} onClick={() => onInsert(`/${s.id} `)}>
+            <span className="sx-plus-name">{s.id}</span>
+            <span className="sx-plus-desc">{s.desc}</span>
+          </button>
+        ))}
         </>
       )}
       {/* G14.128 文件区:root 索引在场即渲染(欢迎页也可用);否则会话内回落 tree 浏览 */}
@@ -443,7 +461,7 @@ export function ComposerPlusPanel({
       </div>
       {/* 快捷键提示脚行(2026-11-03 用户裁定):钉底恒显——@ 添加文件(atHint 可换,群聊=群成员) / 选择命令或技能 / $ # 引用 / Ctrl+V 粘贴图片 */}
       <div className="sx-plus-foot">
-        <span className="sx-plus-hint"><kbd>@</kbd>{atHint ?? t('Add file', '添加文件')}</span>
+        <span className="sx-plus-hint"><kbd>@</kbd>{atHint ?? t('Add context', '添加上下文')}</span>
         <span className="sx-plus-hint"><kbd>/</kbd>{t('Pick command or skill', '选择命令或技能')}</span>
         <span className="sx-plus-hint"><kbd>$</kbd>{t('Sub-agents', '子智能体')}</span>
         <span className="sx-plus-hint"><kbd>#</kbd>{t('Agent teams', '智能体团队')}</span>

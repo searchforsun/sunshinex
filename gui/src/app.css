@@ -140,7 +140,18 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
    钳制值),右缘圆角+投影示层级;拖宽手柄抽屉态无意义隐藏。选中会话/设置/新会话即自动收(App 侧) */
 .sx-shell.sx-menu-float .sx-menu { position: fixed; left: 0; top: 0; bottom: 0; z-index: 95; width: var(--menu-w); padding-top: 0; /* 2026-10-24 用户裁定:抽屉头与窗控簇同高对齐(旧 G10-C13 padding-top:8 下移 8.8 视觉) */ min-width: 0; max-width: calc(100vw - 24px); border-right: 2px solid var(--border); border-radius: 0 var(--radius-win) var(--radius-win) 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24:width 显式落 --menu-w(占位宽拆分后抽屉宽不受 --menu-occ 影响);圆角对齐客户端 */ /* 帽 86vw→100vw−24(2026-12-02 用户裁定「手机/窄边框抽屉宽一些」):宽度由 use-shell-layout 真窄屏(≤480)drawerWideW 落值,480 以上仍是窄抽屉;帽只防越视口;min-width:0 防 240 下限顶出窄屏 */ /* 2026-12-02 z80→95(用户裁定「抽屉应该覆盖 -□×」):浮窗抽屉盖住 fixed 窗控簇(z90),开着即接管顶带;模态(120)/连接门(max)仍在抽屉之上 */
 /* 2026-12-09 用户裁定③:菜单浮窗抽屉同样可调宽——手柄解禁显示(抽屉右缘 flex 件,与分栏同位),
-   帽=视口−24 在 use-menu-resize floatMode 单点(min 240);点外关闭带仍在(手柄命中区不越帽) */
+   帽=视口−24 在 use-menu-resize floatMode 单点(min 240);点外关闭带仍在(手柄命中区不越帽)。
+   2026-12-09 用户实测「左菜单浮窗态不能拖宽」根修:抽屉态 nav 已 fixed 出流,壳级 flex 件
+   (margin-left:-8px)留在流内原位=手柄落在抽屉左缘外不可拖——改为 fixed 钉抽屉右缘
+   (left=--menu-w−4,8px 命中区骑边),z 略高于抽屉(95)保 hover/拖拽可达 */
+.sx-shell.sx-menu-float .sx-menu-resizer {
+  position: fixed;
+  left: calc(var(--menu-w, 260px) - 4px);
+  top: 0;
+  bottom: 0;
+  margin-left: 0;
+  z-index: 96;
+}
 /* 浮窗抽屉态打开新建 Sunx / 新建群组 / 搜索弹窗时立即隐去左浮窗本体（保挂载让弹窗存续，放行内嵌搜索弹层） */
 .sx-menu.sx-menu-behind-modal { visibility: hidden; pointer-events: none; box-shadow: none; }
 .sx-menu.sx-menu-behind-modal .modal-overlay { visibility: visible; pointer-events: auto; }
@@ -975,7 +986,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .sx-composer-highlight .hn { padding: 0; }.sx-composer-highlight .hn-cmd, .sx-composer-highlight .hn-skill { color: var(--accent); }
 /* G14.132 file token 无蒙版(与气泡 file-link 同视觉:icon+accent 文件名) */.sx-composer-highlight .hn-file { color: var(--accent); background: transparent; }
 /* 2026-11-04 §3.1 $智能体/#团队 软引用 token 分色:agent=accent 系(同 cmd)、team=warn 系
- * (12% 蒙版同 badge-warn 既有 pattern)——语义变量随主题暗/亮两套,不新增硬编码色 */.sx-composer-highlight .hn-agent { color: var(--accent); }.sx-composer-highlight .hn-team { color: var(--warn); }
+ * (12% 蒙版同 badge-warn 既有 pattern)——语义变量随主题暗/亮两套,不新增硬编码色 */
+/* 2026-12-09 用户裁定「团队不再橙色,统一蓝色,用图标区分」:agent/team 同 accent,域分色由图标形状承载 */
+.sx-composer-highlight .hn-agent, .sx-composer-highlight .hn-team { color: var(--accent); }
 /* 2026-11-04 ref 芯片 hover 预览(用户裁定「正文/终端/网页元素等 chip hover 显示全文;文件/命令
  * 等有意义 token 不 hover」):高亮层整体 pointer-events:none,ref 芯片单独放行使悬停可达
  * (mousedown preventDefault 在组件侧保 textarea 焦点);预览面板 fixed 随主题。
@@ -1010,7 +1023,8 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
  * 补非 composer 面(气泡 user-md-plain/队列 steer-row-text),配色随 composer 同变量 */
 .user-md-plain .hn-cmd, .steer-row-text .hn-cmd, .user-md-plain .hn-skill, .steer-row-text .hn-skill { color: var(--accent); }
 .user-md-plain .hn-agent, .steer-row-text .hn-agent { color: var(--accent); }
-.user-md-plain .hn-team, .steer-row-text .hn-team { color: var(--warn); }
+/* 2026-12-09 用户裁定:团队不再橙色,统一 accent(图标形状承载域分色) */
+.user-md-plain .hn-team, .steer-row-text .hn-team { color: var(--accent); }
 .user-md-plain .hn-cmd, .user-md-plain .hn-skill, .user-md-plain .hn-agent, .user-md-plain .hn-team,
 .steer-row-text .hn-cmd, .steer-row-text .hn-skill, .steer-row-text .hn-agent, .steer-row-text .hn-team { font-size: var(--f-base-size, 14px); }
 .ref-chip { cursor: default; }
@@ -1237,7 +1251,16 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* 2026-12-09 用户裁定「# $ 变图标前缀」:sym 槽=14px 图标容器(机器人=子智能体/成员 accent、
    团队/任务=warn),色别沿用同源变量(--accent/--warn,不新增硬编码色);dim id 后缀退役(不感知 id) */
 .ref-palette-sym { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; }
-.ref-palette-sym-agent { color: var(--accent); }.ref-palette-sym-team { color: var(--warn); }
+/* 2026-12-09 用户裁定「团队统一蓝色」:palette 图标色别同 accent(形状区分 $ 机器人 vs # 团队) */
+.ref-palette-sym-agent, .ref-palette-sym-team { color: var(--accent); }
+/* 2026-12-09 用户裁定「$/# 图标前缀(机器人/团队)」:透明符号字形保宽(composer 镜像零漂移,
+   file token 同手法)+14px 图标覆盖;气泡/队列同构(无镜像约束,同结构同观感)。
+   2026-12-09 续「/ 命令/技能两种图标」:同结构复用(终端=命令/星火=技能,accent 单色) */
+.hn-agent, .hn-team, .hn-cmd, .hn-skill { position: relative; }
+.hn-agent .hn-sym-t, .hn-team .hn-sym-t, .hn-cmd .hn-sym-t, .hn-skill .hn-sym-t { color: transparent; }
+.hn-agent .hn-sym-ico, .hn-team .hn-sym-ico, .hn-cmd .hn-sym-ico, .hn-skill .hn-sym-ico { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; }
+/* / 字形(~5px)窄于 14px 图标:左移 2px 居中覆盖,右溢收窄 */
+.hn-cmd .hn-sym-ico, .hn-skill .hn-sym-ico { left: -2px; }
 
 /* G14.87:排队嵌入条(欢迎页 options-bar 同形——比卡窄 16px 居中、暗一档、上两角全圆下两角
  * 取直坐在输入卡顶,无独立卡感);行透明无边框,hover 显选中背景;折叠摘要行不推高 dock */.steer-queue {
