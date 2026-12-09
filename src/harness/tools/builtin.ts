@@ -38,6 +38,17 @@ function resolveProjectPath(root: string, p: string): string {
   }
   return path.isAbsolute(p) ? p : path.join(root, p);
 }
+
+/** host:'local' 路径校验单点（2026-12-09 远程会话本机访问）：宿主机读取必须绝对路径——会话根
+ *  归一（resolveProjectPath）是会话设备语义，宿主机没有对应根；相对路径给英文引导错误
+ *  （工具结果入链=模型上下文，英文单语纪律），带目标示例防模型二次试错 */
+function localAbsInput(raw: string): string {
+  const p = raw.trim();
+  if (!path.isAbsolute(p)) {
+    throw new CodedToolError('INVALID_ARG', `host='local' reads require an absolute path on the daemon host (e.g. D:/sunshinex/... on Windows or /home/... on POSIX); got a relative path: ${raw}`);
+  }
+  return p;
+}
 import { createWorktree, readRegistry, isDirty, randomWorktreeName } from '../worktree';
 import { writeDiffStat } from './write-diffstat';
 import { resolveDataDir } from '../../config/data-dir';
@@ -201,7 +212,7 @@ export function builtinTools(
       parameters: {
         type: 'object',
         additionalProperties: false,
-        required: ['purpose', 'command', 'background', 'kind'],
+        required: ['purpose', 'command', 'background', 'kind', 'host'],
         properties: {
           // 操作说明(2026-11-07 用户裁定):GUI 工具行以它为标题(编程模式附命令明细,办公模式只显说明);
           // 选填——一眼可读的命令传 null 省 token,长命令/管道串写一句
@@ -218,6 +229,11 @@ export function builtinTools(
               "Declare what this command does — the UI groups consecutive same-kind steps (2026-11-13). 'inspect' = read-only observation with no side effects (ls/cat/head/grep/find/git status/git log/which/echo into the transcript, listing dirs, reading logs): consecutive inspect steps collapse into one 'Inspected ×N' line. 'execute' = anything that writes, installs, builds, starts, stops, commits, pushes or otherwise changes state — such steps always stay individually visible because their effect matters. When unsure, use 'execute'.",
           },
           background: { type: ['boolean', 'null'], description: 'Run in the background: returns immediately with a task id and an output file path' },
+          host: {
+            type: ['string', 'null'],
+            description:
+              "Where to run: 'session' (default, pass null) runs on the session's workspace device — an SSH remote host for ssh:// workspaces. 'local' runs on the Sunshinex daemon host itself — the machine where this app runs; its session journals, skills and config files live there, and the working directory is the daemon user's home (use absolute paths). Only pass 'local' when the task explicitly needs files or commands on that machine; never use it for normal project work on a remote workspace.",
+          },
         },
       },
       name: 'exec',
@@ -228,6 +244,11 @@ export function builtinTools(
         const cmd = String(input.command ?? '');
         /** 任务名(purpose):后台任务页签/等待行显它而非命令原文 */
         const title = typeof input.purpose === 'string' ? input.purpose.replace(/\s+/g, ' ').trim() : '';
+        // host:'local' 显式宿主机路由（2026-12-09 远程会话本机访问）：仅远程会话分叉——直调后端
+        // 的分支（后台/收割句柄）换本机实例；前台 run 与 cwd 经 runtimeSafety 视图切换（tools.ts），
+        // 本地形态该参数等价缺省。显式参数不静默回退：不加 host 的调用严格走会话后端
+        const hostLocal = input.host === 'local' && safety.isRemote;
+        const runBackend = hostLocal ? safety.localBackend : backend;
         // 执行期安全缝（规格 D6）：cwd 锚定与命令判界取运行期链视图（fork 子链 withRoot 换根克隆注入即生效；
         // 缺省回落装配链），前台/后台共用同一闸门——后台分支直调 backend，闸门须在分流前
         const gateView = runtimeSafety ?? safety;
@@ -237,17 +258,17 @@ export function builtinTools(
           // 后台命令必须命名(2026-11-07 用户裁定):后台任务页签与等待行以 purpose 为任务名
           if (title === '') throw new CodedToolError('INVALID_ARG', 'background exec requires a non-empty purpose (it names the background task shown to the user); retry with purpose set');
           if (tasks === undefined) throw new CodedToolError('NOT_SUPPORTED', 'background execution requires a task registry (not wired in this assembly)');
-          if (backend.execBackground === undefined) throw new CodedToolError('NOT_SUPPORTED', 'background exec requires a backend with execBackground');
+          if (runBackend.execBackground === undefined) throw new CodedToolError('NOT_SUPPORTED', 'background exec requires a backend with execBackground');
           const wrap = gateView.execWrap !== undefined ? await gateView.execWrap(cmd) : null;
           const task = tasks.submit({ kind: 'exec', label: execLabel(cmd), title, ownerRun: tasks.currentOwner() });
-          const started = await backend.execBackground(cmd, {
+          const started = await runBackend.execBackground(cmd, {
             cwd: gateView.execCwd(),
             ...(wrap !== null ? { wrap } : {}),
             onData: (chunk) => tasks.append(task.id, chunk),
             onExit: (code) => tasks.finish(task.id, code === 0 ? 'done' : 'failed', { exitCode: code }),
           });
           if (started.ok) {
-            task.stop = () => backend.killBackground?.(started.value.pid);
+            task.stop = () => runBackend.killBackground?.(started.value.pid);
           }
           // 轮询法在回执点下发（触发才付费）：参数描述只留输入输出契约，后台工作法随两张启动回执走（本行与下方超时转后台行）；
           // 尾段唤醒提示（bg-wake §4.2）：宿主闸①+harness 账本 × 闸②主链归属合成，缺省空串零变化
@@ -275,7 +296,7 @@ export function builtinTools(
           child.stderr?.on('data', (c: Buffer) => ledger.append(task.id, c.toString('utf8')));
           child.on('close', (code) => ledger.finish(task.id, code === 0 ? 'done' : 'failed', { exitCode: code ?? -1 }));
           // 收割收敛 killBackground 单点（§14）：按进程树/进程组同步收割（win32 taskkill /T /F，POSIX kill(-pid)）
-          task.stop = () => backend.killBackground?.(child.pid ?? 0);
+          task.stop = () => runBackend.killBackground?.(child.pid ?? 0);
           ledger.append(task.id, '[moved to background after timeout]\n');
           return execOut(`${task.id} moved to background after timeout — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
         }
@@ -317,10 +338,15 @@ export function builtinTools(
       parameters: {
         type: 'object',
         additionalProperties: false,
-        required: ['path', 'range'],
+        required: ['path', 'range', 'host'],
         properties: {
           path: { type: 'string', description: 'Absolute file path (required — always pass the full absolute path to avoid workspace ambiguity; the UI displays it relative to the workspace automatically)' },
           range: { type: ['string', 'null'], description: 'Optional line range, 1-based inclusive: "L100-125" lines 100-125; "L100" or "L100-" from line 100 to EOF; "L-20" first 20 lines; null reads the whole file' },
+          host: {
+            type: ['string', 'null'],
+            description:
+              "Which machine to read from: 'session' (default, pass null) = the session's workspace device — an SSH remote host for ssh:// workspaces (path is on that host). 'local' = the Sunshinex daemon host itself — the machine where this app runs; its session journals, skills and config files live there, and path must be an absolute path on that machine. Only pass 'local' when the task explicitly needs daemon-host files.",
+          },
         },
       },
       name: 'read',
@@ -329,7 +355,13 @@ export function builtinTools(
       category: 'read',
       display: { verb: 'READ', targetFields: ['path'] },
       executor: async (input: ToolInput) => {
-        const abs = resolveProjectPath(root, String(input.path));
+        // host:'local' 宿主机读取（2026-12-09 远程会话本机访问）：路径走宿主机绝对路径校验——
+        // resolveProjectPath 是会话设备语义（ssh:// 根会产杂交串），宿主机没有对应根；相对路径给
+        // 英文引导错误（工具结果入链=模型上下文，英文单语纪律）。后端换本机实例；仅远程会话分叉，
+        // 本地形态该参数等价缺省（显式不静默回退：不加 host 的读取严格走会话后端）
+        const hostLocal = input.host === 'local' && safety.isRemote;
+        const be = hostLocal ? safety.localBackend : backend;
+        const abs = hostLocal ? localAbsInput(String(input.path)) : resolveProjectPath(root, String(input.path));
         // 空语义归一单点：undefined / JSON null / "null"·"undefined" 字符串字面量（模型把可空联合当字符串传的形态）均按整文件处理
         // （归一在图片分支之前——图片观察行的 range ignored 提示与文本路径同一口径）
         const range = input.range === undefined || input.range === null || input.range === 'null' || input.range === 'undefined' ? '' : String(input.range).trim();
@@ -346,7 +378,7 @@ export function builtinTools(
         // 缺席 readFileBuffer 的旧假件回落本地 fs 直读(仅测试桩可达,生产两后端均已实现)。
         const imageMime = imageMimeOf(abs);
         if (imageMime !== undefined) {
-          if (!isRemoteRoot(root)) {
+          if (!isRemoteRoot(root) || hostLocal) {
             // 本地 OOM 预剪(审查 I-3):帽走在读前——readFileSync/readFileBuffer 对巨型「.png」
             // (如 4GB)会先整量分配 Buffer 再返回;statSync 失败(缺档等)按 -1 跳过预剪,
             // 读失败由下方 catch 落文本路径继承 backend 原错误语义
@@ -362,7 +394,7 @@ export function builtinTools(
           }
           let buf: Buffer | null = null;
           try {
-            buf = backend.readFileBuffer !== undefined ? await backend.readFileBuffer(abs) : fs.readFileSync(abs);
+            buf = be.readFileBuffer !== undefined ? await be.readFileBuffer(abs) : fs.readFileSync(abs);
           } catch {
             /* 缺档/权限：null 落文本路径，backend.readFile 抛原始错误 */
           }
@@ -377,7 +409,7 @@ export function builtinTools(
             };
           }
         }
-        const content = await backend.readFile(abs);
+        const content = await be.readFile(abs);
         readGuard?.record(abs, content); // 先读守卫:读成功即记快照(edit 校验基准;图片分支无文本读不记)
         if (range === '') return execOut(fitOut('read', content));
         // 形态语义：L<a>-<b> 闭区间；L<a> 与 L<a>- 同义（a 行到尾）；L-<b>（前 b 行）；越界钳制到文件实际范围

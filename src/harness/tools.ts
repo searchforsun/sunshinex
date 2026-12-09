@@ -163,7 +163,16 @@ export class ToolRegistry {
       // execWrap 转发（spec 5.4）：后台 exec 分支经视图取链侧 landlock 包装（gateView.execWrap 缺省即旧行为）。
       // run 转发（D19-a）：前台 exec 分支经视图取链侧判界+landlock 包装单点（fork 克隆的可写根随链锚树）。
       // `?? null` 收口可选契约的 undefined 余量（RuntimeSafetyGate 契约 Promise<wrap|null>；Task 5 台账 parked 承接）
-      const runtimeSafety = { execCwd: () => safety.execCwd(), execCommandAllowed: (cmd: string) => safety.execCommandAllowed(cmd), execWrap: async (cmd: string) => (await safety.execWrap(cmd)) ?? null, run: (cmd: string, opts?: ExecOpts) => safety.run(cmd, opts) };
+      // host:'local' 显式宿主机路由（2026-12-09 远程会话本机访问）：仅远程会话有分叉（本地形态参数
+      // 等价缺省）——execCwd/run 换链侧宿主机面（runLocal 跳 landlock wrap：可写根从 ssh:// 会话根
+      // 推导，对宿主机替跑无意义）；显式参数不静默回退，绝不自动切本机
+      const hostLocal = input.host === 'local' && safety.isRemote;
+      const runtimeSafety = {
+        execCwd: () => (hostLocal ? safety.execCwdLocal() : safety.execCwd()),
+        execCommandAllowed: (cmd: string) => safety.execCommandAllowed(cmd),
+        execWrap: async (cmd: string) => (hostLocal ? null : (await safety.execWrap(cmd)) ?? null),
+        run: (cmd: string, opts?: ExecOpts) => (hostLocal ? safety.runLocal(cmd, opts) : safety.run(cmd, opts)),
+      };
       const result = await tool.executor(execInput, runtimeSafety);
       this.countOutcome('ok');
       return ok(safety.maskResult(canonical, result));

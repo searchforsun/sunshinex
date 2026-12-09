@@ -17,7 +17,7 @@ export function ApprovalCard({ req, onDecision }: { req: GuiApprovalReq; onDecis
         <span className="card-head-icon">
           <ShieldCheck size={15} strokeWidth={1.75} aria-hidden="true" />
         </span>
-        <div className="card-title">{`[approval ${req.kind ?? '?'}] ${req.subject ?? '(无标题)'}`}</div>
+        <div className="card-title">{`[approval ${req.kind ?? '?'}${req.host === 'local' ? t(' · local', ' · 本机') : ''}] ${req.subject ?? '(无标题)'}`}</div>
       </div>
       {req.reason !== undefined && req.reason !== '' && <div className="card-reason">{req.reason}</div>}
       <div className="card-actions">

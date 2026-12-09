@@ -483,7 +483,9 @@ test('⑦ 行形收窄：/sunx/sessions 行=白名单字段族（id/title/firstU
     const rows = await sunxRows(d.http);
     const row = rows.find((r) => r.id === jid);
     assert.ok(row !== undefined, '行在场');
-    const whitelist = new Set(['id', 'title', 'firstUser', 'root', 'kind', 'groupId', 'updatedAt', 'archived', 'liveSessionId', 'awaiting', 'status', 'runs', 'steps', 'createdAt']);
+    // 白名单（2026-12-09 对齐 47c25650 实体芯片轮）：+file=GUI use-session-picks 引用面消费
+    // （会话日志=普通文件，任务日志链路定位用）；charterText 全文/其余旁车超集仍不入行
+    const whitelist = new Set(['id', 'file', 'title', 'firstUser', 'root', 'kind', 'groupId', 'updatedAt', 'archived', 'liveSessionId', 'awaiting', 'status', 'runs', 'steps', 'createdAt']);
     for (const k of Object.keys(row)) {
       assert.ok(whitelist.has(k), `行字段白名单外：${k}（charterText 全文/旁车超集不入行）`);
     }

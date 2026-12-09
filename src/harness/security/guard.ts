@@ -144,13 +144,16 @@ export class SecurityGuard {
 
   /** 放行登记键：Bash 归一为命令族（首 token basename，放行 npm run build 即放行本会话 npm 族），其余工具用 subject 原样（path/url）。
    *  空 subject 一律并入工具规范名（`<tool>:`）：键空间必须至少含工具身份——否则 `''` 成为跨工具族的公共键，
-   *  一次 always（如无 path/url/query 入参的记忆写入或 MCP 工具）会连带放行本会话内所有「键同为空」的其它工具。 */
-  private allowKey(tool: string, subject: string): string {
-    if (subject === '') return `${tool}:`;
-    if (tool !== 'Bash') return subject;
+   *  一次 always（如无 path/url/query 入参的记忆写入或 MCP 工具）会连带放行本会话内所有「键同为空」的其它工具。
+   *  host 维度（2026-12-09 远程会话本机访问）：host:'local' 的审批键带前缀——「总是放行」不跨机器复用
+   *  （同一命令族在远程主机放行过，不等于宿主机替跑也放行；机器身份是安全参数不是显示参数） */
+  private allowKey(tool: string, subject: string, host?: string): string {
+    const prefix = host !== undefined ? `${host}:` : '';
+    if (subject === '') return `${prefix}${tool}:`;
+    if (tool !== 'Bash') return `${prefix}${subject}`;
     const first = subject.trim().split(/\s+/)[0] ?? '';
     const base = first.split('/').pop() ?? first;
-    return base === '' ? `${tool}:` : base;
+    return base === '' ? `${prefix}${tool}:` : `${prefix}${base}`;
   }
   private seq = 0;
   /** ask 决策累计（askCount 数据源；进程内生命周期） */
@@ -225,20 +228,29 @@ export class SecurityGuard {
     this.sessionDirAllows.clear();
   }
 
+  /** 审批机器身份提取（2026-12-09 远程会话本机访问）：工具入参显式 `host:'local'` 时返回 'local'——
+   *  审批卡徽标与会话放行键分离共用此单点；缺席=会话缺省后端不标记 */
+  private approvalHost(input: unknown): string | undefined {
+    if (typeof input === 'object' && input !== null && (input as { host?: unknown }).host === 'local') return 'local';
+    return undefined;
+  }
+
   /** 异步决策：与 preToolUse 同口径；仅 acceptEdits ask 标记拒绝接入 asker（deny/硬底线不被交互豁免，宁停不误） */
   async preToolUseAsync(tool: string, input: unknown): Promise<GuardDecision> {
     const sync = this.preToolUse(tool, input);
     if (sync.allowed) return sync;
     if (!sync.ask) return sync;
     const subject = this.approvalSubject(tool, input);
+    const host = this.approvalHost(input);
     // 会话级放行对所有审批类工具生效（此前仅 Bash 且按完整命令行匹配，'a' 后同族命令仍逐步询问）
-    if (this.sessionAllows.has(this.allowKey(tool, subject))) return { allowed: true };
+    if (this.sessionAllows.has(this.allowKey(tool, subject, host))) return { allowed: true };
     if (!this.asker) return sync;
     const req: ApprovalRequest = {
       id: this.nextApprovalId(),
       kind: tool === 'Bash' ? 'command' : tool.startsWith('mcp__') ? 'mcp' : tool === 'WebFetch' ? 'webfetch' : tool === 'WebSearch' ? 'websearch' : 'write',
       subject,
       reason: sync.reason, // 携原判定语(acceptEdits 交互面/插件 act 强制问线各自如实)
+      ...(host !== undefined ? { host } : {}),
     };
     let d: ApprovalDecision;
     try {
@@ -247,7 +259,7 @@ export class SecurityGuard {
       return { allowed: false, reason: `COMMAND_DENIED: asker failed (${e instanceof Error ? e.message : String(e)})` };
     }
     if (d === 'deny') return { allowed: false, reason: 'COMMAND_DENIED: rejected by user' };
-    if (d === 'always') this.sessionAllows.add(this.allowKey(tool, subject));
+    if (d === 'always') this.sessionAllows.add(this.allowKey(tool, subject, host));
     return { allowed: true };
   }
 

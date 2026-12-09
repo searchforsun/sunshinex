@@ -458,6 +458,10 @@ export interface ApprovalRequest {
   kind: ApprovalKind;
   subject: string;
   reason?: string;
+  /** 执行机器身份（2026-12-09 远程会话本机访问）：'local'=显式落宿主机执行（远程会话 exec
+   *  `host:'local'` 时盖章）——审批卡据此显「本机执行」徽标、会话放行键随 host 分离；缺席=会话
+   *  缺省后端（本地形态或远程缺省臂），不盖章 */
+  host?: string;
 }
 
 export type ApprovalDecision = 'allow' | 'always' | 'deny';

@@ -179,6 +179,11 @@ export interface HarnessOptions {
    *  ProcessSandbox（既有形态,本地路径零变化）；安全判界仍本地 root 字符串不变（spec §7 治理清单
    *  的通道化/降级面归后续任务） */
   backend?: ToolBackend;
+  /** 宿主机本机后端（2026-12-09 远程会话本机访问）：远程会话（`ssh://` root）exec/read 显式
+   *  `host:'local'` 时的执行后端——Sunshinex 宿主机自身文件面（会话日志/技能/配置所在机器）。
+   *  缺席=构造期 `new ProcessSandbox()`（本地形态该参数无分叉，零变化）；安全判界仍锚会话 root
+   *  字符串不变 */
+  localBackend?: ToolBackend;
 }
 
 /** Harness 门面：聚合五大能力，上层只依赖此门面 */
@@ -327,8 +332,9 @@ export class Harness {
     // （act 强制 ask 绕档位/observe 白名单/confirm 走通用 ask+always）；未声明 server 不落键，guard 行为零变化
     this.security.setMcpSafety(pluginMcp.safety);
     // 域绑定注入缝（2026-11-15 终审 Fix 2）：链记忆判界随域（窄口+闸内复核同走 boundary 单点）——
-    // sunx 注入域后，旧 projects 推导区 memory/** 越界写在链侧即拦（纵深防御恢复）；缺席=既有推导字节不变
-    this.safety = new SafetyChain(this.security, this.sandbox, base, undefined, opts.dataDir);
+    // sunx 注入域后，旧 projects 推导区 memory/** 越界写在链侧即拦（纵深防御恢复）；缺席=既有推导字节不变；
+    // 宿主机本机后端（2026-12-09 host:'local' 路由面）随构造缝透传，缺席=ProcessSandbox（本地形态零变化）
+    this.safety = new SafetyChain(this.security, this.sandbox, base, undefined, opts.dataDir, opts.localBackend);
     this.safety.setPermissions(perms.config);
     this.safety.setAdditionalDirs([...perms.config.additionalDirs, ...(opts.addDirs ?? [])]);
     this.permissionWarningList = perms.warnings;

@@ -57,6 +57,8 @@ export interface GuiApprovalReq {
   kind?: string;
   subject?: string;
   reason?: string;
+  /** 执行机器身份（2026-12-09 远程会话本机访问）：'local'=显式落宿主机执行——卡头追加「本机」标识 */
+  host?: string;
 }
 
 /** G4 问询挂起请求(对齐 AskUserRequest 实发字段——现场核 daemon 帧形态):customIndex 即
