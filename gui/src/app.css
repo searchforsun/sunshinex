@@ -1216,7 +1216,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   vertical-align: middle; /* G14.2xx:行内基线塌陷修正——inline-flex 盒底对基线使 chip 比邻接文本低 ~4px(正文/列表/表格通用) */
   color: var(--accent); cursor: pointer; border-radius: var(--radius-xs);
   padding: 0 2px;
-}.file-link:hover { text-decoration: underline; background: color-mix(in srgb, var(--accent) 8%, transparent); }.file-link-name { overflow-wrap: anywhere; }
+}.file-link:hover { text-decoration: underline; } /* 2026-12-09 用户裁定「正文 hover 只显示下划线,不要蓝色背景」(实体/文件芯片同此) */.file-link-name { overflow-wrap: anywhere; }
 
 /* G14.85:@ 工作区文件面板(composer 上方浮层,类型图标+路径行) */.file-palette {
   position: absolute; left: 0; right: 0; bottom: calc(100% + 6px);
@@ -1259,8 +1259,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .hn-agent, .hn-team, .hn-cmd, .hn-skill { position: relative; }
 .hn-agent .hn-sym-t, .hn-team .hn-sym-t, .hn-cmd .hn-sym-t, .hn-skill .hn-sym-t { color: transparent; }
 .hn-agent .hn-sym-ico, .hn-team .hn-sym-ico, .hn-cmd .hn-sym-ico, .hn-skill .hn-sym-ico { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; }
-/* / 字形(~5px)窄于 14px 图标:左移 2px 居中覆盖,右溢收窄 */
-.hn-cmd .hn-sym-ico, .hn-skill .hn-sym-ico { left: -2px; }
+/* / 字形(~5.4px)远窄于 @/$:图标收 12px 左移 3px——侵入首字符 ≈3.6px,与 file 芯片(14px 图标
+   覆盖 ~10.7px 的 @,侵入 3.3px)同一量级;14px 全尺寸会整吞首字符(用户实测「侵占了命令第一个字符」) */
+.hn-cmd .hn-sym-ico, .hn-skill .hn-sym-ico { width: 12px; height: 12px; left: -3px; }
 
 /* G14.87:排队嵌入条(欢迎页 options-bar 同形——比卡窄 16px 居中、暗一档、上两角全圆下两角
  * 取直坐在输入卡顶,无独立卡感);行透明无边框,hover 显选中背景;折叠摘要行不推高 dock */.steer-queue {
@@ -3501,6 +3502,9 @@ input.sx-setting-input { width: 100%; }
    内联落 style」与 CSS max-width 即时钳两套打架(状态滞后↔即钳来回跳)= 果冻,不再内联宽 ===== */
 .sx-sidebar {
   width: var(--sb-w, 420px);
+  /* 2026-12-09 [|] 主区开合平滑(用户裁定「支持平滑的打开和关闭主对话」):侧栏 width 过渡
+     与主区 flex-grow 过渡同拍(--dur-basic),覆盖/还原两侧逐帧连续 */
+  transition: width var(--dur-basic) var(--ease-enter);
   /* 钳制单位归一(2026-10-28 zoom1.25 实测越界 375px 根修):100vw 解析=视觉视口宽,
      而 menu-occ/渲染结果均为本地 px(×zoom 才是视觉)——100vw 在 html zoom 下=innerWidth/zoom(再除 --ui-zoom 即双重除法,
      zoom1.25 实测抽屉压成 25px 细条)——fixed/流内元素 100%=包含块宽,天生本地单位免换算 */
@@ -3517,8 +3521,12 @@ input.sx-setting-input { width: 100%; }
    「抽屉不可调节」退役)——右抽屉手柄仍在左缘(-4px 骑边命中,与分栏同语言),宽度钳制与持久在
    use-shell-layout(min 296 / max 视口−24,浮窗宽独立档 sunshinex.sidebarFloatWidth 不串分栏偏好) */
 
-/* 2026-12-09 用户裁定②「[|] 覆盖主对话」:主区隐藏态——右栏 max-width 免主栏预留(占满余宽),
-   拖宽手柄停用隐藏(占满态无拖宽对象) */
+/* 2026-12-09 用户裁定②「[|] 主区开合要平滑」:display:none 瞬切退役——主区 flex-grow+opacity
+   数值过渡(可插值,DOM 恒挂 Chat 状态零丢失),与侧栏 width 扩张同拍;手柄隐藏规则保留 */
+.sx-main {
+  transition: flex-grow var(--dur-basic) var(--ease-enter), opacity var(--dur-basic) var(--ease-enter);
+}
+.sx-shell.sx-main-hidden .sx-main { flex-grow: 0; flex-shrink: 1; flex-basis: 0%; min-width: 0; opacity: 0; }
 .sx-shell.sx-main-hidden .sx-sidebar { max-width: calc(100vw - var(--menu-occ, 0px)); }
 .sx-shell.sx-main-hidden .sx-resizer { display: none; }
 

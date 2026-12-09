@@ -73,6 +73,8 @@ export function emptyTabCardIds(welcome: boolean, dev: boolean): readonly string
 export interface AppShellPanesProps {
   openDirectoryPath: AppLinksReturn['openDirectoryPath'];
   sidebarFloating: LayoutReturn['sidebarFloating'];
+  /** 2026-12-09 浮窗抽屉覆盖窗控簇判定(菜单可调宽后按实际覆盖;壳级 sx-drawer-wide 消费) */
+  drawerCoversControls: LayoutReturn['drawerCoversControls'];
   /** 2026-12-09 主区覆盖态([|] 开关;持久化在 App):true=主对话区隐藏,右栏占满余宽 */
   mainHidden: boolean;
   setMainHidden: Dispatch<SetStateAction<boolean>>;
@@ -285,7 +287,7 @@ export const TabPaneSlot = memo(function TabPaneSlot(props: TabPaneSlotProps): J
  *  宿主保留:全部状态/回调装配与非 JSX effects。 */
 export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
   const {
-    openDirectoryPath, openingSession, onOpenPending, onOpenFailed, sidebarFloating, mainHidden, setMainHidden, tabState, menuFloating, menuClosed, narrowDrawer, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgCmdRunningCount, bgAgentRunningCount, subagentCounts, projection, setTodoBatches, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenMenuIds, tabCloseActiveStable, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, openSessionByIdStable, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, subagentFocus, subagentRows, setSubagentRows, panelRefreshNonce, catalogTick, dev, opError, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
+    openDirectoryPath, openingSession, onOpenPending, onOpenFailed, sidebarFloating, mainHidden, setMainHidden, tabState, menuFloating, menuClosed, drawerCoversControls, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgCmdRunningCount, bgAgentRunningCount, subagentCounts, projection, setTodoBatches, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenMenuIds, tabCloseActiveStable, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, openSessionByIdStable, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, subagentFocus, subagentRows, setSubagentRows, panelRefreshNonce, catalogTick, dev, opError, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
   } = props;
 
   /** $/# 点击跳转注册（2026-11-28 九轮「普通会话 $/# 仍点不开侧栏」根修）：注册上移 App 壳层,
@@ -412,8 +414,10 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
         // 左菜单真窄屏近全宽(≤480):右缘仅 24px 点外关闭带,与 fixed 窗控簇交叠——由 CSS 隐簇,
         // 避免「半截 −□×」残影;右栏浮窗不在此列(2026-12-02 用户复裁定:右侧侧栏浮窗正常显示
         // [|] −□×,不存在覆盖关系——窗控簇 z90 恒在右抽屉之上)
-        narrowDrawer && menuFloating && !menuClosed ? 'sx-drawer-wide' : '',
-        // 2026-12-09 主区覆盖态([|] 开关):主对话区隐藏,右栏占满余宽(CSS 放宽 max-width+隐拖宽手柄)
+        // 2026-12-09 菜单抽屉宽度可调后,窗控簇隐簇改按**实际覆盖**判(use-shell-layout 单点):
+        // 抽屉宽到盖住窗控簇才隐簇,窄抽屉窗控正常可见可点(替代旧「窄屏恒近全宽才隐」口径)
+        drawerCoversControls ? 'sx-drawer-wide' : '',
+        // 2026-12-09 主区覆盖态([|] 开关):主对话区平滑收合(CSS flex-grow/width 过渡),右栏占满余宽
         mainHiddenEffective ? 'sx-main-hidden' : '',
         // 群聊页在座（2026-11-28 五轮复裁定「进入群聊后去掉会话的 hover」）：会话行悬浮卡
         // fixed 高层会浮到群页之上,整壳抑制(行 hover 底色不受影响)
@@ -505,7 +509,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
           {/* 中栏:Chat 恒挂(无会话=欢迎空态);归档视图已内驻左栏 ArchiveSection(2026-10-21 裁定)。
               定时任务层在场时整栏 inert+aria-hidden(终审 finding 8):Chat 保持挂载不重播种,
               但焦点/读屏不得逃进层后的隐藏会话面 */}
-          <main className="sx-main" ref={mainRef} style={mainHiddenEffective ? { display: 'none' } : undefined} {...(schedulesMain ? { inert: '' as unknown as boolean, 'aria-hidden': 'true' } : {})}>
+          <main className="sx-main" ref={mainRef} {...(mainHiddenEffective || schedulesMain ? { inert: '' as unknown as boolean, 'aria-hidden': 'true' } : {})}>
             {page === 'chat' && connInstance !== null ? (
               <>
               {/* 2026-11-18 热切换 keep-alive 座位(单数组渲染):前台座+驻留座必须在**同一个 keyed

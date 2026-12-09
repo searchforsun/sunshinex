@@ -75,15 +75,16 @@ describe('use-shell-layout 设置页停靠例外(2026-10-30 用户裁定)', () =
   });
 });
 
-describe('use-shell-layout 真窄屏浮窗抽屉近全宽(2026-12-02 用户裁定)', () => {
-  it('手机视口 390:左右抽屉宽均=视口−24(留点外关闭带),不再被 240/物理最小宽卡住', () => {
+describe('use-shell-layout 窄屏浮窗抽屉(2026-12-09 二轮裁定「最窄宽度下也要支持调整菜单宽度」)', () => {
+  it('手机视口 390:菜单宽=偏好宽钳制(260,可拖 240..视口−24);右栏窄屏缺省仍近全宽 366', () => {
     setViewport(390);
     render(<Probe settingsOpen={false} />);
     const menu = screen.getByTestId('menu');
     expect(menu.className).toContain('sx-menu-float');
     expect(menu.dataset.sidebarFloating).toBe('1');
     expect(menu.dataset.narrowDrawer).toBe('1');
-    expect(menu.dataset.menuW).toBe('366');
+    // 2026-12-09 二轮:窄屏菜单不再恒近全宽——偏好宽 260 直出,可拖范围 [240, 视口−24]
+    expect(menu.dataset.menuW).toBe('260');
     expect(menu.dataset.sidebarW).toBe('366');
   });
 

@@ -25,17 +25,17 @@ describe('entity chip rendering & interactions', () => {
     const opened: EntityRef[] = [];
     const openedFiles: string[] = [];
     const md = [
-      '参考 [登录重构](C:/Users/me/.sunshinex/projects/app-1234567890ab/data/sessions/sess_local1.jsonl)，',
-      '远程 [线上排查](C:/Users/me/.sunshinex/projects/ssh-host1-srv-1234567890ab/data/sessions/sess_rem1.jsonl)，',
-      'SUNX [总控](C:/Users/me/.sunshinex/sunx/sess_sx1/data/sessions/sess_sx1.jsonl)，',
-      '群聊 [研发群](C:/Users/me/.sunshinex/sunx-groups/grp_1/room.jsonl)，',
-      '通道 [飞书告警](C:/Users/me/.sunshinex/channels/im-feishu-oc1/data/sessions/sess_ch1.jsonl)，',
+      '参考 [登录重构](session:sess_local1)，',
+      '远程 [线上排查](remote:sess_rem1)，',
+      'SUNX [总控](sunx:sess_sx1)，',
+      '群聊 [研发群](group:grp_1)，',
+      '通道 [飞书告警](channel:feishu:sess_ch1)，',
       '子智能体 [探索员](subagent:task_sub1)，',
       '团队成员 [开发](member:developer)，',
       '团队 [攻关队](team:team_1)，',
       '后台命令 [跑测试](bg:task_bg1)，',
       '团队任务 [修测试](board:t7)，',
-      '普通文件 [app.ts](./src/app.ts)。',
+      '原始记录 [sess_f58….jsonl](D:/MyWorkStation/sunshinex/projects/p/data/sessions/sess_raw1.jsonl) 与 [app.ts](./src/app.ts)。',
     ].join(' ');
 
     const { container } = render(
@@ -82,20 +82,23 @@ describe('entity chip rendering & interactions', () => {
       'board:t7',
     ]);
 
-    // 普通文件（含 tasks/<id>.log 任务日志——日志即普通文件）仍走 onOpenFile，不被误拦截
-    const fileChip = [...container.querySelectorAll('.file-link')].find((el) => !el.classList.contains('entity-link'));
-    expect(fileChip).toBeDefined();
-    fireEvent.click(fileChip!);
-    expect(openedFiles).toEqual(['./src/app.ts']);
+    // 普通文件（含会话 .jsonl 日志/转录——路径就是文件）仍走 onOpenFile，不被误拦截
+    const fileChips = [...container.querySelectorAll('.file-link')].filter((el) => !el.classList.contains('entity-link'));
+    expect(fileChips.length).toBe(2);
+    for (const chip of fileChips) fireEvent.click(chip);
+    expect(openedFiles).toEqual([
+      'D:/MyWorkStation/sunshinex/projects/p/data/sessions/sess_raw1.jsonl',
+      './src/app.ts',
+    ]);
   });
 
   it('renders entity chips in user bubble and composer highlight with click navigation', () => {
     const clicked: EntityRef[] = [];
     const off = setEntityOpenHandler((ref) => clicked.push(ref));
     try {
-      // 用户气泡：直接渲染展开后的 Markdown 链接
+      // 用户气泡：直接渲染展开后的 Markdown 链接（会话走协议;.jsonl 路径=文件）
       const { container: bubbleBox } = render(
-        <div>{renderMentionSpans('请看 [排查会话](C:/u/.sunshinex/projects/p/data/sessions/sess_u1.jsonl) 和 [子任务](subagent:task_u2)')}</div>,
+        <div>{renderMentionSpans('请看 [排查会话](session:sess_u1) 和 [子任务](subagent:task_u2)')}</div>,
       );
       const bubbleChips = bubbleBox.querySelectorAll('.entity-link');
       expect(bubbleChips.length).toBe(2);
@@ -163,14 +166,13 @@ describe('entity chip rendering & interactions', () => {
       clipboardData: {
         files: [],
         getData: (type: string) =>
-          type === 'text/plain' ? '参考 [粘贴会话](C:/u/.sunshinex/projects/p/data/sessions/sess_p1.jsonl)' : '',
+          type === 'text/plain' ? '参考 [粘贴会话](session:sess_p1)' : '',
       },
     });
     expect(onChange).toHaveBeenCalledWith('参考 ⟦   粘贴会话⟧');
     expect(entityLedger.current.get('⟦   粘贴会话⟧')).toMatchObject({
       kind: 'session',
       id: 'sess_p1',
-      file: 'C:/u/.sunshinex/projects/p/data/sessions/sess_p1.jsonl',
     });
   });
 

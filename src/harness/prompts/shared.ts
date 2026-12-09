@@ -119,12 +119,20 @@ export const FILE_PATH_LINE =
 export const IMAGE_PLACEMENT_LINE =
   'When showing images in your reply with Markdown image syntax (![alt](path)), place them together at the end of the reply, after all the text, using the same path rules as file links; do not insert images between paragraphs.';
 
-/** 实体芯片引用行（2026-12-09 用户裁定；同日二轮「提示词要优化精简——系统提示词比较重,不要过度
- *  误导 agent」：从 ~900 字符砍半，只保留格式契约本身，删示例路径/.log 位置（后者 dataDirLine 已承载））：
- *  会话用磁盘 .jsonl 绝对路径（仅知 id 时协议兜底）、其余实体用语义协议，GUI 渲染为可点芯片。
+/** 实体芯片引用行（2026-12-09 用户裁定三轮精简：「统一专业协议格式,路径解析匹配不稳定」——
+ *  会话/群聊/子智能体/团队/任务/后台命令一律语义协议,磁盘路径=文件,两不打架；删路径示例与
+ *  直读指引(dataDirLine 已承载转录位置)）：
  *  恒英文单语 */
 export const ENTITY_REF_LINE =
-  'Reference sessions, subagents, agent teams/members, and background commands as Markdown links with the display name as link text: sessions by the absolute path to their .jsonl file (if only the id is known, session:<id>, sunx:<id>, channel:<id>, or group:<id>), and subagent:<task_id-or-label>, member:<name>, team:<team_id>, board:<task_id>, or bg:<task_id> for the rest. The UI renders these links as clickable chips; when a user message includes a session .jsonl link, read that file directly.';
+  'Reference sessions, subagents, agent teams/members, and background commands as Markdown links with the display name as link text: [Title](session:<id>) (or sunx:<id>, channel:<id>, group:<id>), [Name](subagent:<task_id-or-label>), [Name](member:<name>), [Name](team:<team_id>), [Name](board:<task_id>), or [Name](bg:<task_id>). Plain paths are files. To inspect an id, glob the entity data containers (reported above) for <id>.jsonl (task logs: <id>.log) and read the hit. The UI renders these links as clickable chips.';
+
+/** 实体数据容器事实行（2026-12-09 用户裁定「可能设置了自定义文件地址」）：会话/任务原始文件的
+ *  落位根随环境可自定义（SUNSHINEX_PROJECTS_DIR/SUNSHINEX_SUNX_DIR/SUNSHINEX_CHANNELS_DIR）——
+ *  四根由消费点运行时解析后传入,会话级常量进稳定段（字节冻结）;id→源文件 glob 取回的数据源。
+ *  恒英文单语 */
+export function entityContainersLine(projects: string, sunx: string, channels: string, groups: string): string {
+  return `Entity data containers: projects ${projects} · sunx ${sunx} · channels ${channels} · sunx-groups ${groups} — session transcripts, room logs, and task logs live here as <id>.jsonl/.log files.`;
+}
 
 // —— Sunx 系统总章程（2026-11-14 设计 §6/§17.1「系统总章程」层 + 2026-11-15 控制裁定：常量收本模块单点、
 //    英文单语、全部 Sunx 实例字节一致——跨实例前缀共享最大化；kind='sunx' 分支消费，其余会话零接触） ——
@@ -211,6 +219,9 @@ export function stableSegmentOf(opts: {
    *  编排者指令），Sunx 主链恒 false。尾追=纯追加，主链与子代共享前缀到段尾为止，缓存纪律不破。
    *  clean 通道无任何旗标（2026-11-16 二轮裁定：clean worker=standard 面，零专属身份行零反向约束） */
   sunxWorkerTail?: boolean;
+  /** 实体数据容器事实行（2026-12-09：四根运行时解析值由消费点传入,缺席=行不落——直调纯函数的
+   *  golden 测试不受运行时环境污染） */
+  containers?: string;
 }): string {
   const sunx = opts.kind === 'sunx';
   return [
@@ -234,6 +245,9 @@ export function stableSegmentOf(opts: {
     // （channels 域装配缝裁——「data 与 agent 脚下平级隔离」2026-11-21 channels §4，显式给 sessions/
     // 路径与隔离初衷冲突），旧行为逐字节不变
     ...(opts.dataDir !== undefined ? [dataDirLine(opts.root ?? opts.contextRoot, opts.dataDir)] : []),
+    // 实体数据容器事实行（2026-12-09：id→源文件 glob 取回的数据源,四根随环境可自定义;
+    // 消费点运行时解析传入,会话级常量字节冻结。缺席=不落行——直调纯函数的 golden 测试不受污染）
+    ...(opts.containers !== undefined ? [opts.containers] : []),
     FILE_PATH_LINE,
     IMAGE_PLACEMENT_LINE,
     ENTITY_REF_LINE,

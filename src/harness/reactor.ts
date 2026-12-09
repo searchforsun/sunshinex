@@ -7,9 +7,10 @@ import { ToolRegistry } from './tools';
 import { RunLedger } from './ledger';
 import { SafetyChain } from './security/chain';
 import { BatchRunner } from './batch-runner';
-import { stableSegmentOf } from './prompts/shared';
+import { stableSegmentOf, entityContainersLine } from './prompts/shared';
 import { chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction } from './context';
 import { envWorkdirLine } from './prompts/shared';
+import { channelsContainerDir, projectsRoot, sunxContainerDir, sunxGroupsDir } from '../config/data-dir';
 import { buildMessages, formatToolCallLine, PHASE_ACTION, TOOL_CALL_ACTION, TOOL_RESULT_ACTION } from './context/messages';
 import { resolveMemoryConfig } from '../config/memory-config';
 import { DEFAULT_IMAGE_HISTORY_LIMIT } from '../config/image-history';
@@ -568,6 +569,7 @@ export class Reactor {
       ...(this.deps.root !== undefined ? { root: this.deps.root } : {}),
       contextRoot: this.deps.context.root,
       ...(this.deps.dataDir !== undefined ? { dataDir: this.deps.dataDir } : {}),
+      containers: entityContainersLine(projectsRoot(), sunxContainerDir(), channelsContainerDir(), sunxGroupsDir()),
     });
   }
 

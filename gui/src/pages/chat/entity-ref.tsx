@@ -97,17 +97,9 @@ export function encodeEntityHrefPath(raw: string): string {
     .replace(/[\s()<>]/g, (ch) => encodeURIComponent(ch));
 }
 
-/** 构造发给模型/落盘的链接目标（会话优先绝对路径 .jsonl；其余走语义协议） */
+/** 构造发给模型/落盘的链接目标（2026-12-09 用户裁定「路径解析匹配不稳定,统一专业协议格式」：
+ *  全实体一律语义协议 `kind:id`——磁盘路径不再作链接目标,路径=文件芯片,两不打架） */
 export function formatEntityHref(ref: EntityRef): string {
-  const isSessionLike =
-    ref.kind === 'session' ||
-    ref.kind === 'remote' ||
-    ref.kind === 'sunx' ||
-    ref.kind === 'channel' ||
-    ref.kind === 'group';
-  if (isSessionLike && ref.file !== undefined && ref.file !== '') {
-    return encodeEntityHrefPath(ref.file);
-  }
   if (ref.kind === 'channel' && ref.platform !== undefined && ref.platform !== '') {
     return `channel:${ref.platform}:${encodeEntityHrefPath(ref.id)}`;
   }
@@ -124,19 +116,11 @@ export function formatEntityMdLink(ref: EntityRef): string {
   return `[${label || ref.id}](${formatEntityHref(ref)})`;
 }
 
-function inferPlatformFromChannelDomain(domain: string): string | undefined {
-  const low = domain.toLowerCase();
-  if (low.includes('feishu') || low.includes('lark')) return 'feishu';
-  if (low.includes('telegram') || low.startsWith('im-tg-')) return 'telegram';
-  if (low.includes('dingtalk')) return 'dingtalk';
-  if (low.includes('wecom')) return 'wecom';
-  return undefined;
-}
-
 /**
- * 解析 Markdown 链接 href → 实体引用；非实体链接（普通文件/目录/网页/mailto/锚点，含
- * <dataDir>/tasks/<task_id>.log 任务日志——日志即普通文件）返回 null。
- * 优先级：显式语义协议 → 磁盘会话/群聊 .jsonl(.transcript.md) 绝对路径。
+ * 解析 Markdown 链接 href → 实体引用（2026-12-09 用户裁定「统一专业协议格式,路径解析匹配
+ * 不稳定」）：**仅显式语义协议**（session:/sunx:/channel:/group:/subagent:/bgsub:/member:/
+ * team:/board:/bg:）判实体；磁盘路径一律回落普通文件芯片（日志/转录 .jsonl 都是文件），两类
+ * 意图不打架。非实体链接返回 null。
  */
 export function parseEntityHref(
   rawHref: string,
@@ -183,83 +167,11 @@ export function parseEntityHref(
     };
   }
 
-  // 2) 磁盘绝对/规范路径匹配（剥 file:/// 前缀、统一正斜杠）
-  const norm = decoded
-    .replace(/^file:\/\/\/(?=[A-Za-z]:)/i, '')
-    .replace(/^file:\/\//i, '')
-    .replace(/\\/g, '/');
-
-  // 2a) SUNX 群聊房间：.../sunx-groups/<grp_id>/room.jsonl（缺省容器）——容器名随 SUNSHINEX_SUNX_DIR
-  //  可自定义（sunxGroupsDir=<容器>-groups），故再兜一层 grp_ 前缀通配（群 id 统一 grp_ 前缀，room.jsonl 专名唯一）
-  const grpM = /(?:^|\/)sunx-groups\/([^/]+)\/room\.jsonl$/i.exec(norm)
-    ?? /(?:^|\/)(grp_[A-Za-z0-9._-]+)\/room\.jsonl$/i.exec(norm);
-  if (grpM !== null) {
-    const id = grpM[1]!;
-    const hint = lookupSessionMetaHint(id);
-    return { kind: 'group', id, file: norm, label: labelOf(hint?.title ?? id) };
-  }
-
-  // 2b) SUNX 会话：.../sunx/<domain>/data/sessions/<id>.(jsonl|transcript.md)（缺省容器）——
-  //  自定义容器（SUNSHINEX_SUNX_DIR）再兜「域自名形态」：域目录即 journalId（出生即铸档单会话独占域），
-  //  .../<jid>/data/sessions/<jid>.jsonl 的自反形状是 sunx 域独有的，projects/channels 档不会命中
-  const sunxM = /(?:^|\/)sunx\/[^/]+\/data\/sessions\/([^/]+?)\.(?:jsonl|transcript\.md)$/i.exec(norm);
-  if (sunxM !== null) {
-    const id = sunxM[1]!;
-    const hint = lookupSessionMetaHint(id);
-    return { kind: 'sunx', id, file: norm, label: labelOf(hint?.title ?? id) };
-  }
-  const sunxSelfM = /(?:^|\/)(sess_[A-Za-z0-9._-]+)\/data\/sessions\/\1\.(?:jsonl|transcript\.md)$/i.exec(norm);
-  if (sunxSelfM !== null) {
-    const id = sunxSelfM[1]!;
-    const hint = lookupSessionMetaHint(id);
-    return { kind: hint?.kind ?? 'sunx', id, file: norm, label: labelOf(hint?.title ?? id) };
-  }
-
-  // 2c) 通道会话：.../channels/<domain>/data/sessions/<id>.(jsonl|transcript.md)
-  const chanM = /(?:^|\/)channels\/([^/]+)\/data\/sessions\/([^/]+?)\.(?:jsonl|transcript\.md)$/i.exec(norm);
-  if (chanM !== null) {
-    const domain = chanM[1]!;
-    const id = chanM[2]!;
-    const hint = lookupSessionMetaHint(id);
-    const platform = hint?.platform ?? inferPlatformFromChannelDomain(domain);
-    return { kind: 'channel', id, file: norm, label: labelOf(hint?.title ?? id), ...(platform !== undefined ? { platform } : {}) };
-  }
-
-  // 2d) 远程/本地项目会话：.../projects/<slug>/data/sessions/<id>.(jsonl|transcript.md)
-  const projM = /(?:^|\/)projects\/([^/]+)\/data\/sessions\/([^/]+?)\.(?:jsonl|transcript\.md)$/i.exec(norm);
-  if (projM !== null) {
-    const slug = projM[1]!;
-    const id = projM[2]!;
-    const hint = lookupSessionMetaHint(id);
-    const isRemote = slug.startsWith('ssh-') || hint?.kind === 'remote';
-    const kind: EntityRefKind = isRemote ? 'remote' : (hint?.kind ?? 'session');
-    return {
-      kind,
-      id,
-      file: norm,
-      label: labelOf(hint?.title ?? id),
-      ...(hint?.platform !== undefined ? { platform: hint.platform } : {}),
-    };
-  }
-
-  // 2e) 自定义容器目录兜底：.../data/sessions/(sess_xxx).(jsonl|transcript.md) 或 .../sessions/(sess_xxx).jsonl
-  const genericSessM = /(?:^|\/)(?:data\/)?sessions\/(sess_[A-Za-z0-9._-]+)\.(?:jsonl|transcript\.md)$/i.exec(norm);
-  if (genericSessM !== null) {
-    const id = genericSessM[1]!;
-    const hint = lookupSessionMetaHint(id);
-    return {
-      kind: hint?.kind ?? 'session',
-      id,
-      file: norm,
-      label: labelOf(hint?.title ?? id),
-      ...(hint?.platform !== undefined ? { platform: hint.platform } : {}),
-    };
-  }
-
-  // 2026-12-09 用户裁定「输出的日志就是普通文件」：<dataDir>/tasks/<task_id>.log 等 .log 路径
-  // 一律回落普通文件芯片（点击=文件预览看日志）；任务引用只走 bg:/subagent: 显式协议。
-  // （此前按本会话 bgTasks 台账自动判型——dispatch_task 日志被误判成子智能体芯片，跳侧栏
-  // 而不开文件，与「路径就是文件」的用户心智冲突，撤销。）
+  // 2) 磁盘路径一律**不**判实体（2026-12-09 用户裁定「路径就是文件,协议才是实体」——路径解析
+  //  匹配不稳定:agent 想展示 .jsonl 日志文件被误判成会话芯片,意图无法从路径区分）。会话/群聊/
+  //  任务等引用只走上方显式语义协议(session:/sunx:/channel:/group:/subagent:/member:/team:/
+  //  board:/bg:),任务日志 <dataDir>/tasks/<id>.log 与会话 .jsonl 均回落普通文件芯片(点击=文件
+  //  预览,模型照旧按路径 read)。
 
   return null;
 }

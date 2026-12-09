@@ -24,7 +24,7 @@ import { PermissionMode } from './security/modes';
 import { SessionEvent } from '../types';
 import { SafetyChain } from './security/chain';
 import { Reactor } from './reactor';
-import { stableSegmentOf } from './prompts/shared';
+import { stableSegmentOf, entityContainersLine } from './prompts/shared';
 import { ContextManager } from './context';
 import { FileStore } from '../storage/adapter';
 import { ModelAdapter, StubAdapter } from '../model/adapter';
@@ -46,7 +46,7 @@ import { MemoryPipeline } from './memory/pipeline';
 import { writeMemoryFact } from './memory/extractor';
 import { guardMemoryWrite } from './memory/writer';
 import type { SettlePayload } from './reactor';
-import { resolveDataDir, sessionTeamsRoot } from '../config/data-dir';
+import { channelsContainerDir, projectsRoot, resolveDataDir, sessionTeamsRoot, sunxContainerDir, sunxGroupsDir } from '../config/data-dir';
 import { userConfigDir } from '../config/env';
 import { resolveMemoryConfig } from '../config/memory-config';
 import { teamTokenCapEnv } from '../config/termination-config';
@@ -951,6 +951,7 @@ export class Harness {
       ...(this.stableOutputStyle ? { outputStyle: this.stableOutputStyle } : {}),
       ...(this.stableKind ? { kind: this.stableKind } : {}),
       ...(this.segmentDataDir !== undefined ? { dataDir: this.segmentDataDir } : {}),
+      containers: entityContainersLine(projectsRoot(), sunxContainerDir(), channelsContainerDir(), sunxGroupsDir()),
       contextRoot: this.context.root,
     });
   }

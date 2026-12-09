@@ -51,6 +51,9 @@ interface ShellLayout {
   readonly startResize: (e: ReactMouseEvent<HTMLDivElement>) => void;
   /** 右栏布局宽(折叠=32 骨架宽) */
   readonly sidebarWidth: number;
+  /** 2026-12-09 菜单抽屉可调宽后,窗控簇隐簇按**实际覆盖**判:浮窗抽屉右缘已盖住窗控簇(距视口
+   *  右 <160)才隐簇——窄抽屉窗控正常可见可点(壳级 className sx-drawer-wide 消费) */
+  readonly drawerCoversControls: boolean;
 }
 
 /** 浮窗抽屉近全宽(2026-12-02 用户裁定二轮「这么宽不应该占这么多,还应该是窄的;再窄一点时才覆盖 90%
@@ -148,16 +151,14 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   }, [leftFloatOpen, rightFloatOpen, page, openSessionId, setTabStates]);
   /** 菜单渲染期钳制(2026-10-24 用户裁定压缩顺序:右缘缩窗=侧栏→主栏→菜单→浮窗):视口装不下
    *  右栏最小 296+主栏最小 320 时,菜单先让出富余宽(拖宽态 menuWidth 不丢,只钳渲染),下限 240。
-   *  仅真窄屏浮窗例外(2026-12-02 用户裁定):≤480 取近全宽 drawerWideW,偏好宽不入抽屉。
-   *  2026-12-09 用户裁定「浮窗抽屉可随意调宽,有最大最小宽度」:非窄屏浮窗=覆盖层,帽放宽为
-   *  视口−24(留点外关闭边);窄屏仍恒近全宽(2026-12-02 手机裁定不动) */
+   *  2026-12-09 用户裁定「浮窗抽屉可随意调宽,有最大最小宽度」:浮窗=覆盖层,帽放宽为
+   *  视口−24(留点外关闭边);**窄屏(≤480)不再恒近全宽**——同口径可调(2026-12-09 二轮
+   *  「最窄宽度下也要支持调整菜单的宽度,不要固定宽度」,2026-12-02 恒近全宽裁定撤销) */
   const narrowDrawer = viewportW / zoomScale() <= NARROW_DRAWER_BP;
   const drawerWideW = Math.max(200, Math.round(viewportW / zoomScale()) - 24);
-  const menuRenderW = narrowDrawer && menuFloating
-    ? drawerWideW
-    : menuFloating
-      ? Math.min(menuWidth, Math.max(240, Math.round(viewportW / zoomScale()) - 24))
-      : Math.min(menuWidth, Math.max(240, viewportW / zoomScale() - MAIN_MIN_WIDTH - MIN_TAB_WIDTH));
+  const menuRenderW = menuFloating
+    ? Math.min(menuWidth, Math.max(240, Math.round(viewportW / zoomScale()) - 24))
+    : Math.min(menuWidth, Math.max(240, viewportW / zoomScale() - MAIN_MIN_WIDTH - MIN_TAB_WIDTH));
   /** 右栏浮窗宽(2026-12-09 用户裁定「浮窗抽屉可随意调宽」):floatWidth=拖宽持久值(localStorage,
    *  null=未拖过走旧缺省——窄屏近全宽/其余沿用分栏钳制口径);钳制 [296, 视口−24] */
   const [floatWidth, setFloatWidth] = useState<number | null>(() => {
@@ -247,6 +248,8 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   };
 
   const sidebarWidth = (page === 'chat' || page === 'welcome') && !(openSessionId === '' && tabCollapsed) ? (tabCollapsed ? 32 : sidebarRenderW) : 32;
+  /** 抽屉覆盖窗控簇判定(菜单可调宽后按实际覆盖,见 ShellLayout 注) */
+  const drawerCoversControls = menuFloating && menuRenderW > Math.round(viewportW / zoomScale()) - 160;
 
   return {
     startMenuResize,
@@ -261,5 +264,6 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
     sidebarRenderW,
     startResize,
     sidebarWidth,
+    drawerCoversControls,
   };
 }

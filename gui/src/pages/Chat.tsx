@@ -631,11 +631,14 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   const skillsRef = useRef(skills);
   skillsRef.current = skills;
   useEffect(() => {
-    return setSlashIconResolver((word, kind) =>
-      kind === 'cmd'
-        ? (cmdDataRef.current?.supported.some((c) => c.toLowerCase() === `/${word.toLowerCase()}`) ?? false)
-        : (skillsRef.current?.some((s) => s.id === word) ?? false),
-    );
+    // 2026-12-09 用户实测「skill 没有格式化显示」根修:行首 `/技能id` 的 kind='cmd',但技能不在
+    // daemon supported 命令清单——两 kind 统一查 supported ∪ skills 任一命中即图标化
+    return setSlashIconResolver((word, kind) => {
+      const w = word.toLowerCase();
+      const inCmds = cmdDataRef.current?.supported.some((c) => c.toLowerCase() === `/${w}`) ?? false;
+      const inSkills = skillsRef.current?.some((s) => s.id === word || s.id.toLowerCase() === w) ?? false;
+      return kind === 'cmd' ? inCmds || inSkills : inSkills || inCmds;
+    });
   }, []);
   /** 4B-1 键分发面 latest-ref 稳定包装(useComposerKeys 返回逐渲染新对象/新闭包,直传会逐帧
    *  击穿 ChatComposerDock memo):包装恒定,分发时取最新闭包——行为零变化 */
