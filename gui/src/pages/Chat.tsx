@@ -631,13 +631,13 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
   const skillsRef = useRef(skills);
   skillsRef.current = skills;
   useEffect(() => {
-    // 2026-12-09 用户实测「skill 没有格式化显示」根修:行首 `/技能id` 的 kind='cmd',但技能不在
-    // daemon supported 命令清单——两 kind 统一查 supported ∪ skills 任一命中即图标化
-    return setSlashIconResolver((word, kind) => {
+    // 2026-12-09 用户裁定「都渲染成命令了,比较混乱」根修:图标按**内容**判型——技能清单命中=
+    // skill(星火),supported 命令清单命中=cmd(⌘);两清单都不在=null(未注册词,输入框/气泡原样)
+    return setSlashIconResolver((word) => {
       const w = word.toLowerCase();
-      const inCmds = cmdDataRef.current?.supported.some((c) => c.toLowerCase() === `/${w}`) ?? false;
-      const inSkills = skillsRef.current?.some((s) => s.id === word || s.id.toLowerCase() === w) ?? false;
-      return kind === 'cmd' ? inCmds || inSkills : inSkills || inCmds;
+      if (skillsRef.current?.some((s) => s.id === word || s.id.toLowerCase() === w)) return 'skill';
+      if (cmdDataRef.current?.supported.some((c) => c.toLowerCase() === `/${w}`)) return 'cmd';
+      return null;
     });
   }, []);
   /** 4B-1 键分发面 latest-ref 稳定包装(useComposerKeys 返回逐渲染新对象/新闭包,直传会逐帧

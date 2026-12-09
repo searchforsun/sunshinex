@@ -306,11 +306,11 @@ export function setRefOpenHandler(fn: RefOpenFn | null): () => void {
   };
 }
 
-/** / 命令/技能图标解析单点（2026-12-09 用户裁定「/ 添加命令或者技能,也设计两种图标,选中时显示
- *  到输入框和气泡中」）：宿主（Chat）注册「词是否为已注册命令/技能」，已注册渲染图标前缀
- *  （命令=终端、技能=星火,透明 / 字形保宽镜像零漂移,与 $/# 同手法）；未注册词（mid-typing/
- *  普通斜杠词）原样。身份守卫卸载（setRefOpenHandler 同款先例） */
-type SlashIconResolverFn = (word: string, kind: 'cmd' | 'skill') => boolean;
+/** / 命令/技能图标解析单点（2026-12-09 用户裁定「都渲染成命令了,比较混乱」根修：按**内容**判型
+ *  而非行首/行中位置——宿主（Chat）查技能/命令清单返回真实图标类型,气泡按类型渲染星火/⌘;
+ *  输入框内不挂图标（/ 字形 ~4.5px 放不下任何可辨图标,物理极限——保留 accent 着色）。
+ *  身份守卫卸载（setRefOpenHandler 同款先例） */
+type SlashIconResolverFn = (word: string, kind: 'cmd' | 'skill') => 'cmd' | 'skill' | null;
 let slashIconResolver: SlashIconResolverFn | null = null;
 export function setSlashIconResolver(fn: SlashIconResolverFn | null): () => void {
   slashIconResolver = fn;
@@ -687,6 +687,23 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       if (!refLabels.has(`${sym}${id}`)) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
       const Icon = sym === '$' ? Bot : Users;
       const name = label !== undefined ? label : body;
+      // 2026-12-09 输入框(镜像宽度硬约束):透明 $/# 字形保宽+图标覆盖;气泡(无约束):内联图标+名
+      if (composer === true) {
+        return (
+          <span
+            key={i}
+            className={`hn hn-${tk.kind}${open !== null ? ' hn-ref-link' : ''}`}
+            title={label !== undefined ? tk.text : undefined}
+            onClick={open !== null ? () => open(sym, id) : undefined}
+            onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
+            style={open !== null ? { cursor: 'pointer' } : undefined}
+          >
+            <span className="hn-sym-t" aria-hidden="true">{sym}</span>
+            <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
+            {name}
+          </span>
+        );
+      }
       return (
         <span
           key={i}
@@ -696,22 +713,22 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
           onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
           style={open !== null ? { cursor: 'pointer' } : undefined}
         >
-          <span className="hn-sym-t" aria-hidden="true">{sym}</span>
           <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
           {name}
         </span>
       );
     }
     if (tk.kind === 'cmd' || tk.kind === 'skill') {
-      // 2026-12-09 用户裁定「/ 命令/技能也用两种图标,选中时显示到输入框和气泡」：已注册命令/
-      // 技能渲染 透明/ 字形+图标覆盖(与 $/# 同手法,镜像零漂移);未注册词原样。
-      // 2026-12-09 二轮「命令图标换 ⌘」:Terminal 与后台命令/执行工具同形——系统命令=Command(⌘)
+      // 2026-12-09 用户裁定:命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关——
+      // 位置判型曾把行首技能渲成 ⌘ 命令=混乱);输入框内不挂图标(2026-12-09 二轮「贴在一起」:
+      // / 字形仅 ~4.5px,任何可辨图标必吃首字符——物理极限,保留 accent 着色即可);气泡无镜像
+      // 约束,渲染 14px 内联图标+词(斜杠不显形)
       const word = tk.text.slice(1);
-      if (!slashIconResolver?.(word, tk.kind)) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
-      const Icon = tk.kind === 'cmd' ? Command : Sparkles;
+      const iconKind = slashIconResolver?.(word, tk.kind) ?? null;
+      if (composer === true || iconKind === null) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
+      const Icon = iconKind === 'cmd' ? Command : Sparkles;
       return (
         <span key={i} className={`hn hn-${tk.kind}`}>
-          <span className="hn-sym-t" aria-hidden="true">/</span>
           <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
           {word}
         </span>

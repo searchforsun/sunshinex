@@ -1253,15 +1253,14 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .ref-palette-sym { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; }
 /* 2026-12-09 用户裁定「团队统一蓝色」:palette 图标色别同 accent(形状区分 $ 机器人 vs # 团队) */
 .ref-palette-sym-agent, .ref-palette-sym-team { color: var(--accent); }
-/* 2026-12-09 用户裁定「$/# 图标前缀(机器人/团队)」:透明符号字形保宽(composer 镜像零漂移,
-   file token 同手法)+14px 图标覆盖;气泡/队列同构(无镜像约束,同结构同观感)。
-   2026-12-09 续「/ 命令/技能两种图标」:同结构复用(终端=命令/星火=技能,accent 单色) */
-.hn-agent, .hn-team, .hn-cmd, .hn-skill { position: relative; }
-.hn-agent .hn-sym-t, .hn-team .hn-sym-t, .hn-cmd .hn-sym-t, .hn-skill .hn-sym-t { color: transparent; }
-.hn-agent .hn-sym-ico, .hn-team .hn-sym-ico, .hn-cmd .hn-sym-ico, .hn-skill .hn-sym-ico { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; }
-/* / 字形(~5.4px)远窄于 @/$:图标收 12px 左移 3px——侵入首字符 ≈3.6px,与 file 芯片(14px 图标
-   覆盖 ~10.7px 的 @,侵入 3.3px)同一量级;14px 全尺寸会整吞首字符(用户实测「侵占了命令第一个字符」) */
-.hn-cmd .hn-sym-ico, .hn-skill .hn-sym-ico { width: 12px; height: 12px; left: -3px; }
+/* 2026-12-09 用户裁定「$/# 图标前缀(机器人/团队),统一蓝色」:输入框(镜像宽度硬约束)=透明
+   $/# 字形保宽+图标绝对覆盖(零漂移);气泡(无约束)=内联图标+名称。cmd/skill 仅气泡挂图标
+   (/ 字形 ~4.5px 放不下任何可辨图标,输入框保留 accent 着色——物理极限裁定) */
+.hn-sym-ico { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-right: 3px; }
+.hn-agent, .hn-team { color: var(--accent); }
+.sx-composer-highlight .hn-agent .hn-sym-t, .sx-composer-highlight .hn-team .hn-sym-t { color: transparent; }
+.sx-composer-highlight .hn-agent .hn-sym-ico, .sx-composer-highlight .hn-team .hn-sym-ico { position: absolute; left: 0; top: 50%; transform: translateY(-50%); margin: 0; }
+.hn-cmd .hn-sym-ico, .hn-skill .hn-sym-ico { color: var(--accent); }
 
 /* G14.87:排队嵌入条(欢迎页 options-bar 同形——比卡窄 16px 居中、暗一档、上两角全圆下两角
  * 取直坐在输入卡顶,无独立卡感);行透明无边框,hover 显选中背景;折叠摘要行不推高 dock */.steer-queue {
