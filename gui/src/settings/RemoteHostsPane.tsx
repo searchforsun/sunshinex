@@ -260,7 +260,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
           重拉不扰动表单,落定 404=档案已删,错误行如实透出) */}
       {modal !== null && (
         <ModalShell
-          title={editing !== null ? t(`Edit host · ${editing.name}`, `编辑主机 · ${editing.name}`) : t('Add SSH connection', '添加 SSH 连接')}
+          title={editing !== null ? t(`Edit host · ${editing.name}`, `编辑主机 · ${editing.name}`) : t('Add remote host', '添加远程主机')}
           onClose={() => setModal(null)}
           backdropClose={false}
         >

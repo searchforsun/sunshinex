@@ -214,7 +214,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   const secretKeep = initial !== undefined && (auth === 'password' ? initial.hasPassword : initial.hasPassphrase);
 
   return (
-    <div className="sx-remote-host-form" aria-label={editing ? t('Edit SSH connection', '编辑 SSH 连接') : t('Add SSH connection', '添加 SSH 连接')}>
+    <div className="sx-remote-host-form" aria-label={editing ? t('Edit remote host', '编辑远程主机') : t('Add remote host', '添加远程主机')}>
       <label className="sx-remote-host-field">
         <span>{t('Device', '设备')}</span>
         <input

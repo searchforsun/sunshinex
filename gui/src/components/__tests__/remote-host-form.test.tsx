@@ -4,7 +4,7 @@ import { RemoteHostForm } from '../remote-host-form';
 import type { RemoteHost, RemoteHostInput } from '../../connection-types';
 
 /**
- * RemoteHostForm 表单件桩测(remote-workspace-ssh Task 12):「添加 SSH 连接」单点表单组件
+ * RemoteHostForm 表单件桩测(remote-workspace-ssh Task 12):「添加远程主机」单点表单组件
  * (gui/src/settings/RemoteHostForm.tsx)——Task 12 DirPicker 内联卡与 Task 13 设置 pane 复用
  * 同一组件,props 契约在此钉死:onCreate(input) 必选/onTest(id) 可选(在场=创建后自动连接测试,
  * 调用序 create→test)/onCreated(host) 成功回抛/onCancel 收起。字段面(C1 重组,2026-12-06
@@ -58,7 +58,7 @@ function setup(overrides?: { onTest?: (id: string) => Promise<{ ok: true; state:
   return { onCreate, onTest, onCreated, onCancel };
 }
 
-describe('RemoteHostForm(添加 SSH 连接表单件;T12 内联卡/T13 设置 pane 单点)', () => {
+describe('RemoteHostForm(添加远程主机表单件;T12 内联卡/T13 设置 pane 单点)', () => {
   it('字段在场:Name 可选/主机+端口(同行)/用户名/认证三值;auth=key 时 key 路径出现且口令标签=密钥口令', async () => {
     setup();
     expect(screen.getByLabelText(bi('Device', '设备'))).toBeDefined();

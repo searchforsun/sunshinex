@@ -6096,6 +6096,7 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-remote-host-field { display: flex; flex-direction: column; gap: 3px; }
 .sx-remote-host-field > span { color: var(--fg-secondary); font-size: calc(12px * var(--fz)); }
 .sx-remote-host-field input { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) inherit; min-width: 0; }
+.sx-remote-host-field input:hover:not(:disabled), .sx-remote-host-field input:focus { border-color: var(--border-strong); outline: none; } /* 2026-12-09 用户实测「hover 每行不要粗边框」根修:粗环=全局 :focus-visible 2px outline(127 行),文本框聚焦必中本表单未抑制;同设置面输入井语言回落 1px 边框(hover/focus 边框提亮,无环) */
 .sx-remote-host-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .sx-remote-host-actions button { padding: 4px 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }
 .sx-remote-host-actions button:hover:not(:disabled) { border-color: var(--border-strong); }

@@ -110,7 +110,7 @@ function buildIndex(): SettingsSearchItem[] {
     pane: 'remote',
     paneTitle: remoteTitle,
     row: 'remote.add',
-    label: { en: 'Add SSH connection', zh: '添加 SSH 连接' },
+    label: { en: 'Add remote host', zh: '添加远程主机' },
     desc: { en: 'Manage SSH hosts for remote workspaces', zh: '管理远程工作区可连接的 SSH 主机' },
   });
   // ③ 快捷键行(2026-11-25 注册表轮:动作行自 shortcuts 注册表,键位显**默认档**——索引

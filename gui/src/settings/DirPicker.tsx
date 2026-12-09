@@ -240,7 +240,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
         {conn.remoteHostCreate !== undefined && hostError === '' && (
           showAdd ? (
             <ModalShell
-              title={t('Add SSH connection', '添加 SSH 连接')}
+              title={t('Add remote host', '添加远程主机')}
               portal
               backdropClose={false}
               onClose={() => setShowAdd(false)}
@@ -259,7 +259,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
           ) : (
             <button type="button" className="dp-src-row dp-add-row" onClick={() => setShowAdd(true)}>
               <span className="dp-src-icon" aria-hidden="true">＋</span>
-              <span className="dp-src-main">{t('Add SSH connection…', '添加 SSH 连接…')}</span>
+              <span className="dp-src-main">{t('Add remote host…', '添加远程主机…')}</span>
             </button>
           )
         )}

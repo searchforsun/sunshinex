@@ -436,7 +436,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
           (创建完自动返回语义,2026-12-06 用户裁定) */}
       {showAdd && (
         <ModalShell
-          title={t('Add SSH connection', '添加 SSH 连接')}
+          title={t('Add remote host', '添加远程主机')}
           portal
           backdropClose={false}
           onClose={() => setShowAdd(false)}

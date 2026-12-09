@@ -99,14 +99,14 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     expect(document.querySelector('.proj-pop .proj-rows-scroll')).not.toBeNull(); // 设备行区 138px=4 行内滚(2026-12-07 用户裁定「参考项目选择」)
   });
 
-  it('添加远程设备→既有「添加 SSH 连接」ModalShell(RemoteHostForm)→成功=关 SSH 弹窗+设备自动选中新设备(创建完自动返回)', async () => {
+  it('添加远程设备→既有「添加远程主机」ModalShell(RemoteHostForm)→成功=关 SSH 弹窗+设备自动选中新设备(创建完自动返回)', async () => {
     const conn = makeConn();
     render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: bi('Device', '设备') }));
     fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add remote device…', '添加远程设备…') }));
     // SSH 弹窗(portal)展开 RemoteHostForm——表单字段圈定弹窗内(2026-12-07 字段名改「设备」,
     // 与外层创建弹窗设备条同名,须 within 圈定)
-    const sshDlg = await screen.findByRole('dialog', { name: bi('Add SSH connection', '添加 SSH 连接') });
+    const sshDlg = await screen.findByRole('dialog', { name: bi('Add remote host', '添加远程主机') });
     fireEvent.change(within(sshDlg).getByLabelText(bi('Device', '设备')), { target: { value: 'New box' } });
     fireEvent.change(within(sshDlg).getByLabelText(bi('Username', '用户名')), { target: { value: 'u' } }); // C1 拆分:用户名独立行
     fireEvent.change(within(sshDlg).getByLabelText(bi('Host', '主机')), { target: { value: '10.0.0.9' } });
@@ -114,7 +114,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     fireEvent.change(within(sshDlg).getByLabelText(bi('SSH password', 'SSH 密码')), { target: { value: 'pw' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Add and test', '添加并测试') }));
     // 成功:SSH 弹窗收+清单回源+设备下拉自动选中新设备
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: bi('Add SSH connection', '添加 SSH 连接') })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: bi('Add remote host', '添加远程主机') })).toBeNull());
     expect(screen.getByRole('button', { name: bi('Device', '设备') }).textContent).toContain('New box');
     expect(conn.remoteHosts).toHaveBeenCalledTimes(2); // 挂载拉取+创建成功回源
   });
