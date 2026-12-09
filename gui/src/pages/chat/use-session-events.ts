@@ -216,6 +216,17 @@ export function useSessionEvents(deps: {
     setCards((cs) => [...cs.filter((c) => c.kind !== 'plan-approval' && c.pid !== card.pid), card]);
   }, []);
 
+  /** 轮收束对账(2026-12-09 用户实测「运行中行卡内容中间,重进会话才归位」):WS 帧偶发未达是既有
+   *  已知瞬态(命令回显对账同族——「失败窗与座切换/重启邻域重合」),结构帧(run-open 等)丢一帧
+   *  即 live 内核缺轮首条目,后续条目按到达序挂错窗口,错序一直留到手动重进(全量 reseed)才对齐。
+   *  done/error 落账后 ~1.2s 拉尾窗快照(bumpSeq:false 不抬 seq 门——回执落定 executor 同拍恢复,
+   *  tool-result 帧在途,抬门即吞帧的既有纪律),按 seq 对表:日志近窗有条目而内核缺失(=帧洞)即
+   *  全量 reseed 自愈——重播种走既有种子+缓冲重放管线,零新机制。拉取失败静默:下次轮收束再对账 */
+  const tailAuditTimerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (tailAuditTimerRef.current !== null) clearTimeout(tailAuditTimerRef.current);
+  }, []);
+
   /** 会话基线重建(挂载与 reset 同路径):清投影 + 缓冲 → sessionSnapshot 播种 → 种子落定后
    *  过滤缓冲(seq ≤ snapshot.lastSeq 丢)依序补投 + G7 挂起卡重建(snapshot.pending 逐项——
    *  连接层 pid 去重拦了 daemon 重发帧,快照是重连/刷新后卡内容的唯一来源;addCard pid 防重,实时
@@ -351,6 +362,37 @@ export function useSessionEvents(deps: {
       },
     );
   }, [conn, sessionId, addCard, addPlanCard]);
+
+  /** 轮收束对账单点(见 tailAuditTimerRef 注):1.2s 静默窗让 runmeta/queue 等尾随帧先落账,
+   *  然后尾窗快照按 seq 对表——帧洞(recent 窗内日志有、内核无)即全量 reseed。仅查近窗:
+   *  CAP 裁剪只削头部旧条,近窗 seq 在内核恒连续(内核 nextSeq 连号,唯一缺序源=丢帧)。
+   *  gen 守卫:调度后发生 reseed/切会话(seedGen 翻面)即弃——陈旧闭包不得拿旧会话快照污染新态 */
+  const scheduleTailAudit = useCallback((): void => {
+    if (tailAuditTimerRef.current !== null) clearTimeout(tailAuditTimerRef.current);
+    const gen = seedGenRef.current;
+    tailAuditTimerRef.current = window.setTimeout(() => {
+      tailAuditTimerRef.current = null;
+      if (seedGenRef.current !== gen) return; // 已重播种/切会话:本对账过期
+      if (seedingRef.current) return; // 播种在途:权威快照马上落,无需对账
+      if (typeof conn.sessionSnapshot !== 'function') return; // 测试桩/降级面:无从对账,优雅回落
+      const cur = chatStateRef.current;
+      const seqs = new Set(cur.k.entries.map((ke) => ke.seq));
+      const maxSeq = cur.k.entries.length > 0 ? cur.k.entries[cur.k.entries.length - 1]!.seq : 0;
+      if (maxSeq <= 0) return;
+      void conn
+        .sessionSnapshot(sessionId, { tail: 40 }, { bumpSeq: false })
+        .then((snap) => {
+          // 在途窗内已重播种/切会话:本对账过期,seedGen 翻面即弃
+          if (seedGenRef.current !== gen || seedingRef.current) return;
+          const hole = snap.messages.some((m) => {
+            const s = typeof m.seq === 'number' ? m.seq : -1;
+            return s >= 0 && s <= maxSeq && s > maxSeq - 40 && !seqs.has(s);
+          });
+          if (hole) reseed();
+        })
+        .catch(() => {}); // 拉取失败静默:下次轮收束再对账(瞬态与命令回显对账同口径)
+    }, 1200);
+  }, [conn, sessionId, reseed]);
 
   /** 命令回显对账(2026-11-24 用户实测「发 / 命令看不到,切换后才看到」):命令行经 daemon pump
    *  广播,WS 帧偶发未达/未路由(瞬态——直调与键入实测 171-179ms 实时上屏;失败窗与座切换/重启
@@ -523,6 +565,7 @@ export function useSessionEvents(deps: {
         if (e.type === 'done' || e.type === 'error') {
           flushStream();
           startTransition(() => setChat((c) => applyChatEvent(c, e)));
+          scheduleTailAudit(); // 轮收束对账:帧洞自愈(见 tailAuditTimerRef 注——丢结构帧的错序不再留到手动重进)
           return;
         }
         if (STREAM_BATCH_MS === 0) {
@@ -561,7 +604,7 @@ export function useSessionEvents(deps: {
       seedGenRef.current++; // G6 终审首优先(G7 落地):在途快照应答的 then 回调经 gen 失配早退——
       // 防 backHome→重开窗口内陈旧会话快照经 onSeeded 污染 App 态(team/board——旧板落新壳)
     };
-  }, [sinkRef, reseed, addCard, active, flushStream]);
+  }, [sinkRef, reseed, addCard, active, flushStream, scheduleTailAudit]);
 
   /** 2026-10-26 三期历史链(先上车再补票):尾窗播种落定即自动分段补更老——一页一 effect 轮
    *  (页成 history 换新重触发),失败退避三试置 failed(指示器可点重试重启);Chat 按 sessionId
