@@ -99,6 +99,8 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
   const rootRemote = root !== undefined && root !== '' && isRemoteRoot(root);
   /** G7 请求序守卫：发号单调节点——发请求 ++,应答落定时号不匹配即过期丢弃 */
   const requestIdRef = useRef(0);
+  /** 远程连接未就绪重试记账（2026-12-10 重启首读根修）：target → 已重试次数，成功/超限即清 */
+  const retryRef = useRef(new Map<string, number>());
   const theme = useSxTheme();
   /** G14.121 md 格式化预览态（换路径/换文件即回源码） */
   const [preview, setPreview] = useState(false);
@@ -220,6 +222,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
       void readFileOf(target).then(
         (f) => {
           if (rid !== requestIdRef.current) return; // 过期应答:丢弃
+          retryRef.current.delete(target);
           if (f.type === 'directory') {
             // 目录无预览(directory 页签已退役):尾斜杠回抛→App 左侧树定位/外开,随后自关本签——
             // 文件夹不作右侧标签(2026-11-27 用户裁定「文件夹禁止从右侧栏打开」)
@@ -234,11 +237,24 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
         },
         (err: unknown) => {
           if (rid !== requestIdRef.current) return; // 过期应答:丢弃
-          setLoad({ file: null, error: err instanceof Error ? err.message : String(err), loading: false });
+          const msg = err instanceof Error ? err.message : String(err);
+          // 远程主机未连/重连中(daemon 读面 503;2026-12-10 用户实测「一重启远程文件都不可达」):
+          // 有限退避重试——连接落成后自愈,免「切换一下会话才显示」。仅 503 重试,真 404 照旧立报
+          const retries = retryRef.current.get(target) ?? 0;
+          if (rootRemote === true && /->\s*503$/.test(msg) && retries < 4) {
+            retryRef.current.set(target, retries + 1);
+            window.setTimeout(() => {
+              if (rid !== requestIdRef.current) return; // 已被切换/重载作废
+              fetchFile(target);
+            }, 1000);
+            return; // 保持 loading 态,不闪错误
+          }
+          retryRef.current.delete(target);
+          setLoad({ file: null, error: msg, loading: false });
         },
       );
     },
-    [readFileOf, onOpenFile, closeSelf],
+    [readFileOf, onOpenFile, closeSelf, rootRemote],
   );
 
   /** initialPath 到场自动加载（跳转面：依赖含 initialPath——已挂载时新跳转同样触发）。
@@ -637,6 +653,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
             const status = m?.[1];
             const notice =
               status === '404' ? t('File not found — it may have been moved or deleted.', '文件不存在，可能已被移动或删除。')
+              : status === '503' ? t('Remote host not connected — check the connection and reopen the file.', '远程主机未连接，请检查连接后重新打开。')
               : status === '403' ? t('This path cannot be previewed.', '该路径不支持预览。')
               : status === '415' ? t('File too large to preview.', '文件过大，无法预览。')
               : t('This file type does not support preview.', '该文件类型不支持预览。');

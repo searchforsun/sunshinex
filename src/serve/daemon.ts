@@ -95,7 +95,7 @@ import type { RemoteBackendPool } from './remote/backend-factory';
 import * as remoteHandlers from './remote/handlers';
 import type { RemoteHostsHandlerIo } from './remote/handlers';
 import { isRemoteRoot, parseRemoteRoot } from '../config/root-scheme';
-import { setRemoteChannelResolver } from './remote-route';
+import { setRemoteChannelEnsureResolver, setRemoteChannelResolver } from './remote-route';
 
 export { LOOPBACK_HOST } from './daemon-wire';
 // 壳装配序依赖(2026-10-23):桌面壳在 buildModel 前须跑 settings 链(全局 env 块=API key、
@@ -385,6 +385,24 @@ export class GuiDaemon {
     setRemoteChannelResolver((root) => {
       try {
         return this.remotePool.channelIfReady(parseRemoteRoot(root).hostId);
+      } catch {
+        return undefined;
+      }
+    });
+    // 读面按需建连（2026-12-10 用户实测「一重启远程文件都不可达，切换会话才显示」根修）：文件
+    // 页签恢复先于 SSH 自动重连落成——旧行为 sync 取不到 ready 通道就按本地路径处理 ssh:// root，
+    // 首读必 404 且无重试。读面（file/tree）改为等 ensure 落成：启动自动重连在飞时直接并流，
+    // 未起则按需重连，连接生效即首帧返回内容。ensure 的一次性引用即刻归还（生产 idleCloseMs=0
+    // 常连，零副作用；保证测试小闲置窗语义不被读面污染）
+    setRemoteChannelEnsureResolver(async (root) => {
+      try {
+        const { hostId } = parseRemoteRoot(root);
+        const ready = this.remotePool.channelIfReady(hostId);
+        if (ready !== undefined) return ready;
+        if (this.remotePool.ensure === undefined) return undefined;
+        const ch = await this.remotePool.ensure(hostId);
+        this.remotePool.release?.(hostId);
+        return ch;
       } catch {
         return undefined;
       }
@@ -3015,8 +3033,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     });
   }
 
-  private handleFile(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
-    fileHandlers.handleFile(this.fileIo, req, res, id);
+  private async handleFile(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+    await fileHandlers.handleFile(this.fileIo, req, res, id);
   }
 
   private handleDiff(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {

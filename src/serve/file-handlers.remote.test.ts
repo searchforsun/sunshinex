@@ -385,4 +385,55 @@ describe('daemon 远程 file/tree 通道分发(Task 9)', () => {
       assert.equal(body.entries.every((e) => 'abs' in e), false, '远程分支行不带 abs(v1 仅本地浏览面带)');
     });
   });
+
+  test('⑧ 重启首读等远程重连落成：未连时 file/tree/app-file 走 ensure 等待(不再 404),落成即 200', async () => {
+    // 2026-12-10 用户实测「一重启远程文件都不可达,切换会话才显示」:重启后 GUI 文件页签先于 SSH
+    // 自动重连落成恢复——旧实现 sync 取不到 ready 通道就按本地路径处理 ssh:// root,首读必 404 且
+    // 无重试。读面改为等 ensure(启动自动重连在飞即并流),连接落成首帧即内容
+    const ch = fakeChannel(treeFs());
+    let ready = false;
+    const pool: RemoteBackendPool & { close(): void } = {
+      isReady: () => ready,
+      channelIfReady: () => (ready ? ch : undefined),
+      async ensure() {
+        await new Promise((r) => setTimeout(r, 120));
+        ready = true;
+        return ch;
+      },
+      release() {},
+      close() {},
+    };
+    await withDaemon(pool, async ({ base, newSession }) => {
+      const sid = await newSession(ROOT_URI); // 远程装配期不要求已连(2026-12-07 裁定)
+      assert.equal(ready, false, '前置：首读时远程未连');
+
+      const fr = await fetch(`${base}/session/${sid}/file?path=${encodeURIComponent(`${BASE}/readme.md`)}`, { headers: AUTH });
+      assert.equal(fr.status, 200, '未连首读等 ensure 落成后 200（不是 404 文件不存在）');
+      assert.equal(((await fr.json()) as { content: string }).content, 'hello\n');
+
+      ready = false; // 复位为未连,独立验证 tree 分支同等待
+      const tr = await fetch(`${base}/session/${sid}/tree`, { headers: AUTH });
+      assert.equal(tr.status, 200, '会话树未连同样等待重连');
+      assert.ok(((await tr.json()) as { entries: Array<{ name: string }> }).entries.some((e) => e.name === 'readme.md'));
+
+      ready = false; // /app/file(欢迎页/全局文件页签)同等待
+      const ar = await fetch(`${base}/app/file?root=${encodeURIComponent(ROOT_URI)}&path=${encodeURIComponent(`${BASE}/readme.md`)}`, { headers: AUTH });
+      assert.equal(ar.status, 200, 'app 级文件读未连同样等待重连');
+      assert.equal(((await ar.json()) as { content: string }).content, 'hello\n');
+    });
+  });
+
+  test('⑨ 远程不可达：读面 503 明示连接态(不再把 ssh:// root 当本地路径报 404 文件不存在)', async () => {
+    const ch = fakeChannel(treeFs());
+    await withDaemon(fakePool([], ch), async ({ base, newSession }) => {
+      const sid = await newSession(ROOT_URI);
+      const fr = await fetch(`${base}/session/${sid}/file?path=${encodeURIComponent(`${BASE}/readme.md`)}`, { headers: AUTH });
+      assert.equal(fr.status, 503, 'ensure 失败 → 503（连接态不可用）,不是 404');
+      assert.equal(((await fr.json()) as { error: string }).error, 'remote host not connected');
+      const tr = await fetch(`${base}/session/${sid}/tree`, { headers: AUTH });
+      assert.equal(tr.status, 503);
+      const ar = await fetch(`${base}/app/tree?root=${encodeURIComponent(ROOT_URI)}`, { headers: AUTH });
+      assert.equal(ar.status, 503);
+    });
+  });
 });

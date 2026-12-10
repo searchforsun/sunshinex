@@ -165,6 +165,13 @@ describe('Files 页:输入加载/高亮/横幅/错误态/请求序守卫', () =>
     expect(document.querySelector('.files-view')).toBeNull(); // 无内容面
   });
 
+  it('503 错误态:远程主机未连接 → 人话说明(不露原始报文;2026-12-10 重启首读根修)', async () => {
+    const conn = connOf({ readFile: vi.fn(() => Promise.reject(new Error('/session/s1/file?path=x -> 503'))) });
+    render(<Files conn={conn} sessionId="s1" initialPath="x" />);
+    await waitFor(() => expect(screen.getByText('Remote host not connected — check the connection and reopen the file.')).toBeDefined());
+    expect(screen.queryByText('/session/s1/file?path=x -> 503')).toBeNull();
+  });
+
   it('initialPath 到场自动加载(跳转面)', async () => {
     const conn = connOf();
     render(<Files conn={conn} sessionId="s1" initialPath="src/jump.ts" />);

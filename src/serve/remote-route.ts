@@ -20,12 +20,23 @@ import type { RemoteChannel } from '../types';
 
 /** 池通道解析器(daemon 构造期注入):root → ready 通道或 undefined */
 type RemoteChannelResolver = (root: string) => RemoteChannel | undefined;
+/** 按需建连解析器(daemon 构造期注入):ready 命中直接回,未连走 pool.ensure 等连接生效。
+ *  2026-12-10 用户实测「一重启远程文件都不可达,切换会话才显示」根修:重启后 GUI 恢复的文件页签
+ *  在 SSH 自动重连落成前就读——sync 单点拿不到 ready 通道,handleFile/Tree 当时按本地路径处理
+ *  ssh:// root,必然 404「文件不存在」且无人重试。读面等 ensure 落成即首帧就显示,免切会话。 */
+type RemoteChannelEnsureResolver = (root: string) => Promise<RemoteChannel | undefined>;
 
 let resolver: RemoteChannelResolver | undefined;
+let ensureResolver: RemoteChannelEnsureResolver | undefined;
 
 /** 注入/撤销路由解析器(daemon 构造期一行;测试假池同缝)。传 undefined=撤销(测试清场用)。 */
 export function setRemoteChannelResolver(fn: RemoteChannelResolver | undefined): void {
   resolver = fn;
+}
+
+/** 注入/撤销按需建连解析器(同上构造期一行;缺席=未连时读面 503,不做等待)。 */
+export function setRemoteChannelEnsureResolver(fn: RemoteChannelEnsureResolver | undefined): void {
+  ensureResolver = fn;
 }
 
 /** 路由判定单点(头注):远程形态且池通道在 → 通道;否则 undefined 走本地原路径。畸形 URI
@@ -33,6 +44,16 @@ export function setRemoteChannelResolver(fn: RemoteChannelResolver | undefined):
 export function remoteChannelOf(root: string): RemoteChannel | undefined {
   if (!isRemoteRoot(root)) return undefined;
   return resolver?.(root);
+}
+
+/** 读面判定单点(2026-12-10 用户实测根修):远程形态 → ready 通道,未连则等 pool.ensure 落成
+ *  (SSH 自动重连/按需重连完成后首帧即可读);ensure 失败/解析器缺席 → undefined(调用面 503)。
+ *  本地 root 恒 undefined(走本地原路径,零行为变化)。 */
+export async function remoteChannelReadyOf(root: string): Promise<RemoteChannel | undefined> {
+  if (!isRemoteRoot(root)) return undefined;
+  const ready = resolver?.(root);
+  if (ready !== undefined) return ready;
+  return ensureResolver === undefined ? undefined : await ensureResolver(root);
 }
 
 /** 远端 POSIX 路径拼装(base 远端绝对路径,rel 任意形态):/ 开头的 rel 视为远端绝对(镜像

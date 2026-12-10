@@ -8,8 +8,8 @@ import { MAX_PREVIEW_BYTES, insideTrustedRoots, realPathOf, readFileBounded, BIN
 import { urlOf } from './daemon-wire';
 import { projectsRoot, resolveDataDir } from '../config/data-dir';
 import { imageMimeOf, READ_IMAGE_MAX_BYTES } from '../images';
-import { remoteChannelOf, remoteJoin, shellSafeArg, shq } from './remote-route';
-import { remoteRootPathStrict } from '../config/root-scheme';
+import { remoteChannelReadyOf, remoteJoin, shellSafeArg, shq } from './remote-route';
+import { isRemoteRoot, remoteRootPathStrict } from '../config/root-scheme';
 import type { RemoteChannel } from '../types';
 
 /** 会话文件面 HTTP 处理器（D31 批2 拆分自 daemon.ts 类）：/file 只读预览（信任根判界+有界读+
@@ -455,7 +455,7 @@ function filterIndexHits(index: ProjectPathIndex, query: string): { results: Tre
  *  modes.ts WRITE_TOOL_NAMES（规范名大写）是两个名域各表其面，第三支快照族工具两处同频 */
 const SNAPSHOT_TOOLS = new Set(['write', 'edit']);
 
-export function handleFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
+export async function handleFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const url = urlOf(req);
   const q = url.searchParams.get('path');
   if (q === null || q.length === 0) {
@@ -466,9 +466,16 @@ export function handleFile(io: FileHandlerIo, req: http.IncomingMessage, res: ht
   if (session === undefined) return;
   // 路由判定单点(Task 9):远程 root → 通道 sftp 面;远端 abs 经 remoteJoin POSIX 归一(§3 禁本地
   // path API,path.resolve 对 URI 产杂交串)。sendFilePayloadRemote 内部全捕获不拒——void 直发。
-  const remoteCh = remoteChannelOf(session.root);
-  if (remoteCh !== undefined) {
-    void sendFilePayloadRemote(io, res, remoteCh, session.root, q);
+  // 2026-12-10 用户实测「一重启远程文件都不可达」根修:远程形态等按需重连落成（ready 直回,
+  // 未连 ensure 等待）——旧 sync 判定取不到通道就把 ssh:// root 当本地路径解析，首读必 404 且
+  // 无重试；重连失败=503 明示连接态，绝不落本地降级（本地 fs 对 ssh URI 无意义）。
+  if (isRemoteRoot(session.root)) {
+    const remoteCh = await remoteChannelReadyOf(session.root);
+    if (remoteCh === undefined) {
+      io.send(res, 503, { error: 'remote host not connected' });
+      return;
+    }
+    await sendFilePayloadRemote(io, res, remoteCh, session.root, q);
     return;
   }
   const abs = path.resolve(session.root, q);
@@ -622,7 +629,7 @@ async function sendFilePayloadRemote(io: FileHandlerIo, res: http.ServerResponse
  *  数据目录(memory 等产物可达);无会话寻址,root 缺省按字面解析。
  *  Task 9（spec §8）：远程注册根 → sendFilePayloadRemote 通道读面(与 /file 同规则同尾段);
  *  scope=data 已先行分流恒本地数据目录,不受路由影响。 */
-export function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
+export async function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = urlOf(req);
   const q = url.searchParams.get('path');
   if (q === null || q.length === 0) {
@@ -636,14 +643,17 @@ export function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage, res:
     sendFilePayload(io, res, path.join(resolveDataDir(rootParam), q));
     return;
   }
-  // 路由判定单点(Task 9):远程 root → 通道读面(sendFilePayloadRemote 内部全捕获不拒——void 直发);
-  // 判定先行于本地信任域扫描(远端路径本地 fs 摸不到,扫描无意义)
-  if (rootParam !== '') {
-    const remoteCh = remoteChannelOf(rootParam);
-    if (remoteCh !== undefined) {
-      void sendFilePayloadRemote(io, res, remoteCh, rootParam, q);
+  // 路由判定单点(Task 9):远程 root → 通道读面(sendFilePayloadRemote 内部全捕获不拒);判定先行
+  // 于本地信任域扫描(远端路径本地 fs 摸不到,扫描无意义)。2026-12-10 重启首读根修同 /file:
+  // 远程形态等按需重连落成,失败 503 明示连接态(不落本地降级)
+  if (rootParam !== '' && isRemoteRoot(rootParam)) {
+    const remoteCh = await remoteChannelReadyOf(rootParam);
+    if (remoteCh === undefined) {
+      io.send(res, 503, { error: 'remote host not connected' });
       return;
     }
+    await sendFilePayloadRemote(io, res, remoteCh, rootParam, q);
+    return;
   }
   const base = rootParam !== '' ? rootParam : process.cwd();
   const abs = path.resolve(base, q);
@@ -836,9 +846,14 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
   const rel = url.searchParams.get('path') ?? ''; // 缺 path 与 ?path= 空串同义=会话 root
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
-  // 路由判定单点(Task 9):远程 root → 通道 sftp 面(单层 readdir/stat 分型 / ?query= 远程波次索引)
-  const remoteCh = remoteChannelOf(session.root);
-  if (remoteCh !== undefined) {
+  // 路由判定单点(Task 9):远程 root → 通道 sftp 面(单层 readdir/stat 分型 / ?query= 远程波次索引)。
+  // 2026-12-10 重启首读根修同 /file:远程形态等按需重连落成,失败 503 明示连接态
+  if (isRemoteRoot(session.root)) {
+    const remoteCh = await remoteChannelReadyOf(session.root);
+    if (remoteCh === undefined) {
+      io.send(res, 503, { error: 'remote host not connected' });
+      return;
+    }
     await handleTreeRemote(io, res, remoteCh, session.root, rel, query, url.searchParams.get('refresh') === '1');
     return;
   }
@@ -928,8 +943,14 @@ export async function handleAppTree(io: FileHandlerIo, req: http.IncomingMessage
   const rel = url.searchParams.get('path') ?? '';
   const refresh = url.searchParams.get('refresh') === '1';
   const rootParam = (url.searchParams.get('root') ?? '').trim();
-  const remoteCh = remoteChannelOf(rootParam);
-  if (remoteCh !== undefined) {
+  // 2026-12-10 重启首读根修:远程 root 等按需重连落成(ready 直回/未连 ensure),失败 503 明示
+  // 连接态——旧实现取不到通道即按本地路径解析 ssh:// root,必然 404
+  if (rootParam !== '' && isRemoteRoot(rootParam)) {
+    const remoteCh = await remoteChannelReadyOf(rootParam);
+    if (remoteCh === undefined) {
+      io.send(res, 503, { error: 'remote host not connected' });
+      return;
+    }
     await handleTreeRemote(io, res, remoteCh, rootParam, rel, query, refresh);
     return;
   }
