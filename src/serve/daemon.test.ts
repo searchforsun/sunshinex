@@ -2726,6 +2726,58 @@ describe('通道引擎挂进 GuiDaemon(Task 8)', () => {
     });
   });
 
+  /** 2026-12-10 用户实测「怎么又生成了一个通道」根修回归：绑定 sessionId 失效时入站走⑨建壳→收编，
+   *  壳的 birth-only 档必须随收编清干净——旧实现只删 jsonl 不 dispose 缓冲 journal，flush 后
+   *  无 header 残档原地重建（旁车 meta 也残留），侧栏按域目录名分裂幻影通道组。用「关→再启」
+   *  模拟重启后的失效句柄（内存绑定随进程重载,与真实重启同形） */
+  test('①b 收编建壳零残档：重启后入站收编旧 journal,通道域不新增任何 journal 文件', { timeout: 60_000 }, async () => {
+    const tmp = tmpdir('sunshinex-serve-ch-rev-');
+    const prevData = process.env.SUNSHINEX_DATA_DIR;
+    const prevChannels = process.env.SUNSHINEX_CHANNELS_DIR;
+    process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+    process.env.SUNSHINEX_CHANNELS_DIR = path.join(tmp, 'channels');
+    const bindingsFile = path.join(tmp, 'channels-bindings.json');
+    const cfg = [{ id: 'm1', platform: 'mock', enabled: true, root: tmp, mode: 'read-only', allow: { kind: 'all' } }];
+    const sessionsDirPath = path.join(tmp, 'channels', 'im-m1-c1', 'data', 'sessions');
+    const listJsonl = (): string[] => (fs.existsSync(sessionsDirPath) ? fs.readdirSync(sessionsDirPath).filter((f) => f.endsWith('.jsonl')) : []);
+    const runDaemon = async (fn: (d: GuiDaemon, base: string) => Promise<void>): Promise<void> => {
+      const d = new GuiDaemon({ model: new ScriptedAdapter(['{"done":true,"reply":"ok"}', '{"done":true,"reply":"ok2"}']), channelsBindingsFile: bindingsFile, channelsConfigs: cfg as never });
+      const s = await d.start({ port: 0, token: 'test-token' });
+      try { await fn(d, `http://127.0.0.1:${s.port}`); } finally { await s.close(); }
+    };
+    try {
+      let jid = '';
+      await runDaemon(async (d) => {
+        const mock = d.channelsEngine.mockAdapter('m1')!;
+        mock.emit({ channel: 'm1', chatId: 'c1', chatKind: 'direct', userId: 'u1', userDisplay: 'Alice', msgId: 'n1', text: '第一条' });
+        await waitFor(() => {
+          try { return readBindings(bindingsFile).some((b) => b.key === 'm1:c1'); } catch { return false; }
+        }, 8000);
+        jid = readBindings(bindingsFile).find((b) => b.key === 'm1:c1')!.journalId!;
+        await waitFor(() => listJsonl().includes(`${jid}.jsonl`), 8000);
+      });
+      const before = listJsonl().sort();
+      await runDaemon(async (d) => {
+        const mock = d.channelsEngine.mockAdapter('m1')!;
+        // 重启后旧 runtime id 不在座 → ⑨建壳→attach 收编旧 journal（绑定翻新）
+        mock.emit({ channel: 'm1', chatId: 'c1', chatKind: 'direct', userId: 'u1', userDisplay: 'Alice', msgId: 'n2', text: '第二条' });
+        await waitFor(() => {
+          try { return readBindings(bindingsFile).find((b) => b.key === 'm1:c1')?.sessionId !== undefined; } catch { return false; }
+        }, 8000);
+        await new Promise((r) => setTimeout(r, 700)); // 越过 journal 40ms 缓冲窗，残档若有其形已现
+      });
+      assert.deepEqual(listJsonl().sort(), before, '收编后零新增 journal（缓冲 dispose 后清档,flush 不得重建）');
+      const strayMeta = fs.existsSync(sessionsDirPath)
+        ? fs.readdirSync(sessionsDirPath).filter((f) => f.endsWith('.meta.json') && !f.startsWith(jid))
+        : [];
+      assert.deepEqual(strayMeta, [], '旁车 meta 不残留（幻影通道组来源）');
+    } finally {
+      if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR; else process.env.SUNSHINEX_DATA_DIR = prevData;
+      if (prevChannels === undefined) delete process.env.SUNSHINEX_CHANNELS_DIR; else process.env.SUNSHINEX_CHANNELS_DIR = prevChannels;
+      rmTmp(tmp);
+    }
+  });
+
   test('④ sunx 通道 /new：旧座主链暂停+在飞任务真取消+任务记录并入新座（2026-11-25 三项根修）', async () => {
     await withChannelsDaemon(
       async ({ daemon, bindingsFile, base }) => {

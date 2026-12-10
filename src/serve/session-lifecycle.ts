@@ -12,7 +12,7 @@ import { ModelSwitcher } from '../model/catalog';
 import { SessionJournal, journalDisplayTitle, newSessionId, parseJournalFile, purgeSession, readSessionMeta, reduceJournal, sessionsDir, type JournalEvent } from '../session/journal';
 import { reduceSteerRows, reduceSegRows, crashWindowEntries, entriesToChainSteps } from '../session/seglog';
 import type { RestoredInterrupted } from '../session/wake';
-import { projectsRoot, resolveDataDir, sunxDomainDir, worktreeMainRootOf } from '../config/data-dir';
+import { channelsContainerDir, projectsRoot, resolveDataDir, sunxContainerDir, sunxDomainDir, worktreeMainRootOf } from '../config/data-dir';
 import { findSunxJournalOwner } from './sessions-list-handlers';
 import { validSessionId } from './session-id';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
@@ -333,13 +333,20 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
           io.unwatchProject(shell.root);
           // 空壳出生档随壳清扫(2026-10-31 用户报障「每次点击运行中会话都产生一个新对话」):
           // 内存收编了,盘面 birth-only 档还在——/sessions 列表每次点击多一行「新会话」孤儿。
-          // 仅零实质行档可删(birthOnlyFile 守卫从严,真档绝不触碰)
+          // 仅零实质行档可删(birthOnlyFile 守卫从严,真档绝不触碰)。
+          // 2026-12-10 用户实测「怎么又生成了一个通道」根修:壳 journal 是**缓冲形态**,只删 jsonl
+          // 不够——缓冲里的 ctx-snap 在 40ms 后 flushSync/异步 flush appendFile 把档原地重建（且
+          // 无 header、旁车 meta 也留在盘上,侧栏按域目录名分裂出幻影通道组）。先 dispose 封账
+          // （flushSync 排空 + closed 丢弃后续写）再 purge 全家（jsonl+meta+transcript）
           const shellJid = shell.attachedJournalId;
-          if (shellJid !== undefined && birthOnlyFile(sessionsDir(shell.dataDir), `${shellJid}.jsonl`)) {
-            try {
-              fs.rmSync(path.join(sessionsDir(shell.dataDir), `${shellJid}.jsonl`), { force: true });
-            } catch {
-              /* 单文件收口失败不阻塞收编(下次启动清扫兜底) */
+          if (shellJid !== undefined) {
+            shell.journal?.dispose();
+            if (birthOnlyFile(sessionsDir(shell.dataDir), `${shellJid}.jsonl`)) {
+              try {
+                purgeSession(shell.dataDir, shellJid);
+              } catch {
+                /* 收口失败不阻塞收编(下次启动清扫兜底) */
+              }
             }
           }
         }
@@ -660,29 +667,35 @@ function birthOnlyFile(dir: string, fileName: string): boolean {
  *  守卫从严(任一实质行/坏行/读失败即保留),历史实质档零风险。返回清除数(启动日志面) */
 export function sweepBirthOnlyJournals(): number {
   let removed = 0;
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(projectsRoot(), { withFileTypes: true });
-  } catch {
-    return 0;
-  }
-  for (const ent of entries) {
-    if (!ent.isDirectory()) continue;
-    const dir = sessionsDir(path.join(projectsRoot(), ent.name, 'data'));
-    let files: string[];
+  // 2026-12-10 用户实测「怎么又生成了一个通道」:通道/·sunx 容器域同样会留 birth-only 残档
+  // （收编清扫漏网/建壳后 attach 失败释放）,boot 零在座时一并清扫（真档有实质行,守卫从严不触）
+  const roots: string[] = [projectsRoot(), channelsContainerDir(), sunxContainerDir()];
+  for (const root of roots) {
+    let entries: fs.Dirent[];
     try {
-      files = fs.readdirSync(dir);
+      entries = fs.readdirSync(root, { withFileTypes: true });
     } catch {
       continue;
     }
-    for (const f of files) {
-      if (!f.endsWith('.jsonl')) continue;
-      if (!birthOnlyFile(dir, f)) continue;
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      const dir = sessionsDir(path.join(root, ent.name, 'data'));
+      let files: string[];
       try {
-        fs.rmSync(path.join(dir, f), { force: true });
-        removed++;
+        files = fs.readdirSync(dir);
       } catch {
-        /* 单文件失败不阻塞清扫 */
+        continue;
+      }
+      for (const f of files) {
+        if (!f.endsWith('.jsonl')) continue;
+        if (!birthOnlyFile(dir, f)) continue;
+        const jid = f.slice(0, -'.jsonl'.length);
+        try {
+          purgeSession(path.join(root, ent.name, 'data'), jid); // 全家清（jsonl+meta/transcript 旁车,免幻影行）
+          removed++;
+        } catch {
+          /* 单文件失败不阻塞清扫 */
+        }
       }
     }
   }
