@@ -1413,8 +1413,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* G10-C7 会话行状态制:闲置行无前缀;运行=转圈;完成未看=accent 蓝点(点开即消失);去 Attach 钮 *//* 实心点用真圆盘(border-radius 几何抗锯齿):5px 径向渐变在 100% 显示缩放下贴像素格成菱形 */.sx-session-dot.unseen {
   background: none;
   border: none;
-}.sx-session-dot.unseen::before { content: ''; width: 6px; height: 6px; border-radius: 50%; corner-shape: initial; background: var(--accent); }.sx-ws-folder { display: inline-flex; flex: none; color: var(--fg-secondary); }
+}.sx-session-dot.unseen::before { content: ''; width: 6px; height: 6px; border-radius: 50%; corner-shape: initial; background: var(--accent); }.sx-ws-folder { display: inline-flex; flex: none; color: var(--fg-secondary); position: relative; }
 .sx-ws-folder.is-err { color: var(--err); } /* 2026-12-08 用户裁定:连接失败云图标变红(复连成功随状态帧回落) */
+.sx-ws-folder.is-err::after { content: '×'; position: absolute; top: -4px; right: -6px; font-size: calc(11px * var(--fz)); line-height: 1; font-weight: 700; color: var(--err); } /* 2026-12-10 用户裁定:连接失败态云图标右上角缀 × 号(断连更醒目;复连成功随 is-err 摘除) */
 
 /* G10-C7 会话标题:可点击改名(文件夹图标+省略号),编辑态为描边输入框 */.chat-title-btn {
   display: inline-flex; align-items: center; gap: 6px;
