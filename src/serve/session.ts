@@ -625,10 +625,13 @@ export class SessionRuntime {
 
   /** attach 重挂根(2026-11-11):档记 meta.root 在盘且异于壳根时由 attachSessionIn 调——**整链换根**
    *  不止字段:装配面(沙箱 cwd/安全链信任根/快照 sink root/感知)都按 opts.root 铸造,须换新运行时
-   *  (reset/setMode 同路径)。attach 时壳为出生态(无实质事件),换铸零损;旧运行时后台收割 */
-  rehomeRoot(root: string): void {
+   *  (reset/setMode 同路径)。attach 时壳为出生态(无实质事件),换铸零损;旧运行时后台收割。
+   *  dataDir 可选钉住(2026-12-10 根修):standard 会话 dataDir 本由 root 惰性推导——壳根=通道域
+   *  目录、真根=远程 ssh:// 时换根会把推导域骤变(projects 域),journal 寻址/续写错位(attach
+   *  400 unknown journalId / 会话落错域)。归位时把归位前数据域显式落 opts,数据域与 cwd 解耦 */
+  rehomeRoot(root: string, dataDir?: string): void {
     const old = this.runtimeImpl;
-    this.opts = { ...this.opts, root };
+    this.opts = { ...this.opts, root, ...(dataDir !== undefined ? { dataDir } : {}) };
     this.root = root;
     this.runtimeImpl = this.assemble();
     this.bindStopAudit(this.runtimeImpl);

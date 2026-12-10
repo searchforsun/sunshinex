@@ -368,12 +368,18 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
   // sunx 档在 ~/.sunshinex/sunx/<jid>/data——缺席=resolveDataDir(root) 既有推导,standard 字节不变）
   const meta = readSessionMeta(session.dataDir, journalId);
   const metaRoot = meta.root;
-  if (metaRoot !== undefined && metaRoot !== session.root && fs.existsSync(metaRoot)) {
+  // 2026-12-10 用户实测「重启后通道会话被定向到本地」根修:远程根(ssh://)恒「在盘」——本地
+  // fs.existsSync 对它必假,旧条件把远程真根判成已删而留在壳根(GUI 恢复链 lastRoot=通道域目录,
+  // 会话就跑在本地容器 workspace,与悬浮卡/执行面全错位)。远程形态免存在性检查直接归位
+  // (后端经 assemble→backendForRoot 惰性解析,断连不拦会话,2026-12-07 裁定)
+  // 数据域先取（归位换根会让 standard 惰性推导域漂移——通道/远程真根会被推去 projects 域，
+  // journal 随即找不到；归位时钉回归位前数据域，见 rehomeRoot 注释）
+  const dataDir = session.dataDir;
+  if (metaRoot !== undefined && metaRoot !== '' && metaRoot !== session.root && (isRemoteRoot(metaRoot) || fs.existsSync(metaRoot))) {
     io.unwatchProject(session.root);
-    session.rehomeRoot(metaRoot);
+    session.rehomeRoot(metaRoot, dataDir);
     io.watchProject(metaRoot);
   }
-  const dataDir = session.dataDir;
   const file = path.join(sessionsDir(dataDir), `${journalId}.jsonl`);
   if (!fs.existsSync(file)) return fail('INVALID_ARG', `unknown journalId: ${journalId}`);
   const replayEvents = parseJournalFile(file).events;

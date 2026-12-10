@@ -206,6 +206,28 @@ test('③ GET /sessions?root=：列 journal（id/updatedAt/firstUser 摘要）�
   });
 });
 
+// ④b 2026-12-10 用户实测「重启后通道会话被定向到本地」：远程真根（ssh://）本地 fs.existsSync
+// 恒假——旧 attach 归位条件把远程根判成已删而留在壳根（GUI 恢复链 lastRoot=通道域目录），会话
+// 跑在本地容器 workspace 与悬浮卡/执行面错位。远程形态免存在性检查直接归位。
+test('④b attach 归位远程 meta.root：ssh:// 真根本地不可探测也归位（通道重启回本地根修）', { timeout: 30_000 }, async () => {
+  await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
+    const { base, tmp } = ctx;
+    const root = path.join(tmp, 'root-att-remote');
+    fs.mkdirSync(root, { recursive: true });
+    const { id: jid } = makeJournal(root, [
+      { t: 'user', text: 'remote-root' },
+      { t: 'seg', kind: 'user', md: 'remote-root', ts: 1, seq: 1 },
+    ]);
+    const remote = 'ssh://host_att/usr/local/games';
+    fs.writeFileSync(path.join(sessionsDir(resolveDataDir(root)), `${jid}.meta.json`), JSON.stringify({ root: remote }), 'utf8');
+    const sid = await ctx.newSession(root);
+    const att = await fetch(`${base}/session/${sid}/attach`, { method: 'POST', headers: AUTH, body: JSON.stringify({ journalId: jid }) });
+    const body = (await att.json()) as { root?: string; error?: string };
+    assert.equal(att.status, 200, `attach 应 200：${String(body.error)}`);
+    assert.equal(body.root, remote, '远程真根免本地存在性检查直接归位');
+  });
+});
+
 test('④ POST /session/:id/attach：seg 面重放入核 + 链 restoreSession；submit 续落 chain+seg 行（不落 msg）；teardown seal snapshots；未知 journalId 400 / 双挂 409', { timeout: 30_000 }, async () => {
   await withDaemon(
     new ScriptedAdapter(['{"phase":"act","tool":"write","input":{"path":"a.txt","content":"new"}}', '{"done":true,"reply":"第二轮完成"}']),

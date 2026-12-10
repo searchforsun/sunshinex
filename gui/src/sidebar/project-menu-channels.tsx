@@ -221,7 +221,10 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                       // 配置绑定的项目根**(cfgRoot)——远程根行随卡补设备两行+状态标,与顶栏卡/项目行同形;
                       // 'auto'(自动工作区)或配置缺席时回落域目录 workspace(既有语义)
                       const cfgRoot = sr.channel !== undefined ? channels?.find((c) => c.id === sr.channel)?.root : undefined;
-                      const displayRoot = cfgRoot !== undefined && cfgRoot !== '' && cfgRoot !== 'auto' ? cfgRoot : workspaceOf(sr.root);
+                      // 真根优先(2026-12-10 daemon 行 workRoot=旁车 meta.root,与顶栏卡/执行面同源):
+                      // 会话自身 cwd 恒正确;旧 daemon 缺席回退通道配置 root(非 auto),再退域 workspace
+                      const displayRoot = (sr.workRoot !== undefined && sr.workRoot !== '' ? sr.workRoot : undefined)
+                        ?? (cfgRoot !== undefined && cfgRoot !== '' && cfgRoot !== 'auto' ? cfgRoot : workspaceOf(sr.root));
                       const remoteHost = (() => {
                         if (displayRoot === undefined || !isRemoteRoot(displayRoot)) return {};
                         try {

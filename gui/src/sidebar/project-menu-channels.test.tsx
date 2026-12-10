@@ -199,4 +199,25 @@ describe('ChannelsSection(侧栏「通道」分组,项目式布局)', () => {
       applyDeveloperMode(false);
     }
   });
+
+  /** 2026-12-10 用户实测「重启后通道会话被定向到本地」:行 workRoot=旁车 meta.root 优先于通道
+   *  配置 root——会话自身 cwd 恒正确(旧会话可能是绑定前的本地域 workspace),与顶栏卡同源 */
+  it('⑨悬浮卡工作区行:workRoot(会话真根)优先于通道配置 root', () => {
+    applyDeveloperMode(true);
+    try {
+      const local = renderSection([channelRow('j3', { workRoot: DOMAIN_ROOT })], {
+        channels: [{ id: 'feishu-1', name: '我的飞书', platform: 'feishu', root: 'ssh://h1/usr/local/games' }],
+      });
+      const summary = local.container.querySelector('.session-summary');
+      fireEvent.mouseEnter(summary!);
+      const card = document.body.querySelector('.sx-sess-card');
+      expect(card).not.toBeNull();
+      expect(card!.textContent).toContain(DOMAIN_ROOT); // 真根=本地域目录(旧会话,绑定前出生)
+      expect(card!.textContent).not.toContain('/usr/local/games'); // 配置 root 不再顶替
+      fireEvent.mouseLeave(summary!);
+      local.unmount();
+    } finally {
+      applyDeveloperMode(false);
+    }
+  });
 });
