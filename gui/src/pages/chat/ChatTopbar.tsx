@@ -510,7 +510,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
                 分流(isRemoteRoot 谓词单点,禁手拼前缀) */}
             {root !== undefined && root !== '' && (
               <span className="chat-title-dev" aria-hidden="true">
-                {rootRemote ? <Cloud size={13} strokeWidth={1.75} /> : <Monitor size={13} strokeWidth={1.75} />}
+                {rootRemote ? <Cloud size={14} strokeWidth={1.75} /> : <Monitor size={14} strokeWidth={1.75} />}
               </span>
             )}
             <span className="chat-title-btn">
