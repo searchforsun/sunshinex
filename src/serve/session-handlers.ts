@@ -22,7 +22,7 @@ import { branchFrom, copySessionStores, forkIncludeCut, journalDisplayTitle, lis
 import { repointPin } from './app-state-handlers';
 import { t } from '../i18n';
 import { applyRestorePlan, collectRestorePlan } from '../tui/session-snapshots';
-import { runCommand } from './session-commands';
+import { commandLineFromProtocol, runCommand } from './session-commands';
 import { contextBreakdown } from '../harness/context';
 import { resolveRunWindow } from '../config/termination-config';
 import { resolveDataDir } from '../config/data-dir';
@@ -84,6 +84,29 @@ export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessa
   }
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
+  // 命令协议系统层拦截（2026-12-10 用户裁定「命令显示成同样的 mdlink 协议，解析在系统层拦截」）：
+  // 整条消息锚定为 `[名](cmd:<name>) [args]` 时直接走 runCommand，不投递模型（与 /session/:id/command
+  // 同链路，转录/回执不变）；非支持命令回落斜杠文本（与旧「不支持的 /cmd 照发模型」一致）。
+  // 带图消息不做命令解释（命令不消费图片，避免静默丢图）。
+  const cmdLine = imgs.images === undefined ? commandLineFromProtocol(goal) : null;
+  if (cmdLine !== null) {
+    const cr = await runCommand(session, cmdLine);
+    if (cr === 'ok') {
+      io.send(res, 202, { ok: true });
+      return;
+    }
+    if (cr === 'busy') {
+      io.send(res, 409, { error: 'session is running' });
+      return;
+    }
+    const fr = session.submit(cmdLine);
+    if (!fr.ok) {
+      io.send(res, fr.status, { error: fr.error });
+      return;
+    }
+    io.send(res, 202, { ok: true });
+    return;
+  }
   const r = session.submit(goal, imgs.images);
   if (!r.ok) {
     io.send(res, r.status, { error: r.error });

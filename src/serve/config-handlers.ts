@@ -68,7 +68,7 @@ import { loadChannels } from '../config/channels';
 import { parseChannelsKey } from '../serve/channels/model';
 import type { ChannelConfig } from '../serve/channels/model';
 import { builtinAgentRoles, loadAgentsView, parseAgentFrontmatter } from '../harness/subagent';
-import { isSkillDisabled, learnedSkillsDir, loadCrossProjectSkillGroups, loadSkillsGrouped, loadUserSkillsGroup, skillFileIn, SkillsGroup } from '../harness/skills';
+import { isSkillDisabled, learnedSkillsDir, loadCrossProjectSkillGroups, loadSkillsGrouped, loadUserSkillsGroup, resolveEffectiveSkill, skillFileIn, SkillsGroup } from '../harness/skills';
 
 /** 配置面 HTTP 处理器（D31 分域拆分自 daemon.ts 类）：settings 结构化/raw、mcp 清单/探测/写、
  *  agents 清单/增删/正文、skills 清单、memory-stats——daemon 类状态的全部触点收敛于 io 三面
@@ -1433,6 +1433,20 @@ export function handleSkillsBodyGet(io: ConfigHandlerIo, req: http.IncomingMessa
     return;
   }
   io.send(res, 200, { body: fs.readFileSync(file, 'utf8') });
+}
+
+/** GET /settings/skills/resolve?id=&root=（2026-12-10 用户裁定「保证定位到当前真正生效的文件，
+ *  可能存在多个重名 skills」）：技能 chip 点击定位——与装配面 loadSkills 同一优先级链/遮蔽/停用
+ *  口径解析实际 SKILL.md/skill.md 绝对路径；重名 id 由链序裁决，停用胜者不再向下兜底。 */
+export function handleSkillResolveGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
+  const url = urlOf(req);
+  const id = url.searchParams.get('id') ?? '';
+  const rootParam = url.searchParams.get('root');
+  if (rootParam === null || rootParam.length === 0) {
+    io.send(res, 400, { error: 'root required' });
+    return;
+  }
+  io.send(res, 200, resolveEffectiveSkill(path.resolve(rootParam), id));
 }
 
 /** POST /settings/skills/rm {root, id}（2026-10-31 学习技能删除面,GUI 学习技能页签/TUI /skills-rm

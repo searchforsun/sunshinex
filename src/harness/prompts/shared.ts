@@ -82,7 +82,7 @@ export const SKILLS_INSTALL_LINE =
 /** 团队安装政策行（spec 2026-11-04 §5）：模型可自助预定义团队（members 引用 agents 注册表 id），
  *  settings.json 两级受保护与 SKILLS_INSTALL_LINE 同口径 */
 export const TEAMS_INSTALL_LINE =
-  'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with "#team-id". settings.json files (project and global) are protected and never editable by you.';
+  'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with a Markdown link whose target is team:<team-id> (legacy "#team-id" text still works). settings.json files (project and global) are protected and never editable by you.';
 
 /** 工作目录环境事实行（2026-11-23 路线一静态化：恒报装配根——worktree 翻转事实改由链尾 env 行
  *  承载（envWorkdirLine 尾追 supersedes），本行回会话级常量零重写，前缀缓存纪律闭合。
@@ -136,7 +136,7 @@ export const IMAGE_PLACEMENT_LINE =
  *  划界/取回四面全保。仍单行恒英文,长度受 entity-ref-line.test <550 钉）：
  *  恒英文单语 */
 export const ENTITY_REF_LINE =
-  'Reference entities (kinds session/sunx/channel/group/subagent/team/member/board/bg) as Markdown links with the display name as text and the <kind>:<id> target — in your replies and user messages alike. Plain paths are files. To inspect an id: glob the entity data containers for <id>.jsonl (tasks: <id>.log); team data: teams/<session_id>/ in the session data dir (board.json).';
+  'Reference entities (kinds session/sunx/channel/group/subagent/team/member/board/bg/skill/cmd) as Markdown links with the display name as text and the <kind>:<id> target — in your replies and user messages alike. Plain paths are files. To inspect an id: glob the entity data containers for <id>.jsonl (tasks: <id>.log); team data: teams/<session_id>/ in the session data dir (board.json).';
 
 /** 实体数据容器事实行（2026-12-09 用户裁定「可能设置了自定义文件地址」）：会话/任务原始文件的
  *  落位根随环境可自定义（SUNSHINEX_PROJECTS_DIR/SUNSHINEX_SUNX_DIR/SUNSHINEX_CHANNELS_DIR）——

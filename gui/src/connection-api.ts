@@ -33,6 +33,7 @@ import type {
   SettingsView,
   GlobalRulesView,
   SkillsGroup,
+  SkillResolveResp,
   SnapshotResponse,
   SunxGroupDetail,
   SunxGroupMessagesResp,
@@ -550,6 +551,9 @@ export interface Connection {
   /** all=true：跨项目视图（scope=all——user 全局 + 当前项目 project 组 + 全项目学习沉淀逐项目
    *  分组，组带 project 归属名）；缺省 = 当前 root 视图（T6 原语义，composer 技能清单消费） */
   skillsGroups(root?: string, all?: boolean): Promise<{ groups: SkillsGroup[] }>;
+  /** GET /settings/skills/resolve?id=&root=（2026-12-10）：技能 chip 点击定位——与装配面
+   *  loadSkills 同一优先级链/遮蔽/停用口径，返回当前真正生效的 SKILL.md/skill.md 路径 */
+  resolveSkill(id: string, root: string): Promise<SkillResolveResp>;
   /** POST /settings/skills/rm {root, id}（2026-10-31 学习技能删除面）：只作用于学习根
    *  （learnedSkillsDir(root)——学习沉淀=机器产物可删）；404=学习根无此 id */
   skillsRemove(root: string, id: string): Promise<void>;

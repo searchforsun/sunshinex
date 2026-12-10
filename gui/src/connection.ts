@@ -38,6 +38,7 @@ import type {
   SettingsView,
   GlobalRulesView,
   SkillsGroup,
+  SkillResolveResp,
   SnapshotResponse,
   SunxGroupRow,
   SunxTemplatesView,
@@ -969,6 +970,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
     skillsGroups(root?: string, all?: boolean): Promise<{ groups: SkillsGroup[] }> {
       const parts = [root === undefined ? '' : `root=${encodeURIComponent(root)}`, ...(all === true ? ['scope=all'] : [])].filter(Boolean);
       return getJson<{ groups: SkillsGroup[] }>(parts.length === 0 ? '/settings/skills' : `/settings/skills?${parts.join('&')}`);
+    },
+    resolveSkill(id: string, root: string): Promise<SkillResolveResp> {
+      return getJson<SkillResolveResp>(`/settings/skills/resolve?id=${encodeURIComponent(id)}&root=${encodeURIComponent(root)}`);
     },
     skillBody(dir: string, root?: string): Promise<{ body: string }> {
       return getJson<{ body: string }>(`/settings/skills/body?dir=${encodeURIComponent(dir)}${root === undefined ? '' : `&root=${encodeURIComponent(root)}`}`);

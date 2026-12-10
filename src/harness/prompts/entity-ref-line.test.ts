@@ -14,8 +14,8 @@ test('stableSegmentOf: ENTITY_REF_LINE 紧随 IMAGE_PLACEMENT_LINE，且全英�
   // 2026-12-10 六轮(用户裁定「不要那么细,不要给出示例,只说通用和抽象的概念即可」):
   // 六种 [Name](kind:…) 示例枚举退役,抽象规则(<kind>:<id> 统一目标形)+kind 词表替位
   assert.ok(
-    ENTITY_REF_LINE.includes('session/sunx/channel/group/subagent/team/member/board/bg'),
-    'kind 词表完整在场（九协议令牌,通用规则的数据源）',
+    ENTITY_REF_LINE.includes('session/sunx/channel/group/subagent/team/member/board/bg/skill/cmd'),
+    'kind 词表完整在场（十一协议令牌,通用规则的数据源）',
   );
   assert.ok(ENTITY_REF_LINE.includes('<kind>:<id>'), '统一抽象目标形 <kind>:<id> 在场（替逐类示例）');
   // 2026-12-09 三轮精简锚:纯协议契约——会话不用磁盘路径表达(路径=文件,协议才是实体)

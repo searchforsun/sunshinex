@@ -11,14 +11,14 @@ import { AskDock } from './AskDock';
 import { ApprovalCard } from './PendingCards';
 import type { AskPick } from './PendingCards';
 import { PlanCard } from './PlanCard';
-import { insertEntityChip, type EntityRef } from './entity-ref';
+import { entityRefOfRefItem, insertEntityChip, insertEntityPick, type EntityRef } from './entity-ref';
 import { fileHit, FilePalette, rankFileHits, RefPalette, slashTokenAt, type AtEntityRow } from './mention';
-import { refPickLabel, refTokenAt } from './ref-palette';
+import { refTokenAt } from './ref-palette';
 import type { RefEntries, RefPal } from './ref-palette';
 import { ComposerPillsLeft, ComposerPillsRight } from './ComposerPills';
 import { useComposerKeys } from './use-composer-keys';
 import type { ChatProps } from './chat-types';
-import { applyFilePick, chaseScrollBottom, dropRefsOf, insertRefBase, insertRefPick, insertRefToken } from '../../ui-util';
+import { applyFilePick, chaseScrollBottom, dropRefsOf, insertRefBase, insertRefToken } from '../../ui-util';
 import { isRemoteRoot } from '../../root-scheme';
 import { t } from '../../i18n';
 
@@ -293,14 +293,14 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                 active={Math.max(0, Math.min(refActive, refPanelItems.length - 1))}
                 onHover={setRefActive}
                 onPick={(item) => {
-                  // 插入名称而非标识(2026-11-20 用户裁定「# $ 后面只跟上名称,用户不感知 id」):
-                  // 发送期 expandRefNames 按目录还原成 id;含空白名称回落 id(refPickLabel 单点)。
-                  // 分隔符守卫/尾随空格/G14.211 光标钉全在 insertRefPick 单点(D85)
-                  insertRefPick(setInput, {
-                    sym: item.sym,
-                    label: refPickLabel(item),
+                  // 2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip（与气泡/正文同一 mdlink 协议、
+                  // 14px 图标位内建在原文里=光标零漂移）；不再插 `$名称`/`#名称` 文本
+                  insertEntityPick(entityRefOfRefItem(item), {
                     atFrom: refPal.from,
                     queryLen: refPal.query.length,
+                    get: () => inputRef.current?.value ?? input,
+                    setText: setInput,
+                    ledger: props.entityRefsRef.current,
                     close: () => setRefPal(null),
                     pinTo: () => inputRef.current,
                   });
@@ -350,12 +350,17 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                   const tok = slashTokenAt(input, input.length);
                   const from = tok !== null ? tok.from : input.length;
                   const caret = inputRef.current?.selectionStart ?? input.length;
-                  // 分隔符守卫(2026-11-05):落点前贴着 ⟧(芯片尾沿,透明不显)时补半角空格——
-                  // 芯片后落选 /cmd 即粘成 ⟧/cmd,tokenizer (^|\s) 不识别=「文本后面的技能
-                  // 无法识别成命令蓝色」根因之二
-                  const head = input.slice(0, from);
-                  const sep = head !== '' && /\S$/.test(head) ? ' ' : '';
-                  setInput(head + sep + item.cmd + ' ' + input.slice(caret));
+                  // 2026-12-10 协议统一：命令/技能插实体 chip（命令发送后由 daemon 锚定拦截执行；
+                  // 技能走 skill 协议）；替换已敲 /query，光标钉 chip 右沿
+                  insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+                    atFrom: from,
+                    queryLen: Math.max(0, caret - from - 1),
+                    get: () => inputRef.current?.value ?? input,
+                    setText: setInput,
+                    ledger: props.entityRefsRef.current,
+                    close: () => {},
+                    pinTo: () => inputRef.current,
+                  });
                 };
                 return <CommandPalette items={items} active={active} onHover={setCmdActive} onPick={pick} />;
               })()

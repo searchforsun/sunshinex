@@ -14,6 +14,7 @@ import {
   entityComposerIcoClass,
   EntityChipIcon,
   EntityLinkChip,
+  entityLabelOfMention,
   getEntityOpenHandler,
   lookupEntityRef,
   parseEntityHref,
@@ -679,7 +680,7 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const body = tk.text.slice(1);
       // 草稿里是名称、气泡里是 id——两侧都归一成 id 供跳转/查名
       const id = refIds.get(`${sym}${body}`) ?? body;
-      const label = refLabels.get(`${sym}${id}`);
+      const label = refLabels.get(`${sym}${id}`) ?? entityLabelOfMention(sym, id);
       const open = refOpenHandler;
       // 2026-12-09 用户裁定「$/# 图标前缀(机器人/团队),统一蓝色,图标区分」+三轮「参考会话芯片
       // 的正确实现」:图标 mask 画进透明字形框(字形框即图标位,不侵占名称——绝对定位覆盖曾压字

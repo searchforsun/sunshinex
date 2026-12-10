@@ -1,20 +1,21 @@
 import { createContext, useContext } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { Bot, Cloud, ListTodo, MessageSquare, MessagesSquare, SquareTerminal, Users } from 'lucide-react';
+import { Bot, Cloud, Command, ListTodo, MessageSquare, MessagesSquare, Sparkles, SquareTerminal, Users } from 'lucide-react';
 import { SunxIcon } from '../../sunx-icon';
 import { platformMeta } from '../../channel-platforms';
+import type { RefItem } from './ref-palette';
 
 /**
  * 实体芯片引用单点（2026-12-09）：会话（本地项目 / 远程 SSH / SUNX / 通道 / SUNX 群聊）、
- * 子智能体（同步 / 异步 / 智能体团队成员）、智能体团队 / 板任务与后台命令的统一解析、
- * 输入框草稿 token 账本、发送期展开、编辑回填折回与双面芯片渲染。
+ * 子智能体（同步 / 异步 / 智能体团队成员）、智能体团队 / 板任务、后台命令、技能/命令引用的统一
+ * 解析、输入框草稿 token 账本、发送期展开、编辑回填折回与双面芯片渲染。
  *
- * 持久化 / 模型协议口径：
- * - 会话：标准 Markdown 链接，目标优先为真实磁盘 .jsonl 绝对路径（群聊为 room.jsonl），
- *   模型收到即可直接 read 原始记录；路径自带分域语义（projects / projects/ssh- / sunx /
- *   channels / sunx-groups）与底层 ID；同时兼容 session:/remote:/sunx:/channel:/group: 协议兜底。
- * - 子智能体 / 团队成员 / 团队 / 板任务 / 后台命令：语义协议 subagent:/member:/team:/board:/bg:
- *   （同时兼容 <dataDir>/tasks/<task_id>.log 路径，由本会话 bgTasks 账本自动补辨命令 vs 子智能体）。
+ * 持久化 / 模型协议口径（2026-12-10 用户裁定「统一使用 mdlink 协议」）：
+ * - 全部实体（含 $/# 面板的子智能体/团队/成员/板任务）统一为语义 Markdown 链接：
+ *   `[名称](kind:id)`——输入框用 ⟦  名称⟧ 短 token（14px 图标位内建在原文里，镜像零漂移），
+ *   发送期展开成同一 mdlink；正文/气泡/队列同一渲染件（EntityLinkChip）。
+ * - kind 词表：session:/remote:/sunx:/channel:/group:/subagent:/member:/team:/board:/bg:/
+ *   skill:/cmd:。磁盘路径一律不判实体（路径=文件芯片）。
  */
 
 export type EntityRefKind =
@@ -27,7 +28,9 @@ export type EntityRefKind =
   | 'member'
   | 'team'
   | 'board'
-  | 'bg';
+  | 'bg'
+  | 'skill'
+  | 'cmd';
 
 export interface EntityRef {
   readonly kind: EntityRefKind;
@@ -137,7 +140,7 @@ export function parseEntityHref(
   };
 
   // 1) 显式语义协议（多字母前缀，绝不与 Windows 盘符 C:/ 冲突）
-  const schemeM = /^(session|remote|sunx|channel|group|subagent|bgsub|member|team|board|bg):(.+)$/i.exec(decoded);
+  const schemeM = /^(session|remote|sunx|channel|group|subagent|bgsub|member|team|board|bg|skill|cmd):(.+)$/i.exec(decoded);
   if (schemeM !== null) {
     const rawScheme = schemeM[1]!.toLowerCase();
     const rest = schemeM[2]!.trim();
@@ -180,6 +183,16 @@ export function parseEntityHref(
 
 export const entityRefRegistry = new Map<string, EntityRef>();
 const ENTITY_REG_KEY = 'sunshinex:entity-ref-registry';
+/** `$id`/`#id` → 显示名（旧文本 token 的补名回退；实体 chip 铸造/持久档装载时写入） */
+const entityMentionLabels = new Map<string, string>();
+function indexMentionLabel(ref: EntityRef): void {
+  if (ref.label === '') return;
+  if (ref.kind === 'team' || ref.kind === 'board') entityMentionLabels.set(`#${ref.id}`, ref.label);
+  else if (ref.kind === 'subagent' || ref.kind === 'member') entityMentionLabels.set(`$${ref.id}`, ref.label);
+}
+export function entityLabelOfMention(sym: '$' | '#', id: string): string | undefined {
+  return entityMentionLabels.get(`${sym}${id}`);
+}
 
 try {
   const saved = localStorage.getItem(ENTITY_REG_KEY);
@@ -191,6 +204,7 @@ try {
           const v = pair[1] as Partial<EntityRef>;
           if (typeof v.kind === 'string' && typeof v.id === 'string' && typeof v.label === 'string') {
             entityRefRegistry.set(pair[0], v as EntityRef);
+            indexMentionLabel(v as EntityRef);
           }
         }
       }
@@ -217,6 +231,7 @@ function persistEntityRegistry(): void {
 
 export function entityRefRegister(token: string, ref: EntityRef): void {
   entityRefRegistry.set(token, ref);
+  indexMentionLabel(ref);
   persistEntityRegistry();
 }
 
@@ -310,15 +325,26 @@ export function insertEntityChip(
  *  替换 @query 区间为 `⟦   显示名⟧ ` 短原子 token，分隔符守卫+尾随空格即终态，落账并关面板 */
 export function insertEntityPick(
   ref: EntityRef,
-  opts: { atFrom: number; queryLen: number; get: () => string; setText: (u: (prev: string) => string) => void; ledger: Map<string, EntityRef>; close: () => void },
+  opts: { atFrom: number; queryLen: number; get: () => string; setText: (u: (prev: string) => string) => void; ledger: Map<string, EntityRef>; close: () => void; pinTo?: () => HTMLTextAreaElement | null },
 ): void {
   const tok = mintEntityToken(ref, opts.get(), opts.ledger);
+  const head = opts.get().slice(0, opts.atFrom);
+  const sep = head !== '' && /\S$/.test(head) ? ' ' : '';
   opts.setText((prev) => {
-    const head = prev.slice(0, opts.atFrom);
-    const sep = head !== '' && /\S$/.test(head) ? ' ' : '';
-    return head + sep + tok + ' ' + prev.slice(Math.max(opts.atFrom + 1 + opts.queryLen, opts.atFrom));
+    const h = prev.slice(0, opts.atFrom);
+    const s = h !== '' && /\S$/.test(h) ? ' ' : '';
+    return h + s + tok + ' ' + prev.slice(Math.max(opts.atFrom + 1 + opts.queryLen, opts.atFrom));
   });
   opts.close();
+  // 光标钉插入 token 后沿（$/# 面板替换触发词后必须落位在 chip 之后，否则光标卡在 token 中间）
+  const ta = opts.pinTo?.();
+  if (ta !== undefined && ta !== null) {
+    ta.focus();
+    requestAnimationFrame(() => {
+      const to = Math.min(opts.atFrom + sep.length + tok.length + 1, ta.value.length);
+      ta.setSelectionRange(to, to);
+    });
+  }
 }
 
 /** 发送期展开：把输入框里的实体 `⟦   名称⟧` token 展开为 `[名称](绝对路径或协议)`；片段 token 原样留给 expandRefContents */
@@ -358,7 +384,7 @@ export function parseEntityDrag(raw: string): EntityRef | null {
     if (obj === null || typeof obj !== 'object') return null;
     if (typeof obj.kind !== 'string' || typeof obj.id !== 'string' || obj.id === '') return null;
     const validKinds: ReadonlySet<string> = new Set([
-      'session', 'remote', 'sunx', 'channel', 'group', 'subagent', 'member', 'team', 'board', 'bg',
+      'session', 'remote', 'sunx', 'channel', 'group', 'subagent', 'member', 'team', 'board', 'bg', 'skill', 'cmd',
     ]);
     if (!validKinds.has(obj.kind)) return null;
     return {
@@ -391,6 +417,8 @@ export function entityComposerIcoClass(kind: EntityRefKind, platform?: string): 
     case 'team': return 'ico-team';
     case 'board': return 'ico-board';
     case 'bg': return 'ico-term';
+    case 'skill': return 'ico-skill';
+    case 'cmd': return 'ico-cmd';
     case 'session':
     default: return 'ico-session';
   }
@@ -418,10 +446,29 @@ export function EntityChipIcon({ kind, platform }: { kind: EntityRefKind; platfo
       return <ListTodo size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
     case 'bg':
       return <SquareTerminal size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
+    case 'skill':
+      return <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
+    case 'cmd':
+      return <Command size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
     case 'session':
     default:
       return <MessageSquare size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
   }
+}
+
+/** $/# 面板行 → 统一实体引用（2026-12-10 用户裁定「子智能体/团队协议与正文一致，统一 mdlink」）：
+ *  $=子智能体（目录）/本会话成员，#=团队（本会话/目录）/板任务。面板选择走 chips 插入单点，
+ *  发送期展开 `[名称](kind:id)`，气泡/正文同一 EntityLinkChip 渲染。 */
+export function entityRefOfRefItem(item: RefItem): EntityRef {
+  const label = item.name !== '' ? item.name : item.id;
+  if (item.sym === '$') {
+    return item.section === 'Live members'
+      ? { kind: 'member', id: item.id, label }
+      : { kind: 'subagent', id: item.id, label };
+  }
+  return item.section === 'Live tasks'
+    ? { kind: 'board', id: item.id, label }
+    : { kind: 'team', id: item.id, label };
 }
 
 /** 正文 / 用户气泡 / 队列通用可点击实体 chip（与 .file-link 同视觉语言） */

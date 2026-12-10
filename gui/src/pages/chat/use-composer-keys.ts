@@ -4,7 +4,7 @@ import type { Connection } from '../../connection';
 import type { CmdItem } from '../../CommandPalette';
 
 import { atomicRange, fileHit, rankFileHits, slashTokenAt, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt, type AtEntityRow } from './mention';
-import type { RefEntries, RefPal } from './ref-palette';
+import type { RefEntries, RefItem, RefPal } from './ref-palette';
 import { refPanelItems, refPickLabel, refTokenAt } from './ref-palette';
 import { slashItemsFor } from './use-command-palette';
 
@@ -60,6 +60,12 @@ export function useComposerKeys(deps: {
   readonly setRefActive: Dispatch<SetStateAction<number>>;
   /** 首触懒加载（Chat 提供,内部自缓存——每次命中调它,重复触发零网络） */
   readonly loadRefEntries: () => void;
+  /** $/# 行选中（键盘 Enter）：统一实体 chip 插入单点（2026-12-10 协议统一，宿主提供；
+   *  缺席回落旧 `$名称`/`#名称` 文本插入） */
+  readonly onPickRefEntity?: (item: RefItem, anchor: { atFrom: number; queryLen: number }) => void;
+  /** / 面板行选中（Tab/Enter 补全）：统一实体 chip 插入（命令=cmd chip、技能=skill chip；
+   *  缺席回落旧 `/name ` 文本插入） */
+  readonly onPickSlashItem?: (item: CmdItem, range: { from: number; caret: number }) => void;
   readonly cmdData: ComposerCmdData | null;
   readonly setCmdData: Dispatch<SetStateAction<ComposerCmdData | null>>;
   readonly cmdActive: number;
@@ -80,7 +86,7 @@ export function useComposerKeys(deps: {
   onSelectGuard: () => void;
 } {
   // conn/sessionId 随整行直跑分支退役(2026-11-06)自解构移除,接口字段保留(调用面零改)
-  const { input, setInput, inputRef, composingRef, filePal, setFilePal, filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, pickRelRef, atEntities, onPickAtEntity, refPal, setRefPal, refEntries, refActive, setRefActive, loadRefEntries, cmdData, setCmdData, cmdActive, setCmdActive, skills, send, onOpenMemory } = deps;
+  const { input, setInput, inputRef, composingRef, filePal, setFilePal, filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, pickRelRef, atEntities, onPickAtEntity, refPal, setRefPal, refEntries, refActive, setRefActive, loadRefEntries, onPickRefEntity, onPickSlashItem, cmdData, setCmdData, cmdActive, setCmdActive, skills, send, onOpenMemory } = deps;
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     // G14.212 token 原子性:不可在 token 中间落字(字符键/空格/IME Process)——阻止并把
@@ -179,16 +185,20 @@ export function useComposerKeys(deps: {
       if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && items.length > 0) {
         e.preventDefault();
         const item = items[Math.min(refActive, items.length - 1)];
-        // 键盘路=键面与点击面同一份插入件（insertRefPick 单点,D85:分隔符守卫/尾随空格即终态/
-        // 名称显形三面同式;无 pinTo=textarea 已焦点不钉）。R4 裁定终态+名称显形(2026-11-20
-        // 用户裁定「# $ 后面只跟上名称」):发送期 expandRefNames 还原 id;替换区间=from..query 尾
-        insertRefPick(setInput, {
-          sym: item.sym,
-          label: refPickLabel(item),
-          atFrom: effRefPal.from,
-          queryLen: effRefPal.query.length,
-          close: () => setRefPal(null),
-        });
+        // 键盘路=点击面同一插入口径（2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip，
+        // 发送期展开 mdlink；宿主缺席时回落旧 `$名称`/`#名称` 文本）
+        if (onPickRefEntity !== undefined) {
+          onPickRefEntity(item, { atFrom: effRefPal.from, queryLen: effRefPal.query.length });
+        } else {
+          // 分隔符守卫/尾随空格/G14.211 光标钉全在 insertRefPick 单点(D85)
+          insertRefPick(setInput, {
+            sym: item.sym,
+            label: refPickLabel(item),
+            atFrom: effRefPal.from,
+            queryLen: effRefPal.query.length,
+            close: () => setRefPal(null),
+          });
+        }
         return;
       }
     }
@@ -263,7 +273,10 @@ export function useComposerKeys(deps: {
         // 2026-10-26 用户报障「/ 面板回车直接发送」:cmdActive 是上次面板残留索引,过滤后
         // 列表变短即越界 undefined→Enter 两分支全跳过落 send()。取值一律钳制到界内
         const item = slashItems[Math.min(cmdActive, slashItems.length - 1)];
-        if (item !== undefined) setInput((prev) => prev.slice(0, slashToken.from) + item.cmd + ' ' + prev.slice(caret));
+        if (item !== undefined) {
+          if (onPickSlashItem !== undefined) onPickSlashItem(item, { from: slashToken.from, caret });
+          else setInput((prev) => prev.slice(0, slashToken.from) + item.cmd + ' ' + prev.slice(caret));
+        }
         return;
       }
       if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -277,6 +290,10 @@ export function useComposerKeys(deps: {
         const queryFull = slashToken !== null ? input.slice(slashToken.from + 1, caret) : '';
         if (slashToken !== null && item !== undefined && item.cmd !== `/${queryFull}`) {
           e.preventDefault();
+          if (onPickSlashItem !== undefined) {
+            onPickSlashItem(item, { from: slashToken.from, caret });
+            return;
+          }
           const from = slashToken.from;
           setInput((prev) => prev.slice(0, from) + item.cmd + ' ' + prev.slice(Math.max(caret, from)));
           requestAnimationFrame(() => {

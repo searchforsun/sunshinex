@@ -30,6 +30,18 @@ function isCommandSupported(line: string): boolean {
   return (COMMAND_SUPPORT as readonly string[]).includes(line.split(/\s/)[0] ?? '');
 }
 
+/** 用户消息里的命令协议链接 `[显示名](cmd:<name>)`（可带参数）→ 斜杠命令行；否则 null。
+ *  2026-12-10 用户裁定「命令显示成同样的 mdlink 协议，解析在系统层拦截」：只有**整条消息**
+ *  锚定为单个 cmd 链接才当命令执行（正文里的命令引用不误触）；空/非法 name 不认。 */
+export function commandLineFromProtocol(text: string): string | null {
+  const m = /^\s*\[[^\]\n]+\]\(cmd:([^)\s]+)\)(?:\s+([\s\S]*))?$/.exec(text);
+  if (m === null) return null;
+  const name = m[1] ?? '';
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return null;
+  const args = (m[2] ?? '').trim();
+  return `/${name}${args !== '' ? ` ${args}` : ''}`;
+}
+
 export async function runCommand(s: SessionRuntime, line: string, capture?: (text: string) => void, fromSunx?: SunxPeerRef): Promise<CommandRunResult> {
   const cmd = line.split(/\s/)[0] ?? '';
   if (!isCommandSupported(line)) return 'unsupported';

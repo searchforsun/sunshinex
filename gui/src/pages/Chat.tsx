@@ -42,7 +42,7 @@ import { useChatSeenArchive } from './chat/use-chat-seen-archive';
 import { useChatTerminalDock } from './chat/use-chat-terminal-dock';
 import { useCollapseTransition } from '../use-collapse-transition';
 import { expandFileRefs, expandRefContents, hasMentionTokens, renderMentionSpans, slashTokenAt } from './chat/mention';
-import { expandEntityRefs, insertEntityPick, type EntityRef } from './chat/entity-ref';
+import { expandEntityRefs, entityRefOfRefItem, insertEntityPick, type EntityRef } from './chat/entity-ref';
 import { filterAtEntities, setSlashIconResolver, type AtEntityRow } from './chat/mention';
 import { useSessionPicks } from '../composer/use-session-picks';
 export { atomicRange, expandFileRefs, fileHit, FilePalette, hasMentionTokens, rankFileHits, rebuildPickTokens, RefTokenChip, renderMentionSpans, renderUserMd, slashTokenAt, splitBrowserFences, splitMentionTokens, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt } from './chat/mention';
@@ -592,6 +592,30 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
 
   // composer 输入面键分发与守卫（token 原子性三面/@ 面板//面板/Enter 分流）——分支本体收编
   // use-composer-keys（D32 批G 补批，行为零变化）；共享状态经参数传入，渲染面留宿主
+  /** $/# 行选中（键盘/点击同源，2026-12-10 协议统一）：插入 ⟦  名称⟧ 实体 chip，发送期展开
+   *  `[名称](kind:id)`——图标 14px 与气泡同件、原文含图标位=光标零漂移 */
+  const onPickRefEntity = useCallback((item: RefItem, anchor: { atFrom: number; queryLen: number }): void => {
+    insertEntityPick(entityRefOfRefItem(item), {
+      ...anchor,
+      get: () => inputRef.current?.value ?? '',
+      setText: setInput,
+      ledger: entityRefsRef.current,
+      close: () => setRefPal(null),
+      pinTo: () => inputRef.current,
+    });
+  }, [setInput, setRefPal]);
+  /** / 面板行选中：命令/技能同样落实体 chip（命令整条锚定后由 daemon 拦截执行；技能走 skill 协议） */
+  const onPickSlashItem = useCallback((item: CmdItem, range: { from: number; caret: number }): void => {
+    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+      atFrom: range.from,
+      queryLen: Math.max(0, range.caret - range.from - 1),
+      get: () => inputRef.current?.value ?? '',
+      setText: setInput,
+      ledger: entityRefsRef.current,
+      close: () => {},
+      pinTo: () => inputRef.current,
+    });
+  }, [setInput]);
   const composerKeys = useComposerKeys({
     input,
     setInput,
@@ -613,6 +637,8 @@ export function Chat({ conn, active = true, sessionId, connState, sinkRef, onSee
     refActive,
     setRefActive,
     loadRefEntries,
+    onPickRefEntity,
+    onPickSlashItem,
     cmdData,
     setCmdData,
     cmdActive,

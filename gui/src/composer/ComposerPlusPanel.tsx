@@ -318,14 +318,25 @@ export function ComposerPlusPanel({
       )}
       {/* 2026-12-09 用户裁定「+ 中已有子智能体和团队,将他们提前,后台命令单独分出」：
           目录子智能体/智能体团队分区提前至会话区后（恒显,不再折叠）；行只显显示名——
-          id 不上屏(用户裁定「用户不关心 id」)。点击仍插 `$<id> `/`#<id> ` 软引用（模型契约不变） */}
+          id 不上屏(用户裁定「用户不关心 id」)。2026-12-10 协议统一：点击插 ⟦  名称⟧ 实体
+          chip（发送期展开 subagent:/team: mdlink，与气泡同件）。 */}
       {conn.agentsView !== undefined && (
         <>
           <div className="sx-plus-sec">{t('Sub-agents', '子智能体')}</div>
           {agents === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
           {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{t('No sub-agents', '暂无子智能体')}</div>}
           {agents?.map((a) => (
-            <button key={`$${a.id}`} type="button" role="menuitem" className="sx-plus-row" onClick={() => onInsert(`$${a.id} `)}>
+            <button
+              key={`$${a.id}`}
+              type="button"
+              role="menuitem"
+              className="sx-plus-row"
+              onClick={() => {
+                if (onInsertEntity !== undefined) onInsertEntity({ kind: 'subagent', id: a.id, label: a.name !== '' ? a.name : a.id });
+                else onInsert(`$${a.id} `);
+              }}
+            >
+              <EntityChipIcon kind="subagent" />
               <span className="sx-plus-name">{a.name}</span>
             </button>
           ))}
@@ -337,7 +348,17 @@ export function ComposerPlusPanel({
           {teams === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
           {teams !== null && teams.length === 0 && <div className="sx-plus-empty">{t('No teams', '暂无团队')}</div>}
           {teams?.map((tm) => (
-            <button key={`#${tm.id}`} type="button" role="menuitem" className="sx-plus-row" onClick={() => onInsert(`#${tm.id} `)}>
+            <button
+              key={`#${tm.id}`}
+              type="button"
+              role="menuitem"
+              className="sx-plus-row"
+              onClick={() => {
+                if (onInsertEntity !== undefined) onInsertEntity({ kind: 'team', id: tm.id, label: tm.name !== '' ? tm.name : tm.id });
+                else onInsert(`#${tm.id} `);
+              }}
+            >
+              <EntityChipIcon kind="team" />
               <span className="sx-plus-name">{tm.name}</span>
             </button>
           ))}
@@ -376,7 +397,20 @@ export function ComposerPlusPanel({
       {cmds === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
       {cmds !== null && cmds.length === 0 && <div className="sx-plus-empty">{t('No commands', '暂无命令')}</div>}
       {cmds?.map((c) => (
-        <button key={c.name} type="button" role="menuitem" className="sx-plus-row" data-tip={cmdDescOf(c.name, c.desc)} onClick={() => onInsert(c.name + ' ')}>
+        <button
+          key={c.name}
+          type="button"
+          role="menuitem"
+          className="sx-plus-row"
+          data-tip={cmdDescOf(c.name, c.desc)}
+          onClick={() => {
+            if (onInsertEntity !== undefined) {
+              const bare = c.name.replace(/^\//, '');
+              onInsertEntity({ kind: 'cmd', id: bare, label: bare });
+            } else onInsert(c.name + ' ');
+          }}
+        >
+          <EntityChipIcon kind="cmd" />
           <span className="sx-plus-name">{c.name}</span>
           <span className="sx-plus-desc">{cmdDescOf(c.name, c.desc)}</span>
         </button>
@@ -401,7 +435,18 @@ export function ComposerPlusPanel({
       {skills
         ?.filter((s) => skillQuery.trim() === '' || s.id.toLowerCase().includes(skillQuery.trim().toLowerCase()) || s.desc.toLowerCase().includes(skillQuery.trim().toLowerCase()))
         .map((s) => (
-          <button key={s.id} type="button" role="menuitem" className="sx-plus-row" data-tip={s.desc} onClick={() => onInsert(`/${s.id} `)}>
+          <button
+            key={s.id}
+            type="button"
+            role="menuitem"
+            className="sx-plus-row"
+            data-tip={s.desc}
+            onClick={() => {
+              if (onInsertEntity !== undefined) onInsertEntity({ kind: 'skill', id: s.id, label: s.id });
+              else onInsert(`/${s.id} `);
+            }}
+          >
+            <EntityChipIcon kind="skill" />
             <span className="sx-plus-name">{s.id}</span>
             <span className="sx-plus-desc">{s.desc}</span>
           </button>

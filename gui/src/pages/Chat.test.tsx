@@ -2173,7 +2173,7 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     expect(names()).toEqual(['/status', '/compact', '/pdf']); // 命令在前(/plan 不在 supported 不列),技能行在后
     const skillRow = [...document.querySelectorAll('.cmd-palette .cmd-name')].find((el) => el.textContent === '/pdf');
     fireEvent.click(skillRow!.closest('button')!);
-    expect(ta.value).toBe('/pdf '); // 补全插入(软引用纯文本,不 runCommand)
+    expect(ta.value).toBe('⟦   pdf⟧ '); // 2026-12-10 协议统一：技能行插 skill 实体 chip（发送期展开 skill: mdlink）
   });
 
   it('技能行 Enter 有参=普通发送落软引用(kind=skill 不回命令通道,零 runCommand)', async () => {
@@ -2351,7 +2351,7 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     const agentsView = (conn as unknown as Record<string, unknown>).agentsView as ReturnType<typeof vi.fn>;
     expect(agentsView).toHaveBeenCalledTimes(1); // 首触懒加载单次
     fireEvent.keyDown(ta, { key: 'Enter' });
-    expect(ta.value).toBe('$devx '); // R4:插入 `$id ` 尾随空格,插入即终态
+    expect(ta.value).toBe('⟦   Dev X⟧ '); // 2026-12-10 协议统一：插入实体 chip（发送期展开 subagent: mdlink）
     expect(document.querySelector('.ref-palette')).toBeNull(); // 面板关闭
   });
 
@@ -2372,7 +2372,7 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     fireEvent.keyDown(ta, { key: 'ArrowUp' });
     expect(activeName()).toBe('Planner'); // 回退可逆
     fireEvent.keyDown(ta, { key: 'Enter' });
-    expect(ta.value).toBe('$Planner '); // 名称插入口径(2026-11-20;发送期还原 $planner)
+    expect(ta.value).toBe('⟦   Planner⟧ '); // 实体 chip（名称含空格也整枚 token）
     expect(document.querySelector('.ref-palette')).toBeNull();
   });
 
@@ -2387,8 +2387,8 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     expect([...document.querySelectorAll('.ref-palette-name')].map((el) => el.textContent)).toEqual(['Core']); // devx 不混列
     expect(document.querySelectorAll('.ref-palette-row')[0]?.querySelector('.ref-palette-sym svg')).not.toBeNull(); // 图标前缀行自明(2026-12-09 裁定,无组头文字)
     fireEvent.keyDown(ta, { key: 'Enter' });
-    // 2026-11-20 名称插入口径:插入名称(Core),发送期再还原 id
-    expect(ta.value).toBe('#Core ');
+    // 2026-12-10 协议统一：实体 chip（发送期展开 team: mdlink）
+    expect(ta.value).toBe('⟦   Core⟧ ');
     expect(document.querySelector('.ref-palette')).toBeNull();
   });
 
@@ -2402,7 +2402,7 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     await screen.findByRole('listbox', { name: '子智能体与智能体团队' });
     const rows = [...document.querySelectorAll('.ref-palette-row')];
     fireEvent.click(rows[1]!); // 第二行 planner
-    expect(ta.value).toBe('$Planner '); // 名称插入(2026-11-20 口径)
+    expect(ta.value).toBe('⟦   Planner⟧ '); // 实体 chip（2026-12-10 协议统一）
     expect(document.querySelector('.ref-palette')).toBeNull();
   });
 
@@ -2497,7 +2497,7 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     expect(ta.value).toBe('$'); // 原文不动
   });
 
-  it('+ 面板智能体/团队实体分组(2026-11-05 用户裁定:技能后同构分区)——点击行插整 token(`$id `),引用面板不开', async () => {
+  it('+ 面板智能体/团队实体分组(2026-11-05 用户裁定:技能后同构分区)——点击行插实体 chip,引用面板不开', async () => {
     setLanguage('zh');
     const conn = connOf([]);
     withCatalog(conn, [{ id: 'devx', name: 'Dev X' }], [{ id: 'core-team', name: 'Core' }]);
@@ -2515,7 +2515,7 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     expect(secs()).toContain('智能体团队');
     const agentRow = [...document.querySelectorAll('.sx-plus-row')].find((el) => el.querySelector('.sx-plus-name')?.textContent === 'Dev X');
     fireEvent.click(agentRow!);
-    expect(ta.value).toBe('$devx '); // 整 token 插入(尾随空格)
+    expect(ta.value).toBe('⟦   Dev X⟧ '); // 2026-12-10 协议统一：实体 chip（发送期展开 subagent: mdlink）
     expect(document.querySelector('.ref-palette')).toBeNull(); // 完整 token 不触发引用面板
   });
 });

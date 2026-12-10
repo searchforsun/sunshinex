@@ -7,7 +7,7 @@ import { ProjectSelect, pillDeviceLabel, TwoPartLabel } from '../project-picker/
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, insertRefToken, openSettingsPane } from '../ui-util';
 import { atomicRange, baseModelName, expandFileRefs, hasMentionTokens, ModeIcon, rankFileHits, renderMentionSpans, slashTokenAt, tokenDeleteRange, tokenSpanAt } from '../pages/Chat';
-import { entityRefRegister, expandEntityRefs, insertEntityChip, type EntityRef } from '../pages/chat/entity-ref';
+import { entityRefOfRefItem, entityRefRegister, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../pages/chat/entity-ref';
 import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../pages/chat/ref-palette';
 import type { RefPal } from '../pages/chat/ref-palette';
 import { useRefCatalog } from '../pages/chat/use-chat-ref-entries';
@@ -734,7 +734,16 @@ export function WelcomeComposer({
                 e.preventDefault();
                 const item = slashItems[Math.min(welcomeCmdActive, slashItems.length - 1)];
                 if (item !== undefined) {
-                  setGoal((prev) => prev.slice(0, slashTok.from) + item.cmd + ' ' + prev.slice(caret));
+                  // 2026-12-10 协议统一：命令/技能落实体 chip（命令发送后由 daemon 拦截执行）
+                  insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+                    atFrom: slashTok.from,
+                    queryLen: Math.max(0, caret - slashTok.from - 1),
+                    get: () => goalRef.current?.value ?? goal,
+                    setText: setGoal,
+                    ledger: entityRefsRef.current,
+                    close: () => {},
+                    pinTo: () => goalRef.current,
+                  });
                   setWelcomeCmdActive(0);
                 }
                 return;
@@ -777,6 +786,27 @@ export function WelcomeComposer({
               onInsertEntity={(ref) => {
                 insertEntityChip(ref, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: entityRefsRef.current });
                 setPlusOpen(false);
+              }}
+              onPickRefEntity={(item, anchor) => {
+                insertEntityPick(entityRefOfRefItem(item), {
+                  ...anchor,
+                  get: () => goalRef.current?.value ?? goal,
+                  setText: setGoal,
+                  ledger: entityRefsRef.current,
+                  close: () => setRefPal(null),
+                  pinTo: () => goalRef.current,
+                });
+              }}
+              onPickSlashItem={(item, range) => {
+                insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+                  atFrom: range.from,
+                  queryLen: Math.max(0, range.caret - range.from - 1),
+                  get: () => goalRef.current?.value ?? goal,
+                  setText: setGoal,
+                  ledger: entityRefsRef.current,
+                  close: () => {},
+                  pinTo: () => goalRef.current,
+                });
               }}
             />
           }

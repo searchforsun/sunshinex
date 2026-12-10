@@ -1600,6 +1600,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/settings/skills', auth: true, run: async (req, res) => this.handleSkillsGet(req, res) },
     // 学习技能删除面(2026-10-31 GUI 学习技能页签/TUI /skills-rm 共用)
     { method: 'GET', path: '/settings/skills/body', auth: true, run: async (req, res) => configHandlers.handleSkillsBodyGet(this.configIo, req, res) },
+    // 技能 chip 点击定位(2026-12-10):与装配面 loadSkills 同一优先级链,返回当前真正生效的文件
+    { method: 'GET', path: '/settings/skills/resolve', auth: true, run: async (req, res) => configHandlers.handleSkillResolveGet(this.configIo, req, res) },
     { method: 'POST', path: '/settings/skills/rm', auth: true, run: async (req, res) => configHandlers.handleSkillsRemove(this.configIo, req, res) },
     { method: 'GET', path: '/settings/memory-stats', auth: true, run: async (req, res) => this.handleMemoryStatsGet(req, res) },
     // 2026-10-26 插件面：两级装载清单视图（loadEffectivePlugins 可视化，manifest/启用态/平台/装配

@@ -1000,6 +1000,7 @@ function AppShell(): JSX.Element {
     onForkStable,
     openParentSessionStable,
     showOpError,
+    showOpMessage,
     onRewindStable,
     setMenuClosed,
     composePreset,

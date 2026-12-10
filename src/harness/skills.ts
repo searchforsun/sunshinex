@@ -66,11 +66,16 @@ function projectSkillDirs(root: string): string[] {
   return PROJECT_SKILL_ROOTS_ASC.map((dot) => path.join(root, dot, 'skills'));
 }
 
+/** 技能条目目录内实际文件名（SKILL.md 优先、skill.md 兜底）：装载/解析/点击定位共用 */
+export function skillFileAt(skillDir: string): string | undefined {
+  return ['SKILL.md', 'skill.md'].map((f) => path.join(skillDir, f)).find((f) => fs.existsSync(f));
+}
+
 /** 技能文件名查找单点（SKILL.md 标准名优先、skill.md 兜底）：装载与解析共用，防两处漂移。
  *  兜底理由——Windows/macOS 文件系统本不区分大小写（两者同一文件），Linux 显式补齐才保三平台装载结果一致。
  *  导出面(2026-11-01)：GUI 学习技能页「原样展示正文」按此定位读原文件 */
 export function skillFileIn(dir: string, id: string): string | undefined {
-  return ['SKILL.md', 'skill.md'].map((f) => path.join(dir, id, f)).find((f) => fs.existsSync(f));
+  return skillFileAt(path.join(dir, id));
 }
 
 /** 技能 id 格式规范（程序校验单点）：`^[a-z0-9]+(-[a-z0-9]+)*$`——ASCII 小写字母数字、连字符分段、
@@ -178,6 +183,42 @@ export function loadSkills(root: string): SkillManifest[] {
 /** 装载链上被停用的技能 id(漂移检测区分「停用」与「移除」:停用技能文件仍在,只是开关关闭) */
 export function disabledSkillIds(root: string): ReadonlySet<string> {
   return new Set(loadSkillsChain(priorityChain(root, pluginSkillDirs(root))).filter((m) => isSkillDisabled(m.sourceRoot)).map((m) => m.id));
+}
+
+/** 技能来源段（点击解析回执用；与 priorityChain 三段 + 插件尾段同口径） */
+export type SkillSource = 'project' | 'user' | 'learned' | 'plugin';
+
+export type EffectiveSkillResolution =
+  | { state: 'effective'; id: string; file: string; sourceDir: string; source: SkillSource }
+  | { state: 'disabled'; id: string; sourceDir: string; source: SkillSource }
+  | { state: 'missing'; id: string };
+
+function isUnder(dir: string, base: string): boolean {
+  const rel = path.relative(base, dir);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+function skillSourceOf(sourceDir: string, root: string): SkillSource {
+  if (projectSkillDirs(root).some((d) => isUnder(sourceDir, d))) return 'project';
+  if (userSkillDirs().some((d) => isUnder(sourceDir, d))) return 'user';
+  if (isUnder(sourceDir, learnedSkillsDir(root))) return 'learned';
+  return 'plugin';
+}
+
+/** 点击定位单点（2026-12-10 用户裁定「保证定位到当前真正生效的文件，可能存在多个重名技能」）：
+ *  与装配面 loadSkills **同一优先级链/遮蔽/停用口径**——沿链取第一个同 id 条目（它就是遮蔽胜者），
+ *  胜者被停用 → disabled（不再向下找同名兜底，与 loadSkills 先遮蔽后过滤一致）；否则返回该条目
+ *  目录内实际命中的 SKILL.md/skill.md 绝对路径。id 非法/链上无条目 = missing。 */
+export function resolveEffectiveSkill(root: string, id: string): EffectiveSkillResolution {
+  if (!isValidSkillId(id)) return { state: 'missing', id };
+  const dirs = priorityChain(root, pluginSkillDirs(root));
+  const winner = loadSkillsChain(dirs).find((m) => m.id === id);
+  if (winner?.sourceRoot === undefined) return { state: 'missing', id };
+  const source = skillSourceOf(winner.sourceRoot, root);
+  if (isSkillDisabled(winner.sourceRoot)) return { state: 'disabled', id, sourceDir: winner.sourceRoot, source };
+  const file = skillFileAt(winner.sourceRoot);
+  if (file === undefined) return { state: 'missing', id };
+  return { state: 'effective', id, file, sourceDir: winner.sourceRoot, source };
 }
 
 /** 技能三源分组（G8c T6 /settings/skills 数据源）：source 三段对齐装载优先级链的三个语义级——

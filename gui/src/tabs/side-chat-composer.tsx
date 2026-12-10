@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { t } from '../i18n';
 import { useConfigChanged } from '../use-config-changed';
@@ -6,14 +6,14 @@ import type { Connection } from '../connection';
 import { ComposerCard } from '../composer/ComposerCard';
 import { ComposerPillsLeft, ComposerPillsRight } from '../pages/chat/ComposerPills';
 import { expandFileRefs, expandRefContents, fileHit, FilePalette, hasMentionTokens, rankFileHits, RefPalette, refContentConsume, renderMentionSpans, slashTokenAt } from '../pages/chat/mention';
-import { expandEntityRefs, insertEntityChip, type EntityRef } from '../pages/chat/entity-ref';
+import { entityRefOfRefItem, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../pages/chat/entity-ref';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { slashItemsFor, useCommandPalette } from '../pages/chat/use-command-palette';
 import { useComposerKeys } from '../pages/chat/use-composer-keys';
 import { useChatComposerSide } from '../pages/chat/use-chat-composer-side';
-import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt, type RefPal } from '../pages/chat/ref-palette';
+import { expandRefNames, refPanelItems as buildRefPanelItems, refTokenAt, type RefItem, type RefPal } from '../pages/chat/ref-palette';
 import { useRefCatalog } from '../pages/chat/use-chat-ref-entries';
-import { applyFilePick, insertRefPick, pathBasename } from '../ui-util';
+import { applyFilePick, pathBasename } from '../ui-util';
 import { useWorkspaceFiles } from '../pages/chat/use-workspace-files';
 import { ComposerPlusPanel } from '../composer/ComposerPlusPanel';
 
@@ -166,6 +166,29 @@ export function SideChatComposer(props: {
     if (trimmed === '') return;
     onSend(trimmed);
   };
+  /** $/# 行选中：统一实体 chip 插入（2026-12-10 协议统一；与主对话/编辑卡同单点） */
+  const onPickRefEntity = useCallback((item: RefItem, anchor: { atFrom: number; queryLen: number }): void => {
+    insertEntityPick(entityRefOfRefItem(item), {
+      ...anchor,
+      get: () => inputRef.current?.value ?? text,
+      setText,
+      ledger: entityRefsRef.current,
+      close: () => setRefPal(null),
+      pinTo: () => inputRef.current,
+    });
+  }, [setText, text]);
+  /** / 面板行选中：命令/技能实体 chip（协议统一） */
+  const onPickSlashItem = useCallback((item: CmdItem, range: { from: number; caret: number }): void => {
+    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+      atFrom: range.from,
+      queryLen: Math.max(0, range.caret - range.from - 1),
+      get: () => inputRef.current?.value ?? text,
+      setText,
+      ledger: entityRefsRef.current,
+      close: () => {},
+      pinTo: () => inputRef.current,
+    });
+  }, [setText, text]);
   const composerKeys = useComposerKeys({
     input: text,
     setInput: setText,
@@ -185,6 +208,8 @@ export function SideChatComposer(props: {
     refActive,
     setRefActive,
     loadRefEntries,
+    onPickRefEntity,
+    onPickSlashItem,
     cmdData,
     setCmdData,
     cmdActive,
@@ -254,16 +279,8 @@ export function SideChatComposer(props: {
           active={Math.max(0, Math.min(refActive, refItems.length - 1))}
           onHover={setRefActive}
           onPick={(item) => {
-            // 插入名称而非标识(2026-11-20 用户裁定,主对话同口径;发送期 expandRefNames 还原
-            // id)——insertRefPick 单点(D85;分隔守卫/尾随空格/G14.211 光标钉随单点)
-            insertRefPick(setText, {
-              sym: item.sym,
-              label: refPickLabel(item),
-              atFrom: refPal.from,
-              queryLen: refPal.query.length,
-              close: () => setRefPal(null),
-              pinTo: () => inputRef.current,
-            });
+            // 2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip（发送期展开 mdlink；同单点）
+            onPickRefEntity(item, { atFrom: refPal.from, queryLen: refPal.query.length });
           }}
         />
       ) : filePal !== null && text[filePal.from] === '@' && filePalFiles.some((f) => fileHit(f, filePal.query)) ? (
@@ -285,10 +302,8 @@ export function SideChatComposer(props: {
             const tok = slashTokenAt(text, text.length);
             const from = tok !== null ? tok.from : text.length;
             const cur = inputRef.current?.selectionStart ?? text.length;
-            const head = text.slice(0, from);
-            const sep = head !== '' && /\S$/.test(head) ? ' ' : '';
-            setText(head + sep + item.cmd + ' ' + text.slice(cur));
-            inputRef.current?.focus();
+            // 2026-12-10 协议统一：命令/技能插实体 chip（不再落 /cmd 文本）
+            onPickSlashItem(item, { from, caret: cur });
           };
           return <CommandPalette items={items} active={active} onHover={setCmdActive} onPick={pick} />;
         })()

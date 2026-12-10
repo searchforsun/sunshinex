@@ -779,6 +779,13 @@ export interface SkillsGroup {
   skills: Array<{ id: string; name?: string; description?: string; shadowedBy?: string; sourceDir?: string; /** 停用标注(2026-11-07 加载开关;disabledSkills 绝对路径命中) */ disabled?: boolean; createdMs?: number; /** 原样正文(2026-11-01 learned 组专附:技能原文件全文,展开行直读) */ body?: string }>;
 }
 
+/** GET /settings/skills/resolve 应答（2026-12-10）：技能 chip 点击定位——与装配面 loadSkills 同一
+ *  优先级链/遮蔽/停用口径；effective=当前真正生效的 SKILL.md/skill.md 绝对路径。 */
+export type SkillResolveResp =
+  | { state: 'effective'; id: string; file: string; sourceDir: string; source: 'project' | 'user' | 'learned' | 'plugin' }
+  | { state: 'disabled'; id: string; sourceDir: string; source: 'project' | 'user' | 'learned' | 'plugin' }
+  | { state: 'missing'; id: string };
+
 /** PUT /settings/permissions/op 请求体（Task 16 单条目操作端点，Task 25 PermissionsPane 消费）：
  *  op add|remove 两值；scope 两级（'project' 必带 root——服务端 400 守卫，'global' 省参——服务端
  *  恒忽略）；list=目标数组键（settings permissions 三数组）；value=权限规则串。错误语义（T15
