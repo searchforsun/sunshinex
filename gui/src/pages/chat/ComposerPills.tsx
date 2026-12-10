@@ -275,7 +275,9 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 aria-label="send"
                 data-tip={`${t('Send', '发送')} · Enter`}
                 onClick={send}
-                disabled={connState !== 'open' || seeding || opening || sendLoading === true}
+                /* 2026-12-10 用户实测「没有任何输入发送钮仍可点」:占位渲染(!voiceActive && !running,
+                   无语音钮时保位防布局跳动)不等于可发送——无内容且未在运行即禁用 */
+                disabled={connState !== 'open' || seeding || opening || sendLoading === true || (!hasContent && !running)}
               >
                 {sendLoading === true ? (
                   /* 2026-10-29 用户裁定:loading 用真转圈(run-spinner 环,与运行态同语言)——箭头自转观感滑稽 */

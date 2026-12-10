@@ -7,7 +7,7 @@ import { sunxContainerDir, sunxGroupsDir } from '../config/data-dir';
 import { newId } from '../ids';
 import { listSessions, readSessionMeta } from '../session/journal';
 import type { SunxPeerRef } from '../types';
-import { COMMAND_SUPPORT } from './session-commands';
+import { COMMAND_SUPPORT, commandLineFromProtocol } from './session-commands';
 import { parseImagesParam } from '../images';
 
 /** 默认群 id（存量实例无 meta.groupId 的读取兜底；不可删除，可改名） */
@@ -690,17 +690,27 @@ export function prepareGroupSend(groupId: string, input: GroupSendInput, members
   const mentionTokens = new Set(['@全体成员', '@all', ...members.filter((m) => m.archived !== true).map((m) => `@${m.name}`)]);
   let lead = 0;
   while (lead < parts0.length && mentionTokens.has(parts0[lead] ?? '')) lead += 1;
-  const first = parts0[lead] ?? '';
-  const command = ((COMMAND_SUPPORT as readonly string[]).includes(first) || isGroupControlCommand(first))
-    ? first
-    : undefined;
-  let fanoutText: string | undefined;
-  if (lead > 0 && command !== undefined) {
-    let rest = trimmedText;
+  // @ 前缀剥除后的正文（命令链接判定与 fanoutText 共用）
+  let bodyText = trimmedText;
+  if (lead > 0) {
     for (const tok of parts0.slice(0, lead)) {
-      rest = rest.replace(new RegExp(`^${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`), '');
+      bodyText = bodyText.replace(new RegExp(`^${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`), '');
     }
-    fanoutText = rest;
+  }
+  let command: string | undefined;
+  let fanoutText: string | undefined;
+  // 2026-12-10 协议统一：命令也走 mdlink（[stop](cmd:stop)）——群侧与普通会话同一解析件；
+  // 群控制命令（/stop /clear /continue）不在 COMMAND_SUPPORT，作为 extraSupported 传入
+  const linkLine = commandLineFromProtocol(bodyText, GROUP_CONTROL_COMMANDS);
+  if (linkLine !== null) {
+    command = linkLine.split(/\s/)[0];
+    fanoutText = linkLine;
+  } else {
+    const first = parts0[lead] ?? '';
+    if ((COMMAND_SUPPORT as readonly string[]).includes(first) || isGroupControlCommand(first)) {
+      command = first;
+      if (lead > 0) fanoutText = bodyText;
+    }
   }
   if (command !== undefined && images !== undefined) return { ok: false, status: 400, error: 'commands do not accept images' };
   if (command === '/plan') return { ok: false, status: 400, error: 'plan mode is not supported for Sunx' };

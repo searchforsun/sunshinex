@@ -157,9 +157,9 @@ describe('GroupChatPage', () => {
     fireEvent.change(input, { target: { value: '/' } });
     expect(screen.queryByRole('option', { name: /\/plan/ })).toBeNull(); // /plan 排除
     expect(await screen.findByRole('option', { name: /\/clear/ })).toBeDefined();
-    // 点选落令牌
+    // 点选落实体 chip（2026-12-10 协议统一，与主对话同件；发送期展开 cmd: mdlink）
     fireEvent.click(screen.getByRole('option', { name: /\/clear/ }));
-    expect(input.value).toBe('/clear ');
+    expect(input.value).toBe('⟦   clear⟧ ');
   });
 
   it('消息面完全复用会话件：主人右用户气泡 / Sunx 左用户气泡（来源行+发送给）/ @ chip / 时间复制 / chat-dock', async () => {

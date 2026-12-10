@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { filterCommands, type CmdItem } from '../CommandPalette';
 import { slashTokenAt } from '../pages/Chat';
+import { setKnownSlashCommands } from '../pages/chat/entity-ref';
 import type { WelcomeComposerConn } from './welcome-conn';
 
 /** 欢迎页 / 命令面板数据簇（D62 批C，2026-11-07 自 WelcomeComposer 外提——行为零变化）：命令清单+技能
@@ -14,6 +15,10 @@ export function useWelcomeSlash(conn: WelcomeComposerConn, picked: string, goal:
   useEffect(() => {
     conn.commands().then(setWelcomeCmdData, () => setWelcomeCmdData(null));
   }, [conn]);
+  /** 在册命令/技能名注册（粘贴 `/cmd` 文本反解析成实体 chip 的判据；清单落定即刷新） */
+  useEffect(() => {
+    setKnownSlashCommands(welcomeCmdData?.commands ?? [], welcomeSkills.map((s) => s.id));
+  }, [welcomeCmdData, welcomeSkills]);
   /** G14.213 技能清单惰性拉取:敲 `/`/点开 + 面板起手拉(挂载即拉会污染 G8c skillsGroupsCalls 计数)。
    *  2026-10-31 用户裁定:主动触发即可拉最新清单,5s 节流防抖(时间戳闸替代单次布尔闸——
    *  首拉恒过,窗口内重复触发静默跳过) */

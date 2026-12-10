@@ -209,6 +209,13 @@ describe('ComposerPillsRight 语音输入状态矩阵(2026-12-05 三轮+开关�
     expect(screen.queryByRole('button', { name: 'voice input' })).toBeNull();
   });
 
+  it('空草稿+未运行:发送钮占位渲染但禁用(2026-12-10 用户实测「没有输入仍可点发送」)', async () => {
+    mountRight({ conn: OFF_CONN });
+    const btn = (await screen.findByRole('button', { name: 'send' })) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true); // 无内容=不可发送(占位保布局,不是可点态)
+    expect(screen.queryByRole('button', { name: 'stop' })).toBeNull();
+  });
+
   it('语音不可用(API 缺席):语音钮不渲染(裁定③),发送钮回旧形常在', async () => {
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
     mountRight({});

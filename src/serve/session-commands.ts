@@ -32,17 +32,27 @@ function isCommandSupported(line: string): boolean {
 
 /** 用户消息里的命令协议链接 `[显示名](cmd:<name>)`（可带参数）→ 斜杠命令行；否则 null。
  *  2026-12-10 用户裁定「命令显示成同样的 mdlink 协议，解析在系统层拦截」：只有**整条消息**
- *  锚定为单个 cmd 链接才当命令执行（正文里的命令引用不误触）；空/非法 name 不认。 */
-export function commandLineFromProtocol(text: string): string | null {
+ *  锚定为单个 cmd 链接才当命令执行（正文里的命令引用不误触）。
+ *  参数合法性对齐 GUI submitText 门控：无参命令带任何参数=整条不构成合法命令（回落普通文本），
+ *  自由文本命令（plan/compact/skills-rm）允许任意参数；不支持的命令名同样不拦截。 */
+export function commandLineFromProtocol(text: string, extraSupported: readonly string[] = []): string | null {
   const m = /^\s*\[[^\]\n]+\]\(cmd:([^)\s]+)\)(?:\s+([\s\S]*))?$/.exec(text);
   if (m === null) return null;
-  const name = m[1] ?? '';
+  const name = (m[1] ?? '').toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return null;
+  const cmd = `/${name}`;
+  if (!isCommandSupported(cmd) && !extraSupported.includes(cmd)) return null;
   const args = (m[2] ?? '').trim();
-  return `/${name}${args !== '' ? ` ${args}` : ''}`;
+  // 无参命令（runCommandBody 不消费参数）：带任何参数 → 整体不是合法命令，不拦截
+  const ARGLESS = new Set(['/status', '/context', '/memory-on', '/memory-off', '/archive', '/unarchive', '/delete']);
+  if (ARGLESS.has(cmd) && args !== '') return null;
+  // 其余命令：参数里再出现 / 命令词（如 `/status /compact`）同样不构成合法命令
+  const FREE_TEXT = new Set(['/plan', '/compact', '/skills-rm']);
+  if (!ARGLESS.has(cmd) && !FREE_TEXT.has(cmd) && /(^|\s)\/[a-zA-Z][\w-]/.test(args)) return null;
+  return `${cmd}${args !== '' ? ` ${args}` : ''}`;
 }
 
-export async function runCommand(s: SessionRuntime, line: string, capture?: (text: string) => void, fromSunx?: SunxPeerRef): Promise<CommandRunResult> {
+export async function runCommand(s: SessionRuntime, line: string, capture?: (text: string) => void, fromSunx?: SunxPeerRef, displayText?: string): Promise<CommandRunResult> {
   const cmd = line.split(/\s/)[0] ?? '';
   if (!isCommandSupported(line)) return 'unsupported';
   // Sunx 无 exit_plan 出牌面（SUNX_FACE_TOOLS 不含）——计划模式在 Sunx 无闭环（2026-11-27 用户裁定）
@@ -53,7 +63,7 @@ export async function runCommand(s: SessionRuntime, line: string, capture?: (tex
   // 的气泡而不仅结果回执;user 事件走 pump 单点(kernel 归约→journal 行+WS 广播),不进模型上下文
   // (命令不调 appendInstructionLine,模型链零影响)。群主 fan-out（2026-11-26 群组规格）：
   // fromSunx 随 user 行落归因——命令正文不加前缀，命令解析仍看原始 line（首 token）。
-  s.pump({ type: 'user', text: line, ts: Date.now(), ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}) });
+  s.pump({ type: 'user', text: displayText ?? line, ts: Date.now(), ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}) });
   // 命令执行三态(2026-10-31 用户裁定「与工具行三态一致」):tool-call 行=执行中(波纹),tool-result
   // 行=完成/失败终态——同步命令不再只落孤立 notice;回执文本经 notice 捕获为结果载荷
   const callId = newId('cmd'); // 统一随机单点(2026-12-08):旧 Date.now+6 位 base36 退役

@@ -6,6 +6,8 @@ import { canonicalizeRefTokens, tokenSpanAt } from '../pages/chat/mention';
 import {
   ENTITY_DRAG_MIME,
   entityRefRegistry,
+  knownSlashKind,
+  mintEntityToken,
   parseEntityDrag,
   rebuildEntityTokens,
   type EntityRef,
@@ -209,7 +211,8 @@ export function ComposerCard({
   });
   /** IME 组字起点(组字段范围上抛用;null=无组字) */
   const compStartRef = useRef<number | null>(null);
-  /** 粘贴分流:剪贴板带图片文件即接管(图片不进文本,token 守卫无意义);含实体链接自动折回短 chip 零光标漂移;纯文本粘贴走守卫 */
+  /** 粘贴分流:剪贴板带图片文件即接管(图片不进文本,token 守卫无意义);含实体链接自动折回短 chip 零光标漂移;
+   *  `/在册命令` 文本（复制命令气泡/手抄命令）反解析成同协议实体 chip；纯文本粘贴走守卫 */
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>): void => {
     const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
     if (files.length > 0 && onPasteFiles !== undefined) {
@@ -218,26 +221,37 @@ export function ComposerCard({
       return;
     }
     const plain = e.clipboardData?.getData('text/plain') ?? '';
+    const ledger = entityLedger?.current ?? entityRefRegistry;
+    let folded = plain;
     if (plain.includes('](')) {
-      const ledger = entityLedger?.current ?? entityRefRegistry;
-      const folded = rebuildEntityTokens(plain, ledger);
-      if (folded !== plain) {
-        e.preventDefault();
-        const ta = e.currentTarget;
-        const s0 = ta.selectionStart ?? value.length;
-        const e0 = ta.selectionEnd ?? s0;
-        const span = s0 === e0 ? tokenSpanAt(value, s0) : null;
-        const start = span !== null ? span[1] : s0;
-        const end = span !== null ? span[1] : e0;
-        const next = value.slice(0, start) + folded + value.slice(end);
-        onChange(next);
-        const caret = start + folded.length;
-        requestAnimationFrame(() => {
-          const el = inputRef?.current ?? taRef.current;
-          el?.setSelectionRange(caret, caret);
-        });
-        return;
+      folded = rebuildEntityTokens(plain, ledger);
+    } else {
+      // 2026-12-10 用户实测「复制的命令气泡填成 /status 走老图标」：整段以在册命令/技能开头
+      // （后接参数或结束）时反解析成同协议 chip，粘贴后与面板插入的芯片完全一致。
+      const slashM = /^\/([a-z][\w-]*)(?=\s|$)/i.exec(plain);
+      const kind = slashM !== null ? knownSlashKind(slashM[1] ?? '') : null;
+      if (slashM !== null && kind !== null) {
+        const name = (slashM[1] ?? '').toLowerCase();
+        const tok = mintEntityToken({ kind, id: name, label: name }, value, ledger);
+        folded = tok + ' ' + plain.slice(slashM[0].length).replace(/^\s+/, '');
       }
+    }
+    if (folded !== plain) {
+      e.preventDefault();
+      const ta = e.currentTarget;
+      const s0 = ta.selectionStart ?? value.length;
+      const e0 = ta.selectionEnd ?? s0;
+      const span = s0 === e0 ? tokenSpanAt(value, s0) : null;
+      const start = span !== null ? span[1] : s0;
+      const end = span !== null ? span[1] : e0;
+      const next = value.slice(0, start) + folded + value.slice(end);
+      onChange(next);
+      const caret = start + folded.length;
+      requestAnimationFrame(() => {
+        const el = inputRef?.current ?? taRef.current;
+        el?.setSelectionRange(caret, caret);
+      });
+      return;
     }
     onPasteGuard?.(e);
   };

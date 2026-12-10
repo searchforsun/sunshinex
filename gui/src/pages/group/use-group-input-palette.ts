@@ -3,10 +3,10 @@ import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, MutableRefObject, S
 import type { Connection } from '../../connection';
 import type { SunxGroupMemberRow, SunxRoomTarget } from '../../connection-types';
 import type { CmdItem } from '../../CommandPalette';
-import { insertRefPick } from '../../ui-util';
+import { entityRefOfRefItem, insertEntityPick, setKnownSlashCommands, type EntityRef } from '../chat/entity-ref';
 import { useCommandPalette, slashItemsFor } from '../chat/use-command-palette';
 import { useRefCatalog } from '../chat/use-chat-ref-entries';
-import { refTokenAt, refPanelItems as buildRefPanelItems, refPickLabel } from '../chat/ref-palette';
+import { refTokenAt, refPanelItems as buildRefPanelItems } from '../chat/ref-palette';
 import type { RefItem, RefPal } from '../chat/ref-palette';
 import { slashTokenAt } from '../chat/mention';
 import { SUNX_EXCLUDED_COMMANDS, SUNX_GROUP_COMMANDS } from './group-commands';
@@ -27,6 +27,8 @@ export function useGroupInputPalette(opts: {
   members: SunxGroupMemberRow[];
   setMentions: Dispatch<SetStateAction<SunxRoomTarget[]>>;
   setMentionAll: (v: boolean) => void;
+  /** 实体 chip 账本（与宿主 send 展开共用；$/# 与 / 面板选中共用） */
+  entityLedger: MutableRefObject<Map<string, EntityRef>>;
 }): {
   // @ 面板
   mentionOpen: boolean;
@@ -61,7 +63,7 @@ export function useGroupInputPalette(opts: {
   paletteKeyDown: (e: ReactKeyboardEvent<HTMLTextAreaElement>) => boolean;
   closeInputPops: () => void;
 } {
-  const { conn, input, setInput, inputRef, members, setMentions, setMentionAll } = opts;
+  const { conn, input, setInput, inputRef, members, setMentions, setMentionAll, entityLedger } = opts;
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionFrom, setMentionFrom] = useState<number | null>(null);
@@ -84,6 +86,10 @@ export function useGroupInputPalette(opts: {
   /** 「/」面板（2026-11-27 二轮裁定「换成主对话的，分命令/技能，命令带说明」）：复用
    *  useCommandPalette 数据面 + CommandPalette 渲染件；群控制命令并入、/plan 排除。 */
   const { cmdData, cmdActive, setCmdActive, skills, reloadSkills } = useCommandPalette(conn);
+  /** 群控制命令也纳入粘贴反解析判据（命令面板清单不含群控制三条） */
+  useEffect(() => {
+    setKnownSlashCommands([...(cmdData?.commands ?? []), ...SUNX_GROUP_COMMANDS], skills.map((s) => s.id));
+  }, [cmdData, skills]);
 
   const mentionCandidates = useMemo(() => {
     const q = mentionQuery.trim().toLowerCase();
@@ -130,31 +136,42 @@ export function useGroupInputPalette(opts: {
   }, [cmdData, input, skills, members, inputRef]);
   const slashActive = Math.min(cmdActive, Math.max(0, (slashItems?.length ?? 1) - 1));
 
+  /** / 面板选中：统一实体 chip（命令=cmd、技能=skill；发送期展开 mdlink，群侧解析件同权） */
+  const insertSlashChip = useCallback((item: CmdItem, from: number, caret: number): void => {
+    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+      atFrom: from,
+      queryLen: Math.max(0, caret - from - 1),
+      get: () => inputRef.current?.value ?? input,
+      setText: setInput,
+      ledger: entityLedger.current,
+      close: () => {},
+      pinTo: () => inputRef.current,
+    });
+  }, [entityLedger, input, inputRef, setInput]);
   const pickSlash = useCallback((item: CmdItem): void => {
     if (!item.ok) return;
-    // caret 级插入（2026-11-28 五轮移植主对话同式）：token 起点替换+分隔符守卫+尾段保留
+    // caret 级插入（2026-12-10 协议统一）：替换已敲 /query 为实体 chip
     const caret = inputRef.current?.selectionStart ?? input.length;
     const tok = slashTokenAt(input, caret);
     const from = tok !== null ? tok.from : input.length;
-    const head = input.slice(0, from);
-    const sep = head !== '' && /\S$/.test(head) ? ' ' : '';
-    setInput(head + sep + item.cmd + ' ' + input.slice(caret));
+    insertSlashChip(item, from, caret);
     setMentions([]);
     setMentionAll(false);
     window.setTimeout(() => inputRef.current?.focus(), 0);
-  }, [input, setInput, setMentions, setMentionAll, inputRef]);
+  }, [input, inputRef, insertSlashChip, setMentions, setMentionAll]);
   const pickRef = useCallback((item: RefItem): void => {
     if (refPal === null) return;
-    // 插名称而非 id（主对话同口径,用户不感知 id）；群 send 前 expandRefNames 按目录还原 id
-    insertRefPick(setInput, {
-      sym: item.sym,
-      label: refPickLabel(item),
+    // 2026-12-10 协议统一：$/# 行插实体 chip（发送期展开 kind:id mdlink）
+    insertEntityPick(entityRefOfRefItem(item), {
       atFrom: refPal.from,
       queryLen: refPal.query.length,
+      get: () => inputRef.current?.value ?? input,
+      setText: setInput,
+      ledger: entityLedger.current,
       close: () => setRefPal(null),
       pinTo: () => inputRef.current,
     });
-  }, [refPal, setInput, inputRef]);
+  }, [entityLedger, input, inputRef, refPal, setInput]);
   /** 输入框点击（2026-11-28 三轮裁定「再次点击输入框再显示」）：按点击落点 caret 重估三面板——
    *  行首 / 令牌=重开 / 面板,@ 令牌=重开 @ 面板,$/# 令牌=重开引用面板;均不命中=收口。 */
   const onInputClick = useCallback((): void => {
@@ -285,27 +302,20 @@ export function useGroupInputPalette(opts: {
       const item = slashItems[active]!;
       if (e.key === 'Tab') {
         e.preventDefault();
-        if (tok !== null) setInput((prev) => prev.slice(0, tok.from) + item.cmd + ' ' + prev.slice(caret));
+        if (tok !== null) insertSlashChip(item, tok.from, caret);
         return true;
       }
       if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
         if (tok !== null && item.cmd !== `/${queryFull}`) {
           e.preventDefault();
-          setInput((prev) => prev.slice(0, tok.from) + item.cmd + ' ' + prev.slice(Math.max(caret, tok.from)));
-          requestAnimationFrame(() => {
-            const ta = inputRef.current;
-            if (ta !== null) {
-              const to = Math.min(tok.from + item.cmd.length + 1, ta.value.length);
-              ta.setSelectionRange(to, to);
-            }
-          });
+          insertSlashChip(item, tok.from, caret);
           return true;
         }
       }
       if (e.key === 'Escape') { e.preventDefault(); setSlashHidden(true); return true; }
     }
     return false;
-  }, [mentionOpen, mentionActive, mentionCandidates, addAll, addMention, refPal, refItems, refActive, pickRef, slashItems, cmdActive, input, setInput, inputRef]);
+  }, [mentionOpen, mentionActive, mentionCandidates, addAll, addMention, refPal, refItems, refActive, pickRef, slashItems, cmdActive, input, inputRef, insertSlashChip]);
 
   /** 外点收口（输入类三面板臂，原 mousedown effect 内联置位平迁）：@/「/」/$# 三面板全收——
    *  +/权限/模型 pill 弹层与 ⋯ 菜单归宿主自管（分域接管语义见宿主 effect 注释）。 */

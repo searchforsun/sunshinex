@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { filterCommands } from '../../CommandPalette';
 import type { CmdItem } from '../../CommandPalette';
 import type { Connection } from '../../connection';
+import { setKnownSlashCommands } from './entity-ref';
 
 /** 「/」命令面板数据面（D32 批B 拆分自 Chat.tsx）：GET /commands 内置清单 +
  *  面板高亮游标。slashItemsFor 令牌解析与键盘导航的消费侧留在 Chat（渲染耦合），本 hook 只承载
@@ -94,6 +95,10 @@ export function useCommandPalette(
     );
   }, [conn, root]);
   useEffect(reloadSkills, [reloadSkills]);
+  /** 在册命令/技能名注册（粘贴 `/cmd` 文本反解析成实体 chip 的判据；面板装载即刷新） */
+  useEffect(() => {
+    setKnownSlashCommands(cmdData?.commands ?? [], skills.map((s) => s.id));
+  }, [cmdData, skills]);
   const getCmdDataReady = useCallback((): Promise<CmdData | null> => cmdReady ?? Promise.resolve(null), []);
   return { cmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady };
 }

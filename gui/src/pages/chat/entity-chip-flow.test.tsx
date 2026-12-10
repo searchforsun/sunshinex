@@ -10,6 +10,7 @@ import {
   mintEntityToken,
   serializeEntityDrag,
   setEntityOpenHandler,
+  setKnownSlashCommands,
   type EntityRef,
 } from './entity-ref';
 import { ComposerCard } from '../../composer/ComposerCard';
@@ -174,6 +175,18 @@ describe('entity chip rendering & interactions', () => {
       kind: 'session',
       id: 'sess_p1',
     });
+
+    // 3) 复制命令气泡的 `/status ...` 文本 → 在册命令反解析成 cmd chip（2026-12-10 用户实测）
+    setKnownSlashCommands(['/status']);
+    fireEvent.paste(ta, {
+      clipboardData: {
+        files: [],
+        getData: (type: string) => (type === 'text/plain' ? '/status 1234' : ''),
+      },
+    });
+    expect(onChange).toHaveBeenCalledWith('⟦   status⟧ 1234');
+    expect([...entityLedger.current.values()].some((r) => r.kind === 'cmd' && r.id === 'status')).toBe(true);
+    setKnownSlashCommands([]);
   });
 
   it('lists left-menu sessions and current-session entities in ComposerPlusPanel and inserts them', async () => {

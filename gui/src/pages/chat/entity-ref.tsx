@@ -471,6 +471,25 @@ export function entityRefOfRefItem(item: RefItem): EntityRef {
     : { kind: 'team', id: item.id, label };
 }
 
+/** 已知 / 命令与技能名注册表（命令面板/技能清单装载后写入）：粘贴 `/cmd` 文本时反解析成
+ *  实体 chip 的判据——只认真正在册的命令/技能，避免把 `/tmp` 之类路径误折成命令芯片。 */
+let knownSlashKinds = new Map<string, 'cmd' | 'skill'>();
+export function setKnownSlashCommands(commands: readonly string[], skills: readonly string[] = []): void {
+  const next = new Map<string, 'cmd' | 'skill'>();
+  for (const c of commands) {
+    const bare = c.replace(/^\//, '').trim().toLowerCase();
+    if (bare !== '') next.set(bare, 'cmd');
+  }
+  for (const s of skills) {
+    const bare = s.trim().toLowerCase();
+    if (bare !== '' && !next.has(bare)) next.set(bare, 'skill');
+  }
+  knownSlashKinds = next;
+}
+export function knownSlashKind(name: string): 'cmd' | 'skill' | null {
+  return knownSlashKinds.get(name.toLowerCase()) ?? null;
+}
+
 /** 正文 / 用户气泡 / 队列通用可点击实体 chip（与 .file-link 同视觉语言） */
 export function EntityLinkChip({
   entity,

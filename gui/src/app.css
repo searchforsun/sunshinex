@@ -3526,6 +3526,10 @@ input.sx-setting-input { width: 100%; }
 
 /* 2026-10-28 用户裁定续:页签条钉 40px 工具行高——与主对话顶栏/窗控簇同高,两道下缘分割线齐平 */
 .sx-tabstrip { height: var(--toolbar-h); }
+/* 2026-12-10 用户实测「[|] ⌄ + 还是靠下一丢丢」:右栏自身 border-top 1px + 条底边 1px + 上下
+   padding 4/4 使内容高 31,32 触控盒居中后中心落在 20.5(窗控簇/菜单头固定中心 20)——上缘
+   padding 压到 3,内容恢复到 32,按钮中心回到 20 与整行对齐(页签 22 仍居中原样) */
+.sx-tabstrip { padding-top: 3px; }
 
 /* ===== 2026-10-28 用户裁定:窗口缩放果冻根修——侧栏宽改纯 CSS 钳制:React 只供偏好宽
    --sb-w(setWidth 落态),随窗缩放由 width+既有 max-width 逐帧跟随;旧「JS 渲染期钳制宽度
@@ -4214,7 +4218,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 }
 .sx-composer-highlight .hn-entity-raw { pointer-events: auto; color: var(--accent); }
 .sx-composer-highlight .hn-entity-raw:hover { text-decoration: underline; text-underline-offset: 2px; }
-.entity-link .entity-chip-ico { flex: none; }
+.entity-chip-ico { flex: none; } /* 2026-12-10 用户实测「+ 里面的技能图标有大有小」：原先只在 .entity-link 下禁收缩——+ 面板长描述行把 flex 子项图标压小；图标恒 14px 不参与收缩 */
 .sx-plus-search-wrap { padding: 4px 8px 6px; }
 .sx-plus-search {
   width: 100%; box-sizing: border-box;

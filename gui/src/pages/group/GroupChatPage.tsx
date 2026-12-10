@@ -144,7 +144,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     slashItems, slashActive, setCmdActive, slashHidden, pickSlash,
     refPal, refActive, setRefActive, refItems, refEntries, refEntriesLoadedRef, pickRef,
     onInputClick, syncPalettesOnChange, paletteKeyDown, closeInputPops,
-  } = useGroupInputPalette({ conn, input, setInput, inputRef, members, setMentions, setMentionAll });
+  } = useGroupInputPalette({ conn, input, setInput, inputRef, members, setMentions, setMentionAll, entityLedger: entityLedgerRef });
 
   // 瞬态提示自隐（4s）
   useEffect(() => {

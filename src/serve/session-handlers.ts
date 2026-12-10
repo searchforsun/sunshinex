@@ -90,7 +90,8 @@ export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessa
   // 带图消息不做命令解释（命令不消费图片，避免静默丢图）。
   const cmdLine = imgs.images === undefined ? commandLineFromProtocol(goal) : null;
   if (cmdLine !== null) {
-    const cr = await runCommand(session, cmdLine);
+    // displayText=原始 protocol 消息：命令气泡保留 chip 形态（复制/回放同形），执行仍按 line
+    const cr = await runCommand(session, cmdLine, undefined, undefined, goal);
     if (cr === 'ok') {
       io.send(res, 202, { ok: true });
       return;

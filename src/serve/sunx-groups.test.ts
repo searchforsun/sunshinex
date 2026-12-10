@@ -199,6 +199,23 @@ test('群主发送准备：@all 快照/归档排除、room-only、破坏件单�
     assert.equal(noTarget.ok, false, `${command} 必须至少 1 个 @`);
   }
 
+  // 2026-12-10 协议统一：命令 mdlink 与 /cmd 文本同权（受同一目标/参数门；房间文本保留 mdlink）
+  const linkCmd = prepareGroupSend(gid, { text: '[stop](cmd:stop)', mentions: ['jid_a'] }, members);
+  assert.equal(linkCmd.ok, true, 'cmd mdlink 单目标允许');
+  if (linkCmd.ok) {
+    assert.equal(linkCmd.prepared.command, '/stop');
+    assert.equal(linkCmd.prepared.fanoutText, '/stop');
+    assert.equal(linkCmd.prepared.text, '[stop](cmd:stop)', '房间留原 mdlink（气泡仍渲染 chip）');
+  }
+  const linkWithAt = prepareGroupSend(gid, { text: '@A [status](cmd:status)', mentions: ['jid_a'] }, members);
+  assert.equal(linkWithAt.ok, true, '@ 前缀 + cmd mdlink');
+  if (linkWithAt.ok) assert.equal(linkWithAt.prepared.command, '/status');
+  const linkNoTarget = prepareGroupSend(gid, { text: '[stop](cmd:stop)' }, members);
+  assert.equal(linkNoTarget.ok, false, 'cmd mdlink 同样必须至少 1 个 @');
+  const linkWithArg = prepareGroupSend(gid, { text: '[status](cmd:status) [团队](team:x)', mentions: ['jid_a'] }, members);
+  assert.equal(linkWithArg.ok, true);
+  if (linkWithArg.ok) assert.equal(linkWithArg.prepared.command, undefined, '无参命令后跟其他字段=不构成命令');
+
   const badReply = prepareGroupSend(gid, { text: 'x', mentions: ['jid_a'], replyTo: 'm_nope' }, members);
   assert.equal(badReply.ok, false);
   if (!badReply.ok) assert.equal(badReply.status, 400);
