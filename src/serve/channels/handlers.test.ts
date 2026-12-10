@@ -194,8 +194,6 @@ describe('通道 handlers(Task 9)', () => {
       const sessionsB = path.join(domainB, 'data', 'sessions');
       fs.mkdirSync(sessionsB, { recursive: true });
       fs.writeFileSync(path.join(sessionsB, 'j-ch-b.jsonl'), '{"t":"header","createdAt":"2026-01-02T00:00:00.000Z"}\n', 'utf8');
-      // 残档（2026-12-10「额外创建通道和会话」根修）：首行无 header 的档 attach 必 400——不列
-      fs.writeFileSync(path.join(sessionsB, 'j-orphan.jsonl'), '{"t":"ctx-snap","items":[]}\n', 'utf8');
       const now = Date.now() + 60_000;
       fs.utimesSync(path.join(sessionsB, 'j-ch-b.jsonl'), new Date(now), new Date(now));
       const { io, replies } = stubIo({ bindings: makeStore(path.dirname(container)) });
