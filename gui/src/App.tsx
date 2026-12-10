@@ -704,11 +704,13 @@ function AppShell(): JSX.Element {
 
   /** 2026-12-10 用户裁定「侧栏中文件/浏览器/终端添加到主对话时自动打开主对话」:主区覆盖态下
    *  插入/开新对话/开会话类动作经 main-reveal 单点唤起主区(否则静默落进看不见的输入框=
-   *  点了没反应)。setMainHidden 恒稳,空依赖一次挂载;可见态调用=setState 同值短路零重渲染 */
+   *  点了没反应)。setMainHidden 恒稳,空依赖一次挂载;可见态调用=setState 同值短路零重渲染。
+   *  本回调同时供 useShellLayout 分割线拖拽(隐藏态起拖首次移动唤起)复用 */
+  const revealMainStable = useCallback((): void => setMainHidden(false), []);
   useEffect(() => {
-    setMainRevealHandler((): void => setMainHidden(false));
+    setMainRevealHandler(revealMainStable);
     return (): void => setMainRevealHandler(null);
-  }, []);
+  }, [revealMainStable]);
 
   /** 三栏几何簇(use-shell-layout 单点,2026-10-27 技术债轮 D53 批C-1 外提):视口跟踪/浮窗阈值/
    *  抽屉态/菜单与右栏渲染期钳制/占宽/拖宽手柄,判定序与裁定注释随码在钩子内 */
@@ -733,6 +735,8 @@ function AppShell(): JSX.Element {
     settingsOpen,
     openSessionId,
     mainHidden,
+    // 2026-12-10 用户裁定「主对话关闭时也能调分割线」:隐藏态起拖首次移动唤起主区(壳级单点复用)
+    revealMain: revealMainStable,
     tabCollapsed: tabState.collapsed,
     tabWidth: tabState.width,
     setTabStates,

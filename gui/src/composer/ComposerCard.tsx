@@ -121,31 +121,58 @@ export function ComposerCard({
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   /** 首帧同步测量一次(挂载/换会话语义:恢复的长草稿不能先按 min-height 显示一帧) */
   const measuredOnceRef = useRef(false);
-  useLayoutEffect(() => {
-    const apply = (): void => {
-      const ta = taRef.current;
-      if (ta === null) return;
-      ta.style.height = 'auto';
-      ta.style.height = `${Math.min(ta.scrollHeight, 240)}px`;
-      // 滚动同步兜底(2026-11-05 用户实测「复制正常,上下滚动后光标对不齐」):onScroll 同步之外,
-      // 渲染后再钉一次——React 提交若瞬态缩短高亮内容,浏览器把 hl.scrollTop 钳到 0 且内容长回
-      // 不恢复=层间错位。与自增高并入同一处(2026-11-25 输入根治轮:原先两段各一个 layout
-      // effect,每键两次强制布局)
-      const hl = hlRef.current;
-      if (hl !== null) {
-        hl.scrollTop = ta.scrollTop;
-        hl.scrollLeft = ta.scrollLeft;
-      }
+  const applyHeight = (): void => {
+    const ta = taRef.current;
+    if (ta === null) return;
+    // 2026-12-10 用户实测「主对话关闭后再开,输入框变得很高,点一下才回默认」:主区收合
+    // (flex 0 宽)或开合过渡中量 scrollHeight=按逐字折行算出巨大内容高(封顶 240),展开后
+    // 不再重测→高度定死在 240。零宽=未布局态不量(保留上次高度),宽度回正由 RO 补测
+    if (ta.clientWidth === 0) return;
+    ta.style.height = 'auto';
+    ta.style.height = `${Math.min(ta.scrollHeight, 240)}px`;
+    // 滚动同步兜底(2026-11-05 用户实测「复制正常,上下滚动后光标对不齐」):onScroll 同步之外,
+    // 渲染后再钉一次——React 提交若瞬态缩短高亮内容,浏览器把 hl.scrollTop 钳到 0 且内容长回
+    // 不恢复=层间错位。与自增高并入同一处(2026-11-25 输入根治轮:原先两段各一个 layout
+    // effect,每键两次强制布局)
+    const hl = hlRef.current;
+    if (hl !== null) {
+      hl.scrollTop = ta.scrollTop;
+      hl.scrollLeft = ta.scrollLeft;
+    }
+  };
+  /** 宽度变化重测(2026-12-10 同上):折行数随宽度变(主区 [|] 开合/动画/窗口缩放/侧栏拖宽),
+   *  内容高即变——RO 单点补测,宽度回正的当帧(rAF 合并)高度就位;零宽跳过(上面口径)。 */
+  useEffect(() => {
+    const ta = taRef.current;
+    if (ta === null || typeof ResizeObserver === 'undefined') return;
+    let lastW = ta.clientWidth;
+    let raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const w = Math.round(entries[entries.length - 1]?.contentRect.width ?? 0);
+      if (w === lastW) return; // 高度写入自身触发的回调:宽度未变不重测
+      lastW = w;
+      if (raf !== 0) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        applyHeight();
+      });
+    });
+    ro.observe(ta);
+    return () => {
+      ro.disconnect();
+      if (raf !== 0) cancelAnimationFrame(raf);
     };
+  }, []);
+  useLayoutEffect(() => {
     // 按键帧零同步布局(2026-11-25 输入根治轮):旧实现同步读 scrollHeight=每次按键都强制一次
     // 文档布局,字符上屏被排在布局之后——长草稿/大正文下即「粘滞」。改为下一帧测量:字符先上屏,
     // 高度一帧内跟到(人眼不可辨);首帧仍同步(见上注,防恢复草稿闪一帧 min-height)
     if (!measuredOnceRef.current) {
       measuredOnceRef.current = true;
-      apply();
+      applyHeight();
       return;
     }
-    const raf = requestAnimationFrame(apply);
+    const raf = requestAnimationFrame(applyHeight);
     return () => cancelAnimationFrame(raf);
   }, [value, rows, highlight]);
   // 草稿 ref token 规范形(2026-11-07 用户实测「清理后再圈选,芯片飞/图标压字」根修):显示层

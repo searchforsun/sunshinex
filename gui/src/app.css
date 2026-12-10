@@ -3267,7 +3267,7 @@ input.sx-setting-input { width: 100%; }
 .entry { content-visibility: auto; contain-intrinsic-size: auto 40px; }
 
 /* ===== 2026-10-23 用户裁定:自绘窗控簇(撤 WCO 方块)——[|] 侧栏开关 + − □ ×,
-   sx-iconbtn 同款圆角 hover;fixed 右上常驻(页签视图亦在场) */.sx-wincontrols { position: fixed; top: 0; right: 8px; height: 40px; display: flex; align-items: center; gap: 2px; z-index: 90; }.sx-winbtn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; min-width: 32px; min-height: 32px; border-radius: var(--radius-sm); color: var(--fg-icon); } /* 远程暴露 Task 7(批C)触控站点C:26→min 32(菜单头收起钮+fixed 窗控钮;所在带均 40px 高,min 32 容得不破布局) */.sx-winbtn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.sx-winbtn:active { background: color-mix(in srgb, var(--fg) 12%, transparent); }
+   sx-iconbtn 同款圆角 hover;fixed 右上常驻(页签视图亦在场) */.sx-wincontrols { position: fixed; top: 0; right: 8px; height: 40px; display: flex; align-items: center; gap: 2px; z-index: 90; }.sx-winbtns { display: inline-flex; align-items: center; gap: 2px; }.sx-winbtn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; min-width: 32px; min-height: 32px; border-radius: var(--radius-sm); color: var(--fg-icon); } /* 远程暴露 Task 7(批C)触控站点C:26→min 32(菜单头收起钮+fixed 窗控钮;所在带均 40px 高,min 32 容得不破布局) */.sx-winbtn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.sx-winbtn:active { background: color-mix(in srgb, var(--fg) 12%, transparent); }
 /* 页签条右留簇位 + 页签条空档即拖拽区(钮不拖)——2026-10-23 [|] 入簇:簇=|+−□× 四钮
    (原 4×26+3×2=110,right:8 → 簇左缘=W-118),让位 92→120;
    远程暴露 Task 7(批C) fix1(评审 M1):站点C 窗控钮 min 32 → 簇 4×32+3×2=134(right:8 →
@@ -3563,8 +3563,13 @@ input.sx-setting-input { width: 100%; }
 }
 .sx-shell.sx-main-hidden { --main-min-w: 0px; }
 .sx-shell.sx-main-hidden .sx-main { flex-grow: 0; flex-shrink: 1; flex-basis: 0%; min-width: 0; opacity: 0; }
-.sx-shell.sx-main-hidden .sx-resizer { display: none; }
-.sx-shell.sx-dragging .sx-sidebar { transition: none; }
+/* 2026-12-10 用户裁定「主对话关闭时也能调分割线宽度,侧栏宽应可覆盖主对话+侧栏合并宽」:
+   隐藏态手柄不再 display:none——起拖首次移动即唤起主区(拖拽语义=把主对话宽度交给分割线,
+   收窄出的空间由主区补上,不留空白)。拖拽期护栏让位(直写宽不被 CSS max/min 钳回,分割线
+   逐帧跟手):侧栏 max-width 放开、主区 min-width 0 且两处过渡停用(过渡在拖拽期会滞后光标;
+   松手撤类后由既有过渡补一帧平滑收尾) */
+.sx-shell.sx-dragging .sx-sidebar { transition: none; max-width: none; }
+.sx-shell.sx-dragging .sx-main { transition: none; min-width: 0; }
 
 /* ===== 面板开合平滑(2026-11-18 用户裁定「应用的侧栏、菜单栏,下栏,展开和关闭要平滑效果」) =====
    三块此前均条件渲染(开=挂载/关=立即卸载),过渡无从跑起:宿主改用 useCollapseTransition——
@@ -5654,8 +5659,11 @@ body:has(.sx-settings-overlay) .sx-wincontrols,
 body:has(.sx-expose-gate) .sx-wincontrols,
 /* 仅左侧菜单真窄屏(≤480)近全宽抽屉隐簇(2026-12-02 用户复裁定):该档抽屉宽=视口−24,右缘
    24px 点外关闭带与窗控簇交叠,只抬 z 会留「半截 −□×」残影;右侧栏浮窗**不隐簇**——窗控簇
-   z90 恒在其上正常显示(用户裁定「右侧侧栏是浮窗,应该正常显示 [|] −□×,不存在覆盖关系」) */
-body:has(.sx-drawer-wide) .sx-wincontrols { visibility: hidden; }
+   z90 恒在其上正常显示(用户裁定「右侧侧栏是浮窗,应该正常显示 [|] −□×,不存在覆盖关系」)。
+   2026-12-10 用户裁定「手机不管开着还是收起都要显示 [|]——开着为了关闭,关闭为了开启」:
+   隐簇目标收窄到 −□× 组(sx-winbtns):[|] 是功能开关不是窗控残影,抽屉盖住时也必须可达
+   (移动端无 preload 桥时簇内只有 [|],旧整簇 visibility:hidden 恰把它隐性藏掉) */
+body:has(.sx-drawer-wide) .sx-winbtns { visibility: hidden; }
 
 /* ===== 远程暴露反馈轮(2026-11-29)进入过程与异常态面 ===== */
 /* 手机档状态横幅:顶条固定(kicked=err 语义变体;status=提示性)——z 高于主面低于模态(90 窗控) */

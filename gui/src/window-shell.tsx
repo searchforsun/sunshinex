@@ -40,7 +40,10 @@ export function WindowControls({
         </button>
       )}
       {bridge !== undefined && (
-        <>
+        /* 2026-12-10 用户裁定「手机不管开着还是收起都要显示 [|]——开着为了关闭,关闭为了开启」:
+           −□× 独立成组(sx-winbtns)——左菜单宽抽屉盖住右上角时只隐这组窗控钮(防残影),
+           [|] 恒可见(移动端无桥时簇内只有 [|],旧整簇隐=把一个功能开关一起藏掉) */
+        <div className="sx-winbtns">
           <button type="button" className="sx-winbtn" aria-label="minimize window" onClick={() => bridge.minimize()}>
             <Minus size={14} strokeWidth={1.75} />
           </button>
@@ -50,7 +53,7 @@ export function WindowControls({
           <button type="button" className="sx-winbtn" aria-label="close window" onClick={() => bridge.close()}>
             <X size={14} strokeWidth={1.75} />
           </button>
-        </>
+        </div>
       )}
     </div>
   );
