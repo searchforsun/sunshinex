@@ -101,13 +101,16 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
 
 /* ===== 目录树浏览设备切换（2026-12-09 用户裁定「侧栏本地和远程的目录都能打开」）：远程会话
    树头部 ☁ 远程主机/💻 此电脑 两档段控（树取数在 DirectoryTab 内部分流）——紧凑段控随树头
-   动作簇排布（app.css 在途面不触,本后置表承载） */
-.sx-tree-devseg { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; padding: 1px;
-  background: color-mix(in srgb, var(--fg) 6%, transparent); border-radius: var(--radius-sm); }
-.sx-tree-devbtn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 20px;
-  border: none; background: none; color: var(--fg-icon); cursor: pointer; border-radius: var(--radius-xs); padding: 0; }
-.sx-tree-devbtn:hover { color: var(--fg); }
-.sx-tree-devbtn.active { background: color-mix(in srgb, var(--fg) 12%, transparent); color: var(--fg); }
+   动作簇排布（app.css 在途面不触,本后置表承载）。
+   2026-12-10 用户实测「样式不符合项目风格/亮色选中背景太暗/太挤」：对齐右栏智能体团队
+   .view-toggle 语言——容器 surface-soft 无描边、选中 fg 8%（原 12% 亮色下发闷暗）、
+   钮体放宽留呼吸（22×20→24×22,容器 padding 1→2）,hover 加浅底反馈 */
+.sx-tree-devseg { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; padding: 2px;
+  background: var(--surface-soft); border-radius: var(--radius-sm); }
+.sx-tree-devbtn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px;
+  border: none; background: none; color: var(--fg-secondary); cursor: pointer; border-radius: var(--radius-xs); padding: 0; }
+.sx-tree-devbtn:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.sx-tree-devbtn.active { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 
 /* ===== 超椭圆蒙版小尺寸接缝根修（2026-12-05 用户实测「输入按钮有竖线/十字线」）：
    app.css 5785 se-aa 面给 ::before 用 -webkit-mask-box-image 九宫格（slice 44 = 22px×2）——

@@ -513,6 +513,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
                   className={`sx-tree-devbtn${dev === 'session' ? ' active' : ''}`}
                   aria-pressed={dev === 'session'}
                   aria-label={t('Remote host', '远程主机')}
+                  data-tip={t('Browse remote host', '浏览远程主机')}
                   onClick={() => setDev('session')}
                 >
                   <Cloud size={13} strokeWidth={1.75} />
@@ -522,6 +523,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
                   className={`sx-tree-devbtn${dev === 'local' ? ' active' : ''}`}
                   aria-pressed={dev === 'local'}
                   aria-label={t('This PC', '此电脑')}
+                  data-tip={t('Browse this PC', '浏览此电脑')}
                   onClick={() => setDev('local')}
                 >
                   <Monitor size={13} strokeWidth={1.75} />
