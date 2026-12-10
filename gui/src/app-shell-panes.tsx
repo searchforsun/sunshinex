@@ -2,6 +2,7 @@ import { memo, useCallback, Suspense, useEffect, useMemo, useRef, useState } fro
 import type { CSSProperties, Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { GitCompare, Globe, MessageCircle, PanelLeft, SquareTerminal, type LucideIcon } from 'lucide-react';
 import { t, t as tLabel } from './i18n';
+import { CHAT_MAX_EVENT, chatMaxFor } from './thread-width';
 import type { Connection, ConnectionState, SnapshotResponse } from './connection';
 import type { TodoItem } from '../../src/types';
 import type { SessionProjection } from './projection';
@@ -317,6 +318,26 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
     () => ({ hidden: mainHiddenEffective, onToggle: toggleMainStable }),
     [mainHiddenEffective, toggleMainStable],
   );
+
+  /** 右栏限宽 RO(2026-12-10 用户实测「辅助对话/子智能体侧栏一级最大宽度,要和主对话一样的
+   *  三级动态宽度」):aside 随折叠动画(sidebarAnim.mounted)/群聊覆盖(groupChatId)/定时任务页
+   *  (schedulesMain)三态卸载重挂,App 侧 RO effect deps 不含这三态——重挂后的新 aside 元素
+   *  无人观察,--chat-max 滞留 CSS 缺省 750px(=一级宽度)。本 effect 盯本组件渲染的 aside,
+   *  挂载即观察(RO 首帧回调即落值),三态翻面重挂观察器;chatMaxFor 阶梯与主列同一策略单源 */
+  useEffect(() => {
+    if (schedulesMain || groupChatId !== null || !sidebarAnim.mounted) return;
+    const el = sidebarRef.current;
+    if (el === null) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const t = entry.target as HTMLElement;
+        t.style.setProperty('--chat-max', `${Math.round(chatMaxFor(entry.contentRect.width))}px`);
+        t.dispatchEvent(new Event(CHAT_MAX_EVENT, { bubbles: true }));
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [schedulesMain, groupChatId, sidebarAnim.mounted, sidebarRef]);
 
   /** 2026-12-09 实体 chip 统一跳转（会话 / 群聊 / 子智能体 / 智能体团队成员与团队 / 后台命令）：
    *  同步挂 App 壳层上下文（正文 Markdown 消费）与模块单点（输入框高亮/用户气泡/队列消费） */
