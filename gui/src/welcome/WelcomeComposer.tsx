@@ -57,6 +57,7 @@ export function WelcomeComposer({
   presetGoal,
   onOpened,
   onPickedChange,
+  opening = false,
 }: {
   conn: WelcomeComposerConn;
   /** 预选工作区(G10-C16):项目行「+」带来的 preset */
@@ -70,6 +71,9 @@ export function WelcomeComposer({
   /** 选中工作区上提(2026-11-14 用户裁定「欢迎页终端实时用当前选的工作区目录」):picked 每变
    *  即回传 App 镜像,右栏终端草稿页签 cwd 数据源;缺省不传=零影响 */
   readonly onPickedChange?: (root: string) => void;
+  /** 2026-12-10 用户裁定:冷打开会话(attach→快照)期间欢迎页输入框同样禁用——上下文没
+   *  加载出来前不该可输入(App 壳 openingSession 在场) */
+  readonly opening?: boolean;
 }): JSX.Element {
   // 挂载即恢复上次选择(2026-11-12 用户裁定「项目/分支/隔离持久化,切会话不回默认」;失效根由 useWelcomeWorkspaces 回源校验回落默认)
   const [picked, setPicked] = useState<string>(readPersistedProject);
@@ -548,6 +552,7 @@ export function WelcomeComposer({
             每枚恒差 23.8px——层与原文位置的隔阂即「光标越来越飞,越多偏越多」 */}
         <ComposerCard
           label="welcome goal"
+          disabled={opening}
           inputRef={goalRef}
           entityLedger={entityRefsRef}
           images={images}
@@ -911,7 +916,7 @@ export function WelcomeComposer({
                 aria-label="send"
                 data-tip={`${t('Send', '发送')} · Enter`}
                 // 弹窗在场(含代价面统计中)禁用:2026-11-16 实测「加载期间没有禁用发送按钮」
-                disabled={busy || switchPending !== null || (goal.trim() === '' && images.length === 0) || picked === ''}
+                disabled={opening || busy || switchPending !== null || (goal.trim() === '' && images.length === 0) || picked === ''}
                 onClick={() => send()}
               >
                 <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />

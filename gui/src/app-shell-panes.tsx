@@ -579,6 +579,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                       key={openSessionId}
                       nav={navControls}
                       menuClosed={menuClosed}
+                      /* 2026-12-10 用户裁定:冷打开(attach→快照)期间输入框保持禁用 */
+                      opening={openingSession !== null}
                       onToggleMenu={toggleMenuStable}
                       conn={connInstance}
                       sessionId={openSessionId}
@@ -678,6 +680,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               )}
               <WelcomeComposer
                 conn={connInstance}
+                /* 2026-12-10 同裁定:冷打开在途欢迎页输入框一并禁用 */
+                opening={openingSession !== null}
                 presetRoot={composePreset.root ?? undefined}
                 presetSeq={composePreset.seq}
                 presetGoal={composePreset.goal !== undefined ? { text: composePreset.goal, seq: composePreset.seq } : undefined}

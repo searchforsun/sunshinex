@@ -2184,6 +2184,10 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   color: var(--fg-tertiary); font-size: calc(14px * var(--fz));
 }
 
+/* 2026-12-10 用户实测「顶栏主对话 [|] ⌄ + 三个按钮没和同一行其他按钮对齐(含 hover 背景大小
+   与水平对齐)」:页签条内图标钮与顶栏导航/窗控簇同族口径(.sx-winbtn 26×26 + min 32 触控盒,
+   所在 40px 条内容高正好 32)——旧 .sx-iconbtn 24×24 的 hover 圆比同排按钮小一圈 */
+.sx-tabstrip .sx-iconbtn { width: 26px; height: 26px; min-width: 32px; min-height: 32px; }
 /* G14.39 Cursor 同构:宽裕 + 文档流跟末签;滚区溢出才 .is-pinned → sticky 贴滚口右缘(= [|] 左)
    底色盖下层;恒 sticky/margin-left:auto 都会把 + 误钉死右侧。弹层 portal→body z200 */
 .sx-tabstrip { display: flex; align-items: center; overflow: visible; }

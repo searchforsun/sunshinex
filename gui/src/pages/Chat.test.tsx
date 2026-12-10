@@ -1103,6 +1103,19 @@ describe('会话流尾部窗口(D48)', () => {
 
 
 
+describe('冷打开禁用(2026-12-10 用户裁定「没有加载出最近的会话上下文时输入框保持禁用」)', () => {
+  it('opening=true:快照落地后输入框仍禁用;冷开落定(opening=false)即恢复', async () => {
+    const many = [{ seq: 1, ts: DAY1, kind: 'user' as const, md: 'hi' }];
+    const view = render(<Chat conn={connOf(many)} sessionId="s1" connState="open" opening onBack={() => {}} sinkRef={sinkRef} active />);
+    await flushed();
+    expect((screen.getByLabelText('message input') as HTMLTextAreaElement).disabled).toBe(true);
+    view.rerender(<Chat conn={connOf(many)} sessionId="s1" connState="open" opening={false} onBack={() => {}} sinkRef={sinkRef} active />);
+    await flushed();
+    expect((screen.getByLabelText('message input') as HTMLTextAreaElement).disabled).toBe(false);
+    view.unmount();
+  });
+});
+
 describe('热切换 keep-alive(2026-11-18 用户裁定「热切换必须无感」)', () => {
   it('active 翻转:转录 DOM 原样驻留(节点同实例),顶栏/输入卡仅前台渲染', async () => {
     const many = Array.from({ length: 200 }, (_, i) => ({ seq: i + 1, ts: DAY1, kind: 'user' as const, md: `m${i + 1}` }));

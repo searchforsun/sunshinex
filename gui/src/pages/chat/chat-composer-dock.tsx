@@ -92,6 +92,8 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   running: boolean;
   seeding: boolean;
+  /** 2026-12-10 用户裁定:冷打开(attach→快照)期间输入框保持禁用 */
+  opening?: boolean;
   composerKeys: ReturnType<typeof useComposerKeys>;
   /** 组字段回抛 setter(2026-11-25 输入粘滞轮收窄为普通 setter:Chat 侧判等闸只收值对象,
    *  ComposerCard 三拍回抛也只传值对象,无需 updater 形态) */
@@ -150,7 +152,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
     queuePaused, onResumeQueue, refreshQueued, pauseAndSend, entryTexts, atBottom, chatScrollRef, askCards, approvalCards, planCards,
     askPicks, setAskPicks, sendAsk, sendApproval, sendPlanApproval, onOpenAgent, onOpenFile, sessMode, sunxName, emptyChat,
     setSessMode, sessEffort, setSessEffort, refContentsRef, pendingImages, setPendingImages, setLightboxSrc,
-    addImageFiles, imgHint, modelSupportsImages, input, setInput, inputRef, running, seeding, composerKeys,
+    addImageFiles, imgHint, modelSupportsImages, input, setInput, inputRef, running, seeding, opening = false, composerKeys,
     setCompRange, refPal, setRefPal, refPanelItems, refEntries, refActive, setRefActive, filePal, setFilePal,
     filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, loadRefEntries,
     pillOpen, setPillOpen, pickRelRef, slashPanelItems, cmdActive, setCmdActive, renderHighlightSpans,
@@ -245,7 +247,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
           value={input}
           rows={Math.min(6, Math.max(1, (input.match(/\n/g) ?? []).length + 1))}
           placeholder={composerPlaceholder}
-          disabled={connState !== 'open' || seeding}
+          disabled={connState !== 'open' || seeding || opening}
           onChange={(v) => {
             setInput(v);
             // G14.124 面板跟随输入(光标前 @token 即开,裸 @ 也开);无匹配=渲染面自然关闭
@@ -427,6 +429,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
               interrupt={interrupt}
               connState={connState}
               seeding={seeding}
+              opening={opening}
               sendLoading={awaitModelSince !== null}
               terminalDockEnabled={terminalDockEnabled}
               setInput={setInput}

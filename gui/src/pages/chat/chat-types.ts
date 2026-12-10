@@ -51,6 +51,9 @@ export interface ChatProps {
   sessionId: string;
   /** 连接状态机(App 壳单连接透传;composer 门:非 open 禁用) */
   connState: ConnectionState;
+  /** 2026-12-10 用户裁定「冷打开会话(attach→快照)期间输入框保持禁用,没有加载出最近上下文
+   *  就不该可输入」:App 壳 openingSession 在场即禁用(主对话输入框;辅对话/欢迎页同口径) */
+  readonly opening?: boolean;
   /** 返回首页(App 路由回调;Chat 顶栏「返回首页」) */
   onBack(): void;
   /** App 持有的转投注册面(见 ChatSink) */

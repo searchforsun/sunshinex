@@ -134,6 +134,8 @@ interface PillsRightProps {
   readonly interrupt: () => void;
   readonly connState: ConnectionState;
   readonly seeding: boolean;
+  /** 2026-12-10:冷打开在途(attach→快照)——发送同禁(与输入框同门) */
+  readonly opening?: boolean;
   /** 等待模型待态(2026-10-27 用户裁定:提交被接受→run-open 间 loading 效果挂在发送钮上,
    *  正文等待文字退役)——true 时发送钮转圈 */
   readonly sendLoading?: boolean;
@@ -148,7 +150,7 @@ interface PillsRightProps {
 }
 
 export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
-  const { pillOpen, setPillOpen, conn, sessionId, ctxInfo, refreshCtx, runCount, steps, tokens, cacheTokens, modelInfo, setModelInfo, sessEffort, setSessEffort, running, input, send, interrupt, connState, seeding, sendLoading, hasImages } = props;
+  const { pillOpen, setPillOpen, conn, sessionId, ctxInfo, refreshCtx, runCount, steps, tokens, cacheTokens, modelInfo, setModelInfo, sessEffort, setSessEffort, running, input, send, interrupt, connState, seeding, opening = false, sendLoading, hasImages } = props;
   const dev = useDeveloperMode();
   // 语音输入(2026-12-05):状态矩阵(三轮用户裁定——「发送钮左侧应有语音按钮」「独占发送槽位
   // 时用发送钮同款白底,在发送钮左侧时去掉白底」「语音不可使用就不显示」)——
@@ -273,7 +275,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 aria-label="send"
                 data-tip={`${t('Send', '发送')} · Enter`}
                 onClick={send}
-                disabled={connState !== 'open' || seeding || sendLoading === true}
+                disabled={connState !== 'open' || seeding || opening || sendLoading === true}
               >
                 {sendLoading === true ? (
                   /* 2026-10-29 用户裁定:loading 用真转圈(run-spinner 环,与运行态同语言)——箭头自转观感滑稽 */
