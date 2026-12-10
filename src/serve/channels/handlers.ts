@@ -324,5 +324,20 @@ export function handleChannelsSessions(io: ChannelsHandlerIo, res: http.ServerRe
   // Sunx 模式通道的聊天会话**不并入**本列（2026-11-25 用户裁定「不能直接改到 channels 下,
   // 不然和 sunx 重叠了」）：sessionKind='sunx' 通道的聊天会话走 sunx 出生路径——journal 落
   // sunx 容器,由 GET /sunx/sessions（SUNX 组）独家承载;通道组只扫通道容器,两组零重叠。
-  io.send(res, 200, out); // 裸 SessionRow[]（sunx 面同款，GUI 消费形对齐）
+  // 残档滤除（2026-12-10 用户实测「怎么还是额外创建一个通道和会话」）：首行不是 header 的档
+  // attach 必 400（unsupported journal version），旧实现照列——GUI 点它即废会话、无 channel 键
+  // 再分裂出「im-feishu-…」幻影通道组。列出行必须可寻址：首行 header 才放行（旧 v1/v2 档仍列，
+  // 由 attach 版本门给迁移提示，与既有语义一致）
+  const listable = out.filter((row) => {
+    const file = typeof row.file === 'string' ? row.file : '';
+    if (file === '') return false;
+    try {
+      const head = fs.readFileSync(file, 'utf8').slice(0, 512);
+      const parsed = JSON.parse(head.slice(0, Math.max(0, head.indexOf('\n')))) as { t?: unknown };
+      return parsed.t === 'header';
+    } catch {
+      return false;
+    }
+  });
+  io.send(res, 200, listable); // 裸 SessionRow[]（sunx 面同款，GUI 消费形对齐）
 }
