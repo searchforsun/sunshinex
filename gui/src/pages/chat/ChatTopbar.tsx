@@ -1,18 +1,25 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, Bot, Check, ChevronDown, Cloud, Code2, Copy, GitCompare, ListTodo, MailOpen, MessagesSquare, Monitor, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, SquareTerminal, UsersRound } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Archive, ArchiveRestore, Bot, Check, ChevronDown, Clock, Cloud, Code2, Copy, Folder, GitBranch, GitCompare, Layers, ListTodo, MailOpen, MessagesSquare, Monitor, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, Server, SquareTerminal, UsersRound } from 'lucide-react';
 import { icons as vscodeIcons } from '@iconify-json/vscode-icons';
 import { t } from '../../i18n';
-import { editorIconCached, editorIconPut, isRemoteExpose, OPEN_DEFAULT_KEY } from '../../ui-util';
-import { isRemoteRoot } from '../../root-scheme';
+import { editorIconCached, editorIconPut, isRemoteExpose, OPEN_DEFAULT_KEY, shortLocalTime } from '../../ui-util';
+import { isRemoteRoot, parseRemoteRoot } from '../../root-scheme';
 import { SESSION_KIND_SUNX } from '../../connection';
 import type { Connection } from '../../connection';
+import type { RemoteHostState } from '../../connection-types';
 import type { NavControls } from '../../nav-history';
 import { NavButtons } from '../../NavButtons';
 import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 import { SessionRowMenu } from '../../components/session-row-menu';
+import { CardCopy, RemoteStatusBadge } from '../../components/project-row-ui';
 import { isSeenHydrated, loadSeenMap, markSeenHydrated, persistSeenMap, stampSeen, suppressAutoSeen } from '../../sidebar/project-menu-util';
 import type { PinEntry } from '../../sidebar/pin-store';
 import { COPY_RESET_MS } from '../../use-copy-feedback';
+import { isTouchMode } from '../../touch-hover';
+import { swrGet } from '../../swr-cache';
+import { readUsageStats } from '../../usage-stats';
+import { usePopOutsideClose } from '../../use-pop-outside-close';
 
 /** 会话顶栏(D32 第六批批F-3 自 Chat.tsx 平移,行为零变化):标题(空/改/显三态,点击重命名)
  *  + 动态计数钮(待办/任务板)+ 侧栏展开钮。标题编辑态与草稿留宿主。
@@ -342,6 +349,114 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
   // 通道会话:置顶退役(2026-11-22 用户裁定「三个点操作下拉行去掉置顶」——归档走通道组头专域)
   const isSunx = sessionKind === SESSION_KIND_SUNX;
   const isChannel = channelChatId !== undefined && channelChatId !== '';
+  /** 标题信息卡(2026-12-10 用户裁定「hover 显示,手机上点击出现」;内容=侧栏会话悬浮卡去会话
+   *  标题头行——群组/聊天 id/设备/工作区路径/分支/轮步/建档行同语言):桌面 hover 延时出卡、
+   *  移入卡体保持、移出延时收(侧栏悬浮卡同款悬停桥);触摸 isTouchMode 点击 toggle,外点收。
+   *  数据开卡时一次拼装——sessionsOf 行匹配(轮/步/建档)+gitBranches(菜单 SWR 缓存优先)+远程
+   *  remoteHosts join(主机名/地址/状态)+sunxGroups 反查群名,各项独立落态不互相卡。 */
+  const [metaOpen, setMetaOpen] = useState(false);
+  const [metaPos, setMetaPos] = useState<{ x: number; y: number } | null>(null);
+  const [titleMeta, setTitleMeta] = useState<{
+    rootPath?: string;
+    remotePath?: string;
+    branch?: string;
+    runs?: number;
+    steps?: number;
+    createdAt?: string;
+    group?: string;
+    hostName?: string;
+    deviceAddr?: string;
+    deviceState?: RemoteHostState;
+  } | null>(null);
+  const metaTimers = useRef<{ open?: number; close?: number }>({});
+  const metaArm = (): void => {
+    if (metaTimers.current.open !== undefined) window.clearTimeout(metaTimers.current.open);
+    if (metaTimers.current.close !== undefined) window.clearTimeout(metaTimers.current.close);
+    metaTimers.current = {};
+  };
+  useEffect(() => () => metaArm(), []); // 卸载清计时器
+  useEffect(() => {
+    setMetaOpen(false); // 会话切换收卡(keep-alive 多实例各持自状态,不串显)
+    setTitleMeta(null);
+  }, [sessionId]);
+  const metaLoad = (): void => {
+    const r0 = root ?? '';
+    let remotePath: string | undefined;
+    let hostId: string | undefined;
+    if (rootRemote) {
+      try {
+        const pr = parseRemoteRoot(r0);
+        remotePath = pr.path;
+        hostId = pr.hostId;
+      } catch {
+        remotePath = r0; // 谓词过而解析炸=配置畸变,原样兜底
+      }
+    }
+    setTitleMeta({ rootPath: r0 !== '' ? r0 : undefined, remotePath, branch: swrGet<Record<string, string>>(conn, 'menu:branchByRoot')?.[r0] });
+    if (r0 === '') return;
+    conn.gitBranches(r0).then(
+      (r) => {
+        if (r.current !== '') setTitleMeta((m) => (m !== null ? { ...m, branch: r.current } : m));
+      },
+      () => undefined,
+    );
+    conn.sessionsOf(r0).then(
+      (rows) => {
+        const sr =
+          rows.find((x) => x.liveSessionId === sessionId) ??
+          (journalId !== undefined && journalId !== '' ? rows.find((x) => x.id === journalId) : undefined);
+        if (sr !== undefined) setTitleMeta((m) => (m !== null ? { ...m, runs: sr.runs, steps: sr.steps, createdAt: sr.createdAt } : m));
+      },
+      () => undefined,
+    );
+    if (rootRemote && hostId !== undefined) {
+      conn.remoteHosts().then(
+        (hs) => {
+          const h = hs.find((x) => x.id === hostId);
+          if (h !== undefined) setTitleMeta((m) => (m !== null ? { ...m, hostName: h.name, deviceAddr: h.host, deviceState: h.state } : m));
+        },
+        () => undefined,
+      );
+    }
+    if (isSunx && sessionGroupId !== undefined && typeof conn.sunxGroups === 'function') {
+      conn.sunxGroups().then(
+        (gs) => {
+          const g = gs.find((x) => x.id === sessionGroupId);
+          if (g !== undefined) setTitleMeta((m) => (m !== null ? { ...m, group: g.name } : m));
+        },
+        () => undefined,
+      );
+    }
+  };
+  const metaTrigger = (el: HTMLElement): void => {
+    const anchor = (): void => {
+      const r = el.getBoundingClientRect();
+      setMetaPos({ x: Math.round(r.left), y: Math.round(r.bottom + 6) });
+    };
+    if (isTouchMode()) {
+      // 触摸无 hover:点击 toggle
+      if (metaOpen) setMetaOpen(false);
+      else {
+        anchor();
+        metaLoad();
+        setMetaOpen(true);
+      }
+      return;
+    }
+    metaArm();
+    if (metaOpen) return; // 已开:回入标题仅取消收卡计时,不重拉不重锚
+    metaTimers.current.open = window.setTimeout(() => {
+      anchor();
+      metaLoad();
+      setMetaOpen(true);
+    }, 250);
+  };
+  const metaLeave = (): void => {
+    if (isTouchMode()) return;
+    metaArm();
+    metaTimers.current.close = window.setTimeout(() => setMetaOpen(false), 180);
+  };
+  usePopOutsideClose(metaOpen, '.sx-title-meta-pop', '.chat-title', () => setMetaOpen(false));
   // 通道 Sunx 会话（sessionKind='sunx' + 通道聊天,2026-11-25 用户裁定「品行和工作区是在通道
   // 配置的,页面上不再支持配置,只可重命名会话」）：菜单按**普通通道会话**呈现——归档/重命名
   // 会话/复制会话 ID(平台聊天 id)/标记未读/复制路径,「编辑 Sunx」「复制 Sunx ID」退役
@@ -503,8 +618,19 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             </div>
           </div>
         ) : (
-          <span className="chat-title" data-tip={displayTitle} /* 2026-10-25 用户裁定:hover 只显完整会话名,不缀 sessionId/tokens/steps */
-            data-session-id={sessionId} /* 机器可读面(e2e openSessionId 解析锚点,视觉零影响) */>
+          <span className="chat-title"
+            /* 2026-12-10 用户裁定「hover 显示会话信息卡,手机上点击出现」:hover/点击触发标题
+                信息卡(内容=侧栏悬浮卡去标题头行);data-tip 文本提示随撤(同 hover 面双显打架) */
+            data-session-id={sessionId} /* 机器可读面(e2e openSessionId 解析锚点,视觉零影响) */
+            onMouseEnter={(e) => metaTrigger(e.currentTarget)}
+            onMouseLeave={metaLeave}
+            onClick={(e) => {
+              if (isTouchMode()) {
+                e.stopPropagation();
+                metaTrigger(e.currentTarget);
+              }
+            }}
+          >
             {/* 设备图标(2026-12-09 用户实测「远程项目的会话顶栏没有云图标」;2026-12-07 设备图标
                 全局统一裁定的顶栏补齐):远程工作区 Cloud/本地 Monitor,无根不显——项目下拉同款
                 分流(isRemoteRoot 谓词单点,禁手拼前缀) */}
@@ -577,6 +703,21 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
         {menu !== null && fixedTitle !== '' && (
           <SessionRowMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={menuItems} />
         )}
+        {/* 标题信息卡(2026-12-10 用户裁定:hover 显/触摸点击显;portal 挂 body——顶栏 overflow
+            无裁剪语义但 fixed 坐标系干净,SessionRowMenu 同族先例) */}
+        {metaOpen && metaPos !== null && (
+          <TitleMetaCard
+            pos={metaPos}
+            meta={titleMeta}
+            isChannelChat={isChannel}
+            chatId={channelChatId}
+            onEnter={() => {
+              if (metaTimers.current.close !== undefined) window.clearTimeout(metaTimers.current.close);
+              metaTimers.current.close = undefined;
+            }}
+            onLeave={metaLeave}
+          />
+        )}
         {editorMenu !== null && (
           <SessionRowMenu
             x={editorMenu.x}
@@ -622,3 +763,105 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
     </>
   );
 });
+
+/** 标题信息卡卡体(2026-12-10):侧栏会话悬浮卡(.sx-sess-card)同视觉语言**去会话标题头行**——
+ *  标题就在锚行,重复显形冗余;行序/图标/复制钮逐行对齐 SessionHoverCard(群组/聊天 id/远程设备
+ *  两行+状态标/工作区路径/分支/轮步[用量开关]/建档)。fixed 左对齐锚下(侧栏卡是右缘贴挂+垂直
+ *  居中,本卡随顶栏锚行);transform 复位走 .sx-title-meta-pop。 */
+function TitleMetaCard(props: {
+  readonly pos: { x: number; y: number };
+  readonly meta: {
+    rootPath?: string;
+    remotePath?: string;
+    branch?: string;
+    runs?: number;
+    steps?: number;
+    createdAt?: string;
+    group?: string;
+    hostName?: string;
+    deviceAddr?: string;
+    deviceState?: RemoteHostState;
+  } | null;
+  readonly isChannelChat: boolean;
+  readonly chatId?: string;
+  readonly onEnter: () => void;
+  readonly onLeave: () => void;
+}): JSX.Element {
+  const m = props.meta;
+  const remote = m?.rootPath !== undefined && m.rootPath !== '' && isRemoteRoot(m.rootPath);
+  const hostLabel = m?.hostName !== undefined && m.hostName !== '' ? m.hostName : t('Remote workspace', '远程工作区');
+  const usageOn = readUsageStats();
+  const stats: string[] = [];
+  if (usageOn && m?.runs !== undefined) stats.push(t(`${m.runs} run${m.runs === 1 ? '' : 's'}`, `${m.runs} 轮`));
+  if (usageOn && m?.steps !== undefined) stats.push(t(`${m.steps} step${m.steps === 1 ? '' : 's'}`, `${m.steps} 步`));
+  const chatId = props.chatId;
+  return createPortal(
+    <div className="sx-sess-card sx-title-meta-pop" style={{ left: props.pos.x, top: props.pos.y }} onMouseEnter={props.onEnter} onMouseLeave={props.onLeave}>
+      {m?.group !== undefined && m.group !== '' && (
+        <>
+          <div className="sx-sess-card-divider" role="separator" />
+          <div className="sx-sess-card-path">
+            <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{m.group}</span>
+          </div>
+        </>
+      )}
+      {props.isChannelChat && chatId !== undefined && chatId !== '' && (
+        <>
+          <div className="sx-sess-card-divider" role="separator" />
+          <div className="sx-sess-card-path" data-tip={chatId}>
+            <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{chatId}</span>
+            <CardCopy text={chatId} label={t('Copy chat ID', '复制聊天 ID')} />
+          </div>
+        </>
+      )}
+      {remote && (
+        <>
+          <div className="sx-sess-card-divider" role="separator" />
+          <div className="sx-sess-card-row">
+            <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{hostLabel}</span>
+            {m?.deviceState !== undefined && <RemoteStatusBadge state={m.deviceState} title={m.deviceAddr} />}
+          </div>
+          {m?.deviceAddr !== undefined && m.deviceAddr !== '' && (
+            <div className="sx-sess-card-row">
+              <Server size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>{m.deviceAddr}</span>
+            </div>
+          )}
+        </>
+      )}
+      {m?.rootPath !== undefined && m.rootPath !== '' && (
+        <>
+          <div className="sx-sess-card-divider" role="separator" />
+          <div className="sx-sess-card-path">
+            <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{remote ? (m.remotePath ?? m.rootPath) : m.rootPath}</span>
+            <CardCopy text={m.rootPath} label={props.isChannelChat ? t('Copy workspace path', '复制工作区路径') : t('Copy project path', '复制项目地址')} />
+          </div>
+        </>
+      )}
+      {m?.branch !== undefined && m.branch !== '' && (
+        <div className="sx-sess-card-row">
+          <GitBranch size={14} strokeWidth={1.75} />
+          <span>{m.branch}</span>
+          <CardCopy text={m.branch} label={t('Copy branch name', '复制分支名')} />
+        </div>
+      )}
+      {stats.length > 0 && (
+        <div className="sx-sess-card-row">
+          <Layers size={14} strokeWidth={1.75} />
+          <span>{stats.join(' · ')}</span>
+        </div>
+      )}
+      {m?.createdAt !== undefined && (
+        <div className="sx-sess-card-row">
+          <Clock size={14} strokeWidth={1.75} />
+          <span>{t(`created ${shortLocalTime(m.createdAt)}`, `创建于 ${shortLocalTime(m.createdAt)}`)}</span>
+        </div>
+      )}
+    </div>,
+    document.body,
+  );
+}
