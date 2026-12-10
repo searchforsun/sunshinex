@@ -100,14 +100,27 @@ const submitText = useCallback(
     const FREE_TEXT = new Set(['plan', 'compact', 'skills-rm']);
     const strictIllegal = (ARGLESS.has(cmdName) && argsAfter !== '') || (!ARGLESS.has(cmdName) && !FREE_TEXT.has(cmdName) && hasSecondCmdToken);
     const looksLikeCommand = !running && !hasImages && /^\/[a-z][\w-]*(\s|$)/i.test(trimmed) && !strictIllegal;
+    // 命令协议 mdlink（2026-12-10）：daemon 会系统层拦截执行——GUI 侧预判只用于「不做本地乐观回显」，
+    // 避免本地回显 + daemon 命令气泡双条。参数合法性口径与服务端 commandLineFromProtocol 同源。
+    const protoM = /^\s*\[[^\]\n]+\]\(cmd:([^)\s]+)\)(?:\s+([\s\S]*))?$/.exec(trimmed);
+    const protoName = (protoM?.[1] ?? '').toLowerCase();
+    const protoArgs = (protoM?.[2] ?? '').trim();
+    const protoStrictIllegal = protoName === ''
+      || (ARGLESS.has(protoName) && protoArgs !== '')
+      || (!ARGLESS.has(protoName) && !FREE_TEXT.has(protoName) && /(^|\s)\/[a-zA-Z][\w-]/.test(protoArgs));
+    const looksLikeProtocolCommand = !running && !hasImages && protoM !== null
+      && /^[a-z0-9][a-z0-9-]*$/.test(protoName) && !protoStrictIllegal;
     // 门控数据解析单点(2026-11-24 用户实测「发 / 系统命令不立即生效/显示」根修):/commands
     // 清单在途时**等它落定再判**,不再拿 null 当「非命令」静默降级纯文本——新会话接力窗
     // (建座即提交)必中:Chat 挂载与 /commands fetch 同拍,播种完成早于应答。/plan 当年为此
     // 修过硬编码旁路,其余命令仍中招。仅在「需要清单而清单未达」时走异步等待;其余路径保持
     // 原同步形态(编辑卡/待态时序锚不动的纪律)
-    const needsGate = looksLikeCommand && !isBuiltinPlan && cmdData === null && getCmdDataReady !== undefined;
+    const needsGate = (looksLikeCommand || looksLikeProtocolCommand) && !isBuiltinPlan && cmdData === null && getCmdDataReady !== undefined;
     const runWith = (cd: { commands: string[]; descriptions: Record<string, string>; supported: string[] } | null): Promise<void> => {
       const isCommand = looksLikeCommand ? isBuiltinPlan || (cd?.supported.some((c) => c.toLowerCase() === `/${cmdName}`) ?? false) : false;
+      // 协议命令=服务端 supported 清单内的整条 cmd 链接（daemon 拦截执行，不投模型）
+      const isProtocolCommand = looksLikeProtocolCommand && (cd?.supported.some((c) => c.toLowerCase() === `/${protoName}`) ?? false);
+      const commandish = isCommand || isProtocolCommand;
       const dispatch = (): Promise<void> => {
         if (running) return conn.sessionSteer(sessionId, trimmed, imgs).then(() => refreshQueued(), () => {});
         // 携图/命令/idle 三路:成功侧刷 chips(409 回退穿插时排队文本即时现身输入框上侧,2026-11-23
@@ -136,16 +149,18 @@ const submitText = useCallback(
       // 计划模式 arm 竞窗收口(2026-11-03):pill 乐观置选与 daemon setMode 异步在途的窗口内提交,
       // 先补 arm(快路径幂等恒 ok)再提交/入队,armed 拦截在 daemon submit 单点兜住;命令词不补。
       // 仅 plan 模式走「先 arm 后发」(微任务有序);非 plan 路径保持原同步形态(编辑卡/待态时序锚不动的纪律)
-      const ensureArm: Promise<void> = sessMode === 'plan' && !isCommand
+      const ensureArm: Promise<void> = sessMode === 'plan' && !commandish
         ? conn.setSessionMode(sessionId, 'plan').catch(() => undefined)
         : Promise.resolve();
       // G14.89 运行中入队不本地回显:气泡等轮收束自动发送时由 submit 回显(队列语义=还没发生);
       // idle 提交即发生,照旧回显。2026-11-29 用户裁定「同步命令先显气泡再出结果」:命令通道
       // 并入 idle 本地回显(daemon 的 journal user 行要等命令完成才落,期间无帧无气泡=用户以为
-      // 卡了);快照缺行由 onCommandPendingEcho 登记面在重播种后补显,双气泡由快照整替收敛
-      if (!running) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
+      // 卡了);快照缺行由 onCommandPendingEcho 登记面在重播种后补显,双气泡由快照整替收敛。
+      // 2026-12-10 协议命令例外：daemon 在 runCommand 起点就 pump user 行（即时气泡），本地
+      // 乐观回显会多一条——跳过本地回显，气泡只由服务端命令气泡提供。
+      if (!running && !isProtocolCommand) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
       let req: Promise<void>;
-      if (sessMode === 'plan' && !isCommand) req = ensureArm.then(dispatch);
+      if (sessMode === 'plan' && !commandish) req = ensureArm.then(dispatch);
       else req = dispatch();
       // /plan 系命令成功后同步 sessMode pill 显示(渲染层跟随,不改底层命令语义)
       if (/^\/plan\b/.test(trimmed) && !hasImages) {
@@ -156,7 +171,7 @@ const submitText = useCallback(
       }
       return req.then(
         () => {
-          if (!running && !isCommand) onAccepted?.();
+          if (!running && !commandish) onAccepted?.();
         },
         (err: unknown) => {
           setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
