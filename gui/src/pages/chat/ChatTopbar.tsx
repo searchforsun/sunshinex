@@ -708,6 +708,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
         {metaOpen && metaPos !== null && (
           <TitleMetaCard
             pos={metaPos}
+            label={displayTitle}
             meta={titleMeta}
             isChannelChat={isChannel}
             chatId={channelChatId}
@@ -764,12 +765,15 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
   );
 });
 
-/** 标题信息卡卡体(2026-12-10):侧栏会话悬浮卡(.sx-sess-card)同视觉语言**去会话标题头行**——
- *  标题就在锚行,重复显形冗余;行序/图标/复制钮逐行对齐 SessionHoverCard(群组/聊天 id/远程设备
- *  两行+状态标/工作区路径/分支/轮步[用量开关]/建档)。fixed 左对齐锚下(侧栏卡是右缘贴挂+垂直
- *  居中,本卡随顶栏锚行);transform 复位走 .sx-title-meta-pop。 */
+/** 标题信息卡卡体(2026-12-10):侧栏会话悬浮卡(.sx-sess-card)同视觉语言,**内容与菜单 hover 卡
+ *  完全一致**(2026-12-10 用户复裁定「把会话名称也显示出来吧,内容完全和菜单 hover 内容一致」
+ *  ——头行会话名+复制钮回归,此前「去标题头行」裁定作废);行序/图标/复制钮逐行对齐
+ *  SessionHoverCard(名/群组/聊天 id/远程设备两行+状态标/工作区路径/分支/轮步[用量开关]/建档)。
+ *  fixed 左对齐锚下(侧栏卡是右缘贴挂+垂直居中,本卡随顶栏锚行);transform 复位走
+ *  .sx-sess-card.sx-title-meta-pop(双类压回,单类会被 .sx-sess-card 声明序反杀)。 */
 function TitleMetaCard(props: {
   readonly pos: { x: number; y: number };
+  readonly label: string;
   readonly meta: {
     rootPath?: string;
     remotePath?: string;
@@ -797,6 +801,10 @@ function TitleMetaCard(props: {
   const chatId = props.chatId;
   return createPortal(
     <div className="sx-sess-card sx-title-meta-pop" style={{ left: props.pos.x, top: props.pos.y }} onMouseEnter={props.onEnter} onMouseLeave={props.onLeave}>
+      <div className="sx-sess-card-name">
+        {props.label}
+        <CardCopy text={props.label} label={t('Copy session name', '复制会话名')} />
+      </div>
       {m?.group !== undefined && m.group !== '' && (
         <>
           <div className="sx-sess-card-divider" role="separator" />

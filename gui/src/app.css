@@ -397,7 +397,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 
 /* G14.164 子智能体只读转录页(agent 标签体):页体=转录流容器(页头 G14.202 去除,v1 自绘转录行
    G14.213 换正主对话渲染件后退役——本块只留页壳三件) */
-.sx-agent-page { height: 100%; display: flex; flex-direction: column; min-height: 0; }.sx-agent-page-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; }
+.sx-agent-page { height: 100%; display: flex; flex-direction: column; min-height: 0; }.sx-agent-page-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; }.sx-agent-page-body { padding-left: max(12px, calc((100% - var(--chat-max) - 2 * var(--thread-gutter)) / 2 + 12px)); padding-right: max(12px, calc((100% - var(--chat-max) - 2 * var(--thread-gutter)) / 2 + 12px)); } /* 2026-12-10 用户裁定「子智能体侧栏要和主对话一样的三级动态宽度」:转录列吃同源 --chat-max 阶梯(.chat G14.55 同款对称内距承担限宽,滚动容器全宽口径;基础 12px 托底窄端) */
 
 
 /* ---- G8e T6 遗留页面样式波(G2-G7 测试钩子类族补全:Chat/Board/Files/DirPicker/token-gate
@@ -1166,8 +1166,10 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   white-space: pre-wrap; overflow-wrap: anywhere;
 }.entry-tool .tool-summary { display: flex; align-items: center; gap: 6px; color: var(--fg-tertiary); } /* 2026-11-14 用户裁定「工具行图标与文字同亮度,折叠暗/hover·展开亮」:行色 tertiary,svg 去 fg 固定改继承 */.entry-tool .tool-summary svg { color: inherit; }.entry-tool .tool-verb { color: inherit; }.entry-tool .tool-result-inline { color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.chat-title { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); cursor: default; } /* gap 8→5(2026-12-10 用户实测「设备图标离标题有点远」:顶栏图标贴标题) */.chat-more { margin-left: auto; }.chat-more-pop { top: 40px; right: 8px; }
 /* 标题信息卡(2026-12-10):sx-sess-card 同语言复位面——锚下左对齐(top=锚 bottom+6,不垂直居中),
-   行宽随内容(帽=视口;路径行沿侧栏卡惯例换行不省略,分支/轮步行 .sx-sess-card-row 自带省略) */
-.sx-title-meta-pop { transform: none; width: auto; min-width: 200px; max-width: min(320px, calc(100vw - 24px)); }
+   行宽随内容(帽=视口;路径行沿侧栏卡惯例换行不省略,分支/轮步行 .sx-sess-card-row 自带省略)。
+   2026-12-10 用户实测「怎么跑上边了」根修:单类覆盖与 .sx-sess-card 同特异性,声明序在其后恒输,
+   translateY(-50%) 未被复位=卡上移半高盖顶栏;提双类选择器压回 */
+.sx-sess-card.sx-title-meta-pop { transform: none; width: auto; min-width: 200px; max-width: min(320px, calc(100vw - 24px)); }
 
 /* ===== G10-C3c mermaid 围栏渲染 ===== */.mermaid-svg { margin: 4px 0; padding: 8px 10px; background: var(--surface-code); border-radius: var(--radius-md); overflow-x: auto; text-align: center; }.mermaid-svg svg { display: inline-block; margin: 0 auto; } /* G14.106 默认居中 */.mermaid-svg svg { max-width: 100%; }/* 流式草稿:软源码(无代码卡底/无头栏),闭合后换成 SVG */.mermaid-pending.mermaid-draft { margin: 4px 0; padding: 32px 10px; background: var(--surface-code); border: 1px dashed var(--border); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; } /* 流式草稿/成图在途:转圈占位(2026-11-07 用户裁定「改转圈,圈对图要够大,无文案」)——容器与成图卡同形,替换零跳变 */.mermaid-pending-spin { width: 24px; height: 24px; flex: none; animation: sx-spin 1s linear infinite; } /* SVG 圆环(2026-11-07 实测:界面放缩栅格化下 border 环 24px 走样成圆角方,12px 不触发——SVG 路径绘制与 border-radius 不同链,任何缩放下恒正圆) */
 .mermaid-pending-spin circle { fill: none; stroke-width: 2.5; }
@@ -1260,12 +1262,27 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    $/# 字形保宽+图标绝对覆盖(零漂移);气泡(无约束)=内联图标+名称。cmd/skill 仅气泡挂图标
    (/ 字形 ~4.5px 放不下任何可辨图标,输入框保留 accent 着色——物理极限裁定) */
 .hn-sym-ico { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-right: 3px; }
-/* absolute 图标的定位锚=token 自身(2026-12-09 用户实测「图标挤在开头且比名称靠下」根修:
-   relative 丢失时锚退化到 inputwrap,图标飞到输入框左上角) */
-.hn-agent, .hn-team { position: relative; color: var(--accent); }
-.sx-composer-highlight .hn-agent .hn-sym-t, .sx-composer-highlight .hn-team .hn-sym-t { color: transparent; }
-.sx-composer-highlight .hn-agent .hn-sym-ico, .sx-composer-highlight .hn-team .hn-sym-ico { position: absolute; left: 0; top: 50%; transform: translateY(-50%); margin: 0; }
-.hn-cmd .hn-sym-ico, .hn-skill .hn-sym-ico { color: var(--accent); }
+.hn-agent, .hn-team, .hn-cmd, .hn-skill { color: var(--accent); }
+/* 2026-12-09 用户裁定「参考会话芯片的正确实现」:图标 mask 画进透明字形框(字形框即图标位,
+   零侵占名称/零漂移)——绝对定位覆盖曾压字(用户实测「挤在开头」「侵占首字符」「贴在一起」)。
+   气泡(无镜像约束)=内联 .hn-sym-ico 图标+名称。$/# 字形 ~8px 容 10px 图标(±1px);
+   / 字形 ~4.5px 容 8px 图标(±1.75px) */
+.sx-composer-highlight .hn-agent .hn-sym-t, .sx-composer-highlight .hn-team .hn-sym-t {
+  color: transparent; background-color: var(--accent);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: 10px 10px; mask-size: 10px 10px;
+}
+.sx-composer-highlight .hn-agent .hn-sym-t { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8V4H8'/%3E%3Crect width='16' height='12' x='4' y='8' rx='2'/%3E%3Cpath d='M2 14h2'/%3E%3Cpath d='M20 14h2'/%3E%3Cpath d='M15 13v2'/%3E%3Cpath d='M9 13v2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8V4H8'/%3E%3Crect width='16' height='12' x='4' y='8' rx='2'/%3E%3Cpath d='M2 14h2'/%3E%3Cpath d='M20 14h2'/%3E%3Cpath d='M15 13v2'/%3E%3Cpath d='M9 13v2'/%3E%3C/svg%3E"); }
+.sx-composer-highlight .hn-team .hn-sym-t { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); }
+.sx-composer-highlight .hn-cmd .hn-sym-t, .sx-composer-highlight .hn-skill .hn-sym-t {
+  color: transparent; background-color: var(--accent);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: 8px 8px; mask-size: 8px 8px;
+}
+.sx-composer-highlight .hn-sym-t.hn-cmd { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/svg%3E"); }
+.sx-composer-highlight .hn-sym-t.hn-skill { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3C/svg%3E"); }
 
 /* G14.87:排队嵌入条(欢迎页 options-bar 同形——比卡窄 16px 居中、暗一档、上两角全圆下两角
  * 取直坐在输入卡顶,无独立卡感);行透明无边框,hover 显选中背景;折叠摘要行不推高 dock */.steer-queue {
