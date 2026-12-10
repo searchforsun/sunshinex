@@ -3,6 +3,7 @@ import { Archive, ChevronRight, Settings } from 'lucide-react';
 import { t, useLanguage } from '../i18n';
 import { SessionRow as SessionRowView, useConfirmOutsideCancel } from './project-menu-util';
 import { platformMeta } from '../channel-platforms';
+import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import type { ChannelSessionRow } from './use-menu-channels';
 
 /**
@@ -22,8 +23,9 @@ interface ChannelsSectionProps {
   readonly rows: ChannelSessionRow[] | null;
   /** 通道配置清单(2026-11-25 用户裁定「sunx 类型通道怎么不显示了」根修):组存在性改**配置
    *  驱动**——每条通道配置必有组(无会话=空组,项目组行同构),不再依赖容器会话档;可选=旧
-   *  测试桩零牵连(缺席=纯会话驱动,既有语义) */
-  readonly channels?: ReadonlyArray<{ id: string; name?: string; platform: ChannelSessionRow['platform'] }>
+   *  测试桩零牵连(缺席=纯会话驱动,既有语义)。root=通道绑定的项目根(2026-12-10 悬浮卡
+   *  工作区行数据源:'auto'=自动工作区回落容器 workspace) */
+  readonly channels?: ReadonlyArray<{ id: string; name?: string; platform: ChannelSessionRow['platform']; root?: string }>
   readonly activeSessionId: string;
   readonly runningIds: ReadonlySet<string>;
   readonly journalOfSession: ReadonlyMap<string, string>;
@@ -38,6 +40,11 @@ interface ChannelsSectionProps {
   readonly onOpenArchive?: () => void;
   /** 通道配置页跳转(2026-11-22 用户裁定「具体应用最右侧增加配置图标,跳转对应设置页」) */
   readonly onOpenSettings?: () => void;
+  /** 远程设备映射(2026-12-10 用户实测「远程项目的通道下 hover 地址不对」:通道会话实际跑在
+   *  通道配置的项目根,远程根行补设备行——与项目/sunx 行悬浮卡同语言):hostId→地址/状态/显示名 */
+  readonly hostAddrById?: Record<string, string>;
+  readonly hostStateById?: Record<string, 'ready' | 'idle' | 'connecting' | 'error'>;
+  readonly hostNameById?: Record<string, string>;
 }
 
 /** 域目录 → 聊天工作区完整路径（2026-11-22 用户裁定「悬浮卡既要显示会话 id,也要显示工作目录」）:
@@ -51,7 +58,7 @@ const workspaceOf = (domainDir: string | undefined): string | undefined => {
 
 export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSectionProps): JSX.Element | null {
   useLanguage(); // memo 响应面:语言同步(en→zh)强制重渲染,区块头标签随 t() 调用时求值归位
-  const { rows, channels, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, onOpenArchive, onOpenSettings } = props;
+  const { rows, channels, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, onOpenArchive, onOpenSettings, hostAddrById, hostStateById, hostNameById } = props;
   /** 分区折叠(本组件自持) */
   const [open, setOpen] = useState(true);
   /** 通道组开合(2026-11-22 项目式布局:缺省全展开,收起集自持——与项目 openSlugs 缺省收起刻意
@@ -209,6 +216,28 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                       const chatName = sr.chatTitle ?? sr.chatId;
                       const label = title;
                       const labelSub = chatName !== undefined && chatName !== '' ? chatName : undefined;
+                      // 悬浮卡工作区行(2026-12-10 用户实测「远程项目的通道下,菜单 hover 文件加地址不对,
+                      // 顶栏地址对」):行 root=通道域目录(本地容器路径)只作 attach 寻址;展示面用**通道
+                      // 配置绑定的项目根**(cfgRoot)——远程根行随卡补设备两行+状态标,与顶栏卡/项目行同形;
+                      // 'auto'(自动工作区)或配置缺席时回落域目录 workspace(既有语义)
+                      const cfgRoot = sr.channel !== undefined ? channels?.find((c) => c.id === sr.channel)?.root : undefined;
+                      const displayRoot = cfgRoot !== undefined && cfgRoot !== '' && cfgRoot !== 'auto' ? cfgRoot : workspaceOf(sr.root);
+                      const remoteHost = (() => {
+                        if (displayRoot === undefined || !isRemoteRoot(displayRoot)) return {};
+                        try {
+                          const hid = parseRemoteRoot(displayRoot).hostId;
+                          const addr = hostAddrById?.[hid];
+                          const st = hostStateById?.[hid];
+                          const nm = hostNameById?.[hid];
+                          return {
+                            ...(nm !== undefined && nm !== '' ? { hostName: nm } : {}),
+                            ...(addr !== undefined ? { deviceAddr: addr } : {}),
+                            ...(st !== undefined ? { deviceState: st } : {}),
+                          };
+                        } catch {
+                          return {};
+                        }
+                      })();
                       return (
                         <SessionRowView
                           key={sr.id}
@@ -221,7 +250,8 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                             createdAt: sr.createdAt,
                             chatId: sr.chatId, // 平台聊天会话标识(悬浮卡回退显示+复制)
                             chatTitle: sr.chatTitle, // 聊天名称(2026-11-24 裁定「hover 显示聊天名称」:单聊=人名/群聊=群名,缺席回落 chatId)
-                            rootPath: workspaceOf(sr.root), // 悬浮卡工作区行=完整 workspace 目录(2026-11-22 裁定;attach 仍走 sr.root 域目录)
+                            rootPath: displayRoot, // 悬浮卡工作区行=通道绑定的项目根(远程根行补设备行;attach 仍走 sr.root 域目录)
+                            ...remoteHost,
                           }}
                           updatedAt={sr.updatedAt}
                           active={active}

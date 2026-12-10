@@ -236,6 +236,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const [hostAddrById, setHostAddrById] = useState<Record<string, string>>(() => swrGet<Record<string, string>>(conn, 'menu:hostAddrById') ?? {});
   /** 主机连接状态 join(2026-12-07 用户裁定「hover 信息也显示连接状态」):hostId→池观测态,SWR 同族键 */
   const [hostStateById, setHostStateById] = useState<Record<string, 'ready' | 'idle' | 'connecting' | 'error'>>(() => swrGet<Record<string, 'ready' | 'idle' | 'connecting' | 'error'>>(conn, 'menu:hostStateById') ?? {});
+  /** 主机显示名映射(2026-12-10 通道行 hover 设备行用:通道会话行无 WorkspaceRow.hostName,
+   *  按 root 拆出的 hostId 查档名——与项目行「云+主机名」同语言) */
+  const [hostNameById, setHostNameById] = useState<Record<string, string>>(() => swrGet<Record<string, string>>(conn, 'menu:hostNameById') ?? {});
   /** 分支缓存镜像 ref(2026-11-07 用户实测「置顶/归档卡+Failed to fetch」根修):state 值原在
    *  loadWorkspaces 闭包与 effect deps 双现——每个分支应答都重跑全部加载请求=请求风暴,daemon
    *  忙时(会话运行中)同源 fetch 被重置=「Failed to fetch」+动作假卡。ref 直读即只拉一次 */
@@ -309,10 +312,17 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       (list) => {
         const map: Record<string, string> = {};
         const states: Record<string, 'ready' | 'idle' | 'connecting' | 'error'> = {};
+        const names: Record<string, string> = {};
         for (const h of list) {
           map[h.id] = h.host;
           states[h.id] = h.state;
+          names[h.id] = h.name;
         }
+        setHostNameById((prev) => {
+          const next = { ...prev, ...names };
+          swrSet<Record<string, string>>(conn, 'menu:hostNameById', next);
+          return next;
+        });
         setHostAddrById((prev) => {
           const next = { ...prev, ...map };
           swrSet<Record<string, string>>(conn, 'menu:hostAddrById', next);
@@ -1038,6 +1048,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             setArchiveOpen(true);
           }}
           onOpenSettings={() => onOpenExpose?.()} // 行尾配置图标(反馈轮 2026-11-30 通道移到远程控制处):改开远程访问弹窗(通道列在座)——原跳设置通道页已撤
+          hostAddrById={hostAddrById}
+          hostStateById={hostStateById}
+          hostNameById={hostNameById}
         />
         )}
         <PinnedSection

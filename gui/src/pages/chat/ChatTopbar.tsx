@@ -368,6 +368,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
     hostName?: string;
     deviceAddr?: string;
     deviceState?: RemoteHostState;
+    chatTitle?: string;
   } | null>(null);
   const metaTimers = useRef<{ open?: number; close?: number }>({});
   const metaArm = (): void => {
@@ -401,15 +402,33 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
       },
       () => undefined,
     );
-    conn.sessionsOf(r0).then(
-      (rows) => {
-        const sr =
-          rows.find((x) => x.liveSessionId === sessionId) ??
-          (journalId !== undefined && journalId !== '' ? rows.find((x) => x.id === journalId) : undefined);
-        if (sr !== undefined) setTitleMeta((m) => (m !== null ? { ...m, runs: sr.runs, steps: sr.steps, createdAt: sr.createdAt } : m));
-      },
-      () => undefined,
-    );
+    // 行数据源分流(2026-12-10 用户实测「顶栏地址对但缺少轮次和时间」):通道会话行不在
+    // sessionsOf(项目根) 列表里(行 root=通道域目录)——走 /channels/sessions 按 journalId/
+    // liveSessionId 查行,轮/步/建档+聊天名一并取;普通/sunx 会话仍 sessionsOf(root)
+    if (isChannel && typeof conn.channelSessions === 'function') {
+      conn.channelSessions().then(
+        (rows) => {
+          const sr =
+            (journalId !== undefined && journalId !== '' ? rows.find((x) => x.id === journalId) : undefined) ??
+            rows.find((x) => x.liveSessionId === sessionId);
+          if (sr !== undefined) {
+            const title = (sr as { chatTitle?: string }).chatTitle;
+            setTitleMeta((m) => (m !== null ? { ...m, runs: sr.runs, steps: sr.steps, createdAt: sr.createdAt, ...(title !== undefined && title !== '' ? { chatTitle: title } : {}) } : m));
+          }
+        },
+        () => undefined,
+      );
+    } else {
+      conn.sessionsOf(r0).then(
+        (rows) => {
+          const sr =
+            rows.find((x) => x.liveSessionId === sessionId) ??
+            (journalId !== undefined && journalId !== '' ? rows.find((x) => x.id === journalId) : undefined);
+          if (sr !== undefined) setTitleMeta((m) => (m !== null ? { ...m, runs: sr.runs, steps: sr.steps, createdAt: sr.createdAt } : m));
+        },
+        () => undefined,
+      );
+    }
     if (rootRemote && hostId !== undefined) {
       conn.remoteHosts().then(
         (hs) => {
@@ -786,6 +805,7 @@ function TitleMetaCard(props: {
     hostName?: string;
     deviceAddr?: string;
     deviceState?: RemoteHostState;
+    chatTitle?: string;
   } | null;
   readonly isChannelChat: boolean;
   readonly chatId?: string;
@@ -821,13 +841,16 @@ function TitleMetaCard(props: {
           </div>
         </>
       )}
-      {props.isChannelChat && chatId !== undefined && chatId !== '' && (
+      {props.isChannelChat && (m?.chatTitle ?? chatId) !== undefined && (m?.chatTitle ?? chatId) !== '' && (
         <>
           <div className="sx-sess-card-divider" role="separator" />
-          <div className="sx-sess-card-path" data-tip={chatId}>
+          <div className="sx-sess-card-path" data-tip={m?.chatTitle ?? chatId}>
             <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{chatId}</span>
-            <CardCopy text={chatId} label={t('Copy chat ID', '复制聊天 ID')} />
+            <span>{m?.chatTitle ?? chatId}</span>
+            {/* 聊天名缺席只剩 id 时才出复制钮(侧栏卡同口径:有名字时复制在会话名/菜单) */}
+            {m?.chatTitle === undefined && chatId !== undefined && chatId !== '' && (
+              <CardCopy text={chatId} label={t('Copy chat ID', '复制聊天 ID')} />
+            )}
           </div>
         </>
       )}

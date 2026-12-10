@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { setLanguage } from '../i18n';
+import { applyDeveloperMode } from '../developer-mode';
 import { ChannelsSection } from './project-menu-channels';
 import type { ChannelSessionRow } from './use-menu-channels';
 
@@ -159,5 +160,43 @@ describe('ChannelsSection(侧栏「通道」分组,项目式布局)', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(screen.getByLabelText('会话数 1')); // 展开
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  /** 2026-12-10 用户实测「远程项目的通道下,菜单 hover 文件加地址不对」:行 root=通道域目录(本地
+   *  容器路径)只作 attach 寻址;悬浮卡工作区行改显示**通道配置绑定的项目根**——远程根行随卡补
+   *  设备两行+状态(与顶栏卡/项目行同语言);'auto'/配置缺席回落域目录 workspace(既有语义) */
+  it('⑧悬浮卡工作区行:通道绑定远程项目根 → 远端路径+设备行,不是通道域目录;auto 回落域 workspace', () => {
+    applyDeveloperMode(true); // 信息卡 devGated(sunx 同款先例)
+    try {
+      const remote = renderSection([channelRow('j1')], {
+        channels: [{ id: 'feishu-1', name: '我的飞书', platform: 'feishu', root: 'ssh://h1/usr/local/games' }],
+        hostAddrById: { h1: 'root@192.168.10.110' },
+        hostStateById: { h1: 'ready' },
+        hostNameById: { h1: '192.168.10.110' },
+      });
+      const summary = remote.container.querySelector('.session-summary');
+      expect(summary).not.toBeNull();
+      fireEvent.mouseEnter(summary!);
+      const card = document.body.querySelector('.sx-sess-card');
+      expect(card).not.toBeNull();
+      expect(card!.textContent).toContain('/usr/local/games'); // 项目远端路径(URI 剥壳)
+      expect(card!.textContent).toContain('192.168.10.110'); // 设备名(hostNameById)
+      expect(card!.textContent).toContain('root@192.168.10.110'); // 档案地址串
+      expect(card!.textContent).not.toContain('channels/im-feishu'); // 不再是通道域目录
+      fireEvent.mouseLeave(summary!);
+      remote.unmount();
+      // auto(自动工作区):回落域目录 workspace(旧语义保留)
+      const auto = renderSection([channelRow('j2', { updatedAt: FIXED_TS + 1 })], {
+        channels: [{ id: 'feishu-1', name: '我的飞书', platform: 'feishu', root: 'auto' }],
+      });
+      const s2 = auto.container.querySelector('.session-summary');
+      fireEvent.mouseEnter(s2!);
+      const cards = document.body.querySelectorAll('.sx-sess-card');
+      expect(cards[cards.length - 1]!.textContent).toContain('/workspace');
+      fireEvent.mouseLeave(s2!);
+      auto.unmount();
+    } finally {
+      applyDeveloperMode(false);
+    }
   });
 });
