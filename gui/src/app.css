@@ -3569,12 +3569,16 @@ input.sx-setting-input { width: 100%; }
    主区隐藏右缘空白修复面(菜单关闭不渲染故本就无此现象)。
    ③拖宽卡根修:width/max-width 过渡在 sx-dragging 期整体撤——拖宽逐帧直写 style.width 曾被
    200ms 过渡追帧=渲染宽恒滞后光标(橡皮筋/卡);菜单拖宽同壳类,覆盖连带面。 */
+/* 2026-12-10 三修(用户实测「开合主对话时右侧侧栏边框处空白闪现」):flex-grow 过渡退役——
+   过渡期 grow 从 0/1 起步的那几帧,剩余空间**无主**会落在行尾(侧栏右侧)=那条空白。
+   改为主区恒 flex-grow:1(基础式 flex:1 已有),隐藏态只压 min-width/opacity:侧栏宽
+   (width/max-width 过渡)收缩多少,主区就自动吃掉多少剩余空间——两者天然同拍、行内永不
+   留白;隐藏稳态侧栏占满→剩余 0→主区 0 宽(不可见)。 */
 .sx-main {
-  transition: flex-grow var(--dur-basic) var(--ease-enter), opacity var(--dur-basic) var(--ease-enter),
-    min-width var(--dur-basic) var(--ease-enter);
+  transition: opacity var(--dur-basic) var(--ease-enter), min-width var(--dur-basic) var(--ease-enter);
 }
 .sx-shell.sx-main-hidden { --main-min-w: 0px; }
-.sx-shell.sx-main-hidden .sx-main { flex-grow: 0; flex-shrink: 1; flex-basis: 0%; min-width: 0; opacity: 0; }
+.sx-shell.sx-main-hidden .sx-main { min-width: 0; opacity: 0; }
 /* 2026-12-10 用户裁定「主对话关闭时用左侧菜单分割线调宽,不新增第二条分割线」:隐藏态本
    手柄照旧不渲染——调宽走菜单右缘(use-menu-resize 隐藏态上界),侧栏宽=视口−菜单随菜单
    拖动逐帧联动,右侧区域恒 ≥ 主栏最小宽+侧栏最小宽(636) */
