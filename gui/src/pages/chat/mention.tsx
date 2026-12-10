@@ -687,6 +687,21 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       if (!refLabels.has(`${sym}${id}`)) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
       const Icon = sym === '$' ? Bot : Users;
       const name = label !== undefined ? label : body;
+      // 未注册词(跨会话团队 id 等):原样文本但**保留点击跳转**(旧行为——id 直指实体,识别失败
+      // 不得断接线,2026-12-09 用户实测「气泡中的 # 团队无法识别了」回归修复)
+      if (!refLabels.has(`${sym}${id}`)) {
+        return (
+          <span
+            key={i}
+            className={`hn hn-${tk.kind}${open !== null ? ' hn-ref-link' : ''}`}
+            onClick={open !== null ? () => open(sym, id) : undefined}
+            onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
+            style={open !== null ? { cursor: 'pointer' } : undefined}
+          >
+            {tk.text}
+          </span>
+        );
+      }
       // 2026-12-09 输入框(镜像宽度硬约束):透明 $/# 字形保宽+图标覆盖;气泡(无约束):内联图标+名
       if (composer === true) {
         return (

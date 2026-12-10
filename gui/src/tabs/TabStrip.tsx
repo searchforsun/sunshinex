@@ -189,7 +189,8 @@ export function TabStrip(props: TabStripProps): JSX.Element {
   return (
     <div className="sx-tabstrip" ref={rootRef} style={stripStyle} data-tip={stripTitle} data-drag-band>
       {/* 2026-12-09 主区覆盖开关(2026-12-09 用户复裁定「放最左侧,在搜索钮左边」;2026-12-09 二轮
-          「图标用已有 [|] 同款,不要里面的箭头」:与窗控簇侧栏开关同一 PanelLeft 字形,态由 tooltip 区分):
+          「图标用已有 [|] 同款,不要里面的箭头」:与窗控簇侧栏开关同一 PanelLeft 字形,态由 tooltip 区分;
+          2026-12-10 用户实测「展开图标比之前的两个大」:14px 与菜单/窗控簇 [|] 全家族同尺寸同粗细):
           点击隐藏/还原主对话区,侧栏占满余宽 */}
       {mainToggle !== undefined && (
         <div style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}>
@@ -200,7 +201,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
             data-tip={mainToggle.hidden ? t('Show main chat', '显示主对话') : t('Cover main chat', '覆盖主对话')}
             onClick={mainToggle.onToggle}
           >
-            <PanelLeft size={15} strokeWidth={1.75} />
+            <PanelLeft size={14} strokeWidth={1.75} />
           </button>
         </div>
       )}

@@ -859,9 +859,10 @@ describe('对话流渲染:会话播种基线 + 事件续推(md/gfm)', () => {
     expect(screen.getByText('✻ dev started')).toBeDefined();
     expect(screen.getByText('Error: boom')).toBeDefined(); // P10:error 前缀归渲染面(与 TUI live/restore 同形)
     expect(document.querySelector('.entry-user')?.textContent).toContain('build the widget');
-    // 2026-10-25 裁定:tooltip 只显完整会话名(运行中标记归侧栏会话行圆点,顶栏不双显);id 走隐形属性
+    // 2026-10-25 裁定:id 走隐形属性;2026-12-10 f8eef523 裁定③:顶栏 data-tip 文本提示随撤
+    // (hover 信息卡同显打架)——钉退役防回归
     const tipEl = document.querySelector('.chat-title') as HTMLElement;
-    expect(tipEl.getAttribute('data-tip')).toBe('build the widget');
+    expect(tipEl.getAttribute('data-tip')).toBeNull();
     expect(tipEl.getAttribute('data-session-id')).toBe('s1'); // 夹具 id 原样镜像(真实面=sun-*,e2e openSessionId 持严格格式校验)
     unmount();
   });

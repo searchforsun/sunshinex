@@ -29,7 +29,7 @@ const GOLDEN_STANDARD = [
   'Current working directory (project root): /r',
   'When referencing a file in your reply, always output a Markdown link with the file name as the link text: for files inside the project workspace use a target relative to the project root with a leading ./ (for example [file.tsx](./src/file.tsx)); for files outside the workspace use the absolute path as the target (for example [notes.txt](D:/data/notes.txt)). The UI renders such links as clickable file references.',
   'When showing images in your reply with Markdown image syntax (![alt](path)), place them together at the end of the reply, after all the text, using the same path rules as file links; do not insert images between paragraphs.',
-  'Reference sessions, subagents, agent teams/members, and background commands as Markdown links with the display name as link text: [Title](session:<id>) (or sunx:<id>, channel:<id>, group:<id>), [Name](subagent:<task_id-or-label>), [Name](member:<name>), [Name](team:<team_id>), [Name](board:<task_id>), or [Name](bg:<task_id>). Plain paths are files. To inspect an id, glob the entity data containers (reported above) for <id>.jsonl (task logs: <id>.log) and read the hit. The UI renders these links as clickable chips.',
+  'Reference entities (kinds session/sunx/channel/group/subagent/team/member/board/bg) as Markdown links with the display name as text and the <kind>:<id> target — in your replies and user messages alike. Plain paths are files. To inspect an id: glob the entity data containers for <id>.jsonl (tasks: <id>.log); team data: teams/<session_id>/ in the session data dir (board.json).',
 ].join('\n');
 
 test('stableSegmentOf: kind 缺席与显式 standard 输出与基线逐字节相同（golden 回归锚）', () => {

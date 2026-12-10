@@ -121,10 +121,22 @@ export const IMAGE_PLACEMENT_LINE =
 
 /** 实体芯片引用行（2026-12-09 用户裁定三轮精简：「统一专业协议格式,路径解析匹配不稳定」——
  *  会话/群聊/子智能体/团队/任务/后台命令一律语义协议,磁盘路径=文件,两不打架；删路径示例与
- *  直读指引(dataDirLine 已承载转录位置)）：
+ *  直读指引(dataDirLine 已承载转录位置)）。
+ *  2026-12-10 四轮（用户裁定「明确如何格式化展示对应的团队,命令,任务,子智能体,会话等」+实测
+ *  反馈「模型知道规则却把团队/成员/任务写成纯文本反引号」）：升格为「每次提及一律 chip」祈使句
+ *  （表格/状态行在内,报告语境不再漏）；id→源文件取回指引修正实测事实——团队实体不在四容器按
+ *  <id>.jsonl 命名,而在会话数据域 teams/<session_id>/（board.json/events.jsonl）,原「glob 容器」
+ *  对团队类不成立。
+ *  2026-12-10 五轮（用户裁定「作用还包括识别和提及」）：补入向识别显式面——用户消息同形链接=
+ *  实体引用（same form）,出向提及+入向识别一句双向收口。
+ *  2026-12-10 六轮（用户裁定「不要那么细,不要给出示例,只说通用和抽象的概念即可」,二轮复裁定
+ *  所指=语境括号注「(tables/status lines included)/(same form)」也是细面）：六种 [Name](kind:…)
+ *  示例枚举退役改抽象规则（Markdown 链接/文本=显示名/目标=<kind>:<id>）+kind 词表；语境细分
+ *  收敛为「in your replies and user messages alike」一句（双向同形,不列举语境）；提及/识别/
+ *  划界/取回四面全保。仍单行恒英文,长度受 entity-ref-line.test <550 钉）：
  *  恒英文单语 */
 export const ENTITY_REF_LINE =
-  'Reference sessions, subagents, agent teams/members, and background commands as Markdown links with the display name as link text: [Title](session:<id>) (or sunx:<id>, channel:<id>, group:<id>), [Name](subagent:<task_id-or-label>), [Name](member:<name>), [Name](team:<team_id>), [Name](board:<task_id>), or [Name](bg:<task_id>). Plain paths are files. To inspect an id, glob the entity data containers (reported above) for <id>.jsonl (task logs: <id>.log) and read the hit. The UI renders these links as clickable chips.';
+  'Reference entities (kinds session/sunx/channel/group/subagent/team/member/board/bg) as Markdown links with the display name as text and the <kind>:<id> target — in your replies and user messages alike. Plain paths are files. To inspect an id: glob the entity data containers for <id>.jsonl (tasks: <id>.log); team data: teams/<session_id>/ in the session data dir (board.json).';
 
 /** 实体数据容器事实行（2026-12-09 用户裁定「可能设置了自定义文件地址」）：会话/任务原始文件的
  *  落位根随环境可自定义（SUNSHINEX_PROJECTS_DIR/SUNSHINEX_SUNX_DIR/SUNSHINEX_CHANNELS_DIR）——

@@ -1260,7 +1260,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    $/# 字形保宽+图标绝对覆盖(零漂移);气泡(无约束)=内联图标+名称。cmd/skill 仅气泡挂图标
    (/ 字形 ~4.5px 放不下任何可辨图标,输入框保留 accent 着色——物理极限裁定) */
 .hn-sym-ico { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-right: 3px; }
-.hn-agent, .hn-team { color: var(--accent); }
+/* absolute 图标的定位锚=token 自身(2026-12-09 用户实测「图标挤在开头且比名称靠下」根修:
+   relative 丢失时锚退化到 inputwrap,图标飞到输入框左上角) */
+.hn-agent, .hn-team { position: relative; color: var(--accent); }
 .sx-composer-highlight .hn-agent .hn-sym-t, .sx-composer-highlight .hn-team .hn-sym-t { color: transparent; }
 .sx-composer-highlight .hn-agent .hn-sym-ico, .sx-composer-highlight .hn-team .hn-sym-ico { position: absolute; left: 0; top: 50%; transform: translateY(-50%); margin: 0; }
 .hn-cmd .hn-sym-ico, .hn-skill .hn-sym-ico { color: var(--accent); }
@@ -3506,8 +3508,11 @@ input.sx-setting-input { width: 100%; }
 .sx-sidebar {
   width: var(--sb-w, 420px);
   /* 2026-12-09 [|] 主区开合平滑(用户裁定「支持平滑的打开和关闭主对话」):侧栏 width 过渡
-     与主区 flex-grow 过渡同拍(--dur-basic),覆盖/还原两侧逐帧连续 */
-  transition: width var(--dur-basic) var(--ease-enter);
+     与主区 flex-grow 过渡同拍(--dur-basic),覆盖/还原两侧逐帧连续。
+     2026-12-10 二修(用户实测「展开有长时间空白区」):max-width 一并入过渡——hidden 态护栏
+     曾从 fill 瞬跳回 fill−340(340px 预留),展开 t=0 侧栏瞬缩出空白;单元素插值吸收,与 width
+     同拍逐帧连续(中途护栏永不束宽:width(t)−max(t)=−P(Δ−340)≤0 恒成立) */
+  transition: width var(--dur-basic) var(--ease-enter), max-width var(--dur-basic) var(--ease-enter);
   /* 钳制单位归一(2026-10-28 zoom1.25 实测越界 375px 根修):100vw 解析=视觉视口宽,
      而 menu-occ/渲染结果均为本地 px(×zoom 才是视觉)——100vw 在 html zoom 下=innerWidth/zoom(再除 --ui-zoom 即双重除法,
      zoom1.25 实测抽屉压成 25px 细条)——fixed/流内元素 100%=包含块宽,天生本地单位免换算 */
@@ -3525,13 +3530,24 @@ input.sx-setting-input { width: 100%; }
    use-shell-layout(min 296 / max 视口−24,浮窗宽独立档 sunshinex.sidebarFloatWidth 不串分栏偏好) */
 
 /* 2026-12-09 用户裁定②「[|] 主区开合要平滑」:display:none 瞬切退役——主区 flex-grow+opacity
-   数值过渡(可插值,DOM 恒挂 Chat 状态零丢失),与侧栏 width 扩张同拍;手柄隐藏规则保留 */
+   数值过渡(可插值,DOM 恒挂 Chat 状态零丢失),与侧栏 width 扩张同拍;手柄隐藏规则保留。
+   2026-12-10 二修(用户实测「展开关闭有很长时间的空白区,不平滑」「左右拖侧栏分割线卡」):
+   ①壳级 @property --main-min-w 过渡退役——自定义属性动画=壳(整棵应用树)继承面逐帧全量
+   样式重算,200ms 过渡被拖成秒级爬行=「长时间空白区」根因。改为主区 min-width / 侧栏
+   max-width 各自**单元素**数值过渡(340px 预留在开合 t=0 的两处瞬跳由单元素插值吸收,
+   逐帧成本与既有 width 过渡同量级,零继承面放大)。
+   ②--main-min-w 静态落 0 保留(hidden 壳类):菜单护栏=100vw−sidebar−0=menuOcc 不再钳菜单,
+   主区隐藏右缘空白修复面(菜单关闭不渲染故本就无此现象)。
+   ③拖宽卡根修:width/max-width 过渡在 sx-dragging 期整体撤——拖宽逐帧直写 style.width 曾被
+   200ms 过渡追帧=渲染宽恒滞后光标(橡皮筋/卡);菜单拖宽同壳类,覆盖连带面。 */
 .sx-main {
-  transition: flex-grow var(--dur-basic) var(--ease-enter), opacity var(--dur-basic) var(--ease-enter);
+  transition: flex-grow var(--dur-basic) var(--ease-enter), opacity var(--dur-basic) var(--ease-enter),
+    min-width var(--dur-basic) var(--ease-enter);
 }
+.sx-shell.sx-main-hidden { --main-min-w: 0px; }
 .sx-shell.sx-main-hidden .sx-main { flex-grow: 0; flex-shrink: 1; flex-basis: 0%; min-width: 0; opacity: 0; }
-.sx-shell.sx-main-hidden .sx-sidebar { max-width: calc(100vw - var(--menu-occ, 0px)); }
 .sx-shell.sx-main-hidden .sx-resizer { display: none; }
+.sx-shell.sx-dragging .sx-sidebar { transition: none; }
 
 /* ===== 面板开合平滑(2026-11-18 用户裁定「应用的侧栏、菜单栏,下栏,展开和关闭要平滑效果」) =====
    三块此前均条件渲染(开=挂载/关=立即卸载),过渡无从跑起:宿主改用 useCollapseTransition——
