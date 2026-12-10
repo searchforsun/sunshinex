@@ -532,6 +532,9 @@ export class GuiDaemon {
       // 三态铸形在投影器，POST /ask/:pid/reply 内部方法同源）
       createSession: (root, o) => this.createSession(root, o),
       getSession: (id) => this.sessions.get(id),
+      // ⑨ 铸壳前 journal 反查（2026-12-10 用户实测「幻影通道组」根修）：GUI attach-by-id 已收编
+      // 旧 journal 时直用，不再铸 sunx 壳（壳出生即铸档，弃壳留残档）
+      getSessionByJournal: (journalId) => this.runtimeByJournal(journalId),
       attach: (id, journalId) => this.attach(id, journalId),
       releaseSession: (id) => this.releaseSession(id),
       activeSessionId: () => this.activeId(),

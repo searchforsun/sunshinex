@@ -372,6 +372,23 @@ test('⑨ 有绑定但运行时不在注册表:铸壳+attach journal 收编重�
   assert.ok(h2.acks[0]!.text.includes('已受理'));
 });
 
+test('⑨c 旧 journal 已在座(GUI 恢复链先收编):直用零铸壳,绑定翻新在座 id', async () => {
+  // 2026-12-10 用户实测「还是多了一个会话/幻影通道组」根修:重启后 binding.sessionId 失效,但 GUI
+  // attach-by-id 已把旧 journal 收编进在座运行时(id ≠ binding)——旧实现无条件铸壳,壳出生即铸档
+  // (meta 无 channel 键)被 attach 热命中丢弃,残档分裂幻影通道组。命中即在座直用,不铸壳不 attach
+  const h = makeHarness();
+  const live = Object.assign(makeRuntime({ journalId: 'j-live' }), { id: 'live-s' });
+  h.runtimes.set('live-s', live);
+  h.io.getSessionByJournal = (jid) => (jid === 'j-live' ? (live as unknown as SessionRuntime) : undefined);
+  h.bindings.upsert({ key: bindingKey('m1', 'c1'), sessionId: 'dead-s', journalId: 'j-live', updatedAt: 1 });
+  await h.router.handleInbound(mkMsg({ msgId: 'live1', text: '继续' }));
+  assert.equal(h.createCalls.length, 0, '零铸壳（壳出生即铸档,弃壳留残档）');
+  assert.deepEqual(h.attached, [], '不走 attach');
+  assert.equal(live.submits.length, 1, '提交落在在座运行时');
+  assert.equal(h.bindings.get(bindingKey('m1', 'c1'))!.sessionId, 'live-s', '绑定翻新到在座 id');
+  assert.ok(h.acks[0]!.text.includes('已受理'));
+});
+
 test('⑩ meta 通道标:新绑定会话 writeSessionMeta 落 channel 字段', async () => {
   const h = makeHarness();
   await h.router.handleInbound(mkMsg({ msgId: 'meta1' }));

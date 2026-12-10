@@ -12,7 +12,7 @@ import { ModelSwitcher } from '../model/catalog';
 import { SessionJournal, journalDisplayTitle, newSessionId, parseJournalFile, purgeSession, readSessionMeta, reduceJournal, sessionsDir, type JournalEvent } from '../session/journal';
 import { reduceSteerRows, reduceSegRows, crashWindowEntries, entriesToChainSteps } from '../session/seglog';
 import type { RestoredInterrupted } from '../session/wake';
-import { channelsContainerDir, projectsRoot, resolveDataDir, sunxContainerDir, sunxDomainDir, worktreeMainRootOf } from '../config/data-dir';
+import { projectsRoot, resolveDataDir, sunxDomainDir, worktreeMainRootOf } from '../config/data-dir';
 import { findSunxJournalOwner } from './sessions-list-handlers';
 import { validSessionId } from './session-id';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
@@ -667,35 +667,29 @@ function birthOnlyFile(dir: string, fileName: string): boolean {
  *  守卫从严(任一实质行/坏行/读失败即保留),历史实质档零风险。返回清除数(启动日志面) */
 export function sweepBirthOnlyJournals(): number {
   let removed = 0;
-  // 2026-12-10 用户实测「怎么又生成了一个通道」:通道/·sunx 容器域同样会留 birth-only 残档
-  // （收编清扫漏网/建壳后 attach 失败释放）,boot 零在座时一并清扫（真档有实质行,守卫从严不触）
-  const roots: string[] = [projectsRoot(), channelsContainerDir(), sunxContainerDir()];
-  for (const root of roots) {
-    let entries: fs.Dirent[];
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(projectsRoot(), { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  for (const ent of entries) {
+    if (!ent.isDirectory()) continue;
+    const dir = sessionsDir(path.join(projectsRoot(), ent.name, 'data'));
+    let files: string[];
     try {
-      entries = fs.readdirSync(root, { withFileTypes: true });
+      files = fs.readdirSync(dir);
     } catch {
       continue;
     }
-    for (const ent of entries) {
-      if (!ent.isDirectory()) continue;
-      const dir = sessionsDir(path.join(root, ent.name, 'data'));
-      let files: string[];
+    for (const f of files) {
+      if (!f.endsWith('.jsonl')) continue;
+      if (!birthOnlyFile(dir, f)) continue;
       try {
-        files = fs.readdirSync(dir);
+        fs.rmSync(path.join(dir, f), { force: true });
+        removed++;
       } catch {
-        continue;
-      }
-      for (const f of files) {
-        if (!f.endsWith('.jsonl')) continue;
-        if (!birthOnlyFile(dir, f)) continue;
-        const jid = f.slice(0, -'.jsonl'.length);
-        try {
-          purgeSession(path.join(root, ent.name, 'data'), jid); // 全家清（jsonl+meta/transcript 旁车,免幻影行）
-          removed++;
-        } catch {
-          /* 单文件失败不阻塞清扫 */
-        }
+        /* 单文件失败不阻塞清扫 */
       }
     }
   }
