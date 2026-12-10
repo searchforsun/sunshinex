@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { pathBasename } from '../../ui-util';
+import { revealMain } from '../../main-reveal';
 import { refContentConsume, refContentRegister, splitMentionTokens, tokenSpanAt } from './mention';
 
 /** composer 侧挂面(D32 第六批批F-7b 自 Chat.tsx 平移,行为零变化):文件标签「添加到会话」
@@ -34,6 +35,10 @@ useEffect(() => {
     // 2026-11-04 元素/终端片段引用:token 落输入框(⟦…⟧ 高亮芯片),全量内容入账本发送期展开;
     // 同步写全局注册表(refContentRegistry)——气泡/队列等无账本 prop 的渲染面 hover 取数源
     if (detail !== undefined && detail.kind === 'ref' && typeof detail.token === 'string' && detail.token !== '' && typeof detail.content === 'string') {
+      // 2026-12-10 用户裁定「侧栏文件/浏览器/终端添加到主对话时自动打开主对话」:主区被 [|]
+      // 覆盖时插入会静默落进看不见的输入框=点了没反应——main 目标落地即唤起主区(side 目标
+      // 在侧栏页签恒可见,不触发)。可见态=setState 同值短路,零副作用;空派发不进入不唤起
+      if (target === 'main') revealMain();
       const token: string = detail.token;
       refContents.current.set(token, detail.content);
       refContentRegister(token, detail.content);
@@ -44,15 +49,20 @@ useEffect(() => {
       // 2026-11-07 用户裁定:辅助会话圈选=追加(此前整替是误改,第二个片段加不进去):side/main
       // 同为追加——去尾空白+单空格接续;草稿内编号/私有账本由规范化随改随迁,多枚各归其位
       setInput((prev) => (prev.trim() === '' ? token : `${prev.replace(/\s+$/, '')} ${token}`));
-      inputRef.current?.focus();
+      // focus 入 rAF(2026-12-10):revealMain 唤起时主区尚 inert,同步 focus 落空——
+      // 渲染提交(摘 inert)后一帧再 focus+钉尾
       requestAnimationFrame(() => {
         const ta = inputRef.current;
-        if (ta !== null) ta.setSelectionRange(ta.value.length, ta.value.length);
+        if (ta === null) return;
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
       });
       return;
     }
     if (detail === undefined || typeof detail.text !== 'string' || detail.text === '') return;
     const text: string = detail.text;
+    // 2026-12-10 同裁定:主目标文本落地即唤起主区(空派发已在上一行早退,不唤起)
+    if (target === 'main') revealMain();
     // G14.211 短写 token(@文件名:L):全相对路径入账本,发送期 expandFileRefs 据此展开
     if (typeof detail.rel === 'string' && detail.rel !== '') {
       const base = detail.rel.split(/[\\/]/).pop() ?? detail.rel;
@@ -61,12 +71,14 @@ useEffect(() => {
     // 整条即 ref token(正文圈选 {text} 通道)同款不补尾随空格,光标贴芯片;分隔符半角空格(同上);
     // 2026-11-07 用户裁定:辅助会话圈选=追加(此前整替是误改,第二个片段加不进去);side/main 同构
     setInput((prev) => (prev.trim() === '' ? text : `${prev.replace(/\s+$/, '')} ${text}`));
-    inputRef.current?.focus();
     // G14.211 光标钉尾:focus 恢复的是 textarea 旧光标位(此前离开输入框时留在原处),
-    // 渲染提交后一帧再设到末尾——否则光标落回旧位=token 中间(「不挨着文件」)
+    // 渲染提交后一帧再设到末尾——否则光标落回旧位=token 中间(「不挨着文件」);
+    // focus 同入 rAF(2026-12-10):revealMain 唤起时主区尚 inert,同步 focus 落空
     requestAnimationFrame(() => {
       const ta = inputRef.current;
-      if (ta !== null) ta.setSelectionRange(ta.value.length, ta.value.length);
+      if (ta === null) return;
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
     });
   };
   window.addEventListener('sunshinex:insert-ref', onInsert);

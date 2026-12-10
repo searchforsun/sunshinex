@@ -26,6 +26,7 @@ import { useTabPersistence } from './use-tab-persistence';
 import { useAgentBuckets, useChatMemory, useShadowHydrationRefs, bindShadowHydration } from './use-agent-projections';
 import { useNavHistory } from './use-nav-history';
 import { installShortcutDispatcher, setShortcutsSuspended } from './shortcuts/dispatch';
+import { setMainRevealHandler } from './main-reveal';
 import { useRestoreLast } from './use-restore-last';
 import { useWindowDrag } from './window-shell';
 import { useAppLinks } from './use-app-links';
@@ -378,6 +379,9 @@ function AppShell(): JSX.Element {
   const openSession = (sessionId: string, root: string, journalId?: string, inheritWelcomeDraft = false, kindHint?: string): void => {
     setOpeningSession(null); // 冷开过渡面收口(attach 落定/在座直达都经此接位)
     setSchedulesMain(false); // 任何会话导航都关定时任务层(记录打开会话/侧栏点会话同路)
+    // 2026-12-10 用户裁定:会话导航落主区,主区被 [|] 覆盖时自动唤起(侧栏点会话/实体 chip/
+    // 记录打开会话全漏斗此点;可见态=同值短路零重渲染)
+    setMainHidden(false);
     // 同点关群聊页（2026-11-28 五轮复裁定「点击群组没有去掉会话的选中,再次点击该会话无法回到
     // 这个会话,还显示在群聊中」根修）：openSessionId 同值时关群 effect 不触发,必须在导航点关
     setGroupChatId(null);
@@ -514,6 +518,9 @@ function AppShell(): JSX.Element {
     console.error('[T4δ-BOUNCE]', new Error('bounce-stack').stack);
     setOpeningSession(null); // 回欢迎页=放弃在途冷开过渡面
     setSchedulesMain(false);
+    // 回欢迎面落主区:主区被 [|] 覆盖时唤起(2026-12-10 同裁定——侧栏归档/删除当前会话触发
+    // 本链时,欢迎页不能开在看不见的主区里)
+    setMainHidden(false);
     setCachedSeats([]); // 回欢迎页释放驻留 DOM(内存有界;再开走 chatMem 快路径)
     sessionRef.current = '';
     setOpenSessionId('');
@@ -639,6 +646,7 @@ function AppShell(): JSX.Element {
     }
     if (settingsOpen) closeSettings();
     if (a.kind === 'new-chat') {
+      setMainHidden(false); // 新对话落主区欢迎面,主区覆盖态先唤起(2026-12-10 裁定,同 menu 链)
       presetCompose(null);
       setPage('welcome');
       recordNav({ k: 'welcome' });
@@ -693,6 +701,14 @@ function AppShell(): JSX.Element {
       localStorage.setItem('sunshinex.mainHidden', mainHidden ? '1' : '0');
     } catch { /* 隐私模式降级:内存态生效 */ }
   }, [mainHidden]);
+
+  /** 2026-12-10 用户裁定「侧栏中文件/浏览器/终端添加到主对话时自动打开主对话」:主区覆盖态下
+   *  插入/开新对话/开会话类动作经 main-reveal 单点唤起主区(否则静默落进看不见的输入框=
+   *  点了没反应)。setMainHidden 恒稳,空依赖一次挂载;可见态调用=setState 同值短路零重渲染 */
+  useEffect(() => {
+    setMainRevealHandler((): void => setMainHidden(false));
+    return (): void => setMainRevealHandler(null);
+  }, []);
 
   /** 三栏几何簇(use-shell-layout 单点,2026-10-27 技术债轮 D53 批C-1 外提):视口跟踪/浮窗阈值/
    *  抽屉态/菜单与右栏渲染期钳制/占宽/拖宽手柄,判定序与裁定注释随码在钩子内 */
