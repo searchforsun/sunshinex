@@ -539,7 +539,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
       }
     }
     if (spans === undefined || spans.length === 0) {
-      const fresh = dayUnitSpans(gi, g.key, g.label, g.entries, hiddenKeys, office, isCommandEntry, isOfficeHiddenNotice);
+      const fresh = dayUnitSpans(gi, g.entries, hiddenKeys, office, isCommandEntry, isOfficeHiddenNotice);
       // 组重建但只有尾块变化时,未变块沿用旧 span 对象(UnitView memo bail-out)
       spans = oldSpans === undefined || oldEntries === undefined ? fresh : reuseUnchangedSpans(fresh, oldSpans, oldEntries, g.entries);
       cache.set(key, spans);
@@ -1243,13 +1243,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
    *  2026-11-19 滑动去重渲:回调以 useCallback 封存(滚动期依赖全稳)——配合下方 UnitView 的
    *  memo,切片换界时只渲染新进视口的块,已挂载块整段 bail-out */
   const renderUnit = useCallback((u: UnitSpan): ReactNode => {
-    if (u.kind === 'day') {
-      return (
-        <div key={u.key} className="chat-day-sep" role="separator" aria-label={u.label}>
-          {u.label}
-        </div>
-      );
-    }
+    // 日分隔行 2026-12-10 退役(用户裁定「去掉主对话日期行的写入」):day 块不再产生,渲染分支同步撤
     const groupEntries = dayGroupsRef.current[u.group]!.entries;
     if (u.kind === 'seg') {
       const segEntries = groupEntries.slice(u.start, u.end);

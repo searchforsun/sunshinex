@@ -83,7 +83,7 @@ function estOfEntry(entry: ChatEntry, kind: UnitKind): number {
 
 /**
  * 把某日分组切成块(镜像 DayGroupBlock 的节点装配循环):
- * - 日分隔符(label !== '')独立成首块;
+ * - 日分隔行 2026-12-10 退役(用户裁定去掉主对话日期行):不再产 day 块,日分组只作骨架缓存维度;
  * - 办公模式隐藏旁白整条跳过(不切断段);
  * - 命令三态行独立成块;
  * - 折叠段按「首条 hidden 态」分段(相异即断段);
@@ -91,8 +91,6 @@ function estOfEntry(entry: ChatEntry, kind: UnitKind): number {
  */
 export function dayUnitSpans(
   groupIndex: number,
-  groupKey: string,
-  label: string,
   entries: readonly ChatEntry[],
   hiddenKeys: ReadonlySet<string>,
   office: boolean,
@@ -100,7 +98,6 @@ export function dayUnitSpans(
   isOfficeHidden: (kind: ChatEntry['kind'], md: string) => boolean,
 ): UnitSpan[] {
   const out: UnitSpan[] = [];
-  if (label !== '') out.push({ key: `day:${groupKey}`, kind: 'day', group: groupIndex, start: 0, end: 0, label });
   let segStart = -1;
   let segHidden = false;
   const flushSeg = (end: number): void => {

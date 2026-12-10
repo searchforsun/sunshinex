@@ -883,7 +883,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   border-radius: var(--radius-sm);
   color: var(--fg-tertiary);
 }.entry-user .user-action:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
-/* 日期分隔行:居中灰小字(Codex 形) */.chat-day-sep { align-self: center; margin: 8px 0; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
+/* 日期分隔行样式 2026-12-10 退役(用户裁定去掉主对话日期行——写入端已不产 day 块) */
 /* 流区限宽 800 居中 + 条目距 16px。
    G14.55:限宽改由对称 padding 承担(滚动容器全宽)——滚动条贴主区右缘,不再随居中内容列内缩 */.chat {
   max-width: none;

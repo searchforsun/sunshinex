@@ -336,7 +336,7 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
     await waitFor(() => expect(document.querySelector('.entry-user .user-actions .sx-tip')?.getAttribute('data-tip')).toBe('Copied'));
   });
 
-  it('跨日条目间渲染一条居中日期分隔;同日不渲染', async () => {
+  it('主对话不渲染日期分隔行(2026-12-10 用户裁定「去掉主对话日期行的写入」;跨日/同日均无)', async () => {
     const { unmount } = render(
       <Chat
         conn={connOf([
@@ -349,17 +349,16 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
         sinkRef={sinkRef}
       />,
     );
-    // Codex 形:每个日组顶部一条(首组亦有)——两日两条
-    const seps = await screen.findAllByRole('separator');
-    expect(seps).toHaveLength(2);
-    expect(seps.every((el) => el.classList.contains('chat-day-sep'))).toBe(true);
+    await screen.findByText('b');
+    expect(document.querySelectorAll('.chat-day-sep')).toHaveLength(0);
+    expect(screen.queryAllByRole('separator')).toHaveLength(0);
     unmount();
     mountChat([
       { seq: 1, ts: DAY1, kind: 'user', md: 'a' },
       { seq: 2, ts: DAY1, kind: 'assistant', md: 'b' },
     ]);
     await screen.findByText('b');
-    expect(document.querySelectorAll('.chat-day-sep')).toHaveLength(1);
+    expect(document.querySelectorAll('.chat-day-sep')).toHaveLength(0);
   });
 });
 
