@@ -50,6 +50,10 @@ describe('refTokenAt($/# 触发令牌)', () => {
     expect(refTokenAt('#team', 2)).toEqual({ query: 't', from: 0, sym: '#' });
     expect(refTokenAt(' $dev', 4)).toEqual({ query: 'de', from: 1, sym: '$' });
   });
+  it('id 含下划线(team_<uuid>)整段进 query,不截断', () => {
+    const id = 'team_2dc026a4-4103-4b9a-a35f-2ed53ca28d0e';
+    expect(refTokenAt(`#${id}`, id.length + 1)).toEqual({ query: id, from: 0, sym: '#' });
+  });
   it('caret 前文窗口外的早前令牌不误触发(已空格收口)', () => {
     expect(refTokenAt('$devx 和 #team', 14)).toEqual({ query: 'team', from: 8, sym: '#' });
     expect(refTokenAt('$devx 和 ', 9)).toBeNull();
@@ -96,6 +100,10 @@ describe('unknownRefTokens(R5 未知引用聚合,只读对照缓存)', () => {
   });
   it('entries 空(从未拉到)=全部视为未知', () => {
     expect(unknownRefTokens('$devx', { agents: [], teams: [] })).toEqual(['$devx']);
+  });
+  it('下划线 id 整枚对照(不被截成 #team 误报)', () => {
+    const team = 'team_2dc026a4-4103-4b9a-a35f-2ed53ca28d0e';
+    expect(unknownRefTokens(`#${team} 跟进`, { agents: [], teams: [{ id: team, name: '智能体团队自测' }] })).toEqual([]);
   });
 });
 

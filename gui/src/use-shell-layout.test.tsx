@@ -21,12 +21,14 @@ function setViewport(px: number): void {
 
 afterEach(() => {
   cleanup();
+  // 菜单拖宽持久档跨用例隔离(拖宽用例 mouseup 会写 sunshinex.menuWidth)
+  localStorage.removeItem('sunshinex.menuWidth');
   // 删自有遮蔽属性,还原 jsdom 原型 getter(防跨用例泄漏)
   delete (window as { innerWidth?: unknown }).innerWidth;
 });
 
 /** 探针:deps 按 App.tsx useShellLayout 装配形态(page/settingsOpen/mainHidden 注入) */
-function Probe(props: { settingsOpen: boolean; page?: string; mainHidden?: boolean; onReveal?: () => void }): React.ReactElement {
+function Probe(props: { settingsOpen: boolean; page?: string; mainHidden?: boolean }): React.ReactElement {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
@@ -39,7 +41,6 @@ function Probe(props: { settingsOpen: boolean; page?: string; mainHidden?: boole
     settingsOpen: props.settingsOpen,
     openSessionId: '',
     mainHidden: props.mainHidden ?? false,
-    revealMain: props.onReveal ?? (() => undefined),
     tabCollapsed: false,
     tabWidth: 296,
     setTabStates,
@@ -59,6 +60,7 @@ function Probe(props: { settingsOpen: boolean; page?: string; mainHidden?: boole
       menu
       <aside ref={sidebarRef} data-testid="sb" />
       <button type="button" data-testid="resizer" onMouseDown={(e) => layout.startResize(e as never)} />
+      <button type="button" data-testid="menu-resizer" onMouseDown={(e) => layout.startMenuResize(e as never)} />
       <button type="button" data-testid="close-menu" onClick={() => layout.setMenuClosed(true)} />
     </div>
   );
@@ -143,22 +145,32 @@ describe('use-shell-layout 窄屏浮窗抽屉(2026-12-09 二轮裁定「最窄�
     expect(screen.getByTestId('menu').dataset.sidebarW).toBe('800');
   });
 
-  it('主区隐藏态分割线可拖(2026-12-10 用户裁定):首次移动唤起主区,上界=视口−菜单(合并宽)', () => {
-    setViewport(1200); // 停靠态(1200≥876):菜单 260 占宽,与浮窗分支隔离
-    let reveals = 0;
-    render(<Probe settingsOpen={false} page="chat" mainHidden={true} onReveal={() => { reveals += 1; }} />);
-    const resizer = screen.getByTestId('resizer');
-    const sb = screen.getByTestId('sb') as HTMLElement;
-    fireEvent.mouseDown(resizer, { clientX: 940 });
-    expect(reveals).toBe(0); // 只按下不移动:不唤起,零变化
-    fireEvent.mouseMove(window, { clientX: 980 }); // 向右拖 40(分割线右移=侧栏收窄)
-    expect(reveals).toBe(1); // 首次移动即唤起主区(收窄空间交给主区)
-    expect(sb.style.width).toBe('900px'); // 起拖基线=合并宽 1200−260=940,跟手 40
-    fireEvent.mouseMove(window, { clientX: 1030 });
-    expect(reveals).toBe(1); // 只唤起一次
-    expect(sb.style.width).toBe('850px');
+  it('主区隐藏态用菜单分割线调宽(2026-12-10 用户裁定):侧栏=视口−菜单联动,右侧区域恒≥636', () => {
+    setViewport(1200); // 停靠态:菜单基准 240..564(1200−340−296)
+    render(<Probe settingsOpen={false} page="chat" mainHidden={true} />);
+    const menuResizer = screen.getByTestId('menu-resizer');
+    const menu = screen.getByTestId('menu');
+    // 隐藏态侧栏占满余宽:1200−260=940 起
+    expect(menu.dataset.sidebarW).toBe('940');
+    fireEvent.mouseDown(menuResizer, { clientX: 460 });
+    fireEvent.mouseMove(window, { clientX: 560 }); // 右缘右移 100=菜单变宽 100 → 侧栏收窄 100
+    expect(menu.dataset.menuW).toBe('360');
+    expect(menu.dataset.sidebarW).toBe('840');
+    fireEvent.mouseMove(window, { clientX: 1400 }); // 狂拖贴右:上界钉 1200−340−296=564(右侧区域 636)
+    expect(menu.dataset.menuW).toBe('564');
+    // 右侧区域(侧栏)=1200−564=636 = 主对话最小宽 340 + 侧栏最小宽 296(还原主对话时都放得下)
+    expect(menu.dataset.sidebarW).toBe('636');
     fireEvent.mouseUp(window);
-    expect(sb.style.width).toBe('');
+  });
+
+  it('主区隐藏态右栏自身手柄不参与调宽(display:none + 早退,只有一条分割线)', () => {
+    setViewport(1200);
+    render(<Probe settingsOpen={false} page="chat" mainHidden={true} />);
+    const sb = screen.getByTestId('sb') as HTMLElement;
+    fireEvent.mouseDown(screen.getByTestId('resizer'), { clientX: 900 });
+    fireEvent.mouseMove(window, { clientX: 700 });
+    expect(sb.style.width).toBe(''); // 未接管:隐藏态该手柄零响应
+    fireEvent.mouseUp(window);
   });
 
   it('主区可见态拖宽上界=视口−菜单−主栏最小宽(既有口径不受隐藏态改动影响)', () => {

@@ -339,7 +339,9 @@ export function splitMentionTokens(text: string): MentionToken[] {
   // 2026-11-20 名称支(用户裁定「# $ 后面只跟上名称」):`#`/`$` + 中文起手名(群 5/6)——名称插入后
   // 在输入框/气泡里同样是整枚 token(高亮/整删/跳转);英文小写名已被既有 id 支覆盖,大写/含空格名
   // 插入侧回退 id(refPickLabel),故此处不放大写臂(#Title 行锚仍不误伤)
-  const re = /\[[^\]\n]+\]\([^()\s]+\)|@[\w./:\\-]+|⟦[^⟧]{1,120}⟧|(^|\s|(?<=[⟧】]))(\/[a-zA-Z][\w-]*)|(^|\s|(?<=[⟧】]))([$][A-Za-z][a-zA-Z0-9-]*|[#][a-z][a-zA-Z0-9-]*)|(^|\s|(?<=[⟧】]))([$#][\u4e00-\u9fa5][^\s#@/⟦⟧]{0,40})/g;
+  // id 词法含下划线（2026-12-10 用户实测「气泡/队列识别不了智能体团队」根修：团队 id 形如
+  // `team_<uuid>`，旧 `[a-zA-Z0-9-]*` 在 `_` 处截断成 `#team` → 查名失败、整枚 id 裸文上屏）
+  const re = /\[[^\]\n]+\]\([^()\s]+\)|@[\w./:\\-]+|⟦[^⟧]{1,120}⟧|(^|\s|(?<=[⟧】]))(\/[a-zA-Z][\w-]*)|(^|\s|(?<=[⟧】]))([$][A-Za-z][a-zA-Z0-9_-]*|[#][a-z][a-zA-Z0-9_-]*)|(^|\s|(?<=[⟧】]))([$#][\u4e00-\u9fa5][^\s#@/⟦⟧]{0,40})/g;
   const out: MentionToken[] = [];
   let last = 0;
   for (const m of text.matchAll(re)) {
@@ -680,9 +682,11 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const label = refLabels.get(`${sym}${id}`);
       const open = refOpenHandler;
       // 2026-12-09 用户裁定「$/# 图标前缀(机器人/团队),统一蓝色,图标区分」+三轮「参考会话芯片
-      // 的正确实现」:图标 mask 画进透明字形框(字形框即图标位,±1px,不侵占名称——绝对定位
-      // 覆盖曾压字 6px)。仅注册目录/本会话实时实体命中(refLabels)渲染;未注册词(mid-typing
-      // 半截名/跨会话 id)原样但保留点击跳转(识别失败不断接线)。
+      // 的正确实现」:图标 mask 画进透明字形框(字形框即图标位,不侵占名称——绝对定位覆盖曾压字
+      // 6px)。2026-12-10 用户实测「输入框内图标怎么那么小」:字形 border-box 裁掉 mask 外沿,
+      // CSS 侧用水平 padding+等量负 margin 扩绘制盒(advance 不变,镜像零漂移)到 12px。
+      // 仅注册目录/本会话实时实体命中(refLabels)渲染;未注册词(mid-typing 半截名/跨会话 id)
+      // 原样但保留点击跳转(识别失败不断接线)。
       if (!refLabels.has(`${sym}${id}`)) {
         return (
           <span
@@ -703,7 +707,6 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
           <span
             key={i}
             className={`hn hn-${tk.kind}${open !== null ? ' hn-ref-link' : ''}`}
-            title={label !== undefined ? tk.text : undefined}
             onClick={open !== null ? () => open(sym, id) : undefined}
             onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
             style={open !== null ? { cursor: 'pointer' } : undefined}
@@ -717,7 +720,6 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
         <span
           key={i}
           className={`hn hn-${tk.kind}${open !== null ? ' hn-ref-link' : ''}`}
-          title={label !== undefined ? tk.text : undefined}
           onClick={open !== null ? () => open(sym, id) : undefined}
           onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
           style={open !== null ? { cursor: 'pointer' } : undefined}
@@ -728,13 +730,12 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       );
     }    if (tk.kind === 'cmd' || tk.kind === 'skill') {
       // 2026-12-09 用户裁定:命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关——
-      // 位置判型曾把行首技能渲成 ⌘ 命令=混乱);输入框内不挂图标(2026-12-09 二轮「贴在一起」:
-      // / 字形仅 ~4.5px,任何可辨图标必吃首字符——物理极限,保留 accent 着色即可);气泡无镜像
-      // 约束,渲染 14px 内联图标+词(斜杠不显形)
+      // 位置判型曾把行首技能渲成 ⌘ 命令=混乱);气泡无镜像约束,渲染 14px 内联图标+词。
       const word = tk.text.slice(1);
       const iconKind = slashIconResolver?.(word, tk.kind) ?? null;
       if (iconKind === null) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
-      // 输入框(镜像宽度硬约束):图标 mask 画进透明 / 字形框(±1.75px,不侵占首字符);
+      // 输入框(镜像宽度硬约束):图标 mask 画进透明 / 字形框——同 $/# 手法,padding+负 margin
+      // 扩绘制盒到 10px(advance 不变);/ 字形仅 ~4.6px,右侧仍会压首字符 bearing ~2px。
       if (composer === true) {
         return (
           <span key={i} className={`hn hn-${tk.kind}`}>

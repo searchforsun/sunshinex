@@ -735,8 +735,6 @@ function AppShell(): JSX.Element {
     settingsOpen,
     openSessionId,
     mainHidden,
-    // 2026-12-10 用户裁定「主对话关闭时也能调分割线」:隐藏态起拖首次移动唤起主区(壳级单点复用)
-    revealMain: revealMainStable,
     tabCollapsed: tabState.collapsed,
     tabWidth: tabState.width,
     setTabStates,

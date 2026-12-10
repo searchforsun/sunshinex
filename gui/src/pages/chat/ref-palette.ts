@@ -60,7 +60,8 @@ export interface RefItem extends RefEntry {
 export function refTokenAt(text: string, caret: number): RefPal | null {
   // $ 域放开大写首字符(2026-11-28 七轮「普通会话输入框 $ 没有高亮」同源:在册 id 允许大写,
   // Developer 型 id 触发/高亮/对照三面一致);# 域保持小写首字符(#L30/#Title 不误伤,代码校验)
-  const m = /(^|\s)([$#])([A-Za-z][a-zA-Z0-9-]*)?$/.exec(text.slice(0, Math.max(0, caret)));
+  // id 词法含下划线（团队 id `team_<uuid>` 粘贴/编辑补全不截断，与 splitMentionTokens 同源）
+  const m = /(^|\s)([$#])([A-Za-z][a-zA-Z0-9_-]*)?$/.exec(text.slice(0, Math.max(0, caret)));
   if (m === null) return null;
   const sym = m[2] === '#' ? '#' : '$';
   const query = m[3] ?? '';
@@ -164,7 +165,7 @@ export function unknownRefTokens(text: string, entries: RefEntries): string[] {
   }
   const out: string[] = [];
   // $ 域放开大写首字符(与 splitMentionTokens/refTokenAt 七轮同源):Developer 型 id 也纳入对照
-  for (const m of text.matchAll(/(^|\s)(\$[A-Za-z][a-zA-Z0-9-]*|[#][a-z][a-z0-9-]*)/g)) {
+  for (const m of text.matchAll(/(^|\s)(\$[A-Za-z][a-zA-Z0-9_-]*|[#][a-z][a-z0-9_-]*)/g)) {
     const tok = m[2] ?? '';
     if (ids.has(tok.slice(1)) || names.has(tok.slice(1))) continue;
     if (!out.includes(tok)) out.push(tok);

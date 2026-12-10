@@ -21,11 +21,9 @@ export interface ShellLayoutDeps {
   readonly page: string;
   readonly settingsOpen: boolean;
   readonly openSessionId: string;
-  /** 2026-12-09 主区覆盖态([|] 开关):true=主对话区隐藏,右栏占满余宽(拖宽手柄停用) */
+  /** 2026-12-09 主区覆盖态([|] 开关):true=主对话区隐藏,右栏占满余宽(侧栏拖宽手柄停用;
+   *  调宽走左侧菜单分割线,见 useMenuResize 隐藏态上界) */
   readonly mainHidden: boolean;
-  /** 2026-12-10 用户裁定「主对话关闭时也能调分割线宽度」:隐藏态起拖首次移动即唤起主区
-   *  (拖拽=把主对话的宽度交给分割线,侧栏收窄的空间由主区补上,不留空白) */
-  readonly revealMain: () => void;
   /** 会话标签态的两项几何入参(width=持久宽,collapsed=折叠) */
   readonly tabCollapsed: boolean;
   readonly tabWidth: number;
@@ -66,7 +64,7 @@ interface ShellLayout {
 const NARROW_DRAWER_BP = 480;
 
 export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
-  const { shellRef, sidebarRef, resizeCleanupRef, page, settingsOpen, openSessionId, mainHidden, tabCollapsed, tabWidth, setTabStates, revealMain } = deps;
+  const { shellRef, sidebarRef, resizeCleanupRef, page, settingsOpen, openSessionId, mainHidden, tabCollapsed, tabWidth, setTabStates } = deps;
 
   /** 视口宽跟踪(2026-10-23 越视口修复的数据源):持久宽只在拖拽中钳制,窗口缩窄/换页后
    *  渲染态从不重钳——残留宽令 .sx-menu 被 max-width 挤成缝隙、三栏行整体溢出视口。
@@ -118,7 +116,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   /** G12 左栏宽度可调(use-menu-resize 单点):菜单宽与拖宽手柄逻辑见钩子;占宽 thunk 延迟求值
    *  (sidebarOccupied 在本链后段才成值,箭头体消费时已定义)。2026-12-09 浮窗抽屉=覆盖层,
    *  拖宽帽放宽为视口−24(floatMode 传入) */
-  const { menuWidth, startMenuResize } = useMenuResize(shellRef, () => sidebarOccupied, menuFloating);
+  const { menuWidth, startMenuResize } = useMenuResize(shellRef, () => sidebarOccupied, menuFloating, mainHidden);
   /** 菜单关闭态(手动点品牌收起/<856 自动关;顶栏 logo 重开) */
   const [menuClosed, setMenuClosed] = useState(false);
   const closeMenuDrawer = (): void => {
@@ -198,18 +196,16 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
    *  style 的 vdom diff 前后相等不回写,直写值得以存续。sessionId 起拖时定格(拖拽中会话
    *  切换属病态,不追)。G14.2xx 起拖基线取「当前渲染宽」:状态可能滞留护栏外(先拖宽菜单
    *  再拖本边条),不取渲染宽则向窄拖先空走死区。
-   *  2026-12-10 用户裁定「主对话关闭时也能调分割线宽度,侧栏宽应覆盖主对话+侧栏合并宽」:
-   *  fromHidden=起拖时主区被 [|] 覆盖——上界放宽为 视口−菜单(合并宽,不留 340 预留),
-   *  上界内任意位置可拖;首次移动即唤起主区(拖拽语义=把主对话宽度交给分割线,收窄出的
-   *  空间由主区补上,不留空白),内联宽先行落位再唤起(同帧无中间绘制=分割线不跳)。 */
-  const startResize = (e: ReactMouseEvent<HTMLDivElement>, fromHidden = mainHidden): void => {
+   *  2026-12-10 用户裁定「主对话关闭时用左侧菜单分割线调宽,不新增第二条分割线」:
+   *  隐藏态本手柄不渲染(CSS display:none)且此处早退——调宽走 useMenuResize(菜单右缘),
+   *  侧栏占满余宽随菜单宽联动(见 use-menu-resize 隐藏态上界)。 */
+  const startResize = (e: ReactMouseEvent<HTMLDivElement>): void => {
     if (tabCollapsed || (page !== 'chat' && page !== 'welcome')) return;
+    if (mainHidden) return; // 主区覆盖态:分割线由左菜单右缘承担(2026-12-10 复裁定)
     e.preventDefault(); // 拖宽期间禁原生文本选择拖选(G8e 终审 B;.sx-resizer 另挂 user-select:none)
     const el = e.currentTarget;
     el.classList.add('active');
     const startX = e.clientX;
-    // 合并宽上界(隐藏态起拖专用):视口本地宽−菜单占宽;本地/zoom 归一契约同下
-    const mergedCap = (): number => window.innerWidth / zoomScale() - menuOccW;
     // 拖拽上界:分栏=预留主栏最小宽(菜单已关口径同 sidebarRenderW);浮窗抽屉(2026-12-09 用户
     // 裁定「浮窗可随意调宽,有最大最小宽度」)=覆盖层不占布局宽,帽放宽为视口−24(留点外关闭边),
     // 下限 296 在 setWidth/floatWidth 单点。视口项 /zoomScale 归一;菜单让宽/主栏最小宽
@@ -218,31 +214,22 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
     const cap = (): number =>
       sidebarFloating
         ? window.innerWidth / zoomScale() - 24
-        : fromHidden
-          ? mergedCap()
-          : window.innerWidth / zoomScale() - menuOccW - MAIN_MIN_WIDTH;
-    // 起拖基线取「当前渲染宽」(G14.2xx 纪律):浮窗=floatWidth 持久值/缺省,分栏=持久宽钳制,
-    // 隐藏态起拖=当前占满宽(mergedCap;dragging 期 CSS 放宽 max-width 使直写不输给护栏)
-    const curW = sidebarFloating ? floatClampedW : fromHidden ? mergedCap() : Math.min(tabWidth, cap());
+        : window.innerWidth / zoomScale() - menuOccW - MAIN_MIN_WIDTH;
+    // 起拖基线取「当前渲染宽」(G14.2xx 纪律):浮窗=floatWidth 持久值/缺省,分栏=持久宽钳制
+    const curW = sidebarFloating ? floatClampedW : Math.min(tabWidth, cap());
     const startWidth = Math.min(curW, cap());
     let next = startWidth;
-    let revealed = !fromHidden;
-    shellRef.current?.classList.add('sx-dragging'); // 拖拽期 iframe 指针事件让位+护栏放宽(见 CSS .sx-dragging)
+    shellRef.current?.classList.add('sx-dragging', 'sx-sb-drag'); // 拖拽期 iframe 指针让位+侧栏过渡停用(见 CSS)
     const sessionId = page === 'welcome' ? WELCOME_TAB_SEAT : openSessionId; // 草稿座宽度档(常量单点,App 座同源)
     const onMove = (ev: MouseEvent): void => {
       // G14.2xx 用户裁定:无固定最大宽,但受触底约束——分栏=中栏最小宽,浮窗=视口−24。
       // zoom 契约:clientX/startX 与上界均为视觉 px,宽度状态是本地 px——delta 与上界同 /zoomScale()
       next = Math.max(MIN_TAB_WIDTH, Math.min(cap(), startWidth + (startX - ev.clientX) / zoomScale()));
-      // 内联宽先行(同步);隐藏态首次移动再唤起主区(React 提交后 --sb-w 换值不会盖过内联宽)
       if (sidebarRef.current !== null) sidebarRef.current.style.width = `${next}px`;
-      if (!revealed) {
-        revealed = true;
-        revealMain();
-      }
     };
     const stop = (): void => {
       el.classList.remove('active');
-      shellRef.current?.classList.remove('sx-dragging');
+      shellRef.current?.classList.remove('sx-dragging', 'sx-sb-drag');
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', stop);
       resizeCleanupRef.current = null;
@@ -256,10 +243,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
           localStorage.setItem('sunshinex.sidebarFloatWidth', String(next));
         } catch { /* 隐私模式降级:内存态生效 */ }
       } else {
-        // 隐藏态起拖落态钳到「合并宽−主栏最小宽」:主区已唤起,渲染护栏(width≤视口−菜单−340)
-        // 生效——终值与渲染同口径,持久档不留超出护栏的虚宽(收尾由 CSS 过渡补一帧平滑)
-        const finalW = fromHidden ? Math.min(next, Math.max(MIN_TAB_WIDTH, mergedCap() - MAIN_MIN_WIDTH)) : next;
-        setTabStates((s) => setWidth(s, sessionId, Math.round(finalW)));
+        setTabStates((s) => setWidth(s, sessionId, next));
       }
     };
     resizeCleanupRef.current = stop;
