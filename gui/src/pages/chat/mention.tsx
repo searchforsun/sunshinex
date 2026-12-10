@@ -679,16 +679,10 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const id = refIds.get(`${sym}${body}`) ?? body;
       const label = refLabels.get(`${sym}${id}`);
       const open = refOpenHandler;
-      // 2026-12-09 用户裁定「$/# 图标前缀(机器人/团队),团队统一蓝色,用图标区分」：透明符号
-      // 字形保宽(composer 镜像零漂移,file token 同手法)+14px 图标覆盖,显形文本剥符号只留名;
-      // 契约不变(token 原文/发送期展开/点击跳转均照旧)。
-      // 2026-12-09 二轮「图标也在选中后才显示」(与 @ 同口径):仅注册目录/本会话实时实体命中
-      // (refLabels)渲染图标;未注册词(mid-typing 半截名/普通 $var/#词)原样着色文本
-      if (!refLabels.has(`${sym}${id}`)) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
-      const Icon = sym === '$' ? Bot : Users;
-      const name = label !== undefined ? label : body;
-      // 未注册词(跨会话团队 id 等):原样文本但**保留点击跳转**(旧行为——id 直指实体,识别失败
-      // 不得断接线,2026-12-09 用户实测「气泡中的 # 团队无法识别了」回归修复)
+      // 2026-12-09 用户裁定「$/# 图标前缀(机器人/团队),统一蓝色,图标区分」+三轮「参考会话芯片
+      // 的正确实现」:图标 mask 画进透明字形框(字形框即图标位,±1px,不侵占名称——绝对定位
+      // 覆盖曾压字 6px)。仅注册目录/本会话实时实体命中(refLabels)渲染;未注册词(mid-typing
+      // 半截名/跨会话 id)原样但保留点击跳转(识别失败不断接线)。
       if (!refLabels.has(`${sym}${id}`)) {
         return (
           <span
@@ -702,7 +696,8 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
           </span>
         );
       }
-      // 2026-12-09 输入框(镜像宽度硬约束):透明 $/# 字形保宽+图标覆盖;气泡(无约束):内联图标+名
+      const Icon = sym === '$' ? Bot : Users;
+      const name = label !== undefined ? label : body;
       if (composer === true) {
         return (
           <span
@@ -713,8 +708,7 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
             onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
             style={open !== null ? { cursor: 'pointer' } : undefined}
           >
-            <span className="hn-sym-t" aria-hidden="true">{sym}</span>
-            <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
+            <span className="hn-sym-t hn-ico-mask" aria-hidden="true">{sym}</span>
             {name}
           </span>
         );
@@ -732,15 +726,23 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
           {name}
         </span>
       );
-    }
-    if (tk.kind === 'cmd' || tk.kind === 'skill') {
+    }    if (tk.kind === 'cmd' || tk.kind === 'skill') {
       // 2026-12-09 用户裁定:命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关——
       // 位置判型曾把行首技能渲成 ⌘ 命令=混乱);输入框内不挂图标(2026-12-09 二轮「贴在一起」:
       // / 字形仅 ~4.5px,任何可辨图标必吃首字符——物理极限,保留 accent 着色即可);气泡无镜像
       // 约束,渲染 14px 内联图标+词(斜杠不显形)
       const word = tk.text.slice(1);
       const iconKind = slashIconResolver?.(word, tk.kind) ?? null;
-      if (composer === true || iconKind === null) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
+      if (iconKind === null) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
+      // 输入框(镜像宽度硬约束):图标 mask 画进透明 / 字形框(±1.75px,不侵占首字符);
+      if (composer === true) {
+        return (
+          <span key={i} className={`hn hn-${tk.kind}`}>
+            <span className={`hn-sym-t hn-${iconKind}`} aria-hidden="true">/</span>
+            {word}
+          </span>
+        );
+      }
       const Icon = iconKind === 'cmd' ? Command : Sparkles;
       return (
         <span key={i} className={`hn hn-${tk.kind}`}>
