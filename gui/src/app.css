@@ -983,12 +983,12 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .sx-composer-inputwrap .sx-composer-input { display: block; vertical-align: top; }
 /* IME 组字期:隐高亮层,textarea 实色显组字串(否则 transparent-text 把候选确认前字迹藏掉) */
 .sx-composer-inputwrap.is-composing .sx-composer-highlight { visibility: hidden; }
-.sx-composer-highlight .hn { padding: 0; }.sx-composer-highlight .hn-cmd, .sx-composer-highlight .hn-skill { color: var(--accent); }
+.sx-composer-highlight .hn { padding: 0; }.sx-composer-highlight .hn-cmd, .sx-composer-highlight .hn-skill { color: var(--accent); font-weight: 400; }
 /* G14.132 file token 无蒙版(与气泡 file-link 同视觉:icon+accent 文件名) */.sx-composer-highlight .hn-file { color: var(--accent); background: transparent; }
 /* 2026-11-04 §3.1 $智能体/#团队 软引用 token 分色:agent=accent 系(同 cmd)、team=warn 系
  * (12% 蒙版同 badge-warn 既有 pattern)——语义变量随主题暗/亮两套,不新增硬编码色 */
 /* 2026-12-09 用户裁定「团队不再橙色,统一蓝色,用图标区分」:agent/team 同 accent,域分色由图标形状承载 */
-.sx-composer-highlight .hn-agent, .sx-composer-highlight .hn-team { color: var(--accent); }
+.sx-composer-highlight .hn-agent, .sx-composer-highlight .hn-team { color: var(--accent); font-weight: 400; }
 /* 2026-11-04 ref 芯片 hover 预览(用户裁定「正文/终端/网页元素等 chip hover 显示全文;文件/命令
  * 等有意义 token 不 hover」):高亮层整体 pointer-events:none,ref 芯片单独放行使悬停可达
  * (mousedown preventDefault 在组件侧保 textarea 焦点);预览面板 fixed 随主题。
@@ -999,7 +999,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
  * composer 芯片继承后每枚比原始字形宽 8px(定界符 span 与 label 文本两个 flex item 之间各
  * 垫 4px),逐枚累积=光标漂移;display:inline 回字形逐字排(气泡正确正因它是普通 inline),
  * 图标已 absolute 不依赖 flex;gap:0 显式钉死 */
-.sx-composer-highlight .hn-ref { pointer-events: auto; position: relative; display: inline; padding: 0; margin: 0; font: inherit; color: var(--accent); }
+.sx-composer-highlight .hn-ref { pointer-events: auto; position: relative; display: inline; padding: 0; margin: 0; font: inherit; font-weight: 400; color: var(--accent); }
 /* 2026-11-05 用户裁定「去掉背景边框,渲染成 {图标} 文本,只是字体颜色有区别」:芯片=pill 的整个
  * 几何死结(⟦ 预算 5.4px 放不下 icon+边距/负边距互吞邻芯片/行首出界/垂直膨胀遮挡)自此消形——
  * 无背景无边框,pill 观感退役;配色 accent(#team 走 .hn-team warn 既有分色)。
@@ -1169,7 +1169,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    行宽随内容(帽=视口;路径行沿侧栏卡惯例换行不省略,分支/轮步行 .sx-sess-card-row 自带省略)。
    2026-12-10 用户实测「怎么跑上边了」根修:单类覆盖与 .sx-sess-card 同特异性,声明序在其后恒输,
    translateY(-50%) 未被复位=卡上移半高盖顶栏;提双类选择器压回 */
-.sx-sess-card.sx-title-meta-pop { transform: none; width: auto; min-width: 200px; max-width: min(320px, calc(100vw - 24px)); }
+.sx-sess-card.sx-title-meta-pop { transform: none; max-width: min(320px, calc(100vw - 24px)); } /* 宽度 JS 固定 280 落 inline(侧栏卡同口径;2026-12-10 用户裁定「固定宽度,放不下才缩窄」),此处只留视口帽兜底 */
 
 /* ===== G10-C3c mermaid 围栏渲染 ===== */.mermaid-svg { margin: 4px 0; padding: 8px 10px; background: var(--surface-code); border-radius: var(--radius-md); overflow-x: auto; text-align: center; }.mermaid-svg svg { display: inline-block; margin: 0 auto; } /* G14.106 默认居中 */.mermaid-svg svg { max-width: 100%; }/* 流式草稿:软源码(无代码卡底/无头栏),闭合后换成 SVG */.mermaid-pending.mermaid-draft { margin: 4px 0; padding: 32px 10px; background: var(--surface-code); border: 1px dashed var(--border); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; } /* 流式草稿/成图在途:转圈占位(2026-11-07 用户裁定「改转圈,圈对图要够大,无文案」)——容器与成图卡同形,替换零跳变 */.mermaid-pending-spin { width: 24px; height: 24px; flex: none; animation: sx-spin 1s linear infinite; } /* SVG 圆环(2026-11-07 实测:界面放缩栅格化下 border 环 24px 走样成圆角方,12px 不触发——SVG 路径绘制与 border-radius 不同链,任何缩放下恒正圆) */
 .mermaid-pending-spin circle { fill: none; stroke-width: 2.5; }
@@ -1262,27 +1262,31 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    $/# 字形保宽+图标绝对覆盖(零漂移);气泡(无约束)=内联图标+名称。cmd/skill 仅气泡挂图标
    (/ 字形 ~4.5px 放不下任何可辨图标,输入框保留 accent 着色——物理极限裁定) */
 .hn-sym-ico { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-right: 3px; }
-.hn-agent, .hn-team, .hn-cmd, .hn-skill { color: var(--accent); }
+.hn-agent, .hn-team, .hn-cmd, .hn-skill { color: var(--accent); font-weight: 400; } /* 2026-12-10 用户问「智能体团队文字怎么加粗」:token 无加粗语义,恒 400(防外层 strong/标题语境带入) */
 /* 2026-12-09 用户裁定「参考会话芯片的正确实现」:图标 mask 画进透明字形框(字形框即图标位,
-   零侵占名称/零漂移)——绝对定位覆盖曾压字(用户实测「挤在开头」「侵占首字符」「贴在一起」)。
-   气泡(无镜像约束)=内联 .hn-sym-ico 图标+名称。$/# 字形 ~8px 容 10px 图标(±1px);
-   / 字形 ~4.5px 容 8px 图标(±1.75px) */
+   零侵占名称/零漂移)。2026-12-10 用户实测「输入框内图标怎么那么小」:mask/背景被 inline 字形
+   的 border-box 裁切($/# advance ~8px,10px 图标实际只剩 8px)——水平 padding 扩绘制盒 +
+   等量负 margin 抵消 advance(镜像对齐零漂移),mask 12px 完整可见;左右分配略偏左,右侧只
+   压首字 bearing ~1.4px,行首溢出落在高亮层 2px 内边距内基本不裁。 */
 .sx-composer-highlight .hn-agent .hn-sym-t, .sx-composer-highlight .hn-team .hn-sym-t {
+  padding: 0 2px 0 3px; margin: 0 -2px 0 -3px;
+  color: transparent; background-color: var(--accent);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: 12px 12px; mask-size: 12px 12px;
+}
+.sx-composer-highlight .hn-agent .hn-sym-t { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8V4H8'/%3E%3Crect width='16' height='12' x='4' y='8' rx='2'/%3E%3Cpath d='M2 14h2'/%3E%3Cpath d='M20 14h2'/%3E%3Cpath d='M15 13v2'/%3E%3Cpath d='M9 13v2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8V4H8'/%3E%3Crect width='16' height='12' x='4' y='8' rx='2'/%3E%3Cpath d='M2 14h2'/%3E%3Cpath d='M20 14h2'/%3E%3Cpath d='M15 13v2'/%3E%3Cpath d='M9 13v2'/%3E%3C/svg%3E"); }
+.sx-composer-highlight .hn-team .hn-sym-t { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); }
+.sx-composer-highlight .hn-cmd .hn-sym-t, .sx-composer-highlight .hn-skill .hn-sym-t {
+  /* 2026-12-10 同上: / 字形 advance ~4.6px,扩盒后 mask 10px(旧 8px 被裁到 ~4.6px) */
+  padding: 0 1.9px 0 3.5px; margin: 0 -1.9px 0 -3.5px;
   color: transparent; background-color: var(--accent);
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   -webkit-mask-position: center; mask-position: center;
   -webkit-mask-size: 10px 10px; mask-size: 10px 10px;
 }
-.sx-composer-highlight .hn-agent .hn-sym-t { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8V4H8'/%3E%3Crect width='16' height='12' x='4' y='8' rx='2'/%3E%3Cpath d='M2 14h2'/%3E%3Cpath d='M20 14h2'/%3E%3Cpath d='M15 13v2'/%3E%3Cpath d='M9 13v2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8V4H8'/%3E%3Crect width='16' height='12' x='4' y='8' rx='2'/%3E%3Cpath d='M2 14h2'/%3E%3Cpath d='M20 14h2'/%3E%3Cpath d='M15 13v2'/%3E%3Cpath d='M9 13v2'/%3E%3C/svg%3E"); }
-.sx-composer-highlight .hn-team .hn-sym-t { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); }
-.sx-composer-highlight .hn-cmd .hn-sym-t, .sx-composer-highlight .hn-skill .hn-sym-t {
-  color: transparent; background-color: var(--accent);
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  -webkit-mask-position: center; mask-position: center;
-  -webkit-mask-size: 8px 8px; mask-size: 8px 8px;
-}
-.sx-composer-highlight .hn-sym-t.hn-cmd { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/svg%3E"); }
-.sx-composer-highlight .hn-sym-t.hn-skill { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3C/svg%3E"); }
+.sx-composer-highlight .hn-sym-t.hn-cmd { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/svg%3E"); }
+.sx-composer-highlight .hn-sym-t.hn-skill { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3C/svg%3E"); }
 
 /* G14.87:排队嵌入条(欢迎页 options-bar 同形——比卡窄 16px 居中、暗一档、上两角全圆下两角
  * 取直坐在输入卡顶,无独立卡感);行透明无边框,hover 显选中背景;折叠摘要行不推高 dock */.steer-queue {
@@ -2563,7 +2567,7 @@ html[data-theme='light'] .files-selbar button { color: #1a1c1f; }
    按亮面前景压实(#1a1c1f 10%),与文字色同口径 */
 html[data-theme='light'] .files-selbar button:hover { background: color-mix(in srgb, #1a1c1f 10%, transparent); }
 /* 2026-11-04 元素/终端片段引用芯片(⟦…⟧ token):accent 浅底圆角小件,图标+定位说明 */
-.hn-ref { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: var(--f-base-size, 14px); }
+.hn-ref { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: var(--f-base-size, 14px); font-weight: 400; }
 .hn-ref .hn-ref-ico { display: inline-flex; align-items: center; flex: none; }
 
 /* G14.158 web 缩放容器:缩放时允许横向滚动(内容超出即出横滚条);fit=等比撑满 */
@@ -3563,13 +3567,13 @@ input.sx-setting-input { width: 100%; }
 }
 .sx-shell.sx-main-hidden { --main-min-w: 0px; }
 .sx-shell.sx-main-hidden .sx-main { flex-grow: 0; flex-shrink: 1; flex-basis: 0%; min-width: 0; opacity: 0; }
-/* 2026-12-10 用户裁定「主对话关闭时也能调分割线宽度,侧栏宽应可覆盖主对话+侧栏合并宽」:
-   隐藏态手柄不再 display:none——起拖首次移动即唤起主区(拖拽语义=把主对话宽度交给分割线,
-   收窄出的空间由主区补上,不留空白)。拖拽期护栏让位(直写宽不被 CSS max/min 钳回,分割线
-   逐帧跟手):侧栏 max-width 放开、主区 min-width 0 且两处过渡停用(过渡在拖拽期会滞后光标;
-   松手撤类后由既有过渡补一帧平滑收尾) */
-.sx-shell.sx-dragging .sx-sidebar { transition: none; max-width: none; }
-.sx-shell.sx-dragging .sx-main { transition: none; min-width: 0; }
+/* 2026-12-10 用户裁定「主对话关闭时用左侧菜单分割线调宽,不新增第二条分割线」:隐藏态本
+   手柄照旧不渲染——调宽走菜单右缘(use-menu-resize 隐藏态上界),侧栏宽=视口−菜单随菜单
+   拖动逐帧联动,右侧区域恒 ≥ 主栏最小宽+侧栏最小宽(636) */
+.sx-shell.sx-main-hidden .sx-resizer { display: none; }
+/* 拖拽期过渡停用(分拖宽手柄,2026-12-10):侧栏 width 过渡会在直写/联动时滞后光标=橡皮筋。
+   sx-sb-drag=右栏手柄直写;sx-menu-drag=菜单手柄联动(侧栏宽随菜单变,同拍停过渡) */
+.sx-shell.sx-sb-drag .sx-sidebar, .sx-shell.sx-menu-drag .sx-sidebar { transition: none; }
 
 /* ===== 面板开合平滑(2026-11-18 用户裁定「应用的侧栏、菜单栏,下栏,展开和关闭要平滑效果」) =====
    三块此前均条件渲染(开=挂载/关=立即卸载),过渡无从跑起:宿主改用 useCollapseTransition——

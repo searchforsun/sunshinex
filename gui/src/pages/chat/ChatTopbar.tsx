@@ -17,6 +17,7 @@ import { isSeenHydrated, loadSeenMap, markSeenHydrated, persistSeenMap, stampSee
 import type { PinEntry } from '../../sidebar/pin-store';
 import { COPY_RESET_MS } from '../../use-copy-feedback';
 import { isTouchMode } from '../../touch-hover';
+import { zoomScale } from '../../ui-zoom';
 import { swrGet } from '../../swr-cache';
 import { readUsageStats } from '../../usage-stats';
 import { usePopOutsideClose } from '../../use-pop-outside-close';
@@ -792,6 +793,12 @@ function TitleMetaCard(props: {
   readonly onLeave: () => void;
 }): JSX.Element {
   const m = props.meta;
+  // 固定宽 280(2026-12-10 用户裁定「应该固定宽度,应用放不下时才缩窄」——侧栏悬浮卡同口径
+  // Math.max(120, min(280, 可用宽))):锚在标题左缘、向右铺,可用宽=视口−锚 x 坐标−右留白;
+  // 窗口窄到放不下才等比缩,下限 120
+  const z = zoomScale();
+  const avail = (window.innerWidth - props.pos.x - 12) / z;
+  const width = Math.max(120, Math.min(280, avail));
   const remote = m?.rootPath !== undefined && m.rootPath !== '' && isRemoteRoot(m.rootPath);
   const hostLabel = m?.hostName !== undefined && m.hostName !== '' ? m.hostName : t('Remote workspace', '远程工作区');
   const usageOn = readUsageStats();
@@ -800,7 +807,7 @@ function TitleMetaCard(props: {
   if (usageOn && m?.steps !== undefined) stats.push(t(`${m.steps} step${m.steps === 1 ? '' : 's'}`, `${m.steps} 步`));
   const chatId = props.chatId;
   return createPortal(
-    <div className="sx-sess-card sx-title-meta-pop" style={{ left: props.pos.x, top: props.pos.y }} onMouseEnter={props.onEnter} onMouseLeave={props.onLeave}>
+    <div className="sx-sess-card sx-title-meta-pop" style={{ left: props.pos.x / z, top: props.pos.y / z, width }} onMouseEnter={props.onEnter} onMouseLeave={props.onLeave}>
       <div className="sx-sess-card-name">
         {props.label}
         <CardCopy text={props.label} label={t('Copy session name', '复制会话名')} />
