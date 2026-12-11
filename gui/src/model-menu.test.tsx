@@ -102,3 +102,35 @@ describe('ModelMenu(provider 分组/筛选/视觉提示)', () => {
     expect(css).not.toMatch(/\.model-menu-search:focus-within\s*\{\s*border-color:\s*var\(--accent\)/);
   });
 });
+
+/** 筛选框下侧固定行（2026-12-11 用户裁定「sunx 群聊的模型框换成分组的，筛选框下侧固定一个
+ *  跟随成员的选项」）：不参与搜索过滤、不随列表滚动，恒显；active=当前生效（✓）。 */
+describe('ModelMenu leading 固定行（群聊「跟随成员」）', () => {
+  it('leading 恒显于筛选区之下；不入 groups；active 带 ✓；点击回调；搜索不过滤它', () => {
+    const onFollow = vi.fn();
+    render(
+      <ModelMenu
+        choices={CHOICES}
+        current="bigmodel/glm-5.3-flash"
+        effort="medium"
+        onPick={() => {}}
+        onEffort={() => {}}
+        leading={{ label: 'Follow members', active: true, onPick: onFollow }}
+      />,
+    );
+    const lead = screen.getByRole('menuitem', { name: 'Follow members' });
+    expect(lead.className).toContain('current'); // active=✓+强调色
+    expect(lead.closest('.model-menu-leading')).not.toBeNull(); // 固定行容器在滚动区之外
+    expect(lead.closest('.model-menu-scroll')).toBeNull();
+    // 搜索过滤不影响固定行
+    fireEvent.change(screen.getByLabelText('Search models'), { target: { value: 'no-such-model' } });
+    expect(screen.getByRole('menuitem', { name: 'Follow members' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Follow members' }));
+    expect(onFollow).toHaveBeenCalledTimes(1);
+  });
+
+  it('leading 缺席（主对话/欢迎页）不渲染固定行', () => {
+    render(<ModelMenu choices={CHOICES} current={undefined} effort="medium" onPick={() => {}} onEffort={() => {}} />);
+    expect(document.querySelector('.model-menu-leading')).toBeNull();
+  });
+});

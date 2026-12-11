@@ -1231,6 +1231,10 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .model-menu-search input { flex: 1; min-width: 0; padding: 0; border: none; outline: none; background: transparent; color: var(--fg); font-family: inherit; font-size: calc(14px * var(--fz)); }
 .model-menu-search input::placeholder { color: var(--fg-tertiary); }
 .model-menu-manage { flex: none; }
+/* 筛选框下侧固定行（2026-12-11 用户裁定「sunx 群聊模型框换成分组的，筛选框下侧固定一个跟随成员
+   的选项」）：固定在筛选区与滚动列表之间——不参与搜索过滤、不随列表滚动；下缘分线分组列表 */
+.model-menu-leading { flex: none; margin: 0 2px 4px; padding-bottom: 4px; border-bottom: 1px solid var(--border-subtle); }
+.model-menu-leading .sx-menuitem { width: 100%; }
 .model-menu-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .model-menu-group-head { position: sticky; top: 0; z-index: 1; padding: 6px 8px 2px; background: var(--surface-elevated); color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); font-weight: 600; }
 .model-menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

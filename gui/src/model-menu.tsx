@@ -14,6 +14,8 @@ export interface ModelMenuChoice {
   supportsImages?: boolean;
   /** 源名（欢迎页/定时 choices 直带；会话面缺省，由 id 前缀派生） */
   provider?: string;
+  /** 显示名覆盖（2026-12-11 群聊面：成员模型清单自带展示名；缺省=baseModelName(id)） */
+  label?: string;
 }
 
 interface ModelMenuGroup {
@@ -46,6 +48,7 @@ export function ModelMenu({
   onPick,
   onEffort,
   onManage,
+  leading,
   className,
   ariaLabel = 'model menu',
 }: {
@@ -57,6 +60,9 @@ export function ModelMenu({
   onEffort: (e: string) => void;
   /** 管理模型入口点击后的宿主收口（关弹层等；设置跳转由组件内窗口事件单点触发） */
   onManage?: () => void;
+  /** 筛选框下侧固定行（2026-12-11 用户裁定「sunx 群聊的模型框换成分组的，只不过筛选框下侧
+   *  固定一个跟随成员的选项」）：不参与搜索过滤、不随列表滚动，恒显；active=当前生效（✓） */
+  leading?: { label: string; active: boolean; onPick: () => void };
   /** 附加类（定时任务配置页用独立选择器做外点收） */
   className?: string;
   ariaLabel?: string;
@@ -82,7 +88,8 @@ export function ModelMenu({
     const byProvider = new Map<string, ModelMenuChoice[]>();
     for (const c of choices) {
       const provider = providerOf(c);
-      const hit = q === '' || provider.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || baseModelName(c.id).toLowerCase().includes(q);
+      const shownName = c.label ?? baseModelName(c.id);
+      const hit = q === '' || provider.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || shownName.toLowerCase().includes(q);
       if (!hit) continue;
       const cur = byProvider.get(provider);
       if (cur === undefined) byProvider.set(provider, [c]);
@@ -122,6 +129,13 @@ export function ModelMenu({
           <Cpu size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
+      {leading !== undefined && (
+        <div className="model-menu-leading">
+          <button type="button" role="menuitem" className={`sx-menuitem${leading.active ? ' current' : ''}`} onClick={leading.onPick}>
+            {leading.label}
+          </button>
+        </div>
+      )}
       <div className="model-menu-scroll">
         {groups.map((g) => (
           <div className="model-menu-group" key={g.provider} role="group" aria-label={g.provider}>
@@ -136,7 +150,7 @@ export function ModelMenu({
                 data-tip={c.id}
                 onClick={() => onPick(c.id, c.effort)}
               >
-                <span className="model-menu-name">{baseModelName(c.id)}</span>
+                <span className="model-menu-name">{c.label ?? baseModelName(c.id)}</span>
                 {c.supportsImages === true && <span className="sx-provider-chip model-menu-vision">{t('Vision', '视觉')}</span>}
               </button>
             ))}
