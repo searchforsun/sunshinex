@@ -16,6 +16,10 @@
           pref === 'dark' ||
           (pref !== 'light' && (window.matchMedia ? matchMedia('(prefers-color-scheme: dark)').matches : true));
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        // 启动画面玻璃蒙版（2026-12-11 用户裁定「启动画面背景加一层玻璃蒙版效果，像远程访问弹窗」）：
+        // 仅 Electron 壳（Win11 acrylic 系统材质在窗口背后磨砂桌面）——开机期 body 透明让材质透上来，
+        // 浏览器形态保持实底（无系统模糊，透明会露出页面底色）
+        if (navigator.userAgent.indexOf('Electron') >= 0) document.documentElement.setAttribute('data-booting', '1');
       })();
     </script>
     <style>
@@ -30,6 +34,16 @@
         transition: opacity 0.4s ease;
       }
       html[data-theme='light'] #boot { background: #f9f9f9; color: #1a1c1f; }
+      /* 玻璃蒙版（2026-12-11 用户裁定）：开机期 body 让位给窗口 acrylic 系统材质，boot 层半透
+         明暗罩 + backdrop blur 收出磨砂玻璃面；收尾移除 data-booting 回实底（应用面不透明，
+         桌面不再透出）。浏览器形态无 data-booting，维持原实底不受影响 */
+      html[data-booting] body { background: transparent !important; }
+      html[data-booting] #boot {
+        background: rgba(16, 17, 19, 0.52);
+        backdrop-filter: blur(30px) saturate(1.35);
+        -webkit-backdrop-filter: blur(30px) saturate(1.35);
+      }
+      html[data-booting][data-theme='light'] #boot { background: rgba(249, 249, 249, 0.55); }
       #boot.boot-out { opacity: 0; pointer-events: none; }
       /* 2× 超采样 + 极轻预滤消除 1x 屏倾斜椭圆轨道在 Graphite 4x MSAA 下的锯齿（高分屏撤滤镜） */
       .boot-mark { position: relative; width: 84px; height: 84px; opacity: 0.92; }
@@ -97,7 +111,10 @@
           if (done === true) return;
           done = true;
           boot.classList.add('boot-out');
-          window.setTimeout(function () { boot.remove(); }, 460);
+          window.setTimeout(function () {
+            boot.remove();
+            document.documentElement.removeAttribute('data-booting'); // 玻璃档收口：body 回实底
+          }, 460);
         };
         window.__sxBootDone = finish;
         window.setTimeout(finish, 8000);
