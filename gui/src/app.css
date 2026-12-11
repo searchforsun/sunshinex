@@ -1189,10 +1189,11 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* 2026-10-24 用户裁定(实测驱动,无固定切割线):主 dock 底栏溢出才挂 pills-tight(ComposerPillsRight RO)——收「完全访问」标签/箭头与模型 pill 箭头;模型名恒显(窄栏亦只右缘隐现省略,mask 让位),真被挤压时右缘省略号,宽则全文
    2026-12-11 二轮用户裁定「保证两侧不超出视口,之间宽度根据实际存在的元素宽度,不是预分配宽度」:
    思考强度徽标恒显(flex:none 不可压),模型名 pill 去 min-width 预分配(48→0)——空间不够时只压
-   名字(label flex 收缩+右缘渐隐),强度/发送钮永不被挤出;不再有 pills-narrow 宽度档 */
+   名字(label flex 收缩+右缘渐隐),强度/发送钮永不被挤出;不再有 pills-narrow 宽度档;
+   2026-12-11 三轮用户裁定「能显示 V 就显示」:模型 pill 的展开箭头也不再随 pills-tight 隐藏——
+   名字仍是唯一让位项(箭头/强度皆 flex:none,恒显) */
 .sx-composer-foot.pills-tight .sx-composer-foot-left .pill-label,
-.sx-composer-foot.pills-tight .sx-composer-foot-left .pill-chevron,
-.sx-composer-foot.pills-tight .model-pill .pill-chevron { display: none; }
+.sx-composer-foot.pills-tight .sx-composer-foot-left .pill-chevron { display: none; }
 /* 2026-10-24 用户裁定(二轮):模型名动态宽——随名字自然伸展(废 64/160 固定档,空间够即显
    全文,永不出省略号);整体宽度不够(底栏溢出=pills-tight)时按钮被 flex 压缩,label 吸收
    全部收缩+右缘 14px mask 渐隐(隐现)。chip/箭头 flex:none 保完整,label min-width:0 可缩。
@@ -3876,8 +3877,8 @@ input.sx-setting-input { width: 100%; }
   /* 编辑弹窗贴边(92vw 于极窄窗会越过遮罩 padding——100% 于遮罩内缩后即 ≈92vw,不越视口) */
   .sx-editor-modal-backdrop { padding: 12px; }
   .sx-editor-modal { width: min(100%, 720px); }
-  /* 手机窄屏下隐藏输入框终端入口图标（用户反馈 2026-12-01：避免窄屏下与上下文圆环/模型胶囊挤压重叠） */
-  .sx-composer .terminal-dock-entry { display: none; }
+  /* 终端入口不再按视口阈值隐藏（2026-12-11 用户实测「还有这么长距离就隐藏终端吗」）：改由
+     dom-observers 实测档 pills-compact 在「名字将被截断」时才收（见 app.css 底栏段） */
   /* 弹窗模型参数行窄窗纵排(窗口/强度/档位各占一行) */
   .sx-provider-model-params { flex-wrap: wrap; }
   .sx-provider-model-params > .sx-setting-input,

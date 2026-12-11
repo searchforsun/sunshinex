@@ -137,6 +137,23 @@ export function initPillsTightObserver(
     }
   };
 
+  /** 终端入口让位档（2026-12-11 用户裁定「阈值太高，还有这么长距离就隐藏终端」）：不再跟
+   *  pills-tight（收紧即藏）也不按视口断点（CSS media 已撤）——紧收后**名字仍被裁/行仍溢出**
+   *  才挂 pills-compact 收终端钮（空间让位顺序：收左侧标签 → 藏终端 → 不得已才截名字）；
+   *  恢复要真实富余（名字不裁且底栏富余 ≥40，终端钮+间距 ~38）——防在阈值边缘反复闪 */
+  const applyCompact = (el: HTMLElement, need: boolean): void => {
+    const compact = el.classList.contains('pills-compact');
+    if (!compact) {
+      if (need && el.querySelector('.terminal-dock-entry') !== null) el.classList.add('pills-compact');
+      return;
+    }
+    if (need) return;
+    const left = el.querySelector<HTMLElement>('.sx-composer-foot-left');
+    const right = el.querySelector<HTMLElement>('.sx-composer-foot-right');
+    const free = el.clientWidth - (left?.clientWidth ?? 0) - (right?.clientWidth ?? 0);
+    if (free >= 40) el.classList.remove('pills-compact');
+  };
+
   const judge = (el: HTMLElement): void => {
     const st = states.get(el);
     if (st === undefined || st.probeLocked || !el.isConnected) return;
@@ -149,9 +166,19 @@ export function initPillsTightObserver(
       el.classList.add('pills-tight');
       st.lastToggle = now;
       st.lastOverflowWidth = el.clientWidth;
+      // 终端档按**收紧后**实测再判（2026-12-11 用户实测「还有这么长距离就隐藏终端」）：
+      // 模式标签收起后名字往往已放得下，此时终端应留下——首拍先量再决定，不按收紧前状态误藏
+      const lbl2 = el.querySelector<HTMLElement>('.model-pill .pill-label');
+      const need2 = (lbl2 !== null && lbl2.scrollWidth > lbl2.clientWidth + 1) || el.scrollWidth - el.clientWidth > 1;
+      applyCompact(el, need2);
       return;
     }
-    if (!tight || over > 1 || lblClipped) return;
+    if (!tight) {
+      el.classList.remove('pills-compact'); // 回正常态：终端档一并复位
+      return;
+    }
+    applyCompact(el, over > 1 || lblClipped);
+    if (over > 1 || lblClipped) return;
     if (now - st.lastToggle <= cooldownMs) return;
     if (el.clientWidth <= st.lastOverflowWidth) return;
     if (expandedOverflows(el, st)) {
@@ -159,6 +186,7 @@ export function initPillsTightObserver(
       st.lastToggle = now;
     } else {
       el.classList.remove('pills-tight');
+      el.classList.remove('pills-compact');
       st.lastOverflowWidth = -1;
       st.lastToggle = now;
     }
