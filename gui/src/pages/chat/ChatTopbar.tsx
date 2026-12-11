@@ -27,10 +27,9 @@ import { usePopOutsideClose } from '../../use-pop-outside-close';
  *  批F-7d:ChatDynButtons 自宿主整迁本文件(唯一消费方,值回引环消解)。 */
 
 /** G14.177 顶栏动态计数按钮(待办/任务/后台任务):转圈图标+数量;点击开对应页签。
- *  G14.213 原子化三改:①仅运行中显示(轮次收束即隐,待办是否完结无关);②侧栏展开不再隐藏
- *  (挂载点去掉 collapsed 门);③幽灵钮化——无底色。
- *  G14.2xx 用户裁定:常显(旧「顶栏 hover 浮现」退役);三钮图标统一灰色转圈(待办钮的绿对号
- *  退役——对号读作「已完成数」与计数语义相反;todoActive 本就是 in_progress+pending 之和) */
+ *  G14.213 原子化:①侧栏展开不再隐藏(挂载点去掉 collapsed 门);②幽灵钮化——无底色。
+ *  G14.2xx 用户裁定:常显;三钮图标统一灰色转圈(对号读作「已完成数」与计数语义相反,
+ *  todoActive 本就是 in_progress+pending 之和) */
 export type DynBlockKind = 'todo' | 'plan' | 'task' | 'bgcmd' | 'bgagent';
 export interface DynBlock {
   kind: DynBlockKind;
@@ -51,8 +50,7 @@ const DYN_META: Record<DynBlockKind, { label: string; icon: typeof ListTodo; tab
 };
 
 /** 顶栏动态信息块(2026-11-11 用户裁定改版):最近两轮(中断轮额外回溯)每类「最后生效块」的终态——
- *  图标=对应页签前缀图标,状态=运行中(转圈)/完成(✓)/中断·跳过(⊘);0 不显示;点击开对应页签。
- *  旧「运行中才显、收束即隐」行为退役 */
+ *  图标=对应页签前缀图标,状态=运行中(转圈)/完成(✓)/中断·跳过(⊘);0 不显示;点击开对应页签 */
 function ChatDynButtons({ blocks, onOpenTab }: {
   blocks: readonly DynBlock[];
   onOpenTab?: (type: 'tasks' | 'agents' | 'bgtasks' | 'plans' | 'subagents') => void;

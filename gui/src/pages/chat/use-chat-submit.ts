@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import { applyChatEvent, appendUserMessage } from '../../chat-reducer';
 import { expandFileRefs, expandRefContents } from './mention';
-import { expandEntityRefs, type EntityRef } from './entity-ref';
+import { expandEntityRefs, type EntityRef } from '../../components/entity-ref';
 import { expandRefNames, type RefEntries } from './ref-palette';
 
 /** §7 提交路径单点(D32 第六批批F-7a 自 Chat.tsx 平移):idle→submit/running→steer;

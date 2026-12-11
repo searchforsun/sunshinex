@@ -22,7 +22,7 @@ import {
   EntityOpenerContext,
   setEntityOpenHandler,
   type EntityRef,
-} from './pages/chat/entity-ref';
+} from './components/entity-ref';
 import { TabStrip } from './tabs/TabStrip';
 import { WebTabPool, poolKey, type WebPoolItem } from './tabs/WebTabPool';
 import { IS_SHELL, WindowControls } from './window-shell';

@@ -5,8 +5,8 @@ import { useDeveloperMode } from '../developer-mode';
 import { cmdDescOf } from '../CommandPalette';
 import { IMAGE_ACCEPT } from '../images';
 import { FileIcon } from '../file-icon';
-import { EntityChipIcon, type EntityRef } from '../pages/chat/entity-ref';
-import { useSessionPicks, type SessionPicksConn } from './use-session-picks';
+import { EntityChipIcon, type EntityRef } from '../components/entity-ref';
+import { useSessionPicks, type SessionPicksConn } from '../components/use-session-picks';
 
 /**
  * 「+」附加面板(G12 统一 composer):浮在输入卡上方、与卡同宽(absolute left/right 0,锚

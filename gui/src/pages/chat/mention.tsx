@@ -20,7 +20,8 @@ import {
   parseEntityHref,
   rebuildEntityTokens,
   type EntityRef,
-} from './entity-ref';
+} from '../../components/entity-ref';
+import { createPersistedRegistry } from '../../components/persisted-registry';
 
 /** @ 引用域（D32 批C-5 拆分自 Chat.tsx）：@ 文件模糊匹配与面板渲染件、mention token 解析/
  *  原子编辑判定（整删/原子区间/beforeinput 判定/caret 定位）/输入框高亮/发送期展开/用户气泡
@@ -341,7 +342,7 @@ export function splitMentionTokens(text: string): MentionToken[] {
   // 在输入框/气泡里同样是整枚 token(高亮/整删/跳转);英文小写名已被既有 id 支覆盖,大写/含空格名
   // 插入侧回退 id(refPickLabel),故此处不放大写臂(#Title 行锚仍不误伤)
   // id 词法含下划线（2026-12-10 用户实测「气泡/队列识别不了智能体团队」根修：团队 id 形如
-  // `team_<uuid>`，旧 `[a-zA-Z0-9-]*` 在 `_` 处截断成 `#team` → 查名失败、整枚 id 裸文上屏）
+  // `team_<uuid>`，词法不含下划线会在 `_` 处截断成 `#team` → 查名失败、整枚 id 裸文上屏）
   const re = /\[[^\]\n]+\]\([^()\s]+\)|@[\w./:\\-]+|⟦[^⟧]{1,120}⟧|(^|\s|(?<=[⟧】]))(\/[a-zA-Z][\w-]*)|(^|\s|(?<=[⟧】]))([$][A-Za-z][a-zA-Z0-9_-]*|[#][a-z][a-zA-Z0-9_-]*)|(^|\s|(?<=[⟧】]))([$#][\u4e00-\u9fa5][^\s#@/⟦⟧]{0,40})/g;
   const out: MentionToken[] = [];
   let last = 0;
@@ -730,8 +731,8 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
         </span>
       );
     }    if (tk.kind === 'cmd' || tk.kind === 'skill') {
-      // 2026-12-09 用户裁定:命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关——
-      // 位置判型曾把行首技能渲成 ⌘ 命令=混乱);气泡无镜像约束,渲染 14px 内联图标+词。
+      // 2026-12-09 用户裁定:命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关);
+      // 气泡无镜像约束,渲染 14px 内联图标+词。
       const word = tk.text.slice(1);
       const iconKind = slashIconResolver?.(word, tk.kind) ?? null;
       if (iconKind === null) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
@@ -885,41 +886,20 @@ export function RefTokenChip({ inner, isTerm, content, composer }: { inner: stri
   );
 }
 
-/** ref 全文注册表(会话级,insert-ref 落账同步写):气泡/队列等无账本 prop 的渲染面 hover 取数源 */
-export const refContentRegistry = new Map<string, string>();
-const REG_STORE_KEY = 'sunshinex:ref-registry';
-// 重载自愈(2026-11-05 用户实测「字面量 token 发出」根因):Chromium reload 以表单恢复把
-// composer 里的 ⟦token⟧ 文本带回来,而注册表是模块内存——JS 上下文重建即空,发送期
-// expandRefContents 查不到内容=字面 token 直达 agent。持久层 localStorage(2026-11-05 二改:
-// sessionStorage 不活进程,重启即空=「重启后无法显示 hover 弹窗」根因;daemon 端口偏好已
-// 落盘复用、GUI origin 稳定,localStorage 跨 launch 存续——与语言/主题/zoom 同通路),装载时回灌。
-try {
-  const saved = localStorage.getItem(REG_STORE_KEY);
-  if (saved !== null) {
-    for (const [k, v] of JSON.parse(saved) as Array<[string, string]>) refContentRegistry.set(k, v);
-  }
-} catch {
-  // 档损坏即弃:只丢 hover/展开兜底,主链路不受影响
-}
-let regPersistQueued = false;
-function persistRegistry(): void {
-  if (regPersistQueued) return;
-  regPersistQueued = true;
-  setTimeout(() => {
-    regPersistQueued = false;
-    try {
-      // 上限 40 条(选取全文 ≤2000 字/条,防 5MB 配额击穿);Map 插入序=铸造序,弃最老
-      const entries = [...refContentRegistry].slice(-40);
-      localStorage.setItem(REG_STORE_KEY, JSON.stringify(entries));
-    } catch {
-      // 配额/隐私模式写失败即弃:内存注册表仍支撑本会话全链
-    }
-  }, 0);
-}
+/** ref 全文注册表(会话级,insert-ref 落账同步写):气泡/队列等无账本 prop 的渲染面 hover 取数源。
+ *  重载自愈:Chromium reload 以表单恢复把 composer 里的 ⟦token⟧ 文本带回来,而注册表是模块内存
+ *  ——JS 上下文重建即空,发送期 expandRefContents 查不到内容=字面 token 直达 agent;持久层
+ *  localStorage 跨 launch 存续(GUI origin 稳定)。壳=components/persisted-registry 单点;上限
+ *  40 条(选取全文 ≤2000 字/条,防 5MB 配额击穿) */
+const { registry: refContentRegistry, register: refContentRegisterImpl, persist: persistRegistry } = createPersistedRegistry<string>(
+  'sunshinex:ref-registry',
+  40,
+  (raw) => (typeof raw === 'string' ? raw : undefined),
+);
+export { refContentRegistry };
 /** 注册表落账单点(set+写穿):insert-ref 面与编辑回填面共用 */
 export function refContentRegister(token: string, content: string): void {
-  refContentRegistry.set(token, content);
-  persistRegistry();
+  refContentRegisterImpl(token, content);
 }
 
 /** 注册表落地消费(2026-11-07 用户裁定「以目的地隔离,落地即删缓存」):token 投递到目的地
@@ -943,8 +923,7 @@ export function refContentConsume(token: string): void {
  */
 export function canonicalizeRefTokens(value: string): { text: string; at: number; delta: number; renames: Array<{ from: string; to: string }> } | null {
   // 2026-11-25 输入根治轮:无 ⟦…⟧ token 的纯文本直接返回——调用面是 ComposerCard 的每渲染
-  // effect(每键都跑),旧实现每键都要走整段 splitMentionTokens 扫描。token 全文恒以 ⟦ 起头,
-  // 此判精确无漏
+  // effect(每键都跑),须在此短路免去整段 token 扫描。token 全文恒以 ⟦ 起头,此判精确无漏
   if (!value.includes('⟦')) return null;
   const seq = new Map<string, number>();
   let pos = 0;

@@ -7,8 +7,8 @@ import type { BgTaskRow, TaskBoardState } from '../projection';
 import { ComposerCard } from '../composer/ComposerCard';
 import { ComposerPillsLeft, ComposerPillsRight } from '../pages/chat/ComposerPills';
 import { expandFileRefs, expandRefContents, fileHit, FilePalette, filterAtEntities, hasMentionTokens, rankFileHits, RefPalette, refContentConsume, renderMentionSpans, slashTokenAt, type AtEntityRow } from '../pages/chat/mention';
-import { entityRefOfRefItem, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../pages/chat/entity-ref';
-import { useSessionPicks } from '../composer/use-session-picks';
+import { entityRefOfRefItem, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../components/entity-ref';
+import { atEntitiesOf, useSessionPicks } from '../components/use-session-picks';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { slashItemsFor, useCommandPalette } from '../pages/chat/use-command-palette';
 import { useComposerKeys } from '../pages/chat/use-composer-keys';
@@ -70,26 +70,10 @@ export function SideChatComposer(props: {
   }, [text, reloadSkills]);
   /** 工作区文件索引(@ 面板数据部;草稿无会话,缓存键传空串=独立缓存,装载口径同主对话) */
   const { resolveFileRef, loadWorkspaceFiles } = useWorkspaceFiles(conn, '', root, pickRelRef);
-  /** 2026-12-11 用户裁定「辅助对话的 @ 只有文件,应该对标主对话」:@ 面板实体候选——
-   *  会话域(use-session-picks 共享聚合,草稿未 fork 不排除自身)+后台命令+板任务,
-   *  桶序/过滤与主对话 Chat.tsx atEntities 逐字同口径(项目→远程→SUNX→通道→后台命令→团队任务) */
+  /** 辅助对话 @ 面板实体候选：会话域(use-session-picks 共享聚合,草稿未 fork 不排除自身)+
+   *  后台命令+板任务——桶排单点 atEntitiesOf（与主对话同源） */
   const sessionPicks = useSessionPicks(conn, undefined);
-  const atEntities = useMemo<AtEntityRow[]>(() => {
-    const rows: AtEntityRow[][] = [[], [], [], [], [], []];
-    const bucketOf = (k: EntityRef['kind']): number =>
-      k === 'session' ? 0 : k === 'remote' ? 1 : k === 'sunx' || k === 'group' ? 2 : k === 'channel' ? 3 : k === 'bg' ? 4 : 5;
-    for (const it of sessionPicks ?? []) {
-      rows[bucketOf(it.ref.kind)].push({ ref: it.ref, label: it.ref.label, ...(it.source !== '' ? { sub: it.source } : {}) });
-    }
-    for (const r of bgTasks ?? []) {
-      if (r.kind === 'subagent') continue;
-      rows[4].push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
-    }
-    for (const t2 of Object.values(board?.tasks ?? {})) {
-      rows[5].push({ ref: { kind: 'board', id: t2.id, label: t2.title }, label: t2.title });
-    }
-    return rows.flat();
-  }, [sessionPicks, bgTasks, board]);
+  const atEntities = useMemo<AtEntityRow[]>(() => atEntitiesOf(sessionPicks, bgTasks, board), [sessionPicks, bgTasks, board]);
   /** insert-ref 片段通道(主对话圈选「添加到辅助会话」):token 落框+账本,芯片态恢复 */
   const { onInputClick } = useChatComposerSide({
     pickRelRef,

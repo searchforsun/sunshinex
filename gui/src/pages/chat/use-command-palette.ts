@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { filterCommands } from '../../CommandPalette';
 import type { CmdItem } from '../../CommandPalette';
 import type { Connection } from '../../connection';
-import { setKnownSlashCommands } from './entity-ref';
+import { setKnownSlashCommands } from '../../components/entity-ref';
 
 /** 「/」命令面板数据面（D32 批B 拆分自 Chat.tsx）：GET /commands 内置清单 +
  *  面板高亮游标。slashItemsFor 令牌解析与键盘导航的消费侧留在 Chat（渲染耦合），本 hook 只承载

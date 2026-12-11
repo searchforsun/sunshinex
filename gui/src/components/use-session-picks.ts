@@ -3,7 +3,8 @@ import { t } from '../i18n';
 import { pathBasename } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import type { SessionRow, SunxGroupRow, WorkspaceRow } from '../connection-types';
-import { registerSessionMetaHint, type EntityRef } from '../pages/chat/entity-ref';
+import type { BgTaskRow, TaskBoardState } from '../projection';
+import { registerSessionMetaHint, type EntityRef } from './entity-ref';
 
 /**
  * 左侧菜单同源会话候选聚合 hook（2026-12-09 实体引用共享面）：项目/最近/SUNX/群聊/通道
@@ -174,4 +175,28 @@ export function useSessionPicks(conn: SessionPicksConn | null, currentJournalId?
     };
   }, [conn, currentJournalId, enabled]);
   return picks;
+}
+
+/** @ 面板实体候选桶排单点（Chat 与辅助对话草稿同源,G1 收敛——此前 19 行六桶装配两处逐字双写）:
+ *  按组序桶排（项目→远程项目→SUNX[含群聊]→通道→后台命令→团队任务）,桶内保持最近活动序——
+ *  分组断行连续,不因域交错拆成多段。子智能体不入桶（$ 承载） */
+export function atEntitiesOf(
+  sessionPicks: readonly SessionPickItem[] | null,
+  bgTasks: readonly BgTaskRow[] | null | undefined,
+  board: TaskBoardState | null | undefined,
+): { ref: EntityRef; label: string; sub?: string }[] {
+  const rows: { ref: EntityRef; label: string; sub?: string }[][] = [[], [], [], [], [], []];
+  const bucketOf = (k: EntityRef['kind']): number =>
+    k === 'session' ? 0 : k === 'remote' ? 1 : k === 'sunx' || k === 'group' ? 2 : k === 'channel' ? 3 : k === 'bg' ? 4 : 5;
+  for (const it of sessionPicks ?? []) {
+    rows[bucketOf(it.ref.kind)].push({ ref: it.ref, label: it.ref.label, ...(it.source !== '' ? { sub: it.source } : {}) });
+  }
+  for (const r of bgTasks ?? []) {
+    if (r.kind === 'subagent') continue;
+    rows[4].push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
+  }
+  for (const t of Object.values(board?.tasks ?? {})) {
+    rows[5].push({ ref: { kind: 'board', id: t.id, label: t.title }, label: t.title });
+  }
+  return rows.flat();
 }

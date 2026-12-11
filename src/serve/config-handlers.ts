@@ -729,6 +729,9 @@ export async function handleProvidersProbe(io: ConfigHandlerIo, req: http.Incomi
 
 /** 模型测试请求超时（非流式小请求;推理模型首 token 可能偏慢,30s 足够） */
 const MODEL_TEST_TIMEOUT_MS = 30_000;
+/** 模型测试门槛与回显边界：context window 合法下限（同 GUI/配置面 ≥100 口径）；错误体原文截断宽 */
+const MODEL_TEST_MIN_CONTEXT_WINDOW = 100;
+const PROVIDER_ERROR_TEXT_MAX = 300;
 
 /** 32×32 纯红 PNG（图片多模态实测载荷;尺寸高于部分视觉端点的小图下限,只验证端点接受
  *  image_url 内容块,不涉视觉质量） */
@@ -752,7 +755,7 @@ function providerErrorText(body: string): string {
   } catch {
     // 非 JSON 错误体:原文截断照示
   }
-  return text.slice(0, 300);
+  return text.slice(0, PROVIDER_ERROR_TEXT_MAX);
 }
 
 /** 模型测试单发（非流式;协议装配与适配器 chat 同形:自定义参数先铺,协议字段在后） */
@@ -825,7 +828,7 @@ export async function handleProvidersModelTest(io: ConfigHandlerIo, req: http.In
   const configFail = (error: string): void => {
     io.send(res, 200, { ok: false, stage: 'config', error });
   };
-  if (model.contextWindow !== undefined && (!Number.isInteger(model.contextWindow) || model.contextWindow < 100)) {
+  if (model.contextWindow !== undefined && (!Number.isInteger(model.contextWindow) || model.contextWindow < MODEL_TEST_MIN_CONTEXT_WINDOW)) {
     configFail(`context window must be an integer ≥ 100 (got ${model.contextWindow})`);
     return;
   }

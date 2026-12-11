@@ -6,7 +6,7 @@ import { localizeNotice } from '../../i18n-notice';
 import { isGroupChatId } from '../../group-contract';
 import { SunxIcon } from '../../sunx-icon';
 import { RefTokenChip, hasMentionTokens, renderMentionSpans, splitBrowserFences } from '../chat/mention';
-import type { EntityRef } from '../chat/entity-ref';
+import type { EntityRef } from '../../components/entity-ref';
 import { refPickLabel } from '../chat/ref-palette';
 import type { RefEntries } from '../chat/ref-palette';
 import type { ChatEntry } from '../../chat-reducer';

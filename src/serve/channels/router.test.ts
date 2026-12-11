@@ -116,6 +116,7 @@ function makeHarness(opts: HarnessOpts = {}) {
       return { ok: true, value: { sessionId: id } };
     },
     getSession: (id) => runtimes.get(id) as unknown as SessionRuntime | undefined,
+    getSessionByJournal: () => undefined,
     attach: (id, journalId) => {
       if (opts.attachFail) return { ok: false, error: { code: 'not_found', message: 'attach failed' } };
       attached.push({ id, journalId });

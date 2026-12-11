@@ -3,7 +3,7 @@ import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, MutableRefObject, S
 import type { Connection } from '../../connection';
 import type { SunxGroupMemberRow, SunxRoomTarget } from '../../connection-types';
 import type { CmdItem } from '../../CommandPalette';
-import { entityRefOfRefItem, insertEntityPick, setKnownSlashCommands, type EntityRef } from '../chat/entity-ref';
+import { entityRefOfRefItem, insertEntityPick, setKnownSlashCommands, type EntityRef } from '../../components/entity-ref';
 import { useCommandPalette, slashItemsFor } from '../chat/use-command-palette';
 import { useRefCatalog } from '../chat/use-chat-ref-entries';
 import { refTokenAt, refPanelItems as buildRefPanelItems } from '../chat/ref-palette';

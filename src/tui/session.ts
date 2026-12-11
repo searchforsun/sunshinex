@@ -302,7 +302,7 @@ export class SessionController {
     this.taskStats = { startedAt: Date.now(), startSteps: m.sessionSteps, startTokens: m.sessionTotalTokens - m.sessionChildTokens, startChildTokens: m.sessionChildTokens };
     this.taskStatsSuppressed = false;
     // 任务流收口锚点（D65 TUI 同族根修，2026-11-07）：任务起点建、closeTask/error 出口落定——
-    // /plan 挂卡重提等旧 run 收口由句柄承担（有界 2s），替代固定 30ms 睡眠窗的补丁式等待
+    // /plan 挂卡重提等旧 run 收口由句柄承担（有界 2s）
     let resolve: () => void = () => undefined;
     const promise = new Promise<void>((r) => { resolve = r; });
     this.flowSettle = { promise, resolve };
@@ -1060,9 +1060,7 @@ export class SessionController {
       return;
     }
     if (cmd === '/skill') {
-      // 技能选择卡（spec 2026-11-04 §4.2 硬载退役改插入引用）：单选选定即回填 `/id ` 到输入框
-      // （用户补意图后提交——模型经清单+skill 工具软加载）
-      await this.skillFlow();
+      await this.skillFlow(); // 技能选择卡(口径见 skillFlow JSDoc)
       return;
     }
     if (cmd === '/archive') {
@@ -1231,7 +1229,7 @@ export class SessionController {
       // 挂卡期:新目标=放弃当前卡,中断后按新目标重新规划
       if (this.pendingPlan !== undefined) {
         this.interrupt();
-        await this.settleFlow(); // 旧 run 收口（有界）——句柄承担等待,替代固定 30ms 睡眠窗
+        await this.settleFlow(); // 旧 run 收口（有界）——句柄承担等待
       }
       if (this.state.status !== 'idle') {
         // 运行中(普通任务/调研轮):不中断在途工作,目标入队——收口经 armed 拦截转规划

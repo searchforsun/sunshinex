@@ -3,7 +3,7 @@ import { buildDeclaredArtifact } from './artifact-collector';
 import type { SnapshotEntry } from '../../session/journal';
 import * as fs from 'fs';
 import * as path from 'path';
-import { RegisteredTool, CodedToolError } from '../tools';
+import { RegisteredTool, CodedToolError, hostLocalRequested } from '../tools';
 import { imageMimeOf, READ_IMAGE_MAX_BYTES } from '../../images';
 import { SafetyChain } from '../security/chain';
 import { ExecResult, ToolInput, TodoStatus } from '../../types';
@@ -247,7 +247,7 @@ export function builtinTools(
         // host:'local' 显式宿主机路由（2026-12-09 远程会话本机访问）：仅远程会话分叉——直调后端
         // 的分支（后台/收割句柄）换本机实例；前台 run 与 cwd 经 runtimeSafety 视图切换（tools.ts），
         // 本地形态该参数等价缺省。显式参数不静默回退：不加 host 的调用严格走会话后端
-        const hostLocal = input.host === 'local' && safety.isRemote;
+        const hostLocal = hostLocalRequested(input, safety.isRemote);
         const runBackend = hostLocal ? safety.localBackend : backend;
         // 执行期安全缝（规格 D6）：cwd 锚定与命令判界取运行期链视图（fork 子链 withRoot 换根克隆注入即生效；
         // 缺省回落装配链），前台/后台共用同一闸门——后台分支直调 backend，闸门须在分流前
@@ -359,7 +359,7 @@ export function builtinTools(
         // resolveProjectPath 是会话设备语义（ssh:// 根会产杂交串），宿主机没有对应根；相对路径给
         // 英文引导错误（工具结果入链=模型上下文，英文单语纪律）。后端换本机实例；仅远程会话分叉，
         // 本地形态该参数等价缺省（显式不静默回退：不加 host 的读取严格走会话后端）
-        const hostLocal = input.host === 'local' && safety.isRemote;
+        const hostLocal = hostLocalRequested(input, safety.isRemote);
         const be = hostLocal ? safety.localBackend : backend;
         const abs = hostLocal ? localAbsInput(String(input.path)) : resolveProjectPath(root, String(input.path));
         // 空语义归一单点：undefined / JSON null / "null"·"undefined" 字符串字面量（模型把可空联合当字符串传的形态）均按整文件处理

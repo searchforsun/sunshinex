@@ -455,6 +455,15 @@ function filterIndexHits(index: ProjectPathIndex, query: string): { results: Tre
  *  modes.ts WRITE_TOOL_NAMES（规范名大写）是两个名域各表其面，第三支快照族工具两处同频 */
 const SNAPSHOT_TOOLS = new Set(['write', 'edit']);
 
+/** 远程通道就绪取用单点（file/app-file/tree/app-tree 四端点共用）：ready 直回、未连按需重连
+ *  等待落成——取不到即 503 明示连接态并返回 undefined（调用方 return 即可）。绝不落本地降级：
+ *  本地 fs 对 ssh:// URI 无意义，降级即把不可达伪装成 404 */
+async function remoteChannelOr503(io: FileHandlerIo, res: http.ServerResponse, root: string): Promise<RemoteChannel | undefined> {
+  const ch = await remoteChannelReadyOf(root);
+  if (ch === undefined) io.send(res, 503, { error: 'remote host not connected' });
+  return ch;
+}
+
 export async function handleFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const url = urlOf(req);
   const q = url.searchParams.get('path');
@@ -466,15 +475,9 @@ export async function handleFile(io: FileHandlerIo, req: http.IncomingMessage, r
   if (session === undefined) return;
   // 路由判定单点(Task 9):远程 root → 通道 sftp 面;远端 abs 经 remoteJoin POSIX 归一(§3 禁本地
   // path API,path.resolve 对 URI 产杂交串)。sendFilePayloadRemote 内部全捕获不拒——void 直发。
-  // 2026-12-10 用户实测「一重启远程文件都不可达」根修:远程形态等按需重连落成（ready 直回,
-  // 未连 ensure 等待）——旧 sync 判定取不到通道就把 ssh:// root 当本地路径解析，首读必 404 且
-  // 无重试；重连失败=503 明示连接态，绝不落本地降级（本地 fs 对 ssh URI 无意义）。
   if (isRemoteRoot(session.root)) {
-    const remoteCh = await remoteChannelReadyOf(session.root);
-    if (remoteCh === undefined) {
-      io.send(res, 503, { error: 'remote host not connected' });
-      return;
-    }
+    const remoteCh = await remoteChannelOr503(io, res, session.root);
+    if (remoteCh === undefined) return;
     await sendFilePayloadRemote(io, res, remoteCh, session.root, q);
     return;
   }
@@ -644,14 +647,10 @@ export async function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage
     return;
   }
   // 路由判定单点(Task 9):远程 root → 通道读面(sendFilePayloadRemote 内部全捕获不拒);判定先行
-  // 于本地信任域扫描(远端路径本地 fs 摸不到,扫描无意义)。2026-12-10 重启首读根修同 /file:
-  // 远程形态等按需重连落成,失败 503 明示连接态(不落本地降级)
+  // 于本地信任域扫描(远端路径本地 fs 摸不到,扫描无意义)。远程形态等按需重连落成(不落本地降级)
   if (rootParam !== '' && isRemoteRoot(rootParam)) {
-    const remoteCh = await remoteChannelReadyOf(rootParam);
-    if (remoteCh === undefined) {
-      io.send(res, 503, { error: 'remote host not connected' });
-      return;
-    }
+    const remoteCh = await remoteChannelOr503(io, res, rootParam);
+    if (remoteCh === undefined) return;
     await sendFilePayloadRemote(io, res, remoteCh, rootParam, q);
     return;
   }
@@ -847,13 +846,9 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
   // 路由判定单点(Task 9):远程 root → 通道 sftp 面(单层 readdir/stat 分型 / ?query= 远程波次索引)。
-  // 2026-12-10 重启首读根修同 /file:远程形态等按需重连落成,失败 503 明示连接态
   if (isRemoteRoot(session.root)) {
-    const remoteCh = await remoteChannelReadyOf(session.root);
-    if (remoteCh === undefined) {
-      io.send(res, 503, { error: 'remote host not connected' });
-      return;
-    }
+    const remoteCh = await remoteChannelOr503(io, res, session.root);
+    if (remoteCh === undefined) return;
     await handleTreeRemote(io, res, remoteCh, session.root, rel, query, url.searchParams.get('refresh') === '1');
     return;
   }
@@ -943,14 +938,10 @@ export async function handleAppTree(io: FileHandlerIo, req: http.IncomingMessage
   const rel = url.searchParams.get('path') ?? '';
   const refresh = url.searchParams.get('refresh') === '1';
   const rootParam = (url.searchParams.get('root') ?? '').trim();
-  // 2026-12-10 重启首读根修:远程 root 等按需重连落成(ready 直回/未连 ensure),失败 503 明示
-  // 连接态——旧实现取不到通道即按本地路径解析 ssh:// root,必然 404
+  // 远程 root 等按需重连落成,失败 503 明示连接态(不落本地降级)
   if (rootParam !== '' && isRemoteRoot(rootParam)) {
-    const remoteCh = await remoteChannelReadyOf(rootParam);
-    if (remoteCh === undefined) {
-      io.send(res, 503, { error: 'remote host not connected' });
-      return;
-    }
+    const remoteCh = await remoteChannelOr503(io, res, rootParam);
+    if (remoteCh === undefined) return;
     await handleTreeRemote(io, res, remoteCh, rootParam, rel, query, refresh);
     return;
   }

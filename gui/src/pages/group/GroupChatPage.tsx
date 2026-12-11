@@ -28,7 +28,7 @@ import {
   RefPalette, expandRefContents,
   refContentConsume, refContentRegister,
 } from '../chat/mention';
-import { expandEntityRefs, insertEntityChip, type EntityRef } from '../chat/entity-ref';
+import { expandEntityRefs, insertEntityChip, type EntityRef } from '../../components/entity-ref';
 import { expandRefNames, unknownRefTokens } from '../chat/ref-palette';
 import { SelActionsOverlay } from '../chat/SelActionsOverlay';
 import { chaseScrollBottom } from '../../ui-util';

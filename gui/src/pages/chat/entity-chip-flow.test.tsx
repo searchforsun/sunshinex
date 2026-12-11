@@ -12,7 +12,7 @@ import {
   setEntityOpenHandler,
   setKnownSlashCommands,
   type EntityRef,
-} from './entity-ref';
+} from '../../components/entity-ref';
 import { ComposerCard } from '../../composer/ComposerCard';
 import { ComposerPlusPanel } from '../../composer/ComposerPlusPanel';
 import { SubagentsTab } from '../../tabs/InsightTabs';

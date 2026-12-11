@@ -11,7 +11,7 @@ import {
   registerSessionMetaHint,
   serializeEntityDrag,
   type EntityRef,
-} from './entity-ref';
+} from '../entity-ref';
 
 describe('entity-ref: path & scheme parsing', () => {
   it('plain paths (even session .jsonl/.transcript.md) are FILES, not entities (2026-12-09 三轮裁定「路径解析匹配不稳定,协议才是实体」)', () => {

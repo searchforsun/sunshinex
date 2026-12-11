@@ -129,7 +129,7 @@ export function liveSessionByJournal(sessions: Map<string, SessionRuntime>): Map
  *  消费,2026-12-09 对齐 47c25650 实体芯片轮——use-session-picks 会话日志定位）。
  *  归档行随列（2026-11-15 终审 Fix 4 可达性）：archived meta 行不再滤除，携 `archived: true`
  *  标记（GUI 归档入口过滤数据源=后续 GUI 迭代；unarchive/delete 端点对 sunx 域按 journalId
- *  寻址可达=findSunxJournalOwner 兜底）——旧滤除形态下归档 sunx 重启后两列表都不在=死态 */
+ *  寻址可达=findSunxJournalOwner 兜底——归档行若从两列表消失即不可达死态） */
 export function handleSunxSessions(io: SessionHandlerIo, res: http.ServerResponse): void {
   const out = enumerateContainerSessions({
     containerDir: sunxContainerDir(),

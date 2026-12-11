@@ -11,7 +11,7 @@ import {
   parseEntityDrag,
   rebuildEntityTokens,
   type EntityRef,
-} from '../pages/chat/entity-ref';
+} from '../components/entity-ref';
 
 /**
  * 统一 composer 卡(G12 用户裁定「不要两个版本」):欢迎页与会话中共用同一份输入卡实现——

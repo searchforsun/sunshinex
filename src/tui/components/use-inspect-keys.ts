@@ -68,8 +68,8 @@ export function useInspectKeys({
   const handleKey = (input: string, key: RawKey): boolean => {
     if (!inspectRef.current) return false;
     // Ctrl+C 作用域=本视图（2026-10-02 用户裁决「子智能体暂停导致主agent也中断了」）：live 视图两次
-    // Ctrl+C=停【此子智能体】（账本单点停，主链零影响、TASK_WAIT 收 stopped 终态自判续跑）——不再走
-    // 主任务 interrupt（旧口径「主链连带子智能体」把收尾中的主链一并杀死：真机 4 子智能体全完成后主链被杀）。
+    // Ctrl+C=停【此子智能体】（账本单点停，主链零影响、TASK_WAIT 收 stopped 终态自判续跑）——
+    // 走主任务 interrupt 会把收尾中的主链连带杀死。
     // 归档回看无在跑目标：有卡撤卡防死键、无卡不挂（只读视图口径）
     if (key.ctrl && input === 'c') {
       const liveLabel = inspectRef.current.kind === 'live' ? inspectRef.current.label : undefined;
@@ -83,8 +83,7 @@ export function useInspectKeys({
       return true;
     }
     // Esc 撤卡优先（对齐主视图 Esc 分层与提示条「Esc 继续运行」承诺）：卡在场先撤卡、视图不动；
-    // 无卡才退出全屏。旧实现无条件退出——pauseConfirm 悬空带回主视图，其后任一 Ctrl+C 都被当
-    // 「第二次确认」直接中断（2026-10-02 真机日志实锤：挂卡 52 秒跨两次视图进出后主视图一按即杀任务）
+    // 无卡才退出全屏（无条件退出会把 pauseConfirm 悬空带回主视图,其后任一 Ctrl+C 都被误当第二次确认）
     if (key.escape) {
       if (stateRef.current.pauseConfirm) { keyTrace('inspect pause-cancel'); controller.cancelPause(); return true; }
       keyTrace('inspect esc-exit'); setInspectRetained(undefined); return true;

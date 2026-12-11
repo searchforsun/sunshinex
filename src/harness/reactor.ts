@@ -7,10 +7,10 @@ import { ToolRegistry } from './tools';
 import { RunLedger } from './ledger';
 import { SafetyChain } from './security/chain';
 import { BatchRunner } from './batch-runner';
-import { stableSegmentOf, entityContainersLine } from './prompts/shared';
+import { stableSegmentOf } from './prompts/shared';
+import { entityContainersLineAssembled } from './entity-containers';
 import { chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction } from './context';
 import { envWorkdirLine } from './prompts/shared';
-import { channelsContainerDir, projectsRoot, sunxContainerDir, sunxGroupsDir } from '../config/data-dir';
 import { buildMessages, formatToolCallLine, PHASE_ACTION, TOOL_CALL_ACTION, TOOL_RESULT_ACTION } from './context/messages';
 import { resolveMemoryConfig } from '../config/memory-config';
 import { DEFAULT_IMAGE_HISTORY_LIMIT } from '../config/image-history';
@@ -172,8 +172,7 @@ export class Reactor {
     const adapter = router.resolve(tier);
     // 缺省预算：窗口随当前生效模型走（适配器自带 contextWindow 优先——/model 多源每模型配置；
     // 回退 SUNSHINEX_CONTEXT_WINDOW，再回退内建 200k 长上下文安全水位；状态栏「上下文占用」分母与
-    // 压缩占比共用此基准）；非法值 fail-fast（contextWindowEnv，对齐 MAX_STEPS/MAX_LOOP_ITERATIONS 同款口径
-    // ——旧形态静默回退 200k 即「配置没生效的排查泥潭」）
+    // 压缩占比共用此基准）；非法值 fail-fast（contextWindowEnv，对齐 MAX_STEPS/MAX_LOOP_ITERATIONS 同款口径）
     const window = resolveRunWindow(adapter);
     // 压缩阈值（% 占用，settings 语义键 compactionThreshold / env 槽，缺省 80=占用到 80% 压缩，
     // [10,95] 硬限 fail-fast——用户口径「一个数超过就压」，reserve 由阈值倒推，见 termination-config）
@@ -195,13 +194,12 @@ export class Reactor {
     const steps: StepRecord[] = [...seed];
     // 轮边界增量入链游标(2026-10-30 spec §1)：appendedCount=局部 steps 已 appendChain 进主链的条目数;
     // trimmedRows=本 run 已由 runCompaction 折链(trimChainFront)的主链条目数——折链余量记账,
-    // 压缩折链计数必须传「未折余量」而非累计目标(同 run 多次压缩/收束兜底重复折算即误删在链行)
-    // appendedCount 初值=种子长度(2026-10-31 用户实测链每轮翻倍 1.6m/159% 根因):种子步已在主链上
-    // (chainView 即主链投影),游标从 0 起会把整条种子当新步在首个轮边界重 append(步号顺延重排=链
-    // 每消息翻倍)。游标只记「本 run 新增未入链」步;种子计入折叠目标(foldOf 种子项单独求和)
+    // 压缩折链计数必须传「未折余量」而非累计目标(同 run 多次压缩/收束兜底重复折算即误删在链行)。
+    // appendedCount 初值=种子长度:种子步已在主链上(chainView 即主链投影),游标只记「本 run 新增未入链」步;
+    // 种子计入折叠目标(foldOf 种子项单独求和)
     let appendedCount = seedLen;
     let trimmedRows = 0;
-    // StepRecord→链行映射单点(原收束点内联式提取——轮边界与收束两消费面共用一份,漂移温床拆除)
+    // StepRecord→链行映射单点：轮边界与收束两消费面共用一份，防漂移
     const toChainRow = (s: StepRecord) => ({ ...(s.action !== undefined ? { action: s.action } : {}), observation: s.observation, ...(s.reasoning !== undefined ? { reasoning: s.reasoning } : {}), ...(s.thinkSeconds !== undefined ? { thinkSeconds: s.thinkSeconds } : {}), ...(s.images !== undefined ? { images: s.images } : {}) });
     // 主链折叠目标计数（压缩 trim 归 runCompaction 的 chainFoldedCount 单点承载,收束点安全兜底复用）：
     // 主链中步号 ≤ 水位的条目数 = 种子全量(≤水位) + 已入链新步按水位取交——轮边界入链后已入链新步
@@ -225,12 +223,11 @@ export class Reactor {
     // 初值必须为 0——种子链行未经压缩、必须照常进 history（链即记忆），seedLastStep 只用于收尾回写防双写
     let compactedUpToStep = 0;
     // 压缩参拼装单点：主动压缩（滞回门收敛环）与反应式压缩（端点超长兜底）两入口共用同一份第四参
-    // （预算对半、折链水位按种子链行数实时求值、摘要模型=当轮 adapter）——两处各拼曾是漂移温床
+    // （预算对半、折链水位按种子链行数实时求值、摘要模型=当轮 adapter）
     const compactOpts = () => ({
       summaryTokenBudget: Math.floor(budget.reserve / 2),
       rereadTokenBudget: Math.floor(budget.reserve / 2),
-      // 折链计数=未折余量(foldOf 目标 − 已折记账,轮边界入链后主链上不止种子行)——runCompaction 按
-      // 此数归档+折链;传累计目标则同 run 二次压缩重复折算、误删压缩点后入链行(2026-10-30 spec §1)
+      // 折链计数=未折余量（口径见上方游标与 foldOf 注）
       chainFoldedCount: foldOf(compactedUpToStep) - trimmedRows,
       summaryModel: adapter,
     });
@@ -449,8 +446,7 @@ export class Reactor {
     }
 
     // 主链作用域收束回写（轮边界入链后退化为补尾）：未入链余量 + 结论行/补丁行尾追进链
-    // （fork 作用域私有不回写）；折叠目标按水位取交精确计数,减去压缩点已折部分只补余量。
-    // 产出链行序列与「收束批量回写」旧口径逐字节一致（等价性由既有全量测试承载）
+    // （fork 作用域私有不回写）；折叠目标按水位取交精确计数,减去压缩点已折部分只补余量
     if (scope === 'session') {
       const cut = Math.max(compactedUpToStep, seedLastStep);
       const fold = foldOf(compactedUpToStep) - trimmedRows;
@@ -466,7 +462,7 @@ export class Reactor {
         this.deps.context.appendChain([{
           action: 'reply',
           observation: reply,
-          // G14.83:终稿轮思考挂 reply 行——刷新回放 Thought 行不丢(此前终稿轮 reasoning 不入链,刷新即丢)
+          // G14.83(口径见上 done 臂):终稿轮思考挂 reply 行
           ...(doneReasoning !== undefined && doneReasoning !== ''
             ? { reasoning: doneReasoning, ...(doneThinkSeconds !== undefined ? { thinkSeconds: doneThinkSeconds } : {}) }
             : {}),
@@ -569,7 +565,7 @@ export class Reactor {
       ...(this.deps.root !== undefined ? { root: this.deps.root } : {}),
       contextRoot: this.deps.context.root,
       ...(this.deps.dataDir !== undefined ? { dataDir: this.deps.dataDir } : {}),
-      containers: entityContainersLine(projectsRoot(), sunxContainerDir(), channelsContainerDir(), sunxGroupsDir()),
+      containers: entityContainersLineAssembled(),
     });
   }
 
@@ -618,7 +614,7 @@ export class Reactor {
       .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
       .map((t) => ({ type: 'function' as const, function: { name: t.name, description: t.description, ...(t.parameters ? { parameters: t.parameters } : {}) } }));
     // G14.24 思考计时:包一层 onReasoning 捕获首增量时刻(思考模式端点才触发);
-    // G14.83:同步累计轮内思考原文——终稿轮 reasoning 随 done 上抛入链(刷新回放 Thought 行不再丢)
+    // G14.83:同步累计轮内思考原文——终稿轮 reasoning 随 done 上抛入链
     let reasoningStart: number | undefined;
     let roundReasoning = '';
     const timedHooks: UsageHooks = hooks.onReasoning !== undefined

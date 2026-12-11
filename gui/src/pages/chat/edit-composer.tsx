@@ -10,7 +10,7 @@ import { zoomScale } from '../../ui-zoom';
 import { t } from '../../i18n';
 import { PlusAddIcon } from '../../components/project-row-ui';
 import { FilePalette, RefPalette, fileHit, hasMentionTokens, rankFileHits, refContentRegistry, renderMentionSpans, slashTokenAt, splitMentionTokens } from './mention';
-import { entityRefOfRefItem, insertEntityChip, insertEntityPick, lookupEntityRef, type EntityRef } from './entity-ref';
+import { entityRefOfRefItem, insertEntityChip, insertEntityPick, lookupEntityRef, type EntityRef } from '../../components/entity-ref';
 import { refPanelItems as buildRefPanelItems, refTokenAt } from './ref-palette';
 import type { RefItem, RefPal } from './ref-palette';
 import { slashItemsFor, useCommandPalette } from './use-command-palette';

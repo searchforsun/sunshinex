@@ -32,7 +32,7 @@ export class RunLedger {
 
   /** 汇总：run 条数与 token 合计（空账本返回零值不抛）。O5 增量化——缓存档 runs/_summary 单读
    *  O(1)（record 顺手增量维护）;校验面=索引长度,不符（旧档无缓存/半写档）→ 一次性 O(n) 逐 id
-   *  重算并回填缓存自愈。TUI 状态刷新/自检汇总每次调 summary,旧实现 O(n) 随账本终身线性劣化 */
+   *  重算并回填缓存自愈（TUI 状态刷新/自检汇总高频调用,须恒 O(1)） */
   summary(): { runs: number; tokens: number } {
     const index = this.store.read<string[]>('runs/_index', []);
     const cached = this.store.read<{ runs?: number; tokens?: number }>('runs/_summary', {});

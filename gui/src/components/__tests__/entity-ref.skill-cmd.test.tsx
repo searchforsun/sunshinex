@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { entityRefOfRefItem, expandEntityRefs, formatEntityHref, parseEntityHref, type EntityRef } from './entity-ref';
-import type { RefItem } from './ref-palette';
+import { entityRefOfRefItem, expandEntityRefs, formatEntityHref, parseEntityHref, type EntityRef } from '../entity-ref';
+import type { RefItem } from '../../pages/chat/ref-palette';
 
 /** 2026-12-10 用户裁定「全实体统一 mdlink 协议」：skill/cmd 协议解析 + $/# 面板行到实体映射 +
  *  输入框 chip 发送期展开（团队/子智能体/成员/任务一律 [名称](kind:id)）。 */

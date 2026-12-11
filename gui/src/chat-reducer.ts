@@ -5,19 +5,19 @@ import { localizeNotice } from './i18n-notice';
 import { getLanguage, t } from './i18n';
 
 /**
- * G3 chat 投影 → P4 内核视图层(session-kernel spec §6 P4):事件→转录的投影逻辑全数退役,
- * 本模块改为「同一内核 reducer(applyEvent 全仓唯一实现)+ 纯视图映射」——GUI 本地内嵌内核态,
- * 喂 WS 原始帧(零 wire 改动);快照装载=内核 seed(snapshot.messages 已是内核条目,P2)。
+ * G3 chat 投影 → P4 内核视图层(session-kernel spec §6 P4):本模块=「同一内核 reducer(applyEvent
+ * 全仓唯一实现)+ 纯视图映射」——GUI 本地内嵌内核态,喂 WS 原始帧(零 wire 改动);快照装载=内核
+ * seed(snapshot.messages 已是内核条目,P2)。
  *
  * 内核承载:token 流式段聚合、reasoning 思考段计秒、tool call/result 双向配对(乱序 FIFO)、
- * done 终稿合并、run 条与 runmeta 对位、子智能体零条目——formerly chat-reducer 自建三件套。
+ * done 终稿合并、run 条与 runmeta 对位、子智能体零条目。
  * 视图层保留:status-bar 计数器(tokens/steps/cache 轮水位,会话统计非转录)、run 起点基线
  * (G14.63「本轮」口径减数)、notice 显示过滤(G14.90/G14.106——内核忠实归档,渲染面裁定)、
  * partial-seed 流式派生(G14.51 快照竞态收口)。
  *
  * 裁定记录:
  * - delegation-started/ended 不再产条目(G14.213 状态提示不显示,内核语义;委派可见性归委派徽标/Agents 页)。
- * - entry key 统一 `k<seq>`;callId 直挂条目(`tool:${callId}` key 编码解码退役)。
+ * - entry key 统一 `k<seq>`;callId 直挂条目。
  * - 物化映射以 WeakMap 保持未变条目的引用身份(token 逐 delta 重映射不触发全列重渲)。
  */
 
@@ -39,12 +39,12 @@ export interface ChatEntry {
   seconds?: number;
   /** 条目时间（epoch ms;内核条目 ts 直映） */
   ts?: number;
-  /** P4:tool 条 callId 直挂（fetchDiff 寻址;旧 key 编码退役） */
+  /** P4:tool 条 callId 直挂（fetchDiff 寻址） */
   callId?: string;
   /** P11 三态直映（内核条目同语义）:pending/running 在场;undefined=done 终态（内核收段删字段） */
   status?: 'pending' | 'running' | 'done';
   /** tool 条内核字段直映(P4.1 渲染对齐):name/input/result 随快照全量在场——折叠行目标/展开体
-   *  全文直读条目字段(P11 T7 旁路暂存退役后为唯一通道),不退 md 首行 */
+   *  全文直读条目字段,不退 md 首行 */
   name?: string;
   input?: Record<string, unknown>;
   result?: { text: string; ok: boolean; full?: string };
@@ -178,11 +178,10 @@ export interface SnapshotTranscriptEntry {
  *  只换变动的末段条目,未变行引用身份保持(渲染面 memo 不破) */
 const viewCache = new WeakMap<KernelEntry, { sig: string; view: ChatEntry }>();
 
-/** 映射级缓存(2026-10-26 性能轮,长会话流式主热收口):并行数组逐位复用——此前每帧对全量
- *  内核条目跑 sig 串构造+WeakMap 探测+密集数组分配(2k 条会话 ≈ 每帧 80KB 垃圾,33 批/秒
- *  即 2.6MB/s GC 压力=卡顿源)。三级:①同内核态(纯统计帧)零重算直返;②引用逐位对比
- *  (指针比较,零分配)未变位直取上次产物,仅变更位走单条映射;③结构变化(增删/播种)全量。
- *  notice 过滤以 null 占位保持 kernel↔mapped 对位。键=KernelState(每会话独立态) */
+/** 映射级缓存(2026-10-26 性能轮,长会话流式主热收口):并行数组逐位复用——全量条目每帧跑
+ *  sig 串构造+WeakMap 探测+密集数组分配在长会话下是持续 GC 压力源。三级:①同内核态(纯统计帧)
+ *  零重算直返;②引用逐位对比(指针比较,零分配)未变位直取上次产物,仅变更位走单条映射;
+ *  ③结构变化(增删/播种)全量。notice 过滤以 null 占位保持 kernel↔mapped 对位。键=KernelState(每会话独立态) */
 const mapCache = new WeakMap<KernelState, {
   runBases: Record<number, { steps: number; tokens: number }>;
   kernel: readonly KernelEntry[];
@@ -214,8 +213,8 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
     if (hit !== undefined && hit.sig === sig) {
       return hit.view;
     }
-    // P11 渲染中立条目:user md 内核写面恒裸文(v3),直透零归一(剥 `> ` 前缀分支退役——
-    // 与 TUI restore 同向);error 补 `Error: ` 前缀(前缀归渲染面——与 TUI live/restore 同形)
+    // P11 渲染中立条目:user md 内核写面恒裸文(v3),直透零归一(与 TUI restore 同向);error 补
+    // `Error: ` 前缀(前缀归渲染面——与 TUI live/restore 同形)
     // 固定头渲染面本地化(2026-11-04 裁定细化):notice 固定回执/告警头按模式表映射
     // (i18n-notice——动态内容捕获组透传);error 固定告警头 `Error: ` 随 GUI 语言
     const md = e.kind === 'notice' ? localizeNotice(e.md) : e.kind === 'error' ? `${t('Error', '错误')}: ${e.md}` : e.md;
@@ -381,10 +380,10 @@ function mapEntries(k: KernelState, runBases: Record<number, { steps: number; to
 /** 合并视图缓存:首段思考条 → {各段引用, 合并视图}——段引用逐位不变即复用(memo 不破) */
 const mergedThinkingCache = new WeakMap<ChatEntry, { parts: readonly ChatEntry[]; view: ChatEntry }>();
 
-/** 被旁白截断的思考流复原(2026-11-07 用户报障「思考实际一个,被系统记忆提示行截断」):记忆/技能管线
- *  异步落 notice,恰逢思考流式中即被内核封段,续流另起一段——视图上一段思考被拦腰切成两行。思考段之间
- *  只隔旁白(无工具/正文)必属同一思考流(新思考段只在工具调用之后出现),故合并为一行(正文直接拼接——
- *  截断点在句中;秒数相加;键取首段保持稳定),被夹的旁白顺移到合并行之后。无合并时原数组原样返回 */
+/** 被旁白截断的思考流复原:记忆/技能管线异步落 notice,恰逢思考流式中即被内核封段,续流另起一段
+ *  ——视图上一段思考被拦腰切成两行。思考段之间只隔旁白(无工具/正文)必属同一思考流(新思考段只在
+ *  工具调用之后出现),故合并为一行(正文直接拼接——截断点在句中;秒数相加;键取首段保持稳定),
+ *  被夹的旁白顺移到合并行之后。无合并时原数组原样返回 */
 /** 无收尾标记的 run(daemon 重启/应用被杀中断)标停止(2026-11-18 用户实测「第一个被中断的没有
  *  正确显示已中断」「折叠时错误显示复制分叉行」):settlement runmeta 恒带 endedTs,缺 endedTs
  *  即未收口。仅 idle 快照调用(在途轮不标);kernel 条目与本投影视图同改,后续 mapEntries 不复活 */
@@ -414,9 +413,8 @@ export function mergeSplitThinking(list: ChatEntry[]): ChatEntry[] {
     for (;;) {
       let k = j;
       while (k < list.length && list[k]!.kind === 'notice') k += 1;
-      // 零间隔相邻也算同一思考流（2026-11-21 修）：2026-11-19 沉淀通知改轮尾落列后，被通知分隔的
-      // 两段在合并面前已相邻——旁白夹缝不再是合并的必要条件（新思考段只在工具调用后出现，相邻
-      // thinking 间无工具/正文必属同一思考流）；下一条非 thinking 即断
+      // 零间隔相邻也算同一思考流（2026-11-21 修）：旁白夹缝不再是合并的必要条件（新思考段只在
+      // 工具调用后出现，相邻 thinking 间无工具/正文必属同一思考流）；下一条非 thinking 即断
       if (k >= list.length || list[k]!.kind !== 'thinking') break;
       for (let n = j; n < k; n += 1) notices.push(list[n]!);
       parts.push(list[k]!);

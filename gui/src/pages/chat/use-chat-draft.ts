@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { refContentConsume } from './mention';
-import { entityRefRegister, type EntityRef } from './entity-ref';
+import { entityRefRegister, type EntityRef } from '../../components/entity-ref';
 
 /** 进程内未落盘草稿镜像(2026-11-25 输入粘滞轮):停顿窗内的最新文本以内存为权威(对齐
  *  scroll-mem 手法)——同键重挂(换座/弹窗重开)初始化读档先查镜像再落 localStorage;flush

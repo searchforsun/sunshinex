@@ -65,7 +65,7 @@ src/
   rate-guard.ts       # 发送方滑动窗限流闸单点（RateGuard 60s/5 条——sunx 对等与团队消息共用；逃生通道由调用方豁免/写进错误）
   slug.ts             # slug 折叠单点（ASCII 小写折叠）
   ids.ts              # 统一随机标识单点（2026-12-08 裁定「前缀_UUIDv4」——newId(prefix)/randomUuid，主仓+GUI 两侧共引；实体/nonce 全走此，密钥与名字类除外）
-  idstamp.ts          # UTC 紧凑时间戳单点（images-cache 缓存文件名；标识面已退役归 ids.ts）
+  idstamp.ts          # UTC 紧凑时间戳单点（images-cache 缓存文件名）
   i18n.ts             # 外观双语 t(en, zh) 调用时求值（§14）
   images.ts           # 图片附件共享面（≤8 张/校验/钳制；serve+TUI+GUI 单源）
   warning-filter.ts   # node:sqlite ExperimentalWarning 定点过滤（入口首 import；拒全局静音）
@@ -222,7 +222,7 @@ GUI 规划选型唯一登记于 §12 组件选型表，不在此重复。
 - **消息视图单一来源**：模型上下文只由 `buildMessages`（`context/messages.ts`）派生；稳定段单点 `stableSegmentOf`（`prompts/shared.ts`）；loop/graph 角色框定与任务文本复用主链（判据仲裁等独立一次性调用模板收 `prompts/`，内部同样禁时变字段）；各层禁止自行拼提示词
 - **前置段字节冻结**：禁时间戳/随机值/时变字段；工具清单按名排序；环境事实行静态报装配根（会话级常量；运行期可变事实走链尾 env 行，见三段分流）；观察与事件一律尾部追加，禁写回前置段——链即记忆
 - **系统提示三段分流**：新增模型面信息按「信息会不会变」归段，禁止混装——**不变 → 稳定段；会变 → env 行；只说一次 → 普通行**
-  - 会话级常量 → 稳定段槽位（`stableSegmentOf` 单点，字节冻结零缓存失效）：数据域行、长会话提示行、技能/团队安装行、静态工作目录行（恒报装配根）
+  - 会话级常量 → 稳定段槽位（`stableSegmentOf` 单点，字节冻结零缓存失效）：数据域行、长会话提示行、技能/团队安装行、静态工作目录行（恒报装配根）、实体数据容器事实行（四根缺席=不落行）
   - 运行期可变事实 → 链尾 `env` 行：当前工作目录（worktree 翻转）等——落链时机=**run 收束块尾（reply 行之后，链尾纯尾追）**，`ensureEnvWorkdirFact` 幂等对齐（措辞单点 `envWorkdirLine` 自带 supersedes，终态一行胜出；中途翻转不落中间行）；restoreSession 三位点（daemon attach/TUI resume+rewind 共用函数）后强制对齐活动根；仅 session 作用域（fork/clean 子代零主链写入）
   - 一次性提示 → 普通链行/notice 双面：不承载持续事实，说完即逝——模型切换提示（notice=用户面 t() 双语、note 行=模型面英文单语）、工具回执、后台任务回执
 - **只增不改**：会话链 append-only，过期以补丁行追加修正；压缩是唯一合法重写点（预算驱动、滞回节流）；任务边界不重置上下文

@@ -21,10 +21,10 @@ pnpm test              # 全量单测
 **正式安装（npm 全局）**
 
 ```bash
-npm install -g https://github.com/searchforsun/sunshinex/releases/download/v0.6.0/sunshinex-agent-0.6.0.tgz
+npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.0.0/sunshinex-agent-1.0.0.tgz
 # npm ≥ 12 报 EALLOWREMOTE（allow-remote 缺省 none）时二选一：
 #   加开关：npm install -g --allow-remote=all <上面的链接>
-#   或先下载再本地装（allow-file 缺省 all，不受此限）：curl -LO <链接> && npm install -g ./sunshinex-agent-0.6.0.tgz
+#   或先下载再本地装（allow-file 缺省 all，不受此限）：curl -LO <链接> && npm install -g ./sunshinex-agent-1.0.0.tgz
 ```
 
 **命令总表**
@@ -120,7 +120,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
       "reasoningEffort": "high",                     // 源级缺省思考强度 none|minimal|low|medium|high|xhigh|max
       "models": [
         { "model": "deepseek-chat" },                             // 最简对象形态（窗口/强度/图片能力回退源级）；清单序即缺省序——第一源第一模型 = 默认模型
-        { "model": "deepseek-flash", "contextWindow": 128000, "reasoningEffort": "low", "supportsImages": false, "tier": "large" }  // 逐项覆盖源级（supportsImages=false 声明纯文本模型；tier 标注供 /model-tier 档位路由选中，small|medium|large 可省）
+        { "model": "deepseek-flash", "displayName": "DeepSeek Flash", "enabled": true, "contextWindow": 128000, "maxOutputTokens": 8192, "reasoningEffort": "low", "supportsImages": false, "supportsVideo": false, "tier": "large" }  // 逐项覆盖源级，全键可省：displayName 列表显示名（缺省显 model 标识）/ enabled:false 停用该模型 / maxOutputTokens 最大输出 tokens / supportsImages·supportsVideo 输入能力（false=不含该输入）/ tier 供 /model-tier 档位路由选中（small|medium|large）
       ]
     },
     {

@@ -35,8 +35,7 @@ export interface SnapshotPendingRow {
  *  abort 时点,其后的迟到 asker 调用即幽灵）直接 deny 不入表不广播（G14.10） */
 export function suspendApprovalOn(rt: SessionRuntime, req: ApprovalRequest): Promise<ApprovalDecision> {
   // 档位门退役(2026-11-01 用户裁定):能到这里的审批只有两类——acceptEdits 交互面与插件 act 类
-  // 强制问线(full-access 常规 ask 在 guard 层已自动放行,不会到这);acceptEdits 门曾把 act 类的
-  // 审批帧整只吞成 deny(完全访问下 bottom 确认框不弹的根因)。ghost 窗守卫保留
+  // 强制问线(full-access 常规 ask 在 guard 层已自动放行,不会到这)。ghost 窗守卫保留
   if (rt.isAborted()) return Promise.resolve('deny');
   return new Promise((resolve) => {
     const pid = rt.opts.mintPid();

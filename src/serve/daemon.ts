@@ -11,7 +11,7 @@ import { handleTranscribeRequest } from './transcribe';
 import type { Result } from '../result';
 import type { SessionRuntime } from './session';
 import type { ApprovalDecision, AskUserAnswer } from '../types';
-import { listSessions, purgeSession, purgeSideJournals, sideJournalsOf, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
+import { bufferedSessionCount, listSessions, purgeSession, purgeSideJournals, sideJournalsOf, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
 import { listCommands } from './commands';
 import { COMMAND_SUPPORT } from './session-commands';
 import { listSunxPeers, deliverSunxPeerMessage } from './sunx-peers';
@@ -281,8 +281,7 @@ export class GuiDaemon {
     // （尚无 exchange/已被 expire 清）= 一切隧道升级拒（与 authorizeHttp 隧道分支同源）
     exposeConsumerOk: (consumer) => consumer !== undefined && this.exposeConsumer !== undefined && consumer === this.exposeConsumer,
     // 消费端 WS 接入/退场真值广播（D119 批3）：phoneConnected 字段语义=「有消费端身份且 WS 存活」
-    // ——连接两态迁移时点各出一帧照实广播（此前 exchange 时点写死 true 与语义不符；桌面/手机弹窗
-    // 由此在握手窗口内回绿/翻灰，不再靠字面值占位）
+    // ——连接两态迁移时点各出一帧照实广播，桌面/手机弹窗在握手窗口内回绿/翻灰
     onConsumerConnected: () => this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: phoneConnected(this.exposeHandlerIo) }),
     onConsumerDisconnected: () => this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: phoneConnected(this.exposeHandlerIo) }),
   });
@@ -360,7 +359,7 @@ export class GuiDaemon {
     this.remoteHosts = hosts;
     this.remotePool = opts.remotePool ?? new ConnectionPool(
       hosts!, // 真池分支(缺 opts.remotePool)此刻档案必已建——上行的 undefined 分支只在假池时触达
-      // bundleDir 透传(2026-12-07 安装包实测「安装根 dist-remote 缺失」三修根因):缺省**不落
+      // bundleDir 透传(2026-12-07 安装包实测「安装根 dist-remote 缺失」):缺省**不落
       // CWD 兜底**——显式值会整体旁路 launcher 候选链(模块锚/resources 平铺/resourcesPath/
       // CWD 四候选),打包应用 CWD 恒=安装目录 → 恒指安装根(重装即清)→ 恒报缺失;undefined 时
       // 由 launcher.ts 候选链自决(链尾自带 CWD 兜底),opts.remoteBundleDir 仅测试/显式覆盖用。
@@ -389,16 +388,15 @@ export class GuiDaemon {
         return undefined;
       }
     });
-    // 读面按需建连（2026-12-10 用户实测「一重启远程文件都不可达，切换会话才显示」根修）：文件
-    // 页签恢复先于 SSH 自动重连落成——旧行为 sync 取不到 ready 通道就按本地路径处理 ssh:// root，
-    // 首读必 404 且无重试。读面（file/tree）改为等 ensure 落成：启动自动重连在飞时直接并流，
-    // 未起则按需重连，连接生效即首帧返回内容。ensure 的一次性引用即刻归还（生产 idleCloseMs=0
+    // 读面按需建连（2026-12-10 用户实测「一重启远程文件都不可达，切换会话才显示」）：读面
+    // （file/tree）等 ensure 落成——启动自动重连在飞时直接并流，未起则按需重连，连接生效即
+    // 首帧返回内容。ensure 的一次性引用即刻归还（生产 idleCloseMs=0
     // 常连，零副作用；保证测试小闲置窗语义不被读面污染）
     setRemoteChannelEnsureResolver(async (root) => {
+      // ready 判定由 remoteChannelReadyOf 前置单遍承载（resolver=channelIfReady 同源）——此处
+      // 直入按需建连，免同路径复查
       try {
         const { hostId } = parseRemoteRoot(root);
-        const ready = this.remotePool.channelIfReady(hostId);
-        if (ready !== undefined) return ready;
         if (this.remotePool.ensure === undefined) return undefined;
         const ch = await this.remotePool.ensure(hostId);
         this.remotePool.release?.(hostId);
@@ -550,8 +548,8 @@ export class GuiDaemon {
       // 三态铸形在投影器，POST /ask/:pid/reply 内部方法同源）
       createSession: (root, o) => this.createSession(root, o),
       getSession: (id) => this.sessions.get(id),
-      // ⑨ 铸壳前 journal 反查（2026-12-10 用户实测「幻影通道组」根修）：GUI attach-by-id 已收编
-      // 旧 journal 时直用，不再铸 sunx 壳（壳出生即铸档，弃壳留残档）
+      // ⑨ 铸壳前 journal 反查（幻影通道组根修,权威口径 channels/router ⑨a）：旧 journal 已在座
+      // 即直用，不再铸壳
       getSessionByJournal: (journalId) => this.runtimeByJournal(journalId),
       attach: (id, journalId) => this.attach(id, journalId),
       releaseSession: (id) => this.releaseSession(id),
@@ -1695,15 +1693,14 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     ...exposeRoutes(() => this.exposeHandlerIo),
     // 4C-3 探针收编（spec §5.3）：仅 SUNSHINEX_PERF_PROBE=1 时注册的内部调试口（鉴权同会话维
     // 端点 auth:true——既有约定恒验除 healthz）；未开环境变量不注册（404 原样，零对象/零定时器）。
-    // journal.bufferedSessions=常量 0（评审裁定口径）：暂无廉价导出的缓冲席统计（buffered journal
-    // 批写面均为档实例私有态，外提全局计数非「trivially available」），按 brief 允许的 0 占位——
-    // 将来落地计数源时此处单点换真值。M1/M2 升级门阈值逐字注记见 perfDelay 字段注
+    // journal.bufferedSessions=活动缓冲席真值（journal activeBufferedJournals 注册表单点
+    // bufferedSessionCount——读-your-writes 收口注册表，4A-4 集中面）。M1/M2 升级门阈值逐字注记见 perfDelay 字段注
     ...(this.perfDelay !== undefined ? [{
       method: 'GET',
       path: '/debug/perf',
       auth: true,
       run: async (_req: http.IncomingMessage, res: http.ServerResponse): Promise<void> =>
-        this.send(res, 200, { eventLoop: this.eventLoopPerfMs(), journal: { bufferedSessions: 0 } }),
+        this.send(res, 200, { eventLoop: this.eventLoopPerfMs(), journal: { bufferedSessions: bufferedSessionCount() } }),
     }] : []),
   ];
 
@@ -2365,9 +2362,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     this.broadcastFrame({ kind: 'config-changed', resource: 'sunshine', scope: 'global', root: null });
   }
 
-  // ---------- D31 批2 分域：会话控制面迁 session-handlers.ts（io 九面：send/readJson/sessionFor/
-  //  sessions/denyPendingFor/broadcastFrame/pending/model/attach），文件面迁 file-handlers.ts
-  //  （io 两面）；本类保留路由表与薄委托，行为零变化（daemon.test 为锚） ----------
+  // ---------- 会话/文件 handler 域（session-handlers.ts / file-handlers.ts 单点）：本类保留
+  //  路由表与薄委托（SessionHandlerIo/FileHandlerIo 两面适配） ----------
   private get sessionIo(): SessionHandlerIo {
     return {
       send: (res, status, body) => this.send(res, status, body),
@@ -2985,12 +2981,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     let targetRoot: string | undefined;
     const owner = findJournalOwner(projectsRoot(), journalId);
     if (owner !== undefined) {
-      try {
-        const ws = JSON.parse(fs.readFileSync(path.join(owner.dataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
-        if (typeof ws?.root === 'string' && ws.root.length > 0) targetRoot = ws.root;
-      } catch {
-        // 历史工作区无 workspace.json 时由下方默认锚点兜底
-      }
+      // 历史工作区无注册档=root 缺席,由下方默认锚点兜底
+      targetRoot = workspaceHandlers.readWorkspaceRoot(owner.dataDir);
       if (targetRoot === undefined && lifecycle.isDefaultWorkspaceSlug(owner.slug)) {
         targetRoot = lifecycle.defaultScratchRootPath();
       }
@@ -3002,13 +2994,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     if (targetRoot === undefined && process.env.SUNSHINEX_DATA_DIR !== undefined && process.env.SUNSHINEX_DATA_DIR.length > 0) {
       const envDataDir = path.resolve(process.env.SUNSHINEX_DATA_DIR);
       if (fs.existsSync(path.join(sessionsDir(envDataDir), `${journalId}.jsonl`))) {
-        try {
-          const ws = JSON.parse(fs.readFileSync(path.join(envDataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
-          if (typeof ws?.root === 'string' && ws.root.length > 0) targetRoot = ws.root;
-        } catch {
-          // 显式数据目录无 workspace.json 时回退默认锚点
-        }
-        targetRoot = targetRoot ?? lifecycle.defaultScratchRootPath();
+        targetRoot = workspaceHandlers.readWorkspaceRoot(envDataDir) ?? lifecycle.defaultScratchRootPath();
       }
     }
     if (targetRoot === undefined) {

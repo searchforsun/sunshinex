@@ -11,7 +11,7 @@ import { AskDock } from './AskDock';
 import { ApprovalCard } from './PendingCards';
 import type { AskPick } from './PendingCards';
 import { PlanCard } from './PlanCard';
-import { entityRefOfRefItem, insertEntityChip, insertEntityPick, type EntityRef } from './entity-ref';
+import { entityRefOfRefItem, insertEntityChip, insertEntityPick, type EntityRef } from '../../components/entity-ref';
 import { fileHit, FilePalette, rankFileHits, RefPalette, slashTokenAt, type AtEntityRow } from './mention';
 import { refTokenAt } from './ref-palette';
 import type { RefEntries, RefPal } from './ref-palette';

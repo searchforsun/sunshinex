@@ -21,7 +21,7 @@ Sunshinex 是个人开发者的本机通用 AI Agent：以复杂编码长任务�
 |--------|------|------|
 | CLI | — | 基础执行面（已交付：selfcheck / run / pipeline / serve / skills install / kb-index / plugins / agents / providers / mcp / settings / tui） |
 | TUI | Claude Code | 第一入口，v1.0 默认交互面，持续打磨 |
-| GUI | Codex 工作台 | 已交付：15 类页签工作台——对话 / Git 审查 / 任务 DAG / 子智能体转录 / PTY 终端 / 内置浏览器（元素拾取）/ 产物库 / 记忆 / 学习技能 / Sunx 看板 / 群聊 / 定时任务等——+ 左栏 VSCode 式目录树与全层级搜索 + 设置管理面（Electron 桌面壳与浏览器双形态） |
+| GUI | Codex 工作台 | 已交付：16 类页签工作台——对话 / Git 审查 / 任务 DAG / 子智能体转录 / PTY 终端 / 内置浏览器（元素拾取）/ 产物库 / 记忆 / 学习技能 / Sunx 看板 / 群聊 / 定时任务等——+ 左栏 VSCode 式目录树与全层级搜索 + 设置管理面（Electron 桌面壳与浏览器双形态） |
 
 三面共用 `src/runtime.ts` 装配根，只消费 SessionEvents 事件面与 asker 审批契约；最外层一律开源组件优先（CLAUDE.md §12）。
 

@@ -30,10 +30,8 @@ const SHOW_MIN_MARGIN = 17; // 余量门控:上一轮 34 减半(2026-10-27 用�
 const MIN_USERS = 2;
 
 /** 滚动口实测锚(单点):show=余量门控;left/top=贴滚动口左缘+中线(视觉坐标 /zoomScale 归一,D50 契约)。
- *  2026-10-28 用户实测「导航条宽/短/跑到顶部」:容器 display:none(keep-alive 隐藏席/换页瞬间)
- *  时 rect 全 0——旧零尺寸守卫仍产出 (HUG_LEFT,0) 坐标并被 measure 写入 inner,把刻度钉死窗顶;
- *  RO 交付停滞期无改写机会即滞留(2026-11-07 用户报障「刚生成时出现在左上角」)。现零尺寸返回
- *  null=坐标不写、显隐保持上一态(容器 display:none 时 fixed 子树本就不可见,恢复由 RO 非零重测)。
+ *  容器 display:none(keep-alive 隐藏席/换页瞬间)时 rect 全 0——零尺寸返回 null=坐标不写、
+ *  显隐保持上一态(fixed 子树本就不可见,恢复由 RO 非零重测)。
  *  cap=刻度串限高(2026-12-06 用户裁定「刻度串收进对话区」):76vh 视口带(2026-11-20「齿轮」裁定)
  *  与滚区净高取小——下栏/输入框占高后滚区比视口矮,原 76vh 固定带会探出对话区(顶部顶到窗顶、
  *  底部压到下栏);呼吸位上下各留(视口带按 12vh/侧,滚区带压到 48px/侧封顶),下限 96px 保可滚 */
@@ -211,8 +209,7 @@ export const ChatRail = memo(function ChatRail(props: {
     // ①RO:盒尺寸变化(三栏拖拽/视口/折叠);②resize:窗口级变化的兜底通道(rAF 去抖);
     // ③CHAT_MAX_EVENT:限宽写入方直发(thread-width 单点,App RO 落 --chat-max 内联值即同步
     //   派发,冒泡至 window)——渲染步冻结时也送达,专治 RO 停摆段;自身 left/top 写回同值
-    //   自愈(setGeo 守卫截停)。2026-10-27 技术债轮 I4:原 documentElement 全树
-    //   MutationObserver 补丁通道退役(观测「写入后果」改「写入本身」)
+    //   自愈(setGeo 守卫截停)
     measure();
     // 首载沉降补测(2026-10-28 用户实测:首次加载锚在左上角,加宽才复位)——首帧测量时
     // 顶栏/菜单/字体未定稿,rect 是过渡值;其后滚动口尺寸若不变 RO 不再触发,错锚即滞留。
@@ -259,10 +256,8 @@ export const ChatRail = memo(function ChatRail(props: {
    *  十二轮半:DOM .entry-user 与刻度序列不再同序同长(纯图/空 md 用户气泡进 DOM 不进刻度),
    *  按 data-entry-key 键寻址——越线的最后一只带键气泡反查刻度序。
    *  2026-11-18 大会话滚动 CPU 轮(用户实测「打开多个会话后滑动 CPU 高」,上千条产品口径):
-   *  ①气泡节点表一次收集、按 rows 签名失效——旧实现每滚动帧 querySelectorAll 全表;
-   *  ②二分查越线气泡(O(log N) 次盒读,文档序=纵向序)——旧实现逐只 gBCR 严格 O(N)/帧;
-   *  ③加亮直改 DOM class,不走 state——旧实现每变一次 activeIdx 整条刻度重渲染(N 按钮+N 预览);
-   *  ④80ms 节流 + 尾帧补算:加亮是视觉指示,不需要逐帧。 */
+   *  ①气泡节点表一次收集、按 rows 签名失效;②二分查越线气泡(O(log N) 次盒读,文档序=纵向序);
+   *  ③加亮直改 DOM class,不走 state;④80ms 节流 + 尾帧补算:加亮是视觉指示,不需要逐帧。 */
   const activeRef = useRef(-1);
   const tickRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const applyActive = useCallback((idx: number): void => {
@@ -371,8 +366,7 @@ export const ChatRail = memo(function ChatRail(props: {
     let node = el.querySelector(`.entry-user[data-entry-key="${CSS.escape(target.key)}"]`);
     if (node === null) {
       // 未挂载条目(刻度全量、挂载窗/虚拟窗口未覆盖):先扩窗并落模型坐标(虚拟窗口下滚动事件
-      // 驱动切片重算),块序列/切片落定后节点才出现——有界 rAF 轮询(≤90 帧)再落点收敛;
-      // 旧实现只给扩窗返回值 true 的路径重试,跨窗跳转(返回 false)会直接放弃
+      // 驱动切片重算),块序列/切片落定后节点才出现——有界 rAF 轮询(≤90 帧)再落点收敛
       if (onReveal === undefined) return;
       // 2026-11-19 跳转后跳动根修:虚拟窗口下 revealEntry 已用 landOnUnit 按目标块独占落点并
       // 自收敛(150 帧);这里若再开一套 rAFConverge(目标 0 vs 落点 off)两循环每帧互相推翻,
@@ -395,7 +389,7 @@ export const ChatRail = memo(function ChatRail(props: {
     // 落点要准(用户裁定,不要平滑滑动):.entry 挂 content-visibility:auto,离屏条目
     // 只有估算高(contain-intrinsic-size),scrollIntoView 一次到位按估算高算滚动量必落偏——
     // 即时跳到位后按目标真实盒位置迭代校正;上方条目陆续水合会把目标继续推偏,迭代骨架
-    // =ui-util rAFConverge 单点(eps=2,150 帧封顶:24 帧封顶实测残差 87px,级联未停循环已退役)
+    // =ui-util rAFConverge 单点(eps=2,150 帧封顶:24 帧封顶实测残差 87px)
     el.scrollTop += node.getBoundingClientRect().top - el.getBoundingClientRect().top;
     rAFConverge(
       el,

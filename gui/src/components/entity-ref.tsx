@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Bot, Cloud, Command, ListTodo, MessageSquare, MessagesSquare, Sparkles, SquareTerminal, Users } from 'lucide-react';
-import { SunxIcon } from '../../sunx-icon';
-import { platformMeta } from '../../channel-platforms';
-import type { RefItem } from './ref-palette';
+import { SunxIcon } from '../sunx-icon';
+import { platformMeta } from '../channel-platforms';
+import { createPersistedRegistry } from './persisted-registry';
+import type { RefItem } from '../pages/chat/ref-palette';
 
 /**
  * 实体芯片引用单点（2026-12-09）：会话（本地项目 / 远程 SSH / SUNX / 通道 / SUNX 群聊）、
@@ -181,7 +182,6 @@ export function parseEntityHref(
 
 // ─── 输入框草稿 token 账本 + 全局在途持久化注册表（与 refContentRegistry 同构） ───
 
-export const entityRefRegistry = new Map<string, EntityRef>();
 const ENTITY_REG_KEY = 'sunshinex:entity-ref-registry';
 /** `$id`/`#id` → 显示名（旧文本 token 的补名回退；实体 chip 铸造/持久档装载时写入） */
 const entityMentionLabels = new Map<string, string>();
@@ -194,40 +194,19 @@ export function entityLabelOfMention(sym: '$' | '#', id: string): string | undef
   return entityMentionLabels.get(`${sym}${id}`);
 }
 
-try {
-  const saved = localStorage.getItem(ENTITY_REG_KEY);
-  if (saved !== null) {
-    const arr = JSON.parse(saved) as unknown;
-    if (Array.isArray(arr)) {
-      for (const pair of arr) {
-        if (Array.isArray(pair) && typeof pair[0] === 'string' && pair[1] !== null && typeof pair[1] === 'object') {
-          const v = pair[1] as Partial<EntityRef>;
-          if (typeof v.kind === 'string' && typeof v.id === 'string' && typeof v.label === 'string') {
-            entityRefRegistry.set(pair[0], v as EntityRef);
-            indexMentionLabel(v as EntityRef);
-          }
-        }
-      }
-    }
-  }
-} catch {
-  // 档损坏即弃，不影响主链
-}
-
-let entityRegPersistQueued = false;
-function persistEntityRegistry(): void {
-  if (entityRegPersistQueued) return;
-  entityRegPersistQueued = true;
-  setTimeout(() => {
-    entityRegPersistQueued = false;
-    try {
-      const entries = [...entityRefRegistry].slice(-60);
-      localStorage.setItem(ENTITY_REG_KEY, JSON.stringify(entries));
-    } catch {
-      // 配额/隐私模式写失败即弃
-    }
-  }, 0);
-}
+const { registry: entityRefRegistryTyped, persist: persistEntityRegistry } = createPersistedRegistry<EntityRef>(
+  ENTITY_REG_KEY,
+  60,
+  (raw) => {
+    if (raw === null || typeof raw !== 'object') return undefined;
+    const v = raw as Partial<EntityRef>;
+    if (typeof v.kind !== 'string' || typeof v.id !== 'string' || typeof v.label !== 'string') return undefined;
+    const ref = v as EntityRef;
+    indexMentionLabel(ref); // 装载面同入 $/# 补名索引(与铸造面同口径)
+    return ref;
+  },
+);
+export const entityRefRegistry = entityRefRegistryTyped;
 
 export function entityRefRegister(token: string, ref: EntityRef): void {
   entityRefRegistry.set(token, ref);

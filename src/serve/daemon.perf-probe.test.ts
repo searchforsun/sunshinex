@@ -5,6 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { GuiDaemon } from './daemon';
 import { ScriptedAdapter } from '../model/adapter';
+import { SessionJournal } from '../session/journal';
 
 /**
  * 4C-3 探针收编(spec §5.3):SUNSHINEX_PERF_PROBE=1 门控的 daemon 事件循环延迟探针——
@@ -13,6 +14,8 @@ import { ScriptedAdapter } from '../model/adapter';
  * 端点 auth:true)返回 { eventLoop:{p50Ms,p95Ms,p99Ms,maxMs}, journal:{bufferedSessions} }
  * (mean/stddev 附加可选)。断言全结构性:键在场、全部数值叶有限且≥0(即取面+泵环后各读一次,
  * 空直方图 mean/stddev NaN 亦须被护栏网住),不对数值设墙钟阈值——实测口径归 M2 升级门评估(见 daemon.ts)。
+ * journal.bufferedSessions=活动缓冲席真值(journal activeBufferedJournals 注册表计数):判别段
+ * attach 一席断 1、dispose 归 0——换回常量 0 占位实现即红(D123③)。
  */
 
 function tmpdir(prefix: string): string {
@@ -87,7 +90,20 @@ test('perf probe on: GET /debug/perf 走既有鉴权约定(无 Bearer 401),带 t
     const earlyBody = (await early.json()) as { journal?: { bufferedSessions?: unknown } };
     assertAllNumbersFinite(earlyBody, 'perf');
     assert.equal(earlyBody.journal?.bufferedSessions, 0,
-      '应含 journal.bufferedSessions（暂无廉价导出统计，常量 0 为评审裁定口径）');
+      '应含 journal.bufferedSessions（真值口径:进程内尚无活动缓冲席=0）');
+
+    // 判别段（D123③）：登记一个活动缓冲席→计数 1（换回常量 0 占位实现即红）;dispose 出表→归 0
+    // 席目录独立 mkdtemp（注册表按规范化路径键,与 daemon 数据域无关）;teardown 尽力而为（G8b 先例）
+    const seatDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-perf-seat-'));
+    const seat = new SessionJournal(seatDir, { buffered: true });
+    seat.attach('perf-probe-seat');
+    const seated = await fetch(`${http}/debug/perf`, { headers: H });
+    assert.equal(seated.status, 200);
+    const seatedBody = (await seated.json()) as { journal?: { bufferedSessions?: unknown } };
+    assert.equal(seatedBody.journal?.bufferedSessions, 1,
+      '活动缓冲席在表:bufferedSessions 应为真值 1(常量 0 占位即红)');
+    seat.dispose();
+    try { fs.rmSync(seatDir, { recursive: true, force: true }); } catch { /* 空目录,残留留系统清理 */ }
 
     // 再让事件循环跑一小段（120ms，resolution 20ms → 足量采样）读百分位面：键在场/数值有限且≥0
     await new Promise((r) => setTimeout(r, 120));
@@ -102,6 +118,6 @@ test('perf probe on: GET /debug/perf 走既有鉴权约定(无 Bearer 401),带 t
       assert.ok(v >= 0, `eventLoop.${key} 应≥0(结构断言,不设墙钟阈值)`);
     }
     assert.ok(body.journal !== undefined && typeof body.journal === 'object', '应含 journal 块');
-    assert.equal(body.journal.bufferedSessions, 0, 'journal.bufferedSessions 应在场（常量 0）');
+    assert.equal(body.journal.bufferedSessions, 0, 'dispose 出表:bufferedSessions 归 0');
   });
 });

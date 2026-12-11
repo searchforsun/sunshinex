@@ -75,8 +75,8 @@ export function useChatScroll(deps: {
    *  同帧 N 次渲染只调度一次;回调内先清槽再判态(stick/锚旗读 flush 时值,滚轮放手即时生效) */
   const bottomRafRef = useRef<number | null>(null);
 /** 流区贴底跟随·内容帧同步位(2026-11-20 用户实测「长代码块输出时最后部分上下跳动」):
- *  旧路径=passive useEffect 里 rAF 归底——React 18 的 passive effect 在绘制之后才跑,于是每个
- *  流式批次都是「内容先长出一截(尾部新行在视口外,画面里最后一行被切)→ 下一帧才 scrollTop
+ *  归底须在绘制前——React 18 的 passive effect 在绘制之后才跑,那条路径下每个流式批次都是
+ *  「内容先长出一截(尾部新行在视口外,画面里最后一行被切)→ 下一帧才 scrollTop
  *  归底并整段上跳」;32ms 合批后一批可达上百 px,长代码块尾部即锯齿状上下跳。
  *  本 layout effect 在提交后、绘制前同步落底:内容帧画出来就是底。依赖只挂 entries 引用——
  *  打字/纯 UI 重渲 entries 不变,不进本 effect(不付每次按键的同步 layout 读)。

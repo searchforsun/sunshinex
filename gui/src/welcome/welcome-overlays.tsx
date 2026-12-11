@@ -7,7 +7,7 @@ import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { refPickLabel, refPanelItems as buildRefPanelItems } from '../pages/chat/ref-palette';
 import type { RefEntries, RefItem, RefPal } from '../pages/chat/ref-palette';
 import { ComposerPlusPanel } from '../composer/ComposerPlusPanel';
-import type { EntityRef } from '../pages/chat/entity-ref';
+import type { EntityRef } from '../components/entity-ref';
 
 import type { WelcomeComposerConn } from './welcome-conn';
 

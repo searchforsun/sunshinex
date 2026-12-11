@@ -679,8 +679,7 @@ export function App({
         />
       ) : null}
       {/* 恒驻键提示条（2026-10-02 用户裁决）：固定输入框上侧一行随状态切换——与输入动作紧耦合
-          （对标 CC 提示位），有待办行时不再被挤远；banner 顶部快捷键行/浏览灰底行/暂停灰底行已退役
-          归一到这一条（banner 行滚出视口即死提示）；模态卡在场 hints=undefined 条退场（卡 hint 承载） */}
+          （对标 CC 提示位），有待办行时不再被挤远；模态卡在场 hints=undefined 条退场（卡 hint 承载） */}
       {hints ? <KeyHints items={hints.items} columns={columns} /> : null}
       <InputBox
         buffer={buffer}

@@ -42,9 +42,9 @@ import { useChatSeenArchive } from './chat/use-chat-seen-archive';
 import { useChatTerminalDock } from './chat/use-chat-terminal-dock';
 import { useCollapseTransition } from '../use-collapse-transition';
 import { expandFileRefs, expandRefContents, hasMentionTokens, renderMentionSpans, slashTokenAt } from './chat/mention';
-import { expandEntityRefs, entityRefOfRefItem, insertEntityPick, type EntityRef } from './chat/entity-ref';
+import { expandEntityRefs, entityRefOfRefItem, insertEntityPick, type EntityRef } from '../components/entity-ref';
 import { filterAtEntities, setSlashIconResolver, type AtEntityRow } from './chat/mention';
-import { useSessionPicks } from '../composer/use-session-picks';
+import { atEntitiesOf, useSessionPicks } from '../components/use-session-picks';
 export { atomicRange, expandFileRefs, fileHit, FilePalette, hasMentionTokens, rankFileHits, rebuildPickTokens, RefTokenChip, renderMentionSpans, renderUserMd, slashTokenAt, splitBrowserFences, splitMentionTokens, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt } from './chat/mention';
 export type { MentionToken, TokenGuardVerdict } from './chat/mention';
 export { buildMdComponents, buildUserMdComponents, keepUrl, mdComponentsPlain, MermaidBlock, MD_REMARK_PLUGINS, MD_REHYPE_PLUGINS, MarkdownCached, renderMdCached } from './chat/md-render';
@@ -426,27 +426,10 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     [bgTasks],
   );
 
-  /** 2026-12-09 @ 面板实体候选（用户裁定「@ 也能显示会话,后台命令,任务」；子智能体与团队由
-   *  $/# 承载不入 @）：会话域(use-session-picks 共享聚合)+后台命令+板任务 */
+  /** @ 面板实体候选：会话域(use-session-picks 共享聚合)+后台命令+板任务——桶排单点 atEntitiesOf
+   *  （与＋面板/辅助对话草稿同源；子智能体与团队由 $/# 承载不入 @） */
   const sessionPicks = useSessionPicks(conn, journalId);
-  const atEntities = useMemo<AtEntityRow[]>(() => {
-    // 2026-12-09 用户裁定「不要分太多组」:按组序桶排(项目→远程项目→SUNX[含群聊]→通道→
-    // 后台命令→团队任务),桶内保持最近活动序——@ 面板分组断行连续,不因域交错拆成多段
-    const rows: AtEntityRow[][] = [[], [], [], [], [], []];
-    const bucketOf = (k: EntityRef['kind']): number =>
-      k === 'session' ? 0 : k === 'remote' ? 1 : k === 'sunx' || k === 'group' ? 2 : k === 'channel' ? 3 : k === 'bg' ? 4 : 5;
-    for (const it of sessionPicks ?? []) {
-      rows[bucketOf(it.ref.kind)].push({ ref: it.ref, label: it.ref.label, ...(it.source !== '' ? { sub: it.source } : {}) });
-    }
-    for (const r of bgTasks ?? []) {
-      if (r.kind === 'subagent') continue;
-      rows[4].push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
-    }
-    for (const t of Object.values(board?.tasks ?? {})) {
-      rows[5].push({ ref: { kind: 'board', id: t.id, label: t.title }, label: t.title });
-    }
-    return rows.flat();
-  }, [sessionPicks, bgTasks, board]);
+  const atEntities = useMemo<AtEntityRow[]>(() => atEntitiesOf(sessionPicks, bgTasks, board), [sessionPicks, bgTasks, board]);
   const onPickAtEntity = useCallback((row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(row.ref, {
       ...anchor,

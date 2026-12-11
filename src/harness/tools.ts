@@ -75,6 +75,12 @@ export function stripNullInputArgs(input: ToolInput): ToolInput {
   return changed ? (out as ToolInput) : input;
 }
 
+/** host:'local' 显式宿主机路由谓词单点（exec/run/read 三消费点同源）：仅远程会话分叉——本地
+ *  形态该参数等价缺省；显式参数不静默回退，不加 host 的调用严格走会话后端 */
+export function hostLocalRequested(input: ToolInput, isRemote: boolean): boolean {
+  return input.host === 'local' && isRemote;
+}
+
 /** 统一执行面：工具注册表（工具只声明，不直接执行） */
 export class ToolRegistry {
   private tools = new Map<string, RegisteredTool>();
@@ -166,7 +172,7 @@ export class ToolRegistry {
       // host:'local' 显式宿主机路由（2026-12-09 远程会话本机访问）：仅远程会话有分叉（本地形态参数
       // 等价缺省）——execCwd/run 换链侧宿主机面（runLocal 跳 landlock wrap：可写根从 ssh:// 会话根
       // 推导，对宿主机替跑无意义）；显式参数不静默回退，绝不自动切本机
-      const hostLocal = input.host === 'local' && safety.isRemote;
+      const hostLocal = hostLocalRequested(input, safety.isRemote);
       const runtimeSafety = {
         execCwd: () => (hostLocal ? safety.execCwdLocal() : safety.execCwd()),
         execCommandAllowed: (cmd: string) => safety.execCommandAllowed(cmd),

@@ -16,7 +16,7 @@ import {
   formatEntityMdLink,
   serializeEntityDrag,
   type EntityRef,
-} from '../pages/chat/entity-ref';
+} from '../components/entity-ref';
 
 const COLLAPSED_KEY = 'sunshinex.sunx-groups.collapsed';
 

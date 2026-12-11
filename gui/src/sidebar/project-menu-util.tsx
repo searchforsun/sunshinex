@@ -16,7 +16,7 @@ import {
   registerSessionMetaHint,
   serializeEntityDrag,
   type EntityRef,
-} from '../pages/chat/entity-ref';
+} from '../components/entity-ref';
 
 /** ProjectMenu 纯助手层（D32 中口径件批 PM-1 平移源,行为零变化）:
  *  模糊匹配/添加工作区图标/已读持久化/显示名与统计行/工作区可见性。 */
