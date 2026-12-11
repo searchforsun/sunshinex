@@ -77,7 +77,11 @@ function mountWithSnapshot(snapImpl: () => unknown): ConnSpy {
 
 /** user 气泡计数(G9-B3b DOM 契约:.entry-user>.user-bubble)——乐观回显/权威行/合入收敛的判别面 */
 function userBubbles(): number {
-  return [...document.querySelectorAll('.entry-user .user-bubble')].filter((el) => (el.textContent ?? '').trim() === '/status').length;
+  // 命令芯片形态(2026-12 实体链接协议):/status 渲染为「图标+status」芯片,textContent 无斜杠——
+  // 按去斜杠归一判等,兼容纯文本与芯片两形态
+  return [...document.querySelectorAll('.entry-user .user-bubble')]
+    .filter((el) => (el.textContent ?? '').trim().replace(/^\//, '') === 'status')
+    .length;
 }
 
 /** 转录行序面(.entry-user/.entry-notice 文档序;排除命令结果卡/fork 横幅两类特型 notice)——

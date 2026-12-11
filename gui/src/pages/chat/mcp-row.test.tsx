@@ -140,7 +140,7 @@ describe('sunx 分派行(2026-11-21 用户实测「分派任务漏了,办公模�
     const link = r.container.querySelector('.tool-agent-link');
     expect(link?.textContent).toContain('fork-s2');
     fireEvent.click(link!);
-    expect(onOpenTask).toHaveBeenCalledWith('bg:subagent-1');
+    expect(onOpenTask).toHaveBeenCalledWith('bgsub:subagent-1');
   });
 });
 
@@ -152,6 +152,6 @@ describe('分派行 team 通道回执(2026-11-21)', () => {
     const link = r.container.querySelector('.tool-agent-link');
     expect(link?.textContent).toContain('team-pA');
     fireEvent.click(link!);
-    expect(onOpenTask).toHaveBeenCalledWith('bg:task-x');
+    expect(onOpenTask).toHaveBeenCalledWith('bgsub:task-x');
   });
 });

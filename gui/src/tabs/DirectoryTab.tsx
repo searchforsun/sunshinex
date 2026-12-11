@@ -516,7 +516,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
                   data-tip={t('Browse remote host', '浏览远程主机')}
                   onClick={() => setDev('session')}
                 >
-                  <Cloud size={13} strokeWidth={1.75} />
+                  <Cloud size={14} strokeWidth={1.75} />
                 </button>
                 <button
                   type="button"
@@ -526,7 +526,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
                   data-tip={t('Browse this PC', '浏览此电脑')}
                   onClick={() => setDev('local')}
                 >
-                  <Monitor size={13} strokeWidth={1.75} />
+                  <Monitor size={14} strokeWidth={1.75} />
                 </button>
               </span>
             )}

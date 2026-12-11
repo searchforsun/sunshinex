@@ -393,7 +393,7 @@ export function ProjectSelect({
                           <span>
                             {s.title}
                             <span className="sx-turn-confirm-tag" style={{ marginLeft: 8, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                              <ParentIcon size={12} strokeWidth={1.75} aria-hidden="true" />
+                              <ParentIcon size={14} strokeWidth={1.75} aria-hidden="true" />
                               {s.parent}
                             </span>
                           </span>
