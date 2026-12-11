@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { t } from '../i18n';
 import { useConfigChanged } from '../use-config-changed';
 import type { Connection } from '../connection';
+import type { BgTaskRow, TaskBoardState } from '../projection';
 import { ComposerCard } from '../composer/ComposerCard';
 import { ComposerPillsLeft, ComposerPillsRight } from '../pages/chat/ComposerPills';
-import { expandFileRefs, expandRefContents, fileHit, FilePalette, hasMentionTokens, rankFileHits, RefPalette, refContentConsume, renderMentionSpans, slashTokenAt } from '../pages/chat/mention';
+import { expandFileRefs, expandRefContents, fileHit, FilePalette, filterAtEntities, hasMentionTokens, rankFileHits, RefPalette, refContentConsume, renderMentionSpans, slashTokenAt, type AtEntityRow } from '../pages/chat/mention';
 import { entityRefOfRefItem, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../pages/chat/entity-ref';
+import { useSessionPicks } from '../composer/use-session-picks';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { slashItemsFor, useCommandPalette } from '../pages/chat/use-command-palette';
 import { useComposerKeys } from '../pages/chat/use-composer-keys';
@@ -29,6 +31,10 @@ export function SideChatComposer(props: {
   readonly insert?: string;
   readonly busy: boolean;
   readonly onSend: (text: string) => void;
+  /** 2026-12-11 用户裁定「辅助对话的 @ 只有文件,应该对标主对话」：后台命令/团队任务实体组
+   *  数据源(registry 自 services 透传;缺省=仅会话+文件组,旧桩面零变化) */
+  readonly bgTasks?: readonly BgTaskRow[];
+  readonly board?: TaskBoardState;
   /** 草稿文本回档初值(gui/sessions 盘档 params.draftText,重启恢复输入框内容) */
   readonly initialText?: string;
   /** insert token 的选取全文(2026-11-07 串扰根修:与 insert 同路入私有账本,hover/展开不落全局兜底) */
@@ -41,7 +47,7 @@ export function SideChatComposer(props: {
   /** 草稿文本变更上报(组件内 400ms 防抖→App patchTabMeta params.draftText→gui-state 写透) */
   readonly onTextChange?: (text: string) => void;
 }): JSX.Element {
-  const { conn, root, insert, insertContent, busy, onSend, initialText, draftRefContents, onTextChange, onRefContentsChange } = props;
+  const { conn, root, insert, insertContent, busy, onSend, bgTasks, board, initialText, draftRefContents, onTextChange, onRefContentsChange } = props;
   const [text, setText] = useState(initialText !== undefined && initialText !== '' ? initialText : (insert ?? ''));
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const composingRef = useRef(false);
@@ -64,6 +70,26 @@ export function SideChatComposer(props: {
   }, [text, reloadSkills]);
   /** 工作区文件索引(@ 面板数据部;草稿无会话,缓存键传空串=独立缓存,装载口径同主对话) */
   const { resolveFileRef, loadWorkspaceFiles } = useWorkspaceFiles(conn, '', root, pickRelRef);
+  /** 2026-12-11 用户裁定「辅助对话的 @ 只有文件,应该对标主对话」:@ 面板实体候选——
+   *  会话域(use-session-picks 共享聚合,草稿未 fork 不排除自身)+后台命令+板任务,
+   *  桶序/过滤与主对话 Chat.tsx atEntities 逐字同口径(项目→远程→SUNX→通道→后台命令→团队任务) */
+  const sessionPicks = useSessionPicks(conn, undefined);
+  const atEntities = useMemo<AtEntityRow[]>(() => {
+    const rows: AtEntityRow[][] = [[], [], [], [], [], []];
+    const bucketOf = (k: EntityRef['kind']): number =>
+      k === 'session' ? 0 : k === 'remote' ? 1 : k === 'sunx' || k === 'group' ? 2 : k === 'channel' ? 3 : k === 'bg' ? 4 : 5;
+    for (const it of sessionPicks ?? []) {
+      rows[bucketOf(it.ref.kind)].push({ ref: it.ref, label: it.ref.label, ...(it.source !== '' ? { sub: it.source } : {}) });
+    }
+    for (const r of bgTasks ?? []) {
+      if (r.kind === 'subagent') continue;
+      rows[4].push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
+    }
+    for (const t2 of Object.values(board?.tasks ?? {})) {
+      rows[5].push({ ref: { kind: 'board', id: t2.id, label: t2.title }, label: t2.title });
+    }
+    return rows.flat();
+  }, [sessionPicks, bgTasks, board]);
   /** insert-ref 片段通道(主对话圈选「添加到辅助会话」):token 落框+账本,芯片态恢复 */
   const { onInputClick } = useChatComposerSide({
     pickRelRef,
@@ -189,6 +215,17 @@ export function SideChatComposer(props: {
       pinTo: () => inputRef.current,
     });
   }, [setText, text]);
+  /** @ 实体行选中（2026-12-11 辅助对话对标主对话）：替换 @query 区间为实体短芯片 */
+  const onPickAtEntity = useCallback((row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
+    insertEntityPick(row.ref, {
+      ...anchor,
+      get: () => inputRef.current?.value ?? text,
+      setText,
+      ledger: entityRefsRef.current,
+      close: () => setFilePal(null),
+      pinTo: () => inputRef.current,
+    });
+  }, [setText, text]);
   const composerKeys = useComposerKeys({
     input: text,
     setInput: setText,
@@ -201,6 +238,8 @@ export function SideChatComposer(props: {
     filePalActive,
     setFilePalActive,
     loadWorkspaceFiles,
+    atEntities,
+    onPickAtEntity,
     pickRelRef,
     refPal,
     setRefPal,
@@ -270,6 +309,12 @@ export function SideChatComposer(props: {
   const refItems = refPal !== null && (text[refPal.from] === '$' || text[refPal.from] === '#')
     ? buildRefPanelItems(refEntries, refPal.query, refPal.sym)
     : null;
+  /** @ 面板渲染行（按当前 @query 过滤——与键盘链 filterAtEntities 同口径） */
+  const atEntityRows = filterAtEntities(atEntities, filePal?.query ?? '');
+  const bgCommands = useMemo<EntityRef[]>(
+    () => (bgTasks ?? []).filter((r) => r.kind !== 'subagent').map((r) => ({ kind: 'bg' as const, id: r.id, label: r.title ?? r.label })),
+    [bgTasks],
+  );
   const overlays = (
     <>
       {refPal !== null && refItems !== null ? (
@@ -283,11 +328,13 @@ export function SideChatComposer(props: {
             onPickRefEntity(item, { atFrom: refPal.from, queryLen: refPal.query.length });
           }}
         />
-      ) : filePal !== null && text[filePal.from] === '@' && filePalFiles.some((f) => fileHit(f, filePal.query)) ? (
+      ) : filePal !== null && text[filePal.from] === '@' && (atEntityRows.length > 0 || filePalFiles.some((f) => fileHit(f, filePal.query))) ? (
         <FilePalette
           items={rankFileHits(filePalFiles, filePal.query)}
-          active={Math.min(filePalActive, 11)}
+          active={Math.min(filePalActive, atEntityRows.length + 11)}
           onHover={setFilePalActive}
+          entityRows={atEntityRows}
+          onPickEntity={(row) => onPickAtEntity(row, { atFrom: filePal.from, queryLen: filePal.query.length })}
           onPick={(p) => {
             // applyFilePick 单点(D86:短写显形+记账+焦点回框+G14.211 光标钉)
             applyFilePick(pickRelRef, setText, { rel: p, atFrom: filePal.from, queryLen: filePal.query.length, close: () => setFilePal(null), pinTo: () => inputRef.current });
@@ -312,6 +359,7 @@ export function SideChatComposer(props: {
         <ComposerPlusPanel
           conn={conn}
           root={root}
+          bgCommands={bgCommands}
           onInsertEntity={(ref) => {
             insertEntityChip(ref, { get: () => text, set: setText, ta: () => inputRef.current, ledger: entityRefsRef.current });
             setPillOpen(null);
