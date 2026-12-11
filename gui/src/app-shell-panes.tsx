@@ -462,11 +462,11 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
         // 侧栏停靠折叠态(2026-10-29 标题让位根修配套):32px 骨架兜不住窗控簇(~150px),主列顶栏照旧预留
         !sidebarFloating && tabState.collapsed ? 'sx-sidebar-collapsed' : '',
         // 左菜单抽屉面(2026-10-24 三轮裁定):<856 菜单自动关闭;手动重开=悬浮抽屉(fixed 左满高)。
-        // 2026-12-11 用户实测「抽屉关闭时主对话宽度闪窄一下」:旧条件 menuFloating && !menuClosed 在
-        // 关闭瞬间即摘类,而 useCollapseTransition 仍保留菜单挂载 200ms 跑收起动画——菜单回到布局流占
-        // --menu-w,主区被压窄 200ms。浮窗态菜单恒不入流(fixed):关闭动画期(closing)同保类,卸载后
-        // 才摘(dragrail 等 float 派生几何随「菜单在场」语义零残留)
-        menuFloating && (!menuClosed || menuAnim.closing) ? 'sx-menu-float' : '',
+        // 2026-12-11 用户实测「关闭抽屉浮窗时主对话闪现宽度/浮窗自身左右闪动」:浮窗类须与**菜单
+        // 挂载**同生同灭——旧条件跟 menuClosed/closing 走会在关闭首帧(menuClosed 已翻、closing
+        // effect 未落)把菜单打回布局流占 --menu-w,产生 ms 级闪动(桌面/不同帧调度下可见)。
+        // menuAnim.mounted 是同步真值(挂载门本身),关闭动画期恒 true、卸载同帧 false
+        menuFloating && menuAnim.mounted ? 'sx-menu-float' : '',
         // 左菜单真窄屏近全宽(≤480):右缘仅 24px 点外关闭带,与 fixed 窗控簇交叠——由 CSS 隐簇,
         // 避免「半截 −□×」残影;右栏浮窗不在此列(2026-12-02 用户复裁定:右侧侧栏浮窗正常显示
         // [|] −□×,不存在覆盖关系——窗控簇 z90 恒在右抽屉之上)
