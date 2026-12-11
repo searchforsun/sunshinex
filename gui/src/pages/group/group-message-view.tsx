@@ -273,12 +273,11 @@ export function renderGroupHighlightOn(text: string, opts: {
   });
 }
 
-/** 群消息行（2026-11-30 群聊滚动卡顿轮）：memo 行件——宿主页每渲染（每键/每 1.5s 轮询 tick/
- *  弹层开合）原本重跑全部消息的行装配：body/quote/sourceSuffix 闭包与元素逐渲染换新、
- *  groupMessageEntry 现造新对象——UserEntryView 的 memo 被 props 身份全体击穿,气泡整表逐拍
- *  重渲（几百条=上百 ms/帧,滚动即卡）。行件把装配收进行内,判等只看 (msg, quoted, active,
- *  refEntries, conn)——消息对象身份由 mergeMessages 增量合并保稳,未变行整体 bail-out;
- *  回调经 propsRef 取最新（App 侧身份漂移不破 memo,事件时点语义不陈旧,MessageList 同手法） */
+/** 群消息行:memo 行件——宿主页每渲染(每键/轮询 tick/弹层开合)都重跑,行装配若留在宿主会以
+ *  逐渲染换新的 props 身份击穿 UserEntryView memo、气泡整表逐拍重渲。行件把装配收进行内,
+ *  判等只看 (msg, quoted, active, refEntries, conn)——消息对象身份由 mergeMessages 增量合并
+ *  保稳,未变行整体 bail-out;回调经 propsRef 取最新(App 侧身份漂移不破 memo,事件时点语义
+ *  不陈旧,MessageList 同手法) */
 export const GroupMessageRow = memo(function GroupMessageRow({ msg, quoted, active, refEntries, conn, nodeBySeq, onOpenMember, onOpenImage, onOpenSunx, revealSeq, onRowEl }: {
   msg: SunxRoomMessage;
   /** 被引用消息（replyTo 命中已加载窗口才有;仅作 mentions/seq 读取,身份稳定） */

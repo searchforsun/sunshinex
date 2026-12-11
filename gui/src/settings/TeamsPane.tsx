@@ -35,17 +35,7 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
  * id 安全面（AMENDMENT 2026-11-04 口径）：新增态本地校验严格 kebab（daemon isValidTeamId 同款
  * 正则与文案——id 拼目录路径，大写/下划线/点开头/路径穿越一律行内拦）；编辑态锁定。
  *
- * 启停（REST 富化 gating 沿 T23 agents）：enabled 恒布尔契约的字段在场才渲染开关（daemon 缺键
- * 不渲染，无误导态）；切停=op disable、复启=op enable，新会话生效——teams 装配期语义。
- *
- * 编辑播种沿 G8d-T3 全文装载：编辑钮先以 bodyPreview 播种（即时开弹窗），再 conn.teamBody 拉
- * team.md 章程全文升级播种——成功则截断守卫对该弹窗退役；失败回退 bodyPreview+行内提示。截断
- * 守卫保留为兜底：播种面触 200 字截断帽且未改写 → 阻断保存行内示错（防截断文写盘毁余文）；
- * 已改写=有意重写放行。frontmatter 缺省键不落请求体（name/members 必填；description/version
- * 空串省略；lead 失效省略；enabled 恒显式落布尔——启停是 teams 的一等状态）。
- *
- * 错误面三分（agents 同款）：loadError=读面失败/actionError=op 写面失败（409 hint 经 errText
- * 呈现）/formError=弹窗校验与保存失败，均 ErrorBanner 行内。saving 门单点：写面在途禁再发。
+ * 启停 gating、编辑播种/截断守卫、错误面三分：沿 agents 同款口径，见下方点位注。
  * config-changed 订阅：壳下发 refreshTick（teams 资源计数）变化即重拉（外部改动信号，零轮询）。
  */
 

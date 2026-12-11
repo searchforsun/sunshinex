@@ -699,8 +699,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                 )}
                 {mentionOpen && (
                   <div className="proj-pop sx-group-palette" role="menu">
-                    {/* 筛选行退役（2026-11-28 三轮裁定「去掉筛选成员行,有下侧通过 @ 后自动筛选」）：
-                        mentionQuery 已由输入框 @ 令牌派生,行内输入即活滤 */}
+                    {/* 成员活滤由输入框 @ 令牌派生(2026-11-28 三轮裁定「去掉筛选成员行,有下侧
+                        通过 @ 后自动筛选」) */}
                     <div className="proj-rows-scroll">
                       {/* 键盘游标（2026-11-28 六轮「@ 支持上下选择」）：0=全体成员行,1..n=成员;
                           活行高亮+hover 同步+nearest 滚动跟随 */}

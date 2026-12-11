@@ -7,10 +7,8 @@ import type { TodoBatch } from './ToolEntry';
 import type { NavControls } from '../../nav-history';
 import type { PinEntry } from '../../sidebar/pin-store';
 
-/** Chat 公开类型面(D32 第六批批F-7c 自 Chat.tsx 平移):ChatSink/ChatProps——
- *  Chat.tsx 原路径再导出(App/测试消费零迁移),宿主 type-import 回引。
- *  P11 T7:工具调用旁路结构类型退役(G6 双通道归一字段单源)——工具条渲染全走内核
- *  条目 name/input/result/status 直映,本文件不再持工具条结构类型。 */
+/** Chat 公开类型面:ChatSink/ChatProps——宿主 type-import 回引。
+ *  工具条渲染全走内核条目 name/input/result/status 直映,本文件不持工具条结构类型。 */
 
 export interface ChatSink {
   /** 本会话帧(已过 App 侧 sessionId 过滤;seq 供种子竞态窗过滤) */
@@ -34,7 +32,7 @@ export interface RewindRequest {
 }
 
 /** 编辑重发操作面(Chat 组装、MessageList 透传、UserEntryView 消费;引用恒稳不破行组件 memo)。
- *  「回到此轮」独立按钮已退役(2026-11-06 用户裁定:想回退复制原文走编辑重发即可),回退只此一条入口 */
+ *  回退唯一入口=编辑重发(2026-11-06 用户裁定:想回退复制原文走编辑重发即可) */
 export interface RewindOps {
   /** 运行中(含命令运行态):底层拒绝回退,编辑卡据此提示先停止 */
   busy(): boolean;
@@ -97,7 +95,6 @@ export interface ChatProps {
   agentTeamsOn?: boolean;
   /** 同步 spawn 子智能体清单上抛(2026-12-07 子智能体页签;Chat 转录派生,结构键翻面重算) */
   onSubagents?: (rows: import('./use-chat-derived').SubagentListRow[]) => void;
-  /** 后台任务 running 数(App 经 bg-task 直播;顶栏动态计数) */
   /** 在跑后台命令数(exec 账本,2026-12-07 用户裁定「区分后台命令/子智能体」顶栏分立两枚) */
   bgCmdRunning?: number;
   /** 在跑子智能体数(spawn 账本;同步 spawn 无账本不入此数) */
@@ -114,7 +111,6 @@ export interface ChatProps {
   members?: ReadonlyArray<{ name: string; busy: boolean }>;
   /** G14.174 待办批次上抛(每批 todo_write 一卡:时间/关联轮次输入/条目;App 经 services 供待办页签) */
   onTodoBatches?: (batches: TodoBatch[]) => void;
-  /** 待办卡主名字定位信号(2026-11-03):nonce 变更即滚到关联轮次正文输入气泡 */
   /** 成员转录 leader 链接定位信号(2026-11-08;nonce 变更即滚动高亮):toLeader=该成员发来的消息气泡,
    *  fromLeader=leader 发出该消息的发送团队消息工具行 */
   leaderFocus?: { member: string; text: string; dir: 'toLeader' | 'fromLeader'; nonce: number } | null;

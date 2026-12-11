@@ -54,8 +54,7 @@ import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate'
  * 分组/attach/组内新建/添加工作区;连接态点随左栏底栏,brand/topbar 退役)+ 中栏 Chat 恒挂
  * (page 'welcome'|'chat',无会话=欢迎空态;仍 key={sessionId} 会话隔离)+ 右栏会话标签页
  * (TabStrip + tabEntry 渲染;tabStates 每会话独立,openSession 经 ensureSession 缺省开
- * 「任务」单例页)。token 门面(G3 平移)与连接装配(会话维)原样:token 在场才建连接(单连
- * 接生命周期,token 变更=重装配)。
+ * 「任务」单例页)。连接装配(会话维)原样:单连接生命周期,重装配即换新连接。
  * 连接装配(会话维):onEvent(sessionId, e, seq) 单 WS 收全会话帧,sessionRef 判据过滤他会话
  * (本会话帧经 chatSinkRef 转投 Chat——连接回调闭包装配时固定,Chat 装配期注册 sink);板/委派
  * 投影随事件维稳(重连=onReset 清零+daemon 全量补发帧重建,任务标签消费)。
@@ -96,10 +95,7 @@ const PROBE = registryProbe();
 
 /** 2026-10-27 欢迎页全局草稿座:无会话(欢迎页)时侧栏标签落此键——临时会话思想(2026-10-29 定版):发出去(欢迎页建席)整座继承到新会话并重获空座;开既有会话零交集 */
 
-
-
 export function App(): JSX.Element {
-  // G10:token 填写逻辑退役——本地 serve 免鉴权档(恒绑回环),连接不再携带凭证
   return <AppShell />;
 }
 
@@ -158,10 +154,8 @@ function AppShell(): JSX.Element {
   const [openRoot, setOpenRoot] = useState<string>('');
   /** G14.16 标题统一流联动:rename 落盘后 bump → ProjectMenu 重拉 recentSessions(侧栏即时同名) */
   const [recentVersion, setRecentVersion] = useState(0);
-  /** G14.52 活动会话运行态(GUI 本地权威):model-start 置位,done/error 复位——侧栏运行圆点消费 */
-  /** G14.2xx 运行态按会话记(原全局布尔 cross 会话切换/刷新恢复即卡转圈——A 起跑点亮、
-   *  切到 B 后 A 的 done 因会话不匹配被忽略,布尔永不熄)。
-   *  G14.2xx b 集合化:多会话并行运行各自点亮(单值时 A 跑着切 B 再回,A 明明在跑却熄) */
+  /** G14.52/G14.2xx 活动会话运行态(GUI 本地权威,按会话集合记):model-start 置位,done/error
+   *  只熄自己——侧栏运行圆点消费;单值布尔会在跨会话切换/并行运行下误熄或常亮 */
   const [runningIds, setRunningIds] = useState<ReadonlySet<string>>(() => new Set());
   /** G8a 标签态总表:每会话独立(backHome 保留——重开同会话标签还原,spec §1)。
    *  G14.2xx 持久化:盘为真相源(<slug>/gui/sessions/<会话id>.json)——附接即拉档回填,

@@ -126,9 +126,9 @@ export function ComposerCard({
   const applyHeight = (): void => {
     const ta = taRef.current;
     if (ta === null) return;
-    // 2026-12-10 用户实测「主对话关闭后再开,输入框变得很高,点一下才回默认」:主区收合
-    // (flex 0 宽)或开合过渡中量 scrollHeight=按逐字折行算出巨大内容高(封顶 240),展开后
-    // 不再重测→高度定死在 240。零宽=未布局态不量(保留上次高度),宽度回正由 RO 补测
+    // 2026-12-10 用户实测「主对话关闭后再开,输入框变得很高,点一下才回默认」:主区收合/开合
+    // 过渡中量 scrollHeight 会把高度钉死在封顶值且展开后无人重测。零宽=未布局态不量(保留上次
+    // 高度),宽度回正由 RO 补测
     if (ta.clientWidth === 0) return;
     ta.style.height = 'auto';
     ta.style.height = `${Math.min(ta.scrollHeight, 240)}px`;

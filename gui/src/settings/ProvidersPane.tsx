@@ -16,15 +16,12 @@ import type { ProviderEntry, ProviderEntryModel, ProviderModelTestResult, Provid
 /**
  * Task 26 ProvidersPane 重构(2026-10-28 spec §15 GUI 面,T22-25 同款骨架):模型与提供方面板
  * 一屏式提供方 ResourceCard 卡片列表——写面全部走 PUT /settings/providers/op 单条目操作端点
- * (Task 16),原「嵌 SettingsForm 模型档位散键 Combo/baseUrl 行 + providers 只读卡列表」路径
- * 整体退役(spec §15 散键退役裁定:providers 列表唯一事实源,服务端恒切 choices[0] 为默认)。
+ * (Task 16;spec §15:providers 列表唯一事实源,服务端恒切 choices[0] 为默认)。
  *
  * 结构(T21 共享组件 verbatim 消费):上=SettingsForm 表单引擎复用(仅「请求参数」卡——tier/
  * reasoningEffort 两闭集下拉;**2026-10-29 用户裁定豁免:请求参数卡恒全局**——root 恒 ''
- * (读仅全局、写恒 global 桶);标题注明「(global)/(全局)」已于 2026-10-30 用户裁定去除——
- * 多余说明;「API 地址」行与模型散键
- * 四 Combo 删除——baseUrl 归提供方卡、模型归 models 行编辑);下=提供方卡列表(GET /settings
- * providers.entries 源级分组逐卡:名称/baseUrl 副行/密钥状态点(绿=env 槽在场/灰=缺,tip=槽名)/
+ * (读仅全局、写恒 global 桶);标题不带「(global)」标记——2026-10-30 用户裁定去除);下=提供方卡列表
+ * (GET /settings providers.entries 源级分组逐卡:名称/baseUrl 副行/密钥状态点(绿=env 槽在场/灰=缺,tip=槽名)/
  * models chips(choices[0] 所属模型加「Default」chip=生效默认,服务端恒切 choices[0]——T11 裁定)/
  * 编辑/删除)。**页面即全局**(2026-10-29 用户裁定:模型/提供方全局豁免——工具栏 ScopeSelect
  * 与 SearchBar 撤除,只留「+ 新增提供方」钮;页面不再提供项目切换,项目级 providers 整键遮蔽
@@ -75,10 +72,9 @@ const MODEL_TIERS: readonly string[] = ['small', 'medium', 'large'];
 const EFFORT_PAIRS: Record<string, { en: string; zh: string }> = { none: { en: 'None', zh: '无' }, minimal: { en: 'Minimal', zh: '极低' }, low: { en: 'Low', zh: '低' }, medium: { en: 'Medium', zh: '中' }, high: { en: 'High', zh: '高' }, xhigh: { en: 'XHigh', zh: '极高' }, max: { en: 'Max', zh: '最大' } };
 const TIER_PAIRS: Record<string, { en: string; zh: string }> = { small: { en: 'Small', zh: '小' }, medium: { en: 'Medium', zh: '中' }, large: { en: 'Large', zh: '大' } };
 
-/** 请求参数卡(SettingsForm 复用):仅 tier/effort 两闭集下拉——模型档位散键四 Combo 与 baseUrl
- *  行退役(spec §15);键名与 daemon SEMANTIC_KEYS 逐字对齐,写路径 PUT /settings 原样保留。
- *  卡恒全局豁免不变(2026-10-29 用户裁定:root 恒 '',模型档位/思考强度是全局请求面);
- *  标题「(global)/(全局)」注明退役(2026-10-30 用户裁定:多余说明) */
+/** 请求参数卡(SettingsForm 复用):仅 tier/effort 两闭集下拉(spec §15);键名与 daemon
+ *  SEMANTIC_KEYS 逐字对齐,写路径 PUT /settings 原样保留。
+ *  卡恒全局豁免(2026-10-29 用户裁定:root 恒 '',模型档位/思考强度是全局请求面) */
 const PROVIDERS_PANE: SettingsPaneDef = {
   id: 'providers',
   title: { en: 'Models & providers', zh: '模型与提供方' },

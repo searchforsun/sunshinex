@@ -113,8 +113,8 @@ export function useGroupInputPalette(opts: {
    *  主对话同式）；@ 令牌在场即收口（同一 caret 前缀互斥）。
    *  2026-11-28 七轮「@智能体后面 支持 /」：atStart 判定放过 @ 前缀——token 之前只有行首
    *  @成员/@全体成员 与空白时仍按行首（命令+技能）;命令行解析同口径由 send 侧剥 @ 直发。
-   *  2026-11-28 三轮实机排查「/stop 不弹面板」：daemon /commands 清单（SLASH_COMMANDS）无群控制
-   *  三条，仅并 supported 不够——commands 清单一并并入（jsdom 桩含清单曾遮住此洞）。 */
+   *  命令集=daemon supported ∪ /commands 清单（群控制三条不在 SLASH_COMMANDS,仅并 supported
+   *  不够） */
   const slashItems = useMemo<CmdItem[] | null>(() => {
     const caret = inputRef.current?.selectionStart ?? input.length;
     const atMatch = /(^|\s)@([^\s@]*)$/.exec(input.slice(0, caret));

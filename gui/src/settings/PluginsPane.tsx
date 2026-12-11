@@ -24,16 +24,16 @@ import { ResourceToolbar, resourceCacheKey, useResourcePane } from './use-resour
  * 再裁定改**顶部两 Tab**(ModalTabs 共享件,McpPane 同构):「配置」=configSchema 在场键值
  * 表单(逐键播种既有 config 值,type=boolean 复选框/number 数字校验/string 文本;schema 外
  * 既有键 rest 透传保全——T22 seedRest 同纪律),「源码」=JSON 文本域。纪律不变:「源码」
- * 非空保存整对象以 JSON 为准(parse+对象形状校验);**切 Tab 不清内容**(旧"收起清空"退役,
- * 清空源码方回表单组装)。默认 Tab:无 configSchema=「源码」(JSON 唯一编辑面,预填既有
+ * 非空保存整对象以 JSON 为准(parse+对象形状校验);**切 Tab 不清内容**(清空源码方回表单组装)。
+ * 默认 Tab:无 configSchema=「源码」(JSON 唯一编辑面,预填既有
  * config);有 schema 且存在 schema 外既有键(表单外隐藏键,沿现 rest 判断)=「源码」预填
  * 既有 config;其余=「配置」。提交统一 putPlugin(…, {config}) 整对象覆写——保存即
  * plugins.<id>.config 全量改写,弹窗提示行言明。
  *
  * 作用域语义(壳下发:scope + onScopeChange——工具栏 ScopeSelect 只上抛,状态留壳,McpPane/AgentsPane 同款):scope='project'(缺省,有 root
  * 时)读两级清单(GET 带 root)、写带 root(项目 settings.json plugins.<id> 覆写键);scope='global'
- * 读仅全局清单(GET 省参)、写省参 root(全局 settings)。root='' 恒强制 global——旧「写面恒项目级
- * (root='' 开关禁用)」写死门退役:全局作用域开关/配置可写。platformSupported=false 卡置灰+
+ * 读仅全局清单(GET 省参)、写省参 root(全局 settings)。root='' 恒强制 global(全局作用域
+ * 开关/配置可写)。platformSupported=false 卡置灰+
  * 写面全禁(装载层只标记,装配面剔除)。开关变更「新会话生效」。
  *
  * 错误面三分(T22 同款):loadError=读面/actionError=开关写面/formError=抽屉校验与保存失败,
@@ -265,8 +265,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, scopeOptions, re
   const needle = query.trim().toLowerCase();
   const visible = (rows ?? []).filter((p) => (needle === '' ? true : `${p.id} ${p.name} ${p.description}`.toLowerCase().includes(needle)));
 
-  /** 卡副题行(2026-10-31 用户裁定「去掉这种标签,直接显示」):版本+工具计数纯文本,不再做
-   *  chip 描边;来源徽章(内置/用户)整项去除——卡头名牌即足以辨识 */
+  /** 卡副题行(2026-10-31 用户裁定「去掉这种标签,直接显示」):版本+工具计数纯文本 */
   const chipsOf = (p: PluginRow): ReactNode => (
     <span className="sx-rc-subtitle">
       {t(`v${p.version}`, `v${p.version}`)}
@@ -278,9 +277,8 @@ export function PluginsPane({ conn, root, scope, onScopeChange, scopeOptions, re
   );
 
   /** 卡面(2026-10-31 用户裁定「不用现在的详情显示等」):描述+逐插件 warnings 行内直出(罕见
-   *  诊断面不再折叠藏详情),元信息 dl/configSchema 键说明/config 原值 dump 整体退役——
-   *  配置与工具开关全部进「配置」弹窗。浏览器插件描述行右侧加「使用系统浏览器」开关
-   *  (2026-11-30 用户裁定,描述行左右布局——左描述右开关) */
+   *  诊断面不再折叠藏详情),配置与工具开关全部进「配置」弹窗。浏览器插件描述行右侧加
+   *  「使用系统浏览器」开关(2026-11-30 用户裁定,描述行左右布局——左描述右开关) */
   const cardBodyOf = (p: PluginRow): ReactNode => (
     <>
       {(p.description !== '' || p.id === BROWSER_PLUGIN_ID) && (

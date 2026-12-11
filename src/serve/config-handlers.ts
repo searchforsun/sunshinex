@@ -793,8 +793,7 @@ async function postModelTest(
   }
 }
 
-/** POST /settings/providers/model-test（2026-12-11 用户裁定「每个模型测试模型名/上下文大小/JSON 配置/
- *  图片多模态,有问题在 toast 提示第一个异常」）：逐项检查,首个失败即回——
+/** POST /settings/providers/model-test（模型行测试钮）：逐项检查,首个失败即回——
  *  ①本地配置:上下文/最大输出为正整数且最大输出 < 上下文;自定义参数合法（保留键/非法值已在写面拦,
  *    此处兜手写文件）；
  *  ②模型名:实发最小 chat 请求（params 原样并入,同运行面装配）,404/400 点名模型缺失或参数被拒；
@@ -1587,8 +1586,7 @@ export function handleSkillsBodyGet(io: ConfigHandlerIo, req: http.IncomingMessa
   io.send(res, 200, { body: fs.readFileSync(file, 'utf8') });
 }
 
-/** GET /settings/skills/resolve?id=&root=（2026-12-10 用户裁定「保证定位到当前真正生效的文件，
- *  可能存在多个重名 skills」）：技能 chip 点击定位——与装配面 loadSkills 同一优先级链/遮蔽/停用
+/** GET /settings/skills/resolve?id=&root=：技能 chip 点击定位——与装配面 loadSkills 同一优先级链/遮蔽/停用
  *  口径解析实际 SKILL.md/skill.md 绝对路径；重名 id 由链序裁决，停用胜者不再向下兜底。 */
 export function handleSkillResolveGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = urlOf(req);

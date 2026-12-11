@@ -51,9 +51,8 @@ export const AUTH_RESTORED_EVENT = 'sx-auth-restored';
  * 组列表(GET /workspaces):组头(chevron+Folder+slug+会话数)点击展开惰拉 GET /sessions?root=
  * (slug 守卫照搬 Home——openSlugRef 过期应答丢弃);root 缺场历史组禁用不可展开;组内「+」
  * 回欢迎页预选该项目(审批模式由欢迎页选择器承载,G10-C16);会话行 Attach 两步(newSession 装配壳
- * → attach 播种)→ onOpenSession(sessionId, root)。Projects 分区头「+」开「创建项目」弹窗(公共项目组件 Task B1,2026-12-06——设备下拉/源文件夹三臂/create+rename 补链全在弹窗内,原原生文件选择器直选面退役);品牌行查找钮开项目/会话搜索面板 + 30s 定时自动刷新(G10-C13);
- * Home 的 modal-overlay 结构原样)。连接态显示退役(G10:一体本地,无连接语义可显)。
- * activeRoot 组自动展开(T5 App 壳传当前活动工作区;自动加开自己,不关其他已开组)。
+ * → attach 播种)→ onOpenSession(sessionId, root)。Projects 分区头「+」开「创建项目」弹窗(公共项目组件 Task B1,2026-12-06——设备下拉/源文件夹三臂/create+rename 补链全在弹窗内);品牌行查找钮开项目/会话搜索面板 + 30s 定时自动刷新(G10-C13);
+ * Home 的 modal-overlay 结构原样)。activeRoot 组自动展开(T5 App 壳传当前活动工作区;自动加开自己,不关其他已开组)。
  * 样式用 app.css T1 的 sx- 类 + Home 既有测试钩子类(workspace-、ws-、session- 前缀与
  * attach、no-root,零 e2e 迁移);唯一内联样式为组行锚定(mode 弹层定位面)与 chevron 旋转。
  */
@@ -251,9 +250,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   /** 最近显形簇(开合/逐步显形)收口 use-menu-sections(D62 批J) */
   const { recentsOpen, recentLimit, toggleRecents, recentsShowMore, recentsCollapse } = useMenuRecentsDisplay(recents);
   const [listError, setListError] = useState('');
-  /** 「创建项目」弹窗(公共项目组件 Task B1,2026-12-06):「添加工作区」入口公共化——原 G14.51
-   *  两段式 DirPicker 直选面退役(浏览器态目录浏览并入弹窗内嵌浏览面板, DirPicker 本体暂留
-   *  NewSunxDialog/欢迎页/ScheduleConfig 消费点,归下任务「组件二」收敛) */
+  /** 「创建项目」弹窗(公共项目组件 Task B1,2026-12-06):「添加工作区」入口公共化——浏览器态
+   *  目录浏览并入弹窗内嵌浏览面板(DirPicker 本体仍服务 NewSunxDialog/欢迎页/ScheduleConfig) */
   const [createOpen, setCreateOpen] = useState(false);
   /** 「新建 Sunx」弹窗(sunx P1 Task 6;2026-11-15 用户实测反馈「怎么没有对应入口」:入口提为
    *  顶部快捷区行——与「新对话」主钮真同级(RECENTS 头簇的小钮用户看不见);成功后不走欢迎页,
@@ -426,8 +424,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     return () => window.removeEventListener(AUTH_RESTORED_EVENT, onAuthRestored);
   }, [loadWorkspaces, loadSeen, loadArchived]);
   // G14.2xx 名称截断隐现(chrome 同形,同标签条):项目名/会话名溢出打 data-cut=右缘渐隐,无省略号。
-  // RO 盯滚动容器(拖栏宽度变化即重测)。2026-11-16 流畅轮:补数据依赖(原无 deps=每次渲染全量
-  // DOM 扫描+重建 RO,App 壳高频态即触发);数据引用不变时零扫描,宽变仍由 RO 兜底。
+  // RO 盯滚动容器(拖栏宽度变化即重测);deps 带数据引用——引用不变零扫描,宽变仍由 RO 兜底。
   // 块置于全部数据声明之后(deps 求值需引用在座)
   const sideScrollRef = useRef<HTMLDivElement>(null);
   const markSideCut = useCallback((): void => {
@@ -891,8 +888,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             由顶栏/欢迎浮出簇接管(宿主 ChatTopbar/Welcome 簇,单点不双显) */}
         {props.nav !== undefined && <NavButtons nav={props.nav} />}
         {/* 2026-10-24 拖拽重构:头部窗拖拽把手=本空白带(品牌字与收起钮的 space-between 空隙,
-            margin 安全边两侧避让)——旧「容器 drag+挖孔」在 zoom 下位图错位吞收起钮(实证),
-            故当年裁定头部整体退出拖拽区,「菜单头区域拖不动窗」即其代价;空白带几何互斥两全 */}
+            margin 安全边两侧避让)——空白带与收起钮几何互斥两全(zoom 下按容器整体拖拽会吞钮) */}
         <div className="sx-menu-head-drag" data-drag-band aria-hidden="true" />
         {/* 收起钮=原面板展开图标镜像(PanelLeft),菜单头右上;顶栏 [|] 与之互斥不双显。 */}
         <button type="button" aria-label="collapse menu" className="sx-winbtn" data-tip={t('Close menu', '收起菜单')} onClick={props.onCollapse}>
@@ -917,8 +913,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           <MenuKbd id="app.newChat" />
         </button>
       )}
-      {/* 「新建 Sunx」入口与「新对话」真同级(2026-11-15 用户实测反馈;sunx P1 Task 6 的 RECENTS
-          头簇小钮撤除——入口只留这一处,RECENTS 头簇保留看板钮)。dirView 态随「新对话/搜索」同隐藏 */}
+      {/* 「新建 Sunx」入口与「新对话」真同级(2026-11-15 用户实测反馈;入口只留这一处,RECENTS
+          头簇保留看板钮)。dirView 态随「新对话/搜索」同隐藏 */}
       {dirView === undefined || dirView === null || onCloseDirView === undefined ? (<button
         type="button"
         className="sx-new-chat"

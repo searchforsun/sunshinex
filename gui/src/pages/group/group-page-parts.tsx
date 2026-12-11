@@ -382,8 +382,7 @@ export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, r
         <div className="modal-overlay" onClick={() => setNameOpen(false)}>
           <div className="modal-body rename-dialog" role="dialog" aria-label={t('Rename group', '编辑群名')} onClick={(e) => e.stopPropagation()}>
             <div className="dirpicker-head">{t('Rename group', '编辑群名')}</div>
-            {/* 编辑群名（2026-11-28 四轮裁定「和编辑会话名一致,不要前缀图标」）：裸输入框,
-                2026-11-27 的群图标前缀随裁定退役 */}
+            {/* 编辑群名（2026-11-28 四轮裁定「和编辑会话名一致,不要前缀图标」）：裸输入框 */}
             <input className="chat-title-input" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void rename(); }} autoFocus />
             <div className="dirpicker-foot">
               <button type="button" onClick={() => setNameOpen(false)}>{t('Cancel', '取消')}</button>

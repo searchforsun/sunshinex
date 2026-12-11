@@ -20,15 +20,14 @@ import { ModalShell } from '../components/modal-shell';
  * ScheduleConfig)同件装配,清单/选中/提示全经 props 注入零闭包依赖。
  *
  * 行改动点(相对旧 WelcomeProjectPop):
- * ①前缀图标——本地 Folder / 远程 Monitor(≥14px 硬门,§13.1 icon-min);旧「名尾 🖥 徽标」
- *   随前缀分流退役(远程判定用 isRemoteRoot 谓词,禁手拼 startsWith);默认工作区/默认锚行
- *   不带图标(缺省锚非实体项目,现行语义)。
+ * ①前缀图标——本地 Folder / 远程 Monitor(≥14px 硬门,§13.1 icon-min;远程判定用 isRemoteRoot
+ *   谓词,禁手拼 startsWith);默认工作区/默认锚行不带图标(缺省锚非实体项目)。
  * ②项目名 = WorkspaceRow.name 别名优先(Task A daemon 透出),无别名回 basename;筛选同步
  *   匹配别名(别名也是「项目名」的一部分)。
- * ③后置所属——远程行追加 `主机名 · 用户`(conn.remoteHosts 在场才拉清单;数据:row.hostId →
- *   join 主机档案取 name/host;主机名 row.hostName 优先,缺失回档案 name、再回 host 按最后一个
- *   '@' 拆 hostname 段——splitHostField(C1)同口径;用户段=host '@' 前段,裸 host 档无用户段
- *   只示主机名;conn 缺 remoteHosts=降级无后缀,清单拉取失败静默同降)。
+ * ③后置所属——远程行追加**设备名**(2026-12-07 用户裁定「只包含设备名称,不包含用户名」;
+ *   conn.remoteHosts 在场才拉清单;数据:row.hostId → join 主机档案取 name/host,主机名
+ *   row.hostName 优先,缺失回档案 name、再回 host 按最后一个 '@' 拆 hostname 段——
+ *   splitHostField(C1)同口径;conn 缺 remoteHosts=降级无后缀,清单拉取失败静默同降)。
  * ④行 hover ⋯ → 行菜单「编辑工作区项目」(SessionRowMenu 小菜单)→ use-rename-workspace 单点回显弹窗(设备/文件夹禁用展示)
  *   (ModalShell 小输入窗,名称预填别名/basename,60 码元限长)→ conn.renameWorkspace 落档 →
  *   成功 onRenamed 回调(宿主重拉清单即时上屏)。conn 缺 renameWorkspace=无行菜单(降级)。
@@ -36,10 +35,8 @@ import { ModalShell } from '../components/modal-shell';
  *
  * 底部入口「添加工作区项目…」(2026-12-06 用户裁定「入口处是工作区项目,内部弹窗还是使用项目」:
  * 弹层内部文案=「项目」族,入口按钮带全名):onClick=onCreateProject(宿主开组件一 ProjectCreateDialog,成功
- * onConfirm(root) 回抛宿主收编选中)——旧 DirPicker 两段式对外触发面就此退役(DirBrowsePanel
- * 内部浏览件保留给 ProjectCreateDialog 消费);onCreateProject 缺席=入口不渲染。conn 缺席=
- * 降级无后缀无行菜单无创建入口(纯本地桩无感);远程暴露面(isRemoteExpose)沿用现行口径
- * 不出入口。
+ * onConfirm(root) 回抛宿主收编选中);onCreateProject 缺席=入口不渲染。conn 缺席=
+ * 降级无后缀无行菜单无创建入口(纯本地桩无感);远程暴露面(isRemoteExpose)不出入口。
  */
 
 /** 行数据面(rows 注入;WorkspaceRow 结构子集+useWelcomeWorkspaces 合成的 default 锚行兼容) */
@@ -248,7 +245,7 @@ export function ProjectSelect({
                   <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
                 )}
                 {label}
-                {/* 后置所属(行改动点③):远程行 `主机名 · 用户`,弱化小字贴行右缘;aria-hidden=
+                {/* 后置所属(行改动点③):远程行设备名,弱化小字贴行右缘;aria-hidden=
                     补充视觉信息不入可及名(行名保持=项目名,读屏主语义不混入主机档案) */}
                 {own !== '' && (
                   <span className="proj-own" aria-hidden="true" data-tip={t('Remote workspace', '远程工作区')}>
@@ -284,8 +281,8 @@ export function ProjectSelect({
         })}
       </div>
       {projRows.length === 0 && <div className="proj-empty">{t('No matching project', '无匹配项目')}</div>}
-      {/* 底部入口(现行口径:远程暴露面不出):onClick=onCreateProject——宿主开 ProjectCreateDialog
-          (组件一),旧 DirPicker 两段式对外触发面退役;onCreateProject/conn 缺席=入口不渲染 */}
+      {/* 底部入口(远程暴露面不出):onClick=onCreateProject——宿主开 ProjectCreateDialog;
+          onCreateProject/conn 缺席=入口不渲染 */}
       {!isRemoteExpose() && conn !== undefined && onCreateProject !== undefined && (
         <button type="button" role="menuitem" className="sx-menuitem proj-browse" onClick={onCreateProject}>
           <FolderAddIcon size={14} /> {t('Add workspace project…', '添加工作区项目…')}

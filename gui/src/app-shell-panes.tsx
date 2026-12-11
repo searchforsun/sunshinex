@@ -462,10 +462,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
         // 侧栏停靠折叠态(2026-10-29 标题让位根修配套):32px 骨架兜不住窗控簇(~150px),主列顶栏照旧预留
         !sidebarFloating && tabState.collapsed ? 'sx-sidebar-collapsed' : '',
         // 左菜单抽屉面(2026-10-24 三轮裁定):<856 菜单自动关闭;手动重开=悬浮抽屉(fixed 左满高)。
-        // 2026-12-11 用户实测「关闭抽屉浮窗时主对话闪现宽度/浮窗自身左右闪动」:浮窗类须与**菜单
-        // 挂载**同生同灭——旧条件跟 menuClosed/closing 走会在关闭首帧(menuClosed 已翻、closing
-        // effect 未落)把菜单打回布局流占 --menu-w,产生 ms 级闪动(桌面/不同帧调度下可见)。
-        // menuAnim.mounted 是同步真值(挂载门本身),关闭动画期恒 true、卸载同帧 false
+        // 浮窗类须与**菜单挂载**同生同灭(2026-12-11 用户实测 ms 级闪动修):menuAnim.mounted 是
+        // 同步真值(挂载门本身),关闭动画期恒 true、卸载同帧 false
         menuFloating && menuAnim.mounted ? 'sx-menu-float' : '',
         // 左菜单真窄屏近全宽(≤480):右缘仅 24px 点外关闭带,与 fixed 窗控簇交叠——由 CSS 隐簇,
         // 避免「半截 −□×」残影;右栏浮窗不在此列(2026-12-02 用户复裁定:右侧侧栏浮窗正常显示
@@ -490,9 +488,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
     >
       {IS_SHELL && !settingsOpen && page !== 'chat' && (
         /* 2026-10-24 拖拽重构:欢迎/连接页顶部拖窗把手。几何隔离 drag 轨:left+104 避让菜单
-           关闭态呼出钮簇、right=148+侧栏实占宽(--sidebar-w)避让窗控簇与草稿座页签条(2026-10-28
-           用户实测「开侧栏后上侧无法拖窗」:曾按页签条在场整条撤 rail 致欢迎页零拖拽面——老 bug
-           复现;改动态让位后 rail 常开仍与一切按钮几何互斥,zoom 错位平移咬不到钮;抽屉态左缘
+           关闭态呼出钮簇、right=148+侧栏实占宽(--sidebar-w)避让窗控簇与草稿座页签条——rail
+           常开仍与一切按钮几何互斥,zoom 错位平移咬不到钮;抽屉态左缘
            移至抽屉浮层右缘之外见 CSS sx-menu-float 分支;侧栏抽屉浮层 z80 盖 rail z1,其条上
            空白不可拖为窄视口可接受) */
         <div className="sx-dragrail" data-drag-band aria-hidden="true" />
@@ -500,15 +497,14 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
       {settingsOpen && connInstance !== null && (
         /* G8c-T8 设置态改覆盖层(2026-11-16 流畅轮,2026-11-15 用户报障「改个主题也要重新懒加载
            渲染」根修):设置壳整幅覆盖(fixed z85,抽屉/弹层 z80 之下、窗控簇 z90 之上),三栏
-           保挂不卸——主题/外观即改即见(CSS data-theme 切换面+Mermaid 配色缓存重渲),Chat 不再
-           卸载=返回零重播种零重渲染(旧 ternary 整替语义退役:Chat 卸载重挂=reseed 白屏+全量
-           重解析)。覆盖层吞指针事件,底层不可交互;Esc/返回钮同路径关层 */
+           保挂不卸——主题/外观即改即见(CSS data-theme 切换面+Mermaid 配色缓存重渲),Chat 不
+           卸载=返回零重播种零重渲染。覆盖层吞指针事件,底层不可交互;Esc/返回钮同路径关层 */
         <div className="sx-settings-overlay">
           <SettingsShell conn={connInstance} root={settingsRoot} onBack={closeSettings} requestedPane={settingsPane} onCreateInChat={createSettingsInChatStable} />
         </div>
       )}
       {/* 三栏恒挂(2026-11-16 流畅轮):设置覆盖层仅浮于其上——Chat/侧栏不卸载,主题改动
-          即改即见,关设置零重播种(原「设置态整替三栏」语义退役,见覆盖层块注) */}
+          即改即见,关设置零重播种(见覆盖层块注) */}
       <>
           {/* 左栏:项目分组(Home 职能内化;装配中占位)。关闭态不渲染(顶栏 logo 呼出);
               浮窗抽屉态选中会话/设置/新会话/目录即自动收(各回调前挂 closeMenuDrawer) */
@@ -909,7 +905,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
         />
       )}
       {/* 2026-10-23 用户裁定:[|] 唯一渲染=本簇(web 贴窗口最右/桌面 −□× 左),对话页常驻
-          不随收展换实现——页签条自有钮两套渲染致切换变尺寸,已退役 */}
+          不随收展换实现(单一实现保尺寸恒定) */}
       <WindowControls
         showSideToggle={(page === 'chat' || page === 'welcome') && !settingsOpen && !schedulesMain}
         onToggleRightSidebar={toggleRightSidebarStable}

@@ -304,10 +304,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     teams,
     onTodoBatches,
   });
-  // 2026-10-26 滚动卡点修复:runFooter 投影引用稳定化——此前逐渲染 new Map,组级 memo 比较器恒失配,
-  // 轮询/流式重渲染把整个可见窗 600 条全量重建(滚动中撞上=「鼠标失灵」式冻结);浅等复用旧 Map,
-  // 配对真变(段收口/封条)才换身份。4B-1 冻结化(useRunFooterOfStable):流式 token/thinking 帧
-  // 连 O(map) 扫描都免——依赖=[结构键, status, 末个 run 条引用],done/runmeta 翻面才重算
+  // runFooter 投影引用稳定化(useRunFooterOfStable,口径见 use-chat-derived):流式 token/thinking
+  // 帧零重算——依赖=[结构键, status, 末个 run 条引用],done/runmeta 翻面才重算
   const runFooterByEntry = useRunFooterOfStable({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen, status: chat.status });
 
   /** 回退/派生轮寻址簇(fork 序位/rewind 操作面/轮次 checkpoint 通道)收口 use-chat-undo(D62 批I) */
@@ -711,13 +709,10 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
 
   /** 流区滚动:贴底跟随置态 + G14.213 容量守卫存档(短会话/mermaid 换渲等瞬时塌陷不记不删——
    *  防塌陷窗内杂散 scroll 把非贴底存档误清;贴底删档/非贴底记距底位)。
-   *  跟随闩三修(2026-10-31,实机探针两轮复现定案):释放只认真用户输入,距离+位移都不可信——
-   *  ①距离门会被同帧内容生长虚增(首版 <4 非对称闩之死:贴底写入被钳到旧 max,3ms 后流式再长
-   *  一行,dist 过 4px 一次 scroll 事件误释放,整轮跟随死);②位移门会被 Chromium 事件合并骗过
-   *  (二修之死:写入落点 scroll 与内容生长合并成一次派发,事件同时携带程序位移+dist 虚增)。
-   *  定案:scrollTop 命中 markProgBottom 登记值(ε=1.5)=程序位移不释放;距底 <4 重贴不变;
-   *  其余(用户滚轮——wheel 先行释放、拖条/刻度跳转/锚定回钉——真实位移且未登记)按距离放手。
-   *  跳底钮仍用 80 显隐(近底不闪钮)。 */
+   *  跟随闩释放只认真用户输入,距离+位移都不可信——距离门会被同帧内容生长虚增,位移门会被
+   *  Chromium 事件合并骗过(程序位移与内容生长合并派发)。定案:scrollTop 命中 markProgBottom
+   *  登记值(ε=1.5)=程序位移不释放;距底 <4 重贴不变;其余(用户滚轮——wheel 先行释放、拖条/
+   *  刻度跳转/锚定回钉——真实位移且未登记)按距离放手。跳底钮仍用 80 显隐(近底不闪钮)。 */
   const handleChatScroll = (e: { currentTarget: HTMLElement }): void => {
     const el = e.currentTarget;
     // 2026-11-18 落点固化:隐藏驻留座(display:none)期间浏览器钳位 scrollTop 也会派 scroll,

@@ -22,7 +22,7 @@ import { RemoteStatusBadge } from '../components/project-row-ui';
  *   上限 60 **UTF-16 码元**（native maxLength 计数与后端 name.length 对齐,勿用「码点」量纲）。
  * - 设备:popover 下拉——「此电脑」/ 各 enabled 远程主机行（name 主行·`host:port` 副行·
  *   状态标,DirPicker 源行同语言;行区 proj-rows-scroll 138px=4 行内滚,入口行固定区外,
- *   2026-12-07 用户裁定「参考项目选择」）/「＋ 添加远程设备…」→ 既有「添加 SSH 连接」ModalShell
+ *   2026-12-07 用户裁定「参考项目选择」）/「＋ 添加远程设备…」→ 既有「添加远程主机」ModalShell
  *   （RemoteHostForm,portal,T12 同款）→ 成功关 SSH 弹窗+清单回源+**设备下拉自动选中新设备**
  *   （创建完自动返回语义,2026-12-06 用户裁定）。弹层不体裁剪:.sx-pcd-body overflow visible,
  *   proj-pop 逸出覆盖 footer（z30 静态 footer 之上,同日用户裁定「下拉框在最上层」）。
@@ -59,7 +59,7 @@ export interface ProjectCreateConn {
   remoteHosts?(): Promise<RemoteHost[]>;
   /** 远程目录浏览(spec §8 通道 readdir 面):与 remoteHosts 同时在场才出远程源行 */
   remoteDirpicker?(host: string, path?: string): Promise<DirPickerResp>;
-  /** 添加 SSH 连接表单写面(缺席=「＋ 添加远程设备…」入口不渲染,清单只读降级) */
+  /** 添加远程主机表单写面(缺席=「＋ 添加远程设备…」入口不渲染,清单只读降级) */
   remoteHostCreate?(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
   /** 远程主机编辑写面(2026-12-07 用户裁定「设备下拉右侧三个点弹编辑弹窗」;缺席=行 ⋯ 不渲染) */
   remoteHostUpdate?(id: string, patch: Partial<RemoteHostInput>): Promise<{ ok: true; host: RemoteHost }>;
@@ -91,7 +91,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
   const [hostError, setHostError] = useState('');
   /** 设备下拉弹层开合 */
   const [devPop, setDevPop] = useState(false);
-  /** 「＋ 添加远程设备…」→ 既有「添加 SSH 连接」ModalShell(T12 同款);editHost=设备下拉行 ⋯
+  /** 「＋ 添加远程设备…」→ 既有「添加远程主机」ModalShell(T12 同款);editHost=设备下拉行 ⋯
    *  →「编辑主机」弹窗(2026-12-07 用户裁定,RemoteHostForm 编辑臂单点复用);browseSel=浏览
    *  弹窗内实时有效选中(footer 确认钮数据源,DirBrowsePanel onSelectionChange 上报) */
   const [showAdd, setShowAdd] = useState(false);
@@ -319,7 +319,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
                     </p>
                   )}
                 </div>
-                {/* 「＋ 添加远程设备…」→ 既有「添加 SSH 连接」ModalShell(portal 脱离本弹窗层);
+                {/* 「＋ 添加远程设备…」→ 既有「添加远程主机」ModalShell(portal 脱离本弹窗层);
                     清单拉取失败降级不渲染(防误操作),缺 remoteHostCreate=入口不渲染(只读桩降级) */}
                 {conn.remoteHostCreate !== undefined && hostError === '' && (
                   <button type="button" role="menuitem" className="sx-menuitem proj-browse" onClick={() => { setDevPop(false); setShowAdd(true); }}>
@@ -431,7 +431,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
           />
         </ModalShell>
       )}
-      {/* 「＋ 添加远程设备…」→「添加 SSH 连接」正经弹窗(RemoteHostForm 单点表单件,T12 同款;
+      {/* 「＋ 添加远程设备…」→「添加远程主机」正经弹窗(RemoteHostForm 单点表单件,T12 同款;
           portal 到 body 后于本壳挂载=叠顶)。成功=关 SSH 弹窗+清单回源+设备下拉自动选中新设备
           (创建完自动返回语义,2026-12-06 用户裁定) */}
       {showAdd && (

@@ -137,10 +137,8 @@ export function useAppTabs(opts: {
     setTabStates((s) => openTab(s, seat, type, params, probe));
     // 带刷新钮的侧栏:打开即刷一次(keep-alive 常挂时仅切激活不会重挂载)
     if (REFRESHABLE_TAB_TYPES.has(type)) setPanelRefreshNonce(Date.now());
-    // isWelcome 必入依赖(2026-10-29 用户实测「欢迎页点浏览器/终端不开,开会话才见=绑定错了」
-    // 根修):5232DCE 起进欢迎页不清 openSessionId——chat→welcome 若 openSessionId 不变,本回调
-    // 不重建,闭包滞留聊天页 isWelcome=false,落座写成会话座;渲染层读 '@welcome' 恒空,开会话
-    // 才见标签(草稿座迁移链忠实搬运了写错座的档)。fe55c46 修同族三处判定时此处依赖遗漏
+    // isWelcome 必入依赖:进欢迎页不清 openSessionId——chat→welcome 若 openSessionId 不变,
+    // 本回调不重建,闭包滞留聊天页 isWelcome=false,落座写成会话座(渲染层读 '@welcome' 恒空)
   }, [openSessionId, isWelcome]);
   // 2026-11-10 用户裁定「写入/编辑跳转复用本轮 diff 页签,不再跳审查页」:write/edit 工具行跳转
   // (callId 寻址)与轮尾改动条(run+path 寻址)统一开 turndiff 单文件页签;'diff' 型保留=审查页

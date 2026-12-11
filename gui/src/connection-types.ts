@@ -19,11 +19,10 @@ import type { Delegation } from '../../src/delegation/projection';
  *   以 lastSeq 抬高（防快照在途帧双应用——种子替换投影后，≤ 快照切割序的迟到帧照投即重）。
  * - 重连 = onReset + 全量重放：连接建立（首连与重连同路径）不再自动拉快照——多会话下由
  *   上层逐会话重拉（sessionSnapshot 供上层），连接层只回调 onReset()（上层清投影）后放行
- *   全部补发帧（基线清零 → 补发帧各会话依序全过）。旧 onResync(snapshot) 载荷路径退役。
+ *   全部补发帧（基线清零 → 补发帧各会话依序全过）。
  * 退避重连/显式 close/generation guard 语义平移：非显式 close 掉线 → reconnecting →
  * base×2^n 帽 30s 重连，成功建立（open 落定）清零；旧 socket 迟到回调凭代次失效。
- * 旧名退役（G3.5 裁定）：裸端点 submit/steer/interrupt/snapshot 删除——会话维 :id 形态
- * 唯一（daemon 侧裸端点仍是激活别名，gui 面不再消费）。
+ * 会话维 :id 形态唯一（daemon 侧裸端点仍是激活别名，gui 面不再消费）。
  * G4 挂起面（审批/问询/reset）：approval/ask 挂起帧无 seq 不入单调序列——pid（daemon 级
  * 铸票，连接生命周期维 Set 去重，重连重发幂等）回调上层；回执走 HTTP（replyApproval/
  * replyAsk，寻址统一帧顶层 pid——req.id 是会话内编号非寻址键）；reset 通知帧帧帧回调
@@ -1012,8 +1011,8 @@ export interface ConfigChangedInfo {
 
 /** expose 状态帧载荷（远程暴露 Task 6 装配面；gui 不跨层引 serve 类型——与 src/serve/expose.ts
  *  ExposeSnapshot 结构对齐即契约：ExposeManager 状态迁移（off/starting/running/failed）广播直发，
- *  无 seq 不补发，断线窗口由重连后 GET /expose/status 即读自愈。下载态已随下载回退退役——
- *  vendor 内嵌唯一路径，starting 前无网络阶段） */
+ *  无 seq 不补发，断线窗口由重连后 GET /expose/status 即读自愈——vendor 内嵌唯一路径，starting
+ *  前无网络阶段） */
 export interface ExposeSnapshotMsg {
   status: 'off' | 'starting' | 'running' | 'failed';
   /** running 态隧道公网地址（快速隧道=trycloudflare URL；自定义域名=配置的主机名） */

@@ -38,10 +38,9 @@ export function Switch({ on, onToggle, ariaLabel, disabled, title }: {
 
 /**
  * Task 21 设置共享组件 kit(Phase F 六面板改版的统一消费面,T22-27 逐页verbatim消费):
- * - ScopeSelect:作用域目标选择器下拉(共享 Select 弹层控件)——资源页工具栏内联目标选择面
- *   (2026-10-29 用户裁定:工具栏三件套入页,壳顶分段控件撤除,目标状态留壳层统一下发;
- *   同日再裁定:两选项「具体项目|全局」退役,改**目标选择器**——选项=全局 + 全部已注册
- *   项目按项目名可选,选哪个项目五资源页就读写哪个项目的配置,不再限于当前打开的会话项目)。
+ * - ScopeSelect:作用域目标选择器下拉(共享 Select 弹层控件,规则见下方组件注)——资源页
+ *   工具栏内联目标选择面(2026-10-29 用户裁定:工具栏三件套入页,壳顶分段控件撤除,
+ *   目标状态留壳层统一下发)。
  * - SearchBar:受控输入+内置 200ms 防抖(契约见 SearchBarProps 注)——列表过滤统一入口。
  * - ResourceCard:资源卡(icon/标题/副题/来源徽标/chips/开关/actions)——结构沿 sx-mcp-card
  *   现行卡片语言(surface-elevated 面+border 圆角+头部行),开关=Switch 组件(sx-switch 令牌);
