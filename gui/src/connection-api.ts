@@ -386,9 +386,9 @@ export interface Connection {
    *  域会话——daemon 侧自铸壳（kind='sunx'/dataDir=域）+attachSessionIn 全链（reCast/播种/重布防/
    *  恢复轮）。SUNX 组/总览页数据源切换消费本封装=Task 3 */
   attachSunx(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
-  /** POST /sessions/attach-by-id {journalId}（2026-12-09 会话 chip 直达重开链）：按 journalId
-   *  跨项目/远程/SUNX/通道统一打开；可选以兼容既有测试桩 */
-  attachById?(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
+  /** POST /sessions/attach-by-id {journalId}：按 journalId 跨项目/远程/SUNX/通道统一打开
+   *  （会话 chip 直达重开链/恢复链直达臂） */
+  attachById(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
   /** POST /session/:id/submit {goal}：会话提交（202 受理；409 拒二次提交）。
    *  images=随行图片附件(dataURL,≤8 张);空列不落字段——旧 daemon 按纯文本受理(兼容) */
   sessionSubmit(id: string, goal: string, images?: string[]): Promise<void>;

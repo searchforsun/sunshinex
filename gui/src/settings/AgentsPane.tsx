@@ -11,41 +11,21 @@ import { swrGet } from '../swr-cache';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
- * Task 23 AgentsPane 重构（Phase F 第二面板，2026-10-28）：一屏式卡片列表——写面统一走
- * PUT /settings/agents 的 op 四值（T15 在既有 handleAgentsPut 端点扩 enable|disable；
- * agents 面无 mcp 式独立 /op 端点，经 conn.putAgentOp），原「内联 <form> 表单」路径退役。
+ * Task 23 AgentsPane（Phase F 第二面板，2026-10-28）：一屏式卡片列表——写面统一走
+ * PUT /settings/agents 的 op 四值（经 conn.putAgentOp）。
  *
- * 结构（T21 共享组件 verbatim 消费，McpPane 参照实现同款）：工具栏三件套（2026-10-29 用户
- * 裁定入页：ScopeSelect 作用域下拉+SearchBar（200ms 防抖过滤
- * id/name/description，弹性）+「+ New」钮一行）；主体 ul.sx-rc-list × ResourceCard（title=id 注册表键/
- * subtitle=name/chips=memory·isolation·executor 属性+shadowed 标注/badge=
- * SourceBadge/折叠详情=bodyPreview）；增改 → EditorModal 居中模态（2026-10-29 用户裁定：
- * 弹窗替换右滑抽屉；id 编辑态锁定——id 是
- * 目录名/name/description/memory checkbox/isolation/executor/body textarea，无本地 scope
- * select——写作用域随壳）。2026-10-30 用户裁定（弹窗对齐主设置面风格）：字段面改 ModalField
- * 表单行（标签行+控件行纵向）；isolation/executor 自由输入换共享 Select（闭集=daemon 写面
- * 枚举守卫同域：isolation 仅 worktree、executor 仅 internal-team|external-cli，''=Unset
- * 显式项保「空即键不落」提交形状零变化）。
+ * 结构（T21 共享组件 verbatim 消费，McpPane 参照实现同款）：工具栏三件套（ScopeSelect 作用域
+ * 下拉+SearchBar（200ms 防抖过滤 id/name/description，弹性）+「+ New」钮一行）；主体
+ * ul.sx-rc-list × ResourceCard（title=id/subtitle=name/chips=memory·isolation·executor 属性
+ * +shadowed 标注/badge=SourceBadge/折叠详情=bodyPreview）；增改 → EditorModal 居中模态（id
+ * 编辑态锁定，写作用域随壳；字段面=ModalField 表单行+共享 Select 闭集，规则见下方 JSX 点位注）。
  *
- * 作用域语义（壳下发：scope + onScopeChange——工具栏 ScopeSelect 只上抛，状态留壳，McpPane 同款）：scope='project'（缺省，有 root 时）读
- * 两级清单（GET 带 root，项目先全局后）；scope='global' 读仅全局清单（GET 省参）。root=''
- * 恒强制 global。卡可写判据（McpPane canWrite 同款）：project 卡=project 作用域且有 root，
- * global 卡=global 作用域（被遮蔽卡只出现在 project 视图，天然不可写）。
+ * 作用域语义（壳下发：scope + onScopeChange，状态留壳）：scope='project'（缺省，有 root 时）
+ * 读两级清单（项目先全局后）；scope='global' 仅全局；root='' 恒强制 global。卡可写判据
+ * （McpPane 同款）：project 卡=project 作用域且有 root，global 卡=global 作用域（被遮蔽卡只
+ * 在 project 视图，天然不可写）。
  *
- * 启停（Task 15 op 面，REST 富化 gating）：daemon GET 尚未透出 enabled
- * （subagent.ts loadAgentsView「GUI 富化属后续 REST 改面」预留），GUI 侧契约就绪、字段在场
- * 才渲染——enabled 恒布尔（缺省 true 由富化 daemon 显式化）的行出启停开关（切停=op disable、
- * 复启=op enable，新会话生效——agents 装配期语义）。现 daemon（缺键）不渲染：无误导态，
- * 富化落地 GUI 零改动自动点亮。
- *
- * 编辑播种沿 G8d-T3 全文装载：编辑钮先以 bodyPreview 播种（即时开抽屉），再 conn.agentBody
- * 拉 agent.md 正文全文升级播种——成功则截断守卫对该抽屉退役；失败回退 bodyPreview+行内提示。
- * 截断守卫（G8c 终审 A）保留为兜底：播种面触 200 字截断帽且未改写 → 阻断保存行内示错（防
- * 截断文写盘毁余文）；已改写=有意重写放行。frontmatter 缺省键不落请求体（name 必填；空串
- * 可选键省略；memory 仅 true 落）——与 daemon「input 原文即请求体」契约对齐。
- *
- * 错误面三分：loadError=读面失败/actionError=op 写面失败（含 409 hint 经 errText 呈现）/
- * formError=抽屉校验与保存失败，均 ErrorBanner 行内。saving 门单点：写面在途禁再发。
+ * 启停 gating 与编辑播种/截断守卫/错误面三分：见下方 switchOf、播种装载与守卫点位注。
  * config-changed 订阅：壳下发 refreshTick（agents 资源计数）变化即重拉（外部改动信号，零轮询）。
  */
 

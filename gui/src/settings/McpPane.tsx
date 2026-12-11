@@ -12,8 +12,7 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
 
 /**
  * Task 22 McpPane 重构(Phase F 首面板,2026-10-28):一屏式卡片列表——写面全部走
- * PUT /settings/mcp/op 单条目操作端点(T15),原「整块 PUT /settings/mcp + raw 读改写
- * (mutateProjectMcp)+ 内联 JSON textarea 编辑窗」路径整体退役。
+ * PUT /settings/mcp/op 单条目操作端点(T15)。
  *
  * 结构(T21 共享组件 verbatim 消费):工具栏三件套(2026-10-29 用户裁定入页:ScopeSelect
  * 作用域下拉+SearchBar(200ms 防抖过滤 name/command/url,弹性)+「+ Add」钮一行);主体
@@ -24,8 +23,8 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
  * command|url/args 逐行 textarea/env 键值行)与「源码」(原 JSON 源码 textarea)——替代
  * "表单+折叠 JSON 段"堆叠形态。纪律不变:源码 Tab 非空保存即整条以 JSON 为准(parse+单条
  * 形状校验+与名称字段一致门——隐藏值(headers/enabled/disabledTools)由此保全);**切 Tab
- * 不清内容**(旧"收起面板清空解除武装"退役——清空源码文本方回表单组装,覆写规则入弹窗
- * 提示行)。默认落「配置」Tab;编辑已有条目且存在表单外隐藏键(seedRest 非空——沿现 seed
+ * 不清内容**(清空源码文本方回表单组装,覆写规则入弹窗提示行——口径单点见 switchTab 注)。
+ * 默认落「配置」Tab;编辑已有条目且存在表单外隐藏键(seedRest 非空——沿现 seed
  * 逻辑判断)→ 默认落「源码」并预填整条 JSON(隐藏键由此可见可编)。
  * 2026-10-30 用户裁定(弹窗对齐主设置面风格):弹窗字段面改 ModalField 表单行(标签行+控件
  * 行纵向,标签/间距对齐主设置面卡行);transport 原生 select 换共享 Select(sx-dd 弹层);
@@ -600,8 +599,6 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
             />
           ) : (
             <>
-          {/* 2026-10-30 用户裁定:弹窗字段面改 ModalField 表单行(标签行+控件行纵向,对齐主设置面);
-              transport 原生 select 换共享 Select(sx-dd 弹层形态,app.css 追加段抬层浮于弹窗) */}
           <ModalField label={t('Name', '名称')}>
             <input className="sx-setting-input" aria-label={t('Name', '名称')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} spellCheck={false} />
           </ModalField>

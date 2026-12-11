@@ -473,11 +473,9 @@ export function seedChatFromSnapshot(
   s.k = { ...s.k, openRun: cursors.openRun, openSeg: cursors.openSeg };
   // P9:计数器自 run meta 在 applySeed 内重建(零推导)——G14.18 回放会话累计不从零起
   const seeded: ChatState = { ...s, tokens: s.k.stats.sessionTotalTokens, steps: s.k.stats.sessionSteps, cacheTokens: s.k.stats.sessionCacheTokens, completionTokens: s.k.stats.sessionCompletionTokens, genMs: s.k.stats.sessionGenMs, ttftMs: s.k.stats.sessionTtftMs, ttftRounds: s.k.stats.sessionTtftRounds };
-  // open-run 基线注入(2026-10-31 用户实测「切换会话后运行中步数/tokens 乱掉」;底层收口=内核
-  // open run meta 随统计前进+runmeta 行增量落档,快照/装载两侧在飞回合统计精确)——基线=run-open
-  // 时刻累计=窗口重建累计 − 在飞回合自身(runmeta.runSteps/tokens 即回合口径),live step/usage 帧
-  // 自重建值续链「本轮」单调无跳变且不从 0 起(2026-11-02 用户实测「切回来从 0 步」:此前基线取
-  // 重建累计本身,已含在飞回合进度,切回即归零)。旧 daemon(无增量 runmeta)在飞 run 无 meta→
+  // open-run 基线注入:基线=run-open 时刻累计=窗口重建累计 − 在飞回合自身(runmeta.runSteps/tokens
+  // 即回合口径),live step/usage 帧自重建值续链「本轮」单调无跳变且不从 0 起(基线取重建累计本身
+  // 会把在飞回合进度算进基线,切回即归零)。旧 daemon(无增量 runmeta)在飞 run 无 meta→
   // 减数 0,「本轮」自切换后起算,欠计不摆动(过渡态可接受,重装即精确)
   if (cursors.openRun >= 0) {
     const openMeta = seeded.k.entries.find((e) => e.kind === 'run' && e.seq === cursors.openRun)?.meta;
@@ -612,7 +610,7 @@ function withToolResultImages(k: KernelState, prev: KernelState, e: SessionEvent
 
 /** G14.2xx 子智能体流同源归约(无 subagent 排除门/无 queue 截收):与主流 applyChatEvent 走
  *  同一内核投影 applyEvent——子智能体转录(agents 页签)由此获得与主对话逐字段同构的条目
- *  (tool 行 name/input/result 全量),替代旧有损文本滑窗反解析(空名帧退化「…」行病根) */
+ *  (tool 行 name/input/result 全量) */
 export function applySubagentChatEvent(s: ChatState, e: SessionEvent): ChatState {
   const k = withToolResultImages(applySubagentEvent(s.k, e), s.k, e); // 剥 subagent 标签走同一内核归约(子智能体转录与主对话同构)+工具结果图片原位落条
   // P9 统计面:计数器唯一权威在内核 stats,此处直投影零记账;P10 status 亦读内核

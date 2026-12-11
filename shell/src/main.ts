@@ -191,10 +191,10 @@ if (!app.requestSingleInstanceLock()) {
       width: 1200,
       height: 800,
       // 首绘前底色=开机画面同值(index.html #boot 暗 #131313/亮 #f9f9f9)——窗口现形到 HTML 首绘之间
-      // 不闪。按系统亮暗取色:外观缺省「跟随系统」(2026-11-07 用户裁定全新应用即跟随系统)
-      // 2026-12-11 用户裁定「启动画面背景加一层玻璃蒙版效果(像远程访问弹窗的模糊背景)」:Win11 走
-      // DWM acrylic 系统材质——窗口背景透明,开机画面半透明+磨砂后可见桌面;其余平台保持实底色
-      // (无系统模糊的透明窗口会露出未处理的桌面,不取)
+      // 不闪。按系统亮暗取色:外观缺省恒「跟随系统」
+      // 启动画面玻璃蒙版权威口径：Win11 走 DWM acrylic 系统材质——窗口背景透明,开机画面
+      // (index.html #boot 半透明暗罩+backdrop blur)磨砂后可见桌面;其余平台保持实底色(无系统
+      // 模糊的透明窗口会露出未处理的桌面)。gui 侧机制=index.html data-booting 挂/撤 body 透明
       ...(process.platform === 'win32'
         ? { backgroundColor: '#00000000', backgroundMaterial: 'acrylic' as const }
         : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9' }),

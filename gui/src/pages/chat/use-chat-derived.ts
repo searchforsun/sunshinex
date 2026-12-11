@@ -23,8 +23,7 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
     const input = e.input ?? {};
     const title = typeof input.title === 'string' ? input.title.trim() : '';
     const receipt = e.result?.text ?? e.result?.full ?? '';
-    // 名优先回执 `task "…" created (id=…)` 取 id=(2026-12-08 统一 id 后旧形态兜底与 task- 前缀
-    // 别名行退役——delegationId=板 id 本名,无需别名键)
+    // 名优先回执 `task "…" created (id=…)` 取 id=(2026-12-08 统一 id——delegationId=板 id 本名)
     const created = /id=([^\s);,]+)/.exec(receipt);
     if (title !== '' && created !== null) {
       m.set(created[1]!, title);
@@ -35,9 +34,8 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
     // 任务名优先 purpose(2026-11-07 用户裁定「等待行显任务名称而非命令原文」),无则完整命令
     const command = execPurposeOf(e) ?? (typeof e.input?.command === 'string' ? e.input.command.trim().replace(/\s+/g, ' ') : '');
     if (command === '') continue;
-    // 回执格式 2026-11-17 根治:裸 id 起头+「started in background/moved to background」(不再冠
-    //   task 名词——模型照抄「task <id>」当 taskId 曾致 task_stop INVALID_ARG 误报重试);2026-12-08
-    //   统一 id 后旧格式历史档 fallback 一并退役——解析走 backgroundTaskIdOf 单点
+    // 回执格式(2026-11-17 根治+2026-12-08 统一 id):裸 id 起头+「started in background/moved to
+    //   background」——解析走 backgroundTaskIdOf 单点
     const taskId = backgroundTaskIdOf(e.result?.text ?? e.result?.full ?? '');
     if (taskId !== undefined) m.set(taskId, command);
   }
@@ -54,8 +52,7 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
 }
 
 /** G14.172 任务 id → 展示名单点：board 直查 → 转录映射 → 原 id 兜底——用户裁决「等待任务显示
- *  任务名称,不要用 id」。统一 id(2026-12-08 前缀_UUIDv4)后台账剥尾/剥 task- 前缀两级兜底退役
- *  (映射键=回执 id= 本名,与等待行 id 同源直查)。
+ *  任务名称,不要用 id」(映射键=回执 id= 本名,与等待行 id 同源直查;统一 id 2026-12-08)。
  *  G14.2xx b:纯函数单点(依赖入参 entries+board),主对话 hook 与子智能体转录页同源 */
 export function taskNameResolverOf(entries: readonly ChatEntry[], board: TaskBoardState | undefined): (id: string) => string {
   const taskTitleMap = taskTitleMapOf(entries);
@@ -139,7 +136,7 @@ export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string)
       ...(typeof input.spec === 'string' && input.spec !== '' ? { prompt: input.spec } : {}),
     });
   }
-  return (id: string) => m.get(id); // 统一 id(2026-12-08):映射键=回执 id= 本名,旧台账剥尾/剥前缀兜底退役
+  return (id: string) => m.get(id); // 统一 id(2026-12-08):映射键=回执 id= 本名
 }
 
 /** 队名解析:投影 teams 直查 → 转录 create_agent_team 回执映射 → 原 ref 兜底 */
@@ -283,9 +280,9 @@ export function runFooterMapOf(entries: ChatEntry[], status: ChatState['status']
   return runFooterByEntry;
 }
 
-/** 2026-10-26 滚动卡点修复:runFooter 投影的引用稳定化——流式帧每帧换 entries,逐渲染 new Map 令
- *  组级 memo 比较器恒失配(整个可见窗 600 条每帧全重建);此包装在键值对浅等时复用旧 Map(条目
- *  引用由 reducer 保稳定,浅等=语义等值),配对真变(段收口/封条)才换身份。O(map) 每帧,可忽略 */
+/** runFooter 投影的引用稳定化:流式帧每帧换 entries,逐渲染 new Map 令组级 memo 比较器恒失配
+ *  (可见窗全量重渲);此包装在键值对浅等时复用旧 Map(条目引用由 reducer 保稳定,浅等=语义等值),
+ *  配对真变(段收口/封条)才换身份。O(map) 每帧,可忽略 */
 export function runFooterMapOfStable(prev: ReadonlyMap<string, ChatEntry>, entries: ChatEntry[], status: ChatState['status']): ReadonlyMap<string, ChatEntry> {
   const next = runFooterMapOf(entries, status);
   if (prev.size !== next.size) return next;
@@ -334,8 +331,8 @@ export interface FrozenDerivedInput {
 
 /** 队列防竞态面:当前会话用户条文本集(trim)。4B-1 冻结化(自 Chat.tsx 内联 memo 平移为导出 hook
  *  以便回归直测,useTurnLatestByPath 同手法):user 条 append-only(入列即结构变更=sv 翻面),
- *  纯内容帧(token/thinking delta)零重算零换新——旧实现 deps=[chat.entries] 每 token 帧重建 Set
- *  并击穿 ChatComposerDock memo(整个 composer 子树逐帧重渲) */
+ *  纯内容帧(token/thinking delta)零重算零换新——deps 若挂 entries,每 token 帧重建 Set 会
+ *  击穿 ChatComposerDock memo(整个 composer 子树逐帧重渲) */
 export function useEntryTexts(input: FrozenDerivedInput): ReadonlySet<string> {
   const { entries, structureVersion, seedGen } = input;
   const entriesRef = useRef(entries);

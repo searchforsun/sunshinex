@@ -15,19 +15,14 @@ import { ToolEntryBody } from './tool-entry-body';
 import { isOfficeStandaloneTool, useUiMode } from '../../ui-mode';
 import { officeSingleLabel } from './office-summary';
 
-/** 工具动词 → 图标(渲染面映射;md 形态不变,未知工具通用件);智能体团队工具专属图标(去扳手默认) */
-
-
-
-
 /** G6 工具条目(折叠态一行/点击展开):write/edit 两件(call 名判定——事件 text 即
  *  注册名)展开接 G7 fetchDiff(oldStr=oldContent/newStr=newContent 双列;加载期先示右列现内容
  *  +加载标,404/失败退 input 侧兜底——write=newContent/edit=oldString→newString 替换对;
  *  快照种子条/无 callId 面恒兜底列)+ path 文本按钮(G8d 起
  *  callId 在场优先 onOpenDiff 开 diff 标签,缺场回落 onOpenFile 文件标签预览);其他工具展开
  *  Input/Output 双段(G11 §2:input JSON + result 全文,各段 280px 内滚)。P11 T7 字段单源:
- *  name/input/result/status 直映 entry 字段(旁路 info prop 随工具 input 暂存退役——G6 双通道
- *  归一),md 解析全数退役。折叠壳 grid 化(0fr→1fr 生长):展开面常挂 DOM,折叠仅 CSS 收起。 */
+ *  name/input/result/status 直映 entry 字段(渲染记号与截断全是本组件职责)。折叠壳 grid 化
+ *  (0fr→1fr 生长):展开面常挂 DOM,折叠仅 CSS 收起。 */
 /** P1 行级 memo(Task 3):entry 身份由 chat-reducer WeakMap 视图缓存保证(未变行引用恒定),
  *  MessageList 侧回调经 ref 稳定化——token 帧重渲染时本组件 props 全等即 bail-out,
  *  行体(含 exec 高亮 highlightCode 调用)零执行。导出名不变(AgentTranscriptTab 等消费面无感) */
@@ -93,8 +88,7 @@ export const ToolEntryView = memo(function ToolEntryView({
   /** 工具结果图片查看浮层(2026-10-26 插件体系图片通道;组件自持——ToolEntryView 主对话/agents
    *  页签两消费面无差别直用,不依赖页级回调接线)。undefined=关;关闭即清(浮层卸载) */
   const [lightbox, setLightbox] = useState<string | undefined>(undefined);
-  // P11 T7 渲染中立:字段单源(entry.name/input/result/status 直映)——md 首行解析与旁路 info
-  // 双通道全退役,渲染记号与截断全是本组件职责
+  // P11 T7 渲染中立:字段单源(entry.name/input/result/status 直映),渲染记号与截断全是本组件职责
   const toolName = entry.name ?? '';
   const input: Record<string, unknown> = entry.input ?? {};
   const entrySeq = entry.key.startsWith('k') ? Number(entry.key.slice(1)) : NaN;
@@ -225,12 +219,9 @@ export const ToolEntryView = memo(function ToolEntryView({
    *  2026-11-17 用户实测「停止行显示命令原文不是任务名」：task_stop 人名优先走 taskAgentOf
    *  （后台命令 purpose/后台 spawn goal 转录映射，taskOpNameOf 内部先于回执 label） */
   const taskOpName = taskOpNameOf(toolName, input, resultText, taskNameOf, taskAgentOf);
-  /** 分派回执解析(2026-11-16 用户实测「分派任务要和子智能体一样显示蓝色任务名和超链接」):
-   *  回执形态 task <id> started (output: <path>)——id 据此取(入参无 taskId 面);名=入参 label
-   *  (模型自拟卡名,缺省回落 agent_id) */
-  // 双通道回执(2026-11-21 用户实测「子智能体分派行不显示蓝链/分派任务怎么不显示超链接」):
-  // fork=「<id> started in background — <name> (output: …)」、team=「board task <id> created (team …)」
-  // ——两种形态各取 id(fork 支无 "task" 前缀,曾按 "task <id> started" 解析故整行退化为纯文本)
+  /** 分派回执双通道(2026-11-21 用户实测「子智能体分派行不显示蓝链/分派任务怎么不显示超链接」):
+   *  fork=「<id> started in background — <name> (output: …)」、team=「board task <id> created (team …)」
+   *  ——两种形态各取 id(fork 支无 "task" 前缀);名=入参 label(模型自拟卡名,缺省回落 agent_id) */
   const dispatchReceipt = toolName === 'dispatch_task' ? (/(\S+) started in background/.exec(resultText) ?? /task (\S+) created/.exec(resultText)) : null;
   const dispatchReceiptId = dispatchReceipt !== null ? (dispatchReceipt[1] ?? dispatchReceipt[2]) : undefined;
   const dispatchLabel = toolName === 'dispatch_task'
@@ -854,8 +845,8 @@ export const ToolEntryView = memo(function ToolEntryView({
         {collapsed}
         {expandable && <ChevronRight className="tool-chev" size={14} strokeWidth={1.75} aria-hidden="true" />}
       </button>
-      {/* 折叠壳外常驻图片缩略行退役(2026-10-31 用户裁定「去掉常驻显示的图片,保留内部的就可以」):
-          截图只在展开体回显(ec9159c 面),折叠行不占版面;点击行展开即看 */}
+      {/* 截图只在展开体回显(2026-10-31 用户裁定「去掉常驻显示的图片,保留内部的就可以」——
+          折叠行不占版面;点击行展开即看) */}
       {/* 办公模式无展开体(命令/输出/diff 不入 DOM);ask 问答体例外 */}
       {bodyMounted && (
       <div className={`tool-body${expanded ? ' open' : ''}`} aria-hidden={!expanded}>

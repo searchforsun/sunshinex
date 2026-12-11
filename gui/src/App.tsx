@@ -809,12 +809,8 @@ function AppShell(): JSX.Element {
     const conn = connRef.current;
     if (conn === null) return;
     beginOpeningSessionStable(journalId, root ?? '');
-    const p =
-      typeof conn.attachById === 'function'
-        ? conn.attachById(journalId)
-        : kindHint === 'sunx'
-          ? conn.attachSunx(journalId)
-          : Promise.reject(new Error('attachById unavailable'));
+    // attach-by-id 全形态单链（项目/sunx/通道/远程 daemon 侧寻址收口,无需按 kind 分派）
+    const p = conn.attachById(journalId);
     void p.then(
       (r) => openSession(r.sessionId, r.root || root || '', journalId, false, r.kind ?? kindHint),
       failOpeningSessionStable,
