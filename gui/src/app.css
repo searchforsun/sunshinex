@@ -129,11 +129,11 @@
 /* 字体预设管线:原生 <select> 走 UA 控件字不随预设,显式继承(agents 表 scope 下拉等) */
 select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer-events: none; }:focus-visible { outline: 2px solid color-mix(in srgb, var(--fg) 55%, transparent); outline-offset: 1px; }
 
-/* 三栏壳(T5 消费;G12 左栏宽度可调:--menu-w 由 App 拖拽落值,clamp/持久化在壳) */.sx-shell { display: flex; height: 100%; overflow: clip; } /* 2026-10-23 越视口防线:三栏行超宽也只裁剪不横移(fixed 簇/弹层非文档流不受剪),与渲染期钳制双保险 */.sx-menu { width: var(--menu-w, 260px); min-width: var(--menu-min-w); max-width: calc(100vw - var(--sidebar-w, 0px) - var(--main-min-w)); /* 视口护栏:结构性禁止越视口(余量=中栏最小宽 320;非固定档位上限,G14.2xx 用户裁定) */ flex: none; background: var(--surface-under); display: flex; flex-direction: column; }
+/* 三栏壳(T5 消费;G12 左栏宽度可调:--menu-w 由 App 拖拽落值,clamp/持久化在壳) */.sx-shell { display: flex; height: 100%; overflow: clip; } /* 2026-10-23 越视口防线:三栏行超宽也只裁剪不横移(fixed 簇/弹层非文档流不受剪),与渲染期钳制双保险 */.sx-menu { width: var(--menu-w, 260px); min-width: var(--menu-min-w); max-width: calc(100vw / var(--ui-zoom, 1) - var(--sidebar-w, 0px) - var(--main-min-w)); /* 视口护栏:结构性禁止越视口(余量=中栏最小宽,zoom 归一——100vw 不受 CSS zoom 缩放而布局 px 受,不除 zoom 时高缩放档护栏高估、菜单/Sidebar 可越视口,G14.2xx 用户裁定「保证两侧不超出视口」2026-12-11 复裁定);非固定档位上限 */ flex: none; background: var(--surface-under); display: flex; flex-direction: column; }
 /* 主面 = 浮层(surface)压在 under 侧栏上:左上大圆角 + 零分割线(层次靠明度差,spec §2) */.sx-main { flex: 1; min-width: min(var(--main-min-w), calc(100vw - 4px)); /* 2026-10-24 用户裁定 440→320(模式 pill 窄端图标化联动,G14.196 同值面);zoom 子树 px=本地值,视觉下限 320 须 /--ui-zoom 归一(applyZoom 单点落值)——否则 600 窗 zoom1.1 时 240 菜单+352 视觉最小=616>600,主栏右溢 16px,输入卡居中偏右贴窗沿 */ display: flex; flex-direction: column; background: var(--surface); border-top-left-radius: var(--radius-lg); /* 2026-11-12 用户实测「窄窗开分支弹层,输入卡被挤出视口左缘」:hidden 仍可被焦点滚动程序化横滚(scrollLeft 41px 实测),clip 才断掉滚容器身份、焦点 reveal 无从发生;内滚语义不变(正文滚在 .sx-tabbody 自持 overflow-y) */ overflow: clip; }
 /* G14.33:右栏与主面对话同底色(原 surface-under 明度差退役);中缝细条 = 左缘 1px 分割线,
    兼作拖宽把手落点(sx-resizer 仍在,hover 提亮);G14.2xx 用户裁定:无固定最大宽——视口护栏
-   max-width = 视口−菜单−320 结构性禁止越视口(中栏触底即停;持久化超宽/窗口缩窄同被钳) */.sx-sidebar { flex: none; min-width: var(--sb-min-w); max-width: calc(100vw - var(--menu-occ, 0px) - var(--main-min-w)); /* min 296 视觉归一:zoom>1.1 不再被挤破最小宽 */ /* 2026-10-24:占位宽 --menu-occ(抽屉/关闭=0)——旧 --menu-w 在菜单抽屉浮出后仍挤侧栏破最小宽 */ background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; position: relative; }.sx-resizer { position: absolute; left: -4px; top: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 5; user-select: none; }.sx-resizer:hover, .sx-resizer.active { background: color-mix(in srgb, var(--fg) 20%, transparent); }
+   max-width = 视口−菜单−320 结构性禁止越视口(中栏触底即停;持久化超宽/窗口缩窄同被钳) */.sx-sidebar { flex: none; min-width: var(--sb-min-w); max-width: calc(100vw / var(--ui-zoom, 1) - var(--menu-occ, 0px) - var(--main-min-w)); /* 2026-12-11 视口护栏 zoom 归一(同 .sx-menu 注):100vw 不吃 CSS zoom,不除 zoom 高缩放档侧栏可越视口 */ /* min 296 视觉归一:zoom>1.1 不再被挤破最小宽 */ /* 2026-10-24:占位宽 --menu-occ(抽屉/关闭=0)——旧 --menu-w 在菜单抽屉浮出后仍挤侧栏破最小宽 */ background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; position: relative; }.sx-resizer { position: absolute; left: -4px; top: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 5; user-select: none; }.sx-resizer:hover, .sx-resizer.active { background: color-mix(in srgb, var(--fg) 20%, transparent); }
 /* 浮窗抽屉(2026-10-24 用户裁定):视口窄于 1000 右栏转悬浮抽屉(fixed 右满高盖正文,z 低于
    窗控簇,左缘圆角+投影示悬浮层级);宽度仍走 inline(渲染期钳制)。注:本规则上方曾有孤儿
    注释尾巴(开头 /* 在往返编辑中丢失),裸文本致浏览器错误恢复吞掉本条——浮窗整模式静默
@@ -141,7 +141,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 .sx-shell.sx-sidebar-float .sx-sidebar { position: fixed; right: 0; top: 0; bottom: 0; z-index: 80; min-width: 0; max-width: none; /* z 恒 80(2026-12-02 用户复裁定「右侧侧栏是浮窗,应该正常显示 [|] −□×,不存在覆盖关系」):窗控簇 z90 正常浮于右抽屉之上、可见可点——右抽屉不做任何隐簇/覆盖;min-width:0=真窄屏近全宽抽屉不被 296 下限顶出视口 */ border-left: 2px solid var(--border); border-radius: var(--radius-win) 0 0 var(--radius-win); box-shadow: -16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24 用户裁定:抽屉圆角对齐客户端 */
 /* 2026-10-24 三轮裁定:左菜单抽屉(<856 手动重开态)——fixed 左满高悬浮,宽走 --menu-w(渲染
    钳制值),右缘圆角+投影示层级;拖宽手柄抽屉态无意义隐藏。选中会话/设置/新会话即自动收(App 侧) */
-.sx-shell.sx-menu-float .sx-menu { position: fixed; left: 0; top: 0; bottom: 0; z-index: 95; width: var(--menu-w); padding-top: 0; /* 2026-10-24 用户裁定:抽屉头与窗控簇同高对齐(旧 G10-C13 padding-top:8 下移 8.8 视觉) */ min-width: 0; max-width: calc(100vw - 24px); border-right: 2px solid var(--border); border-radius: 0 var(--radius-win) var(--radius-win) 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24:width 显式落 --menu-w(占位宽拆分后抽屉宽不受 --menu-occ 影响);圆角对齐客户端 */ /* 帽 86vw→100vw−24(2026-12-02 用户裁定「手机/窄边框抽屉宽一些」):宽度由 use-shell-layout 真窄屏(≤480)drawerWideW 落值,480 以上仍是窄抽屉;帽只防越视口;min-width:0 防 240 下限顶出窄屏 */ /* 2026-12-02 z80→95(用户裁定「抽屉应该覆盖 -□×」):浮窗抽屉盖住 fixed 窗控簇(z90),开着即接管顶带;模态(120)/连接门(max)仍在抽屉之上 */
+.sx-shell.sx-menu-float .sx-menu { position: fixed; left: 0; top: 0; bottom: 0; z-index: 95; width: var(--menu-w); padding-top: 0; /* 2026-10-24 用户裁定:抽屉头与窗控簇同高对齐(旧 G10-C13 padding-top:8 下移 8.8 视觉) */ min-width: 0; max-width: calc(100vw / var(--ui-zoom, 1) - 24px); /* 2026-12-11 同上 zoom 归一(浮窗抽屉帽只防越视口) */ border-right: 2px solid var(--border); border-radius: 0 var(--radius-win) var(--radius-win) 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24:width 显式落 --menu-w(占位宽拆分后抽屉宽不受 --menu-occ 影响);圆角对齐客户端 */ /* 帽 86vw→100vw−24(2026-12-02 用户裁定「手机/窄边框抽屉宽一些」):宽度由 use-shell-layout 真窄屏(≤480)drawerWideW 落值,480 以上仍是窄抽屉;帽只防越视口;min-width:0 防 240 下限顶出窄屏 */ /* 2026-12-02 z80→95(用户裁定「抽屉应该覆盖 -□×」):浮窗抽屉盖住 fixed 窗控簇(z90),开着即接管顶带;模态(120)/连接门(max)仍在抽屉之上 */
 /* 2026-12-09 用户裁定③:菜单浮窗抽屉同样可调宽——手柄解禁显示(抽屉右缘 flex 件,与分栏同位),
    帽=视口−24 在 use-menu-resize floatMode 单点(min 240);点外关闭带仍在(手柄命中区不越帽)。
    2026-12-09 用户实测「左菜单浮窗态不能拖宽」根修:抽屉态 nav 已 fixed 出流,壳级 flex 件
@@ -1187,22 +1187,22 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 }.composer-pill:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 /* 2026-10-24 用户裁定(废阈值切割线):模式 pill 塌缩改底栏实测溢出驱动(ComposerPillsRight RO 挂 pills-tight),无固定宽度切割线 */
 /* 2026-10-24 用户裁定(实测驱动,无固定切割线):主 dock 底栏溢出才挂 pills-tight(ComposerPillsRight RO)——收「完全访问」标签/箭头与模型 pill 箭头;模型名恒显(窄栏亦只右缘隐现省略,mask 让位),真被挤压时右缘省略号,宽则全文
-   2026-12-11 用户裁定「按实际长度动态调整,不按应用宽度硬隐藏思考强度」:pills-tight 不再收强度徽标——
-   模型名先按可用宽收缩+右缘渐隐让位;仅 pills-narrow(模型 pill 实测宽放不下 名下限+强度,dom-observers
-   96/116px 滞回判档)才收强度,极端窄屏兜底 */
+   2026-12-11 二轮用户裁定「保证两侧不超出视口,之间宽度根据实际存在的元素宽度,不是预分配宽度」:
+   思考强度徽标恒显(flex:none 不可压),模型名 pill 去 min-width 预分配(48→0)——空间不够时只压
+   名字(label flex 收缩+右缘渐隐),强度/发送钮永不被挤出;不再有 pills-narrow 宽度档 */
 .sx-composer-foot.pills-tight .sx-composer-foot-left .pill-label,
 .sx-composer-foot.pills-tight .sx-composer-foot-left .pill-chevron,
 .sx-composer-foot.pills-tight .model-pill .pill-chevron { display: none; }
-.sx-composer-foot.pills-narrow .model-effort-chip { display: none; }
 /* 2026-10-24 用户裁定(二轮):模型名动态宽——随名字自然伸展(废 64/160 固定档,空间够即显
    全文,永不出省略号);整体宽度不够(底栏溢出=pills-tight)时按钮被 flex 压缩,label 吸收
-   全部收缩+右缘 14px mask 渐隐(隐现)。chip/箭头 flex:none 保完整,label min-width:0 可缩,
-   按钮 min-width 48=极端挤压下残名可见下限 */
-.sx-composer-foot .model-pill { min-width: 48px; overflow: hidden; white-space: nowrap; }
+   全部收缩+右缘 14px mask 渐隐(隐现)。chip/箭头 flex:none 保完整,label min-width:0 可缩。
+   2026-12-11 二轮:pill 去 min-width 预分配(48→0)——压缩只发生在名字 label 上(收缩顺序由
+   flex 天然决定),强度徽标恒显;紧收态左右内衬 10→6 给名字多留 8px(实测驱动,非固定档) */
+.sx-composer-foot .model-pill { min-width: 0; overflow: hidden; white-space: nowrap; }
+.sx-composer-foot.pills-tight .model-pill { padding-left: 6px; padding-right: 6px; }
 .sx-composer-foot .model-pill .pill-label { min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; } /* 欢迎页裸文本无 span:按钮级同口径兜底 */
 .sx-composer-foot .model-pill .model-effort-chip, .sx-composer-foot .model-pill .pill-chevron { flex: none; }
-.sx-composer-foot.pills-narrow .model-pill { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); } /* 窄极值态(强度已收,右缘即名):14px 渐隐；pills-tight 常态不收强度,不再对整 pill 蒙版(会把强度徽标右缘一并渐隐) */
-.sx-composer-foot.pills-tight .model-pill .pill-label { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); } /* 溢出态:右缘 14px 渐隐(隐现) */
+.sx-composer-foot.pills-tight .model-pill .pill-label { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); } /* 溢出态:名字右缘 14px 渐隐(强度徽标在名字之后,不受此蒙版) */
 /* + 面板末行快捷键提示(2026-11-03 用户裁定):@ 添加文件/选命令技能 与 Ctrl+V 粘贴图片,分割线脚行 */
 .sx-plus-foot { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 2px 12px; padding: 6px 8px 4px; border-top: 1px solid var(--border-subtle); color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); } /* 2026-11-03 用户裁定:三条贴左成簇,不两端散开;2026-11-05 加 $/# 两 chips 后窄面板溢出截断——flex-wrap 换行,行距 2px 列距 12px */
 .sx-plus-foot .sx-plus-hint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }

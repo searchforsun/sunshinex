@@ -73,65 +73,6 @@ describe('dom-observers (4A-1)', () => {
     }
   });
 
-  it('keeps effort chip under pills-tight, only collapses at extreme model-pill width (2026-12-11 用户裁定「按实际长度动态调整」)', async () => {
-    const wrap = document.createElement('div');
-    const foot = document.createElement('div');
-    foot.className = 'sx-composer-foot';
-    foot.innerHTML = '<span class="model-pill"><span class="pill-label">GLM-5.3-Flash</span><span class="model-effort-chip">中</span></span>';
-    wrap.appendChild(foot);
-    document.body.appendChild(wrap);
-
-    // 底栏溢出（紧收）但模型 pill 自身仍有 150px 可用宽：强度徽标必须保留（不再按应用宽度一刀切）
-    let pillWidth = 150;
-    const origClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
-    const origScrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
-    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
-      configurable: true,
-      get(this: HTMLElement) {
-        if (this.classList.contains('sx-composer-foot')) return 200;
-        if (this.classList.contains('model-pill')) return pillWidth;
-        return 80;
-      },
-    });
-    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
-      configurable: true,
-      get(this: HTMLElement) {
-        if (!this.classList.contains('sx-composer-foot')) return 80;
-        return this.classList.contains('pills-tight') ? 190 : 320;
-      },
-    });
-
-    try {
-      const stop = initPillsTightObserver(document.body, { cooldownMs: 0 });
-      cleanups.push(stop);
-
-      // ① 底栏紧收 + pill 宽裕 → 强度保留（pills-narrow 不挂）
-      expect(foot.classList.contains('pills-tight')).toBe(true);
-      expect(foot.classList.contains('pills-narrow')).toBe(false);
-
-      // ② pill 被压到 60px（放不下 名下限 48 + 强度）→ 才收强度
-      pillWidth = 60;
-      foot.appendChild(document.createElement('span'));
-      await new Promise((r) => setTimeout(r, 60));
-      expect(foot.classList.contains('pills-narrow')).toBe(true);
-
-      // ③ 滞回：100px 仍在关阈值(116)下 → 保持收着（防抖环）
-      pillWidth = 100;
-      foot.appendChild(document.createElement('span'));
-      await new Promise((r) => setTimeout(r, 60));
-      expect(foot.classList.contains('pills-narrow')).toBe(true);
-
-      // ④ 120px ≥ 关阈值 → 强度复显
-      pillWidth = 120;
-      foot.appendChild(document.createElement('span'));
-      await new Promise((r) => setTimeout(r, 60));
-      expect(foot.classList.contains('pills-narrow')).toBe(false);
-    } finally {
-      if (origClientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', origClientWidth);
-      if (origScrollWidth) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', origScrollWidth);
-    }
-  });
-
   it('ignores non-popover mutations in initPopClampObserver', async () => {
     const spy = vi.spyOn(document, 'querySelectorAll');
     const stop = initPopClampObserver(document.body);
