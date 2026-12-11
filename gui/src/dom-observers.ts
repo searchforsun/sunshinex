@@ -105,6 +105,14 @@ interface FootState {
   localMo: MutationObserver;
 }
 
+/** 强度徽标窄极值判档（2026-12-11 用户裁定「按实际长度动态调整,不按应用宽度硬隐藏思考强度」）：
+ *  pills-tight 只收左侧标签/箭头与模型 pill 箭头，强度徽标常显——模型名先按可用宽 flex 收缩+
+ *  右缘渐隐让位（=按实际内容长度动态调整）；仅当模型 pill 自身可用宽（实测 pill.clientWidth，
+ *  非视口/底栏宽度档）连「名下限 48 + 强度徽标」都放不下时挂 pills-narrow 收掉强度（极端窄屏兜底）。
+ *  开 96 / 关 116 滞回带：收掉强度后 pill 变宽不立刻复显，防抖环。 */
+const NARROW_ON = 96;
+const NARROW_OFF = 116;
+
 export function initPillsTightObserver(
   root: Element = document.body,
   opts?: { cooldownMs?: number; onMeasureClone?: () => void },
@@ -120,7 +128,7 @@ export function initPillsTightObserver(
     opts?.onMeasureClone?.();
     try {
       const clone = el.cloneNode(true) as HTMLElement;
-      clone.classList.remove('pills-tight');
+      clone.classList.remove('pills-tight', 'pills-narrow'); // 两档一并剥：探测「全展开」宽（带 narrow 会误判为已够宽→tight 反复摘挂）
       clone.setAttribute('aria-hidden', 'true');
       clone.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:max-content;left:0;top:0;';
       el.parentElement?.appendChild(clone);
@@ -137,6 +145,19 @@ export function initPillsTightObserver(
     }
   };
 
+  /** 强度徽标窄极值档同步单点（见 NARROW_ON 注释）：无强度徽标（欢迎页/旧装配）零介入；
+   *  实测宽为 0（未布局/display:none 旁路面）不做判定，避免误收 */
+  const syncNarrow = (el: HTMLElement): void => {
+    if (el.querySelector('.model-effort-chip') === null) return;
+    const pill = el.querySelector<HTMLElement>('.model-pill');
+    if (pill === null) return;
+    const w = pill.clientWidth;
+    if (w === 0) return;
+    const on = el.classList.contains('pills-narrow');
+    if (!on && w < NARROW_ON) el.classList.add('pills-narrow');
+    else if (on && w >= NARROW_OFF) el.classList.remove('pills-narrow');
+  };
+
   const judge = (el: HTMLElement): void => {
     const st = states.get(el);
     if (st === undefined || st.probeLocked || !el.isConnected) return;
@@ -149,9 +170,12 @@ export function initPillsTightObserver(
       el.classList.add('pills-tight');
       st.lastToggle = now;
       st.lastOverflowWidth = el.clientWidth;
+      syncNarrow(el); // 新挂紧收即定档（pill 实测宽已随类重排，clientWidth 读强制布局当拍有效）
       return;
     }
-    if (!tight || over > 1 || lblClipped) return;
+    if (!tight) return;
+    syncNarrow(el); // 紧收态每拍跟手（内容变长/底栏变宽都按实测重判）
+    if (over > 1 || lblClipped) return;
     if (now - st.lastToggle <= cooldownMs) return;
     if (el.clientWidth <= st.lastOverflowWidth) return;
     if (expandedOverflows(el, st)) {
@@ -159,6 +183,7 @@ export function initPillsTightObserver(
       st.lastToggle = now;
     } else {
       el.classList.remove('pills-tight');
+      el.classList.remove('pills-narrow'); // 回正常态：窄极值档一并复位（强度随全展开复原）
       st.lastOverflowWidth = -1;
       st.lastToggle = now;
     }

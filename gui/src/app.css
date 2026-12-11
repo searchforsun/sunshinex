@@ -1186,11 +1186,14 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   color: var(--fg-secondary); font-size: calc(14px * var(--fz)); cursor: pointer; white-space: nowrap; min-width: 0;
 }.composer-pill:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 /* 2026-10-24 用户裁定(废阈值切割线):模式 pill 塌缩改底栏实测溢出驱动(ComposerPillsRight RO 挂 pills-tight),无固定宽度切割线 */
-/* 2026-10-24 用户裁定(实测驱动,无固定切割线):主 dock 底栏溢出才挂 pills-tight(ComposerPillsRight RO)——收「完全访问」标签/箭头与 effort 徽标;模型名恒显(窄栏亦只右缘隐现省略,mask 让位),真被挤压时右缘省略号,宽则全文 */
+/* 2026-10-24 用户裁定(实测驱动,无固定切割线):主 dock 底栏溢出才挂 pills-tight(ComposerPillsRight RO)——收「完全访问」标签/箭头与模型 pill 箭头;模型名恒显(窄栏亦只右缘隐现省略,mask 让位),真被挤压时右缘省略号,宽则全文
+   2026-12-11 用户裁定「按实际长度动态调整,不按应用宽度硬隐藏思考强度」:pills-tight 不再收强度徽标——
+   模型名先按可用宽收缩+右缘渐隐让位;仅 pills-narrow(模型 pill 实测宽放不下 名下限+强度,dom-observers
+   96/116px 滞回判档)才收强度,极端窄屏兜底 */
 .sx-composer-foot.pills-tight .sx-composer-foot-left .pill-label,
 .sx-composer-foot.pills-tight .sx-composer-foot-left .pill-chevron,
-.sx-composer-foot.pills-tight .model-effort-chip,
 .sx-composer-foot.pills-tight .model-pill .pill-chevron { display: none; }
+.sx-composer-foot.pills-narrow .model-effort-chip { display: none; }
 /* 2026-10-24 用户裁定(二轮):模型名动态宽——随名字自然伸展(废 64/160 固定档,空间够即显
    全文,永不出省略号);整体宽度不够(底栏溢出=pills-tight)时按钮被 flex 压缩,label 吸收
    全部收缩+右缘 14px mask 渐隐(隐现)。chip/箭头 flex:none 保完整,label min-width:0 可缩,
@@ -1198,7 +1201,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .sx-composer-foot .model-pill { min-width: 48px; overflow: hidden; white-space: nowrap; }
 .sx-composer-foot .model-pill .pill-label { min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; } /* 欢迎页裸文本无 span:按钮级同口径兜底 */
 .sx-composer-foot .model-pill .model-effort-chip, .sx-composer-foot .model-pill .pill-chevron { flex: none; }
-.sx-composer-foot.pills-tight .model-pill { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); }
+.sx-composer-foot.pills-narrow .model-pill { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); } /* 窄极值态(强度已收,右缘即名):14px 渐隐；pills-tight 常态不收强度,不再对整 pill 蒙版(会把强度徽标右缘一并渐隐) */
 .sx-composer-foot.pills-tight .model-pill .pill-label { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); } /* 溢出态:右缘 14px 渐隐(隐现) */
 /* + 面板末行快捷键提示(2026-11-03 用户裁定):@ 添加文件/选命令技能 与 Ctrl+V 粘贴图片,分割线脚行 */
 .sx-plus-foot { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 2px 12px; padding: 6px 8px 4px; border-top: 1px solid var(--border-subtle); color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); } /* 2026-11-03 用户裁定:三条贴左成簇,不两端散开;2026-11-05 加 $/# 两 chips 后窄面板溢出截断——flex-wrap 换行,行距 2px 列距 12px */
