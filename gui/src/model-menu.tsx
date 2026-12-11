@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Search, Settings2 } from 'lucide-react';
+import { Cpu, Search } from 'lucide-react';
 import { baseModelName } from './pages/chat/EntryViews';
 import { EffortSlider } from './effort-slider';
 import { t } from './i18n';
@@ -115,7 +115,7 @@ export function ModelMenu({
             onManage?.();
           }}
         >
-          <Settings2 size={14} strokeWidth={1.75} aria-hidden="true" />
+          <Cpu size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
       <div className="model-menu-scroll">

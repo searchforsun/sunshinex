@@ -268,16 +268,26 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     await waitFor(() => expect(opCalls).toEqual([{ op: 'modelRemove', scope: 'global', name: 'p1', model: 'm2' }]));
   });
 
-  it('提供方测试连接:独立图标 → probeProvider(源名),结果走底部悬浮提示层', async () => {
+  it('提供方测试连接:独立图标 → probeProvider(源名),成功走绿色语义 toast', async () => {
     const { conn, probeCalls } = connOf(viewOf());
     render(<ProvidersPane conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection p1' }));
     await waitFor(() => expect(probeCalls).toEqual(['p1']));
     const toast = await screen.findByRole('status');
     expect(toast.textContent).toContain('connected');
+    expect(toast.className).toContain('sx-toast-ok');
   });
 
-  it('模型行测试:testProviderModel(源,模型),成功 toast 带上下文/图片结论', async () => {
+  it('提供方测试失败(401):红色语义 toast(密钥无效)', async () => {
+    const { conn } = connOf(viewOf(), undefined, { probeResult: { ok: false, status: 401 } });
+    render(<ProvidersPane conn={conn} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Test connection p1' }));
+    const toast = await screen.findByRole('status');
+    expect(toast.textContent).toContain('API key rejected');
+    expect(toast.className).toContain('sx-toast-err');
+  });
+
+  it('模型行测试:testProviderModel(源,模型),成功 toast 带上下文/图片结论(绿色)', async () => {
     const { conn, modelTestCalls } = connOf(viewOf(), undefined, { modelTestResult: { ok: true, contextWindow: 128000, image: 'ok' } });
     render(<ProvidersPane conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Test model m1' }));
@@ -287,15 +297,17 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     expect(toast.textContent).toContain('OK');
     expect(toast.textContent).toContain('128K');
     expect(toast.textContent).toContain('vision ok');
+    expect(toast.className).toContain('sx-toast-ok');
   });
 
-  it('模型测试失败:toast 只显示第一条异常(阶段+原文)', async () => {
+  it('模型测试失败:toast 只显示第一条异常(阶段+原文;配置错=黄色警示)', async () => {
     const { conn } = connOf(viewOf(), undefined, { modelTestResult: { ok: false, stage: 'config', error: 'max output tokens (200000) must be smaller than the context window (128000)' } });
     render(<ProvidersPane conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Test model m1' }));
     const toast = await screen.findByRole('status');
-    expect(toast.textContent).toContain('config');
+    expect(toast.textContent).toContain('config error');
     expect(toast.textContent).toContain('max output tokens (200000)');
+    expect(toast.className).toContain('sx-toast-warn');
   });
 
   it('更多参数非法 JSON:行内报错且零 op', async () => {

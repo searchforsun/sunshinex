@@ -90,9 +90,12 @@ describe('ModelMenu(provider 分组/筛选/视觉提示)', () => {
     }
   });
 
-  it('限高内滚(用户裁定):弹层 max-height + 列表 overflow-y auto', () => {
+  it('限高内滚+收窄宽度+搜索中性边框(用户裁定):项目规范样式', () => {
     const css = fs.readFileSync(path.resolve(__dirname, 'app.css'), 'utf8');
+    expect(css).toMatch(/\.model-menu\s*\{[^}]*width:\s*min\(300px/);
     expect(css).toMatch(/\.model-menu\s*\{[^}]*max-height:\s*min\(56vh,\s*440px\)/);
     expect(css).toMatch(/\.model-menu-scroll\s*\{[^}]*overflow-y:\s*auto/);
+    expect(css).toMatch(/\.model-menu-search:hover[^{]*\{[^}]*border-color:\s*var\(--border-strong\)/);
+    expect(css).not.toMatch(/\.model-menu-search:focus-within\s*\{\s*border-color:\s*var\(--accent\)/);
   });
 });

@@ -130,6 +130,9 @@ interface ModelForm {
 const EMPTY_PROVIDER: ProviderForm = { name: '', baseUrl: '', apiKey: '' };
 const EMPTY_MODEL: ModelForm = { model: '', displayName: '', enabled: true, contextWindow: '', maxOutputTokens: '', supportsImages: false, supportsVideo: false, reasoningEffort: '', tier: '', paramsText: '' };
 
+/** 测试结果 toast 语义档（项目规范：ok=绿 / warn=黄 / err=红，按结果意义取档） */
+type ToastMsg = { tone: 'ok' | 'warn' | 'err'; text: string };
+
 /** 模型条目 → 弹窗表单(编辑播种;params 对象 → 格式化 JSON 文本) */
 const modelFormOf = (m: ProviderEntryModel): ModelForm => ({
   model: m.model,
@@ -162,9 +165,9 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
   const [modelModal, setModelModal] = useState<{ provider: string; mode: 'add' | 'edit'; original?: string } | null>(null);
   const [modelForm, setModelForm] = useState<ModelForm>(EMPTY_MODEL);
   const [formError, setFormError] = useState('');
-  /** 连通探测结果(2026-11-17 用户裁定「提示显示在下面弹出提示层」):sx-toast 底部浮出 3s 自隐
-   *  （useAutoToast 单点，D113） */
-  const { toast, showToast } = useAutoToast<string>();
+  /** 测试结果提示(2026-11-17 用户裁定「提示显示在下面弹出提示层」;2026-12-11 补语义色——
+   *  toast 走项目规范 sx-toast-ok/warn/err 四档,不造色值) */
+  const { toast, showToast } = useAutoToast<ToastMsg>();
   const [testing, setTesting] = useState('');
 
   const load = useCallback((): void => {
@@ -254,21 +257,22 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
       .then((r) => {
         setTesting('');
         if (r.ok) {
-          showToast(
-            t(`${name} connected${r.count !== undefined ? ` · ${r.count} models` : ''}`, `${name} 连通${r.count !== undefined ? ` · ${r.count} 个模型` : ''}`),
-          );
+          showToast({
+            tone: 'ok',
+            text: t(`${name} connected${r.count !== undefined ? ` · ${r.count} models` : ''}`, `${name} 连通${r.count !== undefined ? ` · ${r.count} 个模型` : ''}`),
+          });
           return;
         }
         const status = r.status !== undefined ? ` (${r.status})` : '';
         if (r.status === 401 || r.status === 403) {
-          showToast(t(`${name} API key rejected${status}`, `${name} 密钥无效${status}`));
+          showToast({ tone: 'err', text: t(`${name} API key rejected${status}`, `${name} 密钥无效${status}`) });
           return;
         }
-        showToast(t(`${name} failed${status}${r.error !== undefined ? `: ${r.error}` : ''}`, `${name} 失败${status}${r.error !== undefined ? `: ${r.error}` : ''}`));
+        showToast({ tone: 'err', text: t(`${name} failed${status}${r.error !== undefined ? `: ${r.error}` : ''}`, `${name} 失败${status}${r.error !== undefined ? `: ${r.error}` : ''}`) });
       })
       .catch((err: unknown) => {
         setTesting('');
-        showToast(`${name}: ${errText(err)}`);
+        showToast({ tone: 'err', text: `${name}: ${errText(err)}` });
       });
   };
 
@@ -284,15 +288,16 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
         if (r.ok) {
           const win = r.contextWindow !== undefined ? ` · ${fmtWindow(r.contextWindow)}` : '';
           const vision = r.image === 'ok' ? ` · ${t('vision ok', '图片通过')}` : '';
-          showToast(t(`${label} OK${win}${vision}`, `${label} 通过${win}${vision}`));
+          showToast({ tone: 'ok', text: t(`${label} OK${win}${vision}`, `${label} 通过${win}${vision}`) });
           return;
         }
         const stage = r.stage === 'image' ? t('image input failed', '图片输入失败') : r.stage === 'config' ? t('config error', '配置错误') : t('request failed', '请求失败');
-        showToast(`${label} ${stage}: ${r.error ?? ''}`);
+        // 本地配置不一致=可修的黄色警示;模型/图片实测失败=红色异常
+        showToast({ tone: r.stage === 'config' ? 'warn' : 'err', text: `${label} ${stage}: ${r.error ?? ''}` });
       })
       .catch((err: unknown) => {
         setTesting('');
-        showToast(`${label}: ${errText(err)}`);
+        showToast({ tone: 'err', text: `${label}: ${errText(err)}` });
       });
   };
 
@@ -562,7 +567,7 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
                           type="button"
                           className="sx-iconbtn"
                           aria-label={`${t('Test model', '测试模型')} ${m.model}`}
-                          data-tip={t('Test model: name, context, JSON params, image input', '测试模型：名称、上下文、JSON 参数、图片输入')}
+                          data-tip={t('Test model', '测试模型')}
                           disabled={testing !== ''}
                           onClick={() => testModel(e.name, m.model)}
                         >
@@ -679,8 +684,8 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
         </EditorModal>
       )}
       {toast !== null && (
-        <div className="sx-toast" role="status">
-          {toast}
+        <div className={`sx-toast ${toast.tone === 'ok' ? 'sx-toast-ok' : toast.tone === 'warn' ? 'sx-toast-warn' : 'sx-toast-err'}`} role="status">
+          {toast.text}
         </div>
       )}
     </div>
