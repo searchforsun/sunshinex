@@ -44,6 +44,7 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
   openFileFromTree: (path: string, root: string) => void;
   openSunxInstance: (t: { journalId?: string; sessionId?: string; root: string }) => void;
   bgFocus: { id: string; nonce: number } | undefined;
+  subagentFocus: { id: string; nonce: number } | undefined;
   openTaskFocus: (ref: string) => void;
   setMenuDir: (v: { root: string; sessionId: string; locate?: string } | null) => void;
 } {
@@ -179,11 +180,17 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
       .then((r) => openSession(r.sessionId, r.root || t.root, jid, false, r.kind ?? 'sunx'))
       .catch(showOpError);
   }, [openSession, connRef, showOpError]);
-  /** 后台任务页签+行定位(task_wait 链路;与板面 openTaskFocus 分立——账本≠板) */
+  /** 后台命令页签+行定位(task_wait 链路;与板面 openTaskFocus 分立——账本≠板) */
   const [bgFocus, setBgFocus] = useState<{ id: string; nonce: number } | undefined>(undefined);
   const openBgTaskFocus = useCallback((id: string): void => {
     openTabInSession('bgtasks');
     if (id !== '') setBgFocus({ id, nonce: Date.now() });
+  }, [openTabInSession]);
+  /** 子智能体页签+行定位(2026-12-07 用户裁定「后台任务页签拆分」:子智能体行链接开子智能体页) */
+  const [subagentFocus, setSubagentFocus] = useState<{ id: string; nonce: number } | undefined>(undefined);
+  const openSubagentFocus = useCallback((id: string): void => {
+    openTabInSession('subagents');
+    if (id !== '') setSubagentFocus({ id, nonce: Date.now() });
   }, [openTabInSession]);
   /** 工具行定位:开任务板页签 + focus。`bg:` 前缀=后台任务账本行(task_wait);
    *  `team:` 前缀=队卡定位；`member:` 前缀=队卡成员行定位（2026-11-28 八轮「$ 打开智能体团队
@@ -193,14 +200,19 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
       openBgTaskFocus(ref.slice(3));
       return;
     }
+    if (ref.startsWith('bgsub:')) {
+      // 子智能体等待目标(2026-12-07 页签拆分):开子智能体页定位对应行
+      openSubagentFocus(ref.slice(6));
+      return;
+    }
     openBoardTab();
     if (ref.startsWith('team:')) setTaskFocus({ ref: ref.slice(5), nonce: Date.now(), kind: 'team' });
     else if (ref.startsWith('member:')) setTaskFocus({ ref: ref.slice(7), nonce: Date.now(), kind: 'agent' });
     else setTaskFocus({ ref, nonce: Date.now(), kind: 'task' });
-  }, [openBoardTab, openBgTaskFocus, setTaskFocus]);
+  }, [openBoardTab, openBgTaskFocus, openSubagentFocus, setTaskFocus]);
   return {
     memoryFocus, openMemoryTab, learnedFocus, openLearnedTab, menuDir,
     openProjectDirectory, openDirectoryPath, openFileTab, openFileFromTree, openSunxInstance,
-    bgFocus, openTaskFocus, setMenuDir,
+    bgFocus, openTaskFocus, subagentFocus, setMenuDir,
   };
 }

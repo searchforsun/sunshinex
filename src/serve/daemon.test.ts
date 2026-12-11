@@ -10,6 +10,7 @@ import type { DaemonFrame } from './daemon-wire';
 import { ScriptedAdapter } from '../model/adapter';
 import type { ModelAdapter } from '../model/adapter';
 import type { ChatRequest, ChatResult } from '../types';
+import { UNIFIED_ID_RE } from '../ids';
 import { SEMANTIC_KEYS, applySettings, loadGlobalSettings, loadProjectSettings, resetSelfFilledSlots, stripJsonComments } from '../config/settings';
 import { approveMcpServer } from '../catalog/approvals';
 
@@ -147,12 +148,12 @@ test('② POST /session/new：合法 root 200 回 sessionId=s1 且置激活；�
 
     // 合法创建：sun-{项目摘要12}-{随机8} 形态、置激活、daemon.get 可达（s<n> 单调草档已退役）
     const sid = await ctx.newSession();
-    assert.match(sid, /^sun-[0-9a-f]{12}-[0-9a-f]{8}$/, '会话 id 形态：sun-项目摘要-随机段（2026-10-23 用户裁定）');
+    assert.match(sid, UNIFIED_ID_RE, '会话 id 统一形态 sess_<uuid>（2026-12-08 用户裁定,旧 sun-摘要-随机 2026-10-23 方言退役）');
     assert.equal(daemon.activeId(), sid, '创建即置激活');
     assert.equal(daemon.get(sid)?.root, path.resolve(tmp), 'get() 回会话且 root 为解析后绝对路径');
     const second = (await (await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: tmp }) })).json()) as { ok: boolean; sessionId: string };
     assert.equal(second.ok, true, '同 root 多会话允许');
-    assert.match(second.sessionId, /^sun-[0-9a-f]{12}-[0-9a-f]{8}$/, '第二会话同形态');
+    assert.match(second.sessionId, UNIFIED_ID_RE, '第二会话同形态');
     assert.notEqual(second.sessionId, sid, '随机段两会话不同号');
     assert.equal(daemon.activeId(), second.sessionId, '最近创建者激活');
 
@@ -535,7 +536,7 @@ test('⑩ pty 全链：分配→WS 回环→断线重连重放→DELETE kill(幂
     const alloc = await fetch(`${base}/session/${sid}/pty`, { method: 'POST', headers: AUTH, body: JSON.stringify({ cols: 80, rows: 24 }) });
     assert.equal(alloc.status, 200, 'POST /session/:id/pty 应 200');
     const { ptyId } = (await alloc.json()) as { ptyId: string };
-    assert.match(ptyId, /^pty-[0-9a-f]{6}-\d+$/, 'ptyId 方言 pty-<启动段>-<n>(跨重启唯一)');
+    assert.match(ptyId, /^pty-[0-9a-f-]+\d+$/, 'ptyId 方言 pty-<启动段>-<n>(跨重启唯一;启动段=randomUuid 统一单点 2026-12-08)');
     const nf = await fetch(`${base}/session/sX/pty`, { method: 'POST', headers: AUTH, body: '{}' });
     assert.equal(nf.status, 404, '未知会话分配 → 404');
 
@@ -2654,11 +2655,15 @@ describe('全局规范 GET/PUT /settings/sunshine(2026-11-05 设置页「全局�
 // ---------- 通道引擎挂进 GuiDaemon(Task 8,spec §2/§7):onFrame 进程内订阅 seam + 引擎生命周期 + e2e mock 通道 ----------
 
 /** 通道 e2e 样板(照 withDaemon 隔离形态):数据目录钉 tmp + GuiDaemon 注入临时 bindings 档与 mock
- *  通道配置(enabled,root=tmp,allow all)——引擎随 daemon.start 调和起座;close 后临时档随 tmp 回收 */
+ *  通道配置(enabled,root=tmp,allow all)——引擎随 daemon.start 调和起座;close 后临时档随 tmp 回收。
+ *  channels 容器同钉 tmp(2026-12-08 通道域落档缝:channelChatDomainDir 按 channelsContainerDir 铸域,
+ *  不钉=域落到真实 ~/.sunshinex/channels 污染用户数据) */
 async function withChannelsDaemon(fn: (ctx: { daemon: GuiDaemon; base: string; tmp: string; bindingsFile: string }) => Promise<void>, configsOf?: (tmp: string) => unknown[]): Promise<void> {
   const tmp = tmpdir('sunshinex-serve-ch-');
   const prevData = process.env.SUNSHINEX_DATA_DIR;
+  const prevChannels = process.env.SUNSHINEX_CHANNELS_DIR;
   process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+  process.env.SUNSHINEX_CHANNELS_DIR = path.join(tmp, 'channels');
   const bindingsFile = path.join(tmp, 'channels-bindings.json');
   try {
     const daemon = new GuiDaemon({
@@ -2678,6 +2683,8 @@ async function withChannelsDaemon(fn: (ctx: { daemon: GuiDaemon; base: string; t
   } finally {
     if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
     else process.env.SUNSHINEX_DATA_DIR = prevData;
+    if (prevChannels === undefined) delete process.env.SUNSHINEX_CHANNELS_DIR;
+    else process.env.SUNSHINEX_CHANNELS_DIR = prevChannels;
     rmTmp(tmp);
   }
 }
@@ -2702,17 +2709,141 @@ describe('通道引擎挂进 GuiDaemon(Task 8)', () => {
       assert.ok(binding.sessionId.length > 0, '绑定指向新建通道会话');
       // ack 受理文本回 IM(mock.sent;定向回复可带 @Alice 前缀,关键词断言不受影响)
       await waitFor(() => mock.sent.some((m) => m.text.includes('已受理')), 3000);
-      // 会话注册表出现新会话(GET /sessions 按数据目录列行,出生 journalId 对位——首 run 落盘后可见)
+      // 会话注册表出现新会话(2026-12-08 通道域落档缝:journal 落聊天域 <channels容器>/im-m1-c1/data
+      // ——严格三分容器,root=项目路径也不落 projects 域;侧栏通道组数据源 GET /channels/sessions
+      // 容器扫描列行对位,kind 钉 'channel'。GET /sessions?root= 在测试环境被 SUNSHINEX_DATA_DIR
+      // 覆盖短路(resolveDataDir 显式覆盖=权威),生产无覆盖两路同归)
       assert.ok(binding.journalId !== undefined, '通道会话出生即铸 journal(router seatAndTag)');
+      const chatDomainData = path.join(tmp, 'channels', 'im-m1-c1', 'data');
       await waitFor(() => {
         try {
-          const rows = fs.readdirSync(path.join(tmp, 'data', 'sessions')).filter((f) => f === `${binding.journalId}.jsonl`);
+          const rows = fs.readdirSync(path.join(chatDomainData, 'sessions')).filter((f) => f === `${binding.journalId}.jsonl`);
           return rows.length > 0;
         } catch { return false; }
       }, 5000);
-      const rows = (await (await fetch(`${base}/sessions?root=${encodeURIComponent(tmp)}`, { headers: AUTH })).json()) as Array<{ id: string }>;
-      assert.ok(rows.some((r) => r.id === binding.journalId), 'GET /sessions 出现通道新会话');
+      const chRows = (await (await fetch(`${base}/channels/sessions`, { headers: AUTH })).json()) as Array<{ id: string; kind: string; channel: string }>;
+      assert.ok(chRows.some((r) => r.id === binding.journalId && r.kind === 'channel' && r.channel === 'm1'), 'GET /channels/sessions 出现通道新会话(容器扫描,通道组数据源)');
     });
+  });
+
+  /** 2026-12-10 用户实测「怎么又生成了一个通道」根修回归：绑定 sessionId 失效时入站走⑨建壳→收编，
+   *  壳的 birth-only 档必须随收编清干净——旧实现只删 jsonl 不 dispose 缓冲 journal，flush 后
+   *  无 header 残档原地重建（旁车 meta 也残留），侧栏按域目录名分裂幻影通道组。用「关→再启」
+   *  模拟重启后的失效句柄（内存绑定随进程重载,与真实重启同形） */
+  test('①b 收编建壳零残档：重启后入站收编旧 journal,通道域不新增任何 journal 文件', { timeout: 60_000 }, async () => {
+    const tmp = tmpdir('sunshinex-serve-ch-rev-');
+    const prevData = process.env.SUNSHINEX_DATA_DIR;
+    const prevChannels = process.env.SUNSHINEX_CHANNELS_DIR;
+    process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+    process.env.SUNSHINEX_CHANNELS_DIR = path.join(tmp, 'channels');
+    const bindingsFile = path.join(tmp, 'channels-bindings.json');
+    const cfg = [{ id: 'm1', platform: 'mock', enabled: true, root: tmp, mode: 'read-only', allow: { kind: 'all' } }];
+    const sessionsDirPath = path.join(tmp, 'channels', 'im-m1-c1', 'data', 'sessions');
+    const listJsonl = (): string[] => (fs.existsSync(sessionsDirPath) ? fs.readdirSync(sessionsDirPath).filter((f) => f.endsWith('.jsonl')) : []);
+    const runDaemon = async (fn: (d: GuiDaemon, base: string) => Promise<void>): Promise<void> => {
+      const d = new GuiDaemon({ model: new ScriptedAdapter(['{"done":true,"reply":"ok"}', '{"done":true,"reply":"ok2"}']), channelsBindingsFile: bindingsFile, channelsConfigs: cfg as never });
+      const s = await d.start({ port: 0, token: 'test-token' });
+      try { await fn(d, `http://127.0.0.1:${s.port}`); } finally { await s.close(); }
+    };
+    try {
+      let jid = '';
+      await runDaemon(async (d) => {
+        const mock = d.channelsEngine.mockAdapter('m1')!;
+        mock.emit({ channel: 'm1', chatId: 'c1', chatKind: 'direct', userId: 'u1', userDisplay: 'Alice', msgId: 'n1', text: '第一条' });
+        await waitFor(() => {
+          try { return readBindings(bindingsFile).some((b) => b.key === 'm1:c1'); } catch { return false; }
+        }, 8000);
+        jid = readBindings(bindingsFile).find((b) => b.key === 'm1:c1')!.journalId!;
+        await waitFor(() => listJsonl().includes(`${jid}.jsonl`), 8000);
+      });
+      const before = listJsonl().sort();
+      await runDaemon(async (d) => {
+        const mock = d.channelsEngine.mockAdapter('m1')!;
+        // 重启后旧 runtime id 不在座 → ⑨建壳→attach 收编旧 journal（绑定翻新）
+        mock.emit({ channel: 'm1', chatId: 'c1', chatKind: 'direct', userId: 'u1', userDisplay: 'Alice', msgId: 'n2', text: '第二条' });
+        await waitFor(() => {
+          try { return readBindings(bindingsFile).find((b) => b.key === 'm1:c1')?.sessionId !== undefined; } catch { return false; }
+        }, 8000);
+        await new Promise((r) => setTimeout(r, 700)); // 越过 journal 40ms 缓冲窗，残档若有其形已现
+      });
+      assert.deepEqual(listJsonl().sort(), before, '收编后零新增 journal（缓冲 dispose 后清档,flush 不得重建）');
+      const strayMeta = fs.existsSync(sessionsDirPath)
+        ? fs.readdirSync(sessionsDirPath).filter((f) => f.endsWith('.meta.json') && !f.startsWith(jid))
+        : [];
+      assert.deepEqual(strayMeta, [], '旁车 meta 不残留（幻影通道组来源）');
+    } finally {
+      if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR; else process.env.SUNSHINEX_DATA_DIR = prevData;
+      if (prevChannels === undefined) delete process.env.SUNSHINEX_CHANNELS_DIR; else process.env.SUNSHINEX_CHANNELS_DIR = prevChannels;
+      rmTmp(tmp);
+    }
+  });
+
+  /** 2026-12-10 用户实测「为什么还是多了一个会话/幻影通道组」根修回归：重启后 GUI 恢复链先把旧
+   *  journal 收编进在座运行时（id ≠ 失效 binding.sessionId），入站走 ⑨ 时旧实现仍按 binding id
+   *  查不到就铸 sunx 壳——壳出生即铸档（header+ctx-snap+meta 无 channel 键）被 attach 热命中丢弃，
+   *  残档/旁车 meta 在通道域被列成幻影通道组。修复=⑨ 铸壳前按 journal 反查在座，命中直用零铸壳。
+   *  本测试钉「零 createSession」而不只是「零残档」（后者被 dispose+purge 兜底掩盖，不辨真因） */
+  test('①c 在座 journal 复用：GUI 先收编后入站,⑨ 零铸壳（createSession 零调用）,绑定翻新在座 id', { timeout: 60_000 }, async () => {
+    const tmp = tmpdir('sunshinex-serve-ch-live-');
+    const prevData = process.env.SUNSHINEX_DATA_DIR;
+    const prevChannels = process.env.SUNSHINEX_CHANNELS_DIR;
+    process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+    process.env.SUNSHINEX_CHANNELS_DIR = path.join(tmp, 'channels');
+    const bindingsFile = path.join(tmp, 'channels-bindings.json');
+    // sessionKind='sunx'（用户实况形态）：壳出生即铸档（header+ctx-snap+meta），白铸即留残档
+    const cfg = [{ id: 'm1', platform: 'mock', enabled: true, root: tmp, mode: 'read-only', allow: { kind: 'all' }, sessionKind: 'sunx' }];
+    const domainDir = path.join(tmp, 'channels', 'im-m1-c1');
+    const chatDataDir = path.join(domainDir, 'data');
+    const sessionsDirPath = path.join(chatDataDir, 'sessions');
+    const listFiles = (): string[] => (fs.existsSync(sessionsDirPath) ? fs.readdirSync(sessionsDirPath).sort() : []);
+    const runDaemon = async (fn: (d: GuiDaemon) => Promise<void>): Promise<void> => {
+      const d = new GuiDaemon({ model: new ScriptedAdapter(['{"done":true,"reply":"ok"}']), channelsBindingsFile: bindingsFile, channelsConfigs: cfg as never });
+      const s = await d.start({ port: 0, token: 'test-token' });
+      try { await fn(d); } finally { await s.close(); }
+    };
+    try {
+      let jid = '';
+      await runDaemon(async (d) => {
+        const mock = d.channelsEngine.mockAdapter('m1')!;
+        mock.emit({ channel: 'm1', chatId: 'c1', chatKind: 'direct', userId: 'u1', userDisplay: 'Alice', msgId: 'n1', text: '第一条' });
+        await waitFor(() => {
+          try { return readBindings(bindingsFile).some((b) => b.key === 'm1:c1'); } catch { return false; }
+        }, 8000);
+        jid = readBindings(bindingsFile).find((b) => b.key === 'm1:c1')!.journalId!;
+        await waitFor(() => listFiles().includes(`${jid}.jsonl`), 8000);
+      });
+      const before = listFiles();
+      let liveId = '';
+      await runDaemon(async (d) => {
+        // GUI 恢复链在座收编（等价 attach-by-id：壳领养聊天域 dataDir → attach 旧 journal）
+        const shell = d.createSession(domainDir, { dataDir: chatDataDir });
+        assert.ok(shell.ok, 'GUI 收编壳创建成功');
+        const att = d.attach(shell.value.sessionId, jid);
+        assert.ok(att.ok, 'GUI 收编 attach 成功');
+        liveId = att.value.sessionId;
+        assert.notEqual(liveId, readBindings(bindingsFile).find((b) => b.key === 'm1:c1')!.sessionId, '前置：在座 id ≠ 失效 binding id');
+        // 入站：旧实现此时会铸 sunx 壳再 attach 热命中丢弃 → 残档;修复后在座直用
+        const origCreate = d.createSession.bind(d);
+        let creations = 0;
+        d.createSession = ((root: string, o?: Parameters<GuiDaemon['createSession']>[1]) => {
+          creations += 1;
+          return origCreate(root, o);
+        }) as GuiDaemon['createSession'];
+        const mock = d.channelsEngine.mockAdapter('m1')!;
+        mock.emit({ channel: 'm1', chatId: 'c1', chatKind: 'direct', userId: 'u1', userDisplay: 'Alice', msgId: 'n2', text: '第二条' });
+        await waitFor(() => {
+          try { return readBindings(bindingsFile).find((b) => b.key === 'm1:c1')?.sessionId === liveId; } catch { return false; }
+        }, 8000);
+        assert.equal(creations, 0, '⑨ 零铸壳（在座 journal 直用）');
+        await new Promise((r) => setTimeout(r, 700)); // 越过 journal 40ms 缓冲窗，残档若有其形已现
+      });
+      assert.deepEqual(listFiles(), before, '通道域零新增 journal/meta（无白铸壳出生档）');
+      assert.equal(readBindings(bindingsFile).find((b) => b.key === 'm1:c1')!.sessionId, liveId, '绑定翻新在座 id');
+    } finally {
+      if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR; else process.env.SUNSHINEX_DATA_DIR = prevData;
+      if (prevChannels === undefined) delete process.env.SUNSHINEX_CHANNELS_DIR; else process.env.SUNSHINEX_CHANNELS_DIR = prevChannels;
+      rmTmp(tmp);
+    }
   });
 
   test('④ sunx 通道 /new：旧座主链暂停+在飞任务真取消+任务记录并入新座（2026-11-25 三项根修）', async () => {
@@ -3024,7 +3155,8 @@ describe('通道 HTTP 面(Task 9)', () => {
       assert.equal(list2.bindings.length, 0, 'GET bindings 少一条(归零)');
       await waitFor(() => daemon.get(boundSession) === undefined, 3000);
       assert.ok(daemon.get(other) !== undefined, 'active 会话不受扰');
-      const journalFile = path.join(tmp, 'data', 'sessions', `${bound.journalId as string}.jsonl`);
+      // journal 留盘(解除绑定不删档):通道会话档在聊天域(2026-12-08 域落档缝)
+      const journalFile = path.join(tmp, 'channels', 'im-m1-c1', 'data', 'sessions', `${bound.journalId as string}.jsonl`);
       assert.ok(fs.existsSync(journalFile), 'journal 留盘(解除绑定不删档)');
       // 重复 DELETE → 404(非幂等,写面从严)
       const del2 = await fetch(`${base}/channels/bindings/m1:c1`, { method: 'DELETE', headers: AUTH });

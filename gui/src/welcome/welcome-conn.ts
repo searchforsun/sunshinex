@@ -5,12 +5,22 @@
  */
 export interface WelcomeComposerConn {
   dirpicker(path?: string): Promise<{ path: string; parent: string; dirs: string[] }>;
-  workspaces(): Promise<Array<{ slug: string; root?: string; sessionCount: number }>>;
+  /** 行形=WorkspaceRow 结构子集+别名/远程归属透传(use-welcome-workspaces WelcomeWorkspaceRow
+   *  同形——ProjectSelect 项目选择行消费;daemon 运行时自带这些字段,可选声明兼容旧测试桩) */
+  workspaces(): Promise<Array<{ slug: string; root?: string; sessionCount: number; name?: string; kind?: 'local' | 'remote'; hostId?: string; hostName?: string }>>;
   newSession(root: string, mode?: 'acceptEdits' | 'full-access', worktree?: boolean, branch?: string): Promise<{ sessionId: string; worktree?: { name: string; path: string; branch: string } }>;
-  /** 建项目(G10-C11):原生选择器确认后注册/创建工作区 */
-  createWorkspace(body: { name?: string; path?: string }): Promise<{ ok: true; root: string; slug: string }>;
-  /** G14.194 原生选择标记定位(daemon 全盘找标记回绝对路径) */
-  locateWorkspace(body: { token: string; roots?: string[] }): Promise<{ path: string | null }>;
+  /** 建项目(ProjectCreateDialog 消费):本地={path} 注册既有目录(幂等)/远程={remote:{hostId,path}}
+   *  (T7 形态;注册面不收 name——显示名别名经下方 renameWorkspace 补链) */
+  createWorkspace(body: { path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
+  /** 工作区显示名别名(公共项目组件 C2:ProjectSelect 行菜单「重命名」/创建弹窗非 basename 名
+   *  补链;可选——旧测试桩缺名=行菜单降级不渲染,App 实传整只 Connection 运行时满足) */
+  renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
+  /** 远程主机清单/目录浏览/SSH 表单写面(ProjectCreateDialog 设备下拉+源文件夹远程臂;可选声明
+   *  同 renameWorkspace 先例:旧测试桩缺名=设备下拉坍缩为仅此电脑) */
+  remoteHosts?(): Promise<import('../connection-types').RemoteHost[]>;
+  remoteDirpicker?(host: string, path?: string): Promise<{ path: string; parent: string; dirs: string[] }>;
+  remoteHostCreate?(input: import('../connection-types').RemoteHostInput): Promise<{ ok: true; host: import('../connection-types').RemoteHost }>;
+  remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
   /** G14.113 分支清单/切换(欢迎页分支选择;实现体见 createConnection) */
   gitBranches(root: string): Promise<{ current: string; branches: string[]; occupied?: Record<string, string> }>;
   gitCheckout(root: string, branch: string, create?: boolean): Promise<void>;
@@ -34,6 +44,8 @@ export interface WelcomeComposerConn {
     keys: Array<{ key: string; value: string | null }>;
     providers: { choices: Array<{ id: string; model: string; effort?: string }> };
   }>;
+  /** 桌面语音输入转写(2026-12-05,可选——旧测试桩缺名=桌面引擎不可用守卫):录音→daemon 代理转写 */
+  transcribeAudio?(body: { audio: string; mime: string }): Promise<{ text: string }>;
   /** G14.121 工作区文件索引(@ 文件面板;posix 相对路径+mtime 倒序=最近改动优先);
    *  dirs=尾斜杠目录清单(@面板滤出文件夹;旧 daemon 无此字段 → undefined) */
   workspaceFiles(root: string): Promise<{ files: Array<{ path: string; mtime: number }>; dirs?: string[] }>;

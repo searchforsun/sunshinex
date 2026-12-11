@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowDown, CornerUpLeft, Users, X } from 'lucide-react';
+import { newId } from '../../../../src/ids';
 import type { NavControls } from '../../nav-history';
 import type { Connection } from '../../connection';
 import type { SunxGroupMemberRow, SunxRoomTarget } from '../../connection-types';
@@ -27,6 +28,7 @@ import {
   RefPalette, expandRefContents,
   refContentConsume, refContentRegister,
 } from '../chat/mention';
+import { expandEntityRefs, insertEntityChip, type EntityRef } from '../chat/entity-ref';
 import { expandRefNames, unknownRefTokens } from '../chat/ref-palette';
 import { SelActionsOverlay } from '../chat/SelActionsOverlay';
 import { chaseScrollBottom } from '../../ui-util';
@@ -36,6 +38,7 @@ import { GroupSearchPanel, GroupSunxPanel } from './group-side-panels';
 import { GroupAskDock, GroupComposerPills, GroupDialogs, GroupMessagesEmpty, GroupTopbar } from './group-page-parts';
 import { capGroupCache, groupDrafts, useGroupRoom } from './use-group-room';
 import { useGroupVirtualWindow } from './use-group-virtual-window';
+import { useConfigChanged } from '../../use-config-changed';
 
 /** 群三缓存（房间/滚动/草稿）+缓存帽+测试复位缝随 D114 批5 迁 use-group-room——此处再导出保
  *  既有导入面（group-chat-page.test 消费 resetGroupChatCachesForTests）。 */
@@ -89,6 +92,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [images, setImages] = useState<string[]>([]);
   /** 模型/权限选择（2026-11-27 用户裁定）：空串=跟随成员；发送时随 body 透传，daemon 逐个 set */
   const [models, setModels] = useState<Array<{ id: string; model: string }>>([]);
+  /** config-changed tick(模型清单重拉信号,2026-12-06 用户报障同类面——见 models effect 注) */
+  const cfgTicks = useConfigChanged(conn);
   const [model, setModel] = useState('');
   const [mode, setMode] = useState<'' | 'read-only' | 'acceptEdits' | 'full-access'>('');
   /** 模型/权限 pill 弹层（2026-11-27 二轮裁定：换主对话同件——ModeMenu 富行弹层） */
@@ -115,6 +120,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   /** 片段私有账本（2026-11-28 十一轮「参考普通会话的文本片段选中」）：token→全文,插入即写、
    *  删除即清;芯片 hover/发送展开读它（不再依赖跨面共享的全局注册表,避免与主对话同键串内容） */
   const refLedgerRef = useRef<Map<string, string>>(new Map());
+  /** 2026-12-09 实体引用私有账本（会话/群聊/子智能体/后台命令 chip） */
+  const entityLedgerRef = useRef<Map<string, EntityRef>>(new Map());
   const nodeBySeq = useRef(new Map<number, HTMLDivElement>());
   // 房间数据面（D114 批5 单点）：装载/轮询/分页/滚动驻留+revealSeq 高亮——态与函数经 hook 返回,
   // 装载期 effect 房间面随 hook、composer 面复位留宿主平行 effect（拆分纪律见 hook 头注）
@@ -137,7 +144,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     slashItems, slashActive, setCmdActive, slashHidden, pickSlash,
     refPal, refActive, setRefActive, refItems, refEntries, refEntriesLoadedRef, pickRef,
     onInputClick, syncPalettesOnChange, paletteKeyDown, closeInputPops,
-  } = useGroupInputPalette({ conn, input, setInput, inputRef, members, setMentions, setMentionAll });
+  } = useGroupInputPalette({ conn, input, setInput, inputRef, members, setMentions, setMentionAll, entityLedger: entityLedgerRef });
 
   // 瞬态提示自隐（4s）
   useEffect(() => {
@@ -163,8 +170,14 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
       (r) => setSupported([...new Set([...r.supported, ...SUNX_GROUP_COMMANDS])].filter((c) => c !== '/plan')),
       () => setSupported([...SUNX_GROUP_COMMANDS]),
     );
-    void conn.models().then((r) => setModels(r.choices), () => setModels([]));
   }, [conn, groupId]);
+
+  // 模型清单(2026-12-06 用户报障「新加的模型不在模型列表」同类面):挂载/切群拉取 + config-changed
+  // settings/providers 帧重拉(daemon 收帧前已热载共享切换器,refreshModelLayer 同口径)——独立 effect
+  // (装草稿 effect 不随帧重跑,回群覆写输入面属其既有语义)
+  useEffect(() => {
+    void conn.models().then((r) => setModels(r.choices), () => setModels([]));
+  }, [conn, groupId, cfgTicks.settings, cfgTicks.providers]);
 
   // 草稿保活（与上行恢复配对）：输入/图片变化即落驻留表（切群/关页再回不丢）
   useEffect(() => {
@@ -218,7 +231,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     // 发送期展开链（2026-11-28 五轮移植主对话全链尾环）：$/# 名称→id（expandRefNames）+
     // ⟦片段⟧→正文/终端围栏（expandRefContents,注册表兜底）——圈选「添加到会话」的内容随
     // token 送达成员,不再以字面 ⟦文本片段N⟧ 占位符出站
-    const expanded = expandRefContents(expandRefNames(input, refEntries), refLedgerRef.current);
+    const expanded = expandRefContents(expandEntityRefs(expandRefNames(input, refEntries), entityLedgerRef.current), refLedgerRef.current);
     if ((expanded.trim() === '' && images.length === 0) || sending) return;
     const text = expanded;
     // 命令令牌（2026-11-28 八轮「显示不去,@ 真正发出时才去」）：跳过行首 @提及 后的首个令牌,
@@ -265,7 +278,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         ...(model !== '' ? { model } : {}),
         ...(effort !== '' ? { effort } : {}),
         ...(mode !== '' ? { mode } : {}),
-        clientMsgId: `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        clientMsgId: newId('cmsg'),
       });
       setInput('');
       setMentions([]);
@@ -346,7 +359,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
    *  主对话 renderMentionSpans(composer 形态)。五轮两处升级——①IME 组字段交叠的 chip 压平为
    *  普通段（textarea 恒透明,组字串由叠层绘制,芯片不再随组字消失）；②成员 chip 可点击跳成员
    *  会话（@全体成员 无跳转面,点击无害）。纯文本段不包 span（层与 textarea 同为逐字排版）。 */
-  const renderGroupHighlight = useCallback((text: string): ReactNode => renderGroupHighlightOn(text, { members, compRange, refLedger: refLedgerRef.current, onOpenMember: (jid, txt) => onOpenMember(jid, undefined, txt) }), [members, compRange, onOpenMember]);
+  const renderGroupHighlight = useCallback((text: string): ReactNode => renderGroupHighlightOn(text, { members, compRange, refLedger: refLedgerRef.current, entityRefs: entityLedgerRef.current, onOpenMember: (jid, txt) => onOpenMember(jid, undefined, txt) }), [members, compRange, onOpenMember]);
   const messageById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   /** 刻度条目（2026-11-28 六轮补正「只要右侧群主气泡;亮色显示群主消息,暗色显示回复的第一条消息」）：
    *  刻度=仅群主消息（entryOf kind='user'）;紧随其后的第一条成员消息转 kind='assistant' 作回复
@@ -495,9 +508,14 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           {/* 刻度导航条（2026-11-28 六轮「对齐普通会话的样式和逻辑」）：主对话 ChatRail 同件——
               群主消息与成员回复各一枚刻度,hover 预览首行内容;跳转直落 DOM 锚不走 revealSeq=无高亮 */}
           <ChatRail entries={railEntries} chatScrollRef={scrollRef} activeKeyAt={railActiveKeyAt} onReveal={railReveal} />
-          {loading && (
+          {/* 初次装载（2026-12-02 用户裁定「进入群聊加载统一成会话冷开面」）：与普通会话冷开
+              同款 spinner+文案（调大号），仅首屏空消息时覆盖；翻页加载不占用此面 */}
+          {loading && messages.length === 0 && (
             <div className="chat-empty">
-              <div className="chat-empty-hint">{t('Loading…', '加载中…')}</div>
+              <div className="sx-chat-opening-inline" role="status" aria-live="polite">
+                <span className="run-spinner" aria-hidden="true" />
+                <span>{t('Loading session', '加载会话中')}</span>
+              </div>
             </div>
           )}
           {!loading && messages.length === 0 && <GroupMessagesEmpty groupName={groupName} />}
@@ -566,6 +584,10 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
             label={t('Use @ to pick members; @all dispatches to everyone.', '使用 @ 选择成员，@全体成员 进行分派')}
             inputRef={inputRef}
             refLedger={refLedgerRef}
+            entityLedger={entityLedgerRef}
+            onDropEntity={(ref) => {
+              insertEntityChip(ref, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: entityLedgerRef.current });
+            }}
             value={input}
             placeholder={t('Use @ to pick members; @all dispatches to everyone.', '使用 @ 选择成员，@全体成员 进行分派')}
             rows={1}
@@ -650,6 +672,9 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                 setSettingsPop={setSettingsPop}
                 setPlusOpen={setPlusOpen}
                 setMentionOpen={setMentionOpen}
+                setInput={setInput}
+                inputRef={inputRef}
+                conn={conn}
               />
             }
             overlays={
@@ -657,9 +682,14 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                 {plusOpen && (
                   <ComposerPlusPanel
                     conn={conn}
+                    currentJournalId={undefined}
                     excludeCommands={SUNX_EXCLUDED_COMMANDS}
                     extraCommands={SUNX_GROUP_COMMANDS}
                     atHint={t('Group members', '群成员')}
+                    onInsertEntity={(ref) => {
+                      insertEntityChip(ref, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: entityLedgerRef.current });
+                      setPlusOpen(false);
+                    }}
                     onInsert={(text) => {
                       setInput((v) => `${v}${v === '' || v.endsWith(' ') ? '' : ' '}${text}`);
                       setPlusOpen(false);

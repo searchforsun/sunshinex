@@ -32,6 +32,7 @@ export interface Recurrence {
   at?: string;
   weekdays?: number[];
   dayOfMonth?: number;
+  daysOfMonth?: number[];
   month?: number;
   day?: number;
 }
@@ -129,8 +130,15 @@ export function validateRecurrence(raw: unknown): { ok: true; value: Recurrence 
     if (!raw.weekdays.every((x) => Number.isInteger(x) && x >= 1 && x <= 7)) return { ok: false, error: 'recurrence.weekdays must be 1..7' };
   }
   if (unit === 'month') {
-    const d = optionalInt(raw.dayOfMonth);
-    if (d === undefined || d < 1 || d > 31) return { ok: false, error: 'recurrence.dayOfMonth must be 1..31' };
+    if (Array.isArray(raw.daysOfMonth)) {
+      if (raw.daysOfMonth.length === 0) return { ok: false, error: 'recurrence.daysOfMonth required' };
+      if (!raw.daysOfMonth.every((x) => Number.isInteger(x) && x >= 1 && x <= 31)) {
+        return { ok: false, error: 'recurrence.daysOfMonth must be 1..31' };
+      }
+    } else {
+      const d = optionalInt(raw.dayOfMonth);
+      if (d === undefined || d < 1 || d > 31) return { ok: false, error: 'recurrence.dayOfMonth must be 1..31' };
+    }
   }
   if (unit === 'year') {
     const m = optionalInt(raw.month);
@@ -147,6 +155,7 @@ export function validateRecurrence(raw: unknown): { ok: true; value: Recurrence 
       every,
       ...(typeof raw.at === 'string' ? { at: raw.at } : {}),
       ...(Array.isArray(raw.weekdays) ? { weekdays: [...new Set(raw.weekdays as number[])].sort((a, b) => a - b) } : {}),
+      ...(Array.isArray(raw.daysOfMonth) ? { daysOfMonth: [...new Set(raw.daysOfMonth as number[])].sort((a, b) => a - b) } : {}),
       ...(optionalInt(raw.dayOfMonth) !== undefined ? { dayOfMonth: optionalInt(raw.dayOfMonth) } : {}),
       ...(optionalInt(raw.month) !== undefined ? { month: optionalInt(raw.month) } : {}),
       ...(optionalInt(raw.day) !== undefined ? { day: optionalInt(raw.day) } : {}),
@@ -186,6 +195,8 @@ export function validateDraft(raw: unknown, now: number): { ok: true; value: Sch
   if (target === 'channel' && (targetChannelId === '' || targetChatId === '')) {
     return { ok: false, error: 'targetChannelId and targetChatId required for channel target' };
   }
+  // project（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：targetJournalId 可选——
+  // 在场=发该已有项目会话（忙=排队）；缺席=每次触发新建会话（原行为）
   const rec = validateRecurrence(raw.recurrence);
   if (!rec.ok) return rec;
   if (typeof raw.startAt !== 'number' || !Number.isFinite(raw.startAt)) return { ok: false, error: 'startAt required' };
@@ -208,6 +219,7 @@ export function validateDraft(raw: unknown, now: number): { ok: true; value: Sch
       target,
       ...(targetLabel !== undefined ? { targetLabel } : {}),
       ...(target === 'sunx' ? { targetJournalId, ...(targetGroupId !== '' ? { targetGroupId } : {}) } : {}),
+      ...(target === 'project' && targetJournalId !== '' ? { targetJournalId } : {}),
       ...(target === 'channel' ? { targetChannelId, targetChatId, ...(targetPlatform !== '' ? { targetPlatform } : {}) } : {}),
     },
   };

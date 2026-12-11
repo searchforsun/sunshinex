@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { FileInbox } from './file-inbox';
+import { RateGuard } from '../rate-guard';
 import { makeSendMessageTool } from './message-tools';
 import { deriveTeammateRegistry } from './teammate-tools';
 import { CodedToolError, RegisteredTool, ToolRegistry } from '../harness/tools';
@@ -206,6 +207,66 @@ test('lead 无自身 teamId 时事件投影用收件人 teamId', async () => {
     assert.equal(events[0]?.payload?.from, 'leader');
     assert.equal(events[0]?.payload?.teamId, 'team-alpha');
     assert.equal(events[0]?.payload?.to, 'w1');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// ===== 发送方限流闸（2026-12-07 用户裁定「智能体团队之间也加上限流……逃生通道有主agent或当前
+// 子智能体」）：teammate→teammate 平级互发受窗;teammate→leader 与 leader→teammate 双向豁免 =====
+
+function isRateLimited(e: unknown): boolean {
+  return isInvalidArg(e) && /rate limited/.test(e.message);
+}
+
+test('限流闸:teammate→teammate 窗内到顶拒发(错误内含 leader 逃生指引);teammate→leader 豁免', async () => {
+  const tmp = tmpdir('sunshinex-tb-msgtool-rl-');
+  try {
+    const inbox = new FileInbox(path.join(tmp, 'inbox'));
+    const guard = new RateGuard(() => 1_000_000, 60_000, 2);
+    const tool = makeSendMessageTool({
+      inbox,
+      knownRecipients: () => ['w1', 'w2'],
+      from: () => 'w1',
+      teamId: () => 'team_a',
+      rateGuard: guard,
+    });
+    assert.equal(((await tool.executor({ to: 'w2', text: 'm1' })) as { stdout: string }).stdout, 'message m1 delivered to w2');
+    assert.equal(((await tool.executor({ to: 'w2', text: 'm2' })) as { stdout: string }).stdout, 'message m2 delivered to w2');
+    await assert.rejects(tool.executor({ to: 'w2', text: 'm3' }), isRateLimited, '平级互发到顶拒发');
+    // 逃生通道豁免：被拦后向主 agent 升级恒畅通（连发也不限）
+    await tool.executor({ to: 'leader', text: 'escalate 1' });
+    await tool.executor({ to: 'leader', text: 'escalate 2' });
+    await tool.executor({ to: 'leader', text: 'escalate 3' });
+    const recs = fs.readFileSync(path.join(tmp, 'inbox', 'leader.jsonl'), 'utf8').trim().split('\n');
+    assert.equal(recs.length, 3, 'leader 通道三连发全部落档');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('限流闸:leader→teammate 豁免（主 agent 协调当前执行体恒不限流）;跨队同名不串账', async () => {
+  const tmp = tmpdir('sunshinex-tb-msgtool-rl2-');
+  try {
+    const inbox = new FileInbox(path.join(tmp, 'inbox'));
+    const guard = new RateGuard(() => 1_000_000, 60_000, 1);
+    const tool = makeSendMessageTool({
+      inbox,
+      knownRecipients: () => ['w1'],
+      from: () => 'leader',
+      rateGuard: guard,
+    });
+    await tool.executor({ to: 'w1', text: 'l1' });
+    await tool.executor({ to: 'w1', text: 'l2' });
+    await tool.executor({ to: 'w1', text: 'l3' });
+    const recs = fs.readFileSync(path.join(tmp, 'inbox', 'w1.jsonl'), 'utf8').trim().split('\n');
+    assert.equal(recs.length, 3, 'leader 面三连发全部放行');
+    // 跨队同名不串账：team_a:w1 与 team_b:w1 各自独立计窗
+    const mk = (teamId: string): RegisteredTool =>
+      makeSendMessageTool({ inbox: new FileInbox(path.join(tmp, `inbox-${teamId}`)), knownRecipients: () => ['w1'], from: () => 'w1', teamId: () => teamId, rateGuard: guard });
+    await mk('team_a').executor({ to: 'w1', text: 'a1' });
+    await assert.rejects(mk('team_a').executor({ to: 'w1', text: 'a2' }), isRateLimited, 'team_a 窗满');
+    assert.equal(((await mk('team_b').executor({ to: 'w1', text: 'b1' })) as { stdout: string }).stdout, 'message m1 delivered to w1', 'team_b 独立计窗放行');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

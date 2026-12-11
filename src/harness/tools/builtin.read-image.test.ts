@@ -77,6 +77,50 @@ test('read 超帽图片：不内联(无 images),文本指引裁剪', async () =>
   }
 });
 
+/** 本地 OOM 预剪 spy(审查 I-3 锚):readFileBuffer 调用留痕——预剪生效即零调用(不全量分配的可观代理) */
+class SpySandbox extends ProcessSandbox {
+  bufferReads: string[] = [];
+  override async readFileBuffer(p: string): Promise<Buffer> {
+    this.bufferReads.push(p);
+    return super.readFileBuffer(p);
+  }
+}
+
+test('read 本地超帽图片:statSync 预剪早退——backend 二进制读零调用(>20MB 伪 png 不全量分配,I-3)', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'read-image-precap-'));
+  fs.writeFileSync(path.join(root, 'huge.png'), Buffer.alloc(21 * 1024 * 1024, 1));
+  const spy = new SpySandbox();
+  const registry = new ToolRegistry();
+  const safety: SafetyChain = new SafetyChain(new SecurityGuard(), spy, root);
+  for (const t of builtinTools(safety, root)) registry.register(t);
+  try {
+    const r = await registry.execute('read', { path: 'huge.png' }, safety);
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.equal(r.value.images, undefined);
+    assert.match(r.value.stdout, /exceeds the 20 MB inline cap/);
+    assert.deepEqual(spy.bufferReads, [], '预剪生效:超帽文件不经 backend 整量读(不全量分配)');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('read 本体 ≤帽图片:预剪放行,backend 二进制读照常(I-3 对照)', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'read-image-precap-ok-'));
+  fs.writeFileSync(path.join(root, 'shot.png'), PNG_BYTES);
+  const spy = new SpySandbox();
+  const registry = new ToolRegistry();
+  const safety: SafetyChain = new SafetyChain(new SecurityGuard(), spy, root);
+  for (const t of builtinTools(safety, root)) registry.register(t);
+  try {
+    const r = await registry.execute('read', { path: 'shot.png' }, safety);
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.equal(r.value.images?.length, 1);
+    assert.deepEqual(spy.bufferReads, [path.join(root, 'shot.png')], '≤帽文件照经 backend 读');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('read 非图片文件不受影响(文本路径回归)', async () => {
   const { registry, safety, cleanup } = setup();
   try {

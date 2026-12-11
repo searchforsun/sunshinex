@@ -1,7 +1,7 @@
-import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { newId } from '../ids';
 import { ok, fail } from '../result';
 import type { Result } from '../result';
 import { SessionRuntime } from './session';
@@ -12,11 +12,14 @@ import { ModelSwitcher } from '../model/catalog';
 import { SessionJournal, journalDisplayTitle, newSessionId, parseJournalFile, purgeSession, readSessionMeta, reduceJournal, sessionsDir, type JournalEvent } from '../session/journal';
 import { reduceSteerRows, reduceSegRows, crashWindowEntries, entriesToChainSteps } from '../session/seglog';
 import type { RestoredInterrupted } from '../session/wake';
-import { projectsRoot, projectSlug, resolveDataDir, sunxDomainDir, worktreeMainRootOf } from '../config/data-dir';
+import { projectsRoot, resolveDataDir, sunxDomainDir, worktreeMainRootOf } from '../config/data-dir';
 import { findSunxJournalOwner } from './sessions-list-handlers';
 import { validSessionId } from './session-id';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
+import type { ToolBackend } from '../types';
+import { isRemoteRoot } from '../config/root-scheme';
+import { backendForRoot, type RemoteBackendPool } from './remote/backend-factory';
 
 /**
  * 会话生命周期域(2026-10-27 技术债轮 自 daemon.ts 外提,D31 骨架域续批,行为零变化):
@@ -42,6 +45,10 @@ export interface SessionLifecycleIo {
   /** 定时任务创建接缝（2026-11-20）：daemon ScheduleEngine 出口——构造 SessionRuntime 时透传，
    *  create_scheduled_task 工具据此落档；缺席（测试/纯终端）=工具不注册 */
   readonly scheduleCreate?: ScheduleCreateSeam;
+  /** create_scheduled_task 落点解析（2026-11-21 用户裁定「SUNX/通道自己创建定时任务」）：按
+   *  sessionId 回填落点（sunx=本实例/通道=本绑定聊天/普通=undefined 即 project）；create/attach
+   *  双链在 opts 装配期闭包绑定各自 id */
+  readonly scheduleTargetFor?: (sessionId: string) => import('../harness/tools/schedule-create-tool').ScheduleCreateTargetDefaults | undefined;
   /** send_channel_message 接缝工厂（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
    *  按 sessionId 产出通道推送出口（daemon channelsEngine.sendToSessionChat 绑定反查投递）——
    *  create/attach 构造 SessionRuntime 时按当次 id 取值透传；缺席=工具不注册 */
@@ -53,6 +60,10 @@ export interface SessionLifecycleIo {
    *  按 sessionId 产出活实例枚举/投递出口（daemon 会话表+域容器）——create/attach 构造
    *  SessionRuntime 时按当次 id 取值透传；缺席=两件工具不注册 */
   readonly sunxPeersFor?: (sessionId: string) => SunxPeersSeam;
+  /** 远程连接池（spec 2026-11-24 远程工作区 SSH §7,Task 6）：`ssh://` root 的会话在构造期经
+   *  backendForRoot(root, pool) 解析执行后端（SshBackend——host 未连接即确定失败,不静默回退
+   *  本地执行）；缺席=远程 root 建会话直接拒（daemon 级装配面,测试注假池） */
+  readonly remotePool?: RemoteBackendPool;
 }
 
 /** root 缺省锚字面量单点（GUI 欢迎页非项目会话的缺省锚，serve 侧解析面同源引用） */
@@ -82,13 +93,13 @@ export function defaultScratchRoot(): string {
   return dir;
 }
 
-/** 会话 id(2026-10-23 用户裁定):sun-{项目摘要12}-{随机8hex}——项目段确定性(会话 id 即可见
- *  项目归属),随机段 4 字节 hex 单进程防撞,撞库重掷(注册表查重)。形态为 validSessionId
- *  ([A-Za-z0-9_-])子集;退役 s<n> 单调草档(重启即重号、跨项目不可归因) */
-function mintSessionId(sessions: Map<string, SessionRuntime>, root: string): string {
-  const project = projectSlug(root).slice(-12);
+/** 会话 id（2026-12-08 用户裁定「所有随机 id 统一 前缀_UUIDv4」）：`sess_` + UUID v4（ids.ts 单点),
+ *  sunx 与 standard 同前缀同格式——旧「sun-{项目摘要12}-{8hex}」方言（2026-10-23 裁定,项目段
+ *  确定性可见归属）退役:项目归属以 meta/journal 域为准,id 不再承载。撞库重掷循环保留
+ *  （注册表查重,122bit 熵下纯兜底）。破坏性更新:旧档不迁移不删除,字符集仍过 validSessionId */
+function mintSessionId(sessions: Map<string, SessionRuntime>): string {
   for (;;) {
-    const id = `sun-${project}-${crypto.randomBytes(4).toString('hex')}`;
+    const id = newId('sess');
     if (!sessions.has(id)) return id;
   }
 }
@@ -117,6 +128,12 @@ export interface CreateSessionOpts {
   /** 通道元信息（2026-11-23 用户裁定「平台/聊天 id/应用名进系统上下文」）：装配透传 ContextManager
    *  会话冻结层——出生定版一次不重写（前缀缓存纪律）；仅通道域会话传入（router createOpts） */
   channelMeta?: { platform: string; chatId: string; appName?: string };
+  /** 聊天域目录（2026-12-08 修复「通道会话进项目组、通道组空」）：channelMeta 会话的数据域显式缝——
+   *  旧实现 resolveDataDir(abs) 归约仅在 root=auto 时落聊天域,root=项目路径的通道档落 projects 域
+   *  （侧栏进项目组、/channels/sessions 扫容器恒空）。路由铸 `channelChatDomainDir(cfg.id,chatId)`
+   *  传入,sunx 出生铸档落域;缺省（无缝旧装配/直调方）按旧路径降级。与 dataDir（换座领养,不铸档）
+   *  语义分离:本缝=新铸档入域 */
+  channelDomainDir?: string;
   /** 域绑定覆写（换座缝,见接口注）：传入=领养既有域目录（不铸档不注册工作区） */
   dataDir?: string;
   /** 固定模型 id（2026-11-20 定时任务）：装配 per-session 适配器（不切 daemon 全局选择）——
@@ -148,14 +165,35 @@ export interface CreateSessionOpts {
  * 惰性建档不变（出生写收口:首实质事件落档时铸造,幽灵会话语义原样）。
  */
 export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: CreateSessionOpts): Result<{ sessionId: string }> {
-  const abs = root === DEFAULT_ROOT_LITERAL ? defaultScratchRoot() : path.resolve(root);
-  let st: fs.Stats;
-  try {
-    st = fs.statSync(abs);
-  } catch {
-    return fail('INVALID_ARG', `root does not exist: ${abs}`);
+  // 远程形态分发（spec §3「createSessionIn 的 statSync 门按形态分发」）：`ssh://` root 不经本地
+  // path.resolve/statSync（daemon 禁止对远程 root 跑本地 path API,§3;远程路径存在性由通道 stat
+  // 面承担——Task 6 以「host 已连+workspace.json 注册」为准入,通道 stat 校验归 serve 路由任务）
+  const isRemote = isRemoteRoot(root);
+  const abs = root === DEFAULT_ROOT_LITERAL ? defaultScratchRoot() : (isRemote ? root : path.resolve(root));
+  if (!isRemote) {
+    let st: fs.Stats;
+    try {
+      st = fs.statSync(abs);
+    } catch {
+      return fail('INVALID_ARG', `root does not exist: ${abs}`);
+    }
+    if (!st.isDirectory()) return fail('INVALID_ARG', `root is not a directory: ${abs}`);
   }
-  if (!st.isDirectory()) return fail('INVALID_ARG', `root is not a directory: ${abs}`);
+  // 执行后端解析（Task 6,spec §7;2026-12-07 用户裁定「远程断连不拦会话」）：ssh:// root 经
+  // backendForRoot(remotePool) 造惰性 SshBackend——装配期不再要求 host 已连,会话打开/创建恒成功;
+  // 首条远程操作按需重连,失败错误中文透出(绝不静默回退本地执行——命令在错机器上跑)
+  let backend: ToolBackend | undefined;
+  if (isRemote) {
+    if (io.remotePool === undefined) {
+      return fail('INVALID_STATE', `远程连接池未装配:无法打开远程工作区(${root})`);
+    }
+    try {
+      backend = backendForRoot(abs, io.remotePool);
+    } catch (e) {
+      // 仅剩形态门(URI 畸形)会到这——断连不再抛
+      return fail('INVALID_STATE', e instanceof Error ? e.message : String(e));
+    }
+  }
   const isSunx = opts?.kind === 'sunx';
   const adoptDomain = opts?.dataDir; // 换座缝（P3 Task 3）：领养既有域（分支/回退链直调,HTTP 面不透传）
   // standard：workspace.json 注册（树会话跳过——既有裁定原样）；sunx/换座领养：整块跳过（域不进 /workspaces）
@@ -164,13 +202,27 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
     dataDir = adoptDomain;
   } else if (!isSunx) {
     dataDir = resolveDataDir(abs);
-    if (worktreeMainRootOf(abs) === undefined) {
+    // 远程 root 早退(审查 M-1):worktreeMainRootOf 是本地 fs 探测(path.join(root,'.git') 对
+    // `ssh://` 形态是垃圾本地路径)——远程形态无树会话语义,直接按非树处理
+    if (isRemoteRoot(abs) || worktreeMainRootOf(abs) === undefined) {
       // 树会话不注册工作区(2026-11-10 用户报障「树会话自立伪项目 wt-*」根修):写入会**覆写主项目
       // workspace.json**(resolveDataDir 已重定向同目录)——/workspaces 反解出树路径,侧栏多出伪项目
       // 且主项目行根错乱。树会话归主项目分组,注册面跳过
       try {
         fs.mkdirSync(dataDir, { recursive: true });
-        fs.writeFileSync(path.join(dataDir, 'workspace.json'), JSON.stringify({ root: abs }) + '\n', 'utf8');
+        // 同 root 幂等早退(2026-12-06 项目显示名别名面):workspace.json 上除 root 外还有 name 别名
+        // 等显示层键,每次开会话都整档覆写会把它们冲掉——先读后写,同 root 已注册即不落笔(既有档
+        // 原样保留,handleWorkspaceCreate 注册尾段 raw.root===root 早退同口径);异 root/无档/坏档
+        // 才按新注册覆写(既有语义零变化)
+        const wsFile = path.join(dataDir, 'workspace.json');
+        let registered = false;
+        try {
+          const raw = JSON.parse(fs.readFileSync(wsFile, 'utf8')) as { root?: unknown };
+          registered = raw?.root === abs;
+        } catch {
+          // 无档/坏档:按新初始化覆写
+        }
+        if (!registered) fs.writeFileSync(wsFile, JSON.stringify({ root: abs }) + '\n', 'utf8');
       } catch {
         // 落档尽力:写失败只让 /workspaces 降级 slug-only,不影响会话装配
       }
@@ -178,7 +230,7 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
   }
   // 会话 id(2026-10-23 用户裁定):sun-{项目摘要12}-{随机8}——退役 s<n> 单调草档(重启即重号、
   // 跨项目不可归因);项目段=工作区 slug 摘要尾(确定性,会话 id 即可见归属),随机段单进程防撞
-  const id = mintSessionId(io.sessions, abs);
+  const id = mintSessionId(io.sessions);
   // sunx 出生即铸档（P3 Task 2）：journalId 先铸（纯铸造零 IO）——域目录路径=sunxDomainDir(journalId)
   // 依赖它；域目录先于档存在（journal header 随后落域内 sessions/）。换座领养（P3 Task 3）：域已存在
   // （journal 手术已落域）——不铸 id 不 mkdir，直接绑定
@@ -189,10 +241,11 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
   } else if (isSunx) {
     journalId = newSessionId();
     // 通道域 Sunx 会话（2026-11-25 用户裁定「sunx 模式下的 session data 也应该放到同一个应用的
-    // 某个会话下」）：channelMeta 在场=通道聊天会话——域落**聊天域 data**（resolveDataDir 归约
-    // channels/<chatKey>/data,与该聊天 standard 会话同域:通道组直觉入口,SUNX 组零重叠）;
+    // 某个会话下」）：channelMeta 在场=通道聊天会话——域落**聊天域**。2026-12-08 修复:旧实现
+    // resolveDataDir(abs) 归约仅在 root=auto 时成立,root=项目路径的通道（数字1 实测）档落 projects
+    // 域→侧栏进项目组、通道组空——路由显式传 channelDomainDir 缝恒落聊天域;缺省按旧路径降级。
     // 缺省=手建 Sunx,域落全局 sunx 容器（既有语义零变化）
-    domainDir = opts?.channelMeta !== undefined ? resolveDataDir(abs) : sunxDomainDir(journalId);
+    domainDir = opts?.channelDomainDir ?? (opts?.channelMeta !== undefined ? resolveDataDir(abs) : sunxDomainDir(journalId));
     fs.mkdirSync(domainDir, { recursive: true });
   }
   // P6 §4 挂起表下沉会话:daemon 只注入网络寻址两接缝(mintPid/broadcast)——注册/守卫(ghost 硬化
@@ -217,9 +270,17 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
     ...(io.channelSendFor !== undefined ? { channelSend: io.channelSendFor(id) } : {}),
     // 域绑定（2026-11-15 sunx P3 Task 2）：dataDir=域——持久化数据面全落域,handler 寻址走 dataDir 外窥
     ...(domainDir !== undefined ? { dataDir: domainDir } : {}),
-    ...(io.scheduleCreate !== undefined ? { scheduleCreate: io.scheduleCreate } : {}),
+    ...(io.scheduleCreate !== undefined
+      ? {
+          scheduleCreate: io.scheduleCreate,
+          // 落点解析按本会话 id 闭包（id 在两处装配点均已铸出）
+          ...(io.scheduleTargetFor !== undefined ? { scheduleCreateTarget: () => io.scheduleTargetFor!(id) } : {}),
+        }
+      : {}),
     ...(io.schedulesFor !== undefined ? { schedulesFor: io.schedulesFor } : {}),
     ...(io.sunxPeersFor !== undefined ? { sunxPeers: io.sunxPeersFor(id) } : {}),
+    // 执行后端（Task 6）：远程 root=解析好的 SshBackend;本地=缺席零变化
+    ...(backend !== undefined ? { backend } : {}),
     mintPid: io.mintPid,
   });
   io.sessions.set(id, session);
@@ -232,13 +293,13 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
   // 会话语义原样）;sunx=出生即铸档（startWithId 以预铸 id 落 header+ensureSunxBirth 补出生行——
   // 持久化实体语义:出生即存在）
   if (isSunx && domainDir !== undefined && journalId !== undefined) {
-    const journal = new SessionJournal(domainDir);
+    const journal = new SessionJournal(domainDir, { buffered: true });
     journal.startWithId(journalId, 3);
     session.attachJournal(journal);
     session.ensureSunxBirth();
   } else {
     // 换座领养（P3 Task 3）=domainDir（既有域,journal 在场）；standard=dataDir（惰性建档既有推导）
-    session.attachJournal(new SessionJournal(domainDir ?? dataDir!));
+    session.attachJournal(new SessionJournal(domainDir ?? dataDir!, { buffered: true }));
   }
   // 任务14 双向同步:会话打开即挂项目配置监听(.sunshinex 缺失由 daemon 侧守护降级跳过——
   // 缺失目录不产告警;目录补建后下次会话打开重试即真实生效,watchXxx 幂等)
@@ -272,13 +333,20 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
           io.unwatchProject(shell.root);
           // 空壳出生档随壳清扫(2026-10-31 用户报障「每次点击运行中会话都产生一个新对话」):
           // 内存收编了,盘面 birth-only 档还在——/sessions 列表每次点击多一行「新会话」孤儿。
-          // 仅零实质行档可删(birthOnlyFile 守卫从严,真档绝不触碰)
+          // 仅零实质行档可删(birthOnlyFile 守卫从严,真档绝不触碰)。
+          // 2026-12-10 用户实测「怎么又生成了一个通道」根修:壳 journal 是**缓冲形态**,只删 jsonl
+          // 不够——缓冲里的 ctx-snap 在 40ms 后 flushSync/异步 flush appendFile 把档原地重建（且
+          // 无 header、旁车 meta 也留在盘上,侧栏按域目录名分裂出幻影通道组）。先 dispose 封账
+          // （flushSync 排空 + closed 丢弃后续写）再 purge 全家（jsonl+meta+transcript）
           const shellJid = shell.attachedJournalId;
-          if (shellJid !== undefined && birthOnlyFile(sessionsDir(shell.dataDir), `${shellJid}.jsonl`)) {
-            try {
-              fs.rmSync(path.join(sessionsDir(shell.dataDir), `${shellJid}.jsonl`), { force: true });
-            } catch {
-              /* 单文件收口失败不阻塞收编(下次启动清扫兜底) */
+          if (shellJid !== undefined) {
+            shell.journal?.dispose();
+            if (birthOnlyFile(sessionsDir(shell.dataDir), `${shellJid}.jsonl`)) {
+              try {
+                purgeSession(shell.dataDir, shellJid);
+              } catch {
+                /* 收口失败不阻塞收编(下次启动清扫兜底) */
+              }
             }
           }
         }
@@ -307,12 +375,18 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
   // sunx 档在 ~/.sunshinex/sunx/<jid>/data——缺席=resolveDataDir(root) 既有推导,standard 字节不变）
   const meta = readSessionMeta(session.dataDir, journalId);
   const metaRoot = meta.root;
-  if (metaRoot !== undefined && metaRoot !== session.root && fs.existsSync(metaRoot)) {
+  // 2026-12-10 用户实测「重启后通道会话被定向到本地」根修:远程根(ssh://)恒「在盘」——本地
+  // fs.existsSync 对它必假,旧条件把远程真根判成已删而留在壳根(GUI 恢复链 lastRoot=通道域目录,
+  // 会话就跑在本地容器 workspace,与悬浮卡/执行面全错位)。远程形态免存在性检查直接归位
+  // (后端经 assemble→backendForRoot 惰性解析,断连不拦会话,2026-12-07 裁定)
+  // 数据域先取（归位换根会让 standard 惰性推导域漂移——通道/远程真根会被推去 projects 域，
+  // journal 随即找不到；归位时钉回归位前数据域，见 rehomeRoot 注释）
+  const dataDir = session.dataDir;
+  if (metaRoot !== undefined && metaRoot !== '' && metaRoot !== session.root && (isRemoteRoot(metaRoot) || fs.existsSync(metaRoot))) {
     io.unwatchProject(session.root);
-    session.rehomeRoot(metaRoot);
+    session.rehomeRoot(metaRoot, dataDir);
     io.watchProject(metaRoot);
   }
-  const dataDir = session.dataDir;
   const file = path.join(sessionsDir(dataDir), `${journalId}.jsonl`);
   if (!fs.existsSync(file)) return fail('INVALID_ARG', `unknown journalId: ${journalId}`);
   const replayEvents = parseJournalFile(file).events;
@@ -387,7 +461,7 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
   // await 点直落换铸（同步生效）,此处 `session.runtime` 已是最终在座运行时。旧档无行/坏包
   // （restoreSnapshot 拒收）→ snapOk=false,attach 收尾回退出生写（坏档永不阻断恢复）
   const snapOk = replay.snapshot !== undefined && session.runtime.harness.context.restoreSnapshot(replay.snapshot);
-  const journal = new SessionJournal(dataDir);
+  const journal = new SessionJournal(dataDir, { buffered: true });
   journal.attach(journalId);
   session.attachJournal(journal);
   // 物理板已收养 TeamStore:影子板改跟盘面快照(createdAt/durationMs 权威),再 reconcile 收孤儿
@@ -493,15 +567,32 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
   }
   const meta = readSessionMeta(domain, journalId);
   const shellRoot = meta.root;
-  if (shellRoot === undefined || !fs.existsSync(shellRoot)) {
+  // 远程形态分发（spec §3「attach 的 fs.existsSync 同口径」）：`ssh://` root 不做本地存在性检查
+  // (本地 fs 永远不存在远程路径;远程存活面不拦会话——2026-12-07 用户裁定「断连可打开会话」,
+  // 远程操作面按需重连+错误透出)
+  const shellRootRemote = shellRoot !== undefined && isRemoteRoot(shellRoot);
+  if (shellRoot === undefined || (!shellRootRemote && !fs.existsSync(shellRoot))) {
     return fail('INVALID_ARG', `sunx session root missing: ${journalId}`);
+  }
+  // 执行后端解析（Task 6,与 createSessionIn 同门;断连不拦——惰性通道源按需重连）
+  let backend: ToolBackend | undefined;
+  if (shellRootRemote) {
+    if (io.remotePool === undefined) {
+      return fail('INVALID_STATE', `远程连接池未装配:无法恢复远程 sunx 会话(${shellRoot})`);
+    }
+    try {
+      backend = backendForRoot(shellRoot, io.remotePool);
+    } catch (e) {
+      // 仅剩形态门(URI 畸形)会到这——断连不再抛
+      return fail('INVALID_STATE', e instanceof Error ? e.message : String(e));
+    }
   }
   // 壳 charter 源（reCast 同口径）：meta.charterText（编辑文——POST /charter 同拍落盘）优先,
   // 缺席（旧档/未编辑过）回落档上末条合法快照的出生文;都无=null=无品性层（构造键缺席同形）
   const replay = reduceJournal(parseJournalFile(file).events);
   if (replay.version !== 3) return fail('INVALID_ARG', `unsupported journal version: ${String(replay.version)} (v3 required)`);
   const charter = meta.charterText ?? replay.snapshot?.sig.charter ?? null;
-  const id = mintSessionId(io.sessions, shellRoot);
+  const id = mintSessionId(io.sessions);
   const session = new SessionRuntime({
     id,
     root: shellRoot,
@@ -513,16 +604,27 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
     ...(meta.title !== undefined ? { name: meta.title } : {}),
     ...(charter !== null ? { charter } : {}),
     dataDir: domain,
-    ...(io.scheduleCreate !== undefined ? { scheduleCreate: io.scheduleCreate } : {}),
+    ...(io.scheduleCreate !== undefined
+      ? {
+          scheduleCreate: io.scheduleCreate,
+          // 落点解析按本会话 id 闭包（id 在两处装配点均已铸出）
+          ...(io.scheduleTargetFor !== undefined ? { scheduleCreateTarget: () => io.scheduleTargetFor!(id) } : {}),
+        }
+      : {}),
     ...(io.schedulesFor !== undefined ? { schedulesFor: io.schedulesFor } : {}),
     ...(io.channelSendFor !== undefined ? { channelSend: io.channelSendFor(id) } : {}),
     ...(io.sunxPeersFor !== undefined ? { sunxPeers: io.sunxPeersFor(id) } : {}),
+    // 执行后端（Task 6）：远程壳=解析好的 SshBackend;本地=缺席零变化
+    ...(backend !== undefined ? { backend } : {}),
     mintPid: io.mintPid,
   });
   io.sessions.set(id, session);
   if (opts?.activate !== false) io.setActive(id);
   io.watchProject(shellRoot);
-  const r = attachSessionIn(io, id, journalId);
+  // opts 透传（2026-12-03 根修）：此前内层 attach 丢 opts——activate:false 在 attachSessionIn 末尾
+  // 守卫（opts?.activate !== false）处失守恒置激活，后台开座路径（定时 SUNX 派发/对等投递/群
+  // fan-out/舰队活跃扫）全部违反「activate:false 不抢用户当前页」裁定
+  const r = attachSessionIn(io, id, journalId, opts);
   if (!r.ok) {
     // 壳回收：attach 全链失败（版本拒载/在座运行中竞争等）——出注册表+拆监听,不留幽灵座
     io.sessions.delete(id);

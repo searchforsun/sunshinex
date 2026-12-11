@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { UNIFIED_ID_RE } from '../ids';
 import {
-  DEFAULT_GROUP_ID, appendRoomCommand, appendRoomDelivery, appendRoomHuman, appendRoomPeer, createGroup, deleteGroup,
-  groupById, inferQuote, lastMessageAt, listGroupMembers, listGroups, prepareGroupSend, readRoom, renameGroup, replyPreviewOf, roomPath, searchRoom,
+  DEFAULT_GROUP_ID, GroupDetailRevTracker, appendRoomCommand, appendRoomDelivery, appendRoomHuman, appendRoomPeer, createGroup, deleteGroup,
+  groupById, groupDetailFingerprint, inferQuote, lastMessageAt, listGroupMembers, listGroups, prepareGroupSend, readRoom, renameGroup, replyPreviewOf, roomPath, searchRoom,
   type GroupLiveSession,
 } from './sunx-groups';
 import { enumerateContainerSessions } from './sessions-list-handlers';
@@ -31,7 +32,7 @@ test('默认群惰性补种；建群/重名/改名/删空群/默认群不可删'
   const c = createGroup('研发群');
   assert.equal(c.ok, true);
   if (!c.ok) return;
-  assert.match(c.group.id, /^grp_[0-9a-f]{12}$/, '群 id 前缀/长度');
+  assert.match(c.group.id, UNIFIED_ID_RE, '群 id 统一形态 grp_<uuid>(2026-12-08,旧 12 位 hex 退役)');
   assert.equal(groupById(c.group.id)?.name, '研发群');
 
   assert.equal(createGroup('研发群').ok, false, '重名 409');
@@ -198,6 +199,23 @@ test('群主发送准备：@all 快照/归档排除、room-only、破坏件单�
     assert.equal(noTarget.ok, false, `${command} 必须至少 1 个 @`);
   }
 
+  // 2026-12-10 协议统一：命令 mdlink 与 /cmd 文本同权（受同一目标/参数门；房间文本保留 mdlink）
+  const linkCmd = prepareGroupSend(gid, { text: '[stop](cmd:stop)', mentions: ['jid_a'] }, members);
+  assert.equal(linkCmd.ok, true, 'cmd mdlink 单目标允许');
+  if (linkCmd.ok) {
+    assert.equal(linkCmd.prepared.command, '/stop');
+    assert.equal(linkCmd.prepared.fanoutText, '/stop');
+    assert.equal(linkCmd.prepared.text, '[stop](cmd:stop)', '房间留原 mdlink（气泡仍渲染 chip）');
+  }
+  const linkWithAt = prepareGroupSend(gid, { text: '@A [status](cmd:status)', mentions: ['jid_a'] }, members);
+  assert.equal(linkWithAt.ok, true, '@ 前缀 + cmd mdlink');
+  if (linkWithAt.ok) assert.equal(linkWithAt.prepared.command, '/status');
+  const linkNoTarget = prepareGroupSend(gid, { text: '[stop](cmd:stop)' }, members);
+  assert.equal(linkNoTarget.ok, false, 'cmd mdlink 同样必须至少 1 个 @');
+  const linkWithArg = prepareGroupSend(gid, { text: '[status](cmd:status) [团队](team:x)', mentions: ['jid_a'] }, members);
+  assert.equal(linkWithArg.ok, true);
+  if (linkWithArg.ok) assert.equal(linkWithArg.prepared.command, undefined, '无参命令后跟其他字段=不构成命令');
+
   const badReply = prepareGroupSend(gid, { text: 'x', mentions: ['jid_a'], replyTo: 'm_nope' }, members);
   assert.equal(badReply.ok, false);
   if (!badReply.ok) assert.equal(badReply.status, 400);
@@ -256,4 +274,24 @@ test('listGroupMembers：透出成员会话 ask pending（pid/req）供群页 as
   assert.equal(rows.length, 1);
   assert.equal(rows[0]!.awaiting, true);
   assert.deepEqual(rows[0]!.asks, [{ pid: 'p1', req: { question: 'Q?', options: [{ label: '是' }] } }]);
+});
+
+test('groupDetailFingerprint：ask 换 pid（条数同）指纹必变——rev 计数器随之自增（4B-4 修）', () => {
+  // 回归面:同一轮询隙内成员的 ask A 被应答并由 ask B 替换时 asks 条数恒 1——4B-4 修前指纹只
+  // 折叠条数 → 指纹同 → rev 不动 → GUI 判等短路 → 旧 ask 卡滞留。修后 pid 串入指纹,换 pid 即变。
+  const group = { id: 'grp_fp', name: '指纹群', createdAt: 1 };
+  const member = (asks: Array<{ pid: string; req: unknown }> | undefined, awaiting: boolean) =>
+    ({ id: 'jid_a', name: 'A', live: true, running: false, awaiting, updatedAt: 1, root: '', ...(asks !== undefined ? { asks } : {}) });
+  const askA = member([{ pid: 'pA', req: { question: 'A?' } }], true);
+  const askB = member([{ pid: 'pB', req: { question: 'B?' } }], true);
+  const noAsk = member(undefined, false);
+
+  assert.notEqual(groupDetailFingerprint(group, [askA]), groupDetailFingerprint(group, [askB]), '同条数异 pid 指纹必不同');
+  assert.notEqual(groupDetailFingerprint(group, [askA]), groupDetailFingerprint(group, [noAsk]), 'ask 有无比指纹必不同');
+
+  const tracker = new GroupDetailRevTracker();
+  const rev1 = tracker.revOf('grp_fp', groupDetailFingerprint(group, [askA]));
+  assert.equal(tracker.revOf('grp_fp', groupDetailFingerprint(group, [askA])), rev1, '指纹同 rev 原值（轮询判等短路不回归）');
+  assert.equal(tracker.revOf('grp_fp', groupDetailFingerprint(group, [askB])), rev1 + 1, 'ask A→B 换 pid:rev+1（修前恒等旧 ask 卡滞留）');
+  assert.equal(tracker.revOf('grp_fp', groupDetailFingerprint(group, [noAsk])), rev1 + 2, 'ask 清除:rev+1（既有行为不回归）');
 });

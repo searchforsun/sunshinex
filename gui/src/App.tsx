@@ -6,6 +6,7 @@ import type { SessionProjection } from './projection';
 import { EMPTY_PROJECTION, useConnectionWiring } from './use-connection-wiring';
 import type { ChatSink } from './pages/Chat';
 import { registryProbe } from './tabs/registry';
+import { newId } from '../../src/ids';
 import { SESSION_DELETED_EVENT } from './session-events';
 import { ensureSession, setCollapsed, emptyTabSession, adoptStaleSeats, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import { isGroupChatId } from './group-contract';
@@ -25,10 +26,12 @@ import { useTabPersistence } from './use-tab-persistence';
 import { useAgentBuckets, useChatMemory, useShadowHydrationRefs, bindShadowHydration } from './use-agent-projections';
 import { useNavHistory } from './use-nav-history';
 import { installShortcutDispatcher, setShortcutsSuspended } from './shortcuts/dispatch';
+import { setMainRevealHandler } from './main-reveal';
 import { useRestoreLast } from './use-restore-last';
 import { useWindowDrag } from './window-shell';
 import { useAppLinks } from './use-app-links';
 import { useAppServices } from './use-app-services';
+import { AgentActivitiesContext } from './agent-activities-context';
 import { useAppOverlays } from './use-app-overlays';
 import { useAppTabs } from './use-app-tabs';
 import { useAppMenu } from './use-app-menu';
@@ -38,7 +41,7 @@ import { AppShellPanes, type AppShellPanesProps } from './app-shell-panes';
 export { emptyTabCardIds } from './app-shell-panes';
 import { useAppRewind } from './use-app-rewind';
 import { useHeavyTabLru } from './use-heavy-tab-lru';
-import { prefetchEditorIcons } from './ui-util';
+import { OPEN_SETTINGS_PANE_EVENT, prefetchEditorIcons } from './ui-util';
 import { cacheClearResultText, clearCacheAll } from './cache-clear';
 import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
@@ -190,6 +193,24 @@ function AppShell(): JSX.Element {
   const [seededTodoBatches, setSeededTodoBatches] = useState<import('./pages/Chat').TodoBatch[]>([]);
   /** 后台任务账本(bg-task 直播 + 开会话/手动 GET 播种;顶栏计数与后台任务页签同源) */
   const [bgTasks, setBgTasks] = useState<import('./projection').BgTaskRow[]>([]);
+  /** 同步 spawn 子智能体清单(Chat 转录派生 hoist,2026-12-07 子智能体页签;异步腿=bgTasks kind 过滤) */
+  const [subagentRows, setSubagentRows] = useState<import('./pages/chat/use-chat-derived').SubagentListRow[]>([]);
+  /** 子智能体全量计数(2026-12-08 用户裁定「顶栏子智能体数量常驻显示」):同步腿(subagentRows)+
+   *  后台账本 spawn 全量合并计数——顶栏钮有运行=转圈+运行数,无运行=Bot+已完成数 */
+  const subagentCounts = useMemo(() => {
+    let running = 0;
+    let done = 0;
+    for (const r of subagentRows) {
+      if (r.status === 'running') running += 1;
+      else done += 1;
+    }
+    for (const r of bgTasks) {
+      if (r.kind !== 'subagent') continue;
+      if (r.status === 'running') running += 1;
+      else done += 1;
+    }
+    return { running, done };
+  }, [subagentRows, bgTasks]);
   /** 记忆/学习技能清单变点(catalog-changed 递增 → 对应页签重拉) */
   const [catalogTick, setCatalogTick] = useState({ memory: 0, learned: 0 });
   /** G14.176 create_agent_team_task 行点开的定位信号(任务板滚动高亮对应卡) */
@@ -290,7 +311,8 @@ function AppShell(): JSX.Element {
     exposeState, exposeDialogState, exposeToken, exposeOpen, exposeHidden, exposeUrlChanged,
     exposeKicked, exposeGate, exposeAuthTick, openExpose, closeExpose,
     onExposeFrame, onExposeSuperseded, onExposeGateRetry, onExposeGateDismiss,
-    onExposeEnable, onExposeDisable, exposeCustomHost, onExposeConfigure,
+    onExposeEnable, onExposeDisable, exposeCustomHost, exposeCustomToken, exposeCustomEnabled,
+    onExposeConfigure, onExposeCustomEnabled,
   } = useAppExpose({ connRef, connState });
 
   const connInstance = useConnectionWiring({
@@ -357,6 +379,9 @@ function AppShell(): JSX.Element {
   const openSession = (sessionId: string, root: string, journalId?: string, inheritWelcomeDraft = false, kindHint?: string): void => {
     setOpeningSession(null); // 冷开过渡面收口(attach 落定/在座直达都经此接位)
     setSchedulesMain(false); // 任何会话导航都关定时任务层(记录打开会话/侧栏点会话同路)
+    // 2026-12-10 用户裁定:会话导航落主区,主区被 [|] 覆盖时自动唤起(侧栏点会话/实体 chip/
+    // 记录打开会话全漏斗此点;可见态=同值短路零重渲染)
+    setMainHidden(false);
     // 同点关群聊页（2026-11-28 五轮复裁定「点击群组没有去掉会话的选中,再次点击该会话无法回到
     // 这个会话,还显示在群聊中」根修）：openSessionId 同值时关群 effect 不触发,必须在导航点关
     setGroupChatId(null);
@@ -490,8 +515,12 @@ function AppShell(): JSX.Element {
 
   /** 返回欢迎态的壳层清场(记录面分离:backHome 记史,导航回放经 applyNav 复用本函数) */
   const leaveToWelcome = useStableCallback((): void => {
+    console.error('[T4δ-BOUNCE]', new Error('bounce-stack').stack);
     setOpeningSession(null); // 回欢迎页=放弃在途冷开过渡面
     setSchedulesMain(false);
+    // 回欢迎面落主区:主区被 [|] 覆盖时唤起(2026-12-10 同裁定——侧栏归档/删除当前会话触发
+    // 本链时,欢迎页不能开在看不见的主区里)
+    setMainHidden(false);
     setCachedSeats([]); // 回欢迎页释放驻留 DOM(内存有界;再开走 chatMem 快路径)
     sessionRef.current = '';
     setOpenSessionId('');
@@ -570,7 +599,7 @@ function AppShell(): JSX.Element {
     setBootReady(true); // 开机就绪轮:恢复会话首个快照播种落地=内容整装,放行开机画面(幂等)
   });
   const runInTerminalStable = useStableCallback((command: string): void => {
-    openTabInSession('terminal', { nonce: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, seedCmd: command });
+    openTabInSession('terminal', { nonce: newId('term'), seedCmd: command });
   });
   const todoLocateStable = useStableCallback((todos: Array<{ text: string; status: string }>): void => {
     openTabType('tasks');
@@ -617,6 +646,7 @@ function AppShell(): JSX.Element {
     }
     if (settingsOpen) closeSettings();
     if (a.kind === 'new-chat') {
+      setMainHidden(false); // 新对话落主区欢迎面,主区覆盖态先唤起(2026-12-10 裁定,同 menu 链)
       presetCompose(null);
       setPage('welcome');
       recordNav({ k: 'welcome' });
@@ -656,6 +686,32 @@ function AppShell(): JSX.Element {
   /** 活动标签滚动容器(自绘 vbar 数据源):仅活动 tabbody 绑定——keep-alive 隐藏面零监听零几何 */
   const tabBodyRef = useRef<HTMLDivElement | null>(null);
 
+  /** 2026-12-09 用户裁定「侧栏左侧 [|] 按钮直接打开和关闭主对话区域」:主区覆盖态(持久化,
+   *  浮窗抽屉/侧栏折叠态自动复位)。useShellLayout(mainHidden 进几何链)与 AppShellPanes
+   *  (按钮渲染/<main> 隐藏)双消费 */
+  const [mainHidden, setMainHidden] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sunshinex.mainHidden') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('sunshinex.mainHidden', mainHidden ? '1' : '0');
+    } catch { /* 隐私模式降级:内存态生效 */ }
+  }, [mainHidden]);
+
+  /** 2026-12-10 用户裁定「侧栏中文件/浏览器/终端添加到主对话时自动打开主对话」:主区覆盖态下
+   *  插入/开新对话/开会话类动作经 main-reveal 单点唤起主区(否则静默落进看不见的输入框=
+   *  点了没反应)。setMainHidden 恒稳,空依赖一次挂载;可见态调用=setState 同值短路零重渲染。
+   *  本回调同时供 useShellLayout 分割线拖拽(隐藏态起拖首次移动唤起)复用 */
+  const revealMainStable = useCallback((): void => setMainHidden(false), []);
+  useEffect(() => {
+    setMainRevealHandler(revealMainStable);
+    return (): void => setMainRevealHandler(null);
+  }, [revealMainStable]);
+
   /** 三栏几何簇(use-shell-layout 单点,2026-10-27 技术债轮 D53 批C-1 外提):视口跟踪/浮窗阈值/
    *  抽屉态/菜单与右栏渲染期钳制/占宽/拖宽手柄,判定序与裁定注释随码在钩子内 */
   const {
@@ -666,6 +722,8 @@ function AppShell(): JSX.Element {
     setMenuClosed,
     closeMenuDrawer,
     menuRenderW,
+    narrowDrawer,
+    drawerCoversControls,
     sidebarOccupied,
     sidebarRenderW,
     startResize,
@@ -676,6 +734,7 @@ function AppShell(): JSX.Element {
     page,
     settingsOpen,
     openSessionId,
+    mainHidden,
     tabCollapsed: tabState.collapsed,
     tabWidth: tabState.width,
     setTabStates,
@@ -685,7 +744,7 @@ function AppShell(): JSX.Element {
   const {
     memoryFocus, openMemoryTab, learnedFocus, openLearnedTab, menuDir,
     openProjectDirectory, openDirectoryPath, openFileTab, openFileFromTree, openSunxInstance,
-    bgFocus, openTaskFocus, setMenuDir,
+    bgFocus, subagentFocus, openTaskFocus, setMenuDir,
   } = useAppLinks({ connInstance, connRef, openRoot, openSessionId, openSession, openTabInSession, openBoardTab, setTaskFocus, setMenuClosed, showOpError });
   /** 跨 Sunx 归因行点击（2026-11-26 用户裁定「点击气泡上蓝色 sunx 名字定位到对应发送气泡的轮次中」）：
    *  打开发送方实例（attachSunx 直寻址重开）+ 下发该轮定位信号——Chat 播种后滚到对应 run 并闪光； 
@@ -718,6 +777,17 @@ function AppShell(): JSX.Element {
     closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage });
+  // 「远程主机配置」菜单跳转事件（ProjectSelect 行菜单,2026-12-09 用户裁定「远程项目三个点下
+  // 加远程主机配置,点击跳转设置页」）：窗口事件解耦弹窗族层级（AUTH_RESTORED_EVENT 先例）——
+  // openSettingsPaneStable 为 useStableCallback 恒定身份,监听依赖零抖动
+  useEffect(() => {
+    const onOpenSettingsPane = (e: Event): void => {
+      const pane = (e as CustomEvent<string>).detail;
+      if (typeof pane === 'string' && pane !== '') openSettingsPaneStable(pane);
+    };
+    window.addEventListener(OPEN_SETTINGS_PANE_EVENT, onOpenSettingsPane);
+    return () => window.removeEventListener(OPEN_SETTINGS_PANE_EVENT, onOpenSettingsPane);
+  }, [openSettingsPaneStable]);
   /** 会话冷开过渡面开始/失败（2026-12-02 用户反馈「切换会话 3-5s 导航卡住」）：侧栏冷点先收
    *  抽屉/退层并盖主区平滑面（begin 在 attach 前发），attach 失败清面+toast（抽屉已收，行内错误
    *  不可见故上抛）。成功经 openSession 单点收面。 */
@@ -731,8 +801,29 @@ function AppShell(): JSX.Element {
     setOpeningSession(null);
     showOpError(err);
   });
-  /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H) */
-  const { onActivateTab, onTabMeta, services, bgRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
+  /** 2026-12-09 实体 chip 点击打开任意会话（本地项目 / 远程 SSH / SUNX / 通道）：
+   *  先走热快路径 openLiveSeatStable（零往返秒切），否则显过渡面并走 daemon /sessions/attach-by-id */
+  const openSessionByIdStable = useStableCallback((journalId: string, kindHint?: string, root?: string): void => {
+    if (journalId === '') return;
+    if (openLiveSeatStable(journalId)) return;
+    const conn = connRef.current;
+    if (conn === null) return;
+    beginOpeningSessionStable(journalId, root ?? '');
+    const p =
+      typeof conn.attachById === 'function'
+        ? conn.attachById(journalId)
+        : kindHint === 'sunx'
+          ? conn.attachSunx(journalId)
+          : Promise.reject(new Error('attachById unavailable'));
+    void p.then(
+      (r) => openSession(r.sessionId, r.root || root || '', journalId, false, r.kind ?? kindHint),
+      failOpeningSessionStable,
+    );
+  });
+  /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H);
+   *  4A-5:mergedAgentActivities 自 services 解耦,经 AgentActivitiesContext 下发——子智能体桶
+   *  高频整替只重渲染 'agent' 订阅页签,不再打穿全页签体 memo */
+  const { onActivateTab, onTabMeta, services, mergedAgentActivities, bgCmdRunningCount, bgAgentRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
   const activeTab = tabState.tabs.find((t) => t.uid === tabState.activeUid) ?? null;
 
   /** 右栏开合(从 WindowControls 内联抽单点):搜索「操作」分类与窗控钮共用同一语义 */
@@ -826,11 +917,15 @@ function AppShell(): JSX.Element {
     onOpenPending: beginOpeningSessionStable,
     onOpenFailed: failOpeningSessionStable,
     sidebarFloating,
+    mainHidden,
+    setMainHidden,
     tabState,
     menuFloating,
     menuClosed,
     shellRef,
     menuRenderW,
+    narrowDrawer,
+    drawerCoversControls,
     sidebarOccupied,
     settingsOpen,
     page,
@@ -890,7 +985,9 @@ function AppShell(): JSX.Element {
     openTabLit,
     openArtifactsTab,
     agentTeamsOn,
-    bgRunningCount,
+    bgCmdRunningCount,
+    bgAgentRunningCount,
+    subagentCounts,
     projection,
     setTodoBatches,
     leaderFocus,
@@ -903,6 +1000,7 @@ function AppShell(): JSX.Element {
     onForkStable,
     openParentSessionStable,
     showOpError,
+    showOpMessage,
     onRewindStable,
     setMenuClosed,
     composePreset,
@@ -940,6 +1038,7 @@ function AppShell(): JSX.Element {
     sideSinkFor,
     sideReleased,
     openSunxInstance,
+    openSessionByIdStable,
     groupChatId,
     onOpenSunxGroupChat: openSunxGroupChat,
     onCloseSunxGroupChat: closeSunxGroupChat,
@@ -950,6 +1049,9 @@ function AppShell(): JSX.Element {
     memoryFocus,
     learnedFocus,
     bgFocus,
+    subagentFocus,
+    subagentRows,
+    setSubagentRows,
     panelRefreshNonce,
     catalogTick,
     dev,
@@ -963,7 +1065,11 @@ function AppShell(): JSX.Element {
   };
   return (
     <>
-      <AppShellPanes {...shellPanes} />
+      {/* 4A-5 子智能体活动下发面:mergedAgentActivities 经 Context 供 'agent' 页签订阅(AppShellPanes
+          树内),Provider 随 AppShellPanes 同域——无 Provider 的旧装配/测试桩落空桶缺省 */}
+      <AgentActivitiesContext.Provider value={mergedAgentActivities}>
+        <AppShellPanes {...shellPanes} />
+      </AgentActivitiesContext.Provider>
       {/* 手机档状态横幅（反馈轮「进入过程/异常态」）：kicked（被新设备接管，终态）> 链接已变更
           （隧道换发需重扫）> 连接面（connecting/reconnecting）。仅隧道进入档在座；本机直连零渲染。
           连接过程门在座期整体抑制（门面即更完整的连接/异常呈现，双层同显反而噪声）。
@@ -1005,7 +1111,11 @@ function AppShell(): JSX.Element {
         token={exposeToken}
         channelsConn={connInstance ?? undefined}
         customHost={exposeCustomHost}
+        customToken={exposeCustomToken}
+        customEnabled={exposeCustomEnabled}
         onSaveCustomHost={onExposeConfigure}
+        onToggleCustomEnabled={onExposeCustomEnabled}
+        onRefreshLink={onExposeEnable}
         onClose={closeExposeStable}
         onEnable={onExposeEnable}
         onDisable={onExposeDisable}

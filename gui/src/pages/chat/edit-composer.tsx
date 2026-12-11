@@ -1,16 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, KeyboardEvent, MutableRefObject, SetStateAction } from 'react';
 import { ArrowUp, X } from 'lucide-react';
 import { ComposerCard } from '../../composer/ComposerCard';
 import { ComposerPlusPanel } from '../../composer/ComposerPlusPanel';
 import { CommandPalette } from '../../CommandPalette';
 import type { CmdItem } from '../../CommandPalette';
-import { applyFilePick, dropRefsOf, insertRefPick } from '../../ui-util';
+import { applyFilePick, dropRefsOf } from '../../ui-util';
 import { zoomScale } from '../../ui-zoom';
 import { t } from '../../i18n';
-import { PlusAddIcon } from '../../sidebar/project-menu-util';
+import { PlusAddIcon } from '../../components/project-row-ui';
 import { FilePalette, RefPalette, fileHit, hasMentionTokens, rankFileHits, refContentRegistry, renderMentionSpans, slashTokenAt, splitMentionTokens } from './mention';
-import { refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from './ref-palette';
+import { entityRefOfRefItem, insertEntityChip, insertEntityPick, lookupEntityRef, type EntityRef } from './entity-ref';
+import { refPanelItems as buildRefPanelItems, refTokenAt } from './ref-palette';
 import type { RefItem, RefPal } from './ref-palette';
 import { slashItemsFor, useCommandPalette } from './use-command-palette';
 import { useComposerKeys } from './use-composer-keys';
@@ -59,6 +60,31 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
   const { refEntries, loadRefEntries } = useRefCatalog({ conn, root });
   const [pillOpen, setPillOpen] = useState<'plus' | null>(null);
   const [compRange, setCompRange] = useState<{ start: number; end: number } | null>(null);
+  /** 编辑卡实体账本（渲染期从全局注册表补种；$/# 面板与 + 面板/拖拽共用） */
+  const editEntityLedger = useRef(new Map<string, EntityRef>());
+  /** $/# 行选中：统一实体 chip 插入（2026-12-10 协议统一；与主对话/侧聊同单点） */
+  const onPickRefEntity = useCallback((item: RefItem, anchor: { atFrom: number; queryLen: number }): void => {
+    insertEntityPick(entityRefOfRefItem(item), {
+      ...anchor,
+      get: () => taRef.current?.value ?? value,
+      setText: onChange,
+      ledger: editEntityLedger.current,
+      close: () => setRefPal(null),
+      pinTo: () => taRef.current,
+    });
+  }, [onChange, value]);
+  /** / 面板行选中：命令/技能实体 chip（协议统一） */
+  const onPickSlashItem = useCallback((item: CmdItem, range: { from: number; caret: number }): void => {
+    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+      atFrom: range.from,
+      queryLen: Math.max(0, range.caret - range.from - 1),
+      get: () => taRef.current?.value ?? value,
+      setText: onChange,
+      ledger: editEntityLedger.current,
+      close: () => {},
+      pinTo: () => taRef.current,
+    });
+  }, [onChange, value]);
 
   const composerKeys = useComposerKeys({
     input: value,
@@ -79,6 +105,8 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
     refActive,
     setRefActive,
     loadRefEntries,
+    onPickRefEntity,
+    onPickSlashItem,
     cmdData,
     setCmdData,
     cmdActive,
@@ -151,17 +179,8 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
             active={Math.max(0, Math.min(refActive, refPanelItems.length - 1))}
             onHover={setRefActive}
             onPick={(item) => {
-              // 插入名称而非标识(2026-11-20 用户裁定,主对话同口径;发送期宿主 expandRefNames
-              // 还原 id)——insertRefPick 单点(D85;分隔守卫/尾随空格/G14.211 光标钉随单点对齐,
-              // 原面漏钉顺带补齐)
-              insertRefPick(onChange, {
-                sym: item.sym,
-                label: refPickLabel(item),
-                atFrom: refPal.from,
-                queryLen: refPal.query.length,
-                close: () => setRefPal(null),
-                pinTo: () => taRef.current,
-              });
+              // 2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip（发送期展开 mdlink；与主对话同单点）
+              onPickRefEntity(item, { atFrom: refPal.from, queryLen: refPal.query.length });
             }}
           />
         ) : filePal !== null && value[filePal.from] === '@' && filePalFiles.some((f) => fileHit(f, filePal.query)) ? (
@@ -180,6 +199,11 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
             sessionId={sessionId}
             root={root}
             onAttachImages={onAddImageFiles}
+            onInsertEntity={(ref) => {
+              insertEntityChip(ref, { get: () => value, set: onChange, ta: () => taRef.current, ledger: editEntityLedger.current });
+              setPillOpen(null);
+              taRef.current?.focus();
+            }}
             onInsert={(text) => {
               onChange((v: string) => (v.trim() === '' ? text : `${v.replace(/\s+$/, '')} ${text}`));
               setPillOpen(null);
@@ -195,9 +219,8 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
               const tok = slashTokenAt(value, value.length);
               const from = tok !== null ? tok.from : value.length;
               const caret = taRef.current?.selectionStart ?? value.length;
-              const head = value.slice(0, from);
-              const sep = head !== '' && /\S$/.test(head) ? ' ' : '';
-              onChange(head + sep + item.cmd + ' ' + value.slice(caret));
+              // 2026-12-10 协议统一：命令/技能插实体 chip（不再落 /cmd 文本）
+              onPickSlashItem(item, { from, caret });
             };
             return <CommandPalette items={items} active={active} onHover={setCmdActive} onPick={pick} />;
           })()
@@ -324,11 +347,19 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
       if (c !== undefined) editLedger.current.set(tk.text, c);
     }
   }
+  /** 2026-12-09 编辑卡实体账本（会话/子智能体/后台命令 chip）：渲染期从全局注册表补种（幂等） */
+  for (const tk of splitMentionTokens(value)) {
+    if (tk.kind === 'ref' && !editEntityLedger.current.has(tk.text)) {
+      const e = lookupEntityRef(tk.text);
+      if (e !== undefined) editEntityLedger.current.set(tk.text, e);
+    }
+  }
   return (
     <div className="user-edit-composer" ref={cardRef}>
       <ComposerCard
         label="edit message"
         refLedger={editLedger}
+        entityLedger={editEntityLedger}
         value={value}
         placeholder={t('Edit message', '编辑消息')}
         rows={Math.min(6, Math.max(1, (value.match(/\n/g) ?? []).length + 1))}
@@ -342,7 +373,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
         onSelectGuard={composerKeys.onSelectGuard}
         overlays={<div className="user-edit-overlay-zone" ref={zoneRef}>{overlay}</div>}
         inputRef={taRef}
-        highlight={hasMentionTokens(value) ? renderMentionSpans(value, resolveFileRef, undefined, onOpenFile, true, compRange) : undefined}
+        highlight={hasMentionTokens(value) ? renderMentionSpans(value, resolveFileRef, undefined, onOpenFile, true, compRange, editEntityLedger.current) : undefined}
         onDropFile={(rel) => {
           const bare = rel.replace(/[\\/]+$/, '');
           const isDir = bare !== rel;
@@ -362,6 +393,9 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
             onChange((prev: string) => prev.slice(0, pos) + `@${base} ` + prev.slice(pos));
           }
           taRef.current?.focus();
+        }}
+        onDropEntity={(ref) => {
+          insertEntityChip(ref, { get: () => value, set: onChange, ta: () => taRef.current, ledger: editEntityLedger.current });
         }}
         images={images}
         onRemoveImage={onRemoveImage}

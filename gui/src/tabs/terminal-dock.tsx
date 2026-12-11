@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { zoomScale } from '../ui-zoom';
 import { pathBasename } from '../ui-util';
 import { TerminalTab } from './TerminalTab';
+import { useDragSort } from '../use-drag-sort';
 
 /**
  * 2026-11-10 终端下栏(terminal dock,用户需求「主对话 composer 下方内嵌终端」):
@@ -134,6 +135,10 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
   /** 页签名截断隐现(2026-11-11 用户裁定「不是省略,是隐现,同侧栏」):同 TabStrip G14.2xx 口径——
    *  逐名量溢出打 data-cut,右缘 14px 渐隐标识被截;无省略号。ResizeObserver 盯页签条(拖宽/增删签) */
   const stripRef = useRef<HTMLDivElement | null>(null);
+  // 2026-12-04 用户裁定「拖动排序要顺滑」:页签可拖动重排(拖动让位共享 use-drag-sort)——
+  // drop 允许面=整条页签条(容器级,2026-12-04 页签同款报障:源签滑到指针下方,只逐签放行松手会落空);
+  // 落序=本地 tabs 数组,持久化走既有 saveSession effect 自动落档
+  const sort = useDragSort('x');
   const nameRefs = useRef(new Map<string, HTMLSpanElement>());
   useLayoutEffect(() => {
     const mark = (): void => {
@@ -224,18 +229,51 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
         onPointerUp={onHandlePointerUp}
         onPointerCancel={onHandlePointerUp}
       />
-      <div className="terminal-dock-strip" ref={stripRef}>
+      <div
+        className="terminal-dock-strip"
+        ref={stripRef}
+        onDragOver={(e) => {
+          if (sort.drag !== null) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const range = sort.drop();
+          if (range === null || range.from === range.to) return;
+          setTabs((cur) => {
+            const arr = [...cur];
+            const [moved] = arr.splice(range.from, 1);
+            arr.splice(range.to, 0, moved);
+            return arr;
+          });
+        }}
+      >
         {/* 区域标识(2026-11-11 用户裁定「页签行最左侧加终端图标」):下栏=终端专属区域,
             图标只标区不交互(与会话页签列图标同亮度口径) */}
         <span className="terminal-dock-mark" aria-hidden="true">
           <SquareTerminal size={14} strokeWidth={1.75} />
         </span>
-        {tabs.map((x) => (
+        {tabs.map((x, ti) => (
           <div
             key={x.uid}
             className={'terminal-dock-tab' + (x.uid === activeTab?.uid ? ' active' : '')}
             role="tab"
             aria-selected={x.uid === activeTab?.uid}
+            data-sort-item=""
+            style={sort.style(ti)}
+            draggable={renaming === null}
+            onDragStart={(e) => {
+              if (renaming !== null) {
+                e.preventDefault();
+                return;
+              }
+              sort.start(ti, stripRef.current);
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/terminal-dock-uid', x.uid);
+            }}
+            onDragOver={() => {
+              if (sort.drag !== null && sort.drag.from !== ti) sort.hover(ti); // 落点=最后经过的页签位
+            }}
+            onDragEnd={() => sort.revert()}
             onClick={() => setActive(x.uid)}
           >
             {renaming === x.uid ? (

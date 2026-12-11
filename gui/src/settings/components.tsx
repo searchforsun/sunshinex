@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Trash2 } from 'lucide-react';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
 import { SourceBadge } from './SourceBadge';
 import type { SourceBadgeProps } from './SourceBadge';
-import { Select } from './controls';
+import { Select } from '../components/controls';
+import { ModalShell } from '../components/modal-shell';
 
 /** 统一开关(2026-11-17 用户裁定「设置页所有开关换胶囊按钮,黑白灰配色,不要绿色,稍大」):
  *  sx-switch 令牌单点——胶囊形状(corner-shape:initial 拔出全局超椭园级联,端部正圆弧不被拉椭圆);
@@ -267,15 +267,6 @@ export function ResourceCard({ icon, title, subtitle, chips, badge, enabled, onT
   );
 }
 
-/** ModalField props:label(+hint)标签行 + 控件行(纵向两段;hint 可选=字段说明,同主设置面
- *  desc 语义)。纯容器:children 原样透传(输入/Select/textarea 全由消费方持 aria-label 与
- *  受控态),零逻辑 */
-interface ModalFieldProps {
-  readonly label: ReactNode;
-  readonly hint?: ReactNode;
-  readonly children: ReactNode;
-}
-
 /** 高级设置折叠壳（2026-11-29 用户裁定「除了一些必须设置的,其他的设置可以放到高级折叠中;
  *  折叠形式也是 C 端的样式」）:单行头钮(label+chevron 随开合旋转)+展开体——圆角卡面,
  *  非 fieldset 表单语言。开合态本组件自持;defaultOpen 供深链/测试面。展开体恒挂载+
@@ -300,22 +291,6 @@ export function AdvancedCollapse({ label, children, defaultOpen = false }: {
   );
 }
 
-/** 弹窗表单行(2026-10-30 用户裁定:弹窗内容对齐主设置面 SettingsForm 卡+行形态):每字段=
- *  标签行(label+hint,字级对齐 .sx-setting-label/.sx-setting-desc)+控件行;行距/分隔线由
- *  app.css 2026-10-30 追加段(.sx-modal-field-*)承接,四编辑弹窗(MCP/Agents/Plugins/Providers)
- *  统一消费 */
-export function ModalField({ label, hint, children }: ModalFieldProps): JSX.Element {
-  return (
-    <div className="sx-modal-field">
-      <div className="sx-modal-field-label">
-        <span className="sx-modal-field-name">{label}</span>
-        {hint !== undefined && <span className="sx-modal-field-hint">{hint}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
 /** EditorModal props:open=false 恒 null;onClose=遮罩点击/Cancel/×/Esc 统一闭面;onSubmit=Save
  *  (form submit 路径,preventDefault 由本件承担);children=弹窗体字段面 */
 interface EditorModalProps {
@@ -328,73 +303,6 @@ interface EditorModalProps {
   readonly children?: ReactNode;
   /** 透传 ModalShell 修饰类(尺寸/行为覆写钩子;缺省无) */
   readonly modifier?: string;
-}
-
-/** 模态壳单点（D96 收敛：EditorModal/rewind-confirm/SkillPreviewModal 三份手写壳——backdrop+
- *  role=dialog/aria-modal/tabIndex=-1+挂载落焦+document keydown 捕获 Esc→stopPropagation→onClose
- *  +header(h3) 各持一份，仅 footer/修饰类/portal/头部动作不同）。Esc 恒走 onClose；遮罩点击同走
- *  onClose 但可经 backdropClose=false 关闭（2026-11-25 用户裁定「编辑性弹窗不点外关」——EditorModal
- *  全族传 false,误触空白不丢已填表单;确认/预览弹窗缺省 true 原行为不变）。
- *  （busy 守卫面以守卫过的回调注入即原语义）；Esc preventDefault 随壳恒带（capture 段截断壳层
- *  「Esc 回会话态」语义不变）；挂载落焦内置（简单落焦，不做完整焦点陷阱） */
-export function ModalShell(props: {
-  readonly title: string;
-  /** 标题图标（反馈轮 2026-11-30 远程访问弹窗：标题前置图标；可选——缺省无图标零影响） */
-  readonly titleIcon?: ReactNode;
-  readonly onClose: () => void;
-  readonly children?: ReactNode;
-  /** 修饰类（sx-editor-modal 后置——sx-turn-confirm/sx-skill-preview 尺寸覆写面） */
-  readonly modifier?: string;
-  /** createPortal 到 body（rewind 面原形态；缺省就地渲染） */
-  readonly portal?: boolean;
-  /** 头部动作槽（× 之前——SkillPreview 复制钮位） */
-  readonly headerActions?: ReactNode;
-  /** 头部 × 钮（rewind 三按钮面原无 ×）；缺省 true */
-  readonly closeButton?: boolean;
-  /** 点空白（遮罩）关闭；缺省 true。编辑性弹窗传 false（误触不丢表单） */
-  readonly backdropClose?: boolean;
-}): JSX.Element {
-  const { title, titleIcon, onClose, children, modifier, portal = false, headerActions, closeButton = true, backdropClose = true } = props;
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    dialogRef.current?.focus(); // 焦点落对话框(简单落焦;jsdom/真浏览器同径)
-  }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        e.preventDefault();
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
-  const shell = (
-    <div className="sx-editor-modal-backdrop" onClick={backdropClose ? onClose : undefined}>
-      <div
-        ref={dialogRef}
-        className={`sx-editor-modal${modifier !== undefined ? ` ${modifier}` : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="sx-editor-modal-head">
-          <h3>{titleIcon}{title}</h3>
-          <span className="sx-modal-head-actions">{headerActions}</span>
-          {closeButton && (
-            <button type="button" className="sx-editor-modal-close" aria-label={t('Close', '关闭')} onClick={onClose}>
-              ×
-            </button>
-          )}
-        </header>
-        {children}
-      </div>
-    </div>
-  );
-  return portal ? createPortal(shell, document.body) : shell;
 }
 
 /** 居中模态编辑对话框(2026-10-29 用户裁定:弹窗替换右滑抽屉;raw/JSON 编辑统一容器):ModalShell

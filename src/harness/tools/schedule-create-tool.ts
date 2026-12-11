@@ -13,6 +13,13 @@ export interface ScheduleCreateDraft {
   name: string;
   prompt: string;
   root: string;
+  target?: 'project' | 'sunx' | 'channel';
+  targetLabel?: string;
+  targetJournalId?: string;
+  targetGroupId?: string;
+  targetChannelId?: string;
+  targetChatId?: string;
+  targetPlatform?: string;
   /** 固定模型 id（继承当前输入框；undefined=执行时用 daemon 默认模型） */
   model?: string;
   effort: ReasoningEffort;
@@ -50,6 +57,21 @@ export interface ScheduleCreateDefaults {
   model?: string;
   effort?: ReasoningEffort;
   mode?: ScheduleCreateMode;
+  /** 调用会话身份（2026-12-07 重构：daemon 按会话回填身份，落点由工具按 target 参数+身份决定——
+   *  sunx/通道=恒发自己（参数忽略）；project=模型可选 target:'self'|'new_session'，缺省新会话） */
+  target?: ScheduleCreateTargetDefaults;
+}
+
+/** 调用会话身份（daemon 按会话回填；harness 不反向依赖 serve） */
+export interface ScheduleCreateTargetDefaults {
+  kind: 'sunx' | 'channel' | 'project';
+  /** sunx=实例自身 journal；project=调用会话自身 journal（未铸档缺席） */
+  journalId?: string;
+  groupId?: string;
+  label?: string;
+  channelId?: string;
+  chatId?: string;
+  platform?: string;
 }
 
 const UNITS: readonly ScheduleCadenceUnit[] = ['minute', 'hour', 'day', 'weekday', 'week', 'month', 'year'];
@@ -71,6 +93,48 @@ function optString(v: unknown): string | undefined {
 function optNumber(v: unknown): number | undefined {
   if (absent(v)) return undefined;
   return typeof v === 'number' ? v : Number(v);
+}
+
+/** 落点解析单点（2026-12-07 用户裁定「项目内创建定时任务的工具可指定本会话或新会话，缺省新会话」）：
+ *  - 身份缺席（TUI/CLI/未装配）或 kind=project：target:'self'→project+自身 journal（未铸档=INVALID_ARG）；
+ *    缺省/'new_session'→project 无 journal（每次新建，历史语义）；
+ *  - kind=sunx/channel：恒发自己，模型 target 参数忽略（描述已声明）。
+ *  返回 null=草稿不带 target 键（validateDraft 缺席=project 新建）。 */
+function resolveTarget(
+  raw: unknown,
+  idn: ScheduleCreateTargetDefaults | undefined,
+): { target: 'project' | 'sunx' | 'channel'; targetLabel?: string; targetJournalId?: string; targetGroupId?: string; targetChannelId?: string; targetChatId?: string; targetPlatform?: string } | null {
+  if (raw !== undefined && !jsonAbsent(raw, true)) {
+    const v = optString(raw);
+    if (v !== 'self' && v !== 'new_session') {
+      throw new CodedToolError('INVALID_ARG', 'target must be "self" or "new_session"');
+    }
+  }
+  const wantSelf = optString(raw) === 'self';
+  if (idn !== undefined && idn.kind === 'project') {
+    if (!wantSelf) return { target: 'project' }; // 缺省=每次新建（历史语义，显式落键便于观测）
+    if (idn.journalId === undefined) {
+      throw new CodedToolError('INVALID_ARG', 'target "self" requires this session to have a journal (send a message first)');
+    }
+    return { target: 'project', targetJournalId: idn.journalId, ...(idn.label !== undefined ? { targetLabel: idn.label } : {}) };
+  }
+  if (idn === undefined && wantSelf) {
+    // 身份缺席（TUI/CLI）：无会话可指
+    throw new CodedToolError('INVALID_ARG', 'target "self" requires a daemon session context');
+  }
+  if (idn === undefined) return null; // 缺省=每次新建
+  if (idn.kind === 'sunx') {
+    if (idn.journalId === undefined) return null; // 未铸档 sunx：退回新建（旧形态兜底）
+    return { target: 'sunx', targetJournalId: idn.journalId, ...(idn.groupId !== undefined ? { targetGroupId: idn.groupId } : {}), ...(idn.label !== undefined ? { targetLabel: idn.label } : {}) };
+  }
+  if (idn.channelId === undefined || idn.chatId === undefined) return null;
+  return {
+    target: 'channel',
+    targetChannelId: idn.channelId,
+    targetChatId: idn.chatId,
+    ...(idn.platform !== undefined ? { targetPlatform: idn.platform } : {}),
+    ...(idn.label !== undefined ? { targetLabel: idn.label } : {}),
+  };
 }
 
 /** ISO-8601 → epoch ms；解析失败立即 INVALID_ARG（时间语义不能猜）。 */
@@ -132,7 +196,7 @@ export function makeCreateScheduledTaskTool(
       '- week: weekdays=[1..7] (1=Mon..7=Sun) + at="HH:mm"\n' +
       '- month: day_of_month=1..31 + at="HH:mm"\n' +
       '- year: month=1..12 + day + at="HH:mm"\n' +
-      'All wall-clock times are the user’s local time. start_at (ISO-8601) is both the first allowed run and the recurrence anchor; JSON null = now. until (ISO-8601) is an inclusive deadline; JSON null = no deadline. name must be 1..80 chars. Workspace, model, permission mode, and thinking effort are inherited from the current input box and are NOT parameters of this tool — do not try to set them. Examples: 每天 9:00 → {unit:"day",every:1,at:"09:00"}; 每 30 分钟 → {unit:"minute",every:30}; 每周一三五 10:30 → {unit:"week",every:1,weekdays:[1,3,5],at:"10:30"}; 每月 1 号 9:00 → {unit:"month",every:1,dayOfMonth:1,at:"09:00"}. Use this when the user asks to create a recurring unattended task; for a single future wake-up inside this session use schedule_wakeup/schedule_task instead.',
+      'All wall-clock times are the user’s local time. start_at (ISO-8601) is both the first allowed run and the recurrence anchor; JSON null = now. until (ISO-8601) is an inclusive deadline; JSON null = no deadline. name must be 1..80 chars. Workspace, model, permission mode, and thinking effort are inherited from the current input box and are NOT parameters of this tool — do not try to set them. Examples: 每天 9:00 → {unit:"day",every:1,at:"09:00"}; 每 30 分钟 → {unit:"minute",every:30}; 每周一三五 10:30 → {unit:"week",every:1,weekdays:[1,3,5],at:"10:30"}; 每月 1 号 9:00 → {unit:"month",every:1,dayOfMonth:1,at:"09:00"}. By default each trigger opens a NEW session in the workspace; pass target:"self" to submit into the current session instead. Use this when the user asks to create a recurring unattended task; for a single future wake-up inside this session use schedule_wakeup/schedule_task instead.',
     category: 'task',
     display: { verb: 'SCHEDULE', targetFields: ['name'] },
     parameters: {
@@ -166,6 +230,11 @@ export function makeCreateScheduledTaskTool(
         },
         start_at: { type: ['string', 'null'], description: 'ISO-8601 first allowed run / recurrence anchor; JSON null = now' },
         until: { type: ['string', 'null'], description: 'ISO-8601 inclusive deadline; JSON null = no deadline' },
+        target: {
+          type: ['string', 'null'],
+          enum: ['self', 'new_session', null],
+          description: 'Where each trigger submits. "new_session" (default when omitted) opens a fresh session in the workspace each run; "self" submits into THIS session (queued if busy). Honored only for ordinary project sessions — inside Sunx/channel sessions the task always targets this Sunx instance / channel chat and this parameter is ignored.',
+        },
       },
     },
     executor: async (input) => {
@@ -202,10 +271,14 @@ export function makeCreateScheduledTaskTool(
       if (until !== undefined && until <= startAt) {
         throw new CodedToolError('INVALID_ARG', 'until must be after start_at');
       }
+      const targetDefaults = inherited.target;
       const draft: ScheduleCreateDraft = {
         name,
         prompt,
         root,
+        // 落点解析（2026-12-07 用户裁定）：缺省=每次新建；显式 'self'=发本会话；
+        // sunx/通道身份恒发自己（target 参数忽略）
+        ...(resolveTarget(raw.target, targetDefaults)),
         ...(model !== undefined ? { model } : {}),
         effort,
         mode,
@@ -223,7 +296,13 @@ export function makeCreateScheduledTaskTool(
         `workspace: ${root}`,
         `model: ${model ?? 'app default'}; effort: ${effort}; permission: ${mode}`,
         `cadence: ${cadenceText(recurrence)}`,
-        'each trigger opens a new session in that workspace and submits the task prompt.',
+        draft.target === 'sunx'
+          ? 'each trigger submits the task prompt into this Sunx session (no new session is created).'
+          : draft.target === 'channel'
+            ? 'each trigger submits the task prompt into this channel chat session (no new session is created).'
+            : draft.target === 'project' && draft.targetJournalId !== undefined
+              ? 'each trigger submits the task prompt into this very session (no new session is created; if a run is in progress the prompt is queued).'
+              : 'each trigger opens a new session in that workspace and submits the task prompt.',
       ];
       return { exitCode: 0, stdout: lines.join('\n'), stderr: '', timedOut: false };
     },

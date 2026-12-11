@@ -7,9 +7,9 @@ import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import type { SkillsGroup, SettingsView } from '../connection';
-import { Select } from './controls';
+import { Select } from '../components/controls';
 import { SearchBar, Switch, defaultScopeOptions } from './components';
-import { ModalShell } from './components';
+import { ModalShell } from '../components/modal-shell';
 import type { ScopeOption } from './components';
 
 /**

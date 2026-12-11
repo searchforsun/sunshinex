@@ -85,10 +85,11 @@ GUI daemon（HTTP+WS 控制面恒回环、静态资源、catalog 配置热载）
 - 存储：本地 JSON 底座（src/storage/）；运行时数据（账本/记忆/学习技能/KB/会话日志/worktree/团队板）统一落 `~/.sunshinex/projects/<工作区>/data`；Sunx 编排会话独立域 `~/.sunshinex/sunx/<journalId>/data`，IM 通道落 channelsDir 独立容器，调度 jobs 落 userConfigDir/schedules.json
 - 配置：settings.json 两级装载（全局 `~/.sunshinex/settings.json` + 项目级 `.sunshinex/settings.json`），语义键 + providers/通道条目内联密钥，JSONC 容忍；全局约定层 `~/.sunshinex/SUNSHINE.md` 对标 `~/.claude/CLAUDE.md`
 - 平台：Windows / macOS / Linux 三平台可部署，LF 由 `.gitattributes` + `.editorconfig` 机器强制，CI 矩阵 ubuntu+windows × Node 22/24；机制细节见 `docs/PLATFORM.md`
+- 远程工作区（SSH）：任意多台远程主机上的项目目录以一等工作区进入项目分组与 Sunx 域——`ssh://<hostId>/<绝对路径>` root 形态（谓词单点 `src/config/root-scheme.ts`），ssh2 连接池 + 自部署纯 JS server bundle（模块根 `src/serve/remote/`，远程零网络监听），`SshBackend` 兑现 `ToolBackend` ssh 预留位（`src/harness/security/ssh-sandbox.ts`）；远程前提 = 可 ssh + 登录 shell PATH 有 node ≥ 22；daemon 回环绑定与 token 体系零变化。设计规格 `specs/2026-11-24-remote-workspace-ssh-design.md`
 
 ## 四、依赖引入与候选池
 
-引入原则与评审标准见 `CLAUDE.md §5`（解决真实问题、维护活跃、类型完善、许可证兼容、依赖面可控）。候选选型池（引入前逐项评审）：项目感知增强 tree-sitter / depcheck；执行后端 dockerode（已登记 GUI 可选增强）/ ssh2（远程工作区线，spec 2026-11-24）。存储 better-sqlite3 / keyv（node:sqlite 内置已承载 KB 存储）与向量匹配 chromadb（KB 已以 sqlite-vec/local-json 交付）候选失效，除名。
+引入原则与评审标准见 `CLAUDE.md §5`（解决真实问题、维护活跃、类型完善、许可证兼容、依赖面可控）。候选选型池（引入前逐项评审）：项目感知增强 tree-sitter / depcheck；执行后端 dockerode（已登记 GUI 可选增强）。ssh2（远程工作区线，spec 2026-11-24）已于 2026-12-05 评审转正——维护活跃、类型完善（@types/ssh2）、许可证 BSD-2，登记入 `CLAUDE.md §5` 依赖台账。存储 better-sqlite3 / keyv（node:sqlite 内置已承载 KB 存储）与向量匹配 chromadb（KB 已以 sqlite-vec/local-json 交付）候选失效，除名。
 
 ## 五、关键设计规格索引
 
@@ -116,6 +117,7 @@ GUI daemon（HTTP+WS 控制面恒回环、静态资源、catalog 配置热载）
 | IM 通道 | 2026-11-21-channels-design.md |
 | Sunx 群组 | 2026-11-26-sunx-groups-design.md |
 | 远程暴露（手机远程访问） | 2026-11-29-remote-expose-design.md |
+| 远程工作区（SSH） | 2026-11-24-remote-workspace-ssh-design.md |
 
 会话持久化 + resume、rewind/fork 回溯、事件级落盘、思考强度 effort、终止参数 settings 化、模型侧原生 function calling 迁移等线的设计原文同见 `specs/` 对应日期文档。
 

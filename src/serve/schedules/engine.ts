@@ -1,8 +1,8 @@
-import { randomBytes } from 'node:crypto';
 import { jobView } from './model';
 import type { ScheduleDraft, ScheduleJob, ScheduleJobView, RunTrigger } from './model';
 import { nextRunAt } from './recurrence';
 import type { ScheduleStore } from './store';
+import { newId } from '../../ids';
 
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
@@ -14,8 +14,9 @@ interface ScheduleEngineDeps {
   clearTimeoutImpl?: (h: unknown) => void;
 }
 
+/** jobId 铸造(2026-12-08 用户裁定「前缀_UUIDv4」):sched_<uuid>——旧 sch-+8hex(仅 32bit 防撞)退役 */
 function newJobId(): string {
-  return `sch-${randomBytes(4).toString('hex')}`;
+  return newId('sched');
 }
 
 /** 「下一次（含当前时刻）」：仅 create 用 now-1，让此刻的锚点也能成为第一次 */
@@ -102,12 +103,14 @@ export class ScheduleEngine {
       nextRunAt: next,
       ...(prev.enabled ? { ended: next === null, enabled: next !== null } : {}),
     };
-    // 目标切换清残留（2026-11-21 三种落点）：改了类型就不得带旧类型的 id（spread 只覆盖
-    // draft 里出现的键，旧 targetJournalId/channel 两段会残留）
-    if (job.target !== 'sunx') delete job.targetJournalId;
+    // 目标切换清残留（2026-11-21 三种落点；2026-12-07 project 增指定会话=project 可带
+    // targetJournalId）：改了类型就不得带旧类型的 id（spread 只覆盖 draft 里出现的键，旧段会残留）
+    if (job.target !== 'sunx' && job.target !== 'project') delete job.targetJournalId;
+    if (job.target !== 'sunx') delete job.targetGroupId;
     if (job.target !== 'channel') {
       delete job.targetChannelId;
       delete job.targetChatId;
+      delete job.targetPlatform;
     }
     this.store.upsert(job);
     this.arm(job);
@@ -189,7 +192,7 @@ export class ScheduleEngine {
     const latest = this.store.get(id)!;
     if (latest.runs.some((r) => r.status === 'running')) {
       // 跳过原因（spec §9.5）：记录表灰字 reason 非空——不填则 GUI 只能显示空注记
-      this.store.addRun(id, { id: `run-${randomBytes(4).toString('hex')}`, trigger: 'schedule', scheduledAt: planned, startedAt: now, endedAt: now, status: 'skipped', root: job.root, error: 'previous run still running' });
+      this.store.addRun(id, { id: newId('run'), trigger: 'schedule', scheduledAt: planned, startedAt: now, endedAt: now, status: 'skipped', root: job.root, error: 'previous run still running' });
     } else {
       this.execute(latest, 'schedule', planned);
     }

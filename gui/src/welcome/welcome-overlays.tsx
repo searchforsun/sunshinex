@@ -5,8 +5,9 @@ import { FilePalette, fileHit, rankFileHits, slashTokenAt } from '../pages/Chat'
 import { RefPalette } from '../pages/chat/mention';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { refPickLabel, refPanelItems as buildRefPanelItems } from '../pages/chat/ref-palette';
-import type { RefEntries, RefPal } from '../pages/chat/ref-palette';
+import type { RefEntries, RefItem, RefPal } from '../pages/chat/ref-palette';
 import { ComposerPlusPanel } from '../composer/ComposerPlusPanel';
+import type { EntityRef } from '../pages/chat/entity-ref';
 
 import type { WelcomeComposerConn } from './welcome-conn';
 
@@ -35,6 +36,9 @@ export function WelcomeOverlays({
   setPlusOpen,
   attachImages,
   pickRelRef,
+  onInsertEntity,
+  onPickRefEntity,
+  onPickSlashItem,
 }: {
   conn: WelcomeComposerConn;
   goal: string;
@@ -58,6 +62,11 @@ export function WelcomeOverlays({
   setPlusOpen: Dispatch<SetStateAction<boolean>>;
   attachImages: (files: File[]) => void;
   pickRelRef: React.MutableRefObject<Map<string, string>>;
+  onInsertEntity?: (ref: EntityRef) => void;
+  /** $/# 行选中：统一实体 chip 插入（2026-12-10 协议统一；缺席回落旧文本插入） */
+  onPickRefEntity?: (item: RefItem, anchor: { atFrom: number; queryLen: number }) => void;
+  /** / 行选中：命令/技能实体 chip 插入（缺席回落旧 `/cmd ` 文本） */
+  onPickSlashItem?: (item: CmdItem, range: { from: number; caret: number }) => void;
 }): JSX.Element {
   return (
     <>
@@ -79,8 +88,11 @@ export function WelcomeOverlays({
               active={Math.max(0, Math.min(refActive, items.length - 1))}
               onHover={setRefActive}
               onPick={(item) => {
-                // 插入名称而非标识(2026-11-20 用户裁定,主对话同口径;发送期 expandRefNames 还原
-                // id)——insertRefPick 单点(D85;分隔守卫/尾随空格/G14.211 光标钉随单点)
+                // 2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip（发送期展开 mdlink）
+                if (onPickRefEntity !== undefined) {
+                  onPickRefEntity(item, { atFrom: refPal.from, queryLen: refPal.query.length });
+                  return;
+                }
                 insertRefPick(setGoal, {
                   sym: item.sym,
                   label: refPickLabel(item),
@@ -115,6 +127,11 @@ export function WelcomeOverlays({
             const tok = slashTokenAt(goal, goalRef.current?.selectionStart ?? goal.length);
             const from = tok !== null ? tok.from : goal.length;
             const caret = goalRef.current?.selectionStart ?? goal.length;
+            if (onPickSlashItem !== undefined) {
+              onPickSlashItem(item, { from, caret });
+              setWelcomeCmdActive(0);
+              return;
+            }
             setGoal(goal.slice(0, from) + item.cmd + ' ' + goal.slice(caret));
             setWelcomeCmdActive(0);
             goalRef.current?.focus();
@@ -126,6 +143,7 @@ export function WelcomeOverlays({
           conn={conn}
           root={picked !== '' ? picked : undefined}
           onAttachImages={attachImages}
+          onInsertEntity={onInsertEntity}
           onInsert={(text) => {
             setGoal((v) => (v.trim() === '' ? text : `${v.replace(/\s+$/, '')} ${text}`));
             setPlusOpen(false);

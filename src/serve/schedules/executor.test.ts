@@ -114,7 +114,7 @@ test('run：建会话/设强度/标题/提交/记录成功（done→succeeded）
   const released: string[] = [];
   const ex = new ScheduleExecutor({ createSession: () => ({ ok: true, value: { sessionId: 's1' } }), getSession: () => session as never, releaseSession: (id) => released.push(id), activeSessionId: () => undefined }, store);
   const runId = ex.run(j, 'schedule', 5)!;
-  assert.ok(runId.startsWith('run-'));
+  assert.ok(runId.startsWith('run_'));
   assert.equal(session.effort, 'high');
   assert.deepEqual(session.submitted, ['检查']);
   const run = store.get('j')!.runs[0]!;
@@ -174,7 +174,7 @@ test('run：submit 失败释放会话、清出生档/meta 并记录 failed', () 
   const released: string[] = [];
   const ex = new ScheduleExecutor({ createSession: () => ({ ok: true, value: { sessionId: 's1' } }), getSession: () => session as never, releaseSession: (id) => released.push(id), activeSessionId: () => undefined }, store);
   const runId = ex.run(j, 'manual')!;
-  assert.ok(runId.startsWith('run-'));
+  assert.ok(runId.startsWith('run_'));
   assert.deepEqual(released, ['s1']);
   assert.deepEqual(jidFiles(dir), [], '出生 journal/meta 应被清除');
   const run = store.get('j')!.runs[0]!;
@@ -200,7 +200,7 @@ test('run：root default 解析 + mode/activate 透传 + setEffort', () => {
     activeSessionId: () => undefined,
   }, store);
   const runId = ex.run(j, 'manual')!;
-  assert.ok(runId.startsWith('run-'));
+  assert.ok(runId.startsWith('run_'));
   assert.equal(calls.length, 1);
   assert.equal(calls[0]!.root, defaultScratchRoot());
   assert.deepEqual(calls[0]!.opts, { mode: 'full-access', activate: false });
@@ -322,7 +322,7 @@ test('run：ensureJournalMinted/meta 写失败也不抛，释放并记录 failed
   const exA = new ScheduleExecutor({ createSession: () => ({ ok: true, value: { sessionId: 's1' } }), getSession: () => mintSession as never, releaseSession: (id) => releasedA.push(id), activeSessionId: () => undefined }, store);
   let runId: string | undefined;
   assert.doesNotThrow(() => { runId = exA.run(j, 'manual'); });
-  assert.ok(runId !== undefined && runId.startsWith('run-'));
+  assert.ok(runId !== undefined && runId.startsWith('run_'));
   assert.deepEqual(releasedA, ['s1']);
   assert.deepEqual(jidFiles(dir), []);
   const runA = store.get('j')!.runs[0]!;
@@ -338,7 +338,7 @@ test('run：ensureJournalMinted/meta 写失败也不抛，释放并记录 failed
   const exB = new ScheduleExecutor({ createSession: () => ({ ok: true, value: { sessionId: 's2' } }), getSession: () => metaSession as never, releaseSession: (id) => releasedB.push(id), activeSessionId: () => undefined }, store);
   let runIdB: string | undefined;
   assert.doesNotThrow(() => { runIdB = exB.run(j, 'manual'); });
-  assert.ok(runIdB !== undefined && runIdB.startsWith('run-'));
+  assert.ok(runIdB !== undefined && runIdB.startsWith('run_'));
   assert.deepEqual(releasedB, ['s2']);
   const runB = store.get('j')!.runs.find((r) => r.id === runIdB)!;
   assert.equal(runB.status, 'failed');
@@ -376,7 +376,7 @@ test('run：通道绑定会话复用（2026-11-25 用户裁定②「定时/唤�
     reuseChannelSession: () => session as never,
   }, store);
   const runId = ex.run(j, 'schedule', 5)!;
-  assert.ok(runId.startsWith('run-'));
+  assert.ok(runId.startsWith('run_'));
   assert.equal(extSubmitted.length, 1, 'submitExternal 直提');
   assert.equal(session.submitted.length, 0, '非 steer');
   assert.equal(created.length, 0, '零建席(复用座)');
@@ -406,7 +406,7 @@ test('run：通道绑定会话复用（2026-11-25 用户裁定②「定时/唤�
     reuseChannelSession: () => session2 as never,
   }, store);
   const id2 = ex2.run(j, 'schedule')!;
-  assert.ok(id2.startsWith('run-'));
+  assert.ok(id2.startsWith('run_'));
   assert.deepEqual(steered, ['检查'], '忙=steer 排队不丢');
   assert.equal(created.length, 0, '忙路径同样零建席');
 });
@@ -435,7 +435,7 @@ test('run：SUNX 目标发给已有会话（不建席）——透传强度/模�
     activeSessionId: () => undefined,
     sunxTargetSession: (jid) => (jid === 'sx-jid' ? (session as never) : undefined),
   }, store);
-  assert.ok(ex.run(j, 'schedule', 5)!.startsWith('run-'));
+  assert.ok(ex.run(j, 'schedule', 5)!.startsWith('run_'));
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(calls.ext, ['检查'], 'submitExternal 直提目标会话');
   assert.deepEqual(session.effortCalls, ['high'], '强度透传');
@@ -523,3 +523,60 @@ test('run：通道目标发给绑定聊天会话——忙(409)=steer；无会话
     }, 0);
   });
 });
+
+test('run：项目指定会话目标（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）——发已有会话不建席，忙=steer；缺目标记 failed', () => {
+  const dir = tmpData();
+  const store = new ScheduleStore(path.join(dir, 'schedules.json'));
+  const j = job({ id: 'pj', root: 'D:/w/proj', target: 'project', targetJournalId: 'pj-jid', targetLabel: '迁移方案' });
+  store.upsert(j);
+  const session = new FakeSession(dir);
+  (session as unknown as { id: string }).id = 'pj-live';
+  (session as unknown as { root: string }).root = 'D:/w/proj';
+  const steered: string[] = [];
+  const s2 = session as unknown as {
+    submitExternal: () => { ok: false; status: 409; error: string };
+    steer: (g: string) => void;
+    setMode: (m: string) => Promise<'ok' | 'busy'>;
+    setModel: (m: string) => boolean;
+  };
+  s2.submitExternal = () => ({ ok: false, status: 409, error: 'run in progress' });
+  s2.steer = (g) => steered.push(g);
+  s2.setMode = async () => 'ok';
+  s2.setModel = () => true;
+  let created = 0;
+  const ex = new ScheduleExecutor({
+    createSession: () => { created += 1; return { ok: true, value: { sessionId: 'nope' } }; },
+    getSession: () => session as never,
+    releaseSession: () => undefined,
+    activeSessionId: () => undefined,
+    projectTargetSession: (root, jid) => (root === 'D:/w/proj' && jid === 'pj-jid' ? (session as never) : undefined),
+  }, store);
+  ex.run(j, 'schedule', 5);
+  return new Promise<void>((resolve) => {
+    setTimeout(() => {
+      assert.deepEqual(steered, ['检查'], '项目会话忙=steer 排队');
+      assert.equal(created, 0, '指定会话目标绝不建席');
+      const run = store.get('pj')!.runs[0]!;
+      assert.equal(run.target, 'project');
+      assert.equal(run.targetLabel, '迁移方案');
+      assert.equal(run.journalId, session.attachedJournalId);
+
+      const j2 = job({ id: 'pj2', root: 'D:/w/proj', target: 'project', targetJournalId: 'missing' });
+      store.upsert(j2);
+      const ex2 = new ScheduleExecutor({
+        createSession: () => { created += 1; return { ok: true, value: { sessionId: 'nope' } }; },
+        getSession: () => undefined,
+        releaseSession: () => undefined,
+        activeSessionId: () => undefined,
+        projectTargetSession: () => undefined,
+      }, store);
+      ex2.run(j2, 'schedule');
+      assert.equal(created, 0, '目标不可用也不建席');
+      const failed = store.get('pj2')!.runs[0]!;
+      assert.equal(failed.status, 'failed');
+      assert.match(failed.error ?? '', /Project session is not available/);
+      resolve();
+    }, 0);
+  });
+});
+

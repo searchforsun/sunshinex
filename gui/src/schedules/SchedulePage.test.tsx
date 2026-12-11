@@ -273,10 +273,10 @@ describe('SchedulePage 列表', () => {
     const { container } = render(<SchedulePage conn={conn} onOpenSession={vi.fn()} onExit={vi.fn()} />);
     expect(await screen.findByText('每日检查')).toBeDefined();
     // 周期说明在最前(每天 00:45)，随后「下次」倒计时，右端「已运行 3 次」
-    expect(screen.getByText(bi('Daily at 00:45', '每天 00:45'))).toBeDefined();
+    expect(screen.getByText(/Every 1 d at 00:45|每天 00:45/)).toBeDefined();
     expect(screen.getByText(bi('3 runs', '已运行 3 次'))).toBeDefined();
     const row = container.querySelector('.sx-schedule-next')!;
-    expect(row.querySelector('.sx-schedule-next-cadence')?.textContent).toMatch(/Daily at 00:45|每天 00:45/);
+    expect(row.querySelector('.sx-schedule-next-cadence')?.textContent).toMatch(/Every 1 d at 00:45|每天 00:45/);
     expect(row.querySelector('.sx-schedule-runcount')?.textContent).toMatch(/3 runs|已运行 3 次/);
     const plain = Array.from(container.querySelectorAll('.sx-schedule-card')).find((c) => c.textContent?.includes('没跑过'))!;
     expect(plain.querySelector('.sx-schedule-runcount')).toBeNull();

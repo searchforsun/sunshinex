@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { UNIFIED_ID_RE } from '../ids';
 import {
   SessionJournal,
   forkIncludeCut,
@@ -22,9 +23,10 @@ type ParsedJournal = ReturnType<typeof parseJournalFile>;
 
 const tmp = (): string => fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-jr-'));
 
-test('newSessionId：UTC 紧凑时间戳 + 4 位随机尾，50 次无重复', () => {
+test('newSessionId：统一 id sess_<uuid>，50 次无重复(2026-12-08 前缀_UUIDv4 裁定,旧 UTC stamp 方言退役)', () => {
   const id = newSessionId();
-  assert.match(id, /^\d{8}T\d{6}Z-[0-9a-z]{4}$/);
+  assert.match(id, UNIFIED_ID_RE);
+  assert.ok(id.startsWith('sess_'));
   const seen = new Set<string>();
   for (let i = 0; i < 50; i++) seen.add(newSessionId());
   assert.equal(seen.size, 50);

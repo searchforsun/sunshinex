@@ -1,23 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Calendar, ChevronDown, ChevronLeft, ChevronRight, Folder, MessageSquare, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Calendar, ChevronDown, ChevronLeft, ChevronRight, Cloud, FileText, MessageSquare, Monitor, type LucideIcon } from 'lucide-react';
 import { t } from '../i18n';
-import { errText, pathBasename } from '../ui-util';
+import { errText, openSettingsPane } from '../ui-util';
 import { usePopOutsideClose } from '../use-pop-outside-close';
+import { isRemoteRoot } from '../root-scheme';
 import { useWelcomeWorkspaces } from '../welcome/use-welcome-workspaces';
-import { WelcomeProjectPop } from '../welcome/welcome-project-pop';
-import { DirPicker } from '../pages/DirPicker';
+import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
+import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { baseModelName, ModeIcon } from '../pages/Chat';
 import { ComposerCard } from '../composer/ComposerCard';
 import { EffortChip } from '../effort-slider';
 import { WelcomeModelMenu } from '../welcome/welcome-model-menu';
 import { ModeMenu, sessionModeLabel } from '../composer/mode-menu';
-import { Select } from '../settings/controls';
-import type { SelectOption } from '../settings/controls';
+import { Select } from '../components/controls';
+import type { SelectOption } from '../components/controls';
 import type { Connection, ScheduleDraft, ScheduleJobView, ScheduleMode, ScheduleTargetKind } from '../connection';
 import { SunxIcon } from '../sunx-icon';
 import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { platformMeta } from '../channel-platforms';
-import { CADENCE_OPTIONS, buildWhen, formatStamp, pad2, weekdayLabel, weekdayListLabel, whenOf, whenSummary } from './cycle';
+import { CADENCE_OPTIONS, buildWhen, formatStamp, monthDayListLabel, pad2, weekdayLabel, weekdayListLabel, whenOf, whenSummary } from './cycle';
 import type { ScheduleCadence, ScheduleWhen } from './cycle';
 
 /**
@@ -39,7 +40,6 @@ interface ScheduleConfigProps {
 
 const HOUR_OPTIONS: SelectOption[] = Array.from({ length: 24 }, (_, i) => ({ v: pad2(i), l: pad2(i) }));
 const MINUTE_OPTIONS: SelectOption[] = Array.from({ length: 60 }, (_, i) => ({ v: pad2(i), l: pad2(i) }));
-const DAY_OPTIONS: SelectOption[] = Array.from({ length: 31 }, (_, i) => ({ v: String(i + 1), l: String(i + 1) }));
 const HOUR_VALUES = Array.from({ length: 24 }, (_, i) => i);
 const MINUTE_VALUES = Array.from({ length: 60 }, (_, i) => i);
 /** 滚轮行高（与 app.css .sx-wheel-item 同值；居中偏移=可视区 5 行，上下各留 2 行） */
@@ -64,6 +64,7 @@ function TimeSelects({
         value={pad2(hour)}
         options={HOUR_OPTIONS}
         ariaLabel={t('Hour', '小时')}
+        noTip
         onChange={(v) => onHour(Number(v))}
       />
       <span className="sx-schedule-time-colon" aria-hidden="true">:</span>
@@ -72,9 +73,80 @@ function TimeSelects({
         value={pad2(minute)}
         options={MINUTE_OPTIONS}
         ariaLabel={t('Minute', '分钟')}
+        noTip
         onChange={(v) => onMinute(Number(v))}
       />
     </span>
+  );
+}
+
+/** 月「几号」多选下拉（2026-12-07 用户裁定「显示成 1、3、4日，支持多选」）：sx-dd 语言——
+ *  trigger 显示「1、3、4日」，弹层内 7 列 1-31 网格多选高亮（至少保留一天），点外/Esc 收起 */
+function MonthDayGrid({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent): void => {
+      if (wrapRef.current !== null && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, [open]);
+  const toggle = (d: number): void => {
+    const has = value.includes(d);
+    if (has && value.length <= 1) return;
+    const next = has ? value.filter((x) => x !== d) : [...value, d].sort((a, b) => a - b);
+    onChange(next);
+  };
+  const label = monthDayListLabel(value);
+  return (
+    <div className="sx-dd sx-schedule-dd sx-schedule-monthday" ref={wrapRef}>
+      <button
+        type="button"
+        className="sx-dd-trigger"
+        aria-label={t('Day of month', '几号')}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="sx-dd-value">{t(label.en, label.zh)}</span>
+        <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          className="sx-dd-pop sx-schedule-monthday-pop"
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label={t('Day of month', '几号')}
+        >
+          {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
+            const on = value.includes(d);
+            return (
+              <button
+                key={d}
+                type="button"
+                role="option"
+                aria-selected={on}
+                className={`sx-schedule-monthday-day${on ? ' is-selected' : ''}`}
+                onClick={() => toggle(d)}
+              >
+                {d}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -289,7 +361,6 @@ function DeadlinePicker({ value, onChange }: { value: number | undefined; onChan
         aria-label={t('Deadline', '截止时间')}
         aria-haspopup="dialog"
         aria-expanded={open}
-        data-tip={label}
         onClick={() => setOpen((v) => !v)}
       >
         <Calendar size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -380,6 +451,11 @@ interface TargetOpt {
   readonly icon?: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }> | LucideIcon;
 }
 
+/** 项目落点的指定会话快照（2026-12-07）：编辑态回填 job.targetJournalId，新建任务='' */
+function targetProjJidOf(job?: ScheduleJobView): string {
+  return job?.target === 'project' ? (job.targetJournalId ?? '') : '';
+}
+
 /** 目标选择弹层（SUNX 会话 / 通道聊天）：筛选 + 列表，无新增/浏览入口（用户裁定只选已有） */
 function TargetPickPop({
   ariaLabel,
@@ -388,6 +464,7 @@ function TargetPickPop({
   onQuery,
   rows,
   empty,
+  pickedId,
   onPick,
 }: {
   readonly ariaLabel: string;
@@ -396,6 +473,8 @@ function TargetPickPop({
   readonly onQuery: (v: string) => void;
   readonly rows: readonly TargetOpt[];
   readonly empty: string;
+  /** 当前选中 id（2026-12-07 用户裁定「会话下拉要显示哪一个被选中」）：行加 active 高亮 */
+  readonly pickedId?: string;
   readonly onPick: (id: string) => void;
 }): JSX.Element {
   return (
@@ -412,10 +491,11 @@ function TargetPickPop({
       {rows.map((r) => {
         const Icon = r.icon;
         return (
-          <button key={r.id} type="button" role="menuitem" className="sx-menuitem" onClick={() => onPick(r.id)}>
+          <button key={r.id} type="button" role="menuitem" className={`sx-menuitem${pickedId !== undefined && r.id === pickedId ? ' active' : ''}`} onClick={() => onPick(r.id)}>
             {Icon !== undefined && <Icon size={16} strokeWidth={1.75} aria-hidden="true" />}
             <span className="sx-schedule-target-opt">
-              <span className="sx-schedule-target-opt-title">{r.title}</span>
+              {/* 一主一副(2026-12-07 用户裁定):标题含 ' · '=主 · 副拆段显形(副段小/暗) */}
+              <span className="sx-schedule-target-opt-title"><TwoPartLabel text={r.title} /></span>
               {r.sub !== undefined && r.sub !== '' && <span className="sx-schedule-target-opt-sub">{r.sub}</span>}
             </span>
           </button>
@@ -429,6 +509,11 @@ function TargetPickPop({
 export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: ScheduleConfigProps): JSX.Element {
   const initialWhen = useMemo(() => whenOf(job), [job]);
   const [when, setWhen] = useState<ScheduleWhen>(initialWhen);
+  /** 每隔输入框草稿（允许清空/中间态；失焦回落到当前值；2026-12-08 用户裁定数字输入框） */
+  const [everyDraft, setEveryDraft] = useState(String(initialWhen.every));
+  useEffect(() => {
+    setEveryDraft(String(when.every));
+  }, [when.every]);
   const [until, setUntil] = useState<number | undefined>(job?.until);
   const [name, setName] = useState(job?.name ?? t('Untitled scheduled task', '未命名定时任务'));
   const [prompt, setPrompt] = useState(job?.prompt ?? '');
@@ -440,7 +525,9 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const [projOpen, setProjOpen] = useState(false);
   const [projQuery, setProjQuery] = useState('');
   const [hint, setHint] = useState('');
-  const [dirOpen, setDirOpen] = useState(false);
+  /** 「创建项目」弹窗(公共项目组件·组件二 C2):工作区 pill 弹层底部入口改开 ProjectCreateDialog
+   *  (组件一)——旧 DirPicker 两段式对外触发面退役 */
+  const [createOpen, setCreateOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -456,6 +543,12 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const [chanLabel, setChanLabel] = useState(job?.target === 'channel' ? (job.targetLabel ?? '') : '');
   const [chanPlatform, setChanPlatform] = useState(job?.targetPlatform ?? '');
   const [sunxGroupId, setSunxGroupId] = useState(job?.targetGroupId ?? '');
+  // 项目指定会话（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：''=每次新建（原行为）
+  const [projSessionJid, setProjSessionJid] = useState(targetProjJidOf(job));
+  const [projSessionLabel, setProjSessionLabel] = useState(job?.target === 'project' ? (job.targetLabel ?? '') : '');
+  const [projSessOpen, setProjSessOpen] = useState(false);
+  const [projSessQuery, setProjSessQuery] = useState('');
+  const [projSessRows, setProjSessRows] = useState<TargetOpt[] | null>(null);
   const [targetOpen, setTargetOpen] = useState(false);
   const [targetQuery, setTargetQuery] = useState('');
   const [sunxRows, setSunxRows] = useState<TargetOpt[] | null>(null);
@@ -467,25 +560,57 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     const heldRoot = job?.root;
     if (heldRoot === undefined || heldRoot === '') return conn;
     return {
-      workspaces: async (): Promise<Array<{ slug: string; root?: string; sessionCount: number }>> => {
+      workspaces: async (): Promise<Array<{ slug: string; root?: string; sessionCount: number; name?: string; kind?: 'local' | 'remote'; hostId?: string; hostName?: string }>> => {
         const list = await conn.workspaces();
         return list.some((r) => r.root === heldRoot) ? list : [...list, { slug: heldRoot, root: heldRoot, sessionCount: 0 }];
       },
       createWorkspace: conn.createWorkspace,
-      locateWorkspace: conn.locateWorkspace,
       onConfigChanged: conn.onConfigChanged,
     };
   }, [conn, job?.root]);
-  const { rows, browseFolder, registerFolder } = useWelcomeWorkspaces(wsConn, job?.root, 0, {
+  const { rows, refreshRows, adoptWorkspace } = useWelcomeWorkspaces(wsConn, job?.root, 0, {
     setPicked,
     setProjOpen,
     setHint,
-    setDirOpen,
   });
-  usePopOutsideClose(projOpen, '.proj-pop', '.sx-schedule-ws-anchor', () => setProjOpen(false));
+  // 弹层点外收(面板选择器并 .sx-session-row-pop 行菜单在座点选不收、.sx-editor-modal-backdrop
+  // 「重命名」弹窗在座弹窗内 mousedown 不收——首点输入框/保存即连带卸载改名静默丢,review Critical-1)
+  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop, .sx-editor-modal-backdrop', '.sx-schedule-ws-anchor', () => setProjOpen(false));
   usePopOutsideClose(modelOpen, '.sx-schedule-model-pop', '.sx-schedule-model-pill', () => setModelOpen(false));
   usePopOutsideClose(modeOpen, '.mode-pop', '.sx-schedule-mode-pill', () => setModeOpen(false));
   usePopOutsideClose(targetOpen, '.sx-schedule-target-pop', '.sx-schedule-target-anchor', () => setTargetOpen(false));
+  usePopOutsideClose(projSessOpen, '.proj-pop', '.sx-schedule-projsess-anchor', () => setProjSessOpen(false));
+
+  // 项目指定会话清单（2026-12-07）：打开选择器时按当前工作区根惰拉；默认锚/未选根=空列提示
+  useEffect(() => {
+    if (!projSessOpen || projSessRows !== null) return;
+    const root = picked.trim();
+    if (root === '' || root === 'default' || typeof conn.sessionsOf !== 'function') {
+      setProjSessRows([]);
+      return;
+    }
+    let alive = true;
+    conn.sessionsOf(root).then(
+      (rows) => {
+        if (!alive) return;
+        setProjSessRows(
+          rows
+            .filter((r) => (r as { archived?: boolean; side?: boolean }).archived !== true && (r as { side?: boolean }).side !== true)
+            .map((r) => ({
+              id: r.id,
+              title: r.title ?? r.firstUser ?? t('New session', '新会话'),
+              sub: r.liveSessionId !== undefined ? t('Open', '已在座') : undefined,
+            })),
+        );
+      },
+      () => {
+        if (alive) setProjSessRows([]);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [projSessOpen, projSessRows, picked, conn]);
 
   // SUNX 目标清单（只选已有，不新建）：切到 SUNX 时惰拉；失败=空列提示
   useEffect(() => {
@@ -502,7 +627,8 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
       ([rows, groups]) => {
         if (!alive) return;
         // 2026-11-21 用户裁定：不做自己的 sunx 过滤；每行前挂 Sunx 图标；
-        // 名称=「群组名 · 会话名」（groupId 经 /sunx/groups 反查群名，侧栏归档区同口径）
+        // 名称=「会话名 · 群组名」(2026-12-07 用户裁定「一主一副」:会话名主段在前,群组=定位副段,
+        // groupId 经 /sunx/groups 反查群名,侧栏归档区同口径;TwoPartLabel 拆段显形)
         const groupNames = new Map((groups as Array<{ id: string; name: string }>).map((g) => [g.id, g.name]));
         setSunxRows(
           rows.map((r) => {
@@ -511,7 +637,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
             const group = groupNames.get(gid) ?? (gid === DEFAULT_GROUP_ID ? t('Default group', '默认群组') : gid);
             return {
               id: r.id,
-              title: `${group} · ${name}`,
+              title: `${name} · ${group}`,
               icon: SunxIcon,
               groupId: gid,
             };
@@ -588,12 +714,15 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     );
   }, [conn]);
   const summary = whenSummary(when);
+  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
+   *  「全局 · 分隔改一主一副:项目主信息+设备定位信息(小一点暗一点)」):主段=项目名(别名回显),
+   *  副段=设备,TwoPartLabel 拆段显形(渲染位),落档 targetLabel 仍整串 */
   const wsLabel = useMemo(() => {
     const r = picked.trim();
     if (r === '' || r === 'default') return t('Default workspace', '默认工作区');
-    const b = pathBasename(r);
-    return b === 'default' || b.startsWith('sunshinex-default') ? t('Default workspace', '默认工作区') : b;
-  }, [picked]);
+    const row = rows.find((x) => x.root === r) as { name?: string; hostName?: string } | undefined;
+    return `${projectRowLabel({ root: r, name: row?.name }, t)} · ${pillDeviceLabel(r, row, t)}`; // 别名回显(2026-12-06 用户裁定)
+  }, [picked, rows]);
   const customSrc = job !== undefined ? { recurrence: job.recurrence, startAt: job.startAt } : undefined;
 
   // 预览（250ms 防抖）：调度态任一变更即按同一 buildWhen 计算下一次触发；不是每日新算 now 的锚，
@@ -622,7 +751,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   // 保存/创建钮仅在两必填项齐备时可点（2026-11-20 用户裁定：指令与调度都填了之后才能保存）
   // 2026-11-21：SUNX/通道落点必须选好目标才可保存
   const targetReady = target === 'project' || (target === 'sunx' ? sunxJid !== '' : chanId !== '' && chatId !== '');
-  const canSave = prompt.trim() !== '' && targetReady && (when.cadence !== 'weekly' || when.weekdays.length > 0);
+  const canSave = prompt.trim() !== '' && targetReady && (when.cadence !== 'week' || when.weekdays.length > 0);
 
   const save = (): void => {
     if (busy) return;
@@ -635,7 +764,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
       setError(t('Instruction is required', '指令必填'));
       return;
     }
-    if (when.cadence === 'weekly' && when.weekdays.length === 0) {
+    if (when.cadence === 'week' && when.weekdays.length === 0) {
       setError(t('Pick at least one weekday', '至少选择一个星期'));
       return;
     }
@@ -658,7 +787,12 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
         ? { target: 'sunx', targetJournalId: sunxJid, ...(sunxLabel !== '' ? { targetLabel: sunxLabel } : {}), ...(sunxGroupId !== '' ? { targetGroupId: sunxGroupId } : {}) }
         : target === 'channel'
           ? { target: 'channel', targetChannelId: chanId, targetChatId: chatId, ...(chanLabel !== '' ? { targetLabel: chanLabel } : {}), ...(chanPlatform !== '' ? { targetPlatform: chanPlatform } : {}) }
-          : { target: 'project', targetLabel: wsLabel };
+          : {
+              target: 'project',
+              ...(projSessionJid !== ''
+                ? { targetJournalId: projSessionJid, ...(projSessionLabel !== '' ? { targetLabel: projSessionLabel } : {}) }
+                : { targetLabel: wsLabel }),
+            };
     const body: ScheduleDraft = {
       name: name.trim(),
       prompt: prompt.trim(),
@@ -684,21 +818,20 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     );
   };
 
-  // Esc 层级：本面弹层（工作区/目标/强度/权限/DirPicker）先收，不连带退页；Select 自己的 Esc 在弹层内收
+  // Esc 层级：本面弹层（工作区/目标/强度/权限）先收，不连带退页；Select 自己的 Esc 在弹层内收
   useEffect(() => {
-    if (!projOpen && !modelOpen && !modeOpen && !dirOpen && !targetOpen) return;
+    if (!projOpen && !modelOpen && !modeOpen && !createOpen && !targetOpen) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       setProjOpen(false);
       setModelOpen(false);
       setModeOpen(false);
-      setDirOpen(false);
       setTargetOpen(false);
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [projOpen, modelOpen, modeOpen, dirOpen, targetOpen]);
+  }, [projOpen, modelOpen, modeOpen, createOpen, targetOpen]);
 
   const nextLabel = nextPreview !== null ? new Date(nextPreview).toLocaleString() : '—';
   const targetRows = target === 'sunx' ? (sunxRows ?? []) : (chanRows ?? []);
@@ -752,31 +885,61 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
               ...(when.cadence === 'custom' ? [{ v: 'custom', l: t('Custom (keep)', '自定义（沿用）') }] : []),
             ]}
             ariaLabel={t('Repeat', '周期')}
+            noTip
             onChange={(v) => setWhen((w) => ({ ...w, cadence: v as ScheduleCadence }))}
           />
-          {when.cadence === 'hourly' && (
+          {/* 每隔 N（2026-12-08 用户裁定「纯数字计数 >0 的数字输入框」）：仅正整数，失焦非法回落 1 */}
+          {when.cadence !== 'custom' && (
             <>
+              <span className="sx-schedule-when-inline">{t('every', '每隔')}</span>
+              <input
+                className="sx-schedule-every-input"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                aria-label={t('Every', '每隔')}
+                value={everyDraft}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  setEveryDraft(digits);
+                  const n = Number(digits);
+                  if (digits !== '' && n >= 1) setWhen((w) => ({ ...w, every: Math.min(9999, n) }));
+                }}
+                onBlur={() => setEveryDraft(String(when.every))}
+              />
+            </>
+          )}
+          {when.cadence === 'minute' && (
+            <span className="sx-schedule-when-inline">{t('minutes', '分钟')}</span>
+          )}
+          {when.cadence === 'hour' && (
+            <>
+              <span className="sx-schedule-when-inline">{t('hours', '小时')}</span>
               <span className="sx-schedule-when-inline">{t('at minute', '第')}</span>
               <Select
                 className="sx-schedule-dd sx-schedule-dd-num"
                 value={pad2(when.minute)}
                 options={MINUTE_OPTIONS}
                 ariaLabel={t('Minute', '分钟')}
+                noTip
                 onChange={(v) => setWhen((w) => ({ ...w, minute: Number(v) }))}
               />
               <span className="sx-schedule-when-inline">{t('past the hour', '分钟')}</span>
             </>
           )}
-          {when.cadence === 'daily' && (
-            <TimeSelects
-              hour={when.hour}
-              minute={when.minute}
-              onHour={(v) => setWhen((w) => ({ ...w, hour: v }))}
-              onMinute={(v) => setWhen((w) => ({ ...w, minute: v }))}
-            />
-          )}
-          {when.cadence === 'weekly' && (
+          {when.cadence === 'day' && (
             <>
+              <span className="sx-schedule-when-inline">{t('days', '天')}</span>
+              <TimeSelects
+                hour={when.hour}
+                minute={when.minute}
+                onHour={(v) => setWhen((w) => ({ ...w, hour: v }))}
+                onMinute={(v) => setWhen((w) => ({ ...w, minute: v }))}
+              />
+            </>
+          )}
+          {when.cadence === 'week' && (
+            <>
+              <span className="sx-schedule-when-inline">{t('weeks', '周')}</span>
               <WeekdaySelect value={when.weekdays} onChange={(days) => setWhen((w) => ({ ...w, weekdays: days }))} />
               <TimeSelects
                 hour={when.hour}
@@ -786,16 +949,11 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
               />
             </>
           )}
-          {when.cadence === 'monthly' && (
+          {when.cadence === 'month' && (
             <>
-              <Select
-                className="sx-schedule-dd sx-schedule-dd-day"
-                value={String(when.dayOfMonth)}
-                options={DAY_OPTIONS}
-                ariaLabel={t('Day of month', '日')}
-                onChange={(v) => setWhen((w) => ({ ...w, dayOfMonth: Number(v) }))}
-              />
-              <span className="sx-schedule-when-inline">{t('day', '日')}</span>
+              <span className="sx-schedule-when-inline">{t('months', '月')}</span>
+              {/* 几号=1..31 多选换行网格（2026-12-07 用户裁定「显示成 1、3、4日，支持多选」） */}
+              <MonthDayGrid value={when.daysOfMonth} onChange={(days) => setWhen((w) => ({ ...w, daysOfMonth: days }))} />
               <TimeSelects
                 hour={when.hour}
                 minute={when.minute}
@@ -855,18 +1013,22 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     type="button"
                     className="composer-pill"
                     aria-label={t('Workspace', '工作区')}
+                    data-tip={wsLabel}
                     aria-expanded={projOpen}
                     onClick={() => {
                       setProjQuery('');
+                      setProjSessRows(null); // 根可能被改选——会话清单缓存作废
+                      setProjSessOpen(false); // 与指定会话弹层互斥（2026-12-07 用户裁定）
                       setProjOpen((v) => !v);
                     }}
                   >
-                    <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
-                    <span className="pill-label">{wsLabel}</span>
+                    {/* 图标随选中分流(2026-12-07 用户裁定):默认锚/本地 Monitor/远程 Cloud */}
+                    {picked.trim() !== '' && picked.trim() !== 'default' && isRemoteRoot(picked.trim()) ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
+                    <span className="pill-label"><TwoPartLabel text={wsLabel} /></span>
                     <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                   {projOpen && (
-                    <WelcomeProjectPop
+                    <ProjectSelect
                       rows={rows}
                       picked={picked}
                       query={projQuery}
@@ -875,17 +1037,26 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                         setPicked(root);
                         setProjOpen(false);
                       }}
-                      onBrowse={() => void browseFolder()}
+                      conn={conn}
+                      onCreateProject={() => setCreateOpen(true)}
+                      onRenamed={refreshRows}
+                      onOpenRemoteHostSettings={() => openSettingsPane('remote')}
                       hint={hint}
                       projRef={projRef}
                     />
                   )}
-                  {dirOpen && (
-                    <div className="modal-overlay" onClick={() => setDirOpen(false)}>
-                      <div className="modal-body" onClick={(e) => e.stopPropagation()}>
-                        <DirPicker conn={conn} showManual={false} onCancel={() => setDirOpen(false)} onConfirm={registerFolder} />
-                      </div>
-                    </div>
+                  {/* 创建项目弹窗(组件一;conn=整只 Connection 满足 ProjectCreateConn):成功回抛
+                      =收编选中+清单静默回源(欢迎页/NewSunxDialog 同口径) */}
+                  {createOpen && (
+                    <ProjectCreateDialog
+                      conn={conn}
+                      onConfirm={(root) => {
+                        setCreateOpen(false);
+                        adoptWorkspace(root);
+                        refreshRows();
+                      }}
+                      onCancel={() => setCreateOpen(false)}
+                    />
                   )}
                 </div>
               ) : (
@@ -894,6 +1065,15 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     type="button"
                     className="composer-pill sx-schedule-target-pill"
                     aria-label={target === 'sunx' ? t('Sunx session', 'Sunx 会话') : t('Channel chat', '通道聊天')}
+                    data-tip={
+                      target === 'sunx'
+                        ? sunxLabel !== ''
+                          ? sunxLabel
+                          : t('Select Sunx session', '选择 Sunx 会话')
+                        : chanLabel !== ''
+                          ? chanLabel
+                          : t('Select channel chat', '选择通道聊天')
+                    }
                     aria-expanded={targetOpen}
                     onClick={() => {
                       setTargetQuery('');
@@ -911,13 +1091,15 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                       return Icon !== undefined ? <Icon size={16} strokeWidth={1.75} aria-hidden="true" /> : <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />;
                     })()}
                     <span className="pill-label">
-                      {target === 'sunx'
-                        ? sunxLabel !== ''
-                          ? sunxLabel
-                          : t('Select Sunx session', '选择 Sunx 会话')
-                        : chanLabel !== ''
-                          ? chanLabel
-                          : t('Select channel chat', '选择通道聊天')}
+                      <TwoPartLabel
+                        text={target === 'sunx'
+                          ? sunxLabel !== ''
+                            ? sunxLabel
+                            : t('Select Sunx session', '选择 Sunx 会话')
+                          : chanLabel !== ''
+                            ? chanLabel
+                            : t('Select channel chat', '选择通道聊天')}
+                      />
                     </span>
                     <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
@@ -935,6 +1117,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                             : t('No bound channel chats', '暂无已绑定的通道聊天')
                           : t('No matches', '无匹配项')
                       }
+                      pickedId={target === 'sunx' ? sunxJid : `${chanId}:${chatId}`}
                       onPick={(id) => {
                         if (target === 'sunx') {
                           const row = (sunxRows ?? []).find((r) => r.id === id);
@@ -954,6 +1137,74 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                           }
                         }
                         setTargetOpen(false);
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+              {/* 指定会话（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：可选——缺省每次
+                  新建会话；选定后定时发该已有会话（忙=steer 排队不丢） */}
+              {target === 'project' && (
+                <div className="pill-anchor sx-schedule-ws-anchor sx-schedule-projsess-anchor">
+                  <button
+                    type="button"
+                    className="composer-pill"
+                    aria-label={t('Target session', '指定会话')}
+                    data-tip={
+                      projSessionJid !== ''
+                        ? projSessionLabel !== ''
+                          ? projSessionLabel
+                          : t('Pinned session', '已选会话')
+                        : t('New session each run', '每次新建会话')
+                    }
+                    aria-expanded={projSessOpen}
+                    onClick={() => {
+                      setProjSessQuery('');
+                      setProjSessRows(null);
+                      setProjOpen(false); // 与工作区弹层互斥（2026-12-07 用户裁定）
+                      setProjSessOpen((v) => !v);
+                    }}
+                  >
+                    <FileText size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="pill-label">
+                      <TwoPartLabel
+                        text={projSessionJid !== ''
+                          ? projSessionLabel !== ''
+                            ? projSessionLabel
+                            : t('Pinned session', '已选会话')
+                          : t('New session each run', '每次新建会话')}
+                      />
+                    </span>
+                    <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                  {projSessOpen && (
+                    <TargetPickPop
+                      ariaLabel={t('Target session', '指定会话')}
+                      placeholder={t('Filter sessions…', '筛选会话…')}
+                      query={projSessQuery}
+                      onQuery={setProjSessQuery}
+                      rows={[
+                        { id: '', title: t('New session each run', '每次新建会话') },
+                        ...(projSessRows ?? []),
+                      ]}
+                      empty={
+                        picked.trim() === '' || picked.trim() === 'default'
+                          ? t('Pick a concrete workspace first', '请先选择具体工作区')
+                          : (projSessRows ?? []).length === 0
+                            ? t('No sessions in this workspace', '该工作区暂无会话')
+                            : t('No matches', '无匹配项')
+                      }
+                      pickedId={projSessionJid}
+                      onPick={(id) => {
+                        if (id === '') {
+                          setProjSessionJid('');
+                          setProjSessionLabel('');
+                        } else {
+                          const row = (projSessRows ?? []).find((r) => r.id === id);
+                          setProjSessionJid(id);
+                          setProjSessionLabel(row?.title ?? id);
+                        }
+                        setProjSessOpen(false);
                       }}
                     />
                   )}

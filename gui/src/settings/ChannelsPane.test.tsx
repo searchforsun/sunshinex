@@ -99,8 +99,8 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(putChannels).toHaveBeenCalledTimes(1));
     const savedRow = (putChannels.mock.calls[0]![0] as ChannelConfigMsg[])[0]!;
-    // id 随机生成(2026-11-22 用户裁定「feishu-1 太草率,应该 feishu-{随机字符}」)
-    expect(savedRow.id).toMatch(/^telegram-[a-z0-9]{5}$/);
+    // id 随机生成(2026-12-08 用户裁定「所有随机 id 统一 前缀_UUIDv4」——平台即前缀,2026-11-22 5 位尾方言退役)
+    expect(savedRow.id).toMatch(/^telegram_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(savedRow.platform).toBe('telegram');
     expect(savedRow.name).toBe('我的TG');
     expect(savedRow.secret).toBe('tok-secret');
@@ -133,7 +133,8 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     expect(((await screen.findByLabelText(bi('App name', '应用名称'))) as HTMLInputElement).value).toBe('我的TG');
     expect((screen.getByRole('button', { name: bi('Platform', '平台') }) as HTMLButtonElement).disabled).toBe(true);
     await openAdvanced(); // 工作区/权限模式在高级折叠(2026-11-29 C 端化)
-    expect((screen.getByLabelText(bi('Workspace', '工作区')) as HTMLInputElement).value).toBe('D:/proj/a');
+    // 工作区=sunx 同款 pill 选择条(2026-12-07 用户裁定「用 sunx 样式」):高级折叠内条在场
+    expect(screen.getByLabelText(bi('Workspace project', '工作区项目'))).toBeDefined();
     expect(screen.getByRole('button', { name: bi('Access mode', '权限模式') }).textContent).toContain('Accept edits');
     // 回显已存 secret（缺省密文形态）
     const tokenInput = () => screen.getByLabelText(bi('Bot Token', 'Bot Token')) as HTMLInputElement;

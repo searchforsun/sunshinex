@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { t } from '../i18n';
 import { contextWindowEnv } from '../config/termination-config';
 import { parseEffort, buildFallbackSequence, isUnsupportedEffortError } from './effort';
-import { extractUsage, extractPromptTokens, extractCacheTokens } from './usage';
+import { extractUsage, extractPromptTokens, extractCacheTokens, extractCompletionTokens } from './usage';
 import { toWireMessages, toWireTools, parseChatResult } from './wire';
 import { resolveImageRefs } from './image-ref';
 import type { RequestParams } from './request-params';
@@ -20,7 +20,7 @@ function isUnsupportedCacheKeyError(status: number, detail: string): boolean {
 
 // 四件原路径再导出（防既有导入点漂移）：值符号与类型符号各自走 export / export type
 export { EFFORT_ORDER, parseEffort, buildFallbackSequence, isUnsupportedEffortError } from './effort';
-export { extractUsage, extractPromptTokens, extractCacheTokens } from './usage';
+export { extractUsage, extractPromptTokens, extractCacheTokens, extractCompletionTokens } from './usage';
 export { toWireMessages, toWireTools, parseChatResult } from './wire';
 export { ModelRouter } from './router';
 export type { RouteHint } from './router';
@@ -32,6 +32,11 @@ export interface UsageHooks {
   onPrompt?: (tokens: number) => void;
   /** prompt 缓存命中 tokens（OpenAI 标准 usage.prompt_tokens_details.cached_tokens；端点不回传则永不触发） */
   onCache?: (tokens: number) => void;
+  /** 输出 tokens（OpenAI 标准 usage.completion_tokens；token 速度分子。端点不回传则永不触发） */
+  onCompletion?: (tokens: number) => void;
+  /** 本请求首个增量到达（content/reasoning/tool_call 任一，每请求至多一次；仅流式路触发——
+   *  TTFT=请求发出→本钩子，由调用方持请求起点计时。非流式轮整响应一次到达，无 TTFT 语义） */
+  onFirstDelta?: () => void;
   /** 思考增量（SSE reasoning_content / reasoning 键）；端点不回传则永不触发 */
   onReasoning?: (delta: string) => void;
 }
@@ -245,6 +250,7 @@ export class OpenAIAdapter implements ModelAdapter {
   private emitUsage(data: unknown, hooks?: UsageHooks): void {
     hooks?.onCache?.(extractCacheTokens(data));
     hooks?.onPrompt?.(extractPromptTokens(data));
+    hooks?.onCompletion?.(extractCompletionTokens(data));
     hooks?.onUsage?.(extractUsage(data));
   }
 
@@ -306,6 +312,12 @@ export class OpenAIAdapter implements ModelAdapter {
       const shards = new Map<number, { id?: string; name?: string; args: string }>();
       let finish: ChatResult['finish'] = 'stop';
       const decoder = new TextDecoder();
+      let firstDeltaFired = false;
+      const fireFirstDelta = (): void => {
+        if (firstDeltaFired) return;
+        firstDeltaFired = true;
+        hooks?.onFirstDelta?.();
+      };
       for await (const chunk of resp.body) {
         buffer += decoder.decode(chunk, { stream: true });
         const frames = buffer.split('\n\n');
@@ -330,14 +342,18 @@ export class OpenAIAdapter implements ModelAdapter {
               const d = choice?.delta;
               const reason = d?.reasoning_content ?? d?.reasoning;
               if (reason) {
+                fireFirstDelta();
                 reasoningFull += reason;
                 hooks?.onReasoning?.(reason);
               }
               if (d?.content) {
+                fireFirstDelta();
                 full += d.content;
                 onDelta(d.content);
               }
-              for (const tc of d?.tool_calls ?? []) {
+              const toolShards = d?.tool_calls ?? [];
+              if (toolShards.length > 0) fireFirstDelta();
+              for (const tc of toolShards) {
                 const shard = shards.get(tc.index) ?? { args: '' };
                 if (tc.id !== undefined) shard.id = tc.id;
                 if (tc.function?.name !== undefined) shard.name = tc.function.name;
@@ -351,6 +367,8 @@ export class OpenAIAdapter implements ModelAdapter {
               if (ptokens > 0) hooks?.onPrompt?.(ptokens);
               const usage = extractUsage(ev);
               if (usage > 0) hooks?.onUsage?.(usage);
+              const ctokens = extractCompletionTokens(ev);
+              if (ctokens > 0) hooks?.onCompletion?.(ctokens);
             } catch {
               // 非 JSON 的 data 行（服务端注释/心跳）忽略，不中断流
             }

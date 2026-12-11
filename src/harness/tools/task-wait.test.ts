@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { TaskRegistry } from '../tasks';
-import { TaskBoard, dispatchTag } from '../../taskboard/board';
+import { TaskBoard } from '../../taskboard/board';
 import { TeamStore } from '../../taskboard/store';
 import { AgentTeamRegistry, MemoryAgentTeamStore } from '../../taskboard/team-registry';
 import { makeAgentTeamTaskWaitTool, makeTaskStatusTool, makeTaskWaitTool } from './task-wait';
@@ -179,27 +179,26 @@ test('task_wait 子智能体任务：回执 [conclusion] 结论全文', async ()
   }
 });
 
-test('task_wait 板任务原生 id 归一：tN/delegationId 形态命中派发台账条目(2026-10-19 真机「t5,t6,t7,t8 全量报错」回归)', async () => {
+test('task_wait 前缀截抄 id 归一：统一 id ≥8 字符前缀命中台账条目(2026-10-19 真机「t5,t6,t7,t8 全量报错」回归的归一面,2026-12-08 统一 id 形态)', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-taskwait-board-'));
   try {
     const tasks = new TaskRegistry(path.join(root, 'data'));
-    // 真实派发登记形态(teammate.ts execute):submit label='task-t5' → 台账 id=task-t5-<ts>-<rand>
+    // 统一 id(2026-12-08 前缀_UUIDv4):台账 id=task_<uuid>,label 不再进 id——截抄形态=自身 id 前缀
     const a = tasks.submit({ kind: 'subagent', label: 'task-t5' });
     const b = tasks.submit({ kind: 'subagent', label: 'task-t6' });
     tasks.append(a.id, '[conclusion] t5 done\n');
     tasks.finish(a.id, 'done');
     tasks.append(b.id, '[conclusion] t6 done\n');
     tasks.finish(b.id, 'done');
-    const r = await makeRegistry(tasks).execute('task_wait', { taskIds: ['t5', 'task-t6'], timeoutSeconds: 60 }, stubSafety);
-    assert.ok(r.ok, `板 id 归一命中，实际 ${r.ok ? '' : r.error?.message}`);
+    const r = await makeRegistry(tasks).execute('task_wait', { taskIds: [a.id.slice(0, 12), b.id], timeoutSeconds: 60 }, stubSafety);
+    assert.ok(r.ok, `id 归一命中，实际 ${r.ok ? '' : r.error?.message}`);
     if (r.ok) {
-      assert.match(r.value.stdout, /task-t5-/, '回执含 t5 派发台账条目');
-      assert.match(r.value.stdout, /task-t6-/, '回执含 t6 派发台账条目');
+      assert.match(r.value.stdout, /task_[0-9a-f]{8}-/, '回执含统一 id 台账条目');
       assert.match(r.value.stdout, /all target tasks finished \(2\)/);
     }
-    // 无派发条目的板 id 仍 INVALID_ARG 附现存清单
-    const bad = await makeRegistry(tasks).execute('task_wait', { taskIds: ['t7'], timeoutSeconds: 0 }, stubSafety);
-    assert.ok(!bad.ok, '未派发板 id 仍报错');
+    // 无派发条目的 id 仍 INVALID_ARG 附现存清单
+    const bad = await makeRegistry(tasks).execute('task_wait', { taskIds: ['t7'] }, stubSafety);
+    assert.ok(!bad.ok, '未派发 id 仍报错');
     assert.match(bad.error.message, /Unknown task id: t7/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -682,7 +681,7 @@ test('task_status status 参数：默认 running；done/stopped/all 分档查历
   }
 });
 
-test('agent_team_task_wait 板终态回执 → markBoardReceipted 命中 dispatchTag 台账行', async () => {
+test('agent_team_task_wait 板终态回执 → markBoardReceipted 命中板 id 本名台账行(2026-12-08 统一 id)', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'twb-'));
   try {
     const tasks = new TaskRegistry(path.join(root, 'data'));
@@ -727,8 +726,8 @@ test('agent_team_task_wait 板终态回执 → markBoardReceipted 命中 dispatc
     const created = board.create({ teamId, title: 'BoardDone', spec: 's' });
     assert.ok(created.ok);
     const boardId = created.value.taskId;
-    // teammate execute 登记口径：boardDispatch 台账行 label=dispatchTag(板 id)
-    const ledger = tasks.submit({ kind: 'subagent', label: dispatchTag(boardId), boardDispatch: true, ownerRun: 'fork:m1' });
+    // teammate execute 登记口径：boardDispatch 台账行 label=板 id 本名(2026-12-08 统一 id)
+    const ledger = tasks.submit({ kind: 'subagent', label: boardId, boardDispatch: true, ownerRun: 'fork:m1' });
     await new Promise((r) => setImmediate(r));
     const registry = new ToolRegistry();
     registry.register(makeAgentTeamTaskWaitTool(tasks, board));
@@ -742,7 +741,7 @@ test('agent_team_task_wait 板终态回执 → markBoardReceipted 命中 dispatc
       await new Promise((r) => setImmediate(r));
     }
     assert.equal(board.snapshot().tasks[boardId]!.status, 'success');
-    // 板侧终态回执 → dispatchTag 标签匹配台账行置 receipted
+    // 板侧终态回执 → 板 id 标签匹配台账行置 receipted
     const settled = await registry.execute('agent_team_task_wait', { taskIds: [boardId], timeoutSeconds: 1 }, stubSafety);
     assert.ok(settled.ok);
     if (settled.ok) {

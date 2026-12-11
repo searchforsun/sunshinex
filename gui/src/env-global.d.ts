@@ -21,6 +21,9 @@ interface Window {
     /** 外部拖拽落盘路径(2026-11-14 资源管理器拖文件/文件夹进输入框):webUtils.getPathForFile
      *  preload 侧单点(渲染层 Electron ≥32 拿不到 File.path);浏览器态/旧壳缺席 */
     dropPath?: (file: File) => string;
+    /** 语音听写(2026-12-05 桌面实时听写):唤起 Windows 语音键入(Win+H)——系统面板往焦点
+     *  输入框逐字打字,零配置;旧壳缺席(消费面 ?. 容忍,回退厂商批量转写) */
+    voiceDictate?: () => void;
   };
 }
 

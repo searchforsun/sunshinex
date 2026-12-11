@@ -129,3 +129,61 @@ describe('ComposerPillsLeft 终端入口钮(2026-11-10 移左簇完全访问右�
     expect(screen.queryByRole('button', { name: 'toggle terminal dock' })).toBeNull();
   });
 });
+
+describe('TerminalDock 页签拖动重排(2026-12-04 用户裁定「拖动排序要顺滑」+「下栏无法拖动」报障)', () => {
+  const dt = (): DataTransfer => ({ setData: vi.fn(), effectAllowed: '', dropEffect: '' } as unknown as DataTransfer);
+  const mountDock = (tabs: Array<{ uid: string; name: string }>): HTMLElement[] => {
+    seed('s1', tabs);
+    const { container } = render(
+      <TerminalDock conn={CONN} sessionId="s1" root="/w/demo" ptyIdFor={() => undefined} onPtyAllocated={() => {}} onCloseTab={() => {}} onHide={() => {}} onHeightChange={() => {}} />,
+    );
+    return [...container.querySelectorAll<HTMLElement>('.terminal-dock-tab')];
+  };
+  const savedUids = (): string[] => {
+    const all = JSON.parse(localStorage.getItem(LS_SESSIONS)!) as { s1: { tabs: Array<{ uid: string }> } };
+    return all.s1.tabs.map((x) => x.uid);
+  };
+
+  it('dragstart→dragover 活移落点(让位态激活)→drop 落本地 tabs 序并随既有 effect 落档', () => {
+    const tabs = mountDock([
+      { uid: 'dock-term-1', name: '终端1' },
+      { uid: 'dock-term-2', name: '终端2' },
+      { uid: 'dock-term-3', name: '终端3' },
+    ]);
+    fireEvent.dragStart(tabs[0]!, { dataTransfer: dt() });
+    fireEvent.dragOver(tabs[2]!, { dataTransfer: dt() });
+    expect((tabs[1] as HTMLElement).style.transition).toContain('transform'); // 让位预览在场
+    fireEvent.drop(tabs[2]!, { dataTransfer: dt() });
+    const names = [...document.querySelectorAll('.terminal-dock-tab-name')].map((el) => el.textContent);
+    expect(names).toEqual(['终端2', '终端3', '终端1']); // A 落 C 位(splice 语义=落点后邻)
+    expect(savedUids()).toEqual(['dock-term-2', 'dock-term-3', 'dock-term-1']);
+  });
+
+  it('drop 允许面=整条页签条(容器级,2026-12-04 页签同款报障):松手直接落在页签条容器(源签/空隙)同样落点', () => {
+    const tabs = mountDock([
+      { uid: 'dock-term-1', name: '终端1' },
+      { uid: 'dock-term-2', name: '终端2' },
+      { uid: 'dock-term-3', name: '终端3' },
+    ]);
+    fireEvent.dragStart(tabs[0]!, { dataTransfer: dt() });
+    fireEvent.dragOver(tabs[1]!, { dataTransfer: dt() });
+    fireEvent.drop(document.querySelector('.terminal-dock-strip')!, { dataTransfer: dt() });
+    const names = [...document.querySelectorAll('.terminal-dock-tab-name')].map((el) => el.textContent);
+    expect(names).toEqual(['终端2', '终端1', '终端3']);
+  });
+
+  it('取消路径:dragstart 后未 drop 即 dragend → 顺序不变;改名进行中不可拖(draggable 关)', () => {
+    const tabs = mountDock([
+      { uid: 'dock-term-1', name: '终端1' },
+      { uid: 'dock-term-2', name: '终端2' },
+    ]);
+    fireEvent.dragStart(tabs[0]!, { dataTransfer: dt() });
+    fireEvent.dragOver(tabs[1]!, { dataTransfer: dt() });
+    fireEvent.dragEnd(tabs[0]!, { dataTransfer: dt() });
+    const names = [...document.querySelectorAll('.terminal-dock-tab-name')].map((el) => el.textContent);
+    expect(names).toEqual(['终端1', '终端2']);
+    // 改名态:页签 div draggable 关(输入框选字不误发起签拖)
+    fireEvent.doubleClick(screen.getByText('终端1'));
+    expect((screen.getByLabelText('Rename terminal tab').closest('.terminal-dock-tab') as HTMLElement).draggable).toBe(false);
+  });
+});

@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import type { Connection, SessionRow } from '../connection';
 import { SESSION_KIND_SUNX } from '../connection';
 import { relTime, withMinSpin } from '../ui-util';
-import { wsName } from '../sidebar/project-menu-util';
+import { wsName } from '../ui-util';
 import { groupIdOf } from '../group-contract';
 import { NewSunxDialog } from '../welcome/NewSunxDialog';
 import { TabRefreshButton } from './tab-bits';

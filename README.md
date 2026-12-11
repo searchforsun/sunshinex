@@ -6,12 +6,15 @@
 
 云端大模型负责推理 · 本地负责编排、执行、安全与记忆
 
-以复杂编码长任务为核心场景，TUI / GUI 双交互面，对标 Claude Code / OpenAI Codex
+以复杂编码长任务为核心场景，TUI / GUI / CLI 三面入口 + 手机远程可达，对标 Claude Code / OpenAI Codex
+
+简体中文 · [English](README.en.md)
 
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.9-339933?logo=nodedotjs&logoColor=white)](docs/PLATFORM.md)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6?logo=windows95&logoColor=white)](docs/PLATFORM.md)
+[![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/searchforsun/sunshinex/releases/tag/v1.0.0)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](CLAUDE.md)
-[![Tests](https://img.shields.io/badge/tests-2800%2B%20passing-4c1)](CLAUDE.md)
+[![Tests](https://img.shields.io/badge/tests-4800%2B%20passing-4c1)](CLAUDE.md)
 
 </div>
 
@@ -19,33 +22,47 @@
 
 ## 产品预览
 
-<p align="center">
-  <img src="docs/images/gui-welcome.png" alt="Sunshinex GUI 欢迎页" width="100%" />
-</p>
-<p align="center"><b>欢迎页</b> — 选好工作区、分支与权限档，一句话开始任务</p>
-
-<p align="center">
-  <img src="docs/images/gui-chat.png" alt="Sunshinex GUI 对话工作台" width="100%" />
-</p>
-<p align="center"><b>对话工作台</b> — 长任务流式输出，Markdown / 表格 / 代码块完整渲染，改动一键查看 Diff</p>
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/gui-workspace.png" alt="Sunshinex 工作台" width="100%" />
+      <p align="center"><b>工作台</b> — 远程项目（SSH）与本地混排；Markdown 表格 / 代码块完整渲染</p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/gui-sunx.png" alt="Sunx 编排会话" width="100%" />
+      <p align="center"><b>Sunx 编排</b> — 任务分派给子智能体，完成后自动唤醒回报；产物库归档交付物</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/gui-remote-access.png" alt="手机远程访问" width="100%" />
+      <p align="center"><b>手机远程访问</b> — 扫码直入手机版 GUI；飞书 / Telegram 通道同窗管理</p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/gui-settings-models.png" alt="设置 · 模型与供应商" width="100%" />
+      <p align="center"><b>设置 · 模型与供应商</b> — 任意 OpenAI 协议兼容供应商、算力档位与思考强度</p>
+    </td>
+  </tr>
+</table>
 
 ## 功能亮点
 
 | 功能域 | 亮点 |
 |:---|:---|
-| **三面入口，同一引擎** | TUI 第一入口，对标 Claude Code（35 个斜杠命令）<br>GUI 桌面端 / 浏览器双形态，对标 Codex 工作台<br>CLI 基础执行面——三面共用同一会话内核，会话互通 |
-| **Sunx 编排会话与群组** | 路由型编排智能体：只拆解分派，不亲自执行<br>后台子任务完成自动唤醒接续；一 Sunx 一独立持久化域<br>侧栏 SUNX 分组（群组二级树）+ 看板总览<br>群聊页向多个 Sunx 群发任务（@成员 / @全体、引用芯片、命令透传）；成员间跨 Sunx 对等消息 |
-| **GUI 工作台** | 15 类页签：对话 / Git 审查 / 任务 DAG / 子智能体转录 / PTY 终端 / 内置浏览器 / 产物库 / 记忆 / 学习技能等<br>内置浏览器支持元素拾取<br>左栏 VSCode 式目录树 + 全层级搜索 |
-| **定时任务** | daemon 级调度，到点自动派发任务；落点三种：新建项目会话 / 发已有 Sunx / 发通道绑定聊天<br>周期分钟到月度及自定义间隔，支持截止时间、停启开关、逐次执行记录<br>停运 / 休眠唤醒后到期任务只补跑一次；会话内可用自然语言创建（`create_scheduled_task`） |
-| **IM 通道接入** | 飞书 / Telegram 机器人，消息绑定会话双向收发<br>远程聊天命令 17 条（/new /stop /status /model 等），单聊群聊皆可<br>通道会话可选 Sunx 编排模式（带品性模板）；飞书侧自动权限自检 |
-| **手机远程访问** | 一键开启临时安全隧道，长期令牌链接手机扫码直入 GUI<br>单消费槽：新设备接管旧设备自动下线；链接可随时刷新/关闭<br>飞书扫码快速创建通道；弹窗实时显示手机连接态 |
-| **多 Agent 编排** | 任务板：五态流转 + 依赖 + 审批门 + 裁决<br>长驻 teammate + 外部 CLI 执行体（如 claude code）+ 定向消息<br>kill -9 崩溃可恢复 |
-| **长任务稳定可靠** | 验收修正环 + 消息排队（可编辑 / 重排 / 插队）<br>跨天 resume · rewind 回退 · fork 分叉<br>计划模式先规划后执行；Worktree 隔离并行任务 |
-| **生产级安全** | 权限三档：read-only / acceptEdits / full-access<br>审批三态（allow / deny / always）+ 破坏性命令底线拦截<br>Linux 下 Landlock 内核围栏 |
-| **记忆与知识库** | 全局 / 项目 / 会话三级记忆注入；学习技能自动沉淀<br>知识库向量检索（kb_search）<br>webfetch / websearch 联网开箱即用 |
-| **模型面** | 任意 OpenAI 协议兼容供应商；三档算力路由；思考强度七档自动降级<br>图片输入三面通用<br>checksum 门禁上下文压缩，超长会话不失真 |
-| **开放扩展** | MCP 协议兼容（热载）<br>技能多根就近遮蔽，兼容 `.claude` / `.codex` / `.cursor` / `.agents` 既有资产<br>插件治理（内置 browser-use / computer-use 样例） |
-| **一份代码，三平台** | Windows / macOS / Linux 全平台支持<br>2800+ 自动化测试 + `selfcheck` 全链路自检守护 |
+| **三面入口** | TUI / GUI / CLI 共用同一会话内核，会话互通 |
+| **Sunx 编排** | 路由型编排：分派子智能体，完成自动唤醒；重启全舰自动回活跃 |
+| **GUI 工作台** | 16 类页签 + VSCode 式目录树：对话、审查、终端、浏览器、产物库一体 |
+| **手机远程访问** | 扫码直入手机版 GUI；自定义域名永久链接 |
+| **远程工作区** | SSH 远程目录当本地用，远程机零网络监听 |
+| **定时任务** | 到点自动派发；「每隔 N」周期；自然语言创建 |
+| **IM 通道** | 飞书 / Telegram 机器人双向收发与远程命令 |
+| **多 Agent 编排** | 任务板 + 审批门 + 长驻 teammate；崩溃可恢复 |
+| **长任务可靠** | 验收修正环 + 消息排队 + resume / rewind / fork；Worktree 隔离 |
+| **生产级安全** | 权限三档 + 审批三态 + Landlock；隧道鉴权；SSH 指纹钉扎 |
+| **记忆与知识库** | 三级记忆 + 学习技能沉淀 + 向量检索 + 联网工具 |
+| **模型面** | 任意 OpenAI 协议兼容供应商；三档算力路由与七档思考强度；图片输入 |
+| **开放扩展** | MCP + 技能多根遮蔽 + 插件治理 |
+| **三平台** | Windows / macOS / Linux；4800+ 自动化测试守护 |
 
 ## 架构
 
@@ -72,7 +89,7 @@ graph LR
 
 ```bash
 # ① GitHub Release 直装（推荐）
-npm install -g https://github.com/searchforsun/sunshinex/releases/download/v0.8.0/sunshinex-agent-0.8.0.tgz
+npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.0.0/sunshinex-agent-1.0.0.tgz
 
 # ② npm registry
 npm install -g sunshinex-agent
@@ -124,6 +141,7 @@ sunshinex --mode=acceptEdits   # 权限模式（read-only / acceptEdits / full-a
 | `docs/PLATFORM.md` | 平台兼容性与部署条件（三平台矩阵） |
 | `docs/ROADMAP.md` | 开发路线图 |
 | `docs/PLUGIN-DEV.md` | 插件开发指南 |
+| `docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md` | 手机远程访问·自定义域名（Cloudflare 命名隧道）永久链接配置 |
 | `MANUAL.md` | 使用手册（CLI + TUI：命令、快捷键、权限模式、配置全表） |
 | `MANUAL-GUI.md` | GUI 使用手册（桌面壳/浏览器） |
 | `CLAUDE.md` | AI 协作规范（完整目录结构 / 编码规范 / 架构约定） |

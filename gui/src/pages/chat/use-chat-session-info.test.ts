@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { Connection } from '../../connection';
-import type { ConfigChangedInfo } from '../../settings/use-config-changed';
+import type { ConfigChangedInfo } from '../../use-config-changed';
 import type { ChatState } from '../../chat-reducer';
 import { useChatSessionInfo } from './use-chat-session-info';
 

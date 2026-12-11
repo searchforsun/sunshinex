@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { WorkspaceRow } from '../connection';
 import { loadStoredMap, pathBasename, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
 import { t } from '../i18n';
@@ -6,7 +7,16 @@ import { readUsageStats } from '../usage-stats';
 import { useSessionInfoCards } from '../session-info-cards';
 import { zoomScale } from '../ui-zoom';
 import { isTouchMode } from '../touch-hover';
-import { Archive, Check, CircleHelp, Clock, Copy, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Pin } from 'lucide-react';
+import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
+import { CardCopy, RemoteStatusBadge } from '../components/project-row-ui';
+import { Archive, Check, CircleHelp, Cloud, Clock, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Pin, Server } from 'lucide-react';
+import {
+  ENTITY_DRAG_MIME,
+  formatEntityMdLink,
+  registerSessionMetaHint,
+  serializeEntityDrag,
+  type EntityRef,
+} from '../pages/chat/entity-ref';
 
 /** ProjectMenu 纯助手层（D32 中口径件批 PM-1 平移源,行为零变化）:
  *  模糊匹配/添加工作区图标/已读持久化/显示名与统计行/工作区可见性。 */
@@ -40,49 +50,6 @@ export function listShallowEqual<T extends object>(a: readonly T[] | null, b: re
     }
   }
   return true;
-}
-
-/** 添加工作区图标(2026-10-22 用户裁定定稿):正常文件夹(带页耳)右上角截断,+ 填充缺口,
- *  + 上侧与文件夹图标上侧(页耳顶 y=3)齐平 */
-export function FolderAddIcon({ size = 16, strokeWidth = 1.75 }: { size?: number; strokeWidth?: number }): JSX.Element {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M22 10.5V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.89L10.25 5.5a2 2 0 0 0 1.66.9H13" />
-      <path d="M18.75 1.5v5.5" />
-      <path d="M15.5 4.25h6.5" />
-    </svg>
-  );
-}
-
-/** 附加面板 + 钮图标(2026-10-23 用户裁定:沿用新建项目图标同款笔形——圆帽粗描 SVG,
- *  退役文本字符「+」;居中十字,stroke 2 与 FolderAddIcon 同语言) */
-export function PlusAddIcon({ size = 16, strokeWidth = 2 }: { size?: number; strokeWidth?: number }): JSX.Element {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 5.5v13" />
-      <path d="M5.5 12h13" />
-    </svg>
-  );
 }
 
 /** G14.195 已读会话持久化(localStorage `sunshinex.seen-sessions`):id → 最近已读 updatedAt。
@@ -172,10 +139,6 @@ export function stampSeen(
 }
 
 /** 遗留档(无 root)显示名:去尾部 hash、dash→空格——slug 是给机器的,人读的是路径词 */
-function legacyName(slug: string): string {
-  return slug.replace(/-[0-9a-f]{8}$/i, '').replace(/-/g, ' ');
-}
-
 /** G14.115 RECENTS 分页显形:默认 10 条(约近 3 天窗),「显示更多」步进 10,上限=全量;收起复位 */
 export const RECENT_VISIBLE_DEFAULT = 10;
 export const RECENT_VISIBLE_STEP = 10;
@@ -239,8 +202,9 @@ function ArchiveConfirmButton(props: {
  *  2026-10-27 增补:rootPath=所属项目根路径(名下细分割线后换行展示);
  *  2026-11-22 用户裁定:chatId=平台聊天会话标识(飞书 oc_ 等)——在场时替代根路径行
  *  (聊天图标+id+复制钮,「hover 显示飞书会话 id,可复制」);
- *  2026-11-24 用户裁定:chatTitle=聊天名称(单聊=聊天人名称,群聊=群聊名称)——**替代 chatId
- *  显示**(id 复制仍走行 ⋯ 菜单;chatTitle 缺席回落 chatId 旧行,旧会话兜底) */
+ *  2026-11-24 用户裁定:chatTitle=聊天名称(单聊=聊天人名称,群聊=群聊名称);
+ *  2026-12-07 用户裁定:卡内聊天行退役(「hover 不要显示聊天名」——聊天名已在侧栏通道行副段),
+ *  chatTitle 仅随档透传保留(数据面不动),chatId 仍参与根路径复制钮文案分叉 */
 interface SessionRowInfo {
   readonly branch?: string;
   readonly runs?: number;
@@ -251,6 +215,16 @@ interface SessionRowInfo {
   readonly chatTitle?: string;
   /** SUNX 所属群组名（2026-11-28 五轮裁定「sunx hover 信息增加群组信息,群组图标+名称」） */
   readonly group?: string;
+  /** remote 行主机显示名(remote-workspace-ssh Task 14):仅项目组行可携(WorkspaceRow.hostName
+   *  透传);Sunx/最近行无主机档案,经 root 谓词给「远程工作区」通用标 */
+  readonly hostName?: string;
+  /** remote 行设备地址(公共项目组件 C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」;
+   *  2026-12-07 追加「设备/地址分两行」):档案 host 串(user@hostname/ip),ProjectMenu 按
+   *  remoteHosts join 合成透传;缺席=无地址行 */
+  readonly deviceAddr?: string;
+  /** remote 行连接状态(2026-12-07 用户裁定「hover 信息也显示连接状态」):池观测投影
+   *  (ready/idle/connecting/error),ProjectMenu 按 remoteHosts join 合成透传;缺席=无状态标 */
+  readonly deviceState?: 'ready' | 'idle' | 'connecting' | 'error';
 }
 
 /** 会话行悬浮卡(2026-10-26 用户裁定,文本 data-tip 退役):固定宽 280,仅应用宽度不够时收缩
@@ -271,16 +245,31 @@ function SessionHoverCard(props: {
   // 低应用宽度不越视口:余量不足时收缩,下限 120(2026-10-27 用户裁定「不要超出视口」)
   const avail = (window.innerWidth - props.anchor.menuRight - 12) / z;
   const width = Math.max(120, Math.min(280, avail));
-  const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group } = props.info;
-  // 聊天名称行(2026-11-24 用户裁定「会话 id 换成显示聊天名称」):chatTitle 在场=显示名称
-  // (截断风险 data-tip 全名;id 复制走行 ⋯ 菜单不设复制钮);缺席=回落 chatId 旧行(带复制)
+  const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group, hostName, deviceAddr, deviceState } = props.info;
+  // 远程 root 面(Task 14;2026-12-07 云图标):root 谓词判定(禁手拼 startsWith)——远程行卡=Cloud 图标+主机行
+  // (主机名缺=「远程工作区」通用标,Sunx/最近行同权);路径剥壳显示远端绝对路径,复制仍 URI 原样
+  const remote = rootPath !== undefined && rootPath !== '' && isRemoteRoot(rootPath);
+  let remotePath = rootPath;
+  if (remote && rootPath !== undefined) {
+    try {
+      remotePath = parseRemoteRoot(rootPath).path;
+    } catch {
+      remotePath = rootPath; // 谓词过而解析炸=配置畸变,原样兜底不渲染空行
+    }
+  }
+  const hostLabel = hostName !== undefined && hostName !== '' ? hostName : t('Remote workspace', '远程工作区');
+  // 设备归属行(C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」;2026-12-07 云图标):Cloud+主机名·用户@IP
+  // (地址=档案 host 串,缺席只显主机名);路径行回归纯路径(主机归属不再拼进路径行,免重复)
+  // 聊天名行(2026-12-08 用户裁定「群组名称应该是群组的图标加上名称,单独一行,不是后面副标题
+  // 显示」:头行副段混排退役,聊天/群名=MessagesSquare 图标+名称独立行,旧形态回归;侧栏行副段
+  // 不受影响);chatId 仍参与根路径复制钮文案分叉
   const chatName = chatTitle !== undefined && chatTitle !== '' ? chatTitle : chatId;
   // 用量统计开关(2026-11-14):关=悬停卡隐轮次步数行
   const usageOn = readUsageStats();
   const stats: string[] = [];
   if (usageOn && runs !== undefined) stats.push(t(`${runs} run${runs === 1 ? '' : 's'}`, `${runs} 轮`));
   if (usageOn && steps !== undefined) stats.push(t(`${steps} step${steps === 1 ? '' : 's'}`, `${steps} 步`));
-  return (
+  const card = (
     <div
       className="sx-sess-card"
       style={{ left: (props.anchor.menuRight + 4) / z, top: (props.anchor.top + props.anchor.height / 2) / z, width }}
@@ -296,8 +285,8 @@ function SessionHoverCard(props: {
           2026-11-11 用户裁定:路径行补文件夹图标(与分支/轮次行同语言);
           2026-11-22 用户裁定:通道行 chatId+工作区**两行并存**(工作区行=完整 workspace 目录+
           复制——「既要显示会话 id,也要显示工作目录」),非通道行回落单根路径行;
-          2026-11-24 用户裁定:聊天行显示**聊天名称**(chatTitle,单聊人名/群聊群名),缺席回落
-          chatId+复制钮旧行(旧会话兜底) */}
+          2026-12-08 用户裁定:聊天/群名行回归独立行(「群组的图标加上名称,单独一行,不是后面
+          副标题显示」);chatId 保留为根路径复制钮文案分叉+行 ⋯ 菜单复制 */}
       {/* SUNX 所属群组行（2026-11-28 五轮裁定「hover 信息增加群组信息,群组图标+名称」）：
           群组图标+群名,紧随会话名,通道行/普通行不传不显 */}
       {group !== undefined && group !== '' && (
@@ -309,6 +298,7 @@ function SessionHoverCard(props: {
           </div>
         </>
       )}
+      {/* 聊天/群名行(独立行:群组图标+名称;chatTitle 缺席回落 chatId+复制钮,旧会话兜底) */}
       {chatName !== undefined && chatName !== '' && (
         <>
           <div className="sx-sess-card-divider" role="separator" />
@@ -321,12 +311,34 @@ function SessionHoverCard(props: {
           </div>
         </>
       )}
+      {/* 远程两行+状态标(2026-12-07 用户裁定):①设备行=Cloud+设备名,右贴统一状态标
+          (RemoteStatusBadge:状态图标+文字,与设置卡/设备下拉同款);②地址行=Server 图标+
+          档案地址串(user@ip)——「三个同样图标换一下:文件行文件图标,设备行云,地址行 Server」。
+          路径行回 Folder(文件还是文件图标) */}
+      {remote && (
+        <>
+          {/* 分割线(2026-12-08 用户裁定「第一个也加上一个分割线」:头行下首行(设备行)与其余
+              行同形,群组/聊天/路径行都带分隔,设备行不例外) */}
+          <div className="sx-sess-card-divider" role="separator" />
+          <div className="sx-sess-card-row">
+            <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{hostLabel}</span>
+            {deviceState !== undefined && <RemoteStatusBadge state={deviceState} title={props.info.deviceAddr} />}
+          </div>
+          {deviceAddr !== undefined && deviceAddr !== '' && (
+            <div className="sx-sess-card-row">
+              <Server size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>{deviceAddr}</span>
+            </div>
+          )}
+        </>
+      )}
       {rootPath !== undefined && rootPath !== '' && (
         <>
           <div className="sx-sess-card-divider" role="separator" />
           <div className="sx-sess-card-path">
             <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{rootPath}</span>
+            <span>{remote ? (remotePath ?? rootPath) : rootPath}</span>
             <CardCopy text={rootPath} label={chatId !== undefined && chatId !== '' ? t('Copy workspace path', '复制工作区路径') : t('Copy project path', '复制项目地址')} />
           </div>
         </>
@@ -352,6 +364,10 @@ function SessionHoverCard(props: {
       )}
     </div>
   );
+  // 卡挂 body 层(2026-12-07 用户实测「hover 信息应该在最上面」——卡被 composer 盖住):
+  // fixed z150 只在根层叠上下文里恒顶;挂行 li 内时被菜单链层叠上下文压进主区之下
+  // (ref-chip-preview「挂 body 层避 chat-dock transform 包含块劫持」同族先例)
+  return createPortal(card, document.body);
 }
 
 /** 会话行（项目组行/最近会话行两组共用，D41 G6b 收敛；DOM 以 RECENTS 形为准——projects 行
@@ -363,6 +379,9 @@ function SessionHoverCard(props: {
 export function SessionRow(props: {
   readonly rowId: string;
   readonly label: string;
+  /** 行副段(2026-12-07 用户裁定「全局 · 分隔改一主一副」:通道行=会话名主+聊天名副;缺省=单段)。
+   *  只上行显形——悬浮卡头行只显主段(label),聊天名不再重复入卡(同日「hover 不要显示聊天名」) */
+  readonly labelSub?: string;
   readonly info: SessionRowInfo;
   readonly updatedAt: number;
   readonly active: boolean;
@@ -378,6 +397,8 @@ export function SessionRow(props: {
   readonly confirmId: string;
   readonly onArm: () => void;
   readonly onConfirm: () => void;
+  /** 2026-12-09 左侧菜单拖拽入输入框载荷（传值即 draggable，携带 text/sunshinex-entity） */
+  readonly dragEntity?: EntityRef;
 }): JSX.Element {
   const dot =
     props.awaiting === true ? (
@@ -404,11 +425,34 @@ export function SessionRow(props: {
     hoverTimer.current = window.setTimeout(() => setHover(null), 140);
   };
   const hoverCancelClose = (): void => window.clearTimeout(hoverTimer.current);
+  // 侧栏加载到真实会话元数据时同步写入轻缓存（补齐自定义目录/协议兜底的精确类型与平台图标）
+  const dragEntity = props.dragEntity;
+  useEffect(() => {
+    if (dragEntity === undefined) return;
+    registerSessionMetaHint(dragEntity.id, {
+      kind: dragEntity.kind,
+      ...(dragEntity.platform !== undefined ? { platform: dragEntity.platform } : {}),
+      title: dragEntity.label,
+      ...(dragEntity.file !== undefined ? { file: dragEntity.file } : {}),
+    });
+  }, [dragEntity]);
   return (
     <li
       data-row-id={props.rowId}
       className={`session-row sx-session-row${props.active ? ' active' : ''}`}
       data-session-row="1"
+      draggable={dragEntity !== undefined}
+      onDragStart={
+        dragEntity !== undefined
+          ? (e) => {
+              hoverCancelClose();
+              setHover(null);
+              e.dataTransfer.setData(ENTITY_DRAG_MIME, serializeEntityDrag(dragEntity));
+              e.dataTransfer.setData('text/plain', formatEntityMdLink(dragEntity));
+              e.dataTransfer.effectAllowed = 'copy';
+            }
+          : undefined
+      }
       onClick={() => {
         hoverCancelClose();
         setHover(null);
@@ -431,6 +475,9 @@ export function SessionRow(props: {
       <span className="session-summary" data-id={props.rowId}
         onMouseEnter={(e) => {
           if (isTouchMode()) return; // 触摸模式点击会话行即打开会话，不再弹悬浮卡避免与跳转/收抽屉冲突
+          // 浮窗抽屉在座不弹信息卡（2026-12-02 用户裁定「抽屉浮窗下,不再展示侧栏 hover 信息」）：
+          // 抽屉是临时悬浮层,卡(fixed z150)会越出抽屉右缘压住主区
+          if (e.currentTarget.closest('.sx-shell.sx-menu-float') !== null) return;
           const r = e.currentTarget.getBoundingClientRect();
           const menu = e.currentTarget.closest('.sx-menu');
           setHover({ top: r.top, height: r.height, menuRight: menu !== null ? menu.getBoundingClientRect().right : r.right });
@@ -438,6 +485,8 @@ export function SessionRow(props: {
         onMouseLeave={hoverDelayClose}
       >
         {props.label}
+        {/* 行副段(一主一副;two-part-sub=12px 暗色,与 pill 副段/项目行 proj-own 同语言) */}
+        {props.labelSub !== undefined && props.labelSub !== '' && <span className="two-part-sub">{props.labelSub}</span>}
       </span>
       {infoCards && hover !== null && (
         <SessionHoverCard
@@ -468,26 +517,25 @@ export function SessionRow(props: {
   );
 }
 
-/** 工作区显示名:真实项目目录名(basename),路径 slug 仅兜底/悬浮(2026-10-08 可读性裁定:
- *  路径 slug「D-project-bi-mammoth-internal-410e80d4」换行破碎不可读——目录名才是用户心智的项目名) */
+/** 工作区显示名:别名(Task A 透出 WorkspaceRow.name;公共项目组件 C2 侧栏组头「重命名」的
+ *  上屏面——改名落档后组头即时同名)优先,无别名回真实项目目录名(basename),路径 slug 仅兜底
+ *  (2026-10-08 可读性裁定:路径 slug「D-project-bi-mammoth-internal-410e80d4」换行破碎不可读
+ *  ——目录名才是用户心智的项目名) */
 /** default 锚点唯一化(G14.10):临时锚 <tmp>/sunshinex-default 在场时,旧仓库内 default
  *  工作区行隐藏(目录与历史会话保留,RECENTS/搜索仍可达)——两个「default」行只示其一 */
 export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
   // G14.34:默认锚点工作区(sunshinex-default,非项目会话的落点)不再入 PROJECTS 列表——
   // 其会话仍经 RECENTS 可达(attach 只需 root/slug,与工作区行在场与否无关)
+  // 2026-12-08 用户裁定③「创建项目不要自动在项目分组下创建,只有真正发送第一个会话时才创建」
+  // +「移除项目不影响项目选择下拉框(下拉照常可见)」:项目组=会话>0 且未移除(hidden)——
+  // 0 会话残渣/已移除行由本渲染层滤除(/workspaces 行照出,下拉不受影响)
   return rows.filter((r) => {
+    if (r.hidden === true) return false;
+    if (r.sessionCount === 0) return false;
     if (r.root === undefined) return true;
     if (pathBasename(r.root) === 'sunshinex-default') return false; // G14.34:默认锚点不入 PROJECTS(会话走 RECENTS)
     return true;
   });
-}
-
-export function wsName(row: { root?: string; slug: string }): string {
-  if (row.root !== undefined && row.root !== '') {
-    const base = pathBasename(row.root);
-    if (base !== '') return base;
-  }
-  return legacyName(row.slug);
 }
 
 /** 默认工作区锚(welcome use-welcome-workspaces 同规则收敛单点):sunshinex-default 锚行 root
@@ -523,37 +571,6 @@ export function useConfirmOutsideCancel(confirmId: string, cancel: () => void): 
  *  他会话看 daemon 行标注 liveSessionId(仅 running 运行时才带) */
 export function rowRunning(active: boolean, activeSessionId: string, runningIds: ReadonlySet<string>, liveSessionId: string | undefined): boolean {
   return active ? runningIds.has(activeSessionId) : liveSessionId !== undefined && liveSessionId !== activeSessionId;
-}
-
-/** 悬浮卡行内复制钮(2026-11-10 用户裁定「右侧三个复制按钮」):14px 图标+24px 命中盒,
- *  点击写剪贴板原地翻 ✓(2s);失败静默(剪贴板权限被拒时钮无副作用) */
-function CardCopy(props: { text: string; label: string }): JSX.Element {
-  const [ok, setOk] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-  const copy = (): void => {
-    void navigator.clipboard
-      ?.writeText(props.text)
-      .then(() => {
-        setOk(true);
-        window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => setOk(false), 2000);
-      })
-      .catch(() => undefined);
-  };
-  return (
-    <button
-      type="button"
-      className="sx-sess-card-copy"
-      aria-label={props.label}
-      data-tip={props.label}
-      onClick={(e) => {
-        e.stopPropagation();
-        copy();
-      }}
-    >
-      {ok ? <Check size={14} strokeWidth={2.25} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
-    </button>
-  );
 }
 
 /** 组头排序弹层 zIndex 单点（D75 收敛,2026-11-16：两处直写魔数退役）——遮罩在下、弹层在上 */

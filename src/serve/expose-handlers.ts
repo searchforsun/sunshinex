@@ -111,28 +111,41 @@ export function exposeRoutes(ioOf: () => ExposeHandlerIo): ExposeRoute[] {
     { method: 'GET', path: '/expose/status', auth: true, run: async (_req, res) => {
         const io = ioOf();
         const snapshot = io.expose.snapshot();
-        const body: { snapshot: ExposeSnapshot; token?: string; phoneConnected?: boolean; customHost?: string } = {
+        const body: { snapshot: ExposeSnapshot; token?: string; phoneConnected?: boolean; customHost?: string; customToken?: string } = {
           snapshot,
           phoneConnected: phoneConnected(io),
         };
         if (snapshot.status === 'running' && io.exposeToken() !== undefined) body.token = io.exposeToken();
         const customHost = io.expose.getCustomHost();
         if (customHost !== undefined) body.customHost = customHost;
+        const customToken = io.expose.getCustomToken(); // 回显面（GUI 眼睛切换显示；auth 端点专属，不入 WS 帧）
+        if (customToken !== undefined) body.customToken = customToken;
         io.send(res, 200, body);
       } },
     // 自定义域名隧道配置（2026-12-02）：{host, token} 双字段（dashboard remotely-managed 隧道的
-    // 公网主机名 + connector token）；host 空=清除回快速隧道。不 kill 在跑进程——变更经下一次
-    // enable（重生/开启）生效；快照随 setCustomDomain 内 transition 重广播，帧面即时可见
+    // 公网主机名 + connector token）；host 空=清除回快速隧道。配置与开关解耦：保存默认关闭、不翻转
+    // 现有开关态。{enabled} 单独在场=开关切换（须先有配置）——不 respawn，上层切完联动刷新链接生效。
+    // 快照随 transition 重广播，帧面即时可见；应答附 customHost/customToken（token 不入 WS 帧）
     { method: 'POST', path: '/expose/config', auth: true, run: async (req, res) => {
         const io = ioOf();
         const parsed = await io.readJson(req);
         if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
-        const body = parsed.body as { host?: unknown; token?: unknown };
+        const body = parsed.body as { host?: unknown; token?: unknown; enabled?: unknown };
         if (body.host !== undefined && typeof body.host !== 'string') return io.send(res, 400, { error: 'host must be a string' });
         if (body.token !== undefined && typeof body.token !== 'string') return io.send(res, 400, { error: 'token must be a string' });
-        const r = io.expose.setCustomDomain(body.host as string | undefined, body.token as string | undefined);
+        if (body.enabled !== undefined && typeof body.enabled !== 'boolean') return io.send(res, 400, { error: 'enabled must be a boolean' });
+        let r: { ok: true } | { ok: false; error: string };
+        if (body.enabled !== undefined && body.host === undefined && body.token === undefined) {
+          r = io.expose.setCustomEnabled(body.enabled);
+        } else {
+          r = io.expose.setCustomDomain(body.host as string | undefined, body.token as string | undefined);
+        }
         if (!r.ok) return io.send(res, 400, { error: r.error });
-        io.send(res, 200, { snapshot: io.expose.snapshot(), customHost: io.expose.getCustomHost() });
+        io.send(res, 200, {
+          snapshot: io.expose.snapshot(),
+          customHost: io.expose.getCustomHost(),
+          customToken: io.expose.getCustomToken(),
+        });
       } },
     { method: 'POST', path: '/expose/enable', auth: true, run: async (_req, res) => {
         const io = ioOf();

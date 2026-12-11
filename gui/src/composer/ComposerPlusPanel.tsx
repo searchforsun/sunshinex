@@ -1,27 +1,26 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ImagePlus } from 'lucide-react';
 import { t } from '../i18n';
 import { useDeveloperMode } from '../developer-mode';
 import { cmdDescOf } from '../CommandPalette';
 import { IMAGE_ACCEPT } from '../images';
 import { FileIcon } from '../file-icon';
+import { EntityChipIcon, type EntityRef } from '../pages/chat/entity-ref';
+import { useSessionPicks, type SessionPicksConn } from './use-session-picks';
 
 /**
  * 「+」附加面板(G12 统一 composer):浮在输入卡上方、与卡同宽(absolute left/right 0,锚
- * `.sx-composer`,经 ComposerCard overlays 槽渲染)。六区列表:
- * - 附件(2026-10-26 图片功能,置首):图片选择——系统文件资源管理器(input type=file
- *   accept=image/*),多选;调用面 onAttachImages 承接装载与 ≤8 张钳制。欢迎页不传不渲染;
- * - 命令:GET /commands,点击插入 `/cmd `(回车执行——会话内走 / 命令通道);
- * - 技能:GET /settings/skills 三源(project/user/learned)按 id 去重合并,点击插入 `/<id>`
- *   (G14.213 skills 纯文本语义:不再走 /skill <id> 命令形态——daemon 已 400);
- * - 智能体(2026-11-05 用户裁定,与技能区同构):agentsView 内置四角色+两级注册表生效集
- *   (builtin-first 去重),点击插入 `$<id> `——$ 软引用纯文本,提交链零改动;
- * - 智能体团队(同上):teamsView 生效集,点击插入 `#<id> `;
- * - 文件:仅会话内(sessionId 在场)——GET /session/:id/tree 逐级浏览工作区目录,点击文件插入
- *   相对路径;欢迎页无会话不渲染此区。
- * 插入即收口:调用面 onInsert 负责落文本+关面板+焦点回输入框。
+ * `.sx-composer`,经 ComposerCard overlays 槽渲染)。分区列表:
+ * - 附件(2026-10-26 图片功能,置首):图片选择——系统文件资源管理器,多选;欢迎页不传不渲染;
+ * - 会话(2026-12-09):左侧菜单同源全域会话+群聊(use-session-picks 单点),带筛选,点击插实体芯片;
+ * - 子智能体/智能体团队(2026-11-05 目录面;2026-12-09 用户裁定「提前」恒显):agentsView/teamsView
+ *   生效集,点击插 `$<id> `/`#<id> ` 软引用(模型契约不变);
+ * - 后台命令(2026-12-09 用户裁定「单独分出」):本会话运行实例,点击插实体芯片开右栏页签;
+ * - 命令/技能(2026-11-17 普通态收起,/ 键盘直达不变);
+ * - 文件:仅会话内(sessionId 在场);欢迎页无会话不渲染此区。
+ * 插入即收口:调用面 onInsert/onInsertEntity 负责落文本/芯片+关面板+焦点回输入框。
  */
-interface PlusPanelConn {
+interface PlusPanelConn extends SessionPicksConn {
   commands(): Promise<{ commands: string[]; descriptions: Record<string, string>; supported: string[] }>;
   skillsGroups(root?: string): Promise<{
     groups: Array<{ source: string; skills: Array<{ id: string; name?: string; description?: string; disabled?: boolean }> }>;
@@ -48,6 +47,9 @@ export function ComposerPlusPanel({
   sessionId,
   root,
   onInsert,
+  onInsertEntity,
+  currentJournalId,
+  bgCommands,
   onAttachImages,
   excludeCommands,
   extraCommands,
@@ -59,6 +61,12 @@ export function ComposerPlusPanel({
   /** 工作区 root(skills 的 project 组源);缺省只拉 user/learned */
   root?: string;
   onInsert: (text: string) => void;
+  /** 2026-12-09 选择会话 / 群聊 / 本会话后台命令，插入可点实体 chip */
+  onInsertEntity?: (ref: EntityRef) => void;
+  /** 当前会话 journalId（会话选择列表自动排除自身） */
+  currentJournalId?: string;
+  /** 当前会话后台命令清单（bgCommands 独立分区数据源；子智能体/团队引用由 $/# 面板承载） */
+  bgCommands?: readonly EntityRef[];
   /** 图片附件(2026-10-26 置首区):文件选择承接(装载+钳制在调用面);未配不渲染附件区 */
   onAttachImages?: (files: File[]) => void;
   /** 命令区剔除项（群聊页 Sunx 无计划模式：'/plan' 不进 + 面板；普通会话缺省零变化） */
@@ -210,6 +218,20 @@ export function ComposerPlusPanel({
     };
   }, [conn, root]);
 
+  /** 2026-12-09 左侧菜单会话清单（use-session-picks 共享 hook 单点：＋ 面板与 @ 面板同源） */
+  const sessionPicks = useSessionPicks(conn, currentJournalId);
+  const [sessionQuery, setSessionQuery] = useState('');
+  /** 技能筛选(2026-12-09 用户裁定「技能下面也要添加一行筛选框」) */
+  const [skillQuery, setSkillQuery] = useState('');
+  const filteredSessions = useMemo(() => {
+    if (sessionPicks === null) return null;
+    const q = sessionQuery.trim().toLowerCase();
+    if (q === '') return sessionPicks.slice(0, 40);
+    return sessionPicks
+      .filter((it) => it.ref.label.toLowerCase().includes(q) || it.source.toLowerCase().includes(q) || it.ref.id.toLowerCase().includes(q))
+      .slice(0, 40);
+  }, [sessionPicks, sessionQuery]);
+
   /** 高度不足量测(2026-11-10 用户裁定「不足以展示全部弹窗高度就把输入框整体覆盖」):锚上方空间
    *  < 满高 360 即挂 cover 类——面板整体下移覆盖 composer,不再向上裁切 */
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -258,7 +280,110 @@ export function ComposerPlusPanel({
           />
         </>
       )}
-      {/* 2026-11-17 裁定:命令/技能/子智能体/团队四分区普通态收起(逃生面:/ $ # 键盘直达不变) */}
+      {/* 2026-12-09 会话引用区（普通态常显，use-session-picks 单点聚合，点击插入可点芯片） */}
+      {onInsertEntity !== undefined && sessionPicks !== null && (
+        <>
+          <div className="sx-plus-sec">{t('Sessions', '会话')}</div>
+          {sessionPicks !== null && sessionPicks.length > 6 && (
+            <div className="sx-plus-search-wrap">
+              <input
+                type="text"
+                className="sx-plus-search"
+                aria-label={t('Filter sessions', '筛选会话')}
+                placeholder={t('Filter sessions…', '筛选会话…')}
+                value={sessionQuery}
+                onChange={(e) => setSessionQuery(e.target.value)}
+                onKeyDown={(e) => e.stopPropagation()}
+              />
+            </div>
+          )}
+          {filteredSessions === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+          {filteredSessions !== null && filteredSessions.length === 0 && (
+            <div className="sx-plus-empty">{t('No sessions', '暂无会话')}</div>
+          )}
+          {filteredSessions?.map((it) => (
+            <button
+              key={`${it.ref.kind}:${it.ref.id}`}
+              type="button"
+              role="menuitem"
+              className="sx-plus-row"
+              onClick={() => onInsertEntity(it.ref)}
+            >
+              <EntityChipIcon kind={it.ref.kind} platform={it.ref.platform} />
+              <span className="sx-plus-name">{it.ref.label}</span>
+              {it.source !== '' && <span className="sx-plus-desc">{it.source}</span>}
+            </button>
+          ))}
+        </>
+      )}
+      {/* 2026-12-09 用户裁定「+ 中已有子智能体和团队,将他们提前,后台命令单独分出」：
+          目录子智能体/智能体团队分区提前至会话区后（恒显,不再折叠）；行只显显示名——
+          id 不上屏(用户裁定「用户不关心 id」)。2026-12-10 协议统一：点击插 ⟦  名称⟧ 实体
+          chip（发送期展开 subagent:/team: mdlink，与气泡同件）。 */}
+      {conn.agentsView !== undefined && (
+        <>
+          <div className="sx-plus-sec">{t('Sub-agents', '子智能体')}</div>
+          {agents === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+          {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{t('No sub-agents', '暂无子智能体')}</div>}
+          {agents?.map((a) => (
+            <button
+              key={`$${a.id}`}
+              type="button"
+              role="menuitem"
+              className="sx-plus-row"
+              onClick={() => {
+                if (onInsertEntity !== undefined) onInsertEntity({ kind: 'subagent', id: a.id, label: a.name !== '' ? a.name : a.id });
+                else onInsert(`$${a.id} `);
+              }}
+            >
+              <EntityChipIcon kind="subagent" />
+              <span className="sx-plus-name">{a.name}</span>
+            </button>
+          ))}
+        </>
+      )}
+      {conn.teamsView !== undefined && (
+        <>
+          <div className="sx-plus-sec">{t('Agent Teams', '智能体团队')}</div>
+          {teams === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+          {teams !== null && teams.length === 0 && <div className="sx-plus-empty">{t('No teams', '暂无团队')}</div>}
+          {teams?.map((tm) => (
+            <button
+              key={`#${tm.id}`}
+              type="button"
+              role="menuitem"
+              className="sx-plus-row"
+              onClick={() => {
+                if (onInsertEntity !== undefined) onInsertEntity({ kind: 'team', id: tm.id, label: tm.name !== '' ? tm.name : tm.id });
+                else onInsert(`#${tm.id} `);
+              }}
+            >
+              <EntityChipIcon kind="team" />
+              <span className="sx-plus-name">{tm.name}</span>
+            </button>
+          ))}
+        </>
+      )}
+      {/* 后台命令独立分区（2026-12-09 用户裁定）：本会话运行实例 entity chip，点击开右栏后台命令页签；
+          子智能体运行实例不上 + （右栏子智能体页签承载,目录引用走上方分区/$/#） */}
+      {onInsertEntity !== undefined && bgCommands !== undefined && bgCommands.length > 0 && (
+        <>
+          <div className="sx-plus-sec">{t('Background commands', '后台命令')}</div>
+          {bgCommands.map((ent) => (
+            <button
+              key={`${ent.kind}:${ent.id}`}
+              type="button"
+              role="menuitem"
+              className="sx-plus-row"
+              onClick={() => onInsertEntity(ent)}
+            >
+              <EntityChipIcon kind={ent.kind} platform={ent.platform} />
+              <span className="sx-plus-name">{ent.label}</span>
+            </button>
+          ))}
+        </>
+      )}
+      {/* 2026-11-17 裁定:命令/技能分区普通态收起(逃生面:/ 键盘直达不变;子智能体/团队已提前恒显) */}
       {!dev && (
         <button type="button" role="menuitem" className="sx-plus-row" aria-expanded={showTools} onClick={() => setShowTools((v) => !v)}>
           {showTools ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />}
@@ -272,48 +397,60 @@ export function ComposerPlusPanel({
       {cmds === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
       {cmds !== null && cmds.length === 0 && <div className="sx-plus-empty">{t('No commands', '暂无命令')}</div>}
       {cmds?.map((c) => (
-        <button key={c.name} type="button" role="menuitem" className="sx-plus-row" data-tip={cmdDescOf(c.name, c.desc)} onClick={() => onInsert(c.name + ' ')}>
+        <button
+          key={c.name}
+          type="button"
+          role="menuitem"
+          className="sx-plus-row"
+          data-tip={cmdDescOf(c.name, c.desc)}
+          onClick={() => {
+            if (onInsertEntity !== undefined) {
+              const bare = c.name.replace(/^\//, '');
+              onInsertEntity({ kind: 'cmd', id: bare, label: bare });
+            } else onInsert(c.name + ' ');
+          }}
+        >
+          <EntityChipIcon kind="cmd" />
           <span className="sx-plus-name">{c.name}</span>
           <span className="sx-plus-desc">{cmdDescOf(c.name, c.desc)}</span>
         </button>
       ))}
       <div className="sx-plus-sec">{t('Skills', '技能')}</div>
+      {/* 2026-12-09 用户裁定「技能下面也要添加一行筛选框」:清单 >6 行才弹(零噪音,会话区同口径) */}
+      {skills !== null && skills.length > 6 && (
+        <div className="sx-plus-search-wrap">
+          <input
+            type="text"
+            className="sx-plus-search"
+            aria-label={t('Filter skills', '筛选技能')}
+            placeholder={t('Filter skills…', '筛选技能…')}
+            value={skillQuery}
+            onChange={(e) => setSkillQuery(e.target.value)}
+            onKeyDown={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
       {skills === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
       {skills !== null && skills.length === 0 && <div className="sx-plus-empty">{t('No skills', '暂无技能')}</div>}
-      {skills?.map((s) => (
-        <button key={s.id} type="button" role="menuitem" className="sx-plus-row" data-tip={s.desc} onClick={() => onInsert(`/${s.id} `)}>
-          <span className="sx-plus-name">{s.id}</span>
-          <span className="sx-plus-desc">{s.desc}</span>
-        </button>
-      ))}
-      {/* 智能体/智能体团队区(2026-11-05 用户裁定:与技能区同构的实体分组,置于技能后)——
-          内置四角色+生效集(builtin-first 去重),点击插 `$<id> `/`#<id> `($ # 软引用纯文本) */}
-      {conn.agentsView !== undefined && (
-        <>
-          <div className="sx-plus-sec">{t('Sub-agents', '子智能体')}</div>
-          {agents === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
-          {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{t('No sub-agents', '暂无子智能体')}</div>}
-          {agents?.map((a) => (
-            <button key={`$${a.id}`} type="button" role="menuitem" className="sx-plus-row" data-tip={a.name} onClick={() => onInsert(`$${a.id} `)}>
-              <span className="sx-plus-name">{a.id}</span>
-              <span className="sx-plus-desc">{a.name}</span>
-            </button>
-          ))}
-        </>
-      )}
-      {conn.teamsView !== undefined && (
-        <>
-          <div className="sx-plus-sec">{t('Agent Teams', '智能体团队')}</div>
-          {teams === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
-          {teams !== null && teams.length === 0 && <div className="sx-plus-empty">{t('No teams', '暂无团队')}</div>}
-          {teams?.map((tm) => (
-            <button key={`#${tm.id}`} type="button" role="menuitem" className="sx-plus-row" data-tip={tm.name} onClick={() => onInsert(`#${tm.id} `)}>
-              <span className="sx-plus-name">{tm.id}</span>
-              <span className="sx-plus-desc">{tm.name}</span>
-            </button>
-          ))}
-        </>
-      )}
+      {skills
+        ?.filter((s) => skillQuery.trim() === '' || s.id.toLowerCase().includes(skillQuery.trim().toLowerCase()) || s.desc.toLowerCase().includes(skillQuery.trim().toLowerCase()))
+        .map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="menuitem"
+            className="sx-plus-row"
+            data-tip={s.desc}
+            onClick={() => {
+              if (onInsertEntity !== undefined) onInsertEntity({ kind: 'skill', id: s.id, label: s.id });
+              else onInsert(`/${s.id} `);
+            }}
+          >
+            <EntityChipIcon kind="skill" />
+            <span className="sx-plus-name">{s.id}</span>
+            <span className="sx-plus-desc">{s.desc}</span>
+          </button>
+        ))}
         </>
       )}
       {/* G14.128 文件区:root 索引在场即渲染(欢迎页也可用);否则会话内回落 tree 浏览 */}
@@ -369,7 +506,7 @@ export function ComposerPlusPanel({
       </div>
       {/* 快捷键提示脚行(2026-11-03 用户裁定):钉底恒显——@ 添加文件(atHint 可换,群聊=群成员) / 选择命令或技能 / $ # 引用 / Ctrl+V 粘贴图片 */}
       <div className="sx-plus-foot">
-        <span className="sx-plus-hint"><kbd>@</kbd>{atHint ?? t('Add file', '添加文件')}</span>
+        <span className="sx-plus-hint"><kbd>@</kbd>{atHint ?? t('Add context', '添加上下文')}</span>
         <span className="sx-plus-hint"><kbd>/</kbd>{t('Pick command or skill', '选择命令或技能')}</span>
         <span className="sx-plus-hint"><kbd>$</kbd>{t('Sub-agents', '子智能体')}</span>
         <span className="sx-plus-hint"><kbd>#</kbd>{t('Agent teams', '智能体团队')}</span>

@@ -7,7 +7,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, FileText, ChevronsDown, Globe } from 'lucide-react';
+import { X, Plus, FileText, ChevronsDown, Globe, PanelLeft } from 'lucide-react';
 import { t } from '../i18n';
 import { zoomScale } from '../ui-zoom';
 import { FileIcon, hasFileTypeIcon } from '../file-icon';
@@ -16,6 +16,7 @@ import { disambiguateTabTitles, type ClosedTab } from './tab-state';
 import { TabSearchPop } from './TabSearchPop';
 import { useDeveloperMode } from '../developer-mode';
 import { onShortcut } from '../shortcuts/dispatch';
+import { useDragSort } from '../use-drag-sort';
 
 /** 2026-10-25 web 站标(用户报障「页签只有地球图标,应显网站图标」):daemon /web/meta 代取的
  *  favicon URL;加载失败(防盗链/离线)退地球图标。img 独立组件——onError 是逐标签的本地态 */
@@ -47,6 +48,9 @@ interface TabStripProps {
   readonly onReopenClosed?: (index: number) => void;
   /** 额外隐藏于「+」菜单的类型(如 agentTeams 关闭时藏 agents) */
   readonly hiddenMenuIds?: ReadonlySet<string>;
+  /** 2026-12-09 用户裁定「侧栏左侧增加 [|] 图标按钮直接打开和关闭主对话区域」:主区覆盖/还原
+   *  开关(主区隐藏时侧栏占满余宽);缺席=不渲染(浮窗抽屉态宿主不传——浮窗恒覆盖层无需本钮) */
+  readonly mainToggle?: { hidden: boolean; onToggle: () => void };
 }
 
 /** 「+」菜单原序(2026-11-17 用户裁定「顺序不要动」):content → session → tools 拍平渲染,
@@ -84,6 +88,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
     recentClosed,
     onReopenClosed,
     hiddenMenuIds,
+    mainToggle,
   } = props;
   const [menuOpen, setMenuOpen] = useState(false);
   const dev = useDeveloperMode();
@@ -99,8 +104,9 @@ export function TabStrip(props: TabStripProps): JSX.Element {
   const menuAnchorRef = useRef<HTMLDivElement>(null);
   /** portal 弹层根(不在锚容器内——外点判定须并入,点菜单项勿先被 document 收掉) */
   const menuPopRef = useRef<HTMLDivElement>(null);
-  // G14.111 拖拽重排:draggable 标签 dragstart 记 uid,dragover 命中目标即回调重排(App 落数组)
-  const dragUidRef = useRef<string | null>(null);
+  // 2026-12-04 用户裁定「拖动排序要顺滑」:拖动让位(共享 use-drag-sort)——dragover 活移落点,
+  // 其余页签按真实落点平滑滑开,松手清位移像素恒等零跳变(drop 交 onReorder 落 tabStates 数组)
+  const sort = useDragSort('x');
   // G14.2xx 同名消歧:file 标签撞名时显示最小区分相对路径(chrome 同位);引用随 tabs 变
   const titles = useMemo(() => disambiguateTabTitles(tabs), [tabs]);
   /** G14.2xx 标题截断隐现(chrome 同形:无省略号,溢出即右缘渐隐)——逐标题量溢出打 data-cut */
@@ -182,7 +188,24 @@ export function TabStrip(props: TabStripProps): JSX.Element {
 
   return (
     <div className="sx-tabstrip" ref={rootRef} style={stripStyle} data-tip={stripTitle} data-drag-band>
-      {/* G14.2xx 标签搜索弹窗触发钮(最左;纵向列打开的/最近关闭的标签页) */}
+      {/* 2026-12-09 主区覆盖开关(2026-12-09 用户复裁定「放最左侧,在搜索钮左边」;2026-12-09 二轮
+          「图标用已有 [|] 同款,不要里面的箭头」:与窗控簇侧栏开关同一 PanelLeft 字形,态由 tooltip 区分;
+          2026-12-10 用户实测「展开图标比之前的两个大」:14px 与菜单/窗控簇 [|] 全家族同尺寸同粗细):
+          点击隐藏/还原主对话区,侧栏占满余宽 */}
+      {mainToggle !== undefined && (
+        <div style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}>
+          <button
+            type="button"
+            aria-label="toggle main area"
+            className="sx-iconbtn"
+            data-tip={mainToggle.hidden ? t('Show main chat', '显示主对话') : t('Cover main chat', '覆盖主对话')}
+            onClick={mainToggle.onToggle}
+          >
+            <PanelLeft size={14} strokeWidth={1.75} />
+          </button>
+        </div>
+      )}
+      {/* G14.2xx 标签搜索弹窗触发钮(主区开关右侧;纵向列打开的/最近关闭的标签页) */}
       <div style={{ position: 'relative', display: 'inline-flex', flex: 'none' }} ref={searchAnchorRef}>
         <button
           type="button"
@@ -206,8 +229,24 @@ export function TabStrip(props: TabStripProps): JSX.Element {
         )}
       </div>
       {/* 页签+加号同入滚区:宽裕 + 跟末签;溢出才 sticky 贴滚口右缘(= [|] 左,底色盖下层) */}
-      <div className="sx-tabstrip-scroll" ref={scrollRef}>
-      {tabs.map((t) => {
+      {/* drop 允许面=整条滚区(容器级):让位预览中源页签会滑到指针下方,松手命中源签/片间空隙
+          须同样落点(最后经过的页签位)——只逐签放行会让松手落空成「弹回」(2026-12-04 用户报障) */}
+      <div
+        className="sx-tabstrip-scroll"
+        ref={scrollRef}
+        onDragOver={(e) => {
+          if (sort.drag !== null) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const range = sort.drop();
+          if (range === null || range.from === range.to) return;
+          const fromTab = tabs[range.from];
+          const toTab = tabs[range.to];
+          if (fromTab !== undefined && toTab !== undefined) onReorder?.(fromTab.uid, toTab.uid);
+        }}
+      >
+      {tabs.map((t, idx) => {
         const entry = tabEntry(t.type);
         // G14.2xx file 标签撞名 → 最小区分相对路径;其余回落 registry 原题
         // 终端标签题(2026-10-31 用户裁定):项目名;多个终端 1234 递增(项目名 n)
@@ -228,22 +267,19 @@ export function TabStrip(props: TabStripProps): JSX.Element {
             data-title={title}
             data-tip={title}
             data-type={t.type}
+            data-sort-item=""
+            style={sort.style(idx)}
             disabled={disabled}
             draggable={!disabled}
             onDragStart={(e) => {
-              dragUidRef.current = t.uid;
+              sort.start(idx, scrollRef.current);
               e.dataTransfer.effectAllowed = 'move';
               e.dataTransfer.setData('text/tab-uid', t.uid);
             }}
-            onDragOver={(e) => {
-              if (dragUidRef.current !== null && dragUidRef.current !== t.uid) e.preventDefault(); // 允许落点
+            onDragOver={() => {
+              if (sort.drag !== null && sort.drag.from !== idx) sort.hover(idx); // 落点=最后经过的页签位
             }}
-            onDrop={(e) => {
-              e.preventDefault();
-              const from = dragUidRef.current;
-              dragUidRef.current = null;
-              if (from !== null && from !== t.uid) onReorder?.(from, t.uid);
-            }}
+            onDragEnd={() => sort.revert()}
             onClick={() => onSelect(t.uid)}
             onAuxClick={(e) => {
               // 鼠标中键关页签(2026-10-31 用户裁定;浏览器同款):button 1=中键;preventDefault

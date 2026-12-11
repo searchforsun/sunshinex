@@ -9,11 +9,12 @@ import { monacoLangOf, useSxTheme } from '../monaco-setup';
 import { monacoCodeFontOptions } from '../font-preset';
 import { t } from '../i18n';
 import { FileIcon } from '../file-icon';
-import { isAbsPath, isRemoteExpose, normRel, OPEN_DEFAULT_KEY } from '../ui-util';
+import { isAbsPath, isRemoteExpose, joinWsPath, normRel, OPEN_DEFAULT_KEY, remoteAbsOf, isWinAbs } from '../ui-util';
+import { isRemoteRoot } from '../root-scheme';
 import { MdImageContext } from './chat/md-render';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { TipButton } from './chat/RunFooter';
-import { SessionRowMenu } from '../sidebar/session-row-menu';
+import { SessionRowMenu } from '../components/session-row-menu';
 import { buildMdComponents, keepUrl, MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS } from './Chat';
 
 /**
@@ -74,10 +75,14 @@ function breadcrumbSegments(path: string, root: string | undefined): string[] {
   return norm.split('/').filter(Boolean);
 }
 
-/** G14.125 md 内相对 href → 绝对路径（相对当前 md 所在目录解析，支持 ./ 与 ../；绝对 href 原样） */
-function resolveHref(mdPath: string, href: string): string {
+/** G14.125 md 内相对 href → 绝对路径（相对当前 md 所在目录解析，支持 ./ 与 ../；绝对 href 原样）。
+ *  2026-12-09 用户实测「md 文件里的相对路径不能跳转」根修：目录截取必须先归一化再找分隔符——
+ *  Windows 下 daemon 回的是反斜杠绝对路径，旧实现 lastIndexOf('/') 在原始串上恒 -1 → dir 截空，
+ *  相对 href 被当工作区根相对路径打开（项目根下不存在=404），跳转静默落空。 */
+export function resolveHref(mdPath: string, href: string): string {
   if (/^[a-zA-Z]:[\\/]/.test(href) || href.startsWith('/')) return href;
-  const dir = mdPath.replace(/\\/g, '/').slice(0, Math.max(mdPath.lastIndexOf('/'), 0));
+  const norm = mdPath.replace(/\\/g, '/');
+  const dir = norm.slice(0, Math.max(norm.lastIndexOf('/'), 0));
   const out: string[] = [];
   for (const seg of `${dir}/${href}`.split('/')) {
     if (seg === '' || seg === '.') continue;
@@ -89,8 +94,13 @@ function resolveHref(mdPath: string, href: string): string {
 
 export function Files({ conn, sessionId, initialPath, initialLine, initialLineEnd, lineNonce, root, onOpenFile, closeSelf, onSideAsk }: FilesProps): JSX.Element {
   const [load, setLoad] = useState<LoadState>(EMPTY_LOAD);
+  /** 远程工作区根(Task 14,spec §9):ssh:// 形态会话根——「外部打开」钮不渲染(daemon editors
+   *  直调对远程根 400 拒[T10 面],前端隐藏=双保险);本地路径/缺省零变化 */
+  const rootRemote = root !== undefined && root !== '' && isRemoteRoot(root);
   /** G7 请求序守卫：发号单调节点——发请求 ++,应答落定时号不匹配即过期丢弃 */
   const requestIdRef = useRef(0);
+  /** 远程连接未就绪重试记账（2026-12-10 重启首读根修）：target → 已重试次数，成功/超限即清 */
+  const retryRef = useRef(new Map<string, number>());
   const theme = useSxTheme();
   /** G14.121 md 格式化预览态（换路径/换文件即回源码） */
   const [preview, setPreview] = useState(false);
@@ -157,9 +167,49 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
 
   /** 加载单点：trim 空 no-op；请求期间保留旧文（切换不闪空）,失败倒错误态不静默 */
   /** 文件读取单点(2026-10-27 欢迎页全局草稿):无会话(欢迎页草稿座)走 /app/file(root 信任域),
-   *  有会话走既有 /session/:id/file */
+   *  有会话走既有 /session/:id/file。2026-12-08 用户裁定「点击正文文件打不开,主要是远程主机,
+   *  相对路径无法定位到远程主机文件夹」:404 时按变体重试——①剥 root 尾段前缀(链接形态
+   *  games/README.md,root=/usr/local/games → README.md);②root join(裸相对补全)。
+   *  2026-12-09 用户实测「从目录树还是无法打开文件,是不是有 ssh 前缀」:入参先 remoteAbsOf
+   *  归一——树开签产物 `ssh://<hostId>/root/gitproj/a.py` 剥成远端绝对 `/root/gitproj/a.py`
+   *  (daemon 远端分支 remoteJoin 对 / 开头 q 按远端绝对命中;ssh:// 原样直发会被当相对段拼穿)。 */
   const readFileOf = useCallback(
-    (p: string): Promise<FileResp> => (sessionId === '' ? conn.appFile(root ?? '', p) : conn.readFile(sessionId, p)),
+    async (p: string): Promise<FileResp> => {
+      const rootTail = (() => {
+        const r = (root ?? '').replace(/[\\/]+$/, '');
+        const i = Math.max(r.lastIndexOf('/'), r.lastIndexOf('\\'));
+        return i >= 0 ? r.slice(i + 1) : r;
+      })();
+      const pn = remoteAbsOf(p.replace(/\\/g, '/'));
+      // 设备形状判机（2026-12-09 用户裁定「正文中的绝对路径…本地和远程都能打开」）：远程会话里
+      // ① 盘符/UNC=宿主机绝对路径——远端 remoteJoin 会把它拼穿成杂交串，直走本机读（/app/file
+      //    root 空分支对绝对 path 无边界）；② POSIX /…=先会话设备（远端 sftp），404 落本机回退
+      //    （只读无害；POSIX 守护机形态同样被覆盖）。仅远程会话分叉，本地形态零变化。
+      const hostLocal = rootRemote === true && isWinAbs(pn);
+      try {
+        if (hostLocal) return await conn.appFile('', pn);
+        return await (sessionId === '' ? conn.appFile(root ?? '', pn) : conn.readFile(sessionId, pn));
+      } catch (e) {
+        if (rootRemote === true && !hostLocal && /->\s*404$/.test(e instanceof Error ? e.message : String(e))) {
+          try {
+            return await conn.appFile('', pn); // 远端没有→本机回退（宿主机数据目录/转录镜像等）
+          } catch {
+            // 本机也没有：落既有变体重试/上抛
+          }
+        }
+        const variants: string[] = [];
+        if (rootTail !== '' && pn.startsWith(`${rootTail}/`)) variants.push(pn.slice(rootTail.length + 1));
+        if (root !== undefined && root !== '' && !isAbsPath(p)) variants.push(joinWsPath(root, p));
+        for (const v of variants) {
+          try {
+            return await (sessionId === '' ? conn.appFile(root ?? '', v) : conn.readFile(sessionId, v));
+          } catch {
+            // 变体也 404:继续下一变体
+          }
+        }
+        throw e;
+      }
+    },
     [conn, sessionId, root],
   );
   const fetchFile = useCallback(
@@ -172,6 +222,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
       void readFileOf(target).then(
         (f) => {
           if (rid !== requestIdRef.current) return; // 过期应答:丢弃
+          retryRef.current.delete(target);
           if (f.type === 'directory') {
             // 目录无预览(directory 页签已退役):尾斜杠回抛→App 左侧树定位/外开,随后自关本签——
             // 文件夹不作右侧标签(2026-11-27 用户裁定「文件夹禁止从右侧栏打开」)
@@ -186,11 +237,24 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
         },
         (err: unknown) => {
           if (rid !== requestIdRef.current) return; // 过期应答:丢弃
-          setLoad({ file: null, error: err instanceof Error ? err.message : String(err), loading: false });
+          const msg = err instanceof Error ? err.message : String(err);
+          // 远程主机未连/重连中(daemon 读面 503;2026-12-10 用户实测「一重启远程文件都不可达」):
+          // 有限退避重试——连接落成后自愈,免「切换一下会话才显示」。仅 503 重试,真 404 照旧立报
+          const retries = retryRef.current.get(target) ?? 0;
+          if (rootRemote === true && /->\s*503$/.test(msg) && retries < 4) {
+            retryRef.current.set(target, retries + 1);
+            window.setTimeout(() => {
+              if (rid !== requestIdRef.current) return; // 已被切换/重载作废
+              fetchFile(target);
+            }, 1000);
+            return; // 保持 loading 态,不闪错误
+          }
+          retryRef.current.delete(target);
+          setLoad({ file: null, error: msg, loading: false });
         },
       );
     },
-    [readFileOf, onOpenFile, closeSelf],
+    [readFileOf, onOpenFile, closeSelf, rootRemote],
   );
 
   /** initialPath 到场自动加载（跳转面：依赖含 initialPath——已挂载时新跳转同样触发）。
@@ -312,7 +376,8 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
               >
                 <MoreHorizontal size={14} strokeWidth={1.75} />
               </button>
-              {!isRemoteExpose() && (
+              {/* 远程工作区根不渲染(Task 14):外部打开走本机桌面应用,远端路径不可达 */}
+              {!isRemoteExpose() && !rootRemote && (
                 <button
                   type="button"
                   className="sx-iconbtn"
@@ -407,8 +472,11 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   {preview ? <CodeXml size={14} strokeWidth={1.75} /> : <Eye size={14} strokeWidth={1.75} />}
                 </button>
               )}
-              {!isMd && !isImage && (
-                /* G14.2xx 自动换行钮(正文代码块同款):仅源码视图在场——md 预览本就纵向排布 */
+              {/* 2026-12-09 用户裁定「md 源文件增加整体换行按钮,和代码块换行一致」:md 源码视图
+                  同样可切自动换行(消费面=下方 Monaco wordWrap 同一 wrap 态);md 预览态不渲染
+                  (Monaco 不在座,开关无对象) */}
+              {!isImage && !(isMd && preview) && (
+                /* G14.2xx 自动换行(正文代码块同款交互):源码视图默认横向滚动,开启后 wordWrap 纵向排布(无横向滚动条) */
                 <button
                   type="button"
                   className="files-act"
@@ -585,6 +653,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
             const status = m?.[1];
             const notice =
               status === '404' ? t('File not found — it may have been moved or deleted.', '文件不存在，可能已被移动或删除。')
+              : status === '503' ? t('Remote host not connected — check the connection and reopen the file.', '远程主机未连接，请检查连接后重新打开。')
               : status === '403' ? t('This path cannot be previewed.', '该路径不支持预览。')
               : status === '415' ? t('File too large to preview.', '文件过大，无法预览。')
               : t('This file type does not support preview.', '该文件类型不支持预览。');

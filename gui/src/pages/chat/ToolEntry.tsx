@@ -6,7 +6,9 @@ import type { Connection } from '../../connection';
 import { FileIcon } from '../../file-icon';
 import { ImageLightbox } from '../../ImageLightbox';
 import type { DiffResp } from '../../connection';
-import { runningLabelOf, taskOpDepNameOf, taskOpNameOf, zhToolName, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf } from './tool-entry-data';
+import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf } from './tool-entry-data';
+import { zhToolName } from '../../tool-names';
+import { stripAnsi } from '../../highlight';
 import { ReadImageBody } from './tool-entry-media';
 import { ToolIcon } from './tool-entry-icon';
 import { ToolEntryBody } from './tool-entry-body';
@@ -71,12 +73,14 @@ export const ToolEntryView = memo(function ToolEntryView({
   /** 会话团队清单(get_agent_team_board 单队回落队名) */
   teams?: readonly { teamId: string; name: string }[];
   /** 后台任务 id → 子智能体(后台 spawn 回执映射;非子智能体任务=undefined)——办公模式等待行链接转录页 */
-  taskAgentOf?: (id: string) => { name: string; prompt?: string; kind?: 'exec' } | undefined;
+  taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined;
   /** 跨 Sunx 投递行目标名点击(2026-11-26 用户裁定「发送消息后面跟上目标 sunx 蓝色名字,点击可以跳转
    *  到指定气泡」):journalId=目标实例,text=消息正文——App 打开目标会话并定位该条气泡 */
   onOpenSunxBubble?: (journalId: string, text: string) => void;
 }): JSX.Element {
   const [expanded, setExpanded] = useState(false);
+  /** task_wait 逐目标行展开态(2026-12-07 用户实测「两个任务要分开展开详情」):按目标序号各自开合 */
+  const [waitOpen, setWaitOpen] = useState<ReadonlySet<number>>(new Set());
   /** 办公模式(ui-mode.ts):行不可展开(read 行整行开文件=跳转保留);文件行去 +/- 统计;非跳转行只显
    *  类动词头(「执行了命令」),命令/目标原文不显 */
   const office = useUiMode() === 'office';
@@ -163,8 +167,37 @@ export const ToolEntryView = memo(function ToolEntryView({
   const waitTasks = toolName === 'task_wait' || toolName === 'agent_team_task_wait'
     ? (Array.isArray(input.taskIds) ? (input.taskIds as unknown[]) : [])
         .filter((x): x is string => typeof x === 'string' && x !== '')
-        .map((id) => ({ id, name: taskNameOf !== undefined ? taskNameOf(id) : id }))
+        .map((id) => {
+          // 类型随映射走(2026-12-07 用户裁定「区分等待后台命令/等待子智能体」):exec=后台命令,
+          // spawn(含未带 kind 的旧映射)=子智能体;未入映射=undefined 不可辨
+          const ref = taskAgentOf !== undefined ? taskAgentOf(id) : undefined;
+          const kind = ref !== undefined ? (ref.kind ?? 'subagent') : undefined;
+          return { id, kind: kind as 'exec' | 'subagent' | undefined, name: taskNameOf !== undefined ? taskNameOf(id) : id };
+        })
     : [];
+  /** task_wait 行动词(2026-12-07 用户裁定「一行一个目标,区分后台命令/子智能体」):逐目标按类
+   *  分型×运行/完成两态——运行态=正在等待后台命令/子智能体(流光),完成态=等待后台命令/子智能体;
+   *  不可辨回落泛称(等待任务/正在等待任务)。office 模式沿用既有行不掺此型 */
+  const waitLineVerb = toolName === 'task_wait' && !office
+    ? (kind: 'exec' | 'subagent' | undefined): string => {
+        if (executing) {
+          if (kind === 'exec') return t('Waiting for background commands', '正在等待后台命令');
+          if (kind === 'subagent') return t('Waiting for subagents', '正在等待子智能体');
+          return t('Waiting for tasks', '正在等待任务');
+        }
+        if (kind === 'exec') return t('Waited for background commands', '等待后台命令');
+        if (kind === 'subagent') return t('Waited for subagents', '等待子智能体');
+        return t('Wait for task', '等待任务');
+      }
+    : undefined;
+  /** 整行动词(null=等全部在跑,类不可辨):等待后台任务;运行态由 runningLabel 分型(正在等待后台任务) */
+  const waitVerb = toolName === 'task_wait' && !office
+    ? (() => {
+        const c = waitClassOf(input.taskIds, taskAgentOf);
+        if (c === 'mixed' || c === 'any') return t('Waiting on background tasks', '等待后台任务');
+        return undefined;
+      })()
+    : undefined;
   /** 办公模式 task_wait(2026-11-07 用户裁定):只显具名后台命令(exec purpose,链接开后台任务页签)与子智能体
    *  (链接开转录页),均在「等待任务」后列出;命令原文任务不显——全为无名时只显「等待了任务」 */
   const officeAgentWaits = office && toolName === 'task_wait' && taskAgentOf !== undefined
@@ -313,8 +346,9 @@ export const ToolEntryView = memo(function ToolEntryView({
     </span>
   ) : toolName === 'spawn' || (toolName === 'task_wait' && !office) ? (
     // 2026-11-05 用户裁定「动词在前,命名准确」:专用动词分支收敛 zhToolName 单点(EN 规范化标签,
-    // 不再露原始名——ask/todo 两支保留自定义交互面,文字同源 zhToolName)
-    <span className="tool-verb">{zhToolName(toolName)}</span>
+    // 不再露原始名——ask/todo 两支保留自定义交互面,文字同源 zhToolName)。
+    // task_wait 动词按等待类型分型(2026-12-07 用户裁定),不可辨回落泛称
+    <span className="tool-verb">{waitVerb ?? zhToolName(toolName)}</span>
   ) : office && !isOfficeStandaloneTool(toolName) && !(toolName === 'read' && path !== undefined) && officeAgentWaits.length === 0 ? (
     <span className="tool-verb">{officeSingleLabel(toolName)}</span>
   ) : (
@@ -607,36 +641,10 @@ export const ToolEntryView = memo(function ToolEntryView({
           ))}
         </span>
       ) : !hideTargetWhileRunning && toolName === 'task_wait' ? (
-        /* G14.167 折叠行带等待任务名(链接开后台任务页签定位行;null=等全部在跑);多链接均分省略 */
-        waitTasks.length > 0 && onOpenTask !== undefined ? (
-          <span className="tool-link-list">
-            {waitTasks.map((task, i) => (
-              <Fragment key={`${task.id}:${i}`}>
-                {i > 0 ? <span className="tool-link-sep" aria-hidden="true">, </span> : null}
-                <span
-                  role="button"
-                  tabIndex={-1}
-                  className="tool-file-base tool-agent-link tool-link-chip"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenTask(`bg:${task.id}`);
-                  }}
-                >
-                  {task.name}
-                </span>
-              </Fragment>
-            ))}
-          </span>
-        ) : (
-          <span className="tool-file-base tool-cmd">
-            {' '}
-            {waitTasks.length > 0
-              ? waitTasks.map((x) => x.name).join(', ')
-              : Array.isArray(input.taskIds)
-                ? ''
-                : t('all background tasks', '全部后台任务')}
-          </span>
-        )
+        /* G14.167 null=等全部在跑(显式数组的逐目标行走 collapsed 首分支,不经此处) */
+        <span className="tool-file-base tool-cmd">
+          {' '}{Array.isArray(input.taskIds) ? '' : t('all background tasks', '全部后台任务')}
+        </span>
       ) : !hideTargetWhileRunning && toolName === 'agent_team_task_wait' ? (
         /* 板等待:链接开智能体团队定位对应任务卡(与 task_wait 后台账本分立) */
         waitTasks.length > 0 && onOpenTask !== undefined ? (
@@ -670,8 +678,9 @@ export const ToolEntryView = memo(function ToolEntryView({
         )
       ) : !hideTargetWhileRunning && toolName === 'dispatch_task' && dispatchLabel !== '' ? (
         /* 分派回执行(2026-11-16 用户实测「分派任务要和子智能体一样显示蓝色任务名和超链接」):
-           名=入参 label 蓝链,点开后台任务页签定位(bg: 前缀=task_stop/task_wait 同族;id 取自
-           回执——入参无 taskId 面);回执全文仍在展开体(模型契约原文不动) */
+           名=入参 label 蓝链——dispatch=分派一次性子智能体(harness spawnBackground 单源),
+           点开子智能体页签定位(2026-12-08 用户裁定「分派任务也要跳转到子智能体页签」;
+           bgsub: 前缀=openSubagentFocus;id 取自回执——入参无 taskId 面);回执全文仍在展开体 */
         onOpenTask !== undefined && dispatchReceiptId !== undefined ? (
           <span
             role="button"
@@ -679,7 +688,7 @@ export const ToolEntryView = memo(function ToolEntryView({
             className="tool-file-base tool-agent-link"
             onClick={(e) => {
               e.stopPropagation();
-              onOpenTask(`bg:${dispatchReceiptId}`);
+              onOpenTask(`bgsub:${dispatchReceiptId}`);
             }}
           >
             {' '}{dispatchLabel}
@@ -759,6 +768,72 @@ export const ToolEntryView = memo(function ToolEntryView({
   const expandable = (!office || officeExpandable) && (!isRead || isReadImage);
   const bodyMounted = !office || officeExpandable;
 
+  /** task_wait 逐目标行(2026-12-07 用户实测第三轮「chevron 贴名/两任务分开展开详情/行距和其他一样」):
+   *  每目标=独立完整 .entry.entry-tool 行(行距吃条目间既有配对规则,与普通工具行同节奏),行内=
+   *  图标+动词(分型×两态)+名链接+chevron(内联贴名,同普通行——此前 stack 版 chevron 被撑到行右缘);
+   *  各自展开各自回执(splitWaitReceipts 按 `<id> (` 行锚切块,tool-io-pre 与通用展开体同款卡片);
+   *  运行态/回执未落=不可展开(无 chevron)。null=等全部(无显式目标)不经此支维持单行 */
+  if (toolName === 'task_wait' && !office && waitTasks.length > 0) {
+    const receipts = splitWaitReceipts(resultText, waitTasks.map((w) => w.id));
+    return (
+      <>
+        {waitTasks.map((task, i) => {
+          const verb = waitLineVerb !== undefined ? waitLineVerb(task.kind) : zhToolName(toolName);
+          const receipt = executing ? undefined : receipts.get(task.id);
+          const expandableRow = receipt !== undefined && receipt !== '';
+          const open = waitOpen.has(i);
+          return (
+            <div key={`${task.id}:${i}`} className={`entry entry-tool${open ? ' open' : ''}`} data-tool="task_wait">
+              <button
+                type="button"
+                className="tool-summary"
+                aria-expanded={expandableRow ? open : undefined}
+                onClick={() => {
+                  if (!expandableRow) return;
+                  setWaitOpen((cur) => {
+                    const next = new Set(cur);
+                    if (next.has(i)) next.delete(i);
+                    else next.add(i);
+                    return next;
+                  });
+                  window.dispatchEvent(new Event('sx-row-toggle')); // 贴地时展开/收起→滚动跟随(use-chat-scroll)
+                }}
+              >
+                <ToolIcon verb="task_wait" />
+                {executing ? (
+                  <span className="tool-verb exec-running">
+                    <span className="exec-running-text">{verb}</span>
+                  </span>
+                ) : (
+                  <span className="tool-verb">{verb}</span>
+                )}
+                <span
+                  role="button"
+                  tabIndex={-1}
+                  className="tool-file-base tool-agent-link tool-link-chip"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenTask?.(task.kind === 'subagent' ? `bgsub:${task.id}` : `bg:${task.id}`);
+                  }}
+                >
+                  {task.name}
+                </span>
+                {expandableRow && <ChevronRight className="tool-chev" size={14} strokeWidth={1.75} aria-hidden="true" />}
+              </button>
+              {expandableRow && (
+                <div className={`tool-body${open ? ' open' : ''}`} aria-hidden={!open}>
+                  <div className="tool-body-inner">
+                    <pre className="tool-io-pre">{stripAnsi(receipt ?? '')}</pre>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </>
+    );
+  }
+
 
   return (
     <div className={`entry entry-tool${expanded && bodyMounted ? ' open' : ''}`} data-tool={toolName || undefined} data-msg-to={messageToLeader ? 'leader' : messageTo !== '' ? messageTo : undefined} data-msg-text={messageText !== '' ? messageText : undefined}>
@@ -817,4 +892,4 @@ export const ToolEntryView = memo(function ToolEntryView({
 
 /** websearch stdout → 结构化条目(2026-11-01 展开面链接化):格式=「N. 标题⏎ 空格+URL⏎ 摘要(可多行)」,
  *  记录界=下一行「N. 」;不匹配整段返回空数组(退回原文展示) */
-export { mcpToolParts, type TodoBatch, zhToolName, toolTargetOf, commandRunningLabel, fileLabelOf, writeStatOf } from './tool-entry-data';
+export { type TodoBatch, toolTargetOf, commandRunningLabel, fileLabelOf, writeStatOf } from './tool-entry-data';

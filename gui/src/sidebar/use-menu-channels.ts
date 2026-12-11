@@ -22,6 +22,9 @@ interface MenuChannelsConn {
  *  (2026-11-22 用户裁定「一个应用通道相当于一个项目」:组头展示名=配置 name 优先回退 id) */
 export interface ChannelSessionRow extends SessionRow {
   root: string;
+  /** 会话真根（banner meta.root，2026-12-10 daemon 行透出）：逻辑 cwd=项目路径/远程 ssh:// URI/
+   *  'auto' 形态的域 workspace——悬浮卡工作区行/远程设备行显形源；缺席=回退通道配置 root */
+  workRoot?: string;
   channelLabel: string;
   channelName?: string;
   platform?: ChannelConfigMsg['platform'];
@@ -80,6 +83,8 @@ export function useMenuChannels(conn: MenuChannelsConn, rows: WorkspaceRow[] | n
           const mapped = list.map((x) => ({
             ...x,
             root: x.root ?? '',
+            // 会话真根透传（daemon 行 workRoot；旧 daemon 缺席=undefined 走配置 root 回退）
+            ...((x as SessionRow & { workRoot?: string }).workRoot !== undefined ? { workRoot: (x as SessionRow & { workRoot?: string }).workRoot } : {}),
             platform: x.channel !== undefined ? byId.get(x.channel)?.platform : undefined,
             channelName: x.channel !== undefined ? byId.get(x.channel)?.name : undefined,
             channelLabel: x.channel !== undefined && x.channel !== '' ? x.channel : pathBasename(x.root ?? ''),

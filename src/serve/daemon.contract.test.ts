@@ -541,8 +541,13 @@ test('⑨ charter 编辑：尾追替代行入链+charterRev 递增；空白 400�
     assert.deepEqual(await r1.json(), { ok: true, charterRev: 2 }, '首次编辑=birth v1 之后的 v2');
     const jid = ctx.daemon.get(sid)!.attachedJournalId;
     assert.ok(jid !== undefined, '编辑端点在档（出生即铸档）');
-    // 链行（模型面）含替代前缀行+全文（journal chain 行——域内档）
-    const chain = parseJournalFile(path.join(sessionsDir(sunxDomainDir(jid!)), `${jid!}.jsonl`)).events.find((e) => e.t === 'chain') as { t: 'chain'; steps: Array<{ action: string; observation: string }> } | undefined;
+    // 链行（模型面）含替代前缀行+全文（journal chain 行——域内档）。4A-4 异步批量写：阻断窗（在飞
+    // 异步块）可见性延迟 ms 级（journal.ts flushSync 行注）——链行轮询读，不做同步硬读
+    let chain: { t: 'chain'; steps: Array<{ action: string; observation: string }> } | undefined;
+    await waitFor(() => {
+      chain = parseJournalFile(path.join(sessionsDir(sunxDomainDir(jid!)), `${jid!}.jsonl`)).events.find((e) => e.t === 'chain') as typeof chain;
+      return chain !== undefined;
+    }, 5000);
     assert.ok(chain !== undefined, 'chain 行已落档');
     const obs = chain!.steps.map((s) => s.observation).join('\n');
     assert.ok(obs.includes('[charter v2] supersedes the earlier charter; from now on follow the charter below.\n\nFIRST EDIT CHARTER'), '替代行前缀+空行+全文逐字在链');

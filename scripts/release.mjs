@@ -426,6 +426,15 @@ say('computer-use server 单文件束（plugins/computer-use build.mjs）');
 run(process.execPath, ['build.mjs'], { cwd: path.join(ROOT, 'plugins', 'computer-use'), stdio: 'inherit' });
 if (!fs.existsSync(path.join(ROOT, 'plugins', 'computer-use', 'server', 'index.js'))) die('plugins/computer-use/server/index.js 缺失——bundle 未产出');
 
+// ---------- npm pack 前置 2.5：远程 server 单文件束入包（2026-12-04 远程工作区 SSH，spec §5） ----------
+// daemon 运行时靠本地这份 dist-remote/server.cjs 做远程部署上传（deployer.ensureDeployed 读
+// remote-server.version 档比对/sha 复核）——产物 gitignore 不入库、package.json files 已列
+// dist-remote,发版时点现构建（同上插件束惯例;pnpm build 已链 bundle:remote,此处防跳线直 pack）。
+say('remote server 单文件束（scripts/bundle-remote-server.mjs）');
+run(process.execPath, ['scripts/bundle-remote-server.mjs'], { cwd: ROOT, stdio: 'inherit' });
+if (!fs.existsSync(path.join(ROOT, 'dist-remote', 'server.cjs'))) die('dist-remote/server.cjs 缺失——remote server bundle 未产出');
+if (!fs.existsSync(path.join(ROOT, 'dist-remote', 'remote-server.version'))) die('dist-remote/remote-server.version 缺失——部署比对档未产出');
+
 // ---------- npm pack 前置 3：cloudflared vendor 二进制入包（2026-11-29 远程暴露零下载分发） ----------
 // 运行时 ExposeManager 先探包根 vendor/cloudflared：命中（win/linux 复验 sha256、darwin 验存在）
 // 即直接用、跳过下载——用户不再见「正在下载运行时」。算法单点=scripts/lib/vendor-cloudflared.mjs

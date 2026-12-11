@@ -57,6 +57,8 @@ export interface GuiApprovalReq {
   kind?: string;
   subject?: string;
   reason?: string;
+  /** 执行机器身份（2026-12-09 远程会话本机访问）：'local'=显式落宿主机执行——卡头追加「本机」标识 */
+  host?: string;
 }
 
 /** G4 问询挂起请求(对齐 AskUserRequest 实发字段——现场核 daemon 帧形态):customIndex 即
@@ -152,8 +154,69 @@ export interface WorkspaceRow {
   slug: string;
   mtime: number;
   sessionCount: number;
+  /** 工作区显示名别名(2026-12-06 项目显示名别名面,Task A daemon GET /workspaces 同读档点透出;
+   *  空串/缺档不出=可选字段向后兼容)——项目选择行/侧栏组头显示别名优先,无别名回 basename */
+  name?: string;
+  /** 移除(隐藏)标记(2026-12-08 用户裁定「移除项目不影响项目选择下拉框」):侧栏项目组渲染层
+   *  滤除(hidden+0 会话),下拉/选择器照常可见 */
+  hidden?: boolean;
   /** 注册目录创建时刻(birthtimeMs;旧 daemon 不带=可缺省,排序「创建时间」维度回退 mtime) */
   createdAt?: number;
+  /** 工作区形态(remote-workspace-ssh T7,spec §3;daemon root 谓词推导):'remote'=SSH 远程主机
+   *  工作区('ssh://' 形态 root)、'local'=本地;缺席=旧 daemon/无档历史行(不参与形态分组)——
+   *  侧栏徽标(T14)判据单点 */
+  kind?: 'local' | 'remote';
+  /** remote 行:主机档案 id(root URI 拆解;缺档/已删主机行仍出列——降级可见) */
+  hostId?: string;
+  /** remote 行:主机显示名(HostStore 档案查;空串=「主机已删」占位渲染判据) */
+  hostName?: string;
+}
+
+// ─── 远程主机面（remote-workspace-ssh Task 11，spec §4/§9；字段形与 serve remote/handlers.ts 应答同形，gui 不跨层引 serve 类型） ─────────────────────────
+
+/** 远程主机连接池档位（对齐 serve connection-pool PoolEntryPhase）：hosts 列表随行的池最近观测投影 */
+export type RemoteHostState = 'idle' | 'connecting' | 'ready' | 'error';
+
+/** GET/POST/PATCH /remote/hosts 行（对齐 serve RemoteHostView 投影）。**凭据不出户**：内联
+ *  password/keyPassphrase 永不回传，只报 hasPassword/hasPassphrase 布尔位（HostStore 档 0600
+ *  落盘同源裁定）；keyPath 缺席=auth:'key' 未配路径（矛盾在连接期归一化报错，服务端不替用户猜）。
+ *  hasPassphrase/hasPassword/state 必有（T13 携带清偿：以 T10 serve handlers.ts hostView 投影为
+ *  准——三键恒在场，state 缺池按 'idle' 落键；gui 可选声明与 serve 必有投影不符，收窄对齐）；
+ *  lastError=池最近错误，仅 error 行随带（缺席=无错） */
+export interface RemoteHost {
+  id: string;
+  name: string;
+  host: string;
+  port?: number;
+  auth: 'agent' | 'key' | 'password';
+  keyPath?: string;
+  hasPassphrase: boolean;
+  hasPassword: boolean;
+  /** 明文凭据回显(2026-12-07 用户裁定:编辑表单预填,眼睛可见;空=未设) */
+  password?: string;
+  keyPassphrase?: string;
+  enabled: boolean;
+  state: RemoteHostState;
+  lastError?: string;
+  /** 远端系统描述(test 面 uname 探测回填;缺省=未探测——主机卡片展示用) */
+  os?: string;
+  /** 最近一次连接/初始化的阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个
+   *  阶段测试结果,从上到下」;卡片 stages 区逐行渲染,缺省=未试/无记录) */
+  stages?: Array<{ msg: string; level: 'ok' | 'run' | 'err'; ts: number }>;
+}
+
+/** POST（全量）/PATCH（部分）写面载荷（对齐 serve hostFieldError 形状门）：create 必备
+ *  name/host/auth；update 走 Partial——缺省字段不动，keyPath/keyPassphrase/password 显式空串=
+ *  清除语义（服务端裁定）；port 1-65535 整数、auth 三值由服务端 400 守卫（文案恒中文） */
+export interface RemoteHostInput {
+  name: string;
+  host: string;
+  port?: number;
+  auth: 'agent' | 'key' | 'password';
+  keyPath?: string;
+  keyPassphrase?: string;
+  password?: string;
+  enabled?: boolean;
 }
 
 /** GET /sessions?root= 行（T2，对齐主仓 session/journal.ts SessionMeta 实际返回）：id=journal id；
@@ -209,6 +272,8 @@ export interface SessionRow {
 export interface SunxGroupRow {
   id: string;
   name: string;
+  /** 群聊房间磁盘绝对路径（room.jsonl；2026-12-09 会话/群聊 chip 引用消费） */
+  file?: string;
   isDefault?: boolean;
   memberCount?: number;
   lastMessageAt?: number;
@@ -268,6 +333,9 @@ export interface SunxGroupDetail {
   group: SunxGroupRow;
   members: SunxGroupMemberRow[];
   owner: { id: string; name: string; kind: 'group' };
+  /** 4B-3 单调版本戳：daemon 对任何 detail 可见变更自增（群记录+成员行指纹单点）。轮询先比 rev，
+   *  相等即 O(1) 短路——不 setState 不全量 stringify。 */
+  rev: number;
 }
 
 export interface SunxGroupMessagesResp {
@@ -362,12 +430,18 @@ export interface DiffResp {
 export interface TreeEntry {
   name: string;
   kind: 'dir' | 'file';
+  /** /app/tree 宿主机浏览面（2026-12-09「侧栏本地和远程目录都能打开」）下发的绝对路径——
+   *  GUI「此电脑」树开签免二次拼接（会话树不带,载荷零膨胀） */
+  abs?: string;
 }
 
 /** GET /session/:id/tree?path= 载荷（G8b T4）：path=相对会话 root 的目录路径（缺省 ''=root，
  *  判界一致性由服务端保证——403 越界/404 不存在/400 非目录以 HTTP 失败抛错）；truncated=true
  *  表示超服务端上限截断（T4 定 500 行）——目录树行尾「…已截断」标记的判据 */
 export interface TreeResp {
+  /** /app/tree 宿主机浏览面回带解析基目录（本地=缺省 homedir 的绝对路径）——命中面 abs→rel
+   *  剥离与树定位换算用；会话树不带 */
+  base?: string;
   entries: TreeEntry[];
   truncated?: boolean;
 }
@@ -705,6 +779,13 @@ export interface SkillsGroup {
   skills: Array<{ id: string; name?: string; description?: string; shadowedBy?: string; sourceDir?: string; /** 停用标注(2026-11-07 加载开关;disabledSkills 绝对路径命中) */ disabled?: boolean; createdMs?: number; /** 原样正文(2026-11-01 learned 组专附:技能原文件全文,展开行直读) */ body?: string }>;
 }
 
+/** GET /settings/skills/resolve 应答（2026-12-10）：技能 chip 点击定位——与装配面 loadSkills 同一
+ *  优先级链/遮蔽/停用口径；effective=当前真正生效的 SKILL.md/skill.md 绝对路径。 */
+export type SkillResolveResp =
+  | { state: 'effective'; id: string; file: string; sourceDir: string; source: 'project' | 'user' | 'learned' | 'plugin' }
+  | { state: 'disabled'; id: string; sourceDir: string; source: 'project' | 'user' | 'learned' | 'plugin' }
+  | { state: 'missing'; id: string };
+
 /** PUT /settings/permissions/op 请求体（Task 16 单条目操作端点，Task 25 PermissionsPane 消费）：
  *  op add|remove 两值；scope 两级（'project' 必带 root——服务端 400 守卫，'global' 省参——服务端
  *  恒忽略）；list=目标数组键（settings permissions 三数组）；value=权限规则串。错误语义（T15
@@ -790,6 +871,7 @@ export interface ScheduleRecurrence {
   at?: string;
   weekdays?: number[];
   dayOfMonth?: number;
+  daysOfMonth?: number[];
   month?: number;
   day?: number;
 }
@@ -926,6 +1008,8 @@ export interface ExposeSnapshotMsg {
   error?: string;
   /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——配置/状态帧双源携带 */
   customHost?: string;
+  /** 命名隧道启用开关（2026-12-02；customHost 在场时携带；false=配置保留但停用走临时链接） */
+  customEnabled?: boolean;
 }
 
 export interface ConnectionOpts {

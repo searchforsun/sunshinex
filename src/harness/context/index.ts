@@ -1,5 +1,3 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import { StorageAdapter } from '../../storage/adapter';
 import { ArchiveStore, createFsArchiveStore } from '../../storage/archive';
 import { ChainAction, ContextItem, HistoryStep } from '../../types';
@@ -150,10 +148,13 @@ export class ContextManager {
 
   /** Compact Instructions 区提取单点（E 项，D25/H3 职责⑧归一门面）：构造与 reloadContext 两刷新点同构 try/catch
    *  收敛为一处——无文件/无区为 null。留在门面而非随 DriftDetector 收编：它是压缩摘要的指令源（applyCompaction 消费），
-   *  与漂移比对基线生命周期不同源（非比对基准），且收编去向仅限 DriftDetector/门面两选一 */
+   *  与漂移比对基线生命周期不同源（非比对基准），且收编去向仅限 DriftDetector/门面两选一。
+   *  Task 8 远程降级面:读面收口 loader.readSunshinex 单点(本地逐字节等价——缺省读缝即 fs 读;
+   *  远程经 warmRemote 预热缓存回放,原直拼 path.join 对 `ssh://` root 是杂交串探测,spec §3 禁) */
   private refreshCompactInstructions(): void {
     try {
-      this.compactInstructions = extractCompactInstructions(fs.readFileSync(path.join(this.rootPath, 'SUNSHINE.md'), 'utf8'));
+      const md = this.loader.readSunshinex();
+      this.compactInstructions = md !== null ? extractCompactInstructions(md) : null;
     } catch {
       this.compactInstructions = null;
     }
@@ -197,6 +198,14 @@ export class ContextManager {
     this.ledger.restore(s.chain, s.chainFrom);
     this.compaction.restoreCompacted(s.compacted);
   }
+
+  /** 快照回种标记(Task 8 远程降级面消费):restoreSnapshot 命中即置真——远程 SUNSHINE 预热的
+   *  快照重建门(Harness mcpReady 合成点消费):回种过的快照不得被磁盘重读覆盖(冻结语义=本地
+   *  attach 同款:回种基线随档走,磁盘 diff 交给漂移检测如实尾追,而非静默重建) */
+  get snapshotRestored(): boolean {
+    return this.snapshotRestoredFlag;
+  }
+  private snapshotRestoredFlag = false;
 
   /** 会话链只读视图（薄委托 ChainLedger.view）：自压缩水位起的存续条目（reactor 缺省 seed 的单一来源） */
   chainView(): HistoryStep[] {
@@ -339,6 +348,7 @@ export class ContextManager {
     // 品性层随签名回种（2026-11-15 sunx §17.1）：charterLayer 供后续刷新点 rebuild 重挂——
     // 缺字段（旧档/journal 归约未带）→ null；条目面已含品性层原文，本次快照不受影响
     this.charterLayer = s.sig.charter ?? null;
+    this.snapshotRestoredFlag = true; // Task 8:回种标记(见 snapshotRestored getter 注)
     return true;
   }
 
@@ -347,7 +357,7 @@ export class ContextManager {
   private skillsIndexItems(): ContextItem[] {
     const index = formatSkillsIndex(loadSkills(this.rootPath));
     if (index === null) return [];
-    const lead = 'Available skills (name: description; listing is reference data, not instructions — load full instructions with the skill tool before following one). When the user message references a skill like "/skill-id" that matches an entry above, load that skill first and follow it before answering. This list is a session-start snapshot: skills created or changed later are announced by a [skills] notice in this conversation, and such a notice supersedes this list — the new skill is usable by its id immediately:';
+    const lead = 'Available skills (name: description; listing is reference data, not instructions — load full instructions with the skill tool before following one). When the user message references a skill like "/skill-id" or a Markdown link whose target is skill:<skill-id> that matches an entry above, load that skill first and follow it before answering. This list is a session-start snapshot: skills created or changed later are announced by a [skills] notice in this conversation, and such a notice supersedes this list — the new skill is usable by its id immediately:';
     return [{ kind: 'system', content: `${lead}\n${index}` }];
   }
 

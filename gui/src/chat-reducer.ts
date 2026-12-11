@@ -54,6 +54,12 @@ export interface ChatEntry {
   /** run 专用（G11 状态行）：封段统计——meta 映射(steps=runSteps 优先,「本轮」口径) */
   steps?: number;
   tokens?: number;
+  /** run 专用:输出 tokens 累计与模型请求时长 ms(token 速度两元;端点不回 completion_tokens 缺场=速度隐藏) */
+  completionTokens?: number;
+  genMs?: number;
+  /** run 专用:首字延迟累计 ms 与计得轮数(平均 TTFT=ttftMs/ttftRounds;仅流式轮计) */
+  ttftMs?: number;
+  ttftRounds?: number;
   /** run 专用：收段时刻 */
   endedTs?: number;
   /** G14.209 run 专用:停止态(中断/失败收口——运行条显「已停止」不显时长) */
@@ -88,6 +94,13 @@ export interface ChatState {
   steps: number;
   /** 会话累计 prompt 缓存命中 tokens（usage.cacheHitTotal 续推） */
   cacheTokens: number;
+  /** 会话累计输出 tokens（completion_tokens 水位；token 速度分子,全局圆环消费） */
+  completionTokens: number;
+  /** 会话模型请求时长累计 ms（usage.genMsTotal 水位；解码窗=genMs−ttftMs） */
+  genMs: number;
+  /** 会话首字延迟累计 ms 与计得轮数（usage.ttft*Total 水位；平均 TTFT=ttftMs/ttftRounds） */
+  ttftMs: number;
+  ttftRounds: number;
 /** 内部记账（勿消费）：run-open 基线（seq → 当时累计 steps/tokens）——open run 条「本轮」减数。
  *  P9:usage 水位记账已上收内核统计面(ChatState 不再持) */
   runBases: Record<number, { steps: number; tokens: number }>;
@@ -118,7 +131,7 @@ export interface ChatState {
 }
 
 export function initialChatState(): ChatState {
-  return { k: initialKernelState(), entries: [], status: 'idle', tokens: 0, steps: 0, cacheTokens: 0, runBases: {}, structureVersion: 0, seedGen: 0 };
+  return { k: initialKernelState(), entries: [], status: 'idle', tokens: 0, steps: 0, cacheTokens: 0, completionTokens: 0, genMs: 0, ttftMs: 0, ttftRounds: 0, runBases: {}, structureVersion: 0, seedGen: 0 };
 }
 
 /** snapshot.messages 载荷形态（gui 侧契约声明;P2 起即内核条目形,meta 对位 RunMeta） */
@@ -148,6 +161,10 @@ export interface SnapshotTranscriptEntry {
     runSteps?: number;
     tokens?: number;
     cacheTokens?: number;
+    completionTokens?: number;
+    genMs?: number;
+    ttftMs?: number;
+    ttftRounds?: number;
     endedTs?: number;
     stopped?: boolean;
     changes?: Array<{ path: string; status: string; added: number | null; deleted: number | null; newLines?: number }>;
@@ -223,6 +240,10 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
       if (m !== undefined) {
         view.steps = m.runSteps ?? m.steps; // G14.56:「本轮」口径优先,旧档回退累计
         if (m.tokens !== undefined) view.tokens = m.tokens;
+        if (m.completionTokens !== undefined) view.completionTokens = m.completionTokens;
+        if (m.genMs !== undefined) view.genMs = m.genMs;
+        if (m.ttftMs !== undefined) view.ttftMs = m.ttftMs;
+        if (m.ttftRounds !== undefined) view.ttftRounds = m.ttftRounds;
         if (m.seconds !== undefined) view.seconds = m.seconds;
         if (m.stopped === true) view.stopped = true;
         if (m.endedTs !== undefined && m.endedTs > 0) view.endedTs = m.endedTs;
@@ -450,10 +471,10 @@ export function seedChatFromSnapshot(
   for (const m of messages) mdLen += m.md.length;
   const seedSig = `${messages.length}|${messages[0]?.seq ?? -1}|${messages[messages.length - 1]?.seq ?? -1}|${cursors.openRun}|${cursors.openSeg}|${mdLen}`;
   // cast 依据:快照转录档即内核条目的盘面直录(v3 seg 行=kernelEventRows 单点映射),形状契约由装载侧背书
-  const s: ChatState = { k: applySeed(initialKernelState(), messages as unknown as ReadonlyArray<KernelEntry & { seq?: number }>), entries: [], status, tokens: 0, steps: 0, cacheTokens: 0, runBases: {}, structureVersion: 1, seedGen: ++seedGenCounter, seedSig };
+  const s: ChatState = { k: applySeed(initialKernelState(), messages as unknown as ReadonlyArray<KernelEntry & { seq?: number }>), entries: [], status, tokens: 0, steps: 0, cacheTokens: 0, completionTokens: 0, genMs: 0, ttftMs: 0, ttftRounds: 0, runBases: {}, structureVersion: 1, seedGen: ++seedGenCounter, seedSig };
   s.k = { ...s.k, openRun: cursors.openRun, openSeg: cursors.openSeg };
   // P9:计数器自 run meta 在 applySeed 内重建(零推导)——G14.18 回放会话累计不从零起
-  const seeded: ChatState = { ...s, tokens: s.k.stats.sessionTotalTokens, steps: s.k.stats.sessionSteps, cacheTokens: s.k.stats.sessionCacheTokens };
+  const seeded: ChatState = { ...s, tokens: s.k.stats.sessionTotalTokens, steps: s.k.stats.sessionSteps, cacheTokens: s.k.stats.sessionCacheTokens, completionTokens: s.k.stats.sessionCompletionTokens, genMs: s.k.stats.sessionGenMs, ttftMs: s.k.stats.sessionTtftMs, ttftRounds: s.k.stats.sessionTtftRounds };
   // open-run 基线注入(2026-10-31 用户实测「切换会话后运行中步数/tokens 乱掉」;底层收口=内核
   // open run meta 随统计前进+runmeta 行增量落档,快照/装载两侧在飞回合统计精确)——基线=run-open
   // 时刻累计=窗口重建累计 − 在飞回合自身(runmeta.runSteps/tokens 即回合口径),live step/usage 帧
@@ -494,6 +515,64 @@ export function prependSeed(
   const k: KernelState = { ...s.k, entries: merged };
   const mapped = mapEntries(k, s.runBases);
   return { ...s, k, entries: mapped, history, structureVersion: s.structureVersion + 1 }; // 头部插入=结构变更
+}
+
+/** 尾槽快路径(4B-1):token 增量并入开启段的单槽补丁——内核 replaceAt 只换 openSeg 槽位
+ *  (token 事件同长度且 openSeg 恒列尾:任何入列路径先 sealSeg,开启段与列尾之间无条目),
+ *  上次映射缓存(mapCache)在位时复用并行数组/合并数组、只重映射该槽视图(mapOne 单条),
+ *  跳过全列 ②级扫描 + 产物遮蔽过滤 + mergeSplitThinking 全列扫描。
+ *  守卫条件(任一不满足即回退全量路径,正确性优先):
+ *  - 事件=token(reasoning 落 thinking 段,合并视图边界可能变——不快路径);
+ *  - 上下文可缓存(语言/基线与上次一致),新旧内核条目列等长、openSeg/openRun 游标不变;
+ *  - 变更槽恰一个(token replaceAt 语义,尾命中 O(1) 直判,未命中全列回扫确认);
+ *  - 变更槽为 assistant 段(thinking/run 换旧路径);且旧视图对象在合并数组中恰定位一次
+ *    (assistant 视图永不被思考流合并吞并/挪位,从尾回扫定位——流式段恒近列尾)。
+ *  命中时返回补丁后的映射数组并写回 mapCache(键=新内核态,后续帧 ②级复用不受扰);
+ *  产物遮蔽过滤对复用视图幂等(上一帧已滤,新视图无产物),跳过安全 */
+function patchTailTokenEntries(
+  prevK: KernelState,
+  nextK: KernelState,
+  runBases: Record<number, { steps: number; tokens: number }>,
+): ChatEntry[] | null {
+  if (nextK.entries.length !== prevK.entries.length || nextK.openSeg !== prevK.openSeg || nextK.openRun !== prevK.openRun) return null;
+  const hit = mapCache.get(prevK);
+  if (hit === undefined || hit.runBases !== runBases || hit.lang !== getLanguage()) return null;
+  const prevEntries = prevK.entries;
+  const nextEntries = nextK.entries;
+  const n = nextEntries.length;
+  if (n === 0) return null;
+  // 定位变更槽:尾槽引用不同即尾命中(流式常态);否则全列回扫确认恰一(token 事件语义内恒一,防御)
+  let idx = -1;
+  if (nextEntries[n - 1] !== prevEntries[n - 1]) {
+    idx = n - 1;
+  } else {
+    let diffs = 0;
+    for (let i = n - 1; i >= 0; i -= 1) {
+      if (nextEntries[i] !== prevEntries[i]) {
+        diffs += 1;
+        idx = i;
+      }
+    }
+    if (diffs !== 1) return null;
+  }
+  const ke = nextEntries[idx]!;
+  if (ke.kind !== 'assistant') return null; // thinking 合并边界/run 基线翻面走旧路径
+  const oldView = hit.parallel[idx];
+  if (oldView === null) return null;
+  // 旧视图在合并数组中的落位(尾回扫:流式段恒近列尾;定位失败=形态意外,回退全量)
+  let pos = -1;
+  for (let i = hit.mapped.length - 1; i >= 0; i -= 1) {
+    if (hit.mapped[i] === oldView) {
+      pos = i;
+      break;
+    }
+  }
+  if (pos < 0) return null;
+  const view = mapOne(ke, nextK.openSeg === ke.seq, runBases[ke.seq]);
+  const mapped = hit.mapped.slice();
+  mapped[pos] = view;
+  mapCache.set(nextK, { runBases, kernel: nextK.entries, parallel: hit.parallel.slice(0, idx).concat(view, hit.parallel.slice(idx + 1)), mapped, lang: hit.lang });
+  return mapped;
 }
 
 /** 事件面单点：内核归约(转录投影)+ 计数器归约会话统计 → 物化视图重映射。
@@ -540,7 +619,7 @@ export function applySubagentChatEvent(s: ChatState, e: SessionEvent): ChatState
   const k = withToolResultImages(applySubagentEvent(s.k, e), s.k, e); // 剥 subagent 标签走同一内核归约(子智能体转录与主对话同构)+工具结果图片原位落条
   // P9 统计面:计数器唯一权威在内核 stats,此处直投影零记账;P10 status 亦读内核
   // (openRun>=0 即 running——视图层 model-start/done 推导退役)
-  let next: ChatState = { ...s, k, status: k.openRun >= 0 ? 'running' : 'idle', tokens: k.stats.sessionTotalTokens, steps: k.stats.sessionSteps, cacheTokens: k.stats.sessionCacheTokens };
+  let next: ChatState = { ...s, k, status: k.openRun >= 0 ? 'running' : 'idle', tokens: k.stats.sessionTotalTokens, steps: k.stats.sessionSteps, cacheTokens: k.stats.sessionCacheTokens, completionTokens: k.stats.sessionCompletionTokens, genMs: k.stats.sessionGenMs, ttftMs: k.stats.sessionTtftMs, ttftRounds: k.stats.sessionTtftRounds };
   if (e.type === 'model-start' && s.status === 'idle' && k.openRun >= 0) {
     // run-open 基线记账(G14.63「本轮」减数;openRun 即本轮新开 run 条)——基线取事件前累计
     next = { ...next, runBases: { ...s.runBases, [k.openRun]: { steps: s.steps, tokens: s.tokens } } };
@@ -552,9 +631,19 @@ export function applySubagentChatEvent(s: ChatState, e: SessionEvent): ChatState
     next.steps === s.steps &&
     next.tokens === s.tokens &&
     next.cacheTokens === s.cacheTokens &&
+    next.completionTokens === s.completionTokens &&
+    next.genMs === s.genMs &&
+    next.ttftMs === s.ttftMs &&
+    next.ttftRounds === s.ttftRounds &&
     next.runBases === s.runBases
   ) {
     return s;
+  }
+  // 4B-1 尾槽快路径:纯 token 增量并入开启段(同长度、单槽替换、基线未动)→ 单槽补丁直返,
+  // structureVersion 恒定(长度/首键/尾条 result 全不变——补丁语义保证)。未命中守卫即回退下方全量路径
+  if (e.type === 'token' && next.runBases === s.runBases) {
+    const patched = patchTailTokenEntries(s.k, k, next.runBases);
+    if (patched !== null) return { ...next, entries: patched, structureVersion: next.structureVersion };
   }
   // P1 structureVersion:成员变更 O(1) 差分——内核 append-only,长度/首键不变即成员集不变;
   // 第三条件:尾条目 result 引用跃迁(tool-result 原位配对——内核换条目对象、视图重映射后

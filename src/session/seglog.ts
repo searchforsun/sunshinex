@@ -52,7 +52,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
     // runMetaOf 净化面按缺省不覆盖(行面字段不予信任既有口径);对位=reduceSegRows 末个 run 条
     const m = ev.entry.meta;
     if (m === undefined) return [];
-    return [{ t: 'runmeta', ...(m.steps !== undefined ? { steps: m.steps } : {}), ...(m.runSteps !== undefined ? { runSteps: m.runSteps } : {}), ...(m.tokens !== undefined ? { tokens: m.tokens } : {}), ...(m.cacheTokens !== undefined ? { cacheTokens: m.cacheTokens } : {}), ...(m.turn !== undefined && m.turn.length > 0 ? { turn: m.turn } : {}), ...(m.artifacts !== undefined && m.artifacts.length > 0 ? { artifacts: m.artifacts } : {}) }];
+    return [{ t: 'runmeta', ...(m.steps !== undefined ? { steps: m.steps } : {}), ...(m.runSteps !== undefined ? { runSteps: m.runSteps } : {}), ...(m.tokens !== undefined ? { tokens: m.tokens } : {}), ...(m.cacheTokens !== undefined ? { cacheTokens: m.cacheTokens } : {}), ...(m.completionTokens !== undefined ? { completionTokens: m.completionTokens } : {}), ...(m.genMs !== undefined ? { genMs: m.genMs } : {}), ...(m.ttftMs !== undefined ? { ttftMs: m.ttftMs } : {}), ...(m.ttftRounds !== undefined ? { ttftRounds: m.ttftRounds } : {}), ...(m.turn !== undefined && m.turn.length > 0 ? { turn: m.turn } : {}), ...(m.artifacts !== undefined && m.artifacts.length > 0 ? { artifacts: m.artifacts } : {}) }];
   }
   if (ev.t === 'steer') return [{ t: 'steer', items: ev.items.map((x) => ({ seq: x.seq, text: x.text, front: x.front, ...(x.images !== undefined ? { images: x.images } : {}), ...(x.fromSunx !== undefined ? { fromSunx: x.fromSunx } : {}) })) }];
   if (ev.t === 'stats') return []; // 统计面不落档(P9):非转录,装载自 run meta 重建
@@ -152,6 +152,14 @@ export interface SegRowLike {
   runSteps?: unknown;
   tokens?: unknown;
   cacheTokens?: unknown;
+  /** 输出 tokens 累计行(runmeta.completionTokens;token 速度分子,行面字段不予信任) */
+  completionTokens?: unknown;
+  /** 模型请求时长累计 ms 行(runmeta.genMs;行面字段不予信任) */
+  genMs?: unknown;
+  /** 首字延迟累计 ms 行(runmeta.ttftMs;行面字段不予信任) */
+  ttftMs?: unknown;
+  /** 计得首字延迟的模型轮数行(runmeta.ttftRounds;行面字段不予信任) */
+  ttftRounds?: unknown;
   /** 轮次 checkpoint 行(runmeta.turn;行面字段不予信任,sanitizeTurn 净化) */
   turn?: unknown;
   /** 轮次产物行(runmeta.artifacts;行面字段不予信任,sanitizeArtifacts 净化) */
@@ -192,6 +200,10 @@ function runMetaOf(row: SegRowLike, prev: RunMeta | undefined): RunMeta {
     ...(num(row.runSteps) !== undefined ? { runSteps: num(row.runSteps) } : {}),
     ...(num(row.tokens) !== undefined ? { tokens: num(row.tokens) } : {}),
     ...(num(row.cacheTokens) !== undefined ? { cacheTokens: num(row.cacheTokens) } : {}),
+    ...(num(row.completionTokens) !== undefined ? { completionTokens: num(row.completionTokens) } : {}),
+    ...(num(row.genMs) !== undefined ? { genMs: num(row.genMs) } : {}),
+    ...(num(row.ttftMs) !== undefined ? { ttftMs: num(row.ttftMs) } : {}),
+    ...(num(row.ttftRounds) !== undefined ? { ttftRounds: num(row.ttftRounds) } : {}),
     ...(num(row.endedTs) !== undefined ? { endedTs: num(row.endedTs) } : {}),
     ...(row.stopped === true ? { stopped: true } : {}),
     ...(changes !== undefined && changes.length > 0 ? { changes } : {}),

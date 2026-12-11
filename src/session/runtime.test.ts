@@ -247,7 +247,8 @@ test('createRuntime：不泄漏引擎内部形态——RunOutcome 只投影会�
     for (const k of ['steps', 'route', 'iterations', 'state']) {
       assert.ok(!keys.includes(k), `RunOutcome 不得透出引擎内部字段：${k}`);
     }
-    const allowed = ['done', 'reply', 'tokensUsed', 'stopReason', 'history']; // history：链式续跑的会话层字段（RunOutcome 契约）
+    // completionUsed/genMs：token 速度两元（2026-12-05 用户裁定）——会话层合法字段（runmeta 消费）
+    const allowed = ['done', 'reply', 'tokensUsed', 'completionUsed', 'genMs', 'ttftMs', 'ttftRounds', 'stopReason', 'history']; // history：链式续跑的会话层字段（RunOutcome 契约）
     assert.deepEqual(keys.filter((k) => !allowed.includes(k)), [], 'RunOutcome 仅暴露会话层需要的键');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

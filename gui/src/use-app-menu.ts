@@ -8,6 +8,7 @@ import type { SettingsCreatePane } from './settings/create-in-chat';
 import { useAppLinks } from './use-app-links';
 import { useNavHistory } from './use-nav-history';
 import { useStableCallback } from './use-stable-callback';
+import { revealMain } from './main-reveal';
 
 /** 定时任务「在会话中创建」示例提示词（点击时按当前语言求值）：只说时间 + 要做什么，
  *  名称由 agent 自动起；工作区/权限/强度全部沿用当前输入框（工具缺省随会话活值）。 */
@@ -116,6 +117,7 @@ export function useAppMenu(opts: {
   /** 「在会话中创建」：退层 → 欢迎页 → 输入框预填示例提示词（用户可改后发送；agent 用
    *  create_scheduled_task 工具落档）——与 New chat 同路径，goal 走 preset 序号通道 */
   const createScheduleInChatStable = useStableCallback((): void => {
+    revealMain(); // 落主区欢迎面,主区覆盖态先唤起(2026-12-10 裁定「开新对话类动作自动打开主对话」)
     setSchedulesMain(false);
     presetCompose(null, scheduleCreateExample());
     setPage('welcome');
@@ -124,22 +126,27 @@ export function useAppMenu(opts: {
   /** 设置资源页「在会话中创建」(2026-12-01,与定时任务同链路):关设置覆盖层 → 欢迎页预填
    *  对应面板示例提示词(默认全局作用域,见 settings/create-in-chat.ts) */
   const createSettingsInChatStable = useStableCallback((pane: SettingsCreatePane): void => {
+    revealMain(); // 落主区欢迎面,主区覆盖态先唤起(2026-12-10 裁定同上)
     if (settingsOpen) closeSettings();
     presetCompose(null, settingsCreateExample(pane));
     setPage('welcome');
     recordNav({ k: 'welcome' });
   });
   /** 侧栏点会话直达(2026-11-18):在座表命中=直接 openSession 复用运行时(零网络),未命中=false
-   *  走既有 newSession+attach 两步链(首次冷开仍需日志装载,不可免) */
+   *  走既有 newSession+attach 两步链(首次冷开仍需日志装载,不可免)。
+   *  2026-12-02 用户裁定「抽屉状态点击任意会话都关闭菜单栏」:直达路径同样先收浮窗抽屉——
+   *  此前只有冷开路径经 openSessionFromMenu 收抽屉,live 命中路径漏收,抽屉留在原地 */
   const openLiveSeatStable = useStableCallback((journalId: string): boolean => {
     // 仅会话内切换走直达:从欢迎页点会话=一次「打开」(既有 newSession+attach 链语义/收编核对不变)
     if (journalId === '' || page !== 'chat') return false;
     const hit = liveSeatRef.current.get(journalId);
     if (hit === undefined) return false;
+    closeMenuDrawer();
     openSession(hit.sessionId, hit.root, journalId, false, hit.kind);
     return true;
   });
   const newChatFromMenu = useStableCallback((): void => {
+    revealMain(); // 落主区欢迎面,主区覆盖态先唤起(2026-12-10 裁定「侧栏需要打开主对话的操作都加上」)
     closeMenuDrawer();
     setSchedulesMain(false);
     presetCompose(null);
@@ -147,6 +154,7 @@ export function useAppMenu(opts: {
     recordNav({ k: 'welcome' });
   });
   const composeInFromMenu = useStableCallback((root: string): void => {
+    revealMain(); // 同上(2026-12-10 裁定)
     closeMenuDrawer();
     setSchedulesMain(false);
     presetCompose(root);

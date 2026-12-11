@@ -138,8 +138,10 @@ function installRafStub(): { count: () => number; reset: () => void; drain: () =
   };
 }
 /** 投递本会话帧(seq 恒 1——页面不过滤 seq,连接层职责) */
+let fireSeq = 0; // wire seq 单调递增(真实协议口径——按 seq 去重面要求逐帧递增,恒 1 会被幂等弃)
 function fire(e: SessionEvent): void {
-  act(() => sinkRef.current!.on(e, 1));
+  fireSeq += 1;
+  act(() => sinkRef.current!.on(e, fireSeq));
 }
 
 describe('Chat 会话流 Codex 形(B3b)', () => {
@@ -181,6 +183,26 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
       '看 [a.ts L30-L35](./src/a.ts#L30-L35)',
     ); // G14.139 行锚:链接文本带行号,目标带 #L 锚
     expect(expandFileRefs('default @src/a.ts 保持', 'default')).toBe('default @src/a.ts 保持');
+  });
+
+  it('default/无根工作区:账本命中绝对路径(外部拖拽根外落账)照常展开,相对解析保持原样(2026-12-07 用户实测拖 topics 发给模型只是裸 @topics)', () => {
+    // 外部拖拽(default 会话根外)→ dropRefsOf 落账绝对路径 → resolve 命中展开绝对链接
+    const abs = 'C:/Users/sunshine/.sunshinex/projects/ws/data/memory/topics/';
+    expect(expandFileRefs('看 @topics', 'default', (n) => (n === 'topics' ? abs : undefined))).toBe(
+      `看 [topics](${abs.replace(/\/$/, '')}/)`,
+    );
+    // 无根(undefined)同口径
+    expect(expandFileRefs('看 @topics', undefined, (n) => (n === 'topics' ? abs : undefined))).toBe(
+      `看 [topics](${abs.replace(/\/$/, '')}/)`,
+    );
+    // 相对解析无根可依:保持原样(相对 ./ 链接 daemon 无从解析)
+    expect(expandFileRefs('看 @topics', 'default', (n) => (n === 'topics' ? 'memory/topics/' : undefined))).toBe(
+      '看 @topics',
+    );
+    // 带行锚形态同步展开
+    expect(expandFileRefs('看 @a.ts:L30-L35', 'default', (n) => (n === 'a.ts' ? 'D:/ws/a.ts' : undefined))).toBe(
+      '看 [a.ts L30-L35](D:/ws/a.ts#L30-L35)',
+    );
   });
 
   it('目录引用展开:@src/ 尾斜杠标记 → href 保尾斜杠(黄目录渲染/Files 目录移交);resolve 命中带尾斜杠目录项同效', () => {
@@ -314,7 +336,7 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
     await waitFor(() => expect(document.querySelector('.entry-user .user-actions .sx-tip')?.getAttribute('data-tip')).toBe('Copied'));
   });
 
-  it('跨日条目间渲染一条居中日期分隔;同日不渲染', async () => {
+  it('主对话不渲染日期分隔行(2026-12-10 用户裁定「去掉主对话日期行的写入」;跨日/同日均无)', async () => {
     const { unmount } = render(
       <Chat
         conn={connOf([
@@ -327,17 +349,16 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
         sinkRef={sinkRef}
       />,
     );
-    // Codex 形:每个日组顶部一条(首组亦有)——两日两条
-    const seps = await screen.findAllByRole('separator');
-    expect(seps).toHaveLength(2);
-    expect(seps.every((el) => el.classList.contains('chat-day-sep'))).toBe(true);
+    await screen.findByText('b');
+    expect(document.querySelectorAll('.chat-day-sep')).toHaveLength(0);
+    expect(screen.queryAllByRole('separator')).toHaveLength(0);
     unmount();
     mountChat([
       { seq: 1, ts: DAY1, kind: 'user', md: 'a' },
       { seq: 2, ts: DAY1, kind: 'assistant', md: 'b' },
     ]);
     await screen.findByText('b');
-    expect(document.querySelectorAll('.chat-day-sep')).toHaveLength(1);
+    expect(document.querySelectorAll('.chat-day-sep')).toHaveLength(0);
   });
 });
 
@@ -1081,6 +1102,19 @@ describe('会话流尾部窗口(D48)', () => {
 
 
 
+describe('冷打开禁用(2026-12-10 用户裁定「没有加载出最近的会话上下文时输入框保持禁用」)', () => {
+  it('opening=true:快照落地后输入框仍禁用;冷开落定(opening=false)即恢复', async () => {
+    const many = [{ seq: 1, ts: DAY1, kind: 'user' as const, md: 'hi' }];
+    const view = render(<Chat conn={connOf(many)} sessionId="s1" connState="open" opening onBack={() => {}} sinkRef={sinkRef} active />);
+    await flushed();
+    expect((screen.getByLabelText('message input') as HTMLTextAreaElement).disabled).toBe(true);
+    view.rerender(<Chat conn={connOf(many)} sessionId="s1" connState="open" opening={false} onBack={() => {}} sinkRef={sinkRef} active />);
+    await flushed();
+    expect((screen.getByLabelText('message input') as HTMLTextAreaElement).disabled).toBe(false);
+    view.unmount();
+  });
+});
+
 describe('热切换 keep-alive(2026-11-18 用户裁定「热切换必须无感」)', () => {
   it('active 翻转:转录 DOM 原样驻留(节点同实例),顶栏/输入卡仅前台渲染', async () => {
     const many = Array.from({ length: 200 }, (_, i) => ({ seq: i + 1, ts: DAY1, kind: 'user' as const, md: `m${i + 1}` }));
@@ -1159,71 +1193,73 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     expect(rows[2]!.textContent).toMatch(/创建智能体团队|Create agent team/);
   });
 
-  it('task_wait 后台 spawn:展示名取 spawn 行 label(CJK label 的 id 业务段会塌成 spawn 碎片)', async () => {
+  it('task_wait 后台 spawn:展示名取 spawn 行 label(2026-12-08 统一 id,回执=<uuid> started in background — 名)', async () => {
     mountChat([
       {
         seq: 1,
         kind: 'tool',
         name: 'spawn',
         input: { prompt: '算一下', label: '后台spawn测试', background: true, agent_id: null, tools: null, isolation: null },
-        result: { text: 'task spawn-20261102T084100Z-ab12 started (output: /tmp/x.log)', ok: true },
+        result: { text: 'task_2c7e81d4-6b3a-4f2e-9a8d-1b2c3d4e5f60 started in background — 后台spawn测试 (output: /tmp/x.log)', ok: true },
         md: '',
       },
     ] as never);
     await flushed();
-    fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w1', input: { taskIds: ['spawn-20261102T084100Z-ab12'], timeoutSeconds: 1800 } } });
+    fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w1', input: { taskIds: ['task_2c7e81d4-6b3a-4f2e-9a8d-1b2c3d4e5f60'], timeoutSeconds: 1800 } } });
     fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'w1' } });
-    const row = [...document.querySelectorAll('.entry-tool')].find((x) => /Wait for task|等待|task_wait/.test(x.textContent ?? ''));
+    const row = [...document.querySelectorAll('.entry-tool')].find((x) => /Wait|等待|task_wait/.test(x.textContent ?? '')); // 2026-12-07 动词分型:Waiting on subagents/等待子智能体
     expect(row?.textContent).toContain('后台spawn测试');
-    expect(row?.querySelector('.tool-summary')?.textContent).not.toMatch(/\bspawn\b(?!测试)/);
+    expect(row?.querySelector('.tool-summary')?.textContent).not.toMatch(/task_2c7e81d4/);
   });
 
-  it('G14.167 task_wait 折叠行带等待任务名(G14.172 转录自建映射:台账长 id 剥尾/剥前缀命中 create_agent_team_task 标题;null=全部后台任务)', async () => {
-    // 历史/重启场景板投影为空——任务名从转录里的 create_agent_team_task 回执重建(task tN created → 标题)
+  it('G14.167 task_wait 折叠行带等待任务名(G14.172 转录自建映射:回执 id= 本名直查 create_agent_team_task 标题;null=全部后台任务;2026-12-08 统一 id 后旧台账剥尾/剥前缀兜底退役)', async () => {
+    // 历史/重启场景板投影为空——任务名从转录里的 create_agent_team_task 回执重建(id=… → 标题)
     // P11 T7/T8:标题直读 entry.input 字段;任务 id 提取读 result 回执文本(tool md 恒空——夹具 md:'' 钉字段单源)
+    const bid2 = 'task_1e2d3c4b-5a69-4788-9abb-cddeeff00112';
+    const bid3 = 'task_9a8b7c6d-5e4f-4332-9110-aabbccddeeff';
     mountChat([
-      { seq: 1, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '分析：TUI 交互面', spec: 'x', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: 'task t2 created; dispatch is automatic', ok: true }, md: '' },
-      { seq: 2, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '分析：GUI 交互面', spec: 'y', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: 'task t3 created; dispatch is automatic', ok: true }, md: '' },
+      { seq: 1, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '分析：TUI 交互面', spec: 'x', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: `task "分析：TUI 交互面" created (id=${bid2}); wait with agent_team_task_wait taskIds=["${bid2}"] (or other board ids)`, ok: true }, md: '' },
+      { seq: 2, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '分析：GUI 交互面', spec: 'y', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: `task "分析：GUI 交互面" created (id=${bid3}); wait with agent_team_task_wait taskIds=["${bid3}"] (or other board ids)`, ok: true }, md: '' },
     ] as never);
     await flushed();
-    fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w1', input: { taskIds: ['t2', 't3'], timeoutSeconds: 1800 } } });
+    fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w1', input: { taskIds: [bid2, bid3], timeoutSeconds: 1800 } } });
     fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'w1' } });
-    fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w2', input: { taskIds: ['task-t2-20261015T153105Z-da2n'], timeoutSeconds: 1800 } } });
-    fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'w2' } });
     fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w3', input: { taskIds: null, timeoutSeconds: 30 } } });
     fire({ type: 'tool-result', text: 'done', ts: Date.now(), payload: { callId: 'w3' } });
-    const rows = [...document.querySelectorAll('.entry-tool')].filter((x) => {
-      const t = x.textContent ?? '';
-      return t.includes('Wait for task') || t.includes('等待') || t.includes('task_wait');
-    });
-    expect(rows[0]!.textContent).toContain('分析：TUI 交互面, 分析：GUI 交互面'); // 板 id 直查映射
-    expect(rows[1]!.textContent).toContain('分析：TUI 交互面'); // 台账长 id 剥尾+剥 task- 前缀命中
-    expect(rows[1]!.textContent).not.toContain('task-t2-20261015T153105Z'); // 不显全 id
+    const rows = [...document.querySelectorAll('.entry-tool')].filter((x) => x.getAttribute('data-tool') === 'task_wait'); // 回执含 wait 字样,文本过滤会误捕 create 行——按工具名精确锚定
+    // 2026-12-07 第三轮(每目标=独立完整 entry 行):w1 两目标拆两行,行间不再合并
+    expect(rows[0]!.textContent).toContain('分析：TUI 交互面'); // 板 id 直查映射
+    expect(rows[0]!.textContent).not.toContain('分析：GUI 交互面'); // 各行各目标
+    expect(rows[1]!.textContent).toContain('分析：GUI 交互面');
+    expect(rows[0]!.querySelector('.tool-summary')?.textContent).not.toContain(bid2.slice(0, 12)); // 折叠壳不显裸 id(展开体回执自带 id,不属展示面)
     expect(rows[2]!.textContent).toMatch(/全部后台任务|all background tasks/); // null 语义本地化
   });
 
-  it('task_* 折叠行带任务名(update_agent_team_task/task_stop/set_dependency 经 taskNameOf;task_stop 完成态取回执 label;set_dependency 双名箭头)', async () => {
+  it('task_* 折叠行带任务名(update_agent_team_task/task_stop/set_dependency 经 taskNameOf;task_stop 完成态取回执 label;set_dependency 双名箭头;2026-12-08 统一 id 夹具)', async () => {
+    const bid1 = 'task_6f5e4d3c-2b1a-4c9d-8e7f-001122334455';
+    const bid2 = 'task_aabbccdd-eeff-4a1b-8c9d-6677889900aa';
+    const stopId = 'task_77aa88bb-99cc-4d2e-9f30-441122334455';
     mountChat([
       // 标题直读 entry.input;任务 id 提取读 result 回执文本(tool md 恒空)
-      { seq: 1, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '架构评审', spec: 'x', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: 'task t1 created; dispatch is automatic', ok: true }, md: '' },
-      { seq: 2, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '用例补齐', spec: 'y', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: 'task t2 created; dispatch is automatic', ok: true }, md: '' },
+      { seq: 1, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '架构评审', spec: 'x', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: `task "架构评审" created (id=${bid1}); wait with agent_team_task_wait taskIds=["${bid1}"] (or other board ids)`, ok: true }, md: '' },
+      { seq: 2, kind: 'tool', name: 'create_agent_team_task', input: { teamId: 'team-a', title: '用例补齐', spec: 'y', dependsOn: null, assignee: null, executor: null, retryOf: null }, result: { text: `task "用例补齐" created (id=${bid2}); wait with agent_team_task_wait taskIds=["${bid2}"] (or other board ids)`, ok: true }, md: '' },
     ] as never);
     await flushed();
-    fire({ type: 'tool-call', text: 'update_agent_team_task', ts: Date.now(), payload: { callId: 'r1', input: { taskId: 't1', action: 'assign', assignee: 'w1' } } });
+    fire({ type: 'tool-call', text: 'update_agent_team_task', ts: Date.now(), payload: { callId: 'r1', input: { taskId: bid1, action: 'assign', assignee: 'w1' } } });
     fire({ type: 'tool-result', text: 'assigned', ts: Date.now(), payload: { callId: 'r1' } });
-    fire({ type: 'tool-call', text: 'task_stop', ts: Date.now(), payload: { callId: 'st1', input: { taskId: 'exec-20261017T101010Z-ab12' } } });
-    fire({ type: 'tool-result', text: 'task exec-20261017T101010Z-ab12 stopped (架构分析)', ts: Date.now(), payload: { callId: 'st1' } });
-    fire({ type: 'tool-call', text: 'set_dependency', ts: Date.now(), payload: { callId: 'd1', input: { taskId: 't2', dependsOn: 't1' } } });
+    fire({ type: 'tool-call', text: 'task_stop', ts: Date.now(), payload: { callId: 'st1', input: { taskId: stopId } } });
+    fire({ type: 'tool-result', text: `${stopId} stopped — 架构分析`, ts: Date.now(), payload: { callId: 'st1' } });
+    fire({ type: 'tool-call', text: 'set_dependency', ts: Date.now(), payload: { callId: 'd1', input: { taskId: bid2, dependsOn: bid1 } } });
     fire({ type: 'tool-result', text: 'dependency added', ts: Date.now(), payload: { callId: 'd1' } });
     // 行过滤用规范化 en 标签(2026-11-05)+task_stop 行以回执内 exec id 锚定(折叠壳不显,textContent 全量含)
-    const rows = [...document.querySelectorAll('.entry-tool')].filter((x) => /Update team task|Set dependency|exec-20261017T101010Z/.test(x.textContent ?? ''));
+    const rows = [...document.querySelectorAll('.entry-tool')].filter((x) => /Update team task|Set dependency|77aa88bb/.test(x.textContent ?? ''));
     expect(rows).toHaveLength(3);
     // 断言钉折叠壳(.tool-summary)——entry 全量 textContent 含隐藏展开体(原始结果行自带 id,不属折叠行展示面)
     const sum = (i: number): string => rows[i]!.querySelector('.tool-summary')?.textContent ?? '';
     expect(sum(0)).toContain('架构评审'); // 板任务名跟行(转录映射)
-    expect(sum(0)).not.toContain('t1'); // 不显裸 id
+    expect(sum(0)).not.toContain(bid1.slice(0, 12)); // 不显裸 id
     expect(sum(1)).toContain('架构分析'); // 后台 id 走回执 label 兜底(非 board 面)
-    expect(sum(1)).not.toContain('exec-20261017'); // 不显台账长 id
+    expect(sum(1)).not.toContain('77aa88bb'); // 不显台账长 id
     expect(sum(2)).toContain('用例补齐'); // set_dependency 双名:任务 ← 依赖目标
     expect(sum(2)).toContain('←');
     expect(sum(2)).toContain('架构评审');
@@ -1270,7 +1306,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fire({ type: 'tool-call', text: 'read', ts: Date.now(), payload: { callId: 'r2', input: { path: 'b.ts' } } });
     fire({ type: 'tool-result', text: 'bbb', ts: Date.now(), payload: { callId: 'r2' } });
     const head = document.querySelector('.tool-group-head')!;
-    expect(head.textContent).toMatch(/Inspected ×2|查阅了 2 次/); // 聚合头计数文案(2026-11-13 taxonomy:查阅组)
+    expect(head.textContent).toMatch(/Read files ×2|查阅了 2 次文件/); // 聚合头计数文案(2026-11-13 taxonomy:查阅组)
     const members = document.querySelector('.tool-group-members')!;
     expect(members.classList.contains('open')).toBe(false); // 缺省收起
     expect(members.querySelectorAll('.entry-tool')).toHaveLength(2); // 成员挂载但 CSS 收起
@@ -1292,7 +1328,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fire({ type: 'tool-call', text: 'task_wait', ts: Date.now(), payload: { callId: 'w2', input: { taskIds: ['t2'] } } });
     // 第二个同类执行时才成组:计数 ×2+头流光
     const head = document.querySelector('.tool-group-head')!;
-    expect(head.textContent).toMatch(/Waited on tasks ×2|等待了 2 次任务/);
+    expect(head.textContent).toMatch(/Waited on tasks ×2|等待了 2 项任务/);
     expect(head.querySelector('.exec-running-text')).not.toBeNull();
     expect(document.querySelectorAll('.tool-group-members .entry-tool')).toHaveLength(2);
     expect(document.querySelector('.tool-ghost')).toBeNull(); // 成组原地显示,无渐收过程(2026-10-27 裁定)
@@ -1306,11 +1342,11 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'e1' } });
     fire({ type: 'tool-call', text: 'exec', ts: Date.now(), payload: { callId: 'e2', input: { command: 'pwd', kind: 'inspect' } } });
     fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'e2' } });
-    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Inspected ×2|查阅了 2 次/);
+    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Read files ×2|查阅了 2 次文件/);
     expect(document.querySelector('.tool-ghost')).toBeNull(); // 成组原地显示,无渐收过程(2026-10-27 裁定)
     fire({ type: 'tool-call', text: 'exec', ts: Date.now(), payload: { callId: 'e3', input: { command: 'cat app.log', kind: 'inspect' } } });
     // 运行中直进组:计数 ×3 实时增+头流光,无独立行无 ghost(成员行流光标签+命令同行)
-    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Inspected ×3|查阅了 3 次/);
+    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Read files ×3|查阅了 3 次文件/);
     expect(document.querySelector('.tool-group-head')!.querySelector('.exec-running-text')).not.toBeNull();
     expect(document.querySelectorAll('.tool-group-members .entry-tool')).toHaveLength(3);
     expect(document.querySelectorAll('.seg-inner > .entry-tool')).toHaveLength(0);
@@ -1318,7 +1354,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fire({ type: 'tool-result', text: 'hi', ts: Date.now(), payload: { callId: 'e3' } });
     // 完成:计数 ×3 恒定,流光退场;taxonomy 后 3 条只读 exec 仍归查阅组(2026-11-13 裁定),
     // 组名不因收束回到旧的「执行了 N 次命令」——上一条运行中断言同款
-    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Inspected ×3|查阅了 3 次/);
+    expect(document.querySelector('.tool-group-head')!.textContent).toMatch(/Read files ×3|查阅了 3 次文件/);
     expect(document.querySelector('.tool-group-head')!.querySelector('.exec-running-text')).toBeNull();
     expect(document.querySelectorAll('.tool-group-members .entry-tool')).toHaveLength(3);
     expect(document.querySelectorAll('.seg-inner > .entry-tool')).toHaveLength(0);
@@ -1720,7 +1756,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fireTool('e1', 'exec', { command: 'git status', kind: 'inspect' });
     fireTool('g1', 'grep', { pattern: 'x' });
     const head = document.querySelector('.tool-group-head')!;
-    expect(head.textContent).toMatch(/Inspected ×3|查阅了 3 次/); // 三种查阅面同类合一
+    expect(head.textContent).toMatch(/Read files ×3|查阅了 3 次文件/); // 三种查阅面同类合一
     expect(document.querySelectorAll('.tool-group-head')).toHaveLength(1);
     // 搜索组:webfetch + websearch 相邻成组,与查阅组不同类(被非同类切断)
     fireTool('w1', 'websearch', { query: 'codex' });
@@ -1910,6 +1946,63 @@ describe('G14.177 顶栏动态计数按钮', () => {
     expect(document.querySelector('.chat-dyn-btn')?.className).toContain('dyn-done'); // 中断不再单独示态(2026-11-11 简化)
     second.unmount();
   });
+
+  it('子智能体钮常驻(2026-12-08 用户裁定):有运行=转圈+运行数,无运行=Bot图标+已完成数;计数面缺场沿用旧行为', async () => {
+    const onOpenTab = vi.fn();
+    const first = render(
+      <Chat conn={connOf([], 'idle')} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onOpenTab={onOpenTab} subagentCounts={{ running: 2, done: 3 }} />,
+    );
+    await flushed();
+    const runBtn = document.querySelector('.chat-dyn-btn.dyn-running');
+    expect(runBtn?.textContent).toContain('2'); // 运行中的数量
+    expect(runBtn?.querySelector('.run-spinner')).not.toBeNull(); // 运行图标(转圈)
+    expect(runBtn?.textContent).toContain('子智能体');
+    fireEvent.click(runBtn!);
+    expect(onOpenTab).toHaveBeenCalledWith('subagents');
+    // 无运行中 → 子智能体图标+已完成数(dyn-done,无转圈)
+    first.rerender(
+      <Chat conn={connOf([], 'idle')} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onOpenTab={onOpenTab} subagentCounts={{ running: 0, done: 3 }} />,
+    );
+    await flushed();
+    const doneBtn = document.querySelector('.chat-dyn-btn.dyn-done');
+    expect(doneBtn?.textContent).toContain('3');
+    expect(doneBtn?.querySelector('.run-spinner')).toBeNull();
+    first.unmount();
+    // 零史(0/0)不显(2026-12-08 用户实测「0 子智能体」圈红):从无子智能体的会话不挂 0 计数钮
+    const zero = render(
+      <Chat conn={connOf([], 'idle')} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onOpenTab={onOpenTab} subagentCounts={{ running: 0, done: 0 }} />,
+    );
+    await flushed();
+    expect(zero.container.querySelector('.chat-dyn-btn')).toBeNull();
+    zero.unmount();
+    // 计数面缺场(App 旁路挂载/旧测试桩)+无在跑 → 沿用旧行为:不凭空常驻
+    const legacy = render(
+      <Chat conn={connOf([], 'idle')} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onOpenTab={onOpenTab} />,
+    );
+    await flushed();
+    expect(legacy.container.querySelector('.chat-dyn-btn')).toBeNull();
+    legacy.unmount();
+  });
+
+  it('live 帧按 wire seq 幂等去重(2026-12-09 错序二轮):环形补发重放帧(同 seq)整帧弃,结构行不双应用', async () => {
+    mountChat([] as never);
+    await flushed();
+    const s1 = fireSeq + 1;
+    fire({ type: 'tool-call', text: 'exec', ts: Date.now(), payload: { callId: 'c1', input: { command: 'echo x' } } });
+    const s2 = fireSeq + 1;
+    fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'c1' } });
+    await flushed();
+    const before = document.querySelectorAll('.entry-tool').length;
+    expect(before).toBeGreaterThan(0);
+    // WS 重连环形补发:同 seq 同帧原样再达——整帧弃(行数不变),不在案的新 seq 帧照常应用
+    act(() => sinkRef.current!.on({ type: 'tool-call', text: 'exec', ts: Date.now(), payload: { callId: 'c1', input: { command: 'echo x' } } }, s1));
+    act(() => sinkRef.current!.on({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'c1' } }, s2));
+    await flushed();
+    expect(document.querySelectorAll('.entry-tool').length).toBe(before);
+    fire({ type: 'tool-call', text: 'exec', ts: Date.now(), payload: { callId: 'c2', input: { command: 'echo y' } } });
+    await flushed();
+    expect(document.querySelectorAll('.entry-tool').length).toBe(before + 1); // 新 seq 帧不受去重影响
+  });
 });
 
 describe('G14.181 用户气泡限高折叠', () => {
@@ -2092,7 +2185,7 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     expect(names()).toEqual(['/status', '/compact', '/pdf']); // 命令在前(/plan 不在 supported 不列),技能行在后
     const skillRow = [...document.querySelectorAll('.cmd-palette .cmd-name')].find((el) => el.textContent === '/pdf');
     fireEvent.click(skillRow!.closest('button')!);
-    expect(ta.value).toBe('/pdf '); // 补全插入(软引用纯文本,不 runCommand)
+    expect(ta.value).toBe('⟦   pdf⟧ '); // 2026-12-10 协议统一：技能行插 skill 实体 chip（发送期展开 skill: mdlink）
   });
 
   it('技能行 Enter 有参=普通发送落软引用(kind=skill 不回命令通道,零 runCommand)', async () => {
@@ -2264,13 +2357,13 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '$' } });
     await screen.findByRole('listbox', { name: '子智能体与智能体团队' }); // 面板开
-    const ids = (): Array<string | null> => [...document.querySelectorAll('.ref-palette-id')].map((el) => el.textContent);
-    expect(ids()).toEqual(['devx', 'planner']); // $ 单域=仅智能体(2026-11-05 裁定:teams 不混列);shadowed devx 不重复列
+    const names = (): Array<string | null> => [...document.querySelectorAll('.ref-palette-name')].map((el) => el.textContent);
+    expect(names()).toEqual(['Dev X', 'Planner']); // $ 单域=仅智能体(2026-11-05 裁定:teams 不混列);shadowed devx 不重复列
     expect([...document.querySelectorAll('.ref-palette .sx-plus-sec')].map((el) => el.textContent)).toEqual(['子智能体']); // 分组头(2026-11-05 裁定:无符号首行,组头直接打头)
     const agentsView = (conn as unknown as Record<string, unknown>).agentsView as ReturnType<typeof vi.fn>;
     expect(agentsView).toHaveBeenCalledTimes(1); // 首触懒加载单次
     fireEvent.keyDown(ta, { key: 'Enter' });
-    expect(ta.value).toBe('$devx '); // R4:插入 `$id ` 尾随空格,插入即终态
+    expect(ta.value).toBe('⟦   Dev X⟧ '); // 2026-12-10 协议统一：插入实体 chip（发送期展开 subagent: mdlink）
     expect(document.querySelector('.ref-palette')).toBeNull(); // 面板关闭
   });
 
@@ -2282,16 +2375,16 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '$' } });
     await screen.findByRole('listbox', { name: '子智能体与智能体团队' });
-    const activeId = (): string => document.querySelector('.ref-palette-row.active .ref-palette-id')?.textContent ?? '';
-    expect(activeId()).toBe('devx'); // 游标起点=首行
+    const activeName = (): string => document.querySelector('.ref-palette-row.active .ref-palette-name')?.textContent ?? '';
+    expect(activeName()).toBe('Dev X'); // 游标起点=首行
     fireEvent.keyDown(ta, { key: 'ArrowDown' });
-    expect(activeId()).toBe('planner');
+    expect(activeName()).toBe('Planner');
     fireEvent.keyDown(ta, { key: 'ArrowDown' });
-    expect(activeId()).toBe('devx'); // 单域尾行循环回卷首($/# 拆开后无跨组编号)
+    expect(activeName()).toBe('Dev X'); // 单域尾行循环回卷首($/# 拆开后无跨组编号)
     fireEvent.keyDown(ta, { key: 'ArrowUp' });
-    expect(activeId()).toBe('planner'); // 回退可逆
+    expect(activeName()).toBe('Planner'); // 回退可逆
     fireEvent.keyDown(ta, { key: 'Enter' });
-    expect(ta.value).toBe('$Planner '); // 名称插入口径(2026-11-20;发送期还原 $planner)
+    expect(ta.value).toBe('⟦   Planner⟧ '); // 实体 chip（名称含空格也整枚 token）
     expect(document.querySelector('.ref-palette')).toBeNull();
   });
 
@@ -2303,11 +2396,11 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '#' } });
     await screen.findByRole('listbox', { name: '子智能体与智能体团队' });
-    expect([...document.querySelectorAll('.ref-palette-id')].map((el) => el.textContent)).toEqual(['core-team']); // devx 不混列
-    expect(document.querySelectorAll('.ref-palette-row')[0]?.textContent).toContain('#'); // 符号着色行自明(无组头文字)
+    expect([...document.querySelectorAll('.ref-palette-name')].map((el) => el.textContent)).toEqual(['Core']); // devx 不混列
+    expect(document.querySelectorAll('.ref-palette-row')[0]?.querySelector('.ref-palette-sym svg')).not.toBeNull(); // 图标前缀行自明(2026-12-09 裁定,无组头文字)
     fireEvent.keyDown(ta, { key: 'Enter' });
-    // 2026-11-20 名称插入口径:插入名称(Core),发送期再还原 id
-    expect(ta.value).toBe('#Core ');
+    // 2026-12-10 协议统一：实体 chip（发送期展开 team: mdlink）
+    expect(ta.value).toBe('⟦   Core⟧ ');
     expect(document.querySelector('.ref-palette')).toBeNull();
   });
 
@@ -2321,7 +2414,7 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     await screen.findByRole('listbox', { name: '子智能体与智能体团队' });
     const rows = [...document.querySelectorAll('.ref-palette-row')];
     fireEvent.click(rows[1]!); // 第二行 planner
-    expect(ta.value).toBe('$Planner '); // 名称插入(2026-11-20 口径)
+    expect(ta.value).toBe('⟦   Planner⟧ '); // 实体 chip（2026-12-10 协议统一）
     expect(document.querySelector('.ref-palette')).toBeNull();
   });
 
@@ -2395,10 +2488,10 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '$' } });
     await screen.findByRole('listbox', { name: '子智能体与智能体团队' });
-    expect([...document.querySelectorAll('.ref-palette-id')].map((el) => el.textContent)).toEqual([
-      'planner',
-      'developer',
-      'tester',
+    expect([...document.querySelectorAll('.ref-palette-name')].map((el) => el.textContent)).toEqual([
+      'Planner',
+      'Dev',
+      'Tester',
     ]); // 内置在前;同 id 注册行去重(keep-first=内置优先,registry builtin-first 同口径)
   });
 
@@ -2416,7 +2509,7 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     expect(ta.value).toBe('$'); // 原文不动
   });
 
-  it('+ 面板智能体/团队实体分组(2026-11-05 用户裁定:技能后同构分区)——点击行插整 token(`$id `),引用面板不开', async () => {
+  it('+ 面板智能体/团队实体分组(2026-11-05 用户裁定:技能后同构分区)——点击行插实体 chip,引用面板不开', async () => {
     setLanguage('zh');
     const conn = connOf([]);
     withCatalog(conn, [{ id: 'devx', name: 'Dev X' }], [{ id: 'core-team', name: 'Core' }]);
@@ -2428,13 +2521,13 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     // 2026-11-17 普通态四分区收起:有收起行则先展开(开发者模式装配时四区直接在座;本测断言的是分区自身语义)
     const disclosure = screen.queryByText('浏览命令与技能');
     if (disclosure !== null) fireEvent.click(disclosure);
-    await screen.findByText('devx'); // 智能体/团队区数据异步落位
+    await screen.findByText('Dev X'); // 智能体/团队区数据异步落位(2026-12-09 行显名不显 id;分区提前恒显)
     const secs = (): Array<string | null> => [...document.querySelectorAll('.sx-plus-sec')].map((el) => el.textContent);
-    expect(secs()).toContain('子智能体'); // 实体分组在座(技能后)
+    expect(secs()).toContain('子智能体'); // 实体分组在座
     expect(secs()).toContain('智能体团队');
-    const agentRow = [...document.querySelectorAll('.sx-plus-row')].find((el) => el.querySelector('.sx-plus-name')?.textContent === 'devx');
+    const agentRow = [...document.querySelectorAll('.sx-plus-row')].find((el) => el.querySelector('.sx-plus-name')?.textContent === 'Dev X');
     fireEvent.click(agentRow!);
-    expect(ta.value).toBe('$devx '); // 整 token 插入(尾随空格)
+    expect(ta.value).toBe('⟦   Dev X⟧ '); // 2026-12-10 协议统一：实体 chip（发送期展开 subagent: mdlink）
     expect(document.querySelector('.ref-palette')).toBeNull(); // 完整 token 不触发引用面板
   });
 });

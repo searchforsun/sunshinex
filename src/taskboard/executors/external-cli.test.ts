@@ -240,7 +240,7 @@ test('board 路由:executorHint external-cli 任务走注入执行体(delegation
     assert.ok(externals[0]!.deadlineAt > Date.now(), '预算 deadline 未来(板超时换算)');
     const started = events.find((e) => e.type === 'delegation-started');
     assert.ok(started, 'delegation-started 已发');
-    // 委派标签 = dispatchTag(板 id)(新方言=板 id 本形)
+    // 委派标签 = 板 id 本名(2026-12-08 统一 id)
     assert.deepEqual(started!.payload, { delegationId: aId, kind: 'external-cli', label: aId });
     const ended = events.find((e) => e.type === 'delegation-ended');
     assert.ok(ended, 'delegation-ended 已发');

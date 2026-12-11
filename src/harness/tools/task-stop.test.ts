@@ -68,7 +68,9 @@ function openBoard(
     async runTask(task: { id: string; title: string; spec: string }): Promise<void> {
       const board = boardRef!;
       if (!board.markClaimed(task.id, 'worker')) return;
-      const ledger = tasks.submit({ kind: 'subagent', label: task.id.startsWith('task-') ? task.id : `task-${task.id}` });
+      // 台账登记口径对齐生产 teammate.execute:label=板 id 本名(2026-12-08 统一 id
+      // 后 dispatchTag 单点退役,登记即板 id 本名)
+      const ledger = tasks.submit({ kind: 'subagent', label: task.id });
       const hang = mode === 'hang'
         ? new Promise<void>((res) => { hanging = true; hangResolve = res; })
         : Promise.resolve();
@@ -154,28 +156,29 @@ test('task_stop 未命中 ID：报错列出现存任务 id+label（规格 D8 照
   }
 });
 
-test('task_stop 无板在场时仍可按台账 resolveId 停派发形态条目', async () => {
+test('task_stop 无板在场时仍可按台账 resolveId 停前缀截抄形态条目', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-taskstop-ledger-resolve-'));
   try {
     const tasks = new TaskRegistry(path.join(root, 'data'));
     let stopped = false;
-    // 无板在场：resolveId('t5') 命中 label=task-t5 的台账条目（纯台账面）
+    // 无板在场：resolveId(统一 id ≥8 字符前缀) 命中台账条目（纯台账面;2026-12-08 统一 id 后
+    // 前缀宽容替代旧 tN/dispatchTag 方言特判——id 不再含 label,截抄形态=自身 id 的前缀）
     const ledger = tasks.submit({ kind: 'subagent', label: 'task-t5' });
-    assert.match(ledger.id, /^task-t5-/, '前置:台账 id 为 task-tN 完整方言形态');
+    assert.match(ledger.id, /^task_[0-9a-f]{8}-/, '前置:台账 id 为统一 task_<uuid> 形态');
     ledger.stop = () => {
       stopped = true;
       tasks.finish(ledger.id, 'stopped', { marker: '[stopped: task_stop]' });
     };
     const registry = makeRegistry(tasks);
-    const r = await registry.execute('task_stop', { taskId: 't5' }, stubSafety);
+    const r = await registry.execute('task_stop', { taskId: ledger.id.slice(0, 12) }, stubSafety);
     assert.ok(r.ok, `期望按 resolveId 命中，实际 ${r.ok ? '' : r.error.message}`);
     assert.equal(stopped, true, 'stop 句柄已触发');
-    assert.match(r.value.stdout, /task-t5-/, '回执按台账 id 报告');
+    assert.match(r.value.stdout, /task_[0-9a-f]{8}-/, '回执按台账 id 报告');
     assert.equal(tasks.get(ledger.id)?.status, 'stopped');
     const ledger2 = tasks.submit({ kind: 'subagent', label: 'task-t6' });
     ledger2.stop = () => tasks.finish(ledger2.id, 'stopped', { marker: '[stopped]' });
-    const r2 = await registry.execute('task_stop', { taskId: 'task-t6' }, stubSafety);
-    assert.ok(r2.ok, 'delegationId 形态 task-tN 同样归一命中');
+    const r2 = await registry.execute('task_stop', { taskId: ledger2.id }, stubSafety);
+    assert.ok(r2.ok, '完整统一 id 直接命中');
     const r3 = await registry.execute('task_stop', { taskId: 't99' }, stubSafety);
     assert.ok(!r3.ok, '无派发条目仍 INVALID_ARG');
   } finally {

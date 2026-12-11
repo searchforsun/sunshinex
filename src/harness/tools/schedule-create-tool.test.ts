@@ -154,4 +154,71 @@ describe('create_scheduled_task', () => {
     const missing = execOf(makeCreateScheduledTaskTool(undefined, '/w'));
     await assert.rejects(() => missing(input()), (e: unknown) => e instanceof CodedToolError && e.code === 'NOT_SUPPORTED');
   });
+
+  test('落点解析（2026-12-07 用户确认设计：缺省新会话；显式 self=本会话；sunx/通道恒自己）', async () => {
+    const { seam, calls } = seamStub();
+    const now = 1_700_000_000_000;
+
+    // 项目身份 + 缺省 → project 无 journal（每次新建，历史语义）
+    const execProj = execOf(makeCreateScheduledTaskTool(seam, '/w/p', () => now, () => ({
+      effort: 'medium', mode: 'full-access',
+      target: { kind: 'project', journalId: 'self-jid', label: '迁移方案' },
+    })));
+    const r1 = await execProj(input());
+    assert.equal(calls[0]!.target, 'project');
+    assert.equal(calls[0]!.targetJournalId, undefined, '缺省=每次新建');
+    assert.match(r1.stdout, /opens a new session/);
+
+    // 项目身份 + target:'self' → project+自身 journal
+    const execSelf = execOf(makeCreateScheduledTaskTool(seam, '/w/p', () => now, () => ({
+      effort: 'medium', mode: 'read-only',
+      target: { kind: 'project', journalId: 'self-jid', label: '迁移方案' },
+    })));
+    const r2 = await execSelf(input({ target: 'self' }));
+    assert.equal(calls[1]!.target, 'project');
+    assert.equal(calls[1]!.targetJournalId, 'self-jid');
+    assert.equal(calls[1]!.targetLabel, '迁移方案');
+    assert.match(r2.stdout, /into this very session/);
+
+    // 项目身份 + 'new_session' 显式 → 同缺省
+    await execSelf(input({ target: 'new_session' }));
+    assert.equal(calls[2]!.targetJournalId, undefined);
+
+    // 非法值 INVALID_ARG
+    await assert.rejects(() => execSelf(input({ target: 'weird' })), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG');
+
+    // 项目身份未铸档 + 'self' → INVALID_ARG
+    const execNoJ = execOf(makeCreateScheduledTaskTool(seam, '/w/p', () => now, () => ({
+      effort: 'medium', mode: 'full-access', target: { kind: 'project' },
+    })));
+    await assert.rejects(() => execNoJ(input({ target: 'self' })), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG');
+
+    // sunx 身份：恒发自己，target 参数忽略
+    const execSunx = execOf(makeCreateScheduledTaskTool(seam, '/w/x', () => now, () => ({
+      model: 'm1', effort: 'high', mode: 'full-access',
+      target: { kind: 'sunx', journalId: 'sx-jid', groupId: 'grp_default', label: '佳佳' },
+    })));
+    const r3 = await execSunx(input({ target: 'new_session' }));
+    assert.equal(calls[3]!.target, 'sunx');
+    assert.equal(calls[3]!.targetJournalId, 'sx-jid');
+    assert.equal(calls[3]!.targetGroupId, 'grp_default');
+    assert.match(r3.stdout, /into this Sunx session/);
+
+    // 通道身份：恒发绑定聊天（含平台快照）
+    const execChan = execOf(makeCreateScheduledTaskTool(seam, '/w/c', () => now, () => ({
+      effort: 'medium', mode: 'full-access',
+      target: { kind: 'channel', channelId: 'feishu-1', chatId: 'oc_9', platform: 'feishu', label: '项目群' },
+    })));
+    const r4 = await execChan(input());
+    assert.equal(calls[4]!.target, 'channel');
+    assert.equal(calls[4]!.targetChannelId, 'feishu-1');
+    assert.equal(calls[4]!.targetPlatform, 'feishu');
+    assert.match(r4.stdout, /into this channel chat session/);
+
+    // 身份缺席（TUI/CLI）：'self' INVALID_ARG；缺省=纯 project
+    const execBare = execOf(makeCreateScheduledTaskTool(seam, '/w/b', () => now));
+    await assert.rejects(() => execBare(input({ target: 'self' })), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG');
+    await execBare(input());
+    assert.equal(calls[5]!.target, undefined);
+  });
 });

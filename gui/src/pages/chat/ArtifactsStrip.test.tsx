@@ -64,4 +64,22 @@ describe('ArtifactsStrip 折叠与显隐', () => {
       sessionStorage.removeItem('sx-expose');
     }
   });
+
+  it('远程工作区 root(Task 14,spec §9):file 产物本地编辑器下拉 ▾ 隐藏,url 产物保留(不经远程暴露模式)', () => {
+    render(
+      <ArtifactsStrip
+        artifacts={[
+          { kind: 'file', path: 'doc.md', source: 'write' },
+          { kind: 'url', url: 'https://example.com', source: 'tool' },
+        ]}
+        conn={conn}
+        root="ssh://h1/home/u/proj"
+      />,
+    );
+    const cards = document.querySelectorAll('.sx-artifacts-card');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]!.querySelector('.sx-artifacts-openbtn')).not.toBeNull(); // 应用内预览主钮保留
+    expect(cards[0]!.querySelector('.sx-artifacts-caret')).toBeNull(); // 桌面编辑器下拉隐藏(远程根 400 双保险)
+    expect(cards[1]!.querySelector('.sx-artifacts-caret')).not.toBeNull(); // url 保留浏览器打开
+  });
 });

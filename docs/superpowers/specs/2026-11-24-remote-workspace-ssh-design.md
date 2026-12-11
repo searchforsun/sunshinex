@@ -122,7 +122,7 @@ GUI(浏览器 / Electron 壳)
 
 ## 9. GUI 面(表现层)
 
-- **工作区选择统一面:DirPicker 增「远程」页签**(四处共用一处改:侧栏「添加工作区」/NewSunxDialog/欢迎页工作区切换/ScheduleConfig)。远程页 = 主机下拉(已存连接 + 底部「添加 SSH 连接…」,Claude Code 环境选择器同款)+ 该主机远程目录逐级浏览(通道枚举,DirPicker 现行交互不变)+ 确认注册。
+- **工作区选择统一面:DirPicker 升级「先选计算机、再选目录」两段式弹窗**(2026-11-24 用户裁定,候选「下拉内二级菜单」落选留档:弹层嵌套定位复杂、副行与表单放不下)。第一屏源选择 = 计算机列表:此电脑(现行本地行为零变化)+ 各远程主机(名称主行 + `user@host:port` 副行 + 连接状态点)+「添加 SSH 连接…」内联表单;第二屏目录浏览复用现行逐级/前往/自定义路径交互(远程经通道枚举),← 返回换机。localStorage 每源记忆上次浏览路径、记忆上次源(直入第二屏)。四处消费点共用一处改:侧栏「添加工作区」/NewSunxDialog(项目+Sunx 两口)/欢迎页工作区切换/ScheduleConfig 调度任务;props 兼容注入,无远程 conn 时仅「此电脑」一项(纯本地场景无感)。入口行文案「浏览文件夹…」→「选择工作目录…」。
 - **主机管理在设置页**(Codex Settings → Connections 同位):新「远程主机」pane——列表(name/host/state 徽标)/添加/编辑/删除/连接测试;添加表单字段对齐 Claude Code:Name(可选)/SSH host(user@hostname 或 ~/.ssh/config 别名)/SSH port(可选)/SSH key 路径(可选)/口令(密码框回显开关)。
 - **项目分组混排**:远程工作区与本地同列(workspace-list 内),组头 🖥 徽标 + hostName(`WorkspaceRow.kind` 消费);排序/折叠/归档/移除/钉选全部现行语义复用。
 - **Sunx 区**:平铺聚合天然纳入远程 Sunx 会话(跨工作区聚合按 root 归属,数据在本地);行信息卡增主机名;NewSunxDialog 工作区下拉含远程工作区。

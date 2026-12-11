@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Folder, FolderPlus, MessagesSquare } from 'lucide-react';
+import { Cloud, FolderPlus, MessagesSquare, Monitor } from 'lucide-react';
 import { SunxMark } from '../sunx-icon';
 import type { DirPickerResp, SunxTemplateEntry } from '../connection';
 import type { SunxGroupRow } from '../connection-types';
 import { t } from '../i18n';
 import { DEFAULT_GROUP_ID } from '../group-contract';
-import { errText, pathBasename } from '../ui-util';
-import { DirPicker } from '../pages/DirPicker';
-import { WelcomeProjectPop } from './welcome-project-pop';
+import { isRemoteRoot } from '../root-scheme';
+import { errText, openSettingsPane, pathBasename } from '../ui-util';
+import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
+import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { NewGroupDialog } from './NewGroupDialog';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { usePopOutsideClose } from '../use-pop-outside-close';
@@ -17,8 +18,8 @@ import { usePopOutsideClose } from '../use-pop-outside-close';
  * 「新建 Sunx」弹窗——创建/编辑双模式(sunx P1 Task 6;2026-11-15 用户裁定「编辑 Sunx 复用创建
  * 弹窗,禁用工作区」+「编辑 Sunx 支持修改名称和品性」)。
  *
- * 创建模式(缺省):三元组表单——姓名(必填)/工作目录(欢迎页 useWelcomeWorkspaces 下拉,创建定死)/
- * 品性(留空=仅总章程)。提交 conn.newSession(target, undefined, undefined, undefined,
+ * 创建模式(缺省):三元组表单——姓名(必填)/工作目录(欢迎页 useWelcomeWorkspaces 下拉,创建定死;
+ * 底部入口=ProjectCreateDialog 组件一,公共项目组件 C2)/品性(留空=仅总章程)。提交 conn.newSession(target, undefined, undefined, undefined,
  * { kind:'sunx', name, charter? }) → 成功走既有 openSession 链路并关弹窗。
  *
  * 编辑模式(edit prop 在场):姓名可改(meta.title 显示链+rename 尾追同步行进链——模型下一轮即知
@@ -36,11 +37,20 @@ import { usePopOutsideClose } from '../use-pop-outside-close';
 /** 连接面(收窄子集,Connection/ProjectMenuConn 均满足) */
 export interface NewSunxConn {
   dirpicker(path?: string): Promise<DirPickerResp>;
-  workspaces(): Promise<Array<{ slug: string; root?: string; sessionCount: number }>>;
-  /** 建项目:原生选择器/DirPicker 确认后注册既有目录(幂等,同 root 直返 ok) */
-  createWorkspace(body: { name?: string; path?: string }): Promise<{ ok: true; root: string; slug: string }>;
-  /** 原生选择标记定位(浏览器态 pickWorkspaceFolder 回退;桌面壳 IPC 在场时不走) */
-  locateWorkspace(body: { token: string; roots?: string[] }): Promise<{ path: string | null }>;
+  /** 行形=WorkspaceRow 结构子集+别名/远程归属透传(ProjectSelect 行面;可选字段兼容旧测试桩) */
+  workspaces(): Promise<Array<{ slug: string; root?: string; sessionCount: number; name?: string; kind?: 'local' | 'remote'; hostId?: string; hostName?: string }>>;
+  /** 建项目(ProjectCreateDialog 消费):本地={path} 注册既有目录(幂等,同 root 直返 ok)/
+   *  远程={remote:{hostId,path}}(T7 形态;注册面不收 name——别名经 renameWorkspace 补链) */
+  createWorkspace(body: { path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
+  /** 工作区显示名别名(公共项目组件 C2:ProjectSelect 行菜单「重命名」/创建弹窗补链;可选——
+   *  旧测试桩缺名=行菜单降级,App 实传整只 Connection 运行时满足) */
+  renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
+  /** 远程主机清单/目录浏览/SSH 表单写面(ProjectCreateDialog 设备下拉+源文件夹远程臂;可选声明
+   *  同 renameWorkspace 先例:旧测试桩缺名=设备下拉坍缩为仅此电脑) */
+  remoteHosts?(): Promise<import('../connection-types').RemoteHost[]>;
+  remoteDirpicker?(host: string, path?: string): Promise<DirPickerResp>;
+  remoteHostCreate?(input: import('../connection-types').RemoteHostInput): Promise<{ ok: true; host: import('../connection-types').RemoteHost }>;
+  remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
   /** 工作区在他面创建落库时广播(旧桩/降级面缺名即不订阅) */
   onConfigChanged?(cb: (info: { resource: string; scope?: string; root?: string | null }) => void): () => void;
   /** 第 5 参 opts(2026-11-15 Task 4):kind/name/charter 透传——缺席字段省发,body 与旧形态逐字节相同 */
@@ -88,8 +98,11 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   const isEdit = edit !== undefined;
   const [name, setName] = useState('');
   const [charter, setCharter] = useState('');
-  /** 工作目录选择面(创建模式):欢迎页同款下拉;编辑模式同字段禁用显示(只示出生根,不可改) */
+  /** 工作目录选择面(创建模式):欢迎页同款下拉;编辑模式同字段禁用显示(只示出生根,不可改)。
+   *  「创建项目」弹窗开合(公共项目组件 C2):底部入口改开 ProjectCreateDialog(组件一)——旧
+   *  DirPicker 两段式对外触发面退役 */
   const [browse, setBrowse] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   /** 模板清单(创建模式):空数组=无模板态(选择器隐藏);templateId=下拉当前选中(空串=未选) */
@@ -109,19 +122,17 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   /** 编辑模式品性回源基线(GET 应答原文;提交时与现文比较——未变不重发) */
   const [fetchedCharter, setFetchedCharter] = useState<string | null>(null);
   /** 工作目录(欢迎页 hook 单点复用):picked=选中根(空串=未锚,回源后落默认锚);
-   *  projOpen=下拉弹层;dirOpen=DirPicker 登记面;hint=浏览/登记错误行 */
+   *  projOpen=下拉弹层(ProjectSelect);hint=弹层提示行 */
   const [picked, setPicked] = useState('');
   const [projOpen, setProjOpen] = useState(false);
   const [projQuery, setProjQuery] = useState('');
   const [hint, setHint] = useState('');
-  const [dirOpen, setDirOpen] = useState(false);
   const projRef = useRef<HTMLDivElement>(null);
 
-  const { rows, browseFolder, registerFolder } = useWelcomeWorkspaces(conn, undefined, undefined, {
+  const { rows, refreshRows, adoptWorkspace } = useWelcomeWorkspaces(conn, undefined, undefined, {
     setPicked,
     setProjOpen,
     setHint,
-    setDirOpen,
   });
 
   /** open 翻真即重置表单(创建:草稿不残留;编辑:名=当前显示名,品性异步预填) */
@@ -134,7 +145,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
     setError('');
     setProjOpen(false);
     setHint('');
-    setDirOpen(false);
+    setCreateOpen(false);
     setCharterError(false);
     setGroupId(isEdit ? (edit?.groupId ?? '') : (props.defaultGroupId ?? DEFAULT_GROUP_ID));
     setGroupPop(false);
@@ -217,8 +228,10 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
     return () => document.removeEventListener('keydown', onKey);
   }, [open, browse, busy, onClose]);
 
-  /** 下拉弹层点外收(弹层面+.sx-sunx-ws-bar 锚外 mousedown) */
-  usePopOutsideClose(projOpen, '.proj-pop', '.sx-sunx-ws-bar', () => setProjOpen(false));
+  /** 下拉弹层点外收(弹层面+.sx-sunx-ws-bar 锚外 mousedown;面板选择器并 .sx-session-row-pop——
+   *  行菜单在座点选不收,并 .sx-editor-modal-backdrop——「重命名」弹窗(ModalShell portal)在座
+   *  弹窗内 mousedown 不收本弹层,否则首点输入框/保存即连带卸载弹窗改名静默丢(review Critical-1) */
+  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop, .sx-editor-modal-backdrop', '.sx-sunx-ws-bar', () => setProjOpen(false));
   usePopOutsideClose(groupPop, '.proj-pop', '.sx-sunx-ws-bar', () => setGroupPop(false));
 
   if (!open) return null;
@@ -229,13 +242,22 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
     const nm = pathBasename(target);
     return nm === 'default' || nm.startsWith('sunshinex-default');
   })();
-  const wsLabel = isDefaultPicked ? t('Default workspace', '默认工作区') : pathBasename(target);
-  /** 编辑模式工作目录显示(禁用态):会话出生根 basename;缺省/默认锚同款「默认工作区」 */
+  /** 远程锚面(Task 14):picked 为 ssh:// 形态时选择条换云图标——确认链零改口
+      (newSession(root) URI 原样透传,daemon 侧已支持) */
+  const targetRemote = isRemoteRoot(target);
+  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
+   *  「全局 · 分隔改一主一副:项目主信息+设备定位信息」):主段=项目名(别名回显),副段=设备,
+   *  TwoPartLabel 拆段显形 */
+  const wsLabel = isDefaultPicked
+    ? t('Default workspace', '默认工作区')
+    : `${projectRowLabel({ root: target, name: (rows.find((r) => r.root === target) as { name?: string } | undefined)?.name }, t)} · ${pillDeviceLabel(target, rows.find((r) => r.root === target) as { hostName?: string } | undefined, t)}`; // 别名回显(2026-12-06 用户裁定:回显同显工作区项目别名)
+  /** 编辑模式工作目录显示(禁用态):会话出生根 项目名(basename) · 设备段;缺省/默认锚同款「默认工作区」 */
   const editRootLabel = (() => {
     const r = edit?.root ?? '';
     if (r.trim() === '') return t('Default workspace', '默认工作区');
     const nm = pathBasename(r);
-    return nm === 'default' || nm.startsWith('sunshinex-default') ? t('Default workspace', '默认工作区') : nm;
+    if (nm === 'default' || nm.startsWith('sunshinex-default')) return t('Default workspace', '默认工作区');
+    return `${nm} · ${pillDeviceLabel(r, rows.find((x) => x.root === r) as { hostName?: string } | undefined, t)}`;
   })();
   /** 姓名必填(trim 后非空)+ busy 锁(提交中禁重复提交) */
   const canSubmit = name.trim() !== '' && !busy && (isEdit ? charterLoaded && !charterError : groupId !== '');
@@ -439,18 +461,19 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             )}
           </div>
         )}
-        {/* 工作目录(2026-11-15 用户实测反馈「不支持手写,参考欢迎页」):choose-project-bar 同款
-            选择条+WelcomeProjectPop 弹层(筛选/默认工作区锚/浏览文件夹…),登记面走 DirPicker
-            overlay(welcome 同构)。anchor 相对容器使弹层向下展开(dialog 内无 welcome-dock 锚)。
-            编辑模式=禁用显示(2026-11-15 用户裁定「复用创建的弹窗,禁用工作区就可以」——创建定死
-            不可改,域绑定语义;只示出生根,无下拉无浏览) */}
+        {/* 工作区项目(2026-11-15 用户实测反馈「不支持手写,参考欢迎页」;2026-12-06 术语裁定
+            「入口处是工作区项目」——字段名从「工作目录」改挂公共组件名):choose-project-bar 同款
+            选择条+ProjectSelect 弹层(公共项目组件 C2:筛选/别名/远程后置所属/行菜单重命名/默认
+            工作区锚),底部入口=ProjectCreateDialog(组件一,登记走创建链)。anchor 相对容器使弹层
+            向下展开(dialog 内无 welcome-dock 锚)。编辑模式=禁用显示(2026-11-15 用户裁定「复用
+            创建的弹窗,禁用工作区就可以」——创建定死不可改,域绑定语义;只示出生根,无下拉无浏览) */}
         <div className="sx-sunx-field">
-          <span>{t('Working directory', '工作目录')}</span>
+          <span>{t('Workspace project', '工作区项目')}</span>
           {isEdit ? (
             <div className="sx-sunx-ws-anchor">
-              <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Working directory', '工作目录')} disabled>
-                <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span className="wc-pill-label">{editRootLabel}</span>
+              <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Workspace project', '工作区项目')} disabled>
+                {isRemoteRoot(edit?.root ?? '') ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
+                <span className="wc-pill-label"><TwoPartLabel text={editRootLabel} /></span>
               </button>
             </div>
           ) : (
@@ -458,18 +481,18 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             <button
               type="button"
               className="choose-project-bar sx-sunx-ws-bar"
-              aria-label={t('Choose working directory', '选择工作目录')}
+              aria-label={t('Choose workspace project', '选择工作区项目')}
               onClick={() => {
                 setProjQuery('');
                 setGroupPop(false);
                 setProjOpen((v) => !v);
               }}
             >
-              <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span className="wc-pill-label">{wsLabel}</span>
+              {targetRemote ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
+              <span className="wc-pill-label"><TwoPartLabel text={wsLabel} /></span>
             </button>
             {projOpen && (
-              <WelcomeProjectPop
+              <ProjectSelect
                 rows={rows}
                 picked={picked}
                 query={projQuery}
@@ -478,17 +501,29 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
                   setPicked(r);
                   setProjOpen(false);
                 }}
-                onBrowse={() => void browseFolder()}
+                conn={conn}
+                onCreateProject={() => setCreateOpen(true)}
+                onRenamed={refreshRows}
+                onRemoved={refreshRows}
+                onOpenRemoteHostSettings={() => {
+                  onClose(); // 跳转设置页先收本弹窗(设置是页级面,被弹窗盖住即不可见)
+                  openSettingsPane('remote');
+                }}
                 hint={hint}
                 projRef={projRef}
               />
             )}
-            {dirOpen && (
-              <div className="modal-overlay" onClick={() => setDirOpen(false)}>
-                <div className="modal-body" onClick={(e) => e.stopPropagation()}>
-                  <DirPicker conn={conn} showManual={false} onCancel={() => setDirOpen(false)} onConfirm={registerFolder} />
-                </div>
-              </div>
+            {/* 创建项目弹窗(组件一):成功 onConfirm(root) 回抛=收编选中+清单静默回源(同欢迎页口径) */}
+            {createOpen && (
+              <ProjectCreateDialog
+                conn={conn}
+                onConfirm={(root) => {
+                  setCreateOpen(false);
+                  adoptWorkspace(root);
+                  refreshRows();
+                }}
+                onCancel={() => setCreateOpen(false)}
+              />
             )}
           </div>
           )}

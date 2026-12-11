@@ -1,33 +1,36 @@
 import { describe, expect, test } from 'vitest';
-import { fileLabelOf, taskOpNameOf, toolTargetOf, zhToolName } from './tool-entry-data';
+import { fileLabelOf, splitWaitReceipts, taskOpNameOf, toolTargetOf, waitClassOf } from './tool-entry-data';
+import { zhToolName } from '../../tool-names';
 
 /** task_stop 折叠行任务名解析（2026-11-17 用户实测「停止行显示命令原文,不是后台任务名称」+
  *  「taskid 不对(带 task 前缀)」三修回归）：人名(purpose/转录映射)优先→回执 label 兜底;
  *  taskId「task 」前缀剥除归一(resolveId 容错同拍) */
 describe('taskOpNameOf', () => {
-  const receipt = 'task find-name-swift-20261117T022449Z-z2ww stopped (find / -name "x.jar" 2>/dev/null | head)';
+  // 回执现行格式(2026-11-17 根治):「<id> stopped — <label>」;2026-12-08 统一 id 后旧形「task <id> stopped (label)」兜底退役
+  const receipt = 'task_0aa11bb2-cc33-4d44-9e55-ff6677889900 stopped — find / -name "x.jar" 2>/dev/null | head';
+  const stopId = 'task_0aa11bb2-cc33-4d44-9e55-ff6677889900';
 
   test('task_stop：taskAgentOf purpose 人名优先——命令原文回执 label 不再当任务名示出', () => {
-    const name = taskOpNameOf('task_stop', { taskId: 'find-name-swift-20261117T022449Z-z2ww' }, receipt, () => 'find-name-swift', (id) =>
-      id === 'find-name-swift-20261117T022449Z-z2ww' ? { name: '查找 swift framework JsonForm 类定义', kind: 'exec' } : undefined,
+    const name = taskOpNameOf('task_stop', { taskId: stopId }, receipt, () => 'find-name-swift', (id) =>
+      id === stopId ? { name: '查找 swift framework JsonForm 类定义', kind: 'exec' } : undefined,
     );
     expect(name).toBe('查找 swift framework JsonForm 类定义');
   });
 
   test('task_stop：「task <id>」前缀照抄形态剥除归一——映射与回执正则按裸 id 命中', () => {
-    const name = taskOpNameOf('task_stop', { taskId: 'task find-name-swift-20261117T022449Z-z2ww' }, receipt, undefined, (id) =>
-      id === 'find-name-swift-20261117T022449Z-z2ww' ? { name: '查找 swift framework JsonForm 类定义', kind: 'exec' } : undefined,
+    const name = taskOpNameOf('task_stop', { taskId: `task ${stopId}` }, receipt, undefined, (id) =>
+      id === stopId ? { name: '查找 swift framework JsonForm 类定义', kind: 'exec' } : undefined,
     );
     expect(name).toBe('查找 swift framework JsonForm 类定义');
   });
 
   test('task_stop：新格式回执「<id> stopped — <任务名>」直接出任务名', () => {
-    const name = taskOpNameOf('task_stop', { taskId: 'find-name-swift-20261117T022449Z-z2ww' }, 'find-name-swift-20261117T022449Z-z2ww stopped — 查找 swift framework JsonForm 类定义', undefined);
+    const name = taskOpNameOf('task_stop', { taskId: stopId }, `${stopId} stopped — 查找 swift framework JsonForm 类定义`, undefined);
     expect(name).toBe('查找 swift framework JsonForm 类定义');
   });
 
   test('task_stop：无名 exec（无 purpose 映射）回执 label 兜底', () => {
-    const name = taskOpNameOf('task_stop', { taskId: 'find-name-swift-20261117T022449Z-z2ww' }, receipt, undefined);
+    const name = taskOpNameOf('task_stop', { taskId: stopId }, receipt, undefined);
     expect(name).toBe('find / -name "x.jar" 2>/dev/null | head');
   });
 
@@ -74,5 +77,57 @@ describe('create_scheduled_task 工具行', () => {
     expect(label).toMatch(/^(Create scheduled task|创建定时任务)$/);
     expect(toolTargetOf('create_scheduled_task', { name: '晨间巡检' })).toBe('晨间巡检');
     expect(toolTargetOf('create_scheduled_task', {})).toBeUndefined();
+  });
+});
+
+describe('waitClassOf(2026-12-07 用户裁定「区分等待后台命令/等待子智能体」)', () => {
+  const res = (m: Record<string, { kind?: string } | undefined>) => (id: string) => m[id];
+
+  test('显式数组全类判定:全 exec=exec、全 spawn=agent、混类/不可辨混合=mixed、无一可辨=unknown、非数组=any', () => {
+    const r = res({ 't1': { kind: 'exec' }, 't2': { kind: 'exec' }, 's1': { kind: 'subagent' }, 's2': { kind: undefined } });
+    expect(waitClassOf(['t1', 't2'], r)).toBe('exec');
+    expect(waitClassOf(['s1'], r)).toBe('agent');
+    expect(waitClassOf(['s1', 's2'], r)).toBe('agent'); // spawn 旧映射无 kind=子智能体
+    expect(waitClassOf(['t1', 's1'], r)).toBe('mixed');
+    expect(waitClassOf(['t1', 'ghost'], r)).toBe('mixed'); // 可辨+不可辨混合
+    expect(waitClassOf(['ghost'], r)).toBe('unknown');
+    expect(waitClassOf(null, r)).toBe('any');
+    expect(waitClassOf(undefined, r)).toBe('any');
+    expect(waitClassOf([], r)).toBe('any');
+    expect(waitClassOf(['t1'], undefined)).toBe('unknown'); // 无解析器(桩面)回落泛称
+  });
+});
+
+describe('splitWaitReceipts(2026-12-07 用户实测「两个任务要分开展开详情」)', () => {
+  const receipt = [
+    'all target tasks finished (2)',
+    'echo-a-20261207T1 (exec) done, exit 0 — 后台任务A: 4秒耗时',
+    'start: 22:18:05',
+    '[exit 0]',
+    'echo-b-20261207T2 (exec) done, exit 0 — 后台任务B: 8秒耗时',
+    'task-B done: 22:18:13',
+    '[exit 0]',
+  ].join('\n');
+
+  test('按 `<id> (` 行锚逐块拆分:块尾=下一锚前,各块含头行与输出尾', () => {
+    const map = splitWaitReceipts(receipt, ['echo-a-20261207T1', 'echo-b-20261207T2']);
+    expect(map.get('echo-a-20261207T1')).toBe([
+      'echo-a-20261207T1 (exec) done, exit 0 — 后台任务A: 4秒耗时',
+      'start: 22:18:05',
+      '[exit 0]',
+    ].join('\n'));
+    expect(map.get('echo-b-20261207T2')).toBe([
+      'echo-b-20261207T2 (exec) done, exit 0 — 后台任务B: 8秒耗时',
+      'task-B done: 22:18:13',
+      '[exit 0]',
+    ].join('\n'));
+  });
+
+  test('未现身的 id 不入 Map(运行态/异常面退非展开行);头行不入任何块', () => {
+    const map = splitWaitReceipts(receipt, ['echo-a-20261207T1', 'ghost']);
+    expect(map.has('echo-a-20261207T1')).toBe(true);
+    expect(map.has('ghost')).toBe(false);
+    expect([...map.values()].join('\n')).not.toContain('all target tasks finished');
+    expect(splitWaitReceipts('', ['x']).size).toBe(0);
   });
 });

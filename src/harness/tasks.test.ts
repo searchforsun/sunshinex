@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { TaskRegistry } from './tasks';
+import { UNIFIED_ID_RE } from '../ids';
 
 function makeReg(): { reg: TaskRegistry; dir: string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-tasks-'));
@@ -14,19 +15,20 @@ test('TaskRegistry：submit 生成「业务-时间-随机」id 并创建日志�
   const { reg, dir } = makeReg();
   const a = reg.submit({ kind: 'exec', label: 'npm run dev' });
   const b = reg.submit({ kind: 'subagent', label: '服务与数据层分析' });
-  // 业务段：ASCII label slug 化；CJK 等非拉丁标签回退 kind（业务全称由 /tasks label 列承载）
-  assert.match(a.id, /^npm-run-dev-\d{8}T\d{6}Z-[a-z0-9]{4}$/, 'exec id = label slug + UTC 紧凑时间戳 + 4 位随机尾（newSessionId 同方言）');
-  assert.match(b.id, /^subagent-\d{8}T\d{6}Z-[a-z0-9]{4}$/, 'CJK 标签业务段回退 kind');
+  // 统一 id(2026-12-08 用户裁定「前缀_UUIDv4」):task_<uuid>——label 不再进 id(旧 label slug16+
+  // UTC stamp+4 位尾方言退役,业务全称由 label/title 列承载)
+  assert.match(a.id, /^task_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, '统一 id 前缀 task_ + UUIDv4');
+  assert.match(b.id, UNIFIED_ID_RE, 'subagent 同前缀同格式');
   assert.notEqual(a.id, b.id);
   assert.equal(a.status, 'running');
   assert.equal(a.kind, 'exec');
   assert.ok(a.outputFilePath.startsWith(path.join(dir, 'tasks')));
   assert.ok(a.outputFilePath.endsWith(`${a.id}.log`), '日志文件名随 id（同 id 建档即截断覆盖，唯一性=旧日志不丢）');
   assert.ok(fs.existsSync(a.outputFilePath));
-  // 唯一性：同秒连发（随机段+撞 id 再生成兜底）
+  // 唯一性：连发（uuid 122bit 熵+撞 id 再生成兜底）
   const ids = new Set<string>();
   for (let i = 0; i < 50; i++) ids.add(reg.submit({ kind: 'exec', label: 'x' }).id);
-  assert.equal(ids.size, 50, '同秒连发 50 次全唯一');
+  assert.equal(ids.size, 50, '连发 50 次全唯一');
   // 跨会话（新注册表=进程重启）：不再复用 id——旧 b1 每会话从 1 重来，跨会话同 id 截断旧任务日志
   const reg2 = new TaskRegistry(dir);
   const c = reg2.submit({ kind: 'exec', label: 'npm run dev' });
@@ -90,32 +92,27 @@ test('TaskRegistry：list 全量快照、get 未命中返回 undefined', () => {
   assert.equal(reg.list()[0].ownerRun, 'main');
 });
 
-test('TaskRegistry.resolveId：板 id 归一单点——直接命中优先,旧 tN/新方言按前缀命中派发条目,多命中取最近', () => {
+test('TaskRegistry.resolveId：id 归一单点——直接命中优先,统一 id ≥8 字符前缀宽容命中(2026-12-08 前缀_UUIDv4 裁定,旧 tN/slug16 方言特判退役)', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-registry-resolve-'));
   try {
     const reg = new TaskRegistry(path.join(root, 'data'));
-    // 旧恢复档派发形态:label 'task-t5'(dispatchTag 对 tN 补前缀)→ 台账 id task-t5-<ts>-<rand>
-    const legacy = reg.submit({ kind: 'subagent', label: 'task-t5' });
-    assert.match(legacy.id, /^task-t5-/);
-    // 新方言派发形态:label=板 id 'task-build-parser-k3f2' → 台账 id 再带时间戳随机尾
-    const modern = reg.submit({ kind: 'subagent', label: 'task-build-parser-k3f2' });
-    assert.match(modern.id, /^task-build-parse-/, '台账业务段截 16(slug 方言)');
+    const a = reg.submit({ kind: 'subagent', label: 'task-build-parser' });
+    // 统一 id:task_<uuid>,label 不再进 id(旧 slug16 台账方言退役)
+    assert.match(a.id, /^task_[0-9a-f]{8}-/);
     // 直接命中优先
-    assert.equal(reg.resolveId(modern.id), modern.id);
-    // 旧 tN 板 id 与 delegationId 形态 → 前缀命中旧条目
-    assert.equal(reg.resolveId('t5'), legacy.id);
-    assert.equal(reg.resolveId('task-t5'), legacy.id);
-    // 新方言板 id → 前缀命中新条目(台账 id 带 ts/rand 尾)
-    assert.equal(reg.resolveId('task-build-parser-k3f2'), modern.id);
+    assert.equal(reg.resolveId(a.id), a.id);
+    // 前缀宽容命中(模型截抄长 id):task_<hex> 形态 ≥8 字符前缀唯一命中
+    assert.equal(reg.resolveId(a.id.slice(0, 12)), a.id);
+    assert.equal(reg.resolveId(a.id.slice(0, 8)), a.id);
+    // 前缀门槛防误吞:短前缀(<8)/非法 hex 字符/历史 slug 方言一律不猜,原样透传
+    assert.equal(reg.resolveId('task_abc'), 'task_abc');
+    assert.equal(reg.resolveId('task_zzzzzzzz'), 'task_zzzzzzzz');
+    assert.equal(reg.resolveId('task-build-parser'), 'task-build-parser');
     // 「task <id>」前缀容错(2026-11-17 用户实测「taskid 不对」):exec 转后台回执原文带 task 前缀,
     //   模型照抄传入 task_stop/task_wait 的 taskId——剥前缀归一本名,首调即中免 INVALID_ARG 重试
     const exec = reg.submit({ kind: 'exec', label: 'find / -name "x.jar"' });
     assert.equal(reg.resolveId(`task ${exec.id}`), exec.id, '带空格 task 前缀剥除归一');
     assert.equal(reg.resolveId(exec.id), exec.id, '裸 id 不受影响');
-    // 多命中取最近提交:同板 id 重派发后旧条目让位新条目
-    const legacy2 = reg.submit({ kind: 'subagent', label: 'task-t5' });
-    assert.equal(reg.resolveId('t5'), legacy2.id);
-    assert.ok(legacy2.startedAt >= legacy.startedAt);
     // 真未知 id 原样透传(调用面报 INVALID_ARG)
     assert.equal(reg.resolveId('t99'), 't99');
     assert.equal(reg.resolveId('exec-20261003T064522Z-a7f3'), 'exec-20261003T064522Z-a7f3');

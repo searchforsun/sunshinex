@@ -8,6 +8,10 @@ import type { AskUserAnswer } from '../types';
 import type { ModelAdapter } from '../model/adapter';
 import { createKernelRuntime } from '../session/runtime';
 import { DEFAULT_ROOT_LITERAL, type CreateSessionOpts } from './session-lifecycle';
+import { projectSlug } from '../config/data-dir';
+import { readHiddenSlugs } from './workspace-registry';
+import { writeJsonAtomic } from '../catalog/io';
+import { workspaceHiddenFile } from './workspace-handlers';
 
 /** sidecar 问询墙钟上限（fork/ask 旁车一次性调用，与主链长任务预算解耦） */
 const FORK_ABORT_TIMEOUT_MS = 180_000;
@@ -18,7 +22,7 @@ import { branchFrom, copySessionStores, forkIncludeCut, journalDisplayTitle, lis
 import { repointPin } from './app-state-handlers';
 import { t } from '../i18n';
 import { applyRestorePlan, collectRestorePlan } from '../tui/session-snapshots';
-import { runCommand } from './session-commands';
+import { commandLineFromProtocol, runCommand } from './session-commands';
 import { contextBreakdown } from '../harness/context';
 import { resolveRunWindow } from '../config/termination-config';
 import { resolveDataDir } from '../config/data-dir';
@@ -80,6 +84,30 @@ export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessa
   }
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
+  // 命令协议系统层拦截（2026-12-10 用户裁定「命令显示成同样的 mdlink 协议，解析在系统层拦截」）：
+  // 整条消息锚定为 `[名](cmd:<name>) [args]` 时直接走 runCommand，不投递模型（与 /session/:id/command
+  // 同链路，转录/回执不变）；非支持命令回落斜杠文本（与旧「不支持的 /cmd 照发模型」一致）。
+  // 带图消息不做命令解释（命令不消费图片，避免静默丢图）。
+  const cmdLine = imgs.images === undefined ? commandLineFromProtocol(goal) : null;
+  if (cmdLine !== null) {
+    // displayText=原始 protocol 消息：命令气泡保留 chip 形态（复制/回放同形），执行仍按 line
+    const cr = await runCommand(session, cmdLine, undefined, undefined, goal);
+    if (cr === 'ok') {
+      io.send(res, 202, { ok: true });
+      return;
+    }
+    if (cr === 'busy') {
+      io.send(res, 409, { error: 'session is running' });
+      return;
+    }
+    const fr = session.submit(cmdLine);
+    if (!fr.ok) {
+      io.send(res, fr.status, { error: fr.error });
+      return;
+    }
+    io.send(res, 202, { ok: true });
+    return;
+  }
   const r = session.submit(goal, imgs.images);
   if (!r.ok) {
     io.send(res, r.status, { error: r.error });
@@ -760,6 +788,17 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
   if (!r.ok) {
     io.send(res, 400, { error: r.error.message });
     return;
+  }
+  // 首会话落座=项目分组「创建」时机(2026-12-08 用户裁定「创建项目不要自动在项目分组下创建,
+  // 只有真正发送第一个会话时才创建」:创建注册面已自动隐藏,此处从隐藏档摘除让侧栏组出现;
+  // 摘除幂等——default 草稿锚/worktree 派生 slug 不在隐藏档时零副作用)
+  try {
+    const slugs = readHiddenSlugs();
+    if (slugs.delete(projectSlug(root))) {
+      writeJsonAtomic(workspaceHiddenFile(), JSON.stringify([...slugs]));
+    }
+  } catch {
+    // 隐藏档不可读/不可写:分组显隐降级为上次状态,不挡会话创建
   }
   io.send(res, 200, { ok: true, sessionId: r.value.sessionId, ...(wtInfo !== undefined ? { worktree: wtInfo } : {}) });
 }

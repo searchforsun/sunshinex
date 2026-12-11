@@ -4,7 +4,8 @@ import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
 import { swrGet, swrSet } from '../swr-cache';
 import { CHANNEL_PLATFORMS, supportsPermissionCheck } from '../channel-platforms';
-import { EditorModal, EmptyState, ErrorBanner, ModalShell } from './components';
+import { EditorModal, EmptyState, ErrorBanner } from './components';
+import { ModalShell } from '../components/modal-shell';
 import { ChannelCard } from './ChannelCard';
 import { ChannelModalForm } from './ChannelModalForm';
 import { ChannelQuickCreate } from './ChannelQuickCreate';
@@ -13,6 +14,7 @@ import { notifyChannelsChanged } from '../channel-platforms';
 import { SESSION_DELETED_EVENT } from '../session-events';
 import type { ChannelDraft, ChannelForm, ChannelModal } from './channel-drafts';
 import type { ChannelConfigMsg, ChannelHealthRowMsg, ChannelPermissionRowMsg, QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
+import type { RemoteHost, RemoteHostInput } from '../connection-types';
 import type { SunxTemplateEntry } from '../connection-types';
 import type { WorkspaceRow } from '../connection';
 
@@ -53,6 +55,20 @@ export interface ChannelsPaneConn {
    *  模式=Sunx 时挑选数据源;可选——旧桩缺省时模板下拉隐藏,textarea 直填不受影响 */
   sunxTemplates?(): Promise<{ entries: SunxTemplateEntry[]; warnings: string[] }>;
   workspaces(): Promise<WorkspaceRow[]>;
+  /** 远程主机清单(公共项目组件 C2+:通道高级设置工作区字段换 ProjectSelect 的后置所属数据源;
+   *  可选——旧桩缺席时后缀降级) */
+  remoteHosts?(): Promise<RemoteHost[]>;
+  /** 公共项目组件完整能力(2026-12-08 用户裁定「通道工作区选择直接复用已有组件」:行 ⋯ 编辑+
+   *  常驻添加入口+创建弹窗;可选——缺席=对应能力降级隐藏)。App 实传整只 Connection 结构性满足 */
+  renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
+  createWorkspace?(body: { path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
+  dirpicker?(path?: string): Promise<import('../connection').DirPickerResp>;
+  remoteDirpicker?(host: string, path?: string): Promise<import('../connection').DirPickerResp>;
+  remoteHostCreate?(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
+  remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
+  /** 项目引用面/注销(2026-12-08 用户裁定「通道项目下拉行菜单删除项」;可选缺席=删除项降级) */
+  workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>;
+  deleteWorkspace?(slug: string): Promise<{ ok: true }>;
   /** GET /channels/:id/permissions（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗
    *  说明,卡片一个按钮」）:可选——旧测试桩缺席时按钮/自动检测静默跳过 */
   channelPermissions?(id: string): Promise<{ ok: boolean; rows: ChannelPermissionRowMsg[]; error?: string }>;
@@ -91,6 +107,15 @@ interface ChannelsPaneProps {
 
 export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, variant = 'pane' }: ChannelsPaneProps): JSX.Element {
   const cached = swrGet<ChannelsCacheShape>(conn, CHANNELS_CACHE_KEY);
+  /** 工作区行清单(公共项目组件 C2+:通道弹窗工作区字段换 ProjectSelect;挂载拉取一次,失败空降;
+   *  2026-12-08 起可刷新——改名/新建后回源) */
+  const [wsRows, setWsRows] = useState<WorkspaceRow[]>([]);
+  const loadWsRows = useCallback((): void => {
+    conn.workspaces?.().then((r) => setWsRows(r)).catch(() => setWsRows([]));
+  }, [conn]);
+  useEffect(() => {
+    loadWsRows();
+  }, [loadWsRows]);
   const [drafts, setDrafts] = useState<ChannelDraft[] | null>(() => cached?.drafts ?? null);
   const [health, setHealth] = useState<ChannelHealthRowMsg[]>(() => cached?.health ?? []);
   const [loadError, setLoadError] = useState('');
@@ -450,19 +475,6 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       .finally(() => setSavingId(''));
   };
 
-  /** 工作区文件夹选择(路径与执行环境页同款):window.sunshinex.pickFolder → 返回路径落草稿;
-   *  取消(null)零动作。空值 = 聊天专属工作区(自动) */
-  const pickWorkspaceFolder = (): void => {
-    const nativePick = window.sunshinex?.pickFolder;
-    if (nativePick === undefined) return;
-    void nativePick(formState.rootText !== '' ? formState.rootText : undefined).then(
-      (p) => {
-        if (p !== null) setForm((f) => ({ ...f, rootText: p }));
-      },
-      () => undefined,
-    );
-  };
-
   const loading = drafts === null && loadError === '';
   const busy = savingId !== '';
   const editingDraft = modal?.mode === 'edit' ? drafts?.find((d) => d.id === modal.id) : undefined;
@@ -578,7 +590,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
               }}
             />
           )}
-          <ChannelModalForm modal={modal} form={formState} setForm={setForm} formError={formError} onPickFolder={pickWorkspaceFolder} modelChoices={modelChoices} sunxTemplates={sunxTemplates} variant={modal.mode === 'add' && createMode === 'quick' ? 'quick' : 'full'} />
+          <ChannelModalForm modal={modal} form={formState} setForm={setForm} formError={formError} modelChoices={modelChoices} sunxTemplates={sunxTemplates} variant={modal.mode === 'add' && createMode === 'quick' ? 'quick' : 'full'} workspaceRows={wsRows} {...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {})} {...(conn.dirpicker !== undefined && conn.createWorkspace !== undefined && conn.renameWorkspace !== undefined ? { project: { conn: { dirpicker: conn.dirpicker, createWorkspace: conn.createWorkspace, renameWorkspace: conn.renameWorkspace, ...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {}), ...(conn.remoteDirpicker !== undefined ? { remoteDirpicker: conn.remoteDirpicker } : {}), ...(conn.remoteHostCreate !== undefined ? { remoteHostCreate: conn.remoteHostCreate } : {}), ...(conn.remoteHostTest !== undefined ? { remoteHostTest: conn.remoteHostTest } : {}), ...(conn.workspaceRefs !== undefined ? { workspaceRefs: conn.workspaceRefs } : {}), ...(conn.deleteWorkspace !== undefined ? { deleteWorkspace: conn.deleteWorkspace } : {}) }, refreshRows: loadWsRows } } : {})} />
         </EditorModal>
       )}
       {/* 删除确认弹窗(2026-11-23 用户裁定「弹窗确认,不是原地二次确认」):文案明示真删除

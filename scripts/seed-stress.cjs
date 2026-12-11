@@ -19,7 +19,10 @@ const path = require('path');
 const os = require('os');
 const { projectSlug } = require('../dist/config/data-dir.js');
 
-const settings = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.sunshinex', 'settings.json'), 'utf8'));
+// settings.json 容忍 `//` 行注释(daemon 装载链同口径)——裸 JSON.parse 会在带注释的档上炸
+const settings = JSON.parse(
+  fs.readFileSync(path.join(os.homedir(), '.sunshinex', 'settings.json'), 'utf8').replace(/^[ \t]*\/\/.*$/gm, ''),
+);
 const projectsRoot = settings.projectsDir;
 const stressRoot = path.resolve(process.env.SX_STRESS_ROOT || 'D:/sx-stress');
 const clean = process.argv.includes('--clean');

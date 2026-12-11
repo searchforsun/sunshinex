@@ -5,6 +5,7 @@ import { execFile as execFileCb, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { SessionHandlerIo } from './session-handlers';
 import { userConfigDir } from '../config/env';
+import { isRemoteRoot } from '../config/root-scheme';
 
 /**
  * 外部打开应用族(2026-10-27 用户需求:顶栏「打开」分体钮——工作区路径一键进资源管理器/编辑器):
@@ -259,6 +260,13 @@ export async function handleEditorsOpen(io: SessionHandlerIo, req: http.Incoming
     return;
   }
   const body = (parsed.body ?? {}) as { path?: unknown; id?: unknown; root?: unknown };
+  // 远程工作区禁用编辑器打开（spec §8：GUI 钮隐藏[T14]+daemon 直调 400 明确报错双保险）：
+  // target 会落 path.resolve(root,…) 拼远端路径，桌面应用打不开 ssh:// 形态——入口即拒，
+  // 错误形状与上方参数校验分支逐字同形
+  if (typeof body.root === 'string' && isRemoteRoot(body.root)) {
+    io.send(res, 400, { error: '远程工作区不支持编辑器打开' });
+    return;
+  }
   if (typeof body.path !== 'string' || body.path === '' || typeof body.id !== 'string') {
     io.send(res, 400, { error: 'path and id required' });
     return;

@@ -1,20 +1,26 @@
 import { ArrowUp, ChevronDown, Square, SquareTerminal } from 'lucide-react';
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import { ContextRing } from '../../context-ring';
 import { EffortChip, EffortSlider } from '../../effort-slider';
 import type { Connection, ConnectionState } from '../../connection';
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
 import { baseModelName } from './EntryViews';
-import { PlusAddIcon } from '../../sidebar/project-menu-util';
+import { PlusAddIcon } from '../../components/project-row-ui';
 import { useDeveloperMode } from '../../developer-mode';
+import { useShortcutKeys } from '../../shortcuts/store';
+import { useVoiceInput } from '../../composer/use-voice-input';
+import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
 // ModeIcon 值回引宿主(调用期解绑,EntryViews 同款先例;Chat 原路径再导出保 WelcomeComposer 消费)
-import { ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
+import { ModeMenu, sessionModeLabel, sessionModeTip } from '../../composer/mode-menu';
 import { ModeIcon } from '../Chat';
 
 /** composer 双 pill 簇(D32 第六批批F-1 自 Chat.tsx 平移,行为零变化):左=+附加面板/审批模式,
  *  右=上下文圆环/模型·强度 pill/发送·停止。开关态与动作回调 props 注入(setter 用 React
  *  Dispatch 原形,体逐字平移)。 */
+
+/** 未接语音面的 setter 垫片(useVoiceInput 钩子恒跑;垫片永不触达——setInput/inputRef 未齐备即不渲染语音钮) */
+const noSetValue = (() => undefined) as Dispatch<SetStateAction<string>>;
 
 interface PillsLeftProps {
   readonly pillOpen: 'mode' | 'model' | 'plus' | null;
@@ -25,11 +31,17 @@ interface PillsLeftProps {
   readonly sessionId: string;
   /** false=不列计划模式（Sunx） */
   readonly allowPlan?: boolean;
+  /** 远程工作区根（Task 14,spec §9）：true=会话根为 ssh:// 形态——full-access 的 pill 悬浮提示
+   *  与权限菜单行说明注「将在远程机器执行」（缺省/本地=零注脚,行为零变化） */
+  readonly remoteRoot?: boolean;
 }
 
 export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?: boolean; dockOpen?: boolean; onToggleDock?: () => void }): JSX.Element {
   const { pillOpen, setPillOpen, sessMode, setSessMode, conn, sessionId } = props;
   const modeLabel = sessionModeLabel(sessMode);
+  // 悬浮提示与标签分叉(Task 14):远程 root 且 full-access 时 tip 追加「将在远程机器执行」注脚,
+  // pill 标签仍裸模式名(窄栏塌缩面 tip 承载文案,同构不塌行)
+  const modeTip = sessionModeTip(sessMode, props.remoteRoot);
   return (
           <div className="composer-pills">
             {/* 与欢迎页同构(G12 三轮):+ 开附加面板(卡顶同宽浮层:命令/技能/文件) */}
@@ -50,7 +62,7 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
                 className={'composer-pill' + (sessMode === 'full-access' ? ' mode-pill-warn' : '')}
                 aria-label="session mode"
                 aria-expanded={pillOpen === 'mode'}
-                data-tip={modeLabel}
+                data-tip={modeTip}
                 onClick={() => setPillOpen((v) => (v === 'mode' ? null : 'mode'))}
               >
                 <ModeIcon mode={sessMode} />
@@ -63,6 +75,7 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
                   mode={sessMode}
                   ariaLabel="session mode menu"
                   allowPlan={props.allowPlan !== false}
+                  remoteRoot={props.remoteRoot}
                   onPick={(m) => {
                     setPillOpen(null);
                     setSessMode(m);
@@ -100,6 +113,13 @@ interface PillsRightProps {
   readonly steps: number;
   readonly tokens: number;
   readonly cacheTokens: number;
+  /** 会话累计输出 tokens(completion 水位;圆环弹层 token 速度分子) */
+  readonly completionTokens?: number;
+  /** 会话模型请求时长累计 ms(解码窗=genMs−ttftMs) */
+  readonly genMs?: number;
+  /** 会话首字延迟累计 ms 与计得轮数(圆环弹层平均 TTFT) */
+  readonly ttftMs?: number;
+  readonly ttftRounds?: number;
   /** 形态单源：sessionModel 返回类型直推（含图片能力位，防内联窄化漂移；explicitDefault 位 2026-10-28 T11 退役） */
   readonly modelInfo: SessionModelInfo | null;
   readonly setModelInfo: Dispatch<SetStateAction<SessionModelInfo | null>>;
@@ -114,6 +134,8 @@ interface PillsRightProps {
   readonly interrupt: () => void;
   readonly connState: ConnectionState;
   readonly seeding: boolean;
+  /** 2026-12-10:冷打开在途(attach→快照)——发送同禁(与输入框同门) */
+  readonly opening?: boolean;
   /** 等待模型待态(2026-10-27 用户裁定:提交被接受→run-open 间 loading 效果挂在发送钮上,
    *  正文等待文字退役)——true 时发送钮转圈 */
   readonly sendLoading?: boolean;
@@ -121,11 +143,32 @@ interface PillsRightProps {
    *  (欢迎页/辅助对话等旁路面不传=恒隐);点击切 dock 显隐 */
   readonly terminalDockEnabled?: boolean;
   readonly onToggleDock?: () => void;
+  /** 语音输入(2026-12-05):草稿 setter+textarea 访问器——一对齐备才渲染语音钮(缺省=该面
+   *  不接语音,恒隐);听写文由 useVoiceInput 以起听光标为锚合成进草稿 */
+  readonly setInput?: Dispatch<SetStateAction<string>>;
+  readonly inputRef?: RefObject<HTMLTextAreaElement | null>;
 }
 
 export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
-  const { pillOpen, setPillOpen, conn, sessionId, ctxInfo, refreshCtx, runCount, steps, tokens, cacheTokens, modelInfo, setModelInfo, sessEffort, setSessEffort, running, input, send, interrupt, connState, seeding, sendLoading, hasImages } = props;
+  const { pillOpen, setPillOpen, conn, sessionId, ctxInfo, refreshCtx, runCount, steps, tokens, cacheTokens, modelInfo, setModelInfo, sessEffort, setSessEffort, running, input, send, interrupt, connState, seeding, opening = false, sendLoading, hasImages } = props;
   const dev = useDeveloperMode();
+  // 语音输入(2026-12-05):状态矩阵(三轮用户裁定——「发送钮左侧应有语音按钮」「独占发送槽位
+  // 时用发送钮同款白底,在发送钮左侧时去掉白底」「语音不可使用就不显示」)——
+  //   语音钮:接线且可用才渲染;默认(空草稿)solo 白底独占发送槽位;落字/运行中后无底从属位
+  //           (恒在发送·停止左侧,写到一半随时续说)
+  //   发送钮:有草稿/发送中才回位(空草稿=语音钮独占);未接线或语音不可用=回旧形(发送常在,
+  //           运行中除外——运行中空草稿只显停止,2026-12-06 用户实测双按钮并存根修)
+  //   停止钮:运行中+空草稿(G14.89 口径不变)
+  const voice = useVoiceInput({ input, setValue: props.setInput ?? noSetValue, inputRef: props.inputRef ?? { current: null }, conn });
+  const voiceWired = props.setInput !== undefined && props.inputRef !== undefined;
+  const voiceActive = voiceWired && voice.supported;
+  const hasContent = input.trim() !== '' || hasImages === true;
+  const sendingBusy = sendLoading === true && !running;
+  const showVoice = voiceActive;
+  /** 独占发送槽位(solo):发送/停止都不在座 → 白底主动作位(同 .send 形);录音态回 warn 律动 */
+  const voiceSolo = showVoice && !running && !hasContent && !sendingBusy;
+  // 语音快捷键展示(改键感知:tooltip 随覆盖档热更;用户清除=裸文案)
+  const voiceKeys = useShortcutKeys('composer.voice');
   return (
           <div className="composer-pills composer-pills-right">
             {/* 2026-11-10 终端下栏入口(G14.18 圆环左邻):settings·terminalDock=on 才渲染(旁路面
@@ -143,6 +186,10 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
               steps={steps}
               tokens={tokens}
               cacheTokens={cacheTokens}
+              completionTokens={props.completionTokens}
+              genMs={props.genMs}
+              ttftMs={props.ttftMs}
+              ttftRounds={props.ttftRounds}
               onOpen={refreshCtx}
             />
             )}
@@ -196,19 +243,41 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
             </div>
             {/* G14.89 运行中输入框有内容 → 显示发送(入队)而非停止;空输入才是停止。
                 2026-11-19 用户实测「只有图片,输入框也没有变成发送按钮」:纯图附件同样算可发送内容,
-                停止钮只在「无正文且无图」时出现 */}
-            {running && input.trim() === '' && hasImages !== true ? (
+                停止钮只在「无正文且无图」时出现。2026-12-05 语音轮:接线面空草稿=声纹麦占位,
+                发送钮让位(未接线面回旧形:发送常在) */}
+            {showVoice && (
+              /* 语音输入(2026-12-05):声纹麦(VoiceWaveIcon)——solo(独占发送槽位)白底同 .send
+                 形,从属位无底;录音态 warn 律动+呼吸光环;桌面转写在途=spinner(transcribing);
+                 失败短提示气泡锚按钮上方,6s 自清 */
+              <div className="sx-voice-anchor">
+                <button
+                  type="button"
+                  className={'sx-voice-btn' + (voice.listening ? ' listening' : '') + (voiceSolo ? ' solo' : '') + (voice.transcribing ? ' transcribing' : '')}
+                  aria-label={voice.listening ? 'stop voice input' : 'voice input'}
+                  aria-pressed={voice.listening}
+                  data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
+                  onClick={voice.toggle}
+                >
+                  {voice.transcribing ? <span className="run-spinner" aria-hidden="true" /> : <VoiceWaveIcon size={16} active={voice.listening} />}
+                </button>
+                {voice.error !== null && <div className="sx-voice-err" role="status">{voice.error}</div>}
+              </div>
+            )}
+            {running && !hasContent && (
               <button type="button" className="send" aria-label="stop" data-tip={t('Stop', '停止')} onClick={interrupt}>
                 <Square size={14} strokeWidth={2.5} aria-hidden="true" />
               </button>
-            ) : (
+            )}
+            {(hasContent || sendingBusy || (!voiceActive && !running)) && (
               <button
                 type="button"
                 className={`send tip-right${sendLoading === true ? ' loading' : ''}`}
                 aria-label="send"
                 data-tip={`${t('Send', '发送')} · Enter`}
                 onClick={send}
-                disabled={connState !== 'open' || seeding || sendLoading === true}
+                /* 2026-12-10 用户实测「没有任何输入发送钮仍可点」:占位渲染(!voiceActive && !running,
+                   无语音钮时保位防布局跳动)不等于可发送——无内容且未在运行即禁用 */
+                disabled={connState !== 'open' || seeding || opening || sendLoading === true || (!hasContent && !running)}
               >
                 {sendLoading === true ? (
                   /* 2026-10-29 用户裁定:loading 用真转圈(run-spinner 环,与运行态同语言)——箭头自转观感滑稽 */

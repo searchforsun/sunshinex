@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import {
   ArrowUp, Check, ChevronDown, Copy, KanbanSquare, MessagesSquare, MoreHorizontal, PanelLeft, Search, Users,
 } from 'lucide-react';
@@ -17,9 +17,13 @@ import { AskCard, pickAnswered } from '../chat/PendingCards';
 import type { AskPick } from '../chat/PendingCards';
 import { AskPager } from '../chat/AskPager';
 import { EffortChip, EffortSlider } from '../../effort-slider';
-import { PlusAddIcon } from '../../sidebar/project-menu-util';
+import { PlusAddIcon } from '../../components/project-row-ui';
 import { ModeIcon } from '../Chat';
 import { ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
+import { useVoiceInput } from '../../composer/use-voice-input';
+import type { VoiceConn } from '../../composer/use-voice-input';
+import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
+import { useShortcutKeys } from '../../shortcuts/store';
 import { baseModelName } from '../chat/EntryViews';
 import { ImageLightbox } from '../../ImageLightbox';
 import { NewSunxDialog } from '../../welcome/NewSunxDialog';
@@ -29,6 +33,9 @@ import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 // GroupComposerPills（footLeft/footRight 权限·模型 pill 弹层簇+发送钮）、GroupDialogs
 // （改名/新建 SUNX/灯箱三对话框）。全部纯呈现（ownerCopied 唯一自管态,复制回执 1.2s 自隐）；
 // 态权威留宿主（menuOpen 入 popsOpen 外点收口计算,settingsPop 跨 pill+外点 effect），经 props 注入。
+
+/** 未接语音面的 setter 垫片（useVoiceInput 钩子恒跑;垫片永不触达——setInput/inputRef 未齐备即不渲染语音钮） */
+const noSetValue = (() => undefined) as Dispatch<SetStateAction<string>>;
 
 /** 群页顶栏（2026-11-27 用户裁定）：群图标+群名，⋯ 紧贴群名右侧；Sunx 面板/查询两钮
  *  固定窗控「—」左侧（.sx-group-topbar-right fixed），不随主列宽流动。 */
@@ -194,7 +201,7 @@ export function GroupAskDock({ askItems, askPicks, askCur, setAskIdx, setAskPick
  *  弹层（置顶「跟随成员」=群聊专属档）、模型清单+EffortSlider 弹层、发送钮。modeLabel/modelLabel
  *  派生随件（空串=跟随成员,模型名按聊天同款短名收敛）。弹层开关态 settingsPop 权威在宿主
  *  （外点收口 effect 消费），经 props 注入。 */
-export function GroupComposerPills({ side, mode, setMode, effort, setEffort, models, model, setModel, sending, input, images, send, settingsPop, setSettingsPop, setPlusOpen, setMentionOpen }: {
+export function GroupComposerPills({ side, mode, setMode, effort, setEffort, models, model, setModel, sending, input, images, send, settingsPop, setSettingsPop, setPlusOpen, setMentionOpen, setInput, inputRef, conn }: {
   /** 渲染侧（ComposerCard footLeft/footRight 双槽各自取用） */
   side: 'left' | 'right';
   mode: '' | 'read-only' | 'acceptEdits' | 'full-access';
@@ -212,12 +219,29 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
   setSettingsPop: (upd: 'model' | 'mode' | null | ((v: 'model' | 'mode' | null) => 'model' | 'mode' | null)) => void;
   setPlusOpen: (upd: boolean | ((v: boolean) => boolean)) => void;
   setMentionOpen: (v: boolean) => void;
+  /** 语音输入（2026-12-05）：草稿 setter+textarea 访问器——一对齐备才渲染语音钮（缺省恒隐）；
+   *  听写文以起听光标为锚合成进草稿（useVoiceInput 单点，主对话同件） */
+  setInput?: Dispatch<SetStateAction<string>>;
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
+  /** 桌面转写引擎依赖（2026-12-05：壳桥在场面经录音→daemon 代理→厂商转写；缺省=桌面不可用） */
+  conn?: VoiceConn;
 }): JSX.Element {
   /** 底栏 pill 文案（空串=跟随成员；模型名按聊天同款短名收敛） */
   const modelLabel = model === ''
     ? t('Follow members', '跟随成员')
     : (models.find((m) => m.id === model)?.model || baseModelName(model));
   const modeLabel = mode === '' ? t('Follow members', '跟随成员') : sessionModeLabel(mode);
+  // 语音输入（2026-12-05，主对话同件同矩阵；三轮裁定）：不可用不渲染；solo（空草稿独占发送
+  // 槽位）白底同 .send 形，落字后无底从属位恒在发送·投递左侧随时续说。未接线/不可用回旧形。
+  const voice = useVoiceInput({ input, setValue: setInput ?? noSetValue, inputRef: inputRef ?? { current: null }, conn });
+  const voiceWired = setInput !== undefined && inputRef !== undefined;
+  const voiceActive = voiceWired && voice.supported;
+  const hasDraftContent = input.trim() !== '' || images.length > 0;
+  const showVoice = voiceActive;
+  /** solo：发送钮不在座（空草稿且非投递中）→ 白底主动作位（同 .send 形） */
+  const voiceSolo = showVoice && !sending && !hasDraftContent;
+  /** 语音快捷键展示（改键感知；用户清除=裸文案） */
+  const voiceKeys = useShortcutKeys('composer.voice');
   if (side === 'left') {
     return (
       <div className="composer-pills">
@@ -300,10 +324,27 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
             </div>
           )}
         </span>
-        <button type="button" className={`send tip-right${sending ? ' loading' : ''}`} aria-label="send" data-tip={`${t('Send', '发送')} · Enter`} disabled={sending || (input.trim() === '' && images.length === 0)} onClick={() => { void send(); }}>
-          {/* 投递在途转圈（2026-11-28 五轮移植主对话 send-loading 同语言） */}
-          {sending ? <span className="run-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
-        </button>
+        {showVoice && (
+          <div className="sx-voice-anchor">
+            <button
+              type="button"
+              className={'sx-voice-btn' + (voice.listening ? ' listening' : '') + (voiceSolo ? ' solo' : '') + (voice.transcribing ? ' transcribing' : '')}
+              aria-label={voice.listening ? 'stop voice input' : 'voice input'}
+              aria-pressed={voice.listening}
+              data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
+              onClick={voice.toggle}
+            >
+              {voice.transcribing ? <span className="run-spinner" aria-hidden="true" /> : <VoiceWaveIcon size={16} active={voice.listening} />}
+            </button>
+            {voice.error !== null && <div className="sx-voice-err" role="status">{voice.error}</div>}
+          </div>
+        )}
+        {(hasDraftContent || sending || !voiceActive) && (
+          <button type="button" className={`send tip-right${sending ? ' loading' : ''}`} aria-label="send" data-tip={`${t('Send', '发送')} · Enter`} disabled={sending || (input.trim() === '' && images.length === 0)} onClick={() => { void send(); }}>
+            {/* 投递在途转圈（2026-11-28 五轮移植主对话 send-loading 同语言） */}
+            {sending ? <span className="run-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
+          </button>
+        )}
       </div>
   );
 }

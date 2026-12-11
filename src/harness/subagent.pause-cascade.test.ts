@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { AgentRegistry, SubagentRunner } from './subagent';
+import { UNIFIED_ID_RE } from '../ids';
 import { ProcessSandbox } from './security/sandbox';
 import { SecurityGuard } from './security/guard';
 import { PolicyEngine } from './security/policy';
@@ -118,8 +119,8 @@ test('后台 spawn 账本 label 业务化：input.label 优先（/tasks 业务�
     const task = tasks.get(r.taskId);
     assert.ok(task, '账本登记在案');
     assert.equal(task!.label, 'Web层服务与数据访问分析', 'input.label 优先（旧口径 agent_id ?? subagent 忽略 label）');
-    // 混合脚标签保留 ASCII 段做业务助记（'Web层服务…' → 'web'）；纯 CJK（无任何字母数字）才回退 kind
-    assert.match(task!.id, /^web-\d{8}T\d{6}Z-[a-z0-9]{4}$/, 'id 业务段=ASCII 段 slug + UTC 时间段 + 随机段');
+    // 统一 id(2026-12-08 前缀_UUIDv4):task_<uuid>,label 不再进 id(业务助记由 label 列承载,旧 slug 方言退役)
+    assert.match(task!.id, UNIFIED_ID_RE, 'id=task_ 前缀 + UUIDv4');
     task!.stop?.();
     await waitFor(() => tasks.get(r.taskId)?.status !== 'running', 5000);
   } finally {

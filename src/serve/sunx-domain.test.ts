@@ -546,3 +546,47 @@ test('⑦ 通道域 Sunx 落位:channelMeta 在场→域=聊天域 data（通道
     if (close !== undefined) await close();
   }
 });
+
+// ═══════════════ ⑦b 通道域 Sunx 落位·项目根通道（2026-12-08 修复「数字1 的对话进项目组、通道组空」）
+// 0e02db6e 的 resolveDataDir(abs) 归约仅在 root=auto（聊天工作区在 channels 容器内）时成立——
+// root=项目路径的通道档落 projects 域,侧栏进项目组、/channels/sessions 扫容器恒空。修复:路由
+// 显式传 channelDomainDir 缝（<chatDomain>/data）,数据域恒=聊天域,与 cfg.root（逻辑 cwd）解耦;
+// projects 容器零落档（严格三分容器不破）
+test('⑦b 通道域 Sunx 落位·项目根通道:channelDomainDir 缝在场 → 域=缝值,projects 容器零落档;缺省缝直调=旧路径降级（既有直调方零破坏）', async () => {
+  const base = tmpdir('sunshinex-serve-sunxdom-g2-');
+  const restore = pinSunxEnv(base);
+  let close: (() => Promise<void>) | undefined;
+  try {
+    const home = path.join(base, 'home');
+    const chatDomain = path.join(home, '.sunshinex', 'channels', 'im-m1-oc-y');
+    // 项目根(容器外——归约假设失效形态):数字1 实测 cfg.root=项目路径
+    const projRoot = path.join(base, 'proj-root');
+    fs.mkdirSync(projRoot, { recursive: true });
+    const d = await startDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), base);
+    close = d.close;
+    // 缝在场:域=缝值（<chatDomain> 本体即 data 目录口径,与 sunxDomainDir 尾段同构）
+    const created = d.daemon.createSession(projRoot, { kind: 'sunx', activate: false, channelMeta: { platform: 'feishu', chatId: 'oc-y', appName: '应用乙' }, channelDomainDir: chatDomain });
+    assert.ok(created.ok, '项目根通道 Sunx 创建成功');
+    const s1 = d.daemon.get(created.value.sessionId)!;
+    const jid1 = s1.attachedJournalId;
+    assert.ok(jid1 !== undefined, '出生即铸 journalId');
+    assert.equal(s1.dataDir, chatDomain, '域=缝值(聊天域 data)');
+    assert.equal(s1.root, projRoot, '逻辑 cwd=项目根不变(工具执行面)');
+    assert.ok(fs.existsSync(sessionsDir(chatDomain)), 'journal 落聊天域 data/sessions');
+    const meta1 = readSessionMeta(chatDomain, jid1!);
+    assert.equal(meta1.kind, 'sunx', '出生 meta kind 随域档');
+    // 严格三分容器:projects 容器零会话档(root=项目路径但数据不落项目域)
+    const projData = resolveDataDir(projRoot);
+    const projSess = sessionsDir(projData);
+    const leaked = fs.existsSync(projSess) ? fs.readdirSync(projSess).filter((f) => f.endsWith('.jsonl')) : [];
+    assert.deepEqual(leaked, [], 'projects 容器零落档');
+    // 对照:无缝直调(channelMeta 在场)→ 旧路径降级(resolveDataDir 归约),既有直调方零破坏
+    const created2 = d.daemon.createSession(projRoot, { kind: 'sunx', activate: false, channelMeta: { platform: 'feishu', chatId: 'oc-z', appName: '应用乙' } });
+    assert.ok(created2.ok);
+    const s2 = d.daemon.get(created2.value.sessionId)!;
+    assert.equal(s2.dataDir, resolveDataDir(projRoot), '缺省缝=旧路径降级(直调方自律语义不变)');
+  } finally {
+    restore();
+    if (close !== undefined) await close();
+  }
+});

@@ -301,14 +301,15 @@ export interface RemoteHost { id: string; name: string; host: string; port?: num
 ```
 - [ ] **Step 1: 类型与方法封装(无 UI)→ Step 2: `cd gui && pnpm exec vitest run src/connection.test.ts`(既有桩测补方法形状)→ Step 3: Commit** — `feat(gui): remote 族连接面封装(spec §9)`
 
-### Task 12: DirPicker 远程页签
+### Task 12: DirPicker 统一两段式弹窗(源选择 + 目录浏览)
 
 **Files:**
-- Modify: `gui/src/pages/DirPicker.tsx`(+ `dirpicker.test.tsx`)
+- Modify: `gui/src/pages/DirPicker.tsx`(+ `dirpicker.test.tsx`)、`gui/src/welcome/welcome-project-pop.tsx:78`(入口行文案)
 **Interfaces:**
-- `DirPickerConn` 增 `remoteHosts?(): Promise<RemoteHost[]>`;`remoteDirpicker?(host: string, path?: string): Promise<DirPickerResp>`;`remoteHostCreate?(...)`——四消费点(侧栏/NewSunxDialog/欢迎页/ScheduleConfig)conn 由宿主注入,缺席时远程页签不渲染(向后兼容)。
-- 页签形态:头下「本地 / 远程」两 tab(现行浏览列表=本地);远程 tab = 主机下拉(已存 enabled 连接 + 底部「添加 SSH 连接…」按钮弹 `RemoteHostForm` 内联卡,字段 Name/host/port/auth/keyPath/口令——提交即 remoteHostCreate+test)→ 选主机后复用现行逐级浏览交互(remoteDirpicker 数据源),确认回抛 `ssh://` URI(经 `remoteRootOf` 前端同形函数,`gui/src/root-scheme.ts` 镜像三函数,与后端单测同形断言)。
-- [ ] **Step 1: 失败测试(页签切换/主机下拉/添加连接卡提交/浏览取数/确认回抛 URI;conn 假件)** → **Step 2: 实现 → Step 3: 过 + 四消费点既有测试回归 → Commit** — `feat(gui): DirPicker 远程页签+主机下拉(spec §9)`
+- `DirPickerConn` 增 `remoteHosts?(): Promise<RemoteHost[]>`;`remoteDirpicker?(host: string, path?: string): Promise<DirPickerResp>`;`remoteHostCreate?(...)`——四消费点(侧栏添加/NewSunxDialog/欢迎页切换/ScheduleConfig)conn 由宿主注入,缺席时第一屏仅「此电脑」一项(向后兼容,纯本地无感)。
+- 两段式(2026-11-24 用户裁定,二级菜单落选):第一屏源选择 = 计算机列表——「💻 此电脑」(进现行本地浏览,行为零变化)+ 各 enabled 远程主机行(名称主行 / `user@host:port` 副行 / 状态点:●已连接 ○未连接 ⨯错误)+「＋ 添加 SSH 连接…」内联展开 RemoteHostForm(与 Task 13 设置 pane 复用同一表单组件 `gui/src/settings/RemoteHostForm.tsx`:Name/host/port/auth/keyPath/口令回显开关,提交即 remoteHostCreate+test);第二屏 = 选定计算机的目录浏览(远程走 remoteDirpicker 通道枚举,本地复用现行 dirpicker),头含 ← 返回(回源选择);确认回抛本地路径或 `ssh://` URI(`gui/src/root-scheme.ts` 镜像三函数,与后端单测同形断言)。
+- 记忆:localStorage `sunshinex.dirpicker.last-src`(上次源直入第二屏)+ 每源上次浏览路径;入口行文案「浏览文件夹…」→「选择工作目录…」(`Choose working directory…`,welcome-project-pop 与 NewSunxDialog 下方提示行同步)。
+- [ ] **Step 1: 失败测试**(两屏切换/此电脑行为回归/主机行渲染含副行与状态点/添加连接卡提交/远程浏览取数/← 返回/确认回抛本地路径与 ssh:// URI 两形态/无远程 conn 仅此电脑;conn 假件)→ **Step 2: 实现 → Step 3: 过 + 四消费点既有测试回归(文案锚同步改)→ Commit** — `feat(gui): DirPicker 统一两段式弹窗——源选择+目录浏览(spec §9)`
 
 ### Task 13: 设置页远程主机 pane
 

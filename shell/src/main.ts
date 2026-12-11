@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, Tray, webContents } from 'electron';
 import { resolveDaemonPaths } from './lib/paths';
 import { clampSize, lockedDragBounds } from './lib/window-drag';
+import { sendWinH } from './lib/voice-dictate';
 import { appUrl, LOOPBACK } from './lib/app-url';
 import { parseSmokeArgv } from './lib/smoke';
 import { readDebugPort, verifyDebugPort } from './lib/debug-port';
@@ -206,6 +207,11 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow = win;
     win.setMenu(null);
     Menu.setApplicationMenu(null); // 托盘右键菜单独立建template,不受应用菜单清空影响
+    // 麦克风放行(2026-12-05 桌面语音输入):GUI 录音经 getUserMedia 采集 PCM→daemon 转写。
+    // 显式 handler 钉住「全允许」默认面(Electron 缺 handler 时本就自动批准,显式化防上游默认
+    // 收紧;不在壳层做权限收窄——单用户本机工具,安全第一道=回环绑定,GUI/daemon 侧自有权限面)
+    win.webContents.session.setPermissionRequestHandler((_wc, _permission, callback) => callback(true));
+    win.webContents.session.setPermissionCheckHandler(() => true);
     // webview guest 安全纪律(2026-11-01 M1 融合):禁 node/preload(guest 只是无痕页面容器)+
     // http(s)/about 之外的 src 拒挂;弹窗(window.open/_blank)不开原生子窗,转发 GUI 开新侧栏页签
     app.on('web-contents-created', (_event, wc) => {
@@ -246,6 +252,9 @@ if (!app.requestSingleInstanceLock()) {
     // 通知点击唤起(2026-10-31 用户裁定「点击后要打开应用界面」):渲染层 Notification onclick 经桥
     // 唤起——hide-on-close/最小化窗 window.focus() 无效,须主进程 show+focus(focusMainWindow 破窗守卫)
     ipcMain.on('win:focus-main', () => focusMainWindow());
+    // 语音听写(2026-12-05 桌面实时听写):渲染层聚焦输入框后发 voice:dictate,主进程合成
+    // Win+H 唤起 Windows 语音键入(系统面板往焦点输入框逐字打字;零配置实时)
+    ipcMain.on('voice:dictate', () => sendWinH());
     // 程序化拖窗:渲染层在拖拽面上越过 4px 才发 drag-start,主进程再跟光标。
     // Windows 无边框窗的 setPosition 会把 thick frame 逐拍加进宽高,贴顶时还会被 Aero Snap
     // 拉成工作区大小——拖拽期锁死宽高,并用 setResizable(false) 挡住系统改尺寸。

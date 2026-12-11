@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach , type MockInstance } f
 import type { GuiAskAnswer } from './connection-types';
 import type { SessionEvent } from '../../src/types';
 import { emptyBoard } from './projection';
+import { SEEN_PIDS_MAX } from './connection-transport';
 import { createConnection } from './connection';
 import type { Connection, SnapshotResponse, SettingsView } from './connection';
 
@@ -72,11 +73,23 @@ interface RespLike {
   ok: boolean;
   status: number;
   json: () => Promise<unknown>;
+  /** res.clone()(96d7d43f:delete 409 refs 解析走克隆流)——桩同形,克隆体共享同 JSON 载荷 */
+  clone: () => RespLike;
 }
-const ok = (json: unknown = {}): RespLike => ({ ok: true, status: 200, json: async () => json });
-const errResp = (status: number): RespLike => ({ ok: false, status, json: async () => ({}) });
-const snap = (lastSeq: number): FullSnapshot => ({
-  messages: [],
+const ok = (json: unknown = {}): RespLike => {
+  const r: RespLike = { ok: true, status: 200, json: async () => json, clone: () => r };
+  return r;
+};
+const err = (status: number, body: unknown): RespLike => {
+  const r: RespLike = { ok: false, status, json: async () => body, clone: () => r };
+  return r;
+};
+const errResp = (status: number): RespLike => {
+  const r: RespLike = { ok: false, status, json: async () => ({}), clone: () => r };
+  return r;
+};
+const snap = (lastSeq: number, messages: FullSnapshot['messages'] = []): FullSnapshot => ({
+  messages,
   board: emptyBoard(),
   delegations: [],
   status: 'idle',
@@ -282,14 +295,35 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     });
     const ws = last();
     ws.openNow();
-    fetchQueue.push(ok(snap(7)));
+    fetchQueue.push(ok(snap(7, [{ kind: 'user', md: '', ts: 1, seq: 7 }])));
     const resp = await conn.sessionSnapshot('s1');
     expect(resp.lastSeq).toBe(7);
     await flush();
-    ws.recv('s1', 7, ev('token', 1)); // ≤ 快照基线 → 丢(种子替换投影后双应用防线)
+    ws.recv('s1', 7, ev('token', 1)); // ≤ 快照基线(末帧 seq=7=快照实际交付面) → 丢(种子替换投影后双应用防线)
     ws.recv('s1', 8, ev('token', 2)); // > → 投
     ws.recv('s2', 3, ev('token', 3)); // 他会话独立基线 → 投
     expect(seen).toEqual(['s1:8', 's2:3']);
+  });
+
+  it('⑤d 水位只抬到快照实际交付末帧(D124 根修锚:resp.lastSeq=全流位置含 assistant 段行,段行走 WS 帧通道——按 lastSeq 抬门则段行帧 (lastMsgSeq,lastSeq] 被当重放全灭=T4δ/G3 回复永不到;换回按 lastSeq 抬本例 5..8 即灭)', async () => {
+    const seen: string[] = [];
+    conn = createConnection({
+      baseUrl: 'http://x',
+      token: 't',
+      onEvent: (sessionId, _e, seq) => seen.push(`${sessionId}:${seq}`),
+      onReset: () => {},
+      backoffBaseMs: 1,
+    });
+    const ws = last();
+    ws.openNow();
+    // 段行离差形态:快照 lastSeq=8(全流含 seg 帧)而交付面 messages 末帧 seq=4(kernel entries 不含段行)
+    fetchQueue.push(ok(snap(8, [{ kind: 'user', md: '', ts: 1, seq: 4 }])));
+    await conn.sessionSnapshot('s1');
+    await flush();
+    ws.recv('s1', 5, ev('token', 1)); // ∈ (4,8] 段行帧 → 投(旧实现按 lastSeq=8 抬门即灭)
+    ws.recv('s1', 8, ev('token', 2)); // 同窗边界帧 → 投
+    ws.recv('s1', 4, ev('token', 3)); // ≤ 交付末帧 4 → 丢(快照已含,防双应用)
+    expect(seen).toEqual(['s1:5', 's1:8']);
   });
 
   it('⑤c bumpSeq=false 辅助拉取不抬过滤基线(2026-11-04 根修锚:批准后 mode 轻同步拉快照若抬门,回执落定 executor 同拍恢复的在途 tool-result 帧被当重放吞=交稿行永卡提交中)', async () => {
@@ -479,6 +513,32 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     ws2.recvAsk('s2', 'p-ask', askReq);
     expect(approvals).toHaveLength(2);
     expect(asks).toHaveLength(1);
+  });
+
+  it('⑧c 4C-1 seenPids FIFO 有界(SEEN_PIDS_MAX=2000):超帽淘汰最早入表者——挤出 pid 重发再投,在册 pid 重发仍幂等', () => {
+    const approvals: Array<[string, string]> = [];
+    conn = createConnection({
+      baseUrl: 'http://x',
+      token: 't',
+      onEvent: () => {},
+      onReset: () => {},
+      onApproval: (sessionId, pid) => approvals.push([sessionId, pid]),
+      backoffBaseMs: 1,
+    });
+    const ws = last();
+    ws.openNow();
+    const req = { id: 'ap-1', kind: 'write', subject: 'x', reason: 'y' };
+    // 2001 个异 pid:全部首投(去重表满,最早的 p-0 被挤出)
+    for (let i = 0; i <= SEEN_PIDS_MAX; i += 1) ws.recvApproval('s1', `p-${i}`, req);
+    expect(approvals).toHaveLength(SEEN_PIDS_MAX + 1);
+    // 在册 pid(最新)重发:仍幂等零新增
+    ws.recvApproval('s1', `p-${SEEN_PIDS_MAX}`, req);
+    expect(approvals).toHaveLength(SEEN_PIDS_MAX + 1);
+    // 最早入表 pid(p-0)已被 FIFO 挤出:重发再投(有界的既定代价;daemon pid 进程盐保证跨重启不撞号)
+    ws.recvApproval('s1', 'p-0', req);
+    expect(approvals).toHaveLength(SEEN_PIDS_MAX + 2);
+    expect(approvals[0]).toEqual(['s1', 'p-0']);
+    expect(approvals.at(-1)).toEqual(['s1', 'p-0']);
   });
 
   it('⑧b 阶段三 plan-arm plan-approval 挂起帧路由+回执 HTTP 面(spec §5.1):同 approval/ask 通道加 kind 分支——pid 去重/坏形态忽略/POST /plan-approval/:pid 决策体 {approved,feedback?}', async () => {
@@ -689,7 +749,7 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
   it('⑪ G8c 设置写面(PUT/POST):putSettings/putSettingsRaw/putMcpServers/putAgent/mcpProbe 的 URL/verb/body;void PUT 不解析应答体(200 空体过);非 2xx 抛错含 status', async () => {
     conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
     // void 写面应答不解析:json() 一经调用即抛——锁「200 {ok} 只查 ok 不读体」(空体 200 同过)
-    const bareOk = (): RespLike => ({ ok: true, status: 200, json: async () => { throw new Error('test: void PUT must not read body'); } });
+    const bareOk = (): RespLike => { const r: RespLike = { ok: true, status: 200, json: async () => { throw new Error('test: void PUT must not read body'); }, clone: () => r }; return r; };
     const servers = [
       { name: 'fs', command: 'npx', args: ['-y', 'fs-mcp'], env: { KEY: 'V' } },
       { name: 'remote', transport: 'http' as const, url: 'https://mcp.x' },
@@ -749,7 +809,7 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
 
   it('⑪b T23 putAgentOp(PUT /settings/agents op 四值):URL 钉死既有端点(agents 面无独立 /op——T23 评审修补,path 断言对该缺陷类别免疫)+ global 省 root 的 body 面', async () => {
     conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
-    const bareOk = (): RespLike => ({ ok: true, status: 200, json: async () => { throw new Error('test: void PUT must not read body'); } });
+    const bareOk = (): RespLike => { const r: RespLike = { ok: true, status: 200, json: async () => { throw new Error('test: void PUT must not read body'); }, clone: () => r }; return r; };
     fetchQueue.push(
       bareOk(), // enable project(root 带)
       bareOk(), // disable global(root 省参)
@@ -774,12 +834,12 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
   it('⑪c 2026-10-29 用户裁定 op 族错误透出:非 2xx 读应答体 {error,hint} 组装(hint 随原文拼接);体无 error 字段回落 <path> -> <status> 旧格式', async () => {
     conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
     // 409 + {error,hint}:GUI 行内错误条呈服务端真因,非裸 path->status 连接层格式
-    fetchQueue.push({ ok: false, status: 409, json: async () => ({ error: 'model m9 not found in provider p2', hint: 'use raw editor' }) });
+    fetchQueue.push(err(409, { error: 'model m9 not found in provider p2', hint: 'use raw editor' }));
     await expect(
       conn.putProviderOp({ op: 'modelMove', scope: 'global', name: 'p2', model: 'm9', direction: 'up' }),
     ).rejects.toThrow('model m9 not found in provider p2 — use raw editor');
     // 409 + {error} 无 hint:原样透出
-    fetchQueue.push({ ok: false, status: 409, json: async () => ({ error: 'file contains comments' }) });
+    fetchQueue.push(err(409, { error: 'file contains comments' }));
     await expect(conn.putMcpOp({ op: 'add', scope: 'global', name: 'fs', server: {} })).rejects.toThrow('file contains comments');
     // 体无 error 字段(errResp 形):回落 <path> -> <status> 旧格式
     fetchQueue.push(errResp(404));
@@ -788,9 +848,9 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
 
   it('⑪d scheduled-tasks putJson/del 失败同走 opError 透出:服务端 {error,hint} 到 GUI,不裸显 path->status', async () => {
     conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
-    fetchQueue.push({ ok: false, status: 400, json: async () => ({ error: 'name must be 1..80 chars' }) });
+    fetchQueue.push(err(400, { error: 'name must be 1..80 chars' }));
     await expect(conn.updateSchedule('sch 1', {} as never)).rejects.toThrow('name must be 1..80 chars');
-    fetchQueue.push({ ok: false, status: 404, json: async () => ({ error: 'unknown schedule', hint: 'refresh the list' }) });
+    fetchQueue.push(err(404, { error: 'unknown schedule', hint: 'refresh the list' }));
     await expect(conn.deleteSchedule('sch-1')).rejects.toThrow('unknown schedule — refresh the list');
     // 路径编码面一并钉住(与既有 deleteSession 同款)
     expect(fetchLog.map((f) => f.url)).toEqual([
@@ -886,5 +946,70 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     // 坏形态防御:内嵌非 event 形态帧跳过,不投不炸
     ws.onmessage?.({ data: JSON.stringify({ kind: 'batch', frames: [{ kind: 'hello' }, { kind: 'event', sessionId: 's1', seq: 9, e: ev('done', 6) }] }) });
     expect(got).toEqual([['s1', 1], ['s2', 2], ['s1', 3], ['s1', 9]]);
+  });
+
+  // remote 主机面(remote-workspace-ssh Task 11,spec §9):六方法封装——URL/verb/body 形状、
+  // {hosts} 信封解包、id 编码、凭据载荷原样透传(布尔位应答不回显)
+  it('⑭ remote 主机面六方法:remoteHosts 解包 {hosts}/create 全量 body/update 部分补丁(显式空串=清除语义原样透传)/delete/test/dirpicker 的 URL 与 verb', async () => {
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
+    const host = {
+      id: 'h1', name: 'box', host: 'ops@10.0.0.8', port: 22, auth: 'key' as const,
+      keyPath: '/home/me/id_ed25519', hasPassphrase: true, hasPassword: false,
+      enabled: true, state: 'ready' as const, lastError: '上次连接失败:auth=key 但 keyPath 缺失',
+    };
+    fetchQueue.push(
+      ok({ hosts: [host] }), // remoteHosts(应答信封 {hosts:[...]})
+      ok({ ok: true, host }), // remoteHostCreate(成功回投影行,凭据不回显)
+      ok({ ok: true, host }), // remoteHostUpdate(PATCH 部分更新)
+      ok({ ok: true }), // remoteHostDelete
+      ok({ ok: true, state: 'ready' }), // remoteHostTest
+      ok({ path: '/srv', parent: '/', dirs: ['apps', 'logs'] }), // remoteDirpicker
+    );
+    await expect(conn.remoteHosts()).resolves.toEqual([host]); // 解包 body.hosts——信封不外泄
+    const input = {
+      name: 'box', host: 'ops@10.0.0.8', port: 22, auth: 'key' as const,
+      keyPath: '/home/me/id_ed25519', keyPassphrase: 'pp', password: '', enabled: true,
+    };
+    await expect(conn.remoteHostCreate(input)).resolves.toEqual({ ok: true, host });
+    await expect(conn.remoteHostUpdate('h 1', { enabled: false, keyPassphrase: '' })).resolves.toEqual({ ok: true, host });
+    await expect(conn.remoteHostDelete('h 1')).resolves.toEqual({ ok: true });
+    await expect(conn.remoteHostTest('h1')).resolves.toEqual({ ok: true, state: 'ready' });
+    await expect(conn.remoteDirpicker('h1', '/srv')).resolves.toEqual({ path: '/srv', parent: '/', dirs: ['apps', 'logs'] });
+    expect(
+      fetchLog.map((f) => ({ url: f.url, method: f.init?.method, body: f.init?.body })),
+    ).toEqual([
+      { url: 'http://127.0.0.1:7788/remote/hosts', method: undefined, body: undefined },
+      { url: 'http://127.0.0.1:7788/remote/hosts', method: 'POST', body: JSON.stringify(input) },
+      { url: 'http://127.0.0.1:7788/remote/hosts/h%201', method: 'PATCH', body: JSON.stringify({ enabled: false, keyPassphrase: '' }) },
+      { url: 'http://127.0.0.1:7788/remote/hosts/h%201', method: 'DELETE', body: undefined },
+      { url: 'http://127.0.0.1:7788/remote/hosts/h1/test', method: 'POST', body: JSON.stringify({}) },
+      { url: 'http://127.0.0.1:7788/remote/dirpicker?host=h1&path=%2Fsrv', method: undefined, body: undefined },
+    ]);
+    // 写面头:Bearer + json(POST/PATCH);读面 GET 缺省
+    expect(fetchLog[1]?.init?.headers).toEqual({ authorization: 'Bearer tok', 'content-type': 'application/json' });
+    expect(fetchLog[2]?.init?.headers).toEqual({ authorization: 'Bearer tok', 'content-type': 'application/json' });
+    // dirpicker path 缺省省参(服务端 '/' 远端根)
+    fetchQueue.push(ok({ path: '/', parent: '/', dirs: [] }));
+    await expect(conn.remoteDirpicker('h2')).resolves.toEqual({ path: '/', parent: '/', dirs: [] });
+    expect(fetchLog.at(-1)!.url).toBe('http://127.0.0.1:7788/remote/dirpicker?host=h2');
+  });
+
+  it('⑮ remote 面错误上抛:重名 409/带引用删除 409/test 400 归一化中文——opError 读体透出服务端真因,不裸显 path->status', async () => {
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
+    // create 重名 409:{error} 原文透出
+    fetchQueue.push(err(409, { error: '同名主机档案已存在:box' }));
+    await expect(conn.remoteHostCreate({ name: 'box', host: 'h', auth: 'agent' })).rejects.toThrow('同名主机档案已存在:box');
+    // delete 带引用 409:slug 列表随服务端文案透出
+    fetchQueue.push(err(409, { error: '仍有工作区引用该主机(demo、w2):请先移除或切换相关工作区后再删除' }));
+    await expect(conn.remoteHostDelete('h1')).rejects.toThrow('仍有工作区引用该主机(demo、w2)');
+    // test 连接失败 400:归一化中文错误(ok:false 位在场不扰 error 读取)
+    fetchQueue.push(err(400, { ok: false, error: '连接失败 (box):all auth attempts failed' }));
+    await expect(conn.remoteHostTest('h1')).rejects.toThrow('连接失败 (box):all auth attempts failed');
+    // remoteDirpicker GET 失败同纪律(T12;T11 审查携带收敛:getJsonOp 读体透中文,不裸显 path->status)
+    fetchQueue.push(err(400, { error: '远程主机未连接(box):请先在设置中连接后再浏览目录' }));
+    await expect(conn.remoteDirpicker('h1', '/srv')).rejects.toThrow('远程主机未连接(box):请先在设置中连接后再浏览目录');
+    // update 未知 id 404(体无 error 字段):回落 <path> -> <status> 旧格式
+    fetchQueue.push(errResp(404));
+    await expect(conn.remoteHostUpdate('gone', { enabled: false })).rejects.toThrow('/remote/hosts/gone -> 404');
   });
 });

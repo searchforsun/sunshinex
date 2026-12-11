@@ -83,7 +83,7 @@ function estOfEntry(entry: ChatEntry, kind: UnitKind): number {
 
 /**
  * 把某日分组切成块(镜像 DayGroupBlock 的节点装配循环):
- * - 日分隔符(label !== '')独立成首块;
+ * - 日分隔行 2026-12-10 退役(用户裁定去掉主对话日期行):不再产 day 块,日分组只作骨架缓存维度;
  * - 办公模式隐藏旁白整条跳过(不切断段);
  * - 命令三态行独立成块;
  * - 折叠段按「首条 hidden 态」分段(相异即断段);
@@ -91,8 +91,6 @@ function estOfEntry(entry: ChatEntry, kind: UnitKind): number {
  */
 export function dayUnitSpans(
   groupIndex: number,
-  groupKey: string,
-  label: string,
   entries: readonly ChatEntry[],
   hiddenKeys: ReadonlySet<string>,
   office: boolean,
@@ -100,7 +98,6 @@ export function dayUnitSpans(
   isOfficeHidden: (kind: ChatEntry['kind'], md: string) => boolean,
 ): UnitSpan[] {
   const out: UnitSpan[] = [];
-  if (label !== '') out.push({ key: `day:${groupKey}`, kind: 'day', group: groupIndex, start: 0, end: 0, label });
   let segStart = -1;
   let segHidden = false;
   const flushSeg = (end: number): void => {
@@ -145,6 +142,18 @@ export function dayUnitSpans(
   }
   flushSeg(entries.length);
   return out;
+}
+
+/** 条目 key → 块序号(刻度跳转/未挂载定位用;段内条目指向所在段块)。4B-1 抽纯函数单点:
+ *  MessageList 结构层冻结面据此模块伪装计数(structureKey 未变即零重建) */
+export function unitIndexOfEntryOf(units: readonly UnitSpan[], dayGroups: ReadonlyArray<{ entries: readonly ChatEntry[] }>): Map<string, number> {
+  const m = new Map<string, number>();
+  units.forEach((u, i) => {
+    if (u.kind === 'day') return;
+    const g = dayGroups[u.group]!.entries;
+    for (let k = u.start; k < u.end; k += 1) m.set(g[k]!.key, i);
+  });
+  return m;
 }
 
 /** 未实测单位的估算高度(px;实测后由高度表覆盖)。块自带 est(按 md 长度算)优先;

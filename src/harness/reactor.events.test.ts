@@ -96,9 +96,13 @@ test('事件流：usage/reasoning 事件随流式调用发射（载荷 turnTotal
         throw new Error('streaming path should be used');
       },
       async chatStream(_req, onDelta, hooks) {
+        // 用量帧前垫 5ms 真实耗时:genMs/ttft(请求发出→首增量/usage 帧)非零门才带字段——零耗时轮=速度隐藏
+        await new Promise((r) => setTimeout(r, 5));
+        hooks?.onFirstDelta?.();
         hooks?.onReasoning?.('想一想');
         hooks?.onCache?.(3);
         hooks?.onPrompt?.(9);
+        hooks?.onCompletion?.(5);
         hooks?.onUsage?.(7);
         for (const ch of 'ok') onDelta(ch);
         return { finish: 'stop', content: 'ok', toolCalls: [] };
@@ -107,9 +111,18 @@ test('事件流：usage/reasoning 事件随流式调用发射（载荷 turnTotal
     const r = await makeReactor(tmp, probe, (e) => events.push(e)).run({ goal: 'g' }, { maxSteps: 2 });
     assert.equal(r.done, true);
     assert.equal(r.tokensUsed, 7, 'run 结果应累计 usage');
+    assert.equal(r.completionUsed, 5, 'run 结果应累计输出 tokens（token 速度分子）');
+    assert.equal(typeof r.genMs, 'number', 'run 结果应携带请求时长（decode 窗基数）');
+    assert.equal(r.ttftRounds, 1, '流式轮应计得首字延迟轮数');
+    assert.ok((r.ttftMs ?? 0) > 0, '流式轮应计得首字延迟 ms');
     const usage = events.filter((e) => e.type === 'usage');
     assert.equal(usage.length, 1, 'usage 事件应随模型调用发射');
-    assert.deepEqual(usage[0]?.payload, { tokens: 7, turnTotal: 7, cacheHitTotal: 3, promptTotal: 9 }, 'usage 载荷含单次用量/累计/缓存命中累计/prompt 累计');
+    // genMsTotal/ttftMsTotal 为时钟实测值不可深对比定值；其余字段精确钉——completionTotal=输出累计
+    assert.deepEqual(
+      { ...usage[0]?.payload, genMsTotal: typeof usage[0]?.payload?.genMsTotal, ttftMsTotal: typeof usage[0]?.payload?.ttftMsTotal },
+      { tokens: 7, turnTotal: 7, cacheHitTotal: 3, promptTotal: 9, completionTotal: 5, genMsTotal: 'number', ttftMsTotal: 'number', ttftRoundsTotal: 1 },
+      'usage 载荷含单次用量/累计/缓存命中累计/prompt 累计/输出累计/请求时长/首字延迟',
+    );
     assert.deepEqual(
       events.filter((e) => e.type === 'reasoning').map((e) => e.text),
       ['想一想'],

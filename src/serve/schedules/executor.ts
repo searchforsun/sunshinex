@@ -1,9 +1,9 @@
-import { randomBytes } from 'node:crypto';
 import { defaultScratchRoot } from '../session-lifecycle';
 import type { CreateSessionOpts } from '../session-lifecycle';
 import type { Result } from '../../result';
 import type { RunEndInfo, SessionRuntime } from '../session';
 import { purgeSession, writeSessionMeta } from '../../session/journal';
+import { newId } from '../../ids';
 import type { RunRecord, RunStatus, RunTrigger, ScheduleJob, ScheduleTargetKind } from './model';
 import type { ScheduleStore } from './store';
 
@@ -24,11 +24,15 @@ interface ScheduleExecutorIo {
   sunxTargetSession?(journalId: string): SessionRuntime | undefined;
   /** 通道目标：按 通道id+聊天id 取该聊天绑定会话（在座直接用；离座按绑定 journal 复活）。 */
   channelTargetSession?(channelId: string, chatId: string): SessionRuntime | undefined;
+  /** 项目指定会话目标（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：按工作区根+
+   *  journal id 取会话（在座直接用；离座按 root 建席+attach 复活，不抢 active）。 */
+  projectTargetSession?(root: string, journalId: string): SessionRuntime | undefined;
   now?: () => number;
 }
 
+/** runId 铸造(2026-12-08 用户裁定「前缀_UUIDv4」):run_<uuid>——旧 run-+8hex(仅 32bit 防撞)退役 */
 function newRunId(): string {
-  return `run-${randomBytes(4).toString('hex')}`;
+  return newId('run');
 }
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -106,9 +110,10 @@ export class ScheduleExecutor {
     try {
       startedAt = this.now();
       root = job.root === 'default' ? defaultScratchRoot() : job.root;
-      // 指令落点三种（2026-11-21 用户裁定）：sunx/channel 发给已有会话（不建席）；
-      // project/旧任务（target 缺席）走下方原建席链，行为不变
-      if (job.target === 'sunx' || job.target === 'channel') {
+      // 指令落点（2026-11-21 用户裁定三种；2026-12-07 project 增指定会话）：sunx/channel 发给
+      // 已有会话（不建席）；project 带目标 journal=发该已有项目会话（不建席，忙=排队）；
+      // project 无目标/旧任务（target 缺席）走下方原建席链，行为不变
+      if (job.target === 'sunx' || job.target === 'channel' || (job.target === 'project' && job.targetJournalId !== undefined)) {
         return this.runOnExisting(id, job, trigger, plannedAt, startedAt, root);
       }
       // 通道绑定会话复用（裁定②,见 io 注）：提交进最新绑定会话,零新席;忙=steer 排队不丢;
@@ -180,7 +185,7 @@ export class ScheduleExecutor {
     startedAt: number,
     fallbackRoot: string,
   ): string {
-    const kind: ScheduleTargetKind = job.target === 'channel' ? 'channel' : 'sunx';
+    const kind: ScheduleTargetKind = job.target === 'channel' ? 'channel' : job.target === 'project' ? 'project' : 'sunx';
     let resolved: SessionRuntime | undefined;
     try {
       resolved =
@@ -188,9 +193,13 @@ export class ScheduleExecutor {
           ? job.targetJournalId !== undefined
             ? this.io.sunxTargetSession?.(job.targetJournalId)
             : undefined
-          : job.targetChannelId !== undefined && job.targetChatId !== undefined
-            ? this.io.channelTargetSession?.(job.targetChannelId, job.targetChatId)
-            : undefined;
+          : kind === 'project'
+            ? job.targetJournalId !== undefined
+              ? this.io.projectTargetSession?.(fallbackRoot, job.targetJournalId)
+              : undefined
+            : job.targetChannelId !== undefined && job.targetChatId !== undefined
+              ? this.io.channelTargetSession?.(job.targetChannelId, job.targetChatId)
+              : undefined;
     } catch {
       resolved = undefined;
     }
@@ -202,7 +211,7 @@ export class ScheduleExecutor {
         plannedAt,
         startedAt,
         fallbackRoot,
-        kind === 'sunx' ? 'Sunx session is not available' : 'Channel chat is not available',
+        kind === 'sunx' ? 'Sunx session is not available' : kind === 'project' ? 'Project session is not available' : 'Channel chat is not available',
         kind,
         job.targetLabel,
       );

@@ -46,6 +46,10 @@ function makeConn(): Connection {
     replyAsk: vi.fn(async () => undefined),
     sunxGroupMessages: vi.fn(async () => ({ group: { id: 'grp_x', name: '研发群' }, messages, cursor: 2, hasMore: false })),
     sunxGroupSend: vi.fn(async () => ({ ok: true as const, messageId: 'm3', seq: 3, targets: [] })),
+    settings: vi.fn(async () => ({
+      keys: [{ key: 'voiceInput', value: 'on' }],
+      providers: { choices: [{ id: 'm1', model: 'm1' }], apiKeyPresent: { m1: true } },
+    })),
     sunxGroupSearch: vi.fn(async () => ({ results: [] })),
     renameSunxGroup: vi.fn(async () => ({ ok: true as const, group: { id: 'grp_x', name: '研发群' } })),
     createSunxGroup: vi.fn(async () => ({ ok: true as const, group: { id: 'grp_y', name: '新群' } })),
@@ -78,6 +82,27 @@ describe('GroupChatPage', () => {
     const source = document.querySelector('[data-entry-key="m2"] .user-from-sunx button') as HTMLElement;
     fireEvent.click(source);
     expect(onOpenMember).toHaveBeenCalledWith('jid_a', 2); // runSeq 随归因行定位该轮（七轮半）
+  });
+
+  it('语音输入（2026-12-05 三轮）：空草稿 solo 白底声纹麦独占,落字后无底声纹麦+发送并存', async () => {
+    // 可用性桩(jsdom 无 SpeechRecognition,不桩则语音钮按裁定恒隐)
+    class FakeVoiceRec {
+      lang = '';
+      start(): void {}
+      stop(): void {}
+      abort(): void {}
+    }
+    (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = FakeVoiceRec;
+    const conn = makeConn();
+    render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    const mic = await screen.findByRole('button', { name: 'voice input' }); // 等可用性惰检落地
+    expect(mic.className).toContain('solo');
+    expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
+    const input = screen.getByPlaceholderText('使用 @ 选择成员，@全体成员 进行分派') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: '给成员的话' } });
+    expect(screen.getByRole('button', { name: 'voice input' }).className).not.toContain('solo');
+    expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 
   it('composer 发送：@ 面板选成员（@ 按钮已退役）→ sunxGroupSend（无文件/上下文/终端入口）', async () => {
@@ -132,9 +157,9 @@ describe('GroupChatPage', () => {
     fireEvent.change(input, { target: { value: '/' } });
     expect(screen.queryByRole('option', { name: /\/plan/ })).toBeNull(); // /plan 排除
     expect(await screen.findByRole('option', { name: /\/clear/ })).toBeDefined();
-    // 点选落令牌
+    // 点选落实体 chip（2026-12-10 协议统一，与主对话同件；发送期展开 cmd: mdlink）
     fireEvent.click(screen.getByRole('option', { name: /\/clear/ }));
-    expect(input.value).toBe('/clear ');
+    expect(input.value).toBe('⟦   clear⟧ ');
   });
 
   it('消息面完全复用会话件：主人右用户气泡 / Sunx 左用户气泡（来源行+发送给）/ @ chip / 时间复制 / chat-dock', async () => {
@@ -204,7 +229,10 @@ describe('GroupChatPage', () => {
     expect(aside).not.toBeNull();
     expect((aside as HTMLElement).style.getPropertyValue('--sb-w')).toBe('420px');
     expect(aside!.querySelector('.sx-resizer')).not.toBeNull();
-    expect(aside!.querySelector('.sx-setting-input')).not.toBeNull();
+    const wrap = aside!.querySelector('.sx-group-search-bar > .sx-search-input-wrap');
+    expect(wrap).not.toBeNull();
+    expect(wrap!.firstElementChild?.classList.contains('sx-search-glyph')).toBe(true);
+    expect(wrap!.querySelector('input')).not.toBeNull();
   });
 
   it('Sunx 面板=群隔离：顶栏入口开右栏，只列本群未归档 Sunx；关闭钮收栏', async () => {
@@ -382,6 +410,6 @@ describe('GroupChatPage', () => {
     (conn.sunxGroupSearch as ReturnType<typeof vi.fn>).mockResolvedValue({ results: [] });
     fireEvent.change(input, { target: { value: '不存在的词' } });
     await waitFor(() => expect(conn.sunxGroupSearch).toHaveBeenCalledWith('grp_x', '不存在的词', 50));
-    expect(await screen.findByText('无匹配消息')).toBeDefined();
+    expect(await screen.findByText('无匹配结果')).toBeDefined();
   });
 });

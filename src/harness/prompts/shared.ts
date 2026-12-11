@@ -49,6 +49,15 @@ export const PARALLEL_TOOLS_LIMIT = 16;
 const PARALLEL_POLICY_LINE =
   `Batch independent calls proactively: calls with no ordering dependencies run concurrently when grouped in one round (up to ${PARALLEL_TOOLS_LIMIT}); put a call after any call it depends on or that mutates the same state — such batches run serially in list order.`;
 
+/** 异步与事件驱动政策（2026-12-09 用户裁定「保守平衡版」）：主链在宿主支持自动唤醒（回执确认完成后自动唤醒，
+ *  或具备定时唤醒工具）时，对长耗时后台/团队工作优先做完手头同步工作后直接回复并收轮、靠事件唤醒接续，避免用
+ *  阻塞等待占住主会话；短小且本轮立即依赖的工作仍保持同步。无自动唤醒环境（CLI 一次性 run、fork 子智能体、
+ *  teammate）必须同步完成或等齐所需结果再给最终回复。
+ *  作为共享静态行落在稳定段（父链与 fork 子代逐字节一致，零击穿前缀缓存），以自条件替代代码侧删行；不点名
+ *  sunx 专属工具（dispatch_task），保持 standard/clean worker 提示词纯度 */
+export const ASYNC_WAKE_POLICY_LINE =
+  'Async & event-driven flow: when automatic wake-up is available (for example, a background/team receipt confirms you will be woken on completion, or wake-up scheduling tools are present), prefer finishing your immediate synchronous work, replying, and ending the turn rather than blocking on long-running work; keep quick work needed right now synchronous. Without automatic wake-up (including when running as a subagent or worker), finish or wait for required work before your final reply.';
+
 /** 异常收敛行：参数性失败立刻换参重发；原样重试上限两次，超限换路/跳步/收束三路并列、判断权在模型——防同参死循环空烧。
  *  三路枚举必须留在本静态行：运行时重复批拒绝行按设计只陈述现象不指挥模型（reactor.converge.test.ts「拒绝行不指挥模型」），
  *  压缩措辞须保住四个受测短语（at most twice / fixed parameters / skip the step / conclude with an answer — you decide） */
@@ -73,7 +82,7 @@ export const SKILLS_INSTALL_LINE =
 /** 团队安装政策行（spec 2026-11-04 §5）：模型可自助预定义团队（members 引用 agents 注册表 id），
  *  settings.json 两级受保护与 SKILLS_INSTALL_LINE 同口径 */
 export const TEAMS_INSTALL_LINE =
-  'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with "#team-id". settings.json files (project and global) are protected and never editable by you.';
+  'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with a Markdown link whose target is team:<team-id> (legacy "#team-id" text still works). settings.json files (project and global) are protected and never editable by you.';
 
 /** 工作目录环境事实行（2026-11-23 路线一静态化：恒报装配根——worktree 翻转事实改由链尾 env 行
  *  承载（envWorkdirLine 尾追 supersedes），本行回会话级常量零重写，前缀缓存纪律闭合。
@@ -109,6 +118,33 @@ export const FILE_PATH_LINE =
  *  行文不被图片打断；GUI 正文图片按半宽渲染（md-render），路径口径同文件链接行 */
 export const IMAGE_PLACEMENT_LINE =
   'When showing images in your reply with Markdown image syntax (![alt](path)), place them together at the end of the reply, after all the text, using the same path rules as file links; do not insert images between paragraphs.';
+
+/** 实体芯片引用行（2026-12-09 用户裁定三轮精简：「统一专业协议格式,路径解析匹配不稳定」——
+ *  会话/群聊/子智能体/团队/任务/后台命令一律语义协议,磁盘路径=文件,两不打架；删路径示例与
+ *  直读指引(dataDirLine 已承载转录位置)）。
+ *  2026-12-10 四轮（用户裁定「明确如何格式化展示对应的团队,命令,任务,子智能体,会话等」+实测
+ *  反馈「模型知道规则却把团队/成员/任务写成纯文本反引号」）：升格为「每次提及一律 chip」祈使句
+ *  （表格/状态行在内,报告语境不再漏）；id→源文件取回指引修正实测事实——团队实体不在四容器按
+ *  <id>.jsonl 命名,而在会话数据域 teams/<session_id>/（board.json/events.jsonl）,原「glob 容器」
+ *  对团队类不成立。
+ *  2026-12-10 五轮（用户裁定「作用还包括识别和提及」）：补入向识别显式面——用户消息同形链接=
+ *  实体引用（same form）,出向提及+入向识别一句双向收口。
+ *  2026-12-10 六轮（用户裁定「不要那么细,不要给出示例,只说通用和抽象的概念即可」,二轮复裁定
+ *  所指=语境括号注「(tables/status lines included)/(same form)」也是细面）：六种 [Name](kind:…)
+ *  示例枚举退役改抽象规则（Markdown 链接/文本=显示名/目标=<kind>:<id>）+kind 词表；语境细分
+ *  收敛为「in your replies and user messages alike」一句（双向同形,不列举语境）；提及/识别/
+ *  划界/取回四面全保。仍单行恒英文,长度受 entity-ref-line.test <550 钉）：
+ *  恒英文单语 */
+export const ENTITY_REF_LINE =
+  'Reference entities (kinds session/sunx/channel/group/subagent/team/member/board/bg/skill/cmd) as Markdown links with the display name as text and the <kind>:<id> target — in your replies and user messages alike. Plain paths are files. To inspect an id: glob the entity data containers for <id>.jsonl (tasks: <id>.log); team data: teams/<session_id>/ in the session data dir (board.json).';
+
+/** 实体数据容器事实行（2026-12-09 用户裁定「可能设置了自定义文件地址」）：会话/任务原始文件的
+ *  落位根随环境可自定义（SUNSHINEX_PROJECTS_DIR/SUNSHINEX_SUNX_DIR/SUNSHINEX_CHANNELS_DIR）——
+ *  四根由消费点运行时解析后传入,会话级常量进稳定段（字节冻结）;id→源文件 glob 取回的数据源。
+ *  恒英文单语 */
+export function entityContainersLine(projects: string, sunx: string, channels: string, groups: string): string {
+  return `Entity data containers: projects ${projects} · sunx ${sunx} · channels ${channels} · sunx-groups ${groups} — session transcripts, room logs, and task logs live here as <id>.jsonl/.log files.`;
+}
 
 // —— Sunx 系统总章程（2026-11-14 设计 §6/§17.1「系统总章程」层 + 2026-11-15 控制裁定：常量收本模块单点、
 //    英文单语、全部 Sunx 实例字节一致——跨实例前缀共享最大化；kind='sunx' 分支消费，其余会话零接触） ——
@@ -195,6 +231,9 @@ export function stableSegmentOf(opts: {
    *  编排者指令），Sunx 主链恒 false。尾追=纯追加，主链与子代共享前缀到段尾为止，缓存纪律不破。
    *  clean 通道无任何旗标（2026-11-16 二轮裁定：clean worker=standard 面，零专属身份行零反向约束） */
   sunxWorkerTail?: boolean;
+  /** 实体数据容器事实行（2026-12-09：四根运行时解析值由消费点传入,缺席=行不落——直调纯函数的
+   *  golden 测试不受运行时环境污染） */
+  containers?: string;
 }): string {
   const sunx = opts.kind === 'sunx';
   return [
@@ -203,6 +242,7 @@ export function stableSegmentOf(opts: {
     PHASE_SENTENCE_LINE,
     TOOL_POLICY_LINE,
     PARALLEL_POLICY_LINE,
+    ASYNC_WAKE_POLICY_LINE,
     ERROR_CONVERGENCE_LINE,
     REFERENCE_DATA_LINE,
     TASK_FOCUS_LINE,
@@ -217,8 +257,12 @@ export function stableSegmentOf(opts: {
     // （channels 域装配缝裁——「data 与 agent 脚下平级隔离」2026-11-21 channels §4，显式给 sessions/
     // 路径与隔离初衷冲突），旧行为逐字节不变
     ...(opts.dataDir !== undefined ? [dataDirLine(opts.root ?? opts.contextRoot, opts.dataDir)] : []),
+    // 实体数据容器事实行（2026-12-09：id→源文件 glob 取回的数据源,四根随环境可自定义;
+    // 消费点运行时解析传入,会话级常量字节冻结。缺席=不落行——直调纯函数的 golden 测试不受污染）
+    ...(opts.containers !== undefined ? [opts.containers] : []),
     FILE_PATH_LINE,
     IMAGE_PLACEMENT_LINE,
+    ENTITY_REF_LINE,
     ...(sunx ? SUNX_CHARTER_LINES : []),
     ...(opts.sunxWorkerTail ? [SUNX_WORKER_TAIL] : []),
   ].join('\n');

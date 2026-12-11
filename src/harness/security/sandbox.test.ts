@@ -246,22 +246,22 @@ test('ProcessSandbox 是 ToolBackend（name=process，含文件三方法）', ()
   assert.equal(typeof b.listFiles, 'function');
 });
 
-test('writeFile/readFile 往返（含父目录自动创建）', () => {
+test('writeFile/readFile 往返（含父目录自动创建）', async () => {
   const b = new ProcessSandbox();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-1d-'));
   const file = path.join(dir, 'a/b/c.txt');
-  b.writeFile(file, 'hello 1d');
-  assert.equal(b.readFile(file), 'hello 1d');
+  await b.writeFile(file, 'hello 1d');
+  assert.equal(await b.readFile(file), 'hello 1d');
 });
 
-test('listFiles glob 语义：** 跨目录段、跳过 node_modules', () => {
+test('listFiles glob 语义：** 跨目录段、跳过 node_modules', async () => {
   const b = new ProcessSandbox();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-1d-glob-'));
   fs.mkdirSync(path.join(dir, 'sub/node_modules'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'top.txt'), 'x');
   fs.writeFileSync(path.join(dir, 'sub', 'deep.txt'), 'x');
   fs.writeFileSync(path.join(dir, 'sub', 'node_modules', 'skip.txt'), 'x');
-  const rel = b.listFiles(dir, '**/*.txt').sort();
+  const rel = (await b.listFiles(dir, '**/*.txt')).sort();
   assert.deepEqual(rel, ['sub/deep.txt', 'top.txt']);
 });
 

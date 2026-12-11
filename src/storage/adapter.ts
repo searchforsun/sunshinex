@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { randomUuid } from '../ids';
 
 export interface StorageAdapter {
   read<T>(key: string, fallback: T): T;
@@ -25,7 +26,8 @@ export class FileStore implements StorageAdapter {
     const target = path.join(this.baseDir, `${key}.json`);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     // 原子写：先写同目录临时文件再 rename 替换——并发读者只见旧或新完整内容，永不撞截断中间态
-    const tmp = `${target}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+    // (2026-12-08 统一随机单点 randomUuid:pid 调试段保留,旧 8 位 base36 退役)
+    const tmp = `${target}.${process.pid}.${randomUuid()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
     fs.renameSync(tmp, target);
   }

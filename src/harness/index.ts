@@ -1,4 +1,6 @@
-import type { AskUserSeam, OutputStyle, SessionKind, SteerLine, SubagentSpawnInput, TodoItem } from '../types';
+import type { AskUserSeam, OutputStyle, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
+import { RateGuard } from '../rate-guard';
+import { newId } from '../ids';
 import * as path from 'path';
 import { PerceptionEngine } from './perception';
 import { CodedToolError, ToolRegistry, jsonAbsent } from './tools';
@@ -22,7 +24,7 @@ import { PermissionMode } from './security/modes';
 import { SessionEvent } from '../types';
 import { SafetyChain } from './security/chain';
 import { Reactor } from './reactor';
-import { stableSegmentOf } from './prompts/shared';
+import { stableSegmentOf, entityContainersLine } from './prompts/shared';
 import { ContextManager } from './context';
 import { FileStore } from '../storage/adapter';
 import { ModelAdapter, StubAdapter } from '../model/adapter';
@@ -44,7 +46,7 @@ import { MemoryPipeline } from './memory/pipeline';
 import { writeMemoryFact } from './memory/extractor';
 import { guardMemoryWrite } from './memory/writer';
 import type { SettlePayload } from './reactor';
-import { resolveDataDir, sessionTeamsRoot } from '../config/data-dir';
+import { channelsContainerDir, projectsRoot, resolveDataDir, sessionTeamsRoot, sunxContainerDir, sunxGroupsDir } from '../config/data-dir';
 import { userConfigDir } from '../config/env';
 import { resolveMemoryConfig } from '../config/memory-config';
 import { teamTokenCapEnv } from '../config/termination-config';
@@ -56,6 +58,7 @@ import { loadPermissions } from '../config/permissions';
 import { resolveImageHistoryLimit } from '../config/image-history';
 import { agentTeamsEnabled } from '../config/agent-teams';
 import * as fs from 'fs';
+import { isRemoteRoot } from '../config/root-scheme';
 import { McpHost } from './mcp/client';
 import { hostedPluginServer, isHostedServer } from './plugin-host';
 import type { KnowledgeBase } from './knowledge';
@@ -170,6 +173,17 @@ export interface HarnessOptions {
    *  既有推导（逐字节同今日）。**工作 root 语义不可漂移**——sandbox cwd/safePath 信任根/perception/
    *  worktree 锚仍绑 base，只有持久化数据面走本接缝 */
   dataDir?: string;
+  /** 执行后端接缝（spec 2026-11-24 远程工作区 SSH §7,Task 6）：root scheme 为 `ssh://` 的远程会话
+   *  由 serve 装配链（daemon → session-lifecycle → SessionRuntime.assemble → createKernelRuntime）
+   *  经 backendForRoot 解析后注入 SshBackend——exec/文件工具链全部落 SSH 通道远端。缺席=本地
+   *  ProcessSandbox（既有形态,本地路径零变化）；安全判界仍本地 root 字符串不变（spec §7 治理清单
+   *  的通道化/降级面归后续任务） */
+  backend?: ToolBackend;
+  /** 宿主机本机后端（2026-12-09 远程会话本机访问）：远程会话（`ssh://` root）exec/read 显式
+   *  `host:'local'` 时的执行后端——Sunshinex 宿主机自身文件面（会话日志/技能/配置所在机器）。
+   *  缺席=构造期 `new ProcessSandbox()`（本地形态该参数无分叉，零变化）；安全判界仍锚会话 root
+   *  字符串不变 */
+  localBackend?: ToolBackend;
 }
 
 /** Harness 门面：聚合五大能力，上层只依赖此门面 */
@@ -177,7 +191,9 @@ export class Harness {
   readonly perception: PerceptionEngine;
   readonly tools: ToolRegistry;
   readonly security: SecurityGuard;
-  readonly sandbox: ProcessSandbox;
+  /** 执行后端（ToolBackend 单点:ProcessSandbox | SshBackend）——SafetyChain/backend 工具面/exec
+   *  后台账本统一消费;Task 6 起随 opts.backend 注入,缺席=本地形态零变化 */
+  readonly sandbox: ToolBackend;
   readonly safety: SafetyChain;
   readonly context: ContextManager;
   /** 主模型适配器（TUI/GUI 装配 planner 等子运行时复用） */
@@ -220,6 +236,10 @@ export class Harness {
   readonly team: TeamRegistry;
   /** agent 间消息收件箱：会话 teams 根下 main/inbox/<agent>.jsonl；主链与 teammate 面共用 */
   readonly inbox: FileInbox;
+  /** 团队消息发送限流闸（2026-12-07 用户裁定「智能体团队之间也加上限流」）：harness 单实例两面共享
+   *  （leader 面与 teammate 派生面同一 FileInbox 同理）；仅拦 teammate→teammate 平级互发——teammate→
+   *  leader（逃生=主 agent）与 leader→teammate（主 agent 协调当前执行体）双向豁免（message-tools 内判） */
+  private readonly teamMsgRateGuard = new RateGuard();
   /** 成员 inbox 消费位点（与 inbox 同会话根；adoptSessionTeams 同批切换） */
   private readonly inboxCursors: InboxCursorStore;
   /** 工作区数据根（adoptSessionTeams 拼会话 teams 路径） */
@@ -290,7 +310,9 @@ export class Harness {
     const ledger = new RunLedger(store);
     this.perception = new PerceptionEngine(base);
     this.tools = new ToolRegistry();
-    this.sandbox = new ProcessSandbox();
+    // 装配点一行分支(spec §7 BackendFactory 锚,Task 6):注入后端优先,缺席=本地 ProcessSandbox——
+    // SafetyChain/skill/团队 facade 的 base 不动,安全判界仍本地 root 字符串
+    this.sandbox = opts.backend ?? new ProcessSandbox();
     // MCP 登记制闸门构造期同步注入（两级 mcp.json ∪ 插件贡献，一次合成避免双算——userServerNames 传用户名单名集合，
     // 插件同名 server 被用户遮蔽）：guard 在工具注册前即持名单。
     // enabled=false 整机停用（2026-10-26）：guard 名单与装配面同跳过——停用服务器的工具既不注册也不放行
@@ -310,8 +332,9 @@ export class Harness {
     // （act 强制 ask 绕档位/observe 白名单/confirm 走通用 ask+always）；未声明 server 不落键，guard 行为零变化
     this.security.setMcpSafety(pluginMcp.safety);
     // 域绑定注入缝（2026-11-15 终审 Fix 2）：链记忆判界随域（窄口+闸内复核同走 boundary 单点）——
-    // sunx 注入域后，旧 projects 推导区 memory/** 越界写在链侧即拦（纵深防御恢复）；缺席=既有推导字节不变
-    this.safety = new SafetyChain(this.security, this.sandbox, base, undefined, opts.dataDir);
+    // sunx 注入域后，旧 projects 推导区 memory/** 越界写在链侧即拦（纵深防御恢复）；缺席=既有推导字节不变；
+    // 宿主机本机后端（2026-12-09 host:'local' 路由面）随构造缝透传，缺席=ProcessSandbox（本地形态零变化）
+    this.safety = new SafetyChain(this.security, this.sandbox, base, undefined, opts.dataDir, opts.localBackend);
     this.safety.setPermissions(perms.config);
     this.safety.setAdditionalDirs([...perms.config.additionalDirs, ...(opts.addDirs ?? [])]);
     this.permissionWarningList = perms.warnings;
@@ -337,12 +360,14 @@ export class Harness {
     // 后台任务账本直播(GUI 侧栏/顶栏计数):submit/finish 旁路;adopt 重放不经 onChange。
     // 板任务派发登记(boardDispatch)不直播(2026-11-03 用户裁定「等待团队任务不进后台任务面」)——
     // 团队任务呈现归任务板,/tasks 端点同口径过滤。
-    // bg-wake 终态分流汇（spec §3.1）：done/failed 先行分流 onFinished（板任务也纳入，过滤归
-    // WakeController），在 boardDispatch 显示过滤**之前**——GUI 显示裁定不受影响
+    // bg-wake 终态分流汇（spec §3.1）：终态先行分流 onFinished（板任务也纳入，过滤归
+    // WakeController），在 boardDispatch 显示过滤**之前**——GUI 显示裁定不受影响。
+    // 2026-12-07 用户裁定「后台命令和子智能体异常结束也要支持唤醒」：stopped（含 interrupt/
+    // cascade 级联终止）一并分流，不再只 done/failed——收口原因随回执透出（receiptBody）
     if (opts.onEvent !== undefined || opts.wake !== undefined) {
       const emit = opts.onEvent;
       this.tasks.setOnChange((task) => {
-        if ((task.status === 'done' || task.status === 'failed') && opts.wake !== undefined) {
+        if (task.status !== 'running' && opts.wake !== undefined) {
           opts.wake.onFinished(task); // 唤醒汇：终态全量（含板任务），过滤归 WakeController（§3.1）
         }
         if (task.boardDispatch === true) return; // 既有 GUI 显示过滤（11-03 裁定）原样保留
@@ -432,8 +457,9 @@ export class Harness {
     let mcpEverRegistered = false; // 是否曾真实注册过工具面（未注册过的新配置不产漂移行——模型没见过旧面）
     const mcpToolSnapshot = (): Map<string, string> =>
       new Map(this.tools.list().filter((t) => t.name.startsWith('mcp__')).map((t) => [t.name, t.description]));
-    /** 无会话身份(TUI/测试)时的浏览器键:本 harness 实例专属(会话间隔离,不跨进程持久) */
-    const fallbackBrowserKey = `proc-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+    /** 无会话身份(TUI/测试)时的浏览器键:本 harness 实例专属(会话间隔离,不跨进程持久);
+     *  2026-12-08 统一随机单点 newId('proc')——旧 proc-<pid>-<8 位 base36> 退役 */
+    const fallbackBrowserKey = newId('proc');
     this.mcpReady = async (): Promise<string[]> => {
       const freshUser = loadMcpServers(base);
       const freshPlugin = pluginMcpServers(base, { userServerNames: new Set(freshUser.map((s) => s.name)) });
@@ -516,6 +542,30 @@ export class Harness {
       for (const w of fresh) reportedMcpWarnings.add(w);
       return fresh;
     };
+    // SUNSHINE.md 通道预热合成（Task 8;审查 I-1 控制器裁定「每 run 重 warm」,loader.ts 头注同记）:
+    // 远程 root 的装配链全同步,SFTP 读只能落异步点——mcpReady 是每 run 入口恒经的 await 点
+    // (engine.run 首节点前),借它合成「重 warm(≤5 次 sftpRead/run 根档+import)→ 内容变更才重建快照」:
+    // 一致不 reload(防 ctx-snap 刷屏),/init 经通道写盘后下一 run 即生效(本地 /init reloadContext
+    // 刷新点语义对齐)。回种过的快照不重建(冻结语义=本地 attach 同款:回种基线随档走,磁盘 diff 交
+    // 漂移检测如实尾追)。预热失败不挡 run(降级=无项目指令层,与缺档同形——通道抖动不应炸装配);
+    // 本地形态 warmRemote no-op,合成层恒零开销直通。
+    const sunshineWarmReady = isRemoteRoot(base)
+      ? async (): Promise<void> => {
+          try {
+            const changed = await this.context.loader.warmRemote(this.sandbox);
+            if (changed && !this.context.snapshotRestored) this.context.reloadContext();
+          } catch {
+            /* 预热失败降级为无项目指令层(缺档同形),不挡 run */
+          }
+        }
+      : undefined;
+    if (sunshineWarmReady !== undefined) {
+      const baseMcpReady = this.mcpReady;
+      this.mcpReady = async () => {
+        await sunshineWarmReady();
+        return baseMcpReady();
+      };
+    }
     this.settleHooks = {
       settle: (r: SettlePayload) => this.pipeline.enqueue({ kind: 'learned', ...r }),
       settleMemory: (r: SettlePayload) => this.pipeline.enqueue({ kind: 'memory', ...r }),
@@ -602,7 +652,7 @@ export class Harness {
           root: base,
           store,
           board: this.taskboard,
-          // 板任务台账：execute 内 submit(dispatchTag)——agent_team_task_wait/stop 可等可停；成员实体本身不进账本
+          // 板任务台账：execute 内 submit(label=板 id 本名)——agent_team_task_wait/stop 可等可停；成员实体本身不进账本
           tasks: this.tasks,
           // 回合边界注入(T3 agent-message):worker 每轮 execute 前 drainInbox——与 send_agent_team_message
           // 两面共用同一 FileInbox 实例,leader↔teammate 消息闭环单点
@@ -619,6 +669,8 @@ export class Harness {
               ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
               from: () => name,
               ...teammateSendTargets(this.team, teamId, name),
+              // 发送方限流闸（2026-12-07 用户裁定）：teammate→teammate 平级互发受窗（leader 双向豁免）
+              rateGuard: this.teamMsgRateGuard,
             }),
             tasks: this.tasks, // task_wait 换装 exec-only(自动转后台可等;板任务不可等)
             ask: opts.ask, // 路由 ask 接缝(缺席=undefined → 维持剔除旧制)
@@ -782,6 +834,9 @@ export class Harness {
         knownRecipients: () => this.team.aliveNames(),
         from: () => LEADER_RECIPIENT,
         recipientTeamId: (name) => this.team.teamIdOf(name),
+        // 限流闸透传（2026-12-07 用户裁定）：leader 面豁免在 message-tools 内判——主 agent 协调当前
+        // 执行体恒不限流,闸单实例两面共享与 teammate 面同账本（键含队 id 不串账）
+        rateGuard: this.teamMsgRateGuard,
       }));
     }
     // P7:稳定段观测面装配口径缓存(outputStyle 是 run 级常量)——harness.stableSegment 与 reactor
@@ -896,6 +951,7 @@ export class Harness {
       ...(this.stableOutputStyle ? { outputStyle: this.stableOutputStyle } : {}),
       ...(this.stableKind ? { kind: this.stableKind } : {}),
       ...(this.segmentDataDir !== undefined ? { dataDir: this.segmentDataDir } : {}),
+      containers: entityContainersLine(projectsRoot(), sunxContainerDir(), channelsContainerDir(), sunxGroupsDir()),
       contextRoot: this.context.root,
     });
   }

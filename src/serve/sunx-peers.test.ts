@@ -8,7 +8,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { listSunxPeers, deliverSunxPeerMessage, deliverToTarget } from './sunx-peers';
 import type { PeersSessionLike } from './sunx-peers';
+import { RateGuard } from '../rate-guard';
 import { createGroup, readRoom } from './sunx-groups';
+import type { SteerItem } from '../session/kernel';
 import type { SunxPeerRef } from '../types';
 
 const prevDir = process.env.SUNSHINEX_SUNX_DIR;
@@ -43,7 +45,9 @@ interface FakeSession extends PeersSessionLike {
   queued: Array<{ text: string; images?: string[]; from?: SunxPeerRef }>;
 }
 
-function fakeSession(over: Partial<PeersSessionLike> & { jid?: string; name?: string; st?: string; runSeq?: number }): FakeSession {
+function fakeSession(
+  over: Partial<PeersSessionLike> & { jid?: string; name?: string; st?: string; runSeq?: number; depth?: number; queueItems?: SteerItem[] } = {},
+): FakeSession {
   const s: FakeSession = {
     sent: [],
     queued: [],
@@ -55,6 +59,8 @@ function fakeSession(over: Partial<PeersSessionLike> & { jid?: string; name?: st
     status: () => over.st ?? 'idle',
     openRunSeq: () => over.runSeq ?? -1,
     pendingSnapshot: () => [],
+    peerTurnDepth: () => over.depth ?? 0,
+    steerQueueItems: () => over.queueItems ?? [],
     submitExternal(text, images, from) { s.sent.push({ text, ...(images !== undefined && images.length > 0 ? { images } : {}), ...(from !== undefined ? { from } : {}) }); return { ok: true }; },
     steer(text, images, from) { s.queued.push({ text, ...(images !== undefined && images.length > 0 ? { images } : {}), ...(from !== undefined ? { from } : {}) }); },
     ...over,
@@ -119,7 +125,7 @@ test('投递:running 目标=steer 入队（类似用户气泡直接进入排队�
   sessions.set('s-a', target);
 
   const r = deliverSunxPeerMessage(sessions, 's-caller', 'peer-a', '好了吗');
-  assert.deepEqual(r, { ok: true, name: 'Planner', queued: true });
+  assert.deepEqual(r, { ok: true, name: 'Planner', queued: true, queuedAhead: 0 }, '排队可见性:队列深度随回执透出(2026-12-07)');
   assert.equal(target.queued.length, 1, 'running 目标走队列');
   assert.equal(target.sent.length, 0);
   assert.deepEqual(target.queued[0]!.from, { id: 'caller-jid', name: 'Caller' });
@@ -133,7 +139,7 @@ test('投递:idle→running 受理竞态(409) 回退入队（不丢消息）', (
   sessions.set('s-caller', fakeSession({ jid: 'caller-jid', name: 'Caller', st: 'idle' }));
   sessions.set('s-a', target);
   const r = deliverSunxPeerMessage(sessions, 's-caller', 'peer-a', '竞态消息');
-  assert.deepEqual(r, { ok: true, name: 'Planner', queued: true }, '409 回退 steer，回执=已入队');
+  assert.deepEqual(r, { ok: true, name: 'Planner', queued: true, queuedAhead: 0 }, '409 回退 steer，回执=已入队');
   assert.equal(target.queued.length, 1);
 });
 
@@ -278,4 +284,121 @@ test('deliverToTarget：目标 awaiting(ask_question 挂起)拒投——回答�
   assert.equal(r.ok, false);
   assert.match((r as { error: string }).error, /awaiting input/);
   assert.equal(target.sent.length + target.queued.length, 0, '挂起期间不投递');
+});
+
+// ===== 护栏三闸（2026-12-07 用户裁定「要加上限流和循环检测……发送时检测相关消息在排队,工具上
+// 给出提示」）：连环深度上限拒发/排队重复拒发/queuedAhead 随回执透出 + 发送方滑动窗限流 =====
+
+/** 工具面同款正文模板（deliverToTarget 单点装配——重复检测按全文比对，测试同形构造） */
+function peerBody(from: { id: string; name: string }, text: string): string {
+  return `[fromSunx: ${from.name} (${from.id})] ${text}\n\n(From another Sunx, not from the user. Reply to that Sunx with send_sunx_messages, to="${from.id}".)`;
+}
+
+test('循环深度闸:目标连续对等触发轮数到顶拒发(错误模型面可读),未到顶放行', () => {
+  const at = fakeSession({ jid: 'peer-cap', name: 'Capped', depth: 8 });
+  const below = fakeSession({ jid: 'peer-ok', name: 'Ok', depth: 7 });
+  const sessions = new Map<string, PeersSessionLike>([['s-cap', at], ['s-ok', below]]);
+  const r1 = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'peer-cap', 'hi');
+  assert.equal(r1.ok, false);
+  assert.match((r1 as { error: string }).error, /peer loop guard/, '到顶拒发');
+  assert.match((r1 as { error: string }).error, /report to the user/, '错误内含止损指引');
+  assert.equal(at.sent.length, 0, '拒发不投递');
+  const r2 = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'peer-ok', 'hi');
+  assert.equal(r2.ok, true, '未到顶放行');
+  assert.equal(below.sent.length, 1);
+});
+
+test('排队重复拒发:同发送方同正文已在队=拒发不重排;异文放行', () => {
+  const body = peerBody({ id: 'caller-jid', name: 'Caller' }, 'hi there');
+  const q: SteerItem[] = [{ seq: 0, text: body, front: false, fromSunx: { id: 'caller-jid', name: 'Caller' } }];
+  const target = fakeSession({ jid: 'peer-q', name: 'Busy', st: 'running', queueItems: q });
+  const sessions = new Map<string, PeersSessionLike>([['s-q', target]]);
+  const dup = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'peer-q', 'hi there');
+  assert.equal(dup.ok, false);
+  assert.match((dup as { error: string }).error, /already queued/, '同文重复拒发');
+  assert.equal(target.queued.length, 0, '拒发不重复入队');
+  const fresh = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'peer-q', 'different question');
+  assert.equal(fresh.ok, true, '异文放行');
+  const ok = fresh as { ok: true; queued: boolean; queuedAhead?: number };
+  assert.equal(ok.queued, true);
+  assert.equal(ok.queuedAhead, 1, '排队可见性:投递时队列长度随回执透出');
+});
+
+test('排队可见性:idle 直投无 queuedAhead;running 排队带队列长度', () => {
+  const idle = fakeSession({ jid: 'peer-idle', name: 'Idle' });
+  const busy = fakeSession({ jid: 'peer-busy', name: 'Busy', st: 'running' });
+  const sessions = new Map<string, PeersSessionLike>([['s-i', idle], ['s-b', busy]]);
+  const r1 = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'peer-idle', 'a');
+  assert.equal((r1 as { queued: boolean }).queued, false);
+  assert.equal((r1 as { queuedAhead?: number }).queuedAhead, undefined, '起轮路径无排队深度');
+  const r2 = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'peer-busy', 'b');
+  assert.equal((r2 as { queued: boolean }).queued, true);
+  assert.equal((r2 as { queuedAhead?: number }).queuedAhead, 0, '空队列排队=深度 0');
+});
+
+test('发送方限流闸:窗口内超限拒发(错误可读);群主通道豁免;guard 缺席=不限流', () => {
+  seedDomain('peer-rl', { title: 'Rl' });
+  const target = fakeSession({ jid: 'peer-rl', name: 'Rl', st: 'running' });
+  const caller = fakeSession({ jid: 'caller-jid', name: 'Caller' });
+  const sessions = new Map<string, PeersSessionLike>([['s-c', caller], ['s-rl', target]]);
+  const guard = new RateGuard(() => 1_000_000, 60_000, 2);
+  const r1 = deliverSunxPeerMessage(sessions, 's-c', 'peer-rl', 'm1', { rateGuard: guard });
+  const r2 = deliverSunxPeerMessage(sessions, 's-c', 'peer-rl', 'm2', { rateGuard: guard });
+  assert.equal(r1.ok, true);
+  assert.equal(r2.ok, true);
+  const r3 = deliverSunxPeerMessage(sessions, 's-c', 'peer-rl', 'm3', { rateGuard: guard });
+  assert.equal(r3.ok, false);
+  assert.match((r3 as { error: string }).error, /rate limited/, '超窗拒发');
+  assert.match((r3 as { error: string }).error, /group id/, '错误内含群主通道逃生指引');
+  assert.equal(target.queued.length, 2, '被拒发送不投递（前两条放行入队）');
+  // 群主通道豁免（2026-12-07 用户裁定「限流后,可以发送给用户或者群主」）：限流拦截期间房间回写恒畅通
+  const rEsc = deliverSunxPeerMessage(sessions, 's-c', 'grp_default', '向群主汇报', { rateGuard: guard });
+  assert.equal(rEsc.ok, true, '限流拦截中群主通道放行');
+  assert.equal((rEsc as { kind?: string }).kind, 'group', '回执=房间写');
+  const rEsc2 = deliverSunxPeerMessage(sessions, 's-c', 'grp_default', '继续汇报', { rateGuard: guard });
+  assert.equal(rEsc2.ok, true, '群主通道连发也不限流');
+  // guard 缺席（既有路径回归锚）：不限流
+  const r4 = deliverSunxPeerMessage(sessions, 's-c', 'peer-rl', 'm4');
+  assert.equal(r4.ok, true, '无 guard=不限流（直调既有形态不变）');
+});
+
+// ===== realtime 实时闸（2026-12-07 用户裁定「工具加特殊说明:发送消息是否需要对方实时收到;
+// 选择是,有排队则强制阻断,返回排队的信息」）：排队元数据出队（条数/来源方/己方条数）,
+// 其他 Sunx 消息内容零泄露（隔离口径——内容披露面=目标会话队列 chips,用户永远可见）=====
+
+test('realtime 闸:忙+有排队强制阻断,元数据出队且零内容泄露;realtime=false 默认排队不阻断', () => {
+  const otherBody = peerBody({ id: 'other-jid', name: '丙' }, '这是丙的私密消息内容-SECRET-CONTENT');
+  const q: SteerItem[] = [
+    { seq: 0, text: otherBody, front: false, fromSunx: { id: 'other-jid', name: '丙' } },
+    { seq: 1, text: peerBody({ id: 'caller-jid', name: 'Caller' }, '我自己的排队消息'), front: false, fromSunx: { id: 'caller-jid', name: 'Caller' } },
+  ];
+  const busy = fakeSession({ jid: 'peer-rt', name: 'Rt', st: 'running', queueItems: q });
+  const sessions = new Map<string, PeersSessionLike>([['s-rt', busy]]);
+  const refused = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'peer-rt', '需要实时', { realtime: true });
+  assert.equal(refused.ok, false, '忙+有排队=强制阻断');
+  const err = (refused as { error: string }).error;
+  assert.match(err, /in realtime/, '拒绝语义=实时不可达');
+  assert.match(err, /2 queued/, '排队条数随回执透出');
+  assert.match(err, /丙/, '来源方名单透出');
+  assert.match(err, /1 of them yours/, '己方条数透出');
+  assert.equal(err.includes('SECRET-CONTENT'), false, '他人消息内容零泄露（隔离口径）');
+  assert.equal(err.includes('我自己的排队消息'), false, '己方排队内容同样不出队（元数据 only）');
+  assert.equal(busy.queued.length, 0, '阻断=零投递');
+  // 默认（realtime 缺省）：排队放行不变（既有语义回归锚）
+  const queued = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'peer-rt', '不需要实时');
+  assert.equal((queued as { queued: boolean }).queued, true, '缺省=异步排队照常');
+});
+
+test('realtime 闸:idle 无排队=正常起轮;群目标忽略 realtime（房间回写天然即时）', () => {
+  seedDomain('peer-rt-idle', { title: 'RtIdle' });
+  const idle = fakeSession({ jid: 'peer-rt-idle', name: 'Idle', st: 'idle' });
+  const caller = fakeSession({ jid: 'caller-jid', name: 'Caller' });
+  const sessions = new Map<string, PeersSessionLike>([['s-c', caller], ['s-i', idle]]);
+  const r = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'peer-rt-idle', 'realtime ping', { realtime: true });
+  assert.equal(r.ok, true, 'idle+空队列=实时可达');
+  assert.equal((r as { queued: boolean }).queued, false, '起轮路径');
+  // 群目标：realtime 旗不阻断（房间回写即时语义）
+  const rg = deliverSunxPeerMessage(sessions, 's-c', 'grp_default', '房间汇报', { rateGuard: new RateGuard(), realtime: true });
+  assert.equal(rg.ok, true, '群目标 realtime 放行');
+  assert.equal((rg as { kind?: string }).kind, 'group');
 });

@@ -309,6 +309,10 @@ export function handleChannelsSessions(io: ChannelsHandlerIo, res: http.ServerRe
       const chatTitle = rowChatTitle(r, chatTitleByJournal);
       return {
         root: domainDir, // 行 root=域目录（GUI attach 直寻址：resolveDataDir 对容器内路径归约回 <域>/data）
+        // 会话真根（2026-12-10 用户实测「远程项目的通道下 hover 地址不对」）：旁车 meta.root=逻辑
+        // cwd（项目路径/远程 ssh:// URI/auto 的域 workspace），与 attach 寻址根解耦——悬浮卡
+        // 工作区行/远程设备行按此显形，与顶栏卡（attach 归位真根同源）一致
+        ...(r.root !== undefined && r.root !== '' ? { workRoot: r.root } : {}),
         ...(r.channel !== undefined ? { channel: r.channel } : {}), // 通道配置 id（Task 13 分组键）
         // 平台聊天会话标识（悬浮卡显示/复制）——meta 出生档 → 绑定反查 → 域名反查三重兜底
         ...(chatId !== undefined ? { chatId } : {}),

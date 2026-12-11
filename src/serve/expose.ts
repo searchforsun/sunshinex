@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { newId } from '../ids';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -6,10 +7,12 @@ import type { IncomingHttpHeaders } from 'node:http';
 import type { Readable } from 'node:stream';
 
 /** 远程暴露状态（Task 1 原语层；进程管理/鉴权在后续任务建在此之上）。
- *  custom*（2026-12-02 自定义域名隧道）：非空=命名隧道（dashboard remotely-managed）模式——
- *  spawn `tunnel run --token`（ingress 归 Cloudflare 后台管，公网主机名恒定），缺省=快速隧道
- *  （trycloudflare 随机域名，stderr 扫 URL） */
-export interface ExposeState { enabled: boolean; token: string; url?: string; customHost?: string; customToken?: string }
+ *  custom*（2026-12-02 自定义域名隧道）：非空且 customEnabled=true 走命名隧道（dashboard
+ *  remotely-managed）模式——spawn `tunnel --no-autoupdate run --token`（ingress 归 Cloudflare
+ *  后台管，公网主机名恒定），否则走快速隧道（trycloudflare 随机域名，stderr 扫 URL）。
+ *  配置与开关解耦：保存配置默认 customEnabled=false，修改配置不翻转开关；启停一律由开关发起并
+ *  经上层刷新链接（enable respawn）生效 */
+export interface ExposeState { enabled: boolean; token: string; url?: string; customHost?: string; customToken?: string; customEnabled?: boolean }
 export const EXPOSE_COOKIE = 'sx_expose';
 const STATE_FILE = 'expose-state.json';
 
@@ -98,9 +101,10 @@ export function consumerCookieOf(headers: IncomingHttpHeaders): string | undefin
   return cookieValueOf(headers, EXPOSE_CONSUMER_COOKIE);
 }
 
-/** 消费端 id 铸造：128bit 随机 hex（不可枚举不可猜——id 本身不经鉴权，只作槽位比对） */
+/** 消费端 id 铸造(2026-12-08 用户裁定「前缀_UUIDv4」):cons_<uuid>——旧 128bit 裸 hex 退役,
+ *  122bit 熵不变(不可枚举不可猜——id 本身不经鉴权,只作槽位比对) */
 export function mintConsumerId(): string {
-  return randomBytes(16).toString('hex');
+  return newId('cons');
 }
 
 // ====================================================================
@@ -108,7 +112,7 @@ export function mintConsumerId(): string {
 // ====================================================================
 
 export type ExposeStatus = 'off' | 'starting' | 'running' | 'failed';
-export interface ExposeSnapshot { status: ExposeStatus; url?: string; error?: string; customHost?: string }
+export interface ExposeSnapshot { status: ExposeStatus; url?: string; error?: string; customHost?: string; customEnabled?: boolean }
 
 /** 命名隧道注册就绪横幅（dashboard remotely-managed 模式）：cloudflared 连上 edge 并注册第一条
  *  连接时 stderr/stdout 打 `Registered tunnel connection`——此刻公网主机名已可用（URL=配置的
@@ -222,6 +226,9 @@ export class ExposeManager {
    *  Cloudflare 后台）；档内持久化，重启 restore 自动沿用。配置变更走 POST /expose/config */
   private customHost: string | undefined;
   private customToken: string | undefined;
+  /** 命名隧道启用开关（2026-12-02）：false=配置保留但停用（走快速隧道），默认关闭——保存配置不
+   *  联动开关；切换由 GUI 开关（二次确认）发起并联动刷新链接生效 */
+  private customEnabled = false;
   private enabled = false; // 用户期望态（持久化面）；failed 也算期望开
   private enableInFlight = false; // enable 进行中旗（终审 P1 波顺手项 A）：starting 期重入短路防双 spawn
   private proc: ChildProcessLike | null = null; // 只存最新一个进程引用
@@ -269,6 +276,7 @@ export class ExposeManager {
     this.token = born?.token ?? '';
     this.customHost = born?.customHost;
     this.customToken = born?.customToken;
+    this.customEnabled = born?.customEnabled === true;
   }
 
   /** 二进制定位单点：vendor 内嵌命中=包内路径；未命中=PATH 字面 `cloudflared`（dev 装机兜底，不触网）。
@@ -320,9 +328,10 @@ export class ExposeManager {
     this.token = regenerate || typeof st?.token !== 'string' || st.token === '' ? generateExposeToken() : st.token;
     this.persistState();
 
-    // 命名隧道模式预检（2026-12-02）：custom token 缺席（配置面只填了主机名）直接 failed——
-    // 不进 starting 循环空转（spawn 必因 token 校验被 cloudflared 拒，退避重试无意义）
-    if (this.customHost !== undefined && (typeof this.customToken !== 'string' || this.customToken === '')) {
+    // 命名隧道模式预检（2026-12-02）：开关启用但 token 缺席（配置面只填了主机名）直接 failed——
+    // 不进 starting 循环空转（spawn 必因 token 校验被 cloudflared 拒，退避重试无意义）；
+    // 开关停用则走快速隧道，不在此预检
+    if (this.namedActive() && (typeof this.customToken !== 'string' || this.customToken === '')) {
       return this.failAs('Custom-domain tunnel is configured without a token — paste the tunnel token from the Cloudflare dashboard');
     }
 
@@ -361,7 +370,10 @@ export class ExposeManager {
     const s: ExposeSnapshot = { status: this.status };
     if (this.url !== undefined) s.url = this.url;
     if (this.error !== undefined) s.error = this.error;
-    if (this.customHost !== undefined) s.customHost = this.customHost;
+    if (this.customHost !== undefined) {
+      s.customHost = this.customHost;
+      s.customEnabled = this.customEnabled;
+    }
     return s;
   }
 
@@ -377,13 +389,32 @@ export class ExposeManager {
     return this.customHost;
   }
 
-  /** 配置/清除自定义域名隧道（2026-12-02）：host 空=清除（回快速隧道）；非空=归一后连同
-   *  tunnel token 持久化。不 kill 在跑进程——变更经下一次 enable（重生）生效；当前快照随
-   *  transition 重广播（GUI 帧面即时看到 customHost 更新） */
+  /** 当前已保存的命名隧道 token（config 端点回显面，GUI 眼睛切换显示；仅 auth 端点透出，
+   *  不入 WS 帧——帧面广播到手机端不含敏感值） */
+  getCustomToken(): string | undefined {
+    return this.customToken;
+  }
+
+  /** 命名隧道启用开关现值（undefined=未配置） */
+  getCustomEnabled(): boolean | undefined {
+    return this.customHost !== undefined ? this.customEnabled : undefined;
+  }
+
+  /** 命名隧道模式判定（spawn 分支/扫描分支单点）：host 在场且开关启用即命名模式——token 是否
+   *  在场不参与本判定（空 token 由 enableRun 预检 failAs 拦截；若在此判空，缺 token 时本判定恒
+   *  false=预检永不触发，转而 spawn 快速隧道空转——实测 60s timeout 根因） */
+  private namedActive(): boolean {
+    return this.customHost !== undefined && this.customEnabled;
+  }
+
+  /** 配置/清除自定义域名隧道（2026-12-02）：host 空=清除（回快速隧道并复位开关为关闭）；非空=
+   *  归一后连同 tunnel token 持久化，**不改 customEnabled**（配置与开关解耦：首次保存保持默认关闭，
+   *  修改配置不翻转当前开关态）。不 kill 在跑进程；快照随 transition 重广播 */
   setCustomDomain(rawHost: string | undefined, rawToken: string | undefined): { ok: true } | { ok: false; error: string } {
     if (rawHost === undefined || rawHost.trim() === '') {
       this.customHost = undefined;
       this.customToken = undefined;
+      this.customEnabled = false;
     } else {
       const host = normalizeExposeHost(rawHost);
       if (host === undefined) return { ok: false, error: 'invalid hostname' };
@@ -394,6 +425,16 @@ export class ExposeManager {
     }
     this.persistState();
     this.transition(this.status); // 原状态重广播：帧面带上新 customHost
+    return { ok: true };
+  }
+
+  /** 命名隧道启用开关（2026-12-02）：仅当配置在座可切换；不 respawn——上层切完 enable/刷新链接
+   *  生效；transition 重广播快照（GUI 帧面开关位即时回显） */
+  setCustomEnabled(on: boolean): { ok: true } | { ok: false; error: string } {
+    if (this.customHost === undefined) return { ok: false, error: 'custom domain not configured' };
+    this.customEnabled = on;
+    this.persistState();
+    this.transition(this.status);
     return { ok: true };
   }
 
@@ -423,6 +464,7 @@ export class ExposeManager {
     if (this.customHost !== undefined) {
       st.customHost = this.customHost;
       st.customToken = this.customToken;
+      st.customEnabled = this.customEnabled;
     }
     saveExposeState(this.dataDir, st);
   }
@@ -462,7 +504,7 @@ export class ExposeManager {
    *  connection` 注册就绪横幅——任一命中且未 running 时置 running + 持久化 url */
   private scanReady(buf: string): void {
     if (this.status === 'running') return;
-    if (this.customHost !== undefined) {
+    if (this.namedActive()) {
       if (!NAMED_READY_RE.test(buf)) return;
       this.clearRegistrationTimer();
       this.url = `https://${this.customHost}`;
@@ -506,10 +548,14 @@ export class ExposeManager {
 
   private startProc(bin: string): void {
     // 命名隧道（token 模式，2026-12-02）：ingress 归 Cloudflare 后台（dashboard 配服务地址），
-    // 命令行不带 --url；daemon 端口粘滞（shell preferred-port 机制）保证后台配置的服务地址跨重启有效
-    const args = this.customHost !== undefined
-      ? ['tunnel', 'run', '--token', this.customToken ?? '', '--no-autoupdate']
-      : ['tunnel', '--url', `http://127.0.0.1:${this.port}`, '--no-autoupdate'];
+    // 命令行不带 --url；--no-autoupdate 是 tunnel 级参数，必须置于 `run` 子命令之前（放 run 后会被
+    // urfave/cli 拒为未定义 flag 并在 stdout 打用法后 exit 0）。开关停用即回快速隧道，配置保留随时切回。
+    // --protocol http2（2026-12-05 用户实测「手机打不开链接」复盘）：家用/办公网常封出站 UDP 7844
+    // （QUIC 传输），auto 档会陷在 quic 重试风暴里分钟级不落网、偶发回退时好时坏——恒走 http2
+    // （TCP 7844）在通/不通两网都秒连，稳定性优先于 QUIC 弱网增益
+    const args = this.namedActive()
+      ? ['tunnel', '--protocol', 'http2', '--no-autoupdate', 'run', '--token', this.customToken ?? '']
+      : ['tunnel', '--protocol', 'http2', '--url', `http://127.0.0.1:${this.port}`, '--no-autoupdate'];
     const proc: ChildProcessLike = this.spawnFn
       ? this.spawnFn(bin, args)
       : nodeSpawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -518,7 +564,7 @@ export class ExposeManager {
     this.stdoutBuf = '';
     this.stderrBuf = '';
     this.stderrTail = '';
-    this.log?.(`expose: spawn cloudflared ${this.customHost !== undefined ? `tunnel run --token … (named, https://${this.customHost})` : `tunnel --url http://127.0.0.1:${this.port}`}`);
+    this.log?.(`expose: spawn cloudflared ${this.namedActive() ? `tunnel run --token … (named, https://${this.customHost})` : `tunnel --url http://127.0.0.1:${this.port}`}`);
     proc.stdout?.on('data', (chunk: Buffer | string) => {
       this.stdoutBuf = (this.stdoutBuf + String(chunk)).slice(-STREAM_BUF_CHARS);
       this.scanReady(this.stdoutBuf);
@@ -578,7 +624,8 @@ export class ExposeManager {
     this.clearRegistrationTimer(); // 进程已退：注册超时表随之收（防 90s 句柄钉住事件循环/测试进程）
     if (!this.enabled) return; // disable 竞态兜底
     if (this.provisionThrottled) { this.scheduleThrottleRetry(); return; } // 429 限流:10 分钟慢重试,不计崩溃
-    this.registerFailAndReschedule(this.stderrTail !== '' ? this.stderrTail : `cloudflared exit ${code}`);
+    const detail = this.stderrTail.trim() !== '' ? this.stderrTail : this.stdoutBuf.trim().slice(0, STDERR_TAIL_CHARS);
+    this.registerFailAndReschedule(detail !== '' ? detail : `cloudflared exit ${code}`);
   }
 
   /** 退避/限流到期后的重启；期间被 disable/failed 则放弃（failed 仅限流慢重试放行） */

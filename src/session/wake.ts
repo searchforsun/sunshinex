@@ -28,12 +28,11 @@ export function resolveWakeName(
   return t.label !== 'subagent' ? t.label : undefined;
 }
 
-/** 登记任务 → 唤醒引用。板任务板名解析键=台账 label（=dispatchTag 形态）：遗留 task-tN 命中宿主
- *  锚定正则剥前缀归一命中板，新方言板 id 原样透传直接命中 board.tasks 键——账本 id（slug-时间戳-
- *  随机尾）两种形态都不是，恒 miss；boardRef 同用 label（TaskBoardTab 定位 resolveId 面直接命中） */
+/** 登记任务 → 唤醒引用。板任务板名解析键=台账 label（=板派发登记的板 id 本名，2026-12-08 统一 id
+ *  后旧 task-tN 方言退役）：boardRef 即板 id（TaskBoardTab 定位 resolveId 面直接命中） */
 export function toWakeRefs(
   tasks: ReadonlyArray<{ id: string; kind: 'exec' | 'subagent'; label: string; title?: string; boardDispatch?: boolean }>,
-  boardTitleOf: (dispatchTag: string) => string | undefined,
+  boardTitleOf: (boardTaskId: string) => string | undefined,
 ): WakeRef[] {
   return tasks.map((t) => {
     if (t.boardDispatch === true) {
@@ -41,7 +40,7 @@ export function toWakeRefs(
       return { id: t.id, board: true as const, boardRef: t.label, ...(name !== undefined ? { name } : {}) };
     }
     const name = resolveWakeName(t, false);
-    return { id: t.id, ...(name !== undefined ? { name } : {}) };
+    return { id: t.id, kind: t.kind, ...(name !== undefined ? { name } : {}) };
   });
 }
 
@@ -218,7 +217,10 @@ export class WakeController {
    *  非终态/非主链非板/重复登记一律忽略 */
   onTaskFinished(task: WakeTaskInput): void {
     if (this.ignored.has(task.id)) return; // 会话换新屏蔽：旧会话任务不唤醒新会话（bg-wake §3 跨会话隔离）
-    if (task.status !== 'done' && task.status !== 'failed') return; // stopped=主动收口不唤醒（§3.1）
+    // 终态全量登记（2026-12-07 用户裁定「后台命令和子智能体异常结束也要支持唤醒」）：
+    // stopped（用户停/级联/中断收口）不再静默——收口原因随回执透出，模型据此决定是否重派；
+    // adopt 重放（重启孤儿标 stopped）不经 onChange，不产生幽灵唤醒
+    if (task.status !== 'done' && task.status !== 'failed' && task.status !== 'stopped') return;
     if (task.ownerRun !== 'main' && task.boardDispatch !== true) return; // fork 名下由子智能体自己等待
     // 去重按寻址命名空间限定（板/主链两本账：板任务 id 归板台账、exec id 归 harness 账本，
     // 同串不同物——同命名空间重复才去重，跨命名空间共存）

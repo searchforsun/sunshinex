@@ -87,7 +87,7 @@ describe('ExposeManager', () => {
     assert.equal(loadExposeState(dir)?.url, 'https://demo-test.trycloudflare.com');
     // spawn 面：tunnel --url 指向本地 daemon 端口 + --no-autoupdate
     assert.equal(sp.calls.length, 1);
-    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
+    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--protocol', 'http2', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
     // 重生（反馈轮③）：running 再入不再幂等早退——kill 旧隧道进程（引用身份识别，不计崩溃不触发
     // 重启）+轮换 token（refreshToken 语义内联：新 token 持久化，旧 cookie 立即失效）+重新 spawn
     // → 新 URL 上线、旧 URL（旧进程死）失效；单进程在管=任意时刻至多一个活链接（结构性保证）
@@ -96,7 +96,7 @@ describe('ExposeManager', () => {
     assert.equal(again.status, 'running');
     assert.equal(sp.procs.length, 2, '重生=第二根进程 spawn');
     assert.equal(sp.kills.length, 1, '旧隧道进程被 kill');
-    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--protocol', 'http2', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
     const t2 = loadExposeState(dir)?.token;
     assert.notEqual(t1, t2, 'token 轮换并持久化');
     assert.equal(verifyExposeToken(t1!, t2!), false, '旧 cookie（旧 token）校验即失效');
@@ -315,51 +315,78 @@ const VENDOR_ASSET = process.platform === 'win32'
 describe('ExposeManager named tunnel（2026-12-02 自定义域名·dashboard token 模式）', () => {
   const READY_LINE = '2026-12-02T06:00:00Z INF Registered tunnel connection connIndex=0';
 
-  it('setCustomDomain：归一+持久化（customHost/customToken 落档）+快照携带；非法 host 拒；空 host=清除', () => {
+  it('setCustomDomain：归一+持久化（默认关闭不联动开关）+快照携带；非法 host 拒；修改配置不翻转开关；空 host=清除并复位关闭', () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
     const m = new ExposeManager({ dataDir: dir, port: 7788 });
     assert.ok(m.setCustomDomain('https://Phone.Example.COM/', ' tk-1 ').ok);
     assert.equal(m.getCustomHost(), 'phone.example.com');
+    assert.equal(m.getCustomEnabled(), false, '首次保存默认关闭，配置与开关不联动');
+    assert.equal(m.snapshot().customEnabled, false);
     const st = loadExposeState(dir);
     assert.equal(st?.customHost, 'phone.example.com');
     assert.equal(st?.customToken, 'tk-1');
+    assert.equal(st?.customEnabled, false);
     assert.equal(m.snapshot().customHost, 'phone.example.com');
+    // 手动打开开关后修改配置：不翻转当前开关态
+    assert.ok(m.setCustomEnabled(true).ok);
+    assert.ok(m.setCustomDomain('phone2.example.com', 'tk-2').ok);
+    assert.equal(m.getCustomEnabled(), true, '已启用时改配置保持启用，不联动翻转');
+    assert.ok(m.setCustomEnabled(false).ok);
+    assert.ok(m.setCustomDomain('phone3.example.com', 'tk-3').ok);
+    assert.equal(m.getCustomEnabled(), false, '已停用时改配置保持停用，不联动翻转');
     assert.ok(!m.setCustomDomain('bad_host', 'tk').ok, '非法 host 拒绝');
-    assert.equal(m.getCustomHost(), 'phone.example.com', '拒绝后配置不变');
+    assert.equal(m.getCustomHost(), 'phone3.example.com', '拒绝后配置不变');
     assert.ok(!m.setCustomDomain('ok.example.com', '  ').ok, 'host 有值但 token 缺=拒');
+    assert.ok(m.setCustomEnabled(true).ok);
     assert.ok(m.setCustomDomain('', '').ok, '空 host=清除');
     assert.equal(m.getCustomHost(), undefined);
+    assert.equal(m.getCustomEnabled(), undefined);
     assert.equal(loadExposeState(dir)?.customHost, undefined);
+    // 清除后重新配置：再次回到默认关闭
+    assert.ok(m.setCustomDomain('fresh.example.com', 'tk-4').ok);
+    assert.equal(m.getCustomEnabled(), false, '清除后新配置默认关闭');
   });
 
-  it('命名隧道 enable：spawn args=tunnel run --token（无 --url）；Registered 横幅→running 且 url=https://主机名+落盘；快照/帧带 customHost', async () => {
+  it('命名隧道 enable：未开开关仍走快速隧道；开开关后 spawn args=tunnel --no-autoupdate run --token（--no-autoupdate 在 run 前，无 --url）；Registered 横幅→running 且 url=https://主机名', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
-    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stderr.emit('data', Buffer.from(READY_LINE))); });
+    const line = { v: URL_LINE };
+    const sp = fakeSpawn((p) => { queueMicrotask(() => p.stderr.emit('data', Buffer.from(line.v))); });
     const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
     assert.ok(m.setCustomDomain('phone.example.com', 'tk-cf-1').ok);
+    // 刚保存未开开关：仍走快速隧道
+    const quick = await m.enable();
+    assert.equal(quick.status, 'running');
+    assert.equal(quick.url, 'https://demo-test.trycloudflare.com');
+    assert.deepEqual(sp.calls[0]?.args, ['tunnel', '--protocol', 'http2', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
+    // 打开开关后刷新（enable 重生）→ 命名隧道 spawn（--no-autoupdate 置于 run 之前）
+    assert.ok(m.setCustomEnabled(true).ok);
+    line.v = READY_LINE;
     const s = await m.enable();
     assert.equal(s.status, 'running');
     assert.equal(s.url, 'https://phone.example.com');
     assert.equal(s.customHost, 'phone.example.com');
-    assert.deepEqual(sp.calls[0]?.args, ['tunnel', 'run', '--token', 'tk-cf-1', '--no-autoupdate']);
+    assert.equal(s.customEnabled, true);
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--protocol', 'http2', '--no-autoupdate', 'run', '--token', 'tk-cf-1']);
     const st = loadExposeState(dir);
     assert.equal(st?.url, 'https://phone.example.com');
     assert.equal(st?.customHost, 'phone.example.com');
+    assert.equal(st?.customEnabled, true);
     // 重生：同 args（token 配置不变即同值），URL 恒定（命名隧道不随机换址——与快速隧道重生换 URL 对照）
     const again = await m.enable();
     assert.equal(again.status, 'running');
     assert.equal(again.url, 'https://phone.example.com');
-    assert.deepEqual(sp.calls[1]?.args, ['tunnel', 'run', '--token', 'tk-cf-1', '--no-autoupdate']);
+    assert.deepEqual(sp.calls[2]?.args, ['tunnel', '--protocol', 'http2', '--no-autoupdate', 'run', '--token', 'tk-cf-1']);
     m.disable();
   });
 
-  it('命名隧道缺 token：enable 直接 failed 不 spawn（错误面明示缺 token，不进退避循环空转）', async () => {
+  it('命名隧道缺 token：开关启用时 enable 直接 failed 不 spawn（错误面明示缺 token，不进退避循环空转）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
-    // 直写档：host 有、token 缺（外力擦档/旧档形态）；ctor 读档入内存后再 enable
-    saveExposeState(dir, { enabled: false, token: 't', customHost: 'phone.example.com' });
+    // 直写档：host 有、开关启用、token 缺（外力擦档/异常档形态）；ctor 读档入内存后再 enable
+    saveExposeState(dir, { enabled: false, token: 't', customHost: 'phone.example.com', customEnabled: true });
     const sp = fakeSpawn();
     const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
     assert.equal(m.getCustomHost(), 'phone.example.com');
+    assert.equal(m.getCustomEnabled(), true);
     const s = await m.enable();
     assert.equal(s.status, 'failed');
     assert.match(s.error ?? '', /token/i);
@@ -367,17 +394,32 @@ describe('ExposeManager named tunnel（2026-12-02 自定义域名·dashboard tok
     assert.equal(m.snapshot().customHost, 'phone.example.com');
   });
 
+  it('stdout-only 错误退出（如 CLI flag 用法报错 exit 0）：stderr 为空时透出 stdout 诊断文本而非裸 exit 0', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
+    const sp = fakeSpawn((p) => {
+      queueMicrotask(() => {
+        p.stdout.emit('data', Buffer.from('Incorrect Usage: flag provided but not defined: -bad-flag\n'));
+        p.emit('exit', 0);
+      });
+    });
+    const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn, backoffMs: 0, maxFails: 1 });
+    const s = await m.enable();
+    assert.equal(s.status, 'failed');
+    assert.match(s.error ?? '', /Incorrect Usage: flag provided but not defined/);
+  });
+
   it('清除配置回快速隧道：enable 恢复 --url args 与 trycloudflare URL 扫描', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'expose-m-'));
     const sp = fakeSpawn((p, i) => { queueMicrotask(() => p.stderr.emit('data', Buffer.from(i === 0 ? READY_LINE : URL_LINE))); });
     const m = new ExposeManager({ dataDir: dir, port: 7788, spawn: sp.fn as unknown as SpawnFn });
     assert.ok(m.setCustomDomain('phone.example.com', 'tk-1').ok);
+    assert.ok(m.setCustomEnabled(true).ok);
     assert.equal((await m.enable()).url, 'https://phone.example.com');
     assert.ok(m.setCustomDomain('', '').ok);
     const s = await m.enable(); // 重生臂：清除后下一拍回快速隧道
     assert.equal(s.status, 'running');
     assert.equal(s.url, 'https://demo-test.trycloudflare.com');
-    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
+    assert.deepEqual(sp.calls[1]?.args, ['tunnel', '--protocol', 'http2', '--url', 'http://127.0.0.1:7788', '--no-autoupdate']);
     assert.equal(loadExposeState(dir)?.customHost, undefined);
     m.disable();
   });

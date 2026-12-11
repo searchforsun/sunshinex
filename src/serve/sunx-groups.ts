@@ -1,13 +1,13 @@
 // Sunx 群组（2026-11-26 群组规格）：群存储 + 默认群 + 房间日志。本模块只做持久化与房间折叠，
 // 不认 daemon 会话表；投递/命令执行经 deps 注入（daemon 接线），避免与 sunx-peers 形成环。
 // 群目录：`<sunx 容器>-groups/`（跟随 SUNSHINEX_SUNX_DIR），groups.json + `<gid>/room.jsonl`。
-import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { sunxContainerDir, sunxGroupsDir } from '../config/data-dir';
+import { newId } from '../ids';
 import { listSessions, readSessionMeta } from '../session/journal';
 import type { SunxPeerRef } from '../types';
-import { COMMAND_SUPPORT } from './session-commands';
+import { COMMAND_SUPPORT, commandLineFromProtocol } from './session-commands';
 import { parseImagesParam } from '../images';
 
 /** 默认群 id（存量实例无 meta.groupId 的读取兜底；不可删除，可改名） */
@@ -31,10 +31,11 @@ function groupsFile(): string {
   return path.join(sunxGroupsDir(), 'groups.json');
 }
 
-/** 群 id：`grp_` + 12 位 hex；与 journalId/sessionId 不撞前缀 */
+/** 群 id（2026-12-08 用户裁定「前缀_UUIDv4」）：`grp_` + UUID v4——旧 12 位 hex(仅 48bit)退役;
+ *  与会话 `sess_` 前缀不撞,`grp_default` 保留字面缺省群不变 */
 function mintGroupId(existing: ReadonlySet<string>): string {
   for (;;) {
-    const id = `grp_${crypto.randomBytes(6).toString('hex')}`;
+    const id = newId('grp');
     if (!existing.has(id)) return id;
   }
 }
@@ -249,8 +250,9 @@ function appendRoomLine(groupId: string, line: Omit<RoomMsgLine, 'seq'> | Omit<R
   return seq;
 }
 
+/** 消息 id(2026-12-08 用户裁定「前缀_UUIDv4」):msg_<uuid>——旧 m_<36stamp>_2hex(仅 16bit)退役 */
 function mintMessageId(): string {
-  return `m_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`;
+  return newId('msg');
 }
 
 function firstLine(text: string): string {
@@ -478,6 +480,7 @@ export interface SunxGroupMemberRow {
 export interface SunxGroupSummary {
   id: string;
   name: string;
+  file: string;
   isDefault: boolean;
   memberCount: number;
   lastMessageAt?: number;
@@ -565,6 +568,7 @@ export function listGroupSummaries(): SunxGroupSummary[] {
     return {
       id: g.id,
       name: g.name,
+      file: roomPath(g.id),
       isDefault: g.id === DEFAULT_GROUP_ID,
       memberCount: counts.get(g.id) ?? 0,
       ...(last !== undefined ? { lastMessageAt: last } : {}),
@@ -572,6 +576,44 @@ export function listGroupSummaries(): SunxGroupSummary[] {
       ...(g.updatedAt !== undefined ? { updatedAt: g.updatedAt } : {}),
     };
   });
+}
+
+// ─── 群详情 rev（4B-3：GUI 轮询 O(1) 判等单点）──────────────────────────────────────────────────
+
+/** 详情指纹（4B-3）：把「详情响应可见的全部字段」折成一行串——群记录四元 + 成员行全部可见字段
+ *  （id/name/live/running/awaiting/archived/updatedAt/root/runs/steps/asks 条数+pid 串）。指纹变 ⇒
+ *  详情载荷必变（rev 随之自增）;指纹同 ⇒ 载荷同（rev 不动,GUI 判等短路）。房间消息不进详情
+ *  载荷（走 /messages seq 游标增量面）,指纹不含——与旧 GUI 签名轮「新消息不刷详情」行为逐字同。
+ *  4B-4 修:ask pid 串入指纹——单次轮询隙内 ask A 应答并被 ask B 替换时 count 恒 1,仅靠条数
+ *  指纹同 ⇒ rev 不动 ⇒ GUI 判等短路=旧 ask 卡滞留;pid 串折叠后换 pid 即指纹变（rev+1 刷详情）。 */
+export function groupDetailFingerprint(group: SunxGroupRecord, members: readonly SunxGroupMemberRow[]): string {
+  let fp = `${group.id}\u0000${group.name}\u0000${group.createdAt}\u0000${group.updatedAt ?? 0}`;
+  for (const m of members) {
+    fp += `\u0001${m.id}\u0001${m.name}\u0001${m.live ? 1 : 0}\u0001${m.running ? 1 : 0}\u0001${m.awaiting === true ? 1 : 0}`
+      + `\u0001${m.archived === true ? 1 : 0}\u0001${m.updatedAt}\u0001${m.root}\u0001${m.runs ?? -1}\u0001${m.steps ?? -1}\u0001${m.asks?.length ?? 0}`
+      + `\u0001${m.asks?.map((a) => a.pid).join(',') ?? ''}`;
+  }
+  return fp;
+}
+
+/** 群详情 rev 记账器（daemon 每实例一把——单进程单调）：指纹未变 rev 原值（轮询判等短路）;
+ *  指纹变 rev+1。rev 跨进程不持久（daemon 重启后首拍 reseed 为 1）——GUI 只判「rev 与上拍不同
+ *  则刷新」,重启后值变化恒触发一次刷新,语义自洽。 */
+export class GroupDetailRevTracker {
+  private readonly state = new Map<string, { fp: string; rev: number }>();
+
+  /** 取该群当前 rev：首见群 reseed=1;指纹同群原值;指纹变群 rev+1 */
+  revOf(groupId: string, fingerprint: string): number {
+    const prev = this.state.get(groupId);
+    if (prev === undefined) {
+      this.state.set(groupId, { fp: fingerprint, rev: 1 });
+      return 1;
+    }
+    if (prev.fp === fingerprint) return prev.rev;
+    prev.fp = fingerprint;
+    prev.rev += 1;
+    return prev.rev;
+  }
 }
 
 /** 群聊专用控制命令（2026-11-27 用户裁定）：/stop 暂停对应 Sunx 执行（中断+暂停队列）、
@@ -648,17 +690,27 @@ export function prepareGroupSend(groupId: string, input: GroupSendInput, members
   const mentionTokens = new Set(['@全体成员', '@all', ...members.filter((m) => m.archived !== true).map((m) => `@${m.name}`)]);
   let lead = 0;
   while (lead < parts0.length && mentionTokens.has(parts0[lead] ?? '')) lead += 1;
-  const first = parts0[lead] ?? '';
-  const command = ((COMMAND_SUPPORT as readonly string[]).includes(first) || isGroupControlCommand(first))
-    ? first
-    : undefined;
-  let fanoutText: string | undefined;
-  if (lead > 0 && command !== undefined) {
-    let rest = trimmedText;
+  // @ 前缀剥除后的正文（命令链接判定与 fanoutText 共用）
+  let bodyText = trimmedText;
+  if (lead > 0) {
     for (const tok of parts0.slice(0, lead)) {
-      rest = rest.replace(new RegExp(`^${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`), '');
+      bodyText = bodyText.replace(new RegExp(`^${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`), '');
     }
-    fanoutText = rest;
+  }
+  let command: string | undefined;
+  let fanoutText: string | undefined;
+  // 2026-12-10 协议统一：命令也走 mdlink（[stop](cmd:stop)）——群侧与普通会话同一解析件；
+  // 群控制命令（/stop /clear /continue）不在 COMMAND_SUPPORT，作为 extraSupported 传入
+  const linkLine = commandLineFromProtocol(bodyText, GROUP_CONTROL_COMMANDS);
+  if (linkLine !== null) {
+    command = linkLine.split(/\s/)[0];
+    fanoutText = linkLine;
+  } else {
+    const first = parts0[lead] ?? '';
+    if ((COMMAND_SUPPORT as readonly string[]).includes(first) || isGroupControlCommand(first)) {
+      command = first;
+      if (lead > 0) fanoutText = bodyText;
+    }
   }
   if (command !== undefined && images !== undefined) return { ok: false, status: 400, error: 'commands do not accept images' };
   if (command === '/plan') return { ok: false, status: 400, error: 'plan mode is not supported for Sunx' };

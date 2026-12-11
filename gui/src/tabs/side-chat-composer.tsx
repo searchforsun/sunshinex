@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { t } from '../i18n';
+import { useConfigChanged } from '../use-config-changed';
 import type { Connection } from '../connection';
 import { ComposerCard } from '../composer/ComposerCard';
 import { ComposerPillsLeft, ComposerPillsRight } from '../pages/chat/ComposerPills';
 import { expandFileRefs, expandRefContents, fileHit, FilePalette, hasMentionTokens, rankFileHits, RefPalette, refContentConsume, renderMentionSpans, slashTokenAt } from '../pages/chat/mention';
+import { entityRefOfRefItem, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../pages/chat/entity-ref';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { slashItemsFor, useCommandPalette } from '../pages/chat/use-command-palette';
 import { useComposerKeys } from '../pages/chat/use-composer-keys';
 import { useChatComposerSide } from '../pages/chat/use-chat-composer-side';
-import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt, type RefPal } from '../pages/chat/ref-palette';
+import { expandRefNames, refPanelItems as buildRefPanelItems, refTokenAt, type RefItem, type RefPal } from '../pages/chat/ref-palette';
 import { useRefCatalog } from '../pages/chat/use-chat-ref-entries';
-import { applyFilePick, insertRefPick, pathBasename } from '../ui-util';
+import { applyFilePick, pathBasename } from '../ui-util';
 import { useWorkspaceFiles } from '../pages/chat/use-workspace-files';
 import { ComposerPlusPanel } from '../composer/ComposerPlusPanel';
 
@@ -45,6 +47,8 @@ export function SideChatComposer(props: {
   const composingRef = useRef(false);
   const pickRelRef = useRef(new Map<string, string>());
   const refContentsRef = useRef(new Map<string, string>());
+  /** 2026-12-09 实体引用账本（会话/子智能体/后台命令 chip）：随草稿 gui-state 落盘回灌 */
+  const entityRefsRef = useRef(new Map<string, EntityRef>());
   const [filePal, setFilePal] = useState<{ query: string; from: number } | null>(null);
   const [filePalFiles, setFilePalFiles] = useState<string[]>([]);
   const [filePalActive, setFilePalActive] = useState(0);
@@ -77,6 +81,9 @@ export function SideChatComposer(props: {
   const [sessMode, setSessMode] = useState<'read-only' | 'acceptEdits' | 'full-access' | 'plan'>('full-access');
   const [modelInfo, setModelInfo] = useState<{ current?: string; choices: Array<{ id: string; model: string; baseUrl: string; effort?: string; supportsImages?: boolean }> } | null>(null);
   const [sessEffort, setSelEffort] = useState<string | undefined>('medium');
+  // 模型清单(2026-12-06 用户报障「新加的模型不在模型列表」同类面):挂载拉取 + config-changed
+  // settings/providers 帧重拉(daemon 收帧前已热载共享切换器)——曾只挂载快照一次,设置页加模型后滞留旧清单
+  const cfgTicks = useConfigChanged(conn);
   useEffect(() => {
     conn.settings().then(
       (view) => {
@@ -89,7 +96,7 @@ export function SideChatComposer(props: {
       },
       () => undefined,
     );
-  }, [conn]);
+  }, [conn, cfgTicks.settings, cfgTicks.providers]);
   // pills/+ 面板外点收(Chat.tsx 495 同款:面板内点与 + 钮自持,弹层内点不收——模型连选+强度不闪收)
   useEffect(() => {
     if (pillOpen === null) return;
@@ -155,10 +162,33 @@ export function SideChatComposer(props: {
     if (busy) return;
     // 名称→id 发送期还原（D85 与主对话 submitText 同序:名称展开 → @ 展开 → 片段展开——
     // 键面/点击面插的是名称,不还原则模型收到裸名称,主链契约破坏）
-    const trimmed = expandRefContents(expandFileRefs(expandRefNames(text, refEntries), root, resolveFileRef), refContentsRef.current).trim();
+    const trimmed = expandEntityRefs(expandRefContents(expandFileRefs(expandRefNames(text, refEntries), root, resolveFileRef), refContentsRef.current), entityRefsRef.current).trim();
     if (trimmed === '') return;
     onSend(trimmed);
   };
+  /** $/# 行选中：统一实体 chip 插入（2026-12-10 协议统一；与主对话/编辑卡同单点） */
+  const onPickRefEntity = useCallback((item: RefItem, anchor: { atFrom: number; queryLen: number }): void => {
+    insertEntityPick(entityRefOfRefItem(item), {
+      ...anchor,
+      get: () => inputRef.current?.value ?? text,
+      setText,
+      ledger: entityRefsRef.current,
+      close: () => setRefPal(null),
+      pinTo: () => inputRef.current,
+    });
+  }, [setText, text]);
+  /** / 面板行选中：命令/技能实体 chip（协议统一） */
+  const onPickSlashItem = useCallback((item: CmdItem, range: { from: number; caret: number }): void => {
+    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+      atFrom: range.from,
+      queryLen: Math.max(0, range.caret - range.from - 1),
+      get: () => inputRef.current?.value ?? text,
+      setText,
+      ledger: entityRefsRef.current,
+      close: () => {},
+      pinTo: () => inputRef.current,
+    });
+  }, [setText, text]);
   const composerKeys = useComposerKeys({
     input: text,
     setInput: setText,
@@ -178,6 +208,8 @@ export function SideChatComposer(props: {
     refActive,
     setRefActive,
     loadRefEntries,
+    onPickRefEntity,
+    onPickSlashItem,
     cmdData,
     setCmdData,
     cmdActive,
@@ -247,16 +279,8 @@ export function SideChatComposer(props: {
           active={Math.max(0, Math.min(refActive, refItems.length - 1))}
           onHover={setRefActive}
           onPick={(item) => {
-            // 插入名称而非标识(2026-11-20 用户裁定,主对话同口径;发送期 expandRefNames 还原
-            // id)——insertRefPick 单点(D85;分隔守卫/尾随空格/G14.211 光标钉随单点)
-            insertRefPick(setText, {
-              sym: item.sym,
-              label: refPickLabel(item),
-              atFrom: refPal.from,
-              queryLen: refPal.query.length,
-              close: () => setRefPal(null),
-              pinTo: () => inputRef.current,
-            });
+            // 2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip（发送期展开 mdlink；同单点）
+            onPickRefEntity(item, { atFrom: refPal.from, queryLen: refPal.query.length });
           }}
         />
       ) : filePal !== null && text[filePal.from] === '@' && filePalFiles.some((f) => fileHit(f, filePal.query)) ? (
@@ -278,10 +302,8 @@ export function SideChatComposer(props: {
             const tok = slashTokenAt(text, text.length);
             const from = tok !== null ? tok.from : text.length;
             const cur = inputRef.current?.selectionStart ?? text.length;
-            const head = text.slice(0, from);
-            const sep = head !== '' && /\S$/.test(head) ? ' ' : '';
-            setText(head + sep + item.cmd + ' ' + text.slice(cur));
-            inputRef.current?.focus();
+            // 2026-12-10 协议统一：命令/技能插实体 chip（不再落 /cmd 文本）
+            onPickSlashItem(item, { from, caret: cur });
           };
           return <CommandPalette items={items} active={active} onHover={setCmdActive} onPick={pick} />;
         })()
@@ -290,6 +312,10 @@ export function SideChatComposer(props: {
         <ComposerPlusPanel
           conn={conn}
           root={root}
+          onInsertEntity={(ref) => {
+            insertEntityChip(ref, { get: () => text, set: setText, ta: () => inputRef.current, ledger: entityRefsRef.current });
+            setPillOpen(null);
+          }}
           onInsert={(t2) => {
             setText((v) => (v.trim() === '' ? t2 : `${v.replace(/\s+$/, '')} ${t2}`));
             setPillOpen(null);
@@ -303,6 +329,10 @@ export function SideChatComposer(props: {
       label="side chat draft"
       inputRef={inputRef}
       refLedger={refContentsRef}
+      entityLedger={entityRefsRef}
+      onDropEntity={(ref) => {
+        insertEntityChip(ref, { get: () => text, set: setText, ta: () => inputRef.current, ledger: entityRefsRef.current });
+      }}
       value={text}
       rows={Math.min(6, Math.max(1, (text.match(/\n/g) ?? []).length + 1))}
       placeholder={t('Questions here do not affect the main task', '提问不影响主任务')}
@@ -319,7 +349,7 @@ export function SideChatComposer(props: {
       highlight={
         /* refContents=会话私有账本优先(2026-11-07 串扰根修):全局注册表键跨会话共享,同键异内容
            时 hover 取到别的会话的片段——私有账本命中即不落全局。纯文本不挂叠层(2026-11-19) */
-        hasMentionTokens(text) ? renderMentionSpans(text, (n) => pickRelRef.current.get(n) ?? filePalFiles.find((f) => pathBasename(f) === n), refContentsRef.current, undefined, true) : undefined
+        hasMentionTokens(text) ? renderMentionSpans(text, (n) => pickRelRef.current.get(n) ?? filePalFiles.find((f) => pathBasename(f) === n), refContentsRef.current, undefined, true, null, entityRefsRef.current) : undefined
       }
       footLeft={
         <ComposerPillsLeft
@@ -353,6 +383,8 @@ export function SideChatComposer(props: {
           interrupt={() => undefined}
           connState="open"
           seeding={false}
+          setInput={setText}
+          inputRef={inputRef}
         />
       }
       belowInput={undefined}

@@ -98,7 +98,7 @@ test('跨 Sunx 对等消息两件（2026-11-26 用户裁定）：sunx 装配注�
     assert.match(String(listed.stdout), /Planner \[idle\] id=peer-1/, '清单行携带名称/状态/寻址 id');
     assert.match(String(listed.stdout), /charter:\n {4}规划者/, '品行原文随行');
     const receipt = await sunx.tools.get('send_sunx_messages')!.executor({ to: 'peer-1', text: 'hi' });
-    assert.match(String(receipt.stdout), /message delivered to Planner \(peer-1\) - run started/, '回执=送达回执');
+    assert.match(String(receipt.stdout), /message delivered to Planner - run started/, '回执=送达回执');
     assert.deepEqual(sent, [{ to: 'peer-1', text: 'hi' }], '投递走宿主接缝');
 
     // 标准面零注册（主链 face 基线守护）

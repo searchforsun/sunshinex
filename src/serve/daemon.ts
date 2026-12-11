@@ -1,21 +1,26 @@
 // 警告过滤必须首个 import（node:sqlite 实验横幅在 import 链内即发射）
 import '../warning-filter';
-import * as crypto from 'node:crypto';
 import * as http from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+import type { IntervalHistogram } from 'node:perf_hooks';
+import { randomUuid } from '../ids';
 import { ModelAdapter, parseEffort } from '../model/adapter';
+import { handleTranscribeRequest } from './transcribe';
 import type { Result } from '../result';
 import type { SessionRuntime } from './session';
 import type { ApprovalDecision, AskUserAnswer } from '../types';
-import { purgeSession, purgeSideJournals, sideJournalsOf, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
+import { listSessions, purgeSession, purgeSideJournals, sideJournalsOf, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
 import { listCommands } from './commands';
 import { COMMAND_SUPPORT } from './session-commands';
 import { listSunxPeers, deliverSunxPeerMessage } from './sunx-peers';
+import { RateGuard } from '../rate-guard';
 import { fanoutGroupSend, type GroupsFanoutIo } from './groups-fanout';
 import {
   createGroup, deleteGroup, groupById, listGroupMembers,
   listGroupSummaries, prepareGroupSend, readRoom, renameGroup, searchRoom,
+  groupDetailFingerprint, GroupDetailRevTracker,
 } from './sunx-groups';
 import { listChanges, changeContent, commitChanges, pushChanges, restoreChange, gitStatusMap, gitBranches, branchDiffStat, createBranch, checkoutBranch, commitAndCheckout, stageChanges, unstageChanges, discardUnstaged, workspaceFiles, fetchRemoteBranches } from './session-changes';
 import { restoreTurnFile, turnDiffContent } from './turn-changes';
@@ -83,6 +88,14 @@ import {
 import { ExposeManager, isTunnelRequest, loadExposeState, verifyExposeToken } from './expose';
 import type { SpawnFn } from './expose';
 import { authorizeTunnelRequest, exposeRoutes, phoneConnected, type ExposeHandlerIo } from './expose-handlers';
+import { HostStore, remoteHostsFile } from './remote/host-store';
+import { ConnectionPool } from './remote/connection-pool';
+import { createLauncher } from './remote/launcher';
+import type { RemoteBackendPool } from './remote/backend-factory';
+import * as remoteHandlers from './remote/handlers';
+import type { RemoteHostsHandlerIo } from './remote/handlers';
+import { isRemoteRoot, parseRemoteRoot } from '../config/root-scheme';
+import { setRemoteChannelEnsureResolver, setRemoteChannelResolver } from './remote-route';
 
 export { LOOPBACK_HOST } from './daemon-wire';
 // 壳装配序依赖(2026-10-23):桌面壳在 buildModel 前须跑 settings 链(全局 env 块=API key、
@@ -111,6 +124,18 @@ interface GuiDaemonOpts {
   /** expose spawn 注入（Task 4 测试面）：透传 ExposeManager deps.spawn——测试注入 fake 不真拉
    *  cloudflared；缺省 undefined=nodeSpawn 真实拉起（vendor 内嵌唯一路径，未命中 PATH 字面兜底） */
   exposeSpawn?: SpawnFn;
+  /** 远程主机档案档路径（Task 6）：缺省 remoteHostsFile()（~/.sunshinex/remote-hosts.json）。
+   *  测试注入临时档——schedulesFile 同款裸跑警示（HostStore 构造期读档） */
+  remoteHostsFile?: string;
+  /** 远程主机档案实例注入（Task 7,WorkspaceRow hostName 查档/注册面 enabled 门消费）:测试注假池
+   *  时不建档案(T6「假池不读档案」语义保留),需 hostName 断言的测试经本缝注入临时档 HostStore */
+  remoteHostStore?: HostStore;
+  /** 远程连接池注入（Task 6 测试面）：测试注入假池（RemoteBackendPool 结构面+close）短路真池
+   *  （不建 HostStore 不真连 ssh2）；缺省=真池（HostStore + launcher 装配:部署→拉起→协议握手） */
+  remotePool?: RemoteBackendPool & { close(): void };
+  /** 远程 server bundle 目录（Task 6,launcher 消费）：缺省 <cwd>/dist-remote（staticRoot 同款
+   *  cwd 相对先例）；测试指向临时目录 */
+  remoteBundleDir?: string;
 }
 
 /** start 入参：port 缺省 0（临时端口，返回实际监听值）；token 缺省随机 24 字节 hex（规格 §4.3） */
@@ -138,6 +163,19 @@ export interface WorkspaceRow {
   sessionCount: number;
   /** 注册目录创建时刻(birthtimeMs;2026-10-31 项目排序「创建时间」维度;旧档/平台不支持=可缺省) */
   createdAt?: number;
+  /** 工作区形态(Task 7,spec §3):root 谓词推导——`ssh://` 形态=remote;本地=local;无档历史行
+   *  (root 缺省,不可 attach)本字段缺省不参与形态分组。可选字段=响应形状向后兼容(旧 GUI 忽略) */
+  kind?: 'local' | 'remote';
+  /** remote 行:主机 id(root URI 拆解)与显示名(HostStore 档案查;缺档/已删主机=空串,行仍出列
+   *  ——降级可见,GUI 侧按 hostName 空串自行渲染「主机已删」占位) */
+  hostId?: string;
+  hostName?: string;
+  /** 项目显示名别名(2026-12-06 项目选择器 rename 面,纯显示层):workspace.json name 键透出——
+   *  缺省=无别名(GUI 回退 basename 显示);slug/root/路径/数据档全不动 */
+  name?: string;
+  /** 移除(隐藏)标记(2026-12-08 用户裁定「移除项目不影响项目选择下拉框」):行在隐藏档→true;
+   *  侧栏项目组渲染层滤除,下拉/选择器照常可见(服务端不再滤除) */
+  hidden?: boolean;
 }
 
 
@@ -196,9 +234,9 @@ export function assembleGuiModel(
  * 广播全部连接 + 各会话 512 环形缓冲，连接建立即补发全部会话缓冲（会话序 s1..sN，各内缓冲序——
  * T1 裁定：全部会话，客户端按 sessionId 过滤）；升级同走 Bearer 头鉴权。
  */
-/** 挂起 pid 进程盐（8 位随机；2026-11-28 十一轮「双发 ask 只出一张卡」）：pid 跨重启不撞号——
- *  GUI 挂起帧按 pid 幂等去重,裸序号重启从头编会被旧代次残留误判为重发丢弃 */
-const pidSalt = Math.random().toString(36).slice(2, 10);
+/** 挂起 pid 进程盐（2026-11-28 十一轮「双发 ask 只出一张卡」；2026-12-08 统一随机单点 randomUuid）：
+ *  pid 跨重启不撞号——GUI 挂起帧按 pid 幂等去重,裸序号重启从头编会被旧代次残留误判为重发丢弃 */
+const pidSalt = randomUuid();
 
 export class GuiDaemon {
   private readonly model: ModelAdapter;
@@ -225,7 +263,7 @@ export class GuiDaemon {
    *  纯进程内序号重启归零即撞上新进程的活 pty(连错壳)、落盘回放档也被同号覆盖 */
   private readonly ptyManager = new PtyManager();
   private ptySeq = 0;
-  private readonly ptyBoot = crypto.randomBytes(3).toString('hex');
+  private readonly ptyBoot = randomUuid(); // 统一随机单点(2026-12-08):旧 3 字节 hex 退役,pty-<boot>-<n> 模板不变
   /** 回放周期落盘(5s,只写有变化的条目):落盘原只在 teardown 尾段——壳关闭有界等待 5s 常截断,
    *  强杀/崩溃则全丢,重启后终端回不到原屏。lastSaved 记每条上次落盘文本,未变不写 */
   private ptyPersistTimer: ReturnType<typeof setInterval> | undefined;
@@ -262,6 +300,8 @@ export class GuiDaemon {
   private readonly scheduleStore: ScheduleStore;
   private readonly scheduleExecutor: ScheduleExecutor;
   private readonly scheduleEngine: ScheduleEngine;
+  /** 对等消息发送限流闸（2026-12-07 用户裁定）：daemon 单实例（键=发送方 journalId 滑动窗） */
+  private readonly peerRateGuard: RateGuard;
   /** 通道引擎（2026-11-21 channels Task 8）：router/projector/适配器装配单点，start/stop 随 daemon
    *  生命周期；public readonly 供测试（mockAdapter 注入面）与后续 handlers（GET /channels/* 端点）消费 */
   readonly channelsEngine: ChannelsEngine;
@@ -284,8 +324,19 @@ export class GuiDaemon {
    *  handler（enable/refresh 各在变更后 reloadExposeState）——refreshToken 换 token 不经状态迁移、
    *  onChange 不触发，故不选 onChange 作同步单点；onChange 只承担 ExposeFrame 广播（ctor 内接线） */
   private readonly expose: ExposeManager;
+  /** 远程连接池（Task 6,spec §4):每 hostId 单 ssh2 Client+RemoteChannel(exec 三方法走协议帧)——
+   *  会话创建链经 lifecycleIo.remotePool → backendForRoot 解析 SshBackend 注入 Harness;引用计数
+   *  接线(ensure/release 挂会话生死)归 serve 路由任务,当前连接随 daemon 生命周期存活 */
+  private readonly remotePool: RemoteBackendPool & { close(): void };
+  /** 远程主机档案单例(Task 7):注册面 enabled 门与 WorkspaceRow hostName 查档共用;真池路径与池
+   *  共享同一实例(池按 id 寻档连接),测试注假池且未注 remoteHostStore 时缺省 undefined(T6「假池
+   *  不读档案」语义保留)——hostName 查档降级空串,行仍出列 */
+  private readonly remoteHosts: HostStore | undefined;
 
   constructor(opts: GuiDaemonOpts) {
+    // 4C-3 探针收编：SUNSHINEX_PERF_PROBE=1 时启动事件循环延迟采样（字段初始化面建对象，
+    // 此处仅 enable——未开环境变量无对象可启，零开销）
+    this.perfDelay?.enable();
     // expose token 读档（Task 3）：档缺失/损坏=undefined 不击穿启动（坏档语义等同未启用）；鉴权面见 authorizeHttp
     this.exposeToken = this.readExposeToken();
     // expose 管理器（Task 4）：spawn 注入面（测试 fake 不真连）+ 数据目录与鉴权面同源 exposeStateDir()
@@ -301,6 +352,76 @@ export class GuiDaemon {
     // （进程内订阅 seam 面向会话/通道帧，隧道状态通知无进程内消费面）
     this.expose.onChange((snapshot) =>
       this.wsHub.broadcastFrame({ kind: 'expose', snapshot, phoneConnected: phoneConnected(this.exposeHandlerIo) }));
+    // 远程连接池（Task 6,spec §4/§7 daemon 网关共存):真池=HostStore(档案注入缝,裸跑警示同
+    // schedulesFile)+launcher(部署器 ensureDeployed→bash -lc 拉起 server.cjs→协议握手——launcher.ts);
+    // 测试注假池短路真池装配(不读档案不真连;Task 7 起可另注 remoteHostStore 供 hostName 查档)。
+    // 池生命周期=daemon(start 后在场,teardown close 收口)
+    const hosts = opts.remoteHostStore ?? (opts.remotePool !== undefined ? undefined : new HostStore(opts.remoteHostsFile ?? remoteHostsFile()));
+    this.remoteHosts = hosts;
+    this.remotePool = opts.remotePool ?? new ConnectionPool(
+      hosts!, // 真池分支(缺 opts.remotePool)此刻档案必已建——上行的 undefined 分支只在假池时触达
+      // bundleDir 透传(2026-12-07 安装包实测「安装根 dist-remote 缺失」三修根因):缺省**不落
+      // CWD 兜底**——显式值会整体旁路 launcher 候选链(模块锚/resources 平铺/resourcesPath/
+      // CWD 四候选),打包应用 CWD 恒=安装目录 → 恒指安装根(重装即清)→ 恒报缺失;undefined 时
+      // 由 launcher.ts 候选链自决(链尾自带 CWD 兜底),opts.remoteBundleDir 仅测试/显式覆盖用。
+      // onHostEvent=远程 node 自动安装初始化进度帧(remote-hosts 直发,GUI 状态点 hover 可见)
+      {
+        launcher: createLauncher({ bundleDir: opts.remoteBundleDir }),
+        onHostEvent: () => this.broadcastFrame({ kind: 'config-changed', resource: 'remote-hosts', scope: 'global', root: null }),
+      },
+    );
+    // 启动自动重连(2026-12-07 用户裁定「重启时自动触发重连,不要等报错」):daemon 起池即对全部
+    // enabled 主机 fire-and-forget ensure——状态点随连接落定自翻(ready 绿/error 红带最近错误),
+    // 会话/工具链首用即热通道;失败不阻塞启动(dot 呈 ⨯,hover 见原因)。仅自建真池生效(测试注入
+    // 假池不触发,refs 记账面零扰动);无 ensure 静默跳过
+    if (opts.remotePool === undefined && hosts !== undefined && typeof this.remotePool.ensure === 'function') {
+      for (const h of hosts.list().filter((x) => x.enabled)) {
+        void this.remotePool.ensure(h.id).catch(() => { /* 状态点如实呈 error,不阻塞 daemon 启动 */ });
+      }
+    }
+    // Task 9 路由判定单点注入:serve 文件/git 全族(remote-route.remoteChannelOf)经本闭包取池
+    // ready 通道(channelIfReady 同步取值,沿 T7 io 访问器先例——handlers 不 import pool 单例);
+    // 畸形 URI 解析失败回 undefined → 调用面走本地降级(会话装配期已校验,生产不应触达)
+    setRemoteChannelResolver((root) => {
+      try {
+        return this.remotePool.channelIfReady(parseRemoteRoot(root).hostId);
+      } catch {
+        return undefined;
+      }
+    });
+    // 读面按需建连（2026-12-10 用户实测「一重启远程文件都不可达，切换会话才显示」根修）：文件
+    // 页签恢复先于 SSH 自动重连落成——旧行为 sync 取不到 ready 通道就按本地路径处理 ssh:// root，
+    // 首读必 404 且无重试。读面（file/tree）改为等 ensure 落成：启动自动重连在飞时直接并流，
+    // 未起则按需重连，连接生效即首帧返回内容。ensure 的一次性引用即刻归还（生产 idleCloseMs=0
+    // 常连，零副作用；保证测试小闲置窗语义不被读面污染）
+    setRemoteChannelEnsureResolver(async (root) => {
+      try {
+        const { hostId } = parseRemoteRoot(root);
+        const ready = this.remotePool.channelIfReady(hostId);
+        if (ready !== undefined) return ready;
+        if (this.remotePool.ensure === undefined) return undefined;
+        const ch = await this.remotePool.ensure(hostId);
+        this.remotePool.release?.(hostId);
+        return ch;
+      } catch {
+        return undefined;
+      }
+    });
+    // Task 10 pty 远程分支注入:cwd=ssh:// 形态的终端经池 ready 通道 openPty(未连接 throw 中文错
+    // →allocPty 400;路径取 URI path 段,§3 裁定 daemon 不对远程路径跑本地 path API)。App 级终端
+    // v1 仅本地(pty-handlers 400 拒),本工厂只服务会话维终端页签
+    this.ptyManager.setRemotePtyFactory(async (cwd, dims) => {
+      const { hostId, path: remotePath } = parseRemoteRoot(cwd);
+      // 惰性重连(2026-12-07 用户裁定「断连不拦,远程面提示」):ready 通道优先,未连走 ensure
+      // 按需重连(启动自动重连漏掉/中途断开的场景);真不可达=归一化连接错误透出
+      const ch = this.remotePool.channelIfReady(hostId) ?? (this.remotePool.ensure !== undefined
+        ? await this.remotePool.ensure(hostId)
+        : undefined);
+      if (ch === undefined) {
+        throw new Error(`远程终端通道不可用(${hostId}):远程已断开且当前连接池不支持按需重连`);
+      }
+      return ch.openPty({ cwd: remotePath, cols: dims.cols, rows: dims.rows });
+    });
     this.staticRoot = opts.staticRoot ?? path.resolve('dist-gui');
     this.model = opts.model;
     this.providerRoot = opts.providerRoot ?? process.cwd();
@@ -309,6 +430,10 @@ export class GuiDaemon {
     // 这里会读真实用户档，且 start() 对逾期任务补跑（真模型、真会话）——裸跑必须
     // `--require scripts/test-env.cjs`（批量走测试 runner 已自动注入），或用 opts.schedulesFile 注入临时档。
     this.scheduleStore = new ScheduleStore(opts.schedulesFile ?? schedulesFile());
+    // 对等消息发送限流闸（2026-12-07 用户裁定「成员互发要加上限流和循环检测」+「限流后,可以发送
+    // 给用户或者群主」）：daemon 单实例跨会话聚合（键=发送方 journalId），缺省 60s/5 条；仅拦实例间
+    // 互发——群主房间通道（grp_）与用户会话回复是止损汇报面，恒不限流
+    this.peerRateGuard = new RateGuard();
     this.scheduleExecutor = new ScheduleExecutor({
       // 通道绑定会话复用（2026-11-25 用户裁定②「定时/唤醒落最新会话,sunx 只有一个活的」）：
       // 同根+通道绑定+在座的会话即触发目标（闲=新轮,忙=排队）——不另建席
@@ -355,7 +480,11 @@ export class GuiDaemon {
         }
         if (dataDir === undefined) return undefined;
         try {
-          const created = this.createSession(path.dirname(dataDir), { activate: false });
+          // 壳显式领养聊天域 dataDir（2026-12-08 通道域落档缝同拍）：不再依赖 root 归约
+          // （resolveDataDir(域目录) 在测试环境被 SUNSHINEX_DATA_DIR 覆盖短路,生产虽两态同归,
+          // 显式缝与 router 落档缝同纪律零歧义）。壳根=域目录,attach 读 meta.root 后自动回挂
+          // 项目真根（rehomeRoot 既有链,档案在盘即重挂）——定时执行 cwd 与出生通道一致
+          const created = this.createSession(path.dirname(dataDir), { activate: false, dataDir });
           if (!created.ok) return undefined;
           // activate:false——定时执行不抢用户当前页（createSessionIn/attachSessionIn 同选项）
           const attached = this.attach(created.value.sessionId, jid, { activate: false });
@@ -372,6 +501,27 @@ export class GuiDaemon {
           return this.sessions.get(created.value.sessionId);
         } catch {
           return undefined;
+        }
+      },
+      // 项目指定会话目标（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：在座直接用；
+      // 离座按 root 建席+attach 复活（attachSessionIn 会设 GUI active——存旧值还原，不抢当前页）
+      projectTargetSession: (root, journalId) => {
+        const live = this.runtimeByJournal(journalId);
+        if (live !== undefined) return live;
+        const prevActive = this.active;
+        try {
+          const created = this.createSession(root, { activate: false });
+          if (!created.ok) return undefined;
+          const attached = this.attach(created.value.sessionId, journalId);
+          if (!attached.ok) {
+            this.releaseSession(created.value.sessionId);
+            return undefined;
+          }
+          return this.sessions.get(created.value.sessionId);
+        } catch {
+          return undefined;
+        } finally {
+          this.active = prevActive;
         }
       },
       createSession: (root, opts) => this.createSession(root, opts),
@@ -400,6 +550,9 @@ export class GuiDaemon {
       // 三态铸形在投影器，POST /ask/:pid/reply 内部方法同源）
       createSession: (root, o) => this.createSession(root, o),
       getSession: (id) => this.sessions.get(id),
+      // ⑨ 铸壳前 journal 反查（2026-12-10 用户实测「幻影通道组」根修）：GUI attach-by-id 已收编
+      // 旧 journal 时直用，不再铸 sunx 壳（壳出生即铸档，弃壳留残档）
+      getSessionByJournal: (journalId) => this.runtimeByJournal(journalId),
       attach: (id, journalId) => this.attach(id, journalId),
       releaseSession: (id) => this.releaseSession(id),
       activeSessionId: () => this.activeId(),
@@ -516,6 +669,46 @@ export class GuiDaemon {
       watchProject: (root) => this.watchProjectRoot(root),
       unwatchProject: (root) => this.unwatchProjectRoot(root),
       scheduleCreate: this.scheduleCreateSeam,
+      // 落点解析（2026-11-21 用户裁定「SUNX/通道能够自己创建定时任务」）：sunx 实例=发本实例；
+      // 通道绑定会话=发本绑定聊天（含平台快照供 GUI 图标）；普通会话=undefined 即 project
+      scheduleTargetFor: (sessionId) => {
+        // 身份形态（2026-12-07 用户确认设计）：只回「我是谁」，落点由工具 target 参数决定——
+        // sunx/通道恒发自己；project 缺省每次新建，显式 target:'self' 才发当前会话
+        const sess = this.sessions.get(sessionId);
+        if (sess === undefined) return undefined;
+        if (sess.sessionKind === 'sunx') {
+          const jid = sess.attachedJournalId;
+          if (jid === undefined) return undefined;
+          const gid = sess.opts.groupId;
+          return {
+            kind: 'sunx',
+            journalId: jid,
+            ...(gid !== undefined && gid !== '' ? { groupId: gid } : {}),
+            ...(sess.sessionName !== undefined && sess.sessionName !== '' ? { label: sess.sessionName } : {}),
+          };
+        }
+        const binding = [...this.channelsBindings.all()].find((b) => b.sessionId === sessionId);
+        if (binding !== undefined) {
+          const i = binding.key.indexOf(':');
+          const channelId = i >= 0 ? binding.key.slice(0, i) : binding.key;
+          const chatId = i >= 0 ? binding.key.slice(i + 1) : '';
+          const platform = this.channelsEngine.configOf(channelId)?.platform;
+          const chatTitle =
+            binding.chatTitle ?? (sess.opts.channelMeta !== undefined ? sess.opts.channelMeta.chatId : '') ?? '';
+          return {
+            kind: 'channel',
+            channelId,
+            chatId,
+            ...(platform !== undefined ? { platform } : {}),
+            ...(chatTitle !== '' ? { label: chatTitle } : {}),
+          };
+        }
+        const jid = sess.attachedJournalId;
+        if (jid === undefined) return { kind: 'project' }; // 未铸档：'self' 会报 INVALID_ARG
+        let title = sess.sessionName ?? '';
+        if (title === '') title = readSessionMeta(sess.dataDir, jid).title ?? '';
+        return { kind: 'project', journalId: jid, ...(title !== '' ? { label: title } : {}) };
+      },
       // send_channel_message 接缝(spec §6;2026-11-23 用户裁定「补上 send_channel_message」):
       // 按 sessionId 产出通道推送出口——引擎绑定反查投递(未绑定=false,工具报 not_bound)
       channelSendFor: (sessionId) => ({
@@ -525,10 +718,14 @@ export class GuiDaemon {
       // 按 sessionId 产出枚举/投递出口——daemon 会话表（活实例判据）+ sunx 域容器（名称/品行/活动）
       sunxPeersFor: (sessionId) => ({
         list: async () => listSunxPeers(this.sessions, sessionId),
-        send: async (to, text) =>
+        send: async (to, text, sendOpts) =>
           deliverSunxPeerMessage(this.sessions, sessionId, to, text, {
             // 未在座实例投递=先 attach 开座（与点侧栏 SUNX 行同一重开链）
             ensureLive: (jid) => this.attachSunxRuntime(jid, { activate: false }).ok,
+            // 发送方滑动窗限流（2026-12-07 用户裁定）——超窗错误模型面可读
+            rateGuard: this.peerRateGuard,
+            // realtime=true 透传（2026-12-07 用户裁定）：目标忙/有排队强制阻断，回执带排队元数据
+            ...(sendOpts?.realtime !== undefined ? { realtime: sendOpts.realtime } : {}),
           }),
       }),
       // 定时分派清单接缝（2026-11-25 用户裁定④「定时任务也要在任务状态中显示,显示何时执行」）:
@@ -538,6 +735,9 @@ export class GuiDaemon {
           .list()
           .filter((j) => j.enabled && j.ended !== true && j.root === root && j.nextRunAt !== null)
           .map((j) => ({ name: j.name, nextRunAt: j.nextRunAt })),
+      // 远程连接池（Task 6,spec §7）：ssh:// root 建会话时经 backendForRoot 解析 SshBackend——
+      // 未连接中文报错转 400,不静默回退本地执行
+      remotePool: this.remotePool,
 
     };
   }
@@ -573,6 +773,7 @@ export class GuiDaemon {
    *  幂等，同 root 已监听则跳过）。返回是否真实挂载（create 面据此决定是否广播 skills 帧——
    *  无 `.sunshinex` 的纯新目录不产假帧） */
   private watchProjectRoot(root: string): boolean {
+    if (isRemoteRoot(root)) return false; // 远程形态不挂(spec §7 治理清单:无热重载,登记演进——显式短路)
     if (!fs.existsSync(path.join(root, '.sunshinex'))) return false;
     this.watcher.watchProject(root);
     return true;
@@ -675,6 +876,21 @@ export class GuiDaemon {
       sessions: this.sessions,
       activeSessionId: () => this.activeId(),
       releaseSession: (id) => this.releaseSession(id),
+    };
+  }
+
+  /** /remote 运维面触点面（Task 10，scheduleHandlerIo/channelsHandlerIo 同模式 getter）：send/
+   *  readJson 复用 daemon 单点；hosts=HostStore 单例注入（T7 硬约束——禁另建实例；假池且未注
+   *  remoteHostStore 时 undefined→handlers 400「面未装配」，T6「假池不读档案」语义保留）；pool
+   *  走 RemoteBackendPool 结构面（stateOf/discard 为可选扩面，真池 ConnectionPool 恒有）；broadcast=
+   *  变更后 config-changed remote-hosts 帧直发（GUI 重拉主机清单，schedules/channels 先例） */
+  private get remoteHandlerIo(): RemoteHostsHandlerIo {
+    return {
+      send: (res, status, body) => this.send(res, status, body),
+      readJson: (req, cap) => this.readJson(req, cap),
+      hosts: this.remoteHosts,
+      pool: this.remotePool,
+      broadcast: () => this.broadcastFrame({ kind: 'config-changed', resource: 'remote-hosts', scope: 'global', root: null }),
     };
   }
 
@@ -832,6 +1048,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 通道引擎布防（channels Task 8）：帧订阅先挂 → 配置调和起座（engine.start 内序）——mock/平台
     // 适配器入站自此可达完整会话栈（createSession/submit/steer 同 lifecycleIo 单点）
     this.channelsEngine.start();
+    // sunx 舰队启动即活跃（2026-12-03 用户裁定「应用重启时，所有的sunx都是处于活跃状态」）：
+    // 容器全域后台开座（activate:false 不抢 GUI 当前页）——中断恢复轮/会话内自声明定时唤醒/
+    // 群 @ 与对等投递自此免点击自动执行
+    this.activateSunxFleet();
     // 归档保留期清扫器布防（2026-11-21 spec §4）：schedule 引擎之后——错过窗口（≥24h 未扫）即刻
     // 补扫，否则 5 分钟首扫，此后每 24h；在座会话跳过（runtime 表按 attachedJournalId 反查）
     this.retentionSweeper = new RetentionSweeper({
@@ -912,12 +1132,23 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 0b) 全会话在跑 run 即刻中止（并发）：与单会话序同理——悬挂 run 的 promise 会拖住事件循环/测试
     //    收口；每会话有界等待 2s（Promise.all 并发不叠加）
     await Promise.all([...this.sessions.values()].map((s) => s.abortAndSettle()));
+    // 0b+) 缓冲 journal 收口（4A-4）：先 await 在飞异步 appendFile 链（严格保序落地），再同步兜底
+    //    排空残余块——abort settle 途中的收尾行（done/error 轮尾即批+settle 沉淀）不因批量窗丢失
+    await Promise.all([...this.sessions.values()].map((s) => s.flushJournal()));
+    for (const rt of this.sessions.values()) rt.flushJournalSync();
     // 0c) pty 全量插杀（G8b T3，teardown 插杀处之二）：逐会话 killAllFor 覆盖全部条目（owner 恒为
     //     会话 id——daemon 持 manager、session.ts 不引 pty 的 serve 分层面）。kill 同步注销，exit 帧
-    //     异步送达在线 pty WS（尽力投递，网络面下一拍收口）；防孤儿 conpty 拖住 daemon close
+    //     异步送达在线 pty WS（尽力投递，网络面下一拍收口）；防孤儿 conpty 拖住 daemon close。
+    //     Task 10 收口序裁定:**先于 remotePool.close()**——池拆线会令远程 pty 通道（ssh2 channel）
+    //     异步 exit 注销,注销条目不进 allReplays/replaysFor 收存面;先 seal（replay 落盘+回种源）后
+    //     拆池,远程终端的尾屏才不丢（本地 pty 先杀与池无交互,序不变）
     for (const [id, rt] of [...this.sessions.entries()]) {
       this.sealAndKillPtyFor(id, rt.attachedJournalId);
     }
+    // 远程连接池收口（Task 6,Task 10 收口序后移至此）:拆协议会话(exec 通道 end→远程 server stdin
+    // EOF 自杀)+断 ssh2 Client——在跑 run 的在途 execWait 由协议会话断链路径 reject(EXEC_FAILED)
+    // （0b 步已先中止,此处是残余兜底）;远程 pty 通道随 Client end 异步收口（replay 已 seal）
+    this.remotePool.close();
     // 1) WS 面先收（daemon-ws hub.close：停 ping 计时器，逐连接 1001 Going Away 后 wss.close，
     //    pty 专用 WS 同拍退场）——先于 HTTP server close，升级连接与请求连接同序退场，server close
     //    时无存活的升级套接字拖尾
@@ -963,6 +1194,22 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     }
   }
 
+
+  /** 4C-3 探针收编（spec §5.3）：SUNSHINEX_PERF_PROBE=1 才建事件循环延迟直方图（resolution 20ms，
+   *  ctor 首 enable——按需采样经 GET /debug/perf 暴露 p50/p95/p99/max）；未开环境变量=零对象创建、
+   *  零定时器、路由也不注册（404 原样）。字段声明先于 routes（字段初始化按声明序，条件路由读本值）。
+   *  直方图为进程生命周期累计（不分会话/时间窗）——M2 实测取干净窗口前先重启 daemon。
+   *  两条触发式升级门（spec §5.3 原文——第五期是否开启严格按实测数据决定，避免过度设计）：
+   *  - M1（子智能体 .jsonl 落盘内容合并）：Phase 4A–4C 全部上线后，重度多子智能体会话仍出现
+   *    单 .jsonl 文件体积 > 50MB，或切会话/重连 shadowEvents 水合耗时 P95 > 500ms ⇒ 升级方向：
+   *    参照主链 seg 落盘机制，将子智能体高频 token/reasoning 在 journal 侧合并为段级/周期增量行。
+   *  - M2（daemon 迁出 Electron 主进程至 utilityProcess）：Phase 4A–4C 全部上线后，开启
+   *    SUNSHINEX_PERF_PROBE=1 在大仓 + 多后台子智能体并发场景下实测 Electron 主进程事件循环
+   *    延迟 P99 仍 > 100ms（本探针即其采样源），或仍出现肉眼可感知的窗口拖拽/托盘/IPC 卡顿
+   *    ⇒ 升级方向：daemon 宿主迁 Electron utilityProcess，主进程仅保留窗口、托盘与轻量 IPC 转发。 */
+  private readonly perfDelay: IntervalHistogram | undefined = process.env.SUNSHINEX_PERF_PROBE === '1'
+    ? monitorEventLoopDelay({ resolution: 20 })
+    : undefined;
 
   /** 内部路由表（T1 会话中心：会话维端点 + 裸端点激活别名；G2 /snapshot、G3 /steer 平移）；
    *  静态资源走 dispatch 的 GET 兜底分支，不占路由表 */
@@ -1037,6 +1284,14 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/workspace/create', auth: true, run: (req, res) => this.handleWorkspaceCreate(req, res) },
     // 移除工作区(2026-10-23):slug 入隐藏档,仅摘出侧栏;数据保留,重新 create 即原地加回
     { method: 'POST', path: '/workspace/hide', auth: true, run: (req, res) => this.handleWorkspaceHide(req, res) },
+    // 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」)
+    { method: 'POST', path: '/workspace/delete', auth: true, run: (req, res) => this.handleWorkspaceDelete(req, res) },
+    // 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
+    // sessions=count+标题,channels=配置指向该 root 的通道名
+    { method: 'GET', path: '/workspace/refs', auth: true, run: async (req, res) => workspaceHandlers.handleWorkspaceRefs(this.workspaceIo, req, res) },
+    // 项目显示名别名(2026-12-06 项目选择器 rename 面):workspace.json name 键置/摘——纯显示层,
+    // slug/root/路径/数据档不动;成功即 config-changed('workspaces')全局帧广播(侧栏重拉)
+    { method: 'POST', path: '/workspaces/rename', auth: true, run: (req, res) => this.handleWorkspaceRename(req, res) },
     // G14.69 原生选择定位:浏览器态 showDirectoryPicker 拿不到绝对路径——GUI 在所选目录落标记
     // 文件,daemon 全盘 BFS 找标记即得绝对路径(限时/噪声目录跳过/roots 可覆写供测试)
     { method: 'POST', path: '/workspace/locate', auth: true, run: (req, res) => this.handleWorkspaceLocate(req, res) },
@@ -1087,6 +1342,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // （未知域/坏 id/根缺场）/INVALID_STATE→409（在座运行中竞争）；200 {ok,sessionId,root}（并置激活）。
     // GUI 侧 Task 3 切数据源——本端点为 connection.attachSunx 封装的就绪面
     { method: 'POST', path: '/sunx/attach', auth: true, run: (req, res) => this.handleSunxAttach(req, res) },
+    // 会话 chip 直达重开链（2026-12-09）：POST /sessions/attach-by-id {journalId}——在座热命中直接激活，
+    // 否则三容器（sunx/projects/channels）+ SUNSHINEX_DATA_DIR 自动寻址建壳并 attach，跨项目/远程/SUNX/通道统一入口
+    { method: 'POST', path: '/sessions/attach-by-id', auth: true, run: (req, res) => this.handleAttachById(req, res) },
     // GET /sunx/sessions（2026-11-15 sunx P3 Task 3 数据源改向）：sunx 域容器全域枚举——GUI SUNX
     // 组/总览页数据源单点（宿主 /sessions 聚合不再过路 sunx）
     { method: 'GET', path: '/sunx/sessions', auth: true, run: async (_req, res) => this.handleSunxSessions(res) },
@@ -1121,6 +1379,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 2026-10-27 欢迎页全局草稿:App 级文件读（注册工作区根信任域,不绑会话;handler 同步,async 包一层
     // 适配 Route.run 的 Promise<void> 契约——f08cbd6 带伤入库,HEAD tsc 不通,技术债轮补直）
     { method: 'GET', path: '/app/file', auth: true, run: async (req, res) => fileHandlers.handleAppFile(this.fileIo, req, res) },
+    // 侧栏「此电脑」浏览树（2026-12-09 用户裁定「侧栏本地和远程的目录都能打开」）：root 寻址不绑
+    // 会话——本地形态缺省 homedir、ssh:// root 走通道远端面（handleTreeRemote 复用）；行携带 abs
+    // 绝对路径（GUI 开签免二次拼接，见 handleAppTree）
+    { method: 'GET', path: '/app/tree', auth: true, run: async (req, res) => fileHandlers.handleAppTree(this.fileIo, req, res) },
     // G4 挂起回执面：pid 为 daemon 级挂起票据（会话无关路由——pid 本身寻址，无会话维前缀）
     { method: 'POST', path: '/approval/:pid', auth: true, run: (req, res, p) => this.handleApprovalReply(req, res, p.pid) },
     { method: 'POST', path: '/ask/:pid/reply', auth: true, run: (req, res, p) => this.handleAskReply(req, res, p.pid) },
@@ -1131,11 +1393,13 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/sessions', auth: true, run: async (req, res) => this.handleSessions(req, res) },
     { method: 'GET', path: '/sessions/recent', auth: true, run: async (_req, res) => this.handleSessionsRecent(res) },
     { method: 'GET', path: '/commands', auth: true, run: async (_req, res) => this.send(res, 200, { ...listCommands(), supported: COMMAND_SUPPORT }) },
-    // G14.113 分支清单/切换(欢迎页分支选择弹窗;root 必传 query/body)
+    // G14.113 分支清单/切换(欢迎页分支选择弹窗;root 必传 query/body)。
+    // root 入参统一经 rootArg(Task 9):远程形态保 ssh:// URI 原样(session-changes 路由单点按
+    // URI 判定+拆远端路径;path.resolve 会把 URI 揉成本地杂交串),本地维持 resolve 归一(既有语义)
     { method: 'GET', path: '/git/branches', auth: true, run: async (req, res) => {
         const root = urlOf(req).searchParams.get('root') ?? '';
         if (root === '') return this.send(res, 400, { error: 'root query param required' });
-        this.send(res, 200, await gitBranches(path.resolve(root)));
+        this.send(res, 200, await gitBranches(this.rootArg(root)));
       } },
     // 新建分支不切换(2026-11-10 用户裁定「欢迎页创建分支只创建」)
     { method: 'POST', path: '/git/branch-create', auth: true, run: async (req, res) => {
@@ -1143,7 +1407,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
         const b = parsed.body as { root?: unknown; branch?: unknown };
         if (typeof b.root !== 'string' || typeof b.branch !== 'string') return this.send(res, 400, { error: 'root and branch required' });
-        const r = await createBranch(path.resolve(b.root), b.branch);
+        const r = await createBranch(this.rootArg(b.root), b.branch);
         if (!r.ok) return this.send(res, r.error.code === 'BRANCH_NAME' ? 400 : 409, { error: r.error.message, code: r.error.code });
         this.send(res, 200, { ok: true });
       } },
@@ -1154,7 +1418,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
         const b = parsed.body as { root?: unknown };
         if (typeof b.root !== 'string' || b.root === '') return this.send(res, 400, { error: 'root required' });
-        const r = await fetchRemoteBranches(path.resolve(b.root));
+        const r = await fetchRemoteBranches(this.rootArg(b.root));
         // 非 git 根 400 语义错;其余(引用枚举失败)409 可读错——远程不可达只降级 warning 不整单失败
         if (!r.ok) return this.send(res, r.error.code === 'NOT_GIT' ? 400 : 409, { error: r.error.message, code: r.error.code });
         this.send(res, 200, { ok: true, fetched: r.value.fetched, ...(r.value.warning !== undefined ? { warning: r.value.warning } : {}) });
@@ -1165,7 +1429,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         const root = q.get('root') ?? '';
         const branch = q.get('branch') ?? '';
         if (root === '' || branch === '') return this.send(res, 400, { error: 'root and branch query params required' });
-        const r = await branchDiffStat(path.resolve(root), branch);
+        const r = await branchDiffStat(this.rootArg(root), branch);
         if (!r.ok) return this.send(res, r.error.code === 'NOT_GIT' ? 404 : 400, { error: r.error.message, code: r.error.code });
         this.send(res, 200, r.value);
       } },
@@ -1173,7 +1437,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/workspace/files', auth: true, run: async (req, res) => {
         const root = urlOf(req).searchParams.get('root') ?? '';
         if (root === '') return this.send(res, 400, { error: 'root query param required' });
-        const idx = await workspaceFiles(path.resolve(root));
+        const idx = await workspaceFiles(this.rootArg(root));
         this.send(res, 200, { files: idx.files, dirs: idx.dirs });
       } },
     // Web 标签页名/站标(2026-10-25 用户报障「页签只显 host+地球图标」):iframe 跨域拒访,页名/
@@ -1190,7 +1454,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         const branch = (parsed.body as { branch?: unknown }).branch;
         const create = (parsed.body as { create?: unknown }).create === true;
         if (typeof root !== 'string' || typeof branch !== 'string') return this.send(res, 400, { error: 'root and branch required' });
-        const r = await checkoutBranch(path.resolve(root), branch, create);
+        const r = await checkoutBranch(this.rootArg(root), branch, create);
         // DIRTY_TREE=未提交改动阻断切换:409 带 code,前端弹「提交并切换」确认(2026-11-09 用户裁定)
         if (!r.ok) return this.send(res, r.error.code === 'DIRTY_TREE' ? 409 : 400, { error: r.error.message, code: r.error.code });
         this.send(res, 200, { ok: true });
@@ -1201,7 +1465,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         const b = parsed.body as { root?: unknown; branch?: unknown; create?: unknown; message?: unknown };
         if (typeof b.root !== 'string' || typeof b.branch !== 'string') return this.send(res, 400, { error: 'root and branch required' });
         const message = typeof b.message === 'string' && b.message.trim() !== '' ? b.message : `chore: commit pending changes before switching to ${b.branch}`;
-        const r = await commitAndCheckout(path.resolve(b.root), b.branch, b.create === true, message);
+        const r = await commitAndCheckout(this.rootArg(b.root), b.branch, b.create === true, message);
         if (!r.ok) return this.send(res, 400, { error: r.error.message, code: r.error.code });
         this.send(res, 200, { ok: true });
       } },
@@ -1357,6 +1621,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/settings/skills', auth: true, run: async (req, res) => this.handleSkillsGet(req, res) },
     // 学习技能删除面(2026-10-31 GUI 学习技能页签/TUI /skills-rm 共用)
     { method: 'GET', path: '/settings/skills/body', auth: true, run: async (req, res) => configHandlers.handleSkillsBodyGet(this.configIo, req, res) },
+    // 技能 chip 点击定位(2026-12-10):与装配面 loadSkills 同一优先级链,返回当前真正生效的文件
+    { method: 'GET', path: '/settings/skills/resolve', auth: true, run: async (req, res) => configHandlers.handleSkillResolveGet(this.configIo, req, res) },
     { method: 'POST', path: '/settings/skills/rm', auth: true, run: async (req, res) => configHandlers.handleSkillsRemove(this.configIo, req, res) },
     { method: 'GET', path: '/settings/memory-stats', auth: true, run: async (req, res) => this.handleMemoryStatsGet(req, res) },
     // 2026-10-26 插件面：两级装载清单视图（loadEffectivePlugins 可视化，manifest/启用态/平台/装配
@@ -1370,6 +1636,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'PUT', path: '/settings/providers/op', auth: true, run: (req, res) => this.handleProvidersOp(req, res) },
     // 提供方连通探测(2026-11-17 用户裁定「模型列表加测试链接图标」):GET {baseUrl}/models,零 token
     { method: 'POST', path: '/settings/providers/probe', auth: true, run: async (req, res) => configHandlers.handleProvidersProbe(this.configIo, req, res) },
+    // 桌面语音输入(2026-12-05):录音 base64 → 厂商 /audio/transcriptions 代理(transcribe.ts 单点;
+    // 密钥恒 daemon 侧出站零回显;配置=语义键 transcribeProvider/transcribeModel)
+    { method: 'POST', path: '/transcribe', auth: true, run: async (req, res) => this.handleTranscribe(req, res) },
     { method: 'PUT', path: '/settings/permissions/op', auth: true, run: (req, res) => this.handlePermissionsOp(req, res) },
     // 通道面（channels Task 9，spec §2/§8.3）：/settings/channels 结构化键写面（全局豁免单档——
     // 带 root 400/warnings 非空 400；写后 applyConfigs 热生效 + config-changed 直发，configIo 薄委托）
@@ -1405,6 +1674,15 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       this.watcher.suppress('settings', 'global', null);
       this.broadcastFrame({ kind: 'config-changed', resource: 'settings', scope: 'global', root: null });
     }) },
+    // 远程主机运维面（Task 10，spec 2026-11-24 远程工作区 SSH §4/§8）：主机 CRUD + 连接测试 +
+    // 远程目录浏览——GUI Task 11-13 数据源。handler 薄层经 remoteHandlerIo 取 HostStore 单例
+    // （T7 硬约束）与池结构面；写面成功 broadcast config-changed remote-hosts 帧（GUI 重拉）
+    { method: 'GET', path: '/remote/hosts', auth: true, run: async (_req, res) => remoteHandlers.handleHostsList(this.remoteHandlerIo, res) },
+    { method: 'POST', path: '/remote/hosts', auth: true, run: async (req, res) => remoteHandlers.handleHostsCreate(this.remoteHandlerIo, req, res) },
+    { method: 'PATCH', path: '/remote/hosts/:id', auth: true, run: async (req, res, p) => remoteHandlers.handleHostsUpdate(this.remoteHandlerIo, req, res, p.id) },
+    { method: 'DELETE', path: '/remote/hosts/:id', auth: true, run: async (_req, res, p) => remoteHandlers.handleHostsDelete(this.remoteHandlerIo, res, p.id) },
+    { method: 'POST', path: '/remote/hosts/:id/test', auth: true, run: async (_req, res, p) => remoteHandlers.handleHostsTest(this.remoteHandlerIo, res, p.id) },
+    { method: 'GET', path: '/remote/dirpicker', auth: true, run: async (req, res) => remoteHandlers.handleRemoteDirpicker(this.remoteHandlerIo, req, res) },
     // 裸端点 = 激活会话别名（G3 兼容裁定：G2 gui 面不破，v1.x 移除）；无 active 409
     { method: 'POST', path: '/submit', auth: true, run: (req, res) => this.handleSubmit(req, res, undefined) },
     { method: 'POST', path: '/steer', auth: true, run: (req, res) => this.handleSteer(req, res, undefined) },
@@ -1413,7 +1691,36 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 远程暴露五端点（D119 批3 外提 serve/expose-handlers 单点）：exchange 单消费槽接管+status/enable/
     // disable/token-refresh 四薄委托——io getter 每请求取当帧触点面（槽位/token 随路由变更即时生效）
     ...exposeRoutes(() => this.exposeHandlerIo),
+    // 4C-3 探针收编（spec §5.3）：仅 SUNSHINEX_PERF_PROBE=1 时注册的内部调试口（鉴权同会话维
+    // 端点 auth:true——既有约定恒验除 healthz）；未开环境变量不注册（404 原样，零对象/零定时器）。
+    // journal.bufferedSessions=常量 0（评审裁定口径）：暂无廉价导出的缓冲席统计（buffered journal
+    // 批写面均为档实例私有态，外提全局计数非「trivially available」），按 brief 允许的 0 占位——
+    // 将来落地计数源时此处单点换真值。M1/M2 升级门阈值逐字注记见 perfDelay 字段注
+    ...(this.perfDelay !== undefined ? [{
+      method: 'GET',
+      path: '/debug/perf',
+      auth: true,
+      run: async (_req: http.IncomingMessage, res: http.ServerResponse): Promise<void> =>
+        this.send(res, 200, { eventLoop: this.eventLoopPerfMs(), journal: { bufferedSessions: 0 } }),
+    }] : []),
   ];
+
+  /** /debug/perf 采样面（4C-3）：直方图按需读数——p50/p95/p99/max 换算 ns→ms（3 位小数），
+   *  mean/stddev 附加可选；路由仅在探针开启时注册，此处 undefined 分支不可达（防御性全零）。
+   *  mean/stddev 在零样本直方图上为 NaN——Number.isFinite 护栏归零，保证响应数值面 total */
+  private eventLoopPerfMs(): { p50Ms: number; p95Ms: number; p99Ms: number; maxMs: number; meanMs: number; stddevMs: number } {
+    const nsToMs = (ns: number): number => Math.round((ns / 1e6) * 1000) / 1000;
+    const h = this.perfDelay;
+    if (h === undefined) return { p50Ms: 0, p95Ms: 0, p99Ms: 0, maxMs: 0, meanMs: 0, stddevMs: 0 };
+    return {
+      p50Ms: nsToMs(h.percentile(50)),
+      p95Ms: nsToMs(h.percentile(95)),
+      p99Ms: nsToMs(h.percentile(99)),
+      maxMs: nsToMs(h.max),
+      meanMs: Number.isFinite(h.mean) ? nsToMs(h.mean) : 0,
+      stddevMs: Number.isFinite(h.stddev) ? nsToMs(h.stddev) : 0,
+    };
+  }
 
   /** 路由匹配（段参数 :name）：段数与字面段全等才命中；参数段解码（失败按字面处理，不命中） */
   private matchRoute(method: string, pathname: string): { route: Route; params: Record<string, string> } | undefined {
@@ -1919,6 +2226,18 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     configHandlers.handleSettingsGet(this.configIo, req, res);
   }
 
+  /** POST /transcribe（2026-12-05 桌面语音输入）：录音 base64 → 厂商 /audio/transcriptions 代理。
+   *  音频体量大（wav 16kHz≈32KB/s，上限 120s≈3.8MB → base64 ≈5MB），读体上限 16MB（图片随行
+   *  32MB 同款放宽先例）；核心解析/出站在 serve/transcribe 单点（deps 注入可单测） */
+  private async handleTranscribe(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const parsed = await this.readJson(req, 16 * 1024 * 1024);
+    if (!parsed.ok) {
+      this.send(res, parsed.status, { error: parsed.error });
+      return;
+    }
+    await handleTranscribeRequest((r, status, body) => this.send(r, status, body), res, parsed.body);
+  }
+
   private async handleSettingsPut(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     await configHandlers.handleSettingsPut(this.configIo, req, res);
   }
@@ -2072,6 +2391,14 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     };
   }
 
+  /** git/workspaces 裸端点 root 入参(Task 9 路由单点配套):远程形态保 ssh:// URI 原样——
+   *  session-changes/file-handlers 的路由判定单点按 URI 判「远端/本地」并拆远端 path 段,本地
+   *  path.resolve 会把 URI 揉成 `<cwd>\ssh:\...` 杂交串(git 全家桶静默空的根因之一);本地维持
+   *  resolve 归一(既有语义字节不变)。 */
+  private rootArg(root: string): string {
+    return isRemoteRoot(root) ? root : path.resolve(root);
+  }
+
   // ---------- D31 批3 分域：工作区面迁 workspace-handlers.ts（io 两面）、pty 面迁 pty-handlers.ts
   //  （io 五面，ptyId 铸造经 nextPtyId 回调持守类内单调 seq）、memory 两处理器并入 config-handlers ——
   //  本类保留路由表与薄委托，行为零变化（daemon.test 为锚） ----------
@@ -2086,7 +2413,46 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       afterCreate: (root) => {
         if (this.watchProjectRoot(root)) this.broadcastFrame({ kind: 'config-changed', resource: 'skills', scope: 'project', root });
       },
+      // 改名成功广播(2026-12-06 项目显示名别名面):config-changed 'workspaces' 全局帧(侧栏重拉
+      // 清单)——remote-hosts 直发同形态(scope global/root null;清单是全局面,非单项目 skills 帧)
+      afterRename: () => {
+        this.broadcastFrame({ kind: 'config-changed', resource: 'workspaces', scope: 'global', root: null });
+      },
+      // Task 7 远程注册面两访问器(最小面裁定见 workspace-handlers.ts 头注):remoteHost=档案查
+      // (注册 enabled 门+清单 hostName 共用);remoteStat=一次性通道 stat(ensure/release 配对在
+      // remoteStatFor 收口,handler 侧不碰连接管理)
+      remoteHost: (hostId) => {
+        const h = this.remoteHosts?.get(hostId);
+        return h === undefined ? undefined : { name: h.name, enabled: h.enabled };
+      },
+      remoteStat: (hostId, p) => this.remoteStatFor(hostId, p),
+      // 通道配置投影(2026-12-08 项目引用面 /workspace/refs 数据源):loadChannels 全局档单点,
+      // root==='auto'(聊天专属域)=不指向任何项目,折 undefined 过滤
+      channelRoots: () => loadChannels().value.map((c) => ({ id: c.id, name: c.name ?? '', platform: c.platform, root: c.root === 'auto' ? undefined : c.root })),
     };
+  }
+
+  /** 注册面一次性 stat(Task 7):真池 ensure/release 配对(引用计数短暂 +1,stat 后即还——挂会话
+   *  生死的全生命周期引用归 serve 路由任务,不经此面);假池无 ensure(RemoteBackendPool 结构面,
+   *  T6 测试假件)回 channelIfReady 同步取值兜底(refs 恒 0,无 idle-close 副作用——T6 偏差 2 同
+   *  语义)。失败一律 {ok:false, error:中文}:档案不存在/已禁用(ensure 前置门)与连接失败
+   *  (normalizeSSHConnectError 归一化)都由 HTTP 400 透传;sftpStat 本身不抛(缺档回 null)。 */
+  private async remoteStatFor(hostId: string, p: string): Promise<{ ok: true; isDirectory: boolean } | { ok: false; error: string }> {
+    if (this.remotePool.ensure === undefined) {
+      const ch = this.remotePool.channelIfReady(hostId);
+      if (ch === undefined) return { ok: false, error: `远程主机未连接(${hostId}):请先连接该远程主机后再注册远程工作区` };
+      return { ok: true, isDirectory: (await ch.sftpStat(p))?.isDirectory === true };
+    }
+    try {
+      const ch = await this.remotePool.ensure(hostId);
+      try {
+        return { ok: true, isDirectory: (await ch.sftpStat(p))?.isDirectory === true };
+      } finally {
+        this.remotePool.release?.(hostId); // ensure/release 结构上成对;缺 release 的畸形假件不崩(引用记账让位于稳态)
+      }
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
   }
 
   private get ptyIo(): PtyHandlerIo {
@@ -2108,6 +2474,14 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   private async handleWorkspaceHide(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     await workspaceHandlers.handleWorkspaceHide(this.workspaceIo, req, res);
+  }
+
+  private async handleWorkspaceDelete(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    await workspaceHandlers.handleWorkspaceDelete(this.workspaceIo, req, res);
+  }
+
+  private async handleWorkspaceRename(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    await workspaceHandlers.handleWorkspaceRename(this.workspaceIo, req, res);
   }
 
   private handleWorkspaces(res: http.ServerResponse): void {
@@ -2215,12 +2589,12 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     await sessionHandlers.handleBranch(this.sessionIo, req, res, id, kind);
   }
 
-  private handleSessionsRecent(res: http.ServerResponse): void {
-    sessionHandlers.handleSessionsRecent(this.sessionIo, res);
+  private async handleSessionsRecent(res: http.ServerResponse): Promise<void> {
+    await sessionHandlers.handleSessionsRecent(this.sessionIo, res);
   }
 
-  private handleSessions(req: http.IncomingMessage, res: http.ServerResponse): void {
-    sessionHandlers.handleSessions(this.sessionIo, req, res);
+  private async handleSessions(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    await sessionHandlers.handleSessions(this.sessionIo, req, res);
   }
   private handleSunxSessions(res: http.ServerResponse): void {
     sessionHandlers.handleSunxSessions(this.sessionIo, res);
@@ -2258,13 +2632,22 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     this.send(res, 200, { ok: true });
   }
 
+  /** 群详情 rev 记账器（4B-3）：详情响应带单调整数 rev——GUI 轮询先比 rev 相等即 O(1) 短路
+   *  （不 setState 不全量 stringify）。指纹=rebuild 详情的同一批输入（群记录+成员行全部可见字段）,
+   *  任何 detail 可见变更（改名/成员进出/归档/运行态起落/ask 挂起增减/runs·steps 推进）指纹必变
+   *  ⇒ rev 自增;静止轮询 rev 原值。 */
+  private readonly groupDetailRevs = new GroupDetailRevTracker();
+
   private handleSunxGroupDetail(res: http.ServerResponse, id: string): void {
     const group = groupById(id);
     if (group === undefined) return this.send(res, 404, { error: 'group not found' });
+    const members = listGroupMembers(id, this.sessions);
+    const rev = this.groupDetailRevs.revOf(id, groupDetailFingerprint(group, members));
     this.send(res, 200, {
       group,
-      members: listGroupMembers(id, this.sessions),
+      members,
       owner: { id, name: '群主', kind: 'group' },
+      rev,
     });
   }
 
@@ -2493,6 +2876,54 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     return lifecycle.attachSunxIn(this.lifecycleIo, journalId, opts);
   }
 
+  /**
+   * sunx 舰队启动活跃扫（2026-12-03 用户裁定「应用重启时，所有的sunx都是处于活跃状态」）：
+   * boot 序（通道引擎起座后）扫 sunx 域容器逐域 listSessions，非归档档逐个后台开座
+   * （attachSunxIn {activate:false}——与群 fan-out/对等投递同链）。attach 全链自带中断恢复轮
+   * （板自愈/台账孤儿/未决挂起素材→R9 重估起跑）、定时调度重布防（过期项补发一次）、群 @ 与
+   * 对等投递接缝——重启后免点击自动执行。归档档跳过：归档=用户收起，且 retention 清扫按
+   * archived 判据清档，活跃扫不得隔挡其保留期清除。尽力而为纪律：单实例失败（根已删/版本
+   * 拒载/档损坏）计数继续不击穿启动；全空容器静默（零 sunx 常态）。
+   */
+  private activateSunxFleet(): void {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(sunxContainerDir(), { withFileTypes: true });
+    } catch {
+      return; // 容器缺席=零 sunx，合法空态
+    }
+    let attached = 0;
+    let archived = 0;
+    let failed = 0;
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      let rows;
+      try {
+        rows = listSessions(path.join(sunxContainerDir(), ent.name, 'data'));
+      } catch {
+        failed += 1;
+        continue;
+      }
+      for (const r of rows) {
+        if (r.archived === true) {
+          archived += 1;
+          continue;
+        }
+        if (this.runtimeByJournal(r.id) !== undefined) continue; // 已在座（attachSunxIn 收编早退同判）
+        try {
+          const res = this.attachSunxRuntime(r.id, { activate: false });
+          if (res.ok) attached += 1;
+          else failed += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+    }
+    if (attached > 0 || archived > 0 || failed > 0) {
+      console.log(`[daemon] sunx fleet active: attached ${attached}, archived skipped ${archived}, failed ${failed}`);
+    }
+  }
+
   /** POST /sunx/attach {journalId}（2026-11-15 sunx P3 Task 2）：sunx 重开链——薄委托
    *  lifecycle.attachSunxIn（域定位/壳铸造/attach 全链都在单点）；body 形判 400 面与 handleAttach 同口径 */
   private async handleSunxAttach(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -2515,16 +2946,103 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     this.send(res, 200, { ok: true, sessionId: r.value.sessionId, root: r.value.root, kind: 'sunx' });
   }
 
-  private handleFile(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
-    fileHandlers.handleFile(this.fileIo, req, res, id);
+  /** POST /sessions/attach-by-id {journalId}（2026-12-09 会话 chip 点击直达单点）：
+   *  仅凭 journalId 统一打开任意域会话——在座热命中直接激活返回，否则按三容器
+   *  （sunx → projects → channels，及 SUNSHINEX_DATA_DIR 显式重定向兜底）寻址建壳并 attach。 */
+  private async handleAttachById(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const parsed = await this.readJson(req);
+    if (!parsed.ok) {
+      this.send(res, parsed.status, { error: parsed.error });
+      return;
+    }
+    const journalId = (parsed.body as { journalId?: unknown } | null)?.journalId;
+    if (typeof journalId !== 'string' || !validSessionId(journalId)) {
+      this.send(res, 400, { error: 'journalId must be a valid session id' });
+      return;
+    }
+    const live = this.runtimeByJournal(journalId);
+    if (live !== undefined) {
+      this.active = live.id;
+      this.send(res, 200, {
+        ok: true,
+        sessionId: live.id,
+        root: live.root,
+        ...(live.sessionKind !== undefined ? { kind: live.sessionKind } : {}),
+      });
+      return;
+    }
+    if (findSunxJournalOwner(journalId) !== undefined) {
+      const r = this.attachSunxRuntime(journalId);
+      if (!r.ok) {
+        this.send(res, r.error.code === 'INVALID_STATE' ? 409 : 400, { error: r.error.message });
+        return;
+      }
+      this.send(res, 200, { ok: true, sessionId: r.value.sessionId, root: r.value.root, kind: 'sunx' });
+      return;
+    }
+    let targetRoot: string | undefined;
+    const owner = findJournalOwner(projectsRoot(), journalId);
+    if (owner !== undefined) {
+      try {
+        const ws = JSON.parse(fs.readFileSync(path.join(owner.dataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
+        if (typeof ws?.root === 'string' && ws.root.length > 0) targetRoot = ws.root;
+      } catch {
+        // 历史工作区无 workspace.json 时由下方默认锚点兜底
+      }
+      if (targetRoot === undefined && lifecycle.isDefaultWorkspaceSlug(owner.slug)) {
+        targetRoot = lifecycle.defaultScratchRootPath();
+      }
+    }
+    if (targetRoot === undefined) {
+      const chanDataDir = findChannelsJournalOwner(journalId);
+      if (chanDataDir !== undefined) targetRoot = path.dirname(chanDataDir);
+    }
+    if (targetRoot === undefined && process.env.SUNSHINEX_DATA_DIR !== undefined && process.env.SUNSHINEX_DATA_DIR.length > 0) {
+      const envDataDir = path.resolve(process.env.SUNSHINEX_DATA_DIR);
+      if (fs.existsSync(path.join(sessionsDir(envDataDir), `${journalId}.jsonl`))) {
+        try {
+          const ws = JSON.parse(fs.readFileSync(path.join(envDataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
+          if (typeof ws?.root === 'string' && ws.root.length > 0) targetRoot = ws.root;
+        } catch {
+          // 显式数据目录无 workspace.json 时回退默认锚点
+        }
+        targetRoot = targetRoot ?? lifecycle.defaultScratchRootPath();
+      }
+    }
+    if (targetRoot === undefined) {
+      this.send(res, 404, { error: 'unknown session' });
+      return;
+    }
+    const created = this.createSession(targetRoot);
+    if (!created.ok) {
+      this.send(res, 400, { error: created.error.message });
+      return;
+    }
+    const attached = this.attach(created.value.sessionId, journalId);
+    if (!attached.ok) {
+      this.releaseSession(created.value.sessionId);
+      this.send(res, attached.error.code === 'INVALID_STATE' ? 409 : 400, { error: attached.error.message });
+      return;
+    }
+    const finalSess = this.sessions.get(attached.value.sessionId);
+    this.send(res, 200, {
+      ok: true,
+      sessionId: attached.value.sessionId,
+      root: attached.value.root,
+      ...(finalSess?.sessionKind !== undefined ? { kind: finalSess.sessionKind } : {}),
+    });
+  }
+
+  private async handleFile(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+    await fileHandlers.handleFile(this.fileIo, req, res, id);
   }
 
   private handleDiff(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
     fileHandlers.handleDiff(this.fileIo, req, res, id);
   }
 
-  private handleTree(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
-    fileHandlers.handleTree(this.fileIo, req, res, id);
+  private handleTree(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+    return fileHandlers.handleTree(this.fileIo, req, res, id);
   }
 
 

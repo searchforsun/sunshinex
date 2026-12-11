@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { makeTaskBoardTools, TASKBOARD_TOOL_NAMES } from './taskboard-tools';
+import { UNIFIED_ID_RE } from '../../ids';
 import { TaskBoard } from '../../taskboard/board';
 import { TeamStore } from '../../taskboard/store';
 import { AgentTeamRegistry, MemoryAgentTeamStore } from '../../taskboard/team-registry';
@@ -67,7 +68,7 @@ test('工具名全集(TASKBOARD_TOOL_NAMES 随动)与 observation 带板摘要;c
     assert.equal(teamOut.exitCode, 0);
     assert.match(teamOut.stdout, /team "beta" created/);
     const teamId = /teamId=(\S+)/.exec(teamOut.stdout)![1]!;
-    assert.match(teamId, /^team-[a-z0-9][a-z0-9-]*-[a-z0-9]{4}$/);
+    assert.match(teamId, /^team_[0-9a-f]{8}-/, '统一 id(2026-12-08 前缀_UUIDv4)');
     assert.ok(teams.get(teamId) !== undefined, '队注册表含新建队');
     assert.equal(teams.get(teamId)!.name, 'beta');
     const create = tools.find((t) => t.name === 'create_agent_team_task')!;
@@ -78,7 +79,7 @@ test('工具名全集(TASKBOARD_TOOL_NAMES 随动)与 observation 带板摘要;c
     const r = await create.executor({ teamId, title: 'A', spec: 'do A', dependsOn: null, assignee: null, executor: null, retryOf: null });
     assert.equal(r.exitCode, 0);
     const idA = createdId(r.stdout);
-    assert.match(idA, /^task-[a-z0-9][a-z0-9-]*-[a-z0-9]{4}$/, `新方言形态:${idA}`);
+    assert.match(idA, UNIFIED_ID_RE, `统一 id 形态:${idA}`);
     assert.equal(board.snapshot().tasks[idA]!.teamId, teamId);
     await drain();
     const update = tools.find((t) => t.name === 'update_agent_team_task')!;

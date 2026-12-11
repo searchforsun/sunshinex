@@ -48,6 +48,8 @@ const graphCtx = (termination: GraphTermination, state: Record<string, unknown> 
   iteration: 0,
   state,
   tokensUsed: 0,
+  completionUsed: 0, ttftMs: 0, ttftRounds: 0,
+  genMs: 0,
   startedAt: Date.now(),
   termination,
   results: {},
@@ -118,6 +120,8 @@ test('回归矩阵：fork 首帧 = 主链末帧严格前缀 + 尾追（主链↔
       iteration: 0,
       state: { goal: '主链任务' },
       tokensUsed: 0,
+      completionUsed: 0, ttftMs: 0, ttftRounds: 0,
+      genMs: 0,
       startedAt: Date.now(),
       termination: { maxIterations: 4, maxTokens: 100_000, timeoutMs: 60_000 },
     };

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LruMap } from './lru-map';
 import type { Connection } from './connection';
 
 /**
@@ -8,9 +9,39 @@ import type { Connection } from './connection';
  * 直显;本地地址取回成功→dataURL;取回失败(原始图片已删等)→ null=渲染占位图标识(不显破图)。
  * 模块级 memo(键=root+\n+src,内容寻址文件名永不变更):同图跨重渲/跨重挂零重复拉取,
  * 失败结果同样缓存(文件已删不反复打端点)。
+ * 4C-1 双帽:条数 ≤ IMAGES_CACHE_MAX_ENTRIES 且估算字节(dataURL 字符串长度)≤
+ * IMAGES_CACHE_MAX_BYTES——超任一帽在插入面循环淘汰最旧(LruMap 插入序),长会话大图不再
+ * 无界驻留;缓存在解析面透明(命中/淘汰只影响重拉,不改渲染输出)。
  */
-const memo = new Map<string, string | null>();
+/** 条数帽(条) */
+export const IMAGES_CACHE_MAX_ENTRIES = 80;
+/** 字节估算帽:dataURL 字符串长度(UTF-16 code unit 数)——保守估不低估即可 */
+export const IMAGES_CACHE_MAX_BYTES = 24 * 1024 * 1024;
+/** memo 在驻估算字节(dataURL/哨兵串 .length):条数帽淘汰经 onEvict 扣账,字节帽淘汰就地扣账 */
+let bytes = 0;
+/** memo 值恒为串(成功=dataURL;失败=FAILED 哨兵——hook 返回面才以 null 表达) */
+const memo = new LruMap<string, string>(IMAGES_CACHE_MAX_ENTRIES, (_k, v) => {
+  bytes -= v.length;
+});
 const inflight = new Set<string>();
+
+/** 4C-1 测试/诊断探针:条数、在驻估算字节、按键在场判定(不改状态) */
+export function imagesCacheProbe(): { entries: number; bytes: number; has(key: string): boolean } {
+  return { entries: memo.size, bytes, has: (key) => memo.has(key) };
+}
+
+/** 插入单点(then/catch 共用):写入后循环淘汰最旧直至双帽同时成立。**保底最新条**:字节帽
+ *  循环永不淘汰表内唯一条(=刚插入者)——单条即超 24MB 的病态图允许瞬时越帽驻留,否则自逐 →
+ *  in-flight 已释 → 下一次渲染 miss 再拉 → 自逐… 无限重拉/重渲环(Fix Round 1 回归测试实证)。 */
+function memoPut(key: string, value: string): void {
+  bytes += value.length - (memo.peek(key)?.length ?? 0);
+  memo.set(key, value); // 条数帽:超帽淘汰走 onEvict(自动扣字节)
+  while (memo.size > 1 && bytes > IMAGES_CACHE_MAX_BYTES) {
+    const oldest = memo.firstKey() as string;
+    bytes -= (memo.peek(oldest) as string).length;
+    memo.delete(oldest); // 字节帽淘汰=显式 delete(不经 onEvict,上方已扣)
+  }
+}
 
 /** 取回失败哨兵(memo 值;hook 返回面以 null 表达) */
 const FAILED = '\u0000failed';
@@ -42,11 +73,14 @@ export function useResolvedImages(conn: Connection | null, root: string | undefi
       void conn
         .appFile(root, src)
         .then((r) => {
-          memo.set(key, r.type === 'image' && r.mime !== undefined && r.data !== undefined ? `data:${r.mime};base64,${r.data}` : FAILED);
+          inflight.delete(key); // settle 即释(Fix Round 1):被双帽淘汰的键可重走 miss → 重拉,
+          // 否则 in-flight 幽灵永久占位 → 驱逐图永远 ''(消费面回落裸路径=破图)
+          memoPut(key, r.type === 'image' && r.mime !== undefined && r.data !== undefined ? `data:${r.mime};base64,${r.data}` : FAILED);
           setTick((t) => t + 1);
         })
         .catch(() => {
-          memo.set(key, FAILED); // 缺档/端点失败:占位面(原始图片已删也要有标识)
+          inflight.delete(key); // settle 即释(失败同样缓存 FAILED,重渲走 memo 命中不再重拉)
+          memoPut(key, FAILED); // 缺档/端点失败:占位面(原始图片已删也要有标识)
           setTick((t) => t + 1);
         });
     }

@@ -47,11 +47,11 @@ interface TaskBoardTabProps {
   readonly refreshNonce?: number;
 }
 
-/** 任务 → 委派投影：按 delegationId/label 同文命中，title 同文兜底 */
+/** 任务 → 委派投影：按 delegationId/label 同文命中（统一 id 后 delegationId=板 id 本名，2026-12-08），
+ *  title 同文兜底 */
 function agentOfTask(task: BoardTask, delegations: readonly Delegation[]): Delegation | undefined {
-  const tag = /^t\d+$/.test(task.id) ? `task-${task.id}` : task.id;
   return (
-    delegations.find((d) => d.id === tag || d.label === tag) ??
+    delegations.find((d) => d.id === task.id || d.label === task.id) ??
     delegations.find((d) => d.title !== undefined && d.title === task.title)
   );
 }
@@ -62,14 +62,12 @@ function agentDisplayName(task: BoardTask, d: Delegation | undefined): string {
   if (typeof by === 'string' && by !== '' && by !== 'external-cli') return by;
   if (typeof task.assignee === 'string' && task.assignee !== '') return task.assignee;
   if (d === undefined) return '';
-  const tag = /^t\d+$/.test(task.id) ? `task-${task.id}` : task.id;
-  if (d.label === tag || d.label === task.id) return '';
+  if (d.label === task.id) return '';
   return d.label !== '' ? d.label : '';
 }
 
 function taskMatchesFocus(task: BoardTask, ref: string): boolean {
-  const norm = ref.replace(/^task-/, '');
-  return task.id === ref || task.id === norm || task.title === ref;
+  return task.id === ref || task.title === ref;
 }
 
 interface TeamGroup {

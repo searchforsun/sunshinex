@@ -62,14 +62,16 @@ src/
   runtime.ts          # 运行时装配根（buildHarness 单点；CLI/TUI/GUI 三面共用）
   paths.ts            # 路径工具单点（isWithin 子树判界，§13）
   textmatch.ts        # 文本匹配原语单点（escapeRegExp/globToRegex）
+  rate-guard.ts       # 发送方滑动窗限流闸单点（RateGuard 60s/5 条——sunx 对等与团队消息共用；逃生通道由调用方豁免/写进错误）
   slug.ts             # slug 折叠单点（ASCII 小写折叠）
-  idstamp.ts          # UTC 紧凑时间戳单点（可排序标识段）
+  ids.ts              # 统一随机标识单点（2026-12-08 裁定「前缀_UUIDv4」——newId(prefix)/randomUuid，主仓+GUI 两侧共引；实体/nonce 全走此，密钥与名字类除外）
+  idstamp.ts          # UTC 紧凑时间戳单点（images-cache 缓存文件名；标识面已退役归 ids.ts）
   i18n.ts             # 外观双语 t(en, zh) 调用时求值（§14）
   images.ts           # 图片附件共享面（≤8 张/校验/钳制；serve+TUI+GUI 单源）
   warning-filter.ts   # node:sqlite ExperimentalWarning 定点过滤（入口首 import；拒全局静音）
   config.ts           # SUNSHINE.md 解析器
   catalog/            # 设置存储结构化单点（providers/agents/teams/plugins/mcp/skills/approvals/permissions/sunx 模板读写面 + watch；两级合并读 + 结构化写，CLI/TUI/serve 共用）
-  config/             # settings.ts 两级装载、data-dir（sunxDomainDir/channelsContainerDir 等域目录单点）、channels 键解析、agent-teams/permissions/providers/termination/memory/plugins/image-history
+  config/             # settings.ts 两级装载、root-scheme（ssh:// root 谓词单点）、data-dir（sunxDomainDir/channelsContainerDir/daemonStateRoot 等域目录单点）、channels 键解析、agent-teams/permissions/providers/termination/memory/plugins/image-history
   tui/                # 交互式终端（ink + React）：session 会话控制器、tui-loop/tail-rewrite 渲染循环、components/、markdown/md-ansi/highlight 呈现、session-snapshots、ui-state-disk（§12 分层）、clipboard-image（Ctrl+V 贴图）、selfcheck-smoke
   harness/
     index.ts          # Harness 门面（生产主链唯一入口=KernelRuntime.runTask→Loop 模板）
@@ -92,7 +94,7 @@ src/
     worktree.ts       # git worktree 单点模块
     prompts/          # 提示词模板单点（shared 稳定段共享行）
     knowledge/        # 本地向量知识库
-    security/         # guard/policy/rules/modes/sandbox/chain + landlock（Linux 写围栏）/websearch-endpoint
+    security/         # guard/policy/rules/modes/sandbox/chain + landlock（Linux 写围栏）/ssh-sandbox（ssh:// 远程工作区工具执行后端）/websearch-endpoint
     context/          # loader/messages（buildMessages 单点）/breakdown/window/summarizer/drift-detector/compaction/index.ts 门面
   loop/               # engine.ts 闭环引擎、nodes.ts 四类节点+/goal 判据、templates.ts
   graph/              # engine.ts DAG 拓扑、nodes.ts、agents.ts、templates.ts
@@ -101,7 +103,7 @@ src/
   taskboard/          # 智能体团队域模型与协调器（model/board/store/teammate/team-registry/inbox/executors）
   delegation/         # 委派投影（spawn/后台/graph 节点统一生命周期，TUI/GUI 同源）
   session/            # 会话内核：kernel.ts（applyEvent 纯 reducer）、journal.ts（会话档持久化单点：v3 段级行，jsonl 逐字节权威 + transcript.md 镜像 + INDEX.md）、seglog.ts、runtime.ts（TUI/GUI 共用）、wake.ts/timer.ts/wake-host.ts（bg-wake 唤醒与定时）
-  serve/              # GUI daemon：HTTP+WS 控制面（恒回环）、静态资源、PTY 中继、catalog 配置热载；schedules/（daemon 级定时任务引擎：落点三种=项目建席/SUNX/通道，schedules.json 落 userConfigDir）；channels/（IM 通道域：飞书·Telegram 适配、绑定会话双向收发+扫码快建（quickcreate），落 channelsDir 独立容器）；expose.ts（手机远程访问：cloudflared 快速隧道 + 长期 token 单消费槽，expose-state.json 落 daemonStateRoot）；sunx-groups.ts/sunx-peers.ts（群组域与对等投递：群存储+房间折叠/跨 Sunx 消息）、workspace-registry.ts（/workspace 候选面）；/sunx 域路由（sessionKind 'sunx'）；retention/cache 清扫面
+  serve/              # GUI daemon：HTTP+WS 控制面（恒回环）、静态资源、PTY 中继、catalog 配置热载；schedules/（daemon 级定时任务引擎：落点三种=项目建席/SUNX/通道，schedules.json 落 userConfigDir）；channels/（IM 通道域：飞书·Telegram 适配、绑定会话双向收发+扫码快建（quickcreate），落 channelsDir 独立容器）；remote/（SSH 远程工作区子包：connection-pool 连接池/deployer 部署器+远程 node 自动安装/launcher/protocol-session sunx-remote 帧协议/handlers+server 运维面/host-store 主机档/backend-factory（经 config/root-scheme 分派 ssh:// root）/testkit）；expose.ts（手机远程访问：cloudflared 快速隧道 + 自定义域名命名隧道（customHost/customToken 永久链接）+ 长期 token 单消费槽，expose-state.json 落 daemonStateRoot）；sunx-groups.ts/sunx-peers.ts（群组域与对等投递：群存储+房间折叠/跨 Sunx 消息）、boot sunx 舰队活跃扫（容器全域 activate:false 后台开座——中断恢复轮/会话内定时唤醒免点击自动执行，归档域跳过）、workspace-registry.ts（/workspace 候选面）；/sunx 域路由（sessionKind 'sunx'）；retention/cache 清扫面
   storage/            # 本地 JSON 存储底座；archive.ts（归档读写单点）
 gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）
 shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；壳与主仓零编译期耦合）
@@ -119,6 +121,7 @@ SUNSHINE.md          # 项目业务配置
 - 技能与子智能体经「目录约定」加载，第三方工具经 MCP 接入（登记于项目/全局 mcp.json，项目遮蔽全局）；插件 = MCP server 与技能的可开关治理单元（docs/PLUGIN-DEV.md）
 - 错误通道分域：工具与安全域返回 `Result`；引擎在节点边界 `catch` 转节点状态与 `reply`——两通道不得跨域混用
 - 运行时装配收敛于 `src/runtime.ts`，交互面只做参数解析与呈现
+- **统一随机标识（2026-12-08 用户裁定，破坏性更新）**：一切随机生成的 id 一律走 `src/ids.ts` 单点——`newId(prefix)` 产出 **`前缀_UUIDv4`**（小写前缀 `[a-z0-9-]+` + `_` + 36 字符 v4），`randomUuid()` 取裸 v4。实体前缀方言：会话 `sess_`、任务（后台+看板）`task_`、团队 `team_`、定时任务 `sched_`、运行（定时+账本）`run_`、群 `grp_`、群消息 `msg_`、远程主机 `host_`、暴露消费端 `cons_`、通道卡 `<平台>_`；进程内 nonce（`term_`/`cmsg_`/`mmd_`/`proc_` 等）同走此单点。**禁止**新代码散写 `Math.random().toString(36)`/`randomBytes` 拼接/`Date.now` 拼接式 id（旧方言已全量退役，不迁移不删除——旧档 id 字符集仍过 `validSessionId` 安全校验）。例外两类不走本单点：凭据类（expose/plugin token 等，独立密钥格式）与名字类（worktree 树名、projectSlug 等 slug 派生名）；id 不承载可排序/归属语义（排序走时间戳列，归属走 meta）
 
 ## 5. 编码规范
 
@@ -127,8 +130,8 @@ SUNSHINE.md          # 项目业务配置
   - builtin（`tools/builtin.ts`）：`exec` / `read` / `write` / `edit` / `grep` / `glob` / `webfetch` / `websearch` / `kb_search` / `skill` / `todo_write` / `memory_write` / `ask_question` / `worktree` / `load_subagent` / `load_agent_teams` / `exit_plan`（挂起型出牌工具，plan 接缝在场恒注入）/ `report_artifacts`（artifacts 接缝在场时注册）
   - 另册：`spawn`（subagent.ts 工厂）/ `task_stop` / `task_wait`（仅 exec/spawn 台账；板 id 走点名 `agent_team_task_wait/stop`）；用户面列任务走 `/tasks`，不另增模型工具
   - Sunx face 档案表（SESSION_FACE_PROFILES，kind='sunx' 才注册；standard 零注册）：`dispatch_task`（分派即返回两段式，只分派一次性子智能体）/ `task_status`（恒窥视台账查询，状态分档）
-  - Sunx 对等两件（`tools/sunx-peer-tools.ts` 工厂，daemon `sunxPeersFor` 按 sessionId 注入接缝；两件恒注册——face 白名单精确集合不变量，接缝缺席执行期 NOT_SUPPORTED 确定降级）：`list_sunx_peers`（同群实例人读清单+群目标行）/ `send_sunx_messages`（跨 Sunx 投递，对方视角=用户气泡，busy 排队）
-  - 智能体团队八件套（`agentTeams` 门禁，缺省开）：`create_agent_team` / `create_agent_teammate` / `create_agent_team_task` / `update_agent_team_task` / `get_agent_team_board` / `send_agent_team_message` / `agent_team_task_wait`（仅板任务）/ `agent_team_task_stop`；板态 `pending/running/success/failed/cancelled`；关开关则不注入且 GUI 隐页签
+  - Sunx 对等两件（`tools/sunx-peer-tools.ts` 工厂，daemon `sunxPeersFor` 按 sessionId 注入接缝；两件恒注册——face 白名单精确集合不变量，接缝缺席执行期 NOT_SUPPORTED 确定降级）：`list_sunx_peers`（同群实例人读清单+群目标行）/ `send_sunx_messages`（跨 Sunx 投递，对方视角=用户气泡，busy 排队；护栏三闸 2026-12-07：发送方滑动窗限流 RateGuard 60s/5 条**仅拦实例间互发**（用户会话回复与 grp_ 群主房间通道是止损汇报面恒不限流——2026-12-07 用户裁定「限流后,可以发送给用户或者群主」）、目标连环深度上限 peerTurnDepth=8 拒发防两方乒乓与多方环（用户输入归零/唤醒轮中性）、排队同文重复拒发+queuedAhead 随回执透出——报错与队列深度均模型面可见且内含逃生指引；`realtime=true` 实时旗 2026-12-07 用户裁定：目标忙/有排队强制阻断，回执只出排队元数据（条数/来源方/己方条数）**零内容泄露**——其他 Sunx 的消息内容对第三方发送方不可见（隔离口径，披露面=目标会话队列 chips 归用户））
+  - 智能体团队八件套（`agentTeams` 门禁，缺省开）：`create_agent_team` / `create_agent_teammate` / `create_agent_team_task` / `update_agent_team_task` / `get_agent_team_board` / `send_agent_team_message` / `agent_team_task_wait`（仅板任务）/ `agent_team_task_stop`；板态 `pending/running/success/failed/cancelled`；关开关则不注入且 GUI 隐页签；`send_agent_team_message` 带发送方滑动窗限流（2026-12-07 用户裁定——RateGuard harness 单实例两面共享，仅拦 teammate→teammate 平级互发，teammate→leader 与 leader→teammate 双向豁免：主 agent 与当前执行体的协调/升级面恒畅通，闸键=队:成员名跨队不串账）
   - 插件贡献工具以 `mcp__<server>__<tool>` 前缀进模型面，不入内置清单；guard 按 manifest `safety` 三类驱动问线（`act` 按档位分流：read-only 拒、full-access 自动放行、acceptEdits/缺省档弹确认；`confirm` 通用 ask+会话一次放行、`observe` 直放），未声明走通用 MCP 审批；schema 由 server 经 `tools/list` 下发，harness 不手写
 - **原始工具面复用**：原始操作能靠既有原子工具+既有参数完成的一律不新增专属工具；核心 harness 能力（记忆/技能/子智能体/任务停止）可为模型定义专属工具。工具清单属稳定段（§10）——每加一个工具即一次全量前缀断点，新增须论证并经用户裁决
 - **工具参数声明化**：每工具必须 JSON Schema 声明 `parameters`（function calling strict 口径——`additionalProperties` 显式闭合、可选项 null 联合进 `required`；自由入参属例外须显式登记宽松点），无 schema 不得入清单
@@ -152,6 +155,9 @@ SUNSHINE.md          # 项目业务配置
 | node-pty | 终端标签 PTY 宿主，收敛于 `serve/pty.ts`（原生模块） | 终端降级不可用提示 |
 | @xyflow/react + @dagrejs/dagre | 团队编排图，收敛于 `gui/src/tabs/TaskDag.tsx` | 降级任务列表；布局接缝 `layoutTaskDag` 纯函数 |
 | @playwright/mcp | browser-use 插件的浏览器 MCP server（钉版，插件目录开发依赖非主仓依赖；esbuild 内联单宿主束 host.js=manifest 启动入口） | 插件不启用即零依赖面 |
+| ssh2 | SSH 远程执行通道（远程工作区唯一新增运行时依赖，2026-12-05 候选池转正：维护活跃 / 类型完善 @types/ssh2 / 许可证 BSD-2），收敛于 `serve/remote/`（连接池/sunx-remote 帧协议/部署器/HTTP 运维面）+ `security/ssh-sandbox.ts`（SshBackend 兑现 ToolBackend ssh 预留位）；仅远程工作区面消费——回环绑定与 token 体系零变化、远程零网络监听 | 原生 ssh 命令包装 |
+
+远程 server bundle 打包件 esbuild 与 ssh2 类型件 @types/ssh2 仅 devDependencies（esbuild 收敛于 `scripts/bundle-remote-server.mjs` 单文件打包；壳束同款已登记 §12）。
 
 GUI 规划选型唯一登记于 §12 组件选型表，不在此重复。
 

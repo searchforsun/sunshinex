@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { setLanguage } from '../i18n';
+import { applyDeveloperMode } from '../developer-mode';
 import { SunxSection } from './project-menu-sunx';
 import { RecentsSection } from './project-menu-recents';
 import type { SessionRow } from '../connection';
@@ -11,7 +12,8 @@ setLanguage('zh');
 /**
  * SUNX 过滤组(sunx P2 Task 7,spec §10;2026-11-15 用户实测裁定改版):平铺单列——工作区分节头
  * 退役(「sunshinex-default」根标签行去掉),行布局与最近会话完全同款(recent-list/SessionRow,
- * 左对齐含状态图标);kind 徽标与会话行 ⋯「会话操作」菜单退役;空组常驻(组头+「暂无Sunx」);
+ * 左对齐含状态图标);kind 徽标与会话行 ⋯「会话操作」菜单退役;伪默认群组行退役,零群组行时出
+ * 「暂无群组」整段引导行(2026-12-06 用户裁定终版),真实群组空态常驻(组头+「暂无Sunx」);
  * 组头动作簇(数量/看板/排序/归档/新建,可选 guard);条目点击=attachSunx 链。
  */
 
@@ -50,14 +52,29 @@ function renderSection(
 }
 
 describe('SunxSection(侧栏 SUNX 过滤组;2026-11-15 平铺改版)', () => {
-  it('SUNX 分组常驻(2026-11-15 用户裁定):rows 空列=组头+「暂无Sunx」空态行;装载中(null)瞬态零渲染', () => {
+  it('空态引导行(2026-12-06 用户裁定终版「怎么没有暂无群组的占位」):伪默认群组行退役,rows 空列=组头+「暂无群组」引导行;装载中(null)瞬态零渲染', () => {
     const empty = renderSection([]);
     expect(empty.container.querySelector('.sx-side-head')).not.toBeNull(); // 组头恒显
-    expect(screen.getByText('暂无Sunx')).toBeDefined(); // 空态行(recents no-sessions 同款)
+    expect(empty.container.querySelector('.workspace-item')).toBeNull(); // 伪「默认群组」行不出
+    expect(screen.getByText('暂无群组')).toBeDefined(); // 整段引导行(recents no-sessions 同款)
     empty.unmount();
     const loading = renderSection(null);
     expect(loading.container.querySelector('.sx-side-head')).not.toBeNull(); // 装载中瞬态不闪占位
     expect(loading.container.querySelector('.no-sessions')).toBeNull();
+  });
+
+  it('默认群组有成员照常渲染;真实群组空态仍常驻(组头+「暂无Sunx」);有群组行时整段引导行不出', () => {
+    const withMembers = renderSection([sunxRow('j1', 'D:/w/alpha', 'alpha')]);
+    expect(screen.getByText('默认群组')).toBeDefined(); // 虚拟桶有实体即出
+    expect(screen.getByText('sunx 会话 j1')).toBeDefined();
+    expect(screen.queryByText('暂无群组')).toBeNull(); // 引导行只在零群组行时出
+    withMembers.unmount();
+    // 真实空群=用户新建实体,空态常驻(与默认群伪行退役区分)
+    const emptyReal = renderSection([], { groups: [{ id: 'grp_a', name: '研发群' }] });
+    expect(screen.getByText('研发群')).toBeDefined();
+    expect(screen.getByText('暂无Sunx')).toBeDefined();
+    expect(screen.queryByText('暂无群组')).toBeNull(); // 群组行在场,整段引导行不重复出
+    emptyReal.unmount();
   });
 
   it('平铺单列(2026-11-15 用户裁定:工作区分节头退役):两工作区行同列直出,零根标签行/零 Sunx 徽标', () => {
@@ -144,12 +161,13 @@ describe('归档行滤除(分组面)', () => {
     const count = container.querySelector('.sx-sunx-count');
     expect(count?.textContent).toBe('1'); // 计数 chip 滤后口径
   });
-  it('全组已归档=空态行「暂无Sunx」(行集仍有数据,归档层取数不断供)', () => {
+  it('全组已归档=整段「暂无群组」引导行(2026-12-06 终版;行集仍有数据,归档层取数不断供)', () => {
     const { container } = renderSection([sunxRow('j2', 'D:/w/alpha', 'alpha', { archived: true })]);
-    expect(screen.getByText('暂无Sunx')).toBeDefined();
+    expect(screen.getByText('暂无群组')).toBeDefined(); // 滤后零群组行=整段引导行
+    expect(container.querySelector('.workspace-item')).toBeNull();
     expect(container.querySelectorAll('.session-list .session-row').length).toBe(0);
     const count = container.querySelector('.sx-sunx-count');
-    expect(count?.textContent).toBe('0');
+    expect(count?.textContent).toBe('0'); // 计数 chip 滤后口径
   });
 });
 
@@ -187,5 +205,34 @@ describe('会话行退役面(2026-11-15 用户裁定「Sunx 标签去掉」「�
     expect(container.querySelectorAll('.sx-sunx-badge').length).toBe(0);
     // 归档确认 morph 钮仍在(行内唯一动作,与最近会话行同款)
     expect(screen.getAllByRole('button', { name: /^归档 / }).length).toBe(2);
+  });
+});
+
+describe('远程根行悬浮卡(Task 14,spec §9)', () => {
+  it('sunx/最近行远程 root:信息卡显「远程工作区」通用标与远端路径(行上无 hostName,root 谓词判定);本地根零远程标', () => {
+    applyDeveloperMode(true); // 信息卡 devGated:测试钉开发者模式(经 apply 接线 devRead 派生源)
+    try {
+      // SUNX 组:远程根行(域行 root=ssh:// 形态);卡挂 body 层(2026-12-07 portal 根修),查询锚点同步 body
+      const remote = renderSection([sunxRow('jr', 'ssh://h1/home/u/proj', 'rem')]);
+      const summary = remote.container.querySelector('.session-summary');
+      expect(summary).not.toBeNull();
+      fireEvent.mouseEnter(summary!);
+      const card = document.body.querySelector('.sx-sess-card');
+      expect(card).not.toBeNull();
+      expect(card!.textContent).toContain('远程工作区'); // 通用标(行上无 hostName)
+      expect(card!.textContent).toContain('/home/u/proj'); // 远端路径(URI 剥壳显示,复制仍 URI 原样)
+      remote.unmount();
+      // 本地根行(RECENTS 同 SessionRowView 面,自动同权):无远程标
+      const local = render(<RecentsSection {...recentsProps([sunxRow('jl', 'D:/w/loc', 'loc')])} />);
+      const lsummary = local.container.querySelector('.session-summary');
+      fireEvent.mouseEnter(lsummary!);
+      const lcard = document.body.querySelector('.sx-sess-card');
+      expect(lcard).not.toBeNull();
+      expect(lcard!.textContent).not.toContain('远程工作区');
+      fireEvent.mouseLeave(lsummary!);
+      local.unmount();
+    } finally {
+      applyDeveloperMode(false);
+    }
   });
 });

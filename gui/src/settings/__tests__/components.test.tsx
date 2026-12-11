@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { EditorModal, EmptyState, ErrorBanner, ModalField, ModalTabs, ResourceCard, ScopeSelect, SearchBar, defaultScopeOptions, scopeTargetLabel } from '../components';
+import { EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, ScopeSelect, SearchBar, defaultScopeOptions, scopeTargetLabel } from '../components';
+import { ModalField } from '../../components/modal-shell';
 import type { ScopeOption } from '../components';
-import { Select } from '../controls';
-import { useConfigChanged } from '../use-config-changed';
-import type { ConfigChangedInfo, ConfigChangedSource } from '../use-config-changed';
+import { Select } from '../../components/controls';
+import { useConfigChanged } from '../../use-config-changed';
+import type { ConfigChangedInfo, ConfigChangedSource } from '../../use-config-changed';
 import type { SourceBadgeProps } from '../SourceBadge';
 
 /**

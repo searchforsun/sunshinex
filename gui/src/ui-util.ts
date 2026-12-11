@@ -83,6 +83,30 @@ export function fmtTokens(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k tokens` : `${n} tokens`;
 }
 
+/** token 速度格式(2026-12-05 用户裁定「显示 token 的速度…精确到小数点一位」;二轮裁定「TTFT 单独
+ *  拆开」):纯解码速度=输出 tokens/解码秒(解码窗=genMs−ttftMs,首字等待不占窗)→「42.3 tok/s」
+ *  恒一位小数。任一元缺场、输出为 0(端点不回 completion_tokens)或解码窗不足 500ms(分母过小示数
+ *  抖动)回 undefined=消费面整项隐藏;旧档无 ttftMs 字段=整窗按解码计(行为同前) */
+export function fmtSpeed(completionTokens: number | undefined, genMs: number | undefined, ttftMs?: number): string | undefined {
+  if (completionTokens === undefined || genMs === undefined || completionTokens <= 0) return undefined;
+  const decodeMs = genMs - (ttftMs ?? 0);
+  if (decodeMs < 500) return undefined;
+  return `${(completionTokens / (decodeMs / 1000)).toFixed(1)} tok/s`;
+}
+
+/** 平均首字延迟(TTFT)秒值(2026-12-05 用户裁定「TTFT 单独拆开显示」):ttftMs/ttftRounds →
+ *  「1.2s」恒一位小数。轮数缺场/为 0(纯非流式端点无 TTFT 语义)回 undefined */
+export function fmtTtftValue(ttftMs: number | undefined, ttftRounds: number | undefined): string | undefined {
+  if (ttftMs === undefined || ttftRounds === undefined || ttftRounds <= 0 || ttftMs <= 0) return undefined;
+  return `${(ttftMs / ttftRounds / 1000).toFixed(1)}s`;
+}
+
+/** 带标签形态(轮尾统计行用,弹层行有 .k 标签走 fmtTtftValue):「TTFT 1.2s」/「首字 1.2s」 */
+export function fmtTtft(ttftMs: number | undefined, ttftRounds: number | undefined): string | undefined {
+  const v = fmtTtftValue(ttftMs, ttftRounds);
+  return v === undefined ? undefined : `${t('TTFT', '首字')} ${v}`;
+}
+
 /** 字节量格式(存储页体积/toast,2026-11-21):B 直显,KB 起一位小数(≥100 取整) */
 export function fmtBytes(n: number): string {
   if (!Number.isFinite(n) || n < 1024) return `${Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0} B`;
@@ -106,14 +130,29 @@ export function pathSegments(p: string): string[] {
  *  Files×1——默认应用口径靠字符串耦合,收单点) */
 export const OPEN_DEFAULT_KEY = 'sunshinex.open-default';
 
-/** 文件系统绝对路径判定(浏览器无 node:path):Win 盘符/UNC;Posix 前导 /。
- *  开签/拖拽经 joinWsPath 的产物走此门;会话相对 md 图仍用 normRel(剥前导 /)。 */
+/** 文件系统绝对路径判定(浏览器无 node:path):Win 盘符/UNC;Posix 前导 /;远程工作区 URI 形态
+ *  `ssh://<hostId>/<远端绝对路径>`(2026-12-09 用户实测「从目录树还是无法打开文件,是不是有 ssh
+ *  前缀」根修之一——joinWsPath 链上 DirectoryTab.absOf 已产出该形态,openFileFromTree 二次 join
+ *  因不识形态双写前缀成垃圾路径)。开签/拖拽经 joinWsPath 的产物走此门;会话相对 md 图仍用
+ *  normRel(剥前导 /)。 */
 export function isAbsPath(p: string): boolean {
   const t = p.trim();
   if (t === '') return false;
+  if (t.startsWith('ssh://')) return true;
   if (/^[a-zA-Z]:[\\/]/.test(t)) return true;
   if (t.startsWith('\\\\') || t.startsWith('//')) return true;
   return t.startsWith('/');
+}
+
+/** 远程工作区 URI 形态剥出远端绝对路径:`ssh://<hostId>/root/gitproj/a.py` → `/root/gitproj/a.py`
+ *  (hostId 至首个 / 止,形态语义见主仓 src/config/root-scheme.ts 头注);非该形态原样,畸形无路径
+ *  段返回空串。daemon /file 远端分支 remoteJoin 对 / 开头 q 即按远端绝对走——树开签/文件链接的
+ *  joinWsPath 产物经此归一后可直读(2026-12-09 同上实测根修之二)。 */
+export function remoteAbsOf(p: string): string {
+  const t = p.trim();
+  if (!t.startsWith('ssh://')) return t;
+  const i = t.indexOf('/', 6);
+  return i === -1 ? '' : t.slice(i);
 }
 
 /** 剥 md/拖放畸形前缀(./ 叠层、file://)后判绝对;相对保留。目录点击/开签入参归一。 */
@@ -282,52 +321,9 @@ export function messageTimeMs(ms: number, now: number = Date.now()): string {
   return t(`${d.getMonth() + 1}/${d.getDate()} ${hm}`, `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`);
 }
 
-/** G14.69 原生工作区选择结果:null=用户取消;字符串态=降级原因(GUI 回退自建目录浏览) */
-type WorkspacePickResult = { path: string } | 'unsupported' | 'denied' | 'timeout' | null;
-
-interface PickDirHandle {
-  requestPermission(opts: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
-  getFileHandle(name: string, opts?: { create?: boolean }): Promise<{
-    createWritable(): Promise<{ close(): Promise<void> }>;
-  }>;
-  removeEntry(name: string): Promise<void>;
-}
-
-/** 原生系统文件夹选择(showDirectoryPicker=Windows 原生对话框)+ 绝对路径定位:
- *  浏览器安全模型只回目录名——在所选目录落一枚随机标记文件,回调交 daemon 全盘找标记
- *  即得绝对路径(找完即删标记)。'unsupported'=环境无原生选择器;'denied'=写权限被拒;
- *  'timeout'=daemon 未能在时限内定位;null=用户取消。调用方按态回退自建目录浏览。 */
-export async function pickWorkspaceFolder(
-  locate: (q: { token: string }) => Promise<{ path: string | null }>,
-): Promise<WorkspacePickResult> {
-  // File System Access API 尚未入 TS lib.dom——特性探测形(调用点 typeof 收窄)
-  const w = window as unknown as {
-    showDirectoryPicker?: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<PickDirHandle>;
-  };
-  const picker = w.showDirectoryPicker;
-  if (typeof picker !== 'function') return 'unsupported';
-  let handle: PickDirHandle;
-  try {
-    handle = await picker.call(w, { mode: 'read' }); // 原生 Windows 文件夹对话框
-  } catch {
-    return null; // AbortError=用户取消
-  }
-  try {
-    if ((await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') return 'denied';
-    const token = `sunshinex-pick-${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
-    const marker = await handle.getFileHandle(token, { create: true });
-    const writable = await marker.createWritable();
-    await writable.close();
-    try {
-      const { path } = await locate({ token });
-      return path !== null ? { path } : 'timeout';
-    } finally {
-      await handle.removeEntry(token).catch(() => undefined); // 标记即清,成败皆试
-    }
-  } catch {
-    return 'denied'; // 权限/落文件被拒(含用户拒绝授权)
-  }
-}
+/** G14.69 原生工作区选择面(pickWorkspaceFolder,showDirectoryPicker+标记定位)已随「选择工作
+ *  目录…」入口公共化退役(公共项目组件 Task C2:三消费点底部入口改开 ProjectCreateDialog,
+ *  目录选择收编弹窗内三臂)——本单点连同胞类型一并摘除;daemon /workspace/locate 端点未动。 */
 
 /** rAF 迭代收敛器单点(2026-10-27 技术债轮 D54②:贴底追平×刻度跳转校正两份手写同口径循环收敛):
  *  每帧 measure() 取偏差——|delta|≤eps 记一帧稳定(连续 2 帧即收口),否则 apply(delta) 并清稳定计数;
@@ -511,4 +507,40 @@ export function markJumpHighlight(el: Element, ms = 3000): void {
   const timer = window.setTimeout(clear, ms);
   el.addEventListener('click', clear, true); // 点被亮的行立即熄灭(捕获=先于行内 toggle)
   jumpLit.set(scope, { el, timer });
+}
+
+/** 旧档 slug → 显示名清洗（截尾部 8 hex 随机段,连字符转空格;wsName 回退面） */
+export function legacyWsName(slug: string): string {
+  return slug.replace(/-[0-9a-f]{8}$/i, '').replace(/-/g, ' ');
+}
+
+/** 工作区行显名单点（原落 sidebar/project-menu-util,Q 类 tabs→sidebar 反向腿收敛 2026-12-08——
+ *  SunxBoardTab/sidebar 双域消费中性直连）：显示名别名优先,回 basename,再回 legacy 清洗 */
+export function wsName(row: { root?: string; slug: string; name?: string }): string {
+  const alias = (row.name ?? '').trim();
+  if (alias !== '') return alias; // 显示名别名优先(2026-12-06 rename 面;无别名回 basename)
+  if (row.root !== undefined && row.root !== '') {
+    const base = pathBasename(row.root);
+    if (base !== '') return base;
+  }
+  return legacyWsName(row.slug);
+}
+
+
+/** 设置窗格跳转事件（2026-12-09 用户裁定「项目下拉框远程项目三个点加远程主机配置,点击跳转设置页」）：
+ *  ProjectSelect 行菜单「远程主机配置」等「任意层级直达设置窗格」场景——窗口事件解耦
+ *  （AUTH_RESTORED_EVENT 先例），弹窗族/深层页面零 prop 钻透；App 壳监听后
+ *  openSettingsPaneStable(detail)（'remote'=远程主机窗格,SettingsShell pane id 单点） */
+export const OPEN_SETTINGS_PANE_EVENT = 'sx-open-settings-pane';
+
+export function openSettingsPane(pane: string): void {
+  window.dispatchEvent(new CustomEvent<string>(OPEN_SETTINGS_PANE_EVENT, { detail: pane }));
+}
+
+
+/** Windows 宿主机绝对路径判据（2026-12-09 文件读面形状判机）：盘符（C:/ C:\）或 UNC（\…）——
+ *  远程会话里该形态=宿主机（daemon 机器）绝对路径，直走本机读；POSIX /… 形态不算（远端/本机
+ *  双可能，读面先会话设备 404 再回退本机） */
+export function isWinAbs(p: string): boolean {
+  return /^[A-Za-z]:[\/]/.test(p) || p.startsWith('\\');
 }

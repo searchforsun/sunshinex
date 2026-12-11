@@ -3,6 +3,15 @@ import type { ClipboardEvent, CompositionEvent, FormEvent, KeyboardEvent, Mutabl
 import { X } from 'lucide-react';
 import { t } from '../i18n';
 import { canonicalizeRefTokens, tokenSpanAt } from '../pages/chat/mention';
+import {
+  ENTITY_DRAG_MIME,
+  entityRefRegistry,
+  knownSlashKind,
+  mintEntityToken,
+  parseEntityDrag,
+  rebuildEntityTokens,
+  type EntityRef,
+} from '../pages/chat/entity-ref';
 
 /**
  * 统一 composer 卡(G12 用户裁定「不要两个版本」):欢迎页与会话中共用同一份输入卡实现——
@@ -62,6 +71,10 @@ interface ComposerCardProps {
   /** 外部拖拽(2026-11-14 资源管理器拖文件/文件夹进输入框):OS 落盘路径经壳桥解出,
    *  宿主面归一为 @短写高亮链接(与会话内拖入同语言);浏览器态/无桥缺席不注册 */
   onDropPaths?: (paths: string[]) => void;
+  /** 2026-12-09 左侧菜单会话/群聊拖入（text/sunshinex-entity） */
+  onDropEntity?: (ref: EntityRef) => void;
+  /** 会话私有实体引用账本（粘贴实体 Markdown 链接时自动折回 ⟦   显示名⟧ 芯片并落账） */
+  entityLedger?: MutableRefObject<Map<string, EntityRef> | null>;
   /** 图片附件(2026-10-26):待发 dataURL 列(缺省/空=无条);缩略图条在输入框上方 */
   images?: string[];
   onRemoveImage?: (index: number) => void;
@@ -88,6 +101,8 @@ export function ComposerCard({
   onInputClick,
   onDropFile,
   onDropPaths,
+  onDropEntity,
+  entityLedger,
   images,
   onRemoveImage,
   onImageOpen,
@@ -108,31 +123,58 @@ export function ComposerCard({
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   /** 首帧同步测量一次(挂载/换会话语义:恢复的长草稿不能先按 min-height 显示一帧) */
   const measuredOnceRef = useRef(false);
-  useLayoutEffect(() => {
-    const apply = (): void => {
-      const ta = taRef.current;
-      if (ta === null) return;
-      ta.style.height = 'auto';
-      ta.style.height = `${Math.min(ta.scrollHeight, 240)}px`;
-      // 滚动同步兜底(2026-11-05 用户实测「复制正常,上下滚动后光标对不齐」):onScroll 同步之外,
-      // 渲染后再钉一次——React 提交若瞬态缩短高亮内容,浏览器把 hl.scrollTop 钳到 0 且内容长回
-      // 不恢复=层间错位。与自增高并入同一处(2026-11-25 输入根治轮:原先两段各一个 layout
-      // effect,每键两次强制布局)
-      const hl = hlRef.current;
-      if (hl !== null) {
-        hl.scrollTop = ta.scrollTop;
-        hl.scrollLeft = ta.scrollLeft;
-      }
+  const applyHeight = (): void => {
+    const ta = taRef.current;
+    if (ta === null) return;
+    // 2026-12-10 用户实测「主对话关闭后再开,输入框变得很高,点一下才回默认」:主区收合
+    // (flex 0 宽)或开合过渡中量 scrollHeight=按逐字折行算出巨大内容高(封顶 240),展开后
+    // 不再重测→高度定死在 240。零宽=未布局态不量(保留上次高度),宽度回正由 RO 补测
+    if (ta.clientWidth === 0) return;
+    ta.style.height = 'auto';
+    ta.style.height = `${Math.min(ta.scrollHeight, 240)}px`;
+    // 滚动同步兜底(2026-11-05 用户实测「复制正常,上下滚动后光标对不齐」):onScroll 同步之外,
+    // 渲染后再钉一次——React 提交若瞬态缩短高亮内容,浏览器把 hl.scrollTop 钳到 0 且内容长回
+    // 不恢复=层间错位。与自增高并入同一处(2026-11-25 输入根治轮:原先两段各一个 layout
+    // effect,每键两次强制布局)
+    const hl = hlRef.current;
+    if (hl !== null) {
+      hl.scrollTop = ta.scrollTop;
+      hl.scrollLeft = ta.scrollLeft;
+    }
+  };
+  /** 宽度变化重测(2026-12-10 同上):折行数随宽度变(主区 [|] 开合/动画/窗口缩放/侧栏拖宽),
+   *  内容高即变——RO 单点补测,宽度回正的当帧(rAF 合并)高度就位;零宽跳过(上面口径)。 */
+  useEffect(() => {
+    const ta = taRef.current;
+    if (ta === null || typeof ResizeObserver === 'undefined') return;
+    let lastW = ta.clientWidth;
+    let raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const w = Math.round(entries[entries.length - 1]?.contentRect.width ?? 0);
+      if (w === lastW) return; // 高度写入自身触发的回调:宽度未变不重测
+      lastW = w;
+      if (raf !== 0) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        applyHeight();
+      });
+    });
+    ro.observe(ta);
+    return () => {
+      ro.disconnect();
+      if (raf !== 0) cancelAnimationFrame(raf);
     };
+  }, []);
+  useLayoutEffect(() => {
     // 按键帧零同步布局(2026-11-25 输入根治轮):旧实现同步读 scrollHeight=每次按键都强制一次
     // 文档布局,字符上屏被排在布局之后——长草稿/大正文下即「粘滞」。改为下一帧测量:字符先上屏,
     // 高度一帧内跟到(人眼不可辨);首帧仍同步(见上注,防恢复草稿闪一帧 min-height)
     if (!measuredOnceRef.current) {
       measuredOnceRef.current = true;
-      apply();
+      applyHeight();
       return;
     }
-    const raf = requestAnimationFrame(apply);
+    const raf = requestAnimationFrame(applyHeight);
     return () => cancelAnimationFrame(raf);
   }, [value, rows, highlight]);
   // 草稿 ref token 规范形(2026-11-07 用户实测「清理后再圈选,芯片飞/图标压字」根修):显示层
@@ -169,12 +211,46 @@ export function ComposerCard({
   });
   /** IME 组字起点(组字段范围上抛用;null=无组字) */
   const compStartRef = useRef<number | null>(null);
-  /** 粘贴分流:剪贴板带图片文件即接管(图片不进文本,token 守卫无意义);纯文本粘贴走守卫 */
+  /** 粘贴分流:剪贴板带图片文件即接管(图片不进文本,token 守卫无意义);含实体链接自动折回短 chip 零光标漂移;
+   *  `/在册命令` 文本（复制命令气泡/手抄命令）反解析成同协议实体 chip；纯文本粘贴走守卫 */
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>): void => {
     const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
     if (files.length > 0 && onPasteFiles !== undefined) {
       e.preventDefault();
       onPasteFiles(files);
+      return;
+    }
+    const plain = e.clipboardData?.getData('text/plain') ?? '';
+    const ledger = entityLedger?.current ?? entityRefRegistry;
+    let folded = plain;
+    if (plain.includes('](')) {
+      folded = rebuildEntityTokens(plain, ledger);
+    } else {
+      // 2026-12-10 用户实测「复制的命令气泡填成 /status 走老图标」：整段以在册命令/技能开头
+      // （后接参数或结束）时反解析成同协议 chip，粘贴后与面板插入的芯片完全一致。
+      const slashM = /^\/([a-z][\w-]*)(?=\s|$)/i.exec(plain);
+      const kind = slashM !== null ? knownSlashKind(slashM[1] ?? '') : null;
+      if (slashM !== null && kind !== null) {
+        const name = (slashM[1] ?? '').toLowerCase();
+        const tok = mintEntityToken({ kind, id: name, label: name }, value, ledger);
+        folded = tok + ' ' + plain.slice(slashM[0].length).replace(/^\s+/, '');
+      }
+    }
+    if (folded !== plain) {
+      e.preventDefault();
+      const ta = e.currentTarget;
+      const s0 = ta.selectionStart ?? value.length;
+      const e0 = ta.selectionEnd ?? s0;
+      const span = s0 === e0 ? tokenSpanAt(value, s0) : null;
+      const start = span !== null ? span[1] : s0;
+      const end = span !== null ? span[1] : e0;
+      const next = value.slice(0, start) + folded + value.slice(end);
+      onChange(next);
+      const caret = start + folded.length;
+      requestAnimationFrame(() => {
+        const el = inputRef?.current ?? taRef.current;
+        el?.setSelectionRange(caret, caret);
+      });
       return;
     }
     onPasteGuard?.(e);
@@ -243,12 +319,21 @@ export function ComposerCard({
           onSelect={onSelectGuard}
           onClick={() => onInputClick?.()}
           onDragOver={(e) => {
-            // sunshinex-file=内部树拖入;Files=外部 OS 拖拽(资源管理器文件/文件夹)——两类都放行
-            // 放置(拦 text/plain 原生插入绝对路径——欢迎页未接 onDropFile 时曾整段路径进框)
+            // sunshinex-entity=左菜单会话/群聊拖入;sunshinex-file=内部树拖入;Files=外部 OS 拖拽
             const types = [...e.dataTransfer.types];
-            if (types.includes('text/sunshinex-file') || types.includes('Files')) e.preventDefault();
+            if (types.includes(ENTITY_DRAG_MIME) || types.includes('text/sunshinex-file') || types.includes('Files')) e.preventDefault();
           }}
           onDrop={(e) => {
+            const rawEntity = e.dataTransfer.getData(ENTITY_DRAG_MIME);
+            if (rawEntity !== '') {
+              const parsed = parseEntityDrag(rawEntity);
+              if (parsed !== null) {
+                e.preventDefault();
+                e.stopPropagation();
+                onDropEntity?.(parsed);
+                return;
+              }
+            }
             const rel = e.dataTransfer.getData('text/sunshinex-file');
             if (rel !== '') {
               e.preventDefault();

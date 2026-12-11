@@ -459,6 +459,11 @@ const h = vi.hoisted(() => {
     reopenEvents(): void {
       this.reopenEventsCalls += 1;
     }
+    /** 4B-3 focus 上行（连接装配层切会话/辅助列表变化时调用）：记录最后一次声明面（sideIds 拷贝） */
+    focusCalls: Array<{ sessionId: string; sideIds: string[] }> = [];
+    sendFocus(sessionId: string, sideIds?: string[]): void {
+      this.focusCalls.push({ sessionId, sideIds: [...(sideIds ?? [])] });
+    }
     state(): ConnectionState {
       return this.stateVal;
     }
@@ -591,9 +596,12 @@ async function enterChat(): Promise<{ conn: Conn; unmount: () => void }> {
   return { conn, unmount };
 }
 
-const fire = (conn: Conn, e: SessionEvent, seq = 0): void => {
+/** 投递本会话帧——wire seq 单调递增(ed38f0cd 幂等去重口径:恒 0 会被 seqSeen 弃,与 Chat.test
+ *  fire helper 同一修正);显式 seq 入参(影子水合对账等特形)原样透传 */
+let appFireSeq = 0;
+const fire = (conn: Conn, e: SessionEvent, seq?: number): void => {
   conn.shadowResp.events.push(e); // 真 daemon 语义:直播帧同时落 journal(影子水合读档可见)
-  act(() => conn.opts.onEvent('s1', e, seq));
+  act(() => conn.opts.onEvent('s1', e, seq ?? ++appFireSeq));
 };
 
 const fireOther = (conn: Conn, e: SessionEvent): void => {
@@ -671,7 +679,8 @@ describe('路由骨架:welcome | chat(Chat 页挂载)', () => {
     const ta = (await screen.findByLabelText('welcome goal')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '$' } });
     const box = await screen.findByRole('listbox', { name: 'Sub-agents and agent teams' }); // App.test 全局 en 语言
-    expect([...box.querySelectorAll('.ref-palette-id')].map((el) => el.textContent)).toEqual(['planner', 'developer']);
+    // 2026-12-09 图标前缀+去 id 后缀:行探针改按名称(ref-palette-name)
+    expect([...box.querySelectorAll('.ref-palette-name')].map((el) => el.textContent)).toEqual(['Planner', 'Dev']);
     fireEvent.keyDown(ta, { key: 'Enter' });
     // 名称显形(2026-11-20 用户裁定「# $ 后面只跟上名称,用户不感知 id」;D85 收敛前欢迎页是
     // 旧代裸 id 面):插 `$Planner `,发送期 expandedGoal 按目录还原 $planner(ref-palette
@@ -694,6 +703,20 @@ describe('路由骨架:welcome | chat(Chat 页挂载)', () => {
     await screen.findByLabelText('welcome');
     expect(screen.queryByLabelText('message input')).toBeNull();
     expect(screen.getByRole('button', GROUP_HEAD)).toBeDefined();
+    unmount();
+  });
+
+  it('4B-3 focus 上行：开会话即 sendFocus(会话 id);回欢迎页不再上行(空会话=no-op 不声明)', async () => {
+    const { conn, unmount } = await enterChat();
+    // 开会话后装配层已声明焦点=当前会话(服务端据此滤他会话 token/reasoning,边界帧恒达)
+    expect(conn.focusCalls.length).toBeGreaterThan(0);
+    expect(conn.focusCalls.at(-1)).toEqual({ sessionId: 's1', sideIds: [] });
+    // 回欢迎页:sessionRef 清空 → sendFocus no-op(不声明=保持全量),focusCalls 不增长
+    const callsAtChat = conn.focusCalls.length;
+    fireEvent.click(screen.getByRole('button', { name: /new chat/i }));
+    await screen.findByLabelText('welcome');
+    await act(async () => { await Promise.resolve(); });
+    expect(conn.focusCalls.length).toBe(callsAtChat);
     unmount();
   });
 
@@ -836,9 +859,10 @@ describe('对话流渲染:会话播种基线 + 事件续推(md/gfm)', () => {
     expect(screen.getByText('✻ dev started')).toBeDefined();
     expect(screen.getByText('Error: boom')).toBeDefined(); // P10:error 前缀归渲染面(与 TUI live/restore 同形)
     expect(document.querySelector('.entry-user')?.textContent).toContain('build the widget');
-    // 2026-10-25 裁定:tooltip 只显完整会话名(运行中标记归侧栏会话行圆点,顶栏不双显);id 走隐形属性
+    // 2026-10-25 裁定:id 走隐形属性;2026-12-10 f8eef523 裁定③:顶栏 data-tip 文本提示随撤
+    // (hover 信息卡同显打架)——钉退役防回归
     const tipEl = document.querySelector('.chat-title') as HTMLElement;
-    expect(tipEl.getAttribute('data-tip')).toBe('build the widget');
+    expect(tipEl.getAttribute('data-tip')).toBeNull();
     expect(tipEl.getAttribute('data-session-id')).toBe('s1'); // 夹具 id 原样镜像(真实面=sun-*,e2e openSessionId 持严格格式校验)
     unmount();
   });
@@ -2014,7 +2038,7 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     openSettings();
     // 面板拉取:settings(root=openRoot)
     // 前缀=App 语言同步 + agentTeams 解析(全局/项目) + 面板拉取 + Chat 终端下栏显能拉取(2026-11-10 terminalDock)
-    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '/w/root-a', '/w/root-a', '/w/root-a']));
+    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a']));
     // 行渲染:select 触发钮显当值标签(en→English);text 行值 = 行 value ?? 缺省空(default 行空串)
     expect(screen.getByLabelText('language').textContent).toContain('English');
     // 来源徽标类名:仅 env/project 有 chip;global/default 无徽标不占位(SettingsForm 渲染条件)
@@ -2038,7 +2062,7 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     // toast 出现(sx-toast,3s 自隐——测试窗内恒在场)
     expect(screen.getByText(/Applied — takes effect|已生效：新建会话起/)).toBeDefined();
     // 保存成功后重拉 settings(切 pane 各 +1:Paths 挂载/保存重拉 = 8)
-    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a']));
+    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a']));
     // select 换项自动保存(project 桶:language source=project;回通用页)
     fireEvent.click(screen.getByRole('button', { name: 'General' }));
     await screen.findByLabelText('language');
@@ -2083,11 +2107,11 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     conn.holdSettings(); // A(通用面板)首笔应答悬挂(单发门:后续直通)
     openSettings();
     // 前缀=语言同步+agentTeams+Chat 终端下栏显能拉取;末项=通用面板拉取(被 hold)
-    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '/w/root-a', '/w/root-a', '/w/root-a']));
+    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a']));
     // 快切「记忆」:B 应答直通落定(通用卸载,language 行不在场)
     conn.settingsView = settingsViewOf([{ key: 'autoMemory', value: 'on', source: 'default', envOverride: false }]);
     fireEvent.click(screen.getByRole('button', { name: 'Memory' }));
-    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a']));
+    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a']));
     // 切回「通用」:C 应答直通落定(fast-b)
     conn.settingsView = settingsViewOf([{ key: 'language', value: 'fast-b', source: 'global', envOverride: false }]);
     fireEvent.click(screen.getByRole('button', { name: 'General' }));

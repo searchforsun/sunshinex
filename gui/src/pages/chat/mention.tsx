@@ -4,11 +4,23 @@ import { createPortal } from 'react-dom';
 import { zoomScale } from '../../ui-zoom';
 import { t } from '../../i18n';
 import { FileIcon } from '../../file-icon';
-import { Check, Copy, FileText, Globe, SquareTerminal } from 'lucide-react';
+import { Check, Copy, FileText, Globe, ListTodo, SquareTerminal } from 'lucide-react';
+import { Bot, Command, Sparkles, Users } from 'lucide-react';
 import { useCopyFeedback } from '../../use-copy-feedback';
 import { TipButton } from './RunFooter';
 import { isAbsPath } from '../../ui-util';
 import type { RefItem } from './ref-palette';
+import {
+  entityComposerIcoClass,
+  EntityChipIcon,
+  EntityLinkChip,
+  entityLabelOfMention,
+  getEntityOpenHandler,
+  lookupEntityRef,
+  parseEntityHref,
+  rebuildEntityTokens,
+  type EntityRef,
+} from './entity-ref';
 
 /** @ 引用域（D32 批C-5 拆分自 Chat.tsx）：@ 文件模糊匹配与面板渲染件、mention token 解析/
  *  原子编辑判定（整删/原子区间/beforeinput 判定/caret 定位）/输入框高亮/发送期展开/用户气泡
@@ -56,28 +68,82 @@ export function rankFileHits(files: string[], query: string, cap = 12): string[]
     .map((x) => x.f);
 }
 
+/** @ 面板实体行（2026-12-09 用户裁定「@ 也能显示会话,后台命令,任务」；子智能体与团队由 $/# 承载不进 @） */
+export interface AtEntityRow {
+  ref: EntityRef;
+  label: string;
+  sub?: string;
+}
+
+/** 实体分组头（2026-12-09 用户裁定「不要分太多组：项目 / 远程项目 / SUNX / 通道」——
+ *  会话域按落位域分四组,SUNX 群聊并入 SUNX 组(行自有群聊图标区分);后台命令/团队任务独立组） */
+export function atEntityHeadOf(kind: EntityRef['kind']): string {
+  return kind === 'bg' ? t('Background commands', '后台命令')
+    : kind === 'board' ? t('Team tasks', '团队任务')
+    : kind === 'channel' ? t('Channels', '通道')
+    : kind === 'remote' ? t('Remote projects', '远程项目')
+    : kind === 'sunx' || kind === 'group' ? t('SUNX', 'SUNX')
+    : t('Projects', '项目');
+}
+
+/** @ 实体候选过滤（名称/id 子序列命中，与文件 fileHit 同口径） */
+export function filterAtEntities(rows: ReadonlyArray<AtEntityRow>, query: string): AtEntityRow[] {
+  return rows.filter((r) => fileHit(r.label, query) || fileHit(r.ref.id, query));
+}
+
 /** G14.85 @ 文件面板:工作区文件清单(G14.134 行=文件名+紧跟的相对目录后缀;
- *  G14.121 导出共享——欢迎页复用;G14.135 通栏定位不随 @ 移动) */
+ *  G14.121 导出共享——欢迎页 composer 同一面板;G14.135 通栏定位不随 @ 移动);
+ *  2026-12-09 实体组扩展:entityRows 在场时面板前段按 kind 分组渲染实体行(全局 active 索引
+ *  跨组循环,键盘链在 use-composer-keys),文件组随后——两类行共用同一游标 */
 export function FilePalette({
   items,
   active,
   onPick,
   onHover,
+  entityRows,
+  onPickEntity,
 }: {
   items: string[];
   active: number;
   onPick: (p: string) => void;
   onHover: (i: number) => void;
+  entityRows?: ReadonlyArray<AtEntityRow>;
+  onPickEntity?: (row: AtEntityRow) => void;
 }): JSX.Element {
   // G14.163 ↑↓ 移动时选中项滚入可视区(block:nearest 最小滚动;过滤后 items 变也跟随)
   const activeRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     activeRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [active, items]);
+  }, [active, items, entityRows]);
+  const ents = entityRows ?? [];
+  const entCount = ents.length;
   return (
     <div className="file-palette" role="listbox" aria-label={t('Workspace files', '工作区文件')}>
-      <div className="sx-plus-sec">{t('Files', '文件')}</div>
-      {items.length === 0 && <div className="file-palette-empty">{t('No matching files', '无匹配文件')}</div>}
+      {ents.map((row, gi) => {
+        // 分组断行按**组头文案**判(2026-12-09 用户裁定「不要分太多组」):SUNX 群聊并入 SUNX 组,
+        // 不会因 kind 交错把同头拆成多段
+        const showHead = gi === 0 || atEntityHeadOf(ents[gi - 1]!.ref.kind) !== atEntityHeadOf(row.ref.kind);
+        return (
+          <Fragment key={`at-ent:${row.ref.kind}:${row.ref.id}`}>
+            {showHead && <div className="sx-plus-sec">{atEntityHeadOf(row.ref.kind)}</div>}
+            <button
+              ref={gi === active ? activeRef : undefined}
+              type="button"
+              role="option"
+              aria-selected={gi === active}
+              className={`file-palette-row${gi === active ? ' active' : ''}`}
+              onMouseEnter={() => onHover(gi)}
+              onClick={() => onPickEntity?.(row)}
+            >
+              <EntityChipIcon kind={row.ref.kind} platform={row.ref.platform} />
+              <span className="file-palette-name">{row.label}</span>
+              {row.sub !== undefined && <span className="file-palette-dir">{row.sub}</span>}
+            </button>
+          </Fragment>
+        );
+      })}
+      {entCount > 0 && <div className="sx-plus-sec">{t('Files', '文件')}</div>}
+      {items.length === 0 && entCount === 0 && <div className="file-palette-empty">{t('No matching files', '无匹配文件')}</div>}
       {items.map((f, i) => {
         // 目录项(工作区索引 dirs,尾斜杠内部标记):黄目录图标(FileIcon 尾斜杠判)即区分,
         // 名/父目录后缀按剥斜杠取,显示不再追加斜杠
@@ -85,15 +151,16 @@ export function FilePalette({
         const si = bare.lastIndexOf('/');
         const base = si < 0 ? bare : bare.slice(si + 1);
         const dir = si < 0 ? '' : bare.slice(0, si + 1);
+        const gi = entCount + i; // 全局游标=实体行数+文件序(键盘链跨组循环,use-composer-keys 同源)
         return (
           <button
             key={f}
-            ref={i === active ? activeRef : undefined}
+            ref={gi === active ? activeRef : undefined}
             type="button"
             role="option"
-            aria-selected={i === active}
-            className={`file-palette-row${i === active ? ' active' : ''}`}
-            onMouseEnter={() => onHover(i)}
+            aria-selected={gi === active}
+            className={`file-palette-row${gi === active ? ' active' : ''}`}
+            onMouseEnter={() => onHover(gi)}
             onClick={() => onPick(f)}
           >
             <FileIcon path={f} />
@@ -161,19 +228,24 @@ export function RefPalette({
               onMouseEnter={() => onHover(i)}
               onClick={() => onPick(item)}
             >
+              {/* 2026-12-09 用户裁定「优化 # $ 成图标前缀」：$=机器人(子智能体/成员)、#=团队、
+                  本会话任务=清单——与实体芯片图标语言统一；插入 token 仍为 `$id `/`#id `(契约不变) */}
               <span className={`ref-palette-sym ref-palette-sym-${item.sym === '$' ? 'agent' : 'team'}`} aria-hidden="true">
-                {item.sym}
+                {item.sym === '$' ? (
+                  <Bot size={14} strokeWidth={1.75} />
+                ) : item.section === 'Live tasks' ? (
+                  <ListTodo size={14} strokeWidth={1.75} />
+                ) : (
+                  <Users size={14} strokeWidth={1.75} />
+                )}
               </span>
-              {/* 2026-11-20 用户裁定「符号面板显示名称不是标识,用户不感知标识」:名称主显,
-                  标识仅作无名条目的兜底(名称缺省/同 id 时)——id 留给模型契约与 tooltip */}
+              {/* 2026-11-20 用户裁定「符号面板显示名称不是标识,用户不感知标识」;2026-12-09 续裁
+                  「id 后缀一并去」——行只显名称,无名条目回落 id */}
               <span className="ref-palette-name">{item.name !== '' && item.name !== item.id ? item.name : item.id}</span>
               {item.note !== undefined && (
                 <span className="ref-palette-note">
                   {item.note === 'running' ? t('running', '运行中') : t('waiting', '等待')}
                 </span>
-              )}
-              {item.name !== '' && item.name !== item.id && (
-                <span className="ref-palette-id ref-palette-id-dim" title={item.id}>{item.id}</span>
               )}
             </button>
           </Fragment>
@@ -235,6 +307,19 @@ export function setRefOpenHandler(fn: RefOpenFn | null): () => void {
   };
 }
 
+/** / 命令/技能图标解析单点（2026-12-09 用户裁定「都渲染成命令了,比较混乱」根修：按**内容**判型
+ *  而非行首/行中位置——宿主（Chat）查技能/命令清单返回真实图标类型,气泡按类型渲染星火/⌘;
+ *  输入框内不挂图标（/ 字形 ~4.5px 放不下任何可辨图标,物理极限——保留 accent 着色）。
+ *  身份守卫卸载（setRefOpenHandler 同款先例） */
+type SlashIconResolverFn = (word: string, kind: 'cmd' | 'skill') => 'cmd' | 'skill' | null;
+let slashIconResolver: SlashIconResolverFn | null = null;
+export function setSlashIconResolver(fn: SlashIconResolverFn | null): () => void {
+  slashIconResolver = fn;
+  return () => {
+    if (slashIconResolver === fn) slashIconResolver = null;
+  };
+}
+
 /** G14.85 工具体用无链接版(输出面不需要文件交互) */
 /** G14.95 token 提取:@路径=文件引用;/词(行首/空白后)=命令或技能引用;2026-11-04 §3.1 扩
  *  $智能体/#团队 软引用(词边界起手+小写首字符:#L30/#Title/词中 $var 天然不命中)。
@@ -255,7 +340,9 @@ export function splitMentionTokens(text: string): MentionToken[] {
   // 2026-11-20 名称支(用户裁定「# $ 后面只跟上名称」):`#`/`$` + 中文起手名(群 5/6)——名称插入后
   // 在输入框/气泡里同样是整枚 token(高亮/整删/跳转);英文小写名已被既有 id 支覆盖,大写/含空格名
   // 插入侧回退 id(refPickLabel),故此处不放大写臂(#Title 行锚仍不误伤)
-  const re = /\[[^\]\n]+\]\([^()\s]+\)|@[\w./:\\-]+|⟦[^⟧]{1,120}⟧|(^|\s|(?<=[⟧】]))(\/[a-zA-Z][\w-]*)|(^|\s|(?<=[⟧】]))([$][A-Za-z][a-zA-Z0-9-]*|[#][a-z][a-zA-Z0-9-]*)|(^|\s|(?<=[⟧】]))([$#][\u4e00-\u9fa5][^\s#@/⟦⟧]{0,40})/g;
+  // id 词法含下划线（2026-12-10 用户实测「气泡/队列识别不了智能体团队」根修：团队 id 形如
+  // `team_<uuid>`，旧 `[a-zA-Z0-9-]*` 在 `_` 处截断成 `#team` → 查名失败、整枚 id 裸文上屏）
+  const re = /\[[^\]\n]+\]\([^()\s]+\)|@[\w./:\\-]+|⟦[^⟧]{1,120}⟧|(^|\s|(?<=[⟧】]))(\/[a-zA-Z][\w-]*)|(^|\s|(?<=[⟧】]))([$][A-Za-z][a-zA-Z0-9_-]*|[#][a-z][a-zA-Z0-9_-]*)|(^|\s|(?<=[⟧】]))([$#][\u4e00-\u9fa5][^\s#@/⟦⟧]{0,40})/g;
   const out: MentionToken[] = [];
   let last = 0;
   for (const m of text.matchAll(re)) {
@@ -437,7 +524,7 @@ export function tokenSpanAt(text: string, caret: number): [number, number] | nul
  *  (内部标记,插入/显示文本无斜杠;token 自带尾斜杠的直写形态同样识别)。
  *  2026-11-04 §3.1:agent/team 走尾分支同款 `hn-${kind}` 类(hn-agent/hn-team,CSS 侧取
  *  --accent/--warn 区分,不新增硬编码色) */
-export const renderMentionSpans = (text: string, lookup?: (name: string) => string | undefined, refContents?: ReadonlyMap<string, string>, onOpenFile?: (p: string) => void, composer?: boolean, compRange?: { start: number; end: number } | null): ReactNode => {
+export const renderMentionSpans = (text: string, lookup?: (name: string) => string | undefined, refContents?: ReadonlyMap<string, string>, onOpenFile?: (p: string) => void, composer?: boolean, compRange?: { start: number; end: number } | null, entityRefs?: ReadonlyMap<string, EntityRef>): ReactNode => {
   // IME 组字段压平(2026-11-05 用户实测「组字期芯片消失」根修):与组字范围交叠的 token 渲染为
   // 普通段——叠层恒可见(既有芯片保留),组字串以普通前景色由叠层绘制(textarea 恒透明,单绘制)
   let pos = 0;
@@ -452,12 +539,31 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
     const composingOverlap = compRange !== undefined && compRange !== null && ts < compRange.end && te > compRange.start;
     if (tk.kind === 'plain' || composingOverlap) return <span key={i}>{tk.text}</span>;
     if (tk.kind === 'mdlink') {
-      // 发送期展开落档的文件引用链接形态(2026-11-04 用户裁定「当作特殊 chip,不露 md 原文;
-      // 2026-11-04 续:与输入框完全一致」)=composer 文件芯片同构:FileIcon+全名(accent)+
-      // 弱色 :行段(冒号在内,与 @token 形态逐字同构);有跳转通道即点击开文件(剥 #行锚)
+      // 发送期展开落档的文件/实体引用链接形态：实体链接（会话 .jsonl / 群聊 / 子智能体 / 团队 /
+      // 后台命令）优先交 EntityLinkChip 渲染（输入框手打原文态保持原文等宽高亮不偏光标）；其余回落文件芯片
       const m2 = /^\[([^\]\n]+)\]\(([^()\s]+)\)$/.exec(tk.text);
       const full = m2?.[1] ?? tk.text;
       const href = m2?.[2] ?? '';
+      const entity = href !== '' ? parseEntityHref(href, { label: full }) : null;
+      if (entity !== null) {
+        if (composer === true) {
+          const open = getEntityOpenHandler();
+          return (
+            <span
+              key={i}
+              className="hn hn-entity-raw"
+              data-entity-kind={entity.kind}
+              data-entity-id={entity.id}
+              onClick={open !== null ? () => open(entity) : undefined}
+              onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
+              style={open !== null ? { cursor: 'pointer' } : undefined}
+            >
+              {tk.text}
+            </span>
+          );
+        }
+        return <EntityLinkChip key={i} entity={entity} label={full} />;
+      }
       const anchorM = / (L\d+(?:-L\d+)?)$/.exec(full);
       const range = anchorM?.[1] ?? '';
       const name = range !== '' ? full.slice(0, full.length - range.length - 1) : full;
@@ -483,11 +589,14 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const tokenBody = tk.text.slice(1);
       // 人名 @ 提及不渲染成文件/文件夹 chip（2026-11-25 用户裁定「用户气泡的非文件图标不要渲染成
       // 文件夹」）:无解析面且 token 不像路径（无 /、\、.、:）=聊天里 @ 的是人不是文件——保留纯文本
-      if (lookup === undefined && !/[\\/.:]/.test(tokenBody)) return <span key={i}>{tk.text}</span>;
+      // 2026-12-09 用户裁定「@ 提前收敛,图标跟随选中内容渲染」:仅 路径形 token(含 / \ . 行锚)
+      // 或 解析命中(选中记账/索引)渲染文件芯片;@query mid-typing 未命中=原样文本(不预挂图标)
       const anchor = /^(.*)(:L\d+(?:-L\d+)?)$/.exec(tokenBody);
       const pathNoAnchor = tokenBody.replace(/:L\d+(?:-L\d+)?$/, '');
       const bare = pathNoAnchor.replace(/[\\/]+$/, '');
-      const isDir = /[\\/]$/.test(pathNoAnchor) || /[\\/]$/.test(lookup?.(bare) ?? '');
+      const hit = lookup !== undefined ? lookup(bare) : undefined;
+      if (hit === undefined && !/[\\/.:]/.test(pathNoAnchor)) return <span key={i}>{tk.text}</span>;
+      const isDir = /[\\/]$/.test(pathNoAnchor) || /[\\/]$/.test(hit ?? '');
       return (
         <span key={i} className="hn hn-file">
           <span className="hn-file-ico" aria-hidden="true">
@@ -514,6 +623,33 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const padM = /^ +/.exec(inner);
       const pad = padM !== null ? padM[0] : '';
       inner = inner.slice(pad.length);
+      // 2026-12-09 实体 chip（会话 / 子智能体 / 团队 / 后台命令）：命中 entityRefs / 全局实体注册表时
+      // 复用同一零偏移 mask 图标机制（输入框）或 EntityLinkChip（气泡/队列），点击直达对应会话/侧栏
+      const entity = lookupEntityRef(tk.text, entityRefs);
+      if (entity !== undefined) {
+        if (composer === true) {
+          const open = getEntityOpenHandler();
+          const icoCls = entityComposerIcoClass(entity.kind, entity.platform);
+          return (
+            <span
+              key={i}
+              className={`hn hn-ref hn-entity-chip${open !== null ? ' hn-ref-link' : ''}`}
+              data-entity-kind={entity.kind}
+              data-entity-id={entity.id}
+              onClick={open !== null ? (e) => { e.preventDefault(); e.stopPropagation(); open(entity); } : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              <span className={`hn-ref-pad ${icoCls}`} aria-hidden="true">
+                <span className="hn-ref-at">⟦</span>
+                {pad}
+              </span>
+              {inner}
+              <span className="hn-ref-at" aria-hidden="true">⟧</span>
+            </span>
+          );
+        }
+        return <EntityLinkChip key={i} entity={entity} label={inner} />;
+      }
       // composer/编辑卡:按草稿顺序重编号(编号一致性,见 refSeq 注);键(tk.text)不变。
       // 2026-11-07 用户裁定「去掉·」:片段计数后缀直接拼数字(文本片段/文本片段2/文本片段3);
       // 网页# 形态含数字 id,仍以 · 分隔计数,正则分型拆开防回溯误吞(网页#t-12 被拆 base+t+2)
@@ -544,19 +680,76 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const body = tk.text.slice(1);
       // 草稿里是名称、气泡里是 id——两侧都归一成 id 供跳转/查名
       const id = refIds.get(`${sym}${body}`) ?? body;
-      const label = refLabels.get(`${sym}${id}`);
-      const display = label !== undefined ? `${sym}${label}` : tk.text;
+      const label = refLabels.get(`${sym}${id}`) ?? entityLabelOfMention(sym, id);
       const open = refOpenHandler;
+      // 2026-12-09 用户裁定「$/# 图标前缀(机器人/团队),统一蓝色,图标区分」+三轮「参考会话芯片
+      // 的正确实现」:图标 mask 画进透明字形框(字形框即图标位,不侵占名称——绝对定位覆盖曾压字
+      // 6px)。2026-12-10 用户实测「输入框内图标怎么那么小」:字形 border-box 裁掉 mask 外沿,
+      // CSS 侧用水平 padding+等量负 margin 扩绘制盒(advance 不变,镜像零漂移)到 12px。
+      // 仅注册目录/本会话实时实体命中(refLabels)渲染;未注册词(mid-typing 半截名/跨会话 id)
+      // 原样但保留点击跳转(识别失败不断接线)。
+      if (!refLabels.has(`${sym}${id}`)) {
+        return (
+          <span
+            key={i}
+            className={`hn hn-${tk.kind}${open !== null ? ' hn-ref-link' : ''}`}
+            onClick={open !== null ? () => open(sym, id) : undefined}
+            onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
+            style={open !== null ? { cursor: 'pointer' } : undefined}
+          >
+            {tk.text}
+          </span>
+        );
+      }
+      const Icon = sym === '$' ? Bot : Users;
+      const name = label !== undefined ? label : body;
+      if (composer === true) {
+        return (
+          <span
+            key={i}
+            className={`hn hn-${tk.kind}${open !== null ? ' hn-ref-link' : ''}`}
+            onClick={open !== null ? () => open(sym, id) : undefined}
+            onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
+            style={open !== null ? { cursor: 'pointer' } : undefined}
+          >
+            <span className="hn-sym-t hn-ico-mask" aria-hidden="true">{sym}</span>
+            {name}
+          </span>
+        );
+      }
       return (
         <span
           key={i}
           className={`hn hn-${tk.kind}${open !== null ? ' hn-ref-link' : ''}`}
-          title={label !== undefined ? tk.text : undefined}
           onClick={open !== null ? () => open(sym, id) : undefined}
           onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
           style={open !== null ? { cursor: 'pointer' } : undefined}
         >
-          {display}
+          <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
+          {name}
+        </span>
+      );
+    }    if (tk.kind === 'cmd' || tk.kind === 'skill') {
+      // 2026-12-09 用户裁定:命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关——
+      // 位置判型曾把行首技能渲成 ⌘ 命令=混乱);气泡无镜像约束,渲染 14px 内联图标+词。
+      const word = tk.text.slice(1);
+      const iconKind = slashIconResolver?.(word, tk.kind) ?? null;
+      if (iconKind === null) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
+      // 输入框(镜像宽度硬约束):图标 mask 画进透明 / 字形框——同 $/# 手法,padding+负 margin
+      // 扩绘制盒到 10px(advance 不变);/ 字形仅 ~4.6px,右侧仍会压首字符 bearing ~2px。
+      if (composer === true) {
+        return (
+          <span key={i} className={`hn hn-${tk.kind}`}>
+            <span className={`hn-sym-t hn-${iconKind}`} aria-hidden="true">/</span>
+            {word}
+          </span>
+        );
+      }
+      const Icon = iconKind === 'cmd' ? Command : Sparkles;
+      return (
+        <span key={i} className={`hn hn-${tk.kind}`}>
+          <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
+          {word}
         </span>
       );
     }
@@ -850,11 +1043,11 @@ export function splitBrowserFences(md: string): Array<{ text: string } | { fence
 /** 编辑回填重 token 化(2026-11-04 用户裁定「编辑页也保持 chip」):载入的展开档文按围栏折回
  *  token 并记账(写传入账本+会话注册表),composer 恢复芯片态;重发经 expandRefContents 展开
  *  回原形态(browser 围栏体原样含标记,终端/正文片段重围栏化)。账本缺省=会话注册表(展开面有兜底) */
-export function rebuildPickTokens(md: string, ledger: Map<string, string> = refContentRegistry): string {
+export function rebuildPickTokens(md: string, ledger: Map<string, string> = refContentRegistry, entityLedger?: Map<string, EntityRef>): string {
   const out: string[] = [];
   for (const seg of splitBrowserFences(md)) {
     if ('text' in seg) {
-      out.push(seg.text);
+      out.push(entityLedger !== undefined ? rebuildEntityTokens(seg.text, entityLedger) : rebuildEntityTokens(seg.text));
       continue;
     }
     const content = seg.kind === 'browser-element' ? `\`\`\`browser-element\n${seg.fence}\`\`\`` : seg.fence;
@@ -870,7 +1063,26 @@ export function rebuildPickTokens(md: string, ledger: Map<string, string> = refC
  *  `[文件名 L30-L35](./相对路径#L30-L35)`,其余 `[文件名](./相对路径)`;标准 ./ 相对格式,
  *  daemon 相对会话根解析;纯文件名 token 经 resolve 解析(选中记账/最近索引兜底),解析不到原样保留。
  *  目录引用(token 尾斜杠 `@src/`,或 resolve 命中带尾斜杠的索引目录项):href 保尾斜杠——
- *  气泡链接面(FileIcon 尾斜杠判目录)显黄目录,点击交 Files 目录移交;头名剥尾斜杠 */
+ *  气泡链接面(FileIcon 尾斜杠判目录)显黄目录,点击交 Files 目录移交;头名剥尾斜杠。
+ *  default/缺省工作区(2026-12-07 用户实测「外部拖拽 topics 发给模型只是裸 @topics」):无会话根,
+ *  相对 ./ 链接无处解析保持原样;**账本命中的绝对路径(外部拖拽根外落账)照常展开**——气泡层
+ *  renderMentionSpans 本就按账本渲染可点芯片,展开面不分叉模型才拿得到真路径 */
+const REF_TOKEN_RE = /@([\w./:\\-]+)/g;
+/** 单 token → md 链接构造(解析路径已在手;两分支共用,rel 空串由调用方守卫) */
+const refLinkOf = (p: string, rel: string): string => {
+  const anchor = /^(.*):(L\d+(?:-L\d+)?)$/.exec(p);
+  const pathPart = anchor !== null ? anchor[1] : p;
+  const lines = anchor !== null ? anchor[2] : '';
+  const bare = pathPart.replace(/[\\/]+$/, '');
+  const isDirRef = /[\\/]$/.test(pathPart);
+  const name = bare.split(/[\\/]/).pop() ?? bare;
+  const dirHref = isDirRef || /[\\/]$/.test(rel);
+  const relBody = rel.replace(/^\.\//, '').replace(/[\\/]+$/, '');
+  const head = anchor !== null ? `${name} ${lines}` : name;
+  // 绝对路径原样作 href(勿加 ./ —— 否则 ./D:\proj\src/ 畸形,Files/目录开签全挂)
+  const hrefCore = isAbsPath(relBody) ? relBody : `./${relBody}`;
+  return `[${head}](${hrefCore}${dirHref ? '/' : ''}${lines !== '' ? `#${lines}` : ''})`;
+};
 /** / 令牌解析:caret 前 /词。atStart=开头(内置命令面板)/中间(不弹面板;/skill-id 软引用=纯文本)。原 Chat.tsx 模块层导出
  *  (App 欢迎页 /命令 目标分流复用)下沉本件——与 atomicRange/tokenSpanAt 同族原语单点 */
 export const slashTokenAt = (text: string, caret: number): { query: string; from: number; atStart: boolean } | null => {
@@ -884,23 +1096,25 @@ export function expandFileRefs(
   root: string | undefined,
   resolve?: (name: string) => string | undefined,
 ): string {
-  if (root === undefined || root === '' || root === 'default') return text;
-  return text.replace(/@([\w./:\\-]+)/g, (raw, p: string) => {
+  if (root === undefined || root === '' || root === 'default') {
+    // 无根只放行绝对路径解析命中(相对解析无根可依,原样保留)
+    return text.replace(REF_TOKEN_RE, (raw, p: string) => {
+      const anchor = /^(.*):(L\d+(?:-L\d+)?)$/.exec(p);
+      const bare = (anchor !== null ? anchor[1] : p).replace(/[\\/]+$/, '');
+      const name = bare.split(/[\\/]/).pop() ?? bare;
+      const rel = /[\\/]/.test(bare) ? bare : resolve?.(name);
+      return rel !== undefined && rel !== '' && isAbsPath(rel.replace(/^\.\//, '').replace(/[\\/]+$/, '')) ? refLinkOf(p, rel) : raw;
+    });
+  }
+  return text.replace(REF_TOKEN_RE, (raw, p: string) => {
     const anchor = /^(.*):(L\d+(?:-L\d+)?)$/.exec(p);
     const pathPart = anchor !== null ? anchor[1] : p;
-    const lines = anchor !== null ? anchor[2] : '';
     const bare = pathPart.replace(/[\\/]+$/, '');
-    const isDirRef = /[\\/]$/.test(pathPart);
     const name = bare.split(/[\\/]/).pop() ?? bare;
     // 含路径分隔(含 Win \)即整段路径;否则短写走 resolve
     const rel = /[\\/]/.test(bare) ? bare : resolve?.(name);
     if (rel === undefined || rel === '') return raw;
-    const dirHref = isDirRef || /[\\/]$/.test(rel);
-    const relBody = rel.replace(/^\.\//, '').replace(/[\\/]+$/, '');
-    const head = anchor !== null ? `${name} ${lines}` : name;
-    // 绝对路径原样作 href(勿加 ./ —— 否则 ./D:\proj\src/ 畸形,Files/目录开签全挂)
-    const hrefCore = isAbsPath(relBody) ? relBody : `./${relBody}`;
-    return `[${head}](${hrefCore}${dirHref ? '/' : ''}${lines !== '' ? `#${lines}` : ''})`;
+    return refLinkOf(p, rel);
   });
 }
 

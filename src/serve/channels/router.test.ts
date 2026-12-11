@@ -372,6 +372,23 @@ test('⑨ 有绑定但运行时不在注册表:铸壳+attach journal 收编重�
   assert.ok(h2.acks[0]!.text.includes('已受理'));
 });
 
+test('⑨c 旧 journal 已在座(GUI 恢复链先收编):直用零铸壳,绑定翻新在座 id', async () => {
+  // 2026-12-10 用户实测「还是多了一个会话/幻影通道组」根修:重启后 binding.sessionId 失效,但 GUI
+  // attach-by-id 已把旧 journal 收编进在座运行时(id ≠ binding)——旧实现无条件铸壳,壳出生即铸档
+  // (meta 无 channel 键)被 attach 热命中丢弃,残档分裂幻影通道组。命中即在座直用,不铸壳不 attach
+  const h = makeHarness();
+  const live = Object.assign(makeRuntime({ journalId: 'j-live' }), { id: 'live-s' });
+  h.runtimes.set('live-s', live);
+  h.io.getSessionByJournal = (jid) => (jid === 'j-live' ? (live as unknown as SessionRuntime) : undefined);
+  h.bindings.upsert({ key: bindingKey('m1', 'c1'), sessionId: 'dead-s', journalId: 'j-live', updatedAt: 1 });
+  await h.router.handleInbound(mkMsg({ msgId: 'live1', text: '继续' }));
+  assert.equal(h.createCalls.length, 0, '零铸壳（壳出生即铸档,弃壳留残档）');
+  assert.deepEqual(h.attached, [], '不走 attach');
+  assert.equal(live.submits.length, 1, '提交落在在座运行时');
+  assert.equal(h.bindings.get(bindingKey('m1', 'c1'))!.sessionId, 'live-s', '绑定翻新到在座 id');
+  assert.ok(h.acks[0]!.text.includes('已受理'));
+});
+
 test('⑩ meta 通道标:新绑定会话 writeSessionMeta 落 channel 字段', async () => {
   const h = makeHarness();
   await h.router.handleInbound(mkMsg({ msgId: 'meta1' }));
@@ -673,6 +690,8 @@ test('⑳ Sunx 模式:新建与 /new 都透传 kind/name/charter;ack 明示品�
   const cfg = mkCfg({ sessionKind: 'sunx', name: '飞书助手', charter: '品行章程原文' });
   const h = makeHarness({ configs: [cfg] });
   await h.router.handleInbound(mkMsg({ msgId: 'sx1', text: '开场' }));
+  // 聊天域落档缝(2026-12-08 修复「通道会话进项目组、通道组空」):sunx 走 channelDomainDir(<域>/data)
+  const chatDomain = path.join(process.env.SUNSHINEX_CHANNELS_DIR!, 'im-m1-c1', 'data');
   assert.deepEqual(h.createCalls[0]!.opts, {
     mode: 'acceptEdits',
     activate: false,
@@ -680,6 +699,7 @@ test('⑳ Sunx 模式:新建与 /new 都透传 kind/name/charter;ack 明示品�
     name: '飞书助手',
     charter: '品行章程原文',
     channelMeta: { platform: 'mock', chatId: 'c1', appName: '飞书助手', userId: 'u1' }, // 单聊用户身份入冻结层(2026-11-25)
+    channelDomainDir: chatDomain,
   });
   await h.router.handleInbound(mkMsg({ msgId: 'sx2', text: '/new' }));
   assert.deepEqual(h.createCalls[1]!.opts, {
@@ -689,6 +709,7 @@ test('⑳ Sunx 模式:新建与 /new 都透传 kind/name/charter;ack 明示品�
     name: '飞书助手',
     charter: '品行章程原文',
     channelMeta: { platform: 'mock', chatId: 'c1', appName: '飞书助手', userId: 'u1' }, // 单聊用户身份入冻结层(2026-11-25)
+    channelDomainDir: chatDomain,
   });
   assert.ok(h.acks[1]!.text.includes('已切换到新会话'), '/new 回执=成功切换+当前档(2026-11-25 裁定,不再提品性复用)');
   // 普通会话通道:opts 无 sunx 三键（零变化面）;ack 旧文案
@@ -696,6 +717,8 @@ test('⑳ Sunx 模式:新建与 /new 都透传 kind/name/charter;ack 明示品�
   await h2.router.handleInbound(mkMsg({ msgId: 'sx3', text: '开场' }));
   assert.equal(h2.createCalls[0]!.opts?.kind, undefined);
   assert.equal(h2.createCalls[0]!.opts?.charter, undefined);
+  assert.equal(h2.createCalls[0]!.opts?.dataDir, path.join(process.env.SUNSHINEX_CHANNELS_DIR!, 'im-m1-c1', 'data')); // standard 走领养缝:域绑定+注册跳过,惰性档落域(2026-12-08)
+  assert.equal(h2.createCalls[0]!.opts?.channelDomainDir, undefined);
   await h2.router.handleInbound(mkMsg({ msgId: 'sx4', text: '/new' }));
   assert.ok(h2.acks[1]!.text.includes('已切换到新会话'));
   assert.ok(!h2.acks[1]!.text.includes('品性'));

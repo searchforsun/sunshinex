@@ -16,6 +16,7 @@ export type ShortcutId =
   | 'app.search'
   | 'app.settings'
   | 'app.shortcuts'
+  | 'composer.voice'
   | 'nav.back'
   | 'nav.forward'
   | 'tabs.close'
@@ -47,6 +48,9 @@ export const SHORTCUT_DEFS: readonly ShortcutDef[] = [
   { id: 'app.search', keys: 'Ctrl+K', group: 'app', label: { en: 'Search', zh: '搜索' } },
   { id: 'app.settings', keys: 'Ctrl+,', group: 'app', label: { en: 'Settings', zh: '设置' } },
   { id: 'app.shortcuts', keys: 'Ctrl+/', group: 'app', label: { en: 'Shortcut help', zh: '快捷键帮助' } },
+  // 语音输入(2026-12-05 桌面语音轮):起录/收束切换;Alt+V 与 Alt+T(任务)同族助记,浏览器
+  // 形态 Firefox Alt+V 无原生占用,Chrome/壳均无冲突(registry 静态两两冲突测试兜底)
+  { id: 'composer.voice', keys: 'Alt+V', group: 'app', label: { en: 'Voice input', zh: '语音输入' } },
   { id: 'nav.back', keys: 'Alt+ArrowLeft', group: 'window', label: { en: 'Navigate back', zh: '会话导航历史·后退' } },
   { id: 'nav.forward', keys: 'Alt+ArrowRight', group: 'window', label: { en: 'Navigate forward', zh: '会话导航历史·前进' } },
   { id: 'tabs.close', keys: 'Alt+W', group: 'window', label: { en: 'Close active tab', zh: '关闭当前标签页' } },

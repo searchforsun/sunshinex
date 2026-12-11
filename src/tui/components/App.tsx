@@ -624,7 +624,7 @@ export function App({
       ) : null}
       {state.approval ? (
         <OptionSelector
-          title={`${t('Approval', '审批')} ${state.approval.id} (${state.approval.kind})`}
+          title={`${t('Approval', '审批')} ${state.approval.id} (${state.approval.kind}${state.approval.host === 'local' ? t(' · local', ' · 本机') : ''})`}
           question={state.approval.subject}
           options={approvalSelectorOptions()}
           cursor={aCursorState}

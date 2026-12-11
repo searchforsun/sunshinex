@@ -524,3 +524,88 @@ export function LearnedSkillsTab({
     </div>
   );
 }
+
+/** 子智能体页(2026-12-07 用户裁定「后台任务页签拆成两个,一个是后台命令,一个是子智能体(同步和
+ *  异步的)」):同步腿=Chat 转录派生(subagentRows origin='sync',内联结论);异步腿=后台账本 spawn 行
+ *  (origin='async')。行制与后台命令页同语言:tb-card 卡面+todo-card-head 行=状态点+机器人+名+
+ *  时长+创建时间(2026-12-07 用户实测「还是不一样」——此前自造 subagent-card 无 CSS,卡面/内距
+ *  全失;现直接复用 tb-card 标记,与 BgTasksTab 逐类名同形)。点击开该子智能体转录页 */
+export function SubagentsTab({
+  rows,
+  focus,
+  openSubagent,
+}: {
+  rows: ReadonlyArray<import('../pages/chat/use-chat-derived').SubagentListRow>;
+  focus?: { id: string; nonce: number };
+  openSubagent?: (label: string) => void;
+}): JSX.Element {
+  const [now, setNow] = useState(Date.now());
+  const hasRunning = rows.some((r) => r.status === 'running');
+  useEffect(() => {
+    if (!hasRunning) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [hasRunning]);
+  const rowRefs = useRef(new Map<string, HTMLElement>());
+  useEffect(() => {
+    if (focus === undefined) return;
+    const hit = rows.find((r) => r.key === focus.id) ?? rows.find((r) => r.name === focus.id);
+    const el = hit !== undefined ? rowRefs.current.get(hit.key) : rowRefs.current.get(focus.id);
+    if (el === null || el === undefined) return;
+    el.scrollIntoView({ block: 'center' });
+    markJumpHighlight(el);
+  }, [focus, rows]);
+  const chrono = [...rows].sort((a, b) => b.ts - a.ts); // 最新在上(与后台命令页同排序)
+  const durOf = (r: import('../pages/chat/use-chat-derived').SubagentListRow): string =>
+    fmtDur(Math.max(0, (r.endedAt ?? now) - r.ts));
+  return (
+    <div className="insight-tab" aria-label={t('Subagents', '子智能体')}>
+      {chrono.length === 0 ? (
+        <BoardEmptyState title={t('No subagents yet', '暂无子智能体')} hint={t('Sync and background subagents will appear here.', '同步与后台子智能体会显示在这里。')} />
+      ) : (
+        <div className="todo-cards" aria-label="subagents">
+          {chrono.map((r) => {
+            const running = r.status === 'running';
+            const failed = r.status === 'failed';
+            return (
+              <section
+                key={r.key}
+                ref={(el) => {
+                  if (el !== null) rowRefs.current.set(r.key, el);
+                  else rowRefs.current.delete(r.key);
+                }}
+                className="tb-card"
+              >
+                <div
+                  className="todo-card-head"
+                  role="button"
+                  tabIndex={0}
+                  data-tip={r.prompt ?? r.name}
+                  onClick={() => openSubagent?.(r.name)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openSubagent?.(r.name);
+                    }
+                  }}
+                >
+                  <span className={`tb-status-dot bg-${running ? 'running' : failed ? 'failed' : 'done'}`} aria-hidden="true" />
+                  <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />
+                  <span className="todo-card-goal" data-tip={r.name}>{r.name}</span>
+                  <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
+                    <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {durOf(r)}
+                  </span>
+                  <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
+                    <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {shortStampMs(r.ts)}
+                  </span>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

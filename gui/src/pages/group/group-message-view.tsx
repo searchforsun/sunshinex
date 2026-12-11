@@ -6,6 +6,7 @@ import { localizeNotice } from '../../i18n-notice';
 import { isGroupChatId } from '../../group-contract';
 import { SunxIcon } from '../../sunx-icon';
 import { RefTokenChip, hasMentionTokens, renderMentionSpans, splitBrowserFences } from '../chat/mention';
+import type { EntityRef } from '../chat/entity-ref';
 import { refPickLabel } from '../chat/ref-palette';
 import type { RefEntries } from '../chat/ref-palette';
 import type { ChatEntry } from '../../chat-reducer';
@@ -224,22 +225,23 @@ export function renderGroupHighlightOn(text: string, opts: {
   members: SunxGroupMemberRow[];
   compRange: { start: number; end: number } | null;
   refLedger: Map<string, string>;
+  entityRefs?: ReadonlyMap<string, EntityRef>;
   onOpenMember: (journalId: string, text?: string) => void;
 }): ReactNode {
-  const { members, compRange, refLedger, onOpenMember } = opts;
+  const { members, compRange, refLedger, entityRefs, onOpenMember } = opts;
   const rest = (seg: string, key: React.Key, overlap: boolean): ReactNode => (
-    <Fragment key={key}>{!overlap && hasMentionTokens(seg) ? renderMentionSpans(seg, undefined, refLedger, undefined, true, compRange) : seg}</Fragment>
+    <Fragment key={key}>{!overlap && hasMentionTokens(seg) ? renderMentionSpans(seg, undefined, refLedger, undefined, true, compRange, entityRefs) : seg}</Fragment>
   );
   const presentAll = ALL_MENTION_TOKENS.filter((tk) => text.includes(tk));
   const tokens = [...presentAll, ...members.map((m) => `@${m.name}`)]
     .sort((a, b) => b.length - a.length);
   if (tokens.length === 0) {
-    return hasMentionTokens(text) ? renderMentionSpans(text, undefined, refLedger, undefined, true, compRange) : undefined;
+    return hasMentionTokens(text) ? renderMentionSpans(text, undefined, refLedger, undefined, true, compRange, entityRefs) : undefined;
   }
   const escaped = tokens.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const parts = text.split(new RegExp(`(${escaped.join('|')})`, 'g'));
   if (!parts.some((p) => tokens.includes(p))) {
-    return hasMentionTokens(text) ? renderMentionSpans(text, undefined, refLedger, undefined, true, compRange) : undefined;
+    return hasMentionTokens(text) ? renderMentionSpans(text, undefined, refLedger, undefined, true, compRange, entityRefs) : undefined;
   }
   let off = 0;
   return parts.map((part, i) => {

@@ -1,22 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { useUiMode } from '../ui-mode';
-import { ArrowUp, ChevronDown, Folder, FolderGit2, GitBranch } from 'lucide-react';
+import { ArrowUp, ChevronDown, Cloud, Folder, FolderGit2, GitBranch, Monitor } from 'lucide-react';
 import { WelcomeHeldBranchDialog, WelcomeIsoBranchDialog, WelcomeIsoDialog, WelcomeSwitchDialog } from './welcome-send-dialogs';
-import { WelcomeProjectPop } from './welcome-project-pop';
-import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, insertRefToken } from '../ui-util';
-import { DirPicker } from '../pages/DirPicker';
+import { ProjectSelect, pillDeviceLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
+import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
+import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, insertRefToken, openSettingsPane } from '../ui-util';
 import { atomicRange, baseModelName, expandFileRefs, hasMentionTokens, ModeIcon, rankFileHits, renderMentionSpans, slashTokenAt, tokenDeleteRange, tokenSpanAt } from '../pages/Chat';
+import { entityRefOfRefItem, entityRefRegister, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../pages/chat/entity-ref';
 import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../pages/chat/ref-palette';
 import type { RefPal } from '../pages/chat/ref-palette';
 import { useRefCatalog } from '../pages/chat/use-chat-ref-entries';
 import { ComposerCard } from '../composer/ComposerCard';
-import { ModeMenu, sessionModeLabel } from '../composer/mode-menu';
+import { useVoiceInput } from '../composer/use-voice-input';
+import { VoiceWaveIcon } from '../composer/VoiceWaveIcon';
+import { useShortcutKeys } from '../shortcuts/store';
+import { ModeMenu, sessionModeLabel, sessionModeTip } from '../composer/mode-menu';
+import { isRemoteRoot } from '../root-scheme';
 import { useWelcomeImages } from './use-welcome-images';
 import { ImageLightbox } from '../ImageLightbox';
 import { EffortChip } from '../effort-slider';
-import { PlusAddIcon } from '../sidebar/project-menu-util';
+import { PlusAddIcon } from '../components/project-row-ui';
 import type { WelcomeComposerConn } from './welcome-conn';
+import { useConfigChanged } from '../use-config-changed';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { useWelcomeFiles } from './use-welcome-files';
@@ -43,7 +49,7 @@ export interface WelcomeGoal {
 /** 欢迎页 composer(Codex home 形,G10 用户裁定二轮):
  *  构图=logo+大标题居中偏上,composer 簇贴底;Choose project 独立圆角条嵌在输入卡上沿之后
  *  (卡盖住条下沿,Codex 叠卡形),点击弹层向上浮出(overlay 不推布局):已注册项目可点选 +
- *  「浏览文件夹…」走原生风格 DirPicker 建新项目;footer 左右分列(+审批 左/模型+圆发送 右) */
+ *  「选择工作目录…」(Task 12 文案)走原生风格 DirPicker 建新项目;footer 左右分列(+审批 左/模型+圆发送 右) */
 export function WelcomeComposer({
   conn,
   presetRoot,
@@ -51,6 +57,7 @@ export function WelcomeComposer({
   presetGoal,
   onOpened,
   onPickedChange,
+  opening = false,
 }: {
   conn: WelcomeComposerConn;
   /** 预选工作区(G10-C16):项目行「+」带来的 preset */
@@ -64,6 +71,9 @@ export function WelcomeComposer({
   /** 选中工作区上提(2026-11-14 用户裁定「欢迎页终端实时用当前选的工作区目录」):picked 每变
    *  即回传 App 镜像,右栏终端草稿页签 cwd 数据源;缺省不传=零影响 */
   readonly onPickedChange?: (root: string) => void;
+  /** 2026-12-10 用户裁定:冷打开会话(attach→快照)期间欢迎页输入框同样禁用——上下文没
+   *  加载出来前不该可输入(App 壳 openingSession 在场) */
+  readonly opening?: boolean;
 }): JSX.Element {
   // 挂载即恢复上次选择(2026-11-12 用户裁定「项目/分支/隔离持久化,切会话不回默认」;失效根由 useWelcomeWorkspaces 回源校验回落默认)
   const [picked, setPicked] = useState<string>(readPersistedProject);
@@ -92,8 +102,9 @@ export function WelcomeComposer({
   const [projOpen, setProjOpen] = useState(false);
   /** 项目弹层筛选(2026-11-11 用户裁定:与分支筛选同款,仅筛不建);开弹层时清空 */
   const [projQuery, setProjQuery] = useState('');
-  /** G14.51 浏览器态服务端目录选择弹层(Browse folders 无桌面壳时) */
-  const [dirOpen, setDirOpen] = useState(false);
+  /** 「创建项目」弹窗(公共项目组件·组件二 C2):底部入口「添加工作区项目…」改开 ProjectCreateDialog
+   *  (组件一)——旧 DirPicker 两段式对外触发面退役(目录浏览收编弹窗内三臂) */
+  const [createOpen, setCreateOpen] = useState(false);
   /** + 附加面板(G12 三轮):命令/技能列表浮层(卡顶同宽);文件区需会话,欢迎页不渲染 */
   const [plusOpen, setPlusOpen] = useState(false);
   const [hint, setHint] = useState('');
@@ -106,6 +117,11 @@ export function WelcomeComposer({
    *  首次开启弹说明框(益处/代价),armed 后再点即解除。仅 git 项目可开(gitBr 在场判定);
    *  武装态持久(2026-11-12 用户裁定,同项目/分支一族) */
   const [isolate, setIsolate] = useState<boolean>(readPersistedIsolate);
+  /* 远程工作区锚面(Task 14,spec §9;修复环 F1):picked 为 ssh:// 形态时——worktree 隔离入口
+     不渲染(harness T8 服务端单点拒,前端隐藏=双保险;分支 pill 不受累,git 通道 T9 已支持远程);
+     full-access 会话提示注「将在远程机器执行」(pill tip+权限菜单行说明同源注脚)。
+     声明位=隔离态旁(下方 send/doSend 的隔离守卫派生同源,一处可读) */
+  const pickedRemote = picked !== '' && isRemoteRoot(picked);
   const [isoOpen, setIsoOpen] = useState(false);
   /** 发送前切换确认(2026-11-10 用户裁定「选择不切换,发送时统一落地」):非隔离+选了异于当前
    *  的分支 → 弹「切换并发送」(branchDiffStat 代价面;脏树带提交信息框) */
@@ -150,15 +166,30 @@ export function WelcomeComposer({
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, []);
   const goalRef = useRef<HTMLTextAreaElement | null>(null);
+  /** 语音输入(2026-12-05):听写文以起听光标为锚合成进 goal;默认(空草稿)声纹麦占位发送钮;
+      桌面壳=录音→daemon 转写引擎(conn 注入,WelcomeComposerConn 可选 transcribeAudio) */
+  const voice = useVoiceInput({ input: goal, setValue: setGoal, inputRef: goalRef, conn });
+  /** 草稿有内容(正文或附图):语音钮让位发送钮的判定单点(与发送禁用口径同源) */
+  const hasDraftContent = goal.trim() !== '' || images.length > 0;
+  /** 语音快捷键展示(改键感知;用户清除=裸文案) */
+  const voiceKeys = useShortcutKeys('composer.voice');
   const guards = useWelcomeTokenGuards(goal, goalRef, setGoal);
 
   /** G14.126 @文件名 记账:选中面板行时 basename → 相对路径(发送期展开解析) */
   const pickRelRef = useRef(new Map<string, string>());
-  // @引用账本回灌(芯片/短写展开依赖;随草稿落盘,重启恢复)
+  const entityRefsRef = useRef(new Map<string, EntityRef>());
+  // @引用与实体引用账本回灌(芯片/短写展开依赖;随草稿落盘,重启恢复)
   try {
     const rawPicks = localStorage.getItem('sx-draft:welcome:refs');
     if (rawPicks !== null) {
       for (const [k, v] of JSON.parse(rawPicks) as Array<[string, string]>) pickRelRef.current.set(k, v);
+    }
+    const rawEnts = localStorage.getItem('sx-draft:welcome:entities');
+    if (rawEnts !== null) {
+      for (const [k, v] of JSON.parse(rawEnts) as Array<[string, EntityRef]>) {
+        entityRefsRef.current.set(k, v);
+        entityRefRegister(k, v);
+      }
     }
   } catch {
     // 档损坏即弃
@@ -170,11 +201,18 @@ export function WelcomeComposer({
     try {
       localStorage.setItem('sx-draft:welcome', goal);
       localStorage.setItem('sx-draft:welcome:refs', JSON.stringify([...pickRelRef.current]));
+      if (goal.includes('⟦')) {
+        localStorage.setItem('sx-draft:welcome:entities', JSON.stringify([...entityRefsRef.current]));
+      }
     } catch {
       // 隐私模式写失败静默
     }
   }, [goal]);
 
+  // 模型清单/缺省模型(2026-12-06 用户报障「新加的模型不在模型列表」):挂载拉取 + config-changed
+  // settings/providers 帧重拉——曾只挂载快照一次,设置页加模型后欢迎页菜单滞留旧清单(daemon 侧
+  // refreshModelLayer 热载的是共享切换器,补 GUI 重拉信号即闭环;会话内 pill 同款机制 use-chat-session-info)
+  const cfgTicks = useConfigChanged(conn);
   useEffect(() => {
     conn.settings().then(
       (view) => {
@@ -183,13 +221,17 @@ export function WelcomeComposer({
       },
       () => undefined,
     );
-  }, [conn]);
+  }, [conn, cfgTicks.settings, cfgTicks.providers]);
 
   // 弹层外点收(模型/审批模式两弹层;usePopOutsideClose 单点,面板内点与锚钮自持)
   usePopOutsideClose(modelOpen, '.sx-menu-pop', '[aria-label="model"]', () => setModelOpen(false));
   usePopOutsideClose(modeOpen, '.sx-menu-pop', '[aria-label="approval mode"]', () => setModeOpen(false));
 
-  usePopOutsideClose(projOpen, '.proj-pop', '.choose-project-bar', () => setProjOpen(false));
+  // 弹层外点收:面板选择器并 .sx-session-row-pop(行菜单在座点选不收)+ .sx-editor-modal-backdrop
+  // (行菜单「重命名」弹窗 ModalShell portal 到 body,在座时弹窗内 mousedown 不收本弹层——否则
+  // 首次点输入框/保存即卸载弹层连带弹窗,改名静默丢,review Critical-1 修复)。全屏弹窗点外照收
+  // =旧口径不变
+  usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop, .sx-editor-modal-backdrop', '.choose-project-bar', () => setProjOpen(false));
   // + 面板外点收(面板内点与 + 钮自持);2026-10-31 用户裁定:主动点开 + 即拉最新技能清单(5s 节流在 fetch 侧)
   usePopOutsideClose(plusOpen, '.sx-plus-panel', '.composer-plus-btn', () => setPlusOpen(false));
   useEffect(() => {
@@ -204,11 +246,14 @@ export function WelcomeComposer({
   /** 草稿发送期展开单点(send/doSend 两份重复,D85 收敛):名称→id(目录已装载才生效,未装载
    *  原样=R5 纪律) → @短写→相对路径(会话内 submitText 展开为 md 链接) */
   const expandedGoal = (target: string): string =>
-    expandFileRefs(expandRefNames(goal, refEntries), target, (name) => {
-      const picked = pickRelRef.current.get(name);
-      if (picked !== undefined) return picked;
-      return filePalFiles.find((f) => (pathBasename(f)) === name);
-    }).trim();
+    expandEntityRefs(
+      expandFileRefs(expandRefNames(goal, refEntries), target, (name) => {
+        const picked = pickRelRef.current.get(name);
+        if (picked !== undefined) return picked;
+        return filePalFiles.find((f) => (pathBasename(f)) === name);
+      }),
+      entityRefsRef.current,
+    ).trim();
   const send = (opts?: { isoRandom?: boolean }): void => {
     // 提交目标回落 preset(G10-C16 竞态收口:组内 + 的 preset effect 与提交赛跑时,以 preset 为准)
     const target = picked !== '' ? picked : (presetRoot ?? '');
@@ -232,8 +277,10 @@ export function WelcomeComposer({
       return;
     }
     // 隔离但未选异于当前的分支(pick 当前分支=清空选中,treeBranch 缺场即 daemon 静默随机建
-    // worktree-<随机名>)→ 先弹「将创建新分支」确认;留空确认=显式同意随机(一次性通行证)
-    const isolateArmed = isolate === true && gitBr !== null && gitBr.current !== '';
+    // worktree-<随机名>)→ 先弹「将创建新分支」确认;留空确认=显式同意随机(一次性通行证)。
+    // 修复环 F1:远程根(!pickedRemote)即视为未武装——pill 已隐藏而武装态经持久化/本地→远程
+    // 切换仍在,无此守卫会弹「将创建新分支」框/携 worktree=true 发送(daemon 400)
+    const isolateArmed = isolate === true && !pickedRemote && gitBr !== null && gitBr.current !== '';
     if (isolateArmed && selectedBranch === '' && opts?.isoRandom !== true) {
       setIsoNewName('');
       setIsoBranchPending(true);
@@ -246,7 +293,8 @@ export function WelcomeComposer({
     const g = expandedGoal(target);
     if ((g === '' && images.length === 0) || target === '' || busy) return;
     const imgs = images.length > 0 ? images : undefined;
-    const isolateOn = isolate === true && gitBr !== null && gitBr.current !== '';
+    // 修复环 F1:发送单点远程守卫——远程根武装态不落请求(worktree 参数恒 false,载荷无 worktree)
+    const isolateOn = isolate === true && !pickedRemote && gitBr !== null && gitBr.current !== '';
     const treeBranch = isolateOn && selectedBranch !== '' ? selectedBranch : undefined;
     const proceed = (): void => {
       conn
@@ -320,10 +368,21 @@ export function WelcomeComposer({
     const nm = baseName(picked);
     return nm === 'default' || nm.startsWith('sunshinex-default');
   })();
-  const projName = picked === '' ? t('Choose project', '选择项目') : isDefaultPicked ? t('Default workspace', '默认工作区') : baseName(picked);
+  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
+   *  「全局 · 分隔改一主一副:项目主信息+设备定位信息(小一点暗一点)」):未选=选择项目(Folder),
+   *  默认锚=默认工作区(Monitor),实体项目=项目名 · 设备段——项目名=别名优先回 basename(主段在前,
+   *  TwoPartLabel 拆段显形;与侧栏 wsName/ProjectSelect projectRowLabel 同口径)。图标随选中分流
+   *  (渲染位同判据)。声明位=rows 之后(设备段/别名查行)。 */
   const { welcomeCmdActive, setWelcomeCmdActive, setWelcomeSlashDismissed, fetchWelcomeSkills, welcomeSlashItems, slashItemsAt } = useWelcomeSlash(conn, picked, goal, goalRef);
   const { gitBr, branchOpen, setBranchOpen, branchRef, selectedBranch, pick: pickBranch, createBranchOnly, fetchRemote, setSelectedBranch: setSelBranch } = useWelcomeBranch(conn, picked, isDefaultPicked, setHint);
-  const { rows, browseFolder, registerFolder } = useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen, setHint, setDirOpen });
+  const { rows, refreshRows, adoptWorkspace } = useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen, setHint });
+  const pickedRow = picked === '' || isDefaultPicked ? undefined : rows.find((r) => r.root === picked) as { name?: string; hostName?: string } | undefined;
+  const pickedAlias = (pickedRow?.name ?? '').trim();
+  const projName = picked === ''
+    ? t('Choose project', '选择项目')
+    : isDefaultPicked
+      ? t('Default workspace', '默认工作区')
+      : `${pickedAlias !== '' ? pickedAlias : baseName(picked)} · ${pillDeviceLabel(picked, pickedRow, t)}`;
   // 选择持久化+分支恢复单次闸(2026-11-12/13 用户裁定,细节见 use-welcome-persisted)
   useWelcomePersistedPicks({ picked, selectedBranch, isolate, gitBr, setSelBranch });
   /** 选项条窄宽隐现(2026-11-12 用户裁定「过窄自动隐现工作区/分支名,不换行不超视口」):
@@ -342,14 +401,21 @@ export function WelcomeComposer({
           <button
             type="button"
             className="choose-project-bar"
-            aria-label={t('Choose project', '选择项目')}
+            aria-label={t('Choose workspace project', '选择工作区项目')}
             onClick={() => {
               setProjQuery('');
               setProjOpen((v) => !v);
             }}
           >
-            <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span className="wc-pill-label">{projName}</span>
+            {/* 图标随选中分流(2026-12-07 用户裁定):未选 Folder/默认锚+本地 Monitor/远程 Cloud */}
+            {picked === '' ? (
+              <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
+            ) : pickedRemote ? (
+              <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span className="wc-pill-label"><TwoPartLabel text={projName} /></span>
           </button>
           {/* G14.113 分支选择 pill(git 目录才显):当前分支+弹层切换 */}
           {gitBr !== null && gitBr.current !== '' && (
@@ -377,8 +443,9 @@ export function WelcomeComposer({
               )}
             </div>
           )}
-          {/* 工作区隔离 pill(2026-11-10,git 项目才显):武装态高亮;首开弹益处/代价说明框 */}
-          {gitBr !== null && gitBr.current !== '' && (
+          {/* 工作区隔离 pill(2026-11-10,git 项目才显;Task 14:远程 root 不渲染——worktree
+              签出在远程工作区被 harness 显式拒,双保险前端隐藏):武装态高亮;首开弹益处/代价说明框 */}
+          {!pickedRemote && gitBr !== null && gitBr.current !== '' && (
             <button
               type="button"
               className={`composer-pill isolate-pill${isolate ? ' on' : ''}`}
@@ -447,7 +514,7 @@ export function WelcomeComposer({
             内联 modal-overlay 的 fixed 会被困住落底部 */}
         {isoOpen && <WelcomeIsoDialog onConfirm={() => { setIsolate(true); setIsoOpen(false); }} onClose={() => setIsoOpen(false)} />}
         {projOpen && (
-          <WelcomeProjectPop
+          <ProjectSelect
             rows={rows}
             picked={picked}
             query={projQuery}
@@ -456,17 +523,28 @@ export function WelcomeComposer({
               setPicked(root);
               setProjOpen(false);
             }}
-            onBrowse={() => void browseFolder()}
+            conn={conn}
+            onCreateProject={() => setCreateOpen(true)}
+            onRenamed={refreshRows}
+            onRemoved={refreshRows}
+            onOpenRemoteHostSettings={() => openSettingsPane('remote')}
             hint={hint}
             projRef={projRef}
           />
         )}
-        {dirOpen && (
-          <div className="modal-overlay" onClick={() => setDirOpen(false)}>
-            <div className="modal-body" onClick={(e) => e.stopPropagation()}>
-              <DirPicker conn={conn} showManual={false} onCancel={() => setDirOpen(false)} onConfirm={registerFolder} />
-            </div>
-          </div>
+        {/* 「创建项目」弹窗(组件一):成功 onConfirm(root) 回抛=收编选中+清单静默回源(行为对齐
+            旧 registerFolder 后回源口径,新建项目免切页即入选中条);取消=关弹窗(选择弹层随
+            全屏 portal 点外收,旧 DirPicker 同拍口径) */}
+        {createOpen && (
+          <ProjectCreateDialog
+            conn={conn}
+            onConfirm={(root) => {
+              setCreateOpen(false);
+              adoptWorkspace(root);
+              refreshRows();
+            }}
+            onCancel={() => setCreateOpen(false)}
+          />
         )}
         {/* 输入卡 = 会话中同一份 ComposerCard(唯一差异:欢迎页在卡外多项目选择条)。
             highlight 第5参 composer=true(2026-11-06 用户实测「光标越来越多偏」根修):漏传=
@@ -474,12 +552,17 @@ export function WelcomeComposer({
             每枚恒差 23.8px——层与原文位置的隔阂即「光标越来越飞,越多偏越多」 */}
         <ComposerCard
           label="welcome goal"
+          disabled={opening}
           inputRef={goalRef}
+          entityLedger={entityRefsRef}
           images={images}
           onRemoveImage={(i) => setImages((cur) => cur.filter((_, idx) => idx !== i))}
           onImageOpen={setLightboxSrc}
           onPasteFiles={attachImages}
-          highlight={hasMentionTokens(goal) ? renderMentionSpans(goal, (n) => pickRelRef.current.get(n) ?? filePalFiles.find((f) => pathBasename(f) === n), undefined, undefined, true) : undefined}
+          highlight={hasMentionTokens(goal) ? renderMentionSpans(goal, (n) => pickRelRef.current.get(n) ?? filePalFiles.find((f) => pathBasename(f) === n), undefined, undefined, true, null, entityRefsRef.current) : undefined}
+          onDropEntity={(ref) => {
+            insertEntityChip(ref, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: entityRefsRef.current });
+          }}
           onDropFile={(rel) => {
             // 与会话内同构:拖入 → @文件名短写+账本记绝对/相对路径(insertRefToken 单点,目录保尾斜杠标记)
             insertRefToken(rel, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: pickRelRef.current });
@@ -656,7 +739,16 @@ export function WelcomeComposer({
                 e.preventDefault();
                 const item = slashItems[Math.min(welcomeCmdActive, slashItems.length - 1)];
                 if (item !== undefined) {
-                  setGoal((prev) => prev.slice(0, slashTok.from) + item.cmd + ' ' + prev.slice(caret));
+                  // 2026-12-10 协议统一：命令/技能落实体 chip（命令发送后由 daemon 拦截执行）
+                  insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+                    atFrom: slashTok.from,
+                    queryLen: Math.max(0, caret - slashTok.from - 1),
+                    get: () => goalRef.current?.value ?? goal,
+                    setText: setGoal,
+                    ledger: entityRefsRef.current,
+                    close: () => {},
+                    pinTo: () => goalRef.current,
+                  });
                   setWelcomeCmdActive(0);
                 }
                 return;
@@ -696,6 +788,31 @@ export function WelcomeComposer({
               setPlusOpen={setPlusOpen}
               attachImages={attachImages}
               pickRelRef={pickRelRef}
+              onInsertEntity={(ref) => {
+                insertEntityChip(ref, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: entityRefsRef.current });
+                setPlusOpen(false);
+              }}
+              onPickRefEntity={(item, anchor) => {
+                insertEntityPick(entityRefOfRefItem(item), {
+                  ...anchor,
+                  get: () => goalRef.current?.value ?? goal,
+                  setText: setGoal,
+                  ledger: entityRefsRef.current,
+                  close: () => setRefPal(null),
+                  pinTo: () => goalRef.current,
+                });
+              }}
+              onPickSlashItem={(item, range) => {
+                insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+                  atFrom: range.from,
+                  queryLen: Math.max(0, range.caret - range.from - 1),
+                  get: () => goalRef.current?.value ?? goal,
+                  setText: setGoal,
+                  ledger: entityRefsRef.current,
+                  close: () => {},
+                  pinTo: () => goalRef.current,
+                });
+              }}
             />
           }
           belowInput={error !== '' ? <div className="proj-hint" role="alert">{error}</div> : undefined}
@@ -719,8 +836,9 @@ export function WelcomeComposer({
                   className={'composer-pill' + (mode === 'full-access' ? ' mode-pill-warn' : '')}
                   aria-label="approval mode"
                   aria-expanded={modeOpen}
-                  // D51 G-4:窄栏塌缩(sx-main-narrow)时 tooltip 承载当前模式名——与会话内 pill 同构
-                  data-tip={sessionModeLabel(mode)}
+                  // D51 G-4:窄栏塌缩(sx-main-narrow)时 tooltip 承载当前模式名——与会话内 pill 同构;
+                  // Task 14:远程 root 且 full-access 时追加「将在远程机器执行」注脚
+                  data-tip={sessionModeTip(mode, pickedRemote)}
                   onClick={() => setModeOpen((v) => !v)}
                 >
                   {/* G14.133 分档图标与菜单同源(ModeIcon)——静态 Hand 两套渲染退役;
@@ -734,6 +852,7 @@ export function WelcomeComposer({
                   <ModeMenu
                     mode={mode}
                     ariaLabel="approval mode menu"
+                    remoteRoot={pickedRemote}
                     onPick={(m) => {
                       setMode(m);
                       setModeOpen(false);
@@ -773,17 +892,36 @@ export function WelcomeComposer({
                 />
               )}
               </div>
+              {/* 语音输入(2026-12-05 三轮):不可用不渲染;solo(空草稿独占发送槽位)白底同 .send
+                  形,落字后无底从属位恒在发送钮左侧(写到一半随时续说);busy(建会话在途)只留发送钮 */}
+              {!busy && voice.supported && (
+                <div className="sx-voice-anchor">
+                  <button
+                    type="button"
+                    className={'sx-voice-btn' + (voice.listening ? ' listening' : '') + (!hasDraftContent ? ' solo' : '') + (voice.transcribing ? ' transcribing' : '')}
+                    aria-label={voice.listening ? 'stop voice input' : 'voice input'}
+                    aria-pressed={voice.listening}
+                    data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
+                    onClick={voice.toggle}
+                  >
+                    {voice.transcribing ? <span className="run-spinner" aria-hidden="true" /> : <VoiceWaveIcon size={16} active={voice.listening} />}
+                  </button>
+                  {voice.error !== null && <div className="sx-voice-err" role="status">{voice.error}</div>}
+                </div>
+              )}
+              {(hasDraftContent || busy || !voice.supported) && (
               <button
                 type="button"
                 className="send"
                 aria-label="send"
                 data-tip={`${t('Send', '发送')} · Enter`}
                 // 弹窗在场(含代价面统计中)禁用:2026-11-16 实测「加载期间没有禁用发送按钮」
-                disabled={busy || switchPending !== null || (goal.trim() === '' && images.length === 0) || picked === ''}
+                disabled={opening || busy || switchPending !== null || (goal.trim() === '' && images.length === 0) || picked === ''}
                 onClick={() => send()}
               >
                 <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
               </button>
+              )}
             </>
           }
         />

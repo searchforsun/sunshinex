@@ -102,6 +102,17 @@ function buildIndex(): SettingsSearchItem[] {
     desc: { en: 'Identified cache categories with sizes', zh: '已识别的缓存分类与占用' },
   });
   // ②c 通道行撤除(反馈轮 2026-11-30):通道管理面迁远程访问弹窗右列,设置搜索不再索引该 pane
+  // ②d 远程主机行(remote-workspace-ssh Task 13):管理面无 settings 语义键——面板级条目已随
+  //   SETTINGS_GROUPS 同源入索引(①);「添加 SSH 连接」行锚工具栏钮(data-setting-key=remote.add)
+  const remoteTitle = PANE_TITLES.get('remote') ?? { en: 'Remote hosts', zh: '远程主机' };
+  out.push({
+    id: 'row:remote:add',
+    pane: 'remote',
+    paneTitle: remoteTitle,
+    row: 'remote.add',
+    label: { en: 'Add remote host', zh: '添加远程主机' },
+    desc: { en: 'Manage SSH hosts for remote workspaces', zh: '管理远程工作区可连接的 SSH 主机' },
+  });
   // ③ 快捷键行(2026-11-25 注册表轮:动作行自 shortcuts 注册表,键位显**默认档**——索引
   // 模块级只读构造一次,改键后的生效档以设置页为准;静态说明行自 STATIC_SHORTCUT_GROUPS;
   // 行锚与 ShortcutsPane data-setting-key 同串,点击开快捷键页并滚到该行)

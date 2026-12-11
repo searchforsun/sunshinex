@@ -33,6 +33,16 @@ const done = (reply: string): string => JSON.stringify({ done: true, reply });
 const fgSeat = (container: HTMLElement): HTMLElement =>
   container.querySelector<HTMLElement>('.sx-chat-seat:not(.sx-chat-cache)') ?? container;
 
+/** 「+ 添加工作区」经创建项目弹窗登记链(公共项目组件 Task B1,2026-12-06):菜单钮开弹窗 →
+ *  「选择文件夹」大按钮(桌面壳桥桩 window.sunshinex.pickFolder 须由用例先行注入,回 env.root)
+ *  → 路径行回填(name 缺省取 basename)后「创建项目」主钮启用 → 点击=登记+回欢迎页预选 */
+async function addWorkspaceViaDialog(): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: 'add workspace' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose a folder' }));
+  const createBtn = (await screen.findByRole('button', { name: 'Create project' })) as HTMLButtonElement;
+  await waitFor(() => expect(createBtn.disabled).toBe(false)); // 桥回路径落路径行后启用
+  fireEvent.click(createBtn);
+}
 function userTexts(container: HTMLElement): string[] {
   return [...fgSeat(container).querySelectorAll('.entry-user .user-md-plain')].map((n) => n.textContent ?? '');
 }
@@ -92,14 +102,17 @@ describe('编辑发送全链路:真 daemon + App(2026-11-05)', () => {
       const { container } = render(createElement(App));
       await waitFor(() => expect(screen.getByRole('button', { name: 'add workspace' })).toBeDefined(), { timeout: 10_000 });
       Object.defineProperty(window, 'sunshinex', { configurable: true, value: { pickFolder: async () => root } });
-      fireEvent.click(screen.getByRole('button', { name: 'add workspace' }));
-      await waitFor(() => expect(screen.getByText('root', { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 15_000 });
+      await addWorkspaceViaDialog();
+      await waitFor(() => expect(screen.getByText((c) => c.includes('root'), { selector: '.choose-project-bar span' })).toBeDefined(), { timeout: 15_000 });
       const goal = screen.getByLabelText('welcome goal');
       fireEvent.change(goal, { target: { value: '问一' } });
       fireEvent.keyDown(goal, { key: 'Enter' });
       await waitFor(() => expect(fgSeat(container).textContent).toContain('答一'), { timeout: 15_000 });
       await waitFor(() => expect(fgSeat(container).querySelector('.run-live-line')).toBeNull(), { timeout: 15_000 });
-      await waitFor(() => expect(container.querySelector('button[aria-label="send"]')).not.toBeNull(), { timeout: 15_000 });
+      // 语音输入轮(2026-12-05):运行收束改判「停止钮退场」(原 send 恒显时代的断言)。
+      // 三轮裁定后语音钮「不可用不渲染」——本测 line-94 注入壳桥 window.sunshinex(桌面态),
+      // 语音视为不可用恒隐,故不再断言语音钮在座。
+      await waitFor(() => expect(container.querySelector('button[aria-label="stop"]')).toBeNull(), { timeout: 15_000 });
       await waitDaemonIdle(s.port, root); // 权威 idle 落定再提交问二(防 steer 排队/发送拦截竞窗)
 
       const input = screen.getByLabelText('message input');

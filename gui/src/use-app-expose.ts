@@ -141,8 +141,14 @@ export function useAppExpose(opts: {
   onExposeDisable(): void;
   /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式） */
   exposeCustomHost: string | undefined;
+  /** 已保存的命名隧道 token 回显（眼睛切换显示） */
+  exposeCustomToken: string | undefined;
+  /** 命名隧道启用开关（customHost 在场时有值） */
+  exposeCustomEnabled: boolean | undefined;
   /** 配置保存（host+token）：null=成功；字符串=服务端错误文案（弹窗行内展示） */
   onExposeConfigure(host: string, token: string): Promise<string | null>;
+  /** 启用开关切换（宿主二次确认后调）：落状态位，刷新连接由调用方 onEnable 接棒 */
+  onExposeCustomEnabled(on: boolean): Promise<string | null>;
 } {
   const { connRef, connState } = opts;
   const [exposeState, setExposeState] = useState<ExposeViewState>({ status: 'off' });
@@ -150,6 +156,11 @@ export function useAppExpose(opts: {
   /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——status 应答/状态帧双源同步，
    *  弹窗配置面回显与保存回调消费 */
   const [exposeCustomHost, setExposeCustomHost] = useState<string | undefined>(undefined);
+  /** 已保存的命名隧道 token 回显（2026-12-02 用户裁定「token 支持回显+眼睛显示」）——仅 status
+   *  应答/config 应答携带（auth 端点专属；WS 帧不传敏感值不入此态） */
+  const [exposeCustomToken, setExposeCustomToken] = useState<string | undefined>(undefined);
+  /** 命名隧道启用开关（customHost 在场时有值；false=配置保留但停用走临时链接） */
+  const [exposeCustomEnabled, setExposeCustomEnabled] = useState<boolean | undefined>(undefined);
   const [exposeOpen, setExposeOpen] = useState(false);
   const [exposeUrlChanged, setExposeUrlChanged] = useState(false);
   /** 本会话即隧道进入（反馈轮④）：挂载读一次 sx-expose 标记存 state（手机刷新/重开链接进入档）；
@@ -215,12 +226,14 @@ export function useAppExpose(opts: {
     try {
       const res = await fetch(`${exposeBase()}/expose/status`);
       if (!res.ok) return;
-      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg; token?: string; phoneConnected?: boolean; customHost?: string };
+      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg; token?: string; phoneConnected?: boolean; customHost?: string; customToken?: string };
       const snap = body?.snapshot;
       if (snap === undefined || typeof snap.status !== 'string') return;
       setExposeState(snap);
       applyExposeConnected(typeof body.phoneConnected === 'boolean' ? body.phoneConnected : undefined);
       setExposeCustomHost(typeof body.customHost === 'string' && body.customHost !== '' ? body.customHost : undefined);
+      setExposeCustomToken(typeof body.customToken === 'string' && body.customToken !== '' ? body.customToken : undefined);
+      setExposeCustomEnabled(typeof snap.customEnabled === 'boolean' ? snap.customEnabled : undefined);
       applyExposeToken(snap.status === 'running' && typeof body.token === 'string' && body.token !== '' ? body.token : undefined);
       if (snap.status === 'running' && typeof snap.url === 'string' && snap.url !== '') {
         if (exposeShownUrlRef.current === '') {
@@ -242,8 +255,10 @@ export function useAppExpose(opts: {
     if (snapshot === null || typeof snapshot.status !== 'string') return;
     setExposeState(snapshot);
     applyExposeConnected(phoneConnected);
-    // 自定义域名主机名随帧同步（2026-12-02 config 端点后 setCustomDomain 重广播——弹窗配置面即时回显）
+    // 自定义域名主机名随帧同步（2026-12-02 config 端点后 setCustomDomain 重广播——弹窗配置面即时回显）；
+    // 帧快照含启用开关位；token 不随帧（敏感值仅 auth 端点 status/config 应答携带）
     setExposeCustomHost(typeof snapshot.customHost === 'string' && snapshot.customHost !== '' ? snapshot.customHost : undefined);
+    setExposeCustomEnabled(typeof snapshot.customEnabled === 'boolean' ? snapshot.customEnabled : undefined);
     if (snapshot.status === 'running' && typeof snapshot.url === 'string' && snapshot.url !== '') {
       if (exposeShownUrlRef.current !== snapshot.url) {
         // 换发帧:此前展示过不同 url 且本浏览器带隧道标记 → 弹窗提示重扫码
@@ -552,9 +567,32 @@ export function useAppExpose(opts: {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
         return body?.error ?? `HTTP ${res.status}`;
       }
-      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg; customHost?: string };
+      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg; customHost?: string; customToken?: string };
       applyExposeSnapshot(body?.snapshot);
       setExposeCustomHost(typeof body?.customHost === 'string' && body.customHost !== '' ? body.customHost : undefined);
+      setExposeCustomToken(typeof body?.customToken === 'string' && body.customToken !== '' ? body.customToken : undefined);
+      setExposeCustomEnabled(typeof body?.snapshot?.customEnabled === 'boolean' ? body.snapshot.customEnabled : undefined);
+      return null;
+    } catch {
+      return 'Network error';
+    }
+  }, [applyExposeSnapshot]);
+  /** 命名隧道启用开关（2026-12-02 用户裁定「开关二次确认,切完刷新连接」）：POST /expose/config
+   *  {enabled}——宿主确认后调用，本回调只落状态位；刷新连接（enable 重生）由调用方接棒 */
+  const onExposeCustomEnabled = useCallback(async (on: boolean): Promise<string | null> => {
+    try {
+      const res = await fetch(`${exposeBase()}/expose/config`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ enabled: on }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        return body?.error ?? `HTTP ${res.status}`;
+      }
+      const body = (await res.json()) as { snapshot?: ExposeSnapshotMsg };
+      applyExposeSnapshot(body?.snapshot);
+      setExposeCustomEnabled(typeof body?.snapshot?.customEnabled === 'boolean' ? body.snapshot.customEnabled : undefined);
       return null;
     } catch {
       return 'Network error';
@@ -585,6 +623,9 @@ export function useAppExpose(opts: {
     onExposeEnable,
     onExposeDisable,
     exposeCustomHost,
+    exposeCustomToken,
+    exposeCustomEnabled,
     onExposeConfigure,
+    onExposeCustomEnabled,
   };
 }

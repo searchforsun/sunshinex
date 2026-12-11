@@ -163,3 +163,12 @@ test('subagentTreeName：subagent-<slug>-<4位随机>，随机尾落合法名域
   assert.match(name, /^subagent-[a-z0-9-]{1,32}-[a-z0-9]{4}$/);
   assert.notEqual(name, subagentTreeName('代码审查'), '两次调用随机尾不同');
 });
+
+test('createWorktree 远程 root:入口单点拒(INVALID_ARG 中文显式降级,spec §7;T8)', () => {
+  const dataDir = mktmp('sunshinex-worktree-remote-');
+  const r = createWorktree('ssh://t1/home/u/proj', dataDir, 'wt-x');
+  assert.equal(r.ok, false);
+  assert.ok(!r.ok);
+  assert.equal(r.error.code, 'INVALID_ARG', '统一错误码面(工具回执/GUI 400 同源)');
+  assert.match(r.error.message, /远程项目不支持 worktree 隔离/);
+});

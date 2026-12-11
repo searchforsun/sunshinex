@@ -78,7 +78,7 @@ export async function fanoutGroupSend(io: GroupsFanoutIo, prepared: GroupSendPre
           let result: 'ok' | 'busy' | 'unsupported' | 'error' = 'error';
           let errText = '';
           try {
-            result = await runCommand(rt, prepared.fanoutText ?? prepared.text, (t) => captured.push(t), prepared.owner);
+            result = await runCommand(rt, prepared.fanoutText ?? prepared.text, (t) => captured.push(t), prepared.owner, prepared.text);
           } catch (e) {
             errText = e instanceof Error ? e.message : String(e);
           }

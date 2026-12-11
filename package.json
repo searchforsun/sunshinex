@@ -1,6 +1,6 @@
 {
   "name": "sunshinex-agent",
-  "version": "0.8.0",
+  "version": "1.0.0",
   "description": "SunshineX 通用 AI Agent 工程化骨架（Harness/Loop/Graph 三层范式）",
   "main": "dist/index.js",
   "engines": {
@@ -8,7 +8,7 @@
   },
   "packageManager": "pnpm@10.12.1",
   "scripts": {
-    "build": "node scripts/clean-dist.js && tsc -p tsconfig.json",
+    "build": "node scripts/clean-dist.js && tsc -p tsconfig.json && node scripts/bundle-remote-server.mjs",
     "start": "node dist/cli/index.js",
     "test": "node scripts/clean-dist.js && tsc -p tsconfig.json && node scripts/run-tests.js",
     "selfcheck": "node scripts/clean-dist.js && tsc -p tsconfig.json && node dist/cli/index.js selfcheck",
@@ -18,12 +18,15 @@
     "shell:dist": "pnpm run version:sync && pnpm build && pnpm --dir gui run build && pnpm --filter sunshinex-shell run build && node scripts/ensure-vendor.mjs && pnpm --filter sunshinex-shell run dist",
     "prepublishOnly": "pnpm test && node dist/cli/index.js selfcheck",
     "version:sync": "node scripts/sync-versions.mjs",
-    "gui:build": "pnpm build && pnpm --dir gui run build"
+    "gui:build": "pnpm build && pnpm --dir gui run build",
+    "bundle:remote": "node scripts/bundle-remote-server.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.31",
+    "@types/ssh2": "^1.15.6",
     "@types/ws": "^8.5.12",
+    "esbuild": "^0.25.12",
     "typescript": "^5.6.0"
   },
   "dependencies": {
@@ -37,6 +40,7 @@
     "node-pty": "1.2.0-beta.18",
     "react": "^18.3.1",
     "sqlite-vec": "^0.1.9",
+    "ssh2": "^1.17.0",
     "string-width": "4.2.3",
     "ws": "^8.18.0"
   },
@@ -48,6 +52,7 @@
   },
   "files": [
     "dist",
+    "dist-remote",
     "README.md",
     "MANUAL.md",
     "gui-dist",

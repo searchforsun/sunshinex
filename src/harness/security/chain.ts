@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { GuardDecision, SecurityGuard } from './guard';
+import { ProcessSandbox } from './sandbox';
 import { PATH_TOOL_NAMES, WRITE_TOOL_NAMES, READONLY_DENY } from './modes';
 import { matchAnyRule } from '../../config/permissions';
 import type { PermissionsConfig } from '../../config/permissions';
@@ -14,6 +15,7 @@ import { isMemoryPath, MemoryScope } from '../memory/paths';
 import { isWithin } from '../../paths';
 import { Result, fail } from '../../result';
 import { landlockWrap } from './landlock';
+import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 需要路径边界校验的工具（安全链规范名；单一权威在 modes.ts，与 guard 共用防漂移） */
 const PATH_TOOLS = PATH_TOOL_NAMES;
@@ -34,6 +36,24 @@ function isIsolatedTreePath(real: string): boolean {
   const segs = real.split(path.sep);
   const i = segs.indexOf('.git');
   return i !== -1 && segs[i + 1] === 'sunshinex' && segs[i + 2] === 'worktrees';
+}
+
+/** POSIX 段归一(fix round 2,resolveSafeRemote 专用):相对路径先挂 base,再折叠 '.'/'..'/空段(//)
+ *  ——'..' 相对 base 弹段、根界不越(弹到 '/' 止)。**禁本地 path.resolve**:win32 会把远端串解成
+ *  本地盘杂交串;归一必须在信任域前缀判定之前,`../` 逃逸形态归一后落域外,与本地分支
+ *  (path.resolve 归一后判界,chain resolveSafe:196)同输入同行为 */
+function posixNormalizedWithin(base: string, p: string): string {
+  const abs = p.startsWith('/') ? p : `${base}/${p}`;
+  const out: string[] = [];
+  for (const seg of abs.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (out.length > 0) out.pop(); // 根界:out 空(已到 '/')不再弹
+      continue;
+    }
+    out.push(seg);
+  }
+  return `/${out.join('/')}`;
 }
 
 /** 技能子树形态判据（2026-11-21 channels §5.3；纯判定零 IO，与 isMemoryPath 同位）：
@@ -66,6 +86,14 @@ export class SafetyChain {
    *  公开只读：builtin write 的 SUNSHINE.md 回执判据共用同一归一根（§9.3，防双套归一漂移） */
   readonly rootReal: string;
 
+  /** 远程形态判界基准（审查 C-1）：`ssh://` root 的远端绝对路径段；本地形态 undefined。
+   *  resolveSafe 入口按它分发（远程串判界 vs 本地 fs 判界），见 resolveSafeRemote */
+  private readonly remoteRootBase: string | undefined;
+
+  /** 宿主机本机后端（2026-12-09 远程会话本机访问）：exec `host:'local'` 显式路由的执行面
+   *  （runLocal/execCwdLocal 与 read 工具直取）；构造参缺省=ProcessSandbox */
+  readonly localBackend: ToolBackend;
+
   constructor(
     private guard: SecurityGuard,
     readonly backend: ToolBackend,
@@ -75,12 +103,28 @@ export class SafetyChain {
     /** 域绑定注入缝（2026-11-15 终审 Fix 2）：显式持久化域目录（sunx 域绑定）——记忆判界随域
      *  （boundaryDataDir 单点）；缺席=resolveDataDir(root) 既有推导逐字节不变 */
     private readonly dataDirOverride?: string,
+    /** 宿主机本机后端（2026-12-09 远程会话本机访问）：远程会话 exec `host:'local'` 显式路由的
+     *  执行后端——Sunshinex 宿主机自身文件面（会话日志/技能/配置）。缺席=构造期 ProcessSandbox
+     *  （本地形态该参数无分叉，零变化）；克隆族透传，fork/域链共享同一实例 */
+    localBackend?: ToolBackend,
   ) {
+    this.localBackend = localBackend ?? new ProcessSandbox();
+    // 远程形态（审查 C-1 翻译面）：`ssh://` root 时提取远端绝对路径段为判界基准——严格形态
+    // （~ 不展开/非 '/' 开头）在装配期归一化中文失败（harness 直构远程会话同样 fail-fast）；
+    // 本地形态 undefined，判界走既有本地 fs 面
+    this.remoteRootBase = isRemoteRoot(root) ? remoteRootPathStrict(root) : undefined;
     // root 可能经符号链接传入；不存在时原样回退；归一遇异常（如权限类）同样防御性原样回退（spec 2.1 兜底条款同源，evaluate 判界层再统一兜底）
-    try {
-      this.rootReal = fs.existsSync(root) ? fs.realpathSync(root) : root;
-    } catch {
+    // Task 8 显式化（现状核证：existsSync('ssh://…') 恒 false 走原串回退——行为对但靠巧合,且
+    // win32 对 URI 串做本地 fs stat 探测是垃圾语义,spec §3 禁）：远程形态跳过本地探测,rootReal
+    // 直接用 root 原串（判界基准=remoteRootBase 同源自 root,resolveSafeRemote 承接全部路径判界）
+    if (isRemoteRoot(root)) {
       this.rootReal = root;
+    } else {
+      try {
+        this.rootReal = fs.existsSync(root) ? fs.realpathSync(root) : root;
+      } catch {
+        this.rootReal = root;
+      }
     }
   }
 
@@ -118,6 +162,17 @@ export class SafetyChain {
    *  经 guard.resolveAsk 路由（spec 5.1 写/读分支：'always' 目录登记，会话内同目录后续读写免批；
    *  asker 缺失/失败维持原拒绝，宁停不误）。非路径工具语义不变。 */
   async evaluateAsync(tool: string, input: unknown): Promise<GuardDecision> {
+    // host:'local' 宿主机路径面短路（2026-12-09 远程会话本机访问）：宿主机文件不受远程信任根判界
+    // 管辖（不同机器，posix 归一会把 Windows 盘符串当远端相对路径改写成杂交串）——read 族直放且
+    // safePath 保持原样本机绝对路径（executor 侧 localAbsInput 另行校验绝对性）；write 族 v1 无
+    // host 参数（schema 不声明），强送即 fail-closed 拒绝
+    if (this.isRemote && PATH_TOOLS.has(tool) && typeof input === 'object' && input !== null && (input as { host?: unknown }).host === 'local') {
+      if (WRITE_TOOL_NAMES.has(tool)) {
+        return { allowed: false, reason: 'COMMAND_DENIED: host=local writes are not supported (v1: read/exec only)' };
+      }
+      const raw = this.rawPath(input);
+      return { allowed: true, safePath: typeof raw === 'string' ? raw : '' };
+    }
     const decision = await this.guard.preToolUseAsync(tool, input);
     const resolved = this.decideWithGuard(decision, tool, this.rawPath(input));
     if (resolved.allowed || resolved.ask !== true) return resolved;
@@ -189,6 +244,9 @@ export class SafetyChain {
    * 上列 root 落 dataDir 子树布局不误伤）。
    */
   private resolveSafe(raw: unknown, tool: string): GuardDecision {
+    // 远程形态分发（审查 C-1）：`ssh://` root 的路径工具判界走远端形态面——本地 fs 判界（resolve/
+    // existsSync/realpathSync）对远程路径串全是垃圾语义（产杂交串/误判信任域）
+    if (this.remoteRootBase !== undefined) return this.resolveSafeRemote(raw, tool);
     try {
       // 判界基准：活动根在场（worktree 会话）时相对路径锚活动根，缺省回退主根——相对路径与 exec cwd 同源切换；
       // 两根均取 realpath 归一后的真实路径为锚（root 经符号链接传入时判界仍正确；归一异常沿构造先例回退词形态）
@@ -330,21 +388,62 @@ export class SafetyChain {
     }
   }
 
+  /** 远程形态路径判界（审查 C-1 翻译面）：`ssh://` root 会话的路径工具判界不走本地 fs——远端信任域
+   *  = root 的 path 段前缀（base），归一化安全路径 = 相对拼接 `<base>/<rel>`（POSIX '/'，禁 path.join），
+   *  档位语义镜像本地写分支域外三档（read-only 拒 / full-access 放 / acceptEdits ask 记远端目录）。
+   *  **归一先于信任域判定**（fix round 2）：`..` 段按 POSIX 语义先折叠（posixNormalizedWithin）再判
+   *  前缀——否则 `../../escape/x.txt` 以原样串命中 base 前缀误判信任域，acceptEdits 下越界写无 ask
+   *  （本地分支 path.resolve 归一后才判，同输入会被 ask——安全对等性）；safePath 输出归一后形态。
+   *  本地盘专属条款（settings.json 保护/worktree 拒写/dataDir 只读/userConfig 白名单/读围栏/会话目录
+   *  登记）对远程形态不适用（登记演进）；用户 deny/allow 规则面（spec D5 同序）保留——specifiers 按
+   *  远端 POSIX 串计（全 '/' 分隔，无本地 sep 换算）。 */
+  private resolveSafeRemote(raw: unknown, tool: string): GuardDecision {
+    const baseN = this.remoteRootBase!.replace(/\/+$/, '');
+    // 归一先于信任域判定(fix round 2):'..' 逃逸形态归一后落域外,档位三档与本地分支同输入同行为
+    const abs = posixNormalizedWithin(baseN, String(raw ?? ''));
+    const trusted = abs === baseN || abs.startsWith(`${baseN}/`);
+    const noLead = abs.startsWith('/') ? abs.slice(1) : abs;
+    const relBase = baseN.startsWith('/') ? baseN.slice(1) : baseN;
+    const rel = noLead.startsWith(`${relBase}/`) ? noLead.slice(relBase.length + 1) : noLead;
+    const specifiers = [...new Set([noLead, rel, noLead.slice(noLead.lastIndexOf('/') + 1)])];
+    if (this.permissions !== undefined && matchAnyRule(this.permissions.deny, tool, specifiers)) {
+      return { allowed: false, reason: `COMMAND_DENIED: denied by user permissions rule: ${abs}` };
+    }
+    if (this.permissions !== undefined && matchAnyRule(this.permissions.allow, tool, specifiers)) {
+      return { allowed: true, safePath: abs };
+    }
+    if (!WRITE_TOOL_NAMES.has(tool)) {
+      // 读：D1 fence 缺省关且为本地盘围栏，远程形态不设（登记演进）——缺省全放与本地缺省语义对齐
+      return { allowed: true, safePath: abs };
+    }
+    if (trusted) return { allowed: true, safePath: abs };
+    const mode = this.guard.mode;
+    if (mode === 'read-only') return { allowed: false, reason: READONLY_DENY };
+    if (mode === 'full-access') return { allowed: true, safePath: abs };
+    return {
+      allowed: false,
+      ask: true,
+      askDir: abs.slice(0, Math.max(abs.lastIndexOf('/'), 1)) || '/',
+      safePath: abs,
+      reason: `COMMAND_DENIED: write outside trusted roots requires approval: ${abs}`,
+    };
+  }
+
   /** 派生带记忆 scope 的克隆（子智能体 fork 用）：其余依赖引用共享，仅 scope 收窄；原实例零突变 */
   withMemoryScope(scope: MemoryScope): SafetyChain {
-    return new SafetyChain(this.guard, this.backend, this.root, scope, this.dataDirOverride);
+    return new SafetyChain(this.guard, this.backend, this.root, scope, this.dataDirOverride, this.localBackend);
   }
 
   /** 域绑定链式注入（2026-11-15 终审 Fix 2）：与构造第 5 参等价的换缝克隆——记忆判界随域；
    *  其余依赖引用共享，原实例零突变 */
   withDataDir(dataDir: string): SafetyChain {
-    return new SafetyChain(this.guard, this.backend, this.root, this.memoryScope, dataDir);
+    return new SafetyChain(this.guard, this.backend, this.root, this.memoryScope, dataDir, this.localBackend);
   }
 
   /** 派生换根克隆（隔离子智能体专用，规格 2026-09-23-subagent-worktree-isolation D6）：root 置换为专属树并携带
    * isolatedRoot 标记——exec 判界三查仅隔离子链生效；guard/backend/scope 引用共享，活动根态不继承（克隆从缺省态起步，子链 exec cwd 与路径判界天然锚树） */
   withRoot(root: string): SafetyChain {
-    const child = new SafetyChain(this.guard, this.backend, root, this.memoryScope, this.dataDirOverride);
+    const child = new SafetyChain(this.guard, this.backend, root, this.memoryScope, this.dataDirOverride, this.localBackend);
     child.permissions = this.permissions;
     child.additionalDirs = this.additionalDirs;
     child.isolatedRootPath = root;
@@ -360,6 +459,29 @@ export class SafetyChain {
    * 链自身持态，主链/子链各自正确（子面 exec 经共享 executor 时不误锚主根） */
   execCwd(): string {
     return this.activeRootPath ?? this.root;
+  }
+
+  /** 远程形态外窥（2026-12-09 host:'local' 路由面消费）：`ssh://` 会话=true——host 参数仅远程
+   *  会话有分叉（本地形态 'local' 等价缺省，路由面零介入） */
+  get isRemote(): boolean {
+    return this.remoteRootBase !== undefined;
+  }
+
+  /** 宿主机执行 cwd（host:'local' 路由面）：会话 execCwd() 锚会话根（远程形态是 ssh:// 原串，
+   *  喂本机 spawn 必炸）——宿主机替跑独立 cwd 语义=用户目录，命令面用绝对路径 */
+  execCwdLocal(): string {
+    return os.homedir();
+  }
+
+  /** 宿主机执行单点（host:'local' 显式路由，2026-12-09）：镜像 run 的会话级闸门
+   *  （execCommandAllowed 隔离树判界照走——fail-closed），两处分叉：①后端换本机实例；
+   *  ②landlock wrap 跳过——可写根从会话根推导（远程形态是 ssh:// 字符串），对宿主机替跑无意义。
+   *  只由显式 host:'local' 调用面触达，绝不静默回退（backend-factory 头注同源裁定） */
+  async runLocal(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>> {
+    const gate = this.execCommandAllowed(cmd);
+    if (!gate.allowed) return Promise.resolve(fail('EXEC_OUT_OF_TREE', gate.reason));
+    const cwd = opts?.cwd ?? this.execCwdLocal();
+    return this.localBackend.exec(cmd, { ...opts, cwd });
   }
 
   /** RuntimeSafetyGate 视图：后台分支 landlock 包装（前台在 run 内联；registry 注入的 gate 即链实例，fork 克隆自动携带） */

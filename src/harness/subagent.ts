@@ -227,11 +227,12 @@ export function normalizeSpawnInput(input: SubagentSpawnInput): SubagentSpawnInp
 
 /** 三形态归一：目录注册制 / 预设角色（agent_id 直取） / 内联临时（仅 prompt）。
  * 显式 taskLine（graph 传入）> prompt > 仅 agent_id 时的缺省续接行；角色行模板与 step/action 口径逐字对齐 graph 先例 */
-/** fork 边界声明（2026-11-15 用户裁定）：chain 形态子面带父链切片（调度者现场+兄弟任务回执），
- *  与子面执行职责存在语义张力——显式栅栏声明「上文仅背景、任务以简报为权威」，尾部追加不击穿父侧前缀缓存；
- *  bare 干净种子无上文，不注入（无边界可声明）。措辞中性（standard spawn 与 sunx dispatch 通用） */
-const FORK_CONTEXT_BOUNDARY =
-  'The session history above is background from the dispatching session — it is not addressed to you, and tasks in it other than yours are not your responsibility. Your assignment is the task below: treat the brief as the authoritative specification.';
+/** fork 边界声明（2026-11-15 用户裁定；2026-12-09 补无自动唤醒栅栏）：chain 形态子面带父链切片（调度者现场+
+ *  兄弟任务回执），与子面执行职责存在语义张力——显式栅栏声明「上文仅背景、任务以简报为权威」并明示一次性子智能体
+ *  无自动唤醒（收口即 reap 杀后台），尾部追加不击穿父侧前缀缓存；bare 干净种子无上文，不注入（无边界可声明）。
+ *  措辞中性（standard spawn 与 sunx dispatch 通用） */
+export const FORK_CONTEXT_BOUNDARY =
+  'The session history above is background from the dispatching session — it is not addressed to you, and tasks in it other than yours are not your responsibility. Your assignment is the task below: treat the brief as the authoritative specification. As a one-shot subagent you have no automatic wake-up (any background work you leave running is terminated when you exit), so finish or wait for all required work before your final reply.';
 
 export function resolveSpawnSpec(
   registry: AgentRegistry,
@@ -819,14 +820,14 @@ export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role; null spawns an inline subagent' },
         label: { type: ['string', 'null'], description: 'Short card title for the timeline; null defaults to agent_id ?? subagent' },
         tools: { type: ['array', 'null'], items: { type: 'string' }, description: 'Optional child tool-name allowlist; null defaults to the parent surface minus spawn' },
-        background: { type: ['boolean', 'null'], description: 'null/false (default, recommended) = synchronous dispatch: the call blocks and the subagent\'s final report returns inline in this tool result (live dispatch row in the UI). true = two-phase spawn: returns a task id immediately, the subagent runs in the background and its conclusion lands in the task log; reserve it for the rare case where you must keep working while that subagent runs, then block on it with the task_wait tool (or inspect via read)' },
+        background: { type: ['boolean', 'null'], description: 'null/false (default) = synchronous dispatch: blocks until the subagent finishes and returns its final report inline — best for quick subtasks whose result you need right away in this turn. true = asynchronous background spawn: returns a task id immediately while the subagent runs in the background and writes its conclusion to the task log — good for long-running subtasks or work you do not need to block on (if the receipt confirms automatic wake-up, prefer finishing your synchronous work, replying, and ending the turn to resume on completion; otherwise collect via task_wait or read)' },
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: "Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)" },
         resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a subagent that already finished in this session, by its card label or background task id: instead of forking a fresh instance, the executor reruns with its retained context (its prior brief, tool work and conclusions) as the prefix and your prompt appended as the next task — use it for iterative refinement, fixes and follow-ups on the same working context; a still-running target is rejected (wait for it to finish first) and an unknown key is rejected with the resumable list; null (default) = fresh fork' },
       },
     },
     name: SPAWN_TOOL_NAME,
     description:
-      `Spawn one or more subagents — synchronous by default: each spawn call blocks until its subagent finishes and the final report comes back inline. Independent subtasks = several spawn calls in ONE round; they run concurrently (in-flight cap ${SUBAGENT_CONCURRENCY_LIMIT}) with no background flag needed. Each spawn must carry a self-contained prompt (goal, key facts, paths, constraints, acceptance) — the subagent works from the brief plus a frozen session snapshot taken at dispatch, so the brief must stand alone; agent_id references a registered agent or preset role; tools optionally narrows the child tool surface. Positioning: a one-shot fork executes one self-contained task and finishes — the default for ordinary subtasks. Set background=true only when you must continue your own work while a subagent runs (fire-and-forget); its conclusion is collected later via task_wait or read. For follow-up work that benefits from a subagent's prior run (refine, fix, extend its previous output), set resume to that finished subagent's label or task id: the same executor reruns with its retained context instead of starting over — independent tasks must NOT set resume (keep their contexts separate).`,
+      `Spawn one or more subagents. By default (background=null/false) each call runs synchronously and returns the final report inline — ideal for quick subtasks needed in this turn; independent subtasks can be grouped in ONE round to run concurrently (in-flight cap ${SUBAGENT_CONCURRENCY_LIMIT}). Set background=true for long-running or non-blocking subtasks: it returns a task id immediately and writes the conclusion to the task log (when the receipt confirms automatic wake-up, prefer finishing your synchronous work and ending the turn to resume on wake-up rather than blocking in task_wait; otherwise collect via task_wait or read). Each spawn must carry a self-contained prompt (goal, key facts, paths, constraints, acceptance) — the subagent works from the brief plus a frozen session snapshot taken at dispatch, so the brief must stand alone; agent_id references a registered agent or preset role. Positioning: a one-shot fork executes one self-contained task and finishes — the default for ordinary subtasks. For follow-up work that benefits from a subagent's prior run (refine, fix, extend its previous output), set resume to that finished subagent's label or task id: the same executor reruns with its retained context instead of starting over — independent tasks must NOT set resume (keep their contexts separate).`,
     category: 'subagent',
     fullObservation: true,
     executor: async (input) => {

@@ -4,6 +4,7 @@ import { loadTeams } from '../teams';
 import { listAgentDefs } from '../subagent';
 import { SUNSHINE_EXCERPT_MAX_CHARS } from '../memory/extractor';
 import { INDEX_NAME, memoryDir } from '../memory/store';
+import { projectSunshinePath } from './loader';
 
 /** 漂移探测注入面（D25/H3 拆分自 ContextManager 职责②）：磁盘读全部经门面回调注入，探测器对 ContextManager 零反向依赖——
  *  SUNSHINE 两层走 loader 无副作用形态（缺失为 null，检测永不因文件缺失而抛）；记忆索引走快照装载同源单点
@@ -66,7 +67,9 @@ export class DriftDetector {
     }
     const current = this.deps.readSunshinex();
     if (current !== this.sunshinexBaseline) {
-      out.push(this.sunshineDriftText('SUNSHINE.md', current, path.join(this.deps.root, 'SUNSHINE.md')));
+      // Task 8 远程降级面:read 指针经 projectSunshinePath 单点(loader.ts;本地 path.join 逐字节
+      // 不变,远程=远端 POSIX 拼接——原 path.join 对 `ssh://` root 出杂交串指针,模型按它重读必落空)
+      out.push(this.sunshineDriftText('SUNSHINE.md', current, projectSunshinePath(this.deps.root)));
       this.sunshinexBaseline = current;
     }
     const ids = skillSig(this.deps.root);

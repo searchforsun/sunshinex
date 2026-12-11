@@ -7,7 +7,7 @@ import { parseEffort } from '../model/effort';
 import type { ModelTier, ReasoningEffort, SessionKind } from '../types';
 import { ModelSwitcher } from '../model/catalog';
 import type { KernelRuntime } from '../session/runtime';
-import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
+import type { ScheduleCreateSeam, ScheduleCreateTargetDefaults } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
 import type { ApprovalDecision, AskUserAnswer, SessionEvent, SunxPeerRef, TodoItem } from '../types';
@@ -229,6 +229,10 @@ export interface SessionRuntimeOpts {
   /** 定时任务创建接缝（2026-11-20）：daemon 注入 ScheduleEngine 出口，assemble() 透传
    *  createKernelRuntime——create_scheduled_task 工具由它落档/布防；缺席=工具不注册（TUI/CLI） */
   scheduleCreate?: ScheduleCreateSeam;
+  /** create_scheduled_task 落点解析（2026-11-21 用户裁定「SUNX/通道自己创建定时任务」）：daemon
+   *  按会话身份回填——sunx 实例={target:'sunx',journalId},通道聊天会话={target:'channel',绑定键}；
+   *  工具缺省合并进草稿；缺席/普通会话=project（新建会话）原样 */
+  scheduleCreateTarget?: () => import('../harness/tools/schedule-create-tool').ScheduleCreateTargetDefaults | undefined;
   /** send_channel_message 接缝（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
    *  daemon lifecycleIo channelSendFor 按 sessionId 注入，assemble() 透传 harness——
    *  send_channel_message 工具由它投递到绑定聊天；缺席=工具不注册（TUI/CLI） */
@@ -237,6 +241,11 @@ export interface SessionRuntimeOpts {
    *  daemon lifecycleIo sunxPeersFor 按 sessionId 注入，assemble() 透传 harness——
    *  list_sunx_peers/send_sunx_messages 由它枚举活实例/投递；缺席=工具不注册（TUI/CLI/子面） */
   sunxPeers?: SunxPeersSeam;
+  /** 执行后端（spec 2026-11-24 远程工作区 SSH §7,Task 6）：`ssh://` root 的会话由
+   *  session-lifecycle 构造期经 backendForRoot(remotePool) 解析后注入（SshBackend——exec/文件
+   *  工具链落 SSH 通道远端），assemble() 透传 createKernelRuntime → buildHarness → new Harness
+   *  的 opts.backend；缺席=Harness 缺省 ProcessSandbox,本地零变化 */
+  backend?: import('../types').ToolBackend;
 }
 
 /** 会话模式（G10-C1b，spec §3.2）：read-only/acceptEdits/full-access 为权限档（=PermissionMode）；
@@ -477,8 +486,15 @@ export class SessionRuntime {
     else this.pump({ type: 'notice', text: 'recovery round skipped: session busy', ts: Date.now() });
     return accepted;
   }
-  /** 事件环形缓冲（补发窗口）：pump 单点写入，连接建立即逐会话补发；帧自带 seq+sessionId */
-  private readonly frames: EventFrame[] = [];
+  /** 事件环形缓冲（补发窗口）：pump/emitBypassFrame 单点写入，连接建立即逐会话补发；帧自带
+   *  seq+sessionId。4B-2 定长环形实现（ringHead/ringCount 游标,写入 O(1)）——旧
+   *  Array.push+shift 每次溢出搬移全窗(512 项),子智能体高频流下每帧 O(n)；回放面
+   *  bufferedFrames() 输出顺序与 shift 版逐帧一致（最老先出,session.ring.test 锚） */
+  private readonly frames: (EventFrame | undefined)[] = new Array(EVENT_BUFFER_CAP);
+  /** 下一写入槽位（环形推进） */
+  private ringHead = 0;
+  /** 窗内帧数（≤ EVENT_BUFFER_CAP；未满帽从槽 0 起读,满帽从 ringHead 起读=最老先出） */
+  private ringCount = 0;
   /** 本会话已泵最大 seq（snapshot.lastSeq 同源；全局计数器分配故单调）。
    *  公开 = 拆分件 session-journal shadowJournalEventsOn 水位读数消费（D116 批2） */
   lastSeqNum = 0;
@@ -490,13 +506,19 @@ export class SessionRuntime {
    *  journal 行（seg/seg-update/run-open/truncate;chain/compact/runmeta 行为既有路径）——
    *  collector 与 G14.213b 第二 jsonl 退役,装载走 attach 位 reduceSegRows */
   private kernel: SessionKernel;
+  /** 对等连环深度（2026-12-07 用户裁定「成员互发要加循环检测」）：连续由对等消息触发的轮数
+   *  （中间无真实用户输入）——run 起点记账（submit 内：fromSunx 在场+1/缺席归零/wake 中性）。
+   *  deliverToTarget 对 ≥CAP 的目标拒发：环上任一节点到顶即断链——两方乒乓、多方环（A→B→C→A）
+   *  与广播级联同式覆盖（环上每节点都在收,深度都在涨,首个到顶者关门）。重启归零（会话级活性护栏,
+   *  非账本）；内存态不落档 */
+  private peerTurnDepthN = 0;
   /** 挂起表（P6 §4 下沉,spec 裁定「挂起是会话事件,不随连接生灭」）：approval/ask 未决条目,
    *  pid=daemon 铸造票据（opts.mintPid）;resolve 后即删（重复回执 404 判据）。daemon 保留网络
    *  寻址（pid 铸造/回执路由/帧传输）与本表只读外窥（快照合并/WS 重发）。
    *  公开 = 拆分件 session-approval 注册/回执/回填三写点消费（D116 批2；bindStopAudit 取消面同读） */
   readonly pending = new Map<string, PendingEntry>();
   /** G14.17 run 内 usage/ctx 末值（pump 旁路捕获，run 收尾落旁车 meta 后随下次 submit 清零） */
-  private runUsage?: { total: number; cache: number; prompt: number };
+  private runUsage?: { total: number; cache: number; prompt: number; completion: number; genMs: number; ttftMs: number; ttftRounds: number };
   private runCtxUsed?: number;
   /** 会话 todo 批次权威投影(2026-10-31 用户裁定「任务历史持久化可见」):attach 自 journal 全量行
    *  派生(seedTodoBatches)+live 随段级事件增量维护(trackTodoEvent)——内核环形窗 CAP 2000 之外的
@@ -603,10 +625,13 @@ export class SessionRuntime {
 
   /** attach 重挂根(2026-11-11):档记 meta.root 在盘且异于壳根时由 attachSessionIn 调——**整链换根**
    *  不止字段:装配面(沙箱 cwd/安全链信任根/快照 sink root/感知)都按 opts.root 铸造,须换新运行时
-   *  (reset/setMode 同路径)。attach 时壳为出生态(无实质事件),换铸零损;旧运行时后台收割 */
-  rehomeRoot(root: string): void {
+   *  (reset/setMode 同路径)。attach 时壳为出生态(无实质事件),换铸零损;旧运行时后台收割。
+   *  dataDir 可选钉住(2026-12-10 根修):standard 会话 dataDir 本由 root 惰性推导——壳根=通道域
+   *  目录、真根=远程 ssh:// 时换根会把推导域骤变(projects 域),journal 寻址/续写错位(attach
+   *  400 unknown journalId / 会话落错域)。归位时把归位前数据域显式落 opts,数据域与 cwd 解耦 */
+  rehomeRoot(root: string, dataDir?: string): void {
     const old = this.runtimeImpl;
-    this.opts = { ...this.opts, root };
+    this.opts = { ...this.opts, root, ...(dataDir !== undefined ? { dataDir } : {}) };
     this.root = root;
     this.runtimeImpl = this.assemble();
     this.bindStopAudit(this.runtimeImpl);
@@ -795,6 +820,13 @@ export class SessionRuntime {
     });
   }
 
+  /** 环窗写入单点（O(1)）：写槽→head 环进→计数至帽不再涨（最老帧被覆写） */
+  private ringPush(frame: EventFrame): void {
+    this.frames[this.ringHead] = frame;
+    this.ringHead = (this.ringHead + 1) % EVENT_BUFFER_CAP;
+    if (this.ringCount < EVENT_BUFFER_CAP) this.ringCount += 1;
+  }
+
   /** 旁路帧发射单点（D88 收敛，原四写——emitShadowFrame/emitQueueFrame/broadcastUserEcho/
    *  emitJournalMinted 各持同一「nextSeq→lastSeqNum→建 EventFrame→frames.push→EVENT_BUFFER_CAP
    *  shift→broadcast」协议不变量）：seq 分配+环形缓冲+广播一处承载，旁路面只构造 SessionEvent
@@ -804,8 +836,7 @@ export class SessionRuntime {
     const seq = this.opts.nextSeq();
     this.lastSeqNum = seq;
     const frame: EventFrame = { kind: 'event', sessionId: this.id, seq, e };
-    this.frames.push(frame);
-    if (this.frames.length > EVENT_BUFFER_CAP) this.frames.shift();
+    this.ringPush(frame);
     this.opts.broadcast(frame);
   }
 
@@ -891,6 +922,9 @@ ${this.sessionCharter ?? ''}` }
       ...(this.opts.channelSend !== undefined ? { channelSend: this.opts.channelSend } : {}),
       // 跨 Sunx 对等消息接缝（2026-11-26）：daemon 注入活实例枚举/投递口——在场即注册两件工具
       ...(this.opts.sunxPeers !== undefined ? { sunxPeers: this.opts.sunxPeers } : {}),
+      // 执行后端透传（Task 6,spec §7）：构造链解析好的 SshBackend 进 Harness 装配点一行分支——
+      // 缺席（本地会话）=undefined,Harness 缺省 ProcessSandbox,本地零变化
+      ...(this.opts.backend !== undefined ? { backend: this.opts.backend } : {}),
       // todo_write 接缝（todos 字段单点收写）：批准时宿主按 Steps 播种,执行期模型 todo_write 自管维护
       onTodos: (items) => {
         this.todos = items;
@@ -1026,11 +1060,25 @@ ${this.sessionCharter ?? ''}` }
    *  前置完成（runtime/transcript 外窥），本点做两件事——journal 实例挂载 + 落盘订阅重挂
    *  （收养/订阅细节随拆分件 session-journal，D116 批2）。此后 run 的链变更经订阅即时续落
    *  同一 journal 文件；teardown/close 经 dispose seal 收口。
+   *  4A-4：换挂前旧 journal dispose 收口——缓冲形态残余块同步落盘（旧行归旧档，缓冲窗不因换挂
+   *  丢失）+ 出活动注册表（读-your-writes 寻址面不滞留闭档实例）。
    */
   attachJournal(journal: SessionJournal): void {
+    this.journal?.dispose();
     this.journal = journal;
     syncSessionStoresOn(this);
     hookJournalSinkOn(this);
+  }
+
+  /** 缓冲 journal 异步排空（4A-4）：在飞 appendFile 链等待面——daemon teardown 先 await 全会话
+   *  本面再同步兜底 flushJournalSync（严格保序收口）。未缓冲形态透传已决 promise（零开销） */
+  flushJournal(): Promise<void> {
+    return this.journal?.flush() ?? Promise.resolve();
+  }
+
+  /** 缓冲 journal 同步排空（4A-4）：shutdown 安全面——定时器取消+在飞/缓冲块 appendFileSync 落盘 */
+  flushJournalSync(): void {
+    this.journal?.flushSync();
   }
 
   /** 档案出生/收养/落档族迁拆分件 session-journal（D116 批2）：ensureMintedWithBirth 建档单点、
@@ -1088,9 +1136,17 @@ ${this.sessionCharter ?? ''}` }
     return this.delegations;
   }
 
-  /** 补发窗口只读外窥：daemon 连接建立时逐会话全量补发（会话序 s1..sN，各内缓冲序） */
+  /** 补发窗口只读外窥：daemon 连接建立时逐会话全量补发（会话序 s1..sN，各内缓冲序）。
+   *  4B-2 环窗回放面：游标换算输出最老→最新帧的新数组（拷贝快照——file-handlers /diff 扫描
+   *  与位次计数同源引用面不变），顺序与旧 Array.push+shift 版逐帧一致（session.ring.test 锚） */
   bufferedFrames(): readonly EventFrame[] {
-    return this.frames;
+    const out: EventFrame[] = [];
+    const start = this.ringCount < EVENT_BUFFER_CAP ? 0 : this.ringHead;
+    for (let i = 0; i < this.ringCount; i += 1) {
+      const f = this.frames[(start + i) % EVENT_BUFFER_CAP];
+      if (f !== undefined) out.push(f);
+    }
+    return out;
   }
 
   /** G14.2xx b 影子事件全量读面（HTTP 水合端点用）：journal shadow 行（board/delegation/subagent）
@@ -1137,8 +1193,7 @@ ${this.sessionCharter ?? ''}` }
     const seq = this.opts.nextSeq();
     this.lastSeqNum = seq;
     const frame: EventFrame = { kind: 'event', sessionId: this.id, seq, e };
-    this.frames.push(frame);
-    if (this.frames.length > EVENT_BUFFER_CAP) this.frames.shift();
+    this.ringPush(frame);
     // G14.17 meta 素材旁路：run 内末次 usage（turnTotal/cacheHitTotal/promptTotal 累计覆盖语义，
     // 取尾值即本轮全量）与末次 ctx exact 占用——run 收尾一并落旁车 meta
     if (e.type === 'usage') {
@@ -1147,6 +1202,10 @@ ${this.sessionCharter ?? ''}` }
         total: typeof p.turnTotal === 'number' ? p.turnTotal : 0,
         cache: typeof p.cacheHitTotal === 'number' ? p.cacheHitTotal : 0,
         prompt: typeof p.promptTotal === 'number' ? p.promptTotal : 0,
+        completion: typeof p.completionTotal === 'number' ? p.completionTotal : 0,
+        genMs: typeof p.genMsTotal === 'number' ? p.genMsTotal : 0,
+        ttftMs: typeof p.ttftMsTotal === 'number' ? p.ttftMsTotal : 0,
+        ttftRounds: typeof p.ttftRoundsTotal === 'number' ? p.ttftRoundsTotal : 0,
       };
     } else if (e.type === 'ctx' && typeof e.payload?.used === 'number') {
       this.runCtxUsed = e.payload.used;
@@ -1159,6 +1218,19 @@ ${this.sessionCharter ?? ''}` }
     }
     if (e.type.startsWith('delegation-')) this.delegations = applyDelegation(this.delegations, e);
     this.kernel.pump(e);
+    // 4A-4 轮尾即批（同步）：主链 done/error（子智能体影子事件 payload.subagent 在场者不计——高频
+    // 扇出面正是批量窗要削的写放大）触发缓冲 journal **同步**排空——轮结束即档面完整（GUI 轮尾读面
+    // runmeta/统计/转录与轮间 attach 恒见全轮，不欠 40ms 批量窗，也不欠异步在飞 I/O 窗）。
+    // 若此处走异步 flush：done→flush 把整轮行接进在飞链、紧随其后的同步读盘（列表摘要/fork/回放）
+    // 落在 appendFile 在飞窗内=读档缺轮尾（实测 session.wake『arm 机制行落档』0!==1 病根）。
+    // 每 run 收尾一次 ≤64KB 同步 append，写放大面不变；尽力落档纪律同 persistKernelEvent。
+    if ((e.type === 'done' || e.type === 'error') && typeof e.payload?.subagent !== 'string') {
+      try {
+        this.journal?.flushSync();
+      } catch {
+        // 尽力落档：轮尾同步排空失败不影响运行收尾面（失败块留缓冲随后续 flush/teardown 重试）
+      }
+    }
     this.opts.broadcast(frame);
   }
 
@@ -1200,6 +1272,11 @@ ${this.sessionCharter ?? ''}` }
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
     if (wake === undefined) {
       this.wake.markUserActivity(); // 用户路径：连续唤醒计数归零（唤醒路径不重置）
+      // 对等连环深度记账（2026-12-07 用户裁定「成员互发要加循环检测」）：run 起点判定——本轮由
+      // 对等消息触发（fromSunx 在场）深度+1，真实用户/通道/定时分派提交（fromSunx 缺席）归零；
+      // 唤醒轮（wake 在场）中性不动（系统续跑不属用户输入也不属对等输入）。steer 排队不计——
+      // 深度在出队起轮那拍随 fromSunx 判定（重复计数源=队列排水重提交，天然规避）。
+      this.peerTurnDepthN = fromSunx !== undefined ? this.peerTurnDepthN + 1 : 0;
       // 模型切换说明补显（2026-11-23 用户裁定「发出消息后才显示」+2026-11-24 二轮「提示应该在
       // 上面/模型不感知」）：挂起说明在本条消息发出时只落转录面（payload modelSwitch 标记——GUI
       // 回显 user 条先入核、说明帧后到，内核按标记插到回显之前=提示在消息上方）；不落链面——
@@ -1226,7 +1303,7 @@ ${this.sessionCharter ?? ''}` }
     if (armed) this.activeGoal = goal;
     const abort = new AbortController();
     // G14.2xx 立即停止:run 信号装入沙箱——interrupt 时在途 exec 子进程即刻收割(不再等步边界)
-    this.runtimeImpl.harness.sandbox.setRunSignal(abort.signal);
+    this.runtimeImpl.harness.sandbox.setRunSignal?.(abort.signal);
     const startedAt = Date.now();
     // G14.100 本轮改动基线(run 前 git 变动集):收尾差集=本轮 bash 面增量(runmeta.changes 供 GUI 汇总
     // 条;2026-11-11 快照族路径已改冻结快照面,git 面只补 bash 改动)。基线 promise 收尾 await——
@@ -1362,6 +1439,11 @@ ${this.sessionCharter ?? ''}` }
         runEndedAt = endedTs; // 轮收尾观察面（Task 4）：与 runmeta endedTs 同源
         const seconds = Math.max(1, Math.round((endedTs - startedAt) / 1000));
         runSeconds = seconds; // 轮收尾观察面（Task 4）：与 runmeta seconds 同源
+        // token 速度两元（输出 tokens + 请求时长 ms）与首字延迟：reactor outcome 为权威终值，usage 末帧旁路兜底
+        const completionUsed = outcome?.completionUsed ?? this.runUsage?.completion ?? 0;
+        const genMsUsed = outcome?.genMs ?? this.runUsage?.genMs ?? 0;
+        const ttftMsUsed = outcome?.ttftMs ?? this.runUsage?.ttftMs ?? 0;
+        const ttftRoundsUsed = outcome?.ttftRounds ?? this.runUsage?.ttftRounds ?? 0;
         this.journal?.log({
           t: 'runmeta',
           // G14.210 停止态入档:中断/失败收口(非 done)→GUI 回放运行条显「已停止」
@@ -1373,11 +1455,23 @@ ${this.sessionCharter ?? ''}` }
           ...(this.kernel.turnSteps() > 0 ? { runSteps: this.kernel.turnSteps() } : {}),
           tokens: outcome?.tokensUsed,
           ...(this.runUsage !== undefined ? { cacheTokens: this.runUsage.cache } : {}),
+          ...(completionUsed > 0 ? { completionTokens: completionUsed } : {}),
+          ...(genMsUsed > 0 ? { genMs: genMsUsed } : {}),
+          ...(ttftMsUsed > 0 ? { ttftMs: ttftMsUsed } : {}),
+          ...(ttftRoundsUsed > 0 ? { ttftRounds: ttftRoundsUsed } : {}),
           endedTs,
           ...(runChanges.length > 0 ? { changes: runChanges } : {}),
           ...(turn.length > 0 ? { turn } : {}),
           ...(artifacts.length > 0 ? { artifacts } : {}),
         });
+        // 4A-4 轮尾行同步落盘：runmeta 是本 run 最后一行——缓冲形态在此同步排空后才广播 runmeta 帧
+        // （下行注「journal 落档后广播」的落档=在盘语义保留），轮后读面（rewind/fork 前缀复制、列表
+        // 摘要、转录投影）恒见完整轮档，不欠 40ms 批量窗也不欠异步在飞 I/O 窗。尽力落档纪律同上
+        try {
+          this.journal?.flushSync();
+        } catch {
+          // 尽力落档：轮尾排空失败不阻断收尾帧（失败块留缓冲，随后续 flush/teardown 重试）
+        }
         // G14.100 runmeta 帧(实时轮汇总条数据源):journal 落档后广播,journal 不广播 GUI 无从感知
         this.pump({
           type: 'runmeta',
@@ -1388,6 +1482,10 @@ ${this.sessionCharter ?? ''}` }
             ...(this.kernel.turnSteps() > 0 ? { runSteps: this.kernel.turnSteps() } : {}),
             tokens: outcome?.tokensUsed,
             ...(this.runUsage !== undefined ? { cacheTokens: this.runUsage.cache } : {}),
+            ...(completionUsed > 0 ? { completionTokens: completionUsed } : {}),
+            ...(genMsUsed > 0 ? { genMs: genMsUsed } : {}),
+            ...(ttftMsUsed > 0 ? { ttftMs: ttftMsUsed } : {}),
+            ...(ttftRoundsUsed > 0 ? { ttftRounds: ttftRoundsUsed } : {}),
             endedTs,
             ...(runChanges.length > 0 ? { changes: runChanges } : {}),
             ...(turn.length > 0 ? { turn } : {}),
@@ -1441,7 +1539,7 @@ ${this.sessionCharter ?? ''}` }
         // 中断/异常)→退出覆盖(批准路径已在落档钩退出,此处幂等);退出计划工具武装随 currentMode
         if (this.runtimeImpl.harness.security.overrideActive) this.runtimeImpl.harness.security.exitModeOverride();
         // G14.2xx 立即停止:轮收束即摘 run 信号(在途 exec 收割只属本轮;下轮 submit 重装)
-        this.runtimeImpl.harness.sandbox.setRunSignal(undefined);
+        this.runtimeImpl.harness.sandbox.setRunSignal?.(undefined);
         // G14.89 轮收束自动发下一轮:队列非空即取队首续跑(排队语义=等当前轮完成自动发);
         // interrupted(用户主动停)不续——停止即停,队列留存由用户决定;余下条目保序回队
         // (P5:取走/回队均走内核——steer 行落档+queue 帧广播随发)
@@ -1570,7 +1668,9 @@ ${this.sessionCharter ?? ''}` }
     // (同一 onKernelEvent 挂点,后续段落新行;truncate 前落行——换新后旧条目不再可达)
     this.kernel.truncate(0);
     this.kernel = new SessionKernel({ onKernelEvent: (ev) => this.persistKernelEvent(ev) });
-    this.frames.length = 0;
+    this.frames.fill(undefined); // 4B-2 环窗清空：游标一并归位（回放面即空,session.test ④ 同契约）
+    this.ringHead = 0;
+    this.ringCount = 0;
   }
 
   /** 会话快照（G2 /snapshot 载荷单点平移；G3 增 lastSeq；G5 增 team 段）：粗粒度转录 + board/delegations
@@ -1590,11 +1690,14 @@ ${this.sessionCharter ?? ''}` }
   /** create_scheduled_task 缺省配置（2026-11-20 用户裁定「各种配置复用当前输入框的」）：
    *  取本会话此刻的强度/权限档——工具在模型省参数时落这两个值；plan 映射 acceptEdits
    *  （无人值守任务不能挂计划确认）。工作区由工具默认根兜底，模型全局共享不固定。 */
-  private scheduleCreateDefaults(): { model?: string; effort?: ReasoningEffort; mode: 'read-only' | 'acceptEdits' | 'full-access' } {
+  private scheduleCreateDefaults(): { model?: string; effort?: ReasoningEffort; mode: 'read-only' | 'acceptEdits' | 'full-access' } & { target?: ScheduleCreateTargetDefaults } {
     return {
       ...(this.currentModelId() !== undefined ? { model: this.currentModelId() } : {}),
       ...(this.effort !== undefined ? { effort: this.effort } : {}),
       mode: this.currentMode === 'plan' ? 'acceptEdits' : this.currentMode,
+      // 2026-11-21 用户裁定「SUNX/通道能够自己创建定时任务」：在 sunx 实例/通道聊天会话里
+      // 调 create_scheduled_task，落点默认=本会话（不新建项目会话）；普通会话=project 原样
+      ...(this.opts.scheduleCreateTarget !== undefined ? { target: this.opts.scheduleCreateTarget() } : {}),
     };
   }
 
@@ -1764,6 +1867,17 @@ ${this.sessionCharter ?? ''}` }
     return this.kernel.steerTakePending().length;
   }
 
+  /** 对等连环深度外窥（deliverToTarget 拒发判据；语义见字段注） */
+  peerTurnDepth(): number {
+    return this.peerTurnDepthN;
+  }
+
+  /** 对等排队读面（2026-12-07 用户裁定「发送时检测相关消息在排队,工具上给出提示」）：steer 队列
+   *  非破坏快照（SteerItem 携 text+fromSunx）——deliverToTarget 的重复检测与 queuedAhead 计数数据源 */
+  steerQueueItems(): ReadonlyArray<SteerItem> {
+    return this.kernel.steerPendingItems();
+  }
+
   /** fork 血缘读数(header 单行读+按 journalId 缓存):kind='fork' 主链分档才显(side=辅助档不显,
    *  原生档无字段=undefined)。title=父档显示题(journalDisplayTitle 单点;父同 root,fallback=root 名) */
   private forkedFromInfo(): SessionSnapshot['forkedFrom'] {
@@ -1899,6 +2013,19 @@ ${this.sessionCharter ?? ''}` }
   async dispose(): Promise<void> {
     await this.disposeRuntime(this.runtimeImpl);
     this.journal?.seal(this.runtimeImpl.harness.writeSnapshot.takeUnsealed());
+    // 4A-4 缓冲收口序：seal 行同步排空（缓冲形态不欠批量窗）→ journal.dispose 封账（log/flush 终止
+    // ——teardown 后迟到的 pump 行（pty exit 帧回灌/completion 回执泵等）不再写档/布 40ms 定时器，
+    // 防 purge 后 appendFile 复活已清档）→ 在飞链 settle 兜底（dispose 内 flushSync 可能因异步
+    // syscall 在飞把缓冲转投链尾,须 await 落定）。journal 引用保留——attachedJournalId 寻址面
+    // （delete/archive/fork 后续 HTTP 面按 id 认领）依赖 currentId,置 undefined 即 404 塌面。
+    // 尽力落档：排空失败不阻断收尾（失败块随封账弃置——teardown 后档面已封账）
+    try {
+      this.journal?.flushSync();
+    } catch {
+      // 尽力落档
+    }
+    this.journal?.dispose();
+    await this.journal?.flush();
   }
 
   /** 内脏收口单点（reset 的旧运行时换新后同序收口） */

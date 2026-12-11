@@ -92,17 +92,23 @@ export function nextRunAt(rec: Recurrence, startAt: number, after: number, until
     const startIdx = start.getFullYear() * 12 + start.getMonth();
     const afterDate = new Date(Math.max(startAt, after + 1));
     const fromIdx = Math.max(startIdx, afterDate.getFullYear() * 12 + afterDate.getMonth() - 1);
+    const days =
+      rec.daysOfMonth !== undefined && rec.daysOfMonth.length > 0
+        ? [...new Set(rec.daysOfMonth)].sort((a, b) => a - b)
+        : [rec.dayOfMonth ?? 1];
     for (let idx = fromIdx, i = 0; i < MAX_ITER; idx++, i++) {
       if ((idx - startIdx) % rec.every !== 0) continue;
       const yy = Math.floor(idx / 12);
       const mm = idx % 12;
-      const day = rec.dayOfMonth ?? 1;
-      const d = localDate(yy, mm, day, h, m);
-      if (d.getMonth() !== mm) continue;
-      const t = d.getTime();
-      if (t < startAt || t <= after) continue;
-      candidate = t;
-      break;
+      for (const day of days) {
+        const d = localDate(yy, mm, day, h, m);
+        if (d.getMonth() !== mm) continue;
+        const t = d.getTime();
+        if (t < startAt || t <= after) continue;
+        candidate = t;
+        break;
+      }
+      if (candidate !== null) break;
     }
     if (candidate === null) return null;
   } else {

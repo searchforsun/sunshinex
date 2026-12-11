@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { loadDockSession } from '../../tabs/terminal-dock';
-import { useConfigChanged } from '../../settings/use-config-changed';
+import { useConfigChanged } from '../../use-config-changed';
 import { useDeveloperMode } from '../../developer-mode';
 import type { ChatProps } from './chat-types';
 

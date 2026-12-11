@@ -13,7 +13,7 @@ const base = {
 describe('TAB_REGISTRY(G8a 两类 + G8b terminal + G8d diff/agents/web)', () => {
   it('注册 file/diff/turndiff/tasks/agents/terminal/web + G10 context/bgtasks/memory;file 按 path、diff 按 callId、turndiff 按 run:path|callId、terminal 按 nonce 判重多实例,tasks/agents 单例,web 按 url 判重多实例', () => {
     expect(TAB_REGISTRY.map((e) => e.id)).toEqual([
-      'file', 'diff', 'turndiff', 'tasks', 'plans', 'agents', 'agent', 'bgtasks', 'memory', 'learned', 'terminal', 'web', 'sidechat', 'artifacts', 'sunxboard',
+      'file', 'diff', 'turndiff', 'tasks', 'plans', 'agents', 'agent', 'bgtasks', 'subagents', 'memory', 'learned', 'terminal', 'web', 'sidechat', 'artifacts', 'sunxboard',
     ]); // G14.29:+ sidechat(尾插保位置型断言);G14.164:+ agent(子智能体只读页,菜单不列);
     // 2026-11-04:+ plans(计划页签,tasks 后邻位——同待办/计划域)
     // 2026-10-31:+ learned(学习技能,memory 后邻位);directory 页签退役(2026-10-27 目录树挪入左菜单 dirview,注册表除名)
@@ -91,6 +91,20 @@ describe('TabStrip(spec §1 标签条)', () => {
     expect(handlers.onClose).toHaveBeenCalledWith('file:a.ts');
   });
 
+  it('2026-12-09 主区覆盖开关:mainToggle 在场渲染 [|] 钮(点击回调/tooltip 随态),缺席不渲染', () => {
+    const onToggle = vi.fn();
+    const { rerender, unmount } = render(<TabStrip {...base} tabs={[]} activeUid={null} mainToggle={{ hidden: false, onToggle }} />);
+    const btn = screen.getByRole('button', { name: 'toggle main area' });
+    expect(/覆盖主对话|Cover main chat/.test(btn.getAttribute('data-tip') ?? '')).toBe(true);
+    fireEvent.click(btn);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    rerender(<TabStrip {...base} tabs={[]} activeUid={null} mainToggle={{ hidden: true, onToggle }} />);
+    expect(/显示主对话|Show main chat/.test(screen.getByRole('button', { name: 'toggle main area' }).getAttribute('data-tip') ?? '')).toBe(true);
+    unmount();
+    render(<TabStrip {...base} tabs={[]} activeUid={null} />);
+    expect(screen.queryByRole('button', { name: 'toggle main area' })).toBeNull();
+  });
+
   it('2026-10-25 web 标签页名+站标:pageTitle 优先(百度一下),pageIcon 渲染 favicon img,加载失败退地球', () => {
     let s = ensureSession({}, 's1', registryProbe());
     s = openTab(s, 's1', 'web', { url: 'baidu.com', pageTitle: '百度一下，你就知道', pageIcon: 'https://www.baidu.com/img/baidu.ico' }, registryProbe());
@@ -128,7 +142,7 @@ describe('TabStrip(spec §1 标签条)', () => {
     // 点显示更多:常驻四项仍固定在前,其余八项按原序补在其后,末行文案转「收起」
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show more' }));
     const expanded = screen.getAllByRole('menuitem').map((el) => el.textContent);
-    expect(expanded).toEqual(['Artifacts', 'Todos', 'Side chat', 'Browser', 'Review', 'Plans', 'Agent teams', 'Background tasks', 'Memory', 'Learned skills', 'Terminal', 'Show less']);
+    expect(expanded).toEqual(['Artifacts', 'Todos', 'Side chat', 'Browser', 'Review', 'Plans', 'Agent teams', 'Background commands', 'Subagents', 'Memory', 'Learned skills', 'Terminal', 'Show less']); // 2026-12-07 页签拆分:后台任务→后台命令+子智能体两页
   });
 
   it('+ 在滚区内跟末签;宽裕不钉 is-pinned', () => {
@@ -164,5 +178,63 @@ describe('TabStrip(spec §1 标签条)', () => {
     const handlers = { ...base };
     render(<TabStrip {...handlers} tabs={[]} activeUid={null} disabled />);
     expect((screen.getByRole('button', { name: 'new tab' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('页签拖拽重排(2026-12-04 用户裁定「拖动排序要顺滑」:拖动让位共享 use-drag-sort 接线)', () => {
+  const dt = (): DataTransfer => ({ setData: vi.fn(), effectAllowed: '', dropEffect: '' } as unknown as DataTransfer);
+  const dragTabs = (): ReturnType<typeof ensureSession> => {
+    let s = ensureSession({}, 's1', registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'a.ts' }, registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'b.ts' }, registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'c.ts' }, registryProbe());
+    return s;
+  };
+
+  it('dragstart→dragover 活移落点→drop 交 onReorder(空档处 dragend=取消不落)', () => {
+    const handlers = { ...base, onReorder: vi.fn() };
+    render(<TabStrip {...handlers} tabs={dragTabs().s1.tabs} activeUid="file:a.ts" />);
+    const tabs = document.querySelectorAll('.sx-tab');
+    fireEvent.dragStart(tabs[0]!, { dataTransfer: dt() });
+    // dragover 邻位:让位态激活(项挂 inline 过渡)但未落
+    fireEvent.dragOver(tabs[1]!, { dataTransfer: dt() });
+    expect(handlers.onReorder).not.toHaveBeenCalled();
+    expect((tabs[1] as HTMLElement).style.transition).toContain('transform');
+    // dragover 移到第三签再 drop:A 落 C 位,由 onReorder(fromUid,toUid) 落数组
+    fireEvent.dragOver(tabs[2]!, { dataTransfer: dt() });
+    fireEvent.drop(tabs[2]!, { dataTransfer: dt() });
+    expect(handlers.onReorder).toHaveBeenCalledWith('file:a.ts', 'file:c.ts');
+    // dragend 落于 drop 后:态已清,不误触取消滑回
+    fireEvent.dragEnd(tabs[2]!, { dataTransfer: dt() });
+    expect(handlers.onReorder).toHaveBeenCalledTimes(1);
+  });
+
+  it('取消路径:dragstart 后未 drop 即 dragend(松手在条外)→ 不回调 onReorder', () => {
+    const handlers = { ...base, onReorder: vi.fn() };
+    render(<TabStrip {...handlers} tabs={dragTabs().s1.tabs} activeUid="file:a.ts" />);
+    const tabs = document.querySelectorAll('.sx-tab');
+    fireEvent.dragStart(tabs[0]!, { dataTransfer: dt() });
+    fireEvent.dragOver(tabs[2]!, { dataTransfer: dt() });
+    fireEvent.dragEnd(tabs[0]!, { dataTransfer: dt() });
+    expect(handlers.onReorder).not.toHaveBeenCalled();
+  });
+});
+
+describe('页签拖拽 drop 允许面(2026-12-04 用户报障「移动后又弹回」回归钉)', () => {
+  const dt = (): DataTransfer => ({ setData: vi.fn(), effectAllowed: '', dropEffect: '' } as unknown as DataTransfer);
+
+  it('让位预览中源签会滑到指针下方:松手命中滚区容器(源签/空隙同此)也按最后经过页签位落', () => {
+    const handlers = { ...base, onReorder: vi.fn() };
+    let s = ensureSession({}, 's1', registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'a.ts' }, registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'b.ts' }, registryProbe());
+    s = openTab(s, 's1', 'file', { path: 'c.ts' }, registryProbe());
+    render(<TabStrip {...handlers} tabs={s.s1.tabs} activeUid="file:a.ts" />);
+    const tabs = document.querySelectorAll('.sx-tab');
+    fireEvent.dragStart(tabs[0]!, { dataTransfer: dt() });
+    fireEvent.dragOver(tabs[2]!, { dataTransfer: dt() });
+    // drop 直接落在滚区容器(非页签自身):容器级放行+提交,不再退回取消
+    fireEvent.drop(document.querySelector('.sx-tabstrip-scroll')!, { dataTransfer: dt() });
+    expect(handlers.onReorder).toHaveBeenCalledWith('file:a.ts', 'file:c.ts');
   });
 });

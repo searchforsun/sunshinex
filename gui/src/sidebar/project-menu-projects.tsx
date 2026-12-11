@@ -3,10 +3,13 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { SessionRow, WorkspaceRow } from '../connection';
 import { t, useLanguage } from '../i18n';
 import { isRemoteExpose } from '../ui-util';
-import { Archive, ChevronRight, Folder, FolderOpen, FolderTree, MoreHorizontal, SquarePen, X } from 'lucide-react';
+import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHorizontal, Settings, SquarePen, X } from 'lucide-react';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
-import { SessionRowMenu } from './session-row-menu';
-import { FolderAddIcon, visibleWorkspaces, wsName } from './project-menu-util';
+import { SessionRowMenu } from '../components/session-row-menu';
+import { FolderAddIcon } from '../components/project-row-ui';
+import { visibleWorkspaces } from './project-menu-util';
+import { wsName } from '../ui-util';
+import { ModalShell } from '../components/modal-shell';
 
 /** 项目排序模式(2026-10-31 用户裁定三选):created=创建时间新→旧 / updated=更新时间新→旧 /
  *  natural=名称自然顺序;选择持久化 localStorage */
@@ -43,18 +46,30 @@ interface ProjectsSectionProps {
   readonly listError: string;
   /** 展开中的组 slug 集(2026-11-18 用户裁定「打开项目菜单不要自动关闭另一个项目的」:多组同开) */
   readonly openSlugs: ReadonlySet<string>;
-  /** 组会话行/错误按 slug 分桶(各组独立惰拉) */
+  /** 组会话行按 slug 分桶(各组独立惰拉;拉取失败静默降级——导航面错误行退役,下轮轮询自愈) */
   readonly sessionsBySlug: Readonly<Record<string, SessionRow[] | null>>;
-  readonly sessionsErrorBySlug: Readonly<Record<string, string>>;
   /** G14.2xx 组内会话默认收窄:24h 内活跃全显(上限 10),显示更多放全量,收起复位(按组分桶) */
   readonly showAllBySlug: Readonly<Record<string, boolean>>;
   readonly onGroupShowMore: (slug: string) => void;
-  /** 移除工作区(2026-10-23 用户裁定):组头 ⋯→移除——仅摘出侧栏,数据保留;重新添加即原地加回 */
-  readonly onRemoveWorkspace: (slug: string) => void;
+  /** 移除工作区(2026-10-23 用户裁定):组头 ⋯→移除——仅摘出侧栏,数据保留;重新添加即原地加回。
+   *  2026-12-08 用户裁定「移除弹窗二选」:deleteSessions=true 连带清该项目全部会话档 */
+  readonly onRemoveWorkspace: (slug: string, deleteSessions?: boolean) => void;
+  /** 组头 ⋯→重命名(公共项目组件 C2):use-rename-workspace 单点弹窗由宿主(ProjectMenu)装配,
+   *  本区只回抛整行(slug 寻址+预填名=宿主取别名优先);缺席(conn 缺 renameWorkspace 旧桩)=
+   *  菜单项不渲染(降级) */
+  readonly onRenameWorkspace?: (row: WorkspaceRow) => void;
   /** 目录页签(2026-10-23 用户裁定):组头目录钮——开当前会话/项目第一会话的目录页签 */
   readonly onOpenDirectory: (root: string) => void;
   /** 2026-10-24 用户裁定:会话行 hover tooltip 分支信息(root→current branch;ProjectMenu 缓存拉取) */
   readonly branchByRoot?: Record<string, string>;
+  /** 远程设备地址映射(hostId→档案 host 串 user@hostname/ip;公共项目组件 C3 hover 设备行数据源,
+   *  ProjectMenu 按 remoteHosts join 合成;可选——缺席设备行只显主机名/通用标) */
+  readonly hostAddrById?: Record<string, string>;
+  /** 主机连接状态 join 表(2026-12-07 用户裁定「hover 信息也显示连接状态」;hostId→池观测态) */
+  readonly hostStateById?: Record<string, 'ready' | 'idle' | 'connecting' | 'error'>;
+  /** 远程主机设置跳转(2026-12-08 用户裁定「远程主机的三个点处,增加远程主机配置按钮,点击
+   *  跳转远程主机设置页面」;缺席=菜单项不渲染) */
+  readonly onOpenHostSettings?: () => void;
   readonly activeRoot: string;
   readonly activeSessionId: string;
   readonly runningIds: ReadonlySet<string>;
@@ -81,7 +96,7 @@ interface ProjectsSectionProps {
 
 export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSectionProps): JSX.Element {
   useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,2026-11-16 混排根修)
-  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, sessionsErrorBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onOpenDirectory } = props;
+  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory, onOpenHostSettings } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
@@ -96,6 +111,13 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
   };
   /** 组头 ⋯ 移除弹层(2026-10-23):存锚点坐标+slug,弹层随组头右缘下开 */
   const [removeAsk, setRemoveAsk] = useState<{ slug: string; x: number; y: number } | null>(null);
+  /** 移除弹窗(2026-12-08 用户裁定「弹窗二次确认是否同时删除会话数据,还是只是移除项目,再次
+   *  添加可显示当前项目会话数据」):deleteSessions 勾选态;确认即 onRemoveWorkspace 二参回抛 */
+  const [removeDlg, setRemoveDlg] = useState<{ slug: string; name: string; deleteSessions: boolean } | null>(null);
+  /** 可见工作区集(排序+默认锚点滤除单点):列表渲染与空态判据同源——2026-12-06 用户裁定
+   *  「怎么没有暂无项目占位」:行集非空但可见集为空(仅剩默认锚点 sunshinex-default 被滤)时
+   *  同样出「暂无项目」引导行,项目区不再裸组头 */
+  const shownWorkspaces = visibleWorkspaces(sortRows(rows ?? [], wsSort));
   if (archiveMode === true) {
     /* 归档层(2026-10-21 用户裁定):组头=「归档会话」+X 退出(无折叠无归档/新增钮);列表体=归档行 */
     return (
@@ -179,7 +201,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                   : listError}
               </li>
             )}
-            {rows !== null && rows.length === 0 && (
+            {rows !== null && shownWorkspaces.length === 0 && (
               <li className="home-empty">{t('No projects yet', '暂无项目')}</li>
             )}
             {actionError !== '' && (
@@ -187,11 +209,10 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 {actionError}
               </li>
             )}
-            {visibleWorkspaces(sortRows(rows ?? [], wsSort)).map((row) => {
+            {shownWorkspaces.map((row) => {
               const root = row.root; // const 捕获:root 收窄可入回调
               // 本组数据/开合态(2026-11-18 多组同开:各行只读自己的桶,互不串档)
               const groupSessions = sessionsBySlug[row.slug] ?? null;
-              const groupSessionsError = sessionsErrorBySlug[row.slug] ?? '';
               const groupOpen = openSlugs.has(row.slug);
               // G14.2xx 组内会话默认收窄:默认显 24h 内活跃(最多 10;活跃不足 10 有几条显几条),
               // 「显示更多」放全量、「收起」复位;当前打开的会话恒显(避免点开后从列表消失)
@@ -224,10 +245,28 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                       data-root={root} /* 2026-10-23:路径 tooltip 退役后,测试定位改走无视觉 data-root */
                       onClick={() => onToggleGroup(row)}
                     >
-                      <span className="sx-ws-folder" aria-hidden="true">
-                        {groupOpen ? <FolderOpen size={16} strokeWidth={1.75} /> : <Folder size={16} strokeWidth={1.75} />}
+                      {/* 项目位图标分流(2026-12-07 用户裁定「项目分组远程行=云图标 项目名 主机标识」):
+                          远程 Cloud/本地 Folder(开合换态);名后缀=主机标识(2026-12-07 追加裁定「默认
+                          是主机名(别名),详情只在编辑/hover 露」——别名优先,缺别名回主机地址
+                          (hostAddrById 查表),双缺零后缀) */}
+                      <span className={`sx-ws-folder${row.kind === 'remote' && row.hostId !== undefined && props.hostStateById?.[row.hostId] === 'error' ? ' is-err' : ''}`} aria-hidden="true">
+                        {row.kind === 'remote' ? (
+                          // 连接失败云图标变红(2026-12-08 用户实测「无法连接远程主机时,云图标变成红色」:
+                          // hostStateById 池观测 error → err 色标,复连成功随状态帧回落)
+                          <Cloud size={16} strokeWidth={1.75} />
+                        ) : groupOpen ? (
+                          <FolderOpen size={16} strokeWidth={1.75} />
+                        ) : (
+                          <Folder size={16} strokeWidth={1.75} />
+                        )}
                       </span>
                       <span className="ws-slug sx-ws-name">{wsName(row)}</span>
+                      {(() => {
+                        const alias = (row.hostName ?? '').trim();
+                        const addr = row.hostId !== undefined ? props.hostAddrById?.[row.hostId] : undefined;
+                        const suffix = alias !== '' ? alias : (addr ?? '');
+                        return suffix !== '' && row.kind === 'remote' && <span className="sx-ws-addr">{suffix}</span>;
+                      })()}
                     </button>
                     {/* 2026-10-28 用户裁定:计数徽章移出组头按钮,作为行内均匀项贴 ⋯ 簇左侧
                         (与行尾按钮同距同节奏;点击同切换组展开) */}
@@ -243,21 +282,24 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                       >
                         {row.sessionCount}
                       </button>
-                      {/* 组头 ⋯ 移除钮(2026-10-23 用户裁定:hover 显形 sx-iconbtn 同款,居新会话钮左侧;点击弹「移除」) */}
-                      <button
-                        type="button"
-                        aria-label={`workspace actions ${row.slug}`}
-                        className="sx-iconbtn"
-                        data-tip={t('Workspace actions', '工作区操作')}
-                        onMouseDown={(e) => e.stopPropagation()} // 锚钮自身不触发 document 外点收(toggle 不被击穿)
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const r = e.currentTarget.getBoundingClientRect();
-                          setRemoveAsk((v) => (v?.slug === row.slug ? null : { slug: row.slug, x: Math.round(r.right), y: Math.round(r.bottom) }));
-                        }}
-                      >
-                        <MoreHorizontal size={14} strokeWidth={1.75} />
-                      </button>
+                      {/* 组头 ⋯ 操作钮(2026-10-23 用户裁定:hover 显形 sx-iconbtn 同款,居新会话钮左侧;
+                          2026-12-08 用户裁定「远程控制不显示编辑/删除/移除按钮」:暴露面整钮收起) */}
+                      {!isRemoteExpose() && (
+                        <button
+                          type="button"
+                          aria-label={`workspace actions ${row.slug}`}
+                          className="sx-iconbtn"
+                          data-tip={t('Workspace actions', '工作区操作')}
+                          onMouseDown={(e) => e.stopPropagation()} // 锚钮自身不触发 document 外点收(toggle 不被击穿)
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const r = e.currentTarget.getBoundingClientRect();
+                            setRemoveAsk((v) => (v?.slug === row.slug ? null : { slug: row.slug, x: Math.round(r.right), y: Math.round(r.bottom) }));
+                          }}
+                        >
+                          <MoreHorizontal size={14} strokeWidth={1.75} />
+                        </button>
+                      )}
                       {/* 组头目录钮(2026-10-23 用户裁定):⋯ 与新会话之间——开当前会话/项目第一会话的
                           目录页签 */}
                       {root !== undefined && (
@@ -291,7 +333,6 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                   {root !== undefined && (
                     <div className={`sx-collapse${groupOpen ? ' open' : ''}`}>
                       <ul className="session-list" aria-label="sessions">
-                        {groupSessionsError !== '' && <li className="home-error">{groupSessionsError}</li>}
                         {/* G14.35:RECENTS 只收默认锚点会话,组内列表恢复展示本项目全部会话 */}
                         {groupSessions !== null && groupSessions.length === 0 && (
                           <li className="no-sessions">{t('No sessions', '暂无会话')}</li>
@@ -319,6 +360,12 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                                 steps: sr.steps,
                                 createdAt: sr.createdAt,
                                 rootPath: sr.root !== undefined && sr.root !== '' ? sr.root : root,
+                                // 主机名随组(Task 14):远程组行卡显主机显示名(本地组不落键,卡面零变化)
+                                ...(row.kind === 'remote' && row.hostName !== undefined && row.hostName !== '' ? { hostName: row.hostName } : {}),
+                                // 设备地址(C3,2026-12-06 用户裁定「hover 加所属设备 ip 用户」):ProjectMenu 按
+                                // remoteHosts join 合成 hostId→host 串透传;缺映射=设备行只显主机名/通用标
+                                ...(row.kind === 'remote' && row.hostId !== undefined && props.hostAddrById?.[row.hostId] !== undefined ? { deviceAddr: props.hostAddrById[row.hostId] } : {}),
+                                ...(row.kind === 'remote' && row.hostId !== undefined && props.hostStateById?.[row.hostId] !== undefined ? { deviceState: props.hostStateById[row.hostId] } : {}),
                               }}
                               updatedAt={sr.updatedAt}
                               active={active}
@@ -337,6 +384,13 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                               confirmId={confirmId}
                               onArm={() => setConfirmId(sr.id)}
                               onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}
+                              dragEntity={{
+                                kind: row.kind === 'remote' ? 'remote' : 'session',
+                                id: sr.id,
+                                label,
+                                ...(sr.file !== undefined && sr.file !== '' ? { file: sr.file } : {}),
+                                ...(root !== undefined ? { root: sr.root !== undefined && sr.root !== '' ? sr.root : root } : {}),
+                              }}
                             />
                           );
                             })}
@@ -354,18 +408,101 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             })}
           </ul>
         </div>
-        {removeAsk !== null && (
+        {removeAsk !== null && !isRemoteExpose() && (() => {
+          // 目标行(removeAsk 期 rows 已在;供远程主机设置项判型)
+          const askRow = (rows ?? []).find((x) => x.slug === removeAsk.slug);
+          return (
           <SessionRowMenu
             x={removeAsk.x}
             y={removeAsk.y}
             onClose={() => setRemoveAsk(null)}
-            items={[{
-              id: 'remove',
-              label: t('Remove workspace', '移除工作区'),
-              icon: <X size={14} strokeWidth={1.75} aria-hidden="true" />,
-              onSelect: () => onRemoveWorkspace(removeAsk.slug),
-            }]}
+            items={[
+              // 重命名(公共项目组件 C2):use-rename-workspace 单点弹窗,宿主按行装配;conn 缺
+              // 写面=项不渲染(降级)。远程暴露面整菜单收起(2026-12-08 用户裁定「远程控制不
+              // 显示编辑/删除/移除按钮」)
+              ...(onRenameWorkspace !== undefined
+                ? [
+                    {
+                      id: 'edit',
+                      label: t('Edit workspace project', '编辑工作区项目'),
+                      icon: <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />,
+                      onSelect: () => {
+                        const row = (rows ?? []).find((x) => x.slug === removeAsk.slug);
+                        if (row !== undefined) onRenameWorkspace(row);
+                      },
+                    },
+                  ]
+                : []),
+              // 远程主机设置(2026-12-08 用户裁定「远程主机的三个点处,增加远程主机配置按钮,点击
+              // 跳转远程主机设置页面」):远程行专属,宿主 onOpenHostSettings 跳设置远程主机面
+              ...(askRow?.kind === 'remote' && onOpenHostSettings !== undefined
+                ? [
+                    {
+                      id: 'host-settings',
+                      label: t('Remote host settings', '远程主机设置'),
+                      icon: <Settings size={14} strokeWidth={1.75} aria-hidden="true" />,
+                      onSelect: () => onOpenHostSettings(),
+                    },
+                  ]
+                : []),
+              {
+                id: 'remove',
+                label: t('Remove project', '移除项目'),
+                icon: <X size={14} strokeWidth={1.75} aria-hidden="true" />,
+                onSelect: () => {
+                  setRemoveDlg({ slug: removeAsk.slug, name: askRow !== undefined ? wsName(askRow) : removeAsk.slug, deleteSessions: false });
+                },
+              },
+            ]}
           />
+          );
+        })()}
+        {/* 移除弹窗(2026-12-08 用户裁定「弹窗二次确认是否同时删除会话数据,还是只是移除项目,
+            再次添加可显示当前项目会话数据」+同日「文案仔细斟酌」):默认仅移除(数据保留,重新
+            添加找回会话),勾选=彻底铲除(全部会话永久删除,按钮转红) */}
+        {removeDlg !== null && (
+          <ModalShell
+            title={t('Remove project', '移除项目')}
+            onClose={() => setRemoveDlg(null)}
+            modifier="sx-turn-confirm"
+            portal
+            closeButton={false}
+          >
+            <div className="sx-turn-confirm-body">
+              <p>{t(`Remove "${removeDlg.name}" from the sidebar project list?`, `将「${removeDlg.name}」从侧栏项目列表中移除?`)}</p>
+              <p className="sx-turn-confirm-note">
+                {t('Removing only hides it. The project stays selectable, and re-adding restores its sessions.', '仅移除:项目仍可在下拉中选用,重新添加即可找回全部会话。')}
+              </p>
+              <label className="sx-turn-confirm-check">
+                <input
+                  type="checkbox"
+                  checked={removeDlg.deleteSessions}
+                  onChange={(e) => setRemoveDlg({ ...removeDlg, deleteSessions: e.target.checked })}
+                />
+                <span>{t('Also delete all session data (permanent)', '同时删除全部会话数据(永久)')}</span>
+              </label>
+              <p className="sx-turn-confirm-note" style={{ color: removeDlg.deleteSessions ? 'var(--err)' : undefined }}>
+                {removeDlg.deleteSessions
+                  ? t('All sessions of this project will be permanently deleted. This cannot be undone.', '该项目的全部会话将被永久删除,此操作不可恢复。')
+                  : t('Session data is kept.', '会话数据保留。')}
+              </p>
+            </div>
+            <div className="sx-turn-confirm-actions">
+              <button type="button" onClick={() => setRemoveDlg(null)}>
+                {t('Cancel', '取消')}
+              </button>
+              <button
+                type="button"
+                className={removeDlg.deleteSessions ? 'sx-danger-solid' : 'sx-confirm-solid'}
+                onClick={() => {
+                  onRemoveWorkspace(removeDlg.slug, removeDlg.deleteSessions);
+                  setRemoveDlg(null);
+                }}
+              >
+                {removeDlg.deleteSessions ? t('Remove and delete sessions', '移除并删除会话') : t('Remove', '移除')}
+              </button>
+            </div>
+          </ModalShell>
         )}
     </>
   );

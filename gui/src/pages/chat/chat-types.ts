@@ -51,6 +51,9 @@ export interface ChatProps {
   sessionId: string;
   /** 连接状态机(App 壳单连接透传;composer 门:非 open 禁用) */
   connState: ConnectionState;
+  /** 2026-12-10 用户裁定「冷打开会话(attach→快照)期间输入框保持禁用,没有加载出最近上下文
+   *  就不该可输入」:App 壳 openingSession 在场即禁用(主对话输入框;辅对话/欢迎页同口径) */
+  readonly opening?: boolean;
   /** 返回首页(App 路由回调;Chat 顶栏「返回首页」) */
   onBack(): void;
   /** App 持有的转投注册面(见 ChatSink) */
@@ -89,11 +92,20 @@ export interface ChatProps {
   /** 工具行任务名/队名链接:任务 ref 开任务板高亮卡;`team:` 前缀开指定队卡(App 接 openTaskFocus) */
   onOpenTask?: (taskRef: string) => void;
   /** G14.177 顶栏动态计数按钮:打开对应页签(待办=tasks/智能体团队=agents/后台任务=bgtasks) */
-  onOpenTab?: (type: 'tasks' | 'agents' | 'bgtasks' | 'diff' | 'plans') => void;
+  onOpenTab?: (type: 'tasks' | 'agents' | 'bgtasks' | 'diff' | 'plans' | 'subagents') => void;
   /** agentTeams 开关(缺省 true):关则顶栏不显团队任务计数钮 */
   agentTeamsOn?: boolean;
+  /** 同步 spawn 子智能体清单上抛(2026-12-07 子智能体页签;Chat 转录派生,结构键翻面重算) */
+  onSubagents?: (rows: import('./use-chat-derived').SubagentListRow[]) => void;
   /** 后台任务 running 数(App 经 bg-task 直播;顶栏动态计数) */
-  bgRunning?: number;
+  /** 在跑后台命令数(exec 账本,2026-12-07 用户裁定「区分后台命令/子智能体」顶栏分立两枚) */
+  bgCmdRunning?: number;
+  /** 在跑子智能体数(spawn 账本;同步 spawn 无账本不入此数) */
+  bgAgentRunning?: number;
+  /** 子智能体全量计数(2026-12-08 用户裁定「子智能体数量常驻显示」):running=在跑数(同步腿+
+   *  后台账本 spawn 全量),done=已完成数——顶栏子智能体钮常驻:有运行=转圈+运行数,无运行=
+   *  Bot 图标+已完成数;缺面(旧测试桩/旁路挂载)沿用旧行为(有在跑才显) */
+  subagentCounts?: { running: number; done: number };
   /** G14.172 task_wait 行任务名解析材料(任务板投影;App 注入会话板) */
   board?: TaskBoardState;
   /** 队名解析材料(get_agent_team_board/create_agent_team 链接;App 注入投影 teams) */
@@ -175,6 +187,8 @@ export interface ChatProps {
   /** 2026-10-25 应用级导航(前进/后退)控制面:App 壳持历史,顶栏左聚钮对消费;可选防测试
    *  桩/旁路 Chat(辅助对话页签)免配——缺场顶栏不渲染钮对 */
   nav?: NavControls;
+  /** 2026-12-09 当前会话后台命令台账（+ 面板「后台命令」分区数据源） */
+  bgTasks?: readonly import('../../projection').BgTaskRow[];
   /** G14.2xx b 转录内存缓存(App LRU 面):挂载命中即以缓存态直渲(快照播种落定无缝整替),
    *  卸载写回最新投影——切会话回来不再白屏等快照往返。缺省(测试桩/旁路面)不缓存 */
   chatMem?: { get(key: string): import('../../chat-reducer').ChatState | undefined; put(key: string, state: import('../../chat-reducer').ChatState): void };

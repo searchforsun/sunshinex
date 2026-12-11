@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { ScheduleConfig } from './ScheduleConfig';
 import { effortLabel } from '../effort-slider';
 import type { Connection, ScheduleDraft, ScheduleJobView } from '../connection';
@@ -111,8 +111,8 @@ describe('ScheduleConfig 上下三段', () => {
     expect(screen.getByText(bi('Instruction', '指令'))).toBeDefined();
     const nameInput = screen.getByLabelText(bi('Title', '标题')) as HTMLInputElement;
     expect(nameInput.value).toMatch(/Untitled scheduled task|未命名定时任务/);
-    expect(screen.getByRole('button', { name: bi('Repeat', '周期') }).textContent).toMatch(/Daily|每天/);
-    expect(screen.getByText(/Daily at 09:00|每天 09:00/)).toBeDefined();
+    expect(screen.getByRole('button', { name: bi('Repeat', '周期') }).textContent).toMatch(/Days|天/);
+    expect(screen.getByText(/Every 1 d at 09:00|每天 09:00/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     const before = Date.now();
@@ -134,15 +134,15 @@ describe('ScheduleConfig 上下三段', () => {
     const { conn, createSchedule } = makeConn();
     render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await screen.findByText(bi('Title', '标题'));
-    pick(bi('Repeat', '周期'), bi('Hourly', '每小时'));
+    pick(bi('Repeat', '周期'), bi('Hours', '小时'));
     pick(bi('Minute', '分钟'), '30');
-    expect(screen.getByText(/Hourly at :30|每小时第 30 分钟/)).toBeDefined();
+    expect(screen.getByText(/Every 1 h at :30|每小时第 30 分钟/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(1));
     const body = createSchedule.mock.calls[0]![0];
-    expect(body.recurrence).toEqual({ unit: 'hour', every: 1 });
+    expect(body.recurrence).toEqual({ unit: 'hour', every: 1, at: '00:30' });
     const anchor = new Date(body.startAt);
     expect([anchor.getMinutes(), anchor.getSeconds(), anchor.getMilliseconds()]).toEqual([30, 0, 0]);
   });
@@ -151,13 +151,13 @@ describe('ScheduleConfig 上下三段', () => {
     const { conn, createSchedule } = makeConn();
     render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await screen.findByText(bi('Title', '标题'));
-    pick(bi('Repeat', '周期'), bi('Weekly', '每周'));
+    pick(bi('Repeat', '周期'), bi('Weeks', '周'));
     fireEvent.click(screen.getByRole('button', { name: bi('Weekdays', '星期') }));
     fireEvent.click(screen.getByRole('option', { name: bi('Wed', '周三') }));
     fireEvent.click(screen.getByRole('button', { name: bi('Weekdays', '星期') })); // 收起多选
     pick(bi('Hour', '小时'), '08');
     pick(bi('Minute', '分钟'), '15');
-    expect(screen.getByText(/Weekly on Mon, Wed at 08:15|每周一、周三 08:15/)).toBeDefined();
+    expect(screen.getByText(/Every 1 w on Mon, Wed at 08:15|每周一、周三 08:15/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
@@ -166,21 +166,26 @@ describe('ScheduleConfig 上下三段', () => {
     expect(body.recurrence).toEqual({ unit: 'week', every: 1, weekdays: [1, 3], at: '08:15' });
   });
 
-  it('每月：日选择 + 时:分；payload dayOfMonth/at', async () => {
+  it('每月：几号 1-31 网格多选 + 时:分；payload daysOfMonth/at（2026-12-07 用户裁定）', async () => {
     const { conn, createSchedule } = makeConn();
     render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await screen.findByText(bi('Title', '标题'));
-    pick(bi('Repeat', '周期'), bi('Monthly', '每月'));
-    pick(bi('Day of month', '日'), '15');
+    pick(bi('Repeat', '周期'), bi('Months', '月'));
+    // 几号=点开下拉 → 1..31 网格多选（默认 1 → 勾选 3、15；2026-12-07 用户裁定）
+    fireEvent.click(screen.getByRole('button', { name: bi('Day of month', '几号') }));
+    const grid = screen.getByRole('listbox', { name: bi('Day of month', '几号') });
+    fireEvent.click(within(grid).getByRole('option', { name: '3' }));
+    fireEvent.click(within(grid).getByRole('option', { name: '15' }));
     pick(bi('Hour', '小时'), '07');
     pick(bi('Minute', '分钟'), '00');
-    expect(screen.getByText(/Monthly on day 15 at 07:00|每月 15 日 07:00/)).toBeDefined();
+    expect(screen.getByText(/Every 1 mo on day 1, 3, 15 at 07:00|每月 1、3、15日 07:00/)).toBeDefined();
+    expect(screen.getByRole('button', { name: bi('Day of month', '几号') }).textContent).toMatch(/Day 1, 3, 15|1、3、15日/);
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(1));
     const body = createSchedule.mock.calls[0]![0];
-    expect(body.recurrence).toEqual({ unit: 'month', every: 1, dayOfMonth: 15, at: '07:00' });
+    expect(body.recurrence).toEqual({ unit: 'month', every: 1, daysOfMonth: [1, 3, 15], at: '07:00' });
   });
 
   it('编辑态：全字段预填；保存走 updateSchedule，startAt 改 now、截止预填并保留', async () => {
@@ -192,7 +197,7 @@ describe('ScheduleConfig 上下三段', () => {
 
     expect((screen.getByLabelText(bi('Title', '标题')) as HTMLInputElement).value).toBe('巡检');
     expect((screen.getByLabelText(bi('Instruction', '指令')) as HTMLTextAreaElement).value).toBe('检查仓库');
-    expect(screen.getByRole('button', { name: bi('Repeat', '周期') }).textContent).toMatch(/Weekly|每周/);
+    expect(screen.getByRole('button', { name: bi('Repeat', '周期') }).textContent).toMatch(/Weeks|周/);
     expect(screen.getByRole('button', { name: bi('Weekdays', '星期') }).textContent).toMatch(/Mon|周一/);
     expect(screen.getByRole('button', { name: bi('Hour', '小时') }).textContent).toContain('08');
     expect(screen.getByRole('button', { name: bi('Minute', '分钟') }).textContent).toContain('15');
@@ -364,7 +369,7 @@ describe('ScheduleConfig 上下三段', () => {
     const job = makeJob({ root: 'D:/w/ghost' });
     render(<ScheduleConfig conn={conn} job={job} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await waitFor(() => expect(releases.length).toBeGreaterThan(0));
-    expect(screen.getByText('ghost')).toBeDefined();
+    expect(screen.getByText((c) => c.includes('ghost'))).toBeDefined(); // 选中条统一样式(2026-12-07):设备段 · basename
 
     await act(async () => {
       let resolve: ((rows: Array<{ slug: string; root?: string; sessionCount: number }>) => void) | undefined;
@@ -372,7 +377,7 @@ describe('ScheduleConfig 上下三段', () => {
         resolve([{ slug: 'default', root: 'default', sessionCount: 0 }]);
       }
     });
-    expect(screen.getByText('ghost')).toBeDefined();
+    expect(screen.getByText((c) => c.includes('ghost'))).toBeDefined();
 
     fireEvent.change(screen.getByLabelText(bi('Title', '标题')), { target: { value: '巡检二' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
@@ -423,14 +428,15 @@ describe('ScheduleConfig 上下三段', () => {
     await waitFor(() => expect(sunxSessions).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole('button', { name: bi('Sunx session', 'Sunx 会话') }));
     fireEvent.change(screen.getByLabelText(bi('Filter Sunx sessions…', '筛选 Sunx 会话…')), { target: { value: '运维' } });
-    fireEvent.click(await screen.findByText('默认群组 · 运维助手'));
+    // 一主一副(2026-12-07 用户裁定):行=会话名主段+群组副段,主段 span 可单独寻
+    fireEvent.click(await screen.findByText('运维助手'));
     expect(screen.getByRole('button', { name: bi('Sunx session', 'Sunx 会话') }).textContent).toContain('运维助手');
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(1));
     const body = createSchedule.mock.calls[0]![0];
     expect(body.target).toBe('sunx');
     expect(body.targetJournalId).toBe('sj1');
-    expect(body.targetLabel).toBe('默认群组 · 运维助手');
+    expect(body.targetLabel).toBe('运维助手 · 默认群组'); // 一主一副:会话名主段在前
   });
 
   it('指令落点 通道：切页签→筛选选绑定聊天→保存带 channelId/chatId/label（2026-11-21）', async () => {
@@ -448,7 +454,8 @@ describe('ScheduleConfig 上下三段', () => {
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '巡检' } });
     fireEvent.click(screen.getByRole('tab', { name: bi('Channel', '通道') }));
     fireEvent.click(await screen.findByRole('button', { name: bi('Channel chat', '通道聊天') }));
-    fireEvent.click(await screen.findByText('飞书 · 项目群'));
+    // 一主一副(2026-12-07):行标题=通道名主段+聊天名副段拆段显形,副段 span 可单独寻
+    fireEvent.click(await screen.findByText('项目群'));
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(1));
     const body = createSchedule.mock.calls[0]![0];
@@ -483,4 +490,6 @@ describe('ScheduleConfig 上下三段', () => {
     expect(rows[0]!.textContent).not.toContain('oc_1');
     expect(rows[0]!.querySelector('svg')).not.toBeNull();
   });
+
+
 });

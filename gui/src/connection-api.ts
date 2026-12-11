@@ -19,6 +19,8 @@ import type {
   PermissionOpInput,
   PluginRow,
   ProviderOpInput,
+  RemoteHost,
+  RemoteHostInput,
   CacheClearResp,
   CacheStatusResp,
   ScheduleDraft,
@@ -31,6 +33,7 @@ import type {
   SettingsView,
   GlobalRulesView,
   SkillsGroup,
+  SkillResolveResp,
   SnapshotResponse,
   SunxGroupDetail,
   SunxGroupMessagesResp,
@@ -199,6 +202,31 @@ export interface Connection {
   /** GET /channels/sessions：通道域会话枚举（侧栏「通道」组数据源）——应答=裸 SessionRow[]
    *  （GET /sunx/sessions 同款无信封；行 root=域目录 GUI attach 直寻址，kind 钉 'channel'） */
   channelSessions(): Promise<SessionRow[]>;
+  /** 远程主机面（remote-workspace-ssh Task 11，spec §4/§9）：daemon /remote* 运维端点全封装——
+   *  主机 CRUD / 连接测试 / 远程目录浏览。读面恒布尔位投影（凭据明文不出户，见 RemoteHost）；
+   *  写面错误（400 形状门/409 重名·工作区引用/400 归一化连接失败）以 HTTP 失败抛错且透出
+   *  服务端中文 {error} 文案（opError 纪律，不裸显 path->status）；T12 DirPicker 弹窗/
+   *  T13 设置 pane/T14 侧栏徽标全消费本面 */
+  /** GET /remote/hosts：主机档案全列+池状态投影——T10 契约应答信封 {hosts:[...]}，解包
+   *  body.hosts（行形 RemoteHost，state/lastError 随行） */
+  remoteHosts(): Promise<RemoteHost[]>;
+  /** POST /remote/hosts body=RemoteHostInput（全量，id 由 store 生成）：重名 409 {error}/形状
+   *  400 {error} 以 HTTP 失败抛错；成功 200 {ok:true,host}（行形同读面，凭据不回显） */
+  remoteHostCreate(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
+  /** PATCH /remote/hosts/:id body=Partial<RemoteHostInput>（部分更新，缺省字段不动；凭据显式
+   *  空串=清除语义）：未知 id 404/重名 409/空 patch 400 以 HTTP 失败抛错；成功 200 {ok:true,host} */
+  remoteHostUpdate(id: string, patch: Partial<RemoteHostInput>): Promise<{ ok: true; host: RemoteHost }>;
+  /** DELETE /remote/hosts/:id：带引用工作区 409 {error}（slug 列表随服务端文案透出——GUI 据此
+   *  引导先移引用）/未知 id 404；成功 200 {ok:true}（连接面随档案立即收线，daemon 侧裁定） */
+  remoteHostDelete(id: string): Promise<{ ok: true }>;
+  /** POST /remote/hosts/:id/test：连接测试（已 ready 只探状态不拆线——test 面引用计数硬约束）；
+   *  成功 200 {ok:true,state:'ready'}；连接失败 400 {ok:false,error}（归一化中文文案经 opError
+   *  直达 GUI 错误条）、未知 id 404 */
+  remoteHostTest(id: string): Promise<{ ok: true; state: 'ready' }>;
+  /** GET /remote/dirpicker?host=&path=（T12 远程目录弹窗数据源）：应答 {path,parent,dirs} 与本地
+   *  dirpicker 同形（DirPickerResp）；host 必带（服务端 400 守卫），path 缺省省参（服务端 '/',
+   *  远端根）；目录名码点序，仅目录入列（逐项 stat 过滤，服务端裁定） */
+  remoteDirpicker(host: string, path?: string): Promise<DirPickerResp>;
   /** GET /sessions/recent：跨工作区扁平最近会话（G10-C2 侧栏 Recents 区） */
   recentSessions(): Promise<Array<SessionRow & { root: string; slug: string }>>;
   /** GET /session/:id/model：模型 pill 数据源(G10-C4;choices 空=不可切)。
@@ -220,10 +248,24 @@ export interface Connection {
    *  (append-only 替代行进链+charterRev 递增)——成功回新 rev;空白 text 400、非 sunx 409 抛错 */
   editCharter(id: string, text: string): Promise<{ ok: true; charterRev: number }>;
   /** 建项目(G10-C11):原生文件选择器确认后注册/创建工作区。name=浏览器态(projectsRoot 下建)
-   *  / path=桌面壳态(注册既有目录);同名幂等返回既有行 */
-  createWorkspace(body: { name?: string; path?: string }): Promise<{ ok: true; root: string; slug: string }>;
-  /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回 */
-  hideWorkspace(slug: string): Promise<void>;
+   *  / path=桌面壳态(注册既有目录)/ remote=远程工作区注册(T7,{hostId,path} 直发,daemon 落
+   *  ssh:// URI 档);同名幂等返回既有行。注意注册面(path/remote 分支)daemon **不收 name**
+   *  (公共项目组件 Task B1 核证)——显示名别名走下方 renameWorkspace 补链 */
+  createWorkspace(body: { name?: string; path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
+  /** 工作区显示名别名(2026-12-06 项目显示名别名面,POST /workspaces/rename {slug,name}):
+   *  name trim(空串=清除别名)/超长 60 码元/控制符服务端 400 中文兜底;成功广播 workspaces 帧 */
+  renameWorkspace(slug: string, name: string): Promise<{ ok: true }>;
+  /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回。
+   *  2026-12-08 用户裁定「移除项目弹窗二选」:deleteSessions=true 连带清会话档(可重加但会话
+   *  数据已清),缺省=仅移除 */
+  hideWorkspace(slug: string, deleteSessions?: boolean): Promise<void>;
+  /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
+   *  sessions=count+items(标题+更新时刻,弱标题如「1」靠时刻分辨),channels=配置指向该 root
+   *  的通道名 */
+  workspaceRefs(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>;
+  /** 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」):
+   *  删 data 注册档(下拉选项消失,承载已清为前置) */
+  deleteWorkspace(slug: string): Promise<{ ok: true }>;
   /** G14.69 原生选择定位:按标记文件全盘找所选目录绝对路径(超时/未找到 path:null) */
   locateWorkspace(body: { token: string; roots?: string[] }): Promise<{ path: string | null }>;
   /** POST /session/:id/model|tier|effort|mode:运行中切换(下一轮生效;G10-C1b/C2b) */
@@ -344,6 +386,9 @@ export interface Connection {
    *  域会话——daemon 侧自铸壳（kind='sunx'/dataDir=域）+attachSessionIn 全链（reCast/播种/重布防/
    *  恢复轮）。SUNX 组/总览页数据源切换消费本封装=Task 3 */
   attachSunx(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
+  /** POST /sessions/attach-by-id {journalId}（2026-12-09 会话 chip 直达重开链）：按 journalId
+   *  跨项目/远程/SUNX/通道统一打开；可选以兼容既有测试桩 */
+  attachById?(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
   /** POST /session/:id/submit {goal}：会话提交（202 受理；409 拒二次提交）。
    *  images=随行图片附件(dataURL,≤8 张);空列不落字段——旧 daemon 按纯文本受理(兼容) */
   sessionSubmit(id: string, goal: string, images?: string[]): Promise<void>;
@@ -414,6 +459,13 @@ export interface Connection {
   /** GET /session/:id/tree?query=（全层级搜索）：服务端项目路径索引（TTL 缓存，refresh=true 强制
    *  重建）内存过滤名包含（忽略集外全层级，100 命中有界，truncated 标截断）；403/404/400 同 tree */
   searchTree(sessionId: string, query: string, refresh?: boolean): Promise<TreeSearchResp>;
+  /** GET /app/tree?root=&path=（2026-12-09 侧栏「此电脑」浏览）：root 寻址不绑会话——本地形态
+   *  base=显式路径或缺省 homedir、ssh:// root 走通道远端面；单层语义/忽略集/排序/截断同 tree；
+   *  本地分支行携带 abs 绝对路径、响应回带 base */
+  treeByRoot(root: string, path?: string): Promise<TreeResp>;
+  /** GET /app/tree?query=（root 寻址全层级搜索，同 searchTree 语义）：本地面命中路径为绝对
+   *  （宿主机开签直用） */
+  searchTreeByRoot(root: string, query: string, refresh?: boolean): Promise<TreeSearchResp>;
   /** G8c T7 设置面方法族（T8/T9 Settings 面全数据面；签名与 task-7 brief 逐字对齐）。root 缺省
    *  = 无项目上下文的仅全局面（服务端同裁定：query 参整体省略，空串 root 不可靠）；写面恒项目级
    *  （400 缺 root），全局编辑走 raw */
@@ -443,6 +495,10 @@ export interface Connection {
   putProviderOp(input: ProviderOpInput): Promise<void>;
   /** 提供方连通探测(2026-11-17 模型列表测试钮):daemon 侧 GET {baseUrl}/models,零 token */
   probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }>;
+  /** POST /transcribe（2026-12-05 桌面语音输入）：录音(wav) base64 → daemon 代理 → 配置厂商的
+   *  /audio/transcriptions，密钥恒 daemon 侧出站零回显。非 200 以 HTTP 失败抛错（消息含 status；
+   *  503 transcribe-not-configured=未配置提供方/密钥——GUI 引导设置页「语音转写」） */
+  transcribeAudio(body: { audio: string; mime: string }): Promise<{ text: string }>;
   /** GET /settings/mcp?root=（T4）：两级遮蔽清单（项目全量 source='project' + 全局逐名 shadowed 标记） */
   mcpServers(root?: string): Promise<{ servers: McpRow[] }>;
   /** POST /settings/mcp/probe {root?, name}（T4）：单台真探测联合应答（失败即结果非错误码，见
@@ -495,6 +551,9 @@ export interface Connection {
   /** all=true：跨项目视图（scope=all——user 全局 + 当前项目 project 组 + 全项目学习沉淀逐项目
    *  分组，组带 project 归属名）；缺省 = 当前 root 视图（T6 原语义，composer 技能清单消费） */
   skillsGroups(root?: string, all?: boolean): Promise<{ groups: SkillsGroup[] }>;
+  /** GET /settings/skills/resolve?id=&root=（2026-12-10）：技能 chip 点击定位——与装配面
+   *  loadSkills 同一优先级链/遮蔽/停用口径，返回当前真正生效的 SKILL.md/skill.md 路径 */
+  resolveSkill(id: string, root: string): Promise<SkillResolveResp>;
   /** POST /settings/skills/rm {root, id}（2026-10-31 学习技能删除面）：只作用于学习根
    *  （learnedSkillsDir(root)——学习沉淀=机器产物可删）；404=学习根无此 id */
   skillsRemove(root: string, id: string): Promise<void>;
@@ -520,6 +579,10 @@ export interface Connection {
    *  resolve(true),超时 resolve(false)(调用方自决兜底)——欢迎页接力提交先等开门:daemon 广播
    *  事件帧不排队,握手期发出的提交其 run/token 帧永久丢失(GUI 停在等待待态空转) */
   whenOpen(timeoutMs?: number): Promise<boolean>;
+  /** 4B-3 focus 上行（连接装配层切会话/辅助列表变化时调用）：声明本连接关注的会话集
+   *  （开会话+辅助会话）——服务端据此跳过他会话 token/reasoning 细帧（状态边界帧恒达）。
+   *  从未调用的连接=旧客户端形态全量广播零破坏;sessionId 空串（欢迎页）=不声明 no-op */
+  sendFocus(sessionId: string, sideIds?: string[]): void;
   /** 测试钩子（e2e 断链注入专用）：当前底层 socket（无连接 undefined）——产品面勿消费 */
   debug: { socket(): WebSocket | undefined };
 }

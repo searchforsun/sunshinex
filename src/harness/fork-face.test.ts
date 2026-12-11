@@ -67,6 +67,8 @@ const loopCtx = (): LoopContext => ({
   iteration: 1,
   state: { goal: 'g' },
   tokensUsed: 0,
+  completionUsed: 0, ttftMs: 0, ttftRounds: 0,
+  genMs: 0,
   startedAt: Date.now(),
   termination: { maxIterations: 2, timeoutMs: 60_000 } as LoopTermination,
 });

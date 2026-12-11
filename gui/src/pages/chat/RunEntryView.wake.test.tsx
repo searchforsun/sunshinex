@@ -62,6 +62,17 @@ expect(getByText(/Worked for/)).toBeTruthy(); // 既有 sealed 文案原样在�
     expect(onOpenTask).toHaveBeenCalledWith('task-t3');
   });
 
+  it('类型分型(2026-12-07 用户裁定「唤醒的改成后台命令/子智能体」):exec=后台命令/subagent=子智能体,无 kind 旧档回落后台任务', () => {
+    const { container, rerender } = render(
+      <RunEntryView entry={{ ...base, seconds: 3 }} wake={[{ id: 'x1', kind: 'exec', name: '构建前端' }]} />,
+    );
+    expect(container.textContent).toMatch(/Woken by background command 构建前端/);
+    rerender(<RunEntryView entry={{ ...base, seconds: 3 }} wake={[{ id: 'x2', kind: 'subagent', name: '评审员' }]} />);
+    expect(container.textContent).toMatch(/Woken by subagent 评审员/);
+    rerender(<RunEntryView entry={{ ...base, seconds: 3 }} wake={[{ id: 'x3', name: '旧档无名类' }]} />);
+    expect(container.textContent).toMatch(/Woken by background task 旧档无名类/); // 无 kind 回落泛称
+  });
+
   it('无名：通用形态整行无点击元素；「后台任务」恒为纯文本', () => {
     const onOpenTask = vi.fn();
     const { getByText, queryByRole, container } = render(<RunEntryView entry={{ ...base, seconds: 5 }} wake={[{ id: 'x2' }]} onOpenTask={onOpenTask} />);
@@ -123,5 +134,51 @@ describe('RunEntryView 定时唤醒前缀（2026-11-15 sunx P2 Task 3,fix round 
     );
     expect(getByText(/Woken by background task/)).toBeTruthy();
     expect(container.textContent).not.toContain('Scheduled wake'); // 一轮只属一族
+  });
+
+  it('kind 自愈(2026-12-08 用户裁定「唤醒也是子智能体唤醒」):daemon kind 缺席+taskAgentOf 辨 subagent → 子智能体前缀+bgsub 路由', () => {
+    const onOpenTask = vi.fn();
+    const { getByText, container } = render(
+      <RunEntryView
+        entry={{ ...base, seconds: 5 }}
+        wake={[{ id: 'task_a1', name: '测试任务冒烟验证' }]}
+        taskAgentOf={(id) => (id === 'task_a1' ? { name: '测试任务冒烟验证', kind: 'subagent' as const } : undefined)}
+        onOpenTask={onOpenTask}
+      />,
+    );
+    expect(container.textContent).toMatch(/Woken by subagent 测试任务冒烟验证/);
+    fireEvent.click(getByText('测试任务冒烟验证'));
+    expect(onOpenTask).toHaveBeenCalledWith('bgsub:task_a1'); // 子智能体页签路由(非 bg:)
+  });
+
+  it('kind 自愈 exec 腿:taskAgentOf 辨 exec → 后台命令前缀,路由仍 bg:', () => {
+    const onOpenTask = vi.fn();
+    const { getByText, container } = render(
+      <RunEntryView
+        entry={{ ...base, seconds: 5 }}
+        wake={[{ id: 'c1', name: '装依赖' }]}
+        taskAgentOf={(id) => (id === 'c1' ? { name: '装依赖', kind: 'exec' as const } : undefined)}
+        onOpenTask={onOpenTask}
+      />,
+    );
+    expect(container.textContent).toMatch(/Woken by background command 装依赖/);
+    fireEvent.click(getByText('装依赖'));
+    expect(onOpenTask).toHaveBeenCalledWith('bg:c1');
+  });
+
+  it('板任务不受自愈影响:board=true 即无 kind 也不查映射,路由走板', () => {
+    const onOpenTask = vi.fn();
+    const taskAgentOf = vi.fn(() => ({ name: 'x', kind: 'subagent' as const }));
+    const { getByText } = render(
+      <RunEntryView
+        entry={{ ...base, seconds: 5 }}
+        wake={[{ id: 'l1', name: '修复登录', board: true, boardRef: 'task-t3' }]}
+        taskAgentOf={taskAgentOf}
+        onOpenTask={onOpenTask}
+      />,
+    );
+    fireEvent.click(getByText('修复登录'));
+    expect(onOpenTask).toHaveBeenCalledWith('task-t3');
+    expect(taskAgentOf).not.toHaveBeenCalled();
   });
 });

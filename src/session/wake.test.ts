@@ -31,54 +31,44 @@ describe('resolveWakeName', () => {
     assert.equal(resolveWakeName({ kind: 'subagent', label: 'subagent', title: undefined }, false), undefined);
   });
   test('板任务：板名优先，无板名无名（label 是板 id 不是人读名）', () => {
-    assert.equal(resolveWakeName({ kind: 'subagent', label: 'task-t3', title: undefined }, true, '修复登录'), '修复登录');
-    assert.equal(resolveWakeName({ kind: 'subagent', label: 'task-t3', title: undefined }, true), undefined);
+    assert.equal(resolveWakeName({ kind: 'subagent', label: 'task_9f2c7ab4-1d3e-4a5b-8c9d-0e1f2a3b4c5d', title: undefined }, true, '修复登录'), '修复登录');
+    assert.equal(resolveWakeName({ kind: 'subagent', label: 'task_9f2c7ab4-1d3e-4a5b-8c9d-0e1f2a3b4c5d', title: undefined }, true), undefined);
   });
 });
 
 describe('toWakeRefs', () => {
-  test('多任务全量转 refs；板任务板名解析键=台账 label(dispatchTag 形态)而非账本 id——遗留 task-tN 形态', () => {
+  test('多任务全量转 refs；板任务板名解析键=台账 label(=板 id 本名,2026-12-08 统一 id)而非账本 id', () => {
     const keys: string[] = [];
     const refs = toWakeRefs(
       [
         { id: 'x1', kind: 'exec', label: 'pnpm build', title: '构建前端' },
-        // 板台账行账本 id=slug-时间戳-随机尾形态，宿主锚定正则只认 dispatchTag 形态——解析键必须走 label
-        { id: 'task-t3-20261114T091530Z-ab12', kind: 'subagent', label: 'task-t3', boardDispatch: true },
+        // 板台账行账本 id=task_<uuid> 与板 id 不同注册域——解析键必须走 label(=板 id 本名)
+        { id: 'task_8b1c2d3e-4f50-4a1b-8c9d-0e1f2a3b4c5d', kind: 'subagent', label: 'task_7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d', boardDispatch: true },
       ],
       (key) => {
         keys.push(key);
-        return key === 'task-t3' ? '修复登录' : undefined;
+        return key === 'task_7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d' ? '修复登录' : undefined;
       },
     );
-    assert.deepEqual(keys, ['task-t3']); // 接缝钉死：boardTitleOf 收 label(dispatchTag)，不是账本完整 id
+    assert.deepEqual(keys, ['task_7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d']); // 接缝钉死：boardTitleOf 收 label(板 id)，不是台账 id
     assert.deepEqual(refs, [
-      { id: 'x1', name: '构建前端' },
-      { id: 'task-t3-20261114T091530Z-ab12', board: true, boardRef: 'task-t3', name: '修复登录' },
+      { id: 'x1', kind: 'exec', name: '构建前端' },
+      { id: 'task_8b1c2d3e-4f50-4a1b-8c9d-0e1f2a3b4c5d', board: true, boardRef: 'task_7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d', name: '修复登录' },
     ]);
   });
 
-  test('板任务：新方言板 id 原样透传（label=完整板 id，直接命中宿主 board.tasks 键）', () => {
-    const refs = toWakeRefs(
-      [{ id: 'task-loginfix-9k2f', kind: 'subagent', label: 'task-loginfix-9k2f', boardDispatch: true }],
-      (key) => (key === 'task-loginfix-9k2f' ? '修复登录' : undefined),
-    );
-    assert.deepEqual(refs, [
-      { id: 'task-loginfix-9k2f', board: true, boardRef: 'task-loginfix-9k2f', name: '修复登录' },
-    ]);
-  });
-
-  test('exec 与板任务同 id 串共存：exec 名走 title、板名走 label(dispatchTag)，两本账互不串扰', () => {
-    const same = 'task-t3-20261114T091530Z-ab12';
+  test('exec 与板任务同 id 串共存：exec 名走 title、板名走 label(板 id)，两本账互不串扰', () => {
+    const same = 'task_8b1c2d3e-4f50-4a1b-8c9d-0e1f2a3b4c5d';
     const refs = toWakeRefs(
       [
         { id: same, kind: 'exec', label: 'pnpm build', title: '构建前端' },
-        { id: same, kind: 'subagent', label: 'task-t3', boardDispatch: true },
+        { id: same, kind: 'subagent', label: same, boardDispatch: true },
       ],
-      (key) => (key === 'task-t3' ? '修复登录' : undefined),
+      (key) => (key === same ? '修复登录' : undefined),
     );
     assert.deepEqual(refs, [
-      { id: same, name: '构建前端' },
-      { id: same, board: true, boardRef: 'task-t3', name: '修复登录' },
+      { id: same, kind: 'exec', name: '构建前端' },
+      { id: same, board: true, boardRef: same, name: '修复登录' },
     ]);
   });
 });
@@ -217,16 +207,16 @@ describe('WakeController', () => {
   };
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-  test('登记条件：stopped 不登记、fork 归属不登记、重复 id 去重；板任务纳入', async () => {
+  test('登记条件：stopped 异常终态纳入(2026-12-07 用户裁定「异常结束也要支持唤醒」)、fork 归属不登记、重复 id 去重；板任务纳入', async () => {
     const { c, fired } = mk();
-    c.onTaskFinished(task({ status: 'stopped' }));
+    c.onTaskFinished(task({ id: 't-stop', status: 'stopped' }));
     c.onTaskFinished(task({ ownerRun: 'fork:x' }));
     c.onTaskFinished(task({ boardDispatch: true, ownerRun: 'fork:y' })); // 板任务纳入（三次裁定）
     c.onTaskFinished(task());
     c.onTaskFinished(task());
     await sleep(30);
     assert.equal(fired.length, 1);
-    assert.equal(fired[0]?.length, 2); // exec + board 各一
+    assert.equal(fired[0]?.length, 3); // exec(stopped) + exec(done) + board 各一
   });
 
   test('busy 时入 pending；轮收束取走起轮；interrupted 保留', () => {

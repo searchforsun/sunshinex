@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { UNIFIED_ID_RE } from '../ids';
 import { SessionController } from './session';
 import { runningDelegations } from './chat-model';
 import { ScriptedAdapter } from '../model/adapter';
@@ -87,7 +88,7 @@ test('/new 换会话：板按 journal 隔离——本会话板有任务, /new �
     const team = ctrl.runtime.harness.agentTeams.create('alpha');
     assert.ok(team.ok);
     const r = ctrl.runtime.harness.taskboard.create({ teamId: team.value.teamId, title: 'A', spec: 'a' });
-    assert.ok(r.ok && /^task-[a-z0-9][a-z0-9-]*-[a-z0-9]{4}$/.test(r.value.taskId), `板 id 新方言,实际 ${r.ok ? r.value.taskId : r.error.message}`);
+    assert.ok(r.ok && UNIFIED_ID_RE.test(r.value.taskId), `板 id 统一形态,实际 ${r.ok ? r.value.taskId : r.error.message}`);
     const id = r.ok ? r.value.taskId : '';
     // 无活队友 → 任务留 pending(禁临时 fork);事件投影仍进板
     const settle = async (pred: () => boolean, ticks = 50): Promise<void> => {

@@ -12,7 +12,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { writeSessionMeta } from '../../session/journal';
-import { channelChatWorkspaceRoot } from '../../config/channels';
+import { channelChatWorkspaceRoot, channelChatDomainDir } from '../../config/channels';
 import { EFFORT_ORDER, parseEffort } from '../../model/effort';
 import { listAgents } from '../../catalog/agents';
 import { listTeams } from '../../catalog/teams';
@@ -27,8 +27,12 @@ import type { Result } from '../../result';
 /** 会话 IO 面（engine/Task 7 装配 daemon 既有单点：createSession/attach 走 session-lifecycle、
  *  resolveApproval 接审批回执路由同款方法） */
 export interface ChannelsSessionIo {
-  createSession(root: string, opts?: { mode?: 'read-only' | 'acceptEdits' | 'full-access'; activate?: boolean; model?: string; effort?: string; kind?: 'sunx'; name?: string; charter?: string; channelMeta?: { platform: string; chatId: string; appName?: string; userName?: string; userId?: string } }): Result<{ sessionId: string }>;
+  createSession(root: string, opts?: { mode?: 'read-only' | 'acceptEdits' | 'full-access'; activate?: boolean; model?: string; effort?: string; kind?: 'sunx'; name?: string; charter?: string; channelMeta?: { platform: string; chatId: string; appName?: string; userName?: string; userId?: string }; channelDomainDir?: string; dataDir?: string }): Result<{ sessionId: string }>;
   getSession(id: string): SessionRuntime | undefined;
+  /** 按 journal 反查在座运行时（2026-12-10 用户实测「还是多了一个会话/幻影通道组」根修）：⑨
+   *  铸壳前先查旧 journal 是否已被别的恢复链（GUI attach-by-id）收编进在座——命中即直用零铸壳；
+   *  缺席=旧 daemon 回退 ⑨ 既有铸壳+attach 链 */
+  getSessionByJournal?(journalId: string): SessionRuntime | undefined;
   attach(id: string, journalId: string): Result<{ sessionId: string; root: string }>;
   releaseSession(id: string): void;
   activeSessionId(): string | undefined;
@@ -715,6 +719,15 @@ export class ChannelRouter {
     let rt: SessionRuntime | undefined;
     if (existing !== undefined) {
       rt = this.deps.io.getSession(existing.sessionId); // ⑧ 在座直用
+      // ⑨a 旧 journal 已在座（2026-12-10 用户实测「还是多了一个会话/幻影通道组」根修）：重启后
+      // binding.sessionId 失效，但 GUI 恢复链（attach-by-id）可能已把旧 journal 收编进在座运行时
+      // （id 与 binding 不同）。旧实现只认 binding 的 id，查不到就铸壳——壳出生即铸档（sunx
+      // header+ctx-snap+meta，meta 无 channel 键），随后 attach 热命中把壳丢弃，出生档/meta 留在
+      // 通道域，侧栏按域目录名分裂出幻影通道组。先按 journal 反查在座，命中即直用，零铸壳
+      if (rt === undefined && existing.journalId !== undefined) {
+        rt = this.deps.io.getSessionByJournal?.(existing.journalId);
+        if (rt !== undefined) sessionId = rt.id;
+      }
       if (rt === undefined && existing.journalId !== undefined) {
         // ⑨ 重启恢复（2026-11-25 用户裁定「应用重启后还是接之前的会话」根修）：daemon 注册表
         // 重启即空，旧 runtime id 不在座，直接 attach 旧 id 必失败走⑦新建=「重启换新会话」。
@@ -919,9 +932,15 @@ export class ChannelRouter {
    *  透传；sunx 三键（2026-11-24 用户裁定「通道支持 Sunx 模式,品性会话级,/new 仅品性复用」）——
    *  sessionKind==='sunx' 时 kind/name/charter 透传（name=应用名称作出生 title;charter 逐字进
    *  品性冻结层）；channelMeta（2026-11-23 用户裁定「平台/聊天 id/应用名进系统上下文」）——出生
-   *  定版冻结层,同一聊天逐字节一致（前缀缓存零损失;动态发言用户走 ⑫ 消息级 [来自 x]: 前缀不入此层） */
-  private createOpts(cfg: ChannelConfig, chatId: string, msg: InboundMessage): { mode: ChannelConfig['mode']; activate: false; model?: string; effort?: string; kind?: 'sunx'; name?: string; charter?: string; channelMeta: { platform: string; chatId: string; appName?: string; userName?: string; userId?: string } } {
+   *  定版冻结层,同一聊天逐字节一致（前缀缓存零损失;动态发言用户走 ⑫ 消息级 [来自 x]: 前缀不入此层）；
+   *  聊天域落档缝（2026-12-08 修复「通道会话进项目组、通道组空」）：0e02db6e 的 resolveDataDir(abs)
+   *  归约仅在 root=auto（聊天工作区在 channels 容器内）时成立——root=项目路径的通道（数字1 实测）
+   *  档落 projects 域,侧栏进项目组、/channels/sessions 扫容器恒空。路由显式铸聊天域传缝,数据域恒=
+   *  聊天域,与 cfg.root（逻辑 cwd,工具执行面）解耦——sunx 走 channelDomainDir（保出生铸档语义）,
+   *  standard 走 dataDir（领养缝:域绑定+注册跳过,惰性档落域） */
+  private createOpts(cfg: ChannelConfig, chatId: string, msg: InboundMessage): { mode: ChannelConfig['mode']; activate: false; model?: string; effort?: string; kind?: 'sunx'; name?: string; charter?: string; channelMeta: { platform: string; chatId: string; appName?: string; userName?: string; userId?: string }; channelDomainDir?: string; dataDir?: string } {
     const sunx = cfg.sessionKind === 'sunx';
+    const chatDomain = path.join(channelChatDomainDir(cfg.id, chatId), 'data'); // 域 data 目录(容器扫描口径 <域>/data,与 auto 根 resolveDataDir 归约形同构)
     return {
       mode: cfg.mode,
       activate: false,
@@ -930,6 +949,7 @@ export class ChannelRouter {
       ...(sunx ? { kind: 'sunx' as const } : {}),
       ...(sunx && cfg.name !== undefined && cfg.name !== '' ? { name: cfg.name } : {}),
       ...(sunx && cfg.charter !== undefined && cfg.charter !== '' ? { charter: cfg.charter } : {}),
+      ...(sunx ? { channelDomainDir: chatDomain } : { dataDir: chatDomain }),
       channelMeta: {
         platform: cfg.platform,
         chatId,

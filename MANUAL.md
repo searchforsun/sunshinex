@@ -180,6 +180,9 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "userSkillsDir": "",                               // 全局技能目录
   "globalSunshine": "",                              // 全局约定 SUNSHINE.md 所在目录
   "shell": "",                                       // 命令执行 shell（POSIX 兼容）；Windows 留空自动探测 Git Bash，无则 PowerShell，末位 cmd 兜底
+  // "voiceInput": "on",                              // 桌面语音输入总闸：on 时输入框显语音钮（Win+H 系统听写/浏览器 Web Speech/厂商转写三引擎，GUI 设置·语音转写组可改）；留空 = off
+  // "transcribeProvider": "",                        // 语音转写 providers 条目名；留空 = 首个持密钥条目（密钥恒 daemon 侧,浏览器 Web Speech 不经此）
+  // "transcribeModel": "",                           // 语音转写音频模型 id（该厂商 /audio/transcriptions 端点）；留空 = whisper-1
 
   // ── 权限规则与信任目录（deny/allow 语法见「六、权限模式与审批」）──
   "permissions": {
@@ -205,7 +208,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   // ── 通道（IM 接入，GUI 通道页编辑，一般无需手改；详见 MANUAL-GUI「通道」节）──
   // "channels": [
   //   {
-  //     "id": "feishu-a1b2c", "platform": "feishu", "enabled": true,
+  //     "id": "feishu_9f2c7ab4-1d3e-4a5b-8c9d-0e1f2a3b4c5d", "platform": "feishu", "enabled": true,
   //     "name": "我的飞书机器人", "secret": "",          // 应用名称；密钥内联条目（secret），缺席 = 未配置
   //     "root": "auto", "mode": "read-only",            // root "auto" = 聊天专属工作区；也可为项目路径
   //     "allow": { "kind": "first-user" },              // first-user | list（+userIds） | all
@@ -259,6 +262,8 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 ├── settings.json               # 全局配置（第二节；含 providers / plugins / mcpApprovals / mcpDenied）
 ├── mcp.json                    # 全局 MCP 服务器登记（被项目级 .sunshinex/mcp.json 同名遮蔽；不过批准阀）
 ├── schedules.json              # 定时任务定义与执行记录（GUI「定时任务」页；daemon 级，跨工作区）
+├── remote-hosts.json           # SSH 远程主机档案（名称/host/端口/凭据；GUI「设置·远程主机」，见 MANUAL-GUI「远程工作区（SSH）」节）
+├── expose-state.json           # 手机远程访问隧道状态（长期令牌/自定义域名绑定；daemon 级，缺省落 userConfigDir）
 ├── plugins/<id>/               # 用户级插件（plugin.json + 资源；同 id 遮蔽内置，见 6.4）
 ├── agents/<id>/agent.md        # 全局子智能体（frontmatter 可选 enabled，缺省开；见 5.3）
 ├── teams/<id>/team.md          # 全局预定义团队（frontmatter name/description/members/lead/enabled，正文=章程；项目级同名遮蔽，见 5.6）

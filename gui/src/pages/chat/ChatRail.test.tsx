@@ -77,3 +77,68 @@ describe('ChatRail 滚动定位(大会话 CPU 轮)', () => {
     view.unmount();
   });
 });
+
+describe('ChatRail 刻度串限高(2026-12-06 用户裁定「刻度串收进对话区」)', () => {
+  const origGBCR = Element.prototype.getBoundingClientRect;
+  const origGCS = window.getComputedStyle;
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = origGBCR;
+    window.getComputedStyle = origGCS;
+    document.body.innerHTML = '';
+  });
+
+  const mk = (key: string, kind: 'user' | 'assistant', md: string): ChatEntry => ({ key, kind, md, seq: 1, ts: 0 }) as unknown as ChatEntry;
+
+  const stubPort = (portH: number): HTMLElement => {
+    const chat = document.createElement('div');
+    document.body.appendChild(chat);
+    const rectOf = (height: number): DOMRect =>
+      ({ top: 0, bottom: height, height, width: 800, left: 40, right: 840, x: 40, y: 0, toJSON: () => ({}) }) as DOMRect;
+    Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
+      if (this === chat) return rectOf(portH);
+      return origGBCR.call(this);
+    };
+    window.getComputedStyle = ((el: Element, pe?: string | null): CSSStyleDeclaration => {
+      const st = pe === undefined ? origGCS(el) : origGCS(el, pe);
+      return el === chat ? ({ ...st, paddingLeft: '40px' } as CSSStyleDeclaration) : st;
+    }) as typeof getComputedStyle;
+    return chat;
+  };
+
+  const entries = [mk('u1', 'user', 'm1'), mk('u2', 'user', 'm2'), mk('u3', 'user', 'm3'), mk('u4', 'user', 'm4')];
+
+  it('矮滚区(下栏/输入框占高):限高收进滚区净高(600 口 − 2×48 呼吸 = 504px)', async () => {
+    const chat = stubPort(600);
+    const ref = { current: chat as HTMLElement | null };
+    const view = render(<ChatRail entries={entries} chatScrollRef={ref} />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    const list = document.querySelector<HTMLElement>('.sx-rail-list');
+    expect(list).not.toBeNull();
+    // jsdom innerHeight=768:76vh≈584;滚区带 600−96=504 → 取小 504
+    expect(list!.style.maxHeight).toBe('504px');
+    view.unmount();
+  });
+
+  it('更矮滚区:限高随滚区再收(300 口 → 300−96=204px);高滚区不超 76vh 视口带(900 口 → 76vh)', async () => {
+    const chat = stubPort(300);
+    const ref = { current: chat as HTMLElement | null };
+    const view = render(<ChatRail entries={entries} chatScrollRef={ref} />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    expect(document.querySelector<HTMLElement>('.sx-rail-list')!.style.maxHeight).toBe('204px');
+    view.unmount();
+
+    const chat2 = stubPort(900);
+    const ref2 = { current: chat2 as HTMLElement | null };
+    const view2 = render(<ChatRail entries={entries} chatScrollRef={ref2} />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    // 900−96=804 > 76vh≈584 → 视口带仍封顶(0.76×768=583.68 → round 584)
+    expect(document.querySelector<HTMLElement>('.sx-rail-list')!.style.maxHeight).toBe('584px');
+    view2.unmount();
+  });
+});

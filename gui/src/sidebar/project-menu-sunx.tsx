@@ -7,9 +7,16 @@ import { memo, useMemo, useState } from 'react';
 import type { SessionRow, SunxGroupRow } from '../connection';
 import { t, useLanguage } from '../i18n';
 import { Archive, ChevronRight, FolderPlus, MessagesSquare } from 'lucide-react';
+import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { SunxIcon } from '../sunx-icon';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
 import { DEFAULT_GROUP_ID } from '../group-contract';
+import {
+  ENTITY_DRAG_MIME,
+  formatEntityMdLink,
+  serializeEntityDrag,
+  type EntityRef,
+} from '../pages/chat/entity-ref';
 
 const COLLAPSED_KEY = 'sunshinex.sunx-groups.collapsed';
 
@@ -46,11 +53,17 @@ interface SunxSectionProps {
   readonly onOpenGroupChat?: (groupId: string) => void;
   readonly activeSunxGroupId?: string;
   readonly onOpenArchive?: () => void;
+  /** 远程设备地址映射(hostId→档案 host 串;C3 hover 设备行数据源,ProjectMenu join 透传;
+   *  可选——缺席设备行只显「远程工作区」通用标) */
+  readonly hostAddrById?: Record<string, string>;
+  /** 主机连接状态 join 表(2026-12-07 用户裁定「hover 信息也显示连接状态」) */
+  readonly hostStateById?: Record<string, 'ready' | 'idle' | 'connecting' | 'error'>;
 }
 
 interface GroupView {
   id: string;
   name: string;
+  file?: string;
   isDefault: boolean;
   members: Array<SessionRow & { root: string; slug: string }>;
 }
@@ -73,15 +86,15 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
   const groupViews = useMemo<GroupView[]>(() => {
     const base: GroupView[] = [];
     const seen = new Set<string>();
-    const add = (id: string, name: string, isDefault: boolean): void => {
+    const add = (id: string, name: string, isDefault: boolean, file?: string): void => {
       if (seen.has(id)) return;
       seen.add(id);
-      base.push({ id, name, isDefault, members: [] });
+      base.push({ id, name, ...(file !== undefined && file !== '' ? { file } : {}), isDefault, members: [] });
     };
     if (groups !== null && groups.length > 0) {
       // 默认群名显示层中文化（2026-11-28 七轮「每次重启后群聊名称怎么回到英文了」）：daemon
       // 存档名为英文 'Default group',显示层按 isDefault 直接本地化（用户自定义改名不在此列）
-      for (const g of groups) add(g.id, g.isDefault === true && (g.name === '默认群组' || g.name === 'Default group') ? t('Default group', '默认群组') : g.name, g.isDefault === true);
+      for (const g of groups) add(g.id, g.isDefault === true && (g.name === '默认群组' || g.name === 'Default group') ? t('Default group', '默认群组') : g.name, g.isDefault === true, g.file);
     } else {
       add(DEFAULT_GROUP_ID, t('Default group', '默认群组'), true);
     }
@@ -98,7 +111,10 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
       if (sortMode === 'name') g.members.sort((a, b) => (a.title ?? a.id).localeCompare(b.title ?? b.id));
       else g.members.sort((a, b) => b.updatedAt - a.updatedAt);
     }
-    return base;
+    // 默认群组零成员即不渲染（2026-12-06 用户裁定「不要有默认群组的占位，不要有就兼容」）：
+    // 默认群是虚拟桶（行 groupId 缺失=默认群），非用户新建的实体——空桶不再出组头+「暂无Sunx」
+    // 占位；真实群组空态仍常驻。id 同判兜底合成路径（未知 gid 合成行 isDefault 未标记）。
+    return base.filter((g) => !((g.isDefault === true || g.id === DEFAULT_GROUP_ID) && g.members.length === 0));
   }, [groups, sortMode, t, visibleRows]);
 
   const total = visibleRows?.length ?? 0;
@@ -175,6 +191,9 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
       <div className={`sx-collapse sx-collapse-sunx${open ? ' open' : ''}`}>
         {rows !== null && (
         <ul className="workspace-list sx-groups" aria-label="sunx sessions">
+        {rows !== null && groupViews.length === 0 && (
+          <li className="no-sessions">{t('No groups yet', '暂无群组')}</li>
+        )}
         {groupViews.map((g) => {
           const groupOpen = !collapsed.has(g.id);
           return (
@@ -184,6 +203,18 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                   type="button"
                   className={`workspace-toggle sx-group-head sx-sunx-group-head${activeSunxGroupId === g.id ? ' active' : ''}`}
                   aria-expanded={groupOpen}
+                  draggable
+                  onDragStart={(e) => {
+                    const grpRef: EntityRef = {
+                      kind: 'group',
+                      id: g.id,
+                      label: g.name,
+                      ...(g.file !== undefined ? { file: g.file } : {}),
+                    };
+                    e.dataTransfer.setData(ENTITY_DRAG_MIME, serializeEntityDrag(grpRef));
+                    e.dataTransfer.setData('text/plain', formatEntityMdLink(grpRef));
+                    e.dataTransfer.effectAllowed = 'copy';
+                  }}
                   onClick={() => toggleGroup(g.id)}
                 >
                   {/* 群组图标占项目文件夹位（2026-11-26 用户裁定「群组名称左侧加上群组图标」「和其他分图标对齐」）:
@@ -250,7 +281,16 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                         rowId={sr.id}
                         label={label}
                         /* 群组随卡（2026-11-28 五轮裁定「sunx hover 信息增加群组信息,群组图标+名称」） */
-                        info={{ runs: sr.runs, steps: sr.steps, createdAt: sr.createdAt, rootPath: sr.root, group: g.name }}
+                        info={{ runs: sr.runs, steps: sr.steps, createdAt: sr.createdAt, rootPath: sr.root, group: g.name,
+                          // 设备地址(C3,2026-12-06 用户裁定「hover 加所属设备 ip 用户」):远程 root 拆 hostId
+                          // 查映射,缺席=设备行「远程工作区」通用标
+                          ...(isRemoteRoot(sr.root ?? '') && (() => {
+                            try {
+                              const hid = parseRemoteRoot(sr.root ?? '').hostId;
+                              const st = props.hostStateById?.[hid];
+                              return hid !== undefined && props.hostAddrById?.[hid] !== undefined ? { deviceAddr: props.hostAddrById[hid], ...(st !== undefined ? { deviceState: st } : {}) } : {};
+                            } catch { return {}; }
+                          })()) }}
                         updatedAt={sr.updatedAt}
                         active={active}
                         running={running}
@@ -261,6 +301,13 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                         confirmId={confirmId}
                         onArm={() => setConfirmId(sr.id)}
                         onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}
+                        dragEntity={{
+                          kind: 'sunx',
+                          id: sr.id,
+                          label,
+                          ...(sr.file !== undefined && sr.file !== '' ? { file: sr.file } : {}),
+                          ...(sr.root !== undefined && sr.root !== '' ? { root: sr.root } : {}),
+                        }}
                       />
                     );
                   })}

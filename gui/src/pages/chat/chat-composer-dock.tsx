@@ -1,5 +1,6 @@
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import type { ReactNode } from 'react';
+import { memo } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { ComposerCard } from '../../composer/ComposerCard';
 import { ComposerPlusPanel } from '../../composer/ComposerPlusPanel';
@@ -10,13 +11,15 @@ import { AskDock } from './AskDock';
 import { ApprovalCard } from './PendingCards';
 import type { AskPick } from './PendingCards';
 import { PlanCard } from './PlanCard';
-import { fileHit, FilePalette, rankFileHits, RefPalette, slashTokenAt } from './mention';
-import { refPickLabel, refTokenAt } from './ref-palette';
+import { entityRefOfRefItem, insertEntityChip, insertEntityPick, type EntityRef } from './entity-ref';
+import { fileHit, FilePalette, rankFileHits, RefPalette, slashTokenAt, type AtEntityRow } from './mention';
+import { refTokenAt } from './ref-palette';
 import type { RefEntries, RefPal } from './ref-palette';
 import { ComposerPillsLeft, ComposerPillsRight } from './ComposerPills';
 import { useComposerKeys } from './use-composer-keys';
 import type { ChatProps } from './chat-types';
-import { applyFilePick, chaseScrollBottom, dropRefsOf, insertRefBase, insertRefPick, insertRefToken } from '../../ui-util';
+import { applyFilePick, chaseScrollBottom, dropRefsOf, insertRefBase, insertRefToken } from '../../ui-util';
+import { isRemoteRoot } from '../../root-scheme';
 import { t } from '../../i18n';
 
 type QueuedRow = { seq: number; text: string; images?: string[] };
@@ -27,8 +30,11 @@ type Mode = 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
  * 跳底钮/审批·计划·问答三态 dock/ComposerCard 装配(@文件面板·$/# 引用面板·/ 命令面板·+ 附加
  * 四链 overlays、权限/模型 pills 双 foot)。与欢迎页同一份 ComposerCard(唯一差异:无项目选择条,
  * .composer 只提供会话语境限宽贴底);输入面逻辑(键分发/守卫/展开)留宿主,本件纯装配渲染。
+ * 4B-1 memo 化:Chat 流式重渲(ChatState 每帧换新)不再连带整个 composer 子树 reconciliation——
+ * 宿主回调面(send/interrupt/setCompRange/composerKeys/renderHighlightSpans/onInputClick 等)
+ * 已按 latest-ref 稳定(4A 约定),数据面(queued/cards/entryTexts/pills 状态)引用各自稳定。
  */
-export function ChatComposerDock(props: {
+export const ChatComposerDock = memo(function ChatComposerDock(props: {
   dockRef: MutableRefObject<HTMLDivElement | null>;
   conn: ChatProps['conn'];
   sessionId: string;
@@ -69,6 +75,12 @@ export function ChatComposerDock(props: {
   sessEffort: string | undefined;
   setSessEffort: Dispatch<SetStateAction<string | undefined>>;
   refContentsRef: { current: Map<string, string> };
+  entityRefsRef: MutableRefObject<Map<string, EntityRef>>;
+  journalId?: string;
+  bgCommands?: readonly EntityRef[];
+  /** 2026-12-09 @ 面板实体组（会话/后台命令/板任务,已按 query 过滤;子智能体与团队由 $/# 承载） */
+  atEntityRows?: readonly AtEntityRow[];
+  onPickAtEntityRow?: (row: AtEntityRow, anchor: { atFrom: number; queryLen: number }) => void;
   pendingImages: string[];
   setPendingImages: Dispatch<SetStateAction<string[]>>;
   setLightboxSrc: Dispatch<SetStateAction<string | undefined>>;
@@ -80,6 +92,8 @@ export function ChatComposerDock(props: {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   running: boolean;
   seeding: boolean;
+  /** 2026-12-10 用户裁定:冷打开(attach→快照)期间输入框保持禁用 */
+  opening?: boolean;
   composerKeys: ReturnType<typeof useComposerKeys>;
   /** 组字段回抛 setter(2026-11-25 输入粘滞轮收窄为普通 setter:Chat 侧判等闸只收值对象,
    *  ComposerCard 三拍回抛也只传值对象,无需 updater 形态) */
@@ -120,6 +134,13 @@ export function ChatComposerDock(props: {
   steps: number;
   tokens: number;
   cacheTokens: number;
+  /** 会话累计输出 tokens(completion 水位;圆环弹层 token 速度分子) */
+  completionTokens?: number;
+  /** 会话模型请求时长累计 ms(解码窗=genMs−ttftMs) */
+  genMs?: number;
+  /** 会话首字延迟累计 ms 与计得轮数(圆环弹层平均 TTFT) */
+  ttftMs?: number;
+  ttftRounds?: number;
   modelInfo: Awaited<ReturnType<ChatProps['conn']['sessionModel']>> | null;
   setModelInfo: Dispatch<SetStateAction<Awaited<ReturnType<ChatProps['conn']['sessionModel']>> | null>>;
   send: () => void;
@@ -131,7 +152,7 @@ export function ChatComposerDock(props: {
     queuePaused, onResumeQueue, refreshQueued, pauseAndSend, entryTexts, atBottom, chatScrollRef, askCards, approvalCards, planCards,
     askPicks, setAskPicks, sendAsk, sendApproval, sendPlanApproval, onOpenAgent, onOpenFile, sessMode, sunxName, emptyChat,
     setSessMode, sessEffort, setSessEffort, refContentsRef, pendingImages, setPendingImages, setLightboxSrc,
-    addImageFiles, imgHint, modelSupportsImages, input, setInput, inputRef, running, seeding, composerKeys,
+    addImageFiles, imgHint, modelSupportsImages, input, setInput, inputRef, running, seeding, opening = false, composerKeys,
     setCompRange, refPal, setRefPal, refPanelItems, refEntries, refActive, setRefActive, filePal, setFilePal,
     filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, loadRefEntries,
     pillOpen, setPillOpen, pickRelRef, slashPanelItems, cmdActive, setCmdActive, renderHighlightSpans,
@@ -226,7 +247,7 @@ export function ChatComposerDock(props: {
           value={input}
           rows={Math.min(6, Math.max(1, (input.match(/\n/g) ?? []).length + 1))}
           placeholder={composerPlaceholder}
-          disabled={connState !== 'open' || seeding}
+          disabled={connState !== 'open' || seeding || opening}
           onChange={(v) => {
             setInput(v);
             // G14.124 面板跟随输入(光标前 @token 即开,裸 @ 也开);无匹配=渲染面自然关闭
@@ -274,26 +295,29 @@ export function ChatComposerDock(props: {
                 active={Math.max(0, Math.min(refActive, refPanelItems.length - 1))}
                 onHover={setRefActive}
                 onPick={(item) => {
-                  // 插入名称而非标识(2026-11-20 用户裁定「# $ 后面只跟上名称,用户不感知 id」):
-                  // 发送期 expandRefNames 按目录还原成 id;含空白名称回落 id(refPickLabel 单点)。
-                  // 分隔符守卫/尾随空格/G14.211 光标钉全在 insertRefPick 单点(D85)
-                  insertRefPick(setInput, {
-                    sym: item.sym,
-                    label: refPickLabel(item),
+                  // 2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip（与气泡/正文同一 mdlink 协议、
+                  // 14px 图标位内建在原文里=光标零漂移）；不再插 `$名称`/`#名称` 文本
+                  insertEntityPick(entityRefOfRefItem(item), {
                     atFrom: refPal.from,
                     queryLen: refPal.query.length,
+                    get: () => inputRef.current?.value ?? input,
+                    setText: setInput,
+                    ledger: props.entityRefsRef.current,
                     close: () => setRefPal(null),
                     pinTo: () => inputRef.current,
                   });
                 }}
               />
             ) : // G14.121 @ 文件面板(此前数据链在而渲染面缺失——@ 弹窗从未出现的根因):命中才渲染;
-              // G14.211 锚点校验:@ 已被整删/程序化改写后 filePal 残留,锚位不再是 '@' 即不渲染
-              filePal !== null && input[filePal.from] === '@' && filePalFiles.some((f) => fileHit(f, filePal.query)) ? (
+              // G14.211 锚点校验:@ 已被整删/程序化改写后 filePal 残留,锚位不再是 '@' 即不渲染;
+              // 2026-12-09 实体组扩展:实体命中即渲染(文件零命中也开——会话/命令/任务在列)
+              filePal !== null && input[filePal.from] === '@' && ((props.atEntityRows?.length ?? 0) > 0 || filePalFiles.some((f) => fileHit(f, filePal.query))) ? (
               <FilePalette
                 items={rankFileHits(filePalFiles, filePal.query)}
-                active={Math.min(filePalActive, 11)}
+                active={Math.min(filePalActive, (props.atEntityRows?.length ?? 0) + 11)}
                 onHover={setFilePalActive}
+                entityRows={props.atEntityRows}
+                onPickEntity={(row) => props.onPickAtEntityRow?.(row, { atFrom: filePal.from, queryLen: filePal.query.length })}
                 onPick={(p) => {
                   // G14.126 短写显形+记账;G14.211 焦点回框+光标钉 token 右沿——applyFilePick 单点(D86)
                   applyFilePick(pickRelRef, setInput, { rel: p, atFrom: filePal.from, queryLen: filePal.query.length, close: () => setFilePal(null), pinTo: () => inputRef.current });
@@ -304,7 +328,13 @@ export function ChatComposerDock(props: {
                 conn={conn}
                 sessionId={sessionId}
                 root={root}
+                currentJournalId={props.journalId}
+                bgCommands={props.bgCommands}
                 onAttachImages={addImageFiles}
+                onInsertEntity={(ref) => {
+                  insertEntityChip(ref, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: props.entityRefsRef.current });
+                  setPillOpen(null);
+                }}
                 onInsert={(text) => {
                   // 2026-11-05 用户裁定:+面板智能体/团队区插整 token(`$id `/`#id `)——与命令/技能
                   // 行同款落文本即收,不再有裸符号触发行(引用面板交给输入触发)
@@ -322,20 +352,29 @@ export function ChatComposerDock(props: {
                   const tok = slashTokenAt(input, input.length);
                   const from = tok !== null ? tok.from : input.length;
                   const caret = inputRef.current?.selectionStart ?? input.length;
-                  // 分隔符守卫(2026-11-05):落点前贴着 ⟧(芯片尾沿,透明不显)时补半角空格——
-                  // 芯片后落选 /cmd 即粘成 ⟧/cmd,tokenizer (^|\s) 不识别=「文本后面的技能
-                  // 无法识别成命令蓝色」根因之二
-                  const head = input.slice(0, from);
-                  const sep = head !== '' && /\S$/.test(head) ? ' ' : '';
-                  setInput(head + sep + item.cmd + ' ' + input.slice(caret));
+                  // 2026-12-10 协议统一：命令/技能插实体 chip（命令发送后由 daemon 锚定拦截执行；
+                  // 技能走 skill 协议）；替换已敲 /query，光标钉 chip 右沿
+                  insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+                    atFrom: from,
+                    queryLen: Math.max(0, caret - from - 1),
+                    get: () => inputRef.current?.value ?? input,
+                    setText: setInput,
+                    ledger: props.entityRefsRef.current,
+                    close: () => {},
+                    pinTo: () => inputRef.current,
+                  });
                 };
                 return <CommandPalette items={items} active={active} onHover={setCmdActive} onPick={pick} />;
               })()
             ) : null
           }
           inputRef={inputRef}
+          entityLedger={props.entityRefsRef}
           highlight={renderHighlightSpans(input)}
           onInputClick={onInputClick}
+          onDropEntity={(ref) => {
+            insertEntityChip(ref, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: props.entityRefsRef.current });
+          }}
           onDropFile={(rel) => {
             // G14.144 拖入文件 → caret 处插 @短写(insertRefToken 单点;G14.211 光标钉位随单点)
             insertRefToken(rel, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: pickRelRef.current });
@@ -356,6 +395,8 @@ export function ChatComposerDock(props: {
               conn={conn}
               sessionId={sessionId}
               allowPlan={props.allowPlan}
+              /* 远程工作区根(Task 14):full-access pill 提示与权限菜单注「将在远程机器执行」 */
+              remoteRoot={root !== undefined && root !== '' && isRemoteRoot(root)}
               terminalDockEnabled={terminalDockEnabled}
               dockOpen={dockOpen}
               onToggleDock={() => setDockOpen((v) => !v)}
@@ -373,6 +414,10 @@ export function ChatComposerDock(props: {
               steps={steps}
               tokens={tokens}
               cacheTokens={cacheTokens}
+              completionTokens={props.completionTokens}
+              genMs={props.genMs}
+              ttftMs={props.ttftMs}
+              ttftRounds={props.ttftRounds}
               modelInfo={modelInfo}
               setModelInfo={setModelInfo}
               sessEffort={sessEffort}
@@ -384,12 +429,15 @@ export function ChatComposerDock(props: {
               interrupt={interrupt}
               connState={connState}
               seeding={seeding}
+              opening={opening}
               sendLoading={awaitModelSince !== null}
               terminalDockEnabled={terminalDockEnabled}
+              setInput={setInput}
+              inputRef={inputRef}
             />
           }
         />
       )}
     </div>
   );
-}
+});

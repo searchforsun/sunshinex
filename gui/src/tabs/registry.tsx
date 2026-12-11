@@ -9,7 +9,9 @@
 import { lazy } from 'react';
 import { useState } from 'react';
 import { SideChatComposer } from './side-chat-composer';
+import { useAgentActivities } from '../agent-activities-context';
 import { t } from '../i18n';
+import { newId } from '../../../src/ids';
 import { FileText, GitCompare, FileDiff, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
 import { normalizeWebUrl, webPageName } from './tab-meta';
 import type { SingletonProbe, TabTypeId, TabParams } from './tab-state';
@@ -25,6 +27,7 @@ const TodoCardsTab = lazy(() => import('./TodoCardsTab').then((m) => ({ default:
 const PlansTab = lazy(() => import('./PlansTab').then((m) => ({ default: m.PlansTab })));
 const TaskBoardTab = lazy(() => import('./TaskBoardTab').then((m) => ({ default: m.TaskBoardTab })));
 const BgTasksTab = lazy(() => import('./InsightTabs').then((m) => ({ default: m.BgTasksTab })));
+const SubagentsTab = lazy(() => import('./InsightTabs').then((m) => ({ default: m.SubagentsTab })));
 const MemoryTab = lazy(() => import('./InsightTabs').then((m) => ({ default: m.MemoryTab })));
 const LearnedSkillsTab = lazy(() => import('./InsightTabs').then((m) => ({ default: m.LearnedSkillsTab })));
 const WebTab = lazy(() => import('./WebTab').then((m) => ({ default: m.WebTab })));
@@ -50,8 +53,6 @@ export interface TabServices {
   readonly teams: readonly { teamId: string; name: string; createdAt: number }[];
   /** 智能体团队停钮 → conn.boardStop */
   readonly onStopTask: (taskId: string) => void;
-  /** G8d 子智能体活动聚合(App 态 applyAgentEvent 归约;Agents 标签只读消费) */
-  readonly agentActivities: import('./agent-activity').AgentActivities;
   /** G14.137 会话待办(todo_write 上抛):任务标签「会话待办」区数据源 */
   readonly todos: import('../../../src/types').TodoItem[];
   /** G14.174 待办批次(每批 todo_write 一卡;Chat 从转录重建上抛)——「待办」页签数据面 */
@@ -127,8 +128,12 @@ export interface TabRenderProps {
   /** 学习技能定位(2026-11-01 用户裁定「点击正文 学习|更新技能 → 侧栏展开指定技能」:learned 回显行
    *  点击下发 slug,LearnedSkillsTab 展开滚至对应行并原样展示正文;他型忽略) */
   readonly learnedFocus?: { slug: string; nonce: number };
-  /** 后台任务定位(task_wait 行点击:开 bgtasks 页签并瞬跳到指定账本行;他型忽略) */
+  /** 后台命令定位(task_wait 行点击:开后台命令页签并瞬跳到指定账本行;他型忽略) */
   readonly bgFocus?: { id: string; nonce: number };
+  /** 子智能体定位(task_wait 行点击子智能体目标:开子智能体页签瞬跳对应行;他型忽略) */
+  readonly subagentFocus?: { id: string; nonce: number };
+  /** 同步 spawn 子智能体清单(Chat 转录派生 hoist;子智能体页数据源=同步腿+后台账本异步腿) */
+  readonly subagentRows?: import('../pages/chat/use-chat-derived').SubagentListRow[];
   /** 可刷新侧栏打开信号(App openTabInSession 递增;带刷新钮页签据此主动拉一次) */
   readonly panelRefreshNonce?: number;
   /** 记忆/学习技能清单变点(catalog-changed 递增) */
@@ -153,7 +158,8 @@ export const TAB_ICONS: Partial<Record<TabTypeId, typeof FileText>> = {
   tasks: ListTodo, // G14.180 待办——与欢迎页快捷卡同图标
   agents: UsersRound, // 智能体团队聚合面(2026-11-26 用户裁定「智能体团队的图标换成双人…和子智能体区分」——Bot 归单个子智能体)
   agent: Bot, // G14.175 子智能体只读转录页(机器人图标,用户裁决)
-  bgtasks: Hourglass, // G14.180 后台任务(等待执行)
+  bgtasks: Hourglass, // G14.180 后台命令(等待执行;2026-12-07 页签拆分更名)
+  subagents: Bot, // 2026-12-07 子智能体清单页(同步+异步;与单开转录页 agent 同族机器人)
   memory: Database, // G14.180 持久记忆(2026-10-31 用户裁定:与正文 [memory] 回显同件,Brain 退役)
   learned: Sparkles, // 学习技能(2026-10-31,[skills] 回显同族图标)
   plans: NotebookPen, // 计划页签(2026-11-04,与计划卡卡头/计划模式 pill 同件)
@@ -178,7 +184,8 @@ interface TabTypeEntry {
 /** G8a 两类 + G8b terminal/directory + G8d diff/agents/web:file(按 path 判重多实例)+ diff(write 调用
  * 按 callId 判重多实例——Chat write 条目 path 钮开档,渲染面 fetchDiff 双列/404 降级)+ 目录(每
  * 会话单例,惰拉树文件行跳 file)+ tasks(每会话单例)+ agents(每会话单例——子智能体活动聚合卡,
- * G8d:payload.subagent 事件流经 App applyAgentEvent 归约,services.agentActivities 注入)+
+ * G8d:payload.subagent 事件流经 App applyAgentEvent 归约,4A-5 起 AgentTabConnected 经
+ * AgentActivitiesContext 订阅)+
  * 终端(nonce 多实例)+ web(by url 判重多实例——裸开档 key='' 聚焦既有,标签体内输入开档) */
 import { Chat } from '../pages/Chat';
 
@@ -186,6 +193,36 @@ import { Chat } from '../pages/Chat';
  *  此前直开 file 签,目录回抛在 Files 页签内打转=空态卡)——缺省回落 openTab 直开 */
 const fileTabOf = (p: TabRenderProps): ((path: string) => void) =>
   p.openFilePath ?? ((path: string) => p.openTab('file', { path }));
+
+/**
+ * 'agent' 转录页签接线壳(4A-5):agentActivities 自 TabServices 解耦,改经 AgentActivitiesContext
+ * 订阅(useAgentActivities)——子智能体活动桶整替只重渲染本页签,不动其他页签体(TabPaneSlot memo
+ * 比较对 services 的相等性不再被子智能体帧打穿)。Props 链与原 render 内联形逐字段一致。
+ */
+function AgentTabConnected(props: { p: TabRenderProps }): JSX.Element {
+  const agentActivities = useAgentActivities();
+  const { p } = props;
+  return (
+    <AgentTranscriptTab
+      conn={p.conn}
+      sessionId={p.sessionId}
+      activities={agentActivities[p.params.label ?? '']}
+      board={p.services.board}
+      teams={p.services.teams}
+      task={p.params.task}
+      focusTaskId={p.params.focusTaskId}
+      onInsertMain={(text: string) => window.dispatchEvent(new CustomEvent('sunshinex:insert-ref', { detail: { text } }))}
+      onSideAsk={(text: string) => p.startSideChat?.(text)}
+      // G14.2xx b 工具行/正文回调链与主对话同构(App openTabInSession 同一开签口径——
+      // read 行点击开文件标签/write ⇄ 开 diff/spawn 名开转录/create_agent_team_task 名定位任务板)
+      onOpenFile={fileTabOf(p)}
+      onOpenDiff={(callId, path) => p.openTab('diff', { callId, path })}
+      onOpenAgent={(label2, agentTitle, task2) => p.openTab('agent', { label: label2, agentTitle, task: task2 })}
+      onOpenLeader={p.services.onOpenLeader}
+      onOpenTask={p.services.onOpenTask}
+    />
+  );
+}
 
 export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
@@ -290,31 +327,15 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // by label 多实例:同 agent 重开=聚焦,异 agent 并存;被动入口(菜单不列)
     resolveKey: (params) => params.label ?? '',
     singleton: false,
-    render: (p) => (
-      <AgentTranscriptTab
-        conn={p.conn}
-        sessionId={p.sessionId}
-        activities={p.services.agentActivities[p.params.label ?? '']}
-        board={p.services.board}
-        teams={p.services.teams}
-        task={p.params.task}
-        focusTaskId={p.params.focusTaskId}
-        onInsertMain={(text: string) => window.dispatchEvent(new CustomEvent('sunshinex:insert-ref', { detail: { text } }))}
-        onSideAsk={(text: string) => p.startSideChat?.(text)}
-        // G14.2xx b 工具行/正文回调链与主对话同构(App openTabInSession 同一开签口径——
-        // read 行点击开文件标签/write ⇄ 开 diff/spawn 名开转录/create_agent_team_task 名定位任务板)
-        onOpenFile={fileTabOf(p)}
-        onOpenDiff={(callId, path) => p.openTab('diff', { callId, path })}
-        onOpenAgent={(label2, agentTitle, task2) => p.openTab('agent', { label: label2, agentTitle, task: task2 })}
-        onOpenLeader={p.services.onOpenLeader}
-        onOpenTask={p.services.onOpenTask}
-      />
-    ),
+    // 4A-5:接线壳订阅 AgentActivitiesContext(activities 不再经 services 下发)
+    render: (p) => <AgentTabConnected p={p} />,
   },
   {
+    // 2026-12-07 用户裁定「后台任务页签拆成两个」:本页=后台命令(账本 exec 行);
+    // 子智能体(账本 spawn 行+同步 spawn)=subagents 页分立
     id: 'bgtasks',
     group: 'session',
-    title: () => t('Background tasks', '后台任务'),
+    title: () => t('Background commands', '后台命令'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => (
@@ -323,9 +344,35 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         sessionId={p.sessionId}
         openTab={p.openTab}
         focus={p.bgFocus}
-        rows={p.services.bgTasks ?? []}
+        rows={(p.services.bgTasks ?? []).filter((r) => r.kind === 'exec')}
         onRefresh={p.services.onRefreshBgTasks}
         refreshNonce={p.panelRefreshNonce}
+      />
+    ),
+  },
+  {
+    id: 'subagents',
+    group: 'session',
+    title: () => t('Subagents', '子智能体'),
+    resolveKey: () => '',
+    singleton: true,
+    render: (p) => (
+      <SubagentsTab
+        rows={[
+          ...(p.subagentRows ?? []),
+          ...(p.services.bgTasks ?? [])
+            .filter((r) => r.kind === 'subagent')
+            .map((r) => ({
+              key: r.id,
+              name: r.title ?? r.label,
+              origin: 'async' as const,
+              status: r.status === 'running' ? 'running' : r.status === 'failed' || r.status === 'stopped' ? 'failed' : 'done',
+              ts: r.startedAt,
+              ...(r.endedAt !== undefined ? { endedAt: r.endedAt } : {}),
+            })),
+        ]}
+        focus={p.subagentFocus}
+        openSubagent={(label) => p.openTab('agent', { label, agentTitle: label })}
       />
     ),
   },
@@ -368,7 +415,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // nonce 即判重键:mintParams 铸唯一 → 多实例并存;无 nonce 开档 key='' 互判重(聚焦既有)
     resolveKey: (params) => params.nonce ?? '',
     singleton: false,
-    mintParams: () => ({ nonce: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` }),
+    mintParams: () => ({ nonce: newId('term') }),
     render: (p) => (
       <TerminalTab
         conn={p.conn}
@@ -449,7 +496,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
             onOpenFile={fileTabOf(p)}
             onOpenDiff={(callId, path) => p.openTab('diff', { callId, path })}
             onOpenWeb={(url) => p.openTab('web', { url })}
-        onRunInTerminal={(command) => p.openTab('terminal', { nonce: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, seedCmd: command })}
+        onRunInTerminal={(command) => p.openTab('terminal', { nonce: newId('term'), seedCmd: command })}
             onOpenMemory={p.openMemory}
             onOpenLearned={p.openLearned}
             onOpenAgent={(label, agentTitle, task) => p.openTab('agent', { label, agentTitle, task })}
@@ -488,7 +535,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         refreshNonce={p.panelRefreshNonce}
         onOpenFile={fileTabOf(p)}
         onOpenWeb={(url) => p.openTab('web', { url })}
-        onRunInTerminal={(command) => p.openTab('terminal', { nonce: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, seedCmd: command })}
+        onRunInTerminal={(command) => p.openTab('terminal', { nonce: newId('term'), seedCmd: command })}
       />
     ),
   },

@@ -7,12 +7,10 @@ import { receiptBody } from '../harness/tools/task-wait';
 import { buildWakeNotification } from './wake';
 import type { WakeRef } from './entry';
 
-/** 板任务名解析单点（daemon/TUI 同构）：台账 id（板派发 dispatchTag 形 task-tN）→ 板 id → 板投影
- *  title；非派发 id 原样寻址，缺省 undefined=无名 */
+/** 板任务名解析单点（daemon/TUI 同构）：台账 id（=板派发登记的板 id 本名，2026-12-08 统一 id 后
+ *  旧 task-tN 补前缀方言退役）→ 板投影 title；非派发 id 原样寻址，缺省 undefined=无名 */
 export function boardTaskTitleOf(ledgerId: string, boardTasks: Record<string, { title?: string }>): string | undefined {
-  const m = /^task-(t\d+)$/.exec(ledgerId);
-  const boardId = m !== null ? m[1]! : ledgerId;
-  return boardTasks[boardId]?.title;
+  return boardTasks[ledgerId]?.title;
 }
 
 /** 唤醒通知文装配单点（spec §5.2）：refs → task_wait 回执体（receiptBody）逐任务拼装；

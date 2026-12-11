@@ -27,7 +27,7 @@ import { stripSideNote } from './side-note';
 import type { ComposerEnv } from './edit-composer';
 import { TurnConfirmDialog } from './rewind-confirm';
 import type { RewindOps } from './chat-types';
-import { hasUnclosedFence, sealPartialImage, streamMdCut } from './stream-md';
+import { sealPartialImage, streamMdCut, unclosedFenceLang } from './stream-md';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { SunxIcon } from '../../sunx-icon';
 
@@ -37,7 +37,25 @@ import { SunxIcon } from '../../sunx-icon';
  *  围栏——块越长越贵(O(n²)),与贴底布局一起把主线程吃满,键入回显排队=「输入又卡」。
  *  未闭合围栏期降到 120ms(~8 帧/s)后,代码仍连续出现但阻塞段缩短 4 倍;围栏闭合/流结束
  *  走各自分支即时渲染,最终态不受影响 */
-const STREAM_FENCE_TAIL_MS = 120;
+export const STREAM_FENCE_TAIL_MS = 120;
+/** 超长非围栏尾块(大表格/长清单)同样降频的字符门槛:达到即视为重渲染重灾区 */
+export const STREAM_LONG_TAIL_CHARS = 2048;
+
+/** 尾块节流统一裁决(4A-2):mermaid 未闭合=草稿态 ms=0(自有节流成图链);其他未闭合**代码**
+ *  围栏降频 STREAM_FENCE_TAIL_MS(修复旧 fenceDraft=A&&!A 恒 false 的死节流);非围栏但
+ *  tailMd≥STREAM_LONG_TAIL_CHARS 同样降频;短文本/围栏已闭合/流结束 ms=0 即时追平 */
+export function resolveTailThrottleMs(
+  streaming: boolean,
+  tailMd: string,
+): { mermaidDraft: boolean; throttleMs: number } {
+  if (!streaming) return { mermaidDraft: false, throttleMs: 0 };
+  const openLang = unclosedFenceLang(tailMd);
+  const mermaidDraft = openLang === 'mermaid';
+  if (mermaidDraft) return { mermaidDraft: true, throttleMs: 0 };
+  const needThrottle = openLang !== null || tailMd.length >= STREAM_LONG_TAIL_CHARS;
+  return { mermaidDraft: false, throttleMs: needThrottle ? STREAM_FENCE_TAIL_MS : 0 };
+}
+
 function useThrottledValue(value: string, ms: number): string {
   const [shown, setShown] = useState(value);
   const lastAtRef = useRef(0);
@@ -100,7 +118,7 @@ export function baseModelName(id: string | undefined): string {
  *  保留。memo 包裹:sealed 行 entry/tokens 双稳定→不随 token 帧重渲;tick 是组件内部 state 自驱动,
  *  memo 不影响;tokens 变化(usage 帧)仍重渲(期望行为)。种子历史无 run 条,重连后自下一轮
  *  model-start 恢复(spec §0) */
-export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, onOpenTask }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; onOpenTask?: (ref: string) => void }): JSX.Element {
+export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, onOpenTask, taskAgentOf }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; onOpenTask?: (ref: string) => void; /** kind 自愈映射(转录回执单点;旧档 wake 无 kind 时补辨分型) */ taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined }): JSX.Element {
   const [, setTick] = useState(0);
   const streaming = entry.streaming === true;
   useEffect(() => {
@@ -111,6 +129,15 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
   // bg-wake 批F(spec §6):唤醒前缀——只有任务名可点(bg:<账本id>/板 id 路由,stopPropagation 鼠标+键盘
   // 都不触发折叠);「后台任务」「唤醒」恒静态,无名整行纯文本无点击元素。悬浮提示 data-tip(§13.1 禁原生 title)
   const first = wake?.[0];
+  // kind 自愈(2026-12-08 用户裁定「唤醒也是子智能体唤醒,跳转也要到子智能体页」):daemon 侧 kind
+  // 缺席(旧档 wake 引用/旧 daemon 帧)时按转录回执映射(taskAgentOf)补辨——dispatch/spawn 腿=
+  // 子智能体,exec 腿=后台命令;板任务不参与映射(板名解析自带 board 面)。路由随型:bgsub:=
+  // 子智能体页签定位,bg:=后台命令页
+  const firstKind = first === undefined
+    ? undefined
+    : first.board === true
+      ? first.kind
+      : (first.kind ?? taskAgentOf?.(first.id)?.kind);
   const nameEl = first !== undefined && first.name !== undefined ? (
     <span
       className="wake-name"
@@ -118,22 +145,30 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
       tabIndex={0}
       onClick={(e) => {
         e.stopPropagation();
-        onOpenTask?.(first.board === true ? (first.boardRef ?? first.id) : `bg:${first.id}`);
+        onOpenTask?.(first.board === true ? (first.boardRef ?? first.id) : `${firstKind === 'subagent' ? 'bgsub' : 'bg'}:${first.id}`);
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           e.stopPropagation();
-          onOpenTask?.(first.board === true ? (first.boardRef ?? first.id) : `bg:${first.id}`);
+          onOpenTask?.(first.board === true ? (first.boardRef ?? first.id) : `${firstKind === 'subagent' ? 'bgsub' : 'bg'}:${first.id}`);
         }
       }}
     >
       {first.name}
     </span>
   ) : undefined;
+  // 前缀按任务类分型(2026-12-07 用户裁定「唤醒的改成后台命令/子智能体」):exec=后台命令、
+  // subagent=子智能体;板任务/映射也无出处才回落泛称「后台任务」。中文有名尾段「唤醒」同构随类
+  const wakeLead = (() => {
+    if (first === undefined) return undefined;
+    if (firstKind === 'exec') return first.name !== undefined ? t('Woken by background command ', '后台命令 ') : t('Woken by background command', '后台命令唤醒');
+    if (firstKind === 'subagent') return first.name !== undefined ? t('Woken by subagent ', '子智能体 ') : t('Woken by subagent', '子智能体唤醒');
+    return first.name !== undefined ? t('Woken by background task ', '后台任务 ') : t('Woken by background task', '后台任务唤醒');
+  })();
   const wakePrefix = first !== undefined ? (
     <span className="wake-prefix">
-      <span className="wake-lead">{first.name !== undefined ? t('Woken by background task ', '后台任务 ') : t('Woken by background task', '后台任务唤醒')}</span>
+      <span className="wake-lead">{wakeLead}</span>
       {first.name !== undefined && nameEl}
       {/* 尾段仅中文语法需要(「后台任务 X 唤醒」);en 语序尾段为空,空 key 不进 i18n 表 */}
       {first.name !== undefined && getLanguage() === 'zh' && <span className="wake-tail">唤醒</span>}
@@ -279,7 +314,7 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry }: { en
                用户裁定「思考最少 1s,向上取整」——亚秒/0 值不再显 0 秒) */
             <span className="exec-running-text">{t(`Thinking ${Math.max(1, Math.ceil(elapsed ?? 0))}s`, `思考中 ${Math.max(1, Math.ceil(elapsed ?? 0))}秒`)}</span>
           ) : entry.seconds !== undefined ? (
-            t(`Thought for ${Math.max(1, Math.ceil(entry.seconds))}s`, `思考 ${Math.max(1, Math.ceil(entry.seconds))}秒`)
+            t(`Thought for ${Math.max(1, Math.ceil(entry.seconds))}s`, `思考了 ${Math.max(1, Math.ceil(entry.seconds))}秒`)
           ) : (
             t('Thought', '思考')
           )}
@@ -773,16 +808,15 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
     headMd = cut.head;
     tailMd = sealPartialImage(cut.tail); // 半截图片语法 → 占位图,不外露 md 原文
   }
-  const mermaidDraft = streaming && hasUnclosedFence(tailMd);
+  // 尾块节流统一裁决(见 resolveTailThrottleMs 注):未闭合**代码**围栏降频重渲(修复旧
+  // fenceDraft=streaming&&hasUnclosedFence&&!mermaidDraft 恒 false 的死节流);mermaid 草稿
+  // 有自己的节流成图链走 ms=0;超长非围栏尾块(大表格)同样降频;闭合/流结束即时追平。
+  const { mermaidDraft, throttleMs } = resolveTailThrottleMs(streaming, tailMd);
   const mdcTail = useMemo(
     () => buildMdComponents(onOpenFile ?? (() => undefined), isDir, { mermaidDraft, onOpenDirectory: openDir ?? undefined }),
     [onOpenFile, isDir, mermaidDraft, openDir],
   );
-  // 未闭合**代码**围栏期尾块降频重渲(见 useThrottledValue 注):仅长代码块这一重灾区;
-  // mermaid 草稿有自己的节流成图链,普通段落/表格尾块照旧逐批实时(表格晋升测试为锚)。
-  // 围栏闭合瞬间 hasUnclosedFence 翻假 → ms=0 直通,尾部即时追平
-  const fenceDraft = streaming && hasUnclosedFence(tailMd) && !mermaidDraft;
-  const tailShown = useThrottledValue(tailMd, fenceDraft ? STREAM_FENCE_TAIL_MS : 0);
+  const tailShown = useThrottledValue(tailMd, throttleMs);
   // 办公模式(ui-mode.ts):记忆/技能更新旁白不显示
   if (office && isOfficeHiddenNotice(entry.kind, entry.md)) return <></>;
   if (msg !== null) {

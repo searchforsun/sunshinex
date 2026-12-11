@@ -103,6 +103,10 @@ export class SessionKernel {
             ...(st.sessionSteps - this.runStepsBase > 0 ? { runSteps: st.sessionSteps - this.runStepsBase } : {}),
             ...(st.turnTokens > 0 ? { tokens: st.turnTokens } : {}),
             ...(st.turnCacheTokens > 0 ? { cacheTokens: st.turnCacheTokens } : {}),
+            ...(st.turnCompletionTokens > 0 ? { completionTokens: st.turnCompletionTokens } : {}),
+            ...(st.turnGenMs > 0 ? { genMs: st.turnGenMs } : {}),
+            ...(st.turnTtftMs > 0 ? { ttftMs: st.turnTtftMs } : {}),
+            ...(st.turnTtftRounds > 0 ? { ttftRounds: st.turnTtftRounds } : {}),
           };
           const before = runEntry.meta ?? {};
           const changed = (Object.keys(meta) as Array<keyof typeof meta>).some((k) => meta[k] !== (before as typeof meta)[k]);
@@ -117,6 +121,18 @@ export class SessionKernel {
       }
     }
     if (prev.entries === this.state.entries) return;
+    // 4A-3 增量快速路径 O(1):token/reasoning 增量拼接(applyEvent 走 replaceAt 原位追加)的判据=
+    // openSeg 游标不变且条目数不变——此形态下差分循环恒零事件(开启段增量不发,见下 seg-close 分支),
+    // 跳过 O(N) prevBySeq Map 重建,长会话逐帧成本与档长解耦。段切换(reasoning→token 封旧开新)、
+    // 段边界、CAP 裁剪、done 合并均改变 openSeg/长度,不进本路径,语义与全量差分逐字一致
+    if (
+      (e.type === 'token' || e.type === 'reasoning') &&
+      prev.openSeg >= 0 &&
+      prev.openSeg === this.state.openSeg &&
+      prev.entries.length === this.state.entries.length
+    ) {
+      return;
+    }
     const prevBySeq = new Map(prev.entries.map((x) => [x.seq, x]));
     for (const entry of this.state.entries) {
       const before = prevBySeq.get(entry.seq);

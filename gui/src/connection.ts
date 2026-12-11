@@ -24,6 +24,8 @@ import type {
   PermissionOpInput,
   PluginRow,
   ProviderOpInput,
+  RemoteHost,
+  RemoteHostInput,
   CacheClearResp,
   CacheStatusResp,
   ScheduleDraft,
@@ -36,6 +38,7 @@ import type {
   SettingsView,
   GlobalRulesView,
   SkillsGroup,
+  SkillResolveResp,
   SnapshotResponse,
   SunxGroupRow,
   SunxTemplatesView,
@@ -90,6 +93,15 @@ export function createConnection(opts: ConnectionOpts): Connection {
   async function getJson<T>(path: string): Promise<T> {
     const res = await fetch(`${base}${path}`, { headers: authHeaders });
     if (!res.ok) throw new Error(`${path} -> ${res.status}`);
+    return (await res.json()) as T;
+  }
+
+  /** GET 带 opError 应答（remoteDirpicker 专面,Task 12;T11 审查携带收敛）:GET 失败原走 getJson
+   *  裸 status（`<path> -> 400`）丢服务端中文文案——「远程主机未连接…请先连接」类引导直达
+   *  DirPicker 弹窗错误行,须读体透出 {error}。体缺/非 JSON/无 error 字段回落旧格式（opError 容错面） */
+  async function getJsonOp<T>(path: string): Promise<T> {
+    const res = await fetch(`${base}${path}`, { headers: authHeaders });
+    if (!res.ok) throw await opError(path, res);
     return (await res.json()) as T;
   }
 
@@ -161,6 +173,18 @@ export function createConnection(opts: ConnectionOpts): Connection {
     return (await res.json()) as T;
   }
 
+  /** POST 带 JSON 应答+失败 opError（remote 主机面 Task 11）：与 putJson 同纪律——409 重名/
+   *  400 形状·归一化连接失败的服务端中文 {error} 直达 GUI 错误条，不裸显 path->status */
+  async function postJsonOp<T>(path: string, body: unknown): Promise<T> {
+    const res = await fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw await opError(path, res);
+    return (await res.json()) as T;
+  }
+
   /** PUT 带 JSON 应答（scheduled-tasks Task 7:POST 同款形——schedule 更新回任务行）。
    *  失败读应答体 error/hint（终审 minor:与 op 族同纪律,服务端真因直达 GUI 错误条） */
   async function putJson<T>(path: string, body: unknown): Promise<T> {
@@ -206,8 +230,18 @@ export function createConnection(opts: ConnectionOpts): Connection {
         : `?before=${page.before}&limit=${page.limit}`;
     const resp = await getJson<SnapshotResponse & { lastSeq: number }>(`/session/${encodeURIComponent(id)}/snapshot${q}`);
     if (opts?.bumpSeq === false) return resp;
-    if (gen === transport.generation() && resp.lastSeq > (transport.lastSeqBySession.get(id) ?? 0)) {
-      transport.lastSeqBySession.set(id, resp.lastSeq);
+    if (gen === transport.generation()) {
+      // D124 根修（2026-12-08,T4δ/G3 回复丢失实证链）:水位只抬到快照**实际交付**的最后一帧。
+      // resp.lastSeq=全流位置（含 assistant 段行等非 kernel-entry 帧——段行按设计走 WS 帧通道,
+      // daemon.contract ⑤ 契约钉其=已收帧最大 seq 供缺口判定,不可动）;若按它抬门,段行帧
+      // (seq ∈ (lastMsgSeq, lastSeq])被当重放全灭=回复永不到（4B-2 轻量对账下无自愈面）。
+      // 防双应用语义不变:水位=已应用内容末帧,≤ 丢(快照已含),> 投。
+      const lastMsgSeq = resp.messages !== undefined && resp.messages.length > 0
+        ? (resp.messages[resp.messages.length - 1]?.seq ?? resp.lastSeq)
+        : 0;
+      if (lastMsgSeq > (transport.lastSeqBySession.get(id) ?? 0)) {
+        transport.lastSeqBySession.set(id, lastMsgSeq);
+      }
     }
     return resp;
   }
@@ -246,12 +280,35 @@ export function createConnection(opts: ConnectionOpts): Connection {
     editCharter(id: string, text: string) {
       return postJson<{ ok: true; charterRev: number }>('/session/' + encodeURIComponent(id) + '/charter', { text });
     },
-    createWorkspace(body: { name?: string; path?: string }) {
+    // remote=远程工作区注册（T7,spec §3）：{hostId,path} 直发——daemon 校验档案/enabled/远端
+    // 路径（stat 门）后落 workspace.json root=`ssh://` URI；注册面（path/remote 分支）**不收
+    // name**（daemon 侧 name 仅「按名建目录」分支消费,公共项目组件 Task B1 核证）——显示名别名
+    // 由下方 renameWorkspace 补链
+    createWorkspace(body: { name?: string; path?: string; remote?: { hostId: string; path: string } }) {
       return postJson<{ ok: true; root: string; slug: string }>('/workspace/create', body);
     },
-    /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回 */
-    async hideWorkspace(slug: string) {
-      await postJson<{ ok: true }>('/workspace/hide', { slug });
+    /** 工作区显示名别名（2026-12-06 项目显示名别名面,POST /workspaces/rename {slug,name}）：
+     *  trim/60 码元限长/控制符由服务端 400 中文兜底;空串=清除别名;成功经 daemon afterRename
+     *  广播 config-changed('workspaces') 全局帧（侧栏重拉） */
+    renameWorkspace(slug: string, name: string) {
+      return postJson<{ ok: true }>('/workspaces/rename', { slug, name });
+    },
+    /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回。
+     *  2026-12-08 用户裁定「移除项目弹窗二选」:deleteSessions=true 连带清会话档(可重加但
+     *  会话数据已清),缺省=仅移除 */
+    async hideWorkspace(slug: string, deleteSessions?: boolean) {
+      await postJson<{ ok: true }>('/workspace/hide', { slug, ...(deleteSessions === true ? { deleteSessions: true } : {}) });
+    },
+    /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
+     *  sessions=count+items(标题+更新时刻),channels=配置指向该 root 的通道名 */
+    async workspaceRefs(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }> {
+      return getJson<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>(`/workspace/refs?slug=${encodeURIComponent(slug)}`);
+    },
+    /** 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」):
+     *  409{error} 经 opError 透服务端中文(重按=重查) */
+    async deleteWorkspace(slug: string): Promise<{ ok: true }> {
+      await postJson<{ ok: true }>('/workspace/delete', { slug });
+      return { ok: true };
     },
     locateWorkspace(body: { token: string; roots?: string[] }) {
       return postJson<{ path: string | null }>('/workspace/locate', body);
@@ -498,6 +555,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
     async attachSunx(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }> {
       return postJson<{ sessionId: string; root: string; kind?: string }>(`/sunx/attach`, { journalId });
     },
+    async attachById(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }> {
+      return postJson<{ sessionId: string; root: string; kind?: string }>(`/sessions/attach-by-id`, { journalId });
+    },
     sunxSessions() {
       return getJson<SessionRow[]>('/sunx/sessions');
     },
@@ -632,6 +692,51 @@ export function createConnection(opts: ConnectionOpts): Connection {
       // 裸 SessionRow[]（sunxSessions 同款消费形，无信封）
       return getJson<SessionRow[]>('/channels/sessions');
     },
+    // ---- 远程主机面（remote-workspace-ssh Task 11，spec §4/§9）：路径/应答形状与 serve
+    // remote/handlers.ts 逐字对齐；id 恒 encodeURIComponent；schedules/channels 封装形态同款 ----
+    async remoteHosts(): Promise<RemoteHost[]> {
+      // T10 审查裁定契约：应答信封 {hosts:[...]}——解包 body.hosts（行形=布尔位投影，凭据明文不出户）
+      const r = await getJson<{ hosts: RemoteHost[] }>('/remote/hosts');
+      return r.hosts;
+    },
+    remoteHostCreate(input: RemoteHostInput) {
+      // 全量写面：重名 409/形状 400 经 postJsonOp→opError 透出服务端中文文案；成功回投影行（凭据不回显）
+      return postJsonOp<{ ok: true; host: RemoteHost }>('/remote/hosts', input);
+    },
+    remoteHostUpdate(id: string, patch: Partial<RemoteHostInput>) {
+      // 部分更新（缺省字段不动；凭据显式空串=清除语义）——patchJson 失败 opError 同纪律
+      return patchJson<{ ok: true; host: RemoteHost }>(`/remote/hosts/${encodeURIComponent(id)}`, patch);
+    },
+    async remoteHostDelete(id: string): Promise<{ ok: true }> {
+      // 带引用工作区 409(2026-12-08 用户裁定「删除主机弹窗列关联项目名,否则阻断」):refs 名单
+      // 随错误对象附着(err.refs=项目名数组,设置面删除弹窗逐行渲染);未知 id 404 经 opError 透出
+      const res = await fetch(`${base}/remote/hosts/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders });
+      if (!res.ok) {
+        const clone = res.clone(); // opError 会消费 res 体——refs 解析走克隆流(clone 须在消费前)
+        const err = await opError(`/remote/hosts/${id}`, res);
+        let doc: unknown = null;
+        try { doc = await clone.json(); } catch { /* 不可解析:无 refs */ }
+        const refs = (doc as { refs?: unknown })?.refs;
+        if (Array.isArray(refs) && refs.every((r) => typeof r === 'string')) {
+          (err as Error & { refs?: string[] }).refs = refs;
+        }
+        throw err;
+      }
+      return { ok: true };
+    },
+    remoteHostTest(id: string) {
+      // 连接测试（已 ready 只探状态不拆线）：失败 400 {ok:false,error} 归一化中文经 postJsonOp 透出
+      return postJsonOp<{ ok: true; state: 'ready' }>(`/remote/hosts/${encodeURIComponent(id)}/test`, {});
+    },
+    remoteDirpicker(host: string, path?: string): Promise<DirPickerResp> {
+      // 远程目录浏览（T12 弹窗数据源）：应答 {path,parent,dirs} 与本地 dirpicker 同形；
+      // host 必带（服务端 400 守卫），path 缺省省参（服务端 '/'，远端根）。
+      // 失败走 getJsonOp→opError 透服务端中文（T11 审查携带:裸 status 丢「远程主机未连接…」
+      // 引导文案,T12 弹窗错误行要原样示出）
+      const q = new URLSearchParams({ host });
+      if (path !== undefined) q.set('path', path);
+      return getJsonOp<DirPickerResp>(`/remote/dirpicker?${q.toString()}`);
+    },
     sessionSubmit(id: string, goal: string, images?: string[]): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/submit`, { goal, ...(images !== undefined && images.length > 0 ? { images } : {}) });
     },
@@ -760,6 +865,16 @@ export function createConnection(opts: ConnectionOpts): Connection {
       if (refresh === true) qp.set('refresh', '1'); // 强制索引重建(刷新钮)
       return getJson<TreeSearchResp>(`/session/${encodeURIComponent(sessionId)}/tree?${qp.toString()}`);
     },
+    async treeByRoot(root: string, path = ''): Promise<TreeResp> {
+      const qp = new URLSearchParams({ root });
+      if (path !== '') qp.set('path', path);
+      return getJson<TreeResp>(`/app/tree?${qp.toString()}`);
+    },
+    async searchTreeByRoot(root: string, query: string, refresh = false): Promise<TreeSearchResp> {
+      const qp = new URLSearchParams({ root, query });
+      if (refresh) qp.set('refresh', '1');
+      return getJson<TreeSearchResp>(`/app/tree?${qp.toString()}`);
+    },
     // ---- G8c T7 设置面：root 缺省省查询参（tree/dirpicker 同款——空串 root 服务端不可靠）；写面
     // root 缺省省 body 字段（newSession mode 同款）----
     settings(root?: string): Promise<SettingsView> {
@@ -788,6 +903,10 @@ export function createConnection(opts: ConnectionOpts): Connection {
     /** 提供方连通探测（2026-11-17 模型列表测试钮）：daemon 侧 GET {baseUrl}/models，零 token */
     probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }> {
       return postJson('/settings/providers/probe', { name });
+    },
+    /** 桌面语音输入转写（2026-12-05）：POST /transcribe，音频 base64 → 厂商转写（daemon 代理） */
+    transcribeAudio(body: { audio: string; mime: string }): Promise<{ text: string }> {
+      return postJson('/transcribe', body);
     },
     mcpServers(root?: string): Promise<{ servers: McpRow[] }> {
       return getJson<{ servers: McpRow[] }>(root === undefined ? '/settings/mcp' : `/settings/mcp?root=${encodeURIComponent(root)}`);
@@ -852,6 +971,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
       const parts = [root === undefined ? '' : `root=${encodeURIComponent(root)}`, ...(all === true ? ['scope=all'] : [])].filter(Boolean);
       return getJson<{ groups: SkillsGroup[] }>(parts.length === 0 ? '/settings/skills' : `/settings/skills?${parts.join('&')}`);
     },
+    resolveSkill(id: string, root: string): Promise<SkillResolveResp> {
+      return getJson<SkillResolveResp>(`/settings/skills/resolve?id=${encodeURIComponent(id)}&root=${encodeURIComponent(root)}`);
+    },
     skillBody(dir: string, root?: string): Promise<{ body: string }> {
       return getJson<{ body: string }>(`/settings/skills/body?dir=${encodeURIComponent(dir)}${root === undefined ? '' : `&root=${encodeURIComponent(root)}`}`);
     },
@@ -892,6 +1014,10 @@ export function createConnection(opts: ConnectionOpts): Connection {
         const t2 = setTimeout(() => finish(false), timeoutMs);
       });
     },
+    /** 4B-3 focus 上行（切会话/辅助列表变化时由连接装配层调用）：声明后服务端对本连接跳过
+     *  他会话 token/reasoning 细帧（状态边界帧恒达）;记账进 transport——每次（重）连 URL
+     *  直携 ?focus=&sides=，重连回放首拍即精准 */
+    sendFocus: (sessionId: string, sideIds?: string[]): void => transport.sendFocus(sessionId, sideIds),
     debug: { socket: (): WebSocket | undefined => transport.currentSocket() },
   };
 }
