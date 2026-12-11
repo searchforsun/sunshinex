@@ -510,6 +510,8 @@ export interface ProviderChoice {
   baseUrl: string;
   contextWindow?: number;
   reasoningEffort?: string;
+  /** 生效视觉能力位（模型级 > 源级缺省；欢迎页/定时任务模型菜单「视觉」提示数据源） */
+  supportsImages?: boolean;
 }
 
 /** GET /settings providers.entries 的 models 条目（Task 16 源级分组投影，对齐主仓
@@ -530,6 +532,18 @@ export interface ProviderEntryModel {
   tier?: string;
   /** 自定义请求参数（main 仓 providers models[].params 直传；协议保留键已由服务端校验剔除） */
   params?: Record<string, unknown>;
+}
+
+/** POST /settings/providers/model-test 应答（2026-12-11 用户裁定「每个模型测模型名/上下文/JSON/
+ *  图片多模态,首个异常进 toast」）：ok=false 时 stage 标失败阶段（config=本地配置、model=模型名/
+ *  请求面、image=图片多模态），error 即第一条异常；ok=true 时回上下文窗口与图片实测结论 */
+export interface ProviderModelTestResult {
+  ok: boolean;
+  stage?: 'config' | 'model' | 'image';
+  error?: string;
+  status?: number;
+  contextWindow?: number;
+  image?: 'ok' | 'untested';
 }
 
 /** GET /settings providers.entries 行（Task 16 增量消费 listProviders 源级分组——文件结构镜像，

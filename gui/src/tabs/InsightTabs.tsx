@@ -529,15 +529,27 @@ export function LearnedSkillsTab({
  *  异步的)」):同步腿=Chat 转录派生(subagentRows origin='sync',内联结论);异步腿=后台账本 spawn 行
  *  (origin='async')。行制与后台命令页同语言:tb-card 卡面+todo-card-head 行=状态点+机器人+名+
  *  时长+创建时间(2026-12-07 用户实测「还是不一样」——此前自造 subagent-card 无 CSS,卡面/内距
- *  全失;现直接复用 tb-card 标记,与 BgTasksTab 逐类名同形)。点击开该子智能体转录页 */
+ *  全失;现直接复用 tb-card 标记,与 BgTasksTab 逐类名同形)。点击开该子智能体转录页。
+ *  2026-12-11 用户裁定「参考后台命令页:左上角刷新图标,运行中行支持终止图标」:
+ *  刷新=后台账本 GET 整替(同步腿随转录 live 派生,无需网络拉取);终止分流——异步腿按账本 id
+ *  taskStop,同步腿在父 run 内联执行、唯一停法=中断本轮 run(sessionInterrupt) */
 export function SubagentsTab({
+  conn,
+  sessionId,
   rows,
   focus,
   openSubagent,
+  onRefresh,
+  refreshNonce,
 }: {
+  conn: Connection;
+  sessionId: string;
   rows: ReadonlyArray<import('../pages/chat/use-chat-derived').SubagentListRow>;
   focus?: { id: string; nonce: number };
   openSubagent?: (label: string) => void;
+  /** 手动/开签刷新:GET /tasks 整替(App bgTasks;异步腿数据源) */
+  onRefresh?: () => Promise<void>;
+  refreshNonce?: number;
 }): JSX.Element {
   const [now, setNow] = useState(Date.now());
   const hasRunning = rows.some((r) => r.status === 'running');
@@ -546,6 +558,37 @@ export function SubagentsTab({
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [hasRunning]);
+  /* 刷新钮与后台命令页同款:拉取在途转圈,失败行内示出不静默 */
+  const [fetching, setFetching] = useState(false);
+  const [error, setError] = useState('');
+  const reload = useCallback((): void => {
+    if (onRefresh === undefined || fetching) return;
+    setFetching(true);
+    void withMinSpin(onRefresh())
+      .then(() => setError(''))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setFetching(false));
+  }, [onRefresh, fetching]);
+  useEffect(() => {
+    if (refreshNonce === undefined) return;
+    reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshNonce]);
+  useEffect(() => {
+    if (focus === undefined) return;
+    reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.nonce]);
+  /** 停止失败可见化(后台命令页同款) */
+  const [actError, setActError] = useState('');
+  /** 二段确认武装态(后台命令页同款):首击武装,3s 内再击执行 */
+  const { armed: armedId, arm: setArmedId, disarm: clearArmed } = useArmDelete();
+  const stopRow = (e: React.MouseEvent, r: import('../pages/chat/use-chat-derived').SubagentListRow): void => {
+    e.stopPropagation();
+    const op = r.origin === 'async' ? conn.taskStop(sessionId, r.key) : conn.sessionInterrupt(sessionId);
+    op.then(() => { setActError(''); return onRefresh?.(); })
+      .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`));
+  };
   const rowRefs = useRef(new Map<string, HTMLElement>());
   useEffect(() => {
     if (focus === undefined) return;
@@ -560,6 +603,11 @@ export function SubagentsTab({
     fmtDur(Math.max(0, (r.endedAt ?? now) - r.ts));
   return (
     <div className="insight-tab" aria-label={t('Subagents', '子智能体')}>
+      <div className="insight-bar">
+        <TabRefreshButton onClick={reload} fetching={fetching} />
+      </div>
+      {error !== '' && <p className="home-error" role="alert">{error}</p>}
+      {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {chrono.length === 0 ? (
         <BoardEmptyState title={t('No subagents yet', '暂无子智能体')} hint={t('Sync and background subagents will appear here.', '同步与后台子智能体会显示在这里。')} />
       ) : (
@@ -592,6 +640,27 @@ export function SubagentsTab({
                   <span className={`tb-status-dot bg-${running ? 'running' : failed ? 'failed' : 'done'}`} aria-hidden="true" />
                   <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />
                   <span className="todo-card-goal" data-tip={r.name}>{r.name}</span>
+                  {/* 运行中终止(2026-12-11 用户裁定):空心方块与后台命令页同形,二段确认;
+                      同步腿在父 run 内联执行,停法=中断本轮 run——tip 明示连带范围 */}
+                  {running && (
+                    <button
+                      type="button"
+                      className={`sx-changes-act bg-act${armedId === r.key ? ' arm' : ''}`}
+                      aria-label={`stop ${r.key}`}
+                      data-tip={armedId === r.key ? t('Click again to confirm', '再次点击确认') : r.origin === 'sync' ? t('Stop (interrupts the running turn)', '停止（将中止本轮运行）') : t('Stop', '停止')}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (armedId === r.key) {
+                          clearArmed();
+                          stopRow(e, r);
+                        } else {
+                          setArmedId(r.key);
+                        }
+                      }}
+                    >
+                      <Square size={14} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  )}
                   <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
                     <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
                     {durOf(r)}

@@ -24,6 +24,7 @@ import type {
   PermissionOpInput,
   PluginRow,
   ProviderOpInput,
+  ProviderModelTestResult,
   RemoteHost,
   RemoteHostInput,
   CacheClearResp,
@@ -903,6 +904,11 @@ export function createConnection(opts: ConnectionOpts): Connection {
     /** 提供方连通探测（2026-11-17 模型列表测试钮）：daemon 侧 GET {baseUrl}/models，零 token */
     probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }> {
       return postJson('/settings/providers/probe', { name });
+    },
+    /** 单模型配置实测（2026-12-11）：daemon 侧实发最小 chat 请求验证模型名/JSON 参数/图片多模态，
+     *  首个异常随应答回（stage 标阶段） */
+    testProviderModel(name: string, model: string): Promise<ProviderModelTestResult> {
+      return postJson('/settings/providers/model-test', { name, model });
     },
     /** 桌面语音输入转写（2026-12-05）：POST /transcribe，音频 base64 → 厂商转写（daemon 代理） */
     transcribeAudio(body: { audio: string; mime: string }): Promise<{ text: string }> {

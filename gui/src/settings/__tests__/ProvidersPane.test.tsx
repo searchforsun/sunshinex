@@ -63,20 +63,25 @@ const viewOf = (providers: Partial<SettingsView['providers']> = {}): SettingsVie
   warnings: [] });
 
 /** conn 桩:三面调用记录(settings 挂载=两笔消费(SettingsForm+卡面)同代答 initial,重拉答
- *  next——未给 next 重拉仍答 initial);opError 在场=putProviderOp 首调即拒(错误透出钉测) */
+ * next——未给 next 重拉仍答 initial);opError 在场=putProviderOp 首调即拒(错误透出钉测);
+ * 测试面结果可编程(probe=源级连通/模型实测),调用参数逐笔入账 */
 const connOf = (
   initial: SettingsView,
   next?: SettingsView,
-  opts: { opError?: Error } = {},
+  opts: { opError?: Error; probeResult?: { ok: boolean; count?: number; status?: number; error?: string }; modelTestResult?: { ok: boolean; stage?: 'config' | 'model' | 'image'; error?: string; contextWindow?: number; image?: 'ok' | 'untested' } } = {},
 ): {
   conn: ProvidersPaneConn;
   settingsCalls: Array<string | undefined>;
   putSettingsCalls: Array<['project' | 'global', string | undefined, Record<string, string | number | null>]>;
   opCalls: ProviderOpInputShape[];
+  probeCalls: string[];
+  modelTestCalls: Array<[string, string]>;
 } => {
   const settingsCalls: Array<string | undefined> = [];
   const putSettingsCalls: Array<['project' | 'global', string | undefined, Record<string, string | number | null>]> = [];
   const opCalls: ProviderOpInputShape[] = [];
+  const probeCalls: string[] = [];
+  const modelTestCalls: Array<[string, string]> = [];
   let n = 0;
   return {
     conn: {
@@ -94,11 +99,20 @@ const connOf = (
         opCalls.push(input);
         return opts.opError !== undefined ? Promise.reject(opts.opError) : Promise.resolve();
       },
-      probeProvider: () => Promise.resolve({ ok: true }),
+      probeProvider(name) {
+        probeCalls.push(name);
+        return Promise.resolve(opts.probeResult ?? { ok: true });
+      },
+      testProviderModel(name, model) {
+        modelTestCalls.push([name, model]);
+        return Promise.resolve(opts.modelTestResult ?? { ok: true });
+      },
       memoryStats: () => Promise.resolve({ entries: 0, lastWriteAt: null }) },
     settingsCalls,
     putSettingsCalls,
-    opCalls };
+    opCalls,
+    probeCalls,
+    modelTestCalls };
 };
 
 
@@ -254,12 +268,34 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     await waitFor(() => expect(opCalls).toEqual([{ op: 'modelRemove', scope: 'global', name: 'p1', model: 'm2' }]));
   });
 
-  it('测试连接:调用 probeProvider,结果走底部悬浮提示层(2026-11-17 用户裁定)', async () => {
-    const { conn } = connOf(viewOf());
+  it('提供方测试连接:独立图标 → probeProvider(源名),结果走底部悬浮提示层', async () => {
+    const { conn, probeCalls } = connOf(viewOf());
     render(<ProvidersPane conn={conn} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Test connection m1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Test connection p1' }));
+    await waitFor(() => expect(probeCalls).toEqual(['p1']));
     const toast = await screen.findByRole('status');
     expect(toast.textContent).toContain('connected');
+  });
+
+  it('模型行测试:testProviderModel(源,模型),成功 toast 带上下文/图片结论', async () => {
+    const { conn, modelTestCalls } = connOf(viewOf(), undefined, { modelTestResult: { ok: true, contextWindow: 128000, image: 'ok' } });
+    render(<ProvidersPane conn={conn} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Test model m1' }));
+    await waitFor(() => expect(modelTestCalls).toEqual([['p1', 'm1']]));
+    const toast = await screen.findByRole('status');
+    expect(toast.textContent).toContain('p1/m1');
+    expect(toast.textContent).toContain('OK');
+    expect(toast.textContent).toContain('128K');
+    expect(toast.textContent).toContain('vision ok');
+  });
+
+  it('模型测试失败:toast 只显示第一条异常(阶段+原文)', async () => {
+    const { conn } = connOf(viewOf(), undefined, { modelTestResult: { ok: false, stage: 'config', error: 'max output tokens (200000) must be smaller than the context window (128000)' } });
+    render(<ProvidersPane conn={conn} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Test model m1' }));
+    const toast = await screen.findByRole('status');
+    expect(toast.textContent).toContain('config');
+    expect(toast.textContent).toContain('max output tokens (200000)');
   });
 
   it('更多参数非法 JSON:行内报错且零 op', async () => {

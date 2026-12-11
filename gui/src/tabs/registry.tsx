@@ -358,6 +358,8 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     singleton: true,
     render: (p) => (
       <SubagentsTab
+        conn={p.conn}
+        sessionId={p.sessionId}
         rows={[
           ...(p.subagentRows ?? []),
           ...(p.services.bgTasks ?? [])
@@ -373,6 +375,8 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         ]}
         focus={p.subagentFocus}
         openSubagent={(label) => p.openTab('agent', { label, agentTitle: label })}
+        onRefresh={p.services.onRefreshBgTasks}
+        refreshNonce={p.panelRefreshNonce}
       />
     ),
   },

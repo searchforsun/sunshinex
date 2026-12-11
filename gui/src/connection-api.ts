@@ -19,6 +19,7 @@ import type {
   PermissionOpInput,
   PluginRow,
   ProviderOpInput,
+  ProviderModelTestResult,
   RemoteHost,
   RemoteHostInput,
   CacheClearResp,
@@ -495,6 +496,9 @@ export interface Connection {
   putProviderOp(input: ProviderOpInput): Promise<void>;
   /** 提供方连通探测(2026-11-17 模型列表测试钮):daemon 侧 GET {baseUrl}/models,零 token */
   probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }>;
+  /** 单模型配置实测(2026-12-11):daemon 侧校验上下文/JSON 参数后实发最小 chat 请求验证模型名,
+   *  声明支持图片时补发小图验证多模态;失败只回第一条异常（stage 标阶段） */
+  testProviderModel(name: string, model: string): Promise<ProviderModelTestResult>;
   /** POST /transcribe（2026-12-05 桌面语音输入）：录音(wav) base64 → daemon 代理 → 配置厂商的
    *  /audio/transcriptions，密钥恒 daemon 侧出站零回显。非 200 以 HTTP 失败抛错（消息含 status；
    *  503 transcribe-not-configured=未配置提供方/密钥——GUI 引导设置页「语音转写」） */

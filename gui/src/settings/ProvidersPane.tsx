@@ -1,4 +1,4 @@
-import { Pencil, PlugZap } from 'lucide-react';
+import { Loader2, Pencil, PlugZap } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
@@ -11,7 +11,7 @@ import { SecretInput, Select } from '../components/controls';
 import { useAutoToast } from '../use-auto-toast';
 import { useDragSort } from '../use-drag-sort';
 import { sanitizeRequestParams } from '../../../src/model/request-params';
-import type { ProviderEntry, ProviderEntryModel, ProviderOpInput, SettingsView } from '../connection';
+import type { ProviderEntry, ProviderEntryModel, ProviderModelTestResult, ProviderOpInput, SettingsView } from '../connection';
 
 /**
  * Task 26 ProvidersPane 重构(2026-10-28 spec §15 GUI 面,T22-25 同款骨架):模型与提供方面板
@@ -41,8 +41,9 @@ import type { ProviderEntry, ProviderEntryModel, ProviderOpInput, SettingsView }
  * 原生 select 换共享 Select('' 显式项=未设置,与原空值 option 同形)。提交形状/aria-label
  * 零变化。
  *
- * 测试按钮裁定:v1 GUI 无提供方连通测试钮——REST 无 providers test 端点(不造端点),前端直连
- * baseUrl 需携密钥(密钥不进前端,违 D6);测试能力=CLI/TUI 面(T19/T20 已交付)。
+ * 测试面:源级测试连接=probeProvider(GET {baseUrl}/models,带条目密钥,验连通与密钥有效性);
+ * 模型行测试=testProviderModel(daemon 侧实发最小 chat 请求,验模型名/上下文/JSON 参数/图片多模态,
+ * 首个异常进 toast——2026-12-11 用户裁定)。
  *
  * 读面 T9 拆分(daemon handler 注释口径):entries=文件显式值(编辑回显走此面)、生效值看
  * choices(条目级 > 源级缺省)——卡片默认标记走 choices,抽屉播种走 entries;密钥面
@@ -61,6 +62,8 @@ export interface ProvidersPaneConn extends SettingsFormConn {
   putProviderOp(input: ProviderOpInput): Promise<void>;
   /** 提供方连通探测(2026-11-17 模型列表测试钮):GET {baseUrl}/models,零 token */
   probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }>;
+  /** 单模型配置实测(2026-12-11):模型名/上下文/JSON 参数/图片多模态,失败只回第一条异常 */
+  testProviderModel(name: string, model: string): Promise<ProviderModelTestResult>;
 }
 
 /** models 行 effort/tier 闭集(单源:请求参数卡选项与模型行 Select 共用;daemon 语义键同域) */
@@ -242,23 +245,54 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
     runOp({ op: 'update', name: e.name, provider: { models } });
   };
 
-  /** 连通探测(测试链接图标):daemon 侧 GET {baseUrl}/models,零 token */
+  /** 连通探测(源级测试连接图标):daemon 侧 GET {baseUrl}/models,带条目密钥——连通与密钥有效性一次验 */
   const probe = (name: string): void => {
     if (testing !== '') return;
-    setTesting(name);
+    setTesting(`provider:${name}`);
     conn
       .probeProvider(name)
       .then((r) => {
         setTesting('');
-        showToast(
-          r.ok
-            ? t(`${name} connected${r.count !== undefined ? ` · ${r.count} models` : ''}`, `${name} 连通${r.count !== undefined ? ` · ${r.count} 个模型` : ''}`)
-            : t(`${name} failed${r.status !== undefined ? ` (${r.status})` : ''}${r.error !== undefined ? `: ${r.error}` : ''}`, `${name} 失败${r.status !== undefined ? ` (${r.status})` : ''}${r.error !== undefined ? `: ${r.error}` : ''}`),
-        );
+        if (r.ok) {
+          showToast(
+            t(`${name} connected${r.count !== undefined ? ` · ${r.count} models` : ''}`, `${name} 连通${r.count !== undefined ? ` · ${r.count} 个模型` : ''}`),
+          );
+          return;
+        }
+        const status = r.status !== undefined ? ` (${r.status})` : '';
+        if (r.status === 401 || r.status === 403) {
+          showToast(t(`${name} API key rejected${status}`, `${name} 密钥无效${status}`));
+          return;
+        }
+        showToast(t(`${name} failed${status}${r.error !== undefined ? `: ${r.error}` : ''}`, `${name} 失败${status}${r.error !== undefined ? `: ${r.error}` : ''}`));
       })
       .catch((err: unknown) => {
         setTesting('');
         showToast(`${name}: ${errText(err)}`);
+      });
+  };
+
+  /** 模型实测(行内测试图标):daemon 实发最小 chat 请求——配置→模型名→图片多模态逐项验,首个异常进 toast */
+  const testModel = (name: string, model: string): void => {
+    if (testing !== '') return;
+    const label = `${name}/${model}`;
+    setTesting(`model:${label}`);
+    conn
+      .testProviderModel(name, model)
+      .then((r) => {
+        setTesting('');
+        if (r.ok) {
+          const win = r.contextWindow !== undefined ? ` · ${fmtWindow(r.contextWindow)}` : '';
+          const vision = r.image === 'ok' ? ` · ${t('vision ok', '图片通过')}` : '';
+          showToast(t(`${label} OK${win}${vision}`, `${label} 通过${win}${vision}`));
+          return;
+        }
+        const stage = r.stage === 'image' ? t('image input failed', '图片输入失败') : r.stage === 'config' ? t('config error', '配置错误') : t('request failed', '请求失败');
+        showToast(`${label} ${stage}: ${r.error ?? ''}`);
+      })
+      .catch((err: unknown) => {
+        setTesting('');
+        showToast(`${label}: ${errText(err)}`);
       });
   };
 
@@ -440,9 +474,23 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
                   <span className={`sx-api-dot ${e.apiKeyPresent ? 'present' : 'missing'}`} data-tip={e.apiKeyPresent ? t('Key configured', '已配置密钥') : t('No key configured', '未配置密钥')} aria-hidden="true" />
                   <span className="sx-rc-title">{e.name}</span>
                   <span className="sx-rc-subtitle">{e.baseUrl}</span>
-                  {/* 操作簇(2026-11-17 用户裁定「删除放第一个位置,贴右侧编辑/开关」):删除→编辑→启用开关 */}
+                  {/* 操作簇(2026-11-17 用户裁定「删除放第一个位置,贴右侧编辑/开关」):删除→测试→编辑→启用开关 */}
                   <span className="sx-rc-head-acts">
                     <ConfirmDeleteButton icon ariaLabel={`${t('Delete', '删除')} ${e.name}`} dataTip={t('Delete', '删除')} disabled={saving} onConfirm={() => runOp({ op: 'remove', name: e.name })} />
+                    <button
+                      type="button"
+                      className="sx-iconbtn"
+                      aria-label={`${t('Test connection', '测试连接')} ${e.name}`}
+                      data-tip={t('Test connection', '测试连接')}
+                      disabled={testing !== ''}
+                      onClick={() => probe(e.name)}
+                    >
+                      {testing === `provider:${e.name}` ? (
+                        <Loader2 size={14} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" />
+                      ) : (
+                        <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                    </button>
                     <button
                       type="button"
                       className="sx-iconbtn"
@@ -513,12 +561,16 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
                         <button
                           type="button"
                           className="sx-iconbtn"
-                          aria-label={`${t('Test connection', '测试连接')} ${m.model}`}
-                          data-tip={t('Test connection', '测试连接')}
+                          aria-label={`${t('Test model', '测试模型')} ${m.model}`}
+                          data-tip={t('Test model: name, context, JSON params, image input', '测试模型：名称、上下文、JSON 参数、图片输入')}
                           disabled={testing !== ''}
-                          onClick={() => probe(e.name)}
+                          onClick={() => testModel(e.name, m.model)}
                         >
-                          <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
+                          {testing === `model:${e.name}/${m.model}` ? (
+                            <Loader2 size={14} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" />
+                          ) : (
+                            <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
+                          )}
                         </button>
                         <button
                           type="button"

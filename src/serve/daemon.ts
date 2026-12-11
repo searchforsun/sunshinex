@@ -1636,6 +1636,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'PUT', path: '/settings/providers/op', auth: true, run: (req, res) => this.handleProvidersOp(req, res) },
     // 提供方连通探测(2026-11-17 用户裁定「模型列表加测试链接图标」):GET {baseUrl}/models,零 token
     { method: 'POST', path: '/settings/providers/probe', auth: true, run: async (req, res) => configHandlers.handleProvidersProbe(this.configIo, req, res) },
+    // 单模型配置实测(2026-12-11 用户裁定):模型名/上下文/JSON 参数/图片多模态,首个异常回执进 toast
+    { method: 'POST', path: '/settings/providers/model-test', auth: true, run: async (req, res) => configHandlers.handleProvidersModelTest(this.configIo, req, res) },
     // 桌面语音输入(2026-12-05):录音 base64 → 厂商 /audio/transcriptions 代理(transcribe.ts 单点;
     // 密钥恒 daemon 侧出站零回显;配置=语义键 transcribeProvider/transcribeModel)
     { method: 'POST', path: '/transcribe', auth: true, run: async (req, res) => this.handleTranscribe(req, res) },

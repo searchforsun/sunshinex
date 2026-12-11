@@ -10,7 +10,7 @@ import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { baseModelName, ModeIcon } from '../pages/Chat';
 import { ComposerCard } from '../composer/ComposerCard';
 import { EffortChip } from '../effort-slider';
-import { WelcomeModelMenu } from '../welcome/welcome-model-menu';
+import { ModelMenu } from '../model-menu';
 import { ModeMenu, sessionModeLabel } from '../composer/mode-menu';
 import { Select } from '../components/controls';
 import type { SelectOption } from '../components/controls';
@@ -519,7 +519,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const [prompt, setPrompt] = useState(job?.prompt ?? '');
   const [effort, setEffort] = useState(job?.effort ?? 'medium');
   const [model, setModel] = useState<string | undefined>(job?.model);
-  const [modelChoices, setModelChoices] = useState<Array<{ id: string; effort?: string }>>([]);
+  const [modelChoices, setModelChoices] = useState<Array<{ id: string; effort?: string; supportsImages?: boolean }>>([]);
   const [mode, setMode] = useState<ScheduleMode>(job?.mode ?? 'full-access');
   const [picked, setPicked] = useState(job?.root ?? '');
   const [projOpen, setProjOpen] = useState(false);
@@ -705,7 +705,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     };
   }, [target, chanRows, conn]);
 
-  // 模型清单（与输入框同一个 WelcomeModelMenu 数据源；旧桩无 settings 时留空，pill 回显 defaultModel）
+  // 模型清单（与输入框同一个 ModelMenu 数据源；旧桩无 settings 时留空，pill 回显 defaultModel）
   useEffect(() => {
     if (typeof conn.settings !== 'function') return; // 旧桩缺方法守卫:测试桩降级
     conn.settings().then(
@@ -1238,7 +1238,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
             </>
           }
           footRight={
-            /* 与输入框同一枚模型 pill（模型名 + 强度 chip + 同一 WelcomeModelMenu 弹层）：
+            /* 与输入框同一枚模型 pill（模型名 + 强度 chip + 同一 ModelMenu 弹层）：
                2026-11-20 用户裁定「模型选择和思考强度完全使用输入框的，不要分开」 */
             <div className="pill-anchor">
               <button
@@ -1254,7 +1254,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
               {modelOpen && (
-                <WelcomeModelMenu
+                <ModelMenu
                   className="sx-schedule-model-pop"
                   choices={modelChoices}
                   current={model ?? defaultModel}
@@ -1264,6 +1264,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     if (e !== undefined) setEffort(e);
                   }}
                   onEffort={setEffort}
+                  onManage={() => setModelOpen(false)}
                 />
               )}
             </div>

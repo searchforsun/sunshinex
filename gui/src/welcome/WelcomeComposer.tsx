@@ -29,7 +29,7 @@ import { useWelcomeFiles } from './use-welcome-files';
 import { useWelcomeSlash } from './use-welcome-slash';
 import { useWelcomeBranch } from './use-welcome-branch';
 import { WelcomeLogo } from './welcome-logo';
-import { WelcomeModelMenu } from './welcome-model-menu';
+import { ModelMenu } from '../model-menu';
 import { WelcomeBranchMenu } from './welcome-branch-menu';
 import { WelcomeOverlays } from './welcome-overlays';
 import { useWelcomeTokenGuards } from './use-welcome-token-guards';
@@ -139,7 +139,7 @@ export function WelcomeComposer({
   const [isoNewName, setIsoNewName] = useState('');
   /** 缺省模型名(G13 反馈轮):settings model 键回显(拉取失败留 undefined → 「默认模型」兜底) */
   const [defaultModel, setDefaultModel] = useState<string | undefined>(undefined);
-  const [modelChoices, setModelChoices] = useState<Array<{ id: string; effort?: string }>>([]);
+  const [modelChoices, setModelChoices] = useState<Array<{ id: string; effort?: string; supportsImages?: boolean }>>([]);
   // 模型/思考强度持久(2026-11-09 用户裁定「欢迎页记录上次选的模型和强度」):localStorage 即时层挂载读回
   const { selModel, setSelModel, selEffort, setSelEffort } = useWelcomePersistedModel(modelChoices);
   const [modelOpen, setModelOpen] = useState(false);
@@ -880,7 +880,7 @@ export function WelcomeComposer({
                 <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
               {modelOpen && (
-                <WelcomeModelMenu
+                <ModelMenu
                   choices={modelChoices}
                   current={selModel ?? defaultModel}
                   effort={selEffort ?? 'medium'}
@@ -889,6 +889,7 @@ export function WelcomeComposer({
                     if (e !== undefined) setSelEffort(e);
                   }}
                   onEffort={setSelEffort}
+                  onManage={() => setModelOpen(false)}
                 />
               )}
               </div>
