@@ -5704,10 +5704,11 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    蒙版(z120 以下各层)之上,半透明蒙版压不没它——透出即「可点」错觉;枚举全屏蒙版类逐一隐簇
    (modal 家族/设置层/连接过程门),层收即复(visibility 保布局零回流)。
    2026-11-21 用户实测「定时任务右上角怎么没有 −□×」：定时任务层是不透明整页(非半透明蒙版),
-   从隐簇清单移除——窗控恒显 */
+   从隐簇清单移除——窗控恒显
+   2026-12-11 用户裁定「设置页右上角三个按钮显示出来」：设置覆盖层同为不透明整页(surface-under),
+   按同一口径从隐簇清单移除——−□× 恒显(半透明弹窗族/连接门仍隐簇) */
 body:has(.sx-editor-modal-backdrop) .sx-wincontrols,
 body:has(.modal-overlay) .sx-wincontrols,
-body:has(.sx-settings-overlay) .sx-wincontrols,
 body:has(.sx-expose-gate) .sx-wincontrols,
 /* 仅左侧菜单真窄屏(≤480)近全宽抽屉隐簇(2026-12-02 用户复裁定):该档抽屉宽=视口−24,右缘
    24px 点外关闭带与窗控簇交叠,只抬 z 会留「半截 −□×」残影;右侧栏浮窗**不隐簇**——窗控簇
