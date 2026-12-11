@@ -141,6 +141,14 @@ export function initPillsTightObserver(
    *  pills-tight（收紧即藏）也不按视口断点（CSS media 已撤）——紧收后**名字仍被裁/行仍溢出**
    *  才挂 pills-compact 收终端钮（空间让位顺序：收左侧标签 → 藏终端 → 不得已才截名字）；
    *  恢复要真实富余（名字不裁且底栏富余 ≥40，终端钮+间距 ~38）——防在阈值边缘反复闪 */
+  /** 名字渐隐档（2026-12-11 用户实测「明明够宽还隐藏部分」）：只给**真被裁**（超出 >2px，缩放
+   *  取整余量除外）的名字挂 pills-name-clip——够宽时完整显示，不做整段 14px 渐隐 */
+  const applyNameClip = (el: HTMLElement, lbl: HTMLElement | null): void => {
+    const clipped = lbl !== null && lbl.scrollWidth > lbl.clientWidth + 2;
+    if (clipped) el.classList.add('pills-name-clip');
+    else el.classList.remove('pills-name-clip');
+  };
+
   const applyCompact = (el: HTMLElement, need: boolean): void => {
     const compact = el.classList.contains('pills-compact');
     if (!compact) {
@@ -171,13 +179,16 @@ export function initPillsTightObserver(
       const lbl2 = el.querySelector<HTMLElement>('.model-pill .pill-label');
       const need2 = (lbl2 !== null && lbl2.scrollWidth > lbl2.clientWidth + 1) || el.scrollWidth - el.clientWidth > 1;
       applyCompact(el, need2);
+      applyNameClip(el, lbl2);
       return;
     }
     if (!tight) {
-      el.classList.remove('pills-compact'); // 回正常态：终端档一并复位
+      el.classList.remove('pills-compact'); // 回正常态：终端/渐隐档一并复位
+      el.classList.remove('pills-name-clip');
       return;
     }
     applyCompact(el, over > 1 || lblClipped);
+    applyNameClip(el, lbl);
     if (over > 1 || lblClipped) return;
     if (now - st.lastToggle <= cooldownMs) return;
     if (el.clientWidth <= st.lastOverflowWidth) return;
@@ -187,6 +198,7 @@ export function initPillsTightObserver(
     } else {
       el.classList.remove('pills-tight');
       el.classList.remove('pills-compact');
+      el.classList.remove('pills-name-clip');
       st.lastOverflowWidth = -1;
       st.lastToggle = now;
     }

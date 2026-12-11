@@ -1203,7 +1203,10 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .sx-composer-foot.pills-tight .model-pill { padding-left: 6px; padding-right: 6px; }
 .sx-composer-foot .model-pill .pill-label { min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; } /* 欢迎页裸文本无 span:按钮级同口径兜底 */
 .sx-composer-foot .model-pill .model-effort-chip, .sx-composer-foot .model-pill .pill-chevron { flex: none; }
-.sx-composer-foot.pills-tight .model-pill .pill-label { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); } /* 溢出态:名字右缘 14px 渐隐(强度徽标在名字之后,不受此蒙版) */
+/* 名字右缘渐隐只给「真被裁」档（2026-12-11 用户实测「还是不自觉隐藏了部分，明明够宽」：
+   tight 态下 label 只差 1~2px（缩放取整）也被整段 14px 渐隐→尾巴文字视觉消失；实测档由
+   dom-observers 挂 pills-name-clip——scrollWidth 超出 >2px 才渐隐，够宽时完整显示） */
+.sx-composer-foot.pills-name-clip .model-pill .pill-label { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); }
 /* + 面板末行快捷键提示(2026-11-03 用户裁定):@ 添加文件/选命令技能 与 Ctrl+V 粘贴图片,分割线脚行 */
 .sx-plus-foot { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 2px 12px; padding: 6px 8px 4px; border-top: 1px solid var(--border-subtle); color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); } /* 2026-11-03 用户裁定:三条贴左成簇,不两端散开;2026-11-05 加 $/# 两 chips 后窄面板溢出截断——flex-wrap 换行,行距 2px 列距 12px */
 .sx-plus-foot .sx-plus-hint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
