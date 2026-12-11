@@ -4,6 +4,7 @@ import { baseModelName } from './pages/chat/EntryViews';
 import { EffortSlider } from './effort-slider';
 import { t } from './i18n';
 import { openSettingsPane } from './ui-util';
+import { useClampedPopup } from './use-clamped-popup';
 
 /** 模型弹层选项（会话模型面与欢迎页/定时 SettingsView choices 的公共消费形）：
  *  id=`<provider>/<model>`；supportsImages=生效视觉能力位（有则行内「视觉」提示） */
@@ -61,7 +62,10 @@ export function ModelMenu({
   ariaLabel?: string;
 }): JSX.Element {
   const [query, setQuery] = useState('');
+  const popRef = useRef<HTMLDivElement | null>(null);
   const currentRef = useRef<HTMLButtonElement | null>(null);
+  /** 弹层展开期按主区/定时层边界动态收口宽度与左右位置（底部三弹层同一 hook/同一首选宽） */
+  useClampedPopup(true, popRef);
   const currentId = useMemo(() => {
     if (current === undefined || current === '') return undefined;
     const exact = choices.find((c) => c.id === current);
@@ -88,7 +92,7 @@ export function ModelMenu({
   }, [choices, query]);
   const shown = groups.reduce((n, g) => n + g.items.length, 0);
   return (
-    <div className={`sx-menu-pop pill-pop pill-pop-right pill-pop-tall model-menu${className !== undefined ? ` ${className}` : ''}`} role="menu" aria-label={ariaLabel} onKeyDown={(e) => e.stopPropagation()}>
+    <div ref={popRef} className={`sx-menu-pop pill-pop pill-pop-right pill-pop-tall model-menu${className !== undefined ? ` ${className}` : ''}`} role="menu" aria-label={ariaLabel} onKeyDown={(e) => e.stopPropagation()}>
       <div className="model-menu-top">
         <div className="model-menu-search">
           <Search size={14} strokeWidth={1.75} aria-hidden="true" />

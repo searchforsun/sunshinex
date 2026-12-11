@@ -41,6 +41,9 @@
   /* 视口守卫:窗宽低于设计最小宽(minWidth 296<320)时主面钳到视口,不越界 */
   --menu-min-w: calc(240px / var(--ui-zoom, 1));
   --sb-min-w: calc(296px / var(--ui-zoom, 1));
+  /* 底部三弹层(权限/上下文/模型)统一首选宽度(2026-12-11 用户裁定「三弹窗同宽」);
+     窄主区由 use-clamped-popup 按就近边界动态收窄与左右平移,不靠覆盖 */
+  --composer-pop-w: 270px;
   --radius-win: 8px; /* 2026-10-24 用户裁定:窗缘面对角与客户端圆角对齐(Win11 窗圆角同量级) */
   --radius-xl: 22px;
   --radius-2xl: 22px;
@@ -1218,7 +1221,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* 右组 pill(模型)的弹层:锚右缘向左展开,不越出卡右沿 */.pill-pop-right { left: auto; right: 0; }
 /* 模型弹层(2026-12-11 用户裁定「按 provider 分类+筛选+限高内滚,视觉可提示,不做二级」):
    单列按源分段,组头吸顶;搜索置顶、强度滑块钉底;宽高随视口留边——模型再多也不拉满屏 */
-.model-menu { display: flex; flex-direction: column; width: min(300px, calc(100vw - 24px)); max-height: min(56vh, 440px); }
+.model-menu { display: flex; flex-direction: column; width: var(--composer-pop-w); max-height: min(56vh, 440px); }
 .model-menu-top { flex: none; display: flex; align-items: center; gap: 6px; margin: 2px 2px 6px; }
 .model-menu-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--fg-tertiary); }
 .model-menu-search:hover, .model-menu-search:focus-within { border-color: var(--border-strong); }
@@ -2079,7 +2082,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   display: flex; align-items: center; justify-content: center;
   padding: 2px; background: none; border: none; border-radius: 50%;
   cursor: default; color: var(--fg-icon);
-}.ctx-ring-btn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.ctx-ring-track { stroke: color-mix(in srgb, var(--fg) 18%, transparent); }.ctx-ring-bar { transition: stroke-dasharray 0.4s ease; }.ctx-ring-bar.lv0 { stroke: var(--accent); }.ctx-ring-bar.lv1 { stroke: var(--warn); }.ctx-ring-bar.lv2 { stroke: var(--err); }.ctx-pop { width: 248px; padding: 4px 0; } /* G14.97 指针事件启用:鼠标可落弹层保持悬停(原 none 会穿透致弹层即离即关) */.ctx-pop-row {
+}.ctx-ring-btn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.ctx-ring-track { stroke: color-mix(in srgb, var(--fg) 18%, transparent); }.ctx-ring-bar { transition: stroke-dasharray 0.4s ease; }.ctx-ring-bar.lv0 { stroke: var(--accent); }.ctx-ring-bar.lv1 { stroke: var(--warn); }.ctx-ring-bar.lv2 { stroke: var(--err); }.ctx-pop { width: var(--composer-pop-w); padding: 4px 0; } /* G14.97 指针事件启用:鼠标可落弹层保持悬停(原 none 会穿透致弹层即离即关) */.ctx-pop-row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   padding: 3px 12px; font-size: calc(14px * var(--fz)); line-height: calc(20px * var(--fz));
 }.ctx-pop-row .k { color: var(--fg-secondary); white-space: nowrap; }.ctx-pop-row .v { color: var(--fg); font-variant-numeric: tabular-nums; text-align: right; }
@@ -2126,7 +2129,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .branch-pop-empty { padding: 8px 10px; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
 .branch-pill { max-width: 180px; }.branch-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* G14.98 权限菜单:Plan mode 首位+横线+两执行档;图标+双行(名称+解释);当前档高亮 */.mode-pop { min-width: 240px; padding: 6px; }.mode-pop-group { display: block; }.mode-pop-sep { border-top: 1px solid var(--border-subtle); margin: 6px 4px; }.mode-item {
+/* G14.98 权限菜单:Plan mode 首位+横线+两执行档;图标+双行(名称+解释);当前档高亮 */.mode-pop { width: var(--composer-pop-w); min-width: 0; padding: 6px; }.mode-pop-group { display: block; }.mode-pop-sep { border-top: 1px solid var(--border-subtle); margin: 6px 4px; }.mode-item {
   display: flex; align-items: flex-start; gap: 10px;
   width: 100%; padding: 8px 10px; border-radius: var(--radius-sm);
   border: none; background: transparent; color: var(--fg);

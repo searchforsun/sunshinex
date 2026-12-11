@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { t } from '../i18n';
+import { useClampedPopup } from '../use-clamped-popup';
 import { Eye, NotebookPen, ShieldCheck, Unlock } from 'lucide-react';
 
 /** 会话权限模式四档（spec §3.4；TUI/serve/欢迎页/会话内 pill 全同词汇） */
@@ -39,6 +41,8 @@ type ModeMenuRow = { separator: true } | { m: SessionMode; label: string; desc: 
  *  remoteRoot（Task 14）：远程工作区（ssh:// 形态根）时 full-access 行说明尾注「将在远程机器执行」
  *  ——执行面语义变化要落在选择点上，两面（会话内/欢迎页）一个单点注齐。 */
 export function ModeMenu({ mode, ariaLabel, onPick, allowPlan = true, leading, remoteRoot }: { mode: SessionMode | null; ariaLabel: string; onPick: (m: SessionMode) => void; allowPlan?: boolean; leading?: { label: string; desc: string; icon: JSX.Element; active: boolean; onPick: () => void }; remoteRoot?: boolean }): JSX.Element {
+  const popRef = useRef<HTMLDivElement | null>(null);
+  useClampedPopup(true, popRef);
   const modeRows: ModeMenuRow[] = [
     ...(allowPlan
       ? ([
@@ -51,7 +55,7 @@ export function ModeMenu({ mode, ariaLabel, onPick, allowPlan = true, leading, r
     { m: 'full-access' as const, label: t('Full access', '完全访问'), desc: t('Fully automatic, blocks destructive commands', '全自动执行，仅拦破坏性命令') + (remoteRoot === true ? ` · ${remoteModeNote()}` : ''), icon: <Unlock size={15} strokeWidth={1.75} aria-hidden="true" /> },
   ];
   return (
-    <div className="sx-menu-pop pill-pop mode-pop" role="menu" aria-label={ariaLabel}>
+    <div ref={popRef} className="sx-menu-pop pill-pop mode-pop" role="menu" aria-label={ariaLabel}>
       {leading !== undefined && (
         <>
           <button
