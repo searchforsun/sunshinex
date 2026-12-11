@@ -172,19 +172,13 @@ export function MessageList({
   );
 }
 
-/** 正文流式预览恒高窗口行数（2026-10-01 用户终裁「按内容排布、不自动反弹」）：reply 未入档尾段
- *  恒渲染等行数窗口——旧 cap 尾窗随块流式 1→cap→0 反复伸缩，输入区被顶得上下跳动（真机「最后一行
- *  跳到中间/自动反弹」病根；LiveArea 思考流「块高恒定不跳动」同款纪律）。窗口行数只随视口行数伸缩
- *  （resize 才变，流式全程恒定）；尾段排空瞬间（块闭合到下一 delta 到达之间）窗口恒在（空白垫），
- *  帧高零变化；围栏/表格 hold 期尾段无界增长被取尾封顶（F1 帧高限界保留）；无「…」截断标记行
- *  （标记行随截断出现即 +1 行反弹，LiveArea 同款无标记口径）。previewCap 退役：恒高窗口本身即
- *  帧高限界，随 chrome 浮动的 cap 反成反弹源（prop 保留签名兼容）。 */
 /** 正文尾窗装配（纯函数，导出供钉测试——渲染与钉测同源单点）：未消费尾段**全文**实时渲染
  *  （markdansi 同出口），仅当超出视口物理上限（cap=rows−chrome，App 传入 previewCap）才自尾截尾——
  *  2026-10-01 用户三轮裁决汇流：①输入区跟在全部内容之后（不贴底不悬停）；②不自动反弹（块闭合
  *  经 Static 原位衔接零位移，cap 内尾段永不截头即无截头跳变，截尾只在尾段超视口时物理必需）；
- *  ③流式不是局部片段（恒高小窗把未闭合围栏/表格 hold 切成局部=错）。空尾段（块闭合到下一 delta
- *  之间）返回空数组=窗口不占位（输入区紧跟已入档内容，块闭合零位移由 Static 原位衔接保证） */
+ *  ③流式不是局部片段（恒高小窗把未闭合围栏/表格 hold 切成局部=错）；无「…」截断标记行（标记行
+ *  随截断出现即 +1 行反弹）。空尾段（块闭合到下一 delta 之间）返回空数组=窗口不占位（输入区紧跟
+ *  已入档内容，块闭合零位移由 Static 原位衔接保证） */
 export function replyPreviewWindow(live: LiveBlock, columns: number, cap: number): string[] {
   // 水位三态：数值在界内（mdConsume 镜像，常态）按水位切片；数值越界（tailStart 是 mdSource 坐标、
   // live.text 已重起算——坐标失配防御）live.text 整体即未消费尾段、从 0 起，不得恒空黑窗；
@@ -203,10 +197,9 @@ export function replyPreviewWindow(live: LiveBlock, columns: number, cap: number
   return all.length > cap ? all.slice(-cap) : all;
 }
 
-/** 动态区未入档尾段原文预览（2026-09-30 markdansi 替换批次）：reply 期间旧 LiveArea 的全量源预览
- *  与滚动缓冲中的 ansi 条目视觉重叠（正文双份），其 reply 分支退役于 Task 5，本组件接管——
- *  tailStart 水位切片（session mdConsume 镜像：表格 hold/围栏开栏/未完行的未消费起点），全文呈现，
- *  收口后经历史区 ansi 条目（框线成形）承接；thinking 流照旧走 LiveArea 6 行滚动窗。
+/** 动态区未入档尾段原文预览（2026-09-30 markdansi 替换批次）：tailStart 水位切片（session mdConsume
+ *  镜像：表格 hold/围栏开栏/未完行的未消费起点），全文呈现，收口后经历史区 ansi 条目（框线成形）
+ *  承接；thinking 流照旧走 LiveArea 6 行滚动窗。
  *  全文尾窗（2026-10-01 用户终裁）：尾段全文渲染只按视口物理上限截尾（无恒高小窗、无「…」标记行
  *  ——标记行随截断出现即 +1 行跳动），帧高随内容生长、输入区恒跟内容之后。 */
 function MdBufferPreview({ live, columns, rows, previewCap }: { live: LiveBlock; columns: number; rows: number; previewCap?: number }): JSX.Element | null {
@@ -240,11 +233,10 @@ const MessageRow = React.memo(function MessageRow({
   // wrapAnsiLines 收敛，此处零加工上屏
   // D29 渲染双链并轨（2026-10-04）：非 ansi 的 assistant（旧档回放条目——现行主链 assistant
   // 恒经 md-stream 以 ansi 入档，非 ansi 只剩 /resume 等回放路径）与 step 阶段行不再走
-  // MarkdownText（markdown-it IR → ink 回看链，已随本批退役），改在渲染层烘焙 renderMd 产物
-  // 直嵌 ansi 通道——与主链正文同渲染器：行距律/表格网格/列表 `• ` 点号/代码盒线同构。
-  // 烘焙入 useMemo：text/宽度变化才重跑；宽度源=组件 columns（step 缩 3 列给 `▶ ` 前缀，与
-  // 旧 MarkdownText 口径一致），resize（columns 变）自动重烘。宽度公式与 tail-rewrite.printedEntryLines
-  // 镜像同源——两侧漂移即差分门禁红
+  // MarkdownText，改在渲染层烘焙 renderMd 产物直嵌 ansi 通道——与主链正文同渲染器：行距律/
+  // 表格网格/列表 `• ` 点号/代码盒线同构。
+  // 烘焙入 useMemo：text/宽度变化才重跑；宽度源=组件 columns（step 缩 3 列给 `▶ ` 前缀），
+  // resize（columns 变）自动重烘。宽度公式与 tail-rewrite.printedEntryLines 镜像同源——两侧漂移即差分门禁红
   const mdWidth = item.role === 'step' ? Math.max(16, columns - 3) : columns;
   const baked = React.useMemo(
     () =>

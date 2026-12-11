@@ -68,10 +68,10 @@ import { ToolSegBlock } from './ToolGroups';
 import { ChatRail } from './ChatRail';
 import { isMidRunInsert } from './use-chat-fold';
 
-/** 会话流列表(D32 第六批批F-3 自 Chat.tsx 平移):空态/按日分组/段折叠聚合
+/** 会话流列表:空态/按日分组/段折叠聚合
  *  (ToolSegBlock)/run·user·assistant 行派发/运行状态行。滚动容器 ref 与贴底旁路 ref 留宿主
- *  (归底 effects 消费),onScroll 存档逻辑留宿主经 props 注入;P11 T7 起 tool 行全走 entry
- *  字段(callIdOf 寻址注入保留,info 旁路注入退役)。 */
+ *  (归底 effects 消费),onScroll 存档逻辑留宿主经 props 注入;tool 行全走 entry
+ *  字段(callIdOf 寻址注入保留)。 */
 export interface MessageListProps {
   readonly entries: ChatEntry[];
   /** P1 派生冻结键(chat.structureVersion/seedGen 直穿):日分组骨架 memo 依赖,见组件内 daySkeleton */
@@ -1065,7 +1065,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
         const idx = unitIndexByKeyRef.current.get(key);
         // 块整体在视口顶之上(底边 ≤ scrollTop)且是**已实测值的再变化**(内容真长高/缩短)才回钉。
         // 首测(旧值缺省=估算占位)不算:浏览器早已按真实高度排版,DOM 位移为 0——把「实测-估算」
-        // 也当增量会重复补差(实测刻度跳转 ~300ms 后上滑 13.6px 即此,模型追赶≠真实位移)
+        // 也当增量会重复补差(模型追赶≠真实位移)
         if (compensate && old !== undefined && idx !== undefined && off[idx + 1] !== undefined && off[idx + 1]! <= el.scrollTop) above += h - old;
       }
       pending.clear();

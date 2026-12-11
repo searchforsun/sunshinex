@@ -43,11 +43,10 @@ useEffect(() => {
       refContents.current.set(token, detail.content);
       refContentRegister(token, detail.content);
       refContentConsume(token); // 落地即清共享层(2026-11-07 用户裁定:内容只存目的地账本)
-      // 2026-11-05 用户裁定「光标贴 chip」:ref token 不再补尾随空格——光标钉在 token 末即贴芯片
-      // (用户自己决定是否敲空格续写)。分隔符退回半角空格(原全角　是旧尾悬图标吃空格的补偿,
-      // 图标已收进头部占位区,半角即可;全角在气泡 markdown 管线被吞=芯片粘连、且间距过大)
-      // 2026-11-07 用户裁定:辅助会话圈选=追加(此前整替是误改,第二个片段加不进去):side/main
-      // 同为追加——去尾空白+单空格接续;草稿内编号/私有账本由规范化随改随迁,多枚各归其位
+      // 2026-11-05 用户裁定「光标贴 chip」:ref token 不补尾随空格——光标钉在 token 末即贴芯片
+      // (用户自己决定是否敲空格续写)。分隔符=半角空格(全角在气泡 markdown 管线被吞=芯片粘连)
+      // 2026-11-07 用户裁定:圈选一律追加(side/main 同构)——去尾空白+单空格接续;草稿内编号/
+      // 私有账本由规范化随改随迁,多枚各归其位
       setInput((prev) => (prev.trim() === '' ? token : `${prev.replace(/\s+$/, '')} ${token}`));
       // focus 入 rAF(2026-12-10):revealMain 唤起时主区尚 inert,同步 focus 落空——
       // 渲染提交(摘 inert)后一帧再 focus+钉尾
@@ -68,8 +67,7 @@ useEffect(() => {
       const base = detail.rel.split(/[\\/]/).pop() ?? detail.rel;
       pickRelRef.current.set(base, detail.rel);
     }
-    // 整条即 ref token(正文圈选 {text} 通道)同款不补尾随空格,光标贴芯片;分隔符半角空格(同上);
-    // 2026-11-07 用户裁定:辅助会话圈选=追加(此前整替是误改,第二个片段加不进去);side/main 同构
+    // 正文圈选 {text} 通道同款:不补尾随空格,光标贴芯片;分隔符半角空格;圈选一律追加(side/main 同构)
     setInput((prev) => (prev.trim() === '' ? text : `${prev.replace(/\s+$/, '')} ${text}`));
     // G14.211 光标钉尾:focus 恢复的是 textarea 旧光标位(此前离开输入框时留在原处),
     // 渲染提交后一帧再设到末尾——否则光标落回旧位=token 中间(「不挨着文件」);

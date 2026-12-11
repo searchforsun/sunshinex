@@ -33,8 +33,7 @@ export interface SnapshotEntry {
   deleted?: true;
   afterHash?: string;
   /** 产生本捕获的工具调用 id（`step:N-idx:i`，2026-11-11 每刀独立快照）：落盘订阅在 tool-result
-   *  回执时回标——/diff 面按 callId 直取（重启后 journal snapshots 行同字段回查），退役按调用序
-   *  数位次的脆弱寻址（失败调用不计捕获 → 位次错位=前后像对不上号的真根因） */
+   *  回执时回标——callId 是 /diff 面按调用 id 直取的寻址键（重启后 snapshots 行同字段回查） */
   callId?: string;
 }
 
@@ -388,8 +387,7 @@ interface JournalReplay {
 }
 
 /** 会话 id（2026-12-08 用户裁定「所有随机 id 统一 前缀_UUIDv4」）：`sess_` + UUID v4（ids.ts 单点,
- *  文件名安全）。旧「UTC 紧凑时间戳+4 位随机尾」方言退役——列表排序走 updatedAt,id 可排序契约
- *  不再依赖 id 本身（破坏性更新:旧档不迁移不删除,字符集仍过 validSessionId） */
+ *  文件名安全）。列表排序走 updatedAt（破坏性更新:旧档不迁移不删除,字符集仍过 validSessionId） */
 export function newSessionId(): string {
   return newId('sess');
 }
@@ -444,8 +442,7 @@ export function writePlanDoc(dataDir: string, journalId: string, name: string, d
 }
 
 /** 档装载规模守卫上限（2026-12-06 桌面启动挂死根修防线）：单档字节/事件数超限=档已被异常回写
- *  灌爆（实测 254MB/65 万行同块重复档,舰队活跃扫 attach 全链在 seed 投影上挂死整个启动）——
- *  fail-bounded 拒载并给出可读错误（用户侧归档/清理后重开），绝不静默吞掉继续死磕解析投影。
+ *  灌爆——fail-bounded 拒载并给出可读错误（用户侧归档/清理后重开），绝不静默吞掉继续死磕解析投影。
  *  上限取「真实长任务」量级远超合法档：128MB/百万事件,合法档永不可达,异常档早死早报 */
 const JOURNAL_MAX_FILE_BYTES = 128 * 1024 * 1024;
 const JOURNAL_MAX_EVENTS = 1_000_000;
@@ -600,9 +597,7 @@ export function reduceJournal(events: JournalEvent[]): JournalReplay {
         break;
       default: {
         // D81 穷尽守卫（D11 describeIncomplete 先例同形）：JournalEvent 新增行类型未在此 switch
-        // 显式裁决（处理或登记忽略）即编译红——双 reduce 靠「行类型不相交」隐式契约维持、新词汇
-        // 漏同步无工具兜底的病根（D81）就此收口。运行期未知行（parse 盲转保留的未来行）落此
-        // 忽略,行为与守卫前逐字节一致（黄金档钉在座）
+        // 显式裁决（处理或登记忽略）即编译红；运行期未知行（parse 盲转保留的未来行）落此忽略
         const _exhaustive: never = e;
         void _exhaustive;
         break;
@@ -614,9 +609,9 @@ export function reduceJournal(events: JournalEvent[]): JournalReplay {
 
 const HEAD_READ_INITIAL = 16 * 1024;
 const HEAD_READ_CAP = 512 * 1024;
-/** 档案头摘要缓存容量（4B-2 由 2000 提至 5000）：listSessionsAsync 异步扫盘共享本缓存——跨年
+/** 档案头摘要缓存容量（4B-2 提至 5000）：listSessionsAsync 异步扫盘共享本缓存——跨年
  *  长驻 daemon 多工作区多域（projects/sunx/channels）档案键无界增长防線；满额逐最旧插入项
- *  （Map 保序,非 .clear() 整清——热键零雪崩重读），命中即 delete+set 移尾（LRU 真序） */
+ *  （Map 保序,非 .clear() 整清——热键零雪崩重读） */
 const SESSION_HEAD_CACHE_CAP = 5000;
 
 interface CachedSessionHead {
@@ -772,9 +767,8 @@ function parseSessionHead(file: string, mtimeMs: number, size: number): CachedSe
   if (hit !== undefined && hit.mtimeMs === mtimeMs && hit.size === size) {
     return sessionHeadCacheTouch(file, hit);
   }
-  // 读失败降级契约（4B-4 修）:readHeadLines 曾在 parseSessionHead 旧 try 域内（"读失败：无摘要"）,
-  // 提炼 headFieldsFromLines 后读面移出 catch 域——此处 try/catch 兜回:中读 I/O 错误不再让
-  // sync listSessions 抛出/async 版 reject（路由 500）,退化无摘要条目
+  // 读失败降级契约（4B-4 修）:try/catch 兜回中读 I/O 错误——sync listSessions 不抛出/
+  // async 版不 reject（路由 500）,退化无摘要条目
   let fields: ReturnType<typeof headFieldsFromLines> = {};
   try {
     fields = headFieldsFromLines(readHeadLines(file, 8));
@@ -799,8 +793,7 @@ async function parseSessionHeadAsync(file: string, mtimeMs: number, size: number
   if (hit !== undefined && hit.mtimeMs === mtimeMs && hit.size === size) {
     return sessionHeadCacheTouch(file, hit);
   }
-  // 读失败降级契约同 sync 版（4B-4 修）:await readHeadLinesAsync 曾等价落在旧 try 域内,
-  // 提炼后读面移出——此处 try/catch 兜回,listSessionsAsync 读失败退化无摘要而非 reject（500）
+  // 读失败降级契约同 sync 版（4B-4 修）:try/catch 兜回,listSessionsAsync 读失败退化无摘要而非 reject（500）
   let fields: ReturnType<typeof headFieldsFromLines> = {};
   try {
     fields = headFieldsFromLines(await readHeadLinesAsync(file, 8));
@@ -975,8 +968,7 @@ export function listAnchors(parsed: ParsedJournal): JournalAnchor[] {
 
 /**
  * fork 含轮切点（2026-11-04 用户裁定「fork 显示点击点之上所有记录」→点击轮**整轮含**）：
- * 切在下一轮锚点行之前；紧贴切点的下轮 user 行回撤——GUI 档 SEG user 行先于其 task 链行落档
- * （实测父档 29=user 段/30=task 链行，切 29 即悬挂下轮输入气泡），TUI 档 user 事件行同形同撤。
+ * 切在下一轮锚点行之前；紧贴切点的下轮 user 行回撤（回撤语义单点见 retractDanglingUser）。
  * 末轮（无下轮锚点）=整档长度。rewind 不走此函数（锚点行不进新档的规格语义不变）。
  */
 export function forkIncludeCut(parsed: ParsedJournal, anchors: JournalAnchor[], turn: number): number {
@@ -990,9 +982,8 @@ export function forkIncludeCut(parsed: ParsedJournal, anchors: JournalAnchor[], 
  *  GUI 锚点面（chain 行）下须把该轮 user 段行一并排除：编辑重发/回到此轮语义=被编辑消息本体
  *  不进新档（否则原文+编辑文双显）；TUI 档锚点=user 行自身，cut 落在其前一行，本回撤对其零动。
  *  2026-11-29 用户裁定「fork 多余复制一个用户气泡」：G14.2xx 起轮前多落一行 run-open
- *  （kernel.openRun 先于 kernel.submit,行序=run-open/seg user/chain）——旧回撤走到 run-open 即停,
- *  下轮 seg user 行整行留在子档尾=子档末多出一条无答气泡(+悬空 run-open 重放标 stopped 的怪异
- *  空行)。回撤词汇扩入 run-open：轮开启机制行与该轮 user 行同属轮前导,一并回撤。 */
+ *  （kernel.openRun 先于 kernel.submit,行序=run-open/seg user/chain）——回撤词汇扩入 run-open：
+ *  轮开启机制行与该轮 user 行同属轮前导,一并回撤。 */
 export function retractDanglingUser(parsed: ParsedJournal, cut: number): number {
   while (cut > 1) {
     const ev = parsed.events[cut - 1];
@@ -1318,7 +1309,6 @@ export function branchFrom(
  *  token 流性能面——逐事件 appendFileSync 逐 token 阻塞事件循环的病根）；缺省 false=逐事件同步落盘
  *  （规格 2026-09-22 D1 语义原样，既有同步单测夹具零变化） */
 export interface SessionJournalOptions {
-  /** Enable 40ms/64KB async batched writes (daemon live sessions). Default false keeps sync test fixtures unchanged. */
   buffered?: boolean;
   flushIntervalMs?: number;
   maxBufferBytes?: number;
@@ -1335,8 +1325,7 @@ const DEFAULT_MAX_RETRY_BYTES = 8 * 1024 * 1024;
  *  闭档实例跨 daemon 生命周期 */
 const activeBufferedJournals = new Map<string, SessionJournal>();
 
-/** 活动缓冲席计数（4A-4 注册表外窥；daemon /debug/perf 探针消费——D123③ 恒 0 占位换真值,
- *  注册表本就是集中面,评审时「非 trivially available」前提已随 4A-4 落地过期）。 */
+/** 活动缓冲席计数（4A-4 注册表外窥；daemon /debug/perf 探针消费）。 */
 export function bufferedSessionCount(): number {
   return activeBufferedJournals.size;
 }
@@ -1382,9 +1371,9 @@ export class SessionJournal {
   private inFlight: InFlightChunk[] = [];
   private closed = false;
   /** 末条已落档行（2026-12-06 同重复行守卫）：档面不变量「同一字节级行不连续重复落档」——
-   *  正常链每行 ts/seq 至少一项推进,连续重复行只可能来自上游重放 churn（实测风暴档同一 seg 行
-   *  连续 61 万次灌爆 254MB）。写面单点拒收,上游任何失控都到此为止（fail-bounded,丢重复行
-   *  不丢新事实）;镜像同守卫（投影语义一致）。跨档重置：换档（rotate/attach）按新档首行重计 */
+   *  正常链每行 ts/seq 至少一项推进,连续重复行只可能来自上游重放 churn。写面单点拒收,上游
+   *  任何失控都到此为止（fail-bounded,丢重复行不丢新事实）;镜像同守卫（投影语义一致）。
+   *  跨档重置：换档（rotate/attach）按新档首行重计 */
   private lastJsonlLine: string | undefined;
 
   constructor(dataDir: string, opts?: SessionJournalOptions) {
@@ -1472,9 +1461,8 @@ export class SessionJournal {
 
     if (event.t === 'user' || event.t === 'snapshots' || event.t === 'truncate' || this.jsonlBytes >= this.maxBufferBytes) {
       // 生命周期点（user/snapshots/truncate）同步排空：行落盘即读可见（读-your-writes 在生命周期点
-      // 的确定性面——若走异步接块，紧随其后的同步读盘落在 appendFile 在飞窗内=读档缺行，实测
-      // wake/reset 断言面病根）。定量触发（≥maxBufferBytes）仍走异步批量（高频 token 流面，
-      // 写放大削減主目标，每 64KB 至多一次在途 I/O）
+      // 的确定性面——若走异步接块，紧随其后的同步读盘落在 appendFile 在飞窗内=读档缺行）。
+      // 定量触发（≥maxBufferBytes）仍走异步批量（高频 token 流面，写放大削減主目标，每 64KB 至多一次在途 I/O）
       if (event.t === 'user' || event.t === 'snapshots' || event.t === 'truncate') {
         this.flushSync();
       } else {

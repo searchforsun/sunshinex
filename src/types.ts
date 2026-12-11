@@ -260,7 +260,7 @@ export type OutputStyle = 'terminal';
 
 /** 会话形态（2026-11-14 sunx 编排者设计：profile 化会话按 kind 装配分叉）——'sunx'=编排会话
  *  （章程提示词 + 分派工具白名单面），'standard'=既有普通会话；缺席=standard（可选性即兼容故事，
- *  普通会话恒不落键不落档）。消费在后续任务（提示词面/工具面/serve 生命周期），此处只登记数据面 */
+ *  普通会话恒不落键不落档） */
 export type SessionKind = 'standard' | 'sunx';
 
 /** todo_write 条目状态（规格 D5）：三态——「同刻恰一个 in_progress」为使用纪律，由工具 description 承载 */
@@ -533,7 +533,7 @@ export interface ExecOpts {
   wrap?: { file: string; args: string[] };
 }
 
-/** Tool 执行后端：命令与文件 IO 的统一执行面（process 现行，Docker/SSH 预留接口位）
+/** Tool 执行后端：命令与文件 IO 的统一执行面（process/SshBackend 现行）
  *  2026-12-05 远程工作区 spec 裁定：文件三面（readFile/writeFile/listFiles）异步化——SFTP 天生异步，
  *  同步签名装不下远程通道往返，远程形态由 SshBackend 以 SFTP 承载（本地 ProcessSandbox 包 async，行为零变化） */
 export interface ToolBackend {
@@ -570,7 +570,7 @@ export interface ToolBackend {
   killExec?(execId: string, signal?: string): void;
 }
 
-/** PTY 通道句柄（serve pty 路由消费；原落 serve/remote/connection-pool，Q 类 harness→serve 反向 type 边收敛 2026-12-08）：channel 即 ssh2 原生 ClientChannel（stdin/stdout 复用）。 */
+/** PTY 通道句柄（serve pty 路由消费；中性 types 单点）：channel 即 ssh2 原生 ClientChannel（stdin/stdout 复用）。 */
 export interface PtyStreamHandle {
   channel: import('ssh2').ClientChannel;
   /** 进程退出(解析 exit code/signal;通道关闭未收到 exit 时 exitCode=null) */
@@ -580,9 +580,8 @@ export interface PtyStreamHandle {
   resize(cols: number, rows: number): void;
 }
 
-/** 远程通道（SshBackend 与 serve 路由共用面，task-3 简报 Interfaces 节形状逐字兑现；原落
- *  serve/remote/connection-pool，Q 类 harness→serve 反向 type 边收敛 2026-12-08——共用契约随中性
- *  types 单点，双向消费面直连）。ping/onLost 两面为 Task 10 扩展的**可选**面（协议通道
+/** 远程通道（SshBackend 与 serve 路由共用面，task-3 简报 Interfaces 节形状逐字兑现——共用契约随
+ *  中性 types 单点，双向消费面直连）。ping/onLost 两面为 Task 10 扩展的**可选**面（协议通道
  *  LauncherChannel 实现；裸 RawChannel 与既有假件不实现即自动降级，零涟漪）。 */
 export interface RemoteChannel {
   execStart(params: { cmd: string; cwd: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ execId: string }>;
@@ -632,15 +631,12 @@ export interface RuntimeSafetyGate {
 /** 工具执行器签名（经安全链执行；第二参为执行期安全缝，registry 注入） */
 export type ToolExecutor = (input: ToolInput, runtimeSafety?: RuntimeSafetyGate) => Promise<ExecResult>;
 
-/** 终止原因：done=正常完成；model-error=模型调用失败；其余为护栏触发（D7 顺序：超时 → 预算 → 迭代/步数） */
-/** 任务终态原因（interrupted=用户主动中断：Esc/Ctrl+C 触发，模型与工具调用经 AbortSignal 尽快停下） */
+/** 终止原因：done=正常完成；model-error=模型调用失败；其余为护栏触发（D7 顺序：超时 → 预算 → 迭代/步数）；
+ *  interrupted=用户主动中断：Esc/Ctrl+C 触发，模型与工具调用经 AbortSignal 尽快停下 */
 export type StopReason = 'done' | 'max-steps' | 'deadline' | 'budget' | 'model-error' | 'interrupted';
 
 /** 护栏可返回的越限原因（不含「正常完成」与「模型失败」——那两类由调用方判定） */
 export type LimitReason = Extract<StopReason, 'max-steps' | 'deadline' | 'budget'>;
-
-/** TUI 提交的收口投影：只暴露会话层需要的「是否完成 / 终答 / 用量 / 终止原因」，不泄漏引擎结果内部形态 */
-/** 跨 run 链式执行的步骤记录（与 Reactor StepRecord 同形；类型自包含，types 层不反向依赖 harness） */
 
 /** 链行动作词汇（N11③ 单点登记）：写链方按此登记；收窄 HistoryStep.action 使新动作进链前须在此扩员，
  *  消费面（messages.ts buildMessages）按动作分流——note/notice 同义分裂由此可检 */
@@ -659,6 +655,7 @@ export type ChainAction =
   | 'role' /* 角色框定行（subagent fork 前缀） */
   | 'env'; /* 环境事实行（2026-11-23 路线一：worktree 翻转/回退对齐/压缩重建——当前工作目录权威行,尾追 supersedes,局部压缩折后由 ensure 重建） */
 
+/** 跨 run 链式执行的步骤记录（与 Reactor StepRecord 同形；类型自包含，types 层不反向依赖 harness） */
 export interface HistoryStep {
   step: number;
   action?: ChainAction;
@@ -673,6 +670,7 @@ export interface HistoryStep {
   thinkSeconds?: number;
 }
 
+/** TUI 提交的收口投影：只暴露会话层需要的「是否完成 / 终答 / 用量 / 终止原因」，不泄漏引擎结果内部形态 */
 export interface RunOutcome {
   done: boolean;
   reply?: string;

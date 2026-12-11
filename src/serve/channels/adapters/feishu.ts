@@ -48,10 +48,7 @@ export function feishuMentionPrefix(mention: { userId: string; display?: string 
   return `<at user_id="${mention.userId}"></at> `;
 }
 
-/** 纯函数（单测锚点）：markdown 消息内容 JSON——**post 富文本单 `md` 标签**（2026-11-23
- *  用户裁定「不是卡片,是普通文本中显示 md 格式化——可复制」:md 标签在标准消息气泡内渲染,
- *  保留完整消息右键菜单(复制/回复/转发);语法=CommonMark 0.31+GFM——标题/GFM 表格(前后
- *  空行分隔)/围栏代码块/任务列表/引用/`<at user_id>` 提及;md 标签独占段落,整段正文入单标签） */
+/** 纯函数（单测锚点）：markdown 消息内容 JSON——**post 富文本单 `md` 标签**（权威口径见文件头注 markdown 档） */
 export function feishuPostContent(text: string): string {
   return JSON.stringify({ zh_cn: { content: [[{ tag: 'md', text }]] } });
 }
@@ -181,7 +178,7 @@ interface LarkUserResponse extends LarkRespBase {
 }
 
 /** Lark 业务响应公共头（2026-11-25 排查:SDK request 对 code!==0 的**业务错误不抛异常**,
- *  直接回 {code,msg}——旧实现只看 data 字段,权限失败被静默吞掉且日志永不触发） */
+ *  直接回 {code,msg}——读面必须判 code） */
 interface LarkRespBase {
   code?: number;
   msg?: string;
@@ -232,8 +229,7 @@ export class FeishuAdapter implements ChannelAdapter {
   }
 
   caps(): DeliveryCaps {
-    // markdown=true(权威口径本文件头注 markdown 档):投影正文走
-    // post 富文本单 md 标签——标准消息气泡(保留复制菜单)+CommonMark/GFM 渲染;card=false
+    // markdown=true（权威口径见文件头注 markdown 档）;card=false
     return { streaming: false, markdown: true, card: false, maxTextLength: CHANNEL_MAX_TEXT_LENGTH, mention: true };
   }
 
@@ -253,9 +249,8 @@ export class FeishuAdapter implements ChannelAdapter {
       'im.message.receive_v1': async (data: unknown) => {
         const inbound = feishuEventToInbound(this.id, data);
         if (inbound === undefined) return;
-        // 接收 icon（权威口径本文件头注+ACK_EMOJI 注）：入站即贴 OnIt——命令/回执/任务统一已读标记,
-        // 回答送达(reply)即摘;尽力而为失败静默
-        // （icon 是确认面,不阻断消息处理）;markProcessing 同消息幂等,重投不双贴
+        // 接收 icon（权威口径见文件头注+ACK_EMOJI 注）：入站即贴 OnIt,回答送达(reply)即摘;
+        // 尽力而为失败静默(icon 是确认面,不阻断消息处理);markProcessing 同消息幂等,重投不双贴
         const receiptMessageId = (inbound.raw as { message?: { message_id?: string } } | undefined)?.message?.message_id;
         if (receiptMessageId !== undefined && receiptMessageId !== '') void this.markProcessing(receiptMessageId);
         try {
@@ -327,8 +322,7 @@ export class FeishuAdapter implements ChannelAdapter {
 
   private async deliverText(target: ChatRef, text: string, replyMessageId?: string, markdown?: boolean): Promise<void> {
     if (this.client === undefined) throw new Error('feishu adapter not started');
-    // markdown 档=post 富文本单 md 标签(权威口径本文件头注 markdown 档——
-    // 标准消息气泡+CommonMark/GFM 渲染);纯文本档照旧 text 面
+    // markdown 档=post 富文本单 md 标签(权威口径见文件头注 markdown 档);纯文本档照旧 text 面
     const content = markdown === true ? feishuPostContent(text) : JSON.stringify({ text });
     const msgType = markdown === true ? 'post' : 'text';
     if (replyMessageId !== undefined && replyMessageId !== '') {
@@ -475,7 +469,7 @@ export class FeishuAdapter implements ChannelAdapter {
    *  被拦的接口**重定口径:
    *  ① im:chat.members:read(或 im:chat:readonly/im:chat/im:chat.group_info:readonly 任一):
    *     成员**枚举**才被 scope 拦——GET /im/v1/chats/:chat_id 与 /im/v1/chats 对 bot 所在聊天
-   *     不受限（实测成功）,旧实现拿群列表当探测口径→把成员读取误报成已开通;
+   *     不受限（实测成功）;
    *     用假 chat_id 探 members:缺权限=99991672,有权限=chat_id 非法业务错;
    *  ② contact:user.base:readonly:用无效 open_id 探通讯录读域——权限缺失与「用户不存在」按错误码
    *     区分（缺权限码集/消息含 scope/permission → granted:false）;**granted:true 仍可能拿不到姓名**
