@@ -94,6 +94,7 @@ function makeHarness(configs: ChannelConfig[] = []) {
       return { ok: true, value: { sessionId: id } };
     },
     getSession: (id) => runtimes.get(id) as unknown as SessionRuntime | undefined,
+    getSessionByJournal: () => undefined,
     attach: (id) => {
       if (!runtimes.has(id)) runtimes.set(id, makeRuntime());
       return { ok: true, value: { sessionId: id, root: '/r' } };

@@ -38,7 +38,7 @@ export function withoutPurpose(name: string, input: Record<string, unknown>): Re
 
 /** 待办批次（2026-11-25 用户裁定「一个待办可以跨多个轮次:给待办一个标题参数,代替用户输入信息」:
  *  title=模型自拟清单名；同标题跨轮更新=同一待办(key/ts=首写落定、updatedTs=最近更新)；
- *  goal/userKey(用户气泡回链)退役。历史批次留在转录工具行） */
+ *  用户气泡回链不在此面（历史批次留在转录工具行） */
 export interface TodoBatch {
   key: string;
   ts: number;
@@ -309,7 +309,7 @@ export function taskOpNameOf(toolName: string, input: Record<string, unknown>, r
   if (toolName === 'task_stop') {
     const ref = taskAgentOf !== undefined ? taskAgentOf(nid) : undefined;
     if (ref !== undefined && ref.name !== '') return ref.name;
-    // 回执格式 2026-11-17 根治:「<id> stopped — <任务名>」(2026-12-08 统一 id 后旧形历史档兜底退役)
+    // 回执格式:「<id> stopped — <任务名>」
     const m = new RegExp(`${nid} stopped — (.*)`).exec(resultText);
     if (m !== null && m[1] !== '') return m[1]!;
   }

@@ -1,13 +1,13 @@
 import { applyFilePick, insertRefPick } from '../ui-util';
 import { type Dispatch, type SetStateAction } from 'react';
 import { t } from '../i18n';
-import { FilePalette, fileHit, rankFileHits, slashTokenAt } from '../pages/Chat';
-import { RefPalette } from '../pages/chat/mention';
+import { FilePalette, fileHit, rankFileHits, slashTokenAt } from '../mention-palette';
+import { RefPalette } from '../mention-palette';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
-import { refPickLabel, refPanelItems as buildRefPanelItems } from '../pages/chat/ref-palette';
-import type { RefEntries, RefItem, RefPal } from '../pages/chat/ref-palette';
+import { refPickLabel, refPanelItems as buildRefPanelItems } from '../ref-palette';
+import type { RefEntries, RefItem, RefPal } from '../ref-palette';
 import { ComposerPlusPanel } from '../composer/ComposerPlusPanel';
-import type { EntityRef } from '../pages/chat/entity-ref';
+import type { EntityRef } from '../components/entity-ref';
 
 import type { WelcomeComposerConn } from './welcome-conn';
 

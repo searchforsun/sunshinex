@@ -9,11 +9,9 @@ import { coalesceStreamBatch } from './stream-coalesce';
 import type { SessionEvent, TodoItem } from '../../../../src/types';
 import type { ChatSink } from '../Chat';
 
-/** 播种尾窗=kernel 档面上限(2000,src/session/entry.ts CAP):一次取全。
- *  2026-11-19 用户实测「刻度条有两段加载」根因:默认尾窗 200 播种后,更早历史由前置分页
- *  600/页补齐——刻度行按 entries 全量投影,先出尾窗那截,再随每页长大;热切换若 seedSig
- *  不符,缓存全量态还会被尾窗整替再重灌=两次可见跳变。档面本来就封顶 2000,一次请求即全量,
- *  分页链成为超限历史(本仓不存在)的死路径;正文/刻度同拍落定 */
+/** 播种尾窗=kernel 档面上限(2000,src/session/entry.ts CAP):一次取全——刻度行按 entries 全量
+ *  投影,小尾窗播种会先出尾窗那截、再随前置分页逐页长大（两段加载）;档面本来就封顶 2000,
+ *  一次请求即全量,分页链成为超限历史(本仓不存在)的死路径;正文/刻度同拍落定 */
 const SNAPSHOT_TAIL_FULL = 2000;
 
 /** 4B-2 命令回显轻量对账尾窗：900ms 对账不再无条件 tail=2000 全量重播种——未核销命令只拉
@@ -86,7 +84,6 @@ export function useSessionEvents(deps: {
   /** 投影态读面(G5 idle 清卡的 status 转换侦测);声明与写面归 Chat */
   chat: ChatState;
   setChat: Dispatch<SetStateAction<ChatState>>;
-  /** G14.31 辅助对话全新视图:种子历史不落屏 */
   /** G10 欢迎页接力:播种完成后提交的 welcome 目标(提交即回调清位) */
   pendingGoal?: { root: string; goal: string; images?: string[] };
   onPendingGoalDone?: () => void;
@@ -251,11 +248,10 @@ export function useSessionEvents(deps: {
    *  连接层 pid 去重拦了 daemon 重发帧,快照是重连/刷新后卡内容的唯一来源;addCard pid 防重,实时
    *  挂起帧已挂的卡不重挂);失败倒 error 条不静默。
    *  2026-11-16 流畅轮(切会话不卡,缓存转录零浪费):挂载时 Chat 已从 chatMem 缓存直渲
-   *  (seedGen>0 且有条目)——reseed 不再先落空态(原 `setChat(initialChatState())` 把缓存
-   *  投影当场清掉,白屏等快照往返后全量重渲=「已在内存还要重来」的根因);快照落定按
-   *  seedSig 判同,同档免整替(setChat 不调,缓存态原样——零重渲零重解析;prepend 过的更早
-   *  历史与滚动位一并保住),异档/有缓冲重放才换新。快照失败也不再清缓存(错误条追加在
-   *  缓存转录尾,语义与旧一致且不丢正文)。 */
+   *  (seedGen>0 且有条目)——reseed 不先落空态(白屏等快照往返后全量重渲=「已在内存还要重来」);
+   *  快照落定按 seedSig 判同,同档免整替(setChat 不调,缓存态原样——零重渲零重解析;prepend 过的
+   *  更早历史与滚动位一并保住),异档/有缓冲重放才换新。快照失败也不再清缓存(错误条追加在
+   *  缓存转录尾,语义不变且不丢正文)。 */
   const reseed = useCallback((): void => {
     const seedStart = Date.now();
     const gen = ++seedGenRef.current;
@@ -632,8 +628,7 @@ export function useSessionEvents(deps: {
 
   /** 2026-10-26 三期历史链(先上车再补票):尾窗播种落定即自动分段补更老——一页一 effect 轮
    *  (页成 history 换新重触发),失败退避三试置 failed(指示器可点重试重启);Chat 按 sessionId
-   *  重挂=切走即暂停,切回断点续跑。(freshView 曾跳过补页——2026-11-06 退役,辅助对话自身记录
-   *  照常落屏/照常补页) */
+   *  重挂=切走即暂停,切回断点续跑;辅助对话自身记录照常落屏/照常补页 */
   useEffect(() => {
     const h = deps.chat.history;
     if (h === undefined || h.complete || h.failed === true) return;

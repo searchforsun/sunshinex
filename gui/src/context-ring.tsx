@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from './i18n';
 import { useUsageStats } from './usage-stats';
 import { fmtSpeed, fmtTtftValue } from './ui-util';
-import { zoomScale } from './ui-zoom';
+import { useClampedPopup } from './use-clamped-popup';
 import { isTouchMode } from './touch-hover';
 
 /**
@@ -84,18 +84,8 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
   const [open, setOpen] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const popRef = useRef<HTMLDivElement | null>(null);
-  // G14.62:弹层锚圆环向左展开,窄主区会压过菜单分界——展开后量主区左界,越界即右移收回。
-  // 用 translateX(right:0 锚定下 margin-left 会被 auto 边吸收,不位移)
-  useEffect(() => {
-    if (!open) return;
-    const pop = popRef.current;
-    const main = document.querySelector('.sx-main');
-    if (pop === null || main === null) return;
-    pop.style.transform = '';
-    const over = main.getBoundingClientRect().left + 8 - pop.getBoundingClientRect().left;
-    // over 是视觉 px(gBCR 同域),transform 写本地空间=视觉/根放缩(ui-zoom.ts 跨空间契约)
-    if (over > 0) pop.style.transform = `translateX(${Math.round(over / zoomScale())}px)`;
-  }, [open]);
+  /** 弹层展开期按主区边界动态收口宽度与左右位置（底部三弹层同一 hook/同一首选宽） */
+  useClampedPopup(open, popRef);
   const pct = win > 0 ? Math.min(100, Math.round((used / win) * 100)) : 0;
   // 弧长与示数分离:占用 >0 即画最短 3% 弧(大窗口小会话真值四舍五入为 0% 时圆环不可辨);
   // 弹层示数仍用真实 pct

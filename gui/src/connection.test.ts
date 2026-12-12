@@ -1013,3 +1013,61 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     await expect(conn.remoteHostUpdate('gone', { enabled: false })).rejects.toThrow('/remote/hosts/gone -> 404');
   });
 });
+
+/** —— D124 GET 网络层瞬断重试（真计时器:重试背风 120ms sleep 走 setTimeout）——
+ *  环回 GET 高载下被对端 RST/瞬拒（probe 实证全为 ECONNRESET/ECONNREFUSED 族）→ 幂等读
+ *  一次重试即愈;仅 TypeError+可重试 cause 才重试,HTTP 非 2xx/其他异常不重试（业务语义面） */
+describe('D124 GET 网络层瞬断重试(connection fetchGet 单点)', () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    WsStub.instances = [];
+    vi.stubGlobal('WebSocket', WsStub);
+    fetchLog.length = 0;
+  });
+
+  const fetchErr = (code: string): TypeError => {
+    const e = new TypeError('fetch failed');
+    (e as { cause?: unknown }).cause = Object.assign(new Error('net'), { code });
+    return e;
+  };
+
+  it('ECONNRESET 一次 → 重试成功(workspaces 落位,fetch 恰两次)', async () => {
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(fetchErr('ECONNRESET'))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: 'w1' }]), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788/', token: 'tok-1', onEvent: () => {}, onReset: () => {} });
+    last().openNow();
+    await expect(conn.workspaces()).resolves.toEqual([{ id: 'w1' }]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('连续两次 ECONNRESET → 有界(仅一次重试)即抛原 TypeError', async () => {
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(fetchErr('ECONNRESET'))
+      .mockRejectedValueOnce(fetchErr('ECONNRESET'));
+    vi.stubGlobal('fetch', fetchMock);
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788/', token: 'tok-1', onEvent: () => {}, onReset: () => {} });
+    last().openNow();
+    await expect(conn.workspaces()).rejects.toThrow('fetch failed');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('不可重试 TypeError(cause 码不在族)→ 零重试即抛', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(fetchErr('ERR_BAD_X'));
+    vi.stubGlobal('fetch', fetchMock);
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788/', token: 'tok-1', onEvent: () => {}, onReset: () => {} });
+    last().openNow();
+    await expect(conn.workspaces()).rejects.toThrow('fetch failed');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('HTTP 500 → 业务 Error 零重试(非网络层,不吞语义)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('boom', { status: 500 }));
+    vi.stubGlobal('fetch', fetchMock);
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788/', token: 'tok-1', onEvent: () => {}, onReset: () => {} });
+    last().openNow();
+    await expect(conn.workspaces()).rejects.toThrow('-> 500');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

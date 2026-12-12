@@ -20,7 +20,7 @@ export async function modelSwitch(ctrl: SessionController): Promise<void> {
     return;
   }
   const current = sw.currentId();
-  // default 选项已退役（2026-10-28 spec §15）：providers 列表唯一事实源，选择卡只列 providers 展开项
+  // 缺省选择（2026-10-28 spec §15）：providers 列表唯一事实源，选择卡只列 providers 展开项
   // （装配方对非空 choices 恒切 choices[0]，default 内芯只服务无 providers 的单模型形态）；
   // Task 20：choices[0] 即缺省模型（首源首模型）——补「默认」徽标（装配方不显式传也一眼可辨）
   const options = sw.choices().map((c, i) => {

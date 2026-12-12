@@ -24,7 +24,8 @@ import { PermissionMode } from './security/modes';
 import { SessionEvent } from '../types';
 import { SafetyChain } from './security/chain';
 import { Reactor } from './reactor';
-import { stableSegmentOf, entityContainersLine } from './prompts/shared';
+import { stableSegmentOf } from './prompts/shared';
+import { entityContainersLineAssembled } from './entity-containers';
 import { ContextManager } from './context';
 import { FileStore } from '../storage/adapter';
 import { ModelAdapter, StubAdapter } from '../model/adapter';
@@ -46,7 +47,7 @@ import { MemoryPipeline } from './memory/pipeline';
 import { writeMemoryFact } from './memory/extractor';
 import { guardMemoryWrite } from './memory/writer';
 import type { SettlePayload } from './reactor';
-import { channelsContainerDir, projectsRoot, resolveDataDir, sessionTeamsRoot, sunxContainerDir, sunxGroupsDir } from '../config/data-dir';
+import { resolveDataDir, sessionTeamsRoot } from '../config/data-dir';
 import { userConfigDir } from '../config/env';
 import { resolveMemoryConfig } from '../config/memory-config';
 import { teamTokenCapEnv } from '../config/termination-config';
@@ -77,12 +78,11 @@ export const SUNX_FACE_TOOLS: readonly string[] = [
   'dispatch_task', 'task_status', 'task_stop',
   'ask_question', 'todo_write', 'skill', 'report_artifacts',
   // 智能体团队控制面(2026-11-20 用户裁定「sunx 现在不支持随意控制智能体团队吗」):编排者要能
-  // 读章程卡/建队建单/指派改单/取消/给成员发消息——此前只有 get_agent_team_board 窥视,且系统
-  // 提示教它 #team-id 时调 load_agent_teams 而该工具不在白名单(口径裂缝)。全部为编排动作,
+  // 读章程卡/建队建单/指派改单/取消/给成员发消息,全部为编排动作,
   // 不违反「不亲做」;fork 子面仍经 FORK_EXCLUDED_TOOLS 剔除(子生孙依旧禁止)
   'load_agent_teams', 'load_subagent', 'get_agent_team_board', // 子智能体章程卡(sunx 委派前读卡)
   'create_agent_team', 'create_agent_teammate', 'create_agent_team_task',
-  'update_agent_team_task', // assign|depend 两 action 合一(旧 assign/set_dependency 工具名已退役)
+  'update_agent_team_task', // assign|depend 两 action 合一
   'agent_team_task_stop', 'send_agent_team_message',
   'schedule_wakeup', 'schedule_task',
   // 跨 Sunx 对等消息两件(2026-11-26 用户裁定「两个工具实现 sunx 之间的聊天」):发现活实例/投递消息。
@@ -221,7 +221,7 @@ export class Harness {
   /** 子智能体执行单元（spawn 已注册进主链工具面；fork 子面一律派生剔除） */
   readonly runner: SubagentRunner;
   /** 板通道成员实例化缝（teamAdapter：agent_id 角色框定+mountTeammate 全链）——八件套
-   *  create_agent_teammate 执行面唯一消费（dispatch_task 的注册钩共用随 team 通道删除而退役） */
+   *  create_agent_teammate 执行面唯一消费 */
   private readonly teamAdapter: { spawn(input: SubagentSpawnInput, teamId: string): Result<{ name: string }> };
   /** 统一后台任务账本（后台任务线规格 D1）：exec/spawn 后台任务的 ID 空间/生命周期/状态单点 */
   readonly tasks: TaskRegistry;
@@ -266,7 +266,7 @@ export class Harness {
   readonly ledger: RunLedger;
   /** 后台沉淀管线（规格 §3.1）：CLI/TUI 共用，收口入队 → 空闲/收尾消化 */
   readonly pipeline: MemoryPipeline;
-  /** 步边界穿插源(P5 内核化,spec §12):等待队列态归会话内核(SteeringChannel 退役),会话层装配时
+  /** 步边界穿插源(P5 内核化,spec §12):等待队列态归会话内核,会话层装配时
    *  挂入取走口(缺省空——不挂即无穿插);Reactor 步边界经此取走置首条目(text+随行 images)注入当前轮 */
   steerSource: () => SteerLine[] = () => [];
   /** 浏览器会话身份(serve 会话挂载):key=浏览器状态键(journalId),seat=GUI 页签座位(运行时 id)。
@@ -854,7 +854,7 @@ export class Harness {
       context: this.context,
       model: this.model,
       root: base,
-      // 活动根接缝（原 D19-b 稳定段动态槽退役,2026-11-23 路线一）：workDir 行静态化后仅喂轮边界
+      // 活动根接缝（2026-11-23 路线一）：workDir 行静态化后仅喂轮边界
       // 环境事实巡检（翻转→链尾 env 行尾追,前缀缓存零重写）;与 exec cwd / glob 锚同源（safety 单点）
       activeRoot: () => this.safety.activeRoot,
       // 数据域事实行（2026-11-23 用户裁定）：workspace+data 双地址+内容清单进稳定段（channels 域缺席）
@@ -951,7 +951,7 @@ export class Harness {
       ...(this.stableOutputStyle ? { outputStyle: this.stableOutputStyle } : {}),
       ...(this.stableKind ? { kind: this.stableKind } : {}),
       ...(this.segmentDataDir !== undefined ? { dataDir: this.segmentDataDir } : {}),
-      containers: entityContainersLine(projectsRoot(), sunxContainerDir(), channelsContainerDir(), sunxGroupsDir()),
+      containers: entityContainersLineAssembled(),
       contextRoot: this.context.root,
     });
   }

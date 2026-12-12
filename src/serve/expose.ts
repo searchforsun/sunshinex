@@ -43,9 +43,8 @@ export function verifyExposeToken(candidate: string, token: string): boolean {
 }
 
 /** 读 expose-state.json；无文件（未启用过）返回 undefined；损坏 JSON（断电/强杀半写档）**同样**
- *  返回 undefined——坏档语义等同未启用（与 daemon.readExposeToken 同口径），不抛 SyntaxError。
- *  终审 P1 波：此前坏档直接抛——restore()（daemon 启动路径同步）崩启动、enable()（void 异步链）
- *  成 unhandled rejection，用户陷入「启动即崩、须手删档」死循环（回归钉 expose.test.ts +
+ *  返回 undefined——坏档语义等同未启用（与 daemon.readExposeToken 同口径），不抛 SyntaxError
+ *  （坏档抛错会让 daemon 启动路径崩在 restore、异步链成 unhandled rejection；回归钉 expose.test.ts +
  *  daemon.expose.test.ts ⑧）。catch 面取宽：SyntaxError 之外含读档竞态（exists 后被删/无权限），
  *  一律按「读不到有效档」降级 */
 export function loadExposeState(dataDir: string): ExposeState | undefined {
@@ -240,8 +239,8 @@ export class ExposeManager {
   private failTimes: number[] = [];
   private restartTimer: NodeJS.Timeout | null = null;
   /** 隧道注册超时（反馈轮 2026-11-30「一直启动不成功」）：spawn 后 URL 久候不至（cloudflared 已连
-   *  edge 但注册挂起——真机瞬态实测）则按一次失败计，走既有退避重启/连崩 failed 循环，UI 面从
-   *  「正在启动」永悬挂变为可见失败+自动重试 */
+   *  edge 但注册挂起——真机瞬态实测）则按一次失败计，走既有退避重启/连崩 failed 循环——
+   *  避免 UI 面「正在启动」永悬挂，失败可见+自动重试 */
   private registrationTimer: NodeJS.Timeout | null = null;
   private readonly registrationTimeoutMs: number;
   /** 429 限流态与自动重试旗（反馈轮 2026-11-30）：限流退出/超时杀均走 10 分钟慢重试,不计崩溃窗口 */

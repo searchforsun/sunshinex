@@ -12,8 +12,7 @@ import { openExternalUrl } from '../ui-util';
  * 历史栈导航(back/forward 走 urls[index]),iframe 语义保持:key=url#nonce 强制重挂(刷新/
  * 导航均重载)、sandbox 四值、title=active。外开 window.open(_blank+noopener)。
  * G14.2xx 浏览器原生标签形:页内导航/取到页名经 onMeta 回写标签 params(url/pageTitle)——
- * 标签条标题与判重键随页演进(多 Web 标签并存,每标签显网页名);G14.158 宽度比/适应窗口
- * 控件退役(与缩放 −/%/+ 重复,后者即浏览器原生缩放)。
+ * 标签条标题与判重键随页演进(多 Web 标签并存,每标签显网页名)。
  * G14.2xx 自由尺寸(设备模拟形,用户裁定):工具行 ⇄ 钮开/关——开=iframe 按「宽 × 高」px 定渲染
  * 视口,缩放下拉(适应窗口=等比缩到面板内/50%~200%)整体缩放(浏览器设备模拟同构);
  * 关=流式宽 + 缩放 −/%/+。
@@ -79,8 +78,8 @@ export const WebTab = memo(WebTabImpl, sameWebTabData);
 
 function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, partition }: WebTabProps): JSX.Element {
   // 内置浏览器融合(M1,2026-11-01 用户裁定「自由使用浏览器,插件打开的也是普通页签」):
-  // root 在场(会话绑定档)=Electron webview **真实嵌入页面**——点击/输入/滚轮原生,截屏映射
-  // 画布退役;root 缺省(欢迎页裸开)=纯 iframe 形态不变。自动化(M2)经壳内 CDP facade 附加
+  // root 在场(会话绑定档)=Electron webview **真实嵌入页面**——点击/输入/滚轮原生;root 缺省
+  // (欢迎页裸开)=纯 iframe 形态不变。自动化(M2)经壳内 CDP facade 附加
   // 同一 webview,模型打开的页签=用户眼前的页签
   const builtin = root !== undefined;
   const wvRef = useRef<WvElement | null>(null);
@@ -174,10 +173,9 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
   /** scale 计算入参镜像(propsRef 手法,activeRef 同款):RO 回调读 ref 免闭包陈旧 */
   const scaleInputsRef = useRef({ deviceMode, deviceW, deviceH, devFit, devZoom });
   scaleInputsRef.current = { deviceMode, deviceW, deviceH, devFit, devZoom };
-  /** 视口缩放直写(2026-11-04 用户实测「从最小宽度放大延迟/宽间隙」根修):原链 RO→setWrapSize→
-   *  React 提交——React 18 非事件上下文更新走 Scheduler 宏任务,提交可落 paint 后,连续拖宽下
-   *  scaler 每帧慢一拍=盒子滞后边界(宽侧栏时 scaler 高度约束尺寸不随宽变,故「顺滑」无感;
-   *  从最小宽度放大时盒子逐帧膨胀,滞后即宽间隙)。现 RO 回调(paint 前阶段)与测量同帧直写 DOM。
+  /** 视口缩放直写(2026-11-04 用户实测「从最小宽度放大延迟/宽间隙」根修):RO 回调(paint 前阶段)
+   *  与测量同帧直写 DOM——经 React 提交会走 Scheduler 宏任务、可落 paint 后,连续拖宽下 scaler
+   *  每帧慢一拍=盒子滞后边界(宽间隙)。
    *  zoom 契约:gBCR 视觉 px /zoomScale 落本地,再减 wrap 8px×2 padding(=contentRect 口径) */
   const applyScale = (): void => {
     const wrap = wrapRef.current;
@@ -484,8 +482,8 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
         >
           <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>
-        {/* 2026-11-07 用户裁定:−/%/+ webview 内容缩放钮撤下——非自由尺寸=侧栏真实尺寸无缩放;
-            缩放语义单点收敛到自由尺寸行的「倍率」下拉(视口显示倍率,不改页内 ppi) */}
+        {/* 缩放语义单点=自由尺寸行的「倍率」下拉(视口显示倍率,不改页内 ppi);非自由尺寸=
+            侧栏真实尺寸无缩放 */}
         <div className="sx-web-url-box">
           <Lock size={14} strokeWidth={1.75} aria-hidden="true" />
           <input

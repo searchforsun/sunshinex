@@ -19,9 +19,8 @@ const LIVE_THROTTLE_MS = 100;
 
 /**
  * 4A-5 侧栏 recentVersion bump 判据(纯函数,单测直测):仅主链 run 起跑/收束(model-start/done
- * 且 payload.subagent 缺席)才刷侧栏——G14.52 口径收窄。背景:子 Reactor 的起停帧原样并入本会话流,
- * 旧实现照单 bump=每个 recentVersion 递增都重渲染 App 壳(侧栏+全树),后台任务高频起停即持续白渲;
- * 子智能体起停不改变会话行运行圆点(G14.2xx 运行态只认主链帧),不刷无副作用。
+ * 且 payload.subagent 缺席)才刷侧栏——G14.52 口径收窄。子智能体起停不改变会话行运行圆点
+ * (G14.2xx 运行态只认主链帧),不刷无副作用。
  */
 export function shouldBumpRecentVersion(e: SessionEvent): boolean {
   if (e.type !== 'model-start' && e.type !== 'done') return false;
@@ -96,8 +95,8 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
         deps.setProjection((p) => {
           let { board, delegations, teams, team } = p;
           for (const it of items) {
-            // 终审 Important 修:切换后窗尾 drain 的陈会话事件弃用——切会话不清队,无标签则 A 的事件
-            // 套进 B 的板(D34 串态收口破口);按 flush 时当前会话过滤,陈帧丢弃(权威态重播种自愈)
+            // 切换后窗尾 drain 的陈会话事件弃用——切会话不清队,无标签则 A 的事件套进 B 的板(D34 串态);
+            // 按 flush 时当前会话过滤,陈帧丢弃(权威态重播种自愈)
             // 2026-11-07「辅助投影挂主对话下」:本会话帧+本主会话的 side 会话帧都并入投影
             if (it.sessionId !== deps.sessionRef.current && deps.sideParentRef.current.get(it.sessionId) !== deps.sessionRef.current) continue;
             const e = it.e;
@@ -143,31 +142,26 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
         // G14.2xx 运行态按会话记:任一会话起跑点亮其行;收束只熄自己(跨会话切换/恢复不误熄不卡转圈)
         // 后台任务(子智能体)帧不计会话运行态（2026-11-25 用户裁定「后台任务执行中,不是主 agent
         // 执行,不应该显示运行中图标」）:子 Reactor 的 model-start/done 经 subagent.onEvent 原样
-        // 并入本会话流（payload.subagent 标记）——旧实现照单点亮/熄灭侧栏转圈,后台任务跑起来
-        // 主会话就假运行。运行态只认主链帧(payload.subagent 缺席)
+        // 并入本会话流（payload.subagent 标记）。运行态只认主链帧(payload.subagent 缺席)
         const subFrame = typeof e.payload?.subagent === 'string';
-        // 4A-5 子智能体隔离:recentVersion bump 收窄到主链起跑/收束(G14.52 原口径含子智能体帧=
-        // 每次 bump 即 App 壳全树重渲染,后台任务起停风暴下侧栏持续白渲)——判据单点 shouldBumpRecentVersion
+        // 4A-5 recentVersion bump 判据单点 shouldBumpRecentVersion(口径见其 JSDoc)
         if (shouldBumpRecentVersion(e)) setRecentVersion((v) => v + 1);
         if (e.type === 'model-start' && !subFrame) setRunningIds((s) => (s.has(sessionId) ? s : new Set([...s, sessionId])));
         else if ((e.type === 'done' || e.type === 'error') && !subFrame) setRunningIds((s) => (s.has(sessionId) ? new Set([...s].filter((x) => x !== sessionId)) : s));
         if (sessionId !== sessionRef.current) {
-          // G14.29 辅助会话帧:只投旁路聊天流。
           // 2026-11-07 用户裁定「辅助投影挂主对话下」:本主会话名下 side 会话的板/委派/子智能体
-          // 帧不再在此截返——继续走主投影管线(下方队列按 sideParentRef 过滤并入);仅
+          // 帧继续走主投影管线(下方队列按 sideParentRef 过滤并入);仅
           // 非本主会话名下的他会话帧在此丢弃
           if (typeof e.payload?.subagent !== 'string') sideSinksRef.current.get(sessionId)?.current?.on(e, seq);
           if (deps.sideParentRef.current.get(sessionId) !== sessionRef.current) return;
-          // 2026-11-07 严重泄漏修:side 穿透帧只允许进板/委派/子智能体投影管线(下方 team-/task-/
-          // delegation-/agent-message/subagent 分支),绝不落主聊天 sink(此前漏判=辅助会话的
-          // 运行/消息渲染进主会话流)。投影分支消化完的帧经末尾此旗截停
+          // side 穿透帧只允许进板/委派/子智能体投影管线(下方 team-/task-/delegation-/agent-message/
+          // subagent 分支),绝不落主聊天 sink——辅助会话的运行/消息不得渲染进主会话流。
+          // 投影分支消化完的帧经末尾此旗截停
           sidePassthrough = true;
         }
         if (e.type === 'bg-task') {
           // 面板按打开会话隔离（2026-11-25 用户报障「后台任务还是可以看到,会话没有隔离吗」）:
-          // bg-task 直播只收当前打开会话——旧实现不分会话 upsert,他会话的启动帧混进本会话面板,
-          // 且该帧的终态只会落在它自己的会话面板（切回来 GET 播种也挡不住后续帧回灌）,一条
-          // running 行常驻并持续走秒;真值面=切会话/开签 GET /session/:id/tasks 播种
+          // bg-task 直播只收当前打开会话,他会话帧不进本面板;真值面=切会话/开签 GET /session/:id/tasks 播种
           if (sessionId === sessionRef.current) setBgTasks((rows) => applyBgTaskEvent(rows, e));
           return;
         }
@@ -216,8 +210,7 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
           throttles.acts.push({ sessionId, fold: (a) => applyAgentEvent(a, e) });
           return;
         }
-        // side 穿透帧到此必已被投影分支消化(team-/task-/delegation-/agent-message/subagent
-        // 之外无板语义),不投主聊天 sink——辅助会话消息/运行不得渲染进主会话流
+        // side 穿透帧到此必已被投影分支消化(口径见上方置旗处),不投主聊天 sink
         if (sidePassthrough) return;
         chatSinkRef.current?.on(e, seq);
       },

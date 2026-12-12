@@ -1,9 +1,8 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Archive, ArchiveRestore, Bot, Check, ChevronDown, Clock, Cloud, Code2, Copy, Folder, GitBranch, GitCompare, Layers, ListTodo, MailOpen, MessagesSquare, Monitor, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, Server, SquareTerminal, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, Bot, Check, ChevronDown, Cloud, Code2, Copy, GitCompare, ListTodo, MailOpen, MessagesSquare, Monitor, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, SquareTerminal, UsersRound } from 'lucide-react';
 import { icons as vscodeIcons } from '@iconify-json/vscode-icons';
 import { t } from '../../i18n';
-import { editorIconCached, editorIconPut, isRemoteExpose, OPEN_DEFAULT_KEY, shortLocalTime } from '../../ui-util';
+import { editorIconCached, editorIconPut, isRemoteExpose, OPEN_DEFAULT_KEY } from '../../ui-util';
 import { isRemoteRoot, parseRemoteRoot } from '../../root-scheme';
 import { SESSION_KIND_SUNX } from '../../connection';
 import type { Connection } from '../../connection';
@@ -12,14 +11,12 @@ import type { NavControls } from '../../nav-history';
 import { NavButtons } from '../../NavButtons';
 import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 import { SessionRowMenu } from '../../components/session-row-menu';
-import { CardCopy, RemoteStatusBadge } from '../../components/project-row-ui';
+import { TitleMetaCard } from './chat-topbar-title-card';
 import { isSeenHydrated, loadSeenMap, markSeenHydrated, persistSeenMap, stampSeen, suppressAutoSeen } from '../../sidebar/project-menu-util';
 import type { PinEntry } from '../../sidebar/pin-store';
 import { COPY_RESET_MS } from '../../use-copy-feedback';
 import { isTouchMode } from '../../touch-hover';
-import { zoomScale } from '../../ui-zoom';
 import { swrGet } from '../../swr-cache';
-import { readUsageStats } from '../../usage-stats';
 import { usePopOutsideClose } from '../../use-pop-outside-close';
 
 /** 会话顶栏(D32 第六批批F-3 自 Chat.tsx 平移,行为零变化):标题(空/改/显三态,点击重命名)
@@ -27,10 +24,9 @@ import { usePopOutsideClose } from '../../use-pop-outside-close';
  *  批F-7d:ChatDynButtons 自宿主整迁本文件(唯一消费方,值回引环消解)。 */
 
 /** G14.177 顶栏动态计数按钮(待办/任务/后台任务):转圈图标+数量;点击开对应页签。
- *  G14.213 原子化三改:①仅运行中显示(轮次收束即隐,待办是否完结无关);②侧栏展开不再隐藏
- *  (挂载点去掉 collapsed 门);③幽灵钮化——无底色。
- *  G14.2xx 用户裁定:常显(旧「顶栏 hover 浮现」退役);三钮图标统一灰色转圈(待办钮的绿对号
- *  退役——对号读作「已完成数」与计数语义相反;todoActive 本就是 in_progress+pending 之和) */
+ *  G14.213 原子化:①侧栏展开不再隐藏(挂载点去掉 collapsed 门);②幽灵钮化——无底色。
+ *  G14.2xx 用户裁定:常显;三钮图标统一灰色转圈(对号读作「已完成数」与计数语义相反,
+ *  todoActive 本就是 in_progress+pending 之和) */
 export type DynBlockKind = 'todo' | 'plan' | 'task' | 'bgcmd' | 'bgagent';
 export interface DynBlock {
   kind: DynBlockKind;
@@ -51,8 +47,7 @@ const DYN_META: Record<DynBlockKind, { label: string; icon: typeof ListTodo; tab
 };
 
 /** 顶栏动态信息块(2026-11-11 用户裁定改版):最近两轮(中断轮额外回溯)每类「最后生效块」的终态——
- *  图标=对应页签前缀图标,状态=运行中(转圈)/完成(✓)/中断·跳过(⊘);0 不显示;点击开对应页签。
- *  旧「运行中才显、收束即隐」行为退役 */
+ *  图标=对应页签前缀图标,状态=运行中(转圈)/完成(✓)/中断·跳过(⊘);0 不显示;点击开对应页签 */
 function ChatDynButtons({ blocks, onOpenTab }: {
   blocks: readonly DynBlock[];
   onOpenTab?: (type: 'tasks' | 'agents' | 'bgtasks' | 'plans' | 'subagents') => void;
@@ -791,115 +786,4 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
  *  SessionHoverCard(名/群组/聊天 id/远程设备两行+状态标/工作区路径/分支/轮步[用量开关]/建档)。
  *  fixed 左对齐锚下(侧栏卡是右缘贴挂+垂直居中,本卡随顶栏锚行);transform 复位走
  *  .sx-sess-card.sx-title-meta-pop(双类压回,单类会被 .sx-sess-card 声明序反杀)。 */
-function TitleMetaCard(props: {
-  readonly pos: { x: number; y: number };
-  readonly label: string;
-  readonly meta: {
-    rootPath?: string;
-    remotePath?: string;
-    branch?: string;
-    runs?: number;
-    steps?: number;
-    createdAt?: string;
-    group?: string;
-    hostName?: string;
-    deviceAddr?: string;
-    deviceState?: RemoteHostState;
-    chatTitle?: string;
-  } | null;
-  readonly isChannelChat: boolean;
-  readonly chatId?: string;
-  readonly onEnter: () => void;
-  readonly onLeave: () => void;
-}): JSX.Element {
-  const m = props.meta;
-  // 固定宽 280(2026-12-10 用户裁定「应该固定宽度,应用放不下时才缩窄」——侧栏悬浮卡同口径
-  // Math.max(120, min(280, 可用宽))):锚在标题左缘、向右铺,可用宽=视口−锚 x 坐标−右留白;
-  // 窗口窄到放不下才等比缩,下限 120
-  const z = zoomScale();
-  const avail = (window.innerWidth - props.pos.x - 12) / z;
-  const width = Math.max(120, Math.min(280, avail));
-  const remote = m?.rootPath !== undefined && m.rootPath !== '' && isRemoteRoot(m.rootPath);
-  const hostLabel = m?.hostName !== undefined && m.hostName !== '' ? m.hostName : t('Remote workspace', '远程工作区');
-  const usageOn = readUsageStats();
-  const stats: string[] = [];
-  if (usageOn && m?.runs !== undefined) stats.push(t(`${m.runs} run${m.runs === 1 ? '' : 's'}`, `${m.runs} 轮`));
-  if (usageOn && m?.steps !== undefined) stats.push(t(`${m.steps} step${m.steps === 1 ? '' : 's'}`, `${m.steps} 步`));
-  const chatId = props.chatId;
-  return createPortal(
-    <div className="sx-sess-card sx-title-meta-pop" style={{ left: props.pos.x / z, top: props.pos.y / z, width }} onMouseEnter={props.onEnter} onMouseLeave={props.onLeave}>
-      <div className="sx-sess-card-name">
-        {props.label}
-        <CardCopy text={props.label} label={t('Copy session name', '复制会话名')} />
-      </div>
-      {m?.group !== undefined && m.group !== '' && (
-        <>
-          <div className="sx-sess-card-divider" role="separator" />
-          <div className="sx-sess-card-path">
-            <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{m.group}</span>
-          </div>
-        </>
-      )}
-      {props.isChannelChat && (m?.chatTitle ?? chatId) !== undefined && (m?.chatTitle ?? chatId) !== '' && (
-        <>
-          <div className="sx-sess-card-divider" role="separator" />
-          <div className="sx-sess-card-path" data-tip={m?.chatTitle ?? chatId}>
-            <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{m?.chatTitle ?? chatId}</span>
-            {/* 聊天名缺席只剩 id 时才出复制钮(侧栏卡同口径:有名字时复制在会话名/菜单) */}
-            {m?.chatTitle === undefined && chatId !== undefined && chatId !== '' && (
-              <CardCopy text={chatId} label={t('Copy chat ID', '复制聊天 ID')} />
-            )}
-          </div>
-        </>
-      )}
-      {remote && (
-        <>
-          <div className="sx-sess-card-divider" role="separator" />
-          <div className="sx-sess-card-row">
-            <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{hostLabel}</span>
-            {m?.deviceState !== undefined && <RemoteStatusBadge state={m.deviceState} title={m.deviceAddr} />}
-          </div>
-          {m?.deviceAddr !== undefined && m.deviceAddr !== '' && (
-            <div className="sx-sess-card-row">
-              <Server size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>{m.deviceAddr}</span>
-            </div>
-          )}
-        </>
-      )}
-      {m?.rootPath !== undefined && m.rootPath !== '' && (
-        <>
-          <div className="sx-sess-card-divider" role="separator" />
-          <div className="sx-sess-card-path">
-            <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{remote ? (m.remotePath ?? m.rootPath) : m.rootPath}</span>
-            <CardCopy text={m.rootPath} label={props.isChannelChat ? t('Copy workspace path', '复制工作区路径') : t('Copy project path', '复制项目地址')} />
-          </div>
-        </>
-      )}
-      {m?.branch !== undefined && m.branch !== '' && (
-        <div className="sx-sess-card-row">
-          <GitBranch size={14} strokeWidth={1.75} />
-          <span>{m.branch}</span>
-          <CardCopy text={m.branch} label={t('Copy branch name', '复制分支名')} />
-        </div>
-      )}
-      {stats.length > 0 && (
-        <div className="sx-sess-card-row">
-          <Layers size={14} strokeWidth={1.75} />
-          <span>{stats.join(' · ')}</span>
-        </div>
-      )}
-      {m?.createdAt !== undefined && (
-        <div className="sx-sess-card-row">
-          <Clock size={14} strokeWidth={1.75} />
-          <span>{t(`created ${shortLocalTime(m.createdAt)}`, `创建于 ${shortLocalTime(m.createdAt)}`)}</span>
-        </div>
-      )}
-    </div>,
-    document.body,
-  );
-}
+

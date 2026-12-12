@@ -225,10 +225,10 @@ export function Mermaid({
    *  多退 LIVE_RETREAT_MAX_LINES 行(token 多行中,半截末行是最常见失败因)。同源去重免重渲;不报 onStatus(草稿期动作钮本就
    *  不挂)。全文成图单槽写缓存(旧槽即删,零污染):闭合时块由尾块迁头块重挂载,初始态命中缓存
    *  即零闪替换。
-   *  状态机与 token 解耦(2026-10-30 用户报障「每次只渲染一段、不往下长」根修):首版以 chart 为
-   *  effect 依赖,每个 token 都清理上一实例——在途 render(几十到上百 ms)结果一律被丢,连续流式下
-   *  几乎每次试渲都被下一 token 作废,只在流停顿时偶尔成图。现改:在途渲染不受 token 打断(结果是
-   *  当前图的前缀,照样显示——单调生长);渲染/排程期间来的变化不打断,完成后按 chart 变化尾随再渲一次;
+   *  状态机与 token 解耦(2026-10-30 用户报障「每次只渲染一段、不往下长」根修):在途渲染不受
+   *  token 打断(以 chart 为 effect 依赖会让每个 token 清掉上一实例——在途 render 几十到上百 ms
+   *  的结果一律被丢,连续流式下几乎每次试渲都被下一 token 作废;在途结果是当前图的前缀,照样显示
+   *  ——单调生长);渲染/排程期间来的变化不打断,完成后按 chart 变化尾随再渲一次;
    *  节流计时不随 token 重排;只有围栏闭合/卸载/主题换挡才终止在途 */
   const liveDoneRef = useRef<string | null>(null);
   const liveCachedKeyRef = useRef<string | null>(null);

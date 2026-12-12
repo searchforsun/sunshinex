@@ -53,10 +53,10 @@ export function receiptBody(t: BackgroundTask, againTool: string): string {
   return `${head}\n${readTail(t.outputFilePath, RECEIPT_TAIL_LINES)}`;
 }
 
+/** 板键：原生 id 直查（2026-12-08 统一 id 后旧档 task-tN 补前缀方言退役——task-stop/tasks
+ *  同款口径「旧档不迁移」,本面为该轮漏网残留 2026-12-12 全局普查对齐） */
 function boardKeyOf(boardTasks: Record<string, { id: string }>, rawId: string): string | undefined {
-  if (boardTasks[rawId] !== undefined) return rawId;
-  const m = /^task-(t\d+)$/.exec(rawId); // 旧档委派形态 task-tN → 板键 tN
-  return m !== null && boardTasks[m[1]] !== undefined ? m[1] : undefined;
+  return boardTasks[rawId] !== undefined ? rawId : undefined;
 }
 
 /** 共享校验（两钳制策略同源）：非负有限数，0 保留为窥视态 */

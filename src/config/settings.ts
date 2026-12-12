@@ -11,11 +11,9 @@ import { t, setLanguage, parseLanguage } from '../i18n';
  * - SUNSHINEX_DATA_DIR 亦不进本表：它是「整目录直指」的**开发与测试专用**重定向口（测试钉数据目录、CI 隔离运行时数据），
  *   留在用户配置面即诱导误用（多工作区共用一份 sessions/memory/runs/skills，记忆索引还会跨项目注入提示词），
  *   故只保留在环境变量面；用户级换盘一律走 projectsDir。
- * - model/baseUrl/modelSmall/modelMedium/modelLarge 五键已退役出本表（2026-10-28 spec §15，2026-10-29
- *   去兼容清理撤其专属指引面）：providers 列表成为模型配置唯一事实源；这些键如今与任何未知键同判
- *   （flatten 出通用未知键告警、不落槽）。SUNSHINEX_MODEL 系与 SUNSHINEX_BASE_URL 槽本身不退役——
- *   无 providers 的用户直 export 环境变量仍被 buildModel/OpenAIAdapter 读取（单模型形态），退役的只是
- *   「settings 键 → env 槽」的填充路径。
+ * - model/baseUrl/modelSmall/modelMedium/modelLarge 五键与任何未知键同判（flatten 出通用未知键告警、
+ *   不落槽）：providers 列表成为模型配置唯一事实源。SUNSHINEX_MODEL 系与 SUNSHINEX_BASE_URL 槽保留——
+ *   无 providers 的用户直 export 环境变量仍被 buildModel/OpenAIAdapter 读取（单模型形态）。
  * - 其余全部 SUNSHINEX_* 配置变量均语义化（含 shell 逃生口、全局约定覆盖与记忆管线参数）：settings.json 是配置的正名，环境变量不是配置的替代形态。
  */
 export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
@@ -101,7 +99,8 @@ interface SettingsDoc {
 }
 
 /**
- * 剥掉 JSONC 注释（行注释 `//`、跨行块注释）并容忍 UTF-8 BOM。
+ * 剥注释文本：剥掉 JSONC 注释（行注释 `//`、跨行块注释）并容忍 UTF-8 BOM（导出供 daemon 测试
+ * 复验注释保留式手术写产物;行为同 parseSettingsFile 内口径）。
  * 为什么容忍：MANUAL.md 的配置模板自带解释性注释（模板以 jsonc 呈现），解析口径必须与模板一致——
  * 否则「照抄模板」等于「启动即失败」，用户拿到的是一个位置坐标齐全却毫无头绪的开始。
  * 为什么逐字符状态机而不是正则：`//` 在字符串里是普通字符，baseUrl 的 `https://…` 首当其冲，
@@ -109,7 +108,6 @@ interface SettingsDoc {
  * 块注释按原样吞掉但保留其跨行数，使 JSON.parse 报错行号仍指向用户文件里的真实位置。
  * 尾随逗号不在容忍之列：仍按严格 JSON 报错（既有钉子用例覆盖），口径见 MANUAL.md。
  */
-/** 剥注释文本（导出供 daemon 测试复验注释保留式手术写产物;行为同 parseSettingsFile 内口径） */
 export function stripJsonComments(input: string): string {
   const src = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input; // 记事本另存为 UTF-8 会带 BOM
   let out = '';
@@ -154,8 +152,7 @@ export function stripJsonComments(input: string): string {
 /**
  * 解析单个 settings.json（D7 容错三态 + D8 版本守卫）：
  * - 文件缺失返回 null 静默跳过（没配就是没配，不是错误）
- * - JSONC 注释（行注释 `//`、跨行块注释）与 UTF-8 BOM 容忍：MANUAL.md 的配置模板自带解释性注释，
- *   解析口径必须与模板一致，否则照抄模板即启动失败；尾随逗号不在容忍之列，仍按严格 JSON 报错
+ * - 注释/BOM/尾随逗号口径见 stripJsonComments
  * - 畸形 JSON / 根非对象 / version 非 1 一律 fail-fast 抛错：静默降级会演变成「key 没生效」的排查泥潭，必须让用户看到
  * - 一切抛错 message 携带文件路径，入口层原样透出即可定位
  */
@@ -226,8 +223,7 @@ interface FlattenResult {
 }
 
 /**
- * 展平：语义键按映射表落槽（env 透传分组已退役,2026-11-22 裁定——settings.json 不再能直设
- * SUNSHINEX_* 环境变量,语义键 + 真实环境变量两条路保留）。
+ * 展平：语义键按映射表落槽（env 透传分组退役口径见文件头注）。
  * - 槽值统一 String() 归一：contextWindow 数字与数字字符串等价，process.env 是字符串世界。
  * - 未知语义键 / 值类型非 string|number：告警并忽略，不致命；stderr 输出属入口层职责，本层只产出数据。
  * - 空串（或纯空白）等价未配置：模板可用空串占位而不改变行为。
@@ -559,7 +555,7 @@ export function applySettings(filePath: string): ApplyResult {
   return { loaded, warnings };
 }
 
-/** 项目级 settings 路径：<root>/.sunshinex/settings.json（D4 两级层级；文件应入 .gitignore，env 块可含密钥） */
+/** 项目级 settings 路径：<root>/.sunshinex/settings.json（D4 两级层级；文件含密钥（providers/channels 内联）应入 .gitignore） */
 export function loadProjectSettings(root: string): string {
   return path.join(root, '.sunshinex', 'settings.json');
 }

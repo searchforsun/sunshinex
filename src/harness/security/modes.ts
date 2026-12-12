@@ -29,6 +29,6 @@ export const DESTRUCTIVE_COMMANDS = ['dd', 'fdisk', 'shutdown', 'reboot', 'power
 /** 下载执行管道模式：curl/wget 输出直接交 shell 执行 */
 export const DESTRUCTIVE_PIPE = /\b(?:curl|wget)\b[^|]*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b/;
 
-/** 旧档/别名兼容层已摘除（2026-10-24 用户裁定「不要有兼容逻辑,旧会话记录可以删」）：
+/** 档位回放口径（2026-10-24 用户裁定「不要有兼容逻辑,旧会话记录可以删」）：
  *  meta 旁车 mode 回放只认现值三档,旧值/未知回落缺省档+warn（daemon.ts 装载序）,沿 MANUAL-GUI
  *  「不保旧档」开发期先例;'plan' 是流程标记非档,照写不照回——arm 不跨重启（spec §5.2）。 */

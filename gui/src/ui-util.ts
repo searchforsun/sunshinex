@@ -544,3 +544,15 @@ export function openSettingsPane(pane: string): void {
 export function isWinAbs(p: string): boolean {
   return /^[A-Za-z]:[\/]/.test(p) || p.startsWith('\\');
 }
+
+/** 模型显示名(G12 二轮,自 EntryViews 中性外提——模型命名语汇归 util 叶):剥 provider 前缀
+ *  ——'openai/gpt-5.2' → 'gpt-5.2'(id 全文留 title);空值回落「默认模型」 */
+export function baseModelName(id: string | undefined): string {
+  if (id === undefined || id === '') return t('default model', '默认模型');
+  return pathBasename(id);
+}
+
+/** 固定定位弹层菜单 z（session-row-menu/TabStrip 新签弹层两站点单点）：CSS 层级梯（抽屉 95/窗控 90/
+ *  模态 120）之上的 fixed 菜单层——高于模态不取（弹层菜单不遮模态），取 200 兜住浮窗抽屉与
+ *  fixed 簇全部组合。D75 命名常量先例同径 */
+export const FIXED_MENU_POP_Z = 200;

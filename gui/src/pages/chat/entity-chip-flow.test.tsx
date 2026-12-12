@@ -12,10 +12,11 @@ import {
   setEntityOpenHandler,
   setKnownSlashCommands,
   type EntityRef,
-} from './entity-ref';
+} from '../../components/entity-ref';
 import { ComposerCard } from '../../composer/ComposerCard';
 import { ComposerPlusPanel } from '../../composer/ComposerPlusPanel';
 import { SubagentsTab } from '../../tabs/InsightTabs';
+import type { Connection } from '../../connection';
 
 afterEach(() => {
   cleanup();
@@ -266,6 +267,8 @@ describe('entity chip rendering & interactions', () => {
     Element.prototype.scrollIntoView = scrollSpy;
     const { container } = render(
       <SubagentsTab
+        conn={{ taskStop: () => Promise.resolve(), sessionInterrupt: () => Promise.resolve() } as unknown as Connection}
+        sessionId="s1"
         rows={[
           { key: 'sync-key-1', name: '同步探索', origin: 'sync', status: 'done', ts: 100, endedAt: 200 },
           { key: 'task_async_1', name: '异步审查', origin: 'async', status: 'done', ts: 150, endedAt: 250 },

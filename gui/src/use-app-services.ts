@@ -148,8 +148,7 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
   const services = useMemo<TabServices>(
     () => ({
       board: projection.board, delegations: [...projection.delegations], team: [...projection.team], teams: projection.teams, onStopTask: stopTask, onTabMeta, onActivateTab,
-      // 4A-5:agentActivities 移出 services(见 mergedAgentActivities;'agent' 页签经 Context 订阅)——
-      // 子智能体桶整替不再换 services 身份,全部页签体的 memo 比较不再被打穿
+      // agentActivities 不在此表(经 AgentActivitiesContext 下发,见上方 mergedAgentActivities 注)
       todos: [...projection.sessionTodos], onTodoBatches: setTodoBatches,
       // 待办=权威播种+转录派生合并后**按标题跨轮归并**（2026-11-25「一个待办跨多轮」:
       // 同标题更新收敛同一待办，首写 key/ts 落定；末位=最近更新的待办）

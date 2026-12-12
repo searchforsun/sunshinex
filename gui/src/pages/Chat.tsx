@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { SESSION_KIND_SUNX } from '../connection';
 import type { ReactNode } from 'react';
-import { Eye, NotebookPen, ShieldCheck, Unlock } from 'lucide-react';
 import { ImageLightbox } from '../ImageLightbox';
 import { initialChatState } from '../chat-reducer';
 import type { ChatState } from '../chat-reducer';
@@ -42,19 +41,19 @@ import { useChatSeenArchive } from './chat/use-chat-seen-archive';
 import { useChatTerminalDock } from './chat/use-chat-terminal-dock';
 import { useCollapseTransition } from '../use-collapse-transition';
 import { expandFileRefs, expandRefContents, hasMentionTokens, renderMentionSpans, slashTokenAt } from './chat/mention';
-import { expandEntityRefs, entityRefOfRefItem, insertEntityPick, type EntityRef } from './chat/entity-ref';
+import { expandEntityRefs, entityRefOfRefItem, insertEntityPick, type EntityRef } from '../components/entity-ref';
 import { filterAtEntities, setSlashIconResolver, type AtEntityRow } from './chat/mention';
-import { useSessionPicks } from '../composer/use-session-picks';
+import { atEntitiesOf, useSessionPicks } from '../components/use-session-picks';
 export { atomicRange, expandFileRefs, fileHit, FilePalette, hasMentionTokens, rankFileHits, rebuildPickTokens, RefTokenChip, renderMentionSpans, renderUserMd, slashTokenAt, splitBrowserFences, splitMentionTokens, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt } from './chat/mention';
 export type { MentionToken, TokenGuardVerdict } from './chat/mention';
 export { buildMdComponents, buildUserMdComponents, keepUrl, mdComponentsPlain, MermaidBlock, MD_REMARK_PLUGINS, MD_REHYPE_PLUGINS, MarkdownCached, renderMdCached } from './chat/md-render';
 import { DirResolverContext, MdImageContext, MdImageKeyContext } from './chat/md-render';
 export { useDirResolver } from './chat/md-render';
-export { baseModelName, ChatEntryView, CollapsibleBubble, ThinkingEntryView } from './chat/EntryViews';
+export { ChatEntryView, CollapsibleBubble, ThinkingEntryView } from './chat/EntryViews';
 import { useWorkspaceFiles } from './chat/use-workspace-files';
 import type { AskPick } from './chat/PendingCards';
-import type { RefItem } from './chat/ref-palette';
-import { expandRefNames, refPanelItems as buildRefPanelItems, unknownRefTokens } from './chat/ref-palette';
+import type { RefItem } from '../ref-palette';
+import { expandRefNames, refPanelItems as buildRefPanelItems, unknownRefTokens } from '../ref-palette';
 import { useQueue } from './chat/use-queue';
 import { useComposerKeys } from './chat/use-composer-keys';
 import { ChatComposerDock } from './chat/chat-composer-dock';
@@ -63,7 +62,7 @@ import { RENDER_WINDOW_MAX } from './chat/MessageList';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { useChatNotify } from './chat/use-chat-notify';
 import { LiveChangesContext, TurnLatestContext } from './chat/use-live-changes';
-import { useChatRefEntries } from './chat/use-chat-ref-entries';
+import { useChatRefEntries } from '../components/use-chat-ref-entries';
 import { useChatChanges } from './chat/use-chat-changes';
 import { TurnUndoContext, makeTurnUndoApi } from './chat/turn-undone-context';
 import { useChatLocate } from './chat/use-chat-locate';
@@ -77,12 +76,6 @@ import type { ComposerEnv } from './chat/edit-composer';
 
 
 
-/** G14.133 权限档统一图标(pill 与菜单同源——静态 Hand 两套渲染退役;权限档改名对齐后端):
- *  plan=NotebookPen / read-only=Eye / acceptEdits=ShieldCheck / full-access=Unlock(2026-11-03:plan 换 NotebookPen——原 ListTodo 与待办图标撞车,用户裁定换掉) */
-export function ModeIcon({ mode, size = 13 }: { mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan'; size?: number }): JSX.Element {
-  const Icon = mode === 'plan' ? NotebookPen : mode === 'read-only' ? Eye : mode === 'acceptEdits' ? ShieldCheck : Unlock;
-  return <Icon size={size} strokeWidth={1.75} aria-hidden="true" />;
-}
 
 
 
@@ -304,10 +297,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     teams,
     onTodoBatches,
   });
-  // 2026-10-26 滚动卡点修复:runFooter 投影引用稳定化——此前逐渲染 new Map,组级 memo 比较器恒失配,
-  // 轮询/流式重渲染把整个可见窗 600 条全量重建(滚动中撞上=「鼠标失灵」式冻结);浅等复用旧 Map,
-  // 配对真变(段收口/封条)才换身份。4B-1 冻结化(useRunFooterOfStable):流式 token/thinking 帧
-  // 连 O(map) 扫描都免——依赖=[结构键, status, 末个 run 条引用],done/runmeta 翻面才重算
+  // runFooter 投影引用稳定化(useRunFooterOfStable,口径见 use-chat-derived):流式 token/thinking
+  // 帧零重算——依赖=[结构键, status, 末个 run 条引用],done/runmeta 翻面才重算
   const runFooterByEntry = useRunFooterOfStable({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen, status: chat.status });
 
   /** 回退/派生轮寻址簇(fork 序位/rewind 操作面/轮次 checkpoint 通道)收口 use-chat-undo(D62 批I) */
@@ -426,27 +417,10 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     [bgTasks],
   );
 
-  /** 2026-12-09 @ 面板实体候选（用户裁定「@ 也能显示会话,后台命令,任务」；子智能体与团队由
-   *  $/# 承载不入 @）：会话域(use-session-picks 共享聚合)+后台命令+板任务 */
+  /** @ 面板实体候选：会话域(use-session-picks 共享聚合)+后台命令+板任务——桶排单点 atEntitiesOf
+   *  （与＋面板/辅助对话草稿同源；子智能体与团队由 $/# 承载不入 @） */
   const sessionPicks = useSessionPicks(conn, journalId);
-  const atEntities = useMemo<AtEntityRow[]>(() => {
-    // 2026-12-09 用户裁定「不要分太多组」:按组序桶排(项目→远程项目→SUNX[含群聊]→通道→
-    // 后台命令→团队任务),桶内保持最近活动序——@ 面板分组断行连续,不因域交错拆成多段
-    const rows: AtEntityRow[][] = [[], [], [], [], [], []];
-    const bucketOf = (k: EntityRef['kind']): number =>
-      k === 'session' ? 0 : k === 'remote' ? 1 : k === 'sunx' || k === 'group' ? 2 : k === 'channel' ? 3 : k === 'bg' ? 4 : 5;
-    for (const it of sessionPicks ?? []) {
-      rows[bucketOf(it.ref.kind)].push({ ref: it.ref, label: it.ref.label, ...(it.source !== '' ? { sub: it.source } : {}) });
-    }
-    for (const r of bgTasks ?? []) {
-      if (r.kind === 'subagent') continue;
-      rows[4].push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
-    }
-    for (const t of Object.values(board?.tasks ?? {})) {
-      rows[5].push({ ref: { kind: 'board', id: t.id, label: t.title }, label: t.title });
-    }
-    return rows.flat();
-  }, [sessionPicks, bgTasks, board]);
+  const atEntities = useMemo<AtEntityRow[]>(() => atEntitiesOf(sessionPicks, bgTasks, board), [sessionPicks, bgTasks, board]);
   const onPickAtEntity = useCallback((row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(row.ref, {
       ...anchor,
@@ -728,13 +702,10 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
 
   /** 流区滚动:贴底跟随置态 + G14.213 容量守卫存档(短会话/mermaid 换渲等瞬时塌陷不记不删——
    *  防塌陷窗内杂散 scroll 把非贴底存档误清;贴底删档/非贴底记距底位)。
-   *  跟随闩三修(2026-10-31,实机探针两轮复现定案):释放只认真用户输入,距离+位移都不可信——
-   *  ①距离门会被同帧内容生长虚增(首版 <4 非对称闩之死:贴底写入被钳到旧 max,3ms 后流式再长
-   *  一行,dist 过 4px 一次 scroll 事件误释放,整轮跟随死);②位移门会被 Chromium 事件合并骗过
-   *  (二修之死:写入落点 scroll 与内容生长合并成一次派发,事件同时携带程序位移+dist 虚增)。
-   *  定案:scrollTop 命中 markProgBottom 登记值(ε=1.5)=程序位移不释放;距底 <4 重贴不变;
-   *  其余(用户滚轮——wheel 先行释放、拖条/刻度跳转/锚定回钉——真实位移且未登记)按距离放手。
-   *  跳底钮仍用 80 显隐(近底不闪钮)。 */
+   *  跟随闩释放只认真用户输入,距离+位移都不可信——距离门会被同帧内容生长虚增,位移门会被
+   *  Chromium 事件合并骗过(程序位移与内容生长合并派发)。定案:scrollTop 命中 markProgBottom
+   *  登记值(ε=1.5)=程序位移不释放;距底 <4 重贴不变;其余(用户滚轮——wheel 先行释放、拖条/
+   *  刻度跳转/锚定回钉——真实位移且未登记)按距离放手。跳底钮仍用 80 显隐(近底不闪钮)。 */
   const handleChatScroll = (e: { currentTarget: HTMLElement }): void => {
     const el = e.currentTarget;
     // 2026-11-18 落点固化:隐藏驻留座(display:none)期间浏览器钳位 scrollTop 也会派 scroll,

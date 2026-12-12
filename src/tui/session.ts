@@ -229,7 +229,7 @@ export class SessionController {
   /** 挂起的计划确认卡（/plan 流程,spec §4.3 重造=计划书全文+步骤清单）；confirmPlan 裁决后清除——
    *  公开 = 拆分件 approval 中断路径消费 */
   pendingPlan?: { name: string; path?: string; doc: string; items: string[] };
-  /** planFlow 裁决回填口（awaitApproval 接缝的宿主侧单点,confirmPlan 回填）；壳收尾清空防悬空 */
+  /** 计划审批裁决回填口（confirmPlan 回填）；壳收尾清空防悬空 */
   planDecide?: (d: { approved: boolean; mode?: 'acceptEdits' | 'full-access'; feedback?: string }) => void; // 公开 = 拆分件 commands-plan 回填消费（D52;2026-11-03 批准卡三选 +mode）
   /** 计划模式武装位（2026-11-03 无感化,serve planArmed 同构）：裸 /plan 武装（幂等可重复,任何状态
    *  可用）/plan off 或批准落档解除;armed 自然语言提交=read-only 覆盖在座的普通会话 run,exit_plan
@@ -302,7 +302,7 @@ export class SessionController {
     this.taskStats = { startedAt: Date.now(), startSteps: m.sessionSteps, startTokens: m.sessionTotalTokens - m.sessionChildTokens, startChildTokens: m.sessionChildTokens };
     this.taskStatsSuppressed = false;
     // 任务流收口锚点（D65 TUI 同族根修，2026-11-07）：任务起点建、closeTask/error 出口落定——
-    // /plan 挂卡重提等旧 run 收口由句柄承担（有界 2s），替代固定 30ms 睡眠窗的补丁式等待
+    // /plan 挂卡重提等旧 run 收口由句柄承担（有界 2s）
     let resolve: () => void = () => undefined;
     const promise = new Promise<void>((r) => { resolve = r; });
     this.flowSettle = { promise, resolve };
@@ -718,7 +718,7 @@ export class SessionController {
   }
 
   /** 内部 verbose 任务（/init）：fork 隔离执行——提示词不进会话链（§11 边界登记），终态零主链回写。
-   *  第三参 signal：planFlow 接缝显式传递（与 this.taskAbort 同源,签名对齐 PlanFlowSeams.runPlanningTask）;
+   *  第三参 signal：中止面显式传递（与 this.taskAbort 同源）;
    *  缺省回落 taskAbort——既有调用方零改动 */
   async runInternalTask(prompt: string, label: string, signal?: AbortSignal, images?: string[]): Promise<RunOutcome> { // 公开 = 拆分件 commands-plan 消费（D52）
     const ctx = this.runtime.harness.context;
@@ -1060,9 +1060,7 @@ export class SessionController {
       return;
     }
     if (cmd === '/skill') {
-      // 技能选择卡（spec 2026-11-04 §4.2 硬载退役改插入引用）：单选选定即回填 `/id ` 到输入框
-      // （用户补意图后提交——模型经清单+skill 工具软加载）
-      await this.skillFlow();
+      await this.skillFlow(); // 技能选择卡(口径见 skillFlow JSDoc)
       return;
     }
     if (cmd === '/archive') {
@@ -1231,7 +1229,7 @@ export class SessionController {
       // 挂卡期:新目标=放弃当前卡,中断后按新目标重新规划
       if (this.pendingPlan !== undefined) {
         this.interrupt();
-        await this.settleFlow(); // 旧 run 收口（有界）——句柄承担等待,替代固定 30ms 睡眠窗
+        await this.settleFlow(); // 旧 run 收口（有界）——句柄承担等待
       }
       if (this.state.status !== 'idle') {
         // 运行中(普通任务/调研轮):不中断在途工作,目标入队——收口经 armed 拦截转规划

@@ -162,7 +162,7 @@ export class SecurityGuard {
   /** 终端化审批注入（TUI/GUI 装配点）；传 undefined 即卸载回阶段一语义 */
   private readonly sessionDirAllows = new Set<string>();
 
-  /** 档位临时覆盖（planFlow 规划轮 read-only;enter/exit 配对,try/finally 由调用方保证）：
+  /** 档位临时覆盖（计划模式规划轮 read-only;enter/exit 配对,try/finally 由调用方保证）：
    *  判定面按覆盖值;轻量字段不重建 runtime,运行中模式切换本就 409/禁用,覆盖期无并发源（spec §4.1） */
   private override: PermissionMode | undefined;
   enterModeOverride(mode: PermissionMode): void { this.override = mode; }
@@ -171,7 +171,7 @@ export class SecurityGuard {
    *  活改在此窗口被遮蔽到 exitReadOnly,serve setMode 边界据此 busy 不放开 */
   get overrideActive(): boolean { return this.override !== undefined; }
 
-  /** 基档切换通道（spec §4.4 批准落档:planFlow 批准续段/宿主消费;Task8 审查裁定——只回执不实切被推翻）：
+  /** 基档切换通道（spec §4.4 批准落档:计划批准续段/宿主消费;Task8 审查裁定——只回执不实切被推翻）：
    *  运行中模式切换的 409 纪律由宿主保证（guard 判定面无并发写源） */
   setBaseMode(mode: PermissionMode): void { this.modeName = mode; }
 

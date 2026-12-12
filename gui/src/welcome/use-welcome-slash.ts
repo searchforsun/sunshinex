@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { filterCommands, type CmdItem } from '../CommandPalette';
-import { slashTokenAt } from '../pages/Chat';
-import { setKnownSlashCommands } from '../pages/chat/entity-ref';
+import { slashTokenAt } from '../mention-palette';
+import { setKnownSlashCommands } from '../components/entity-ref';
 import type { WelcomeComposerConn } from './welcome-conn';
 
 /** 欢迎页 / 命令面板数据簇（D62 批C，2026-11-07 自 WelcomeComposer 外提——行为零变化）：命令清单+技能

@@ -5,8 +5,8 @@ import { useDeveloperMode } from '../developer-mode';
 import { cmdDescOf } from '../CommandPalette';
 import { IMAGE_ACCEPT } from '../images';
 import { FileIcon } from '../file-icon';
-import { EntityChipIcon, type EntityRef } from '../pages/chat/entity-ref';
-import { useSessionPicks, type SessionPicksConn } from './use-session-picks';
+import { EntityChipIcon, type EntityRef } from '../components/entity-ref';
+import { useSessionPicks, type SessionPicksConn } from '../components/use-session-picks';
 
 /**
  * 「+」附加面板(G12 统一 composer):浮在输入卡上方、与卡同宽(absolute left/right 0,锚
@@ -411,7 +411,9 @@ export function ComposerPlusPanel({
           }}
         >
           <EntityChipIcon kind="cmd" />
-          <span className="sx-plus-name">{c.name}</span>
+          {/* 2026-12-11 用户裁定「+ 中的命令应该去掉 /,有图标了」:行显裸命令词(类型由 ⌘ 图标
+              表达;插入面仍用 c.name 原形,显示层单点剥斜杠,主对话/欢迎页/辅助对话/编辑卡全入口生效) */}
+          <span className="sx-plus-name">{c.name.replace(/^\//, '')}</span>
           <span className="sx-plus-desc">{cmdDescOf(c.name, c.desc)}</span>
         </button>
       ))}

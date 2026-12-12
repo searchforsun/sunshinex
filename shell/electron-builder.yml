@@ -20,16 +20,15 @@ extraResources:
   # daemon 双入口 esbuild CJS 束（H3-T2 build:app 产物）
   - from: ./build/app-dist
     to: app-dist
-  # 远程 server bundle（2026-12-07 安装包实测「远程通道初始化失败:bundle 缺失」根修）：daemon
-  # 拉起远程连接时按 launcher 解析链上传部署——装机落 resources/dist-remote，链上 ②resources
-  # 平铺位（app-dist 一级上溯）/③resourcesPath 直拼候选命中；shell:dist 前置 pnpm build 已产出
+  # 远程 server bundle：daemon 拉起远程连接时按 launcher 解析链上传部署——装机落
+  # resources/dist-remote，链上 ②resources 平铺位（app-dist 一级上溯）/③resourcesPath 直拼候选
+  # 命中；shell:dist 前置 pnpm build 已产出
   - from: ../dist-remote
     to: dist-remote
-  # cloudflared 内嵌二进制（反馈轮 2026-11-30「随安装包走,不下载」）：链上前置 ensure-vendor.mjs
-  # 保证四平台件在位（缺则官方源钉版本下载+sha256 校验）；装机落 resources/vendor/cloudflared——
-  # ExposeManager resolveVendorBinary 打包臂候选命中,零下载零弹窗
-  - from: ../vendor/cloudflared
-    to: vendor/cloudflared
+  # cloudflared 内嵌二进制「随安装包走,不下载」**按平台下放**——见下方 win/mac/linux 各自
+  # extraResources。此处不放：顶层条目对平台级是「追加」而非覆盖（app-builder-lib
+  # fileMatcher.js:250 先取顶层再并 platformSpecific），留在顶层等于全平台照拷——运行期
+  # cloudflaredVendorAsset 只按 process.platform 取一件，其余纯废料
   # node-pty 实目录装配（dist script 前置 scripts/prepare-pty-resource.mjs 生成；
   # pnpm symlink 解析在脚本内完成）。to 落 resources/node_modules/node-pty——
   # resources/app-dist/daemon.cjs 束内 require('node-pty') 沿 node_modules 上溯解析恰命中
@@ -53,10 +52,33 @@ extraResources:
 artifactName: sunshinex-${version}-${os}-${arch}.${ext}
 win:
   icon: assets/icon.ico
+  # 只带 Windows 件（resources/vendor/cloudflared 是 ExposeManager resolveVendorBinary 的打包臂
+  # 候选位;win 上只可能命中 cloudflared-windows-amd64.exe）
+  extraResources:
+    - from: ../vendor/cloudflared
+      to: vendor/cloudflared
+      filter:
+        - 'cloudflared-windows-amd64.exe'
   target:
     - target: nsis
       arch:
         - x64
+# mac/linux 段当前无打包入口（shell:dist 恒 --win），先按平台钉好取件口径：将来开 mac/linux
+# 安装包时不会静默缺件（缺件→运行时回落 PATH 字面/提示下载，正是本轮要根除的行为）。
+# mac 双架构件内嵌（darwin 件是官方 tgz 解出的裸二进制，无法按 ${arch} 宏对名）。
+mac:
+  extraResources:
+    - from: ../vendor/cloudflared
+      to: vendor/cloudflared
+      filter:
+        - 'cloudflared-darwin-amd64'
+        - 'cloudflared-darwin-arm64'
+linux:
+  extraResources:
+    - from: ../vendor/cloudflared
+      to: vendor/cloudflared
+      filter:
+        - 'cloudflared-linux-amd64'
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true

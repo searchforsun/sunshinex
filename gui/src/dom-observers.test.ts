@@ -73,6 +73,57 @@ describe('dom-observers (4A-1)', () => {
     }
   });
 
+
+  it('终端入口让位档：名字被裁时才挂 pills-compact，空间回来即复显（2026-12-11 用户裁定「阈值太高」）', async () => {
+    const wrap = document.createElement('div');
+    const foot = document.createElement('div');
+    foot.className = 'sx-composer-foot';
+    foot.innerHTML = '<span class="sx-composer-foot-left"><button class="composer-pill composer-plus-btn terminal-dock-entry"></button></span>'
+      + '<span class="sx-composer-foot-right"><span class="model-pill"><span class="pill-label">deepseek-v4-pro</span></span></span>';
+    wrap.appendChild(foot);
+    document.body.appendChild(wrap);
+
+    let footW = 300;
+    let lblCW = 60;
+    const origClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    const origScrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.classList.contains('sx-composer-foot')) return footW;
+        if (this.classList.contains('pill-label')) return lblCW;
+        return 80;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.classList.contains('sx-composer-foot')) return footW;
+        if (this.classList.contains('pill-label')) return 100; // 名字内容宽恒 100
+        return 80;
+      },
+    });
+
+    try {
+      const stop = initPillsTightObserver(document.body, { cooldownMs: 0 });
+      cleanups.push(stop);
+
+      // 窄：名字被裁 → 先 tight（收左侧标签），再 compact（藏终端）
+      expect(foot.classList.contains('pills-tight')).toBe(true);
+      expect(foot.classList.contains('pills-compact')).toBe(true);
+
+      // 变宽：名字不再被裁 → compact 立即复显（富余 ≥40）
+      footW = 600;
+      lblCW = 100;
+      foot.appendChild(document.createElement('span'));
+      await new Promise((r) => setTimeout(r, 60));
+      expect(foot.classList.contains('pills-compact')).toBe(false);
+    } finally {
+      if (origClientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', origClientWidth);
+      if (origScrollWidth) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', origScrollWidth);
+    }
+  });
+
   it('ignores non-popover mutations in initPopClampObserver', async () => {
     const spy = vi.spyOn(document, 'querySelectorAll');
     const stop = initPopClampObserver(document.body);

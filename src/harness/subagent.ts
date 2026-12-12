@@ -455,16 +455,15 @@ export class SubagentRunner {
       }
     };
     // 子面=父全量 − 剔除族,恒定收窄(2026-11-14 用户裁定「主 agent 分派子智能体怎么能指定工具?
-    // 不是事先规定吗?这个口不应该漏」:spawn 模型面 tools 参数封闭,工具面事先规定不可指定——
-    // 旧「显式清单按名取交集」支路随 schema 撤参一并退役,子面口径单一不成分叉)
+    // 不是事先规定吗?这个口不应该漏」:spawn 模型面 tools 参数封闭,工具面事先规定不可指定,
+    // 子面口径单一不成分叉)
     const child = this.deps.registry.derive({ exclude: [SPAWN_TOOL_NAME, TODO_TOOL_NAME, 'ask_question', 'worktree', 'exit_plan', ...SUNX_ORCHESTRATION_TOOLS, ...FORK_CATALOG_LOAD_EXCLUDED, ...FORK_EXCLUDED_TOOLS] });
     routeAsk(child, askedBy);
     return bindExecWait(child);
   }
 
   /** spawn 输入面校验（fail-fast，禁静默）：双缺 INVALID_ARG、tools 未知名 INVALID_ARG（T2 起两段式开通，background 分支放行）。
-   *  校验前先过 normalizeSpawnInput——模型照 schema 可空联合字面传 "null"/"undefined" 字符串（与 agent_id 同病），
-   *  不归一直接 INVALID_ARG "Unknown isolation: null" 会被观察行原样回流，模型同参重试成死循环 */
+   *  校验前先过 normalizeSpawnInput（null 字面量归一,机理见该函数注） */
   validateSpawnInput(rawInput: SubagentSpawnInput): void {
     const input = normalizeSpawnInput(rawInput);
     if (!input.agent_id && !input.prompt) {
@@ -644,8 +643,7 @@ export class SubagentRunner {
     };
     try {
       emitDelegation('delegation-started');
-      // Fork 任务带→GUI 转录页用户气泡(teammate 路径本就发 taskBand;fork 此前只靠开签 task
-      // 参数——后台任务页整行跳转录时无 prompt 可传,气泡缺场)。step+taskBand 与队友同口径。
+      // Fork 任务带→GUI 转录页用户气泡（teammate 路径本就发 taskBand;step+taskBand 与队友同口径）
       if (spec.taskLine !== '') {
         this.deps.onEvent?.({
           type: 'step',

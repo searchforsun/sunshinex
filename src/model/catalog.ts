@@ -17,8 +17,8 @@ interface ModelSwitcherOpts {
   default: ModelAdapter;
   /** 缺省思考强度（与单模型装配同源 --effort/env）：各源适配器同基继承，防配了多源后 effort 缺省丢失 */
   reasoningEffort?: ReasoningEffort;
-  // explicitDefault 已退役（2026-10-28 spec §15）：providers 列表唯一事实源，装配方（daemon/TUI）
-  // 对非空 choices 恒 switchTo(choices[0])，default 不再作为选择卡可选项露出（防陷阱缺省选项）。
+  // 缺省选择（2026-10-28 spec §15）：providers 列表唯一事实源，装配方（daemon/TUI）
+  // 对非空 choices 恒 switchTo(choices[0])，default 不作为选择卡可选项露出（防陷阱缺省选项）。
 }
 
 /**

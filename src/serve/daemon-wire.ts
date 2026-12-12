@@ -36,7 +36,7 @@ export interface AskFrame {
   req: AskUserRequest;
 }
 
-/** plan 审批挂起帧（阶段三 plan-arm,spec §5.1）：planFlow 裁决卡——req={doc,items} 计划书全文+步骤
+/** plan 审批挂起帧（阶段三 plan-arm,spec §5.1）：计划审批卡——req={doc,items} 计划书全文+步骤
  *  清单（纯数据直序列化,同 approval/ask 形态）;回执端点 `POST /plan-approval/:pid` {approved,feedback?}，
  *  决策形 `{approved:boolean,feedback?:string}`（harness PlanDecision 同构）。无 seq——不入单调序列
  *  （挂起非事件流成员,重连重发幂等,客户端以 pid 去重） */

@@ -7,8 +7,7 @@ import { alignTable, inlineText, parseMarkdown } from './markdown';
 import { displayWidth } from './text-band';
 import { hiSgr, MD_HR_CHAR } from './md-theme';
 
-/** markdansi highlighter 适配：行级 HiSpan → ANSI 着色文本（色码取同源表 md-theme 的 sgr 形态；
- *  原并行的 ink 色名形态已随 D29 回看链退役摘除——渲染单链后改色只动 md-theme.ts 一处） */
+/** markdansi highlighter 适配：行级 HiSpan → ANSI 着色文本（高亮色码单源 md-theme，改色只动 md-theme.ts 一处） */
 function mdHighlighter(code: string, lang?: string): string {
   return code
     .split('\n')
@@ -69,7 +68,7 @@ function hardSlice(line: string, width: number): string[] {
 }
 
 /** 行级全角归一（中文模型全角表格符号，CommonMark 只认 ASCII；围栏内代码内容不归一）。
- *  第二条规则（终审 F2，承接旧 markdown.ts preprocess 2026-09-28 真机修复）：仅含全角空格/零宽字符等
+ *  第二条规则（终审 F2）：仅含全角空格/零宽字符等
  *  不可见空白的行归一为空行——CommonMark 空白行判定只认 ASCII 空白，中文模型按全角空格排版时
  *  这类行被当正文逐行渲染（renderMd 面段落合并 / 大段空白病根）。
  *  行域语义（N1 补丁）：流式路径（session.mdConsume）逐行**带尾 \n** 喂入，而 \s 含 \n——整行测正则会
@@ -101,8 +100,8 @@ function normalizeMd(src: string): string {
     .join('\n');
 }
 
-/** 主题覆盖（2026-09-30 用户裁决）：标题/表头不再用黄色（与系统警告 warn 撞色），与加粗正文同色系 */
-/** G14.125 正文 md 链接(文件引用等)渲染为青色文件名——markdansi link 槽位统一上色;无 OSC-8 终端的
+/** 主题覆盖（2026-09-30 用户裁决）：标题/表头不再用黄色（与系统警告 warn 撞色），与加粗正文同色系；
+ *  G14.125 正文 md 链接(文件引用等)渲染为青色文件名——markdansi link 槽位统一上色;无 OSC-8 终端的
  *  `(url)` 回退括号由 stripLocalLinkParens 按本地/远程分裁定（青色文件名单独成形） */
 const RENDER_THEME: MdTheme = { heading: { bold: true }, tableHeader: { bold: true }, link: { color: 'cyan' } };
 
@@ -120,8 +119,7 @@ export function stripLocalLinkParens(rendered: string): string {
   });
 }
 
-/** 正文行距档位（2026-10-01 用户裁决三连：「增加一定的行距」→「不同区域不同行距，整体协调」→
- *  「有序列表还是有多余的行距」终裁）：prose 逻辑行间插入的空行数——按区域分级施加：**列表项
+/** 正文行距档位（2026-10-01 用户终裁）：prose 逻辑行间插入的空行数——按区域分级施加：**列表项
  *  （无序与有序同档）紧排成组**（同类枚举聚拢），段落/标题/引用行间单空行（论述呼吸）。
  *  代码/表格整段豁免。1 = 分区单空行档；0 = 全紧排。全局唯一档位，调此一处 */
 const BODY_LINE_SPACING = 1;
@@ -152,8 +150,7 @@ function hangingIndentOf(line: string): number {
  *  SGR 序列零宽原子搬运（与 hardSlice 同扫描器，不切半截码）；断点=空白后或宽字符（CJK/全角/emoji）
  *  边界（拉丁词内不断、CJK 字间/中英之间可断）；无断点超宽词回退逐字硬切（爆栈护栏语义不变）。
  *  indent 为续行悬挂缩进（列表项续行对齐项文）：**只垫续行，首行恒顶格**——marker 行吃满全宽、
- *  续行缩进对齐，这才是悬挂形态（2026-10-18 真机回归：旧实现 pad 垫了首行，折行条目整条右缩、
- *  未折行条目被 156 行早退掩护顶格——同列表首条突出错位的病根） */
+ *  续行缩进对齐，这才是悬挂形态 */
 export function softWrapAnsi(line: string, width: number, indent = 0): string[] {
   if (width <= 0 || displayWidth(stripAnsi(line)) <= width) return [line];
   const pad = ' '.repeat(Math.max(0, indent));
@@ -285,7 +282,7 @@ function renderSource(src: string, width: number): string {
     if (seg.kind === 'fence') return renderMdRun(text, width);
     if (seg.kind === 'hr') {
       // markdansi 分割线带 HR_WIDTH=40 硬上限且用 em-dash——自绘全宽盒线（dim + MD_HR_CHAR×宽，
-      // 字符单源 md-theme.ts；原回看链 dimColor 形态已随 D29 并轨退役，主链形态为唯一形态）
+      // 字符单源 md-theme.ts）
       return `\x1b[2m${MD_HR_CHAR.repeat(Math.max(1, width))}\x1b[0m`;
     }
     if (seg.kind !== 'table') return renderProseSegment(text, width);

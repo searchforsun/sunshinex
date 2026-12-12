@@ -2215,7 +2215,7 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     const conn = connOf([]);
     (conn as unknown as Record<string, unknown>).runCommand = runCommand;
     (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
-    (conn as unknown as Record<string, unknown>).commands = vi.fn(() => Promise.resolve({ commands: ['/status'], descriptions: {}, supported: ['/status'] }));
+    (conn as unknown as Record<string, unknown>).commands = vi.fn(() => Promise.resolve({ commands: ['/status'], descriptions: {}, supported: ['/status'], argless: ['/status'] }));
     render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '/status 1234' } }); // 无参命令带参数=整行非法

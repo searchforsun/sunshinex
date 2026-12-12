@@ -46,6 +46,7 @@ import { cacheClearResultText, clearCacheAll } from './cache-clear';
 import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
+import { ChannelsPane } from './settings/ChannelsPane';
 import { useAppExpose } from './use-app-expose';
 import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate';
 
@@ -54,8 +55,7 @@ import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate'
  * 分组/attach/组内新建/添加工作区;连接态点随左栏底栏,brand/topbar 退役)+ 中栏 Chat 恒挂
  * (page 'welcome'|'chat',无会话=欢迎空态;仍 key={sessionId} 会话隔离)+ 右栏会话标签页
  * (TabStrip + tabEntry 渲染;tabStates 每会话独立,openSession 经 ensureSession 缺省开
- * 「任务」单例页)。token 门面(G3 平移)与连接装配(会话维)原样:token 在场才建连接(单连
- * 接生命周期,token 变更=重装配)。
+ * 「任务」单例页)。连接装配(会话维)原样:单连接生命周期,重装配即换新连接。
  * 连接装配(会话维):onEvent(sessionId, e, seq) 单 WS 收全会话帧,sessionRef 判据过滤他会话
  * (本会话帧经 chatSinkRef 转投 Chat——连接回调闭包装配时固定,Chat 装配期注册 sink);板/委派
  * 投影随事件维稳(重连=onReset 清零+daemon 全量补发帧重建,任务标签消费)。
@@ -96,10 +96,7 @@ const PROBE = registryProbe();
 
 /** 2026-10-27 欢迎页全局草稿座:无会话(欢迎页)时侧栏标签落此键——临时会话思想(2026-10-29 定版):发出去(欢迎页建席)整座继承到新会话并重获空座;开既有会话零交集 */
 
-
-
 export function App(): JSX.Element {
-  // G10:token 填写逻辑退役——本地 serve 免鉴权档(恒绑回环),连接不再携带凭证
   return <AppShell />;
 }
 
@@ -158,10 +155,8 @@ function AppShell(): JSX.Element {
   const [openRoot, setOpenRoot] = useState<string>('');
   /** G14.16 标题统一流联动:rename 落盘后 bump → ProjectMenu 重拉 recentSessions(侧栏即时同名) */
   const [recentVersion, setRecentVersion] = useState(0);
-  /** G14.52 活动会话运行态(GUI 本地权威):model-start 置位,done/error 复位——侧栏运行圆点消费 */
-  /** G14.2xx 运行态按会话记(原全局布尔 cross 会话切换/刷新恢复即卡转圈——A 起跑点亮、
-   *  切到 B 后 A 的 done 因会话不匹配被忽略,布尔永不熄)。
-   *  G14.2xx b 集合化:多会话并行运行各自点亮(单值时 A 跑着切 B 再回,A 明明在跑却熄) */
+  /** G14.52/G14.2xx 活动会话运行态(GUI 本地权威,按会话集合记):model-start 置位,done/error
+   *  只熄自己——侧栏运行圆点消费;单值布尔会在跨会话切换/并行运行下误熄或常亮 */
   const [runningIds, setRunningIds] = useState<ReadonlySet<string>>(() => new Set());
   /** G8a 标签态总表:每会话独立(backHome 保留——重开同会话标签还原,spec §1)。
    *  G14.2xx 持久化:盘为真相源(<slug>/gui/sessions/<会话id>.json)——附接即拉档回填,
@@ -323,6 +318,10 @@ function AppShell(): JSX.Element {
   });
   /** 置顶档单源(pins/persistPins/服务端读档)收口 use-app-pins(D62 批H 二段一段);连接就位读档 effect 在钩子内 */
   const { pins, persistPins } = useAppPins(connRef, connInstance, exposeAuthTick);
+  /** 手机远程弹窗通道列快建指令态（槽位翻转,autoOpen 随槽位归宿主）：seq 单调递增永不归零——
+   *  消费清 null 后重击/换钮/弹窗重开致 pane 重挂,seq 都严格递增,pane 按 seq 去重必放行 */
+  const [exposeAutoCreate, setExposeAutoCreate] = useState<{ kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null>(null);
+  const exposeAutoSeqRef = useRef(0);
   // 编辑器图标启动预取(2026-11-07 用户裁定「应用启动时就加载」):模块级缓存暖上,
   // 会话首帧顶栏主钮直显真图标,不再 1/4 字形→真图标跳变
   useEffect(() => {
@@ -515,7 +514,6 @@ function AppShell(): JSX.Element {
 
   /** 返回欢迎态的壳层清场(记录面分离:backHome 记史,导航回放经 applyNav 复用本函数) */
   const leaveToWelcome = useStableCallback((): void => {
-    console.error('[T4δ-BOUNCE]', new Error('bounce-stack').stack);
     setOpeningSession(null); // 回欢迎页=放弃在途冷开过渡面
     setSchedulesMain(false);
     // 回欢迎面落主区:主区被 [|] 覆盖时唤起(2026-12-10 同裁定——侧栏归档/删除当前会话触发
@@ -809,12 +807,8 @@ function AppShell(): JSX.Element {
     const conn = connRef.current;
     if (conn === null) return;
     beginOpeningSessionStable(journalId, root ?? '');
-    const p =
-      typeof conn.attachById === 'function'
-        ? conn.attachById(journalId)
-        : kindHint === 'sunx'
-          ? conn.attachSunx(journalId)
-          : Promise.reject(new Error('attachById unavailable'));
+    // attach-by-id 全形态单链（项目/sunx/通道/远程 daemon 侧寻址收口,无需按 kind 分派）
+    const p = conn.attachById(journalId);
     void p.then(
       (r) => openSession(r.sessionId, r.root || root || '', journalId, false, r.kind ?? kindHint),
       failOpeningSessionStable,
@@ -1109,7 +1103,17 @@ function AppShell(): JSX.Element {
         open={exposeOpen}
         state={exposeDialogState}
         token={exposeToken}
-        channelsConn={connInstance ?? undefined}
+        channelsSlot={
+          connInstance !== null ? (
+            <ChannelsPane
+              conn={connInstance}
+              autoOpen={exposeAutoCreate}
+              onAutoOpenConsumed={() => setExposeAutoCreate(null)} /* 消费即清零——弹窗重开不再自动弹创建页 */
+              variant="embedded"
+            />
+          ) : undefined
+        }
+        onQuickCreate={(kind) => setExposeAutoCreate({ kind, seq: (exposeAutoSeqRef.current += 1) })}
         customHost={exposeCustomHost}
         customToken={exposeCustomToken}
         customEnabled={exposeCustomEnabled}

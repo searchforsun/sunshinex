@@ -3,19 +3,16 @@
  * 本线全部 git 调用收敛于此——`spawnSync('git', args, { cwd, timeout })` 参数数组、无 shell 拼接、
  * 失败返回 `Result.fail`（错误码 `WORKTREE_*`），沿 perception Git 感知先例（perception.ts readGitBranch）。
  *
- * §1 现场核实结论（T1 编码前钉死，实施期已逐条验证）：
- * 1. exec 的 shell 工作目录来自 builtin.ts 闭包捕获的装配期 root（`safety.run(cmd, { cwd: root })`）——
- *    活动根下的 exec 锚定由 T4 经 builtinTools 末位 seam 注入 root 提供者解决，注册面形态零改动。
- * 2. builtinTools 第 2 参 root 仅喂 exec cwd 与 glob/grep 缺省根；文件路径安全全在 SafetyChain 注入的
- *    safePath——活动 root 判定收敛安全链（T2），工具注册面无需触碰。
- * 3. cli/index.ts 解析器：`--flag=v` / `--flag v` → 字符串，裸 flag（末尾无值）→ true；`--worktree <dir>`
- *    形态会吞下一个非 `--` 起始词，T3 用例钉 `--worktree=<name>` 紧凑形态为唯一取值通道。
- * 4. 安全链工具名为大写形态（'Read'/'Write'/'Grep'，PATH_TOOLS 集合 chain.ts 顶部）；读面恒开放名单 =
- *    非 'Write' 工具；记忆窄口判定先于活动根判定（2026-09-18 审查裁决序，序不破）。
- * 5. guard.ts acceptEdits 免审批先例 = `if (tool === 'spawn') return { allowed: true }`；read-only 闸门 =
- *    `if (this.mode === 'read-only')` 只读白名单段；T4 worktree 分支沿 spawn 落点追加。
- * 6. reactor.ts 并行闸门两处判定（批量执行与执行面校验），谓词「exec and ask must run exclusively」——
- *    T4 worktree 与 exec/ask 同列单发独占，谓词同处扩展。
+ * 现行边界：
+ * - CLI 取值：cli/index.ts 解析器下 `--worktree <dir>` 形态会吞下一个非 `--` 起始词，`--worktree=<name>`
+ *   紧凑形态为唯一取值通道。
+ * - exec 的 shell 工作目录来自 builtin.ts 闭包捕获的装配期 root（`safety.run(cmd, { cwd: root })`），
+ *   活动根下的 exec 锚定经 builtinTools 末位 seam 注入 root 提供者；builtinTools 第 2 参 root 仅喂
+ *   exec cwd 与 glob/grep 缺省根，文件路径安全全在 SafetyChain 注入的 safePath。
+ * - 安全链工具名为大写形态（'Read'/'Write'/'Grep'，PATH_TOOLS 集合 chain.ts 顶部）；读面恒开放名单 =
+ *   非 'Write' 工具；记忆窄口判定先于活动根判定（2026-09-18 审查裁决序，序不破）。
+ * - reactor.ts 并行闸门（批量执行与执行面校验两处判定）谓词「exec and ask must run exclusively」下
+ *   worktree 与 exec/ask 同列单发独占。
  */
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
@@ -210,8 +207,8 @@ export function createWorktree(
     return fail('WORKTREE_NOT_A_REPO', `not a git repository: ${root}`);
   }
   // 树落位(2026-11-10 用户裁定):项目内 .git/sunshinex/worktrees/<name>——跟项目走、感知扫描
-  // 天然跳过 .git、不污染 sunshinex 数据目录(旧 dataDir/worktrees 形态退役;.git/worktrees/<name>
-  // 是 git 自身管理目录,marker 重定向标记仍落那里)
+  // 天然跳过 .git、不污染 sunshinex 数据目录(.git/worktrees/<name> 是 git 自身管理目录,
+  // marker 重定向标记仍落那里)
   const tree = path.join(root, '.git', 'sunshinex', 'worktrees', name);
   if (fs.existsSync(tree)) {
     return fail('WORKTREE_EXISTS', `worktree already exists: ${tree}`);
@@ -259,7 +256,7 @@ export function createWorktree(
       fs.writeFileSync(path.join(m[1]!.trim(), 'sunshinex-mainroot'), root, 'utf8');
     }
   } catch {
-    // 标记写失败不挡建树(降级=旧形态各自 slug 目录,分组缺失但不损坏)
+    // 标记写失败不挡建树(降级=分组缺失但不损坏)
   }
   const copied = copySettings(root, tree);
   const entry: WorktreeEntry = {

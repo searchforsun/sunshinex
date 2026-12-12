@@ -43,9 +43,9 @@ export function isSegmentEntry(e: ChatEntry, hiddenKeys: ReadonlySet<string>): b
 
 /** 内容估算(px):按**视觉行数**算(2026-11-25 长正文白屏轮)——正文列宽 750px、字号 14px、
  *  行高 14×1.6=22px(thread-width.ts / 根令牌),一行约容 88 个半角宽字符,CJK/全角记 2 宽。
- *  旧口径「字符数 × 0.5/0.7px」把 ASCII 长文(代码块/表格)高估 2-3 倍(实测 3000 字正文真实
- *  ≈800px 估成 2220px):spacer 空洞大到超过 overscan 后,视口一滑进「模型说还有内容、真实
- *  DOM 已是空白 spacer」的区间就再也补挂不出来=滑动白屏。行数口径把首帧误差压到 ±30% 内 */
+ *  字符数×固定 px 的口径会把 ASCII 长文(代码块/表格)高估 2-3 倍:spacer 空洞大到超过 overscan
+ *  后,视口一滑进「模型说还有内容、真实 DOM 已是空白 spacer」的区间就再也补挂不出来=滑动白屏。
+ *  行数口径把首帧误差压到 ±30% 内 */
 const EST_LINE_PX = 22;
 /** md 视觉行数:显式换行成行;CJK/全角按 2 宽,超出列宽折行(群聊页虚拟窗共用,勿改口径) */
 export function estLines(md: string, cols: number = 88): number {

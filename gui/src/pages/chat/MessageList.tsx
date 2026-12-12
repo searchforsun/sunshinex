@@ -10,7 +10,7 @@ import { groupEntriesByDay } from '../../chat-groups';
 import type { ChatEntry } from '../../chat-reducer';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { SunxMark } from '../../sunx-icon';
-import { WelcomeLogo } from '../../welcome/welcome-logo';
+import { WelcomeLogo } from '../../components/welcome-logo';
 import { platformMeta } from '../../channel-platforms';
 import { useUsageStats } from '../../usage-stats';
 import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate, unitIndexOfEntryOf } from './transcript-units';
@@ -56,7 +56,7 @@ interface TranscriptModel {
 }
 
 /** 虚拟窗口旁路闸(2026-11-18 结构性改造):jsdom 无布局(clientHeight=0 / gBCR 全零),切片模型
- *  无从测量——整窗逐块直渲,测试面语义与旧实现一致;真浏览器(Chromium/Electron)走虚拟窗口 */
+ *  无从测量——整窗逐块直渲(测试面语义不变);真浏览器(Chromium/Electron)走虚拟窗口 */
 const LAYOUT_FREE = typeof window !== 'undefined' && typeof window.navigator !== 'undefined' && /jsdom/i.test(window.navigator.userAgent);
 /** 视口上下各多挂一屏内容(滚动提前就位,避免白块;估算误差由实测回钉吸收) */
 const VIRTUAL_OVERSCAN = 900;
@@ -68,10 +68,10 @@ import { ToolSegBlock } from './ToolGroups';
 import { ChatRail } from './ChatRail';
 import { isMidRunInsert } from './use-chat-fold';
 
-/** 会话流列表(D32 第六批批F-3 自 Chat.tsx 平移):空态/按日分组/段折叠聚合
+/** 会话流列表:空态/按日分组/段折叠聚合
  *  (ToolSegBlock)/run·user·assistant 行派发/运行状态行。滚动容器 ref 与贴底旁路 ref 留宿主
- *  (归底 effects 消费),onScroll 存档逻辑留宿主经 props 注入;P11 T7 起 tool 行全走 entry
- *  字段(callIdOf 寻址注入保留,info 旁路注入退役)。 */
+ *  (归底 effects 消费),onScroll 存档逻辑留宿主经 props 注入;tool 行全走 entry
+ *  字段(callIdOf 寻址注入保留)。 */
 export interface MessageListProps {
   readonly entries: ChatEntry[];
   /** P1 派生冻结键(chat.structureVersion/seedGen 直穿):日分组骨架 memo 依赖,见组件内 daySkeleton */
@@ -163,15 +163,14 @@ export interface MessageListProps {
 }
 
 /** 虚拟块视图(2026-11-19 滑动去重渲):滚动期 unit 对象与 renderUnit 回调恒稳(useCallback),
- *  React.memo 让已挂载块整段 bail-out——旧实现每次切片换界都重调全部块的 renderUnit,块内
- *  ToolSegBlock/Markdown 元素全量重建;模型/折叠/流式换新回调时照常重渲(身份判等) */
+ *  React.memo 让已挂载块整段 bail-out;模型/折叠/流式换新回调时照常重渲(身份判等) */
 const UnitView = memo(function UnitView({ unit, render, unitRef, claimEnter, live }: {
   unit: UnitSpan;
   render: (u: UnitSpan) => ReactNode;
   unitRef: (el: HTMLDivElement | null) => void;
   /** 入场认领(2026-11-25):只在**本实例挂载**时问一次,结果存进 state——切片换界重挂的块
    *  已在宿主登记,认领返回 false 不重放动画;同一实例后续重渲沿用初值,属性不掉、动画不被
-   *  流式更新打断(旧实现把判定放在 render 期且见了命中就回 true,重挂会重放) */
+   *  流式更新打断 */
   claimEnter: (key: string) => boolean;
   /** 在途轮块(2026-11-27 用户裁定「工具思考行运行态时调亮一点,和展开时一个亮度」):
    *  该轮工具/思考/聚合头/折叠行统一 secondary 字档(app.css .chat-unit-live) */
@@ -220,28 +219,26 @@ function vlistProbe(o: Record<string, number | boolean | string>): void {
 
 /** 会话流列表(2026-11-18 结构:虚拟窗口)——窗口内条目经 dayUnitSpans 切成「块」,只挂视口
  *  ±overscan 的块,上下 spacer 占位;块高实测表 + 前缀和,阅读位按块坐标锚定。jsdom(无布局)
- *  旁路为整窗逐块直渲(回退 DOM=旧 DayGroupBlock 拼接结果,测试面语义不变)。 */
+ *  旁路为整窗逐块直渲(测试面语义不变)。 */
 export function MessageList(props: MessageListProps): JSX.Element {
   const usageOn = useUsageStats(); // 用量统计开关(2026-11-14):关=运行状态行隐步数+tokens
   // P1 回调稳定化:宿主回调面(callIdOf/onOpen*/taskNameOf/toggleRun/submitText/onEntry*/onFork)
   // 经 propsRef 取用(见下方稳定化块),解构只留渲染直读面
   const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, onEntryToggleClick, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
   /** D48 尾部窗口:窗口外更早条目折叠为头部「显示更早」行;切点回退见下方。
-   *  初值恒为入口窗(视口级)——2026-11-17 用户实测「切回会话仍卡顿」量化:同步挂载 80 条
-   *  富文本≈214ms、500 条≈1075ms(jsdom;插桩证实元素树缓存 100% 命中也不省,成本在 DOM
-   *  挂载本身)——缓存窗口曾整段同步重建=切回长帧根因。「切回不要重分段」改由目标窗+后台补齐
-   *  兑现:缓存窗仅作 pump 目标(targetRef),首帧只挂入口窗,空闲分批爬到目标(24/32ms,
-   *  底部阅读态下上方增长不可见),视觉上无重新分段、首帧恒定轻 */
+   *  初值恒为入口窗(视口级)——同步整段挂载缓存窗的成本在 DOM 挂载本身(实测 80 条富文本
+   *  ≈214ms、500 条≈1075ms,元素树缓存命中也不省),首帧必须轻。「切回不要重分段」由
+   *  目标窗+后台补齐兑现:缓存窗仅作 pump 目标(targetRef),首帧只挂入口窗,空闲分批爬到
+   *  目标(24/32ms,底部阅读态下上方增长不可见),视觉上无重新分段、首帧恒定轻 */
   const cachedWindow = Math.min(Math.max(props.initialRenderWindow ?? RENDER_WINDOW_MAX, RENDER_WINDOW_DEFAULT), RENDER_WINDOW_MAX);
   const [visibleCount, setVisibleCount] = useState(RENDER_WINDOW_DEFAULT);
   /** 窗口目标(pump 上限):挂载取缓存窗(无缓存=600 预暖,冷会话行为不变);手动/滚顶回放抬升 */
   const windowTargetRef = useRef(cachedWindow);
   /** 最近一次用户滚动时刻(空闲回放让路判据:滚动进行中不挂载更早条目) */
   const lastScrollAtRef = useRef(0);
-  /** 渐进回放视口锚定(2026-11-17 元素锚重写):展开前记「视口顶缘压住的第一个内容块」,挂载后
-   *  把它顶回原视口位。旧实现记 scrollHeight 差值——流式在视口下方的生长被错算进补偿,运行中
-   *  用户滚到上方时每拍回放都被往下推(「时不时直接跳到底部」根因②);元素锚只补上方生长,
-   *  下方增量零项。锚块丢失(流式重排换实例)即弃手动回钉交原生锚定,永不反向拖拽 */
+  /** 渐进回放视口锚定(2026-11-17 元素锚):展开前记「视口顶缘压住的第一个内容块」,挂载后
+   *  把它顶回原视口位——只补上方生长,下方增量零项(高度差值补偿会把流式在视口下方的生长
+   *  错算进去,运行中每拍回放都被往下推)。锚块丢失(流式重排换实例)即弃手动回钉交原生锚定,永不反向拖拽 */
   const expandAnchorRef = useRef<{ node: Element; top: number } | null>(null);
   const captureAnchor = (): void => {
     const el = chatScrollRef.current;
@@ -326,8 +323,8 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const onTurnRestoreStable = useCallback((run: number, paths: string[]) => propsRef.current.onTurnRestore?.(run, paths) ?? Promise.resolve([]), []);
   const onOpenTurnOpt = useCallback(() => opt(onOpenTurnStable, propsRef.current.onOpenTurn), [onOpenTurnStable]);
   const onTurnRestoreOpt = useCallback(() => opt(onTurnRestoreStable, propsRef.current.onTurnRestore), [onTurnRestoreStable]);
-  /** 单位渲染面(2026-11-18 结构性改造):原 DayGroupBlock 的节点装配逻辑平移为「按块渲染」——
-   *  虚拟窗口只对挂载块调 renderUnit;jsdom/无布局回退整窗逐块直渲(DOM 与旧结构一致)。
+  /** 单位渲染面(2026-11-18 结构性改造):「按块渲染」——
+   *  虚拟窗口只对挂载块调 renderUnit;jsdom/无布局回退整窗逐块直渲(测试面语义不变)。
    *  回调全部走稳定化包装,行组件 memo 判等面不破 */
   const onOpenFileArg = onOpenFileOpt();
   const onOpenDiffArg = onOpenDiffOpt();
@@ -462,7 +459,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
   })), [daySkeleton, structureKey]);
   /** 虚拟窗口(2026-11-18 结构性改造):窗口内条目按「块」挂载——只挂视口±overscan,上下 spacer
    *  占位;高度表实测优先/估算兜底,视口上方块高度变化同帧回钉 scrollTop(阅读位不动)。
-   *  jsdom(无布局)整体旁路:整窗逐块直渲,测试面语义与旧实现逐字一致。 */
+   *  jsdom(无布局)整体旁路:整窗逐块直渲(测试面语义不变)。 */
   const [viewH, setViewH] = useState<number>(() => (LAYOUT_FREE ? 0 : Math.max(320, Math.round((typeof window === 'undefined' ? 800 : window.innerHeight) * 0.6))));
   const [range, setRange] = useState<{ first: number; last: number } | null>(null);
   const [heightVer, setHeightVer] = useState(0);
@@ -482,9 +479,8 @@ export function MessageList(props: MessageListProps): JSX.Element {
    *  变化(扩窗上插、上方实测校正)后按新偏移回钉 scrollTop——索引平移不再靠元素锚(块可能未挂) */
   const anchorRef = useRef<{ key: string; off: number } | null>(null);
   /** 高度实测回钉的待应用增量(2026-11-19 刻度跳转后回弹):applyPending 只累计、不即时写 scrollTop——
-   *  旧实现「改高度前先 scrollTop += Δ」,滚动先于 React 提交新 spacer,中间一帧整段可见内容上移
-   *  (用户实测刻度跳转 ~400ms 后上滑 ~10px)。现在统一在下方 layout effect(提交后、绘制前)应用:
-   *  有阅读锚=按锚块**真实盒位移**回钉(估算校正不算位移);无锚才用本增量兜底 */
+   *  滚动先于 React 提交新 spacer 会露出中间帧(整段可见内容上移)。统一在下方 layout effect
+   *  (提交后、绘制前)应用:有阅读锚=按锚块**真实盒位移**回钉(估算校正不算位移);无锚才用本增量兜底 */
   const pendingAboveRef = useRef(0);
   /** 程序化落点代次(0=无落点收敛):落点由 landOnUnit 的实测收敛独占,回钉让路——两边同时
    *  按同一真实位移补差会把内容推两次;新落点递增代次,旧收敛循环见代次不符即自行退出 */
@@ -944,10 +940,9 @@ export function MessageList(props: MessageListProps): JSX.Element {
       const off = offsetsRef.current;
       setReadingAnchor();
       // 2026-11-19 快速滑动轮:切片滞回——视口仍稳稳落在已挂载覆盖区内(离上/下边界还余
-      // RANGE_EDGE_MARGIN)就不重算区间。旧实现每帧 setRange:提交期整段可视树重渲(实测快速
-      // 滑动 2.4s 内 React 提交 241 次、占主线程 ~43%),且每帧装卸边界单元=持续 layout 抖动。
-      // 覆盖区自带 900px overscan,典型滚速下每滚 ~700px 才更新一次;贴底(cur.last 覆盖末块)
-      // 视为已覆盖,避免底部反复重算
+      // RANGE_EDGE_MARGIN)就不重算区间(每帧 setRange=提交期整段可视树重渲+装卸边界单元
+      // 的持续 layout 抖动)。覆盖区自带 900px overscan,典型滚速下每滚 ~700px 才更新一次;
+      // 贴底(cur.last 覆盖末块)视为已覆盖,避免底部反复重算
       const cur = rangeRef.current;
       const total = off[off.length - 1] ?? 0;
       const viewTop = el.scrollTop;
@@ -1070,7 +1065,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
         const idx = unitIndexByKeyRef.current.get(key);
         // 块整体在视口顶之上(底边 ≤ scrollTop)且是**已实测值的再变化**(内容真长高/缩短)才回钉。
         // 首测(旧值缺省=估算占位)不算:浏览器早已按真实高度排版,DOM 位移为 0——把「实测-估算」
-        // 也当增量会重复补差(实测刻度跳转 ~300ms 后上滑 13.6px 即此,模型追赶≠真实位移)
+        // 也当增量会重复补差(模型追赶≠真实位移)
         if (compensate && old !== undefined && idx !== undefined && off[idx + 1] !== undefined && off[idx + 1]! <= el.scrollTop) above += h - old;
       }
       pending.clear();
@@ -1123,9 +1118,9 @@ export function MessageList(props: MessageListProps): JSX.Element {
           got = true;
           continue;
         }
-        // 非流式块**挂载即落账**(2026-11-25 长正文白屏轮根因之一):旧实现一律推迟到停手,推迟
-        // 窗内 offsets 仍是估算——750px 列宽下长正文/代码块可高估 2-3 倍,slice 按模型算,视口滑
-        // 进「模型说还有内容、真实 DOM 已是空白 spacer」的区间就再也补挂不出来(白屏)。落账后
+        // 非流式块**挂载即落账**(2026-11-25 长正文白屏轮根因之一):推迟落账窗内 offsets 仍是
+        // 估算——750px 列宽下长正文/代码块可高估 2-3 倍,slice 按模型算,视口滑进「模型说还有
+        // 内容、真实 DOM 已是空白 spacer」的区间就再也补挂不出来(白屏)。落账后
         // 模型与真实排版同步;块在视口上方时同步补偿 scrollTop(内容实测差多少,视口就补多少)
         const u = idx !== undefined ? unitsRef.current[idx] : undefined;
         const modelH = old ?? (u !== undefined ? unitEstimate(u.kind, u.entryKind, u.est) : h);
@@ -1193,12 +1188,10 @@ export function MessageList(props: MessageListProps): JSX.Element {
   }, [range, units, offsets, stick, stickWiden]);
 
   /** 阅读态内容锚回钉(虚拟窗口):块序列/高度变→按锚块**真实 DOM 位移**校正 scrollTop;
-   *  贴底/无锚不接管。
-   *  2026-11-19 刻度跳转二次回弹(用户实测「隔一下又跳动/上滑」):旧实现按模型偏移
-   *  `offsets[anchor]-a.off` 回钉——模型对未实测块用的是估算值,块挂载实测后模型追赶(实测-估算),
-   *  但浏览器早已按真实高度排版,DOM 位移为 0;按模型补差=把误差再推一遍(实测 +13.6px)。
-   *  改为锚块已挂载时直接量它的盒位移:只有真实 DOM 变化(图片/字体/代码高亮把内容撑高)才回钉,
-   *  模型估算校正不再制造位移。锚块未挂载(极少)才回退模型坐标。 */
+   *  贴底/无锚不接管。按模型偏移 `offsets[anchor]-a.off` 回钉不可靠——模型对未实测块用估算值,
+   *  块挂载实测后模型追赶(实测-估算),但浏览器早已按真实高度排版,DOM 位移为 0;
+   *  按模型补差=把误差再推一遍。锚块已挂载时直接量它的盒位移:只有真实 DOM 变化(图片/字体/
+   *  代码高亮把内容撑高)才回钉,模型估算校正不再制造位移。锚块未挂载(极少)才回退模型坐标。 */
   useLayoutEffect(() => {
     const el = chatScrollRef.current;
     const pendingAbove = pendingAboveRef.current;
@@ -1239,7 +1232,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
     unitElsRef.current.set(key, el);
     unitRoRef.current?.observe(el);
   }, []);
-  /** 按块渲染(原 DayGroupBlock 装配分支逐条镜像:日分隔/命令三态/折叠段/run/用户/正文)。
+  /** 按块渲染(分支:日分隔/命令三态/折叠段/run/用户/正文)。
    *  2026-11-19 滑动去重渲:回调以 useCallback 封存(滚动期依赖全稳)——配合下方 UnitView 的
    *  memo,切片换界时只渲染新进视口的块,已挂载块整段 bail-out */
   const renderUnit = useCallback((u: UnitSpan): ReactNode => {
@@ -1338,8 +1331,8 @@ export function MessageList(props: MessageListProps): JSX.Element {
     if (!windowed) {
       // 全量模型:无窗口可扩——直接按块坐标落点(虚拟挂载,滚动事件驱动切片)。
       // 落点/收敛单点(2026-11-19 跳动根修):落点由 landOnUnit 独占(off 与已挂载路径一致取 0),
-      // ChatRail 见 true 即不再开自己的 rAFConverge——旧实现两个收敛循环(目标 8px vs 0px)
-      // 每帧互相推翻,跳转后内容 ~8px 高频抖动;收敛窗放到 150 帧覆盖大块实测期
+      // ChatRail 见 true 即不再开自己的 rAFConverge(两个收敛循环目标不同会每帧互相推翻);
+      // 收敛窗放到 150 帧覆盖大块实测期
       if (virtualRef.current) landOnUnitByEntry(key, 0, 150);
       return true;
     }
@@ -1613,7 +1606,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
           </button>
         )}
         {/* 会话流(2026-11-18 结构性改造):窗口内条目按「块」渲染——虚拟窗口只挂视口±overscan,
-            上下 spacer 占位;jsdom 回退整窗逐块直渲(DOM=旧 DayGroupBlock 拼接结果) */}
+            上下 spacer 占位;jsdom 回退整窗逐块直渲 */}
         {virtual && <div className="chat-spacer" style={{ height: offsets[firstUnit] ?? 0 }} aria-hidden="true" />}
         {units.slice(firstUnit, lastUnit).map((u) =>
           virtual ? (

@@ -1,8 +1,7 @@
 import { isFenceLine, normalizeCjkLine, renderMd, stripAnsi } from './md-ansi';
 import type { LiveBlock } from './chat-model';
 
-// D17 拆分件步2（docs/superpowers/TECH-DEBT-SURVEY.md H1）：流式 md 通道状态机——以持有者 trait 形态从 session.ts 迁出。
-// 依赖只限 md-ansi 与 chat-model（不得回引 session.ts），对控制器的全部依赖经下方窄接口回呼。
+// 流式 md 通道状态机：依赖只限 md-ansi 与 chat-model（不得回引 session.ts），对控制器的全部依赖经下方窄接口回呼。
 
 /** 通道宿主接缝（控制器实现）：水位镜像、产物入档、渲染宽度三个回呼点 */
 export interface MdStreamHost {
@@ -25,7 +24,7 @@ export class MdStream {
   private tailStart: number | undefined;
   /** 块缓冲（2026-09-30 架构裁定「行距唯一权威 = markdown 结构」）：全部完成行紧排入缓冲，
    *  仅在块边界（空行）整块渲染入档（renderMd）——片段粒度 = markdown 块，行距成为源结构的纯函数，
-   *  不随流式时序/喂入批次浮动（逐行发射、松散化插行等时变源全部退役的终版形态） */
+   *  不随流式时序/喂入批次浮动 */
   private holdBuf = '';
   /** /plan 规划轮：计划正文只以确认卡上屏一次，流式切块与 done 终稿均不再重复入档（重复显示根因） */
   planReplyNoArchive = false;
@@ -37,9 +36,7 @@ export class MdStream {
     return this.source;
   }
 
-  /** 行级喂入 + 块边界放行（2026-09-30 架构终版）：全部完成行紧排入块缓冲，仅在 markdown 块边界
-   *  （空行）整块渲染入档——片段粒度 = markdown 块（段落/列表/表格/围栏），行距成为源结构
-   *  的纯函数：块内紧排（0 空行）、块间单空行（margin），不随流式时序/喂入批次浮动。
+  /** 行级喂入 + 块边界放行（2026-09-30 架构终版）：块缓冲语义见上方 holdBuf 注。
    *  tailStart 水位指向当前未放行块首行（镜像 LiveBlock.tailStart 供 MdBufferPreview 实时渲染
    *  未成型块——表格/围栏/段落随生成 WYSIWYG 长出）；空行放行后水位复位。
    *  围栏行翻转 inFence 供归一（围栏内代码不归一），围栏内的空行不拆块（代码空行属于围栏块）。 */
@@ -75,11 +72,8 @@ export class MdStream {
     const buf = this.holdBuf;
     this.holdBuf = '';
     this.tailStart = undefined;
-    // 水位镜像必须先于入档通知（2026-10-02「纯正文流式输入框反复跳中」真凶）：入档→notify 同步
-    // 触发提交渲染，若此刻 live.tailStart 仍是旧值（指向刚提交的块首），MdBufferPreview 会在
-    // 提交帧里把已入档的整块再演一遍——「静态 + 预览」双份超高帧滚动，80ms 后水位落定（consume
-    // 末尾镜像）帧再塌回去：输入框每段落一跳（跳到中部、随下一段预览重新往下长，循环往复）。
-    // 镜像先写，提交帧即恒为「静态 p+1 行 + 空预览」零位移交换，帧底不动
+    // 水位镜像必须先于入档通知（2026-10-02「纯正文流式输入框反复跳中」真凶）：镜像后写则提交帧
+    // 把已入档块再演一遍——双份超高帧滚动；镜像先写，提交帧即恒为「静态 p+1 行 + 空预览」零位移交换，帧底不动
     this.host.mirrorTailStart(undefined);
     this.pushFragment(renderMd(buf, this.host.mdWidth()));
   }
@@ -122,8 +116,7 @@ export class MdStream {
 }
 
 /** live 区协调宿主面（结构化窄接口，SessionController 天然实现）：live 块协调函数对控制器状态面的全部依赖。
- *  通道回呼（镜像/入档/宽度）不经此面——协调函数只驱 host.md，由 MdStream 自持的 host 回呼控制器。
- *  P8:pushMsg 自接口退役（thinking 折叠归内核 seg-close 归档面，本通道不再产出消息条目） */
+ *  通道回呼（镜像/入档/宽度）不经此面——协调函数只驱 host.md，由 MdStream 自持的 host 回呼控制器。 */
 export interface LiveCoordHost {
   readonly md: MdStream;
   /** live 块读点（state.live 单点） */
@@ -140,11 +133,8 @@ export function appendLiveText(host: LiveCoordHost, kind: LiveBlock['kind'], del
   if (!delta) return;
   const live = host.liveBlock;
   if (live && live.kind !== kind) {
-    // 正文→思考交错（2026-10-02「流式输入框跳到中间」）：reply 尾段必须经 sealLiveReply 成块入档。
-    // 旧路径 closeLive 只丢 live 块——MdBufferPreview 整段塌掉零静态补偿，动态帧瞬矮 p+1 行，
-    // ink 帧顶锚定重写即把帧底输入框抬到屏幕中部；且 md 通道不清（source/tailStart 跨块存续），
-    // 新正文 live.text 重起算与 source 坐标错位，tailStart 越界即预览恒空（正文隐形流式直到块边界）。
-    // sealLiveReply 与工具边界旁白封口同款零位移交换：预览 p 行 → 静态 p+1 行 + 思考窗 6 行（净增滚动、无跳变）
+    // 正文→思考交错（2026-10-02「流式输入框跳到中间」）：reply 尾段必须经 sealLiveReply 成块入档——
+    // 与工具边界旁白封口同款零位移交换：预览 p 行 → 静态 p+1 行 + 思考窗 6 行（净增滚动、无跳变）
     if (live.kind === 'reply' && kind === 'thinking') sealLiveReply(host);
     else closeLiveBlock(host);
   }
@@ -169,11 +159,10 @@ export function closeLiveBlock(host: LiveCoordHost): void {
   host.notify();
 }
 
-/** 工具边界旁白封口（2026-09-30，phase 通道退役的配套收口）：live reply 经 md.seal() 冲刷——行尾残段成行
+/** 工具边界旁白封口（2026-09-30）：live reply 经 md.seal() 冲刷——行尾残段成行
  *  喂入、未闭合表格/围栏整块渲染收口（盒线补全），尾段落为 assistant ansi 消息（规划轮照旧不入档）。
- *  旁白先于其后的工具行定格入档（CC 交错形态：叙述段 → 工具行），不再依赖段落空行边界、也不再被
- *  closeLiveBlock 丢弃（旧形态下旁白 token 副本在工具边界被扔、上屏的只有 phase 副本，▶ 行退役后该丢弃即
- *  旁白整体蒸发）。终稿轮不经此点（done 自带冲刷收口），随后通道整体置空（下一旁白段全新通道） */
+ *  旁白先于其后的工具行定格入档（CC 交错形态：叙述段 → 工具行），不依赖段落空行边界。
+ *  终稿轮不经此点（done 自带冲刷收口），随后通道整体置空（下一旁白段全新通道） */
 export function sealLiveReply(host: LiveCoordHost): void {
   const live = host.liveBlock;
   if (!live) return;

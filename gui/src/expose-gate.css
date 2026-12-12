@@ -83,9 +83,11 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
   padding: 64px 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 .sx-chat-opening-inline .run-spinner { width: 22px; height: 22px; flex: none; }
 
-/* ===== 底栏收紧态隐藏终端下栏入口（2026-12-05 用户裁定「没有地方显示终端图标就隐藏」）：
-   pills-tight=底栏实测溢出态（dom-observers 挂类），此时模型名已被压到残名——终端入口整钮让位 */
-.sx-composer-foot.pills-tight .terminal-dock-entry { display: none; }
+/* ===== 终端下栏入口的让位档（2026-12-11 用户复裁定「阈值太高，还有这么长距离就隐藏终端」）：
+   不再跟 pills-tight（收紧即藏），也不再按视口 720px 阈值（CSS media 已撤）——pills-compact 由
+   dom-observers 实测：紧收后名字仍被裁/底栏仍溢出才收终端钮（先收标签→藏终端→才截名字），
+   空间回来（名字不裁且富余≥40px）自动复显 */
+.sx-composer-foot.pills-compact .terminal-dock-entry { display: none; }
 
 /* ===== 顶栏弹性占位带两形态统一（2026-12-05 用户实测「浏览器/手机模式下 diff 统计不在右侧」）：
    app.css 3139 只给 .sx-desktop（Electron 壳）态的 sx-topbar-drag flex:1——浏览器/手机形态这条

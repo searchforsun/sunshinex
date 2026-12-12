@@ -35,6 +35,7 @@
  *   - 壳变更(壳源码/新增 IPC)必须走 reinstall;纯 gui 改动走 deploy 即可(renderer 推装覆盖不到壳)。
  */
 
+import { NPMMIRROR_BUILDER_BINARIES, NPMMIRROR_ELECTRON_MIRROR } from './lib/net-constants.mjs';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
@@ -249,8 +250,8 @@ const reinstall = () => {
     console.log('== reinstall: 重打包 setup(electron-builder,输出恒 shell/release,镜像 env 已设)==');
     run('pnpm', ['--filter', 'sunshinex-shell', 'run', 'dist'], {
       env: {
-        ELECTRON_MIRROR: 'https://npmmirror.com/mirrors/electron/',
-        ELECTRON_BUILDER_BINARIES_MIRROR: 'https://npmmirror.com/mirrors/electron-builder-binaries/',
+        ELECTRON_MIRROR: NPMMIRROR_ELECTRON_MIRROR,
+        ELECTRON_BUILDER_BINARIES_MIRROR: NPMMIRROR_BUILDER_BINARIES,
       },
     });
   }

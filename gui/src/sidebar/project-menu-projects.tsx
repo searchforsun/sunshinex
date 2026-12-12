@@ -46,7 +46,7 @@ interface ProjectsSectionProps {
   readonly listError: string;
   /** 展开中的组 slug 集(2026-11-18 用户裁定「打开项目菜单不要自动关闭另一个项目的」:多组同开) */
   readonly openSlugs: ReadonlySet<string>;
-  /** 组会话行按 slug 分桶(各组独立惰拉;拉取失败静默降级——导航面错误行退役,下轮轮询自愈) */
+  /** 组会话行按 slug 分桶(各组独立惰拉;拉取失败静默降级,下轮轮询自愈) */
   readonly sessionsBySlug: Readonly<Record<string, SessionRow[] | null>>;
   /** G14.2xx 组内会话默认收窄:24h 内活跃全显(上限 10),显示更多放全量,收起复位(按组分桶) */
   readonly showAllBySlug: Readonly<Record<string, boolean>>;

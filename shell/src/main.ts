@@ -86,7 +86,6 @@ const runQuit = (): void => {
   void closeDaemonBounded().finally(() => app.quit());
 };
 
-/** 破窗守卫版唤起（H1 已知跟进清偿；T3 快捷键复用同函数）：窗不在/已毁 → 日志一行返回；否则 show+focus */
 /** 托盘最近会话:/workspaces 枚举工作区 → 各 /sessions?root= 并发拉取,跨工作区按活跃度取前 5
  *  (/sessions/recent 只含默认工作区,托盘要全部项目)。回环直连 daemon,1.5s 有界——拉取失败/超时
  *  整组省略,菜单其余两组照常弹出 */
@@ -122,6 +121,7 @@ function sendTrayAction(action: TrayAction): void {
   if (mainWindow !== undefined && !mainWindow.isDestroyed()) mainWindow.webContents.send('tray:action', action);
 }
 
+/** 破窗守卫版唤起（H1 已知跟进清偿；T3 快捷键复用同函数）：窗不在/已毁 → 日志一行返回；否则 show+focus */
 function focusMainWindow(): void {
   if (mainWindow === undefined || mainWindow.isDestroyed()) {
     console.error('[shell] main window unavailable — cannot focus');
@@ -191,8 +191,13 @@ if (!app.requestSingleInstanceLock()) {
       width: 1200,
       height: 800,
       // 首绘前底色=开机画面同值(index.html #boot 暗 #131313/亮 #f9f9f9)——窗口现形到 HTML 首绘之间
-      // 不闪。按系统亮暗取色:外观缺省「跟随系统」(2026-11-07 用户裁定全新应用即跟随系统)
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9',
+      // 不闪。按系统亮暗取色:外观缺省恒「跟随系统」
+      // 启动画面玻璃蒙版权威口径：Win11 走 DWM acrylic 系统材质——窗口背景透明,开机画面
+      // (index.html #boot 半透明暗罩+backdrop blur)磨砂后可见桌面;其余平台保持实底色(无系统
+      // 模糊的透明窗口会露出未处理的桌面)。gui 侧机制=index.html data-booting 挂/撤 body 透明
+      ...(process.platform === 'win32'
+        ? { backgroundColor: '#00000000', backgroundMaterial: 'acrylic' as const }
+        : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9' }),
       minWidth: minWinWidth, // 物理px 下限=PHYSICAL_MIN_W(手调入口见上);极窄时主面 min-width 有视口守卫钳制不越界
       minHeight: 600,
       icon: nativeImage.createFromDataURL(PRODUCT_LOGO_DATA_URL),

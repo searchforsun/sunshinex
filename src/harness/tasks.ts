@@ -59,14 +59,9 @@ type TaskLedgerRow =
   | { op: 'finish'; id: string; status: 'done' | 'failed' | 'stopped'; endedAt: number; exitCode?: number; reason?: TaskStopReason }
   | { op: 'ack-interrupt'; ids: string[] };
 
-// id 业务段方言：label ASCII 化 slug ≤16 字符（正则链单点 src/slug.ts）；CJK 等非拉丁标签全折叠
-// 回退 kind（业务全称由 /tasks label 列与任务日志承载，id 段只做可读助记）
-
 /** 统一任务账本单点（后台任务线规格 D1/D10）：ID 空间/生命周期/状态统一承载；进程内 Map 为运行时真相，
  *  可选账本持久化（构造装载/adoptLedger 收养，见 TaskLedgerRow）。
- *  ID=「业务段-时间段-随机段」（2026-10-03 用户裁决「b1 b2 没有业务和时间含义，容易重复」）：旧 b1
- *  进程计数器每会话归零，跨会话同 id 建档即 writeFileSync 截断覆盖旧任务日志=真数据损失；新方言对标
- *  newSessionId（UTC 紧凑时间戳+4 位随机尾），跨会话唯一且一眼可读「何时启动了什么」，撞 id 再生成兜底 */
+ *  ID=task_<uuid>（2026-12-08 裁定「前缀_UUIDv4」），跨会话唯一，撞 id 再生成兜底 */
 export class TaskRegistry {
   private readonly tasks = new Map<string, BackgroundTask>();
   /** 重启孤儿 stopped 行 id 集（2026-11-15 sunx P2 Task 5,R9 恢复轮触发清单推导源）：账本重放时
@@ -349,9 +344,7 @@ export class TaskRegistry {
    *  轮询 100ms 与既有 appendFileSync 落盘口径同源，零事件依赖零新依赖；不存在的 id 直接过滤。
    *  signal（2026-10-26 立即暂停）：run 中止信号在场即挂监听——用户中断不再等终态/超时，即刻回
    *  settled=false（回执如实显「已中止」面），task_wait 阻塞期(默认 1800s)从不可中断变即时穿透。
-   *  收口卫生（2026-10-27 技术债轮）：单一 finish 出口统一摘 abort 监听+清在途 poll timer——
-   *  原 settle/timeout 后监听靠 {once:true}+对已 settled promise resolve 空转兜住、中止路径残留
-   *  ≤100ms stray timer，行为正确但每次 wait 皆遗挂靠面 */
+   *  收口卫生（2026-10-27 技术债轮）：单一 finish 出口统一摘 abort 监听+清在途 poll timer */
   waitUntilSettled(taskIds: string[], timeoutMs: number, signal?: AbortSignal): Promise<{ settled: boolean; tasks: BackgroundTask[] }> {
     const deadline = Date.now() + timeoutMs;
     const snapshot = () =>

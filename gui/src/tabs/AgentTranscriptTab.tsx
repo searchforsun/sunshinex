@@ -18,23 +18,18 @@ import type { ChatEntry } from '../chat-reducer';
 
 /**
  * G14.175 子智能体只读转录标签页（agent 类型标签体）——**完全继承主对话渲染方式，只去掉输入框**
- * （用户裁决；TUI 子智能体面板同款实现）。G14.213 渲染组件整体换正：assistant→ChatEntryView /
- * thinking→ThinkingEntryView / tool→ToolEntryView（动词两字化、图标、折叠壳与主对话同一套），
- * 废弃页内自绘的 ToolRow/ReactMarkdown 直渲（此前 token/text 两路样式分裂、思考行自绘 💭）。
+ * （用户裁决；TUI 子智能体面板同款实现）：assistant→ChatEntryView / thinking→ThinkingEntryView /
+ * tool→ToolEntryView（动词两字化、图标、折叠壳与主对话同一套）。
  * - 用户输入 = 任务内容（活动流 taskBand 优先，缺省回落开档参数 task——spawn 行带 prompt/看板行带任务标题）
  * - G14.2xx 转录=同源内核投影条目直渲（applySubagentChatEvent 与主对话 applyChatEvent 走同一
- *   applyEvent 实现,tool 行 name/input/result 全量在场)——旧有损文本滑窗反解析退役
+ *   applyEvent 实现,tool 行 name/input/result 全量在场）
  * - G14.2xx 用户裁定四项对齐主对话：①头部=主对话同款运行态行+分割线；②工具/思考段走 ToolSegBlock
  *   （同类型相邻已完成工具行聚合，点击平级展开）；③流区底部加边距；④右下角回到底部钮
- * - G14.2xx b 六项对标收口（实测截图反馈）：①run 条分派 RunEntryView（model-start 进投影后
- *   内容区自带「运行中 Ns/已运行 Xs」行——合成头部行与 agent-thread-sep 双分割线退役，run 条
- *   自带 border-bottom 与主对话单线同源）；②底部 run-live-line（spinner+本轮 steps+tokens，
- *   liveSteps/liveTokens 同 Chat 末个 streaming run 基线差值口径）；③工具行回调链补全
- *   （onOpenFile/onOpenDiff/onOpenAgent/onOpenTask/taskNameOf——read 行点击开文件标签、write
- *   ⇄ 开 diff、spawn 名开转录、create_agent_team_task 名定位任务板，与主对话逐项同构）；④正文文件链接
- *   （ChatEntryView onOpenFile）与轮尾 RunFooter（复制+统计，无 fork）；⑤taskNameOf 走
- *   taskNameResolverOf 纯函数单点（与主对话 useChatDerived 同源）；⑥容器挂 .chat 类——间距
- *   系统（gap/工具行相邻收紧/入场动画）与主对话完全同源
+ * - G14.2xx b 六项对标收口：①run 条分派 RunEntryView（自带「运行中 Ns/已运行 Xs」行与单分割线）；
+ *   ②底部 run-live-line（spinner+本轮 steps+tokens，同 Chat 末个 streaming run 基线差值口径）；
+ *   ③工具行回调链补全（onOpenFile/onOpenDiff/onOpenAgent/onOpenTask/taskNameOf——与主对话逐项
+ *   同构）；④正文文件链接与轮尾 RunFooter（复制+统计，无 fork）；⑤taskNameOf 走
+ *   taskNameResolverOf 纯函数单点；⑥容器挂 .chat 类——间距系统与主对话完全同源
  * 活动流是会话内存态：页面刷新后从 journal subagent 行帧重放重建（seedShadow 同一消费通道）。
  */
 
@@ -64,7 +59,7 @@ interface AgentTranscriptTabProps {
 
 /** G14.2xx 转录=同源内核投影条目直渲（agent-activity 卡挂 chat: ChatState,applySubagentChatEvent
  *  与主对话 applyChatEvent 走同一 applyEvent 实现）——tool 行 name/input/result 全量在场,与主对话
- *  逐字段同构;旧有损文本滑窗反解析退役（空名帧退化「…」行/孤儿回执病根） */
+ *  逐字段同构 */
 
 /** 转录页用户气泡(目标带/轮内插入统一件):折叠气泡+气泡外右下复制钮+时刻(2026-11-26 用户裁定
  *  「子智能体中任务气泡底部要显示时间,和其他气泡一致」——轮尾 RunFooter 的时刻同档,复制钮左侧)。
@@ -109,7 +104,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
   /** G14.2xx 回到底部钮:非贴底即显(同主对话 G14.74 口径;80px 阈值同贴底判定) */
   const [atBottom, setAtBottom] = useState(true);
   // G14.2xx 对齐主对话:直渲同源内核投影条目(chat-reducer 全量字段——tool 行 name/input/
-  // result 与主对话逐字节同构),废旧有损文本滑窗反解析(空名帧退化「…」行病根)
+  // result 与主对话逐字节同构)
   const chat = activities?.chat;
   const entries = chat?.entries ?? [];
   const taskNameOf = useMemo(() => taskNameResolverOf(entries, board), [entries, board]);

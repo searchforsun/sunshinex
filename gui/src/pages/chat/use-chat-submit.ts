@@ -3,8 +3,8 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import { applyChatEvent, appendUserMessage } from '../../chat-reducer';
 import { expandFileRefs, expandRefContents } from './mention';
-import { expandEntityRefs, type EntityRef } from './entity-ref';
-import { expandRefNames, type RefEntries } from './ref-palette';
+import { expandEntityRefs, type EntityRef } from '../../components/entity-ref';
+import { expandRefNames, type RefEntries } from '../../ref-palette';
 
 /** §7 提交路径单点(D32 第六批批F-7a 自 Chat.tsx 平移):idle→submit/running→steer;
  *  /btw /side 拦截/命令通道 supported 白名单/失败倒 error 条再 rethrow(编辑卡保卡
@@ -88,38 +88,39 @@ const submitText = useCallback(
     // 模式底层命令,恒走命令通道(底层承载);其余 / 词仍依赖 cmdData(skills/未知名回落纯文本)
     const cmdName = /^\/([a-z][\w-]*)/i.exec(trimmed)?.[1]?.toLowerCase() ?? '';
     const isBuiltinPlan = cmdName === 'plan';
-    // 2026-11-06 用户裁定「要识别成纯命令;非法命令当普通文本发布」终版:参数合法性按命令分
-    // (对照源 src/serve/session-commands.ts runCommandBody 参数消费逐命令核对)——
-    // 自由文本命令(/plan 目标文本、/compact 聚焦文本、/skills-rm id):任意参数合法,含 / 词照常派发;
-    // 无参命令(/status /context /memory-on /memory-off /archive /unarchive /delete,daemon 均不
-    // 消费参数):带任何参数(普通文本或第二枚 / 词)即整行非法→普通文本——`/status 1234` 不再
-    // 截取 /status 派发;未分类的后续新命令默认允许参数(宽泛派发,不误伤)
+    // 2026-11-06 用户裁定「要识别成纯命令;非法命令当普通文本发布」终版:预判只做**形状**识别
+    // (/ 词形状即进命令门),参数合法性在 runWith 按**服务端 /commands 载荷分类**(argless/freeText,
+    // D125 单点——与 commandLineFromProtocol 同源,本地集合退役);载荷未达=门控等待既有纪律。
     const argsAfter = trimmed.replace(/^\/[a-z][\w-]*/i, '').trim();
     const hasSecondCmdToken = /(^|\s)\/[a-zA-Z][\w-]/.test(argsAfter);
-    const ARGLESS = new Set(['status', 'context', 'memory-on', 'memory-off', 'archive', 'unarchive', 'delete']);
-    const FREE_TEXT = new Set(['plan', 'compact', 'skills-rm']);
-    const strictIllegal = (ARGLESS.has(cmdName) && argsAfter !== '') || (!ARGLESS.has(cmdName) && !FREE_TEXT.has(cmdName) && hasSecondCmdToken);
-    const looksLikeCommand = !running && !hasImages && /^\/[a-z][\w-]*(\s|$)/i.test(trimmed) && !strictIllegal;
+    const looksLikeCommand = !running && !hasImages && /^\/[a-z][\w-]*(\s|$)/i.test(trimmed);
     // 命令协议 mdlink（2026-12-10）：daemon 会系统层拦截执行——GUI 侧预判只用于「不做本地乐观回显」，
     // 避免本地回显 + daemon 命令气泡双条。参数合法性口径与服务端 commandLineFromProtocol 同源。
     const protoM = /^\s*\[[^\]\n]+\]\(cmd:([^)\s]+)\)(?:\s+([\s\S]*))?$/.exec(trimmed);
     const protoName = (protoM?.[1] ?? '').toLowerCase();
     const protoArgs = (protoM?.[2] ?? '').trim();
-    const protoStrictIllegal = protoName === ''
-      || (ARGLESS.has(protoName) && protoArgs !== '')
-      || (!ARGLESS.has(protoName) && !FREE_TEXT.has(protoName) && /(^|\s)\/[a-zA-Z][\w-]/.test(protoArgs));
     const looksLikeProtocolCommand = !running && !hasImages && protoM !== null
-      && /^[a-z0-9][a-z0-9-]*$/.test(protoName) && !protoStrictIllegal;
+      && /^[a-z0-9][a-z0-9-]*$/.test(protoName);
     // 门控数据解析单点(2026-11-24 用户实测「发 / 系统命令不立即生效/显示」根修):/commands
     // 清单在途时**等它落定再判**,不再拿 null 当「非命令」静默降级纯文本——新会话接力窗
     // (建座即提交)必中:Chat 挂载与 /commands fetch 同拍,播种完成早于应答。/plan 当年为此
     // 修过硬编码旁路,其余命令仍中招。仅在「需要清单而清单未达」时走异步等待;其余路径保持
     // 原同步形态(编辑卡/待态时序锚不动的纪律)
     const needsGate = (looksLikeCommand || looksLikeProtocolCommand) && !isBuiltinPlan && cmdData === null && getCmdDataReady !== undefined;
-    const runWith = (cd: { commands: string[]; descriptions: Record<string, string>; supported: string[] } | null): Promise<void> => {
-      const isCommand = looksLikeCommand ? isBuiltinPlan || (cd?.supported.some((c) => c.toLowerCase() === `/${cmdName}`) ?? false) : false;
+    const runWith = (cd: { commands: string[]; descriptions: Record<string, string>; supported: string[]; argless?: string[]; freeText?: string[] } | null): Promise<void> => {
+      // 参数合法性单点（D125）：服务端载荷 argless/freeText 分类——与 commandLineFromProtocol
+      // 同源零漂移。旧 daemon 缺字段=宽松降级(shortcut: 旧 daemon 退役后转必选):形状不拦,
+      // supported 内即按命令派发——真实合法性仍由 daemon 提交面强制,错判面仅乐观回显余波
+      const argless = new Set((cd?.argless ?? []).map((c) => c.replace(/^\//, '').toLowerCase()));
+      const freeText = new Set((cd?.freeText ?? []).map((c) => c.replace(/^\//, '').toLowerCase()));
+      const hasLegality = cd?.argless !== undefined;
+      const shapeIllegal = hasLegality
+        && ((argless.has(cmdName) && argsAfter !== '') || (!argless.has(cmdName) && !freeText.has(cmdName) && hasSecondCmdToken));
+      const protoShapeIllegal = hasLegality
+        && ((argless.has(protoName) && protoArgs !== '') || (!argless.has(protoName) && !freeText.has(protoName) && /(^|\s)\/[a-zA-Z][\w-]/.test(protoArgs)));
+      const isCommand = looksLikeCommand && !shapeIllegal && (isBuiltinPlan || (cd?.supported.some((c) => c.toLowerCase() === `/${cmdName}`) ?? false));
       // 协议命令=服务端 supported 清单内的整条 cmd 链接（daemon 拦截执行，不投模型）
-      const isProtocolCommand = looksLikeProtocolCommand && (cd?.supported.some((c) => c.toLowerCase() === `/${protoName}`) ?? false);
+      const isProtocolCommand = looksLikeProtocolCommand && !protoShapeIllegal && (cd?.supported.some((c) => c.toLowerCase() === `/${protoName}`) ?? false);
       const commandish = isCommand || isProtocolCommand;
       const dispatch = (): Promise<void> => {
         if (running) return conn.sessionSteer(sessionId, trimmed, imgs).then(() => refreshQueued(), () => {});

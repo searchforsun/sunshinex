@@ -30,16 +30,12 @@ export function useRestoreLast(deps: {
         }
         const lastRoot: string = o.lastRoot;
         const lastJournalId: string = o.lastJournalId;
-        // 2026-12-10 用户实测「重启后通道会话被定向到本地/attach 400」根修：恢复链改
-        // attach-by-id 直达（daemon 三容器+显式数据目录全程寻址）——旧 newSession(lastRoot)
-        // 按指针根铸壳，通道会话档落通道容器而指针根可为项目/远程形态，壳数据域必错位
-        // （unknown journalId 400 或留在本地壳根）；attach-by-id 全形态（项目/sunx/通道/远程）
-        // 统一建壳归位。旧 daemon 无此面（200 前端 optional）回退原两步链
-        const chain = connInstance.attachById !== undefined
-          ? connInstance.attachById(lastJournalId).then((r) => ({ sessionId: r.sessionId, root: r.root || lastRoot, journalId: lastJournalId, kind: r.kind }))
-          : connInstance
-              .newSession(lastRoot)
-              .then(({ sessionId }) => connInstance.attach(sessionId, lastJournalId).then((r) => ({ sessionId: r.sessionId, root: r.root || lastRoot, journalId: lastJournalId, kind: r.kind }))); // 收编以返回 id 为准;root=attach 归位真根(树会话重启回工作树)
+        // 恢复链 attach-by-id 直达：daemon 三容器+显式数据目录全程寻址、全形态统一建壳归位——
+        // 按指针根 newSession 铸壳会把通道/远程会话档落错数据域（root 收编以返回 id 为准;
+        // root=attach 归位真根,树会话重启回工作树）
+        const chain = connInstance
+          .attachById(lastJournalId)
+          .then((r) => ({ sessionId: r.sessionId, root: r.root || lastRoot, journalId: lastJournalId, kind: r.kind }));
         return chain.then(({ sessionId, root, journalId, kind }) => openSession(sessionId, root, journalId, false, kind));
       })
       .catch(() => onSettled?.(false)); // 链路失败:欢迎页即终态,放行开机画面(成功路由 onSeeded 收尾)

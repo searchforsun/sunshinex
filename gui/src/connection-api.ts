@@ -19,6 +19,7 @@ import type {
   PermissionOpInput,
   PluginRow,
   ProviderOpInput,
+  ProviderModelTestResult,
   RemoteHost,
   RemoteHostInput,
   CacheClearResp,
@@ -229,9 +230,8 @@ export interface Connection {
   remoteDirpicker(host: string, path?: string): Promise<DirPickerResp>;
   /** GET /sessions/recent：跨工作区扁平最近会话（G10-C2 侧栏 Recents 区） */
   recentSessions(): Promise<Array<SessionRow & { root: string; slug: string }>>;
-  /** GET /session/:id/model：模型 pill 数据源(G10-C4;choices 空=不可切)。
-   *  explicitDefault 位已退役（2026-10-28 spec §15 T11：providers 列表唯一事实源，服务端恒切
-   *  choices[0]，响应不再携带该位）——契约面随服务端同步收窄 */
+  /** GET /session/:id/model：模型 pill 数据源(G10-C4;choices 空=不可切;无缺省标记位——
+   *  2026-10-28 spec §15 T11:providers 列表唯一事实源,服务端恒切 choices[0],契约面随服务端收窄) */
   sessionModel(id: string): Promise<{ current?: string; choices: Array<{ id: string; model: string; baseUrl: string; effort?: string; contextWindow?: number; supportsImages?: boolean }> }>;
   /** 模型总结会话标题(G10-C7):text=首条用户消息;daemon 一次 chat 调用回 ≤20 字标题(503=模型未接线) */
   sessionTitle(id: string, text: string): Promise<{ title: string }>;
@@ -293,7 +293,9 @@ export interface Connection {
   /** POST /session/:id/command:斜杠命令直跑(G10-C1c) */
   runCommand(id: string, line: string): Promise<void>;
   /** GET /commands:清单+双语描述+supported(G10-C4 命令面板数据源) */
-  commands(): Promise<{ commands: string[]; descriptions: Record<string, string>; supported: string[] }>;
+  /** argless/freeText=无参/自由文本命令分类（D125 参数合法性单点下发）——旧 daemon 缺字段
+   *  (shortcut: 旧 daemon 退役后转必选),缺省=GUI 门控宽松降级,真实合法性仍由 daemon 提交面强制 */
+  commands(): Promise<{ commands: string[]; descriptions: Record<string, string>; supported: string[]; argless?: string[]; freeText?: string[] }>;
   /** 辅助对话清单(2026-10-31 用户裁定「辅助对话持久化+编号页签」):主会话的 side 档;
    *  sessionId=在座会话 id(daemon 重启后缺席,页签恢复仅限同 daemon 生命周期) */
   sessionSides(id: string): Promise<Array<{ journalId: string; sessionId?: string; title: string; updatedAt: number }>>;
@@ -386,9 +388,9 @@ export interface Connection {
    *  域会话——daemon 侧自铸壳（kind='sunx'/dataDir=域）+attachSessionIn 全链（reCast/播种/重布防/
    *  恢复轮）。SUNX 组/总览页数据源切换消费本封装=Task 3 */
   attachSunx(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
-  /** POST /sessions/attach-by-id {journalId}（2026-12-09 会话 chip 直达重开链）：按 journalId
-   *  跨项目/远程/SUNX/通道统一打开；可选以兼容既有测试桩 */
-  attachById?(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
+  /** POST /sessions/attach-by-id {journalId}：按 journalId 跨项目/远程/SUNX/通道统一打开
+   *  （会话 chip 直达重开链/恢复链直达臂） */
+  attachById(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
   /** POST /session/:id/submit {goal}：会话提交（202 受理；409 拒二次提交）。
    *  images=随行图片附件(dataURL,≤8 张);空列不落字段——旧 daemon 按纯文本受理(兼容) */
   sessionSubmit(id: string, goal: string, images?: string[]): Promise<void>;
@@ -495,6 +497,9 @@ export interface Connection {
   putProviderOp(input: ProviderOpInput): Promise<void>;
   /** 提供方连通探测(2026-11-17 模型列表测试钮):daemon 侧 GET {baseUrl}/models,零 token */
   probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }>;
+  /** 单模型配置实测(2026-12-11):daemon 侧校验上下文/JSON 参数后实发最小 chat 请求验证模型名,
+   *  声明支持图片时补发小图验证多模态;失败只回第一条异常（stage 标阶段） */
+  testProviderModel(name: string, model: string): Promise<ProviderModelTestResult>;
   /** POST /transcribe（2026-12-05 桌面语音输入）：录音(wav) base64 → daemon 代理 → 配置厂商的
    *  /audio/transcriptions，密钥恒 daemon 侧出站零回显。非 200 以 HTTP 失败抛错（消息含 status；
    *  503 transcribe-not-configured=未配置提供方/密钥——GUI 引导设置页「语音转写」） */

@@ -4,6 +4,7 @@
 // 仅依赖 node 内置模块 + git / npm（pnpm 可选加速）/ gh；不依赖 sh/sed/du/jq/curl。
 // 发布后任何机器一条链接直装（npm 原生支持 tarball URL）：
 //   npm install -g https://github.com/<owner>/<repo>/releases/download/<tag>/<name>-<version>.tgz
+import { NPMMIRROR_BUILDER_BINARIES, NPMMIRROR_ELECTRON_MIRROR, TRANSIENT_RE } from './lib/net-constants.mjs';
 import * as fs from 'node:fs';
 import * as https from 'node:https';
 import * as path from 'node:path';
@@ -211,11 +212,10 @@ if (CHANNEL) {
  * HTTP 4xx/5xx 不重试(服务端语义)。 */
 // UND_ERR_* 族（D107②）：undici fetch 的帽/套接字错误码（HEADERS_TIMEOUT/BODY_TIMEOUT/
 // CONNECT_TIMEOUT/SOCKET）此前径直 die 不重试——瞬断族与传输层失败同性质
-const TRANSIENT = /ECONNABORTED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNRESET|EPIPE|UND_ERR_(HEADERS_TIMEOUT|BODY_TIMEOUT|CONNECT_TIMEOUT|SOCKET)|socket hang up/i;
 async function ghApiWithRetry(method, url, token, opts = {}) {
   for (let attempt = 1; ; attempt++) {
     const res = await ghApiOnce(method, url, token, opts);
-    if (res.status !== 0 || !TRANSIENT.test(res.cause || '') || attempt >= 3) return res;
+    if (res.status !== 0 || !TRANSIENT_RE.test(res.cause || '') || attempt >= 3) return res;
     const wait = attempt === 1 ? 5_000 : 15_000;
     console.log(`  (网络瞬断 ${res.cause}，${wait / 1000}s 后重试 ${attempt}/3)`);
     await new Promise((r) => setTimeout(r, wait));
@@ -270,7 +270,7 @@ function uploadAssetOnce(uploadUrl, name, token, file) {
 async function uploadAssetWithRetry(uploadUrl, name, token, file) {
   for (let attempt = 1; ; attempt++) {
     const res = await uploadAssetOnce(uploadUrl, name, token, file);
-    if (res.status !== 0 || !TRANSIENT.test(res.cause || '') || attempt >= 3) return res;
+    if (res.status !== 0 || !TRANSIENT_RE.test(res.cause || '') || attempt >= 3) return res;
     const wait = attempt === 1 ? 5_000 : 15_000;
     console.log(`  (网络瞬断 ${res.cause}，${wait / 1000}s 后重试 ${attempt}/3)`);
     await new Promise((r) => setTimeout(r, wait));
@@ -458,17 +458,15 @@ say(`npm pack → ${TGZ_NAME}`);
 const packOut = run(NPM, ['pack', '--cache', '.npm-cache']).stdout || '';
 const TGZ = packOut.trim().split('\n').filter(Boolean).pop() || '';
 if (!TGZ || !fs.existsSync(TGZ)) die(`npm pack 未产出 ${TGZ_NAME}（实际输出：${TGZ || packOut.trim()}）`);
+/** 字节量格式化单点（包体/附件两说面共用;≥1MB 显 MB 一位小数,否则 KB 上取整最低 1） */
+const fmtBytes = (b) => b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(b / 1024))}KB`;
 const bytes = fs.statSync(TGZ).size;
-const humanSize = bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`;
-say(`包体：${humanSize} ${TGZ}`);
+say(`包体：${fmtBytes(bytes)} ${TGZ}`);
 
 // ---------- 附件清单（同 Release 多安装包）----------
 // 与 TUI 同一 Release 同一 tag：版本随根单源（shell:dist 链首自动 sync-versions），产物名即版本凭证。
 const ASSETS = [{ file: TGZ, name: TGZ_NAME, label: 'TUI tgz' }];
-const assetSize = (f) => {
-  const b = fs.statSync(f).size;
-  return b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(b / 1024))}KB`;
-};
+const assetSize = (f) => fmtBytes(fs.statSync(f).size);
 const assetUrl = (name) => `https://github.com/${REPO}/releases/download/${TAG}/${encodeURIComponent(name)}`;
 const DOWNLOAD_URL = assetUrl(TGZ_NAME);
 const NOTES_HEAD = `SunshineX ${TAG}. TUI: npm install -g ${DOWNLOAD_URL}`;
@@ -496,8 +494,8 @@ if (!NO_GUI) {
       stdio: 'inherit',
       env: {
         ...process.env,
-        ELECTRON_MIRROR: 'https://npmmirror.com/mirrors/electron/',
-        ELECTRON_BUILDER_BINARIES_MIRROR: 'https://npmmirror.com/mirrors/electron-builder-binaries/',
+        ELECTRON_MIRROR: NPMMIRROR_ELECTRON_MIRROR,
+        ELECTRON_BUILDER_BINARIES_MIRROR: NPMMIRROR_BUILDER_BINARIES,
       },
     });
   }

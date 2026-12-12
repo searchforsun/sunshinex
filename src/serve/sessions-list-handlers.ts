@@ -129,7 +129,7 @@ export function liveSessionByJournal(sessions: Map<string, SessionRuntime>): Map
  *  消费,2026-12-09 对齐 47c25650 实体芯片轮——use-session-picks 会话日志定位）。
  *  归档行随列（2026-11-15 终审 Fix 4 可达性）：archived meta 行不再滤除，携 `archived: true`
  *  标记（GUI 归档入口过滤数据源=后续 GUI 迭代；unarchive/delete 端点对 sunx 域按 journalId
- *  寻址可达=findSunxJournalOwner 兜底）——旧滤除形态下归档 sunx 重启后两列表都不在=死态 */
+ *  寻址可达=findSunxJournalOwner 兜底——归档行若从两列表消失即不可达死态） */
 export function handleSunxSessions(io: SessionHandlerIo, res: http.ServerResponse): void {
   const out = enumerateContainerSessions({
     containerDir: sunxContainerDir(),
@@ -366,9 +366,25 @@ export function listSunxDataDirs(): Array<{ slug: string; dataDir: string }> {
   return out;
 }
 
-/** 保留期清扫/缓存清点扫描域单点（D110 消双写：retention/cache-inventory 原各自
- *  `[...listWorkspaceDataDirs(), ...listSunxDataDirs()]` 拼装行两处双写）。channels 容器纳入
- *  与否（通道域归档会话入不入保留期清扫/缓存清点）随产品裁定后在此一并落地——登记在案。 */
+/** channels 域枚举（容器缺席=空表;slug=域目录名,数据域=<域>/data——sunx 枚举同构） */
+export function listChannelsDataDirs(): Array<{ slug: string; dataDir: string }> {
+  const out: Array<{ slug: string; dataDir: string }> = [];
+  let entries: fs.Dirent[] = [];
+  try {
+    entries = fs.readdirSync(channelsContainerDir(), { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const ent of entries) {
+    if (!ent.isDirectory()) continue;
+    out.push({ slug: ent.name, dataDir: path.join(channelsContainerDir(), ent.name, 'data') });
+  }
+  return out;
+}
+
+/** 保留期清扫/缓存清点扫描域单点（D110 消双写：retention/cache-inventory 原各自拼装行两处双写）。
+ *  三域并扫（D110 终裁 2026-12-12：channels 容器纳入——通道域自 2026-11-22 起是一等归档/删除
+ *  目标,通道聊天多为短命会话,与项目/Sunx 域同口径清扫/清点一致化） */
 export function listScanDataDirs(): Array<{ slug: string; dataDir: string }> {
-  return [...listWorkspaceDataDirs(), ...listSunxDataDirs()];
+  return [...listWorkspaceDataDirs(), ...listSunxDataDirs(), ...listChannelsDataDirs()];
 }

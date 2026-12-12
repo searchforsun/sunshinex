@@ -12,7 +12,7 @@ import { parseJournalFile, sessionsDir } from '../session/journal';
 import { resolveDataDir } from '../config/data-dir';
 
 /** setMode 换铸快照内存直传（2026-10-31 session-snapshot-freeze spec §4,Task 6）：同会话中途换运行时
- *  （setMode 运行时换铸 / planFlow 批准续段）前缀字节稳定——旧运行时快照内存直传新运行时,不经 journal
+ *  （setMode 运行时换铸 / 计划批准续段）前缀字节稳定——旧运行时快照内存直传新运行时,不经 journal
  *  回程、不重读磁盘（离场磁盘变更留给追尾,不烘进快照）。io 装配形态照抄 daemon.ctx-snap.test.ts */
 
 /** 轮询等待（daemon.ctx-snap.test.ts 同款）：20ms 片轮询直至 pred 为真，超时抛错 */

@@ -538,8 +538,8 @@ export class SessionRuntime {
   currentMode: SessionMode;
 
   // ---- plan 模式（2026-11-03 无感化,ask_question 同构）：无宿主编排状态机——armed 提交=会话作用域
-  // run（read-only 覆盖在座）,exit_plan executor 弹卡阻塞等裁决,裁决落档后同 run 无感继续。----
-  // （旧 planFlow 六件/合成链行/replan 静默位全部随状态机消解退役,挂起复用 approval/ask 挂起表形态）
+  // run（read-only 覆盖在座）,exit_plan executor 弹卡阻塞等裁决,裁决落档后同 run 无感继续;
+  // 挂起复用 approval/ask 挂起表形态。----
 
   /** 会话 todo 清单（todo_write 接缝收写,装配单点 onTodos 注入）：交稿批准时宿主按计划书 Steps 播种,
    *  执行期模型 todo_write 自管维护 */
@@ -601,9 +601,9 @@ export class SessionRuntime {
   }
 
   /** 任务停止审计线（2026-11-21 用户需求）：后台任务终态 stopped 时——该任务名下若有待答提问
-   *  （子智能体路由版 ask，req.askedBy 归因），取消并落 pending-resolve、在主对话留一行说明。
-   *  此前静默清卡：用户事后只看到子转录里停在「正在等待回答」+轮带已停止，无从判断「问了没等到」
-   *  还是「压根没问」。换铸（reset/rehomeRoot/setMode）后须对新运行时重绑 */
+   *  （子智能体路由版 ask，req.askedBy 归因），取消并落 pending-resolve、在主对话留一行说明
+   *  （否则用户只看到子转录停在「正在等待回答」+轮带已停止，无从判断「问了没等到」还是「压根没问」）。
+   *  换铸（reset/rehomeRoot/setMode）后须对新运行时重绑 */
   private bindStopAudit(rt: KernelRuntime): void {
     rt.harness.tasks.setStopNotifier((t) => {
       for (const [pid, entry] of [...this.pending.entries()]) {
@@ -934,7 +934,7 @@ ${this.sessionCharter ?? ''}` }
       wake: { onFinished: (t) => this.wake.onTaskFinished(t), hint: true },
     });
     // 插入发送（front 置首条目）步边界消费口：取走即回显——user 帧（live 气泡）+ kernel user 条
-    // （journal/快照,重连后不缺席）。此前 front 注入只落 steps 链,GUI 全程无气泡（2026-10-25 用户报障）
+    // （journal/快照,重连后不缺席）
     // 内置浏览器按会话隔离(2026-11-03):插件 MCP 连接取本会话浏览器键(=journalId)与侧栏座位(运行时 id)
     rt.harness.browserSession = () => ({ key: this.ensureBrowserKey(), seat: this.id });
     rt.harness.steerSource = () => {
@@ -1171,8 +1171,8 @@ ${this.sessionCharter ?? ''}` }
       e = { ...e, payload: { ...e.payload, images: spillImages(this.root, e.payload!.images as string[]) } };
     }
     // 每刀独立快照回标（2026-11-11）：write/edit 的 tool-call 先记 callId→路径，同 callId 的
-    // tool-result 成功回执时把 sink 里该路径末尾未标条目挂上 callId——/diff 面按 callId 直取,
-    // 退役「数同路径调用位次」寻址（失败调用不计捕获=位次错位,前后像对不上号的真根因）
+    // tool-result 成功回执时把 sink 里该路径末尾未标条目挂上 callId——/diff 面按 callId 直取
+    // （位次计数寻址遇失败调用即错位,不可靠）
     if (e.type === 'tool-call' || e.type === 'tool-result') {
       const p = e.payload as { callId?: unknown; tool?: unknown; input?: unknown; ok?: unknown } | undefined;
       const callId = typeof p?.callId === 'string' ? p.callId : '';
@@ -1549,9 +1549,8 @@ ${this.sessionCharter ?? ''}` }
           const pending = this.queuePausedFlag ? [] : this.kernel.steerTakePending();
           if (pending.length > 0) {
             for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx);
-            // G14.89 user 回显帧:GUI 运行中入队不本地回显,气泡靠此帧。回显必须走纯帧广播
-            // (不经 kernel.pump)——内部续发的 kernel.submit 自身会写 user 段,
-            // 泵路回显曾致转录双气泡+journal 双行(G14.2xx 实测)
+            // G14.89 user 回显帧:GUI 运行中入队不本地回显,气泡靠此帧。回显走纯帧广播(不经
+            // kernel.pump,why 见 broadcastUserEcho)——kernel.submit 自身写 user 段
             this.broadcastUserEcho(pending[0]!.text, pending[0]!.images, pending[0]!.fromSunx);
             this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx);
           } else {
@@ -1753,13 +1752,11 @@ ${this.sessionCharter ?? ''}` }
     return true;
   }
 
-  /** 权限模式切换（G10-C1b;2026-11-03 重建退役）：真档轻量直切——档位在装配期只进 guard 构造参数
+  /** 权限模式切换（G10-C1b）：真档轻量直切——档位在装配期只进 guard 构造参数
    *  （session.ts assemble 映射）,全消费点（guard/chain）按每次工具调用活读,`security.setBaseMode`
    *  纯字段写即全链生效:**运行中切真档不再 busy,下一未决调用按新档判决;在飞调用/子进程不回溯**。
-   *  换铸（assemble 重建+快照直传回种）是 v1 复用 reset 路径的惯性,非 mode 依赖——随本修订退役,连同
-   *  其修补机械（快照直传/hookJournalSink 重挂/链 restore）。两个有意差异登记:①sessionAllows/
-   *  sessionDirAllows 跨档保留（加法语义,旧换铸清空）;②readGuard 不换铸（降档免重读,旧换铸「强制
-   *  重读」语义退役）。边界（2026-11-03 无感化）:挂卡期切真档=弃卡+中断收口（不再 busy——卡挂起
+   *  有意差异登记:①sessionAllows/sessionDirAllows 跨档保留（加法语义）;②readGuard 不换铸
+   *  （降档免重读）。边界（2026-11-03 无感化）:挂卡期切真档=弃卡+中断收口（不再 busy——卡挂起
    *  的 run 由 interrupt 收口,guard 活读承载真档即时生效）;切离 plan 保留 disarm 收口（中止在途,语义不变）。
    *  plan 流程标记（阶段三 plan-arm;/plan 三态）：setMode('plan') 即武装——武装快路径,任何状态可用、
    *  幂等、永不 busy：arm 只是 currentMode 标记位（装配映射恒 acceptEdits）,不重建运行时;运行中武装
@@ -1767,7 +1764,7 @@ ${this.sessionCharter ?? ''}` }
    *  plan 档=disarm）。回放语义（spec §5.2,跨重启不恢复 arm）：persistSelection 照写 mode:'plan' 落
    *  meta 旁车,attach 回放只认现值三档（'plan' 照写不照回）——armed 不跨重启;已批准的计划书随链回放。
    *  disarm 收口（2026-11-03 无感化）：切离 plan 且 run 在途（调研/挂卡阻塞中）即 interrupt——挂起卡
-   *  放弃回填+run 收口回输入态;批准续段=同 run 直切（setBaseMode,无流程可中止——planFlow 状态机已退役）。 */
+   *  放弃回填+run 收口回输入态;批准续段=同 run 直切（setBaseMode,无流程可中止）。 */
   async setMode(mode: SessionMode): Promise<'ok' | 'busy'> {
     // 武装快路径（2026-11-03）：置标记+落 meta 即回,零重建零 busy
     if (mode === 'plan') {

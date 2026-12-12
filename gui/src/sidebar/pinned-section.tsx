@@ -11,7 +11,7 @@ import {
   lookupSessionMetaHint,
   serializeEntityDrag,
   type EntityRef,
-} from '../pages/chat/entity-ref';
+} from '../components/entity-ref';
 
 /** 置顶会话分组(2026-10-21 用户裁定):「项目」上方常驻层,不支持折叠;无置顶会话不渲染
  *  (宿主判空)。行=会话行同构:状态点(运行/未读)+标题+右槽[时间⇄归档](默认显时间,hover

@@ -7,6 +7,7 @@
  * 退出码：0=过；1=缺产物/静默装失败/超时/冒烟非零。
  * win-only 门（NSIS /S 语义）；产物定位取 mtime 最新（多版本共存时）。
  */
+import { NPMMIRROR_BUILDER_BINARIES, NPMMIRROR_ELECTRON_MIRROR } from './lib/net-constants.mjs';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -18,7 +19,7 @@ const RELEASE = path.join(ROOT, 'shell', 'release');
 const INSTALL_TIMEOUT_MS = 120_000;
 const SMOKE_TIMEOUT_MS = 60_000;
 const MIRRORS_HINT =
-  'ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ pnpm shell:dist';
+  `ELECTRON_MIRROR=${NPMMIRROR_ELECTRON_MIRROR} ELECTRON_BUILDER_BINARIES_MIRROR=${NPMMIRROR_BUILDER_BINARIES} pnpm shell:dist`;
 
 const die = (msg) => {
   console.error(`dist-smoke: ${msg}`);

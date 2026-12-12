@@ -1,11 +1,9 @@
-import { useRef, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Check, CircleAlert, Copy, Eye, EyeOff, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
 import { qrSvgDataUrl } from '../../qr';
 import { t } from '../../i18n';
 import { openExternalUrl } from '../../ui-util';
 import { ModalShell } from '../../components/modal-shell';
-import { ChannelsPane } from '../../settings/ChannelsPane';
-import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
 import { useCopyFeedback } from '../../use-copy-feedback';
 
 /**
@@ -47,9 +45,12 @@ export function MobileExposeDialog(props: {
   readonly state: ExposeViewState;
   /** running 时由宿主从 status 快照外窥或 refresh 响应带出；缺席时 running 显等待行 */
   readonly token: string | undefined;
-  /** 聊天通道列连接面（反馈轮 2026-11-30「通道移到远程控制处」）：在座=双列（右列嵌 ChannelsPane
-   *  完整通道面）；缺席=旧单列扫码面（旧测试装配/降级） */
-  readonly channelsConn?: ChannelsPaneConn;
+  /** 聊天通道列槽位（宿主翻转,消 components→settings 边）：宿主组装 ChannelsPane 整面注入
+   *  （列表/增改/健康轮询/toast 全在件内,零逻辑复制）；缺席=单列扫码面（旧测试装配/降级）。
+   *  快建钮语义回调上抛（autoOpen 态随槽位归宿主） */
+  readonly channelsSlot?: ReactNode;
+  /** 快建入口钮回调（飞书=扫码 quick；Telegram=manual 预选）——指令序号/去重由宿主 autoOpen 态承载 */
+  readonly onQuickCreate?: (kind: 'feishu-quick' | 'telegram-manual') => void;
   readonly onClose: () => void;
   readonly onEnable: () => void;
   readonly onDisable: () => void;
@@ -70,12 +71,8 @@ export function MobileExposeDialog(props: {
    *  刷新连接」）；缺席=旧测试装配（开关只落状态不刷新） */
   readonly onRefreshLink?: () => void;
 }): JSX.Element | null {
-  const { open, state, token, channelsConn, onClose, onEnable, onDisable, customHost, customToken, customEnabled, onSaveCustomHost, onToggleCustomEnabled, onRefreshLink } = props;
+  const { open, state, token, channelsSlot, onQuickCreate, onClose, onEnable, onDisable, customHost, customToken, customEnabled, onSaveCustomHost, onToggleCustomEnabled, onRefreshLink } = props;
   const { status: copied, copy } = useCopyFeedback();
-  /** 快捷创建入口（反馈轮 2026-11-30）：飞书=扫码 quick；Telegram=预选 manual——seq 单调递增
-   *  不归零（消费后保持末值：重击同钮/换钮 seq 都严格递增，pane 按 seq 去重必放行新指令）。
-   *  置 null 仅用于测试装配缺省 */
-  const [autoCreate, setAutoCreate] = useState<{ kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null>(null);
   /** 二次确认（反馈轮 2026-11-30）：刷新=旧链接与二维码立即失效需重扫；停止=手机端断开；
    *  custom-on/off=命名隧道启用开关切换（2026-12-02 用户裁定「开关二次确认,切完刷新连接」）——
    *  四操作都弹确认框，确认才执行 */
@@ -114,9 +111,6 @@ export function MobileExposeDialog(props: {
       if (err === null && state.status !== 'off') onRefreshLink?.();
     });
   };
-  /** 快建指令序号（反馈轮 2026-11-30 关不掉根修）：ref 单调递增永不归零——消费清 null 后重击，
-   *  或外层弹窗重开致 pane 重挂（seq 游标归零），seq 都严格递增，pane 按 seq 去重必放行 */
-  const autoCreateSeqRef = useRef(0);
   /** 扫码链接：仅 open 且 running 且 url/token 齐备时成形——关着不算 */
   const link =
     open && state.status === 'running' && state.url !== undefined && token !== undefined
@@ -136,9 +130,9 @@ export function MobileExposeDialog(props: {
       <div className="sx-editor-modal-body">
         {/* 双列（反馈轮 2026-11-30「左手机扫码/右聊天通道」）：channelsConn 缺席（旧测试装配/连接面
             不支持）时退化为单列扫码面，布局类不挂 */}
-        <div className={`sx-expose-cols${channelsConn !== undefined ? ' two' : ''}`}>
+        <div className={`sx-expose-cols${channelsSlot !== undefined ? ' two' : ''}`}>
           <div className="sx-expose-scan">
-              {channelsConn !== undefined && (
+              {channelsSlot !== undefined && (
                 <h4 className="sx-expose-col-title">
                   <QrCode size={15} strokeWidth={1.75} aria-hidden="true" />
                   {t('Phone scan', '手机扫码')}
@@ -269,10 +263,10 @@ export function MobileExposeDialog(props: {
               </div>
             )}
           </div>
-          {/* 右列=聊天通道（反馈轮 2026-11-30「通道移到远程控制处」）：ChannelsPane 原件整嵌入
-              （列表/增改/健康轮询/toast 全在件内，零逻辑复制）；快建入口两钮经 autoOpen 触发
-              （飞书=扫码快速创建；Telegram=预选好的自主创建表单） */}
-          {channelsConn !== undefined && (
+          {/* 右列=聊天通道（反馈轮 2026-11-30「通道移到远程控制处」）：宿主注入 ChannelsPane 整面
+              （列表/增改/健康轮询/toast 全在件内，零逻辑复制）；快建入口两钮经 onQuickCreate 上抛,
+              autoOpen 指令序号随槽位归宿主 */}
+          {channelsSlot !== undefined && (
             <div className="sx-expose-channels">
               <div className="sx-expose-channels-head">
                 <h4>
@@ -283,24 +277,17 @@ export function MobileExposeDialog(props: {
                   {t('Feishu / Telegram bots that chat with this workspace.', '接入飞书 / Telegram 机器人，与本工作区对话。')}
                 </p>
                 <div className="sx-expose-quick-row">
-                  <button type="button" className="feishu" onClick={() => setAutoCreate({ kind: 'feishu-quick', seq: (autoCreateSeqRef.current += 1) })}>
+                  <button type="button" className="feishu" onClick={() => onQuickCreate?.('feishu-quick')}>
                     <Feather size={15} strokeWidth={1.75} aria-hidden="true" />
                     {t('Create Feishu bot channel', '创建飞书机器人通道')}
                   </button>
-                  <button type="button" className="telegram" onClick={() => setAutoCreate({ kind: 'telegram-manual', seq: (autoCreateSeqRef.current += 1) })}>
+                  <button type="button" className="telegram" onClick={() => onQuickCreate?.('telegram-manual')}>
                     <Send size={15} strokeWidth={1.75} aria-hidden="true" />
                     {t('Create Telegram bot channel', '创建Telegram机器人通道')}
                   </button>
                 </div>
               </div>
-              <div className="sx-expose-channels-body">
-                <ChannelsPane
-                  conn={channelsConn}
-                  autoOpen={autoCreate}
-                  onAutoOpenConsumed={() => setAutoCreate(null)} /* 消费即清零——外层弹窗重开不再自动弹创建页 */
-                  variant="embedded"
-                />
-              </div>
+              <div className="sx-expose-channels-body">{channelsSlot}</div>
             </div>
           )}
           {/* 自定义域名配置弹窗（2026-12-02 重做）：三行（本机服务地址=只读展示 http://localhost:端口 /

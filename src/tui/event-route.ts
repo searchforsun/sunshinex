@@ -10,10 +10,9 @@ import { foldOpenThinkingOn, flushPendingCallsOn } from './chat-projection';
 import type { SessionEvent } from '../types';
 import type { SessionController } from './session';
 
-// D116 拆分件（docs/TECH-DEBT-LOG.md D116；事件分流面）：SessionEvent 原始分支自 session.ts onEvent 迁出——
-// 内核泵入（控制器骨架先行）之后的委派/板/子智能体分流与 token/reasoning/usage/done/error 原始事务
-// （md 通道收口/终稿前缀对齐/挂起补档/账本 runs 刷新）。分流面只做通道/动态区/指标事务，静态区转录条
-// 归拆分件 chat-projection（内核段级事件驱动，数据同源）。
+// 事件分流件（docs/TECH-DEBT-LOG.md D116）：SessionEvent 委派/板/子智能体分流与 token/reasoning/usage/done/error
+// 原始事务（md 通道收口/终稿前缀对齐/挂起补档/账本 runs 刷新），接在内核泵入（控制器骨架先行）之后。
+// 分流面只做通道/动态区/指标事务，静态区转录条归拆分件 chat-projection（内核段级事件驱动，数据同源）。
 
 /** 原始事件分支路由(P8 起 pump 先行后的余量):委派/板事件分流 → 子智能体面板态 → 任务三态 →
  *  正文/思考流式与终态收口。token 承载纯正文,reasoning 走思考通道;done 终稿与已推源做前缀对齐

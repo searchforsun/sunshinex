@@ -68,8 +68,8 @@ export interface KernelRuntimeOpts {
   learnSkills?: boolean;
   /** send_channel_message 接缝（spec §6;2026-11-23）：与 HarnessOptions.channelSend 同名同域——透传
    *  buildHarness（接缝在场即注册工具）；缺席=工具不注册（TUI/CLI）。
-   *  2026-11-26 根修：本接缝此前只到 assemble 的调用实参、未进本接口/未转发——对象字面量含展开
-   *  即免 excess-property 检查，静默丢弃（daemon 通道会话因此拿不到工具） */
+   *  excess-property 陷阱警示：对象字面量含展开即免 excess-property 检查——接缝必须显式进本接口
+   *  并转发 buildHarness，漏转发即静默丢弃 */
   channelSend?: { send(text: string): Promise<boolean> };
   /** 跨 Sunx 对等消息接缝（2026-11-26 用户裁定「两个工具实现 sunx 之间的聊天」）：与
    *  HarnessOptions.sunxPeers 同名同域——透传 buildHarness；缺席=两件执行期 NOT_SUPPORTED 降级。
@@ -119,8 +119,7 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}),
     // 学习沉淀开关透传（2026-11-15 sunx P3 Task 2）：缺席=既有推导零变化
     ...(opts.learnSkills !== undefined ? { learnSkills: opts.learnSkills } : {}),
-    // 通道推送/跨 Sunx 对等消息接缝透传（2026-11-26 根修：此前对象字面量展开绕过 excess-property
-    // 检查，两键静默丢失——daemon 会话拿不到 send_channel_message / list_sunx_peers / send_sunx_messages）
+    // 通道推送/跨 Sunx 对等消息接缝透传（根修详情见上方 channelSend 注）
     ...(opts.channelSend !== undefined ? { channelSend: opts.channelSend } : {}),
     ...(opts.sunxPeers !== undefined ? { sunxPeers: opts.sunxPeers } : {}),
     // 执行后端透传（Task 6,buildHarness 的 Omit<Partial<HarnessOptions>,'kb'> 形态自动收）：

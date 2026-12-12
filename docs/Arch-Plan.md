@@ -7,7 +7,7 @@
 Sunshinex 是个人开发者本机运行的通用 AI Agent：云端大模型负责推理，本地负责编排、执行、安全与记忆。北极星场景锁定复杂编码长任务（跨文件重构、测试闭环、多步工程）。
 
 - 对标基线：Claude Code（交互形态与工程闭环）、OpenAI Codex（分层算力与工作台）、Hermes（模型无关与持久进化）
-- 用户形态：本机安装运行、单人使用；数据缺省全本地，IM 通道与远程暴露线（specs 2026-11-24/2026-11-29）为受控外联扩展
+- 用户形态：本机安装运行、单人使用；会话与记忆数据本地，工作区可本地或远程（SSH）；IM 通道与远程暴露线为受控外联扩展
 - 交互面：TUI 为第一入口（对标 Claude Code），CLI 承载执行面，GUI 已交付（对标 Codex 工作台，浏览器 + Electron 桌面壳双形态）；IM 通道（飞书/Telegram）与跨实例 Sunx 对等为外接入口（见 2.8）
 - 分发：GitHub Release 附件直装为主，npm registry 正式发布为辅
 
@@ -53,7 +53,7 @@ Sunshinex 是个人开发者本机运行的通用 AI Agent：云端大模型负�
 
 ### 2.5 Graph 编排层（src/graph/）
 
-DAG 拓扑引擎（环检测携带环路径）+ loop/agent/gate/ci 四类节点 + 五节点软件工程流水线模板；角色代理经 makeRoleAgent 薄入口复用 SubagentRunner；节点私有 fork、终态一行结论/补丁行回写主链；gate 人工审批、错误局部化、预算跨层贯通。spawn/后台任务/graph 节点统一生命周期经委派投影（src/delegation，纯函数从 SessionEvent 流推导，TUI/GUI 同源）。
+DAG 拓扑引擎（环检测携带环路径）+ loop/agent/gate 三类节点 + 五节点软件工程流水线模板；角色代理经 makeRoleAgent 薄入口复用 SubagentRunner；节点私有 fork、终态一行结论/补丁行回写主链；gate 人工审批、错误局部化、预算跨层贯通。spawn/后台任务/graph 节点统一生命周期经委派投影（src/delegation，纯函数从 SessionEvent 流推导，TUI/GUI 同源）。
 
 ### 2.6 模型适配层（src/model/）
 

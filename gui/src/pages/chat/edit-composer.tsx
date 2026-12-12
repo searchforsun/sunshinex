@@ -10,12 +10,12 @@ import { zoomScale } from '../../ui-zoom';
 import { t } from '../../i18n';
 import { PlusAddIcon } from '../../components/project-row-ui';
 import { FilePalette, RefPalette, fileHit, hasMentionTokens, rankFileHits, refContentRegistry, renderMentionSpans, slashTokenAt, splitMentionTokens } from './mention';
-import { entityRefOfRefItem, insertEntityChip, insertEntityPick, lookupEntityRef, type EntityRef } from './entity-ref';
-import { refPanelItems as buildRefPanelItems, refTokenAt } from './ref-palette';
-import type { RefItem, RefPal } from './ref-palette';
+import { entityRefOfRefItem, insertEntityChip, insertEntityPick, lookupEntityRef, type EntityRef } from '../../components/entity-ref';
+import { refPanelItems as buildRefPanelItems, refTokenAt } from '../../ref-palette';
+import type { RefItem, RefPal } from '../../ref-palette';
 import { slashItemsFor, useCommandPalette } from './use-command-palette';
 import { useComposerKeys } from './use-composer-keys';
-import { useRefCatalog } from './use-chat-ref-entries';
+import { useRefCatalog } from '../../components/use-chat-ref-entries';
 import { useWorkspaceFiles } from './use-workspace-files';
 import type { Connection } from '../../connection';
 

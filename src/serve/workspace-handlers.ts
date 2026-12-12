@@ -194,6 +194,17 @@ function writeHiddenSlugs(slugs: Set<string>): void {
   writeJsonAtomic(workspaceHiddenFile(), JSON.stringify([...slugs]));
 }
 
+/** workspace.json 注册档 root 读取单点（daemon attachById/工作区面共用）：档缺失/解析失败/
+ *  root 非法一律 undefined——兜底语义（默认锚点/404/无指针可清）归调用方裁决，本函数不兜底 */
+export function readWorkspaceRoot(dataDir: string): string | undefined {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
+    return typeof raw?.root === 'string' && raw.root.length > 0 ? raw.root : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** 移除工作区:slug 入隐藏档(扫描过滤,盘上数据/目录不动)+ 清指向它的「上次打开」指针
  *  (治「手动删除/移除后刷新复活」——恢复现场不再按死指针重建目录)。2026-12-08 用户裁定
  *  「移除项目时弹窗二选:是否同时删除会话数据,还是只是移除项目,再次添加可显示当前项目
@@ -209,16 +220,11 @@ export async function handleWorkspaceHide(io: WorkspaceHandlerIo, req: http.Inco
   slugs.add(slug);
   writeHiddenSlugs(slugs);
   let root: string | undefined;
-  try {
-    const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), slug, 'data', 'workspace.json'), 'utf8')) as { root?: unknown };
-    if (typeof raw?.root === 'string' && raw.root.length > 0) {
-      root = raw.root;
-      clearAppGuiStatePointer(raw.root);
-      // 钉随隐藏工作区一并摘除：钉仍显示可点开,开钉即重写 lastRoot 令指针清理被旁路(复活病根走钉路径回流)
-      removePinsByRoot(raw.root);
-    }
-  } catch {
-    // 无档:无指针/钉可清
+  root = readWorkspaceRoot(path.join(projectsRoot(), slug, 'data'));
+  if (root !== undefined) {
+    clearAppGuiStatePointer(root);
+    // 钉随隐藏工作区一并摘除：钉仍显示可点开,开钉即重写 lastRoot 令指针清理被旁路(复活病根走钉路径回流)
+    removePinsByRoot(root);
   }
   if (body?.deleteSessions === true) {
     // 会话数据真删(2026-12-08 用户裁定「同时删除会话数据」臂):data/sessions 递归清;目录缺场幂等

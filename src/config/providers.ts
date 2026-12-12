@@ -380,3 +380,34 @@ export function loadProviders(projectRoot: string | null): LoadedProviders {
   const full = loadProvidersFull(projectRoot);
   return { choices: full.choices, warnings: full.warnings };
 }
+
+/** providers /models 连通探测单点（CLI testCmd 与 daemon providers model-test 端点同源——
+ *  G 收敛:此前两实现超时 10s/6s、取钥路径各自为政）。GET <baseUrl>/models 带条目密钥
+ *  （2026-11-22 内联裁定,无 env 回退——与 resolveProviderApiKey 读档同语义）;OpenAI 兼容
+ *  {data:[...]} 计数,他形态如实 unknown——2xx 即连通,计数不是判据;失败是结果不是异常
+ *  （网络层/超时文案入 error）。密钥只进请求头,零回显。 */
+export interface ProviderModelsProbeResult {
+  ok: boolean;
+  status?: number;
+  count?: number;
+  error?: string;
+}
+
+export async function probeProviderModels(entry: { baseUrl: string; apiKey?: string }, timeoutMs: number): Promise<ProviderModelsProbeResult> {
+  const url = `${entry.baseUrl.replace(/\/+$/, '')}/models`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      headers: entry.apiKey !== undefined ? { authorization: `Bearer ${entry.apiKey}` } : {},
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return { ok: false, status: res.status };
+    const data = (await res.json().catch(() => null)) as { data?: unknown[] } | null;
+    return { ok: true, ...(Array.isArray(data?.data) ? { count: data!.data!.length } : {}) };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}

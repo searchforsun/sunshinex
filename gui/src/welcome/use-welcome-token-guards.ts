@@ -1,5 +1,5 @@
 import { useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { atomicRange, tokenGuardVerdict, tokenSpanAt } from '../pages/Chat';
+import { atomicRange, tokenGuardVerdict, tokenSpanAt } from '../mention-lexer';
 
 /** D62 批E 自 WelcomeComposer 平移的输入卡 token 原子性守卫簇(G14.212/213,与会话内同构):
  *  onBeforeInput 兜底/paste 守卫/IME 组合三件/onSelect 归位;闭包随 goal 重挂,行为零变化。 */

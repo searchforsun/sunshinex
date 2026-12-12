@@ -41,6 +41,9 @@
   /* 视口守卫:窗宽低于设计最小宽(minWidth 296<320)时主面钳到视口,不越界 */
   --menu-min-w: calc(240px / var(--ui-zoom, 1));
   --sb-min-w: calc(296px / var(--ui-zoom, 1));
+  /* 底部三弹层(权限/上下文/模型)统一首选宽度(2026-12-11 用户裁定「三弹窗同宽」);
+     窄主区由 use-clamped-popup 按就近边界动态收窄与左右平移,不靠覆盖 */
+  --composer-pop-w: 270px;
   --radius-win: 8px; /* 2026-10-24 用户裁定:窗缘面对角与客户端圆角对齐(Win11 窗圆角同量级) */
   --radius-xl: 22px;
   --radius-2xl: 22px;
@@ -126,11 +129,11 @@
 /* 字体预设管线:原生 <select> 走 UA 控件字不随预设,显式继承(agents 表 scope 下拉等) */
 select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer-events: none; }:focus-visible { outline: 2px solid color-mix(in srgb, var(--fg) 55%, transparent); outline-offset: 1px; }
 
-/* 三栏壳(T5 消费;G12 左栏宽度可调:--menu-w 由 App 拖拽落值,clamp/持久化在壳) */.sx-shell { display: flex; height: 100%; overflow: clip; } /* 2026-10-23 越视口防线:三栏行超宽也只裁剪不横移(fixed 簇/弹层非文档流不受剪),与渲染期钳制双保险 */.sx-menu { width: var(--menu-w, 260px); min-width: var(--menu-min-w); max-width: calc(100vw - var(--sidebar-w, 0px) - var(--main-min-w)); /* 视口护栏:结构性禁止越视口(余量=中栏最小宽 320;非固定档位上限,G14.2xx 用户裁定) */ flex: none; background: var(--surface-under); display: flex; flex-direction: column; }
+/* 三栏壳(T5 消费;G12 左栏宽度可调:--menu-w 由 App 拖拽落值,clamp/持久化在壳) */.sx-shell { display: flex; height: 100%; overflow: clip; } /* 2026-10-23 越视口防线:三栏行超宽也只裁剪不横移(fixed 簇/弹层非文档流不受剪),与渲染期钳制双保险 */.sx-menu { width: var(--menu-w, 260px); min-width: var(--menu-min-w); max-width: calc(100vw / var(--ui-zoom, 1) - var(--sidebar-w, 0px) - var(--main-min-w)); /* 视口护栏:结构性禁止越视口(余量=中栏最小宽,zoom 归一——100vw 不受 CSS zoom 缩放而布局 px 受,不除 zoom 时高缩放档护栏高估、菜单/Sidebar 可越视口,G14.2xx 用户裁定「保证两侧不超出视口」2026-12-11 复裁定);非固定档位上限 */ flex: none; background: var(--surface-under); display: flex; flex-direction: column; }
 /* 主面 = 浮层(surface)压在 under 侧栏上:左上大圆角 + 零分割线(层次靠明度差,spec §2) */.sx-main { flex: 1; min-width: min(var(--main-min-w), calc(100vw - 4px)); /* 2026-10-24 用户裁定 440→320(模式 pill 窄端图标化联动,G14.196 同值面);zoom 子树 px=本地值,视觉下限 320 须 /--ui-zoom 归一(applyZoom 单点落值)——否则 600 窗 zoom1.1 时 240 菜单+352 视觉最小=616>600,主栏右溢 16px,输入卡居中偏右贴窗沿 */ display: flex; flex-direction: column; background: var(--surface); border-top-left-radius: var(--radius-lg); /* 2026-11-12 用户实测「窄窗开分支弹层,输入卡被挤出视口左缘」:hidden 仍可被焦点滚动程序化横滚(scrollLeft 41px 实测),clip 才断掉滚容器身份、焦点 reveal 无从发生;内滚语义不变(正文滚在 .sx-tabbody 自持 overflow-y) */ overflow: clip; }
 /* G14.33:右栏与主面对话同底色(原 surface-under 明度差退役);中缝细条 = 左缘 1px 分割线,
    兼作拖宽把手落点(sx-resizer 仍在,hover 提亮);G14.2xx 用户裁定:无固定最大宽——视口护栏
-   max-width = 视口−菜单−320 结构性禁止越视口(中栏触底即停;持久化超宽/窗口缩窄同被钳) */.sx-sidebar { flex: none; min-width: var(--sb-min-w); max-width: calc(100vw - var(--menu-occ, 0px) - var(--main-min-w)); /* min 296 视觉归一:zoom>1.1 不再被挤破最小宽 */ /* 2026-10-24:占位宽 --menu-occ(抽屉/关闭=0)——旧 --menu-w 在菜单抽屉浮出后仍挤侧栏破最小宽 */ background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; position: relative; }.sx-resizer { position: absolute; left: -4px; top: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 5; user-select: none; }.sx-resizer:hover, .sx-resizer.active { background: color-mix(in srgb, var(--fg) 20%, transparent); }
+   max-width = 视口−菜单−320 结构性禁止越视口(中栏触底即停;持久化超宽/窗口缩窄同被钳) */.sx-sidebar { flex: none; min-width: var(--sb-min-w); max-width: calc(100vw / var(--ui-zoom, 1) - var(--menu-occ, 0px) - var(--main-min-w)); /* 2026-12-11 视口护栏 zoom 归一(同 .sx-menu 注):100vw 不吃 CSS zoom,不除 zoom 高缩放档侧栏可越视口 */ /* min 296 视觉归一:zoom>1.1 不再被挤破最小宽 */ /* 2026-10-24:占位宽 --menu-occ(抽屉/关闭=0)——旧 --menu-w 在菜单抽屉浮出后仍挤侧栏破最小宽 */ background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; position: relative; }.sx-resizer { position: absolute; left: -4px; top: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 5; user-select: none; }.sx-resizer:hover, .sx-resizer.active { background: color-mix(in srgb, var(--fg) 20%, transparent); }
 /* 浮窗抽屉(2026-10-24 用户裁定):视口窄于 1000 右栏转悬浮抽屉(fixed 右满高盖正文,z 低于
    窗控簇,左缘圆角+投影示悬浮层级);宽度仍走 inline(渲染期钳制)。注:本规则上方曾有孤儿
    注释尾巴(开头 /* 在往返编辑中丢失),裸文本致浏览器错误恢复吞掉本条——浮窗整模式静默
@@ -138,7 +141,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 .sx-shell.sx-sidebar-float .sx-sidebar { position: fixed; right: 0; top: 0; bottom: 0; z-index: 80; min-width: 0; max-width: none; /* z 恒 80(2026-12-02 用户复裁定「右侧侧栏是浮窗,应该正常显示 [|] −□×,不存在覆盖关系」):窗控簇 z90 正常浮于右抽屉之上、可见可点——右抽屉不做任何隐簇/覆盖;min-width:0=真窄屏近全宽抽屉不被 296 下限顶出视口 */ border-left: 2px solid var(--border); border-radius: var(--radius-win) 0 0 var(--radius-win); box-shadow: -16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24 用户裁定:抽屉圆角对齐客户端 */
 /* 2026-10-24 三轮裁定:左菜单抽屉(<856 手动重开态)——fixed 左满高悬浮,宽走 --menu-w(渲染
    钳制值),右缘圆角+投影示层级;拖宽手柄抽屉态无意义隐藏。选中会话/设置/新会话即自动收(App 侧) */
-.sx-shell.sx-menu-float .sx-menu { position: fixed; left: 0; top: 0; bottom: 0; z-index: 95; width: var(--menu-w); padding-top: 0; /* 2026-10-24 用户裁定:抽屉头与窗控簇同高对齐(旧 G10-C13 padding-top:8 下移 8.8 视觉) */ min-width: 0; max-width: calc(100vw - 24px); border-right: 2px solid var(--border); border-radius: 0 var(--radius-win) var(--radius-win) 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24:width 显式落 --menu-w(占位宽拆分后抽屉宽不受 --menu-occ 影响);圆角对齐客户端 */ /* 帽 86vw→100vw−24(2026-12-02 用户裁定「手机/窄边框抽屉宽一些」):宽度由 use-shell-layout 真窄屏(≤480)drawerWideW 落值,480 以上仍是窄抽屉;帽只防越视口;min-width:0 防 240 下限顶出窄屏 */ /* 2026-12-02 z80→95(用户裁定「抽屉应该覆盖 -□×」):浮窗抽屉盖住 fixed 窗控簇(z90),开着即接管顶带;模态(120)/连接门(max)仍在抽屉之上 */
+.sx-shell.sx-menu-float .sx-menu { position: fixed; left: 0; top: 0; bottom: 0; z-index: 95; width: var(--menu-w); padding-top: 0; /* 2026-10-24 用户裁定:抽屉头与窗控簇同高对齐(旧 G10-C13 padding-top:8 下移 8.8 视觉) */ min-width: 0; max-width: calc(100vw / var(--ui-zoom, 1) - 24px); /* 2026-12-11 同上 zoom 归一(浮窗抽屉帽只防越视口) */ border-right: 2px solid var(--border); border-radius: 0 var(--radius-win) var(--radius-win) 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.5); } /* 2026-10-24:width 显式落 --menu-w(占位宽拆分后抽屉宽不受 --menu-occ 影响);圆角对齐客户端 */ /* 帽 86vw→100vw−24(2026-12-02 用户裁定「手机/窄边框抽屉宽一些」):宽度由 use-shell-layout 真窄屏(≤480)drawerWideW 落值,480 以上仍是窄抽屉;帽只防越视口;min-width:0 防 240 下限顶出窄屏 */ /* 2026-12-02 z80→95(用户裁定「抽屉应该覆盖 -□×」):浮窗抽屉盖住 fixed 窗控簇(z90),开着即接管顶带;模态(120)/连接门(max)仍在抽屉之上 */
 /* 2026-12-09 用户裁定③:菜单浮窗抽屉同样可调宽——手柄解禁显示(抽屉右缘 flex 件,与分栏同位),
    帽=视口−24 在 use-menu-resize floatMode 单点(min 240);点外关闭带仍在(手柄命中区不越帽)。
    2026-12-09 用户实测「左菜单浮窗态不能拖宽」根修:抽屉态 nav 已 fixed 出流,壳级 flex 件
@@ -1183,20 +1186,27 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   color: var(--fg-secondary); font-size: calc(14px * var(--fz)); cursor: pointer; white-space: nowrap; min-width: 0;
 }.composer-pill:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 /* 2026-10-24 用户裁定(废阈值切割线):模式 pill 塌缩改底栏实测溢出驱动(ComposerPillsRight RO 挂 pills-tight),无固定宽度切割线 */
-/* 2026-10-24 用户裁定(实测驱动,无固定切割线):主 dock 底栏溢出才挂 pills-tight(ComposerPillsRight RO)——收「完全访问」标签/箭头与 effort 徽标;模型名恒显(窄栏亦只右缘隐现省略,mask 让位),真被挤压时右缘省略号,宽则全文 */
+/* 2026-10-24 用户裁定(实测驱动,无固定切割线):主 dock 底栏溢出才挂 pills-tight(ComposerPillsRight RO)——收「完全访问」标签/箭头与模型 pill 箭头;模型名恒显(窄栏亦只右缘隐现省略,mask 让位),真被挤压时右缘省略号,宽则全文
+   2026-12-11 二轮用户裁定「保证两侧不超出视口,之间宽度根据实际存在的元素宽度,不是预分配宽度」:
+   思考强度徽标恒显(flex:none 不可压),模型名 pill 去 min-width 预分配(48→0)——空间不够时只压
+   名字(label flex 收缩+右缘渐隐),强度/发送钮永不被挤出;不再有 pills-narrow 宽度档;
+   2026-12-11 三轮用户裁定「能显示 V 就显示」:模型 pill 的展开箭头也不再随 pills-tight 隐藏——
+   名字仍是唯一让位项(箭头/强度皆 flex:none,恒显) */
 .sx-composer-foot.pills-tight .sx-composer-foot-left .pill-label,
-.sx-composer-foot.pills-tight .sx-composer-foot-left .pill-chevron,
-.sx-composer-foot.pills-tight .model-effort-chip,
-.sx-composer-foot.pills-tight .model-pill .pill-chevron { display: none; }
+.sx-composer-foot.pills-tight .sx-composer-foot-left .pill-chevron { display: none; }
 /* 2026-10-24 用户裁定(二轮):模型名动态宽——随名字自然伸展(废 64/160 固定档,空间够即显
    全文,永不出省略号);整体宽度不够(底栏溢出=pills-tight)时按钮被 flex 压缩,label 吸收
-   全部收缩+右缘 14px mask 渐隐(隐现)。chip/箭头 flex:none 保完整,label min-width:0 可缩,
-   按钮 min-width 48=极端挤压下残名可见下限 */
-.sx-composer-foot .model-pill { min-width: 48px; overflow: hidden; white-space: nowrap; }
+   全部收缩+右缘 14px mask 渐隐(隐现)。chip/箭头 flex:none 保完整,label min-width:0 可缩。
+   2026-12-11 二轮:pill 去 min-width 预分配(48→0)——压缩只发生在名字 label 上(收缩顺序由
+   flex 天然决定),强度徽标恒显;紧收态左右内衬 10→6 给名字多留 8px(实测驱动,非固定档) */
+.sx-composer-foot .model-pill { min-width: 0; overflow: hidden; white-space: nowrap; }
+.sx-composer-foot.pills-tight .model-pill { padding-left: 6px; padding-right: 6px; }
 .sx-composer-foot .model-pill .pill-label { min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; } /* 欢迎页裸文本无 span:按钮级同口径兜底 */
 .sx-composer-foot .model-pill .model-effort-chip, .sx-composer-foot .model-pill .pill-chevron { flex: none; }
-.sx-composer-foot.pills-tight .model-pill { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); }
-.sx-composer-foot.pills-tight .model-pill .pill-label { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); } /* 溢出态:右缘 14px 渐隐(隐现) */
+/* 名字右缘渐隐只给「真被裁」档（2026-12-11 用户实测「还是不自觉隐藏了部分，明明够宽」：
+   tight 态下 label 只差 1~2px（缩放取整）也被整段 14px 渐隐→尾巴文字视觉消失；实测档由
+   dom-observers 挂 pills-name-clip——scrollWidth 超出 >2px 才渐隐，够宽时完整显示） */
+.sx-composer-foot.pills-name-clip .model-pill .pill-label { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); }
 /* + 面板末行快捷键提示(2026-11-03 用户裁定):@ 添加文件/选命令技能 与 Ctrl+V 粘贴图片,分割线脚行 */
 .sx-plus-foot { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 2px 12px; padding: 6px 8px 4px; border-top: 1px solid var(--border-subtle); color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); } /* 2026-11-03 用户裁定:三条贴左成簇,不两端散开;2026-11-05 加 $/# 两 chips 后窄面板溢出截断——flex-wrap 换行,行距 2px 列距 12px */
 .sx-plus-foot .sx-plus-hint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
@@ -1216,6 +1226,25 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* pill 弹层:锚 .pill-anchor/.composer-pills,按钮正上方。显式清掉 .sx-menu-pop 的 top:36px/
    right:8px 缺省(双 top/bottom 拉伸令弹层塌缩错位——「下拉框不在按钮上侧」的根因) */.pill-pop { position: absolute; top: auto; right: auto; bottom: calc(100% + 4px); left: 0; z-index: 20; min-width: 160px; }
 /* 右组 pill(模型)的弹层:锚右缘向左展开,不越出卡右沿 */.pill-pop-right { left: auto; right: 0; }
+/* 模型弹层(2026-12-11 用户裁定「按 provider 分类+筛选+限高内滚,视觉可提示,不做二级」):
+   单列按源分段,组头吸顶;搜索置顶、强度滑块钉底;宽高随视口留边——模型再多也不拉满屏 */
+.model-menu { display: flex; flex-direction: column; width: var(--composer-pop-w); max-height: min(56vh, 440px); }
+.model-menu-top { flex: none; display: flex; align-items: center; gap: 6px; margin: 2px 2px 6px; }
+.model-menu-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--fg-tertiary); }
+.model-menu-search:hover, .model-menu-search:focus-within { border-color: var(--border-strong); }
+.model-menu-search input { flex: 1; min-width: 0; padding: 0; border: none; outline: none; background: transparent; color: var(--fg); font-family: inherit; font-size: calc(14px * var(--fz)); }
+.model-menu-search input::placeholder { color: var(--fg-tertiary); }
+.model-menu-manage { flex: none; }
+/* 筛选框下侧固定行（2026-12-11 用户裁定「sunx 群聊模型框换成分组的，筛选框下侧固定一个跟随成员
+   的选项」）：固定在筛选区与滚动列表之间——不参与搜索过滤、不随列表滚动；下缘分线分组列表 */
+.model-menu-leading { flex: none; margin: 0 2px 4px; padding-bottom: 4px; border-bottom: 1px solid var(--border-subtle); }
+.model-menu-leading .sx-menuitem { width: 100%; }
+.model-menu-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.model-menu-group-head { position: sticky; top: 0; z-index: 1; padding: 6px 8px 2px; background: var(--surface-elevated); color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); font-weight: 600; }
+.model-menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-menu-vision { flex: none; }
+.model-menu-empty { padding: 6px 8px; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
+.model-menu .effort-slider { width: auto; }
 /* G14.85:正文工作区文件链接(类型图标+蓝色文件名,点击开侧栏文件) */.file-link {
   display: inline-flex; align-items: center; gap: 4px;
   vertical-align: middle; /* G14.2xx:行内基线塌陷修正——inline-flex 盒底对基线使 chip 比邻接文本低 ~4px(正文/列表/表格通用) */
@@ -2064,7 +2093,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   display: flex; align-items: center; justify-content: center;
   padding: 2px; background: none; border: none; border-radius: 50%;
   cursor: default; color: var(--fg-icon);
-}.ctx-ring-btn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.ctx-ring-track { stroke: color-mix(in srgb, var(--fg) 18%, transparent); }.ctx-ring-bar { transition: stroke-dasharray 0.4s ease; }.ctx-ring-bar.lv0 { stroke: var(--accent); }.ctx-ring-bar.lv1 { stroke: var(--warn); }.ctx-ring-bar.lv2 { stroke: var(--err); }.ctx-pop { width: 248px; padding: 4px 0; } /* G14.97 指针事件启用:鼠标可落弹层保持悬停(原 none 会穿透致弹层即离即关) */.ctx-pop-row {
+}.ctx-ring-btn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.ctx-ring-track { stroke: color-mix(in srgb, var(--fg) 18%, transparent); }.ctx-ring-bar { transition: stroke-dasharray 0.4s ease; }.ctx-ring-bar.lv0 { stroke: var(--accent); }.ctx-ring-bar.lv1 { stroke: var(--warn); }.ctx-ring-bar.lv2 { stroke: var(--err); }.ctx-pop { width: var(--composer-pop-w); padding: 4px 0; } /* G14.97 指针事件启用:鼠标可落弹层保持悬停(原 none 会穿透致弹层即离即关) */.ctx-pop-row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   padding: 3px 12px; font-size: calc(14px * var(--fz)); line-height: calc(20px * var(--fz));
 }.ctx-pop-row .k { color: var(--fg-secondary); white-space: nowrap; }.ctx-pop-row .v { color: var(--fg); font-variant-numeric: tabular-nums; text-align: right; }
@@ -2111,7 +2140,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .branch-pop-empty { padding: 8px 10px; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
 .branch-pill { max-width: 180px; }.branch-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* G14.98 权限菜单:Plan mode 首位+横线+两执行档;图标+双行(名称+解释);当前档高亮 */.mode-pop { min-width: 240px; padding: 6px; }.mode-pop-group { display: block; }.mode-pop-sep { border-top: 1px solid var(--border-subtle); margin: 6px 4px; }.mode-item {
+/* G14.98 权限菜单:Plan mode 首位+横线+两执行档;图标+双行(名称+解释);当前档高亮 */.mode-pop { width: var(--composer-pop-w); min-width: 0; padding: 6px; }.mode-pop-group { display: block; }.mode-pop-sep { border-top: 1px solid var(--border-subtle); margin: 6px 4px; }.mode-item {
   display: flex; align-items: flex-start; gap: 10px;
   width: 100%; padding: 8px 10px; border-radius: var(--radius-sm);
   border: none; background: transparent; color: var(--fg);
@@ -3851,8 +3880,8 @@ input.sx-setting-input { width: 100%; }
   /* 编辑弹窗贴边(92vw 于极窄窗会越过遮罩 padding——100% 于遮罩内缩后即 ≈92vw,不越视口) */
   .sx-editor-modal-backdrop { padding: 12px; }
   .sx-editor-modal { width: min(100%, 720px); }
-  /* 手机窄屏下隐藏输入框终端入口图标（用户反馈 2026-12-01：避免窄屏下与上下文圆环/模型胶囊挤压重叠） */
-  .sx-composer .terminal-dock-entry { display: none; }
+  /* 终端入口不再按视口阈值隐藏（2026-12-11 用户实测「还有这么长距离就隐藏终端吗」）：改由
+     dom-observers 实测档 pills-compact 在「名字将被截断」时才收（见 app.css 底栏段） */
   /* 弹窗模型参数行窄窗纵排(窗口/强度/档位各占一行) */
   .sx-provider-model-params { flex-wrap: wrap; }
   .sx-provider-model-params > .sx-setting-input,
@@ -5675,10 +5704,11 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    蒙版(z120 以下各层)之上,半透明蒙版压不没它——透出即「可点」错觉;枚举全屏蒙版类逐一隐簇
    (modal 家族/设置层/连接过程门),层收即复(visibility 保布局零回流)。
    2026-11-21 用户实测「定时任务右上角怎么没有 −□×」：定时任务层是不透明整页(非半透明蒙版),
-   从隐簇清单移除——窗控恒显 */
+   从隐簇清单移除——窗控恒显
+   2026-12-11 用户裁定「设置页右上角三个按钮显示出来」：设置覆盖层同为不透明整页(surface-under),
+   按同一口径从隐簇清单移除——−□× 恒显(半透明弹窗族/连接门仍隐簇) */
 body:has(.sx-editor-modal-backdrop) .sx-wincontrols,
 body:has(.modal-overlay) .sx-wincontrols,
-body:has(.sx-settings-overlay) .sx-wincontrols,
 body:has(.sx-expose-gate) .sx-wincontrols,
 /* 仅左侧菜单真窄屏(≤480)近全宽抽屉隐簇(2026-12-02 用户复裁定):该档抽屉宽=视口−24,右缘
    24px 点外关闭带与窗控簇交叠,只抬 z 会留「半截 −□×」残影;右侧栏浮窗**不隐簇**——窗控簇

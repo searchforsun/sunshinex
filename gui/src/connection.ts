@@ -24,6 +24,7 @@ import type {
   PermissionOpInput,
   PluginRow,
   ProviderOpInput,
+  ProviderModelTestResult,
   RemoteHost,
   RemoteHostInput,
   CacheClearResp,
@@ -90,8 +91,26 @@ export function createConnection(opts: ConnectionOpts): Connection {
     },
   });
 
+  const GET_RETRY_BACKOFF_MS = 120;
+  /** GET 网络层瞬断重试单点（D124 根修）：环回 GET 在整机高载下被对端 RST/瞬拒
+   *  （ECONNRESET/ECONNREFUSED/ETIMEDOUT/EPIPE——daemon keep-alive 竞窗与负载饱和两源,
+   *  probe 实证全部 fetch failed 均此族）,幂等读一次重试即愈。仅 TypeError+可重试 cause 才重试;
+   *  HTTP 非 2xx 不重试(业务语义面)。shortcut: 若根修 keep-alive 对齐后瞬断归零可摘 */
+  async function fetchGet(path: string): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await fetch(`${base}${path}`, { headers: authHeaders });
+      } catch (err) {
+        const code = (err as { cause?: { code?: string } })?.cause?.code ?? '';
+        const retryable = err instanceof TypeError && ['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EAI_AGAIN'].includes(code);
+        if (attempt >= 1 || !retryable) throw err;
+        await new Promise((r) => setTimeout(r, GET_RETRY_BACKOFF_MS));
+      }
+    }
+  }
+
   async function getJson<T>(path: string): Promise<T> {
-    const res = await fetch(`${base}${path}`, { headers: authHeaders });
+    const res = await fetchGet(path);
     if (!res.ok) throw new Error(`${path} -> ${res.status}`);
     return (await res.json()) as T;
   }
@@ -100,7 +119,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
    *  裸 status（`<path> -> 400`）丢服务端中文文案——「远程主机未连接…请先连接」类引导直达
    *  DirPicker 弹窗错误行,须读体透出 {error}。体缺/非 JSON/无 error 字段回落旧格式（opError 容错面） */
   async function getJsonOp<T>(path: string): Promise<T> {
-    const res = await fetch(`${base}${path}`, { headers: authHeaders });
+    const res = await fetchGet(path);
     if (!res.ok) throw await opError(path, res);
     return (await res.json()) as T;
   }
@@ -678,8 +697,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       // DELETE /channels/:id(2026-11-23 用户裁定「真正的删除各种配置和目录」):条目移除+解绑+
       // 聊天域目录真删(404 unknown channel 经 opError 透出)。**应答体必须解析**（2026-11-25
       // 用户报障「删除通道后停在死对话回不到欢迎页」根修）:daemon 返 {removedDomains,
-      // removedSessionIds},GUI 据后者派 SESSION_DELETED_EVENT 卸载页签池/正开会话回欢迎页——
-      // 旧实现 await del 丢体恒返 {ok:true},事件永不派发
+      // removedSessionIds},GUI 据后者派 SESSION_DELETED_EVENT 卸载页签池/正开会话回欢迎页
       const res = await fetch(`${base}/channels/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders });
       if (!res.ok) throw await opError(`/channels/${id}`, res);
       const body = (await res.json().catch(() => ({}))) as { removedSessionIds?: unknown };
@@ -903,6 +921,11 @@ export function createConnection(opts: ConnectionOpts): Connection {
     /** 提供方连通探测（2026-11-17 模型列表测试钮）：daemon 侧 GET {baseUrl}/models，零 token */
     probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }> {
       return postJson('/settings/providers/probe', { name });
+    },
+    /** 单模型配置实测（2026-12-11）：daemon 侧实发最小 chat 请求验证模型名/JSON 参数/图片多模态，
+     *  首个异常随应答回（stage 标阶段） */
+    testProviderModel(name: string, model: string): Promise<ProviderModelTestResult> {
+      return postJson('/settings/providers/model-test', { name, model });
     },
     /** 桌面语音输入转写（2026-12-05）：POST /transcribe，音频 base64 → 厂商转写（daemon 代理） */
     transcribeAudio(body: { audio: string; mime: string }): Promise<{ text: string }> {

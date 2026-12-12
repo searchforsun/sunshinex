@@ -21,10 +21,10 @@ pnpm test              # 全量单测
 **正式安装（npm 全局）**
 
 ```bash
-npm install -g https://github.com/searchforsun/sunshinex/releases/download/v0.6.0/sunshinex-agent-0.6.0.tgz
+npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.0.0/sunshinex-agent-1.0.0.tgz
 # npm ≥ 12 报 EALLOWREMOTE（allow-remote 缺省 none）时二选一：
 #   加开关：npm install -g --allow-remote=all <上面的链接>
-#   或先下载再本地装（allow-file 缺省 all，不受此限）：curl -LO <链接> && npm install -g ./sunshinex-agent-0.6.0.tgz
+#   或先下载再本地装（allow-file 缺省 all，不受此限）：curl -LO <链接> && npm install -g ./sunshinex-agent-1.0.0.tgz
 ```
 
 **命令总表**
@@ -120,7 +120,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
       "reasoningEffort": "high",                     // 源级缺省思考强度 none|minimal|low|medium|high|xhigh|max
       "models": [
         { "model": "deepseek-chat" },                             // 最简对象形态（窗口/强度/图片能力回退源级）；清单序即缺省序——第一源第一模型 = 默认模型
-        { "model": "deepseek-flash", "contextWindow": 128000, "reasoningEffort": "low", "supportsImages": false, "tier": "large" }  // 逐项覆盖源级（supportsImages=false 声明纯文本模型；tier 标注供 /model-tier 档位路由选中，small|medium|large 可省）
+        { "model": "deepseek-flash", "displayName": "DeepSeek Flash", "enabled": true, "contextWindow": 128000, "maxOutputTokens": 8192, "reasoningEffort": "low", "supportsImages": false, "supportsVideo": false, "tier": "large" }  // 逐项覆盖源级，全键可省：displayName 列表显示名（缺省显 model 标识）/ enabled:false 停用该模型 / maxOutputTokens 最大输出 tokens / supportsImages·supportsVideo 输入能力（false=不含该输入）/ tier 供 /model-tier 档位路由选中（small|medium|large）
       ]
     },
     {
@@ -463,7 +463,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 
 **外部执行体**：「交给 claude code 做」→ 只显示起止与结论；停法同上；机器无 claude 命令则任务失败并注明。
 
-**流水线**：`sunshinex pipeline "<目标>"`（计划→开发→测试→评审→交付，交付前 `y/n`）。
+**流水线**：`sunshinex pipeline <目录> --goal="目标"`（计划→开发→测试→评审→交付，交付前 `y/n`；`--yes` 跳过交互直接批准）。
 
 ## 六、权限档与审批
 
@@ -559,7 +559,7 @@ known-issue（older Landlock ABI）：较旧内核下如遇 git 或写设备类�
 | 待审批 / 待确认计划时 `Esc` | 按拒绝 / 放弃处理 |
 | 运行中输入自然语言 | 自动排队，任务收口后按序执行（穿插提示词） |
 | 运行中且输入为空按 `↑` | 撤回全部未投递的排队行回输入框，可编辑重排或清空丢弃；已插入上下文的行不可撤回 |
-| 中断（`Ctrl+C` 再按 / `Esc`） | 当前任务停止；已排队未投递的行一并丢弃（回执提示条数） |
+| 中断（`Ctrl+C` 再按 / `Esc`） | 当前任务停止；已排队未投递的行保留并转「已暂停」（不自动发送，`Ctrl+Q` 面板标 PAUSED、`R` 恢复） |
 
 **`Ctrl+Q` 排队管理面板**（查看与编辑等待队列，运行中/空闲均可开，`Esc` 关闭）：
 
@@ -571,6 +571,8 @@ known-issue（older Landlock ABI）：较旧内核下如遇 git 或写设备类�
 | `I` | 插入新条目（输入行回车入队） |
 | `N` | 直接发送：撤出该条并中断当前轮，立即作为新任务提交 |
 | `F` | 置首为「插入发送」 |
+| `P` | 暂停自动发送：暂停态收口补跑跳过，队列条目待发不自跑（面板标已暂停） |
+| `R` | 恢复自动发送：解除暂停，idle 即刻按序补跑 / running 轮收束接力 |
 | `Ctrl+↑` / `Ctrl+↓` | 上移 / 下移重排 |
 
 队列随会话存档：`/resume` 恢复未投递排队行；serve 模式下 daemon 重启队列保留。
@@ -588,7 +590,7 @@ known-issue（older Landlock ABI）：较旧内核下如遇 git 或写设备类�
 | `Tab` | `/` 开头时补全命令；否则切换历史折叠 / 展开（含待办卡） |
 | `Ctrl+O` | 展开当前一个轮次（自最近一次输入起）的全部工具与思考行全文 |
 | `Ctrl+B` | 子智能体浏览模式：`↑/↓` 在 SPAWN 调用行间移动高亮，`Enter` 进全屏查看（运行中=实时流式转录，已结束=完整时间线回看；`Tab` 切换时间线/正文形态，`Esc` 退出）；运行中不可进入 |
-| `Ctrl+T` | 智能体团队看板：`↑/↓` 在任务行间移动，`Enter` 于门挂起（⚠）行弹 approve / deny 审批卡，`Esc` 退出；与 `Ctrl+B` 互斥（见 5.6） |
+| `Ctrl+T` | 智能体团队看板：`↑/↓` 在任务行间移动，`Enter` 无动作（任务行选择态，审批走会话对话流），`Esc` 退出；与 `Ctrl+B` 互斥（见 5.6） |
 | `Ctrl+Q` | 排队管理面板：查看 / 编辑 / 删除 / 插入 / 直接发送 / 置首 / 重排等待队列（见第七节） |
 | `↑` / `↓` | 输入历史（最近 100 条）；运行中且输入为空：`↑` 撤回排队（见第七节） |
 | `←` / `→`、`Home` / `End` | 光标移动（`Ctrl+A` / `Ctrl+E` 跳首尾） |

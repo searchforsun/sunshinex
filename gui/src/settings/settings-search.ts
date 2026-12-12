@@ -103,7 +103,7 @@ function buildIndex(): SettingsSearchItem[] {
   });
   // ②c 通道行撤除(反馈轮 2026-11-30):通道管理面迁远程访问弹窗右列,设置搜索不再索引该 pane
   // ②d 远程主机行(remote-workspace-ssh Task 13):管理面无 settings 语义键——面板级条目已随
-  //   SETTINGS_GROUPS 同源入索引(①);「添加 SSH 连接」行锚工具栏钮(data-setting-key=remote.add)
+  //   SETTINGS_GROUPS 同源入索引(①);「添加远程主机」行锚工具栏钮(data-setting-key=remote.add)
   const remoteTitle = PANE_TITLES.get('remote') ?? { en: 'Remote hosts', zh: '远程主机' };
   out.push({
     id: 'row:remote:add',

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import type { Connection } from '../../connection';
-import type { BoardTeamRef, TaskBoardState } from '../../projection';
-import { setRefLabels } from './mention';
-import type { RefEntries, RefPal } from './ref-palette';
+import type { Connection } from '../connection';
+import type { BoardTeamRef, TaskBoardState } from '../projection';
+import { setRefLabels } from '../mention-palette';
+import type { RefEntries, RefPal } from '../ref-palette';
 
 /** 目录装载 conn 结构面（D85 参数化）：agentsView/teamsView 可缺（欢迎页 conn 桩未挂=装载器
  *  缺席,面板照开仅无项）；Connection 整体结构满足。 */

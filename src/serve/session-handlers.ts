@@ -552,8 +552,7 @@ export async function handleSessionTierEffort(io: SessionHandlerIo, req: http.In
  *  原路径再导出,daemon 路由与消费面零迁移 */
 export { handleAppPinsGet, handleAppPinsPut, handleAppSeenGet, handleAppSeenPut, handleAppGuiStateGet, handleAppGuiStatePut, handleGuiStateGet, handleGuiStatePut } from './app-state-handlers';
 
-/** 会话列表面+归档族:D42 端点族拆分至 sessions-list-handlers.ts(行搬运零变化)——
- *  原路径再导出,daemon 路由与 daemon.gui-state.test 消费零迁移;
+/** 会话列表面+归档族（sessions-list-handlers.ts 单点,本路径再导出供 daemon 路由/测试消费）;
  *  sunx 域枚举面（2026-11-15 sunx P3 Task 3 GET /sunx/sessions）同族随拆挂载 */
 export { handleSessionsRecent, handleSessions, handleSunxSessions, liveSessionByJournal, findJournalOwner, findSunxJournalOwner, findChannelsJournalOwner, handleSessionArchive, handleSessionsArchived } from './sessions-list-handlers';
 export function handleSessionModelGet(io: SessionHandlerIo, res: http.ServerResponse, id: string): void {
@@ -562,8 +561,8 @@ export function handleSessionModelGet(io: SessionHandlerIo, res: http.ServerResp
   const sw = session.modelSwitcher;
   if (sw === null) return io.send(res, 200, { current: undefined, choices: [] });
   // current 回退(SUNSHINEX_MODEL env 直导出档):切换器未选时 default 内芯即 env 模型——回其名供 GUI
-  // pill 显示具体模型(Codex 同形),而非「默认模型」占位。explicitDefault 字段已退役
-  // (2026-10-28 spec §15:providers 唯一事实源,装配方恒切 choices[0],响应不再携带该位)
+  // pill 显示具体模型(Codex 同形),而非「默认模型」占位
+  // (2026-10-28 spec §15:providers 唯一事实源,装配方恒切 choices[0],响应不携带缺省标记位)
   const envDefault = (process.env.SUNSHINEX_MODEL ?? '').trim();
   io.send(res, 200, {
     current: sw.currentId() ?? (envDefault !== '' ? envDefault : undefined),
@@ -706,8 +705,8 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
     }
   }
   const mode = (parsed.body as { mode?: unknown } | null)?.mode;
-  // G5 白名单收紧：undefined|'full-access'|'acceptEdits' 之外一律 400 恒定文案（此前静默按 full-access 装配——
-  //  传 mode:'auto' 的客户端拿到的是 full-access 会话，审批行为与预期不符且无提示；旧值 manual/dontAsk 随全链改名退役）
+  // G5 白名单：undefined|'full-access'|'acceptEdits' 之外一律 400 恒定文案（静默放行会让客户端
+  //  拿到与预期审批行为不符且无提示的会话）
   if (mode !== undefined && mode !== 'acceptEdits' && mode !== 'full-access') {
     io.send(res, 400, { error: 'invalid mode' });
     return;

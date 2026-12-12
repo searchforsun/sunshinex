@@ -47,8 +47,7 @@ createRoot(root).render(
 );
 
 // 开机画面收尾(index.html #boot):2026-11-25 用户裁定「全部加载到位才显内容,否则显示
-// loading」——收尾改由 App 壳内容就绪驱动(连接+恢复链+快照播种到位)调 __sxBootDone,
-// 此处不再首帧自动放行(旧双 rAF=首 paint 即淡出,内容随后慢慢渗入即本轮报障根因);
+// loading」——收尾由 App 壳内容就绪驱动(连接+恢复链+快照播种到位)调 __sxBootDone;
 // index.html 内置 8s 兜底,应用卡死不留死屏
 
 // G14.74b 全局悬浮提示：单例 fixed 气泡（完全不参与布局——伪元素气泡在 hover 期参与布局，
@@ -73,10 +72,8 @@ createRoot(root).render(
   const place = (): void => {
     if (tip === null || anchor === null) return;
     tip.textContent = anchor.getAttribute('data-tip') ?? '';
-    // tip 随根缩放(2026-10-29 用户裁定「全局 hover 弹窗跟随放大」):撤 zoom=1 豁免——新版 zoom
-    // 语义下子树 used zoom 仍=根 zoom,豁免既不生效(渲染仍放大)又让两轮回测的单步补差只收敛
-    // 75%(位置飞 25%,实测截图);撤豁免后 fixed 偏移吃本地 px(跨空间契约),目标视觉位 /zoomScale
-    // 一次落位即精确,渲染尺寸与全 UI 同倍
+    // tip 随根缩放(2026-10-29 用户裁定「全局 hover 弹窗跟随放大」):fixed 偏移吃本地 px
+    // (跨空间契约),目标视觉位 /zoomScale 一次落位即精确,渲染尺寸与全 UI 同倍
     const z = zoomScale();
     tip.style.left = '0px';
     tip.style.top = '0px';
@@ -94,14 +91,13 @@ createRoot(root).render(
       it = Math.max(8, Math.min(r.top + r.height / 2 - tr.height / 2, window.innerHeight - tr.height - 8));
     } else {
       // 2026-10-24 用户裁定:默认显示在锚点上方;顶层元素(顶部无空间,下方有)翻到下方;
-      // 特殊侧面位走 data-tip-pos="right"(既有)。旧实现 below 算而未用恒取 max=恒下方,此为根因
+      // 特殊侧面位走 data-tip-pos="right"(既有)
       const below = r.top < tr.height + 10;
       iv = Math.max(8, Math.min(r.left + r.width / 2 - tr.width / 2, window.innerWidth - tr.width - 8));
       it = Math.max(8, below ? r.bottom + 6 : r.top - tr.height - 6);
     }
     it = Math.max(8, Math.min(it, window.innerHeight - tr.height - 8));
-    // 意图视觉位 /zoomScale 落本地 px(fixed 偏移渲染 ×根 zoom,一次除即精确落位;旧两轮回测
-    // 为 zoom=1 豁免态的模型差补偿,单步只收敛 75%=位置飞 25%,随豁免一并退役)
+    // 意图视觉位 /zoomScale 落本地 px(fixed 偏移渲染 ×根 zoom,一次除即精确落位)
     tip.style.left = `${Math.round(iv / z)}px`;
     tip.style.top = `${Math.round(it / z)}px`;
   };
@@ -166,7 +162,8 @@ createRoot(root).render(
 // (MO 只认新增弹层节点,尺寸变化只听面板级 RO,rAF 合并批量钳位)。
 initPopClampObserver();
 
-// pills-tight(收「完全访问」标签/箭头与 effort 徽标,模型名转右缘渐隐省略);无溢出且距上次
+// pills-tight(收「完全访问」标签/模型 pill 箭头,模型名转右缘渐隐省略;思考强度恒显——
+// 名字按 flex 实际空间收缩,2026-12-11 用户裁定);无溢出且距上次
 // 切换>400ms 时试摘——试摘前隐藏克隆量「展开态实际宽度」,展开装得下才真摘(否则塌缩态装得
 // 下→摘→复溢→重挂 400ms 频闪;旧「靠下一帧 RO 回收」在 foot 自身盒不变时恒成立不了)。
 // 4A-1 实现迁至 ./dom-observers.ts 单点可测:监听收窄到 foot 局部 MO+RO(per-foot 状态),

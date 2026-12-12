@@ -77,8 +77,8 @@ function breadcrumbSegments(path: string, root: string | undefined): string[] {
 
 /** G14.125 md 内相对 href → 绝对路径（相对当前 md 所在目录解析，支持 ./ 与 ../；绝对 href 原样）。
  *  2026-12-09 用户实测「md 文件里的相对路径不能跳转」根修：目录截取必须先归一化再找分隔符——
- *  Windows 下 daemon 回的是反斜杠绝对路径，旧实现 lastIndexOf('/') 在原始串上恒 -1 → dir 截空，
- *  相对 href 被当工作区根相对路径打开（项目根下不存在=404），跳转静默落空。 */
+ *  Windows 下 daemon 回的是反斜杠绝对路径，直接 lastIndexOf('/') 会截空目录、href 被当工作区
+ *  根相对路径打开（项目根下不存在=404），跳转静默落空。 */
 export function resolveHref(mdPath: string, href: string): string {
   if (/^[a-zA-Z]:[\\/]/.test(href) || href.startsWith('/')) return href;
   const norm = mdPath.replace(/\\/g, '/');
@@ -224,8 +224,8 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
           if (rid !== requestIdRef.current) return; // 过期应答:丢弃
           retryRef.current.delete(target);
           if (f.type === 'directory') {
-            // 目录无预览(directory 页签已退役):尾斜杠回抛→App 左侧树定位/外开,随后自关本签——
-            // 文件夹不作右侧标签(2026-11-27 用户裁定「文件夹禁止从右侧栏打开」)
+            // 文件夹不作右侧标签(2026-11-27 用户裁定「文件夹禁止从右侧栏打开」):尾斜杠回抛→
+            // App 左侧树定位/外开,随后自关本签
             setLoad(EMPTY_LOAD);
             if (onOpenFile !== undefined) {
               onOpenFile(/[\\/]$/.test(target) ? target : `${target}/`);
@@ -407,7 +407,6 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                 {
                   id: 'copy-rel',
                   label: t('Copy relative path', '复制相对路径'),
-                  // 复制反馈=前置复制图标换 ✓(2026-11-09 用户裁定,全局同款)
                   icon: pathCopied === 'rel' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />,
                   keepOpen: true,
                   onSelect: () => copyPath(relOf(), 'rel'),

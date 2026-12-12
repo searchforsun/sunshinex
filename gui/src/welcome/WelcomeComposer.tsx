@@ -6,11 +6,14 @@ import { WelcomeHeldBranchDialog, WelcomeIsoBranchDialog, WelcomeIsoDialog, Welc
 import { ProjectSelect, pillDeviceLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, insertRefToken, openSettingsPane } from '../ui-util';
-import { atomicRange, baseModelName, expandFileRefs, hasMentionTokens, ModeIcon, rankFileHits, renderMentionSpans, slashTokenAt, tokenDeleteRange, tokenSpanAt } from '../pages/Chat';
-import { entityRefOfRefItem, entityRefRegister, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../pages/chat/entity-ref';
-import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../pages/chat/ref-palette';
-import type { RefPal } from '../pages/chat/ref-palette';
-import { useRefCatalog } from '../pages/chat/use-chat-ref-entries';
+import { atomicRange, hasMentionTokens, tokenDeleteRange, tokenSpanAt } from '../mention-lexer';
+import { baseModelName } from '../ui-util';
+import { ModeIcon } from '../composer/mode-menu';
+import { expandFileRefs, rankFileHits, renderMentionSpans, slashTokenAt } from '../mention-palette';
+import { entityRefOfRefItem, entityRefRegister, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../components/entity-ref';
+import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../ref-palette';
+import type { RefPal } from '../ref-palette';
+import { useRefCatalog } from '../components/use-chat-ref-entries';
 import { ComposerCard } from '../composer/ComposerCard';
 import { useVoiceInput } from '../composer/use-voice-input';
 import { VoiceWaveIcon } from '../composer/VoiceWaveIcon';
@@ -28,8 +31,8 @@ import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { useWelcomeFiles } from './use-welcome-files';
 import { useWelcomeSlash } from './use-welcome-slash';
 import { useWelcomeBranch } from './use-welcome-branch';
-import { WelcomeLogo } from './welcome-logo';
-import { WelcomeModelMenu } from './welcome-model-menu';
+import { WelcomeLogo } from '../components/welcome-logo';
+import { ModelMenu } from '../model-menu';
 import { WelcomeBranchMenu } from './welcome-branch-menu';
 import { WelcomeOverlays } from './welcome-overlays';
 import { useWelcomeTokenGuards } from './use-welcome-token-guards';
@@ -139,7 +142,7 @@ export function WelcomeComposer({
   const [isoNewName, setIsoNewName] = useState('');
   /** 缺省模型名(G13 反馈轮):settings model 键回显(拉取失败留 undefined → 「默认模型」兜底) */
   const [defaultModel, setDefaultModel] = useState<string | undefined>(undefined);
-  const [modelChoices, setModelChoices] = useState<Array<{ id: string; effort?: string }>>([]);
+  const [modelChoices, setModelChoices] = useState<Array<{ id: string; effort?: string; supportsImages?: boolean }>>([]);
   // 模型/思考强度持久(2026-11-09 用户裁定「欢迎页记录上次选的模型和强度」):localStorage 即时层挂载读回
   const { selModel, setSelModel, selEffort, setSelEffort } = useWelcomePersistedModel(modelChoices);
   const [modelOpen, setModelOpen] = useState(false);
@@ -880,7 +883,7 @@ export function WelcomeComposer({
                 <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
               {modelOpen && (
-                <WelcomeModelMenu
+                <ModelMenu
                   choices={modelChoices}
                   current={selModel ?? defaultModel}
                   effort={selEffort ?? 'medium'}
@@ -889,6 +892,7 @@ export function WelcomeComposer({
                     if (e !== undefined) setSelEffort(e);
                   }}
                   onEffort={setSelEffort}
+                  onManage={() => setModelOpen(false)}
                 />
               )}
               </div>

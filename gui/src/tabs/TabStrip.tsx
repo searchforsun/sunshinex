@@ -2,7 +2,7 @@
  * G8a 标签条(spec §1 / task-3 简报):标签 pill(类型图标+标题+×)、尾部「+」类型菜单
  * (按 group 分节,选中直调 onOpenType)、右端折叠钮、快捷键(Alt+W 关活动 /
  * Ctrl+Alt+→/← 环回切换)——纯受控组件,状态全部上抛(T5 以 setTab 消费 tab-state)。
- * 样式全用 app.css 既有 sx- 类;唯一内联样式为 disabled 整条 opacity .5(简报明文允许)。
+ * 样式全用 app.css 既有 sx- 类;
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { X, Plus, FileText, ChevronsDown, Globe, PanelLeft } from 'lucide-react';
 import { t } from '../i18n';
 import { zoomScale } from '../ui-zoom';
+import { FIXED_MENU_POP_Z } from '../ui-util';
 import { FileIcon, hasFileTypeIcon } from '../file-icon';
 import { TAB_REGISTRY, TAB_ICONS, tabEntry } from './registry';
 import { disambiguateTabTitles, type ClosedTab } from './tab-state';
@@ -343,7 +344,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
         <div
           ref={menuPopRef}
           className="sx-menu-pop sx-strip-newtab-pop"
-          style={{ position: 'fixed', top: popPos.top, right: popPos.right, zIndex: 200 }}
+          style={{ position: 'fixed', top: popPos.top, right: popPos.right, zIndex: FIXED_MENU_POP_Z }}
           role="menu"
           aria-label="new tab types"
         >

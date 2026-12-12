@@ -16,15 +16,15 @@ import { SunxIcon } from '../../sunx-icon';
 import { AskCard, pickAnswered } from '../chat/PendingCards';
 import type { AskPick } from '../chat/PendingCards';
 import { AskPager } from '../chat/AskPager';
-import { EffortChip, EffortSlider } from '../../effort-slider';
+import { EffortChip } from '../../effort-slider';
 import { PlusAddIcon } from '../../components/project-row-ui';
-import { ModeIcon } from '../Chat';
-import { ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
+import { ModeIcon, ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
+import { ModelMenu } from '../../model-menu';
 import { useVoiceInput } from '../../composer/use-voice-input';
 import type { VoiceConn } from '../../composer/use-voice-input';
 import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
 import { useShortcutKeys } from '../../shortcuts/store';
-import { baseModelName } from '../chat/EntryViews';
+import { baseModelName } from '../../ui-util';
 import { ImageLightbox } from '../../ImageLightbox';
 import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 
@@ -304,24 +304,20 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
             <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="pill-chevron" />
           </button>
           {settingsPop === 'model' && (
-            <div className="sx-menu-pop pill-pop pill-pop-right pill-pop-tall" role="menu" aria-label={t('Model', '模型')}>
-              {/* 跟随成员=模型+强度一并回归各成员自档（2026-11-28 六轮「点击跟随成员,去掉强度标识」） */}
-              <button type="button" role="menuitem" className={`sx-menuitem${model === '' ? ' current' : ''}`} onClick={() => { setModel(''); setEffort(''); }}>
-                {t('Follow members', '跟随成员')}
-              </button>
-              {models.map((m) => (
-                <button key={m.id} type="button" role="menuitem" className={`sx-menuitem${model === m.id ? ' current' : ''}`} data-tip={m.id} onClick={() => { setModel(m.id); }}>
-                  {m.model !== '' ? m.model : baseModelName(m.id)}
-                </button>
-              ))}
-              {/* 强度滑条（2026-11-28 三轮裁定「模型选择怎么没有强度选择条」）：主对话
-                  EffortSlider 同件；''=跟随成员（滑条示中档,拨动才透传）。选中不收口——
-                  一连选模型+强度,外点/再点收（主对话同语义） */}
-              <EffortSlider
-                value={effort === '' ? 'medium' : effort}
-                onChange={(ev) => { setEffort(ev); }}
-              />
-            </div>
+            /* 模型弹层（2026-12-11 用户裁定「sunx 群聊的模型框也要换成分组的，只不过筛选框下侧
+               固定一个跟随成员的选项」）：复用主对话 ModelMenu（顶部筛选+右侧模型管理入口、
+               按 provider 分组、组头吸顶、底部强度滑条）；群聊专属「跟随成员」=筛选框下侧固定行
+               （不参与过滤、不随列表滚动）——模型+强度一并回归各成员自档（2026-11-28 六轮
+               「点击跟随成员,去掉强度标识」）。选中不收口——外点/再点收（主对话同语义） */
+            <ModelMenu
+              choices={models.map((m) => ({ id: m.id, ...(m.model !== '' ? { label: m.model } : {}) }))}
+              current={model === '' ? undefined : model}
+              effort={effort === '' ? 'medium' : effort}
+              ariaLabel={t('Model', '模型')}
+              onPick={(id) => { setModel(id); }}
+              onEffort={(ev) => { setEffort(ev); }}
+              leading={{ label: t('Follow members', '跟随成员'), active: model === '', onPick: () => { setModel(''); setEffort(''); } }}
+            />
           )}
         </span>
         {showVoice && (
@@ -385,8 +381,7 @@ export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, r
         <div className="modal-overlay" onClick={() => setNameOpen(false)}>
           <div className="modal-body rename-dialog" role="dialog" aria-label={t('Rename group', '编辑群名')} onClick={(e) => e.stopPropagation()}>
             <div className="dirpicker-head">{t('Rename group', '编辑群名')}</div>
-            {/* 编辑群名（2026-11-28 四轮裁定「和编辑会话名一致,不要前缀图标」）：裸输入框,
-                2026-11-27 的群图标前缀随裁定退役 */}
+            {/* 编辑群名（2026-11-28 四轮裁定「和编辑会话名一致,不要前缀图标」）：裸输入框 */}
             <input className="chat-title-input" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void rename(); }} autoFocus />
             <div className="dirpicker-foot">
               <button type="button" onClick={() => setNameOpen(false)}>{t('Cancel', '取消')}</button>

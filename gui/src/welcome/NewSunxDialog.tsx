@@ -99,8 +99,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   const [name, setName] = useState('');
   const [charter, setCharter] = useState('');
   /** 工作目录选择面(创建模式):欢迎页同款下拉;编辑模式同字段禁用显示(只示出生根,不可改)。
-   *  「创建项目」弹窗开合(公共项目组件 C2):底部入口改开 ProjectCreateDialog(组件一)——旧
-   *  DirPicker 两段式对外触发面退役 */
+   *  「创建项目」弹窗开合:底部入口开 ProjectCreateDialog(公共项目组件) */
   const [browse, setBrowse] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -331,7 +330,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
 
   return createPortal(
     // 点外不关（2026-11-25 用户裁定「编辑性弹窗不点空白关闭」——误触空白不丢已填表单;关闭走
-    // ×/取消/Esc;原 busy 拒关守卫随点外关一并退役）
+    // ×/取消/Esc）
     <div className="modal-overlay">
       <div className="modal-body sx-sunx-dialog" role="dialog" aria-label={isEdit ? t('Edit Sunx', '编辑 Sunx') : t('New Sunx', '新建 Sunx')}>
         <header className="dirpicker-head">

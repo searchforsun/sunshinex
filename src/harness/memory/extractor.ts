@@ -166,8 +166,6 @@ function sunshineText(root: string): string {
  *  是常见词不是「已写明的事实」，低于门槛不做包含判定（宁漏判不误杀，残余交整理收敛） */
 const MEMORY_SUNSHINE_OVERLAP_MIN_CHARS = 8;
 
-/** 合法记忆类型集（R7 单点）：import 别名沿用 WRITABLE 语义——工具入口自校验口径（落盘与三级去重仍归 store.add 单点） */
-
 /** 准入链产出：slug + 本次是否新建（幂等命中为既有项）+ 容量近满提醒（仅新建路径给出） */
 interface MemoryAdmission {
   slug: string;
@@ -188,8 +186,7 @@ function admitMemory(
   // 闸门 b/c：临时措辞与注入/不可见 Unicode（guards 单点，判定集合与迁移前等价）
   const hit = scanMemoryText(`${input.description}\n${input.body}`);
   if (hit !== null) return fail('MEMORY_WRITE_SCAN', `Rejected: session-scoped or unsafe content (${hit}); nothing written`);
-  // 闸门 e：SUNSHINE.md 已写明项（CC 同款精神）。2026-10-02 口径修正：旧「整行相等」在「散文长行 vs 单行摘要」
-  // 形态下恒不命中=闸门形同虚设（当日实据：3 条与 SUNSHINE.md 重复记录全部穿过），改为归一短语包含——
+  // 闸门 e：SUNSHINE.md 已写明项（CC 同款精神）。归一短语包含判据（2026-10-02 修正）——
   // description 是 SUNSHINE.md 的连续子串即判已覆盖（跨行命中由归一空白折叠承载）
   const desc = normalizeText(input.description);
   if (desc.length >= MEMORY_SUNSHINE_OVERLAP_MIN_CHARS && sunshine.includes(desc)) {

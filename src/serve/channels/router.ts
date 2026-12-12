@@ -29,10 +29,9 @@ import type { Result } from '../../result';
 export interface ChannelsSessionIo {
   createSession(root: string, opts?: { mode?: 'read-only' | 'acceptEdits' | 'full-access'; activate?: boolean; model?: string; effort?: string; kind?: 'sunx'; name?: string; charter?: string; channelMeta?: { platform: string; chatId: string; appName?: string; userName?: string; userId?: string }; channelDomainDir?: string; dataDir?: string }): Result<{ sessionId: string }>;
   getSession(id: string): SessionRuntime | undefined;
-  /** 按 journal 反查在座运行时（2026-12-10 用户实测「还是多了一个会话/幻影通道组」根修）：⑨
-   *  铸壳前先查旧 journal 是否已被别的恢复链（GUI attach-by-id）收编进在座——命中即直用零铸壳；
-   *  缺席=旧 daemon 回退 ⑨ 既有铸壳+attach 链 */
-  getSessionByJournal?(journalId: string): SessionRuntime | undefined;
+  /** 按 journal 反查在座运行时（幻影通道组根修,权威口径 ⑨a）：铸壳前先查旧 journal 是否已被
+   *  别的恢复链（GUI attach-by-id）收编进在座——命中即直用零铸壳 */
+  getSessionByJournal(journalId: string): SessionRuntime | undefined;
   attach(id: string, journalId: string): Result<{ sessionId: string; root: string }>;
   releaseSession(id: string): void;
   activeSessionId(): string | undefined;
@@ -719,13 +718,12 @@ export class ChannelRouter {
     let rt: SessionRuntime | undefined;
     if (existing !== undefined) {
       rt = this.deps.io.getSession(existing.sessionId); // ⑧ 在座直用
-      // ⑨a 旧 journal 已在座（2026-12-10 用户实测「还是多了一个会话/幻影通道组」根修）：重启后
-      // binding.sessionId 失效，但 GUI 恢复链（attach-by-id）可能已把旧 journal 收编进在座运行时
-      // （id 与 binding 不同）。旧实现只认 binding 的 id，查不到就铸壳——壳出生即铸档（sunx
-      // header+ctx-snap+meta，meta 无 channel 键），随后 attach 热命中把壳丢弃，出生档/meta 留在
-      // 通道域，侧栏按域目录名分裂出幻影通道组。先按 journal 反查在座，命中即直用，零铸壳
+      // ⑨a 幻影通道组根修（本叙事权威口径,余处短引用）：重启后 binding.sessionId 失效,但 GUI
+      // 恢复链（attach-by-id）可能已把旧 journal 收编进在座运行时（id 与 binding 不同）——只认
+      // binding 的 id 会查不到并另铸壳（壳出生即铸档,弃壳留残档,侧栏分裂幻影通道组）。先按
+      // journal 反查在座，命中即直用，零铸壳
       if (rt === undefined && existing.journalId !== undefined) {
-        rt = this.deps.io.getSessionByJournal?.(existing.journalId);
+        rt = this.deps.io.getSessionByJournal(existing.journalId);
         if (rt !== undefined) sessionId = rt.id;
       }
       if (rt === undefined && existing.journalId !== undefined) {

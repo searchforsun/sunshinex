@@ -240,11 +240,10 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
     domainDir = adoptDomain;
   } else if (isSunx) {
     journalId = newSessionId();
-    // 通道域 Sunx 会话（2026-11-25 用户裁定「sunx 模式下的 session data 也应该放到同一个应用的
-    // 某个会话下」）：channelMeta 在场=通道聊天会话——域落**聊天域**。2026-12-08 修复:旧实现
-    // resolveDataDir(abs) 归约仅在 root=auto 时成立,root=项目路径的通道（数字1 实测）档落 projects
-    // 域→侧栏进项目组、通道组空——路由显式传 channelDomainDir 缝恒落聊天域;缺省按旧路径降级。
-    // 缺省=手建 Sunx,域落全局 sunx 容器（既有语义零变化）
+    // 通道域 Sunx 会话（sunx 数据归同一应用会话域裁定）：channelMeta 在场=通道聊天会话——路由
+    // 显式传 channelDomainDir 缝，域恒落**聊天域**（root=项目路径的通道也归聊天域,不进 projects）；
+    // 缺省=手建 Sunx,域落全局 sunx 容器。shortcut: 缺省降级臂（channelMeta→resolveDataDir 归约）
+    // 仅直调/测试桩可达——生产唯一调用方 router 恒传缝（channels/router ⑦ 装配）；直调面清零时摘臂
     domainDir = opts?.channelDomainDir ?? (opts?.channelMeta !== undefined ? resolveDataDir(abs) : sunxDomainDir(journalId));
     fs.mkdirSync(domainDir, { recursive: true });
   }
@@ -331,13 +330,12 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
         io.sessions.delete(id);
         if (shell !== undefined) {
           io.unwatchProject(shell.root);
-          // 空壳出生档随壳清扫(2026-10-31 用户报障「每次点击运行中会话都产生一个新对话」):
-          // 内存收编了,盘面 birth-only 档还在——/sessions 列表每次点击多一行「新会话」孤儿。
-          // 仅零实质行档可删(birthOnlyFile 守卫从严,真档绝不触碰)。
-          // 2026-12-10 用户实测「怎么又生成了一个通道」根修:壳 journal 是**缓冲形态**,只删 jsonl
-          // 不够——缓冲里的 ctx-snap 在 40ms 后 flushSync/异步 flush appendFile 把档原地重建（且
-          // 无 header、旁车 meta 也留在盘上,侧栏按域目录名分裂出幻影通道组）。先 dispose 封账
-          // （flushSync 排空 + closed 丢弃后续写）再 purge 全家（jsonl+meta+transcript）
+          // 空壳出生档随壳清扫:内存收编了,盘面 birth-only 档还在——/sessions 列表每次点击
+          // 多一行「新会话」孤儿。仅零实质行档可删(birthOnlyFile 守卫从严,真档绝不触碰)。
+          // 幻影通道组另一面根修（机制权威同 channels/router ⑨a）:壳 journal 是**缓冲形态**,
+          // 只删 jsonl 不够——缓冲里的 ctx-snap 在 40ms 后 flushSync/异步 flush appendFile 把档
+          // 原地重建（且无 header、旁车 meta 也留在盘上）。先 dispose 封账（flushSync 排空 +
+          // closed 丢弃后续写）再 purge 全家（jsonl+meta+transcript）
           const shellJid = shell.attachedJournalId;
           if (shellJid !== undefined) {
             shell.journal?.dispose();
@@ -375,10 +373,9 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
   // sunx 档在 ~/.sunshinex/sunx/<jid>/data——缺席=resolveDataDir(root) 既有推导,standard 字节不变）
   const meta = readSessionMeta(session.dataDir, journalId);
   const metaRoot = meta.root;
-  // 2026-12-10 用户实测「重启后通道会话被定向到本地」根修:远程根(ssh://)恒「在盘」——本地
-  // fs.existsSync 对它必假,旧条件把远程真根判成已删而留在壳根(GUI 恢复链 lastRoot=通道域目录,
-  // 会话就跑在本地容器 workspace,与悬浮卡/执行面全错位)。远程形态免存在性检查直接归位
-  // (后端经 assemble→backendForRoot 惰性解析,断连不拦会话,2026-12-07 裁定)
+  // 2026-12-10 用户实测「重启后通道会话被定向到本地」:远程根(ssh://)恒「在盘」——本地
+  // fs.existsSync 对它必假,存在性检查必误判已删、会话留在壳根错位运行。远程形态免存在性
+  // 检查直接归位(后端经 assemble→backendForRoot 惰性解析,断连不拦会话,2026-12-07 裁定)
   // 数据域先取（归位换根会让 standard 惰性推导域漂移——通道/远程真根会被推去 projects 域，
   // journal 随即找不到；归位时钉回归位前数据域，见 rehomeRoot 注释）
   const dataDir = session.dataDir;
@@ -548,8 +545,7 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
 export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: { activate?: boolean }): Result<{ sessionId: string; root: string }> {
   if (!validSessionId(journalId)) return fail('INVALID_ARG', `invalid journalId: ${journalId}`);
   // 域定位双查（2026-11-15 终审 Fix 5）：域键直查（sunxDomainDir(journalId)——独占域形态）缺席
-  // 扫容器各域（fork/rewind 子档落父域的领养形态——子 journalId ≠ 域键，档在父域 sessions/ 内；
-  // 旧实现域键直查即定论=子档重开恒 400 unknown 死态）
+  // 扫容器各域（fork/rewind 子档落父域的领养形态——子 journalId ≠ 域键，档在父域 sessions/ 内）
   const ownDomain = sunxDomainDir(journalId);
   const domain = fs.existsSync(path.join(sessionsDir(ownDomain), `${journalId}.jsonl`))
     ? ownDomain

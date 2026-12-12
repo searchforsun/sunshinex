@@ -22,8 +22,7 @@ export function syncSessionStoresOn(rt: SessionRuntime): void {
   const ledgerFile = path.join(dataDir, 'tasks', `ledger-${journalId}.jsonl`);
   // 账本只认自己的 journal（2026-11-25 用户裁定「只复制任务记录,不复制任务板和智能体团队」）:
   // 每个会话读写 ledger-<journalId>;**唯一跨会话记录来源=daemon /new 的显式并入单点**
-  // （终态记录,boardDispatch 行过滤）。旧实现此处「通道会话首铸缺档吸收聊天域最新他席账本」
-  // 的隐式路径已删——任意新会话都会整本继承旧任务,绕过「只有 /new 复制一次」裁定
+  // （终态记录,boardDispatch 行过滤）
   rt.runtime.harness.tasks.adoptLedger(ledgerFile);
   rt.runtime.harness.adoptSessionTeams(journalId);
 }

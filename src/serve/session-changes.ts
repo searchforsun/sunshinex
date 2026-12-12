@@ -499,8 +499,8 @@ function numstatTotals(out: string): { files: number; added: number; deleted: nu
   return { files, added, deleted };
 }
 
-/** untracked 文件行数(脏面 ± 用):512KB 封顶按字节 \n 计(不再整文件 utf8 解码——大未跟踪
- *  文件曾是代价面拉取的隐形大头);超限计件不计行(确认面够用,审查页仍走 listChanges 全量) */
+/** untracked 文件行数(脏面 ± 用):512KB 封顶按字节 \n 计(整文件 utf8 解码是大未跟踪文件的
+ *  拉取代价大头);超限计件不计行(确认面够用,审查页仍走 listChanges 全量) */
 const UNTRACKED_LINES_CAP = 512 * 1024;
 /** untracked 文件行数(Task 9 路由单点分支):本地 statSync 前验帽原语义;远程 sftpStat 分型+整量
  *  sftpRead 后**读后验帽**(T8「统一读后验帽」同构——通道 sftpStat 无 size 前验面,超帽计件不计行);
@@ -534,13 +534,12 @@ async function untrackedLineCount(root: string, rel: string): Promise<number> {
   }
 }
 
-/** 切换代价面(2026-11-10 用户裁定「切换分支弹确认,说明代价」):当前 tip → 目标 tip 的
- *  numstat 汇总(切换=工作区将被更新的文件量)+ 未提交改动数(dirty)。missing=true=目标分支
- *  不存在(新建分支确认不示数);非 git 目录 NOT_GIT(GUI 据此隐藏数字面) */
-/** 2026-11-16 用户实测「加载diff非常慢」根修:原先整走 listChanges(4 git 串行+untracked 逐文件
- *  utf8 全文解码),分支 numstat 再串行叠尾——分叉大的分支对(本仓 dev1↔main 2104 文件实测
- *  6.7s)确认框空转半分钟观感。代价面只要三个数:status 脏清单/HEAD numstat 脏±/分支 numstat
- *  切换±三读并发,墙钟=最慢单读;目录行(?? dir/)不计(2026-11-13 审查页同口径) */
+/** 切换代价面(2026-11-10 用户裁定「切换分支弹确认,说明代价」;2026-11-16 用户实测「加载diff
+ *  非常慢」后收敛为三读并发):当前 tip → 目标 tip 的 numstat 汇总(切换=工作区将被更新的文件量)
+ *  + 未提交改动数(dirty)——status 脏清单/HEAD numstat 脏±/分支 numstat 切换±三读并发,
+ *  墙钟=最慢单读(整走 listChanges 全量串行在分叉大的分支对上过慢)。missing=true=目标分支
+ *  不存在(新建分支确认不示数);非 git 目录 NOT_GIT(GUI 据此隐藏数字面);目录行(?? dir/)不计
+ *  (2026-11-13 审查页同口径) */
 export async function branchDiffStat(root: string, branch: string): Promise<Result<{ files: number; added: number; deleted: number; dirty: number; dirtyAdded: number; dirtyDeleted: number; missing: boolean }>> {
   if (!(await hasGitDir(root))) return fail('NOT_GIT', 'not a git repository');
   if (/[^\w./-]/.test(branch) || branch.startsWith('-')) return fail('BRANCH_NAME', 'invalid branch name');

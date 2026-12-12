@@ -18,9 +18,8 @@ export interface CmdItem {
   kind: 'cmd' | 'skill';
 }
 
-/** 内置命令描述双语表(2026-11-11 用户裁定「+ / 也要 i18n」二轮根修:此前表只有 zh 面,
- *  t(daemonDesc, zh) 在 GUI=en 时回落 **daemon 原文**——桌面 daemon 缺省 zh,英文 GUI 即
- *  COMMANDS×中文描述混排;改宗 en/zh 双面都由 **GUI** 语言求值,daemon 语言与描述面彻底解耦;
+/** 内置命令描述双语表(2026-11-11 用户裁定「+ / 也要 i18n」):en/zh 双面都由 **GUI** 语言求值,
+ *  daemon 语言与描述面彻底解耦(单 zh 面会在英文 GUI 下回落 daemon 原文,出现英文命令×中文描述混排);
  *  unknown 命令回落 daemon 原文。键=去斜杠命令词,与 src/tui/slash-commands.ts 同源口径 */
 const CMD_DESC: Record<string, [en: string, zh: string]> = {
   help: ['Show available commands', '查看可用命令'],
@@ -83,7 +82,7 @@ export function filterCommands(
       const idx = name.indexOf(q);
       return { cmd: c, name, desc: descriptions[name] ?? '', idx, ok: supported.includes(c), kind: 'cmd' as const };
     })
-    // G14.160 不可用命令不展示(supported 过滤;曾经灰化+划线,用户裁定直接不列)
+    // G14.160 不可用命令不展示(supported 过滤,用户裁定直接不列)
     .filter((x) => x.idx >= 0 && x.ok)
     .sort((a, b) => a.idx - b.idx);
 }

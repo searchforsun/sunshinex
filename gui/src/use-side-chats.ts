@@ -50,14 +50,12 @@ export function useSideChats(deps: {
   };
 
   /** 辅助对话页签恢复(2026-10-31 用户裁定「辅助对话持久化+编号页签」):重进主会话即按 /sides
-   *  清单恢复 辅助对话 N 页签;用户关过的页签经座档 sideDismissed 落盘记忆不复活(2026-11-06
-   *  用户实测「已关页签重启后还显示」——ref 内存记忆重启即忘,移入 TabSessionState 随档持久化) */
-  /** 辅助会话恢复(2026-11-06 用户实测「持久化和加载还是 404,模型显示默认模型」根修):持久化页签的
-   *  sideId 是上个 daemon 生命周期的会话 id,重启后必失效;旧恢复链跳过不在座的 side 档(重启后全部
-   *  不在座)=恢复链从未执行,旧 id 页签直挂 snapshot 404,快照缺席模型面落「默认模型」。
-   *  改为对账:/sides 清单(journal 级)× 本座 sidechat 页签(sideJournal 优先,旧档按持久化编号题
-   *  匹配)——在座即改指 live id,不在座 newSession 壳+attach 收养取 canonical 改指;对账落定前
-   *  页签不挂真 Chat(sideReleased 闸门,免先落 404 错误条);挂座失败(journal 已删)放闸如实暴露 */
+   *  清单恢复 辅助对话 N 页签;用户关过的页签经座档 sideDismissed 落盘记忆不复活(随
+   *  TabSessionState 持久化,ref 内存记忆会随重启丢失)。
+   *  恢复=对账:持久化页签的 sideId 属上个 daemon 生命周期,重启后须与 /sides 清单(journal 级)
+   *  × 本座 sidechat 页签(sideJournal 优先,旧档按持久化编号匹配)对账——在座即改指 live id,
+   *  不在座 newSession 壳+attach 收养取 canonical 改指;对账落定前页签不挂真 Chat(sideReleased
+   *  闸门,免先落 404 错误条);挂座失败(journal 已删)放闸如实暴露 */
   const [sideListing, setSideListing] = useState<{ main: string; sides: Array<{ journalId: string; sessionId?: string; title: string }> } | null>(null);
   const [sideReleased, setSideReleased] = useState<ReadonlySet<string>>(() => new Set());
   const releaseSide = useCallback((id: string): void => {

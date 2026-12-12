@@ -59,7 +59,7 @@ export interface SweepDeps {
 export function sweepArchivedExpired(deps: SweepDeps = {}): SweepResult {
   const now = deps.now ?? (() => Date.now());
   const days = deps.days ?? resolveRetentionDays(process.env.SUNSHINEX_ARCHIVE_RETENTION_DAYS);
-  const dirs = deps.dataDirs ?? listScanDataDirs(); // 扫描域单点（D110；channels 纳入随裁定）
+  const dirs = deps.dataDirs ?? listScanDataDirs(); // 扫描域单点（D110 终裁:三域并扫含 channels）
   const known = deps.isKnownSession ?? (() => false);
   const result: SweepResult = { ranAt: now(), days, scanned: 0, purged: [], failed: 0 };
   if (days <= 0) return result;

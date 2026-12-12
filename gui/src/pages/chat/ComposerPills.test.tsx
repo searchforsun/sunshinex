@@ -74,8 +74,9 @@ describe('ComposerPillsRight(模型 pill 菜单 current 判定,L-1 锚)', () => 
 
   it('current=完整带前缀 id(与 choice id 全等):同款命中,不禁用(2026-10-24 裁定:disabled 灰盖强调色,重选同模型无副作用)', () => {
     mountModelPill('provider-a/glm-5.3-flash');
-    expect(screen.getByRole('menuitem', { name: 'glm-5.3-flash' }).className).toContain('current');
-    expect(screen.getByRole('menuitem', { name: 'glm-5.3-flash' }).hasAttribute('disabled')).toBe(false);
+    const hit = screen.getByRole('menuitem', { name: 'glm-5.3-flash' });
+    expect(hit.className).toContain('current');
+    expect(hit.hasAttribute('disabled')).toBe(false);
     expect(screen.getByRole('menuitem', { name: 'model-x' }).className).not.toContain('current');
   });
 });

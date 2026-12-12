@@ -122,9 +122,9 @@ export type TabStates = Readonly<Record<string, TabSessionState>>;
 /** 右栏缺省宽(双列 Diff 可读;spec §1) */
 export const DEFAULT_TAB_WIDTH = 520;
 
-/** 拖拽调宽边界:只钳最小(spec §1 旧 200-720 上界退役;G14.2xx 用户裁定:三栏只留最小宽
- *  钳制,右栏可任意拖宽)——setWidth 单点执行;浮窗态渲染钳制下限(App.tsx)同值联动 */
-export const MIN_TAB_WIDTH = 296; // 2026-10-24 用户裁定 440→240→208→296:终值=主对话最小宽 320−24(浮窗边距同构);旧 208 档搜索弹窗/页签面已被后续收敛取代
+/** 拖拽调宽边界:只钳最小(G14.2xx 用户裁定:三栏只留最小宽钳制,右栏可任意拖宽)——setWidth
+ *  单点执行;浮窗态渲染钳制下限(App.tsx)同值联动 */
+export const MIN_TAB_WIDTH = 296; // 2026-10-24 用户裁定 440→240→208→296:终值=主对话最小宽 320−24(浮窗边距同构)
 
 /**
  * 判重/单例探针:T3 的 TAB_REGISTRY 装配真实现(registryProbe),测试桩同口径注入。
@@ -408,10 +408,9 @@ export function parseTabSession(raw: unknown): TabSessionState | null {
       const e = t as Record<string, unknown>;
       if (typeof e.uid !== 'string' || e.uid === '') continue;
       if (typeof e.type !== 'string' || !TAB_TYPES.has(e.type)) continue;
-      // sidechat 页签随档保留(2026-11-06 用户裁定「页签状态要记录」;此前为修重启 404 剥离——
-      // 该根因已由恢复对账 newSession 壳+attach 收养根修:stale sideId 按 sideJournal 认领改指
-      // canonical,挂座前 sideReleased 闸门压住不挂真 Chat,不再裸 404):草稿页签(sideId 缺席)
-      // 带 draftText 回档,已 fork 页签由对账收养
+      // sidechat 页签随档保留(2026-11-06 用户裁定「页签状态要记录」;stale sideId 由恢复对账
+      // newSession 壳+attach 收养改指 canonical,挂座前 sideReleased 闸门压住不挂真 Chat):
+      // 草稿页签(sideId 缺席)带 draftText 回档,已 fork 页签由对账收养
       const params = (typeof e.params === 'object' && e.params !== null && !Array.isArray(e.params) ? e.params : {}) as TabParams;
       tabs.push({ uid: e.uid, type: e.type as TabTypeId, params, createdAt: typeof e.createdAt === 'number' ? e.createdAt : 0 });
     }

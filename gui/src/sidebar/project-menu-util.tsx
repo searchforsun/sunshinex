@@ -16,7 +16,7 @@ import {
   registerSessionMetaHint,
   serializeEntityDrag,
   type EntityRef,
-} from '../pages/chat/entity-ref';
+} from '../components/entity-ref';
 
 /** ProjectMenu 纯助手层（D32 中口径件批 PM-1 平移源,行为零变化）:
  *  模糊匹配/添加工作区图标/已读持久化/显示名与统计行/工作区可见性。 */
@@ -138,7 +138,6 @@ export function stampSeen(
   return conn.saveAppSeen(seen).then(() => undefined, () => undefined);
 }
 
-/** 遗留档(无 root)显示名:去尾部 hash、dash→空格——slug 是给机器的,人读的是路径词 */
 /** G14.115 RECENTS 分页显形:默认 10 条(约近 3 天窗),「显示更多」步进 10,上限=全量;收起复位 */
 export const RECENT_VISIBLE_DEFAULT = 10;
 export const RECENT_VISIBLE_STEP = 10;
@@ -147,8 +146,8 @@ export const RECENT_VISIBLE_STEP = 10;
  *  tooltip 消费,空 meta 返回 ''(行 tooltip 退化为标题+id)。结构面签名(轮/步/建档时刻,
  *  本地时区单点——项目组行原 UTC 切片分叉已收编) */
 export function sessionMetaLine(r: { runs?: number; steps?: number; createdAt?: string }, branch?: string): string {
-  // G14.106 会话行 tooltip 收敛两行:会话名称(调用方拼)+「N 轮 M 步 · 创建于 时间」——
-  // tokens/缓存/上文/模型/孤立 id 等全家桶退役。2026-10-24 用户裁定:前插分支信息(如 dev1,有则显)
+  // G14.106 会话行 tooltip 收敛两行:会话名称(调用方拼)+「N 轮 M 步 · 创建于 时间」;
+  // 2026-10-24 用户裁定:前插分支信息(如 dev1,有则显)
   const parts: string[] = [];
   if (branch) parts.push(branch);
   // 用量统计开关(2026-11-14):关=tooltip 不带轮次步数段(时刻保留)
@@ -280,13 +279,8 @@ function SessionHoverCard(props: {
         {props.label}
         <CardCopy text={props.label} label={t('Copy session name', '复制会话名')} />
       </div>
-      {/* 2026-10-27 用户裁定:名下细分割线+所属项目根路径(换行不省略,越视口由宽度钳制兜底);
-          2026-11-10 用户裁定:路径/分支行右端复制钮(复制会话名/项目地址/分支名);
-          2026-11-11 用户裁定:路径行补文件夹图标(与分支/轮次行同语言);
-          2026-11-22 用户裁定:通道行 chatId+工作区**两行并存**(工作区行=完整 workspace 目录+
-          复制——「既要显示会话 id,也要显示工作目录」),非通道行回落单根路径行;
-          2026-12-08 用户裁定:聊天/群名行回归独立行(「群组的图标加上名称,单独一行,不是后面
-          副标题显示」);chatId 保留为根路径复制钮文案分叉+行 ⋯ 菜单复制 */}
+      {/* 会话卡行结构裁定集(2026-10-27 分割线+根路径 / 11-10 行右端复制钮 / 11-11 文件夹图标 /
+          11-22 通道行 chatId+工作区两行并存 / 12-08 聊天·群名独立行);chatId 保留为复制钮文案分叉 */}
       {/* SUNX 所属群组行（2026-11-28 五轮裁定「hover 信息增加群组信息,群组图标+名称」）：
           群组图标+群名,紧随会话名,通道行/普通行不传不显 */}
       {group !== undefined && group !== '' && (
@@ -370,12 +364,10 @@ function SessionHoverCard(props: {
   return createPortal(card, document.body);
 }
 
-/** 会话行（项目组行/最近会话行两组共用，D41 G6b 收敛；DOM 以 RECENTS 形为准——projects 行
- *  注释自称「与最近会话行同款」而 tooltip 落点漂在整行，归一到标题 span）：置顶钮（pin 未传
+/** 会话行（项目组行/最近会话行两组共用，D41 G6b 收敛；DOM 以 RECENTS 形为准）：置顶钮（pin 未传
  *  =不渲染）+运行/未读状态点+标题（悬浮卡贴标题）+相对时间+归档确认 morph。open 已在
  *  调用方闭包好各自寻址形（组行 3 参/recents 2 参）与 root 缺省守卫。
- *  kind 徽标与行内 ⋯「会话操作」菜单退役（2026-11-15 用户实测裁定「Sunx 徽标去掉」「会话操作
- *  这个入口应该去掉」）：行布局与最近会话完全同款，编辑 Sunx 唯一入口=顶栏 ⋯ 菜单 */
+ *  行布局与最近会话完全同款；编辑 Sunx 唯一入口=顶栏 ⋯ 菜单（2026-11-15 用户裁定） */
 export function SessionRow(props: {
   readonly rowId: string;
   readonly label: string;

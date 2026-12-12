@@ -2,10 +2,11 @@ import { ArrowUp, ChevronDown, Square, SquareTerminal } from 'lucide-react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import { ContextRing } from '../../context-ring';
-import { EffortChip, EffortSlider } from '../../effort-slider';
+import { EffortChip } from '../../effort-slider';
+import { ModelMenu } from '../../model-menu';
 import type { Connection, ConnectionState } from '../../connection';
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
-import { baseModelName } from './EntryViews';
+import { baseModelName } from '../../ui-util';
 import { PlusAddIcon } from '../../components/project-row-ui';
 import { useDeveloperMode } from '../../developer-mode';
 import { useShortcutKeys } from '../../shortcuts/store';
@@ -13,7 +14,7 @@ import { useVoiceInput } from '../../composer/use-voice-input';
 import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
 // ModeIcon 值回引宿主(调用期解绑,EntryViews 同款先例;Chat 原路径再导出保 WelcomeComposer 消费)
 import { ModeMenu, sessionModeLabel, sessionModeTip } from '../../composer/mode-menu';
-import { ModeIcon } from '../Chat';
+import { ModeIcon } from '../../composer/mode-menu';
 
 /** composer 双 pill 簇(D32 第六批批F-1 自 Chat.tsx 平移,行为零变化):左=+附加面板/审批模式,
  *  右=上下文圆环/模型·强度 pill/发送·停止。开关态与动作回调 props 注入(setter 用 React
@@ -209,36 +210,25 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
               {pillOpen === 'model' && (
-                <div className="sx-menu-pop pill-pop pill-pop-right pill-pop-tall" role="menu" aria-label="session model menu">
-                  {(modelInfo?.choices ?? []).map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      role="menuitem"
-                      className={`sx-menuitem${baseModelName(c.id) === baseModelName(modelInfo?.current) ? ' current' : ''}`}
-                      data-tip={c.id}
-                      onClick={() => {
-                        setModelInfo((m) => (m === null ? m : { ...m, current: c.id }));
-                        // 源自带档位强度(G13 反馈轮):切换即随名展示(快照回显前先乐观落)
-                        if (c.effort !== undefined) setSessEffort(c.effort);
-                        // 乐观置选;失败不回滚——模型/强度属会话级低危偏好,权威态经下次会话快照/事件回填自纠
-                        conn.setSessionModel(sessionId, c.id).catch(() => {});
-                      }}
-                    >
-                      {/* 2026-10-24 用户裁定:弹层标当前选中模型(✓+强调色) */}
-                      {baseModelName(c.id)}
-                    </button>
-                  ))}
-                  {/* G14.14:强度滑块与欢迎页同一渲染(EffortSlider 共享) */}
-                  <EffortSlider
-                    value={sessEffort ?? 'medium'}
-                    onChange={(ev) => {
-                      setSessEffort(ev);
-                      // 乐观置选;失败不回滚(同 model 口径)
-                      conn.setSessionEffort(sessionId, ev).catch(() => {});
-                    }}
-                  />
-                </div>
+                <ModelMenu
+                  choices={modelInfo?.choices ?? []}
+                  current={modelInfo?.current}
+                  effort={sessEffort ?? 'medium'}
+                  ariaLabel="session model menu"
+                  onPick={(id, choiceEffort) => {
+                    setModelInfo((m) => (m === null ? m : { ...m, current: id }));
+                    // 源自带档位强度(G13 反馈轮):切换即随名展示(快照回显前先乐观落)
+                    if (choiceEffort !== undefined) setSessEffort(choiceEffort);
+                    // 乐观置选;失败不回滚——模型/强度属会话级低危偏好,权威态经下次会话快照/事件回填自纠
+                    conn.setSessionModel(sessionId, id).catch(() => {});
+                  }}
+                  onEffort={(ev) => {
+                    setSessEffort(ev);
+                    // 乐观置选;失败不回滚(同 model 口径)
+                    conn.setSessionEffort(sessionId, ev).catch(() => {});
+                  }}
+                  onManage={() => setPillOpen(null)}
+                />
               )}
             </div>
             {/* G14.89 运行中输入框有内容 → 显示发送(入队)而非停止;空输入才是停止。

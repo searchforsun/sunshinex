@@ -24,7 +24,7 @@ const REQUIRED_ARTIFACTS = [
   { file: path.join(repoRoot, 'shell', 'out', 'main.cjs'), build: 'pnpm --filter sunshinex-shell run build' },
 ];
 
-/** 外层总超时（ms）：正常路径窗口闪现即退（主进程内 15s 守卫先行），30s 只兜 spawn 层悬挂 */
+/** 外层总超时（ms）：正常路径窗口闪现即退（主进程内 45s 守卫先行），90s 只兜 spawn 层悬挂 */
 const TOTAL_TIMEOUT_MS = 90_000;
 
 const missing = REQUIRED_ARTIFACTS.filter((a) => !fs.existsSync(a.file));
@@ -53,7 +53,7 @@ const child = spawn(ELECTRON_EXE, ['.', '--shell-smoke'], {
 let timedOut = false;
 const timer = setTimeout(() => {
   timedOut = true;
-  console.error('[shell-smoke] 总超时 30s，杀进程树，exit 1');
+  console.error('[shell-smoke] 总超时 90s，杀进程树，exit 1');
   if (process.platform === 'win32') {
     // shell:true 时直接子是 cmd.exe，须 taskkill /T 连带 electron 一并杀
     spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });

@@ -232,13 +232,11 @@ export function useGroupRoom(opts: {
   }, [conn, groupId, loadInitial, nodeBySeq, scrollRef]);
 
   // 成员状态（running/awaiting）刷新：ask_question 挂起在成员会话，群页据此弹同一张 ask 卡并跳转。
-  // 2026-11-30 群聊卡顿轮：daemon 每拍都回全新 JSON,身份永不同——按签名判等,无变化不 setDetail
-  // （旧实现每 1.5s 无条件 setState=整页全量气泡重渲,滚动/打字全被轮询打断）。
-  // 4B-3 rev 判等轮：daemon 详情响应带单调整数 rev（任何 detail 可见变更自增,sunx-groups
-  // 群指纹单点）——相等即 O(1) 短路:不 setState、不做全量 JSON.stringify（旧签名轮每拍
-  // stringify 整 detail 是本页 1.5s 恒定 CPU 开销病根）。rev 缺席（旧 daemon）⇒ NaN≠NaN
-  // 恒判变化=退化为逐拍刷新（与旧签名轮前行为等价,只少 stringify）。document.hidden 暂停
-  // interval;visibilitychange 回可见立即拉一次并恢复。
+  // 轮询降频不变式:daemon 每拍回全新 JSON(身份永不同),判等必须走值口径——4B-3 rev 判等:
+  // daemon 详情响应带单调整数 rev（任何 detail 可见变更自增,sunx-groups 群指纹单点）——相等即
+  // O(1) 短路:不 setState、不做全量 stringify(每拍 stringify+setState 是本页轮询期恒定 CPU
+  // 开销的来源）。rev 缺席（旧 daemon）⇒ NaN≠NaN 恒判变化=退化为逐拍刷新。
+  // document.hidden 暂停 interval;visibilitychange 回可见立即拉一次并恢复。
   useEffect(() => {
     detailRevRef.current = Number.NaN; // 切群复位:新群首拍必刷新
     let timer: number | undefined = undefined;

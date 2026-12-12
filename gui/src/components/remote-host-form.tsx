@@ -5,7 +5,7 @@ import { SecretInput, Select } from './controls';
 import type { RemoteHost, RemoteHostInput } from '../connection-types';
 
 /**
- * 「添加 SSH 连接」表单单点(remote-workspace-ssh Task 12,spec §9;Task 13 设置 pane 复用同一
+ * 「添加远程主机」表单单点(remote-workspace-ssh Task 12,spec §9;Task 13 设置 pane 复用同一
  * 组件——表单语义/字段/提交链只写这一份):Name(可选,空=派生自 host @ 后段)/SSH 连接目标
  * 三字段拆分(2026-12-06 用户裁定「主机名+端口同行,用户名独立一行」,替代单行 `user@hostname`
  * 组合输入):主机(hostname/IP/~/.ssh/config 别名——别名需本机可直接解析,HostName/端口/私钥
@@ -28,11 +28,8 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
  * 更新该口令。port 清空=省参(不改——服务端 PATCH 无 port 置空语义,1-65535 形状门不放行 null/0,
  * 编辑面如实「清不掉」)。提交链:onUpdate(patch) 落定即成功,不自动测试(pane 行有独立测试钮)。
  * 组件零 conn 依赖——操作面经 props 注入,DirPicker 内联卡(创建)与设置 pane(创建+编辑)各自传
- * connection 封装即可复用。
- *
- * T13 携带清偿:①secret 单一 state 跨 auth 形态残留——切 auth 即清空(旧形态口令不串新形态
- * 载荷);②auth=password 口令留空省参→create 成功 test 失败主机留 error 态——创建模式提交前
- * 行内拦缺口令(编辑模式 hasPassword=true 时留空合法=保持)。
+ * connection 封装即可复用。表单纪律(②见下方提交点位注):切 auth 即清空 secret(口令不串
+ * 形态);创建模式 auth=password 口令留空提交前行内拦(编辑模式 hasPassword=true 留空合法)。
  */
 
 /** 创建模式 props(initial 缺省):onCreate 必选,T12 DirPicker 内联卡消费形 */

@@ -10,7 +10,7 @@ import { ModalShell } from '../components/modal-shell';
  * spec §9;2026-11-24 用户裁定「先选计算机、再选目录」,候选「下拉内二级菜单」落选留档):
  * 第一屏源选择 = 计算机列表——「💻 此电脑」(进第二屏本地浏览,现行交互逐字保留)+ 各 enabled
  * 远程主机行(名称主行 / `user@host:port` 副行 / 状态点 ●已连接 ○未连接 ⨯错误,state/lastError
- * 驱动)+「＋ 添加 SSH 连接…」ModalShell 弹窗展开 RemoteHostForm(gui/src/settings 单点表单件,Task 13 起;2026-12-06 用户裁定改正经弹窗退役内联贴边卡)
+ * 驱动)+「＋ 添加远程主机…」ModalShell 弹窗展开 RemoteHostForm(gui/src/settings 单点表单件,Task 13 起;2026-12-06 用户裁定改正经弹窗退役内联贴边卡)
  * 设置 pane 复用;提交即 remoteHostCreate+remoteHostTest,成功行内勾态,失败透服务端中文);
  * 第二屏 = 选定计算机的目录浏览(远程走 remoteDirpicker 通道枚举,本地复用现行 dirpicker 数据源
  * 与现行逐级/前往/自定义路径交互),头含 ← 返回(回源选择)。
@@ -37,7 +37,7 @@ export interface DirPickerConn {
   remoteHosts?(): Promise<RemoteHost[]>;
   /** 远程目录浏览(spec §8 通道 readdir 面):与 remoteHosts 同时在场才出远程源行 */
   remoteDirpicker?(host: string, path?: string): Promise<DirPickerResp>;
-  /** 添加 SSH 连接表单写面(缺席=「＋ 添加 SSH 连接…」入口不渲染,清单只读降级) */
+  /** 添加远程主机表单写面(缺席=「＋ 添加远程主机…」入口不渲染,清单只读降级) */
   remoteHostCreate?(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
   /** 连接测试(缺席=表单只创建不测试) */
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
@@ -80,7 +80,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
   /** enabled 主机行(null=清单拉取中);hostError=清单拉取失败(降级仅此电脑+错误行) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
   const [hostError, setHostError] = useState('');
-  /** 「＋ 添加 SSH 连接…」内联表单展开态 */
+  /** 「＋ 添加远程主机…」内联表单展开态 */
   const [showAdd, setShowAdd] = useState(false);
   // ---- 第二屏浏览态(现行字段原样) ----
   const [current, setCurrent] = useState<DirPickerResp | null>(null);
@@ -233,7 +233,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
             {hostError}
           </p>
         )}
-        {/* 「＋ 添加 SSH 连接…」→ ModalShell 正经弹窗(2026-12-06 用户裁定:遵循仓库既有弹窗
+        {/* 「＋ 添加远程主机…」→ ModalShell 正经弹窗(2026-12-06 用户裁定:遵循仓库既有弹窗
             样式,内联贴边卡退役;与设置页 pane 同款 ModalShell+RemoteHostForm 组合,portal 脱离
             本遮罩层)。成功即关弹窗+清单回源+直接进入该主机远程目录浏览(添加工作区同款顺滑流);
             清单拉取失败降级不渲染(防误操作);缺 remoteHostCreate=入口不渲染(只读桩降级) */}

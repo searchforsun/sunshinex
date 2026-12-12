@@ -189,10 +189,9 @@ function commitChild(ctrl: SessionController, list: ChildLiveState[], idx: numbe
 }
 
 /** spawn 结果归档（规格 §4.4）：每条 spawn 结果经 pending.input 拿到**自己的**基名（权威关联——结果序≠
- *  完成序的并行批下栈序≠基名序），child 已完成即归档，未完成/未创建一律转 wait 延迟归档（done 的
- *  archiveDeferred 按基名收口）。旧形态两处病根（真机「5 个只显示 1 个」）：① FIFO 兜底 idx=0 把
- *  面板里**别人的**子智能体归进本行——链条一错全错，错配行永远等不到自己的 meta（Ctrl+B 只剩 1）；
- *  ② child 在跑即中途归档——面板条目被抽走、半份转录冻结进 detail，终态永不回填 */
+ *  完成序的并行批下栈序≠基名序;按 FIFO 序兜底会把别人的子智能体归进本行,错配行永远等不到自己的
+ *  meta），child 已完成即归档，未完成/未创建一律转 wait 延迟归档（done 的 archiveDeferred 按基名
+ *  收口;child 在跑即归档会把面板条目抽走、半份转录冻结进 detail,终态永不回填） */
 export function archiveChild(ctrl: SessionController): void {
   const pending = ctrl.spawnCalls.shift();
   if (pending === undefined) return;

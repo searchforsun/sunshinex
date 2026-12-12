@@ -7,7 +7,7 @@ import { t, getLanguage } from '../../i18n';
 import { BUBBLE_MAX_HEIGHT, ClampToggle, useClampMotion } from '../../clamp-block';
 import { localizeNotice } from '../../i18n-notice';
 import { commandRunningLabel } from './ToolEntry';
-import { messageTimeMs, pathBasename } from '../../ui-util';
+import { messageTimeMs } from '../../ui-util';
 import { useResolvedImages } from '../../images-cache';
 import type { Connection } from '../../connection';
 import { useCopyFeedback } from '../../use-copy-feedback';
@@ -107,12 +107,6 @@ function runElapsed(seconds: number): string {
   return t(`${d}d ${h}h`, `${d}天 ${h}小时`);
 }
 
-/** 模型显示名(G12 二轮):剥 provider 前缀——'openai/gpt-5.2' → 'gpt-5.2'(id 全文留 title);
- *  空值回落「默认模型」。欢迎页同口径消费(G13 反馈轮导出) */
-export function baseModelName(id: string | undefined): string {
-  if (id === undefined || id === '') return t('default model', '默认模型');
-  return pathBasename(id);
-}
 
 /** run 状态行(G11 §1.2):streaming=Working(旋转环+1s tick+会话 tokens);封段=✓ Worked for Xs 淡灰
  *  保留。memo 包裹:sealed 行 entry/tokens 双稳定→不随 token 帧重渲;tick 是组件内部 state 自驱动,

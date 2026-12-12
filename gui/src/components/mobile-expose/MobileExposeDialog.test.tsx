@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useRef, useState } from 'react';
 import { MobileExposeDialog } from './MobileExposeDialog';
 import type { ExposeViewState } from './MobileExposeDialog';
-import type { ChannelsPaneConn } from '../../settings/ChannelsPane';
+import { ChannelsPane, type ChannelsPaneConn } from '../../settings/ChannelsPane';
 
 /**
  * MobileExposeDialog 桩测（远程暴露 Task 5：gui 侧纯呈现件）：状态机/fetch 全留宿主（Task 6
@@ -27,16 +28,36 @@ const bi = (en: string, zh: string): RegExp =>
 const writeText = vi.fn(async (_text: string): Promise<void> => {});
 
 /** props 构造器（合法缺省，逐例覆写差面）：回调全 vi.fn 记录上抛 */
-function makeProps(state: ExposeViewState, over: { open?: boolean; token?: string; channelsConn?: ChannelsPaneConn } = {}) {
+function makeProps(state: ExposeViewState, over: { open?: boolean; token?: string } = {}) {
   return {
     open: over.open ?? true,
     state,
     token: over.token ?? 'tk-1',
-    channelsConn: over.channelsConn,
     onClose: vi.fn(),
     onEnable: vi.fn(),
     onDisable: vi.fn(),
   };
+}
+
+/** 双列装配镜像（宿主翻转后 App 形态）：槽位=ChannelsPane 整面注入,快建钮 onQuickCreate 上抛、
+ *  autoOpen 指令态归宿主（seq 单调递增永不归零,pane 按 seq 去重必放行） */
+function TwoColHarness(props: { conn: ChannelsPaneConn }) {
+  const [autoOpen, setAutoOpen] = useState<{ kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null>(null);
+  const seqRef = useRef(0);
+  return (
+    <MobileExposeDialog
+      {...makeProps({ status: 'running', url: 'https://hub.example' }, { token: 'tk-1' })}
+      channelsSlot={
+        <ChannelsPane
+          conn={props.conn}
+          autoOpen={autoOpen}
+          onAutoOpenConsumed={() => setAutoOpen(null)} /* 消费即清零——弹窗重开不再自动弹创建页 */
+          variant="embedded"
+        />
+      }
+      onQuickCreate={(kind) => setAutoOpen({ kind, seq: (seqRef.current += 1) })}
+    />
+  );
 }
 
 describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () => {
@@ -135,10 +156,10 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     expect(screen.queryByText(bi('Link changed — scan the new QR code.', '链接已变更，请重新扫码。'))).toBeNull();
   });
 
-  /** ⑩ 双列（反馈轮 2026-11-30「左手机扫码/右聊天通道」）：channelsConn 在座 → 手机扫码列标题+
+  /** ⑩ 双列（反馈轮 2026-11-30「左手机扫码/右聊天通道」）：channelsSlot 在座 → 手机扫码列标题+
    *  聊天通道列头+两快建钮+通道空态在座；缺席 → 单列退化（无列标题） */
-  it('renders two columns with the channels pane when channelsConn is present', async () => {
-    const channelsConn = {
+  it('renders two columns with the channels pane when the slot is present', async () => {
+    const conn = {
       channelsView: async () => ({ channels: [] }),
       settingsChannels: async () => ({ channels: [], warnings: [] }),
       putChannels: async () => ({ ok: true as const, warnings: [] }),
@@ -146,7 +167,7 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
       deleteChannel: async () => ({ ok: true as const }),
       models: async () => ({ choices: [] }),
     } as unknown as ChannelsPaneConn;
-    render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' }, { token: 'tk-1', channelsConn })} />);
+    render(<TwoColHarness conn={conn} />);
     expect(screen.getByText(bi('Phone scan', '手机扫码'))).toBeDefined();
     expect(screen.getByText(bi('Chat channels', '聊天通道'))).toBeDefined();
     expect(screen.getByRole('button', { name: bi('Create Feishu bot channel', '创建飞书机器人通道') })).toBeDefined();
@@ -164,9 +185,9 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
   });
 
   /** ⑪ 快建入口（反馈轮 2026-11-30）：飞书钮 → 通道新增弹窗 quick 档（扫码件在座）；Telegram 钮 →
-   *  manual 表单预选 Telegram */
+   *  manual 表单预选 Telegram（autoOpen 指令态经槽位宿主中转,端到端流同 App 装配） */
   it('opens the channel quick-create flow from the entry buttons', async () => {
-    const channelsConn = {
+    const conn = {
       channelsView: async () => ({ channels: [] }),
       settingsChannels: async () => ({ channels: [], warnings: [] }),
       putChannels: async () => ({ ok: true as const, warnings: [] }),
@@ -176,7 +197,7 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
       quickCreateBegin: async () => ({ deviceCode: 'dc-1', userCode: 'AB12-CD34', verifyUrl: 'https://open.feishu.cn/x?c=AB12-CD34', expiresInSeconds: 3600, intervalSeconds: 0 }),
       quickCreatePoll: async () => ({ state: 'pending' as const }),
     } as unknown as ChannelsPaneConn;
-    render(<MobileExposeDialog {...makeProps({ status: 'running', url: 'https://hub.example' }, { token: 'tk-1', channelsConn })} />);
+    render(<TwoColHarness conn={conn} />);
     await screen.findByText(bi('No channels yet.', '暂无通道。')); // 通道面装载完成
     fireEvent.click(screen.getByRole('button', { name: bi('Create Telegram bot channel', '创建Telegram机器人通道') }));
     expect(await screen.findByRole('dialog', { name: bi('Create bot channel', '创建机器人通道') })).toBeDefined();
