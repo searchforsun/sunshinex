@@ -14,13 +14,18 @@ import type { SunxPeerRef } from '../types';
  *  纪律:操作共享 runtime 单点;纯函数(chainToHistoryItems/runCompaction/contextBreakdown)从
  *  harness/context 公开面直接 import——零复制;pushMsg → transcript.push(notice)。
  *  支持集按批扩:重流程分支(/init /goal /plan /skill /kb-index /memory-add /memory-gc /tasks)随
- *  planFlow 等共享化逐批入列,GET /commands 消费面置灰判定同步。
+ *  共享化批次逐批入列,GET /commands 消费面置灰判定同步。
  *  回执文案=规范英文单语产出(2026-11-04 裁定:底层产出语言中立原始语言——agent 动态内容与报错
  *  除外;语言渲染归前端:GUI 固定头模式表 gui/src/i18n-notice.ts、TUI 自身 t()。daemon 语言不再
  *  影响回执,改文案须与 GUI 模式表两处同添) */
 
 /** 当前通道支持集(gui 命令面板置灰判定源;随分支移植批扩) */
 export const COMMAND_SUPPORT = ['/status', '/compact', '/context', '/memory', '/memory-rm', '/memory-gc', '/memory-on', '/memory-off', '/archive', '/unarchive', '/delete', '/plan', '/skills-rm'] as const;
+/** 无参命令（runCommandBody 不消费参数）：带任何参数 → 整体不是合法命令——/commands 载荷下发,
+ *  GUI 提交门控同源消费（D125 双写收敛） */
+export const ARGLESS_COMMANDS: readonly string[] = ['/status', '/context', '/memory-on', '/memory-off', '/archive', '/unarchive', '/delete'];
+/** 自由文本命令：参数体可再含 / 词（目标文本/嵌命令词不破格）——同载荷下发 */
+export const FREE_TEXT_COMMANDS: readonly string[] = ['/plan', '/compact', '/skills-rm'];
 
 type CommandRunResult = 'ok' | 'unsupported' | 'busy';
 
@@ -43,12 +48,10 @@ export function commandLineFromProtocol(text: string, extraSupported: readonly s
   const cmd = `/${name}`;
   if (!isCommandSupported(cmd) && !extraSupported.includes(cmd)) return null;
   const args = (m[2] ?? '').trim();
-  // 无参命令（runCommandBody 不消费参数）：带任何参数 → 整体不是合法命令，不拦截
-  const ARGLESS = new Set(['/status', '/context', '/memory-on', '/memory-off', '/archive', '/unarchive', '/delete']);
-  if (ARGLESS.has(cmd) && args !== '') return null;
+  // 参数合法性单点（ARGLESS_COMMANDS/FREE_TEXT_COMMANDS,/commands 载荷同源下发——D125 GUI 门控消费）
+  if (ARGLESS_COMMANDS.includes(cmd) && args !== '') return null;
   // 其余命令：参数里再出现 / 命令词（如 `/status /compact`）同样不构成合法命令
-  const FREE_TEXT = new Set(['/plan', '/compact', '/skills-rm']);
-  if (!ARGLESS.has(cmd) && !FREE_TEXT.has(cmd) && /(^|\s)\/[a-zA-Z][\w-]/.test(args)) return null;
+  if (!ARGLESS_COMMANDS.includes(cmd) && !FREE_TEXT_COMMANDS.includes(cmd) && /(^|\s)\/[a-zA-Z][\w-]/.test(args)) return null;
   return `${cmd}${args !== '' ? ` ${args}` : ''}`;
 }
 

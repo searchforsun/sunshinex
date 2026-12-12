@@ -4,7 +4,7 @@ import { Bot, Cloud, Command, ListTodo, MessageSquare, MessagesSquare, Sparkles,
 import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
 import { createPersistedRegistry } from './persisted-registry';
-import type { RefItem } from '../pages/chat/ref-palette';
+import type { RefItem } from '../ref-palette';
 
 /**
  * 实体芯片引用单点（2026-12-09）：会话（本地项目 / 远程 SSH / SUNX / 通道 / SUNX 群聊）、

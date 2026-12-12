@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ClipboardEvent, CompositionEvent, FormEvent, KeyboardEvent, MutableRefObject, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { t } from '../i18n';
-import { canonicalizeRefTokens, tokenSpanAt } from '../pages/chat/mention';
+import { canonicalizeRefTokens, tokenSpanAt } from '../mention-lexer';
 import {
   ENTITY_DRAG_MIME,
   entityRefRegistry,

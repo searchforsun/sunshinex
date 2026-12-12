@@ -29,7 +29,7 @@ import {
   refContentConsume, refContentRegister,
 } from '../chat/mention';
 import { expandEntityRefs, insertEntityChip, type EntityRef } from '../../components/entity-ref';
-import { expandRefNames, unknownRefTokens } from '../chat/ref-palette';
+import { expandRefNames, unknownRefTokens } from '../../ref-palette';
 import { SelActionsOverlay } from '../chat/SelActionsOverlay';
 import { chaseScrollBottom } from '../../ui-util';
 import { MAX_IMAGES, loadImages } from '../../images';

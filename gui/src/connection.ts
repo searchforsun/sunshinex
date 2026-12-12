@@ -91,8 +91,26 @@ export function createConnection(opts: ConnectionOpts): Connection {
     },
   });
 
+  const GET_RETRY_BACKOFF_MS = 120;
+  /** GET 网络层瞬断重试单点（D124 根修）：环回 GET 在整机高载下被对端 RST/瞬拒
+   *  （ECONNRESET/ECONNREFUSED/ETIMEDOUT/EPIPE——daemon keep-alive 竞窗与负载饱和两源,
+   *  probe 实证全部 fetch failed 均此族）,幂等读一次重试即愈。仅 TypeError+可重试 cause 才重试;
+   *  HTTP 非 2xx 不重试(业务语义面)。shortcut: 若根修 keep-alive 对齐后瞬断归零可摘 */
+  async function fetchGet(path: string): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await fetch(`${base}${path}`, { headers: authHeaders });
+      } catch (err) {
+        const code = (err as { cause?: { code?: string } })?.cause?.code ?? '';
+        const retryable = err instanceof TypeError && ['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EAI_AGAIN'].includes(code);
+        if (attempt >= 1 || !retryable) throw err;
+        await new Promise((r) => setTimeout(r, GET_RETRY_BACKOFF_MS));
+      }
+    }
+  }
+
   async function getJson<T>(path: string): Promise<T> {
-    const res = await fetch(`${base}${path}`, { headers: authHeaders });
+    const res = await fetchGet(path);
     if (!res.ok) throw new Error(`${path} -> ${res.status}`);
     return (await res.json()) as T;
   }
@@ -101,7 +119,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
    *  裸 status（`<path> -> 400`）丢服务端中文文案——「远程主机未连接…请先连接」类引导直达
    *  DirPicker 弹窗错误行,须读体透出 {error}。体缺/非 JSON/无 error 字段回落旧格式（opError 容错面） */
   async function getJsonOp<T>(path: string): Promise<T> {
-    const res = await fetch(`${base}${path}`, { headers: authHeaders });
+    const res = await fetchGet(path);
     if (!res.ok) throw await opError(path, res);
     return (await res.json()) as T;
   }

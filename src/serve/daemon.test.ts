@@ -3190,3 +3190,15 @@ describe('通道 HTTP 面(Task 9)', () => {
     });
   });
 });
+
+test('D125 /commands 载荷携带参数合法性分类(argless/freeText,GUI 门控单点源)', async () => {
+  await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async ({ base }) => {
+    const r = await fetch(`${base}/commands`, { headers: AUTH });
+    assert.equal(r.status, 200);
+    const body = (await r.json()) as { supported: string[]; argless?: string[]; freeText?: string[] };
+    assert.ok(Array.isArray(body.supported) && body.supported.includes('/status'), 'supported 清单在座');
+    assert.ok(Array.isArray(body.argless) && body.argless.includes('/status'), 'argless 含无参命令 /status');
+    assert.ok(!body.argless.includes('/plan'), 'argless 不含自由文本 /plan');
+    assert.ok(Array.isArray(body.freeText) && body.freeText.includes('/plan') && body.freeText.includes('/compact'), 'freeText 含 /plan /compact');
+  });
+});

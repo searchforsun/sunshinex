@@ -59,7 +59,7 @@ export function suspendAskOn(rt: SessionRuntime, req: AskUserRequest): Promise<A
   });
 }
 
-/** plan 审批挂起（阶段三 spec §5.1,planFlow awaitApproval 接缝的宿主实现）：挂起表注册 plan 卡→
+/** plan 审批挂起（阶段三 spec §5.1,计划审批挂起的宿主实现）：挂起表注册 plan 卡→
  *  WS 广播 plan-approval 帧（payload {doc,items} 计划书全文+步骤清单）→ **卡登记+广播后**才放行
  *  submit 半径（onParked）——「表面可见」先于「idle 放行」,防放行窗口内的回执 404 竞窗;
  *  中止已置位的 ghost 窗直接放弃回填不入表（suspendApproval 先例）。决策由 resolvePendingPlanApproval
@@ -113,7 +113,7 @@ function landPlanDecisionOn(rt: SessionRuntime, mode: PlanLandMode, items: strin
 
 /** plan 挂起卡放弃回填单点（中断/reset/teardown 路径;TUI approval.ts interrupt→confirmPlan(false)
  *  语义对齐）：删表→resolve({approved:false})——decide 回填后流程凭已置位的中止信号走
- *  aborted-interrupted 收尾,产物不注入、执行不启动（rider:awaitApproval 期间中止+approved 竞态边界） */
+ *  aborted-interrupted 收尾,产物不注入、执行不启动（rider:计划审批挂起期间中止+approved 竞态边界） */
 export function denyPlanPendingsOn(rt: SessionRuntime): void {
   for (const [pid, entry] of rt.pending) {
     if (entry.kind !== 'plan-approval') continue;

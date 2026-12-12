@@ -23,6 +23,7 @@
  */
 import CliTable3 from 'cli-table3';
 import { listProviders, modelAdd, modelMove, modelRemove, removeProvider, setProviderApiKey, upsertProvider } from '../../catalog/providers';
+import { probeProviderModels } from '../../config/providers';
 import type { ProviderModelInput, ProviderUpsertPatch } from '../../catalog/providers';
 import { t } from '../../i18n';
 import { PROVIDERS_FLAG_KEYS, entryArg, resolveTarget, runCatalogWrite } from './catalog-common';
@@ -377,20 +378,13 @@ async function keyCmd(args: string[]): Promise<number> {
   return 0;
 }
 
-/** fetch 错误摘要（undici 包裹形态拆包）：fetch failed → 追加 cause 链首错（拒连/超时可判） */
-function fetchErrText(e: unknown): string {
-  if (!(e instanceof Error)) return String(e);
-  const cause = (e as { cause?: unknown }).cause;
-  if (cause instanceof AggregateError && cause.errors.length > 0) return `${e.message}: ${cause.errors[0]!.message}`;
-  if (cause instanceof Error) return `${e.message}: ${cause.message}`;
-  return e.message;
-}
+const PROVIDER_PROBE_TIMEOUT_MS = 10_000;
 
-/**
- * 连通探测（probeMcpServer 思路的 OpenAI 端点面）：GET <baseUrl>/models 带条目 apiKey
- * （resolveProviderApiKey 单点,内联无回退）；10s 超时（AbortSignal.timeout）。成功两行：ok 行 + 模型数行
- * （OpenAI 兼容 {data:[...]} 取 data 长度；他形态如实报 unknown——2xx 即连通，计数不是连通判据）；
- * 失败是结果不是异常——error 行上屏 + exit 1（CLI 面 CI 可判定）。密钥只进请求头，零回显。
+/** 连通探测（probeMcpServer 思路的 OpenAI 端点面）：GET <baseUrl>/models 带条目 apiKey
+ *  （probeProviderModels 单点,daemon model-test 端点同源;内联密钥无回退）；10s 超时（具名
+ *  PROVIDER_PROBE_TIMEOUT_MS）。成功两行：ok 行 + 模型数行（OpenAI 兼容 {data:[...]} 计数;
+ *  他形态如实报 unknown——2xx 即连通，计数不是连通判据）；失败是结果不是异常——error 行
+ *  上屏 + exit 1（CLI 面 CI 可判定）。密钥只进请求头，零回显。
  */
 async function testCmd(args: string[]): Promise<number> {
   const name = entryArg(args);
@@ -404,32 +398,21 @@ async function testCmd(args: string[]): Promise<number> {
     console.error(t(`error: provider not found: ${name}`, `error：找不到 provider：${name}`));
     return 1;
   }
-  const url = `${entry.baseUrl.replace(/\/+$/, '')}/models`;
-  const key = entry.apiKey; // 条目内联密钥(2026-11-22 裁定,无 env 回退)
-  let res: Awaited<ReturnType<typeof fetch>>;
-  try {
-    res = await fetch(url, {
-      headers: key !== undefined ? { authorization: `Bearer ${key}` } : {},
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch (e) {
-    console.error(`error: ${fetchErrText(e)}`);
+  // 连通探测单点 probeProviderModels（config/providers,daemon model-test 端点同源）;手动面
+  // 超时 10s（daemon 交互面 6s 各自具名——同实现不同等待语义）
+  const r = await probeProviderModels(entry, PROVIDER_PROBE_TIMEOUT_MS);
+  if (r.error !== undefined) {
+    console.error(`error: ${r.error}`);
     return 1;
   }
-  if (!res.ok) {
+  if (!r.ok) {
     console.error(t(
-      `error: HTTP ${res.status} ${res.statusText} (${url})`,
-      `error：HTTP ${res.status} ${res.statusText}（${url}）`,
+      `error: HTTP ${r.status} (${entry.baseUrl.replace(/\/+$/, '')}/models)`,
+      `error：HTTP ${r.status}（${entry.baseUrl.replace(/\/+$/, '')}/models）`,
     ));
     return 1;
   }
-  let count = 'unknown';
-  try {
-    const body = (await res.json()) as { data?: unknown };
-    if (Array.isArray(body.data)) count = String(body.data.length);
-  } catch {
-    // 非 JSON 响应体：计数 unknown，连通结论不变
-  }
+  const count = r.count === undefined ? 'unknown' : String(r.count);
   console.log(t(`ok: ${name}`, `ok：${name}`));
   console.log(t(`models: ${count}`, `模型数：${count}`));
   return 0;

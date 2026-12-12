@@ -11,6 +11,8 @@ interface CmdData {
   commands: string[];
   descriptions: Record<string, string>;
   supported: string[];
+  argless?: string[];
+  freeText?: string[];
 }
 
 /** 技能行数据（2026-11-05 用户裁定：技能回归 / 触发面板——插入引用行，非命令派发；

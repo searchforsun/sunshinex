@@ -6,7 +6,7 @@ import { EffortChip } from '../../effort-slider';
 import { ModelMenu } from '../../model-menu';
 import type { Connection, ConnectionState } from '../../connection';
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
-import { baseModelName } from './EntryViews';
+import { baseModelName } from '../../ui-util';
 import { PlusAddIcon } from '../../components/project-row-ui';
 import { useDeveloperMode } from '../../developer-mode';
 import { useShortcutKeys } from '../../shortcuts/store';
@@ -14,7 +14,7 @@ import { useVoiceInput } from '../../composer/use-voice-input';
 import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
 // ModeIcon 值回引宿主(调用期解绑,EntryViews 同款先例;Chat 原路径再导出保 WelcomeComposer 消费)
 import { ModeMenu, sessionModeLabel, sessionModeTip } from '../../composer/mode-menu';
-import { ModeIcon } from '../Chat';
+import { ModeIcon } from '../../composer/mode-menu';
 
 /** composer 双 pill 簇(D32 第六批批F-1 自 Chat.tsx 平移,行为零变化):左=+附加面板/审批模式,
  *  右=上下文圆环/模型·强度 pill/发送·停止。开关态与动作回调 props 注入(setter 用 React

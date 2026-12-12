@@ -13,7 +13,7 @@ import type { SessionRuntime } from './session';
 import type { ApprovalDecision, AskUserAnswer } from '../types';
 import { bufferedSessionCount, listSessions, purgeSession, purgeSideJournals, sideJournalsOf, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
 import { listCommands } from './commands';
-import { COMMAND_SUPPORT } from './session-commands';
+import { ARGLESS_COMMANDS, COMMAND_SUPPORT, FREE_TEXT_COMMANDS } from './session-commands';
 import { listSunxPeers, deliverSunxPeerMessage } from './sunx-peers';
 import { RateGuard } from '../rate-guard';
 import { fanoutGroupSend, type GroupsFanoutIo } from './groups-fanout';
@@ -1384,13 +1384,13 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // G4 挂起回执面：pid 为 daemon 级挂起票据（会话无关路由——pid 本身寻址，无会话维前缀）
     { method: 'POST', path: '/approval/:pid', auth: true, run: (req, res, p) => this.handleApprovalReply(req, res, p.pid) },
     { method: 'POST', path: '/ask/:pid/reply', auth: true, run: (req, res, p) => this.handleAskReply(req, res, p.pid) },
-    // plan 审批回执（阶段三 plan-arm,spec §5.1）：planFlow 裁决卡回执——{approved,feedback?}
+    // plan 审批回执（阶段三 plan-arm,spec §5.1）：计划审批卡回执——{approved,feedback?}
     { method: 'POST', path: '/plan-approval/:pid', auth: true, run: (req, res, p) => this.handlePlanApprovalReply(req, res, p.pid) },
     // T2 工作区注册表 + 恢复面：workspaces 扫描 / sessions 列档 / dirpicker 目录选择
     { method: 'GET', path: '/workspaces', auth: true, run: async (_req, res) => this.handleWorkspaces(res) },
     { method: 'GET', path: '/sessions', auth: true, run: async (req, res) => this.handleSessions(req, res) },
     { method: 'GET', path: '/sessions/recent', auth: true, run: async (_req, res) => this.handleSessionsRecent(res) },
-    { method: 'GET', path: '/commands', auth: true, run: async (_req, res) => this.send(res, 200, { ...listCommands(), supported: COMMAND_SUPPORT }) },
+    { method: 'GET', path: '/commands', auth: true, run: async (_req, res) => this.send(res, 200, { ...listCommands(), supported: COMMAND_SUPPORT, argless: ARGLESS_COMMANDS, freeText: FREE_TEXT_COMMANDS }) },
     // G14.113 分支清单/切换(欢迎页分支选择弹窗;root 必传 query/body)。
     // root 入参统一经 rootArg(Task 9):远程形态保 ssh:// URI 原样(session-changes 路由单点按
     // URI 判定+拆远端路径;path.resolve 会把 URI 揉成本地杂交串),本地维持 resolve 归一(既有语义)

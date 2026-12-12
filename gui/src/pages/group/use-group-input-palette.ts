@@ -5,9 +5,9 @@ import type { SunxGroupMemberRow, SunxRoomTarget } from '../../connection-types'
 import type { CmdItem } from '../../CommandPalette';
 import { entityRefOfRefItem, insertEntityPick, setKnownSlashCommands, type EntityRef } from '../../components/entity-ref';
 import { useCommandPalette, slashItemsFor } from '../chat/use-command-palette';
-import { useRefCatalog } from '../chat/use-chat-ref-entries';
-import { refTokenAt, refPanelItems as buildRefPanelItems } from '../chat/ref-palette';
-import type { RefItem, RefPal } from '../chat/ref-palette';
+import { useRefCatalog } from '../../components/use-chat-ref-entries';
+import { refTokenAt, refPanelItems as buildRefPanelItems } from '../../ref-palette';
+import type { RefItem, RefPal } from '../../ref-palette';
 import { slashTokenAt } from '../chat/mention';
 import { SUNX_EXCLUDED_COMMANDS, SUNX_GROUP_COMMANDS } from './group-commands';
 import { allMentionToken } from './group-message-view';

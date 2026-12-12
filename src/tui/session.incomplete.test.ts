@@ -72,7 +72,7 @@ test('会话层：完成后不追加未完成提示', async () => {
 test('会话层：计划实施 run 未完成不得报成功（无感化:批准续段=同 run,未完成终止必须上屏）', async () => {
   const tmp = tmpdir('sunshinex-inc3-');
   try {
-    // 批准续段=同一 run 无感继续（planFlow 逐项执行已退役）——模型自行收束为未完成终止,
+    // 批准续段=同一 run 无感继续（宿主编排逐项执行已退役）——模型自行收束为未完成终止,
     // 本用例断言:未完成不报成功、播种待办不被误勾
     const ctrl = new SessionController({
       root: tmp,

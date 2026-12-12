@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { COPY_RESET_MS } from '../use-copy-feedback';
 import { zoomScale } from '../ui-zoom';
+import { FIXED_MENU_POP_Z } from '../ui-util';
 
 /** 会话行快捷菜单(⋯ 弹出,2026-10-22 用户裁定:行尾 ⋯ 收敛直连动作钮):fixed 定位随锚点
  *  坐标(锚=行尾 ⋯ 钮右缘/下缘),右对齐下开——fixed 免侧栏滚动容器裁切;外部 mousedown/
@@ -83,7 +84,7 @@ export function SessionRowMenu({ x, y, anchorTop, items, onClose, placement = 'b
       ref={ref}
       className="sx-menu-pop sx-session-row-pop"
       role="menu"
-      style={{ position: 'fixed', left: x / zoomScale(), top: (above ? (anchorTop ?? y) - 2 : y + 2) / zoomScale(), right: 'auto', transform: above ? 'translate(-100%, -100%)' : 'translateX(-100%)', zIndex: 200 }}
+      style={{ position: 'fixed', left: x / zoomScale(), top: (above ? (anchorTop ?? y) - 2 : y + 2) / zoomScale(), right: 'auto', transform: above ? 'translate(-100%, -100%)' : 'translateX(-100%)', zIndex: FIXED_MENU_POP_Z }}
       onClick={(e) => e.stopPropagation()}
     >
       {items.map((it) =>

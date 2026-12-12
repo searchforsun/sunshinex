@@ -6,7 +6,7 @@ name: CI
 # 矩阵交叉 Node 下限侧（22 LTS）与当前侧（24），避免只在单一运行时上偶然全绿。
 #
 # 不在本流水线的检查（如实登记，避免误以为已覆盖）：
-#   · scripts/*probe*.js —— 真实模型冒烟，依赖外部 API，且按 .gitignore 不入库；开发机手动执行。
+#   · 真实模型验证（scripts/e2e-real.mjs / scripts/eval-run.mjs）—— 依赖外部 API 花真金 token，开发机手动执行。
 #   · macOS —— 语义与 Linux 同源（POSIX），runner 成本约为 Linux 的十倍，按性价比省略；
 #     macOS 专属面（大小写不敏感但保留大小写的文件系统）已由 windows-latest 的同名风险面覆盖。
 on:

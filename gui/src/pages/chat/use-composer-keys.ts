@@ -4,8 +4,8 @@ import type { Connection } from '../../connection';
 import type { CmdItem } from '../../CommandPalette';
 
 import { atomicRange, fileHit, rankFileHits, slashTokenAt, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt, type AtEntityRow } from './mention';
-import type { RefEntries, RefItem, RefPal } from './ref-palette';
-import { refPanelItems, refPickLabel, refTokenAt } from './ref-palette';
+import type { RefEntries, RefItem, RefPal } from '../../ref-palette';
+import { refPanelItems, refPickLabel, refTokenAt } from '../../ref-palette';
 import { slashItemsFor } from './use-command-palette';
 
 /**

@@ -293,7 +293,9 @@ export interface Connection {
   /** POST /session/:id/command:斜杠命令直跑(G10-C1c) */
   runCommand(id: string, line: string): Promise<void>;
   /** GET /commands:清单+双语描述+supported(G10-C4 命令面板数据源) */
-  commands(): Promise<{ commands: string[]; descriptions: Record<string, string>; supported: string[] }>;
+  /** argless/freeText=无参/自由文本命令分类（D125 参数合法性单点下发）——旧 daemon 缺字段
+   *  (shortcut: 旧 daemon 退役后转必选),缺省=GUI 门控宽松降级,真实合法性仍由 daemon 提交面强制 */
+  commands(): Promise<{ commands: string[]; descriptions: Record<string, string>; supported: string[]; argless?: string[]; freeText?: string[] }>;
   /** 辅助对话清单(2026-10-31 用户裁定「辅助对话持久化+编号页签」):主会话的 side 档;
    *  sessionId=在座会话 id(daemon 重启后缺席,页签恢复仅限同 daemon 生命周期) */
   sessionSides(id: string): Promise<Array<{ journalId: string; sessionId?: string; title: string; updatedAt: number }>>;

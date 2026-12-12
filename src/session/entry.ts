@@ -209,9 +209,8 @@ interface PendingTool {
   name: string;
 }
 
-/** pending 池消费单点（D98 收敛：callId 精确配对与无 callId FIFO 兜底原两份 8 行仅 findIndex
- *  谓词漂移）：池中首个 pred 命中条按 seq 回填主链并出池；未命中/条目缺失原样返回 sealed
- *  （调用方以引用不等判定命中短路） */
+/** pending 池消费单点（callId 精确配对与无 callId FIFO 兜底）：池中首个 pred 命中条按 seq 回填
+ *  主链并出池；未命中/条目缺失原样返回 sealed（调用方以引用不等判定命中短路） */
 function consumePending(sealed: KernelState, pred: (p: PendingTool) => boolean, fill: (cur: KernelEntry, name: string) => KernelEntry): KernelState {
   const pi = sealed.pending.findIndex(pred);
   if (pi >= 0) {
@@ -494,8 +493,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
     case 'tool-result': {
       const sealed = sealSeg(state, e.ts);
       const callId = typeof e.payload?.callId === 'string' && e.payload.callId !== '' ? e.payload.callId : undefined;
-      // 工具结果图片随档(2026-10-31 用户报障「截屏的图片要能回显时显示」):images 此前只在 live
-      // 帧透传,投影层丢弃→重载/重播种后 entry.images 缺失=展开体无图。KernelEntry.images 复用
+      // 工具结果图片随档(2026-10-31 用户报障「截屏的图片要能回显时显示」):KernelEntry.images 复用
       // user attachments 同字段(全链 wire/快照原样承载),GUI mapEntries 已透传
       const rawImgs = e.payload?.images;
       const imgs = Array.isArray(rawImgs) ? rawImgs.filter((x): x is string => typeof x === 'string') : undefined;
@@ -625,7 +623,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
     }
     case 'step': {
       // P9 统计面:步数计账=模型被调用的轮数(2026-10-31 二次裁定「终稿轮也计」):直答轮=1 步,
-      // 每个工具出牌批再+1——旧「done 收尾帧不计」TUI 口径使纯对话轮恒 0 步(重启后面板 2/0 病根)
+      // 每个工具出牌批再+1
       const bumped: KernelState = { ...state, stats: { ...state.stats, sessionSteps: state.stats.sessionSteps + 1 } };
       // inbox drain 的 messageLine 步:转录气泡与 agent-message 同形,来源名在方括号左侧
       const note = inboundMessageOf(e.payload);

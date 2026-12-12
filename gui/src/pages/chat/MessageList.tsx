@@ -10,7 +10,7 @@ import { groupEntriesByDay } from '../../chat-groups';
 import type { ChatEntry } from '../../chat-reducer';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { SunxMark } from '../../sunx-icon';
-import { WelcomeLogo } from '../../welcome/welcome-logo';
+import { WelcomeLogo } from '../../components/welcome-logo';
 import { platformMeta } from '../../channel-platforms';
 import { useUsageStats } from '../../usage-stats';
 import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate, unitIndexOfEntryOf } from './transcript-units';

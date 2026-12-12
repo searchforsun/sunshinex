@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { SESSION_KIND_SUNX } from '../connection';
 import type { ReactNode } from 'react';
-import { Eye, NotebookPen, ShieldCheck, Unlock } from 'lucide-react';
 import { ImageLightbox } from '../ImageLightbox';
 import { initialChatState } from '../chat-reducer';
 import type { ChatState } from '../chat-reducer';
@@ -50,11 +49,11 @@ export type { MentionToken, TokenGuardVerdict } from './chat/mention';
 export { buildMdComponents, buildUserMdComponents, keepUrl, mdComponentsPlain, MermaidBlock, MD_REMARK_PLUGINS, MD_REHYPE_PLUGINS, MarkdownCached, renderMdCached } from './chat/md-render';
 import { DirResolverContext, MdImageContext, MdImageKeyContext } from './chat/md-render';
 export { useDirResolver } from './chat/md-render';
-export { baseModelName, ChatEntryView, CollapsibleBubble, ThinkingEntryView } from './chat/EntryViews';
+export { ChatEntryView, CollapsibleBubble, ThinkingEntryView } from './chat/EntryViews';
 import { useWorkspaceFiles } from './chat/use-workspace-files';
 import type { AskPick } from './chat/PendingCards';
-import type { RefItem } from './chat/ref-palette';
-import { expandRefNames, refPanelItems as buildRefPanelItems, unknownRefTokens } from './chat/ref-palette';
+import type { RefItem } from '../ref-palette';
+import { expandRefNames, refPanelItems as buildRefPanelItems, unknownRefTokens } from '../ref-palette';
 import { useQueue } from './chat/use-queue';
 import { useComposerKeys } from './chat/use-composer-keys';
 import { ChatComposerDock } from './chat/chat-composer-dock';
@@ -63,7 +62,7 @@ import { RENDER_WINDOW_MAX } from './chat/MessageList';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { useChatNotify } from './chat/use-chat-notify';
 import { LiveChangesContext, TurnLatestContext } from './chat/use-live-changes';
-import { useChatRefEntries } from './chat/use-chat-ref-entries';
+import { useChatRefEntries } from '../components/use-chat-ref-entries';
 import { useChatChanges } from './chat/use-chat-changes';
 import { TurnUndoContext, makeTurnUndoApi } from './chat/turn-undone-context';
 import { useChatLocate } from './chat/use-chat-locate';
@@ -77,12 +76,6 @@ import type { ComposerEnv } from './chat/edit-composer';
 
 
 
-/** G14.133 权限档统一图标(pill 与菜单同源——静态 Hand 两套渲染退役;权限档改名对齐后端):
- *  plan=NotebookPen / read-only=Eye / acceptEdits=ShieldCheck / full-access=Unlock(2026-11-03:plan 换 NotebookPen——原 ListTodo 与待办图标撞车,用户裁定换掉) */
-export function ModeIcon({ mode, size = 13 }: { mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan'; size?: number }): JSX.Element {
-  const Icon = mode === 'plan' ? NotebookPen : mode === 'read-only' ? Eye : mode === 'acceptEdits' ? ShieldCheck : Unlock;
-  return <Icon size={size} strokeWidth={1.75} aria-hidden="true" />;
-}
 
 
 

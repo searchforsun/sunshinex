@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Cpu, Search } from 'lucide-react';
-import { baseModelName } from './pages/chat/EntryViews';
+import { baseModelName } from './ui-util';
 import { EffortSlider } from './effort-slider';
 import { t } from './i18n';
 import { openSettingsPane } from './ui-util';

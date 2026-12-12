@@ -229,7 +229,7 @@ export class SessionController {
   /** 挂起的计划确认卡（/plan 流程,spec §4.3 重造=计划书全文+步骤清单）；confirmPlan 裁决后清除——
    *  公开 = 拆分件 approval 中断路径消费 */
   pendingPlan?: { name: string; path?: string; doc: string; items: string[] };
-  /** planFlow 裁决回填口（awaitApproval 接缝的宿主侧单点,confirmPlan 回填）；壳收尾清空防悬空 */
+  /** 计划审批裁决回填口（confirmPlan 回填）；壳收尾清空防悬空 */
   planDecide?: (d: { approved: boolean; mode?: 'acceptEdits' | 'full-access'; feedback?: string }) => void; // 公开 = 拆分件 commands-plan 回填消费（D52;2026-11-03 批准卡三选 +mode）
   /** 计划模式武装位（2026-11-03 无感化,serve planArmed 同构）：裸 /plan 武装（幂等可重复,任何状态
    *  可用）/plan off 或批准落档解除;armed 自然语言提交=read-only 覆盖在座的普通会话 run,exit_plan
@@ -718,7 +718,7 @@ export class SessionController {
   }
 
   /** 内部 verbose 任务（/init）：fork 隔离执行——提示词不进会话链（§11 边界登记），终态零主链回写。
-   *  第三参 signal：planFlow 接缝显式传递（与 this.taskAbort 同源,签名对齐 PlanFlowSeams.runPlanningTask）;
+   *  第三参 signal：中止面显式传递（与 this.taskAbort 同源）;
    *  缺省回落 taskAbort——既有调用方零改动 */
   async runInternalTask(prompt: string, label: string, signal?: AbortSignal, images?: string[]): Promise<RunOutcome> { // 公开 = 拆分件 commands-plan 消费（D52）
     const ctx = this.runtime.harness.context;

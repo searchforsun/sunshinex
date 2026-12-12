@@ -46,6 +46,7 @@ import { cacheClearResultText, clearCacheAll } from './cache-clear';
 import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
+import { ChannelsPane } from './settings/ChannelsPane';
 import { useAppExpose } from './use-app-expose';
 import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate';
 
@@ -317,6 +318,10 @@ function AppShell(): JSX.Element {
   });
   /** 置顶档单源(pins/persistPins/服务端读档)收口 use-app-pins(D62 批H 二段一段);连接就位读档 effect 在钩子内 */
   const { pins, persistPins } = useAppPins(connRef, connInstance, exposeAuthTick);
+  /** 手机远程弹窗通道列快建指令态（槽位翻转,autoOpen 随槽位归宿主）：seq 单调递增永不归零——
+   *  消费清 null 后重击/换钮/弹窗重开致 pane 重挂,seq 都严格递增,pane 按 seq 去重必放行 */
+  const [exposeAutoCreate, setExposeAutoCreate] = useState<{ kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null>(null);
+  const exposeAutoSeqRef = useRef(0);
   // 编辑器图标启动预取(2026-11-07 用户裁定「应用启动时就加载」):模块级缓存暖上,
   // 会话首帧顶栏主钮直显真图标,不再 1/4 字形→真图标跳变
   useEffect(() => {
@@ -509,7 +514,6 @@ function AppShell(): JSX.Element {
 
   /** 返回欢迎态的壳层清场(记录面分离:backHome 记史,导航回放经 applyNav 复用本函数) */
   const leaveToWelcome = useStableCallback((): void => {
-    console.error('[T4δ-BOUNCE]', new Error('bounce-stack').stack);
     setOpeningSession(null); // 回欢迎页=放弃在途冷开过渡面
     setSchedulesMain(false);
     // 回欢迎面落主区:主区被 [|] 覆盖时唤起(2026-12-10 同裁定——侧栏归档/删除当前会话触发
@@ -1099,7 +1103,17 @@ function AppShell(): JSX.Element {
         open={exposeOpen}
         state={exposeDialogState}
         token={exposeToken}
-        channelsConn={connInstance ?? undefined}
+        channelsSlot={
+          connInstance !== null ? (
+            <ChannelsPane
+              conn={connInstance}
+              autoOpen={exposeAutoCreate}
+              onAutoOpenConsumed={() => setExposeAutoCreate(null)} /* 消费即清零——弹窗重开不再自动弹创建页 */
+              variant="embedded"
+            />
+          ) : undefined
+        }
+        onQuickCreate={(kind) => setExposeAutoCreate({ kind, seq: (exposeAutoSeqRef.current += 1) })}
         customHost={exposeCustomHost}
         customToken={exposeCustomToken}
         customEnabled={exposeCustomEnabled}

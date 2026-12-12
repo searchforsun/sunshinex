@@ -58,7 +58,7 @@ import {
   applySettingsUpdates,
   getSelfFilledSlots,
 } from '../config/settings';
-import { resolveProviderApiKey } from '../config/providers';
+import { probeProviderModels } from '../config/providers';
 import type { PermissionsConfig } from '../config/permissions';
 import { loadMcpServers, parseMcpJsonFile } from '../config';
 import { userConfigDir } from '../config/env';
@@ -708,27 +708,20 @@ export async function handleProvidersProbe(io: ConfigHandlerIo, req: http.Incomi
     io.send(res, 404, { error: `provider not found: ${name}` });
     return;
   }
-  const key = resolveProviderApiKey(name);
-  const url = `${entry.baseUrl.replace(/\/+$/, '')}/models`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 6000);
-  try {
-    const r = await fetch(url, { headers: key !== undefined ? { authorization: `Bearer ${key}` } : {}, signal: ctrl.signal });
-    if (!r.ok) {
-      io.send(res, 200, { ok: false, status: r.status });
-      return;
-    }
-    const data = (await r.json().catch(() => null)) as { data?: unknown[] } | null;
-    io.send(res, 200, { ok: true, ...(Array.isArray(data?.data) ? { count: data!.data!.length } : {}) });
-  } catch (e) {
-    io.send(res, 200, { ok: false, error: e instanceof Error ? e.message : String(e) });
-  } finally {
-    clearTimeout(timer);
-  }
+  // 连通探测单点（CLI testCmd 同源;条目内联密钥 2026-11-22 裁定——resolveProviderApiKey 读档同语义）
+  const pr = await probeProviderModels(entry, PROVIDER_MODELS_PROBE_TIMEOUT_MS);
+  const probeBody = pr.ok
+    ? { ok: true as const, ...(pr.count !== undefined ? { count: pr.count } : {}) }
+    : pr.error !== undefined
+      ? { ok: false as const, error: pr.error }
+      : { ok: false as const, status: pr.status };
+  io.send(res, 200, probeBody);
 }
 
 /** 模型测试请求超时（非流式小请求;推理模型首 token 可能偏慢,30s 足够） */
 const MODEL_TEST_TIMEOUT_MS = 30_000;
+/** /models 连通探测超时（daemon 交互面快速失败;CLI 手动面 10s 具名各表——probeProviderModels 参数化） */
+const PROVIDER_MODELS_PROBE_TIMEOUT_MS = 6_000;
 /** 模型测试门槛与回显边界：context window 合法下限（同 GUI/配置面 ≥100 口径）；错误体原文截断宽 */
 const MODEL_TEST_MIN_CONTEXT_WINDOW = 100;
 const PROVIDER_ERROR_TEXT_MAX = 300;

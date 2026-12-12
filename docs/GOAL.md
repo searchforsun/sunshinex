@@ -55,4 +55,4 @@ Sunshinex 是个人开发者的本机通用 AI Agent：以复杂编码长任务�
 
 ## 近期排期（归口 ROADMAP）
 
-扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）→ 债项跟进（D73 大文件外迁、D110 channels 扫描域裁定、D117–D121 增量债批次）。远程暴露已交付（daemon ExposeManager + cloudflared 快速隧道，v0.8.1）。长任务基准集已于 2026-10-24 落地，移出待办。量化里程碑与阶段排期见 `docs/ROADMAP.md`。
+扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）→ 债项跟进（D110 channels 扫描域裁定,余项见 docs/TECH-DEBT-LOG.md 台账）。远程暴露已交付（daemon ExposeManager + cloudflared 快速隧道，v0.8.1）。长任务基准集已于 2026-10-24 落地，移出待办。量化里程碑与阶段排期见 `docs/ROADMAP.md`。

@@ -86,7 +86,6 @@ const runQuit = (): void => {
   void closeDaemonBounded().finally(() => app.quit());
 };
 
-/** 破窗守卫版唤起（H1 已知跟进清偿；T3 快捷键复用同函数）：窗不在/已毁 → 日志一行返回；否则 show+focus */
 /** 托盘最近会话:/workspaces 枚举工作区 → 各 /sessions?root= 并发拉取,跨工作区按活跃度取前 5
  *  (/sessions/recent 只含默认工作区,托盘要全部项目)。回环直连 daemon,1.5s 有界——拉取失败/超时
  *  整组省略,菜单其余两组照常弹出 */
@@ -122,6 +121,7 @@ function sendTrayAction(action: TrayAction): void {
   if (mainWindow !== undefined && !mainWindow.isDestroyed()) mainWindow.webContents.send('tray:action', action);
 }
 
+/** 破窗守卫版唤起（H1 已知跟进清偿；T3 快捷键复用同函数）：窗不在/已毁 → 日志一行返回；否则 show+focus */
 function focusMainWindow(): void {
   if (mainWindow === undefined || mainWindow.isDestroyed()) {
     console.error('[shell] main window unavailable — cannot focus');

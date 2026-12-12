@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { filterCommands, type CmdItem } from '../CommandPalette';
-import { slashTokenAt } from '../pages/Chat';
+import { slashTokenAt } from '../mention-palette';
 import { setKnownSlashCommands } from '../components/entity-ref';
 import type { WelcomeComposerConn } from './welcome-conn';
 

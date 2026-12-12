@@ -101,3 +101,10 @@ export function ModeMenu({ mode, ariaLabel, onPick, allowPlan = true, leading, r
     </div>
   );
 }
+
+/** G14.133 权限档统一图标(pill 与菜单同源,自 Chat.tsx 中性外提——权限档图标域归 mode 域):
+ *  plan=NotebookPen / read-only=Eye / acceptEdits=ShieldCheck / full-access=Unlock */
+export function ModeIcon({ mode, size = 13 }: { mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan'; size?: number }): JSX.Element {
+  const Icon = mode === 'plan' ? NotebookPen : mode === 'read-only' ? Eye : mode === 'acceptEdits' ? ShieldCheck : Unlock;
+  return <Icon size={size} strokeWidth={1.75} aria-hidden="true" />;
+}

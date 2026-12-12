@@ -41,11 +41,8 @@ export type KernelEvent =
  * SessionKernel:会话转录唯一投影 + 事件泵(spec 2026-10-17-session-kernel §3/§6)。
  * 事件经 pump 单点驱动纯 reducer(entry.ts);seq 由状态机自分配;replay 只读快照;
  * truncate 承载 rewind/compact/reset 的视图截断;onKernelEvent 为段级事件外抛面
- * (P2 daemon 持久化写者经它落 seg 行;seed 回种不触发——防双写)。
- * 收编进度:P1-P5 落地(daemon 唯一 v2 写者/TUI 持久化+恢复/GUI 投影/steer 队列);
- * P8 全量收编 TUI 静态归档面(tool 成对定格/thinking 折叠/notice/error 条目全由段级事件驱动,
- * 原始事件自建投影退役——TUI 静态区=内核投影的渲染形,见 plans/2026-10-18-session-kernel-p8)。
- * P9 统计面入核(KernelState.stats):计数器唯一权威,水位差值法;TUI/GUI 只读渲染
+ * (daemon 持久化写者经它落 seg 行;seed 回种不触发——防双写)。
+ * 统计面入核(KernelState.stats):计数器唯一权威,水位差值法;TUI/GUI 只读渲染
  * (stats 事件全量快照外抛,零落档——seed 自 run meta 重建)。
  */
 export class SessionKernel {
@@ -88,8 +85,7 @@ export class SessionKernel {
     if (prev.stats !== this.state.stats) {
       this.emit({ t: 'stats', stats: this.state.stats });
       // P9 落档收口(2026-10-31 用户裁定「步数统计要持久化,不能靠前端估算」):open run meta 随统计
-      // 前进并增量落 runmeta 行——此前 runmeta 只在 run 收尾落,运行中回合的步数/tokens 纯内存态,
-      // 切换会话/快照重建即丢。steps 载荷=会话累计(applySeed max 语义),runSteps=回合自身(基线=
+      // 前进并增量落 runmeta 行。steps 载荷=会话累计(applySeed max 语义),runSteps=回合自身(基线=
       // run-open 时刻累计),tokens/cache=回合累计;done 收尾既有 runmeta 覆盖写语义不变
       if (this.state.openRun >= 0) {
         const idx = this.state.entries.findIndex((x) => x.seq === this.state.openRun);
@@ -168,12 +164,12 @@ export class SessionKernel {
     return this.state.entries.length;
   }
 
-  /** 会话统计只读视图(P9):计数器唯一权威——视图层只读渲染,不再各自累计 */
   /** 本轮自身动作轮数(=sessionSteps-runStepsBase,runmeta.runSteps 口径;serve 收尾写面同源消费) */
   turnSteps(): number {
     return Math.max(0, this.state.stats.sessionSteps - this.runStepsBase);
   }
 
+  /** 会话统计只读视图(P9):计数器唯一权威——视图层只读渲染,不再各自累计 */
   stats(): SessionStats {
     return this.state.stats;
   }

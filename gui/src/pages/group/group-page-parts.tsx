@@ -18,14 +18,13 @@ import type { AskPick } from '../chat/PendingCards';
 import { AskPager } from '../chat/AskPager';
 import { EffortChip } from '../../effort-slider';
 import { PlusAddIcon } from '../../components/project-row-ui';
-import { ModeIcon } from '../Chat';
-import { ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
+import { ModeIcon, ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
 import { ModelMenu } from '../../model-menu';
 import { useVoiceInput } from '../../composer/use-voice-input';
 import type { VoiceConn } from '../../composer/use-voice-input';
 import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
 import { useShortcutKeys } from '../../shortcuts/store';
-import { baseModelName } from '../chat/EntryViews';
+import { baseModelName } from '../../ui-util';
 import { ImageLightbox } from '../../ImageLightbox';
 import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 
