@@ -15,7 +15,7 @@
 
 ```bash
 pnpm install    # 安装依赖（pnpm 版本由 packageManager 钉定；store 固定仓内 .pnpm-store）
-pnpm build      # 编译 TS 到 dist/（tsc -p tsconfig.json）
+pnpm build      # 清空并编译 TS 到 dist/（clean-dist → tsc -p tsconfig.json → bundle-remote-server 出远程 server 束 dist-remote/）
 pnpm start      # 运行入口（node dist/cli/index.js）
 pnpm cli        # CLI 执行面（内置自动构建，自动装载 settings.json）
 pnpm selfcheck  # 编译并运行全链路自检（dist 可启动性；shell/isolation 决议上屏）
@@ -48,7 +48,7 @@ NODE_OPTIONS=--use-system-ca pnpm shell:dist   # 壳全链：版本同步→主�
 
 ### 发版
 
-总入口 `node scripts/release.mjs --bump patch`（`--dry-run`/`--no-gui`/`--clobber`）：先过全量门禁（主仓全量→selfcheck→GUI 全量→壳单测→shell:smoke），再出 TUI tgz 与 GUI 安装包两线；参数细节见 README「发版（维护者）」，CI 见 §13 与 docs/PLATFORM.md；npm publish 经 `prepublishOnly` 强制 test+selfcheck。
+总入口 `node scripts/release.mjs --bump patch`（`--dry-run`/`--no-gui`/`--clobber`）：先过全量门禁（主仓全量→selfcheck→GUI 全量→壳单测→shell:smoke），再出 TUI tgz 与 GUI 安装包两线；参数细节见 `node scripts/release.mjs --help`（脚本内置用法说明），CI 见 §13 与 docs/PLATFORM.md；npm publish 经 `prepublishOnly` 强制 test+selfcheck。
 
 ## 3. 目录结构
 
@@ -72,7 +72,7 @@ src/
   config.ts           # SUNSHINE.md 解析器
   catalog/            # 设置存储结构化单点（providers/agents/teams/plugins/mcp/skills/approvals/permissions/sunx 模板读写面 + watch；两级合并读 + 结构化写，CLI/TUI/serve 共用）
   config/             # settings.ts 两级装载、root-scheme（ssh:// root 谓词单点）、data-dir（sunxDomainDir/channelsContainerDir/daemonStateRoot 等域目录单点）、channels 键解析、agent-teams/permissions/providers/termination/memory/plugins/image-history
-  tui/                # 交互式终端（ink + React）：session 会话控制器、tui-loop/tail-rewrite 渲染循环、components/、markdown/md-ansi/highlight 呈现、session-snapshots、ui-state-disk（§12 分层）、clipboard-image（Ctrl+V 贴图）、selfcheck-smoke
+  tui/                # 交互式终端（ink + React）：session 会话控制器、tui-loop/tail-rewrite 渲染循环、components/、markdown/md-ansi/md-theme/highlight 呈现、session-snapshots、ui-state-disk（§12 分层）、clipboard-image（Ctrl+V 贴图）、selfcheck-smoke
   harness/
     index.ts          # Harness 门面（生产主链唯一入口=KernelRuntime.runTask→Loop 模板）
     perception.ts     # 项目感知（目录/依赖/SUNSHINE.md/Git）
@@ -81,6 +81,8 @@ src/
     plan-flow.ts      # 计划模式共用纯件单点（宿主接缝在 tui/serve）
     guardrail.ts      # 护栏停判纯函数（超时→预算→步数序；loop/graph 共用）
     ledger.ts         # per-run 成本账本
+    entity-containers.ts # 实体数据容器事实行装配单点（projects/sunx/channels/groups 四根解析；行文=entityContainersLine 纯函数）
+    sunshine-init.ts  # /init 目标构造器（模型驱动库分析任务的 goal 纯函数，写盘经安全链）
     skills.ts         # 技能装载与调度（多级根、resolve 回退链、清单注入）
     teams.ts          # 团队目录装载与调度（两级遮蔽、章程卡）
     skills/           # 学习级技能（learned.ts FIFO 沉淀、learned-extract.ts）
@@ -105,7 +107,7 @@ src/
   session/            # 会话内核：kernel.ts（applyEvent 纯 reducer）、journal.ts（会话档持久化单点：v3 段级行，jsonl 逐字节权威 + transcript.md 镜像 + INDEX.md）、seglog.ts、runtime.ts（TUI/GUI 共用）、wake.ts/timer.ts/wake-host.ts（bg-wake 唤醒与定时）
   serve/              # GUI daemon：HTTP+WS 控制面（恒回环）、静态资源、PTY 中继、catalog 配置热载；schedules/（daemon 级定时任务引擎：落点三种=项目建席/SUNX/通道，schedules.json 落 userConfigDir）；channels/（IM 通道域：飞书·Telegram 适配、绑定会话双向收发+扫码快建（quickcreate），落 channelsDir 独立容器）；remote/（SSH 远程工作区子包：connection-pool 连接池/deployer 部署器+远程 node 自动安装/launcher/protocol-session sunx-remote 帧协议/handlers+server 运维面/host-store 主机档/backend-factory（经 config/root-scheme 分派 ssh:// root）/testkit）；expose.ts（手机远程访问：cloudflared 快速隧道 + 自定义域名命名隧道（customHost/customToken 永久链接）+ 长期 token 单消费槽，expose-state.json 落 daemonStateRoot）；sunx-groups.ts/sunx-peers.ts（群组域与对等投递：群存储+房间折叠/跨 Sunx 消息）、boot sunx 舰队活跃扫（容器全域 activate:false 后台开座——中断恢复轮/会话内定时唤醒免点击自动执行，归档域跳过）、workspace-registry.ts（/workspace 候选面）；/sunx 域路由（sessionKind 'sunx'）；retention/cache 清扫面
   storage/            # 本地 JSON 存储底座；archive.ts（归档读写单点）
-gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）
+gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）；@ 面板词法/调色板层（mention-lexer/mention-palette/ref-palette）与中性组件 components/（entity-ref、persisted-registry、use-chat-ref-entries、use-session-picks、welcome-logo）
 shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；壳与主仓零编译期耦合）
 plugins/             # 插件工作区根（内置插件 plugin.json + schema 校验；用户级根 ~/.sunshinex/plugins/；指南 docs/PLUGIN-DEV.md）
 .sunshinex/skills/    # 项目级技能目录（{id}/SKILL.md；.agents/.claude/.codex/.cursor 同形兼容根见 §6）
@@ -127,9 +129,9 @@ SUNSHINE.md          # 项目业务配置
 
 - TypeScript strict，禁止无理由 any；一文件一职责；IO 集中在 adapter/store；测试与被测模块同目录（`*.test.ts`，统一 `pnpm test`）；新增共享类型登记 `src/types.ts`；改动后跑 `pnpm selfcheck`
 - **主链工具面**（装配期一次性登记，selfcheck `tools :` 行同源；全量清单唯一登记处）：
-  - builtin（`tools/builtin.ts`）：`exec` / `read` / `write` / `edit` / `grep` / `glob` / `webfetch` / `websearch` / `kb_search` / `skill` / `todo_write` / `memory_write` / `ask_question` / `worktree` / `load_subagent` / `load_agent_teams` / `exit_plan`（挂起型出牌工具，plan 接缝在场恒注入）/ `report_artifacts`（artifacts 接缝在场时注册）
-  - 另册：`spawn`（subagent.ts 工厂）/ `task_stop` / `task_wait`（仅 exec/spawn 台账；板 id 走点名 `agent_team_task_wait/stop`）；用户面列任务走 `/tasks`，不另增模型工具
-  - Sunx face 档案表（SESSION_FACE_PROFILES，kind='sunx' 才注册；standard 零注册）：`dispatch_task`（分派即返回两段式，只分派一次性子智能体）/ `task_status`（恒窥视台账查询，状态分档）
+  - builtin（`tools/builtin.ts`）：`exec` / `read` / `write` / `edit` / `grep` / `glob` / `webfetch` / `websearch` / `kb_search` / `skill` / `todo_write` / `memory_write` / `ask_question` / `worktree` / `load_subagent` / `load_agent_teams` / `exit_plan`（挂起型出牌工具，plan 接缝在场恒注入）/ `report_artifacts`（恒注册；artifacts 接缝缺席执行期 artifacts_not_configured 确定降级）/ `send_channel_message`（通道接缝在场才注册——IM 通道绑定会话的主动推送出口；缺席不注册，TUI/CLI 零工具面变化，未绑定执行报 not_bound）
+  - 另册：`spawn`（subagent.ts 工厂）/ `task_stop` / `task_wait`（仅 exec/spawn 台账；板 id 走点名 `agent_team_task_wait/stop`）/ `create_scheduled_task`（schedule-create-tool 工厂；定时任务创建接缝在场才注册，缺省 TUI/CLI 不注册）；用户面列任务走 `/tasks`，不另增模型工具
+  - Sunx face 档案表（SESSION_FACE_PROFILES，kind='sunx' 才注册；standard 零注册）：`dispatch_task`（分派即返回两段式，只分派一次性子智能体）/ `task_status`（恒窥视台账查询，状态分档）/ `schedule_wakeup`·`schedule_task`（定时调度两件，宿主 TimerController arm 接缝；接缝缺省执行期 NOT_SUPPORTED 确定降级）
   - Sunx 对等两件（`tools/sunx-peer-tools.ts` 工厂，daemon `sunxPeersFor` 按 sessionId 注入接缝；两件恒注册——face 白名单精确集合不变量，接缝缺席执行期 NOT_SUPPORTED 确定降级）：`list_sunx_peers`（同群实例人读清单+群目标行）/ `send_sunx_messages`（跨 Sunx 投递，对方视角=用户气泡，busy 排队；护栏三闸 2026-12-07：发送方滑动窗限流 RateGuard 60s/5 条**仅拦实例间互发**（用户会话回复与 grp_ 群主房间通道是止损汇报面恒不限流——2026-12-07 用户裁定「限流后,可以发送给用户或者群主」）、目标连环深度上限 peerTurnDepth=8 拒发防两方乒乓与多方环（用户输入归零/唤醒轮中性）、排队同文重复拒发+queuedAhead 随回执透出——报错与队列深度均模型面可见且内含逃生指引；`realtime=true` 实时旗 2026-12-07 用户裁定：目标忙/有排队强制阻断，回执只出排队元数据（条数/来源方/己方条数）**零内容泄露**——其他 Sunx 的消息内容对第三方发送方不可见（隔离口径，披露面=目标会话队列 chips 归用户））
   - 智能体团队八件套（`agentTeams` 门禁，缺省开）：`create_agent_team` / `create_agent_teammate` / `create_agent_team_task` / `update_agent_team_task` / `get_agent_team_board` / `send_agent_team_message` / `agent_team_task_wait`（仅板任务）/ `agent_team_task_stop`；板态 `pending/running/success/failed/cancelled`；关开关则不注入且 GUI 隐页签；`send_agent_team_message` 带发送方滑动窗限流（2026-12-07 用户裁定——RateGuard harness 单实例两面共享，仅拦 teammate→teammate 平级互发，teammate→leader 与 leader→teammate 双向豁免：主 agent 与当前执行体的协调/升级面恒畅通，闸键=队:成员名跨队不串账）
   - 插件贡献工具以 `mcp__<server>__<tool>` 前缀进模型面，不入内置清单；guard 按 manifest `safety` 三类驱动问线（`act` 按档位分流：read-only 拒、full-access 自动放行、acceptEdits/缺省档弹确认；`confirm` 通用 ask+会话一次放行、`observe` 直放），未声明走通用 MCP 审批；schema 由 server 经 `tools/list` 下发，harness 不手写

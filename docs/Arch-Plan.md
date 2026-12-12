@@ -53,7 +53,7 @@ Sunshinex 是个人开发者本机运行的通用 AI Agent：云端大模型负�
 
 ### 2.5 Graph 编排层（src/graph/）
 
-DAG 拓扑引擎（环检测携带环路径）+ loop/agent/gate/ci 四类节点 + 五节点软件工程流水线模板；角色代理经 makeRoleAgent 薄入口复用 SubagentRunner；节点私有 fork、终态一行结论/补丁行回写主链；gate 人工审批、错误局部化、预算跨层贯通。spawn/后台任务/graph 节点统一生命周期经委派投影（src/delegation，纯函数从 SessionEvent 流推导，TUI/GUI 同源）。
+DAG 拓扑引擎（环检测携带环路径）+ loop/agent/gate 三类节点 + 五节点软件工程流水线模板；角色代理经 makeRoleAgent 薄入口复用 SubagentRunner；节点私有 fork、终态一行结论/补丁行回写主链；gate 人工审批、错误局部化、预算跨层贯通。spawn/后台任务/graph 节点统一生命周期经委派投影（src/delegation，纯函数从 SessionEvent 流推导，TUI/GUI 同源）。
 
 ### 2.6 模型适配层（src/model/）
 

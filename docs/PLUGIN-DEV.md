@@ -233,7 +233,7 @@ safety 三类 = 插件作者对所贡献工具的**自声明**风险类别；gua
 - 构建：`node build.mjs`——产物 gitignore 不入库，发版链 release.mjs 前置现构建；同脚本从 pnpm store 拷贝 playwright-core `browsers.json` 落插件根（束内相对定位依赖）。computer-use 同模式（`server/index.js`）。
 - `configArgs` 机制（settings config → server 参数映射）仅用户级插件承载——browser-use 现状 manifest 无配置面。
 - `safety` 不声明：浏览器操作走既有通用 MCP 审批行为；敏感面建议用户以 deny 规则兜底（如 `deny mcp__browser-use__browser_run_code_unsafe`）。
-- manifest 字段：`platforms: ["win32", "darwin", "linux"]`、`defaultEnabled: false`、server 名 `browser-use`。
+- manifest 字段：不声明 `platforms`（缺省全平台可用）、`defaultEnabled: false`、server 名 `browser-use`。
 
 ### computer-use（自建 server）
 
