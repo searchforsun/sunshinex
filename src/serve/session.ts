@@ -2,12 +2,10 @@ import * as path from 'node:path';
 import { spillImages } from './images-cache';
 import { createKernelRuntime } from '../session/runtime';
 import { resolveDataDir } from '../config/data-dir';
-import { parseTier } from '../runtime';
-import { parseEffort } from '../model/effort';
 import type { ModelTier, ReasoningEffort, SessionKind } from '../types';
 import { ModelSwitcher } from '../model/catalog';
 import type { KernelRuntime } from '../session/runtime';
-import type { ScheduleCreateSeam, ScheduleCreateTargetDefaults } from '../harness/tools/schedule-create-tool';
+import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
 import type { ApprovalDecision, AskUserAnswer, SessionEvent, SunxPeerRef, TodoItem } from '../types';
@@ -43,6 +41,7 @@ import type { ApprovalFrame, AskFrame, DaemonFrame, PlanApprovalFrame } from './
 import { suspendApprovalOn, suspendAskOn, awaitPlanApprovalOn, resolvePendingPlanApprovalOn, denyPlanPendingsOn, resolvePendingApprovalOn, resolvePendingAskOn, denyPendingOn, pendingSnapshotOn, pendingFramesOn, type PendingEntry, type SnapshotPendingRow } from './session-approval';
 import { syncSessionStoresOn, hookJournalSinkOn, ensureBrowserKeyOn, ensureMintedWithBirthOn, ensureJournalMintedOn, ensureSunxBirthOn, persistSnapshotRowOn, shadowJournalEventsOn } from './session-journal';
 import { diffPreImageForOn, snapshotByCallOn, turnChangeForOn, artifactsAggregatedOn } from './session-snapshot';
+import { setTierOn, clearTierOn, setEffortOn, clearEffortOn, setModelOn, persistSelectionOn, scheduleCreateDefaultsOn, currentModelIdOn } from './session-selection';
 /** RunMeta 本体上收内核条目模型(src/session/entry,内核单点)——此处 type re-export 供既有消费方 */
 export type { RunMeta } from '../session/entry';
 /** snapshot 挂起段行类型随 D116 批2 迁 session-approval（挂起面单点）——此处 type re-export 供既有消费方 */
@@ -916,7 +915,7 @@ ${this.sessionCharter ?? ''}` }
       // 定时任务创建工具接缝（2026-11-20）：宿主 daemon 的 ScheduleEngine 出口——接缝在场即注册
       // create_scheduled_task（标准/sunx 会话同源；CLI/TUI 不注入=工具缺席）
       ...(this.opts.scheduleCreate !== undefined ? { scheduleCreate: this.opts.scheduleCreate } : {}),
-      ...(this.opts.scheduleCreate !== undefined ? { scheduleCreateDefaults: () => this.scheduleCreateDefaults() } : {}),
+      ...(this.opts.scheduleCreate !== undefined ? { scheduleCreateDefaults: () => scheduleCreateDefaultsOn(this) } : {}),
       // send_channel_message 工具接缝（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
       // daemon lifecycleIo channelSendFor 按 sessionId 注入——接缝在场即注册（CLI/TUI 不注入=缺席）
       ...(this.opts.channelSend !== undefined ? { channelSend: this.opts.channelSend } : {}),
@@ -1677,79 +1676,36 @@ ${this.sessionCharter ?? ''}` }
    *  运行态 + 事件序列水位——GUI 冷启动/刷新经一次拉取恢复全景，细粒度实时面仍走 WS 事件流（两轨
    *  分工，spec G2 Ruling 1）；lastSeq=本会话已泵最大 seq（与影子态同 tick 读取，pump 序内先影子后
    *  广播）——客户端以「重连后本会话首帧 seq > lastSeq ⇒ 无缺口」判重连补发完备（G4 消费） */
-  /** 当前模型选择 id（undefined = 缺省主模型;无切换器恒 undefined） */
-  private currentModelId(): string | undefined {
-    return this.modelSwitcher?.currentId();
-  }
-
-  /** 档位/思考强度（G10-C2b 可变面）：per-run 注入 runTask opts,下一轮生效 */
-  private tier?: SessionTier;
-  private effort?: ReasoningEffort;
-
-  /** create_scheduled_task 缺省配置（2026-11-20 用户裁定「各种配置复用当前输入框的」）：
-   *  取本会话此刻的强度/权限档——工具在模型省参数时落这两个值；plan 映射 acceptEdits
-   *  （无人值守任务不能挂计划确认）。工作区由工具默认根兜底，模型全局共享不固定。 */
-  private scheduleCreateDefaults(): { model?: string; effort?: ReasoningEffort; mode: 'read-only' | 'acceptEdits' | 'full-access' } & { target?: ScheduleCreateTargetDefaults } {
-    return {
-      ...(this.currentModelId() !== undefined ? { model: this.currentModelId() } : {}),
-      ...(this.effort !== undefined ? { effort: this.effort } : {}),
-      mode: this.currentMode === 'plan' ? 'acceptEdits' : this.currentMode,
-      // 2026-11-21 用户裁定「SUNX/通道能够自己创建定时任务」：在 sunx 实例/通道聊天会话里
-      // 调 create_scheduled_task，落点默认=本会话（不新建项目会话）；普通会话=project 原样
-      ...(this.opts.scheduleCreateTarget !== undefined ? { target: this.opts.scheduleCreateTarget() } : {}),
-    };
-  }
-
-  setTier(tier: string): boolean {
-    const v = parseTier(tier);
-    if (v === undefined) return false;
-    this.tier = v;
-    this.persistSelection({ tier: v }); // G14.2xx 选择即刻落 meta（与 model/effort 同口径——D82 批A 前 tier 无持久锚,重启回落缺省）
-    return true;
-  }
-
-  clearTier(): void {
-    this.tier = undefined;
-    this.persistSelection({ tier: undefined });
-  }
-
-  setEffort(effort: string): boolean {
-    const v = parseEffort(effort);
-    if (v === undefined) return false;
-    this.effort = v;
-    this.persistSelection({ effort: v }); // G14.2xx 选择即刻落 meta(attach 回放,重启不回落缺省)
-    return true;
-  }
-
-  clearEffort(): void {
-    this.effort = undefined;
-    this.persistSelection({ effort: undefined });
-  }
+  /** 档位/思考强度（G10-C2b 可变面）：per-run 注入 runTask opts,下一轮生效。公开 = 拆分件
+   *  session-selection 写面消费（D126 批C）;runTask/snapshot 读面留宿主 */
+  tier?: SessionTier;
+  effort?: ReasoningEffort;
 
   /** 模型切换器外窥（G10-C1b;undefined = daemon 装配为单模型,不可切） */
   get modelSwitcher(): ModelSwitcher | null {
     return this.opts.modelSwitcher ?? null;
   }
 
-  /** 运行中模型切换（G10-C1b）：switchTo 单点;unknown id 幂等 false 不动现状。切换 daemon 级生效。
-   *  系统提示延后显示（2026-11-23 用户二轮裁定「切换模型时不产生提示,切换模型发出消息后才显示」）：
-   *  实际变化（prev≠next）只记挂起说明（from 取首个未显示切换的起点,to 取最新目标——连续试选合并成
-   *  一条;切回起点即作废,来回试选零噪音）;下一条用户消息发出时（submit 用户路径）才落双面——
-   *  notice 事件（用户面,t() 双语）+ 链尾 note 行（模型面,英文单语 §15）。同 id 重选/装配期
-   *  switchTo(choices[0])/reload 配置漂移不记挂起（只响应用户显式切换） */
+  /** 选择面写面四件薄委托（D126 批C 迁 session-selection——字段在宿主/函数面迁出,D116 批2 同构） */
+  setTier(tier: string): boolean {
+    return setTierOn(this, tier);
+  }
+
+  clearTier(): void {
+    clearTierOn(this);
+  }
+
+  setEffort(effort: string): boolean {
+    return setEffortOn(this, effort);
+  }
+
+  clearEffort(): void {
+    clearEffortOn(this);
+  }
+
+  /** 运行中模型切换薄委托（本体=拆分件 session-selection setModelOn,D126 批C;文档随迁） */
   setModel(id: string | undefined): boolean {
-    const sw = this.modelSwitcher;
-    if (sw === null) return false;
-    const prev = sw.currentId();
-    if (!sw.switchTo(id)) return false;
-    const next = sw.currentId();
-    if (next === prev) return true;
-    if (id !== undefined) this.persistSelection({ model: id });
-    this.pendingModelNotice = {
-      from: this.pendingModelNotice?.from ?? (prev ?? 'default model'),
-      to: next ?? 'default model',
-    };
-    return true;
+    return setModelOn(this, id);
   }
 
   /** 权限模式切换（G10-C1b）：真档轻量直切——档位在装配期只进 guard 构造参数
@@ -1784,27 +1740,10 @@ ${this.sessionCharter ?? ''}` }
     return 'ok';
   }
 
-  /** G14.2xx 会话选择面持久化单点(model/effort/mode):即改即写 meta 旁车——公共持久化口径
-   *  (CLAUDE.md §13),重启/重开 attach 时回放,不再回落装配缺省;journal 未附(无 id)跳过。
-   *  公开 = 拆分件 session-approval landPlanDecisionOn 批准落档消费（D116 批2） */
+  /** G14.2xx 会话选择面持久化薄委托（本体=拆分件 session-selection persistSelectionOn,D126 批C;
+   *  调用面=setMode/setModel/tier/effort 族+session-approval landPlanDecisionOn 批准落档（D116 批2 在案）） */
   persistSelection(patch: { model?: string; effort?: string; tier?: string; mode?: SessionMode }): void {
-    const journalId = this.journal?.currentId;
-    if (journalId === undefined) return;
-    // 摘键根修（D82 批A）：writeSessionMeta 无删键路径（undefined=跳过），clear effort/tier 的
-    // 清除落不了盘——重启被 meta 旧值复活（attach 回放恒在座）。有 undefined 项即走 markSessionArchived
-    // 同款自管合并体（读改删写）；纯设置项仍走 writeSessionMeta 单点
-    const cleared = Object.entries(patch).filter(([, v]) => v === undefined).map(([k]) => k);
-    if (cleared.length === 0) {
-      writeSessionMeta(this.dataDir, journalId, patch);
-      return;
-    }
-    const merged = { ...readSessionMeta(this.dataDir, journalId) } as Record<string, unknown>;
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === undefined) delete merged[k];
-      else merged[k] = v;
-    }
-    fs.mkdirSync(sessionsDir(this.dataDir), { recursive: true });
-    fs.writeFileSync(path.join(sessionsDir(this.dataDir), journalId + '.meta.json'), JSON.stringify(merged), 'utf8');
+    persistSelectionOn(this, patch);
   }
 
   /** G14.83 队列重排:from → to(拖拽排序);置首=插入发送(下一轮立即注入)——P5 走内核态 */
@@ -1828,8 +1767,9 @@ ${this.sessionCharter ?? ''}` }
   private queuePausedFlag = false;
   /** 挂起的模型切换说明（2026-11-23 用户裁定「发出消息后才显示」）：setModel 实际变化时记录
    *  {from,to}（from=首个未显示切换起点,连续试选合并为一条,切回起点作废）;下一条用户消息
-   *  submit 时落双面后清空。内存态随运行时生命周期 */
-  private pendingModelNotice: { from: string; to: string } | null = null;
+   *  submit 时落双面后清空。内存态随运行时生命周期。公开 = 拆分件 session-selection setModelOn
+   *  写面消费（D126 批C）;submit 落双面读面留宿主 */
+  pendingModelNotice: { from: string; to: string } | null = null;
 
   /** 队列暂停:置暂停态并广播快照面（GUI 队列面板横幅切换） */
   queuePause(): void {
@@ -1930,7 +1870,7 @@ ${this.sessionCharter ?? ''}` }
       delegations: this.delegations,
       status: this.status(),
       lastSeq: this.lastSeqNum,
-      model: this.currentModelId(),
+      model: currentModelIdOn(this),
       mode: this.currentMode,
       ...(this.tier ? { tier: this.tier } : {}),
       ...(this.effort ? { effort: this.effort } : {}),
