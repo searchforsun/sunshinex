@@ -42,6 +42,7 @@ import { setOnCatalogWrite } from '../catalog/io';
 import { userConfigDir } from '../config/env';
 import { fetchWebMeta } from './web-meta';
 import * as configHandlers from './config-handlers';
+import * as skillsHandlers from './config-handlers.skills';
 import type { ConfigHandlerIo } from './config-handlers';
 import { findJournalOwner, findSunxJournalOwner, findChannelsJournalOwner, validSessionId } from './session-handlers';
 import * as sessionHandlers from './session-handlers';
@@ -1609,19 +1610,19 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/settings/teams/body', auth: true, run: async (req, res) => this.handleTeamsBodyGet(req, res) },
     // sunx P2 Task 6 品性模板面：两级宽容清单只读端点（创建弹窗模板挑选数据源；无写端点——
     // 模板由用户手编文件落盘；全程宽容口径 catalog/sunx 单点，坏档 warnings 跳过不抛死）
-    { method: 'GET', path: '/settings/sunx-templates', auth: true, run: async (req, res) => this.handleSunxTemplatesGet(req, res) },
+    { method: 'GET', path: '/settings/sunx-templates', auth: true, run: async (req, res) => skillsHandlers.handleSunxTemplatesGet(this.configIo, req, res) },
     // 全局规范面(2026-11-05 设置页「全局规范」):全局 SUNSHINE.md 原文读写——PUT 写在 daemon 进程
     // 内,回声抑制+直发帧经 notify 注入(handleSunshinePut 薄面,watcher 'sunshine' 键同 suppress 口径)
     { method: 'GET', path: '/settings/sunshine', auth: true, run: async (_req, res) => configHandlers.handleSunshineGet(this.configIo, res) },
     { method: 'PUT', path: '/settings/sunshine', auth: true, run: async (req, res) => configHandlers.handleSunshinePut(this.configIo, req, res, () => this.notifySunshineWrite()) },
     // G8c T6 skills/memory-stats 面：三源分组清单（project 五根合并一组/user 全局/learned 工作区锚定；
     // 组内沿装载序去重、跨组不去重——展示面重复 id 保留）+ 主域记忆概览（条数+最近写入，只读零副作用）
-    { method: 'GET', path: '/settings/skills', auth: true, run: async (req, res) => this.handleSkillsGet(req, res) },
+    { method: 'GET', path: '/settings/skills', auth: true, run: async (req, res) => skillsHandlers.handleSkillsGet(this.configIo, req, res) },
     // 学习技能删除面(2026-10-31 GUI 学习技能页签/TUI /skills-rm 共用)
-    { method: 'GET', path: '/settings/skills/body', auth: true, run: async (req, res) => configHandlers.handleSkillsBodyGet(this.configIo, req, res) },
+    { method: 'GET', path: '/settings/skills/body', auth: true, run: async (req, res) => skillsHandlers.handleSkillsBodyGet(this.configIo, req, res) },
     // 技能 chip 点击定位(2026-12-10):与装配面 loadSkills 同一优先级链,返回当前真正生效的文件
-    { method: 'GET', path: '/settings/skills/resolve', auth: true, run: async (req, res) => configHandlers.handleSkillResolveGet(this.configIo, req, res) },
-    { method: 'POST', path: '/settings/skills/rm', auth: true, run: async (req, res) => configHandlers.handleSkillsRemove(this.configIo, req, res) },
+    { method: 'GET', path: '/settings/skills/resolve', auth: true, run: async (req, res) => skillsHandlers.handleSkillResolveGet(this.configIo, req, res) },
+    { method: 'POST', path: '/settings/skills/rm', auth: true, run: async (req, res) => skillsHandlers.handleSkillsRemove(this.configIo, req, res) },
     { method: 'GET', path: '/settings/memory-stats', auth: true, run: async (req, res) => this.handleMemoryStatsGet(req, res) },
     // 2026-10-26 插件面：两级装载清单视图（loadEffectivePlugins 可视化，manifest/启用态/平台/装配
     // 摘要/语义键 config 逐行列示）+ settings 语义键 plugins.<id> 结构化写（含注释/畸形 409 引流
@@ -2334,14 +2335,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   private handleTeamsBodyGet(req: http.IncomingMessage, res: http.ServerResponse): void {
     configHandlers.handleTeamsBodyGet(this.configIo, req, res);
-  }
-
-  private handleSunxTemplatesGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    configHandlers.handleSunxTemplatesGet(this.configIo, req, res);
-  }
-
-  private handleSkillsGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    configHandlers.handleSkillsGet(this.configIo, req, res);
   }
 
   private handleMemoryStatsGet(req: http.IncomingMessage, res: http.ServerResponse): void {
