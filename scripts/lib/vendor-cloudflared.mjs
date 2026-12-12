@@ -15,8 +15,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { TRANSIENT_RE } from './net-constants.mjs';
 
-const TRANSIENT = /ECONNABORTED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNRESET|EPIPE|UND_ERR_(HEADERS_TIMEOUT|BODY_TIMEOUT|CONNECT_TIMEOUT|SOCKET)|socket hang up/i;
 
 const sha256Of = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
@@ -31,7 +31,7 @@ async function downloadAsset(url, file, say) {
       return;
     } catch (e) {
       const cause = e?.cause?.code || e?.cause?.message || e?.message || String(e);
-      if (attempt >= 3 || !TRANSIENT.test(cause)) throw new Error(`下载 ${url} 失败：${cause}`);
+      if (attempt >= 3 || !TRANSIENT_RE.test(cause)) throw new Error(`下载 ${url} 失败：${cause}`);
       const wait = attempt === 1 ? 5_000 : 15_000;
       say(`网络瞬断 ${cause}，${wait / 1000}s 后重试 ${attempt}/3`);
       await new Promise((r) => setTimeout(r, wait));
