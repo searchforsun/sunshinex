@@ -366,9 +366,25 @@ export function listSunxDataDirs(): Array<{ slug: string; dataDir: string }> {
   return out;
 }
 
-/** 保留期清扫/缓存清点扫描域单点（D110 消双写：retention/cache-inventory 原各自
- *  `[...listWorkspaceDataDirs(), ...listSunxDataDirs()]` 拼装行两处双写）。channels 容器纳入
- *  与否（通道域归档会话入不入保留期清扫/缓存清点）随产品裁定后在此一并落地——登记在案。 */
+/** channels 域枚举（容器缺席=空表;slug=域目录名,数据域=<域>/data——sunx 枚举同构） */
+export function listChannelsDataDirs(): Array<{ slug: string; dataDir: string }> {
+  const out: Array<{ slug: string; dataDir: string }> = [];
+  let entries: fs.Dirent[] = [];
+  try {
+    entries = fs.readdirSync(channelsContainerDir(), { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const ent of entries) {
+    if (!ent.isDirectory()) continue;
+    out.push({ slug: ent.name, dataDir: path.join(channelsContainerDir(), ent.name, 'data') });
+  }
+  return out;
+}
+
+/** 保留期清扫/缓存清点扫描域单点（D110 消双写：retention/cache-inventory 原各自拼装行两处双写）。
+ *  三域并扫（D110 终裁 2026-12-12：channels 容器纳入——通道域自 2026-11-22 起是一等归档/删除
+ *  目标,通道聊天多为短命会话,与项目/Sunx 域同口径清扫/清点一致化） */
 export function listScanDataDirs(): Array<{ slug: string; dataDir: string }> {
-  return [...listWorkspaceDataDirs(), ...listSunxDataDirs()];
+  return [...listWorkspaceDataDirs(), ...listSunxDataDirs(), ...listChannelsDataDirs()];
 }

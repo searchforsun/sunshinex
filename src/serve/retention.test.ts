@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readSessionMeta } from '../session/journal';
-import { listSunxDataDirs, listWorkspaceDataDirs } from './sessions-list-handlers';
+import { listChannelsDataDirs, listScanDataDirs, listSunxDataDirs, listWorkspaceDataDirs } from './sessions-list-handlers';
 import { readRetentionState, resolveRetentionDays, RetentionSweeper, selectExpiredArchived, sweepArchivedExpired } from './retention';
 
 const DAY = 86_400_000;
@@ -183,5 +183,24 @@ test('listWorkspaceDataDirs/listSunxDataDirs:按 env 重定向枚举,目录不�
     );
   } finally {
     fs.rmSync(tmp, { force: true, recursive: true });
+  }
+});
+
+test('D110 扫描域单点三域并扫:channels 域入列（2026-12-12 终裁落地,换回两域拼接实现即红）', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'retention-d110-'));
+  const prevChannels = process.env.SUNSHINEX_CHANNELS_DIR;
+  process.env.SUNSHINEX_CHANNELS_DIR = path.join(tmp, 'channels');
+  try {
+    fs.mkdirSync(path.join(tmp, 'channels', 'im-feishu-c1', 'data'), { recursive: true });
+    const domains = listChannelsDataDirs();
+    assert.equal(domains.length, 1, 'channels 容器恰一枚举一域');
+    assert.equal(domains[0]!.slug, 'im-feishu-c1');
+    const scan = listScanDataDirs();
+    assert.ok(scan.some((d) => d.slug === 'im-feishu-c1' && d.dataDir.endsWith(path.join('im-feishu-c1', 'data'))),
+      '扫描单点含 channels 域（三域并扫）');
+  } finally {
+    if (prevChannels === undefined) delete process.env.SUNSHINEX_CHANNELS_DIR;
+    else process.env.SUNSHINEX_CHANNELS_DIR = prevChannels;
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

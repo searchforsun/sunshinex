@@ -46,7 +46,7 @@ export interface CacheDirs {
 export function resolveCacheDirs(): CacheDirs {
   const override = process.env.SUNSHINEX_DATA_DIR;
   const globalRoot = override !== undefined && override !== '' ? path.resolve(override) : userConfigDir();
-  const dataDirs = listScanDataDirs().map((d) => d.dataDir); // 扫描域单点（D110；channels 纳入随裁定）
+  const dataDirs = listScanDataDirs().map((d) => d.dataDir); // 扫描域单点（D110 终裁:三域并扫含 channels）
   return { globalRoot, dataDirs };
 }
 
