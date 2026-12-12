@@ -464,6 +464,11 @@ async function remoteChannelOr503(io: FileHandlerIo, res: http.ServerResponse, r
   return ch;
 }
 
+/** GET /session/:id/file?path=（G6 预览面，Files 页消费）：query path 必填（400）→ 会话解析
+ *  （未知 :id 404）→ path.resolve(session.root, path) 归一（相对/绝对均可）→ 判界（本会话
+ *  harness.safety 的路径判定面——insideTrustedRoots 单点，/diff 同口径）→ 越界 403 {path
+ *  outside trusted roots} → readFileBounded（G7 抽取共用：missing 404 / binary 415 / >512KB
+ *  截断 truncated:true）→ 200 {path, content, truncated?}。仅 GET（路由表 method 精确匹配） */
 export async function handleFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const url = urlOf(req);
   const q = url.searchParams.get('path');
@@ -724,6 +729,21 @@ export function handlePlans(io: FileHandlerIo, _req: http.IncomingMessage, res: 
   io.send(res, 200, { plans });
 }
 
+/** GET /session/:id/diff?callId=（G7 收口交接，Chat write/edit 展开/Files 消费）：快照族（write/edit）
+ *  调用的冻结前像 ↔ 冻结后像双内容（2026-11-11 用户裁定「不兼容旧会话，就是读快照」——写族落盘时
+ *  capture 已捕 pre-image、captureAfter 已把新内容落库挂 afterHash，查询面只读 blob 不读现盘：
+ *  同文件多刀写各自 before→after 互不漂移；无 afterHash 条目=无快照 404 不回退）。查询面现场核
+ *  结论——daemon 会话的影子快照 drain 仅在 dispose/reset（清单随 seal 落 journal），会话存续期内
+ *  sink 内存清单常驻：**run 中与 run 后均查内存实时可得**（blob 落盘 <dataDir>/sessions/_blobs/
+ *  <sha256> 即时可见）。callId → 调用对位：帧缓冲（512 环）内按序扫 tool-call 帧——首枚命中
+ *  callId 的帧即目标（text=注册名须在快照族 write/edit，payload.input.path 解析绝对路径）；
+ *  同路径此前快照族调用的位次=该次 pre-image 在 sink 清单的序（nthFor 按调用序对位，同路径
+ *  多次写各自取写前态）。响应 200 {path, oldContent?, newContent, truncated?}：oldContent=sink
+ *  pre-image blob（512KB 截断；新建写无 blob 缺场）；newContent=afterHash 后像 blob（utf8 截断
+ *  同水位）；truncated=任一侧截断。404 面：未知会话 / callId 无帧（含缓冲环已裁）/ 非快照族 /
+ *  无快照（root 外写不入清单 / 无 afterHash）/ 后像 blob 缺场 → {error:'no snapshot'}；400：
+ *  缺 callId。帧环裁剪的退化：目标帧若已被环裁（>512 事件）即 404——GUI 退单列现内容
+ *  （write 回执 input.content / edit 回执 old→new 串），记档报告 */
 export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
   const url = urlOf(req);
   const callId = url.searchParams.get('callId');
@@ -839,6 +859,13 @@ export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: ht
   });
 }
 
+/** GET /session/:id/tree?path=<rel>（G8b T4 目录树面，Files 页消费）：path 缺省 ''=会话 root →
+ *  判界样板同 /file（realPathOf 归一 ?? 字面兜底 → insideTrustedRoots，越界 403 恒定文案）→
+ *  statSync 跟随后实态（不存在 404 / 非目录 400）→ readdirSync withFileTypes 单层列举：IGNORED
+ *  名不枚举；symlink/junction 条目按跟随实态分型（dirent 对链接按链接本体分类——指向目录的
+ *  链接 isDirectory()=false，win32 junction 同理，须 statSync 校正；断链/竞态消失的条目跳过）；
+ *  排序=目录段先于文件段、同段 name 码点序；超 TREE_MAX_ENTRIES 截断+truncated:true →
+ *  200 {entries:[{name,kind:'dir'|'file'}],truncated?} */
 export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const url = urlOf(req);
   const query = (url.searchParams.get('query') ?? '').trim(); // 非空 = 递归搜索面（全层级）

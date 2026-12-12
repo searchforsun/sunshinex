@@ -1582,32 +1582,32 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/dirpicker', auth: true, run: async (req, res) => this.handleDirpicker(req, res) },
     // G8c T2 settings 面：effective 视图（来源分层 env>project>global>default）+ 项目级结构化改写
     // （含注释 409 引流 raw 编辑面；成功后清自填槽重载链，新会话即刻生效）
-    { method: 'GET', path: '/settings', auth: true, run: async (req, res) => this.handleSettingsGet(req, res) },
-    { method: 'PUT', path: '/settings', auth: true, run: (req, res) => this.handleSettingsPut(req, res) },
+    { method: 'GET', path: '/settings', auth: true, run: async (req, res) => configHandlers.handleSettingsGet(this.configIo, req, res) },
+    { method: 'PUT', path: '/settings', auth: true, run: (req, res) => configHandlers.handleSettingsPut(this.configIo, req, res) },
     // G8c T3 raw 双文件面：settings.json/mcp.json 原文编辑（JSONC 注释保真）——GET 原文复读 + PUT
     // 服务端验证拒存（验证口径=装载口径）+ 原子写；T2 结构化改写 409（含注释/畸形）的引流目标端点
-    { method: 'GET', path: '/settings/raw', auth: true, run: async (req, res) => this.handleSettingsRawGet(req, res) },
-    { method: 'PUT', path: '/settings/raw', auth: true, run: (req, res) => this.handleSettingsRawPut(req, res) },
+    { method: 'GET', path: '/settings/raw', auth: true, run: async (req, res) => configHandlers.handleSettingsRawGet(this.configIo, req, res) },
+    { method: 'PUT', path: '/settings/raw', auth: true, run: (req, res) => configHandlers.handleSettingsRawPut(this.configIo, req, res) },
     // G8c T4 mcp 面：两级遮蔽视图 + 单台真探测 + 项目级结构化写（mcp 装配期语义——写盘不触发
     // settings reload，新会话/下次装配生效）；Task 15 单条目操作端点（add/remove/enable/disable/
     // approve/deny——handler 薄封装 catalog 写面，config-changed 帧由写内 notify 直发）
-    { method: 'GET', path: '/settings/mcp', auth: true, run: async (req, res) => this.handleMcpGet(req, res) },
-    { method: 'POST', path: '/settings/mcp/probe', auth: true, run: (req, res) => this.handleMcpProbe(req, res) },
-    { method: 'PUT', path: '/settings/mcp', auth: true, run: (req, res) => this.handleMcpPut(req, res) },
-    { method: 'PUT', path: '/settings/mcp/op', auth: true, run: (req, res) => this.handleMcpOp(req, res) },
+    { method: 'GET', path: '/settings/mcp', auth: true, run: async (req, res) => configHandlers.handleMcpGet(this.configIo, req, res) },
+    { method: 'POST', path: '/settings/mcp/probe', auth: true, run: (req, res) => configHandlers.handleMcpProbe(this.configIo, req, res) },
+    { method: 'PUT', path: '/settings/mcp', auth: true, run: (req, res) => configHandlers.handleMcpPut(this.configIo, req, res) },
+    { method: 'PUT', path: '/settings/mcp/op', auth: true, run: (req, res) => configHandlers.handleMcpOp(this.configIo, req, res) },
     // G8c T5 agents 面：两级宽容清单 + builtins 四角色 / 表单增删改（Task 15 起写面收口 catalog——
     // upsert 落新家、op 扩 enable|disable|migrate；写盘不触发 settings reload，装配期语义）
-    { method: 'GET', path: '/settings/agents', auth: true, run: async (req, res) => this.handleAgentsGet(req, res) },
-    { method: 'PUT', path: '/settings/agents', auth: true, run: (req, res) => this.handleAgentsPut(req, res) },
+    { method: 'GET', path: '/settings/agents', auth: true, run: async (req, res) => configHandlers.handleAgentsGet(this.configIo, req, res) },
+    { method: 'PUT', path: '/settings/agents', auth: true, run: (req, res) => configHandlers.handleAgentsPut(this.configIo, req, res) },
     // G8d T3 agents 全文面：agent.md frontmatter 后正文全文（AgentsPane 编辑播种升级——清单面
     // bodyPreview 200 帽的引流端点；id/scope 守卫与定位裁定同 PUT 面）
-    { method: 'GET', path: '/settings/agents/body', auth: true, run: async (req, res) => this.handleAgentsBodyGet(req, res) },
+    { method: 'GET', path: '/settings/agents/body', auth: true, run: async (req, res) => configHandlers.handleAgentsBodyGet(this.configIo, req, res) },
     // agents-teams P1 teams 面：两级宽容清单 + 表单增删改 + team.md 章程全文（镜像 agents 三端点全套
     // 裁定——handler 薄封装 catalog/teams 写面，config-changed 帧由写内 notify 直发；id 词法严格 kebab
     // isValidTeamId 单点；写盘不触发 settings reload，装配期语义）
-    { method: 'GET', path: '/settings/teams', auth: true, run: async (req, res) => this.handleTeamsGet(req, res) },
-    { method: 'PUT', path: '/settings/teams', auth: true, run: (req, res) => this.handleTeamsPut(req, res) },
-    { method: 'GET', path: '/settings/teams/body', auth: true, run: async (req, res) => this.handleTeamsBodyGet(req, res) },
+    { method: 'GET', path: '/settings/teams', auth: true, run: async (req, res) => configHandlers.handleTeamsGet(this.configIo, req, res) },
+    { method: 'PUT', path: '/settings/teams', auth: true, run: (req, res) => configHandlers.handleTeamsPut(this.configIo, req, res) },
+    { method: 'GET', path: '/settings/teams/body', auth: true, run: async (req, res) => configHandlers.handleTeamsBodyGet(this.configIo, req, res) },
     // sunx P2 Task 6 品性模板面：两级宽容清单只读端点（创建弹窗模板挑选数据源；无写端点——
     // 模板由用户手编文件落盘；全程宽容口径 catalog/sunx 单点，坏档 warnings 跳过不抛死）
     { method: 'GET', path: '/settings/sunx-templates', auth: true, run: async (req, res) => skillsHandlers.handleSunxTemplatesGet(this.configIo, req, res) },
@@ -1627,12 +1627,12 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 2026-10-26 插件面：两级装载清单视图（loadEffectivePlugins 可视化，manifest/启用态/平台/装配
     // 摘要/语义键 config 逐行列示）+ settings 语义键 plugins.<id> 结构化写（含注释/畸形 409 引流
     // raw、原子写；root 在场成功后链重载——plugins 键随 settings 链生效语义）
-    { method: 'GET', path: '/settings/plugins', auth: true, run: async (req, res) => this.handlePluginsGet(req, res) },
-    { method: 'PUT', path: '/settings/plugins', auth: true, run: (req, res) => this.handlePluginsPut(req, res) },
+    { method: 'GET', path: '/settings/plugins', auth: true, run: async (req, res) => configHandlers.handlePluginsGet(this.configIo, req, res) },
+    { method: 'PUT', path: '/settings/plugins', auth: true, run: (req, res) => configHandlers.handlePluginsPut(this.configIo, req, res) },
     // Task 16 providers/permissions 结构化编辑收口：单条目操作端点（handler 薄封装 catalog 写面，
     // CatalogWriteError→409+hint 沿 mcp/op 同映射；providers 写后链重载——env/模型清单随 settings 链
     // 生效；permissions 装配期语义不 reload；config-changed 帧由写内 notify 直发）
-    { method: 'PUT', path: '/settings/providers/op', auth: true, run: (req, res) => this.handleProvidersOp(req, res) },
+    { method: 'PUT', path: '/settings/providers/op', auth: true, run: (req, res) => configHandlers.handleProvidersOp(this.configIo, req, res) },
     // 提供方连通探测(2026-11-17 用户裁定「模型列表加测试链接图标」):GET {baseUrl}/models,零 token
     { method: 'POST', path: '/settings/providers/probe', auth: true, run: async (req, res) => configHandlers.handleProvidersProbe(this.configIo, req, res) },
     // 单模型配置实测(2026-12-11 用户裁定):模型名/上下文/JSON 参数/图片多模态,首个异常回执进 toast
@@ -1640,11 +1640,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 桌面语音输入(2026-12-05):录音 base64 → 厂商 /audio/transcriptions 代理(transcribe.ts 单点;
     // 密钥恒 daemon 侧出站零回显;配置=语义键 transcribeProvider/transcribeModel)
     { method: 'POST', path: '/transcribe', auth: true, run: async (req, res) => this.handleTranscribe(req, res) },
-    { method: 'PUT', path: '/settings/permissions/op', auth: true, run: (req, res) => this.handlePermissionsOp(req, res) },
+    { method: 'PUT', path: '/settings/permissions/op', auth: true, run: (req, res) => configHandlers.handlePermissionsOp(this.configIo, req, res) },
     // 通道面（channels Task 9，spec §2/§8.3）：/settings/channels 结构化键写面（全局豁免单档——
     // 带 root 400/warnings 非空 400；写后 applyConfigs 热生效 + config-changed 直发，configIo 薄委托）
     // + /channels 运维面（健康快照/dry-run 测试/绑定读写/聊天域会话枚举——channelsHandlerIo 薄委托）
-    { method: 'GET', path: '/settings/channels', auth: true, run: async (_req, res) => this.handleChannelsGet(res) },
+    { method: 'GET', path: '/settings/channels', auth: true, run: async (_req, res) => configHandlers.handleChannelsGet(this.configIo, res) },
     { method: 'PUT', path: '/settings/channels', auth: true, run: (req, res) => this.handleChannelsPut(req, res) },
     { method: 'GET', path: '/channels', auth: true, run: async (_req, res) => channelsHandlers.handleChannelsList(this.channelsHandlerIo, res) },
     // 快速创建（2026-11-29 用户裁定「扫码创建应用,预置好权限,通过后直接使用,默认快速创建」）:
@@ -1912,107 +1912,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     return session;
   }
 
-  /** POST /session/new {root, mode?}（spec §4.1）：root 必填（无 root 400+迁移提示——旧裸软重置语义让位
-   *  /session/:id/reset）；可选 mode:'acceptEdits' 透传 createSession（G4 补面：HTTP 建 acceptEdits 会话——CLI
-   *  --manual 只作用预选会话,无此面 e2e/客户端无法经 HTTP 装配 acceptEdits;其余值含缺省 = full-access 零变化）；
-   *  createSession 单点（存在性/目录校验 INVALID_ARG → 400）→ 200 {ok,sessionId} */
-
-  /** submit 处理（会话维 + 裸别名共用）：goal 非空 string 校验 → 会话 run 锁（409 拒二次提交）→
-   *  202 即回（受理面；run 异步收束细节见 SessionRuntime.submit） */
-
-  /** interrupt 处理：无在跑 run 409；中止信号发出即 200（run 以 stopReason=interrupted 收束后清锁）。
-   *  G4 裁定 3：中止后该会话全部未决挂起以 deny/dismissed 回填并清表——asker promise 不回填则被中止
-   *  run 永不收束（僵尸 run） */
-
-  /** steer 处理（G3）：text 非空 string 校验（空白串与 enqueue 的 trim-忽略口径一致前置拒——静默
-   *  no-op 的 200 比显式 400 更糟）→ 入该会话 steering → 恒 200 {ok:true}，无 409 分径（裁定：
-   *  steering 非独占面，排队语义即承诺） */
-
-  /** reset 处理（旧 /session/new 软重置语义迁入）：中止在跑 run + 换新运行时 + 清投影/转录/缓冲，
-   *  200 {ok:true}（语义面见 SessionRuntime.reset）。G4：中止前该会话挂起回填（deny/dismissed——
-   *  同 interrupt 裁定 3，防僵尸 asker promise 拖住被中止 run）；收尾广播 `{kind:'reset', sessionId}`
-   *  通知帧（裁定 7：GUI 清本地投影重播种；无 seq，不入单调序列） */
-
-  /** POST /approval/:pid {decision}（G4）：挂起表命中且 kind 对 → resolve + notice 事件帧（经该会话
-   *  pump，转录可见）+ 200 {ok:true}；未知 pid / 已决（重复回执）/ kind 不符（ask 挂起错打 approval
-   *  端点）统一 404；decision 非法字面 400（ApprovalDecision = 'allow'|'always'|'deny'） */
-
-  /** POST /ask/:pid/reply {answer}（G4）：同构 approval 回执——AskUserAnswer 三态载荷校验（400）→
-   *  命中且 kind 对 resolve + notice（`ask <pid> answered`）+ 200；未知/已决/kind 不符 404 */
-
-  /** snapshot 处理：会话快照单点（载荷形态见 SessionRuntime.snapshotResponse）。G5 增挂起段——
-   *  daemon 侧合并（snapshotResponse 保持 session 内聚不持挂起表）：本会话过滤（entry.sessionId）
-   *  → [{pid, kind, req}]（G7 增 req=挂起表 entry.req 直序列化——连接层 pid 去重拦了重连重发帧，
-   *  snapshot.pending 是 GUI 刷新/reseed 后卡内容的唯一来源），跨会话卡恢复（GUI 刷新/重连后重放
-   *  挂起面）的基座 */
-  /** POST /session/:id/title {text}(G10-C7):模型一次性总结会话标题(≤20 字,只回标题本身);
-   *  无状态不落盘——标题缓存与编辑态由客户端 localStorage 承载;模型未接线/调用失败 503 降级 */
-
-  /** 会话 id 形验（旁车文件名面）：newSessionId 产物字符集（时间戳+随机尾/attach journal id 同源），
-   *  拒路径序列——旁车按 id 拼 sessionsDir 路径，越界 id 不得穿透 */
-  /** POST /session/:id/btw {question}(G14.29 辅助问答,对标 Codex /side /btw):fork 整档旁路
-   *  (side 标记,列表滤除)+ 一次性隔离 runtime 跑一轮问答,reply 直接回执——主会话上下文零污染。
-   *  超时 180s 兜底;runtime 用完即弃(mcpClose 收口) */
-
-  /** POST /session/:id/rename {title}(G14.16 标题统一流)：旁车 <journalId>.meta.json 落盘——
-   *  键用 attachedJournalId(列表 listSessions 以 journal 档为行,rename 必须同键才可见)；
-   *  无档会话 409(空会话零落盘不变式不破——GUI 乐观上屏静默降级,首轮建档后再改即持久)。
-   *  title trim 非空、帽 80 字 */
-
-  /** GET /session/:id/title/get(G14.16)：旁车标题回读(重开回显;无档/无旁车 = 无自定义名,
-   *  title 缺省回空对象——客户端回落摘要,不当作错误) */
-
-  /** POST /workspace/create {name}|{path}(G10-C11):原生文件选择器确认后自动建项目。
-   *  name=浏览器态(showDirectoryPicker 只回名字):projectsRoot 下建 <name>/ 并初始化
-   *  data/sessions + data/workspace.json{root:<name> 目录};path=桌面壳态:注册该既有目录为
-   *  项目根(workspace.json 落 projectsRoot/<basename>/data)。同名/同根幂等返回既有行 */
-  /** POST /workspace/locate {token, roots?}(G14.69 原生选择定位):浏览器 File System Access
-   *  只回目录名不回路径——GUI 在用户所选目录写一枚标记文件,daemon 从各盘根 BFS 找同名标记文件,
-   *  所在目录即所选文件夹绝对路径。roots 覆写供测试/加速;超时/未找到回 path:null(GUI 回退自建浏览) */
-
-  /** POST /session/:id/rewind|fork {turn}(G10-C1d):1-based 轮锚点;不可变分档(branchFrom,源档零改动)。
-   *  rewind=本会话切到新档(attach 重播种,原时间线保留可 /resume);fork=新会话分叉,源会话不动 */
-
-  /** POST /session/:id/tier {tier} / …/effort {effort}(G10-C2b):per-run 覆盖,下一轮生效;
-   *  'default'/缺省字段=清除覆盖回缺省;非法值 400 */
-
-  /** POST /session/:id/model {model?: string}(G10-C1b):运行中模型切换,daemon 级共享切换器;
-   *  无切换器 409 not switchable / 未知 id 400 unknown model(不动现状) */
-
-  /** GET /session/:id/file?path=（G6 预览面，Files 页消费）：query path 必填（400）→ 会话解析
-   *  （未知 :id 404）→ path.resolve(session.root, path) 归一（相对/绝对均可）→ 判界（本会话
-   *  harness.safety 的路径判定面——insideTrustedRoots 单点，/diff 同口径）→ 越界 403 {path
-   *  outside trusted roots} → readFileBounded（G7 抽取共用：missing 404 / binary 415 / >512KB
-   *  截断 truncated:true）→ 200 {path, content, truncated?}。仅 GET（路由表 method 精确匹配） */
-
-  /** GET /session/:id/diff?callId=（G7 收口交接，Chat write/edit 展开/Files 消费）：快照族（write/edit）
-   *  调用的冻结前像 ↔ 冻结后像双内容（2026-11-11 用户裁定「不兼容旧会话，就是读快照」——写族落盘时
-   *  capture 已捕 pre-image、captureAfter 已把新内容落库挂 afterHash，查询面只读 blob 不读现盘：
-   *  同文件多刀写各自 before→after 互不漂移；无 afterHash 条目=无快照 404 不回退）。查询面现场核
-   *  结论——daemon 会话的影子快照 drain 仅在 dispose/reset（清单随 seal 落 journal），会话存续期内
-   *  sink 内存清单常驻：**run 中与 run 后均查内存实时可得**（blob 落盘 <dataDir>/sessions/_blobs/
-   *  <sha256> 即时可见）。callId → 调用对位：帧缓冲（512 环）内按序扫 tool-call 帧——首枚命中
-   *  callId 的帧即目标（text=注册名须在快照族 write/edit，payload.input.path 解析绝对路径）；
-   *  同路径此前快照族调用的位次=该次 pre-image 在 sink 清单的序（nthFor 按调用序对位，同路径
-   *  多次写各自取写前态）。响应 200 {path, oldContent?, newContent, truncated?}：oldContent=sink
-   *  pre-image blob（512KB 截断；新建写无 blob 缺场）；newContent=afterHash 后像 blob（utf8 截断
-   *  同水位）；truncated=任一侧截断。404 面：未知会话 / callId 无帧（含缓冲环已裁）/ 非快照族 /
-   *  无快照（root 外写不入清单 / 无 afterHash）/ 后像 blob 缺场 → {error:'no snapshot'}；400：
-   *  缺 callId。帧环裁剪的退化：目标帧若已被
-   *  环裁（>512 事件）即 404——GUI 退单列现内容（write 回执 input.content / edit 回执 old→new 串），
-   *  记档报告 */
-
-  /** GET /session/:id/tree?path=<rel>（G8b T4 目录树面，Files 页消费）：path 缺省 ''=会话 root →
-   *  判界样板同 /file（realPathOf 归一 ?? 字面兜底 → insideTrustedRoots，越界 403 恒定文案）→
-   *  statSync 跟随后实态（不存在 404 / 非目录 400）→ readdirSync withFileTypes 单层列举：IGNORED
-   *  名不枚举；symlink/junction 条目按跟随实态分型（dirent 对链接按链接本体分类——指向目录的
-   *  链接 isDirectory()=false，win32 junction 同理，须 statSync 校正；断链/竞态消失的条目跳过）；
-   *  排序=目录段先于文件段、同段 name 码点序；超 TREE_MAX_ENTRIES 截断+truncated:true →
-   *  200 {entries:[{name,kind:'dir'|'file'}],truncated?} */
-
-  /** POST /session/:id/attach {journalId}（T2）：journalId 非空 string 校验 → 未知 :id 404 →
-   *  attach 单点（INVALID_ARG→400 / INVALID_STATE→409）→ 200 {ok,sessionId}（并置激活） */
-
   /** POST /session/:id/delete（2026-10-21 受控删除，归档页/侧栏/命令消费）：双寻址同 archive——:id 命中
    *  注册表走运行时路径（缺 journal 404），否则视作 journalId，先做 attached-journal 兜底认领（终审
    *  F1：同 journal 在座的 daemon 会话——含 idle，顶栏归档后从归档页删即此形，归档页按 journalId
@@ -2222,10 +2121,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     }
   }
 
-  private handleSettingsGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    configHandlers.handleSettingsGet(this.configIo, req, res);
-  }
-
   /** POST /transcribe（2026-12-05 桌面语音输入）：录音 base64 → 厂商 /audio/transcriptions 代理。
    *  音频体量大（wav 16kHz≈32KB/s，上限 120s≈3.8MB → base64 ≈5MB），读体上限 16MB（图片随行
    *  32MB 同款放宽先例）；核心解析/出站在 serve/transcribe 单点（deps 注入可单测） */
@@ -2236,54 +2131,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       return;
     }
     await handleTranscribeRequest((r, status, body) => this.send(r, status, body), res, parsed.body);
-  }
-
-  private async handleSettingsPut(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    await configHandlers.handleSettingsPut(this.configIo, req, res);
-  }
-
-  private handleSettingsRawGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    configHandlers.handleSettingsRawGet(this.configIo, req, res);
-  }
-
-  private async handleSettingsRawPut(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    await configHandlers.handleSettingsRawPut(this.configIo, req, res);
-  }
-
-  private handleMcpGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    configHandlers.handleMcpGet(this.configIo, req, res);
-  }
-
-  private async handleMcpProbe(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    await configHandlers.handleMcpProbe(this.configIo, req, res);
-  }
-
-  private async handleMcpPut(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    await configHandlers.handleMcpPut(this.configIo, req, res);
-  }
-
-  private async handleMcpOp(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    await configHandlers.handleMcpOp(this.configIo, req, res);
-  }
-
-  private async handleProvidersOp(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    await configHandlers.handleProvidersOp(this.configIo, req, res);
-  }
-
-  private async handlePermissionsOp(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    await configHandlers.handlePermissionsOp(this.configIo, req, res);
-  }
-
-  private handlePluginsGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    configHandlers.handlePluginsGet(this.configIo, req, res);
-  }
-
-  private async handlePluginsPut(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    await configHandlers.handlePluginsPut(this.configIo, req, res);
-  }
-
-  private handleChannelsGet(res: http.ServerResponse): void {
-    configHandlers.handleChannelsGet(this.configIo, res);
   }
 
   /** PUT /settings/channels 收尾注入（channels Task 9）：写盘成功后 channelsEngine.applyConfigs 热生效
@@ -2311,30 +2158,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       this.watcher.suppress('settings', 'global', null);
       this.broadcastFrame({ kind: 'config-changed', resource: 'settings', scope: 'global', root: null });
     });
-  }
-
-  private handleAgentsGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    configHandlers.handleAgentsGet(this.configIo, req, res);
-  }
-
-  private async handleAgentsPut(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    await configHandlers.handleAgentsPut(this.configIo, req, res);
-  }
-
-  private handleAgentsBodyGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    configHandlers.handleAgentsBodyGet(this.configIo, req, res);
-  }
-
-  private handleTeamsGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    configHandlers.handleTeamsGet(this.configIo, req, res);
-  }
-
-  private async handleTeamsPut(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    await configHandlers.handleTeamsPut(this.configIo, req, res);
-  }
-
-  private handleTeamsBodyGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    configHandlers.handleTeamsBodyGet(this.configIo, req, res);
   }
 
   private handleMemoryStatsGet(req: http.IncomingMessage, res: http.ServerResponse): void {
@@ -2826,6 +2649,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
   /** GET /models:全局模型清单(ModelSwitcher choices;单模型装配=空列) */
+  /** POST /session/:id/model {model?: string}(G10-C1b):运行中模型切换,daemon 级共享切换器;
+   *  无切换器 409 not switchable / 未知 id 400 unknown model(不动现状) */
   private handleModels(res: http.ServerResponse): void {
     const sw = this.model instanceof ModelSwitcher ? this.model : undefined;
     this.send(res, 200, { choices: (sw?.choices() ?? []).map((c) => ({ id: c.id, model: c.model })) });

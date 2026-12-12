@@ -51,6 +51,9 @@ export interface WorkspaceHandlerIo {
   channelRoots?(): Array<{ id: string; name: string; platform: string; root?: string }>;
 }
 
+/** POST /workspace/locate {token, roots?}(G14.69 原生选择定位):浏览器 File System Access
+ *  只回目录名不回路径——GUI 在用户所选目录写一枚标记文件,daemon 从各盘根 BFS 找同名标记文件,
+ *  所在目录即所选文件夹绝对路径。roots 覆写供测试/加速;超时/未找到回 path:null(GUI 回退自建浏览) */
 export async function handleWorkspaceLocate(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
@@ -108,6 +111,10 @@ async function walkForMarker(roots: string[], token: string, capMs: number): Pro
   return null;
 }
 
+/** POST /workspace/create {name}|{path}(G10-C11):原生文件选择器确认后自动建项目。
+ *  name=浏览器态(showDirectoryPicker 只回名字):projectsRoot 下建 <name>/ 并初始化
+ *  data/sessions + data/workspace.json{root:<name> 目录};path=桌面壳态:注册该既有目录为
+ *  项目根(workspace.json 落 projectsRoot/<basename>/data)。同名/同根幂等返回既有行 */
 export async function handleWorkspaceCreate(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });

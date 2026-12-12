@@ -65,6 +65,8 @@ import { createWorktree, randomWorktreeName } from '../harness/worktree';
 /** submit/steer 携图请求的 body 上限：8 张 × 单张上限 × JSON 转义余量 */
 const MAX_IMAGE_BODY_BYTES = 32 * 1024 * 1024;
 
+/** submit 处理（会话维 + 裸别名共用）：goal 非空 string 校验 → 会话 run 锁（409 拒二次提交）→
+ *  202 即回（受理面；run 异步收束细节见 SessionRuntime.submit） */
 export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): Promise<void> {
   const parsed = await io.readJson(req, MAX_IMAGE_BODY_BYTES);
   if (!parsed.ok) {
@@ -116,6 +118,9 @@ export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessa
   io.send(res, 202, { ok: true });
 }
 
+/** interrupt 处理：无在跑 run 409；中止信号发出即 200（run 以 stopReason=interrupted 收束后清锁）。
+ *  G4 裁定 3：中止后该会话全部未决挂起以 deny/dismissed 回填并清表——asker promise 不回填则被中止
+ *  run 永不收束（僵尸 run） */
 export function handleInterrupt(io: SessionHandlerIo, res: http.ServerResponse, id: string | undefined): void {
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
@@ -128,6 +133,9 @@ export function handleInterrupt(io: SessionHandlerIo, res: http.ServerResponse, 
   io.send(res, 200, { ok: true });
 }
 
+/** steer 处理（G3）：text 非空 string 校验（空白串与 enqueue 的 trim-忽略口径一致前置拒——静默
+ *  no-op 的 200 比显式 400 更糟）→ 入该会话 steering → 恒 200 {ok:true}，无 409 分径（裁定：
+ *  steering 非独占面，排队语义即承诺） */
 export async function handleSteer(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): Promise<void> {
   const parsed = await io.readJson(req, MAX_IMAGE_BODY_BYTES);
   if (!parsed.ok) {
@@ -151,6 +159,10 @@ export async function handleSteer(io: SessionHandlerIo, req: http.IncomingMessag
   io.send(res, 200, { ok: true });
 }
 
+/** reset 处理（旧 /session/new 软重置语义迁入）：中止在跑 run + 换新运行时 + 清投影/转录/缓冲，
+ *  200 {ok:true}（语义面见 SessionRuntime.reset）。G4：中止前该会话挂起回填（deny/dismissed——
+ *  同 interrupt 裁定 3，防僵尸 asker promise 拖住被中止 run）；收尾广播 `{kind:'reset', sessionId}`
+ *  通知帧（裁定 7：GUI 清本地投影重播种；无 seq，不入单调序列） */
 export async function handleReset(io: SessionHandlerIo, res: http.ServerResponse, id: string | undefined): Promise<void> {
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
@@ -160,6 +172,8 @@ export async function handleReset(io: SessionHandlerIo, res: http.ServerResponse
   io.send(res, 200, { ok: true });
 }
 
+/** POST /session/:id/title {text}(G10-C7):模型一次性总结会话标题(≤20 字,只回标题本身);
+ *  无状态不落盘——标题缓存与编辑态由客户端 localStorage 承载;模型未接线/调用失败 503 降级 */
 export async function handleSessionTitle(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, _id: string): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
@@ -186,6 +200,10 @@ export async function handleSessionTitle(io: SessionHandlerIo, req: http.Incomin
   }
 }
 
+/** POST /session/:id/rename {title}(G14.16 标题统一流)：旁车 <journalId>.meta.json 落盘——
+ *  键用 attachedJournalId(列表 listSessions 以 journal 档为行,rename 必须同键才可见)；
+ *  无档会话 409(空会话零落盘不变式不破——GUI 乐观上屏静默降级,首轮建档后再改即持久)。
+ *  title trim 非空、帽 80 字 */
 export async function handleSessionRename(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   if (!validSessionId(id)) return io.send(res, 400, { error: 'invalid session id' });
   const parsed = await io.readJson(req);
@@ -237,6 +255,8 @@ export async function handleSessionGroup(io: SessionHandlerIo, req: http.Incomin
   io.send(res, 200, { ok: true, groupId: groupId.trim() });
 }
 
+/** GET /session/:id/title/get(G14.16)：旁车标题回读(重开回显;无档/无旁车 = 无自定义名,
+ *  title 缺省回空对象——客户端回落摘要,不当作错误) */
 export function handleSessionTitleGet(io: SessionHandlerIo, res: http.ServerResponse, id: string): void {
   if (!validSessionId(id)) return io.send(res, 400, { error: 'invalid session id' });
   const session = io.sessions.get(id);
@@ -531,6 +551,8 @@ export async function handleSteerEdit(io: SessionHandlerIo, req: http.IncomingMe
   io.send(res, 200, { ok: true });
 }
 
+/** POST /session/:id/tier {tier} / …/effort {effort}(G10-C2b):per-run 覆盖,下一轮生效;
+ *  'default'/缺省字段=清除覆盖回缺省;非法值 400 */
 export async function handleSessionTierEffort(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string, kind: 'tier' | 'effort'): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
@@ -649,6 +671,11 @@ export async function handleBoardStop(io: SessionHandlerIo, req: http.IncomingMe
   io.send(res, 200, { ok: true });
 }
 
+/** snapshot 处理：会话快照单点（载荷形态见 SessionRuntime.snapshotResponse）。G5 增挂起段——
+ *  daemon 侧合并（snapshotResponse 保持 session 内聚不持挂起表）：本会话过滤（entry.sessionId）
+ *  → [{pid, kind, req}]（G7 增 req=挂起表 entry.req 直序列化——连接层 pid 去重拦了重连重发帧，
+ *  snapshot.pending 是 GUI 刷新/reseed 后卡内容的唯一来源），跨会话卡恢复（GUI 刷新/重连后重放
+ *  挂起面）的基座 */
 export function handleSnapshot(io: SessionHandlerIo, res: http.ServerResponse, id: string | undefined, page?: import('../serve/session').SessionSnapshotPage): void {
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
@@ -656,6 +683,8 @@ export function handleSnapshot(io: SessionHandlerIo, res: http.ServerResponse, i
   io.send(res, 200, { ...session.snapshotResponse(page), pending: session.pendingSnapshot() });
 }
 
+/** POST /session/:id/attach {journalId}（T2）：journalId 非空 string 校验 → 未知 :id 404 →
+ *  attach 单点（INVALID_ARG→400 / INVALID_STATE→409）→ 200 {ok,sessionId}（并置激活） */
 export async function handleAttach(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) {
@@ -682,6 +711,10 @@ export async function handleAttach(io: SessionHandlerIo, req: http.IncomingMessa
   io.send(res, 200, { ok: true, sessionId: r.value.sessionId, root: r.value.root, ...(attached?.sessionKind !== undefined ? { kind: attached.sessionKind } : {}) });
 }
 
+/** POST /session/new {root, mode?}（spec §4.1）：root 必填（无 root 400+迁移提示——旧裸软重置语义让位
+ *  /session/:id/reset）；可选 mode:'acceptEdits' 透传 createSession（G4 补面：HTTP 建 acceptEdits 会话——CLI
+ *  --manual 只作用预选会话,无此面 e2e/客户端无法经 HTTP 装配 acceptEdits;其余值含缺省 = full-access 零变化）；
+ *  createSession 单点（存在性/目录校验 INVALID_ARG → 400）→ 200 {ok,sessionId} */
 export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) {
@@ -802,6 +835,9 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
   io.send(res, 200, { ok: true, sessionId: r.value.sessionId, ...(wtInfo !== undefined ? { worktree: wtInfo } : {}) });
 }
 
+/** POST /approval/:pid {decision}（G4）：挂起表命中且 kind 对 → resolve + notice 事件帧（经该会话
+ *  pump，转录可见）+ 200 {ok:true}；未知 pid / 已决（重复回执）/ kind 不符（ask 挂起错打 approval
+ *  端点）统一 404；decision 非法字面 400（ApprovalDecision = 'allow'|'always'|'deny'） */
 export async function handleApprovalReply(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, pid: string): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) {
@@ -821,6 +857,8 @@ export async function handleApprovalReply(io: SessionHandlerIo, req: http.Incomi
   io.send(res, 200, { ok: true });
 }
 
+/** POST /ask/:pid/reply {answer}（G4）：同构 approval 回执——AskUserAnswer 三态载荷校验（400）→
+ *  命中且 kind 对 resolve + notice（`ask <pid> answered`）+ 200；未知/已决/kind 不符 404 */
 export async function handleAskReply(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, pid: string): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) {
@@ -877,6 +915,9 @@ export async function handlePlanApprovalReply(io: SessionHandlerIo, req: http.In
   io.send(res, 200, { ok: true });
 }
 
+/** POST /session/:id/btw {question}(G14.29 辅助问答,对标 Codex /side /btw):fork 整档旁路
+ *  (side 标记,列表滤除)+ 一次性隔离 runtime 跑一轮问答,reply 直接回执——主会话上下文零污染。
+ *  超时 180s 兜底;runtime 用完即弃(mcpClose 收口) */
 export async function handleSessionBtw(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   if (!validSessionId(id)) return io.send(res, 400, { error: 'invalid session id' });
   const parsed = await io.readJson(req);
@@ -936,6 +977,8 @@ export function nextSideSeq(dataDir: string, srcId: string): number {
   return seq + 1;
 }
 
+/** POST /session/:id/rewind|fork {turn}(G10-C1d):1-based 轮锚点;不可变分档(branchFrom,源档零改动)。
+ *  rewind=本会话切到新档(attach 重播种,原时间线保留可 /resume);fork=新会话分叉,源会话不动 */
 export async function handleBranch(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string, kind: 'rewind' | 'fork'): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
