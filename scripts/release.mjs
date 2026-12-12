@@ -574,6 +574,11 @@ if (CHANNEL.kind === 'gh') {
   }
 }
 
+// 本地 tag 镜像补齐：Release 创建即远端自动建 tag（gh/API 两通道同语义），本机克隆恒落后一拍
+// （v1.0.0 实测：远端已打、发版本机 git tag -l 止于旧版）。尽力而为 fetch 补齐，失败不挡发版收尾
+// ——tag 权威面在远端，本地镜像随时 `git fetch --tags` 可补（D128）。
+run('git', ['fetch', '--force', 'origin', `refs/tags/${TAG}:refs/tags/${TAG}`], { allowFail: true });
+
 say('发布完成');
 console.log(`  Release 页：https://github.com/${REPO}/releases/tag/${TAG}`);
 console.log(`  TUI 安装命令：npm install -g ${DOWNLOAD_URL}`);

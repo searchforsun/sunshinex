@@ -273,7 +273,7 @@ GUI 规划选型唯一登记于 §12 组件选型表，不在此重复。
 | GUI 团队编排 | @xyflow/react + @dagrejs/dagre | 已引入 | `gui/src/tabs/TaskDag.tsx` |
 | GUI 桌面壳 | Electron | 已引入 | `shell/` 工作区包 |
 | GUI 壳工程化 | esbuild + electron-builder | 已引入 | 壳束构建与 NSIS 打包 |
-| GUI 文件监听 | chokidar | 规划选型 | 现行 30s 轮询+会话切换刷新 |
+| GUI 文件监听 | HTTP 轮询（自适应退避） | 定版·chokidar 不引入 | 变动面=GET /changes 轮询 10s→30s 封顶（`use-live-changes` 4B-2 退避）+会话切换/run 收尾/回焦/事件刷新；渲染进程无工作区 FS 面（远端 SSH 工作区无本地路径），改动源恒在 daemon 侧（D127 裁定） |
 | GUI 内嵌浏览器 | Electron `<webview>` | 已引入 | Web 标签真实页面；页签常驻池按座位+会话复合键常挂（poolKey 单点）、登录态按会话持久分区 `persist:sx-<浏览器键>`；收敛于 `gui/src/tabs/WebTab.tsx`+`WebTabPool.tsx` |
 | GUI 可选增强 | dockerode + tree-kill | 可选增强 | 容器化执行按需引入 |
 
