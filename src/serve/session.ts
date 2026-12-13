@@ -20,16 +20,15 @@ import type { SessionJournal, JournalEvent } from '../session/journal';
 import * as fs from 'fs';
 import type { SnapshotEntry } from '../session/journal';
 import { SessionKernel, type KernelEvent, type SteerItem } from '../session/kernel';
-import { kernelEventRows, reduceWakeScheduleRows, reducePendingRows } from '../session/seglog';
+import { kernelEventRows } from '../session/seglog';
 import type { SegRowLike, WakeScheduleRecord, PendingMaterial } from '../session/seglog';
 import type { KernelEntry } from '../session/entry';
-import { WakeController, WAKE_GOAL, toWakeRefs, buildScheduleWakeNotification, buildSessionRestoredNotification, SCHEDULE_WAKE_GOAL, RESTORED_WAKE_GOAL } from '../session/wake';
-import { boardTaskTitleOf, buildWakeNotice } from '../session/wake-host';
+import { WakeController, toWakeRefs, buildScheduleWakeNotification, buildSessionRestoredNotification } from '../session/wake';
+import { buildWakeNotice } from '../session/wake-host';
 import type { WakeTaskInput, RestoredInterrupted, RestoredMaterial } from '../session/wake';
 import { TimerController } from '../session/timer';
-import { forkDispatch } from '../harness/subagent';
 import { readSessionMeta, writeSessionMeta, sessionsDir, journalDisplayTitle } from '../session/journal';
-import { resolveRunWindow, reactorMaxStepsEnv, subagentTokenCapEnv } from '../config/termination-config';
+import { resolveRunWindow } from '../config/termination-config';
 import { derivePlanName, parseNumberedSteps, PLAN_MODE_NOTE } from '../harness/plan-flow';
 import type { PlanDecision } from '../harness/plan-flow';
 import { writePlanDoc } from '../session/journal';
@@ -42,6 +41,8 @@ import { suspendApprovalOn, suspendAskOn, awaitPlanApprovalOn, resolvePendingPla
 import { syncSessionStoresOn, hookJournalSinkOn, ensureBrowserKeyOn, ensureMintedWithBirthOn, ensureJournalMintedOn, ensureSunxBirthOn, persistSnapshotRowOn, shadowJournalEventsOn } from './session-journal';
 import { diffPreImageForOn, snapshotByCallOn, turnChangeForOn, artifactsAggregatedOn } from './session-snapshot';
 import { setTierOn, clearTierOn, setEffortOn, clearEffortOn, setModelOn, persistSelectionOn, scheduleCreateDefaultsOn, currentModelIdOn } from './session-selection';
+import { armScheduleOn, logScheduleRowOn, fireScheduledOn, rearmSchedulesOn, seedPendingMaterialsOn, pumpWakeNoticeOn, submitWakeOn, submitRestoredRoundOn } from './session-wake';
+import { boardTaskTitleOn, trackTodoEventOn, seedTodoBatchesOn, seedShadowOn, pullBoardFromHarnessOn, reconcileBoardWithHarnessOn, syncBoardStopToShadowOn } from './session-board';
 /** RunMeta 本体上收内核条目模型(src/session/entry,内核单点)——此处 type re-export 供既有消费方 */
 export type { RunMeta } from '../session/entry';
 /** snapshot 挂起段行类型随 D116 批2 迁 session-approval（挂起面单点）——此处 type re-export 供既有消费方 */
@@ -83,7 +84,8 @@ export interface SessionSnapshotPage {
 /** 会话 todo 批次行(快照载荷面):daemon 权威投影,GUI「待办」页签直显(不再仅靠转录派生)。
  *  2026-11-25「给待办一个标题参数」:title=模型自拟清单名,同标题跨轮更新归并为**同一待办**
  *  (key/ts=首写落定,updatedTs=最近更新);goal/userKey(用户气泡回链)退役 */
-interface SessionTodoBatch {
+/** todo 批次行（看板投影态）——导出 = 拆分件 session-board 消费（D126 批G;type-only 零运行时边） */
+export interface SessionTodoBatch {
   key: string;
   ts: number;
   /** 最近一次更新时刻(跨轮归并后就地推进;旧行缺省=ts) */
@@ -297,11 +299,11 @@ export class SessionRuntime {
   opts: SessionRuntimeOpts;
   /** 会话运行时本体（reset 时整体换新——软重置等价 /new：换 Harness 即换上下文链/沉淀管线/steering） */
   private runtimeImpl: KernelRuntime;
-  private current?: CurrentRun;
+  current?: CurrentRun;
   /** 轮收尾观察者（一次性；run finally 清空——定时任务执行记录）。finally 内 current 清位后同步回调 */
   private readonly runEndListeners = new Set<(info: RunEndInfo) => void>();
   /** 唤醒控制器（bg-wake spec §3）：登记/合批/续发单点；receipted 查 harness live 面（换铸后新实例同账本对象） */
-  private readonly wake = new WakeController({
+  readonly wake = new WakeController({
     busy: () => this.current !== undefined,
     receipted: (id) => this.runtimeImpl.harness.tasks.isReceipted(id),
     fire: (tasks) => this.submitWake(tasks),
@@ -311,47 +313,42 @@ export class SessionRuntime {
   /** 定时调度控制器（2026-11-15 sunx P2 Task 3）：会话级单活跃调度位——到点=fireScheduled 宿主接缝
    *  （组 notice+起轮/schedule_task 先派发，同一回调内完成）；busy 排队沿 WakeController 空闲判定模式。
    *  reset/reCast 换铸随 disposeRuntime reset()（句柄收口，WakeController 同纪律） */
-  private readonly timer = new TimerController({
+  readonly timer = new TimerController({
     busy: () => this.current !== undefined,
     fire: (rec, lateMs) => this.fireScheduled(rec, lateMs),
   });
   /** 定时调度 id 计数器（sched-<n>，会话内单调——机制行/回执寻址键；重启后 attach 重布防沿用档上 id 不重铸） */
-  private scheduleSeq = 0;
+  scheduleSeq = 0;
 
-  /** 工具 arm 接缝（harness opts.schedule 注入，仅 sunx 装配）：id 铸造+未触发态机制行落档+
-   *  被替换者终态行（回放面跳过的闸门——替换语义跨重启不复活旧调度） */
+  /** 定时/唤醒族薄委托（D126 批G 迁 session-wake——控制器与登记态在宿主,函数面迁出,文档随迁） */
   private armSchedule(input: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string } {
-    const id = `sched-${(this.scheduleSeq += 1)}`;
-    const prev = this.timer.scheduled;
-    this.armScheduleRecord({ ...input, id });
-    this.logScheduleRow({ ...input, id });
-    return { id, ...(prev !== undefined ? { replacedId: prev.id } : {}) };
+    return armScheduleOn(this, input);
   }
 
-  /** 调度位装配单点（工具 arm 与 attach 重布防共用）：先落被替换者终态行再换位——顺序保证
-   *  journal 扫描（按 id 末行）永远看到替换者已终结 */
-  private armScheduleRecord(rec: WakeScheduleRecord): void {
-    const prev = this.timer.scheduled;
-    if (prev !== undefined && prev.id !== rec.id) this.logScheduleRow({ ...prev, firedAt: Date.now() });
-    this.timer.arm(rec);
+  private fireScheduled(rec: WakeScheduleRecord, lateMs: number): boolean {
+    return fireScheduledOn(this, rec, lateMs);
   }
 
-  /** wake-schedule 机制行落档单点（runmeta 直写先例——arm 非内核转录事件，不经 kernelEventRows）：
-   *  尽力落档，写失败不影响运行面 */
-  private logScheduleRow(rec: WakeScheduleRecord): void {
-    try {
-      this.journal?.log({
-        t: 'wake-schedule',
-        id: rec.id,
-        fireAt: rec.fireAt,
-        note: rec.note,
-        ...(rec.taskSpec !== undefined ? { taskSpec: rec.taskSpec } : {}),
-        ...(rec.firedAt !== undefined ? { firedAt: rec.firedAt } : {}),
-      });
-    } catch {
-      // 尽力落档：机制行写失败不阻断调度运行面
-    }
+  rearmSchedules(rows: ReadonlyArray<SegRowLike>): void {
+    rearmSchedulesOn(this, rows);
   }
+
+  seedPendingMaterials(rows: ReadonlyArray<SegRowLike>): void {
+    seedPendingMaterialsOn(this, rows);
+  }
+
+  private pumpWakeNotice(md: string, payload: { wake?: unknown; schedule?: boolean; restored?: boolean }): void {
+    pumpWakeNoticeOn(this, md, payload);
+  }
+
+  private submitWake(tasks: WakeTaskInput[]): boolean {
+    return submitWakeOn(this, tasks);
+  }
+
+  submitRestoredRound(interrupted: ReadonlyArray<RestoredInterrupted>, materials: ReadonlyArray<PendingMaterial>): boolean {
+    return submitRestoredRoundOn(this, interrupted, materials);
+  }
+
 
   /** pending 机制行落档单点（2026-11-15 sunx P2 Task 4,wake-schedule 同先例——挂起非内核转录事件，
    *  不经 kernelEventRows）：suspend 入口落 pending-open、resolve/deny 出口落 pending-resolve。
@@ -366,58 +363,6 @@ export class SessionRuntime {
     }
   }
 
-  /** 到点回调（TimerController fire 接缝）：plan 武装态不受理（留位待下次轮收束——submitWake 同判定）
-   *  → 连续唤醒上限计入（触顶=调度终结[落终态行防重放重发]、放弃起轮——定时唤醒受同一防循环约束）
-   *  → schedule_task 先 fork 派发（dispatch fork 通道同款路径 forkDispatch 单点）→ 起定时唤醒轮
-   *  （submitWake 同管线：notice 携 schedule 标记+run 固定序）。受理才落终态行——回队/停机跨越
-   *  （R7）保持未触发态，重启重布防补发至多一次 */
-  private fireScheduled(rec: WakeScheduleRecord, lateMs: number): boolean {
-    if (this.planArmed()) return false;
-    if (!this.wake.consumeChain()) {
-      this.logScheduleRow({ ...rec, firedAt: Date.now() });
-      return true;
-    }
-    if (rec.taskSpec !== undefined) {
-      // schedule_task：先派发再起轮——同一回调内完成；派发失败不阻断唤醒轮（简报随 notice 正文可见）。
-      // 到点派发在 run 外（控制器空闲判定保证；防御式复读）：runner 预算源随 reactor run 起止挂/摘
-      // （reactor.ts attachParent），空闲期无源=INVALID_STATE——挂缺省预算（maxSteps 同 reactor 缺省
-      // 口径 reactorMaxStepsEnv ?? 400；tokenCap 同 SUNSHINEX_SUBAGENT_TOKEN_CAP 单点）后即摘：
-      // spawnBackground 同步捕获预算，子代随后自跑不依赖父源；在途 run 在场则不触碰其预算源
-      const runner = this.runtimeImpl.harness.runner;
-      const idle = this.current === undefined;
-      if (idle) {
-        const tokenCap = subagentTokenCapEnv();
-        runner.attachParent(() => ({ maxSteps: reactorMaxStepsEnv() ?? 400, ...(tokenCap !== undefined ? { tokenCap } : {}) }));
-      }
-      try {
-        forkDispatch(runner, { spec: rec.taskSpec, ...(rec.note !== '' ? { label: rec.note } : {}) });
-      } catch (e) {
-        console.error('[serve] scheduled dispatch failed:', e);
-      } finally {
-        if (idle) runner.detachParent();
-      }
-    }
-    const accepted = this.submit(SCHEDULE_WAKE_GOAL, undefined, { schedule: { note: rec.note, lateMs } }).ok;
-    if (accepted) this.logScheduleRow({ ...rec, firedAt: Date.now() });
-    return accepted;
-  }
-
-  /** attach 重布防（P2 Task 3，session-lifecycle.attachSessionIn 在 attachJournal 之后调用）：
-   *  journal wake-schedule 机制行回放——已触发（firedAt 终态行在场）跳过，未触发项 re-arm；
-   *  fireAt 已过（daemon 停机跨越）=R7 错过：到点即补发一次并在通知文注明延迟时长
-   *  （TimerController.arm 对过期 fireAt 延迟 0 异步即发，迟到时长现算）。多枚未触发档行按行序
-   *  逐枚入位（单活跃位替换语义，末行为准）。id 计数器随回放播种存档最大位（fix round 1）——
-   *  每实例 scheduleSeq 归零，不播种则重启后首铸 sched-1 必撞存档 id（by-id 末行映射遮蔽存档
-   *  审计史；撞存活调度时替换终态行守卫 prev.id!==rec.id 还会漏落终态行） */
-  rearmSchedules(rows: ReadonlyArray<SegRowLike>): void {
-    for (const rec of reduceWakeScheduleRows(rows)) {
-      const m = /^sched-(\d+)$/.exec(rec.id);
-      if (m !== null) this.scheduleSeq = Math.max(this.scheduleSeq, Number(m[1]));
-      if (rec.firedAt !== undefined) continue;
-      this.armScheduleRecord(rec);
-    }
-  }
-
   /** 恢复轮素材清单（2026-11-15 sunx P2 Task 4）：attach 回放产出——journal pending 机制行中**未决**
    *  （open 无 resolve 对位=daemon 重启蒸发的挂起）转成素材（问题原文+选项+askedBy 归因），由恢复后
    *  的 Sunx 在新 run 重新处理（Task 5 接线消费）。裁定 ②：**不复活 promise**——不重建挂起表、不重发
@@ -425,7 +370,7 @@ export class SessionRuntime {
    *  同产（行面/回放面普适）,素材消费（恢复轮 notice）限 sunx（Task 5 范围）。生命周期（裁定 3）：
    *  attach 时产出 → Task 5 恢复轮消费后 clearPendingMaterial 清空;幂等——素材由行推导非累加态,
    *  下一次 attach 前再重启则重产（seedPendingMaterials 整列替换） */
-  private pendingMaterials: PendingMaterial[] = [];
+  pendingMaterials: PendingMaterial[] = [];
 
   /** 素材清单外窥（Task 5 恢复轮 notice 消费接口；Task 4 移交义务清偿——返回类型收口
    *  ReadonlyArray,消费侧不可变） */
@@ -438,53 +383,6 @@ export class SessionRuntime {
     this.pendingMaterials = [];
   }
 
-  /** attach 回放单点（session-lifecycle.attachSessionIn 在 rearmSchedules 之后调用,同区并列）：
-   *  journal 全量行 → reducePendingRows → 未决素材整列替换（旧档无行=空列,行为不变;已决行仅审计
-   *  不入素材）。纯内存赋值零副作用——不 pump 不广播不落档 */
-  seedPendingMaterials(rows: ReadonlyArray<SegRowLike>): void {
-    this.pendingMaterials = reducePendingRows(rows).open;
-  }
-
-  /** 板任务名解析（daemon 侧板投影）：wake-host 单点委托，板投影来源（this.board.tasks）为宿主差异面 */
-  private boardTaskTitle(ledgerId: string): string | undefined {
-    return boardTaskTitleOf(ledgerId, this.board.tasks);
-  }
-
-  /** 唤醒 notice 落链单点（G2 收敛,2026-11-16）：宿主泵（帧缓冲+WS 广播+kernel.pump 全链——直调
-   *  kernel.pump 只落档不发帧,GUI live 收不到）+ 链尾 note。任务/定时/恢复三种唤醒轮共用 */
-  private pumpWakeNotice(md: string, payload: { wake?: unknown; schedule?: boolean; restored?: boolean }): void {
-    this.pump({ type: 'notice', text: md, payload, ts: Date.now() });
-    this.runtimeImpl.harness.context.appendChain([{ action: 'note', observation: md }]);
-  }
-
-  /** 唤醒轮入口（fire 接缝）：plan 武装态不受理（批次回队）；真 submit 双态收口，快照/统计/续发全共用 */
-  private submitWake(tasks: WakeTaskInput[]): boolean {
-    if (this.planArmed()) return false;
-    return this.submit(WAKE_GOAL, undefined, { tasks }).ok;
-  }
-
-
-  /**
-   * 恢复唤醒轮入口（R9,2026-11-15 sunx P2 Task 5）：session-lifecycle.attachSessionIn 全序收尾后
-   * 一次性 fire-and-forget 调用——专用 submitWake 变体第三员（notice→run 固定序同管线）。触发判定
-   * 在调用方（attach 序已有信息推导：板 init 自愈读面+台账孤儿 stopped 读面+挂起素材清单——零新增
-   * 生产状态）；本入口只管起轮纪律：
-   * - standard 会话零触发（裁定 4）——kind 守卫最前；
-   * - 计入连续唤醒上限（consumeChain——与任务/定时唤醒同账本,触顶 onLimit 由控制器发,本口静默弃）；
-   * - 消费口（裁定 3）：起跑成功即 clearPendingMaterial（素材单次消费——本实例语义;409 丢弃不清,
-   *   行推导幂等下次 attach 重产）;
-   * - busy 竞争用户优先（裁定 2）：恢复轮走 submit 单 run 锁,409（run 在途）即丢弃并落 skip notice
-   *   「recovery round skipped: session busy」——素材已入链可被下一轮自然消费,不做复杂排队。
-   */
-  submitRestoredRound(interrupted: ReadonlyArray<RestoredInterrupted>, materials: ReadonlyArray<PendingMaterial>): boolean {
-    if (this.sessionKind !== 'sunx') return false;
-    if (this.planArmed()) return false;
-    if (!this.wake.consumeChain()) return false;
-    const accepted = this.submit(RESTORED_WAKE_GOAL, undefined, { restored: { interrupted, materials } }).ok;
-    if (accepted) this.clearPendingMaterial();
-    else this.pump({ type: 'notice', text: 'recovery round skipped: session busy', ts: Date.now() });
-    return accepted;
-  }
   /** 事件环形缓冲（补发窗口）：pump/emitBypassFrame 单点写入，连接建立即逐会话补发；帧自带
    *  seq+sessionId。4B-2 定长环形实现（ringHead/ringCount 游标,写入 O(1)）——旧
    *  Array.push+shift 每次溢出搬移全窗(512 项),子智能体高频流下每帧 O(n)；回放面
@@ -498,8 +396,8 @@ export class SessionRuntime {
    *  公开 = 拆分件 session-journal shadowJournalEventsOn 水位读数消费（D116 批2） */
   lastSeqNum = 0;
   /** 影子投影（G2 snapshot 套件）：board/delegation 与 TUI session 同源纯件从同一事件流推导 */
-  private board: TaskBoardState = emptyBoard();
-  private delegations: Delegation[] = [];
+  board: TaskBoardState = emptyBoard();
+  delegations: Delegation[] = [];
   /** 会话内核转录（session-kernel spec §3,P2 接入）：pump 同源喂入,snapshot 的 messages 字段
    *  （reset 换新实例清空）。持久化 = v3 单档唯一写者：内核段级事件经 persistKernelEvent 落
    *  journal 行（seg/seg-update/run-open/truncate;chain/compact/runmeta 行为既有路径）——
@@ -522,7 +420,7 @@ export class SessionRuntime {
   /** 会话 todo 批次权威投影(2026-10-31 用户裁定「任务历史持久化可见」):attach 自 journal 全量行
    *  派生(seedTodoBatches)+live 随段级事件增量维护(trackTodoEvent)——内核环形窗 CAP 2000 之外的
    *  老批次只有档上有,GUI 转录派生面覆盖不到;快照载荷以此为准(不留旧 daemon 兼容面) */
-  private todoBatches: SessionTodoBatch[] = [];
+  todoBatches: SessionTodoBatch[] = [];
   /** fork 血缘读数缓存( lineage 随档不变,按 journalId 键控失效——换挂/轮转后重读) */
   private forkedFromCache: { jid: string; info: SessionSnapshot['forkedFrom'] } | null = null;
   /** attach/出生挂载的会话日志（T2）：在场即链行续落（context.onContextChange 订阅）与 teardown seal；
@@ -547,7 +445,7 @@ export class SessionRuntime {
   private activeGoal = '';
 
   /** arm 判定单点：mode==='plan' 即 armed——下条提交走 read-only 覆盖+计划提示 note（纪律档强制先规划） */
-  private planArmed(): boolean {
+  planArmed(): boolean {
     return this.currentMode === 'plan';
   }
 
@@ -682,142 +580,35 @@ export class SessionRuntime {
     this.trackTodoEvent(ev);
   }
 
-  /** todo 批次 live 增量(权威投影维护面):todo_write 工具段=按**标题**归并(2026-11-25:
-   *  同标题跨轮更新=同一待办,首写 key/ts 不漂,updatedTs 推进;无标题退签名归并,旧行为) */
+  /** 看板/影子族薄委托（D126 批G 迁 session-board——投影态与帧道在宿主,函数面迁出,文档随迁） */
+  private boardTaskTitle(ledgerId: string): string | undefined {
+    return boardTaskTitleOn(this, ledgerId);
+  }
+
   private trackTodoEvent(ev: KernelEvent): void {
-    if (ev.t !== 'seg-open') return;
-    const en = ev.entry;
-    if (en.kind !== 'tool' || en.name !== 'todo_write') return;
-    const rawInput = en.input as { todos?: unknown; title?: unknown } | undefined;
-    const arr = rawInput !== undefined && Array.isArray(rawInput.todos) ? rawInput.todos : [];
-    const title = typeof rawInput?.title === 'string' ? rawInput.title.trim() : '';
-    const items = arr
-      .map((o) => {
-        const x = (o ?? {}) as { text?: unknown; status?: unknown };
-        const text = typeof x.text === 'string' ? x.text : '';
-        const status: SessionTodoBatch['items'][number]['status'] = x.status === 'completed' ? 'completed' : x.status === 'in_progress' ? 'in_progress' : 'pending';
-        return { text, status };
-      })
-      .filter((x) => x.text !== '');
-    if (items.length === 0) return;
-    // 归并键:标题优先(模型改写条目措辞也收敛同一待办);无标题退条目签名(旧行为)
-    const groupOf = (b: SessionTodoBatch): string => (b.title !== undefined ? `t:${b.title}` : `s:${b.items.map((i) => i.text).join('|')}`);
-    const mine = title !== '' ? `t:${title}` : `s:${items.map((i) => i.text).join('|')}`;
-    const idx = this.todoBatches.findIndex((b) => groupOf(b) === mine);
-    if (idx >= 0) this.todoBatches[idx] = { ...this.todoBatches[idx], updatedTs: en.ts, items };
-    else this.todoBatches.push({ key: `t${en.seq}`, ts: en.ts, updatedTs: en.ts, ...(title !== '' ? { title } : {}), items });
+    trackTodoEventOn(this, ev);
   }
 
-  /** journal 全量行 → todo 批次(attach 播种单点,2026-10-31 用户裁定「任务历史持久化可见」):
-   *  todo_write tool 行按**标题**归并(2026-11-25:同标题跨轮=同一待办,首写 key/ts/updatedTs 落定;
-   *  无标题退条目签名,旧行为),ts 正序。坏行字段缺省回落逐行跳过 */
   seedTodoBatches(rows: ReadonlyArray<SegRowLike>): void {
-    for (const row of rows) {
-      if (row.t !== 'seg') continue;
-      const kind = typeof row.kind === 'string' ? row.kind : undefined;
-      if (kind !== 'tool') continue;
-      const name = typeof row.name === 'string' ? row.name : undefined;
-      const seq = typeof row.seq === 'number' ? row.seq : undefined;
-      if (name !== 'todo_write' || seq === undefined) continue;
-      const input = row.input !== undefined && typeof row.input === 'object' && row.input !== null ? (row.input as { todos?: unknown; title?: unknown }) : undefined;
-      const arr = input !== undefined && Array.isArray(input.todos) ? input.todos : [];
-      const title = typeof input?.title === 'string' ? input.title.trim() : '';
-      const items = arr
-        .map((o) => {
-          const x = (o ?? {}) as { text?: unknown; status?: unknown };
-          const text = typeof x.text === 'string' ? x.text : '';
-          const status: SessionTodoBatch['items'][number]['status'] = x.status === 'completed' ? 'completed' : x.status === 'in_progress' ? 'in_progress' : 'pending';
-          return { text, status };
-        })
-        .filter((x) => x.text !== '');
-      if (items.length === 0) continue;
-      const batch: SessionTodoBatch = { key: `t${seq}`, ts: typeof row.ts === 'number' ? row.ts : 0, updatedTs: typeof row.ts === 'number' ? row.ts : 0, ...(title !== '' ? { title } : {}), items };
-      const idx = this.todoBatches.findIndex((b) => b.key === batch.key);
-      if (idx >= 0) this.todoBatches[idx] = batch;
-      else this.todoBatches.push(batch);
-    }
-    // 2026-11-25:同标题(同一份待办)合并保留**首写** key/ts(唯一 id 稳定,创建时间=首写
-    // 时刻),条目与 updatedTs 取最新——与 live 路径同口径;无标题退签名归并(旧行为)
-    const groupOf = (b: SessionTodoBatch): string => (b.title !== undefined ? `t:${b.title}` : `s:${b.items.map((i) => i.text).join('|')}`);
-    const byGroup = new Map<string, SessionTodoBatch>();
-    for (const b of [...this.todoBatches].sort((a, b) => (a.updatedTs ?? a.ts) - (b.updatedTs ?? b.ts))) {
-      const g = groupOf(b);
-      const prev = byGroup.get(g);
-      byGroup.set(g, prev !== undefined ? { ...prev, updatedTs: b.updatedTs ?? b.ts, items: b.items } : b);
-    }
-    this.todoBatches = [...byGroup.values()].sort((a, b) => a.ts - b.ts);
+    seedTodoBatchesOn(this, rows);
   }
 
-  /** attach 回种(G14.2xx 内核层落库):journal 影子行折叠回影子投影——board/delegation 行经翻译
-   *  折叠(快照即恢复,重启/重连/换渲染层不再空板空委派);subagent 行以**帧重放**交还渲染层
-   *  (agent 页签的聚合面从帧重建,与实时流同一消费通道)。daemon.attach 序在 kernelSeed 后调用 */
   seedShadow(events: ReadonlyArray<JournalEvent>): void {
-    for (const row of events) {
-      if (row.t === 'board') {
-        // 旧写面(serve 级短暂窗口)ev 键兼容:同义原始事件二取一;缺一跳过(坏行不得炸 attach)
-        const raw = (row as { e?: SessionEvent }).e ?? (row as { ev?: SessionEvent }).ev;
-        if (raw === undefined) continue;
-        const bev = boardEventFrom(raw);
-        if (bev !== undefined) this.board = applyBoardEvent(this.board, bev);
-      } else if (row.t === 'delegation') {
-        this.delegations = applyDelegation(this.delegations, row.e);
-      } else if (row.t === 'subagent') {
-        this.emitShadowFrame(row.e);
-      }
-    }
+    seedShadowOn(this, events);
   }
 
-  /**
-   * attachJournal 收养 TeamStore 后:GUI 影子板改以物理板快照为权威——journal 影子回放缺
-   * artifact.durationMs(旧 emit 未带)且与盘面 createdAt 偶发不一致;物理板 event sourcing
-   * 含完整 createdAt/耗时,重启后任务/编排时间面同源。盘空则保留 seedShadow 板(旧档兜底)。
-   */
   pullBoardFromHarness(): void {
-    const physical = this.runtimeImpl.harness.taskboard.snapshot();
-    if (Object.keys(physical.tasks).length === 0) return;
-    this.board = physical;
+    pullBoardFromHarnessOn(this);
   }
 
-  /**
-   * attach 后板投影对齐:Harness TaskBoard.init 已把打开态自愈为 cancelled,但 seedShadow 会从
-   * journal 回放旧 running/pending 盖回影子板——GUI 出现不可停孤儿(物理板已终态、stop 幂等无事件)。
-   * 物理板为生命周期权威:影子打开态跟 harness 对齐,差异经 pump 落档+广播。
-   */
   reconcileBoardWithHarness(): void {
-    const physical = this.runtimeImpl.harness.taskboard;
-    const auth = physical.snapshot().tasks;
-    for (const task of Object.values(this.board.tasks)) {
-      if (task.status !== 'pending' && task.status !== 'running') continue;
-      const live = auth[task.id];
-      // harness 仍打开 → stopTask 发事件经 onEvent→pump 同步影子
-      if (live !== undefined && (live.status === 'pending' || live.status === 'running')) {
-        physical.stopTask(task.id);
-        continue;
-      }
-      // harness 已终态(或缺失):影子单独补 cancelled,落档防下次 attach 再孤儿
-      const from = task.status;
-      const note = from === 'running'
-        ? 'interrupted by restart (execution lost — recreate the task if needed)'
-        : 'no live executors after restart — recreate the task if needed';
-      this.pump({
-        type: 'task-status-changed',
-        ts: Date.now(),
-        payload: { taskId: task.id, from, status: 'cancelled', note },
-      });
-    }
+    reconcileBoardWithHarnessOn(this);
   }
 
-  /** 板停后影子同步:物理板已终态时 stopBoardTask 不发事件——影子若仍打开则补 pump cancelled */
   syncBoardStopToShadow(taskId: string): void {
-    const task = this.board.tasks[taskId];
-    if (task === undefined) return;
-    if (task.status !== 'pending' && task.status !== 'running') return;
-    this.pump({
-      type: 'task-status-changed',
-      ts: Date.now(),
-      payload: { taskId, from: task.status, status: 'cancelled', note: 'stopped' },
-    });
+    syncBoardStopToShadowOn(this, taskId);
   }
+
 
   /** 环窗写入单点（O(1)）：写槽→head 环进→计数至帽不再涨（最老帧被覆写） */
   private ringPush(frame: EventFrame): void {
@@ -841,7 +632,7 @@ export class SessionRuntime {
 
   /** 子智能体影子帧重放:journal 里的子智能体事件按新 seq 回灌帧缓冲+广播,
    *  GUI agent 页签的聚合面从帧重建(实时流同一消费通道) */
-  private emitShadowFrame(e: SessionEvent): void {
+  emitShadowFrame(e: SessionEvent): void {
     this.emitBypassFrame(e);
   }
 
@@ -1650,7 +1441,7 @@ ${this.sessionCharter ?? ''}` }
     // 挂起位落 firedAt 终态行（镜像 fireScheduled 链上限路径写法；与挂起面 denyPlanPendings 落
     // resolve 行同对称处理），回放面（rearmSchedules 的 firedAt 在场跳过闸门）即不再重布防
     const discarded = this.timer.scheduled;
-    if (discarded !== undefined) this.logScheduleRow({ ...discarded, firedAt: Date.now() });
+    if (discarded !== undefined) logScheduleRowOn(this, { ...discarded, firedAt: Date.now() });
     if (this.journal !== undefined) {
       hookJournalSinkOn(this);
       syncSessionStoresOn(this);
