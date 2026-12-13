@@ -42,6 +42,7 @@ import { setOnCatalogWrite } from '../catalog/io';
 import { userConfigDir } from '../config/env';
 import * as configHandlers from './config-handlers';
 import * as skillsHandlers from './config-handlers.skills';
+import * as providersHandlers from './config-handlers.providers';
 import type { ConfigHandlerIo } from './config-handlers';
 import { findJournalOwner, findSunxJournalOwner, findChannelsJournalOwner, validSessionId } from './session-handlers';
 import * as sessionHandlers from './session-handlers';
@@ -1448,11 +1449,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // Task 16 providers/permissions 结构化编辑收口：单条目操作端点（handler 薄封装 catalog 写面，
     // CatalogWriteError→409+hint 沿 mcp/op 同映射；providers 写后链重载——env/模型清单随 settings 链
     // 生效；permissions 装配期语义不 reload；config-changed 帧由写内 notify 直发）
-    { method: 'PUT', path: '/settings/providers/op', auth: true, run: (req, res) => configHandlers.handleProvidersOp(this.configIo, req, res) },
+    { method: 'PUT', path: '/settings/providers/op', auth: true, run: (req, res) => providersHandlers.handleProvidersOp(this.configIo, req, res) },
     // 提供方连通探测(2026-11-17 用户裁定「模型列表加测试链接图标」):GET {baseUrl}/models,零 token
-    { method: 'POST', path: '/settings/providers/probe', auth: true, run: async (req, res) => configHandlers.handleProvidersProbe(this.configIo, req, res) },
+    { method: 'POST', path: '/settings/providers/probe', auth: true, run: async (req, res) => providersHandlers.handleProvidersProbe(this.configIo, req, res) },
     // 单模型配置实测(2026-12-11 用户裁定):模型名/上下文/JSON 参数/图片多模态,首个异常回执进 toast
-    { method: 'POST', path: '/settings/providers/model-test', auth: true, run: async (req, res) => configHandlers.handleProvidersModelTest(this.configIo, req, res) },
+    { method: 'POST', path: '/settings/providers/model-test', auth: true, run: async (req, res) => providersHandlers.handleProvidersModelTest(this.configIo, req, res) },
     // 桌面语音输入(2026-12-05):录音 base64 → 厂商 /audio/transcriptions 代理(transcribe.ts 单点;
     // 密钥恒 daemon 侧出站零回显;配置=语义键 transcribeProvider/transcribeModel)
     { method: 'POST', path: '/transcribe', auth: true, run: async (req, res) => this.handleTranscribe(req, res) },
