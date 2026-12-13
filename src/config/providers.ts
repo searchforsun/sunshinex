@@ -104,6 +104,31 @@ interface ParsedProviders {
   warnings: string[];
 }
 
+/** 可选布尔字段（缺省=undefined;非布尔告警忽略——标注值坏不连坐本体,源级/模型级同纪律,H·轻观察字段链收束单点） */
+function optBool(v: unknown, warnMsg: string, warnings: string[]): boolean | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v === 'boolean') return v;
+  warnings.push(warnMsg);
+  return undefined;
+}
+
+/** 可选正数字段（有限正数;非法告警忽略——窗口/预算只是请求参数,跳过整个模型反而过罚） */
+function optPositive(v: unknown, warnMsg: string, warnings: string[]): number | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
+  warnings.push(warnMsg);
+  return undefined;
+}
+
+/** 可选 effort 枚举字段（parseEffort 单点;非法告警忽略） */
+function optEffort(v: unknown, warnMsg: string, warnings: string[]): ReasoningEffort | undefined {
+  if (v === undefined) return undefined;
+  const parsed = parseEffort(typeof v === 'string' ? v : undefined);
+  if (parsed !== undefined) return parsed;
+  warnings.push(warnMsg);
+  return undefined;
+}
+
 /**
  * 单级 providers 键解析（全量内点）：`[{ "name", "baseUrl", "contextWindow?", "reasoningEffort?", "supportsImages?", "models": [{ "model", "contextWindow?", "reasoningEffort?", "supportsImages?", "tier?" }] }]`
  * 一次遍历同产源级分组（ParsedProviderEntry 去 origin 的中间形——两级来源归因由 loadProvidersFull
@@ -150,40 +175,11 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
     // 空 models 允许保留(2026-11-17 用户裁定「先创建 provider,再在卡片里添加模型」):条目在设置页
     // 可见可补模型,不产 choices(/model 不可见)——此前「空 models 即非法跳过」使加模型前的源不可编辑
     // 源启停（默认开）：非布尔告警忽略按启用处理（标注值坏不连坐源本体，supportsImages 同纪律）
-    let providerEnabled: boolean | undefined;
-    if (e.enabled !== undefined) {
-      if (typeof e.enabled === 'boolean') {
-        providerEnabled = e.enabled;
-      } else {
-        warnings.push(`settings.json providers.${name} enabled 须为布尔（${origin}），已忽略`);
-      }
-    }
-    // 源级缺省（该源各模型的回退值）：非法值告警忽略
-    let providerWindow: number | undefined;
-    if (e.contextWindow !== undefined) {
-      if (typeof e.contextWindow === 'number' && Number.isFinite(e.contextWindow) && e.contextWindow > 0) {
-        providerWindow = e.contextWindow;
-      } else {
-        warnings.push(`settings.json providers.${name} contextWindow 须为正数（${origin}），已忽略`);
-      }
-    }
-    let providerEffort: ReasoningEffort | undefined;
-    if (e.reasoningEffort !== undefined) {
-      const parsed = parseEffort(typeof e.reasoningEffort === 'string' ? e.reasoningEffort : undefined);
-      if (parsed !== undefined) {
-        providerEffort = parsed;
-      } else {
-        warnings.push(`settings.json providers.${name} reasoningEffort 须为 ${EFFORT_ORDER.join('|')}（${origin}），已忽略`);
-      }
-    }
-    let providerImages: boolean | undefined;
-    if (e.supportsImages !== undefined) {
-      if (typeof e.supportsImages === 'boolean') {
-        providerImages = e.supportsImages;
-      } else {
-        warnings.push(`settings.json providers.${name} supportsImages 须为布尔（${origin}），已忽略`);
-      }
-    }
+    const providerEnabled = optBool(e.enabled, `settings.json providers.${name} enabled 须为布尔（${origin}），已忽略`, warnings);
+    // 源级缺省（该源各模型的回退值）：非法值告警忽略——三链收 opt* 单点（H·轻观察字段链收束）
+    const providerWindow = optPositive(e.contextWindow, `settings.json providers.${name} contextWindow 须为正数（${origin}），已忽略`, warnings);
+    const providerEffort = optEffort(e.reasoningEffort, `settings.json providers.${name} reasoningEffort 须为 ${EFFORT_ORDER.join('|')}（${origin}），已忽略`, warnings);
+    const providerImages = optBool(e.supportsImages, `settings.json providers.${name} supportsImages 须为布尔（${origin}），已忽略`, warnings);
     // 源级分组先于 models 遍历入列（引用共享）：条目全坏该源仍以 models:[] 留列（文件结构如实镜像）
     const models: ParsedProviderEntry['models'] = [];
     // 条目内联密钥（内联裁定）：串 trim 后 1..2000 收口；空串=缺席；非串/超长 warning 跳字段
@@ -237,49 +233,12 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
         model = typeof o.model === 'string' ? o.model.trim() : undefined;
         // 显示名称(2026-11-17 用户裁定「模型标识是传参,另加显示名称」):仅展示用,不与 model 混
         itemDisplay = typeof o.displayName === 'string' && o.displayName.trim() !== '' ? o.displayName.trim() : undefined;
-        if (o.enabled !== undefined) {
-          if (typeof o.enabled === 'boolean') {
-            itemEnabled = o.enabled;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 enabled 须为布尔（${origin}），已忽略`);
-          }
-        }
-        if (o.contextWindow !== undefined) {
-          if (typeof o.contextWindow === 'number' && Number.isFinite(o.contextWindow) && o.contextWindow > 0) {
-            itemWindow = o.contextWindow;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 contextWindow 须为正数（${origin}），该窗口已忽略`);
-          }
-        }
-        if (o.maxOutputTokens !== undefined) {
-          if (typeof o.maxOutputTokens === 'number' && Number.isFinite(o.maxOutputTokens) && o.maxOutputTokens > 0) {
-            itemMaxOut = o.maxOutputTokens;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 maxOutputTokens 须为正数（${origin}），该值已忽略`);
-          }
-        }
-        if (o.supportsVideo !== undefined) {
-          if (typeof o.supportsVideo === 'boolean') {
-            itemVideo = o.supportsVideo;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 supportsVideo 须为布尔（${origin}），已忽略`);
-          }
-        }
-        if (o.reasoningEffort !== undefined) {
-          const parsedEffort = parseEffort(typeof o.reasoningEffort === 'string' ? o.reasoningEffort : undefined);
-          if (parsedEffort !== undefined) {
-            itemEffort = parsedEffort;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 reasoningEffort 须为 ${EFFORT_ORDER.join('|')}（${origin}），该强度已忽略`);
-          }
-        }
-        if (o.supportsImages !== undefined) {
-          if (typeof o.supportsImages === 'boolean') {
-            itemImages = o.supportsImages;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 supportsImages 须为布尔（${origin}），已忽略`);
-          }
-        }
+        itemEnabled = optBool(o.enabled, `settings.json providers.${name} models 条目 enabled 须为布尔（${origin}），已忽略`, warnings);
+        itemWindow = optPositive(o.contextWindow, `settings.json providers.${name} models 条目 contextWindow 须为正数（${origin}），该窗口已忽略`, warnings);
+        itemMaxOut = optPositive(o.maxOutputTokens, `settings.json providers.${name} models 条目 maxOutputTokens 须为正数（${origin}），该值已忽略`, warnings);
+        itemVideo = optBool(o.supportsVideo, `settings.json providers.${name} models 条目 supportsVideo 须为布尔（${origin}），已忽略`, warnings);
+        itemEffort = optEffort(o.reasoningEffort, `settings.json providers.${name} models 条目 reasoningEffort 须为 ${EFFORT_ORDER.join('|')}（${origin}），该强度已忽略`, warnings);
+        itemImages = optBool(o.supportsImages, `settings.json providers.${name} models 条目 supportsImages 须为布尔（${origin}），已忽略`, warnings);
         if (o.tier !== undefined) {
           if (o.tier === 'small' || o.tier === 'medium' || o.tier === 'large') {
             itemTier = o.tier;
