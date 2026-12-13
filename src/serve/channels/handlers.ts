@@ -27,7 +27,6 @@ import { listSessions } from '../../session/journal';
 import { readStrictSettingsRootForWrite } from '../config-handlers';
 import type { ChannelsEngine } from './engine';
 import type { ChannelsBindingsStore } from './store';
-import { parseChannelsKey } from './model';
 import type { ChannelConfig } from './model';
 import { feishuQuickCreateBegin, feishuQuickCreatePoll } from './quickcreate';
 
@@ -77,48 +76,6 @@ export async function handleChannelsQuickCreatePoll(io: ChannelsHandlerIo, req: 
   io.send(res, 200, await feishuQuickCreatePoll(deviceCode, fetchImpl ?? fetch));
 }
 
-
-/** PUT /channels/:id/secret body {secret: string}（内联裁定,权威口径 model.ts 头注）：通道密钥写面
- *  ——把密钥写进**全局 settings.json 的 channels 键对应条目**的 secret 字段（密钥随配置项存放、
- *  GET /settings/channels 可回显；env 块不再承载密钥）。本端点是 GUI 弹窗保存链的密钥腿。
- *  守卫族照 config-handlers.handleChannelsPut 同款（settings 结构化写面既有口径）：文件不可读 409 /
- *  注释档 409 引流 raw（hint 'use raw editor'）/ 畸形 JSON 409 / 根非对象 409 / version≠1 409 /
- *  BOM 容忍（0xfeff 剥除，装载口径一致）/ 原子写（writeJsonAtomic，新档补 version:1）。
- *  操作对象 = root['channels'] 数组中 id 匹配的条目：无键/无条目 404（GUI 只以真实配置 id 调用，
- *  引擎面校验属 testChannel 职责）；条目其余字段零触碰（解析归一后的形状——重写前用 parseChannelsKey
- *  归一回写，防手编档混入畸形字段）；secret 空串 = 删除该字段（删缺席字段 = 幂等零写）。
- *  响应与日志**永不回显 secret**——成功回执恰 {ok:true}，错误回执零键值。写后 afterWrite 注入
- *  （daemon：settings 链重载 + config-changed 广播，同 handleChannelsPut 收尾）。 */
-export async function handleChannelsSecretPut(io: ChannelsHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string, afterWrite?: () => void): Promise<void> {
-  const parsed = await io.readJson(req);
-  if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
-  const secret = (parsed.body as { secret?: unknown } | null)?.secret;
-  if (typeof secret !== 'string') return io.send(res, 400, { error: 'secret must be a string' });
-  const target = loadGlobalSettings();
-  // 409 守卫族（readStrictSettingsRootForWrite 单点，D108——原 config-handlers 同款内联第三份）：
-  // 不可读/注释/畸形/根非对象/version≠1（结构化写不越权处置）
-  const guarded = readStrictSettingsRootForWrite(target);
-  if (!guarded.ok) {
-    io.send(res, guarded.status, guarded.hint !== undefined ? { error: guarded.error, hint: guarded.hint } : { error: guarded.error });
-    return;
-  }
-  const obj = guarded.root;
-  // channels 条目手术：定位 id 匹配条目（无键/无条目 404，catalog 写面同文案）；条目经 parseChannelsKey
-  // 归一后回写（防手编档混入畸形字段随写固化）；secret 覆写/空串删除字段；条目外键与数组其余条目零触碰
-  const listRaw = obj['channels'];
-  if (!Array.isArray(listRaw)) return io.send(res, 404, { error: `channel not found: ${id}` });
-  const parsedList = parseChannelsKey(listRaw);
-  const entry = parsedList.value.find((c) => c.id === id);
-  if (entry === undefined) return io.send(res, 404, { error: `channel not found: ${id}` });
-  const { secret: _prev, ...rest } = entry; // 先剥旧密钥再按入场值落（缺席/空串=清除）
-  const nextEntry: Record<string, unknown> = { ...rest, ...(secret !== '' ? { secret } : {}) };
-  const idx = listRaw.findIndex((item) => (item as { id?: unknown } | null)?.['id'] === id);
-  listRaw[idx] = nextEntry;
-  obj['channels'] = listRaw;
-  writeJsonAtomic(target, JSON.stringify(obj, null, 2) + '\n'); // 原子写单点（catalog/io，D60）
-  afterWrite?.(); // daemon 注入：settings 链重载 + config-changed 广播（handleChannelsPut 收尾同语义）
-  io.send(res, 200, { ok: true }); // 回执恰 {ok:true}——secret 值不出现在响应/日志任何位置
-}
 
 /** DELETE /channels/:id（2026-11-23 用户裁定「删除增加弹窗确认……真正的删除各种配置和目录」）：
  *  通道**真删除**——① settings.json channels 条目移除（readStrictSettingsRootForWrite 守卫族同

@@ -1476,10 +1476,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         const r = await this.channelsEngine.permissions(p.id);
         this.send(res, 200, r);
       } },
-    // 通道密钥写面(2026-11-22 终形态修复波,spec §8.2):PUT {secret} → 全局 settings.json env 块
-    // 密钥写面(2026-11-22 内联裁定:写 channels 条目 secret 字段,读面回显)。
-    // 写后链重载(env 槽落 process.env——紧随的 testChannel/适配器下次启动取新值);响应零回显 secret
-    { method: 'PUT', path: '/channels/:id/secret', auth: true, run: async (req, res, p) => channelsHandlers.handleChannelsSecretPut(this.channelsHandlerIo, req, res, p.id, () => this.reloadSettingsChain(null)) },
     { method: 'GET', path: '/channels/bindings', auth: true, run: async (_req, res) => channelsHandlers.handleChannelsBindingsGet(this.channelsHandlerIo, res) },
     { method: 'PUT', path: '/channels/bindings/:key', auth: true, run: async (req, res, p) => channelsHandlers.handleChannelsBindingPut(this.channelsHandlerIo, req, res, p.key) },
     { method: 'DELETE', path: '/channels/bindings/:key', auth: true, run: async (_req, res, p) => channelsHandlers.handleChannelsBindingDelete(this.channelsHandlerIo, res, p.key) },

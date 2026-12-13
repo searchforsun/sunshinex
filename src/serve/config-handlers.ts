@@ -679,9 +679,9 @@ export function handlePluginsGet(io: ConfigHandlerIo, req: http.IncomingMessage,
  *  成功 root 在场时 reloadSettingsChain(root)（plugins 键随 settings 链生效；无 root 无项目锚不
  *  reload——与 raw 全局面裁定同）。IO 失败（写/换名）不经本地捕获——沿 dispatch 500 收口 */
 /** 结构化 settings 写面 409 守卫管线单点（D108 收敛，原 handlePluginsPut/handleChannelsPut/
- *  channels handleChannelsSecretPut 三处逐字内联）：读档（缺档放行）→ 注释档 409 引流 raw →
- *  BOM 剥除解析（畸形 409）→ 根非对象 409 → version≠1 409；通过=返回既有根对象（新档补
- *  version:1）。fail 分支由消费方 send——status/error/hint 即原三处逐字面，daemon.test 各 409
+ *  channels secret 写面三处逐字内联——secret 端点已随单一写面裁定退役，存两处消费）：读档（缺档放行）→
+ *  注释档 409 引流 raw → BOM 剥除解析（畸形 409）→ 根非对象 409 → version≠1 409；通过=返回既有根对象
+ *  （新档补 version:1）。fail 分支由消费方 send——status/error/hint 即原三处逐字面，daemon.test 各 409
  *  钉零漂移；业务面（定位 404/键手术/原子写）留在各 handler。 */
 export type StrictSettingsRoot =
   | { ok: true; root: Record<string, unknown> }
