@@ -10,11 +10,8 @@ import { ArrowDown, CornerUpLeft, Users, X } from 'lucide-react';
 import { newId } from '../../../../src/ids';
 import type { NavControls } from '../../nav-history';
 import type { Connection } from '../../connection';
-import type { SunxGroupMemberRow, SunxRoomTarget } from '../../connection-types';
-import type { GuiAskReq } from '../../connection-types';
-import type { AskPick } from '../chat/PendingCards';
+import type { SunxRoomTarget } from '../../connection-types';
 import { t, useLanguage } from '../../i18n';
-import { useAskCursor } from '../chat/AskPager';
 import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
 import { useGroupInputPalette } from './use-group-input-palette';
 import { ALL_MENTION_TOKENS, GroupMessageRow, groupRailEntries, renderGroupHighlightOn } from './group-message-view';
@@ -39,12 +36,12 @@ import { GroupAskDock, GroupComposerPills, GroupDialogs, GroupMessagesEmpty, Gro
 import { capGroupCache, groupDrafts, useGroupRoom } from './use-group-room';
 import { useGroupVirtualWindow } from './use-group-virtual-window';
 import { useConfigChanged } from '../../use-config-changed';
+import { useGroupAskDock } from './use-group-ask-dock';
 
 /** 群三缓存（房间/滚动/草稿）+缓存帽+测试复位缝随 D114 批5 迁 use-group-room——此处再导出保
  *  既有导入面（group-chat-page.test 消费 resetGroupChatCachesForTests）。 */
 export { resetGroupChatCachesForTests } from './use-group-room';
 const GROUPS_CHANGED_EVENT = 'sunx-groups-changed';
-type AskAnswer = Parameters<Connection['replyAsk']>[1];
 
 interface GroupChatPageProps {
   conn: Connection;
@@ -101,13 +98,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   /** 思考强度（2026-11-28 三轮裁定「模型选择怎么没有强度选择条」）：''=跟随成员各档（不透传），
    *  具体档随发送 body 逐目标 setEffort；滑条共享主对话 EffortSlider。 */
   const [effort, setEffort] = useState('');
-  /** 群内 ask 卡（2026-11-27）：与成员会话同一 pending；选择态按 pid 收 */
-  const [askPicks, setAskPicks] = useState<Record<string, AskPick>>({});
-  /** ask 分页游标（2026-11-28 九轮）：多条 ask_question 单卡轮显,1/N 切换;集合缩小时钳回末项 */
-  /** ask 弹窗高度（2026-11-28 十轮「ask 卡覆盖正文」）：实测高度回填滚动区底部内距,
-   *  正文不再被弹窗盖住（量不到=0,不改变原内距） */
-  const [askH, setAskH] = useState(0);
-  const askDockRef = useRef<HTMLDivElement | null>(null);
   /** 主对话同源动态限宽（2026-11-27 二轮裁定「输入框用主对话动态三级宽度」）：
    *  群主列不在 .sx-main 内，App 的 RO 写不到——本列自挂同一 chatMaxFor 阶梯 RO。 */
   const mainRef = useRef<HTMLDivElement | null>(null);
@@ -411,35 +401,9 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     const key = nodes[hit]?.getAttribute('data-entry-key') ?? '';
     return keys.has(key) ? key : null;
   }, [scrollRef]); // railCtxRef 取最新:回调恒等,ChatRail 旧闭包也读到最新模型
-  /** 群页 ask 卡：来源成员 + 与成员会话同一 pid（回答走 /ask/:pid/reply，两边同步） */
-  const askItems = useMemo<Array<{ pid: string; req: GuiAskReq; member: SunxGroupMemberRow }>>(
-    () => members.flatMap((member) => (member.asks ?? []).map((a) => ({ pid: a.pid, req: a.req, member }))),
-    [members],
-  );
-  const { setIdx: setAskIdx, cur: askCur } = useAskCursor(askItems.length); // D114 批1:游标+钳制单点(集合缩小回写自愈)
-  // ask 弹窗高度让位（2026-11-28 十轮）：挂载/内容变化即量高,滚区底部内距=基础+弹窗高
-  useEffect(() => {
-    const el = askDockRef.current;
-    if (el === null) {
-      setAskH(0);
-      return;
-    }
-    const apply = (): void => setAskH(Math.ceil(el.getBoundingClientRect().height) + 8);
-    apply();
-    const ro = new ResizeObserver(apply);
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  }, [askItems.length]);
-
-  const setAskPick = useCallback((pid: string, patch: Partial<AskPick>): void => {
-    setAskPicks((prev) => ({ ...prev, [pid]: { ...(prev[pid] ?? { labels: [], custom: '' }), ...patch } }));
-  }, []);
-  const dropAsk = useCallback((pid: string): void => {
-    setAskPicks((prev) => {
-      const next = { ...prev };
-      delete next[pid];
-      return next;
-    });
+  /** 群页 ask 交互面（D73 主动清偿批迁 use-group-ask-dock）：来源收集/游标/量高/选项草稿/回执路由；
+   *  撤卡回写 detail 成员快照的摘除回调留宿主（detail 态在本页） */
+  const onAskGone = useCallback((pid: string): void => {
     setDetail((prev) => prev === null ? prev : {
       ...prev,
       members: prev.members.map((m) => (m.asks?.some((a) => a.pid === pid) === true
@@ -447,24 +411,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         : m)),
     });
   }, []);
-  const answerAsk = useCallback(async (pid: string, answer: AskAnswer): Promise<void> => {
-    try {
-      await conn.replyAsk(pid, answer);
-      dropAsk(pid);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      // 404（词边界，防消息正文撞号）=已在成员会话里回答/已过期：撤卡即可；其余真错误保留卡并提示。
-      // 与主会话 dock「任意失败移卡」口径有意分立——群页卡以成员快照轮询对账兜底，可重试错误不丢卡
-      if (/404/.test(msg)) dropAsk(pid);
-      else onError(msg);
-    }
-  }, [conn, dropAsk, onError]);
-  const submitAsk = useCallback((item: { pid: string }): void => {
-    const pick = askPicks[item.pid] ?? { labels: [], custom: '' };
-    const custom = pick.custom.trim();
-    if (custom !== '') { void answerAsk(item.pid, { type: 'custom', text: custom }); return; }
-    if (pick.labels.length > 0) void answerAsk(item.pid, { type: 'selected', labels: pick.labels });
-  }, [answerAsk, askPicks]);
+  const { askItems, askCur, setAskIdx, askH, askDockRef, askPicks, setAskPick, answerAsk, submitAsk } = useGroupAskDock({ conn, members, onError, onAskGone });
+
 
   /** 刻度点击桥:ChatRail 找不到 DOM 锚(未挂载)时经 onReveal 展开——按消息序号走跳转桥 */
   const railReveal = useCallback((key: string): boolean => {
