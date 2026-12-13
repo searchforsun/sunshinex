@@ -59,8 +59,9 @@ interface Window {
     onMaximizedChange: (cb: (maximized: boolean) => void) => () => void;
     /** 托盘菜单动作(2026-11-07 三组菜单;主进程已唤窗,GUI 负责导航);旧壳缺席 ?. 跳过 */
     onTrayAction?: (cb: (action: SxTrayAction) => void) => () => void;
-    /** 缓存清理(2026-11-21):主窗+webview 持久分区 HTTP cache;登录态 cookie 不动。旧壳缺席 ?. 跳过 */
-    clearHttpCache?: () => Promise<{ ok: boolean; partitions?: number }>;
+    /** 缓存清理(2026-11-21):主窗+webview 持久分区 HTTP cache;登录态 cookie 不动。旧壳缺席 ?. 跳过。
+     *  failed=失败分区数(I·轻 正名,轻留观清偿轮) */
+    clearHttpCache?: () => Promise<{ ok: boolean; partitions?: number; failed?: number }>;
     /** 主进程已启用 CPU Skia 解析光栅化(disable-gpu-rasterization);旧壳与浏览器态缺席 */
     readonly cpuRaster?: boolean;
   };

@@ -14,8 +14,11 @@ import type { CacheClearResp } from './connection-types';
 export async function clearCacheAll(conn: { clearCache(categories?: string[]): Promise<CacheClearResp> }, categories?: string[]): Promise<{ freed: number; failed: number }> {
   const http = categories === undefined ? window.sunshinexWindow?.clearHttpCache?.().catch(() => undefined) : undefined; // 壳侧 best-effort
   const r = await conn.clearCache(categories);
-  await http;
-  return { freed: r.cleared.reduce((a, c) => a + c.freed, 0), failed: r.failed.length };
+  // 壳侧失败计数并入展示道（I·轻 正名,轻留观清偿轮）：此前 await 丢结果+壳恒 ok:true 双层掩蔽——
+  // 壳侧失败仍不挡 daemon 面（best-effort 语义不变），但 toast failed 计数道如实呈现;
+  // 旧壳无 failed 字段 → undefined ?? 0 兼容零改行为
+  const h = await http;
+  return { freed: r.cleared.reduce((a, c) => a + c.freed, 0), failed: r.failed.length + (h?.failed ?? 0) };
 }
 
 /** 清理结果展示文案单点（失败计数 > freed > 已净，三档；两面同词） */
