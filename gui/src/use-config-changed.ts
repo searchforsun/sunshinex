@@ -41,13 +41,16 @@ function zeroTicks(): Record<ResourceKind, number> {
   // 收帧重拉主机清单(Task 11 连接面随 wire ResourceKind 扩段补键)
   // workspaces 键自 2026-12-06 工作区显示名别名面(5e8e6010)起入全集——rename 直发全局帧,侧栏
   // 经 WS 帧直连重拉,设置 tick 暂无订阅者;穷举记录补键同步(ResourceKind 扩段遗留,typecheck 红)
-  return { mcp: 0, agents: 0, teams: 0, plugins: 0, skills: 0, providers: 0, permissions: 0, settings: 0, 'agents-doc': 0, 'remote-hosts': 0, workspaces: 0 };
+  // prompts 键自 2026-12-14 动态提示词槽位 T18 起入全集(PUT/DELETE /prompts 直发帧)——T19
+  // PromptsPane 经 refreshTick['prompts'] 订阅(覆盖写/恢复默认的外部/他窗改动重拉信号)
+  return { mcp: 0, agents: 0, teams: 0, plugins: 0, skills: 0, providers: 0, permissions: 0, settings: 0, 'agents-doc': 0, 'remote-hosts': 0, workspaces: 0, prompts: 0 };
 }
 
 /** 资源种类全集(守卫面零分配——帧热路径不建对象;teams 键 2026-11-04 起由 TeamsPane 在场消费;
  *  agents-doc 键 2026-11-05 起由全局规范面板消费——外部/他窗改全局 AGENTS.md 即重拉;
- *  remote-hosts 键 2026-11-24 T10 起由 /remote handlers 直发——GUI 主机清单重拉信号) */
-const RESOURCE_KEYS: ReadonlyArray<ResourceKind> = ['mcp', 'agents', 'teams', 'plugins', 'skills', 'providers', 'permissions', 'settings', 'agents-doc', 'remote-hosts', 'workspaces'];
+ *  remote-hosts 键 2026-11-24 T10 起由 /remote handlers 直发——GUI 主机清单重拉信号;
+ *  prompts 键 2026-12-14 T18 起由 /prompts PUT/DELETE 直发——提示词策略面板清单重拉信号) */
+const RESOURCE_KEYS: ReadonlyArray<ResourceKind> = ['mcp', 'agents', 'teams', 'plugins', 'skills', 'providers', 'permissions', 'settings', 'agents-doc', 'remote-hosts', 'workspaces', 'prompts'];
 
 /** 资源种类守卫:gui 建模外的 resource 字符串归 null(帧静默忽略) */
 function asResourceKind(v: string): ResourceKind | null {

@@ -18,6 +18,10 @@ import type {
   McpOpInput,
   PermissionOpInput,
   PluginRow,
+  PromptDeleteBody,
+  PromptPutBody,
+  PromptsListView,
+  PromptView,
   ProviderOpInput,
   ProviderModelTestResult,
   RemoteHost,
@@ -548,6 +552,20 @@ export interface Connection {
    *  root 缺省省查询参（scope=global 忽略 root）；404（缺文件）/400（坏 id·scope=project 缺 root·
    *  畸形 frontmatter）以 HTTP 失败抛错 */
   teamBody(scope: 'project' | 'global', id: string, root?: string): Promise<{ body: string }>;
+  /** GET /prompts?root=（2026-12-14 动态提示词槽位 spec §7 清单端点，Task 19 PromptsPane 数据源）：
+   *  槽位行裸数组（registry 序恒 4 员，overrides=两级生效覆盖视图；root 缺省省查询参=仅全局，
+   *  与 teamsView/agentsView 同款「无项目上下文不伪扫 cwd」口径） */
+  promptsList(root?: string): Promise<PromptsListView>;
+  /** GET /prompts/<id>?scope=&root=（单槽回显，编辑器装载端点）：exists+覆盖原文（含 frontmatter，
+   *  缺档空串）+builtin 内置默认正文（「基于默认改写」预填源）；未知 id 404/坏 scope·缺 root 400
+   *  以 HTTP 失败抛错 */
+  promptGet(id: string, scope: 'project' | 'global', root?: string): Promise<PromptView>;
+  /** PUT /prompts/<id>（覆盖原子写，Task 18 双分支）：content 带 frontmatter 原样直写（raw 回环）、
+   *  裸正文按 mode 组装（「基于默认改写」流）；scope=project 必带 root；成功 200 {ok:true} */
+  promptPut(id: string, body: PromptPutBody): Promise<void>;
+  /** DELETE /prompts/<id>（恢复默认=删覆盖档）：缺档 404 {error}（严格非幂等）以 HTTP 失败抛错；
+   *  成功 200 {ok:true} */
+  promptDelete(id: string, body: PromptDeleteBody): Promise<void>;
   /** GET /settings/sunx-templates?root=（sunx P2 Task 6，NewSunxDialog 模板挑选数据源）：品性模板
    *  两级宽容清单（root 缺省=仅全局清单；charter 全文随行——弹窗选中即回填）。只读面无写端点；
    *  弹窗打开时惰拉一次，失败静默=无模板态（不打扰创建主流程） */

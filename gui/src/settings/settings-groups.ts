@@ -31,6 +31,9 @@ export const SETTINGS_GROUPS: ReadonlyArray<SettingsGroupDef> = [
       { id: 'memory', title: { en: 'Memory', zh: '记忆' } },
       { id: 'kb', title: { en: 'Knowledge & search', zh: '知识库与搜索' } },
       { id: 'global-rules', title: { en: 'Global norms', zh: '全局规范' } },
+      // 提示词策略（2026-12-14 动态提示词槽位 spec §7 裁定 9,PromptsPane）——四槽覆盖编辑
+      // （记忆提取/记忆整理/技能沉淀/压缩摘要）,紧随全局规范（同为「改系统怎么干活」的策略面）
+      { id: 'prompts', title: { en: 'Prompt policies', zh: '提示词策略' } },
     ],
   },
   {

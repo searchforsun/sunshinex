@@ -20,6 +20,8 @@ import { AgentsPane } from './AgentsPane';
 import type { AgentsPaneConn } from './AgentsPane';
 import { GlobalRulesPane } from './GlobalRulesPane';
 import type { GlobalRulesPaneConn } from './GlobalRulesPane';
+import { PromptsPane } from './PromptsPane';
+import type { PromptsPaneConn } from './PromptsPane';
 import { SkillsPane } from './SkillsPane';
 import type { SkillsPaneConn } from './SkillsPane';
 import { PermissionsPane } from './PermissionsPane';
@@ -99,7 +101,7 @@ import type { SettingsCreatePane } from './create-in-chat';
  *  TeamsPaneConn(teams 三端点:teamsView/putTeamOp/teamBody——成员多选数据源复用
  *  AgentsPaneConn.agentsView)。2026-11-24 remote-workspace-ssh T13 并入 RemoteHostsPaneConn
  *  (remote 主机 CRUD+test 五方法,channels 并集先例同款——T11 Connection 已落,结构满足零新造) */
-export interface SettingsShellConn extends SettingsFormConn, ProvidersPaneConn, McpPaneConn, PluginsPaneConn, AgentsPaneConn, TeamsPaneConn, SkillsPaneConn, PermissionsPaneConn, GlobalRulesPaneConn, ConfigChangedSource, RemoteHostsPaneConn, Omit<RawPaneConn, 'settings'> {
+export interface SettingsShellConn extends SettingsFormConn, ProvidersPaneConn, McpPaneConn, PluginsPaneConn, AgentsPaneConn, TeamsPaneConn, SkillsPaneConn, PermissionsPaneConn, GlobalRulesPaneConn, PromptsPaneConn, ConfigChangedSource, RemoteHostsPaneConn, Omit<RawPaneConn, 'settings'> {
   /** GET /workspaces:工作区注册表扫描(T2;行含 slug+root——root 缺档历史行不可选) */
   workspaces(): Promise<WorkspaceRow[]>;
   /** GET/POST /cache(2026-11-21 存储页):缓存清点与受控清理 */
@@ -127,6 +129,7 @@ const NAV_ICONS: Record<string, typeof SlidersHorizontal> = {
   memory: Brain,
   kb: BookOpen,
   'global-rules': ScrollText,
+  prompts: ScrollText,
   paths: Terminal,
   skills: Sparkles,
   mcp: Plug,
@@ -295,7 +298,7 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
     const formDef = SETTINGS_PANES.find((p) => p.id === activePane);
     if (formDef !== undefined)
       return (
-        <SettingsForm key={formDef.id} conn={conn} root={root} pane={formDef} scope={scope} refreshTick={refreshTick.settings} onLanguageChanged={() => setLangTick((v) => v + 1)} />
+        <SettingsForm key={formDef.id} conn={conn} root={root} pane={formDef} scope={scope} refreshTick={refreshTick.settings} onLanguageChanged={() => setLangTick((v) => v + 1)} onJumpToPrompts={formDef.id === 'memory' || formDef.id === 'limits' ? () => setActivePane('prompts') : undefined} />
       );
     switch (activePane) {
       case 'providers':
@@ -316,6 +319,11 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
       case 'global-rules':
         // 全局规范(2026-11-05):全局 AGENTS.md 编辑器——仅全局作用域,无 root/下拉
         return <GlobalRulesPane key="global-rules" conn={conn} refreshTick={refreshTick['agents-doc']} />;
+      case 'prompts':
+        // 提示词策略(2026-12-14 动态提示词槽位 T19,spec §7):四槽覆盖编辑面——root 下发同
+        // Agents/Teams 款(pane 内自持 全局/当前项目 两钮切换,不上抛壳层);refreshTick['prompts']=
+        // T18 PUT/DELETE 直发帧,pane 收帧重拉清单
+        return <PromptsPane key="prompts" conn={conn} root={targetRoot} refreshTick={refreshTick.prompts} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('prompts') : undefined} />;
       case 'teams':
         // agents-teams P1 Task 3:智能体团队面(TeamsPane 五件套下发同款——目标选择器状态留本壳)
         return <TeamsPane key="teams" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.teams} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('teams') : undefined} />;

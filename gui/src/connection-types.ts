@@ -761,6 +761,65 @@ export type TeamsOpInput =
   | { op: 'delete'; scope: 'project' | 'global'; root?: string; id: string }
   | { op: 'enable' | 'disable'; scope: 'project' | 'global'; root?: string; id: string; enabled?: boolean };
 
+/* ---------- 提示词槽位面（2026-12-14 动态提示词槽位 spec §7，Task 18 daemon 四端点 / Task 19 GUI 接线）----------
+ * 槽位定义恒 PROMPT_SLOTS 注册表 4 员（memory-extraction/memory-consolidation/learned-distill/compaction，
+ * call-time）；覆盖档 global=<userConfigDir>/prompts/<id>.md、project=<root>/.sunshinex/prompts/<id>.md。
+ * GUI 侧本地声明（不 import serve/harness 层——house 规矩，形状镜像 catalog/prompts.ts PromptSlotEntry
+ * 与 serve handlePromptsGet/Put/Delete 请求应答体） */
+
+/** 覆盖模式（registry parseFrontmatterKV 生效口径）：append=builtin+覆盖拼接、replace=覆盖顶替 builtin */
+export type PromptSlotMode = 'append' | 'replace';
+
+/** GET /prompts 行内覆盖视图行（catalog/prompts.ts PromptSlotOverride 同构）：scope 定位层级 +
+ * path 透出（手编入口）+ mode=frontmatter 生效口径（缺/非法按 append） */
+export interface PromptSlotOverrideRow {
+  scope: 'project' | 'global';
+  path: string;
+  mode: PromptSlotMode;
+}
+
+/** GET /prompts 行（registry 序恒 4 员，无覆盖也列——槽位菜单完整面）：title 双语随注册表定义、
+ * timing=注入时机（现全集 call-time）、overrides=两级生效覆盖视图（层序 global→project；坏档
+ * warnings 跳过不入列——daemon 消费 entries 裸数组，warnings 不透 GUI） */
+export interface PromptSlotRow {
+  id: string;
+  titleEn: string;
+  titleZh: string;
+  timing: string;
+  overrides: PromptSlotOverrideRow[];
+}
+
+/** GET /prompts 应答（bare JSON 数组，brief 契约）：行序=registry 序 */
+export type PromptsListView = PromptSlotRow[];
+
+/** GET /prompts/<id>?scope=&root= 应答（编辑器装载端点）：exists=覆盖档在座；content=覆盖文件
+ * 原文（**含 frontmatter**，缺档空串）；mode=frontmatter 生效口径（缺档=append 缺省）；
+ * builtin=注册表内置默认正文（裸文无 frontmatter——「基于默认改写」预填源） */
+export interface PromptView {
+  id: string;
+  exists: boolean;
+  path: string;
+  content: string;
+  mode: PromptSlotMode;
+  builtin: string;
+}
+
+/** PUT /prompts/<id> 请求体（覆盖原子写，daemon 双分支）：content 以 `---` 开头=已带 frontmatter
+ * 原样直写（raw 回环保真，body mode 不介入）；裸正文=按 mode 组装 `---\nmode: <mode>\n---\n\n<正文>\n`
+ * （「基于默认改写」预填流）。scope=project 必带 root（服务端 400 守卫，global 恒省参） */
+export interface PromptPutBody {
+  scope: 'project' | 'global';
+  root?: string;
+  mode: PromptSlotMode;
+  content: string;
+}
+
+/** DELETE /prompts/<id> 请求体（恢复默认=删覆盖档；缺档 404 严格非幂等）：scope=project 必带 root */
+export interface PromptDeleteBody {
+  scope: 'project' | 'global';
+  root?: string;
+}
+
 /** GET /settings/sunx-templates entries 行（sunx P2 Task 6，对齐 serve handleSunxTemplatesGet 只读投影
  *  ——ruling 2 行形状）：品性模板（<root>/.sunshinex/sunx/{id}/sunx.md 两级装载，项目遮蔽全局）。
  *  charter=章程正文全量（无 bodyPreview 帽——创建弹窗选中即全文回填，可改）；description 可选键

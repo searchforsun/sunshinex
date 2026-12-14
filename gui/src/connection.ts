@@ -23,6 +23,10 @@ import type {
   McpOpInput,
   PermissionOpInput,
   PluginRow,
+  PromptDeleteBody,
+  PromptPutBody,
+  PromptsListView,
+  PromptView,
   ProviderOpInput,
   ProviderModelTestResult,
   RemoteHost,
@@ -231,6 +235,18 @@ export function createConnection(opts: ConnectionOpts): Connection {
    *  失败同 putJson 走 opError 透出服务端 error/hint） */
   async function del(path: string): Promise<void> {
     const res = await fetch(`${base}${path}`, { method: 'DELETE', headers: authHeaders });
+    if (!res.ok) throw await opError(path, res);
+  }
+
+  /** DELETE 恒带 JSON body（prompts 恢复默认面 Task 19:DELETE /prompts/<id> body {scope,root?}——
+   *  daemon handlePromptsDelete readJson 读体定位覆盖档;失败同 putOp 走 opError 透出 404 缺档
+   *  服务端 error;成功 200 {ok:true} 只作成功信号不解析应答体） */
+  async function delOp(path: string, body: unknown): Promise<void> {
+    const res = await fetch(`${base}${path}`, {
+      method: 'DELETE',
+      headers: { ...authHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
     if (!res.ok) throw await opError(path, res);
   }
 
@@ -985,6 +1001,25 @@ export function createConnection(opts: ConnectionOpts): Connection {
     teamBody(scope: 'project' | 'global', id: string, root?: string): Promise<{ body: string }> {
       const query = `scope=${scope}&id=${encodeURIComponent(id)}${root === undefined ? '' : `&root=${encodeURIComponent(root)}`}`;
       return getJson<{ body: string }>(`/settings/teams/body?${query}`);
+    },
+    // ---- 提示词槽位面(2026-12-14 动态提示词槽位 spec §7,Task 18 daemon 四端点 / Task 19 GUI 接线):
+    // root 缺省省查询参(仅全局,teamsView 同款);GET 走 getJsonOp——404 未知槽/400 坏 scope 的服务端
+    // error 直达面板错误行(op 族同纪律),不裸显 path->status
+    promptsList(root?: string): Promise<PromptsListView> {
+      return getJsonOp<PromptsListView>(root === undefined ? '/prompts' : `/prompts?root=${encodeURIComponent(root)}`);
+    },
+    promptGet(id: string, scope: 'project' | 'global', root?: string): Promise<PromptView> {
+      const query = `scope=${scope}${root === undefined ? '' : `&root=${encodeURIComponent(root)}`}`;
+      return getJsonOp<PromptView>(`/prompts/${encodeURIComponent(id)}?${query}`);
+    },
+    promptPut(id: string, body: PromptPutBody): Promise<void> {
+      // input 原文即请求体(putOp 同款——scope=global 省参不留 root 空串伪参);错误组装走 opError
+      return putOp(`/prompts/${encodeURIComponent(id)}`, body);
+    },
+    promptDelete(id: string, body: PromptDeleteBody): Promise<void> {
+      // body 恒带(DELETE /prompts/<id> 靠体定位覆盖档——handlePromptsDelete readJson);404 缺档
+      // {error} 透出(delOp——del 无体形不适用)
+      return delOp(`/prompts/${encodeURIComponent(id)}`, body);
     },
     // sunx P2 Task 6 模板清单:teamsView 同款——root 缺省省查询参(仅全局清单)
     sunxTemplates(root?: string): Promise<SunxTemplatesView> {
