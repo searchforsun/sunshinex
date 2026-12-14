@@ -237,11 +237,13 @@ git commit -m "feat(agents-md)!: 记忆/提炼提示词面与截断常量更名 
 
 ---
 
-### Task 8: serve 路由 + catalog watch 资源族更名（/settings/agents、'agents-doc'）
+### Task 8: serve 路由 + catalog watch 资源族更名（/settings/agents-doc、'agents-doc'）
+
+> **路由定名裁定（执行期发现）**：`/settings/agents` 已被既有子智能体目录路由（G8c T5，daemon.ts / config-handlers.ts `handleAgentsGet/Put`）占用——全局规范路由更名落 `GET/PUT /settings/agents-doc`，handler `handleAgentsDocGet/handleAgentsDocPut`，notify `notifyAgentsDocWrite`，与 `ResourceKind 'agents-doc'` 及 watcher 键完全同形（`/settings/<ResourceKind>` 是 daemon 既有命名法）。Task 9 GUI 同步此名。
 
 **Files:**
-- Modify: `src/serve/config-handlers.ts:1213-1239`（头注 + `handleSunshineGet` → `handleAgentsGet`、`handleSunshinePut` → `handleAgentsPut`；内部 `readGlobalAgentsText()` / `writeGlobalAgents()` / `globalAgentsPath()`；notify 注释同步）
-- Modify: `src/serve/daemon.ts:1433-1435`（路由 `{ method: 'GET', path: '/settings/agents', ... handleAgentsGet }`、PUT 同理；`notifySunshineWrite` → `notifyAgentsWrite`（实现体 watcher 键 `'sunshine'` → `'agents-doc'`，方法名连同调用点/注释））
+- Modify: `src/serve/config-handlers.ts:1213-1239`（头注 + `handleSunshineGet` → `handleAgentsDocGet`、`handleSunshinePut` → `handleAgentsDocPut`；内部 `readGlobalAgentsText()` / `writeGlobalAgents()` / `globalAgentsPath()`；notify 注释同步。**勿与既有 `handleAgentsGet/Put`（G8c T5 子智能体目录面，:851/:975）撞名**）
+- Modify: `src/serve/daemon.ts:1433-1435`（路由 `{ method: 'GET', path: '/settings/agents-doc', ... handleAgentsDocGet }`、PUT 同理；`notifySunshineWrite` → `notifyAgentsDocWrite`（实现体 watcher 键 `'sunshine'` → `'agents-doc'`，方法名连同调用点/注释））
 - Modify: `src/serve/daemon.test.ts:2606-2645`（describe 与 fetch 路径 `/settings/agents`）
 - Modify: `src/catalog/types.ts:19`（`ResourceKind` 联合中 `'sunshine'` → `'agents-doc'`）
 - Modify: `src/catalog/watch.ts:56`（`mapFilename`：`if (base === 'AGENTS.md') return 'agents-doc';` + 头注）与 `watchGlobal` 头注
@@ -250,7 +252,7 @@ git commit -m "feat(agents-md)!: 记忆/提炼提示词面与截断常量更名 
 - Modify: `src/serve/session-handlers.ts`、`src/serve/workspace-handlers.ts`、`src/serve/daemon.side-chat.test.ts`、`src/tui/format.ts`、`src/tui/slash-commands.ts`、`src/tui/chat-model.ts`、`src/tui/session.ts`、`src/tui/session.test.ts`、`src/tui/session.context.test.ts`、`src/tui/session.resume.test.ts`、`src/tui/session.memory-toggle.test.ts`、`src/tui/tool-verbs.test.ts`、`src/harness/context/messages.test.ts`、`src/harness/context/assemble.test.ts`、`src/harness/reactor.test.ts`、`src/harness/perception.remote.test.ts`、`src/config/memory-config.test.ts`、`src/types.ts`（grep 驱动：全部 `SUNSHINE.md` 字面量 → `AGENTS.md`；注释一并；**例外**：`tui/slash-commands.ts` 用户面文案同步换词即可，仍走 `t()` 双语）
 
 **Interfaces:**
-- Produces: HTTP `GET/PUT /settings/agents`；`ResourceKind 'agents-doc'`；config-changed 事件 `kind: 'agents-doc'`。
+- Produces: HTTP `GET/PUT /settings/agents-doc`；`ResourceKind 'agents-doc'`；config-changed 事件 `kind: 'agents-doc'`。
 
 - [ ] **Step 1: 改锚（先红）**：`daemon.test.ts` 全局规范 describe 改路径 `/settings/agents`；`watch.test.ts` 改 `'agents-doc'`。
 - [ ] **Step 2: 跑红**：`npx tsc -p tsconfig.json && node --test dist/serve/daemon.test.js dist/catalog/watch.test.js` → FAIL。
@@ -268,16 +270,16 @@ git commit -m "feat(agents-md)!: daemon 路由 /settings/agents、catalog 资源
 ### Task 9: GUI 全局规范面更名（路由 / 连接字段 / watcher 键）
 
 **Files:**
-- Modify: `gui/src/connection-api.ts:533-536`（`agentsGet(): Promise<GlobalRulesView>` / `agentsPut(content)`；注释同步）
-- Modify: `gui/src/connection.ts:968-972`（实现 `agentsGet` → `getJson('/settings/agents')`、`agentsPut` → `putOp('/settings/agents', { content })`）
-- Modify: `gui/src/settings/GlobalRulesPane.tsx`（`GlobalRulesPaneConn` 字段 `sunshineGet/sunshinePut` → `agentsGet/agentsPut`；标题 `t('Global norms (AGENTS.md)', '全局规范(AGENTS.md)')`；头注；示例占位文案不变）
+- Modify: `gui/src/connection-api.ts:533-536`（`agentsDocGet(): Promise<GlobalRulesView>` / `agentsDocPut(content)`；注释同步）
+- Modify: `gui/src/connection.ts:968-972`（实现 `agentsDocGet` → `getJson('/settings/agents-doc')`、`agentsDocPut` → `putOp('/settings/agents-doc', { content })`）
+- Modify: `gui/src/settings/GlobalRulesPane.tsx`（`GlobalRulesPaneConn` 字段 `sunshineGet/sunshinePut` → `agentsDocGet/agentsDocPut`；标题 `t('Global norms (AGENTS.md)', '全局规范(AGENTS.md)')`；头注；示例占位文案不变）
 - Modify: `gui/src/settings/SettingsShell.tsx`（`SettingsShellConn` 继承的 `GlobalRulesPaneConn` 不变名——字段名已在 Pane 内更名；`case 'global-rules'` 传参同步）
 - Modify: `gui/src/use-config-changed.ts:44,48-50`（默认表 `sunshine: 0` → `'agents-doc': 0`；`RESOURCE_KEYS` 同步；注释「sunshine 键…全局 SUNSHINE.md」→「agents-doc 键…全局 AGENTS.md」）
 - Modify: `gui/src/App.tsx`（GlobalRulesPane 的 `refreshTick` 取键 `'sunshine'` → `'agents-doc'`；conn 传参字段名同步）
 - Modify: `gui/src/settings/__tests__/*`（涉及 sunshine 的夹具/断言 grep 驱动）
 
 **Interfaces:**
-- Produces: GUI 连接面 `agentsGet/agentsPut`；watcher 键 `'agents-doc'`。
+- Produces: GUI 连接面 `agentsDocGet/agentsDocPut`；watcher 键 `'agents-doc'`。
 
 - [ ] **Step 1: GUI 测试改锚（先红）**：涉及用例改新字段/新键。
 - [ ] **Step 2: 跑红**：`pnpm --dir gui run test -- --run src/settings/__tests__` → FAIL。
