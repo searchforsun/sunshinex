@@ -222,7 +222,10 @@ export function PromptsPane({ conn, root = '', refreshTick, onCreateInChat }: Pr
             <button type="button" onClick={ed.readNow}>
               {t('Reload', '重新读取')}
             </button>
-            <button type="button" onClick={prefillFromBuiltin} disabled={frontmatterInEditor}>
+            {/* 「基于默认改写」恒可（选中槽位即点）:覆盖在座时编辑器载 frontmatter 原文,builtin
+                回显/预填是**唯一非破坏的工厂默认查看路径**（恢复默认=删档,另一面）——本钮以裸文
+                重灌+mode 翻 replace,重灌后 frontmatter 条件随下一渲染自然解除,mode chip 复活 */}
+            <button type="button" onClick={prefillFromBuiltin}>
               {t('Rewrite from default', '基于默认改写')}
             </button>
             {/* mode 分段（brief:追加/替换两 chip,aria-pressed+data-tip;frontmatter 在编辑器=文件内

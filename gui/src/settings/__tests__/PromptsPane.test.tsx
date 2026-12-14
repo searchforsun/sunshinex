@@ -153,6 +153,25 @@ describe('PromptsPane(提示词策略,上下文与记忆组)', () => {
     expect((screen.getByRole('button', { name: 'Replace' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('基于默认改写在覆盖在座时恒可:frontmatter 原文被 builtin 裸文重灌,mode 翻 replace 复活(修1:预填钮不再被 frontmatter 禁用)', async () => {
+    const h = connOf();
+    render(<PromptsPane conn={h.conn} root="/w/proj" />);
+    await awaitRows();
+    fireEvent.click(within(rowOf('Skill distillation')).getByRole('button', { name: 'Edit' }));
+    const ta = (await screen.findByLabelText('prompts editor')) as HTMLTextAreaElement;
+    await waitFor(() => expect(ta.value).toBe('---\nmode: replace\n---\n\nOVERRIDE BODY\n'));
+    expect((screen.getByRole('button', { name: 'Rewrite from default' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Rewrite from default' }));
+    expect(ta.value).toBe(BUILTIN); // builtin 裸文重灌(唯一非破坏的工厂默认查看路径)
+    expect((screen.getByRole('button', { name: 'Replace' })).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByRole('button', { name: 'Replace' }) as HTMLButtonElement).disabled).toBe(false); // frontmatter 条件随重灌解除
+    fireEvent.change(ta, { target: { value: 'REBUILT FROM DEFAULT' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(h.putCalls).toEqual([['learned-distill', { scope: 'project', root: '/w/proj', mode: 'replace', content: 'REBUILT FROM DEFAULT' }]]),
+    );
+  });
+
   it('保存:PUT 收 [id, {scope, root, mode, content=编辑器原文}](裸正文分支,mode 随 chip)', async () => {
     const h = connOf();
     render(<PromptsPane conn={h.conn} root="/w/proj" />);
