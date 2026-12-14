@@ -4,13 +4,13 @@ import { userConfigDir } from './config/env';
 import { listMcpServers } from './catalog/mcp';
 import { McpServerConfig, ProjectContext } from './types';
 
-interface SunshinexDoc {
+export interface AgentsDoc {
   sections: Record<string, string[]>;
   raw: string;
 }
 
-/** 解析 SUNSHINE.md：以 # 标题为分区，正文按行收集（跳过空行） */
-export function parseSunshinex(md: string): SunshinexDoc {
+/** 解析 AGENTS.md：以 # 标题为分区，正文按行收集（跳过空行） */
+export function parseAgentsDoc(md: string): AgentsDoc {
   const sections: Record<string, string[]> = {};
   let current = '(preamble)';
   sections[current] = [];
@@ -26,11 +26,11 @@ export function parseSunshinex(md: string): SunshinexDoc {
   return { sections, raw: md };
 }
 
-/** 从根目录加载 SUNSHINE.md，提炼规则/架构原则/项目名 */
-export function loadSunshinex(root: string): ProjectContext | null {
-  const p = path.join(root, 'SUNSHINE.md');
+/** 从根目录加载 AGENTS.md，提炼规则/架构原则/项目名 */
+export function loadAgentsDoc(root: string): ProjectContext | null {
+  const p = path.join(root, 'AGENTS.md');
   if (!fs.existsSync(p)) return null;
-  const doc = parseSunshinex(fs.readFileSync(p, 'utf8'));
+  const doc = parseAgentsDoc(fs.readFileSync(p, 'utf8'));
 
   const rules: string[] = [];
   for (const [title, lines] of Object.entries(doc.sections)) {

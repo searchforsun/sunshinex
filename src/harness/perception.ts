@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { loadSunshinex } from '../config';
+import { loadAgentsDoc } from '../config';
 import { ProjectContext } from '../types';
 import { isRemoteRoot } from '../config/root-scheme';
 
@@ -17,7 +17,7 @@ const SCAN_SKIP_PREFIXES = ['shell/r'];
 
 export const SCAN_SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-remote', '.git', '.pnpm-store', '.npm-cache', '.data', '.data-test', '.sunshinex', '.zcode', '.cursor', '.codex', '.claude', '.agents', '.superpowers', '.longtask', '.corepack', '.corepack-home', '.worktrees', '.shots', 'default', 'dist-gui', 'gui-dist', 'vendor', 'shell/out', 'shell/build', 'shell/release', 'shell/release-fresh', 'shell/release-u2', 'shell/release-*', 'shell/r*', 'shell/rel*', 'shell/release-v190200', 'shell/release-w194207', 'shell/release-x200910', 'shell/release-y213844', 'gui/sessions', 'eval-results', '.data-visual', '.data-visual2', 'plugins/browser-use/.playwright-mcp', '.playwright-mcp']);
 
-/** 项目感知引擎：目录扫描 + 依赖解析 + SUNSHINE.md + Git 分支（降级不抛）。
+/** 项目感知引擎：目录扫描 + 依赖解析 + AGENTS.md + Git 分支（降级不抛）。
  *  Task 8 远程降级(spec §7「显式降级」,报告同记):远程 root 的深扫描(readdirSync 递归/package.json
  *  /.git HEAD)全是本地 fs 面——对 `ssh://` 串是垃圾本地探测(spec §3 禁;现状核证:scanFiles 的
  *  readdirSync 产 ENOENT,selfcheck 直构即崩)。显式早退确定形状「远程无本地探测,按不存在处理」:
@@ -31,7 +31,7 @@ export class PerceptionEngine {
     return {
       files: this.scanFiles(),
       dependencies: this.readDeps(),
-      project: loadSunshinex(this.root),
+      project: loadAgentsDoc(this.root),
       gitBranch: this.readGitBranch(),
     };
   }
