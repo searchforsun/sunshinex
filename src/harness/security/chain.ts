@@ -236,7 +236,7 @@ export class SafetyChain {
    * 产品硬底线先于用户规则（规则只可收窄不可放宽；用户 allow 不可放宽白名单恒拒，2026-11-21 channels §5.3）；
    * 读分支（D1）信任域内直放、域外缺省全放（fence 开启才收窄：acceptEdits=ask、其余档=拒）；
    * 写分支（D2/D3）信任域放行——**信任域不含 userConfigDir 整根**（2026-11-21 channels §5.3：其放行语义由
-   * 白名单四面承接，应用档与三容器 projects/sunx/channels 的 data 随之只读）、域外按档位（acceptEdits=ask
+   * 白名单六面承接，应用档与三容器 projects/sunx/channels 的 data 随之只读）、域外按档位（acceptEdits=ask
    * 且 askDir 记目录），隔离链根外恒拒；
    * 数据目录只读在写分支信任域之后求值：root/活动工作树落在 dataDir 子树内的布局（SUNSHINEX_DATA_DIR 重定向、
    * worktreesRoot 归 dataDir）不得被只读条款误伤——信任域命中即放行，仅两域之外的 dataDir 子树保持只读定性；
@@ -319,9 +319,11 @@ export class SafetyChain {
       const inAdditional = this.additionalDirs.some((d) => real === d || isWithin(d, real));
 
       // ④ userConfigDir 白名单恒拒（2026-11-21 channels §5.3；写族专属——读路径完全不走本判定）：
-      // 写族路径 ∈ ~/.sunshinex/ 时白名单四面放行（skills/**、agents/**、teams/**、AGENTS.md——内容性
-      // 目录，agent 协助修改面），其余一律恒拒：应用档（mcp.json/serve-token/schedules.json/plugins/gui…）
-      // 与三容器 data（projects/sunx/channels 均不在白名单，只读成为自然子集，不再单列条款）写面封死。
+      // 写族路径 ∈ ~/.sunshinex/ 时白名单六面放行（skills/**、agents/**、teams/**、prompts/**、
+      // sunx/<模板id>/sunx.md、AGENTS.md——内容性目录/文件，agent 协助修改面），其余一律恒拒：
+      // 应用档（mcp.json/serve-token/schedules.json/plugins/gui…）
+      // 与三容器 data（projects/sunx/channels 均不在白名单，只读成为自然子集，不再单列条款；
+      // sunx 容器例外仅模板窄口单文件形态，会话域 sess_ 目录与 data 子树排除）写面封死。
       // 硬底线：不借档位放行（先于档位求值）、用户 allow 不可放宽（先于用户规则面求值）。
       // 两豁免（防误伤）：路径 ∈ 自 root/活动树/信任目录族交给既有信任域放行（root 落 dataDir 子树的布局
       // 不得误伤，见方法头注警示）；路径 ∈ 自 dataDir 子树（underDataDir 单点，与数据目录只读条款同源）
@@ -332,7 +334,7 @@ export class SafetyChain {
       ) {
         return this.userConfigWhitelistAllowed(real)
           ? { allowed: true, safePath: real }
-          : { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, AGENTS.md): ${real}` };
+          : { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, AGENTS.md): ${real}` };
       }
       // ⑤ worktree 主根拒写（既有硬底线；主根读类恒开放）。树落位(2026-11-10)在主根
       // .git/sunshinex/worktrees 内——字面落在主根域,但那是隔离会话的工作树(活动根域),不按主根拒
@@ -561,14 +563,16 @@ export class SafetyChain {
   }
 
   /**
-   * userConfigDir 白名单判据（2026-11-21 channels §5.3）：写族路径 ∈ ~/.sunshinex/ 时仅四面放行——
-   * skills/**（用户级技能根，userSkillsDir 缺省根）、agents/**（用户级子智能体定义）、teams/**
-   * （预定义团队用户级根 userTeamsDir；会话级 <dataDir>/teams/<journalId>/ 板面运行态**不在此列**，
-   * 随数据目录只读条款定论）、AGENTS.md（单档）；其余一律恒拒。
-   * 四面锚定 userConfigDir 本根首段：缺省形态与 userSkillsDir/userTeamsDir 同根；显式覆盖
+   * userConfigDir 白名单判据（2026-11-21 channels §5.3；2026-12-14 dynamic-prompt-slots Task 17 扩容）：
+   * 写族路径 ∈ ~/.sunshinex/ 时仅六面放行——skills/**（用户级技能根，userSkillsDir 缺省根）、
+   * agents/**（用户级子智能体定义）、teams/**（预定义团队用户级根 userTeamsDir；会话级
+   * <dataDir>/teams/<journalId>/ 板面运行态**不在此列**，随数据目录只读条款定论）、prompts/**
+   * （用户级提示词槽位覆写档）、sunx/<模板id>/sunx.md（Sunx 章程模板窄口，形态由
+   * sunxTemplateWriteAllowed 单点定）、AGENTS.md（单档）；其余一律恒拒。
+   * 六面锚定 userConfigDir 本根首段：缺省形态与 userSkillsDir/userTeamsDir 同根；显式覆盖
    * （SUNSHINEX_USER_SKILLS_DIR 等）把根挪出 userConfigDir 时，该根已越出本判定管辖，按普通域外路径
    * 走写分支档位。三容器 data（projects/sunx/channels 的 data）均在白名单外——只读是本判定的
-   * 自然子集，不再单列条款。
+   * 自然子集，不再单列条款（sunx 容器例外仅模板窄口单文件形态：会话域 sess_ 目录与 data 子树排除）。
    */
   private userConfigWhitelistAllowed(real: string): boolean {
     const cfgReal = this.userConfigReal();
@@ -576,7 +580,20 @@ export class SafetyChain {
     if (isWithin(path.join(cfgReal, 'skills'), real)) return true;
     if (isWithin(path.join(cfgReal, 'agents'), real)) return true;
     if (isWithin(path.join(cfgReal, 'teams'), real)) return true;
+    if (isWithin(path.join(cfgReal, 'prompts'), real)) return true;
+    if (this.sunxTemplateWriteAllowed(real)) return true;
     return real === path.join(cfgReal, 'AGENTS.md');
+  }
+
+  /** sunx 模板写窄口（spec 2026-12-14 §7）：仅 <userConfigDir>/sunx/<模板id>/sunx.md 形态放行——
+   *  模板 id 走 kebab 规范（isValidTeamId 同款正则），会话域目录（sess_ 前缀 journalId）与 data 子树排除。
+   *  容器内其余路径（实例持久化域）保持只读自然子集。 */
+  private sunxTemplateWriteAllowed(real: string): boolean {
+    const base = path.join(this.userConfigReal(), 'sunx');
+    if (!isWithin(base, real)) return false;
+    const rel = path.relative(base, real);
+    const segs = rel.split(path.sep);
+    return segs.length === 2 && segs[1] === 'sunx.md' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(segs[0] ?? '');
   }
 
   /**
