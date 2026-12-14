@@ -9,7 +9,7 @@ import type { SettingsKeyRow, SettingsView } from '../../connection';
 
 const keyRow = (key: string, value: string | null = null): SettingsKeyRow => ({ key, value, source: 'global', envOverride: false });
 const view: SettingsView = {
-  keys: [keyRow('projectsDir', 'D:/old'), keyRow('globalSunshine'), keyRow('shell')],
+  keys: [keyRow('projectsDir', 'D:/old'), keyRow('globalAgents'), keyRow('shell')],
   permissions: { merged: { deny: [], allow: [], additionalDirs: [] }, project: { deny: [], allow: [], additionalDirs: [] }, global: { deny: [], allow: [], additionalDirs: [] } },
   providers: { choices: [], apiKeyPresent: {}, warnings: [] },
 };
@@ -45,7 +45,7 @@ describe('SettingsForm 路径行选择钮', () => {
     const dirpicker = vi.fn(() => Promise.resolve({ path: 'C:/', parent: 'C:/', dirs: ['proj'] }));
     const { conn } = connOf({ dirpicker } as unknown as Partial<SettingsFormConn>);
     render(<SettingsForm conn={conn} root="" pane={pathsPane} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Browse globalSunshine' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Browse globalAgents' }));
     await waitFor(() => expect(dirpicker).toHaveBeenCalled());
     expect(await screen.findByText('proj')).toBeDefined(); // 目录浏览弹层已开
     expect(screen.queryByRole('button', { name: 'Browse shell' })).toBeNull();

@@ -39,7 +39,7 @@ describe('SettingsForm 行过滤(SETTINGS_PANES 顶部 SearchBar)', () => {
   const pathsPane = SETTINGS_PANES.find((p) => p.id === 'paths')!;
 
   it('按行标签过滤:输入 shell → 仅 Shell 行留;他不匹配行滤除;清空恢复', async () => {
-    const { conn } = connOf(viewOf([keyRow('projectsDir'), keyRow('userSkillsDir'), keyRow('globalSunshine'), keyRow('shell')]));
+    const { conn } = connOf(viewOf([keyRow('projectsDir'), keyRow('userSkillsDir'), keyRow('globalAgents'), keyRow('shell')]));
     render(<SettingsForm conn={conn} root="/w/proj" pane={pathsPane} />);
     expect(await screen.findByText('Shell')).toBeDefined();
     expect(screen.getByText('Projects directory')).toBeDefined();

@@ -673,8 +673,8 @@ export interface AgentsView {
   warnings: string[];
 }
 
-/** GET /settings/sunshine 响应（2026-11-05 设置页「全局规范」面板）：全局 SUNSHINE.md 原文 +
- *  绝对路径（env SUNSHINEX_GLOBAL_SUNSHINE 解析口径）+ 存在性（缺失不 404，content 为空串） */
+/** GET /settings/sunshine 响应（2026-11-05 设置页「全局规范」面板）：全局 AGENTS.md 原文 +
+ *  绝对路径（env SUNSHINEX_GLOBAL_AGENTS 解析口径）+ 存在性（缺失不 404，content 为空串） */
 export interface GlobalRulesView {
   content: string;
   path: string;

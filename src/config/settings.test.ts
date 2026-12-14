@@ -297,7 +297,8 @@ test('SEMANTIC_KEYS 全表钉子：42 键、槽名规范、providers/channels �
     assert.match(slot, /^SUNSHINEX_[A-Z0-9_]+$/, `${key} 槽名须为 SUNSHINEX_* 规范形态`);
   }
   assert.equal(SEMANTIC_KEYS['shell'], 'SUNSHINEX_SHELL');
-  assert.equal(SEMANTIC_KEYS['globalSunshine'], 'SUNSHINEX_GLOBAL_SUNSHINE');
+  assert.equal(SEMANTIC_KEYS['globalAgents'], 'SUNSHINEX_GLOBAL_AGENTS', '全局约定目录语义键（B-P0 3/9：SUNSHINE.md→AGENTS.md 硬切零迁移，2026-12-14）');
+  assert.equal('globalSunshine' in SEMANTIC_KEYS, false, '旧键零兼容：globalSunshine 不得残留语义键表');
   assert.equal(SEMANTIC_KEYS['autoMemory'], 'SUNSHINEX_AUTO_MEMORY');
   assert.equal(SEMANTIC_KEYS['agentTeams'], 'SUNSHINEX_AGENT_TEAMS');
   assert.equal(SEMANTIC_KEYS['terminalDock'], 'SUNSHINEX_TERMINAL_DOCK', '终端下栏开关语义键（GUI 主对话 composer 底部终端 dock 显能，2026-11-10）');

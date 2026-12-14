@@ -90,7 +90,7 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
   shell: { label: { en: 'Shell', zh: 'Shell' }, en: 'Shell used for command execution', zh: '命令执行所用 shell' },
   projectsDir: { label: { en: 'Projects directory', zh: '项目目录' }, en: 'Root directory of workspace registry', zh: '工作区注册表根目录' },
   userSkillsDir: { label: { en: 'User skills directory', zh: '用户技能目录' }, en: 'Global user skills directory', zh: '全局用户技能目录' },
-  globalSunshine: { label: { en: 'Global SUNSHINE.md', zh: '全局 SUNSHINE.md' }, en: 'Directory holding the global SUNSHINE.md', zh: '全局 SUNSHINE.md 所在目录' },
+  globalAgents: { label: { en: 'Global AGENTS.md', zh: '全局 AGENTS.md' }, en: 'Directory holding the global AGENTS.md', zh: '全局 AGENTS.md 所在目录' },
   model: { label: { en: 'Default model', zh: '默认模型' }, en: 'Default model id', zh: '缺省模型 id' },
   modelSmall: { label: { en: 'Small-tier model', zh: 'small 档模型' }, en: 'Model bound to small tier', zh: 'small 档绑定模型' },
   modelMedium: { label: { en: 'Medium-tier model', zh: 'medium 档模型' }, en: 'Model bound to medium tier', zh: 'medium 档绑定模型' },
@@ -228,7 +228,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     groups: [
       {
         title: { en: 'Paths', zh: '路径' },
-        fields: [dirPath('projectsDir'), dirPath('sunxDir'), dirPath('channelsDir'), dirPath('userSkillsDir'), dirPath('globalSunshine')], // 语义键 sunxDir（SUNSHINEX_SUNX_DIR 写槽）：容器切换对新建 Sunx 生效，既有域不迁移
+        fields: [dirPath('projectsDir'), dirPath('sunxDir'), dirPath('channelsDir'), dirPath('userSkillsDir'), dirPath('globalAgents')], // 语义键 sunxDir（SUNSHINEX_SUNX_DIR 写槽）：容器切换对新建 Sunx 生效，既有域不迁移
       },
       { title: { en: 'Command execution', zh: '命令执行' }, fields: [filePath('shell')] },
     ],

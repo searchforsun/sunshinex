@@ -178,7 +178,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "terminalDock": "",                                // 终端下栏 on/off——主对话输入框下方内嵌终端面板显能开关；留空 = on（GUI 设置·通用页可改）
   // "archiveRetentionDays": 30,                      // 归档会话保留天数：daemon 每日后台清理归档超 N 天的会话（真删，含辅助会话）；0 = 永不清理；留空 = 30（设置·存储页可改）
   "userSkillsDir": "",                               // 全局技能目录
-  "globalSunshine": "",                              // 全局约定 SUNSHINE.md 所在目录
+  "globalAgents": "",                                // 全局约定 AGENTS.md 所在目录
   "shell": "",                                       // 命令执行 shell（POSIX 兼容）；Windows 留空自动探测 Git Bash，无则 PowerShell，末位 cmd 兜底
   // "voiceInput": "on",                              // 桌面语音输入总闸：on 时输入框显语音钮（Win+H 系统听写/浏览器 Web Speech/厂商转写三引擎，GUI 设置·语音转写组可改）；留空 = off
   // "transcribeProvider": "",                        // 语音转写 providers 条目名；留空 = 首个持密钥条目（密钥恒 daemon 侧,浏览器 Web Speech 不经此）

@@ -46,7 +46,7 @@ export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
   subagentTokenCap: 'SUNSHINEX_SUBAGENT_TOKEN_CAP',
   teamTokenCap: 'SUNSHINEX_TEAM_TOKEN_CAP',
   shell: 'SUNSHINEX_SHELL',
-  globalSunshine: 'SUNSHINEX_GLOBAL_SUNSHINE',
+  globalAgents: 'SUNSHINEX_GLOBAL_AGENTS',
   kbBackend: 'SUNSHINEX_KB_BACKEND',
   kbDataDir: 'SUNSHINEX_KB_DATA_DIR',
   projectsDir: 'SUNSHINEX_PROJECTS_DIR',
