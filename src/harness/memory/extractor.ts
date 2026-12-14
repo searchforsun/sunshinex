@@ -9,6 +9,7 @@ import { MemoryScope } from './paths';
 import { Result, ok, fail } from '../../result';
 import { resolveMemoryConfig } from '../../config/memory-config';
 import { buildExtractionPrompt, MEMORY_TOOLS } from '../prompts/memory';
+import { resolvePromptSlot } from '../prompts/registry';
 
 /**
  * 记忆提取管线（auto memory 规格 §4）：reactor settle 单点挂载、独立一次性模型调用不进主链。
@@ -65,6 +66,9 @@ export async function settleMemory(opts: {
             (opts.digest ?? '').trim() || '(none)',
             // 既有记录节（2026-10-15 增删改）：模型持 slug 才能更新/退役既有条目，不再只会追加
             new MemoryStore(opts.root, { dataDir: opts.dataDir }).list().map((r) => ({ slug: r.slug, type: r.type, created: r.created, description: r.description })),
+            // 提取偏好唯一入口=memory-extraction 槽（spec 2026-12-14 Task 14）：call-time 现读现解析
+            // （两级文件遮蔽 append|replace，坏档回内置维护块），解析正文经 strategyBody 必填传入
+            resolvePromptSlot('memory-extraction', opts.root).body,
           ),
         },
       ],

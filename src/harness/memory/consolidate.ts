@@ -1,6 +1,7 @@
 import type { ModelAdapter } from '../../model/adapter';
 import { isModelSummarizer } from '../context/summarizer';
 import { buildConsolidationPrompt, CONSOLIDATE_TOOLS } from '../prompts/memory';
+import { resolvePromptSlot } from '../prompts/registry';
 import { MemoryStore, MemoryTopic, MemoryType, MEMORY_CONSOLIDATE_THRESHOLD, normalizeText, slugifyMemory, isSafeSlug } from './store';
 /**
  * 整理管线（auto memory 规格 §5）：任务收口（settleMemory 尾部）与 /memory gc 双入口共用本函数。
@@ -42,7 +43,10 @@ export async function consolidateMemory(opts: {
     const chat = opts.model.chat;
     if (!chat) return; // 门禁同提取：无 chat 面静默跳过
     const res = await chat.call(opts.model, {
-      messages: [{ role: 'user', content: buildConsolidationPrompt(before, new Date().toISOString().slice(0, 10)) }],
+      // 整理偏好唯一入口=memory-consolidation 槽（spec 2026-12-14 Task 14）：call-time 现读现解析
+      // （两级文件遮蔽 append|replace，坏档回内置清洗三行），解析正文经 strategyBody 必填传入——
+      // {{COUNT}} 只减不增上限是协议帽，恒在外壳尾段不随策略覆写丢失
+      messages: [{ role: 'user', content: buildConsolidationPrompt(before, new Date().toISOString().slice(0, 10), resolvePromptSlot('memory-consolidation', opts.root).body) }],
       tools: CONSOLIDATE_TOOLS,
     });
     const call = res.toolCalls.find((t) => t.name === 'submit_memory_items');

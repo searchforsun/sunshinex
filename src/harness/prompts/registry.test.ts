@@ -69,4 +69,19 @@ describe('resolvePromptSlot', () => {
     assert.match(def.defaultBody, /Section semantics:/, '内置策略正文=六节 section semantics');
     assert.equal(resolvePromptSlot('compaction', proj, home).body, def.defaultBody, 'builtin 解析产物=defaultBody 原文');
   });
+  it('memory-extraction defaultBody 已回填（Task 14）：内置维护块单点引自模板模块', () => {
+    const def = PROMPT_SLOTS.find((s) => s.id === 'memory-extraction');
+    assert.ok(def !== undefined && def.defaultBody.length > 0, 'memory-extraction.defaultBody 必须回填');
+    assert.match(def.defaultBody, /MAINTENANCE \(/, '内置策略正文=MAINTENANCE 维护块（裁定 3）');
+    assert.match(def.defaultBody, /- Be conservative with retraction:/, '维护块末行保守退役条款在场');
+    assert.equal(resolvePromptSlot('memory-extraction', proj, home).body, def.defaultBody, 'builtin 解析产物=defaultBody 原文');
+  });
+  it('memory-consolidation defaultBody 已回填（Task 14）：内置清洗三行单点引自模板模块', () => {
+    const def = PROMPT_SLOTS.find((s) => s.id === 'memory-consolidation');
+    assert.ok(def !== undefined && def.defaultBody.length > 0, 'memory-consolidation.defaultBody 必须回填');
+    assert.match(def.defaultBody, /Merge duplicates,/, '内置策略正文以合并清洗行起');
+    assert.match(def.defaultBody, /organize the store as a wiki/, '内置策略正文以 wiki 组织行收');
+    assert.ok(!def.defaultBody.includes('{{COUNT}}'), '协议帽行不入策略正文（必须幸存于 replace 覆写，裁定 3）');
+    assert.equal(resolvePromptSlot('memory-consolidation', proj, home).body, def.defaultBody, 'builtin 解析产物=defaultBody 原文');
+  });
 });

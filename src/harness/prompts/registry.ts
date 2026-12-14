@@ -9,6 +9,7 @@ import * as path from 'path';
 import { userConfigDir } from '../../config/env';
 import { FRONTMATTER_RE, parseFrontmatterKV } from '../../frontmatter';
 import { DEFAULT_SUMMARY_STRATEGY } from './summarizer';
+import { DEFAULT_CONSOLIDATION_STRATEGY, DEFAULT_EXTRACTION_STRATEGY } from './memory';
 
 export type PromptSlotId = 'memory-extraction' | 'memory-consolidation' | 'learned-distill' | 'compaction';
 export type PromptSlotTiming = 'call-time';
@@ -22,9 +23,12 @@ export interface PromptSlotDef {
 }
 
 export const PROMPT_SLOTS: readonly PromptSlotDef[] = [
-  { id: 'memory-extraction', title: { en: 'Memory extraction', zh: '记忆提取策略' }, timing: 'call-time', defaultBody: '' }, // Step 4 填充
-  { id: 'memory-consolidation', title: { en: 'Memory consolidation', zh: '记忆整理策略' }, timing: 'call-time', defaultBody: '' },
-  { id: 'learned-distill', title: { en: 'Skill distillation', zh: '技能沉淀策略' }, timing: 'call-time', defaultBody: '' },
+  // memory-extraction/memory-consolidation defaultBody 回填（Task 14）：内置策略正文单点引自 memory 模板
+  // （壳肉同源，禁第二处拷贝）；提取 builtin 输出与拆分前逐字节一致、整理帽行移入尾段（裁定 3）——
+  // golden 锚钉于 extractor.test.ts / consolidate.test.ts
+  { id: 'memory-extraction', title: { en: 'Memory extraction', zh: '记忆提取策略' }, timing: 'call-time', defaultBody: DEFAULT_EXTRACTION_STRATEGY },
+  { id: 'memory-consolidation', title: { en: 'Memory consolidation', zh: '记忆整理策略' }, timing: 'call-time', defaultBody: DEFAULT_CONSOLIDATION_STRATEGY },
+  { id: 'learned-distill', title: { en: 'Skill distillation', zh: '技能沉淀策略' }, timing: 'call-time', defaultBody: '' }, // Step 4 填充
   // compaction.defaultBody 回填（Task 13）：内置策略三行单点引自 summarizer（壳肉同源，禁第二处拷贝）；
   // builtin 输出与拆分前逐字节一致（summarizer.test.ts golden 锚钉死）
   { id: 'compaction', title: { en: 'Compaction summary', zh: '压缩摘要策略' }, timing: 'call-time', defaultBody: DEFAULT_SUMMARY_STRATEGY },
