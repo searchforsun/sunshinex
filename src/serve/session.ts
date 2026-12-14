@@ -15,7 +15,7 @@ import type { TaskBoardState } from '../taskboard/model';
 import type { AgentTeam } from '../taskboard/team-registry';
 import { applyDelegation } from '../delegation/projection';
 import type { Delegation } from '../delegation/projection';
-import { boardEventFrom } from '../tui/session';
+import { boardEventFrom } from '../taskboard/translate';
 import type { SessionJournal, JournalEvent } from '../session/journal';
 import * as fs from 'fs';
 import type { SnapshotEntry } from '../session/journal';

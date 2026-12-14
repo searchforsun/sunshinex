@@ -1,6 +1,6 @@
 import { applyBoardEvent } from '../taskboard/model';
 import { applyDelegation } from '../delegation/projection';
-import { boardEventFrom } from '../tui/session';
+import { boardEventFrom } from '../taskboard/translate';
 import { boardTaskTitleOf } from '../session/wake-host';
 import type { SessionEvent } from '../types';
 import type { JournalEvent } from '../session/journal';

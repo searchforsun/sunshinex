@@ -76,9 +76,6 @@ import { formatTaskStatsLine, slashHelp, shouldPumpOnIdleBeat } from './chat-mod
 import type { ChatItem, ChatRole, LiveBlock, TodoItem, TuiState } from './chat-model';
 import type { SessionOpts } from './chat-model';
 
-// boardEventFrom 迁出(G3 Task 2):翻译单点已抽纯模块 taskboard/translate.ts(gui 投影实时化消费 +
-// 防浏览器 bundle 拉入 TUI 模块图);此处转发导出保持既有导入面零改(daemon/mirror.test 等既有消费方不迁)
-export { boardEventFrom } from '../taskboard/translate';
 
 /** 会话控制器：事件进 → 状态变更（渲染层订阅）；斜杠命令解析、FIFO 排队、审批挂起/回填；纯逻辑可独立单测 */
 export class SessionController {
