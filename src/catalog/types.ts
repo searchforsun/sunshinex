@@ -15,8 +15,11 @@ export type Scope = 'global' | 'project';
  *  'workspaces' = 工作区注册表（2026-12-06 项目显示名别名面）——POST /workspaces/rename 写档成功
  *  后由 daemon 直发全局帧（remote-hosts 同形态，scope=global/root=null），GUI 收帧重拉侧栏清单；
  *  workspace.json 是注册档非 catalog 物理文件，不入 watcher mapFilename（外部直改无帧，与
- *  remote-hosts.json 同口径） */
-export type ResourceKind = 'mcp' | 'agents' | 'plugins' | 'skills' | 'providers' | 'permissions' | 'settings' | 'teams' | 'sunshine' | 'remote-hosts' | 'workspaces';
+ *  remote-hosts.json 同口径）；
+ *  'agents-doc' = 全局规范 AGENTS.md（2026-11-05 设置页「全局规范」面板）——globalDir 本层
+ *  AGENTS.md 经 watcher mapFilename 映射（与 'agents' 子智能体目录面同名异形：-doc 后缀即全局
+ *  规范文档族，HTTP 路由 /settings/agents-doc 同形命名法） */
+export type ResourceKind = 'mcp' | 'agents' | 'plugins' | 'skills' | 'providers' | 'permissions' | 'settings' | 'teams' | 'agents-doc' | 'remote-hosts' | 'workspaces';
 
 /**
  * 列举产物：entries + warnings（D7 容错口径的列举形态——缺文件/畸形条目不算错，

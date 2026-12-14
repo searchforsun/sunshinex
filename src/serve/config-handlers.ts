@@ -804,7 +804,7 @@ export function handleChannelsGet(io: ConfigHandlerIo, res: http.ServerResponse)
  *  - ② parseChannelsKey 校验后 warnings 非空即 400 回显（设置页写面从严；装载面「warning 跳过不
  *    致命」是读面宽容语义，写面放行会固化坏条目——raw 编辑走 RawPane 不受此限）；
  *  - ③ 写后经 afterWrite 注入回调热生效（daemon：channelsEngine.applyConfigs + config-changed
- *    直发——engine 不在 ConfigHandlerIo 三面内，仿 handleSunshinePut 的可选尾参注入形）。
+ *    直发——engine 不在 ConfigHandlerIo 三面内，仿 handleAgentsDocPut 的可选尾参注入形）。
  *  守卫与写档机制照 handlePluginsPut :855-895 同款：注释档 409 引流 raw / 畸形 JSON 409 / 根非对象
  *  409 / version 非 1 409（BOM 容忍同装载口径）/ 新档补 version:1 / 原子写（writeJsonAtomic 单点）；
  *  obj['channels'] = value 落 parseChannelsKey 归一值（写进盘的即装载零告警面）。全局无项目锚不
@@ -1215,14 +1215,14 @@ export function handleMemoryList(io: ConfigHandlerIo, req: http.IncomingMessage,
  *  路径/读/写单点在 harness/context/loader.ts;此处只做 HTTP 面:GET 原文+路径+存在性,
  *  PUT 原子写回+回声抑制/直发帧由 daemon 包装层注入 notify(写发生在 daemon 进程内) */
 
-/** GET /settings/sunshine → 200 {content, path, exists}(缺失=content 空串+exists false,不 404——编辑器首开即可用) */
-export function handleSunshineGet(io: ConfigHandlerIo, res: http.ServerResponse): void {
+/** GET /settings/agents-doc → 200 {content, path, exists}(缺失=content 空串+exists false,不 404——编辑器首开即可用) */
+export function handleAgentsDocGet(io: ConfigHandlerIo, res: http.ServerResponse): void {
   const text = readGlobalAgentsText();
   io.send(res, 200, { content: text ?? '', path: globalAgentsPath(), exists: text !== null });
 }
 
-/** PUT /settings/sunshine body {content}(string 必填,400;1MB readJson 帽沿用)→ 原子写 → notify(抑制+直发)→ 200 {ok:true} */
-export async function handleSunshinePut(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, notify?: (file: string) => void): Promise<void> {
+/** PUT /settings/agents-doc body {content}(string 必填,400;1MB readJson 帽沿用)→ 原子写 → notify(抑制+直发)→ 200 {ok:true} */
+export async function handleAgentsDocPut(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, notify?: (file: string) => void): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) {
     io.send(res, parsed.status, { error: parsed.error });

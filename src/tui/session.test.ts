@@ -120,26 +120,26 @@ test('会话控制器：斜杠命令 /help /status 产出 system 消息且不触
   }
 });
 
-test('会话控制器：/init 走模型任务生成 SUNSHINE.md（新建）', async () => {
+test('会话控制器：/init 走模型任务生成 AGENTS.md（新建）', async () => {
   const tmp = tmpdir('sunshinex-sess-init-');
   try {
     const ctrl = new SessionController({
       root: tmp,
       model: new ScriptedAdapter([
-        '{"tool":"write","input":{"path":' + JSON.stringify(path.join(tmp, 'SUNSHINE.md')) + ',"content":"# 项目名称\\ndemo-app\\n"},"done":false}',
-        '{"done":true,"reply":"已新建 SUNSHINE.md，写入分区：项目名称"}',
+        '{"tool":"write","input":{"path":' + JSON.stringify(path.join(tmp, 'AGENTS.md')) + ',"content":"# 项目名称\\ndemo-app\\n"},"done":false}',
+        '{"done":true,"reply":"已新建 AGENTS.md，写入分区：项目名称"}',
       ]) });
     await ctrl.submit('/init');
     await ctrl.waitIdle();
     const s = ctrl.getState();
-    assert.ok(fs.existsSync(path.join(tmp, 'SUNSHINE.md')), '模型应经 write 工具写入 SUNSHINE.md');
+    assert.ok(fs.existsSync(path.join(tmp, 'AGENTS.md')), '模型应经 write 工具写入 AGENTS.md');
     assert.ok(
       s.messages.filter((m) => m.role === 'user').every((m) => m.text === '/init'),
       'goal 提示词属内部实现不上屏；用户斜杠输入本身应回显',
     );
     assert.ok(s.messages.some((m) => m.role === 'system' && m.text.includes('/init: analyzing project, generating')), '应只有一行启动提示');
     assert.ok(
-      s.messages.some((m) => m.role === 'system' && m.text.includes('SUNSHINE.md written (created)')),
+      s.messages.some((m) => m.role === 'system' && m.text.includes('AGENTS.md written (created)')),
       '完成应提示新建落盘',
     );
     assert.ok(s.messages.some((m) => m.role === 'assistant' && m.text.includes('项目名称')), '模型汇报应上屏');
@@ -148,17 +148,17 @@ test('会话控制器：/init 走模型任务生成 SUNSHINE.md（新建）', as
   }
 });
 
-test('会话控制器：/init 已有 SUNSHINE.md 走完善语义且不覆盖原始内容', async () => {
+test('会话控制器：/init 已有 AGENTS.md 走完善语义且不覆盖原始内容', async () => {
   const tmp = tmpdir('sunshinex-sess-init-');
   try {
     const original = '# 项目名称\n既有项目\n\n# 编码规范\n- 既有规则保持不动\n';
-    fs.writeFileSync(path.join(tmp, 'SUNSHINE.md'), original);
+    fs.writeFileSync(path.join(tmp, 'AGENTS.md'), original);
     const ctrl = new SessionController({
       root: tmp,
       model: new ScriptedAdapter([
-        '{"tool":"read","input":{"path":"SUNSHINE.md"},"done":false}',
-        '{"tool":"write","input":{"path":' + JSON.stringify(path.join(tmp, 'SUNSHINE.md')) + ',"content":"# 项目名称\\n既有项目\\n\\n# 编码规范\\n- 既有规则保持不动\\n\\n# 架构原则\\n- 补充分层说明\\n"},"done":false}',
-        '{"done":true,"reply":"已完善 SUNSHINE.md，新增分区：架构原则"}',
+        '{"tool":"read","input":{"path":"AGENTS.md"},"done":false}',
+        '{"tool":"write","input":{"path":' + JSON.stringify(path.join(tmp, 'AGENTS.md')) + ',"content":"# 项目名称\\n既有项目\\n\\n# 编码规范\\n- 既有规则保持不动\\n\\n# 架构原则\\n- 补充分层说明\\n"},"done":false}',
+        '{"done":true,"reply":"已完善 AGENTS.md，新增分区：架构原则"}',
       ]) });
     await ctrl.submit('/init');
     await ctrl.waitIdle();
@@ -169,10 +169,10 @@ test('会话控制器：/init 已有 SUNSHINE.md 走完善语义且不覆盖原�
     );
     assert.ok(s.messages.some((m) => m.role === 'system' && m.text.includes('/init: analyzing project, updating')), '已存在时应进入完善流程');
     assert.ok(
-      s.messages.some((m) => m.role === 'system' && m.text.includes('SUNSHINE.md written (updated)')),
+      s.messages.some((m) => m.role === 'system' && m.text.includes('AGENTS.md written (updated)')),
       '完成应提示完善落盘',
     );
-    const after = fs.readFileSync(path.join(tmp, 'SUNSHINE.md'), 'utf8');
+    const after = fs.readFileSync(path.join(tmp, 'AGENTS.md'), 'utf8');
     assert.ok(after.includes('既有规则保持不动'), '用户既有内容应保留');
     assert.ok(after.includes('架构原则'), '缺失分区应被补全');
   } finally {

@@ -27,7 +27,7 @@ export async function runSelfcheck(_args: CliArgs): Promise<void> {
   const h = new Harness({ root: process.cwd(), kb });
   const perceived = h.perception.scan();
   console.log('SunshineX skeleton selfcheck OK');
-  console.log('project :', perceived.project?.name ?? '(no SUNSHINE.md)');
+  console.log('project :', perceived.project?.name ?? '(no AGENTS.md)');
   console.log('rules   :', perceived.project?.rules.length ?? 0);
   console.log('files   :', perceived.files.length, 'deps:', perceived.dependencies.length);
   console.log('tools   :', h.tools.list().map((t) => t.name).join(', '));

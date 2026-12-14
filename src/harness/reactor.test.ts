@@ -83,9 +83,9 @@ test('模型调用异常时 done=false,错误仅走 error 事件不进 reply(202
   assert.ok(errors.includes('网络错误'), '错误文案经 error 事件行承载');
 });
 
-test('Reactor prompt 经 Context.assemble 串起 SUNSHINE.md 指令', async () => {
+test('Reactor prompt 经 Context.assemble 串起 AGENTS.md 指令', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-reactor5-'));
-  fs.writeFileSync(path.join(tmp, 'SUNSHINE.md'), '# 规范\n禁用 any 类型\n');
+  fs.writeFileSync(path.join(tmp, 'AGENTS.md'), '# 规范\n禁用 any 类型\n');
 
   let captured = '';
   const adapter = { provider: 'capture', chat: textReplyToChatFace(async (p: string) => { captured = p; return '{"done":true}'; }) };
@@ -93,7 +93,7 @@ test('Reactor prompt 经 Context.assemble 串起 SUNSHINE.md 指令', async () =
 
   const r = await reactor.run({ goal: 'x' });
   assert.equal(r.done, true);
-  assert.ok(captured.includes('禁用 any 类型'), 'prompt 应包含 SUNSHINE.md 指令');
+  assert.ok(captured.includes('禁用 any 类型'), 'prompt 应包含 AGENTS.md 指令');
 });
 
 test('Read 成功后 trackFile 登记路径（recentFiles 含该文件）', async () => {

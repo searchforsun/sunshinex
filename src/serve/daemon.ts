@@ -1429,10 +1429,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // sunx P2 Task 6 品性模板面：两级宽容清单只读端点（创建弹窗模板挑选数据源；无写端点——
     // 模板由用户手编文件落盘；全程宽容口径 catalog/sunx 单点，坏档 warnings 跳过不抛死）
     { method: 'GET', path: '/settings/sunx-templates', auth: true, run: async (req, res) => skillsHandlers.handleSunxTemplatesGet(this.configIo, req, res) },
-    // 全局规范面(2026-11-05 设置页「全局规范」):全局 SUNSHINE.md 原文读写——PUT 写在 daemon 进程
-    // 内,回声抑制+直发帧经 notify 注入(handleSunshinePut 薄面,watcher 'sunshine' 键同 suppress 口径)
-    { method: 'GET', path: '/settings/sunshine', auth: true, run: async (_req, res) => configHandlers.handleSunshineGet(this.configIo, res) },
-    { method: 'PUT', path: '/settings/sunshine', auth: true, run: async (req, res) => configHandlers.handleSunshinePut(this.configIo, req, res, () => this.notifySunshineWrite()) },
+    // 全局规范面(2026-11-05 设置页「全局规范」):全局 AGENTS.md 原文读写——PUT 写在 daemon 进程
+    // 内,回声抑制+直发帧经 notify 注入(handleAgentsDocPut 薄面,watcher 'agents-doc' 键同 suppress 口径)
+    { method: 'GET', path: '/settings/agents-doc', auth: true, run: async (_req, res) => configHandlers.handleAgentsDocGet(this.configIo, res) },
+    { method: 'PUT', path: '/settings/agents-doc', auth: true, run: async (req, res) => configHandlers.handleAgentsDocPut(this.configIo, req, res, () => this.notifyAgentsDocWrite()) },
     // G8c T6 skills/memory-stats 面：三源分组清单（project 五根合并一组/user 全局/learned 工作区锚定；
     // 组内沿装载序去重、跨组不去重——展示面重复 id 保留）+ 主域记忆概览（条数+最近写入，只读零副作用）
     { method: 'GET', path: '/settings/skills', auth: true, run: async (req, res) => skillsHandlers.handleSkillsGet(this.configIo, req, res) },
@@ -1814,7 +1814,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   /** PUT /settings/channels 收尾注入（channels Task 9）：写盘成功后 channelsEngine.applyConfigs 热生效
    *  （引擎调和幂等，键=cfg.id）+ 写回环抑制 + config-changed 直发——onCatalogWrite 钩子同套两路合一
-   *  （suppress 丢 watcher 回声、broadcast 承担帧下行，同键不双发；notifySunshineWrite 同款就地形） */
+   *  （suppress 丢 watcher 回声、broadcast 承担帧下行，同键不双发；notifyAgentsDocWrite 同款就地形） */
   private async handleChannelsPut(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     await configHandlers.handleChannelsPut(this.configIo, req, res, (channels: ChannelConfig[]) => {
       this.channelsEngine.applyConfigs(channels);
@@ -1851,10 +1851,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
   /** 全局规范写后通知(2026-11-05):watcher 抑制(写发生在本进程,防自触回声)+config-changed 直发——
-   *  与 onCatalogWrite 钩子同套两路合一,唯 sunshine 无 catalog 面,由 PUT 包装层就地注入 */
-  private notifySunshineWrite(): void {
-    this.watcher.suppress('sunshine', 'global', null);
-    this.broadcastFrame({ kind: 'config-changed', resource: 'sunshine', scope: 'global', root: null });
+   *  与 onCatalogWrite 钩子同套两路合一,唯 agents-doc 无 catalog 写面,由 PUT 包装层就地注入 */
+  private notifyAgentsDocWrite(): void {
+    this.watcher.suppress('agents-doc', 'global', null);
+    this.broadcastFrame({ kind: 'config-changed', resource: 'agents-doc', scope: 'global', root: null });
   }
 
   // ---------- 会话/文件 handler 域（session-handlers.ts / file-handlers.ts 单点）：本类保留

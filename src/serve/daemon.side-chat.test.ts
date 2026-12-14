@@ -53,7 +53,7 @@ test('辅助对话编号+持久化可见:side fork 两次→辅助对话 1/2,编
   await withIsoEnv(async (tmp) => {
     const root = path.join(tmp, 'proj');
     fs.mkdirSync(root, { recursive: true });
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'line\n', 'utf8');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), 'line\n', 'utf8');
     const io = makeIo(new ScriptedAdapter(['{"done":true,"reply":"ok"}']));
     const c = createSessionIn(io, root);
     if (!c.ok) throw new Error(c.error.message);

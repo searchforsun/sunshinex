@@ -12,7 +12,7 @@ export const SLASH_COMMANDS = ['/help', '/init', '/status', '/terminal-setup', '
 export function slashCommandDescriptions(): Record<string, string> {
   return {
     help: t('show available commands', '查看可用命令'),
-    init: t('analyze & write SUNSHINE.md', '分析生成/完善 SUNSHINE.md'),
+    init: t('analyze & write AGENTS.md', '分析生成/完善 AGENTS.md'),
     status: t('session & ledger summary', '会话与账本摘要'),
     'terminal-setup': t('configure terminal keys (Shift+Enter newline, Windows Terminal)', '配置终端键位（Shift+Enter 换行，Windows Terminal）'),
     tasks: t('list background tasks', '列出后台任务'),

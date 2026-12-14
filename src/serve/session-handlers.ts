@@ -731,9 +731,9 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
   // 目录缺场即建,注册表扫描自然纳入
   if (root === DEFAULT_ROOT_LITERAL) {
     root = io.defaultScratchRoot();
-    const sunshine = path.join(root, 'SUNSHINE.md');
-    if (!fs.existsSync(sunshine)) {
-      fs.writeFileSync(sunshine, '# default\n\nDefault workspace for non-file tasks and conversations.\n', 'utf8');
+    const agentsDoc = path.join(root, 'AGENTS.md');
+    if (!fs.existsSync(agentsDoc)) {
+      fs.writeFileSync(agentsDoc, '# default\n\nDefault workspace for non-file tasks and conversations.\n', 'utf8');
     }
   }
   const mode = (parsed.body as { mode?: unknown } | null)?.mode;

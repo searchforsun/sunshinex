@@ -548,7 +548,7 @@ export class Harness {
     // 刷新点语义对齐)。回种过的快照不重建(冻结语义=本地 attach 同款:回种基线随档走,磁盘 diff 交
     // 漂移检测如实尾追)。预热失败不挡 run(降级=无项目指令层,与缺档同形——通道抖动不应炸装配);
     // 本地形态 warmRemote no-op,合成层恒零开销直通。
-    const sunshineWarmReady = isRemoteRoot(base)
+    const agentsWarmReady = isRemoteRoot(base)
       ? async (): Promise<void> => {
           try {
             const changed = await this.context.loader.warmRemote(this.sandbox);
@@ -558,10 +558,10 @@ export class Harness {
           }
         }
       : undefined;
-    if (sunshineWarmReady !== undefined) {
+    if (agentsWarmReady !== undefined) {
       const baseMcpReady = this.mcpReady;
       this.mcpReady = async () => {
-        await sunshineWarmReady();
+        await agentsWarmReady();
         return baseMcpReady();
       };
     }

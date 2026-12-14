@@ -17,7 +17,7 @@ function withDetector(fn: (det: DriftDetector, state: { proj: string | null; glo
       root: tmp,
       readGlobalAgents: () => state.global,
       readProjectAgents: () => state.proj,
-      globalPath: path.join(tmp, 'global-SUNSHINE.md'),
+      globalPath: path.join(tmp, 'global-AGENTS.md'),
       readMemoryIndex: () => state.mem,
     };
     fn(new DriftDetector(deps), state);
@@ -32,13 +32,13 @@ test('基线两态比对：未变零输出；变更一条英文说明；基线�
     state.proj = 'v2\n';
     const notices = det.detect();
     assert.equal(notices.length, 1, '项目层漂移恰好一条');
-    assert.match(notices[0], /^SUNSHINE\.md changed/, '变更头英文单语');
+    assert.match(notices[0], /^AGENTS\.md changed/, '变更头英文单语');
     assert.match(notices[0], /v2/, '承载最新全文');
     assert.equal(det.detect().length, 0, '基线前进：同一变更不重复告知');
     state.global = 'g2\n';
     const g = det.detect();
     assert.equal(g.length, 1, '全局层独立基线独立告知');
-    assert.match(g[0], /^Global SUNSHINE\.md changed/);
+    assert.match(g[0], /^Global AGENTS\.md changed/);
     det.captureBaselines(); // 刷新点：基线与磁盘对齐
     assert.equal(det.detect().length, 0, '重置后已对齐，零漂移');
     state.proj = 'v3\n';
@@ -56,8 +56,8 @@ test('exportSig/restoreBaselines: 基线随快照走——回种后 detect 不�
   assert.deepEqual(d.detect(), []);
   d.restoreBaselines({ skills: '', memory: '', agentsDoc: 'v1', globalAgents: null }); // 回种旧基线
   // 2026-11-04 起 sig 扩 agents/teams 字段：旧形态入参缺字段 → 基线缺省 ''（零迁移容忍）——
-  // 首检除 SUNSHINE 追尾外还会把磁盘清单现值当新增告知（[agents]/[teams] added），故本钉只锚 SUNSHINE 追尾行
-  assert.equal(d.detect().filter((s) => s.startsWith('SUNSHINE.md changed')).length, 1, '旧基线 vs 新磁盘 → 再报一次(追尾语义)');
+  // 首检除 AGENTS 追尾外还会把磁盘清单现值当新增告知（[agents]/[teams] added），故本钉只锚 AGENTS 追尾行
+  assert.equal(d.detect().filter((s) => s.startsWith('AGENTS.md changed')).length, 1, '旧基线 vs 新磁盘 → 再报一次(追尾语义)');
   assert.equal(d.exportSig().agentsDoc, 'v2'); // 基线已随比对前进
 });
 
@@ -66,7 +66,7 @@ test('消失态与空记忆索引态：is gone / (the memory index is now empty)
     state.proj = null; // 磁盘文件被删
     const gone = det.detect();
     assert.equal(gone.length, 1);
-    assert.match(gone[0], /\(SUNSHINE\.md is gone\)/, '消失态显式标注（null 与「未捕获」不混）');
+    assert.match(gone[0], /\(AGENTS\.md is gone\)/, '消失态显式标注（null 与「未捕获」不混）');
     state.mem = '- [x](x.md)：事实'; // 记忆索引从空到有再清空
     det.detect();
     state.mem = '';

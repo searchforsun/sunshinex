@@ -61,7 +61,7 @@ test('charter 冻结层：构造注入 → 快照导出（instructions 尾条 + 
   assert.equal(snap.sig.charter, 'Charter v1 ...', 'sig 随档记录品性原文');
   const instr = snap.items.filter((i) => i.part === 'instructions');
   assert.ok(instr.length > 0, '品性层条目在档');
-  assert.equal(instr[instr.length - 1].content, 'Charter v1 ...', '层位在 instructions 尾（SUNSHINE 之后）');
+  assert.equal(instr[instr.length - 1].content, 'Charter v1 ...', '层位在 instructions 尾（AGENTS 之后）');
   const cm2 = new ContextManager('/nonexistent-root', fakeStore);
   assert.equal(cm2.restoreSnapshot(snap), true);
   assert.equal(JSON.stringify(cm2.snapshotExport()), JSON.stringify(snap), '字节级往返');
@@ -76,7 +76,7 @@ test('charter 冻结层：构造注入 → 快照导出（instructions 尾条 + 
 test('charter 层位与刷新点存活：全局 → 项目 → 品性；reloadContext 不掉层', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-charter-'));
   try {
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), '# 项目规范\n- 规则A\n');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), '# 项目规范\n- 规则A\n');
     const cm = new ContextManager(root, fakeStore, undefined, { charter: 'CHARTER-VERBATIM' });
     const instrOf = () => cm.snapshotPartsView().instructions.map((i) => i.content);
     let instr = instrOf();

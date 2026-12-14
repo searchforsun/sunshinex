@@ -267,7 +267,7 @@ export function runningDelegations(st: Pick<TuiState, 'delegations'>): { label: 
 export function slashHelp(): string[] {
   const lines = [
     t('Commands:', '命令：'),
-    t('  /init          analyze & write SUNSHINE.md', '  /init          分析生成/完善 SUNSHINE.md'),
+    t('  /init          analyze & write AGENTS.md', '  /init          分析生成/完善 AGENTS.md'),
     t('  /goal          run the verify-fix loop: /goal <goal>', '  /goal          运行完整验收修正环：/goal <目标>'),
     t('  /plan          plan first, execute on approval: /plan <goal>', '  /plan          先规划后执行：/plan <目标>'),
     t('  /new           new session (soft reset)', '  /new           新会话（软重置）'),

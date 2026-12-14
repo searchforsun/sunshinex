@@ -25,7 +25,7 @@ export function formatDuration(secs: number): string {
 function partLabel(id: BreakdownPartId): string {
   switch (id) {
     case 'stable': return t('system prompt (stable)', '系统提示词（稳定段）');
-    case 'instructions': return t('instructions (SUNSHINE.md)', '指令（SUNSHINE.md 两层）');
+    case 'instructions': return t('instructions (AGENTS.md)', '指令（AGENTS.md 两层）');
     case 'skills': return t('skills index', '技能清单');
     case 'agents': return t('sub-agents index', '子智能体清单');
     case 'teams': return t('agent teams index', '智能体团队清单');

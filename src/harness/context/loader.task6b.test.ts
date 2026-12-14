@@ -9,7 +9,7 @@ import { ContextManager, runCompaction } from './index';
 import { FileStore } from '../../storage/adapter';
 import type { ModelAdapter } from '../../model/adapter';
 
-/** Task 6（规格 E 项）：SUNSHINE.md「Compact Instructions」区提取 */
+/** Task 6（规格 E 项）：AGENTS.md「Compact Instructions」区提取 */
 
 test('extractCompactInstructions：英文标题区命中，返回区体', () => {
   const md = ['# P', 'base rule', '## Compact Instructions', 'keep migration details', 'preserve error list'].join('\n');
@@ -53,7 +53,7 @@ function recorderModel(seen: string[]): ModelAdapter {
 test('Task6 集成：有区时摘要 prompt 含区体', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshine-t6-'));
   try {
-    fs.writeFileSync(path.join(tmp, 'SUNSHINE.md'), ['# P', 'rule', '## Compact Instructions', 'keep migration notes'].join('\n'));
+    fs.writeFileSync(path.join(tmp, 'AGENTS.md'), ['# P', 'rule', '## Compact Instructions', 'keep migration notes'].join('\n'));
     const cm = new ContextManager(tmp, new FileStore(tmp));
     cm.appendChain([{ action: 'tool-result', observation: 'Y'.repeat(2000) }]);
     const seen: string[] = [];
@@ -74,7 +74,7 @@ test('Task6 集成：有区时摘要 prompt 含区体', async () => {
 test('Task6 集成：无区时摘要 prompt 零变形（不含区体/关注点）', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshine-t6b-'));
   try {
-    fs.writeFileSync(path.join(tmp, 'SUNSHINE.md'), '# P\nrule\n');
+    fs.writeFileSync(path.join(tmp, 'AGENTS.md'), '# P\nrule\n');
     const cm = new ContextManager(tmp, new FileStore(tmp));
     cm.appendChain([{ action: 'tool-result', observation: 'Y'.repeat(2000) }]);
     const seen: string[] = [];

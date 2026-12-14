@@ -11,16 +11,16 @@ process.env.SUNSHINEX_USER_SKILLS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 's
 
 function setup() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-asm-'));
-  // 快照冻结（Task8/G）：先写盘后构造——构造即冻结基线（真实会话=SUNSHINE.md 先于会话存在）
-  fs.writeFileSync(path.join(root, 'SUNSHINE.md'), '# 项目规范：禁用 any 类型\n');
+  // 快照冻结（Task8/G）：先写盘后构造——构造即冻结基线（真实会话=AGENTS.md 先于会话存在）
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), '# 项目规范：禁用 any 类型\n');
   const cm = new ContextManager(root, new FileStore(root));
   return { root, cm };
 }
 
-test('assemble 段序（fork 模型）：SUNSHINE.md 居首 → history；无 goal 位、无记忆段、无技能置尾槽', () => {
+test('assemble 段序（fork 模型）：AGENTS.md 居首 → history；无 goal 位、无记忆段、无技能置尾槽', () => {
   const { cm } = setup();
   const items = cm.assemble([{ kind: 'history', content: '1: task -> 步骤一' }]);
-  assert.ok(items[0].content.includes('禁用 any 类型'), 'SUNSHINE.md 居首');
+  assert.ok(items[0].content.includes('禁用 any 类型'), 'AGENTS.md 居首');
   assert.ok(!items.some((i) => i.kind === 'memory'), '记忆段已退出装配面');
   // goal 槽已取消：装配产物仅为快照段与 history，不再有 goal 注入位（待注入技能槽已退役——正文经 skill 工具按需加载）
   assert.ok(items.some((i) => i.kind === 'history' && i.content === '1: task -> 步骤一'), 'history 条目按传入原样进入');
@@ -51,7 +51,7 @@ test('path-scoped 规则机制已清退：.sunshine/rules 就位也不注入（�
 
 test('技能清单冻结段注入：快照尾（history 前）、相邻帧前缀稳定', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-asm-'));
-  fs.writeFileSync(path.join(root, 'SUNSHINE.md'), '# 项目规范\n');
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), '# 项目规范\n');
   fs.mkdirSync(path.join(root, '.sunshinex', 'skills', 'greet'), { recursive: true });
   fs.writeFileSync(path.join(root, '.sunshinex', 'skills', 'greet', 'skill.md'), '---\nname: Greet\ndescription: 问候用户\nversion: 1.0.0\n---\n正文');
   const cm = new ContextManager(root, new FileStore(root));

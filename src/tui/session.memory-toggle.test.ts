@@ -34,7 +34,7 @@ async function withRoot(fn: (root: string) => Promise<void>): Promise<void> {
 const sysTexts = (ctrl: SessionController): string[] =>
   ctrl.getState().messages.filter((m) => m.role === 'system').map((m) => m.text);
 
-test('/memory-off → 会话内关闭（不落盘 SUNSHINE.md），列表回执含当前状态；on 恢复', async () => {
+test('/memory-off → 会话内关闭（不落盘 AGENTS.md），列表回执含当前状态；on 恢复', async () => {
   await withRoot(async (root) => {
     const ctrl = new SessionController({ root, model: new ScriptedAdapter([]) });
     await ctrl.submit('/memory-off');
@@ -42,7 +42,7 @@ test('/memory-off → 会话内关闭（不落盘 SUNSHINE.md），列表回执�
       sysTexts(ctrl).some((x) => /Persistent memory off for this session|已关闭/.test(x)),
       'off 回执',
     );
-    assert.ok(!fs.existsSync(path.join(root, 'SUNSHINE.md')), '开关切换不落盘 SUNSHINE.md');
+    assert.ok(!fs.existsSync(path.join(root, 'AGENTS.md')), '开关切换不落盘 AGENTS.md');
     await ctrl.submit('/memory');
     assert.ok(
       sysTexts(ctrl).some((x) => /Persistent memory: OFF|持久记忆：本会话关闭/.test(x)),

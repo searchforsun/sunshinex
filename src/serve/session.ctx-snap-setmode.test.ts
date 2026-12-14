@@ -59,10 +59,10 @@ async function withIsoEnv(fn: (tmp: string) => Promise<void>): Promise<void> {
   }
 }
 
-/** 工作区播种（SUNSHINE.md + 技能目录）：出生快照的磁盘形态 */
+/** 工作区播种（AGENTS.md + 技能目录）：出生快照的磁盘形态 */
 function seedWorkspace(root: string, sunshine: string, skillId: string, skillDesc: string): void {
   fs.mkdirSync(path.join(root, '.sunshinex', 'skills', skillId), { recursive: true });
-  fs.writeFileSync(path.join(root, 'SUNSHINE.md'), sunshine, 'utf8');
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), sunshine, 'utf8');
   fs.writeFileSync(
     path.join(root, '.sunshinex', 'skills', skillId, 'SKILL.md'),
     `---\nname: ${skillId}\ndescription: ${skillDesc}\n---\nbody\n`,
@@ -84,8 +84,8 @@ test('setMode 换铸：快照内存直传字节稳定,不重读磁盘', { timeou
     const preSnap = s.runtime.harness.context.snapshotExport();
     assert.ok(preSnap.items.some((it) => it.content.includes('old skill at birth')), '出生快照含旧技能（前置确认）');
 
-    // 2) 改磁盘：SUNSHINE.md 追加 + 新技能目录（离场变更——换铸不得重读磁盘烘进快照）
-    fs.appendFileSync(path.join(root, 'SUNSHINE.md'), 'v2 line\n', 'utf8');
+    // 2) 改磁盘：AGENTS.md 追加 + 新技能目录（离场变更——换铸不得重读磁盘烘进快照）
+    fs.appendFileSync(path.join(root, 'AGENTS.md'), 'v2 line\n', 'utf8');
     seedWorkspace(root, '', 'new-skill', 'brand new skill');
 
     // 3) setMode 换铸（缺省 full-access → acceptEdits,真切换触发 assemble 换新运行时）
@@ -95,7 +95,7 @@ test('setMode 换铸：快照内存直传字节稳定,不重读磁盘', { timeou
     // 4) 换铸后导出面与换铸前逐位相等（内存直传：不经 journal 回程、不重读磁盘）
     const postSnap = s.runtime.harness.context.snapshotExport();
     assert.deepEqual(postSnap, preSnap, '换铸后快照与换铸前逐位相等（items+sig 同源同拍）');
-    assert.ok(!postSnap.items.some((it) => it.content.includes('v2 line')), '磁盘 SUNSHINE.md 新内容未烘进快照');
+    assert.ok(!postSnap.items.some((it) => it.content.includes('v2 line')), '磁盘 AGENTS.md 新内容未烘进快照');
     assert.ok(!postSnap.items.some((it) => it.content.includes('brand new skill')), '磁盘新技能未烘进快照');
 
     // 5) 后续 run 照常在换铸后运行时上跑（换铸不破坏会话活性）

@@ -15,7 +15,7 @@ import { isRemoteRoot, parseRemoteRoot, remotePathStrict, remoteRootOf } from '.
 import type { WorkspaceRow } from './daemon';
 
 /** 工作区面 HTTP 处理器（D31 批3 拆分自 daemon.ts 类）：locate（标记文件全盘定位）/create（注册+建
- *  目录+落 SUNSHINE.md）/workspaces 清单/dirpicker 目录浏览——io 两面（send/readJson）；盘符扫描与
+ *  目录+落 AGENTS.md）/workspaces 清单/dirpicker 目录浏览——io 两面（send/readJson）；盘符扫描与
  *  标记追踪为模块纯助手。行为零变化（daemon.test 为锚）。
  *  Task 7（spec 2026-11-24 远程工作区 SSH §3）：create 增 remote 分支（{remote:{hostId,path}}）——
  *  档案/enabled 门+严格路径校验+一次性通道 stat 后落 workspace.json root=`ssh://` URI,幂等/隐藏档

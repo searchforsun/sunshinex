@@ -5,7 +5,7 @@ import type { ContextItem, HistoryStep, ChatMessage } from '../../types';
 
 /**
  * T3（原生 function calling 迁移）buildMessages 派生视图红灯（规格 §4.1 消息序列映射）：
- * ①system#1=稳定段逐字节冻结；system#2=会话冻结快照单条（SUNSHINE/技能清单/记忆索引合并，刷新点语义在调用方）
+ * ①system#1=稳定段逐字节冻结；system#2=会话冻结快照单条（AGENTS/技能清单/记忆索引合并，刷新点语义在调用方）
  * ②链行→消息全分支：task→user；reply→assistant；notice/note/deficit/node→user 元信息行；
  *   phase 行→pending 旁白（并入后续 assistant content）；tool-call 连续批→assistant+tool_calls（id 按序合成 call_N，
  *   端点只要求消息内自洽）；tool-result→role:tool 按序配对；孤立观察行（过渡期现行形态）降级 user 不炸
@@ -31,7 +31,7 @@ test('空链：仅 system#1（稳定段原样单条）', () => {
 
 test('快照合并为 system#2 单条；task 指令行→user；reply→assistant', () => {
   const snapshot: ContextItem[] = [
-    { kind: 'system', content: 'SUNSHINE.md entries' },
+    { kind: 'system', content: 'AGENTS.md entries' },
     { kind: 'memory', content: '[memory] index' },
   ];
   const msgs = buildMessages({
@@ -46,7 +46,7 @@ test('快照合并为 system#2 单条；task 指令行→user；reply→assistan
   assert.equal(msgs.length, 4);
   assert.deepEqual(msgs[0], { role: 'system', content: STABLE });
   assert.equal(msgs[1].role, 'system');
-  assert.equal(msgs[1].content, 'SUNSHINE.md entries\n[memory] index');
+  assert.equal(msgs[1].content, 'AGENTS.md entries\n[memory] index');
   assert.deepEqual(msgs[2], { role: 'user', content: 'Current instruction: fix the bug' });
   assert.deepEqual(msgs[3], { role: 'assistant', content: 'All done, bug fixed.' });
 });

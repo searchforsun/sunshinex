@@ -10,7 +10,7 @@ import { FileStore } from '../../storage/adapter';
 import { resolveDataDir } from '../../config/data-dir';
 
 /** 全局约定层（~/.sunshinex/AGENTS.md，SUNSHINEX_GLOBAL_AGENTS 覆盖所在目录；对标 ~/.claude/CLAUDE.md）：
- *  装载序（全局在前、项目在后）、漂移尾追（Global SUNSHINE.md changed）、基线前进只告知一次、
+ *  装载序（全局在前、项目在后）、漂移尾追（Global AGENTS.md changed）、基线前进只告知一次、
  *  消失态、双层同变有序、刷新点对齐、前置段字节冻结（前缀零击穿）。写链文案恒英文单语（CLAUDE.md §15）。 */
 
 function withGlobal(fn: (root: string, globalFile: string, globalDir: string) => void): void {
@@ -98,27 +98,27 @@ test('无全局文件：零条目零开销，快照首条即项目层', () => {
   });
 });
 
-test('全局层漂移：中途变更尾追 Global SUNSHINE.md changed（基线前进只告知一次）', () => {
+test('全局层漂移：中途变更尾追 Global AGENTS.md changed（基线前进只告知一次）', () => {
   withGlobal((root, gf) => {
     fs.writeFileSync(gf, 'G v1\n');
     const cm = cmAt(root);
     fs.writeFileSync(gf, 'G v1\nG v2\n');
     const notices = cm.appendInstructionLine('Current instruction: do X');
     assert.equal(notices.length, 1);
-    assert.match(notices[0], /^Global SUNSHINE\.md changed/);
+    assert.match(notices[0], /^Global AGENTS\.md changed/);
     assert.match(notices[0], /G v2/);
     assert.equal(cm.appendInstructionLine('t2').length, 0, '同一变更不重复告知');
   });
 });
 
-test('全局层消失 → (Global SUNSHINE.md is gone)', () => {
+test('全局层消失 → (Global AGENTS.md is gone)', () => {
   withGlobal((root, gf) => {
     fs.writeFileSync(gf, 'G v1\n');
     const cm = cmAt(root);
     fs.unlinkSync(gf);
     const notices = cm.appendInstructionLine('t');
     assert.equal(notices.length, 1);
-    assert.match(notices[0], /Global SUNSHINE\.md is gone/);
+    assert.match(notices[0], /Global AGENTS\.md is gone/);
   });
 });
 
@@ -131,8 +131,8 @@ test('双层同时变更：全局说明在前、项目说明在后，指令恒�
     fs.writeFileSync(path.join(root, 'AGENTS.md'), 'P v2\n');
     const notices = cm.appendInstructionLine('Current instruction: do Y');
     assert.equal(notices.length, 2);
-    assert.match(notices[0], /^Global SUNSHINE\.md changed/);
-    assert.match(notices[1], /^SUNSHINE\.md changed/);
+    assert.match(notices[0], /^Global AGENTS\.md changed/);
+    assert.match(notices[1], /^AGENTS\.md changed/);
     const chain = cm.chainView();
     assert.equal(chain[chain.length - 1].observation, 'Current instruction: do Y');
   });

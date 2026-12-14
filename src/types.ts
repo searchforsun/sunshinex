@@ -125,7 +125,7 @@ export interface TeamManifest {
   missing: string[];
 }
 
-/** 项目上下文（SUNSHINE.md 解析结果） */
+/** 项目上下文（AGENTS.md 解析结果） */
 export interface ProjectContext {
   name: string;
   rules: string[];

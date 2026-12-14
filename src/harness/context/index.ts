@@ -70,7 +70,7 @@ export class ContextManager {
   readonly archive: ArchiveStore;
 
   private recent: string[] = [];
-  /** SUNSHINE.md「Compact Instructions」区缓存（与装配快照同源；E 项）：压缩摘要生成时注入 prompt */
+  /** AGENTS.md「Compact Instructions」区缓存（与装配快照同源；E 项）：压缩摘要生成时注入 prompt */
   private compactInstructions: string | null = null;
   /** 实例品性层原文（2026-11-15 sunx §17.1：会话冻结第三层「品性」）：构造注入的会话级常量，原样直存零加工
    *  （任意语言 verbatim——用户物料既有豁免不翻译，CLAUDE.md §15）；null=缺席（无层零条目，防空层）。
@@ -79,9 +79,9 @@ export class ContextManager {
   /** 持久化域目录（2026-11-15 sunx P3 注入缝，构造期缓存）：记忆引导/漂移面的 memoryDir 注入值——
    *  undefined=随 root 既有推导（缺席路径零变化） */
   private readonly memDir: string | undefined;
-  /** 装配快照（规格 G 项）：SUNSHINE.md 会话冻结——构造时读盘一次，assemble 只读快照 */
+  /** 装配快照（规格 G 项）：AGENTS.md 会话冻结——构造时读盘一次，assemble 只读快照 */
   private contextSnapshot: ContextItem[] = [];
-  /** 快照分段（构成观测面）：instructions（SUNSHINE.md 两层行 + 品性层尾随，2026-11-15 sunx §17.1）/ skills（技能清单）/ agents（智能体清单，内置四角色恒在）/
+  /** 快照分段（构成观测面）：instructions（AGENTS.md 两层行 + 品性层尾随，2026-11-15 sunx §17.1）/ skills（技能清单）/ agents（智能体清单，内置四角色恒在）/
    *  teams（团队清单，空零注入）/ memory（记忆索引）——与 contextSnapshot 同刷新点重建（分段保存：各段混入快照后
    *  kind 无法区分，/context 分段统计的事实源） */
   private snapshotParts: { instructions: ContextItem[]; skills: ContextItem[]; agents: ContextItem[]; teams: ContextItem[]; memory: ContextItem[] } = { instructions: [], skills: [], agents: [], teams: [], memory: [] };
@@ -141,9 +141,9 @@ export class ContextManager {
     this.contextSnapshot = [...this.snapshotParts.instructions, ...this.snapshotParts.skills, ...this.snapshotParts.agents, ...this.snapshotParts.teams, ...this.snapshotParts.memory];
   }
 
-  /** 品性层条目单点（2026-11-15 sunx §17.1）：原文 verbatim 单条目（不做 SUNSHINE 逐行拆分——用户物料
+  /** 品性层条目单点（2026-11-15 sunx §17.1）：原文 verbatim 单条目（不做 AGENTS 逐行拆分——用户物料
    *  整体直存，字节级往返由单条目 content 原样承载）；缺席零条目（无空层）。kind='instruction' 与
-   *  SUNSHINE 两层同族（restoreSnapshot 白名单原样收）。 */
+   *  AGENTS 两层同族（restoreSnapshot 白名单原样收）。 */
   private charterItems(): ContextItem[] {
     return this.charterLayer === null ? [] : [{ kind: 'instruction', content: this.charterLayer }];
   }
@@ -201,7 +201,7 @@ export class ContextManager {
     this.compaction.restoreCompacted(s.compacted);
   }
 
-  /** 快照回种标记(Task 8 远程降级面消费):restoreSnapshot 命中即置真——远程 SUNSHINE 预热的
+  /** 快照回种标记(Task 8 远程降级面消费):restoreSnapshot 命中即置真——远程 AGENTS 预热的
    *  快照重建门(Harness mcpReady 合成点消费):回种过的快照不得被磁盘重读覆盖(冻结语义=本地
    *  attach 同款:回种基线随档走,磁盘 diff 交给漂移检测如实尾追,而非静默重建) */
   get snapshotRestored(): boolean {
@@ -296,7 +296,7 @@ export class ContextManager {
    *  goal 槽与记忆段已取消（CLAUDE.md §11：真实任务文本走链尾「当前指令行」，链即记忆） */
   assemble(history: ContextItem[] = []): ContextItem[] {
     const items: ContextItem[] = [];
-    // SUNSHINE.md 会话冻结（规格 G 项，对标 CLAUDE.md mid-session freeze）：装配只读快照，
+    // AGENTS.md 会话冻结（规格 G 项，对标 CLAUDE.md mid-session freeze）：装配只读快照，
     // 中途改盘不位移前缀；刷新点四：构造 / reloadContext（/init）/ resetSession（/new）/ 压缩成功
     items.push(...this.contextSnapshot);
     items.push(...this.compaction.compactedView());
@@ -304,7 +304,7 @@ export class ContextManager {
     return items;
   }
 
-  /** 压缩素材（规格 §4.2）：从装配面中剔除会话常量条目（快照：SUNSHINE.md / 技能清单 / 记忆引导，均落在
+  /** 压缩素材（规格 §4.2）：从装配面中剔除会话常量条目（快照：AGENTS.md / 技能清单 / 记忆引导，均落在
    *  system/instruction 两类）。这些段每轮由 assemble 原样重注入、不参与折叠，故不属于「被摘要替代」的素材——
    *  纳入会既造成「摘要 + 常量段」双份，又在反应式压缩（端点超长兜底）路径多发起一次无谓的模型摘要调用。
    *  与 window 丢弃序同口径：system/instruction 即其声明「不可丢」的白名单，二者永不被摘要替代。 */
@@ -312,7 +312,7 @@ export class ContextManager {
     return assembled.filter((it) => it.kind !== 'system' && it.kind !== 'instruction');
   }
 
-  /** 会话上下文快照重载（SUNSHINE.md 冻结的唯一显式刷新口之一）：/init 写盘后、压缩成功、/new 时调用 */
+  /** 会话上下文快照重载（AGENTS.md 冻结的唯一显式刷新口之一）：/init 写盘后、压缩成功、/new 时调用 */
   reloadContext(): void {
     this.rebuildSnapshot();
     // Compact Instructions 与快照同源（E 项）：刷新快照时一并重提取

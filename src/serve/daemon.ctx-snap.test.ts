@@ -63,10 +63,10 @@ async function withIsoEnv(fn: (tmp: string) => Promise<void>): Promise<void> {
   }
 }
 
-/** 工作区播种（SUNSHINE.md + 单技能）：漂移追尾断言的离场磁盘形态 */
+/** 工作区播种（AGENTS.md + 单技能）：漂移追尾断言的离场磁盘形态 */
 function seedWorkspace(root: string, sunshine: string, skillId: string, skillDesc: string): void {
   fs.mkdirSync(path.join(root, '.sunshinex', 'skills', skillId), { recursive: true });
-  fs.writeFileSync(path.join(root, 'SUNSHINE.md'), sunshine, 'utf8');
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), sunshine, 'utf8');
   fs.writeFileSync(
     path.join(root, '.sunshinex', 'skills', skillId, 'SKILL.md'),
     `---\nname: ${skillId}\ndescription: ${skillDesc}\n---\nbody\n`,
@@ -106,8 +106,8 @@ test('出生会话落 ctx-snap 行；attach 回种旧快照不重读磁盘；离
     const exported1 = s1.runtime.harness.context.snapshotExport();
     assert.deepEqual(birthSnap, exported1, '出生行与导出面逐位相等（items+sig 同源同拍）');
 
-    // 2) 改磁盘：SUNSHINE.md 追加 + 新技能目录（离场变更——会话快照冻结,不应烘进 attach）
-    fs.appendFileSync(path.join(root, 'SUNSHINE.md'), 'v2 line\n', 'utf8');
+    // 2) 改磁盘：AGENTS.md 追加 + 新技能目录（离场变更——会话快照冻结,不应烘进 attach）
+    fs.appendFileSync(path.join(root, 'AGENTS.md'), 'v2 line\n', 'utf8');
     seedWorkspace(root, '', 'new-skill', 'brand new skill');
 
     // 3) newSession + attach 旧 id → snapshotExport 与落档行逐位相等（不重读磁盘）。原运行时先出注册表
@@ -123,23 +123,23 @@ test('出生会话落 ctx-snap 行；attach 回种旧快照不重读磁盘；离
     const exported2 = s2.runtime.harness.context.snapshotExport();
     assert.deepEqual(exported2, exported1, '回种后导出面与出生拍逐位相等（不重读磁盘）');
     assert.ok(!exported2.items.some((it) => it.content.includes('第一轮')), '首轮内容已随链行在档(重建面含实质行)');
-    assert.ok(!exported2.items.some((it) => it.content.includes('v2 line')), '磁盘 SUNSHINE.md 新内容未烘进快照');
+    assert.ok(!exported2.items.some((it) => it.content.includes('v2 line')), '磁盘 AGENTS.md 新内容未烘进快照');
     assert.ok(!exported2.items.some((it) => it.content.includes('brand new skill')), '磁盘新技能未烘进快照');
 
-    // 4) 首条提交 → 链尾出 SUNSHINE.md changed 与 [skills] added notice 行（各一次——追尾语义）
+    // 4) 首条提交 → 链尾出 AGENTS.md changed 与 [skills] added notice 行（各一次——追尾语义）
     assert.equal(s2.submit('第一轮').ok, true, '首轮受理');
     await waitFor(() => s2.status() === 'idle', 30_000);
     const noticesOf = (): string[] =>
       s2.runtime.harness.context.chainView().filter((st) => st.action === 'notice').map((st) => st.observation);
     let notices = noticesOf();
-    assert.equal(notices.filter((n) => n.startsWith('SUNSHINE.md changed')).length, 1, 'SUNSHINE.md changed 恰一次');
+    assert.equal(notices.filter((n) => n.startsWith('AGENTS.md changed')).length, 1, 'AGENTS.md changed 恰一次');
     assert.equal(notices.filter((n) => n.startsWith('[skills] added')).length, 1, '[skills] added 恰一次');
 
     // 5) 再提交一条 → 不再重复（基线已随首条比对前进）
     assert.equal(s2.submit('第二轮').ok, true, '次轮受理');
     await waitFor(() => s2.status() === 'idle', 30_000);
     notices = noticesOf();
-    assert.equal(notices.filter((n) => n.startsWith('SUNSHINE.md changed')).length, 1, '基线前进后零重复（SUNSHINE.md）');
+    assert.equal(notices.filter((n) => n.startsWith('AGENTS.md changed')).length, 1, '基线前进后零重复（AGENTS.md）');
     assert.equal(notices.filter((n) => n.startsWith('[skills] added')).length, 1, '基线前进后零重复（skills）');
   });
 });
@@ -148,7 +148,7 @@ test('旧档无 ctx-snap 行：attach 回退磁盘重读 + 出生写新行', { t
   await withIsoEnv(async (tmp) => {
     const root = path.join(tmp, 'ws-legacy');
     fs.mkdirSync(root, { recursive: true });
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'old content\n', 'utf8');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), 'old content\n', 'utf8');
     // 手工造 v3 档：header+chain 行,无 ctx-snap（升级前旧档形态）
     const dataDir = resolveDataDir(root);
     const j = new SessionJournal(dataDir);
@@ -159,7 +159,7 @@ test('旧档无 ctx-snap 行：attach 回退磁盘重读 + 出生写新行', { t
     assert.equal(snapOf(file), undefined, '造档确认：无 ctx-snap 行');
 
     // 磁盘先行变更（attach 后磁盘现读应含）
-    fs.appendFileSync(path.join(root, 'SUNSHINE.md'), 'new content\n', 'utf8');
+    fs.appendFileSync(path.join(root, 'AGENTS.md'), 'new content\n', 'utf8');
 
     const io = makeIo(new ScriptedAdapter(['{"done":true,"reply":"ok"}']));
     const c = createSessionIn(io, root);
@@ -217,15 +217,15 @@ test('reset 落 ctx-snap 翻新行：档内末条快照=reset 后运行时（磁
     assert.ok(!pre!.items.some((it) => it.content.includes('v2 line')), 'reset 前快照无磁盘 v2 内容');
 
     // 改磁盘（离场变更）→ reset：换新运行时重读磁盘,快照翻新必须落档（否则 attach 回种 reset 前旧拍）
-    fs.appendFileSync(path.join(root, 'SUNSHINE.md'), 'v2 line\n', 'utf8');
-    seedWorkspace(root, 'v1 line\nv2 line\n', 'new-skill', 'brand new skill'); // v2 留在盘上（seed 会整写 SUNSHINE.md）
+    fs.appendFileSync(path.join(root, 'AGENTS.md'), 'v2 line\n', 'utf8');
+    seedWorkspace(root, 'v1 line\nv2 line\n', 'new-skill', 'brand new skill'); // v2 留在盘上（seed 会整写 AGENTS.md）
     await s.reset();
 
     const post = snapOf(file);
     assert.ok(post, 'reset 后档仍含 ctx-snap 行');
     const exported = s.runtime.harness.context.snapshotExport();
     assert.deepEqual(post, exported, '档内末条 ctx-snap 与 reset 后运行时导出逐位相等');
-    assert.ok(exported.items.some((it) => it.content.includes('v2 line')), 'reset 后快照含磁盘 SUNSHINE.md v2');
+    assert.ok(exported.items.some((it) => it.content.includes('v2 line')), 'reset 后快照含磁盘 AGENTS.md v2');
     assert.ok(exported.items.some((it) => it.content.includes('brand new skill')), 'reset 后快照含新技能');
   });
 });
@@ -245,7 +245,7 @@ test('meta.mode 回放换铸窗口：attach 后快照回种落在最终运行时
     const jid = sA.attachedJournalId!;
     const exported1 = snapOf(path.join(sessionsDir(resolveDataDir(root)), `${jid}.jsonl`));
     assert.ok(exported1, '建档含 ctx-snap 出生行');
-    fs.appendFileSync(path.join(root, 'SUNSHINE.md'), 'v2 line\n', 'utf8');
+    fs.appendFileSync(path.join(root, 'AGENTS.md'), 'v2 line\n', 'utf8');
     writeSessionMeta(resolveDataDir(root), jid, { mode: 'acceptEdits' });
 
     // attach：mode 回放触发 setMode 换铸——回种必须落在换铸后的最终运行时（否则磁盘 v2 烘进快照）。

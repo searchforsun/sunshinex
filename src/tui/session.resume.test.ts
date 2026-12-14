@@ -165,10 +165,10 @@ test('resume：正常档（chain 行收尾）零回灌——chainView 与 chain 
   }
 });
 
-/** 工作区播种（SUNSHINE.md + 技能目录；daemon.ctx-snap.test seedWorkspace 同形）：快照磁盘形态 */
+/** 工作区播种（AGENTS.md + 技能目录；daemon.ctx-snap.test seedWorkspace 同形）：快照磁盘形态 */
 function seedWorkspace(root: string, sunshine: string, skillId: string, skillDesc: string): void {
   fs.mkdirSync(path.join(root, '.sunshinex', 'skills', skillId), { recursive: true });
-  fs.writeFileSync(path.join(root, 'SUNSHINE.md'), sunshine, 'utf8');
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), sunshine, 'utf8');
   fs.writeFileSync(
     path.join(root, '.sunshinex', 'skills', skillId, 'SKILL.md'),
     `---\nname: ${skillId}\ndescription: ${skillDesc}\n---\nbody\n`,
@@ -196,14 +196,14 @@ test('resume 回种落档快照：快照不重读磁盘;档内无 ctx-snap 行�
     const exported = probe.runtime.harness.context.snapshotExport();
     probe.dispose();
 
-    // 1) 造档含 ctx-snap 行（skills='base-skill' 旧拍）→ 改磁盘（SUNSHINE.md 追加 + 新技能）→ resume
+    // 1) 造档含 ctx-snap 行（skills='base-skill' 旧拍）→ 改磁盘（AGENTS.md 追加 + 新技能）→ resume
     const id1 = '20261031-snap-frozen';
     writeJournalFile(dataDir, id1, [
       { t: 'header', v: 3, id: id1, createdAt: '2026-10-31T00:00:00.000Z' },
       { t: 'chain', steps: [{ step: 1, action: 'task', observation: '旧任务' }] },
       { t: 'ctx-snap', items: exported.items, sig: exported.sig },
     ]);
-    fs.appendFileSync(path.join(tmp, 'SUNSHINE.md'), 'v2 line\n', 'utf8');
+    fs.appendFileSync(path.join(tmp, 'AGENTS.md'), 'v2 line\n', 'utf8');
     fs.mkdirSync(path.join(tmp, '.sunshinex', 'skills', 'new-skill'), { recursive: true });
     fs.writeFileSync(path.join(tmp, '.sunshinex', 'skills', 'new-skill', 'SKILL.md'), '---\nname: new-skill\ndescription: brand new skill\n---\nbody\n', 'utf8');
 
@@ -212,7 +212,7 @@ test('resume 回种落档快照：快照不重读磁盘;档内无 ctx-snap 行�
     // 快照不重读磁盘：导出面与落档行逐位相等（磁盘 v2 行与新技能未烘进）
     const snap1 = ctrl1.runtime.harness.context.snapshotExport();
     assert.deepEqual(snap1, exported, '回种后导出面与落档快照逐位相等（不重读磁盘）');
-    assert.ok(!snap1.items.some((it) => it.content.includes('v2 line')), '磁盘 SUNSHINE.md 新内容未烘进快照');
+    assert.ok(!snap1.items.some((it) => it.content.includes('v2 line')), '磁盘 AGENTS.md 新内容未烘进快照');
     assert.ok(!snap1.items.some((it) => it.content.includes('brand new skill')), '磁盘新技能未烘进快照');
     // 回种成功零出生写追尾：档内 ctx-snap 行仍恰一行
     const events1 = parseJournalFile(path.join(dataDir, 'sessions', id1 + '.jsonl')).events;
