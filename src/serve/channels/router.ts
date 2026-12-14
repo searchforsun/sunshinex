@@ -113,8 +113,9 @@ function clipDesc(desc: string): string {
   return pts.length > LIST_DESC_MAX ? pts.slice(0, LIST_DESC_MAX).join('') + '…' : desc;
 }
 
-/** 思考强度显示名（GUI effort-slider EFFORT_ZH 镜像 + none 档补位;协议值恒英文 EFFORT_ORDER 序） */
-const EFFORT_LABELS: Partial<Record<string, string>> = { none: '关（最快）', minimal: '极简', low: '低', medium: '中', high: '高', xhigh: '超高', max: '最大' };
+/** 思考强度显示名（GUI effort-slider EFFORT_LABELS 镜像,全序七值;协议值恒英文 EFFORT_ORDER 序）。
+ *  2026-12-14 用户裁定「关闭/最低/低/中/高/超高/最高,不要极简这类量词」——none=真关(reasoning_effort:"none") */
+const EFFORT_LABELS: Partial<Record<string, string>> = { none: '关闭', minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高' };
 
 /** 排队选择待答条目：seq=daemon 队列寻址键（steerFront 置首/cancelSteer 撤销）;text/images=
  *  「2 暂停新发」的重提交原料;inbound=原消息（重提交成功后 noteRunSubmit 的 run 起源——回答回

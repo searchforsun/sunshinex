@@ -546,9 +546,10 @@ export function isWinAbs(p: string): boolean {
 }
 
 /** 模型显示名(G12 二轮,自 EntryViews 中性外提——模型命名语汇归 util 叶):剥 provider 前缀
- *  ——'openai/gpt-5.2' → 'gpt-5.2'(id 全文留 title);空值回落「默认模型」 */
+ *  ——'openai/gpt-5.2' → 'gpt-5.2'(id 全文留 title);空值回落「选择模型」(2026-12-14 用户裁定
+ *  「去掉默认模型占位」:清单未加载/无选择即引导选择,不再显示「默认模型」) */
 export function baseModelName(id: string | undefined): string {
-  if (id === undefined || id === '') return t('default model', '默认模型');
+  if (id === undefined || id === '') return t('Select model', '选择模型');
   return pathBasename(id);
 }
 

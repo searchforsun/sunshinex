@@ -12,9 +12,9 @@ import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/P
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { isRemoteRoot } from '../root-scheme';
 
-/** 思考强度档(2026-11-23 用户裁定「可以选择默认的模型和强度」):EFFORT_ORDER 子集(滑杆同款
- *  六档,标签复用 effortLabel);'' =跟随全局默认(选项前置) */
-const EFFORT_OPTIONS: ReadonlyArray<{ v: string }> = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map((v) => ({ v }));
+/** 思考强度档(2026-11-23 用户裁定「可以选择默认的模型和强度」):EFFORT_ORDER 全序七档(滑杆同款,
+ *  标签复用 effortLabel);'' =跟随全局默认(选项前置) */
+const EFFORT_OPTIONS: ReadonlyArray<{ v: string }> = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map((v) => ({ v }));
 import { COMMAND_OPTIONS, NAME_MAX, NAME_PLACEHOLDERS, platformLabel } from './channel-drafts';
 import { effortLabel } from '../effort-slider';
 import type { AllowKind, ChannelForm, ChannelModal, ModeValue } from './channel-drafts';

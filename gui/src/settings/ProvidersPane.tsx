@@ -69,7 +69,7 @@ const MODEL_TIERS: readonly string[] = ['small', 'medium', 'large'];
 /* 档位/强度双语对(2026-10-30 用户澄清「label 走 i18n,不是改成中文」):l/lz 双语对形态——
  *  请求参数卡字段走 lz 管线(renderControl 渲染期 t 求值),模型行 Select 渲染期 t() 求值;
  *  值本身(none/medium/small 等语义键)不随语言变 */
-const EFFORT_PAIRS: Record<string, { en: string; zh: string }> = { none: { en: 'None', zh: '无' }, minimal: { en: 'Minimal', zh: '极低' }, low: { en: 'Low', zh: '低' }, medium: { en: 'Medium', zh: '中' }, high: { en: 'High', zh: '高' }, xhigh: { en: 'XHigh', zh: '极高' }, max: { en: 'Max', zh: '最大' } };
+const EFFORT_PAIRS: Record<string, { en: string; zh: string }> = { none: { en: 'Off', zh: '关闭' }, minimal: { en: 'Off', zh: '最低' }, low: { en: 'Low', zh: '低' }, medium: { en: 'Medium', zh: '中' }, high: { en: 'High', zh: '高' }, xhigh: { en: 'XHigh', zh: '超高' }, max: { en: 'Max', zh: '最高' } };
 const TIER_PAIRS: Record<string, { en: string; zh: string }> = { small: { en: 'Small', zh: '小' }, medium: { en: 'Medium', zh: '中' }, large: { en: 'Large', zh: '大' } };
 
 /** 请求参数卡(SettingsForm 复用):仅 tier/effort 两闭集下拉(spec §15);键名与 daemon
