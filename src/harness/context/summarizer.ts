@@ -24,10 +24,12 @@ export function trimToTokenBudget(text: string, budgetTokens: number): string {
 import { buildSummaryPrompt, SUMMARY_TOOLS } from '../prompts/summarizer';
 
 /** 模型摘要：chat 面一次调用 submit_summary；空产出/抛错/畸形一律 null（调用方回退确定性 join）——压缩永不因摘要失败而失败。
- *  focus 为用户补充关注点（/compact [focus]），措辞标注「优先覆盖」：与既有六要素冲突时以用户点名为准。 */
-export async function summarizeWithModel(model: ModelAdapter, chunks: ContextChunk[], budgetTokens: number, focus?: string): Promise<string | null> {
+ *  focus 为用户补充关注点（/compact [focus]），措辞标注「优先覆盖」：与既有六要素冲突时以用户点名为准。
+ *  strategyBody 必填（缺省必须显式）：压缩偏好唯一入口=prompts/compaction 槽（spec 2026-12-14 §4），调用方恒传
+ *  resolvePromptSlot('compaction', root).body 解析产物——本函数不内建回落（避免依赖 registry 引环）。 */
+export async function summarizeWithModel(model: ModelAdapter, chunks: ContextChunk[], budgetTokens: number, focus: string | undefined, strategyBody: string): Promise<string | null> {
   if (chunks.length === 0) return null;
-  const prompt = buildSummaryPrompt(chunks, budgetTokens);
+  const prompt = buildSummaryPrompt(chunks, budgetTokens, strategyBody);
   const full = focus && focus.trim().length > 0 ? `${prompt}\n\nUser focus (overrides the outline above if conflicting): ${focus.trim()}` : prompt;
   try {
     const chat = model.chat;

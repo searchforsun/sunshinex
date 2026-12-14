@@ -6,6 +6,7 @@ import { ArchiveStore, createFsArchiveStore } from '../../storage/archive';
 import { ContextChunk, ContextWindow, estimateTokens } from './window';
 import { maskText } from '../security/chain';
 import { isModelSummarizer, summarizeWithModel } from './summarizer';
+import { resolvePromptSlot } from '../prompts/registry';
 import type { ModelAdapter } from '../../model/adapter';
 
 const REREAD_MAX_LINES = 500;
@@ -63,9 +64,11 @@ export class CompactionCoordinator {
     this.compactions++; // first=首个压缩事件（计 1）、new=新一轮压缩；replay 不计数
     let summaryBody: string | undefined;
     if (opts?.summaryModel && isModelSummarizer(opts.summaryModel)) {
-      // 压缩偏好唯一入口=prompts/compaction 槽（spec 2026-12-14 §4）
+      // 压缩偏好唯一入口=prompts/compaction 槽（spec 2026-12-14 §4）：call-time 现读现解析（两级文件遮蔽 append|replace，
+      // 坏档回内置策略），解析正文经 strategyBody 恒传入摘要 prompt——本协调器是唯一接线点
       const mergedFocus = [opts.focus].filter((s): s is string => typeof s === 'string' && s.trim().length > 0).join('\n');
-      const body = await summarizeWithModel(opts.summaryModel, chunks, opts.summaryTokenBudget ?? 2000, mergedFocus || undefined);
+      const slot = resolvePromptSlot('compaction', this.deps.root);
+      const body = await summarizeWithModel(opts.summaryModel, chunks, opts.summaryTokenBudget ?? 2000, mergedFocus || undefined, slot.body);
       if (body !== null) summaryBody = body;
     }
     const items: ContextItem[] = [...this.deps.window.reinject(chunks, summaryBody, opts?.traceLine)];

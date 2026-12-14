@@ -63,4 +63,10 @@ describe('resolvePromptSlot', () => {
   it('槽位清单四员且 timing 恒 call-time', () => {
     assert.deepEqual(PROMPT_SLOTS.map((s) => s.id).sort(), ['compaction', 'learned-distill', 'memory-consolidation', 'memory-extraction']);
   });
+  it('compaction defaultBody 已回填（Task 13）：内置策略三行单点，append 叠加不再空默认裸奔', () => {
+    const def = PROMPT_SLOTS.find((s) => s.id === 'compaction');
+    assert.ok(def !== undefined && def.defaultBody.length > 0, 'compaction.defaultBody 必须回填（裁定 2 后续）');
+    assert.match(def.defaultBody, /Section semantics:/, '内置策略正文=六节 section semantics');
+    assert.equal(resolvePromptSlot('compaction', proj, home).body, def.defaultBody, 'builtin 解析产物=defaultBody 原文');
+  });
 });
