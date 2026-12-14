@@ -86,7 +86,7 @@ test('旧档案容错：ctx-snap 行无 agents/teams sig 字段与段条目 → 
   const ctx = new ContextManager(root, {} as never);
   const ok = ctx.restoreSnapshot({
     items: [{ part: 'instructions', kind: 'instruction', content: 'legacy SUNSHINE line' }],
-    sig: { skills: '', memory: '', sunshinex: null, globalSunshine: null },
+    sig: { skills: '', memory: '', agentsDoc: null, globalAgents: null },
   });
   assert.equal(ok, true);
   // 旧档案无 agents/teams 基线字段 → 回种缺省 ''（零迁移容忍），exportSig 如实透出

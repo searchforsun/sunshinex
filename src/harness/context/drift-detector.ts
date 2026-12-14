@@ -95,19 +95,20 @@ export class DriftDetector {
     return out;
   }
 
-  /** 基线导出（ctx-snap 落档面）：六基线现值随快照同出生/同更新 */
-  exportSig(): { skills: string; memory: string; sunshinex: string | null; globalSunshine: string | null; agents: string; teams: string } {
-    return { skills: this.skillsBaseline, memory: this.memoryBaseline, sunshinex: this.sunshinexBaseline, globalSunshine: this.globalSunshineBaseline, agents: this.agentsBaseline, teams: this.teamsBaseline };
+  /** 基线导出（ctx-snap 落档面）：六基线现值随快照同出生/同更新。sig 两字段名随 B-P0 AGENTS.md 硬切更名
+   *  （2026-12-14：sunshinex→agentsDoc、globalSunshine→globalAgents——快照形态演进，旧档字段名零识别零迁移） */
+  exportSig(): { skills: string; memory: string; agentsDoc: string | null; globalAgents: string | null; agents: string; teams: string } {
+    return { skills: this.skillsBaseline, memory: this.memoryBaseline, agentsDoc: this.sunshinexBaseline, globalAgents: this.globalSunshineBaseline, agents: this.agentsBaseline, teams: this.teamsBaseline };
   }
 
   /** 基线回种（恢复面，spec §3）：落档签名直置——基线随快照走而非随磁盘（attach/resume 换铸时
    *  磁盘可能已变，重取即把变更烘进快照基线、绕过追尾）。回种后首次 detect 检出磁盘 diff 即追尾；
-   *  旧档案无 agents/teams 字段 → 缺省 ''（历史档零迁移），首检把清单现值当新增告知 */
-  restoreBaselines(sig: { skills: string; memory: string; sunshinex: string | null; globalSunshine: string | null; agents?: string; teams?: string }): void {
+   *  落档无 agents/teams 字段 → 缺省 ''（零迁移容忍），首检把清单现值当新增告知 */
+  restoreBaselines(sig: { skills: string; memory: string; agentsDoc: string | null; globalAgents: string | null; agents?: string; teams?: string }): void {
     this.skillsBaseline = sig.skills;
     this.memoryBaseline = sig.memory;
-    this.sunshinexBaseline = sig.sunshinex;
-    this.globalSunshineBaseline = sig.globalSunshine;
+    this.sunshinexBaseline = sig.agentsDoc;
+    this.globalSunshineBaseline = sig.globalAgents;
     this.agentsBaseline = sig.agents ?? '';
     this.teamsBaseline = sig.teams ?? '';
   }

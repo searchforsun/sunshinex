@@ -379,7 +379,7 @@ test('purgeSession:会话档全家清(journal/meta/transcript 前缀匹配)+ gui
 const snapRow = (content: string): JournalEvent => ({
   t: 'ctx-snap',
   items: [{ part: 'skills', kind: 'system', content }],
-  sig: { skills: 'a', memory: '', sunshinex: null, globalSunshine: null },
+  sig: { skills: 'a', memory: '', agentsDoc: null, globalAgents: null },
 });
 
 test('reduceJournal: ctx-snap 末行为准', () => {
@@ -398,10 +398,10 @@ test('reduceJournal: ctx-snap 载荷不合法视同不存在（坏档不炸归�
 test('reduceJournal: ctx-snap sig.charter 随档透传（string/null）；旧档无字段原样通过', () => {
   const hdr = { t: 'header', v: 3, id: 'x', createdAt: 'c' } as unknown as JournalEvent;
   // string 形（sunx 会话品性层随档，2026-11-15）——归约面不吞不补
-  const withCharter = reduceJournal([hdr, { t: 'ctx-snap', items: [{ part: 'instructions', kind: 'instruction', content: 'C1' }], sig: { skills: 'a', memory: '', sunshinex: null, globalSunshine: null, charter: 'Charter v1' } } as unknown as JournalEvent]);
+  const withCharter = reduceJournal([hdr, { t: 'ctx-snap', items: [{ part: 'instructions', kind: 'instruction', content: 'C1' }], sig: { skills: 'a', memory: '', agentsDoc: null, globalAgents: null, charter: 'Charter v1' } } as unknown as JournalEvent]);
   assert.equal(withCharter.snapshot?.sig.charter, 'Charter v1');
   // null 形（standard 会话缺省态）原样通过
-  const nullCharter = reduceJournal([hdr, { t: 'ctx-snap', items: [], sig: { skills: 'a', memory: '', sunshinex: null, globalSunshine: null, charter: null } } as unknown as JournalEvent]);
+  const nullCharter = reduceJournal([hdr, { t: 'ctx-snap', items: [], sig: { skills: 'a', memory: '', agentsDoc: null, globalAgents: null, charter: null } } as unknown as JournalEvent]);
   assert.equal(nullCharter.snapshot?.sig.charter, null);
   // 旧档无字段 → undefined（restore 侧 ?? null 容错，历史档零迁移）
   const legacy = reduceJournal([hdr, snapRow('old')]);

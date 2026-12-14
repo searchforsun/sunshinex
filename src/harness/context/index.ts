@@ -29,10 +29,12 @@ const RECENT_LIMIT = 5;
 
 /** 会话前缀快照落档形态（2026-10-31 spec：类型单一事实源在本域，journal 层 type-only import——持久化层不反向定义上下文域类型；
  *  2026-11-04 §2.1：part 扩 agents/teams 两清单段；sig 两新字段**可选**——旧档案无字段 → restore 缺省 ''，历史档零迁移；
- *  2026-11-15 sunx §17.1：sig 增 charter**可选**（string|null，缺席=null）——实例品性随档元数据，旧档案无字段原样通过） */
+ *  2026-11-15 sunx §17.1：sig 增 charter**可选**（string|null，缺席=null）——实例品性随档元数据，旧档案无字段原样通过；
+ *  2026-12-14 B-P0 AGENTS.md 硬切：sig.sunshinex→sig.agentsDoc、sig.globalSunshine→sig.globalAgents——
+ *  快照形态演进而非旧格式兼容，旧档字段名零识别零迁移（journal 净化面拒收旧键行，登记提交信息）） */
 export interface CtxSnapshot {
   items: Array<{ part: 'instructions' | 'skills' | 'agents' | 'teams' | 'memory'; kind: string; content: string }>;
-  sig: { skills: string; memory: string; sunshinex: string | null; globalSunshine: string | null; agents?: string; teams?: string; charter?: string | null };
+  sig: { skills: string; memory: string; agentsDoc: string | null; globalAgents: string | null; agents?: string; teams?: string; charter?: string | null };
 }
 
 /** ContextManager 装配接缝（可选第四参，缺省全缺席；2026-11-15 sunx §17.1）：charter=实例品性原文——

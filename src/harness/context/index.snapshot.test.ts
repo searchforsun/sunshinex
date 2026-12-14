@@ -45,7 +45,7 @@ test('restoreSnapshot 载荷不合法（条目 kind 越界）整包拒收返回 
   const cm = new ContextManager('/nonexistent-root', fakeStore);
   const bad: CtxSnapshot = {
     items: [{ part: 'instructions', kind: 'bogus', content: 'x' }],
-    sig: { skills: '', memory: '', sunshinex: null, globalSunshine: null },
+    sig: { skills: '', memory: '', agentsDoc: null, globalAgents: null },
   };
   assert.equal(cm.restoreSnapshot(bad), false);
   // 拒收后快照不被部分污染（整包原子）
