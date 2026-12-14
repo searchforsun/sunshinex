@@ -9,7 +9,8 @@
   2. **A1 外迁落点 = `docs/` 参考文档**：低频长段落外迁，`AGENTS.md` 留单行指针；不做 skills、不保留单文件全量。
   3. **A2 零新增依赖**：统一 CLI 走原生 CDP（复用既有 `ws`），端到端跑通后按「删除即无痕」清退 9 个一次性 `cdp-*.mjs`。
   4. **A3 厂商中立分发**：本仓开发纪律不落 `.sunshinex/skills/`（那是 sunshinex 产品用户的能力面）——机械纪律进脚本门禁、判断性纪律进规则层最小行、流程细节进 `docs/` 按需文档。
-  5. **指令拓扑单一源**：`AGENTS.md` 是唯一权威「工作说明书」；`CLAUDE.md` 退化为一行垫片 `@AGENTS.md`；`SUNSHINE.md` 首行直指 `AGENTS.md`。禁止任何双实体规则文件。
+  5. **指令拓扑单一源**：`AGENTS.md` 是唯一权威「工作说明书」；`CLAUDE.md` 退化为一行垫片 `@AGENTS.md`；禁止任何双实体规则文件。`SUNSHINE.md` 走两步退役：垫片期（本 spec）仓库根保留一行 `@AGENTS.md` 维持 sunshinex 自宿主装载；终态（随姊妹 spec 产品侧 AGENTS.md 化落库）整文件删除——自定义文件名彻底退役，全面对齐业界 `AGENTS.md`（全局/项目//init 三面）。
+  6. **产品侧单独立项（姊妹 spec）**：sunshinex 产品自身的 AGENTS.md 化（loader/config//init/全局路径）与 Agent Skills 业界协议对齐（集合安装、`集合:技能` 命名空间、内置 `sunshinex:*` 技能、CLI 协议支持）不在本 spec，另见 `2026-12-14-agents-md-product-alignment-design.md`。
 
 ---
 
@@ -40,11 +41,11 @@
 ```text
 AGENTS.md     ← 唯一权威工作说明书（git mv 自 CLAUDE.md，内容随之完成 §2.2 瘦身）
 CLAUDE.md     ← 一行垫片：@AGENTS.md（零实体内容；兼容仅认 CLAUDE.md 的环境）
-SUNSHINE.md   ← 首行 @CLAUDE.md 改为 @AGENTS.md（产品装载链少一跳）
+SUNSHINE.md   ← 垫片期一行 @AGENTS.md（原 @CLAUDE.md 改指）；终态整文件删除（裁定 5，随姊妹 spec 一波落地）
 ```
 
 - 引用清洗：活文档（README / MANUAL / docs 顶层）与代码注释中 `CLAUDE.md §N` 引用全量改指 `AGENTS.md §N`，grep 驱动清单化收口；`docs/superpowers/` 历史存档与带日期过程文档不改（TECH-DEBT 通用原则）。
-- 产品 loader 核证：`src/harness/context/loader.ts` 的 `@import` 递归深度 4，`SUNSHINE.md → AGENTS.md` 一跳合规；§6 技能五根（`.sunshinex > .agents > .claude > .codex > .cursor`）是技能装载语义，与指令文件拓扑无关，本次不动。
+- 产品 loader 核证：`src/harness/context/loader.ts` 的 `@import` 递归深度 4，`SUNSHINE.md → @AGENTS.md` 一跳合规（垫片期依赖）；产品 loader 直接识别 `AGENTS.md`（SUNSHINE.md 退役）归姊妹 spec。§6 技能五根（`.sunshinex > .agents > .claude > .codex > .cursor`）是技能装载语义，与指令文件拓扑无关，本次不动。
 - `CLAUDE.md` 垫片必须存在：删除会破坏旧版 Claude Code 与用户既有习惯；垫片零实体内容，无双源漂移风险。
 
 ### 2.2 瘦身与外迁（目标 ~120–160 行）
@@ -186,6 +187,7 @@ docs/verify-gui/features/
 ## 6. 明确不做（Non-goals）
 
 - 开发纪律不落 `.sunshinex/skills/`（产品用户技能包属线 B，另行立项）。
+- 产品侧 AGENTS.md 化与 skills 业界协议（loader/config//init 改造、集合安装、命名空间、内置 `sunshinex:*`）归姊妹 spec（裁定 6），本 spec 零产品代码。
 - 不做多厂商模型混排主链、不设模型自调通道（§10 既有裁定不动）。
 - 不做 24-principles 常驻注入；`shared.ts` 稳定段保持克制。
 - 不废除 Plan 模式与安全链审批。
