@@ -267,7 +267,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 ├── plugins/<id>/               # 用户级插件（plugin.json + 资源；同 id 遮蔽内置，见 6.4）
 ├── agents/<id>/agent.md        # 全局子智能体（frontmatter 可选 enabled，缺省开；见 5.3）
 ├── teams/<id>/team.md          # 全局预定义团队（frontmatter name/description/members/lead/enabled，正文=章程；项目级同名遮蔽，见 5.6）
-├── SUNSHINE.md                 # 个人全局约定，跨所有项目生效（对标 ~/.claude/CLAUDE.md）
+├── AGENTS.md                   # 个人全局约定，跨所有项目生效（对标 ~/.claude/CLAUDE.md）
 ├── skills/<id>/SKILL.md        # 全局技能，跨项目共享
 └── projects/<工作区>/data/     # 各项目的运行时数据（按启动目录自动隔离）
     ├── sessions/               # 会话日志（/resume、--resume、--continue 据此恢复）
@@ -292,7 +292,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 
 ```
 <项目>/
-├── SUNSHINE.md                 # 项目约定（/init 生成或手写）
+├── AGENTS.md                   # 项目约定（/init 生成或手写）
 ├── .sunshinex/
 │   ├── settings.json           # 项目级配置（覆盖全局；已在 .gitignore）
 │   ├── mcp.json                # 项目级 MCP 服务器登记（同名遮蔽全局；首次装载过批准阀；可提交入库共享）
@@ -328,7 +328,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 | 命令 | 作用 |
 | --- | --- |
 | `/help` | 命令清单 |
-| `/init` | 分析项目，生成或补全 `SUNSHINE.md`（已存在时只补缺失项，不改动既有内容） |
+| `/init` | 分析项目，生成或补全 `AGENTS.md`（已存在时只补缺失项，不改动既有内容） |
 | `/goal <目标>` | 标准验收修正环，见 5.2 |
 | `/plan <目标>` | 先规划后执行，见 5.1 |
 | `/status` | 会话与账本摘要 |
@@ -347,7 +347,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 | `/add-dir <目录>` | 向会话追加信任目录（读写同项目根，本会话内生效；另见 6.1 的 `--add-dir` 与配置面） |
 | `/kb-index [目录]` | 构建知识库索引（缺省当前工作区；对目录内 md/txt 走计费 embedding，完成后 `kb_search` 本会话即时可用；同 `sunshinex kb-index`） |
 | `/compact [关注点]` | 立即压缩上下文，可指定优先保留的内容；接近窗口上限时也会自动压缩 |
-| `/context` | 上下文构成报表：各段（系统提示词稳定段 / SUNSHINE.md 指令 / 技能清单 / 记忆索引 / 压缩摘要 / 会话链 / 待注入技能块）的估算 token 大小与占窗口比例，会话链再按动作细分（task / reply / tool-call / tool-result…）；只读观测，不改变上下文 |
+| `/context` | 上下文构成报表：各段（系统提示词稳定段 / AGENTS.md 指令 / 技能清单 / 记忆索引 / 压缩摘要 / 会话链 / 待注入技能块）的估算 token 大小与占窗口比例，会话链再按动作细分（task / reply / tool-call / tool-result…）；只读观测，不改变上下文 |
 | `/memory` | 列出持久记忆 |
 | `/memory-add <内容>` | 添加记忆（与自动提取同一写时闸门） |
 | `/memory-rm` | 删除记忆：多选卡 Space 勾选、Enter 批删、Esc 取消；>8 条支持输入筛选（`Esc` 先清词再取消） |

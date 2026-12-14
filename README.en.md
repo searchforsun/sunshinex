@@ -13,8 +13,8 @@ Built for complex, long-running coding tasks · TUI / GUI / CLI with phone acces
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.9-339933?logo=nodedotjs&logoColor=white)](docs/PLATFORM.md)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6?logo=windows95&logoColor=white)](docs/PLATFORM.md)
 [![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/searchforsun/sunshinex/releases/tag/v1.0.0)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](CLAUDE.md)
-[![Tests](https://img.shields.io/badge/tests-4800%2B%20passing-4c1)](CLAUDE.md)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](AGENTS.md)
+[![Tests](https://img.shields.io/badge/tests-4800%2B%20passing-4c1)](AGENTS.md)
 
 </div>
 
@@ -79,7 +79,7 @@ graph LR
   M --> C
 ```
 
-Layering: `graph → loop → harness → model / storage`; CLI / TUI / GUI share one assembly root, so new capabilities land on all surfaces at once. File-level layout: [CLAUDE.md](CLAUDE.md) (Chinese).
+Layering: `graph → loop → harness → model / storage`; CLI / TUI / GUI share one assembly root, so new capabilities land on all surfaces at once. File-level layout: [AGENTS.md](AGENTS.md) (Chinese).
 
 ## Install
 
@@ -144,4 +144,5 @@ More options, commands and shortcuts: [MANUAL](MANUAL.md) (CLI + TUI) and [MANUA
 | `docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md` | Phone access with a custom domain (Cloudflare named tunnel) |
 | `MANUAL.md` | User manual (CLI + TUI: commands, shortcuts, permission modes, full config) |
 | `MANUAL-GUI.md` | GUI user manual (desktop shell / browser) |
-| `CLAUDE.md` | AI collaboration spec (full layout / coding conventions / architecture rules) |
+| `AGENTS.md` | AI collaboration spec (full layout / coding conventions / architecture rules) |
+| `CLAUDE.md` | One-line shim (@AGENTS.md; for environments that only read CLAUDE.md) |

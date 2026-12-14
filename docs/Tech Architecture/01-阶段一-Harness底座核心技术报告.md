@@ -18,7 +18,7 @@
 
 | 能力域 | 核心模块 | 落点 |
 |--------|---------|------|
-| 项目感知 | `perception.ts` | 目录扫描、依赖解析、SUNSHINE.md 配置、Git 读取 |
+| 项目感知 | `perception.ts` | 目录扫描、依赖解析、AGENTS.md 配置、Git 读取 |
 | 统一工具 | `tools.ts` + `tools/builtin.ts` | 注册表 + read/write/grep/glob/exec 五件套 |
 | 安全管控 | `security/`（policy/rules/modes/guard/sandbox/dryrun/chain） | 三态权限 + 沙箱 + dry-run + 凭据脱敏 |
 | 上下文与记忆 | `context/`（loader/rules/window/session/memory-lifecycle） | 分层指令 + 自动记忆 + 窗口压缩 |
@@ -86,7 +86,7 @@ graph LR
 scan(root)
  ├─ 目录扫描：递归遍历项目文件树（受 SCAN_SKIP_DIRS 约束，跳过 node_modules 等）
  ├─ 依赖解析：读取 package.json 识别技术栈与依赖；解析失败降级为「依赖未知」不阻断
- ├─ SUNSHINE.md 配置：注入编码规范、架构原则、行为边界
+ ├─ AGENTS.md 配置：注入编码规范、架构原则、行为边界
  └─ Git 读取：解析提交历史，理解项目演进与决策背景
 ```
 
@@ -165,14 +165,14 @@ flowchart TD
 
 | SunshineX 机制 | 对标 Claude Code | 落地 |
 |---------------|-----------------|------|
-| ContextLoader | CLAUDE.md 分层 + @import | SUNSHINE.md 多 scope 解析 + import 展开 |
+| ContextLoader | CLAUDE.md 分层 + @import | AGENTS.md 多 scope 解析 + import 展开 |
 | RulesRegistry | .claude/rules/ + paths | 规则目录扫描 + glob 匹配按需加载 |
 | AutoMemory | Auto memory + MEMORY.md | 索引 + topic 文件，四类 type，200 行/25KB 上限 |
 | ContextWindow | 自动 compaction | token 估算 + 触发压缩 + 摘要重注入 |
 | SessionStore | session 持久化 | 本地 transcript 读写 + 恢复 |
 
 四条设计原则：
-1. **指令是上下文，不是强约束**——SUNSHINE.md 引导行为，强制拦截走 SecurityGuard。
+1. **指令是上下文，不是强约束**——AGENTS.md 引导行为，强制拦截走 SecurityGuard。
 2. **索引 + 详情分离**——记忆索引常驻限量，详情按需读。
 3. **按需加载**——path-scoped 规则与 topic 记忆命中才加载，上下文预算是第一约束。
 4. **压缩保底**——窗口接近上限自动 compaction，摘要 + 重注入指令/记忆/最近文件。

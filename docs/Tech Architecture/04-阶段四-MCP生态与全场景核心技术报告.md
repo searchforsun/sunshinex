@@ -98,7 +98,7 @@ sse   → SSEClientTransport({ url })                        # server-sent event
 
 | 维度 | 策略 |
 |------|------|
-| 服务器白名单 | SUNSHINE.md `mcpServers` 清单本身；白名单空 = 全禁 |
+| 服务器白名单 | AGENTS.md `mcpServers` 清单本身；白名单空 = 全禁 |
 | 参数体积 | JSON 体积上限（默认 64KB） |
 | 单工具超时 | 默认 30s |
 | 网络白名单 | webfetch 域名白名单（`network.allowlist`），缺省空 = 禁用 |

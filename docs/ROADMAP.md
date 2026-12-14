@@ -46,11 +46,11 @@ flowchart TB
 - [x] 项目初始化与工程化规范（pnpm 钉版、tsc strict、CI 矩阵 ubuntu+windows × Node 22/24——macOS POSIX 同源按性价比省略，口径见 docs/PLATFORM.md）
 - [x] 统一上下文管理（单一基座 + fork 会话链模型，快照冻结 + 压缩 + 尾追；设计规格 2026-09-14-context-fork-design）
 - [x] 统一工具框架与内置工具集（read/write/grep/glob/exec/webfetch/websearch/kb_search/skill/memory_write/ask_question，参数 JSON Schema 声明化）
-- [x] 项目深度感知引擎：目录扫描、依赖解析、SUNSHINE.md 配置、Git 读取
+- [x] 项目深度感知引擎：目录扫描、依赖解析、AGENTS.md 配置、Git 读取
 - [x] 记忆双轨体系：程序性（learned 技能沉淀）+ 陈述性（auto memory，MEMORY.md 索引 + 记录文件 + log.jsonl 变更历史——OKF 四件套齐备）
 - [x] 分级沙箱与权限管控（ProcessSandbox 单点、权限三态、SafetyChain、路径判界 isWithin 单点）
 - [x] 模型适配层与三档算力路由（tier 为用户级会话参数，请求级字段不进提示词）
-- [x] 全局配置 settings.json 两级装载 + 全局约定层 ~/.sunshinex/SUNSHINE.md
+- [x] 全局配置 settings.json 两级装载 + 全局约定层 ~/.sunshinex/AGENTS.md
 
 **交付物**：可运行 Harness 底座、项目感知能力、安全沙箱、统一工具面、双轨记忆。
 **验收**：`pnpm build` + `pnpm selfcheck` 通过，四大能力可实例化。
@@ -135,7 +135,7 @@ flowchart TB
 - [ ] 响应速度与内存占用优化（未立项无量化目标；随真实使用反馈定形态——D73 大文件外迁 gui 面已于 2026-12-14 收敛（五件出线）,本项独立待反馈立项）
 - [x] 发版链：`node scripts/release.mjs` 一条命令——全量门禁 → TUI tgz + GUI NSIS 安装包 + 静默装冒烟（v0.8.0 实跑验证；CI 打包矩阵当前仅 Windows）
 - [ ] GUI 桌面端 macOS/Linux 安装包（docs/PLATFORM.md 登记「待验证」，随用户面扩平台再立项）
-- [x] 使用手册拆分：MANUAL.md（CLI + TUI）+ MANUAL-GUI.md（GUI 桌面端/浏览器），开发文档以 CLAUDE.md / docs/ 承载
+- [x] 使用手册拆分：MANUAL.md（CLI + TUI）+ MANUAL-GUI.md（GUI 桌面端/浏览器），开发文档以 AGENTS.md / docs/ 承载
 
 **交付物**：v1.0 正式版本、完整文档、安装包。
 **验收**：全量测试通过，Windows 安装包可静默安装运行（macOS/Linux 桌面包待验证，见 docs/PLATFORM.md）。
@@ -179,4 +179,4 @@ flowchart TB
 
 ## 7. 目录结构
 
-实装为 src/ 扁平分层（既定形态）：`src/harness`（perception/reactor/tools/mcp/subagent/worktree/tasks/prompts/knowledge/security/context/memory/skills）、`src/loop`、`src/graph`、`src/model`、`src/taskboard`、`src/delegation`、`src/serve`、`src/catalog`、`src/storage`、`src/config`、`src/session`、`src/eval`、`src/runtime.ts`、`src/tui`、`src/cli`；GUI 双件为根级 pnpm 工作区包 `gui/`（React 前端，构建产物 dist-gui/）与 `shell/`（Electron 桌面壳）。逐文件说明见根目录 `CLAUDE.md §3`。
+实装为 src/ 扁平分层（既定形态）：`src/harness`（perception/reactor/tools/mcp/subagent/worktree/tasks/prompts/knowledge/security/context/memory/skills）、`src/loop`、`src/graph`、`src/model`、`src/taskboard`、`src/delegation`、`src/serve`、`src/catalog`、`src/storage`、`src/config`、`src/session`、`src/eval`、`src/runtime.ts`、`src/tui`、`src/cli`；GUI 双件为根级 pnpm 工作区包 `gui/`（React 前端，构建产物 dist-gui/）与 `shell/`（Electron 桌面壳）。逐文件说明见根目录 `AGENTS.md §3`。
