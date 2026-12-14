@@ -13,6 +13,7 @@ import type { ChatRequest, ChatResult } from '../types';
 import { UNIFIED_ID_RE } from '../ids';
 import { SEMANTIC_KEYS, applySettings, loadGlobalSettings, loadProjectSettings, resetSelfFilledSlots, stripJsonComments } from '../config/settings';
 import { approveMcpServer } from '../catalog/approvals';
+import { PROMPT_SLOTS } from '../harness/prompts/registry';
 
 /** T1 会话管理器测试：daemon 从单会话改注册表——POST /session/new 创建、/session/:id/* 会话维端点、
  *  裸端点激活别名、双会话并发互不串流、全会话 teardown。既有 G1/G2 单会话用例已迁移 :id 形态（语义不变） */
@@ -2648,6 +2649,155 @@ describe('全局规范 GET/PUT /settings/agents-doc(2026-11-05 设置页「全�
       const v = (await (await fetch(`${base}/settings/agents-doc`, { headers: AUTH })).json()) as { content: string; exists: boolean };
       assert.equal(v.content, '');
       assert.equal(v.exists, true); // 文件存在但为空——exists=文件在,不因空串回 false
+    });
+  });
+});
+
+// ---------- 提示词槽位四端点(Task 18,spec §7):GET /prompts 清单 + GET/PUT/DELETE /prompts/<id> ----------
+
+describe('提示词槽位 GET/PUT/DELETE /prompts(Task 18)', () => {
+  /** 提示词槽位清单行(GET /prompts 响应元素形状) */
+  interface PromptSlotRow {
+    id: string;
+    titleEn: string;
+    titleZh: string;
+    overrides: Array<{ scope: string; path: string; mode: string }>;
+  }
+
+  test('㊹ GET /prompts 清单形状:无 root=只列全局(4 槽全列,overrides 空);?root= 两级同列(global→project);空 root 同无 root;相对 root 400', async () => {
+    await withSettingsDaemon(async ({ base, tmp, home }) => {
+      const noAuth = await fetch(`${base}/prompts`);
+      assert.equal(noAuth.status, 401, '/prompts 无 token 401');
+
+      const r = await fetch(`${base}/prompts`, { headers: AUTH });
+      assert.equal(r.status, 200);
+      const slots = (await r.json()) as PromptSlotRow[];
+      assert.deepEqual(slots.map((s) => s.id), PROMPT_SLOTS.map((s) => s.id), '行序=注册表序(满 4 员,无覆盖也列)');
+      for (const s of slots) {
+        assert.equal(typeof s.titleEn, 'string');
+        assert.equal(typeof s.titleZh, 'string');
+        assert.deepEqual(s.overrides, [], '无覆盖档=overrides 空');
+      }
+
+      // 全局 + 项目各写一档 → ?root= 两级同列(层序 global→project)
+      const proj = path.join(tmp, 'proj');
+      fs.mkdirSync(path.join(home, '.sunshinex', 'prompts'), { recursive: true });
+      fs.mkdirSync(path.join(proj, '.sunshinex', 'prompts'), { recursive: true });
+      fs.writeFileSync(path.join(home, '.sunshinex', 'prompts', 'compaction.md'), '---\nmode: append\n---\n\n全局压缩偏好', 'utf8');
+      fs.writeFileSync(path.join(proj, '.sunshinex', 'prompts', 'compaction.md'), '---\nmode: replace\n---\n\n项目压缩偏好', 'utf8');
+      const r2 = await fetch(`${base}/prompts?root=${encodeURIComponent(proj)}`, { headers: AUTH });
+      assert.equal(r2.status, 200);
+      const comp = ((await r2.json()) as PromptSlotRow[]).find((s) => s.id === 'compaction')!;
+      assert.deepEqual(comp.overrides, [
+        { scope: 'global', path: path.join(home, '.sunshinex', 'prompts', 'compaction.md'), mode: 'append' },
+        { scope: 'project', path: path.join(proj, '.sunshinex', 'prompts', 'compaction.md'), mode: 'replace' },
+      ], '两级覆盖同列,层序 global→project');
+
+      // 空 root=同无 root(只列全局——无项目上下文不伪扫)
+      const r3 = await fetch(`${base}/prompts?root=`, { headers: AUTH });
+      assert.deepEqual(((await r3.json()) as PromptSlotRow[]).find((s) => s.id === 'compaction')!.overrides.map((o) => o.scope), ['global']);
+
+      // 相对 root 400(path.resolve 伪扫 cwd 防线)
+      const rel = await fetch(`${base}/prompts?root=relative/path`, { headers: AUTH });
+      assert.equal(rel.status, 400);
+    });
+  });
+
+  test('㊺ GET /prompts/<id> 缺档回显:exists=false/content 空串/mode=append 缺省/builtin=注册表默认正文;校验面 400', async () => {
+    await withSettingsDaemon(async ({ base, home }) => {
+      const r = await fetch(`${base}/prompts/compaction?scope=global`, { headers: AUTH });
+      assert.equal(r.status, 200);
+      const v = (await r.json()) as { id: string; exists: boolean; path: string; content: string; mode: string; builtin: string };
+      assert.equal(v.id, 'compaction');
+      assert.equal(v.exists, false);
+      assert.equal(v.content, '', '缺档 content=空串');
+      assert.equal(v.mode, 'append', '缺档 mode=append(registry 同口径缺省)');
+      assert.equal(v.builtin, PROMPT_SLOTS.find((s) => s.id === 'compaction')!.defaultBody, 'builtin=注册表默认正文(「基于默认改写」预填源)');
+      assert.equal(v.path, path.join(home, '.sunshinex', 'prompts', 'compaction.md'));
+
+      const badScope = await fetch(`${base}/prompts/compaction?scope=nope`, { headers: AUTH });
+      assert.equal(badScope.status, 400);
+      const noRoot = await fetch(`${base}/prompts/compaction?scope=project`, { headers: AUTH });
+      assert.equal(noRoot.status, 400);
+      const relRoot = await fetch(`${base}/prompts/compaction?scope=project&root=rel/path`, { headers: AUTH });
+      assert.equal(relRoot.status, 400);
+      const noAuth = await fetch(`${base}/prompts/compaction?scope=global`);
+      assert.equal(noAuth.status, 401);
+    });
+  });
+
+  test('㊻ PUT append 组装落盘→GET exists=true 原文回显→project replace 直写→DELETE 恢复默认→再 DELETE 404;notify prompts 帧(global+project)', async () => {
+    await withSettingsDaemon(async ({ daemon, base, tmp, home }) => {
+      const frames: DaemonFrame[] = [];
+      const off = daemon.onFrame((f) => frames.push(f));
+      try {
+        // global append:裸正文按 mode 组装 frontmatter(「基于默认改写」预填流——builtin 原文无 frontmatter)
+        const put = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'global', mode: 'append', content: '自定义压缩偏好' }) });
+        assert.equal(put.status, 200);
+        assert.deepEqual(await put.json(), { ok: true });
+        const onDisk = fs.readFileSync(path.join(home, '.sunshinex', 'prompts', 'compaction.md'), 'utf8');
+        assert.equal(onDisk, '---\nmode: append\n---\n\n自定义压缩偏好\n', '裸正文按 mode 组装 frontmatter 原子落盘');
+        const get = await fetch(`${base}/prompts/compaction?scope=global`, { headers: AUTH });
+        assert.equal(get.status, 200);
+        const v = (await get.json()) as { exists: boolean; content: string; mode: string };
+        assert.equal(v.exists, true);
+        assert.equal(v.content, onDisk, 'GET content=覆盖文件原文(含 frontmatter)');
+        assert.equal(v.mode, 'append');
+        await waitFor(() => frames.some((f) => f.kind === 'config-changed' && f.resource === 'prompts' && f.scope === 'global' && f.root === null), 2000);
+
+        // project scope:已带 frontmatter 的 content 原样直写(raw 回环——GET 回显原文再存不双 frontmatter)
+        const proj = path.join(tmp, 'proj');
+        const raw = '---\nmode: append\n---\n\n原样直写(已带 frontmatter 不二次组装)';
+        const put2 = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'project', root: proj, mode: 'replace', content: raw }) });
+        assert.equal(put2.status, 200);
+        const projFile = path.join(proj, '.sunshinex', 'prompts', 'compaction.md');
+        assert.equal(fs.readFileSync(projFile, 'utf8'), raw, '已带 frontmatter 的 content 原样直写');
+        const get2 = await fetch(`${base}/prompts/compaction?scope=project&root=${encodeURIComponent(proj)}`, { headers: AUTH });
+        const v2 = (await get2.json()) as { exists: boolean; mode: string; path: string };
+        assert.equal(v2.exists, true);
+        assert.equal(v2.mode, 'append', 'mode=frontmatter 实际值(非 body mode)');
+        assert.equal(v2.path, projFile);
+        await waitFor(() => frames.some((f) => f.kind === 'config-changed' && f.resource === 'prompts' && f.scope === 'project' && f.root === proj), 2000);
+
+        // DELETE=恢复内置默认(删档);缺档再删 404
+        const del = await fetch(`${base}/prompts/compaction`, { method: 'DELETE', headers: AUTH, body: JSON.stringify({ scope: 'global' }) });
+        assert.equal(del.status, 200);
+        assert.deepEqual(await del.json(), { ok: true });
+        assert.equal(fs.existsSync(path.join(home, '.sunshinex', 'prompts', 'compaction.md')), false, '删除=覆盖档不在,内置默认恢复');
+        const delAgain = await fetch(`${base}/prompts/compaction`, { method: 'DELETE', headers: AUTH, body: JSON.stringify({ scope: 'global' }) });
+        assert.equal(delAgain.status, 404);
+        assert.ok(((await delAgain.json()) as { error: string }).error.length > 0);
+      } finally {
+        off();
+      }
+    });
+  });
+
+  test('㊼ 非法 id 404(GET/PUT/DELETE 三端点同判)', async () => {
+    await withSettingsDaemon(async ({ base }) => {
+      const g = await fetch(`${base}/prompts/nope?scope=global`, { headers: AUTH });
+      assert.equal(g.status, 404);
+      const p = await fetch(`${base}/prompts/nope`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'global', mode: 'append', content: 'x' }) });
+      assert.equal(p.status, 404);
+      const d = await fetch(`${base}/prompts/nope`, { method: 'DELETE', headers: AUTH, body: JSON.stringify({ scope: 'global' }) });
+      assert.equal(d.status, 404);
+    });
+  });
+
+  test('㊽ PUT/DELETE 校验 400:mode 非 append|replace/content 非串/scope 坏/project 缺 root/相对 root', async () => {
+    await withSettingsDaemon(async ({ base }) => {
+      const badMode = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'global', mode: 'bogus', content: 'x' }) });
+      assert.equal(badMode.status, 400);
+      const badContent = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'global', mode: 'append', content: 42 }) });
+      assert.equal(badContent.status, 400);
+      const badScope = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'nope', mode: 'append', content: 'x' }) });
+      assert.equal(badScope.status, 400);
+      const noRoot = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'project', mode: 'append', content: 'x' }) });
+      assert.equal(noRoot.status, 400);
+      const relRoot = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'project', root: 'rel/path', mode: 'append', content: 'x' }) });
+      assert.equal(relRoot.status, 400);
+      const delNoRoot = await fetch(`${base}/prompts/compaction`, { method: 'DELETE', headers: AUTH, body: JSON.stringify({ scope: 'project' }) });
+      assert.equal(delNoRoot.status, 400);
     });
   });
 });

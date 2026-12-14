@@ -44,6 +44,13 @@ import { approveMcpServer, denyMcpServer } from '../catalog/approvals';
 import { listProviders } from '../catalog/providers';
 import { addPermission, removePermission } from '../catalog/permissions';
 import { CatalogWriteError, writeJsonAtomic } from '../catalog/io';
+// 提示词槽位面（2026-12-14 动态提示词槽位 spec §7，Task 18）：清单=listPromptSlots catalog 单点
+// （两级覆盖视图），槽位定义=registry PROMPT_SLOTS 单点（成员判定/builtin 正文同源）；frontmatter
+// 词法叶单点（mode 解析与「已带 frontmatter」判定——registry/catalog 同源零第二词法）
+import { listPromptSlots } from '../catalog/prompts';
+import { PROMPT_SLOTS } from '../harness/prompts/registry';
+import type { PromptSlotMode } from '../harness/prompts/registry';
+import { FRONTMATTER_RE, parseFrontmatterKV } from '../frontmatter';
 import {
   hasJsonComments,
   loadGlobalSettings,
@@ -1235,5 +1242,177 @@ export async function handleAgentsDocPut(io: ConfigHandlerIo, req: http.Incoming
   }
   writeGlobalAgents(body.content);
   notify?.(globalAgentsPath());
+  io.send(res, 200, { ok: true });
+}
+
+/* ---------- 提示词槽位面（2026-12-14 动态提示词槽位 spec §7，Task 18）：四端点 ----------
+ * 槽位清单 / 单槽覆盖回显（builtin 预填源）/ 覆盖原子写 / 恢复默认（删档）。槽位定义恒
+ * PROMPT_SLOTS 注册表单点（4 员，非成员 id=unknown slot 404——词法面即注册表成员判定）；
+ * 覆盖档落位=global `<userConfigDir>/prompts/<id>.md`、project `<root>/.sunshinex/prompts/<id>.md`
+ * （registry resolvePromptSlot 读侧同款 join，单一事实源）；清单=listPromptSlots catalog 单点
+ * （两级覆盖视图，宽容口径坏档 warnings 跳过不抛死）；写=writeJsonAtomic 原子写单点（同目录
+ * tmp+rename+缺目录递归建——writeGlobalAgents 同款）；删=unlink（恢复内置默认：内置最优随程序
+ * 内置绝不预写盘）。config-changed 帧由 daemon 包装层 notify 注入（watcher 'prompts' 键，
+ * suppress+直发两路合一——notifyAgentsDocWrite 镜像），本文件不自广播防双发。
+ * 校验分野（与既有配置面同判）：400=纯请求形状（坏 scope/mode/content、project 缺 root、root 非
+ * 绝对——path.resolve 伪扫 cwd 防线）；404=寻址不中（id 非 PROMPT_SLOTS 成员 / DELETE 缺档）。
+ * PUT content 组装语义（daemon.test ㊻ 钉）：裸正文（无 frontmatter）=按 body mode 组装
+ * `---\nmode: <mode>\n---\n\n<正文>\n`（GUI「基于默认改写」预填流——builtin 原文无 frontmatter，
+ * mode chip 是唯一 mode 意见）；已带 frontmatter 的 content=原样直写（raw 回环保真——GET 回显
+ * 覆盖文件原文，编辑后原样存回不产生双 frontmatter；此时 mode 以文件内 frontmatter 为准） */
+
+/** 槽位定义定位单点：非 PROMPT_SLOTS 成员=undefined（四端点族共用 404 判据——id 词法面即注册表成员判定） */
+function promptSlotDef(id: string): (typeof PROMPT_SLOTS)[number] | undefined {
+  return PROMPT_SLOTS.find((s) => s.id === id);
+}
+
+/** 覆盖档落位单点（registry resolvePromptSlot 读侧同款 join；调用方保证 scope=project 时 root 非空） */
+function promptOverrideFile(scope: 'project' | 'global', id: string, root: string): string {
+  return scope === 'global'
+    ? path.join(userConfigDir(), 'prompts', `${id}.md`)
+    : path.join(root, '.sunshinex', 'prompts', `${id}.md`);
+}
+
+/** project scope root 校验单点（端点族共用）：缺/空=root required；非绝对=伪扫 cwd 防线 400；
+ *  global 恒 undefined（root 定位面忽略——与 raw/mcp/agents 面同裁定） */
+function promptsRootError(scope: 'project' | 'global', rootParam: string | null): string | undefined {
+  if (scope === 'global') return undefined;
+  if (rootParam === null || rootParam.length === 0) return 'root required for scope=project';
+  if (!path.isAbsolute(rootParam)) return `root must be an absolute workspace path: ${rootParam}`;
+  return undefined;
+}
+
+/** GET /prompts?root=<abs|空>（spec §7 清单端点，GUI PromptsPane 槽位菜单数据源）：行=listPromptSlots
+ *  catalog 单点（满 4 员恒列、overrides=两级生效覆盖视图、坏档 warnings 跳过）；root 空/缺省=null
+ *  只列全局（无项目上下文不伪扫 cwd——catalog 口径），带 root=两级（global→project 层序）；
+ *  相对 root 400。响应=条目数组裸形（brief 契约 `200 [{id,titleEn,titleZh,overrides}]`，timing 随
+ *  catalog 行透出）。只读零副作用 */
+export function handlePromptsList(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
+  const url = urlOf(req);
+  const rootParam = url.searchParams.get('root');
+  const rootErr = rootParam !== null && rootParam.length > 0 && !path.isAbsolute(rootParam)
+    ? `root must be an absolute workspace path: ${rootParam}`
+    : undefined;
+  if (rootErr !== undefined) {
+    io.send(res, 400, { error: rootErr });
+    return;
+  }
+  const listing = listPromptSlots(rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : null);
+  io.send(res, 200, listing.entries);
+}
+
+/** GET /prompts/<id>?scope=global|project&root=<abs>（spec §7 单槽回显，编辑器装载端点）：
+ *  { id, exists, path, content, mode, builtin }——content=覆盖文件原文（含 frontmatter，缺档空串）；
+ *  mode=frontmatter 生效口径（registry 同判：缺/非法=append；缺档=append 缺省）；builtin=注册表
+ *  默认正文（「基于默认改写」预填源）。错误面：未知 id 404 / 坏 scope 400 / project 缺 root 或
+ *  相对 root 400。只读零副作用 */
+export function handlePromptsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
+  const def = promptSlotDef(id);
+  if (def === undefined) {
+    io.send(res, 404, { error: `unknown prompt slot: ${id}` });
+    return;
+  }
+  const url = urlOf(req);
+  const scope = url.searchParams.get('scope');
+  if (scope !== 'project' && scope !== 'global') {
+    io.send(res, 400, { error: 'scope must be "project" or "global"' });
+    return;
+  }
+  const rootParam = url.searchParams.get('root');
+  const rootErr = promptsRootError(scope, rootParam);
+  if (rootErr !== undefined) {
+    io.send(res, 400, { error: rootErr });
+    return;
+  }
+  const file = promptOverrideFile(scope, id, scope === 'project' ? path.resolve(rootParam as string) : '');
+  const exists = fs.existsSync(file);
+  const content = exists ? fs.readFileSync(file, 'utf8') : '';
+  // mode=frontmatter 生效口径（registry 同判：kv.mode==='replace' 才 replace，缺/非法=append）
+  const mode: PromptSlotMode = content !== '' && parseFrontmatterKV(content).mode === 'replace' ? 'replace' : 'append';
+  io.send(res, 200, { id, exists, path: file, content, mode, builtin: def.defaultBody });
+}
+
+/** PUT /prompts/<id> body {scope, root?, mode, content}（spec §7 覆盖原子写端点）：校验序=先 id
+ *  404 后 body 形状 400（首错即返零部分写）→ writeJsonAtomic 原子写（缺目录递归建）→ notify
+ *  （daemon 注入，watcher 'prompts' 键 suppress+直发）→ 200 {ok:true}。content 组装语义见域头注
+ *  （裸正文按 mode 组装 frontmatter / 已带 frontmatter 原样直写）。IO 失败不经本地捕获——沿
+ *  dispatch 500 收口（T2/T4 同惯例）。不触发 settings reload——prompts 槽 call-time 现读（registry
+ *  零缓存），装配/调用面自然生效 */
+export async function handlePromptsPut(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string, notify?: (scope: 'project' | 'global', root: string | null) => void): Promise<void> {
+  const def = promptSlotDef(id);
+  if (def === undefined) {
+    io.send(res, 404, { error: `unknown prompt slot: ${id}` });
+    return;
+  }
+  const parsed = await io.readJson(req);
+  if (!parsed.ok) {
+    io.send(res, parsed.status, { error: parsed.error });
+    return;
+  }
+  const body = parsed.body as { scope?: unknown; root?: unknown; mode?: unknown; content?: unknown } | null;
+  const scope = body?.scope;
+  if (scope !== 'project' && scope !== 'global') {
+    io.send(res, 400, { error: 'scope must be "project" or "global"' });
+    return;
+  }
+  const mode = body?.mode;
+  if (mode !== 'append' && mode !== 'replace') {
+    io.send(res, 400, { error: 'mode must be "append" or "replace"' });
+    return;
+  }
+  if (typeof body?.content !== 'string') {
+    io.send(res, 400, { error: 'content must be a string' });
+    return;
+  }
+  const rootRaw = body.root;
+  const rootErr = promptsRootError(scope, typeof rootRaw === 'string' ? rootRaw : null);
+  if (rootErr !== undefined) {
+    io.send(res, 400, { error: rootErr });
+    return;
+  }
+  const root = scope === 'project' ? path.resolve(rootRaw as string) : null;
+  const target = promptOverrideFile(scope, id, root ?? '');
+  const text = FRONTMATTER_RE.test(body.content)
+    ? body.content // 已带 frontmatter：原文直写（raw 回环保真，mode 以文件内 frontmatter 为准）
+    : `---\nmode: ${mode}\n---\n\n${body.content.trim()}\n`; // 裸正文：按 body mode 组装（预填流）
+  writeJsonAtomic(target, text); // 原子写单点（catalog/io，D60；缺目录递归建）
+  notify?.(scope, root);
+  io.send(res, 200, { ok: true });
+}
+
+/** DELETE /prompts/<id> body {scope, root?}（spec §7 恢复默认端点）：删覆盖档即恢复内置默认
+ *  （内置最优随程序内置，绝不预写盘）；缺档 404 {error}（严格语义非幂等——恢复默认对缺档是
+ *  no-op，报错优于静默 ok）。成功 → notify（同 PUT）→ 200 {ok:true}。IO 失败沿 dispatch 500 收口 */
+export async function handlePromptsDelete(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string, notify?: (scope: 'project' | 'global', root: string | null) => void): Promise<void> {
+  const def = promptSlotDef(id);
+  if (def === undefined) {
+    io.send(res, 404, { error: `unknown prompt slot: ${id}` });
+    return;
+  }
+  const parsed = await io.readJson(req);
+  if (!parsed.ok) {
+    io.send(res, parsed.status, { error: parsed.error });
+    return;
+  }
+  const body = parsed.body as { scope?: unknown; root?: unknown } | null;
+  const scope = body?.scope;
+  if (scope !== 'project' && scope !== 'global') {
+    io.send(res, 400, { error: 'scope must be "project" or "global"' });
+    return;
+  }
+  const rootRaw = body?.root; // scope 守卫只窄化 scope 值,body 本体仍可 null——可选链取 root
+  const rootErr = promptsRootError(scope, typeof rootRaw === 'string' ? rootRaw : null);
+  if (rootErr !== undefined) {
+    io.send(res, 400, { error: rootErr });
+    return;
+  }
+  const root = scope === 'project' ? path.resolve(rootRaw as string) : null;
+  const target = promptOverrideFile(scope, id, root ?? '');
+  if (!fs.existsSync(target)) {
+    io.send(res, 404, { error: `override file not found: ${target}` });
+    return;
+  }
+  fs.unlinkSync(target); // existsSync 后 unlink 失败（竞态移除等）沿 dispatch 500 收口
+  notify?.(scope, root);
   io.send(res, 200, { ok: true });
 }

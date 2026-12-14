@@ -1433,6 +1433,13 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 内,回声抑制+直发帧经 notify 注入(handleAgentsDocPut 薄面,watcher 'agents-doc' 键同 suppress 口径)
     { method: 'GET', path: '/settings/agents-doc', auth: true, run: async (_req, res) => configHandlers.handleAgentsDocGet(this.configIo, res) },
     { method: 'PUT', path: '/settings/agents-doc', auth: true, run: async (req, res) => configHandlers.handleAgentsDocPut(this.configIo, req, res, () => this.notifyAgentsDocWrite()) },
+    // 提示词槽位面(2026-12-14 动态提示词槽位 spec §7,Task 18):清单/单槽回显(builtin 预填源)/
+    // 覆盖原子写/恢复默认(删档)——写面 notify 注入镜像 agents-doc 形(watcher 'prompts' 键,
+    // suppress+直发;project 通知另担补监听,见 notifyPromptsWrite)
+    { method: 'GET', path: '/prompts', auth: true, run: async (req, res) => configHandlers.handlePromptsList(this.configIo, req, res) },
+    { method: 'GET', path: '/prompts/:id', auth: true, run: async (req, res, p) => configHandlers.handlePromptsGet(this.configIo, req, res, p.id) },
+    { method: 'PUT', path: '/prompts/:id', auth: true, run: (req, res, p) => configHandlers.handlePromptsPut(this.configIo, req, res, p.id, (scope, root) => this.notifyPromptsWrite(scope, root)) },
+    { method: 'DELETE', path: '/prompts/:id', auth: true, run: (req, res, p) => configHandlers.handlePromptsDelete(this.configIo, req, res, p.id, (scope, root) => this.notifyPromptsWrite(scope, root)) },
     // G8c T6 skills/memory-stats 面：三源分组清单（project 五根合并一组/user 全局/learned 工作区锚定；
     // 组内沿装载序去重、跨组不去重——展示面重复 id 保留）+ 主域记忆概览（条数+最近写入，只读零副作用）
     { method: 'GET', path: '/settings/skills', auth: true, run: async (req, res) => skillsHandlers.handleSkillsGet(this.configIo, req, res) },
@@ -1855,6 +1862,18 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   private notifyAgentsDocWrite(): void {
     this.watcher.suppress('agents-doc', 'global', null);
     this.broadcastFrame({ kind: 'config-changed', resource: 'agents-doc', scope: 'global', root: null });
+  }
+
+  /** 提示词槽位写后通知(2026-12-14 动态提示词槽位 spec §7,Task 18——notifyAgentsDocWrite 镜像,
+   *  双 scope 形):watcher 抑制(写发生在本进程,防自触回声)+config-changed 直发;project 通知另担
+   *  补监听(onCatalogWrite 钩子同款——.sunshinex/prompts 目录可能由本写新建,该 root 尚未监听时
+   *  就地补挂,后续外部编辑走 watcher 同样有帧) */
+  private notifyPromptsWrite(scope: 'project' | 'global', root: string | null): void {
+    if (scope === 'project' && root !== null && !this.watcher.isProjectWatched(root)) {
+      this.watchProjectRoot(root);
+    }
+    this.watcher.suppress('prompts', scope, root);
+    this.broadcastFrame({ kind: 'config-changed', resource: 'prompts', scope, root });
   }
 
   // ---------- 会话/文件 handler 域（session-handlers.ts / file-handlers.ts 单点）：本类保留
