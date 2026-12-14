@@ -2,7 +2,7 @@ import * as path from 'path';
 import { disabledSkillIds, loadSkills } from '../skills';
 import { loadTeams } from '../teams';
 import { listAgentDefs } from '../agent-defs';
-import { SUNSHINE_EXCERPT_MAX_CHARS } from '../memory/extractor';
+import { AGENTS_EXCERPT_MAX_CHARS } from '../memory/extractor';
 import { INDEX_NAME, memoryDir } from '../memory/store';
 import { projectAgentsPath } from './loader';
 
@@ -195,6 +195,6 @@ function teamSig(root: string): string {
 }
 
 /** 漂移全文块字符上限：超过即截断并附 read <绝对路径> 指针（防单次尾追挤爆上下文）——
- *  与提取材料节同水位，单一来源在 extractor.SUNSHINE_EXCERPT_MAX_CHARS（本地别名保留 DRIFT 域语义：
+ *  与提取材料节同水位，单一来源在 extractor.AGENTS_EXCERPT_MAX_CHARS（本地别名保留 DRIFT 域语义：
  *  本处覆盖 SUNSHINE 与记忆索引两类漂移全文，水位须与材料面同进退） */
-const DRIFT_MAX_CHARS = SUNSHINE_EXCERPT_MAX_CHARS;
+const DRIFT_MAX_CHARS = AGENTS_EXCERPT_MAX_CHARS;

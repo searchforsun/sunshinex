@@ -53,7 +53,7 @@ import { createWorktree, readRegistry, isDirty, randomWorktreeName } from '../wo
 import { writeDiffStat } from './write-diffstat';
 import { resolveDataDir } from '../../config/data-dir';
 
-/** §9.3 快照过期回执文案（写链恒英文单语——CLAUDE.md §15；置于模块级避免每次 builtinTools 调用重建） */
+/** §9.3 快照过期回执文案（写链恒英文单语——AGENTS.md §14；置于模块级避免每次 builtinTools 调用重建） */
 const AGENTS_STALE_NOTICE = 'AGENTS.md rewritten — session snapshot is stale until the next refresh point';
 
 /** webfetch 网络护栏（O1，HARNESS-BACKLOG P1）：网络调用必带超时（慢端点挂死整轮）+ 下载量上限

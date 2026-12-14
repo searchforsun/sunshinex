@@ -261,7 +261,7 @@ export class SubagentRunner {
   private parentSignal?: AbortSignal;
 
   /** clean 子代自有 ContextManager（2026-11-16 用户裁定「执行者上下文纯净」）：无品性层（构造
-   *  第三参缺省=charter 缺席）——快照只剩工作区约定族（SUNSHINE.md/技能/记忆索引），与主链快照
+   *  第三参缺省=charter 缺席）——快照只剩工作区约定族（AGENTS.md/技能/记忆索引），与主链快照
    *  解耦；root 锚活动根（worktree 进出与子 Reactor 同源），域目录随 deps（子代自有记忆随域）。
    *  store 缺席（旧装配桩）兜底回共享父面——行为=chain 通道旧形，不产第二套行为 */
   private cleanChildContext(): ContextManager {
@@ -502,7 +502,7 @@ export class SubagentRunner {
       bare?: boolean;
       /** clean 派发通道(2026-11-16 用户裁定「执行者上下文纯净,所需上下文由调度器注入简报」;
        *  二轮裁定「根部不加工具和分派工具,不需要反向约束,更加纯净」):true=bare 种子(无主链快照)
-       *  +自有 fresh ContextManager(无品性层——快照只剩工作区约定族:SUNSHINE.md/技能/记忆索引)
+       *  +自有 fresh ContextManager(无品性层——快照只剩工作区约定族:AGENTS.md/技能/记忆索引)
        *  +standard 身份面(零任何 sunx 旗标——dispatch 工具本就不在子面,提示词零 dispatch 字样,
        *  与全体 standard 会话字节同面)。与 opts.bare 同传(bare 管种子,cleanFace 管面) */
       cleanFace?: boolean;

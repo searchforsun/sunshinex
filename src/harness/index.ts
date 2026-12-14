@@ -541,7 +541,7 @@ export class Harness {
       for (const w of fresh) reportedMcpWarnings.add(w);
       return fresh;
     };
-    // SUNSHINE.md 通道预热合成（Task 8;审查 I-1 控制器裁定「每 run 重 warm」,loader.ts 头注同记）:
+    // AGENTS.md 通道预热合成（Task 8;审查 I-1 控制器裁定「每 run 重 warm」,loader.ts 头注同记）:
     // 远程 root 的装配链全同步,SFTP 读只能落异步点——mcpReady 是每 run 入口恒经的 await 点
     // (engine.run 首节点前),借它合成「重 warm(≤5 次 sftpRead/run 根档+import)→ 内容变更才重建快照」:
     // 一致不 reload(防 ctx-snap 刷屏),/init 经通道写盘后下一 run 即生效(本地 /init reloadContext

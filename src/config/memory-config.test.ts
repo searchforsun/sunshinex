@@ -40,13 +40,13 @@ test('开关非法值装配期 fail-fast', () => {
   assert.throws(() => resolveMemoryConfig({ SUNSHINEX_LEARNED_SKILLS: 'yes' }), /learned_skills/);
 });
 
-test('钉子：SUNSHINE.md 不参与配置（同 CLAUDE.md 定位）', () => {
+test('钉子：AGENTS.md 不参与配置（同 CLAUDE.md 定位）', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'memcfg-'));
   try {
-    fs.writeFileSync(path.join(tmp, 'SUNSHINE.md'), ['## 记忆', 'auto_memory: off', 'learned_skill_limit: 3'].join('\n'));
-    process.chdir(tmp); // 当前目录放一份"带配置的 SUNSHINE.md"，解析结果必须不受影响
+    fs.writeFileSync(path.join(tmp, 'AGENTS.md'), ['## 记忆', 'auto_memory: off', 'learned_skill_limit: 3'].join('\n'));
+    process.chdir(tmp); // 当前目录放一份"带配置的 AGENTS.md"，解析结果必须不受影响
     const c = resolveMemoryConfig({});
-    assert.equal(c.autoMemory, true, 'SUNSHINE.md 分区不得进控制面');
+    assert.equal(c.autoMemory, true, 'AGENTS.md 分区不得进控制面');
     assert.equal(c.learnedSkillLimit, DEFAULT_LEARNED_SKILL_LIMIT);
   } finally {
     process.chdir(ORIG_CWD);

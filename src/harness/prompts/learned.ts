@@ -52,7 +52,7 @@ const LEARNED_PROMPT_TEMPLATE = [
   '  reject:   {"action":"skip"}',
   'The body must contain exactly these sections: ## When to Use / ## Procedure / ## Pitfalls / ## Verification.',
   'A pitfall is a generalizable rule plus one clause of why (the mechanism) — no incident narration, no PR or issue numbers, no dates, no quoted chat.',
-  'Do not restate what SUNSHINE.md or the always-loaded context already covers.',
+  'Do not restate what AGENTS.md or the always-loaded context already covers.',
   '',
   'Session outcome: {{OUTCOME}}',
   'Goal: {{GOAL}}',
