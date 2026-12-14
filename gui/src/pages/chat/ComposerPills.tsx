@@ -3,7 +3,7 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import { ContextRing } from '../../context-ring';
 import { EffortChip } from '../../effort-slider';
-import { ModelMenu } from '../../model-menu';
+import { ModelMenu, currentChoiceOf, modelLabelOf } from '../../model-menu';
 import type { Connection, ConnectionState } from '../../connection';
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
 import { baseModelName } from '../../ui-util';
@@ -152,6 +152,9 @@ interface PillsRightProps {
 
 export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
   const { pillOpen, setPillOpen, conn, sessionId, ctxInfo, refreshCtx, runCount, steps, tokens, cacheTokens, modelInfo, setModelInfo, sessEffort, setSessEffort, running, input, send, interrupt, connState, seeding, opening = false, sendLoading, hasImages } = props;
+  /** pill 模型名：配置显示名优先，缺省模型标识短名（与菜单行同源） */
+  const currentModelChoice = currentChoiceOf(modelInfo?.choices ?? [], modelInfo?.current);
+  const currentModelLabel = currentModelChoice !== undefined ? modelLabelOf(currentModelChoice) : baseModelName(modelInfo?.current);
   const dev = useDeveloperMode();
   // 语音输入(2026-12-05):状态矩阵(三轮用户裁定——「发送钮左侧应有语音按钮」「独占发送槽位
   // 时用发送钮同款白底,在发送钮左侧时去掉白底」「语音不可使用就不显示」)——
@@ -204,7 +207,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 aria-expanded={pillOpen === 'model'}
                 onClick={() => setPillOpen((v) => (v === 'model' ? null : 'model'))}
               >
-                <span className="pill-label">{baseModelName(modelInfo?.current)}</span>
+                <span className="pill-label">{currentModelLabel}</span>
                 {/* 思考强度随名(G13 反馈轮):`模型 · effort` 同 pill,Codex 同形 */}
                 <EffortChip effort={sessEffort ?? 'medium'} />
                 <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />

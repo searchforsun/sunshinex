@@ -32,7 +32,7 @@ import { useWelcomeFiles } from './use-welcome-files';
 import { useWelcomeSlash } from './use-welcome-slash';
 import { useWelcomeBranch } from './use-welcome-branch';
 import { WelcomeLogo } from '../components/welcome-logo';
-import { ModelMenu } from '../model-menu';
+import { ModelMenu, currentChoiceOf, modelLabelOf } from '../model-menu';
 import { WelcomeBranchMenu } from './welcome-branch-menu';
 import { WelcomeOverlays } from './welcome-overlays';
 import { useWelcomeTokenGuards } from './use-welcome-token-guards';
@@ -142,9 +142,12 @@ export function WelcomeComposer({
   const [isoNewName, setIsoNewName] = useState('');
   /** 缺省模型名(G13 反馈轮):settings model 键回显(拉取失败留 undefined → 「默认模型」兜底) */
   const [defaultModel, setDefaultModel] = useState<string | undefined>(undefined);
-  const [modelChoices, setModelChoices] = useState<Array<{ id: string; effort?: string; supportsImages?: boolean }>>([]);
+  const [modelChoices, setModelChoices] = useState<Array<{ id: string; model?: string; displayName?: string; effort?: string; supportsImages?: boolean }>>([]);
   // 模型/思考强度持久(2026-11-09 用户裁定「欢迎页记录上次选的模型和强度」):localStorage 即时层挂载读回
   const { selModel, setSelModel, selEffort, setSelEffort } = useWelcomePersistedModel(modelChoices);
+  const currentRaw = selModel ?? defaultModel;
+  const currentModelChoice = currentChoiceOf(modelChoices, currentRaw) ?? (currentRaw === undefined ? modelChoices[0] : undefined);
+  const currentModelLabel = currentModelChoice !== undefined ? modelLabelOf(currentModelChoice) : baseModelName(currentRaw ?? modelChoices[0]?.id);
   const [modelOpen, setModelOpen] = useState(false);
   const projRef = useRef<HTMLDivElement | null>(null);
   /** G14.121 @ 文件面板:光标前 @token 触发;数据= picked 工作区索引(mtime 倒序);选中插 @相对路径 */
@@ -878,7 +881,7 @@ export function WelcomeComposer({
                 onClick={() => setModelOpen((v) => !v)}
               >
                 {/* 2026-10-29 用户裁定:默认兜底显示当前(首个)provider 的第一个 model——不再笼统「默认模型」 */}
-                {baseModelName(selModel ?? defaultModel ?? modelChoices[0]?.id)}
+                {currentModelLabel}
                 <EffortChip effort={selEffort ?? 'medium'} />
                 <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>

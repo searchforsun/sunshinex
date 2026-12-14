@@ -18,6 +18,9 @@ export interface ModelChoice {
   id: string;
   provider: string;
   model: string;
+  /** 显示名称（2026-11-17 模型弹窗字段）：仅展示用，缺省展示 model——模型切换菜单/输入框 pill
+   *  的显示名数据源（choices 随 /session/:id/model 与 /models 透出，调用方零二次解析） */
+  displayName?: string;
   baseUrl: string;
   /** 源级内联密钥（内联裁定,见本文件头注）：providers 条目 apiKey 字段，可回显；缺席=未配置 */
   apiKey?: string;
@@ -279,6 +282,7 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
         id,
         provider: name,
         model,
+        ...(itemDisplay !== undefined ? { displayName: itemDisplay } : {}),
         baseUrl,
         ...(providerKey !== undefined ? { apiKey: providerKey } : {}),
         ...(itemWindow !== undefined ? { contextWindow: itemWindow } : providerWindow !== undefined ? { contextWindow: providerWindow } : {}),

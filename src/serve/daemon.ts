@@ -2310,7 +2310,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
    *  无切换器 409 not switchable / 未知 id 400 unknown model(不动现状) */
   private handleModels(res: http.ServerResponse): void {
     const sw = this.model instanceof ModelSwitcher ? this.model : undefined;
-    this.send(res, 200, { choices: (sw?.choices() ?? []).map((c) => ({ id: c.id, model: c.model })) });
+    this.send(res, 200, { choices: (sw?.choices() ?? []).map((c) => ({ id: c.id, model: c.model, ...(c.displayName !== undefined ? { displayName: c.displayName } : {}) })) });
   }
 
   private handleSessionModelGet(res: http.ServerResponse, id: string): void {

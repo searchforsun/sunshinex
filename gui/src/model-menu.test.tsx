@@ -62,6 +62,27 @@ describe('ModelMenu(provider 分组/筛选/视觉提示)', () => {
     expect(screen.getByText('No matching models')).toBeTruthy();
   });
 
+  it('显示名:配置 displayName 优先;搜索兼容显示名;缺省回退 model;current 可按显示名命中', () => {
+    render(
+      <ModelMenu
+        choices={[
+          { id: 'liepin/glm-5.3-flash', model: 'glm-5.3-flash', displayName: 'GLM-5.3-FLASH', supportsImages: true },
+          { id: 'liepin/glm-5.4', model: 'glm-5.4' },
+        ]}
+        current="GLM-5.3-FLASH"
+        effort="medium"
+        onPick={() => {}}
+        onEffort={() => {}}
+      />,
+    );
+    const shown = screen.getByRole('menuitem', { name: /GLM-5\.3-FLASH/ });
+    expect(shown.className).toContain('current');
+    expect(screen.getByRole('menuitem', { name: 'glm-5.4' })).toBeTruthy(); // 未配置显示名回退 model
+    fireEvent.change(screen.getByLabelText('Search models'), { target: { value: 'GLM-5.3' } });
+    expect(screen.getByRole('menuitem', { name: /GLM-5\.3-FLASH/ })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'glm-5.4' })).toBeNull();
+  });
+
   it('顶部右侧模型管理入口:派发设置面板事件并回调宿主收口', () => {
     const onManage = vi.fn();
     const onPane = vi.fn();

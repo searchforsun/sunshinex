@@ -588,7 +588,7 @@ export function handleSessionModelGet(io: SessionHandlerIo, res: http.ServerResp
   const envDefault = (process.env.SUNSHINEX_MODEL ?? '').trim();
   io.send(res, 200, {
     current: sw.currentId() ?? (envDefault !== '' ? envDefault : undefined),
-    choices: sw.choices().map((c) => ({ id: c.id, model: c.model, baseUrl: c.baseUrl, effort: c.reasoningEffort, contextWindow: c.contextWindow, supportsImages: c.supportsImages })),
+    choices: sw.choices().map((c) => ({ id: c.id, model: c.model, ...(c.displayName !== undefined ? { displayName: c.displayName } : {}), baseUrl: c.baseUrl, effort: c.reasoningEffort, contextWindow: c.contextWindow, supportsImages: c.supportsImages })),
   });
 }
 

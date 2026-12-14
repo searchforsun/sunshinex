@@ -46,7 +46,7 @@ function mountModelPill(current: string | undefined): void {
       modelInfo={{
         current,
         choices: [
-          { id: 'provider-a/glm-5.3-flash', model: 'glm-5.3-flash', baseUrl: 'https://a/v1' },
+          { id: 'provider-a/glm-5.3-flash', model: 'glm-5.3-flash', displayName: 'GLM-5.3-FLASH', baseUrl: 'https://a/v1' },
           { id: 'provider-b/model-x', model: 'model-x', baseUrl: 'https://b/v1' },
         ],
       }}
@@ -64,17 +64,18 @@ function mountModelPill(current: string | undefined): void {
 }
 
 describe('ComposerPillsRight(模型 pill 菜单 current 判定,L-1 锚)', () => {
-  it('current=裸模型名而 choice id 带 provider 前缀:仍按显示名命中 current 类(旧严格相等恒 false)', () => {
+  it('current=裸模型名而 choice id 带 provider 前缀:仍按 model 命中 current;pill 显示配置显示名', () => {
     mountModelPill('glm-5.3-flash');
-    const hit = screen.getByRole('menuitem', { name: 'glm-5.3-flash' });
+    const hit = screen.getByRole('menuitem', { name: /GLM-5\.3-FLASH/ });
     const miss = screen.getByRole('menuitem', { name: 'model-x' });
     expect(hit.className).toContain('current');
     expect(miss.className).not.toContain('current');
+    expect(document.querySelector('.model-pill .pill-label')?.textContent).toBe('GLM-5.3-FLASH');
   });
 
   it('current=完整带前缀 id(与 choice id 全等):同款命中,不禁用(2026-10-24 裁定:disabled 灰盖强调色,重选同模型无副作用)', () => {
     mountModelPill('provider-a/glm-5.3-flash');
-    const hit = screen.getByRole('menuitem', { name: 'glm-5.3-flash' });
+    const hit = screen.getByRole('menuitem', { name: /GLM-5\.3-FLASH/ });
     expect(hit.className).toContain('current');
     expect(hit.hasAttribute('disabled')).toBe(false);
     expect(screen.getByRole('menuitem', { name: 'model-x' }).className).not.toContain('current');

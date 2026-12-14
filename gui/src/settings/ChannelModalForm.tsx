@@ -50,7 +50,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
    *  全形(创建/改名/浏览面),refreshRows=清单回源(改名/创建成功后宿主重拉) */
   readonly project?: { conn: ProjectCreateConn; refreshRows: () => void };
   /** 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):GET /models choices */
-  readonly modelChoices: ReadonlyArray<{ id: string; model: string }>;
+  readonly modelChoices: ReadonlyArray<{ id: string; model: string; displayName?: string }>;
   /** 品性模板清单(GET /settings/sunx-templates 未遮蔽行,Pane 弹窗开启时拉取):选中即全文回填
    *  品性 textarea(可改)——GUI 新建 Sunx 弹窗同款挑选交互(2026-11-24 用户裁定通道支持 Sunx 模式) */
   readonly sunxTemplates: ReadonlyArray<SunxTemplateEntry>;
@@ -269,7 +269,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             value={form.model}
             options={[
               { v: '', l: t('Follow global default', '跟随全局默认') },
-              ...modelChoices.map((m) => ({ v: m.id, l: m.model })),
+              ...modelChoices.map((m) => ({ v: m.id, l: m.displayName ?? m.model })),
             ]}
             onChange={(v) => setForm({ ...form, model: v })}
           />

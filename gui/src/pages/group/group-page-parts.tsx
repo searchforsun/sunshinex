@@ -208,7 +208,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
   setMode: (v: '' | 'read-only' | 'acceptEdits' | 'full-access') => void;
   effort: string;
   setEffort: (v: string) => void;
-  models: Array<{ id: string; model: string }>;
+  models: Array<{ id: string; model: string; displayName?: string }>;
   model: string;
   setModel: (v: string) => void;
   sending: boolean;
@@ -226,10 +226,10 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
   /** 桌面转写引擎依赖（2026-12-05：壳桥在场面经录音→daemon 代理→厂商转写；缺省=桌面不可用） */
   conn?: VoiceConn;
 }): JSX.Element {
-  /** 底栏 pill 文案（空串=跟随成员；模型名按聊天同款短名收敛） */
+  /** 底栏 pill 文案（空串=跟随成员；配置显示名优先，缺省模型标识短名） */
   const modelLabel = model === ''
     ? t('Follow members', '跟随成员')
-    : (models.find((m) => m.id === model)?.model || baseModelName(model));
+    : (models.find((m) => m.id === model)?.displayName ?? models.find((m) => m.id === model)?.model ?? baseModelName(model));
   const modeLabel = mode === '' ? t('Follow members', '跟随成员') : sessionModeLabel(mode);
   // 语音输入（2026-12-05，主对话同件同矩阵；三轮裁定）：不可用不渲染；solo（空草稿独占发送
   // 槽位）白底同 .send 形，落字后无底从属位恒在发送·投递左侧随时续说。未接线/不可用回旧形。
@@ -310,7 +310,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
                （不参与过滤、不随列表滚动）——模型+强度一并回归各成员自档（2026-11-28 六轮
                「点击跟随成员,去掉强度标识」）。选中不收口——外点/再点收（主对话同语义） */
             <ModelMenu
-              choices={models.map((m) => ({ id: m.id, ...(m.model !== '' ? { label: m.model } : {}) }))}
+              choices={models.map((m) => ({ id: m.id, model: m.model, ...(m.displayName !== undefined ? { displayName: m.displayName } : {}) }))}
               current={model === '' ? undefined : model}
               effort={effort === '' ? 'medium' : effort}
               ariaLabel={t('Model', '模型')}

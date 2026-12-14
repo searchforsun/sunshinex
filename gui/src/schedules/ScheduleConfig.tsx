@@ -11,7 +11,7 @@ import { baseModelName } from '../ui-util';
 import { ModeIcon } from '../composer/mode-menu';
 import { ComposerCard } from '../composer/ComposerCard';
 import { EffortChip } from '../effort-slider';
-import { ModelMenu } from '../model-menu';
+import { ModelMenu, currentChoiceOf, modelLabelOf } from '../model-menu';
 import { ModeMenu, sessionModeLabel } from '../composer/mode-menu';
 import { Select } from '../components/controls';
 import type { Connection, ScheduleDraft, ScheduleJobView, ScheduleMode, ScheduleTargetKind } from '../connection';
@@ -53,7 +53,10 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const [prompt, setPrompt] = useState(job?.prompt ?? '');
   const [effort, setEffort] = useState(job?.effort ?? 'medium');
   const [model, setModel] = useState<string | undefined>(job?.model);
-  const [modelChoices, setModelChoices] = useState<Array<{ id: string; effort?: string; supportsImages?: boolean }>>([]);
+  const [modelChoices, setModelChoices] = useState<Array<{ id: string; model?: string; displayName?: string; effort?: string; supportsImages?: boolean }>>([]);
+  const currentRaw = model ?? (defaultModel !== '' ? defaultModel : undefined);
+  const currentModelChoice = currentChoiceOf(modelChoices, currentRaw) ?? (currentRaw === undefined ? modelChoices[0] : undefined);
+  const currentModelLabel = currentModelChoice !== undefined ? modelLabelOf(currentModelChoice) : baseModelName(currentRaw ?? modelChoices[0]?.id);
   const [mode, setMode] = useState<ScheduleMode>(job?.mode ?? 'full-access');
   const [picked, setPicked] = useState(job?.root ?? '');
   const [projOpen, setProjOpen] = useState(false);
@@ -659,7 +662,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 data-tip={model ?? defaultModel ?? modelChoices[0]?.id}
                 onClick={() => setModelOpen((v) => !v)}
               >
-                {baseModelName(model ?? defaultModel ?? modelChoices[0]?.id)}
+                {currentModelLabel}
                 <EffortChip effort={effort} />
                 <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>

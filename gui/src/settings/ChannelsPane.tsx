@@ -50,7 +50,7 @@ export interface ChannelsPaneConn {
   /** DELETE /channels/:id(2026-11-23 用户裁定「真正的删除各种配置和目录」):条目移除+解绑+聊天域目录真删 */
   deleteChannel(id: string): Promise<{ ok: true; removedSessionIds?: string[] }>;
   /** GET /models:全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」)——弹窗缺省档数据源 */
-  models(): Promise<{ choices: Array<{ id: string; model: string }> }>;
+  models(): Promise<{ choices: Array<{ id: string; model: string; displayName?: string }> }>;
   /** GET /settings/sunx-templates(2026-11-24 用户裁定通道支持 Sunx 模式):品性模板清单,弹窗
    *  模式=Sunx 时挑选数据源;可选——旧桩缺省时模板下拉隐藏,textarea 直填不受影响 */
   sunxTemplates?(): Promise<{ entries: SunxTemplateEntry[]; warnings: string[] }>;
@@ -157,7 +157,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   }, [conn, drafts, health, cfgWarnings]);
   /** 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):弹窗模型下拉数据源;
    *  拉取失败静默=空列(强度档静态不受影响) */
-  const [modelChoices, setModelChoices] = useState<Array<{ id: string; model: string }>>([]);
+  const [modelChoices, setModelChoices] = useState<Array<{ id: string; model: string; displayName?: string }>>([]);
   /** 品性模板清单(2026-11-24 通道 Sunx 模式;弹窗开启时拉取一次,连接面缺席=空列下拉隐藏) */
   const [sunxTemplates, setSunxTemplates] = useState<SunxTemplateEntry[]>([]);
   const applySources = useCallback((): void => {

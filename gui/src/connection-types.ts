@@ -506,6 +506,8 @@ export interface ProviderChoice {
   id: string;
   provider: string;
   model: string;
+  /** 显示名称（模型弹窗配置；缺省展示 model）——模型菜单/输入框 pill 显示名数据源 */
+  displayName?: string;
   baseUrl: string;
   contextWindow?: number;
   reasoningEffort?: string;
