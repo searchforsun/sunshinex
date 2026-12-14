@@ -9,9 +9,9 @@ import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, 
 import { atomicRange, hasMentionTokens, tokenDeleteRange, tokenSpanAt } from '../mention-lexer';
 import { baseModelName } from '../ui-util';
 import { ModeIcon } from '../composer/mode-menu';
-import { expandFileRefs, rankFileHits, renderMentionSpans, slashTokenAt } from '../mention-palette';
-import { entityRefOfRefItem, entityRefRegister, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../components/entity-ref';
-import { expandRefNames, refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../ref-palette';
+import { rankFileHits, renderMentionSpans, slashTokenAt } from '../mention-palette';
+import { entityRefOfRefItem, insertEntityChip, insertEntityPick } from '../components/entity-ref';
+import { refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../ref-palette';
 import type { RefPal } from '../ref-palette';
 import { useRefCatalog } from '../components/use-chat-ref-entries';
 import { ComposerCard } from '../composer/ComposerCard';
@@ -36,7 +36,8 @@ import { ModelMenu, currentChoiceOf, modelLabelOf } from '../model-menu';
 import { WelcomeBranchMenu } from './welcome-branch-menu';
 import { WelcomeOverlays } from './welcome-overlays';
 import { useWelcomeTokenGuards } from './use-welcome-token-guards';
-import { readPersistedIsolate, readPersistedProject, useOptsBarCut, useWelcomePersistedModel, useWelcomePersistedPicks } from './use-welcome-persisted';
+import { useWelcomeSend } from './use-welcome-send';
+import { readPersistedIsolate, readPersistedProject, useOptsBarCut, useWelcomeDraft, useWelcomePersistedModel, useWelcomePersistedPicks } from './use-welcome-persisted';
 
 /** 欢迎页 composer 独立模块（D32 中口径件批App-1 自 App.tsx 平移,行为零变化;
  *  模块私有件转公开导出——消费方仅 App.tsx 一处）。 */
@@ -80,28 +81,11 @@ export function WelcomeComposer({
 }): JSX.Element {
   // 挂载即恢复上次选择(2026-11-12 用户裁定「项目/分支/隔离持久化,切会话不回默认」;失效根由 useWelcomeWorkspaces 回源校验回落默认)
   const [picked, setPicked] = useState<string>(readPersistedProject);
-  // 草稿持久化(2026-11-07 用户裁定「应用重启后,所有输入框内容不丢失」):goal+@引用账本
-  // 落 localStorage(欢迎页全局单档;发送清档,openSession 接力不受影响)
+  // 草稿与引用账本持久化域(goal 档/预填/两账本回灌/变更落档)收口 useWelcomeDraft(D73 批八)
+  const { goal, setGoal, pickRelRef, entityRefsRef } = useWelcomeDraft(presetGoal);
+
   /** 占位分档(2026-11-17 文案轮):办公模式去技术提示(@ /),只留目标邀请——办公用户不关心语法 */
   const officeMode = useUiMode() === 'office';
-  const [goal, setGoal] = useState<string>(() => {
-    try {
-      return localStorage.getItem('sx-draft:welcome') ?? '';
-    } catch {
-      return '';
-    }
-  });
-  // 外部预填(定时任务「在会话中创建」):只在 seq 递增时写——同 seq 的用户编辑不被 App 重渲冲掉；
-  // 序号 0=从未预填（New chat/项目「+」路径不写 goal，草稿恢复语义不变）
-  const presetGoalSeq = presetGoal?.seq ?? 0;
-  useEffect(() => {
-    if (presetGoalSeq === 0 || presetGoal === undefined) return;
-    setGoal(presetGoal.text);
-    // eslint 依赖引导：只看序号（text 与 seq 同拍下发；同序号重渲不得覆写用户编辑）
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presetGoalSeq]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [projOpen, setProjOpen] = useState(false);
   /** 项目弹层筛选(2026-11-11 用户裁定:与分支筛选同款,仅筛不建);开弹层时清空 */
   const [projQuery, setProjQuery] = useState('');
@@ -126,20 +110,6 @@ export function WelcomeComposer({
      声明位=隔离态旁(下方 send/doSend 的隔离守卫派生同源,一处可读) */
   const pickedRemote = picked !== '' && isRemoteRoot(picked);
   const [isoOpen, setIsoOpen] = useState(false);
-  /** 发送前切换确认(2026-11-10 用户裁定「选择不切换,发送时统一落地」):非隔离+选了异于当前
-   *  的分支 → 弹「切换并发送」(branchDiffStat 代价面;脏树带提交信息框) */
-  const [switchPending, setSwitchPending] = useState<{ branch: string; stat: { files: number; added: number; deleted: number; dirty: number; dirtyAdded: number; dirtyDeleted: number; missing: boolean } | null } | null>(null);
-  const [switchMsg, setSwitchMsg] = useState('');
-  /** 隔离分支被占 409 BRANCH_HELD(2026-11-10 用户裁定「提示已被签出,输入框空=随机分支,
-   *  『创建分支并隔离』」):重选/改名两通道 */
-  const [heldBranch, setHeldBranch] = useState<string | null>(null);
-  const [heldNew, setHeldNew] = useState('');
-  /** 隔离未选异于当前的分支(2026-11-13 用户裁定「发送后没有提示创建新的分支,直接自动创建了
-   *  任意分支?应该又弹窗提示啊?」):发送前弹「将创建新分支」确认——留空=显式同意随机命名,
-   *  填名=按名新建/签出;重选分支=重开分支菜单。弹窗内确认随机经 send({isoRandom:true}) 直传
-   *  放行拦截(D72:可变通行证 ref+重入回环退役) */
-  const [isoBranchPending, setIsoBranchPending] = useState(false);
-  const [isoNewName, setIsoNewName] = useState('');
   /** 缺省模型名(G13 反馈轮):settings model 键回显(拉取失败留 undefined → 「默认模型」兜底) */
   const [defaultModel, setDefaultModel] = useState<string | undefined>(undefined);
   const [modelChoices, setModelChoices] = useState<Array<{ id: string; model?: string; displayName?: string; effort?: string; supportsImages?: boolean }>>([]);
@@ -181,39 +151,6 @@ export function WelcomeComposer({
   const voiceKeys = useShortcutKeys('composer.voice');
   const guards = useWelcomeTokenGuards(goal, goalRef, setGoal);
 
-  /** G14.126 @文件名 记账:选中面板行时 basename → 相对路径(发送期展开解析) */
-  const pickRelRef = useRef(new Map<string, string>());
-  const entityRefsRef = useRef(new Map<string, EntityRef>());
-  // @引用与实体引用账本回灌(芯片/短写展开依赖;随草稿落盘,重启恢复)
-  try {
-    const rawPicks = localStorage.getItem('sx-draft:welcome:refs');
-    if (rawPicks !== null) {
-      for (const [k, v] of JSON.parse(rawPicks) as Array<[string, string]>) pickRelRef.current.set(k, v);
-    }
-    const rawEnts = localStorage.getItem('sx-draft:welcome:entities');
-    if (rawEnts !== null) {
-      for (const [k, v] of JSON.parse(rawEnts) as Array<[string, EntityRef]>) {
-        entityRefsRef.current.set(k, v);
-        entityRefRegister(k, v);
-      }
-    }
-  } catch {
-    // 档损坏即弃
-  }
-
-  // 草稿持久化(2026-11-07 用户裁定「重启后所有输入框内容不丢失」):goal 变更即落;
-  // @引用账本随渲染全量序列化(set 分散在事件/面板各处,量小代价可忽略)
-  useEffect(() => {
-    try {
-      localStorage.setItem('sx-draft:welcome', goal);
-      localStorage.setItem('sx-draft:welcome:refs', JSON.stringify([...pickRelRef.current]));
-      if (goal.includes('⟦')) {
-        localStorage.setItem('sx-draft:welcome:entities', JSON.stringify([...entityRefsRef.current]));
-      }
-    } catch {
-      // 隐私模式写失败静默
-    }
-  }, [goal]);
 
   // 模型清单/缺省模型(2026-12-06 用户报障「新加的模型不在模型列表」):挂载拉取 + config-changed
   // settings/providers 帧重拉——曾只挂载快照一次,设置页加模型后欢迎页菜单滞留旧清单(daemon 侧
@@ -248,126 +185,6 @@ export function WelcomeComposer({
   useEffect(() => {
     onPickedChange?.(picked);
   }, [picked, onPickedChange]);
-  const sendRef = useRef<(opts?: { isoRandom?: boolean }) => void>(() => undefined);
-  /** 草稿发送期展开单点(send/doSend 两份重复,D85 收敛):名称→id(目录已装载才生效,未装载
-   *  原样=R5 纪律) → @短写→相对路径(会话内 submitText 展开为 md 链接) */
-  const expandedGoal = (target: string): string =>
-    expandEntityRefs(
-      expandFileRefs(expandRefNames(goal, refEntries), target, (name) => {
-        const picked = pickRelRef.current.get(name);
-        if (picked !== undefined) return picked;
-        return filePalFiles.find((f) => (pathBasename(f)) === name);
-      }),
-      entityRefsRef.current,
-    ).trim();
-  const send = (opts?: { isoRandom?: boolean }): void => {
-    // 提交目标回落 preset(G10-C16 竞态收口:组内 + 的 preset effect 与提交赛跑时,以 preset 为准)
-    const target = picked !== '' ? picked : (presetRoot ?? '');
-    // G14.124 @短写发送期展开为 md 绝对链接(与会话内 submitText 同口径)
-    const g = expandedGoal(target);
-    if ((g === '' && images.length === 0) || target === '' || busy) return;
-    // 切换确认弹窗在场(统计中/待确认)不重入:2026-11-16 实测回环的引信——弹窗 onSend 曾指回
-    // 本函数,拦截条件未变即重开弹窗重拉代价面,永远到不了 doSend(按钮「不可点击」观感根因)
-    if (switchPending !== null) return;
-    // 分支选择落地(2026-11-10 用户裁定「选择不切换,发送时统一落地」):非隔离且选了异于当前的
-    // 分支 → 先弹「切换并发送」确认(脏树带提交信息框,branchDiffStat 示代价);隔离 → worktree
-    // 签出选中分支(被占 409 BRANCH_HELD → 弹「已被签出」重选/改名框);隔离但未选异于当前的
-    // 分支 → 先弹「将创建新分支」确认(2026-11-13 用户裁定,不再静默自动建随机分支)
-    if (!isolate && gitBr !== null && selectedBranch !== '' && selectedBranch !== gitBr.current) {
-      setSwitchMsg('');
-      setSwitchPending({ branch: selectedBranch, stat: null });
-      conn.branchDiffStat?.(target, selectedBranch).then(
-        (stat) => setSwitchPending((p) => (p !== null && p.branch === selectedBranch ? { ...p, stat } : p)),
-        () => setSwitchPending((p) => (p !== null ? { ...p, stat: { files: 0, added: 0, deleted: 0, dirty: 0, dirtyAdded: 0, dirtyDeleted: 0, missing: true } } : p)),
-      );
-      return;
-    }
-    // 隔离但未选异于当前的分支(pick 当前分支=清空选中,treeBranch 缺场即 daemon 静默随机建
-    // worktree-<随机名>)→ 先弹「将创建新分支」确认;留空确认=显式同意随机(一次性通行证)。
-    // 修复环 F1:远程根(!pickedRemote)即视为未武装——pill 已隐藏而武装态经持久化/本地→远程
-    // 切换仍在,无此守卫会弹「将创建新分支」框/携 worktree=true 发送(daemon 400)
-    const isolateArmed = isolate === true && !pickedRemote && gitBr !== null && gitBr.current !== '';
-    if (isolateArmed && selectedBranch === '' && opts?.isoRandom !== true) {
-      setIsoNewName('');
-      setIsoBranchPending(true);
-      return;
-    }
-    void doSend(target, undefined, undefined);
-  };
-  /** 真实发送(switchBranch 在场=先提交并切换再建会话) */
-  const doSend = (target: string, switchBranch: string | undefined, switchMessage: string | undefined): void => {
-    const g = expandedGoal(target);
-    if ((g === '' && images.length === 0) || target === '' || busy) return;
-    const imgs = images.length > 0 ? images : undefined;
-    // 修复环 F1:发送单点远程守卫——远程根武装态不落请求(worktree 参数恒 false,载荷无 worktree)
-    const isolateOn = isolate === true && !pickedRemote && gitBr !== null && gitBr.current !== '';
-    const treeBranch = isolateOn && selectedBranch !== '' ? selectedBranch : undefined;
-    const proceed = (): void => {
-      conn
-        .newSession(target, mode === 'acceptEdits' ? 'acceptEdits' : undefined, isolateOn, treeBranch)
-        .then(({ sessionId, worktree }) => {
-        // G14.10:欢迎页选定的模型/思考强度随会话创建下发(会话未建前无 /session/:id 面)
-        // 随建下发失败降级为缺省模型/强度继续开session(会话已建,回滚无意义);选择面下次可再切——
-        // 降级可见面=模型 pill 实际档位,非静默丢失(轻口径,D30 收口口径)
-        if (selModel !== undefined) void conn.setSessionModel(sessionId, selModel).catch(() => undefined);
-        if (selEffort !== undefined) void conn.setSessionEffort(sessionId, selEffort).catch(() => undefined);
-        // read-only 档建后补切(newSession mode 参数只收执行两档,spec §3.2;失败降级缺省档,
-        // 快照回显自纠——降级口径同上)。plan 档同族补切(task 10 置灰解除,spec §5.2): armed
-        // 提交经 planFlow 规划流程,批准落工作区编辑/拒绝保持
-        if (mode === 'read-only') void conn.setSessionMode(sessionId, 'read-only').catch(() => undefined);
-        if (mode === 'plan') void conn.setSessionMode(sessionId, 'plan').catch(() => undefined);
-        setImages([]); // 图片随首条消息接力发出（pendingGoal 携图）,草稿即清
-        try {
-          localStorage.removeItem('sx-draft:welcome');
-          localStorage.removeItem('sx-draft:welcome:refs');
-        } catch {
-          // 隐私模式写失败静默
-        }
-        onOpened(sessionId, worktree !== undefined ? worktree.path : target, g, imgs);
-      })
-      .catch((err: unknown) => {
-        setBusy(false);
-        if ((err as { code?: unknown } | null)?.code === 'BRANCH_HELD') {
-          setHeldBranch(treeBranch ?? '');
-          setError('');
-          return;
-        }
-        // 工作目录被删(2026-11-21 用户补充):daemon 报 root does not exist → 友好化
-        const msg = err instanceof Error ? err.message : String(err);
-        setError(/root does not exist/i.test(msg)
-          ? t('Working directory no longer exists — it may have been moved or deleted. Pick another folder.', '工作目录不存在——它可能已被移动或删除,请重新选择文件夹。')
-          : msg);
-      });
-    };
-    if (switchBranch !== undefined) {
-      setBusy(true);
-      setError('');
-      (typeof conn.gitCommitCheckout === 'function'
-        ? conn.gitCommitCheckout(target, switchBranch, false, switchMessage)
-        : Promise.reject(new Error(t('Not supported', '不支持'))))
-        .then(() => {
-          setBusy(false);
-          setSwitchPending(null);
-          proceed();
-        })
-        .catch((err: unknown) => {
-          setBusy(false);
-          setSwitchPending(null); // 失败收弹窗:错误经 composer belowInput 回显(覆盖层之下不可见)
-          setError(err instanceof Error ? err.message : String(err));
-        });
-      return;
-    }
-    proceed();
-  };
-  /** 弹窗「切换并发送」确认(2026-11-16 实测回环根修):此前 onSend 指回 send()——重开弹窗重拉
-   *  代价面,永远到不了 doSend,已填提交信息随重开被清。直进 doSend(先提交并切换再建会话);
-   *  失败时 doSend 自收弹窗,错误经 composer 错误条可见(弹窗覆盖层之下不可见) */
-  const confirmSwitchSend = (): void => {
-    const target = picked !== '' ? picked : (presetRoot ?? '');
-    if (switchPending === null || target === '' || busy) return;
-    void doSend(target, switchPending.branch, switchMsg);
-  };
-  sendRef.current = send;
   const baseName = pathBasename;
   /** G14.34:默认锚点统一显示「默认工作区」(default/sunshinex-default*带尾哈希变体同义) */
   const isDefaultPicked = picked !== '' && (() => {
@@ -391,6 +208,17 @@ export function WelcomeComposer({
       : `${pickedAlias !== '' ? pickedAlias : baseName(picked)} · ${pillDeviceLabel(picked, pickedRow, t)}`;
   // 选择持久化+分支恢复单次闸(2026-11-12/13 用户裁定,细节见 use-welcome-persisted)
   useWelcomePersistedPicks({ picked, selectedBranch, isolate, gitBr, setSelBranch });
+  /** 发送编排域(展开单点/发送门/doSend/切换确认链+本域八态)收口 use-welcome-send(D73 批八) */
+  const {
+    send, confirmSwitchSend, sendRef, busy, error,
+    switchPending, setSwitchPending, switchMsg, setSwitchMsg,
+    heldBranch, setHeldBranch, heldNew, setHeldNew,
+    isoBranchPending, setIsoBranchPending, isoNewName, setIsoNewName,
+  } = useWelcomeSend({
+    conn, goal, images, setImages, mode, selModel, selEffort, picked, presetRoot,
+    isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef,
+    filePalFiles, onOpened,
+  });
   /** 选项条窄宽隐现(2026-11-12 用户裁定「过窄自动隐现工作区/分支名,不换行不超视口」):
    *  名字 span 溢出打 data-cut=右缘 14px 渐隐(同页签隐现口径);条级不打点不裁剪——分支弹层
    *  向上伸出条外,条级 overflow 会连弹层一起截(227abef6 首版撤回根因)。ResizeObserver 盯条

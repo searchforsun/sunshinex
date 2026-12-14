@@ -1,4 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import { entityRefRegister } from '../components/entity-ref';
+import type { EntityRef } from '../components/entity-ref';
 
 /** D62 批F 自 WelcomeComposer 平移的欢迎页持久化/隐现副作用簇（2026-11-12/13 特性线回弹增量）：
  *  三态选择写档+分支恢复单次闸+模型/强度持久+选项条窄宽隐现；闭包语义与宿主原段逐字等价。 */
@@ -115,4 +118,67 @@ export function useOptsBarCut(deps: [string, unknown, string, string]): React.Re
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return optsBarRef;
+}
+
+
+/** 欢迎页草稿与引用账本持久化域（WelcomeComposer 外提，D73 批八）：goal 草稿档
+ *  （sx-draft:welcome，重启恢复）+ 外部预填（定时任务「在会话中创建」，seq 递增写）
+ *  + @文件记账/实体引用两账本回灌（sx-draft:welcome:refs/entities，芯片/短写展开依赖）
+ *  + goal 变更即落档。发送清档在 use-welcome-send；面板/守卫经返回的 refs 记账。 */
+export function useWelcomeDraft(presetGoal: { seq: number; text: string } | undefined): {
+  goal: string;
+  setGoal: Dispatch<SetStateAction<string>>;
+  pickRelRef: MutableRefObject<Map<string, string>>;
+  entityRefsRef: MutableRefObject<Map<string, EntityRef>>;
+} {
+  const [goal, setGoal] = useState<string>(() => {
+    try {
+      return localStorage.getItem('sx-draft:welcome') ?? '';
+    } catch {
+      return '';
+    }
+  });
+  // 外部预填(定时任务「在会话中创建」):只在 seq 递增时写——同 seq 的用户编辑不被 App 重渲冲掉；
+  // 序号 0=从未预填（New chat/项目「+」路径不写 goal，草稿恢复语义不变）
+  const presetGoalSeq = presetGoal?.seq ?? 0;
+  useEffect(() => {
+    if (presetGoalSeq === 0 || presetGoal === undefined) return;
+    setGoal(presetGoal.text);
+    // eslint 依赖引导：只看序号（text 与 seq 同拍下发；同序号重渲不得覆写用户编辑）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetGoalSeq]);
+  /** G14.126 @文件名 记账:选中面板行时 basename → 相对路径(发送期展开解析) */
+  const pickRelRef = useRef(new Map<string, string>());
+  const entityRefsRef = useRef(new Map<string, EntityRef>());
+  // @引用与实体引用账本回灌(芯片/短写展开依赖;随草稿落盘,重启恢复)
+  try {
+    const rawPicks = localStorage.getItem('sx-draft:welcome:refs');
+    if (rawPicks !== null) {
+      for (const [k, v] of JSON.parse(rawPicks) as Array<[string, string]>) pickRelRef.current.set(k, v);
+    }
+    const rawEnts = localStorage.getItem('sx-draft:welcome:entities');
+    if (rawEnts !== null) {
+      for (const [k, v] of JSON.parse(rawEnts) as Array<[string, EntityRef]>) {
+        entityRefsRef.current.set(k, v);
+        entityRefRegister(k, v);
+      }
+    }
+  } catch {
+    // 档损坏即弃
+  }
+
+  // 草稿持久化(2026-11-07 用户裁定「重启后所有输入框内容不丢失」):goal 变更即落;
+  // @引用账本随渲染全量序列化(set 分散在事件/面板各处,量小代价可忽略)
+  useEffect(() => {
+    try {
+      localStorage.setItem('sx-draft:welcome', goal);
+      localStorage.setItem('sx-draft:welcome:refs', JSON.stringify([...pickRelRef.current]));
+      if (goal.includes('⟦')) {
+        localStorage.setItem('sx-draft:welcome:entities', JSON.stringify([...entityRefsRef.current]));
+      }
+    } catch {
+      // 隐私模式写失败静默
+    }
+  }, [goal]);
+  return { goal, setGoal, pickRelRef, entityRefsRef };
 }
