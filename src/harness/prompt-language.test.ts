@@ -56,7 +56,7 @@ const SCOPES: Record<string, string[]> = {
   B4: [
     'src/harness/reactor.ts',
     'src/harness/subagent.ts',
-    'src/harness/sunshine-init.ts',
+    'src/harness/agents-init.ts',
     'src/harness/security/guard.ts',
     'src/harness/security/chain.ts',
     'src/harness/security/sandbox.ts',

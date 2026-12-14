@@ -1,6 +1,6 @@
 /**
  * /init 目标构造器（纯函数）：构造 Claude Code /init 同款的模型驱动分析任务——
- * 模型在主链（Reactor → 工具面）里自行 read/grep 感知代码库并 write 生成/完善 SUNSHINE.md，
+ * 模型在主链（Reactor → 工具面）里自行 read/grep 感知代码库并 write 生成/完善 AGENTS.md，
  * 写盘经安全链（manual 模式经 asker 审批）。本模块只产出 goal 文本，不做任何 IO。
  */
 import * as path from 'path';
@@ -11,11 +11,11 @@ import * as path from 'path';
  * goal 属提示词面，恒英文单语（不随 --language 分叉、不写成双语对）；
  * 产出语言由模型按当前项目文档风格自判，提示词不写语言条款（CLAUDE.md §15）。
  */
-export function sunshineInitGoal(root: string, exists: boolean): string {
-  const p = path.join(root, 'SUNSHINE.md');
+export function agentsInitGoal(root: string, exists: boolean): string {
+  const p = path.join(root, 'AGENTS.md');
   return [
     // L1 任务与落点
-    `Analyze the current codebase and ${exists ? 'refine' : 'generate'} the project convention file SUNSHINE.md (${p}).`,
+    `Analyze the current codebase and ${exists ? 'refine' : 'generate'} the project convention file AGENTS.md (${p}).`,
     // L2 文件性质（每轮注入，每行都在花 token）
     'Every turn reads this file into the agent context, so each line costs tokens: record long-lived project facts only — never history, plans or progress notes.',
     // L3 探索与证据要求

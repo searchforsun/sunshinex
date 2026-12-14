@@ -26,7 +26,7 @@ import { setToolDisplayMeta } from './tool-verbs';
 import { describeIncomplete } from './stop-reason';
 import { ContextManager, compactSessionChain, sessionContextBreakdown } from '../harness/context';
 import { resolveRunWindow } from '../config/termination-config';
-import { sunshineInitGoal } from '../harness/sunshine-init';
+import { agentsInitGoal } from '../harness/agents-init';
 import * as fs from 'fs';
 import * as path from 'path';
 import { SessionJournal, newSessionId, markSessionArchived, purgeSession, purgeSideJournals, readSessionMeta, writeSessionMeta } from '../session/journal';
@@ -992,7 +992,7 @@ export class SessionController {
       const existed = fs.existsSync(p);
       // 提示词属内部实现不上屏，仅一行启动提示；分析过程经工具实时流可见；fork 隔离——verbose 提示词不进会话链
       this.pushNotice(existed ? t('/init: analyzing project, updating SUNSHINE.md…', '/init：分析项目，完善 SUNSHINE.md…') : t('/init: analyzing project, generating SUNSHINE.md…', '/init：分析项目，生成 SUNSHINE.md…'));
-      await this.runTaskFlow(t('/init: analyze project and write SUNSHINE.md', '/init：分析项目并写入 SUNSHINE.md'), { forkInstruction: sunshineInitGoal(this.root, existed) });
+      await this.runTaskFlow(t('/init: analyze project and write SUNSHINE.md', '/init：分析项目并写入 SUNSHINE.md'), { forkInstruction: agentsInitGoal(this.root, existed) });
       // 回执只按落盘事实（模型经安全链 write；任务中断时不虚报成功）
       const written = fs.existsSync(p);
       if (written) {
