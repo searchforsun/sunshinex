@@ -132,7 +132,7 @@ flowchart TB
 - [x] 全量测试体系（node:test 全量 1800+ 用例，tsc strict 零报错 + pnpm selfcheck 双门禁，CI 双平台矩阵）
 - [x] 长任务基准集（目标形态可靠性口径）：固定任务库量化完成率与人工干预次数，可自动判定走脚本化、需人工判定走观察台账，不入提交门禁（防端点抖动污染 CI）——2026-10-24 落地：5 固定任务库（src/eval/tasks.ts,脚本验盘权威）+ scripts/eval-run.mjs 手动门 + 干预双计数（guard ask 决策/ask_question 调用）；glm-5.3-flash 首轮真跑 5/5（约 29.4 万 tokens）；2026-10-24 后续扩至 6 固定任务（+T6 长循环多步创建，O4 recitation 实验载体）
 - [x] 缓存命中率观测（探针 probe-usage-frames / probe-context-usage + 状态栏 cache/ctx 会话累计面，实测 41.1%→97.9%）
-- [ ] 响应速度与内存占用优化（未立项无量化目标；随真实使用反馈定形态，倾向随 D73 大文件外迁一并评估）
+- [ ] 响应速度与内存占用优化（未立项无量化目标；随真实使用反馈定形态——D73 大文件外迁 gui 面已于 2026-12-14 收敛（五件出线）,本项独立待反馈立项）
 - [x] 发版链：`node scripts/release.mjs` 一条命令——全量门禁 → TUI tgz + GUI NSIS 安装包 + 静默装冒烟（v0.8.0 实跑验证；CI 打包矩阵当前仅 Windows）
 - [ ] GUI 桌面端 macOS/Linux 安装包（docs/PLATFORM.md 登记「待验证」，随用户面扩平台再立项）
 - [x] 使用手册拆分：MANUAL.md（CLI + TUI）+ MANUAL-GUI.md（GUI 桌面端/浏览器），开发文档以 CLAUDE.md / docs/ 承载
