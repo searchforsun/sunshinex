@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { MemoryStore } from '../harness/memory/store';
 import { newId } from '../ids';
-import { globalSunshinePath, readGlobalSunshineText, writeGlobalSunshine } from '../harness/context/loader';
+import { globalAgentsPath, readGlobalAgentsText, writeGlobalAgents } from '../harness/context/loader';
 import { strArr, strRecord } from '../config';
 import { urlOf } from './daemon-wire';
 import {
@@ -1217,8 +1217,8 @@ export function handleMemoryList(io: ConfigHandlerIo, req: http.IncomingMessage,
 
 /** GET /settings/sunshine → 200 {content, path, exists}(缺失=content 空串+exists false,不 404——编辑器首开即可用) */
 export function handleSunshineGet(io: ConfigHandlerIo, res: http.ServerResponse): void {
-  const text = readGlobalSunshineText();
-  io.send(res, 200, { content: text ?? '', path: globalSunshinePath(), exists: text !== null });
+  const text = readGlobalAgentsText();
+  io.send(res, 200, { content: text ?? '', path: globalAgentsPath(), exists: text !== null });
 }
 
 /** PUT /settings/sunshine body {content}(string 必填,400;1MB readJson 帽沿用)→ 原子写 → notify(抑制+直发)→ 200 {ok:true} */
@@ -1233,7 +1233,7 @@ export async function handleSunshinePut(io: ConfigHandlerIo, req: http.IncomingM
     io.send(res, 400, { error: 'content must be a string' });
     return;
   }
-  writeGlobalSunshine(body.content);
-  notify?.(globalSunshinePath());
+  writeGlobalAgents(body.content);
+  notify?.(globalAgentsPath());
   io.send(res, 200, { ok: true });
 }

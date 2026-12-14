@@ -52,23 +52,23 @@ function fakeChannel(files: Record<string, string>): RemoteChannel & { reads: st
 }
 
 const REMOTE_ROOT = 'ssh://t1/home/u/proj';
-const SUNSHINE = '/home/u/proj/SUNSHINE.md';
+const AGENTS = '/home/u/proj/AGENTS.md';
 
 function remoteHarness(ch: ReturnType<typeof fakeChannel>): Harness {
   return new Harness({ root: REMOTE_ROOT, backend: new SshBackend(ch) });
 }
 
 test('mcpReady 合成面:warm 发生(sftpRead 留痕)且内容进上下文快照', async () => {
-  const ch = fakeChannel({ [SUNSHINE]: '# P\nrule one\n' });
+  const ch = fakeChannel({ [AGENTS]: '# P\nrule one\n' });
   const h = remoteHarness(ch);
   await h.mcpReady();
-  assert.ok(ch.reads.includes(SUNSHINE), '通道预取真实发生(run 入口 await 点)');
+  assert.ok(ch.reads.includes(AGENTS), '通道预取真实发生(run 入口 await 点)');
   const items = h.context.snapshotView().filter((i) => i.kind === 'instruction' && i.content === 'rule one');
-  assert.equal(items.length, 1, '远端 SUNSHINE 行进上下文指令层');
+  assert.equal(items.length, 1, '远端 AGENTS 行进上下文指令层');
 });
 
 test('每 run 重 warm:一致不刷屏(零 snap),变更第二轮 reloadContext(snap+新内容进快照)', async () => {
-  const ch = fakeChannel({ [SUNSHINE]: 'v1 line\n' });
+  const ch = fakeChannel({ [AGENTS]: 'v1 line\n' });
   const h = remoteHarness(ch);
   const snaps: string[] = [];
   h.context.onContextChange((c) => {
@@ -78,7 +78,7 @@ test('每 run 重 warm:一致不刷屏(零 snap),变更第二轮 reloadContext(s
   assert.equal(snaps.length, 1, '首读=变更:快照重建一次');
   await h.mcpReady(); // 内容一致:不 reload 防 ctx-snap 刷屏(审查 I-1 裁定)
   assert.equal(snaps.length, 1, '一致轮零 snap');
-  ch.set(SUNSHINE, 'v2 line\n'); // /init 经通道写盘的模拟:下一 run 即生效
+  ch.set(AGENTS, 'v2 line\n'); // /init 经通道写盘的模拟:下一 run 即生效
   await h.mcpReady();
   assert.equal(snaps.length, 2, '变更轮 reloadContext 被调');
   assert.ok(h.context.snapshotView().some((i) => i.content === 'v2 line\n'.trim()), '新内容进快照');
@@ -86,18 +86,18 @@ test('每 run 重 warm:一致不刷屏(零 snap),变更第二轮 reloadContext(s
 });
 
 test('snapshotRestored 门:attach 回种快照跳过重建(缓存照常更新交漂移检测)', async () => {
-  const ch = fakeChannel({ [SUNSHINE]: 'frozen line\n' });
+  const ch = fakeChannel({ [AGENTS]: 'frozen line\n' });
   const h = remoteHarness(ch);
   await h.mcpReady();
   // 模拟 attach 回种(archive 快照直注入;restoreSnapshot 命中即置门)
   const snap = h.context.snapshotExport();
   assert.ok(h.context.restoreSnapshot(snap), '回种合法');
-  ch.set(SUNSHINE, 'changed on remote\n'); // 磁盘已变
+  ch.set(AGENTS, 'changed on remote\n'); // 磁盘已变
   await h.mcpReady();
   assert.ok(
     !h.context.snapshotView().some((i) => i.content === 'changed on remote'),
     '回种过的快照不被磁盘重读覆盖(冻结保真)',
   );
-  assert.equal(h.context.loader.readSunshinex(), 'changed on remote\n', '缓存照常更新——漂移检测按回种基线比对可如实尾追');
+  assert.equal(h.context.loader.readProjectAgents(), 'changed on remote\n', '缓存照常更新——漂移检测按回种基线比对可如实尾追');
   assert.ok(h.context.snapshotView().some((i) => i.content === 'frozen line'), '回种内容保持');
 });

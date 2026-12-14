@@ -112,8 +112,8 @@ export class ContextManager {
       root: rootPath,
       // 记忆面随持久化域（2026-11-15 sunx P3 注入缝）：读盘回调与漂移说明路径同源（缺席=既有推导）
       dataDir: opts?.dataDir,
-      readGlobalSunshine: () => this.loader.readGlobalSunshine(),
-      readSunshinex: () => this.loader.readSunshinex(),
+      readGlobalAgents: () => this.loader.readGlobalAgents(),
+      readProjectAgents: () => this.loader.readProjectAgents(),
       globalPath: this.loader.globalPath,
       readMemoryIndex: () => memoryIndexText(this.rootPath, this.memDir),
     });
@@ -149,11 +149,11 @@ export class ContextManager {
   /** Compact Instructions 区提取单点（E 项，D25/H3 职责⑧归一门面）：构造与 reloadContext 两刷新点同构 try/catch
    *  收敛为一处——无文件/无区为 null。留在门面而非随 DriftDetector 收编：它是压缩摘要的指令源（applyCompaction 消费），
    *  与漂移比对基线生命周期不同源（非比对基准），且收编去向仅限 DriftDetector/门面两选一。
-   *  Task 8 远程降级面:读面收口 loader.readSunshinex 单点(本地逐字节等价——缺省读缝即 fs 读;
+   *  Task 8 远程降级面:读面收口 loader.readProjectAgents 单点(本地逐字节等价——缺省读缝即 fs 读;
    *  远程经 warmRemote 预热缓存回放,原直拼 path.join 对 `ssh://` root 是杂交串探测,spec §3 禁) */
   private refreshCompactInstructions(): void {
     try {
-      const md = this.loader.readSunshinex();
+      const md = this.loader.readProjectAgents();
       this.compactInstructions = md !== null ? extractCompactInstructions(md) : null;
     } catch {
       this.compactInstructions = null;

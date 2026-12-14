@@ -4,7 +4,7 @@ import { loadTeams } from '../teams';
 import { listAgentDefs } from '../agent-defs';
 import { SUNSHINE_EXCERPT_MAX_CHARS } from '../memory/extractor';
 import { INDEX_NAME, memoryDir } from '../memory/store';
-import { projectSunshinePath } from './loader';
+import { projectAgentsPath } from './loader';
 
 /** 漂移探测注入面（D25/H3 拆分自 ContextManager 职责②）：磁盘读全部经门面回调注入，探测器对 ContextManager 零反向依赖——
  *  SUNSHINE 两层走 loader 无副作用形态（缺失为 null，检测永不因文件缺失而抛）；记忆索引走快照装载同源单点
@@ -14,10 +14,10 @@ export interface DriftDetectorDeps {
   root: string;
   /** 持久化域目录（2026-11-15 sunx P3 注入缝）：记忆漂移说明的 MEMORY.md 指针路径随域；缺席=既有推导 */
   dataDir?: string;
-  /** 全局层 ~/.sunshinex/SUNSHINE.md 原文读盘（不存在或不可读为 null） */
-  readGlobalSunshine(): string | null;
-  /** 项目层 SUNSHINE.md 原文读盘（语义同上） */
-  readSunshinex(): string | null;
+  /** 全局层 ~/.sunshinex/AGENTS.md 原文读盘（不存在或不可读为 null） */
+  readGlobalAgents(): string | null;
+  /** 项目层 AGENTS.md 原文读盘（语义同上） */
+  readProjectAgents(): string | null;
   /** 全局层绝对路径（漂移说明 read 指针文案用） */
   globalPath: string;
   /** 记忆索引 MEMORY.md 全文读盘（无文件为空串；与快照装载共用单点口径） */
@@ -48,8 +48,8 @@ export class DriftDetector {
 
   /** 刷新点基线捕获（构造与 reloadContext 经门面调用，防两处装配漂移）：漂移比对的基准，随刷新点与磁盘对齐 */
   captureBaselines(): void {
-    this.globalSunshineBaseline = this.deps.readGlobalSunshine();
-    this.sunshinexBaseline = this.deps.readSunshinex();
+    this.globalSunshineBaseline = this.deps.readGlobalAgents();
+    this.sunshinexBaseline = this.deps.readProjectAgents();
     this.skillsBaseline = skillSig(this.deps.root);
     this.agentsBaseline = agentSig(this.deps.root);
     this.teamsBaseline = teamSig(this.deps.root);
@@ -60,16 +60,16 @@ export class DriftDetector {
    *  基线随比对前进（同一变更只告知一次）；说明文案恒英文单语——经 appendChain 写链即提示词面（CLAUDE.md §15）。 */
   detect(): string[] {
     const out: string[] = [];
-    const globalText = this.deps.readGlobalSunshine();
+    const globalText = this.deps.readGlobalAgents();
     if (globalText !== this.globalSunshineBaseline) {
       out.push(this.sunshineDriftText('Global SUNSHINE.md', globalText, this.deps.globalPath));
       this.globalSunshineBaseline = globalText;
     }
-    const current = this.deps.readSunshinex();
+    const current = this.deps.readProjectAgents();
     if (current !== this.sunshinexBaseline) {
-      // Task 8 远程降级面:read 指针经 projectSunshinePath 单点(loader.ts;本地 path.join 逐字节
+      // Task 8 远程降级面:read 指针经 projectAgentsPath 单点(loader.ts;本地 path.join 逐字节
       // 不变,远程=远端 POSIX 拼接——原 path.join 对 `ssh://` root 出杂交串指针,模型按它重读必落空)
-      out.push(this.sunshineDriftText('SUNSHINE.md', current, projectSunshinePath(this.deps.root)));
+      out.push(this.sunshineDriftText('SUNSHINE.md', current, projectAgentsPath(this.deps.root)));
       this.sunshinexBaseline = current;
     }
     const ids = skillSig(this.deps.root);
