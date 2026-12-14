@@ -83,7 +83,7 @@ export function maskText(text: string): string {
 /** 统一安全链：guard 守门 → 路径边界 → 后端执行（mask 出口见 maskResult） */
 export class SafetyChain {
   /** 判界基准：root 归一后真实路径（root 可能位于符号链接路径上；不存在时原样回退）。
-   *  公开只读：builtin write 的 SUNSHINE.md 回执判据共用同一归一根（§9.3，防双套归一漂移） */
+   *  公开只读：builtin write 的 AGENTS.md 回执判据共用同一归一根（§9.3，防双套归一漂移） */
   readonly rootReal: string;
 
   /** 远程形态判界基准（审查 C-1）：`ssh://` root 的远端绝对路径段；本地形态 undefined。
@@ -319,7 +319,7 @@ export class SafetyChain {
       const inAdditional = this.additionalDirs.some((d) => real === d || isWithin(d, real));
 
       // ④ userConfigDir 白名单恒拒（2026-11-21 channels §5.3；写族专属——读路径完全不走本判定）：
-      // 写族路径 ∈ ~/.sunshinex/ 时白名单四面放行（skills/**、agents/**、teams/**、SUNSHINE.md——内容性
+      // 写族路径 ∈ ~/.sunshinex/ 时白名单四面放行（skills/**、agents/**、teams/**、AGENTS.md——内容性
       // 目录，agent 协助修改面），其余一律恒拒：应用档（mcp.json/serve-token/schedules.json/plugins/gui…）
       // 与三容器 data（projects/sunx/channels 均不在白名单，只读成为自然子集，不再单列条款）写面封死。
       // 硬底线：不借档位放行（先于档位求值）、用户 allow 不可放宽（先于用户规则面求值）。
@@ -332,7 +332,7 @@ export class SafetyChain {
       ) {
         return this.userConfigWhitelistAllowed(real)
           ? { allowed: true, safePath: real }
-          : { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, SUNSHINE.md): ${real}` };
+          : { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, AGENTS.md): ${real}` };
       }
       // ⑤ worktree 主根拒写（既有硬底线；主根读类恒开放）。树落位(2026-11-10)在主根
       // .git/sunshinex/worktrees 内——字面落在主根域,但那是隔离会话的工作树(活动根域),不按主根拒
@@ -564,7 +564,7 @@ export class SafetyChain {
    * userConfigDir 白名单判据（2026-11-21 channels §5.3）：写族路径 ∈ ~/.sunshinex/ 时仅四面放行——
    * skills/**（用户级技能根，userSkillsDir 缺省根）、agents/**（用户级子智能体定义）、teams/**
    * （预定义团队用户级根 userTeamsDir；会话级 <dataDir>/teams/<journalId>/ 板面运行态**不在此列**，
-   * 随数据目录只读条款定论）、SUNSHINE.md（单档）；其余一律恒拒。
+   * 随数据目录只读条款定论）、AGENTS.md（单档）；其余一律恒拒。
    * 四面锚定 userConfigDir 本根首段：缺省形态与 userSkillsDir/userTeamsDir 同根；显式覆盖
    * （SUNSHINEX_USER_SKILLS_DIR 等）把根挪出 userConfigDir 时，该根已越出本判定管辖，按普通域外路径
    * 走写分支档位。三容器 data（projects/sunx/channels 的 data）均在白名单外——只读是本判定的
@@ -576,7 +576,7 @@ export class SafetyChain {
     if (isWithin(path.join(cfgReal, 'skills'), real)) return true;
     if (isWithin(path.join(cfgReal, 'agents'), real)) return true;
     if (isWithin(path.join(cfgReal, 'teams'), real)) return true;
-    return real === path.join(cfgReal, 'SUNSHINE.md');
+    return real === path.join(cfgReal, 'AGENTS.md');
   }
 
   /**

@@ -153,10 +153,10 @@ function sunshineExcerpt(root: string): string {
   }
 }
 
-/** SUNSHINE.md 归一全文（闸门 e 包含比对基准；无文件为空串） */
+/** AGENTS.md 归一全文（闸门 e 包含比对基准；无文件为空串） */
 function sunshineText(root: string): string {
   try {
-    return normalizeText(fs.readFileSync(path.join(root, 'SUNSHINE.md'), 'utf8'));
+    return normalizeText(fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8'));
   } catch {
     return '';
   }

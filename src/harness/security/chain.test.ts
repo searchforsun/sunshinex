@@ -162,7 +162,7 @@ test('resolveSafe 判界异常按拒绝处理（spec 2.1 兜底条款）', () =>
 });
 
 // ═══════════ userConfigDir 白名单围栏（2026-11-21 channels spec §5.3 / Task 14）═══════════
-// 写族路径 ∈ ~/.sunshinex/：白名单四面（skills/**、agents/**、teams/**、SUNSHINE.md）放行，
+// 写族路径 ∈ ~/.sunshinex/：白名单四面（skills/**、agents/**、teams/**、AGENTS.md）放行，
 // 其余恒拒——应用档（mcp.json/serve-token/schedules.json/plugins/gui）与三容器 data
 // （projects/sunx/channels）只读；自 dataDir 子树交给记忆+技能两窄口；自 root/活动树豁免；
 // 用户 allow 不可放宽。读族零影响。范式对齐 chain.settings-protect.test.ts：
@@ -263,10 +263,10 @@ test('围栏⑥：写 ~/.sunshinex/agents/** 与 teams/**（team.md）放行（�
   });
 });
 
-test('围栏⑦：写 ~/.sunshinex/SUNSHINE.md 放行（白名单单档）', () => {
+test('围栏⑦：写 ~/.sunshinex/AGENTS.md 放行（白名单单档）', () => {
   withFenceChain(({ chain, userCfg }) => {
-    const target = path.join(userCfg, 'SUNSHINE.md');
-    assertGateAllow(chain.evaluate('Write', { path: target }), target, '用户级 SUNSHINE.md');
+    const target = path.join(userCfg, 'AGENTS.md');
+    assertGateAllow(chain.evaluate('Write', { path: target }), target, '用户级 AGENTS.md');
   });
 });
 

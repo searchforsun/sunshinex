@@ -54,7 +54,7 @@ import { writeDiffStat } from './write-diffstat';
 import { resolveDataDir } from '../../config/data-dir';
 
 /** §9.3 快照过期回执文案（写链恒英文单语——CLAUDE.md §15；置于模块级避免每次 builtinTools 调用重建） */
-const SUNSHINE_STALE_NOTICE = 'SUNSHINE.md rewritten — session snapshot is stale until the next refresh point';
+const AGENTS_STALE_NOTICE = 'AGENTS.md rewritten — session snapshot is stale until the next refresh point';
 
 /** webfetch 网络护栏（O1，HARNESS-BACKLOG P1）：网络调用必带超时（慢端点挂死整轮）+ 下载量上限
  *  （大文件不再 res.text() 全量读入）。超时旋钮经 SUNSHINEX_WEBFETCH_TIMEOUT_MS 调用期注入（测试
@@ -92,11 +92,11 @@ function execLabel(cmd: string): string {
   return cmd.trim().replace(/\s+/g, ' ');
 }
 
-/** §9.3 触发判据：目标是否为项目根的 SUNSHINE.md。两侧同基准：file 已是安全链 realpath 归一的绝对路径（safePath 注入），
+/** §9.3 触发判据：目标是否为项目根的 AGENTS.md。两侧同基准：file 已是安全链 realpath 归一的绝对路径（safePath 注入），
  *  root 侧取安全链构造期归一的 rootReal（root 含符号链接段时字面比较会漏报）；归一异常按 false 兜底（不误报） */
-function isSunshineMdTarget(safety: SafetyChain, file: string): boolean {
+function isAgentsMdTarget(safety: SafetyChain, file: string): boolean {
   try {
-    return path.resolve(file) === path.resolve(safety.rootReal, 'SUNSHINE.md');
+    return path.resolve(file) === path.resolve(safety.rootReal, 'AGENTS.md');
   } catch {
     return false;
   }
@@ -203,8 +203,8 @@ export function builtinTools(
     // diff stat（G14 工具行改版）：统计随结果串同源下发——GUI 折叠行与 TUI ⎿ 行同一 `+A -D`，无 second fetch
     const stat = writeDiffStat(pre, finalContent);
     const receipt = stat !== undefined ? `${verb} ${stat}` : verb;
-    // §9.3 快照过期回执：写项目根 SUNSHINE.md 时观察行补一句（快照仍冻结到下一刷新点，§9.2 漂移检测下轮起点统一尾追全文）
-    return execOut(isSunshineMdTarget(safety, absPath) ? `${receipt}\n${SUNSHINE_STALE_NOTICE}` : receipt);
+    // §9.3 快照过期回执：写项目根 AGENTS.md 时观察行补一句（快照仍冻结到下一刷新点，§9.2 漂移检测下轮起点统一尾追全文）
+    return execOut(isAgentsMdTarget(safety, absPath) ? `${receipt}\n${AGENTS_STALE_NOTICE}` : receipt);
   };
 
   const tools: RegisteredTool[] = [

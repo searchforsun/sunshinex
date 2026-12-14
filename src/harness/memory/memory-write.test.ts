@@ -23,7 +23,7 @@ import { ApprovalDecision, ApprovalRequest } from '../../types';
 
 /**
  * `memory_write` 专属工具（规格 §3.7 运行中自主写入主通道）：
- * ①落盘单点 `writeMemoryFact` 与批量提取共用同一条准入链（扫描 → SUNSHINE.md 去重 → store.add 三级归一去重）
+ * ①落盘单点 `writeMemoryFact` 与批量提取共用同一条准入链（扫描 → AGENTS.md 去重 → store.add 三级归一去重）
  * ②重复写幂等：返回既有 slug（`existed: true`）且零新增
  * ③闸门不绕过：时间词/注入/不可见字符/SUNSHINE 重叠一律带码失败且零落盘；autoMemory=off 同样零落盘零副作用
  * ④安全链同族：canonical `Write`——acceptEdits 走审批（无 asker 拒绝 / deny 拒绝 / allow 放行）、full-access 放行、read-only 拒绝
@@ -138,11 +138,11 @@ test('memory_write：时间词/注入/不可见字符命中闸门被拒且零落
   });
 });
 
-test('memory_write：SUNSHINE.md 已写明项被拒（闸门 e 与批量提取同源）', async () => {
+test('memory_write：AGENTS.md 已写明项被拒（闸门 e 与批量提取同源）', async () => {
   await withRoot(({ root, dataDir }) => {
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), '# Project\n\npnpm Store Is Repo-Local\n');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), '# Project\n\npnpm Store Is Repo-Local\n');
     const r = writeMemoryFact({ root, ...FACT });
-    assert.equal(r.ok, false, '归一后相同 → 与 SUNSHINE.md 重叠');
+    assert.equal(r.ok, false, '归一后相同 → 与 AGENTS.md 重叠');
     if (!r.ok) assert.equal(r.error.code, 'MEMORY_SUNSHINE_OVERLAP');
     assert.deepEqual(recordFiles(dataDir), []);
   });

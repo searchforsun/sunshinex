@@ -100,7 +100,7 @@ test('webfetch：URL 非法拒绝', async () => {
   if (!r.ok) assert.equal(r.error.code, 'COMMAND_DENIED');
 });
 
-test('Harness 装配：无 SUNSHINE.md 时 webfetch 开箱可用', async () => {
+test('Harness 装配：无 AGENTS.md 时 webfetch 开箱可用', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-harness-nowl-'));
   const srv = await startServer('ok-data');
   try {
