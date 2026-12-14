@@ -69,7 +69,7 @@ test('agentsInitGoal：去标题锚定、提示词单语、不写产出语言条
   try {
     const g = agentsInitGoal(dir, false);
     assert.ok(!/^#{1,6}\s/m.test(g), '不出现标题字面锚点');
-    assert.ok(!/Compact Instructions|压缩指令|MCP 服务器/.test(g), '不锚定机器消费区标题（D9）');
+    assert.ok(!/MCP 服务器/.test(g), '不锚定机器消费区标题（D9）');
     assert.ok(!/[\u4e00-\u9fff]/.test(g), 'en 提示词不得混入中文（D10）');
     assert.ok(!/in Chinese|in English|用中文|写成中文|中文项目/.test(g), '不写产出语言条款（D8）');
 
@@ -80,7 +80,7 @@ test('agentsInitGoal：去标题锚定、提示词单语、不写产出语言条
       assert.equal(gz, g, 'zh 下 goal 与 en 侧逐字节相同（提示词不随 --language 分叉）');
       assert.ok(!/[\u4e00-\u9fff]/.test(gz), 'zh 下同样零中文（提示词面）');
       assert.ok(!/^#{1,6}\s/m.test(gz), 'zh 侧同样无标题字面锚点');
-      assert.ok(!/Compact Instructions|压缩指令|MCP 服务器/.test(gz), 'zh 侧不锚定机器消费区标题');
+      assert.ok(!/MCP 服务器/.test(gz), 'zh 侧不锚定机器消费区标题');
     } finally {
       setLanguage('en');
     }

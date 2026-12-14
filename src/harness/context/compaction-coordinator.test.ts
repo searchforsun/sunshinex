@@ -22,7 +22,6 @@ function rig(): Rig {
     window: new ContextWindow(),
     root: path.join(os.tmpdir(), 'sunshinex-coordinator-root'), // recentFiles 恒空：无重读 IO，路径仅 resolve 用
     recentFiles: () => [],
-    compactInstructions: () => null,
     chainFrom: () => watermark,
     onCompact: (chainFrom, compacted) => events.push({ chainFrom, compacted }),
   });

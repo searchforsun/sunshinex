@@ -28,8 +28,6 @@ interface CompactionCoordinatorDeps {
   root: string;
   /** 最近读取文件快照（LRU 归门面；按登记顺序即最旧在前重读） */
   recentFiles(): string[];
-  /** AGENTS.md「Compact Instructions」区缓存（E 项，归门面；随刷新点重提取）——摘要指令并源 */
-  compactInstructions(): string | null;
   /** 压缩水位只读（compact 事件载荷；链账本归 ChainLedger，门面接线） */
   chainFrom(): number;
   /** 压缩事件回投（门面组合 ContextChange 后分发会话日志，单一事实源挂钩） */
@@ -65,10 +63,8 @@ export class CompactionCoordinator {
     this.compactions++; // first=首个压缩事件（计 1）、new=新一轮压缩；replay 不计数
     let summaryBody: string | undefined;
     if (opts?.summaryModel && isModelSummarizer(opts.summaryModel)) {
-      // E 项：AGENTS.md「Compact Instructions」区体并入摘要指令（focus 措辞标注「优先覆盖」、优先级更高）
-      const mergedFocus = [this.deps.compactInstructions() ?? undefined, opts.focus]
-        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
-        .join('\n');
+      // 压缩偏好唯一入口=prompts/compaction 槽（spec 2026-12-14 §4）
+      const mergedFocus = [opts.focus].filter((s): s is string => typeof s === 'string' && s.trim().length > 0).join('\n');
       const body = await summarizeWithModel(opts.summaryModel, chunks, opts.summaryTokenBudget ?? 2000, mergedFocus || undefined);
       if (body !== null) summaryBody = body;
     }

@@ -8,7 +8,7 @@ import { envWorkdirLine } from '../prompts/shared';
 import { formatTeamsIndex, loadTeams } from '../teams';
 import { listAgentDefs } from '../agent-defs';
 import { memoryDir, readMemoryIndex } from '../memory/store';
-import { ContextLoader, extractCompactInstructions } from './loader';
+import { ContextLoader } from './loader';
 import { ContextWindow, ContextChunk } from './window';
 import { DriftDetector } from './drift-detector';
 import { ChainLedger } from './chain-ledger';
@@ -60,8 +60,8 @@ interface ContextSessionState {
   compacted: ContextItem[];
 }
 
-/** 上下文与记忆管理门面（D25/H3 拆分后余留职责：快照装载 / 最近文件 LRU / 会话恢复与订阅 /
- *  Compact Instructions 提取 / 门面转发）：漂移探测→DriftDetector、链账本→ChainLedger、压缩协调→CompactionCoordinator，
+/** 上下文与记忆管理门面（D25/H3 拆分后余留职责：快照装载 / 最近文件 LRU / 会话恢复与订阅 / 门面转发）：
+ *  漂移探测→DriftDetector、链账本→ChainLedger、压缩协调→CompactionCoordinator，
  *  三件经构造注入依赖、不反向依赖本门面；公开方法签名与语义逐一不变（reactor/tui/graph 消费方零改动）。 */
 export class ContextManager {
   readonly loader: ContextLoader;
@@ -70,8 +70,6 @@ export class ContextManager {
   readonly archive: ArchiveStore;
 
   private recent: string[] = [];
-  /** AGENTS.md「Compact Instructions」区缓存（与装配快照同源；E 项）：压缩摘要生成时注入 prompt */
-  private compactInstructions: string | null = null;
   /** 实例品性层原文（2026-11-15 sunx §17.1：会话冻结第三层「品性」）：构造注入的会话级常量，原样直存零加工
    *  （任意语言 verbatim——用户物料既有豁免不翻译，CLAUDE.md §15）；null=缺席（无层零条目，防空层）。
    *  非磁盘源故不进漂移域（无检测基线）；快照刷新点（rebuildSnapshot）恒重挂、随快照导出/回种逐字节随行 */
@@ -105,8 +103,6 @@ export class ContextManager {
     this.window = new ContextWindow();
     // 品性层先于快照装载定版（构造即冻结；空串归一缺席——空串无内容，留层即产空层）
     this.charterLayer = opts?.charter !== undefined && opts.charter.length > 0 ? opts.charter : null;
-    // Compact Instructions 区提取（E 项）：装配同源读一次；无文件/无区为 null
-    this.refreshCompactInstructions();
     // 会话快照（G 项）：构造即冻结，assemble 不再每轮读盘（中途改盘不位移前缀）；记忆索引条目随快照装载（auto memory §3）
     this.rebuildSnapshot();
     // 漂移探测器：构造即装载四类基线（读盘回调注入——记忆索引与快照装载共用 memoryIndexText 单点口径）
@@ -127,7 +123,6 @@ export class ContextManager {
       root: rootPath,
       archive: this.archive,
       recentFiles: () => this.recentFiles(),
-      compactInstructions: () => this.compactInstructions,
       chainFrom: () => this.ledger.fromView(),
       onCompact: (chainFrom, compacted) => this.changeSink?.({ kind: 'compact', chainFrom, compacted }),
     });
@@ -146,20 +141,6 @@ export class ContextManager {
    *  AGENTS 两层同族（restoreSnapshot 白名单原样收）。 */
   private charterItems(): ContextItem[] {
     return this.charterLayer === null ? [] : [{ kind: 'instruction', content: this.charterLayer }];
-  }
-
-  /** Compact Instructions 区提取单点（E 项，D25/H3 职责⑧归一门面）：构造与 reloadContext 两刷新点同构 try/catch
-   *  收敛为一处——无文件/无区为 null。留在门面而非随 DriftDetector 收编：它是压缩摘要的指令源（applyCompaction 消费），
-   *  与漂移比对基线生命周期不同源（非比对基准），且收编去向仅限 DriftDetector/门面两选一。
-   *  Task 8 远程降级面:读面收口 loader.readProjectAgents 单点(本地逐字节等价——缺省读缝即 fs 读;
-   *  远程经 warmRemote 预热缓存回放,原直拼 path.join 对 `ssh://` root 是杂交串探测,spec §3 禁) */
-  private refreshCompactInstructions(): void {
-    try {
-      const md = this.loader.readProjectAgents();
-      this.compactInstructions = md !== null ? extractCompactInstructions(md) : null;
-    } catch {
-      this.compactInstructions = null;
-    }
   }
 
   /** 项目根绝对路径（环境事实注入与路径消歧的单一来源） */
@@ -315,8 +296,6 @@ export class ContextManager {
   /** 会话上下文快照重载（AGENTS.md 冻结的唯一显式刷新口之一）：/init 写盘后、压缩成功、/new 时调用 */
   reloadContext(): void {
     this.rebuildSnapshot();
-    // Compact Instructions 与快照同源（E 项）：刷新快照时一并重提取
-    this.refreshCompactInstructions();
     // 刷新点：快照已是磁盘最新态，基线随之对齐（否则下一轮会把「已进快照的改动」误判为漂移）
     this.drift.captureBaselines();
     // snap 信号（2026-10-31 spec）：快照翻新后由订阅面落 ctx-snap 行（会话档生命周期快照冻结）
