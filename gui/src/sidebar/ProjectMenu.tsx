@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { Connection, ScheduleJobView, SessionRow, SunxGroupRow, SunxTemplateEntry, WorkspaceRow } from '../connection';
 import { errText, openExternalUrl } from '../ui-util';
-import { swrGet, swrSet } from '../swr-cache';
 import { t } from '../i18n';
 import { SESSION_ARCHIVE_CHANGED_EVENT } from '../session-events';
 import { ArrowLeft, Clock, PanelLeft, Search, Settings, Smartphone, SquarePen } from 'lucide-react';
@@ -23,13 +22,13 @@ import { useMenuSeen } from './use-menu-seen';
 import { useMenuSearch } from './use-menu-search';
 import { useMenuSunx } from './use-menu-sunx';
 import { useMenuChannels } from './use-menu-channels';
+import { useMenuData } from './use-menu-data';
 import { useMenuArchive, useMenuPins, useMenuRecentsDisplay } from './use-menu-sections';
 import { ProjectSearch } from './project-menu-search';
 import { ProjectsSection } from './project-menu-projects';
 import { RecentsSection } from './project-menu-recents';
 import { SunxSection } from './project-menu-sunx';
 import { ChannelsSection } from './project-menu-channels';
-import { CHANNELS_CHANGED_EVENT } from '../channel-platforms';
 import { ArchiveSection } from './archive-group';
 import { PinnedSection } from './pinned-section';
 import type { PinEntry } from './pin-store';
@@ -225,31 +224,18 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const pins = props.pins ?? [];
   const persistPins = props.persistPins ?? ((): void => undefined);
   const runningIds = props.runningIds ?? EMPTY_RUNNING;
-  const [rows, setRows] = useState<WorkspaceRow[] | null>(() => swrGet<WorkspaceRow[]>(conn, 'menu:workspaces') ?? null);
-  /** 2026-10-24 用户裁定:会话行 hover tooltip 附分支信息(如 dev1)——按工作区 root 拉 gitBranches
-   *  current 缓存(失败落 '' 防重试风暴);ProjectsSection 消费 */
-  const [branchByRoot, setBranchByRoot] = useState<Record<string, string>>(() => swrGet<Record<string, string>>(conn, 'menu:branchByRoot') ?? {});
-  /** 远程设备地址映射(hostId→{label 主机显示名, addr 档案 host 串 user@hostname/ip};公共项目组件
-   *  C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」):loadWorkspaces 每轮随行,挂
-   *  Sections hover 设备行;缺席键=设备行只显主机名/通用标 */
-  const [hostAddrById, setHostAddrById] = useState<Record<string, string>>(() => swrGet<Record<string, string>>(conn, 'menu:hostAddrById') ?? {});
-  /** 主机连接状态 join(2026-12-07 用户裁定「hover 信息也显示连接状态」):hostId→池观测态,SWR 同族键 */
-  const [hostStateById, setHostStateById] = useState<Record<string, 'ready' | 'idle' | 'connecting' | 'error'>>(() => swrGet<Record<string, 'ready' | 'idle' | 'connecting' | 'error'>>(conn, 'menu:hostStateById') ?? {});
-  /** 主机显示名映射(2026-12-10 通道行 hover 设备行用:通道会话行无 WorkspaceRow.hostName,
-   *  按 root 拆出的 hostId 查档名——与项目行「云+主机名」同语言) */
-  const [hostNameById, setHostNameById] = useState<Record<string, string>>(() => swrGet<Record<string, string>>(conn, 'menu:hostNameById') ?? {});
-  /** 分支缓存镜像 ref(2026-11-07 用户实测「置顶/归档卡+Failed to fetch」根修):state 值原在
-   *  loadWorkspaces 闭包与 effect deps 双现——每个分支应答都重跑全部加载请求=请求风暴,daemon
-   *  忙时(会话运行中)同源 fetch 被重置=「Failed to fetch」+动作假卡。ref 直读即只拉一次 */
-  const branchByRootRef = useRef(branchByRoot);
-  branchByRootRef.current = branchByRoot;
-  /** Recents 扁平最近会话(G10-C2;跨工作区,daemon 聚合) */
-  const [recents, setRecents] = useState<Array<SessionRow & { root: string; slug: string }> | null>(
-    () => swrGet<Array<SessionRow & { root: string; slug: string }>>(conn, 'menu:recents') ?? null,
-  );
+  /** 工作区清单装载错误（数据钩经此上报，状态归宿主） */
+  const [listError, setListError] = useState('');
+  /** 轮询/聚焦时展开组会话行同步重拉（宿主 reloadOpenGroups 声明序在后——ref 注入数据钩） */
+  const refreshGroupsRef = useRef<() => void>(() => undefined);
+  /** 左栏数据装载面(SWR 九族/装载/回写/订阅/轮询)收口 use-menu-data(D73 批) */
+  const {
+    rows, branchByRoot, setBranchByRoot, branchByRootRef, hostAddrById, hostStateById, hostNameById,
+    recents, sunxGroups, openSlugs, setOpenSlugs, openSlugsRef, sessionsBySlug, setSessionsBySlug,
+    sunxReload, channelReload, reloadSunx, reloadSunxGroups, reloadChannel, loadWorkspaces,
+  } = useMenuData(conn, refreshGroupsRef, setListError);
   /** 最近显形簇(开合/逐步显形)收口 use-menu-sections(D62 批J) */
   const { recentsOpen, recentLimit, toggleRecents, recentsShowMore, recentsCollapse } = useMenuRecentsDisplay(recents);
-  const [listError, setListError] = useState('');
   /** 「创建项目」弹窗(公共项目组件 Task B1,2026-12-06):「添加工作区」入口公共化——浏览器态
    *  目录浏览并入弹窗内嵌浏览面板(DirPicker 本体仍服务 NewSunxDialog/欢迎页/ScheduleConfig) */
   const [createOpen, setCreateOpen] = useState(false);
@@ -261,19 +247,6 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   /** 从群行新 Sunx 进入时预填的群；顶部快捷区/总览页=undefined（默认群） */
   const [sunxDefaultGroupId, setSunxDefaultGroupId] = useState<string | undefined>(undefined);
-  /** 展开中的组 slug 集(2026-11-18 用户裁定「左侧打开项目菜单,不要自动关闭另一个项目的」):
-   *  多组可同开——旧单 openSlug 是手风琴语义(开一组=收上一组)。集合同步进 ref:惰拉应答守卫/
-   *  30s 聚焦刷新/归档重拉都在异步回调里读现值 */
-  const [openSlugs, setOpenSlugs] = useState<ReadonlySet<string>>(() => swrGet<ReadonlySet<string>>(conn, 'menu:openSlugs') ?? new Set());
-  const openSlugsRef = useRef<ReadonlySet<string>>(openSlugs);
-  openSlugsRef.current = openSlugs;
-  /** 组会话行/「显示更多」按 slug 分桶:各组独立惰拉、独立放开。拉取失败静默降级
-   *  (2026-12-07 用户裁定「经常爆出 Fail fetch 不应该显示」:30s 轮询/run bump 高频重拉下,
-   *  daemon 忙时网络抖动 err.message 直上屏=导航面间歇爆错;对齐 recents/remoteHosts 静默先例,
-   *  SWR 旧数据保留,下轮重拉自愈) */
-  const [sessionsBySlug, setSessionsBySlug] = useState<Record<string, SessionRow[] | null>>(
-    () => swrGet<Record<string, SessionRow[] | null>>(conn, 'menu:sessionsBySlug') ?? {},
-  );
   /** attach/组内新建/添加工作区在途(按钮禁用防双发) */
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -304,59 +277,6 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   /** 已读档+journal 映射簇收口 use-menu-seen(D62 批J):双写收敛/自动已读/attach 映射 */
   const { isUnseen, markSeen, markJournal, loadSeen, journalOfSession } = useMenuSeen(conn, openSessions, activeSessionId);
 
-  const loadWorkspaces = useCallback((): void => {
-    // 设备地址 join(C3):remoteHosts 与工作区清单同轮刷新;SWR 缓存键面 menu:hostAddrById 同族
-    conn.remoteHosts?.().then(
-      (list) => {
-        const map: Record<string, string> = {};
-        const states: Record<string, 'ready' | 'idle' | 'connecting' | 'error'> = {};
-        const names: Record<string, string> = {};
-        for (const h of list) {
-          map[h.id] = h.host;
-          states[h.id] = h.state;
-          names[h.id] = h.name;
-        }
-        setHostNameById((prev) => {
-          const next = { ...prev, ...names };
-          swrSet<Record<string, string>>(conn, 'menu:hostNameById', next);
-          return next;
-        });
-        setHostAddrById((prev) => {
-          const next = { ...prev, ...map };
-          swrSet<Record<string, string>>(conn, 'menu:hostAddrById', next);
-          return Object.keys(next).length === Object.keys(prev).length && next === prev ? prev : next;
-        });
-        setHostStateById((prev) => {
-          const next = { ...prev, ...states };
-          swrSet<Record<string, 'ready' | 'idle' | 'connecting' | 'error'>>(conn, 'menu:hostStateById', next);
-          return next === prev ? prev : next;
-        });
-      },
-      () => undefined, // 静默:设备行降级主机名/通用标
-    );
-    conn.workspaces().then(
-      (list) => {
-        // 2026-11-16 流畅轮:浅等守卫——30s 轮询/聚焦刷新内容未变时保旧引用,下游 memo 分区零重渲
-        setRows((prev) => (listShallowEqual(prev, list) ? prev : list));
-        setListError('');
-        // 分支缓存补拉:每个未缓存的 root 一次(缓存守卫防风暴;失败落空串标记已试)
-        for (const w of list) {
-          const rt = w.root;
-          if (!rt || branchByRootRef.current[rt] !== undefined) continue;
-          conn.gitBranches(rt).then(
-            (r) => { if (r.current) setBranchByRoot((m) => (m[rt] === undefined ? { ...m, [rt]: r.current } : m)); },
-            () => setBranchByRoot((m) => ({ ...m, [rt]: '' })),
-          );
-        }
-      },
-      (err: unknown) => setListError(err instanceof Error ? err.message : String(err)),
-    );
-    conn.recentSessions().then(
-      (list) => setRecents((prev) => (listShallowEqual(prev, list) ? prev : list)), // Recents 静默降级:空列表即可用
-      () => setRecents([]),
-    );
-  }, [conn]);
-
   /** 归档区簇(开合/聚合行/装载)收口 use-menu-sections(D62 批J) */
   const { archiveOpen, setArchiveOpen, archivedRows, loadArchived, openArchivedWithReload, exitArchiveView } = useMenuArchive(conn);
   /** 归档层作用域(2026-11-16 用户裁定「归档 Sunx 不能和归档会话混为一谈」;2026-11-22 用户裁定
@@ -364,48 +284,11 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
    *  Sunx」+行只显 sunx);通道组头入口='channel' 专域(「归档通道」+行只显 channel);项目组头
    *  入口='session'(原通用层,sunx/channel 行滤除) */
   const [archiveScope, setArchiveScope] = useState<'session' | 'sunx' | 'channel'>('session');
-  /** SUNX 组行集(域枚举拉取收口 use-menu-sunx,D62 批J) */
-  /** SUNX 组即时重拉触发(2026-11-16 用户实测「创建后没有立刻显示到 SUNX 下」):新建成功链
-   *  setSunxReload——workspaces 未变(rows 保引用)时既有驱动点全不触发,nonce 即时缝兜底 */
-  const [sunxReload, setSunxReload] = useState(0);
+  /** SUNX 组行集(域枚举拉取收口 use-menu-sunx,D62 批J);reloadSunx=新建成功链即时重拉 nonce */
   const sunxRows = useMenuSunx(conn, rows, sunxReload);
-  /** 群列表（2026-11-26 群组规格）：与 SUNX 行集同源刷新；旧 daemon 404/缺名=[]（渲染面合成默认群） */
-  const [sunxGroups, setSunxGroups] = useState<SunxGroupRow[] | null>(
-    () => swrGet<SunxGroupRow[]>(conn, 'menu:sunxGroups') ?? null,
-  );
-  /** SWR 写回单点：菜单抽屉关闭即卸载，重新划开时首帧直显上次数据零「加载工作区…」闪烁，
-   *  挂载后照常后台静默刷新保持实时性 */
-  useEffect(() => { if (rows !== null) swrSet(conn, 'menu:workspaces', rows); }, [conn, rows]);
-  useEffect(() => { if (recents !== null) swrSet(conn, 'menu:recents', recents); }, [conn, recents]);
-  useEffect(() => { if (sunxGroups !== null) swrSet(conn, 'menu:sunxGroups', sunxGroups); }, [conn, sunxGroups]);
-  useEffect(() => { swrSet(conn, 'menu:branchByRoot', branchByRoot); }, [conn, branchByRoot]);
-  useEffect(() => { swrSet(conn, 'menu:openSlugs', openSlugs); }, [conn, openSlugs]);
-  useEffect(() => { swrSet(conn, 'menu:sessionsBySlug', sessionsBySlug); }, [conn, sessionsBySlug]);
-  const [sunxGroupsReload, setSunxGroupsReload] = useState(0);
-  useEffect(() => {
-    if (conn.sunxGroups === undefined) {
-      setSunxGroups([]);
-      return;
-    }
-    let alive = true;
-    conn.sunxGroups().then(
-      (g) => { if (alive) setSunxGroups(g); },
-      () => { if (alive) setSunxGroups([]); },
-    );
-    return () => { alive = false; };
-  }, [conn, sunxReload, sunxGroupsReload]);
-  useEffect(() => {
-    const bump = (): void => {
-      setSunxGroupsReload((v) => v + 1);
-      setSunxReload((v) => v + 1);
-    };
-    window.addEventListener('sunx-groups-changed', bump);
-    return () => window.removeEventListener('sunx-groups-changed', bump);
-  }, []);
   /** 「通道」组行集(channels Task 13,spec §9.1;域枚举拉取收口 use-menu-channels):空容器=组整块不渲染(组内自守卫);
    *  recentVersion+channelReload 作重拉 nonce(2026-11-22 根修:通道会话 IM 侧外来创建,rows 引用不动它——run 起跑
    *  bump/归档动作链 bump 即时重拉,内置 30s tick 兜底) */
-  const [channelReload, setChannelReload] = useState(0);
   const { rows: channelRows, cfgs: channelCfgs } = useMenuChannels(conn, rows, recentVersion + channelReload);
   /** 手机档鉴权完成整组重拉（2026-12-01 连接过程门）：?tk= 进入期本组件挂载即拉，抢在 exchange
    *  cookie 落定前全部 401——分组/最近会话/SUNX/通道全空且无人重试（30s 轮询才自愈，用户见
@@ -416,13 +299,13 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       loadWorkspaces();
       loadSeen();
       loadArchived();
-      setSunxReload((v) => v + 1);
-      setSunxGroupsReload((v) => v + 1);
-      setChannelReload((v) => v + 1);
+      reloadSunx();
+      reloadSunxGroups();
+      reloadChannel();
     };
     window.addEventListener(AUTH_RESTORED_EVENT, onAuthRestored);
     return () => window.removeEventListener(AUTH_RESTORED_EVENT, onAuthRestored);
-  }, [loadWorkspaces, loadSeen, loadArchived]);
+  }, [loadWorkspaces, loadSeen, loadArchived, reloadSunx, reloadSunxGroups, reloadChannel]);
   // G14.2xx 名称截断隐现(chrome 同形,同标签条):项目名/会话名溢出打 data-cut=右缘渐隐,无省略号。
   // RO 盯滚动容器(拖栏宽度变化即重测);deps 带数据引用——引用不变零扫描,宽变仍由 RO 兜底。
   // 块置于全部数据声明之后(deps 求值需引用在座)
@@ -451,25 +334,6 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     loadArchived(); // 2026-10-23 置顶组滤除已归档钉:归档集与钉档同拍重拉
     loadSeen(); // 2026-10-23 已读/未读态落底层:与钉档同拍重拉(顶栏标记为未读经 recentVersion bump 驱动)
   }, [loadWorkspaces, loadArchived, loadSeen, recentVersion]); // G14.52:run 起跑经 App recentVersion bump 驱动刷新(liveSessionId 圆点跟手);branchByRoot 走 ref(风暴根修)
-
-  /** config-changed 回源(2026-11-11):他面(欢迎页输入框「添加工作区项目…」/他窗)创建/登记工作区后
-   *  daemon afterCreate 广播帧——300ms 合帧防抖(skills 等高频帧幂等 GET)静默重拉组列表,新项目
-   *  免切页即显。conn 缺 onConfigChanged(旧测试桩)不订阅 */
-  useEffect(() => {
-    if (typeof conn.onConfigChanged !== 'function') return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const off = conn.onConfigChanged(() => {
-      if (timer !== null) return;
-      timer = setTimeout(() => {
-        timer = null;
-        loadWorkspaces();
-      }, 300);
-    });
-    return () => {
-      off();
-      if (timer !== null) clearTimeout(timer);
-    };
-  }, [conn, loadWorkspaces]);
 
   /** 组开合单点(集合同步写 ref:惰拉守卫/异步刷新须已见新集) */
   const setGroupOpen = useCallback((slug: string, open: boolean): void => {
@@ -560,6 +424,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       if (row?.root !== undefined) loadSessions(row.root, slug);
     }
   }, [rows, loadSessions]);
+  // 30s 轮询/聚焦刷新时数据钩同步重拉已开组行(数据钩声明序在前——ref 赋值在回调定义后)
+  refreshGroupsRef.current = reloadOpenGroups;
 
   /** activeRoot 组自动展开(当前会话所属组;多组同开:只加开自己,不再收其他组) */
   useEffect(() => {
@@ -585,51 +451,12 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     const onArchiveChanged = (): void => {
       loadArchived();
       reloadOpenGroups();
-      setChannelReload((v) => v + 1);
-      setSunxReload((v) => v + 1);
+      reloadChannel();
+      reloadSunx();
     };
     window.addEventListener(SESSION_ARCHIVE_CHANGED_EVENT, onArchiveChanged);
     return () => window.removeEventListener(SESSION_ARCHIVE_CHANGED_EVENT, onArchiveChanged);
-  }, [loadArchived, reloadOpenGroups]);
-  useEffect(() => {
-    // 通道变更信号(2026-11-25 用户裁定「删除后要立即隐藏对应的通道显示」):设置页删除/保存
-    // 成功即广播,此处 bump 通道域枚举 nonce——通道组立即重拉(容器域已删/配置已改双源即时)
-    const onChannelsChanged = (): void => setChannelReload((v) => v + 1);
-    window.addEventListener(CHANNELS_CHANGED_EVENT, onChannelsChanged);
-    return () => window.removeEventListener(CHANNELS_CHANGED_EVENT, onChannelsChanged);
-  }, []);
-
-
-
-
-  // 30s 定时自动刷新(G10-C13)+ 窗口聚焦刷新(G14.9:回窗即见最新会话列表)。
-  // 2026-10-23:展开组会话行同拍重拉——后台会话收束后 liveSessionId 卡旧列表即「已完成仍在转圈」
-  // (workspaces 只刷计数/recents,组行本不在此列;他端/他页起落的运行态 30s/聚焦自愈)
-  const refreshExpandedGroupRef = useRef<() => void>(() => undefined);
-  refreshExpandedGroupRef.current = reloadOpenGroups;
-  useEffect(() => {
-    const tick = (): void => {
-      loadWorkspaces();
-      refreshExpandedGroupRef.current();
-    };
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; // 切后台/熄屏停轮询，回到前台由 focus/visibilitychange 补刷
-      tick();
-    }, 30_000);
-    const onFocus = (): void => tick();
-    const onVisible = (): void => {
-      if (document.visibilityState === 'visible') tick();
-    };
-    window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [loadWorkspaces]);
-
-
+  }, [loadArchived, reloadOpenGroups, reloadChannel, reloadSunx]);
 
   /** Attach 两步(daemon 形态对齐,Home 照搬):newSession(root) 装配壳 → attach(sessionId,
    *  journalId) 播种恢复 → onOpenSession(sessionId, root);失败行内报错,busy 防双发。
@@ -698,11 +525,11 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         loadWorkspaces();
         loadArchived();
         reloadOpenGroups();
-        setChannelReload((v) => v + 1); // 通道组行即时归位/出列(域枚举 nonce 即时缝,2026-11-22 项目式布局)
-        setSunxReload((v) => v + 1); // sunx 组行对称即时缝(归档 Sunx 专域行集同源 /sunx/sessions)
+        reloadChannel(); // 通道组行即时归位/出列(域枚举 nonce 即时缝,2026-11-22 项目式布局)
+        reloadSunx(); // sunx 组行对称即时缝(归档 Sunx 专域行集同源 /sunx/sessions)
       }, (err: unknown) => setActionError(errText(err)));
     },
-    [conn, loadWorkspaces, loadArchived, reloadOpenGroups],
+    [conn, loadWorkspaces, loadArchived, reloadOpenGroups, reloadChannel, reloadSunx],
   );
 
   const unarchiveArchivedRow = useCallback(
@@ -711,11 +538,11 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         loadArchived();
         loadWorkspaces(); // 撤销即回主列表:组计数/Recents 即时归位
         reloadOpenGroups(); // 已开组会话行即时回行(与 archiveRow 对称)
-        setChannelReload((v) => v + 1); // 「归档通道」行集即时出列(域枚举 nonce)
-        setSunxReload((v) => v + 1); // 「归档 Sunx」行集对称即时出列
+        reloadChannel(); // 「归档通道」行集即时出列(域枚举 nonce)
+        reloadSunx(); // 「归档 Sunx」行集对称即时出列
       }, (err: unknown) => setActionError(errText(err)));
     },
-    [conn, loadArchived, loadWorkspaces, reloadOpenGroups],
+    [conn, loadArchived, loadWorkspaces, reloadOpenGroups, reloadChannel, reloadSunx],
   );
 
   /** 归档层行点击（2026-11-26 用户实测「归档的sunx无法打开吗？又没有删除」/session/sun-…/attach 400）：
@@ -738,11 +565,11 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         loadArchived();
         loadWorkspaces();
         persistPins(pins.filter((p) => p.id !== id)); // 真删防悬挂钉(钉档随会话档清除)
-        setChannelReload((v) => v + 1); // 「归档通道」行集即时出列(域枚举 nonce)
-        setSunxReload((v) => v + 1); // 「归档 Sunx」行集对称即时出列
+        reloadChannel(); // 「归档通道」行集即时出列(域枚举 nonce)
+        reloadSunx(); // 「归档 Sunx」行集对称即时出列
       }, (err: unknown) => setActionError(errText(err)));
     },
-    [conn, loadArchived, loadWorkspaces, persistPins, pins],
+    [conn, loadArchived, loadWorkspaces, persistPins, pins, reloadChannel, reloadSunx],
   );
   const archivedIds = useMemo(() => new Set((archivedRows ?? []).map((r) => r.id)), [archivedRows]);
   /** 归档层行集按 scope 取源(2026-11-22 用户裁定「通道归档和 sunx 一样单独归档域」):sunx←
@@ -813,7 +640,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
    *  链路打开新会话(回调用经 App 装配——抽屉态自动收抽屉,同 attach 行为) */
   const openCreatedSunx = (sessionId: string, root: string): void => {
     loadWorkspaces();
-    setSunxReload((v) => v + 1); // 新实例即时入组(2026-11-16 用户实测;不等 30s tick/手动切换)
+    reloadSunx(); // 新实例即时入组(2026-11-16 用户实测;不等 30s tick/手动切换)
     onOpenSession(sessionId, root, undefined, 'sunx'); // 新建链恒 sunx(2026-11-17 首帧定欢迎面)
   };
   /** 分区回调簇(2026-11-16 流畅轮:useCallback 恒稳——五 memo 分区的判等面,内联箭头每渲染
@@ -1164,7 +991,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             open
             conn={conn}
             onClose={() => setNewGroupOpen(false)}
-            onCreated={() => { setNewGroupOpen(false); setSunxGroupsReload((v) => v + 1); window.dispatchEvent(new CustomEvent('sunx-groups-changed')); }}
+            onCreated={() => { setNewGroupOpen(false); reloadSunxGroups(); window.dispatchEvent(new CustomEvent('sunx-groups-changed')); }}
           />
         )}
       </div>
