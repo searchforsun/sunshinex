@@ -19,7 +19,7 @@ import { AskPager } from '../chat/AskPager';
 import { EffortChip } from '../../effort-slider';
 import { PlusAddIcon } from '../../components/project-row-ui';
 import { ModeIcon, ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
-import { ModelMenu } from '../../model-menu';
+import { ModelMenu, modelLabelOf } from '../../model-menu';
 import { useVoiceInput } from '../../composer/use-voice-input';
 import type { VoiceConn } from '../../composer/use-voice-input';
 import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
@@ -229,7 +229,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
   /** 底栏 pill 文案（空串=跟随成员；配置显示名优先，缺省模型标识短名） */
   const modelLabel = model === ''
     ? t('Follow members', '跟随成员')
-    : (models.find((m) => m.id === model)?.displayName ?? models.find((m) => m.id === model)?.model ?? baseModelName(model));
+    : (() => { const found = models.find((m) => m.id === model); return found !== undefined ? modelLabelOf(found) : baseModelName(model); })();
   const modeLabel = mode === '' ? t('Follow members', '跟随成员') : sessionModeLabel(mode);
   // 语音输入（2026-12-05，主对话同件同矩阵；三轮裁定）：不可用不渲染；solo（空草稿独占发送
   // 槽位）白底同 .send 形，落字后无底从属位恒在发送·投递左侧随时续说。未接线/不可用回旧形。
