@@ -12,7 +12,7 @@ import type { WelcomeComposerConn } from './welcome-conn';
 /** 发送编排域连接面（结构满足即收；App 实传整只 Connection 运行时满足） */
 type SendConn = Pick<WelcomeComposerConn, 'newSession' | 'setSessionModel' | 'setSessionEffort' | 'setSessionMode' | 'branchDiffStat' | 'gitCommitCheckout'>;
 
-export interface WelcomeSendDeps {
+interface WelcomeSendDeps {
   readonly conn: SendConn;
   readonly goal: string;
   readonly images: string[];
