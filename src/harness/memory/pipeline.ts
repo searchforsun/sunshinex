@@ -3,6 +3,7 @@ import { isModelSummarizer } from '../context/summarizer';
 import { resolveMemoryConfig } from '../../config/memory-config';
 import { MemoryStore } from './store';
 import { settleMemory } from './extractor';
+import { resolvePromptSlot } from '../prompts/registry';
 import { LearnedSkillStore } from '../skills/learned';
 import { extractLearnedSkill, validSkillName } from '../skills/learned-extract';
 import { slugify as slugifyPreview } from '../skills/learned';
@@ -141,7 +142,10 @@ export class MemoryPipeline {
       const stepLines = item.digest.split('\n').filter((l) => l.trim().length > 0).length;
       if (stepLines < 3) return;
       // 三态裁决（重试环在 extractLearnedSkill 内——三次皆败 skip 丢弃，无回退写盘：
-      // 回退产物 learned:34/rm 类噪声正是污染源，宁缺勿滥）
+      // 回退产物 learned:34/rm 类噪声正是污染源，宁缺勿滥）。
+      // 沉淀偏好唯一入口=learned-distill 槽（spec 2026-12-14 Task 15）：call-time 现读现解析
+      // （两级文件遮蔽 append|replace，坏档回内置门控+章节结构策略），解析正文经 input.strategyBody
+      // 必填传入——本管线是提炼链唯一接线点（MemoryPipelineDeps.root 已在座）
       const verdict = await extractLearnedSkill(this.deps.model, {
         goal: item.goal,
         reply: item.reply,
@@ -149,6 +153,7 @@ export class MemoryPipeline {
         digest: item.digest,
         recent,
         existing: store.names(),
+        strategyBody: resolvePromptSlot('learned-distill', this.deps.root).body,
       });
       if (verdict.action === 'skip' || verdict.skill === undefined) return;
       if (verdict.action === 'update') {

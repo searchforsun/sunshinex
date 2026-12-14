@@ -10,6 +10,7 @@ import { userConfigDir } from '../../config/env';
 import { FRONTMATTER_RE, parseFrontmatterKV } from '../../frontmatter';
 import { DEFAULT_SUMMARY_STRATEGY } from './summarizer';
 import { DEFAULT_CONSOLIDATION_STRATEGY, DEFAULT_EXTRACTION_STRATEGY } from './memory';
+import { DEFAULT_LEARNED_STRATEGY } from './learned';
 
 export type PromptSlotId = 'memory-extraction' | 'memory-consolidation' | 'learned-distill' | 'compaction';
 export type PromptSlotTiming = 'call-time';
@@ -28,7 +29,10 @@ export const PROMPT_SLOTS: readonly PromptSlotDef[] = [
   // golden 锚钉于 extractor.test.ts / consolidate.test.ts
   { id: 'memory-extraction', title: { en: 'Memory extraction', zh: '记忆提取策略' }, timing: 'call-time', defaultBody: DEFAULT_EXTRACTION_STRATEGY },
   { id: 'memory-consolidation', title: { en: 'Memory consolidation', zh: '记忆整理策略' }, timing: 'call-time', defaultBody: DEFAULT_CONSOLIDATION_STRATEGY },
-  { id: 'learned-distill', title: { en: 'Skill distillation', zh: '技能沉淀策略' }, timing: 'call-time', defaultBody: '' }, // Step 4 填充
+  // learned-distill.defaultBody 回填（Task 15）：内置 VALUE GATE 门控块+章节结构行+pitfall 行单点引自
+  // learned 模板（壳肉同源，禁第二处拷贝）；取舍 (b) 披露双行重排（Task 14 整理帽行先例）——spec §1/§2
+  // 槽面「沉淀价值门控与章节结构」整体可覆写（golden 改后基线+句集保全锚钉于 learned-extract.test.ts）
+  { id: 'learned-distill', title: { en: 'Skill distillation', zh: '技能沉淀策略' }, timing: 'call-time', defaultBody: DEFAULT_LEARNED_STRATEGY },
   // compaction.defaultBody 回填（Task 13）：内置策略三行单点引自 summarizer（壳肉同源，禁第二处拷贝）；
   // builtin 输出与拆分前逐字节一致（summarizer.test.ts golden 锚钉死）
   { id: 'compaction', title: { en: 'Compaction summary', zh: '压缩摘要策略' }, timing: 'call-time', defaultBody: DEFAULT_SUMMARY_STRATEGY },

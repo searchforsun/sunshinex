@@ -84,4 +84,15 @@ describe('resolvePromptSlot', () => {
     assert.ok(!def.defaultBody.includes('{{COUNT}}'), '协议帽行不入策略正文（必须幸存于 replace 覆写，裁定 3）');
     assert.equal(resolvePromptSlot('memory-consolidation', proj, home).body, def.defaultBody, 'builtin 解析产物=defaultBody 原文');
   });
+  it('learned-distill defaultBody 已回填（Task 15）：内置 VALUE GATE 价值门控块+章节结构单点引自模板模块', () => {
+    const def = PROMPT_SLOTS.find((s) => s.id === 'learned-distill');
+    assert.ok(def !== undefined && def.defaultBody.length > 0, 'learned-distill.defaultBody 必须回填');
+    assert.match(def.defaultBody, /VALUE GATE \(/, '内置策略正文以 VALUE GATE 价值门控起（spec §2 沉淀价值门控）');
+    assert.match(def.defaultBody, /^VALUE GATE /, '门控块头行起首');
+    assert.match(def.defaultBody, /- You MAY synthesize one skill/, '门控块末行跨轮合成条款在场');
+    assert.match(def.defaultBody, /## When to Use \/ ## Procedure \/ ## Pitfalls \/ ## Verification/, '章节结构行入槽——章节结构可覆写（取舍 b 披露重排，spec §1/§2 槽面）');
+    assert.match(def.defaultBody, /A pitfall is a generalizable rule/, 'pitfall 机制行入槽');
+    assert.ok(!def.defaultBody.includes('{{MARKER}}'), '协议占位符不入策略正文（恒由外壳承载）');
+    assert.equal(resolvePromptSlot('learned-distill', proj, home).body, def.defaultBody, 'builtin 解析产物=defaultBody 原文');
+  });
 });

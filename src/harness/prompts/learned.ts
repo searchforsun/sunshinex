@@ -12,16 +12,35 @@ export interface LearnedExtractionInput {
   recent: Array<{ goal: string; outcome: string }>;
   /** 已沉淀技能名（去重/合并判断用） */
   existing: string[];
+  /** 沉淀策略正文（learned-distill 槽 call-time 解析产物）：必填（缺省必须显式）——本函数不做缺省回落
+   *  （避免反向依赖 registry 引环——compaction/memory 槽同款纪律）。 */
+  strategyBody: string;
 }
 
 /**
- * learned 技能提炼 prompt 模板（lessons-not-logs + 价值门控 + 跨轮合成 + 业务命名）。
+ * learned 技能提炼 prompt 壳肉分离（spec 2026-12-14-dynamic-prompt-slots Task 15：协议外壳恒内置，
+ * 策略正文=learned-distill 槽 call-time 解析注入——协调器恒传 resolvePromptSlot 解析产物，本模块
+ * 不反向依赖 registry）。三段=原模板行数组划分，含**裁定披露的双行重排**（取舍 (b)）：原模板策略行
+ * 非连段——章节结构行/pitfall 行位于出牌契约之后（原位 31/32），为让 spec §1/§2 槽面「沉淀价值门控
+ * 与章节结构」整体可覆写，两行按 Task 14 整理帽行先例披露重排入门控块之后（原措辞原序、零增删行
+ * 零改写）；PROCEDURAL 行留 before 壳（程序性定义=协议身份面）。builtin 输出与拆分前的唯一差异=
+ * 两行位于门控块末行之后（其余 42 行原位原序）——golden 按改后基线钉死 + 拆分前句集顺序不敏感
+ * 全员在场断言（learned-extract.test.ts）。
+ * 'learned-extraction' 为固定标记：测试桩据此区分提炼调用与主链调用——对齐 'handoff summary' 先例。
  * 动态占位符：{{MARKER}} / {{OUTCOME}} / {{GOAL}} / {{REPLY}} / {{DIGEST}} / {{RECENT}} / {{EXISTING}}。
  */
-const LEARNED_PROMPT_TEMPLATE = [
+/** 协议外壳·前段（before）：身份行 + 程序性内存定义行（留壳——原位不在门控块连段内，不可覆写） */
+const LEARNED_PROMPT_BEFORE = [
   'You are distilling a reusable skill ({{MARKER}}) from finished engineering work.',
   'A skill is PROCEDURAL memory: instructions for repeating a non-obvious class of task correctly.',
   '',
+].join('\n');
+
+/** 内置策略正文（defaultStrategy）：VALUE GATE 价值门控块 + 章节结构行 + pitfall 行（取舍 (b) 披露
+ *  重排：后两行原位于出牌契约之后，按原措辞原序移入门控块末行之后——spec §1/§2「沉淀价值门控与
+ *  章节结构」槽面整体可覆写）——registry learned-distill.defaultBody 单点回填源，消费面经
+ *  resolvePromptSlot 解析后传入（append 叠加/replace 替换时沉淀松紧与章节契约随策略正文走）。 */
+export const DEFAULT_LEARNED_STRATEGY = [
   'VALUE GATE (be very strict — most rounds must NOT produce a skill):',
   '- REJECT one-off operations: running a single command, deleting/creating a file, asking a question,',
   '  answering, status replies, introductions, summaries, trivial CRUD — anything a competent engineer',
@@ -30,6 +49,13 @@ const LEARNED_PROMPT_TEMPLATE = [
   '  repeating, a hard-won pitfall with its mechanism, or a decision pattern likely to recur in this project.',
   '- When unsure whether it is reusable, reject.',
   '- You MAY synthesize one skill spanning several of the recent sessions when together they form one coherent procedure.',
+  'The body must contain exactly these sections: ## When to Use / ## Procedure / ## Pitfalls / ## Verification.',
+  'A pitfall is a generalizable rule plus one clause of why (the mechanism) — no incident narration, no PR or issue numbers, no dates, no quoted chat.',
+].join('\n');
+
+/** 协议外壳·尾段（after）：职责划界/去重更新/命名纪律/出牌契约/反注入卫生行 + 数据节（占位符注入区）
+ *  ——章节结构行与 pitfall 行已随取舍 (b) 重排入策略正文（spec 槽面），此处不再留壳副本 */
+const LEARNED_PROMPT_AFTER = [
   '',
   'RESPONSIBILITY SPLIT (do not double-record):',
   '- Skills = HOW to do things (procedures). Facts, events, user preferences, what happened — those belong to',
@@ -50,8 +76,6 @@ const LEARNED_PROMPT_TEMPLATE = [
   '  accept:   {"action":"create","skill":{"name":"kebab-case-name","description":"at most 60 chars","body":"markdown"}}',
   '  update:   {"action":"update","id":"existing-skill-id","skill":{"name":"...","description":"...","body":"..."}}',
   '  reject:   {"action":"skip"}',
-  'The body must contain exactly these sections: ## When to Use / ## Procedure / ## Pitfalls / ## Verification.',
-  'A pitfall is a generalizable rule plus one clause of why (the mechanism) — no incident narration, no PR or issue numbers, no dates, no quoted chat.',
   'Do not restate what AGENTS.md or the always-loaded context already covers.',
   '',
   'Session outcome: {{OUTCOME}}',
@@ -67,7 +91,7 @@ const LEARNED_PROMPT_TEMPLATE = [
 
 /** 提炼 prompt（恒英文单语） */
 export function buildLearnedExtractionPrompt(input: LearnedExtractionInput): string {
-  return render(LEARNED_PROMPT_TEMPLATE, {
+  return render([LEARNED_PROMPT_BEFORE, input.strategyBody, LEARNED_PROMPT_AFTER].join('\n'), {
     MARKER: LEARNED_EXTRACTION_MARKER,
     OUTCOME: input.outcome,
     GOAL: input.goal,
