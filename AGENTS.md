@@ -95,7 +95,7 @@ src/
     mcp/              # MCP 客户端（官方 SDK 接缝，三传输；探活+断链重连 ≤2 次）
     subagent.ts       # 子智能体执行单元（spawn 工具面 + fork 执行/回写/预算/并发护栏）
     worktree.ts       # git worktree 单点模块
-    prompts/          # 提示词模板单点（shared 稳定段共享行）
+    prompts/          # 提示词模板单点（shared 稳定段共享行）+ 槽位注册表（registry：call-time 槽两级文件覆盖解析单点）
     knowledge/        # 本地向量知识库
     security/         # guard/policy/rules/modes/sandbox/chain + landlock（Linux 写围栏）/ssh-sandbox（ssh:// 远程工作区工具执行后端）/websearch-endpoint
     context/          # loader/messages（buildMessages 单点）/breakdown/window/summarizer/drift-detector/compaction/index.ts 门面
@@ -114,6 +114,7 @@ plugins/             # 插件工作区根（内置插件 plugin.json + schema �
 .sunshinex/skills/    # 项目级技能目录（{id}/SKILL.md；.agents/.claude/.codex/.cursor 同形兼容根见 §6）
 .sunshinex/teams/     # 项目级智能体团队目录（{id}/team.md，正文=章程；两级遮蔽见 §6）
 .sunshinex/agents/    # 项目级子智能体目录（{id}/agent.md；全局 ~/.sunshinex/agents/ 垫底→项目级就近遮蔽；enabled:false 装配期剔除；畸形文件整次 fail-fast）
+.sunshinex/prompts/   # 项目级提示词槽位覆盖（{slot}.md；全局 ~/.sunshinex/prompts/ 垫底→项目遮蔽；mode: append|replace；槽位注册表见 harness/prompts/registry）
 AGENTS.md            # 项目指令文件（/init 生成与维护）
 CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的环境）
 ```
@@ -224,7 +225,7 @@ GUI 规划选型唯一登记于 §12 组件选型表，不在此重复。
 
 **核心不变量**（违反即回归；任何新能力先回答「落在提示词哪个位置、击穿多长前缀」）：
 
-- **消息视图单一来源**：模型上下文只由 `buildMessages`（`context/messages.ts`）派生；稳定段单点 `stableSegmentOf`（`prompts/shared.ts`）；loop/graph 角色框定与任务文本复用主链（判据仲裁等独立一次性调用模板收 `prompts/`，内部同样禁时变字段）；各层禁止自行拼提示词
+- **消息视图单一来源**：模型上下文只由 `buildMessages`（`context/messages.ts`）派生；稳定段单点 `stableSegmentOf`（`prompts/shared.ts`）；loop/graph 角色框定与任务文本复用主链（判据仲裁等独立一次性调用模板收 `prompts/`，内部同样禁时变字段）；call-time 提示词槽（memory-extraction / memory-consolidation / learned-distill / compaction，`prompts/registry.ts` 两级覆盖解析）属各自构造点的独立一次性小调用，不进主链任何帧——主链前缀零影响；各层禁止自行拼提示词
 - **前置段字节冻结**：禁时间戳/随机值/时变字段；工具清单按名排序；环境事实行静态报装配根（会话级常量；运行期可变事实走链尾 env 行，见三段分流）；观察与事件一律尾部追加，禁写回前置段——链即记忆
 - **系统提示三段分流**：新增模型面信息按「信息会不会变」归段，禁止混装——**不变 → 稳定段；会变 → env 行；只说一次 → 普通行**
   - 会话级常量 → 稳定段槽位（`stableSegmentOf` 单点，字节冻结零缓存失效）：数据域行、长会话提示行、技能/团队安装行、静态工作目录行（恒报装配根）、实体数据容器事实行（四根缺席=不落行）

@@ -23,7 +23,7 @@ Sunshinex 是个人开发者本机运行的通用 AI Agent：云端大模型负�
 
 ```text
 [稳定段]      身份/输出约定/工具清单/JSON 协议/工作目录/执行协议行  ← 逐字节冻结
-[AGENTS.md] 全局 ~/.sunshinex/AGENTS.md → 项目 AGENTS.md      ← 会话级冻结快照
+[AGENTS.md] 全局 ~/.sunshinex/AGENTS.md → 项目 AGENTS.md            ← 会话级冻结快照
 [技能清单]    name+description 索引（按名排序冻结）                  ← 模型经 skill 工具按需加载正文
 [压缩块]      会话链前缀折叠摘要（checksum 门禁 → 模型六要素摘要，失败回退确定性 join → 重读最近文件重注入）← 唯一合法重写产物
 [会话链]      任务指令行 + 全量执行轨迹 + 环境事实行(env)                       ← append-only，只在尾部变

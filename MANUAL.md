@@ -253,6 +253,47 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 
 `mcp.json` 的增删改查走 `sunshinex mcp` 子命令（见第一节「资源管理子命令」）或 GUI 设置页；手编文件同样有效。
 
+### 提示词策略（提示词槽位）
+
+记忆提取、记忆整理、技能沉淀、上下文压缩四类内部动作各有一份内置最优提示词，不配置即开箱最优。想按自己的习惯调整时放一个覆盖文件即可——配置在文件、不在设置键（语义键表零新增），两级位置任选：
+
+| 槽位文件 | 策略面 |
+| --- | --- |
+| `memory-extraction.md` | 记忆提取：对话结束后提取什么记忆、准入标准 |
+| `memory-consolidation.md` | 记忆整理：条目互联、按主题归组、取代标记的整理策略 |
+| `learned-distill.md` | 技能沉淀：什么样的经验值得沉淀与沉淀的章节结构 |
+| `compaction.md` | 上下文压缩：摘要时优先保留什么 |
+
+| 级别 | 位置 |
+| --- | --- |
+| 全局（本机所有项目生效） | `~/.sunshinex/prompts/<槽位文件>.md` |
+| 项目（仅该项目生效，遮蔽全局） | `<项目>/.sunshinex/prompts/<槽位文件>.md` |
+
+覆盖文件 = frontmatter（只写 `mode` 一行）+ 策略正文：
+
+```markdown
+---
+mode: append
+---
+
+（策略正文，语言随你的习惯）
+```
+
+- `mode: append`（缺省）：内置默认正文在前、你的正文尾随叠加——内置默认随程序升级自动跟进，补充长期有效；`mode: replace`：整段替换为你的正文。
+- 文件在 = 已覆盖；删除文件 = 恢复内置默认。内置默认随程序内置分发，安装时绝不预写文件——目录零脏状态。
+- 正文语言不限（属你的物料，原样进提示词）；frontmatter 缺失、正文为空、`mode` 拼错等坏档按内置默认执行并在 GUI 清单告警，会话不中断。
+- 保存即生效：每次策略调用现读覆盖文件，改完无需重启（下一次提取/整理/沉淀/压缩即按新档执行）。
+
+定制入口三选一：
+
+| 入口 | 操作 |
+| --- | --- |
+| GUI 设置页 | 「上下文与记忆」组「提示词策略」面板：槽位清单与状态徽章（内置默认/全局追加/全局替换/项目覆盖）、「基于默认改写」预填、一键恢复默认（见 [MANUAL-GUI](MANUAL-GUI.md)） |
+| 手编文件 | 按上表位置自建覆盖档（GUI 面板透出文件路径） |
+| 让 Agent 代写 | 会话里说「帮我定制记忆提取策略」——Agent 反向问清需求后直接落盘覆盖档；GUI 面板「在会话中定制」按钮给出同款开场白 |
+
+安全白名单：`~/.sunshinex/` 整体写保护，白名单面放行 Agent 按你的请求直接代为维护——`prompts/**`（提示词槽位覆盖档）与 `sunx/<模板id>/sunx.md`（Sunx 模板），连同技能/子智能体/团队/`AGENTS.md`；应用档（`settings.json`、`mcp.json` 等）与运行数据目录恒只读（见第六节）。
+
 ## 三、目录与文件
 
 **全局级 `~/.sunshinex/`**
@@ -267,6 +308,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 ├── plugins/<id>/               # 用户级插件（plugin.json + 资源；同 id 遮蔽内置，见 6.4）
 ├── agents/<id>/agent.md        # 全局子智能体（frontmatter 可选 enabled，缺省开；见 5.3）
 ├── teams/<id>/team.md          # 全局预定义团队（frontmatter name/description/members/lead/enabled，正文=章程；项目级同名遮蔽，见 5.6）
+├── prompts/<槽位>.md           # 提示词槽位覆盖档（见第二节「提示词策略」）
 ├── AGENTS.md                   # 个人全局约定，跨所有项目生效（对标 ~/.claude/CLAUDE.md）
 ├── skills/<id>/SKILL.md        # 全局技能，跨项目共享
 └── projects/<工作区>/data/     # 各项目的运行时数据（按启动目录自动隔离）
@@ -298,6 +340,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 │   ├── mcp.json                # 项目级 MCP 服务器登记（同名遮蔽全局；首次装载过批准阀；可提交入库共享）
 │   ├── skills/<id>/SKILL.md    # 项目技能（原生项目技能根；.agents/.claude/.codex/.cursor 同形兼容根也装载）
 │   ├── agents/<id>/agent.md    # 项目子智能体（唯一项目落位；见 5.3）
+│   ├── prompts/<槽位>.md       # 项目级提示词槽位覆盖档（遮蔽全局；见第二节「提示词策略」）
 │   └── teams/<id>/team.md      # 项目预定义团队（frontmatter name/description/members/lead/enabled，正文=章程；同名遮蔽全局，见 5.6）
 └── （历史旧位置 <项目>/agents/ 的子智能体条目在首次装载/列举时一次性自动迁入 .sunshinex/agents/）
 ```
@@ -306,7 +349,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 - 技能生效顺序：项目级 > 全局级 > 学习级（沉淀产物垫底）。
 - 文件读取缺省全盘开放；写入信任项目根与已登记信任目录，越界写走审批或拒绝（详见第六节）。
 
-**配置实时同步（serve/GUI）**：`sunshinex serve` 运行期间监听全局 `~/.sunshinex/`（settings.json / mcp.json / agents / plugins）与各活跃项目的 `.sunshinex/`（settings / mcp / skills / agents）及 `.agents/.claude/.codex` 兼容技能根的 skills/；文件改动（手编、CLI 写、另一窗口 GUI 写）经 300ms 防抖合并后以 WS `config-changed` 帧广播，打开中的设置页自动刷新（≤1s）；daemon 自身的结构化写做回环抑制，不产生多余刷新。CLI 与 TUI 是一次性进程不做监听——它们写盘后由 GUI 跟上，GUI 写后 CLI / TUI 下次读盘即见。settings.json 变更额外触发模型层热重载（providers 清单原地换芯，新任务即刻按新配置装配）。监听不可用（网络盘 / 权限）时降级为打开页面即读，功能不阻塞。
+**配置实时同步（serve/GUI）**：`sunshinex serve` 运行期间监听全局 `~/.sunshinex/`（settings.json / mcp.json / agents / plugins / teams / prompts）与各活跃项目的 `.sunshinex/`（settings / mcp / skills / agents / teams / prompts）及 `.agents/.claude/.codex` 兼容技能根的 skills/；文件改动（手编、CLI 写、另一窗口 GUI 写）经 300ms 防抖合并后以 WS `config-changed` 帧广播，打开中的设置页自动刷新（≤1s）；daemon 自身的结构化写做回环抑制，不产生多余刷新。CLI 与 TUI 是一次性进程不做监听——它们写盘后由 GUI 跟上，GUI 写后 CLI / TUI 下次读盘即见。settings.json 变更额外触发模型层热重载（providers 清单原地换芯，新任务即刻按新配置装配）。监听不可用（网络盘 / 权限）时降级为打开页面即读，功能不阻塞。
 
 ## 四、基本用法
 

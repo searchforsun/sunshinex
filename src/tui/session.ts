@@ -983,7 +983,8 @@ export class SessionController {
     }
     if (cmd === '/init') {
       // Claude Code /init 同款模型驱动：发起真实分析任务，模型自行 read/ls/grep 感知代码库并 write 生成/完善 AGENTS.md；
-      // 写盘经安全链（manual 模式经 asker 审批），装载走 ContextLoader 每轮 assemble 从磁盘读取，写盘即对后续轮次生效
+      // 写盘经安全链（manual 模式经 asker 审批）；AGENTS.md 属会话开始冻结快照，assemble 不逐轮读盘——
+      // 写盘后由下方 reloadContext() 刷新快照对新内容生效（中途其余改盘保持冻结，见任务收束块注释）
       if (this.state.status !== 'idle') {
         this.pushNotice(t('A task is running; /init unavailable now', '当前有任务进行中，暂不能执行 /init'), 'warn');
         return;
