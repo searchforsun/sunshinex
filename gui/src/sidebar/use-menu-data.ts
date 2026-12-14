@@ -24,7 +24,7 @@ interface MenuDataConn {
 type HostState = 'ready' | 'idle' | 'connecting' | 'error';
 type RecentRow = SessionRow & { root: string; slug: string };
 
-export interface MenuData {
+interface MenuData {
   rows: WorkspaceRow[] | null;
   branchByRoot: Record<string, string>;
   setBranchByRoot: Dispatch<SetStateAction<Record<string, string>>>;

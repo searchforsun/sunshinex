@@ -151,7 +151,7 @@ export function CollapsibleBubble({ text, render, header, maxHeight = BUBBLE_MAX
 /** 通道群聊来源前缀（router ⑫ 注入英文单语 `[From 名字 (用户id)]: <正文>`;历史中文形态一并
  *  容忍）→ {from,userId?,text}：气泡上方显示「平台图标 + 发送者名」（2026-11-25 用户裁定
  *  「不用显示成蓝色,不可跳转;hover 显示用户 id,右侧复制按钮」）;单聊不注入前缀=null */
-export function channelFromOf(md: string): { from: string; userId?: string; text: string } | null {
+function channelFromOf(md: string): { from: string; userId?: string; text: string } | null {
   const head = /^\s*\[(?:From|来自)\s+([\s\S]*?)\]\s*[:：]\s*/.exec(md);
   if (head === null) return null;
   const inner = head[1]!.trim();
