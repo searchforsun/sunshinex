@@ -1,13 +1,13 @@
 /** 思考强度档位(G14.14 共享):滑动块七档与 daemon effort 白名单(EFFORT_ORDER)一一对应。
  *  2026-12-14 用户裁定:全序七档上滑杆(minimal/xhigh 本就是兼容端点的适配档)——底部=none
  *  (reasoning_effort:"none",端点真关思考,不支持时适配器逐档回退) */
-const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+export const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 import type { CSSProperties } from 'react';
 import { t } from './i18n';
 
 /** 档位显示名（协议值恒发英文——daemon effort 白名单;此处只管显示面）。
  *  2026-12-14 用户裁定「关闭/最低/低/中/高/超高/最高,不要极简这类量词」 */
-const EFFORT_LABELS: Partial<Record<string, { en: string; zh: string }>> = {
+export const EFFORT_LABELS: Record<(typeof EFFORTS)[number], { en: string; zh: string }> = {
   none: { en: 'Off', zh: '关闭' },
   minimal: { en: 'Minimal', zh: '最低' },
   low: { en: 'Low', zh: '低' },
@@ -19,7 +19,7 @@ const EFFORT_LABELS: Partial<Record<string, { en: string; zh: string }>> = {
 
 /** 档位显示名单点（滑杆刻度与强度徽标共用）：调用期求值 t()——语言热切换即生效;未知值回显原串 */
 export function effortLabel(v: string): string {
-  const pair = EFFORT_LABELS[v];
+  const pair = (EFFORT_LABELS as Partial<Record<string, { en: string; zh: string }>>)[v];
   return pair === undefined ? v : t(pair.en, pair.zh);
 }
 

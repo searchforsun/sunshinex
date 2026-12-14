@@ -20,7 +20,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { userTeamsDir } from '../config/data-dir';
 import { isValidTeamId, parseTeamFrontmatter } from '../harness/teams';
-import { ROLE_PRESETS } from '../harness/subagent';
+import { ROLE_PRESETS } from '../harness/agent-defs';
 import { AGENT_ID_RE, listAgents, patchEnabledLine } from './agents';
 import { CatalogWriteError, notifyCatalogWrite, requireProjectRoot, writeJsonAtomic } from './io';
 import type { Listing, Scope } from './types';

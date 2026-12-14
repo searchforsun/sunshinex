@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import type { IntervalHistogram } from 'node:perf_hooks';
 import { randomUuid } from '../ids';
+import { isWithin } from '../paths';
 import { ModelAdapter, parseEffort } from '../model/adapter';
 import { handleTranscribeRequest } from './transcribe';
 import type { Result } from '../result';
@@ -1647,7 +1648,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       return;
     }
     const target = path.normalize(path.join(this.staticRoot, rel));
-    if (target !== this.staticRoot && !target.startsWith(this.staticRoot + path.sep)) {
+    if (!isWithin(this.staticRoot, target)) {
       this.send(res, 404, { error: 'not found', hint: GUI_ASSETS_HINT });
       return;
     }

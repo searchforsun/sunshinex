@@ -62,6 +62,7 @@ src/
   runtime.ts          # 运行时装配根（buildHarness 单点；CLI/TUI/GUI 三面共用）
   paths.ts            # 路径工具单点（isWithin 子树判界，§13）
   textmatch.ts        # 文本匹配原语单点（escapeRegExp/globToRegex）
+  frontmatter.ts      # 简易 YAML frontmatter 词法叶（skills/agent-defs 共用）
   rate-guard.ts       # 发送方滑动窗限流闸单点（RateGuard 60s/5 条——sunx 对等与团队消息共用；逃生通道由调用方豁免/写进错误）
   slug.ts             # slug 折叠单点（ASCII 小写折叠）
   ids.ts              # 统一随机标识单点（2026-12-08 裁定「前缀_UUIDv4」——newId(prefix)/randomUuid，主仓+GUI 两侧共引；实体/nonce 全走此，密钥与名字类除外）
@@ -71,7 +72,7 @@ src/
   warning-filter.ts   # node:sqlite ExperimentalWarning 定点过滤（入口首 import；拒全局静音）
   config.ts           # SUNSHINE.md 解析器
   catalog/            # 设置存储结构化单点（providers/agents/teams/plugins/mcp/skills/approvals/permissions/sunx 模板读写面 + watch；两级合并读 + 结构化写，CLI/TUI/serve 共用）
-  config/             # settings.ts 两级装载、root-scheme（ssh:// root 谓词单点）、data-dir（sunxDomainDir/channelsContainerDir/daemonStateRoot 等域目录单点）、channels 键解析、agent-teams/permissions/providers/termination/memory/plugins/image-history
+  config/             # settings.ts 两级装载、root-scheme（ssh:// root 谓词单点）、data-dir（sunxDomainDir/channelsContainerDir/daemonStateRoot 等域目录单点）、channels/channels-schema 键解析、effort/request-params/permission-rules/mcp-parse 校验词法叶、agent-teams/permissions/providers/termination/memory/plugins/image-history
   tui/                # 交互式终端（ink + React）：session 会话控制器、tui-loop/tail-rewrite 渲染循环、components/、markdown/md-ansi/md-theme/highlight 呈现、session-snapshots、ui-state-disk（§12 分层）、clipboard-image（Ctrl+V 贴图）、selfcheck-smoke
   harness/
     index.ts          # Harness 门面（生产主链唯一入口=KernelRuntime.runTask→Loop 模板）
@@ -106,7 +107,7 @@ src/
   delegation/         # 委派投影（spawn/后台/graph 节点统一生命周期，TUI/GUI 同源）
   session/            # 会话内核：kernel.ts（applyEvent 纯 reducer）、journal.ts（会话档持久化单点：v3 段级行，jsonl 逐字节权威 + transcript.md 镜像 + INDEX.md）、seglog.ts、runtime.ts（TUI/GUI 共用）、wake.ts/timer.ts/wake-host.ts（bg-wake 唤醒与定时）
   serve/              # GUI daemon：HTTP+WS 控制面（恒回环）、静态资源、PTY 中继、catalog 配置热载；schedules/（daemon 级定时任务引擎：落点三种=项目建席/SUNX/通道，schedules.json 落 userConfigDir）；channels/（IM 通道域：飞书·Telegram 适配、绑定会话双向收发+扫码快建（quickcreate），落 channelsDir 独立容器）；remote/（SSH 远程工作区子包：connection-pool 连接池/deployer 部署器+远程 node 自动安装/launcher/protocol-session sunx-remote 帧协议/handlers+server 运维面/host-store 主机档/backend-factory（经 config/root-scheme 分派 ssh:// root）/testkit）；expose.ts（手机远程访问：cloudflared 快速隧道 + 自定义域名命名隧道（customHost/customToken 永久链接）+ 长期 token 单消费槽，expose-state.json 落 daemonStateRoot）；sunx-groups.ts/sunx-peers.ts（群组域与对等投递：群存储+房间折叠/跨 Sunx 消息）、boot sunx 舰队活跃扫（容器全域 activate:false 后台开座——中断恢复轮/会话内定时唤醒免点击自动执行，归档域跳过）、workspace-registry.ts（/workspace 候选面）；/sunx 域路由（sessionKind 'sunx'）；retention/cache 清扫面
-  storage/            # 本地 JSON 存储底座；archive.ts（归档读写单点）
+  storage/            # 本地 JSON 存储底座；archive.ts（归档读写单点）；atomic.ts（同目录 tmp+rename 原子写原语单点）
 gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）；@ 面板词法/调色板层（mention-lexer/mention-palette/ref-palette）与中性组件 components/（entity-ref、persisted-registry、use-chat-ref-entries、use-session-picks、welcome-logo）
 shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；壳与主仓零编译期耦合）
 plugins/             # 插件工作区根（内置插件 plugin.json + schema 校验；用户级根 ~/.sunshinex/plugins/；指南 docs/PLUGIN-DEV.md）
@@ -146,17 +147,18 @@ SUNSHINE.md          # 项目业务配置
 | sqlite-vec | KB 向量后端（`SUNSHINEX_KB_BACKEND=sqlite-vec`），收敛于 store 接缝 | local-json 缺省回退，禁静默切换 |
 | markdown-it | Markdown→IR，唯一消费=markdansi 表格网格回路 | IR 稳定，换解析实现不动渲染层 |
 | markdansi | Markdown→ANSI 渲染，收敛于 `tui/md-ansi.ts` 单点出口 | renderMd 接缝稳定，替换不动渲染分流 |
-| cli-table3 | 表格框线渲染，收敛于 `tui/markdown.ts` | 降级原文行 |
+| cli-table3 | 表格框线渲染，收敛于 `tui/markdown.ts` 与 `cli/commands/` 列表命令（agents/mcp/plugins/providers/skills） | 降级原文行 |
 | highlight.js | 围栏代码块高亮，收敛于 `tui/highlight.ts` | `HiSpan` 接口稳定，替换不动渲染层 |
 | katex + remark-math + rehype-katex（GUI） | 数学公式渲染管线，收敛于 `gui/src/pages/chat/md-render.tsx` 插件单点 | 公式回落原文（不阻断正文渲染） |
 | unified 管线件（GUI）：remark-parse / remark-rehype / rehype-raw / rehype-sanitize / hast-util-to-jsx-runtime | markdown→hast→JSX 直拼管线（流式渲染面），收敛于 `md-render.tsx` 单点 | 回退 react-markdown 封装面 |
-| vscode-icons-js + @iconify-json/vscode-icons（GUI） | 文件树/工具行文件图标（离线 SVG 内联），收敛于 `gui/src/file-icon.tsx` | 回落缺省文件图标 |
+| vscode-icons-js + @iconify-json/vscode-icons（GUI） | 文件树/工具行文件图标（离线 SVG 内联），收敛于 `gui/src/file-icon.tsx`（含 `ChatTopbar` 图标集消费） | 回落缺省文件图标 |
 | mermaid（GUI） | 会话流围栏图渲染，收敛于 `gui/src/Mermaid.tsx` | 回落原文 |
 | @deepseek-ai/node-addon-landlock-run | exec 内核级写围栏（Linux-only），收敛于 `security/landlock.ts`；缺失/不支持静默降级不阻断 | `SUNSHINEX_SANDBOX=off` 回 JS 检查 |
-| ws | daemon WS 服务面，收敛于 `serve/daemon.ts` | 退 HTTP 快照轮询（路径已在） |
+| ws | daemon WS 服务面，收敛于 `serve/daemon-ws.ts` + `serve/cdp-facade.ts` | 退 HTTP 快照轮询（路径已在） |
 | node-pty | 终端标签 PTY 宿主，收敛于 `serve/pty.ts`（原生模块） | 终端降级不可用提示 |
 | @xyflow/react + @dagrejs/dagre | 团队编排图，收敛于 `gui/src/tabs/TaskDag.tsx` | 降级任务列表；布局接缝 `layoutTaskDag` 纯函数 |
 | @playwright/mcp | browser-use 插件的浏览器 MCP server（钉版，插件目录开发依赖非主仓依赖；esbuild 内联单宿主束 host.js=manifest 启动入口） | 插件不启用即零依赖面 |
+| @larksuiteoapi/node-sdk | 飞书 IM 通道官方 SDK（WS 长连接事件 + HTTP 回复），收敛于 `serve/channels/adapters/feishu.ts` 动态 import | 飞书通道未启用零加载；回退自定义 HTTP 轮询/回调适配器 |
 | ssh2 | SSH 远程执行通道（远程工作区唯一新增运行时依赖，2026-12-05 候选池转正：维护活跃 / 类型完善 @types/ssh2 / 许可证 BSD-2），收敛于 `serve/remote/`（连接池/sunx-remote 帧协议/部署器/HTTP 运维面）+ `security/ssh-sandbox.ts`（SshBackend 兑现 ToolBackend ssh 预留位）；仅远程工作区面消费——回环绑定与 token 体系零变化、远程零网络监听 | 原生 ssh 命令包装 |
 
 远程 server bundle 打包件 esbuild 与 ssh2 类型件 @types/ssh2 仅 devDependencies（esbuild 收敛于 `scripts/bundle-remote-server.mjs` 单文件打包；壳束同款已登记 §12）。
@@ -302,7 +304,7 @@ GUI 规划选型唯一登记于 §12 组件选型表，不在此重复。
 「一份代码、三平台可部署」：Windows / macOS / Linux（Node ≥ 22.9）；命令执行以 POSIX sh 为基线，Windows 经 Git Bash 原生支持。机制细节见 docs/PLATFORM.md，本节只留编码强制的工程约束。
 
 - 版本下限 Node ≥ 22.9（engines 为准），实测基线 22 LTS 与 24.x
-- 路径一律 `path.join/resolve/relative` 禁手拼分隔符；子树包含判定一律走 `isWithin`（`src/paths.ts`）；命令执行收敛 `ProcessSandbox` 单点，平台分支只允许在该文件（登记例外：skills-install 浅克隆 / worktree.execGit / serve/session-changes 的参数数组 git 直调，与 `serve/pty.ts` PTY 接缝）；pnpm scripts 零 shell 语法依赖（仅 `&&`）；glob 匹配与产物统一 `/` 分隔
+- 路径一律 `path.join/resolve/relative` 禁手拼分隔符；子树包含判定一律走 `isWithin`（`src/paths.ts`）；命令执行收敛 `ProcessSandbox` 单点，平台分支只允许在该文件（登记例外见 `docs/PLATFORM.md` 子进程执行收敛面：工具型 git 直调、`serve/pty.ts` PTY 接缝与宿主侧生命周期/外设托管面）；pnpm scripts 零 shell 语法依赖（仅 `&&`）；glob 匹配与产物统一 `/` 分隔
 - 机器强制：CI 矩阵 ubuntu+windows × Node 22/24（fail-fast: false）；`.gitattributes`+`.editorconfig` 双管 LF 契约；子进程统一 `spawn(ComSpec, ['/c', cmd, ...])`，不用 `shell: true` 与 `args` 并用（DEP0190）
 - Landlock exec 写围栏 Linux-only（内核 ABI 探测），macOS/Windows 为 host 口径（ask 兜底）；隔离三态 `landlock | container | host`，auto 探测、selfcheck 上屏；`SUNSHINEX_SANDBOX=off` 一键关
 - 新增平台相关行为须在本节登记差异与结论，并同步复核 docs/PLATFORM.md

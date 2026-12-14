@@ -22,7 +22,7 @@
  * （Reconnect/pingLoop）,stop() = ws.close() 主动退场。
  */
 import { CHANNEL_MAX_TEXT_LENGTH } from '../model';
-import { ChannelAdapterError } from './types';
+import { ChannelAdapterError } from './error';
 import type { AdapterDeps, ChannelAdapter, ChannelPermissionRow, ChatRef } from './types';
 import type { ChannelConfig, DeliveryCaps, InboundMessage, OutboundMessage } from '../model';
 

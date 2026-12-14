@@ -10,6 +10,7 @@ import { ModalField } from '../components/modal-shell';
 import { SecretInput, Select } from '../components/controls';
 import { useAutoToast } from '../use-auto-toast';
 import { useDragSort } from '../use-drag-sort';
+import { EFFORTS, EFFORT_LABELS, effortLabel } from '../effort-slider';
 import { sanitizeRequestParams } from '../../../src/model/request-params';
 import type { ProviderEntry, ProviderEntryModel, ProviderModelTestResult, ProviderOpInput, SettingsView } from '../connection';
 
@@ -63,13 +64,11 @@ export interface ProvidersPaneConn extends SettingsFormConn {
   testProviderModel(name: string, model: string): Promise<ProviderModelTestResult>;
 }
 
-/** models 行 effort/tier 闭集(单源:请求参数卡选项与模型行 Select 共用;daemon 语义键同域) */
-const MODEL_EFFORTS: readonly string[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+/** models 行 tier 闭集(effort 闭集与双语标签复用 effort-slider 单源 EFFORTS/EFFORT_LABELS) */
 const MODEL_TIERS: readonly string[] = ['small', 'medium', 'large'];
-/* 档位/强度双语对(2026-10-30 用户澄清「label 走 i18n,不是改成中文」):l/lz 双语对形态——
+/* 档位双语对(2026-10-30 用户澄清「label 走 i18n,不是改成中文」):l/lz 双语对形态——
  *  请求参数卡字段走 lz 管线(renderControl 渲染期 t 求值),模型行 Select 渲染期 t() 求值;
- *  值本身(none/medium/small 等语义键)不随语言变 */
-const EFFORT_PAIRS: Record<string, { en: string; zh: string }> = { none: { en: 'Off', zh: '关闭' }, minimal: { en: 'Off', zh: '最低' }, low: { en: 'Low', zh: '低' }, medium: { en: 'Medium', zh: '中' }, high: { en: 'High', zh: '高' }, xhigh: { en: 'XHigh', zh: '超高' }, max: { en: 'Max', zh: '最高' } };
+ *  值本身(small/medium/large 等语义键)不随语言变 */
 const TIER_PAIRS: Record<string, { en: string; zh: string }> = { small: { en: 'Small', zh: '小' }, medium: { en: 'Medium', zh: '中' }, large: { en: 'Large', zh: '大' } };
 
 /** 请求参数卡(SettingsForm 复用):仅 tier/effort 两闭集下拉(spec §15);键名与 daemon
@@ -90,7 +89,7 @@ const PROVIDERS_PANE: SettingsPaneDef = {
         {
           key: 'reasoningEffort',
           control: 'select',
-          options: MODEL_EFFORTS.map((v) => ({ v, l: EFFORT_PAIRS[v].en, lz: EFFORT_PAIRS[v].zh })),
+          options: EFFORTS.map((v) => ({ v, l: EFFORT_LABELS[v].en, lz: EFFORT_LABELS[v].zh })),
         },
       ],
     },
@@ -654,7 +653,7 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
             <Select
               ariaLabel={t('Default reasoning effort', '默认思考强度')}
               value={modelForm.reasoningEffort}
-              options={[{ v: '', l: t('Default', '默认') }, ...MODEL_EFFORTS.map((v) => ({ v, l: t(EFFORT_PAIRS[v].en, EFFORT_PAIRS[v].zh) }))]}
+              options={[{ v: '', l: t('Default', '默认') }, ...EFFORTS.map((v) => ({ v, l: effortLabel(v) }))]}
               onChange={(v) => setModelForm({ ...modelForm, reasoningEffort: v })}
             />
           </ModalField>

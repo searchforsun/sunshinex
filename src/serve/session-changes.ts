@@ -2,6 +2,7 @@ import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Result, ok, fail } from '../result';
+import { isWithin } from '../paths';
 import type { ChangeFile } from '../types';
 import { remoteChannelOf, remoteJoin, remoteWithin, shellSafeArg, shq } from './remote-route';
 import { remoteRootPathStrict } from '../config/root-scheme';
@@ -334,7 +335,7 @@ function safeRels(root: string, paths: readonly string[]): Result<string[]> {
   const out: string[] = [];
   for (const p of paths) {
     const abs = path.resolve(root, p);
-    if (abs !== base && !abs.startsWith(base + path.sep)) return fail('CHANGES_PATH', `path outside workspace: ${p}`);
+    if (!isWithin(base, abs)) return fail('CHANGES_PATH', `path outside workspace: ${p}`);
     out.push(path.relative(base, abs).replaceAll(path.sep, '/'));
   }
   return ok(out);

@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ContextItem, ToolBackend } from '../../types';
 import { userConfigDir } from '../../config/env';
-import { writeJsonAtomic } from '../../catalog/io';
+import { writeJsonAtomic } from '../../storage/atomic';
 import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /**

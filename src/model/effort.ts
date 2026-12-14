@@ -1,17 +1,11 @@
-/** 思考强度（effort）档位原语：档序/解析/降级序列/不支持识别——自 adapter.ts 纯搬移（H4 拆件）。
- *  叶子模块（仅依赖 src/types.ts）：config/providers.ts 经此直取（消 J5 的 config→adapter 耦合点）；
- *  adapter.ts 对本件公开符号按原路径再导出，既有 './adapter' 导入点零改动 */
+/** 思考强度（effort）档位原语：档序与解析下沉 config/effort 单点（消除 config↔model 反向依赖），
+ *  本件保留模型适配面降级序列与不支持探测，原路径再导出保既有消费方零改动 */
 import type { ReasoningEffort } from '../types';
+import { EFFORT_ORDER, parseEffort } from '../config/effort';
 
-/** 思考强度（OpenAI 兼容 reasoning_effort 请求参数）：请求级字段、不进提示词，前缀缓存零影响；类型本体登记 src/types.ts */
-export const EFFORT_ORDER: readonly ReasoningEffort[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+export { EFFORT_ORDER, parseEffort };
+
 const EFFORT_LOW_INDEX = EFFORT_ORDER.indexOf('low');
-
-/** 解析思考强度档位：大小写不敏感；非法/空值回 undefined（配置缺省态，不生效） */
-export function parseEffort(v: string | undefined | null): ReasoningEffort | undefined {
-  const t = (v ?? '').trim().toLowerCase() as ReasoningEffort;
-  return (EFFORT_ORDER as readonly string[]).includes(t) ? t : undefined;
-}
 
 /** effort 降级序列（端点不支持该参数时的逐档回退）：不高于 low 的请求向上逐档试到 max；高于 low 的向下逐档试到 low */
 export function buildFallbackSequence(requested: ReasoningEffort): ReasoningEffort[] {

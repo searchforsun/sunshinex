@@ -1,6 +1,7 @@
-/** 子智能体执行单元（单一权威）：定义解析（目录注册制 agents/{id}/agent.md + 预设四角色 + 内联临时）→
- * fork 组装（seedHistory = 主链快照 + 角色行/任务行，行号与 action 词汇对齐 graph 先例）→ 执行 → 终态一行回写。
- * 前缀缓存纪律：定义装配期一次性加载 fail-fast、运行期零增删（同 skills/MCP 纪律）；文案恒英文单语（角色行/工具 description 直接进模型） */
+/** 子智能体执行单元（单一权威）：fork 组装（seedHistory = 主链快照 + 角色行/任务行，行号与 action 词汇对齐 graph 先例）→ 执行 → 终态一行回写。
+ *  静态定义/落位/解析原语（ROLE_PRESETS/parseAgentFrontmatter/agentsDir/migrateLegacyAgentsOnce/listAgentDefs）
+ *  已下沉 agent-defs 叶（Q 环解：消除 catalog/agents↔harness/subagent 与 subagent↔reactor↔context/index 环），原路径再导出。
+ *  前缀缓存纪律：定义装配期一次性加载 fail-fast、运行期零增删（同 skills/MCP 纪律）；文案恒英文单语（角色行/工具 description 直接进模型） */
 import * as fs from 'fs';
 import * as path from 'path';
 import { AgentRole, ModelTier, OutputStyle, SessionEvent, SessionKind, SubagentSpawnInput } from '../types';
@@ -9,8 +10,13 @@ import { Reactor, StepRecord } from './reactor';
 import { CodedToolError, RegisteredTool, ToolRegistry, jsonAbsent } from './tools';
 import { createWorktree, isRepo, removeWorktree, subagentTreeName } from './worktree';
 import { dataDirReal } from '../config/data-dir';
-import { agentsDir, listAgents, migrateLegacyAgentsOnce } from '../catalog/agents';
-import type { AgentEntry } from '../catalog/agents';
+import {
+  ROLE_PRESETS,
+  parseAgentFrontmatter,
+  agentsDir,
+  migrateLegacyAgentsOnce,
+  listAgentDefs,
+} from './agent-defs';
 import { SafetyChain } from './security/chain';
 import { ContextManager } from './context';
 import type { StorageAdapter } from '../storage/adapter';
@@ -22,17 +28,10 @@ import { TaskRegistry, WAKE_HINT, wakeHintGate } from './tasks';
 import { FORK_CATALOG_LOAD_EXCLUDED, FORK_EXCLUDED_TOOLS, SUNX_ORCHESTRATION_TOOLS } from './tools/taskboard-tools';
 import { makeTaskWaitTool } from './tools/task-wait';
 import { makeAskQuestionTool } from './tools/builtin';
-import { parseFrontmatterKV } from './skills';
 import type { ModelAdapter, ModelRouter } from '../model/adapter';
 import type { AskUserSeam } from '../types';
 
-/** 四角色任务框定（多角色子智能体 预设：只做框定与档位建议，不新增模型通道）；label/framing 恒英文单语（角色行直接进 fork 提示词） */
-export const ROLE_PRESETS: Record<AgentRole, { label: string; framing: string }> = {
-  planner: { label: 'Planner', framing: 'requirement breakdown, solution and plan' },
-  developer: { label: 'Developer', framing: 'code implementation, refactoring' },
-  tester: { label: 'Tester', framing: 'test case generation, execution and reporting' },
-  reviewer: { label: 'Reviewer', framing: 'convention, logic and security review' },
-};
+export { ROLE_PRESETS, parseAgentFrontmatter, listAgentDefs };
 
 /** 角色预设取值（英文单语）：保留函数形态作为统一入口，防调用点散读 ROLE_PRESETS */
 export function rolePreset(role: AgentRole): { label: string; framing: string } {
@@ -63,21 +62,6 @@ interface AgentDef {
   /** 执行体路由声明（P2 spec §5）：frontmatter `executor: internal-team | external-cli`——internal-team =
    *  spawn 该角色时建长驻 teammate 而非 fork；缺省（含内建预设）undefined = 普通 fork */
   executor?: 'internal-team' | 'external-cli';
-}
-
-const FRONTMATTER = /^---\s*\n([\s\S]*?)\n---/;
-
-/** 解析 agent.md 的简易 frontmatter（词法单点 skills.parseFrontmatterKV；本处只保留严格策略：
- *  无 frontmatter 块或缺 name 即 fail-fast——注册制物料缺关键字段不得静默降级）。
- *  enabled（启停声明，catalog 读面/设置视图消费）：缺省 true，仅字面 'false' 为 false；
- *  本解析只透出字段、throw 纪律零变——装载面按 enabled 剔除已收口（Task 7：装配期静默剔除不进注册表） */
-export function parseAgentFrontmatter(md: string): { name: string; description: string; version: string; body: string; memory: boolean; enabled: boolean; isolation?: 'worktree'; executor?: 'internal-team' | 'external-cli' } {
-  const m = FRONTMATTER.exec(md);
-  if (!m) throw new Error('agent.md missing frontmatter');
-  const out: Record<string, string> = { name: '', description: '', version: '0.1.0', ...parseFrontmatterKV(md) };
-  if (!out.name) throw new Error('agent.md frontmatter missing name');
-  const executor = out.executor === 'internal-team' || out.executor === 'external-cli' ? out.executor : undefined;
-  return { name: out.name, description: out.description, version: out.version, body: md.slice(m[0].length).trim(), memory: out.memory === 'true', enabled: out.enabled !== 'false', ...(out.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}), ...(executor !== undefined ? { executor } : {}) };
 }
 
 /** 注册表：四角色内建注册 + agents/{id}/agent.md 装配期一次性加载（fail-fast，运行期零增删）。
@@ -138,74 +122,6 @@ export class AgentRegistry {
   has(id: string): boolean {
     return this.builtins.has(id) || this.defs.has(id);
   }
-}
-
-/* ---------- 两级宽容视图（G8c T5 设置端点消费面；Task 7 起为 catalog listAgents 薄委托，不经 Registry） ---------- */
-
-/** agents 清单展示条目（loadAgentsView 产物）：与 AgentDef 同字段面的只读投影 + 来源/遮蔽标记 + 正文预览。
- *  形状是 /settings/agents 应答契约（daemon ㉜ 逐字节钉死）。Task 27.5 富化落地（控制器 T23/T26 评审
- *  裁定的 REST 改面——Task 23 预留位）：enabled 键透出（GUI AgentsPane 启停开关的 gating 字段，恒在
- *  场布尔——enabled 缺省 true 由本视图显式化）；version/dir 仍不透出（GUI 零消费面） */
-export interface AgentEntryView {
-  readonly id: string;
-  readonly name: string;
-  readonly description?: string;
-  readonly memory?: boolean;
-  readonly isolation?: string;
-  readonly executor?: string;
-  /** 启停声明（frontmatter enabled 行，catalog AgentEntry.meta.enabled 直映）：false 行照列
-   *  （T5 裁定——启停是写面/视图操作，运行期剔除属装配面职责）；恒布尔在场 = GUI gating 契约
-   *  （缺键=旧 daemon 未富化，开关不渲染） */
-  readonly enabled: boolean;
-  /** 条目来源层级：project = 项目新家 <root>/.sunshinex/agents/；global = <globalDir>/agents/ */
-  readonly source: 'project' | 'global';
-  /** true = 被更高优先同 id 遮蔽（全局条目保留展示、运行期不生效）；项目条目（生效版）恒 false */
-  readonly shadowed: boolean;
-  /** frontmatter 之后正文前 200 字符（预览载荷防长正文击穿设置面板） */
-  readonly bodyPreview: string;
-}
-
-/** 宽容清单产物：生效+被遮蔽全量行 + 逐文件告警（畸形/读失败不抛死，路径入 warnings——告警词法由 catalog 单点承载） */
-export interface AgentsView {
-  readonly entries: AgentEntryView[];
-  readonly warnings: string[];
-}
-
-/** 两级 agents 目录宽容清单（G8c 两级起手、Task 7 收口为 catalog 薄委托）：扫描/解析/告警/遮蔽词法
- *  全部收口 catalog listAgents 单点（本函数零 fs 零解析——两面对账不漂移），只做两件映射：
- *  ①形状映射 AgentEntry→AgentEntryView（scope→source；description/memory/isolation/executor 可选键按需
- *  透出，空/假值省键；enabled 恒在场布尔直映 catalog——Task 27.5 富化，控制器 T23/T26 评审裁定的
- *  REST 改面）；②排序映射（catalog 层序=装载序全局先，视图序=项目新家
- *  先、全局殿后——「生效视图优先」的既有契约）。
- *  遮蔽标注单点化：catalog listAgents 自身按装载序（global→新家 last-wins）给被撞全局行标 shadowed
- *  （项目撞全局行 catalog 照列且生效，全局行降 shadowed）。
- *  enabled:false 照列（启停是写面/视图操作，运行时剔除属装配面职责）。畸形文件入 warnings 不抛死。
- *  纯函数零状态，不经 Registry */
-export function loadAgentsView(projectRoot: string, globalDir: string): AgentsView {
-  const full = listAgents(projectRoot, globalDir);
-  /** 形状映射单点：catalog 条目 → 视图行（可选键按需省键，应答字节面与委托前逐字节同形；
-   *  Task 27.5 富化：enabled 恒在场布尔直映 catalog——条目已在手，零二次扫盘） */
-  const toRow = (e: AgentEntry, shadowed: boolean): AgentEntryView => ({
-    id: e.id,
-    name: e.meta.name,
-    ...(e.meta.description ? { description: e.meta.description } : {}),
-    ...(e.meta.memory ? { memory: true } : {}),
-    ...(e.meta.isolation !== undefined ? { isolation: e.meta.isolation } : {}),
-    ...(e.meta.executor !== undefined ? { executor: e.meta.executor } : {}),
-    enabled: e.meta.enabled,
-    source: e.scope,
-    shadowed,
-    bodyPreview: e.bodyPreview,
-  });
-  const projects = full.entries.filter((e) => e.scope === 'project');
-  const globals = full.entries.filter((e) => e.scope === 'global');
-  return {
-    entries: [
-      ...projects.map((e) => toRow(e, e.shadowed)),
-      ...globals.map((e) => toRow(e, e.shadowed)), // 全局行 shadowed 由 catalog 单点标注（项目撞名覆盖）
-    ],
-    warnings: full.warnings,
-  };
 }
 
 /** 可选点入参归一单点：两病同收——①模型按 schema「null」描述把字面量当字符串传（agent_id:"null" 等），
@@ -933,35 +849,4 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
       return { exitCode: 0, stdout: `${started.taskId} started in background — ${started.name} (output: ${started.outputFilePath})${started.wakeHint ?? ''}`, stderr: '', timedOut: false };
     },
   };
-}
-
-/** agents 宽容清单（spec 2026-11-04 §2.1 agents 清单数据源）：内置四角色恒在 + 两级目录逐条宽容扫描
- *  （坏档跳过不抛，与 Registry fail-fast 有意不同——快照装配面尽力而为）；目录级间就近遮蔽项目胜、
- *  enabled:false 剔除；内建 id 不可被目录条目遮蔽（评审裁定对齐 AgentRegistry.resolve 现状语义：
- *  内建恒胜是 spawn 面运行期真相，索引/卡面须如实承诺——撞名目录条目跳过不 set、不标遮蔽） */
-export function listAgentDefs(root: string, globalDir?: string): Array<{ id: string; name: string; description: string; framing: string }> {
-  const out = new Map<string, { id: string; name: string; description: string; framing: string }>();
-  for (const role of Object.keys(ROLE_PRESETS) as AgentRole[]) {
-    const p = ROLE_PRESETS[role];
-    out.set(role, { id: role, name: p.label, description: p.framing, framing: p.framing });
-  }
-  const dirs = [agentsDir('global', root, globalDir), agentsDir('project', root, globalDir)];
-  for (const dir of dirs) {
-    if (!fs.existsSync(dir)) continue;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      // 内建 id 保护（hasOwnProperty 防原型链误伤：'constructor' 等非内建条目照走装载面）
-      if (Object.prototype.hasOwnProperty.call(ROLE_PRESETS, entry.name)) continue;
-      const file = path.join(dir, entry.name, 'agent.md');
-      if (!fs.existsSync(file)) continue;
-      try {
-        const meta = parseAgentFrontmatter(fs.readFileSync(file, 'utf8'));
-        if (!meta.enabled) continue;
-        out.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body });
-      } catch {
-        // 单条目坏档：跳过（快照装配面宽容语义）
-      }
-    }
-  }
-  return [...out.values()];
 }

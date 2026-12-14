@@ -60,9 +60,11 @@ import { loadEffectivePlugins } from '../config/plugins';
 // channels Task 9（spec §2/§8.3）：全局档 channels 结构化键读面 loadChannels（全局豁免单点）+
 // 写面 parseChannelsKey 校验单点（serve/channels/model）——形状裁决单点不在此复制
 import { loadChannels } from '../config/channels';
-import { parseChannelsKey } from '../serve/channels/model';
-import type { ChannelConfig } from '../serve/channels/model';
-import { builtinAgentRoles, loadAgentsView, parseAgentFrontmatter } from '../harness/subagent';
+import { parseChannelsKey } from '../config/channels-schema';
+import type { ChannelConfig } from '../config/channels-schema';
+import { builtinAgentRoles } from '../harness/subagent';
+import { parseAgentFrontmatter } from '../harness/agent-defs';
+import { loadAgentsView } from '../catalog/agents';
 
 /** 配置面 HTTP 处理器（D31 分域拆分自 daemon.ts 类）：settings 结构化/raw、mcp 清单/探测/写、
  *  agents 清单/增删/正文、teams、memory/全局规范——daemon 类状态的全部触点收敛于 io 三面

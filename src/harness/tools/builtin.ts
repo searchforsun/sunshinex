@@ -11,7 +11,7 @@ import { Result } from '../../result';
 import { KnowledgeBase } from '../knowledge/index';
 import { SkillsFacade, skillHeader } from '../skills';
 import { formatTeamCard, formatAgentCard, TeamsFacade } from '../teams';
-import { recordSkillUsage } from '../../catalog/skill-usage';
+import { recordSkillUsage } from '../skills/usage';
 import { ReadGuard } from './read-guard';
 import { resolveWebSearchProvider, WebSearchProvider } from './websearch';
 import { ToolOutputArchive, PREVIEW_CHARS, TOOL_OUTPUT_CHAR_LIMIT } from './output-archive';

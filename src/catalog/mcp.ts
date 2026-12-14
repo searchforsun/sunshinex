@@ -8,7 +8,7 @@
  */
 import * as path from 'node:path';
 import { userConfigDir } from '../config/env';
-import { parseMcpJsonFile } from '../config';
+import { parseMcpJsonFile } from '../config/mcp-parse';
 import type { McpServerConfig } from '../types';
 import type { Listing, Scope } from './types';
 import { CatalogWriteError, finishCatalogWrite, readJsoncDoc, readWritableDoc, requireProjectRoot } from './io';

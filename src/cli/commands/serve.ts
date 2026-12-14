@@ -3,9 +3,9 @@ import * as path from 'node:path';
 import { GuiDaemon, LOOPBACK_HOST, assembleGuiModel } from '../../serve/daemon';
 import { buildModel } from '../../runtime';
 import { resolveDataDir } from '../../config/data-dir';
-import { resolveCommandDir } from '../index';
+import type { CliArgs } from '../../entry-shared';
+import { resolveCommandDir } from '../dir-arg';
 import { t } from '../../i18n';
-import type { CliArgs } from '../index';
 
 /** 缺省端口（spec §4.3 鉴权/监听裁定的用户面常量）：--port=N 可覆盖；0 仍为临时端口（测试形态） */
 const SERVE_DEFAULT_PORT = 7788;

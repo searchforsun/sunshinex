@@ -524,3 +524,54 @@ export class McpHost {
     this.conns.set(server, { client, transport, config: cfg });
   }
 }
+
+const PROBE_CONNECT_TIMEOUT_MS = 10_000;
+
+/** 探测用子进程环境（同 McpHost mergedChildEnv 语义：剔除 process.env undefined 值后以 cfg.env 覆盖） */
+function probeChildEnv(cfg: McpServerConfig): Record<string, string> {
+  const merged: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (v !== undefined) merged[k] = v;
+  }
+  return { ...merged, ...(cfg.env ?? {}) };
+}
+
+/** 单台真探测（POST /settings/mcp/probe 核心，CLAUDE §5 依赖收敛：@modelcontextprotocol/sdk 唯一收口本件）：
+ *  临时 Client → connect（10s 竞速超时，计时器必清）→ listTools → tools 映射。
+ *  失败全收敛 {ok:false, error 截 120}；finally 恒 close 防 stdio/SSE 句柄残留；身份差异按软提示 note 上屏。 */
+export async function probeMcpServer(
+  cfg: McpServerConfig,
+): Promise<{ ok: true; tools: Array<{ name: string; description?: string }>; note?: string } | { ok: false; error: string }> {
+  const clip = (msg: string): string => (msg.length > 120 ? msg.slice(0, 120) : msg);
+  let client: Client | undefined;
+  try {
+    const transport = buildMcpTransport(cfg, { env: probeChildEnv });
+    client = new Client({ name: 'sunshinex-mcp-probe', version: '0.1.0' });
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        client.connect(transport),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`connect timed out after ${PROBE_CONNECT_TIMEOUT_MS}ms`)), PROBE_CONNECT_TIMEOUT_MS);
+        }),
+      ]);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return { ok: false, error: clip(`connection failed (${cfg.name}): ${msg}`) };
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+    const actual = client.getServerVersion()?.name;
+    const note = actual !== cfg.name ? `identity note: serverInfo.name=${actual ?? '(unknown)'} (accepted)` : undefined;
+    const listed = await client.listTools();
+    return {
+      ok: true,
+      tools: listed.tools.map((t) => ({ name: t.name, ...(t.description !== undefined ? { description: t.description } : {}) })),
+      ...(note !== undefined ? { note } : {}),
+    };
+  } catch (e) {
+    return { ok: false, error: clip(e instanceof Error ? e.message : String(e)) };
+  } finally {
+    if (client !== undefined) await client.close().catch(() => {});
+  }
+}

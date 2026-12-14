@@ -6,7 +6,7 @@ import { resolveMemoryConfig } from '../../config/memory-config';
 import { formatSkillsIndex, loadSkills } from '../skills';
 import { envWorkdirLine } from '../prompts/shared';
 import { formatTeamsIndex, loadTeams } from '../teams';
-import { listAgentDefs } from '../subagent';
+import { listAgentDefs } from '../agent-defs';
 import { memoryDir, readMemoryIndex } from '../memory/store';
 import { ContextLoader, extractCompactInstructions } from './loader';
 import { ContextWindow, ContextChunk } from './window';
@@ -14,12 +14,12 @@ import { DriftDetector } from './drift-detector';
 import { ChainLedger } from './chain-ledger';
 import { CompactionCoordinator, runCompaction } from './compaction';
 import type { ApplyCompactionOpts, RunCompactionResult } from './compaction';
-import { contextBreakdown } from './breakdown';
+import { chainToHistoryItems, contextBreakdown } from './breakdown';
 import type { ContextBreakdown } from './breakdown';
 import { resolveRunWindow } from '../../config/termination-config';
 import type { ModelAdapter } from '../../model/adapter';
 
-export { contextBreakdown } from './breakdown';
+export { chainToHistoryItems, contextBreakdown } from './breakdown';
 export type { BreakdownPart, BreakdownPartId, ChainActionStat, ContextBreakdown } from './breakdown';
 // 压缩协调单点（runCompaction + 归档 IO）随 D25/H3 迁至 ./compaction，公开面原路径再导出——reactor/TUI 消费方零改动
 export { runCompaction } from './compaction';
@@ -452,10 +452,6 @@ export function sessionContextBreakdown(harness: { context: ContextManager; stab
     window: resolveRunWindow(harness.model),
     chainFrom: ctx.chainFromView(),
   });
-}
-
-export function chainToHistoryItems(steps: HistoryStep[]): ContextItem[] {
-  return steps.map((s) => ({ kind: 'history' as const, content: `${s.step}: ${s.action ?? ''} -> ${s.observation}` }));
 }
 
 /** 环境事实行对齐（2026-11-23 路线一）：链上最新 env 行与当前活动根失配即尾追重建——worktree 翻转

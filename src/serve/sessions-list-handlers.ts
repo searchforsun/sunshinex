@@ -3,7 +3,7 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 import type { SessionRuntime } from './session';
 import { validSessionId } from './session-id';
-import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './session-lifecycle';
+import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './scratch-root';
 import type { SessionHandlerIo } from './session-handlers';
 import { urlOf } from './daemon-wire';
 import { listSessions, listSessionsAsync, markSessionArchived, sessionsDir, type SessionSidecarMeta } from '../session/journal';

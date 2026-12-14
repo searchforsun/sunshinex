@@ -8,9 +8,9 @@
  *   承载、读面可回显；真实进程环境变量 SUNSHINEX_API_KEY 由适配器作最后兜底。
  */
 import { parseSettingsFile, loadProjectSettings, loadGlobalSettings } from './settings';
-import { EFFORT_ORDER, parseEffort } from '../model/effort';
-import { sanitizeRequestParams } from '../model/request-params';
-import type { RequestParams } from '../model/request-params';
+import { EFFORT_ORDER, parseEffort } from './effort';
+import { sanitizeRequestParams } from './request-params';
+import type { RequestParams } from './request-params';
 import type { ModelTier, ReasoningEffort } from '../types';
 
 /** 单个可选模型（源 × 模型展开条目）：id = `<name>/<model>`，是 /model 选择卡与 journal modelId 的稳定标识 */

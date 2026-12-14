@@ -20,7 +20,6 @@ const FORK_ABORT_TIMEOUT_MS = 180_000;
 const ROOT_REQUIRED_HINT = 'root required — the old soft-reset moved to /session/:id/reset';
 import { branchFrom, copySessionStores, forkIncludeCut, journalDisplayTitle, listAnchors, parseJournalFile, pruneSideForkArchive, readSessionMeta, rewindCutOfTurn, rewindCutOfUser, rewindSessionStores, sessionsDir, writeSessionMeta, type RewindCut } from '../session/journal';
 import { repointPin } from './app-state-handlers';
-import { t } from '../i18n';
 import { applyRestorePlan, collectRestorePlan } from '../tui/session-snapshots';
 import { commandLineFromProtocol, runCommand } from './session-commands';
 import { contextBreakdown } from '../harness/context';
@@ -1081,7 +1080,8 @@ export async function handleBranch(io: SessionHandlerIo, req: http.IncomingMessa
     const { restored, removed, skipped } = restore;
     io.sessions.get(created.value.sessionId)?.pump({
       type: 'notice',
-      text: t(`Files rewound (${restored.length} restored, ${removed.length} removed, ${skipped.length} skipped)`, `文件已回退(恢复 ${restored.length}、删除 ${removed.length}、跳过 ${skipped.length})`),
+      // §14 daemon 回执恒英文单语（入档写链；中文面由 GUI i18n-notice/e2e 文案按英文头消费）
+      text: `Files rewound (${restored.length} restored, ${removed.length} removed, ${skipped.length} skipped)`,
       ts: Date.now(),
     });
   }

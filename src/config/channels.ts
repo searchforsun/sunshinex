@@ -14,10 +14,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { parseSettingsFile, loadGlobalSettings } from './settings';
-import { parseChannelsKey } from '../serve/channels/model';
+import { parseChannelsKey } from './channels-schema';
 import { slugify } from '../slug';
 import { channelsContainerDir } from './data-dir';
-import type { ChannelConfig } from '../serve/channels/model';
+import type { ChannelConfig } from './channels-schema';
 
 /**
  * 全局档 channels 键装载（global-only 单点）：缺省读全局档（loadGlobalSettings()）；

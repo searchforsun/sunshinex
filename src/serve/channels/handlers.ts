@@ -22,6 +22,7 @@ import { loadGlobalSettings } from '../../config/settings';
 import { readSessionMeta } from '../../session/journal';
 import { writeJsonAtomic } from '../../catalog/io';
 import { slugify } from '../../slug';
+import { isWithin } from '../../paths';
 import { enumerateContainerSessions } from '../sessions-list-handlers';
 import { listSessions } from '../../session/journal';
 import { readStrictSettingsRootForWrite } from '../config-handlers';
@@ -121,7 +122,7 @@ export function handleChannelsDelete(io: ChannelsHandlerIo, res: http.ServerResp
     for (const [sid, sess] of io.sessions.entries()) {
       const dd = sess.dataDir;
       if (dd === undefined) continue;
-      if (dd !== domainDir && !dd.startsWith(domainDir + path.sep)) continue;
+      if (!isWithin(domainDir, dd)) continue;
       pushRemoved(sid);
       io.releaseSession(sid);
     }

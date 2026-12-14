@@ -15,10 +15,11 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { userConfigDir } from '../config/env';
-import { parseAgentFrontmatter } from '../harness/subagent';
+import { agentsDir, migrateLegacyAgentsOnce, parseAgentFrontmatter } from '../harness/agent-defs';
 import { CatalogWriteError, writeJsonAtomic, notifyCatalogWrite, requireProjectRoot } from './io';
 import type { Listing, Scope } from './types';
+
+export { agentsDir, migrateLegacyAgentsOnce };
 
 /** PUT /settings/agents 的 id 安全面（单点；Task 15 自 serve/config-helpers 上收——T6 评审移交：
  *  消除 catalog→serve 运行时依赖倒置，serve 面改从本模块 import）：id 直接拼进
@@ -46,60 +47,6 @@ export interface AgentEntry {
   };
   /** frontmatter 之后正文前 200 字符（沿 loadAgentsView 口径，防长正文击穿设置面板） */
   bodyPreview: string;
-}
-
-/** agents 落位单点：global=<userConfigDir>/agents（globalDir 显式传参 = 测试/重定向口）；project=<root>/.sunshinex/agents（新家）。
- *  project 分支 root:null → cwd 回退仅为签名全整改（沿 mcpJsonPath 同形）；listAgents 对 root:null 刻意
- *  整体跳过项目级（见该函数注释），不经此回退——写面调本函数前须自行保证 project 有 root。 */
-export function agentsDir(scope: Scope, root: string | null, globalDir?: string): string {
-  if (scope === 'global') return path.join(globalDir ?? userConfigDir(), 'agents');
-  return path.join(root ?? process.cwd(), '.sunshinex', 'agents');
-}
-
-/**
- * 旧位置一次性自动迁移（用户裁定 2026-10-29 去兼容清理的「替身兼容」）：<root>/agents/ 在场时把
- * 历史条目搬入标准新家 <root>/.sunshinex/agents/，搬空后删除旧目录——此后盘上只剩标准两级，本函数
- * 永不再触发（legacy 目录不存在 = 首行 existsSync 快路径零开销）。
- * - 逐子目录搬移：同卷 rename（原子）优先，异常回退 cpSync+rmSync（跨设备等罕见面兜底）；零新依赖。
- * - 新家已有同 id = 陈旧重复（迁移语义下新家是用户后续写位，后写为准）→ 直接删除旧副本、不覆盖新家。
- * - 非目录条目/搬移失败：留在原地 + 出 warning（不阻塞调用方——读面/装载面照常继续）。
- * - 刻意不发 notifyCatalogWrite：迁移只在旧目录在场时发生一次，且写入目标是 .sunshinex/agents——
- *   项目侧 watcher 本就监听该目录，config-changed 帧由监听面自然广播；从读路径再补通知反而自激。
- */
-export function migrateLegacyAgentsOnce(root: string): string[] {
-  const warnings: string[] = [];
-  const legacyDir = path.join(root, 'agents');
-  if (!fs.existsSync(legacyDir)) return warnings;
-  const newHome = agentsDir('project', root);
-  for (const entry of fs.readdirSync(legacyDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) {
-      warnings.push(`agents 迁移：非目录条目留在原地 ${path.join(legacyDir, entry.name)}`);
-      continue;
-    }
-    const src = path.join(legacyDir, entry.name);
-    const dest = path.join(newHome, entry.name);
-    try {
-      if (fs.existsSync(dest)) {
-        fs.rmSync(src, { recursive: true }); // 新家已有同 id = 陈旧重复：删旧副本、新家不动
-        continue;
-      }
-      fs.mkdirSync(newHome, { recursive: true });
-      try {
-        fs.renameSync(src, dest); // 同卷 rename 原子搬移
-      } catch {
-        fs.cpSync(src, dest, { recursive: true }); // rename 异常回退拷贝+删源
-        fs.rmSync(src, { recursive: true });
-      }
-    } catch (e) {
-      warnings.push(`agents 迁移失败（条目留在原地）${src}: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-  try {
-    if (fs.readdirSync(legacyDir).length === 0) fs.rmdirSync(legacyDir); // 搬空才删旧目录（有失败条目则保留）
-  } catch {
-    // 旧目录删除失败不致命：内容已空/已迁，留待用户手清
-  }
-  return warnings;
 }
 
 /**
@@ -326,4 +273,51 @@ export function setAgentEnabled(root: string | null, scope: Scope, id: string, e
   writeJsonAtomic(file, patched);
   // 任务14 写通知：enabled 手术落盘 → ('agents', scope, root)
   notifyCatalogWrite('agents', scope, root);
+}
+
+/** agents 清单展示条目（/settings/agents 应答契约）：listAgents 的只读投影 + 来源/遮蔽标记 + 正文预览 */
+export interface AgentEntryView {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly memory?: boolean;
+  readonly isolation?: string;
+  readonly executor?: string;
+  readonly enabled: boolean;
+  readonly source: 'project' | 'global';
+  readonly shadowed: boolean;
+  readonly bodyPreview: string;
+}
+
+/** 宽容清单产物：生效+被遮蔽全量行 + 逐文件告警 */
+export interface AgentsView {
+  readonly entries: AgentEntryView[];
+  readonly warnings: string[];
+}
+
+/** 两级 agents 目录宽容清单（自 subagent 归位本域，消除 harness→catalog 反向边）：
+ *  项目先、全局殿后，形状直映 listAgents 单点。 */
+export function loadAgentsView(projectRoot: string, globalDir: string): AgentsView {
+  const full = listAgents(projectRoot, globalDir);
+  const toRow = (e: AgentEntry, shadowed: boolean): AgentEntryView => ({
+    id: e.id,
+    name: e.meta.name,
+    ...(e.meta.description ? { description: e.meta.description } : {}),
+    ...(e.meta.memory ? { memory: true } : {}),
+    ...(e.meta.isolation !== undefined ? { isolation: e.meta.isolation } : {}),
+    ...(e.meta.executor !== undefined ? { executor: e.meta.executor } : {}),
+    enabled: e.meta.enabled,
+    source: e.scope,
+    shadowed,
+    bodyPreview: e.bodyPreview,
+  });
+  const projects = full.entries.filter((e) => e.scope === 'project');
+  const globals = full.entries.filter((e) => e.scope === 'global');
+  return {
+    entries: [
+      ...projects.map((e) => toRow(e, e.shadowed)),
+      ...globals.map((e) => toRow(e, e.shadowed)),
+    ],
+    warnings: full.warnings,
+  };
 }

@@ -16,7 +16,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { sunxContainerDir } from '../config/data-dir';
-import { parseAgentFrontmatter } from '../harness/subagent';
+import { parseAgentFrontmatter } from '../harness/agent-defs';
 import type { Listing, Scope } from './types';
 
 /** sunx 模板落位单点（镜像 agentsDir/teamsDir）：project=<root>/.sunshinex/sunx、global=<sunx 容器根>；

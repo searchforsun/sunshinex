@@ -1,8 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { buildMcpTransport } from '../harness/mcp/client';
+import { probeMcpServer } from '../harness/mcp/client';
 import { flattenSettings, loadGlobalSettings, parseSettingsFile } from '../config/settings';
 import { parseProvidersSpec } from '../config/providers';
 import type { ModelChoice } from '../config/providers';
@@ -136,66 +134,8 @@ export function mcpRow(cfg: McpServerConfig, source: 'project' | 'global', shado
   };
 }
 
-/** probe stdio 子进程环境：宿主环境整份继承 + cfg.env 覆盖（债 D21 同款，与 McpHost 正式装配同一
- *  环境语义——探测结论对装配期可迁移；process.env 值域含 undefined 须剔除） */
-function probeChildEnv(cfg: McpServerConfig): Record<string, string> {
-  const merged: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) {
-    if (v !== undefined) merged[k] = v;
-  }
-  return { ...merged, ...(cfg.env ?? {}) };
-}
-
-/** probe 临时传输装配：buildMcpTransport 单点（McpHost 正式装配同源，三分支零双写；探测面无
- *  CodedToolError 收束——plain Error 直用，文案与正式装配一字不差）；cfg.headers 随 http/sse 透传（同装配面） */
-function makeProbeTransport(cfg: McpServerConfig): Transport {
-  return buildMcpTransport(cfg, { env: probeChildEnv });
-}
-
-const PROBE_CONNECT_TIMEOUT_MS = 10_000;
-
-/** 单台真探测（POST /settings/mcp/probe 核心）：临时 Client → connect（10s 竞速超时，计时器必清）
- *  → listTools → tools 映射 {name, description?}。失败面全收敛 200 {ok:false, error 截 120}：
- *  连接失败包 connection failed 前缀（与 McpHost 警告单同文案形）；finally 恒 close——半开传输收口
- *  （stdio 子进程残留/SSE EventSource 重连循环都会挂住 daemon 进程）。
- *  2026-10-26 身份校验降级为软提示（与 McpHost 装配同门裁定）：serverInfo.name ≠ 配置键是主流服务器
- *  常态（lark-project-mcp 等），不再 ok:false——ok:true + note 上屏，状态圆点恒绿（能列工具即可用） */
-export async function probeMcpServer(
-  cfg: McpServerConfig,
-): Promise<{ ok: true; tools: Array<{ name: string; description?: string }>; note?: string } | { ok: false; error: string }> {
-  const clip = (msg: string): string => (msg.length > 120 ? msg.slice(0, 120) : msg);
-  let client: Client | undefined;
-  try {
-    const transport = makeProbeTransport(cfg);
-    client = new Client({ name: 'sunshinex-mcp-probe', version: '0.1.0' });
-    let timer: NodeJS.Timeout | undefined;
-    try {
-      await Promise.race([
-        client.connect(transport),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error(`connect timed out after ${PROBE_CONNECT_TIMEOUT_MS}ms`)), PROBE_CONNECT_TIMEOUT_MS);
-        }),
-      ]);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      return { ok: false, error: clip(`connection failed (${cfg.name}): ${msg}`) };
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
-    }
-    const actual = client.getServerVersion()?.name;
-    const note = actual !== cfg.name ? `identity note: serverInfo.name=${actual ?? '(unknown)'} (accepted)` : undefined;
-    const listed = await client.listTools();
-    return {
-      ok: true,
-      tools: listed.tools.map((t) => ({ name: t.name, ...(t.description !== undefined ? { description: t.description } : {}) })),
-      ...(note !== undefined ? { note } : {}),
-    };
-  } catch (e) {
-    return { ok: false, error: clip(e instanceof Error ? e.message : String(e)) };
-  } finally {
-    if (client !== undefined) await client.close().catch(() => {});
-  }
-}
+/** 单台 MCP 真探测已归位 harness/mcp/client（CLAUDE §5 @modelcontextprotocol/sdk 收敛单点），原路径再导出 */
+export { probeMcpServer };
 
 // ---------- G8c T5：/settings/agents 面模块级助手（agent.md 输入校验；生成器与 AGENT_ID_RE 已迁 catalog/agents） ----------
 

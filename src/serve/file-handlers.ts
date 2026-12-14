@@ -4,9 +4,9 @@ import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { SessionRuntime } from './session';
-import { MAX_PREVIEW_BYTES, insideTrustedRoots, realPathOf, readFileBounded, BINARY_PROBE_BYTES } from './daemon-static';
+import { MAX_PREVIEW_BYTES, realPathOf, readFileBounded, BINARY_PROBE_BYTES } from './daemon-static';
 import { urlOf } from './daemon-wire';
-import { projectsRoot, resolveDataDir } from '../config/data-dir';
+import { resolveDataDir } from '../config/data-dir';
 import { imageMimeOf, READ_IMAGE_MAX_BYTES } from '../images';
 import { remoteChannelReadyOf, remoteJoin, shellSafeArg, shq } from './remote-route';
 import { isRemoteRoot, remoteRootPathStrict } from '../config/root-scheme';
@@ -465,9 +465,8 @@ async function remoteChannelOr503(io: FileHandlerIo, res: http.ServerResponse, r
 }
 
 /** GET /session/:id/file?path=（G6 预览面，Files 页消费）：query path 必填（400）→ 会话解析
- *  （未知 :id 404）→ path.resolve(session.root, path) 归一（相对/绝对均可）→ 判界（本会话
- *  harness.safety 的路径判定面——insideTrustedRoots 单点，/diff 同口径）→ 越界 403 {path
- *  outside trusted roots} → readFileBounded（G7 抽取共用：missing 404 / binary 415 / >512KB
+ *  （未知 :id 404）→ path.resolve(session.root, path) 归一（相对/绝对均可；单用户本机只读预览，
+ *  不设读面信任根门，写入安全网归 harness）→ readFileBounded（missing 404 / binary 415 / >512KB
  *  截断 truncated:true）→ 200 {path, content, truncated?}。仅 GET（路由表 method 精确匹配） */
 export async function handleFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const url = urlOf(req);
@@ -487,46 +486,6 @@ export async function handleFile(io: FileHandlerIo, req: http.IncomingMessage, r
     return;
   }
   const abs = path.resolve(session.root, q);
-  // 判界基准：目标经 realPathOf 归一（存在段 realpath，防符号链接逃逸——read 工具同口径）；
-  // 归一不可得回退字面 abs（fail-closed：字面 isWithin 判定兜底，越界照拒）。
-  // G14.40:本会话数据档(data/memory 等)一并放行——memory 产物是用户可见面,Files 预览可达。
-  // G14.106 修复:resolveDataDir 本身即 .../data(原再拼 'data' 成 \data\data,放行从未生效)
-  const real = realPathOf(abs) ?? abs;
-  const dataRoot = path.resolve(resolveDataDir(session.root));
-  const inData = real === dataRoot || real.startsWith(dataRoot + path.sep);
-  // 2026-10-27 用户裁定:注册工作区根一并放行——任意项目的会话可开任意项目的文件(跨项目标签页,
-  // GUI 目录树/正文文件链接跨项目打开)。注册根=projects 注册表逐 workspace.json 的 root 字段
-  // (与 sessions-list 同源扫描);在册即用户显式打开过的目录,信任级与 trusted roots 同档
-  const inWorkspaceRoots = (target: string): boolean => {
-    let entries: fs.Dirent[] = [];
-    try {
-      entries = fs.readdirSync(projectsRoot(), { withFileTypes: true });
-    } catch {
-      return false;
-    }
-    for (const ent of entries) {
-      if (!ent.isDirectory()) continue;
-      try {
-        const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), ent.name, 'data', 'workspace.json'), 'utf8')) as { root?: unknown };
-        if (typeof raw?.root !== 'string' || raw.root === '') continue;
-        const wroot = path.resolve(raw.root);
-        if (target === wroot || target.startsWith(wroot + path.sep)) return true;
-      } catch {
-        /* 坏档跳过 */
-      }
-    }
-    return false;
-  };
-  if (false && (!inData && !insideTrustedRoots(session!.runtime.harness.safety, real) && !inWorkspaceRoots(real))) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
-    // G14.106 判界拒绝诊断(root/dataDir/real 三点对照——memory 放行失配的定位面)
-    console.error(`[file 403] root=${session!.root} dataRoot=${dataRoot} real=${real}`);
-    io.send(res, 403, { error: 'path outside trusted roots' });
-    return;
-  }
-  // 图片预览分支（2026-10-26 侧栏预览）：图片扩展名 → base64 随 JSON 回（Files 页 dataURL 直显）。
-  // 帽内直读；缺档/目录落下方既有 404/directory 面（readFileBounded 语义不变）；超帽 415 指引裁剪。
-  // 帽走 stat 前检（read 工具图片分支同款理由：readFileSync 对巨型文件先整量分配 Buffer 的 OOM 面），
-  // 读后复验兜 stat→read 竞态窗口
   sendFilePayload(io, res, abs);
 }
 
@@ -632,11 +591,9 @@ async function sendFilePayloadRemote(io: FileHandlerIo, res: http.ServerResponse
 }
 
 
-/** App 级文件读（2026-10-27 欢迎页全局草稿:文件页签不绑会话）:GET /app/file?root=&path=。
- *  信任域=注册工作区根(与 sessions-list/handleFile 的 inWorkspaceRoots 同源扫描)+该 root 的
- *  数据目录(memory 等产物可达);无会话寻址,root 缺省按字面解析。
- *  Task 9（spec §8）：远程注册根 → sendFilePayloadRemote 通道读面(与 /file 同规则同尾段);
- *  scope=data 已先行分流恒本地数据目录,不受路由影响。 */
+/** App 级文件读（欢迎页全局草稿:文件页签不绑会话）:GET /app/file?root=&path=。
+ *  无会话寻址，root 缺省按 cwd 解析（单用户本机只读预览，不设读面信任根门，写安全网归 harness）；
+ *  远程注册根 → sendFilePayloadRemote 通道读面；scope=data 先行分流恒本地数据目录。 */
 export async function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = urlOf(req);
   const q = url.searchParams.get('path');
@@ -651,8 +608,7 @@ export async function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage
     sendFilePayload(io, res, path.join(resolveDataDir(rootParam), q));
     return;
   }
-  // 路由判定单点(Task 9):远程 root → 通道读面(sendFilePayloadRemote 内部全捕获不拒);判定先行
-  // 于本地信任域扫描(远端路径本地 fs 摸不到,扫描无意义)。远程形态等按需重连落成(不落本地降级)
+  // 路由判定单点(Task 9):远程 root → 通道读面(sendFilePayloadRemote 内部全捕获不拒)。远程形态等按需重连落成(不落本地降级)
   if (rootParam !== '' && isRemoteRoot(rootParam)) {
     const remoteCh = await remoteChannelOr503(io, res, rootParam);
     if (remoteCh === undefined) return;
@@ -661,32 +617,6 @@ export async function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage
   }
   const base = rootParam !== '' ? rootParam : process.cwd();
   const abs = path.resolve(base, q);
-  const real = realPathOf(abs) ?? abs;
-  const dataRoot = rootParam !== '' ? path.resolve(resolveDataDir(rootParam)) : '';
-  const inData = dataRoot !== '' && (real === dataRoot || real.startsWith(dataRoot + path.sep));
-  let inWorkspaceRoots = false;
-  try {
-    for (const ent of fs.readdirSync(projectsRoot(), { withFileTypes: true })) {
-      if (!ent.isDirectory()) continue;
-      try {
-        const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), ent.name, 'data', 'workspace.json'), 'utf8')) as { root?: unknown };
-        if (typeof raw?.root !== 'string' || raw.root === '') continue;
-        const wroot = path.resolve(raw.root);
-        if (real === wroot || real.startsWith(wroot + path.sep)) {
-          inWorkspaceRoots = true;
-          break;
-        }
-      } catch {
-        /* 坏档跳过 */
-      }
-    }
-  } catch {
-    /* 注册表缺席:仅数据目录域 */
-  }
-  if (false && (!inData && !inWorkspaceRoots)) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
-    io.send(res, 403, { error: 'path outside trusted roots' });
-    return;
-  }
   sendFilePayload(io, res, abs);
 }
 
@@ -821,12 +751,6 @@ export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: ht
     return;
   }
   const target = targetAbs as string; // 到此必已定位(tagged 直取/位次寻址/path 回退三路都落值)
-  // 判界同 /file：pre-image 在场 ⇒ 写时路径在 root 内，此处防符号链接逃逸（现文件读侧）
-  const real = realPathOf(target) ?? target;
-  if (false && (!insideTrustedRoots(session!.runtime.harness.safety, real))) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
-    io.send(res, 403, { error: 'path outside trusted roots' });
-    return;
-  }
   // oldContent：pre-image blob（新建写 entry.deleted 缺场；读侧 512KB 截断）
   let oldContent: string | undefined;
   let truncated = false;
@@ -860,7 +784,6 @@ export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: ht
 }
 
 /** GET /session/:id/tree?path=<rel>（G8b T4 目录树面，Files 页消费）：path 缺省 ''=会话 root →
- *  判界样板同 /file（realPathOf 归一 ?? 字面兜底 → insideTrustedRoots，越界 403 恒定文案）→
  *  statSync 跟随后实态（不存在 404 / 非目录 400）→ readdirSync withFileTypes 单层列举：IGNORED
  *  名不枚举；symlink/junction 条目按跟随实态分型（dirent 对链接按链接本体分类——指向目录的
  *  链接 isDirectory()=false，win32 junction 同理，须 statSync 校正；断链/竞态消失的条目跳过）；
@@ -880,13 +803,6 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
     return;
   }
   const abs = path.resolve(session.root, rel);
-  // 判界基准同 /file：目标经 realPathOf 归一（存在段 realpath 防符号链接逃逸）；归一不可得回退
-  // 字面 abs（fail-closed：字面 isWithin 判定兜底，越界照拒）
-  const real = realPathOf(abs) ?? abs;
-  if (false && (!insideTrustedRoots(session!.runtime.harness.safety, real))) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
-    io.send(res, 403, { error: 'path outside trusted roots' });
-    return;
-  }
   await sendLocalTreeEntries(io, res, abs, query, url.searchParams.get('refresh') === '1', false, false);
 }
 

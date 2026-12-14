@@ -43,9 +43,24 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Learned skill removed: (.+)$/, zh: '已删除学习技能：$1' },
   { re: /^No learned skill '(.+)' in this workspace$/, zh: '本工作区没有学习技能 "$1"' },
   { re: /^Usage: (\/skills-rm <id>) — remove a learned skill from this workspace$/, zh: '用法：$1——删除本工作区的一个学习技能' },
-  // —— /memory-on|off ——
+  // —— /memory /memory-rm /memory-gc /memory-on|off ——
+  { re: /^No memories yet$/, zh: '暂无记忆' },
+  { re: /^Persistent memories \((\d+)\):\n([\s\S]+)$/, zh: '持久记忆（$1 条）：\n$2' },
+  { re: /^No memories yet — nothing to remove$/, zh: '暂无记忆——没有可删除的内容' },
+  { re: /^Usage: \/memory-rm <name or index>\. Memories:\n([\s\S]+)$/, zh: '用法：/memory-rm <名称或序号>。持久记忆：\n$1' },
+  { re: /^Unknown memory: (.+)$/, zh: '没有这条记忆：$1' },
+  { re: /^Memory removed: (.+)$/, zh: '已删除记忆：$1' },
+  { re: /^Removal failed$/, zh: '删除失败' },
+  { re: /^No memories yet — nothing to consolidate$/, zh: '暂无记忆——没有可整理的内容' },
+  { re: /^Consolidation requires a real model \(current channel is stub\/scripted\)$/, zh: '整理需要真实模型（当前通道为 stub/scripted）' },
+  { re: /^Memory consolidated$/, zh: '记忆整理完成' },
   { re: /^Persistent memory on for this session$/, zh: '本会话持久记忆已开启' },
   { re: /^Persistent memory off for this session$/, zh: '本会话持久记忆已关闭' },
+  // —— /rewind 文件回退 + 群控制回执（/stop /clear /continue）——
+  { re: /^Files rewound \((\d+) restored, (\d+) removed, (\d+) skipped\)$/, zh: '文件已回退(恢复 $1、删除 $2、跳过 $3)' },
+  { re: /^Execution paused$/, zh: '已暂停执行' },
+  { re: /^Cleared (\d+) queued messages?$/, zh: '已清理 $1 条排队消息' },
+  { re: /^Queue resumed$/, zh: '已恢复排队' },
   // —— /archive /unarchive /delete ——
   { re: /^Nothing to archive yet$/, zh: '暂无可归档的会话档' },
   { re: /^Session archived$/, zh: '已归档' },

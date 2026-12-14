@@ -1,7 +1,7 @@
 import * as path from 'path';
 import { disabledSkillIds, loadSkills } from '../skills';
 import { loadTeams } from '../teams';
-import { listAgentDefs } from '../subagent';
+import { listAgentDefs } from '../agent-defs';
 import { SUNSHINE_EXCERPT_MAX_CHARS } from '../memory/extractor';
 import { INDEX_NAME, memoryDir } from '../memory/store';
 import { projectSunshinePath } from './loader';

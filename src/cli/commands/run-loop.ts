@@ -1,10 +1,10 @@
 import * as path from 'path';
 import { DEFAULT_GOAL_TEMPLATE, resolveTemplate } from '../../loop/templates';
 import { buildDeps } from '../../runtime';
-import { resolveWorktreeLaunchRoot } from '../../entry-shared';
-import { resolveCommandDir, flagList } from '../index';
+import { flagList, resolveWorktreeLaunchRoot } from '../../entry-shared';
+import type { CliArgs } from '../../entry-shared';
+import { resolveCommandDir } from '../dir-arg';
 import { teardownCliRun } from './run-pipeline';
-import type { CliArgs } from '../index';
 
 /** 模板工厂上移 loop 层（规格 D4）；再导出保既有导入点（run-loop.test.ts）不变 */
 export { resolveTemplate };

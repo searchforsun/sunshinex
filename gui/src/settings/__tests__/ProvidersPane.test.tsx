@@ -330,4 +330,25 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete p1' }));
     await waitFor(() => expect(opCalls).toEqual([{ op: 'remove', scope: 'global', name: 'p1' }]));
   });
+
+  it('思考强度下拉七档英文标签唯一且 minimal 为 Minimal（与 effort-slider 单源，防撞名回归）', async () => {
+    const { conn } = connOf(viewOf());
+    render(<ProvidersPane conn={conn} />);
+    const cardBtn = await screen.findByRole('button', { name: 'reasoningEffort' });
+    fireEvent.click(cardBtn);
+    const readOptions = (btn: HTMLElement): string[] => {
+      const box = document.getElementById(btn.getAttribute('aria-controls') ?? '')!;
+      return Array.from(box.querySelectorAll('[role="option"]')).map((el) => (el.textContent ?? '').replace(/✓/g, '').trim());
+    };
+    const cardLabels = readOptions(cardBtn);
+    expect(cardLabels).toEqual(['Off', 'Minimal', 'Low', 'Medium', 'High', 'XHigh', 'Max']);
+    expect(new Set(cardLabels).size).toBe(cardLabels.length);
+    fireEvent.click((await screen.findAllByText('+ Add model'))[0]!);
+    await screen.findByRole('dialog', { name: 'New model' });
+    const modalBtn = screen.getByRole('button', { name: 'Default reasoning effort' });
+    fireEvent.click(modalBtn);
+    const modalLabels = readOptions(modalBtn);
+    expect(modalLabels).toEqual(['Default', 'Off', 'Minimal', 'Low', 'Medium', 'High', 'XHigh', 'Max']);
+    expect(new Set(modalLabels).size).toBe(modalLabels.length);
+  });
 });
