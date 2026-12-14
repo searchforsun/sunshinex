@@ -1,0 +1,66 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { resolvePromptSlot, PROMPT_SLOTS } from './registry';
+
+describe('resolvePromptSlot', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-prompts-home-'));
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-prompts-proj-'));
+  after(() => { fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(proj, { recursive: true, force: true }); });
+
+  it('无覆盖文件回内置默认', () => {
+    const r = resolvePromptSlot('compaction', proj, home);
+    assert.equal(r.source, 'builtin');
+  });
+  it('全局 append 叠在默认之后', () => {
+    const f = path.join(home, 'prompts', 'compaction.md');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, '---\nmode: append\n---\nUSER RULE');
+    const r = resolvePromptSlot('compaction', proj, home);
+    assert.equal(r.source, 'global-append');
+    assert.ok(r.body.endsWith('USER RULE'));
+    fs.rmSync(f);
+  });
+  it('全局 replace 整段替换', () => {
+    const f = path.join(home, 'prompts', 'compaction.md');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, '---\nmode: replace\n---\nUSER ONLY');
+    const r = resolvePromptSlot('compaction', proj, home);
+    assert.equal(r.source, 'global-replace');
+    assert.equal(r.body, 'USER ONLY');
+    fs.rmSync(f);
+  });
+  it('项目遮蔽全局', () => {
+    const gf = path.join(home, 'prompts', 'compaction.md');
+    const pf = path.join(proj, '.sunshinex', 'prompts', 'compaction.md');
+    fs.mkdirSync(path.dirname(gf), { recursive: true });
+    fs.mkdirSync(path.dirname(pf), { recursive: true });
+    fs.writeFileSync(gf, '---\nmode: replace\n---\nGLOBAL');
+    fs.writeFileSync(pf, '---\nmode: replace\n---\nPROJECT');
+    const r = resolvePromptSlot('compaction', proj, home);
+    assert.equal(r.source, 'project-replace');
+    assert.equal(r.body, 'PROJECT');
+    fs.rmSync(gf); fs.rmSync(pf);
+  });
+  it('缺 mode 合法缺省 append；非法 mode 回退 append', () => {
+    const f = path.join(home, 'prompts', 'compaction.md');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, '---\nmode: banana\n---\nEXTRA');
+    assert.equal(resolvePromptSlot('compaction', proj, home).source, 'global-append');
+    fs.rmSync(f);
+  });
+  it('坏档（无 frontmatter）或空正文回内置默认', () => {
+    const f = path.join(home, 'prompts', 'compaction.md');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, 'NO FRONTMATTER');
+    assert.equal(resolvePromptSlot('compaction', proj, home).source, 'builtin');
+    fs.writeFileSync(f, '---\nmode: append\n---\n   ');
+    assert.equal(resolvePromptSlot('compaction', proj, home).source, 'builtin');
+    fs.rmSync(f);
+  });
+  it('槽位清单四员且 timing 恒 call-time', () => {
+    assert.deepEqual(PROMPT_SLOTS.map((s) => s.id).sort(), ['compaction', 'learned-distill', 'memory-consolidation', 'memory-extraction']);
+  });
+});

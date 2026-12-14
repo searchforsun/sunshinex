@@ -1,0 +1,82 @@
+/**
+ * 提示词槽位注册表（spec 2026-12-14-dynamic-prompt-slots §2）：策略正文两级文件遮蔽解析单点。
+ * 文件在 = 已覆盖（append 叠加 / replace 替换），删文件 = 回内置默认；内置最优随程序内置，绝不预写磁盘。
+ * 协议外壳（占位符注入区/反注入边界/出牌契约）恒由各模板模块拼装，本模块只裁「策略正文」。
+ * 坏档宽容：warning + 回内置默认，永不抛（消费面在运行链）。恒只读、零缓存（call-time 每次现读）。
+ */
+import * as fs from 'fs';
+import * as path from 'path';
+import { userConfigDir } from '../../config/env';
+import { FRONTMATTER_RE, parseFrontmatterKV } from '../../frontmatter';
+
+export type PromptSlotId = 'memory-extraction' | 'memory-consolidation' | 'learned-distill' | 'compaction';
+export type PromptSlotTiming = 'call-time';
+export type PromptSlotMode = 'append' | 'replace';
+
+export interface PromptSlotDef {
+  id: PromptSlotId;
+  title: { en: string; zh: string };
+  timing: PromptSlotTiming;
+  defaultBody: string;
+}
+
+export const PROMPT_SLOTS: readonly PromptSlotDef[] = [
+  { id: 'memory-extraction', title: { en: 'Memory extraction', zh: '记忆提取策略' }, timing: 'call-time', defaultBody: '' }, // Step 4 填充
+  { id: 'memory-consolidation', title: { en: 'Memory consolidation', zh: '记忆整理策略' }, timing: 'call-time', defaultBody: '' },
+  { id: 'learned-distill', title: { en: 'Skill distillation', zh: '技能沉淀策略' }, timing: 'call-time', defaultBody: '' },
+  { id: 'compaction', title: { en: 'Compaction summary', zh: '压缩摘要策略' }, timing: 'call-time', defaultBody: '' },
+];
+
+export interface ResolvedPromptSlot { body: string; source: 'builtin' | 'global-append' | 'global-replace' | 'project-append' | 'project-replace' }
+
+function slotDef(id: PromptSlotId): PromptSlotDef {
+  const def = PROMPT_SLOTS.find((s) => s.id === id);
+  if (def === undefined) throw new Error(`unknown prompt slot: ${id}`);
+  return def;
+}
+
+function readOverride(file: string): { mode: PromptSlotMode; body: string } | null {
+  let md: string;
+  try {
+    md = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null; // 缺档=合法缺席
+  }
+  const m = FRONTMATTER_RE.exec(md);
+  if (!m) {
+    console.warn(`[prompts] override file has no frontmatter, builtin default applies: ${file}`);
+    return null;
+  }
+  const kv = parseFrontmatterKV(md);
+  const mode: PromptSlotMode = kv.mode === 'replace' ? 'replace' : 'append';
+  if (kv.mode !== undefined && kv.mode !== 'append' && kv.mode !== 'replace') {
+    console.warn(`[prompts] override mode "${String(kv.mode)}" is not append|replace, append applies: ${file}`);
+  }
+  const body = md.slice(m[0].length).trim();
+  if (body.length === 0) {
+    console.warn(`[prompts] override body is empty, builtin default applies: ${file}`);
+    return null;
+  }
+  return { mode, body };
+}
+
+/** 解析单点：项目级遮蔽全局遮蔽内置；append = 默认正文 + '\n\n' + 用户正文；replace = 仅用户正文。
+ *  defaultBody 空串期间（Task 13–15 回填前）append 不产生前导空行（裁定 2）。 */
+export function resolvePromptSlot(id: PromptSlotId, root: string, globalDir: string = userConfigDir()): ResolvedPromptSlot {
+  const def = slotDef(id);
+  const projectFile = path.join(root, '.sunshinex', 'prompts', `${id}.md`);
+  const project = readOverride(projectFile);
+  if (project !== null) {
+    return project.mode === 'replace'
+      ? { body: project.body, source: 'project-replace' }
+      : { body: def.defaultBody.length > 0 ? `${def.defaultBody}\n\n${project.body}` : project.body, source: 'project-append' };
+  }
+  const globalFile = path.join(globalDir, 'prompts', `${id}.md`);
+  const global = readOverride(globalFile);
+  if (global !== null) {
+    return global.mode === 'replace'
+      ? { body: global.body, source: 'global-replace' }
+      : { body: def.defaultBody.length > 0 ? `${def.defaultBody}\n\n${global.body}` : global.body, source: 'global-append' };
+  }
+  return { body: def.defaultBody, source: 'builtin' };
+}
