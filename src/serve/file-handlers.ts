@@ -360,7 +360,7 @@ async function walkTreeBoundedAsyncCore(baseAbs: string, maxDirs: number, maxEnt
 const pathIndexAsyncCache = new Map<string, ProjectPathIndex>();
 const pathIndexInFlight = new Map<string, Promise<ProjectPathIndex>>();
 
-export interface WalkTreeAsyncOpts {
+interface WalkTreeAsyncOpts {
   maxDirs?: number;
   maxEntries?: number;
   /** true=强制重建（GUI 刷新钮 refresh=1 同语义）：跳过 TTL 缓存 */

@@ -32,7 +32,7 @@ import { ensureSftpParentDirs, RawChannel, type PoolOptions } from './connection
 import { shq } from '../remote-route';
 import type { RemoteChannel } from '../../types';
 
-export interface LauncherOptions {
+interface LauncherOptions {
   /** 本地 bundle 目录(含 server.cjs + remote-server.version);缺省 <cwd>/dist-remote */
   bundleDir?: string;
   /** 诊断行出口(server stderr 直透/握手噪音记录);缺省 console.error 吞不掉的静默丢弃 */

@@ -44,7 +44,7 @@ export const RING_LIMIT = 65536;
  * 池 ready 通道 openPty 产 PtyStreamHandle。dims 第二参把初始窗面送进 openPty（shell pty
  * 请求必带 cols/rows；cwd 单参表达不了——对简报 `remotePtyFactory(cwd)` 的最小扩形）。
  */
-export type RemotePtyFactory = (cwd: string, dims: { cols: number; rows: number }) => Promise<PtyStreamHandle>;
+type RemotePtyFactory = (cwd: string, dims: { cols: number; rows: number }) => Promise<PtyStreamHandle>;
 
 /**
  * win32 收口所需的 node-pty 1.1.0 内部形（仅 ConPTY 收口用，全部可选——内部结构变更时

@@ -23,7 +23,7 @@ export interface GitChangeRouteIo {
 }
 
 /** 单条 git/changes 路由形（daemon Route 结构同构——spread 进路由表即合法,少参 run 可赋多参形态） */
-export interface GitChangeRoute {
+interface GitChangeRoute {
   method: string;
   path: string;
   auth: boolean;

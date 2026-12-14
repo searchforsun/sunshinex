@@ -37,7 +37,7 @@ export interface RemoteHost {
   os?: string;
 }
 
-export interface HostStoreFile {
+interface HostStoreFile {
   version: 1;
   hosts: RemoteHost[];
 }

@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import { daemonStateRoot } from '../../config/data-dir';
 import type { Binding } from './model';
 
-export interface ChannelsBindingsStoreFile {
+interface ChannelsBindingsStoreFile {
   version: 1;
   bindings: Binding[];
 }

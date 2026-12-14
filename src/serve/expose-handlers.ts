@@ -59,7 +59,7 @@ function expireExposeConsumers(io: ExposeHandlerIo): void {
 }
 
 /** 单条 expose 路由形（daemon Route 的结构子集——params 段本域不用,少参函数可赋多参形态） */
-export interface ExposeRoute {
+interface ExposeRoute {
   method: 'GET' | 'POST';
   path: string;
   auth: boolean;

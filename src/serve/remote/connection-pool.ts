@@ -44,7 +44,7 @@ import type { PtyStreamHandle, RemoteChannel } from '../../types';
 // 收敛 2026-12-08）——harness/security/ssh-sandbox 与 serve 双向消费面直连中性 types，本文件不再持有定义。
 
 /** SFTP 最小面(注入缝的类型收口):ssh2 SFTPWrapper 结构兼容,测试假件按本形状实现。 */
-export interface SftpLike {
+interface SftpLike {
   readFile(p: string, cb: (err: Error | undefined, buf: Buffer) => void): void;
   writeFile(p: string, data: Buffer, cb: (err?: Error) => void): void;
   stat(p: string, cb: (err: Error | undefined, st: { isDirectory(): boolean }) => void): void;

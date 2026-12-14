@@ -9,7 +9,7 @@ import { t } from '../i18n';
 import type { SessionController } from './session';
 
 /** 错误文案名词（en 进英文句模板、zh 进中文句前段，见各装配处） */
-export interface CatalogNoun {
+interface CatalogNoun {
   readonly en: string;
   readonly zh: string;
 }

@@ -32,12 +32,12 @@ const STATIC_MIME: Readonly<Record<string, string>> = {
   '.woff2': 'font/woff2',
 };
 
-export function mimeOf(file: string): string {
+function mimeOf(file: string): string {
   return STATIC_MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
 }
 
 /** 静态读文件：任何读失败（缺失/目录/权限）归一 null——SPA 兜底与 404 由调用方分径 */
-export function readStaticFile(file: string): Promise<Buffer | null> {
+function readStaticFile(file: string): Promise<Buffer | null> {
   return new Promise((resolve) => fs.readFile(file, (err, data) => resolve(err === null ? data : null)));
 }
 

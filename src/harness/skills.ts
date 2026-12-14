@@ -67,7 +67,7 @@ function projectSkillDirs(root: string): string[] {
 }
 
 /** 技能条目目录内实际文件名（SKILL.md 优先、skill.md 兜底）：装载/解析/点击定位共用 */
-export function skillFileAt(skillDir: string): string | undefined {
+function skillFileAt(skillDir: string): string | undefined {
   return ['SKILL.md', 'skill.md'].map((f) => path.join(skillDir, f)).find((f) => fs.existsSync(f));
 }
 
@@ -188,7 +188,7 @@ export function disabledSkillIds(root: string): ReadonlySet<string> {
 /** 技能来源段（点击解析回执用；与 priorityChain 三段 + 插件尾段同口径） */
 export type SkillSource = 'project' | 'user' | 'learned' | 'plugin';
 
-export type EffectiveSkillResolution =
+type EffectiveSkillResolution =
   | { state: 'effective'; id: string; file: string; sourceDir: string; source: SkillSource }
   | { state: 'disabled'; id: string; sourceDir: string; source: SkillSource }
   | { state: 'missing'; id: string };

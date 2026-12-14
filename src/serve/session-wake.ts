@@ -25,7 +25,7 @@ export function armScheduleOn(rt: SessionRuntime, input: { fireAt: number; note:
 
 /** 调度位装配单点（工具 arm 与 attach 重布防共用）：先落被替换者终态行再换位——顺序保证
  *  journal 扫描（按 id 末行）永远看到替换者已终结 */
-export function armScheduleRecordOn(rt: SessionRuntime, rec: WakeScheduleRecord): void {
+function armScheduleRecordOn(rt: SessionRuntime, rec: WakeScheduleRecord): void {
   const prev = rt.timer.scheduled;
   if (prev !== undefined && prev.id !== rec.id) logScheduleRowOn(rt, { ...prev, firedAt: Date.now() });
   rt.timer.arm(rec);

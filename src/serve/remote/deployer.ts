@@ -59,7 +59,7 @@ export interface RemoteServerArchive {
   sha256: string;
 }
 
-export interface DeployResult {
+interface DeployResult {
   version: string;
   /** true=本次上传+换装(首装/档不符);false=档一致秒级跳过(头注裁定) */
   launched: boolean;
@@ -119,7 +119,7 @@ async function fetchNodeTarball(url: string, cacheFile: string): Promise<Buffer>
   return buf;
 }
 
-export interface NodeInstallOpts {
+interface NodeInstallOpts {
   /** 远程 HOME(探测臂 marker 提取;解包落点与 tarball 暂存都拼在这下面) */
   home: string;
   /** tarball 下载注入缝(测试桩;缺省 https 下载+本地缓存) */
@@ -129,7 +129,7 @@ export interface NodeInstallOpts {
 }
 
 /** 阶段回调统一形(level=ok 完成/run 进行中/err 失败;msg 面向用户直显)。 */
-export type DeployStageHook = (level: 'ok' | 'run' | 'err', msg: string) => void;
+type DeployStageHook = (level: 'ok' | 'run' | 'err', msg: string) => void;
 
 /** 远程安装 node(免 sudo;头注策略):下载/缓存→上传→解包→自装目录探测复核。 */
 async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promise<{ home: string; nodeVersion: string }> {
@@ -244,7 +244,7 @@ async function uploadSwapAndVerify(conn: DeployConn, bundle: Buffer, newPath: st
   throw new Error(`server bundle sha256 复核不符(重传一次后仍不一致):期望 ${expectedSha.slice(0, 16)}…,远程实得 ${lastSha.slice(0, 16)}…——请检查远程磁盘/传输面后重试`);
 }
 
-export interface DeployOpts {
+interface DeployOpts {
   /** node 探测失败时自动安装(缺省 true——2026-12-08 用户裁定「初次连接提供一个初始化的
    *  过程,远程准备环境」;测试可显式 false 钉死报错臂/免下载面) */
   autoNode?: boolean;

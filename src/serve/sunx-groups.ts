@@ -139,10 +139,10 @@ export function roomPath(groupId: string): string {
 
 // ─── 房间消息（spec §3.3/§3.4）──────────────────────────────────────────────────────────────────────
 
-export type SunxRoomKind = 'human' | 'peer' | 'command';
+type SunxRoomKind = 'human' | 'peer' | 'command';
 export interface SunxRoomTarget { id: string; name: string }
 export interface SunxRoomDelivery { to: string; name: string; ok: boolean; queued?: boolean; error?: string }
-export interface SunxReplyPreview { from: SunxPeerRef; text: string }
+interface SunxReplyPreview { from: SunxPeerRef; text: string }
 
 export interface SunxRoomMessage {
   id: string;
@@ -369,7 +369,7 @@ export function inferQuote(groupId: string, senderId: string, targetMemberId?: s
   return hit === undefined ? undefined : { replyTo: hit.id, replyPreview: { from: hit.from, text: firstLine(hit.text) } };
 }
 
-export interface RoomReadResult {
+interface RoomReadResult {
   messages: SunxRoomMessage[];
   cursor: number;
   hasMore: boolean;
@@ -419,7 +419,7 @@ export function readRoom(groupId: string, opts: { after?: number; before?: numbe
   return { messages: slice, cursor: maxSeq, hasMore: folded.length > slice.length };
 }
 
-export interface RoomSearchHit {
+interface RoomSearchHit {
   id: string;
   seq: number;
   ts: number;
@@ -477,7 +477,7 @@ export interface SunxGroupMemberRow {
   asks?: Array<{ pid: string; req: unknown }>;
 }
 
-export interface SunxGroupSummary {
+interface SunxGroupSummary {
   id: string;
   name: string;
   file: string;
@@ -629,7 +629,7 @@ export function isGroupControlCommand(cmd: string): boolean {
 /** 破坏四件：只允许恰好 1 个显式成员（@all/多目标禁止发出） */
 export const GROUP_COMMAND_SINGLE_ONLY: ReadonlySet<string> = new Set(['/delete', '/skills-rm', '/memory-rm', '/memory-gc']);
 
-export interface GroupSendInput {
+interface GroupSendInput {
   text: string;
   images?: string[];
   mentions?: string[];
@@ -662,7 +662,7 @@ export interface GroupSendPrepared {
   mode?: 'read-only' | 'acceptEdits' | 'full-access';
 }
 
-export type GroupSendPrepareResult =
+type GroupSendPrepareResult =
   | { ok: true; prepared: GroupSendPrepared }
   | { ok: false; status: number; error: string };
 

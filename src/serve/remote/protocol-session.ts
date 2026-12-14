@@ -36,7 +36,7 @@ export interface ProtocolDuplex {
   end(): void;
 }
 
-export interface ProtocolSessionOpts {
+interface ProtocolSessionOpts {
   /** hello 等待上限(裁定:10s);缺省 10000 */
   helloTimeoutMs?: number;
   /** 单请求 res 等待上限;缺省 30000(超时只拒该请求,不拆链,见头注) */
@@ -52,7 +52,7 @@ export interface ProtocolSessionOpts {
 }
 
 /** exec 流面(通道 RawChannel 对齐:onStream(stream, chunk))。 */
-export type ExecStreamFn = (stream: 'stdout' | 'stderr', chunk: string) => void;
+type ExecStreamFn = (stream: 'stdout' | 'stderr', chunk: string) => void;
 
 /** exec 通道记录(execId → 记录):waiter 集 + 间隙缓冲 + 终值(I-2 bounded retention 同款)。 */
 interface ExecRecord {

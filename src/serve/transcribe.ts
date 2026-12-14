@@ -13,7 +13,7 @@ import { resolveProviderApiKey } from '../config/providers';
  */
 
 /** 可注入面（单测桩：env/providers/密钥/fetch 全可换） */
-export interface TranscribeDeps {
+interface TranscribeDeps {
   env?: Record<string, string | undefined>;
   /** providers 条目面（缺省=catalog listProviders(null)——probe/装配同源） */
   providers?: Array<{ name: string; baseUrl: string }>;

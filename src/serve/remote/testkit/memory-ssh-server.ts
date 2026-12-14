@@ -21,7 +21,7 @@ import * as ssh2 from 'ssh2';
 
 /** 单步回放脚本:一次 exec 的三面(stdout/stderr/exit,均可缺省);hang=真时通道挂起不退出
  *  (供 pool 的 execKill/timeoutMs 杀通道路径测试,信号到达才终结)。 */
-export interface MemoryExecStep {
+interface MemoryExecStep {
   stdout?: string;
   stderr?: string;
   exit?: number;
@@ -30,14 +30,14 @@ export interface MemoryExecStep {
 
 /** 夹具选项:rejectPassword / rejectKeyboardInteractive=真时分别拒绝对应认证方法(测 pool 的
  *  keyboard-interactive 回退与「认证失败」归一化分支)。 */
-export interface MemorySshServerOptions {
+interface MemorySshServerOptions {
   rejectPassword?: boolean;
   rejectKeyboardInteractive?: boolean;
 }
 
 /** 夹具句柄:port 回环端口 + close 收尾;execs 记录被 exec 的命令行(断言用);clientCount
  *  查存活连接数(pool「单 Client 复用/闲置收线」断言用)。 */
-export interface MemorySshServerHandle {
+interface MemorySshServerHandle {
   port: number;
   close(): Promise<void>;
   /** 已消费的 exec 记录(命令行原样,顺序即消费序) */
