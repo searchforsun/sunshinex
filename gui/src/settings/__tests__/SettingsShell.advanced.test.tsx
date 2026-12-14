@@ -31,8 +31,8 @@ const conn = {
   skillsGroups: () => Promise.resolve({ groups: [] }),
   putProviderOp: () => Promise.resolve(),
   putPermissionOp: () => Promise.resolve(),
-  sunshineGet: () => Promise.resolve({ content: '', path: '', exists: false }),
-  sunshinePut: () => Promise.resolve(),
+  agentsDocGet: () => Promise.resolve({ content: '', path: '', exists: false }),
+  agentsDocPut: () => Promise.resolve(),
   onConfigChanged: () => () => undefined,
   workspaces: () => Promise.resolve([]),
 } as unknown as Parameters<typeof SettingsShell>[0]['conn'];

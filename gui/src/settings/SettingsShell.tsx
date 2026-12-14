@@ -314,8 +314,8 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
       case 'agents':
         return <AgentsPane key="agents" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.agents} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('agents') : undefined} />;
       case 'global-rules':
-        // 全局规范(2026-11-05):全局 SUNSHINE.md 编辑器——仅全局作用域,无 root/下拉
-        return <GlobalRulesPane key="global-rules" conn={conn} refreshTick={refreshTick.sunshine} />;
+        // 全局规范(2026-11-05):全局 AGENTS.md 编辑器——仅全局作用域,无 root/下拉
+        return <GlobalRulesPane key="global-rules" conn={conn} refreshTick={refreshTick['agents-doc']} />;
       case 'teams':
         // agents-teams P1 Task 3:智能体团队面(TeamsPane 五件套下发同款——目标选择器状态留本壳)
         return <TeamsPane key="teams" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.teams} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('teams') : undefined} />;

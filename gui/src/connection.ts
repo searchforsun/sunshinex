@@ -964,12 +964,12 @@ export function createConnection(opts: ConnectionOpts): Connection {
       const query = `scope=${scope}&id=${encodeURIComponent(id)}${root === undefined ? '' : `&root=${encodeURIComponent(root)}`}`;
       return getJson<{ body: string }>(`/settings/agents/body?${query}`);
     },
-    // ---- 全局规范(2026-11-05 设置页「全局规范」面板):全局 SUNSHINE.md 读写两方法 ----
-    sunshineGet(): Promise<GlobalRulesView> {
-      return getJson<GlobalRulesView>('/settings/sunshine');
+    // ---- 全局规范(2026-11-05 设置页「全局规范」面板):全局 AGENTS.md 读写两方法 ----
+    agentsDocGet(): Promise<GlobalRulesView> {
+      return getJson<GlobalRulesView>('/settings/agents-doc');
     },
-    sunshinePut(content: string): Promise<void> {
-      return putOp('/settings/sunshine', { content });
+    agentsDocPut(content: string): Promise<void> {
+      return putOp('/settings/agents-doc', { content });
     },
     // ---- agents-teams P1：teams 三端点镜像 agents 三面（Task 2 serve 落地，Task 3 GUI 接线）----
     teamsView(root?: string): Promise<{ view: TeamsView }> {

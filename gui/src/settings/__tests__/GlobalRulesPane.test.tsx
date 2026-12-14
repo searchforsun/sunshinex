@@ -17,12 +17,12 @@ const connOf = (opts: { content?: string; getReject?: Error; putReject?: Error }
   const putCalls: string[] = [];
   return {
     conn: {
-      sunshineGet() {
+      agentsDocGet() {
         getCalls.n += 1;
         if (opts.getReject !== undefined) return Promise.reject(opts.getReject);
-        return Promise.resolve({ content: opts.content ?? '', path: '/h/.sunshinex/SUNSHINE.md', exists: opts.content !== undefined });
+        return Promise.resolve({ content: opts.content ?? '', path: '/h/.sunshinex/AGENTS.md', exists: opts.content !== undefined });
       },
-      sunshinePut(content: string) {
+      agentsDocPut(content: string) {
         putCalls.push(content);
         if (opts.putReject !== undefined) return Promise.reject(opts.putReject);
         return Promise.resolve();
@@ -83,7 +83,7 @@ describe('GlobalRulesPane(全局规范,编码分组)', () => {
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('refreshTick 变化重读(config-changed sunshine 键:外部/他窗改动信号)', async () => {
+  it('refreshTick 变化重读(config-changed agents-doc 键:外部/他窗改动信号)', async () => {
     const h = connOf({ content: 'v1' });
     const { rerender } = render(<GlobalRulesPane conn={h.conn} refreshTick={0} />);
     await waitFor(() => expect(h.getCalls).toBe(1)); // 挂载首读

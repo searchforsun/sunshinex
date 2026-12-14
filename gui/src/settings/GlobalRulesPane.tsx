@@ -5,15 +5,15 @@ import { useRawEditor } from '../use-raw-editor';
 /**
  * 全局规范面板（2026-11-05 用户裁定，编码分组）——**形态对标「高级」raw 面**（sx-raw-card 卡、
  * sx-raw-editor 自增长编辑器 ≥320、sx-save-bar 保存、sx-toast 3s 自隐），零冗余说明文字。
- * 数据面：GET/PUT /settings/sunshine 读写全局 SUNSHINE.md（跨工作区个人标准，对标
+ * 数据面：GET/PUT /settings/agents-doc 读写全局 AGENTS.md（跨工作区个人标准，对标
  * ~/.claude/CLAUDE.md；路径/读/写单点在 harness/context/loader.ts，PUT 原子写）。
- * 回显面：mount/refreshTick 变化即自动重读（外部/他窗改动信号，watcher 'sunshine' 键）——
+ * 回显面：mount/refreshTick 变化即自动重读（外部/他窗改动信号，watcher 'agents-doc' 键）——
  * 重读以磁盘为准（本地未存编辑被磁盘值覆盖=「重新读取」同语义；原文保留在途换新）。
  * 「保存」恒可（loaded 门），保存成功 toast「新建会话起」（stable segment 装配期语义）。
  * 编辑器机制在 use-raw-editor 共享 hook（D92 收敛：与 RawPane 双写退役）。
  */
 
-/** 空文件示例占位（SUNSHINE.md=Markdown 规范条文，# 标题/条目行均司） */
+/** 空文件示例占位（AGENTS.md=Markdown 规范条文，# 标题/条目行均司） */
 const EXAMPLE = {
   en: `Example:\n# Conventions\n- Always respond in Chinese\n- Prefer small, reviewed changes`,
   zh: `示例:\n# 规范\n- 全程中文回复\n- 小步修改，逐条评审`,
@@ -21,24 +21,24 @@ const EXAMPLE = {
 
 /** raw 面连接面(结构满足即收,App 传整只 Connection) */
 export interface GlobalRulesPaneConn {
-  sunshineGet(): Promise<{ content: string; path: string; exists: boolean }>;
-  sunshinePut(content: string): Promise<void>;
+  agentsDocGet(): Promise<{ content: string; path: string; exists: boolean }>;
+  agentsDocPut(content: string): Promise<void>;
 }
 
 interface GlobalRulesPaneProps {
   readonly conn: GlobalRulesPaneConn;
-  /** config-changed 'sunshine' tick（壳下发）：变化即自动重读磁盘（外部/他窗改动信号） */
+  /** config-changed 'agents-doc' tick（壳下发）：变化即自动重读磁盘（外部/他窗改动信号） */
   readonly refreshTick?: number;
 }
 
 export function GlobalRulesPane({ conn, refreshTick }: GlobalRulesPaneProps): JSX.Element {
-  const read = useCallback((): Promise<{ content: string | null }> => conn.sunshineGet(), [conn]);
-  const write = useCallback((content: string): Promise<void> => conn.sunshinePut(content), [conn]);
+  const read = useCallback((): Promise<{ content: string | null }> => conn.agentsDocGet(), [conn]);
+  const write = useCallback((content: string): Promise<void> => conn.agentsDocPut(content), [conn]);
   const ed = useRawEditor({ read, write, readDeps: [conn, refreshTick] }); // 无清场:原文保留在途换新
 
   return (
     <section className="sx-settings-form sx-settings-body" aria-label="settings pane global rules">
-      <h2>{t('Global norms (SUNSHINE.md)', '全局规范(SUNSHINE.md)')}</h2>
+      <h2>{t('Global norms (AGENTS.md)', '全局规范(AGENTS.md)')}</h2>
       <div className="sx-card sx-raw-card">
         <div className="sx-raw-controls">
           <button type="button" onClick={ed.readNow}>

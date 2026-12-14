@@ -187,7 +187,7 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
 
   it('default/无根工作区:账本命中绝对路径(外部拖拽根外落账)照常展开,相对解析保持原样(2026-12-07 用户实测拖 topics 发给模型只是裸 @topics)', () => {
     // 外部拖拽(default 会话根外)→ dropRefsOf 落账绝对路径 → resolve 命中展开绝对链接
-    const abs = 'C:/Users/sunshine/.sunshinex/projects/ws/data/memory/topics/';
+    const abs = 'C:/Users/demo/.sunshinex/projects/ws/data/memory/topics/';
     expect(expandFileRefs('看 @topics', 'default', (n) => (n === 'topics' ? abs : undefined))).toBe(
       `看 [topics](${abs.replace(/\/$/, '')}/)`,
     );
@@ -1849,7 +1849,7 @@ describe('G14.41 write 行 diffstat 保留', () => {
   it('write 行:路径省略时 +N -M 仍在行尾(宽度保留,不随省略消失)', async () => {
     mountChat([]);
     await flushed();
-    fire({ type: 'tool-call', text: 'write', ts: Date.now(), payload: { callId: 'w1', input: { path: 'D:/very/long/path/sunshine-repo-path.md', content: 'x' } } });
+    fire({ type: 'tool-call', text: 'write', ts: Date.now(), payload: { callId: 'w1', input: { path: 'D:/very/long/path/demo-repo-path.md', content: 'x' } } });
     fire({ type: 'tool-result', text: 'written +1 -0', ts: Date.now(), payload: { callId: 'w1' } });
     expect(document.querySelector('.tool-stat-add')?.textContent).toContain('+1');
     expect(document.querySelector('.tool-stat-del')?.textContent).toContain('-0');

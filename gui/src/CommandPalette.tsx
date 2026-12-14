@@ -23,7 +23,7 @@ export interface CmdItem {
  *  unknown 命令回落 daemon 原文。键=去斜杠命令词,与 src/tui/slash-commands.ts 同源口径 */
 const CMD_DESC: Record<string, [en: string, zh: string]> = {
   help: ['Show available commands', '查看可用命令'],
-  init: ['Analyze and generate/refine SUNSHINE.md', '分析生成/完善 SUNSHINE.md'],
+  init: ['Analyze and generate/refine AGENTS.md', '分析生成/完善 AGENTS.md'],
   status: ['Session and ledger summary', '会话与账本摘要'],
   'terminal-setup': ['Configure terminal keybindings (Shift+Enter newline, Windows Terminal)', '配置终端键位（Shift+Enter 换行，Windows Terminal）'],
   tasks: ['List background tasks', '列出后台任务'],

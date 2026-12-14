@@ -7,7 +7,7 @@ import { useAutoToast } from './use-auto-toast';
  * raw 文本编辑面共享 hook（D92 收敛，2026-11-23 续轮七）：GlobalRulesPane 与 RawPane 原
  * 「readGenRef 代际竞态回显+save+toast 3s（useAutoToast）+textarea 自增长 ≥320+保存禁用
  * loaded 门」全同构双写，差异仅端点与重读清场语义——本 hook 参数化承载：
- * - read/write：各面端点（sunshineGet/Put vs settingsRaw/putSettingsRaw）
+ * - read/write：各面端点（agentsDocGet/Put vs settingsRaw/putSettingsRaw）
  * - readDeps：自动回显依赖面（mount + 各面信号：refreshTick / 文件切换）
  * - resetBeforeAutoRead：自动回显前清场（Raw 切文件面 content/loaded 清零保存禁用——陈旧
  *   内容不跨文件写；GlobalRules 原文保留在途换新=「重新读取以磁盘为准」语义）
