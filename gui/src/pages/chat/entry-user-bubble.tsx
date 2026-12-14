@@ -8,7 +8,7 @@ import { useResolvedImages } from '../../images-cache';
 import type { Connection } from '../../connection';
 import { useCopyFeedback } from '../../use-copy-feedback';
 import type { ChatEntry } from '../../chat-reducer';
-import { rebuildPickTokens, renderMentionSpans, splitBrowserFences, RefTokenChip } from '../Chat';
+import { rebuildPickTokens, renderMentionSpans, splitBrowserFences, RefTokenChip } from '../../mention-palette';
 import { MAX_IMAGES, appendImages, loadImages } from '../../images';
 import { ComposerCard } from '../../composer/ComposerCard';
 import { EditComposer } from './edit-composer';

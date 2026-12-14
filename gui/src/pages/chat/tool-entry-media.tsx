@@ -6,7 +6,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { t } from '../../i18n';
 import { ImageLightbox } from '../../ImageLightbox';
-import { ImageMissing } from './EntryViews';
+import { ImageMissing } from './entry-user-bubble';
 import { MdImageContext } from './md-render';
 
 /** read 图片行展开体(2026-10-27 用户裁定):点击展开时按路径经 MdImageContext 重读图片——

@@ -9,7 +9,7 @@ import { openExternalUrl } from '../../ui-util';
 import type { ChatEntry } from '../../chat-reducer';
 import type { DiffResp } from '../../connection';
 import { DiffLines } from '../../diff-lines';
-import { mdComponentsPlain, MarkdownCached } from '../Chat';
+import { mdComponentsPlain, MarkdownCached } from './md-render';
 import { mcpToolParts } from '../../tool-names';
 import { parseAskAnswer, parseAskInput, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
 import { ToolImageThumb } from './tool-entry-media';
