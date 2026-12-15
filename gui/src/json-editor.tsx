@@ -29,8 +29,26 @@ export function JsonSourceEditor({ label, value, onChange, height = 320, placeho
         onChange={(v) => onChange(v ?? '')}
         wrapperProps={{ 'aria-label': label }}
         options={{
+          // 2026-12-15 用户裁定「做减法,只是简单的格式化展示 json」:零 chrome——去行号/右键菜单/
+          // 粘顶方法头(stickyScroll)/折叠/迷你地图/右缘标线/括号盒与彩色括号/hover 家族,只留语法配色
+          lineNumbers: 'off',
+          glyphMargin: false,
+          folding: false,
+          contextmenu: false,
+          stickyScroll: { enabled: false },
+          codeLens: false,
+          links: false,
+          occurrencesHighlight: 'off',
+          selectionHighlight: false,
+          matchBrackets: 'never',
+          bracketPairColorization: { enabled: false },
+          guides: { indentation: true, bracketPairs: false },
+          renderLineHighlight: 'none',
+          overviewRulerLanes: 0,
+          hideCursorInOverviewRuler: true,
+          overviewRulerBorder: false,
+          scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
           minimap: { enabled: false },
-          lineNumbers: 'on',
           scrollBeyondLastLine: false,
           wordWrap: 'on',
           automaticLayout: true,
