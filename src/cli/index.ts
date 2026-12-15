@@ -109,7 +109,8 @@ export function usageText(): string {
                                           GUI daemon (HTTP control + WS events)
   sunshinex skills list [--scope=all|project|global] [--json]
                                           list skills along the source chain (project/user/learned/plugin, shadow marks)
-  sunshinex skills install <git-url | owner/repo | local-dir> [--force]
+  sunshinex skills install <git-url | owner/repo | local-dir> [--as <name>] [--force]
+  sunshinex skills remove <collection-name>               remove an installed skill collection (readback-guarded)
                                           install skills into the global skills root (~/.sunshinex/skills)
   sunshinex kb-index [dir]                build the knowledge-base index for md/txt files (billed embedding; kb_search source)
   sunshinex plugins list [--root <abs>] | validate <dir> | enable|disable <id> [--scope=global|project]

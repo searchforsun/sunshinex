@@ -34,6 +34,9 @@ export interface SkillEntry {
   sourceDir: string;
   /** 同 id 被更高优先来源遮蔽时 = 胜者来源名（project/user/learned/plugin，非 id）；正选条目缺席 */
   shadowedBy?: SkillSource;
+  /** 插件段专属（B-P2,spec §9.3 skills list 启用态列）：true=插件启用（装载链在座）、false=停用插件
+   *  只读展示（不在装载链，仅可见性）；非插件段缺席 */
+  pluginEnabled?: boolean;
 }
 
 /** 插件 skills 根收集（缺省口）：口径与 harness/skills.ts 私有 pluginSkillDirs 逐位一致（启用且平台
@@ -44,6 +47,13 @@ export interface SkillEntry {
 function defaultPluginSkills(root: string): Array<{ dir: string; space: string }> {
   return loadEffectivePlugins(root).plugins
     .filter((p) => p.enabled && p.platformSupported)
+    .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), space: p.manifest.id })));
+}
+
+/** 停用/平台不可用插件的技能根（B-P2 启用态列只读展示面）：不在装载链，仅入清单标 pluginEnabled:false */
+function disabledPluginSkills(root: string): Array<{ dir: string; space: string }> {
+  return loadEffectivePlugins(root).plugins
+    .filter((p) => !(p.enabled && p.platformSupported))
     .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), space: p.manifest.id })));
 }
 
@@ -75,6 +85,7 @@ function skillMdIn(dir: string, id: string): string | undefined {
  */
 export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: string; space: string }> }): Listing<SkillEntry> {
   const pluginSkills = opts?.pluginSkills ?? defaultPluginSkills(root);
+  const disabledPluginRows = opts?.pluginSkills ?? disabledPluginSkills(root);
   // 段切分沿 priorityChain 构成（项目根 → user 根 → learned 根 → 插件根）：前段长度 =
   // PROJECT_SKILL_ROOTS_ASC.length，随后 user/learned 各一根，尾段 = 插件根。链构成（含顺序）由
   // priorityChain 单点承载，本面只按语义段切片、不重复拼接与排序逻辑
@@ -120,9 +131,35 @@ export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: st
           // 落盘目录随 leafId（B-P1 命名空间：插件段 id 带空间前缀，物理目录仍是 `<dir>/<leafId>`）
           sourceDir: path.join(dir, leafId),
           ...(shadowedBy !== undefined ? { shadowedBy } : {}),
+          ...(seg.source === 'plugin' ? { pluginEnabled: true } : {}),
         });
         if (shadowedBy === undefined) winner.set(id, seg.source); // 链上首次成功装载 = 正选，胜者恒最高优先来源
       }
+    }
+  }
+  // 停用插件技能只读展示（B-P2 启用态列）：链尾追加、不参与遮蔽（不在装载链）；与在列 id 撞名让位
+  // （停用行的可见性让位给链上生效行，防同 id 双行混淆）
+  for (const row of disabledPluginRows) {
+    for (const leafId of listCandidateIds(row.dir)) {
+      const id = `${row.space}:${leafId}`;
+      if (winner.has(id)) continue;
+      const file = skillMdIn(row.dir, leafId);
+      if (file === undefined) continue;
+      let meta: ReturnType<typeof parseSkillFrontmatter>;
+      try {
+        meta = parseSkillFrontmatter(fs.readFileSync(file, 'utf8'));
+      } catch {
+        continue;
+      }
+      entries.push({
+        id,
+        name: meta.name,
+        description: meta.description,
+        version: meta.version,
+        source: 'plugin',
+        sourceDir: path.join(row.dir, leafId),
+        pluginEnabled: false,
+      });
     }
   }
   return { entries, warnings: [] };

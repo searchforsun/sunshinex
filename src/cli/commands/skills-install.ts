@@ -13,7 +13,8 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { userConfigDir, userSkillsDir } from '../../config/data-dir';
+import { userConfigDir } from '../../config/env';
+import { userSkillsDir } from '../../config/data-dir';
 import { PROJECT_SKILL_ROOTS_ASC } from '../../harness/skills';
 import { t } from '../../i18n';
 import type { CliArgs } from '../index';
@@ -190,7 +191,8 @@ export function installCollection(sourceRoot: string, pluginsDir: string, name: 
     }
     fs.writeFileSync(
       path.join(target, 'plugin.json'),
-      `${JSON.stringify({ manifestVersion: 1, id: name, name, skills: ['skills'], defaultEnabled: true }, null, 2)}\n`,
+      // schema 必填字段(version/description)随合成补齐——缺任一 parsePluginManifest 拒档,集合装载不可见
+      `${JSON.stringify({ manifestVersion: 1, id: name, name, version: '1.0.0', description: `Skill collection: ${name}`, skills: ['skills'], defaultEnabled: true }, null, 2)}\n`,
       'utf8',
     );
   }
