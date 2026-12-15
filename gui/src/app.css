@@ -6359,3 +6359,6 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* Monaco json 编辑器容器:圆角裁齐 monaco 方角+主题边框(编辑器底色随 sx 主题 palette.editor) */
 .sx-json-editor-host { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; width: 100%; min-width: 0; box-sizing: border-box; zoom: var(--ui-zoom-inv, 1); } /* width/min-width:弹窗字段面 flex 上下文防 monaco 内在宽撑出宿主滚动条;zoom=ui-zoom-inv 反制(2026-12-15 用户实测根修:html zoom≠1 时 monaco 测量跨缩放域——scrollWidth 误报 2^24/横条忽隐忽现/重影,反制后 monaco 住本地 px 世界,字号在组件侧补乘 zoom) */
 .sx-json-editor-host .monaco-editor { border-radius: var(--radius-md); }
+/* 横向滚动条整杆隐藏(2026-12-15 用户实测根修终案):wordWrap 恒折行横向无意义;monaco 对 size:0/hidden
+   选项有内部钳制(DOM 实测容器 height:0 滑块仍凸出绘制),CSS display:none 全杆连滑块归零 */
+.sx-json-editor-host .scrollbar.horizontal { display: none !important; }
