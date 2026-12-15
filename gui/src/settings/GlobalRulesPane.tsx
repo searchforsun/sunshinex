@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { t } from '../i18n';
 import { useRawEditor } from '../use-raw-editor';
 
@@ -41,7 +42,9 @@ export function GlobalRulesPane({ conn, refreshTick }: GlobalRulesPaneProps): JS
       <h2>{t('Global norms (AGENTS.md)', '全局规范(AGENTS.md)')}</h2>
       <div className="sx-card sx-raw-card">
         <div className="sx-raw-controls">
-          <button type="button" onClick={ed.readNow}>
+          {/* 前缀图标(2026-12-15 用户裁定):RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
+          <button type="button" className="sx-add-button sx-create-in-chat" onClick={ed.readNow}>
+            <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
             {t('Reload', '重新读取')}
           </button>
         </div>

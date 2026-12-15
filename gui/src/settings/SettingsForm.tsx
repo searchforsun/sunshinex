@@ -313,10 +313,6 @@ interface SettingsFormProps {
   readonly scope?: SettingsScope;
   /** T21 config-changed 订阅 tick(settings 资源计数——外部改动信号,变化即重拉;未消费可忽略) */
   readonly refreshTick?: number;
-  /** 「关联页轻跳转」上抛口(2026-12-14 动态提示词槽位 T19,spec §7):记忆/限额两页各一行
-   *  「自定义提取/压缩策略 →」钮 → 壳 setActivePane('prompts');未接(ProvidersPane 复用本件
-   *  /桩测)不渲染钮 */
-  readonly onJumpToPrompts?: () => void;
 }
 
 /** 改动桶(逐项写回来源文件):source='project' → project;global/default → global */
@@ -342,7 +338,7 @@ function seedPaneFromView(view: SettingsView | undefined, pane: SettingsPaneDef)
   return { rows, values, models: modelsOf(view) };
 }
 
-export function SettingsForm({ conn, root, pane, onLanguageChanged, onJumpToPrompts }: SettingsFormProps): JSX.Element {
+export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFormProps): JSX.Element {
   /** Task 3:开发者模式关(普通态)不渲染来源徽标——工程细节收起 */
   const dev = useDeveloperMode();
   const initial = seedPaneFromView(swrGet<SettingsView>(conn, `settings:view:${root}`), pane);
@@ -599,13 +595,6 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, onJumpToProm
   return (
     <section className="sx-settings-form sx-settings-body" aria-label={`settings pane ${pane.id}`}>
       <h2>{t(pane.title.en, pane.title.zh)}</h2>
-      {/* 关联页轻跳转(2026-12-14 动态提示词槽位 T19,spec §7):记忆/限额两页各一行——提取/压缩
-          策略正文在「提示词策略」页编辑,数值/开关留本页;一行 sx-add-button 钮(壳注入才渲染) */}
-      {(pane.id === 'memory' || pane.id === 'limits') && onJumpToPrompts !== undefined && (
-        <button type="button" className="sx-add-button" onClick={onJumpToPrompts}>
-          {t('Customize extraction/compaction policies →', '自定义提取/压缩策略 →')}
-        </button>
-      )}
       {/* T25 行过滤入口(四 SETTINGS_PANES 共用本引擎,一 pane 实例一过滤态):按行标签/键过滤 */}
       <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings…', '筛选设置项…')} />
       {pane.memoryOverview && stats !== null && (

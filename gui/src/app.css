@@ -6362,3 +6362,6 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 横向滚动条整杆隐藏(2026-12-15 用户实测根修终案):wordWrap 恒折行横向无意义;monaco 对 size:0/hidden
    选项有内部钳制(DOM 实测容器 height:0 滑块仍凸出绘制),CSS display:none 全杆连滑块归零 */
 .sx-json-editor-host .scrollbar.horizontal { display: none !important; }
+/* 纵向假条(2026-12-15 用户实测):CSS zoom 域下 monaco 滚动条可见性失同步,短内容仍画满高条——
+   弹窗面(内容短/滚轮能力不受 bar 显示影响)整杆隐藏;RawPane 长内容保留真条 */
+.sx-editor-modal-fields .sx-json-editor-host .scrollbar.vertical { display: none !important; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FileText } from 'lucide-react';
+import { FileText, Pencil, RefreshCw, RotateCcw } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
@@ -197,13 +197,16 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, scopeOption
                   <span className="sx-rc-subtitle">{row.id}</span>
                   <span className="sx-rc-head-acts">
                     {/* sx-add-button=设置页文字钮既有胶囊族(技能页编辑钮同款),右置零新样式;
-                        恢复默认在编辑左(2026-12-15 用户裁定) */}
+                        恢复默认在编辑左(2026-12-15 用户裁定);前缀图标同裁定(Pencil/RotateCcw,
+                        sx-create-in-chat 行内 flex 族复用) */}
                     {row.overrides.some((o) => o.scope === myScope) && (
-                      <button type="button" className="sx-add-button" onClick={() => restoreDefault(row)}>
+                      <button type="button" className="sx-add-button sx-create-in-chat" onClick={() => restoreDefault(row)}>
+                        <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
                         {t('Restore default', '恢复默认')}
                       </button>
                     )}
-                    <button type="button" className="sx-add-button" onClick={() => setSel(row.id)}>
+                    <button type="button" className="sx-add-button sx-create-in-chat" onClick={() => setSel(row.id)}>
+                      <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                       {t('Edit', '编辑')}
                     </button>
                   </span>
@@ -228,7 +231,9 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, scopeOption
           onSubmit={ed.save}
         >
           <div className="sx-raw-controls">
-            <button type="button" onClick={ed.readNow}>
+            {/* 前缀图标(2026-12-15 用户裁定):RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
+            <button type="button" className="sx-add-button sx-create-in-chat" onClick={ed.readNow}>
+              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
               {t('Reload', '重新读取')}
             </button>
           </div>
