@@ -2481,8 +2481,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .sx-tree-row.sx-tree-ignored, .sx-tree-row.sx-tree-ignored .sx-tree-name,
 .sx-tree-row.sx-tree-ignored > .sx-tree-chevron { color: #8c8c8c; }
 .sx-tree-row.sx-tree-ignored .iconify, .sx-tree-row.sx-tree-ignored > svg { opacity: 0.55; }
-/* G14.144 树文件行可拖拽(拖到输入框=自动 @文件) */
-.sx-tree-file[draggable='true'] { cursor: grab; }
+/* G14.144 树文件行可拖拽(拖到输入框=自动 @文件);常态抓手退役(2026-12-10 .sx-tab 同款用户裁定「抓手只在点击拖动时显」:行首语义=可点选,2026-12-15 用户同裁树文件行),按下/拖动中 :active 仍显 grabbing */
 .sx-tree-file[draggable='true']:active { cursor: grabbing; }
 
 /* G14.147/150 记忆页:行点击展开详情 + 图标删除;行内单行(勾选+名+日期+删除),详情无底盒 */
