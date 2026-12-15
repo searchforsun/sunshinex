@@ -2,7 +2,7 @@ import { loader } from '@monaco-editor/react';
 import { useEffect, useState } from 'react';
 import * as monaco from 'monaco-editor';
 import { watchThemeChange } from './theme';
-import { effectivePalette, mixHex, PALETTES } from './palette';
+import { currentPalette, effectivePalette, mixHex, PALETTES } from './palette';
 import type { Palette } from './palette';
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker.js?worker';
 
@@ -70,6 +70,24 @@ export function useSxTheme(): string {
     ensureMonaco();
     const apply = (): void => {
       const next = `sx-${effectivePalette().id}`;
+      setTheme(next);
+      monaco.editor.setTheme(next);
+    };
+    apply();
+    return watchThemeChange(apply);
+  }, []);
+  return theme;
+}
+
+/** UI 面编辑器主题 hook（2026-12-15 用户裁定「设置页的摘除去吧」）：设置页 JSON 编辑器随
+ *  当前界面配色（currentPalette），不折「暗色代码」偏好——亮色主题下恒浅底,与设置面同灰；
+ *  代码类视图（Files/DiffPanel）仍走 useSxTheme 暗色代码面。主题定义全集 PALETTES 恒注册。 */
+export function useSxSurfaceTheme(): string {
+  const [theme, setTheme] = useState<string>(() => `sx-${currentPalette().id}`);
+  useEffect(() => {
+    ensureMonaco();
+    const apply = (): void => {
+      const next = `sx-${currentPalette().id}`;
       setTheme(next);
       monaco.editor.setTheme(next);
     };

@@ -1,5 +1,5 @@
 import { Editor } from '@monaco-editor/react';
-import { useSxTheme } from './monaco-setup';
+import { useSxSurfaceTheme } from './monaco-setup';
 import { monacoCodeFontOptions } from './font-preset';
 
 /**
@@ -18,7 +18,8 @@ export function JsonSourceEditor({ label, value, onChange, height = 320, placeho
   readonly height?: number;
   readonly placeholder?: string;
 }): JSX.Element {
-  const theme = useSxTheme();
+  // 主题=当前界面配色(useSxSurfaceTheme,2026-12-15 用户裁定「设置页的摘除去吧」——不折暗色代码偏好,亮色主题恒浅底与设置面同灰)
+  const theme = useSxSurfaceTheme();
   return (
     <div className="sx-json-editor-host">
       <Editor
