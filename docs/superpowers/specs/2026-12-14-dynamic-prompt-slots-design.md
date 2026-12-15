@@ -1,7 +1,7 @@
 # 动态提示词槽位体系与 Agent 动态优化特性设计（含 AGENTS.md 产品对齐裁定并入）
 
 - 日期：2026-12-14
-- 状态：设计已确认（brainstorming 产出，待实施）
+- 状态：**已完结**（批一/批二交付：槽位机制七槽三级 timing/两级遮蔽/daemon 四端点/GUI PromptsPane/AGENTS.md 硬切，2026-12-15 主仓全量+真机实测定谳；批三与 B-P2 挂账迁 ROADMAP §5——2026-12-15 归档）
 - 并入：原 `2026-12-14-agents-md-product-alignment-design.md`（AGENTS.md 化 / 技能命名空间 / 集合安装，设计已确认未实施）——本 spec 落盘同波删除原文件，其裁定全量收编于 §9，交集修正点见 §9.4
 - 姊妹 spec：`2026-12-14-vendor-neutral-agent-rules-design.md`（仓库根 `AGENTS.md` 垫片，尚未落盘）——本 spec B-P0 的前置依赖，时序见 §1.2
 - 范围：`src/harness/prompts/`（新增注册表）、`src/harness/prompts/memory.ts|learned.ts|summarizer 相关协调面`、`src/harness/sunshine-init.ts`、`src/harness/plan-flow.ts`、`src/harness/prompts/shared.ts`、`src/harness/context/`（index/loader/drift-detector）、`src/harness/agent-defs.ts`、`src/loop/nodes.ts` + `src/harness/reactor.ts`（Judge 证据接缝）、`src/catalog/`（prompts/watch）、`src/harness/security/chain.ts`、`src/serve/config-handlers.ts`、`gui/src/settings/`、`plugins/sunshinex/`（新增内置插件）、`src/config.ts`、`src/cli/commands/skills-install.ts`、语义键表、全量文档与测试

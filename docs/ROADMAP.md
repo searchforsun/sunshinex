@@ -161,6 +161,11 @@ flowchart TB
 - [x] 多 Agent 编排深化（任务板五态 / 审批门 / 裁决 / 长驻 teammate / 外部 CLI 执行体 / 定向消息收件箱 / kill -9 崩溃恢复）
 - [x] 上下文 checksum 压缩 + TUI 消息排队
 - [x] 手机远程访问（daemon ExposeManager + cloudflared 快速隧道 + 长期 token 单消费槽 + 手机连接门；GUI 手机扫码接入、飞书扫码快建通道——规格 docs/superpowers/specs/2026-11-29-remote-expose-design.md）
+- [x] 动态提示词槽位（七槽三级 timing + 两级文件遮蔽 + daemon 四端点 + GUI PromptsPane + AGENTS.md 硬切 + configRoot 前置的底座解耦——规格 docs/superpowers/specs/2026-12-14-dynamic-prompt-slots-design.md，批一/批二 2026-12-15 定谳）
+- [ ] 提示词槽位批三：第六内置种子 `sunshinex:reflect` + Sunx 反向采访建席模板 + Judge 客观证据接缝（同 spec §6，依赖 B-P1 内置插件在座）
+- [ ] B-P2：`skills install` 集合模式（install/remove/list，同 spec §9.3，依赖 B-P1 解析面）
+- [ ] 批后文档登记：MANUAL/AGENTS.md 批二口径补齐（提示词策略节已随 2026-12-15 改版刷新，余 AGENTS.md §10 三态 timing 细目）
+- [ ] 远程工作区配置面：configRoot 接缝 + 远端镜像 write-through（spec docs/superpowers/specs/2026-12-15-remote-config-plane-design.md，R1-R3 三期）
 
 基线快照（2026-11-29，v0.8.0 发版日）：tsc strict 零报错、主仓全量 1619 例 0 败（另 2 例 win32 符号链接语义平台跳过）+ selfcheck OK、gui 全量 1214 例全绿（含真 daemon e2e）、壳单测 + shell:smoke 双冒烟绿。实施记录见各 plan 执行回写与 reports/。
 
