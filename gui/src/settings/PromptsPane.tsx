@@ -233,7 +233,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, scopeOption
           <div className="sx-raw-controls">
             {/* 前缀图标(2026-12-15 用户裁定):RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
             <button type="button" className="sx-add-button sx-create-in-chat" onClick={ed.readNow}>
-              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" style={ed.reading ? { animation: 'sx-spin 1s linear infinite' } : undefined} />
               {t('Reload', '重新读取')}
             </button>
           </div>

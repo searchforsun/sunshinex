@@ -29,6 +29,8 @@ export function useRawEditor(opts: RawEditorOpts): {
   loadError: string;
   saveError: string;
   saving: boolean;
+  /** 读取在途（mount 自动回显/手动「重新读取」共用;2026-12-15 用户裁定「重新读取点击后要转圈」） */
+  reading: boolean;
   toast: string | null;
   editorRef: React.MutableRefObject<HTMLTextAreaElement | null>;
   /** 手动「重新读取」（不清场） */
@@ -42,6 +44,8 @@ export function useRawEditor(opts: RawEditorOpts): {
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
+  /** 读取在途面(mount 自动回显/手动重读共用) */
+  const [reading, setReading] = useState(false);
   /** toast 3s 自隐（useAutoToast 单点） */
   const { toast, showToast, clearToast } = useAutoToast<string>();
   /** read 代计数（在途竞态守卫，镜像 SettingsForm loadGenRef）：重读发起即递增，迟到应答弃 */
@@ -63,16 +67,19 @@ export function useRawEditor(opts: RawEditorOpts): {
       setContent('');
       setLoaded(false);
     }
+    setReading(true); // 在途面(转圈;陈旧代也落定——请求本身已完结,面归位不随代守卫)
     setLoadError('');
     setSaveError('');
     clearToast();
     read().then(
       (v) => {
+        setReading(false);
         if (readGenRef.current !== gen) return; // 陈旧代:已切走/新代在途——弃,不置 loaded/不装内容
         setContent(v.content ?? ''); // null = 缺文件:空编辑器（首存建档）
         setLoaded(true);
       },
       (err: unknown) => {
+        setReading(false);
         if (readGenRef.current !== gen) return; // 陈旧代:错误也不落
         setLoadError(errText(err));
       },
@@ -103,5 +110,5 @@ export function useRawEditor(opts: RawEditorOpts): {
     );
   };
 
-  return { content, setContent, loaded, loadError, saveError, saving, toast, editorRef, readNow, save };
+  return { content, setContent, loaded, loadError, saveError, saving, reading, toast, editorRef, readNow, save };
 }
