@@ -67,19 +67,28 @@ export function useRawEditor(opts: RawEditorOpts): {
       setContent('');
       setLoaded(false);
     }
-    setReading(true); // 在途面(转圈;陈旧代也落定——请求本身已完结,面归位不随代守卫)
+    setReading(true); // 在途面(转圈)
     setLoadError('');
     setSaveError('');
     clearToast();
+    // 转圈最短时长(2026-12-15 用户裁定「还是不会转」:本地读取毫秒级,一帧未画即归位=感知不到;
+    // 500ms 下限保反馈可见,期间新读在途(代升级)不归位)
+    const startedAt = Date.now();
+    const settleReading = (): void => {
+      const wait = Math.max(0, 500 - (Date.now() - startedAt));
+      setTimeout(() => {
+        if (readGenRef.current === gen) setReading(false);
+      }, wait);
+    };
     read().then(
       (v) => {
-        setReading(false);
+        settleReading();
         if (readGenRef.current !== gen) return; // 陈旧代:已切走/新代在途——弃,不置 loaded/不装内容
         setContent(v.content ?? ''); // null = 缺文件:空编辑器（首存建档）
         setLoaded(true);
       },
       (err: unknown) => {
-        setReading(false);
+        settleReading();
         if (readGenRef.current !== gen) return; // 陈旧代:错误也不落
         setLoadError(errText(err));
       },
