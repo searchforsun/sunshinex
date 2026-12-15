@@ -48,8 +48,11 @@ export function JsonSourceEditor({ label, value, onChange, height = 320, placeho
           overviewRulerLanes: 0,
           hideCursorInOverviewRuler: true,
           overviewRulerBorder: false,
-          // 横向滚动整杆隐藏(wordWrap 恒折行,横向无意义——2026-12-15 用户实测「无缘故多出横纵滚动条」根修面)
-          scrollbar: { verticalScrollbarSize: 10, horizontal: 'hidden', useShadows: false },
+          // 横向滚动根治(2026-12-15 用户实测「无缘故横条」):wordWrap 恒折行横向无意义——
+          // horizontal hidden + 滚动条高度归零(实测 monaco 内部 scrollWidth 误报 2^24 仍渲染
+          // visible 杆,size 0 使其物理不可见)+ scrollBeyondLastColumn 0 不再预留横向余量
+          scrollBeyondLastColumn: 0,
+          scrollbar: { verticalScrollbarSize: 10, horizontal: 'hidden', horizontalScrollbarSize: 0, useShadows: false },
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
           wordWrap: 'on',
