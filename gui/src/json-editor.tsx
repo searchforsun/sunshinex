@@ -1,6 +1,7 @@
 import { Editor } from '@monaco-editor/react';
 import { useSxSurfaceTheme } from './monaco-setup';
 import { monacoCodeFontOptions } from './font-preset';
+import { zoomScale } from './ui-zoom';
 
 /**
  * JSON 源码编辑器共享件（2026-12-15 用户裁定「JSON 输入高亮显示+保存自动格式化」）：
@@ -58,7 +59,10 @@ export function JsonSourceEditor({ label, value, onChange, height = 320, placeho
           wordWrap: 'on',
           automaticLayout: true,
           tabSize: 2,
-          ...monacoCodeFontOptions(),
+          // 字号×UI zoom(2026-12-15 根修):宿主 zoom=ui-zoom-inv 反制(CSS),monaco 住本地 px 世界
+          // ——测量不再跨缩放域(此前 html zoom≠1 时 scrollWidth 误报 2^24/横条忽隐忽现/重影全源);
+          // 字号补乘 zoom 保视觉与界面同档
+          ...(() => { const z = zoomScale(); const f = monacoCodeFontOptions(); return { fontSize: Math.round(f.fontSize * z), lineHeight: Math.round(f.lineHeight * z), fontFamily: f.fontFamily }; })(),
           ...(placeholder !== undefined ? { placeholder } : {}),
         }}
       />
