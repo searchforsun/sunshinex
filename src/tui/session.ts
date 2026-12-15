@@ -463,7 +463,7 @@ export class SessionController {
       this.kernel.submit(text, imgs);
       this.md.clear();
       this.runtime.harness.security.enterModeOverride('read-only');
-      this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.root).body) }]);
+      this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.runtime.harness.configRoot).body) }]);
       pushUnknownRefHint(this, text); // agents-teams P1 Task 5：派发前只读提示（原文照发，见 commands-teams）
       void this.runTaskFlow(text, undefined, imgs); // fire-and-forget:submit 半径到卡
       return;
@@ -908,7 +908,7 @@ export class SessionController {
       if (this.planArmed) {
         // armed 队列行=计划模式任务轮:override+note,普通会话作用域 run(exit_plan 弹卡阻塞)
         this.runtime.harness.security.enterModeOverride('read-only');
-        this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.root).body) }]);
+        this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.runtime.harness.configRoot).body) }]);
         await this.runTaskFlow(it.text, undefined, imgs);
         if (this.runtime.harness.security.overrideActive) this.runtime.harness.security.exitModeOverride();
       } else {
@@ -1237,7 +1237,7 @@ export class SessionController {
         return;
       }
       this.runtime.harness.security.enterModeOverride('read-only');
-      this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.root).body) }]);
+      this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.runtime.harness.configRoot).body) }]);
       void this.runTaskFlow(arg); // fire-and-forget:submit 半径到卡
       return;
     }

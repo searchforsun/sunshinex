@@ -27,6 +27,8 @@ interface CompactionCoordinatorDeps {
   window: ContextWindow;
   /** 项目根（重读文件路径解析） */
   root: string;
+  /** 配置族读取根（configRoot 接缝）：compaction 槽位解析读此根;缺席=root */
+  configRoot?: string;
   /** 最近读取文件快照（LRU 归门面；按登记顺序即最旧在前重读） */
   recentFiles(): string[];
   /** 压缩水位只读（compact 事件载荷；链账本归 ChainLedger，门面接线） */
@@ -67,7 +69,7 @@ export class CompactionCoordinator {
       // 压缩偏好唯一入口=prompts/compaction 槽（spec 2026-12-14 §4）：call-time 现读现解析（两级文件遮蔽 append|replace，
       // 坏档回内置策略），解析正文经 strategyBody 恒传入摘要 prompt——本协调器是唯一接线点
       const mergedFocus = [opts.focus].filter((s): s is string => typeof s === 'string' && s.trim().length > 0).join('\n');
-      const slot = resolvePromptSlot('compaction', this.deps.root);
+      const slot = resolvePromptSlot('compaction', this.deps.configRoot ?? this.deps.root);
       const body = await summarizeWithModel(opts.summaryModel, chunks, opts.summaryTokenBudget ?? 2000, mergedFocus || undefined, slot.body);
       if (body !== null) summaryBody = body;
     }

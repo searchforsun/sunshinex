@@ -48,6 +48,8 @@ import { CatalogWriteError, writeJsonAtomic } from '../catalog/io';
 // （两级覆盖视图），槽位定义=registry PROMPT_SLOTS 单点（成员判定/builtin 正文同源）；frontmatter
 // 词法叶单点（mode 解析与「已带 frontmatter」判定——registry/catalog 同源零第二词法）
 import { listPromptSlots } from '../catalog/prompts';
+import { isRemoteRoot } from '../config/root-scheme';
+import { ensureRemoteMirror, resolveConfigRoot, unlinkThrough, writeThrough } from './remote-config';
 import { PROMPT_SLOTS } from '../harness/prompts/registry';
 import type { PromptSlotMode } from '../harness/prompts/registry';
 import { FRONTMATTER_RE, parseFrontmatterKV } from '../frontmatter';
@@ -1278,8 +1280,17 @@ function promptOverrideFile(scope: 'project' | 'global', id: string, root: strin
 function promptsRootError(scope: 'project' | 'global', rootParam: string | null): string | undefined {
   if (scope === 'global') return undefined;
   if (rootParam === null || rootParam.length === 0) return 'root required for scope=project';
+  // 远程配置面（spec 2026-12-15-remote-config-plane R1）：ssh:// root 合法——路径解析走镜像目录
+  // （resolveConfigRoot 单点），写面 write-through 远端；绝对路径校验仅约束本地 root
+  if (isRemoteRoot(rootParam)) return undefined;
   if (!path.isAbsolute(rootParam)) return `root must be an absolute workspace path: ${rootParam}`;
   return undefined;
+}
+
+/** 项目 root → 配置读取根单点（configRoot 接缝,端点侧）：ssh:// root → 镜像目录（本地绝对路径,
+ *  端点 fs 面零远端逻辑）；本地 root → path.resolve 原语义 */
+function promptsEffectiveRoot(rootParam: string): string {
+  return isRemoteRoot(rootParam) ? resolveConfigRoot(rootParam) : path.resolve(rootParam);
 }
 
 /** GET /prompts?root=<abs|空>（spec §7 清单端点，GUI PromptsPane 槽位菜单数据源）：行=listPromptSlots
@@ -1287,17 +1298,21 @@ function promptsRootError(scope: 'project' | 'global', rootParam: string | null)
  *  只列全局（无项目上下文不伪扫 cwd——catalog 口径），带 root=两级（global→project 层序）；
  *  相对 root 400。响应=条目数组裸形（brief 契约 `200 [{id,titleEn,titleZh,overrides}]`，timing 随
  *  catalog 行透出）。只读零副作用 */
-export function handlePromptsList(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
+export async function handlePromptsList(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
-  const rootErr = rootParam !== null && rootParam.length > 0 && !path.isAbsolute(rootParam)
+  const rootErr = rootParam !== null && rootParam.length > 0 && !path.isAbsolute(rootParam) && !isRemoteRoot(rootParam)
     ? `root must be an absolute workspace path: ${rootParam}`
     : undefined;
   if (rootErr !== undefined) {
     io.send(res, 400, { error: rootErr });
     return;
   }
-  const listing = listPromptSlots(rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : null);
+  // 远程配置面（spec R1）：ssh:// root 惰性拉镜像（目录缺席=工作区登记后尚无会话,拉一次）;读根=镜像
+  if (rootParam !== null && rootParam.length > 0 && isRemoteRoot(rootParam)) {
+    await ensureRemoteMirror(rootParam);
+  }
+  const listing = listPromptSlots(rootParam !== null && rootParam.length > 0 ? promptsEffectiveRoot(rootParam) : null);
   io.send(res, 200, listing.entries);
 }
 
@@ -1306,7 +1321,7 @@ export function handlePromptsList(io: ConfigHandlerIo, req: http.IncomingMessage
  *  mode=frontmatter 生效口径（registry 同判：缺/非法=append；缺档=append 缺省）；builtin=注册表
  *  默认正文（「基于默认改写」预填源）。错误面：未知 id 404 / 坏 scope 400 / project 缺 root 或
  *  相对 root 400。只读零副作用 */
-export function handlePromptsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
+export async function handlePromptsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const def = promptSlotDef(id);
   if (def === undefined) {
     io.send(res, 404, { error: `unknown prompt slot: ${id}` });
@@ -1324,7 +1339,10 @@ export function handlePromptsGet(io: ConfigHandlerIo, req: http.IncomingMessage,
     io.send(res, 400, { error: rootErr });
     return;
   }
-  const file = promptOverrideFile(scope, id, scope === 'project' ? path.resolve(rootParam as string) : '');
+  if (scope === 'project' && rootParam !== null && isRemoteRoot(rootParam)) {
+    await ensureRemoteMirror(rootParam);
+  }
+  const file = promptOverrideFile(scope, id, scope === 'project' ? promptsEffectiveRoot(rootParam as string) : '');
   const exists = fs.existsSync(file);
   const content = exists ? fs.readFileSync(file, 'utf8') : '';
   // mode=frontmatter 生效口径（registry 同判：kv.mode==='replace' 才 replace，缺/非法=append）
@@ -1370,12 +1388,18 @@ export async function handlePromptsPut(io: ConfigHandlerIo, req: http.IncomingMe
     io.send(res, 400, { error: rootErr });
     return;
   }
-  const root = scope === 'project' ? path.resolve(rootRaw as string) : null;
+  // 远程配置面（spec R1）：ssh root → 镜像写 + write-through 远端（远端权威——远端成功才落镜像,
+  // 失败整体失败不落假成功）；本地 root → 原语义不变
+  const remote = scope === 'project' && typeof rootRaw === 'string' && isRemoteRoot(rootRaw);
+  const root = scope === 'project' ? (remote ? resolveConfigRoot(rootRaw as string) : path.resolve(rootRaw as string)) : null;
   const target = promptOverrideFile(scope, id, root ?? '');
   const text = FRONTMATTER_RE.test(body.content)
     ? body.content // 已带 frontmatter：原文直写（raw 回环保真，mode 以文件内 frontmatter 为准）
     : `---\nmode: ${mode}\n---\n\n${body.content.trim()}\n`; // 裸正文：按 body mode 组装（预填流）
-  writeJsonAtomic(target, text); // 原子写单点（catalog/io，D60；缺目录递归建）
+  writeJsonAtomic(target, text); // 原子写单点（catalog/io，D60；缺目录递归建）——ssh root 落镜像
+  if (remote) {
+    await writeThrough(rootRaw as string, `.sunshinex/prompts/${id}.md`, text);
+  }
   notify?.(scope, root);
   io.send(res, 200, { ok: true });
 }
@@ -1406,13 +1430,19 @@ export async function handlePromptsDelete(io: ConfigHandlerIo, req: http.Incomin
     io.send(res, 400, { error: rootErr });
     return;
   }
-  const root = scope === 'project' ? path.resolve(rootRaw as string) : null;
+  // 远程配置面（spec R1）：ssh root → unlink-through 远端（远端权威,缺档容忍=幂等删）+ 镜像删除；
+  // 本地 root → 原语义不变
+  const remote = scope === 'project' && typeof rootRaw === 'string' && isRemoteRoot(rootRaw);
+  const root = scope === 'project' ? (remote ? resolveConfigRoot(rootRaw as string) : path.resolve(rootRaw as string)) : null;
   const target = promptOverrideFile(scope, id, root ?? '');
   if (!fs.existsSync(target)) {
     io.send(res, 404, { error: `override file not found: ${target}` });
     return;
   }
   fs.unlinkSync(target); // existsSync 后 unlink 失败（竞态移除等）沿 dispatch 500 收口
+  if (remote) {
+    await unlinkThrough(rootRaw as string, `.sunshinex/prompts/${id}.md`);
+  }
   notify?.(scope, root);
   io.send(res, 200, { ok: true });
 }

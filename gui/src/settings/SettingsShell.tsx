@@ -43,7 +43,6 @@ import type { ConfigChangedSource } from '../use-config-changed';
 import { useDeveloperMode } from '../developer-mode';
 import { zoomScale } from '../ui-zoom';
 import type { SettingsCreatePane } from './create-in-chat';
-import { isRemoteRoot } from '../root-scheme';
 
 /**
  * G8c T8/T9 设置态壳(设置重构轮):App settingsOpen 时整体替换三栏内容——左栏(顶栏「← 返回」
@@ -323,10 +322,9 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
       case 'prompts':
         // 提示词策略(2026-12-14 动态提示词槽位 T19,spec §7;2026-12-15 用户裁定改版资源页
         // 统一形态):MCP 同款五件下发——目标选择器状态留本壳(scope/onScopeChange/scopeOptions);
-        // 作用域选项滤除远程(ssh://)工作区+远程 targetRoot 落地即全局(2026-12-15 用户实测
-        // 「远程项目的自定义策略会报错」:策略档在远端机器,dashboard 直编不支持,防 4xx 报错面);
+        // 远程(ssh://)项目直编由 daemon 镜像+写穿承载(2026-12-16 远程配置面 spec R1,撤 12-15 滤除);
         // refreshTick['prompts']=T18 PUT/DELETE 直发帧,pane 收帧重拉清单
-        return <PromptsPane key="prompts" conn={conn} root={isRemoteRoot(targetRoot) ? '' : targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={(scopeOptions ?? []).filter((o) => o.value === '' || !isRemoteRoot(o.value))} refreshTick={refreshTick.prompts} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('prompts') : undefined} />;
+        return <PromptsPane key="prompts" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.prompts} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('prompts') : undefined} />;
       case 'teams':
         // agents-teams P1 Task 3:智能体团队面(TeamsPane 五件套下发同款——目标选择器状态留本壳)
         return <TeamsPane key="teams" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.teams} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('teams') : undefined} />;

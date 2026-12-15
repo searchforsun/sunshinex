@@ -132,6 +132,9 @@ export interface HarnessOptions {
   sunxPeers?: SunxPeersSeam;
   /** 基准根目录；缺省=process.cwd()。指定时为「项目空间模式」，缺省时为「当前目录模式」 */
   root?: string;
+  /** 配置族读取根（远程配置面,spec 2026-12-15-remote-config-plane §2.1）：AGENTS.md/技能/团队/子智能体/
+   *  提示词槽位的读取根——缺席=root（本地会话逐字节不变）；ssh:// 会话=daemon 预拉的远端镜像目录 */
+  configRoot?: string;
   model?: ModelAdapter;
   /** 权限模式，默认 full-access（原 dontAsk,2026-10-24 档改名）：不询问、自动批准未 deny 的操作（最大权限，供测试/受信场景） */
   mode?: PermissionMode;
@@ -188,6 +191,11 @@ export interface HarnessOptions {
 
 /** Harness 门面：聚合五大能力，上层只依赖此门面 */
 export class Harness {
+  /** 配置族读取根（configRoot 接缝公开面）：宿主 plan-doc 等槽位解析消费——缺席=root */
+  get configRoot(): string {
+    return this.harnessConfigRoot;
+  }
+
   readonly perception: PerceptionEngine;
   readonly tools: ToolRegistry;
   readonly security: SecurityGuard;
@@ -293,8 +301,14 @@ export class Harness {
    *  「恢复后再失败」是状态变更须重新尾追。展示面走 mcpWarnings 全量 */
   readonly mcpWarningsOnce: () => string[];
 
+  /** 配置族读取根（get configRoot 消费） */
+  private readonly harnessConfigRoot: string;
+
   constructor(opts: HarnessOptions) {
     const base = opts.root ?? process.cwd();
+    // 配置族读取根（configRoot 接缝）：缺省=base（本地零变化）；远端镜像目录由 serve 装配链预拉后下发
+    const configRoot = opts.configRoot ?? base;
+    this.harnessConfigRoot = configRoot;
     this.scheduleArmOpt = opts.schedule;
     this.sunxPeersOpt = opts.sunxPeers;
     // 持久化域单点（2026-11-15 sunx P3 Task 1 装配单点化）：构造期一次推导，下方全部持久化数据面消费点
@@ -430,14 +444,14 @@ export class Harness {
     // B-P1 批二 sunx-strategy（spec §3 session-frozen）：仅 sunx 会话解析槽位（standard 零感知），
     // 解析体经 ContextManagerOpts.strategy 进冻结快照（AGENTS.md 之后、charter 之前）；会中改盘由
     // DriftDetector 第七基线尾追（registry 现读回调由 ContextManager 注入 DriftDetector deps）
-    const sunxStrategy = opts.kind === 'sunx' ? resolvePromptSlot('sunx-strategy', base).body : undefined;
-    this.context = new ContextManager(base, store, undefined, { charter: opts.charter, ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}), ...(sunxStrategy !== undefined ? { strategy: sunxStrategy } : {}) });
+    const sunxStrategy = opts.kind === 'sunx' ? resolvePromptSlot('sunx-strategy', configRoot).body : undefined;
+    this.context = new ContextManager(base, store, undefined, { charter: opts.charter, configRoot, ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}), ...(sunxStrategy !== undefined ? { strategy: sunxStrategy } : {}) });
     this.model = opts.model ?? new StubAdapter();
     // 后台沉淀管线（规格 §3.1/§3.5）：收口零等待入队 → 空闲/收尾消化；notify 双通道=链尾 notice 行（模型面）+ notice 事件（用户面），
     // 与 reactor announce 逐字同形；两个开关逐项消费时求值（/memory on|off 与 --learn 语义贯通）
     this.pipeline = new MemoryPipeline({
       model: this.model,
-      root: base,
+      root: configRoot,
       // 持久化域目录（2026-11-15 sunx P3）：记忆提取/整理与容量提醒面随域——缺席=既有推导
       dataDir: opts.dataDir,
       notify: (source, text) => {

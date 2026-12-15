@@ -14,6 +14,9 @@ import { UNIFIED_ID_RE } from '../ids';
 import { SEMANTIC_KEYS, applySettings, loadGlobalSettings, loadProjectSettings, resetSelfFilledSlots, stripJsonComments } from '../config/settings';
 import { approveMcpServer } from '../catalog/approvals';
 import { PROMPT_SLOTS } from '../harness/prompts/registry';
+import { setRemoteChannelEnsureResolver, setRemoteChannelResolver } from './remote-route';
+import { mirrorDirFor } from './remote-config';
+import type { RemoteChannel } from '../types';
 
 /** T1 会话管理器测试：daemon 从单会话改注册表——POST /session/new 创建、/session/:id/* 会话维端点、
  *  裸端点激活别名、双会话并发互不串流、全会话 teardown。既有 G1/G2 单会话用例已迁移 :id 形态（语义不变） */
@@ -2782,6 +2785,59 @@ describe('提示词槽位 GET/PUT/DELETE /prompts(Task 18)', () => {
         assert.ok(((await delAgain.json()) as { error: string }).error.length > 0);
       } finally {
         off();
+      }
+    });
+  });
+
+  test('㊽ 远程配置面(R1):ssh root prompts 四端点走镜像+写穿——GET 惰性拉镜像/PUT 双写/DELETE 双删', async () => {
+    await withSettingsDaemon(async ({ base }) => {
+      const root = 'ssh://host_test/usr/local/game';
+      const remoteFiles = new Map<string, string>([
+        ['/usr/local/game/AGENTS.md', '# remote agents'],
+        ['/usr/local/game/.sunshinex/prompts/compaction.md', '---\nmode: append\n---\n\nremote pref'],
+      ]);
+      const writes = new Map<string, string>();
+      const unlinks: string[] = [];
+      const calls: string[] = [];
+      const ch = {
+        sftpStat: async (p: string) => { calls.push('stat:' + p); return remoteFiles.has(p) ? { isDirectory: false } : [...remoteFiles.keys()].some((k) => k.startsWith(p + '/')) ? { isDirectory: true } : null; },
+        sftpRead: async (p: string) => Buffer.from(remoteFiles.get(p) ?? '', 'utf8'),
+        sftpReaddir: async (p: string) => [...new Set([...remoteFiles.keys()].filter((k) => k.startsWith(p + '/')).map((k) => k.slice((p + '/').length).split('/')[0]))],
+        sftpWrite: async (p: string, b: Buffer) => { writes.set(p, b.toString('utf8')); remoteFiles.set(p, b.toString('utf8')); },
+        sftpUnlink: async (p: string) => { unlinks.push(p); remoteFiles.delete(p); },
+      } as unknown as RemoteChannel;
+      setRemoteChannelResolver(() => ch);
+      setRemoteChannelEnsureResolver(() => Promise.resolve(ch));
+      try {
+        const q = `root=${encodeURIComponent(root)}`;
+        // GET 清单:镜像缺席惰性拉一次(AGENTS.md+compaction 覆盖档入镜像)——清单呈远程覆盖档
+        const list = await fetch(`${base}/prompts?${q}`, { headers: AUTH });
+        assert.equal(list.status, 200);
+        const comp = ((await list.json()) as PromptSlotRow[]).find((s) => s.id === 'compaction')!;
+        console.log('[dbg] mirrorDir:', mirrorDirFor(root), 'exists:', fs.existsSync(mirrorDirFor(root)), 'entries:', fs.existsSync(mirrorDirFor(root)) ? fs.readdirSync(mirrorDirFor(root)) : null);
+        console.log('[dbg] comp.overrides:', JSON.stringify(comp.overrides));
+        const walk = (d: string, pre: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name), pre + e.name + '/') : [pre + e.name]);
+        console.log('[dbg] mirror tree:', JSON.stringify(walk(mirrorDirFor(root), '')));
+                console.log('[dbg] calls:', JSON.stringify(calls));
+        assert.deepEqual(comp.overrides.map((o) => [o.scope, o.mode]), [['project', 'append']], '远程覆盖档经镜像入清单');
+        const mirrorComp = path.join(mirrorDirFor(root), '.sunshinex', 'prompts', 'compaction.md');
+        assert.equal(fs.readFileSync(mirrorComp, 'utf8').includes('remote pref'), true, '镜像文件落盘');
+        // GET 单槽回显走镜像原文
+        const get = await fetch(`${base}/prompts/compaction?scope=project&${q}`, { headers: AUTH });
+        assert.equal(((await get.json()) as { content: string }).content.includes('remote pref'), true);
+        // PUT:镜像+远端双写(远端权威——写穿先于/同事务落定,两端同文)
+        const put = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'project', root, mode: 'append', content: 'remote custom' }) });
+        assert.equal(put.status, 200);
+        assert.equal(writes.get('/usr/local/game/.sunshinex/prompts/compaction.md'), '---\nmode: append\n---\n\nremote custom\n', '写穿远端(按 mode 组装)');
+        assert.equal(fs.readFileSync(mirrorComp, 'utf8').includes('remote custom'), true, '镜像同步新值');
+        // DELETE:远端+镜像双删
+        const del = await fetch(`${base}/prompts/compaction`, { method: 'DELETE', headers: AUTH, body: JSON.stringify({ scope: 'project', root }) });
+        assert.equal(del.status, 200);
+        assert.ok(unlinks.some((u) => u === '/usr/local/game/.sunshinex/prompts/compaction.md'), '远端 unlink');
+        assert.equal(fs.existsSync(mirrorComp), false, '镜像删除');
+      } finally {
+        setRemoteChannelResolver(undefined);
+        setRemoteChannelEnsureResolver(undefined);
       }
     });
   });

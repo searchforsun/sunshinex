@@ -12,6 +12,8 @@ import { projectAgentsPath } from './loader';
 export interface DriftDetectorDeps {
   /** 项目根（说明行 read 指针路径与技能清单读盘基准） */
   root: string;
+  /** 配置族读取根（configRoot 接缝）：AGENTS/技能/团队基线与比对读此根;缺席=root */
+  configRoot?: string;
   /** 持久化域目录（2026-11-15 sunx P3 注入缝）：记忆漂移说明的 MEMORY.md 指针路径随域；缺席=既有推导 */
   dataDir?: string;
   /** 全局层 ~/.sunshinex/AGENTS.md 原文读盘（不存在或不可读为 null） */
@@ -55,9 +57,10 @@ export class DriftDetector {
   captureBaselines(): void {
     this.globalAgentsBaseline = this.deps.readGlobalAgents();
     this.agentsDocBaseline = this.deps.readProjectAgents();
-    this.skillsBaseline = skillSig(this.deps.root);
-    this.agentsBaseline = agentSig(this.deps.root);
-    this.teamsBaseline = teamSig(this.deps.root);
+    const croot = this.deps.configRoot ?? this.deps.root;
+    this.skillsBaseline = skillSig(croot);
+    this.agentsBaseline = agentSig(croot);
+    this.teamsBaseline = teamSig(croot);
     this.memoryBaseline = this.deps.readMemoryIndex();
     this.sunxStrategyBaseline = this.deps.readSunxStrategy();
   }
@@ -75,20 +78,20 @@ export class DriftDetector {
     if (current !== this.agentsDocBaseline) {
       // Task 8 远程降级面:read 指针经 projectAgentsPath 单点(loader.ts;本地 path.join 逐字节
       // 不变,远程=远端 POSIX 拼接——原 path.join 对 `ssh://` root 出杂交串指针,模型按它重读必落空)
-      out.push(this.agentsDriftText('AGENTS.md', current, projectAgentsPath(this.deps.root)));
+      out.push(this.agentsDriftText('AGENTS.md', current, projectAgentsPath(this.deps.configRoot ?? this.deps.root)));
       this.agentsDocBaseline = current;
     }
-    const ids = skillSig(this.deps.root);
+    const ids = skillSig(this.deps.configRoot ?? this.deps.root);
     if (ids !== this.skillsBaseline) {
       out.push(...sigDiffNotices('[skills]', this.skillsBaseline, ids, 'load with the skill tool', disabledSkillIds(this.deps.root)));
       this.skillsBaseline = ids;
     }
-    const agents = agentSig(this.deps.root);
+    const agents = agentSig(this.deps.configRoot ?? this.deps.root);
     if (agents !== this.agentsBaseline) {
       out.push(...sigDiffNotices('[agents]', this.agentsBaseline, agents, 'load the agent card with the load_subagent tool (usable in a new session)'));
       this.agentsBaseline = agents;
     }
-    const teams = teamSig(this.deps.root);
+    const teams = teamSig(this.deps.configRoot ?? this.deps.root);
     if (teams !== this.teamsBaseline) {
       out.push(...sigDiffNotices('[teams]', this.teamsBaseline, teams, 'load the charter card with the load_agent_teams tool'));
       this.teamsBaseline = teams;

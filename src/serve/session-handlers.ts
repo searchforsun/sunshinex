@@ -12,6 +12,8 @@ import { projectSlug } from '../config/data-dir';
 import { readHiddenSlugs } from './workspace-registry';
 import { writeJsonAtomic } from '../catalog/io';
 import { workspaceHiddenFile } from './workspace-handlers';
+import { pullRemoteConfig } from './remote-config';
+import { isRemoteRoot } from '../config/root-scheme';
 
 /** sidecar 问询墙钟上限（fork/ask 旁车一次性调用，与主链长任务预算解耦） */
 const FORK_ABORT_TIMEOUT_MS = 180_000;
@@ -814,6 +816,11 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
     ...(isSunx && typeof charterRaw === 'string' ? { charter: charterRaw } : {}),
     ...(isSunx ? { groupId } : {}),
   };
+  // 远程配置面（spec 2026-12-15-remote-config-plane R1）：ssh root 会话创建前惰性拉配置镜像
+  // （configRoot 装配读面）；拉取失败不拦建席（工具面不经镜像,镜像平面=已存在内容,R2 补 staleness 上屏）
+  if (isRemoteRoot(root)) {
+    await pullRemoteConfig(root).catch(() => undefined);
+  }
   const hasOpts = Object.keys(createOpts).length > 0;
   const r = io.createSession(root, hasOpts ? createOpts : undefined);
   if (!r.ok) {
