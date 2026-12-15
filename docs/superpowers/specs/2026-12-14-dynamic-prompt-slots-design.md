@@ -143,6 +143,11 @@ session-frozen 细节：
 - 遮蔽语义微调：插件技能从「扁平参与链尾遮蔽」改为「命名空间隔离」——`bro` 与 `sunshinex:bro` 可并存，消除集合安装对用户手写技能的静默覆盖。
 - 目录形态：内置 `<repo>/plugins/sunshinex/skills/<id>/SKILL.md` → `sunshinex:<id>`（随 npm 包分发）；集合 `~/.sunshinex/plugins/<集合名>/skills/` → `<集合名>:<id>`（enabled 门禁 + 装载链尾既有机制）；其余根扁平不变。
 - 内置插件 `plugins/sunshinex/`：manifestVersion 1 标准内置件（`id: "sunshinex"`，仅 skills 贡献、无 mcpServers、`defaultEnabled: true`；`package.json files` 收录随包分发）；种子五件（`bro` / `sharpen` / `reframe` / `ketchup` / `interrogate`，正文恒英文、思想对标 pstack MIT 谱系并注明出处、适配本仓工具面）。
+- **GUI 命名空间呈现面（B-P1 验收单，2026-12-14 用户裁定）**：
+  1. **工具行直显前缀**：`skill` 工具行 = 动词 + id 入参逐字直显——namespaced 技能加载行自动呈「加载技能 sunshinex:bro」，零 GUI 改动；验收锚 = 冒号不截断。
+  2. **技能设置页按空间分组**：SkillsPane 对命名空间技能按空间分组头展示（如 `sunshinex N 个技能` / `superpowers N 个技能`，组头形态复用现行「项目 · xxx N 个技能」样式）；扁平技能保持既有来源分组不变。
+  3. **输入框弹层（/ 与 +）**：一级条目显示裸名不加前缀；说明行承载「空间名·描述」（空间名自 namespaced id 派生）；点击条目跳转 `<sourceRoot>/SKILL.md` 文件（`SkillManifest.sourceRoot` 已在座，接文件跳转机制）。
+  4. **双冒号词法锚（渲染错误预防）**：正文芯片 mdlink 目标 `skill:sunshinex:bro`（首个冒号切 kind、其余整体作 id）与 `/sunshinex:bro` 行内软引用 word 正则放行冒号——两处各钉词法测试（换回旧解析即红）。
 - 验收：命名空间 id 清单可见 / `skill` 可加载 / `/sunshinex-<id>` 软引用可触发（词法定版登记 §6 技能规范）；停用插件全组退场零误伤（判别力锚）；裸 id / 带前缀 / 撞名三态用例全绿。
 
 ### 9.3 B-P2 · 集合安装 CLI
