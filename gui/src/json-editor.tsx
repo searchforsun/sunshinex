@@ -48,7 +48,8 @@ export function JsonSourceEditor({ label, value, onChange, height = 320, placeho
           overviewRulerLanes: 0,
           hideCursorInOverviewRuler: true,
           overviewRulerBorder: false,
-          scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
+          // 横向滚动整杆隐藏(wordWrap 恒折行,横向无意义——2026-12-15 用户实测「无缘故多出横纵滚动条」根修面)
+          scrollbar: { verticalScrollbarSize: 10, horizontal: 'hidden', useShadows: false },
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
           wordWrap: 'on',

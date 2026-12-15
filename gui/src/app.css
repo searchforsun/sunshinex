@@ -6357,5 +6357,5 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 
 /* ===== 2026-12-15 用户裁定「JSON 输入高亮+保存自动格式化」:JsonSourceEditor 共享件 ===== */
 /* Monaco json 编辑器容器:圆角裁齐 monaco 方角+主题边框(编辑器底色随 sx 主题 palette.editor) */
-.sx-json-editor-host { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.sx-json-editor-host { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; width: 100%; min-width: 0; box-sizing: border-box; } /* width/min-width:弹窗字段面 flex 上下文防 monaco 内在宽撑出宿主滚动条 */
 .sx-json-editor-host .monaco-editor { border-radius: var(--radius-md); }
