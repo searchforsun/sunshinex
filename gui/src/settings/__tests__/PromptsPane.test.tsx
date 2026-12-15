@@ -115,6 +115,9 @@ describe('PromptsPane(提示词策略,上下文与记忆组)', () => {
     expect(screen.getByRole('button', { name: 'Settings scope' })).toBeDefined();
     expect(screen.getByRole('textbox', { name: 'Search' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Customize in chat' })).toBeNull();
+    // 槽位一行说明(原编辑位置,SLOT_DESC id 键映射)
+    expect(within(rowOf('Memory extraction')).getByText('How conversations are distilled into memory entries (one-shot background pipeline call).')).toBeDefined();
+    expect(within(rowOf('Compaction summary')).getByText('How compaction summarizes the conversation when the context budget fills.')).toBeDefined();
     // 恢复默认钮:仅覆盖在座行渲染(project scope=learned-distill 一行)
     expect(within(rowOf('Skill distillation')).getByRole('button', { name: 'Restore default' })).toBeDefined();
     expect(within(rowOf('Memory extraction')).queryByRole('button', { name: 'Restore default' })).toBeNull();

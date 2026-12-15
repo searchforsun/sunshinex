@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
 import { useRawEditor } from '../use-raw-editor';
-import { EditorModal, EmptyState, ErrorBanner, ResourceCard } from './components';
+import { EditorModal, EmptyState, ErrorBanner } from './components';
 import type { SettingsScope, ScopeOption } from './components';
 import { ResourceToolbar } from './use-resource-pane';
 import type { PromptsListView, PromptSlotMode, PromptSlotRow, PromptView } from '../connection-types';
@@ -54,6 +54,15 @@ interface PromptsPaneProps {
   /** 「在会话中定制」上抛口（壳下发 → App 退设置层回欢迎页预填示例提示词；未接不渲染钮） */
   readonly onCreateInChat?: () => void;
 }
+
+/** 槽位一行说明（2026-12-15 用户裁定「原编辑位置加一行简短说明」;id 键映射,缺席=无说明行;
+ *  渲染期 t() 求值——G14.213 设置面 i18n 纪律） */
+const SLOT_DESC: Record<string, { readonly en: string; readonly zh: string }> = {
+  'memory-extraction': { en: 'How conversations are distilled into memory entries (one-shot background pipeline call).', zh: '会话内容提炼为记忆条目的提取策略（后台管线一次性调用）。' },
+  'memory-consolidation': { en: 'How memory entries are merged and superseded during consolidation.', zh: '记忆条目合并与汰换的整理策略（后台管线一次性调用）。' },
+  'learned-distill': { en: 'How session experience is distilled into reusable learned skills.', zh: '会话经验提炼为学习级技能的沉淀策略。' },
+  'compaction': { en: 'How compaction summarizes the conversation when the context budget fills.', zh: '长会话触顶压缩时的摘要写作策略。' },
+};
 
 export function PromptsPane({ conn, root = '', scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: PromptsPaneProps): JSX.Element {
   /** 作用域裁定（壳下发优先,缺省按 root 推断——useResourcePane 同判,本面写面走 useRawEditor
@@ -171,30 +180,41 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, scopeOption
       {listError !== '' && <ErrorBanner text={listError} />}
       {rows === null && listError === '' && <EmptyState text={t('Loading prompt policies…', '加载提示词策略…')} />}
       {rows !== null && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
-      {/* 槽位清单（registry 序;行=标题+槽 id 副题+编辑+恢复默认（仅覆盖在座）——状态徽章退役,
-          2026-12-15 用户裁定「不可新增删除,不必要区分」） */}
+      {/* 槽位清单（registry 序;行=标题+槽 id 副题+操作钮右置(sx-rc-head-acts 既有位)+说明行(body)
+          ——状态徽章退役,2026-12-15 用户裁定「不可新增删除,不必要区分」;「按钮右置+原编辑位置
+          放一行简短说明」同裁定,行骨架沿 .sx-rc 既有类零新样式） */}
       {visible.length > 0 && (
         <ul className="sx-rc-list">
-          {visible.map((row) => (
-            <ResourceCard
-              key={row.id}
-              icon={<FileText size={16} strokeWidth={1.75} />}
-              title={t(row.titleEn, row.titleZh)}
-              subtitle={row.id}
-              actions={
-                <>
-                  <button type="button" onClick={() => setSel(row.id)}>
-                    {t('Edit', '编辑')}
-                  </button>
-                  {row.overrides.some((o) => o.scope === myScope) && (
-                    <button type="button" onClick={() => restoreDefault(row)}>
-                      {t('Restore default', '恢复默认')}
+          {visible.map((row) => {
+            const desc = SLOT_DESC[row.id];
+            return (
+              <li key={row.id} className="sx-rc">
+                <div className="sx-rc-head">
+                  <span className="sx-rc-icon" aria-hidden="true">
+                    <FileText size={16} strokeWidth={1.75} />
+                  </span>
+                  <span className="sx-rc-title">{t(row.titleEn, row.titleZh)}</span>
+                  <span className="sx-rc-subtitle">{row.id}</span>
+                  <span className="sx-rc-head-acts">
+                    {/* sx-add-button=设置页文字钮既有胶囊族(技能页编辑钮同款),右置零新样式 */}
+                    <button type="button" className="sx-add-button" onClick={() => setSel(row.id)}>
+                      {t('Edit', '编辑')}
                     </button>
-                  )}
-                </>
-              }
-            />
-          ))}
+                    {row.overrides.some((o) => o.scope === myScope) && (
+                      <button type="button" className="sx-add-button" onClick={() => restoreDefault(row)}>
+                        {t('Restore default', '恢复默认')}
+                      </button>
+                    )}
+                  </span>
+                </div>
+                {desc !== undefined && (
+                  <div className="sx-rc-body">
+                    <p className="sx-agent-desc">{t(desc.en, desc.zh)}</p>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {/* 编辑弹窗（选中槽位才渲染;EditorModal=资源页统一容器,弹窗内仅「重新读取」+原文 textarea
