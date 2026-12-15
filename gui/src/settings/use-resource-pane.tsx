@@ -28,9 +28,10 @@ export function canWriteInScope(myScope: SettingsScope, root: string, source: 'p
 
 /** 资源页工具栏三件套单点（ScopeSelect 目标选择器+SearchBar+新增钮；Plugins 无新增入口
  *  =onNew 缺省不渲染钮）。scopeOptions 缺省回落 defaultScopeOptions(root)。onCreateInChat
- *  在场=追加「在会话中创建」钮（2026-12-01，参考定时任务同款入口：退设置层→欢迎页预填示例
- *  提示词，默认全局作用域；App 侧收口，本件只渲染）。 */
-export function ResourceToolbar({ root, myScope, scopeOptions, onScopeChange, query, onQueryChange, searchPlaceholder, onNew, newLabel, onCreateInChat }: {
+ *  在场=追加「在会话中创建」钮（2026-12-01，参考定时任务同款入口：退设置层回欢迎页预填示例
+ *  提示词，默认全局作用域；App 侧收口，本件只渲染）。createLabel 覆写钮文案（PromptsPane
+ *  用「在会话中定制」——2026-12-15 用户裁定与 MCP 页同布局，语义沿本面既有措辞）。 */
+export function ResourceToolbar({ root, myScope, scopeOptions, onScopeChange, query, onQueryChange, searchPlaceholder, onNew, newLabel, onCreateInChat, createLabel }: {
   /** 壳下发 targetRoot（ScopeSelect 值与缺省选项面共源） */
   readonly root: string;
   readonly myScope: SettingsScope;
@@ -45,6 +46,8 @@ export function ResourceToolbar({ root, myScope, scopeOptions, onScopeChange, qu
   readonly newLabel?: string;
   /** 「在会话中创建」钮回调（缺省不渲染；Agents/Teams/Mcp 由壳下发同一条上抛链） */
   readonly onCreateInChat?: () => void;
+  /** 在会话中钮文案（缺省「在会话中创建」；aria-label 同文） */
+  readonly createLabel?: string;
 }): JSX.Element {
   return (
     <div className="sx-res-toolbar">
@@ -56,9 +59,9 @@ export function ResourceToolbar({ root, myScope, scopeOptions, onScopeChange, qu
         </button>
       )}
       {onCreateInChat !== undefined && (
-        <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+        <button type="button" className="sx-add-button sx-create-in-chat" aria-label={createLabel ?? t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
           <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-          {t('Create in chat', '在会话中创建')}
+          {createLabel ?? t('Create in chat', '在会话中创建')}
         </button>
       )}
     </div>

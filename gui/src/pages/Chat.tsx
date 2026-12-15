@@ -17,7 +17,7 @@ import { t } from '../i18n';
 
 /** App → Chat 事件转投面:Chat 装配期注册到 sinkRef(卸载注销 null)——连接层回调闭包固定,
  *  App 侧经 ref 转投免闭包陈旧 */
-import { useCommandPalette } from './chat/use-command-palette';
+import { useCommandPalette, skillEntityRef } from './chat/use-command-palette';
 import { useChannelJournalInfo } from './chat/use-channel-bound';
 import { TerminalDock } from '../tabs/terminal-dock';
 import { ChatTopbar } from './chat/ChatTopbar';
@@ -580,7 +580,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   }, [setInput, setRefPal]);
   /** / 面板行选中：命令/技能同样落实体 chip（命令整条锚定后由 daemon 拦截执行；技能走 skill 协议） */
   const onPickSlashItem = useCallback((item: CmdItem, range: { from: number; caret: number }): void => {
-    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.space !== undefined ? `${item.space}:${item.name}` : item.name, label: item.name }, {
+    insertEntityPick(skillEntityRef(item), {
       atFrom: range.from,
       queryLen: Math.max(0, range.caret - range.from - 1),
       get: () => inputRef.current?.value ?? '',

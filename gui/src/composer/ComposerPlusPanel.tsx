@@ -444,7 +444,7 @@ export function ComposerPlusPanel({
             type="button"
             role="menuitem"
             className="sx-plus-row"
-            data-tip={s.space !== undefined ? `${s.space}·${s.desc}` : s.desc}
+            data-tip={s.space !== undefined ? `${s.space} · ${s.desc}` : s.desc}
             onClick={() => {
               // B-P1：插入实体 id 恒全名（用户面显示裸名，双击/模型侧解析走全名）；纯文本回落行同样全名
               if (onInsertEntity !== undefined) onInsertEntity({ kind: 'skill', id: s.id, label: s.id.split(':').pop() ?? s.id });
@@ -453,7 +453,7 @@ export function ComposerPlusPanel({
           >
             <EntityChipIcon kind="skill" />
             <span className="sx-plus-name">{s.id.split(':').pop() ?? s.id}</span>
-            <span className="sx-plus-desc">{s.space !== undefined ? `${s.space}·${s.desc}` : s.desc}</span>
+            <span className="sx-plus-desc">{s.space !== undefined ? `${s.space} · ${s.desc}` : s.desc}</span>
           </button>
         ))}
         </>

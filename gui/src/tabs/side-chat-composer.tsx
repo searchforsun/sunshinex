@@ -10,7 +10,7 @@ import { expandFileRefs, expandRefContents, fileHit, FilePalette, filterAtEntiti
 import { entityRefOfRefItem, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../components/entity-ref';
 import { atEntitiesOf, useSessionPicks } from '../components/use-session-picks';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
-import { slashItemsFor, useCommandPalette } from '../pages/chat/use-command-palette';
+import { slashItemsFor, useCommandPalette, skillEntityRef } from '../pages/chat/use-command-palette';
 import { useComposerKeys } from '../pages/chat/use-composer-keys';
 import { useChatComposerSide } from '../pages/chat/use-chat-composer-side';
 import { expandRefNames, refPanelItems as buildRefPanelItems, refTokenAt, type RefItem, type RefPal } from '../ref-palette';
@@ -189,7 +189,7 @@ export function SideChatComposer(props: {
   }, [setText, text]);
   /** / 面板行选中：命令/技能实体 chip（协议统一） */
   const onPickSlashItem = useCallback((item: CmdItem, range: { from: number; caret: number }): void => {
-    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+    insertEntityPick(skillEntityRef(item), {
       atFrom: range.from,
       queryLen: Math.max(0, range.caret - range.from - 1),
       get: () => inputRef.current?.value ?? text,

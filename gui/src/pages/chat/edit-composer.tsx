@@ -13,7 +13,7 @@ import { FilePalette, RefPalette, fileHit, hasMentionTokens, rankFileHits, refCo
 import { entityRefOfRefItem, insertEntityChip, insertEntityPick, lookupEntityRef, type EntityRef } from '../../components/entity-ref';
 import { refPanelItems as buildRefPanelItems, refTokenAt } from '../../ref-palette';
 import type { RefItem, RefPal } from '../../ref-palette';
-import { slashItemsFor, useCommandPalette } from './use-command-palette';
+import { slashItemsFor, useCommandPalette, skillEntityRef } from './use-command-palette';
 import { useComposerKeys } from './use-composer-keys';
 import { useRefCatalog } from '../../components/use-chat-ref-entries';
 import { useWorkspaceFiles } from './use-workspace-files';
@@ -75,7 +75,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
   }, [onChange, value]);
   /** / 面板行选中：命令/技能实体 chip（协议统一） */
   const onPickSlashItem = useCallback((item: CmdItem, range: { from: number; caret: number }): void => {
-    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.space !== undefined ? `${item.space}:${item.name}` : item.name, label: item.name }, {
+    insertEntityPick(skillEntityRef(item), {
       atFrom: range.from,
       queryLen: Math.max(0, range.caret - range.from - 1),
       get: () => taRef.current?.value ?? value,

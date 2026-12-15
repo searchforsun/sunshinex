@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, Settings, SlidersHorizontal, Cpu, Radio, Database, Keyboard,
   Gauge, Brain, BookOpen, ScrollText, Terminal, Sparkles, Plug, Puzzle,
-  Bot, Users, ShieldCheck, Braces, Server,
+  Bot, Users, ShieldCheck, Braces, Server, MessageSquareText,
 } from 'lucide-react';
 import { t } from '../i18n';
 import { swrGet, swrSet } from '../swr-cache';
@@ -129,7 +129,7 @@ const NAV_ICONS: Record<string, typeof SlidersHorizontal> = {
   memory: Brain,
   kb: BookOpen,
   'global-rules': ScrollText,
-  prompts: ScrollText,
+  prompts: MessageSquareText,
   paths: Terminal,
   skills: Sparkles,
   mcp: Plug,
@@ -320,10 +320,10 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         // 全局规范(2026-11-05):全局 AGENTS.md 编辑器——仅全局作用域,无 root/下拉
         return <GlobalRulesPane key="global-rules" conn={conn} refreshTick={refreshTick['agents-doc']} />;
       case 'prompts':
-        // 提示词策略(2026-12-14 动态提示词槽位 T19,spec §7):四槽覆盖编辑面——root 下发同
-        // Agents/Teams 款(pane 内自持 全局/当前项目 两钮切换,不上抛壳层);refreshTick['prompts']=
-        // T18 PUT/DELETE 直发帧,pane 收帧重拉清单
-        return <PromptsPane key="prompts" conn={conn} root={targetRoot} refreshTick={refreshTick.prompts} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('prompts') : undefined} />;
+        // 提示词策略(2026-12-14 动态提示词槽位 T19,spec §7;2026-12-15 用户裁定改版资源页
+        // 统一形态):MCP 同款五件下发——目标选择器状态留本壳(scope/onScopeChange/scopeOptions);
+        // refreshTick['prompts']=T18 PUT/DELETE 直发帧,pane 收帧重拉清单
+        return <PromptsPane key="prompts" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.prompts} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('prompts') : undefined} />;
       case 'teams':
         // agents-teams P1 Task 3:智能体团队面(TeamsPane 五件套下发同款——目标选择器状态留本壳)
         return <TeamsPane key="teams" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.teams} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('teams') : undefined} />;

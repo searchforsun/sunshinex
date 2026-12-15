@@ -20,7 +20,7 @@ interface CmdData {
 export interface SkillRow {
   id: string;
   desc: string;
-  /** B-P1 命名空间（spec §9.2）：插件空间名（空间分组行派生）——面板描述行呈「空间名·描述」，插入恒全名 */
+  /** B-P1 命名空间（spec §9.2）：插件空间名（空间分组行派生）——面板描述行呈「空间名 · 描述」，插入恒全名 */
   space?: string;
 }
 
@@ -28,6 +28,15 @@ export interface SkillRow {
 export function skillLeaf(id: string): string {
   const i = id.indexOf(':');
   return i < 0 ? id : id.slice(i + 1);
+}
+
+/** 技能面板行 → 实体 chip 引用（插入面单点，2026-12-15 用户实测「同技能两面插入出 brainstorming·2
+ *  消歧尾巴」根修）：id 恒全名（空间技能 `空间:叶`、扁平技能原样）、label 恒裸名叶（用户面零前缀）
+ *  ——各面（/ 面板、+ 面板、编辑卡、欢迎页、群聊、侧聊）同形铸造，同技能复用同一 chip token；
+ *  此前 side-chat/欢迎页散写裸 id、label 形状漂移，同技能被判异实体触发 mintEntityToken 的 ·N 改名 */
+export function skillEntityRef(item: CmdItem): { kind: 'skill' | 'cmd'; id: string; label: string } {
+  if (item.kind !== 'skill') return { kind: 'cmd', id: item.name, label: item.name };
+  return { kind: 'skill', id: item.space !== undefined ? `${item.space}:${item.name}` : item.name, label: item.name };
 }
 
 /** /commands 装载窗(2026-11-24 用户实测「发 / 系统命令不立即生效/显示」根修面):模块级缓存 +
@@ -126,9 +135,9 @@ export function slashItemsFor(
   const q = token.query.toLowerCase();
   const skillItems = skills
     .map((s) => {
-      // B-P1（spec §9.2 用户面零前缀）：面板显裸名叶 + 「空间名·描述」；name=叶（选中插叶形软引用，模型侧裸名别名解析），space 随行供插入面落全名
+      // B-P1（spec §9.2 用户面零前缀）：面板显裸名叶 + 「空间名 · 描述」；name=叶（选中插叶形软引用，模型侧裸名别名解析），space 随行供插入面落全名
       const leaf = skillLeaf(s.id);
-      return { cmd: `/${leaf}`, name: leaf, desc: s.space !== undefined ? `${s.space}·${s.desc}` : s.desc, space: s.space, idx: leaf.toLowerCase().indexOf(q), ok: true, kind: 'skill' as const };
+      return { cmd: `/${leaf}`, name: leaf, desc: s.space !== undefined ? `${s.space} · ${s.desc}` : s.desc, space: s.space, idx: leaf.toLowerCase().indexOf(q), ok: true, kind: 'skill' as const };
     })
     .filter((x) => x.idx >= 0)
     .sort((a, b) => a.idx - b.idx);

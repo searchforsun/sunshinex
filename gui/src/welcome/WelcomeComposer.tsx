@@ -30,6 +30,7 @@ import { usePopOutsideClose } from '../use-pop-outside-close';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { useWelcomeFiles } from './use-welcome-files';
 import { useWelcomeSlash } from './use-welcome-slash';
+import { skillEntityRef } from '../pages/chat/use-command-palette';
 import { useWelcomeBranch } from './use-welcome-branch';
 import { WelcomeLogo } from '../components/welcome-logo';
 import { ModelMenu, currentChoiceOf, modelLabelOf } from '../model-menu';
@@ -574,7 +575,7 @@ export function WelcomeComposer({
                 const item = slashItems[Math.min(welcomeCmdActive, slashItems.length - 1)];
                 if (item !== undefined) {
                   // 2026-12-10 协议统一：命令/技能落实体 chip（命令发送后由 daemon 拦截执行）
-                  insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+                  insertEntityPick(skillEntityRef(item), {
                     atFrom: slashTok.from,
                     queryLen: Math.max(0, caret - slashTok.from - 1),
                     get: () => goalRef.current?.value ?? goal,
@@ -637,7 +638,7 @@ export function WelcomeComposer({
                 });
               }}
               onPickSlashItem={(item, range) => {
-                insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+                insertEntityPick(skillEntityRef(item), {
                   atFrom: range.from,
                   queryLen: Math.max(0, range.caret - range.from - 1),
                   get: () => goalRef.current?.value ?? goal,
