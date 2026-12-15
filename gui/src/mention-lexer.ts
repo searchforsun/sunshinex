@@ -26,7 +26,7 @@ export function splitMentionTokens(text: string): MentionToken[] {
   // 插入侧回退 id(refPickLabel),故此处不放大写臂(#Title 行锚仍不误伤)
   // id 词法含下划线（2026-12-10 用户实测「气泡/队列识别不了智能体团队」根修：团队 id 形如
   // `team_<uuid>`，词法不含下划线会在 `_` 处截断成 `#team` → 查名失败、整枚 id 裸文上屏）
-  const re = /\[[^\]\n]+\]\([^()\s]+\)|@[\w./:\\-]+|⟦[^⟧]{1,120}⟧|(^|\s|(?<=[⟧】]))(\/[a-zA-Z][\w-]*)|(^|\s|(?<=[⟧】]))([$][A-Za-z][a-zA-Z0-9_-]*|[#][a-z][a-zA-Z0-9_-]*)|(^|\s|(?<=[⟧】]))([$#][\u4e00-\u9fa5][^\s#@/⟦⟧]{0,40})/g;
+  const re = /\[[^\]\n]+\]\([^()\s]+\)|@[\w./:\\-]+|⟦[^⟧]{1,120}⟧|(^|\s|(?<=[⟧】]))(\/[a-zA-Z][\w:-]*)|(^|\s|(?<=[⟧】]))([$][A-Za-z][a-zA-Z0-9_-]*|[#][a-z][a-zA-Z0-9_-]*)|(^|\s|(?<=[⟧】]))([$#][\u4e00-\u9fa5][^\s#@/⟦⟧]{0,40})/g;
   const out: MentionToken[] = [];
   let last = 0;
   for (const m of text.matchAll(re)) {

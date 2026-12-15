@@ -8,12 +8,17 @@ describe('统一实体协议（skill / cmd / $# 面板映射）', () => {
   it('parseEntityHref: skill:/cmd: 判实体', () => {
     expect(parseEntityHref('skill:deploy')?.kind).toBe('skill');
     expect(parseEntityHref('skill:deploy')?.id).toBe('deploy');
+    // B-P1 双冒号锚：首冒号切 kind、余量整体作 id（`skill:sunshinex:bro` → id = `sunshinex:bro`）
+    expect(parseEntityHref('skill:sunshinex:bro')?.kind).toBe('skill');
+    expect(parseEntityHref('skill:sunshinex:bro')?.id).toBe('sunshinex:bro');
     expect(parseEntityHref('cmd:compact')?.kind).toBe('cmd');
     expect(parseEntityHref('cmd:compact')?.id).toBe('compact');
   });
 
   it('formatEntityHref: 协议往返稳定', () => {
     expect(formatEntityHref({ kind: 'skill', id: 'deploy', label: 'deploy' })).toBe('skill:deploy');
+    // B-P1 命名空间（spec §9.2 双冒号词法锚）：namespaced id 全名往返——href 承载 `skill:<空间>:<名>`，解析首冒号切 kind、余量整体作 id（换回旧解析即红）
+    expect(formatEntityHref({ kind: 'skill', id: 'sunshinex:bro', label: 'bro' })).toBe('skill:sunshinex:bro');
     expect(formatEntityHref({ kind: 'cmd', id: 'compact', label: 'compact' })).toBe('cmd:compact');
   });
 

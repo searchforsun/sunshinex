@@ -4,7 +4,7 @@ import type { Connection } from '../../connection';
 import type { SunxGroupMemberRow, SunxRoomTarget } from '../../connection-types';
 import type { CmdItem } from '../../CommandPalette';
 import { entityRefOfRefItem, insertEntityPick, setKnownSlashCommands, type EntityRef } from '../../components/entity-ref';
-import { useCommandPalette, slashItemsFor } from '../chat/use-command-palette';
+import { useCommandPalette, slashItemsFor, skillLeaf } from '../chat/use-command-palette';
 import { useRefCatalog } from '../../components/use-chat-ref-entries';
 import { refTokenAt, refPanelItems as buildRefPanelItems } from '../../ref-palette';
 import type { RefItem, RefPal } from '../../ref-palette';
@@ -88,7 +88,7 @@ export function useGroupInputPalette(opts: {
   const { cmdData, cmdActive, setCmdActive, skills, reloadSkills } = useCommandPalette(conn);
   /** 群控制命令也纳入粘贴反解析判据（命令面板清单不含群控制三条） */
   useEffect(() => {
-    setKnownSlashCommands([...(cmdData?.commands ?? []), ...SUNX_GROUP_COMMANDS], skills.map((s) => s.id));
+    setKnownSlashCommands([...(cmdData?.commands ?? []), ...SUNX_GROUP_COMMANDS], skills.flatMap((s) => (s.space !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
   }, [cmdData, skills]);
 
   const mentionCandidates = useMemo(() => {
@@ -138,7 +138,7 @@ export function useGroupInputPalette(opts: {
 
   /** / 面板选中：统一实体 chip（命令=cmd、技能=skill；发送期展开 mdlink，群侧解析件同权） */
   const insertSlashChip = useCallback((item: CmdItem, from: number, caret: number): void => {
-    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.space !== undefined ? `${item.space}:${item.name}` : item.name, label: item.name }, {
       atFrom: from,
       queryLen: Math.max(0, caret - from - 1),
       get: () => inputRef.current?.value ?? input,

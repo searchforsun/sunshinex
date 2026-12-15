@@ -2435,7 +2435,8 @@ describe('G8c T6 /settings/skills + /settings/memory-stats 端点', () => {
       const r = await fetch(`${base}/settings/skills?root=${encodeURIComponent(proj)}`, { headers: AUTH });
       assert.equal(r.status, 200);
       const body = (await r.json()) as SkillsBody;
-      assert.deepEqual(body.groups.map((g) => g.source), ['project', 'user', 'learned'], '三组固定序:project→user→learned');
+      // B-P1 命名空间（spec §9.2）：内置 sunshinex 插件启用 → plugin 空间组尾随（真内置根装载，共载第四组）
+      assert.deepEqual(body.groups.map((g) => g.source), ['project', 'user', 'learned', 'plugin'], '四组固定序:project→user→learned→plugin');
       const group = (s: string): { skills: SkillsRow[] } => body.groups.find((g) => g.source === s)!;
 
       // project 组=五根合并装载(.sunshinex>.agents>.claude>.codex>.cursor,同 id 就近遮蔽)——alpha 恰一行且为原生版;
@@ -2479,7 +2480,7 @@ describe('G8c T6 /settings/skills + /settings/memory-stats 端点', () => {
       const r = await fetch(`${base}/settings/skills?root=${encodeURIComponent(proj)}&scope=all`, { headers: AUTH });
       assert.equal(r.status, 200);
       const body = (await r.json()) as SkillsBody;
-      assert.deepEqual(body.groups.map((g) => g.source), ['user', 'project', 'learned'], '固定序:user→project→learned(逐项目)');
+      assert.deepEqual(body.groups.map((g) => g.source), ['user', 'project', 'learned', 'plugin'], '固定序:user→project→learned→plugin(逐项目,插件空间组尾随)');
       const user = body.groups.find((g) => g.source === 'user')!;
       assert.equal(user.project, undefined, 'user 组无项目归属');
       // Task 25 富化:scope=all 仅 user 组锚当前 root 链(域组各锚各域,handler 不代锚防撞键错配)

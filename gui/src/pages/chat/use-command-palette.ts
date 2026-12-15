@@ -20,6 +20,14 @@ interface CmdData {
 export interface SkillRow {
   id: string;
   desc: string;
+  /** B-P1 命名空间（spec §9.2）：插件空间名（空间分组行派生）——面板描述行呈「空间名·描述」，插入恒全名 */
+  space?: string;
+}
+
+/** 命名空间 id → 裸名叶（用户面显示形；`sunshinex:bro` → `bro`，扁平 id 原样） */
+export function skillLeaf(id: string): string {
+  const i = id.indexOf(':');
+  return i < 0 ? id : id.slice(i + 1);
 }
 
 /** /commands 装载窗(2026-11-24 用户实测「发 / 系统命令不立即生效/显示」根修面):模块级缓存 +
@@ -88,7 +96,8 @@ export function useCommandPalette(
             if (s.disabled === true) continue; // 停用技能(2026-11-07 加载开关)不进出牌候选
             if (seen.has(s.id)) continue;
             seen.add(s.id);
-            rows.push({ id: s.id, desc: s.description ?? s.name ?? '' });
+            const space = g.source === 'plugin' && g.project !== undefined ? g.project : undefined;
+            rows.push({ id: s.id, desc: s.description ?? s.name ?? '', ...(space !== undefined ? { space } : {}) });
           }
         }
         setSkills(rows);
@@ -99,7 +108,7 @@ export function useCommandPalette(
   useEffect(reloadSkills, [reloadSkills]);
   /** 在册命令/技能名注册（粘贴 `/cmd` 文本反解析成实体 chip 的判据；面板装载即刷新） */
   useEffect(() => {
-    setKnownSlashCommands(cmdData?.commands ?? [], skills.map((s) => s.id));
+    setKnownSlashCommands(cmdData?.commands ?? [], skills.flatMap((s) => (s.space !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
   }, [cmdData, skills]);
   const getCmdDataReady = useCallback((): Promise<CmdData | null> => cmdReady ?? Promise.resolve(null), []);
   return { cmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady };
@@ -116,7 +125,11 @@ export function slashItemsFor(
   if (token === null) return [];
   const q = token.query.toLowerCase();
   const skillItems = skills
-    .map((s) => ({ cmd: `/${s.id}`, name: s.id, desc: s.desc, idx: s.id.toLowerCase().indexOf(q), ok: true, kind: 'skill' as const }))
+    .map((s) => {
+      // B-P1（spec §9.2 用户面零前缀）：面板显裸名叶 + 「空间名·描述」；name=叶（选中插叶形软引用，模型侧裸名别名解析），space 随行供插入面落全名
+      const leaf = skillLeaf(s.id);
+      return { cmd: `/${leaf}`, name: leaf, desc: s.space !== undefined ? `${s.space}·${s.desc}` : s.desc, space: s.space, idx: leaf.toLowerCase().indexOf(q), ok: true, kind: 'skill' as const };
+    })
     .filter((x) => x.idx >= 0)
     .sort((a, b) => a.idx - b.idx);
   if (!token.atStart) return skillItems; // 行中 = 仅技能池(命令面板只在行首)

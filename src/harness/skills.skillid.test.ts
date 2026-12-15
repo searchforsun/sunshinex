@@ -33,7 +33,9 @@ test('装载面校验：非规范 id 目录跳过不装载、不遮蔽合法 id'
     }
     fs.mkdirSync(path.join(root, '.sunshinex', 'skills', 'good-one'), { recursive: true });
     fs.writeFileSync(path.join(root, '.sunshinex', 'skills', 'good-one', 'SKILL.md'), md('Good One'));
-    const out = loadSkills(root);
+    // B-P1：内置插件技能以 `<空间>:<leaf>` 全名 id 入清单（spec §9.2），冒号不在扁平 id 字符集内——
+    // 本用例扁平规范校验按夹具标定，内置插件贡献（含仓内 browser-use/computer-use）经 builtinRoot 注入口隔离
+    const out = loadSkills(root, { builtinRoot: path.join(root, 'no-builtin-plugins') });
     const ids = out.map((s) => s.id);
     assert.ok(!ids.some((i) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(i)), '装载产物全为规范 id');
     assert.ok(ids.includes('good-one'), '合法 id 照常装载');

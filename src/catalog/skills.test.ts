@@ -1,7 +1,7 @@
 /**
  * catalog/skills 测试（Task 12）：来源链 + 跨源遮蔽标注的只读视图。
  * 环境桩沿 harness/skills.test.ts 先例：SUNSHINEX_USER_SKILLS_DIR 钉 user 根、SUNSHINEX_DATA_DIR
- * 钉 learned 根（resolveDataDir 直指覆盖），插件根经 opts.pluginSkillDirs 显式钉（免真写插件根，
+ * 钉 learned 根（resolveDataDir 直指覆盖），插件根经 opts.pluginSkills 显式钉（免真写插件根，
  * 沿 priorityChain 尾参测试口径）——全程禁直写真实 ~/.sunshinex。
  * 断言口径：组序（project>user>learned>plugin）与目录序（先传目录先列）钉死；同目录内条目次序是
  * readdir 序（平台相关），按 (source,id) 定位断言、不按位置钉。
@@ -54,7 +54,7 @@ test('listSkills：项目与 user 同 id——项目正选、user 条目 shadowe
     const userXDir = writeSkill(userDir, 'x', 'UserX');
     writeSkill(path.join(root, '.sunshinex', 'skills'), 'proj-only', 'ProjOnly');
     writeSkill(userDir, 'user-only', 'UserOnly');
-    const { entries, warnings } = listSkills(root, { pluginSkillDirs: [] });
+    const { entries, warnings } = listSkills(root, { pluginSkills: [] });
     assert.deepEqual(warnings, [], '正常列举零告警（Listing 形态在场）');
     assert.deepEqual(entries.map((e) => e.source), ['project', 'project', 'user', 'user'], '组序：project 全部在前、user 在后');
     const px = entries.find((e) => e.source === 'project' && e.id === 'x');
@@ -78,7 +78,7 @@ test('listSkills：三源同 id——user 与 learned 均标 shadowedBy:project�
     writeSkill(userDir, 'dup', 'UserDup');
     writeSkill(path.join(root, '.data', 'skills'), 'dup', 'LearnedDup');
     writeSkill(path.join(root, '.data', 'skills'), 'learned-only', 'LearnedOnly');
-    const { entries } = listSkills(root, { pluginSkillDirs: [] });
+    const { entries } = listSkills(root, { pluginSkills: [] });
     assert.deepEqual(entries.map((e) => e.source), ['project', 'user', 'learned', 'learned'], '组序 project>user>learned');
     const at = (source: string, id: string): string | undefined =>
       entries.find((e) => e.source === source && e.id === id)?.shadowedBy;
@@ -89,7 +89,7 @@ test('listSkills：三源同 id——user 与 learned 均标 shadowedBy:project�
   });
 });
 
-test('listSkills：plugin 来源经 opts 钉根——plugin 组排尾、同 id 标 shadowedBy:learned、目录序保持', () => {
+test('listSkills：plugin 来源经 opts 钉根（B-P1 共载）——plugin 组排尾、全名 id 各自成行不遮蔽、目录序保持', () => {
   withPinnedEnv((root, _userDir) => {
     const pluginA = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-skills-plugina-'));
     const pluginB = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-skills-pluginb-'));
@@ -98,17 +98,20 @@ test('listSkills：plugin 来源经 opts 钉根——plugin 组排尾、同 id �
       const pluginSharedDir = writeSkill(pluginA, 'shared', 'PluginShared');
       writeSkill(pluginA, 'plugin-a-only', 'PluginAOnly');
       writeSkill(pluginB, 'plugin-b-only', 'PluginBOnly');
-      const { entries } = listSkills(root, { pluginSkillDirs: [pluginA, pluginB] });
+      const { entries } = listSkills(root, { pluginSkills: [{ dir: pluginA, space: 'pluga' }, { dir: pluginB, space: 'pluginb' }] });
+      // B-P1 共载（spec §9.2）：插件段条目 id = `<空间>:<目录id>` 全名，跨空间同名不遮蔽各行在列
       assert.deepEqual(entries.map((e) => e.source), ['learned', 'plugin', 'plugin', 'plugin'], 'plugin 组恒排尾（learned 之后）');
-      const shared = entries.find((e) => e.source === 'plugin' && e.id === 'shared');
-      assert.ok(shared, 'plugin 段同 id 条目在列');
-      assert.equal(shared?.shadowedBy, 'learned');
+      const sharedLearned = entries.find((e) => e.source === 'learned' && e.id === 'shared');
+      assert.ok(sharedLearned, 'learned 段同名条目在列（共载不遮蔽）');
+      const shared = entries.find((e) => e.source === 'plugin' && e.id === 'pluga:shared');
+      assert.ok(shared, 'plugin 段全名 id 条目在列');
+      assert.equal(shared?.shadowedBy, undefined);
       assert.equal(shared?.sourceDir, pluginSharedDir);
-      assert.equal(entries.find((e) => e.id === 'plugin-a-only')?.shadowedBy, undefined);
-      assert.equal(entries.find((e) => e.id === 'plugin-b-only')?.shadowedBy, undefined);
+      assert.equal(entries.find((e) => e.id === 'pluga:plugin-a-only')?.shadowedBy, undefined);
+      assert.equal(entries.find((e) => e.id === 'pluginb:plugin-b-only')?.shadowedBy, undefined);
       // 目录序：先传目录（pluginA）的全部条目先于后传目录（pluginB）——组内沿链目录现序
-      const idxA = entries.findIndex((e) => e.id === 'plugin-a-only');
-      const idxB = entries.findIndex((e) => e.id === 'plugin-b-only');
+      const idxA = entries.findIndex((e) => e.id === 'pluga:plugin-a-only');
+      const idxB = entries.findIndex((e) => e.id === 'pluginb:plugin-b-only');
       assert.ok(idxA > -1 && idxA < idxB, '插件目录按传入序出条目');
     } finally {
       fs.rmSync(pluginA, { recursive: true, force: true });
@@ -130,16 +133,17 @@ test('listSkills：组内同 id 就近去重（project 兼容根与 plugin 双�
       writeSkill(path.join(root, '.cursor', 'skills'), 'cursor-only', 'CursorOnly');
       writeSkill(pluginA, 'plug', 'PluginA');
       writeSkill(pluginB, 'plug', 'PluginB');
-      const { entries } = listSkills(root, { pluginSkillDirs: [pluginA, pluginB] });
+      const { entries } = listSkills(root, { pluginSkills: [{ dir: pluginA, space: 'pluga' }, { dir: pluginB, space: 'pluginb' }] });
       assert.deepEqual(
         entries.map((e) => [e.source, e.id, e.name, e.shadowedBy ?? null]),
         [
           ['project', 'inner', 'SunshineInner', null],
           ['project', 'claude-only', 'ClaudeOnly', null],
           ['project', 'cursor-only', 'CursorOnly', null],
-          ['plugin', 'plug', 'PluginA', null],
+          ['plugin', 'pluga:plug', 'PluginA', null],
+          ['plugin', 'pluginb:plug', 'PluginB', null],
         ],
-        '组内同 id 只列就近一条（沿装载链组内去重口径，败者静默让位非跨源遮蔽）；.claude/.cursor 兼容根入列',
+        'B-P1 共载：插件段两空间同名各自成行（全名 id 天然无撞名）；project 组内去重与 .claude/.cursor 兼容根入列照旧',
       );
     } finally {
       fs.rmSync(pluginA, { recursive: true, force: true });
@@ -153,7 +157,7 @@ test('listSkills：带 params 的技能在列（清单不套出牌面参数门�
     writeSkill(path.join(root, '.sunshinex', 'skills'), 'withp', 'WithParams', '1.0.0', 'topic tone');
     writeSkill(userDir, 'withp', 'UserWithParams');
     writeSkill(path.join(root, '.data', 'skills'), 'withp', 'LearnedWithParams');
-    const { entries } = listSkills(root, { pluginSkillDirs: [] });
+    const { entries } = listSkills(root, { pluginSkills: [] });
     assert.deepEqual(
       entries.map((e) => [e.source, e.id, e.shadowedBy ?? null]),
       [
@@ -169,7 +173,7 @@ test('listSkills：带 params 的技能在列（清单不套出牌面参数门�
 
 test('listSkills：零技能工作区——空条目空告警（Listing 降级形态，不抛）', () => {
   withPinnedEnv((root) => {
-    const { entries, warnings } = listSkills(root, { pluginSkillDirs: [] });
+    const { entries, warnings } = listSkills(root, { pluginSkills: [] });
     assert.deepEqual(entries, []);
     assert.deepEqual(warnings, []);
   });
@@ -182,7 +186,7 @@ test('listSkills：HOME 全局兼容根入用户段（2026-11-13 用户裁定「
     const agents = writeSkill(path.join(home, '.agents', 'skills'), 'shared', 'AgentsShared');
     const claudeOnly = writeSkill(path.join(home, '.claude', 'skills'), 'claude-only', 'ClaudeOnly');
     const learned = writeSkill(path.join(root, '.data', 'skills'), 'learned-one', 'LearnedOne'); // learned 根=resolveDataDir(root)/skills
-    const { entries } = listSkills(root, { pluginSkillDirs: [] });
+    const { entries } = listSkills(root, { pluginSkills: [] });
     const sources = [...new Set(entries.map((e) => e.source))];
     assert.deepEqual(sources, ['project', 'user', 'learned'], '组序恒 project>user>learned,兼容根并入用户段不另立组');
     assert.deepEqual(entries.filter((e) => e.source === 'learned').map((e) => e.id), ['learned-one'], 'learned 组切片不受兼容根扩段影响');

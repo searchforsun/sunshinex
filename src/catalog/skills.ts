@@ -39,10 +39,12 @@ export interface SkillEntry {
 /** 插件 skills 根收集（缺省口）：口径与 harness/skills.ts 私有 pluginSkillDirs 逐位一致（启用且平台
  *  可用的插件，manifest.skills 相对插件根解析为绝对目录）——harness 不导出该函数，视图侧镜像此一行；
  *  漂移防线 = 两处同以 loadEffectivePlugins 为唯一来源，且 skills 页不写盘、漂移最多影响展示不含装载 */
-function defaultPluginSkillDirs(root: string): string[] {
+/** 插件技能根收集（B-P1 命名空间镜像：与 harness/skills.ts pluginSkills 同口径——`{dir, space}` 二元组，
+ *  插件段条目 id 装载为 `<空间>:<目录id>` 全名；两处同以 loadEffectivePlugins 为唯一来源防漂移） */
+function defaultPluginSkills(root: string): Array<{ dir: string; space: string }> {
   return loadEffectivePlugins(root).plugins
     .filter((p) => p.enabled && p.platformSupported)
-    .flatMap((p) => (p.manifest.skills ?? []).map((rel) => path.join(p.dir, rel)));
+    .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), space: p.manifest.id })));
 }
 
 /** 单目录枚举候选 id（条目几何层）：仅收子目录且 id 过 isValidSkillId 规范校验（沿 loadSkillsFrom
@@ -71,32 +73,35 @@ function skillMdIn(dir: string, id: string): string | undefined {
  * project > user > learned > plugin，组内沿链现序（readdir 序）。opts.pluginSkillDirs 显式传参 =
  * 测试/重定向口（沿 priorityChain 尾参口径），缺省经 loadEffectivePlugins 收集。
  */
-export function listSkills(root: string, opts?: { pluginSkillDirs?: string[] }): Listing<SkillEntry> {
-  const pluginDirs = opts?.pluginSkillDirs ?? defaultPluginSkillDirs(root);
+export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: string; space: string }> }): Listing<SkillEntry> {
+  const pluginSkills = opts?.pluginSkills ?? defaultPluginSkills(root);
   // 段切分沿 priorityChain 构成（项目根 → user 根 → learned 根 → 插件根）：前段长度 =
   // PROJECT_SKILL_ROOTS_ASC.length，随后 user/learned 各一根，尾段 = 插件根。链构成（含顺序）由
   // priorityChain 单点承载，本面只按语义段切片、不重复拼接与排序逻辑
-  const chain = priorityChain(root, pluginDirs);
+  const chain = priorityChain(root, pluginSkills.map((t) => t.dir));
   const nProject = PROJECT_SKILL_ROOTS_ASC.length;
   const nUser = 1 + USER_SKILL_ROOTS_ASC.length; // 用户段=原生根+HOME 四兼容根(2026-11-13 全局兼容裁定)
-  const segments: ReadonlyArray<{ source: SkillSource; dirs: string[] }> = [
+  const segments: ReadonlyArray<{ source: SkillSource; dirs: string[]; spaces?: string[] }> = [
     { source: 'project', dirs: chain.slice(0, nProject) },
     { source: 'user', dirs: chain.slice(nProject, nProject + nUser) },
     { source: 'learned', dirs: chain.slice(nProject + nUser, nProject + nUser + 1) },
-    { source: 'plugin', dirs: chain.slice(nProject + nUser + 1) },
+    { source: 'plugin', dirs: chain.slice(nProject + nUser + 1), spaces: pluginSkills.map((t) => t.space) },
   ];
   const entries: SkillEntry[] = [];
   const winner = new Map<string, SkillSource>(); // id → 跨源胜者来源（链上首个成功装载的来源段）
   const seenInSegment = new Set<string>(); // 组内已见 id（组内去重，沿 loadSkillsChain 组内口径）
   for (const seg of segments) {
     seenInSegment.clear();
-    for (const dir of seg.dirs) {
-      for (const id of listCandidateIds(dir)) {
+    for (const [segIdx, dir] of seg.dirs.entries()) {
+      // B-P1 命名空间：插件段条目 id = `<空间>:<目录id>` 全名（seg.spaces 与 dirs 同序；非插件段 undefined=扁平）
+      const segSpace = seg.spaces?.[segIdx];
+      for (const leafId of listCandidateIds(dir)) {
+        const id = segSpace !== undefined ? `${segSpace}:${leafId}` : leafId;
         if (seenInSegment.has(id)) continue; // 组内去重：同 source 段内就近胜出，败者不列（非跨源遮蔽）
         // 清单解析走 parseSkillFrontmatter 单点（frontmatter 词法沿装载口径），刻意不走 resolveSkill——
         // 后者是出牌面（resolve 三态），manifest.params 非空且无实参即 SKILL_PARAM_MISSING 失败，
         // 套在清单上会让带参技能整条从视图消失（T12 评审修补）；本视图也不需要正文/参数替换产物
-        const file = skillMdIn(dir, id);
+        const file = skillMdIn(dir, leafId);
         if (file === undefined) continue; // 无 SKILL.md/skill.md 的占位目录：不构成条目（装载面同款）
         let meta: ReturnType<typeof parseSkillFrontmatter>;
         try {
@@ -112,7 +117,8 @@ export function listSkills(root: string, opts?: { pluginSkillDirs?: string[] }):
           description: meta.description,
           version: meta.version,
           source: seg.source,
-          sourceDir: path.join(dir, id),
+          // 落盘目录随 leafId（B-P1 命名空间：插件段 id 带空间前缀，物理目录仍是 `<dir>/<leafId>`）
+          sourceDir: path.join(dir, leafId),
           ...(shadowedBy !== undefined ? { shadowedBy } : {}),
         });
         if (shadowedBy === undefined) winner.set(id, seg.source); // 链上首次成功装载 = 正选，胜者恒最高优先来源

@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { SkillManifest } from '../types';
-import { createSkillsFacade, formatSkillsIndex, loadSkillsGrouped, parseSkillFrontmatter, loadSkills, priorityChain, removeLearnedSkill, skillHeader } from './skills';
+import { createSkillsFacade, formatSkillsIndex, loadCrossProjectSkillGroups, loadSkillsGrouped, parseSkillFrontmatter, loadSkills, priorityChain, removeLearnedSkill, skillHeader } from './skills';
 
 test('parseSkillFrontmatter：--- 块内 key: value 提取', () => {
   const m = parseSkillFrontmatter('---\nname: TUI 技能\ndescription: 终端交互\nversion: 1.2.0\n---\n正文');
@@ -28,12 +28,13 @@ test('loadSkills：扫描项目根 .sunshinex/skills/{id}/skill.md，无 skill.m
   process.env.SUNSHINEX_DATA_DIR = path.join(dir, '.data');
   process.env.SUNSHINEX_USER_SKILLS_DIR = path.join(dir, 'global-skills-root');
   process.env.HOME = path.join(dir, 'home'); // HOME 桩：隔绝真全局 settings 的插件启用面（与 withCompatEnv 同口径）
+  const isolatedOpts = { builtinRoot: path.join(dir, 'no-builtin-plugins') }; // B-P1：一并隔绝内置插件贡献（sunshinex:* 五种子随包启用，精确断言需隔离）
   try {
-    assert.deepEqual(loadSkills(dir), []);
+    assert.deepEqual(loadSkills(dir, isolatedOpts), []);
     fs.mkdirSync(path.join(dir, '.sunshinex', 'skills', 'alpha'), { recursive: true });
     fs.mkdirSync(path.join(dir, '.sunshinex', 'skills', 'beta'));
     fs.writeFileSync(path.join(dir, '.sunshinex', 'skills', 'alpha', 'skill.md'), '---\nname: Alpha\n---\n正文');
-    const list = loadSkills(dir);
+    const list = loadSkills(dir, isolatedOpts);
     assert.equal(list.length, 1);
     assert.equal(list[0].id, 'alpha');
     assert.equal(list[0].name, 'Alpha');
@@ -41,7 +42,7 @@ test('loadSkills：扫描项目根 .sunshinex/skills/{id}/skill.md，无 skill.m
     // 旧根 skills/ 不再被扫描（上新删旧，无兼容路径）
     fs.mkdirSync(path.join(dir, 'skills', 'legacy'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'skills', 'legacy', 'skill.md'), '---\nname: Legacy\n---\n旧位置');
-    assert.ok(!loadSkills(dir).some((s) => s.id === 'legacy'), '旧 skills/ 根零扫描残留');
+    assert.ok(!loadSkills(dir, isolatedOpts).some((s) => s.id === 'legacy'), '旧 skills/ 根零扫描残留');
   } finally {
     if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;else process.env.SUNSHINEX_DATA_DIR = prevData;
     if (prevUser === undefined) delete process.env.SUNSHINEX_USER_SKILLS_DIR;else process.env.SUNSHINEX_USER_SKILLS_DIR = prevUser;
@@ -138,7 +139,7 @@ test('五项目根装载：.agents/.claude/.codex/.cursor 兼容根照常装载�
     writeCompatSkill(root, '.claude', 'shadow', 'ClaudeShadow');
     writeCompatSkill(root, '.agents', 'shadow', 'AgentsShadow');
     writeCompatSkill(root, '.sunshinex', 'shadow', 'SunshineShadow');
-    const got = loadSkills(root);
+    const got = loadSkills(root, { builtinRoot: path.join(root, 'no-builtin-plugins') });
     assert.deepEqual(
       got.map((s) => [s.id, s.name]),
       [
@@ -193,17 +194,17 @@ test('标准文件名口径：SKILL.md 优先、skill.md 兜底', () => {
     fs.mkdirSync(path.join(root, '.sunshinex', 'skills', 'lower'), { recursive: true });
     fs.writeFileSync(path.join(root, '.sunshinex', 'skills', 'lower', 'skill.md'), '---\nname: LowerName\ndescription: 小写兜底\nversion: 1.0.0\n---\n正文');
     // 兜底：仅小写文件名时照常装载（Linux 必须显式补齐才与 Windows/macOS 装载结果一致）
-    assert.deepEqual(loadSkills(root).map((s) => s.id).sort(), ['lower', 'upper']);
-    assert.equal(loadSkills(root).find((s) => s.id === 'lower')?.name, 'LowerName', 'skill.md 兜底装载');
+    assert.deepEqual(loadSkills(root, { builtinRoot: path.join(root, 'no-builtin-plugins') }).map((s) => s.id).sort(), ['lower', 'upper']);
+    assert.equal(loadSkills(root, { builtinRoot: path.join(root, 'no-builtin-plugins') }).find((s) => s.id === 'lower')?.name, 'LowerName', 'skill.md 兜底装载');
 
     if (fsIsCaseSensitive(root)) {
       // 并存优先仅大小写敏感文件系统可构造：不敏感平台上两个文件名指向同一文件，不存在并存态
       fs.writeFileSync(path.join(root, '.sunshinex', 'skills', 'upper', 'skill.md'), '---\nname: LowerUpper\ndescription: 小写同名\nversion: 1.0.0\n---\n正文');
-      assert.equal(loadSkills(root).find((s) => s.id === 'upper')?.name, 'UpperName', '同 id 并存时 SKILL.md 优先');
+      assert.equal(loadSkills(root, { builtinRoot: path.join(root, 'no-builtin-plugins') }).find((s) => s.id === 'upper')?.name, 'UpperName', '同 id 并存时 SKILL.md 优先');
     } else {
       // 不敏感平台：写 skill.md 即覆写同一文件（登记的 FS 事实），断言退化为「口径仍取 SKILL.md 位置」
       fs.writeFileSync(path.join(root, '.sunshinex', 'skills', 'upper', 'skill.md'), '---\nname: LowerUpper\ndescription: 小写同名\nversion: 1.0.0\n---\n正文');
-      assert.equal(loadSkills(root).find((s) => s.id === 'upper')?.name, 'LowerUpper', '大小写不敏感平台两名为同一文件，读取最新内容');
+      assert.equal(loadSkills(root, { builtinRoot: path.join(root, 'no-builtin-plugins') }).find((s) => s.id === 'upper')?.name, 'LowerUpper', '大小写不敏感平台两名为同一文件，读取最新内容');
     }
   });
 });
@@ -217,7 +218,7 @@ test('异构形态零装载：rules/*.mdc、AGENTS.md、commands/*.md 就位不�
     fs.writeFileSync(path.join(root, '.agents', 'AGENTS.md'), '# 指令文件\n正文');
     fs.mkdirSync(path.join(root, '.claude', 'commands'), { recursive: true });
     fs.writeFileSync(path.join(root, '.claude', 'commands', 'y.md'), '---\nname: Cmd\n---\n正文');
-    assert.deepEqual(loadSkills(root), [], '异构形态一律不装载');
+    assert.deepEqual(loadSkills(root, { builtinRoot: path.join(root, 'no-builtin-plugins') }), [], '异构形态一律不装载');
   });
 });
 
@@ -236,7 +237,7 @@ test('loadSkills：学习根单条目读取失败（并发移除/坏条目）不
     fs.writeFileSync(path.join(learned, 'healthy', 'skill.md'), '---\nname: Healthy\n---\n正文');
     // 坏条目：SKILL.md 位上是目录（读必失败）——等价于「条目在枚举与读取之间不可读/被移除」
     fs.mkdirSync(path.join(learned, 'doomed', 'SKILL.md'), { recursive: true });
-    const list = loadSkills(root);
+    const list = loadSkills(root, { builtinRoot: path.join(dir, 'no-builtin-plugins') });
     assert.equal(list.length, 1, '坏条目应被跳过而非抛错');
     assert.equal(list[0]?.id, 'healthy');
   } finally {
@@ -318,25 +319,31 @@ test('插件 skills 无冲突入清单可 resolve；未启用/平台不符不并
   process.env.HOME = path.join(dir, 'home');
   try {
     const root = path.join(dir, 'proj');
+    const opts = { builtinRoot: path.join(dir, 'no-builtin-plugins') }; // 隔离内置插件贡献（user 插件夹具随 HOME 重定向保持封闭）
     const live = writeHomePlugin(path.join(dir, 'home'), 'live', {}, 'plug-skill', 'PlugSkill');
     writeHomePlugin(path.join(dir, 'home'), 'off', { defaultEnabled: false }, 'off-skill', 'OffSkill');
     writeHomePlugin(path.join(dir, 'home'), 'alien', { platforms: ['sunos'] }, 'alien-skill', 'AlienSkill');
-    const list = loadSkills(root);
+    const list = loadSkills(root, opts);
     const ids = list.map((s) => s.id);
-    assert.ok(ids.includes('plug-skill'), '启用且平台可用插件的技能入清单');
-    assert.equal(list.find((s) => s.id === 'plug-skill')?.sourceRoot, path.join(live, 'skills', 'plug-skill'), 'sourceRoot 指向插件内技能目录（伴随文件按此解析）');
-    assert.ok(!ids.includes('off-skill'), '未启用插件（defaultEnabled false 且无 settings 覆盖）技能不并入');
-    assert.ok(!ids.includes('alien-skill'), '平台不符插件技能不并入');
-    const r = createSkillsFacade(root).resolve('plug-skill');
-    assert.ok(r.ok, 'resolve 回退链覆盖插件根');
-    if (r.ok) assert.ok(r.value.body.includes('PlugSkill 正文'));
+    // B-P1 命名空间（spec §9.2）：插件技能 id 装载为 `<插件id>:<目录id>` 全名
+    assert.ok(ids.includes('live:plug-skill'), '启用且平台可用插件的技能以全名 id 入清单');
+    assert.equal(list.find((s) => s.id === 'live:plug-skill')?.sourceRoot, path.join(live, 'skills', 'plug-skill'), 'sourceRoot 指向插件内技能目录（伴随文件按此解析）');
+    assert.ok(!ids.includes('off-skill') && !ids.includes('live:off-skill'), '未启用插件（defaultEnabled false 且无 settings 覆盖）技能不并入');
+    assert.ok(!ids.includes('alien-skill') && !ids.includes('alien:alien-skill'), '平台不符插件技能不并入');
+    // 全名精确解析 + 裸名别名唯一命中（ZCode 同款）双形都可达
+    const full = createSkillsFacade(root, opts).resolve('live:plug-skill');
+    assert.ok(full.ok, 'resolve 全名精确命中插件技能');
+    if (full.ok) assert.ok(full.value.body.includes('PlugSkill 正文'));
+    const bare = createSkillsFacade(root, opts).resolve('plug-skill');
+    assert.ok(bare.ok, '裸名别名唯一命中（全链无同名扁平技能时）');
+    if (bare.ok) assert.ok(bare.value.body.includes('PlugSkill 正文'));
   } finally {
     restorePluginEnv(prevData, prevUser, prevHome);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('插件 skills 同 id 遮蔽：项目根就近遮蔽插件根（最低优先级让位），list 恒一', () => {
+test('B-P1 同名共载：项目扁平与插件同名各自成行不遮蔽；裸名解析扁平精确恒优先（spec §9.2）', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-plugin-'));
   const prevData = process.env.SUNSHINEX_DATA_DIR;
   const prevUser = process.env.SUNSHINEX_USER_SKILLS_DIR;
@@ -346,13 +353,81 @@ test('插件 skills 同 id 遮蔽：项目根就近遮蔽插件根（最低优�
   process.env.HOME = path.join(dir, 'home');
   try {
     const root = path.join(dir, 'proj');
+    const opts = { builtinRoot: path.join(dir, 'no-builtin-plugins') }; // 隔离内置插件贡献
     writeHomePlugin(path.join(dir, 'home'), 'live', {}, 'dup', 'PlugDup');
     fs.mkdirSync(path.join(root, '.sunshinex', 'skills', 'dup'), { recursive: true });
     fs.writeFileSync(path.join(root, '.sunshinex', 'skills', 'dup', 'SKILL.md'), '---\nname: ProjDup\ndescription: 项目版\nversion: 1.0.0\n---\n项目版正文');
-    const hits = loadSkills(root).filter((s) => s.id === 'dup');
-    assert.equal(hits.length, 1, '同 id list 恒一（被遮蔽者静默让位）');
-    assert.equal(hits[0].name, 'ProjDup', '项目根就近遮蔽插件根');
-    assert.equal(hits[0].sourceRoot, path.join(root, '.sunshinex', 'skills', 'dup'), '命中项目根目录而非插件目录');
+    // 共载：项目扁平行（裸 id）与插件全名行同时入索引，不遮蔽不隐藏
+    const hits = loadSkills(root, opts).filter((s) => s.id === 'dup' || s.id === 'live:dup');
+    assert.equal(hits.length, 2, '同名跨空间共载双行入索引（spec §9.2 验收锚）');
+    const projRow = hits.find((s) => s.id === 'dup')!;
+    assert.equal(projRow.name, 'ProjDup', '项目扁平行保留');
+    assert.equal(projRow.sourceRoot, path.join(root, '.sunshinex', 'skills', 'dup'), '扁平行命中项目根目录');
+    // 裸名解析：扁平精确恒优先（链序承载，spec「用户扁平技能精确名恒优先于别名解释」）
+    const facade = createSkillsFacade(root, opts);
+    const bare = facade.resolve('dup');
+    assert.ok(bare.ok);
+    if (bare.ok) assert.ok(bare.value.body.includes('项目版正文'), '裸名命中项目扁平技能而非插件别名');
+    // 全名直达插件行
+    const full = facade.resolve('live:dup');
+    assert.ok(full.ok);
+    if (full.ok) assert.ok(full.value.body.includes('PlugDup 正文'), '全名精确命中插件空间技能');
+  } finally {
+    restorePluginEnv(prevData, prevUser, prevHome);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('B-P1 裸名多空间撞名 → INVALID_ARG 报错列出可选全名（ZCode 同款逃生指引）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-plugin-'));
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  const prevUser = process.env.SUNSHINEX_USER_SKILLS_DIR;
+  const prevHome = process.env.HOME;
+  process.env.SUNSHINEX_DATA_DIR = path.join(dir, '.data');
+  process.env.SUNSHINEX_USER_SKILLS_DIR = path.join(dir, 'global-skills-root');
+  process.env.HOME = path.join(dir, 'home');
+  try {
+    const root = path.join(dir, 'proj');
+    const opts = { builtinRoot: path.join(dir, 'no-builtin-plugins') }; // 隔离内置插件贡献
+    writeHomePlugin(path.join(dir, 'home'), 'live', {}, 'dup', 'LiveDup');
+    writeHomePlugin(path.join(dir, 'home'), 'other', {}, 'dup', 'OtherDup');
+    // facade 在夹具落盘后构造（chain/spaceOf 构造期快照——先写后建，spec §9.2 共载语义可观测）
+    const facade = createSkillsFacade(root, opts);
+    const r = facade.resolve('dup');
+    assert.equal(r.ok, false, '多空间裸名撞名不静默放行');
+    if (!r.ok) {
+      assert.equal(r.error.code, 'INVALID_ARG');
+      assert.ok(r.error.message.includes('live:dup') && r.error.message.includes('other:dup'), '报错列出全部可选全名');
+    }
+    // 全名各自可达（共载）
+    assert.ok(facade.resolve('live:dup').ok);
+    assert.ok(facade.resolve('other:dup').ok);
+  } finally {
+    restorePluginEnv(prevData, prevUser, prevHome);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('B-P1 设置页空间分组：plugin 组一空间一组（project 槽=空间名），跨项目枚举尾随一份', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-plugin-'));
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  const prevUser = process.env.SUNSHINEX_USER_SKILLS_DIR;
+  const prevHome = process.env.HOME;
+  process.env.SUNSHINEX_DATA_DIR = path.join(dir, '.data');
+  process.env.SUNSHINEX_USER_SKILLS_DIR = path.join(dir, 'global-skills-root');
+  process.env.HOME = path.join(dir, 'home');
+  try {
+    const root = path.join(dir, 'proj');
+    const opts = { builtinRoot: path.join(dir, 'no-builtin-plugins') }; // 隔离内置插件贡献
+    writeHomePlugin(path.join(dir, 'home'), 'live', {}, 'plug-skill', 'PlugSkill');
+    const grouped = loadSkillsGrouped(root, opts);
+    const pluginGroups = grouped.filter((g) => g.source === 'plugin');
+    assert.equal(pluginGroups.length, 1, '一空间一组');
+    assert.equal(pluginGroups[0].project, 'live', 'project 槽=空间名（GUI 组头直渲染）');
+    assert.ok(pluginGroups[0].skills.some((s) => s.id === 'live:plug-skill'), '组内行携带全名 id');
+    // 跨项目枚举：projects 根无域也尾随插件组
+    const cross = loadCrossProjectSkillGroups(root, opts);
+    assert.ok(cross.some((g) => g.source === 'plugin' && g.project === 'live'), '跨项目枚举尾随插件空间组');
   } finally {
     restorePluginEnv(prevData, prevUser, prevHome);
     fs.rmSync(dir, { recursive: true, force: true });

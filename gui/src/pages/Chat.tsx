@@ -580,7 +580,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   }, [setInput, setRefPal]);
   /** / 面板行选中：命令/技能同样落实体 chip（命令整条锚定后由 daemon 拦截执行；技能走 skill 协议） */
   const onPickSlashItem = useCallback((item: CmdItem, range: { from: number; caret: number }): void => {
-    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.space !== undefined ? `${item.space}:${item.name}` : item.name, label: item.name }, {
       atFrom: range.from,
       queryLen: Math.max(0, range.caret - range.from - 1),
       get: () => inputRef.current?.value ?? '',

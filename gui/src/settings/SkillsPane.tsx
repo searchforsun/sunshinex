@@ -53,6 +53,7 @@ const SOURCE_FILTER_OPTIONS: ReadonlyArray<{ v: SourceFilter; en: string; zh: st
   { v: 'project', en: 'Project', zh: '项目' },
   { v: 'user', en: 'Global', zh: '全局' },
   { v: 'learned', en: 'Learned', zh: '学习沉淀' },
+  { v: 'plugin', en: 'Skill spaces', zh: '技能空间' },
 ];
 const sourceFilterOptions = (): Array<{ v: SourceFilter; l: string }> =>
   SOURCE_FILTER_OPTIONS.map((o) => ({ v: o.v, l: t(o.en, o.zh) }));
@@ -220,13 +221,13 @@ export function SkillsPane({ conn, root, title, onScopeChange, scopeOptions, ref
    *  无匹配)不渲染 */
   const sections = useMemo(() => {
     if (filtered === null) return null;
-    const rank: Record<SkillsGroup['source'], number> = { project: 0, user: 1, learned: 2 };
+    const rank: Record<SkillsGroup['source'], number> = { project: 0, user: 1, learned: 2, plugin: 3 };
     const map = new Map<string, { rank: number; label: string; rows: SkillRow[] }>();
     for (const s of filtered) {
       const key = `${s.source}|${s.project ?? ''}`;
       let sec = map.get(key);
       if (sec === undefined) {
-        const srcLabel = s.source === 'project' ? t('Project', '项目') : s.source === 'user' ? t('Global', '全局') : t('Learned', '学习沉淀');
+        const srcLabel = s.source === 'project' ? t('Project', '项目') : s.source === 'user' ? t('Global', '全局') : s.source === 'plugin' ? t('Skill spaces', '技能空间') : t('Learned', '学习沉淀');
         sec = { rank: rank[s.source], label: s.project !== undefined ? `${srcLabel} · ${s.project}` : srcLabel, rows: [] };
         map.set(key, sec);
       }

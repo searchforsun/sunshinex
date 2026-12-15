@@ -848,7 +848,7 @@ export interface SunxTemplatesView {
  *    渲染——gating 契约沿 T23）。
  *  - sourceDir：条目落盘目录（<链根>/<id>；id 悬停 tip）。 */
 export interface SkillsGroup {
-  source: 'project' | 'user' | 'learned';
+  source: 'project' | 'user' | 'learned' | 'plugin'; // B-P1 命名空间：插件空间分组行（project 槽=空间名，组头直渲染）
   project?: string;
   skills: Array<{ id: string; name?: string; description?: string; shadowedBy?: string; sourceDir?: string; /** 停用标注(2026-11-07 加载开关;disabledSkills 绝对路径命中) */ disabled?: boolean; createdMs?: number; /** 原样正文(2026-11-01 learned 组专附:技能原文件全文,展开行直读) */ body?: string }>;
 }

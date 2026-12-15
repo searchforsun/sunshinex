@@ -23,7 +23,7 @@ import { useSessionPicks, type SessionPicksConn } from '../components/use-sessio
 interface PlusPanelConn extends SessionPicksConn {
   commands(): Promise<{ commands: string[]; descriptions: Record<string, string>; supported: string[] }>;
   skillsGroups(root?: string): Promise<{
-    groups: Array<{ source: string; skills: Array<{ id: string; name?: string; description?: string; disabled?: boolean }> }>;
+    groups: Array<{ source: string; project?: string; skills: Array<{ id: string; name?: string; description?: string; disabled?: boolean }> }>;
   }>;
   /** 智能体/团队区数据源(2026-11-05;可选——桩面未挂即区块不渲染) */
   agentsView?(root?: string): Promise<{ builtins: Array<{ role: string; name: string }>; view: { entries: Array<{ id: string; name: string; shadowed?: boolean }>; warnings: string[] } }>;
@@ -78,7 +78,7 @@ export function ComposerPlusPanel({
   atHint?: string;
 }): JSX.Element {
   const [cmds, setCmds] = useState<Array<{ name: string; desc: string }> | null>(null);
-  const [skills, setSkills] = useState<Array<{ id: string; desc: string }> | null>(null);
+  const [skills, setSkills] = useState<Array<{ id: string; desc: string; space?: string }> | null>(null);
   /** 文件浏览当前目录('' = 会话 root)与目录项;null = 加载中 */
   const [path, setPath] = useState('');
   const [entries, setEntries] = useState<Array<{ name: string; kind: 'dir' | 'file' }> | null>(null);
@@ -120,13 +120,15 @@ export function ComposerPlusPanel({
       (r) => {
         if (!alive) return;
         const seen = new Set<string>(); // 跨源同 id 去重(面板单列,遮蔽裁决属装配面)
-        const rows: Array<{ id: string; desc: string }> = [];
+        const rows: Array<{ id: string; desc: string; space?: string }> = [];
         for (const g of r.groups) {
+          // B-P1 命名空间（spec §9.2）：插件空间组行携带空间名——描述行呈「空间名·描述」，显示名恒裸名（用户面零前缀）
+          const space = g.source === 'plugin' && g.project !== undefined ? g.project : undefined;
           for (const s of g.skills) {
             if (s.disabled === true) continue; // 停用技能(2026-11-07 加载开关)不进 + 面板技能区
             if (seen.has(s.id)) continue;
             seen.add(s.id);
-            rows.push({ id: s.id, desc: s.description ?? s.name ?? '' });
+            rows.push({ id: s.id, desc: s.description ?? s.name ?? '', ...(space !== undefined ? { space } : {}) });
           }
         }
         if (alive) setSkills(rows);
@@ -435,22 +437,23 @@ export function ComposerPlusPanel({
       {skills === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
       {skills !== null && skills.length === 0 && <div className="sx-plus-empty">{t('No skills', '暂无技能')}</div>}
       {skills
-        ?.filter((s) => skillQuery.trim() === '' || s.id.toLowerCase().includes(skillQuery.trim().toLowerCase()) || s.desc.toLowerCase().includes(skillQuery.trim().toLowerCase()))
+        ?.filter((s) => skillQuery.trim() === '' || s.id.toLowerCase().includes(skillQuery.trim().toLowerCase()) || s.desc.toLowerCase().includes(skillQuery.trim().toLowerCase()) || (s.space ?? '').toLowerCase().includes(skillQuery.trim().toLowerCase()))
         .map((s) => (
           <button
             key={s.id}
             type="button"
             role="menuitem"
             className="sx-plus-row"
-            data-tip={s.desc}
+            data-tip={s.space !== undefined ? `${s.space}·${s.desc}` : s.desc}
             onClick={() => {
-              if (onInsertEntity !== undefined) onInsertEntity({ kind: 'skill', id: s.id, label: s.id });
+              // B-P1：插入实体 id 恒全名（用户面显示裸名，双击/模型侧解析走全名）；纯文本回落行同样全名
+              if (onInsertEntity !== undefined) onInsertEntity({ kind: 'skill', id: s.id, label: s.id.split(':').pop() ?? s.id });
               else onInsert(`/${s.id} `);
             }}
           >
             <EntityChipIcon kind="skill" />
-            <span className="sx-plus-name">{s.id}</span>
-            <span className="sx-plus-desc">{s.desc}</span>
+            <span className="sx-plus-name">{s.id.split(':').pop() ?? s.id}</span>
+            <span className="sx-plus-desc">{s.space !== undefined ? `${s.space}·${s.desc}` : s.desc}</span>
           </button>
         ))}
         </>

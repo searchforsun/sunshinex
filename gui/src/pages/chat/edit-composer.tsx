@@ -75,7 +75,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
   }, [onChange, value]);
   /** / 面板行选中：命令/技能实体 chip（协议统一） */
   const onPickSlashItem = useCallback((item: CmdItem, range: { from: number; caret: number }): void => {
-    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
+    insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.space !== undefined ? `${item.space}:${item.name}` : item.name, label: item.name }, {
       atFrom: range.from,
       queryLen: Math.max(0, range.caret - range.from - 1),
       get: () => taRef.current?.value ?? value,
