@@ -196,15 +196,16 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, scopeOption
                   <span className="sx-rc-title">{t(row.titleEn, row.titleZh)}</span>
                   <span className="sx-rc-subtitle">{row.id}</span>
                   <span className="sx-rc-head-acts">
-                    {/* sx-add-button=设置页文字钮既有胶囊族(技能页编辑钮同款),右置零新样式 */}
-                    <button type="button" className="sx-add-button" onClick={() => setSel(row.id)}>
-                      {t('Edit', '编辑')}
-                    </button>
+                    {/* sx-add-button=设置页文字钮既有胶囊族(技能页编辑钮同款),右置零新样式;
+                        恢复默认在编辑左(2026-12-15 用户裁定) */}
                     {row.overrides.some((o) => o.scope === myScope) && (
                       <button type="button" className="sx-add-button" onClick={() => restoreDefault(row)}>
                         {t('Restore default', '恢复默认')}
                       </button>
                     )}
+                    <button type="button" className="sx-add-button" onClick={() => setSel(row.id)}>
+                      {t('Edit', '编辑')}
+                    </button>
                   </span>
                 </div>
                 {desc !== undefined && (
