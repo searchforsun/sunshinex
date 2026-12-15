@@ -79,6 +79,23 @@ const connOf = (
   };
 };
 
+// Monaco json 编辑器桩(JsonSourceEditor 共享件面):textarea 形承接 value/onChange/aria-label(wrapperProps 透传)/placeholder(options)
+vi.mock('monaco-editor', () => ({
+  editor: { defineTheme: vi.fn(), setTheme: vi.fn() },
+}));
+vi.mock('@monaco-editor/react', () => ({
+  loader: { config: vi.fn() },
+  Editor: (props: { value?: string; onChange?: (v: string | undefined) => void; wrapperProps?: Record<string, unknown>; options?: { placeholder?: string } }) => (
+    <textarea
+      className="mock-monaco-editor"
+      aria-label={(props.wrapperProps as { 'aria-label'?: string } | undefined)?.['aria-label']}
+      placeholder={props.options?.placeholder}
+      value={props.value}
+      onChange={(e) => props.onChange?.(e.target.value)}
+    />
+  ),
+}));
+
 describe('McpPane(op 端点卡片化)', () => {
   it('列表渲染:卡名/来源徽标/transport chip/命令副题;挂载自动探测(启用卡逐台一探)', async () => {
     const { conn, mcpServersCalls, probeCalls } = connOf([

@@ -6,6 +6,7 @@ import { swrGet, swrSet } from '../swr-cache';
 import { SettingsForm } from './SettingsForm';
 import type { SettingsFormConn, SettingsPaneDef } from './SettingsForm';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, Switch } from './components';
+import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import { ModalField } from '../components/modal-shell';
 import { SecretInput, Select } from '../components/controls';
 import { useAutoToast } from '../use-auto-toast';
@@ -394,6 +395,7 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
         setFormError(t('Additional parameters must be valid JSON', '更多参数须为合法 JSON'));
         return null;
       }
+      setModelForm((f) => ({ ...f, paramsText: formatJsonIfValid(f.paramsText) })); // 合法即格式化(2026-12-15 用户裁定保存期自动排版)
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
         setFormError(t('Additional parameters must be a JSON object', '更多参数须为 JSON 对象'));
         return null;
@@ -666,14 +668,8 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
             />
           </ModalField>
           <ModalField label={t('More parameters (JSON)', '更多参数（JSON）')}>
-            <textarea
-              aria-label={t('More parameters', '更多参数')}
-              className="sx-model-params-json"
-              rows={6}
-              value={modelForm.paramsText}
-              onChange={(e) => setModelForm({ ...modelForm, paramsText: e.target.value })}
-              spellCheck={false}
-            />
+            {/* JsonSourceEditor 共享件(2026-12-15 用户裁定「JSON 高亮+保存自动格式化」) */}
+            <JsonSourceEditor label={t('More parameters', '更多参数')} value={modelForm.paramsText} onChange={(v) => setModelForm({ ...modelForm, paramsText: v })} height={140} />
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>

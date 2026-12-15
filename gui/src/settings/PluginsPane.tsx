@@ -5,6 +5,7 @@ import { errText } from '../ui-util';
 import type { PluginRow } from '../connection';
 import { Select } from '../components/controls';
 import { zhToolName } from '../tool-names';
+import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import { EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
 import type { SettingsScope, ScopeOption } from './components';
@@ -235,6 +236,8 @@ export function PluginsPane({ conn, root, scope, onScopeChange, scopeOptions, re
         setFormError(t('Config must be a JSON object', '配置必须是 JSON 对象'));
         return;
       }
+      const formattedJson = formatJsonIfValid(form.jsonText);
+      if (formattedJson !== form.jsonText) setForm((f) => (f === null ? f : { ...f, jsonText: formattedJson })); // 保存即格式化(合法 parse 面)
       config = parsed as Record<string, unknown>;
     } else {
       const built = buildValues(form.values, schema);
@@ -380,14 +383,8 @@ export function PluginsPane({ conn, root, scope, onScopeChange, scopeOptions, re
             onChange={(id) => switchTab(id === 'source' ? 'source' : id === 'tools' ? 'tools' : 'config')}
           />
           {form.tab === 'source' ? (
-            <textarea
-              aria-label={t('Config JSON', '配置 JSON')}
-              className="sx-mcp-json"
-              value={form.jsonText}
-              onChange={(e) => setForm({ ...form, jsonText: e.target.value })}
-              rows={10}
-              spellCheck={false}
-            />
+            /* JsonSourceEditor 共享件(2026-12-15 用户裁定「JSON 高亮+保存自动格式化」) */
+            <JsonSourceEditor label={t('Config JSON', '配置 JSON')} value={form.jsonText} onChange={(v) => setForm({ ...form, jsonText: v })} height={280} />
           ) : form.tab === 'tools' ? (
             /* 工具开关页(2026-10-31 用户裁定「配置弹窗控制哪些工具可用」):manifest 缺省暴露清单
                逐具开关——开=注册进模型工具面,关=装配期不注册(模型不可见);落 config.disabledTools */

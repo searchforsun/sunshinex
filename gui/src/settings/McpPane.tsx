@@ -7,6 +7,7 @@ import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalTabs, R
 import { ModalField } from '../components/modal-shell';
 import type { SettingsScope, ScopeOption } from './components';
 import { Select } from '../components/controls';
+import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import { swrGet } from '../swr-cache';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
@@ -301,6 +302,8 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
         setFormError(t(`Invalid JSON: ${e instanceof Error ? e.message : String(e)}`, `JSON 非法: ${e instanceof Error ? e.message : String(e)}`));
         return;
       }
+      const formattedJson = formatJsonIfValid(form.jsonText);
+      if (formattedJson !== form.jsonText) setForm((f) => ({ ...f, jsonText: formattedJson })); // 保存即格式化(合法 parse 面;失败路径同屏呈现已排版源码)
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
         setFormError(t('Expected an object: { "<name>": { … } }', '应为对象形态: { "<名称>": { … } }'));
         return;
@@ -589,14 +592,8 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
             onChange={(id) => switchTab(id === 'source' ? 'source' : 'config')}
           />
           {form.tab === 'source' ? (
-            <textarea
-              aria-label={t('Server JSON', '服务器 JSON')}
-              className="sx-mcp-json"
-              value={form.jsonText}
-              onChange={(e) => setForm({ ...form, jsonText: e.target.value })}
-              rows={12}
-              spellCheck={false}
-            />
+            /* JsonSourceEditor 共享件(2026-12-15 用户裁定「JSON 高亮+保存自动格式化」) */
+            <JsonSourceEditor label={t('Server JSON', '服务器 JSON')} value={form.jsonText} onChange={(v) => setForm({ ...form, jsonText: v })} height={300} />
           ) : (
             <>
           <ModalField label={t('Name', '名称')}>

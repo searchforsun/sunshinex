@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RawPane } from '../RawPane';
 import type { RawPaneConn } from '../RawPane';
@@ -43,6 +43,23 @@ const connOf = (o: { putReject?: Error } = {}): {
   };
 };
 
+// Monaco json 编辑器桩(JsonSourceEditor 共享件面):textarea 形承接 value/onChange/aria-label(wrapperProps 透传)/placeholder(options)
+vi.mock('monaco-editor', () => ({
+  editor: { defineTheme: vi.fn(), setTheme: vi.fn() },
+}));
+vi.mock('@monaco-editor/react', () => ({
+  loader: { config: vi.fn() },
+  Editor: (props: { value?: string; onChange?: (v: string | undefined) => void; wrapperProps?: Record<string, unknown>; options?: { placeholder?: string } }) => (
+    <textarea
+      className="mock-monaco-editor"
+      aria-label={(props.wrapperProps as { 'aria-label'?: string } | undefined)?.['aria-label']}
+      placeholder={props.options?.placeholder}
+      value={props.value}
+      onChange={(e) => props.onChange?.(e.target.value)}
+    />
+  ),
+}));
+
 describe('RawPane(恒全局)', () => {
   it('壳注入 scope=project+root 仍恒读写全局省参(注入退役钉测):挂载自动回显+编辑保存透传', async () => {
     const { conn, rawCalls, putCalls } = connOf();
@@ -51,7 +68,7 @@ describe('RawPane(恒全局)', () => {
     expect(rawCalls).toEqual([['global', undefined, 'settings']]); // 恒全局省参(root 不带)
     fireEvent.change(screen.getByLabelText('raw editor'), { target: { value: '{"edited":true}' } });
     fireEvent.click(screen.getByRole('button', { name: 'Verify & save' }));
-    await waitFor(() => expect(putCalls).toEqual([['global', undefined, 'settings', '{"edited":true}']]));
+    await waitFor(() => expect(putCalls).toEqual([['global', undefined, 'settings', '{\n  "edited": true\n}']])); // 保存即格式化(2026-12-15 用户裁定,合法 parse 面重排落盘)
     expect(await screen.findByText('Saved — applies to new sessions')).toBeDefined();
   });
 
@@ -68,7 +85,7 @@ describe('RawPane(恒全局)', () => {
     ]);
     fireEvent.change(screen.getByLabelText('raw editor'), { target: { value: '{"mcpServers":{}}' } });
     fireEvent.click(screen.getByRole('button', { name: 'Verify & save' }));
-    await waitFor(() => expect(putCalls).toEqual([['global', undefined, 'mcp', '{"mcpServers":{}}']]));
+    await waitFor(() => expect(putCalls).toEqual([['global', undefined, 'mcp', '{\n  "mcpServers": {}\n}']])); // 保存即格式化
   });
 
   it('scope 注入变化不触发重读(恒全局——作用域维度退役,挂载读一遍)', async () => {

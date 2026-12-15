@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Select } from '../components/controls';
 import { t } from '../i18n';
 import { useRawEditor } from '../use-raw-editor';
+import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import type { SettingsScope } from './components';
 
 /**
@@ -63,7 +64,9 @@ export function RawPane({ conn }: RawPaneProps): JSX.Element {
   // 编辑器机制走 use-raw-editor 共享 hook（D92 收敛）:切文件清场语义=resetBeforeAutoRead
   const ed = useRawEditor({
     read: useCallback(() => conn.settingsRaw(effScope, effRoot, file), [conn, file]),
-    write: useCallback((content: string) => conn.putSettingsRaw(effScope, effRoot, file, content), [conn, file]),
+    // 保存即格式化(2026-12-15 用户裁定「JSON 输入保存自动格式化」):合法 parse 面重排落盘;
+    // 注释档/非法 JSON 原文透传(服务端验证口径自明,GUI 不本地预解析纪律不变)
+    write: useCallback((content: string) => conn.putSettingsRaw(effScope, effRoot, file, formatJsonIfValid(content)), [conn, file]),
     readDeps: [conn, file],
     resetBeforeAutoRead: true,
   });
@@ -112,14 +115,12 @@ export function RawPane({ conn }: RawPaneProps): JSX.Element {
           </button>
         </div>
         {ed.loadError !== '' && <p className="home-error" role="alert">{ed.loadError}</p>}
-        <textarea
-          aria-label="raw editor"
-          className="sx-raw-editor"
-          ref={ed.editorRef}
+        {/* JsonSourceEditor 共享件(2026-12-15 用户裁定「JSON 高亮+保存自动格式化」;settings/mcp 双文件恒 json) */}
+        <JsonSourceEditor
+          label="raw editor"
           value={ed.content}
-          onChange={(e) => ed.setContent(e.target.value)}
-          rows={20}
-          spellCheck={false}
+          onChange={(v) => ed.setContent(v)}
+          height={460}
           placeholder={t(RAW_EXAMPLES[file].en, RAW_EXAMPLES[file].zh)}
         />
         <div className="sx-save-bar">

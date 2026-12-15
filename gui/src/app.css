@@ -6353,3 +6353,9 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-pcd-browse-shell .sx-pcd-browse { flex: 1 1 auto; min-height: 0; }
 .sx-pcd-browse-shell .dirbrowse-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .sx-pcd-browse-shell .dirpicker-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+
+
+/* ===== 2026-12-15 用户裁定「JSON 输入高亮+保存自动格式化」:JsonSourceEditor 共享件 ===== */
+/* Monaco json 编辑器容器:圆角裁齐 monaco 方角+主题边框(编辑器底色随 sx 主题 palette.editor) */
+.sx-json-editor-host { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.sx-json-editor-host .monaco-editor { border-radius: var(--radius-md); }
