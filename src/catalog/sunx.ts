@@ -40,8 +40,8 @@ export interface SunxTemplateEntry {
   description?: string;
   /** 品性章程正文全量（frontmatter 之后；弹窗选中即全文回填 charter 文本域，可改） */
   charter: string;
-  /** 条目来源层级：project = <root>/.sunshinex/sunx/；global = <userConfigDir>/sunx/ */
-  source: Scope;
+  /** 条目来源层级：project = <root>/.sunshinex/sunx/；global = <userConfigDir>/sunx/；builtin = 程序内置（批三,链底） */
+  source: Scope | 'builtin';
   /** true = 被更高优先同 id 遮蔽（被撞全局行保留在列，沿 listAgents 视图口径；生效条目恒 false） */
   shadowed: boolean;
 }
@@ -57,6 +57,25 @@ function parseSunxFrontmatter(text: string): ReturnType<typeof parseAgentFrontma
     throw new Error((e instanceof Error ? e.message : String(e)).replaceAll('agent.md', 'sunx.md'));
   }
 }
+
+/** 程序内置模板（批三,链底分发随 npm 包）：首枚「反向采访建席」——一次只问一个问题 → 大白话复述
+ *  目标与流程 → 问清数据源/验收/禁止事项 → 固化 charter 与首条 schedule 建议。charter 恒英文单语
+ *  （进 sunx 会话章程=提示词面,§14）；同 id 用户档（项目/全局）遮蔽本行。 */
+const BUILTIN_SUNX_TEMPLATES: Array<{ id: string; name: string; description?: string; charter: string }> = [
+  {
+    id: 'interview',
+    name: 'Reverse-interview standup',
+    description: 'Question-driven charter building: one question at a time, plain-language restatement, then data sources / acceptance / prohibitions.',
+    charter: [
+      'Build the Sunx charter by interviewing the user — ask exactly ONE question per turn, wait for the answer, then continue. Never batch questions.',
+      '',
+      "1. Outcome. Ask what the Sunx should drive toward, in the user's own words.",
+      '2. Restate. Summarize the goal and the working flow back in plain language; have the user confirm or correct it.',
+      '3. Pin down, one question each: data sources (what to read, where it lives), acceptance (how a run is judged done), and hard prohibitions (what must never happen).',
+      '4. Finalize. Write the charter from the answers, then propose the first scheduled task for user approval before creating anything.',
+    ].join('\n'),
+  },
+];
 
 /**
  * 两级合并列举（层序=装载序：全局 → 项目，各层内按 id 字典序沿 listAgents 口径）。
@@ -102,5 +121,16 @@ export function listSunxTemplates(root: string | null, globalDir?: string): List
     if (g) globalEntries.set(id, { ...g, shadowed: true });
   }
   const byId = (a: SunxTemplateEntry, b: SunxTemplateEntry): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  return { entries: [...[...globalEntries.values()].sort(byId), ...[...projectEntries.values()].sort(byId)], warnings };
+  // builtin 链底（批三,spec 2026-12-14-dynamic-prompt-slots §6）：程序内置模板只喂创建弹窗不进运行链；
+  // 同 id 用户档（项目/全局）遮蔽 builtin 行（shadowed:true 保留在列,视图口径同上）
+  const userIds = new Set([...projectEntries.keys(), ...globalEntries.keys()]);
+  const builtinEntries = BUILTIN_SUNX_TEMPLATES.map((t) => ({ ...t, source: 'builtin' as const, shadowed: userIds.has(t.id) }));
+  return {
+    entries: [
+      ...[...globalEntries.values()].sort(byId),
+      ...[...projectEntries.values()].sort(byId),
+      ...builtinEntries.sort(byId),
+    ],
+    warnings,
+  };
 }

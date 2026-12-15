@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { SkillManifest } from '../types';
-import { createSkillsFacade, formatSkillsIndex, loadCrossProjectSkillGroups, loadSkillsGrouped, parseSkillFrontmatter, loadSkills, priorityChain, removeLearnedSkill, skillHeader } from './skills';
+import { createSkillsFacade, disabledSkillIds, formatSkillsIndex, loadCrossProjectSkillGroups, loadSkillsGrouped, parseSkillFrontmatter, loadSkills, priorityChain, removeLearnedSkill, skillHeader } from './skills';
 
 test('parseSkillFrontmatter：--- 块内 key: value 提取', () => {
   const m = parseSkillFrontmatter('---\nname: TUI 技能\ndescription: 终端交互\nversion: 1.2.0\n---\n正文');
@@ -461,6 +461,47 @@ test('学习技能删除面(2026-10-31):removeLearnedSkill 只删学习根;creat
   } finally {
     if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
     else process.env.SUNSHINEX_DATA_DIR = prevData;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('批三：内置插件第六种子 sunshinex:reflect——真实内置根清单可见可解析可停用（撤种子即红）', () => {
+  const repoBuiltin = path.join(__dirname, '..', '..', 'plugins');
+  assert.ok(fs.existsSync(path.join(repoBuiltin, 'sunshinex', 'skills', 'reflect', 'SKILL.md')), '种子文件在座（本测试即判别力锚：撤种子此断言红）');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-reflect-'));
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  const prevUser = process.env.SUNSHINEX_USER_SKILLS_DIR;
+  const prevHome = process.env.HOME;
+  process.env.SUNSHINEX_DATA_DIR = path.join(dir, '.data');
+  process.env.SUNSHINEX_USER_SKILLS_DIR = path.join(dir, 'global-skills-root');
+  process.env.HOME = path.join(dir, 'home');
+  try {
+    const root = path.join(dir, 'proj');
+    const opts = { builtinRoot: repoBuiltin };
+    const ids = loadSkills(root, opts).map((s) => s.id);
+    assert.ok(ids.includes('sunshinex:reflect'), '第六种子以全名 id 清单可见');
+    const got = createSkillsFacade(root, opts).resolve('sunshinex:reflect');
+    assert.ok(got.ok, '全名可加载');
+    if (got.ok) assert.ok(got.value.body.includes("Audit this project's agent evidence"), '正文锚：账本体检语义');
+    // 可停用：SUNSHINEX_DISABLED_SKILLS 槽（=settings disabledSkills 语义键载体）按 sourceRoot 停用
+    const reflectRoot = loadSkills(root, opts).find((s) => s.id === 'sunshinex:reflect')?.sourceRoot;
+    assert.ok(reflectRoot !== undefined, 'sourceRoot 在座（停用槽定位面）');
+    const prevDisabled = process.env.SUNSHINEX_DISABLED_SKILLS;
+    process.env.SUNSHINEX_DISABLED_SKILLS = reflectRoot!;
+    try {
+      assert.ok(!loadSkills(root, opts).some((s) => s.id === 'sunshinex:reflect'), '停用后清单剔除');
+      assert.ok(disabledSkillIds(root, opts).has('sunshinex:reflect'), '停用面在座（漂移检测区分停用与移除）');
+    } finally {
+      if (prevDisabled === undefined) delete process.env.SUNSHINEX_DISABLED_SKILLS;
+      else process.env.SUNSHINEX_DISABLED_SKILLS = prevDisabled;
+    }
+  } finally {
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prevData;
+    if (prevUser === undefined) delete process.env.SUNSHINEX_USER_SKILLS_DIR;
+    else process.env.SUNSHINEX_USER_SKILLS_DIR = prevUser;
+    if (prevHome === undefined) delete process.env.HOME;
+    else process.env.HOME = prevHome;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

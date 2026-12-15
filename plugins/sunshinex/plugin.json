@@ -3,7 +3,7 @@
   "id": "sunshinex",
   "name": "Sunshinex built-in skills",
   "version": "1.0.0",
-  "description": "Built-in skills shipped with sunshinex: demand shaping, adversarial review, and catch-up briefs.",
+  "description": "Built-in skills shipped with sunshinex: demand shaping, adversarial review, catch-up briefs and ledger audit.",
   "skills": ["skills"],
   "defaultEnabled": true
 }

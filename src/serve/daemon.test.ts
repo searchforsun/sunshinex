@@ -2316,7 +2316,7 @@ interface SunxTemplateRow {
   name: string;
   description?: string;
   charter: string;
-  source: 'project' | 'global';
+  source: 'project' | 'global' | 'builtin';
   shadowed: boolean;
 }
 
@@ -2326,6 +2326,17 @@ interface SunxTemplatesBody {
   entries: SunxTemplateRow[];
   warnings: string[];
 }
+
+/** 批三 builtin interview 模板 charter 镜像断言面:与 catalog/sunx.ts BUILTIN_SUNX_TEMPLATES 同源
+ *  逐字断言(防漂移:改模板必同步此处)。 */
+const BUILTIN_INTERVIEW_CHARTER = [
+  'Build the Sunx charter by interviewing the user — ask exactly ONE question per turn, wait for the answer, then continue. Never batch questions.',
+  '',
+  "1. Outcome. Ask what the Sunx should drive toward, in the user's own words.",
+  '2. Restate. Summarize the goal and the working flow back in plain language; have the user confirm or correct it.',
+  '3. Pin down, one question each: data sources (what to read, where it lives), acceptance (how a run is judged done), and hard prohibitions (what must never happen).',
+  '4. Finalize. Write the charter from the answers, then propose the first scheduled task for user approval before creating anything.',
+].join('\n');
 
 describe('sunx P2 /settings/sunx-templates 端点', () => {
   test('㊿ GET 两级宽容清单(层序 global→project+同 id 全局行 shadowed:true+charter 全文不截断+description 空省键)+坏档 warnings 跳过;无 token 401;无 root=仅全局', async () => {
@@ -2352,7 +2363,8 @@ describe('sunx P2 /settings/sunx-templates 端点', () => {
         { id: 'g-tpl', name: 'G Tpl', description: 'global desc', charter: 'global charter body', source: 'global', shadowed: false },
         { id: 'shared', name: 'Shared G', charter: 'from global charter', source: 'global', shadowed: true },
         { id: 'shared', name: 'Shared P', charter: 'from project charter', source: 'project', shadowed: false },
-      ], '两级清单:层序 global→project(catalog listSunxTemplates 装载序同构)+同 id 全局行 shadowed:true 保留+description 空省键+charter 全文(无预览帽)');
+        { id: 'interview', name: 'Reverse-interview standup', description: 'Question-driven charter building: one question at a time, plain-language restatement, then data sources / acceptance / prohibitions.', charter: BUILTIN_INTERVIEW_CHARTER, source: 'builtin', shadowed: false },
+      ], '两级清单:层序 global→project→builtin 链底(catalog listSunxTemplates 装载序同构)+同 id 全局行 shadowed:true 保留+description 空省键+charter 全文(无预览帽)+批三内置行');
       assert.equal(body.warnings.length, 1, '坏档一行 warning');
       assert.ok(body.warnings[0].includes('broken'), 'warning 指名坏档条目');
 
@@ -2362,8 +2374,8 @@ describe('sunx P2 /settings/sunx-templates 端点', () => {
       const gBody = (await g.json()) as SunxTemplatesBody;
       assert.deepEqual(
         gBody.entries.map((e) => [e.id, e.source, e.shadowed]),
-        [['g-tpl', 'global', false], ['shared', 'global', false]],
-        '无 root 只出全局面(shared 不再被项目遮蔽)',
+        [['g-tpl', 'global', false], ['shared', 'global', false], ['interview', 'builtin', false]],
+        '无 root 只出全局面(shared 不再被项目遮蔽)+builtin 链底',
       );
       assert.deepEqual(gBody.warnings, [], '项目坏档随项目级跳过不出 warning');
     });

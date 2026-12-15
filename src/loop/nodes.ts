@@ -50,6 +50,32 @@ function classifyJudgeError(message: string): 'fatal' | 'recoverable' {
   return 'recoverable';
 }
 
+/** 判据客观证据派生（批三 Judge 证据接缝,spec 2026-12-14-dynamic-prompt-slots §6,纯函数确定性）：
+ *  从本轮 Reactor 步记录（NodeOutput.history）提取 exec 调用与关键输出摘要——tool-call 行以
+ *  `[tool] exec ` 起手为 exec 面,吸收紧随的 tool-result 观察行（截 400 字/行）；无 exec 步或
+ *  空历史返回 undefined（判据 prompt 不插节,两态锚）。整体 4000 字帽（判据 prompt 尺寸防失控）。 */
+export function deriveExecEvidence(history: HistoryStep[] | undefined): string | undefined {
+  if (!Array.isArray(history) || history.length === 0) return undefined;
+  const out: string[] = [];
+  let pendingCmd: string | null = null;
+  for (const s of history) {
+    if (s.action === 'tool-call') {
+      pendingCmd = s.observation;
+      continue;
+    }
+    if (s.action === 'tool-result') {
+      if (pendingCmd !== null && pendingCmd.startsWith('[tool] exec')) {
+        const result = s.observation.length > 400 ? `${s.observation.slice(0, 400)}…` : s.observation;
+        out.push(`- ${pendingCmd}\n  → ${result}`);
+      }
+      pendingCmd = null;
+    }
+  }
+  if (out.length === 0) return undefined;
+  const joined = out.join('\n');
+  return joined.length > 4000 ? `${joined.slice(0, 4000)}\n…(truncated)` : joined;
+}
+
 /** 判据评估内部结果：judged=判定成功（含 impossible）；blocked=调用失败（分级后终止评估） */
 type JudgeOutcome =
   | { kind: 'judged'; result: CriterionResult }
@@ -63,8 +89,9 @@ export async function modelJudge(
   criterion: { id: string; desc: string },
   goal: string,
   agentReply: string,
+  evidence?: string,
 ): Promise<JudgeOutcome> {
-  const prompt = buildJudgePrompt(criterion, goal, agentReply);
+  const prompt = buildJudgePrompt(criterion, goal, agentReply, evidence);
   const callOnce = async (): Promise<{ passed: boolean; verdict: 'met' | 'not-yet' | 'impossible'; evidence?: string } | null> => {
     const chat = adapter.chat;
     if (!chat) return null;
@@ -130,6 +157,7 @@ async function judgeOne(
   criterion: { id: string; desc: string },
   ctx: LoopContext,
   goal: string,
+  evidence?: string,
 ): Promise<JudgeOutcome> {
   const rule = ruleCheckers[criterion.id];
   if (rule) {
@@ -142,7 +170,7 @@ async function judgeOne(
   } catch {
     adapter = deps.model; // 回退主模型（报告登记：router 未绑定小档时判据走主通道）
   }
-  return modelJudge(adapter, criterion, goal, typeof ctx.state.agentReply === 'string' ? ctx.state.agentReply : '');
+  return modelJudge(adapter, criterion, goal, typeof ctx.state.agentReply === 'string' ? ctx.state.agentReply : '', evidence);
 }
 
 /** agent 节点：Reactor 执行（修正要求走链行/私有前缀，goal 已降级为观测标签），预算按剩余 token 换算 */
@@ -243,7 +271,8 @@ export function checkNode(
       const goal = typeof ctx.state.goal === 'string' ? ctx.state.goal : '';
       const outcomes: JudgeOutcome[] = [];
       for (let i = 0; i < criteria.length; i++) {
-        const outcome = await judgeOne(deps, opts?.ruleCheckers ?? {}, criteria[i], ctx, goal);
+        const evidence = deriveExecEvidence(Array.isArray(input?.history) ? (input.history as HistoryStep[]) : undefined);
+        const outcome = await judgeOne(deps, opts?.ruleCheckers ?? {}, criteria[i], ctx, goal, evidence);
         outcomes.push(outcome);
         if (outcome.kind === 'judged' && outcome.result.verdict === 'impossible') break; // 短路：不可满足即整体终局（规格 §5）
       }
