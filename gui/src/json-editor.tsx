@@ -42,7 +42,7 @@ export function JsonSourceEditor({ label, value, onChange, height = 320, placeho
           selectionHighlight: false,
           matchBrackets: 'never',
           bracketPairColorization: { enabled: false },
-          guides: { indentation: true, bracketPairs: false },
+          guides: { indentation: false, bracketPairs: false },
           renderLineHighlight: 'none',
           overviewRulerLanes: 0,
           hideCursorInOverviewRuler: true,
