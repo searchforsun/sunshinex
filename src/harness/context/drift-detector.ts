@@ -22,6 +22,9 @@ export interface DriftDetectorDeps {
   globalPath: string;
   /** 记忆索引 MEMORY.md 全文读盘（无文件为空串；与快照装载共用单点口径） */
   readMemoryIndex(): string;
+  /** B-P1 sunx-strategy 现读解析（spec §3 第七基线）：ContextManager 注入 registry 现读回调——
+   *  standard 会话/无层回调恒 null → 基线 null → detect 零比对零通知 */
+  readSunxStrategy(): string | null;
 }
 
 /** 会话常量漂移探测器（规范 N1 / 规格 §9.2）：刷新点捕获六类基线（全局/项目 AGENTS.md、技能/智能体/团队清单、记忆索引全文），
@@ -41,6 +44,8 @@ export class DriftDetector {
   private teamsBaseline = '';
   /** 记忆索引基线（MEMORY.md 全文；跨轮整理/写入时增量告知，快照仍冻结） */
   private memoryBaseline = '';
+  /** B-P1 sunx-strategy 基线（spec §3 第七基线）：解析产物全文比对；null=无层（standard）不跟踪 */
+  private sunxStrategyBaseline: string | null = null;
 
   constructor(private readonly deps: DriftDetectorDeps) {
     this.captureBaselines();
@@ -54,6 +59,7 @@ export class DriftDetector {
     this.agentsBaseline = agentSig(this.deps.root);
     this.teamsBaseline = teamSig(this.deps.root);
     this.memoryBaseline = this.deps.readMemoryIndex();
+    this.sunxStrategyBaseline = this.deps.readSunxStrategy();
   }
 
   /** 漂移检测（原 ContextManager.checkConstantsDrift，语义逐字保持）：读盘比对刷新点基线，返回应尾追的说明行文本。
@@ -92,25 +98,42 @@ export class DriftDetector {
       out.push(this.memoryDriftText(mem, path.join(memoryDir(this.deps.root, this.deps.dataDir), INDEX_NAME)));
       this.memoryBaseline = mem;
     }
+    // B-P1 第七基线（spec §3）：sunx-strategy 现读 vs 基线全文比对——变更尾追全文（上下文绝对正确口径，
+    // 对齐 [memory] 行），基线随比对前进（同一变更只告知一次）；无层（null）两侧恒等零通知
+    const strategy = this.deps.readSunxStrategy();
+    if (strategy !== this.sunxStrategyBaseline) {
+      out.push(this.sunxStrategyDriftText(strategy));
+      this.sunxStrategyBaseline = strategy;
+    }
     return out;
+  }
+
+  /** sunx-strategy 漂移说明构建（对齐 memoryDriftText 形态：变更头 + 全文；消失态如实告知） */
+  private sunxStrategyDriftText(current: string | null): string {
+    const text = current === null || current.trim().length === 0 ? '(no strategy layer)' : current;
+    return [
+      '[strategy] changed (the snapshot strategy entry above is stale; the text below is authoritative until the next refresh point):',
+      text,
+    ].join('\n');
   }
 
   /** 基线导出（ctx-snap 落档面）：六基线现值随快照同出生/同更新。sig 两字段名随 B-P0 AGENTS.md 硬切更名
    *  （2026-12-14：sunshinex→agentsDoc、globalSunshine→globalAgents——快照形态演进，旧档字段名零识别零迁移） */
-  exportSig(): { skills: string; memory: string; agentsDoc: string | null; globalAgents: string | null; agents: string; teams: string } {
-    return { skills: this.skillsBaseline, memory: this.memoryBaseline, agentsDoc: this.agentsDocBaseline, globalAgents: this.globalAgentsBaseline, agents: this.agentsBaseline, teams: this.teamsBaseline };
+  exportSig(): { skills: string; memory: string; agentsDoc: string | null; globalAgents: string | null; agents: string; teams: string; strategy: string | null } {
+    return { skills: this.skillsBaseline, memory: this.memoryBaseline, agentsDoc: this.agentsDocBaseline, globalAgents: this.globalAgentsBaseline, agents: this.agentsBaseline, teams: this.teamsBaseline, strategy: this.sunxStrategyBaseline };
   }
 
   /** 基线回种（恢复面，spec §3）：落档签名直置——基线随快照走而非随磁盘（attach/resume 换铸时
    *  磁盘可能已变，重取即把变更烘进快照基线、绕过追尾）。回种后首次 detect 检出磁盘 diff 即追尾；
    *  落档无 agents/teams 字段 → 缺省 ''（零迁移容忍），首检把清单现值当新增告知 */
-  restoreBaselines(sig: { skills: string; memory: string; agentsDoc: string | null; globalAgents: string | null; agents?: string; teams?: string }): void {
+  restoreBaselines(sig: { skills: string; memory: string; agentsDoc: string | null; globalAgents: string | null; agents?: string; teams?: string; strategy?: string | null }): void {
     this.skillsBaseline = sig.skills;
     this.memoryBaseline = sig.memory;
     this.agentsDocBaseline = sig.agentsDoc;
     this.globalAgentsBaseline = sig.globalAgents;
     this.agentsBaseline = sig.agents ?? '';
     this.teamsBaseline = sig.teams ?? '';
+    this.sunxStrategyBaseline = sig.strategy ?? null;
   }
 
   /** 单层 AGENTS 漂移说明构建（全局/项目两层共用单点，防两处拼装漂移）：变更头+最新全文（超限截断附 read 指针）/ 消失态；文案恒英文单语（写链即提示词面） */

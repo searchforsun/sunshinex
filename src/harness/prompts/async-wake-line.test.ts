@@ -1,7 +1,7 @@
 // 异步与事件驱动提示词回归钉（2026-12-09 用户裁定「保守平衡版」）：
 // ① ASYNC_WAKE_POLICY_LINE 进稳定段共享槽（PARALLEL 之后、ERROR_CONVERGENCE 之前），英文单语、零 dispatch 字样；
 // ② 父链与 standard fork 稳定段逐字节一致（前缀缓存零击穿），fork 边界行 FORK_CONTEXT_BOUNDARY 尾追无自动唤醒栅栏；
-// ③ 工具描述（spawn / exec / create_agent_team_task）与稳定段口径一致，不再压制后台异步或强推阻塞等待；
+// ③ 工具描述（spawn / exec / create_agent_team_task）零唤醒政策回声——政策唯一出处=稳定段共享行（T6，spec §5.4）；
 // ④ Teammate 执行期落在独立 owner scope 内，成员内部后台 exec 不收 WAKE_HINT、不误唤醒主链 leader。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,7 +70,7 @@ test('主链↔fork 前缀连续 + FORK_CONTEXT_BOUNDARY 链尾明示一次性�
   }
 });
 
-test('工具描述口径对齐：spawn / exec / create_agent_team_task 均承认自动唤醒收轮出路、无贬抑后台措辞', () => {
+test('工具描述口径对齐：spawn / exec / create_agent_team_task 零唤醒政策回声——政策只住稳定段共享行（T6，spec §5.4）', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-async-tools-'));
   try {
     const h = new Harness({ root: tmp, mode: 'full-access', learnSkills: false });
@@ -79,14 +79,26 @@ test('工具描述口径对齐：spawn / exec / create_agent_team_task 均承认
     const createTeamTask = h.tools.get('create_agent_team_task');
     assert.ok(spawn && exec && createTeamTask, '三件工具均已注册');
 
-    assert.ok(!spawn.description.includes('only when you must'), 'spawn 描述不再贬抑 background=true');
-    assert.ok(spawn.description.includes('automatic wake-up'), 'spawn 描述与自动唤醒收轮对齐');
+    // T6（spec §5.4）：唤醒政策回声句已从三件工具描述整体退役——政策唯一出处=稳定段
+    // ASYNC_WAKE_POLICY_LINE（+运行期 wakeHintSuffix 回执尾段）。若有人把回声句塞回任何
+    // 一处描述（'prefer finishing' / 'automatic wake-up' 字样），此处即红（反转锚）。
+    for (const tool of [spawn, exec, createTeamTask]) {
+      assert.ok(!tool.description.includes('prefer finishing'), `${tool.name} 描述不得回声「收轮优先」政策措辞`);
+      assert.ok(!tool.description.includes('automatic wake-up'), `${tool.name} 描述不得回声自动唤醒政策措辞`);
+    }
     const bgProp = (spawn.parameters?.properties as Record<string, { description?: string }> | undefined)?.background;
-    assert.ok(bgProp?.description && !bgProp.description.includes('rare case'), 'spawn background 参数不再写 reserve for the rare case');
-    assert.ok(bgProp?.description?.includes('automatic wake-up'), 'spawn background 参数说明自动唤醒收轮');
+    assert.ok(bgProp?.description, 'spawn background 参数说明在场');
+    assert.ok(
+      !bgProp.description.includes('prefer finishing') && !bgProp.description.includes('automatic wake-up'),
+      'spawn background 参数说明同样零政策回声（也不回写 reserve for the rare case）',
+    );
+    assert.ok(!bgProp.description.includes('rare case'), 'spawn background 参数不再写 reserve for the rare case');
 
-    assert.ok(exec.description.includes('automatic wake-up'), 'exec 描述说明自动唤醒收轮优先于阻塞等');
-    assert.ok(createTeamTask.description.includes('automatic wake-up'), 'create_agent_team_task 描述说明自动唤醒收轮优先于阻塞等');
+    // 政策唯一出处锚：稳定段共享行仍完整承载同一政策（'Async & event-driven flow' 起手）。
+    // 回声删除若误删了政策本体，此处即红。
+    const seg = stableSegmentOf({ contextRoot: '/r' });
+    assert.ok(seg.includes('Async & event-driven flow'), '唤醒政策仍住在稳定段共享行（唯一出处）');
+    assert.ok(seg.includes(ASYNC_WAKE_POLICY_LINE), '稳定段逐字节包含 ASYNC_WAKE_POLICY_LINE 常量');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

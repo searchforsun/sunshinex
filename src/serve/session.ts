@@ -29,7 +29,8 @@ import type { WakeTaskInput, RestoredInterrupted, RestoredMaterial } from '../se
 import { TimerController } from '../session/timer';
 import { readSessionMeta, writeSessionMeta, sessionsDir, journalDisplayTitle } from '../session/journal';
 import { resolveRunWindow } from '../config/termination-config';
-import { derivePlanName, parseNumberedSteps, PLAN_MODE_NOTE } from '../harness/plan-flow';
+import { derivePlanName, parseNumberedSteps, planModeNote } from '../harness/plan-flow';
+import { resolvePromptSlot } from '../harness/prompts/registry';
 import type { PlanDecision } from '../harness/plan-flow';
 import { writePlanDoc } from '../session/journal';
 import { listChanges, diffChangeSets } from './session-changes';
@@ -1111,7 +1112,7 @@ ${this.sessionCharter ?? ''}` }
     if (armed) {
       // 计划模式:read-only 覆盖在座(调研期强制只读;批准落档时退出)+提示 note(退出/批准结果都回喂模型)
       this.runtimeImpl.harness.security.enterModeOverride('read-only');
-      this.runtimeImpl.harness.context.appendChain([{ action: 'note', observation: PLAN_MODE_NOTE }]);
+      this.runtimeImpl.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.root).body) }]);
     }
     // 轮次 checkpoint 寻址键(2026-11-10):run-open 条目 seq——GUI run 条 key(`k<seq>`)同源,
     // 跨重启稳定(journal seq 原样随档),turn-diff/turn-restore 端点按 run+path 寻址

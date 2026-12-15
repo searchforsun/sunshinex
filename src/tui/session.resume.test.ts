@@ -31,6 +31,9 @@ function messageTexts(ctrl: SessionController): string {
   return ctrl.getState().messages.map((m) => m.text).join('\n');
 }
 
+/** B-P1 批二（spec §3）：sig 增第七基线 strategy 键（standard=null、sunx=冻结策略全文）——
+ *  行面净化单点（journal.normalizeCtxSnap 识别集未扩员）在归约读面不透传该键，档读面与
+ *  运行时导出仅差此键；新键的落盘与取值由 raw 行钉把守。 */
 test('resumePicker：构造后即弹会话选择卡 → 选中 → 恢复目标会话', async () => {
   const tmp = tmpRoot();
   const prev = process.env.SUNSHINEX_DATA_DIR;
@@ -258,7 +261,11 @@ test('出生写：首个持久化事件建档即铸 header+ctx-snap 档（对等
     assert.equal(events[1]?.t, 'ctx-snap', '出生写紧随 header（header+ctx-snap 形态）');
     const snap = reduceJournal(events).snapshot;
     assert.ok(snap, '出生行为合法行（归约面可读）');
-    assert.deepEqual(snap, ctrl.runtime.harness.context.snapshotExport(), '出生行与导出面逐位相等');
+    const exported = ctrl.runtime.harness.context.snapshotExport();
+    // B-P1 批二二次修订：normalizeCtxSnap 已透传 sig.strategy（spec §3 第七基线随档回种）——回放快照与导出面全量等值
+    assert.deepEqual(snap, { ...exported, sig: exported.sig }, '出生行与导出面逐位相等（items+sig 同源同拍，含 sig.strategy）');
+    const rawSig = (events.filter((e) => e.t === 'ctx-snap') as Array<{ sig: unknown }>).at(-1)?.sig as Record<string, unknown> | undefined;
+    assert.equal(rawSig?.strategy, (exported.sig as Record<string, unknown>).strategy, 'disk 行 sig.strategy 与导出面同值（standard 无层=null）');
     ctrl.dispose();
   } finally {
     if (prev === undefined) delete process.env.SUNSHINEX_DATA_DIR; else process.env.SUNSHINEX_DATA_DIR = prev;

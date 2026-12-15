@@ -157,10 +157,6 @@ export const SUNX_IDENTITY_LINE =
 export const SUNX_BRIEF_LINE =
   'Make every dispatch brief self-contained: state the goal, the relevant facts, file paths, constraints, and explicit ACCEPTANCE criteria — the worker sees ONLY the brief in a clean context (no session snapshot, no charter); anything not stated in the brief is unknown to the worker, and it never sees live updates.';
 
-/** 分解上限指引（防「简单任务过度分解」）：2-5 路并行为主，只沿真实依赖缝再拆 */
-const SUNX_DECOMPOSITION_LINE =
-  'Prefer 2-5 parallel dispatches per goal; split further only along real dependency seams.';
-
 /** 收轮纪律：派发后即收轮，后台任务终态自动唤醒（事件驱动异步接续，不空转轮询） */
 const SUNX_TURN_LINE =
   'After dispatching, finish your reply and end the turn — you are woken automatically when background tasks finish.';
@@ -169,13 +165,11 @@ const SUNX_TURN_LINE =
 export const SUNX_WAKE_LINE =
   'task-notification notices are system notices, not user messages; continue the work that was waiting on that result.';
 
-/** 连续自动唤醒上限告知（防打转，spec：触顶后用户消息是唯一再启动源）：无新信息收轮而非空转 */
-const SUNX_LOOP_LINE =
+/** 连续自动唤醒上限告知（防打转，spec：触顶后用户消息是唯一再启动源）。数值 `~10` 与
+ *  session/wake.ts WAKE_MAX_CHAIN_DEFAULT（控制器 maxChain 缺省）同值——harness→session 值导入
+ *  违 Q 类反向边、wake.ts 浏览器叶值导入恒零，双禁下不可单点化；同值由测试锚跨层断言（B-P1 批二裁定修订） */
+export const SUNX_LOOP_LINE =
   'Chain at most ~10 auto-wakes without a user message; when nothing new is actionable, reply briefly and end the turn.';
-
-/** 问询（HITL）指引：ask_question 只用于改变任务线走向的决策，其余自行裁决（抑制问询风暴） */
-const SUNX_ASK_LINE =
-  'Use ask_question only for decisions that change the direction of the task line; settle everything else yourself.';
 
 /** worker 覆写尾行（2026-11-15 用户实测严重 bug 修复；2026-11-16 二轮修剪）：fork chain 通道的
  *  稳定段与 Sunx 逐字节同面（§17.2 前缀缓存裁定），身份行/编排章程随行——但子代工具面剔除
@@ -186,15 +180,24 @@ const SUNX_ASK_LINE =
 export const SUNX_WORKER_TAIL =
   'Override: you are a WORKER dispatched by the Sunx orchestrator, not the orchestrator itself — the orchestrator rules above do not apply to you; execute the assigned task yourself and give your conclusion as your final response.';
 
-/** 编排章程行组（stableSegmentOf 尾随追加槽位；身份行不在组内——它走槽位替换） */
+/** 编排章程行组（stableSegmentOf 尾随追加槽位；身份行不在组内——它走槽位替换）。
+ *  B-P1 批二（spec §5.1）：分解上限 / 问询指引两行迁出章程 → `sunx-strategy` 会话冻结槽内置默认
+ *  （prompts/registry 单点引自 DEFAULT_SUNX_STRATEGY）——策略教条归可覆写槽位，章程只留物理机制 */
 export const SUNX_CHARTER_LINES: readonly string[] = [
   SUNX_BRIEF_LINE,
-  SUNX_DECOMPOSITION_LINE,
   SUNX_TURN_LINE,
   SUNX_WAKE_LINE,
   SUNX_LOOP_LINE,
-  SUNX_ASK_LINE,
 ];
+
+/** sunx-strategy 槽内置默认（spec §2 registry 单点回填源；registry 单点引自本文件）：分解上限指引
+ *  + 问询（HITL）指引合并策略段——原章程双行句文逐字保留，合并为连贯策略段（批二 T4 拆分锚） */
+export const DEFAULT_SUNX_STRATEGY = [
+  // 分解上限指引（防「简单任务过度分解」）：2-5 路并行为主，只沿真实依赖缝再拆
+  'Prefer 2-5 parallel dispatches per goal; split further only along real dependency seams.',
+  // 问询（HITL）指引：ask_question 只用于改变任务线走向的决策，其余自行裁决（抑制问询风暴）
+  'Use ask_question only for decisions that change the direction of the task line; settle everything else yourself.',
+].join('\n');
 
 /** 稳定段拼装纯函数（P7 统一入口：观测面出执行器命名空间）：身份/输出约定/工具政策/工作目录——
  *  逐字节冻结（唯一例外：workDirLine 随活动根，会话级环境事实、仅 worktree 进出时翻转——进出即合法

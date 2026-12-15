@@ -509,6 +509,7 @@ function normalizeCtxSnap(items: unknown, sig: unknown): CtxSnapshot | undefined
   if (typeof s.skills !== 'string' || typeof s.memory !== 'string' || !(s.agentsDoc === null || typeof s.agentsDoc === 'string') || !(s.globalAgents === null || typeof s.globalAgents === 'string')) return undefined;
   if (!(s.agents === undefined || typeof s.agents === 'string') || !(s.teams === undefined || typeof s.teams === 'string')) return undefined;
   if (!(s.charter === undefined || s.charter === null || typeof s.charter === 'string')) return undefined;
+  if (!(s.strategy === undefined || s.strategy === null || typeof s.strategy === 'string')) return undefined;
   return {
     items: out,
     sig: {
@@ -519,6 +520,7 @@ function normalizeCtxSnap(items: unknown, sig: unknown): CtxSnapshot | undefined
       ...(typeof s.agents === 'string' ? { agents: s.agents } : {}),
       ...(typeof s.teams === 'string' ? { teams: s.teams } : {}),
       ...(s.charter !== undefined ? { charter: s.charter as string | null } : {}),
+      ...(s.strategy !== undefined ? { strategy: s.strategy as string | null } : {}),
     },
   };
 }

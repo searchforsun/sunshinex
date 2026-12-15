@@ -25,6 +25,7 @@ import { SessionEvent } from '../types';
 import { SafetyChain } from './security/chain';
 import { Reactor } from './reactor';
 import { stableSegmentOf } from './prompts/shared';
+import { resolvePromptSlot } from './prompts/registry';
 import { entityContainersLineAssembled } from './entity-containers';
 import { ContextManager } from './context';
 import { FileStore } from '../storage/adapter';
@@ -426,7 +427,11 @@ export class Harness {
     })) this.tools.register(t);
     // 品性层构造注入（2026-11-15 sunx §17.1）：charter 随装配面入会话冻结层（全局 → 项目 → 品性）；
     // 缺席=standard 无层。kind 透传 Reactor 与稳定段观测面（下方 stableKind）
-    this.context = new ContextManager(base, store, undefined, { charter: opts.charter, ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}) });
+    // B-P1 批二 sunx-strategy（spec §3 session-frozen）：仅 sunx 会话解析槽位（standard 零感知），
+    // 解析体经 ContextManagerOpts.strategy 进冻结快照（AGENTS.md 之后、charter 之前）；会中改盘由
+    // DriftDetector 第七基线尾追（registry 现读回调由 ContextManager 注入 DriftDetector deps）
+    const sunxStrategy = opts.kind === 'sunx' ? resolvePromptSlot('sunx-strategy', base).body : undefined;
+    this.context = new ContextManager(base, store, undefined, { charter: opts.charter, ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}), ...(sunxStrategy !== undefined ? { strategy: sunxStrategy } : {}) });
     this.model = opts.model ?? new StubAdapter();
     // 后台沉淀管线（规格 §3.1/§3.5）：收口零等待入队 → 空闲/收尾消化；notify 双通道=链尾 notice 行（模型面）+ notice 事件（用户面），
     // 与 reactor announce 逐字同形；两个开关逐项消费时求值（/memory on|off 与 --learn 语义贯通）

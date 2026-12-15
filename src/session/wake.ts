@@ -178,8 +178,11 @@ export interface WakeControllerOpts {
   maxChain?: number;
 }
 
-/** 缺省单点（2026-11-16 技术债补审 I2：三处 `?? 10`/`?? 1500` 字面量重复收编） */
-const WAKE_MAX_CHAIN_DEFAULT = 10;
+/** 连续自动唤醒上限缺省（2026-11-16 技术债补审 I2 收编）。B-P1 批二裁定修订：本叶值导入恒零
+ *  （session/entry 经 GUI chat-reducer 进浏览器包，leader.test 守卫钉）——spec §5.2「单点到
+ *  termination-config」在浏览器包纪律下不可行，改双宿 + 测试锚同值钉（SUNX_LOOP_LINE 含
+ *  `~${WAKE_MAX_CHAIN_DEFAULT}` 由 harness 侧测试跨层断言）。导出仅供该测试锚消费 */
+export const WAKE_MAX_CHAIN_DEFAULT = 10;
 const WAKE_BATCH_MS_DEFAULT = 1500;
 
 /** 唤醒控制器（session 层单点，daemon/TUI 各一实例）：登记/合批/用户优先/复检/防循环。

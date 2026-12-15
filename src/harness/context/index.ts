@@ -9,6 +9,7 @@ import { formatTeamsIndex, loadTeams } from '../teams';
 import { listAgentDefs } from '../agent-defs';
 import { memoryDir, readMemoryIndex } from '../memory/store';
 import { ContextLoader } from './loader';
+import { resolvePromptSlot } from '../prompts/registry';
 import { ContextWindow, ContextChunk } from './window';
 import { DriftDetector } from './drift-detector';
 import { ChainLedger } from './chain-ledger';
@@ -34,7 +35,7 @@ const RECENT_LIMIT = 5;
  *  快照形态演进而非旧格式兼容，旧档字段名零识别零迁移（journal 净化面拒收旧键行，登记提交信息）） */
 export interface CtxSnapshot {
   items: Array<{ part: 'instructions' | 'skills' | 'agents' | 'teams' | 'memory'; kind: string; content: string }>;
-  sig: { skills: string; memory: string; agentsDoc: string | null; globalAgents: string | null; agents?: string; teams?: string; charter?: string | null };
+  sig: { skills: string; memory: string; agentsDoc: string | null; globalAgents: string | null; agents?: string; teams?: string; charter?: string | null; strategy?: string | null };
 }
 
 /** ContextManager 装配接缝（可选第四参，缺省全缺席；2026-11-15 sunx §17.1）：charter=实例品性原文——
@@ -42,6 +43,10 @@ export interface CtxSnapshot {
  *  dataDir（2026-11-15 sunx P3 Task 1 注入缝）：ctx-snap 归档缺省落点与记忆引导/漂移面随域；缺席=既有推导 */
 interface ContextManagerOpts {
   charter?: string;
+  /** B-P1 批二 sunx-strategy（spec §3 session-frozen）：sunx 会话 Harness 解析槽位后注入的冻结策略体——
+   *  rebuildSnapshot 挂 instructions 桶（AGENTS.md 之后、charter 之前，charter 先例同款零 breakdown 扰动）；
+   *  standard 会话恒缺席=零层零基线零开销。非磁盘源故不自行解析——live 解析回调注入 DriftDetector deps */
+  strategy?: string;
   dataDir?: string;
 }
 
@@ -74,6 +79,10 @@ export class ContextManager {
    *  （任意语言 verbatim——用户物料既有豁免不翻译，CLAUDE.md §15）；null=缺席（无层零条目，防空层）。
    *  非磁盘源故不进漂移域（无检测基线）；快照刷新点（rebuildSnapshot）恒重挂、随快照导出/回种逐字节随行 */
   private charterLayer: string | null = null;
+  /** B-P1 批二 sunx-strategy 层（spec §3 session-frozen）：sunx 会话 Harness 构造期 resolvePromptSlot
+   *  解析产物（策略教条可覆写槽位），会话冻结、随快照导出/回种逐字节随行；null=非 sunx/缺席。
+   *  会中改盘不重写本字段——漂移由 DriftDetector 第七基线现读比对尾追（live 解析回调注入 deps） */
+  private strategyLayer: string | null = null;
   /** 持久化域目录（2026-11-15 sunx P3 注入缝，构造期缓存）：记忆引导/漂移面的 memoryDir 注入值——
    *  undefined=随 root 既有推导（缺席路径零变化） */
   private readonly memDir: string | undefined;
@@ -103,6 +112,9 @@ export class ContextManager {
     this.window = new ContextWindow();
     // 品性层先于快照装载定版（构造即冻结；空串归一缺席——空串无内容，留层即产空层）
     this.charterLayer = opts?.charter !== undefined && opts.charter.length > 0 ? opts.charter : null;
+    // B-P1 sunx-strategy 层（spec §3）：同款定版纪律；DriftDetector 第七基线经 deps.readSunxStrategy
+    // 现读比对（ContextManager 注入 registry 现读回调——本类不持 registry 依赖）
+    this.strategyLayer = opts?.strategy !== undefined && opts.strategy.length > 0 ? opts.strategy : null;
     // 会话快照（G 项）：构造即冻结，assemble 不再每轮读盘（中途改盘不位移前缀）；记忆索引条目随快照装载（auto memory §3）
     this.rebuildSnapshot();
     // 漂移探测器：构造即装载四类基线（读盘回调注入——记忆索引与快照装载共用 memoryIndexText 单点口径）
@@ -114,6 +126,9 @@ export class ContextManager {
       readProjectAgents: () => this.loader.readProjectAgents(),
       globalPath: this.loader.globalPath,
       readMemoryIndex: () => memoryIndexText(this.rootPath, this.memDir),
+      // B-P1 第七基线（spec §3）：现读解析比对（append/replace 文件改盘即变）；standard 会话无层
+      // → deps 回调恒 null → 基线 null → detect 零比对零通知
+      readSunxStrategy: this.strategyLayer !== null ? () => resolvePromptSlot('sunx-strategy', this.rootPath).body : () => null,
     });
     this.ledger = new ChainLedger();
     // 压缩协调器：compact 事件的 chainFrom（账本水位）与 compacted（压缩块）经门面回调实时接线；
@@ -132,7 +147,8 @@ export class ContextManager {
    *  （展平序 instructions → skills → agents → teams → memory，spec 2026-11-04 §2.1 段位定型；
    *  instructions 段内层序=全局 → 项目 → 品性（2026-11-15 sunx §17.1——品性层恒段尾、固定位置，前缀缓存纪律）） */
   private rebuildSnapshot(): void {
-    this.snapshotParts = { instructions: [...this.loader.load(), ...this.charterItems()], skills: this.skillsIndexItems(), agents: this.agentsIndexItems(), teams: this.teamsIndexItems(), memory: this.memoryIndexItems() };
+    // B-P1 sunx-strategy（spec §3）：策略条目沿 charter 先例挂 instructions 桶（AGENTS.md 之后、charter 之前）——breakdown 八段/restore 白名单零扰动
+    this.snapshotParts = { instructions: [...this.loader.load(), ...this.strategyItems(), ...this.charterItems()], skills: this.skillsIndexItems(), agents: this.agentsIndexItems(), teams: this.teamsIndexItems(), memory: this.memoryIndexItems() };
     this.contextSnapshot = [...this.snapshotParts.instructions, ...this.snapshotParts.skills, ...this.snapshotParts.agents, ...this.snapshotParts.teams, ...this.snapshotParts.memory];
   }
 
@@ -141,6 +157,12 @@ export class ContextManager {
    *  AGENTS 两层同族（restoreSnapshot 白名单原样收）。 */
   private charterItems(): ContextItem[] {
     return this.charterLayer === null ? [] : [{ kind: 'instruction', content: this.charterLayer }];
+  }
+
+  /** B-P1 sunx-strategy 条目单点（spec §3 session-frozen）：kind='instruction' 与 AGENTS/charter 同族
+   *  （restore 白名单原样收）；缺席零条目（无空层） */
+  private strategyItems(): ContextItem[] {
+    return this.strategyLayer === null ? [] : [{ kind: 'instruction', content: this.strategyLayer }];
   }
 
   /** 项目根绝对路径（环境事实注入与路径消歧的单一来源） */

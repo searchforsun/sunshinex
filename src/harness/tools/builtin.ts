@@ -237,7 +237,7 @@ export function builtinTools(
         },
       },
       name: 'exec',
-      description: `Execute a shell command inside the project sandbox; always pass \`kind\` to declare whether the command only inspects (read-only, folded in the UI) or executes (side effects, always shown individually); commands running longer than 120 seconds are automatically moved to the background (the process keeps running; if the receipt confirms automatic wake-up, prefer ending the turn after synchronous work to resume on completion — otherwise poll the output file or block with task_wait); ${budgetNote} — pipe through head/tail/grep to keep large outputs focused`,
+      description: `Execute a shell command inside the project sandbox; always pass \`kind\` to declare whether the command only inspects (read-only, folded in the UI) or executes (side effects, always shown individually); commands running longer than 120 seconds are automatically moved to the background (the process keeps running); ${budgetNote} — pipe through head/tail/grep to keep large outputs focused`,
       category: 'bash',
       display: { verb: 'EXEC', targetFields: ['command'] },
       executor: async (input: ToolInput, runtimeSafety) => {
@@ -730,7 +730,7 @@ export function builtinTools(
     },
     name: 'todo_write',
     description:
-      'Write the current todo list (full replacement) together with its title. Use it for tasks with 3 or more distinct steps: create the list up front, skip it for simpler tasks (1-2 steps). Always pass the title — keep it identical across turns for the same list (it is how updates stay one todo instead of splitting), and change it only for a genuinely different list. Keep the list live: call this tool at every status transition — set an item in_progress the moment you start working on it, mark it completed the moment it is done (never batch updates to the end), and keep exactly one item in_progress at a time. The panel shows this list to the user in real time, so a stale list reads as stalled work. Task boundaries do not reset the list — append new tasks instead of starting from scratch.',
+      'Write the current todo list (full replacement) together with its title. Always pass the title — keep it identical across turns for the same list (it is how updates stay one todo instead of splitting), and change it only for a genuinely different list. Keep the list live: update it at status transitions. The panel shows this list to the user in real time, so a stale list reads as stalled work. Task boundaries do not reset the list — append new tasks instead of starting from scratch.',
     category: 'todo',
     display: { verb: 'TODO' },
     executor: async (input: ToolInput) => {
@@ -880,7 +880,7 @@ export function builtinTools(
         required: ['name', 'doc'],
         properties: {
           name: { type: ['string', 'null'], description: 'Short plan title (a few words, shown to the user as the plan name; e.g. "Refactor auth module"). Omit or null to derive it from the goal.' },
-          doc: { type: 'string', description: 'The full plan document in markdown — sections: Background, Approach, Files, Steps (numbered "1. ..."), Risks, Verification. This exact text is what the user reviews and approves.' },
+          doc: { type: 'string', description: 'The full plan document in markdown (include numbered steps — lines starting "1. ..."; the host seeds todos from them). This exact text is what the user reviews and approves.' },
         },
       },
       name: 'exit_plan',

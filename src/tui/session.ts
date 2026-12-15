@@ -20,7 +20,8 @@ import {
   pushInterruptedNotice,
 } from './approval';
 import { confirmPlanOn, planAwaitDecisionOn } from './commands-plan';
-import { PLAN_MODE_NOTE } from '../harness/plan-flow';
+import { planModeNote } from '../harness/plan-flow';
+import { resolvePromptSlot } from '../harness/prompts/registry';
 import { skillMenuEntriesOn } from './commands-skills';
 import { setToolDisplayMeta } from './tool-verbs';
 import { describeIncomplete } from './stop-reason';
@@ -462,7 +463,7 @@ export class SessionController {
       this.kernel.submit(text, imgs);
       this.md.clear();
       this.runtime.harness.security.enterModeOverride('read-only');
-      this.runtime.harness.context.appendChain([{ action: 'note', observation: PLAN_MODE_NOTE }]);
+      this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.root).body) }]);
       pushUnknownRefHint(this, text); // agents-teams P1 Task 5：派发前只读提示（原文照发，见 commands-teams）
       void this.runTaskFlow(text, undefined, imgs); // fire-and-forget:submit 半径到卡
       return;
@@ -907,7 +908,7 @@ export class SessionController {
       if (this.planArmed) {
         // armed 队列行=计划模式任务轮:override+note,普通会话作用域 run(exit_plan 弹卡阻塞)
         this.runtime.harness.security.enterModeOverride('read-only');
-        this.runtime.harness.context.appendChain([{ action: 'note', observation: PLAN_MODE_NOTE }]);
+        this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.root).body) }]);
         await this.runTaskFlow(it.text, undefined, imgs);
         if (this.runtime.harness.security.overrideActive) this.runtime.harness.security.exitModeOverride();
       } else {
@@ -993,7 +994,7 @@ export class SessionController {
       const existed = fs.existsSync(p);
       // 提示词属内部实现不上屏，仅一行启动提示；分析过程经工具实时流可见；fork 隔离——verbose 提示词不进会话链
       this.pushNotice(existed ? t('/init: analyzing project, updating AGENTS.md…', '/init：分析项目，完善 AGENTS.md…') : t('/init: analyzing project, generating AGENTS.md…', '/init：分析项目，生成 AGENTS.md…'));
-      await this.runTaskFlow(t('/init: analyze project and write AGENTS.md', '/init：分析项目并写入 AGENTS.md'), { forkInstruction: agentsInitGoal(this.root, existed) });
+      await this.runTaskFlow(t('/init: analyze project and write AGENTS.md', '/init：分析项目并写入 AGENTS.md'), { forkInstruction: agentsInitGoal(this.root, existed, resolvePromptSlot('init-guide', this.root).body) });
       // 回执只按落盘事实（模型经安全链 write；任务中断时不虚报成功）
       const written = fs.existsSync(p);
       if (written) {
@@ -1236,7 +1237,7 @@ export class SessionController {
         return;
       }
       this.runtime.harness.security.enterModeOverride('read-only');
-      this.runtime.harness.context.appendChain([{ action: 'note', observation: PLAN_MODE_NOTE }]);
+      this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.root).body) }]);
       void this.runTaskFlow(arg); // fire-and-forget:submit 半径到卡
       return;
     }

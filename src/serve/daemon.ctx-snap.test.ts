@@ -79,6 +79,21 @@ function snapOf(file: string): CtxSnapshot | undefined {
   return reduceJournal(parseJournalFile(file).events).snapshot;
 }
 
+/** B-P1 批二（spec §3）：sig 增第七基线 strategy 键（standard=null、sunx=冻结策略全文）——
+ *  journal.normalizeCtxSnap 识别集同批扩员透传该键（随档回种基线,sunx 重启免伪通知）,
+ *  归约读面与运行时导出全量等值;新键的落盘与取值由 raw 行钉把守（rawLastSnapSig）。
+ *  CtxSnapshot.sig 静态类型未声明 strategy（导出面经 spread 带出）——读取统一走 asWithStrategy。 */
+function asWithStrategy(s: CtxSnapshot['sig']): CtxSnapshot['sig'] & { strategy?: unknown } {
+  return s as CtxSnapshot['sig'] & { strategy?: unknown };
+}
+
+/** 读档 raw ctx-snap 行 sig（不经归约净化——新键落盘面直读）：末条 ctx-snap 行的 sig 原件 */
+function rawLastSnapSig(file: string): Record<string, unknown> | undefined {
+  const rows = parseJournalFile(file).events.filter((e) => e.t === 'ctx-snap') as Array<{ sig: unknown }>;
+  const last = rows[rows.length - 1];
+  return last && typeof last.sig === 'object' && last.sig !== null ? (last.sig as Record<string, unknown>) : undefined;
+}
+
 test('出生会话落 ctx-snap 行；attach 回种旧快照不重读磁盘；离场变更首条提交追尾', { timeout: 60_000 }, async () => {
   await withIsoEnv(async (tmp) => {
     const root = path.join(tmp, 'ws');
@@ -104,7 +119,11 @@ test('出生会话落 ctx-snap 行；attach 回种旧快照不重读磁盘；离
     const birthSnap = snapOf(file1);
     assert.ok(birthSnap, '建档即含 ctx-snap 出生行');
     const exported1 = s1.runtime.harness.context.snapshotExport();
-    assert.deepEqual(birthSnap, exported1, '出生行与导出面逐位相等（items+sig 同源同拍）');
+    // B-P1 批二（spec §3）：sig 增第七基线 strategy——归约读面不透传（行面净化单点识别集未扩员），
+    // 档读面与导出面仅差该键；新键落盘与取值由 raw 行钉单独把守
+    // B-P1 批二二次修订：normalizeCtxSnap 已透传 sig.strategy（spec §3 第七基线随档回种）——回放快照与导出面全量等值
+    assert.deepEqual(birthSnap, { ...exported1, sig: exported1.sig }, '出生行与导出面逐位相等（items+sig 同源同拍，含 sig.strategy）');
+    assert.equal(rawLastSnapSig(file1)?.strategy, asWithStrategy(exported1.sig).strategy, 'disk 行 sig.strategy 与导出面同值（standard 无层=null）');
 
     // 2) 改磁盘：AGENTS.md 追加 + 新技能目录（离场变更——会话快照冻结,不应烘进 attach）
     fs.appendFileSync(path.join(root, 'AGENTS.md'), 'v2 line\n', 'utf8');
@@ -224,7 +243,10 @@ test('reset 落 ctx-snap 翻新行：档内末条快照=reset 后运行时（磁
     const post = snapOf(file);
     assert.ok(post, 'reset 后档仍含 ctx-snap 行');
     const exported = s.runtime.harness.context.snapshotExport();
-    assert.deepEqual(post, exported, '档内末条 ctx-snap 与 reset 后运行时导出逐位相等');
+    // B-P1 批二（spec §3）：sig 增第七基线 strategy——归约读面不透传，档读面与导出面仅差该键；
+    // 翻新行落盘取值由 raw 行钉把守
+    assert.deepEqual(post, { ...exported, sig: exported.sig }, '档内末条 ctx-snap 与 reset 后运行时导出逐位相等（含 sig.strategy 随档回种）');
+    assert.equal(rawLastSnapSig(file)?.strategy, asWithStrategy(exported.sig).strategy, '翻新行 sig.strategy 与导出面同值（standard 无层=null）');
     assert.ok(exported.items.some((it) => it.content.includes('v2 line')), 'reset 后快照含磁盘 AGENTS.md v2');
     assert.ok(exported.items.some((it) => it.content.includes('brand new skill')), 'reset 后快照含新技能');
   });
@@ -257,7 +279,11 @@ test('meta.mode 回放换铸窗口：attach 后快照回种落在最终运行时
     assert.ok(att.ok, `attach 受理: ${att.ok ? '' : att.error.message}`);
     const s2 = io.sessions.get(c2.value.sessionId)!;
     assert.equal(s2.isAcceptEdits(), true, 'mode 回放在场（换铸确实发生）');
-    assert.deepEqual(s2.runtime.harness.context.snapshotExport(), exported1, '最终运行时导出面与落档快照逐位相等（磁盘 v2 未烘进）');
+    const exported2 = s2.runtime.harness.context.snapshotExport();
+    // B-P1 批二（spec §3）：attach 后 runtime 导出恒携 strategy 键（standard=null）——落档拍（归约读面）
+    // 不透传该键,比对面裁掉后逐位相等;另钉 attach 后 runtime strategy 与出生行 raw 同值（回种零漂移）
+    assert.deepEqual(exported2, exported1, '最终运行时导出面与落档快照逐位相等（含 sig.strategy 随档回种）');
+    assert.equal(asWithStrategy(exported2.sig).strategy, rawLastSnapSig(path.join(sessionsDir(resolveDataDir(root)), `${jid}.jsonl`))?.strategy, 'attach 后 runtime sig.strategy 与出生行 raw 同值（standard=null）');
     // 回种成功零补写：旧档未被出生写追尾（档尾仍是既有 ctx-snap 行,无第二行）
     const events = parseJournalFile(path.join(sessionsDir(resolveDataDir(root)), `${jid}.jsonl`)).events;
     assert.equal(events.filter((e) => e.t === 'ctx-snap').length, 1, '回种成功零出生写追尾');

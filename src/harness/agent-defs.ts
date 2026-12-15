@@ -89,7 +89,9 @@ export function migrateLegacyAgentsOnce(root: string): string[] {
 }
 
 /** 生效子智能体清单（ContextManager 冻结快照与 DriftDetector 漂移比对同源单点）：
- *  内建四角色 + 两级目录（全局垫底、项目就近遮蔽），enabled:false 剔除；内建 id 不可被目录条目遮蔽。 */
+ *  层序 = 内建四角色（链底兜底）→ 全局目录 → 项目目录（就近遮蔽，后到 set 覆盖先到）；
+ *  同名 agent.md 可覆盖内建角色或 `enabled: false` 停用（B-P1 批二 spec §5.5——内建保护行删，
+ *  预设角色降为兜底而非不可触顶）。enabled:false 剔除。 */
 export function listAgentDefs(root: string, globalDir?: string): Array<{ id: string; name: string; description: string; framing: string }> {
   const out = new Map<string, { id: string; name: string; description: string; framing: string }>();
   for (const role of Object.keys(ROLE_PRESETS) as AgentRole[]) {
@@ -101,8 +103,6 @@ export function listAgentDefs(root: string, globalDir?: string): Array<{ id: str
     if (!fs.existsSync(dir)) continue;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
-      // 内建 id 保护（hasOwnProperty 防原型链误伤：'constructor' 等非内建条目照走装载面）
-      if (Object.prototype.hasOwnProperty.call(ROLE_PRESETS, entry.name)) continue;
       const file = path.join(dir, entry.name, 'agent.md');
       if (!fs.existsSync(file)) continue;
       try {

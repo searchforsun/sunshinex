@@ -61,7 +61,7 @@ describe('resolvePromptSlot', () => {
     fs.rmSync(f);
   });
   it('槽位清单四员且 timing 恒 call-time', () => {
-    assert.deepEqual(PROMPT_SLOTS.map((s) => s.id).sort(), ['compaction', 'learned-distill', 'memory-consolidation', 'memory-extraction']);
+    assert.deepEqual(PROMPT_SLOTS.map((s) => s.id).sort(), ['compaction', 'init-guide', 'learned-distill', 'memory-consolidation', 'memory-extraction', 'plan-doc', 'sunx-strategy']);
   });
   it('compaction defaultBody 已回填（Task 13）：内置策略三行单点，append 叠加不再空默认裸奔', () => {
     const def = PROMPT_SLOTS.find((s) => s.id === 'compaction');

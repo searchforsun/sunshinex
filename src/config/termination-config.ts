@@ -122,3 +122,8 @@ export function reciteEveryEnv(env: NodeJS.ProcessEnv = process.env): number {
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : 0;
 }
+
+/** 连续自动唤醒上限缺省值（B-P1 批二 WAKE 单点化，spec §5.2）：session/wake.ts WakeController
+ *  maxChain 缺省与 prompts/shared.ts SUNX_LOOP_LINE 提示词行同源引用——消「提示词 ~10 × 控制器 10」
+ *  双源漂移（harness 不反向 import session 层，常量归本单点）。数值语义见 wake.ts（合批窗口另置） */
+export const WAKE_MAX_CHAIN_DEFAULT = 10;

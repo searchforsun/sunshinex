@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { stableSegmentOf, IDENTITY_LINE, SUNX_IDENTITY_LINE, SUNX_WAKE_LINE, SUNX_CHARTER_LINES, SUNX_WORKER_TAIL } from './shared';
+import { stableSegmentOf, IDENTITY_LINE, SUNX_IDENTITY_LINE, SUNX_WAKE_LINE, SUNX_LOOP_LINE, SUNX_CHARTER_LINES, SUNX_WORKER_TAIL } from './shared';
 import { Harness } from '../index';
 
 /** Sunx 提示词面（2026-11-14 设计 §6/§17.1 + 2026-11-15 控制裁定）：总章程稳定段 kind 分叉。
@@ -82,4 +82,10 @@ test('Harness 装配透传：kind 到单发/Reactor 两处稳定段同源；char
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('B-P1 批二 WAKE 同值锚：SUNX_LOOP_LINE 数值与 session/wake.ts 控制器缺省一致（双宿测试钉，跨层断言防漂移）', () => {
+  // 动态 require 避免生产 import 边（测试进程可跨层）
+  const { WAKE_MAX_CHAIN_DEFAULT } = require('../../session/wake');
+  assert.ok(SUNX_LOOP_LINE.includes(`~${WAKE_MAX_CHAIN_DEFAULT} auto-wakes`), '提示词行数值与控制器 maxChain 缺省同值');
 });

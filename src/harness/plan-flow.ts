@@ -9,10 +9,18 @@ export type PlanLandMode = 'acceptEdits' | 'full-access';
 
 export interface PlanDecision { approved: boolean; mode?: PlanLandMode; feedback?: string }
 
-/** 计划模式提示 note（2026-11-03 无感化）：armed 会话提交时注入链（英文单语,§15 不进语言轴）——
- *  模型据此知悉只读约束与 exit_plan 交稿协议;批准后权限放开,todo_write 回归执行期自管 */
-export const PLAN_MODE_NOTE =
-  'Plan mode active: permissions are read-only until your plan is approved. Investigate the relevant code first, then submit the plan via the exit_plan tool (name = short title, doc = the full plan document in markdown with sections Background / Approach / Files / Steps (numbered "1. ...") / Risks / Verification). After approval you may implement; keep the todo list updated with todo_write as you work.';
+/** plan-doc 槽内置默认（spec §2 registry 单点回填源）：交稿文档结构括注（exit_plan doc 参数契约）
+ *  ——章节结构属用户可覆写策略（编号步骤行 `1. ...` 为宿主播种 todos 的解析契约，覆写时须保留） */
+export const DEFAULT_PLAN_DOC_STRATEGY =
+  '(name = short title, doc = the full plan document in markdown with sections Background / Approach / Files / Steps (numbered "1. ...") / Risks / Verification)';
+
+/** 计划模式提示 note 组装（B-P1 plan-doc 槽 chain-tail 接线，spec §3）：armed 会话提交时由调用点
+ *  解析 `plan-doc` 槽位（append 叠加 / replace 替换交稿结构括注），随 note 一次性入链——链尾零击穿
+ *  （note 为普通链行，组装即定形，会话内不重写）。只读约束 / exit_plan 协议 / todo_write 回归为
+ *  协议外壳恒由本函数承载；builtin 组合与拆分前 PLAN_MODE_NOTE 逐字节一致；英文单语（§15 不进语言轴）。 */
+export function planModeNote(strategyBody: string): string {
+  return `Plan mode active: permissions are read-only until your plan is approved. Investigate the relevant code first, then submit the plan via the exit_plan tool ${strategyBody}. After approval you may implement; keep the todo list updated with todo_write as you work.`;
+}
 
 /** 计划名兜底派生（模型 exit_plan 漏 name 时）：goal 压缩空白截 24 字符 */
 export function derivePlanName(goal: string): string {

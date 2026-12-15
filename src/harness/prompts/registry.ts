@@ -13,9 +13,20 @@ import { FRONTMATTER_RE, parseFrontmatterKV } from '../../frontmatter';
 import { DEFAULT_SUMMARY_STRATEGY } from './summarizer';
 import { DEFAULT_CONSOLIDATION_STRATEGY, DEFAULT_EXTRACTION_STRATEGY } from './memory';
 import { DEFAULT_LEARNED_STRATEGY } from './learned';
+import { DEFAULT_INIT_GUIDE_STRATEGY } from '../agents-init';
+import { DEFAULT_PLAN_DOC_STRATEGY } from '../plan-flow';
+import { DEFAULT_SUNX_STRATEGY } from './shared';
 
-export type PromptSlotId = 'memory-extraction' | 'memory-consolidation' | 'learned-distill' | 'compaction';
-export type PromptSlotTiming = 'call-time';
+export type PromptSlotId =
+  | 'memory-extraction'
+  | 'memory-consolidation'
+  | 'learned-distill'
+  | 'compaction'
+  | 'sunx-strategy'
+  | 'plan-doc'
+  | 'init-guide';
+/** 接线时点三态（spec §3）：call-time=独立小调用现读；chain-tail=随 note 一次性入链；session-frozen=冻结快照段 */
+export type PromptSlotTiming = 'call-time' | 'chain-tail' | 'session-frozen';
 export type PromptSlotMode = 'append' | 'replace';
 
 export interface PromptSlotDef {
@@ -38,6 +49,10 @@ export const PROMPT_SLOTS: readonly PromptSlotDef[] = [
   // compaction.defaultBody 回填（Task 13）：内置策略三行单点引自 summarizer（壳肉同源，禁第二处拷贝）；
   // builtin 输出与拆分前逐字节一致（summarizer.test.ts golden 锚钉死）
   { id: 'compaction', title: { en: 'Compaction summary', zh: '压缩摘要策略' }, timing: 'call-time', defaultBody: DEFAULT_SUMMARY_STRATEGY },
+  // 批二三槽（spec §1.1/§3）：defaultBody 单点引自各自模块（壳肉同源禁二拷贝）
+  { id: 'init-guide', title: { en: '/init writing norms', zh: '/init 写法策略' }, timing: 'call-time', defaultBody: DEFAULT_INIT_GUIDE_STRATEGY },
+  { id: 'plan-doc', title: { en: 'Plan document structure', zh: '计划书结构策略' }, timing: 'chain-tail', defaultBody: DEFAULT_PLAN_DOC_STRATEGY },
+  { id: 'sunx-strategy', title: { en: 'Sunx orchestration strategy', zh: 'Sunx 编排策略' }, timing: 'session-frozen', defaultBody: DEFAULT_SUNX_STRATEGY },
 ];
 
 export interface ResolvedPromptSlot { body: string; source: 'builtin' | 'global-append' | 'global-replace' | 'project-append' | 'project-replace' }

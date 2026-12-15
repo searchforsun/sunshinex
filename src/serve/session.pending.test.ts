@@ -265,6 +265,10 @@ test('attach 回放（sunx 重启合同）：真挂起→弃壳不回填→fresh
     assert.equal(a.submit('问一件事').ok, true);
     await waitFor(() => a.pendingSnapshot().some((r) => r.kind === 'ask'), 10_000);
     const jid = a.attachedJournalId!;
+    // 挂起行落档轮询（4A-4 缓冲 journal 读窗）：sunx 出生档为 buffered journal（40ms/64KB 异步批量），
+    // flushSync 撞上在飞异步块时按序转投链尾（spillBufferToFrozenFlight）——此刻读盘可能恰好缺最新行。
+    // 行必在缓冲窗内落盘，轮询钉「落档」事实而非读时机（写面挂起先于广播的落档纪律不变）。
+    await waitFor(() => journalRows(a).some((r) => r.t === 'pending-open'), 5_000);
     const openRows = journalRows(a).filter((r) => r.t === 'pending-open');
     assert.equal(openRows.length, 1, '挂起即行落档');
     // 弃壳不回填：A teardown（abort 收口——ask 挂起无 resolve 对位=daemon 重启蒸发原样）
