@@ -43,9 +43,16 @@ export function resolveConfigRoot(root: string): string {
   return isRemoteRoot(root) ? mirrorDirFor(root) : root;
 }
 
-/** 镜像在座判定（惰性拉取判据）：目录不存在=未拉过 */
+/** 镜像在座判定（惰性拉取判据）：镜像目录内有文件=已拉过（目录本身可能被前期操作建出但为空——
+ *  空目录视为未拉过,触发 pull） */
 export function mirrorExists(root: string): boolean {
-  return fs.existsSync(mirrorDirFor(root));
+  const dir = mirrorDirFor(root);
+  if (!fs.existsSync(dir)) return false;
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true }).length > 0;
+  } catch {
+    return false;
+  }
 }
 
 /** 通道解析（未连=抛英文错误上屏,不静默）：注入通道（测试假件/调用方已持通道）优先,否则按需建连 */
