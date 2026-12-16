@@ -45,6 +45,10 @@ const REPLICATES = Math.max(1, Math.floor(Number(argOf('--replicate', '1'))) || 
 const DRY_RUN = process.argv.includes('--dry-run');
 // <目录>:<标签> 按最后一个冒号切分——Windows 盘符路径自带冒号（C:\…）,标签为短名不含冒号
 const VARIANTS = argsOf('--variant').map((spec) => {
+  if (typeof spec !== 'string') {
+    console.error('[eval] --variant 需 <目录>:<标签> 形态（冒号分隔,两侧均非空;旗标后须带值）');
+    process.exit(1);
+  }
   const c = spec.lastIndexOf(':');
   if (c <= 0 || c === spec.length - 1) {
     console.error(`[eval] --variant 需 <目录>:<标签> 形态（冒号分隔,两侧均非空）: ${spec}`);
@@ -150,10 +154,10 @@ for (const arm of ARMS) {
   armResults.push({ label: arm.label, rows });
 }
 
-const armAggs = armResults.map(({ label, rows }) => ({ label, ...aggregate(rows) }));
 let report;
 if (MULTI_ARM) {
-  // 多臂报告形态：每臂 aggregate 附 label + passed/total 全臂合计（行键与单报告无关,新形态自由面）
+  const armAggs = armResults.map(({ label, rows }) => ({ label, ...aggregate(rows) }));
+  // 多臂报告形态：每臂 aggregate 附 label + passed/total 全臂合计（新形态自由面）
   const passed = armAggs.reduce((a, r) => a + r.passed, 0);
   const total = armAggs.reduce((a, r) => a + r.total, 0);
   console.log('\n[eval] 对照表 任务 × 臂 → 完成/replicate · tokens · 干预(a=approvals/q=asks)');
@@ -172,8 +176,8 @@ if (MULTI_ARM) {
   console.log(`[eval] 全臂合计 完成率 ${passed}/${total} (${Math.round((passed / total) * 100)}%) · tokens ${tokens} · 干预 approvals=${approvals} asks=${asks} · 工具 ${toolCalls} 次 · 总时长 ${(durationMs / 1000).toFixed(1)}s`);
   report = { arms: armAggs, passed, total };
 } else {
-  // 零漂移锚：无 --variant 单臂保持既有单报告形态（aggregate 直出,行键与打印逐字节不变）
-  report = armAggs[0];
+  // 零漂移锚：无 --variant 单臂直出既有 aggregate 形态（不带 label 键,JSON schema 与打印逐字节不变）
+  report = aggregate(armResults[0].rows);
   console.log(`\n[eval] 完成率 ${report.passed}/${report.total} (${Math.round(report.passRate * 100)}%) · tokens ${report.tokensUsed} · 干预 approvals=${report.approvals} asks=${report.asks} · 工具 ${report.toolUsage.calls} 次 · 总时长 ${(report.durationMs / 1000).toFixed(1)}s`);
 }
 const outDir = path.join(ROOT, 'eval-results');
