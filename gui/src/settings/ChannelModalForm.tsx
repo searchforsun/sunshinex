@@ -222,6 +222,9 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             <>
               {sunxTemplates.length > 0 && (
                 <div className="sx-charter-head">
+                  {/* 品性行标题(2026-12-16 用户裁定「左侧应该有一个品性的标题名」):左标签右钮,
+                      标签同 ModalField 字段名款(.sx-modal-field-name 500/--fg) */}
+                  <span className="sx-charter-head-label">{t('Charter', '品性')}</span>
                   <button
                     type="button"
                     className="sx-add-button sx-create-in-chat"

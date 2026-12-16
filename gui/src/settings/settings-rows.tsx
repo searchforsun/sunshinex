@@ -186,9 +186,9 @@ function ThemeRow(): JSX.Element {
     <div className="sx-setting-row" data-setting-key="theme">
       <div className="sx-setting-main">
         <div className="sx-setting-title">
-          <span className="sx-setting-label">{t('Appearance', '外观')}</span>
+          <span className="sx-setting-label">{t('App theme color scheme', '应用界面的主题配色')}</span>
         </div>
-        <p className="sx-setting-desc">{t('Color scheme of the app interface', '应用界面的亮暗配色')}</p>
+        <p className="sx-setting-desc">{t('Follow system / light theme / dark theme', '跟随系统 / 浅色主题 / 深色主题')}</p>
       </div>
       <div className="sx-setting-ctl">
       <Select
@@ -196,8 +196,8 @@ function ThemeRow(): JSX.Element {
         value={pref}
         options={[
           { v: 'system', l: t('System', '跟随系统') },
-          { v: 'light', l: t('Light', '亮色') },
-          { v: 'dark', l: t('Dark', '暗色') },
+          { v: 'light', l: t('Light theme', '浅色主题') },
+          { v: 'dark', l: t('Dark theme', '深色主题') },
         ]}
         onChange={(v) => {
           setPref(v as ThemePref);
