@@ -39,9 +39,9 @@ export interface ConnectionWiringDeps {
   sessionRef: MutableRefObject<string>;
   chatSinkRef: MutableRefObject<ChatSink | null>;
   sideSinksRef: MutableRefObject<Map<string, MutableRefObject<ChatSink | null>>>;
-  /** side 父会话表(sideId→主会话;2026-11-07「辅助投影挂主对话下」):板/委派 live 帧按此并入主投影 */
+  /** side 父会话表(sideId→主会话;「辅助投影挂主对话下」):板/委派 live 帧按此并入主投影 */
   sideParentRef: MutableRefObject<Map<string, string>>;
-  /** journal 铸造推送(2026-11-07 用户裁定「主动推送是基本能力」):升级链稳定身份即刻回填 */
+  /** journal 铸造推送(「主动推送是基本能力」):升级链稳定身份即刻回填 */
   onJournalMinted: (sessionId: string, journalId: string) => void;
   boardPendingRef: MutableRefObject<Array<{ e: SessionEvent; seq: number }>>;
   boardSeedingRef: MutableRefObject<boolean>;
@@ -72,7 +72,7 @@ export interface ConnectionWiringDeps {
   /** expose 状态帧转发(远程暴露 Task 6;可选——旧装配面零感知):帧分发 transport 分支单点直转,
    *  回调闭包装配期固定——宿主侧自持 ref/state,免陈旧 */
   onExpose?: (snapshot: ExposeSnapshotMsg) => void;
-  /** 隧道单消费槽踢下线(反馈轮 2026-11-29;可选):服务端 4001 关闭连接时直转——宿主置 kicked
+  /** 隧道单消费槽踢下线(反馈轮;可选):服务端 4001 关闭连接时直转——宿主置 kicked
    *  横幅(「链接已在其他设备打开」),可选本机面永不触发 */
   onSuperseded?: () => void;
 }
@@ -97,7 +97,7 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
           for (const it of items) {
             // 切换后窗尾 drain 的陈会话事件弃用——切会话不清队,无标签则 A 的事件套进 B 的板(D34 串态);
             // 按 flush 时当前会话过滤,陈帧丢弃(权威态重播种自愈)
-            // 2026-11-07「辅助投影挂主对话下」:本会话帧+本主会话的 side 会话帧都并入投影
+            // 「辅助投影挂主对话下」:本会话帧+本主会话的 side 会话帧都并入投影
             if (it.sessionId !== deps.sessionRef.current && deps.sideParentRef.current.get(it.sessionId) !== deps.sessionRef.current) continue;
             const e = it.e;
             if (e.type === 'team-created') {
@@ -140,7 +140,7 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
       onEvent: (sessionId, e: SessionEvent, seq: number) => {
         let sidePassthrough = false;
         // G14.2xx 运行态按会话记:任一会话起跑点亮其行;收束只熄自己(跨会话切换/恢复不误熄不卡转圈)
-        // 后台任务(子智能体)帧不计会话运行态（2026-11-25 用户裁定「后台任务执行中,不是主 agent
+        // 后台任务(子智能体)帧不计会话运行态（「后台任务执行中,不是主 agent
         // 执行,不应该显示运行中图标」）:子 Reactor 的 model-start/done 经 subagent.onEvent 原样
         // 并入本会话流（payload.subagent 标记）。运行态只认主链帧(payload.subagent 缺席)
         const subFrame = typeof e.payload?.subagent === 'string';
@@ -149,7 +149,7 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
         if (e.type === 'model-start' && !subFrame) setRunningIds((s) => (s.has(sessionId) ? s : new Set([...s, sessionId])));
         else if ((e.type === 'done' || e.type === 'error') && !subFrame) setRunningIds((s) => (s.has(sessionId) ? new Set([...s].filter((x) => x !== sessionId)) : s));
         if (sessionId !== sessionRef.current) {
-          // 2026-11-07 用户裁定「辅助投影挂主对话下」:本主会话名下 side 会话的板/委派/子智能体
+          // 「辅助投影挂主对话下」:本主会话名下 side 会话的板/委派/子智能体
           // 帧继续走主投影管线(下方队列按 sideParentRef 过滤并入);仅
           // 非本主会话名下的他会话帧在此丢弃
           if (typeof e.payload?.subagent !== 'string') sideSinksRef.current.get(sessionId)?.current?.on(e, seq);
@@ -160,7 +160,7 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
           sidePassthrough = true;
         }
         if (e.type === 'bg-task') {
-          // 面板按打开会话隔离（2026-11-25 用户报障「后台任务还是可以看到,会话没有隔离吗」）:
+          // 面板按打开会话隔离（「后台任务还是可以看到,会话没有隔离吗」）:
           // bg-task 直播只收当前打开会话,他会话帧不进本面板;真值面=切会话/开签 GET /session/:id/tasks 播种
           if (sessionId === sessionRef.current) setBgTasks((rows) => applyBgTaskEvent(rows, e));
           return;
@@ -236,7 +236,7 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
       // G4 挂起面装配:连接层回调闭包固定,经 sessionRef 过滤本会话后转投 Chat sink(卡片区);
       //  他会话挂起卡不显(本会话外无渲染面),他会话 reset 不触发重播种
       onApproval: (sessionId, pid, req) => {
-        setRecentVersion((v) => v + 1); // 挂起确认到达刷侧栏(2026-10-31「?」图标:awaiting 标注跟手)
+        setRecentVersion((v) => v + 1); // 挂起确认到达刷侧栏(「?」图标:awaiting 标注跟手)
         if (sessionId !== sessionRef.current) {
           sideSinksRef.current.get(sessionId)?.current?.onApproval(pid, req);
           return;

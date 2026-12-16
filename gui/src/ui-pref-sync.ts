@@ -1,5 +1,5 @@
 /**
- * 公共持久化偏好上收(2026-10-24 用户裁定「能放到公共持久化的务必放到公共持久化文件」):
+ * 公共持久化偏好上收(「能放到公共持久化的务必放到公共持久化文件」):
  * GUI 偏好双写——localStorage 仍为即时层(boot 零闪、断链自足),/app/gui-state(公共持久化
  * 文件 userConfigDir/gui/ui-state.json,浏览器/壳跨端共用)为公共权威层。
  * 上收面=ui-zoom/theme(跨端漫游偏好);menuWidth 系窗口形状相关,保持设备本地不上收。
@@ -27,7 +27,7 @@ const LOCAL_KEYS: Record<PrefKey, string> = {
   codeFontSize: 'sunshinex.code-font-size',
   uiMode: 'sunshinex.ui-mode',
   developerMode: 'sunshinex.developer-mode',
-  shortcuts: 'sunshinex.shortcuts', // 2026-11-25 快捷键注册表轮:动作 id → 键串 JSON(值整体一串)
+  shortcuts: 'sunshinex.shortcuts', // 快捷键注册表:动作 id → 键串 JSON(值整体一串)
   ...booleanLocalKeys(),
 };
 
@@ -46,7 +46,7 @@ let appliers: UiPrefAppliers | null = null;
 /** palette:配色偏好已由 flush 写入本地层,回调只需按当前模式重落根 */
 type UiPrefAppliers = { zoom: (v: string) => void; theme: (v: string) => void; fontPreset: (v: string) => void; palette: () => void; uiFontSize: (v: string) => void; codeFontSize: (v: string) => void; uiMode: (v: string) => void; darkBubbles: (v: string) => void; darkCode: (v: string) => void; usageStats: (v: string) => void; artifactCards: (v: string) => void; conciseMode: (v: string) => void; developerMode: (v: string) => void; changeCards: (v: string) => void; sessionInfoCards: (v: string) => void; shortcuts: (v: string) => void };
 
-/** 远程值落地分发单点(2026-11-07 收敛——此前 flush 内逐键 if 链;2026-11-23 D84:布尔族段自
+/** 远程值落地分发单点(收敛——此前 flush 内逐键 if 链;D84:布尔族段自
  *  工厂注册表生成,新增布尔偏好三登记点全部归一):Record<键,…> 使 LOCAL_KEYS 加键而本表漏配
  *  即 tsc 咬住 */
 const APPLY_REMOTE: Record<PrefKey, (a: UiPrefAppliers, v: string) => void> = {
@@ -109,7 +109,7 @@ async function flush(): Promise<void> {
     }
     applyingRemote = false;
     // 恒回写(幂等):①pending 落 blob/②本地回填上收都改 blob,且上次 flush 的远端写也可能尚未
-    // 冲合——不做 changed 记账(2026-10-27 技术债轮 I1:原 `changed || true` 恒真+死记账误导,删)
+    // 冲合——不做 changed 记账(技术债 I1:原 `changed || true` 恒真+死记账误导,删)
     await conn.saveAppGuiState(blob);
   } catch {
     // 断链/旧 daemon 无端点:静默——本地层自足,下一拍重试

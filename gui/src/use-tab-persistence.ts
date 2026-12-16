@@ -4,7 +4,7 @@ import type { Connection, ConnectionState } from './connection';
 import { parseTabSession, type TabStates } from './tabs/tab-state';
 
 /**
- * 标签态持久化 hook(2026-10-27 技术债轮 D53 批C-3 自 App.tsx 外提,行为零变化):
+ * 标签态持久化 hook(技术债 D53 批C-3 自 App.tsx 外提,行为零变化):
  * 附接水合拉档(盘为真相源,<slug>/gui/sessions/<会话id>.json,CLAUDE.md §13 持久化分层)
  * + 变更写透(500ms 防抖每会话一把)。内存总表(tabStates)仍由宿主持有——标签域操作
  * (开/关/激活/拖宽)全在宿主,本 hook 只承载「盘↔内存」两个方向的同步效应。

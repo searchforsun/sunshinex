@@ -1,5 +1,5 @@
 /**
- * 低 DPR 桌面浏览器超椭圆 9-slice 预抗锯齿引擎（2026-12-01 方案 2）：
+ * 低 DPR 桌面浏览器超椭圆 9-slice 预抗锯齿引擎（方案 2）：
  *
  * 根因：Chromium Skia GPU 后端（Graphite 4x MSAA / Ganesh 8x MSAA）对非正圆
  * `corner-shape: superellipse(1.5)` 路径无解析抗锯齿着色器，1x/1.5x 桌面屏会出现 25% 档位

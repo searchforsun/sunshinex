@@ -7,7 +7,7 @@ import type { Language } from '../../src/i18n';
 export { t, setLanguage, parseLanguage, getLanguage } from '../../src/i18n';
 
 /**
- * 语言订阅面(2026-11-16 用户实测「区块头英文×快捷区中文混排」根修):memo 化组件
+ * 语言订阅面(「区块头英文×快捷区中文混排」根修):memo 化组件
  * (SunxSection/ProjectsSection/RecentsSection/PinnedSection/ArchiveSection 五区块)的 props
  * 不随语言变,memo bail 把启动期 en→zh settings 同步前的标签永钉英文(t() 无 React 响应面,
  * setLanguage 只是模块变量赋值)。语言可变面消费组件在渲染期调本 hook——语言同步即强制重
@@ -17,7 +17,7 @@ export function useLanguage(): Language {
   return useSyncExternalStore(subscribeLanguage, getLanguage, getLanguage);
 }
 
-/** GUI 启动语言初始化（2026-12-05 用户实测「手机 ?tk= 进入先英文后中文」根修）：主仓模块缺省
+/** GUI 启动语言初始化（「手机 ?tk= 进入先英文后中文」根修）：主仓模块缺省
  *  en（e2e 钉死不可动——见 src/i18n.ts 勿留探针初值注），GUI 在渲染前自备初始值——①上次会话
  *  缓存（localStorage，本机回访零闪烁）；②无缓存按浏览器语言（zh*→zh，中文手机首访即中文）；
  *  ③都不命中留 en。真源仍是 daemon settings：配置语言到位后 use-appearance-sync 照旧覆盖。

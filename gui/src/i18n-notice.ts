@@ -1,9 +1,9 @@
 import { getLanguage } from './i18n';
 
 /**
- * 命令回执/系统提示行本地化（渲染层**固定头**翻译；2026-11-04 裁定细化：正文/思考/工具行之外的
+ * 命令回执/系统提示行本地化（渲染层**固定头**翻译；细化口径：正文/思考/工具行之外的
  * 固定系统提示与固定告警头随 GUI 语言渲染——**动态内容不经由本表**，按捕获组原样透传，工具行与
- * 思考行头此前已同口径实现）。daemon 面（2026-11-04 收敛）恒规范英文单语产出，本表即语言门：
+ * 思考行头此前已同口径实现）。daemon 面恒规范英文单语产出，本表即语言门：
  * GUI 中文时按模式表映射，GUI 英文时整行透传——落档字节恒不动，纯显示面翻译。未命中的行原样
  * 透出（未知/新增回执兜底，不丢信息）。模式表与 daemon 文案人工同源：新增固定提示须两处同添
  * （文案源=src/serve/session-commands.ts、src/serve/session.ts 的 notice/pump 面与
@@ -36,7 +36,7 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/, zh: '上下文已压缩（水位 $1 → $2 tokens）' },
   { re: /^Compacting context…?$/, zh: '上下文压缩中' },
   { re: /^Context compaction interrupted$/, zh: '上下文压缩已中断' },
-  // —— /context：整块匹配保正文；2026-11-28 八轮「命令返回 i18n,不要一边英文一边中文」：
+  // —— /context：整块匹配保正文；「命令返回 i18n,不要一边英文一边中文」：
   //    明细标签也随语言（daemon 恒英文 'stable segment: …'，此前只换头尾=中文界面露出英文标签）
   //    整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填），先于模式表分流
   // —— /skills-rm ——
@@ -77,7 +77,7 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^(\/[\w-]+) interrupted$/, zh: '$1 已中断' },
 ];
 
-/** /context 明细标签中英对照（2026-11-28 八轮）：daemon 恒英文、整块本地化时逐行替换行首标签，
+/** /context 明细标签中英对照：daemon 恒英文、整块本地化时逐行替换行首标签，
  *  数字/占比原样（行格式 `label: tokens (pct)`）。 */
 const CTX_LABELS: ReadonlyArray<[string, string]> = [
   ['stable segment', '稳定段'], ['instructions', '指令'], ['skills', '技能'],

@@ -6,7 +6,7 @@
 import { t } from './i18n';
 import type { Connection } from './connection';
 
-/** 编辑器原生图标模块级缓存(2026-11-07 用户裁定「应用启动时就加载」避免会话展开抖动):
+/** 编辑器原生图标模块级缓存(「应用启动时就加载」避免会话展开抖动):
  *  此前缓存是 ChatTopbar 组件态——每会话重挂即清,首帧回落小字形、图标到达跳 18px。
  *  模块级单例跨会话/跨重挂存续,App 启动即 prefetch,会话首帧直读命中零跳变 */
 const editorIconCache = new Map<string, string>();
@@ -66,7 +66,7 @@ export function errText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** 系统默认浏览器外开单点(2026-10-25 用户裁定:正文 URL/WebTab 外开都走 OS 默认浏览器):
+/** 系统默认浏览器外开单点(正文 URL/WebTab 外开都走 OS 默认浏览器):
  *  桌面壳经 preload 桥 shell.openExternal(OS 按默认浏览器关联承接,用户配置的 Chrome);
  *  window.open 在 Electron 里只开自家子窗,不是系统浏览器。浏览器态(无桥)回落 window.open。
  *  消费面:md 链接组件(正文/气泡 a 点击)、WebTab ↗ 钮 */
@@ -78,12 +78,12 @@ export function openExternalUrl(url: string): void {
 
 /** tokens 格式(G14.17 自 Chat.tsx 导出共享):8400 → 8.4k tokens;840 → 840 tokens */
 export function fmtTokens(n: number): string {
-  // 2026-10-26 用户报障「64802.0k tokens」:加 m 档(≥1e6),k/m 一位小数
+  // 「64802.0k tokens」:加 m 档(≥1e6),k/m 一位小数
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}m tokens`;
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k tokens` : `${n} tokens`;
 }
 
-/** token 速度格式(2026-12-05 用户裁定「显示 token 的速度…精确到小数点一位」;二轮裁定「TTFT 单独
+/** token 速度格式(「显示 token 的速度…精确到小数点一位」;二轮裁定「TTFT 单独
  *  拆开」):纯解码速度=输出 tokens/解码秒(解码窗=genMs−ttftMs,首字等待不占窗)→「42.3 tok/s」
  *  恒一位小数。任一元缺场、输出为 0(端点不回 completion_tokens)或解码窗不足 500ms(分母过小示数
  *  抖动)回 undefined=消费面整项隐藏;旧档无 ttftMs 字段=整窗按解码计(行为同前) */
@@ -94,7 +94,7 @@ export function fmtSpeed(completionTokens: number | undefined, genMs: number | u
   return `${(completionTokens / (decodeMs / 1000)).toFixed(1)} tok/s`;
 }
 
-/** 平均首字延迟(TTFT)秒值(2026-12-05 用户裁定「TTFT 单独拆开显示」):ttftMs/ttftRounds →
+/** 平均首字延迟(TTFT)秒值(「TTFT 单独拆开显示」):ttftMs/ttftRounds →
  *  「1.2s」恒一位小数。轮数缺场/为 0(纯非流式端点无 TTFT 语义)回 undefined */
 export function fmtTtftValue(ttftMs: number | undefined, ttftRounds: number | undefined): string | undefined {
   if (ttftMs === undefined || ttftRounds === undefined || ttftRounds <= 0 || ttftMs <= 0) return undefined;
@@ -107,7 +107,7 @@ export function fmtTtft(ttftMs: number | undefined, ttftRounds: number | undefin
   return v === undefined ? undefined : `${t('TTFT', '首字')} ${v}`;
 }
 
-/** 字节量格式(存储页体积/toast,2026-11-21):B 直显,KB 起一位小数(≥100 取整) */
+/** 字节量格式(存储页体积/toast):B 直显,KB 起一位小数(≥100 取整) */
 export function fmtBytes(n: number): string {
   if (!Number.isFinite(n) || n < 1024) return `${Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0} B`;
   const units = ['KB', 'MB', 'GB', 'TB'];
@@ -126,12 +126,12 @@ export function pathSegments(p: string): string[] {
   return p.split(/[\\/]+/).filter(Boolean);
 }
 
-/** 「打开」分体钮默认应用偏好键(2026-10-27 技术债轮 D57③:字面量三处散布——ChatTopbar×2/
+/** 「打开」分体钮默认应用偏好键(技术债 D57③:字面量三处散布——ChatTopbar×2/
  *  Files×1——默认应用口径靠字符串耦合,收单点) */
 export const OPEN_DEFAULT_KEY = 'sunshinex.open-default';
 
 /** 文件系统绝对路径判定(浏览器无 node:path):Win 盘符/UNC;Posix 前导 /;远程工作区 URI 形态
- *  `ssh://<hostId>/<远端绝对路径>`(2026-12-09 用户实测「从目录树还是无法打开文件,是不是有 ssh
+ *  `ssh://<hostId>/<远端绝对路径>`(「从目录树还是无法打开文件,是不是有 ssh
  *  前缀」根修之一——joinWsPath 链上 DirectoryTab.absOf 已产出该形态,openFileFromTree 二次 join
  *  因不识形态双写前缀成垃圾路径)。开签/拖拽经 joinWsPath 的产物走此门;会话相对 md 图仍用
  *  normRel(剥前导 /)。 */
@@ -147,7 +147,7 @@ export function isAbsPath(p: string): boolean {
 /** 远程工作区 URI 形态剥出远端绝对路径:`ssh://<hostId>/root/gitproj/a.py` → `/root/gitproj/a.py`
  *  (hostId 至首个 / 止,形态语义见主仓 src/config/root-scheme.ts 头注);非该形态原样,畸形无路径
  *  段返回空串。daemon /file 远端分支 remoteJoin 对 / 开头 q 即按远端绝对走——树开签/文件链接的
- *  joinWsPath 产物经此归一后可直读(2026-12-09 同上实测根修之二)。 */
+ *  joinWsPath 产物经此归一后可直读(同上实测根修之二)。 */
 export function remoteAbsOf(p: string): string {
   const t = p.trim();
   if (!t.startsWith('ssh://')) return t;
@@ -156,7 +156,7 @@ export function remoteAbsOf(p: string): string {
 }
 
 /** 剥 md/拖放畸形前缀(./ 叠层、file://)后判绝对;相对保留。目录点击/开签入参归一。 */
-/** 文件行段锚解析(#L123 / #L123-L235,2026-11-14 用户裁定「文件预览支持 #L40-L57 查询同款」):
+/** 文件行段锚解析(#L123 / #L123-L235,「文件预览支持 #L40-L57 查询同款」):
  *  md 链接/引用里的行段锚拆出为 {path,line,lineEnd}——打开预览后定位到起始行(行段则高亮整段);
  *  无锚原样返回。大小写不敏感(#l40 同认),行号须为正整数 */
 export function splitLineAnchor(p: string): { path: string; line?: number; lineEnd?: number } {
@@ -213,7 +213,7 @@ export function joinWsPath(root: string, relOrAbs: string): string {
   return dirMark && !/[\\/]$/.test(joined) ? `${joined}${sep}` : joined;
 }
 
-/** 相对路径归一单点(2026-10-27 技术债轮 G10 自 Files.tsx 上收——md 正文图片此前仅剥 file:// 头,
+/** 相对路径归一单点(技术债 G10 自 Files.tsx 上收——md 正文图片此前仅剥 file:// 头,
  *  `/docs/a.png`·`./docs/a.png` 形态在 Files 面可解析、MdImage 面 404 落 chip 的口径分叉根除):
  *  ./a/b 与 /a/b 都按会话根相对(前导斜杠剥掉)。Win 盘符/UNC 原样。
  *  跨项目绝对路径开签请先 isAbsPath 分流,勿经本函数(posix /… 会被当相对剥头)。
@@ -234,7 +234,7 @@ export function pathBasename(p: string): string {
   return pathSegments(p).pop() ?? p;
 }
 
-/** 外部拖拽落盘路径归一(2026-11-14 用户裁定「资源管理器拖文件/文件夹到输入框,自动解析成超链接」):
+/** 外部拖拽落盘路径归一(「资源管理器拖文件/文件夹到输入框,自动解析成超链接」):
  *  绝对路径→@短写账本三元组;根在场且路径在根下→相对化(发送期 @ 展开口径),根外保绝对(展开成
  *  绝对路径 md 链接仍可打开);目录判定=末段无扩展名的启发(Explorer 拖拽不带类型标记,带扩展名
  *  的无尾斜杠目录罕见,误判仅影响芯片斜杠标记不影响链接)。win 反斜杠统一正斜杠,尾斜杠剥除 */
@@ -291,7 +291,7 @@ export function shortStampMs(ms: number): string {
   return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 }
 
-/** 日期戳(2026-11-11 用户裁定:团队页时间与记忆行同格式同字体):`2026-11-09` */
+/** 日期戳(团队页时间与记忆行同格式同字体):`2026-11-09` */
 export function dateStampMs(ms: number): string {
   if (!(ms > 0)) return '----';
   const d = new Date(ms);
@@ -308,7 +308,7 @@ export function fmtDurMs(ms: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
-/** 毫秒时刻 → 消息时间(用户气泡/正文尾部,2026-11-07 用户裁定):当天「HH:mm」、昨天「昨天 HH:mm」、
+/** 毫秒时刻 → 消息时间(用户气泡/正文尾部):当天「HH:mm」、昨天「昨天 HH:mm」、
  *  更早「M月D日 HH:mm」(en: Yesterday HH:mm / M/D HH:mm)。now 注入供测试钉日界;非法日期回退 '--:--' */
 export function messageTimeMs(ms: number, now: number = Date.now()): string {
   const d = new Date(ms);
@@ -325,11 +325,11 @@ export function messageTimeMs(ms: number, now: number = Date.now()): string {
  *  目录…」入口公共化退役(公共项目组件 Task C2:三消费点底部入口改开 ProjectCreateDialog,
  *  目录选择收编弹窗内三臂)——本单点连同胞类型一并摘除;daemon /workspace/locate 端点未动。 */
 
-/** rAF 迭代收敛器单点(2026-10-27 技术债轮 D54②:贴底追平×刻度跳转校正两份手写同口径循环收敛):
+/** rAF 迭代收敛器单点(技术债 D54②:贴底追平×刻度跳转校正两份手写同口径循环收敛):
  *  每帧 measure() 取偏差——|delta|≤eps 记一帧稳定(连续 2 帧即收口),否则 apply(delta) 并清稳定计数;
  *  150 帧封顶(content-visibility 水合级联 24 帧封顶实测残差 87px 的口径,两处原值同源);el 离开
  *  DOM 提前终止。消费面:chaseScrollBottom(贴底,eps=1)/ChatRail jump(跳转,eps=2) */
-/** 刷新转圈最短窗口(2026-11-03 用户裁定「全局刷新按钮都要转圈」):localhost 快照毫秒级即回,
+/** 刷新转圈最短窗口(「全局刷新按钮都要转圈」):localhost 快照毫秒级即回,
  *  refreshing true→false 同帧翻转 React 不重绘转圈帧=「刷新不转圈」体感;统一 ≥500ms 展示窗 */
 export function withMinSpin<T>(p: Promise<T>, ms = 500): Promise<T> {
   return Promise.all([p, new Promise<void>((resolve) => setTimeout(resolve, ms))]).then(([v]) => v);
@@ -354,7 +354,7 @@ export function rAFConverge(el: HTMLElement, measure: () => number, apply: (delt
   requestAnimationFrame(step);
 }
 
-/** 跳底迭代校正(2026-10-27):正文条目挂 content-visibility:auto,离屏只有估算高——一次
+/** 跳底迭代校正:正文条目挂 content-visibility:auto,离屏只有估算高——一次
  *  scrollTo(scrollHeight) 落点偏短,且滚动中条目陆续水合、高度继续增长,要连点多次才真贴底
  *  (用户实测「回到底部要点几次」)。按贴底差逐帧追平(迭代骨架=rAFConverge 单点);主对话与
  *  子智能体转录页两处回到底部钮共用 */
@@ -369,7 +369,7 @@ export function chaseScrollBottom(el: HTMLElement): void {
   );
 }
 
-/** @短写插入核心（D72-③ 收敛,2026-11-15）：composer caret 处插 `@base `+账本记账,内部拖入
+/** @短写插入核心（D72-③ 收敛）：composer caret 处插 `@base `+账本记账,内部拖入
  *  （onDropFile）与外部拖拽（onDropPaths）共用。base=短写文件名,value=账本值（绝对/相对路径,
  *  目录带尾斜杠内部标记）。pinCaret=rAF 钉光标到 token 后（内部拖入单插用,外部多路径不钉） */
 export function insertRefBase(
@@ -404,9 +404,9 @@ export function insertRefToken(
 }
 
 /** $/# 引用面板 pick 插入共用件（D85 收敛：键面 Enter/五处点击「sym+名 token 区间 splice+收
- *  面板」六份逐字核——insertRefPick 单点后六面同式：分隔符守卫（2026-11-05:锚位前贴芯片尾沿
+ *  面板」六份逐字核——insertRefPick 单点后六面同式：分隔符守卫（锚位前贴芯片尾沿
  *  无空白时补半角空格,否则 tokenizer (^|\s) 不识别=引用渲染成白文）、尾随空格即终态、名称
- *  显形（2026-11-20 用户裁定,发送期 expandRefNames 还原 id）。pinTo 缺席=键盘路（textarea 已
+ *  显形（发送期 expandRefNames 还原 id）。pinTo 缺席=键盘路（textarea 已
  *  焦点,不钉不focus）;在座=点击路 G14.211 光标钉插入 token 右沿） */
 export function insertRefPick(
   setText: (updater: (prev: string) => string) => void,
@@ -456,16 +456,16 @@ export function applyFilePick(
   return base;
 }
 
-/** 跳转定位行级蓝亮(2026-11-24 用户裁定推翻 11-08「跳转定位不加闪光」,同日二修口径):
+/** 跳转定位行级蓝亮(推翻「跳转定位不加闪光」旧裁定):
  *  跨页签跳转落点打 `.jump-hl` **整体蓝底**(非描边)3 秒——确认点击已生效+对应关系;
  *  ①点击被亮的行立即熄灭 ②重复点击触发点重新计时 ③**同一面板内同时只亮一行**
  *  (scope=落点最近的 .insight-tab 面板根;跨面板互不影响)。纯 DOM 类+登记表,不经 React
  *  状态(与既有 imperative scrollIntoView 定位同型);重渲染换节点=自然消失 */
 const jumpLit = new WeakMap<Element | Document, { el: Element; timer: number }>();
-/** 面板首行点亮(2026-11-24 用户裁定「点击顶部的后台任务/待办/计划书/团队任务等触发点也要高亮」):
+/** 面板首行点亮(「点击顶部的后台任务/待办/计划书/团队任务等触发点也要高亮」):
  *  顶栏计数钮开的是「无特定落点」的页签——点亮面板**第一行**作落点确认。页签体懒加载+数据
  *  异步到位,轮询可见 .sx-tabbody 至 2.5s 上限;无行面页签(diff/文件)轮询自然过期零副作用。
- *  后台任务特例(2026-11-25 用户报障「后台任务绑定错误,显示到了第一个」):顶栏计数语义=
+ *  后台任务特例(「后台任务绑定错误,显示到了第一个」):顶栏计数语义=
  *  **运行中**任务数,落点应绑运行中的那一行(多运行中取列表靠前=最近启动),无运行中才回落首行 */
 const PANEL_ROW_SELECTORS = '.tb-card, .tb-task-main, .todo-card, .mem-row, li[data-skill-id]';
 export function lightFirstPanelRow(type: string, deadline: number = performance.now() + 2500): void {
@@ -514,11 +514,11 @@ export function legacyWsName(slug: string): string {
   return slug.replace(/-[0-9a-f]{8}$/i, '').replace(/-/g, ' ');
 }
 
-/** 工作区行显名单点（原落 sidebar/project-menu-util,Q 类 tabs→sidebar 反向腿收敛 2026-12-08——
+/** 工作区行显名单点（原落 sidebar/project-menu-util,Q 类 tabs→sidebar 反向腿收敛——
  *  SunxBoardTab/sidebar 双域消费中性直连）：显示名别名优先,回 basename,再回 legacy 清洗 */
 export function wsName(row: { root?: string; slug: string; name?: string }): string {
   const alias = (row.name ?? '').trim();
-  if (alias !== '') return alias; // 显示名别名优先(2026-12-06 rename 面;无别名回 basename)
+  if (alias !== '') return alias; // 显示名别名优先(rename 面;无别名回 basename)
   if (row.root !== undefined && row.root !== '') {
     const base = pathBasename(row.root);
     if (base !== '') return base;
@@ -527,7 +527,7 @@ export function wsName(row: { root?: string; slug: string; name?: string }): str
 }
 
 
-/** 设置窗格跳转事件（2026-12-09 用户裁定「项目下拉框远程项目三个点加远程主机配置,点击跳转设置页」）：
+/** 设置窗格跳转事件（「项目下拉框远程项目三个点加远程主机配置,点击跳转设置页」）：
  *  ProjectSelect 行菜单「远程主机配置」等「任意层级直达设置窗格」场景——窗口事件解耦
  *  （AUTH_RESTORED_EVENT 先例），弹窗族/深层页面零 prop 钻透；App 壳监听后
  *  openSettingsPaneStable(detail)（'remote'=远程主机窗格,SettingsShell pane id 单点） */
@@ -538,7 +538,7 @@ export function openSettingsPane(pane: string): void {
 }
 
 
-/** Windows 宿主机绝对路径判据（2026-12-09 文件读面形状判机）：盘符（C:/ C:\）或 UNC（\…）——
+/** Windows 宿主机绝对路径判据（文件读面形状判机）：盘符（C:/ C:\）或 UNC（\…）——
  *  远程会话里该形态=宿主机（daemon 机器）绝对路径，直走本机读；POSIX /… 形态不算（远端/本机
  *  双可能，读面先会话设备 404 再回退本机） */
 export function isWinAbs(p: string): boolean {
@@ -546,8 +546,8 @@ export function isWinAbs(p: string): boolean {
 }
 
 /** 模型显示名(G12 二轮,自 EntryViews 中性外提——模型命名语汇归 util 叶):剥 provider 前缀
- *  ——'openai/gpt-5.2' → 'gpt-5.2'(id 全文留 title);空值回落「选择模型」(2026-12-14 用户裁定
- *  「去掉默认模型占位」:清单未加载/无选择即引导选择,不再显示「默认模型」) */
+ *  ——'openai/gpt-5.2' → 'gpt-5.2'(id 全文留 title);空值回落「选择模型」
+ *  （「去掉默认模型占位」:清单未加载/无选择即引导选择,不再显示「默认模型」） */
 export function baseModelName(id: string | undefined): string {
   if (id === undefined || id === '') return t('Select model', '选择模型');
   return pathBasename(id);

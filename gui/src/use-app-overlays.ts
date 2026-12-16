@@ -32,10 +32,10 @@ export function useAppOverlays(opts: {
 } {
   const { connInstance, connRef, openRoot, openSession, showOpError, setTabStates } = opts;
   const [settingsOpen, setSettingsOpen] = useState(false);
-  /** 定时任务主区层(2026-11-20):固定层覆盖主区,左侧菜单保持;Chat 不卸载——点会话/新建/
+  /** 定时任务主区层:固定层覆盖主区,左侧菜单保持;Chat 不卸载——点会话/新建/
    *  记录打开会话即关层,回到既有会话链 */
   const [schedulesMain, setSchedulesMain] = useState(false);
-  /** 定时任务搜索跳转落点(2026-11-21):非空=任务页开席即定位该卡;手动开页/退出即清 */
+  /** 定时任务搜索跳转落点:非空=任务页开席即定位该卡;手动开页/退出即清 */
   const [scheduleFocus, setScheduleFocus] = useState<string | null>(null);
   /** 设置落点面板请求(托盘「快捷键」直达;关设置即清,侧栏再开仍落「通用」) */
   const [settingsPane, setSettingsPane] = useState<{ readonly id: string; readonly row?: string } | undefined>(undefined);
@@ -92,7 +92,7 @@ export function useAppOverlays(opts: {
 
   /** 记录 → 会话(定时任务 Task 11):关层 + 既有 newSession+attach 打开链(daemon 在座会收编/复用),
    *  root 取 attach 应答真根、缺省回退记录行根;失败经 showOpError 上屏。
-   *  2026-11-21:SUNX 目标记录走 attachSunx(容器域 journal 与普通工作区 attach 不同链)。
+   *  SUNX 目标记录走 attachSunx(容器域 journal 与普通工作区 attach 不同链)。
    *  openSession 每渲染换身份——经 ref 取最新(跳板同形,回调身份恒稳) */
   const openSessionRef = useRef(openSession);
   openSessionRef.current = openSession;

@@ -6,7 +6,7 @@ import { applyBoardEvent, applyDelegation, applyTeamMemberEvent, applyTeamNameEv
 import { applyAgentEvent, sealOrphanAgentRuns, type AgentActivities } from './tabs/agent-activity';
 
 /**
- * 板播种窗 hook(2026-10-27 技术债轮 D53 批F 自 App.tsx 外提,行为零变化):
+ * 板播种窗 hook(技术债 D53 批F 自 App.tsx 外提,行为零变化):
  * G6 seq 门——播种窗(快照在途)内 board/delegation 帧缓冲(与 Chat pendingRef 同构 {seq,e}[]),
  * onSeeded 整替快照板后按 lastSeq 过滤重放(窗内增量不再被整替吞掉,丢一帧增量竞态根除);
  * 窗由 Chat reseed 生命周期驱动(openSession/onReset/onResetSession 三处重开,窗内残留帧属
@@ -16,7 +16,7 @@ import { applyAgentEvent, sealOrphanAgentRuns, type AgentActivities } from './ta
 /**
  * 在飞执行体标签并集（快照 team.busy ∪ 快照 subagents）：悬空 run 封口的 busy 集合单点。
  * spawn/后台任务子代不在成员名册（设计如此），只按 team.busy 会把仍在飞行的同步子智能体
- * 误封「已停止」（2026-11-27 用户报障根因）。
+ * 误封「已停止」（根因）。
  */
 export function inFlightAgentNames(
   team: ReadonlyArray<{ name: string; busy: boolean }>,
@@ -36,7 +36,7 @@ interface BoardSeedDeps {
   /** 已收到至少一次快照 team 段——水合在此之前不封(防刷新中途误封在飞流) */
   readonly busyTeamReadyRef: MutableRefObject<boolean>;
   /** 快照 status 权威:true=会话在飞。在飞会话不封悬空轮——同步 spawn 子代必然随父轮在飞，
-   *  父轮未收口前任何「未收口 run」都只能是在飞而非悬空（2026-11-27 报障守门） */
+   *  父轮未收口前任何「未收口 run」都只能是在飞而非悬空（报障守门） */
   readonly sessionLiveRef: MutableRefObject<boolean>;
 }
 
@@ -115,7 +115,7 @@ export function useBoardSeed(deps: BoardSeedDeps): {
       }
     }
     // 在飞权威=team.busy ∪ 快照 subagents（spawn/后台任务子代不在成员名册——只按 busy 名册封，
-    //  同步派发的在飞子代会被误封「已停止」，2026-11-27 用户报障根因）
+    //  同步派发的在飞子代会被误封「已停止」，根因）
     const busy = inFlightAgentNames(nextTeam, snap.subagents);
     busyTeamRef.current = busy;
     busyTeamReadyRef.current = true;

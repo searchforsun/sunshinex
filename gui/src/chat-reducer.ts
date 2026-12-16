@@ -27,10 +27,10 @@ export interface ChatEntry {
   key: string;
   kind: 'user' | 'assistant' | 'tool' | 'notice' | 'error' | 'thinking' | 'run';
   md: string;
-  /** 随行图片附件(dataURL):user=气泡附件条;tool=工具结果图片(2026-10-26 插件体系图片通道,
+  /** 随行图片附件(dataURL):user=气泡附件条;tool=工具结果图片(插件体系图片通道,
    *  tool-result 事件 payload.images 原位落条——ToolEntry 缩略行数据源) */
   images?: string[];
-  /** user:跨 Sunx 消息来源(2026-11-26;内核条目直映)——气泡上方归因行(SunxIcon+名称+点击跳转
+  /** user:跨 Sunx 消息来源(内核条目直映)——气泡上方归因行(SunxIcon+名称+点击跳转
    *  发送方实例)数据源;display 侧剥 `[fromSunx: …] ` 前缀,归因走本字段渲染。runSeq=发送方轮次锚
    *  (点击归因行定位到发送方会话的该轮;缺席=只打开会话) */
   fromSunx?: { id: string; name: string; runSeq?: number; kind?: 'sunx' | 'group' };
@@ -67,19 +67,19 @@ export interface ChatEntry {
   /** run 专用(bg-wake 批F spec §6):直接前驱唤醒 notice 的引用——映射期配对挂载
    *  (notice 本身 isQuietNotice 跳过不显示,引用转挂后继 run 行前缀;中间隔未跳过条目即作废) */
   wake?: WakeRef[];
-  /** run 专用(2026-11-15 sunx P2 Task 3,fix round 2 显示接线):直接前驱定时唤醒 notice 的 schedule
+  /** run 专用(sunx P2 Task 3,fix round 2 显示接线):直接前驱定时唤醒 notice 的 schedule
    *  标记——映射期同族挂载(与 wake 并立两词汇零交集;显示前缀「定时唤醒」整行静态无点击) */
   schedule?: true;
-  /** run 专用(2026-11-16 用户实测「重启自动唤醒也要和后台任务唤醒一样显示」):直接前驱 restored
+  /** run 专用(「重启自动唤醒也要和后台任务唤醒一样显示」):直接前驱 restored
    *  notice 的标记——映射期同族挂载(显示前缀「中断自动唤醒」整行静态无点击,与 schedule 同族) */
   restored?: true;
   /** G14.100 run 专用:本轮 git 变动增量(轮尾汇总条;撤销面按 path 寻址) */
   changes?: Array<{ path: string; status: string; added: number | null; deleted: number | null; newLines?: number }>;
-  /** 轮次 checkpoint(2026-11-10):run-open 条目 seq(端点寻址键,与 key `k<seq>` 同源)与
+  /** 轮次 checkpoint:run-open 条目 seq(端点寻址键,与 key `k<seq>` 同源)与
    *  路径级前像/后像——本轮 diff 页签(冻结内容)与 checkpoint 撤销(staleness 闸门)数据面 */
   runSeq?: number;
   turn?: TurnFileChange[];
-  /** 轮次产物(2026-11-12 spec §4):非代码交付物,runmeta.artifacts 直映——轮尾产物卡数据面 */
+  /** 轮次产物(spec §4):非代码交付物,runmeta.artifacts 直映——轮尾产物卡数据面 */
   artifacts?: Artifact[];
 }
 
@@ -111,20 +111,20 @@ export interface ChatState {
   /** 种子代次(reseed 恒换新值):与 structureVersion 并用作派生 memo 依赖,防 sv 等值碰撞
    *  漏检重置——seed 恒置 1,旧态 sv=1 时 reseed 后原始类型依赖按不等比较不触发重算 */
   seedGen: number;
-  /** 2026-10-26 三期历史链:尾窗播种元数据——hasMore=true 时后台加载链逐页 prepend 补老;
+  /** 三期历史链:尾窗播种元数据——hasMore=true 时后台加载链逐页 prepend 补老;
    *  complete=头部已到;failed=连续重试败(指示器可点重试)。undefined=旧 daemon(无分页) */
   history?: { total: number; oldestSeq: number; hasMore: boolean; complete: boolean; failed?: boolean };
-  /** 快照种子指纹(2026-11-16 流畅轮,勿消费——reseed 专用):seedChatFromSnapshot 按
+  /** 快照种子指纹(勿消费——reseed 专用):seedChatFromSnapshot 按
    *  消息集算(条数/首尾 seq/流式游标/md 总长)。重挂载走 chatMem 缓存直渲后,reseed 快照
    *  落定与此值同判:同=快照与缓存转录同源,免整替(零重渲零重解析,切回已看过的会话不再白屏);
    *  异=后台确有新内容,换新。仅 seedChatFromSnapshot 写入,live 归约随 spread 透传 */
   seedSig?: string;
-  /** chatMem 座别(2026-11-16 流畅轮,勿消费):Chat 卸载写回缓存时随写当前 sessionId——
+  /** chatMem 座别(勿消费):Chat 卸载写回缓存时随写当前 sessionId——
    *  journal 键在 daemon 侧恒同一会话(同 journal=同对话),但 attach 未收编时换座壳 id 会换;
    *  reseed sig-skip 须同座才免整替(同 journal 键+同快照+异座=异常形态,保守换新防跨座串显,
    *  App.test key 隔离锚)。live 归约随 spread 透传,seed 不写(换新即待本座写回) */
   memSeat?: string;
-  /** 渲染窗口宽(2026-11-17 用户裁定「已在内存切回不要重分段」,勿消费——纯视图域):Chat 卸载
+  /** 渲染窗口宽(「已在内存切回不要重分段」,勿消费——纯视图域):Chat 卸载
    *  随 chatMem 写回 MessageList 的 visibleCount 终值,重挂注入 initialRenderWindow——切回驻留
    *  会话窗口原样恢复,免从入口窗重爬。reducer 零读写(live 归约随 spread 透传,seed 不写) */
   renderWindow?: number;
@@ -151,9 +151,9 @@ export interface SnapshotTranscriptEntry {
   /** notice:后台任务唤醒引用(bg-wake 批F spec §5.1;内核条目原生随档——快照=内核条目直序列化,
    *  显示归 run 行前缀,本条不显示) */
   wake?: WakeRef[];
-  /** notice:定时唤醒标记(2026-11-15 sunx P2 Task 3;内核条目原生随档,显示归 run 行前缀) */
+  /** notice:定时唤醒标记(sunx P2 Task 3;内核条目原生随档,显示归 run 行前缀) */
   schedule?: boolean;
-  /** user:跨 Sunx 消息来源(2026-11-26;内核条目直序列化——快照/回放同字段;runSeq=发送方轮次锚) */
+  /** user:跨 Sunx 消息来源(内核条目直序列化——快照/回放同字段;runSeq=发送方轮次锚) */
   fromSunx?: { id: string; name: string; runSeq?: number; kind?: 'sunx' | 'group' };
   meta?: {
     seconds?: number;
@@ -169,7 +169,7 @@ export interface SnapshotTranscriptEntry {
     stopped?: boolean;
     changes?: Array<{ path: string; status: string; added: number | null; deleted: number | null; newLines?: number }>;
     turn?: TurnFileChange[];
-    /** 轮次产物(2026-11-12 spec §4;Task 9 遗留类型面收口——运行时经 cast 透传,声明补齐即类型不滞后) */
+    /** 轮次产物(spec §4;Task 9 遗留类型面收口——运行时经 cast 透传,声明补齐即类型不滞后) */
     artifacts?: Artifact[];
   };
 }
@@ -178,7 +178,7 @@ export interface SnapshotTranscriptEntry {
  *  只换变动的末段条目,未变行引用身份保持(渲染面 memo 不破) */
 const viewCache = new WeakMap<KernelEntry, { sig: string; view: ChatEntry }>();
 
-/** 映射级缓存(2026-10-26 性能轮,长会话流式主热收口):并行数组逐位复用——全量条目每帧跑
+/** 映射级缓存(长会话流式主热收口):并行数组逐位复用——全量条目每帧跑
  *  sig 串构造+WeakMap 探测+密集数组分配在长会话下是持续 GC 压力源。三级:①同内核态(纯统计帧)
  *  零重算直返;②引用逐位对比(指针比较,零分配)未变位直取上次产物,仅变更位走单条映射;
  *  ③结构变化(增删/播种)全量。notice 过滤以 null 占位保持 kernel↔mapped 对位。键=KernelState(每会话独立态) */
@@ -196,8 +196,8 @@ let seedGenCounter = 0;
 
 /** G14.90/G14.106 显示过滤:P10 起裁定单点在内核(isQuietNotice),TUI/GUI 同源——本模块只消费 */
 /** 记忆/技能收口旁路通知（`[memory] saved|updated: …` / `[skills] learned|updated: …`）。
- *  显示位置规则（2026-11-25 用户裁定「不要一直拖到尾部,就原地显示;流式输出最终正文不要隔断
- *  而已」——取代 2026-11-19「轮尾统一落列」）:只在与正文流相邻时暂存——通知落在正文流末尾
+ *  显示位置规则（「不要一直拖到尾部,就原地显示;流式输出最终正文不要隔断
+ *  而已」——取代旧「轮尾统一落列」裁定）:只在与正文流相邻时暂存——通知落在正文流末尾
  *  （下一工具行/轮边界前），正文不夹断;其余位置（工具行走廊里 mem/skill 工具旁产生）**原地**落列，
  *  与生成位置一致。链与日志不动 */
 function isAmbientSinkNotice(md: string): boolean {
@@ -207,7 +207,7 @@ function isAmbientSinkNotice(md: string): boolean {
  *  run meta→view 字段(steps=runSteps 优先「本轮」口径)+open run 注入基线;delegation 已被内核滤除 */
 function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: number } | undefined): ChatEntry {
   {
-    // 语言入 sig(2026-11-04 裁定「固定提示随 GUI 语言渲染」):切语言后 sig 失配即重算 md 翻面
+    // 语言入 sig(「固定提示随 GUI 语言渲染」):切语言后 sig 失配即重算 md 翻面
     const sig = `${open ? 'o' : '-'}|${e.kind === 'run' && base !== undefined ? 'b' : '-'}|${getLanguage()}`;
     const hit = viewCache.get(e);
     if (hit !== undefined && hit.sig === sig) {
@@ -215,7 +215,7 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
     }
     // P11 渲染中立条目:user md 内核写面恒裸文(v3),直透零归一(与 TUI restore 同向);error 补
     // `Error: ` 前缀(前缀归渲染面——与 TUI live/restore 同形)
-    // 固定头渲染面本地化(2026-11-04 裁定细化):notice 固定回执/告警头按模式表映射
+    // 固定头渲染面本地化:notice 固定回执/告警头按模式表映射
     // (i18n-notice——动态内容捕获组透传);error 固定告警头 `Error: ` 随 GUI 语言
     const md = e.kind === 'notice' ? localizeNotice(e.md) : e.kind === 'error' ? `${t('Error', '错误')}: ${e.md}` : e.md;
     const view: ChatEntry = {
@@ -267,7 +267,7 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
 const wakeViewCache = new WeakMap<KernelEntry, { wake: WakeRef[] | undefined; schedule: true | undefined; restored: true | undefined; base: ChatEntry; view: ChatEntry }>();
 
 function mapEntries(k: KernelState, runBases: Record<number, { steps: number; tokens: number }>): ChatEntry[] {
-  // 语言入缓存键域(2026-11-04 裁定「固定提示随 GUI 语言渲染」):切语言后 ①② 级复用失效全量
+  // 语言入缓存键域(「固定提示随 GUI 语言渲染」):切语言后 ①② 级复用失效全量
   // 重算翻面——未变位直取上次产物仅在语言不变时成立(否则旧语言视图跨切换复活)
   const lang = getLanguage();
   const hit = mapCache.get(k);
@@ -281,8 +281,8 @@ function mapEntries(k: KernelState, runBases: Record<number, { steps: number; to
   let pendingWake: WakeRef[] | undefined;
   let pendingSchedule: true | undefined;
   let pendingRestored: true | undefined;
-  /** 沉淀系统通知缓冲(2026-11-19 起):**只**在贴着正文流时暂存——正文不夹断、通知落到文流末尾;
-   *  其余位置(工具行/思考行旁产生的记忆·技能收口)原地落列(2026-11-25 用户裁定「不要一直拖到
+  /** 沉淀系统通知缓冲:**只**在贴着正文流时暂存——正文不夹断、通知落到文流末尾;
+   *  其余位置(工具行/思考行旁产生的记忆·技能收口)原地落列(「不要一直拖到
    *  尾部,就原地显示;流式输出最终正文不要隔断而已」) */
   let pendingSink: ChatEntry[] = [];
   for (let i = 0; i < k.entries.length; i += 1) {
@@ -306,7 +306,7 @@ function mapEntries(k: KernelState, runBases: Record<number, { steps: number; to
     if (e.kind === 'notice' && isQuietNotice(e.md)) {
       if (e.wake !== undefined) pendingWake = e.wake; // 唤醒引用暂存(本条照旧不显示)
       if (e.schedule === true) pendingSchedule = true; // 定时唤醒标记暂存(同族)
-      if (e.restored === true) pendingRestored = true; // 重启自动唤醒标记暂存(2026-11-16 同族)
+      if (e.restored === true) pendingRestored = true; // 重启自动唤醒标记暂存(同族)
       continue;
     }
     // ②部分变更帧:未变位(内核条目引用相等⇒派生标相等——不可变条目)直取上次产物
@@ -346,7 +346,7 @@ function mapEntries(k: KernelState, runBases: Record<number, { steps: number; to
     pendingSchedule = undefined;
     pendingRestored = undefined;
   }
-  // 轮末产物跨轮声明遮蔽(2026-11-16 用户裁定「主动注册的应该大于解析出来的」):编排/委派流里
+  // 轮末产物跨轮声明遮蔽(「主动注册的应该大于解析出来的」):编排/委派流里
   // 落盘轮(subagent/编排早轮)的自动卡与声明轮的显式卡同 key 并存——内核单轮 drain 遮蔽
   // (collector 声明遮蔽同键推导)管不到跨轮,投影层会话级补遮:同 key 存在任一轮的声明版
   // (source='tool')时,其他轮的同 key 自动卡自卡区隐去,声明版只在声明轮显示;无声明版不动
@@ -384,7 +384,7 @@ const mergedThinkingCache = new WeakMap<ChatEntry, { parts: readonly ChatEntry[]
  *  ——视图上一段思考被拦腰切成两行。思考段之间只隔旁白(无工具/正文)必属同一思考流(新思考段只在
  *  工具调用之后出现),故合并为一行(正文直接拼接——截断点在句中;秒数相加;键取首段保持稳定),
  *  被夹的旁白顺移到合并行之后。无合并时原数组原样返回 */
-/** 无收尾标记的 run(daemon 重启/应用被杀中断)标停止(2026-11-18 用户实测「第一个被中断的没有
+/** 无收尾标记的 run(daemon 重启/应用被杀中断)标停止(「第一个被中断的没有
  *  正确显示已中断」「折叠时错误显示复制分叉行」):settlement runmeta 恒带 endedTs,缺 endedTs
  *  即未收口。仅 idle 快照调用(在途轮不标);kernel 条目与本投影视图同改,后续 mapEntries 不复活 */
 export function markDanglingRunsStopped(s: ChatState): ChatState {
@@ -413,7 +413,7 @@ export function mergeSplitThinking(list: ChatEntry[]): ChatEntry[] {
     for (;;) {
       let k = j;
       while (k < list.length && list[k]!.kind === 'notice') k += 1;
-      // 零间隔相邻也算同一思考流（2026-11-21 修）：旁白夹缝不再是合并的必要条件（新思考段只在
+      // 零间隔相邻也算同一思考流：旁白夹缝不再是合并的必要条件（新思考段只在
       // 工具调用后出现，相邻 thinking 间无工具/正文必属同一思考流）；下一条非 thinking 即断
       if (k >= list.length || list[k]!.kind !== 'thinking') break;
       for (let n = j; n < k; n += 1) notices.push(list[n]!);
@@ -463,7 +463,7 @@ export function seedChatFromSnapshot(
 ): ChatState {
   // P10:status 读内核游标(openRun>=0 即 running)——快照 status 参数退役
   const status: ChatState['status'] = cursors.openRun >= 0 ? 'running' : 'idle';
-  // 种子指纹(2026-11-16 流畅轮,见 ChatState.seedSig 注):条数/首尾 seq/游标/md 总长——
+  // 种子指纹(见 ChatState.seedSig 注):条数/首尾 seq/游标/md 总长——
   // 后台追加/清档任一变化均翻指纹;O(n) 单趟字符计数,快照已解码,代价可忽略
   let mdLen = 0;
   for (const m of messages) mdLen += m.md.length;
@@ -489,7 +489,7 @@ export function seedChatFromSnapshot(
   return { ...seeded, entries: mapEntries(seeded.k, seeded.runBases) };
 }
 
-/** 2026-10-26 三期历史链:头部插入更早条目(后台补全页)——seq 游标闭合(页内 seq 均小于现存
+/** 三期历史链:头部插入更早条目(后台补全页)——seq 游标闭合(页内 seq 均小于现存
  *  最旧),流式尾部(openRun/openSeg 引用尾部 seq)无扰;空页仅更新 history 元数据(引用相等,
  *  加载链以 history 变更驱动)。头部插入走 mapCache 全量重映射路径(页级频率可接受) */
 export function prependSeed(
@@ -580,7 +580,7 @@ export function applyChatEvent(s: ChatState, e: SessionEvent): ChatState {
   return applySubagentChatEvent(s, e);
 }
 
-/** 工具结果图片附带(2026-10-26 插件体系图片通道 GUI 面):daemon tool-result 事件 payload.images
+/** 工具结果图片附带(插件体系图片通道 GUI 面):daemon tool-result 事件 payload.images
  *  (dataURL 数组,仅非空携带)内核不承载——内核投影全仓同源(TUI/journal/快照回放不随动,工具图
  *  回放属后续范围),落条属 GUI 显示面语义,故在内核归约后认领其本次落位的 tool 条目原位补图。
  *  认领=引用差分:tool-result 一帧恰换/增一个 tool kind 条目(封段只动 thinking/assistant/run;

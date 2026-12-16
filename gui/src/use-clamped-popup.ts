@@ -21,7 +21,7 @@ export function clampedPopupShift(left: number, right: number, boundsLeft: numbe
 }
 
 /**
- * 底部弹层(权限/上下文/模型)展开期动态收口（2026-12-11 用户裁定「不是调整覆盖关系,
+ * 底部弹层(权限/上下文/模型)展开期动态收口（「不是调整覆盖关系,
  * 而是动态调整左右位置和宽度」）：
  * - 可用边界 = 弹层最近的 .sx-main / .sx-schedules-layer（定时任务覆盖层独立；缺省回退视口）；
  * - 宽度 = min(CSS 首选宽, 可用宽 - 两侧留白)，锚定侧不动，再按左右越界平移收回；

@@ -50,7 +50,7 @@ export function currentChoiceOf(choices: ReadonlyArray<ModelMenuChoice>, current
 }
 
 /**
- * 模型菜单（2026-12-11 用户裁定「顶部固定筛选框+右侧模型管理入口；下面按 provider 分组、
+ * 模型菜单（「顶部固定筛选框+右侧模型管理入口；下面按 provider 分组、
  * provider 作组头；展开时默认定位到选中的模型」）：
  * - 顶部固定：搜索框（全局匹配 provider / 模型 id）+ 模型管理图标（打开设置「模型与提供方」）；
  * - 单列按 provider 分段保序（源序 × 模型序），组头吸顶；
@@ -80,7 +80,7 @@ export function ModelMenu({
   onEffort: (e: string) => void;
   /** 管理模型入口点击后的宿主收口（关弹层等；设置跳转由组件内窗口事件单点触发） */
   onManage?: () => void;
-  /** 筛选框下侧固定行（2026-12-11 用户裁定「sunx 群聊的模型框换成分组的，只不过筛选框下侧
+  /** 筛选框下侧固定行（「sunx 群聊的模型框换成分组的，只不过筛选框下侧
    *  固定一个跟随成员的选项」）：不参与搜索过滤、不随列表滚动，恒显；active=当前生效（✓） */
   leading?: { label: string; active: boolean; onPick: () => void };
   /** 附加类（定时任务配置页用独立选择器做外点收） */

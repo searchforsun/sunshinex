@@ -1,12 +1,12 @@
 /** 思考强度档位(G14.14 共享):滑动块七档与 daemon effort 白名单(EFFORT_ORDER)一一对应。
- *  2026-12-14 用户裁定:全序七档上滑杆(minimal/xhigh 本就是兼容端点的适配档)——底部=none
+ *  全序七档上滑杆(minimal/xhigh 本就是兼容端点的适配档)——底部=none
  *  (reasoning_effort:"none",端点真关思考,不支持时适配器逐档回退) */
 export const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 import type { CSSProperties } from 'react';
 import { t } from './i18n';
 
 /** 档位显示名（协议值恒发英文——daemon effort 白名单;此处只管显示面）。
- *  2026-12-14 用户裁定「关闭/最低/低/中/高/超高/最高,不要极简这类量词」 */
+ *  「关闭/最低/低/中/高/超高/最高,不要极简这类量词」 */
 export const EFFORT_LABELS: Record<(typeof EFFORTS)[number], { en: string; zh: string }> = {
   none: { en: 'Off', zh: '关闭' },
   minimal: { en: 'Minimal', zh: '最低' },
@@ -24,7 +24,7 @@ export function effortLabel(v: string): string {
 }
 
 /** 思考强度滑动块(G14.14 共享):欢迎页/会话菜单同一渲染——原生 range + 当值/两端刻度。
- *  2026-10-23:--fill 内联填充比例,轨道/滑钮改显式主题变量绘制(原生 accent-color 的
+ *  --fill 内联填充比例,轨道/滑钮改显式主题变量绘制(原生 accent-color 的
  *  未填充段不受主题变量控制,亮色下发黑——用户实测病) */
 export function EffortSlider({ value, onChange }: { value: string; onChange: (v: string) => void }): JSX.Element {
   const idx = Math.max(0, EFFORTS.indexOf(value as (typeof EFFORTS)[number]));

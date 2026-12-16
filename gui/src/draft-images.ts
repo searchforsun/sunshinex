@@ -1,5 +1,5 @@
 /**
- * 会话草稿图持久化（2026-10-26 图片功能，用户裁定「发送前应放到草稿中，和队列一样」）：
+ * 会话草稿图持久化（图片功能，「发送前应放到草稿中，和队列一样」）：
  * 待发图片按会话键（journalId 稳定身份）落 IndexedDB——切换会话/重启回来不丢。选 IndexedDB 而非
  * localStorage：dataURL 体量（8 张压缩图可达数 MB）会击穿 localStorage 5MB 配额；业界形态同位
  * （ChatGPT/Claude/Cursor 的附件均为会话草稿态、随消息发出即清）。

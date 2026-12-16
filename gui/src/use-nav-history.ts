@@ -5,7 +5,7 @@ import type { NavControls, NavHistory, NavLoc } from './nav-history';
 import { onShortcut } from './shortcuts/dispatch';
 
 /**
- * 应用级导航历史 hook(2026-10-27 技术债轮 D53 批D 自 App.tsx 外提,行为零变化):
+ * 应用级导航历史 hook(技术债 D53 批D 自 App.tsx 外提,行为零变化):
  * 记录(recordNav)+ 回放(navBack/navForward)+ 控制面 + Alt+←/→ 键面。回放期 navLock
  * 抑制记录(回放复用 openSession 本体,不锁即回放被当新导航记二次);回调动词挂 ref
  * (每渲染刷新,零过期闭包)。落点动词由宿主注入——welcome 位=壳层清场(leaveToWelcome)、
@@ -72,7 +72,7 @@ export function useNavHistory(deps: NavHistoryDeps): AppNavHistory {
     () => ({ canBack: nav.idx > 0, canForward: nav.idx < nav.stack.length - 1, back: navBack, forward: navForward }),
     [nav, navBack, navForward],
   );
-  /** Alt+←/→(浏览器惯例):2026-11-25 注册表轮移集中分发器(bus 订阅,键面匹配在 dispatch.ts)。
+  /** Alt+←/→(浏览器惯例):注册表轮移集中分发器(bus 订阅,键面匹配在 dispatch.ts)。
    *  canBack/canForward 不满足回 false 放行(分发器不拦——浏览器态原生历史导航不受牵连);
    *  设置/定时覆盖层挂起由 App 落旗分发器统一(此处 settingsOpen 守卫保留为双保险) */
   useEffect(() => {

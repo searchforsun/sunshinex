@@ -139,7 +139,7 @@ export function useAppExpose(opts: {
   onExposeGateDismiss(): void;
   onExposeEnable(): void;
   onExposeDisable(): void;
-  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式） */
+  /** 自定义域名隧道主机名（undefined=快速隧道模式） */
   exposeCustomHost: string | undefined;
   /** 已保存的命名隧道 token 回显（眼睛切换显示） */
   exposeCustomToken: string | undefined;
@@ -153,10 +153,10 @@ export function useAppExpose(opts: {
   const { connRef, connState } = opts;
   const [exposeState, setExposeState] = useState<ExposeViewState>({ status: 'off' });
   const [exposeToken, setExposeToken] = useState<string | undefined>(undefined);
-  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——status 应答/状态帧双源同步，
+  /** 自定义域名隧道主机名（undefined=快速隧道模式）——status 应答/状态帧双源同步，
    *  弹窗配置面回显与保存回调消费 */
   const [exposeCustomHost, setExposeCustomHost] = useState<string | undefined>(undefined);
-  /** 已保存的命名隧道 token 回显（2026-12-02 用户裁定「token 支持回显+眼睛显示」）——仅 status
+  /** 已保存的命名隧道 token 回显（「token 支持回显+眼睛显示」）——仅 status
    *  应答/config 应答携带（auth 端点专属；WS 帧不传敏感值不入此态） */
   const [exposeCustomToken, setExposeCustomToken] = useState<string | undefined>(undefined);
   /** 命名隧道启用开关（customHost 在场时有值；false=配置保留但停用走临时链接） */
@@ -167,7 +167,7 @@ export function useAppExpose(opts: {
    *  ?tk= exchange 成功即时补置真（首次带票进入档，早于标记落盘的读点）——真则 ProjectMenu 手机
    *  图标钮不渲染（手机端不再暴露「再开一条隧道」的入口，入口自隐） */
   const [exposeHidden, setExposeHidden] = useState(() => exposeMarkerPresent());
-  /** 手机档连接过程门（反馈轮 2026-12-01 参考稿，自 exposeEntering 一行 overlay 演进为四步进度面）：
+  /** 手机档连接过程门（反馈轮，自 exposeEntering 一行 overlay 演进为四步进度面）：
    *  null=门不在座；step 0..3（连接中转服务/设备鉴权/等待桌面端配对/同步工作区）+ status
    *  active/ready/failed。三条进入路径——①?tk= 首次进入（exchange 序列驱动步 0→1→2）；
    *  ②配对推进（WS open 驱动步 2→3）；③手机档掉线重连（曾连接后 connState≠open，重连模式门
@@ -212,7 +212,7 @@ export function useAppExpose(opts: {
     setExposeState(snapshot);
     if (snapshot.status !== 'running') applyExposeToken(undefined);
   }, [applyExposeToken]);
-  /** 手机连接态落态单点（反馈轮 2026-11-30「显示手机是否连接」）：帧面/status 应答双源共用——
+  /** 手机连接态落态单点（反馈轮「显示手机是否连接」）：帧面/status 应答双源共用——
    *  undefined（旧 daemon 无此字段/降级）不改现值 */
   const applyExposeConnected = useCallback((phoneConnected: boolean | undefined): void => {
     if (typeof phoneConnected !== 'boolean') return;
@@ -255,7 +255,7 @@ export function useAppExpose(opts: {
     if (snapshot === null || typeof snapshot.status !== 'string') return;
     setExposeState(snapshot);
     applyExposeConnected(phoneConnected);
-    // 自定义域名主机名随帧同步（2026-12-02 config 端点后 setCustomDomain 重广播——弹窗配置面即时回显）；
+    // 自定义域名主机名随帧同步（config 端点后 setCustomDomain 重广播——弹窗配置面即时回显）；
     // 帧快照含启用开关位；token 不随帧（敏感值仅 auth 端点 status/config 应答携带）
     setExposeCustomHost(typeof snapshot.customHost === 'string' && snapshot.customHost !== '' ? snapshot.customHost : undefined);
     setExposeCustomEnabled(typeof snapshot.customEnabled === 'boolean' ? snapshot.customEnabled : undefined);
@@ -280,7 +280,7 @@ export function useAppExpose(opts: {
    *  WS open 后由 connState effect 推进）；401=步 1 失败「链接已失效」（不给重试——旧链接已死，
    *  须桌面端刷新链接后重扫）；网络败=步 0 失败可重试。失败不清参不标记（本机模式照常进入，
    *  失败可见于留存的 ?tk=）。
-   *  —— 门面分态失败形态（2026-12-01 用户反馈「不要统一显示成连接失败，也不一定是红色」）：
+   *  —— 门面分态失败形态（「不要统一显示成连接失败，也不一定是红色」）：
    *  被其他设备接管=info 色调+「重新连接」（重换票即夺回单消费槽）；链接换发=info+无钮（须
    *  桌面端重扫）；网络/超时=error+探活重入；票据失效=error+无钮。tk 另留 sessionStorage
    *  （会话内专用——地址栏清参防分享泄露，留存票供被接管后重新 exchange） */
@@ -330,7 +330,7 @@ export function useAppExpose(opts: {
   }, []);
   /** exchange 序列本体（?tk= 挂载进入与被接管后的「重新连接」共用单点）：
    *  reloadAfter=true（4001 被踢接管重连）：旧 WS 已进 closed 终态，换票 200 拿回新 cookie 后
-   *  就地 reopenEvents 重建 WS（2026-12-02 平滑过渡——不再整页 reload）；false（首次 ?tk= 进入）：
+   *  就地 reopenEvents 重建 WS（平滑过渡——不再整页 reload）；false（首次 ?tk= 进入）：
    *  落标记+留存票+清参 → 步 2 等待 WS open */
   const runExposeGateExchange = useCallback((tk: string, reloadAfter = false): void => {
     exposeGateModeRef.current = 'tk';
@@ -362,7 +362,7 @@ export function useAppExpose(opts: {
         // 隐私档:标记/留存票缺席仅弱化对应提示与重连面
       }
       if (reloadAfter) {
-        // 2026-12-02 重连平滑过渡：换票 200 新 cookie 已落，就地重开事件流（reopenEvents）即可回到
+        // 重连平滑过渡：换票 200 新 cookie 已落，就地重开事件流（reopenEvents）即可回到
         // open——不再整页 reload（隧道下重拉整个 SPA=数秒白屏，用户实测「重新连接卡一下」）。
         // 门面滑回步 2（等待配对）→ WS open 由 connState effect 推进步 3，全程无白屏无闪断。
         setExposeKicked(false);
@@ -411,7 +411,7 @@ export function useAppExpose(opts: {
       setExposeGate((g) => (g === null ? { step: 2, status: 'active' } : g));
     }
   }, [connState]);
-  /** 门内同步步（步 3）：真等待（2026-12-01 用户反馈「伪加载」根修）——先派发 AUTH_RESTORED_EVENT
+  /** 门内同步步（步 3）：真等待（「伪加载」根修）——先派发 AUTH_RESTORED_EVENT
    *  （ProjectMenu 整组重拉左栏：分组/最近会话/SUNX/通道的首拉 401 自愈）+设置/外观重拉计数 +1，
    *  再实拉 settings/workspaces/recentSessions 三端点（与左栏重拉同源并发，应答落定=数据真的到
    *  手才放行——门收时左栏内容已在座）；best-effort（allSettled 不拒，端点失败不锁死入口）；
@@ -553,7 +553,7 @@ export function useAppExpose(opts: {
       }
     })();
   }, [applyExposeSnapshot]);
-  /** 自定义域名隧道配置保存（2026-12-02）：POST /expose/config {host, token}——host 空串=清除
+  /** 自定义域名隧道配置保存：POST /expose/config {host, token}——host 空串=清除
    *  回快速隧道。返回 null=成功；字符串=服务端 400 文案（弹窗配置面行内展示）。配置不 kill 在跑
    *  进程——生效走下一次 enable（刷新链接/开启），应答快照即重广播面 */
   const onExposeConfigure = useCallback(async (host: string, token: string): Promise<string | null> => {
@@ -577,7 +577,7 @@ export function useAppExpose(opts: {
       return 'Network error';
     }
   }, [applyExposeSnapshot]);
-  /** 命名隧道启用开关（2026-12-02 用户裁定「开关二次确认,切完刷新连接」）：POST /expose/config
+  /** 命名隧道启用开关（「开关二次确认,切完刷新连接」）：POST /expose/config
    *  {enabled}——宿主确认后调用，本回调只落状态位；刷新连接（enable 重生）由调用方接棒 */
   const onExposeCustomEnabled = useCallback(async (on: boolean): Promise<string | null> => {
     try {

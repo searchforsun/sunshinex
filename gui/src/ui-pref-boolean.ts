@@ -1,5 +1,5 @@
 /**
- * 布尔偏好工厂单点（D84 收敛，2026-11-23 续轮）：原 usage-stats/artifact-cards/concise-mode/
+ * 布尔偏好工厂单点（D84 收敛）：原 usage-stats/artifact-cards/concise-mode/
  * change-cards/session-info-cards/dark-surfaces 六件「LS_KEY + 根 data 属性 + listeners Set +
  * useSyncExternalStore + notifyUiPref 双写 + try/catch 静默持久化」手写克隆（~370 行）收敛为
  * 七实例参数表。语义轴：缺省值 / 属性极性（presence '1' vs 反极性 '0'）/ 开发者模式派生
@@ -140,17 +140,17 @@ function createBooleanPref(spec: {
 
 /** 布尔族实例表（六模块七实例；语义注释详见各原模块头） */
 const PREFS: Record<BooleanPrefKey, BooleanPref> = {
-  // 用量统计显隐（2026-11-14 裁定）：反极性 '0'；普通态恒关（2026-11-17 裁定），attr 按有效值落
+  // 用量统计显隐：反极性 '0'；普通态恒关，attr 按有效值落
   usageStats: createBooleanPref({ key: 'usageStats', lsKey: 'sunshinex.usage-stats', dataAttr: 'usageStats', attrPresence: '0', defaultOn: false, devGated: { normalValue: false } }),
-  // 产物卡显隐（2026-11-16 裁定）：反极性 '0'，缺省开，无模式派生
+  // 产物卡显隐：反极性 '0'，缺省开，无模式派生
   artifactCards: createBooleanPref({ key: 'artifactCards', lsKey: 'sunshinex.artifact-cards', dataAttr: 'artifactCards', attrPresence: '0', defaultOn: true }),
-  // 简洁模式（2026-11-14 裁定）：presence '1'；普通态恒开（2026-11-17 裁定），attr 按有效值落
+  // 简洁模式：presence '1'；普通态恒开，attr 按有效值落
   conciseMode: createBooleanPref({ key: 'conciseMode', lsKey: 'sunshinex.concise-mode', dataAttr: 'conciseMode', defaultOn: true, devGated: { normalValue: true } }),
-  // 改动卡显隐（2026-11-17 裁定）：纯 store 形（无 attr）；普通态恒关
+  // 改动卡显隐：纯 store 形（无 attr）；普通态恒关
   changeCards: createBooleanPref({ key: 'changeCards', lsKey: 'sunshinex.change-cards', defaultOn: true, devGated: { normalValue: false } }),
-  // 会话信息卡显隐（2026-11-17 裁定）：纯 store 形；普通态恒关
+  // 会话信息卡显隐：纯 store 形；普通态恒关
   sessionInfoCards: createBooleanPref({ key: 'sessionInfoCards', lsKey: 'sunshinex.session-info-cards', defaultOn: true, devGated: { normalValue: false } }),
-  // 暗色气泡/暗色代码（2026-11-12 裁定，双键双实例）：presence '1'，缺省关，无模式派生
+  // 暗色气泡/暗色代码（双键双实例）：presence '1'，缺省关，无模式派生
   darkBubbles: createBooleanPref({ key: 'darkBubbles', lsKey: 'sunshinex.dark-bubbles', dataAttr: 'bubbleDark', defaultOn: false }),
   darkCode: createBooleanPref({ key: 'darkCode', lsKey: 'sunshinex.dark-code', dataAttr: 'codeDark', defaultOn: false }),
 };

@@ -1,5 +1,5 @@
 /**
- * 界面字号 / 代码字号(2026-11-07 用户裁定,外观设置两项;对标 Codex「UI font size / Code font size」):
+ * 界面字号 / 代码字号(外观设置两项;对标 Codex「UI font size / Code font size」):
  * - 界面字号(缺省 14px):落根 --f-base-size(body 基础)与 --fz(=字号/14,全部固定 px 文字尺寸的
  *   缩放系数——app.css 文字尺寸统一写作 calc(Npx * var(--fz)))。只缩文字,图标/布局 px 不动。
  * - 代码字号(缺省 12px):落根 --f-code——代码块、文件预览(Monaco)、差异视图、终端同源读取。

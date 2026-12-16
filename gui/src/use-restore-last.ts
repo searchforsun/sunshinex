@@ -2,11 +2,11 @@ import { useEffect, useRef } from 'react';
 import type { Connection, ConnectionState } from './connection';
 
 /**
- * 恢复现场 hook(2026-10-27 技术债轮 D53 批F 自 App.tsx 外提,行为零变化):
+ * 恢复现场 hook(技术债 D53 批F 自 App.tsx 外提,行为零变化):
  * G14.2xx 浏览器刷新后重放打开链——应用级指针档(lastRoot+lastJournalId,openSession 落笔),
  * 连接就绪即启动一次 newSession(root) 装配壳 → attach(journal) 播种 → openSession 三连;
  * 指针不可用(档删/目录迁移/首启)静默落欢迎页。restoredRef 单次闸(StrictMode 双跑防重放)。
- * onSettled(2026-11-25 开机就绪轮):恢复链**落空**(无指针/链路失败,欢迎页即终态)时回调
+ * onSettled(开机就绪):恢复链**落空**(无指针/链路失败,欢迎页即终态)时回调
  * restored=false——App 壳据此放行开机画面;恢复成功不回调,由首个快照播种(onSeeded)收尾。
  */
 export function useRestoreLast(deps: {

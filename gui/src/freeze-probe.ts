@@ -1,5 +1,5 @@
 /**
- * 冻结探针(2026-11-30 产物卡死排查):localStorage 'sunshinex.freeze-probe'='1' 开启——
+ * 冻结探针(产物卡死排查):localStorage 'sunshinex.freeze-probe'='1' 开启——
  * PerformanceObserver 记录全部长任务(>50ms)时长+起始时刻;window 错误/rejection 直捕。
  * 冻结复现后控制台 `window.__freezeDump()` 导出:长任务时间线直接区分「持续小任务流」
  * (每秒成百小任务=循环风暴)与「单个巨任务」(毫秒级万数=同步巨量渲染/解析)。

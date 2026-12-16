@@ -1,14 +1,14 @@
 /**
- * 字体预设(2026-10-26 用户裁定·全局管线版):四预设风格发散——default 紧凑(系统黑体,出厂)/
+ * 字体预设(全局管线版):四预设风格发散——default 紧凑(系统黑体,出厂)/
  * serif 衬线阅读(宋体·Georgia)/mono 终端等宽(Cascadia 全局)/roomy 宽松(黑体+现代等宽+大行距)。
  *
  * 全局管线:预设落根内联字族与排版令牌——--font-ui(界面字族,全 GUI 无衬线位消费)/
- * --font-mono(等宽字族)/--f-base-lh(body 基础行高);字号不归预设(2026-11-07 用户裁定:
+ * --font-mono(等宽字族)/--f-base-lh(body 基础行高);字号不归预设(
  * 界面字号/代码字号为外观独立两项,font-size.ts 独占 --f-base-size/--fz/--f-code);
  * 聊天正文的段距/工具/代码尺寸等既有 --f-* 细部令牌随预设同落。default 清空全部内联,
  * 样式表缺省值接管=零漂移。
  *
- * 覆盖面(2026-10-31 用户裁定「除浏览器外网页外全跟随」):聊天正文/思考/工具行、代码块卡、
+ * 覆盖面(「除浏览器外网页外全跟随」):聊天正文/思考/工具行、代码块卡、
  * 工具内 md/exec 命令、自绘 diff 行、文件 md 预览、Monaco 源码/DiffEditor、xterm 终端、
  * 设置 raw 编辑器、mermaid 图文——浏览器 Web 标签 iframe 外内容不入管线。
  *
@@ -23,7 +23,7 @@ const KEY = 'sunshinex.font-preset';
 
 const SANS = `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif`;
 const SERIF = `Georgia, 'Times New Roman', 'Source Han Serif SC', 'Noto Serif SC', 'SimSun', serif`;
-// mono 栈补 CJK 回退(2026-10-31 用户报障「选择图片字体是全局漏网之鱼」):等宽栈全为拉丁字族,
+// mono 栈补 CJK 回退(「选择图片字体是全局漏网之鱼」):等宽栈全为拉丁字族,
 // 中文字符落到浏览器缺省(Windows=宋体衬线)即「字体逃逸」——generic 前插雅黑,CJK 走黑体、拉丁仍等宽
 const MODERN_MONO = `'Cascadia Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', consolas, 'Microsoft YaHei', monospace`;
 const SYSTEM_MONO = `ui-monospace, SFMono-Regular, 'SF Mono', menlo, consolas, 'Liberation Mono', 'Microsoft YaHei', monospace`;
@@ -73,7 +73,7 @@ const PRESETS: Record<FontPreset, Record<string, string>> = {
 /** 全变量并集(default 清空用) */
 const ALL_VARS = [...new Set(Object.values(PRESETS).flatMap((v) => Object.keys(v)))];
 
-/** 设置卡展示名单单源(2026-10-27 技术债轮 D55②:值×双语标签原散 SettingsForm,加预设须两处同步
+/** 设置卡展示名单单源(技术债 D55②:值×双语标签原散 SettingsForm,加预设须两处同步
  *  无锁——收编本件后加预设只改此处;标签 {en,zh} 数据形态,渲染期 t() 求值消费) */
 export const FONT_PRESET_CHOICES: ReadonlyArray<{ v: FontPreset; l: { en: string; zh: string } }> = [
   { v: 'default', l: { en: 'Default', zh: '默认' } },
@@ -113,7 +113,7 @@ export function applyFontPreset(p: FontPreset): void {
   }
 }
 
-/** 终端字体规格(2026-10-29 用户裁定「终端可控也跟随预设」):family=当前生效 --font-mono
+/** 终端字体规格(「终端可控也跟随预设」):family=当前生效 --font-mono
  *  (含 default 预设的 :root 缺省,computed 读取统一两源),size=--f-code 数值(px,失败 12)。
  *  xterm canvas 接 CSS 变量字符串不解析,须经此取实值。 */
 export function terminalFontSpec(): { family: string; size: number } {
@@ -129,7 +129,7 @@ export function terminalFontSpec(): { family: string; size: number } {
   return { family: family || 'monospace', size };
 }
 
-/** 代码字号 px(2026-10-29 字体预设一致性面):Monaco 等非 CSS 数字消费方读取
+/** 代码字号 px(字体预设一致性面):Monaco 等非 CSS 数字消费方读取
  *  --f-code 当前生效值(代码字号设置,缺省 12)。 */
 export function codeFontSize(): number {
   try {
@@ -149,7 +149,7 @@ export function codeFontFamily(): string {
 }
 
 /** 代码行高 px(Monaco lineHeight):--f-code × --f-code-lh(缺省 1.55)——与 diff 面/raw 编辑器同口径;
- *  md 代码块不随预设(行距钉 1.5,2026-11-07 用户裁定五轮)。 */
+ *  md 代码块不随预设(行距钉 1.5)。 */
 function codeLineHeightPx(): number {
   let lh = 1.55;
   try {

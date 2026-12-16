@@ -18,7 +18,7 @@ import { initPillsTightObserver, initPopClampObserver } from './dom-observers';
 import './app.css';
 import './tool-io.css'; // 工具展开体 I/O 井统一单点(免触 app.css 用户在途编辑面)
 import './expose-gate.css'; // 远程连接门面微调(同上:单独成文件,不触 app.css 在途编辑面)
-import 'katex/dist/katex.min.css'; // 2026-10-25 数学公式管线(remark-math+rehype-katex):字体与排版样式全局一份
+import 'katex/dist/katex.min.css'; // 数学公式管线(remark-math+rehype-katex):字体与排版样式全局一份
 
 /**
  * G3 挂载点：App 自装配（无 props）——token 门面（URL ?token= / localStorage 持久）与
@@ -46,7 +46,7 @@ createRoot(root).render(
   </React.StrictMode>,
 );
 
-// 开机画面收尾(index.html #boot):2026-11-25 用户裁定「全部加载到位才显内容,否则显示
+// 开机画面收尾(index.html #boot):「全部加载到位才显内容,否则显示
 // loading」——收尾由 App 壳内容就绪驱动(连接+恢复链+快照播种到位)调 __sxBootDone;
 // index.html 内置 8s 兜底,应用卡死不留死屏
 
@@ -72,7 +72,7 @@ createRoot(root).render(
   const place = (): void => {
     if (tip === null || anchor === null) return;
     tip.textContent = anchor.getAttribute('data-tip') ?? '';
-    // tip 随根缩放(2026-10-29 用户裁定「全局 hover 弹窗跟随放大」):fixed 偏移吃本地 px
+    // tip 随根缩放(「全局 hover 弹窗跟随放大」):fixed 偏移吃本地 px
     // (跨空间契约),目标视觉位 /zoomScale 一次落位即精确,渲染尺寸与全 UI 同倍
     const z = zoomScale();
     tip.style.left = '0px';
@@ -83,14 +83,14 @@ createRoot(root).render(
     let iv: number;
     let it: number;
     // G14.106/G14.188 data-tip-pos="right":贴侧栏右缘(主对话左缘)垂直居中——不盖会话行(用户裁定);
-    // 2026-10-24 用户裁定 12→4:紧贴边线,不探入正文
+    //  12→4:紧贴边线,不探入正文
     if (anchor.getAttribute('data-tip-pos') === 'right') {
       const menu = anchor.closest('.sx-menu');
       const edge = menu !== null ? menu.getBoundingClientRect().right + 4 : r.right + 8;
       iv = Math.max(8, Math.min(edge, window.innerWidth - tr.width - 8));
       it = Math.max(8, Math.min(r.top + r.height / 2 - tr.height / 2, window.innerHeight - tr.height - 8));
     } else {
-      // 2026-10-24 用户裁定:默认显示在锚点上方;顶层元素(顶部无空间,下方有)翻到下方;
+      // :默认显示在锚点上方;顶层元素(顶部无空间,下方有)翻到下方;
       // 特殊侧面位走 data-tip-pos="right"(既有)
       const below = r.top < tr.height + 10;
       iv = Math.max(8, Math.min(r.left + r.width / 2 - tr.width / 2, window.innerWidth - tr.width - 8));
@@ -151,19 +151,19 @@ createRoot(root).render(
   domObs.observe(document.body, { childList: true, subtree: true });
 })();
 
-// 2026-10-24 用户裁定(实测驱动,无固定切割线):composer 底栏溢出管理器——三处 composer
+// (实测驱动,无固定切割线):composer 底栏溢出管理器——三处 composer
 // (主 dock/欢迎/辅助对话同走 ComposerCard 的 .sx-composer-foot)统一监听:溢出>1px 挂
-// 弹层视口钳位器(2026-10-24 用户裁定「弹窗尽量动态显示在视口内,可左右移动」):开出的
+// 弹层视口钳位器(「弹窗尽量动态显示在视口内,可左右移动」):开出的
 // 弹层(.sx-menu-pop/.pill-pop/.proj-pop)若越出视口缘,水平 translate 平移回视口内(动态左右
 // 移动,不改锚定语义);弹层开关经 MO 重扫,侧栏开合/缩窗经面板 RO 与 resize 重扫,复位不残留。
-// 2026-11-09 用户实测「分支弹窗还是被侧栏挤走」根修:可用区=视口∩最近 .sx-main/.sx-sidebar
+// 「分支弹窗还是被侧栏挤走」根修:可用区=视口∩最近 .sx-main/.sx-sidebar
 // (右栏是兄弟层压在主对话区上,只钳视口=弹窗可被侧栏盖住);量测前清上次 translate 防污染。
 // 4A-1 实现迁至 ./dom-observers.ts 单点可测:流式转录不再触发全文档弹层扫描
 // (MO 只认新增弹层节点,尺寸变化只听面板级 RO,rAF 合并批量钳位)。
 initPopClampObserver();
 
 // pills-tight(收「完全访问」标签/模型 pill 箭头,模型名转右缘渐隐省略;思考强度恒显——
-// 名字按 flex 实际空间收缩,2026-12-11 用户裁定);无溢出且距上次
+// 名字按 flex 实际空间收缩,);无溢出且距上次
 // 切换>400ms 时试摘——试摘前隐藏克隆量「展开态实际宽度」,展开装得下才真摘(否则塌缩态装得
 // 下→摘→复溢→重挂 400ms 频闪;旧「靠下一帧 RO 回收」在 foot 自身盒不变时恒成立不了)。
 // 4A-1 实现迁至 ./dom-observers.ts 单点可测:监听收窄到 foot 局部 MO+RO(per-foot 状态),

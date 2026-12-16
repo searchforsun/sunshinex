@@ -137,11 +137,11 @@ export function initPillsTightObserver(
     }
   };
 
-  /** 终端入口让位档（2026-12-11 用户裁定「阈值太高，还有这么长距离就隐藏终端」）：不再跟
+  /** 终端入口让位档（「阈值太高，还有这么长距离就隐藏终端」）：不再跟
    *  pills-tight（收紧即藏）也不按视口断点（CSS media 已撤）——紧收后**名字仍被裁/行仍溢出**
    *  才挂 pills-compact 收终端钮（空间让位顺序：收左侧标签 → 藏终端 → 不得已才截名字）；
    *  恢复要真实富余（名字不裁且底栏富余 ≥40，终端钮+间距 ~38）——防在阈值边缘反复闪 */
-  /** 名字渐隐档（2026-12-11 用户实测「明明够宽还隐藏部分」）：只给**真被裁**（超出 >2px，缩放
+  /** 名字渐隐档（「明明够宽还隐藏部分」）：只给**真被裁**（超出 >2px，缩放
    *  取整余量除外）的名字挂 pills-name-clip——够宽时完整显示，不做整段 14px 渐隐 */
   const applyNameClip = (el: HTMLElement, lbl: HTMLElement | null): void => {
     const clipped = lbl !== null && lbl.scrollWidth > lbl.clientWidth + 2;
@@ -174,7 +174,7 @@ export function initPillsTightObserver(
       el.classList.add('pills-tight');
       st.lastToggle = now;
       st.lastOverflowWidth = el.clientWidth;
-      // 终端档按**收紧后**实测再判（2026-12-11 用户实测「还有这么长距离就隐藏终端」）：
+      // 终端档按**收紧后**实测再判（「还有这么长距离就隐藏终端」）：
       // 模式标签收起后名字往往已放得下，此时终端应留下——首拍先量再决定，不按收紧前状态误藏
       const lbl2 = el.querySelector<HTMLElement>('.model-pill .pill-label');
       const need2 = (lbl2 !== null && lbl2.scrollWidth > lbl2.clientWidth + 1) || el.scrollWidth - el.clientWidth > 1;

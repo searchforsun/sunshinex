@@ -6,7 +6,7 @@ import { buildSideNote } from './pages/chat/side-note';
 import { ensureSession, openTab, patchTabMeta, WELCOME_TAB_SEAT, type TabStates } from './tabs/tab-state';
 import type { registryProbe } from './tabs/registry';
 
-/** 辅助会话页签簇（D62 批A，2026-11-08 自 App.tsx 外提——逐字平移，行为零变化）：草稿升级 fork、/sides
+/** 辅助会话页签簇（D62 批A，自 App.tsx 外提——逐字平移，行为零变化）：草稿升级 fork、/sides
  *  清单拉取、页签×清单对账（去重/在座改指/不在座收养/关闭记忆不复活）与挂座闸门 sideReleased。
  *  宿主态全经参注入（conn 双形态：connInstance 驱动 effect、connRef 供异步回调取最新）。 */
 export function useSideChats(deps: {
@@ -23,7 +23,7 @@ export function useSideChats(deps: {
 }) {
   const { connInstance, connRef, page, openSessionId, openRoot, tabStates, setTabStates, sideSinksRef, sideParentRef } = deps;
   const PROBE = deps.probe;
-  /** 草稿升级(2026-11-04 首条发送才 fork):fork 主会话(side 标记;daemon 运行中亦放行——
+  /** 草稿升级(首条发送才 fork):fork 主会话(side 标记;daemon 运行中亦放行——
    *  只读复制与源会话互不干扰)→ 取持久化编号题 → 首条文本登记 App 态位(挂真 Chat 后经
    *  pendingGoal 自动提交;重启态位丢失=不发,安全)→ params 落 sideId(判重键/真 Chat 随之挂) */
   const [sideGoals, setSideGoals] = useState<Map<string, { root: string; goal: string }>>(new Map());
@@ -34,22 +34,22 @@ export function useSideChats(deps: {
     sideSinksRef.current.set(r.sessionId, { current: null });
     sideParentRef.current.set(r.sessionId, openSessionId);
     releaseSide(r.sessionId);
-    // 持久化编号题(daemon fork 落 meta「辅助对话 N」;2026-10-31 用户裁定页签显编号)
+    // 持久化编号题(daemon fork 落 meta「辅助对话 N」;页签显编号)
     const title = await conn.getSessionTitle(r.sessionId).then((x) => (typeof x.title === 'string' && x.title !== '' ? x.title : undefined)).catch(() => undefined);
-    // 2026-11-06 用户裁定「fork 时要给模型加说明」:首条播种注入 fork 说明——以上是主会话上下文、
+    // 「fork 时要给模型加说明」:首条播种注入 fork 说明——以上是主会话上下文、
     // 本会话是辅助会话(用于辅助主会话相关内容,不影响主会话)。模型此前只能从复制内容自行推断
     const mainTitle = await conn.getSessionTitle(openSessionId).then((x) => (typeof x.title === 'string' && x.title !== '' ? x.title : openSessionId)).catch(() => openSessionId);
     if (text.trim() !== '') {
       setSideGoals((m) => new Map(m).set(uid, { root: openRoot, goal: buildSideNote(mainTitle) + text }));
     }
-    // 2026-11-07 用户实测「发送后升级会话中,输入框多一枚文本片段」根修:params.insert 是草稿期
+    // 「发送后升级会话中,输入框多一枚文本片段」根修:params.insert 是草稿期
     //  圈选注入通道,草稿已消费(appended);不清则升级后的真 Chat 经 initialInsert 再注入一遍=残留。
     //  insert/insertContent 置空串(消费侧 !=='' 判空即跳过)
     const patch = { sideId: r.sessionId, insert: '', insertContent: '', ...(title !== undefined ? { title } : {}) };
     setTabStates((s) => patchTabMeta(patchTabMeta(s, openSessionId, uid, patch), WELCOME_TAB_SEAT, uid, patch));
   };
 
-  /** 辅助对话页签恢复(2026-10-31 用户裁定「辅助对话持久化+编号页签」):重进主会话即按 /sides
+  /** 辅助对话页签恢复(「辅助对话持久化+编号页签」):重进主会话即按 /sides
    *  清单恢复 辅助对话 N 页签;用户关过的页签经座档 sideDismissed 落盘记忆不复活(随
    *  TabSessionState 持久化,ref 内存记忆会随重启丢失)。
    *  恢复=对账:持久化页签的 sideId 属上个 daemon 生命周期,重启后须与 /sides 清单(journal 级)
@@ -81,7 +81,7 @@ export function useSideChats(deps: {
     const mainId = openSessionId;
     const tabs = (seatTabsForSides ?? []).filter((x) => x.type === 'sidechat' && x.params.sideId !== undefined);
     const dismissed = tabStates[mainId]?.sideDismissed;
-    // 去重收敛(2026-11-06 用户实测「每重启一次多一份重复页签」):历次「side 清单先于盘档水合
+    // 去重收敛(「每重启一次多一份重复页签」):历次「side 清单先于盘档水合
     // 到达」的竞态残留了同 journal 多签——按 journal(缺省回退持久化编号题/现 sideId)只留首个,
     // 其余静默移除(同 journal 内容同一份,移除零损失);放闸死 id 签的 404 面随之消失
     const seenKeys = new Set<string>();
@@ -111,9 +111,9 @@ export function useSideChats(deps: {
       if (hit === undefined) {
         // 在座但无页签(同 daemon 生命周期重进主会话):照旧恢复页签,用户关过的不复活。
         // 不在座(daemon 重启后 sessionId 缺席;盘档加载剥 sidechat 页签=此处恒走收养)同样
-        // 重建:newSession 壳+attach 收养取 canonical 再开页(2026-11-06 用户实测「重启后页签
+        // 重建:newSession 壳+attach 收养取 canonical 再开页(「重启后页签
         // 全消失」根修——此前 sessionId 缺席即 continue,页签永不复活)
-        // 2026-11-07 双键 OR 匹配:关闭记忆入座档时 sideId+sideJournal 双键同记,此处任一命中即不复活
+        // 双键 OR 匹配:关闭记忆入座档时 sideId+sideJournal 双键同记,此处任一命中即不复活
         // (单键查曾漏 journal 命中面=关闭后对账重开页签的循环风险)
         if (dismissed?.includes(sd.sessionId ?? '') === true || dismissed?.includes(sd.journalId) === true) continue;
         if (sd.sessionId !== undefined) {

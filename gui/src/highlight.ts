@@ -62,7 +62,7 @@ function escapeHtml(s: string): string {
   });
 }
 
-/** 高亮产出缓存(2026-11-17 切会话卡顿根修配套):三函数皆纯(同入同出),结果按
+/** 高亮产出缓存(切会话卡顿根修配套):三函数皆纯(同入同出),结果按
  *  种类+语言+原文缓存——切会话重挂时工具行 exec 命令/代码块围栏不再逐条重跑扫描器/hljs。
  *  4C-1:整表 .clear() 悬崖 → 真 LRU(命中移尾,超帽淘汰最旧);异常回落串同样入缓存(确定性) */
 const HL_CACHE_MAX = 400;
@@ -99,7 +99,7 @@ export function highlightByLang(code: string, lang?: string): string {
   });
 }
 
-/* ---------- shell 命令行专用着色(2026-10-25 用户裁定「命令行高亮优化」) ----------
+/* ---------- shell 命令行专用着色(「命令行高亮优化」) ----------
  *  hljs bash 语法面向脚本,对单行命令几乎不产令牌(首词/字符串之外全裸文——git add -m 等
  *  全白)。本扫描器按命令行形态分词:命令词(行首/操作符后)/旗标/字符串/变量/操作符/数字/
  *  注释,令牌类 tok-* 在 app.css 取 syntax 表色。手写扫描零正则回溯,注入面=escapeHtml 单点 */
@@ -111,12 +111,12 @@ function span(cls: string, text: string): string {
 }
 
 /** 命令词后的子词也保持可读:命令位=行首/&& || | ; & ( 之后。
- *  slashFlags(2026-10-25):cmd/powershell 变体——`/b` 形旗标同 `-b` 着色(DOS 路径用 \,无误伤面) */
+ *  slashFlags:cmd/powershell 变体——`/b` 形旗标同 `-b` 着色(DOS 路径用 \,无误伤面) */
 export function highlightCommand(code: string, slashFlags = false): string {
   return hlCached(`m\u0000${slashFlags ? '1' : '0'}\u0000${code}`, () => commandScan(code, slashFlags));
 }
 
-/** 命令扫描器本体(2026-11-17 缓存剥离:highlightCommand 外包 hlCached,扫描逻辑逐字不动) */
+/** 命令扫描器本体(缓存剥离:highlightCommand 外包 hlCached,扫描逻辑逐字不动) */
 function commandScan(code: string, slashFlags: boolean): string {
   let out = '';
   let i = 0;
@@ -262,7 +262,7 @@ export function stripAnsi(s: string): string {
   return s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-_]/g, '');
 }
 
-/** 围栏脚本高亮分派(2026-10-25 用户裁定「代码块脚本命令复用命令行着色器」):shell 家族
+/** 围栏脚本高亮分派(「代码块脚本命令复用命令行着色器」):shell 家族
  *  (hljs bash 对命令行几乎零令牌)走 highlightCommand;cmd/powershell 用斜杠旗标变体;
  *  其余(py/js/…)维持 hljs。语言名大小写不敏感,未登记语言回落 hljs/plaintext */
 const CMD_FENCES: ReadonlySet<string> = new Set([

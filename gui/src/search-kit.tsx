@@ -3,7 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { t } from './i18n';
 
 /**
- * 搜索面统一件(2026-11-21 用户裁定「各个类型的所有搜索框下边可以置顶分类,搜索出来内容
+ * 搜索面统一件(「各个类型的所有搜索框下边可以置顶分类,搜索出来内容
  *  可以进行合理跳转」):分类条=搜索框下常驻;分组头在结果滚动面内吸顶;键盘 ↑↓/Home/End
  *  移动、Enter 直达目标。侧栏聚合搜索/标签页搜索/目录树搜索三面同源,行为不再各写一套。
  */

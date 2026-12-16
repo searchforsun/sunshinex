@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import type { TabInstance } from './tabs/tab-state';
 
 /**
- * keep-alive LRU hook(2026-10-27 技术债轮 D53 批F 自 App.tsx 外提,行为零变化):
- * 2026-10-26 二期 keep-alive——重标签(terminal/file/diff/taskboard/directory)保留上限 4,
+ * keep-alive LRU hook(技术债 D53 批F 自 App.tsx 外提,行为零变化):
+ * 二期 keep-alive——重标签(terminal/file/diff/taskboard/directory)保留上限 4,
  * 超限自动关最久未触的非活动标签;触达序=活动重标签尾追,新出现的重标签补录。
  */
 const HEAVY_TAB_TYPES = new Set<string>(['terminal', 'file', 'diff', 'taskboard']);
