@@ -85,8 +85,14 @@ export async function launchBrowser() {
     'about:blank',
   ], { stdio: 'ignore', detached: true });
   child.unref();
-  const port = await waitDevtoolsPort(profileDir);
-  return { child, port, profileDir };
+  try {
+    const port = await waitDevtoolsPort(profileDir);
+    return { child, port, profileDir };
+  } catch (e) {
+    // 端口回读失败也须收尸：browser 已 spawn（detached 存活），泄漏则锁死 browser-profile，下次 up 的 rmSync 恒败
+    try { child.kill(); } catch { /* 已死即目标态 */ }
+    throw e;
+  }
 }
 
 /** CDP 会话：ws 长连一个 page target，send/evalJs 双原语（task 池 + 事件忽略） */
@@ -103,9 +109,13 @@ export async function connectCdp(debugPort, pageUrl) {
     const m = JSON.parse(d.toString());
     if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
   });
-  const send = (method, params = {}) => new Promise((res) => {
+  const send = (method, params = {}) => new Promise((res, rej) => {
     const id = ++seq;
-    pend.set(id, res);
+    const t = setTimeout(() => {
+      pend.delete(id);
+      rej(new Error(`CDP send 超时（30s）：${method}——目标页已死/调试通道断`));
+    }, 30_000);
+    pend.set(id, (m) => { clearTimeout(t); res(m); });
     ws.send(JSON.stringify({ id, method, params }));
   });
   const evalJs = async (expression) => {
@@ -177,15 +187,35 @@ function parsePort(child, logFile, timeoutMs = 30_000) {
   });
 }
 
-/** 起 daemon（隔离数据域+sunx 域容器同轨隔离+空闲端口+输出落 daemon.log+detached 脱离控制台组）；返回子进程与回执端口 promise */
+/** 起 daemon（全数据面隔离+空闲端口+输出落 daemon.log+detached 脱离控制台组）；返回子进程与回执端口 promise。
+ *  隔离面（评审 fix 1/5 裁定全组注入）：DATA_DIR（会话域+daemon 状态档+retention state）+ PROJECTS_DIR +
+ *  SUNX_DIR（群组容器随其 -groups 派生）+ CHANNELS_DIR——retention 清扫扫描域（projects 全 slug+sunx+channels
+ *  三域并扫）由此全假档化；ARCHIVE_RETENTION_DAYS=0 双保险（resolveRetentionDays('0')=0 在扫描前短路的
+ *  软禁闸——真实归档会话 30 天删除风险根除）。
+ *  GUI 态面（userConfigDir()/gui/ 的 ui-state/pins/seen/workspace-hidden/editor-icons）不改道：五个文件硬编码
+ *  userConfigDir() 零 env 接缝，HOME 重定向被裁定否决（真 daemon 需真 git/凭据）。既有测试无一接受真实
+ *  userConfigDir 写入——全走 HOME 钉（scripts/test-env.cjs:33 按 HOME 钉私有家目录；gui e2e.test.ts:289-296
+ *  双钉 HOME/USERPROFILE 且注释即 app-state 理由；daemon.test withSettingsDaemon 同口径）——其机制在本 CLI
+ *  不可镜像，故按裁定采「记录在案的接受」：五档皆机器级 UI 偏好（零凭据，写入值=真 GUI 会话同款），接缝
+ *  缺口留 TECH-DEBT 候选。 */
 export async function launchDaemon(dataDir) {
   fs.mkdirSync(AUDIT, { recursive: true });
   const logFile = path.join(AUDIT, 'daemon.log');
   const logFd = fs.openSync(logFile, 'w');
+  const env = {
+    ...process.env,
+    SUNSHINEX_DATA_DIR: dataDir,
+    SUNSHINEX_PROJECTS_DIR: path.join(AUDIT, 'projects'),
+    SUNSHINEX_SUNX_DIR: path.join(AUDIT, 'sunx'),
+    SUNSHINEX_CHANNELS_DIR: path.join(AUDIT, 'channels'),
+    SUNSHINEX_ARCHIVE_RETENTION_DAYS: '0',
+  };
+  // 隔离横幅（父进程侧落日志）：daemon.log 即审计面可回查的注入证据（retention days=0 证明法）
+  fs.writeSync(logFd, `[gui-verify] isolation env: SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS}\n`);
   const port = await reserveFreePort();
   const child = spawn(process.execPath, [path.join(REPO, 'dist', 'cli', 'index.js'), 'serve', '--port', String(port)], {
     cwd: REPO,
-    env: { ...process.env, SUNSHINEX_DATA_DIR: dataDir, SUNSHINEX_SUNX_DIR: path.join(AUDIT, 'sunx') },
+    env,
     stdio: ['ignore', logFd, logFd],
     detached: true,
   });

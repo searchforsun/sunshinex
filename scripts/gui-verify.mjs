@@ -26,7 +26,13 @@ if (cmd === '--help' || cmd === undefined) { console.log(USAGE); process.exit(cm
 async function ensureUp() {
   const reg = readRegistry();
   if (reg && alive(reg.pid) && alive(reg.browserPid)) return { reg, existing: true };
-  if (reg) clearRegistry();
+  if (reg) {
+    // 半死登记回收：先杀幸存者再清档重建——直接清档会让活着的旧 daemon/浏览器脱管（down 永远够不着）
+    for (const pid of [reg.pid, reg.browserPid]) {
+      if (typeof pid === 'number' && alive(pid)) { try { process.kill(pid); } catch { /* 已死即目标态 */ } }
+    }
+    clearRegistry();
+  }
   if (!fs.existsSync(path.join(REPO, 'dist-gui', 'index.html'))) {
     throw new Error('dist-gui 不在——先跑 pnpm gui:build（daemon 服务静态产物）');
   }

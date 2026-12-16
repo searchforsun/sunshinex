@@ -7,7 +7,7 @@ import type { CliArgs } from '../../entry-shared';
 import { resolveCommandDir } from '../dir-arg';
 import { t } from '../../i18n';
 
-/** 缺省端口（spec §4.3 鉴权/监听裁定的用户面常量）：--port=N 可覆盖；0 仍为临时端口（测试形态） */
+/** 缺省端口（spec §4.3 鉴权/监听裁定的用户面常量）：--port=N 可覆盖；G2 收紧后档口=1-65535，--port=0 已拒（临时端口形态仅 daemon.start({port:0}) 进程内测试通道） */
 const SERVE_DEFAULT_PORT = 7788;
 
 /**

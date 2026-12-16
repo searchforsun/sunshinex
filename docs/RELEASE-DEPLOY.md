@@ -16,7 +16,7 @@
 
 ## 联调（serve / GUI dev）
 
-联调：`pnpm --dir gui run typecheck`；`pnpm --dir gui run dev`（`VITE_SERVE_URL` 指向后端）；`pnpm cli serve` → `http://127.0.0.1:7788/`（host 恒回环；`--port` 覆盖 / `--port=0` 临时；缺省免鉴权，`--token` 启用）。HTTP posture（D58 裁定）：单用户本机工具，安全第一道=回环绑定；缺省免鉴权档不验 Host/Origin/Content-Type，跨站 simple POST 的理论可达面显式接受；多用户/不可信环境用 `--token`。daemon 服务 dist-gui 静态产物——改完 GUI 源码须 `pnpm gui:build` 再刷新（dev 热更免重建）。
+联调：`pnpm --dir gui run typecheck`；`pnpm --dir gui run dev`（`VITE_SERVE_URL` 指向后端）；`pnpm cli serve` → `http://127.0.0.1:7788/`（host 恒回环；`--port` 覆盖，档口 1-65535；缺省免鉴权，`--token` 启用）。HTTP posture（D58 裁定）：单用户本机工具，安全第一道=回环绑定；缺省免鉴权档不验 Host/Origin/Content-Type，跨站 simple POST 的理论可达面显式接受；多用户/不可信环境用 `--token`。daemon 服务 dist-gui 静态产物——改完 GUI 源码须 `pnpm gui:build` 再刷新（dev 热更免重建）。
 
 ## 桌面端部署与重装
 
