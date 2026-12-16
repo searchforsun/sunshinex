@@ -1,9 +1,9 @@
 /**
- * 设置侧栏收窄折叠驱动器（scripts/cdp-scan.mjs 等九个一次性 CDP 探针的迁移落点；人读镜像 docs/verify-gui/features/settings-sidebar-collapse.md）。
+ * 设置侧栏收窄折叠驱动器（人读镜像 docs/verify-gui/features/settings-sidebar-collapse.md）。
  * 真实用户路径：设置入口 → 设置壳侧栏 → 视口宽度阶跃扫一遍 → 断点带断言 → 收起/展开双态截图。
  * 判据源=SettingsShell.tsx:179-191（COLLAPSE_AT=1002=THREAD_FILL_MAX_PX+220；滞回 +120=1122 才翻回展开；
  * 中间带 [1002,1122) 保持现态=容忍带；RO 锚=document.documentElement contentRect×zoomScale）。
- * 断言失败阈值沿用 cdp-scan.mjs expect 逻辑：iw≥1122 期望展开 / iw<1002 期望收起 / 中间带不判。
+ * 断言失败阈值：iw≥1122 期望展开 / iw<1002 期望收起 / 中间带不判。
  * 锚点走语义 class（SettingsShell.tsx:333 nav.sx-settings-menu / sx-settings-collapsed 收起类），
  * 禁坐标；每采样 DOM 断言失败即 throw（drive 路由 catch 后非零退出）；
  * expanded/collapsed/re-expanded 三态截图证据落 .audit/gui-verify/。
@@ -38,7 +38,7 @@ const clickAria = async (evalJs, labels, what) => {
   if (!ok) throw new Error(`按钮不在场：${what}（aria-label 候选：${labels.join(' | ')}）`);
 };
 
-/** 读侧栏实时面（iw/nav 类/导航宽）——cdp-scan.mjs 采样表达式原样迁移 */
+/** 读侧栏实时面（iw/nav 类/导航宽） */
 const sampleOf = (evalJs) =>
   evalJs(
     '(() => {' +
@@ -63,7 +63,7 @@ const waitCollapsed = async (evalJs, expect, timeoutMs, label) => {
 export async function drive(ctx) {
   const { send, evalJs, shot, log } = ctx;
 
-  // 0. 起始稳定宽视口（宽布局常量：窄窗锚点面分叉）；dpr 回读沿用 cdp-scan 原样
+  // 0. 起始稳定宽视口（宽布局常量：窄窗锚点面分叉）
   const dpr = await evalJs('window.devicePixelRatio');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: dpr, mobile: false });
 
@@ -78,7 +78,7 @@ export async function drive(ctx) {
   await waitNode(evalJs, `document.querySelector('.sx-settings-menu')`, 8000, '设置侧栏 nav.sx-settings-menu');
   await waitCollapsed(evalJs, false, 4000, '起始 1440 宽应展开');
 
-  // 2. 宽度阶跃扫描（序列沿用 cdp-scan.mjs 原样：先降后升，覆盖滞回带双向穿越）。
+  // 2. 宽度阶跃扫描（先降后升，覆盖滞回带双向穿越）。
   //    每档：Emulation 置宽 → 期望为布尔时轮询折叠态落定（RO 异步链，等满即断言）；
   //    期望为带（band）时只停留记录不判（滞回带按设计保持现态）。任一样本越带即 throw。
   let sawCollapsed = false;

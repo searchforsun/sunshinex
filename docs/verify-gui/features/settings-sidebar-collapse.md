@@ -41,10 +41,10 @@ node scripts/gui-verify.mjs drive settings-sidebar-collapse
 ## 陷阱（Gotchas）
 
 - **shipped 驱动器只断言落定态**：每档轮询至 `collapsed` 稳定后再判——自发翻转（同一宽度下类名来回
-  抖）若恰好停在期望态会漏检。**flap 回归的人工配方**（密集时间序列采样， retired cdp-flap 脚本的迁移
-  形态）：定宽后用 `ctx.evalJs` 页内 `setInterval` 以 100ms 步进采样 30 次（每次记 `{iw, collapsed,
+  抖）若恰好停在期望态会漏检。**flap 回归的人工配方**（密集时间序列采样）：定宽后用 `ctx.evalJs` 页内
+  `setInterval` 以 100ms 步进采样 30 次（每次记 `{iw, collapsed,
   navW}` 落 `window.__log`），采样窗结束后整读——任何窗口内自发翻转即回归。
-- **折叠判定本身回归时的深诊配方**（判据时序三步，retired cdp-trace/trace2/trace3 的迁移落点）——shipped
+- **折叠判定本身回归时的深诊配方**（判据时序三步）——shipped
   驱动器失败（类名不翻/翻错时机）时取「判据输入→类名翻转」时间轴定位根因：
   1. `Page.enable` + `Page.addScriptToEvaluateOnNewDocument` 预埋 RO 包装类：继承原生 `ResizeObserver`，
      记录 `document.documentElement` 的 `contentRect.width` × `documentElement.style.zoom` 与
@@ -53,7 +53,7 @@ node scripts/gui-verify.mjs drive settings-sidebar-collapse
   3. 阶跃宽度每档停 500-600ms；类名翻转监视**必须 document 级委托**
      （`observe(document.body, {subtree:true, attributes:true, attributeFilter:['class']})`）——nav 实例
      随重挂载更换，直挂 nav 的观察者会失联；最后 `window.__log` 整读。
-- **收起态几何复查配方**（retired cdp-gear/divider/collapse-geom 的迁移形态）：`Emulation` 置 900 收起态
+- **收起态几何复查配方**：`Emulation` 置 900 收起态
   ——齿轮/返回钮图标圆心（`.sx-settings-menu .sx-menu-foot .sx-iconbtn svg`）与导航项图标圆心
   （`.sx-settings-nav-item svg`）同轴；组头 `.sx-settings-group::before` 落 48px 栏内
   （`getComputedStyle` 的 `left ∈ [0,24]` 且 `left+24 ≤ 48`）；双态对拍（900 收起 ↔ 1400 展开）
