@@ -36,46 +36,46 @@ export interface KernelRuntimeOpts {
   wake?: { onFinished(t: BackgroundTask): void; hint?: boolean };
   /** 输出样式分叉（交互面级，进稳定段）：缺省恒 terminal（TUI 面专属约束）；留参数仅为显式覆盖语义 */
   outputStyle?: OutputStyle;
-  /** exit_plan 出牌接缝（2026-11-03 无感化;2026-11-04 泛化）：awaitDecision 弹卡阻塞等裁决,
+  /** exit_plan 出牌接缝：awaitDecision 弹卡阻塞等裁决,
    *  裁决即工具结果回喂——透传 buildHarness plan seam;缺省不注册 */
   plan?: {
     awaitDecision(name: string, doc: string): Promise<{ approved: boolean; mode?: string; feedback?: string }>;
   };
-  /** 定时调度接缝（2026-11-15 sunx P2 Task 3）：schedule_wakeup/schedule_task 的 arm 出口——
+  /** 定时调度接缝：schedule_wakeup/schedule_task 的 arm 出口——
    *  透传 buildHarness schedule seam（宿主 TimerController 承载）；缺省不注入=执行期 NOT_SUPPORTED */
   schedule?: {
     arm(rec: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string };
   };
-  /** 定时任务创建接缝（2026-11-20）：create_scheduled_task 工具的宿出口（daemon ScheduleEngine）。
+  /** 定时任务创建接缝：create_scheduled_task 工具的宿出口（daemon ScheduleEngine）。
    *  缺省不注入=工具不注册（TUI/CLI 无 daemon 调度器；场景不适用即诚实缺席） */
   scheduleCreate?: ScheduleCreateSeam;
   /** 工具缺省配置活值（同上，随会话输入框当前选择变化）：模型省 effort/mode 时取此面；
    *  缺省=工具内建 medium/full-access 兜底 */
   scheduleCreateDefaults?: () => ScheduleCreateDefaults;
-  /** 会话形态（2026-11-14 sunx 设计）：与 HarnessOptions.kind 同名同域的装配接缝（TUI/daemon 装配单点入参面）。
-   *  已透传（2026-11-15 提示词面 fix round 1）：buildHarness（→ 稳定段观测面 + 单发 Reactor）与 loopDeps
+  /** 会话形态：与 HarnessOptions.kind 同名同域的装配接缝（TUI/daemon 装配单点入参面）。
+   *  透传：buildHarness（→ 稳定段观测面 + 单发 Reactor）与 loopDeps
    *  （→ loop 主链 agent 节点 childDeps → Reactor）同源携带；缺席=standard */
   kind?: SessionKind;
-  /** 实例品性原文（charter）：与 HarnessOptions.charter 同名同域。已透传（2026-11-15 提示词面 fix round 1）：
+  /** 实例品性原文（charter）：与 HarnessOptions.charter 同名同域。透传：
    *  buildHarness → ContextManager 会话冻结层（全局 → 项目 → 品性，随 ctx-snap 导出/回种）；缺席=无此层 */
   charter?: string;
-  /** 持久化域目录（2026-11-15 sunx P3 Task 1 注入缝）：与 HarnessOptions.dataDir 同名同域——透传
+  /** 持久化域目录（注入缝）：与 HarnessOptions.dataDir 同名同域——透传
    *  buildHarness（装配单点收编其内）；缺席=resolveDataDir(root) 既有推导（零变化）。后续任务给
    *  sunx 会话注入 ~/.sunshinex/sunx/<journalId>/data */
   dataDir?: string;
-  /** 学习沉淀开关（2026-11-15 sunx P3 Task 2）：与 HarnessOptions.learnSkills 同名同域——sunx 装配
+  /** 学习沉淀开关：与 HarnessOptions.learnSkills 同名同域——sunx 装配
    *  传 false（编排轮不沉淀伪技能，P2 遗留义务清偿）；缺席=既有推导（resolveMemoryConfig）零变化 */
   learnSkills?: boolean;
-  /** send_channel_message 接缝（spec §6;2026-11-23）：与 HarnessOptions.channelSend 同名同域——透传
+  /** send_channel_message 接缝：与 HarnessOptions.channelSend 同名同域——透传
    *  buildHarness（接缝在场即注册工具）；缺席=工具不注册（TUI/CLI）。
    *  excess-property 陷阱警示：对象字面量含展开即免 excess-property 检查——接缝必须显式进本接口
    *  并转发 buildHarness，漏转发即静默丢弃 */
   channelSend?: { send(text: string): Promise<boolean> };
-  /** 跨 Sunx 对等消息接缝（2026-11-26 用户裁定「两个工具实现 sunx 之间的聊天」）：与
+  /** 跨 Sunx 对等消息接缝（两个工具实现 sunx 之间的聊天）：与
    *  HarnessOptions.sunxPeers 同名同域——透传 buildHarness；缺席=两件执行期 NOT_SUPPORTED 降级。
    *  同 channelSend 的转发根修（首版漏转发致新建 sunx 报 NOT_SUPPORTED） */
   sunxPeers?: SunxPeersSeam;
-  /** 执行后端接缝（spec 2026-11-24 远程工作区 SSH §7,Task 6）：`ssh://` root 的远程会话由 serve
+  /** 执行后端接缝：`ssh://` root 的远程会话由 serve
    *  装配链经 backendForRoot 解析后注入（SshBackend）；缺席=Harness 缺省 ProcessSandbox,本地零变化 */
   backend?: import('../types').ToolBackend;
 }
@@ -85,7 +85,7 @@ export type { RunOutcome };
 
 export interface KernelRuntime {
   harness: Harness;
-  /** 呈现表（2026-11-15 sunx P2 Task 1 去单例）：effective face 的 displayMeta 装配快照
+  /** 呈现表：effective face 的 displayMeta 装配快照
    *  （sunx=白名单面 / standard=主链全量）。TUI 持有运行时的消费点显式注入本表（toolCallLine 第三参 /
    *  applyTaskState 透传）——混合 kind 两次 assemble 各自返回各自表互不覆盖；进程级 setToolDisplayMeta
    *  保留为 TUI 单会话兼容兜底，daemon 路径不再依赖（serve/GUI 零消费进程级表） */
@@ -111,13 +111,13 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     ...(opts.onTodos ? { todos: { set: opts.onTodos } } : {}),
     ...(opts.addDirs ? { addDirs: opts.addDirs } : {}),
     ...(opts.wake !== undefined ? { wake: opts.wake } : {}),
-    // sunx 提示词面透传（2026-11-15 fix round 1）：kind→稳定段分支（观测面 + 单发 Reactor 同源，
+    // sunx 提示词面透传：kind→稳定段分支（观测面 + 单发 Reactor 同源，
     // prompts/shared.ts 单点）、charter→ContextManager 会话冻结层（全局 → 项目 → 品性）
     ...(opts.kind !== undefined ? { kind: opts.kind } : {}),
     ...(opts.charter !== undefined ? { charter: opts.charter } : {}),
-    // 持久化域目录透传（2026-11-15 sunx P3 Task 1 注入缝）：缺席=既有推导零变化
+    // 持久化域目录透传：缺席=既有推导零变化
     ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}),
-    // 学习沉淀开关透传（2026-11-15 sunx P3 Task 2）：缺席=既有推导零变化
+    // 学习沉淀开关透传：缺席=既有推导零变化
     ...(opts.learnSkills !== undefined ? { learnSkills: opts.learnSkills } : {}),
     // 通道推送/跨 Sunx 对等消息接缝透传（根修详情见上方 channelSend 注）
     ...(opts.channelSend !== undefined ? { channelSend: opts.channelSend } : {}),
@@ -126,21 +126,21 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     // 缺席=undefined,Harness 缺省 ProcessSandbox,本地装配逐字节不变
     ...(opts.backend !== undefined ? { backend: opts.backend } : {}),
   });
-  // 定时任务创建工具（2026-11-20）：接缝在场即注册（标准会话全量面/太阳面白名单各自生效），
+  // 定时任务创建工具：接缝在场即注册（标准会话全量面/太阳面白名单各自生效），
   // 先于 face 派生——sunx 白名单面按 derive 快照取交集，晚注册不会进白名单面
   if (opts.scheduleCreate !== undefined) {
     harness.tools.register(makeCreateScheduledTaskTool(opts.scheduleCreate, opts.root, Date.now, opts.scheduleCreateDefaults));
   }
-  // 工具面选择（2026-11-15 sunx P1 Task 3；D74 收敛 2026-11-16）：主链 face=会话形态档案表白名单
+  // 工具面选择：主链 face=会话形态档案表白名单
   // 派生（SESSION_FACE_PROFILES 单点,与装配注册钩同源）——loop 主链模型面（loopDeps.registry）与
   // TUI 呈现表（displayMeta）同源消费 effective face；无白名单档案恒 harness.tools 原样（face 基线字节不变）
   const faceTools = SESSION_FACE_PROFILES[opts.kind ?? 'standard'].faceTools;
   const face = faceTools !== undefined ? harness.tools.derive({ only: [...faceTools] }) : harness.tools;
-  // 审批注入不再限 acceptEdits(2026-11-01 用户裁定「完全访问也要弹特殊确认」):asker 只服务
+  // 审批注入不限 acceptEdits(完全访问也要弹特殊确认):asker 只服务
   // guard ask:true 决策(acceptEdits 交互面 + 插件 act 类强制问线——后者任何档位不自动放行);
   // full-access 的常规 ask 仍在 guard 层自动放行(不经 asker),注入无档位副作用
   if (opts.onApproval) harness.security.setAsker(opts.onApproval);
-  // 工具呈现表接线（D26/J1；2026-11-15 P2 Task 1 去单例；D80② 反向边拔除——内核不再触呈现层）：
+  // 工具呈现表接线（内核不触呈现层——呈现表随 effective face 装配快照下发）：
   // 表随 effective face 装配快照进返回值（toolDisplay）——消费点显式注入（TUI 显式传参为主）；
   // 进程级单例兜底接线归 TUI 装配侧（tui/session.ts 构造段 setToolDisplayMeta），daemon 路径不依赖
   // （混合 kind 两次 assemble 各自返回各自表，末装配者不再覆盖先装配者）
@@ -159,9 +159,9 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     // 运行中穿插（对标 CC queued messages）：循环内构造的 Reactor 与单发 Reactor 同源消费通道
     // （P5 内核化：取走口为可换插缝，会话层装配后挂内核实现——缺省空即无穿插）
     steer: () => harness.steerSource(),
-    // 数据域事实行源（2026-11-23 用户裁定「系统上下文说明两个地址」）：loop 内构造的 Reactor 与单发
-    // Reactor 同源消费——agent 节点 childDeps 原样下传（全域同给含 channels，2026-11-23 二轮裁定）
-    // 活动根接缝（2026-11-23 路线一）：loop 内 Reactor 轮边界环境事实巡检同源消费——worktree 翻转
+    // 数据域事实行源（系统上下文说明两个地址）：loop 内构造的 Reactor 与单发
+    // Reactor 同源消费——agent 节点 childDeps 原样下传（全域同给含 channels）
+    // 活动根接缝：loop 内 Reactor 轮边界环境事实巡检同源消费——worktree 翻转
     // 在 daemon 主链（loop 模板）同样被巡检尾追；fork 作用域由 reactor 内 scope 守卫拦截零写入
     activeRoot: () => harness.safety.activeRoot,
     ...(harness.segmentDataDir !== undefined ? { dataDir: harness.segmentDataDir } : {}),
@@ -175,7 +175,7 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     mcpWarnings: harness.mcpWarningsOnce, // 链面一次化（D59）：同文案只进链一次；TUI 展示面走全量
     // 输出样式分叉：TUI 文字面缺省恒 terminal——围栏带语言标签、图示走 ASCII（CLI 不注入、保持缺省通用约定）
     outputStyle: opts.outputStyle ?? 'terminal',
-    // 会话形态随主链 Reactor 同源透传（sunx 稳定段分支，2026-11-15 fix round 1）：loop 内构造的
+    // 会话形态随主链 Reactor 同源透传（sunx 稳定段分支）：loop 内构造的
     // Reactor 与单发 Reactor 同源消费——agent 节点 childDeps 原样下传（LoopDeps.kind）
     ...(opts.kind !== undefined ? { kind: opts.kind } : {}),
     pipeline: harness.pipeline,

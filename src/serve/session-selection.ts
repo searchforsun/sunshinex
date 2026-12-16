@@ -19,7 +19,7 @@ export function currentModelIdOn(rt: SessionRuntime): string | undefined {
   return rt.modelSwitcher?.currentId();
 }
 
-/** create_scheduled_task 缺省配置（2026-11-20 用户裁定「各种配置复用当前输入框的」）：
+/** create_scheduled_task 缺省配置（各种配置复用当前输入框的）：
  *  取本会话此刻的强度/权限档——工具在模型省参数时落这两个值；plan 映射 acceptEdits
  *  （无人值守任务不能挂计划确认）。工作区由工具默认根兜底，模型全局共享不固定。 */
 export function scheduleCreateDefaultsOn(rt: SessionRuntime): { model?: string; effort?: ReasoningEffort; mode: 'read-only' | 'acceptEdits' | 'full-access' } & { target?: ScheduleCreateTargetDefaults } {
@@ -27,7 +27,7 @@ export function scheduleCreateDefaultsOn(rt: SessionRuntime): { model?: string; 
     ...(currentModelIdOn(rt) !== undefined ? { model: currentModelIdOn(rt) } : {}),
     ...(rt.effort !== undefined ? { effort: rt.effort } : {}),
     mode: rt.currentMode === 'plan' ? 'acceptEdits' : rt.currentMode,
-    // 2026-11-21 用户裁定「SUNX/通道能够自己创建定时任务」：在 sunx 实例/通道聊天会话里
+    // SUNX/通道能自己创建定时任务：在 sunx 实例/通道聊天会话里
     // 调 create_scheduled_task，落点默认=本会话（不新建项目会话）；普通会话=project 原样
     ...(rt.opts.scheduleCreateTarget !== undefined ? { target: rt.opts.scheduleCreateTarget() } : {}),
   };
@@ -60,7 +60,7 @@ export function clearEffortOn(rt: SessionRuntime): void {
 }
 
 /** 运行中模型切换（G10-C1b）：switchTo 单点;unknown id 幂等 false 不动现状。切换 daemon 级生效。
- *  系统提示延后显示（2026-11-23 用户二轮裁定「切换模型时不产生提示,切换模型发出消息后才显示」）：
+ *  系统提示延后显示（切换模型时不产生提示,切换模型发出消息后才显示）：
  *  实际变化（prev≠next）只记挂起说明（from 取首个未显示切换的起点,to 取最新目标——连续试选合并成
  *  一条;切回起点即作废,来回试选零噪音）;下一条用户消息发出时（submit 用户路径）才落双面——
  *  notice 事件（用户面,t() 双语）+ 链尾 note 行（模型面,英文单语 §15）。同 id 重选/装配期

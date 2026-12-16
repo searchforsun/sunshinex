@@ -1,7 +1,7 @@
 /** 通道配置形状与解析叶（Q 方向收敛：自 serve/channels/model 下沉 config 域，消除
  *  config→serve 反向依赖；serve/channels/model 原路径再导出消费面零改动）。
  *  settings.json `channels` 结构化语义键形状裁决单点——非法条目 warning 跳过不致命（providers 键同语义）。
- *  `secret` = 通道密钥内联进条目（2026-11-22 用户裁定：随配置项存放、GET 可回显；settings.json 对
+ *  `secret` = 通道密钥内联进条目（随配置项存放、GET 可回显；settings.json 对
  *  agent 写保护硬底线不变）。`name` = 应用名称（1..80 trim，缺省 UI 回退平台名），非串/超长 warning 跳过该字段不致命。 */
 import { parseEffort } from './effort';
 
@@ -19,19 +19,19 @@ export interface ChannelConfig {
   id: string;
   platform: ChannelPlatform;
   enabled: boolean;
-  /** 应用名称（spec §8 2026-11-22 终形态）：用户自定义展示名，1..80，trim；缺席=UI 回退平台名 */
+  /** 应用名称（spec §8 终形态）：用户自定义展示名，1..80，trim；缺席=UI 回退平台名 */
   name?: string;
   /** 通道密钥（内联裁定,权威口径本文件头注）：直接存条目字段、GET /settings/channels 可回显；缺席=未配置 */
   secret?: string;
   root: string;
   mode: ChannelAccessMode;
   model?: string;
-  /** 思考强度（2026-11-23 用户裁定「可以选择默认的模型和强度」）：子集出自 EFFORT_ORDER
+  /** 思考强度（可选择默认的模型和强度）：子集出自 EFFORT_ORDER
    *  （parseEffort 校验）；缺席=跟随全局默认；router createOpts 透传 createSession */
   effort?: string;
   /** 平台非密钥标识（feishu 自建应用 URL 等扩展位） */
   ident?: Record<string, string>;
-  /** 会话模式（2026-11-24 用户裁定「创建通道时支持选择模式:普通会话还是 Sunx」）：'sunx'=该通道
+  /** 会话模式（创建通道时可选:普通会话还是 Sunx）：'sunx'=该通道
    *  各聊天建 Sunx 编排会话（品性冻结层;/new 重建仅品性复用——会话级,不跨聊天共享,全异步驱动）;
    *  缺席=普通会话（standard 路径零变化） */
   sessionKind?: 'sunx';
@@ -104,7 +104,7 @@ export function parseChannelsKey(raw: unknown): { value: ChannelConfig[]; warnin
     const strArr = (v: unknown): string[] | undefined =>
       Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : undefined;
     const model = typeof item['model'] === 'string' && item['model'].trim() !== '' ? item['model'] : undefined;
-    // name 宽容解析（spec §8 2026-11-22 终形态）：非串/trim 后超 80 → warning 跳过该字段不致命；
+    // name 宽容解析（spec §8 终形态）：非串/trim 后超 80 → warning 跳过该字段不致命；
     // 缺席/空串=未命名（UI 回退平台名），照 ident 的「坏字段不毁条目」口径
     let name: string | undefined;
     const nameRaw = item['name'];
@@ -162,7 +162,7 @@ export function parseChannelsKey(raw: unknown): { value: ChannelConfig[]; warnin
         }
       }
     }
-    // effort 思考强度解析（2026-11-23 用户裁定「可以选择默认的模型和强度」）：parseEffort 校验
+    // effort 思考强度解析（可选择默认的模型和强度）：parseEffort 校验
     // （EFFORT_ORDER 子集），非法/非串 warning 跳该字段不致命；缺席=跟随全局默认
     let effort: string | undefined;
     const effortRaw = item['effort'];
@@ -175,7 +175,7 @@ export function parseChannelsKey(raw: unknown): { value: ChannelConfig[]; warnin
         else effort = v;
       }
     }
-    // sessionKind 会话模式解析（2026-11-24 用户裁定「普通会话还是 Sunx」）：仅收 'sunx'；
+    // sessionKind 会话模式解析（普通会话还是 Sunx）：仅收 'sunx'；
     // 其他非空串 warning 跳该字段（回退普通会话）不致命；缺席/空=普通会话
     let sessionKind: 'sunx' | undefined;
     const kindRaw = item['sessionKind'];

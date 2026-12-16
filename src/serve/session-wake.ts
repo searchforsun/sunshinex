@@ -109,7 +109,7 @@ export function seedPendingMaterialsOn(rt: SessionRuntime, rows: ReadonlyArray<S
   rt.pendingMaterials = reducePendingRows(rows).open;
 }
 
-/** 唤醒 notice 落链单点（G2 收敛,2026-11-16）：宿主泵（帧缓冲+WS 广播+kernel.pump 全链——直调
+/** 唤醒 notice 落链单点（G2 收敛）：宿主泵（帧缓冲+WS 广播+kernel.pump 全链——直调
  *  kernel.pump 只落档不发帧,GUI live 收不到）+ 链尾 note。任务/定时/恢复三种唤醒轮共用 */
 export function pumpWakeNoticeOn(rt: SessionRuntime, md: string, payload: { wake?: unknown; schedule?: boolean; restored?: boolean }): void {
   rt.pump({ type: 'notice', text: md, payload, ts: Date.now() });
@@ -123,7 +123,7 @@ export function submitWakeOn(rt: SessionRuntime, tasks: WakeTaskInput[]): boolea
 }
 
 /**
- * 恢复唤醒轮入口（R9,2026-11-15 sunx P2 Task 5）：session-lifecycle.attachSessionIn 全序收尾后
+ * 恢复唤醒轮入口（R9）：session-lifecycle.attachSessionIn 全序收尾后
  * 一次性 fire-and-forget 调用——专用 submitWake 变体第三员（notice→run 固定序同管线）。触发判定
  * 在调用方（attach 序已有信息推导：板 init 自愈读面+台账孤儿 stopped 读面+挂起素材清单——零新增
  * 生产状态）；本入口只管起轮纪律：

@@ -1,7 +1,7 @@
 /**
  * ssh2 连接池(spec 2026-11-24 远程工作区 SSH §4):每 hostId 至多 1 条 ssh2 Client,产出
- * RemoteChannel(exec/sftp/pty 三面)——SshBackend(Task 5)与 serve 路由(Task 9/10)统一
- * 消费本接口,不直接触碰 ssh2。结构裁定(控制器 2026-12-04):
+ * RemoteChannel(exec/sftp/pty 三面)——SshBackend 与 serve 路由统一
+ * 消费本接口,不直接触碰 ssh2。结构:
  * - **ensure 的最终产物是 RemoteChannel**;launcher 注入缝让部署器可插拔——Task 4 部署器接入
  *   「部署检查+server 拉起+hello 握手」后以 `(conn) => Promise<RemoteChannel>` 注入协议面
  *   channel;本任务缺省 `rawChannelFrom(conn)` 直接给裸 exec/sftp 面,使连接池独立可测。
@@ -20,7 +20,7 @@
  * - exec 通道**绝不带 PTY**(T2 审查约束:PTY 会把 LF→CRLF 混进协议行);cwd/env 以 shell
  *   组合(`cd '<cwd>' && env K=V <cmd>`)落进命令行——与 ZCode buildRemoteServerCommand 的
  *   env 前缀同构;cmd 原样透传不改写。
- * Task 10 携带项清偿(T6 登记 ②③,控制器 2026-12-05 派发裁定):
+ * 通道级增强(心跳+死亡自愈):
  * - **通道级心跳 ping**:ready 通道每 pingIntervalMs(缺省 30s)发一次协议 ping,连续 2 次失败
  *   判死——end Client 后走既有断线重连(onConnectionLost→退避→launcher 重拉)。裸通道无 ping
  *   面(RawChannel 不实现)自动跳过——ssh2 keepalive 15s×3 已兜连接级活性,协议 ping 专探
@@ -41,7 +41,7 @@ import type { PtyStreamHandle, RemoteChannel } from '../../types';
 /* ---------- 共享面类型 ---------- */
 
 // PtyStreamHandle / RemoteChannel 两共用契约落 src/types.ts 单点（Q 类 harness→serve 反向 type 边
-// 收敛 2026-12-08）——harness/security/ssh-sandbox 与 serve 双向消费面直连中性 types，本文件不再持有定义。
+// 收敛）——harness/security/ssh-sandbox 与 serve 双向消费面直连中性 types，本文件不再持有定义。
 
 /** SFTP 最小面(注入缝的类型收口):ssh2 SFTPWrapper 结构兼容,测试假件按本形状实现。 */
 interface SftpLike {
@@ -86,8 +86,7 @@ export interface PoolEntryState {
 
 export interface PoolOptions {
   /** 部署器注入缝(Task 4):缺省 rawChannelFrom 直接给裸 exec/sftp 面;hooks.onStage=部署/自动
-   *  安装各阶段事件(池推入 stages 台账+onHostEvent 广播,GUI 卡片逐行可见——2026-12-08 用户
-   *  裁定「点击测试连接有一个过程显示各个阶段测试结果」) */
+   *  安装各阶段事件(池推入 stages 台账+onHostEvent 广播,GUI 卡片逐行可见) */
   launcher?: (conn: ssh2.Client, hooks?: { onStage?: (level: 'ok' | 'run' | 'err', msg: string) => void }) => Promise<RemoteChannel>;
   /** 主机面事件(stages 台账变化后回调;daemon 接 remote-hosts 帧广播) */
   onHostEvent?: () => void;
@@ -455,8 +454,8 @@ export class RawChannel implements RemoteChannel {
 
 /* ---------- 连接池 ---------- */
 
-/** 连接/初始化阶段台账行(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,
- *  从上到下显示」):level=ok 完成/run 进行中/err 失败;msg 面向用户直显;ts=毫秒时刻。 */
+/** 连接/初始化阶段台账行(测试连接逐阶段结果展示面,从上到下显示):
+ *  level=ok 完成/run 进行中/err 失败;msg 面向用户直显;ts=毫秒时刻。 */
 export interface RemoteTestStage {
   msg: string;
   level: 'ok' | 'run' | 'err';
@@ -492,7 +491,7 @@ export class ConnectionPool {
 
   constructor(private readonly store: HostStore, options: PoolOptions = {}) {
     // 缺省:keepalive 15s×3 / 握手 60s / 退避 1s 起 30s 封顶 / 心跳 30s。idleCloseMs 生产缺省
-    // 0=禁用归零闲置拆线(2026-12-07 用户裁定「一会就自动断链」——连接常驻,keepalive 保活,
+    // 0=禁用归零闲置拆线(连接常驻,keepalive 保活,
     // 断线退避重连;spec §4 的 60s 闲置窗退役,仅测试注小窗保留拆线路径)
     this.opts = {
       readyTimeoutMs: options.readyTimeoutMs ?? 60000,
@@ -532,7 +531,7 @@ export class ConnectionPool {
   }
 
   /** 释放一个引用:归零后进入闲置窗(idleCloseMs)到期断 Client(窗内复用零开销)。
-   *  idleCloseMs=0 禁用闲置拆线(2026-12-07 用户裁定「为什么一会就自动断链」——生产缺省改
+   *  idleCloseMs=0 禁用闲置拆线(生产缺省改
    *  常连:keepalive 15s×3 保活,断线走退避重连;仅测试注小窗调速时走拆线路径)。 */
   release(hostId: string): void {
     const entry = this.entries.get(hostId);
@@ -648,10 +647,10 @@ export class ConnectionPool {
     let seenFingerprint: string | undefined;
     const client = new ssh2.Client();
 
-    // 阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上到下」):
+    // 阶段台账(测试连接逐阶段结果,从上到下):
     // 每次尝试开头重置;恒记 entry.stages(stateOf→hostView 投影),hooks.onStage 在场=测试面
     // 在听(逐阶段镜像回调,handleHostsTest 转广播帧刷 GUI)。
-    // 文案节奏(同日用户裁定「连接过程提示文案斟酌」):run 行=进行中,推进时**原地收口**
+    // 文案节奏(连接过程提示文案):run 行=进行中,推进时**原地收口**
     // (前一条 run 行转 ok 并去尾「…」)——检查清单一行一步,不堆叠重复行
     entry.stages = [];
     const stage = (level: 'ok' | 'run' | 'err', msg: string): void => {
@@ -786,7 +785,7 @@ export class ConnectionPool {
     // 「SSH 连接与认证」行由部署器首阶段推进时原地收口(auto-complete),不另起重复行
 
     // channel 落成:launcher 缝(Task 4 部署器)优先,缺省裸 exec/sftp 面;阶段事件推入台账
-    // +广播(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段测试结果,从上到下显示」)
+    // +广播(测试连接逐阶段结果展示)
     let channel: RemoteChannel;
     try {
       channel = this.opts.launcher !== undefined

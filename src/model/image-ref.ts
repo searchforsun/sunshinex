@@ -3,7 +3,7 @@ import * as path from 'path';
 import type { ChatMessage } from '../types';
 
 /**
- * 图片引用回水(2026-10-31 images-cache 裁定的 wire 边界配对件):档/上下文里的用户图片附件是
+ * 图片引用回水(images-cache 的 wire 边界配对件):档/上下文里的用户图片附件是
  * 文件地址(<dataDir>/images-cache/<...>.png,见 serve/images-cache.ts),上游 vision 协议只收
  * dataURL/http URL——发请求前按地址读回 dataURL。只在 wire 边界回水,上下文/journal/快照仍是
  * 路径串(base64 不进上下文的裁定不破)。缺档/读失败保留原串(上游报格式错比静默丢图可诊)。

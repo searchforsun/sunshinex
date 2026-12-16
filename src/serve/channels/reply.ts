@@ -163,7 +163,7 @@ export class ReplyProjector {
 
   /** ask 回答铸形(AskUserAnswer 三态,G4):y/yes → 首选项(第 1 项 selected;无选项回落 custom
    *  原文);n/no → dismissed;整数序号(1 起,越界不命中)→ 该项 selected;**逗号分隔序号 →
-   *  多选**(2026-11-23 用户裁定「多选的识别方式是逗号,如 1,2」——在范围内的序号逐项入选,
+   *  多选**（识别方式=逗号分隔序号——在范围内的序号逐项入选,
    *  labels 数组原生承载;全部越界 → 落自由文本);选项原文(trim+大小写不敏感)→ selected;
    *  其余自由文本 → custom 原文(trim) */
   private askAnswerOf(req: AskUserRequest, raw: string, norm: string): AskUserAnswer {
@@ -264,8 +264,8 @@ export class ReplyProjector {
   private onDone(sessionId: string): void {
     const st = this.runs.get(sessionId);
     this.runs.delete(sessionId);
-    // 活会话门禁（2026-11-25 用户裁定「非sunx模式下的也要有活会话隔离,不要切了新会话还是会收到
-    // 老会话的回答」根修）：收尾冲刷此前用 runs 缓存 target——/new 重绑后旧座 done 把重绑前积压
+    // 活会话门禁（活会话隔离——切到新会话后不得再收到
+    // 老会话的回答）：收尾冲刷此前用 runs 缓存 target——/new 重绑后旧座 done 把重绑前积压
     // 的整段缓冲正文发给旧聊天（飞书分段档零流式,正文恰在 done 一次性冲出）。改按**当下**
     // boundSessions 反解：已让位（无绑定）=旧座输出一律静默,与 onToken 同一门
     const target = this.deps.boundSessions().get(sessionId);
@@ -304,8 +304,8 @@ export class ReplyProjector {
   }
 
   /** 降级链 §5.2 三型之一(F1,ask 先行——plan-approval 随 P3 流式打磨,spec §5.2/§11):
-   *  **多行无标识格式**(2026-11-23 用户裁定「去掉[提问]标识」+「问题一行,每个选项一行」+
-   *  「多选识别方式是逗号,提示 回复序号(多选如1,2)或内容」):`<question>\n1. x\n2. y\n
+   *  **多行无标识格式**(无[提问]标识;问题一行、每个选项一行;
+   *  多选识别方式=逗号,提示 回复序号(多选如1,2)或内容):`<question>\n1. x\n2. y\n
    *  回复序号(多选如 1,2)或内容`(req.multiple 才带多选样例;无选项 → 尾行「回复内容」)
    *  + 记挂起(同审批:pid 去重卫语句,异 pid 最新覆盖)。回执消费见 pendingReply ask 分支
    *  (自由文本恒受理,序号/逗号多选/原文/custom 铸形)。 */

@@ -149,7 +149,7 @@ export async function listChanges(root: string): Promise<Result<{ branch: string
     });
   }
   const areas = await listChangeAreas(root, lines.slice(1));
-  // 目录项过滤(2026-11-13 用户裁定「文件夹不要显示到 diff 中」):git status 对未跟踪目录出
+  // 目录项过滤(文件夹不显示到 diff 中):git status 对未跟踪目录出
   // 「?? dir/」(带尾斜杠)——审查页/轮末卡一律只列真实文件,目录行(无行数无内容可看)不出现;
   // 唯一例外无——.sunshinex/ 工作树数据目录同样按目录滤除
   const isDirRow = (path: string): boolean => path.endsWith('/');
@@ -161,7 +161,7 @@ export async function listChanges(root: string): Promise<Result<{ branch: string
   return ok({ branch, files: files2, staged: staged2, unstaged: unstaged2 });
 }
 
-/** porcelain XY 拆两区(2026-11-09 审查页分「已暂存/未暂存」):X=暂存区相对 HEAD、Y=工作区相对暂存区;
+/** porcelain XY 拆两区(审查页分「已暂存/未暂存」):X=暂存区相对 HEAD、Y=工作区相对暂存区;
  *  同一文件可同时在两区(MM)。行数各取 diff --cached / diff 的 numstat;untracked 只在未暂存区 */
 async function listChangeAreas(root: string, statusLines: string[]): Promise<{ staged: ChangeFile[]; unstaged: ChangeFile[] }> {
   const numOf = async (args: string[]): Promise<Map<string, { added: number; deleted: number }>> => {
@@ -303,7 +303,7 @@ export async function gitStatusMap(root: string): Promise<Result<{ branch: strin
   return ok({ branch, map });
 }
 
-/** 提交：缺省 add -A + commit -m(全部变动);stagedOnly=只提交暂存区(审查页「已暂存」区提交,2026-11-09)。
+/** 提交：缺省 add -A + commit -m(全部变动);stagedOnly=只提交暂存区(审查页「已暂存」区提交)。
  *  message 必填;空提交无变动报错透传 */
 export async function commitChanges(root: string, message: string, stagedOnly = false): Promise<Result<{ out: string }>> {
   if (message.trim() === '') return fail('COMMIT_MSG', 'commit message required');
@@ -397,7 +397,7 @@ export async function discardUnstaged(root: string, paths?: readonly string[]): 
 }
 
 /** 推送：push;无上游(首推/新分支常态)且 remote 在场时 -u origin HEAD 自动补上游重试
- *  (2026-10-31 用户实测裸 push 400——错误面原样透出,remote 缺场/凭据失败不掩盖) */
+ *  (裸 push 失败错误面原样透出,remote 缺场/凭据失败不掩盖) */
 export async function pushChanges(root: string): Promise<Result<{ out: string }>> {
   const p = await git(root, ['push']);
   if (p.ok) return ok({ out: p.out });
@@ -413,7 +413,7 @@ export async function pushChanges(root: string): Promise<Result<{ out: string }>
 }
 
 /** G14.113 分支清单+当前分支(欢迎页分支选择弹窗;非 git 目录 → branches 空数组)。
- *  occupied=worktree 占用清单(2026-11-10 用户裁定「已签出禁用+标记」;porcelain 实测,含主工作区) */
+ *  occupied=worktree 占用清单(已签出分支禁用+标记;porcelain 实测,含主工作区) */
 export async function gitBranches(root: string): Promise<{ current: string; branches: string[]; occupied?: Record<string, string> }> {
   if (!(await hasGitDir(root))) return { current: '', branches: [] };
   const r = await git(root, ['branch', '--format=%(refname:short)']);
@@ -434,7 +434,7 @@ export async function gitBranches(root: string): Promise<{ current: string; bran
   return { current: cur.ok ? cur.out.trim() : branches[0] ?? '', branches, ...(occupied !== undefined ? { occupied } : {}) };
 }
 
-/** 新建分支不切换(2026-11-10 用户裁定「欢迎页创建分支只创建」):git branch <name>——已存在由 git 拒 */
+/** 新建分支不切换(欢迎页创建分支只创建):git branch <name>——已存在由 git 拒 */
 export async function createBranch(root: string, branch: string): Promise<Result<{ out: string }>> {
   if (/[^\w./-]/.test(branch) || branch.startsWith('-')) return fail('BRANCH_NAME', 'invalid branch name');
   const r = await git(root, ['branch', branch]);
@@ -442,13 +442,13 @@ export async function createBranch(root: string, branch: string): Promise<Result
   return ok({ out: r.out });
 }
 
-/** 拉取远程分支到本地(2026-11-13 用户裁定「分支弹窗支持 fetch 按钮,将远程分支拉到本地」):
+/** 拉取远程分支到本地(分支弹窗 fetch 按钮):
  *  git fetch --all --prune 刷新远程跟踪引用后,对仅存在于远程的分支逐个 git branch <name> <远程引用>
  *  建本地跟踪分支(已存在跳过)——新建即出现在分支清单,选中/切换/隔离走既有语义零新增;
  *  fetched=本次新建清单(GUI 提示「拉取 N 个」),无远程/无新分支=空数组 */
 export async function fetchRemoteBranches(root: string): Promise<Result<{ fetched: string[]; warning?: string }>> {
   if (!(await hasGitDir(root))) return fail('NOT_GIT', 'not a git repository');
-  // 拉取失败不整单失败(2026-11-13 用户实测「拉取500」:远程不可达/凭据缺失时 git fetch 报
+  // 拉取失败不整单失败(远程不可达/凭据缺失时 git fetch 报
   // RPC failed 直接 500 太生硬):记 warning 后仍按**本地已有远程引用**建余下分支——
   // 用户上次 fetch 过的远程分支照样能拉到本地;无引用可建时 warning 原文回显
   let warning: string | undefined;
@@ -478,7 +478,7 @@ export async function fetchRemoteBranches(root: string): Promise<Result<{ fetche
 /** G14.113 切换分支:工作区未提交改动与目标分支冲突时 git 拒绝——识别为 DIRTY_TREE(前端弹「提交并切换」确认) */
 export async function checkoutBranch(root: string, branch: string, create = false): Promise<Result<{ out: string }>> {
   if (/[^\w./-]/.test(branch) || branch.startsWith('-')) return fail('BRANCH_NAME', 'invalid branch name');
-  // create=新建并切换(欢迎页分支弹窗筛选行「+」,2026-11-09 用户裁定);已存在同名由 git 拒(错误回显)
+  // create=新建并切换(欢迎页分支弹窗筛选行「+」);已存在同名由 git 拒(错误回显)
   const r = await git(root, create ? ['checkout', '-b', branch] : ['checkout', branch]);
   if (!r.ok) return fail(isDirtyTreeError(r.err) ? 'DIRTY_TREE' : 'CHECKOUT_FAIL', r.err);
   return ok({ out: r.out });
@@ -535,12 +535,11 @@ async function untrackedLineCount(root: string, rel: string): Promise<number> {
   }
 }
 
-/** 切换代价面(2026-11-10 用户裁定「切换分支弹确认,说明代价」;2026-11-16 用户实测「加载diff
- *  非常慢」后收敛为三读并发):当前 tip → 目标 tip 的 numstat 汇总(切换=工作区将被更新的文件量)
+/** 切换代价面(切换分支弹确认,说明代价;加载慢收敛为三读并发):当前 tip → 目标 tip 的 numstat 汇总(切换=工作区将被更新的文件量)
  *  + 未提交改动数(dirty)——status 脏清单/HEAD numstat 脏±/分支 numstat 切换±三读并发,
  *  墙钟=最慢单读(整走 listChanges 全量串行在分叉大的分支对上过慢)。missing=true=目标分支
  *  不存在(新建分支确认不示数);非 git 目录 NOT_GIT(GUI 据此隐藏数字面);目录行(?? dir/)不计
- *  (2026-11-13 审查页同口径) */
+ *  (审查页同口径) */
 export async function branchDiffStat(root: string, branch: string): Promise<Result<{ files: number; added: number; deleted: number; dirty: number; dirtyAdded: number; dirtyDeleted: number; missing: boolean }>> {
   if (!(await hasGitDir(root))) return fail('NOT_GIT', 'not a git repository');
   if (/[^\w./-]/.test(branch) || branch.startsWith('-')) return fail('BRANCH_NAME', 'invalid branch name');
@@ -549,7 +548,7 @@ export async function branchDiffStat(root: string, branch: string): Promise<Resu
     git(root, ['diff', '--numstat', 'HEAD']),
     git(root, ['diff', '--numstat', 'HEAD', branch]),
   ]);
-  // 脏面代价(2026-11-10 用户裁定「提交并切换弹窗示 ±数量」):tracked ±=HEAD numstat 全量汇总;
+  // 脏面代价(提交并切换弹窗示 ±数量):tracked ±=HEAD numstat 全量汇总;
   // untracked 计件+行数(封顶);目录行不计
   let dirty = 0;
   let dirtyAdded = 0;
@@ -576,7 +575,7 @@ function isDirtyTreeError(err: string): boolean {
   return /would be overwritten|commit your changes or stash|Please move or remove them/i.test(err);
 }
 
-/** 提交全部未提交改动后切换(2026-11-09 用户裁定「提交并切换」):add -A + commit(无改动可提交时跳过)→ checkout */
+/** 提交全部未提交改动后切换(提交并切换):add -A + commit(无改动可提交时跳过)→ checkout */
 export async function commitAndCheckout(root: string, branch: string, create: boolean, message: string): Promise<Result<{ out: string }>> {
   const st = await git(root, ['status', '--porcelain']);
   if (st.ok && st.out.trim() !== '') {
@@ -632,7 +631,7 @@ export async function restoreChange(root: string, relPath: string): Promise<Resu
 export function diffChangeSets(base: ChangeFile[], now: ChangeFile[]): ChangeFile[] {
   const baseMap = new Map(base.map((f) => [f.path, f]));
   return now.filter((f) => {
-    if (f.path.endsWith('/')) return false; // 2026-11-13 用户裁定「文件夹的变更要计入 diff?不要吧」:untracked 目录项(porcelain '?? dir/')不入轮末增量
+    if (f.path.endsWith('/')) return false; // 文件夹的变更不计入 diff:untracked 目录项(porcelain '?? dir/')不入轮末增量
     const b = baseMap.get(f.path);
     if (b === undefined) return true;
     return b.added !== f.added || b.deleted !== f.deleted || b.status !== f.status || b.newLines !== f.newLines;

@@ -48,7 +48,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
   }
   if (ev.t === 'truncate') return [{ t: 'truncate', upToSeq: ev.upToSeq }];
   if (ev.t === 'runmeta') {
-    // open run meta 增量落行(2026-10-31 用户裁定「步数统计要持久化」):fields 缺省=undefined,
+    // open run meta 增量落行(步数统计要持久化):fields 缺省=undefined,
     // runMetaOf 净化面按缺省不覆盖(行面字段不予信任既有口径);对位=reduceSegRows 末个 run 条
     const m = ev.entry.meta;
     if (m === undefined) return [];
@@ -117,7 +117,7 @@ export interface SegRowLike {
   ts?: unknown;
   seq?: unknown;
   /** 行随行图片附件（dataURL 串数组；行面字段不予信任——imagesOf 净化回落。user 附件+tool
-   *  结果图(2026-10-31 截屏回显)全 kind 通用,读侧不再按 kind 设门） */
+   *  结果图(截屏回显)全 kind 通用,读侧不再按 kind 设门） */
   images?: unknown;
   callId?: unknown;
   name?: unknown;
@@ -126,20 +126,20 @@ export interface SegRowLike {
   result?: unknown;
   /** 行随唤醒引用(bg-wake spec §5.1;行面字段不予信任——parseWakeRefs 净化,旧档无此字段=普通 notice) */
   wake?: unknown;
-  /** 行随定时唤醒标记（2026-11-15 sunx P2 Task 3;行面字段不予信任——严判 true,旧档无此字段=普通 notice） */
+  /** 行随定时唤醒标记（行面字段不予信任——严判 true,旧档无此字段=普通 notice） */
   schedule?: unknown;
-  /** 行随恢复唤醒轮标记（2026-11-15 sunx P2 Task 5,R9;行面字段不予信任——严判 true,旧档无此字段=普通 notice） */
+  /** 行随恢复唤醒轮标记（行面字段不予信任——严判 true,旧档无此字段=普通 notice） */
   restored?: unknown;
   /** 行随回执级别（D82 批D 命令回执入档;行面字段不予信任——严判 warn/error,旧档无此字段=普通 notice） */
   level?: unknown;
-  /** 行随跨 Sunx 来源（2026-11-26;行面字段不予信任——parseSunxPeerRef 净化,旧档无此字段=普通用户条） */
+  /** 行随跨 Sunx 来源（行面字段不予信任——parseSunxPeerRef 净化,旧档无此字段=普通用户条） */
   fromSunx?: unknown;
   /** wake-schedule 机制行载荷（同下 id/fireAt/note/taskSpec/firedAt——行面字段不予信任） */
   fireAt?: unknown;
   note?: unknown;
   taskSpec?: unknown;
   firedAt?: unknown;
-  /** pending 机制行载荷（2026-11-15 sunx P2 Task 4;同下 pid/req/outcome——行面字段不予信任,
+  /** pending 机制行载荷（同下 pid/req/outcome——行面字段不予信任,
    *  kind 键与 seg 行共用 unknown 透传位,由 t 判别） */
   pid?: unknown;
   req?: unknown;
@@ -176,7 +176,7 @@ const num = (v: unknown): number | undefined => (typeof v === 'number' && Number
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
 /** 行面 images 净化（dataURL 或本地图片文件地址串数组；非串项丢弃、空列回落 undefined——行面字段
- *  不予信任）。2026-10-31 images-cache 裁定后落档形态=绝对文件地址（恒正斜杠），dataURL 为旧档
+ *  不予信任）。落档形态=绝对文件地址（恒正斜杠），dataURL 为旧档
  *  兼容形态——两者都收；无扩展名又非 data: 的串仍弃（行面字段不予信任口径不破） */
 function imagesOf(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
@@ -245,11 +245,11 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
       const name = str(row.name);
       const input = row.input !== undefined && typeof row.input === 'object' && row.input !== null ? (row.input as Record<string, unknown>) : undefined;
       const seconds = num(row.seconds);
-      // images 全 kind 通用(user 附件+tool 结果图;2026-10-31 截屏回显——读侧不再按 kind 设门)
+      // images 全 kind 通用(user 附件+tool 结果图——读侧不再按 kind 设门)
       const images = imagesOf(row.images);
       // wake 唤醒引用净化(bg-wake spec §5.1;行面字段不予信任,旧档无字段回落 undefined=普通 notice)
       const wake = parseWakeRefs(row.wake);
-      // 跨 Sunx 来源净化(2026-11-26;行面字段不予信任,旧档无字段=普通用户条)
+      // 跨 Sunx 来源净化(行面字段不予信任,旧档无字段=普通用户条)
       const fromSunx = parseSunxPeerRef(row.fromSunx);
       entries.push({
         seq,
@@ -295,7 +295,7 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
     // v1 行(chain/compact/model/todos/view/snapshots/msg)与未知行:转录面忽略(另路读面)
   }
   // 悬空 run(run-open 无收尾 runmeta/endedTs):daemon 重启被杀即 run 已死——标停止态,回放显
-  // 「已停止」非永转。2026-11-18 修正:遍历**全部** run 条——中断轮可能不是末个(后续轮另开
+  // 「已停止」非永转。遍历**全部** run 条——中断轮可能不是末个(后续轮另开
   // run-open 后旧悬空轮被挤到中间,只查末个会让它显示「已运行」并漏出轮尾复制/分叉行)
   for (let i = 0; i < entries.length; i += 1) {
     const e = entries[i]!;
@@ -335,7 +335,7 @@ export function reduceSteerRows(rows: ReadonlyArray<SegRowLike>): SteerItem[] {
   return items;
 }
 
-// ===== 定时调度（2026-11-15 sunx P2 Task 3）：wake-schedule 机制行读面（attach 重布防数据源） =====
+// ===== 定时调度：wake-schedule 机制行读面（attach 重布防数据源） =====
 
 /** 定时调度记录（机制行词汇 {id, fireAt, note, taskSpec?, firedAt?} 的净化形态——TimerController
  *  调度位/serve 落档/attach 重布防三方同一形态）。firedAt=终态时刻（到点触发**或**被新调度替换——
@@ -377,7 +377,7 @@ export function reduceWakeScheduleRows(rows: ReadonlyArray<SegRowLike>): WakeSch
   return [...byId.values()];
 }
 
-// ===== 挂起持久化（2026-11-15 sunx P2 Task 4）：pending-open/pending-resolve 机制行读面（attach 回放素材源） =====
+// ===== 挂起持久化：pending-open/pending-resolve 机制行读面（attach 回放素材源） =====
 
 /** pending 机制行挂起种类（与 SnapshotPendingRow/挂起表三态同源——serve/session 挂起面判定单点） */
 type PendingRowKind = 'ask' | 'approval' | 'plan-approval';
@@ -392,7 +392,7 @@ export interface PendingMaterial {
   title: string;
   /** ask 选项 label 列（人读面;非 ask 或空列缺席） */
   options?: string[];
-  /** ask 发起方归因（子智能体问线直通主对话,2026-11-14;主链直问/非 ask 缺席） */
+  /** ask 发起方归因（子智能体问线直通主对话;主链直问/非 ask 缺席） */
   askedBy?: { label: string; taskId?: string };
 }
 
@@ -474,7 +474,7 @@ export function reducePendingRows(rows: ReadonlyArray<SegRowLike>): PendingRowsV
   return { open: [...open.values()], resolved };
 }
 
-// ===== 崩溃兜底回灌(2026-10-30 spec §2):seg 面有而链没有的在飞窗口 → 链行 =====
+// ===== 崩溃兜底回灌:seg 面有而链没有的在飞窗口 → 链行 =====
 
 /** 崩溃窗口提取:journal 顺序扫描,chain/compact 行落点即「此前 seg 行已入链」的水位标记——其后新增
  *  的 seg 行=未入链在飞窗口(崩溃档特征;轮边界入链后正常档窗口恒空)。返回 reduceSegRows 全集按

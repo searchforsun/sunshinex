@@ -1,9 +1,9 @@
 /**
- * /remote HTTP 运维面(Task 10,spec 2026-11-24 远程工作区 SSH §4「连接层 HTTP 面」/§8):
+ * /remote HTTP 运维面(spec 2026-11-24 远程工作区 SSH §4「连接层 HTTP 面」/§8):
  * 远程主机 CRUD(GET/POST /remote/hosts、PATCH/DELETE /remote/hosts/:id)+ 连接测试
- * (POST :id/test)+ 远程目录浏览(GET /remote/dirpicker)——GUI Task 11-13 的数据源单点。
+ * (POST :id/test)+ 远程目录浏览(GET /remote/dirpicker)——GUI 远程面的数据源单点。
  * handler 薄层(经 io 取 HostStore 单例与池结构面),daemon 侧 routes 表薄委托。
- * 裁定(控制器 2026-12-05 派发补充逐条):
+ * 要点:
  * - **test 面引用计数硬约束**:已 ready 只探状态不拆线——复用 channelIfReady,零 ensure/release、
  *   零通道调用(60s 闲置窗会把 channelIfReady 持有中会话的连接原地拆掉);未连才 ensure+立即
  *   release(此刻无会话持有场景,引用归零闲置窗到期自然收线)。归一化错误(normalizeSSHConnectError,
@@ -46,9 +46,8 @@ export interface RemoteHostsHandlerIo {
   broadcast?(): void;
 }
 
-/** GUI 投影行(Task 11 connection-types RemoteHost 消费形状;2026-12-07 用户裁定「ssh密码是可
- *  以回显的」——凭据明文随投影带出供编辑表单回显,推翻旧「凭据不出户」:单机自有工具,档案
- *  本就 0600 落本机盘)。 */
+/** GUI 投影行(connection-types RemoteHost 消费形状;ssh 密码可回显——凭据明文随投影带出供
+ *  编辑表单回显:单机自有工具,档案本就 0600 落本机盘)。 */
 export interface RemoteHostView {
   id: string;
   name: string;
@@ -66,8 +65,7 @@ export interface RemoteHostView {
   lastError?: string;
   /** 远端系统描述(test 面探测回填,头注;缺省=未探测) */
   os?: string;
-  /** 最近一次连接/初始化的阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个
-   *  阶段测试结果,从上到下」;pool stateOf 透出,缺省=未试/无记录) */
+  /** 最近一次连接/初始化的阶段台账(测试连接逐阶段结果展示;pool stateOf 透出,缺省=未试/无记录) */
   stages?: RemoteTestStage[];
 }
 
@@ -190,14 +188,14 @@ export async function handleHostsUpdate(io: RemoteHostsHandlerIo, req: http.Inco
 }
 
 /** DELETE /remote/hosts/:id:referencingWorkspaces 命中 409(「仍有工作区引用」+refs=关联项目
- *  名名单[别名优先回 slug],2026-12-08 用户裁定「删除主机弹窗显示项目名称,否则阻断」)→ remove +
+ *  名名单[别名优先回 slug],删除主机弹窗显示项目名称,否则阻断)→ remove +
  *  pool.discard 立即收线(不等闲置窗)→ broadcast → 200;未知 id 404。 */
 export function handleHostsDelete(io: RemoteHostsHandlerIo, res: http.ServerResponse, id: string): void {
   if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
   if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: `远程主机档案不存在:${id}` });
   const refs = io.hosts.referencingWorkspaces(id);
   if (refs.length > 0) {
-    // 引用名解析(2026-12-08 用户裁定「显示成名称,不然用户怎么找」):别名优先;无别名回 root
+    // 引用名解析(显示成名称,slug 用户对不上号):别名优先;无别名回 root
     // 尾段(remote=远端路径尾段,本地=路径尾段)——slug 是内部折叠键,用户对不上号
     const refNames = refs.map((slug) => {
       let alias = '';
@@ -235,8 +233,8 @@ export function handleHostsDelete(io: RemoteHostsHandlerIo, res: http.ServerResp
 }
 
 /**
- * POST /remote/hosts/:id/test——重建连接(2026-12-08 用户裁定「测试连接不是测一下联通性,
- * 应该改成重建连接,走一遍完整的初始化流程;初始化期间不能再次点击」):先 discard 拆现有连接
+ * POST /remote/hosts/:id/test——重建连接(不是测一下联通性,是走一遍完整初始化流程;
+ * 初始化期间不能再次点击):先 discard 拆现有连接
  * (若有),再全链 ensure——SSH 握手/TOFU/环境探测/自动安装/server 部署/握手各阶段经 hooks
  * 镜像广播(GUI 卡片逐行流式),完成即 release(引用归零,闲置窗语义)+顺路探测远端系统描述
  * 回填档案 os 字段(失败静默不挡结论)。归一化错误 400 透出。
@@ -263,7 +261,7 @@ export async function handleHostsTest(io: RemoteHostsHandlerIo, res: http.Server
   }
 }
 
-/** 远端系统描述探测(2026-12-08 用户裁定「系统识别不到是 ubuntu 版本吗」:发行版名优先——
+/** 远端系统描述探测(发行版名优先——
  *  /etc/os-release 的 PRETTY_NAME(Ubuntu 26.04.1 LTS 等),读不到回落 uname -sr 内核串;
  *  5s 超时;stdout 首行折叠空白截 80 码元;任何失败=undefined(展示面缺省不显——探测是顺路
  *  增强,不是测试结论的一部分)。 */
@@ -324,7 +322,7 @@ export async function handleRemoteDirpicker(io: RemoteHostsHandlerIo, req: http.
     }
   }
   try {
-    // 恒滤 '.'/'..'(2026-12-07 实机:部分 sshd READDIR 会吐相对条目,面板把 '..' 当目录渲染;
+    // 恒滤 '.'/'..'(实机:部分 sshd READDIR 会吐相对条目,面板把 '..' 当目录渲染;
     // 上级导航由 parent 字段承担)——形状过滤与面板前端过滤无关,此处是数据面净化
     const names = (await ch.sftpReaddir(p)).filter((n) => n !== '.' && n !== '..');
     // 目录过滤逐项 stat(通道 readdir 只回名册无类型;单条 stat 失败/缺档跳过,不整单失败)

@@ -22,13 +22,13 @@ function appGuiStateFile(): string {
   return path.join(userConfigDir(), 'gui', 'ui-state.json');
 }
 
-/** 置顶档(2026-10-21,GUI 专属会话置顶):userConfigDir/gui/pins.json——机器级跨工作区
+/** 置顶档(GUI 专属会话置顶):userConfigDir/gui/pins.json——机器级跨工作区
  *  视图偏好(置顶组跨工作区聚合),与指针档同目录同分层口径;GET 缺档/坏档回 {pins:[]} */
 function appPinsFile(): string {
   return path.join(userConfigDir(), 'gui', 'pins.json');
 }
 
-/** 工作区隐藏联动(2026-10-23):把指定 root 的钉从 pins.json 摘除——隐藏工作区的钉若仍显示,
+/** 工作区隐藏联动:把指定 root 的钉从 pins.json 摘除——隐藏工作区的钉若仍显示,
  *  点开会重写 lastRoot 令「移除后刷新复活」的指针清理被旁路。返回是否有摘除(供测试钉) */
 export function removePinsByRoot(root: string): boolean {
   let pins: Array<Record<string, unknown>>;
@@ -58,7 +58,7 @@ export function repointPin(oldId: string, newId: string): void {
   }
 }
 
-/** 已读档(2026-10-23,GUI 已读/未读态落底层——用户裁定「刷新不再全员未读」):userConfigDir/
+/** 已读档(GUI 已读/未读态落底层——刷新不再全员未读):userConfigDir/
  *  gui/seen.json——机器级 id → 最近已读 updatedAt(行新于已读时刻即未读);与 pins 同目录
  *  同分层口径,浏览器/壳跨端共用。GET 缺档/坏档回 {seen:{}} */
 function appSeenFile(): string {
@@ -131,7 +131,7 @@ export async function handleAppPinsPut(io: SessionHandlerIo, req: http.IncomingM
       root: e.root,
       ...(typeof e.title === 'string' && e.title !== '' ? { title: e.title } : {}),
       ...(typeof e.updatedAt === 'number' && Number.isFinite(e.updatedAt) ? { updatedAt: e.updatedAt } : {}),
-      // kind 透传（2026-11-15 sunx P2 Task 7）：闭合枚举单值——仅 'sunx' 随档（置顶行徽标跨重启
+      // kind 透传：闭合枚举单值——仅 'sunx' 随档（置顶行徽标跨重启
       // 存活）;其他值/缺席弃置（老钉档字节不变）
       ...(e.kind === 'sunx' ? { kind: 'sunx' as const } : {}),
     }];
@@ -161,7 +161,7 @@ export async function handleAppGuiStatePut(io: SessionHandlerIo, req: http.Incom
   io.send(res, 200, { ok: true });
 }
 
-/** 清「上次打开」指针(2026-10-23 移除工作区线):lastRoot 指向被移除工作区即连 lastJournalId
+/** 清「上次打开」指针(移除工作区线):lastRoot 指向被移除工作区即连 lastJournalId
  *  一并摘除——恢复现场不再按死指针重建目录(「手动删除后刷新复活」病根)。缺档/坏档/指针
  *  不指向该工作区:无操作。原子写。 */
 export function clearAppGuiStatePointer(root: string): void {
@@ -179,7 +179,7 @@ export function clearAppGuiStatePointer(root: string): void {
 /** G14.2xx GUI 面私有态文件(<projects 根>/<工作区 slug>/gui/sessions/<journalId>.json——
  *  CLAUDE.md §13 持久化分层:与 data/ 共享域平级的面私有子目录。档键=attachedJournalId:
  *  跨 daemon 重启稳定的会话身份——会话 id 每次重启重新发号,按 id 存档刷新后必空(实测病根);
- *  journalId 形同会话面,防文件名逃逸)。随域外窥（2026-11-15 终审 Minor）：sunx 的 GUI 私有态
+ *  journalId 形同会话面,防文件名逃逸)。随域外窥：sunx 的 GUI 私有态
  *  落域内（dirname(域)/gui/sessions/——域删除连带清,projects 区零杂散）;standard=既有推导字节不变 */
 function guiStateFile(session: SessionRuntime): string {
   const dataDir = session.dataDir;

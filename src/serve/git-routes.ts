@@ -42,7 +42,7 @@ export function gitChangeRoutes(ioOf: () => GitChangeRouteIo): GitChangeRoute[] 
         if (root === '') return io.send(res, 400, { error: 'root query param required' });
         io.send(res, 200, await gitBranches(io.rootArg(root)));
       } },
-    // 新建分支不切换(2026-11-10 用户裁定「欢迎页创建分支只创建」)
+    // 新建分支不切换(欢迎页创建分支只创建)
     { method: 'POST', path: '/git/branch-create', auth: true, run: async (req, res) => {
         const io = ioOf();
         const parsed = await io.readJson(req);
@@ -53,7 +53,7 @@ export function gitChangeRoutes(ioOf: () => GitChangeRouteIo): GitChangeRoute[] 
         if (!r.ok) return io.send(res, r.error.code === 'BRANCH_NAME' ? 400 : 409, { error: r.error.message, code: r.error.code });
         io.send(res, 200, { ok: true });
       } },
-    // 拉取远程分支到本地(2026-11-13 用户裁定「分支弹窗支持 fetch 按钮」):fetch --all --prune
+    // 拉取远程分支到本地(分支弹窗 fetch 按钮):fetch --all --prune
     // + 仅远程分支逐个建本地跟踪分支;fetched=本次新建清单
     { method: 'POST', path: '/git/fetch', auth: true, run: async (req, res) => {
         const io = ioOf();
@@ -66,7 +66,7 @@ export function gitChangeRoutes(ioOf: () => GitChangeRouteIo): GitChangeRoute[] 
         if (!r.ok) return io.send(res, r.error.code === 'NOT_GIT' ? 400 : 409, { error: r.error.message, code: r.error.code });
         io.send(res, 200, { ok: true, fetched: r.value.fetched, ...(r.value.warning !== undefined ? { warning: r.value.warning } : {}) });
       } },
-    // 切换代价面(2026-11-10 用户裁定「切换分支弹确认」):numstat 汇总+未提交改动数,确认框展示
+    // 切换代价面(切换分支弹确认):numstat 汇总+未提交改动数,确认框展示
     { method: 'GET', path: '/git/branch-diff', auth: true, run: async (req, res) => {
         const io = ioOf();
         const q = urlOf(req).searchParams;
@@ -85,7 +85,7 @@ export function gitChangeRoutes(ioOf: () => GitChangeRouteIo): GitChangeRoute[] 
         const idx = await workspaceFiles(io.rootArg(root));
         io.send(res, 200, { files: idx.files, dirs: idx.dirs });
       } },
-    // Web 标签页名/站标(2026-10-25 用户报障「页签只显 host+地球图标」):iframe 跨域拒访,页名/
+    // Web 标签页名/站标(页签不可只显 host+地球图标):iframe 跨域拒访,页名/
     // 图标服务端代取——尽力而为面,解析失败回空字段(GUI 退 host/地球,不报错)
     { method: 'GET', path: '/web/meta', auth: true, run: async (req, res) => {
         const io = ioOf();
@@ -102,7 +102,7 @@ export function gitChangeRoutes(ioOf: () => GitChangeRouteIo): GitChangeRoute[] 
         const create = (parsed.body as { create?: unknown }).create === true;
         if (typeof root !== 'string' || typeof branch !== 'string') return io.send(res, 400, { error: 'root and branch required' });
         const r = await checkoutBranch(io.rootArg(root), branch, create);
-        // DIRTY_TREE=未提交改动阻断切换:409 带 code,前端弹「提交并切换」确认(2026-11-09 用户裁定)
+        // DIRTY_TREE=未提交改动阻断切换:409 带 code,前端弹「提交并切换」确认
         if (!r.ok) return io.send(res, r.error.code === 'DIRTY_TREE' ? 409 : 400, { error: r.error.message, code: r.error.code });
         io.send(res, 200, { ok: true });
       } },
@@ -134,7 +134,7 @@ export function gitChangeRoutes(ioOf: () => GitChangeRouteIo): GitChangeRoute[] 
         if (!r.ok) return io.send(res, 500, { error: r.error });
         io.send(res, 200, r.value);
       } },
-    // 产物库聚合端点(2026-11-12 spec §6.2):内存当轮面 + journal 落档面合并,跨 run 去重保最新含子 run
+    // 产物库聚合端点:内存当轮面 + journal 落档面合并,跨 run 去重保最新含子 run
     { method: 'GET', path: '/session/:id/artifacts', auth: true, run: async (_req, res, p) => {
         const io = ioOf();
         const session = io.sessionFor(res, p.id);
@@ -164,7 +164,7 @@ export function gitChangeRoutes(ioOf: () => GitChangeRouteIo): GitChangeRoute[] 
         if (!r.ok) return io.send(res, 400, { error: r.error });
         io.send(res, 200, { ok: true, out: r.value.out });
       } },
-    // 2026-11-09 审查页两区:暂存/取消暂存(撤销已暂存,改动退回工作区)/丢弃未暂存;paths 缺省=该区全部
+    // 审查页两区:暂存/取消暂存(撤销已暂存,改动退回工作区)/丢弃未暂存;paths 缺省=该区全部
     ...(['stage', 'unstage', 'discard'] as const).map((op) => ({
       method: 'POST' as const,
       path: `/session/:id/changes/${op}`,
@@ -203,7 +203,7 @@ export function gitChangeRoutes(ioOf: () => GitChangeRouteIo): GitChangeRoute[] 
         if (!r.ok) return io.send(res, 400, { error: r.error });
         io.send(res, 200, { ok: true });
       } },
-    // 轮次 checkpoint 面(2026-11-10 用户裁定「每轮精确看到自己的改动、能撤销」):run+path 寻址
+    // 轮次 checkpoint 面(每轮精确看到自己的改动、能撤销):run+path 寻址
     // journal/内存 runmeta.turn——冻结前像/后像 blob,不走 git 现值(轮 diff 永不漂移)
     { method: 'GET', path: '/session/:id/turn-diff', auth: true, run: async (req, res, p) => {
         const io = ioOf();

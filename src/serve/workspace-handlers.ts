@@ -17,10 +17,10 @@ import type { WorkspaceRow } from './daemon';
 /** 工作区面 HTTP 处理器（D31 批3 拆分自 daemon.ts 类）：locate（标记文件全盘定位）/create（注册+建
  *  目录+落 AGENTS.md）/workspaces 清单/dirpicker 目录浏览——io 两面（send/readJson）；盘符扫描与
  *  标记追踪为模块纯助手。行为零变化（daemon.test 为锚）。
- *  Task 7（spec 2026-11-24 远程工作区 SSH §3）：create 增 remote 分支（{remote:{hostId,path}}）——
+ *  create 增 remote 分支（{remote:{hostId,path}}）——
  *  档案/enabled 门+严格路径校验+一次性通道 stat 后落 workspace.json root=`ssh://` URI,幂等/隐藏档
  *  摘除与本地分支共用现行代码路径(root 换 URI 串);workspaces 清单行透 kind/hostId/hostName。
- *  2026-12-06 项目显示名别名面:rename（POST /workspaces/rename {slug,name}）——workspace.json
+ *  rename（POST /workspaces/rename {slug,name}）——workspace.json
  *  name 键置/摘,纯显示层（slug/root/路径/数据档全不动）;读-改-写保护既有字段（非整档重建）,
  *  空串=清除别名;成功经 io.afterRename 广播 config-changed('workspaces')全局帧（侧栏重拉）;
  *  workspaces 清单行透 name（与 root 同一读档点,不二次读盘）。
@@ -31,10 +31,10 @@ import type { WorkspaceRow } from './daemon';
 export interface WorkspaceHandlerIo {
   send(res: http.ServerResponse, status: number, body: object): void;
   readJson(req: http.IncomingMessage, cap?: number): Promise<{ ok: true; body: unknown } | { ok: false; status: number; error: string }>;
-  /** 创建/登记成功后的静默补全钩子（2026-10-30：创建提速后加载缺口收口——daemon 侧挂项目 watcher
+  /** 创建/登记成功后的静默补全钩子（创建后加载缺口收口——daemon 侧挂项目 watcher
    *  + 广播 skills 帧；GUI 侧回源 rows/重置 skills 闸）。幂等登记路径同样触发（重新添加也该加载） */
   afterCreate?(root: string): void;
-  /** 改名成功后的广播钩子（2026-12-06 项目显示名别名面）：daemon 侧广播 config-changed('workspaces',
+  /** 改名成功后的广播钩子：daemon 侧广播 config-changed('workspaces',
    *  global) 帧供侧栏重拉清单（afterCreate 同形态——仅成功写档路径触发，400/404 不广播） */
   afterRename?(): void;
   /** 远程主机档案查（Task 7）：hostId → {name, enabled}；缺档回 undefined。注册面的「档案+enabled」
@@ -45,7 +45,7 @@ export interface WorkspaceHandlerIo {
    *  pool.ensure/release 配对（一次性短暂 stat,stat 后即还;失败以 {ok:false,error:中文} 回——
    *  HTTP 400 透传归一化文案）。缺席=远程注册面未装配 */
   remoteStat?(hostId: string, p: string): Promise<{ ok: true; isDirectory: boolean } | { ok: false; error: string }>;
-  /** 通道配置投影（2026-12-08 项目引用面 /workspace/refs 数据源之一）：channelRoots 回全部通道
+  /** 通道配置投影（/workspace/refs 数据源之一）：channelRoots 回全部通道
    *  配置的 {id,name,platform,root(root==='auto' 折 undefined)};daemon 侧 loadChannels() 单点。
    *  缺席=引用面通道段恒空（旧桩降级） */
   channelRoots?(): Array<{ id: string; name: string; platform: string; root?: string }>;
@@ -169,8 +169,8 @@ export async function handleWorkspaceCreate(io: WorkspaceHandlerIo, req: http.In
   const wsFile = path.join(dataDir, 'workspace.json');
   const hidden = readHiddenSlugs();
   if (fs.existsSync(wsFile)) {
-    // 重新添加即原地加回(2026-10-23):既有档(幂等早退/重添加既有目录)→ 从隐藏档摘除——
-    // 「移除项目不影响项目选择下拉框,再次添加可显示当前项目会话数据」(2026-12-08 用户裁定)
+    // 重新添加即原地加回:既有档(幂等早退/重添加既有目录)→ 从隐藏档摘除——
+    // 移除项目不影响项目选择下拉框,再次添加可显示当前项目会话数据
     try {
       const raw = JSON.parse(fs.readFileSync(wsFile, 'utf8')) as { root?: unknown };
       if (raw?.root === root) {
@@ -182,8 +182,8 @@ export async function handleWorkspaceCreate(io: WorkspaceHandlerIo, req: http.In
       // 坏档:按新初始化覆写
     }
   }
-  // 新注册臂(2026-12-08 用户裁定「创建项目不要自动在项目分组下创建,只有真正发送第一个会话
-  // 时才创建」):注册即入隐藏档(侧栏项目组不出现;/workspaces 清单与项目选择下拉照常可见),
+  // 新注册臂(注册不自动进项目分组,首个会话落座才出组):
+  // 注册即入隐藏档(侧栏项目组不出现;/workspaces 清单与项目选择下拉照常可见),
   // 首会话落座(/session/new 摘除臂)才出组
   if (hidden.add(projectSlug(root))) writeHiddenSlugs(hidden);
   fs.mkdirSync(path.join(dataDir, 'sessions'), { recursive: true });
@@ -213,9 +213,8 @@ export function readWorkspaceRoot(dataDir: string): string | undefined {
 }
 
 /** 移除工作区:slug 入隐藏档(扫描过滤,盘上数据/目录不动)+ 清指向它的「上次打开」指针
- *  (治「手动删除/移除后刷新复活」——恢复现场不再按死指针重建目录)。2026-12-08 用户裁定
- *  「移除项目时弹窗二选:是否同时删除会话数据,还是只是移除项目,再次添加可显示当前项目
- *  会话数据」:deleteSessions=true 连带清该工作区全部会话档(data/sessions 递归删——项目会话
+ *  (治「手动删除/移除后刷新复活」——恢复现场不再按死指针重建目录)。移除弹窗二选:
+ *  deleteSessions=true 连带清该工作区全部会话档(data/sessions 递归删——项目会话
  *  数据=daemon 本地 data-dir 单点,远程工作区同样落本机注册目录),仅移除臂(缺省)数据原样。 */
 export async function handleWorkspaceHide(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const parsed = await io.readJson(req);
@@ -234,7 +233,7 @@ export async function handleWorkspaceHide(io: WorkspaceHandlerIo, req: http.Inco
     removePinsByRoot(root);
   }
   if (body?.deleteSessions === true) {
-    // 会话数据真删(2026-12-08 用户裁定「同时删除会话数据」臂):data/sessions 递归清;目录缺场幂等
+    // 会话数据真删(deleteSessions 臂):data/sessions 递归清;目录缺场幂等
     try {
       fs.rmSync(path.join(projectsRoot(), slug, 'data', 'sessions'), { recursive: true, force: true });
     } catch {
@@ -244,9 +243,9 @@ export async function handleWorkspaceHide(io: WorkspaceHandlerIo, req: http.Inco
   io.send(res, 200, { ok: true, slug, ...(root !== undefined ? { root } : {}) });
 }
 
-/** POST /workspace/delete {slug}（2026-12-08 用户裁定语义收紧「项目删除就是删除这个项目的
+/** POST /workspace/delete {slug}（语义收紧「项目删除=删除这个项目的
  *  下拉选项;其绑定的 [项目][通道][SUNX] 才是会话数据承载,需要先将这些承载删除或者更换绑定
- *  (通道可更换)」):注销注册=删 data 注册档(workspace.json+sessions+data 目录)——下拉选项
+ *  (通道可更换)」）:注销注册=删 data 注册档(workspace.json+sessions+data 目录)——下拉选项
  *  消失且不再可「重新添加找回会话」(承载已清,这是真删)。守卫:承载未清即 409(会话在场/
  *  通道仍指向该项目,GUI 弹窗已阻断,服务端再拦一道);成功清 lastRoot 指针+钉。项目文件夹
  *  本体(用户代码)绝不触碰——只删注册数据目录。 */
@@ -284,8 +283,8 @@ export async function handleWorkspaceDelete(io: WorkspaceHandlerIo, req: http.In
   io.send(res, 200, { ok: true, slug });
 }
 
-/** GET /workspace/refs?slug=（2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,
- *  否则阻断」引用面):sessions=该项目全部会话行(count+标题,firstUser 摘要),channels=配置
+/** GET /workspace/refs?slug=（删除项目弹窗引用面——提示相关的 sunx 和通道名称,
+ *  否则阻断):sessions=该项目全部会话行(count+标题,firstUser 摘要),channels=配置
  *  工作区指向该 root 的通道名(name+platform,sunx/普通通道同字段)。无档 404;channelRoots
  *  缺席(旧 io 桩)=通道段恒空。 */
 export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
@@ -300,8 +299,8 @@ export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMe
   }
   const dataDir = path.join(projectsRoot(), slug, 'data');
   const metas = listSessions(dataDir);
-  // 会话行(2026-12-08 用户裁定「副标题不是类别名,是对应的项目名称/sunx 群聊名称/通道名称,
-  // 前置对应图标区分」+「会话名称要最新」):标题=meta.title(改名/最新)优先回落首条摘要;
+  // 会话行(副标题=对应的项目名称/sunx 群聊名称/通道名称,前置对应图标区分;会话名称取最新):
+  // 标题=meta.title(改名/最新)优先回落首条摘要;
   // parent=承载实名(sunx=群聊名[groupId 反查]/通道=配置名[channel id 反查]/项目=本项目名),
   // platform 随行供 GUI 前置平台图标。截前 20 条防超长项目撑爆弹窗
   const wsName = (() => {
@@ -309,7 +308,7 @@ export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMe
       const rawW = JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { name?: unknown; root?: unknown };
       const nm = typeof rawW?.name === 'string' ? rawW.name.trim() : '';
       if (nm !== '') return nm;
-      // 无别名(2026-12-08 用户裁定「项目怎么不是项目名称」:slug 是内部折叠键用户对不上号)
+      // 无别名(slug 是内部折叠键用户对不上号,须回落可读名)
       // → 回 root 尾段(远端拆 path 尾段,本地取路径尾段)
       const rt = typeof rawW?.root === 'string' ? rawW.root : '';
       if (isRemoteRoot(rt)) {
@@ -349,14 +348,14 @@ export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMe
   io.send(res, 200, { slug, root: root ?? '', sessions: { count: metas.length, items }, channels });
 }
 
-/** 项目显示名别名长度上限（2026-12-06 项目选择器 rename 面）：纯显示层别名，超长即拒——
+/** 项目显示名别名长度上限（项目选择器 rename 面）：纯显示层别名，超长即拒——
  *  GUI 输入框同上限对齐；60 字符按 Unicode 码点计（length 即码点数，代理对个别计入上限内） */
 const WORKSPACE_NAME_MAX = 60;
 
 /** 别名非法控制符（C0 + C1 + DEL）：换行/制表/不可见控制位都拒——显示名进侧栏单行渲染 */
 const WORKSPACE_NAME_CTRL = /[\u0000-\u001F\u007F-\u009F]/;
 
-/** POST /workspaces/rename {slug, name}（2026-12-06 项目显示名别名面，纯显示层）：workspace.json
+/** POST /workspaces/rename {slug, name}（项目显示名别名面，纯显示层）：workspace.json
  *  name 键置/摘——slug/root/路径/数据档全不动。slug 校验同 handleWorkspaceHide 口径（非空/无路径
  *  分隔/拒 '..'）；name 字符串 trim：空串=清除别名（显示回退 basename，由 GUI 兜底），超长（>60
  *  码点）/含控制符 400 中文；读-改-写 **保护既有字段**（除 root 外未来可能有别的键——非整档重建，
@@ -411,7 +410,7 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
   const hidden = readHiddenSlugs(); // 循环外读一次（隐藏档不随枚举变更，N 工作区 N 次重读盘纯浪费）
   for (const ent of entries) {
     if (!ent.isDirectory()) continue;
-    // 2026-12-08 用户裁定「移除项目不影响项目选择下拉框(已实现)」语义收紧:隐藏行不再服务端滤除,
+    // 隐藏行不再服务端滤除,
     // 行带 hidden:true 透出——侧栏项目组渲染层滤除(项目组=会话>0 且未移除),下拉/选择器照常可见
     const isHidden = hidden.has(ent.name);
     const dataDir = path.join(projectsRoot(), ent.name, 'data');
@@ -425,7 +424,7 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
     let root: string | undefined;
     let name: string | undefined;
     try {
-      // name 别名（2026-12-06 项目显示名别名面）与 root 同一读档点取出（不二次读盘）；空串视为
+      // name 别名与 root 同一读档点取出（不二次读盘）；空串视为
       // 无别名（rename 清除后档面不留键,手改空串同样降级不透出）
       const raw = JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { root?: unknown; name?: unknown };
       if (typeof raw?.root === 'string' && raw.root.length > 0) root = raw.root;
@@ -460,13 +459,13 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
     } else if (root !== undefined) {
       kind = 'local';
     }
-    // createdAt=注册目录创建时刻(birthtime;2026-10-31 用户裁定项目排序「创建时间」维度的数据面)
+    // createdAt=注册目录创建时刻(birthtime;项目排序「创建时间」维度的数据面)
     rows.push({
       ...(root !== undefined ? { root } : {}),
       ...(kind !== undefined ? { kind } : {}),
       ...(hostId !== undefined ? { hostId } : {}),
       ...(hostName !== undefined ? { hostName } : {}),
-      // 显示名别名（2026-12-06 rename 面）：可选字段向后兼容（旧 GUI 忽略），缺省=无别名
+      // 显示名别名：可选字段向后兼容（旧 GUI 忽略），缺省=无别名
       ...(name !== undefined ? { name } : {}),
       slug: ent.name,
       mtime: st.mtimeMs,

@@ -69,7 +69,7 @@ export async function startMemorySshServer(script: MemoryExecStep[], opts: Memor
       if (i >= 0) connections.splice(i, 1);
     });
     // 认证:none 恒拒(真 sshd 语义——ssh2 客户端缺省先试 none,收了它凭据路径就永远走不到,
-    // KI 回退/认证失败分支都会被 none 短路;2026-12-04 I-4 审查裁定)。其余全收为缺省;
+    // KI 回退/认证失败分支都会被 none 短路)。其余全收为缺省;
     // rejectPassword+rejectKeyboardInteractive 同真 = 凭据全拒(publickey/agent 一并拒——
     // 本机可能挂真 ssh-agent,只拒 password/KI 会被 agent 的真公钥「救活」),逼出「认证失败」
     // 归一化分支;rejectPassword 单真 = 逼 client 走 keyboard-interactive 回退

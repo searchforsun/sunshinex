@@ -2,15 +2,12 @@ import type { Artifact } from '../types';
 import { artifactKey } from '../types';
 import { sanitizeArtifacts } from '../session/entry';
 
-/** 轮次产物并入（2026-11-12 spec §3.4；2026-11-20 收敛）：唯一来源=report_artifacts 声明面
- *  （任意 kind）。三条自动网（write/edit 写盘钩、轮末 git 新建差集、mtime 轮窗扫描）已按用户
- *  裁定全部退役——此前一次分析任务动辄列出几十个 xml/jar 自动卡；现由 agent 自己判断交付物。
- *  本函数=声明按 artifactKey 去重保序+64 帽单点 */
+/** 轮次产物并入：唯一来源=report_artifacts 声明面（任意 kind）——自动网退役后
+ *  agent 自己判断交付物。本函数=声明按 artifactKey 去重保序+64 帽单点 */
 const ARTIFACTS_CAP = 64;
 
 export function mergeRunArtifacts(declared: Artifact[]): Artifact[] {
-  // 2026-11-20 用户裁定「完全去掉自己去解析,交给 agent 自己判断哪些是产物」:自动网全部退役,
-  // 本函数只剩声明去重(artifactKey 保序)+ 64 帽单点
+  // 自动网全部退役,本函数只剩声明去重(artifactKey 保序)+ 64 帽单点
   const seen = new Set<string>();
   const out: Artifact[] = [];
   for (const a of declared) {
@@ -23,11 +20,11 @@ export function mergeRunArtifacts(declared: Artifact[]): Artifact[] {
   return out;
 }
 
-/** 产物库聚合行（2026-11-12 spec §6.2;2026-11-14 kind 化随 Artifact 判别联合）：跨 run 按
+/** 产物库聚合行：跨 run 按
  *  artifactKey 去重保留最新 run（库语义），runSeq 倒序 */
 export type AggregatedArtifact = Artifact & { runSeq: number; endedTs?: number };
 
-/** 聚合去重单点（D71 收敛，2026-11-15）：「按 artifactKey 去重、runSeq 大者胜、倒序输出」库语义
+/** 聚合去重单点：「按 artifactKey 去重、runSeq 大者胜、倒序输出」库语义
  *  一处承载——scanArtifactsJsonl（档面）与 session.artifactsAggregated（内存+档面合并）共用 */
 export function mergeAggregated(rows: Iterable<AggregatedArtifact>): AggregatedArtifact[] {
   const best = new Map<string, AggregatedArtifact>();

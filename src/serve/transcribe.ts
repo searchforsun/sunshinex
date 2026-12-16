@@ -3,7 +3,7 @@ import { listProviders } from '../catalog/providers';
 import { resolveProviderApiKey } from '../config/providers';
 
 /**
- * POST /transcribe（2026-12-05 桌面语音输入）：GUI 录音(wav/opus)→ base64 上行 → daemon 代理
+ * POST /transcribe（桌面语音输入）：GUI 录音(wav/opus)→ base64 上行 → daemon 代理
  * 调用 providers 条目的 OpenAI 兼容 /audio/transcriptions 端点，文本回传。密钥恒 daemon 侧
  * 出站零回显（probe 同口径）；浏览器形态语音走 Web Speech 不经此。
  * 配置=语义键 transcribeProvider（providers 条目名；缺省=首个持密钥条目）+ transcribeModel
@@ -43,7 +43,7 @@ export async function handleTranscribeRequest(
 ): Promise<void> {
   const env = deps?.env ?? process.env;
   const doFetch = deps?.fetchImpl ?? fetch;
-  // 总开关守卫(2026-12-05 用户裁定「提供开关,默认不开启」):settings voiceInput 缺省/off 时
+  // 总开关守卫(缺省不开启):settings voiceInput 缺省/off 时
   // 一律拒——GUI 面按钮已隐,此处兜底防旁路客户端直打端点
   if (env['SUNSHINEX_VOICE_INPUT'] !== 'on') {
     send(res, 503, { error: 'voice-input-disabled', hint: 'enable voice input in settings → 通用 → 语音输入' });

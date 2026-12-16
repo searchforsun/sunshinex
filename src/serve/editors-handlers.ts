@@ -8,12 +8,12 @@ import { userConfigDir } from '../config/env';
 import { isRemoteRoot } from '../config/root-scheme';
 
 /**
- * 外部打开应用族(2026-10-27 用户需求:顶栏「打开」分体钮——工作区路径一键进资源管理器/编辑器):
+ * 外部打开应用族(顶栏「打开」分体钮——工作区路径一键进资源管理器/编辑器):
  * GET /app/editors 探测安装态(只列实际存在的),GET /app/editors/icon?id= 抽取**应用原生图标**
  * (PowerShell ExtractAssociatedIcon 从 exe 资源段提取,PNG 落盘缓存,机器级一次),POST /app/open
  * 以指定应用打开路径。spawn detached+unref 脱离 daemon 生命周期。
  *
- * 2026-10-27 三修(用户实测四连):①探测全异步(execFile 代替 spawnSync)——where.exe 单次数百
+ * 探测链三要点:①探测全异步(execFile 代替 spawnSync)——where.exe 单次数百
  * 毫秒且同步调用阻塞 daemon 事件循环,菜单打开即整应用卡顿;②注册表卸载键兜底——VS Code 装在
  * 非标盘位(D:\MyWorkSoftware 等自定义位)不在静态候选,PATH 上 `code` shim 又被 Cursor 内嵌
  * CLI 占用(「宁缺勿错」正确放弃),从 Inno Setup 定版 GUID 卸载键读 InstallLocation 兜回;
@@ -27,7 +27,7 @@ interface EditorApp {
   exe: string;
 }
 
-/** 系统默认关联打开命令面（2026-11-12 spec §5.3）：win32 用 `start`（首个引号参是窗口标题位，
+/** 系统默认关联打开命令面：win32 用 `start`（首个引号参是窗口标题位，
  *  故 '' 占位防路径被吞）；explorer.exe 对文件只定位不关联打开，故系统默认须独立一档 */
 export function defaultOpenCommand(platform: NodeJS.Platform, target: string): { cmd: string; args: string[] } {
   if (platform === 'win32') return { cmd: 'cmd', args: ['/c', 'start', '', target] };
@@ -165,7 +165,7 @@ export function detectEditors(
     out.push(c);
   };
   for (const c of editorCandidates(env)) push(c);
-  // vscode 专属 where 块已删(2026-10-27 技术债轮 F2):SHIM_PROBES 首位即 vscode(code shim),
+  // vscode 专属 where 块已删:SHIM_PROBES 首位即 vscode(code shim),
   // 专属块与其逐字同构且探测序不变——纯冗余第二遍
   for (const probe of SHIM_PROBES) {
     if (seen.has(probe.id)) continue;
@@ -271,7 +271,7 @@ export async function handleEditorsOpen(io: SessionHandlerIo, req: http.Incoming
     io.send(res, 400, { error: 'path and id required' });
     return;
   }
-  // 相对路径解析（2026-11-12 spec §5）：产物行存项目根相对；/app/open 系 spawn 需要 abs——
+  // 相对路径解析：产物行存项目根相对；/app/open 系 spawn 需要 abs——
   // GUI 带会话 root 时服务端解析（平台分隔符正确性归服务端；工作区打开传 abs 不受影响）
   let target = body.path as string;
   if (typeof body.root === 'string' && body.root !== '' && !path.isAbsolute(target)) {

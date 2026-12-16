@@ -1,5 +1,5 @@
 /**
- * 远程 server 拉起器(Task 6,spec 2026-11-24 远程工作区 SSH §5「拉起与生命周期」):连接池
+ * 远程 server 拉起器(spec 2026-11-24 远程工作区 SSH §5「拉起与生命周期」):连接池
  * launcher 注入缝(PoolOptions.launcher:`(conn) => Promise<RemoteChannel>`)的生产实现——
  * 拿裸 ssh2 Client 走全链:
  *   (a) 部署器 ensureDeployed(T4,吃裸访问器 {exec,sftpRead,sftpWrite,sftpStat},鸡生蛋解耦:
@@ -180,8 +180,8 @@ export function launchCommand(version: string): string {
 /** launcher 工厂:产出连接池 PoolOptions.launcher 缝的实现 `(conn, hooks) => Promise<RemoteChannel>`
  *  (hooks.onStage=部署/自动安装各阶段事件,池侧推 stages 台账+广播)。 */
 export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client, hooks?: { onStage?: (level: 'ok' | 'run' | 'err', msg: string) => void }) => Promise<RemoteChannel> {
-  // bundle 目录解析链(2026-12-06 桌面端实测:CWD=system32 时 path.resolve('dist-remote') 落系统目录——
-  // 快捷方式/服务形态无 repo CWD;2026-12-07 安装包实测二修:打包束 __dirname=resources/app-dist,
+  // bundle 目录解析链(桌面端实测:CWD=system32 时 path.resolve('dist-remote') 落系统目录——
+  // 快捷方式/服务形态无 repo CWD;安装包形态打包束 __dirname=resources/app-dist,
   // 旧「二级上溯」落安装根而非 resources,双候选全空回退 system32):①模块锚定(<包根>/dist-remote,
   // dist/serve/remote/launcher.js 三级上溯=仓库 tsc 形)→ ②resources 平铺位(一级上溯:
   // resources/app-dist → resources/dist-remote,electron-builder extraResources 落点)→
@@ -199,7 +199,7 @@ export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client, 
   const onDiag = opts.onDiagnostics ?? (() => {});
   return async (conn: ssh2.Client, hooks?: { onStage?: (level: 'ok' | 'run' | 'err', msg: string) => void }): Promise<RemoteChannel> => {
     // (a) 部署(裸访问器,协议会话建立前;版本档三键对齐即秒级跳过;node 缺失/过旧=自动安装,
-    //     2026-12-08 用户裁定「初次连接提供一个初始化的过程,远程准备环境」)
+    //     初次连接提供初始化过程,远程准备环境)
     const archive = resolveArchive(bundleDir);
     await ensureDeployed(deployConnOf(conn), archive, { onStage: hooks?.onStage });
     // (b) 裸 exec 通道拉起(禁 PTY;版本 env 前缀注入)

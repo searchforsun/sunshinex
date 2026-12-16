@@ -4,7 +4,7 @@
  *   （对标 settings 标量键「项目级覆盖全局级」，MANUAL 第二节）；两级都缺 = 无可切换模型。
  * - 单级形状非法 → 该级 warning 跳过、不致命（对标 permissions/mcp.json 非法条目跳过语义）；
  *   畸形 JSON 由 settings 装载链统一 fail-fast，此处按缺级处理。
- * - 密钥内联条目（2026-11-22 用户裁定推翻 D6「密钥与配置分离」）：providers 条目 apiKey 字段直接
+ * - 密钥内联条目（密钥与配置同档内联）：providers 条目 apiKey 字段直接
  *   承载、读面可回显；真实进程环境变量 SUNSHINEX_API_KEY 由适配器作最后兜底。
  */
 import { parseSettingsFile, loadProjectSettings, loadGlobalSettings } from './settings';
@@ -18,7 +18,7 @@ export interface ModelChoice {
   id: string;
   provider: string;
   model: string;
-  /** 显示名称（2026-11-17 模型弹窗字段）：仅展示用，缺省展示 model——模型切换菜单/输入框 pill
+  /** 显示名称（模型弹窗字段）：仅展示用，缺省展示 model——模型切换菜单/输入框 pill
    *  的显示名数据源（choices 随 /session/:id/model 与 /models 透出，调用方零二次解析） */
   displayName?: string;
   baseUrl: string;
@@ -78,7 +78,7 @@ export interface ParsedProviderEntry {
   /** 源级内联密钥（内联裁定,见本文件头注）：条目 apiKey 字段直接承载、读面回显；
    *  非串/trim 超 2000 warning 跳字段不致命；空串=缺席 */
   apiKey?: string;
-  /** 源启停（2026-11-17 用户裁定「provider 加开关,默认开」）：absent/true=启用,false=停用——
+  /** 源启停（缺省开）：absent/true=启用,false=停用——
    *  停用源条目保留（设置页可见可拨回）但其 models 不进 choices（/model 选择卡不可见） */
   enabled?: boolean;
   contextWindow?: number;
@@ -136,7 +136,7 @@ function optEffort(v: unknown, warnMsg: string, warnings: string[]): ReasoningEf
  * 单级 providers 键解析（全量内点）：`[{ "name", "baseUrl", "contextWindow?", "reasoningEffort?", "supportsImages?", "models": [{ "model", "contextWindow?", "reasoningEffort?", "supportsImages?", "tier?" }] }]`
  * 一次遍历同产源级分组（ParsedProviderEntry 去 origin 的中间形——两级来源归因由 loadProvidersFull
  * 盖章，见 stampOrigin；文件结构镜像）与展平 choices（生效值），序同为
- * providers 数组序 × models 数组序。models 条目标准形态 = 对象（2026-10-29 去兼容清理：字符串简写
+ * providers 数组序 × models 数组序。models 条目标准形态 = 对象（字符串简写
  * 退役，遇之告警跳过）；逐项两级优先级 = 条目级 > 源级缺省（contextWindow / reasoningEffort /
  * supportsImages 同口径，缺省回全局链）；
  * tier 仅条目对象形态可声明（无源级缺省），非法值告警忽略档位、模型保留
@@ -175,7 +175,7 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
       warnings.push(`settings.json providers.${name} models 须为数组（${origin}），该源已跳过`);
       continue;
     }
-    // 空 models 允许保留(2026-11-17 用户裁定「先创建 provider,再在卡片里添加模型」):条目在设置页
+    // 空 models 允许保留(先创建 provider,再在卡片里添加模型):条目在设置页
     // 可见可补模型,不产 choices(/model 不可见)——此前「空 models 即非法跳过」使加模型前的源不可编辑
     // 源启停（默认开）：非布尔告警忽略按启用处理（标注值坏不连坐源本体，supportsImages 同纪律）
     const providerEnabled = optBool(e.enabled, `settings.json providers.${name} enabled 须为布尔（${origin}），已忽略`, warnings);
@@ -214,11 +214,11 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
     for (const item of e.models as unknown[]) {
       let model: string | undefined;
       let itemDisplay: string | undefined;
-      // 模型级启停(2026-11-17 用户裁定「下面的模型支持单独禁用」):缺省启用,false=停用——
+      // 模型级启停(模型可单独禁用):缺省启用,false=停用——
       // 条目保留在 models 列表(设置页可见可拨回),choices 不进(/model 选择卡不可见)
       let itemEnabled: boolean | undefined;
       let itemWindow: number | undefined;
-      /** 最大输出 tokens(2026-11-17 模型弹窗字段):设置页可见/可写,运行时由适配器按需消费 */
+      /** 最大输出 tokens(模型弹窗字段):设置页可见/可写,运行时由适配器按需消费 */
       let itemMaxOut: number | undefined;
       /** 视频输入能力(模型弹窗「支持输入类型 文本|图片|视频」):false=不支持,缺省未知按文本+图片 */
       let itemVideo: boolean | undefined;
@@ -226,7 +226,7 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
       let itemImages: boolean | undefined;
       let itemTier: ModelTier | undefined;
       let itemParams: RequestParams | undefined;
-      // 字符串简写退役（2026-10-29 去兼容清理）：models 条目须为对象形态，遇字符串告警跳过
+      // 字符串简写退役：models 条目须为对象形态，遇字符串告警跳过
       if (typeof item === 'string') {
         warnings.push(`settings.json providers.${name} models 条目须为对象形态（${origin}），已跳过`);
         continue;
@@ -234,7 +234,7 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
       if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
         const o = item as { model?: unknown; displayName?: unknown; enabled?: unknown; contextWindow?: unknown; maxOutputTokens?: unknown; reasoningEffort?: unknown; supportsImages?: unknown; supportsVideo?: unknown; tier?: unknown; params?: unknown };
         model = typeof o.model === 'string' ? o.model.trim() : undefined;
-        // 显示名称(2026-11-17 用户裁定「模型标识是传参,另加显示名称」):仅展示用,不与 model 混
+        // 显示名称(模型标识是传参,另加显示名称):仅展示用,不与 model 混
         itemDisplay = typeof o.displayName === 'string' && o.displayName.trim() !== '' ? o.displayName.trim() : undefined;
         itemEnabled = optBool(o.enabled, `settings.json providers.${name} models 条目 enabled 须为布尔（${origin}），已忽略`, warnings);
         itemWindow = optPositive(o.contextWindow, `settings.json providers.${name} models 条目 contextWindow 须为正数（${origin}），该窗口已忽略`, warnings);
@@ -346,7 +346,7 @@ export function loadProviders(projectRoot: string | null): LoadedProviders {
 
 /** providers /models 连通探测单点（CLI testCmd 与 daemon providers model-test 端点同源——
  *  G 收敛:此前两实现超时 10s/6s、取钥路径各自为政）。GET <baseUrl>/models 带条目密钥
- *  （2026-11-22 内联裁定,无 env 回退——与 resolveProviderApiKey 读档同语义）;OpenAI 兼容
+ *  （密钥内联,无 env 回退——与 resolveProviderApiKey 读档同语义）;OpenAI 兼容
  *  {data:[...]} 计数,他形态如实 unknown——2xx 即连通,计数不是判据;失败是结果不是异常
  *  （网络层/超时文案入 error）。密钥只进请求头,零回显。 */
 export interface ProviderModelsProbeResult {

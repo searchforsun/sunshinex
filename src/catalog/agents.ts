@@ -4,7 +4,7 @@
  * 位置级序（高→低，与 harness.AgentRegistry.loadAgents 装载序 global→新家 last-wins 同构）：
  * 项目新家 <root>/.sunshinex/agents → 全局 <userConfigDir>/agents。历史旧位置 <root>/agents 不再
  * 兼容读——进面入口（listAgents / AgentRegistry.loadAgents）经 migrateLegacyAgentsOnce 一次性自动
- * 搬入新家（用户裁定 2026-10-29 去兼容清理：不兼容的改成标准形态），此后盘上只有标准两级。
+ * 搬入新家（不兼容的改成标准形态），此后盘上只有标准两级。
  * 与装载面（harness.AgentRegistry）的分工：装载面 fail-fast 且每 id 运行期只装一份；本面是「视图」
  * ——全量列出 + 来源标注（撞名者生效、被撞者标 shadowed 保留在列：项目撞全局——视图对齐装载器
  * 语义，杜绝「显示全局、生效项目副本」的显示/运行分叉）。

@@ -30,7 +30,7 @@ export interface SessionAddressingIo {
   clearActive(): void;
 }
 
-/** POST /session/:id/delete（2026-10-21 受控删除，归档页/侧栏/命令消费）：双寻址同 archive——:id 命中
+/** POST /session/:id/delete（受控删除，归档页/侧栏/命令消费）：双寻址同 archive——:id 命中
  *  注册表走运行时路径（缺 journal 404），否则视作 journalId，先做 attached-journal 兜底认领（终审
  *  F1：同 journal 在座的 daemon 会话——含 idle，顶栏归档后从归档页删即此形，归档页按 journalId
  *  寻址——一律升格走运行时回收，防其仍开着的 runtime 下次 append 复活已清档；registry 命中优先，
@@ -65,7 +65,7 @@ export async function deleteSessionOn(io: SessionAddressingIo, res: http.ServerR
       return;
     }
     const owner = findJournalOwner(projectsRoot(), id);
-    // journalId 兜底三扫（终审 Fix 4 + 2026-11-22 通道归档可达性）：projects 区缺席再扫 sunx、
+    // journalId 兜底三扫（通道归档可达性）：projects 区缺席再扫 sunx、
     // channels 两容器（归档 sunx/通道会话重启后删除入口按 journalId 寻址必须可达=死态根修；
     // 与 handleSessionArchive 兜底同款）
     const sunxDataDir = owner === undefined ? findSunxJournalOwner(id) : undefined;
@@ -77,7 +77,7 @@ export async function deleteSessionOn(io: SessionAddressingIo, res: http.ServerR
     jid = id;
     dataDir = owner !== undefined ? owner.dataDir : sunxDataDir !== undefined ? sunxDataDir : chanDataDir!;
   }
-  // 归档门禁(2026-10-21):未归档拒删——「下架但留档」职责已由归档态接管,删除即真清
+  // 归档门禁:未归档拒删——「下架但留档」职责已由归档态接管,删除即真清
   if (readSessionMeta(dataDir, jid).archived !== true) {
     io.send(res, 409, { error: 'archive the session before deleting' });
     return;
@@ -91,13 +91,13 @@ export async function deleteSessionOn(io: SessionAddressingIo, res: http.ServerR
     io.unwatchProjectRoot(session.root);
     // G8b T3 插杀（单会话回收处）：会话回收连带清杀其全部 pty（daemon 持 manager——serve 分层，
     // session.ts 不引 pty）；kill 同步注销 → 该会话 pty 的后续 WS 连入收 error 'pty not found'。
-    // 双锚清杀(2026-11-01 漏杀根修)：journal 惰性建档前分配的 pty owner=runtime id(44a4b0a 起
+    // 双锚清杀：journal 惰性建档前分配的 pty owner=runtime id(早期起
     // owner 取 attachedJournalId ?? session.id 的当场值),建档后不回填——只按 journalId 锚杀会漏掉
     // 这批条目(delete 后终端进程永活),runtime id 与 journalId 两锚都杀(幂等,重复无害)
     io.sealAndKillPtyFor(key, session.attachedJournalId);
     if (io.activeKey() === key) io.clearActive();
   }
-  // 辅助会话连带删除(2026-11-06 用户裁定「删除主会话才连 side 一起清」):side 档清前先拆在座
+  // 辅助会话连带删除(删除主会话才连 side 一起清):side 档清前先拆在座
   // side 运行时(顺序即正确性——teardown seal 落最后一笔后才 purge,否则 seal 复活已清档),pty 按
   // side journal 锚杀;浏览器状态键=journalId,side 逐个连清
   const sideIds = sideJournalsOf(dataDir, jid);
@@ -113,7 +113,7 @@ export async function deleteSessionOn(io: SessionAddressingIo, res: http.ServerR
     }
     io.sealAndKillPtyFor(sid);
   }
-  // worktree 隔离会话连带清树(2026-11-10 用户裁定):registry 按 path 反查,脏树 kept-dirty 保护照旧;
+  // worktree 隔离会话连带清树:registry 按 path 反查,脏树 kept-dirty 保护照旧;
   // 普通会话/未登记=not-worktree 静默跳过。**顺序铁律(P3 修复轮)**:必须在下方项目夹 purge 之前——
   // registry(<dataDir>/worktrees/registry.json)在项目夹内,purge 先行会先销登记,
   // removeWorktreeForSession 读不到 entry=not-worktree,树永不清(⑧b 回归根修)
@@ -123,17 +123,16 @@ export async function deleteSessionOn(io: SessionAddressingIo, res: http.ServerR
     else if (wt.kind === 'error') console.error('[serve] worktree remove failed:', wt.message);
   }
   purgeSession(dataDir, jid);
-  purgeSideJournals(dataDir, jid); // 辅助会话档连带删除(2026-11-06 用户裁定:主删则 side 全家清)
+  purgeSideJournals(dataDir, jid); // 辅助会话档连带删除:主删则 side 全家清
   purgeBrowserState(dataDir, jid); // 浏览器键=journalId:状态文件/输出目录/侧栏分区随会话删除
   for (const sid of sideIds) purgeBrowserState(dataDir, sid);
-  // 持久化文件夹连带清理（2026-11-15 用户裁定「归档点击删除时同时删除项目持久化文件夹」
-  // +「不用兼容,sunx 就是独占」；2026-11-15 P3 修复轮两会话裁定归一，以此为准）：
+  // 持久化文件夹连带清理（归档删除连带删持久化文件夹;sunx 独占域不做兼容）：
   // sunx=独占域,整删其域目录（dirname(dataDir)=~/.sunshinex/sunx/<jid>/——记忆/任务账本/
   // 输出归档随域清；域容器物理独立于 projects/,standard 会话档天然零殃及；容器内守卫 paranoia）
   // ；standard=项目夹持久化随工作区存续（data/workspace.json 注册在=项目仍在,删会话不摘项目夹
   // ——delete 门禁/F1 既有契约:删档不删项目；仅当删后无其他 .jsonl 会话**且**工作区
   // 已失登记（workspace.json 缺席=悬挂数据,登记面不再认领）才整删项目夹）。
-  // 域属收紧（2026-11-15 终审 Fix 1）：整删守卫按 journalId 推域属——仅当本档**独占**域
+  // 域属收紧：整删守卫按 journalId 推域属——仅当本档**独占**域
   // （dataDir===sunxDomainDir(jid),自己是域的唯一会话）才整删 dirname；fork/rewind 换座壳经
   // CreateSessionOpts.dataDir 领养父域（同域多 journal:父+子档共存,dataDir=父域 ≠
   // sunxDomainDir(子jid)）时只走上方 per-session 清理（purgeSession/purgeSideJournals/
@@ -167,7 +166,7 @@ export async function deleteSessionOn(io: SessionAddressingIo, res: http.ServerR
 }
 
 /** 辅助对话清单：主会话 journal 的 side 档（sideOf 回指）按 mtime 正序——GUI 重进主会话恢复页签。
- *  双寻址(2026-11-06 竞态根修):在座按 attachedJournalId 认领;不在座(重启后 GUI 收养完成前,
+ *  双寻址:在座按 attachedJournalId 认领;不在座(重启后 GUI 收养完成前,
  *  GUI 手握 journal id 查询)退磁盘定位 findJournalOwner——清单本就纯盘面推导,不依赖在座;
  *  此前不在座恒 200 [] 假空,GUI 对账按「无 side」放闸 stale 页签=重启后辅助页签空转录 */
 export function sessionSidesOn(io: SessionAddressingIo, res: http.ServerResponse, id: string): void {

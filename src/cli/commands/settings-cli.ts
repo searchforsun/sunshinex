@@ -3,8 +3,7 @@
  * 语义键结构化写（settings 无 catalog 写面模块——写路径沿 serve handleSettingsPut 的语义键纪律就地收口）。
  * - get <key>：effective 值 + 来源单行上屏（env/project/global/default——复用 serve/config-helpers 的
  *   effectiveKeyRow 单点：CLI 入口 main 已跑 loadSettingsChain，selfFilledSlots 登记在册，来源归因与
- *   GUI /settings 同源不漂移；fileSlots 两级槽集同源）；未知键（含历史退役键——2026-10-29 去兼容清理
- *   撤专属指引面）→ error + exit 1。
+ *   GUI /settings 同源不漂移；fileSlots 两级槽集同源）；未知键（含历史退役键）→ error + exit 1。
  * - set <key> <value> [--scope=global|project]：SEMANTIC_KEYS 校验（Object.hasOwn 防原型键穿透——
  *   handleSettingsPut 同款）后沿其语义键写路径落盘：含注释文件走 surgicalSettingsUpdate 逐行手术
  *   （行尾注释/缩进/其余键逐字保真；不支持形态 → error 引流 raw 编辑面 + exit 1，零盘上副作用）；

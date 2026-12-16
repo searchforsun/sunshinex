@@ -1,4 +1,4 @@
-/** 通道入站管线（spec 2026-11-21-channels §4 绑定解析/提交分派，Task 5）：IM 聊天消息 →
+/** 通道入站管线（spec 2026-11-21-channels §4 绑定解析/提交分派）：IM 聊天消息 →
  *  去重（(channel,msgId) LRU 4096）→ 配置门（缺失/!enabled 静默丢弃）→ 准入（群聊须 atBot；
  *  list 白名单 userIds/chatIds 命中其一；first-user 锁定 ≠ 发送者 → ack 拒绝）→ 审批回复截胡
  *  （deps.pendingReply 命中即消费，不发 ack——engine 接线 projector，Task 6/7）→ 指令短路
@@ -42,7 +42,7 @@ export interface ChannelsSessionIo {
   /** ask 挂起回执单点（终审修复波 F1 第 8 面，router 自身不消费——engine 装配 projector 消费）：
    *  daemon POST /ask/:pid/reply 内部方法 resolveAsk(pid, AskUserAnswer) 同参透传 */
   resolveAsk(pid: string, answer: AskUserAnswer): boolean;
-  /** 旧座让位（2026-11-25 结构性修「只有一个活的」）：绑定切到 keepSessionId 时,同聊天其他
+  /** 旧座让位（同聊天只有一个活的）：绑定切到 keepSessionId 时,同聊天其他
    *  在座通道会话释放让位（在飞任务中断,ledger 孤儿经新座 redriveInterruptedTasks 重派;
    *  journal 留档可回看）;缺席=不讓位(窄桩) */
   retireOtherChatSessions?(chatId: string, keepSessionId: string): void;
@@ -65,13 +65,13 @@ export interface ChannelRouterDeps {
    *  终态观察（armed-once onRunEnd，Task 7）。target 形同 ReplyTarget（reply.ts 结构同构类型——
    *  router 不 import reply，reply.ts 头注防环裁定） */
   onSubmitted?: (sessionId: string, target: { channelId: string; chatId: string }) => void;
-  /** run 起源消息回写（2026-11-24 用户裁定 bug2「回复没有正确回复给正确的气泡」根修,engine 接线）：
+  /** run 起源消息回写（回复寻址正确的气泡,engine 接线）：
    *  submitExternal 成功即回调——engine 记该会话当前 run 的起源入站,run 产物（正文/终态/挂起投影）
    *  reply 寻址优先回此气泡,不随更新入站漂移;缺席回退最近入站 */
   noteRunSubmit?: (sessionId: string, msg: InboundMessage) => void;
   /** 注册工作区根清单（/workspace 候选,engine 缺省装配 workspace-registry 扫描;测试注入桩） */
   workspaceRoots?: () => string[];
-  /** 模型/强度变更广播（2026-11-25 用户裁定「飞书侧更改要实时同步到活的会话输入框」）：
+  /** 模型/强度变更广播（IM 侧更改要实时同步到活的会话输入框）：
    *  daemon 注入 config-changed settings 帧广播——GUI 模型 pill 随帧重拉 sessionModel、强度
    *  chip 随帧重读快照;缺席=GUI 不刷新(仅 IM 回执可见) */
   notifyConfigChanged?: () => void;
@@ -90,7 +90,7 @@ const DEDUP_MAX = 4096;
  *  提交模型（/stop 之类当任务发没有意义），一句人性化提示即可——不暴露命令配置细节 */
 const COMMAND_DISABLED_TEXT = '该命令未开启，可直接发送任务描述。';
 
-/** 排队回执+处理方式选择（2026-11-24 用户裁定「默认是 daemon 排队,1/2=模拟插入和立即发出」）：
+/** 排队回执+处理方式选择（默认 daemon 排队,1/2=模拟插入和立即发出）：
  *  消息照常 rt.steer 入 **daemon 队列**（非通道侧——GUI 队列 chips 同源可见,收束续跑既有语义）,
  *  回执附两序号选项;下一条恰为序号的回复被消费为选择（takeQueueChoice 截胡） */
 const QUEUE_CHOICE_TEXT = '已加入排队，当前任务完成后处理。\n回复序号可改变处理方式：\n1. 插入当前对话，让助手立即看到\n2. 暂停当前任务，本条消息立即执行';
@@ -104,7 +104,7 @@ const WORKSPACE_LIST_MAX = 8;
 /** 清单类命令展示上限（skills/agents/teams 消息可读性优先,超出给总数行） */
 const LIST_MAX = 20;
 const SKILL_LIST_MAX = 20;
-/** 清单描述截断长（2026-11-25 用户裁定「描述有最大长度,超过省略」）:按码点计（CJK 一字一码点） */
+/** 清单描述截断长（超长省略）:按码点计（CJK 一字一码点） */
 const LIST_DESC_MAX = 60;
 
 /** 描述截断单点：超长裁 LIST_DESC_MAX 码点+省略号 */
@@ -114,7 +114,7 @@ function clipDesc(desc: string): string {
 }
 
 /** 思考强度显示名（GUI effort-slider EFFORT_LABELS 镜像,全序七值;协议值恒英文 EFFORT_ORDER 序）。
- *  2026-12-14 用户裁定「关闭/最低/低/中/高/超高/最高,不要极简这类量词」——none=真关(reasoning_effort:"none") */
+ *  none=真关(reasoning_effort:"none") */
 const EFFORT_LABELS: Partial<Record<string, string>> = { none: '关闭', minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高' };
 
 /** 排队选择待答条目：seq=daemon 队列寻址键（steerFront 置首/cancelSteer 撤销）;text/images=
@@ -143,7 +143,7 @@ export class ChannelRouter {
   /** 排队选择待答表：绑定键 → 待答条目——排队回执武装,下一条恰为「1/2」的回复消费;
    *  每键单条（新排队覆盖旧待答,同审批/提问挂起「最新覆盖」口径） */
   private readonly queueChoices = new Map<string, QueueChoice>();
-  /** 列表序号选择待答（2026-11-25 用户裁定「回复序号被当作普通文本」根修）：/workspace /model
+  /** 列表序号选择待答（下一条裸序号回复消费为选择）：/workspace /model
    *  /effort 无参列表武装——下一条恰为序号的回复消费为选择;items=列表快照（回复期注册表漂移
    *  不影响已列出的序号语义）;与排队选择互斥（新武装摘旧,最新意图优先） */
   private readonly chatSelects = new Map<string, ChatSelect>();
@@ -172,7 +172,7 @@ export class ChannelRouter {
     const key = bindingKey(cfg.id, msg.chatId);
     const binding = this.deps.bindings.get(key);
     // ⑪ 审批回复截胡：有绑定且 pendingReply 判 true → 消息已被消费，不发 ack。
-    // 回答同时移 run 起源（2026-11-25 用户裁定「应该回复 4,对于测试的回答回复给了第一个消息」）:
+    // 回答同时移 run 起源:
     // ask/审批回答驱动本轮后续输出——回答气泡即新起源,不回旧起源气泡
     if (binding !== undefined && msg.text !== undefined && this.deps.pendingReply?.(binding.sessionId, msg.text) === true) {
       this.deps.noteRunSubmit?.(binding.sessionId, msg);
@@ -244,7 +244,7 @@ export class ChannelRouter {
       await this.cmdCompact(msg, binding);
       return;
     }
-    // 只读/记忆命令族（2026-11-25 用户裁定「/memory-gc /memory 等命令 gui 也要加上」）:统一
+    // 只读/记忆命令族:统一
     // 走 deps.commandText 单点（engine 装配——/context=t() 摘要;memory 族=runCommand capture,
     // 回执 t() 双语）——整行透传（/memory-rm 2 的参数随行）
     if (cmd?.cmd === '/context' || cmd?.cmd === '/memory' || cmd?.cmd === '/memory-rm' || cmd?.cmd === '/memory-gc' || cmd?.cmd === '/memory-on' || cmd?.cmd === '/memory-off') {
@@ -304,9 +304,9 @@ export class ChannelRouter {
     await this.deps.ack(msg, text);
   }
 
-  /** /workspace（2026-11-24 用户裁定「加切换工作区」）：无参=当前+注册工作区候选列表（序号,
+  /** /workspace（切换工作区）：无参=当前+注册工作区候选列表（序号,
    *  武装序号选择待答——issue① 根修:下一条裸序号即选择）;带参=序号/注册根全等/**任意存在的
-   *  目录路径直填**（2026-11-25 用户裁定「不支持自己输出工作区路径吗」）→ 写 binding.rootOverride
+   *  目录路径直填**→ 写 binding.rootOverride
    *  ——**下次新会话生效**（spec §9.3 同款语义:会话 root 出生定版不可变,当前会话不动），ack
    *  明示发 /new 立即切换。无绑定先引导开对话。候选上限 WORKSPACE_LIST_MAX（注册表大时列表
    *  可读性优先） */
@@ -433,7 +433,7 @@ export class ChannelRouter {
     await this.deps.ack(msg, `已切换思考强度到 ${EFFORT_LABELS[v] ?? v}，下一条消息生效。`);
   }
 
-  /** /compact（2026-11-24 用户裁定「sunx 模式也支持 workspace、compact 等命令」;普通会话同样
+  /** /compact（sunx 模式同样支持,普通会话同样
    *  可用）：先回执「正在压缩」再执行（deps.compact 单点=serve runCommand,GUI/TUI 同链路——
    *  压缩经模型摘要可能数十秒,IM 侧不能无声等待）;完成/失败/让位（busy=执行间隙被任务抢占）
    *  各有终态回执,回 /compact 命令气泡。运行中直接拒绝（压缩要求 idle,runCommand IDLE_ONLY
@@ -463,7 +463,7 @@ export class ChannelRouter {
   }
 
   /** 只读/记忆命令族单点（/context /memory /memory-rm /memory-gc /memory-on /memory-off,
-   *  2026-11-25 用户裁定「/memory-gc /memory 等命令 gui 也要加上」;原 /context 专点泛化）:
+   *  原 /context 专点泛化）:
    *  deps.commandText 单点执行（engine 缺省=/context t() 摘要、其余 runCommand capture 旁路——
    *  命令气泡/三态行照落转录,回执文本给 IM）;idle 门按命令自带语义（IDLE_ONLY 集）在
    *  runCommand 内承载,此处不再前置拦;缺席/异常各自如实提示 */
@@ -612,7 +612,7 @@ export class ChannelRouter {
         await this.deps.ack(msg, '模型切换未生效，回复 /model 重新查看。');
         return;
       }
-      this.deps.notifyConfigChanged?.(); // GUI 输入框模型 pill 实时同步（2026-11-25 用户报障「飞书侧切换了,会话里没主动切换」：裸序号路径漏广播）
+      this.deps.notifyConfigChanged?.(); // GUI 输入框模型 pill 实时同步（裸序号路径也要广播）
       await this.deps.ack(msg, `已切换模型到 ${picked}，下一条消息生效。`);
       return;
     }
@@ -675,8 +675,8 @@ export class ChannelRouter {
 
   /** /new 语义（⑥）：同聊天新建会话（activate:false）+ 重绑同 key——binding 元数据保留
    *  （lockedUserId/rootOverride/chatKind 原样带过，仅覆写 sessionId/journalId/updatedAt；rootOverride
-   *  在此生效，spec §9.3）。**旧运行时留在座**（2026-11-23 用户裁定「切会话就切会话，不应该
-   *  影响之前会话的内容，就放着就可以」）：/new 不 release 旧座——GUI 开着旧会话时 snapshot/
+   *  在此生效）。**旧运行时留在座**（切会话只切绑定,旧会话内容不动）：
+   *  /new 不 release 旧座——GUI 开着旧会话时 snapshot/
    *  pty 等会话维端点照常寻址（404 根修），旧转录/终端原样可回看，注册表容量交 daemon 既有面 */
   private async cmdNew(msg: InboundMessage, cfg: ChannelConfig, key: string, binding: Binding | undefined): Promise<void> {
     this.queueChoices.delete(key); // 旧会话排队条目的选择待答随之作废（绑定将换新座,选择语义失效;
@@ -693,14 +693,14 @@ export class ChannelRouter {
       await this.deps.ack(msg, '新会话创建失败：运行时未入注册表');
       return;
     }
-    // 旧运行时**不释放**（2026-11-23 用户裁定「就放着就可以」）：旧座留注册表——GUI 开着旧
+    // 旧运行时**不释放**：旧座留注册表——GUI 开着旧
     // 会话的 snapshot/pty 等端点不 404
     this.upsertBinding(key, sessionId, seat, cfg, binding, msg);
-    // 旧座让位(2026-11-25 结构性修「只有一个活的」):绑定切到新座,同聊天旧座释放让位——
+    // 旧座让位(同聊天只有一个活的):绑定切到新座,同聊天旧座释放让位——
     // 在飞任务标「用户主动取消」(不重派);旧会话唤醒照常自愈,输出隔离不进飞书
     this.deps.io.retireOtherChatSessions?.(msg.chatId, sessionId);
-    // /new 回执（2026-11-25 用户裁定「显示成功切换+当前模型和思考强度,调整用 /model /effort
-    // 等,/help 查看」——不再提品性复用/留档可回看）:快照读当轮生效档
+    // /new 回执（显示成功切换+当前模型和思考强度,调整用 /model /effort
+    // 等,/help 查看）:快照读当轮生效档
     const snap = seat.rt.snapshotResponse();
     const effort = snap.effort !== undefined ? (EFFORT_LABELS[snap.effort] ?? snap.effort) : '跟随全局默认';
     await this.deps.ack(
@@ -728,7 +728,7 @@ export class ChannelRouter {
         if (rt !== undefined) sessionId = rt.id;
       }
       if (rt === undefined && existing.journalId !== undefined) {
-        // ⑨ 重启恢复（2026-11-25 用户裁定「应用重启后还是接之前的会话」根修）：daemon 注册表
+        // ⑨ 重启恢复（应用重启后接回之前会话）：daemon 注册表
         // 重启即空，旧 runtime id 不在座，直接 attach 旧 id 必失败走⑦新建=「重启换新会话」。
         // 先按派生根铸壳再 attach journal 收编（two-step，侧栏 attachJournal 同款链）——转录/
         // 记录/板全保，绑定翻新到壳 id
@@ -776,7 +776,7 @@ export class ChannelRouter {
     // ——IM 用户凭回执即分辨消息是立即处理还是排队
     let queued = false;
     if (rt.status() === 'idle') {
-      // submitExternal=submit+user 回显帧(2026-11-23 用户裁定「还是没有显示用户的气泡」根修:
+      // submitExternal=submit+user 回显帧(用户气泡不显示的根修:
       // IM 提交无 GUI 乐观回显,纯 submit 不产帧——GUI 观看该会话时用户气泡要等重播;外部提交
       // 走回显帧广播,GUI live 即显;GUI 自身提交走 submit+本地乐观回显不双气泡)
       const r = rt.submitExternal(submitText, msg.images);
@@ -833,7 +833,7 @@ export class ChannelRouter {
     return { choice: ch, n: Number(m[1]) as 1 | 2 };
   }
 
-  /** 排队选择消费（2026-11-24 用户裁定「默认 daemon 排队,1=模拟插入,2=暂停立即发出」）：
+  /** 排队选择消费（默认 daemon 排队,1=模拟插入,2=暂停立即发出）：
    *  1=插入当前对话——running 时 steerFront 置首（下一 step 边界即注入当前轮,助手立即看到）;
    *  idle 时队列不动不跑,插入即直接发出（cancelSteer+submitExternal）;2=暂停当前任务并立即
    *  执行本条——cancelSteer 撤队列 → interrupt 中断当前 run → 等 idle（≤10s,40×250ms 覆盖在飞
@@ -893,9 +893,9 @@ export class ChannelRouter {
   }
 
   /** 新建后仪式：ensureJournalMinted → writeSessionMeta({channel, chatId, chatTitle})（⑩ 通道标
-   *  出生写一次，侧栏「通道」分组消费 Task 13；chatId=平台聊天会话标识出生落档(2026-11-23)——
+   *  出生写一次，侧栏「通道」分组消费；chatId=平台聊天会话标识出生落档——
    *  悬浮卡显示/复制在绑定反查缺席（旧会话//new 后解绑）时仍可达；chatTitle=聊天名称出生落档
-   *  (2026-11-24 用户裁定「hover 显示聊天名称」)；缺席=普通会话）——各步尽力而为
+   *  （hover 显示聊天名称）；缺席=普通会话）——各步尽力而为
    *  try/catch；返回 runtime 与 journalId 供绑定 upsert */
   private seatAndTag(cfg: ChannelConfig, sessionId: string, chatId: string, chatTitle?: string): { rt: SessionRuntime | undefined; journalId?: string } {
     const rt = this.deps.io.getSession(sessionId);
@@ -928,11 +928,11 @@ export class ChannelRouter {
   }
 
   /** createSession opts：mode 透传配置、activate:false（通道会话不抢 GUI 焦点）、model/effort 可选
-   *  透传；sunx 三键（2026-11-24 用户裁定「通道支持 Sunx 模式,品性会话级,/new 仅品性复用」）——
+   *  透传；sunx 三键（通道支持 Sunx 模式,品性会话级,/new 仅品性复用）——
    *  sessionKind==='sunx' 时 kind/name/charter 透传（name=应用名称作出生 title;charter 逐字进
-   *  品性冻结层）；channelMeta（2026-11-23 用户裁定「平台/聊天 id/应用名进系统上下文」）——出生
+   *  品性冻结层）；channelMeta（平台/聊天 id/应用名进系统上下文）——出生
    *  定版冻结层,同一聊天逐字节一致（前缀缓存零损失;动态发言用户走 ⑫ 消息级 [来自 x]: 前缀不入此层）；
-   *  聊天域落档缝（2026-12-08 修复「通道会话进项目组、通道组空」）：0e02db6e 的 resolveDataDir(abs)
+   *  聊天域落档缝（通道会话归聊天域,不进项目组）：resolveDataDir(abs)
    *  归约仅在 root=auto（聊天工作区在 channels 容器内）时成立——root=项目路径的通道（数字1 实测）
    *  档落 projects 域,侧栏进项目组、/channels/sessions 扫容器恒空。路由显式铸聊天域传缝,数据域恒=
    *  聊天域,与 cfg.root（逻辑 cwd,工具执行面）解耦——sunx 走 channelDomainDir（保出生铸档语义）,
@@ -944,7 +944,7 @@ export class ChannelRouter {
       mode: cfg.mode,
       activate: false,
       ...(cfg.model !== undefined ? { model: cfg.model } : {}),
-      ...(cfg.effort !== undefined ? { effort: cfg.effort } : {}), // 通道缺省档(2026-11-23 用户裁定「可以选择默认的模型和强度」)
+      ...(cfg.effort !== undefined ? { effort: cfg.effort } : {}), // 通道缺省档
       ...(sunx ? { kind: 'sunx' as const } : {}),
       ...(sunx && cfg.name !== undefined && cfg.name !== '' ? { name: cfg.name } : {}),
       ...(sunx && cfg.charter !== undefined && cfg.charter !== '' ? { charter: cfg.charter } : {}),
@@ -953,7 +953,7 @@ export class ChannelRouter {
         platform: cfg.platform,
         chatId,
         ...(cfg.name !== undefined ? { appName: cfg.name } : {}),
-        // 单聊用户身份进冻结层（2026-11-25 用户裁定「上下文中应该知道当前用户 userid 和用户名」）:
+        // 单聊用户身份进冻结层（上下文中应知当前用户 id 和用户名）:
         // 群聊发送者随消息变,由消息级 [来自 名字（id）] 前缀承载;单聊对象固定=聊天人
         ...(msg.chatKind === 'direct'
           ? {
@@ -970,7 +970,7 @@ export class ChannelRouter {
     return binding?.lockedUserId ?? (cfg.allow.kind === 'first-user' ? msg.userId : undefined);
   }
 
-  /** 聊天名称（2026-11-24 用户裁定「hover 显示聊天名称,单聊=聊天人名称,群聊=群聊名称」）：
+  /** 聊天名称（hover 显示,单聊=聊天人名称,群聊=群聊名称）：
    *  既有绑定名保留优先（含 /new 原样带过）;首绑自入站取——chatTitle（平台聊天信息 API,群聊名）
    *  优先,单聊回落发送者姓名（通讯录富化面 userDisplay） */
   private chatTitleOf(binding: Binding | undefined, msg: InboundMessage): string | undefined {

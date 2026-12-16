@@ -8,7 +8,7 @@ import type { PtyStreamHandle } from '../types';
  * 64KB 环形缓冲供 WS 重放（T3 专用重放帧消费）、resize/write 直通、kill 幂等、
  * `killAllFor(owner)` 供 daemon dispose/teardown 按会话锚批量清杀（防孤儿 conpty）。
  * 本层零 daemon 依赖：纯进程管理，id/owner 均由调用方（daemon）铸造与解释。
- * Task 10（spec 2026-11-24 远程工作区 SSH §4/§8）增远程分支：cwd=`ssh://` 形态经 daemon
+ * 远程分支（spec 2026-11-24 远程工作区 SSH §4/§8）：cwd=`ssh://` 形态经 daemon
  * 注入的 remotePtyFactory 产 PtyStreamHandle（池 ready 通道 openPty），由 SshPtySession
  * 包装为同一 PtySession 面——owner/replay/回收（killAllFor/replaysFor/注销）逻辑全复用
  * 现行注册表；replay 语义不变（环形/回种/CPR 防线外提 PtySessionBase 基类两实现共用）。
@@ -22,7 +22,7 @@ interface PtySpawnOptions {
   readonly cwd: string; readonly cols: number; readonly rows: number;
   readonly owner: string;                      // 会话 id(daemon 传入)——killAllFor 锚
   readonly env?: Readonly<Record<string, string>>;
-  readonly seed?: string;                      // 回种历史(2026-11-07 回放落盘——滚动区跨 daemon 视觉连续)
+  readonly seed?: string;                      // 回种历史(回放落盘——滚动区跨 daemon 视觉连续)
 }
 
 /** 会话句柄（T3 消费面；onExit 触发后条目自动注销——has→false，句柄自身仍可安全调用） */
@@ -289,7 +289,7 @@ export class PtyManager {
     return this.sessions.has(id);
   }
 
-  /** owner 名下全部条目的回放文本(2026-11-07 回放落盘):daemon teardown 前逐条收存 */
+  /** owner 名下全部条目的回放文本(回放落盘):daemon teardown 前逐条收存 */
   replaysFor(owner: string): Array<{ id: string; text: string }> {
     return this.collectReplays((e) => e.owner === owner);
   }
@@ -299,7 +299,7 @@ export class PtyManager {
     return this.collectReplays();
   }
 
-  /** 回放收集单点(2026-11-07 收敛——replaysFor/allReplays 同一遍历两份手写,只差 owner 过滤谓词) */
+  /** 回放收集单点(replaysFor/allReplays 同一遍历两份手写收敛——只差 owner 过滤谓词) */
   private collectReplays(filter?: (e: { owner: string }) => boolean): Array<{ id: string; text: string }> {
     const out: Array<{ id: string; text: string }> = [];
     for (const [id, e] of this.sessions) if (filter === undefined || filter(e)) out.push({ id, text: e.session.replay() });

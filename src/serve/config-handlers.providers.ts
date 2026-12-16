@@ -124,7 +124,7 @@ export async function handleProvidersOp(io: ConfigHandlerIo, req: http.IncomingM
   io.send(res, 200, { ok: true });
 }
 
-/** POST /settings/providers/probe（2026-11-17 用户裁定「模型列表加测试链接图标」）：
+/** POST /settings/providers/probe（模型列表测试链接）：
  *  连通性探测=对源 baseUrl 发 GET /models（OpenAI 兼容端点标准面，零 token 消耗）；密钥取
  *  env 槽（专用槽 > 主槽，同运行面口径），明文只在本进程内出站、零回显。200=ok（附 count），
  *  其余状态回 ok:false + status；网络错误回 ok:false + error（6s 超时）。 */
@@ -145,7 +145,7 @@ export async function handleProvidersProbe(io: ConfigHandlerIo, req: http.Incomi
     io.send(res, 404, { error: `provider not found: ${name}` });
     return;
   }
-  // 连通探测单点（CLI testCmd 同源;条目内联密钥 2026-11-22 裁定——resolveProviderApiKey 读档同语义）
+  // 连通探测单点（CLI testCmd 同源;条目内联密钥——resolveProviderApiKey 读档同语义）
   const pr = await probeProviderModels(entry, PROVIDER_MODELS_PROBE_TIMEOUT_MS);
   const probeBody = pr.ok
     ? { ok: true as const, ...(pr.count !== undefined ? { count: pr.count } : {}) }

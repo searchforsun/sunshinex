@@ -1,4 +1,4 @@
-// bg-wake 宿主装配件（D70 收敛，2026-11-15）：daemon（serve/session.ts）与 TUI（tui/session.ts）
+// bg-wake 宿主装配件（D70 收敛）：daemon（serve/session.ts）与 TUI（tui/session.ts）
 // 的宿主接线中「板任务名解析 + 唤醒通知文装配」两块近逐字双写收敛单点；宿主差异面（板投影来源、
 // pump/fire/busy 接缝）留在各自宿主。本模块为宿主侧（daemon/TUI）专用，不经浏览器包（receiptBody
 // 连带 fs 读档）。
@@ -7,8 +7,8 @@ import { receiptBody } from '../harness/tools/task-wait';
 import { buildWakeNotification } from './wake';
 import type { WakeRef } from './entry';
 
-/** 板任务名解析单点（daemon/TUI 同构）：台账 id（=板派发登记的板 id 本名，2026-12-08 统一 id 后
- *  旧 task-tN 补前缀方言退役）→ 板投影 title；非派发 id 原样寻址，缺省 undefined=无名 */
+/** 板任务名解析单点（daemon/TUI 同构）：台账 id（=板派发登记的板 id 本名）
+ *  → 板投影 title；非派发 id 原样寻址，缺省 undefined=无名 */
 export function boardTaskTitleOf(ledgerId: string, boardTasks: Record<string, { title?: string }>): string | undefined {
   return boardTasks[ledgerId]?.title;
 }

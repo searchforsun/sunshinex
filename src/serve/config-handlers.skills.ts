@@ -64,7 +64,7 @@ type SkillsGetRow = SkillsGroup['skills'][number] & { sourceDir?: string; shadow
  *    撞键——查错表即配错 sourceDir），故仅 user 组锚当前 root 链：userSkillsDir root 无关恒
  *    查表命中，shadowedBy=当前项目同名 project 技能在场即标（GUI 先见 user 行，标注随行透出；
  *    无 root=无项目上下文=无从遮蔽，整组省字段） */
-/** 行停用标注(2026-11-07 技能加载开关,用户裁定「项目标签换开关,默认开启」):settings `disabledSkills`
+/** 行停用标注(技能加载开关,默认开启):settings `disabledSkills`
  *  (逗号分隔绝对路径,SEMANTIC_KEYS 标量槽体系容纳数组语义的形态)命中即 disabled=true——GUI 卡片
  *  开关呈现关态;视图**不滤行**(开关要能拨回来)。落点键=sourceDir 绝对路径(id 跨项目/跨来源撞名) */
 function markDisabledSkills(groups: SkillsGroup[]): SkillsGroup[] {
@@ -106,7 +106,7 @@ export function handleSkillsGet(io: ConfigHandlerIo, req: http.IncomingMessage, 
     return;
   }
   const groups = enrichSkillsGroups(root !== undefined ? loadSkillsGrouped(root) : [loadUserSkillsGroup()], root, ['project', 'user', 'learned']);
-  // learned 行附 body(2026-11-01 用户裁定「学习技能内容原样展示」+「点击正文 学习|更新技能 →
+  // learned 行附 body(学习技能内容原样展示;点击正文 学习|更新技能 →
   // 侧栏展开指定技能」):GUI 学习技能页展开行直读原文件(frontmatter+正文,落盘即所见);仅 learned
   // 组附(项目/user 用户资产不含正文投影,量控);读失败不落键(展开面退回 description 渲染)
   for (const g of groups) {
@@ -121,7 +121,7 @@ export function handleSkillsGet(io: ConfigHandlerIo, req: http.IncomingMessage, 
   io.send(res, 200, { groups: markDisabledSkills(groups) });
 }
 
-/** GET /settings/skills/body?dir=&root=(2026-11-09 用户裁定「点击技能描述弹窗显示 SKILL.md」):dir=清单行
+/** GET /settings/skills/body?dir=&root=(点击技能描述弹窗显示 SKILL.md):dir=清单行
  *  sourceDir;只放行本次枚举(全局+注册项目域+root 链)中出现过的技能目录——不作任意路径读取面 */
 export function handleSkillsBodyGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = urlOf(req);
@@ -163,7 +163,7 @@ export function handleSkillResolveGet(io: ConfigHandlerIo, req: http.IncomingMes
   io.send(res, 200, resolveEffectiveSkill(path.resolve(rootParam), id));
 }
 
-/** POST /settings/skills/rm {root, id}（2026-10-31 学习技能删除面,GUI 学习技能页签/TUI /skills-rm
+/** POST /settings/skills/rm {root, id}（学习技能删除面,GUI 学习技能页签/TUI /skills-rm
  *  共用单点）：root 必传(学习根=learnedSkillsDir(root) 工作区锚定);删除原语 removeLearnedSkill
  *  只作用于学习根(id 规范校验防路径逃逸,project/user 用户资产物理不可达)。404=学习根无此 id
  *  (含清理失败);200 {removed:id} */

@@ -1,13 +1,13 @@
 /**
- * BackendFactory(Task 6,spec 2026-11-24 远程工作区 SSH §7「BackendFactory」):root scheme →
+ * BackendFactory(spec 2026-11-24 远程工作区 SSH §7「BackendFactory」):root scheme →
  * 执行后端的分发单点——`ssh://` 形态解析 hostId 从连接池取 ready 通道造 SshBackend;本地形态
  * 回 ProcessSandbox(旧路径)。消费点=serve 装配链(session-lifecycle createSessionIn 构造期解析,
  * 经 SessionRuntime.assemble 透传 createKernelRuntime → buildHarness → new Harness 的
  * opts.backend),harness 装配点一行分支(`opts.backend ?? new ProcessSandbox()`)兑现。
  * 裁定:
  * - **同步面**:会话装配链(createSessionIn → new SessionRuntime → assemble → new Harness)全同步,
- *   pool.ensure 是异步面进不来——通道以**惰性函数源**注入 SshBackend(2026-12-07 用户裁定
- *   「远程断连不拦会话」):装配期不再要求 host 已连(isReady 门撤),首条远程操作经通道源
+ *   pool.ensure 是异步面进不来——通道以**惰性函数源**注入 SshBackend(远程断连不拦会话):
+ *   装配期不再要求 host 已连(isReady 门撤),首条远程操作经通道源
  *   channelIfReady→ensure 按需重连;失败错误(归一化中文)在操作面透出,绝不静默回退本地执行
  *   (静默回退=命令在错机器上跑,危害最大)。
  * - pool 形参收窄为结构最小面(RemoteBackendPool:isReady + channelIfReady + ensure?)——测试注
@@ -45,7 +45,7 @@ export interface RemoteBackendPool {
 }
 
 /** root scheme → 执行后端(见头注):`ssh://` → SshBackend(惰性通道源);本地 → ProcessSandbox。
- *  2026-12-07 用户裁定「远程断连不拦会话」:装配期不再要求 host 已连(isReady 门撤)——会话
+ *  远程断连不拦会话:装配期不再要求 host 已连(isReady 门撤)——会话
  *  打开/创建恒成功,首条远程操作经通道源按需重连(channelIfReady 命中即用,未连 ensure);
  *  真不可达=归一化连接错误在操作面透出(模型工具/终端/目录同语言),不静默回退本地执行。 */
 export function backendForRoot(root: string, pool: RemoteBackendPool): ToolBackend {

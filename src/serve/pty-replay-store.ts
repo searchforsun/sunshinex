@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { userConfigDir } from '../config/env';
 
 /**
- * 终端回放落盘(2026-11-07 用户裁定「要看连续,不能接着跑可接受」):daemon 持有的 pty 环形缓冲
+ * 终端回放落盘(滚动区要看连续,不能接着跑可接受):daemon 持有的 pty 环形缓冲
  * 在 daemon 生命周期内由 WS replay 帧回放;daemon 重启即进程全灭,该缓冲原本随之蒸发=重启后终端
  * 只剩新壳。此 store 把环形缓冲按 ptyId 落盘(`<userConfigDir>/pty-replay/`),新 pty 分配时凭
  * GUI 持有的死档 ptyId(prev)回种为初始环形内容——滚动区视觉连续(shell 无法跨 daemon 存活,

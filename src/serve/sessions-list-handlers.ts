@@ -22,7 +22,7 @@ export async function handleSessionsRecent(io: SessionHandlerIo, res: http.Serve
   } & Partial<Pick<SessionSidecarMeta, 'title' | 'kind' | 'scheduled' | 'runs' | 'steps' | 'tokens' | 'seconds' | 'cacheTokens' | 'promptTokens' | 'childTokens' | 'ctxUsed' | 'ctxWindow' | 'model' | 'effort'>> & { createdAt?: string; liveSessionId?: string };
   const out: RecentRow[] = [];
   const liveByJournal = liveSessionByJournal(io.sessions); // G14.52:行附活跃会话 id(运行圆点直比)
-  const awaiting = awaitingByJournal(io.sessions); // 2026-10-31:行附待确认标注(主菜单「?」图标)
+  const awaiting = awaitingByJournal(io.sessions); // 行附待确认标注(主菜单「?」图标)
   // projects 区扫描脚手架走 forEachProjectSlug 单点（D89②）；root 语义本面自裁——
   // G14.96 历史档降级:workspace.json 缺失(TUI 时代档/落档失败)但 slug 含默认锚点名
   // → 视为默认工作区(root 回锚定路径,attach 可用),不再被过滤出 RECENTS;
@@ -37,15 +37,15 @@ export async function handleSessionsRecent(io: SessionHandlerIo, res: http.Serve
       pending.push(
         listSessionsAsync(dataDir).then((rows) => {
           for (const r of rows) {
-            if (r.archived === true) continue; // 2026-10-21 归档滤除:归档会话退出 RECENTS
+            if (r.archived === true) continue; // 归档滤除:归档会话退出 RECENTS
             out.push({
               id: r.id,
               file: r.file,
               updatedAt: r.updatedAt,
               ...(r.firstUser !== undefined ? { firstUser: r.firstUser } : {}),
               ...(r.title !== undefined ? { title: r.title } : {}),
-              ...(r.kind !== undefined ? { kind: r.kind } : {}), // sunx 形态透出（2026-11-15 P1 Task 4,meta 读面）
-              ...(r.scheduled === true ? { scheduled: true } : {}), // 定时任务执行会话(2026-11-21,侧栏时间左钟面标)
+              ...(r.kind !== undefined ? { kind: r.kind } : {}), // sunx 形态透出（meta 读面）
+              ...(r.scheduled === true ? { scheduled: true } : {}), // 定时任务执行会话(侧栏时间左钟面标)
               ...(r.runs !== undefined ? { runs: r.runs } : {}),
               ...(r.steps !== undefined ? { steps: r.steps } : {}),
               ...(r.tokens !== undefined ? { tokens: r.tokens } : {}),
@@ -83,8 +83,8 @@ export async function handleSessions(io: SessionHandlerIo, req: http.IncomingMes
   // G14.52:行附 liveSessionId(journal ↔ 活跃会话反查)——GUI 侧栏行运行圆点直比会话 id,
   // 不再依赖 attach 时的本地映射(新建会话首条 append 前无 journal id,映射缺位圆点不亮)
   const liveByJournal = liveSessionByJournal(io.sessions);
-  const awaitingSet = awaitingByJournal(io.sessions); // 2026-10-31:待确认标注(主菜单「?」图标)
-  // 行根现取(2026-11-13 用户实测「会话 hover 首显主工作区路径/分支,首轮结束才变树路径」根修):
+  const awaitingSet = awaitingByJournal(io.sessions); // 待确认标注(主菜单「?」图标)
+  // 行根现取(会话 hover 首显真根——旁车 root 落档前行会错显主工作区路径/分支):
   // 旁车 root 要 run 收尾才落(<journalId>.meta.json),建档后首轮前 sr.root 缺场=行回落主工作区
   // 根/分支。活会话 runtime 自建席起即持真根(树会话=worktree 路径),按 journalId 全量反查(不限
   // running——刚建未跑的会话正是本案);在座行优先现取,离座行走旁车(daemon 重启后 run 收尾已落)
@@ -118,16 +118,16 @@ export function liveSessionByJournal(sessions: Map<string, SessionRuntime>): Map
   return byJournal(sessions, (s) => s.status() === 'running', (s) => s.id);
 }
 
-/** GET /sunx/sessions（2026-11-15 sunx P3 Task 3 数据源改向）：扫 sunx 域容器
+/** GET /sunx/sessions：扫 sunx 域容器
  *  （sunxContainerDir 单点——`~/.sunshinex/sunx/<jid>/data` 逐域 listSessions 归并）出行
  *  SessionRow 族（id=journalId/kind 恒 'sunx'——容器=纯 sunx 域，钉死不读 meta；root/title/
  *  firstUser 随档）+ daemon 注册表匹配补 liveSessionId（running）/awaiting（挂起非空）/status
  *  （在座即标，idle/running）。空容器（目录不存在/不可读）返回空列；行序 updatedAt 降序。
- *  行形收窄（2026-11-15 终审 Minor）：白名单字段族——剔 charterText 全文（负载膨胀+超集暴露）
+ *  行形收窄：白名单字段族——剔 charterText 全文（负载膨胀+超集暴露）
  *  与其余旁车超集（forkedFrom/side 族/rewoundTo/charterRev/model/effort/tokens 细目）；
  *  保留 GUI 消费面（分组键 root/标签回退 firstUser/悬浮卡 runs·steps·createdAt；+file=引用面
- *  消费,2026-12-09 对齐 47c25650 实体芯片轮——use-session-picks 会话日志定位）。
- *  归档行随列（2026-11-15 终审 Fix 4 可达性）：archived meta 行不再滤除，携 `archived: true`
+ *  消费——use-session-picks 会话日志定位）。
+ *  归档行随列（可达性）：archived meta 行不再滤除，携 `archived: true`
  *  标记（GUI 归档入口过滤数据源=后续 GUI 迭代；unarchive/delete 端点对 sunx 域按 journalId
  *  寻址可达=findSunxJournalOwner 兜底——归档行若从两列表消失即不可达死态） */
 export function handleSunxSessions(io: SessionHandlerIo, res: http.ServerResponse): void {
@@ -140,7 +140,7 @@ export function handleSunxSessions(io: SessionHandlerIo, res: http.ServerRespons
   io.send(res, 200, out);
 }
 
-/** 会话待确认标注(2026-10-31 主菜单「?」图标数据源):live 会话挂起表非空(approval/ask/
+/** 会话待确认标注(主菜单「?」图标数据源):live 会话挂起表非空(approval/ask/
  *  plan-approval 任一未决)=运行中需要用户确认;journal 反查走 byJournal 底座（D89③）。
  *  导出单点：serve/channels/handlers 通道域会话枚举共用（原 handlers 内同构副本已收编） */
 export function awaitingByJournal(sessions: Map<string, SessionRuntime>): Set<string> {
@@ -150,8 +150,8 @@ export function awaitingByJournal(sessions: Map<string, SessionRuntime>): Set<st
 /** 容器域会话行枚举共享助法（D109 收敛：handleSunxSessions/handleChannelsSessions 原两份镜像
  *  ——「容器 readdir→逐域 <域>/data listSessions 归并→行形白名单→在座三标注→updatedAt 降序」
  *  骨架单点）。白名单族=GUI 消费面（id/title/firstUser/updatedAt/archived/runs/steps/createdAt
- *  + liveSessionId/awaiting/status 在座标注；剔 charterText 全文与其余旁车超集,2026-11-15 终审
- *  行形收窄口径）。域差异经 domainColumns 注入——sunx root=journal 行 root、channels root=域目录
+ *  + liveSessionId/awaiting/status 在座标注；剔 charterText 全文与其余旁车超集,
+ *  行形收窄口径同上）。域差异经 domainColumns 注入——sunx root=journal 行 root、channels root=域目录
  *  （GUI attach 直寻址）另附 channel/chatId 列。skipMissingDataDir=true 时 <域>/data 缺席（手工
  *  杂散目录）不列（channels 面）；false 交 listSessions 缺档自回空（sunx 面原语义）。容器不可读
  *  =空列合法空态。 */
@@ -205,7 +205,7 @@ export function enumerateContainerSessions(opts: {
 
 /** 容器 journalId 磁盘寻址共享循环（D89①收敛：findJournalOwner/findSunxJournalOwner/
  *  findChannelsJournalOwner 三份「readdir→逐域 <域>/data→sessionsDir 档名命中」扫描——原登记
- *  两写，2026-11-22 通道域寻址落地成第三份）。返回命中域 {slug, dataDir}；容器不可读=undefined */
+ *  两写）。返回命中域 {slug, dataDir}；容器不可读=undefined */
 function scanContainerForJournal(containerDir: string, jid: string): { slug: string; dataDir: string } | undefined {
   let entries: fs.Dirent[] = [];
   try {
@@ -226,7 +226,7 @@ export function findJournalOwner(root: string, jid: string): { dataDir: string; 
   return scanContainerForJournal(root, jid);
 }
 
-/** journalId → sunx 域 dataDir（2026-11-15 终审 Fix 4 可达性兜底）：先按域键直查
+/** journalId → sunx 域 dataDir（可达性兜底）：先按域键直查
  *  （sunxDomainDir(jid)——独占域形态），缺席扫容器各域（fork/rewind 子档落父域的领养形态——
  *  子 journalId ≠ 域键）；找到即返回所在域。archive/unarchive/delete 的 journalId 磁盘寻址
  *  与 projectsRoot 兜底串联（projects 区缺席才扫 sunx 容器——两区物理独立零歧义） */
@@ -236,7 +236,7 @@ export function findSunxJournalOwner(jid: string): string | undefined {
   return scanContainerForJournal(sunxContainerDir(), jid)?.dataDir;
 }
 
-/** journalId → 通道域 dataDir（2026-11-22 侧栏通道行归档可达性）：扫 channels 容器各域。
+/** journalId → 通道域 dataDir（侧栏通道行归档可达性）：扫 channels 容器各域。
  *  通道会话归档/撤销/删除按 journalId 磁盘寻址必须可达：IM 会话冷档（daemon 重启后不在座）时
  *  GUI 归档链（archive→delete）的 journalId 兜底若只扫 projects+sunx 两区恒 404=死态。
  *  物理三容器独立零歧义，串联兜底同序 */
@@ -244,8 +244,8 @@ export function findChannelsJournalOwner(jid: string): string | undefined {
   return scanContainerForJournal(channelsContainerDir(), jid)?.dataDir;
 }
 
-/** POST /session/:id/archive {archived?}(2026-10-21 归档):双寻址——:id 命中 daemon 会话表走运行时
- *  路径(缺 journal 404),否则视作 journalId 走磁盘路径。运行中照常归档(2026-11-07 用户裁定:归档=
+/** POST /session/:id/archive {archived?}(归档):双寻址——:id 命中 daemon 会话表走运行时
+ *  路径(缺 journal 404),否则视作 journalId 走磁盘路径。运行中照常归档(归档=
  *  切换显示位置,不停运行;删除仍要求先归档,其运行门禁在 delete 侧) */
 export function handleSessionArchive(io: SessionHandlerIo, res: http.ServerResponse, id: string, body: { archived?: unknown }): void {
   const archived = body.archived !== false;
@@ -259,7 +259,7 @@ export function handleSessionArchive(io: SessionHandlerIo, res: http.ServerRespo
     dataDir = session.dataDir; // 域绑定寻址（P3 Task 2）：sunx 随域,standard=resolveDataDir 既有推导字节不变
   } else {
     if (!validSessionId(id)) return io.send(res, 400, { error: 'invalid session id' });
-    // journalId 兜底三扫（终审 Fix 4 + 2026-11-22 通道归档可达性）：projects 区缺席再扫 sunx、
+    // journalId 兜底三扫（通道归档可达性）：projects 区缺席再扫 sunx、
     // channels 两容器（归档 sunx/通道会话重启后不在座=两列表只剩归档行,unarchive/delete 按
     // journalId 必须可达=死态根修）
     const owner = findJournalOwner(projectsRoot(), id);
@@ -289,7 +289,7 @@ export function handleSessionsArchived(io: SessionHandlerIo, res: http.ServerRes
         const live = liveByJournal.get(r.id);
         out.push({
           id: r.id, slug, root, ...(r.title !== undefined ? { title: r.title } : {}), updatedAt: r.updatedAt, archivedAt: r.archivedAt,
-          ...(r.kind !== undefined ? { kind: r.kind } : {}), // sunx 形态透出（2026-11-15 sunx P2 Task 7,归档行徽标）
+          ...(r.kind !== undefined ? { kind: r.kind } : {}), // sunx 形态透出（归档行徽标）
           ...(live !== undefined ? { liveSessionId: live } : {}),
           ...(awaitingSet.has(r.id) ? { awaiting: true as const } : {}),
         });
@@ -333,7 +333,7 @@ function forEachProjectSlug(
   }
 }
 
-/** dataDir 枚举帮手(2026-11-21 归档保留期/缓存面共用;D89 同构族的新成员自出生走本帮手,
+/** dataDir 枚举帮手(归档保留期/缓存面共用;D89 同构族的新成员自出生走本帮手,
  *  既有三组扫描不动):projectsRoot slug 枚举;目录不可读=空表 */
 export function listWorkspaceDataDirs(): Array<{ slug: string; dataDir: string }> {
   const out: Array<{ slug: string; dataDir: string }> = [];
@@ -383,7 +383,7 @@ export function listChannelsDataDirs(): Array<{ slug: string; dataDir: string }>
 }
 
 /** 保留期清扫/缓存清点扫描域单点（D110 消双写：retention/cache-inventory 原各自拼装行两处双写）。
- *  三域并扫（D110 终裁 2026-12-12：channels 容器纳入——通道域自 2026-11-22 起是一等归档/删除
+ *  三域并扫（channels 容器纳入——通道域是一等归档/删除
  *  目标,通道聊天多为短命会话,与项目/Sunx 域同口径清扫/清点一致化） */
 export function listScanDataDirs(): Array<{ slug: string; dataDir: string }> {
   return [...listWorkspaceDataDirs(), ...listSunxDataDirs(), ...listChannelsDataDirs()];

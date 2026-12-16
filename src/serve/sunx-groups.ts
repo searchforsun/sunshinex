@@ -1,4 +1,4 @@
-// Sunx 群组（2026-11-26 群组规格）：群存储 + 默认群 + 房间日志。本模块只做持久化与房间折叠，
+// Sunx 群组（群组规格）：群存储 + 默认群 + 房间日志。本模块只做持久化与房间折叠，
 // 不认 daemon 会话表；投递/命令执行经 deps 注入（daemon 接线），避免与 sunx-peers 形成环。
 // 群目录：`<sunx 容器>-groups/`（跟随 SUNSHINEX_SUNX_DIR），groups.json + `<gid>/room.jsonl`。
 import * as fs from 'node:fs';
@@ -31,7 +31,7 @@ function groupsFile(): string {
   return path.join(sunxGroupsDir(), 'groups.json');
 }
 
-/** 群 id（2026-12-08 用户裁定「前缀_UUIDv4」）：`grp_` + UUID v4——旧 12 位 hex(仅 48bit)退役;
+/** 群 id（前缀_UUIDv4 规范）：`grp_` + UUID v4;
  *  与会话 `sess_` 前缀不撞,`grp_default` 保留字面缺省群不变 */
 function mintGroupId(existing: ReadonlySet<string>): string {
   for (;;) {
@@ -152,7 +152,7 @@ export interface SunxRoomMessage {
   from: SunxPeerRef;
   to?: SunxPeerRef;
   text: string;
-  /** 群主随行图片（2026-11-27 用户裁定「可以复制图片，直接分发到各个群中」）：dataURL 列，
+  /** 群主随行图片（复制图片直接分发到各群）：dataURL 列，
    *  随投递进目标成员用户气泡（submitExternal/steer images），房间右侧气泡同显 */
   images?: string[];
   mentions?: SunxRoomTarget[];
@@ -250,7 +250,7 @@ function appendRoomLine(groupId: string, line: Omit<RoomMsgLine, 'seq'> | Omit<R
   return seq;
 }
 
-/** 消息 id(2026-12-08 用户裁定「前缀_UUIDv4」):msg_<uuid>——旧 m_<36stamp>_2hex(仅 16bit)退役 */
+/** 消息 id(前缀_UUIDv4 规范):msg_<uuid> */
 function mintMessageId(): string {
   return newId('msg');
 }
@@ -472,7 +472,7 @@ export interface SunxGroupMemberRow {
   root: string;
   runs?: number;
   steps?: number;
-  /** 成员会话当前 ask_question 挂起（2026-11-27 用户裁定「群聊页内直接弹 ask 卡」）：pid+问询请求；
+  /** 成员会话当前 ask_question 挂起（群聊页内直接弹 ask 卡）：pid+问询请求；
    *  群页渲染同一张卡，裁决走既有 /ask/:pid/reply（与成员会话内回答同一 pending，天然双向同步） */
   asks?: Array<{ pid: string; req: unknown }>;
 }
@@ -616,7 +616,7 @@ export class GroupDetailRevTracker {
   }
 }
 
-/** 群聊专用控制命令（2026-11-27 用户裁定）：/stop 暂停对应 Sunx 执行（中断+暂停队列）、
+/** 群聊专用控制命令：/stop 暂停对应 Sunx 执行（中断+暂停队列）、
  *  /clear 清空对应 Sunx 排队消息、/continue 恢复其队列。不并进普通会话 COMMAND_SUPPORT，
  *  避免普通会话命令面板出现无对应执行面的项。（GUI 命令清单有同名单源镜像，跨进程不导入） */
 const GROUP_CONTROL_COMMANDS = ['/stop', '/clear', '/continue'] as const;
@@ -636,9 +636,9 @@ interface GroupSendInput {
   mentionAll?: boolean;
   replyTo?: string;
   clientMsgId?: string;
-  /** 选中模型（2026-11-27 用户裁定「支持选择模型，直接透传到对应sunx」）：fan-out 前逐个 setModel */
+  /** 选中模型（fan-out 前逐个 setModel） */
   model?: string;
-  /** 选中思考强度（2026-11-28 用户裁定「模型选择要有强度选择条」）：fan-out 前逐个 setEffort */
+  /** 选中思考强度（fan-out 前逐个 setEffort） */
   effort?: string;
   /** 选中权限（三档；Sunx 无 plan）：fan-out 前逐个 setMode */
   mode?: 'read-only' | 'acceptEdits' | 'full-access';
@@ -653,7 +653,7 @@ export interface GroupSendPrepared {
   images?: string[];
   targets: SunxRoomTarget[];
   command?: string;
-  /** fan-out 投递文本（2026-11-28 八轮「显示不去,@ 真正发出时才去」）：前置 @提及 段剥除后的
+  /** fan-out 投递文本（房间显示不剥 @,真正发出时才剥）：前置 @提及 段剥除后的
    *  命令/正文;缺省=原样投 text（房间留全文,本字段只管成员侧）。 */
   fanoutText?: string;
   replyPreview?: SunxReplyPreview;
@@ -682,7 +682,7 @@ export function prepareGroupSend(groupId: string, input: GroupSendInput, members
   if (input.model !== undefined && input.model.trim() === '') return { ok: false, status: 400, error: 'invalid model' };
   if (input.effort !== undefined && input.effort.trim() === '') return { ok: false, status: 400, error: 'invalid effort' };
 
-  // @ 前缀过滤（2026-11-28 八轮「显示不去,@ 真正发出时才去」）：首令牌=@提及(目标名/全体)
+  // @ 前缀过滤（房间显示不剥 @,真正发出时才剥）：首令牌=@提及(目标名/全体)
   // 且次令牌=命令 → 命令生效;房间留全文(appendRoomHuman 原文),fan-out 投递剥前缀段
   // (fanoutText)。GUI 手动键入与面板选人殊途同归,门在服务端单点。
   const trimmedText = input.text.trim();
@@ -699,7 +699,7 @@ export function prepareGroupSend(groupId: string, input: GroupSendInput, members
   }
   let command: string | undefined;
   let fanoutText: string | undefined;
-  // 2026-12-10 协议统一：命令也走 mdlink（[stop](cmd:stop)）——群侧与普通会话同一解析件；
+  // 协议统一：命令也走 mdlink（[stop](cmd:stop)）——群侧与普通会话同一解析件；
   // 群控制命令（/stop /clear /continue）不在 COMMAND_SUPPORT，作为 extraSupported 传入
   const linkLine = commandLineFromProtocol(bodyText, GROUP_CONTROL_COMMANDS);
   if (linkLine !== null) {
@@ -714,7 +714,7 @@ export function prepareGroupSend(groupId: string, input: GroupSendInput, members
   }
   if (command !== undefined && images !== undefined) return { ok: false, status: 400, error: 'commands do not accept images' };
   if (command === '/plan') return { ok: false, status: 400, error: 'plan mode is not supported for Sunx' };
-  // @全体成员 前缀剥除等价 mentionAll（2026-11-28 八轮:手动键入 @全体成员 /命令 无面板旗标也能全员）
+  // @全体成员 前缀剥除等价 mentionAll（手动键入 @全体成员 /命令 无面板旗标也能全员）
   const mentionAll = input.mentionAll === true || (lead > 0 && parts0.slice(0, lead).some((tk) => tk === '@全体成员' || tk === '@all'));
   let targets: SunxRoomTarget[] = [];
   let mentions: SunxRoomTarget[] | undefined;

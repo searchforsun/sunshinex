@@ -28,7 +28,7 @@ const REAP_PS_CMDLINE_PATTERNS = [
 ];
 const REAP_PS_TIMEOUT_MS = 15_000;
 
-/** 内置浏览器常驻实例收割（2026-11-01 用户裁定「应用停止时,也要停止内置本地 mcp服务」）：
+/** 内置浏览器常驻实例收割（应用停止时也要停止内置本地 mcp 服务）：
  *  builtin 档浏览器为 detached 孤儿（跨 run 树杀存活的常驻设计，复用面靠 meta），应用退出时
  *  全量收割——mcpClose 树杀 bridge/server 已含于 dispose，唯孤儿浏览器需此补刀。两刀：
  *  ①按各工作区 meta pid（跨工作区同 pid 去重；缺档/坏档=扑空静默）②按命令行 profile 标记
@@ -79,7 +79,7 @@ export function reapBuiltinBrowsers(roots: Array<string>): void {
     for (const root of roots) {
       if (profileLive(path.join(resolveDataDir(root), 'plugins', 'browser-use', 'profile'))) return true;
     }
-    // 系统浏览器档常驻档案(2026-12-01):用户级 <userConfigDir>/plugins/browser-use/profile——
+    // 系统浏览器档常驻档案:用户级 <userConfigDir>/plugins/browser-use/profile——
     // 档案锁未持有(无浏览器跑)则免 PS 冷启扫描,与工作区档同判据;路径单点 browserUseProfileDir
     if (profileLive(browserUseProfileDir())) return true;
     try {
@@ -99,7 +99,7 @@ export function reapBuiltinBrowsers(roots: Array<string>): void {
 }
 
 
-/** 删除会话时清理其浏览器状态(2026-11-03 浏览器状态按会话隔离):宿主状态文件 state/<key>.json、
+/** 删除会话时清理其浏览器状态(浏览器状态按会话隔离):宿主状态文件 state/<key>.json、
  *  输出目录 output/<key>/,以及桌面侧栏的持久分区 persist:sx-<key>(运行中目录被占用删不掉,
  *  先清空存储——Cookie/本地存储/缓存即刻失效;空目录待下次删除/重装时随用户数据清理) */
 export function purgeBrowserState(dataDir: string, key: string): void {
@@ -117,7 +117,7 @@ export function purgeBrowserState(dataDir: string, key: string): void {
   void s.clearCache().catch(() => undefined);
 }
 
-/** 启动清扫孤儿浏览器状态(2026-11-03):浏览器键=journalId,无对应会话档的状态/输出/侧栏分区均为孤儿
+/** 启动清扫孤儿浏览器状态:浏览器键=journalId,无对应会话档的状态/输出/侧栏分区均为孤儿
  *  ——birth-only 会话被启动清扫删档后残留、测试/实验遗留、旧共享分区 sx-builtin(按会话隔离后无消费者)。
  *  须在任何 webview 加载前跑(分区目录此时未被占用);Electron 分区目录名小写化,按小写比对 */
 export function sweepOrphanBrowserState(): number {

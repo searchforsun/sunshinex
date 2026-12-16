@@ -74,7 +74,7 @@ const VERSION_BASENAME = 'version';
 /** 探测要求:远程登录 shell PATH 内 node 主版本 ≥ 22(spec §5 远程前提;package engines 同值)。 */
 const MIN_NODE_MAJOR = 22;
 
-/** ---------- 远程 node 自动安装(2026-12-08 用户裁定「初次连接提供一个初始化的过程,远程
+/** ---------- 远程 node 自动安装(初次连接提供初始化过程,远程
  *  准备环境」:node 缺失/过旧不再只报错,首次连接自动准备环境) ----------
  *  策略(免 sudo,不碰系统包管理器——不改动用户系统环境):桌面侧下载 nodejs.org/dist 官方
  *  linux tar.gz(钉版 LTS;~/.sunshinex/remote-node-cache 本地缓存,重装主机零重复下载)→
@@ -245,8 +245,8 @@ async function uploadSwapAndVerify(conn: DeployConn, bundle: Buffer, newPath: st
 }
 
 interface DeployOpts {
-  /** node 探测失败时自动安装(缺省 true——2026-12-08 用户裁定「初次连接提供一个初始化的
-   *  过程,远程准备环境」;测试可显式 false 钉死报错臂/免下载面) */
+  /** node 探测失败时自动安装(缺省 true——初次连接自动准备远程环境;
+   *  测试可显式 false 钉死报错臂/免下载面) */
   autoNode?: boolean;
   /** 阶段回调(环境探测/自动安装/server 部署各步骤,池侧推 stages 台账+广播) */
   onStage?: DeployStageHook;

@@ -47,8 +47,8 @@ export function remoteHostsFile(): string {
   return path.join(userConfigDir(), 'remote-hosts.json');
 }
 
-/** 新档案 id(2026-12-08 用户裁定「前缀_UUIDv4」):host_<uuid>——旧「36stamp+16hex」裸方言退役
- *  (可排序品味退役:列表排序走存储序,id 只做标识)。纯生成函数,无全局状态。 */
+/** 新档案 id(前缀_UUIDv4 规范):host_<uuid>
+ *  (列表排序走存储序,id 只做标识)。纯生成函数,无全局状态。 */
 function newHostId(): string {
   return newId('host');
 }

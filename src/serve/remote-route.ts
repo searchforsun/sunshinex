@@ -1,5 +1,5 @@
 /**
- * serve 层路由判定单点(Task 9,spec 2026-11-24 远程工作区 SSH §8「file/tree/git 按工作区形态
+ * serve 层路由判定单点(spec 2026-11-24 远程工作区 SSH §8「file/tree/git 按工作区形态
  * 分发」):remoteChannelOf(root)——root 为 `ssh://` 远程形态**且**连接池已有该主机 ready 通道时
  * 返回通道;本地 root 恒 undefined 走原路径,远程未连接/池通道不在同样 undefined(T8「session-changes
  * 族静默空」降级形态,本任务清偿后仍保留为连接断开时的优雅降级)。session-changes.ts(git 全家桶)
@@ -13,7 +13,7 @@
  * - remoteJoin:POSIX resolve 语义拼装(rel 以 / 开头=远端绝对;. / .. 段折叠;结果恒 / 开头)。
  * - remoteWithin:判界(abs 与 base 等值或在其下)——本地 path.resolve+startsWith 的远端镜像。
  * - posixDirname(Task 10):POSIX dirname 手拆(dirpicker 的 parent 面,禁本地 path API)。
- * - shq:单引号安全引用单点(pool/deployer/launcher 的 cd/env 组合同源消费,2026-12-08 收敛);
+ * - shq:单引号安全引用单点(pool/deployer/launcher 的 cd/env 组合同源消费);
  */
 import { isRemoteRoot } from '../config/root-scheme';
 import type { RemoteChannel } from '../types';
@@ -21,7 +21,7 @@ import type { RemoteChannel } from '../types';
 /** 池通道解析器(daemon 构造期注入):root → ready 通道或 undefined */
 type RemoteChannelResolver = (root: string) => RemoteChannel | undefined;
 /** 按需建连解析器(daemon 构造期注入):ready 命中直接回,未连走 pool.ensure 等连接生效。
- *  2026-12-10 用户实测「一重启远程文件都不可达,切换会话才显示」根修:重启后 GUI 恢复的文件页签
+ *  重启后远程文件页签可达性根修(一重启远程文件都不可达,切换会话才显示):重启后 GUI 恢复的文件页签
  *  在 SSH 自动重连落成前就读——sync 单点拿不到 ready 通道,handleFile/Tree 当时按本地路径处理
  *  ssh:// root,必然 404「文件不存在」且无人重试。读面等 ensure 落成即首帧就显示,免切会话。 */
 type RemoteChannelEnsureResolver = (root: string) => Promise<RemoteChannel | undefined>;
@@ -46,7 +46,7 @@ export function remoteChannelOf(root: string): RemoteChannel | undefined {
   return resolver?.(root);
 }
 
-/** 读面判定单点(2026-12-10 用户实测根修):远程形态 → ready 通道,未连则等 pool.ensure 落成
+/** 读面判定单点(重启后远程文件页签可达性):远程形态 → ready 通道,未连则等 pool.ensure 落成
  *  (SSH 自动重连/按需重连完成后首帧即可读);ensure 失败/解析器缺席 → undefined(调用面 503)。
  *  本地 root 恒 undefined(走本地原路径,零行为变化)。 */
 export async function remoteChannelReadyOf(root: string): Promise<RemoteChannel | undefined> {

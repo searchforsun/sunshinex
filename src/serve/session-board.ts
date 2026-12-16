@@ -20,7 +20,7 @@ export function boardTaskTitleOn(rt: SessionRuntime, ledgerId: string): string |
   return boardTaskTitleOf(ledgerId, rt.board.tasks);
 }
 
-/** todo 批次 live 增量(权威投影维护面):todo_write 工具段=按**标题**归并(2026-11-25:
+/** todo 批次 live 增量(权威投影维护面):todo_write 工具段=按**标题**归并(
  *  同标题跨轮更新=同一待办,首写 key/ts 不漂,updatedTs 推进;无标题退签名归并,旧行为) */
 export function trackTodoEventOn(rt: SessionRuntime, ev: KernelEvent): void {
   if (ev.t !== 'seg-open') return;
@@ -46,8 +46,8 @@ export function trackTodoEventOn(rt: SessionRuntime, ev: KernelEvent): void {
   else rt.todoBatches.push({ key: `t${en.seq}`, ts: en.ts, updatedTs: en.ts, ...(title !== '' ? { title } : {}), items });
 }
 
-/** journal 全量行 → todo 批次(attach 播种单点,2026-10-31 用户裁定「任务历史持久化可见」):
- *  todo_write tool 行按**标题**归并(2026-11-25:同标题跨轮=同一待办,首写 key/ts/updatedTs 落定;
+/** journal 全量行 → todo 批次(attach 播种单点,任务历史持久化可见):
+ *  todo_write tool 行按**标题**归并(同标题跨轮=同一待办,首写 key/ts/updatedTs 落定;
  *  无标题退条目签名,旧行为),ts 正序。坏行字段缺省回落逐行跳过 */
 export function seedTodoBatchesOn(rt: SessionRuntime, rows: ReadonlyArray<SegRowLike>): void {
   for (const row of rows) {
@@ -74,7 +74,7 @@ export function seedTodoBatchesOn(rt: SessionRuntime, rows: ReadonlyArray<SegRow
     if (idx >= 0) rt.todoBatches[idx] = batch;
     else rt.todoBatches.push(batch);
   }
-  // 2026-11-25:同标题(同一份待办)合并保留**首写** key/ts(唯一 id 稳定,创建时间=首写
+  // 同标题(同一份待办)合并保留**首写** key/ts(唯一 id 稳定,创建时间=首写
   // 时刻),条目与 updatedTs 取最新——与 live 路径同口径;无标题退签名归并(旧行为)
   const groupOf = (b: SessionTodoBatch): string => (b.title !== undefined ? `t:${b.title}` : `s:${b.items.map((i) => i.text).join('|')}`);
   const byGroup = new Map<string, SessionTodoBatch>();

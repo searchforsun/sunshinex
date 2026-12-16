@@ -57,7 +57,7 @@ interface PluginManifest {
   /** 设置页展示用 config 键说明（v1 仅展示，不强校验 config 值；options=枚举下拉面,
    *  multi=逗号多选;条目形状不深校验） */
   configSchema?: Record<string, { type: string; description?: string; options?: string[]; multi?: boolean }>;
-  /** 缺省暴露的 MCP 工具短名清单(2026-10-31 用户裁定「默认只显示多少个工具」):设置面工具
+  /** 缺省暴露的 MCP 工具短名清单(设置面默认只显示这份清单):设置面工具
    *  开关的渲染清单+卡片计数源——实际暴露仍由 server caps 决定,本名单=缺省 caps 下的面;
    *  停用面走 settings plugins.<id>.config.disabledTools(短名),装配期 client 逐工具不注册 */
   exposedTools?: string[];
@@ -70,7 +70,7 @@ export const RESERVED = ['commands', 'hooks', 'agents', 'tools'] as const;
 const REQUIRED: Array<keyof PluginManifest> = ['manifestVersion', 'id', 'name', 'version', 'description'];
 const ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** 形状小工具(2026-10-27 技术债轮 D53②/G-4 上收:与 parseMcpJsonFile 同形的三份本地复制收敛
+/** 形状小工具(与 parseMcpJsonFile 同形的三份本地复制收敛
  *  config.ts 导出单点;objRecord 仅本文件消费留位) */
 const objRecord = (v: unknown): Record<string, unknown> | undefined =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
@@ -334,9 +334,9 @@ export function pluginMcpServers(projectRoot: string | undefined, opts: Paramete
       if (userServerNames?.has(name)) { warnings.push(`插件 server ${name}（${p.manifest.id}）被用户 mcp.json 遮蔽，跳过`); continue; }
       if (seen.has(name)) { warnings.push(`插件 server ${name} 撞名（${p.manifest.id}），字典序后者跳过`); continue; }
       seen.add(name);
-      // 内置插件只有开关(2026-11-03 用户裁定):settings 里遗留的 config(旧 mode/isolated/disabledTools 等)一律不生效
+      // 内置插件只有开关:settings 里遗留的 config(旧 mode/isolated/disabledTools 等)一律不生效
       const merged = { ...cfg.configDefaults, ...(p.source === 'builtin' ? {} : p.config) };
-      // {dataDir} 令牌(2026-11-01 内置浏览器档):展开为该工作区数据目录绝对路径(斜杠规范形)——
+      // {dataDir} 令牌(内置浏览器档):展开为该工作区数据目录绝对路径(斜杠规范形)——
       // 桥接进程/GUI 约定文件位不靠 cwd 推断;静态 args 同样展开(截图等输出目录落项目 data)
       const dataDirToken = resolveDataDir(projectRoot ?? process.cwd()).split(path.sep).join('/');
       const args = (cfg.args ?? []).map((a) => a.replaceAll('{dataDir}', dataDirToken));
@@ -357,7 +357,7 @@ export function pluginMcpServers(projectRoot: string | undefined, opts: Paramete
         const v = merged[confKey];
         if (v !== undefined) env[envKey] = String(v);
       }
-      // 逐工具停用清单(2026-10-31 用户裁定「配置弹窗控制哪些工具可用」):settings config
+      // 逐工具停用清单(配置弹窗控制哪些工具可用):settings config
       // disabledTools(短名串数组)→ server 配置,MCP 装配期 client 逐工具不注册(模型不可见);
       // 坏形(非串数组/含非串)净化为 undefined=全量放行
       const rawDisabled = merged.disabledTools;

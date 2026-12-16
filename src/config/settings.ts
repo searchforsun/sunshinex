@@ -5,7 +5,7 @@ import { t, setLanguage, parseLanguage } from '../i18n';
 
 /**
  * 语义键 → SUNSHINEX_* 环境槽映射表（全仓唯一权威）。
- * - 密钥内联（2026-11-22 用户裁定推翻 D6「env 块只承载敏感字段」）：providers 条目 apiKey / channels
+ * - 密钥内联（密钥语义键各归其位）：providers 条目 apiKey / channels
  *   条目 secret / embedding·websearch 密钥语义键(embeddingApiKey/websearchApiKey)各自承载,settings.json
  *   的 env 透传分组**完全退役**（原 env 块机制不再解析——语义键 + 真实环境变量两条路保留）。
  * - SUNSHINEX_DATA_DIR 亦不进本表：它是「整目录直指」的**开发与测试专用**重定向口（测试钉数据目录、CI 隔离运行时数据），
@@ -25,10 +25,10 @@ export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
   autoMemory: 'SUNSHINEX_AUTO_MEMORY',
   agentTeams: 'SUNSHINEX_AGENT_TEAMS',
   learnedSkills: 'SUNSHINEX_LEARNED_SKILLS',
-  // 终端下栏(2026-11-10 终端 dock):on/off——主对话 composer 下方内嵌终端面板的显能开关
+  // 终端下栏(终端 dock):on/off——主对话 composer 下方内嵌终端面板的显能开关
   // (off=入口按钮不渲染;GUI 设置·通用面 ON_OFF select 读写)
   terminalDock: 'SUNSHINEX_TERMINAL_DOCK',
-  // 停用技能清单(2026-11-07 技能加载开关):值为逗号分隔的技能目录绝对路径——id 跨项目/跨来源
+  // 停用技能清单(技能加载开关):值为逗号分隔的技能目录绝对路径——id 跨项目/跨来源
   // 撞名,项目名/来源名亦不足以定位唯一技能,绝对路径才是唯一落点(settings 设置·技能页卡片开关读写)
   disabledSkills: 'SUNSHINEX_DISABLED_SKILLS',
   learnedSkillLimit: 'SUNSHINEX_LEARNED_SKILL_LIMIT',
@@ -37,7 +37,7 @@ export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
   stepDigestItemChars: 'SUNSHINEX_MEMORY_STEP_DIGEST_ITEM_CHARS',
   stepDigestTotalChars: 'SUNSHINEX_MEMORY_STEP_DIGEST_TOTAL_CHARS',
   maxSteps: 'SUNSHINEX_MAX_STEPS',
-  // 归档保留天数(2026-11-21 归档保留期 spec §4.1):归档超 N 天的会话由 daemon 每日清扫
+  // 归档保留天数(归档保留期):归档超 N 天的会话由 daemon 每日清扫
   // (serve/retention.ts 单点);两级语义——未设=30(缺省启用),0=显式永不清理
   archiveRetentionDays: 'SUNSHINEX_ARCHIVE_RETENTION_DAYS',
   maxLoopIterations: 'SUNSHINEX_MAX_LOOP_ITERATIONS',
@@ -51,19 +51,19 @@ export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
   kbDataDir: 'SUNSHINEX_KB_DATA_DIR',
   projectsDir: 'SUNSHINEX_PROJECTS_DIR',
   userSkillsDir: 'SUNSHINEX_USER_SKILLS_DIR',
-  // Sunx 持久化域容器目录(2026-11-15 sunx P3):一 Sunx 一域(sunxDomainDir 单点拼),缺省
+  // Sunx 持久化域容器目录:一 Sunx 一域(sunxDomainDir 单点拼),缺省
   // ~/.sunshinex/sunx/——显式覆盖=装载链写槽,daemon 装载后新建 Sunx 落新容器(既有域不迁移)
   sunxDir: 'SUNSHINEX_SUNX_DIR',
-  // 通道持久化容器目录(2026-11-22 用户裁定「路径设置页增加 channels 路径的配置」):一聊天一域
+  // 通道持久化容器目录(路径设置页可配):一聊天一域
   // (channelChatDomainDir 单点拼,channelsContainerDir 读槽),缺省 ~/.sunshinex/channels/——
   // 显式覆盖对新建聊天域生效(既有域不迁移,与 sunxDir 同纪律)
   channelsDir: 'SUNSHINEX_CHANNELS_DIR',
   embeddingBaseUrl: 'SUNSHINEX_EMBEDDING_BASE_URL',
   embeddingModel: 'SUNSHINEX_EMBEDDING_MODEL',
-  // 语音输入总开关(2026-12-05 用户裁定「提供一个开关,默认不开启」):on=输入框显示语音按钮;
+  // 语音输入总开关(缺省不开启):on=输入框显示语音按钮;
   // 缺省/off=按钮不渲染(浏览器 Web Speech 与桌面转写引擎一并管住)。转写配置见下两键
   voiceInput: 'SUNSHINEX_VOICE_INPUT',
-  // 语音转写(2026-12-05 桌面语音输入):transcribeProvider=providers 条目名(缺省=首个持密钥
+  // 语音转写(桌面语音输入):transcribeProvider=providers 条目名(缺省=首个持密钥
   // 条目),transcribeModel=该厂商 /audio/transcriptions 的音频模型 id(缺省 whisper-1)——
   // GUI 录音(wav)→ POST /transcribe → daemon 代理调用,密钥恒 daemon 侧(浏览器 Web Speech 不经此)
   transcribeProvider: 'SUNSHINEX_TRANSCRIBE_PROVIDER',
@@ -78,7 +78,7 @@ export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
 };
 
 /** settings.json 解析产物：semantic=根级语义键原始值（形状裁决留给 flattenSettings）。env 透传分组
- *  已退役（2026-11-22 用户裁定「env 完全下线」）——解析遇到 env 键按未知顶层键忽略 */
+ *  已完全退役——解析遇到 env 键按未知顶层键忽略 */
 interface SettingsDoc {
   semantic: Record<string, unknown>;
   /** permissions 结构化语义键原值（spec 5.2）：形状裁决在 config/permissions.ts，不经 flatten/env 槽 */
@@ -234,7 +234,7 @@ export function flattenSettings(doc: SettingsDoc): FlattenResult {
   for (const [key, value] of Object.entries(doc.semantic)) {
     const slot = SEMANTIC_KEYS[key];
     if (slot === undefined) {
-      // 未知键（含历史退役键）：通用未知键告警、不落槽（2026-10-29 去兼容清理撤退役键专属指引面）
+      // 未知键（含历史退役键）：通用未知键告警、不落槽
       warnings.push(`settings: 未知语义键 "${key}"，已忽略`);
       continue;
     }

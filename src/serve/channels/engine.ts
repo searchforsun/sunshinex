@@ -1,4 +1,4 @@
-/** 通道引擎(spec 2026-11-21-channels §2/§8.3,Task 7):生命周期与调和单点——把 router(入站管线)/
+/** 通道引擎(spec 2026-11-21-channels §2/§8.3):生命周期与调和单点——把 router(入站管线)/
  *  ReplyProjector(出站投影)/平台适配器(SPI 收发)/ChannelsBindingsStore(绑定档)组装成有生命周期的
  *  整体:start() 装载配置调和起停、stop() 全量收口、health() 健康快照、test(id) dry-run 测试连接、
  *  mockAdapter() 测试注入面。
@@ -73,23 +73,23 @@ export class ChannelsEngine {
   /** 最近入站表:`${channelId}:${chatId}` → 最近一条 InboundMessage——回执式 adapter.reply(inbound)
    *  需要原始入站坐标,sink 记最近一条供 deliver 查用 */
   private readonly lastInbound = new Map<string, InboundMessage>();
-  /** run 起源表（bug2 根修,2026-11-24 用户裁定「回复没有正确回复给正确的气泡,固定绑定到了
-   *  第一个气泡」）:sessionId → 当前 run 的起源入站——run 产物（正文/终态注记/挂起投影/主动
+  /** run 起源表（回复寻址正确气泡,不恒绑到
+   *  第一个气泡）:sessionId → 当前 run 的起源入站——run 产物（正文/终态注记/挂起投影/主动
    *  推送）reply 寻址**优先回起源气泡**,不随更新入站漂移（此前恒回最近入站:多消息穿插后回答
    *  全绑到最后一条气泡上）。submitExternal 成功即覆写（router noteRunSubmit 回调）;不清位——
    *  排队续跑轮链式接续共享同一起源气泡;缺席（无 IM 提交过）回退 lastInbound 旧语义 */
   private readonly runOrigin = new Map<string, InboundMessage>();
-  /** 投递暂存队列（2026-11-25 用户裁定「中断自动唤醒和任务自动唤醒不要被过滤,要显示给飞书」
-   *  根修:boot 恢复唤醒轮在适配器长连接建立完成前起跑——token 帧到投影时 deliver 撞「未启动,
+  /** 投递暂存队列（中断自动唤醒和任务自动唤醒不得被过滤,要显示给飞书——
+   *  boot 恢复唤醒轮在适配器长连接建立完成前起跑——token 帧到投影时 deliver 撞「未启动,
    *  投递丢弃」直接丢失。通道启用但适配器未就绪(缺席/health 未连)的投递改**暂存**,适配器
    *  start 成功即按序冲刷;每通道上限 PENDING_OUT_MAX,溢出丢最旧 */
   private readonly pendingOut = new Map<string, Array<{ target: ReplyTarget; msg: OutboundMessage }>>();
-  /** 最近入站环（drain 回显配对原料,2026-11-25 用户裁定①「最后一个应该回复给 1」）：
+  /** 最近入站环（drain 回显配对原料——回复寻址被 drain 的消息）：
    *  key=`${channelId}:${chatId}` → 最近 8 条入站——排队消息出队注入时广播的 user 回显帧按
    *  提交文本回配,run 起源移到被 drain 消息（输出跟随它,不再回轮起源气泡） */
   private readonly recentInbounds = new Map<string, InboundMessage[]>();
-  /** GUI 发起轮抑制集（2026-11-23 用户裁定「sunshinex 的输入回答不应该让飞书收到,两者是隔离的,
-   *  只是同一个显示在上下文中,过滤一下」;复裁定「共享轮正常显示给飞书用户回答」）:daemon HTTP
+  /** GUI 发起轮抑制集（GUI 的输入回答不进 IM,两会话隔离但共享同一上下文;
+   *  IM 轮进行中的 GUI 穿插=共享轮,正常显示给飞书）:daemon HTTP
    *  **空闲提交**面对通道绑定会话打标(markGuiRun)——GUI 发起的新轮,投影器帧过滤跳过该会话全部
    *  帧(正文/终态/挂起投影均不进 IM),done 帧清位;IM 轮进行中的 GUI 穿插**不打标**——共享轮
    *  回答照常给飞书。同一会话上下文共享(GUI 与 IM 同源转录),出站各回各家 */
@@ -101,7 +101,7 @@ export class ChannelsEngine {
     private readonly opts?: {
       configs?: () => ChannelConfig[];
       log?: (s: string) => void;
-      /** 模型/强度变更广播（2026-11-25 用户裁定「飞书侧更改实时同步 GUI 输入框」）：daemon 注入
+      /** 模型/强度变更广播（IM 侧更改实时同步 GUI 输入框）：daemon 注入
        *  config-changed settings 帧广播——GUI 模型 pill/强度 chip 随帧重拉;缺席=GUI 不刷新 */
       notifyConfigChanged?: () => void;
     },
@@ -130,7 +130,7 @@ export class ChannelsEngine {
             const origin = this.matchDrainedOrigin(f.sessionId, f.e.text);
             if (origin !== undefined) this.runOrigin.set(f.sessionId, origin);
           }
-          // 子智能体帧过滤(2026-11-25 用户裁定「子 agent 的内容没有必要返回给用户网关,用户只和
+          // 子智能体帧过滤(子 agent 内容不进用户网关,用户只和
           // 主 agent 交互」):子 runner 事件流转发进父会话帧泵时带 payload.subagent 标——IM 投影
           // 只认主链,子 token/notice 全部静默(GUI 面照常收,域枚举/看板不受影响)
           if ('sessionId' in f && f.kind === 'event' && f.e.payload?.['subagent'] !== undefined) return;
@@ -175,13 +175,13 @@ export class ChannelsEngine {
       },
       workspaceRoots: () => registeredWorkspaceRoots(),
       notifyConfigChanged: () => this.opts?.notifyConfigChanged?.(),
-      // /compact 压缩执行单点(2026-11-24 用户裁定「sunx 模式也支持 workspace、compact 等命令」):
+      // /compact 压缩执行单点(sunx 模式同样支持聊天命令):
       // serve runCommand 直通——GUI/TUI 聊天命令同链路(命令气泡/工具三态行/压缩回执全落转录)
       compact: (rt) => runCommand(rt, '/compact'),
-      // 只读命令文本捕获(2026-11-25 用户裁定「tui 的 /context 等等业务的命令也加上」):runCommand
+      // 只读命令文本捕获(TUI 同款业务命令族):runCommand
       // capture 旁路——命令气泡/三态行照落转录,回执文本旁路给 IM 回执面
       commandText: async (rt, line) => {
-        // /context=通道面中文摘要(2026-11-25 用户裁定「context 根据当前语言 i18n 化」;命令气泡
+        // /context=通道面中文摘要(按当前语言 i18n;命令气泡
         // /三态行仍走 runCommand 落转录——runCommand 不重复执行,此处只取格式化面)
         if (line === '/context') return contextBreakdownNotice(rt);
         let text: string | undefined;
@@ -213,7 +213,7 @@ export class ChannelsEngine {
     this.snapshot = [...configs];
     this.broadcastAppNameChanges(prev, configs); // 应用名称变更 → 该通道全部活会话改名广播
     const nextIds = new Set(configs.map((c) => c.id));
-    // 绑定自愈（2026-11-27 用户报障「已删除的通道元数据还在」）：配置不存在的残留绑定即清——
+    // 绑定自愈（已删通道元数据不得残留）：配置不存在的残留绑定即清——
     // 旧版本删除只摘 settings 条目、绑定留档,定时任务选择器/侧栏会按绑定把已删通道列回来;
     // 当前删除链已即时清,这里兜老档与外部编辑 settings（幂等,0 条不写盘）
     this.bindings.pruneMissingChannels(nextIds);
@@ -229,7 +229,7 @@ export class ChannelsEngine {
     for (const id of [...this.adapters.keys()]) {
       if (!nextIds.has(id)) this.teardown(id); // 移除 → stop+删表
     }
-    // 已知表随删即清（2026-11-25 用户裁定「不要有配置缓存,彻底清除」根修):原 union 保留已移除
+    // 已知表随删即清（配置缓存不得残留已移除通道):原 union 保留已移除
     // 通道行——GET /channels 健康行僵尸复活,设置页重进即见死卡(disconnected 默认字段),重启才清。
     // 停用≠移除:停用条目仍在快照,行保留(enabled:false);移除=快照缺席,行即清
     for (const id of [...this.knownConfigs.keys()]) {
@@ -243,7 +243,7 @@ export class ChannelsEngine {
     return this.knownConfigs.get(channelId);
   }
 
-  /** 应用名称变更广播（2026-11-25 用户裁定「通道中更新名称要广播给所有的活的会话的 rename」）：
+  /** 应用名称变更广播（名称更新要广播给该通道所有活会话 rename）：
    *  通道 Sunx 的 agent 身份=通道配置应用名称（出生品性冻结层定版,见 session-handlers rename
    *  门槛注）——设置页改应用名称即身份变更,必须让该通道**每一个活会话**（bindings 档反查在座
    *  runtime）收到 [rename] 尾追行,否则各聊天里模型仍自称旧名。prev 无该 id（首次装载/重启
@@ -274,7 +274,7 @@ export class ChannelsEngine {
     }
   }
 
-  /** 健康快照:当前配置快照逐行(2026-11-25 用户裁定「彻底清除」:移除的通道零残留行)——
+  /** 健康快照:当前配置快照逐行(移除的通道零残留行)——
    *  在座查 adapter.health,缺席/起失败 connected:false + detail;停用条目行保留(enabled:false) */
   health(): ChannelHealthRow[] {
     const rows: ChannelHealthRow[] = [];
@@ -338,7 +338,7 @@ export class ChannelsEngine {
     }
   }
 
-  /** 通道权限自检（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗说明」）:与 test()
+  /** 通道权限自检（创建通道时主动检测缺失权限,供弹窗说明）:与 test()
    *  同款 dry-run 独立实例（空 sink、不动在座表、同源密钥门）;适配器无 probePermissions（mock/
    *  telegram 等）返回空列——GUI 弹窗以平台能力如实呈现 */
   async permissions(id: string): Promise<{ ok: boolean; rows: ChannelPermissionRow[]; error?: string }> {
@@ -400,7 +400,7 @@ export class ChannelsEngine {
     }
   }
 
-  /** send_channel_message 工具出口（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
+  /** send_channel_message 工具出口：
    *  主动推送正文到该会话绑定的聊天——经 deliver 出站包装（纯文本推送无定向 @；未绑定/投递
    *  失败=false，工具报 not_bound/投递失败） */
   async sendToSessionChat(sessionId: string, text: string): Promise<boolean> {
@@ -542,7 +542,7 @@ export class ChannelsEngine {
     this.runEndArmed.set(sessionId, true);
     rt.onRunEnd((info) => {
       this.runEndArmed.delete(sessionId);
-      // 活会话门禁(2026-11-25 用户裁定「活会话隔离」):让位会话(绑定已切走=无绑定)的终态注记
+      // 活会话门禁(活会话隔离):让位会话(绑定已切走=无绑定)的终态注记
       // 不进飞书——让位中断旧 run 时 onRunEnd 必触发,「任务已停止」回旧聊天正是要拦的面
       if (!this.boundTargets().has(sessionId)) return;
       void this.projector.onRunEnd(target, info);

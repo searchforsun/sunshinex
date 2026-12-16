@@ -13,7 +13,7 @@ import type { ModelChoice } from './config/providers';
 import { listProviders } from './catalog/providers';
 import { ModelTier, ReasoningEffort } from './types';
 
-/** 模型调用超时旋钮已归口 config/termination-config（2026-10-04 迁移，超时旋钮单点）；对外 re-export 保持
+/** 模型调用超时旋钮已归口 config/termination-config（超时旋钮单点）；对外 re-export 保持
  *  本模块既有 API 面（runtime.test 等消费方零改动） */
 export { modelTimeoutMsEnv };
 
@@ -38,7 +38,7 @@ export function parseTier(value: unknown): ModelTier | undefined {
 }
 
 /**
- * 按档模型绑定（2026-10-28 spec §15 散键退役改造）：tier 路由唯一事实源 = providers choices 的
+ * 按档模型绑定（spec §15 散键退役改造）：tier 路由唯一事实源 = providers choices 的
  * tier 标注——档 T 绑第一个 `choice.tier === T` 的 choice（适配器经 choiceAdapterConfig 单点构造，
  * effort/timeout 继承沿旧 buildTierRouter 注释口径：--effort/env 全局缺省 + SUNSHINEX_MODEL_TIMEOUT_MS
  * 装配期解析一次，防换档丢旋钮）；未标注/无匹配档不绑、resolve 回缺省绑定 choices[0] 的适配器
@@ -104,7 +104,7 @@ type HarnessAssemblyOpts = Omit<Partial<HarnessOptions>, 'kb'>;
  * 一份构造，TUI 侧漏接 kb 为首个可见症状）。
  * 共用面：root、kb（resolveKnowledgeBase 调用点随本函数归一为全仓唯一生产调用点）。
  * 差异面由两侧 opts 注入（接缝语义逐一保留）：
- * - CLI（buildDeps）：mode:'full-access' 恒定（原 dontAsk，2026-10-24 档改名，语义不变）+ createCliAskSeam 问询；模型不进 Harness（h.model 恒 Stub，
+ * - CLI（buildDeps）：mode:'full-access' 恒定（非交互面自动放行档）+ createCliAskSeam 问询；模型不进 Harness（h.model 恒 Stub，
  *   真实模型只进 LoopDeps.model——既有 CLI 形态，零行为变化）；
  * - 内核运行时（createKernelRuntime）：ask/model/mode/onEvent/todos 按需注入。
  * selfcheck 为诊断入口非交互面，保持直接 new Harness（自带 kbError 分支语义，不属 D27 双轨）。
@@ -134,7 +134,7 @@ interface CliRunDeps extends LoopDeps {
 
 export function buildDeps(root: string, flags: Record<string, string | boolean | string[]>, addDirs?: string[]): CliRunDeps {
   // 共享装配单点（D27）：Harness 构造经 buildHarness（root/kb 共用面收编其内）；CLI 差异面 =
-  // 恒 full-access（原 dontAsk,2026-10-24 档改名,语义不变——非交互面自动放行,deny 规则与破坏性底线保留）
+  // 恒 full-access（非交互面自动放行,deny 规则与破坏性底线保留）
   // + CLI 问询接缝（TTY 编号输入/非 TTY dismissed）；模型不进 Harness（只进下方 deps.model）
   // O3 观测面：问询接缝计数包装——ask_question 被调即 +1（dismissed 也计,「模型主动想问人」的干预需求口径）
   let seamAsks = 0;
@@ -144,7 +144,7 @@ export function buildDeps(root: string, flags: Record<string, string | boolean |
     return baseAsk(req);
   };
   const h = buildHarness(root, { mode: 'full-access', ask: countedAsk, addDirs });
-  // 档位路由（2026-10-28 spec §15）：choices 来源 = catalog listProviders（providers 列表唯一事实源，
+  // 档位路由（spec §15）：choices 来源 = catalog listProviders（providers 列表唯一事实源，
   // daemon/TUI/CLI 三面同源）；choices 空 → undefined → 退单模型装配（deps.model = buildModel，env 直导出用户沿现状）
   const router = buildTierRouterFromChoices(listProviders(root).choices, flags);
   const tier = parseTier(flags.tier) ?? parseTier(process.env.SUNSHINEX_TIER);

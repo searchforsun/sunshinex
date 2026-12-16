@@ -36,8 +36,8 @@ const TREE_MAX_ENTRIES = 500;
 const SEARCH_MAX_RESULTS = 100;
 
 /** ?query= 搜索命中行：path=相对基目录的 / 分隔全路径（gitMap 查表/文件行 openTab/面包屑渲染
- *  直用），name=末段名（图标/展示），kind 同单层口径；ignored=git 忽略项（2026-10-24 用户裁定
- *  「搜索优先显示非 git 忽略的文件和文件夹」——非忽略组先行,忽略组殿后并由 GUI 暗淡渲染） */
+ *  直用），name=末段名（图标/展示），kind 同单层口径；ignored=git 忽略项（搜索优先显示
+ *  非 git 忽略的文件和文件夹——非忽略组先行,忽略组殿后并由 GUI 暗淡渲染） */
 export interface TreeSearchHit {
   path: string;
   name: string;
@@ -45,14 +45,14 @@ export interface TreeSearchHit {
   ignored?: boolean;
 }
 
-/** 项目路径索引（2026-10-24 用户裁定「为项目建立索引」）：按基目录缓存全树清单，TTL 内复用
+/** 项目路径索引（按基目录缓存全树清单）：按基目录缓存全树清单，TTL 内复用
  *  ——搜索连打零 fs 成本；refresh=1 强制重建（GUI 刷新钮）。全层级=忽略集外一切（树未展开的
  *  深层也可搜），构建上限宽于单层（大仓索引化，单次走栈成本换后续零成本） */
 interface ProjectPathIndex {
   builtAt: number;
   entries: TreeSearchHit[];
   truncated: boolean;
-  /** git 忽略路径集(2026-10-24 用户裁定「搜索优先显示非忽略项」):索引构建期一次批量
+  /** git 忽略路径集(搜索优先显示非忽略项):索引构建期一次批量
    *  `git check-ignore --stdin` 判得;git 缺席/非仓库/调失败 = 空集(全按非忽略,零降级行为) */
   gitIgnored: Set<string>;
 }
@@ -130,7 +130,7 @@ async function gitIgnoredPathsRemoteAsync(ch: RemoteChannel, base: string, paths
   return set;
 }
 
-/** 项目路径索引构建（2026-10-24 用户裁定「搜索优先显示非 git 忽略项」重构）：波次 BFS——每波
+/** 项目路径索引构建（搜索优先显示非 git 忽略项）：波次 BFS——每波
  *  先枚举各目录子项,再对本波新路径批量 `git check-ignore` 一次判定;git 忽略目录只留本行标记
  *  (ignored 集)**不入下波**——.pnpm-store/缓存类内容不再淹没索引(旧实现 50k 上限被忽略内容
  *  烧穿,正常文件反被挤出索引),忽略目录自身仍可搜/可点开浏览。名称忽略集(.git 等)恒跳过。
@@ -420,7 +420,7 @@ async function searchByIndexAsync(baseAbs: string, query: string, refresh: boole
 }
 
 /** ?query= 搜索过滤面（Task 9 抽取共用：本地/远程同一索引形状,过滤逻辑单点不再两份）。
- *  needle 小写包含;非忽略组先行、忽略组殿后带标(2026-10-24 用户裁定);截断保守口径与并行会话
+ *  needle 小写包含;非忽略组先行、忽略组殿后带标;截断保守口径与并行会话
  *  钉测契约一致(与并行会话钉测契约一致:任一组触顶即报截断——恰满 100 也报 true)。 */
 function filterIndexHits(index: ProjectPathIndex, query: string): { results: TreeSearchHit[]; truncated: boolean } {
   const needle = query.toLowerCase();
@@ -489,7 +489,7 @@ export async function handleFile(io: FileHandlerIo, req: http.IncomingMessage, r
   sendFilePayload(io, res, abs);
 }
 
-/** 文件载荷发送(2026-10-27 抽取共用:handleFile 与 handleAppFile 同尾段)——图片预览分支
+/** 文件载荷发送(handleFile 与 handleAppFile 同尾段共用)——图片预览分支
  *  (扩展名→base64 随 JSON 回,帽走 stat 前检防巨型 Buffer OOM,读后复验兜 stat→read 竞态)
  *  + 文本 readFileBounded(404/directory/binary/截断语义) */
 function sendFilePayload(io: FileHandlerIo, res: http.ServerResponse, abs: string): void {
@@ -602,7 +602,7 @@ export async function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage
     return;
   }
   const rootParam = url.searchParams.get('root') ?? '';
-  // scope=data(2026-11-01 内置浏览器档):path 按**数据目录**解析——builtin-cdp.json 等桥产物
+  // scope=data(内置浏览器档):path 按**数据目录**解析——builtin-cdp.json 等桥产物
   // 落在 <dataDir>/plugins/...,工作区相对解析永远够不着
   if (url.searchParams.get('scope') === 'data' && rootParam !== '') {
     sendFilePayload(io, res, path.join(resolveDataDir(rootParam), q));
@@ -620,14 +620,14 @@ export async function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage
   sendFilePayload(io, res, abs);
 }
 
-/** GET /session/:id/plans(2026-11-04 计划页签数据面):扫数据目录 sessions/*.plan.md——每会话一份
+/** GET /session/:id/plans(计划页签数据面):扫数据目录 sessions/*.plan.md——每会话一份
  *  计划书(修订覆盖写,mtime=末次生成时刻),行={name(文件首行非空行=计划名,剥 H1 前缀),path(绝对,
  *  /session/:id/file 直开),mtime};mtime 降序(最近生成在前)。无数据目录/坏档静默跳过(清单面,
  *  读取失败即少一行,不以错示人) */
 export function handlePlans(io: FileHandlerIo, _req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
-  const dir = path.join(session.dataDir, 'sessions'); // 域绑定寻址（2026-11-15 终审 Fix 3）：读面随域外窥——写面 writePlanDoc 已随域,读/写不对称=sunx 计划页签恒空;standard=resolveDataDir 既有推导字节不变
+  const dir = path.join(session.dataDir, 'sessions'); // 域绑定寻址：读面随域外窥——写面 writePlanDoc 已随域,读/写不对称=sunx 计划页签恒空;standard=resolveDataDir 既有推导字节不变
   let files: fs.Dirent[] = [];
   try {
     files = fs.readdirSync(dir, { withFileTypes: true });
@@ -660,7 +660,7 @@ export function handlePlans(io: FileHandlerIo, _req: http.IncomingMessage, res: 
 }
 
 /** GET /session/:id/diff?callId=（G7 收口交接，Chat write/edit 展开/Files 消费）：快照族（write/edit）
- *  调用的冻结前像 ↔ 冻结后像双内容（2026-11-11 用户裁定「不兼容旧会话，就是读快照」——写族落盘时
+ *  调用的冻结前像 ↔ 冻结后像双内容（只读快照不做旧会话兼容——写族落盘时
  *  capture 已捕 pre-image、captureAfter 已把新内容落库挂 afterHash，查询面只读 blob 不读现盘：
  *  同文件多刀写各自 before→after 互不漂移；无 afterHash 条目=无快照 404 不回退）。查询面现场核
  *  结论——daemon 会话的影子快照 drain 仅在 dispose/reset（清单随 seal 落 journal），会话存续期内
@@ -678,14 +678,14 @@ export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: ht
   const url = urlOf(req);
   const callId = url.searchParams.get('callId');
   const relParam = url.searchParams.get('path');
-  // callId 缺场放行 path-only(2026-11-11):轮尾条旧装配回退/死参数页签兜底走 journal 末次前像
+  // callId 缺场放行 path-only:轮尾条旧装配回退/死参数页签兜底走 journal 末次前像
   if ((callId === null || callId.length === 0) && (relParam === null || relParam.length === 0)) {
     io.send(res, 400, { error: 'callId or path query param required' });
     return;
   }
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
-  // 每刀独立快照直取（2026-11-11 用户裁定「每次修改快照不相互影响,只是当时的快照」）：callId
+  // 每刀独立快照直取（每刀快照互不影响,只是当时的快照）：callId
   // 回标面先查——命中即本次调用自己的冻结前后像（内存清单→journal snapshots 行）,重启/多轮/
   // 失败重试均不漂移；未回标的旧条目（升级前捕获）才落下方位次寻址兜底
   const hasCallId = callId !== null && callId !== '';
@@ -761,7 +761,7 @@ export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: ht
       oldContent = blob.subarray(0, MAX_PREVIEW_BYTES).toString('utf8');
     }
   }
-  // newContent：每次改动的冻结后像 blob（2026-11-11 用户裁定「不兼容旧会话，就是读快照」）——
+  // newContent：每次改动的冻结后像 blob（只读快照不做旧会话兼容）——
   // 写族落盘时 captureAfter 已把新内容落库（entry.afterHash），查询只读快照不读现盘：同文件
   // 多刀写各自前后像互不漂移；无 afterHash 条目（非本会话写入的快照/回退清单）=无快照 404。
   // blob 为写族落盘的 utf8 文本（写/edit 工具只写文本），截断口径与前像同水位
@@ -870,7 +870,7 @@ async function sendLocalTreeEntries(io: FileHandlerIo, res: http.ServerResponse,
   io.send(res, 200, { entries, ...(truncated ? { truncated: true } : {}) });
 }
 
-/** App 级 root 寻址树面（2026-12-09 用户裁定「侧栏本地和远程的目录都能打开」）：不绑会话——
+/** App 级 root 寻址树面（侧栏本地和远程的目录都能打开）：不绑会话——
  *  root 查询参数寻址：ssh:// root=远端机全域（handleTreeRemote 通道面原样复用）；本地形态
  *  base=root 显式路径或缺省 os.homedir()（/dirpicker 同款浏览缺省）。本地分支行携带 abs 绝对
  *  路径（sendLocalTreeEntries withAbs）——GUI「此电脑」树开签免二次拼接歧义。单层语义/忽略集/

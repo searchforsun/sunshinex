@@ -7,7 +7,7 @@
  * 两级层序 global → project（与 harness teamsChain 装载序同构的视图形态：项目撞全局——全局行标
  * shadowedBy:'project' 保留在列，沿 listAgents 视图口径，杜绝「显示全局、生效项目副本」分叉）。
  * 逐文件宽容：单文件畸形 → warnings 不抛死（Listing D7 口径，列举面宁可少列不可抛死）。
- * missing 解析口径（Controller 裁定 2026-11-04，宽于 harness 装载面的纯目录集）：listAgents 生效
+ * missing 解析口径（宽于 harness 装载面的纯目录集）：listAgents 生效
  * 目录条目（enabled 且未 shadowed 的 id 集）∪ 内建四角色 id（ROLE_PRESETS 键单点取键，不散抄字面量）
  * ——成员按 id 引用 agents 注册表，内建四角色是注册表常驻合法成员（非文件，视图不造行，仅并入口径；
  * 仅按目录条目算会把内建成员误标 missing）。
@@ -86,7 +86,7 @@ export function listTeams(root: string | null, opts?: { userDir?: string; agents
     const g = globalEntries.get(id);
     if (g) globalEntries.set(id, { ...g, shadowedBy: 'project' });
   }
-  // missing 解析集（Controller 裁定 2026-11-04）：listAgents 生效目录条目（enabled 且未 shadowed）
+  // missing 解析集：listAgents 生效目录条目（enabled 且未 shadowed）
   // ∪ 内建四角色 id（ROLE_PRESETS 键单点取键）——内建成员无目录条目亦不算 missing；视图不造内建行
   const agentIds = new Set<string>([
     ...Object.keys(ROLE_PRESETS),

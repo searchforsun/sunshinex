@@ -9,7 +9,7 @@
  * env 槽 SUNSHINEX_CHANNEL_SECRET_<名> 退役（engine 改读 cfg.secret，见 serve/channels/engine.ts）。
  * 兼营聊天专属域目录铸造单点（channelChatDomainDir/channelChatWorkspaceRoot，spec §4 绑定解析
  * 「root==='auto'」缺省形态）：域容器 ~/.sunshinex/channels/ 与容器覆盖（channelsContainerDir）落
- * data-dir.ts——严格三分 projects/sunx/channels；workspace/data 平级不嵌套（用户裁定 2026-11-21）。
+ * data-dir.ts——严格三分 projects/sunx/channels；workspace/data 平级不嵌套。
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -55,7 +55,7 @@ export function channelChatDomainDir(channelId: string, chatId: string): string 
 
 /**
  * 聊天专属工作区根（createSession 的 root = agent 工作目录，任务文件产出落这里）：`<域>/workspace`——
- * **与 `<域>/data` 平级、不嵌套**（2026-11-21 用户裁定：full-access agent 不得踩到自己的会话账本，
+ * **与 `<域>/data` 平级、不嵌套**（full-access agent 不得踩到自己的会话账本，
  * data 分支见 data-dir.ts resolveDataDir ②′）。mkdir 幂等。
  */
 export function channelChatWorkspaceRoot(channelId: string, chatId: string): string {

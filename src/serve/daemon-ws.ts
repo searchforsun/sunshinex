@@ -72,7 +72,7 @@ function sendPtyFrame(ws: WebSocket, frame: { t: 'data' | 'exit'; b?: string; co
 }
 
 /**
- * WS 传输域 hub（2026-10-27 技术债轮 自 daemon.ts 外提，D31 骨架域续批，行为零变化）：
+ * WS 传输域 hub：
  * 事件面连接生命周期 + batch 合帧窗 + 保活心跳 + pty 专用连接 + 泵广播面——传输状态
  * （wss/wsClients/wsLastPong/pingTimer/ptySockets）归本类私有，daemon 编排 teardown 序
  * （drain→stopAll→mcpClose，本类 close 为其步骤 1）。会话注册表与 pty manager 经 deps 注入
@@ -87,7 +87,7 @@ interface WsHubDeps {
    *  bool；语义与 authorizeHttp 隧道分支同源（cookieTokenOf 单点解析 + verifyExposeToken 恒时验证），
    *  daemon 无 token 亦 false（免鉴权缺省档对隧道不生效判别钉） */
   readonly exposeVerify: (cookieToken: string | undefined) => boolean;
-  /** 隧道单消费槽校验（反馈轮 2026-11-29）：daemon 闭包读内存当前消费端 id——(consumer|undefined)→
+  /** 隧道单消费槽校验：daemon 闭包读内存当前消费端 id——(consumer|undefined)→
    *  bool（id 在场且与服务端槽位相等；槽位 undefined=尚无消费端接管，一切隧道升级拒）。与
    *  exposeVerify 同为隧道升级硬闸：token 证明「持有效链接」，consumer 证明「是当前消费端」 */
   readonly exposeConsumerOk: (consumer: string | undefined) => boolean;
@@ -141,7 +141,7 @@ export class WsHub {
     }
   }
 
-  /** 手机端是否活着（反馈轮 2026-11-30「显示手机是否连接」）：存在 consumer 身份且连接开启的
+  /** 手机端是否活着：存在 consumer 身份且连接开启的
    *  WS=有手机端在消费——daemon status/帧面据此出 phoneConnected */
   hasLiveConsumer(): boolean {
     for (const [ws, st] of this.wsClients) {
@@ -150,7 +150,7 @@ export class WsHub {
     return false;
   }
 
-  /** 隧道消费端全量踢下线（反馈轮 2026-11-29 单消费槽的执行臂）：daemon 在 exchange 接管/enable 重生/
+  /** 隧道消费端全量踢下线（单消费槽的执行臂）：daemon 在 exchange 接管/enable 重生/
    *  disable/token 轮换时调用——所有带消费端身份的连接（即隧道进入的 WS）以 4001 'superseded' 关闭，
    *  客户端凭 close code 显示「链接已在其他设备打开/已失效」；本机 Bearer 连接（consumer=undefined）
    *  不受牵连。close 走既有 'close' 事件→detach 清表，无额外簿记 */
@@ -223,7 +223,7 @@ export class WsHub {
       // 隧道不生效）。本机升级两路 Bearer 一字不动；token undefined 本机免鉴权档放行保持；
       // teardown 已启动即不再收新连接（isClosing 先判，与鉴权失败同拒升级）
       const isTunnel = isTunnelRequest(req.headers);
-      // 单消费槽（反馈轮 2026-11-29）：token cookie 之外还须 sx_expose_con 与服务端槽位相等——
+      // 单消费槽：token cookie 之外还须 sx_expose_con 与服务端槽位相等——
       // token 证明「持有效链接」，consumer 证明「是当前消费端」（新消费端 exchange 接管槽位后，
       // 旧消费端即使 token 仍有效也被此闸拒在升级面）
       const tunnelCookieOk = isTunnel && this.deps.exposeVerify(cookieTokenOf(req.headers))
@@ -339,9 +339,9 @@ export class WsHub {
     }
     // G8e-T4 归属校验：条目在但 owner ≠ 本会话 → 同 error 帧语义（'pty not found for session'）后
     // close(1008)——错位寻址 fail-closed 不串读；与 get() 同拍同步查，条目在场性一致。
-    // 2026-10-28 用户实测「欢迎页终端卡 pty not found for session」:草稿座(FD964FF)终端走
+    // 欢迎页终端曾卡「pty not found for session」:草稿座(FD964FF)终端走
     // /app/pty 无会话分配(owner='@app')而 ws 挂 /session/@welcome/——别名放行这一对
-    // 2026-10-31 根因修同拍:owner=journalId(稳定锚),寻址会话的运行时 id 经 sessions 解析同键;
+    // owner=journalId(稳定锚),寻址会话的运行时 id 经 sessions 解析同键;
     // 运行时 id 与 journalId 双认(旧档 '@app'/'@welcome' 别名对保持)
     const owner = this.deps.ptyManager.ownerOf(ptyId);
     const stableKey = this.deps.sessions.get(sessionId)?.attachedJournalId ?? sessionId;

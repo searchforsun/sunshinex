@@ -1,5 +1,5 @@
 /**
- * 进程级警告过滤（用户 2026-10-08 裁定：SQLite 实验横幅污染 TUI 启动渲染面）。
+ * 进程级警告过滤（SQLite 实验横幅污染 TUI 启动渲染面）。
  * 仅滤 Node 内建 node:sqlite 的 ExperimentalWarning 这一条；其余警告（废弃/安全/自定义）
  * 原样透出——不做全局静音（--no-warnings 会掩盖真问题）。
  * 用法：作为入口模块的**首个 import**（ESM 按序执行，本模块体先于后续 import 链运行——

@@ -51,7 +51,7 @@ export function loadAgentsDoc(root: string): ProjectContext | null {
 export { strArr, strRecord, parseMcpJsonFile } from './config/mcp-parse';
 
 /**
- * 两级装载 MCP 服务器配置（2026-10-28 裁定反转 2026-10-27「应用级」——spec §1 决策 1「项目遮蔽全局 +
+ * 两级装载 MCP 服务器配置（spec §1 决策 1「项目遮蔽全局 +
  * 项目 MCP 首次启用需一次确认」/§4 批准阀；项目 mcp.json 复活装载）。收口 catalog 单一事实源
  * （listMcpServers 两级合并 + 审批标注），本函数是其上的「装载口径」过滤链，与视图面分工：
  * 视图保留被遮蔽条目标 shadowed:true，装载面只出实际拉起进程的集合——

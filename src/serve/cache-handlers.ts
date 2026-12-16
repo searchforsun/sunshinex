@@ -1,7 +1,7 @@
 import type * as http from 'node:http';
 
 /**
- * /cache 端点族 handler(2026-11-21 spec §5):io 注入形(SessionHandlerIo 同款薄接缝)——
+ * /cache 端点族 handler(归档保留期 spec §5):io 注入形(SessionHandlerIo 同款薄接缝)——
  * status/clear/retentionInfo 由 daemon 供真实现(cache-inventory + retention state),
  * 测试可换 tmp 桩;daemon 回执恒英文(§15),双语标签由 GUI 按 id 映射。
  */

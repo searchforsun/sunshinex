@@ -1,12 +1,10 @@
 /**
  * catalog/plugins：插件两级清单视图 + 启用态/配置结构化写单点（设置页与 CLI 后续同源消费）。
- * 裁定史：2026-10-27 曾裁定插件启用态收应用级（项目级 plugins 语义键停用），2026-10-28 裁定反转——
- * 恢复两级 per-id 语义（项目记录遮蔽全局记录，记录级整面替换；合并面单点 config/plugins.loadEffectivePlugins，
- * 其 settingsReader 注入面同日改为按 scope 双询问）。本模块是合并读面的配套读写面：
+ * 启用态两级 per-id 语义（项目记录遮蔽全局记录，记录级整面替换；合并面单点 config/plugins.loadEffectivePlugins）。本模块是合并读面的配套读写面：
  * - 读 = listPlugins：loadEffectivePlugins 薄包装（root=null 仅全局装载；零增值字段先不做）；
  * - 写 = setPluginEnabled/setPluginConfig：目标 scope 的 settings.json plugins.<id> 记录读改写，
  *   记录内另一字段保留（开关写保 config、config 写保 enabled）——handlePluginsPut 同口径
- *   （2026-11-01 记录内合并保留后两写面语义一致；跨层级遮蔽语义在装载侧合并）。
+ *   记录内合并保留——两写面语义一致；跨层级遮蔽语义在装载侧合并）。
  * 写纪律沿 catalog/approvals（Task 3）同款：
  * - 读原文（readJsoncDoc）→ 改 doc → writeJsonAtomic 原子写回；盘上形态 2-space + 尾随换行，新档补 version:1；
  * - 目标文件含 JSONC 注释 → CatalogWriteError('COMMENTS')（结构化整写会毁注释，Task 15 映射 409 引流 raw 编辑面）；
