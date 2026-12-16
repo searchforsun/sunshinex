@@ -422,7 +422,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
       {loadErr !== null && <div className="sx-changes-result err">{loadErr}</div>}
 
       {/* 非 git 目录(branch 空)不出改动区——无暂存/提交语义,只留空态。
-          区头行退役(2026-11-10 用户裁定「语义重复」):区名/计数已由顶栏下拉承载,commit 框直接贴列表 */}
+          区头行退役(「语义重复」):区名/计数已由顶栏下拉承载,commit 框直接贴列表 */}
       {branch !== '' && (
         <div className="sx-changes-section">
           {commitOpen && areaFilter === 'staged' && staged.length > 0 && (

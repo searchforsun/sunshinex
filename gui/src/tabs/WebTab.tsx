@@ -565,7 +565,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
         )}
         {/* G14.2xx 自由尺寸开关(设备模拟形):开=缺省 16:9 标准档 1280×720 定格为视口 px(此后
             只随输入变,不随侧栏漂移)+缩放下拉;关=流式+缩放钮。开关留条上;宽高/缩放控件
-            2026-10-31 用户裁定移至独立一行(不挤网址右侧) */}
+            移至独立一行(不挤网址右侧) */}
         <button
           type="button"
           className={`sx-web-nav${deviceMode ? ' active' : ''}`}

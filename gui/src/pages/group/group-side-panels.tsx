@@ -157,7 +157,7 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
       </div>
       {/* 关键词活滤（「筛选框 输入关键词查询,去掉后面查询按钮」）：
           输入即查（250ms 去抖,见上方 effect）,Enter 立即。
-          2026-12-02 用户复核「查找图标应该在内部最左侧,和全局搜索一致」：改用全局搜索同款
+          「查找图标应该在内部最左侧,和全局搜索一致」：改用全局搜索同款
           输入行皮肤(.sx-search-input-wrap=放大镜在框内左缘+裸输入,旧 sx-setting-input 退役) */}
       <div className="sx-group-search-bar">
         <div className="sx-search-input-wrap">

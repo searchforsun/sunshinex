@@ -231,7 +231,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
       </div>
       {/* 页签+加号同入滚区:宽裕 + 跟末签;溢出才 sticky 贴滚口右缘(= [|] 左,底色盖下层) */}
       {/* drop 允许面=整条滚区(容器级):让位预览中源页签会滑到指针下方,松手命中源签/片间空隙
-          须同样落点(最后经过的页签位)——只逐签放行会让松手落空成「弹回」(2026-12-04 用户报障) */}
+          须同样落点(最后经过的页签位)——只逐签放行会让松手落空成「弹回」*/}
       <div
         className="sx-tabstrip-scroll"
         ref={scrollRef}

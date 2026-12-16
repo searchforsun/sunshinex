@@ -504,7 +504,7 @@ export function LearnedSkillsTab({
               {expandedId === s.id && (
                 <div className="mem-detail">
                   {/* 「学习技能内容要原样展示」:body 在场=原文件全文(frontmatter+正文)
-                      以 pre 裸文本直出(落盘即所见);旧 daemon/读失败无 body 退回 2026-10-31 的 description
+                      以 pre 裸文本直出(落盘即所见);旧 daemon/读失败无 body 退回 description
                       md 渲染面(不白屏) */}
                   {typeof s.body === 'string' && s.body !== '' ? (
                     <ClampBlock as="pre" className="mem-body-text" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>{s.body}</ClampBlock>

@@ -216,7 +216,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
     setEditorMenu({ x: b.right, y: b.bottom + 2 });
   };
   /** 菜单点选=只设默认(✓ 移交+主钮图标随换),**不启动**——启动统一走主钮
-    (2026-10-27 用户裁定:点行即开应用会误触) */
+    (点行即开应用会误触) */
   const pickEditor = (id: string): void => {
     localStorage.setItem(OPEN_DEFAULT_KEY, id);
     setDefaultEditor(id);
@@ -610,7 +610,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
           <span className="chat-title" />
         ) : titleEditing ? (
           /* 改名=弹窗(⋯ 菜单「重命名会话」触发),内联输入退役;
-             2026-11-25 用户裁定:编辑弹窗不点空白关闭(误触不丢草稿),关闭走取消/确认/Esc */
+             编辑弹窗不点空白关闭(误触不丢草稿),关闭走取消/确认/Esc */
           <div className="modal-overlay">
             <div className="modal-body rename-dialog">
               <div className="dirpicker-head">{t('Rename session', '重命名会话')}</div>
@@ -661,8 +661,8 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
           </span>
         )}
         {/* ⋯ 会话操作钮(归档直连钮收敛为 ⋯ 弹窗——置顶⇄/归档⇄,运行中禁用)。
-            辅助对话不渲染(2026-10-23 用户裁定:fixedTitle==='' 即辅助会话,无会话级操作面)。
-            2026-10-24 用户裁定:紧跟标题左聚(不再被计数钮的 auto 边距推到最右),计数钮居其右 */}
+            辅助对话不渲染(fixedTitle==='' 即辅助会话,无会话级操作面)。
+            紧跟标题左聚(不再被计数钮的 auto 边距推到最右),计数钮居其右 */}
         {fixedTitle !== '' && (
           <button type="button" className="sx-iconbtn" data-tip={t('Session actions', '会话操作')}
             aria-label={t('Session actions', '会话操作')}

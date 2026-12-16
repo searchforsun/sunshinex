@@ -179,7 +179,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 不传该 prop=恒隐);点击切 composer 下方 dock 显隐——面板关不 kill pty */}
 
             {/* G14.18 上下文圆环:模型 pill 左侧,hover 弹上下文占用/构成明细/轮次步数/tokens/缓存。
-                2026-11-06 用户裁定「辅助草稿去掉上下文圈」:ctxInfo=null(无会话无共享 ctx)不渲染
+                「辅助草稿去掉上下文圈」:ctxInfo=null(无会话无共享 ctx)不渲染
                 圆环——会话中 ctxInfo 恒非空不受影响 */}
             {dev && ctxInfo !== null && (
             <ContextRing
@@ -235,8 +235,8 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
               )}
             </div>
             {/* G14.89 运行中输入框有内容 → 显示发送(入队)而非停止;空输入才是停止。
-                2026-11-19 用户实测「只有图片,输入框也没有变成发送按钮」:纯图附件同样算可发送内容,
-                停止钮只在「无正文且无图」时出现。2026-12-05 语音轮:接线面空草稿=声纹麦占位,
+                「只有图片,输入框也没有变成发送按钮」:纯图附件同样算可发送内容,
+                停止钮只在「无正文且无图」时出现。语音接线面:空草稿=声纹麦占位,
                 发送钮让位(未接线面回旧形:发送常在) */}
             {showVoice && (
               /* 语音输入:声纹麦(VoiceWaveIcon)——solo(独占发送槽位)白底同 .send

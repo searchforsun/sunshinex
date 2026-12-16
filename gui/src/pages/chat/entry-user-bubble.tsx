@@ -380,7 +380,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
             renderBody !== undefined ? renderBody(md) : (
             /* 用户气泡不做任何 md 格式化渲染(标题/加粗/代码块/表格/链接
                一律原文)——仅 @文件 /命令 ⟦引用⟧ 特殊 token 走 chip 高亮(renderMentionSpans,
-               与输入框高亮同口径);换行经 pre-wrap 保真。2026-11-04 裁定续:发送期展开落档的
+               与输入框高亮同口径);换行经 pre-wrap 保真。续:发送期展开落档的
                browser-element 全文围栏在显示侧折叠回芯片(hover 展开全文,splitBrowserFences) */
             md.trim() !== '' ? (
               <div className="user-md-plain">

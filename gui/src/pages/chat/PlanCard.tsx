@@ -93,7 +93,7 @@ export function PlanCard({ doc, name, path, onOpenFile, onDecide, mode = 'plan' 
       {/* 按钮排布:取消 | 重新计划 | 实施——取消=放弃本轮(decision 不带 feedback);
           重新计划必须反馈框有内容(空=禁用,放弃走取消,空文本不再兼义);实施:可写域单键=维持当前档
           (plain 实施,图标随档);只读域双键=工作区编辑(primary)/完全访问(warn 黄警示)。
-          实施钮=「{图标} 实施」双域统一(2026-11-04 用户裁定:档名后缀撤下,hover 显落档说明),取消/重新计划纯文字;容器查询 <480px 隐文字纯图标,再窄 flex-wrap 换行 */}
+          实施钮=「{图标} 实施」双域统一(档名后缀撤下,hover 显落档说明),取消/重新计划纯文字;容器查询 <480px 隐文字纯图标,再窄 flex-wrap 换行 */}
       <div className="card-actions">
         <button type="button" onClick={() => onDecide({ approved: false })}>{t('Cancel', '取消')}</button>
         <button type="button" disabled={feedback.trim() === ''} onClick={sendRePlan}>{t('Re-plan', '重新计划')}</button>

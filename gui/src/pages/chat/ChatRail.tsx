@@ -405,7 +405,7 @@ export const ChatRail = memo(function ChatRail(props: {
     <div className="sx-rail" aria-hidden="true">
       {/* 贴滚动口左缘+中线:fixed 锚实测 x/中线 y 直写 style(测量同帧落位;translateY(-50%) 落中线)。
           挂载即锚(ref 回调):show 已亮期间 users<2→≥2 跨渲染门阈值时 inner 首次挂载,而 [show]
-          布局效应不重跑——此前坐标从未写入,fixed 落静态位置=内容左缘顶部(2026-11-07 用户报障
+          布局效应不重跑——此前坐标从未写入,fixed 落静态位置=内容左缘顶部(
           「运行中生成第二用户气泡产生刻度时出现在左上角」) */}
       <div
         ref={(el) => {

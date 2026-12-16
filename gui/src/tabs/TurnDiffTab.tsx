@@ -108,7 +108,7 @@ export function TurnDiffTab({ conn, sessionId, params, root, onOpenFile }: TurnD
     <div className="sx-diff-tab sx-turn-diff" aria-label="turn diff tab">
       <div className="sx-changes-bar sx-turn-diff-head">
         {/* 面包屑头(「和源文件一样」):根名 > 相对路径,hover 无下划线;
-            2026-11-11 二轮:图标贴文件名(不站行首) */}
+            图标贴文件名(不站行首) */}
         <span className="sx-change-name">
           {root !== undefined && root !== '' ? `${pathBasename(root)} > ` : ''}
           {dir !== '' ? dir : ''}
