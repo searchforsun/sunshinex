@@ -183,7 +183,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | daemon 回执 ↔ GUI 模式表同源（§14） | `gui/src/i18n-notice.test.ts` | 防脱节锚 |
 | GUI 图标 ≥14px（GUI-STYLE 铁律 7） | `gui/src/icon-min.test.ts` | |
 | R1 分层反向边（§4） | `scripts/arch-check.mjs` + `src/arch-check.test.ts` | TECH-DEBT Q 类自此脚本化 |
-| R2 ID 方言（§4） | 同上 | 前缀方言全表由 R2 报错自带 |
+| R2 ID 方言（§4） | 同上 | 前缀方言全表唯一登记见 src/ids.ts |
 | R3 提示词面动态源（§10） | 同上 | |
 | R4 spawn 平台约束（§13） | 同上 | |
 | R5 title= / 内联硬编码色值（GUI-STYLE 铁律 2/9） | 同上 | 图标尺寸归 icon-min.test，不双份 |
