@@ -115,30 +115,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
   - 插件贡献工具以 `mcp__<server>__<tool>` 前缀进模型面，不入内置清单；guard 按 manifest `safety` 三类驱动问线（`act` 按档位分流：read-only 拒、full-access 自动放行、acceptEdits/缺省档弹确认；`confirm` 通用 ask+会话一次放行、`observe` 直放），未声明走通用 MCP 审批；schema 由 server 经 `tools/list` 下发，harness 不手写
 - **原始工具面复用**：原始操作能靠既有原子工具+既有参数完成的一律不新增专属工具；核心 harness 能力（记忆/技能/子智能体/任务停止）可为模型定义专属工具。工具清单属稳定段（§10）——每加一个工具即一次全量前缀断点，新增须论证并经用户裁决
 - **工具参数声明化**：每工具必须 JSON Schema 声明 `parameters`（function calling strict 口径——`additionalProperties` 显式闭合、可选项 null 联合进 `required`；自由入参属例外须显式登记宽松点），无 schema 不得入清单
-- **依赖引入**：优先 node: 内置；引入第三方须解决真实问题、维护活跃、类型完善、许可证与依赖面可控；登记 `package.json` + README/Arch-Plan 标注，跑全量 build/test。已引入依赖的收敛边界与回退预案：
-
-| 依赖 | 用途与收敛边界 | 回退预案 |
-|------|----------------|----------|
-| @modelcontextprotocol/sdk | MCP 客户端三传输，收敛于 `harness/mcp/client.ts` 接缝 | 自研最小 stdio JSON-RPC 客户端同接口 |
-| ink + react | TUI 组件化渲染层（仅组件/入口），收敛于 `src/tui/` | 退原生 ANSI 最小面 |
-| sqlite-vec | KB 向量后端（`SUNSHINEX_KB_BACKEND=sqlite-vec`），收敛于 store 接缝 | local-json 缺省回退，禁静默切换 |
-| markdown-it | Markdown→IR，唯一消费=markdansi 表格网格回路 | IR 稳定，换解析实现不动渲染层 |
-| markdansi | Markdown→ANSI 渲染，收敛于 `tui/md-ansi.ts` 单点出口 | renderMd 接缝稳定，替换不动渲染分流 |
-| cli-table3 | 表格框线渲染，收敛于 `tui/markdown.ts` 与 `cli/commands/` 列表命令（agents/mcp/plugins/providers/skills） | 降级原文行 |
-| highlight.js | 围栏代码块高亮，收敛于 `tui/highlight.ts` | `HiSpan` 接口稳定，替换不动渲染层 |
-| katex + remark-math + rehype-katex（GUI） | 数学公式渲染管线，收敛于 `gui/src/pages/chat/md-render.tsx` 插件单点 | 公式回落原文（不阻断正文渲染） |
-| unified 管线件（GUI）：remark-parse / remark-rehype / rehype-raw / rehype-sanitize / hast-util-to-jsx-runtime | markdown→hast→JSX 直拼管线（流式渲染面），收敛于 `md-render.tsx` 单点 | 回退 react-markdown 封装面 |
-| vscode-icons-js + @iconify-json/vscode-icons（GUI） | 文件树/工具行文件图标（离线 SVG 内联），收敛于 `gui/src/file-icon.tsx`（含 `ChatTopbar` 图标集消费） | 回落缺省文件图标 |
-| mermaid（GUI） | 会话流围栏图渲染，收敛于 `gui/src/Mermaid.tsx` | 回落原文 |
-| @deepseek-ai/node-addon-landlock-run | exec 内核级写围栏（Linux-only），收敛于 `security/landlock.ts`；缺失/不支持静默降级不阻断 | `SUNSHINEX_SANDBOX=off` 回 JS 检查 |
-| ws | daemon WS 服务面，收敛于 `serve/daemon-ws.ts` + `serve/cdp-facade.ts` | 退 HTTP 快照轮询（路径已在） |
-| node-pty | 终端标签 PTY 宿主，收敛于 `serve/pty.ts`（原生模块） | 终端降级不可用提示 |
-| @xyflow/react + @dagrejs/dagre | 团队编排图，收敛于 `gui/src/tabs/TaskDag.tsx` | 降级任务列表；布局接缝 `layoutTaskDag` 纯函数 |
-| @playwright/mcp | browser-use 插件的浏览器 MCP server（钉版，插件目录开发依赖非主仓依赖；esbuild 内联单宿主束 host.js=manifest 启动入口） | 插件不启用即零依赖面 |
-| @larksuiteoapi/node-sdk | 飞书 IM 通道官方 SDK（WS 长连接事件 + HTTP 回复），收敛于 `serve/channels/adapters/feishu.ts` 动态 import | 飞书通道未启用零加载；回退自定义 HTTP 轮询/回调适配器 |
-| ssh2 | SSH 远程执行通道（远程工作区唯一新增运行时依赖，2026-12-05 候选池转正：维护活跃 / 类型完善 @types/ssh2 / 许可证 BSD-2），收敛于 `serve/remote/`（连接池/sunx-remote 帧协议/部署器/HTTP 运维面）+ `security/ssh-sandbox.ts`（SshBackend 兑现 ToolBackend ssh 预留位）；仅远程工作区面消费——回环绑定与 token 体系零变化、远程零网络监听 | 原生 ssh 命令包装 |
-
-远程 server bundle 打包件 esbuild 与 ssh2 类型件 @types/ssh2 仅 devDependencies（esbuild 收敛于 `scripts/bundle-remote-server.mjs` 单文件打包；壳束同款已登记 §12）。
+- **依赖引入**：优先 node: 内置；引入第三方须解决真实问题、维护活跃、类型完善、许可证与依赖面可控；登记 `package.json` + docs/DEPS-LEDGER.md 标注，跑全量 build/test。已引入依赖的收敛边界与回退预案唯一登记 `docs/DEPS-LEDGER.md`
 
 GUI 规划选型唯一登记于 §12 组件选型表，不在此重复。
 
