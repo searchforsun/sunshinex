@@ -41,7 +41,7 @@ const connOf = (
   next?: McpRow[],
   rawContent: string | null = null,
 ): {
-  conn: McpPaneConn;
+  conn: McpPaneConn & { workspaces(): Promise<Array<{ slug: string; root: string }>> };
   mcpServersCalls: Array<string | undefined>;
   probeCalls: Array<[string | undefined, string]>;
   opCalls: McpOpInput[];
@@ -71,6 +71,10 @@ const connOf = (
         rawCalls.push([scope, root]);
         return Promise.resolve({ content: rawContent });
       },
+      workspaces: async () => [
+        { slug: 'proj', root: '/w/proj', sessionCount: 0 },
+        { slug: 'other', root: '/w/other', sessionCount: 0 },
+      ],
     },
     mcpServersCalls,
     probeCalls,
@@ -305,27 +309,23 @@ describe('McpPane(op 端点卡片化)', () => {
   it('工具栏作用域下拉(2026-10-29 目标选择器):切换上抛目标 root 字符串(\'\'=全局);壳换发 root+scope 后按新目标重拉(global 省参/项目带参)', async () => {
     const { conn, mcpServersCalls } = connOf([row({ source: 'global', approval: 'none' })]);
     const raised: string[] = [];
-    const scopeOptions = [
-      { value: '', label: 'Global' },
-      { value: '/w/proj', label: 'proj' },
-      { value: '/w/other', label: 'other' },
-    ];
-    const { rerender } = render(<McpPane conn={conn} root="/w/proj" scope="project" scopeOptions={scopeOptions} onScopeChange={(v) => raised.push(v)} />);
+  
+    const { rerender } = render(<McpPane conn={conn} root="/w/proj" scope="project" onScopeChange={(v) => raised.push(v)} />);
     await screen.findByText('fs');
     await waitFor(() => expect(mcpServersCalls).toEqual(['/w/proj']));
     // 作用域下拉定宽(2026-10-29 用户裁定:sx-dd-fixed 150px 不随内容伸缩)
     expect(screen.getByRole('button', { name: 'Settings scope' }).closest('.sx-dd')!.className).toContain('sx-dd-fixed');
     fireEvent.click(screen.getByRole('button', { name: 'Settings scope' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Global' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Global' }));
     expect(raised).toEqual(['']); // 只上抛(''=全局,状态留壳层)
     // 壳回写 targetRoot('')后随 props 回流(scope=global+root=''):读面按新目标重拉(global 省参)
-    rerender(<McpPane conn={conn} root="" scope="global" scopeOptions={scopeOptions} onScopeChange={(v) => raised.push(v)} />);
+    rerender(<McpPane conn={conn} root="" scope="global" onScopeChange={(v) => raised.push(v)} />);
     await waitFor(() => expect(mcpServersCalls).toEqual(['/w/proj', undefined]));
     // 选回注册项目:上抛 root 字符串,壳换发 project+root 后带参重拉
     fireEvent.click(screen.getByRole('button', { name: 'Settings scope' }));
-    fireEvent.click(screen.getByRole('option', { name: 'other' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'other' }));
     expect(raised).toEqual(['', '/w/other']);
-    rerender(<McpPane conn={conn} root="/w/other" scope="project" scopeOptions={scopeOptions} onScopeChange={(v) => raised.push(v)} />);
+    rerender(<McpPane conn={conn} root="/w/other" scope="project" onScopeChange={(v) => raised.push(v)} />);
     await waitFor(() => expect(mcpServersCalls).toEqual(['/w/proj', undefined, '/w/other']));
   });
 });

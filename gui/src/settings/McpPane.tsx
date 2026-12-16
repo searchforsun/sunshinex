@@ -5,7 +5,7 @@ import { errText } from '../ui-util';
 import type { McpRow, McpProbeResult, McpOpInput } from '../connection';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
-import type { SettingsScope, ScopeOption } from './components';
+import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import { swrGet } from '../swr-cache';
@@ -105,7 +105,6 @@ interface McpPaneProps {
    *  字符串('' = 全局);未接(直接渲染/桩测)时切换不回写 */
   readonly onScopeChange?: (targetRoot: string) => void;
   /** 2026-10-29 目标选择器选项面(壳下发:全局+全部注册项目按名;未接=直渲/桩测缺省 全局+当前 root) */
-  readonly scopeOptions?: readonly ScopeOption[];
   /** T21 config-changed 订阅 tick(mcp 资源计数——外部改动信号,变化即重拉) */
   readonly refreshTick?: number;
   /** 「在会话中创建」（2026-12-01）：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
@@ -113,7 +112,7 @@ interface McpPaneProps {
   readonly onCreateInChat?: () => void;
 }
 
-export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: McpPaneProps): JSX.Element {
+export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreateInChat }: McpPaneProps): JSX.Element {
   const [servers, setServers] = useState<McpRow[] | null>(
     () => swrGet<McpRow[]>(conn, resourceCacheKey('mcp', root, scope)) ?? null,
   );
@@ -506,7 +505,8 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
   return (
     <section className="sx-settings-form" aria-label="settings pane MCP">
       <h2>{t('MCP servers', 'MCP 服务器')}</h2>
-      <ResourceToolbar root={root} myScope={myScope} scopeOptions={scopeOptions} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery} searchPlaceholder={t('Search MCP servers', '搜索 MCP 服务器')} onNew={() => void openDrawer(null)} newLabel={t('+ Add', '+ 添加')} onCreateInChat={onCreateInChat} />
+      <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
+        scopeConn={conn} searchPlaceholder={t('Search MCP servers', '搜索 MCP 服务器')} onNew={() => void openDrawer(null)} newLabel={t('+ Add', '+ 添加')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {servers === null && loadError === '' && <EmptyState text={t('Loading MCP servers…', '加载 MCP 清单…')} />}

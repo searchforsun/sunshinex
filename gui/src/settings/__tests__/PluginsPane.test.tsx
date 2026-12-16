@@ -226,22 +226,17 @@ describe('PluginsPane(搜索+配置抽屉+作用域开关)', () => {
   it('工具栏作用域下拉(2026-10-29 目标选择器,只读发现面无添加钮):切换上抛目标 root 字符串(\'\'=全局);壳换发 root+scope 后按新目标重拉(global 省参)', async () => {
     const { conn, pluginsCalls } = connOf([row()]);
     const raised: string[] = [];
-    const scopeOptions = [
-      { value: '', label: 'Global' },
-      { value: '/w/proj', label: 'proj' },
-      { value: '/w/other', label: 'other' },
-    ];
-    const { rerender } = render(<PluginsPane conn={conn} root="/w/proj" scope="project" scopeOptions={scopeOptions} onScopeChange={(v) => raised.push(v)} />);
+      const { rerender } = render(<PluginsPane conn={conn} root="/w/proj" scope="project" onScopeChange={(v) => raised.push(v)} />);
     await screen.findByText('Browser Use');
     await waitFor(() => expect(pluginsCalls).toEqual(['/w/proj']));
     expect(screen.queryByRole('button', { name: '+ Add' })).toBeNull(); // 无新增钮(目录发现面)
     // 作用域下拉定宽(2026-10-29 用户裁定:sx-dd-fixed 150px 不随内容伸缩)
     expect(screen.getByRole('button', { name: 'Settings scope' }).closest('.sx-dd')!.className).toContain('sx-dd-fixed');
     fireEvent.click(screen.getByRole('button', { name: 'Settings scope' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Global' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Global' }));
     expect(raised).toEqual(['']); // 只上抛(''=全局,状态留壳层)
     // 壳回写 targetRoot('')后随 props 回流(scope=global+root=''):读面按新目标重拉(global 省参)
-    rerender(<PluginsPane conn={conn} root="" scope="global" scopeOptions={scopeOptions} onScopeChange={(v) => raised.push(v)} />);
+    rerender(<PluginsPane conn={conn} root="" scope="global" onScopeChange={(v) => raised.push(v)} />);
     await waitFor(() => expect(pluginsCalls).toEqual(['/w/proj', undefined]));
   });
   it('内置插件只有开关(2026-11-03 用户裁定):卡片无「配置」入口,开关仍可用', async () => {

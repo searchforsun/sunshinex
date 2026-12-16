@@ -4437,6 +4437,11 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 /* 设置工具栏宽度(2026-11-09 用户裁定):项目下拉加宽一档(全部设置页共用 sx-dd-fixed);来源筛选收窄
    到最长项四字+✓(「全部来源」「学习沉淀」),搜索框吃余量 */
 .sx-dd-fixed { width: 180px; }
+/* 2026-12-16 用户裁定「项目筛选加宽一点」:作用域选择器 v2(复用工作区项目下拉)260px,吃掉的是
+   搜索框余量;弹层 drop-down 定位(锚 = .sx-scope-bar 包裹层),宽度一并加宽 */
+.sx-res-toolbar .sx-dd-fixed { width: 260px; }
+.sx-res-toolbar .sx-scope-bar { position: relative; }
+.sx-res-toolbar .sx-scope-bar .proj-pop { bottom: auto; top: calc(100% + 6px); left: 0; width: min(320px, 100%); }
 .sx-res-toolbar .sx-skills-filter { flex: 0 0 128px; width: 128px; }
 .sx-skill-preview-acts { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 /* 弹窗头动作钮(files-act)常透明,hover 才上浅底(2026-11-09 用户裁定) */

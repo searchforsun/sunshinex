@@ -6,7 +6,7 @@ import { errText } from '../ui-util';
 import type { AgentsView, BuiltinRole, TeamEntryView, TeamFrontmatterInput, TeamsOpInput, TeamsView } from '../connection';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
-import type { SettingsScope, ScopeOption } from './components';
+import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { ClampBlock } from '../clamp-block';
 import { swrGet } from '../swr-cache';
@@ -101,7 +101,6 @@ interface TeamsPaneProps {
    *  （'' = 全局）；未接（直接渲染/桩测）时切换不回写 */
   readonly onScopeChange?: (targetRoot: string) => void;
   /** 目标选择器选项面（壳下发：全局+全部注册项目按名；未接=直渲/桩测缺省 全局+当前 root） */
-  readonly scopeOptions?: readonly ScopeOption[];
   /** config-changed 订阅 tick（teams 资源计数——外部改动信号，变化即重拉） */
   readonly refreshTick?: number;
   /** 「在会话中创建」（2026-12-01）：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
@@ -109,7 +108,7 @@ interface TeamsPaneProps {
   readonly onCreateInChat?: () => void;
 }
 
-export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: TeamsPaneProps): JSX.Element {
+export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, onCreateInChat }: TeamsPaneProps): JSX.Element {
   const [data, setData] = useState<TeamsView | null>(
     () => swrGet<TeamsView>(conn, resourceCacheKey('teams', root, scope)) ?? null,
   );
@@ -304,7 +303,8 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions,
   return (
     <section className="sx-settings-form" aria-label="settings pane teams">
       <h2>{t('Agent Teams', '智能体团队')}</h2>
-      <ResourceToolbar root={root} myScope={myScope} scopeOptions={scopeOptions} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery} searchPlaceholder={t('Search teams', '搜索团队')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
+      <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
+        scopeConn={conn} searchPlaceholder={t('Search teams', '搜索团队')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {data === null && loadError === '' && <EmptyState text={t('Loading teams…', '加载团队清单…')} />}

@@ -131,7 +131,7 @@ describe('PromptsPane(提示词策略,上下文与记忆组)', () => {
     const { rerender } = render(<PromptsPane conn={h.conn} root="/w/proj" scope="project" onScopeChange={onScopeChange} />);
     await screen.findByText('Memory extraction');
     openScopeSelect();
-    fireEvent.click(screen.getByRole('option', { name: 'Global' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Global' }));
     expect(onScopeChange).toHaveBeenCalledWith('');
     // 壳换发 scope(目标选择器状态留壳层)→ 清单重拉 global 省参(不留空串伪参)
     rerender(<PromptsPane conn={h.conn} root="/w/proj" scope="global" onScopeChange={onScopeChange} />);
@@ -227,7 +227,7 @@ describe('PromptsPane(提示词策略,上下文与记忆组)', () => {
     await screen.findByText('Memory extraction');
     expect(h.listCalls).toEqual([undefined]);
     openScopeSelect();
-    expect(screen.getByRole('option', { name: 'Global' })).toBeDefined();
+    expect(screen.getByRole('menuitem', { name: 'Global' })).toBeDefined();
     expect(screen.queryByRole('option', { name: 'proj' })).toBeNull();
   });
 });

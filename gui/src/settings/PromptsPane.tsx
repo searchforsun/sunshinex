@@ -5,7 +5,7 @@ import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
 import { useRawEditor } from '../use-raw-editor';
 import { EditorModal, EmptyState, ErrorBanner } from './components';
-import type { SettingsScope, ScopeOption } from './components';
+import type { SettingsScope } from './components';
 import { ResourceToolbar } from './use-resource-pane';
 import type { PromptsListView, PromptSlotMode, PromptSlotRow, PromptView } from '../connection-types';
 
@@ -48,7 +48,6 @@ interface PromptsPaneProps {
    *  未接(直接渲染/桩测)时切换不回写 */
   readonly onScopeChange?: (targetRoot: string) => void;
   /** 目标选择器选项面(壳下发:全局+全部注册项目按名;未接=直渲/桩测缺省 全局+当前 root) */
-  readonly scopeOptions?: readonly ScopeOption[];
   /** config-changed 'prompts' tick（壳下发）：清单重拉信号（外部/他窗改动） */
   readonly refreshTick?: number;
   /** 「在会话中定制」上抛口（壳下发 → App 退设置层回欢迎页预填示例提示词；未接不渲染钮） */
@@ -64,7 +63,7 @@ const SLOT_DESC: Record<string, { readonly en: string; readonly zh: string }> = 
   'compaction': { en: 'How compaction summarizes the conversation when the context budget fills.', zh: '长会话触顶压缩时的摘要写作策略。' },
 };
 
-export function PromptsPane({ conn, root = '', scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: PromptsPaneProps): JSX.Element {
+export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick, onCreateInChat }: PromptsPaneProps): JSX.Element {
   /** 作用域裁定（壳下发优先,缺省按 root 推断——useResourcePane 同判,本面写面走 useRawEditor
    *  不经 runOp,故只取判式不引骨架） */
   const myScope: SettingsScope = scope ?? (root === '' ? 'global' : 'project');
@@ -169,10 +168,11 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, scopeOption
       <ResourceToolbar
         root={root}
         myScope={myScope}
-        scopeOptions={scopeOptions}
+       
         onScopeChange={onScopeChange}
         query={query}
         onQueryChange={setQuery}
+        scopeConn={conn}
         searchPlaceholder={t('Search prompt policies', '搜索提示词策略')}
         onCreateInChat={onCreateInChat}
         createLabel={t('Customize in chat', '在会话中定制')}

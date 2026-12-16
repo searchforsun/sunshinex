@@ -5,7 +5,6 @@ import {
   Bot, Users, ShieldCheck, Braces, Server, MessageSquareText,
 } from 'lucide-react';
 import { t } from '../i18n';
-import { swrGet, swrSet } from '../swr-cache';
 import { chatMaxFor, THREAD_FILL_MAX_PX } from '../thread-width';
 import { SETTINGS_GROUPS } from './settings-groups';
 import { SettingsForm, SETTINGS_PANES } from './SettingsForm';
@@ -34,8 +33,7 @@ import { ShortcutsPane } from './ShortcutsPane';
 import { StoragePane } from './StoragePane';
 import { RemoteHostsPane } from './RemoteHostsPane';
 import type { RemoteHostsPaneConn } from './RemoteHostsPane';
-import type { SettingsScope, ScopeOption } from './components';
-import { defaultScopeOptions, scopeTargetLabel } from './components';
+import type { SettingsScope } from './components';
 import type { WorkspaceRow } from '../connection';
 import type { CacheClearResp, CacheStatusResp } from '../connection-types';
 import { useConfigChanged } from '../use-config-changed';
@@ -232,38 +230,19 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
   useEffect(() => {
     if (root === '') setTargetRoot(''); // root 快照变化兜底(理论不发生——防御面)
   }, [root]);
-  /** 下拉选项清单(全局+全部注册项目按项目名;缺省面=全局+当前打开项目,注册表应答后替换;
-   *  打开项目不在注册表仍补列并保持选中) */
-  const [scopeOptions, setScopeOptions] = useState<readonly ScopeOption[]>(
-    () => swrGet<readonly ScopeOption[]>(conn, `settings:scopeOptions:${root}`) ?? defaultScopeOptions(root),
-  );
+  /** 默认锚解析(2026-12-16 远程配置面选择器 v2 后本壳仅存此职责):'default' 是欢迎页默认工作区
+   *  的字面哨兵(锚点未解析前),真身=注册表里 sunshinex-default 锚点行——映射换发真 root;
+   *  注册表拉取失败保留哨兵(下拉自拉注册表,不阻塞设置态) */
   useEffect(() => {
+    if (root !== 'default') return;
     let alive = true;
     conn.workspaces().then(
       (rows) => {
         if (!alive) return;
-        const seen = new Set<string>();
-        const projects: ScopeOption[] = [];
-        for (const row of rows as WorkspaceRow[]) {
-          const r = row.root;
-          if (r === undefined || r === '' || seen.has(r)) continue; // 历史无档行不可 attach——不列
-          seen.add(r);
-          projects.push({ value: r, label: scopeTargetLabel(r) });
-        }
-        projects.sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)); // 按项目名(码点序)
-        // 'default' 是欢迎页默认工作区的字面哨兵(锚点未解析前),真身=注册表里 sunshinex-default
-        // 锚点行:映射过去并选中它,不另列一个名为 default 的伪项目
-        if (root === 'default') {
-          const anchor = projects.find((p) => p.label.startsWith('sunshinex-default'));
-          if (anchor !== undefined) setTargetRoot((cur) => (cur === 'default' ? anchor.value : cur));
-        } else if (root !== '' && !seen.has(root)) projects.push({ value: root, label: scopeTargetLabel(root) }); // 打开项目不在注册表:仍列入
-        const nextOpts: readonly ScopeOption[] = [{ value: '', label: t('Global', '全局') }, ...projects];
-        swrSet(conn, `settings:scopeOptions:${root}`, nextOpts);
-        setScopeOptions(nextOpts);
+        const anchor = (rows as WorkspaceRow[]).find((w) => (w.name ?? '').startsWith('sunshinex-default'));
+        if (anchor !== undefined && anchor.root !== undefined && anchor.root !== '') setTargetRoot((cur) => (cur === 'default' ? anchor.root! : cur));
       },
-      () => {
-        /* 注册表拉取失败:保留缺省选项面(全局+当前打开项目)——不阻塞设置态 */
-      },
+      () => undefined,
     );
     return () => {
       alive = false;
@@ -311,11 +290,11 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         return <RemoteHostsPane key="remote" conn={conn} refreshTick={refreshTick['remote-hosts']} />;;
       // case 'channels' 撤除(反馈轮 2026-11-30):通道面迁远程访问弹窗右列,设置壳不再承载
       case 'mcp':
-        return <McpPane key="mcp" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.mcp} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('mcp') : undefined} />;
+        return <McpPane key="mcp" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.mcp} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('mcp') : undefined} />;
       case 'plugins':
-        return <PluginsPane key="plugins" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.plugins} />;
+        return <PluginsPane key="plugins" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.plugins} />;
       case 'agents':
-        return <AgentsPane key="agents" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.agents} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('agents') : undefined} />;
+        return <AgentsPane key="agents" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.agents} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('agents') : undefined} />;
       case 'global-rules':
         // 全局规范(2026-11-05):全局 AGENTS.md 编辑器——仅全局作用域,无 root/下拉
         return <GlobalRulesPane key="global-rules" conn={conn} refreshTick={refreshTick['agents-doc']} />;
@@ -324,14 +303,14 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         // 统一形态):MCP 同款五件下发——目标选择器状态留本壳(scope/onScopeChange/scopeOptions);
         // 远程(ssh://)项目直编由 daemon 镜像+写穿承载(2026-12-16 远程配置面 spec R1,撤 12-15 滤除);
         // refreshTick['prompts']=T18 PUT/DELETE 直发帧,pane 收帧重拉清单
-        return <PromptsPane key="prompts" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.prompts} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('prompts') : undefined} />;
+        return <PromptsPane key="prompts" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.prompts} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('prompts') : undefined} />;
       case 'teams':
         // agents-teams P1 Task 3:智能体团队面(TeamsPane 五件套下发同款——目标选择器状态留本壳)
-        return <TeamsPane key="teams" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.teams} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('teams') : undefined} />;
+        return <TeamsPane key="teams" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.teams} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('teams') : undefined} />;
       case 'skills':
         // 2026-10-29 用户裁定:Skills 工具栏合并为项目下拉(全部项目|全局|项目们)——'all' 态
         // 壳层不感知(pane 自持 scope=all 拉取,不上抛);全局/项目两态经 onScopeChange 同步本壳
-        return <SkillsPane key="skills" conn={conn} root={targetRoot} title={t('Skills', '技能')} onScopeChange={onTargetChange} scopeOptions={scopeOptions} refreshTick={refreshTick.skills} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('skills') : undefined} />;
+        return <SkillsPane key="skills" conn={conn} root={targetRoot} title={t('Skills', '技能')} onScopeChange={onTargetChange} refreshTick={refreshTick.skills} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('skills') : undefined} />;
       case 'permissions':
         return <PermissionsPane key="permissions" conn={conn} root={root} title={t('Permissions', '权限')} scope={scope} refreshTick={refreshTick.permissions} />;
       case 'shortcuts':

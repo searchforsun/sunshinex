@@ -8,7 +8,7 @@ import { zhToolName } from '../tool-names';
 import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import { EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
-import type { SettingsScope, ScopeOption } from './components';
+import type { SettingsScope } from './components';
 import { swrGet } from '../swr-cache';
 import { ResourceToolbar, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
@@ -71,7 +71,6 @@ interface PluginsPaneProps {
    *  字符串('' = 全局);未接(直接渲染/桩测)时切换不回写 */
   readonly onScopeChange?: (targetRoot: string) => void;
   /** 2026-10-29 目标选择器选项面(壳下发:全局+全部注册项目按名;未接=直渲/桩测缺省 全局+当前 root) */
-  readonly scopeOptions?: readonly ScopeOption[];
   /** T21 config-changed 订阅 tick(plugins 资源计数——外部改动信号,变化即重拉) */
   readonly refreshTick?: number;
 }
@@ -122,7 +121,7 @@ const buildValues = (
   return { ok: true, config };
 };
 
-export function PluginsPane({ conn, root, scope, onScopeChange, scopeOptions, refreshTick }: PluginsPaneProps): JSX.Element {
+export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: PluginsPaneProps): JSX.Element {
   const cachedPlugins = swrGet<{ plugins: PluginRow[]; warnings?: string[] }>(conn, resourceCacheKey('plugins', root, scope));
   const [rows, setRows] = useState<PluginRow[] | null>(() => cachedPlugins?.plugins ?? null);
   /** 装载聚合警告(pane 尾展开;可选防旧 daemon——GET 载荷恒带,结构面留宽) */
@@ -315,7 +314,8 @@ export function PluginsPane({ conn, root, scope, onScopeChange, scopeOptions, re
   return (
     <section className="sx-settings-form" aria-label="settings pane plugins">
       <h2>{t('Plugins', '插件')}</h2>
-      <ResourceToolbar root={root} myScope={myScope} scopeOptions={scopeOptions} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery} searchPlaceholder={t('Search plugins', '搜索插件')} />
+      <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
+        scopeConn={conn} searchPlaceholder={t('Search plugins', '搜索插件')} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {rows === null && loadError === '' && <EmptyState text={t('Loading plugins…', '加载插件清单…')} />}

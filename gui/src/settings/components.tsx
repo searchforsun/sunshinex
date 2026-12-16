@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, FolderOpen, Globe } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
 import { SourceBadge } from './SourceBadge';
 import type { SourceBadgeProps } from './SourceBadge';
-import { Select } from '../components/controls';
 import { ModalShell } from '../components/modal-shell';
+import { ProjectSelect, projectRowLabel, type ProjectSelectConn, type ProjectSelectRow } from '../project-picker/ProjectSelect';
+import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/ProjectCreateDialog';
+import { usePopOutsideClose } from '../use-pop-outside-close';
+import type { WorkspaceRow } from '../../src/connection';
 
 /** 统一开关(2026-11-17 用户裁定「设置页所有开关换胶囊按钮,黑白灰配色,不要绿色,稍大」):
  *  sx-switch 令牌单点——胶囊形状(corner-shape:initial 拔出全局超椭园级联,端部正圆弧不被拉椭圆);
@@ -85,30 +89,121 @@ export function defaultScopeOptions(root: string): ScopeOption[] {
   return opts;
 }
 
-/** ScopeSelect props:目标选择器受控——value=当前目标项目 root('' = 全局);options=壳装配的
- *  全局+注册项目清单;onChange 上抛新目标 root 字符串('' = 全局) */
-interface ScopeSelectProps {
-  readonly value: string;
-  readonly options: readonly ScopeOption[];
-  readonly onChange: (value: string) => void;
+/** ScopeSelect 连接面(结构子集,Connection 实传满足):行数据源 + 行 ⋯ 编辑族 + 创建弹窗面 */
+export interface ScopeSelectConn extends ProjectSelectConn, ProjectCreateConn {
+  workspaces(): Promise<WorkspaceRow[]>;
 }
 
-/** 作用域目标选择器下拉(2026-10-29 用户裁定:两选项形态退役,改目标选择器):
- *  沿共享 Select 弹层控件(sx-dd 同款样式);选项=「全局」+ 全部已注册项目(按项目名);
- *  选哪个项目,资源页读写就锚定哪个项目(壳换发 root/scope 后 pane 重拉)——不再限于
- *  当前打开的会话项目。2026-10-29 用户裁定(下拉定宽):sx-dd-fixed 150px 固定宽不随内容
- *  伸缩,超长项目名 ellipsis 截断(.sx-dd-value 既有规则),title tip 提示全名 */
-export function ScopeSelect({ value, options, onChange }: ScopeSelectProps): JSX.Element {
-  const current = options.find((o) => o.value === value);
+/** ScopeSelect props(2026-12-16 用户裁定「设置页所有项目选择复用工作区项目下拉」):root=当前目标
+ *  ('' = 全局,'all' = 全部项目可选面);conn=行数据源+⋯编辑族+添加弹窗面(缺席=纯静态行降级);
+ *  allowAllProjects=「全部项目」行(跨项目视图语义由 pane 承载,缺省不渲染) */
+interface ScopeSelectProps {
+  readonly root: string;
+  readonly onChange: (root: string) => void;
+  readonly conn?: ScopeSelectConn;
+  readonly allowAllProjects?: boolean;
+  /** 行 ⋯ 改名/删除落档成功回调(宿主重拉注册表;缺席=回源交 daemon 广播链) */
+  onRenamed?: () => void;
+  onRemoved?: () => void;
+  /** 行直注(测试/预置面):跳过异步拉取,行同步在座 */
+  initialRows?: ProjectSelectRow[];
+}
+
+/** 作用域目标选择器 v2(2026-12-16 用户裁定「设置页所有项目选择复用工作区项目下拉框,同样支持
+ *  添加和编辑项目,远程项目等」):ProjectSelect 完整组件嵌入——行前缀图标(默认锚 Monitor/本地
+ *  Folder/远程 Cloud)、筛选行、行 ⋯ 改名/删除/远程主机配置、「添加工作区项目…」入口
+ *  (ProjectCreateDialog 弹窗,远程源/设备下拉全量),顶部合成行「全局」(Globe)/「全部项目」
+ *  (FolderOpen,allowAllProjects 在座)。触发条挂 sx-dd-trigger 既有族(aria-label=Settings
+ *  scope,测试/读屏面不变),弹层 drop-down 定位(toolbar 锚定,CSS .sx-scope-bar 段)。 */
+export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, onRenamed, onRemoved, initialRows }: ScopeSelectProps): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [rows, setRows] = useState<ProjectSelectRow[]>(initialRows ?? []);
+  const [createOpen, setCreateOpen] = useState(false);
+  const popRef = useRef<HTMLDivElement | null>(null);
+  usePopOutsideClose(open, '.proj-pop', '.sx-scope-bar', () => setOpen(false));
+  /** 行数据源:开弹层惰性拉 + 改名/删除/创建回源(宿主 onRenamed/onRemoved 旁挂上抛) */
+  const fetchRows = (): void => {
+    // eslint-disable-next-line no-console
+    console.log('[dbg] fetchRows conn?.workspaces =', typeof conn?.workspaces);
+    conn?.workspaces?.().then((ws) => {
+      // eslint-disable-next-line no-console
+      console.log('[dbg] rows fetched:', ws.length);
+      setRows(ws.map((w) => ({ slug: w.slug, root: w.root, name: w.name, kind: w.kind, hostId: w.hostId, hostName: w.hostName, sessionCount: 0 })));
+    }, (e: unknown) => {
+      // eslint-disable-next-line no-console
+      console.log('[dbg] workspaces REJECTED:', e instanceof Error ? e.message : String(e), new Error().stack?.slice(0, 200));
+      setRows([]);
+    });
+  };
+  useEffect(() => {
+    if (open && initialRows === undefined) fetchRows();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, conn]);
+  const refresh = (): void => {
+    fetchRows();
+    onRenamed?.();
+  };
+  const pickedRow = rows.find((r) => r.root === root);
+  const pickedLabel = root === ''
+    ? t('Global', '全局')
+    : allowAllProjects && root === 'all'
+      ? t('All projects', '全部项目')
+      : projectRowLabel({ root, name: pickedRow?.name }, t);
+  const topPicks: Array<{ id: string; label: string; icon: LucideIcon }> = [
+    { id: '', label: t('Global', '全局'), icon: Globe },
+    ...(allowAllProjects ? [{ id: 'all', label: t('All projects', '全部项目'), icon: FolderOpen }] : []),
+  ];
+  // eslint-disable-next-line no-console
+  console.log('[dbg] ScopeSelect render rows:', rows.length, 'open:', open);
   return (
-    <Select
-      className="sx-dd-fixed"
-      ariaLabel={t('Settings scope', '配置作用域')}
-      value={value}
-      options={options.map((o) => ({ v: o.value, l: o.label }))}
-      title={current?.label}
-      onChange={onChange}
-    />
+    <div className="sx-dd sx-dd-fixed sx-scope-bar">
+      <button
+        type="button"
+        className="sx-dd-trigger"
+        aria-label="Settings scope"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="sx-dd-value">{pickedLabel}</span>
+        <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <ProjectSelect
+          rows={rows}
+          picked={root}
+          query={query}
+          onQuery={setQuery}
+          onPick={(v) => {
+            onChange(v);
+            setOpen(false);
+          }}
+          conn={conn as ProjectSelectConn | undefined}
+          topPicks={topPicks}
+          onCreateProject={conn !== undefined ? () => setCreateOpen(true) : undefined}
+          onRenamed={refresh}
+          onRemoved={() => {
+            refresh();
+            onRemoved?.();
+          }}
+          hint=""
+          projRef={popRef}
+        />
+      )}
+      {createOpen && conn !== undefined && (
+        <ProjectCreateDialog
+          conn={conn}
+          onConfirm={(created) => {
+            onChange(created);
+            setCreateOpen(false);
+            setOpen(false);
+            fetchRows();
+          }}
+          onCancel={() => setCreateOpen(false)}
+        />
+      )}
+    </div>
   );
 }
 

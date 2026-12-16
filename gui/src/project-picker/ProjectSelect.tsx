@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Cloud, Folder, Monitor, MoreHorizontal, SquarePen, Trash2 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
 import type { RemoteHost } from '../connection';
@@ -119,6 +120,7 @@ export function ProjectSelect({
   onOpenRemoteHostSettings,
   hint,
   projRef,
+  topPicks,
 }: {
   rows: ProjectSelectRow[];
   picked: string;
@@ -140,7 +142,12 @@ export function ProjectSelect({
   onOpenRemoteHostSettings?: () => void;
   hint: string;
   projRef: React.Ref<HTMLDivElement>;
+  /** 顶部合成可选行（settings 作用域面,2026-12-16 用户裁定「复用工作区项目下拉」:全局/全部项目
+   *  等非工作区行——图标+标签,filter 命中时显示,pick 回抛 id,picked 命中高亮;缺席不渲染） */
+  topPicks?: Array<{ id: string; label: string; icon: LucideIcon }>;
 }): JSX.Element {
+  // eslint-disable-next-line no-console
+  console.log('[dbg] PS rows:', rows.length, 'picked:', picked, 'topPicks:', (topPicks ?? []).length);
   const q = query.trim().toLowerCase();
   /** 行显示名单点(行渲染/筛选同源):委托公共单点(消费方选中条回显同源,别名回显一致) */
   const rowLabel = (r: ProjectSelectRow): string => projectRowLabel(r, t);
@@ -148,6 +155,8 @@ export function ProjectSelect({
     q === ''
       ? rows
       : rows.filter((r) => rowLabel(r).toLowerCase().includes(q) || (r.root ?? '').toLowerCase().includes(q));
+  // eslint-disable-next-line no-console
+  console.log('[dbg] PS q:', JSON.stringify(q), 'projRows:', projRows.length, 'labels:', JSON.stringify(projRows.map((r) => rowLabel(r))));
   /** 远程主机档案清单(挂载拉取;conn 缺 remoteHosts=不拉=后缀恒缺;失败静默=空档无 join 同降) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
   useEffect(() => {
@@ -218,6 +227,21 @@ export function ProjectSelect({
           2026-12-08 用户裁定:默认工作区常驻第一(稳定排序,其余保持原序)+默认锚行补前置图标
           (Monitor,此电脑语义与选中条一致) */}
       <div className="proj-rows-scroll">
+        {topPicks !== undefined &&
+          topPicks
+            .filter((tp) => q === '' || tp.label.toLowerCase().includes(q))
+            .map((tp) => (
+              <button
+                key={tp.id}
+                type="button"
+                role="menuitem"
+                className={`sx-menuitem${picked === tp.id ? ' active' : ''}`}
+                onClick={() => onPick(tp.id)}
+              >
+                <tp.icon size={14} strokeWidth={1.75} aria-hidden="true" />
+                {tp.label}
+              </button>
+            ))}
         {[...projRows]
           .sort((a, b) => Number(isDefaultName(pathBasename(b.root ?? b.slug))) - Number(isDefaultName(pathBasename(a.root ?? a.slug))))
           .map((r) => {

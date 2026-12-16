@@ -243,19 +243,14 @@ describe('AgentsPane(卡片化+启停)', () => {
   it('工具栏作用域下拉(2026-10-29 目标选择器):切换上抛目标 root 字符串(\'\'=全局);壳换发 root+scope 后按新目标重拉(global 省参)', async () => {
     const { conn, agentsViewCalls } = connOf([row({ source: 'global' })]);
     const raised: string[] = [];
-    const scopeOptions = [
-      { value: '', label: 'Global' },
-      { value: '/w/proj', label: 'proj' },
-      { value: '/w/other', label: 'other' },
-    ];
-    const { rerender } = render(<AgentsPane conn={conn} root="/w/proj" scope="project" scopeOptions={scopeOptions} onScopeChange={(v) => raised.push(v)} />);
+      const { rerender } = render(<AgentsPane conn={conn} root="/w/proj" scope="project" onScopeChange={(v) => raised.push(v)} />);
     await screen.findByText('dev');
     await waitFor(() => expect(agentsViewCalls).toEqual(['/w/proj']));
     fireEvent.click(screen.getByRole('button', { name: 'Settings scope' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Global' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Global' }));
     expect(raised).toEqual(['']); // 只上抛(''=全局,状态留壳层)
     // 壳回写 targetRoot('')后随 props 回流(scope=global+root=''):读面按新目标重拉(global 省参)
-    rerender(<AgentsPane conn={conn} root="" scope="global" scopeOptions={scopeOptions} onScopeChange={(v) => raised.push(v)} />);
+    rerender(<AgentsPane conn={conn} root="" scope="global" onScopeChange={(v) => raised.push(v)} />);
     await waitFor(() => expect(agentsViewCalls).toEqual(['/w/proj', undefined]));
   });
 });

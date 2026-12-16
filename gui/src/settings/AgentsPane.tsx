@@ -5,7 +5,7 @@ import { errText } from '../ui-util';
 import type { AgentEntryView, AgentFrontmatterInput, AgentsOpInput, AgentsView, BuiltinRole } from '../connection';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
-import type { SettingsScope, ScopeOption } from './components';
+import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { swrGet } from '../swr-cache';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
@@ -74,7 +74,6 @@ interface AgentsPaneProps {
    *  字符串（'' = 全局）；未接（直接渲染/桩测）时切换不回写 */
   readonly onScopeChange?: (targetRoot: string) => void;
   /** 2026-10-29 目标选择器选项面（壳下发：全局+全部注册项目按名；未接=直渲/桩测缺省 全局+当前 root） */
-  readonly scopeOptions?: readonly ScopeOption[];
   /** T21 config-changed 订阅 tick（agents 资源计数——外部改动信号，变化即重拉） */
   readonly refreshTick?: number;
   /** 「在会话中创建」（2026-12-01）：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
@@ -82,7 +81,7 @@ interface AgentsPaneProps {
   readonly onCreateInChat?: () => void;
 }
 
-export function AgentsPane({ conn, root, scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: AgentsPaneProps): JSX.Element {
+export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCreateInChat }: AgentsPaneProps): JSX.Element {
   const [data, setData] = useState<{ builtins: BuiltinRole[]; view: AgentsView } | null>(
     () => swrGet<{ builtins: BuiltinRole[]; view: AgentsView }>(conn, resourceCacheKey('agents', root, scope)) ?? null,
   );
@@ -227,7 +226,8 @@ export function AgentsPane({ conn, root, scope, onScopeChange, scopeOptions, ref
   return (
     <section className="sx-settings-form" aria-label="settings pane agents">
       <h2>{t('Agents', '智能体')}</h2>
-      <ResourceToolbar root={root} myScope={myScope} scopeOptions={scopeOptions} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery} searchPlaceholder={t('Search agents', '搜索智能体')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
+      <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
+        scopeConn={conn} searchPlaceholder={t('Search agents', '搜索智能体')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {data === null && loadError === '' && <EmptyState text={t('Loading agents…', '加载智能体清单…')} />}
