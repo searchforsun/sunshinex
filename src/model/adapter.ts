@@ -271,7 +271,7 @@ export class OpenAIAdapter implements ModelAdapter {
         // 自定义请求参数先铺：协议字段在其后列装配，同名者以协议为准
         ...(this.params ?? {}),
         model: this.model,
-        messages: toWireMessages(resolveImageRefs(req.messages)), // images-cache 地址回水 dataURL(wire 边界,2026-10-31)
+        messages: toWireMessages(resolveImageRefs(req.messages)), // images-cache 地址回水 dataURL(wire 边界)
         tool_choice: 'auto',
         ...(req.tools && req.tools.length > 0 ? { tools: toWireTools(req.tools) } : {}),
       };
@@ -297,7 +297,7 @@ export class OpenAIAdapter implements ModelAdapter {
         // 自定义请求参数先铺：协议字段在其后列装配，同名者以协议为准
         ...(this.params ?? {}),
         model: this.model,
-        messages: toWireMessages(resolveImageRefs(req.messages)), // images-cache 地址回水 dataURL(wire 边界,2026-10-31)
+        messages: toWireMessages(resolveImageRefs(req.messages)), // images-cache 地址回水 dataURL(wire 边界)
         stream: true,
         stream_options: { include_usage: true },
         tool_choice: 'auto',

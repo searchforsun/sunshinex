@@ -91,7 +91,7 @@ export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: st
   // priorityChain 单点承载，本面只按语义段切片、不重复拼接与排序逻辑
   const chain = priorityChain(root, pluginSkills.map((t) => t.dir));
   const nProject = PROJECT_SKILL_ROOTS_ASC.length;
-  const nUser = 1 + USER_SKILL_ROOTS_ASC.length; // 用户段=原生根+HOME 四兼容根(2026-11-13 全局兼容裁定)
+  const nUser = 1 + USER_SKILL_ROOTS_ASC.length; // 用户段=原生根+HOME 四兼容根(全局兼容)
   const segments: ReadonlyArray<{ source: SkillSource; dirs: string[]; spaces?: string[] }> = [
     { source: 'project', dirs: chain.slice(0, nProject) },
     { source: 'user', dirs: chain.slice(nProject, nProject + nUser) },

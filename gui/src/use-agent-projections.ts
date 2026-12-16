@@ -8,7 +8,7 @@ import type { ChatState } from './chat-reducer';
 
 const ACTS_LRU_MAX = 8;
 const CHAT_MEM_LRU_MAX = 4;
-/** chatMem TTL(2026-10-26 用户裁定 60min):不活跃会话转录缓存剔除阈值 */
+/** chatMem TTL(60min):不活跃会话转录缓存剔除阈值 */
 const CHAT_MEM_TTL_MS = 3_600_000;
 
 /**
@@ -33,7 +33,7 @@ export function useAgentBuckets(): {
   const [agentActivitiesBySession, setAgentActivitiesBySession] = useState<Record<string, AgentActivities>>({});
   /** 子智能体桶 LRU 触碰序(上限 ACTS_LRU_MAX=8):最近使用的会话桶保留,久不用的淘汰——内存有界 */
   const actsLRURef = useRef<string[]>([]);
-  /** 2026-10-26 性能轮(规格三期设计 §3.7 App 级帧隔离落地):子智能体帧此前逐帧 setState——
+  /** 规格三期设计 §3.7 App 级帧隔离落地:子智能体帧此前逐帧 setState——
    *  每个子代理 token 都让整个 App(侧栏/页签/主面对照)以 token 帧率重渲,「有子智能体的会话
    *  更卡」主因。fold 聚攒 100ms trailing 合并上抛(批量合帧 30ms 窗内的多帧归并为一次
    *  setState);LRU 触碰即时(ref 零渲染面)。活动页签延迟 100ms 视觉无感 */
@@ -97,7 +97,7 @@ export function useChatMemory(isRunning: (key: string) => boolean = () => false)
 } {
   const chatMemRef = useRef<Map<string, ChatState>>(new Map());
   const chatMemLRURef = useRef<string[]>([]);
-  /** 2026-10-26 三期:桶触时间(60min TTL,用户裁定)——不活跃会话剔除转录缓存,重进走尾窗
+  /** 三期:桶触时间(60min TTL)——不活跃会话剔除转录缓存,重进走尾窗
    *  快照(权威路径代价近零);运行中会话豁免(活跃流不值得省,剔了反添重播种抖动) */
   const chatMemTouchRef = useRef<Map<string, number>>(new Map());
   const chatMemGet = useCallback((key: string): ChatState | undefined => {
@@ -148,7 +148,7 @@ export function useChatMemory(isRunning: (key: string) => boolean = () => false)
  *  board/delegation 不走此路(快照携带+attach seedShadow 既有可靠链),避免与播种窗交叉。
  *  refs 先声明、水合单点经 bindShadowHydration 后置绑定——解「水合需连接实例、装配需截流
  *  refs」的环(原 AppShell refs 前置+impl 后置同构) */
-/** 分片水合代次(2026-11-18 切换卡顿):大档 subagent 行全量同步 fold 一次 ~1s 长任务(实测
+/** 分片水合代次(切换卡顿):大档 subagent 行全量同步 fold 一次 ~1s 长任务(实测
  *  切到/切入后 300–430ms 处 1005–1144ms)——按时间片让出主线程;新水合/重置自增使旧分片自弃 */
 let shadowHydrateGen = 0;
 

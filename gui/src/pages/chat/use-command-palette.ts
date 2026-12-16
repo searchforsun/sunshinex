@@ -15,7 +15,7 @@ interface CmdData {
   freeText?: string[];
 }
 
-/** 技能行数据（2026-11-05 用户裁定：技能回归 / 触发面板——插入引用行，非命令派发；
+/** 技能行数据（技能回归 / 触发面板——插入引用行，非命令派发；
  *  三源合并去重同 + 面板技能区口径） */
 export interface SkillRow {
   id: string;
@@ -30,7 +30,7 @@ export function skillLeaf(id: string): string {
   return i < 0 ? id : id.slice(i + 1);
 }
 
-/** 技能面板行 → 实体 chip 引用（插入面单点，2026-12-15 用户实测「同技能两面插入出 brainstorming·2
+/** 技能面板行 → 实体 chip 引用（插入面单点，「同技能两面插入出 brainstorming·2
  *  消歧尾巴」根修）：id 恒全名（空间技能 `空间:叶`、扁平技能原样）、label 恒裸名叶（用户面零前缀）
  *  ——各面（/ 面板、+ 面板、编辑卡、欢迎页、群聊、侧聊）同形铸造，同技能复用同一 chip token；
  *  此前 side-chat/欢迎页散写裸 id、label 形状漂移，同技能被判异实体触发 mintEntityToken 的 ·N 改名 */
@@ -39,7 +39,7 @@ export function skillEntityRef(item: CmdItem): { kind: 'skill' | 'cmd'; id: stri
   return { kind: 'skill', id: item.space !== undefined ? `${item.space}:${item.name}` : item.name, label: item.name };
 }
 
-/** /commands 装载窗(2026-11-24 用户实测「发 / 系统命令不立即生效/显示」根修面):模块级缓存 +
+/** /commands 装载窗(「发 / 系统命令不立即生效/显示」根修面):模块级缓存 +
  *  在途 Promise 单点。接力窗竞态:新会话首条 /命令 在 Chat 挂载即提交,此刻 /commands 多半还在
  *  途——cmdData=null 曾被门控当「非命令」静默降级纯文本(/plan 当年修过硬编码旁路,其余命令全中招)。
  *  缓存让换座/接力窗零等待命中;在途 Promise 供提交侧「清单未达就等它落定再判」 */
@@ -56,7 +56,7 @@ export function useCommandPalette(
   cmdActive: number;
   setCmdActive: React.Dispatch<React.SetStateAction<number>>;
   skills: SkillRow[];
-  /** 技能行现拉(2026-11-07 用户实测「+ 能实时加出来,/ 不实时」根修):装载原挂载只跑一次,
+  /** 技能行现拉(「+ 能实时加出来,/ 不实时」根修):装载原挂载只跑一次,
    *  运行中新装技能不上 / 面板——消费侧在 / 面板弹出时调用(与 + 面板每次现拉同口径) */
   reloadSkills: () => void;
   /** /commands 在途/已决 Promise(getter 恒稳):提交侧门控在清单未达时 await 它(见上注) */
@@ -91,7 +91,7 @@ export function useCommandPalette(
       if (cmdReady === p) cmdReady = null; // 卸载清在途标记,防旧 promise 冒充新 conn 的决议
     };
   }, [conn]);
-  /** 技能行(2026-11-05):GET /settings/skills 三源去重合并(与 + 面板技能区同款投影);
+  /** 技能行:GET /settings/skills 三源去重合并(与 + 面板技能区同款投影);
    *  失败静默空列(面板仅少技能组,不拖垮命令清单) */
   const reloadSkills = useCallback((): void => {
     if (typeof conn.skillsGroups !== 'function') return; // 桩面缺法即空技能行(+面板同款守卫)
@@ -102,7 +102,7 @@ export function useCommandPalette(
         const rows: SkillRow[] = [];
         for (const g of r.groups) {
           for (const s of g.skills) {
-            if (s.disabled === true) continue; // 停用技能(2026-11-07 加载开关)不进出牌候选
+            if (s.disabled === true) continue; // 停用技能(加载开关)不进出牌候选
             if (seen.has(s.id)) continue;
             seen.add(s.id);
             const space = g.source === 'plugin' && g.project !== undefined ? g.project : undefined;
@@ -123,7 +123,7 @@ export function useCommandPalette(
   return { cmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady };
 }
 
-/** slash 面板令牌清单(2026-11-05 用户二次裁定:行中 / 也要弹——仅技能池,行首=命令+技能;
+/** slash 面板令牌清单(行中 / 也要弹——仅技能池,行首=命令+技能;
  *  kind='skill',G14.213 纯文本语义:Enter 有参=普通发送落软引用,不回命令通道;点击/Tab=
  *  补全 `/id `)。命令在前技能在后,各自按命中位排序;无匹配=空(面板自动关) */
 export function slashItemsFor(

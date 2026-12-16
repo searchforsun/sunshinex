@@ -50,7 +50,7 @@ class BingProvider implements WebSearchProvider {
   }
 }
 
-/** Bing 网页版 Provider（cn.bing.com HTML 刮取,无 key;2026-11-01 用户环境 DDG 被网关拦实测超时,
+/** Bing 网页版 Provider（cn.bing.com HTML 刮取,无 key;DDG 被网关拦超时,
  *  cn.bing.com 实测 200 可达）。解析 li.b_algo → h2>a(href,title) + 首个 <p> 摘要;结构漂移返回空列表
  *  （表达「无结果」,不误报失败——与 DDG 解析器同纪律） */
 class BingHtmlProvider implements WebSearchProvider {
@@ -82,7 +82,7 @@ export function parseBingHtml(html: string, count: number): WebSearchHit[] {
   return hits;
 }
 
-/** 按环境装配（2026-11-01 用户裁定「缺省配通的路径,不要过度兜底」):缺省 bing-html(国内可达),
+/** 按环境装配（「缺省配通的路径,不要过度兜底」):缺省 bing-html(国内可达),
  *  SUNSHINEX_WEBSEARCH_PROVIDER=duckduckgo/bing 显式切换;SUNSHINEX_WEBSEARCH_ENDPOINT 自托管权威 */
 export function resolveWebSearchProvider(): WebSearchProvider {
   // Provider 与 guard 同源消费 SUNSHINEX_WEBSEARCH_ENDPOINT 覆盖：判界主机与实际抓取主机必须一致

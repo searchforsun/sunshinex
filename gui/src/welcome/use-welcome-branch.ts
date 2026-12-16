@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import type { WelcomeComposerConn } from './welcome-conn';
 
-/** 欢迎页分支选择簇(2026-11-10 用户裁定改宗「选择不切换」):git 目录拉分支清单+占用清单;
+/** 欢迎页分支选择簇(「选择不切换」):git 目录拉分支清单+占用清单;
  *  菜单点选/新建只改**选中态**(发送时统一落地——非隔离=确认后主工作区切换,隔离=worktree 签出),
  *  新建分支=仅 `git branch` 不切换;被其他 worktree 签出的分支禁用+「已签出」标记。
  *  实际切换/签出的冲突校验在发送时 daemon 实测兜底(菜单清单可能过期)。 */
@@ -12,7 +12,7 @@ export function useWelcomeBranch(conn: WelcomeComposerConn, picked: string, isDe
   const [selectedBranch, setSelectedBranch] = useState('');
   const [creating, setCreating] = useState(false);
   const branchRef = useRef<HTMLDivElement | null>(null);
-  /** 应答代际号(2026-11-19 用户实测「默认工作区没有 git 却有分支残留」):切项目瞬间旧项目的
+  /** 应答代际号(「默认工作区没有 git 却有分支残留」):切项目瞬间旧项目的
    *  gitBranches 应答可能晚到,把刚清空的 gitBr 又写回来——非 git 的默认工作区于是残留上个项目
    *  的分支/隔离 pill。每次请求/清空递增代际,应答回来代际不符即丢弃 */
   const reqRef = useRef(0);
@@ -66,7 +66,7 @@ export function useWelcomeBranch(conn: WelcomeComposerConn, picked: string, isDe
       .catch((err: unknown) => setHint(`${t('Create branch failed', '创建分支失败')}: ${err instanceof Error ? err.message : String(err)}`))
       .finally(() => setCreating(false));
   };
-  /** 拉取远程分支到本地(2026-11-13 用户裁定「分支弹窗支持 fetch 按钮」):daemon fetch --all --prune
+  /** 拉取远程分支到本地(「分支弹窗支持 fetch 按钮」):daemon fetch --all --prune
    *  + 仅远程分支建本地跟踪分支,清单回源;返回新建数(弹层提示「拉取 N 个」),失败抛错由弹层提示行回显 */
   const fetchRemote = async (): Promise<{ fetched: string[]; warning?: string }> => {
     if (picked === '' || isDefaultPicked) return { fetched: [] };

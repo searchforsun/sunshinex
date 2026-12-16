@@ -1,4 +1,4 @@
-/** ink Output 画布宽护盾（2026-09-30 真机「RangeError: Invalid string length」终修）：
+/** ink Output 画布宽护盾（真机「RangeError: Invalid string length」终修）：
  *  ink renderer 的两张画布（主画布宽=终端宽；static 画布宽=staticNode 内容驱动 getComputedWidth()）
  *  在子树宽度异常（超长无空格行/yoga 布局 NaN）时进 `' '.repeat(异常值)`——负数/NaN/超 512MB 即
  *  RangeError 整进程退出（真机两轮实锤）。护盾在 Output 原型层自愈：宽度越界（非正/非有限/>4K）

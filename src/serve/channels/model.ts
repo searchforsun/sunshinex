@@ -21,7 +21,7 @@ export interface Binding {
   /** 聊天形态（spec §9.3 单聊/群聊标）：首绑定时自入站消息取，聊天信息条单聊/群聊标消费；
    *  绑定元数据，/new 重绑保留语义同 lockedUserId/rootOverride */
   chatKind?: 'direct' | 'group';
-  /** 聊天名称（2026-11-24 用户裁定「hover 显示聊天名称,单聊=聊天人名称,群聊=群聊名称」）：
+  /** 聊天名称（「hover 显示聊天名称,单聊=聊天人名称,群聊=群聊名称」）：
    *  首绑定时自入站取（chatTitle 优先,单聊回落发送者姓名），绑定元数据 /new 重绑保留同 chatKind;
    *  侧栏悬浮卡显示面（handlers 行透出） */
   chatTitle?: string;
@@ -35,7 +35,7 @@ export interface InboundMessage {
   userId: string;
   /** 发送者展示名（平台昵称），缺省回退 userId */
   userDisplay?: string;
-  /** 聊天名称（2026-11-24 用户裁定「hover 显示聊天名称」）：群聊=群名（聊天信息 API）,单聊=
+  /** 聊天名称（「hover 显示聊天名称」）：群聊=群名（聊天信息 API）,单聊=
    *  对方名;平台尽力富化,缺席由调用方回落（单聊回落发送者姓名） */
   chatTitle?: string;
   msgId: string;
@@ -48,7 +48,7 @@ export interface InboundMessage {
 export interface OutboundMessage {
   text: string;
   markdown?: boolean;
-  /** 定向提及（2026-11-22 用户裁定：@ 人是群聊语义，单聊回执式回复天然指向本人不加 @）——
+  /** 定向提及（@ 人是群聊语义，单聊回执式回复天然指向本人不加 @）——
    *  引擎按 lastSender.chatKind==='group' 注入，适配器按平台语法渲染（feishu `<at>` 标签
    *  服务端渲人名）；caps.mention!==true 的适配器由引擎退化为文本前缀 @<display> */
   mention?: { userId: string; display?: string };

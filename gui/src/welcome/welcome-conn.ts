@@ -26,16 +26,16 @@ export interface WelcomeComposerConn {
   gitCheckout(root: string, branch: string, create?: boolean): Promise<void>;
   gitCommitCheckout?(root: string, branch: string, create?: boolean, message?: string): Promise<void>;
   gitBranchCreate(root: string, branch: string): Promise<void>;
-  /** 拉取远程分支到本地(2026-11-13 分支弹窗 fetch 按钮) */
+  /** 拉取远程分支到本地(分支弹窗 fetch 按钮) */
   gitFetchRemote(root: string): Promise<{ fetched: string[] }>;
-  /** 切换代价面(2026-11-10):numstat 汇总+未提交改动数与 ±行数;missing=目标分支不存在 */
+  /** 切换代价面:numstat 汇总+未提交改动数与 ±行数;missing=目标分支不存在 */
   branchDiffStat?(root: string, branch: string): Promise<{ files: number; added: number; deleted: number; dirty: number; dirtyAdded: number; dirtyDeleted: number; missing: boolean }>;
   /** + 附加面板数据源(G12 三轮;文件区需会话——欢迎页不传 sessionId 不渲染) */
   commands(): Promise<{ commands: string[]; descriptions: Record<string, string>; supported: string[] }>;
   skillsGroups(root?: string): Promise<{
     groups: Array<{ source: string; project?: string; skills: Array<{ id: string; name?: string; description?: string; disabled?: boolean }> }>;
   }>;
-  /** $/# 引用面板数据源(2026-11-05;可选——旧测试桩/降级面缺名即面板不渲染,守卫口径同 onConfigChanged?) */
+  /** $/# 引用面板数据源(可选——旧测试桩/降级面缺名即面板不渲染,守卫口径同 onConfigChanged?) */
   agentsView?(root?: string): Promise<{ builtins: Array<{ role: string; name: string }>; view: { entries: Array<{ id: string; name: string; shadowed?: boolean }>; warnings: string[] } }>;
   teamsView?(root?: string): Promise<{ view: { entries: Array<{ id: string; name: string; shadowed?: boolean }>; warnings: string[] } }>;
   tree(sessionId: string, path?: string): Promise<{ entries: Array<{ name: string; kind: 'dir' | 'file' }>; truncated?: boolean }>;
@@ -44,7 +44,7 @@ export interface WelcomeComposerConn {
     keys: Array<{ key: string; value: string | null }>;
     providers: { choices: Array<{ id: string; model: string; effort?: string }> };
   }>;
-  /** 桌面语音输入转写(2026-12-05,可选——旧测试桩缺名=桌面引擎不可用守卫):录音→daemon 代理转写 */
+  /** 桌面语音输入转写(可选——旧测试桩缺名=桌面引擎不可用守卫):录音→daemon 代理转写 */
   transcribeAudio?(body: { audio: string; mime: string }): Promise<{ text: string }>;
   /** G14.121 工作区文件索引(@ 文件面板;posix 相对路径+mtime 倒序=最近改动优先);
    *  dirs=尾斜杠目录清单(@面板滤出文件夹;旧 daemon 无此字段 → undefined) */

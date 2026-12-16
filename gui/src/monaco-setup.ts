@@ -43,7 +43,7 @@ function defineSxTheme(p: Palette): void {
 }
 
 /** sx-<配色 id> 主题定义（幂等）+ worker 环境（非浏览器环境跳过） */
-let appliedMonacoTheme = ''; // 全局重主题去重单点(2026-11-13 用户实测「切主题回正文卡」):setTheme 是
+let appliedMonacoTheme = ''; // 全局重主题去重单点(「切主题回正文卡」):setTheme 是
 // monaco 全局操作且不因同名短路——hook、@monaco-editor/react 的 theme prop 每编辑器实例各调一次
 // =N 次全编辑器重主题。ensureMonaco 在此包一层同值短路,全部调用方(含编辑器 prop 路径)一并收敛
 function ensureMonaco(): void {
@@ -79,7 +79,7 @@ export function useSxTheme(): string {
   return theme;
 }
 
-/** UI 面编辑器主题 hook（2026-12-15 用户裁定「设置页的摘除去吧」）：设置页 JSON 编辑器随
+/** UI 面编辑器主题 hook（「设置页的摘除去吧」）：设置页 JSON 编辑器随
  *  当前界面配色（currentPalette），不折「暗色代码」偏好——亮色主题下恒浅底,与设置面同灰；
  *  代码类视图（Files/DiffPanel）仍走 useSxTheme 暗色代码面。主题定义全集 PALETTES 恒注册。 */
 export function useSxSurfaceTheme(): string {

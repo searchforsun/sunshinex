@@ -1,4 +1,4 @@
-/** TUI catalog 命令族共享件（D87 收敛，2026-11-23 续轮四）：原 agents/teams/plugins/mcp 四份
+/** TUI catalog 命令族共享件（D87 收敛）：原 agents/teams/plugins/mcp 四份
  *  readListing 逐字四胞胎（仅错误文案名词漂移，teams 版注释自称「镜像 commands-agents」）、
  *  agents runAgentWrite 与 plugins 内联写面 try/catch 同构、五文件八处 idle 前置守卫同构——
  *  文案名词/命令名经参数注入，装配串逐字保真（commands-mcp/teams.test 正则钉零漂移）。

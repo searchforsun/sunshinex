@@ -9,7 +9,7 @@ import { TwoPartLabel } from '../project-picker/ProjectSelect';
  * 行集装载（懒加载三族）在 use-schedule-targets 钩。
  */
 
-/** 指令落点三类（2026-11-21 用户裁定）：项目=按工作区建新会话（原行为不动）；
+/** 指令落点三类：项目=按工作区建新会话（原行为不动）；
  *  SUNX/通道=发给已有会话（选择器只选不改，不透新建入口）。 */
 export const TARGET_OPTIONS: ReadonlyArray<{ id: ScheduleTargetKind; en: string; zh: string }> = [
   { id: 'project', en: 'Project', zh: '项目' },
@@ -25,11 +25,11 @@ export interface TargetOpt {
   readonly groupId?: string;
   /** 通道行：平台标识（保存快照消费） */
   readonly platform?: string;
-  /** 行前图标（通道=平台图标如飞书；SUNX=冠标；2026-11-21 用户裁定） */
+  /** 行前图标（通道=平台图标如飞书；SUNX=冠标） */
   readonly icon?: ComponentType<{ size?: number; strokeWidth?: number; className?: string }> | LucideIcon;
 }
 
-/** 项目落点的指定会话快照（2026-12-07）：编辑态回填 job.targetJournalId，新建任务='' */
+/** 项目落点的指定会话快照：编辑态回填 job.targetJournalId，新建任务='' */
 export function targetProjJidOf(job?: ScheduleJobView): string {
   return job?.target === 'project' ? (job.targetJournalId ?? '') : '';
 }
@@ -51,7 +51,7 @@ export function TargetPickPop({
   readonly onQuery: (v: string) => void;
   readonly rows: readonly TargetOpt[];
   readonly empty: string;
-  /** 当前选中 id（2026-12-07 用户裁定「会话下拉要显示哪一个被选中」）：行加 active 高亮 */
+  /** 当前选中 id（「会话下拉要显示哪一个被选中」）：行加 active 高亮 */
   readonly pickedId?: string;
   readonly onPick: (id: string) => void;
 }): JSX.Element {
@@ -72,7 +72,7 @@ export function TargetPickPop({
           <button key={r.id} type="button" role="menuitem" className={`sx-menuitem${pickedId !== undefined && r.id === pickedId ? ' active' : ''}`} onClick={() => onPick(r.id)}>
             {Icon !== undefined && <Icon size={16} strokeWidth={1.75} aria-hidden="true" />}
             <span className="sx-schedule-target-opt">
-              {/* 一主一副(2026-12-07 用户裁定):标题含 ' · '=主 · 副拆段显形(副段小/暗) */}
+              {/* 一主一副:标题含 ' · '=主 · 副拆段显形(副段小/暗) */}
               <span className="sx-schedule-target-opt-title"><TwoPartLabel text={r.title} /></span>
               {r.sub !== undefined && r.sub !== '' && <span className="sx-schedule-target-opt-sub">{r.sub}</span>}
             </span>

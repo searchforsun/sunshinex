@@ -39,7 +39,7 @@ export function useGroupTokenGuards(deps: {
     ...groupMentionTokenSpans(text, memberNames),
   ], [memberNames]);
   const composingRef = useRef(false);
-  /** IME 组字范围（2026-11-28 五轮移植）：三拍回抛,高亮层把与范围交叠的 chip 压平为普通段 */
+  /** IME 组字范围（移植）：三拍回抛,高亮层把与范围交叠的 chip 压平为普通段 */
   const [compRange, setCompRange] = useState<{ start: number; end: number } | null>(null);
   const compRangeRef = useRef<{ start: number; end: number } | null>(null);
   const onCompositionRange = useCallback((r: { start: number; end: number } | null): void => {
@@ -99,7 +99,7 @@ export function useGroupTokenGuards(deps: {
   return { guardSpans, composingRef, compRange, onCompositionRange, onBeforeInputGuard, onPasteGuard, onCompositionGuard, onCompositionEndGuard, onSelectGuard };
 }
 
-/** keydown token 原子性前奏（2026-11-28 五轮移植主对话 G14.212/213）：字符键/IME 不可落 token
+/** keydown token 原子性前奏（移植主对话 G14.212/213）：字符键/IME 不可落 token
  *  中间（阻止+钉尾）；←→ 单击跨整个 token（尾→头/头→尾,有选区原生移动）；组合结束兜底复位；
  *  退格/删除在 token 内整删。返回 true=事件已消费（宿主直接 return）。 */
 export function groupTokenKeydownPrologue(

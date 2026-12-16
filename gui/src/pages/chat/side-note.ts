@@ -1,4 +1,4 @@
-/** 辅助会话 fork 注入说明(2026-11-06 用户裁定「fork 时给模型加说明,但不进用户气泡」):
+/** 辅助会话 fork 注入说明(「fork 时给模型加说明,但不进用户气泡」):
  *  首条播种把说明前缀拼进首条用户消息(模型上下文可见),渲染侧(sideChat)经 stripSideNote
  *  剥离——上下文与显示分离,说明恒不渲染成气泡正文(重启重放同径,前缀确定性可剥) */
 const SIDE_NOTE_HEAD = '[Side chat] The context above is forked from main chat session "';

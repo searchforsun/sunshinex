@@ -18,7 +18,7 @@ export function useAskCursor(count: number): { idx: number; setIdx: Dispatch<Set
   return { idx, setIdx, cur };
 }
 
-/** ‹N/M› 分页控件（2026-11-28 十一轮/九轮裁定形态）：单题宿主自行决定渲染与否（AskDock 只在
+/** ‹N/M› 分页控件：单题宿主自行决定渲染与否（AskDock 只在
  *  多题出;群页恒出,disableSingle 时单题置灰钮） */
 export function AskPager(props: {
   readonly count: number;

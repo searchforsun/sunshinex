@@ -3,14 +3,14 @@ import { t } from '../../i18n';
 import { theme } from '../theme';
 import { displayWidth, elideByWidth } from '../text-band';
 
-/** 纵向命令面板单行（2026-09-30 对标 Claude Code）：cmd 含 / 前缀；kind 区分内置与技能（技能排序由调用方给定） */
+/** 纵向命令面板单行（对标 Claude Code）：cmd 含 / 前缀；kind 区分内置与技能（技能排序由调用方给定） */
 export interface SlashMenuEntry {
   cmd: string;
   description: string;
   kind: 'builtin' | 'skill';
 }
 
-/** 菜单可见行数上限（用户裁决 2026-09-30：最多 20 条）：矮终端经调用方随视口收缩传入更小值 */
+/** 菜单可见行数上限（最多 20 条）：矮终端经调用方随视口收缩传入更小值 */
 export const SLASH_MENU_MAX_ROWS = 20;
 
 /** 选区驱动可视窗口（对标 BrowseList 每页翻页口径）：光标行恒可见，跨页随光标平移 */

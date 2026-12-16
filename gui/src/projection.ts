@@ -71,7 +71,7 @@ export type BgTaskRow = {
   /** 任务名(exec 的 purpose);缺省显示回落 label */
   title?: string;
   status: string;
-  /** 取消类型(2026-11-16 用户裁定;仅 stopped 行):manual/agent/cascade/interrupt */
+  /** 取消类型(仅 stopped 行):manual/agent/cascade/interrupt */
   stopReason?: string;
   startedAt: number;
   endedAt?: number;

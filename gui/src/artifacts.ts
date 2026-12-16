@@ -1,4 +1,4 @@
-/** 产物共享面（2026-11-12 spec §3.2;2026-11-14 kind 化改宗——内核登记点 src/types.ts Artifact,
+/** 产物共享面（2026-11-12 spec §3.2;kind 化改宗——内核登记点 src/types.ts Artifact,
  *  gui 侧同形局部声明不引,惯例同 ChangeFile）：file/url/command 三类判别 + 类目标签 */
 
 export type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';
@@ -49,7 +49,7 @@ export function artifactKindLabel(a: Artifact): string {
   return `${KIND_LABELS[ext]} · ${ext.toUpperCase()}`;
 }
 
-/** 卡面第一行:原始名称(2026-11-14 用户裁定「展示原本的名称」——网址=完整地址,命令=完整命令,
+/** 卡面第一行:原始名称(「展示原本的名称」——网址=完整地址,命令=完整命令,
  *  file=文件基名;声明 title 不再抢占首行) */
 export function artifactTitleOf(a: Artifact): string {
   if (a.kind === 'url') return a.url;

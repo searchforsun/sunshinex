@@ -1,7 +1,7 @@
 import * as crypto from 'crypto';
 import { CodedToolError } from '../tools';
 
-/** edit 先读守卫（2026-10-31 用户裁定「一批编辑先读源码再编辑,加守卫」）：read 工具记录快照、
+/** edit 先读守卫（「一批编辑先读源码再编辑,加守卫」）：read 工具记录快照、
  *  edit 工具校验——目标文件未读过即拒（NOT_READ）、读过但磁盘内容已变即拒（STALE_READ）。
  *  edit 字面匹配对文件当前态,凭记忆构造 old_string 是 not-found 空转主因;守卫把「先读后改」
  *  从工具描述规程升级为执行器硬闸。

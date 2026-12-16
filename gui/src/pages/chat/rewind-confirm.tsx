@@ -3,7 +3,7 @@ import type { RestorePlan } from '../../connection';
 import { t } from '../../i18n';
 import { ModalShell } from '../../components/modal-shell';
 
-/** 回退二次确认弹窗(2026-11-05):取消 / 回退会话 / 回退会话和文件。挂 body——转录行在 content-visibility
+/** 回退二次确认弹窗:取消 / 回退会话 / 回退会话和文件。挂 body——转录行在 content-visibility
  *  容器内,fixed 遮罩会被裁。文件清单为空或拉取失败时「和文件」置灰(没有可回退的记录) */
 export function TurnConfirmDialog({ resend, loadPlan, onCancel, onConfirm }: {
   /** true=编辑重发(回退后发送编辑文本);false=回到此轮(纯回退) */
@@ -71,7 +71,7 @@ export function TurnConfirmDialog({ resend, loadPlan, onCancel, onConfirm }: {
       </div>
       <div className="sx-turn-confirm-actions">
         <button type="button" disabled={busy} onClick={cancel}>{t('Cancel', '取消')}</button>
-        {/* 2026-11-06 用户裁定:确认/继续钮=反色实心(.primary),取消=同色系 ghost */}
+        {/* 确认/继续钮=反色实心(.primary),取消=同色系 ghost */}
         <button type="button" className="primary" disabled={busy} onClick={() => confirm(false)}>{t('Rewind session', '回退会话')}</button>
         <button type="button" className="primary" disabled={busy || files === null || files.length === 0} onClick={() => confirm(true)}>{t('Rewind session and files', '回退会话和文件')}</button>
       </div>

@@ -42,7 +42,7 @@ export function diffPreImageForOn(rt: SessionRuntime, relPath: string): { abs: s
   return { abs, entry: last };
 }
 
-/** 按 callId 直取捕获（2026-11-11 每刀独立快照,/diff 面消费）：先内存清单（在座会话零 IO）,
+/** 按 callId 直取捕获（每刀独立快照,/diff 面消费）：先内存清单（在座会话零 IO）,
  *  未命中扫 journal snapshots 行（重启后清单空=唯一可达面;落盘条目自带 callId 回标字段）。
  *  每刀快照互不覆盖——同路径第 N 刀取回的就是第 N 刀自己的前后像 */
 export function snapshotByCallOn(rt: SessionRuntime, callId: string): { abs: string; entry: SnapshotEntry } | undefined {
@@ -107,7 +107,7 @@ export function turnChangeForOn(rt: SessionRuntime, run: number, relPath: string
   return hit;
 }
 
-/** 产物库聚合（2026-11-12 spec §6.2;2026-11-14 kind 化:key=artifactKey）：内存当轮面 + journal 落档面合并，跨 run
+/** 产物库聚合（2026-11-12 spec §6.2;kind 化:key=artifactKey）：内存当轮面 + journal 落档面合并，跨 run
  *  去重保留最新 run（库语义），runSeq 倒序；含子 run（journal 全量扫） */
 export function artifactsAggregatedOn(rt: SessionRuntime): { items: AggregatedArtifact[] } {
   const rows: AggregatedArtifact[] = [];

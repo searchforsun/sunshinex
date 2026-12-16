@@ -1,4 +1,4 @@
-/** 注册工作区根清单（channels /workspace 命令候选面,2026-11-24 用户裁定「加切换工作区」）：
+/** 注册工作区根清单（channels /workspace 命令候选面,「加切换工作区」）：
  *  扫 projectsRoot 下各 `<slug>/data` 有档者,workspace.json 反解真 root（GET /workspaces 同源
  *  口径——handleWorkspaces 全行版在 workspace-handlers.ts,本文件只取可 attach 的 root 列,独立
  *  小件零 HTTP 依赖,router 经 engine 缺省装配消费）。隐藏档（侧栏「移除」的工作区,机器级视图

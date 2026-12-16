@@ -1,4 +1,4 @@
-/** Web 标签纯元数据(2026-10-26 二期分包拆层):registry 同步层(title/resolveKey)消费——
+/** Web 标签纯元数据(二期分包拆层):registry 同步层(title/resolveKey)消费——
  *  WebTab 体整体 lazy 化后,纯函数不随 chunk 走(同步可用,零依赖倒挂) */
 
 /** url 规范化:去首尾空白;无 :// 前缀(无 scheme)补 https:// */
