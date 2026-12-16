@@ -148,5 +148,5 @@ sunshinex --mode=acceptEdits   # 权限模式（read-only / acceptEdits / full-a
 | `docs/REPO-MAP.md` | 仓库目录地图（全树逐目录职责） |
 | `MANUAL.md` | 使用手册（CLI + TUI：命令、快捷键、权限模式、配置全表） |
 | `MANUAL-GUI.md` | GUI 使用手册（桌面壳/浏览器） |
-| `AGENTS.md` | AI 协作规范（完整目录结构 / 编码规范 / 架构约定） |
+| `AGENTS.md` | AI 协作规范（目录主干树+全树指针 docs/REPO-MAP.md / 编码规范 / 架构约定） |
 | `CLAUDE.md` | 一行垫片（@AGENTS.md；兼容仅认 CLAUDE.md 的环境） |

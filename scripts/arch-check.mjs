@@ -90,7 +90,7 @@ for (const file of [...srcFiles(), ...guiFiles()]) {
 // —— R3 提示词面动态源（§10：前置段字节冻结，动态值由消费点调用时注入）——
 const R3_PATTERNS = [/new Date\(/, /Date\.now\(/, /Math\.random\(/, /toISOString\(/];
 for (const file of srcFiles()) {
-  if (!rel(file).startsWith('src/harness/prompts/')) continue;
+    if (!rel(file).startsWith('src/harness/prompts/') && !rel(file).startsWith('src/harness/context/')) continue;
   const lines = fs.readFileSync(file, 'utf8').split('\n');
   lines.forEach((line, i) => {
     if (!isCodeLine(line)) return;

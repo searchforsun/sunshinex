@@ -90,6 +90,14 @@ test('R3 判别力锚: 提示词面动态源即红', () => {
   });
 });
 
+test('R3 判别力锚: 上下文组装面动态源即红', () => {
+  withFixture({ 'src/harness/context/x.ts': 'export const ts = (): string => new Date().toISOString();\n' }, (root) => {
+    const r = run(root);
+    assert.notEqual(r.status, 0);
+    assert.match(r.out, /\[R3\]/);
+  });
+});
+
 test('R4 判别力锚: spawn shell:true 即红', () => {
   withFixture(
     { 'src/a.ts': "import { spawn } from 'node:child_process';\nspawn('cmd', ['x'], { shell: true });\n" },
