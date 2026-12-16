@@ -238,10 +238,15 @@ export const ToolSegBlock = memo(function ToolSegBlock({
   /** 聚合头锚定 toggle（用户裁定「上侧不动、下侧向上吸附」）：记点击时头钮视口位，展开/收合后
    *  逐帧把头钮差值回钉到滚动容器——头在动画区上方，布局本身不动它，动的只有贴底跟随的
    *  scrollTop 写入（同渲染的贴底 effect）与原生滚动锚定；窗口内挂起贴底（dataset 旗）+逐帧
-   *  回钉即稳。窗口后旗自摘，贴底语义交还 onScroll 距底判定（锚定后不再贴底=放手，正解） */
+   *  回钉即稳。窗口后旗自摘，贴底语义交还 onScroll 距底判定（锚定后不再贴底=放手，正解）。
+   *  贴底态分流（2026-12-16 用户报障「多个折叠时展开闪一下后被输入框盖住」；§12 铁律 3
+   *  「贴底场景动画期逐帧钉底」）：距底 ≤4（onScroll 重贴阈值同口径）=运行中页脚聚合头——
+   *  头锚定在此形态会把成员向下长到折叠线以下（被 composer 截住=图3 形），锚定窗后无归底
+   *  信号即闪跳+截断。此态改派 sx-row-toggle（use-chat-scroll 既有 450ms 逐帧钉底，覆盖
+   *  grid 0fr→1fr 过渡全程）——底缘钉住，成员向上生长入视口（图2 形），与思考/工具单行
+   *  展开同款；阅读位（非贴底）头锚定契约不动 */
   const toggleGroup = (gkey: string, headEl: HTMLButtonElement): void => {
     const container = headEl.closest<HTMLElement>('.chat');
-    const before = headEl.getBoundingClientRect().top;
     setExpanded((s) => {
       const next = new Set(s);
       if (next.has(gkey)) next.delete(gkey);
@@ -249,6 +254,12 @@ export const ToolSegBlock = memo(function ToolSegBlock({
       return next;
     });
     if (container === null) return;
+    const dist = container.scrollHeight - container.scrollTop - container.clientHeight;
+    if (dist <= 4) {
+      window.dispatchEvent(new Event('sx-row-toggle'));
+      return;
+    }
+    const before = headEl.getBoundingClientRect().top;
     container.dataset.groupAnchor = '1';
     anchorContainerRef.current = container;
     const t0 = Date.now();

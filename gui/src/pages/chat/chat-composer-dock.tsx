@@ -194,6 +194,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
           setInput={setInput}
           setImages={setPendingImages}
           entryTexts={entryTexts}
+          editBlocked={input.trim() !== '' || pendingImages.length > 0}
         />
       )}
       {!atBottom && (
