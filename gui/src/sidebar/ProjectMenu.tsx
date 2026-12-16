@@ -39,7 +39,7 @@ import { comboParts } from '../shortcuts/registry';
 import type { ShortcutId } from '../shortcuts/registry';
 
 
-/** 手机档鉴权完成事件（2026-12-01 连接过程门）：App 门内同步步派发——本组件监听整组重拉左栏
+/** 手机档鉴权完成事件（连接过程门）：App 门内同步步派发——本组件监听整组重拉左栏
  *  数据（?tk= 进入期挂载首拉抢在 cookie 落定前 401 的自愈缝；字符串常量导出供 App 同名派发，
  *  两面同源单一出处） */
 export const AUTH_RESTORED_EVENT = 'sx-auth-restored';
@@ -50,7 +50,7 @@ export const AUTH_RESTORED_EVENT = 'sx-auth-restored';
  * 组列表(GET /workspaces):组头(chevron+Folder+slug+会话数)点击展开惰拉 GET /sessions?root=
  * (slug 守卫照搬 Home——openSlugRef 过期应答丢弃);root 缺场历史组禁用不可展开;组内「+」
  * 回欢迎页预选该项目(审批模式由欢迎页选择器承载,G10-C16);会话行 Attach 两步(newSession 装配壳
- * → attach 播种)→ onOpenSession(sessionId, root)。Projects 分区头「+」开「创建项目」弹窗(公共项目组件 Task B1,2026-12-06——设备下拉/源文件夹三臂/create+rename 补链全在弹窗内);品牌行查找钮开项目/会话搜索面板 + 30s 定时自动刷新(G10-C13);
+ * → attach 播种)→ onOpenSession(sessionId, root)。Projects 分区头「+」开「创建项目」弹窗(公共项目组件 Task B1——设备下拉/源文件夹三臂/create+rename 补链全在弹窗内);品牌行查找钮开项目/会话搜索面板 + 30s 定时自动刷新(G10-C13);
  * Home 的 modal-overlay 结构原样)。activeRoot 组自动展开(T5 App 壳传当前活动工作区;自动加开自己,不关其他已开组)。
  * 样式用 app.css T1 的 sx- 类 + Home 既有测试钩子类(workspace-、ws-、session- 前缀与
  * attach、no-root,零 e2e 迁移);唯一内联样式为组行锚定(mode 弹层定位面)与 chevron 旋转。
@@ -65,17 +65,17 @@ export interface ProjectMenuConn {
   recentSessions(): Promise<Array<SessionRow & { root: string; slug: string }>>;
   /** GET /sunx/sessions(sunx P3 Task 3 数据源改向):sunx 域容器全域枚举——SUNX 过滤组数据源单点 */
   sunxSessions(): Promise<SessionRow[]>;
-  /** GET /sunx/groups（2026-11-26 群组规格）：群列表（默认群/成员数/lastMessageAt）；
+  /** GET /sunx/groups（群组规格）：群列表（默认群/成员数/lastMessageAt）；
    *  旧测试桩缺名=降级平铺（合成默认群，不阻塞既有侧栏） */
   sunxGroups?(): Promise<SunxGroupRow[]>;
   /** POST /sunx/groups（新群组弹窗/创建弹窗行内新建）：旧测试桩缺名=入口不渲染 */
   createSunxGroup?(name: string): Promise<{ ok: true; group: { id: string; name: string } }>;
-  /** GET /channels/sessions(2026-11-21 channels Task 13):通道域容器全域枚举——侧栏「通道」
+  /** GET /channels/sessions(channels Task 13):通道域容器全域枚举——侧栏「通道」
    *  组数据源(可选声明同 schedules? 先例:旧测试桩缺名=组不渲染,App 实传整只 Connection) */
   channelSessions?(): Promise<SessionRow[]>;
   /** GET /settings/channels(channels Task 12):通道配置读面——平台图标按 SessionRow.channel 反查 */
   settingsChannels?(): Promise<{ channels: import('../connection-api').ChannelConfigMsg[]; warnings: string[] }>;
-  /** GET /schedules(2026-11-21 搜索分类扩展):定时任务清单供聚合搜索按类型检索;
+  /** GET /schedules(搜索分类扩展):定时任务清单供聚合搜索按类型检索;
    *  旧桩缺名=不出「定时任务」分类(App 传整只 Connection 运行时满足) */
   schedules?(): Promise<{ jobs: ScheduleJobView[] }>;
   /** POST /sunx/attach(sunx P3 Task 3):journalId 直寻址重开 sunx 实例——SUNX 组条目点击链 */
@@ -89,7 +89,7 @@ export interface ProjectMenuConn {
   sunxTemplates(root?: string): Promise<{ entries: SunxTemplateEntry[]; warnings: string[] }>;
   /** 建项目(G10-C11):原生选择器确认后注册/创建工作区;remote=远程注册(T7,创建项目弹窗入列) */
   createWorkspace(body: { name?: string; path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
-  /** 工作区显示名别名(2026-12-06 rename 面;创建项目弹窗非 basename 名补链)。可选(旧测试桩缺名
+  /** 工作区显示名别名(rename 面;创建项目弹窗非 basename 名补链)。可选(旧测试桩缺名
    *  =弹窗内跳过补链;App 实传整只 Connection 运行时满足) */
   renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
   /** 远程主机清单/目录浏览/SSH 表单写面(公共项目组件 Task B1 创建项目弹窗设备下拉;可选声明同
@@ -98,12 +98,12 @@ export interface ProjectMenuConn {
   remoteDirpicker?(host: string, path?: string): Promise<{ path: string; parent: string; dirs: string[] }>;
   remoteHostCreate?(input: import('../connection-types').RemoteHostInput): Promise<{ ok: true; host: import('../connection-types').RemoteHost }>;
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
-  /** 移除工作区(2026-10-23):仅摘出侧栏,数据保留;重新 create 即原地加回 */
+  /** 移除工作区:仅摘出侧栏,数据保留;重新 create 即原地加回 */
   hideWorkspace(slug: string, deleteSessions?: boolean): Promise<void>;
-  /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」;
+  /** 项目引用面(「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」;
    *  ProjectSelect 行菜单删除项数据源;缺席=删除项降级隐藏) */
   workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>;
-  /** 2026-10-24 用户裁定:会话行 hover tooltip 分支信息(source=gitBranches.current) */
+  /** 会话行 hover tooltip 分支信息(source=gitBranches.current) */
   gitBranches(root: string): Promise<{ current: string; branches: string[] }>;
   /** attach:daemon 可能收编同 journal 在座会话(运行中刷新恢复)——返回**实际** sessionId */
   attach(sessionId: string, journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
@@ -115,14 +115,14 @@ export interface ProjectMenuConn {
   renameSession(id: string, title: string): Promise<{ ok: true; title: string }>;
   /** T6 归档/撤销(Connection 结构化子集):侧栏行归档钮落库面(归档行由服务端列表滤除) */
   archiveSession(id: string, archived: boolean): Promise<void>;
-  /** 置顶档(2026-10-21 GUI 专属,GET/PUT /app/pins;userConfigDir/gui/pins.json)。kind=sunx 形态
+  /** 置顶档(GUI 专属,GET/PUT /app/pins;userConfigDir/gui/pins.json)。kind=sunx 形态
    *  快照(sunx P2 Task 7 徽标透传;服务端 PUT 同键闭合透传,老钉缺省) */
   appPins(): Promise<{ pins: Array<{ id: string; root: string; title?: string; updatedAt?: number; kind?: string }> }>;
   saveAppPins(pins: Array<{ id: string; root: string; title?: string; updatedAt?: number; kind?: string }>): Promise<void>;
-  /** 已读档(2026-10-23,GET/PUT /app/seen;userConfigDir/gui/seen.json,已读/未读态落底层) */
+  /** 已读档(GET/PUT /app/seen;userConfigDir/gui/seen.json,已读/未读态落底层) */
   appSeen(): Promise<{ seen: Record<string, number> }>;
   saveAppSeen(seen: Record<string, number>): Promise<void>;
-  /** config-changed 帧订阅(2026-11-11 用户实测「输入框添加项目,左侧菜单不同步」根修):
+  /** config-changed 帧订阅(「输入框添加项目,左侧菜单不同步」根修):
    *  daemon /workspace/create afterCreate 必广播(幂等登记同拍)——侧栏订阅即回源,欢迎页/
    *  他窗建的项目免切页即显。可选(旧测试桩缺名不订阅,守卫同 use-config-changed 先例) */
   onConfigChanged?(cb: (f: { resource: string }) => void): () => void;
@@ -139,16 +139,16 @@ interface ProjectMenuProps {
   readonly activeRoot: string; // '' = 无(其所属组自动展开)
   /** G14.16 标题统一流联动:rename 落盘后 App bump——变化即重拉 recentSessions(侧栏即时同名) */
   readonly recentVersion?: number;
-  /** 置顶档单源(2026-11-07 置顶卡顿根修:状态上提 App,顶栏/侧栏共享乐观态,点击零往返) */
+  /** 置顶档单源(置顶卡顿根修:状态上提 App,顶栏/侧栏共享乐观态,点击零往返) */
   readonly pins?: PinEntry[];
   readonly persistPins?: (next: PinEntry[]) => void;
   /** G14.52 活动会话运行态(App 本地权威,model-start 置位/done·error 复位):圆点亮熄以此为准 */
   readonly runningIds?: ReadonlySet<string>;
   readonly onOpenSession: (sessionId: string, root: string, journalId?: string, kind?: string) => void;
-  /** 本运行已打开会话直达(2026-11-18 冷进入提速):命中=App 侧直接复用在座运行时打开(零
+  /** 本运行已打开会话直达(冷进入提速):命中=App 侧直接复用在座运行时打开(零
    *  newSession/attach 往返——实测 attach 198ms);未命中返回 false 走既有两步链 */
   readonly onOpenLiveSeat?: (journalId: string) => boolean;
-  /** 冷开过渡面(2026-12-02 用户反馈「切换会话 3-5s,航向卡了,先切会话再加载」):未命中在座表时
+  /** 冷开过渡面(「切换会话 3-5s,航向卡了,先切会话再加载」):未命中在座表时
    *  先发本回调(宿主关抽屉+主区盖平滑面),attach 后台落定由 onOpenSession 接位;失败发
    *  onOpenFailed(宿主清面+toast——抽屉已收,行内错误不可见)。可选=独立测试装配零破坏 */
   readonly onOpenPending?: (journalId: string, root: string) => void;
@@ -163,11 +163,11 @@ interface ProjectMenuProps {
   readonly exposeHidden?: boolean;
   /** 手机远程控制当前是否已连接（真则底栏手机图标呈绿色线条） */
   readonly exposeConnected?: boolean;
-  /** 定时任务主区页(2026-11-20):入口在「新建 Sunx」下方(可选——未配时钮不渲染) */
+  /** 定时任务主区页:入口在「新建 Sunx」下方(可选——未配时钮不渲染) */
   readonly onOpenSchedules?: () => void;
-  /** 定时任务搜索跳转(2026-11-21):开任务页并定位到指定任务卡;未配时搜索不出该分类 */
+  /** 定时任务搜索跳转:开任务页并定位到指定任务卡;未配时搜索不出该分类 */
   readonly onOpenSchedule?: (id: string) => void;
-  /** 设置项搜索跳转(2026-11-21):开设置面板并滚到行锚;未配时搜索不出设置分类 */
+  /** 设置项搜索跳转:开设置面板并滚到行锚;未配时搜索不出设置分类 */
   readonly onOpenSettingsItem?: (pane: string, row?: string) => void;
   /** 操作类快捷项(宿主注入:菜单/页面动作从搜索框直达) */
   readonly searchActions?: readonly SearchAction[];
@@ -175,23 +175,23 @@ interface ProjectMenuProps {
   readonly onNewChat: () => void;
   /** 项目行「+」:回欢迎页并预选该项目(G10-C16;审批模式由欢迎页选择器承载,旧 auto/manual 直进面退役) */
   readonly onComposeIn: (root: string) => void;
-  /** 组头目录钮(2026-10-23 用户裁定):开当前会话/项目第一会话的目录页签(宿主解析会话+开页签) */
+  /** 组头目录钮:开当前会话/项目第一会话的目录页签(宿主解析会话+开页签) */
   readonly onOpenDirectory: (root: string) => void;
-  /** 群聊页（2026-11-26 群组规格）：当前打开的群（群行高亮）+ 群行「进入群聊」入口 */
+  /** 群聊页（群组规格）：当前打开的群（群行高亮）+ 群行「进入群聊」入口 */
   readonly activeSunxGroupId?: string;
   readonly onOpenSunxGroupChat?: (groupId: string) => void;
-  /** 2026-10-27 用户裁定:目录树入左菜单视图层——App 持状态(openProjectDirectory 落值),
+  /** 目录树入左菜单视图层——App 持状态(openProjectDirectory 落值),
    *  视图=返回+DirectoryTab 复用;文件行点击经 onOpenFileFromTree 开右侧文件标签 */
   /** locate=相对目录(posix /),打开后 DirectoryTab 逐层展开定位 */
   readonly dirView?: { readonly root: string; readonly sessionId: string; readonly locate?: string } | null;
   readonly onCloseDirView?: () => void;
   readonly onOpenFileFromTree?: (path: string, root: string) => void;
-  /** 2026-10-24 用户裁定:菜单头收起钮(PanelLeft,搜索钮右侧)=宿主收起菜单(抽屉/关闭态由宿主管) */
+  /** 菜单头收起钮(PanelLeft,搜索钮右侧)=宿主收起菜单(抽屉/关闭态由宿主管) */
   readonly onCollapse?: () => void;
-  /** 2026-10-25 应用级导航(前进/后退)控制面(全局史):菜单开着时钮对驻菜单头(用户裁定——
-   *  菜单存在=菜单里承载,收起才回落顶栏/欢迎浮出簇);缺省不渲染(独立装配面免配) */
+  /** 应用级导航(前进/后退)控制面(全局史):菜单开着时钮对驻菜单头(菜单存在=菜单里承载,
+   *  收起才回落顶栏/欢迎浮出簇);缺省不渲染(独立装配面免配) */
   readonly nav?: NavControls;
-  /** 收起过渡中(2026-11-18 用户裁定「展开和关闭要平滑」):宿主在关闭后保留挂载 200ms,根节点挂
+  /** 收起过渡中(「展开和关闭要平滑」):宿主在关闭后保留挂载 200ms,根节点挂
    *  sx-closing 把宽度收到 0 让过渡跑完再卸载;打开时由 sx-panel-in keyframe 入场 */
   readonly closing?: boolean;
   /** 左栏是否处于浮窗抽屉态：打开新建 Sunx / 新建群组 / 搜索等弹窗时立即隐藏左浮窗，关闭弹窗后收起抽屉 */
@@ -200,13 +200,13 @@ interface ProjectMenuProps {
 
 /** 相对时间:G8e-T2 抽共享 ui-util(与 SettingsForm 同款逻辑本地复制收敛) */
 
-/** runningIds 缺省空集(2026-11-16 流畅轮:模块级单例——内联 `new Set()` 每渲染换身份击穿 memo 分区) */
+/** runningIds 缺省空集(模块级单例——内联 `new Set()` 每渲染换身份击穿 memo 分区) */
 const EMPTY_RUNNING: ReadonlySet<string> = new Set();
 
 /** 项目主页外开地址（菜单底栏 GitHub 图标单点；仓库迁移只改此处） */
 const PROJECT_HOME_URL = 'https://github.com/searchforsun/sunshinex';
 
-/** 菜单动作键位角标(2026-11-25 快捷键注册表轮):注册表生效档渲染(用户改键即时跟随;
+/** 菜单动作键位角标:注册表生效档渲染(用户改键即时跟随;
  *  与设置·快捷键页同源零漂移),单枚紧凑徽标('Ctrl+Shift+O');未绑/已清除不渲染(免死角标) */
 function MenuKbd(props: { readonly id: ShortcutId }): JSX.Element | null {
   const keys = useShortcutKeys(props.id);
@@ -236,10 +236,10 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   } = useMenuData(conn, refreshGroupsRef, setListError);
   /** 最近显形簇(开合/逐步显形)收口 use-menu-sections(D62 批J) */
   const { recentsOpen, recentLimit, toggleRecents, recentsShowMore, recentsCollapse } = useMenuRecentsDisplay(recents);
-  /** 「创建项目」弹窗(公共项目组件 Task B1,2026-12-06):「添加工作区」入口公共化——浏览器态
+  /** 「创建项目」弹窗(公共项目组件 Task B1):「添加工作区」入口公共化——浏览器态
    *  目录浏览并入弹窗内嵌浏览面板(DirPicker 本体仍服务 NewSunxDialog/欢迎页/ScheduleConfig) */
   const [createOpen, setCreateOpen] = useState(false);
-  /** 「新建 Sunx」弹窗(sunx P1 Task 6;2026-11-15 用户实测反馈「怎么没有对应入口」:入口提为
+  /** 「新建 Sunx」弹窗(sunx P1 Task 6;「怎么没有对应入口」:入口提为
    *  顶部快捷区行——与「新对话」主钮真同级(RECENTS 头簇的小钮用户看不见);成功后不走欢迎页,
    *  直接 openSession 打开新会话) */
   const [sunxOpen, setSunxOpen] = useState(false);
@@ -253,7 +253,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   /** 组内「+」的 mode 弹层挂哪组(slug;null = 收) */
   /** 分区折叠(G10-C18):PROJECTS/RECENTS 分区头可折叠(平滑过渡) */
   const [projectsOpen, setProjectsOpen] = useState(true);
-  // G14.2xx 组内会话默认收窄(2026-11-18 多组同开):「显示更多」按组独立(slug → 全量),
+  // G14.2xx 组内会话默认收窄(多组同开):「显示更多」按组独立(slug → 全量),
   // 收起该组即复位;旧单布尔是全侧栏一份,多组同开下会互相串档
   const [showAllBySlug, setShowAllBySlug] = useState<Record<string, boolean>>({});
   /** 查找面板簇(开合/查询词/聚合会话集/定时任务)收口 use-menu-search(D62 批J) */
@@ -279,18 +279,18 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
 
   /** 归档区簇(开合/聚合行/装载)收口 use-menu-sections(D62 批J) */
   const { archiveOpen, setArchiveOpen, archivedRows, loadArchived, openArchivedWithReload, exitArchiveView } = useMenuArchive(conn);
-  /** 归档层作用域(2026-11-16 用户裁定「归档 Sunx 不能和归档会话混为一谈」;2026-11-22 用户裁定
-   *  「通道归档和 sunx 一样单独归档,不和普通会话一起」):SUNX 组头入口='sunx' 专域(标题「归档
+  /** 归档层作用域(「归档 Sunx 不能和归档会话混为一谈」;「通道归档和 sunx 一样单独归档,
+   *  不和普通会话一起」):SUNX 组头入口='sunx' 专域(标题「归档
    *  Sunx」+行只显 sunx);通道组头入口='channel' 专域(「归档通道」+行只显 channel);项目组头
    *  入口='session'(原通用层,sunx/channel 行滤除) */
   const [archiveScope, setArchiveScope] = useState<'session' | 'sunx' | 'channel'>('session');
   /** SUNX 组行集(域枚举拉取收口 use-menu-sunx,D62 批J);reloadSunx=新建成功链即时重拉 nonce */
   const sunxRows = useMenuSunx(conn, rows, sunxReload);
   /** 「通道」组行集(channels Task 13,spec §9.1;域枚举拉取收口 use-menu-channels):空容器=组整块不渲染(组内自守卫);
-   *  recentVersion+channelReload 作重拉 nonce(2026-11-22 根修:通道会话 IM 侧外来创建,rows 引用不动它——run 起跑
+   *  recentVersion+channelReload 作重拉 nonce(根修:通道会话 IM 侧外来创建,rows 引用不动它——run 起跑
    *  bump/归档动作链 bump 即时重拉,内置 30s tick 兜底) */
   const { rows: channelRows, cfgs: channelCfgs } = useMenuChannels(conn, rows, recentVersion + channelReload);
-  /** 手机档鉴权完成整组重拉（2026-12-01 连接过程门）：?tk= 进入期本组件挂载即拉，抢在 exchange
+  /** 手机档鉴权完成整组重拉（连接过程门）：?tk= 进入期本组件挂载即拉，抢在 exchange
    *  cookie 落定前全部 401——分组/最近会话/SUNX/通道全空且无人重试（30s 轮询才自愈，用户见
    *  「左栏还是 401」）。App 门内同步步派发 AUTH_RESTORED_EVENT，此处整组重拉（loadWorkspaces
    *  同入口=30s 轮询路径；sunx/群/通道经各自 reload nonce 即时缝；事件驱动免新 prop 穿 memo 壳） */
@@ -331,8 +331,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
 
   useEffect(() => {
     loadWorkspaces();
-    loadArchived(); // 2026-10-23 置顶组滤除已归档钉:归档集与钉档同拍重拉
-    loadSeen(); // 2026-10-23 已读/未读态落底层:与钉档同拍重拉(顶栏标记为未读经 recentVersion bump 驱动)
+    loadArchived(); // 置顶组滤除已归档钉:归档集与钉档同拍重拉
+    loadSeen(); // 已读/未读态落底层:与钉档同拍重拉(顶栏标记为未读经 recentVersion bump 驱动)
   }, [loadWorkspaces, loadArchived, loadSeen, recentVersion]); // G14.52:run 起跑经 App recentVersion bump 驱动刷新(liveSessionId 圆点跟手);branchByRoot 走 ref(风暴根修)
 
   /** 组开合单点(集合同步写 ref:惰拉守卫/异步刷新须已见新集) */
@@ -346,8 +346,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     setOpenSlugs(next);
   }, []);
 
-  /** 移除工作区(2026-10-23):conn.hideWorkspace 落库后刷新清单;若它正展开即收(多组同开只收自己)。
-   *  数据保留——重新「添加工作区」即原地加回。2026-12-08 用户裁定「移除弹窗二选」:
+  /** 移除工作区:conn.hideWorkspace 落库后刷新清单;若它正展开即收(多组同开只收自己)。
+   *  数据保留——重新「添加工作区」即原地加回。「移除弹窗二选」:
    *  deleteSessions=true 连带清该项目全部会话档(可重加,会话数据已清) */
   const removeWorkspace = useCallback((slug: string, deleteSessions?: boolean): void => {
     conn.hideWorkspace(slug, deleteSessions).then(
@@ -373,13 +373,13 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       conn.sessionsOf(root).then(
         (list) => {
           if (!openSlugsRef.current.has(slug)) return;
-          // 2026-11-16 流畅轮:浅等守卫(同 loadWorkspaces——recentVersion bump/30s 重拉内容未变零重渲)
+          // 浅等守卫(同 loadWorkspaces——recentVersion bump/30s 重拉内容未变零重渲)
           setSessionsBySlug((prev) => {
             const before = prev[slug];
             if (before !== undefined && before !== null && listShallowEqual(before, list)) return prev;
             return { ...prev, [slug]: list };
           });
-          // 树会话行分支缓存补拉(2026-11-11):隔离会话 sr.root=工作树路径,悬浮卡分支按真根取
+          // 树会话行分支缓存补拉:隔离会话 sr.root=工作树路径,悬浮卡分支按真根取
           for (const r of list) {
             const rt = r.root;
             if (rt === undefined || rt === '' || branchByRootRef.current[rt] !== undefined) continue;
@@ -389,13 +389,13 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             );
           }
         },
-        () => undefined, // 静默:导航面错误行退役(2026-12-07 用户裁定),SWR 旧数据保留,下轮重拉自愈
+        () => undefined, // 静默:导航面错误行退役,SWR 旧数据保留,下轮重拉自愈
       );
     },
     [conn],
   );
 
-  /** 展开组:展开即惰拉 sessionsOf(root);多组可同开(2026-11-18 用户裁定——不再收上一组) */
+  /** 展开组:展开即惰拉 sessionsOf(root);多组可同开(不再收上一组) */
   const expandGroup = useCallback(
     (row: WorkspaceRow): void => {
       if (row.root === undefined) return;
@@ -442,7 +442,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recentVersion 即刷新信号;rows/openSlugsRef 取现值
   }, [recentVersion]);
 
-  /** 归档联动即时缝(2026-11-24 用户实测「顶栏归档后没有和菜单中按钮一样生效」):归档发起面
+  /** 归档联动即时缝(「顶栏归档后没有和菜单中按钮一样生效」):归档发起面
    *  不止侧栏行(会话顶栏 ⋯ 归档 Sunx/归档会话等)——archiveSession 落库成功即广播
    *  SESSION_ARCHIVE_CHANGED_EVENT,此处对齐 archiveRow 的重拉链:域枚举 nonce(sunx/channel
    *  行集与 rows 解耦,浅等守卫下 bumpRecent 的 loadWorkspaces 内容未变不换引用=域组/归档层
@@ -460,12 +460,12 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
 
   /** Attach 两步(daemon 形态对齐,Home 照搬):newSession(root) 装配壳 → attach(sessionId,
    *  journalId) 播种恢复 → onOpenSession(sessionId, root);失败行内报错,busy 防双发。
-   *  2026-11-16 流畅轮:useCallback+busyRef(memo 分区判等面;busy 读 ref 免依赖抖动) */
+   *  useCallback+busyRef(memo 分区判等面;busy 读 ref 免依赖抖动) */
   const busyRef = useRef(busy);
   busyRef.current = busy;
   const attachJournal = useCallback((root: string, journalId: string, journalUpdatedAt?: number): void => {
     if (busyRef.current) return;
-    // 2026-11-18 直达快路径:本运行已打开过的会话(daemon 在座、运行时 id 有效)直接复用——省
+    // 直达快路径:本运行已打开过的会话(daemon 在座、运行时 id 有效)直接复用——省
     // newSession+attach 两次往返(实测 attach 198ms,是冷进入「卡一下才到」的主延迟)
     if (onOpenLiveSeat?.(journalId) === true) {
       markSeen(journalId, journalUpdatedAt ?? Date.now());
@@ -483,7 +483,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           setBusy(false);
           markSeen(journalId, journalUpdatedAt ?? Date.now());
           markJournal(sessionId, journalId);
-          onOpenSession(sessionId, realRoot, journalId, kind); // journalId=滚动位存档稳定键;root=attach 归位真根;kind=应答形态(2026-11-17 首帧欢迎面)
+          onOpenSession(sessionId, realRoot, journalId, kind); // journalId=滚动位存档稳定键;root=attach 归位真根;kind=应答形态(首帧欢迎面)
           loadWorkspaces(); // 点会话即刷新(G10-C13:计数/最近区即时更新)
         },
         (err: unknown) => {
@@ -525,7 +525,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         loadWorkspaces();
         loadArchived();
         reloadOpenGroups();
-        reloadChannel(); // 通道组行即时归位/出列(域枚举 nonce 即时缝,2026-11-22 项目式布局)
+        reloadChannel(); // 通道组行即时归位/出列(域枚举 nonce 即时缝,项目式布局)
         reloadSunx(); // sunx 组行对称即时缝(归档 Sunx 专域行集同源 /sunx/sessions)
       }, (err: unknown) => setActionError(errText(err)));
     },
@@ -545,7 +545,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     [conn, loadArchived, loadWorkspaces, reloadOpenGroups, reloadChannel, reloadSunx],
   );
 
-  /** 归档层行点击（2026-11-26 用户实测「归档的sunx无法打开吗？又没有删除」/session/sun-…/attach 400）：
+  /** 归档层行点击（「归档的sunx无法打开吗？又没有删除」/session/sun-…/attach 400）：
    *  归档 SUNX 专域行必须走 attachSunx 直寻址——standard newSession+attach 在 projects 区找不到域档
    *  （sunx 档在 ~/.sunshinex/sunx/<jid>/data）=400；通道/session 域沿用 attachJournal（行 root=域目录） */
   const openArchivedRow = useCallback((root: string, journalId: string, updatedAt?: number): void => {
@@ -572,7 +572,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     [conn, loadArchived, loadWorkspaces, persistPins, pins, reloadChannel, reloadSunx],
   );
   const archivedIds = useMemo(() => new Set((archivedRows ?? []).map((r) => r.id)), [archivedRows]);
-  /** 归档层行集按 scope 取源(2026-11-22 用户裁定「通道归档和 sunx 一样单独归档域」):sunx←
+  /** 归档层行集按 scope 取源(「通道归档和 sunx 一样单独归档域」):sunx←
    *  /sunx/sessions、channel←/channels/sessions(各专域枚举随列归档行,daemon.archive.test 钉死
    *  /sessions/archived 恒 projects 区);行形对齐 ArchivedRow(archivedAt 缺席以 updatedAt 代——
    *  呈现层只用 updatedAt;rootLabel=来源展示名,通道=应用名,免 domainSlug 长名) */
@@ -640,10 +640,10 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
    *  链路打开新会话(回调用经 App 装配——抽屉态自动收抽屉,同 attach 行为) */
   const openCreatedSunx = (sessionId: string, root: string): void => {
     loadWorkspaces();
-    reloadSunx(); // 新实例即时入组(2026-11-16 用户实测;不等 30s tick/手动切换)
-    onOpenSession(sessionId, root, undefined, 'sunx'); // 新建链恒 sunx(2026-11-17 首帧定欢迎面)
+    reloadSunx(); // 新实例即时入组(不等 30s tick/手动切换)
+    onOpenSession(sessionId, root, undefined, 'sunx'); // 新建链恒 sunx(首帧定欢迎面)
   };
-  /** 分区回调簇(2026-11-16 流畅轮:useCallback 恒稳——五 memo 分区的判等面,内联箭头每渲染
+  /** 分区回调簇(useCallback 恒稳——五 memo 分区的判等面,内联箭头每渲染
    *  换新即全分区每帧重渲) */
   const toggleProjects = useCallback((): void => setProjectsOpen((v) => !v), []);
   const groupShowMore = useCallback((slug: string): void => {
@@ -654,7 +654,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     setSunxOpen(true);
   }, []);
 
-  /** 侧栏动作接全局键面(2026-11-25 快捷键注册表轮:键面匹配在集中分发器,此处只接动作 bus;
+  /** 侧栏动作接全局键面(键面匹配在集中分发器,此处只接动作 bus;
    *  处理器回 true=已消费分发器才拦截)。可选回调未配(独立测试装配面)回 false 放行不拦。
    *  菜单收起态本组件卸载=键面随收(与钮同生命周期,可接受) */
   useEffect(() => {
@@ -693,7 +693,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   }, [onNewChat, onOpenSchedules, onOpenSettings, onOpenSettingsItem, openNewSunxDialog]);
 
   /** 浮窗抽屉态打开新建 Sunx / 新建群组 / 搜索 / 目录选择弹窗时自动隐去左浮窗，关闭弹窗后收起抽屉。
-   *  2026-12-02 用户裁定「点击新的弹窗页面都关闭菜单栏」:隐簇必须在**关闭弹窗的同一帧**就保持住——
+   *  「点击新的弹窗页面都关闭菜单栏」:隐簇必须在**关闭弹窗的同一帧**就保持住——
    *  若等 effect 里再设抑制态,收起前会先画出一帧可见抽屉(用户实测「侧栏闪一下」)。改为一开即锁
    *  modalUsedRef(渲染期判定,永不主动清):抽屉收起即卸载,下次打开自然是新实例;弹窗在座与
    *  收起动画全程 visibility:hidden,不再闪 */
@@ -711,10 +711,10 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     <nav className={`sx-menu${props.closing === true ? ' sx-closing' : ''}${hideForModal ? ' sx-menu-behind-modal' : ''}`} aria-label="projects">
       <header className="sx-menu-head" data-drag-band>
         <span className="sx-brand">Sunshinex</span>
-        {/* 2026-10-25 前进/后退(全局导航史):品牌右侧左聚(浏览器/IDE 惯例位);菜单收起时
+        {/* 前进/后退(全局导航史):品牌右侧左聚(浏览器/IDE 惯例位);菜单收起时
             由顶栏/欢迎浮出簇接管(宿主 ChatTopbar/Welcome 簇,单点不双显) */}
         {props.nav !== undefined && <NavButtons nav={props.nav} />}
-        {/* 2026-10-24 拖拽重构:头部窗拖拽把手=本空白带(品牌字与收起钮的 space-between 空隙,
+        {/* 拖拽重构:头部窗拖拽把手=本空白带(品牌字与收起钮的 space-between 空隙,
             margin 安全边两侧避让)——空白带与收起钮几何互斥两全(zoom 下按容器整体拖拽会吞钮) */}
         <div className="sx-menu-head-drag" data-drag-band aria-hidden="true" />
         {/* 收起钮=原面板展开图标镜像(PanelLeft),菜单头右上;顶栏 [|] 与之互斥不双显。 */}
@@ -723,7 +723,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         </button>
       </header>
       {dirView !== undefined && dirView !== null && onCloseDirView !== undefined ? (
-        /* 2026-10-27 用户裁定:目录视图的返回钮占「新对话」位(同款样式槽),根路径文字不显 */
+        /* 目录视图的返回钮占「新对话」位(同款样式槽),根路径文字不显 */
         <button type="button" className="sx-new-chat" aria-label="back to menu" onClick={onCloseDirView}>
           <ArrowLeft size={16} strokeWidth={1.75} />
           <span>{t('Back', '返回')}</span>
@@ -740,7 +740,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           <MenuKbd id="app.newChat" />
         </button>
       )}
-      {/* 「新建 Sunx」入口与「新对话」真同级(2026-11-15 用户实测反馈;入口只留这一处,RECENTS
+      {/* 「新建 Sunx」入口与「新对话」真同级(入口只留这一处,RECENTS
           头簇保留看板钮)。dirView 态随「新对话/搜索」同隐藏 */}
       {dirView === undefined || dirView === null || onCloseDirView === undefined ? (<button
         type="button"
@@ -752,7 +752,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         <span>{t('New Sunx', '新建 Sunx')}</span>
         <MenuKbd id="app.newSunx" />
       </button>) : null}
-      {/* 定时任务主区页入口(2026-11-20):「新建 Sunx」下方、「搜索」上方;dirView 态随同隐藏 */}
+      {/* 定时任务主区页入口:「新建 Sunx」下方、「搜索」上方;dirView 态随同隐藏 */}
       {onOpenSchedules !== undefined && (dirView === undefined || dirView === null || onCloseDirView === undefined) ? (
         <button
           type="button"
@@ -765,7 +765,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           <MenuKbd id="app.schedules" />
         </button>
       ) : null}
-      {/* 2026-10-24 用户裁定:搜索升级「新对话」同级项(图标+文字;原头部小钮退役) */}
+      {/* 搜索升级「新对话」同级项(图标+文字;原头部小钮退役) */}
       {dirView === undefined || dirView === null || onCloseDirView === undefined ? (<button
         type="button"
         className="sx-new-chat"
@@ -798,11 +798,11 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           onOpenSettingsItem={onOpenSettingsItem}
         />
       )}
-            {/* 2026-10-27 目录视图层(用户裁定:目录树从右侧栏挪入左菜单,参考 ZCode):返回+树复用
+            {/* 目录视图层(目录树从右侧栏挪入左菜单,参考 ZCode):返回+树复用
           DirectoryTab(会话寻址 tree API,sessionId 由 App ensureSession 落值)。整替滚动区内容 */}
       {dirView !== undefined && dirView !== null && onCloseDirView !== undefined ? (
         <div className="sx-dirview">
-          {/* 2026-10-29 用户裁定「去掉项目路径行,下面整体上移」:dirview-root 行整行退役——
+          {/* 「去掉项目路径行,下面整体上移」:dirview-root 行整行退役——
               工作区名仍在树头行(tree-head-name,FlUppercase)不失项目上下文 */}
           <div className="sx-dirview-body">
             <DirectoryTab
@@ -824,9 +824,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       <>
       {/* G14.9:单一滚动区装 PROJECTS + RECENTS;footer 贴底 */}
       <div className="sx-side-scroll" ref={sideScrollRef}>
-        {/* 置顶组(2026-10-21 用户裁定):「项目」上方,不支持折叠;无钉不渲染(PinnedSection 判空) */}
+        {/* 置顶组:「项目」上方,不支持折叠;无钉不渲染(PinnedSection 判空) */}
         {!archiveOpen && (
-        // SUNX 分组第一段(2026-11-15 用户裁定「SUNX 放在第一行」+「SUNX分组常驻」):空态「暂无Sunx」
+        // SUNX 分组第一段(「SUNX 放在第一行」+「SUNX分组常驻」):空态「暂无Sunx」
         // 归档层开启时不渲染(归档层整替语义)
         <SunxSection
           rows={sunxRows}
@@ -843,7 +843,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           onNewSunxInGroup={openNewSunxDialog}
           onOpenGroupChat={props.onOpenSunxGroupChat}
           onOpenArchive={() => {
-            setArchiveScope('sunx'); // 归档 Sunx 专域(标题/行过滤随域,2026-11-16 用户裁定)
+            setArchiveScope('sunx'); // 归档 Sunx 专域(标题/行过滤随域)
             loadArchived();
             setArchiveOpen(true);
           }}
@@ -864,13 +864,13 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           isUnseen={isUnseen}
           busy={busy}
           onAttach={attachJournal}
-          onArchiveRow={archiveRow} // 行内归档(2026-11-22 项目式布局裁定:通道会话行=项目会话行同款归档链)
+          onArchiveRow={archiveRow} // 行内归档(项目式布局:通道会话行=项目会话行同款归档链)
           onOpenArchive={() => {
-            setArchiveScope('channel'); // 归档通道专域(2026-11-22 用户裁定「和 sunx 一样单独归档」)
+            setArchiveScope('channel'); // 归档通道专域(「和 sunx 一样单独归档」)
             loadArchived();
             setArchiveOpen(true);
           }}
-          onOpenSettings={() => onOpenExpose?.()} // 行尾配置图标(反馈轮 2026-11-30 通道移到远程控制处):改开远程访问弹窗(通道列在座)——原跳设置通道页已撤
+          onOpenSettings={() => onOpenExpose?.()} // 行尾配置图标(通道移到远程控制处):改开远程访问弹窗(通道列在座)——原跳设置通道页已撤
           hostAddrById={hostAddrById}
           hostStateById={hostStateById}
           hostNameById={hostNameById}
@@ -899,7 +899,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           branchByRoot={branchByRoot}
           busy={busy}
           archiveMode={archiveOpen}
-          archiveScope={archiveScope} // 归档层标题随域(2026-11-16 用户裁定「归档 Sunx ≠ 归档会话」)
+          archiveScope={archiveScope} // 归档层标题随域(「归档 Sunx ≠ 归档会话」)
           onExitArchive={exitArchiveView}
           onAddWorkspace={addWorkspaceFromHead}
           actionError={actionError}
@@ -927,7 +927,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           pinnedIds={pinnedIds}
           onPinRow={pinSessionRow}
         />
-        {/* 归档层(2026-10-21 用户裁定):整替 Projects 列表体+Recents——无独立分组,组头 X 退出 */}
+        {/* 归档层:整替 Projects 列表体+Recents——无独立分组,组头 X 退出 */}
         {archiveOpen ? (
           <ArchiveSection
             rows={archiveRows}
@@ -998,7 +998,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       </>
       )}
       <footer className="sx-menu-foot">
-        {/* 项目 GitHub 入口（2026-12-01 用户裁定）：落原底栏左侧位（桌面与手机端均显示），点击外开仓库页 */}
+        {/* 项目 GitHub 入口：落原底栏左侧位（桌面与手机端均显示），点击外开仓库页 */}
         <button
           type="button"
           aria-label="GitHub"

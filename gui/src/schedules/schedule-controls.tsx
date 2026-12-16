@@ -53,7 +53,7 @@ export function TimeSelects({
   );
 }
 
-/** 月「几号」多选下拉（2026-12-07 用户裁定「显示成 1、3、4日，支持多选」）：sx-dd 语言——
+/** 月「几号」多选下拉（「显示成 1、3、4日，支持多选」）：sx-dd 语言——
  *  trigger 显示「1、3、4日」，弹层内 7 列 1-31 网格多选高亮（至少保留一天），点外/Esc 收起 */
 export function MonthDayGrid({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }): JSX.Element {
   const [open, setOpen] = useState(false);
@@ -188,7 +188,7 @@ export function WeekdaySelect({ value, onChange }: { value: number[]; onChange: 
 }
 
 
-/** 时分滚轮（2026-11-21 用户裁定「时分应该显示在右侧，就是滚轮」）：自绘纵向滚轮，
+/** 时分滚轮（「时分应该显示在右侧，就是滚轮」）：自绘纵向滚轮，
  *  项目自绘控件语言——非原生 select/input。滚动吸附到 28px 行，停稳后回写；点行直接选中；
  *  键盘 ↑/↓ 走一格。上下各留两行淡出，中间高亮带即当前值。 */
 function TimeWheel({
@@ -268,8 +268,8 @@ function TimeWheel({
   );
 }
 
-/** 截止时间选择（2026-11-20 用户裁定「调度行右侧加上截止时间；日期选择用本项目格式，不用原生」）：
- *  自绘月历 + 右侧时/分滚轮（2026-11-21 用户裁定）；trigger 恒在调度行右端（margin-left:auto）。
+/** 截止时间选择（「调度行右侧加上截止时间；日期选择用本项目格式，不用原生」）：
+ *  自绘月历 + 右侧时/分滚轮；trigger 恒在调度行右端（margin-left:auto）。
  *  无值=「无截止」，选日/改时刻即时回写 until；清空回 undefined。过去日期禁用，今天可选
  *  （时刻合法性由保存面兜底）。 */
 export function DeadlinePicker({ value, onChange }: { value: number | undefined; onChange: (v: number | undefined) => void }): JSX.Element {
@@ -344,7 +344,7 @@ export function DeadlinePicker({ value, onChange }: { value: number | undefined;
         <div className="sx-menu-pop sx-schedule-deadline-pop" role="dialog" aria-label={t('Deadline', '截止时间')}>
           <div className="sx-deadline-body">
             <div className="sx-deadline-cal">
-              {/* 月份切换收在左栏内（2026-11-21 用户裁定「<> 显示在左边对齐」） */}
+              {/* 月份切换收在左栏内（「<> 显示在左边对齐」） */}
               <div className="sx-deadline-head">
                 <button type="button" className="sx-iconbtn" aria-label={t('Previous month', '上个月')} onClick={() => setView((v) => (v.m === 0 ? { y: v.y - 1, m: 11 } : { y: v.y, m: v.m - 1 }))}>
                   <ChevronLeft size={16} strokeWidth={1.75} />
@@ -382,7 +382,7 @@ export function DeadlinePicker({ value, onChange }: { value: number | undefined;
               </div>
             </div>
             <div className="sx-deadline-time-col">
-              {/* 「无截止」与「时间」同列居中（2026-11-21 用户裁定）；表头行高对齐月历头 */}
+              {/* 「无截止」与「时间」同列居中；表头行高对齐月历头 */}
               <div className="sx-deadline-time-head">
                 <button type="button" className={`sx-deadline-clear${value === undefined ? ' is-active' : ''}`} onClick={() => onChange(undefined)}>
                   {t('No deadline', '无截止')}

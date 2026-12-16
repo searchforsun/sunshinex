@@ -1,5 +1,5 @@
 /**
- * SUNX 过滤组（2026-11-26 群组规格 §6）：SUNX 组头 → 群组行（二级）→ 实例行（三级）。
+ * SUNX 过滤组（群组规格 §6）：SUNX 组头 → 群组行（二级）→ 实例行（三级）。
  * 群行右侧「进入群聊」「在本群新建」；SUNX 组头「新建群组」（新建 Sunx 入口在顶部快捷区/群行）。
  * 纯渲染件：群/行/动作全部 props 注入；折叠态本组件自持并持久化。
  */
@@ -56,7 +56,7 @@ interface SunxSectionProps {
   /** 远程设备地址映射(hostId→档案 host 串;C3 hover 设备行数据源,ProjectMenu join 透传;
    *  可选——缺席设备行只显「远程工作区」通用标) */
   readonly hostAddrById?: Record<string, string>;
-  /** 主机连接状态 join 表(2026-12-07 用户裁定「hover 信息也显示连接状态」) */
+  /** 主机连接状态 join 表(「hover 信息也显示连接状态」) */
   readonly hostStateById?: Record<string, 'ready' | 'idle' | 'connecting' | 'error'>;
 }
 
@@ -92,7 +92,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
       base.push({ id, name, ...(file !== undefined && file !== '' ? { file } : {}), isDefault, members: [] });
     };
     if (groups !== null && groups.length > 0) {
-      // 默认群名显示层中文化（2026-11-28 七轮「每次重启后群聊名称怎么回到英文了」）：daemon
+      // 默认群名显示层中文化（「每次重启后群聊名称怎么回到英文了」）：daemon
       // 存档名为英文 'Default group',显示层按 isDefault 直接本地化（用户自定义改名不在此列）
       for (const g of groups) add(g.id, g.isDefault === true && (g.name === '默认群组' || g.name === 'Default group') ? t('Default group', '默认群组') : g.name, g.isDefault === true, g.file);
     } else {
@@ -111,7 +111,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
       if (sortMode === 'name') g.members.sort((a, b) => (a.title ?? a.id).localeCompare(b.title ?? b.id));
       else g.members.sort((a, b) => b.updatedAt - a.updatedAt);
     }
-    // 默认群组零成员即不渲染（2026-12-06 用户裁定「不要有默认群组的占位，不要有就兼容」）：
+    // 默认群组零成员即不渲染（「不要有默认群组的占位，不要有就兼容」）：
     // 默认群是虚拟桶（行 groupId 缺失=默认群），非用户新建的实体——空桶不再出组头+「暂无Sunx」
     // 占位；真实群组空态仍常驻。id 同判兜底合成路径（未知 gid 合成行 isDefault 未标记）。
     return base.filter((g) => !((g.isDefault === true || g.id === DEFAULT_GROUP_ID) && g.members.length === 0));
@@ -217,18 +217,18 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                   }}
                   onClick={() => toggleGroup(g.id)}
                 >
-                  {/* 群组图标占项目文件夹位（2026-11-26 用户裁定「群组名称左侧加上群组图标」「和其他分图标对齐」）:
+                  {/* 群组图标占项目文件夹位（「群组名称左侧加上群组图标」「和其他分图标对齐」）:
                       16px 与项目/通道组同尺寸，群名与项目名同左缘 */}
                   <span className="sx-ws-folder" aria-hidden="true">
                     <MessagesSquare size={16} strokeWidth={1.75} />
                   </span>
                   <span className="ws-slug sx-ws-name">{g.name}</span>
-                  {/* 展开指示贴群名右侧（2026-11-26 用户裁定「> 放在群组名称右侧，参考通道的显示」）:
+                  {/* 展开指示贴群名右侧（「> 放在群组名称右侧，参考通道的显示」）:
                       与通道组头同款 hover 显形、随开合旋转 */}
                   <ChevronRight size={14} strokeWidth={2} aria-hidden="true" className={`sx-side-chev${groupOpen ? ' open' : ''}`} />
                 </button>
                 {/* 行尾动作簇与通道组同款：计数 + 本群新建 Sunx + 进入群聊（hover 显形）。
-                    2026-11-27 用户裁定：两图标对调，最右侧群图标=永远打开群聊（不再 toggle 关闭）。 */}
+                    两图标对调，最右侧群图标=永远打开群聊（不再 toggle 关闭）。 */}
                 <span className="ws-row-actions">
                   <button
                     type="button"
@@ -280,9 +280,9 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                         key={sr.id}
                         rowId={sr.id}
                         label={label}
-                        /* 群组随卡（2026-11-28 五轮裁定「sunx hover 信息增加群组信息,群组图标+名称」） */
+                        /* 群组随卡（「sunx hover 信息增加群组信息,群组图标+名称」） */
                         info={{ runs: sr.runs, steps: sr.steps, createdAt: sr.createdAt, rootPath: sr.root, group: g.name,
-                          // 设备地址(C3,2026-12-06 用户裁定「hover 加所属设备 ip 用户」):远程 root 拆 hostId
+                          // 设备地址(C3,「hover 加所属设备 ip 用户」):远程 root 拆 hostId
                           // 查映射,缺席=设备行「远程工作区」通用标
                           ...(isRemoteRoot(sr.root ?? '') && (() => {
                             try {

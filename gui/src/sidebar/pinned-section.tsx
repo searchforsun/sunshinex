@@ -13,10 +13,10 @@ import {
   type EntityRef,
 } from '../components/entity-ref';
 
-/** 置顶会话分组(2026-10-21 用户裁定):「项目」上方常驻层,不支持折叠;无置顶会话不渲染
+/** 置顶会话分组:「项目」上方常驻层,不支持折叠;无置顶会话不渲染
  *  (宿主判空)。行=会话行同构:状态点(运行/未读)+标题+右槽[时间⇄归档](默认显时间,hover
  *  状态点位换取消置顶、右槽换归档钮;确认 morph 点外部取消);点击行经宿主 attachJournal 链
- *  正常打开。归档联动(2026-10-23 用户裁定,推翻 10-22「恒显所有钉」):已归档会话整行滤除
+ *  正常打开。归档联动:已归档会话整行滤除
  *  (archivedIds);右缘锚=工作区「新会话」钮:时间/归档右缘对齐(margin -8 对齐中心线)。纯渲染件。 */
 interface PinnedSectionProps {
   readonly pins: PinEntry[];
@@ -31,7 +31,7 @@ interface PinnedSectionProps {
   readonly onUnpin: (id: string) => void;
   /** 行尾归档(落库+宿主重拉;hover 槽确认 morph,点外部取消) */
   readonly onArchiveRow: (id: string, archived: boolean) => void;
-  /** 已归档钉 id 集(2026-10-23 用户裁定:已归档会话不显于置顶分组——整行滤除;
+  /** 已归档钉 id 集(已归档会话不显于置顶分组——整行滤除;
    *  解冻唯一出口=归档层/顶栏菜单) */
   readonly archivedIds?: ReadonlySet<string>;
   /** journal → daemon 运行标注(最近会话行 liveSessionId/awaiting 汇总):非当前会话的钉也显运行/待确认 */
@@ -39,12 +39,12 @@ interface PinnedSectionProps {
 }
 
 export const PinnedSection = memo(function PinnedSection(props: PinnedSectionProps): JSX.Element {
-  useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,2026-11-16 混排根修)
+  useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,混排根修)
   const { pins, busy, activeSessionId, runningIds, journalOfSession, isUnseen, onOpenSession, onUnpin, onArchiveRow, archivedIds, liveJournals } = props;
   /** 行内归档确认 morph:存确认中的行 id('' = 无) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId(''));
-  // 2026-10-23 用户裁定:已归档会话不显于置顶分组(整行滤除;归档集未拉到前原样显)
+  // 已归档会话不显于置顶分组(整行滤除;归档集未拉到前原样显)
   const visiblePins = archivedIds === undefined ? pins : pins.filter((p) => !archivedIds.has(p.id));
   if (visiblePins.length === 0) return <></>;
   return (
@@ -110,14 +110,14 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
               ) : running ? (
                 <span className="sx-session-dot running" />
               ) : isUnseen(p.id, p.updatedAt) && !active ? (
-                // 当前打开会话恒已读(2026-10-31 用户裁定;与 SessionRow 蓝点守卫同口径)
+                // 当前打开会话恒已读(与 SessionRow 蓝点守卫同口径)
                 <span className="sx-session-dot unseen" />
               ) : null}
               <span className="sx-pin-title">{p.title}</span>
-              {/* kind 徽标退役(2026-11-15 用户裁定「Sunx 标签去掉」):钉行与普通会话行同款零徽标;
+              {/* kind 徽标退役(「Sunx 标签去掉」):钉行与普通会话行同款零徽标;
                   PinEntry.kind 快照保留(数据面不动) */}
               {confirmId === p.id ? (
-                // 二次确认统一形态(2026-11-09 用户裁定):归档图标原地红底 18px 盒(白 14px 图形)
+                // 二次确认统一形态:归档图标原地红底 18px 盒(白 14px 图形)
                 <button
                   type="button"
                   className="sx-arm"

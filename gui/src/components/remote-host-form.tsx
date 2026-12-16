@@ -7,7 +7,7 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
 /**
  * 「添加远程主机」表单单点(remote-workspace-ssh Task 12,spec §9;Task 13 设置 pane 复用同一
  * 组件——表单语义/字段/提交链只写这一份):Name(可选,空=派生自 host @ 后段)/SSH 连接目标
- * 三字段拆分(2026-12-06 用户裁定「主机名+端口同行,用户名独立一行」,替代单行 `user@hostname`
+ * 三字段拆分(「主机名+端口同行,用户名独立一行」,替代单行 `user@hostname`
  * 组合输入):主机(hostname/IP/~/.ssh/config 别名——别名需本机可直接解析,HostName/端口/私钥
  * 路径等配置应用不读取,请在表单如实填写)+ 端口(同行,主机宽列/端口窄列;可选,1-65535 整数,
  * 轻校验在前、服务端 400 形状门兜底)+ 用户名(独立整行,必填——典型 SSH 语义)。认证形态三值
@@ -23,7 +23,7 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
  *
  * 编辑模式(T13):initial 在场即编辑——name/port/auth/keyPath 逐字段预填;host 预填**拆分回填**
  * (splitHostField 按最后一个 @ 解析:`_USER@HOST` 形态 → 用户名/主机各回其位;无 @ → 用户名空+
- * 主机原样——兼容历史裸别名档,保存时须补用户名过必填拦);口令按形态**回显真值**(2026-12-07 用户裁定「ssh密码是可以回显的」,serve 投影直带明文;切形态回切各自回显),显隐眼睛钮随行——口令框留空=
+ * 主机原样——兼容历史裸别名档,保存时须补用户名过必填拦);口令按形态**回显真值**(「ssh密码是可以回显的」,serve 投影直带明文;切形态回切各自回显),显隐眼睛钮随行——口令框留空=
  * patch 省参(不改,patchJson JSON.stringify 丢 undefined 字段,服务端 PATCH 缺省不动),输入非空=
  * 更新该口令。port 清空=省参(不改——服务端 PATCH 无 port 置空语义,1-65535 形状门不放行 null/0,
  * 编辑面如实「清不掉」)。提交链:onUpdate(patch) 落定即成功,不自动测试(pane 行有独立测试钮)。
@@ -68,7 +68,7 @@ export function splitHostField(host: string): { user: string; hostname: string }
   return at === -1 ? { user: '', hostname: host } : { user: host.slice(0, at), hostname: host.slice(at + 1) };
 }
 
-/** 认证形态选项(auth 三值;标签双语)。密码置顶(2026-12-08 用户裁定「优先使用密码验证」) */
+/** 认证形态选项(auth 三值;标签双语)。密码置顶(「优先使用密码验证」) */
 const AUTH_OPTIONS: ReadonlyArray<{ v: 'agent' | 'key' | 'password'; en: string; zh: string }> = [
   { v: 'password', en: 'Password', zh: '密码' },
   { v: 'key', en: 'Key file', zh: '密钥文件' },
@@ -92,14 +92,14 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   const onCancel = props.onCancel;
   // 预填:编辑模式逐字段回填投影真值(port 缺省=未设,空串呈现);创建模式全空。host 档拆分回填
   // (splitHostField 按最后一个 @):`_USER@HOST` → 用户名/主机各归其位;裸别名档 → 用户名空。
-  // 口令回显(2026-12-07 用户裁定「ssh密码是可以回显的」,推翻旧「凭据不回显」——单机自有工具,
+  // 口令回显(「ssh密码是可以回显的」,推翻旧「凭据不回显」——单机自有工具,
   // serve 投影直接带出明文,眼睛可见;按当前形态预填对应字段,切形态回切各自回显)
   const [name, setName] = useState(initial?.name ?? '');
   const hostPrefill = splitHostField(initial?.host ?? '');
   const [hostName, setHostName] = useState(hostPrefill.hostname);
   const [userName, setUserName] = useState(hostPrefill.user);
   const [port, setPort] = useState(initial?.port !== undefined ? String(initial.port) : '');
-  const [auth, setAuth] = useState<'agent' | 'key' | 'password'>(initial?.auth ?? 'password'); // 缺省密码优先(2026-12-08 用户裁定)
+  const [auth, setAuth] = useState<'agent' | 'key' | 'password'>(initial?.auth ?? 'password'); // 缺省密码优先
   const [keyPath, setKeyPath] = useState(initial?.keyPath ?? '');
   /** 口令(auth=password → SSH password;auth=key → key passphrase;agent 无口令不渲染)。
    *  编辑模式按形态回显真值(投影 password/keyPassphrase);切形态回切各自回显值 */
@@ -222,7 +222,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
           onChange={(e) => setName(e.target.value)}
         />
       </label>
-      {/* 主机+端口同行(2026-12-06 用户裁定:主机宽列/端口窄列,css 网格双列) */}
+      {/* 主机+端口同行(主机宽列/端口窄列,css 网格双列) */}
       <div className="sx-remote-host-row">
         <label className="sx-remote-host-field">
           <span>{t('Host', '主机')}</span>
@@ -264,7 +264,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
           value={auth}
           options={AUTH_OPTIONS.map((o) => ({ v: o.v, l: t(o.en, o.zh) }))}
           onChange={(v) => {
-            // 切形态:口令框回切各自回显值(2026-12-07 回显裁定——编辑模式两形态各有投影真值,
+            // 切形态:口令框回切各自回显值(编辑模式两形态各有投影真值,
             // 不再互串也不清空;创建模式无投影,清空保持纯净)
             setAuth(v as 'agent' | 'key' | 'password');
             setSecret(initial?.auth === undefined ? '' : v === 'password' ? (initial?.password ?? '') : (initial?.keyPassphrase ?? ''));

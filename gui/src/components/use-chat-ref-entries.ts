@@ -36,7 +36,7 @@ export function useRefCatalog(opts: { conn: RefCatalogConn; root?: string }): {
     void Promise.all([conn.agentsView(refRoot), conn.teamsView(refRoot)]).then(
       ([a, tv]) => {
         setRefEntries({
-          // 内置四角色并入候选池(2026-11-05 用户实测:零注册目录下 $ 弹了等于没弹)——内置本就
+          // 内置四角色并入候选池(零注册目录下 $ 弹了等于没弹)——内置本就
           // 可 $ 引用(spawn/agent 工具均收,agents 索引同源),同 id 注册行不重复列(builtin-first)
           agents: [
             ...a.builtins.map((b) => ({ id: b.role, name: b.name })),
@@ -53,7 +53,7 @@ export function useRefCatalog(opts: { conn: RefCatalogConn; root?: string }): {
 
 /** $/# 引用面板簇(D62 批K 自 Chat.tsx 逐字平迁,行为零变化):触发态+两目录缓存+单游标+本会话
  *  实时合并投影+目录懒加载+按名注册表/点击跳转接线。
- *  本会话实时团队/任务/成员(2026-11-20 用户裁定「$/# 出来当前会话正在运行的或存在的团队及任务,
+ *  本会话实时团队/任务/成员(「$/# 出来当前会话正在运行的或存在的团队及任务,
  *  不含临时 spawn 子智能体」):teams=投影队卡;任务=板开放态(pending/running)——spawn 在账本
  *  不在板,天然排除;members=存活成员(名即寻址键);与目录合并后的单点供面板/注册表/发送展开三面共用 */
 export function useChatRefEntries(opts: {
@@ -95,13 +95,13 @@ export function useChatRefEntries(opts: {
     };
   }, [refEntries, teams, board, members]);
   const [refActive, setRefActive] = useState(0);
-  /** $/# 名称注册表 + 点击跳转(2026-11-20 用户裁定「名称不是标识」「点击跳转到指定团队/成员,
+  /** $/# 名称注册表 + 点击跳转(「名称不是标识」「点击跳转到指定团队/成员,
    *  与页面蓝色超链接一致」):目录装载后写入模块级注册表——气泡/输入框按名显示、按 id 跳转;
    *  跳转路由=团队卡(`team:<id>`)/成员转录(onOpenAgent) */
   useEffect(() => {
     setRefLabels(liveRefEntries.agents, liveRefEntries.teams, liveRefEntries.liveTeams ?? [], liveRefEntries.liveTasks ?? [], liveRefEntries.liveMembers ?? []);
   }, [liveRefEntries]);
-  // 点击跳转注册已上移 App 壳层（2026-11-28 九轮「普通会话 $/# 仍点不开侧栏」）：座位级注册随
+  // 点击跳转注册已上移 App 壳层（「普通会话 $/# 仍点不开侧栏」）：座位级注册随
   // 热切换/缓存座生命周期漂移（无回调实例覆盖共享句柄=点击静默），App 单点注册与座位解耦。
   return { refPal, setRefPal, refActive, setRefActive, refEntries, liveRefEntries, loadRefEntries, refEntriesLoadedRef };
 }

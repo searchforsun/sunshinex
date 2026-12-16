@@ -4,14 +4,14 @@ import { COPY_RESET_MS } from '../use-copy-feedback';
 import { zoomScale } from '../ui-zoom';
 import { FIXED_MENU_POP_Z } from '../ui-util';
 
-/** 会话行快捷菜单(⋯ 弹出,2026-10-22 用户裁定:行尾 ⋯ 收敛直连动作钮):fixed 定位随锚点
+/** 会话行快捷菜单(⋯ 弹出,行尾 ⋯ 收敛直连动作钮):fixed 定位随锚点
  *  坐标(锚=行尾 ⋯ 钮右缘/下缘),右对齐下开——fixed 免侧栏滚动容器裁切;外部 mousedown/
  *  Esc/滚动/resize 即关(锚钮自身 mousedown 由调用方 stopPropagation——toggle 语义不被
  *  document 先收击穿)。纯展示件:items 注入,选择即回调+关。
  *  x/y 入参=调用方 gBCR 视觉 px;fixed 偏移吃本地 px——按 ui-zoom 跨空间契约在渲染处归一
  *  (写入单点,三调用方 ChatTopbar ⋯/归档确认、projects 移除确认零迁移),zoom≠1 桌面
- *  弹层不再漂移 zoom 倍(同根病先例:821ea9d 两栏拖拽/db5bf3e④ tooltip)。
- *  2026-11-21 正文卡菜单「飞了」根修:菜单 portal 到 document.body——此前挂在原地,
+ *  弹层不再漂移 zoom 倍。
+ *  正文卡菜单「飞了」根修:菜单 portal 到 document.body——此前挂在原地,
  *  .chat-unit 的 contain:layout 会使其成为 fixed 后代包含块(坐标按块盒解释),正文产物卡的
  *  「打开 ▾/更多方式」菜单遂错位到远处;portal 后恒以视口为基准(与 ImageLightbox 同手法)。 */
 export interface SessionRowMenuItem {
@@ -24,11 +24,11 @@ export interface SessionRowMenuItem {
   active?: boolean;
   /** 禁用项(灰显不可点,如运行中的归档) */
   disabled?: boolean;
-  /** 危险项(2026-12-08 用户裁定「删除图标+按钮,红色标识」):label 红色(图标继承 currentColor) */
+  /** 危险项(「删除图标+按钮,红色标识」):label 红色(图标继承 currentColor) */
   danger?: boolean;
   /** 分隔线项( label/图标忽略,渲染为分隔线) */
   divider?: boolean;
-  /** 2026-11-06 用户裁定:复制回显项——选中后不即关,留菜单 COPY_RESET_MS 显 ✓ 尾标再自动关
+  /** 复制回显项——选中后不即关,留菜单 COPY_RESET_MS 显 ✓ 尾标再自动关
    *  (即关则 tail ✓ 从未可见;外部/Esc/滚动仍即关不受影响) */
   keepOpen?: boolean;
   onSelect: () => void;
@@ -38,15 +38,15 @@ export function SessionRowMenu({ x, y, anchorTop, items, onClose, placement = 'b
   x: number;
   y: number;
   /** 锚钮顶缘(above 渲染底缝基准:菜单底=anchorTop−2,完全在打开钮上方不遮钮——
-   *  2026-11-15 用户裁定「翻到打开上面,不是覆盖打开」;缺席退化 y−2,旧调用方零波及) */
+   *  「翻到打开上面,不是覆盖打开」;缺席退化 y−2,旧调用方零波及) */
   anchorTop?: number;
   items: SessionRowMenuItem[];
   onClose: () => void;
-  /** 纵向开向:below=下开(贴上缘锚点默认);above=恒上开(产物卡等下半区锚点,2026-11-14 用户裁定) */
+  /** 纵向开向:below=下开(贴上缘锚点默认);above=恒上开(产物卡等下半区锚点) */
   placement?: 'below' | 'above';
 }): JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
-  // 纵向翻转(2026-11-14 用户裁定「下面不够显示就显示到上面」):贴窗口下缘的锚点,菜单下开
+  // 纵向翻转(「下面不够显示就显示到上面」):贴窗口下缘的锚点,菜单下开
   // 被视口裁切 → 改上开(锚上缘留 2px 缝)。挂载后 useLayoutEffect 量高翻转(绘制前生效,无闪跳)
   const [above, setAbove] = useState(placement === 'above');
   useLayoutEffect(() => {
@@ -58,7 +58,7 @@ export function SessionRowMenu({ x, y, anchorTop, items, onClose, placement = 'b
     if (y + 2 + h > window.innerHeight && y > h) setAbove(true);
   }, [y, items.length, placement]);
   // 上开定位=菜单底缘贴锚顶上方 2px(translateY(-100%) 自身高百分比,免读 offsetHeight——
-  // 首渲染 ref 未挂载读到 0 会误画锚点下方,2026-11-15 产物卡实测根修);下开=top+2px 缝
+  // 首渲染 ref 未挂载读到 0 会误画锚点下方,产物卡实测根修);下开=top+2px 缝
   useEffect(() => {
     const onDown = (e: MouseEvent): void => {
       if (ref.current !== null && e.target instanceof Element && ref.current.contains(e.target)) return;

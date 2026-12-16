@@ -1,5 +1,5 @@
 /**
- * 浏览过的目录持久化（2026-11-21 用户需求「浏览的文件持久化进下拉框,避免切会话/关闭后还要重新选」）：
+ * 浏览过的目录持久化（「浏览的文件持久化进下拉框,避免切会话/关闭后还要重新选」）：
  * localStorage 记最近选择的目录（**不是项目登记**——与 workspace.json 解耦，选完即用、不建项目）。
  * 容量封顶 8（MRU 序，新在前）；路径比较 Windows 大小写不敏感（lower 归一）；空串/'default' 不记
  * （默认锚恒在候选首行，无需历史）。
@@ -33,7 +33,7 @@ export function rememberDir(root: string): string[] {
   return next;
 }
 
-/** 存在性剪枝（2026-11-21 用户补充「文件夹被删除:打开时验证,不存在剔除」）：exists 回调判活的保留，
+/** 存在性剪枝（「文件夹被删除:打开时验证,不存在剔除」）：exists 回调判活的保留，
  *  其余从历史与 localStorage 移除；返回剪枝后的列表（无变化时零写入） */
 export function pruneRecentDirs(exists: (root: string) => boolean): string[] {
   const prev = readRecentDirs();

@@ -6,7 +6,7 @@ import { parseRemoteRoot } from '../root-scheme';
 import { Cloud, FolderOpen, Monitor } from 'lucide-react';
 
 /**
- * 工作区项目编辑弹窗单点(公共项目组件;2026-12-06 用户裁定「重命名项目→编辑工作区项目」+同日
+ * 工作区项目编辑弹窗单点(公共项目组件;「重命名项目→编辑工作区项目」+同日
  * 追加「入口处是工作区项目,内部弹窗还是使用项目」:弹窗标题=「编辑项目」,入口菜单项保留全名;
  * 回显与创建弹窗同款三段结构,仅项目名称可编辑,设备/源文件夹禁用展示但可见——编辑者能看到
  * 项目归属,不只改个名)——同一弹窗两个消费方共用:①ProjectSelect 行 hover ⋯ 行菜单(项目选择
@@ -104,7 +104,7 @@ export function useRenameWorkspace(
         }}
       >
         <div className="sx-pcd-body">
-          {/* ---- 项目名称(唯一可编辑面;60 码元限长。「最多 60 个字符」hint 退役:2026-12-07
+          {/* ---- 项目名称(唯一可编辑面;60 码元限长。「最多 60 个字符」hint 退役(
                   用户裁定「不要显示字数限制」——native maxLength 静默兜底) ---- */}
           <ModalField label={t('Project name', '项目名称')}>
             <input
@@ -124,7 +124,7 @@ export function useRenameWorkspace(
           </ModalField>
           {/* ---- 设备(禁用展示:归属可见不可改——编辑不改执行位置,迁移=删除重建;图标分流
                   远程 Cloud/本地 Monitor;显示=主机别名(缺档回 hostId),地址详情不在此露
-                  (2026-12-07 用户裁定:编辑面保持别名,详情只在侧栏 hover 卡露) ---- */}
+                  (「编辑面保持别名,详情只在侧栏 hover 卡露」) ---- */}
           <ModalField label={t('Device', '设备')}>
             <div className="sx-pcd-picked sx-pcd-locked">
               {target.kind === 'remote' ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}

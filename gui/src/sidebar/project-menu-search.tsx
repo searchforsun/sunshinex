@@ -37,7 +37,7 @@ function scheduleMetaOf(job: ScheduleJobView): string {
 }
 
 /** 查找面板(G10-C13):品牌行查找钮开的全 App 搜索弹层(D32 批PM-2 自 ProjectMenu 平移)。
- *  2026-11-21 用户裁定:搜索框下常驻分类条(不显示数量),结果分组头吸顶,↑↓/Home/End 移动
+ *  搜索框下常驻分类条(不显示数量),结果分组头吸顶,↑↓/Home/End 移动
  *  + Enter 直达;宽度参考整体应用宽度(不绑主会话列宽)。覆盖类型:
  *  项目/会话/SUNX/定时任务(内容) + 设置项/快捷键说明(设置页直达行锚) + 操作(菜单动作)——
  *  「不用单独点击设置页、菜单、侧栏的东西」全部从搜索框直达。 */
@@ -74,14 +74,14 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
   const [cat, setCat] = useState<SearchCat>('all');
   const inputRef = useRef<HTMLInputElement>(null);
   const q = query.trim();
-  // 项目行同侧栏渲染门(2026-12-08 裁定③:0 会话/hidden 行不入 PROJECTS——会话仍可经 Sessions 组搜到)
+  // 项目行同侧栏渲染门(0 会话/hidden 行不入 PROJECTS——会话仍可经 Sessions 组搜到)
   const projects = visibleWorkspaces(rows ?? []).filter((r) => fuzzyHit(wsName(r) + ' ' + r.slug, query));
   const sessions = (allSessions ?? [])
     .filter((r) => fuzzyHit((r.title ?? r.firstUser ?? '') + ' ' + r.id, query))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 20);
   const sunx = (allSunx ?? [])
-    .filter((r) => r.archived !== true) // 归档行不进查找面(2026-11-24:行集共源后随列归档行,对齐 recents 滤除)
+    .filter((r) => r.archived !== true) // 归档行不进查找面(行集共源后随列归档行,对齐 recents 滤除)
     .filter((r) => fuzzyHit((r.title ?? r.firstUser ?? '') + ' ' + r.id, query))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 20);
@@ -237,7 +237,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                     onMouseEnter={() => nav.setActive(index)}
                     onClick={() => pick(index)}
                   >
-                    {/* 2026-11-28 十八轮:搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
+                    {/* 搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
                     {running ? <span className="sx-session-dot running" /> : null}
                     <span className="sx-search-label">{label}</span>
                     <span className="sx-search-meta">{relTime(r.updatedAt)}</span>
@@ -267,7 +267,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                     onClick={() => pick(index)}
                   >
                     <SunxIcon size={14} strokeWidth={1.75} />
-                    {/* 2026-11-28 十八轮:搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
+                    {/* 搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
                     {running ? <span className="sx-session-dot running" /> : null}
                     <span className="sx-search-label">{label}</span>
                     <span className="sx-search-meta">{relTime(r.updatedAt)}</span>

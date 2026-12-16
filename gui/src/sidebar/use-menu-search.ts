@@ -15,7 +15,7 @@ type MenuSearchRow = SessionRow & { root: string; slug: string };
  * 侧栏聚合搜索簇(ProjectMenu 外提,D62 批J):查找面板开合态+查询词+全部工作区会话扁平集
  * (G14.75——打开搜索时逐工作区 sessionsOf 聚合一次,rows 变化即重拉;单工作区失败按空清单
  * 降级,侧栏计数面非权威数据,下次展开重拉)。
- * 2026-11-21 补充「还有 SUNX 等,定时任务等等」:定时任务清单与聚合搜索同开同拉,失败按空清
+ * 补充「还有 SUNX 等,定时任务等等」:定时任务清单与聚合搜索同开同拉,失败按空清
  * 单降级(不发错误面;任务页自身仍是权威错误面)。
  */
 export function useMenuSearch(conn: MenuSearchConn, rows: WorkspaceRow[] | null): {

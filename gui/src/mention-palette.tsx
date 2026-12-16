@@ -72,14 +72,14 @@ export function rankFileHits(files: string[], query: string, cap = 12): string[]
     .map((x) => x.f);
 }
 
-/** @ 面板实体行（2026-12-09 用户裁定「@ 也能显示会话,后台命令,任务」；子智能体与团队由 $/# 承载不进 @） */
+/** @ 面板实体行（「@ 也能显示会话,后台命令,任务」；子智能体与团队由 $/# 承载不进 @） */
 export interface AtEntityRow {
   ref: EntityRef;
   label: string;
   sub?: string;
 }
 
-/** 实体分组头（2026-12-09 用户裁定「不要分太多组：项目 / 远程项目 / SUNX / 通道」——
+/** 实体分组头（「不要分太多组：项目 / 远程项目 / SUNX / 通道」——
  *  会话域按落位域分四组,SUNX 群聊并入 SUNX 组(行自有群聊图标区分);后台命令/团队任务独立组） */
 export function atEntityHeadOf(kind: EntityRef['kind']): string {
   return kind === 'bg' ? t('Background commands', '后台命令')
@@ -97,7 +97,7 @@ export function filterAtEntities(rows: ReadonlyArray<AtEntityRow>, query: string
 
 /** G14.85 @ 文件面板:工作区文件清单(G14.134 行=文件名+紧跟的相对目录后缀;
  *  G14.121 导出共享——欢迎页 composer 同一面板;G14.135 通栏定位不随 @ 移动);
- *  2026-12-09 实体组扩展:entityRows 在场时面板前段按 kind 分组渲染实体行(全局 active 索引
+ *  实体组扩展:entityRows 在场时面板前段按 kind 分组渲染实体行(全局 active 索引
  *  跨组循环,键盘链在 use-composer-keys),文件组随后——两类行共用同一游标 */
 export function FilePalette({
   items,
@@ -124,7 +124,7 @@ export function FilePalette({
   return (
     <div className="file-palette" role="listbox" aria-label={t('Workspace files', '工作区文件')}>
       {ents.map((row, gi) => {
-        // 分组断行按**组头文案**判(2026-12-09 用户裁定「不要分太多组」):SUNX 群聊并入 SUNX 组,
+        // 分组断行按**组头文案**判(「不要分太多组」):SUNX 群聊并入 SUNX 组,
         // 不会因 kind 交错把同头拆成多段
         const showHead = gi === 0 || atEntityHeadOf(ents[gi - 1]!.ref.kind) !== atEntityHeadOf(row.ref.kind);
         return (
@@ -177,7 +177,7 @@ export function FilePalette({
   );
 }
 
-/** agents-teams P1 Task 4（spec §3.2）：$/# 引用面板（2026-11-05 用户裁定：$ 与 # 拆开，各自
+/** agents-teams P1 Task 4（spec §3.2）：$/# 引用面板（$ 与 # 拆开，各自
  *  单域单游标，行=符号着色 + id + 展示名后缀，无组头文字）；全池空/过滤无命中=渲染 emptyHint
  *  引导行（静默隐藏=弹了等于没弹）。键盘（↑↓ 循环/Enter 插入/Esc）在 use-composer-keys 与
  *  @ 面板同链；插入文本由调用面拼装（R4：`$id `/`#id ` 尾随空格，插入即终态无记账）。 */
@@ -192,7 +192,7 @@ export function RefPalette({
   active: number;
   onPick: (item: RefItem) => void;
   onHover: (i: number) => void;
-  /** 空态引导(2026-11-05 用户实测:零目录时面板静默隐藏=弹了等于没弹)——items 空时渲染
+  /** 空态引导(零目录时面板静默隐藏=弹了等于没弹)——items 空时渲染
    *  非交互提示行(池空=指路设置面;有池无匹配=无匹配),面板不再以空渲染关自己的门 */
   emptyHint?: string;
 }): JSX.Element {
@@ -203,14 +203,14 @@ export function RefPalette({
   }, [active, items]);
   return (
     <div className="ref-palette" role="listbox" aria-label={t('Sub-agents and agent teams', '子智能体与智能体团队')}>
-      {/* 组头(2026-11-20 实时实体入池):$ 域守恒旧单头;# 域按 item.section 分段(本会话团队/
+      {/* 组头(实时实体入池):$ 域守恒旧单头;# 域按 item.section 分段(本会话团队/
           本会话任务/目录团队),实时段在场才加段——实时全空=旧形无头零回归 */}
       {items.length > 0 && items[0].section === undefined && (
         <div className="sx-plus-sec">{items[0].sym === '#' ? t('Agent teams', '智能体团队') : t('Sub-agents', '子智能体')}</div>
       )}
       {items.length === 0 && emptyHint !== undefined && <div className="ref-palette-empty">{emptyHint}</div>}
       {items.map((item, i) => {
-        // 组头文字退役(2026-11-05 用户裁定:#$ 面板不显示「智能体」等文字头——行首符号着色已
+        // 组头文字退役(#$ 面板不显示「智能体」等文字头——行首符号着色已
         // 自明,$/# 又拆开各自单域,头部再标域属冗余)
         const secLabel = item.section !== undefined
           ? item.section === 'Live teams' ? t('In this session: teams', '本会话团队')
@@ -232,7 +232,7 @@ export function RefPalette({
               onMouseEnter={() => onHover(i)}
               onClick={() => onPick(item)}
             >
-              {/* 2026-12-09 用户裁定「优化 # $ 成图标前缀」：$=机器人(子智能体/成员)、#=团队、
+              {/* 「优化 # $ 成图标前缀」：$=机器人(子智能体/成员)、#=团队、
                   本会话任务=清单——与实体芯片图标语言统一；插入 token 仍为 `$id `/`#id `(契约不变) */}
               <span className={`ref-palette-sym ref-palette-sym-${item.sym === '$' ? 'agent' : 'team'}`} aria-hidden="true">
                 {item.sym === '$' ? (
@@ -243,8 +243,8 @@ export function RefPalette({
                   <Users size={14} strokeWidth={1.75} />
                 )}
               </span>
-              {/* 2026-11-20 用户裁定「符号面板显示名称不是标识,用户不感知标识」;2026-12-09 续裁
-                  「id 后缀一并去」——行只显名称,无名条目回落 id */}
+              {/* 「符号面板显示名称不是标识,用户不感知标识」;「id 后缀一并去」
+                  ——行只显名称,无名条目回落 id */}
               <span className="ref-palette-name">{item.name !== '' && item.name !== item.id ? item.name : item.id}</span>
               {item.note !== undefined && (
                 <span className="ref-palette-note">
@@ -259,12 +259,12 @@ export function RefPalette({
   );
 }
 
-/** 引用名注册表(2026-11-20 用户裁定「# $ 后面只跟上名称,用户不感知 id」):`sym+id` → 显示名,
+/** 引用名注册表(「# $ 后面只跟上名称,用户不感知 id」):`sym+id` → 显示名,
  *  反向 `sym+名称` → id。气泡渲染面按名显示(hover 仍可查原文 id),点击按 id 跳转。宿主
  *  (Chat)在目录装载后写入;模块级=refContentRegistry 同款先例,免穿 EntryViews 深层 props。 */
 const refLabels = new Map<string, string>();
 const refIds = new Map<string, string>();
-/** 引用种类(2026-11-20 实时任务入池):`#t3` 是板任务(`team:` 前缀路由不适用),`#slug` 是团队 */
+/** 引用种类(实时任务入池):`#t3` 是板任务(`team:` 前缀路由不适用),`#slug` 是团队 */
 const refKinds = new Map<string, 'team' | 'task'>();
 export function refKindOf(token: string): 'team' | 'task' | undefined {
   return refKinds.get(token);
@@ -298,9 +298,9 @@ export function setRefLabels(
     refKinds.set(`#${t.id}`, 'task');
   }
 }
-/** 点击跳转句柄(2026-11-20 用户裁定「点击能跳转到指定团队/成员,和页面蓝色超链接一致」):
+/** 点击跳转句柄(「点击能跳转到指定团队/成员,和页面蓝色超链接一致」):
  *  宿主注入;未注入=普通文本(欢迎页等无跳转面)。
- *  2026-11-28 八轮「$/# 气泡点不开侧栏」根修:返回**身份守卫**卸载函数——热切换驻留座多实例
+ *  「$/# 气泡点不开侧栏」根修:返回**身份守卫**卸载函数——热切换驻留座多实例
  *  并存,旧实现卸载无条件置 null,后台座退场即把前台座注册的句柄抹掉(此后点击全变普通文本)。 */
 type RefOpenFn = (sym: '$' | '#', id: string) => void;
 let refOpenHandler: RefOpenFn | null = null;
@@ -311,7 +311,7 @@ export function setRefOpenHandler(fn: RefOpenFn | null): () => void {
   };
 }
 
-/** / 命令/技能图标解析单点（2026-12-09 用户裁定「都渲染成命令了,比较混乱」根修：按**内容**判型
+/** / 命令/技能图标解析单点（「都渲染成命令了,比较混乱」根修：按**内容**判型
  *  而非行首/行中位置——宿主（Chat）查技能/命令清单返回真实图标类型,气泡按类型渲染星火/⌘;
  *  输入框内不挂图标（/ 字形 ~4.5px 放不下任何可辨图标,物理极限——保留 accent 着色）。
  *  身份守卫卸载（setRefOpenHandler 同款先例） */
@@ -330,13 +330,13 @@ export function setSlashIconResolver(fn: SlashIconResolverFn | null): () => void
  *  光标恒贴芯片右沿;此前 basename/`(L..L)` 变换画宽>原文宽,光标后留缝。
  *  lookup=目录解析(Chat/欢迎页注入记账+索引):命中值带尾斜杠=目录引用 → 黄目录图标
  *  (内部标记,插入/显示文本无斜杠;token 自带尾斜杠的直写形态同样识别)。
- *  2026-11-04 §3.1:agent/team 走尾分支同款 `hn-${kind}` 类(hn-agent/hn-team,CSS 侧取
+ *  §3.1:agent/team 走尾分支同款 `hn-${kind}` 类(hn-agent/hn-team,CSS 侧取
  *  --accent/--warn 区分,不新增硬编码色) */
 export const renderMentionSpans = (text: string, lookup?: (name: string) => string | undefined, refContents?: ReadonlyMap<string, string>, onOpenFile?: (p: string) => void, composer?: boolean, compRange?: { start: number; end: number } | null, entityRefs?: ReadonlyMap<string, EntityRef>): ReactNode => {
-  // IME 组字段压平(2026-11-05 用户实测「组字期芯片消失」根修):与组字范围交叠的 token 渲染为
+  // IME 组字段压平(「组字期芯片消失」根修):与组字范围交叠的 token 渲染为
   // 普通段——叠层恒可见(既有芯片保留),组字串以普通前景色由叠层绘制(textarea 恒透明,单绘制)
   let pos = 0;
-  // 2026-11-05 编号一致性(用户实测「输入框 ·4 气泡队列却是 ·1·2」):composer/编辑卡按草稿内
+  // 编号一致性(「输入框 ·4 气泡队列却是 ·1·2」):composer/编辑卡按草稿内
   // 出现顺序重编号(同基类第 2 枚起 ·n)——发送期展开保持草稿顺序,气泡/队列的围栏折叠即按同序
   // 编号,两面恒一致;账本/注册表键仍用原始 mint 全文(tk.text),内容查找不受显示编号影响
   const refSeq = new Map<string, number>();
@@ -395,9 +395,9 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
     }
     if (tk.kind === 'file') {
       const tokenBody = tk.text.slice(1);
-      // 人名 @ 提及不渲染成文件/文件夹 chip（2026-11-25 用户裁定「用户气泡的非文件图标不要渲染成
+      // 人名 @ 提及不渲染成文件/文件夹 chip（「用户气泡的非文件图标不要渲染成
       // 文件夹」）:无解析面且 token 不像路径（无 /、\、.、:）=聊天里 @ 的是人不是文件——保留纯文本
-      // 2026-12-09 用户裁定「@ 提前收敛,图标跟随选中内容渲染」:仅 路径形 token(含 / \ . 行锚)
+      // 「@ 提前收敛,图标跟随选中内容渲染」:仅 路径形 token(含 / \ . 行锚)
       // 或 解析命中(选中记账/索引)渲染文件芯片;@query mid-typing 未命中=原样文本(不预挂图标)
       const anchor = /^(.*)(:L\d+(?:-L\d+)?)$/.exec(tokenBody);
       const pathNoAnchor = tokenBody.replace(/:L\d+(?:-L\d+)?$/, '');
@@ -424,14 +424,14 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
     }
     if (tk.kind === 'ref') {
       let inner = tk.text.slice(1, -1);
-      // 头部图标占位区(2026-11-05 用户裁定「把图标当作真正的文本来渲染」思想落地,emoji 定案禁用):
+      // 头部图标占位区(「把图标当作真正的文本来渲染」思想落地,emoji 定案禁用):
       // token 原文头部铸两个空格=composer 图标预算(⟦ 字形 advance 仅 5.4px 放不下 11px 图标,
       // 全角【】迁移两败:尾宽光标飞/前宽随字体浮——占位走原文空格则层对齐仍由文本驱动,零测量);
       // 显示/判型一律剥除,composer 高亮层原样回显(占位宽度是层对齐硬约束,不能剥)
       const padM = /^ +/.exec(inner);
       const pad = padM !== null ? padM[0] : '';
       inner = inner.slice(pad.length);
-      // 2026-12-09 实体 chip（会话 / 子智能体 / 团队 / 后台命令）：命中 entityRefs / 全局实体注册表时
+      // 实体 chip（会话 / 子智能体 / 团队 / 后台命令）：命中 entityRefs / 全局实体注册表时
       // 复用同一零偏移 mask 图标机制（输入框）或 EntityLinkChip（气泡/队列），点击直达对应会话/侧栏
       const entity = lookupEntityRef(tk.text, entityRefs);
       if (entity !== undefined) {
@@ -459,7 +459,7 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
         return <EntityLinkChip key={i} entity={entity} label={inner} />;
       }
       // composer/编辑卡:按草稿顺序重编号(编号一致性,见 refSeq 注);键(tk.text)不变。
-      // 2026-11-07 用户裁定「去掉·」:片段计数后缀直接拼数字(文本片段/文本片段2/文本片段3);
+      // 「去掉·」:片段计数后缀直接拼数字(文本片段/文本片段2/文本片段3);
       // 网页# 形态含数字 id,仍以 · 分隔计数,正则分型拆开防回溯误吞(网页#t-12 被拆 base+t+2)
       if (composer === true) {
         const snipM = /^(文本片段|正文片段|终端片段)(\d+)?$/.exec(inner);
@@ -468,7 +468,7 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
         if (base !== null) {
           const n = (refSeq.get(base) ?? 0) + 1;
           refSeq.set(base, n);
-          // 片段恒带数字(文本片段1/2/3,2026-11-07);网页# 保留首枚裸名+·N
+          // 片段恒带数字(文本片段1/2/3);网页# 保留首枚裸名+·N
           inner = snipM !== null ? `${base}${n}` : n === 1 ? base : `${base}·${n}`;
         }
       }
@@ -490,9 +490,9 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const id = refIds.get(`${sym}${body}`) ?? body;
       const label = refLabels.get(`${sym}${id}`) ?? entityLabelOfMention(sym, id);
       const open = refOpenHandler;
-      // 2026-12-09 用户裁定「$/# 图标前缀(机器人/团队),统一蓝色,图标区分」+三轮「参考会话芯片
+      // 「$/# 图标前缀(机器人/团队),统一蓝色,图标区分」+「参考会话芯片
       // 的正确实现」:图标 mask 画进透明字形框(字形框即图标位,不侵占名称——绝对定位覆盖曾压字
-      // 6px)。2026-12-10 用户实测「输入框内图标怎么那么小」:字形 border-box 裁掉 mask 外沿,
+      // 6px)。「输入框内图标怎么那么小」:字形 border-box 裁掉 mask 外沿,
       // CSS 侧用水平 padding+等量负 margin 扩绘制盒(advance 不变,镜像零漂移)到 12px。
       // 仅注册目录/本会话实时实体命中(refLabels)渲染;未注册词(mid-typing 半截名/跨会话 id)
       // 原样但保留点击跳转(识别失败不断接线)。
@@ -538,7 +538,7 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
         </span>
       );
     }    if (tk.kind === 'cmd' || tk.kind === 'skill') {
-      // 2026-12-09 用户裁定:命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关);
+      // 命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关);
       // 气泡无镜像约束,渲染 14px 内联图标+词。
       const word = tk.text.slice(1);
       const iconKind = slashIconResolver?.(word, tk.kind) ?? null;
@@ -565,19 +565,19 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
   });
 };
 
-/** 2026-11-04 ref 芯片 hover 预览(用户裁定「输入框/用户气泡/队列/编辑都保持 chip 状态,hover
+/** ref 芯片 hover 预览(「输入框/用户气泡/队列/编辑都保持 chip 状态,hover
  *  时显示具体内容」):固定定位面板随 chip 悬停显隐,内容=账本/注册表全文;指针穿透不抢悬停。
- *  2026-11-04 裁定续:恒上侧(面板底缘贴 chip 顶缘),水平钳回主对话区(.sx-main,缺席回退视口),
+ *  恒上侧(面板底缘贴 chip 顶缘),水平钳回主对话区(.sx-main,缺席回退视口),
  *  可用高度钳 max-height 超出纵向滚动。
- *  2026-11-05 实测根修两件:①面板 Portal 到 body——.chat-dock 携侧栏开合滑动 transform,
+ *  实测根修两件:①面板 Portal 到 body——.chat-dock 携侧栏开合滑动 transform,
  *  position:fixed 后代的包含块被它劫持,视口坐标被相对 dock 解释=面板落到视口外(hover「无弹窗」
  *  真因,数据与 handlers 一直在);②气泡/队列分支补 hover handlers(此前仅 composer 分支有,
  *  「任意选取有 hover」缺半边)。
  *  composer=true(输入框高亮层):显形宽度=原文宽度硬约束——⟦⟧ 定界符保留占位(透明,同 file
- *  芯片 @ 保字宽手法),图标绝对定位挂芯片尾缘(2026-11-05 实测 ⟦ 字形advance仅 5.4px,13px
+ *  芯片 @ 保字宽手法),图标绝对定位挂芯片尾缘(⟦ 字形advance仅 5.4px,13px
  *  图标压进「正」字 7.6px=「图标挤在一起」根因;尾部是插入即带的尾随空格,无常驻墨迹可栖);
  *  气泡/队列无约束,图标内联+定界符不渲染 */
-/** 预览面板几何(2026-11-05 用户裁定「宽度降到 300px」):视觉宽度恒 300,满高 300;水平钳回
+/** 预览面板几何(「宽度降到 300px」):视觉宽度恒 300,满高 300;水平钳回
  *  主对话区以此宽推算右界。样式写入一律经 zoomScale 归一——ui-zoom 契约:html zoom 子树内
  *  gBCR=视觉 px、样式 px=本地值(视觉/zoom),面板 Portal 落 body 同处 zoom 子树,漏归一即
  *  位移下坠右移(zoom≠1 时 hover「跑远了」的根因) */
@@ -586,10 +586,10 @@ const PANEL_H = 300;
 
 export function RefTokenChip({ inner, isTerm, content, composer }: { inner: string; isTerm: boolean; content: string; composer?: boolean }): JSX.Element {
   const [tip, setTip] = useState<{ x: number; y: number; h: number; w: number; below: boolean } | null>(null);
-  /** 片段复制回显（2026-11-25 用户裁定「文本/终端/网页片段最右侧增加复制按钮,使用项目已有的」）:
+  /** 片段复制回显（「文本/终端/网页片段最右侧增加复制按钮,使用项目已有的」）:
    *  复用项目既有 TipButton+useCopyFeedback 单点（图标 Copy→Check,提示「复制/已复制」） */
   const { status: copyStatus, copy: copyContent } = useCopyFeedback();
-  // 2026-11-05 用户裁定「hover 提示可悬停」:指针从 chip 移入面板不关(面板 pointer-events:auto
+  // 「hover 提示可悬停」:指针从 chip 移入面板不关(面板 pointer-events:auto
   // 可滚动查看),移出面板/chip 才关——chip mouseleave 延迟 160ms 关,面板 mouseenter 取消
   const hideTimer = useRef<number | undefined>(undefined);
   const closeLater = (): void => {
@@ -597,7 +597,7 @@ export function RefTokenChip({ inner, isTerm, content, composer }: { inner: stri
     hideTimer.current = window.setTimeout(() => setTip(null), 160);
   };
   const keepOpen = (): void => window.clearTimeout(hideTimer.current);
-  // 图标按 token 语义分型:终端片段=终端、正文片段(2026-11-05 圈选芯片化)=文本、其余(网页元素)=地球;
+  // 图标按 token 语义分型:终端片段=终端、正文片段(圈选芯片化)=文本、其余(网页元素)=地球;
   // 头部图标占位区(原文两空格)判型/气泡显示/面板头剥除,composer 分支原样回显(inner 含 pad=层对齐)
   const bare = inner.replace(/^ +/, '');
   const ico = isTerm ? (
@@ -615,15 +615,15 @@ export function RefTokenChip({ inner, isTerm, content, composer }: { inner: stri
     const wLocal = PANEL_W / z;
     const mL = (main?.left ?? 0) + 8;
     const mR = (main?.right ?? window.innerWidth) - 8;
-    // 坐标整数化(2026-11-05):除 zoom 后落分数 px,1px 边框跨设备像素=边缘毛刺
+    // 坐标整数化:除 zoom 后落分数 px,1px 边框跨设备像素=边缘毛刺
     const x = Math.round(Math.min(Math.max(r.left, mL), Math.max(mR - PANEL_W, mL)) / z);
-    // 2026-11-05 用户裁定:面板恒在芯片上方;上方放不下(满高露不全)且下方空间更大才翻下方,
+    // 面板恒在芯片上方;上方放不下(满高露不全)且下方空间更大才翻下方,
     // 高度=所在侧可用空间与满高取小,超出纵向滚动(CSS overflow:auto)
     const spaceAbove = r.top - 8;
     const spaceBelow = window.innerHeight - r.bottom - 12;
     const below = spaceAbove < PANEL_H && spaceBelow > spaceAbove;
     const h = Math.round((below ? Math.min(PANEL_H, spaceBelow) : Math.min(PANEL_H, Math.max(spaceAbove, 140))) / z);
-    // 贴边(2026-11-05 用户裁定「贴着 chip 的上下边缘」):间隙 2px
+    // 贴边(「贴着 chip 的上下边缘」):间隙 2px
     setTip({ x, y: Math.round((below ? r.bottom + 2 : r.top - 2) / z), h, w: wLocal, below });
   };
   // 面板挂 body 层:避开 .chat-dock 等 transform 祖先的包含块劫持(fixed 才是真视口定位)
@@ -640,7 +640,7 @@ export function RefTokenChip({ inner, isTerm, content, composer }: { inner: stri
         <span className="ref-chip-preview-head">
           {ico}
           <span className="ref-chip-preview-label">{bare}</span>
-          {/* 2026-11-25 用户裁定「复制/已复制 提示不用显示,显示成 √ 就可以」:无 tooltip,
+          {/* 「复制/已复制 提示不用显示,显示成 √ 就可以」:无 tooltip,
               仅图标 Copy→Check 作回执 */}
           <TipButton
             className="ref-chip-copy"
@@ -655,7 +655,7 @@ export function RefTokenChip({ inner, isTerm, content, composer }: { inner: stri
       document.body,
     );
   if (composer === true) {
-    // 2026-11-07 定案(用户裁定「不要之前的方案」):图标彻底退出 DOM——以 mask 背景绘制在
+    // 定案(「不要之前的方案」):图标彻底退出 DOM——以 mask 背景绘制在
     // 占位区空格 glyph 上(纯绘制层:随字形渲染,零布局参与,无元素可飞/不参与断行,
     // 镜像对齐零影响)。pad 拆成 hn-ref-pad span,data-ico 分型选 mask
     const padM = /^ +/.exec(inner);
@@ -709,7 +709,7 @@ export function refContentRegister(token: string, content: string): void {
   refContentRegisterImpl(token, content);
 }
 
-/** 注册表落地消费(2026-11-07 用户裁定「以目的地隔离,落地即删缓存」):token 投递到目的地
+/** 注册表落地消费(「以目的地隔离,落地即删缓存」):token 投递到目的地
  *  私有账本后,全局注册表(跨面共享+localStorage 持久化)里的在途条目即删——内容自此只活在
  *  目的地账本,共享层不再保留=键冲突/重启重编互相覆盖的根源拔掉。全局层只剩投递前在途
  *  (重启恢复窗口),落地即清 */
@@ -718,15 +718,15 @@ export function refContentConsume(token: string): void {
 }
 
 
-/** 正文/终端片段 token 铸造(2026-11-05 用户裁定「正文圈选也要 chip」):按类会话级计数,
+/** 正文/终端片段 token 铸造(「正文圈选也要 chip」):按类会话级计数,
  *  同类二铸即 ·N——账本/注册表以 token 全文为键,固定 token 二次圈选会把先选内容互覆。
  */
 const snippetSeq: { body: number; term: number } = { body: 0, term: 0 };
 export function mintSnippetToken(kind: 'body' | 'term'): string {
   const base = kind === 'body' ? '文本片段' : '终端片段';
-  // 2026-11-07 用户裁定「直接用 文本片段1」:恒带数字后缀,消灭无后缀特殊形(裸名键跨会话
+  // 「直接用 文本片段1」:恒带数字后缀,消灭无后缀特殊形(裸名键跨会话
   // 全局注册表回退歧义的最后一扇门)
-  // 2026-11-28 七轮「再次框选显示文本片段1,是老内容」:重载后计数器归零、注册表却从 localStorage
+  // 「再次框选显示文本片段1,是老内容」:重载后计数器归零、注册表却从 localStorage
   // 回灌了旧键——跳过注册表已占编号,新框选永不落进旧内容键(配合发送落地即删,编号保持紧凑)
   do {
     snippetSeq[kind] += 1;
@@ -734,10 +734,10 @@ export function mintSnippetToken(kind: 'body' | 'term'): string {
   return `⟦   ${base}${snippetSeq[kind]}⟧`;
 }
 
-/** browser-element 围栏拆分(2026-11-04 用户裁定「用户气泡保持 chip 状态」):发送期展开落档的
+/** browser-element 围栏拆分(「用户气泡保持 chip 状态」):发送期展开落档的
  *  全文围栏在显示侧折叠回芯片——段序列=原文段 | 围栏段(fence=围栏体,token=回填重 token 化的
- *  token 全文,label 从页签/定位行提取)。2026-11-04 续:扩 text-selection(终端片段围栏化落档);
- *  2026-11-05 续:扩 body-snippet(正文圈选围栏化落档,与终端同构、标签/图标分型) */
+ *  token 全文,label 从页签/定位行提取)。续:扩 text-selection(终端片段围栏化落档);
+ *  再续:扩 body-snippet(正文圈选围栏化落档,与终端同构、标签/图标分型) */
 export function splitBrowserFences(md: string): Array<{ text: string } | { fence: string; kind: 'browser-element' | 'text-selection' | 'body-snippet'; label: string; token: string }> {
   const out: Array<{ text: string } | { fence: string; kind: 'browser-element' | 'text-selection' | 'body-snippet'; label: string; token: string }> = [];
   const re = /```(browser-element|text-selection|body-snippet)\n([\s\S]*?)```/g;
@@ -767,7 +767,7 @@ export function splitBrowserFences(md: string): Array<{ text: string } | { fence
   return out;
 }
 
-/** 编辑回填重 token 化(2026-11-04 用户裁定「编辑页也保持 chip」):载入的展开档文按围栏折回
+/** 编辑回填重 token 化(「编辑页也保持 chip」):载入的展开档文按围栏折回
  *  token 并记账(写传入账本+会话注册表),composer 恢复芯片态;重发经 expandRefContents 展开
  *  回原形态(browser 围栏体原样含标记,终端/正文片段重围栏化)。账本缺省=会话注册表(展开面有兜底) */
 export function rebuildPickTokens(md: string, ledger: Map<string, string> = refContentRegistry, entityLedger?: Map<string, EntityRef>): string {
@@ -791,7 +791,7 @@ export function rebuildPickTokens(md: string, ledger: Map<string, string> = refC
  *  daemon 相对会话根解析;纯文件名 token 经 resolve 解析(选中记账/最近索引兜底),解析不到原样保留。
  *  目录引用(token 尾斜杠 `@src/`,或 resolve 命中带尾斜杠的索引目录项):href 保尾斜杠——
  *  气泡链接面(FileIcon 尾斜杠判目录)显黄目录,点击交 Files 目录移交;头名剥尾斜杠。
- *  default/缺省工作区(2026-12-07 用户实测「外部拖拽 topics 发给模型只是裸 @topics」):无会话根,
+ *  default/缺省工作区(「外部拖拽 topics 发给模型只是裸 @topics」):无会话根,
  *  相对 ./ 链接无处解析保持原样;**账本命中的绝对路径(外部拖拽根外落账)照常展开**——气泡层
  *  renderMentionSpans 本就按账本渲染可点芯片,展开面不分叉模型才拿得到真路径 */
 const REF_TOKEN_RE = /@([\w./:\\-]+)/g;
@@ -845,18 +845,18 @@ export function expandFileRefs(
   });
 }
 
-/** 2026-11-04 元素/终端片段引用发送期展开(用户裁定「实际内容 agent 知道即可,composer 只显简标识」):
+/** 元素/终端片段引用发送期展开(「实际内容 agent 知道即可,composer 只显简标识」):
  *  ⟦…⟧ token → 账本(refContents)中的全量内容(围栏包裹);无账本命中原样保留 */
 export function expandRefContents(text: string, contents: ReadonlyMap<string, string>): string {
   return text.replace(/⟦([^⟧]{1,120})⟧/g, (raw, rawInner: string) => {
-    // 注册表兜底(2026-11-04):编辑回填重 token 化只写注册表即可全链生效(气泡 hover/重发展开)
+    // 注册表兜底:编辑回填重 token 化只写注册表即可全链生效(气泡 hover/重发展开)
     const c = contents.get(raw) ?? refContentRegistry.get(raw);
     if (c === undefined) return raw;
-    // 判型用剥除头部占位区的内文(2026-11-05 头部图标占位区;旧无占位 token 双形兼容)
+    // 判型用剥除头部占位区的内文(头部图标占位区;旧无占位 token 双形兼容)
     const label = rawInner.replace(/^ +/, '');
     // 落档围栏化:raw 选区→围栏——气泡/编辑回填可折叠回芯片;browser-element 内容自带围栏不套。
     // 尾随换行归一(重展开逐字节回原)。围栏 kind 即显示侧标签判据:终端→text-selection、
-    // 正文(2026-11-05 用户裁定「正文也要 chip」)→body-snippet
+    // 正文(「正文也要 chip」)→body-snippet
     if ((label.startsWith('文本') || label.startsWith('正文')) && !c.startsWith('```')) {
       const body = c.endsWith('\n') ? c.slice(0, -1) : c;
       return `\`\`\`body-snippet\n${body}\n\`\`\``;

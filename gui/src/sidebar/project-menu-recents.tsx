@@ -11,7 +11,7 @@ import { RECENT_VISIBLE_DEFAULT, SessionRow as SessionRowView, useConfirmOutside
 interface RecentsSectionProps {
   readonly recentsOpen: boolean;
   readonly onToggleRecents: () => void;
-  /** 头部「新对话」钮(2026-10-23 用户裁定:常驻右侧,点击开默认工作区欢迎页) */
+  /** 头部「新对话」钮:常驻右侧,点击开默认工作区欢迎页 */
   readonly onNewChat: () => void;
   /** (sunx P2 用户实测反馈:RECENTS 头簇小钮撤除——入口提为顶部快捷区行,与「新对话」主钮真同级;
    *  ——宿主开 NewSunxDialog;欢迎页 composer 零改动) */
@@ -29,19 +29,19 @@ interface RecentsSectionProps {
   readonly onAttach: (root: string, journalId: string, journalUpdatedAt?: number) => void;
   /** T6 行内归档(落库 + 宿主重拉;确认 morph 由本组件行级 confirmId 承载) */
   readonly onArchiveRow: (id: string, archived: boolean) => void;
-  /** 置顶(2026-10-21,GUI 专属):已钉 journalId 集(列表滤除)+ 行 hover 状态点位置顶钮。
+  /** 置顶(GUI 专属):已钉 journalId 集(列表滤除)+ 行 hover 状态点位置顶钮。
    *  onPinRow 载荷携 kind 快照(PinEntry 形态字段,菜单分支消费) */
   readonly pinnedIds: ReadonlySet<string>;
   readonly onPinRow: (row: { id: string; root: string; title?: string; updatedAt: number; kind?: string }) => void;
   /** 远程设备地址映射(hostId→档案 host 串;C3 hover 设备行数据源,ProjectMenu join 透传;
    *  可选——缺席设备行只显「远程工作区」通用标) */
   readonly hostAddrById?: Record<string, string>;
-  /** 主机连接状态 join 表(2026-12-07 用户裁定「hover 信息也显示连接状态」) */
+  /** 主机连接状态 join 表(「hover 信息也显示连接状态」) */
   readonly hostStateById?: Record<string, 'ready' | 'idle' | 'connecting' | 'error'>;
 }
 
 export const RecentsSection = memo(function RecentsSection(props: RecentsSectionProps): JSX.Element {
-  useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,2026-11-16 混排根修)
+  useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,混排根修)
   const { recentsOpen, onToggleRecents, onNewChat, recents, recentLimit, onShowMore, onCollapse, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, pinnedIds, onPinRow } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
@@ -72,10 +72,10 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
           {/* 头部动作簇(sunx P1 Task 6):「新建 Sunx」与「新对话」同级同槽(PROJECTS 组头
               .sx-side-head-actions 右贴容器同款——space-between 会把裸子元素撑散,projects 行同证)。
               aria 用「new sunx」——与「new default chat」判重(测试按名定位)。
-              「Sunx 看板」钮退役(2026-11-16 用户实测「最近怎么多了给 sunx 看板按钮」):SUNX 组
+              「Sunx 看板」钮退役(「最近怎么多了给 sunx 看板按钮」):SUNX 组
               常驻后组头自带看板钮,本钮=重复入口;看板唯一入口=SUNX 组头 */}
           <span className="sx-side-head-actions">
-            {/* 头部「新对话」钮(2026-10-23 用户裁定:常驻右侧;点击开默认工作区欢迎页)。
+            {/* 头部「新对话」钮:常驻右侧;点击开默认工作区欢迎页。
                 aria 用旧名「new default chat」——与左上 sx-new-chat 主钮区分(测试 /new chat/i 判重) */}
             <button
               type="button"
@@ -110,7 +110,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
                 rowId={r.id}
                 label={label}
                 info={{ runs: r.runs, steps: r.steps, createdAt: r.createdAt, rootPath: r.root,
-                  // 设备地址(C3,2026-12-06 用户裁定「hover 加所属设备 ip 用户」):远程 root 拆 hostId 查映射
+                  // 设备地址(C3,「hover 加所属设备 ip 用户」):远程 root 拆 hostId 查映射
                   ...(isRemoteRoot(r.root ?? '') && (() => {
                     try {
                       const hid = parseRemoteRoot(r.root ?? '').hostId;

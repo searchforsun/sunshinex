@@ -1,11 +1,11 @@
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';
 
-/** D62 批E 自 WelcomeComposer 平移的三个全局 portal 对话框(2026-11-10/11 分支+隔离特性线增量):
+/** D62 批E 自 WelcomeComposer 平移的三个全局 portal 对话框:
  *  JSX 与宿主原段逐字等价,输入面全经 props 注入零闭包依赖;状态与发送编排仍宿主自持。 */
 
 /** 发送前切换确认(全局 portal):branchDiffStat 代价面;脏树=提交信息框+±数量。
- *  统计中显式加载态(2026-11-16 用户实测「加载期间没有禁用发送按钮/提示未提交却不显示提交
+ *  统计中显式加载态(「加载期间没有禁用发送按钮/提示未提交却不显示提交
  *  并发送信息」):统计文案替代误导性未提交文案,确认钮待数禁用(盲确认禁令);拉取失败
  *  (missing)不示数仍可确认——「拉不到=不示数仍确认」契约不变 */
 export function WelcomeSwitchDialog({
@@ -72,7 +72,7 @@ export function WelcomeSwitchDialog({
   );
 }
 
-/** 隔离未选异于当前的分支(2026-11-13 用户裁定「发送后没有提示创建新的分支,直接自动创建了任意分支?应该又弹窗提示」):
+/** 隔离未选异于当前的分支(「发送后没有提示创建新的分支,直接自动创建了任意分支?应该又弹窗提示」):
  *  发送前确认建新分支——输入留空=自动随机命名(显式同意),填名=按名新建/签出;重选分支=重开分支菜单 */
 export function WelcomeIsoBranchDialog({
   current,
@@ -92,7 +92,7 @@ export function WelcomeIsoBranchDialog({
   onCreate: (name: string) => void;
 }): JSX.Element {
   return createPortal(
-    // 点外不关（2026-11-25 用户裁定「编辑性弹窗不点空白关闭」——带输入框的分支弹窗误触不丢草稿）
+    // 点外不关（「编辑性弹窗不点空白关闭」——带输入框的分支弹窗误触不丢草稿）
     <div className="modal-overlay">
       <div className="modal-body sx-dirty-dialog" role="dialog" aria-label={t('Isolated workspace needs a new branch', '隔离工作区将创建新分支')}>
         <p className="sx-dirty-target">
@@ -194,7 +194,7 @@ export function WelcomeHeldBranchDialog({
   );
 }
 
-/** 全局弹窗(2026-11-10 用户裁定「弹窗是全局的」):portal 到 body——composer 祖先带定位上下文,
+/** 全局弹窗(「弹窗是全局的」):portal 到 body——composer 祖先带定位上下文,
  *  内联 modal-overlay 的 fixed 会被困住落底部 */
 export function WelcomeIsoDialog({ onConfirm, onClose }: { onConfirm: () => void; onClose: () => void }): JSX.Element {
   return createPortal(

@@ -9,13 +9,13 @@ import { registerVoiceResponder } from './voice-bus';
 export type { VoiceRecorder };
 
 /**
- * 语音输入钩子(2026-12-05):双引擎单点,按环境自动切换——
+ * 语音输入钩子:双引擎单点,按环境自动切换——
  * - 浏览器形态(壳桥缺席):Web Speech API(webkitSpeechRecognition)流式听写,interim 实时显形。
  *   Chromium 静默断流自动续听(wantRef 闸);致命错误(权限/无麦/网络)停听并出短提示。
  * - 桌面壳形态(壳桥 window.sunshinex 在场,Electron 缺 Google 语音服务):PCM 录音(wav)→
  *   conn.transcribeAudio → daemon 代理 → 配置厂商 /audio/transcriptions。批量转写无 interim:
  *   点击起录(律动),再点收束(转写中 spinner),文本一次落框;120s 上限自动收束。
- * 可用性(2026-12-05 用户裁定「提供开关,默认不开启」):settings 语义键 voiceInput=on 为总闸
+ * 可用性(「提供开关,默认不开启」):settings 语义键 voiceInput=on 为总闸
  * (缺省/off=按钮不渲染,浏览器与桌面一并管住),再按引擎各自能力收口——浏览器=Web Speech API
  * 在场;桌面=①系统听写(桥 voiceDictate,零配置实时,方案① 选定)优先,②厂商批量转写
  * (providers 持密钥或显式指名)为备选。settings 惰检 + config-changed 热跟随(设置页拨开关
@@ -111,7 +111,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
   const liveRef = useRef({ input, setValue, inputRef });
   liveRef.current = { input, setValue, inputRef };
   const desktop = shellBridge() !== null;
-  // 可用性统一惰检(2026-12-05 用户裁定「提供开关,默认不开启」):voiceInput=on 且引擎各自
+  // 可用性统一惰检(「提供开关,默认不开启」):voiceInput=on 且引擎各自
   // 能力到位才可用——settings 拉取落地前 false(按钮不渲染,无闪现);缺 settings 面=缺省关
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
@@ -373,7 +373,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
           setSupported(voiceCtor() !== null || typeof conn.transcribeAudio === 'function');
           return;
         }
-        // 桌面引擎①(2026-12-05 方案① 用户选定):系统听写(Win+H 语音键入)——零配置实时,
+        // 桌面引擎①(方案① 用户选定):系统听写(Win+H 语音键入)——零配置实时,
         // 桥有 voiceDictate 即可用,无需转写配置
         if (typeof shellBridge()?.voiceDictate === 'function') {
           setSupported(true);

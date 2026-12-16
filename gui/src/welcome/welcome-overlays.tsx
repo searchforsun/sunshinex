@@ -63,14 +63,14 @@ export function WelcomeOverlays({
   attachImages: (files: File[]) => void;
   pickRelRef: React.MutableRefObject<Map<string, string>>;
   onInsertEntity?: (ref: EntityRef) => void;
-  /** $/# 行选中：统一实体 chip 插入（2026-12-10 协议统一；缺席回落旧文本插入） */
+  /** $/# 行选中：统一实体 chip 插入（协议统一；缺席回落旧文本插入） */
   onPickRefEntity?: (item: RefItem, anchor: { atFrom: number; queryLen: number }) => void;
   /** / 行选中：命令/技能实体 chip 插入（缺席回落旧 `/cmd ` 文本） */
   onPickSlashItem?: (item: CmdItem, range: { from: number; caret: number }) => void;
 }): JSX.Element {
   return (
     <>
-      {/* $/# 引用面板链首(2026-11-05;与 Chat 同构互斥:在场时 @/+/命令面板一律不渲染) */}
+      {/* $/# 引用面板链首(与 Chat 同构互斥:在场时 @/+/命令面板一律不渲染) */}
       {refPal !== null && goal[refPal.from] === refPal.sym ? (
         (() => {
           const items = buildRefPanelItems(refEntries, refPal.query, refPal.sym);
@@ -88,7 +88,7 @@ export function WelcomeOverlays({
               active={Math.max(0, Math.min(refActive, items.length - 1))}
               onHover={setRefActive}
               onPick={(item) => {
-                // 2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip（发送期展开 mdlink）
+                // 协议统一：插入 ⟦  名称⟧ 实体 chip（发送期展开 mdlink）
                 if (onPickRefEntity !== undefined) {
                   onPickRefEntity(item, { atFrom: refPal.from, queryLen: refPal.query.length });
                   return;

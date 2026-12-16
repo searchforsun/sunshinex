@@ -1,5 +1,5 @@
 /**
- * PCM 录音器(2026-12-05 桌面语音输入):getUserMedia + AudioContext + AudioWorklet 采集单声道
+ * PCM 录音器(桌面语音输入):getUserMedia + AudioContext + AudioWorklet 采集单声道
  * PCM,停录合并编码 16-bit WAV。选 WAV 不选 MediaRecorder 默认 webm/opus:OpenAI 兼容转写端点
  * 对 wav 的接受面最广(硅基流动 SenseVoice 等音频模型多只收 wav/mp3),自编 44 字节头零依赖。
  * encodeWav 纯函数单独导出(单测锚:头字段/钳制/长度)。工作线程代码内联 Blob URL,免打包配置。

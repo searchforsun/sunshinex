@@ -9,7 +9,7 @@ import { useAutoToast } from '../use-auto-toast';
 import { KEY_DESCRIPTIONS } from './SettingsForm';
 
 /**
- * 存储面板(2026-11-21 归档保留期/缓存清理 spec §7.1):两卡——①归档会话保留天数(语义键
+ * 存储面板(归档保留期/缓存清理 spec §7.1):两卡——①归档会话保留天数(语义键
  * archiveRetentionDays,读写走 settings/putSettings,引擎语义同 SettingsForm 自动保存轮;
  * 行锚 data-setting-key=键名)②缓存清点(GET /cache 逐类体积+单独清理钮;主按钮=一键清 safe
  * 全档+壳侧浏览器 HTTP 缓存;images-cache 引用型带警示、行内二次确认(3.5s 内再点执行))。

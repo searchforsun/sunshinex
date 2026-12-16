@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Download, GitBranch, Loader2, Plus } from 'lucide-react';
 import { t } from '../i18n';
 
-/** 欢迎页分支弹层(2026-11-09 用户裁定改版):固定宽高(清单区内滚)、当前分支右侧对号、顶部筛选行——
+/** 欢迎页分支弹层(改版):固定宽高(清单区内滚)、当前分支右侧对号、顶部筛选行——
  *  输入即过滤,输入名不与既有分支同名时右侧「+」可新建并切换(Enter 同义:精确命中即切换,否则新建);
- *  fetch 按钮(2026-11-13 用户裁定「将远程分支拉到本地」):daemon fetch --all --prune+仅远程分支
+ *  fetch 按钮(「将远程分支拉到本地」):daemon fetch --all --prune+仅远程分支
  *  建本地跟踪分支,清单回源;转圈中禁点,结果/错误走弹层内提示行(不占位常驻)。
  *  窄框适配:宽度随可用区缩短(main.tsx 全局钳位器负责平移回区内)。选中/新建派发经 onPick/onCreate(弹层关闭归调用方) */
 export function WelcomeBranchMenu({
@@ -17,7 +17,7 @@ export function WelcomeBranchMenu({
   gitBr: { current: string; branches: string[]; occupied?: Record<string, string> };
   onPick: (branch: string) => void;
   onCreate: (branch: string) => void;
-  /** 发送时目标分支(2026-11-10 用户裁定「选择不切换」):≠当前分支即选中态标记 */
+  /** 发送时目标分支(「选择不切换」):≠当前分支即选中态标记 */
   selected?: string;
   /** 拉取远程分支到本地(缺省=按钮不渲染;欢迎页传 useWelcomeBranch.fetchRemote) */
   onFetch?: () => Promise<{ fetched: string[]; warning?: string }>;
@@ -27,7 +27,7 @@ export function WelcomeBranchMenu({
   const [fetchNote, setFetchNote] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  // 视口适配(2026-11-09 用户实测「没有自动左移、没有动态缩短」):可用区=视口、主对话区与全部裁剪祖先(overflow 非
+  // 视口适配(「没有自动左移、没有动态缩短」):可用区=视口、主对话区与全部裁剪祖先(overflow 非
   // visible)的交集;宽度取 min(280, 可用宽)(下限 160),再整体左/右移贴回可用区。窗口缩放/布局变化即重算——
   // 命令式写样式(先清旧值再量,免状态回环)
   useLayoutEffect(() => {
@@ -36,7 +36,7 @@ export function WelcomeBranchMenu({
     const fit = (): void => {
       el.style.translate = '';
       el.style.width = '';
-      // 宿主面板边界(2026-11-09 用户实测审查页分支下拉仍挤走):弹窗锚在哪个面板(主对话区/右侧栏)就以它为界——
+      // 宿主面板边界(审查页分支下拉仍挤走):弹窗锚在哪个面板(主对话区/右侧栏)就以它为界——
       // 审查页在右栏内,closest('.sx-main') 为空,旧口径只剩视口=既不缩宽也不左移;窄面板下缩宽+左移双管齐下
       const host = el.closest('.sx-main, .sx-sidebar')?.getBoundingClientRect();
       let left = 8;
@@ -52,7 +52,7 @@ export function WelcomeBranchMenu({
         right = Math.min(right, r.right - 8);
       }
       el.style.width = `${Math.round(Math.min(280, Math.max(160, right - left)))}px`; // 平移回区内归全局钳位器(main.tsx)
-      // 就地钳位(2026-11-12 用户实测「窄窗开弹层,输入卡被挤出视口左缘」根修):全局钳位器在
+      // 就地钳位(「窄窗开弹层,输入卡被挤出视口左缘」根修):全局钳位器在
       // main.tsx 的 MutationObserver 里,晚于本 layout effect——筛选框若先落焦,浏览器会把
       // overflow:hidden 的 .sx-main 程序化横滚(scrollLeft 实测 41px,整条 dock 连输入卡被顶出
       // 视口左缘)。故钳位先于落焦就地做(与钳位器同式同 4px 边距,后到者重算同值,零跳动);
@@ -126,7 +126,7 @@ export function WelcomeBranchMenu({
                 (r) => {
                   const got = r.fetched.length;
                   if (r.warning !== undefined && r.warning !== '') {
-                    // fetch 失败但按本地已有远程引用仍建了分支:把原因一并说清(2026-11-13)
+                    // fetch 失败但按本地已有远程引用仍建了分支:把原因一并说清
                     setFetchNote(`${got > 0 ? t(`${got} fetched from cached refs`, `按本地缓存引用拉了 ${got} 个分支`) : t('Fetch failed', '拉取失败')}: ${r.warning}`);
                     return;
                   }
@@ -137,7 +137,7 @@ export function WelcomeBranchMenu({
                 .finally(() => setFetchBusy(false));
             }}
           >
-            {/* 在途换真转圈(2026-11-13 用户实测「这个转圈的不是转圈图标?」):下载箭头自转观感不对,
+            {/* 在途换真转圈(「这个转圈的不是转圈图标?」):下载箭头自转观感不对,
                 与审查页提交/推送同一语言(Loader2 + sx-spin) */}
             {fetchBusy ? <Loader2 size={16} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" /> : <Download size={16} strokeWidth={1.75} aria-hidden="true" />}
           </button>
@@ -168,7 +168,7 @@ export function WelcomeBranchMenu({
               className={`sx-menuitem${b === gitBr.current ? ' active' : ''}${held ? ' held' : ''}${isSelected ? ' picked' : ''}`}
               onClick={() => !held && onPick(b)}
             >
-              {/* 分支项前缀分支图标(2026-11-11 用户裁定,与项目项文件夹图标同语言) */}
+              {/* 分支项前缀分支图标(与项目项文件夹图标同语言) */}
               <GitBranch size={14} strokeWidth={1.75} aria-hidden="true" />
               <span className="branch-pop-name">{b}</span>
               {held && <span className="branch-pop-held">{t('Checked out', '已签出')}</span>}

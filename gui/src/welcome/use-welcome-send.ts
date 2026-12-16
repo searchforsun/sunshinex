@@ -64,15 +64,15 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
   const { conn, goal, images, setImages, mode, selModel, selEffort, picked, presetRoot, isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef, filePalFiles, onOpened } = deps;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  /** 发送前切换确认(2026-11-10 用户裁定「选择不切换,发送时统一落地」):非隔离+选了异于当前
+  /** 发送前切换确认(「选择不切换,发送时统一落地」):非隔离+选了异于当前
    *  的分支 → 弹「切换并发送」(branchDiffStat 代价面;脏树带提交信息框) */
   const [switchPending, setSwitchPending] = useState<{ branch: string; stat: { files: number; added: number; deleted: number; dirty: number; dirtyAdded: number; dirtyDeleted: number; missing: boolean } | null } | null>(null);
   const [switchMsg, setSwitchMsg] = useState('');
-  /** 隔离分支被占 409 BRANCH_HELD(2026-11-10 用户裁定「提示已被签出,输入框空=随机分支,
+  /** 隔离分支被占 409 BRANCH_HELD(「提示已被签出,输入框空=随机分支,
    *  『创建分支并隔离』」):重选/改名两通道 */
   const [heldBranch, setHeldBranch] = useState<string | null>(null);
   const [heldNew, setHeldNew] = useState('');
-  /** 隔离未选异于当前的分支(2026-11-13 用户裁定「发送后没有提示创建新的分支,直接自动创建了
+  /** 隔离未选异于当前的分支(「发送后没有提示创建新的分支,直接自动创建了
    *  任意分支?应该又弹窗提示啊?」):发送前弹「将创建新分支」确认——留空=显式同意随机命名,
    *  填名=按名新建/签出;重选分支=重开分支菜单。弹窗内确认随机经 send({isoRandom:true}) 直传
    *  放行拦截(D72:可变通行证 ref+重入回环退役) */
@@ -96,13 +96,13 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
     // G14.124 @短写发送期展开为 md 绝对链接(与会话内 submitText 同口径)
     const g = expandedGoal(target);
     if ((g === '' && images.length === 0) || target === '' || busy) return;
-    // 切换确认弹窗在场(统计中/待确认)不重入:2026-11-16 实测回环的引信——弹窗 onSend 曾指回
+    // 切换确认弹窗在场(统计中/待确认)不重入:实测回环的引信——弹窗 onSend 曾指回
     // 本函数,拦截条件未变即重开弹窗重拉代价面,永远到不了 doSend(按钮「不可点击」观感根因)
     if (switchPending !== null) return;
-    // 分支选择落地(2026-11-10 用户裁定「选择不切换,发送时统一落地」):非隔离且选了异于当前的
+    // 分支选择落地(「选择不切换,发送时统一落地」):非隔离且选了异于当前的
     // 分支 → 先弹「切换并发送」确认(脏树带提交信息框,branchDiffStat 示代价);隔离 → worktree
     // 签出选中分支(被占 409 BRANCH_HELD → 弹「已被签出」重选/改名框);隔离但未选异于当前的
-    // 分支 → 先弹「将创建新分支」确认(2026-11-13 用户裁定,不再静默自动建随机分支)
+    // 分支 → 先弹「将创建新分支」确认(不再静默自动建随机分支)
     if (!isolate && gitBr !== null && selectedBranch !== '' && selectedBranch !== gitBr.current) {
       setSwitchMsg('');
       setSwitchPending({ branch: selectedBranch, stat: null });
@@ -162,7 +162,7 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
           setError('');
           return;
         }
-        // 工作目录被删(2026-11-21 用户补充):daemon 报 root does not exist → 友好化
+        // 工作目录被删:daemon 报 root does not exist → 友好化
         const msg = err instanceof Error ? err.message : String(err);
         setError(/root does not exist/i.test(msg)
           ? t('Working directory no longer exists — it may have been moved or deleted. Pick another folder.', '工作目录不存在——它可能已被移动或删除,请重新选择文件夹。')
@@ -189,7 +189,7 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
     }
     proceed();
   };
-  /** 弹窗「切换并发送」确认(2026-11-16 实测回环根修):此前 onSend 指回 send()——重开弹窗重拉
+  /** 弹窗「切换并发送」确认(实测回环根修):此前 onSend 指回 send()——重开弹窗重拉
    *  代价面,永远到不了 doSend,已填提交信息随重开被清。直进 doSend(先提交并切换再建会话);
    *  失败时 doSend 自收弹窗,错误经 composer 错误条可见(弹窗覆盖层之下不可见) */
   const confirmSwitchSend = (): void => {

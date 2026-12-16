@@ -6,9 +6,9 @@ import { MAIN_MIN_WIDTH } from './thread-width';
 import { zoomScale } from './ui-zoom';
 
 /**
- * 三栏几何簇 hook(2026-10-27 技术债轮 D53 批C-1 自 App.tsx 外提,行为零变化):视口跟踪→
+ * 三栏几何簇 hook(技术债 D53 批C-1 自 App.tsx 外提,行为零变化):视口跟踪→
  * 浮窗阈值→抽屉态→菜单/右栏渲染期钳制→占宽→拖宽手柄,一条几何链一个文件。
- * 压缩顺序裁定(2026-10-24):右缘缩窗=侧栏→主栏→菜单→菜单关闭;左缘反向(先左菜单 <856
+ * 压缩顺序:右缘缩窗=侧栏→主栏→菜单→菜单关闭;左缘反向(先左菜单 <856
  * 后右栏 <616 相继转抽屉,后显者自动关先显者)。
  */
 
@@ -21,7 +21,7 @@ export interface ShellLayoutDeps {
   readonly page: string;
   readonly settingsOpen: boolean;
   readonly openSessionId: string;
-  /** 2026-12-09 主区覆盖态([|] 开关):true=主对话区隐藏,右栏占满余宽(侧栏拖宽手柄停用;
+  /** 主区覆盖态([|] 开关):true=主对话区隐藏,右栏占满余宽(侧栏拖宽手柄停用;
    *  调宽走左侧菜单分割线,见 useMenuResize 隐藏态上界) */
   readonly mainHidden: boolean;
   /** 会话标签态的两项几何入参(width=持久宽,collapsed=折叠) */
@@ -52,12 +52,12 @@ interface ShellLayout {
   readonly startResize: (e: ReactMouseEvent<HTMLDivElement>) => void;
   /** 右栏布局宽(折叠=32 骨架宽) */
   readonly sidebarWidth: number;
-  /** 2026-12-09 菜单抽屉可调宽后,窗控簇隐簇按**实际覆盖**判:浮窗抽屉右缘已盖住窗控簇(距视口
+  /** 菜单抽屉可调宽后,窗控簇隐簇按**实际覆盖**判:浮窗抽屉右缘已盖住窗控簇(距视口
    *  右 <160)才隐簇——窄抽屉窗控正常可见可点(壳级 className sx-drawer-wide 消费) */
   readonly drawerCoversControls: boolean;
 }
 
-/** 浮窗抽屉近全宽(2026-12-02 用户裁定二轮「这么宽不应该占这么多,还应该是窄的;再窄一点时才覆盖 90%
+/** 浮窗抽屉近全宽(「这么宽不应该占这么多,还应该是窄的;再窄一点时才覆盖 90%
  *  以上」):仅**真窄屏**(≤480 本地 px,手机竖屏/极窄窗)抽屉取 视口−24(≈94vw,留 24px 边供点外
  *  关闭);480 以上浮窗维持原「窄抽屉」口径(左菜单=偏好宽钳制 240..余量 / 右栏=296 下限钳制),
  *  不随视口等比放大。原 drawerMin()=应用最小物理宽 500 折算的固定宽在 3x 手机只剩 ~143 CSS px(已废) */
@@ -66,16 +66,16 @@ const NARROW_DRAWER_BP = 480;
 export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   const { shellRef, sidebarRef, resizeCleanupRef, page, settingsOpen, openSessionId, mainHidden, tabCollapsed, tabWidth, setTabStates } = deps;
 
-  /** 视口宽跟踪(2026-10-23 越视口修复的数据源):持久宽只在拖拽中钳制,窗口缩窄/换页后
+  /** 视口宽跟踪(越视口修复的数据源):持久宽只在拖拽中钳制,窗口缩窄/换页后
    *  渲染态从不重钳——残留宽令 .sx-menu 被 max-width 挤成缝隙、三栏行整体溢出视口。
-   *  resize 即重渲,渲染期钳制以实时视口重算。(2026-12-09 上移至 useMenuResize 之前:
+   *  resize 即重渲,渲染期钳制以实时视口重算。(上移至 useMenuResize 之前:
    *  浮窗拖宽帽需要 menuFloating 先成值) */
   const [viewportW, setViewportW] = useState(() => window.innerWidth);
   useEffect(() => {
-    // resize 响应降频(2026-10-28 迟滞感续修):窗口拖大/缩小每事件一整树重渲,渲染+全窗 reflow
+    // resize 响应降频(迟滞感续修):窗口拖大/缩小每事件一整树重渲,渲染+全窗 reflow
     // 叠加超帧预算=内容落后窗缘一两帧(双侧迟滞)。rAF 合并之上再加 100ms 时限——几何类右缘
     // 已纯 CSS 逐帧跟随不受影响;此处状态只喂阈值翻转(抽屉模式)与窄宽钳制,10Hz 足够。
-    // 续帧等待必须是独立函数(2026-10-29 用户实测截图冻结根修):重试若调度 onResize 自身,
+    // 续帧等待必须是独立函数(截图冻结根修):重试若调度 onResize 自身,
     // 重试帧触发时 raf 已是新 rAF id(非 0),进门被下方守卫静默吞掉且永不清零——resize
     // 事件会在此后永久丢弃,viewportW 冻结=抽屉阈值/窄宽钳制全按旧宽计算
     let raf = 0;
@@ -100,20 +100,20 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
       if (raf !== 0) cancelAnimationFrame(raf);
     };
   }, []);
-  /** 右栏浮窗切换(2026-10-24 三轮裁定):右栏浮窗下移为「主栏+抽屉双触底」——视口(本地/zoom)
+  /** 右栏浮窗切换:右栏浮窗下移为「主栏+抽屉双触底」——视口(本地/zoom)
    *  <340+296=636 才浮;876~636 区间=菜单已自动关闭(见 menuFloating),主栏吃满,侧栏仍分栏 */
   const sidebarFloating = viewportW / zoomScale() < MAIN_MIN_WIDTH + MIN_TAB_WIDTH;
-  /** 左菜单浮窗/自动关闭(2026-10-24 用户裁定):视口 <240+340+296=876 时菜单自动关闭;手动重开
+  /** 左菜单浮窗/自动关闭:视口 <240+340+296=876 时菜单自动关闭;手动重开
    *  (顶栏 logo/搜索)后以悬浮抽屉呈现,选中会话/设置/新会话/搜索选会话即自动收——产品可缩到
    *  主栏+侧栏双触底 616。压缩顺序:右缘缩=侧栏→主栏→菜单→菜单关闭;左缘反向。
-   *  设置页例外(2026-10-30 用户裁定「设置页面宽度缩小时不应该产生抽屉浮窗」):settingsOpen
+   *  设置页例外(「设置页面宽度缩小时不应该产生抽屉浮窗」):settingsOpen
    *  期间不判浮窗,菜单保持停靠,由既有渲染期钳制按 240 下限压缩让位(menuRenderW),设置内容
    *  由 ≤720px 响应式纵向布局兜底。旁路影响面:仅设置页(settingsOpen)窄宽不再 sx-menu-float
    *  (--menu-occ 由 0 改为钳后 menuRenderW);chat/welcome 页行为零变化;设置关闭后窄宽仍按
    *  上式原规则转浮窗。sidebarFloating(右栏)不在此判定,设置页本就不渲染右栏,不受影响 */
   const menuFloating = !settingsOpen && viewportW / zoomScale() < 240 + MAIN_MIN_WIDTH + MIN_TAB_WIDTH;
   /** G12 左栏宽度可调(use-menu-resize 单点):菜单宽与拖宽手柄逻辑见钩子;占宽 thunk 延迟求值
-   *  (sidebarOccupied 在本链后段才成值,箭头体消费时已定义)。2026-12-09 浮窗抽屉=覆盖层,
+   *  (sidebarOccupied 在本链后段才成值,箭头体消费时已定义)。浮窗抽屉=覆盖层,
    *  拖宽帽放宽为视口−24(floatMode 传入) */
   const { menuWidth, startMenuResize } = useMenuResize(shellRef, () => sidebarOccupied, menuFloating, mainHidden);
   /** 菜单关闭态(手动点品牌收起/<856 自动关;顶栏 logo 重开) */
@@ -121,14 +121,14 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   const closeMenuDrawer = (): void => {
     if (menuFloating && !menuClosed) setMenuClosed(true);
   };
-  /** 缩窗抽屉沿(2026-10-24 四轮裁定):先左菜单(<856)后右栏(<616)相继转抽屉,后显者自动关先显者——
+  /** 缩窗抽屉沿:先左菜单(<856)后右栏(<616)相继转抽屉,后显者自动关先显者——
    *  右抽屉出现沿=关菜单抽屉;加宽回分栏不自动恢复抽屉态(用户手动)。 */
   const prevSbFloating = useRef(false);
   useEffect(() => {
     if (sidebarFloating && !prevSbFloating.current) setMenuClosed(true);
     prevSbFloating.current = sidebarFloating;
   }, [sidebarFloating]);
-  /** 浮窗抽屉点外自动关闭（用户反馈 2026-12-01「左右两侧变成浮窗时，点击非浮窗区域可以关闭浮窗」）：
+  /** 浮窗抽屉点外自动关闭（「左右两侧变成浮窗时，点击非浮窗区域可以关闭浮窗」）：
    *  放行抽屉本体、各自呼出/切换钮、以及模态弹窗/弹层菜单（避免在抽屉内点开右键菜单或确认框时误关抽屉） */
   const leftFloatOpen = menuFloating && !menuClosed;
   const rightFloatOpen = sidebarFloating && !tabCollapsed && !settingsOpen && (page === 'chat' || page === 'welcome');
@@ -149,17 +149,17 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
   }, [leftFloatOpen, rightFloatOpen, page, openSessionId, setTabStates]);
-  /** 菜单渲染期钳制(2026-10-24 用户裁定压缩顺序:右缘缩窗=侧栏→主栏→菜单→浮窗):视口装不下
+  /** 菜单渲染期钳制(压缩顺序:右缘缩窗=侧栏→主栏→菜单→浮窗):视口装不下
    *  右栏最小 296+主栏最小 320 时,菜单先让出富余宽(拖宽态 menuWidth 不丢,只钳渲染),下限 240。
-   *  2026-12-09 用户裁定「浮窗抽屉可随意调宽,有最大最小宽度」:浮窗=覆盖层,帽放宽为
-   *  视口−24(留点外关闭边);**窄屏(≤480)不再恒近全宽**——同口径可调(2026-12-09 二轮
-   *  「最窄宽度下也要支持调整菜单的宽度,不要固定宽度」,2026-12-02 恒近全宽裁定撤销) */
+   *  「浮窗抽屉可随意调宽,有最大最小宽度」:浮窗=覆盖层,帽放宽为
+   *  视口−24(留点外关闭边);**窄屏(≤480)不再恒近全宽**——同口径可调(二轮
+   *  「最窄宽度下也要支持调整菜单的宽度,不要固定宽度」) */
   const narrowDrawer = viewportW / zoomScale() <= NARROW_DRAWER_BP;
   const drawerWideW = Math.max(200, Math.round(viewportW / zoomScale()) - 24);
   const menuRenderW = menuFloating
     ? Math.min(menuWidth, Math.max(240, Math.round(viewportW / zoomScale()) - 24))
     : Math.min(menuWidth, Math.max(240, viewportW / zoomScale() - MAIN_MIN_WIDTH - MIN_TAB_WIDTH));
-  /** 右栏浮窗宽(2026-12-09 用户裁定「浮窗抽屉可随意调宽」):floatWidth=拖宽持久值(localStorage,
+  /** 右栏浮窗宽(「浮窗抽屉可随意调宽」):floatWidth=拖宽持久值(localStorage,
    *  null=未拖过走旧缺省——窄屏近全宽/其余沿用分栏钳制口径);钳制 [296, 视口−24] */
   const [floatWidth, setFloatWidth] = useState<number | null>(() => {
     try {
@@ -171,7 +171,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   });
   /** 右栏渲染期钳制宽——分栏态:预留主栏最小宽(320),下限 296;**主区覆盖态(mainHidden)=占满
    *  余宽**(不预留主栏、不受持久宽钳)。菜单让宽口径 menuOccW 与壳根 --menu-occ 完全同式
-   *  (menuClosed||menuFloating→0;2026-12-09 用户实测「左菜单关闭后右栏出现空白区」根修:
+   *  (menuClosed||menuFloating→0;「左菜单关闭后右栏出现空白区」根修:
    *  旧口径只判 menuFloating,菜单关闭后占满宽仍减菜单宽=右缘留白)。视觉/本地换算 /zoomScale() 契约同前 */
   const menuOccW = menuClosed || menuFloating ? 0 : menuRenderW;
   const clampedSidebarW = mainHidden
@@ -188,27 +188,27 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
 
   /** 拖宽边条 mousedown:window mousemove 计算宽(右栏在右侧,向左拖=变宽;min 296 在
    *  tab-state.setWidth 单点,拖拽上界=视口−菜单−主栏最小宽——无固定最大宽但不越视口,G14.2xx 用户
-   *  裁定),mouseup 解绑 + 移 active 类;拖拽期 **直写 sidebarRef.style.width**(2026-10-26
+   *  裁定),mouseup 解绑 + 移 active 类;拖拽期 **直写 sidebarRef.style.width**(
    *  用户实测「拖右缘果冻左右晃动」根修:每帧 setTabStates 整树重渲滞后于光标呈橡皮筋;
    *  直写后一帧只走 layout+paint,与左栏观感对齐),终值只在 mouseup 一次性落 React 态
    *  (持久化/护栏/--sidebar-w 均随该次重渲收口);拖拽中无关重渲不动 width——React 对
    *  style 的 vdom diff 前后相等不回写,直写值得以存续。sessionId 起拖时定格(拖拽中会话
    *  切换属病态,不追)。G14.2xx 起拖基线取「当前渲染宽」:状态可能滞留护栏外(先拖宽菜单
    *  再拖本边条),不取渲染宽则向窄拖先空走死区。
-   *  2026-12-10 用户裁定「主对话关闭时用左侧菜单分割线调宽,不新增第二条分割线」:
+   *  「主对话关闭时用左侧菜单分割线调宽,不新增第二条分割线」:
    *  隐藏态本手柄不渲染(CSS display:none)且此处早退——调宽走 useMenuResize(菜单右缘),
    *  侧栏占满余宽随菜单宽联动(见 use-menu-resize 隐藏态上界)。 */
   const startResize = (e: ReactMouseEvent<HTMLDivElement>): void => {
     if (tabCollapsed || (page !== 'chat' && page !== 'welcome')) return;
-    if (mainHidden) return; // 主区覆盖态:分割线由左菜单右缘承担(2026-12-10 复裁定)
+    if (mainHidden) return; // 主区覆盖态:分割线由左菜单右缘承担
     e.preventDefault(); // 拖宽期间禁原生文本选择拖选(G8e 终审 B;.sx-resizer 另挂 user-select:none)
     const el = e.currentTarget;
     el.classList.add('active');
     const startX = e.clientX;
-    // 拖拽上界:分栏=预留主栏最小宽(菜单已关口径同 sidebarRenderW);浮窗抽屉(2026-12-09 用户
-    // 裁定「浮窗可随意调宽,有最大最小宽度」)=覆盖层不占布局宽,帽放宽为视口−24(留点外关闭边),
+    // 拖拽上界:分栏=预留主栏最小宽(菜单已关口径同 sidebarRenderW);浮窗抽屉(
+    // 「浮窗可随意调宽,有最大最小宽度」)=覆盖层不占布局宽,帽放宽为视口−24(留点外关闭边),
     // 下限 296 在 setWidth/floatWidth 单点。视口项 /zoomScale 归一;菜单让宽/主栏最小宽
-    // 为本地 px 常数不除 zoom——与渲染钳制同一口径(2026-10-27 技术债轮:常数误除 zoom 致非 100%
+    // 为本地 px 常数不除 zoom——与渲染钳制同一口径(技术债:常数误除 zoom 致非 100%
     // 缩放下拖宽上界松于渲染钳制,mouseup 落态>渲染宽=可见回跳+持久档失真)
     const cap = (): number =>
       sidebarFloating
@@ -236,7 +236,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
       // var(--sb-w/--drawer-w) 管(窗口缩放纯 CSS 逐帧钳,果冻根除),拖拽直写值不残留覆盖
       if (sidebarRef.current !== null) sidebarRef.current.style.width = '';
       if (sidebarFloating) {
-        // 浮窗抽屉宽独立持久(2026-12-09):不写分栏偏好档(tabWidth),两态互不串宽
+        // 浮窗抽屉宽独立持久:不写分栏偏好档(tabWidth),两态互不串宽
         setFloatWidth(next);
         try {
           localStorage.setItem('sunshinex.sidebarFloatWidth', String(next));
@@ -252,7 +252,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
 
   const sidebarWidth = (page === 'chat' || page === 'welcome') && !(openSessionId === '' && tabCollapsed) ? (tabCollapsed ? 32 : sidebarRenderW) : 32;
   /** 抽屉覆盖窗控簇判定(菜单可调宽后按实际覆盖,见 ShellLayout 注)。
-   *  2026-12-10 用户实测「手机控制下打开侧栏的 [|] 不显示了」根修:漏判 menuClosed——
+   *  「手机控制下打开侧栏的 [|] 不显示了」根修:漏判 menuClosed——
    *  手机档 menuFloating 恒真且钳宽(视口−24)必然 > 视口−160,抽屉**关着**也判覆盖,
    *  sx-drawer-wide 恒挂 → 窗控簇(含 [|] 侧栏开关)整簇 visibility:hidden 在窄屏永不显示。
    *  补 !menuClosed:抽屉收起=无覆盖物,窗控簇恢复可见(真窄屏抽屉开着时仍隐簇,裁定不变) */

@@ -1,5 +1,5 @@
 /**
- * 「新建群组」弹窗（2026-11-26 群组规格 §6.4）：SUNX 组头入口；名称 1–60 字符、重名 409。
+ * 「新建群组」弹窗（群组规格 §6.4）：SUNX 组头入口；名称 1–60 字符、重名 409。
  * 门户到 body；表单结构复用 NewSunxDialog/DirPicker（modal-body sx-sunx-dialog + dirpicker-head +
  * sx-sunx-field + dirpicker-foot），不再自建群名输入框/按钮样式。
  */

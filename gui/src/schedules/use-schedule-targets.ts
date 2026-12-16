@@ -25,7 +25,7 @@ export function useScheduleTargets(conn: Connection, target: ScheduleTargetKind,
   const [chanRows, setChanRows] = useState<TargetOpt[] | null>(null);
   const resetProjSessRows = (): void => setProjSessRows(null);
 
-  // 项目指定会话清单（2026-12-07）：打开选择器时按当前工作区根惰拉；默认锚/未选根=空列提示
+  // 项目指定会话清单：打开选择器时按当前工作区根惰拉；默认锚/未选根=空列提示
   useEffect(() => {
     if (!projSessOpen || projSessRows !== null) return;
     const root = picked.trim();
@@ -70,8 +70,8 @@ export function useScheduleTargets(conn: Connection, target: ScheduleTargetKind,
     ]).then(
       ([rows, groups]) => {
         if (!alive) return;
-        // 2026-11-21 用户裁定：不做自己的 sunx 过滤；每行前挂 Sunx 图标；
-        // 名称=「会话名 · 群组名」(2026-12-07 用户裁定「一主一副」:会话名主段在前,群组=定位副段,
+        // 不做自己的 sunx 过滤；每行前挂 Sunx 图标；
+        // 名称=「会话名 · 群组名」(「一主一副」:会话名主段在前,群组=定位副段,
         // groupId 经 /sunx/groups 反查群名,侧栏归档区同口径;TwoPartLabel 拆段显形)
         const groupNames = new Map((groups as Array<{ id: string; name: string }>).map((g) => [g.id, g.name]));
         setSunxRows(
@@ -120,7 +120,7 @@ export function useScheduleTargets(conn: Connection, target: ScheduleTargetKind,
               const i = b.key.indexOf(':');
               const channelId = i >= 0 ? b.key.slice(0, i) : b.key;
               const row = b.journalId !== undefined ? rowByJid.get(b.journalId) : undefined;
-              // 已删除/未知通道配置的残留绑定不显示（2026-11-21 用户裁定「后台已标为删除的通道不要显示」）
+              // 已删除/未知通道配置的残留绑定不显示（「后台已标为删除的通道不要显示」）
               const cfgRow = cfgById.get(channelId);
               if (cfgRow === undefined) return null;
               const chatTitle =

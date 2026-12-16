@@ -23,7 +23,7 @@ import { TARGET_OPTIONS, TargetPickPop, targetProjJidOf } from './schedule-targe
 import { useScheduleTargets } from './use-schedule-targets';
 
 /**
- * 定时任务配置页（2026-11-20 用户裁定第二版）：上下布局三段——标题 / 调度一行 / 指令。
+ * 定时任务配置页（第二版）：上下布局三段——标题 / 调度一行 / 指令。
  * - 调度不再有开始时间：周期下拉（每小时/每天/每周/每月）+ 该周期自己的时间控件
  *   （小时=分钟选择、天/周/月=时:分；周=星期多选；月=日选择），下拉/多选全部项目自绘
  *   （settings Select + sx-dd 弹层语言），不用原生 select/date 控件。
@@ -43,7 +43,7 @@ interface ScheduleConfigProps {
 export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: ScheduleConfigProps): JSX.Element {
   const initialWhen = useMemo(() => whenOf(job), [job]);
   const [when, setWhen] = useState<ScheduleWhen>(initialWhen);
-  /** 每隔输入框草稿（允许清空/中间态；失焦回落到当前值；2026-12-08 用户裁定数字输入框） */
+  /** 每隔输入框草稿（允许清空/中间态；失焦回落到当前值；数字输入框） */
   const [everyDraft, setEveryDraft] = useState(String(initialWhen.every));
   useEffect(() => {
     setEveryDraft(String(when.every));
@@ -71,7 +71,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const [error, setError] = useState('');
   const [nextPreview, setNextPreview] = useState<number | null>(null);
   const projRef = useRef<HTMLDivElement>(null);
-  // 指令落点（2026-11-21 用户裁定三种）：project 原样；sunx/channel 选已有会话
+  // 指令落点（三种）：project 原样；sunx/channel 选已有会话
   const [target, setTarget] = useState<ScheduleTargetKind>(job?.target ?? 'project');
   const [sunxJid, setSunxJid] = useState(job?.target === 'sunx' ? (job.targetJournalId ?? '') : '');
   const [sunxLabel, setSunxLabel] = useState(job?.target === 'sunx' ? (job.targetLabel ?? '') : '');
@@ -80,7 +80,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const [chanLabel, setChanLabel] = useState(job?.target === 'channel' ? (job.targetLabel ?? '') : '');
   const [chanPlatform, setChanPlatform] = useState(job?.targetPlatform ?? '');
   const [sunxGroupId, setSunxGroupId] = useState(job?.targetGroupId ?? '');
-  // 项目指定会话（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：''=每次新建（原行为）
+  // 项目指定会话（「项目会话添加指定会话的定时任务」）：''=每次新建（原行为）
   const [projSessionJid, setProjSessionJid] = useState(targetProjJidOf(job));
   const [projSessionLabel, setProjSessionLabel] = useState(job?.target === 'project' ? (job.targetLabel ?? '') : '');
   const [projSessOpen, setProjSessOpen] = useState(false);
@@ -127,14 +127,14 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     );
   }, [conn]);
   const summary = whenSummary(when);
-  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
+  /** 选中条统一样式(「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
    *  「全局 · 分隔改一主一副:项目主信息+设备定位信息(小一点暗一点)」):主段=项目名(别名回显),
    *  副段=设备,TwoPartLabel 拆段显形(渲染位),落档 targetLabel 仍整串 */
   const wsLabel = useMemo(() => {
     const r = picked.trim();
     if (r === '' || r === 'default') return t('Default workspace', '默认工作区');
     const row = rows.find((x) => x.root === r) as { name?: string; hostName?: string } | undefined;
-    return `${projectRowLabel({ root: r, name: row?.name }, t)} · ${pillDeviceLabel(r, row, t)}`; // 别名回显(2026-12-06 用户裁定)
+    return `${projectRowLabel({ root: r, name: row?.name }, t)} · ${pillDeviceLabel(r, row, t)}`; // 别名回显
   }, [picked, rows]);
   const customSrc = job !== undefined ? { recurrence: job.recurrence, startAt: job.startAt } : undefined;
 
@@ -161,8 +161,8 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conn, when, until]);
 
-  // 保存/创建钮仅在两必填项齐备时可点（2026-11-20 用户裁定：指令与调度都填了之后才能保存）
-  // 2026-11-21：SUNX/通道落点必须选好目标才可保存
+  // 保存/创建钮仅在两必填项齐备时可点（指令与调度都填了之后才能保存）
+  // SUNX/通道落点必须选好目标才可保存
   const targetReady = target === 'project' || (target === 'sunx' ? sunxJid !== '' : chanId !== '' && chatId !== '');
   const canSave = prompt.trim() !== '' && targetReady && (when.cadence !== 'week' || when.weekdays.length > 0);
 
@@ -254,7 +254,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   return (
     <div className="sx-schedule-editor">
       <div className="sx-schedule-editor-head">
-        {/* 大标题独占一行（2026-11-20 用户裁定）：返回与保存/创建在下一行 */}
+        {/* 大标题独占一行：返回与保存/创建在下一行 */}
         <h1 className="sx-schedule-title">{job !== undefined ? t('Edit scheduled task', '编辑定时任务') : t('New scheduled task', '新建定时任务')}</h1>
         <div className="sx-schedule-editor-sub">
           <button type="button" className="sx-schedule-back" onClick={onBack}>
@@ -301,7 +301,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
             noTip
             onChange={(v) => setWhen((w) => ({ ...w, cadence: v as ScheduleCadence }))}
           />
-          {/* 每隔 N（2026-12-08 用户裁定「纯数字计数 >0 的数字输入框」）：仅正整数，失焦非法回落 1 */}
+          {/* 每隔 N（「纯数字计数 >0 的数字输入框」）：仅正整数，失焦非法回落 1 */}
           {when.cadence !== 'custom' && (
             <>
               <span className="sx-schedule-when-inline">{t('every', '每隔')}</span>
@@ -365,7 +365,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
           {when.cadence === 'month' && (
             <>
               <span className="sx-schedule-when-inline">{t('months', '月')}</span>
-              {/* 几号=1..31 多选换行网格（2026-12-07 用户裁定「显示成 1、3、4日，支持多选」） */}
+              {/* 几号=1..31 多选换行网格（「显示成 1、3、4日，支持多选」） */}
               <MonthDayGrid value={when.daysOfMonth} onChange={(days) => setWhen((w) => ({ ...w, daysOfMonth: days }))} />
               <TimeSelects
                 hour={when.hour}
@@ -387,7 +387,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
       <div className="sx-schedule-field">
         <div className="sx-schedule-instr-head">
           <span className="sx-schedule-field-label">{t('Instruction', '指令')}</span>
-          {/* 落点三选一（2026-11-21 用户裁定）：项目=建新会话；SUNX/通道=发给已有会话 */}
+          {/* 落点三选一：项目=建新会话；SUNX/通道=发给已有会话 */}
           <div className="sx-schedule-target-tabs" role="tablist" aria-label={t('Instruction target', '指令落点')}>
             {TARGET_OPTIONS.map((o) => (
               <button
@@ -431,11 +431,11 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     onClick={() => {
                       setProjQuery('');
                       resetProjSessRows(); // 根可能被改选——会话清单缓存作废
-                      setProjSessOpen(false); // 与指定会话弹层互斥（2026-12-07 用户裁定）
+                      setProjSessOpen(false); // 与指定会话弹层互斥
                       setProjOpen((v) => !v);
                     }}
                   >
-                    {/* 图标随选中分流(2026-12-07 用户裁定):默认锚/本地 Monitor/远程 Cloud */}
+                    {/* 图标随选中分流:默认锚/本地 Monitor/远程 Cloud */}
                     {picked.trim() !== '' && picked.trim() !== 'default' && isRemoteRoot(picked.trim()) ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
                     <span className="pill-label"><TwoPartLabel text={wsLabel} /></span>
                     <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -493,7 +493,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                       setTargetOpen((v) => !v);
                     }}
                   >
-                    {/* 选中后 pill 图标跟目标走（2026-11-21 用户裁定「选中后显示对应通道图标」）：
+                    {/* 选中后 pill 图标跟目标走（「选中后显示对应通道图标」）：
                         SUNX=冠标；通道=所选聊天的平台图标（飞书→羽毛…），未选=中性图标 */}
                     {(() => {
                       if (target === 'sunx') {
@@ -555,7 +555,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                   )}
                 </div>
               )}
-              {/* 指定会话（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：可选——缺省每次
+              {/* 指定会话（「项目会话添加指定会话的定时任务」）：可选——缺省每次
                   新建会话；选定后定时发该已有会话（忙=steer 排队不丢） */}
               {target === 'project' && (
                 <div className="pill-anchor sx-schedule-ws-anchor sx-schedule-projsess-anchor">
@@ -574,7 +574,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     onClick={() => {
                       setProjSessQuery('');
                       resetProjSessRows();
-                      setProjOpen(false); // 与工作区弹层互斥（2026-12-07 用户裁定）
+                      setProjOpen(false); // 与工作区弹层互斥
                       setProjSessOpen((v) => !v);
                     }}
                   >
@@ -652,7 +652,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
           }
           footRight={
             /* 与输入框同一枚模型 pill（模型名 + 强度 chip + 同一 ModelMenu 弹层）：
-               2026-11-20 用户裁定「模型选择和思考强度完全使用输入框的，不要分开」 */
+               「模型选择和思考强度完全使用输入框的，不要分开」 */
             <div className="pill-anchor">
               <button
                 type="button"

@@ -50,7 +50,7 @@ import type { SearchAction } from './search-actions';
 const ProjectMenuMemo = memo(ProjectMenu);
 const TabStripMemo = memo(TabStrip);
 const ChatMemo = memo(Chat);
-/** 驻留座最小道具(2026-11-18 热切换 keep-alive):隐藏实例只保 DOM/滚动位——回调全缺省(不注册
+/** 驻留座最小道具(热切换 keep-alive):隐藏实例只保 DOM/滚动位——回调全缺省(不注册
  *  sink/不播种),board/teams 用模块级空常量(每次新建对象会击穿 ChatMemo 比较=隐藏树白渲) */
 const EMPTY_SEAT_BOARD = EMPTY_PROJECTION().board;
 const EMPTY_SEAT_TEAMS = EMPTY_PROJECTION().teams;
@@ -65,7 +65,7 @@ type NavReturn = ReturnType<typeof useNavHistory>;
 type CollapseReturn = ReturnType<typeof useCollapseTransition>;
 type ChatMemT = ReturnType<typeof useChatMemory>;
 
-/** 空态快捷入口 id 序列(2026-11-17 用户裁定,按模式定死;终端/审查普通态不上快捷入口) */
+/** 空态快捷入口 id 序列(按模式定死;终端/审查普通态不上快捷入口) */
 export function emptyTabCardIds(welcome: boolean, dev: boolean): readonly string[] {
   if (welcome) return dev ? ['terminal', 'web'] : ['web'];
   return dev ? ['diff', 'web', 'terminal', 'side'] : ['web', 'side'];
@@ -74,9 +74,9 @@ export function emptyTabCardIds(welcome: boolean, dev: boolean): readonly string
 export interface AppShellPanesProps {
   openDirectoryPath: AppLinksReturn['openDirectoryPath'];
   sidebarFloating: LayoutReturn['sidebarFloating'];
-  /** 2026-12-09 浮窗抽屉覆盖窗控簇判定(菜单可调宽后按实际覆盖;壳级 sx-drawer-wide 消费) */
+  /** 浮窗抽屉覆盖窗控簇判定(菜单可调宽后按实际覆盖;壳级 sx-drawer-wide 消费) */
   drawerCoversControls: LayoutReturn['drawerCoversControls'];
-  /** 2026-12-09 主区覆盖态([|] 开关;持久化在 App):true=主对话区隐藏,右栏占满余宽 */
+  /** 主区覆盖态([|] 开关;持久化在 App):true=主对话区隐藏,右栏占满余宽 */
   mainHidden: boolean;
   setMainHidden: Dispatch<SetStateAction<boolean>>;
   tabState: ReturnType<typeof emptyTabSession>;
@@ -104,7 +104,7 @@ export interface AppShellPanesProps {
   menuNav: { canBack: boolean; canForward: boolean; back: () => void; forward: () => void };
   openSessionFromMenu: (sessionId: string, root: string, journalId?: string, kind?: string) => void;
   openLiveSeatStable: (journalId: string) => boolean;
-  /** 会话冷开过渡面（2026-12-02）：侧栏冷点会话时主区盖「正在打开会话…」平滑面，attach 落定
+  /** 会话冷开过渡面：侧栏冷点会话时主区盖「正在打开会话…」平滑面，attach 落定
    *  由 openSession 收面；失败经 onOpenFailed 清面+toast。null=无在途冷开 */
   openingSession: null | { journalId: string; root: string };
   onOpenPending: (journalId: string, root: string) => void;
@@ -150,13 +150,13 @@ export interface AppShellPanesProps {
   runInTerminalStable: (command: string) => void;
   openTaskFocus: AppLinksReturn['openTaskFocus'];
   openTabType: (type: TabTypeId) => void;
-  /** 顶栏计数钮开签+面板首行点亮(2026-11-24 用户裁定「顶栏触发点也要高亮」) */
+  /** 顶栏计数钮开签+面板首行点亮(「顶栏触发点也要高亮」) */
   openTabLit: (type: TabTypeId) => void;
   openArtifactsTab: () => void;
   agentTeamsOn: boolean;
   bgCmdRunningCount: number;
   bgAgentRunningCount: number;
-  /** 子智能体全量计数(2026-12-08 常驻语义:running=同步+后台在跑,done=已完成) */
+  /** 子智能体全量计数(常驻语义:running=同步+后台在跑,done=已完成) */
   subagentCounts: { running: number; done: number };
   projection: SessionProjection;
   setTodoBatches: Dispatch<SetStateAction<import('./pages/Chat').TodoBatch[]>>;
@@ -178,7 +178,7 @@ export interface AppShellPanesProps {
   openSession: (sessionId: string, root: string, journalId?: string, inheritWelcomeDraft?: boolean, kindHint?: string) => void;
   scheduleFocus: string | null;
   createScheduleInChatStable: () => void;
-  /** 设置资源页「在会话中创建」(2026-12-01):skills/agents/teams/mcp 面板工具栏钮上抛链 */
+  /** 设置资源页「在会话中创建」:skills/agents/teams/mcp 面板工具栏钮上抛链 */
   createSettingsInChatStable: (pane: SettingsCreatePane) => void;
   openJournalSessionStable: (journalId: string, root: string) => void;
   closeSchedulesStable: () => void;
@@ -210,16 +210,16 @@ export interface AppShellPanesProps {
   sideReleased: SideChatsReturn['sideReleased'];
   openSunxInstance: AppLinksReturn['openSunxInstance'];
   openSessionByIdStable: (journalId: string, kindHint?: string, root?: string) => void;
-  /** 群聊页（2026-11-26 群组规格 §7）：主区覆盖层 + 无右侧页签栏；群行/群主归因入口 */
+  /** 群聊页（群组规格 §7）：主区覆盖层 + 无右侧页签栏；群行/群主归因入口 */
   groupChatId: string | null;
   onOpenSunxGroupChat: (groupId: string) => void;
   onCloseSunxGroupChat: () => void;
-  /** 跨 Sunx 归因行定位信号与开签回调（2026-11-26 用户裁定「点击气泡上蓝色 sunx 名字定位到对应
+  /** 跨 Sunx 归因行定位信号与开签回调（「点击气泡上蓝色 sunx 名字定位到对应
    *  发送气泡的轮次中」）：openSunxPeer=打开发送方实例+下发轮次锚；Chat 消费后 clear 清信号 */
   sunxPeerFocus: { journalId: string; nonce: number; runSeq?: number; text?: string } | null;
   clearSunxPeerFocus: () => void;
   openSunxPeerStable: (journalId: string, runSeq?: number) => void;
-  /** 发送方视角目标气泡定位（2026-11-26） */
+  /** 发送方视角目标气泡定位 */
   openSunxPeerBubbleStable: (journalId: string, text: string) => void;
   memoryFocus: AppLinksReturn['memoryFocus'];
   learnedFocus: AppLinksReturn['learnedFocus'];
@@ -292,7 +292,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
     openDirectoryPath, openingSession, onOpenPending, onOpenFailed, sidebarFloating, mainHidden, setMainHidden, tabState, menuFloating, menuClosed, drawerCoversControls, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgCmdRunningCount, bgAgentRunningCount, subagentCounts, projection, setTodoBatches, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, showOpMessage, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenMenuIds, tabCloseActiveStable, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, openSessionByIdStable, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, subagentFocus, subagentRows, setSubagentRows, panelRefreshNonce, catalogTick, dev, opError, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
   } = props;
 
-  /** $/# 点击跳转注册（2026-11-28 九轮「普通会话 $/# 仍点不开侧栏」根修）：注册上移 App 壳层,
+  /** $/# 点击跳转注册（「普通会话 $/# 仍点不开侧栏」根修）：注册上移 App 壳层,
    *  与 Chat 座位生命周期解耦——热切换缓存座/后台座不再可能把共享句柄覆盖成无回调实例。
    *  # = 智能体团队页签定位团队卡（'task' 型走任务行）;$ = 打开转录页签 + 定位团队成员行。 */
   useEffect(() => {
@@ -306,7 +306,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
     });
   }, [openTaskFocus, openAgentTab]);
 
-  /** 2026-12-09 主区覆盖态（用户裁定「侧栏左侧 [|] 按钮直接打开和关闭主对话区域」）：
+  /** 主区覆盖态（「侧栏左侧 [|] 按钮直接打开和关闭主对话区域」）：
    *  生效面=chat/welcome 停靠右栏展开且无覆盖层（设置/定时/群聊页主区本就接管）；右栏折叠或
    *  转浮窗抽屉时自动复位（防「主区隐藏+侧栏折叠=全屏空白」死态）。 */
   const mainHiddenEffective =
@@ -320,7 +320,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
     [mainHiddenEffective, toggleMainStable],
   );
 
-  /** 右栏限宽 RO(2026-12-10 用户实测「辅助对话/子智能体侧栏一级最大宽度,要和主对话一样的
+  /** 右栏限宽 RO(「辅助对话/子智能体侧栏一级最大宽度,要和主对话一样的
    *  三级动态宽度」):aside 随折叠动画(sidebarAnim.mounted)/群聊覆盖(groupChatId)/定时任务页
    *  (schedulesMain)三态卸载重挂,App 侧 RO effect deps 不含这三态——重挂后的新 aside 元素
    *  无人观察,--chat-max 滞留 CSS 缺省 750px(=一级宽度)。本 effect 盯本组件渲染的 aside,
@@ -340,7 +340,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
     return () => ro.disconnect();
   }, [schedulesMain, groupChatId, sidebarAnim.mounted, sidebarRef]);
 
-  /** 2026-12-09 实体 chip 统一跳转（会话 / 群聊 / 子智能体 / 智能体团队成员与团队 / 后台命令）：
+  /** 实体 chip 统一跳转（会话 / 群聊 / 子智能体 / 智能体团队成员与团队 / 后台命令）：
    *  同步挂 App 壳层上下文（正文 Markdown 消费）与模块单点（输入框高亮/用户气泡/队列消费） */
   const bgTasksRef = useRef(services.bgTasks);
   bgTasksRef.current = services.bgTasks;
@@ -390,7 +390,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
         return;
       }
       case 'skill': {
-        // 2026-12-10 用户裁定：点击定位「当前真正生效」的 skill 文件——服务端按装配同源优先级链
+        // 点击定位「当前真正生效」的 skill 文件——服务端按装配同源优先级链
         // 解析（重名 id 遮蔽/停用口径一致），effective 才开侧栏文件；停用/缺失给出明确提示，
         // 不静默打开被遮蔽的低优先级同名文件。
         const conn = connInstance;
@@ -447,7 +447,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
   useEffect(() => {
     setGroupSearchOpen(false);
   }, [groupChatId]);
-  // 群聊页⇄定时任务层互斥（2026-11-28 五轮复裁定「就是切换显示,不是盖在上面」）：App 侧
+  // 群聊页⇄定时任务层互斥（「就是切换显示,不是盖在上面」）：App 侧
   // 双向 effect 已收口,此处 !schedulesMain 兜显示层语义(任意路径进定时任务都切走群页)
   const groupChatVisible = groupChatId !== null && !settingsOpen && !schedulesMain;
   return (
@@ -456,24 +456,24 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
     <div
       className={[
         IS_SHELL ? 'sx-shell sx-desktop' : 'sx-shell',
-        // 浮窗抽屉面(2026-10-24 用户裁定):窄视口右栏悬浮不占布局宽,主栏吃满
+        // 浮窗抽屉面:窄视口右栏悬浮不占布局宽,主栏吃满
         // (模式 pill 塌缩已改底栏实测溢出驱动 pills-tight,壳级不再派生 sx-main-narrow)
         sidebarFloating ? 'sx-sidebar-float' : '',
-        // 侧栏停靠折叠态(2026-10-29 标题让位根修配套):32px 骨架兜不住窗控簇(~150px),主列顶栏照旧预留
+        // 侧栏停靠折叠态(标题让位根修配套):32px 骨架兜不住窗控簇(~150px),主列顶栏照旧预留
         !sidebarFloating && tabState.collapsed ? 'sx-sidebar-collapsed' : '',
-        // 左菜单抽屉面(2026-10-24 三轮裁定):<856 菜单自动关闭;手动重开=悬浮抽屉(fixed 左满高)。
-        // 浮窗类须与**菜单挂载**同生同灭(2026-12-11 用户实测 ms 级闪动修):menuAnim.mounted 是
+        // 左菜单抽屉面:<856 菜单自动关闭;手动重开=悬浮抽屉(fixed 左满高)。
+        // 浮窗类须与**菜单挂载**同生同灭(ms 级闪动修):menuAnim.mounted 是
         // 同步真值(挂载门本身),关闭动画期恒 true、卸载同帧 false
         menuFloating && menuAnim.mounted ? 'sx-menu-float' : '',
         // 左菜单真窄屏近全宽(≤480):右缘仅 24px 点外关闭带,与 fixed 窗控簇交叠——由 CSS 隐簇,
-        // 避免「半截 −□×」残影;右栏浮窗不在此列(2026-12-02 用户复裁定:右侧侧栏浮窗正常显示
+        // 避免「半截 −□×」残影;右栏浮窗不在此列(右侧侧栏浮窗正常显示
         // [|] −□×,不存在覆盖关系——窗控簇 z90 恒在右抽屉之上)
-        // 2026-12-09 菜单抽屉宽度可调后,窗控簇隐簇改按**实际覆盖**判(use-shell-layout 单点):
+        // 菜单抽屉宽度可调后,窗控簇隐簇改按**实际覆盖**判(use-shell-layout 单点):
         // 抽屉宽到盖住窗控簇才隐簇,窄抽屉窗控正常可见可点(替代旧「窄屏恒近全宽才隐」口径)
         drawerCoversControls ? 'sx-drawer-wide' : '',
-        // 2026-12-09 主区覆盖态([|] 开关):主对话区平滑收合(CSS flex-grow/width 过渡),右栏占满余宽
+        // 主区覆盖态([|] 开关):主对话区平滑收合(CSS flex-grow/width 过渡),右栏占满余宽
         mainHiddenEffective ? 'sx-main-hidden' : '',
-        // 群聊页在座（2026-11-28 五轮复裁定「进入群聊后去掉会话的 hover」）：会话行悬浮卡
+        // 群聊页在座（「进入群聊后去掉会话的 hover」）：会话行悬浮卡
         // fixed 高层会浮到群页之上,整壳抑制(行 hover 底色不受影响)
         groupChatId !== null ? 'sx-group-open' : '',
       ].filter(Boolean).join(' ')}
@@ -481,13 +481,13 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
       style={{
         '--menu-w': `${menuRenderW}px`,
         // 占位宽:抽屉(<856 浮窗)与关闭态=0——抽屉不入流,消费方(侧栏 max-width/tabsearch
-        // 视口钳)不得再被菜单宽挤压(2026-10-24 用户实测「菜单抽屉开着,右侧侧栏窄于最小宽」)
+        // 视口钳)不得再被菜单宽挤压(「菜单抽屉开着,右侧侧栏窄于最小宽」)
         '--menu-occ': `${menuClosed || menuFloating ? 0 : menuRenderW}px`,
         '--sidebar-w': `${sidebarOccupied}px`,
       } as CSSProperties}
     >
       {IS_SHELL && !settingsOpen && page !== 'chat' && (
-        /* 2026-10-24 拖拽重构:欢迎/连接页顶部拖窗把手。几何隔离 drag 轨:left+104 避让菜单
+        /* 拖拽重构:欢迎/连接页顶部拖窗把手。几何隔离 drag 轨:left+104 避让菜单
            关闭态呼出钮簇、right=148+侧栏实占宽(--sidebar-w)避让窗控簇与草稿座页签条——rail
            常开仍与一切按钮几何互斥,zoom 错位平移咬不到钮;抽屉态左缘
            移至抽屉浮层右缘之外见 CSS sx-menu-float 分支;侧栏抽屉浮层 z80 盖 rail z1,其条上
@@ -495,7 +495,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
         <div className="sx-dragrail" data-drag-band aria-hidden="true" />
       )}
       {settingsOpen && connInstance !== null && (
-        /* G8c-T8 设置态改覆盖层(2026-11-16 流畅轮,2026-11-15 用户报障「改个主题也要重新懒加载
+        /* G8c-T8 设置态改覆盖层(「改个主题也要重新懒加载
            渲染」根修):设置壳整幅覆盖(fixed z85,抽屉/弹层 z80 之下、窗控簇 z90 之上),三栏
            保挂不卸——主题/外观即改即见(CSS data-theme 切换面+Mermaid 配色缓存重渲),Chat 不
            卸载=返回零重播种零重渲染。覆盖层吞指针事件,底层不可交互;Esc/返回钮同路径关层 */
@@ -503,7 +503,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
           <SettingsShell conn={connInstance} root={settingsRoot} onBack={closeSettings} requestedPane={settingsPane} onCreateInChat={createSettingsInChatStable} />
         </div>
       )}
-      {/* 三栏恒挂(2026-11-16 流畅轮):设置覆盖层仅浮于其上——Chat/侧栏不卸载,主题改动
+      {/* 三栏恒挂:设置覆盖层仅浮于其上——Chat/侧栏不卸载,主题改动
           即改即见,关设置零重播种(见覆盖层块注) */}
       <>
           {/* 左栏:项目分组(Home 职能内化;装配中占位)。关闭态不渲染(顶栏 logo 呼出);
@@ -558,13 +558,13 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             data-tip={t('Drag to resize', '拖动调整宽度')}
             onMouseDown={startMenuResize}
           />
-          {/* 中栏:Chat 恒挂(无会话=欢迎空态);归档视图已内驻左栏 ArchiveSection(2026-10-21 裁定)。
+          {/* 中栏:Chat 恒挂(无会话=欢迎空态);归档视图已内驻左栏 ArchiveSection。
               定时任务层在场时整栏 inert+aria-hidden(终审 finding 8):Chat 保持挂载不重播种,
               但焦点/读屏不得逃进层后的隐藏会话面 */}
           <main className="sx-main" ref={mainRef} {...(mainHiddenEffective || schedulesMain ? { inert: '' as unknown as boolean, 'aria-hidden': 'true' } : {})}>
             {page === 'chat' && connInstance !== null ? (
               <>
-              {/* 2026-11-18 热切换 keep-alive 座位(单数组渲染):前台座+驻留座必须在**同一个 keyed
+              {/* 热切换 keep-alive 座位(单数组渲染):前台座+驻留座必须在**同一个 keyed
                   数组**里——曾分「单元素 + map 数组」两处渲染,切走瞬间 key 跨集合移动不生效=React
                   卸载重挂(且重挂初始化先于旧实例 chatMem 写回=驻留座空树,隐藏态又不播种),
                   实测驻留座恒 0 条目。同数组渲染后按 key 复用实例:转录 DOM/滚动位/刻度条原样。
@@ -579,7 +579,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                       key={openSessionId}
                       nav={navControls}
                       menuClosed={menuClosed}
-                      /* 2026-12-10 用户裁定:冷打开(attach→快照)期间输入框保持禁用 */
+                      /* 冷打开(attach→快照)期间输入框保持禁用 */
                       opening={openingSession !== null}
                       onToggleMenu={toggleMenuStable}
                       conn={connInstance}
@@ -629,7 +629,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                       onOpenLearned={openLearnedTab}
                       onFork={onForkStable}
                       onOpenSession={openParentSessionStable}
-                      // 跨 Sunx 来源行点击(2026-11-26 用户裁定「可点击跳转指定 sunx」+「点击气泡上蓝色
+                      // 跨 Sunx 来源行点击(「可点击跳转指定 sunx」+「点击气泡上蓝色
                       // sunx 名字定位到对应发送气泡的轮次中」):attachSunx 打开实例 + runSeq 轮次锚定位
                       onOpenSunx={openSunxPeerStable}
                       onOpenSunxBubble={openSunxPeerBubbleStable}
@@ -662,8 +662,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             ) : connInstance !== null ? (
               <>
               {page === 'welcome' && menuClosed && (
-                /* 2026-10-24 用户裁定:欢迎页无顶栏,菜单关闭态左上角浮出呼出钮(否则无入口)。
-                   2026-10-25 前进/后退:同簇左聚(导航史跨 welcome/会话可达——New chat 落此页
+                /* 欢迎页无顶栏,菜单关闭态左上角浮出呼出钮(否则无入口)。
+                   前进/后退:同簇左聚(导航史跨 welcome/会话可达——New chat 落此页
                    正是「后退回上一会话」的主场景);定位由簇容器承载(z50 盖 dragrail) */
                 <div className="sx-welcome-nav">
                   <NavButtons nav={navControls} />
@@ -680,7 +680,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               )}
               <WelcomeComposer
                 conn={connInstance}
-                /* 2026-12-10 同裁定:冷打开在途欢迎页输入框一并禁用 */
+                /* 同上:冷打开在途欢迎页输入框一并禁用 */
                 opening={openingSession !== null}
                 presetRoot={composePreset.root ?? undefined}
                 presetSeq={composePreset.seq}
@@ -696,7 +696,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             ) : (
               <div className="sx-welcome-brand">Sunshinex</div>
             )}
-            {/* 会话冷开过渡面（2026-12-02 用户反馈「切换会话 3-5s,航向卡了,能不能先切会话再加载」）：
+            {/* 会话冷开过渡面（「切换会话 3-5s,航向卡了,能不能先切会话再加载」）：
                 盖在主区之上，attach 后台落定即收——先切会话面再等数据，不再盯旧会话干等 */}
             {openingSession !== null && (
               <div className="sx-chat-opening" role="status" aria-live="polite">
@@ -705,7 +705,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               </div>
             )}
           </main>
-          {/* 定时任务主区层(2026-11-20):固定层覆盖主区,left=菜单实占宽保持左侧菜单可见;
+          {/* 定时任务主区层:固定层覆盖主区,left=菜单实占宽保持左侧菜单可见;
               右栏同时隐藏(下方 guard)。层内列表/配置/记录三态由 SchedulePage 自管 */}
           {schedulesMain && connInstance !== null && (
             <div className="sx-schedules-layer">
@@ -720,20 +720,20 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               />
             </div>
           )}
-          {/* 群聊页（2026-11-26 群组规格 §7）：主区覆盖层，无右侧页签栏；左侧菜单保留 */}
+          {/* 群聊页（群组规格 §7）：主区覆盖层，无右侧页签栏；左侧菜单保留 */}
           {groupChatVisible && connInstance !== null && groupChatId !== null && (
             <GroupChatPage
               conn={connInstance}
               groupId={groupChatId}
               onClose={onCloseSunxGroupChat}
-              /* 菜单关闭态呼出簇（2026-11-28 五轮裁定「群组[页开]左侧菜单关闭没有《》【|】」）:
+              /* 菜单关闭态呼出簇（「群组[页开]左侧菜单关闭没有《》【|】」）:
                  群页盖住会话顶栏的导航/菜单钮,页内自备同簇 */
               menuClosed={menuClosed}
               onToggleMenu={toggleMenuStable}
               nav={navControls}
               onOpenMember={(journalId, runSeq, text) => {
                 onCloseSunxGroupChat();
-                // 定位跳转（2026-11-28 七/九轮「点击 sunx 含用户气泡,跳转后定位到发/收消息位置」）：
+                // 定位跳转（「点击 sunx 含用户气泡,跳转后定位到发/收消息位置」）：
                 // 正文在场=按正文命中目标会话里那条用户气泡（主人 @成员/成员发送给目标）;
                 // 否则 runSeq 在场=定位该轮（成员回复的接收轮）;皆缺=只打开会话
                 if (text !== undefined && text.trim() !== '') openSunxPeerBubbleStable(journalId, text);
@@ -750,7 +750,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             />
           )}
           {/* 右栏:会话标签页(G10:welcome 态整体不渲染;G14.28:折叠态也不渲染——展开钮入 Chat 顶栏)。
-              2026-12-09 主区覆盖态:--sb-w 改取布局链占满余宽值(sidebarRenderW 已按 mainHidden
+              主区覆盖态:--sb-w 改取布局链占满余宽值(sidebarRenderW 已按 mainHidden
               免主栏预留钳制)——持久偏好宽 tabState.width 仅在还原态生效 */}
           {!schedulesMain && groupChatId === null && sidebarAnim.mounted && (
           <aside className={`sx-sidebar${sidebarAnim.closing ? ' sx-closing' : ''}`} ref={sidebarRef} style={{ '--sb-w': `${mainHiddenEffective ? sidebarRenderW : tabState.width}px`, '--drawer-w': `${sidebarRenderW}px` } as CSSProperties}>
@@ -769,11 +769,11 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               onReopenClosed={tabReopenClosedStable}
               hiddenMenuIds={hiddenMenuIds}
               onCloseActive={tabCloseActiveStable}
-              // 2026-12-09 主区覆盖开关:停靠右栏在场才渲染(浮窗抽屉态不传=按钮消失,用户裁定③)
+              // 主区覆盖开关:停靠右栏在场才渲染(浮窗抽屉态不传=按钮消失)
               mainToggle={sidebarFloating ? undefined : mainToggleSlot}
             />
             {(page === 'chat' || page === 'welcome') && !tabState.collapsed && connInstance !== null && (
-              // 2026-10-26 二期 keep-alive:全部 open 标签常挂,非活动 display:none+inert——
+              // 二期 keep-alive:全部 open 标签常挂,非活动 display:none+inert——
               // DOM/状态/滚动位/终端屏完整保留,互切零重建;重标签 LRU-4 超限自动关(下方 effect)
               tabState.tabs.map((t) => {
                 const hidden = activeTab === null || t.uid !== activeTab.uid;
@@ -788,11 +788,11 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                     {/* 二期分包:标签体 lazy——Suspense 骨架承接首开 chunk 加载 */}
                     <Suspense fallback={<TabSkeleton />}>
                     {isWelcome && !['file', 'web', 'terminal', 'sunxboard'].includes(t.type) ? (
-                      /* 2026-10-27 欢迎页全局草稿:会话绑定型页签(待办/审查/智能体/上下文等)在无会话
-                          草稿座不渲染内容——首个输入建席迁移后自动可用。2026-10-29 用户实测修正:
-                          判定按页面(isWelcome)不按 openSessionId 空——5232DCE 起进欢迎页不清
+                      /* 欢迎页全局草稿:会话绑定型页签(待办/审查/智能体/上下文等)在无会话
+                          草稿座不渲染内容——首个输入建席迁移后自动可用。修正:
+                          判定按页面(isWelcome)不按 openSessionId 空——进欢迎页不清
                           openSessionId,开过会话再回欢迎页此条件恒假,浏览器/终端卡与 + 菜单全灭。
-                          2026-11-15 sunx P2 Task 8:'sunxboard' 应用级(数据自拉全量 sunx 实例)不绑会话,
+                          'sunxboard' 应用级(数据自拉全量 sunx 实例)不绑会话,
                           欢迎页座同渲染(看板钮从侧栏/欢迎页都可进总览) */
                       <div className="sx-tab-empty">
                         <div className="sx-tab-empty-title">{tLabel('Available after a session starts', '会话开始后可用')}</div>
@@ -810,7 +810,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                       sideGate={t.params.sideId !== undefined ? sideReleased.has(t.params.sideId) : undefined}
                       renderProps={{
                         conn: connInstance,
-                        // 欢迎页终端(2026-11-14 用户裁定):draft 通道(sessionId 空=openPtyAt(root) 直供
+                        // 欢迎页终端:draft 通道(sessionId 空=openPtyAt(root) 直供
                         // cwd=root=当前选工作区;app 域 pty 不绑会话,转移入会话凭盘档 ptyId 直连)
                         sessionId: isWelcome && t.type === 'terminal' ? '' : openSessionId,
                         root: isWelcome && t.type === 'terminal' ? (welcomePicked !== '' ? welcomePicked : openRoot) : openRoot,
@@ -818,7 +818,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                         services,
                         uid: t.uid,
                         openTab: openTabInSession,
-                        openFilePath: openFileTab, // 目录回抛走左树定位/配置打开方式外开(2026-10-30)
+                        openFilePath: openFileTab, // 目录回抛走左树定位/配置打开方式外开
                         closeTab: closeTabInSession,
                         startSideChat,
                         openMemory: openMemoryTab,
@@ -849,9 +849,9 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               })
             )}
             {activeTab !== null && (
-              // 侧栏自绘 vbar(2026-10-29 用户实测宽度变化果冻/多余条根修):tabbody 原生条 CSS 退役——
-              // 经典条占布局宽,Monaco stale 溢出/内容增减时反复闪现横推内容(4840e9c 加 gutter↔
-              // eaeb7c4 撤 gutter 两难连根消);滚轮/键盘原生滚动不变,thumb 拖拽走 ChatScrollbar
+              // 侧栏自绘 vbar(宽度变化果冻/多余条根修):tabbody 原生条 CSS 退役——
+              // 经典条占布局宽,Monaco stale 溢出/内容增减时反复闪现横推内容(gutter 加↔
+              // 撤两难连根消);滚轮/键盘原生滚动不变,thumb 拖拽走 ChatScrollbar
               // 同款直写 DOM。key=活动 uid:切签重挂即换数据源(ref 随 commit 先行落位,后到 effect
               // 读到新容器;非活动面 display:none 不产几何)
               <ChatScrollbar key={activeTab.uid} containerRef={tabBodyRef} />
@@ -904,7 +904,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
           onActivate={onActivateTab}
         />
       )}
-      {/* 2026-10-23 用户裁定:[|] 唯一渲染=本簇(web 贴窗口最右/桌面 −□× 左),对话页常驻
+      {/* [|] 唯一渲染=本簇(web 贴窗口最右/桌面 −□× 左),对话页常驻
           不随收展换实现(单一实现保尺寸恒定) */}
       <WindowControls
         showSideToggle={(page === 'chat' || page === 'welcome') && !settingsOpen && !schedulesMain}

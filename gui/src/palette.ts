@@ -1,5 +1,5 @@
 /**
- * 配色主题(2026-11-07 用户裁定「亮色四套 + 暗色四套,配色设置统一」):外观亮/暗之下的二级
+ * 配色主题(「亮色四套 + 暗色四套,配色设置统一」):外观亮/暗之下的二级
  * 选择——亮色、暗色各记一份偏好(localStorage['sunshinex.palette-light'|'sunshinex.palette-dark']),
  * 生效配色 = 当前 data-theme 所对应那一份。
  *
@@ -47,7 +47,7 @@ export const PALETTES: readonly Palette[] = [
     id: 'light-default',
     mode: 'light',
     name: { en: 'Default', zh: '默认' },
-    tokens: { surface: '#fdfdfd', surfaceUnder: '#f9f9f9', surfaceElevated: '#ffffff', surfaceSoft: '#f2f2f2', surfaceCode: '#fcfcfc', editor: '#fcfcfc', fg: '#1a1c1f', fgOnSolid: '#ffffff', accent: '#339cff' }, /* surface/under/code 同步纯白页与 Codex gray-50/gray-25(2026-11-12 用户裁定):xterm 画布/取值侧读不了 CSS 变量,令牌面与 app.css 同进退;surfaceSoft 2026-12-01 由 #ececec 提亮一档 */
+    tokens: { surface: '#fdfdfd', surfaceUnder: '#f9f9f9', surfaceElevated: '#ffffff', surfaceSoft: '#f2f2f2', surfaceCode: '#fcfcfc', editor: '#fcfcfc', fg: '#1a1c1f', fgOnSolid: '#ffffff', accent: '#339cff' }, /* surface/under/code 同步纯白页与 Codex gray-50/gray-25:xterm 画布/取值侧读不了 CSS 变量,令牌面与 app.css 同进退;surfaceSoft 由 #ececec 提亮一档 */
   },
   {
     id: 'light-mist',
@@ -136,7 +136,7 @@ export function currentPalette(): Palette {
   return byId(mode, readPalettePref(mode));
 }
 
-/** Monaco 生效配色(2026-11-12「暗色代码」面):亮色主题 + data-code-dark 在座 → 用暗色偏好配色
+/** Monaco 生效配色(「暗色代码」面):亮色主题 + data-code-dark 在座 → 用暗色偏好配色
  *  (画布读不了 CSS 变量面;CSS 变量面由 app.css data-code-dark 覆写块承担)。dark-surfaces 只
  *  读 dataset 不回 import 本模块,无环 */
 export function effectivePalette(): Palette {
