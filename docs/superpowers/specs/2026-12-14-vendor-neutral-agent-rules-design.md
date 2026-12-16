@@ -1,7 +1,7 @@
 # 厂商中立 Agent 规则层与实证验证基建改造设计（AGENTS.md 统一 / arch-check 门禁 / GUI 验证杠杆 / 对抗评审与消融评测）
 
 - 日期：2026-12-14
-- 状态：设计已确认（brainstorming 产出，待实施；用户裁定 A1+A2+A3 写入单份总 spec，按 P0 → P1 → P2 分期独立实施与验收）
+- 状态：设计已确认（brainstorming 产出，待实施；用户裁定 A1+A2+A3 写入单份总 spec，按 P0 → P1 → P2 分期独立实施与验收）。**2026-12-16 复核基线**：§2.1 拓扑迁移与产品侧 loader AGENTS.md 化已由并行线 `2026-12-14-dynamic-prompt-slots`（批一/批二）先行落地——P0 剩余面=§2.2 瘦身外迁 + §2.3 arch-check + §2.4 锚点表
 - 范围：根级指令文件拓扑（`CLAUDE.md` → `AGENTS.md` 统一）、`docs/` 参考文档外迁三件、`scripts/arch-check.mjs` 机械门禁、`scripts/gui-verify.mjs` 验证 CLI + 功能地图、`docs/REVIEW-PROTOCOL.md` + `scripts/eval-run.mjs` 消融增补
 - 背景：土豆姐（Lauren Tan / @poteto）pstack 方法论对标分析（纠错倒金字塔、no-prose 规则瘦身、create-verification-skill、interrogate 实证对抗评审、盲测消融 eval、Build the Lever）结合本仓实盘审计得出的三线改造；产品能力线（技能包 / Sunx AI 员工体验 / judge 实证化）不在本 spec，另行立项
 - 关键裁定（2026-12-14 用户确认）：
@@ -16,6 +16,8 @@
 ## 1. 背景与实盘审计
 
 ### 1.1 现状痛点（逐条实证）
+
+> **2026-12-16 复核注**：痛点 1（指令覆盖断裂）已随并行线 AGENTS.md 硬切解决；痛点 2 数值反弹——AGENTS.md 现 45,660B（并行线新增槽位/目录条目后较审计时 +1,139B），§2.2 瘦身外迁仍待实施且紧迫性上升；痛点 3–5 原样成立。
 
 1. **指令层覆盖断裂**：仓库根不存在 `AGENTS.md`、`.claude/`、`.cursor/`、`.codex/`、`.agents/`（实测 2026-12-14）。规则注入只覆盖两类会话——Claude Code（读 `CLAUDE.md`）与 sunshinex 自身（`SUNSHINE.md` 首行 `@CLAUDE.md`）；ZCode / Codex / Cursor 等其余 agent 在本仓为**零规则注入**（ZCode 会话不会自动加载 `CLAUDE.md`，实测）。
 2. **常驻上下文成本**：`CLAUDE.md` 现 322 行 / 44,521 字节，经 `SUNSHINE.md` 全量进每个会话冻结段；其中 §2 桌面部署与发版、§5 依赖台账大表、§12 九条 GUI 风格铁律均属低频参考信息，对非 GUI / 非发版会话是纯 token 税。
@@ -37,6 +39,8 @@
 
 ### 2.1 文件拓扑（一次迁移 + 全仓引用清洗）
 
+> **2026-12-16 复核注：本节已由并行线落地**（AGENTS.md 45,660B 权威源、CLAUDE.md 11B 垫片 `@AGENTS.md`、SUNSHINE.md 整文件退役、`sunshine-init.ts`→`agents-init.ts`、语义键 `globalAgents`/`SUNSHINEX_GLOBAL_AGENTS`、活文档引用清洗；§2.5 验收第 4 项随之由并行线覆盖）——P0 不再包含本节工作，下文保留为设计记录与对照。
+
 ```text
 AGENTS.md     ← 唯一权威工作说明书（git mv 自 CLAUDE.md，内容随之完成 §2.2 瘦身）
 CLAUDE.md     ← 一行垫片：@AGENTS.md（零实体内容；兼容仅认 CLAUDE.md 的环境）
@@ -47,7 +51,7 @@ SUNSHINE.md   ← 首行 @CLAUDE.md 改为 @AGENTS.md（产品装载链少一跳
 - 产品 loader 核证：`src/harness/context/loader.ts` 的 `@import` 递归深度 4，`SUNSHINE.md → AGENTS.md` 一跳合规；§6 技能五根（`.sunshinex > .agents > .claude > .codex > .cursor`）是技能装载语义，与指令文件拓扑无关，本次不动。
 - `CLAUDE.md` 垫片必须存在：删除会破坏旧版 Claude Code 与用户既有习惯；垫片零实体内容，无双源漂移风险。
 
-### 2.2 瘦身与外迁（目标 ~120–160 行）
+### 2.2 瘦身与外迁（目标 ~110–130 行 / ~18–20KB）
 
 | 段落 | 去向 |
 |---|---|
@@ -55,6 +59,14 @@ SUNSHINE.md   ← 首行 @CLAUDE.md 改为 @AGENTS.md（产品装载链少一跳
 | §5 依赖台账大表（依赖/用途/回退三列） | `docs/DEPS-LEDGER.md`（依赖准入规则本体留主文件） |
 | §12 交互面构建规范全部（含九条 GUI 风格铁律） | `docs/GUI-STYLE.md` |
 | §3 目录树 | 主文件压缩为主干分层 + 指针（外迁文档内保留全树） |
+
+**「复述代码」型 prose 指针化**（/no-prose 第 2 步——机械可派生面不留双份，2026-12-16 增补）：
+
+| 段落 | 真值所在 | 处置 |
+|---|---|---|
+| §5 主链工具面清单（~2,000B 逐工具枚举） | `selfcheck tools:` 行 + `tools/builtin.ts` 装配（主文件自称「全量清单唯一登记处」） | 压缩为单行指针；正文只留判断性规则（新增工具=前缀断点须论证、参数声明化、原始工具面复用）；内嵌限流三闸等裁定叙事按 M/O 类剪至提交信息 |
+| §6 技能装载优先级链 | `skills.ts` `PROJECT_SKILL_ROOTS_ASC`/`USER_SKILL_ROOTS_ASC` 常量单点 | 压缩为单行指针 + 回退语义一句 |
+| §4 统一随机标识方言枚举 | `src/ids.ts` 代码即真值 | 压缩为「一切 id 走 `newId(prefix)`，禁散写」一句 + 前缀全表归 arch-check R2 报错信息自带 |
 
 - 外迁是**搬家不是删减**：内容逐字迁出，原位置留单行指针（如「GUI 构建规范与风格铁律详见 docs/GUI-STYLE.md」）。
 - 主文件保留段：§1 概览（压缩）、§4 架构约定、§5 编码规范核心（工具面纪律 / 参数声明化 / 依赖准入 / 核心契约零兼容）、§9 修改纪律、§10 前缀缓存（全文）、§11 长任务取向、§13 平台兼容（压缩）、§14 语言规范、新增纪律行（§4.1，可随 P0 先落）与「规则↔守卫锚点表」（§2.4）。
@@ -87,7 +99,7 @@ SUNSHINE.md   ← 首行 @CLAUDE.md 改为 @AGENTS.md（产品装载链少一跳
 1. `pnpm build` + 全量 `pnpm test` + `pnpm selfcheck` 绿（arch-check 及判别力锚在链内）。
 2. 活文档正文 `CLAUDE.md` 字面量 grep 归零（`docs/superpowers/` 存档除外）。
 3. 外迁三件内容与原段落逐字对账（搬家零删减）。
-4. `SUNSHINE.md → AGENTS.md` 装载链实测：sunshinex 会话冻结快照内容与改造前语义等价。
+4. ~~`SUNSHINE.md → AGENTS.md` 装载链实测~~（2026-12-16 复核退役：随并行线 AGENTS.md 硬切一并完成，由并行线验收覆盖）。
 
 ---
 
@@ -176,9 +188,16 @@ docs/verify-gui/features/
 
 | 期 | 内容 | 依赖 |
 |---|---|---|
-| P0 | §2 全部（拓扑迁移 + 瘦身外迁 + arch-check + 锚点表；§4.1 纪律行提前落） | 无 |
+| P0 | §2 剩余面（瘦身外迁 + 指针化 + arch-check + 锚点表；§4.1 纪律行提前落）——拓扑迁移已由并行线落地 | 无 |
 | P1 | §3 全部（gui-verify + 功能地图 + 旧脚本清退） | P0 的 `AGENTS.md` 指针位 |
 | P2 | §4 全部（REVIEW-PROTOCOL + eval-run 增补） | P0 的纪律行与锚点表 |
+| P3 | 注释裁定史瘦身批次（§5.1，独立清偿轮或随 TECH-DEBT 债务批次） | 锚点表（判定口径引用） |
+
+### 5.1 注释裁定史瘦身批次（P3，2026-12-16 立项）
+
+src 非测试代码注释 13,919 行 / 占比 21.3%，其中**含日期裁定叙事 902 行、分布 151 文件**（Top：`serve/daemon.ts` 87、`harness/index.ts` 42、`serve/session.ts` 41、`session-lifecycle.ts` 37、`subagent.ts` 27、`session-handlers.ts` 23、`tools/builtin.ts` 20）。性质=TECH-DEBT 账本一 O 类存量（「Task N / 终审 finding N」式任务史、「2026-MM-DD 用户裁定」式决策史、同一 why 多调用点重复），从未集中清偿，且每会话被 agent 读取模仿。
+
+批次口径：逐条判定——留一行机制性 why（自解释检验：删掉后有人会误改才留）；任务史与决策史剪除，完整证据归提交历史与台账登记；多行块收敛为「一句话 why + 边界清单」。判别力锚=全量 `pnpm test` + selfcheck 绿 + 功能零变化 + 日期裁定注释行数归零（豁免清单逐条带理由）。不混入 P0，独立批次执行。
 
 - 每期独立 PR、独立验收、全量门禁（build + test + selfcheck）过链；与并行 WIP 在途面零触碰。
 - 风险与对策：①引用清洗面大——grep 驱动清单化收口；②瘦身信息丢失——外迁零删减 + 锚点表保可发现性；③arch-check 误报——判别力锚 + 例外表 + 高置信字面量级模式；④消融沙箱隔离——变体经临时目录注入，产品缺省零改动。
