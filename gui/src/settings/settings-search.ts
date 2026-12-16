@@ -29,8 +29,8 @@ export interface SettingsSearchItem {
 /** 外观类特殊行(非 settings 键,标签/说明与 settings-rows.tsx 同文) */
 const SPECIAL_ROWS: Record<string, { label: BiText; desc: BiText }> = {
   theme: {
-    label: { en: 'App theme color scheme', zh: '应用界面的主题配色' },
-    desc: { en: 'Follow system / light theme / dark theme', zh: '跟随系统 / 浅色主题 / 深色主题' },
+    label: { en: 'Interface theme', zh: '界面主题' },
+    desc: { en: 'App theme color scheme: follow system / light / dark', zh: '应用界面的主题配色' },
   },
   zoom: {
     label: { en: 'UI zoom', zh: '界面放缩' },

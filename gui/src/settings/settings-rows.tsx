@@ -186,9 +186,9 @@ function ThemeRow(): JSX.Element {
     <div className="sx-setting-row" data-setting-key="theme">
       <div className="sx-setting-main">
         <div className="sx-setting-title">
-          <span className="sx-setting-label">{t('App theme color scheme', '应用界面的主题配色')}</span>
+          <span className="sx-setting-label">{t('Interface theme', '界面主题')}</span>
         </div>
-        <p className="sx-setting-desc">{t('Follow system / light theme / dark theme', '跟随系统 / 浅色主题 / 深色主题')}</p>
+        <p className="sx-setting-desc">{t('App theme color scheme: follow system / light / dark', '应用界面的主题配色')}</p>
       </div>
       <div className="sx-setting-ctl">
       <Select
