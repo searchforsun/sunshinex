@@ -3739,6 +3739,8 @@ input.sx-setting-input { width: 100%; }
 /* 提示词页槽位 id 对齐卡族(2026-12-16 用户裁定「提示词策略页字体样式灰度没对齐其他设置页」):
    agents/mcp 名字段=monospace 全_fg(.sx-agent-id 同款),原 0.7 灰 sans 是唯一错位面 */
 section[aria-label='settings pane prompts'] .sx-rc-subtitle { font-family: var(--font-mono); color: var(--fg); }
+/* 槽位标题不加粗(2026-12-16 用户裁定「这个不应该加粗了」):回常规字重,主次靠色阶(标题深/说明灰) */
+section[aria-label='settings pane prompts'] .sx-rc-title { font-weight: 400; }
 .sx-rc-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .sx-rc-details summary { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); cursor: pointer; }
 /* 空态/错误条 */
