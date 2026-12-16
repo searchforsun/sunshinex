@@ -28,71 +28,16 @@ pnpm test       # 主仓全量单测（清空编译 dist/ → node --test；测�
 ## 3. 目录结构
 
 ```text
-src/
-  index.ts            # package.json main 库导出面（loadSettingsChain/buildModel/buildHarness 再导出，零副作用；可执行入口唯一落 cli/index.ts）
-  cli/                # CLI 执行面（commands/：selfcheck / run / pipeline / serve / skills install / kb-index / plugins / agents / providers / mcp / settings）
-  entry-shared.ts     # 入口共享中性叶（CliArgs 形/flagList 归一/--worktree 装配前解析；cli/tui 两入口共引）
-  types.ts            # 全局共享类型（新增共享类型一律在此登记）
-  result.ts           # Result 统一结果类型
-  runtime.ts          # 运行时装配根（buildHarness 单点；CLI/TUI/GUI 三面共用）
-  paths.ts            # 路径工具单点（isWithin 子树判界，§13）
-  textmatch.ts        # 文本匹配原语单点（escapeRegExp/globToRegex）
-  frontmatter.ts      # 简易 YAML frontmatter 词法叶（skills/agent-defs 共用）
-  rate-guard.ts       # 发送方滑动窗限流闸单点（RateGuard 60s/5 条——sunx 对等与团队消息共用；逃生通道由调用方豁免/写进错误）
-  slug.ts             # slug 折叠单点（ASCII 小写折叠）
-  ids.ts              # 统一随机标识单点（2026-12-08 裁定「前缀_UUIDv4」——newId(prefix)/randomUuid，主仓+GUI 两侧共引；实体/nonce 全走此，密钥与名字类除外）
-  idstamp.ts          # UTC 紧凑时间戳单点（images-cache 缓存文件名）
-  i18n.ts             # 外观双语 t(en, zh) 调用时求值（§14）
-  images.ts           # 图片附件共享面（≤8 张/校验/钳制；serve+TUI+GUI 单源）
-  warning-filter.ts   # node:sqlite ExperimentalWarning 定点过滤（入口首 import；拒全局静音）
-  config.ts           # AGENTS.md 解析器
-  catalog/            # 设置存储结构化单点（providers/agents/teams/plugins/mcp/skills/approvals/permissions/sunx 模板读写面 + watch；两级合并读 + 结构化写，CLI/TUI/serve 共用）
-  config/             # settings.ts 两级装载、root-scheme（ssh:// root 谓词单点）、data-dir（sunxDomainDir/channelsContainerDir/daemonStateRoot 等域目录单点）、channels/channels-schema 键解析、effort/request-params/permission-rules/mcp-parse 校验词法叶、agent-teams/permissions/providers/termination/memory/plugins/image-history
-  tui/                # 交互式终端（ink + React）：session 会话控制器、tui-loop/tail-rewrite 渲染循环、components/、markdown/md-ansi/md-theme/highlight 呈现、session-snapshots、ui-state-disk（§12 分层）、clipboard-image（Ctrl+V 贴图）、selfcheck-smoke
-  harness/
-    index.ts          # Harness 门面（生产主链唯一入口=KernelRuntime.runTask→Loop 模板）
-    perception.ts     # 项目感知（目录/依赖/AGENTS.md/Git）
-    reactor.ts        # 最小闭环引擎（observe→think→act）
-    batch-runner.ts   # 批次执行器（签名去重/串并行政策/扇出/批后记账）
-    plan-flow.ts      # 计划模式共用纯件单点（宿主接缝在 tui/serve）
-    guardrail.ts      # 护栏停判纯函数（超时→预算→步数序；loop/graph 共用）
-    ledger.ts         # per-run 成本账本
-    entity-containers.ts # 实体数据容器事实行装配单点（projects/sunx/channels/groups 四根解析；行文=entityContainersLine 纯函数）
-    agents-init.ts    # /init 目标构造器（模型驱动库分析任务的 goal 纯函数，写盘经安全链）
-    skills.ts         # 技能装载与调度（多级根、resolve 回退链、清单注入）
-    teams.ts          # 团队目录装载与调度（两级遮蔽、章程卡）
-    skills/           # 学习级技能（learned.ts FIFO 沉淀、learned-extract.ts）
-    memory/           # 记忆单点 + 后台管线（store/guards/extractor/consolidate/pipeline；Wiki 层 links/superseded_by、topics/ 综述页）
-    tools.ts          # 工具注册表（统一执行面 + 安全链）
-    tools/            # builtin.ts 内置工具（清单唯一登记见 §5）；task-wait/task-stop；schedule-tools（schedule_wakeup/schedule_task）、schedule-create-tool（create_scheduled_task，接缝缺席不注册）；artifact-collector（report_artifacts 产物收集）；sunx-peer-tools（跨 Sunx 对等两件 send_sunx_messages/list_sunx_peers，接缝缺席执行期降级）
-    plugin-host.ts    # 插件宿主装配单点
-    tasks.ts          # 统一后台任务账本（exec/spawn ID/生命周期/状态单点）
-    mcp/              # MCP 客户端（官方 SDK 接缝，三传输；探活+断链重连 ≤2 次）
-    subagent.ts       # 子智能体执行单元（spawn 工具面 + fork 执行/回写/预算/并发护栏）
-    worktree.ts       # git worktree 单点模块
-    prompts/          # 提示词模板单点（shared 稳定段共享行）+ 槽位注册表（registry：call-time 槽两级文件覆盖解析单点）
-    knowledge/        # 本地向量知识库
-    security/         # guard/policy/rules/modes/sandbox/chain + landlock（Linux 写围栏）/ssh-sandbox（ssh:// 远程工作区工具执行后端）/websearch-endpoint
-    context/          # loader/messages（buildMessages 单点）/breakdown/window/summarizer/drift-detector/compaction/index.ts 门面
-  loop/               # engine.ts 闭环引擎、nodes.ts 四类节点+/goal 判据、templates.ts
-  graph/              # engine.ts DAG 拓扑、nodes.ts、agents.ts、templates.ts
-  model/              # adapter.ts 适配器单点；effort.ts 七档阶梯降级；router.ts 三档算力路由；catalog.ts ModelSwitcher（换内芯热生效）；usage/wire/request-params/chat-stub
-  eval/               # 长任务基准集数据面
-  taskboard/          # 智能体团队域模型与协调器（model/board/store/teammate/team-registry/inbox/executors）
-  delegation/         # 委派投影（spawn/后台/graph 节点统一生命周期，TUI/GUI 同源）
-  session/            # 会话内核：kernel.ts（applyEvent 纯 reducer）、journal.ts（会话档持久化单点：v3 段级行，jsonl 逐字节权威 + transcript.md 镜像 + INDEX.md）、seglog.ts、runtime.ts（TUI/GUI 共用）、wake.ts/timer.ts/wake-host.ts（bg-wake 唤醒与定时）
-  serve/              # GUI daemon：HTTP+WS 控制面（恒回环）、静态资源、PTY 中继、catalog 配置热载；schedules/（daemon 级定时任务引擎：落点三种=项目建席/SUNX/通道，schedules.json 落 userConfigDir）；channels/（IM 通道域：飞书·Telegram 适配、绑定会话双向收发+扫码快建（quickcreate），落 channelsDir 独立容器）；remote/（SSH 远程工作区子包：connection-pool 连接池/deployer 部署器+远程 node 自动安装/launcher/protocol-session sunx-remote 帧协议/handlers+server 运维面/host-store 主机档/backend-factory（经 config/root-scheme 分派 ssh:// root）/testkit）；expose.ts（手机远程访问：cloudflared 快速隧道 + 自定义域名命名隧道（customHost/customToken 永久链接）+ 长期 token 单消费槽，expose-state.json 落 daemonStateRoot）；sunx-groups.ts/sunx-peers.ts（群组域与对等投递：群存储+房间折叠/跨 Sunx 消息）、boot sunx 舰队活跃扫（容器全域 activate:false 后台开座——中断恢复轮/会话内定时唤醒免点击自动执行，归档域跳过）、workspace-registry.ts（/workspace 候选面）；/sunx 域路由（sessionKind 'sunx'）；retention/cache 清扫面
-  storage/            # 本地 JSON 存储底座；archive.ts（归档读写单点）；atomic.ts（同目录 tmp+rename 原子写原语单点）
-gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）；@ 面板词法/调色板层（mention-lexer/mention-palette/ref-palette）与中性组件 components/（entity-ref、persisted-registry、use-chat-ref-entries、use-session-picks、welcome-logo）
-shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；壳与主仓零编译期耦合）
+src/                 # 主仓 TS 源：cli/ 入口面 · tui/ 呈现面 · harness/ 底座（prompts/context/tools/memory/security/skills/mcp/subagent） · loop·graph/ 编排 · session/ 内核 · serve/ GUI daemon（channels/remote/schedules/expose） · model·storage·taskboard·delegation·eval
+gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）
+shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；与主仓零编译期耦合）
 plugins/             # 插件工作区根（内置插件 plugin.json + schema 校验；用户级根 ~/.sunshinex/plugins/；指南 docs/PLUGIN-DEV.md）
-.sunshinex/skills/    # 项目级技能目录（{id}/SKILL.md；.agents/.claude/.codex/.cursor 同形兼容根见 §6）
-.sunshinex/teams/     # 项目级智能体团队目录（{id}/team.md，正文=章程；两级遮蔽见 §6）
-.sunshinex/agents/    # 项目级子智能体目录（{id}/agent.md；全局 ~/.sunshinex/agents/ 垫底→项目级就近遮蔽；enabled:false 装配期剔除；畸形文件整次 fail-fast）
-.sunshinex/prompts/   # 项目级提示词槽位覆盖（{slot}.md；全局 ~/.sunshinex/prompts/ 垫底→项目遮蔽；mode: append|replace；槽位注册表见 harness/prompts/registry）
+.sunshinex/          # 项目级目录：skills/（技能，五根兼容见 §6）· teams/ · agents/ · prompts/（提示词槽位覆盖，两级遮蔽）
 AGENTS.md            # 项目指令文件（/init 生成与维护）
 CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的环境）
 ```
+
+完整目录树（逐目录职责注记）唯一登记 `docs/REPO-MAP.md`。
 
 ## 4. 架构约定
 
