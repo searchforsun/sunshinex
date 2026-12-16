@@ -3739,8 +3739,9 @@ input.sx-setting-input { width: 100%; }
 /* 提示词页槽位 id 对齐卡族(2026-12-16 用户裁定「提示词策略页字体样式灰度没对齐其他设置页」):
    agents/mcp 名字段=monospace 全_fg(.sx-agent-id 同款),原 0.7 灰 sans 是唯一错位面 */
 section[aria-label='settings pane prompts'] .sx-rc-subtitle { font-family: var(--font-mono); color: var(--fg); }
-/* 槽位标题不加粗(2026-12-16 用户裁定「这个不应该加粗了」):回常规字重,主次靠色阶(标题深/说明灰) */
-section[aria-label='settings pane prompts'] .sx-rc-title { font-weight: 400; }
+/* 槽位标题字重照抄缓存页(2026-12-16 用户裁定「这个不应该加粗了」→600 退;缓存行实测 500 中等):
+   主次靠色阶(标题深/说明灰)+中字重,非 600 粗 */
+section[aria-label='settings pane prompts'] .sx-rc-title { font-weight: 500; }
 /* 槽位清单并单容器(2026-12-16 用户裁定「可以做成一个区域的,不会违反整体样式」):镜像存储页
    缓存卡既有模式(.sx-card 家族=单容器+分隔线行,border-subtle/radius-lg)——scope 内重排
    .sx-rc-list/.sx-rc,行结构/工具栏/编辑钮零改动;overflow hidden 裁齐首尾行圆角(带边框容器
@@ -3750,7 +3751,7 @@ section[aria-label='settings pane prompts'] .sx-rc-list {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   gap: 0;
-  padding: 2px 0 6px;
+  padding: 2px 18px 8px; /* .sx-card-rows 同值(照抄缓存页实测) */
   overflow: hidden;
 }
 section[aria-label='settings pane prompts'] .sx-rc {
@@ -3758,7 +3759,7 @@ section[aria-label='settings pane prompts'] .sx-rc {
   border: none;
   border-top: 1px solid var(--border-subtle);
   border-radius: 0;
-  padding: 10px 16px;
+  padding: 11px 0; /* 缓存行同值(.sx-storage-row 11px 0,水平距由容器 18px 承载) */
 }
 section[aria-label='settings pane prompts'] .sx-rc:first-child { border-top: none; }
 .sx-rc-chips { display: flex; gap: 6px; flex-wrap: wrap; }
