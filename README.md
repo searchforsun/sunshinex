@@ -144,6 +144,7 @@ sunshinex --mode=acceptEdits   # 权限模式（read-only / acceptEdits / full-a
 | `docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md` | 手机远程访问·自定义域名（Cloudflare 命名隧道）永久链接配置 |
 | `docs/RELEASE-DEPLOY.md` | 测试分层 · 联调 · 桌面端部署与重装 · 发版链 |
 | `docs/DEPS-LEDGER.md` | 依赖台账（收敛边界与回退预案） |
+| `docs/GUI-STYLE.md` | 交互面构建规范 · 组件选型登记 · GUI 风格铁律九条 |
 | `MANUAL.md` | 使用手册（CLI + TUI：命令、快捷键、权限模式、配置全表） |
 | `MANUAL-GUI.md` | GUI 使用手册（桌面壳/浏览器） |
 | `AGENTS.md` | AI 协作规范（完整目录结构 / 编码规范 / 架构约定） |
