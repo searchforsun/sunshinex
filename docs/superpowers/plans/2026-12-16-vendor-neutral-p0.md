@@ -17,7 +17,7 @@
 - 每条新守卫配「换回旧写法即红」的判别力锚夹具（TECH-DEBT L 类纪律）
 - 只补空缺不建双份守卫：`prompt-language.test.ts`（提示词英文）、`icon-min.test.ts`（图标 ≥14px）、`reactor.prefix.test.ts`（前缀稳定）已锁的面，arch-check 不重复
 - `CLAUDE.md` 垫片（11B `@AGENTS.md`）不动；AGENTS.md 章节编号不重排
-- AGENTS.md 终态门：`wc -l` ≤ 150 且 `wc -c` ≤ 33,000（spec §2.2 目标已同步修正，理由见 spec 修正注）
+- AGENTS.md 终态门：`wc -l` ≤ 210 且 `wc -c` ≤ 33,000（spec §2.2 经两次修正——字节门为绑定门，行数门为重校准代理指标，理由见 spec 修正注二）
 - 并行工作树零触碰：本计划只动 `AGENTS.md`、`docs/`、`README.md`、`scripts/arch-check.mjs`、`src/arch-check.test.ts`、`gui/src/pages/chat/tool-entry-body.tsx`（仅当 R5 需登记例外时）
 - 提交信息：conventional + 中文详述（仓内既有风格）
 
@@ -677,8 +677,8 @@ git commit -m "feat(scripts): arch-check.mjs 机械纪律门禁 R1-R5——分�
 - [ ] **Step 6: 行数/字节门 + 提交**
 
 ```bash
-wc -l AGENTS.md   # 期望 ≤150
-wc -c AGENTS.md   # 期望 ≤33000
+wc -l AGENTS.md   # 期望 ≤210（行数门为重校准代理指标）
+wc -c AGENTS.md   # 期望 ≤33000（绑定门）
 pnpm build
 git add AGENTS.md
 git commit -m "docs(agents): AGENTS.md 指针化三件+实证验收纪律六行+§15 规则↔守卫锚点表——§4 ID 方言枚举/§5 工具清单枚举（selfcheck tools: 行同源指针）/§6 装载链（skills.ts 常量单点指针）三面复述代码 prose 收口；§9 增判断性纪律（复述先行/实证验收/前提直测/对抗评审须复现/纠错倒金字塔/新增规则查锚点表）；§15 十二行锚点表=规则与守卫唯一对照登记处（spec P0 Task6）"
@@ -712,7 +712,7 @@ grep -c "superellipse" docs/GUI-STYLE.md AGENTS.md        # 期望 1 / 0
 grep -c "workspace-registry" docs/REPO-MAP.md AGENTS.md   # 期望 ≥1 / 0
 
 # 终态门
-wc -l AGENTS.md && wc -c AGENTS.md   # ≤150 行 / ≤33000B
+wc -l AGENTS.md && wc -c AGENTS.md   # ≤210 行 / ≤33,000B（字节门绑定）
 grep -c "arch-check-allow" scripts/arch-check.mjs src/arch-check.test.ts   # 例外机制锚在
 ```
 
