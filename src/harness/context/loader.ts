@@ -7,7 +7,7 @@ import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /**
  * 分层指令装载(AGENTS.md 全局→项目两层,@import 递归 4 层)。
- * Task 8 远程降级面(spec 2026-11-24 远程工作区 SSH §7):
+ * 远程降级面(spec 远程工作区 SSH §7):
  * - **项目层通道化**:远程 root 的 `<root>/AGENTS.md` 是**远端机**文件,本地 fs/`path.join` 对
  *   `ssh://` 串全是垃圾语义(spec §3 禁本地 path API)——项目层读统一经 `readFileText` 缝:本地=
  *   缺省 fs 同步读(行为逐字节不变),远程=「warmRemote 预取缓存」回放。全局层恒 daemon 本地档
@@ -15,7 +15,7 @@ import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
  * - **同步面裁定(报告同记)**:装配链 createSessionIn→new SessionRuntime→assemble→new Harness→
  *   new ContextManager **全同步**,SFTP 天生异步装不进构造期——预取只能落在异步点。生产接线在
  *   Harness 把 warmRemote 合成进 mcpReady(每 run 入口恒 await,harness/index.ts 头注同记):
- *   **每 run 重 warm,内容变更才重建快照**(审查 I-1 控制器裁定,撤销初版 once-only 冻结阀——
+ *   **每 run 重 warm,内容变更才重建快照**(once-only 冻结阀已撤销——
  *   /init 经通道写盘后下一 run 即生效,与本地 /init reloadContext 刷新点语义对齐;一致不 reload
  *   防 ctx-snap 刷屏);attach 回种过的快照不重建(ContextManager.snapshotRestored 门,漂移基线
  *   随回种档走=本地同款语义)。
@@ -23,7 +23,7 @@ import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
  */
 
 /** 全局约定文件路径：<目录>/AGENTS.md——目录缺省 ~/.sunshinex，SUNSHINEX_GLOBAL_AGENTS（语义键 globalAgents）
- *  覆盖目录（2026-11-07 用户裁定改目录口径，与其它路径设置同形、文件名恒定；对标 ~/.claude/CLAUDE.md）。
+ *  覆盖目录（目录口径与其它路径设置同形、文件名恒定；对标 ~/.claude/CLAUDE.md）。
  *  导出供 serve 面（设置页「全局规范」GET/PUT）单点取径——路径口径全库只此一处 */
 export function globalAgentsPath(): string {
   const override = (process.env.SUNSHINEX_GLOBAL_AGENTS ?? '').trim();
@@ -39,7 +39,7 @@ export function readGlobalAgentsText(file: string = globalAgentsPath()): string 
   }
 }
 
-/** 全局规范写回（2026-11-05 设置页「全局规范」PUT）：原子写（同目录 tmp+rename），目录缺省即建 */
+/** 全局规范写回（设置页「全局规范」PUT）：原子写（同目录 tmp+rename），目录缺省即建 */
 export function writeGlobalAgents(content: string, file: string = globalAgentsPath()): void {
   writeJsonAtomic(file, content);
 }

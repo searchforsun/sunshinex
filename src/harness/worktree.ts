@@ -10,7 +10,7 @@
  *   活动根下的 exec 锚定经 builtinTools 末位 seam 注入 root 提供者；builtinTools 第 2 参 root 仅喂
  *   exec cwd 与 glob/grep 缺省根，文件路径安全全在 SafetyChain 注入的 safePath。
  * - 安全链工具名为大写形态（'Read'/'Write'/'Grep'，PATH_TOOLS 集合 chain.ts 顶部）；读面恒开放名单 =
- *   非 'Write' 工具；记忆窄口判定先于活动根判定（2026-09-18 审查裁决序，序不破）。
+ *   非 'Write' 工具；记忆窄口判定先于活动根判定（审查裁决序，序不破）。
  * - reactor.ts 并行闸门（批量执行与执行面校验两处判定）谓词「exec and ask must run exclusively」下
  *   worktree 与 exec/ask 同列单发独占。
  */
@@ -35,9 +35,9 @@ interface WorktreeEntry {
 interface CreateWorktreeOptions {
   sessionId?: string;
   fromBranch?: string;
-  /** 签出既有分支(2026-11-10 用户裁定「隔离会话可指定分支」):给定点 `worktree add <树> <分支>`
-   *  直签;分支不存在回退 `-b` 创建同名;分支已被其他 worktree 签出 → BRANCH_HELD(用户裁定
-   *  「提示已被签出,引导重选」,错误原文含 already used by/already checked out) */
+  /** 签出既有分支(隔离会话可指定分支):给定点 `worktree add <树> <分支>`
+   *  直签;分支不存在回退 `-b` 创建同名;分支已被其他 worktree 签出 → BRANCH_HELD
+   *  (提示已被签出引导重选,错误原文含 already used by/already checked out) */
   branch?: string;
 }
 
@@ -71,7 +71,7 @@ function randomTail4(): string {
   return tail;
 }
 
-/** 子智能体专属树名（规格 2026-09-23-subagent-worktree-isolation §3）：`subagent-<净化label>-<4位随机>`；
+/** 子智能体专属树名（subagent worktree 隔离规格 §3）：`subagent-<净化label>-<4位随机>`；
  * slug 走 slugifyLabel 单点（空折叠回 's' 兜底），并行批多个隔离子智能体互不撞名 */
 export function subagentTreeName(label: string): string {
   const slug = slugifyLabel(label) || 's';
@@ -93,7 +93,7 @@ function branchOf(name: string): string {
   return `worktree-${name}`;
 }
 
-/** 会话删档连带清树(2026-11-10 用户裁定 worktree 会话随 /session/:id DELETE 退役):
+/** 会话删档连带清树(worktree 会话随 /session/:id DELETE 退役):
  *  入参=树路径(会话 root)。定位链:git -C <树> rev-parse --git-common-dir → 主仓 .git →
  *  主仓 dataDir 的 registry 按 path 反查条目 → 既有 removeWorktree(脏树 kept-dirty 保护照旧)。
  *  返回 removed / kept-dirty / not-worktree(普通会话或缺登记,调用方静默跳过) */
@@ -116,7 +116,7 @@ export function isRepo(root: string): boolean {
   return execGit(root, ['rev-parse', '--git-common-dir']).ok;
 }
 
-/** 分支占用清单(2026-11-10 用户裁定「已签出分支禁用+标记」):git worktree list --porcelain 单点——
+/** 分支占用清单(已签出分支禁用+标记):git worktree list --porcelain 单点——
  *  occupied[分支]=签出它的 worktree 路径(含主工作区);GUI 菜单据此禁用+「已签出」标记,
  *  发送/切换时以 daemon 实测兜底(菜单清单可能过期) */
 export function listWorktreeBranches(root: string): { occupied: Record<string, string>; mainBranch: string } {
@@ -206,7 +206,7 @@ export function createWorktree(
   if (!isRepo(root)) {
     return fail('WORKTREE_NOT_A_REPO', `not a git repository: ${root}`);
   }
-  // 树落位(2026-11-10 用户裁定):项目内 .git/sunshinex/worktrees/<name>——跟项目走、感知扫描
+  // 树落位:项目内 .git/sunshinex/worktrees/<name>——跟项目走、感知扫描
   // 天然跳过 .git、不污染 sunshinex 数据目录(.git/worktrees/<name> 是 git 自身管理目录,
   // marker 重定向标记仍落那里)
   const tree = path.join(root, '.git', 'sunshinex', 'worktrees', name);
@@ -227,8 +227,8 @@ export function createWorktree(
     return fail('WORKTREE_GIT_FAIL', `cannot create worktrees root: ${e instanceof Error ? e.message : String(e)}`);
   }
   // branch 指定:直签既有分支(缺场=自动 worktree-<name> 专属分支,既有行为);分支缺失回退 -b 同名创建
-  // (2026-11-10 用户裁定「输入框不填则创建随机/指定新分支」——一个参数同时覆盖 签出既有/创建新分支);
-  // 分支已被其他 worktree 签出 → BRANCH_HELD(用户裁定「提示已被签出,引导重选」)
+  // (输入框不填则创建随机/指定新分支——一个参数同时覆盖 签出既有/创建新分支);
+  // 分支已被其他 worktree 签出 → BRANCH_HELD(提示已被签出,引导重选)
   let branchOut = opts.branch !== undefined && opts.branch !== '' ? opts.branch : branch;
   // 单次 add(先建树再签出会撞树已存在):branch 指定=直签既有(--no-track 仅 -b 形合法,裸签不带)/
   // 失败按名新建;缺场=自动专属分支。占用→ BRANCH_HELD(实测文案 'X' is already used by worktree)
@@ -244,7 +244,7 @@ export function createWorktree(
     if (/already used by|already checked out|already registered/i.test(added.error.message)) return fail('BRANCH_HELD', added.error.message);
     return fail(added.error.code, added.error.message);
   }
-  // 数据目录重定向标记(2026-11-10 用户报障「worktree 会话不归主项目/tooltip 显假路径」根修):
+  // 数据目录重定向标记(「worktree 会话不归主项目/tooltip 显假路径」根修):
   // 写在主仓 .git/worktrees/<name>/sunshinex-mainroot(工作树外——树内文件会让 worktree remove/
   // isDirty 误判脏)——resolveDataDir(树) 经树根 .git 文件(gitdir: 指针)定位此标记即改指主项目
   // 数据目录:会话档/记忆/学习技能全归主项目,侧栏分组与最近会话自动收敛

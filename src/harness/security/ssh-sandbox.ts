@@ -1,26 +1,26 @@
 /**
- * SSH 执行后端(spec 2026-11-24 远程工作区 SSH §7;任务 5):ToolBackend 的 ssh 预留位兑现——
+ * SSH 执行后端(spec 远程工作区 SSH §7):ToolBackend 的 ssh 预留位兑现——
  * harness 工具链(exec/readFile/writeFile/listFiles)在远程工作区经 RemoteChannel
- * (serve/remote/connection-pool.ts,Task 3)落远端执行,不直接触碰 ssh2。
+ * (serve/remote/connection-pool.ts)落远端执行,不直接触碰 ssh2。
  * 语义对齐锚:ProcessSandbox(sandbox.ts)——EXEC_ABORTED/EXEC_TIMEOUT/EXEC_FAILED 三码、120s
  * 前台窗、超时不杀转后台、runSignal 面(setRunSignal/currentRunSignal)、listFiles 输出形状
  * (相对路径串数组,node_modules/.git/dist 跳过,glob 分段语义)逐字段对齐;两后端同输入
  * 对齐测试(ssh-sandbox.test.ts)把守漂移。
- * 裁定(2026-12-04,任务 5 简报补充):
+ * 关键裁定:
  * - **execBackground/killBackground 不实现**(ToolBackend 可选成员留空):types.ts 形状为
  *   {pid:number}/killBackground(pid:number),远程进程句柄是通道 execId(字符串 `x-N`),数值化
  *   pid 不可取——远程后台任务线统一走 exec + timeoutToBackground + waitBackground(execId) 收口
  *   (ProcessSandbox 超时转后台同语义;types.ts:517「平台形态只允许落 ProcessSandbox」同品味)。
- * - **ExecResult 增可选 execId**(types.ts,头注记裁定):转后台时无本机 child,以 execId 承载
- *   存活远程进程(child↔execId 互斥单出),供后台任务线(Task 6+ 接线)收口与收割。
- * - **文件三面原生异步**(2026-12-05 控制器裁定,撤销初版「同步面抛错」形态):ToolBackend 接口
+ * - **ExecResult 增可选 execId**(types.ts 头注同记):转后台时无本机 child,以 execId 承载
+ *   存活远程进程(child↔execId 互斥单出),供后台任务线收口与收割。
+ * - **文件三面原生异步**(ToolBackend 接口同步面撤销):
  *   异步化(readFile/writeFile/listFiles → Promise,types.ts 头注同记),SFTP 天然异步由接口签名
  *   正面承载——本类三面 sftpRead/sftpWrite/sftpReaddir 直通,不设同步替身。
  * - **wrap(Landlock 前缀)不支持**:fail NOT_SUPPORTED 显式拒——本地围栏产物(launcher 路径/参数)
  *   在远程机无意义,静默忽略即安全降级,违 spec §7 显式降级禁令。
- * - **readFileBuffer 二进制面 + 缺档 ENOENT 归一**(Task 8,spec §7 通道化/五处显式降级):
+ * - **readFileBuffer 二进制面 + 缺档 ENOENT 归一**(spec §7 通道化/五处显式降级):
  *   图片直读经 readFileBuffer(sftpRead 原生 Buffer,readFile utf8 装不下二进制);readFile/
- *   readFileBuffer 缺档归一 code:'ENOENT'——builtin edit 引导文案特判依赖 err.code(T5 审查携带),
+ *   readFileBuffer 缺档归一 code:'ENOENT'——builtin edit 引导文案特判依赖 err.code,
  *   消息原文保留,其余错误不归一(见 normalizeMissing 注)。
  * - **超时计时后端自管**,不经 channel.execStart({timeoutMs}):通道级超时会远端杀进程,与
  *   「到点不杀转后台」(ProcessSandbox D5 裁定)冲突;非转后台路径到点由本类 execKill(SIGKILL)
@@ -37,7 +37,7 @@ import { remoteRootPathStrict } from '../../config/root-scheme';
 /** 前台聚合封顶(ProcessSandbox 转后台路径同值):stdout 32MB、stderr 1MB,超出截断不再累积 */
 const STDOUT_CAP = 32 * 1024 * 1024;
 const STDERR_CAP = 1024 * 1024;
-/** 前台窗口缺省(ProcessSandbox 同值):2026-11-13 用户裁定「exec 超过 120s 就转后台」 */
+/** 前台窗口缺省(ProcessSandbox 同值):exec 超过 120s 转后台 */
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 export class SshBackend implements ToolBackend {
@@ -47,7 +47,7 @@ export class SshBackend implements ToolBackend {
    *  不再拉起命令;会话单 run 锁 ⇒ 实例级单信号安全。转后台不经此(后台任务独立于 run 存活) */
   private runSignal?: AbortSignal;
 
-  /** 通道源(2026-12-07 用户裁定「远程断连不拦会话」):具名通道=既连面(测试/池 ready 分支直供,
+  /** 通道源(远程断连不拦会话):具名通道=既连面(测试/池 ready 分支直供,
    *  语义零变);取数函数=惰性面——每次远程操作先经池取通道(channelIfReady 命中即用,未连
    *  ensure 按需重连),断连不再装配期拦,失败错误(归一化中文)在操作面透出 */
   constructor(private readonly channelSource: RemoteChannel | (() => Promise<RemoteChannel>), runSignal?: AbortSignal) {
@@ -163,7 +163,7 @@ export class SshBackend implements ToolBackend {
     });
   }
 
-  /** 超时转后台的收口透传(裁定):后台任务线(Task 6+ 接线)持 execId 调本方法继续等退出与流;
+  /** 超时转后台的收口透传:后台任务线持 execId 调本方法继续等退出与流;
    *  形状即 channel.execWait 的 {exitCode, aborted?}——进程收割(execKill/远端自然退出)后 settle。
    *  正常 start→紧接 wait 无感;exec 记录有界驻留(256 条封顶),勿跨数百次 exec 拿老 id 等。 */
   async waitBackground(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }> {
@@ -173,7 +173,7 @@ export class SshBackend implements ToolBackend {
     return ch.execWait(execId, onStream);
   }
 
-  /** 远程后台收割（ToolBackend.killExec 兑现,Task 6 接线）：channel.execKill 直通——后台账本
+  /** 远程后台收割（ToolBackend.killExec 兑现）：channel.execKill 直通——后台账本
    *  task_stop 承接,缺省 SIGKILL(ProcessSandbox.abortKill 同语义);通道已断静默(远端进程随
    *  连接死,spec §5 生命周期挂连接)。 */
   killExec(execId: string, signal?: string): void {
@@ -182,7 +182,7 @@ export class SshBackend implements ToolBackend {
       .catch(() => { /* 通道已断:远端随连接收割 */ });
   }
 
-  /** 缺档归一(T5 审查携带,Task 8):通道原始错误无 errno code,builtin edit 的缺档引导文案特判
+  /** 缺档归一:通道原始错误无 errno code,builtin edit 的缺档引导文案特判
    *  `(err as ErrnoException).code === 'ENOENT'` 会漏判(误报成权限/未知错,把模型引去覆写真实目标
    *  的反面——漏引导去 write)。判据:通道/ssh2 缺档形态归一——假件与连接池包装串均含 no such file
    *  (RawChannel 契约),ssh2 SFTP 的 SSH_FX_NO_SUCH_FILE(code 2) 同判;其余错误原样透传不归一。 */
@@ -196,16 +196,16 @@ export class SshBackend implements ToolBackend {
     return e;
   }
 
-  /** 远端绝对路径翻译单点(2026-12-07 实机缺陷根修:文件三面此前原样透传 canonical root URI,
+  /** 远端绝对路径翻译单点(实机缺陷根修:文件三面此前原样透传 canonical root URI,
    *  SFTP 把 `ssh://<hostId>/<abs>` 当**相对路径**在登录 home 下建了字面 `ssh:/…` 目录——exec
-   *  cwd 的同款边界翻译(T6 C-1)漏了文件面):`ssh://` 形态拆出远端 path 段(remoteRootPathStrict
+   *  cwd 的同款边界翻译漏了文件面):`ssh://` 形态拆出远端 path 段(remoteRootPathStrict
    *  严格形态门,中文错误);其余形态原样(调用面已译场景兜底) */
   private remoteAbs(p: string): string {
     return p.startsWith('ssh://') ? remoteRootPathStrict(p) : p;
   }
 
   /** 读文件(SFTP→utf8 串,ProcessSandbox.readFileSync 同返 string);缺档归一 code:'ENOENT'
-   *  (normalizeMissing,T5 审查携带——「抛原始错误」契约的 code 面补齐,消息原文保留) */
+   *  (normalizeMissing——「抛原始错误」契约的 code 面补齐,消息原文保留) */
   async readFile(absPath: string): Promise<string> {
     try {
       const buf = await (await this.open()).sftpRead(this.remoteAbs(absPath));
@@ -215,7 +215,7 @@ export class SshBackend implements ToolBackend {
     }
   }
 
-  /** 二进制整量读(Task 8 可选面,types.ts 头注裁定同记):通道 sftpRead 原生 Buffer 直返
+  /** 二进制整量读(可选面,types.ts 头注同记):通道 sftpRead 原生 Buffer 直返
    *  (不经 utf8 解码——builtin 图片分支字节级承载);缺档归一同 readFile */
   async readFileBuffer(absPath: string): Promise<Buffer> {
     try {
@@ -226,7 +226,7 @@ export class SshBackend implements ToolBackend {
   }
 
   /** 写入含父目录自动创建(ProcessSandbox 同语义;逐级 mkdir 由通道 sftpWrite 契约承载);
-   *  调用方必须 await(接口已 Promise 化,2026-12-05 裁定) */
+   *  调用方必须 await(接口已 Promise 化) */
   async writeFile(absPath: string, content: string): Promise<void> {
     const ch = await this.open();
     await ch.sftpWrite(this.remoteAbs(absPath), Buffer.from(content, 'utf8'));

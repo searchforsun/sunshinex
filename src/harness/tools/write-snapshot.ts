@@ -4,9 +4,9 @@ import * as path from 'path';
 import type { SnapshotEntry } from '../../session/journal';
 
 /**
- * write 影子快照收集器（规格 2026-09-20 rewind+fork §6.1）：
+ * write 影子快照收集器（rewind+fork 规格 §6.1）：
  * 每次 write 落盘前捕获目标文件当前状态（pre-image），内容寻址存 <blobsDir>/<sha256>（跨会话去重）；
- * 任务收口时 drain() 以 snapshots 事件尾追落盘（规格 docs/superpowers/specs/2026-09-22-event-level-journal-persistence-design.md D2）。仅进程内存清单，零工具面变化。
+ * 任务收口时 drain() 以 snapshots 事件尾追落盘（event-level journal persistence 规格 D2）。仅进程内存清单，零工具面变化。
  */
 export class WriteSnapshotCollector {
   private pending: SnapshotEntry[] = [];
@@ -29,7 +29,7 @@ export class WriteSnapshotCollector {
     }
   }
 
-  /** 每次改动的后像落库（2026-11-11 用户裁定「不兼容旧会话，就是读快照」）：紧跟同路径 capture 之后
+  /** 每次改动的后像落库（不兼容旧会话，就是读快照）：紧跟同路径 capture 之后
    *  调用——找到 pending 末尾该路径条目挂 afterHash（内容寻址同库去重）。capture 被跳过（root 外）
    *  或无匹配条目时静默不挂——diff 查询面按无快照 404（不回退现盘，防累计漂移假差） */
   attachAfterRooted(relPosix: string, content: string): void {
@@ -41,7 +41,7 @@ export class WriteSnapshotCollector {
     }
   }
 
-  /** 捕获按调用回标（2026-11-11 每刀独立快照）：session 泵在 tool-result 回执时调——把该路径
+  /** 捕获按调用回标（每刀独立快照）：session 泵在 tool-result 回执时调——把该路径
    *  末尾未回标的条目挂上 callId（同路径写批次面链队串行,末尾未标=本次调用产物）。无未标条目
    *  （失败调用未捕获/已全标）静默——回执位次寻址的整条路径退役 */
   tagCallRooted(relPosix: string, callId: string): void {
@@ -99,7 +99,7 @@ export class WriteSnapshotCollector {
     }
   }
 
-  /** blob 写入面（2026-11-10 轮次 checkpoint：轮末后像落库与 capture 同库同径——内容寻址去重，
+  /** blob 写入面（轮次 checkpoint：轮末后像落库与 capture 同库同径——内容寻址去重，
    *  撤销/轮 diff 读侧复用 readBlob 单点）。返回 sha256 hash */
   store(content: Buffer): string {
     const hash = crypto.createHash('sha256').update(content).digest('hex');
@@ -115,12 +115,12 @@ export class WriteSnapshotCollector {
  *  drain 仅在 dispose/reset（快照清单随 seal 落 journal），会话存续期内清单常驻内存） */
 interface WriteSnapshotSink {
   capture(p: string): void;
-  /** 落盘后的后像快照（2026-11-11）：紧跟 capture(p) 同路径调用，content=写入的新内容——
+  /** 落盘后的后像快照：紧跟 capture(p) 同路径调用，content=写入的新内容——
    *  挂到末尾该路径条目的 afterHash；无匹配条目（root 外 capture 被跳过）静默不挂 */
   captureAfter(p: string, content: string): void;
-  /** 捕获按调用回标（2026-11-11 每刀独立快照）：tool-result 回执时把该路径末尾未标条目挂 callId */
+  /** 捕获按调用回标（每刀独立快照）：tool-result 回执时把该路径末尾未标条目挂 callId */
   tagCall(p: string, callId: string): void;
-  /** 按 callId 直取捕获（2026-11-11）：内存清单内查（重启后走 journal snapshots 行回查） */
+  /** 按 callId 直取捕获：内存清单内查（重启后走 journal snapshots 行回查） */
   byCall(callId: string): SnapshotEntry | undefined;
   drain(): SnapshotEntry[];
   takeUnsealed(): SnapshotEntry[];

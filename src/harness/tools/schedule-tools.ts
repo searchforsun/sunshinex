@@ -1,4 +1,4 @@
-// schedule_wakeup / schedule_task（2026-11-15 sunx P2 Task 3）：sunx 编排主链的定时调度原语工具面。
+// schedule_wakeup / schedule_task：sunx 编排主链的定时调度原语工具面。
 // 二具同底座：timing 归一单点（delay_seconds/at_iso 二选一必填——双填/双缺 INVALID_ARG，at_iso 解析
 // 失败 INVALID_ARG）+ arm 接缝（宿主 SessionRuntime TimerController——单活跃调度位替换语义，回执
 // 承载 id/触发时刻/被替换者）。本文件零派发零定时：schedule_task 只把自包含简报随调度位落档

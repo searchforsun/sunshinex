@@ -118,7 +118,7 @@ const hostStdioExtra = (cfg: McpServerConfig): { stderr: 'pipe'; cwd?: string } 
 /** 传输装配单点：stdio/http/sse 三分支，宿主连接面与 serve probe 探测面共用（此前照抄双源，装配面改
  *  签名或加传输类型必漂移）。形态字段缺失或 url 非法均装配期 fail-fast，失败抛 plain Error 且 message=
  *  `MCP server connection failed (name): 原因`（宿主面 catch 包 CodedToolError 同码同文案，探测面直接用）。
- *  2026-10-26：cfg.headers 随 http/sse 请求透传（requestInit.headers——Bearer 鉴权面，gitnexus
+ *  cfg.headers 随 http/sse 请求透传（requestInit.headers——Bearer 鉴权面，gitnexus
  *  风格 `{url, headers}` 主流形态）；SDK 对 SSE 的 GET 流同样吃 requestInit 头 */
 export function buildMcpTransport(
   cfg: McpServerConfig,
@@ -189,7 +189,7 @@ function pidOf(transport: Transport): number | null {
   return typeof t.pid === 'number' && Number.isFinite(t.pid) ? t.pid : null;
 }
 
-/** MCP tools/list 的 inputSchema → 主仓 JsonSchema（松散结构透传，2026-10-26 browser-use 装配联调裁定）：
+/** MCP tools/list 的 inputSchema → 主仓 JsonSchema（松散结构透传）：
  *  无 schema 注册会让模型面对无参工具——真机探活实测（Playwright MCP）参数化调用（browser_navigate {url} 等）
  *  全部以「expected string, received undefined」败退、仅零参调用可达；直击 executor 复现已排除传输面
  *  （args 原样到 server），根因即模型侧拿不到参数契约。形状非对象时丢弃（宁少配不可错配——无 schema
@@ -199,7 +199,7 @@ function toToolSpecParameters(input: unknown): JsonSchema | undefined {
   return input as JsonSchema;
 }
 
-/** 操作说明参数名(2026-11-07 用户裁定「内置插件工具调用加一个说明本次目的的参数,工具行显示它」):
+/** 操作说明参数名(内置插件工具调用附一个说明本次目的的参数,工具行显示它):
  *  模型按当前对话语言自拟,GUI 工具行以它替换「工具名+参数」;不下发给插件 */
 const PURPOSE_PARAM = 'purpose';
 
@@ -235,7 +235,7 @@ export class McpHost {
    *  否则 close 后注册表残留死连接工具（guard 名单仍放行、executor 指向已关 client，调用必败），
    *  重连虽可同覆盖重注册，但「收口后零残留」是 close 的语义底线（harness.mcpClose 收口幂等钉） */
   private registeredNames = new Set<string>();
-  /** 连接/装配失败名单(2026-11-01「失败连接被缓存永不重试」根修):失败 server 名集合——
+  /** 连接/装配失败名单(「失败连接被缓存永不重试」根修):失败 server 名集合——
    *  宿主据此在下次 run 重建 host(失败连接留存在 Map 里 = 工具永不挂载且永不重试) */
   private failedNames = new Set<string>();
   /** close 后到达的后台连接须就地关闭(不得复活已收口的 host) */
@@ -252,7 +252,7 @@ export class McpHost {
     return this.failedNames.size > 0;
   }
 
-  /** 每轮 run 入口连通性验证(2026-11-01 用户裁定「每轮发送会话都尝试验证一下连通性」):
+  /** 每轮 run 入口连通性验证(每轮发送会话都尝试验证连通性):
    *  stdio:子进程存活探测(process.kill(pid,0),微秒级零协议往返);http/sse:MCP 协议级 ping
    *  (并行发起、单服务器 1s 超时封顶,总耗时=最慢者;本地服务器毫秒级)——server 中途死亡
    *  此前不在重建判据=工具悄悄失效到会话重启;死亡即入 failedNames(宿主既有失败重建面接管,
@@ -289,7 +289,7 @@ export class McpHost {
     await Promise.all(checks);
   }
 
-  /** stdio server stderr 落盘(2026-11-01 用户报障「关 headless 插件即消失」定位面):SDK 缺省
+  /** stdio server stderr 落盘(「关 headless 插件即消失」定位面):SDK 缺省
    *  丢弃子进程 stderr——有头启动失败/崩溃原因不可见。pipe 后逐行 append 到 <logDir>/<name>.log
    *  (尽力而为,写失败不影响连接);日志即诊断源 */
   private attachStderrLog(cfg: McpServerConfig, transport: Transport): void {
@@ -363,7 +363,7 @@ export class McpHost {
   }
 
   /** 逐服务器连接并注册工具：单台失败只损失该服务器工具（降级语义），失败收进警告单返回、不中断其余服务器装配。
-   *  2026-10-26 两处放宽（用户实测主流服务器被拦）：①enabled=false 整机跳过（不连接不注册，软提示）；
+   *  两处放宽（主流服务器被拦实测）：①enabled=false 整机跳过（不连接不注册，软提示）；
    *  ②握手身份不符不再硬拒——serverInfo.name 与配置键不同是主流服务器的常态（lark-project-mcp 等），
    *  主流客户端均不做此校验，改为软提示照常注册（guard 名单按配置键，冒名面本就由登记制承载） */
   async registerTools(): Promise<McpAssemblyReport> {
@@ -426,8 +426,8 @@ export class McpHost {
       const actual = client.getServerVersion()?.name;
       if (actual !== cfg.name) {
         // 身份软提示（不再跳过）：照常 listTools+注册。差异只落装配日志文件(诊断价值在日志
-        // ——警告单会被 engine.run 每轮尾追进对话链,诊断噪声每轮刷屏,用户裁定 2026-11-01
-        // 「警告去掉或优化」;主流服务器常态差异无行动价值)
+        // ——警告单会被 engine.run 每轮尾追进对话链,诊断噪声每轮刷屏;
+        // 主流服务器常态差异无行动价值)
         this.writeAssemblyLog(cfg.name, `identity note: serverInfo.name=${actual ?? '(unknown)'} (accepted, config name kept)`);
       }
       this.conns.set(cfg.name, { client, transport, config: cfg });
@@ -477,7 +477,7 @@ export class McpHost {
         if (Buffer.byteLength(JSON.stringify(args), 'utf8') > MAX_ARGS_BYTES) {
           throw new CodedToolError('MCP_ARGS_TOO_LARGE', `MCP args too large (>${MAX_ARGS_BYTES} bytes): ${fqName}`);
         }
-        // 断链重试(2026-11-01 用户裁定「运行中调用异常应触发重试,2 次后如实回报」):连接类错误
+        // 断链重试(运行中调用异常触发重试,2 次后如实回报):连接类错误
         // (server 进程死亡/管道断/transport 关闭)重连该 server 后重试调用,最多 2 次;穷尽抛
         // MCP_CONNECT_FAILED 如实告知模型(server 不可达),不再吞进备用方案歧义。超时/业务错误
         // (MCP_TIMEOUT/isError)不在此列——非断链语义,重连无益,且重试状态不改写其错误分类学

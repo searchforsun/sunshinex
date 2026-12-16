@@ -45,7 +45,7 @@ export async function settleMemory(opts: {
   digest?: string;
   model: ModelAdapter;
   root: string;
-  /** 持久化域目录（2026-11-15 sunx P3 注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
+  /** 持久化域目录（注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
   dataDir?: string;
   notify?: (line: string) => void;
 }): Promise<string[]> {
@@ -64,9 +64,9 @@ export async function settleMemory(opts: {
             new Date().toISOString().slice(0, 10),
             agentsExcerpt(opts.root),
             (opts.digest ?? '').trim() || '(none)',
-            // 既有记录节（2026-10-15 增删改）：模型持 slug 才能更新/退役既有条目，不再只会追加
+            // 既有记录节：模型持 slug 才能更新/退役既有条目
             new MemoryStore(opts.root, { dataDir: opts.dataDir }).list().map((r) => ({ slug: r.slug, type: r.type, created: r.created, description: r.description })),
-            // 提取偏好唯一入口=memory-extraction 槽（spec 2026-12-14 Task 14）：call-time 现读现解析
+            // 提取偏好唯一入口=memory-extraction 槽：call-time 现读现解析
             // （两级文件遮蔽 append|replace，坏档回内置维护块），解析正文经 strategyBody 必填传入
             resolvePromptSlot('memory-extraction', opts.root).body,
           ),
@@ -85,7 +85,7 @@ export async function settleMemory(opts: {
     for (const c of candidates) {
       const cSlug = typeof c.slug === 'string' ? c.slug.trim() : '';
       try {
-        // 退役分支（2026-10-15 用户裁决「删除过期条目自己处理」）：{"retract":true,"slug":"..."} → store.remove
+        // 退役分支（删除过期条目模型自理）：{"retract":true,"slug":"..."} → store.remove
         if (c.retract === true) {
           if (cSlug === '' || !isSafeSlug(cSlug)) continue;
           const rm = store.remove(cSlug);
@@ -119,7 +119,7 @@ export async function settleMemory(opts: {
         // 旁路纪律：单条落盘失败不影响其余条目与任务收口
       }
     }
-    // 增删改可见性（2026-10-15）：updated/retracted 各自浮出一行说明（saved 行仍由调用方按容量提醒拼接）
+    // 增删改可见性：updated/retracted 各自浮出一行说明（saved 行仍由调用方按容量提醒拼接）
     if (updated.length > 0) opts.notify?.(`[memory] updated: ${updated.join(', ')}`);
     if (retracted.length > 0) opts.notify?.(`[memory] retracted: ${retracted.join(', ')}`);
     // 整理触发（规格 §5）：同收口串行——先提取入库、后判定阈值整理；阈值未达零调用（consolidateMemory 内部门禁）
@@ -190,7 +190,7 @@ function admitMemory(
   // 闸门 b/c：临时措辞与注入/不可见 Unicode（guards 单点，判定集合与迁移前等价）
   const hit = scanMemoryText(`${input.description}\n${input.body}`);
   if (hit !== null) return fail('MEMORY_WRITE_SCAN', `Rejected: session-scoped or unsafe content (${hit}); nothing written`);
-  // 闸门 e：AGENTS.md 已写明项（CC 同款精神）。归一短语包含判据（2026-10-02 修正）——
+  // 闸门 e：AGENTS.md 已写明项（CC 同款精神）。归一短语包含判据——
   // description 是 AGENTS.md 的连续子串即判已覆盖（跨行命中由归一空白折叠承载）
   const desc = normalizeText(input.description);
   if (desc.length >= MEMORY_AGENTS_OVERLAP_MIN_CHARS && agentsDoc.includes(desc)) {
@@ -227,7 +227,7 @@ function findExistingDuplicate(store: MemoryStore, input: { description: string;
  * 本单点收结构化事实（type/content/description），slug 由 description 折叠（`add`）。两者共用同一组闸门单点（`./guards`）
  * 与同一落盘基座（`MemoryStore`：去重/规范化/索引重建/容量两级），不各自拼装——闸门不会因入口不同而放宽。
  *
- * 增删改三动作（2026-10-15 用户裁决「记忆增删改都要自己处理」）：`action` 缺省 `'save'`（原行为）；
+ * 增删改三动作（记忆增删改模型自理）：`action` 缺省 `'save'`；
  * `'update'` 按 `slug` 原地改写既有记录（保 created、刷新 modified；description 缺省沿用既有）；
  * `'delete'` 按 `slug` 删除过期/错误记录。update/delete 目标不存在 → MEMORY_NOT_FOUND（带码浮出，不静默）。
  *
@@ -241,7 +241,7 @@ function findExistingDuplicate(store: MemoryStore, input: { description: string;
  */
 export function writeMemoryFact(opts: {
   root: string;
-  /** 持久化域目录（2026-11-15 sunx P3 注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
+  /** 持久化域目录（注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
   dataDir?: string;
   type: string;
   content: string;

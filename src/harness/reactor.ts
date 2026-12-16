@@ -72,8 +72,8 @@ export interface ReactorDeps {
   model: ModelAdapter;
   /** 项目根绝对路径（环境事实注入：提示词告知模型工作目录，杜绝相对路径瞎拼） */
   root?: string;
-  /** 活动根提供者（worktree 会话；原 D19-b 稳定段动态槽已退役——2026-11-23 路线一后仅喂
-   *  轮边界环境事实巡检 ensureEnvFact：翻转/压缩折叠/回退错位统一在 session 作用域边界重建）；
+  /** 活动根提供者（worktree 会话）：仅喂轮边界环境事实巡检 ensureEnvFact——
+   *  翻转/压缩折叠/回退错位统一在 session 作用域边界重建；
    *  null/缺省=主根（与 deps.root 同字节） */
   activeRoot?: () => string | null;
   router?: ModelRouter;
@@ -93,22 +93,22 @@ export interface ReactorDeps {
   signal?: AbortSignal;
   /** 输出样式分叉（交互面级 run 常量，进稳定段）：装配面注入（TUI=terminal）；缺省回 MARKDOWN_LINE 通用约定、前缀基线字节不变 */
   outputStyle?: OutputStyle;
-  /** 会话形态（2026-11-14 sunx §17.1，进稳定段）：'sunx' = 身份槽替换 + 编排章程行尾随（stableSegmentOf 单点分叉）；
+  /** 会话形态（sunx §17.1，进稳定段）：'sunx' = 身份槽替换 + 编排章程行尾随（stableSegmentOf 单点分叉）；
    *  缺席/standard 前缀基线字节不变。与 HarnessOptions.kind 同名同域；loop 内 Reactor 的同源透传
    *  在装配根（createKernelRuntime LoopDeps，后续任务接线） */
   kind?: SessionKind;
-  /** worker 覆写尾行（2026-11-15 严重 bug 修复；2026-11-16 二轮修剪文案）：true=稳定段尾追
+  /** worker 覆写尾行：true=稳定段尾追
    *  SUNX_WORKER_TAIL——chain 通道子执行体继承 sunx 同面稳定段但无 dispatch 工具，身份行
-   *  「你没有执行工具」是假命题，实测子代自认调度器拒活；尾行只保留结构性废黜（编排者规则
+   *  「你没有执行工具」是假命题，子代自认调度器拒活；尾行只保留结构性废黜（编排者规则
    *  不适用+亲自执行，反向约束删除——工具清单自会说话）。装配点：subagent chain 路径，父
    *  kind==='sunx' 才注入；主链/standard/clean 通道恒缺席（clean=standard 面，零旗标） */
   sunxWorker?: boolean;
   /** 渲染期图片历史半径（spec §3.2 settings 键 imageHistoryLimit，config/image-history.ts 装配期解析注入）：
    *  chatRound 透传 buildMessages 第二参；缺省 3（与 buildMessages 参数缺省一致） */
   imageHistoryLimit?: number;
-  /** 数据域事实行源（2026-11-23 用户裁定「系统上下文说明两个地址」）：会话数据目录进稳定段
-   *  （resolveDataDir 产物，会话级常量→字节冻结合规）；全域同给含 channels（2026-11-23 二轮裁定——
-   *  隔离裁定只防目录误踩，不防知情）；缺席=行不落，逐字节旧行为 */
+  /** 数据域事实行源（系统上下文说明两个地址）：会话数据目录进稳定段
+   *  （resolveDataDir 产物，会话级常量→字节冻结合规）；全域同给含 channels——
+   *  隔离只防目录误踩，不防知情；缺席=行不落，逐字节旧行为 */
   dataDir?: string;
 }
 
@@ -192,7 +192,7 @@ export class Reactor {
     const seedLen = seed.length;
     const seedLastStep = seed.length > 0 ? seed[seed.length - 1].step : 0;
     const steps: StepRecord[] = [...seed];
-    // 轮边界增量入链游标(2026-10-30 spec §1)：appendedCount=局部 steps 已 appendChain 进主链的条目数;
+    // 轮边界增量入链游标：appendedCount=局部 steps 已 appendChain 进主链的条目数;
     // trimmedRows=本 run 已由 runCompaction 折链(trimChainFront)的主链条目数——折链余量记账,
     // 压缩折链计数必须传「未折余量」而非累计目标(同 run 多次压缩/收束兜底重复折算即误删在链行)。
     // appendedCount 初值=种子长度:种子步已在主链上(chainView 即主链投影),游标只记「本 run 新增未入链」步;
@@ -382,7 +382,7 @@ export class Reactor {
             if (c > 0) completionUsed = completionBase + c;
           },
           onFirstDelta: () => {
-            // TTFT 拆分（2026-12-05 用户裁定）：首增量时刻−请求起点；每请求至多计一次（适配器侧已去重）
+            // TTFT 拆分：首增量时刻−请求起点；每请求至多计一次（适配器侧已去重）
             if (roundTtftMs === undefined) roundTtftMs = Math.max(0, Date.now() - reqStart);
           },
           onUsage: (t) => {
@@ -408,8 +408,8 @@ export class Reactor {
           this.emit('step', 'done', { step });
           break;
         }
-        // 轮边界增量入链(2026-10-30 spec §1):本轮链行已完成即落主链;done 轮归收束点(与 reply 行同批)。
-        // 环境事实巡检不放边界(2026-11-23 二轮修正「env 行不得破坏最近前缀缓存」):边界级追加会把 env 行
+        // 轮边界增量入链:本轮链行已完成即落主链;done 轮归收束点(与 reply 行同批)。
+        // 环境事实巡检不放边界(「env 行不得破坏最近前缀缓存」):边界级追加会把 env 行
         // 插进历史中段(后续轮行+reply 在其后落链)——下次 run 从该位置起整段历史失效;统一延迟到收束
         // 块尾(reply 行之后)=链尾纯尾追,翻转零失效。本轮内事实可见性=工具回执行;压缩折后=steps 注入
         appendNewSteps();
@@ -437,7 +437,7 @@ export class Reactor {
           if (steps.length > appendedCount) steps.pop();
           continue;
         }
-        // 2026-10-22 用户裁定:模型失败只走 error 事件行——错误文案不再赋给 reply(经 settle
+        // 模型失败只走 error 事件行——错误文案不再赋给 reply(经 settle
         // 归一空串,收口契约本支持「无最终答复」),否则 done 事件携错误文案关流,错误行+正文两处同文双显
         this.emit('error', errMsg);
         stopReason = 'model-error';
@@ -470,7 +470,7 @@ export class Reactor {
       } else {
         this.deps.context.appendChain([{ action: 'note', observation: `Task ended without completion (${stopReason ?? 'unknown'})` }]);
       }
-      // 环境事实行收束巡检（2026-11-23 路线一+二轮修正）：末轮翻转/压缩折叠/回退错位在此尾追重建——
+      // 环境事实行收束巡检：末轮翻转/压缩折叠/回退错位在此尾追重建——
       // 位于 reply/note 行之后=链尾纯尾追，下次 run 请求=上次最后请求+纯追加，翻转零缓存失效
       this.ensureEnvFact();
     }
@@ -555,7 +555,7 @@ export class Reactor {
 
   /** 稳定段（消息面）：身份/输出约定/工具政策/工作目录——逐字节冻结；薄委托 stableSegmentOf
    *  纯函数（P7 统一入口:观测面出执行器命名空间,Harness.stableSegment 同源零第二拼装）;
-   *  kind 随 deps 透传（sunx=身份槽替换+章程行尾随,2026-11-15）;sunxWorker=段尾追 worker 覆写行
+   *  kind 随 deps 透传（sunx=身份槽替换+章程行尾随）;sunxWorker=段尾追 worker 覆写行
    *  （子执行体专用,主链恒缺席——子代首帧与父前缀连续,尾追是缓存纪律唯一合法动态通道） */
   stableSegment(): string {
     return stableSegmentOf({
@@ -569,14 +569,14 @@ export class Reactor {
     });
   }
 
-  /** 环境事实行巡检（2026-11-23 路线一）：链上最新 env 行 vs 当前活动根失配即尾追重建——worktree
+  /** 环境事实行巡检：链上最新 env 行 vs 当前活动根失配即尾追重建——worktree
    *  翻转（工具回执后下一边界）、压缩折叠（局部/全量折后当前事实恒在场）、回退错位三面同口。
    *  主区且链上从无 env 行 = 静态 workDir 行已表主根，零冗余不追加（ensureEnvWorkdirFact 幂等） */
   private ensureEnvFact(): void {
     ensureEnvWorkdirFact(this.deps.context, this.deps.root ?? this.deps.context.root, this.deps.activeRoot?.() ?? null);
   }
 
-  /** 压缩折后本地 steps 补 env 行（2026-11-23 路线一）：压缩折掉回执行+env 行后，本轮消息视图
+  /** 压缩折后本地 steps 补 env 行：压缩折掉回执行+env 行后，本轮消息视图
    *  （buildMessages 按 local steps 装配）会失忆当前工作目录——在水位上界注入一行 env（reactor
    *  自有行，随后续边界照常入链，链侧由 ensureEnvWorkdirFact 幂等不双写）。仅 session 作用域；
    *  主区（activeRoot=null）静态 workDir 行已表主根，零冗余 */
@@ -626,7 +626,7 @@ export class Reactor {
       result = await adapter.chatStream(req, (t) => this.emit('token', t), timedHooks);
     } else {
       result = await adapter.chat(req, timedHooks);
-      // 非流式适配器同一权威源（2026-09-30 phase 通道退役）：工具轮叙述以单帧 token 补入正文通道，
+      // 非流式适配器同一权威源：工具轮叙述以单帧 token 补入正文通道，
       // 与流式轮同一条 flushReply 入档路径（终稿轮除外——reply 经 done 事件既有通道承载）
       if (result.finish !== 'stop' && result.content && result.content.length > 0) this.emit('token', result.content);
     }
@@ -651,7 +651,7 @@ export class Reactor {
     }
 
     // 出牌消费（消息/链面）：轮步号计账 + phase/调用行入链——reasoning 挂点属消息装配语义，留在本函数
-    // phase 通道退役（2026-09-30 用户裁决，单一权威源彻底形态）：叙述只走 token→正文一条通道
+    // 叙述单一权威源：只走 token→正文一条通道
     //（流式轮原生 delta、非流式轮单帧补发），step 事件只承载步号计账不再携带叙述；链行回喂（PHASE_ACTION）照旧
     this.emit('step', calls[0].name, { step });
     // 思考原文随轮入链（链为唯一事实源）：phase 行在场挂 phase 行、否则挂批首调用行——

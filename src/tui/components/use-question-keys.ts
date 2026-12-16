@@ -42,7 +42,7 @@ export function useQuestionKeys({
   const setQCustom = (v: boolean): void => { qCustomRef.current = v; setQCustomState(v); };
   const setQText = (v: string): void => { qTextRef.current = v; setQTextState(v); };
   // filterable 卡筛选态（规格 D6/D7）：筛选词 ref 真值 + state 渲染，随新问询卡归位清零
-  // （2026-09-30 用户裁决：翻页改命令面板式光标跟随滑窗，页码态退役——OptionSelector 渲染层承载）
+  // （翻页为命令面板式光标跟随滑窗——OptionSelector 渲染层承载）
   const [qFilter, setQFilterState] = React.useState('');
   const qFilterRef = React.useRef('');
   const setQFilter = (v: string): void => { qFilterRef.current = v; setQFilterState(v); };
@@ -63,7 +63,7 @@ export function useQuestionKeys({
   // Enter 提交（多选提交全部勾选，空勾选=放弃）、数字 1-9 快选（多选为勾选翻转）、Other… 项切自由输入；
   // Esc = 放弃作答（dismissed 属正常观察非错误）；Ctrl+C = 放弃作答并中断任务
   const handleKey = (q: AskUserRequest, input: string, key: RawKey): boolean => {
-    // filterable 卡（规格 D6–D8；2026-09-30 翻页口径改命令面板式）：可打印字符（含数字）进筛选词、
+    // filterable 卡（规格 D6–D8；翻页口径命令面板式）：可打印字符（含数字）进筛选词、
     // Backspace 删字、Esc 两段式、词变 cursor 归 0；↑/↓/Space/Enter 作用于全量视图（超窗由渲染层
     // 光标跟随滑窗自动翻页），实项经 map 落原下标
     if (q.filterable) {

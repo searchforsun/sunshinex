@@ -9,7 +9,7 @@ export interface BrowseRow {
   /** 展示标签（live 行 = `名 · 任务` 拼接形态） */
   label: string;
   /** live 行 child join 键（ChildLiveState.label 原名，children 精确查找锚点）：委派行展示带 ` · 任务`
-   *  后缀（2026-10-06 用户定版），全屏视图按原名 join 转录——缺省回落 label（fork 行原名即展示名） */
+   *  后缀，全屏视图按原名 join 转录——缺省回落 label（fork 行原名即展示名） */
   childLabel?: string;
   /** 运行中子智能体行（Enter → 全屏实时视图）；缺省为已完成 spawn 归档行（Enter → detail 回看） */
   running?: boolean;
@@ -18,7 +18,7 @@ export interface BrowseRow {
   meta?: { steps: number; durationMs: number; tokens: number; delegatedAt?: number };
 }
 
-/** 每页窗口行数（2026-09-28 用户裁决：每页 8 个窗口，不是上限 8——超出即翻页） */
+/** 每页窗口行数（每页 8 个窗口，不是上限 8——超出即翻页） */
 export const BROWSE_PAGE_ROWS = 8;
 
 /** 子智能体统一列表（Ctrl+B 浏览态，动态区承载）：行序由调用方单点口径给定（运行中在前 + 已完成委派时间升序），

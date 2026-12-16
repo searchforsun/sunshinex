@@ -26,9 +26,9 @@ type TranscriptEntry =
  * 动态帧只剩实时流预览（正文未完结构尾段原文预览/思考 6 行滚动窗）+ 输入框 + 状态栏，帧高有界且恒定——
  * ink3 在 outputHeight >= stdout.rows 时会 clearTerminal 整屏重写（超视口闪动/抖动/滚动位置丢失的根因），
  * 逐消息 Static 化让该路径实际不可达：流式中间态也以终稿形态滚入滚动缓冲，跟随滚动即可回看全部。
- * 过程行（思考/工具）行折叠为 Tab opt-in（2026-09-30 用户裁决：缺省 expandAll=true 全行展开、运行中不自动折叠——
+ * 过程行（思考/工具）行折叠为 Tab opt-in（缺省 expandAll=true 全行展开、运行中不自动折叠——
  * 折叠重写即闪屏源；Tab 进入折叠形态后历史阶段组折叠为「正文 + 首个工具调用对 + 首个思考行」），
- * Ctrl+O 展开**当前一个轮次**（自最后一条 user 指令行起，2026-09-30 用户裁决）
+ * Ctrl+O 展开**当前一个轮次**（自最后一条 user 指令行起）
  * 的所有工具与思考行全文——均经 tui-loop 清屏重挂整屏重放，视口永远只有一份历史。
  */
 export function MessageList({
@@ -55,15 +55,15 @@ export function MessageList({
   /** 第二层（Ctrl+O）内容深度开关：true 时当前一个轮次（自最后一条 user 指令行起）的所有工具与思考行展开全文 */
   latestFull: boolean;
   /** 全屏查看（ChildInspector）整屏接管：Static 历史条目置空——整页让位给全屏视图，
-   *  退出时经重挂整屏重放恢复（2026-09-27 用户裁决：全屏独占，不与主 agent 历史拼接） */
+   *  退出时经重挂整屏重放恢复（全屏独占，不与主 agent 历史拼接） */
   suppressHistory?: boolean;
-  /** 打印账本（2026-09-30 方案 A）：逐渲染记录已打印条目的形态与行数并重算尾部重写计划，
+  /** 打印账本（方案 A）：逐渲染记录已打印条目的形态与行数并重算尾部重写计划，
    *  供 tui-loop 定夺「就地擦写只重放变化尾部」；缺省不记账（零行为变化，测试兼容） */
   ledger?: TailLedger;
   /** 尾部重写起点（tui-loop 经 retain 预置、App 挂载一次性消费透传）：本挂载中该下标以前的
    *  条目渲染 null 不重放（屏上原样保留）；undefined=整屏重放 */
   rewriteFrom?: number;
-  /** 预览尾窗行数上限（App 按 chrome 实账收缩后传入，2026-09-30「贴地不再上提」：总帧高 ≤ rows-1 使
+  /** 预览尾窗行数上限（App 按 chrome 实账收缩后传入，「贴地不再上提」：总帧高 ≤ rows-1 使
    *  ink3 clearTerminal 路径不可达）；缺省回落旧 F1 公式 min(28, max(8, rows-6))（测试兼容） */
   previewCap?: number;
 }): JSX.Element {
@@ -71,7 +71,7 @@ export function MessageList({
   const prevLenRef = React.useRef(0);
   if (messages.length < prevLenRef.current) epochRef.current += 1;
   prevLenRef.current = messages.length;
-  // 时间线撤 SPAWN 行（2026-09-28 用户裁决：子智能体统一由动态区承载，历史区不再出现 spawn 调用/结果行）：
+  // 时间线撤 SPAWN 行（子智能体统一由动态区承载，历史区不再出现 spawn 调用/结果行）：
   // 归档 SPAWN call 行（subagentMeta 在位）与其配对 result 行渲染层整对剔除；journal/回看数据不动，
   // ChildInspector 回看、Ctrl+B 浏览器数据源照旧。配对口径：result.callId → spawn call 行 seq（延迟入档成对语义下单点）；
   // 旧档 callId 缺省时退化为保留（只按 subagentMeta 剔除调用行，不误伤普通工具结果）
@@ -88,7 +88,7 @@ export function MessageList({
   // 折叠决策逐条预计算：条目数组长度恒为 visibleMessages.length+1（append-only，维持 Static 索引推进不变式），
   // 不可见条目以 null 渲染（已打印的行留待下次重挂重放时收拢）
   const decisions = buildTranscriptDecisions(visibleMessages, { expandAll, latestFull });
-  // 打印账本记账（2026-09-30 方案 A）：新增条目按「本渲染将打印的形态」入账（visible=false 渲染 null 记 0 行；
+  // 打印账本记账（方案 A）：新增条目按「本渲染将打印的形态」入账（visible=false 渲染 null 记 0 行；
   // 行数不可数 → forceFull 闩，本次挂载内 tail 一律降级全量）；随后重算「屏上 vs 当前决策」的
   // 尾部重写计划。rewriteFrom 挂载的前缀条目结构性缺席（账本前缀槽位已在挂载端截留），记账自然只覆盖尾部
   if (ledger !== undefined) {
@@ -134,7 +134,7 @@ export function MessageList({
           full: decisions[i].full,
           visible: decisions[i].visible,
         }));
-  // cont 边界折叠集（2026-09-30 间隔回归修复）：下一可见消息是续块（同段相邻）的当前块 seq——
+  // cont 边界折叠集：下一可见消息是续块（同段相邻）的当前块 seq——
   // 折叠语义按「边界」算：仅当下一块是同段续块才折叠当前块的下边距；末尾续块与其后的统计行/
   // 工具行之间是不同内容，间隔保留（真机「正文与时间步骤没间隔」病根）
   const gapFoldAfter = new Set(visibleMessages.filter((_, i) => visibleMessages[i + 1]?.cont).map((m) => m.seq));
@@ -147,7 +147,7 @@ export function MessageList({
               <Banner info={entry.info} columns={columns} />
             </Box>
           ) : entry.visible ? (
-            // ansi 条目折叠 marginBottom（2026-10-01「区域间距忽大忽小」根治）：markdansi 流式片段恒以
+            // ansi 条目折叠 marginBottom（「区域间距忽大忽小」根治）：markdansi 流式片段恒以
             // 单 \n 收尾（mdPushFragment 归一），ink 实测尾部换行落 1 空行——它本身就是块间 margin
             // （5822529「块间单空行」的原生载体），再叠 marginBottom=1 即双空行（真机列表↔标题间
             // 2 空行、与块内单空行档位不一致的病根）。折叠后所有区域边界统一单空行
@@ -174,7 +174,7 @@ export function MessageList({
 
 /** 正文尾窗装配（纯函数，导出供钉测试——渲染与钉测同源单点）：未消费尾段**全文**实时渲染
  *  （markdansi 同出口），仅当超出视口物理上限（cap=rows−chrome，App 传入 previewCap）才自尾截尾——
- *  2026-10-01 用户三轮裁决汇流：①输入区跟在全部内容之后（不贴底不悬停）；②不自动反弹（块闭合
+ *  三项约束汇流：①输入区跟在全部内容之后（不贴底不悬停）；②不自动反弹（块闭合
  *  经 Static 原位衔接零位移，cap 内尾段永不截头即无截头跳变，截尾只在尾段超视口时物理必需）；
  *  ③流式不是局部片段（恒高小窗把未闭合围栏/表格 hold 切成局部=错）；无「…」截断标记行（标记行
  *  随截断出现即 +1 行反弹）。空尾段（块闭合到下一 delta 之间）返回空数组=窗口不占位（输入区紧跟
@@ -197,10 +197,10 @@ export function replyPreviewWindow(live: LiveBlock, columns: number, cap: number
   return all.length > cap ? all.slice(-cap) : all;
 }
 
-/** 动态区未入档尾段原文预览（2026-09-30 markdansi 替换批次）：tailStart 水位切片（session mdConsume
+/** 动态区未入档尾段原文预览：tailStart 水位切片（session mdConsume
  *  镜像：表格 hold/围栏开栏/未完行的未消费起点），全文呈现，收口后经历史区 ansi 条目（框线成形）
  *  承接；thinking 流照旧走 LiveArea 6 行滚动窗。
- *  全文尾窗（2026-10-01 用户终裁）：尾段全文渲染只按视口物理上限截尾（无恒高小窗、无「…」标记行
+ *  全文尾窗：尾段全文渲染只按视口物理上限截尾（无恒高小窗、无「…」标记行
  *  ——标记行随截断出现即 +1 行跳动），帧高随内容生长、输入区恒跟内容之后。 */
 function MdBufferPreview({ live, columns, rows, previewCap }: { live: LiveBlock; columns: number; rows: number; previewCap?: number }): JSX.Element | null {
   // 上下限常量收 md-theme 单源（R10/R11 交叉面；同值散在 App/ChildInspector，收敛留 R11）
@@ -231,7 +231,7 @@ const MessageRow = React.memo(function MessageRow({
   // ansi 条目（Task 2 markdansi 流式通道）：text 已是渲染后 ANSI，直嵌 Text——再过 MarkdownText
   // 即双重渲染（框线表格被当源 markdown 解析）且 ANSI 转义被按字面计宽；宽度已在产生端
   // wrapAnsiLines 收敛，此处零加工上屏
-  // D29 渲染双链并轨（2026-10-04）：非 ansi 的 assistant（旧档回放条目——现行主链 assistant
+  // D29 渲染双链并轨：非 ansi 的 assistant（旧档回放条目——现行主链 assistant
   // 恒经 md-stream 以 ansi 入档，非 ansi 只剩 /resume 等回放路径）与 step 阶段行不再走
   // MarkdownText，改在渲染层烘焙 renderMd 产物直嵌 ansi 通道——与主链正文同渲染器：行距律/
   // 表格网格/列表 `• ` 点号/代码盒线同构。
@@ -247,7 +247,7 @@ const MessageRow = React.memo(function MessageRow({
   // 旧档回放 assistant：烘焙产物直嵌（与 ansi 条目同通道）；step 行不走此提前出口——▶ 前缀分支在下方
   if (baked !== undefined && item.role === 'assistant') return <Text>{baked}</Text>;
   if (item.role === 'user') {
-    // 随行图片 → [Image N] 占位标记行（2026-10-26 图片功能，Claude Code 对标；图片本体不入终端，
+    // 随行图片 → [Image N] 占位标记行（图片功能，Claude Code 对标；图片本体不入终端，
     // dataURL 全链在模型/转录面透传）。有文=标记行在上；纯图=仅标记行
     const imgs = item.images;
     const label = imgs !== undefined && imgs.length > 0 ? imageMarkers(imgs.length) : undefined;
@@ -286,7 +286,7 @@ ${item.text}` : label) : item.text;
 });
 
 /** 思考行：默认折叠为单行摘要（收束耗时统计，对标 Claude Code 斜体单行）；完整思考经 Tab 展开打印查看。
- *  detail 行按列宽硬折——无空格超长行（minified/base64）裸出即 yoga 宽度爆栈 CLI 崩溃（2026-09-30 实锤） */
+ *  detail 行按列宽硬折——无空格超长行（minified/base64）裸出即 yoga 宽度爆栈 CLI 崩溃 */
 function ThinkingRow({ item, columns, collapsed }: { item: ChatItem; columns: number; collapsed: boolean }): JSX.Element {
   if (!collapsed && item.detail) {
     return (

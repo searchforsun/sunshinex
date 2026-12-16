@@ -55,7 +55,7 @@ export function memoryAdd(ctrl: SessionController, rest: string): void {
   }
 }
 
-/** /memory-rm：多选卡批删（规格 D5/D6）：Space 勾选、Enter 批删、Esc 取消零删除；>8 条 filterable 全量卡（渲染层筛选）；翻页统一渲染层滑窗（2026-09-30 口径） */
+/** /memory-rm：多选卡批删（规格 D5/D6）：Space 勾选、Enter 批删、Esc 取消零删除；>8 条 filterable 全量卡（渲染层筛选）；翻页统一渲染层滑窗 */
 export async function memoryRm(ctrl: SessionController): Promise<void> {
   if (ctrl.state.status !== 'idle') {
     ctrl.pushNotice(t('A task is running; /memory-rm unavailable now', '当前有任务进行中，暂不能执行 /memory-rm'), 'warn');
@@ -83,7 +83,7 @@ export async function memoryRm(ctrl: SessionController): Promise<void> {
     applyMemoryRemoval(ctrl, store, answer.labels);
     return;
   }
-  // ≤8 条全量直出（2026-09-30 翻页口径统一：滑窗自动翻页由渲染层承载，More…/Back… 跨页累积循环退役）
+  // ≤8 条全量直出（翻页口径统一：滑窗自动翻页由渲染层承载，More…/Back… 跨页累积循环退役）
   const answer = await ctrl.askUser({
     question: t('Select memories to delete (Space to toggle, Enter to delete)', '选择要删除的记忆（Space 勾选，Enter 批量删除）'),
     options: items,

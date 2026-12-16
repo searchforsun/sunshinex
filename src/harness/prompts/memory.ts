@@ -1,10 +1,10 @@
 import { render } from './shared';
 
 /**
- * 记忆提取/整理 prompt 壳肉分离（spec 2026-12-14-dynamic-prompt-slots Task 14：协议外壳恒内置，
+ * 记忆提取/整理 prompt 壳肉分离（协议外壳恒内置，
  * 策略正文=memory-extraction / memory-consolidation 槽 call-time 解析注入——协调器恒传 resolvePromptSlot
- * 解析产物，本模块不反向依赖 registry）。三段=原模板行数组原位划分（裁定 3：提取 14+7+12 三段零增删行
- * 零重排——builtin 输出与拆分前逐字节一致，golden 锚钉于 extractor.test.ts；整理 {{COUNT}} 只减不增
+ * 解析产物，本模块不反向依赖 registry）。三段=原模板行数组原位划分（提取 14+7+12 三段零增删行
+ * 零重排，golden 锚钉于 extractor.test.ts；整理 {{COUNT}} 只减不增
  * 上限行入尾段=协议帽幸存于 replace 覆写，builtin 输出唯一差异=帽行位于 wiki 行之后）。
  * 'memory-extraction' 与 'memory-consolidation' 为固定标记：测试桩据此区分两类调用——对齐 'handoff summary' 先例。
  * 动态占位符：{{TODAY}}（消费点调用时注入，模板本体零时变字段）、{{GOAL}}、{{REPLY}}、
@@ -60,10 +60,10 @@ const EXTRACTION_PROMPT_AFTER = [
 ].join('\n');
 
 /**
- * 提取 prompt：材料面七节——goal/reply 之外并入 AGENTS.md 节（skip 指令的可执行数据，
- * 2026-10-02 修复：旧材料面不含 AGENTS.md，"skip anything already written in AGENTS.md"
- * 是盲指令）、步骤摘要节（feedback 类事实的主要来源在会话过程，不在最终答复）与既有记录节
- * （2026-10-15 用户裁决「增删改都要自己处理」：模型持 slug 才能更新/退役既有条目）。
+ * 提取 prompt：材料面七节——goal/reply 之外并入 AGENTS.md 节（skip 指令的可执行数据——
+ * 材料面不含 AGENTS.md 时 "skip anything already written in AGENTS.md" 是盲指令）、
+ * 步骤摘要节（feedback 类事实的主要来源在会话过程，不在最终答复）与既有记录节
+ * （增删改都要自己处理：模型持 slug 才能更新/退役既有条目）。
  * strategyBody 必填（缺省必须显式）：提取偏好唯一入口=memory-extraction 槽，本函数不做缺省回落
  * （避免反向依赖 registry 引环——compaction 槽同款纪律）。
  */
@@ -117,7 +117,7 @@ export function buildConsolidationPrompt(
 }
 
 /** 提取 tools 面：submit_memory_items 结构化条目批出牌（批量提取场景）。
- *  条目三形态（2026-10-15 增删改）：裸事实=新增；带 slug=原地更新；retract:true+slug=退役删除。
+ *  条目三形态：裸事实=新增；带 slug=原地更新；retract:true+slug=退役删除。
  *  item 层 required 放空——三种形态各自必需的字段在代码侧校验（schema 无法表达多形态或组）。 */
 export const MEMORY_TOOLS = [
   {
@@ -151,7 +151,7 @@ export const MEMORY_TOOLS = [
 ];
 
 /** 整理 tools 面：submit_memory_items 复用提取出牌面（items 条目形态一致，body 语义）。
- *  Wiki 扩展（2026-11-09）：条目可选 id（载荷内句柄）/links（相关 id）/superseded_by（取代者 id）；
+ *  Wiki 扩展：条目可选 id（载荷内句柄）/links（相关 id）/superseded_by（取代者 id）；
  *  顶层可选 topics（主题综述页，ids 归属）——模型不知真实 slug，引用一律走 id，落盘后由整理面映射 */
 export const CONSOLIDATE_TOOLS = [
   {

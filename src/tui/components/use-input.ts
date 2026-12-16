@@ -19,7 +19,7 @@ export interface RawKey extends Key {
   newline: boolean;
 }
 
-/** 裸 ESC 拼接窗口（2026-09-30 幽灵中断修复）：conpty/高负载（后台任务收割、整帧流式重绘）下
+/** 裸 ESC 拼接窗口：conpty/高负载（后台任务收割、整帧流式重绘）下
  *  一次按键的转义序列可拆成多个 data 事件——首字节 \u001B 单独到达时旧解析当真 Esc 键，
  *  运行中即「无缘无故中断」（TASK_WAIT 收割瞬间真机形态）。窗口内等待后续字节拼成完整序列
  *  再解析；窗口过期仍孤零 = 真 Esc 按键（40ms 延迟无感）。SUNSHINEX_ESC_JOIN_MS 覆盖（测试钉短用） */
@@ -41,7 +41,7 @@ function isCompleteSequence(b: string): boolean {
 
 
 /** 键位实据日志（免配置常开，真机「前置 Enter」类症状唯一取证通道）：固定路径 %TEMP%/sunshinex-keys.log，
- *  每个 data 块与最终派发的 raw 序列逐条落盘（**带 PID 前缀**——并行会话共写同一文件，2026-10-02 实证
+ *  每个 data 块与最终派发的 raw 序列逐条落盘（**带 PID 前缀**——并行会话共写同一文件，
  * 行序时间倒挂污染取证，按 PID 过滤才是单会话流），超 256KB 自动截断重写 */
 const KEY_LOG_PATH = join(os.tmpdir(), 'sunshinex-keys.log');
 function keyDebug(msg: string): void {
@@ -58,17 +58,17 @@ function keyDebug(msg: string): void {
 
 /** 渲染层归因口（同一日志）：分发层只能证明字节到达，无法证明「谁消费、画面是否重画」——
  *  App 分支消费点与 tui-loop 重绘点调用本函数落同一日志，一次真机复现即可区分
- *  「键没到 App」/「App 消费了但重绘没跑」/「重绘跑了但终端冻结」三段（2026-10-02 前置 Enter 复发取证） */
+ *  「键没到 App」/「App 消费了但重绘没跑」/「重绘跑了但终端冻结」三段 */
 export function keyTrace(msg: string): void {
   keyDebug(`trace ${msg}`);
 }
 
-/** 每一 stdin 的进程级监听条目（2026-09-30 真机「进全屏后 Esc/Tab 须先按 Enter」终版根因修复）：
+/** 每一 stdin 的进程级监听条目（「进全屏后 Esc/Tab 须先按 Enter」根因）：
  *  监听器原挂每次挂载的 useLayoutEffect——React 提交（长转录全量 Static 渲染可达秒级）完成才挂上，
  *  重挂空窗与长渲染期按键全丢（用户按 Enter 时渲染早已完成，即「Enter 解锁」假象）。
  *  改注册制：监听器与拆包重组缓冲按 stdin 单例常驻（跨重挂存活，pending 字节不丢、raw mode 不闪断），
  *  各挂载实例注册/注销自己的分发器，data 事件派发给最后注册者（最新挂载赢，同旧语义）。
- *  2026-10-03 真空宽限（真机「归档视图进入/live→archived 换挡后须先按 Enter」复发终修）：最后一个处理器
+ *  真空宽限（「归档视图进入/live→archived 换挡后须先按 Enter」复发病根）：最后一个处理器
  *  随卸载注销时不再同步「摘监听+关 raw mode」——重挂路径（browse→归档进入、换挡）卸载与重挂虽在同一
  *  宏任务（ink unmount 同步 resolveExitPromise），中间却隔着归档大转录的首帧同步渲染（真机秒级），
  *  窗口内 setRawMode(false) 已生效：终端落入 cooked 线路规程，物理按键进「行缓冲」直到按 Enter 才
@@ -130,7 +130,7 @@ const useInput = (inputHandler: (input: string, key: RawKey) => void, options: {
     let entry: StdinEntry | undefined = stdinEntries.get(stdin);
     if (!entry) {
       installExitHook();
-      // 直驱终端流（不经 ink context setRawMode，2026-10-03 终修）：ink 内部 App 组件卸载时无条件
+      // 直驱终端流（不经 ink context setRawMode）：ink 内部 App 组件卸载时无条件
       // handleSetRawMode(false)（其内部计数 --count===0 即关 raw+摘其监听+pause）——重挂路径卸载→重挂
       // 之间的渲染窗口（归档大转录首帧秒级）终端即落 cooked 行缓冲=真机「归档视图先按 Enter」病根。
       // 改直驱后 ink 计数恒 0，其卸载 disable 成 --0=-1≠0 的 no-op：raw mode/流动/本监听跨重挂全程稳定，
@@ -201,7 +201,7 @@ const useInput = (inputHandler: (input: string, key: RawKey) => void, options: {
       e.handleData = (data: string): void => {
         const incoming = String(data);
         keyDebug(`data ${JSON.stringify(incoming)}`);
-        // 裸 ESC 已扣住、新块到达（2026-09-30 真机「全屏 Esc 需先按 Enter」病根）：新块以 [ / O 开头 =
+        // 裸 ESC 已扣住、新块到达（「全屏 Esc 需先按 Enter」病根）：新块以 [ / O 开头 =
         // 拆包序列剩余（↑/⌦ 等），继续拼合（保拆包重组语义）；\r / \n 到达 = Alt+Enter（\x1b\r 换行键）
         // 也走拼合（单事件整块到达即整体判完整，两段到达跨过 40ms 窗口才退化为 Esc+Enter）；其余字节
         // （字符、控制符）=「用户按了 Esc 又按了别的键」——先派发扣住的裸 Esc 再解析新块。否则

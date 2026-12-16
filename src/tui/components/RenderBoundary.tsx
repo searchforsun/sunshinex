@@ -9,7 +9,7 @@ interface BoundaryState {
 }
 
 /**
- * TUI 渲染兜底边界（2026-09-30 真机「点 Esc 即 RangeError 杀进程」防御纵深）：渲染/提交期任何异常
+ * TUI 渲染兜底边界（「点 Esc 即 RangeError 杀进程」防御纵深）：渲染/提交期任何异常
  * （ink Output 尺寸异常、yoga 布局 NaN、第三方渲染分支）只降级为错误提示行 + 崩溃诊断落盘，
  * 不再整进程退出（任务与终端现场保全）；恢复经重挂路径（resize/Ctrl+B）自愈。崩溃诊断落
  * %TEMP%/sunshinex-render-crash.log（错误 + 崩溃帧 stdout.columns/rows 快照）供离线定位。

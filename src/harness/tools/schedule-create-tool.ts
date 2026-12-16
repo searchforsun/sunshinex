@@ -1,4 +1,4 @@
-// create_scheduled_task（2026-11-20 用户裁定「提供一个创建定时任务的工具，用户可以使用自然语言创建定时任务」）：
+// create_scheduled_task（自然语言创建定时任务）：
 // 模型把自然语言落成结构化 Recurrence + 任务提示词，宿主（daemon ScheduleEngine）负责校验/落档/布防。
 // 与 schedule_wakeup/schedule_task（会话级一次性调度）不同：本工具创建的是 **daemon 级周期任务**，每次
 // 触发都由宿主新建普通会话并模拟用户发送 prompt——工具面零 IO，接缝缺席=不注册。
@@ -50,14 +50,14 @@ export interface ScheduleCreateSeam {
   create(draft: ScheduleCreateDraft): { ok: true; value: ScheduleCreateResult } | { ok: false; code: string; message: string };
 }
 
-/** 工具缺省配置（2026-11-20 用户裁定「各种配置复用当前输入框的」）：工作区/模型/权限/强度**始终**取自
+/** 工具缺省配置（各种配置复用当前输入框的）：工作区/模型/权限/强度**始终**取自
  *  当前会话输入框（SessionRuntime 提供活值函数），模型面不再暴露可覆盖参数——避免在只读输入框里
  *  造出一条 full-access 任务（权限只降不升）。 */
 export interface ScheduleCreateDefaults {
   model?: string;
   effort?: ReasoningEffort;
   mode?: ScheduleCreateMode;
-  /** 调用会话身份（2026-12-07 重构：daemon 按会话回填身份，落点由工具按 target 参数+身份决定——
+  /** 调用会话身份（daemon 按会话回填身份，落点由工具按 target 参数+身份决定——
    *  sunx/通道=恒发自己（参数忽略）；project=模型可选 target:'self'|'new_session'，缺省新会话） */
   target?: ScheduleCreateTargetDefaults;
 }
@@ -95,7 +95,7 @@ function optNumber(v: unknown): number | undefined {
   return typeof v === 'number' ? v : Number(v);
 }
 
-/** 落点解析单点（2026-12-07 用户裁定「项目内创建定时任务的工具可指定本会话或新会话，缺省新会话」）：
+/** 落点解析单点（项目内创建定时任务的工具可指定本会话或新会话，缺省新会话）：
  *  - 身份缺席（TUI/CLI/未装配）或 kind=project：target:'self'→project+自身 journal（未铸档=INVALID_ARG）；
  *    缺省/'new_session'→project 无 journal（每次新建，历史语义）；
  *  - kind=sunx/channel：恒发自己，模型 target 参数忽略（描述已声明）。
@@ -276,7 +276,7 @@ export function makeCreateScheduledTaskTool(
         name,
         prompt,
         root,
-        // 落点解析（2026-12-07 用户裁定）：缺省=每次新建；显式 'self'=发本会话；
+        // 落点解析：缺省=每次新建；显式 'self'=发本会话；
         // sunx/通道身份恒发自己（target 参数忽略）
         ...(resolveTarget(raw.target, targetDefaults)),
         ...(model !== undefined ? { model } : {}),

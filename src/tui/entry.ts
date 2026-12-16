@@ -41,7 +41,7 @@ export function resolveResumeFlag(args: CliArgs): boolean {
 
 /** TUI 入口：同进程装配会话控制器与 Ink 渲染；manual 审批经键盘 y/a/n 在会话内裁决 */
 /**
- * Node ≥24 tty 属性面垫片（2026-10-08 用户实测崩溃 + pty 复现实锤）：
+ * Node ≥24 tty 属性面垫片：
  * 新版 Node 把 WriteStream 的 columns/rows 变为原型 getter-only 访问器，而内部
  * _refreshSize（SIGWINCH/启动刷新）仍以严格模式强赋值 → 「Cannot assign to read only
  * property 'columns'」整进程崩溃。为两条流定义自有可写副本，内部赋值落回实例属性即可。
@@ -81,7 +81,7 @@ export async function runTui(args: CliArgs): Promise<void> {
   const tier = parseTier(args.flags.tier) ?? parseTier(process.env.SUNSHINEX_TIER);
   // 缺省思考强度（请求级参数，--effort > SUNSHINEX_REASONING_EFFORT）：/model-effort 可会话内切换
   const effort = parseEffort(typeof args.flags.effort === 'string' ? args.flags.effort : undefined) ?? parseEffort(process.env.SUNSHINEX_REASONING_EFFORT);
-  // 2026-10-28 spec §15 散键退役裁定：explicitDefault 档退役——providers 列表唯一事实源，
+  // 档位解析（spec §15）：explicitDefault 档退役——providers 列表唯一事实源，
   // choices 非空恒切首个源模型 choices[0]（与 daemon assembleGuiModel 同口径）；
   // SUNSHINEX_MODEL env 只喂 default 内芯（无 providers 的单模型形态）
   const model = new ModelSwitcher({
@@ -112,7 +112,7 @@ export async function runTui(args: CliArgs): Promise<void> {
   const restored = ctrl.takeRestoredUi();
   // G14.2xx TUI 面私有态落盘（CLAUDE.md §13 持久化分层）：<slug>/tui/ui-state.json——
   // 详情深度偏好 + 输入历史跨进程续命（盘为真相源，内存 retain 只作缓存）；expandAll/todoExpanded
-  // 不入档（2026-09-30/10-01 裁定：Tab opt-in 瞬态）。播种优先级：恢复现场 > 盘档 > 缺省
+  // 不入档（Tab opt-in 瞬态）。播种优先级：恢复现场 > 盘档 > 缺省
   const diskUi = loadTuiDiskState(launchRoot);
   const initialRetain: Partial<RetainedUiState> = {
     ...(restored !== undefined ? { latestFull: restored.latestFull, history: restored.history } : {}),
@@ -121,15 +121,15 @@ export async function runTui(args: CliArgs): Promise<void> {
   };
   const banner = buildBannerInfo({ version: readPackageVersion(), root: launchRoot, model: model.label ?? model.provider });
   // 进入 TUI 先清屏（含滚动缓冲）并归位光标，主横幅自首行起渲染
-  // 全帧逐写原子化（2026-09-28 用户裁决扩展）：流式/全屏期 ink 逐帧擦写经 DEC 2026 同步更新包裹，
+  // 全帧逐写原子化：流式/全屏期 ink 逐帧擦写经 DEC 2026 同步更新包裹，
   // 擦写中间态不再肉眼可见（持续闪屏病根）；repaint 路径自包 2026h 自动免重复包裹
   installInkOutputGuard();
   installSyncUpdateWrap(process.stdout as unknown as Parameters<typeof installSyncUpdateWrap>[0]);
-  // 动态帧高度嗅探（2026-09-30 方案 A）：从写流模式识别当前帧高，供 tui-loop tail 模式可达性
+  // 动态帧高度嗅探（方案 A）：从写流模式识别当前帧高，供 tui-loop tail 模式可达性
   // 判定（段折叠就地擦写，消清屏闪屏）；装在 2026 包裹外层、见包裹后的最终字节
   const sniffer = installFrameSniffer(process.stdout as unknown as Parameters<typeof installFrameSniffer>[0]);
   process.stdout.write('\x1b[2J\x1b[3J\x1b[H');
-  // 列宽护盾（2026-09-30 真机「点 Esc 即 RangeError: Invalid string length」根治）：ink 渲染画布宽取自
+  // 列宽护盾（「点 Esc 即 RangeError: Invalid string length」根治）：ink 渲染画布宽取自
   // yoga 根节点布局宽，源头是 stdout.columns——Windows 终端在重挂/清屏窗口期可瞬断为 undefined，
   // undefined 进 yoga 即 NaN，ink Output 预填充 ' '.repeat(NaN) 直接抛错杀进程（重挂时刻恰在 Esc 退出
   // 全屏路径上，与「点 Esc 就报错」严丝合缝）。护盾：columns 瞬断即回退最近已知值，resize 时刷新基线
@@ -141,14 +141,14 @@ export async function runTui(args: CliArgs): Promise<void> {
     const real = shieldStdout.columns;
     if (typeof real === 'number' && real > 0) lastKnownCols = real;
     if (!desc || !('value' in desc)) return; // 原生 getter 在位（真实值已可读），无需护盾
-    Object.defineProperty(shieldStdout, 'columns', { value: lastKnownCols, writable: true, configurable: true }); // writable:true 必须有:缺省只读 → SIGWINCH 内部 _refreshSize 强赋值即 TypeError 崩进程(2026-10-08 用户实测+pty 复现)
+    Object.defineProperty(shieldStdout, 'columns', { value: lastKnownCols, writable: true, configurable: true }); // writable:true 必须有:缺省只读 → SIGWINCH 内部 _refreshSize 强赋值即 TypeError 崩进程
   };
   refreshCols();
   if (typeof shieldStdout.columns !== 'number') {
-    Object.defineProperty(shieldStdout, 'columns', { value: lastKnownCols, writable: true, configurable: true }); // writable:true 必须有:缺省只读 → SIGWINCH 内部 _refreshSize 强赋值即 TypeError 崩进程(2026-10-08 用户实测+pty 复现)
+    Object.defineProperty(shieldStdout, 'columns', { value: lastKnownCols, writable: true, configurable: true }); // writable:true 必须有:缺省只读 → SIGWINCH 内部 _refreshSize 强赋值即 TypeError 崩进程
   }
   shieldStdout.on?.('resize', refreshCols);
-  // 渲染循环：resize 走「冻结 → 重放」两拍(2026-10-19)——拖拽首事件卸载实例定格(静态区冻结、
+  // 渲染循环：resize 走「冻结 → 重放」两拍——拖拽首事件卸载实例定格(静态区冻结、
   // 拖拽期零重渲染),安静后卸载→清屏→重挂一次性整屏重放(ink3 原位重绘按旧帧行数擦除,reflow 后
   // 失配即残影叠字;拖拽中瞬时宽度全量重放与 conpty 异步 resync 互踩即重复渲染/布局混乱)。
   // 输入与展开模式现场跨重挂保留
@@ -194,7 +194,7 @@ export async function runTui(args: CliArgs): Promise<void> {
         current = inst;
         return inst;
       },
-      // expandAll 不还原（2026-09-30）：折叠已改 Tab opt-in 瞬态，旧档记录的 false 是旧缺省下的记录噪声
+      // expandAll 不还原：折叠已改 Tab opt-in 瞬态，旧档记录的 false 是旧缺省下的记录噪声
       // （按过 Ctrl+O 即连带记录 false）——还原则新代码也带自动折叠上线；latestFull（详情深度偏好）照旧还原。
       // G14.2xx:initialRetain 已并入盘档播种（视图偏好+输入历史,声明见 takeRestoredUi 侧）
       initialRetain: Object.keys(initialRetain).length > 0 ? initialRetain : undefined,

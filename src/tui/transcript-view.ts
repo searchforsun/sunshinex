@@ -13,9 +13,9 @@ interface ItemRenderDecision {
  * 工具与思考隶属其前锚点（后面的过程属于前面的正文）；user/system 骨架行开段恒显，
  * 开场尚无锚点的过程随首段呈现。锚点落定即收拢上一段（边跑边收，不等任务结束）：
  * expandAll=false 时仅最后一段（当前活动）全行可见，更早的每段折叠为「锚点行 + 首个工具调用对 + 首个思考行」
- * （2026-09-30 起 App 缺省 expandAll=true=不折叠——运行中自动折叠的重写即闪屏源，折叠改为用户 Tab opt-in）。
+ * （App 缺省 expandAll=true=不折叠——运行中自动折叠的重写即闪屏源，折叠为用户 Tab opt-in）。
  * expandAll（Tab，第一层）解除全部行折叠、不改变内容深度；
- * latestFull（Ctrl+O，第二层，2026-09-30 用户裁决改口径）展开**当前一个轮次**（自最后一条 user
+ * latestFull（Ctrl+O，第二层）展开**当前一个轮次**（自最后一条 user
  * 指令行起的全部段）的所有工具与思考行——轮内被行折叠收拢的多余过程组一并放行显示、内容展开全文；
  * 更早轮次维持「每组概要 + 摘要」不变。无 user 骨架（恢复档/开场过程）回落全场单轮口径。
  * 正文连续流式切块并入同段不裂段；user/system 恒显示、不参与折叠。
@@ -56,7 +56,7 @@ export function buildTranscriptDecisions(
   }
   const lastSeg = seg;
   // 当前轮作用域：自最后一条 user 指令行的段起（一个任务轮可含多段：正文锚点/▶ 阶段行各自开段）；
-  // 无 user 骨架（恢复档/开场）回落全场单轮——Ctrl+O 展开当前轮的所有工具与思考行（2026-09-30 用户裁决）
+  // 无 user 骨架（恢复档/开场）回落全场单轮——Ctrl+O 展开当前轮的所有工具与思考行
   let turnStart = 0;
   for (let i = n - 1; i >= 0; i--) {
     if (messages[i].role === 'user') {

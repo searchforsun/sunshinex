@@ -36,7 +36,7 @@ export function useInspectKeys({
   // 全屏查看模式（规格 §3.3）：live=运行中子智能体（实时流式）、archived=已归档 spawn 调用行（detail 回看）；
   // ref 真值同 browse 先例（useInput 处理器闭包滞后），在场时整页让位（MessageList 保持挂载 live 让位零 Static 重放）
   const [inspect, setInspect] = React.useState<InspectTarget | undefined>(store.inspect);
-  // 全屏查看 Tab 两态（2026-09-28 用户裁决：完整时间线缺省，Tab 收起为正文形态）——经 retain 跨重挂保留，
+  // 全屏查看 Tab 两态（完整时间线缺省，Tab 收起为正文形态）——经 retain 跨重挂保留，
   // 与 browseMode 同款「动态区自绘零重挂」承载，inspect 进入时复位为完整时间线
   const [inspectExpanded, setInspectExpanded] = React.useState<boolean>(store.inspectExpanded ?? false);
   const inspectExpandedRef = React.useRef(inspectExpanded);
@@ -63,11 +63,11 @@ export function useInspectKeys({
     store.inspectExpanded = false;
   };
   // 全屏查看模式（规格 §3.3）：最前置接管——Esc 退出恢复主界面，Tab 切「折叠 ↔ 完整时间线」两态
-  //（2026-09-29 Static 时间线化后经生产 repaint 整屏重放，对标主 agent Tab；store 持久化跨重挂保留），
+  //（Static 时间线经生产 repaint 整屏重放，对标主 agent Tab；store 持久化跨重挂保留），
   // 其余键吞掉不落输入缓冲（纯只读视图，不支持再次会话）
   const handleKey = (input: string, key: RawKey): boolean => {
     if (!inspectRef.current) return false;
-    // Ctrl+C 作用域=本视图（2026-10-02 用户裁决「子智能体暂停导致主agent也中断了」）：live 视图两次
+    // Ctrl+C 作用域=本视图（「子智能体暂停导致主agent也中断了」病根）：live 视图两次
     // Ctrl+C=停【此子智能体】（账本单点停，主链零影响、TASK_WAIT 收 stopped 终态自判续跑）——
     // 走主任务 interrupt 会把收尾中的主链连带杀死。
     // 归档回看无在跑目标：有卡撤卡防死键、无卡不挂（只读视图口径）

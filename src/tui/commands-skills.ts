@@ -4,7 +4,7 @@ import type { SkillSource } from '../catalog/skills';
 import type { SessionController } from './session';
 
 // D52 拆分件②（D17 commands-* 族先例）：技能视图读面——skillMenuEntries 纵向面板源。skills 硬载退役
-// （spec 2026-11-04 §4.1）后命令面仅剩 /skill 插入卡，skillCommandIds 注册表与撞名内置词排除随之退役，
+// （spec §4.1）后命令面仅剩 /skill 插入卡，skillCommandIds 注册表与撞名内置词排除随之退役，
 // 本件收敛为纯视图读面（pool 保留为插入辅助：补全与 /skill 卡数据源同源防漂移）。
 
 /** 纵向命令面板技能源过滤（D2 字符集单点）：字符集合法者入池；读面降级（T20 评审修补）：
@@ -19,7 +19,7 @@ function skillManifestsForMenuOn(ctrl: SessionController) {
   }
 }
 
-/** 纵向命令面板技能源（2026-09-30 对标 CC）：附 name/description、最近使用时间与来源/遮蔽标注
+/** 纵向命令面板技能源（对标 CC）：附 name/description、最近使用时间与来源/遮蔽标注
  *  （Task 20 轻改：catalog 只读视图 listSkills 按 id 补 source/shadowedBy——同 id 跨来源遮蔽在面板可见；
  *  catalog 视图缺条目（解析口径差异）时缺省无标注，仅展示面损失）——
  *  最近使用在前（用户裁决「skills 默认显示最近常用的」）、平局回落数字典序；

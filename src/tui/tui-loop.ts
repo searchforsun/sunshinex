@@ -9,7 +9,7 @@ export interface InkLikeInstance {
 }
 
 /** 重绘模式：full=卸载→清屏→整屏重放（resize/Tab/全屏接管）；tail=光标上移+就地擦写只重放
- *  变化尾部（2026-09-30 方案 A——段折叠闪屏消除，前缀滚动缓冲原样保留、零空白帧） */
+ *  变化尾部（方案 A——段折叠闪屏消除，前缀滚动缓冲原样保留、零空白帧） */
 export type RepaintMode = 'full' | 'tail';
 
 interface TuiLoopDeps {
@@ -34,7 +34,7 @@ interface TuiLoopDeps {
 }
 
 /**
- * TUI 渲染循环：常态单实例常驻；resize 走「冻结 → 重放」两拍（2026-10-19 改制，见 resize.ts）：
+ * TUI 渲染循环：常态单实例常驻；resize 走「冻结 → 重放」两拍（见 resize.ts）：
  * 拖拽首事件卸载实例定格（屏幕静态区冻结、拖拽期零重渲染），安静后「卸载 → 清屏 → 重挂」
  * 一次性整屏重放。根因：ink3 对 resize 只做原位重绘，其擦除按「上一帧行数」计数——终端 reflow
  * 后行数失配，旧帧擦不净，思考流等多行动态区反复叠影；且拖拽中瞬时宽度的全量重放与 conpty
@@ -129,9 +129,9 @@ export async function runTuiLoop(deps: TuiLoopDeps): Promise<void> {
   }
 }
 
-/** 全帧逐写原子化（2026-09-28 流式/全屏闪屏扩展）：DEC 2026 同步更新原只覆盖整屏 repaint 路径，
+/** 全帧逐写原子化（流式/全屏闪屏扩展）：DEC 2026 同步更新原只覆盖整屏 repaint 路径，
  *  ink 逐帧「擦除+重写」裸出——动态区任一行变化即全帧重写，擦写序列中间态肉眼可见即持续闪屏。
- *  **2026-10-02 改缺省关闭**（SUNSHINEX_SYNC_WRAP=1 显式开启）：用户终端（WT）不识别 DEC 2026、
+ *  **缺省关闭**（SUNSHINEX_SYNC_WRAP=1 显式开启）：用户终端（WT）不识别 DEC 2026、
  *  包裹本是空操作，但高频 2026h/2026l 成对开合是「前置 Enter」渲染冻结的头号嫌疑干扰源
  *  （键位日志已证派发正常，病灶在 conpty/WT 渲染层）——缺省直通消除变量；支持 2026 的终端
  *  可显式开启换回原子换帧 */

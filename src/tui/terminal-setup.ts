@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'path';
 
 /**
- * /terminal-setup 终端键位自动配置（2026-10-02 用户裁决「看一下 claude code 怎么实现换行」对齐项）：
+ * /terminal-setup 终端键位自动配置（对标 Claude Code 换行键位）：
  * 终端缺省 Shift+Enter 与 Enter 同发 \r 不可区分，运行时只能认 \x1b\r（Alt+Enter / 绑定发送序列）。
  * CC 同款方案：本命令把 Windows Terminal 键位写好——Shift+Enter 绑定 sendInput "\u001b\r" +
  * 解绑 Alt+Enter（WT 缺省绑全屏切换），一次性消除「需要用户手动改 JSON」的设置成本。

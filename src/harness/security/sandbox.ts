@@ -6,7 +6,7 @@ import { Result, ok, fail } from '../../result';
 import { escapeRegExp } from '../../textmatch';
 
 /** process 执行后端：命令与文件 IO 的统一执行面；Docker/SSH 后端同接口预留，1D 不实现。
- *  文件三面异步化裁定（2026-12-05 远程工作区 spec，types.ts ToolBackend 头注同记）：readFile/
+ *  文件三面异步化（远程工作区 spec，types.ts ToolBackend 头注同记）：readFile/
  *  writeFile/listFiles 改 Promise——SFTP 天生异步，同步签名装不下远程通道往返；本类实现逻辑
  *  逐字不动仅包 async（已决 Promise 即返，行为零变化），远程形态由 SshBackend 以 SFTP 承载 */
 export class ProcessSandbox implements ToolBackend {
@@ -22,7 +22,7 @@ export class ProcessSandbox implements ToolBackend {
     this.runSignal = signal;
   }
 
-  /** 在跑 run 信号外窥（2026-10-26 立即暂停）：前台阻塞型工具（task_wait 等）经工厂 getter 接入
+  /** 在跑 run 信号外窥（立即暂停）：前台阻塞型工具（task_wait 等）经工厂 getter 接入
    *  中断面——用户中断即刻穿透阻塞,不再挂满等待时长;无 run 在途 undefined */
   get currentRunSignal(): AbortSignal | undefined {
     return this.runSignal;
@@ -56,7 +56,7 @@ export class ProcessSandbox implements ToolBackend {
     // 已中止的 run 不再拉起命令:原先照常 spawn 再收割(用户已停仍有命令短暂执行=副作用风险,
     // 且收割等进程树退出白耗约 2s)
     if (this.runSignal?.aborted === true) return fail('EXEC_ABORTED', 'aborted by user');
-    // 前台窗口 120s(2026-11-13 用户裁定「exec 超过 120s 就转后台」,原 30 分钟盲等):超时转后台路径
+    // 前台窗口 120s(exec 超过 120s 转后台):超时转后台路径
     // 到点不杀进程、登记后台任务续跑;非转后台路径(sleep 豁免等)同窗 EXEC_TIMEOUT 失败——无盲等
     const timeoutMs = opts?.timeoutMs ?? 120_000;
     const shell = resolveShell();
@@ -175,7 +175,7 @@ export class ProcessSandbox implements ToolBackend {
   killBackground(pid: number): void {
     if (pid <= 0) return;
     if (process.platform === 'win32') {
-      // 收割闭环（2026-09-30 第四/五轮 EPERM 实锤修订）：taskkill 投递在高负载下可失败（OpenProcess/终止投递
+      // 收割闭环（EPERM 实锤修订）：taskkill 投递在高负载下可失败（OpenProcess/终止投递
       // 短暂被拒）、树进程退出与 cwd 句柄释放异步——闭环 = taskkill 投递 → 轮询根 pid 消失 → 残留重投（≤3 轮）。
       // 轮询/重投只盯根 pid：taskkill 输出里的其他 PID（conhost/msys 宿主）不持 cwd、退出时序不受控，
       // 纳入集合会在重投轮反复 taskkill 无辜进程（PID 复用即误杀面），且宿主被 /F 后滞后数秒才退——

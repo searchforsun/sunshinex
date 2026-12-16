@@ -4,8 +4,8 @@ import { displayWidth } from '../text-band';
 import type { TuiState } from '../session';
 
 /**
- * 恒驻键提示条（2026-10-02 用户裁决「所有交互处显示快捷键、按状态切换、一眼可见」；样式终版裁决
- * 「不要 icon、不要冗余、不要高亮、统一系统提示色」）：单行纯暗灰文本（键名与动作词同色，无前缀
+ * 恒驻键提示条（所有交互处显示快捷键、按状态切换、一眼可见；样式定版
+ * 不要 icon、不要冗余、不要高亮、统一系统提示色）：单行纯暗灰文本（键名与动作词同色，无前缀
  * 图标、无粗体、无反色底）。条目按状态由 keyHintsFor 矩阵给出（纯函数可单测），超宽按优先序截断
  * （排序即优先级，首位恒保留）。
  * 帧高纪律：本条恒 1 行，调用方（App previewCap / ChildInspector textCap）必须计入 chrome 实账。
@@ -22,7 +22,7 @@ interface KeyHintsView {
 
 /** 键提示矩阵单点：状态 → 条目（排序即截断优先序，首位最关键恒保留）。
  *  模态卡（审批/计划/问询）在场返回 undefined=条退场——卡内自带 hint，避免双显。
- *  冗余纪律（2026-10-02 用户裁决）：与输入框占位符重复的引导（/help、Enter 发送）不进本条。 */
+ *  冗余纪律：与输入框占位符重复的引导（/help、Enter 发送）不进本条。 */
 export function keyHintsFor(s: {
   status: TuiState['status'];
   approval?: unknown;
@@ -34,7 +34,7 @@ export function keyHintsFor(s: {
   /** 等待队列管理面板（Ctrl+Q，P5 spec §12.3）接管——轻模态，与 browse/board 判定序互斥 */
   queue?: boolean;
   inspect?: boolean;
-  /** live 全屏（正在跑的子智能体）——Ctrl+C 作用域=停此子智能体；archived 回看只读无此键（2026-10-02） */
+  /** live 全屏（正在跑的子智能体）——Ctrl+C 作用域=停此子智能体；archived 回看只读无此键 */
   inspectLive?: boolean;
   menuVisible?: boolean;
   hasChildren?: boolean;
@@ -135,7 +135,7 @@ export function keyHintsFor(s: {
     };
   }
   // 空闲/出错缺省（/help 由输入框占位符承载；Tab 补全只在斜杠菜单态提示——空闲无 / 前缀时 Tab 实际
-  // 是折叠历史视图，缺省条写「Tab 补全」即误导，2026-10-02 交互统一裁决撤出）
+  // 是折叠历史视图，缺省条写「Tab 补全」即误导，故撤出）
   return {
     items: [
       { key: 'Shift+Enter', action: t('newline', '换行') },
@@ -167,7 +167,7 @@ export function fitHints(items: KeyHintItem[], columns: number): KeyHintItem[] {
 export function KeyHints({ items, columns }: { items: KeyHintItem[]; columns: number }): JSX.Element {
   const fitted = fitHints(items, columns);
   return (
-    // 统一系统提示色（2026-10-02 用户裁决）：整行暗灰，键名与动作词同色同权重——无 icon、无粗体、无反色底
+    // 统一系统提示色：整行暗灰，键名与动作词同色同权重——无 icon、无粗体、无反色底
     <Text dimColor>
       {/* 首列空格与 StatusBar 同缩进（状态栏 head 自带前导空格、budget columns-1）——底缘两行左缘对齐 */}
       {' ' + fitted.map((it) => `${it.key} ${it.action}`).join(' · ')}

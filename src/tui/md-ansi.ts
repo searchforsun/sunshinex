@@ -100,12 +100,12 @@ function normalizeMd(src: string): string {
     .join('\n');
 }
 
-/** 主题覆盖（2026-09-30 用户裁决）：标题/表头不再用黄色（与系统警告 warn 撞色），与加粗正文同色系；
+/** 主题覆盖：标题/表头不用黄色（与系统警告 warn 撞色），与加粗正文同色系；
  *  G14.125 正文 md 链接(文件引用等)渲染为青色文件名——markdansi link 槽位统一上色;无 OSC-8 终端的
  *  `(url)` 回退括号由 stripLocalLinkParens 按本地/远程分裁定（青色文件名单独成形） */
 const RENDER_THEME: MdTheme = { heading: { bold: true }, tableHeader: { bold: true }, link: { color: 'cyan' } };
 
-/** 本地链接回退括号剥除（2026-10-18 真机裁决：`wire.ts (./src/model/wire.ts):42` 双重显示即噪音）：
+/** 本地链接回退括号剥除（`wire.ts (./src/model/wire.ts):42` 双重显示即噪音）：
  *  markdansi link 槽位在无 OSC-8 超链接的终端回退 `label (url)` 暗色括号——文件引用型链接与青色
  *  label 语义重复。本函数在 markdansi 输出后、折行前整段剥除「scheme 无涉（相对/绝对路径）或盘符
  *  路径」的回退括号只留 label；http(s) 等真远程 scheme 保留（无超链接终端上可复制的最后通道）。
@@ -119,7 +119,7 @@ export function stripLocalLinkParens(rendered: string): string {
   });
 }
 
-/** 正文行距档位（2026-10-01 用户终裁）：prose 逻辑行间插入的空行数——按区域分级施加：**列表项
+/** 正文行距档位：prose 逻辑行间插入的空行数——按区域分级施加：**列表项
  *  （无序与有序同档）紧排成组**（同类枚举聚拢），段落/标题/引用行间单空行（论述呼吸）。
  *  代码/表格整段豁免。1 = 分区单空行档；0 = 全紧排。全局唯一档位，调此一处 */
 const BODY_LINE_SPACING = 1;
@@ -146,7 +146,7 @@ function hangingIndentOf(line: string): number {
   return 0;
 }
 
-/** ANSI 安全软折（2026-10-01 行距律配套）：markdansi wrap:false 出逻辑行后按真实列宽回折——
+/** ANSI 安全软折（行距律配套）：markdansi wrap:false 出逻辑行后按真实列宽回折——
  *  SGR 序列零宽原子搬运（与 hardSlice 同扫描器，不切半截码）；断点=空白后或宽字符（CJK/全角/emoji）
  *  边界（拉丁词内不断、CJK 字间/中英之间可断）；无断点超宽词回退逐字硬切（爆栈护栏语义不变）。
  *  indent 为续行悬挂缩进（列表项续行对齐项文）：**只垫续行，首行恒顶格**——marker 行吃满全宽、
@@ -197,7 +197,7 @@ export function softWrapAnsi(line: string, width: number, indent = 0): string[] 
   return lines;
 }
 
-/** prose 段渲染（2026-10-01 正文行距律·分区版）：wrap:false 出逻辑行（markdansi 不自行折行，段落/
+/** prose 段渲染（正文行距律·分区版）：wrap:false 出逻辑行（markdansi 不自行折行，段落/
  *  列表项/标题/引用各自单行）→ 行间档位按区域判定：连续列表项（不分有序无序）之间紧排（\n，
  *  同类枚举聚拢成组）、其余相邻逻辑行之间 BODY_LINE_SPACING 档空行（段落/标题/引用呼吸）→
  *  softWrapAnsi 按真实列宽回折（续行归属同逻辑组，折行不进行距节奏；列表项续行悬挂对齐项文）→
@@ -221,14 +221,14 @@ function renderProseSegment(src: string, width: number): string {
 }
 
 /** markdansi 段渲染（围栏区专用，wrap:true 真宽折行——codeBox 完好、长代码行盒内折）：归一 + 主题 +
- *  高亮 + 爆栈兜底。无序列表标记 - → •（2026-09-30 用户裁决「通用点」）：渲染输出侧行首替换
+ *  高亮 + 爆栈兜底。无序列表标记 - → •（通用点号）：渲染输出侧行首替换
  *  （ANSI 容忍——listMarker 可能着色码在前）；代码盒内容行有 │ 前缀不受影响 */
 function renderMdRun(src: string, width: number): string {
   const out = wrapAnsiLines(mdRender(normalizeMd(src), { width, highlighter: mdHighlighter, theme: RENDER_THEME }), width);
   return out.replace(/^(\s*)(?:\[[0-9;]*[a-zA-Z])*- /gm, '$1• ');
 }
 
-/** 表格区网格渲染（2026-09-30 用户裁决「不只是表头有横线」）：markdansi 表格只有表头分隔线，
+/** 表格区网格渲染（不只表头有横线）：markdansi 表格只有表头分隔线，
  *  且截断/换行二选一——表格区回路由旧 alignTable（全网格 + 单元格换行，子智能体视图验证过的形态） */
 function renderGridTable(src: string, width: number): string {
   const blocks = parseMarkdown(normalizeMd(src));
@@ -262,7 +262,7 @@ function renderSource(src: string, width: number): string {
   const segs: Seg[] = [];
   let inFence = false;
   for (const line of lines) {
-    // 围栏行（开/闭）与围栏体独立成段（2026-10-01 行距律：代码不是正文，不进行距重排——
+    // 围栏行（开/闭）与围栏体独立成段（行距律：代码不是正文，不进行距重排——
     // 照旧 wrap:true 真宽整块渲染，codeBox 完好、长代码行盒内折）；行距只作用 prose 段
     const isFence = isFenceLine(line);
     const cls: Seg['kind'] = isFence || inFence
@@ -292,7 +292,7 @@ function renderSource(src: string, width: number): string {
     return renderProseSegment(normalized.join('\n'), width);
   });
   // 段间以单空行拼（段内行距律不受影响）；出参不带尾换行——主路径由 mdPushFragment 归一补齐，
-  // 子智能体视图（ChildTranscript/ChildInspector）裸用产物，尾随空行即双行距病根（2026-10-01）
+  // 子智能体视图（ChildTranscript/ChildInspector）裸用产物，尾随空行即双行距病根
   return parts
     .filter((p) => p.length > 0)
     .join('\n\n')

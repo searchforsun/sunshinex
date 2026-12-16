@@ -63,7 +63,7 @@ export function useApprovalKeys({
       if (Number.isInteger(an) && an >= 1 && an <= 3) { controller.resolveApproval(approvalDecisionByIndex(an - 1)); return true; }
       return true;
     }
-    // plan 确认卡（spec §4.2-4.4;2026-11-04 泛化:键位随当前档自适应）：只读域（plan/read-only）
+    // plan 确认卡（spec §4.2-4.4;键位随当前档自适应）：只读域（plan/read-only）
     // y=实施（工作区编辑,缺省档）/ f=实施（完全访问,显式选择）/ n=进入反馈输入态（重新计划环）;
     // 可写域（acceptEdits/full-access）y=实施（当前档——批准即维持本档,无落档切换）/ f 无键
     // （档位切换不混入计划卡）/ n 同上。↑↓ 移动 / Space·Enter 提交 / 数字快选（域定键数）。

@@ -69,7 +69,7 @@ const DEFAULT_RETRY_DELAY_MS = 1000;
 export class TaskBoard {
   private state: TaskBoardState = emptyBoard();
   private draining = false;
-  /** 重启自愈 cancelled 任务 id 集（2026-11-15 sunx P2 Task 5,R9 恢复轮触发清单推导源）：init 装载
+  /** 重启自愈 cancelled 任务 id 集（恢复轮触发清单推导源）：init 装载
    *  恢复时打开态（pending/running）被自愈 cancelled 的任务——板上「重启打断」的可观测产物。读面
    *  推导缓存非生产状态：仅内存、每次 init 重置（换板/换档即换语境）、已终态任务下次 init 不再
    *  自愈（集合自然收敛），零盘面写入 */
@@ -111,7 +111,7 @@ export class TaskBoard {
     this.state = state;
     this.teamTokensUsed = Object.values(this.state.tasks).reduce((sum, t) => sum + (t.artifact?.tokens ?? 0), 0);
     for (const id of recovered) {
-      this.restartRecoveredIds.add(id); // R9 恢复轮推导源（2026-11-15 sunx P2 Task 5）：自愈产物可观测
+      this.restartRecoveredIds.add(id); // 恢复轮推导源：自愈产物可观测
       const from = prior.get(id);
       if (from !== 'pending' && from !== 'running') continue;
       const note = from === 'running' ? RESTART_RUNNING_NOTE : RESTART_PENDING_NOTE;
@@ -127,10 +127,10 @@ export class TaskBoard {
     return this.state;
   }
 
-  /** 重启自愈 cancelled 任务读面（2026-11-15 sunx P2 Task 5,R9 恢复轮「打断任务清单」推导源之一）：
+  /** 重启自愈 cancelled 任务读面（恢复轮「打断任务清单」推导源之一）：
    *  init 装载恢复时打开态被自愈 cancelled 的任务行（recoverOnLoad 产物——快照行无 note 字段,
    *  「自愈 vs 用户取消」只能由本读面区分）。attach 序已有信息的读面投影,零新增生产状态 */
-  /** 恢复轮一次性消化(2026-11-16 用户实测重复拍醒根修):起跑成功后清本 init 自愈集——
+  /** 恢复轮一次性消化(重复拍醒根修):起跑成功后清本 init 自愈集——
    *  后续 attach 零重复拍醒(换板/换档重装载时 init 重产语义不变) */
   clearRestartRecovered(): void {
     this.restartRecoveredIds.clear();
@@ -200,7 +200,7 @@ export class TaskBoard {
       if (!BOARD_TERMINAL.has(prev.status)) {
         return fail('INVALID_ARG', `retryOf task ${input.retryOf} is still ${prev.status}; stop it or wait for a terminal state first`);
       }
-      // 2026-11-04 用户裁定:retryOf 仅限异常终态(failed/cancelled)——success 是完成,重做=独立新任务
+      // retryOf 仅限异常终态(failed/cancelled)——success 是完成,重做=独立新任务
       if (prev.status === 'success') {
         return fail('INVALID_ARG', `retryOf task ${input.retryOf} already succeeded; retry is only for abnormal ends (failed/cancelled) — create an independent task instead`);
       }
@@ -216,8 +216,8 @@ export class TaskBoard {
         );
       }
     }
-    // 统一 id(2026-12-08 用户裁定「前缀_UUIDv4」):task_<uuid>——旧「task-<slug16>-<4 位尾>」
-    // 方言退役(标题由 task-created 事件 title 列承载);撞库重掷循环保留兜底
+    // 统一 id(前缀_UUIDv4):task_<uuid>——标题由 task-created 事件 title 列承载,
+    // id 只做标识;撞库重掷循环保留兜底
     const genId = (): string => newId('task');
     let taskId = genId();
     while (this.state.tasks[taskId] !== undefined) taskId = genId();
@@ -280,7 +280,7 @@ export class TaskBoard {
     return ok(undefined);
   }
 
-  /** 指派排队提示(2026-11-02 用户裁定 C,随后做减法:只陈述状态,不给规划建议——"这是团队不是严格 DAG"):
+  /** 指派排队提示(只陈述状态,不给规划建议——"这是团队不是严格 DAG"):
    *  成员单飞一次一个任务,指派忙碌成员=入队不并行;lead 的 create/assign 回执附此行,看得见排队事实。
    *  忙碌判据=成员 isBusy() ∪ 板上该成员在跑(executedBy)∪ 已指派未开跑(pending assignee);
    *  excludeTaskId 排除本次指派的任务自身。空闲返回 undefined(回执零噪声) */
@@ -298,8 +298,8 @@ export class TaskBoard {
     return `queue note: teammate "${assignee}" is busy (${bits.join('; ')}) — this task waits its turn (teammates run one task at a time)`;
   }
 
-  /** pending|running → cancelled。终态幂等成功,不重复 abort。reason=取消类型(2026-11-16 用户
-   *  裁定「只是后台标记,用户无感知」:tool=agent/GUI 板停止钮=manual;落事件+任务字段) */
+  /** pending|running → cancelled。终态幂等成功,不重复 abort。reason=取消类型(只是后台标记,用户无感知:
+   *  tool=agent/GUI 板停止钮=manual;落事件+任务字段) */
   stopTask(taskId: string, reason: 'agent' | 'manual' = 'agent'): Result<void> {
     const task = this.state.tasks[taskId];
     if (task === undefined) return fail('INVALID_ARG', `unknown task: ${taskId}`);
@@ -316,7 +316,7 @@ export class TaskBoard {
     } else if (from === 'running' && task.executedBy !== undefined) {
       this.deps.team?.get(task.executedBy)?.interruptCurrent();
     }
-    // 停止=释放执行槽,与 finishExecution 终态路径同样重派(2026-11-02):成员随后的回写因已终态
+    // 停止=释放执行槽,与 finishExecution 终态路径同样重派:成员随后的回写因已终态
     // 早返不 kick,待派任务(如 drain 在飞期建的、kick 被吞的)会一直 pending 到下个无关板事件
     this.kick();
     return ok(undefined);
@@ -456,7 +456,7 @@ export class TaskBoard {
 
   private async executeExternal(task: BoardTask, executor: ExternalExecutorLike): Promise<void> {
     if (!this.markClaimed(task.id, 'external-cli')) return;
-    const delegationId = task.id; // 统一 id(2026-12-08):委派标识=板 id 本名(旧 dispatchTag tN 补前缀方言随统一退役)
+    const delegationId = task.id; // 统一 id:委派标识=板 id 本名
     this.emit('delegation-started', { delegationId, kind: 'external-cli', label: delegationId });
     const startedAt = this.now();
     let r: { ok: boolean; reply: string; tokens: number };

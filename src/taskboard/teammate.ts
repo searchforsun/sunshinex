@@ -23,7 +23,7 @@ import type { InboxCursorStore } from './inbox-cursors';
 import { isUserAbort, type TaskBoard } from './board';
 import type { BoardTask } from './model';
 
-/** 队伍缺省帽(2026-10-06 用户实机反馈「4 太少」提至 8):主链上下文带宽是共享资源,teammate 转录都进
+/** 队伍缺省帽(8):主链上下文带宽是共享资源,teammate 转录都进
  *  同一条事件流;实际帽经环境变量 SUNSHINEX_MAX_TEAMMATES 可调(termination-config 单点解析) */
 export const DEFAULT_MAX_TEAMMATES = 8;
 
@@ -35,17 +35,17 @@ export interface TeammateDeps {
   root: string;
   store: StorageAdapter;
   board: TaskBoard;
-  /** 任务账本(2026-10-06 契约收敛):每板任务登记板 id 本名条目(2026-12-08 统一 id 后 dispatchTag 单点退役)
+  /** 任务账本:每板任务登记板 id 本名条目
    *  ——task_wait(taskIds=null) 才等得到
-   *  teammate 干的活(原缺口:fork 路径登记而 teammate 路径不登,lead 空等 600s);缺省无 = 零行为变化 */
+   *  teammate 干的活(fork 路径登记而 teammate 路径不登时 lead 空等 600s);缺省无 = 零行为变化 */
   tasks?: TaskRegistry;
   onEvent?: (e: SessionEvent) => void;
   /** 单任务执行预算上限(ms),缺省 30 分钟(与 board 同口径) */
   taskTimeoutMs?: number;
   /** 工具面工厂(T3 注入真派生面):缺省 base.derive({ exclude: [] }) 全克隆——工具无状态、
    *  执行期安全链注入,克隆面与 base 行为等价(T3 落地收窄面前保持全量)。
-   *  第二参 askedBy(2026-11-15 sunx P2 Task 1 路由 ask 接缝,形态对齐 fork deriveChildRegistry):
-   *  execute 逐任务调用时带 {label: 成员名, taskId: 板任务 id}(taskId 参数位供 Task 2 板通道直接复用),
+   *  第二参 askedBy(路由 ask 接缝,形态对齐 fork deriveChildRegistry):
+   *  execute 逐任务调用时带 {label: 成员名, taskId: 板任务 id}(taskId 参数位供板通道直接复用),
    *  装配闭包转交 deriveTeammateRegistry——ask 接缝在场才注册路由版 ask_question,缺席维持剔除旧制 */
   registryFactory?: (base: ToolRegistry, askedBy?: { label: string; taskId?: string }) => ToolRegistry;
   /** agent 间消息收件箱(T3 agent-message 回合边界注入):worker 每轮 execute 前 drainInbox——
@@ -53,14 +53,14 @@ export interface TeammateDeps {
   inbox?: Inbox;
   /** 消费位点落盘(<teams>/inbox-cursors.json)。缺省只保持进程内位点 */
   inboxCursors?: InboxCursorStore;
-  /** 会话形态(2026-11-15 sunx P2 Task 1,spec §17.2):随装配注入(Harness opts.kind → mountTeammate 链),
+  /** 会话形态(spec §17.2):随装配注入(Harness opts.kind → mountTeammate 链),
    *  逐任务 Reactor 稳定段与主链同面——sunx=身份槽替换+编排章程行(Sunx 身份行/章程);缺席=standard 字节不变 */
   kind?: SessionKind;
-  /** 持久化域目录(2026-11-15 sunx P3 Task 1 注入缝):own ContextManager 记忆引导随域(实际写入面经
+  /** 持久化域目录(注入缝):own ContextManager 记忆引导随域(实际写入面经
    *  derive 共享闭包落 Harness 装配域);缺席=resolveDataDir(root) 既有推导(字节不变) */
   dataDir?: string;
-  /** 稳定段数据域事实行源(2026-11-23 用户裁定「系统上下文说明两个地址」):成员稳定段与主链同面
-   *  (workspace+data 双地址行);channels 域同给(二轮裁定)。与 dataDir(memory 域注入)分立 */
+  /** 稳定段数据域事实行源(系统上下文说明两个地址):成员稳定段与主链同面
+   *  (workspace+data 双地址行);channels 域同给。与 dataDir(memory 域注入)分立 */
   segmentDataDir?: string;
 }
 
@@ -73,7 +73,7 @@ export class TeamRegistry {
   /** 注册(帽可配):同名重注册 = 替换语义,旧实例先停(防双 claim 循环) */
   register(t: Teammate): Result<void> {
     // L2 收件身份唯一性:leader 是主会话专属收件名(inbox 的 leader 侧),teammate 占名会让
-    // leader↔teammate 消息身份歧义——注册即拒(评审附带 2,2026-10-06)
+    // leader↔teammate 消息身份歧义——注册即拒
     if (t.name === LEADER_RECIPIENT) return fail('INVALID_ARG', `'leader' is reserved for the main session`);
     if (this.teammates.size >= this.cap && this.teammates.get(t.name) === undefined) {
       return fail('INVALID_ARG', `teammate limit reached (${this.cap})`);
@@ -154,7 +154,7 @@ export class Teammate {
   private claiming = false;
   private framed = false;
   /** 指派队列(executeOne 派发路由入队):单 worker 每轮先取此队、空则 board.claim——指派与自主认领
-   *  统一单飞,同一时刻至多一个 execute 在飞(own ctx / Reactor seed 串行不变量,2026-10-06 复审裁定) */
+   *  统一单飞,同一时刻至多一个 execute 在飞(own ctx / Reactor seed 串行不变量) */
   private assignedQueue: BoardTask[] = [];
   /** inbox 消费位点:已消费的最大 ts;poll 取严格大于此值。构造时从 inboxCursors 读回,drain 推进后写回 */
   private inboxCursor: number;
@@ -165,7 +165,7 @@ export class Teammate {
     this.createdAt = opts.createdAt !== undefined && opts.createdAt > 0 ? opts.createdAt : Date.now();
     this.framing = opts.framing;
     this.deps = opts.deps;
-    // dataDir 随持久化域(2026-11-15 sunx P3 注入缝):缺席=既有推导
+    // dataDir 随持久化域(注入缝):缺席=既有推导
     this.ctx = new ContextManager(opts.deps.root, opts.deps.store, undefined, opts.deps.dataDir !== undefined ? { dataDir: opts.deps.dataDir } : undefined);
     this.taskTimeoutMs = opts.deps.taskTimeoutMs ?? 30 * 60 * 1000;
     this.inboxCursor = opts.deps.inboxCursors?.load(opts.name) ?? 0;
@@ -258,7 +258,7 @@ export class Teammate {
     this.currentTaskAbort?.abort(); // 在跑任务随停(否则 agent_team_task_stop 按名打断后 Reactor 还要跑到回合尾)
   }
 
-  /** 打断当前在跑任务(2026-10-20 定位定版:成员=上下文承载体无生命周期,任务才有生命周期)——
+  /** 打断当前在跑任务(成员=上下文承载体无生命周期,任务才有生命周期)——
    *  仅 abort 在跑任务(回写 failed + 台账收口),成员存活继续 claim 后续任务;与 stop(进程收口,
    *  仅退出链使用)分立。无在跑任务返回 false */
   interruptCurrent(): boolean {
@@ -299,7 +299,7 @@ export class Teammate {
     // delegation 生命周期事件(与 P1 executeOne 同形,delegationId=板 id 本名对齐台账口径):直接走 deps.onEvent,
     // 不带转录标——生命周期归会话公共面,transcript 才按 teammate 归属
     const delegationId = task.id;
-    // label = teammate 名(2026-10-06 用户定版 UI 语义:Ctrl+B 行显执行者名字,面板明细按名 join 转录;
+    // label = teammate 名(UI 语义:Ctrl+B 行显执行者名字,面板明细按名 join 转录;
     // delegationId 用同形标签保投影唯一键与台账对齐)
     const emitDelegation = (type: 'delegation-started' | 'delegation-ended', status?: 'done' | 'failed' | 'skipped', tokens?: number): void => {
       this.deps.onEvent?.({
@@ -309,7 +309,7 @@ export class Teammate {
       });
     };
     emitDelegation('delegation-started');
-    // 任务带(2026-10-06 用户定版:子智能体转录内「每轮任务内容」像主 agent 用户内容一样分带呈现)——
+    // 任务带(子智能体转录内「每轮任务内容」像主 agent 用户内容一样分带呈现)——
     // tagged step + taskBand 载荷,onChildEvent 落 ChildLine{kind:'task'},ChildInspector 灰底带渲染;
     // 与 send_agent_team_message 交流行(kind:'message',✉)视觉区分
     this.deps.onEvent?.({
@@ -326,8 +326,8 @@ ${task.spec}` },
     // attachParent 挂载位(reactor.ts run 起止挂摘),teammate 自身不持 spawn 预算源(T3 派生面落地同点评估)
     // 路由 ask 归因(P2 Task 1):label=成员名,taskId=板任务 id——registryFactory 闭包转交
     // deriveTeammateRegistry;ask 接缝缺席的装配派生面自然维持剔除旧制。kind 随装配透传;
-    // sunx 装配的成员=clean worker(自有 fresh ContextManager+bare 种子既有)——2026-11-16 二轮
-    // 裁定「根部不加工具和分派工具,不需要反向约束,更加纯净」:sunx 成员零任何旗标=standard 身份面
+    // sunx 装配的成员=clean worker(自有 fresh ContextManager+bare 种子既有)——
+    // 「根部不加工具和分派工具,不需要反向约束,更加纯净」:sunx 成员零任何旗标=standard 身份面
     // (dispatch 工具本不在成员面,提示词零 dispatch 字样;与 fork clean 通道及全体 standard 会话
     // 字节同面);非 sunx 装配 kind 透传旧制
     const buildFace: NonNullable<TeammateDeps['registryFactory']> =
@@ -336,7 +336,7 @@ ${task.spec}` },
       registry: buildFace(this.deps.registry, { label: this.name, taskId: task.id }),
       safety: this.deps.safety,
       context: this.ctx,
-      // 数据域事实行源(2026-11-23 用户裁定):成员稳定段与主链同面(全域同给,含 channels)
+      // 数据域事实行源:成员稳定段与主链同面(全域同给,含 channels)
       ...(this.deps.segmentDataDir !== undefined ? { dataDir: this.deps.segmentDataDir } : {}),
       model: this.deps.model,
       root: this.deps.root,
@@ -347,7 +347,7 @@ ${task.spec}` },
     let r: RunResult;
     try {
       const tokenCap = subagentTokenCapEnv();
-      // teammate 归属作用域（2026-12-09 对齐 SubagentRunner fork 作用域）：成员内部起后台 exec 时
+      // teammate 归属作用域（对齐 SubagentRunner fork 作用域）：成员内部起后台 exec 时
       // ownerRun='teammate:<name>' 而非缺省 'main'——闸② wakeHintGate 准确判否（不向成员误发
       // 自动唤醒提示），且其内部 exec 终态不会误唤醒主链 leader；板任务本体已在上方以 boardDispatch:true
       // 登记，完成后仍正常唤醒主链
@@ -398,7 +398,7 @@ ${task.spec}` },
     this.currentTaskAbort = undefined;
   }
 
-  /** 任务闭合行(2026-11-02 用户实测「暂停 t1 后接 t2 的成员把 t1 也顺手做了」):fork 作用域零回写,
+  /** 任务闭合行(「暂停 t1 后接 t2 的成员把 t1 也顺手做了」病根):fork 作用域零回写,
    *  own chain 收口时若只剩 role+Task 指令行,下一任务的 Reactor 种子会把已取消/已完成的历史指令
    *  当未完成活照做——每任务终态回写后追一行闭合说明(成功带结论短摘;cancelled 明示勿执行/勿上报;
    *  failed 明示勿自行重试),链成为自解释记忆。尽力而为:落链失败不影响任务收口 */

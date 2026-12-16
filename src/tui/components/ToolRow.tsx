@@ -48,11 +48,11 @@ export function ToolRow({ item, columns, collapsed }: {
           {target ? <Text color="gray"> {shownTarget}{metaTail}</Text> : null}
         </Text>
         {expanded && isSpawn ? (
-          // SPAWN 展开与全屏视图同构（2026-09-28 用户裁决）：共享转录渲染器——正文段 Markdown、
+          // SPAWN 展开与全屏视图同构：共享转录渲染器——正文段 Markdown、
           // 动词/结果/委派/统计行结构化呈现，替代原逐行裸 Text（星号裸露+碎片行放大呈现的病根）
           <TranscriptLines lines={detailLines} columns={columns - 4} />
         ) : (
-          // detail 行按列宽硬折——无空格超长行（minified/base64）裸出即 yoga 宽度爆栈 CLI 崩溃（2026-09-30 实锤）
+          // detail 行按列宽硬折——无空格超长行（minified/base64）裸出即 yoga 宽度爆栈 CLI 崩溃
           detailLines.flatMap((l) => bandLines(l, Math.max(8, columns - 4))).map((l, i) => (
             <Text key={i} dimColor>
               {'    ' + l}

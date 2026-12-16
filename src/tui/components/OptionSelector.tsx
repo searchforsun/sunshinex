@@ -2,8 +2,8 @@ import { t } from '../../i18n';
 import { Box, Text } from 'ink';
 import { slashMenuWindow } from './SlashMenu';
 
-/** 选择器可视窗口行数（原分页尺寸沿用）：超出即光标跟随滑窗 + 页脚指示（2026-09-30 用户裁决：
- *  所有翻页交互统一命令面板式自动翻页——光标移过窗口边缘窗口随行平移，不再有 More…/Back… 导航行） */
+/** 选择器可视窗口行数（原分页尺寸沿用）：超出即光标跟随滑窗 + 页脚指示（翻页交互统一
+ *  命令面板式自动翻页——光标移过窗口边缘窗口随行平移，不再有 More…/Back… 导航行） */
 export const SELECTOR_WINDOW = 8;
 
 /** 选择器选项（AskUserRequest.options 同形；独立定义避免渲染层反向依赖 harness 类型） */
@@ -59,7 +59,7 @@ export function filterOptions(options: SelectorOption[], query: string): { view:
 
 /** 统一选择器（规格 D4）：题头 + 序号选项行 + 键位提示。纯受控渲染——光标/勾选态由调用方持有，
  *  键盘分发收敛在 App 层（权限卡/plan 卡/AskQuestion 卡/Resume 列表四消费面共用），本组件不挂 useInput。
- *  超窗自动翻页（2026-09-30 用户裁决）：>SELECTOR_WINDOW 项时按光标滑窗渲染（slashMenuWindow 同口径），
+ *  超窗自动翻页：>SELECTOR_WINDOW 项时按光标滑窗渲染（slashMenuWindow 同口径），
  *  页脚一行「第 x/y 页 · c/N」指示位置；序号按窗口内可见行局部编号（数字快选与所见严格一致） */
 export function OptionSelector({ question, options, cursor, picked, multiple, title, hint, filter, indexMap }: OptionSelectorProps): JSX.Element {
   const filtering = filter !== undefined;

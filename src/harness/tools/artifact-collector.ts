@@ -1,8 +1,8 @@
 import { artifactKey, type Artifact } from '../../types';
 
-/** 轮次产物收集器（2026-11-12 spec §3.3;2026-11-14 kind 化;2026-11-20 收敛：唯一写入口）。
- *  2026-11-20 用户裁定「完全去掉自己去解析,交给 agent 自己判断哪些是产物」：write/edit 落盘钩、
- *  轮末 git 差集、mtime 扫描三条自动网全部退役——产物面唯一来源=report_artifacts 模型显式声明
+/** 轮次产物收集器（spec §3.3；唯一写入口）。
+ *  模型自判哪些是产物（自动解析全撤）：write/edit 落盘钩、
+ *  轮末 git 差集、mtime 扫描三条自动网均已退役——产物面唯一来源=report_artifacts 模型显式声明
  *  （任意 kind，title/desc 随行），收集器只承接 declare()，run 收口 drain 去重。 */
 export class ArtifactCollector {
   private pending: Artifact[] = [];
@@ -13,7 +13,7 @@ export class ArtifactCollector {
     for (const e of entries) this.pending.push({ ...e, source: 'tool' } as Artifact);
   }
 
-  /** run 收口：声明条按 artifactKey 去重保末次（模型意图优先）；2026-11-20 起已无自动网，
+  /** run 收口：声明条按 artifactKey 去重保末次（模型意图优先）；无自动网，
    *  本收集器只承接 report_artifacts 声明，清空清单。帽在 mergeRunArtifacts 统一收口 */
   drain(): Artifact[] {
     if (this.pending.length === 0) return [];

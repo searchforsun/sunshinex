@@ -96,8 +96,7 @@ function inlineChildrenToMdInline(children: MdToken[]): MdInline[] {
 }
 
 // 未闭合围栏：流式生成中开栏行即围栏开始（下游按围栏体即时高亮渲染），原样透传
-// （parseInline 已随 D29 回看链退役删除，2026-10-04——行内形态渲染统一由 md-ansi renderMd 承载，
-//  本层仅存块级解析，唯一消费方 = md-ansi renderGridTable 表格网格回路）
+// （本层仅存块级解析——行内形态渲染统一由 md-ansi renderMd 承载，唯一消费方 = md-ansi renderGridTable 表格网格回路）
 function preprocess(text: string): string {
   const lines = text.split('\n');
   const out: string[] = [];
@@ -127,7 +126,7 @@ function preprocess(text: string): string {
       }
       continue;
     }
-    // 全角表格符号归一（2026-09-30「表格没了」二期实锤）：中文模型常发出全角管道/破折号分隔行
+    // 全角表格符号归一（「表格没了」病根二期）：中文模型常发出全角管道/破折号分隔行
     // （|───|───|、|———|———|、|－－－|－－－|），CommonMark 只认 ASCII 竖线与连字符——
     // 不归一即整表降级裸文本（探针五分隔线变体实测：ASCII 渲染成表、全角变体全裸）。
     // 管道行内：全角管道 → |、破折号系 → -；仅含管道/空格/破折号/冒号（任意宽度）的行即分隔行，
@@ -140,7 +139,7 @@ function preprocess(text: string): string {
       continue;
     }
     // 全角空格/零宽字符等不可见空白行归一为空行：CommonMark 空白行判定只认 ASCII 空白，
-    // 中文模型按全角空格排版时空行被当正文逐行渲染成大段空白（2026-09-28 真机「结论与表格间大段空白」病根）
+    // 中文模型按全角空格排版时空行被当正文逐行渲染成大段空白（「结论与表格间大段空白」病根）
     if (/^[\s\u3000\u200B\u200C\u200D\uFEFF]+$/.test(line)) {
       out.push('');
       i++;
@@ -399,7 +398,6 @@ export function alignTable(headers: string[], rows: string[][], columns: number)
   return build(h.map(wrapCell), r.map((row) => row.map(wrapCell)));
 }
 
-/** markdownRowCount（MarkdownText 渲染行数估算）已随 D29 渲染双链并轨退役删除（2026-10-04）：
- *  step 行与旧档回放 assistant 的行数账本（tail-rewrite.printedEntryLines）改按 renderMd 真跑
- *  产物剥码行数计（md-ansi ansiLineCount）——估算口径与渲染口径的漂移面随之消亡，
- *  差分门禁「计数=真实渲染行数」语义不变 */
+/** 行数账本（tail-rewrite.printedEntryLines）：step 行与旧档回放 assistant 按 renderMd 真跑
+ *  产物剥码行数计（md-ansi ansiLineCount）——估算口径与渲染口径零漂移，
+ *  差分门禁「计数=真实渲染行数」 */

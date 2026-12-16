@@ -78,7 +78,7 @@ export function routeSessionEvent(ctrl: SessionController, e: SessionEvent): voi
       return;
     case 'step':
       // P9 收编:步数计账唯一权威在内核统计面(stats 事件同步臂)——原始分支退役。
-      // phase 叙述通道已退役（2026-09-30 用户裁决）：叙述只走 token→正文一条通道
+      // 叙述单一权威源：只走 token→正文一条通道
       return;
     case 'done': {
       const draft = ctrl.state.live?.kind === 'reply' ? ctrl.state.live.text : '';

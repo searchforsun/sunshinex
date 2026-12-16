@@ -5,7 +5,7 @@ export const BING_ENDPOINT = 'https://api.bing.microsoft.com/v7.0/search';
 export const BING_HTML_ENDPOINT = 'https://cn.bing.com/search'; // Bing 网页版(国内可达,无 key;HTML 刮取)
 
 /** SUNSHINEX_WEBSEARCH_PROVIDER=bing 切 Bing API，=duckduckgo 切 DDG HTML；**缺省 bing-html**
- *  (2026-11-01 用户裁定:缺省=国内可达路径——DDG 境外端点被网关拦实测超时,cn.bing.com 实测 200) */
+ *  (缺省=国内可达路径——DDG 境外端点被网关拦实测超时,cn.bing.com 实测 200) */
 export function isBingMode(): boolean {
   return (process.env.SUNSHINEX_WEBSEARCH_PROVIDER ?? '').toLowerCase() === 'bing';
 }

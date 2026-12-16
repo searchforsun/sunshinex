@@ -131,7 +131,7 @@ export function buildMessages(input: BuildMessagesInput, imageHistoryLimit = DEF
   };
 
   // reasoning_content 回传半径 = 当前任务轮（当前轮起点之后的行）：交错思考端点（DeepSeek/Qwen 系）
-  // 的工具续轮硬约束是**字段在场**（实测 2026-10-03：空串 200、缺字段 400 "must be passed back"——
+  // 的工具续轮硬约束是**字段在场**（实测：空串 200、缺字段 400 "must be passed back"——
   // 思考模式默认开但模型偶尔整轮零思考，如实省略字段即炸）；故当轮批 assistant 消息恒带 reasoning
   // （轮思考原文，零思考轮兜底空串）。旧任务轮的思考是已完成回合的中间产物——字段省略（实测端点
   // 接受历史省略），链行恒存储（append-only 事实源）。轮中穿插/goal 重申不改轮起点——

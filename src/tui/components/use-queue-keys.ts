@@ -163,7 +163,7 @@ export function useQueueKeys({
         return true;
       }
       if (input === 'r' || input === 'R') {
-        // 恢复自动发送(2026-10-19「中断不丢弃队列」配套):解除暂停,idle 即刻按序补跑/running 轮收束接力
+        // 恢复自动发送(「中断不丢弃队列」配套):解除暂停,idle 即刻按序补跑/running 轮收束接力
         controller.queueResume();
         setTick((x) => x + 1);
         return true;

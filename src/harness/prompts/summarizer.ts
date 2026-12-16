@@ -2,7 +2,7 @@ import type { ContextChunk } from '../context/window';
 import { render } from './shared';
 
 /**
- * 压缩摘要 prompt 壳肉分离（spec 2026-12-14-dynamic-prompt-slots：协议外壳恒内置，策略正文=compaction 槽
+ * 压缩摘要 prompt 壳肉分离（协议外壳恒内置，策略正文=compaction 槽
  * call-time 解析注入）。三段=原模板行数组原位划分（零增删行零重排——builtin 输出逐字节不变，golden 锚钉于
  * summarizer.test.ts）；'handoff summary' 为固定标记：测试桩据此区分压缩调用与主链调用。
  * 动态占位符：{{BUDGET}} 预算上限、{{MATERIAL}} 选材清单。

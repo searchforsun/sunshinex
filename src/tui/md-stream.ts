@@ -22,7 +22,7 @@ export class MdStream {
   private source = '';
   /** 未消费块起点（源内偏移，tailStart 水位）：块缓冲期指向当前块首行，块边界（空行）放行后 undefined——LiveBlock.tailStart 镜像 */
   private tailStart: number | undefined;
-  /** 块缓冲（2026-09-30 架构裁定「行距唯一权威 = markdown 结构」）：全部完成行紧排入缓冲，
+  /** 块缓冲（行距唯一权威 = markdown 结构）：全部完成行紧排入缓冲，
    *  仅在块边界（空行）整块渲染入档（renderMd）——片段粒度 = markdown 块，行距成为源结构的纯函数，
    *  不随流式时序/喂入批次浮动 */
   private holdBuf = '';
@@ -36,7 +36,7 @@ export class MdStream {
     return this.source;
   }
 
-  /** 行级喂入 + 块边界放行（2026-09-30 架构终版）：块缓冲语义见上方 holdBuf 注。
+  /** 行级喂入 + 块边界放行：块缓冲语义见上方 holdBuf 注。
    *  tailStart 水位指向当前未放行块首行（镜像 LiveBlock.tailStart 供 MdBufferPreview 实时渲染
    *  未成型块——表格/围栏/段落随生成 WYSIWYG 长出）；空行放行后水位复位。
    *  围栏行翻转 inFence 供归一（围栏内代码不归一），围栏内的空行不拆块（代码空行属于围栏块）。 */
@@ -72,13 +72,13 @@ export class MdStream {
     const buf = this.holdBuf;
     this.holdBuf = '';
     this.tailStart = undefined;
-    // 水位镜像必须先于入档通知（2026-10-02「纯正文流式输入框反复跳中」真凶）：镜像后写则提交帧
+    // 水位镜像必须先于入档通知（「纯正文流式输入框反复跳中」真凶）：镜像后写则提交帧
     // 把已入档块再演一遍——双份超高帧滚动；镜像先写，提交帧即恒为「静态 p+1 行 + 空预览」零位移交换，帧底不动
     this.host.mirrorTailStart(undefined);
     this.pushFragment(renderMd(buf, this.host.mdWidth()));
   }
 
-  /** 片段入档单点：末尾换行恒归一为单 \n（2026-10-01 行距裁决：无尾 \n 的 markdansi 块——heading——
+  /** 片段入档单点：末尾换行恒归一为单 \n（行距律：无尾 \n 的 markdansi 块——heading——
    *  也补齐，尾部空行成为每个 ansi 条目的自体 margin，MessageList 层块间 marginBottom 折 0 的前提）；
    *  剥 ANSI 后纯空白则跳过（视觉间隔由条目 margin 承载）；规划轮正文不入档（确认卡唯一上屏）；
    *  否则经宿主回执即时入档为 ansi 条目（滚动缓冲随生成滚入，对标 CC 打字机） */
@@ -133,7 +133,7 @@ export function appendLiveText(host: LiveCoordHost, kind: LiveBlock['kind'], del
   if (!delta) return;
   const live = host.liveBlock;
   if (live && live.kind !== kind) {
-    // 正文→思考交错（2026-10-02「流式输入框跳到中间」）：reply 尾段必须经 sealLiveReply 成块入档——
+    // 正文→思考交错（「流式输入框跳到中间」病根）：reply 尾段必须经 sealLiveReply 成块入档——
     // 与工具边界旁白封口同款零位移交换：预览 p 行 → 静态 p+1 行 + 思考窗 6 行（净增滚动、无跳变）
     if (live.kind === 'reply' && kind === 'thinking') sealLiveReply(host);
     else closeLiveBlock(host);
@@ -159,7 +159,7 @@ export function closeLiveBlock(host: LiveCoordHost): void {
   host.notify();
 }
 
-/** 工具边界旁白封口（2026-09-30）：live reply 经 md.seal() 冲刷——行尾残段成行
+/** 工具边界旁白封口：live reply 经 md.seal() 冲刷——行尾残段成行
  *  喂入、未闭合表格/围栏整块渲染收口（盒线补全），尾段落为 assistant ansi 消息（规划轮照旧不入档）。
  *  旁白先于其后的工具行定格入档（CC 交错形态：叙述段 → 工具行），不依赖段落空行边界。
  *  终稿轮不经此点（done 自带冲刷收口），随后通道整体置空（下一旁白段全新通道） */
