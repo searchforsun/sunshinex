@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { joinWsPath } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { SearchCatBar, useSearchListNav } from '../search-kit';
+import { useLiveGitChanges } from '../pages/chat/use-live-changes';
 
 /**
  * G8b 目录标签体(T7):会话 root 的逐层惰拉树——G14.7 对齐 VSCode 资源管理器:
@@ -20,6 +21,11 @@ import { SearchCatBar, useSearchListNav } from '../search-kit';
  * mount/刷新钮/每次提交搜索即重拉——多层级文件状态实时渲染。目录行点击 = 惰拉
  * 单层(展开态缓存保留,错误层重拉重试,G8e-T2),拖拽 = @目录引用(同文件行私有类型);
  * 文件行点击 = openTab('file', { path })。会话切换整体重置(G8b-T7 评审 #1)。
+ * 工作区变动感知刷新(2026-12-16 用户裁定「目录树能感知变化并刷新」):接 /changes 信号族
+ * (D127 裁定口径——useLiveGitChanges 轮询 10s→30s 退避+回焦/恢复可见/git-changed 事件刷新,
+ * 与 Chat 改动条同源共享去重),变动集(路径+状态)与上次不同即已载层原位静默重拉(root+已载/
+ * 缓存层,展开态不动——刷新钮才是折叠重置语义)+git 徽标重拉;内容级修改(status 不变)树面
+ * 无观感不重拉。非 git 工作区(branch='')信号恒 null→保持手动刷新;此电脑浏览面不接信号。
  */
 
 interface DirectoryTabProps {
@@ -93,6 +99,22 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
   const [localBase, setLocalBase] = useState('');
   /** 此电脑行 rel→abs 映射(树层拉取时随 entries.abs 累计;开签/拖拽载荷直用绝对路径) */
   const absByRelRef = useRef<Record<string, string>>({});
+  /** 工作区变动信号(2026-12-16 用户裁定「目录树感知变化并刷新」;D127 口径=/changes 轮询族):
+   *  useLiveGitChanges 与 Chat 改动条同件——轮询 10s→30s 自适应退避+回焦/恢复可见/git-changed
+   *  事件刷新+同会话 250ms 在途共享去重;非 git 目录(branch='')映射 null=信号缺场,树保持手动
+   *  刷新。此电脑浏览面(dev='local')无会话 root 的 git 语义,不接信号 */
+  const liveChanges = useLiveGitChanges(
+    dev === 'session' && typeof conn.sessionChanges === 'function'
+      ? () =>
+          conn
+            .sessionChanges(sessionId)
+            .then((r) => (r.branch === '' ? null : { files: r.files }))
+            .catch(() => null)
+      : undefined,
+    sessionId,
+    false,
+    true,
+  );
 
   const setNode = useCallback((path: string, s: NodeState): void => {
     setNodes((m) => new Map(m).set(path, s));
@@ -159,6 +181,42 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
     },
     [conn, sessionId, dev, setNode],
   );
+
+  /** 静默重拉单层(变动信号刷新专用):不置 loading 行——旧内容留座,回包原位替换(树面无闪动);
+   *  失败保旧内容零声张(错误态展示归 fetchLayer/手动刷新管,本面下轮信号差自然再试)。
+   *  dir='' 即 root 层同径。服务端 tree 列举直读盘(readdirSync 无缓存),回包即实态 */
+  const refetchLayer = useCallback(
+    (dir: string): void => {
+      const req = dev === 'local' ? conn.treeByRoot('', dir) : conn.tree(sessionId, dir);
+      void req.then(
+        (r) => setNode(dir, { status: 'loaded', entries: r.entries, truncated: r.truncated === true }),
+        () => {},
+      );
+    },
+    [conn, sessionId, dev, setNode],
+  );
+
+  /** 变动信号 → 刷新消费效应:首拉只定基线(mount 已拉,免双拉);其后变动集(路径+状态)与上次
+   *  不同即已载层原位静默重拉(root+已载/缓存层,展开态不动——刷新钮才是折叠重置语义)+
+   *  git 徽标重拉。内容级修改(status 不变)树面无观感,不触发重拉 */
+  const changesSigRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (liveChanges === undefined || liveChanges === null) {
+      changesSigRef.current = null;
+      return;
+    }
+    const sig = liveChanges
+      .map((f) => `${f.path}\u0000${f.status}`)
+      .sort()
+      .join('\u0001');
+    const prev = changesSigRef.current;
+    changesSigRef.current = sig;
+    if (prev === null || prev === sig) return;
+    gitRefresh();
+    for (const [dir, st] of nodes) {
+      if (st.status === 'loaded') refetchLayer(dir);
+    }
+  }, [liveChanges, gitRefresh, nodes, refetchLayer]);
 
   /** mount/会话切换拉 root:整体重置(层缓存+展开集+过滤)再拉新会话 root;设备切换同款重置 */
   useEffect(() => {
