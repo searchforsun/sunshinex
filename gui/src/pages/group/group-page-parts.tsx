@@ -307,7 +307,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
             /* 模型弹层（「sunx 群聊的模型框也要换成分组的，只不过筛选框下侧
                固定一个跟随成员的选项」）：复用主对话 ModelMenu（顶部筛选+右侧模型管理入口、
                按 provider 分组、组头吸顶、底部强度滑条）；群聊专属「跟随成员」=筛选框下侧固定行
-               （不参与过滤、不随列表滚动）——模型+强度一并回归各成员自档（2026-11-28 六轮
+               （不参与过滤、不随列表滚动）——模型+强度一并回归各成员自档（
                「点击跟随成员,去掉强度标识」）。选中不收口——外点/再点收（主对话同语义） */
             <ModelMenu
               choices={models.map((m) => ({ id: m.id, model: m.model, ...(m.displayName !== undefined ? { displayName: m.displayName } : {}) }))}
