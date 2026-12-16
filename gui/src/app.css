@@ -4707,8 +4707,15 @@ html[data-theme='light'][data-code-dark='1'] .files-md pre { background: #101010
 html[data-theme='light'][data-code-dark='1'] .plan-card-doc { background: #101010; color: #dfdfdf; --fg: #dfdfdf; --fg-secondary: rgba(223, 223, 223, 0.7); --fg-tertiary: rgba(223, 223, 223, 0.5); --fg-muted: rgba(223, 223, 223, 0.52); --fg-icon: rgba(223, 223, 223, 0.85); }
 html[data-theme='light'][data-code-dark='1'] .plan-card-doc .files-md { background: transparent; color: inherit; }
 /* 技能预览弹窗只随应用主题(2026-12-16 用户裁定「skill 预览只受主题控制,不受代码颜色控制。
-   应该是亮色」):code-dark 暗面组对本弹窗豁免——亮色主题恒亮色面(md 容器+代码块回主题色) */
-html[data-theme='light'][data-code-dark='1'] .sx-skill-preview .files-md.files-md { background: var(--surface); color: var(--fg); }
+   应该是亮色」):code-dark 暗面组对本弹窗豁免——亮色主题恒亮色面。暗面组在同一规则里覆写
+   --fg/--border 令牌族(同元素),本覆写须连令牌一并 unset 回继承(根亮色值),否则 color:var(--fg)
+   读到的仍是元素上的暗值(#dfdfdf 白字白底不可辨) */
+html[data-theme='light'][data-code-dark='1'] .sx-skill-preview .files-md.files-md {
+  background: var(--surface);
+  color: var(--fg);
+  --fg: unset; --fg-secondary: unset; --fg-tertiary: unset; --fg-muted: unset; --fg-icon: unset;
+  --border: unset; --border-subtle: unset; --border-strong: unset;
+}
 html[data-theme='light'][data-code-dark='1'] .sx-skill-preview .files-md pre { background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); }
 /* 计划书面板同族修正:容器恒 #101010,内部代码块抬一档 #181818 才可辨(与 md 预览面同层次语言;
    2026-11-19 用户实测「md 预览看代码块同色」同类) */
