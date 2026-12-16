@@ -113,29 +113,33 @@ for (const file of [...srcFiles(), ...guiFiles()]) {
   });
 }
 
-// —— R5 GUI 静态铁律子集（铁律 2 禁原生 title 提示；铁律 9 禁自造色值；var() 回退豁免）——
+// —— R5 GUI 静态铁律子集（铁律 2 禁原生 title 提示；铁律 9 禁自造色值；var() 回退精确豁免）——
 for (const file of guiFiles()) {
   const lines = fs.readFileSync(file, 'utf8').split('\n');
+  const text = lines.join('\n');
   lines.forEach((line, i) => {
-    const isCode = isCodeLine(line);
     // 仅钉字面量原生 title（title="..."）：title={expr} 与组件自定义 prop 名同形，行级静态无法区分
     //（存量零命中口径 2026-12-16 调查；动态形态的 native title 留给评审面）
-    if (isCode && /(^|[^\w-])title\s*=\s*"/.test(line) && !allowed(lines, i, 'R5')) {
+    if (isCodeLine(line) && /(^|[^\w-])title\s*=\s*"/.test(line) && !allowed(lines, i, 'R5')) {
       violations.push(`${rel(file)}:${i + 1}  [R5] 禁原生 title 提示（悬浮提示走 data-tip；无障碍名走 aria-label）——docs/GUI-STYLE.md 铁律 2`);
     }
-    if (!isCode) return;
-    for (const block of line.matchAll(/style=\{\{([^}]*)\}\}/g)) {
-      const seg = block[1];
-      for (const hex of seg.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
-        const before = seg.slice(Math.max(0, hex.index - 40), hex.index);
-        if (before.includes('var(')) continue;
-        if (!allowed(lines, i, 'R5')) {
-          violations.push(`${rel(file)}:${i + 1}  [R5] 内联样式禁硬编码色值——走语义 CSS 变量（--err/--warn/--fg/--ok 等，docs/GUI-STYLE.md 铁律 9）`);
-          break;
-        }
+  });
+  // R5b style 块整块内容级提取（style={{ }} 跨行同样可见）；hex 违规行号由文本偏移映射回行级，
+  // allow 行窗与注释行剔除照旧按行生效。var() 豁免只认回退形状：hex 须紧跟 var(--token, 之后
+  //（到 hex 之间不得出现闭括号）——var(--x) 之后的裸 hex 不豁免。
+  for (const block of text.matchAll(/style=\{\{([\s\S]*?)\}\}/g)) {
+    const seg = block[1];
+    for (const hex of seg.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
+      const abs = block.index + 8 + hex.index;
+      const lineIdx = text.slice(0, abs).split('\n').length - 1;
+      if (!isCodeLine(lines[lineIdx])) continue;
+      if (/var\(\s*--[\w-]+\s*,\s*[^()]*$/.test(seg.slice(0, hex.index))) continue;
+      if (!allowed(lines, lineIdx, 'R5')) {
+        violations.push(`${rel(file)}:${lineIdx + 1}  [R5] 内联样式禁硬编码色值——走语义 CSS 变量（--err/--warn/--fg/--ok 等，docs/GUI-STYLE.md 铁律 9）`);
+        break;
       }
     }
-  });
+  }
 }
 
 // —— 例外标注缺理由（无豁免纪律：标注必须带理由）——

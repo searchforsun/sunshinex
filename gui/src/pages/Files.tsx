@@ -507,7 +507,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                 style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   minHeight: 'calc(100vh - 200px)', padding: 12,
-                  backgroundImage: 'conic-gradient(#00000016 0 25%, transparent 0 50%, #00000016 0 75%, transparent 0)',
+                  backgroundImage: 'conic-gradient(#00000016 0 25%, transparent 0 50%, #00000016 0 75%, transparent 0)', // arch-check-allow(R5): 棋盘格垫底纹样（2026-10-26 用户裁定，PS 画布口径）——图形纹理非主题色，黑白低透明度明暗两态同相
                   backgroundSize: '16px 16px',
                 }}
               >

@@ -123,3 +123,37 @@ test('R5 var() 回退 hex 豁免', () => {
     assert.equal(r.status, 0, `预期豁免，实得输出：${r.out}`);
   });
 });
+
+test('R5 判别力锚: 多行 style 块内联 hex 即红（行号归位到 hex 所在行）', () => {
+  withFixture(
+    { 'gui/src/a.tsx': "export const s = (\n  <div\n    style={{\n      color: '#123456',\n      padding: 12,\n    }}\n  >x</div>\n" },
+    (root) => {
+      const r = run(root);
+      assert.notEqual(r.status, 0);
+      assert.match(r.out, /\[R5\]/);
+      assert.match(r.out, /gui\/src\/a\.tsx:4/, `hex 违规行号应映射回第 4 行（hex 所在行），实得输出：${r.out}`);
+    },
+  );
+});
+
+test('R5 判别力锚: var() 之后的裸 hex 不豁免', () => {
+  withFixture(
+    { 'gui/src/a.tsx': "export const s = <div style={{ background: 'var(--x)', color: '#ff0000' }}>x</div>;\n" },
+    (root) => {
+      const r = run(root);
+      assert.notEqual(r.status, 0);
+      assert.match(r.out, /\[R5\]/);
+    },
+  );
+});
+
+test('R5 例外标注 3 行外不豁免（窗口=违规行与前 2 行）', () => {
+  withFixture(
+    { 'gui/src/a.tsx': "export const s = (\n// arch-check-allow(R5): 此标注在违规行前 3 行——窗口只到前 2 行,不得豁免\n  <div\n    style={{\n      color: '#123456',\n    }}\n  >x</div>\n" },
+    (root) => {
+      const r = run(root);
+      assert.notEqual(r.status, 0);
+      assert.match(r.out, /\[R5\]/);
+    },
+  );
+});
