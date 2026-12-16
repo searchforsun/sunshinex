@@ -187,31 +187,37 @@ function parsePort(child, logFile, timeoutMs = 30_000) {
   });
 }
 
-/** 起 daemon（全数据面隔离+空闲端口+输出落 daemon.log+detached 脱离控制台组）；返回子进程与回执端口 promise。
- *  隔离面（评审 fix 1/5 裁定全组注入）：DATA_DIR（会话域+daemon 状态档+retention state）+ PROJECTS_DIR +
+/** 起 daemon（全数据面隔离+家目录钉扎+空闲端口+输出落 daemon.log+detached 脱离控制台组）；返回子进程与回执端口 promise。
+ *  数据面隔离（评审 fix 1/5 裁定全组注入）：DATA_DIR（会话域+daemon 状态档+retention state）+ PROJECTS_DIR +
  *  SUNX_DIR（群组容器随其 -groups 派生）+ CHANNELS_DIR——retention 清扫扫描域（projects 全 slug+sunx+channels
  *  三域并扫）由此全假档化；ARCHIVE_RETENTION_DAYS=0 双保险（resolveRetentionDays('0')=0 在扫描前短路的
  *  软禁闸——真实归档会话 30 天删除风险根除）。
- *  GUI 态面（userConfigDir()/gui/ 的 ui-state/pins/seen/workspace-hidden/editor-icons）不改道：五个文件硬编码
- *  userConfigDir() 零 env 接缝，HOME 重定向被裁定否决（真 daemon 需真 git/凭据）。既有测试无一接受真实
- *  userConfigDir 写入——全走 HOME 钉（scripts/test-env.cjs:33 按 HOME 钉私有家目录；gui e2e.test.ts:289-296
- *  双钉 HOME/USERPROFILE 且注释即 app-state 理由；daemon.test withSettingsDaemon 同口径）——其机制在本 CLI
- *  不可镜像，故按裁定采「记录在案的接受」：五档皆机器级 UI 偏好（零凭据，写入值=真 GUI 会话同款），接缝
- *  缺口留 TECH-DEBT 候选。 */
+ *  家目录钉扎（评审 fix 2/5 裁定，取代 fix 1/5 对 GUI 态面的「记录式接受」）：HOME/USERPROFILE 恒指
+ *  <AUDIT>/home——providers 全局写路径零 env 接缝可绕（ProvidersPane opInput 恒 scope:'global' →
+ *  settingsPathOf('global')=userConfigDir()/settings.json，userConfigDir()=homeDir()/.sunshinex 而后者首读
+ *  HOME），钉扎即测试条目/伪 apiKey 永不触真实 ~/.sunshinex/settings.json；副产=验证会话不装配真实凭据/
+ *  MCP/插件。先例=产品自有测试姿态全绿在案：scripts/test-env.cjs:28-38（全量门 HOME 钉）、gui/src/
+ *  e2e.test.ts:288-296（双钉 HOME/USERPROFILE，注释即 app-state 理由）、daemon.test.ts:942
+ *  （withSettingsDaemon 同口径）。USERPROFILE 同钉：homeDir() 只读 HOME（Windows Node os.homedir() 优先
+ *  USERPROFILE），git-for-windows/ssh 等子进程读 USERPROFILE——双钉防半改道。数据面四注入保留（纵深）。 */
 export async function launchDaemon(dataDir) {
   fs.mkdirSync(AUDIT, { recursive: true });
+  const home = path.join(AUDIT, 'home');
+  fs.mkdirSync(home, { recursive: true });
   const logFile = path.join(AUDIT, 'daemon.log');
   const logFd = fs.openSync(logFile, 'w');
   const env = {
     ...process.env,
+    HOME: home,
+    USERPROFILE: home,
     SUNSHINEX_DATA_DIR: dataDir,
     SUNSHINEX_PROJECTS_DIR: path.join(AUDIT, 'projects'),
     SUNSHINEX_SUNX_DIR: path.join(AUDIT, 'sunx'),
     SUNSHINEX_CHANNELS_DIR: path.join(AUDIT, 'channels'),
     SUNSHINEX_ARCHIVE_RETENTION_DAYS: '0',
   };
-  // 隔离横幅（父进程侧落日志）：daemon.log 即审计面可回查的注入证据（retention days=0 证明法）
-  fs.writeSync(logFd, `[gui-verify] isolation env: SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS}\n`);
+  // 隔离横幅（父进程侧落日志）：daemon.log 即审计面可回查的注入证据（retention days=0 与 HOME 钉证明法）
+  fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS}\n`);
   const port = await reserveFreePort();
   const child = spawn(process.execPath, [path.join(REPO, 'dist', 'cli', 'index.js'), 'serve', '--port', String(port)], {
     cwd: REPO,
