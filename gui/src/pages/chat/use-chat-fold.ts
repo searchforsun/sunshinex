@@ -26,7 +26,7 @@ function isFoldNotice(e: ChatEntry): boolean {
 
 /** 轮内插入判定:当前位置之后、下一 run/user 边界之前还有本轮工作条目(非斜杠工具/思考/正文/折叠旁白)。
  *  插入气泡本身不上折叠行、走紧凑边距(entry-user-insert 上下 10px),且不得复位 hide。
- *  边界判据(2026-11-28 抖动根修):内核 run 条惰性落座——首个 pump 若是工具条,run 条排在工具之后
+ *  边界判据(抖动根修):内核 run 条惰性落座——首个 pump 若是工具条,run 条排在工具之后
  *  ([user, tool, run] 形态),旧「见内容条即真」会把新轮首误判成插入档(气泡错位+编辑钮消失)。
  *  改为内容条后继续找最近边界:先遇 run=该内容归它(非插入);先遇 user 或到尾=内容续接旧轮(插入);
  *  紧邻双用户条仍=连发两轮首(非插入)。 */
@@ -58,7 +58,7 @@ export function isMidRunInsert(entries: readonly ChatEntry[], from: number): boo
 export function collapsedHiddenKeys(entries: readonly ChatEntry[], collapsedRuns: ReadonlySet<string>): ReadonlySet<string> {
   const s = new Set<string>();
   let hide = false;
-  /** 运行中折叠(2026-11-26 用户裁定「运行中折叠=取最后一个正文和一个工具/思考行,不管这个
+  /** 运行中折叠(「运行中折叠=取最后一个正文和一个工具/思考行,不管这个
    *  工具/思考行是什么形式」):在途轮被手动折叠时留在外面两条——最后一条工具/思考行(按本来
    *  样子显示,不套折叠汇总头,见 ToolSegBlock runFolded)与最后一段正文(含流式终答)。
    *  封段后回到常规折叠(只留终答,不再露工具/折叠行——否则出现「运行完了折叠还显示工具行」) */
@@ -93,12 +93,12 @@ export function collapsedHiddenKeys(entries: readonly ChatEntry[], collapsedRuns
         continue;
       }
       closeSeg();
-      // 新开场用户条:其后工具不属于上一轮折叠区(2026-10-31「/compact 三态行不显示」钉)
+      // 新开场用户条:其后工具不属于上一轮折叠区(「/compact 三态行不显示」钉)
       hide = false;
       liveKeep = null;
       continue;
     }
-    // 斜杠命令三态行=系统提示行,不受折叠影响(2026-10-31 裁定)
+    // 斜杠命令三态行=系统提示行,不受折叠影响
     if (hide && e.kind === 'tool' && typeof e.name === 'string' && e.name.startsWith('/')) continue;
     if (hide && liveKeep !== null && e.key === liveKeep.work) continue;
     if (hide && (e.kind === 'tool' || e.kind === 'thinking' || isFoldNotice(e))) s.add(e.key);
@@ -139,7 +139,7 @@ function liveKeepOf(entries: readonly ChatEntry[], runAt: number): LiveKeep {
   return { ...(work !== undefined ? { work } : {}), ...(assistant !== undefined ? { assistant } : {}) };
 }
 
-/** 2026-10-24 用户裁定「完成后自动折叠工具/思考行」:sealed(封段,streaming 非 true)run key 集
+/** 「完成后自动折叠工具/思考行」:sealed(封段,streaming 非 true)run key 集
  *  ——主对话与子智能体转录页两处消费方各持 autoFolded ref,仅首见封段时并入折叠集(用户手动
  *  展开不回折;会话重开/重放全量首见=历史轮一并折叠) */
 function sealedRunKeys(entries: readonly ChatEntry[]): string[] {
@@ -172,7 +172,7 @@ export function useAutoCollapseRuns(
   }, [entries, setCollapsedRuns, keepOpen]);
 }
 
-/** 轮次折叠手动态跨会话切换持久(2026-11-09 用户裁定「记录运行中展开和折叠状态,切换会话不要自动展开」):
+/** 轮次折叠手动态跨会话切换持久(「记录运行中展开和折叠状态,切换会话不要自动展开」):
  *  按会话记用户手动折叠(c)/展开(o)过的 run key(`k<seq>` 来自 journal,重开稳定);每档上限 200 键 */
 const FOLD_KEY = (sessionId: string): string => `sunshinex.run-fold.${sessionId}`;
 const FOLD_CAP = 200;
@@ -218,7 +218,7 @@ export function useChatFold(deps: {
 const [memo] = useState(() => readFoldMemo(sessionId));
 const [collapsedRuns, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set(memo.c));
 const keepOpen = useMemo(() => new Set(memo.o), [memo]);
-// 2026-10-24 用户裁定:轮次完成(sealed)自动折叠工具/思考行——手动展开不回折(含切换会话后)
+// 轮次完成(sealed)自动折叠工具/思考行——手动展开不回折(含切换会话后)
 useAutoCollapseRuns(chat.entries, setCollapsedRuns, keepOpen);
 const toggleRun = useCallback((key: string): void => {
   setCollapsedRuns((prev) => {

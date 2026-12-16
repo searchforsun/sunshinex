@@ -25,13 +25,13 @@ export { TurnUndoContext } from './turn-undone-context';
 
 /** run 尾部操作条(G11 §6,对标 Codex 回复工具行):复制该条 md/fork 新会话 + 封段统计
  *  (steps·tokens·HH:mm,数据缺省逐项省略)。常显淡灰(截图裁定),钮 hover 提亮。
- *  onFork 收 run 条目键(2026-11-04 用户裁定「fork 显示点击点之上所有记录」):宿主按 run
+ *  onFork 收 run 条目键(「fork 显示点击点之上所有记录」):宿主按 run
  *  在转录中的序位换算轮次,分档切在该轮之前——点哪轮,fork 上面的所有记录 */
 export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry | undefined; onFork?: (runKey: string) => void }): JSX.Element {
   const { status, copy } = useCopyFeedback();
-  const usageOn = useUsageStats(); // 用量统计开关(2026-11-14):关=隐步数+tokens,时刻保留
+  const usageOn = useUsageStats(); // 用量统计开关:关=隐步数+tokens,时刻保留
   const time = run?.endedTs !== undefined ? messageTimeMs(run.endedTs) : undefined;
-  // 2026-12-05 用户裁定「token 速度显示到每轮花费 tokens 后面」:纯解码速度(解码窗=genMs−ttftMs),
+  // 「token 速度显示到每轮花费 tokens 后面」:纯解码速度(解码窗=genMs−ttftMs),
   // 一位小数;TTFT 单独拆开(二轮裁定)随行显示平均首字延迟。任一元缺场(旧档/端点不回 completion_tokens)
   // 各自整项隐藏
   const speed = fmtSpeed(run?.completionTokens, run?.genMs, run?.ttftMs);
@@ -60,8 +60,8 @@ export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry 
 
 /** G14.100 轮尾变动汇总条(对标 Codex):「N 个文件已更改 +X -Y」折叠条+右侧撤销(整轮);
  *  展开逐文件(图标+名称+目录+±+行尾撤销)。
- *  2026-11-11 用户裁定「每轮修改产生快照写死,快照互不影响,只是当时的快照」冻结渲染:
- *  行=本轮落档记录、行数=冻结 blob 统计(轮内提交不吞、后续轮次不改写)——2026-11-07 的
+ *  「每轮修改产生快照写死,快照互不影响,只是当时的快照」冻结渲染:
+ *  行=本轮落档记录、行数=冻结 blob 统计(轮内提交不吞、后续轮次不改写)——此前
  *  「∩ 当前 git 变动」动态渲染退役(提交吞数字/跨轮互染两个 bug 的根因);「已撤销」本地退场。
  *  可撤销=有前像且本轮是该文件最后一个改它的轮(后续覆盖=只能看不能撤,服务端 staleness 兜底);
  *  旧档无 checkpoint 数据回退 git restore(HEAD 口径)。撤销二次确认(首击武装 3s) */
@@ -78,7 +78,7 @@ export function RunChangesBar({
   run?: Pick<ChatEntry, 'runSeq' | 'turn'>;
   onOpenDiff?: (path: string) => void;
   onRestore?: (path: string) => void;
-  /** checkpoint 通道(2026-11-10):开本轮单文件 diff 页签 / 前像回写撤销(staleness 结果逐路径回传) */
+  /** checkpoint 通道:开本轮单文件 diff 页签 / 前像回写撤销(staleness 结果逐路径回传) */
   onOpenTurn?: (run: number, path: string) => void;
   onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>;
 }): JSX.Element | null {
@@ -86,7 +86,7 @@ export function RunChangesBar({
   const undoApi = useContext(TurnUndoContext);
   const journalId = undoApi.journalId;
   const [restored, setRestored] = useState<ReadonlySet<string>>(() =>
-    // 撤销持久化(2026-11-12 用户裁定「撤销后聚合行不应再出现」):重挂/切会话回来过滤已撤销行
+    // 撤销持久化(「撤销后聚合行不应再出现」):重挂/切会话回来过滤已撤销行
     new Set(journalId !== '' && run?.runSeq !== undefined ? undonePaths(loadTurnUndone(), journalId, run.runSeq) : []),
   );
   const [stale, setStale] = useState<ReadonlySet<string>>(new Set());
@@ -98,7 +98,7 @@ export function RunChangesBar({
   const latestByPath = useTurnLatest();
   // 整轮已撤销(持久化)→ 整条不渲染(切会话/重启回来也不复现,用户裁定)
   if (journalId !== '' && run?.runSeq !== undefined && undoApi.isRunUndone(journalId, run.runSeq)) return null;
-  // 旧档 runmeta 兼容:目录项(porcelain '?? dir/' 带尾斜杠)不渲染(2026-11-13 用户裁定「文件夹不计入」;daemon 侧 diffChangeSets 已滤,此处兜旧盘档)
+  // 旧档 runmeta 兼容:目录项(porcelain '?? dir/' 带尾斜杠)不渲染(「文件夹不计入」;daemon 侧 diffChangeSets 已滤,此处兜旧盘档)
   const visible = changes.filter((c) => !c.path.endsWith('/') && !restored.has(c.path));
   const add = visible.reduce((n, c) => n + changeCounts(c).add, 0);
   const del = visible.reduce((n, c) => n + changeCounts(c).del, 0);
@@ -204,7 +204,7 @@ export function RunChangesBar({
             const base = pathBasename(norm);
             const dir = norm.slice(0, norm.length - base.length);
             const isStale = stale.has(c.path);
-            // 被后续轮次覆盖=只能看不能撤(2026-11-11 用户裁定):仅限有前像的 checkpoint 行——
+            // 被后续轮次覆盖=只能看不能撤:仅限有前像的 checkpoint 行——
             // 无前像旧档行(bash 改动)不受影响,照走 git restore 回退
             const superseded = (() => {
               const c = turnOf(norm);

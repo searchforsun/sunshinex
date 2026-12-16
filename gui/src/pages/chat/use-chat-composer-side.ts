@@ -9,17 +9,17 @@ import { refContentConsume, refContentRegister, splitMentionTokens, tokenSpanAt 
  *  发送期口径)。@ 面板键链留宿主(第二十轮裁定不动)。 */
 export function useChatComposerSide(deps: {
   readonly pickRelRef: MutableRefObject<Map<string, string>>;
-  /** 2026-11-04 元素/终端片段引用账本(token 全文⟦…⟧→全量内容;发送期 expandRefContents 展开) */
+  /** 元素/终端片段引用账本(token 全文⟦…⟧→全量内容;发送期 expandRefContents 展开) */
   readonly refContents: MutableRefObject<Map<string, string>>;
   readonly inputRef: MutableRefObject<HTMLTextAreaElement | null>;
   readonly setInput: Dispatch<SetStateAction<string>>;
   readonly input: string;
   readonly resolveFileRef: (name: string) => string | undefined;
   readonly onOpenFile?: (p: string) => void;
-  /** 2026-11-06 用户裁定 P4/P5 插入通道作用域化:全局广播只被目标面消费('main'=主对话,'side'=辅助
+  /** P4/P5 插入通道作用域化:全局广播只被目标面消费('main'=主对话,'side'=辅助
    *  会话[草稿+真会话])——此前无目标全局广播,主/侧两 composer 同时挂载=「添加到主对话两边都加」 */
   readonly target?: 'main' | 'side';
-  /** 本面会话 id(2026-11-07 用户实测「A 会话截取,B 会话也多一枚」):side 广播带 sideId,
+  /** 本面会话 id(「A 会话截取,B 会话也多一枚」):side 广播带 sideId,
    *  不匹配即忽略——side 页签同屏共存,无作用域则每次圈选全体追加 */
   readonly ownSessionId?: string;
 }): { onInputClick: () => void } {
@@ -28,27 +28,27 @@ export function useChatComposerSide(deps: {
 useEffect(() => {
   const onInsert = (ev: Event): void => {
     const detail = (ev as CustomEvent<{ text?: string; rel?: string; kind?: string; token?: string; content?: string; target?: 'main' | 'side'; sideId?: string }>).detail;
-    // 作用域过滤(2026-11-06 P4/P5):事件目标≠本面即忽略(undefined=历史派发默认主对话)
+    // 作用域过滤(P4/P5):事件目标≠本面即忽略(undefined=历史派发默认主对话)
     if ((detail?.target ?? 'main') !== target) return;
     // side 广播作用域过滤(detail.sideId 缺=旧派发,不过滤)
     if (target === 'side' && detail?.sideId !== undefined && detail.sideId !== ownSessionId) return;
-    // 2026-11-04 元素/终端片段引用:token 落输入框(⟦…⟧ 高亮芯片),全量内容入账本发送期展开;
+    // 元素/终端片段引用:token 落输入框(⟦…⟧ 高亮芯片),全量内容入账本发送期展开;
     // 同步写全局注册表(refContentRegistry)——气泡/队列等无账本 prop 的渲染面 hover 取数源
     if (detail !== undefined && detail.kind === 'ref' && typeof detail.token === 'string' && detail.token !== '' && typeof detail.content === 'string') {
-      // 2026-12-10 用户裁定「侧栏文件/浏览器/终端添加到主对话时自动打开主对话」:主区被 [|]
+      // 「侧栏文件/浏览器/终端添加到主对话时自动打开主对话」:主区被 [|]
       // 覆盖时插入会静默落进看不见的输入框=点了没反应——main 目标落地即唤起主区(side 目标
       // 在侧栏页签恒可见,不触发)。可见态=setState 同值短路,零副作用;空派发不进入不唤起
       if (target === 'main') revealMain();
       const token: string = detail.token;
       refContents.current.set(token, detail.content);
       refContentRegister(token, detail.content);
-      refContentConsume(token); // 落地即清共享层(2026-11-07 用户裁定:内容只存目的地账本)
-      // 2026-11-05 用户裁定「光标贴 chip」:ref token 不补尾随空格——光标钉在 token 末即贴芯片
+      refContentConsume(token); // 落地即清共享层(内容只存目的地账本)
+      // 「光标贴 chip」:ref token 不补尾随空格——光标钉在 token 末即贴芯片
       // (用户自己决定是否敲空格续写)。分隔符=半角空格(全角在气泡 markdown 管线被吞=芯片粘连)
-      // 2026-11-07 用户裁定:圈选一律追加(side/main 同构)——去尾空白+单空格接续;草稿内编号/
+      // 圈选一律追加(side/main 同构)——去尾空白+单空格接续;草稿内编号/
       // 私有账本由规范化随改随迁,多枚各归其位
       setInput((prev) => (prev.trim() === '' ? token : `${prev.replace(/\s+$/, '')} ${token}`));
-      // focus 入 rAF(2026-12-10):revealMain 唤起时主区尚 inert,同步 focus 落空——
+      // focus 入 rAF:revealMain 唤起时主区尚 inert,同步 focus 落空——
       // 渲染提交(摘 inert)后一帧再 focus+钉尾
       requestAnimationFrame(() => {
         const ta = inputRef.current;
@@ -60,7 +60,7 @@ useEffect(() => {
     }
     if (detail === undefined || typeof detail.text !== 'string' || detail.text === '') return;
     const text: string = detail.text;
-    // 2026-12-10 同裁定:主目标文本落地即唤起主区(空派发已在上一行早退,不唤起)
+    // 同裁定:主目标文本落地即唤起主区(空派发已在上一行早退,不唤起)
     if (target === 'main') revealMain();
     // G14.211 短写 token(@文件名:L):全相对路径入账本,发送期 expandFileRefs 据此展开
     if (typeof detail.rel === 'string' && detail.rel !== '') {
@@ -71,7 +71,7 @@ useEffect(() => {
     setInput((prev) => (prev.trim() === '' ? text : `${prev.replace(/\s+$/, '')} ${text}`));
     // G14.211 光标钉尾:focus 恢复的是 textarea 旧光标位(此前离开输入框时留在原处),
     // 渲染提交后一帧再设到末尾——否则光标落回旧位=token 中间(「不挨着文件」);
-    // focus 同入 rAF(2026-12-10):revealMain 唤起时主区尚 inert,同步 focus 落空
+    // focus 同入 rAF:revealMain 唤起时主区尚 inert,同步 focus 落空
     requestAnimationFrame(() => {
       const ta = inputRef.current;
       if (ta === null) return;

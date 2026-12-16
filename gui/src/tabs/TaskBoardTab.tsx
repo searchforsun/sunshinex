@@ -47,7 +47,7 @@ interface TaskBoardTabProps {
   readonly refreshNonce?: number;
 }
 
-/** 任务 → 委派投影：按 delegationId/label 同文命中（统一 id 后 delegationId=板 id 本名，2026-12-08），
+/** 任务 → 委派投影：按 delegationId/label 同文命中（统一 id 后 delegationId=板 id 本名），
  *  title 同文兜底 */
 function agentOfTask(task: BoardTask, delegations: readonly Delegation[]): Delegation | undefined {
   return (
@@ -164,7 +164,7 @@ function TaskCard({
   focus?: { ref: string; nonce: number; kind?: 'task' | 'team' | 'agent' } | null;
 }): JSX.Element {
   const [view, setView] = useState<CardView>('tasks');
-  /** 停止二段确认武装态(2026-11-02 用户裁定「点击按钮变红边框」):首击红边武装,3s 内再击执行 */
+  /** 停止二段确认武装态(「点击按钮变红边框」):首击红边武装,3s 内再击执行 */
   const [armedStop, setArmedStop] = useState<string | null>(null);
   const hasRunning = group.tasks.some((x) => x.status === 'running');
   const [now, setNow] = useState(() => Date.now());
@@ -190,7 +190,7 @@ function TaskCard({
     () => membersOfTeam(group.teamId, members, group.tasks, teamCount),
     [group.teamId, group.tasks, members, teamCount],
   );
-  // 成员定位（2026-11-28 八轮 $ 子智能体点击）：成员行只挂 Members 视图,先切视图
+  // 成员定位（$ 子智能体点击）：成员行只挂 Members 视图,先切视图
   // （命中判定在父层 findHit；不命中本队成员也无害——该卡只是展示成员名册）
   useEffect(() => {
     if (focus === undefined || focus === null || focus.kind !== 'agent' || focus.ref === '') return;
@@ -389,14 +389,14 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
   );
   useEffect(() => {
     if (focus === undefined || focus === null || focus.ref === '') return;
-    // 定位共体（team/agent/task 三分型仅选择器与判别面不同,滚动单点承载;瞬跳到位。2026-11-24
-    // 用户裁定:落点加蓝色高亮 markJumpHighlight 自动解除——确认点击生效+对应关系）
+    // 定位共体（team/agent/task 三分型仅选择器与判别面不同,滚动单点承载;瞬跳到位。
+    // 落点加蓝色高亮 markJumpHighlight 自动解除——确认点击生效+对应关系）
     const flashAndScroll = (hit: Element): (() => void) => {
-      hit.scrollIntoView({ block: 'center' }); // 2026-11-08 用户裁定「去掉滑动」:瞬跳到位
+      hit.scrollIntoView({ block: 'center' }); // 「去掉滑动」:瞬跳到位
       markJumpHighlight(hit);
       return () => undefined;
     };
-    // 取数重试（2026-11-28 八轮「打开智能体团队要高亮蓝色」根修）：新开页签首帧卡面未渲染,
+    // 取数重试（「打开智能体团队要高亮蓝色」根修）：新开页签首帧卡面未渲染,
     // 一次匹配必落空——rAF 轮询 ≤1.5s,命中即闪;期间 focus 变更由 cleanup 取消
     const findHit = (): Element | undefined => {
       if (focus.kind === 'team') {

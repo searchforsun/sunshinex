@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ChannelBindingMsg } from '../../connection-api';
 
 /**
- * 通道会话判定(2026-11-22 用户裁定系列):journalId 命中绑定档 = 通道域会话。返回
+ * 通道会话判定:journalId 命中绑定档 = 通道域会话。返回
  * { isChannel, chatId, platform }——① MessageList 空态:通道会话走欢迎页样式分支(平台大图标
  * +「新会话」);② ChatTopbar ⋯ 菜单:通道会话去置顶、复制会话 ID=平台聊天 id(飞书 oc_);
  * platform=配置读面反查(空态大图标随应用;拉取失败=undefined 走中性图标)。

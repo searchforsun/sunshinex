@@ -7,7 +7,7 @@ import { useFetch } from '../use-fetch';
 import { BoardEmptyState, TabRefreshButton } from './tab-bits';
 
 /**
- * 计划页签(2026-11-04 用户裁定「侧栏增加计划的页签,每个一行计划,有生成时间,点击打开指定文件」):
+ * 计划页签(「侧栏增加计划的页签,每个一行计划,有生成时间,点击打开指定文件」):
  * 数据目录 sessions/*.plan.md 清单(GET /session/:id/plans——每会话一份计划书,修订覆盖写,
  * mtime=末次生成时刻)。每行=计划名+生成时间,点击 onOpenFile 开侧栏原文(file 端点数据目录已放行,
  * 计划卡卡头链接同通路)。只读拉取+手动刷新;空态/错误行内示出不静默。

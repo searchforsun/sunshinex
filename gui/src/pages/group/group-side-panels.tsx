@@ -15,7 +15,7 @@ import { zoomScale } from '../../ui-zoom';
 // GroupChatPage.tsx 迁出——两面板自管态（宽度/查询词/命中列/聚焦定时器）与拖宽件、活滤去抖
 // 随件走；宿主只传 conn/groupId 与跳转回调（开闭态仍宿主编排——右缘互斥与顶栏钮在页面）。
 
-/** 侧栏拖宽（2026-11-28 三轮裁定「拖动侧栏宽度要加回来」）：SUNX 面板与查询侧栏共用——
+/** 侧栏拖宽（「拖动侧栏宽度要加回来」）：SUNX 面板与查询侧栏共用——
  *  复用 .sx-resizer 命中件与会话右栏同款拖拽语义（向左拖变宽/直写 --sb-w/松手落 React 态） */
 function startPanelResize(e: ReactMouseEvent<HTMLDivElement>, ref: MutableRefObject<HTMLElement | null>, width: number, setWidth: (v: number) => void): void {
   e.preventDefault();
@@ -39,9 +39,9 @@ function startPanelResize(e: ReactMouseEvent<HTMLDivElement>, ref: MutableRefObj
   window.addEventListener('mouseup', stop);
 }
 
-/** SUNX 面板（2026-11-27 用户裁定）：右侧栏复用 SUNX 总览页（SunxBoardTab），按本群
+/** SUNX 面板：右侧栏复用 SUNX 总览页（SunxBoardTab），按本群
  *  过滤=群隔离；全应用唯一入口就是群聊顶栏面板钮。与查询侧栏互斥（宿主编排）。
- *  2026-11-28 三轮裁定：头行顶置（SUNX+X 紧随+分割线,旧 sx-side-head 行退役）,
+ *  头行顶置（SUNX+X 紧随+分割线,旧 sx-side-head 行退役）,
  *  侧栏拖宽加回（.sx-resizer 同查询侧栏）。 */
 export function GroupSunxPanel({ conn, groupId, onClose, onOpenMember, onOpenSession }: {
   conn: Connection;
@@ -50,7 +50,7 @@ export function GroupSunxPanel({ conn, groupId, onClose, onOpenMember, onOpenSes
   onOpenMember: (journalId: string) => void;
   onOpenSession: (sessionId: string, root: string) => void;
 }): JSX.Element {
-  /** SUNX 面板宽度（2026-11-28 三轮裁定「拖动侧栏宽度要加回来」）：与查询侧栏同一 .sx-resizer 件 */
+  /** SUNX 面板宽度（「拖动侧栏宽度要加回来」）：与查询侧栏同一 .sx-resizer 件 */
   const [sunxPanelWidth, setSunxPanelWidth] = useState(360);
   const sunxPanelRef = useRef<HTMLElement | null>(null);
   return (
@@ -84,7 +84,7 @@ export function GroupSunxPanel({ conn, groupId, onClose, onOpenMember, onOpenSes
   );
 }
 
-/** 查询侧栏（2026-11-27 用户裁定「查询侧栏」）：关键词活滤（250ms 去抖,Enter 立即,清词即清）、
+/** 查询侧栏（「查询侧栏」）：关键词活滤（250ms 去抖,Enter 立即,清词即清）、
  *  命中行点击经 revealSeq 定位原气泡（高亮归属宿主 activeSeq）、聚焦定时器随挂载自管——
  *  查询词/命中/宽度三态随件走，宿主只编排开闭（右缘互斥见宿主 effect）。 */
 export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, activeSeq }: {
@@ -97,7 +97,7 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
 }): JSX.Element {
   const [searchQ, setSearchQ] = useState('');
   const [searchHits, setSearchHits] = useState<SunxGroupSearchHit[]>([]);
-  /** 查询侧栏宽度=项目右栏同款可拖宽件（2026-11-27 用户裁定「查询侧栏，动态调整宽度」） */
+  /** 查询侧栏宽度=项目右栏同款可拖宽件（「查询侧栏，动态调整宽度」） */
   const [searchWidth, setSearchWidth] = useState(420);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchRef = useRef<HTMLElement | null>(null);
@@ -116,7 +116,7 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
     }
   };
 
-  // 关键词活滤（2026-11-28 三轮裁定「还没有真正实现消息筛选，请排查」）：后端 /search 本就
+  // 关键词活滤（「还没有真正实现消息筛选，请排查」）：后端 /search 本就
   // 大小写不敏感子串匹配,GUI 此前仅 Enter 触发=看起来"不会筛"——改为输入即查（250ms 去抖），
   // Enter 仍立即；清词即清结果。
   useEffect(() => {
@@ -149,13 +149,13 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
         data-tip={t('Drag to resize', '拖动调整宽度')}
         onMouseDown={(e) => startPanelResize(e, searchRef, searchWidth, setSearchWidth)}
       />
-      {/* 头行顶置（2026-11-28 三轮裁定「顶部同样位置显示 查询群消息 X 分割线」）：与 SUNX
+      {/* 头行顶置（「顶部同样位置显示 查询群消息 X 分割线」）：与 SUNX
           面板同款 .sx-panel-head,占 toolbar 条高,X 紧跟标题,分割线在行下 */}
       <div className="sx-panel-head">
         <span className="sx-panel-head-title">{t('Search group messages', '查询群消息')}</span>
         <button type="button" className="sx-iconbtn" aria-label="close search" onClick={onClose}><X size={14} /></button>
       </div>
-      {/* 关键词活滤（2026-11-28 三轮裁定「筛选框 输入关键词查询,去掉后面查询按钮」）：
+      {/* 关键词活滤（「筛选框 输入关键词查询,去掉后面查询按钮」）：
           输入即查（250ms 去抖,见上方 effect）,Enter 立即。
           2026-12-02 用户复核「查找图标应该在内部最左侧,和全局搜索一致」：改用全局搜索同款
           输入行皮肤(.sx-search-input-wrap=放大镜在框内左缘+裸输入,旧 sx-setting-input 退役) */}

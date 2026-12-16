@@ -5,7 +5,7 @@ import { zoomScale } from '../../ui-zoom';
 /**
  * 正文纵向滚动条:thumb 长度响应式=轨道×视口/内容比(下限 32px)。
  * 贴底闩:MO 撑高先于归底时同帧粘 y=trackH−th。
- * 滚动期稳态(2026-10-31 根修):历史债=content-visibility 水合 + 阅读态 overflow-anchor
+ * 滚动期稳态(根修):历史债=content-visibility 水合 + 阅读态 overflow-anchor
  * 回拉 + 滚动中 MO/RO 仍 layoutTrack——三源叠加=thumb/视口上下回退。本组件滚动窗内:
  * ①只接受 scroll 改位置 ②冻结长度 ③吞掉 MO/RO(贴底除外仍粘底) ④临时 overflow-anchor:none
  * 切断原生回拉。静默后一帧全量校正。

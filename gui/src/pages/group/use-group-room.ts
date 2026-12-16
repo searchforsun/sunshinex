@@ -12,11 +12,11 @@ import { rAFConverge } from '../../ui-util';
 // 本就 fire-and-forget,其回包晚于所有 effect）。DOM refs（scrollRef/nodeBySeq）留宿主（JSX 直写）,
 // 经 opts 注入 hook 消费。
 
-/** 群房间缓存（2026-11-28 九轮「为什么每次进入群聊都有加载的状态,不走内存吗」）：模块级按
+/** 群房间缓存（「为什么每次进入群聊都有加载的状态,不走内存吗」）：模块级按
  *  groupId 存 detail/messages/cursor/hasMore（群草稿/滚动驻留同口径）——重进即用缓存渲染
  *  （无「Group」过渡态）,轮询后台刷新;daemon 侧房间变化经 poll reset 自纠。 */
 export const groupRoomCache = new Map<string, { detail: SunxGroupDetail; messages: SunxRoomMessage[]; cursor: number; hasMore: boolean }>();
-/** 群聊滚动位置驻留（2026-11-28 七轮「上次显示到哪里,再切回时定位到哪里,不要一直定位到底部」）：
+/** 群聊滚动位置驻留（「上次显示到哪里,再切回时定位到哪里,不要一直定位到底部」）：
  *  模块级按 groupId 存「锚消息 seq+视口内偏移+scrollTop 兜底」（群草稿驻留同口径）——群条目带
  *  content-visibility 估算高度,裸 scrollTop 回放会被水合顶偏,恢复走锚节点对齐+rAFConverge 收敛。 */
 export const groupScrolls = new Map<string, { seq: number; rel: number; top: number }>();
@@ -37,7 +37,7 @@ export function capGroupCache<T>(map: Map<string, T>, keep?: string): void {
     map.delete(victim);
   }
 }
-/** 群草稿驻留（2026-11-28 五轮移植主对话「切会话草稿不丢」）：模块级按 groupId 存 input/images
+/** 群草稿驻留（移植主对话「切会话草稿不丢」）：模块级按 groupId 存 input/images
  *  （App 生命周期内,驻留座同口径）；切群/关页再回不丢草稿，提交通后由保活 effect 落空值。
  *  composer 面（宿主私有）—— ROOM/SCROLL 两 Map 随房间面在本件。 */
 export const groupDrafts = new Map<string, { input: string; images: string[]; contents?: Array<[string, string]> }>();
@@ -86,7 +86,7 @@ export function useGroupRoom(opts: {
   const [loading, setLoading] = useState(() => cachedRoom === undefined);
   const [error, setError] = useState('');
   const [activeSeq, setActiveSeq] = useState<number | null>(null);
-  /** 回到底部钮显隐（2026-11-28 三轮裁定「发送按钮正上方要有回到底部按钮」）：非贴底(80px 同主对话)即显 */
+  /** 回到底部钮显隐（「发送按钮正上方要有回到底部按钮」）：非贴底(80px 同主对话)即显 */
   const [atBottom, setAtBottom] = useState(true);
   const cursorRef = useRef(0);
   /** 4B-3 详情 rev 水位：轮询判等单点（同 rev 即短路）;NaN=未种/rev 缺席（旧 daemon 退化为逐拍刷新） */
@@ -127,7 +127,7 @@ export function useGroupRoom(opts: {
       } else if (r.messages.length > 0) {
         mergeMessages(r.messages, false);
       }
-      // 游标无变化不 setState（2026-11-30 群聊卡顿轮）：旧实现每拍 setCursor=每 1.5s 整页重渲
+      // 游标无变化不 setState（卡顿根修）：旧实现每拍 setCursor=每 1.5s 整页重渲
       if (r.cursor !== cursorRef.current) {
         setCursor(r.cursor);
         cursorRef.current = r.cursor;
@@ -140,7 +140,7 @@ export function useGroupRoom(opts: {
   }, [conn, groupId, mergeMessages, searchOpen]);
 
   const loadInitial = useCallback(async (): Promise<void> => {
-    // 有房间缓存不置装载态（2026-11-28 九轮「不走内存吗」）：缓存已在渲染,刷新静默进行
+    // 有房间缓存不置装载态（「不走内存吗」）：缓存已在渲染,刷新静默进行
     setLoading(groupRoomCache.get(groupId) === undefined);
     setError('');
     try {
@@ -151,7 +151,7 @@ export function useGroupRoom(opts: {
       setDetail(d);
       // 4B-3：装载即种 rev 水位——随后轮询同 rev 直接短路（不重 setDetail）
       detailRevRef.current = typeof d.rev === 'number' ? d.rev : Number.NaN;
-      // 滚动位置恢复（2026-11-28 七轮）：上次离开时的 scrollTop 初载回放（内容高度基本同构）；
+      // 滚动位置恢复：上次离开时的 scrollTop 初载回放（内容高度基本同构）；
       // 无存档=贴底跟随（atBottomRef 缺省 true,跟随 effect 兜底）。有存档先落非贴底——
       // 否则首帧 [messages] 跟随 effect 抢先跳底,rAF 恢复被顶掉
       const saved = groupScrolls.get(groupId);
@@ -188,10 +188,10 @@ export function useGroupRoom(opts: {
 
   // 装载/切群房间面（composer 面复位归宿主平行 effect,拆分纪律见头注）：
   useEffect(() => {
-    // 房间缓存优先（2026-11-28 九轮「不走内存吗」）：重进/切群即用缓存渲染(无过渡态),
+    // 房间缓存优先（「不走内存吗」）：重进/切群即用缓存渲染(无过渡态),
     // 无缓存才落装载态;loadInitial/轮询随后刷新,daemon 变化经 poll reset 自纠
     const cached = groupRoomCache.get(groupId);
-    // 回场定位（2026-11-28 十轮「每次进入群聊还是回到底部」根因）：有滚动快照时先关掉贴底跟随，
+    // 回场定位（「每次进入群聊还是回到底部」根因）：有滚动快照时先关掉贴底跟随，
     // 否则缓存消息首帧的 [messages] 跟随 effect 抢先跳底并触发 scroll → onScroll 距底<80 把快照删了,
     // loadInitial 再读已无存档=恒回底部。先立非贴底旗，快照才活到恢复时刻。
     if (groupScrolls.get(groupId) !== undefined) atBottomRef.current = false;
@@ -205,7 +205,7 @@ export function useGroupRoom(opts: {
     setActiveSeq(null);
     nodeBySeq.current.clear();
     void loadInitial();
-    // 滚动位置离场存档（2026-11-28 七轮,与初载恢复配对）：锚=视口下缘上 40px 的最后一条消息
+    // 滚动位置离场存档（与初载恢复配对）：锚=视口下缘上 40px 的最后一条消息
     // （seq+视口内偏移）+scrollTop 兜底;贴底(距底<80)不存档,回场自然贴底。
     // 元素在 effect 体捕获——卸载序里 ref 先于 passive cleanup 置 null,cleanup 读 ref 恒 null
     // （实测存档从未执行=回场恒贴底的根因）
@@ -292,7 +292,7 @@ export function useGroupRoom(opts: {
     if (atBottomRef.current) el.scrollTop = el.scrollHeight;
   }, [messages, scrollRef]);
 
-  /** 滚动快照存档（2026-11-28 七轮「上次显示到哪里,再切回时定位到哪里」）：滚动时节流 500ms
+  /** 滚动快照存档（「上次显示到哪里,再切回时定位到哪里」）：滚动时节流 500ms
    *  落锚快照（视口下缘上 40px 的最后一条消息 seq+视口内偏移+scrollTop 兜底）——卸载清理里
    *  ref 已被 React 置 null 且 DOM 已脱离（实测存档从未执行）,活滚动面才是可靠存档点 */
   const saveScrollSnapshot = useCallback((): void => {
@@ -344,7 +344,7 @@ export function useGroupRoom(opts: {
   }, [conn, groupId, hasMore]);
 
   /** 按 seq 定位；不在已加载窗口时先向前拉一页（搜索/引用跳转共用）。
-   *  2026-11-28 四轮裁定：高亮只染气泡（CSS 作用域收窄）+ 3 秒自灭（timerRef 单点,连跳先清）。 */
+   *  高亮只染气泡（CSS 作用域收窄）+ 3 秒自灭（timerRef 单点,连跳先清）。 */
   useEffect(() => () => window.clearTimeout(jumpTimerRef.current), []); // 卸载清高亮自灭定时器
   const revealSeq = useCallback(async (seq: number): Promise<void> => {
     const go = (): void => {

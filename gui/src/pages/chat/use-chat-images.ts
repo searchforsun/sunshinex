@@ -5,7 +5,7 @@ import { loadDraftImages, saveDraftImages } from '../../draft-images';
 import { t } from '../../i18n';
 
 /**
- * 图片附件簇(Chat 外提,D62 批I;2026-10-26):composer 待发 dataURL 列(≤8 张)——粘贴/附件
+ * 图片附件簇(Chat 外提,D62 批I):composer 待发 dataURL 列(≤8 张)——粘贴/附件
  * 选择装载,send 发送即清;查看浮层(lightbox)与提示条(超限/模型不支持)同挂本页。草稿图持久化
  * (用户裁定「发送前放到草稿中,和队列一样」):按 journalId 稳定身份落 IndexedDB——切换会话/
  * 重启回来不丢;发送即清;载入完成前跳过回写(防空初值覆盖已存档)。附件承接单点(粘贴/文件选择

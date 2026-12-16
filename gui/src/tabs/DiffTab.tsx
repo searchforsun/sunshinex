@@ -13,7 +13,7 @@ import { WelcomeBranchMenu } from '../welcome/welcome-branch-menu';
 import { useBranchSwitch } from '../branch-switch';
 
 /**
- * 审查页签(G14.99 起;2026-11-09 用户裁定两区改版):
+ * 审查页签(G14.99 起;两区改版):
  * 顶栏=分支下拉(筛选/切换/新建,未提交改动阻断时弹「提交并切换」确认)+刷新;
  * 「未暂存」区=暂存全部 + 撤回全部(二次确认,丢弃工作区改动、删除未跟踪文件,不可恢复),不提供提交/推送;
  * 「已暂存」区=提交(只提交暂存区)/推送 + 撤销全部(二次确认,取消暂存——改动退回未暂存区不丢失);
@@ -84,7 +84,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [autoDone, setAutoDone] = useState(false);
   const [branches, setBranches] = useState<{ current: string; branches: string[] } | null>(null);
-  /** 区域筛选(2026-11-10 用户裁定:顶栏下拉选 已暂存/未暂存,下方只列所选区) */
+  /** 区域筛选(顶栏下拉选 已暂存/未暂存,下方只列所选区) */
   const [areaFilter, setAreaFilter] = useState<Area>('unstaged');
   const [filterOpen, setFilterOpen] = useState(false);
   const filterRef = useRef<HTMLDivElement | null>(null);
@@ -176,7 +176,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
   };
 
   // 分支下拉:清单按需拉,切换/新建经 useBranchSwitch(脏树确认框)
-  /** 分支名截断隐现(2026-11-13 用户裁定「侧栏审查分支过长也隐现,和欢迎页一致」):分支名
+  /** 分支名截断隐现(「侧栏审查分支过长也隐现,和欢迎页一致」):分支名
    *  溢出打 data-cut=右缘 14px 渐隐,无省略号;分支切换/栏宽变化随 RO 重算 */
   const branchNameRef = useRef<HTMLSpanElement | null>(null);
   useLayoutEffect(() => {
@@ -259,7 +259,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
                 {base}
               </button>
               <span className="sx-change-dir">{dir}</span>
-              {/* 2026-11-10 用户裁定:展开箭头退役右侧常驻,改 hover 显于路径后(展开态常显 ^);
+              {/* 展开箭头退役右侧常驻,改 hover 显于路径后(展开态常显 ^);
                   过窄时路径先省略保箭头/撤销/±可见 */}
               <span className="sx-change-chevron" aria-hidden="true">
                 {open ? <ChevronUp size={14} strokeWidth={1.75} /> : <ChevronDown size={14} strokeWidth={1.75} />}
@@ -279,7 +279,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
             </div>
             {open && (
               <div className="sx-change-body">
-                {/* 加载文案退役(2026-11-11 用户裁定「不要显示 diff加载中」):载入期渲染空体,毫秒级 gap 无感 */}
+                {/* 加载文案退役(「不要显示 diff加载中」):载入期渲染空体,毫秒级 gap 无感 */}
                 {loadingKey !== key && c !== undefined && (
                   <DiffLines oldStr={c.oldContent} newStr={c.newContent} path={f.path} collapsible variant="flat" />
                 )}
@@ -323,7 +323,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
                   switchTo(b, true);
                 }}
                 onFetch={async () => {
-                  // 2026-11-13 用户裁定「这个也支持拉取分支」:审查页弹层同款拉取(本地引用建支)
+                  // 「这个也支持拉取分支」:审查页弹层同款拉取(本地引用建支)
                   const r = await conn.gitFetchRemote(root);
                   loadBranches();
                   return r;
@@ -333,7 +333,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
             {branchDialog}
           </div>
         ) : null}
-        {/* 区下拉仅在 git 目录在场(2026-11-10 用户裁定「无分支信息不显 变动/暂存下拉」);
+        {/* 区下拉仅在 git 目录在场(「无分支信息不显 变动/暂存下拉」);
             非 git 目录无暂存/提交语义,顶栏只留动作钮 */}
         {branch !== '' && (
           <div className="pill-anchor sx-changes-area-anchor" ref={filterRef}>
@@ -383,7 +383,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
               {actBtn({
                 label: t('Push', '推送'),
                 icon: flash === 'push' ? <Check size={14} strokeWidth={2.25} aria-hidden="true" /> : spinOr('push', <Upload size={14} strokeWidth={1.75} aria-hidden="true" />),
-                onClick: () => run('push', () => conn.pushChanges(sessionId), undefined, () => flashOk('push')), // 成功只走图标 √ 闪 2s(2026-11-13 用户裁定),不落大占位提示
+                onClick: () => run('push', () => conn.pushChanges(sessionId), undefined, () => flashOk('push')), // 成功只走图标 √ 闪 2s,不落大占位提示
               })}
               {actBtn({
                 label: t('Unstage all', '撤销全部暂存'),

@@ -10,7 +10,7 @@ export { fileHit, rankFileHits, atEntityHeadOf, filterAtEntities, FilePalette, R
 /** 用户气泡 markdown 的 token 视觉化:token 包行内 code(特殊样式),原文不变(复制走 entry.md);
  *  P10:内核 `> ` 前缀已在投影层剥除(chat-reducer mapEntries)——此处收裸文本,仅对行内内容做 token 包装。
  *  G14.116 file token 显形去 @ 前缀(图标+名称由 buildUserMdComponents 接管)。
- *  2026-11-04 §3.1:$/# 软引用(agent/team)与 cmd/skill 同款行内 code 包装(尾分支自然覆盖,
+ *  §3.1:$/# 软引用(agent/team)与 cmd/skill 同款行内 code 包装(尾分支自然覆盖,
  *  色别不在气泡处硬编码——composer 高亮层以 hn-agent/hn-team 类区分,CSS 侧取 --accent/--warn 变量) */
 export function renderUserMd(md: string): string {
   const wrap = (line: string): string =>
@@ -32,7 +32,7 @@ export function renderUserMd(md: string): string {
 }
 
 
-/** 群聊 @成员/@全体成员 令牌区间（2026-11-28 五轮,群守卫/整删/归位用）：CJK 成员名不在
+/** 群聊 @成员/@全体成员 令牌区间（群守卫/整删/归位用）：CJK 成员名不在
  *  splitMentionTokens 的 @ 词法（\w 不含中文）内,由群渲染同一份令牌清单在这里补区间。 */
 export function groupMentionTokenSpans(text: string, memberNames: readonly string[]): Array<{ s: number; e: number }> {
   const tokens = [...(text.includes('@全体成员') ? ['@全体成员'] : []), ...memberNames.map((n) => `@${n}`)]

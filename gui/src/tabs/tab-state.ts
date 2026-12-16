@@ -18,13 +18,13 @@ import { pathBasename, pathSegments } from '../ui-util';
 export const WELCOME_TAB_SEAT = '@welcome';
 
 /** 标签类型 id(注册表键;G8a 注册 file/tasks,其余类型后续批次入表) */
-export type TabTypeId = 'file' | 'diff' | 'turndiff' | 'tasks' | 'agents' | 'agent' | 'terminal' | 'web' | 'context' | 'bgtasks' | 'subagents' | 'memory' | 'learned' | 'sidechat' | 'plans' | 'artifacts' | 'sunxboard'; /* subagents=子智能体清单页(2026-12-07 用户裁定「后台任务页签拆分,子智能体含同步和异步」);bgtasks 同轮更名后台命令页(仅 exec 账本行) */ /* learned=学习技能(2026-10-31,[skills] 回显点击打开);directory 退役(2026-10-29 用户裁定「不要兼容」):盘档消毒 TAB_TYPES 同步滤除,旧盘 directory 页签开席即弃;turndiff=本轮改动单文件 diff(2026-11-10,冻结前/后像);artifacts=产物库(2026-11-12 spec §6,会话级单例);sunxboard=SUNX 总览页(2026-11-15 sunx P2 Task 8 spec §17.3,应用级单例——id 不用 kind 值 'sunx' 防语义混淆) */
+export type TabTypeId = 'file' | 'diff' | 'turndiff' | 'tasks' | 'agents' | 'agent' | 'terminal' | 'web' | 'context' | 'bgtasks' | 'subagents' | 'memory' | 'learned' | 'sidechat' | 'plans' | 'artifacts' | 'sunxboard'; /* subagents=子智能体清单页(「后台任务页签拆分,子智能体含同步和异步」);bgtasks 更名后台命令页(仅 exec 账本行) */ /* learned=学习技能([skills] 回显点击打开);directory 退役(「不要兼容」):盘档消毒 TAB_TYPES 同步滤除,旧盘 directory 页签开席即弃;turndiff=本轮改动单文件 diff(冻结前/后像);artifacts=产物库(spec §6,会话级单例);sunxboard=SUNX 总览页(spec §17.3,应用级单例——id 不用 kind 值 'sunx' 防语义混淆) */
 
 /** 开标签目标参数(按类型取用:file=diff=目录用 path、diff 备选 callId、web=url、终端 cols/rows) */
 export interface TabParams {
   readonly path?: string;
   readonly callId?: string;
-  /** turndiff 轮次寻址(2026-11-10):run-open 条目 seq(runmeta.turn 对位键;与 callId 二选一——
+  /** turndiff 轮次寻址:run-open 条目 seq(runmeta.turn 对位键;与 callId 二选一——
    *  run+path=冻结轮 diff,callId+path=write 单调用前像 vs 现盘) */
   readonly run?: number;
   readonly url?: string;
@@ -33,26 +33,26 @@ export interface TabParams {
   /** G8b 终端多实例铸键:「+」菜单每次开铸唯一 nonce(mintParams)→ resolveKey 各异 →
    *  同型并存(每标签独立 pty);无 nonce 开档互判重(聚焦既有) */
   readonly nonce?: string;
-  /** 产物 command 卡「打开」:开档即写入 pty 行缓冲的声明命令(不带回车,用户过目后回车;2026-11-14) */
+  /** 产物 command 卡「打开」:开档即写入 pty 行缓冲的声明命令(不带回车,用户过目后回车) */
   readonly seedCmd?: string;
   /** G14.29 辅助对话:fork 旁路会话 id(sidechat 标签寻址;同一辅助会话重开=聚焦) */
   readonly sideId?: string;
-  /** 辅助对话 journal 定址(2026-11-06):sideId 是 daemon 生命周期内的会话 id,重启即失效——
+  /** 辅助对话 journal 定址:sideId 是 daemon 生命周期内的会话 id,重启即失效——
    *  恢复对账按 journal 认领页签并改指 canonical(旧档缺省时按持久化编号题匹配) */
   readonly sideJournal?: string;
   /** 辅助对话持久化编号题(辅助对话 N;daemon fork meta,开签注入) */
   readonly title?: string;
-  /** turndiff 重取信号(2026-11-12):轮尾行复用同文件页签就地换寻址时携带,run/path 同值也强制重拉 */
+  /** turndiff 重取信号:轮尾行复用同文件页签就地换寻址时携带,run/path 同值也强制重拉 */
   readonly turnNonce?: number;
   /** G14.154 辅助对话首问(文件选区「在辅助对话中提问」携带,挂载即落输入框) */
   readonly insert?: string;
-  /** 首问 token 的选取全文(2026-11-07 串扰根修:内容随 insert 同路进辅助面私有账本,
+  /** 首问 token 的选取全文(串扰根修:内容随 insert 同路进辅助面私有账本,
    *  不再依赖全局注册表——键跨会话共享,规范化改名后全局兜底会取到别的会话同键内容) */
   readonly insertContent?: string;
-  /** 辅助对话草稿文本(2026-11-06 用户裁定「欢迎页输入框内容持久化,页签打开状态下」):
+  /** 辅助对话草稿文本(「欢迎页输入框内容持久化,页签打开状态下」):
    *  fork 前草稿 composer 输入随 gui-state 落盘,重启回档回填;fork 后由真 Chat 接管不再消费 */
   readonly draftText?: string;
-  /** 草稿芯片内容账本快照(2026-11-07 用户裁定「落地即清共享缓存」配套:账本是内存态,
+  /** 草稿芯片内容账本快照(「落地即清共享缓存」配套:账本是内存态,
    *  重启即空=恢复的草稿芯片全空壳。JSON 序列化 [token,content][] 随 gui-state 落盘,
    *  挂载回灌——目的地隔离的持久化 */
   readonly draftRefContents?: string;
@@ -62,23 +62,23 @@ export interface TabParams {
   readonly agentTitle?: string;
   /** G14.175 子智能体的用户输入(任务内容):spawn 行带 prompt、看板行带任务标题——无活动流时的正文兜底 */
   readonly task?: string;
-  /** 2026-11-03 任务定位:任务板/编排点开成员转录时携带板任务 id——转录页滚至该任务气泡并闪光
+  /** 任务定位:任务板/编排点开成员转录时携带板任务 id——转录页滚至该任务气泡并闪光
    *  (成员可能连跑多个任务;同 agent 重开=聚焦+params 刷新,换任务再点即换定位目标) */
   readonly focusTaskId?: string;
   /** G14.2xx web 页名回写(WebTab onLoad 取 document.title;标签条标题派生 title() 优先消费) */
   readonly pageTitle?: string;
-  /** 2026-10-25 web 站标 URL(daemon /web/meta 服务端代取;标签条渲染 favicon,缺席/加载失败退地球) */
+  /** web 站标 URL(daemon /web/meta 服务端代取;标签条渲染 favicon,缺席/加载失败退地球) */
   readonly pageIcon?: string;
   /** G14.2xx 终端 pty 定址(分配即落参数,随 gui-state 落盘)——刷新后凭此直连旧 pty
    *  (replay 环缓冲重建屏幕);pty 已死(daemon 重启/超时)由 TerminalTab 一次性回退新开 */
   readonly ptyId?: string;
-  /** 文件行段锚(2026-11-14 用户裁定「文件预览支持 #L40-L57」):md 链接 #L123/#L123-L235 开签时
+  /** 文件行段锚(「文件预览支持 #L40-L57」):md 链接 #L123/#L123-L235 开签时
    *  携带——Files 预览定位到起始行(行段高亮);lineNonce 每次点击递增=同段重复点击也重新定位 */
   readonly line?: number;
   readonly lineEnd?: number;
   readonly lineNonce?: number;
 
-  /** 欢迎页草稿终端(2026-11-14 用户裁定「欢迎页可开终端」):pty 经 /app/pty 分配(owner='@app'),
+  /** 欢迎页草稿终端(「欢迎页可开终端」):pty 经 /app/pty 分配(owner='@app'),
    *  转移入会话后 ws 寻址段仍走 '@welcome' 别名对(归属校验只认 @welcome↔@app)——本旗=持久标记,
    *  关闭链按 killPtyAt 直杀 */
   readonly draftPty?: boolean;
@@ -111,7 +111,7 @@ export interface TabSessionState {
   readonly collapsed: boolean;
   readonly width: number;
   readonly recentClosed: readonly ClosedTab[];
-  /** 辅助对话页签关闭记忆(2026-11-06 用户裁定「重启后已关页签不复活」):记 sideId 与
+  /** 辅助对话页签关闭记忆(「重启后已关页签不复活」):记 sideId 与
    *  sideJournal 双键(live id 重启失效,journal 键跨生命周期判重),随 gui-state 落盘 */
   readonly sideDismissed?: readonly string[];
 }
@@ -124,7 +124,7 @@ export const DEFAULT_TAB_WIDTH = 520;
 
 /** 拖拽调宽边界:只钳最小(G14.2xx 用户裁定:三栏只留最小宽钳制,右栏可任意拖宽)——setWidth
  *  单点执行;浮窗态渲染钳制下限(App.tsx)同值联动 */
-export const MIN_TAB_WIDTH = 296; // 2026-10-24 用户裁定 440→240→208→296:终值=主对话最小宽 320−24(浮窗边距同构)
+export const MIN_TAB_WIDTH = 296; // 宽度定 296=主对话最小宽 320−24(浮窗边距同构)
 
 /**
  * 判重/单例探针:T3 的 TAB_REGISTRY 装配真实现(registryProbe),测试桩同口径注入。
@@ -278,7 +278,7 @@ export function cycleTab(states: TabStates, sessionId: string, dir: 1 | -1): Tab
 }
 
 /** 折叠右栏:值未变/会话缺席 → 原引用返回 */
-/** 折叠开关:座缺席时以空态落座(2026-10-28 用户实测「欢迎页侧栏打不开」根因——草稿座
+/** 折叠开关:座缺席时以空态落座(「欢迎页侧栏打不开」根因——草稿座
  *  '@welcome' 恒不在 tabStates(持久化只跟 openSessionId 走),旧守卫原引用返回致窗控开关
  *  与 openTabInSession 的程序化展开双双写空) */
 export function setCollapsed(states: TabStates, sessionId: string, collapsed: boolean): TabStates {
@@ -316,7 +316,7 @@ export function patchTabMeta(
   return { ...states, [sessionId]: { ...cur, tabs: cur.tabs.map((t) => (t.uid === uid ? { ...t, params } : t)) } };
 }
 
-/** turndiff 页签就地换寻址(2026-11-11 用户裁定「当作一个区域处理」):同文件刀级页签(callId)
+/** turndiff 页签就地换寻址(「当作一个区域处理」):同文件刀级页签(callId)
  *  与轮聚合页签(run+path)复用同一签,点轮尾行=切 run+path 并激活;uid 不存在原样返回 */
 export function patchTurndiffAddressing(
   states: TabStates,
@@ -408,7 +408,7 @@ export function parseTabSession(raw: unknown): TabSessionState | null {
       const e = t as Record<string, unknown>;
       if (typeof e.uid !== 'string' || e.uid === '') continue;
       if (typeof e.type !== 'string' || !TAB_TYPES.has(e.type)) continue;
-      // sidechat 页签随档保留(2026-11-06 用户裁定「页签状态要记录」;stale sideId 由恢复对账
+      // sidechat 页签随档保留(「页签状态要记录」;stale sideId 由恢复对账
       // newSession 壳+attach 收养改指 canonical,挂座前 sideReleased 闸门压住不挂真 Chat):
       // 草稿页签(sideId 缺席)带 draftText 回档,已 fork 页签由对账收养
       const params = (typeof e.params === 'object' && e.params !== null && !Array.isArray(e.params) ? e.params : {}) as TabParams;
@@ -441,7 +441,7 @@ export function parseTabSession(raw: unknown): TabSessionState | null {
   return { tabs, activeUid, collapsed: o.collapsed === true, width, recentClosed, ...(sideDismissed !== undefined && sideDismissed.length > 0 ? { sideDismissed } : {}) };
 }
 
-/** 辅助对话关闭记忆登记(2026-11-06):sideId+sideJournal 双键入座档 sideDismissed(随 gui-state
+/** 辅助对话关闭记忆登记:sideId+sideJournal 双键入座档 sideDismissed(随 gui-state
  *  落盘,重启后恢复对账按 journal 键判「关过不复活」);座档缺席即铸 */
 export function addSideDismissed(states: TabStates, seat: string, keys: readonly string[]): TabStates {
   const cur = states[seat];
@@ -454,7 +454,7 @@ export function addSideDismissed(states: TabStates, seat: string, keys: readonly
 /** 回退时随时间线丢弃的内容型页签:指向被丢弃轮次的产物;工具面板/终端/辅助对话不属于时间线 */
 const REWIND_DROPPED_TYPES: ReadonlySet<TabTypeId> = new Set<TabTypeId>(['file', 'diff', 'turndiff', 'web', 'agent']);
 
-/** 回退换座(2026-11-05,fork 页签克隆同款关键点):旧座页签迁到新会话座——atTs 之后开的内容型页签
+/** 回退换座(fork 页签克隆同款关键点):旧座页签迁到新会话座——atTs 之后开的内容型页签
  *  丢弃(createdAt=0 的旧档无时间面,保留);终端剥 ptyId(pty 归旧会话对象,点开即新开)。atTs 缺省不筛 */
 export function rewindSeat(states: TabStates, fromId: string, toId: string, atTs?: number): TabStates {
   const { [fromId]: seat, ...rest } = states;
@@ -474,7 +474,7 @@ export function rewindSeat(states: TabStates, fromId: string, toId: string, atTs
   };
 }
 
-/** 同档换座收口(2026-11-07 切会话卡顿根修):同一 journal 的运行时 id 换号(daemon 重启/旧版重开
+/** 同档换座收口(切会话卡顿根修):同一 journal 的运行时 id 换号(daemon 重启/旧版重开
  *  铸新运行时)后旧座位成孤儿——页签与常驻 webview 随重开次数累积。打开 toId 时把指向同档的旧座位
  *  并入:toId 尚无页签则整座迁入(pty 与页签留在原 uid 上,终端凭 journal 锚重连),否则旧座直接弃。
  *  无旧座位 → 原引用返回 */
@@ -493,7 +493,7 @@ export function adoptStaleSeats(states: TabStates, staleIds: readonly string[], 
 
 /** 座位复合键单点(浏览器常驻池 poolKey + 终端 pty 记账同口径,D69 收敛):页签 uid 只在座位内唯一
  *  (按类型+地址铸造,插件新开页恒 web:about:blank、终端同址多开仅 ~序号),跨会话同 uid 必撞——
- *  单按 uid 寻址即 React key 碰撞、他会话页签被判可见/A 的 pty 账覆盖 B(2026-11-08 用户报障族) */
+ *  单按 uid 寻址即 React key 碰撞、他会话页签被判可见/A 的 pty 账覆盖 B */
 export function seatKey(seat: string, uid: string): string {
   return `${seat}|${uid}`;
 }

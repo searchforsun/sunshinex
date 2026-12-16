@@ -21,7 +21,7 @@ import { CollapsibleBubble } from './entry-user-bubble';
 /** 用户气泡族(编辑卡/来源章/折叠气泡/图片条)=entry-user-bubble.tsx 外提(D73 批);facade 再导出保全消费面 import 零改动(mention 先例) */
 export { UserEntryView, CollapsibleBubble, ImageMissing } from './entry-user-bubble';
 
-/** 流式尾块节流渲染(2026-11-20 用户实测「输入卡顿又复现」):ms=0 直通(逐批渲染);
+/** 流式尾块节流渲染(「输入卡顿又复现」):ms=0 直通(逐批渲染);
  *  ms>0 时值最多每 ms 更新一次。场景:长代码块流式期间,尾块=整个未闭合围栏(streamMdCut
  *  对围栏内空行不切断→head='' tail=全文),每个 32ms 批次都全量重解析+重高亮整个已累积
  *  围栏——块越长越贵(O(n²)),与贴底布局一起把主线程吃满,键入回显排队=「输入又卡」。
@@ -81,9 +81,9 @@ function useThrottledValue(value: string, ms: number): string {
  *  DOM 逐字节不变;md 渲染工厂(keepUrl/buildUserMdComponents/buildMdComponents/renderUserMd)
  *  与 token 工具留 Chat 原路径消费。行为零变化(Chat.test 转录组为锚)。 */
 
-/** 秒数格式(G14.118 中文单位,2026-10-25 扩时日档):<60s 「34秒」;≥60s 「5分 20秒」;≥1h 「6小时 1分」;
+/** 秒数格式(G14.118 中文单位,扩时日档):<60s 「34秒」;≥60s 「5分 20秒」;≥1h 「6小时 1分」;
  *  ≥1d 「2天 3小时」(状态行/尾条共用;en 恒英文单位)——长任务(361分)不再挤在分钟档。
- *  2026-10-27 导出:等待模型待态行(MessageList pending)共用同一格式 */
+ *  导出:等待模型待态行(MessageList pending)共用同一格式 */
 function runElapsed(seconds: number): string {
   if (seconds < 60) return t(`${seconds}s`, `${seconds}秒`);
   if (seconds < 3600) return t(`${Math.floor(seconds / 60)}m ${seconds % 60}s`, `${Math.floor(seconds / 60)}分 ${seconds % 60}秒`); // G14.185b 分秒之间加间隙
@@ -113,7 +113,7 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
   // bg-wake 批F(spec §6):唤醒前缀——只有任务名可点(bg:<账本id>/板 id 路由,stopPropagation 鼠标+键盘
   // 都不触发折叠);「后台任务」「唤醒」恒静态,无名整行纯文本无点击元素。悬浮提示 data-tip(§13.1 禁原生 title)
   const first = wake?.[0];
-  // kind 自愈(2026-12-08 用户裁定「唤醒也是子智能体唤醒,跳转也要到子智能体页」):daemon 侧 kind
+  // kind 自愈(「唤醒也是子智能体唤醒,跳转也要到子智能体页」):daemon 侧 kind
   // 缺席(旧档 wake 引用/旧 daemon 帧)时按转录回执映射(taskAgentOf)补辨——dispatch/spawn 腿=
   // 子智能体,exec 腿=后台命令;板任务不参与映射(板名解析自带 board 面)。路由随型:bgsub:=
   // 子智能体页签定位,bg:=后台命令页
@@ -142,7 +142,7 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
       {first.name}
     </span>
   ) : undefined;
-  // 前缀按任务类分型(2026-12-07 用户裁定「唤醒的改成后台命令/子智能体」):exec=后台命令、
+  // 前缀按任务类分型(「唤醒的改成后台命令/子智能体」):exec=后台命令、
   // subagent=子智能体;板任务/映射也无出处才回落泛称「后台任务」。中文有名尾段「唤醒」同构随类
   const wakeLead = (() => {
     if (first === undefined) return undefined;
@@ -158,14 +158,14 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
       {first.name !== undefined && getLanguage() === 'zh' && <span className="wake-tail">唤醒</span>}
     </span>
   ) : undefined;
-  // 定时唤醒前缀(2026-11-15 sunx P2 Task 3,fix round 2 文案迁显示层):scheduled 标记行整行静态
+  // 定时唤醒前缀(文案迁显示层):scheduled 标记行整行静态
   // (无任务名段无点击),单行 flex 版式与 bg-wake 前缀同族;与 wake 互斥(一轮只属一族)
   const scheduledPrefix = first === undefined && scheduled === true ? (
     <span className="wake-prefix">
       <span className="wake-lead">{t('Scheduled wake', '定时唤醒')}</span>
     </span>
   ) : undefined;
-  // 重启自动唤醒前缀(2026-11-16 用户实测「重启自动唤醒也要和后台任务唤醒一样显示」):restored
+  // 重启自动唤醒前缀(「重启自动唤醒也要和后台任务唤醒一样显示」):restored
   // 标记行整行静态(无任务名段无点击),与 bg-wake/定时前缀同族同版式——band 由此从裸「运行中 N 秒」
   // 变为「中断自动唤醒，运行中 N 秒 >」(run-sep 逗号既有)
   const restoredPrefix = first === undefined && scheduled !== true && restored === true ? (
@@ -177,7 +177,7 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
   const wakeStart = wake !== undefined || scheduled === true || restored === true;
   if (!streaming) {
     // G14.31:sealed 行即轮折叠开关——点击折叠/展开其后工具与思考行;chevron 恒渲染、hover 显形。
-    // data-entry-key=跨 Sunx 归因行定位锚(2026-11-26:接收方点击来源行,滚到发送方该轮)
+    // data-entry-key=跨 Sunx 归因行定位锚(接收方点击来源行,滚到发送方该轮)
     return (
       <div
         className={`entry entry-run sealed${wakeStart ? ' wake-start' : ''}`}
@@ -217,7 +217,7 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
   }
   const elapsed = entry.ts !== undefined ? Math.max(0, Math.round((Date.now() - entry.ts) / 1000)) : 0;
   // G14.11:状态行只示时长(圆圈/tokens 迁工具行尾)——tokens 参数保留由调用面透传(历史签名)
-  // 运行中也可折叠(2026-11-07 用户裁定):折叠留最后一条工具/思考行与最后一段正文,封段后常规折叠。
+  // 运行中也可折叠:折叠留最后一条工具/思考行与最后一段正文,封段后常规折叠。
   // data-entry-key 同上（跨 Sunx 归因定位锚）
   return (
     <div
@@ -294,8 +294,8 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry }: { en
         <Brain size={14} strokeWidth={1.75} aria-hidden="true" />
         <span className="thinking-label">
           {streaming ? (
-            /* 流光文字(2026-10-22 用户裁定:思考行与执行行同语言);秒数向上取整最少 1s(2026-10-29
-               用户裁定「思考最少 1s,向上取整」——亚秒/0 值不再显 0 秒) */
+            /* 流光文字(思考行与执行行同语言);秒数向上取整最少 1s(
+               「思考最少 1s,向上取整」——亚秒/0 值不再显 0 秒) */
             <span className="exec-running-text">{t(`Thinking ${Math.max(1, Math.ceil(elapsed ?? 0))}s`, `思考中 ${Math.max(1, Math.ceil(elapsed ?? 0))}秒`)}</span>
           ) : entry.seconds !== undefined ? (
             t(`Thought for ${Math.max(1, Math.ceil(entry.seconds))}s`, `思考了 ${Math.max(1, Math.ceil(entry.seconds))}秒`)
@@ -341,18 +341,18 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry }: { en
  *  而非元素)——调用面传 `runFooterByEntry.get(entry.key)`(undefined 恒稳定,reducer 保条目引用,浅
  *  比较恢复命中),组件内在场时自渲染 RunFooter;终审前传 ReactNode 每帧新建元素击穿 memo,长会话
  *  每 token 触发历史末条全文重解析 */
-/** 流式分域渲染(对齐 TUI 块缓冲口径,2026-10-22 用户报障「正文流式期间状态行向下抖动」):
+/** 流式分域渲染(对齐 TUI 块缓冲口径,「正文流式期间状态行向下抖动」):
  *  已完成块=整块 markdown(memo——头串稳定即跳过重解析),在途尾块=markdown 实时渲染。
- *  2026-10-25 用户裁定「实时渲染从上层统一定,穷尽不完」:结构前缀枚举(tailIsStructured)
+ *  「实时渲染从上层统一定,穷尽不完」:结构前缀枚举(tailIsStructured)
  *  退役——代码块/引用行等随 token 成形;切分见 streamMdCut(围栏内空行不切断)。mermaid 未闭合=
- *  live 试渲流式(节流成图随流生长,半截语法保留上一帧;2026-10-30 用户报障「无法实时流式渲染」
+ *  live 试渲流式(节流成图随流生长,半截语法保留上一帧;「无法实时流式渲染」
  *  推翻此前零 render 等闭合策略);闭合后正式成图入缓存。尾块=在途块,晋升并入 memo 头 */
 const MarkdownHead = memo(function MarkdownHead({ md, components }: { md: string; components: Components }): JSX.Element {
   if (md === '') return <></>;
   return <>{renderMdCached(md, components)}</>;
 });
 
-/** 斜杠命令三态系统提示行(2026-10-31 用户裁定「显示成系统提示行,不是普通工具行;系统提示也要
+/** 斜杠命令三态系统提示行(「显示成系统提示行,不是普通工具行;系统提示也要
  *  三态;不受工具折叠影响」):daemon runCommand 落的 tool-call/tool-result 行(name=/cmd)在此以
  *  notice 形态直渲——运行中 spinner+「上下文压缩中」/完成 ✓+回执/失败 ✗+错误;不进 ToolSegBlock
  *  聚合,不入轮次折叠区(use-chat-fold 同步豁免) */
@@ -363,8 +363,8 @@ export const CommandEntryView = memo(function CommandEntryView({ entry }: { entr
   const name = entry.name ?? '';
   const done = entry.result !== undefined;
   const failed = done && entry.result?.ok === false;
-  const text = done ? localizeNotice(entry.result?.text ?? '') : commandRunningLabel(name); // 运行态由波纹承载,不加 …(2026-10-31 裁定)
-  // 统一样式语言(2026-10-31 用户裁定「不要 ✓;成功=灰色叹号系统提示,失败=红色叹号+背景框」):
+  const text = done ? localizeNotice(entry.result?.text ?? '') : commandRunningLabel(name); // 运行态由波纹承载,不加 …
+  // 统一样式语言(「不要 ✓;成功=灰色叹号系统提示,失败=红色叹号+背景框」):
   // 成功/运行中=entry-notice(Info 灰);失败=entry-error(AlertCircle err 色+err 底框,与 error 条同款)
   return (
     <div className={`entry ${failed ? 'entry-error' : 'entry-notice'} cmd-entry`} role="status" data-cmd={name} data-state={!done ? 'running' : failed ? 'failed' : 'done'}>
@@ -379,17 +379,17 @@ export const CommandEntryView = memo(function CommandEntryView({ entry }: { entr
 });
 
 export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, conn, sessionId, root, onOpError, onOpenWeb, onRunInTerminal, onOpenArtifacts, onFork, onOpenFile, onOpenDiff, onRestore, onOpenTurn, onTurnRestore, onOpenAgent, onOpenSession, sideChat, onOpenLeader }: { entry: ChatEntry; footerRun?: ChatEntry; conn?: Connection; sessionId?: string; root?: string; onOpError?: (err: unknown) => void; onOpenWeb?: (url: string) => void; onRunInTerminal?: (command: string) => void; onOpenArtifacts?: () => void; onFork?: (runKey: string) => void; onOpenFile?: (p: string) => void; onOpenDiff?: (path: string) => void; onRestore?: (path: string) => void; onOpenTurn?: (run: number, path: string) => void; onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>; onOpenAgent?: (label: string, agentTitle: string, task?: string) => void; onOpenSession?: (sessionId: string) => void; sideChat?: boolean; onOpenLeader?: (m: { from: string; text: string }) => void }): JSX.Element {
-  /* conn/sessionId/root/onOpError=轮末产物卡区(ArtifactsStrip,2026-11-12 spec §4)数据与动作面;
+  /* conn/sessionId/root/onOpError=轮末产物卡区(ArtifactsStrip,spec §4)数据与动作面;
    *  onOpenArtifacts=产物库页签入口(节头「全部产物 →」链接,App openArtifactsTab 下发;缺席不渲染链接) */
   const office = useUiMode() === 'office';
-  /** 改动卡条显隐(2026-11-17 用户裁定:普通态不显示,开发者模式缺省开) */
+  /** 改动卡条显隐(普通态不显示,开发者模式缺省开) */
   const changeCards = useChangeCards();
   const msg = agentMessageOf(entry);
-  /** 插入气泡(成员报告/send_message)不支持编辑(2026-11-19 用户裁定「插入会话去掉编辑能力和入口,
+  /** 插入气泡(成员报告/send_message)不支持编辑(「插入会话去掉编辑能力和入口,
    *  包括智能体团队的 send_message」):能力与入口一并撤除——气泡只读,复制保留 */
   const accent = noticeAccentOf(entry);
   const icon = accent !== null ? accent.icon : systemIconOf(entry);
-  /** 模型切换说明（2026-11-25 用户裁定与 fork 提示同档上边距）:notice 形态按文案单点识别 */
+  /** 模型切换说明（与 fork 提示同档上边距）:notice 形态按文案单点识别 */
   const modelSwitch = entry.kind === 'notice' && isModelSwitchNotice(entry.md);
   const { status: copied, copy: copyText } = useCopyFeedback();
   // G14.85:正文工作区文件链接化(工厂按 onOpenFile 装配;引用稳定仅 onOpenFile 变化时重建);
@@ -419,13 +419,13 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
   if (office && isOfficeHiddenNotice(entry.kind, entry.md)) return <></>;
   if (msg !== null) {
     // 与插入档用户胶囊同形(+发送人名可点;无编辑):限高折叠 + 下沿复制。
-    // from=leader(旧档 'lead' 显示归一,2026-11-08 用户裁定「清理残留 lead」):点击=定位主对话对应发送气泡
+    // from=leader(旧档 'lead' 显示归一):点击=定位主对话对应发送气泡
     const fromLeader = msg.from === 'leader' || msg.from === 'lead';
     const fromLabel = fromLeader ? 'leader' : msg.from;
     return (
       <div className="entry entry-user entry-user-insert agent-msg" data-from={fromLabel}>
         <div className="agent-msg-head">
-          {/* 成员互发图标=机器人（2026-11-26 用户裁定「从气泡图标改成机器人的图标」）：图标进可点元素
+          {/* 成员互发图标=机器人（「从气泡图标改成机器人的图标」）：图标进可点元素
               内部——与名称同 accent 色、同段下划线（用户裁定「图标灰度不一致」「蓝色下划线要包含图标」） */}
           {fromLeader && onOpenLeader !== undefined ? (
             <button
@@ -468,7 +468,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
       </div>
     );
   }
-  // 2026-11-06 用户裁定 P3:辅助会话与主会话绑定,不渲染「以上内容分叉自会话」fork 注记
+  // 辅助会话与主会话绑定,不渲染「以上内容分叉自会话」fork 注记
   if (sideChat === true && entry.kind === 'notice' && entry.md.startsWith('[fork-origin]')) return <></>;
   if (entry.kind === 'notice' && entry.md.startsWith('[fork-origin]')) {
     // fork 分割点(合成 notice 段行,daemon attach 按 upToLine 边界装载):文案即分割语义——
@@ -524,10 +524,10 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
           )}
         </div>
       </div>
-      {/* 2026-11-06 用户裁定 P2:辅助会话正文不渲染 fork/回退行 */}
-      {/* 辅助会话仅裁 fork 入口(2026-11-06 用户裁定「只让去掉 fork 入口」):复制/步数/tokens/时间照常 */}
-      {/* 改动条在正文与复制行之间(2026-11-11 用户裁定「正文后审查行放到复制按钮行上面,正文下面」) */}
-      {/* 轮末产物卡区(2026-11-12 spec §4):改动条之前;conn/sessionId 缺席面(子智能体转录/测试桩)不渲染 */}
+      {/* 辅助会话正文不渲染 fork/回退行 */}
+      {/* 辅助会话仅裁 fork 入口(「只让去掉 fork 入口」):复制/步数/tokens/时间照常 */}
+      {/* 改动条在正文与复制行之间(「正文后审查行放到复制按钮行上面,正文下面」) */}
+      {/* 轮末产物卡区(spec §4):改动条之前;conn/sessionId 缺席面(子智能体转录/测试桩)不渲染 */}
       {footerRun !== undefined && footerRun.stopped !== true && conn !== undefined && sessionId !== undefined && footerRun.artifacts !== undefined && footerRun.artifacts.length > 0 && (
         <ArtifactsStrip
           artifacts={footerRun.artifacts}
@@ -551,7 +551,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
           onTurnRestore={onTurnRestore}
         />
       )}
-      {/* 2026-11-16 用户裁定「意外出现暂停时,不显示复制分叉图标行」;2026-11-14 用户复裁定
+      {/* 「意外出现暂停时,不显示复制分叉图标行」;
           「正文中已停止状态不要显示 diff 产物等内容」:停态轮整组不渲——卡点行/改动条(RunChangesBar
           含 diff 撤销)/产物卡全退场,暂停画面只留正文与错误说明;续跑(激活唤醒)后 stopped 旗
           撤销,交付面自然回归 */}

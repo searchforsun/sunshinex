@@ -15,7 +15,7 @@ export interface GroupAskDock {
   /** 分页游标（D114 批1:集合缩小回写自愈） */
   askCur: number;
   setAskIdx: Dispatch<SetStateAction<number>>;
-  /** 弹窗实测高度（2026-11-28 十轮「ask 卡覆盖正文」让位,量不到=0） */
+  /** 弹窗实测高度（「ask 卡覆盖正文」让位,量不到=0） */
   askH: number;
   askDockRef: RefObject<HTMLDivElement | null>;
   askPicks: Record<string, AskPick>;
@@ -34,7 +34,7 @@ export function useGroupAskDock(opts: {
   const { conn, members, onError, onAskGone } = opts;
   /** ask 选项草稿（每 pid 独立,撤卡随删） */
   const [askPicks, setAskPicks] = useState<Record<string, AskPick>>({});
-  /** ask 弹窗高度（2026-11-28 十轮「ask 卡覆盖正文」）：实测高度回填滚动区底部内距,
+  /** ask 弹窗高度（「ask 卡覆盖正文」）：实测高度回填滚动区底部内距,
    *  正文不再被弹窗盖住（量不到=0,不改变原内距） */
   const [askH, setAskH] = useState(0);
   const askDockRef = useRef<HTMLDivElement | null>(null);
@@ -44,7 +44,7 @@ export function useGroupAskDock(opts: {
     [members],
   );
   const { setIdx: setAskIdx, cur: askCur } = useAskCursor(askItems.length); // D114 批1:游标+钳制单点(集合缩小回写自愈)
-  // ask 弹窗高度让位（2026-11-28 十轮）：挂载/内容变化即量高,滚区底部内距=基础+弹窗高
+  // ask 弹窗高度让位：挂载/内容变化即量高,滚区底部内距=基础+弹窗高
   useEffect(() => {
     const el = askDockRef.current;
     if (el === null) {

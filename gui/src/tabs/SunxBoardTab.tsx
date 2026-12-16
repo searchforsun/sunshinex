@@ -13,7 +13,7 @@ import { aggregateSunxCards, assembleSunxCards, sunxSectionsOf, sunxSnapOf, type
 
 /**
  * SUNX 总览页(sunx P2 Task 8,spec §17.3 裁定形态):单例 `sunxboard` 页签——应用级(不绑会话,
- * 欢迎页座同渲染)。顶部全局聚合条(运行中实例 n/进行中任务 n/等待确认 n,卡片数据前端推导;2026-11-16 用户裁定「在飞/待裁决」黑话换人话)+
+ * 欢迎页座同渲染)。顶部全局聚合条(运行中实例 n/进行中任务 n/等待确认 n,卡片数据前端推导;「在飞/待裁决」黑话换人话)+
  * 卡片网格(按工作区分节 R10):每实例卡=姓名+状态点+任务进度(进行中/完成计数)+最近活动一行+
  * 等待确认徽标;点卡片 onOpenInstance 上抛(attach 两步/openSession 归 App——spec「点卡片进实例」);
  * 「新建 Sunx」入口卡复用 NewSunxDialog(P1 组件,侧栏接线同款 props 形态)。
@@ -32,12 +32,12 @@ interface SunxBoardTabProps {
   readonly refreshNonce?: number;
   /** 进实例/建会话成功上抛(journalId=attachSunx 直寻址重开;sessionId=新建裸 openSession;App 注入) */
   readonly onOpenInstance?: (target: { journalId?: string; sessionId?: string; root: string }) => void;
-  /** 群隔离（2026-11-27 用户裁定）：群聊右栏面板只列本群成员；缺省=全局（存量页签）。 */
+  /** 群隔离：群聊右栏面板只列本群成员；缺省=全局（存量页签）。 */
   readonly groupId?: string;
 }
 
 /** 全量拉取编排:GET /sunx/sessions 单点→live 行双拉(任务账本 sessionTasks+快照 bumpSeq:false)
- *  →卡片;账本/快照任一失败该行降级(null)——不击穿整页。账本=后台任务页签同源(2026-11-16
+ *  →卡片;账本/快照任一失败该行降级(null)——不击穿整页。账本=后台任务页签同源(
  *  用户实测「数据不对」根修:委派投影缺后台任务终态,计数恒 0),快照出团队板任务+挂起段。
  *  groupId 在场=群隔离视图：只留该群、且只留未归档成员。 */
 async function loadBoard(conn: Connection, groupId?: string): Promise<{ cards: SunxCard[] }> {
@@ -52,7 +52,7 @@ async function loadBoard(conn: Connection, groupId?: string): Promise<{ cards: S
     rows
       .filter((x): x is typeof x & { liveSessionId: string } => x.kind === SESSION_KIND_SUNX && x.liveSessionId !== undefined)
       .map(async (x) => {
-        const liveId = x.liveSessionId; // 谓词收窄(2026-11-16 技术债补审 I3:替两处 as string)
+        const liveId = x.liveSessionId; // 谓词收窄(技术债补审 I3:替两处 as string)
         const [ledger, snap] = await Promise.all([
           conn.sessionTasks(liveId).catch(() => []), // 账本(后台任务同源;失败=空账本降级)
           conn.sessionSnapshot(liveId, undefined, { bumpSeq: false }).catch(() => null), // 只读通道:防抬 seq 基线;失败该行降级
@@ -104,7 +104,7 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
       <div className="insight-bar">
         {/* 顶部全局聚合条(spec §17.3):卡片数据前端推导,零新增后端 */}
         <span className="sx-sunxboard-stats" role="status" aria-label="sunx board aggregate">
-          {/* 状态词汇/图标对齐既有体系(2026-11-16 用户裁定):.tb-status-dot 家族=智能体团队板
+          {/* 状态词汇/图标对齐既有体系:.tb-status-dot 家族=智能体团队板
               同件同尺寸(6px 态点/12px running 转动环);等待确认=CircleHelp(侧栏会话行同件);
               零计数 chip 不显(聚合条降噪) */}
           <span className="sx-sunxboard-stat">
@@ -153,7 +153,7 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {cards !== null && cards.length === 0 && (
         <div className="board-empty-state" role="status">
-          {/* 空态名片标(2026-11-17 用户裁定):与 Sunx 欢迎面同标同语速 */}
+          {/* 空态名片标:与 Sunx 欢迎面同标同语速 */}
           <SunxMark size={64} className="sx-sunxboard-mark" />
           <p className="board-empty-title">{t('No Sunx instances yet', '还没有 Sunx 实例')}</p>
           <p className="board-empty-hint">{t('Sunx instances you create will appear here.', '创建的 Sunx 实例会显示在这里。')}</p>
@@ -166,7 +166,7 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
           <div className="sx-sunxboard-grid">
             {sec.cards.map((c) => {
               const badge = c.awaitingKnown ? c.awaiting > 0 : c.awaitingRow; // 快照缺席退行级 awaitingRow(徽标无数)
-              // 任务五态 chips(2026-11-16 用户裁定:图标/大小=团队板 .tb-status-dot 同件;词汇对齐
+              // 任务五态 chips(图标/大小=团队板 .tb-status-dot 同件;词汇对齐
               // 后台任务语义:stopped=已取消;零计数不显)
               const chips: Array<{ cls: string; label: string; n: number }> = [
                 { cls: 'task-status-running', label: t('Active', '进行中'), n: c.tasks.running },

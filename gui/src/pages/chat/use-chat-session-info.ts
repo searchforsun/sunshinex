@@ -13,7 +13,7 @@ export function useChatSessionInfo(deps: {
   readonly conn: Connection;
   readonly sessionId: string;
   readonly chat: ChatState;
-  /** 前台座门(2026-11-18 多会话卡顿轮):隐藏驻留座停 4s 上下文轮询/收尾刷新——隐藏席
+  /** 前台座门(多会话卡顿根修):隐藏驻留座停 4s 上下文轮询/收尾刷新——隐藏席
    *  status 冻在离开时值,「运行中」会无限轮询;切回 active 翻转自动补一次(见 refreshCtx 依赖) */
   readonly active?: boolean;
 }): {
@@ -27,7 +27,7 @@ export function useChatSessionInfo(deps: {
   const [modelInfo, setModelInfo] = useState<SessionModelInfo | null>(null);
   const cfgTicks = useConfigChanged(conn);
 /** 模型 pill 数据源(G10-C4):挂载即拉(choices 空=不可切,钮隐藏);settings/providers 变更帧到来重拉——
- *  daemon 收帧前已热重载模型层,不重拉则药丸停在旧态(2026-11-09「欢迎页有模型、会话页默认模型」) */
+ *  daemon 收帧前已热重载模型层,不重拉则药丸停在旧态(「欢迎页有模型、会话页默认模型」) */
 useEffect(() => {
   conn.sessionModel(sessionId).then(
     (info) => setModelInfo(info),

@@ -75,7 +75,7 @@ export type PendingCard =
  *  （Chat.test 播种/挂起卡/事件组为锚）。 */
 export function useSessionEvents(deps: {
   conn: Connection;
-  /** 前台态(2026-11-18 热切换 keep-alive):false=隐藏的驻留会话——不注册 sink、不播种;变 true
+  /** 前台态(热切换 keep-alive):false=隐藏的驻留会话——不注册 sink、不播种;变 true
    *  时(切回)才注册并轻量重播种(seedSig 同判免整替,零重渲) */
   active?: boolean;
   sessionId: string;
@@ -93,23 +93,23 @@ export function useSessionEvents(deps: {
   onTodos?: (todos: TodoItem[]) => void;
   /** G14.154 辅助对话首问:挂载即把携带的选区引用落输入框(仅一次) */
   initialInsert?: string;
-  /** 注入消费回调(2026-11-07 用户实测「重启后每个辅助会话都多一枚片段」根修):insert 参数
+  /** 注入消费回调(「重启后每个辅助会话都多一枚片段」根修):insert 参数
    *  持久化于页签档,消费后即清页签档(置空串),否则每次挂载/重启重放=删了又现 */
   onInsertConsumed?: () => void;
   setInput: Dispatch<SetStateAction<string>>;
   /** 队列面(reseed 回显 snapshot.queued;P5 起 queue 帧实时推) */
   setQueued: Dispatch<SetStateAction<Array<{ seq: number; text: string }>>>;
-  /** 队列暂停态播种（2026-11-23 用户裁定「中断同时暂停队列」）：快照 queuePaused 回填;
+  /** 队列暂停态播种（「中断同时暂停队列」）：快照 queuePaused 回填;
    *  可缺省（side-chat 等无暂停面板的调用方零破坏） */
   setQueuePaused?: Dispatch<SetStateAction<boolean>>;
   /** 会话 pill(snapshot 回显面) */
   setSessMode: Dispatch<SetStateAction<'read-only' | 'acceptEdits' | 'full-access' | 'plan'>>;
   setSessEffort: Dispatch<SetStateAction<string | undefined>>;
-  /** 归档态播种(2026-10-21:snapshot.archived 回填——顶栏归档钮/徽标三态;旧 daemon 无字段=未归档面) */
+  /** 归档态播种:snapshot.archived 回填——顶栏归档钮/徽标三态;旧 daemon 无字段=未归档面) */
   setArchived: Dispatch<SetStateAction<boolean>>;
   /** G14.213 欢迎页接力取用(ref 跳板,声明在 Chat、赋值随 submitText 定义) */
   submitTextRef: MutableRefObject<(text: string, images?: string[]) => Promise<void>>;
-  /** 命令乐观回显登记面(2026-11-29「同步命令先显气泡再出结果」):提交侧派发即登记,
+  /** 命令乐观回显登记面(「同步命令先显气泡再出结果」):提交侧派发即登记,
    *  重播种快照缺该 user 行时补显本地回显条(行已在=journal 已落,清登记)——快照缺行时
    *  不补则 900ms 对账 reseed 会把乐观气泡冲掉(命令在途窗) */
   pendingCmdEchoRef?: MutableRefObject<{ sessionId: string; text: string; ts: number } | null>;
@@ -124,7 +124,7 @@ export function useSessionEvents(deps: {
   sendAsk: (pid: string, answer: GuiAskAnswer) => void;
   /** 阶段三 plan-arm 裁决回执(approval/ask 同口径:成功移卡,失败 404 也移) */
   sendPlanApproval: (pid: string, decision: GuiPlanDecision) => void;
-  /** 命令回显对账(2026-11-24「发送命令看不到,切换后才看到」):提交侧命令派发成功后调用,
+  /** 命令回显对账(「发送命令看不到,切换后才看到」):提交侧命令派发成功后调用,
    *  ~900ms 后轻量 reseed 补齐可能丢帧的命令行(帧已到=seedSig 判同零成本) */
   nudgeEcho: () => void;
 } {
@@ -156,7 +156,7 @@ export function useSessionEvents(deps: {
   const [seeding, setSeeding] = useState(true);
   /** seeding 的同步镜像:sink.on 闭包经 ref 读(状态更新异步,事件路径须即时判) */
   const seedingRef = useRef(true);
-  /** live 帧按 wire seq 有界去重(2026-12-09 用户实测「重启后首个会话发消息,工具行先于运行中行」):
+  /** live 帧按 wire seq 有界去重(「重启后首个会话发消息,工具行先于运行中行」):
    *  WS 重连时 daemon 环形缓冲补发(连接建立即逐会话补发)+在途帧交错重放,重放的 model-start/
    *  token 等帧原样再应用=结构行重复/错位(运行行落工具行后)。FIFO 帽同 SEEN_PIDS 纪律;reset
    *  (连接重开=可能换 daemon 纪元,seq 从头计数)即清表——播种门(lastSeq)管补发窗,本表管重复帧 */
@@ -177,7 +177,7 @@ export function useSessionEvents(deps: {
   };
   /** 种子在途窗到达的本会话帧缓冲(reseed 清空重来;unmount 随组件销毁) */
   const pendingRef = useRef<Array<{ e: SessionEvent; seq: number }>>([]);
-  /** 流式转录帧合并(2026-11-19 长会话滑动轮):每个 token 一次 setChat 会把增长中的整段
+  /** 流式转录帧合并:每个 token 一次 setChat 会把增长中的整段
    *  markdown 解析/重渲一遍——会话越长、回答越长,边滚边流越卡(用户实测「轮次越长滑动越卡」)。
    *  同一次事件循环窗口内的帧合并成一次 reduce+render(32ms≈30fps);done/error 立即冲刷保终态,
    *  播种窗内仍走 pendingRef；滚动/打字期间主线程可让出。 */
@@ -204,7 +204,7 @@ export function useSessionEvents(deps: {
   const seedGenRef = useRef(0);
   /** G5 idle 清卡:前次 status 记账(ref 免 effect 重复触发)——仅 running→idle 转换清卡 */
   const prevStatusRef = useRef<ChatState['status'] | null>(null);
-  /** chat 态镜像(2026-11-16 流畅轮):reseed 是 useCallback 固定闭包,读不到渲染期 deps.chat——
+  /** chat 态镜像:reseed 是 useCallback 固定闭包,读不到渲染期 deps.chat——
    *  缓存转录判定(chatMem 直渲态)经 ref 取现值 */
   const chatStateRef = useRef(deps.chat);
   chatStateRef.current = deps.chat;
@@ -225,14 +225,14 @@ export function useSessionEvents(deps: {
   const removeCard = useCallback((pid: string): void => {
     setCards((cs) => cs.filter((c) => c.pid !== pid));
   }, []);
-  /** plan 审批卡单槽（2026-11-03 修订）：新 plan-approval 帧先清同 kind 旧卡再挂——修订轮/重新规划
+  /** plan 审批卡单槽：新 plan-approval 帧先清同 kind 旧卡再挂——修订轮/重新规划
    *  换 pid 新卡到达时 daemon 挂起表旧行已删,但 wire 无「挂起撤下」帧,本地不清会叠两张旧新卡;
    *  reseed 重建同走此口（快照 pending 段是唯一权威,同槽覆盖） */
   const addPlanCard = useCallback((card: PendingCard): void => {
     setCards((cs) => [...cs.filter((c) => c.kind !== 'plan-approval' && c.pid !== card.pid), card]);
   }, []);
 
-  /** 轮收束对账(2026-12-09 用户实测「运行中行卡内容中间,重进会话才归位」):WS 帧偶发未达是既有
+  /** 轮收束对账(「运行中行卡内容中间,重进会话才归位」):WS 帧偶发未达是既有
    *  已知瞬态(命令回显对账同族——「失败窗与座切换/重启邻域重合」),结构帧(run-open 等)丢一帧
    *  即 live 内核缺轮首条目,后续条目按到达序挂错窗口,错序一直留到手动重进(全量 reseed)才对齐。
    *  done/error 落账后 ~1.2s 拉尾窗快照(bumpSeq:false 不抬 seq 门——回执落定 executor 同拍恢复,
@@ -247,7 +247,7 @@ export function useSessionEvents(deps: {
    *  过滤缓冲(seq ≤ snapshot.lastSeq 丢)依序补投 + G7 挂起卡重建(snapshot.pending 逐项——
    *  连接层 pid 去重拦了 daemon 重发帧,快照是重连/刷新后卡内容的唯一来源;addCard pid 防重,实时
    *  挂起帧已挂的卡不重挂);失败倒 error 条不静默。
-   *  2026-11-16 流畅轮(切会话不卡,缓存转录零浪费):挂载时 Chat 已从 chatMem 缓存直渲
+   *  流畅性(切会话不卡,缓存转录零浪费):挂载时 Chat 已从 chatMem 缓存直渲
    *  (seedGen>0 且有条目)——reseed 不先落空态(白屏等快照往返后全量重渲=「已在内存还要重来」);
    *  快照落定按 seedSig 判同,同档免整替(setChat 不调,缓存态原样——零重渲零重解析;prepend 过的
    *  更早历史与滚动位一并保住),异档/有缓冲重放才换新。快照失败也不再清缓存(错误条追加在
@@ -278,23 +278,23 @@ export function useSessionEvents(deps: {
         setQueuePaused?.(snap.queuePaused === true);
         if (typeof snap.mode === 'string') setSessMode(snap.mode as 'read-only' | 'acceptEdits' | 'full-access' | 'plan');
         setSessEffort(snap.effort);
-        setArchived(snap.archived === true); // 2026-10-21 归档态播种(sessMode 同链;缺字段=未归档面)
+        setArchived(snap.archived === true); // 归档态播种(sessMode 同链;缺字段=未归档面)
         // P10:status 读内核游标(seed 内派生),快照 status 字段不再入参
         let next = seedChatFromSnapshot(snap.messages, {
           openRun: snap.openRun ?? -1,
           openSeg: snap.openSeg ?? -1,
         });
-        // 辅助对话(freshView)种子照常落屏(2026-11-06 用户实测「辅助会话持久化和加载还是有问题」):
+        // 辅助对话(freshView)种子照常落屏(「辅助会话持久化和加载还是有问题」):
         // side fork 档零转录行(主对话上下文只在模型侧,daemon pruneSideForkArchive 裁剪),种子里只有
         // 辅助对话自身的往来——旧「种子清零」在重启/重开恢复时把自身记录也清空=加载后空白
         if (snap.hasMore !== undefined) {
-          // 2026-10-26 三期历史链:尾窗播种(服务端缺省 200)元数据入态——后台加载链(下方 effect)消费
+          // 三期历史链:尾窗播种(服务端缺省 200)元数据入态——后台加载链(下方 effect)消费
           next = { ...next, history: { total: snap.total ?? snap.messages.length, oldestSeq: snap.oldestSeq ?? 0, hasMore: snap.hasMore === true, complete: snap.hasMore !== true } };
         }
-        // 2026-11-18 中断轮显示修复:非运行态快照里无 endedTs 的 run=重启被杀的中断轮——标停止
+        // 中断轮显示修复:非运行态快照里无 endedTs 的 run=重启被杀的中断轮——标停止
         // (运行条显「已停止」、轮尾复制/分叉行按 stopped 退场);在途轮(status running)不标
         if (snap.status !== 'running') next = markDanglingRunsStopped(next);
-        // 命令乐观回显存续(2026-11-29 用户裁定「同步命令先显气泡再出结果」):快照含该行=
+        // 命令乐观回显存续(「同步命令先显气泡再出结果」):快照含该行=
         // journal 已落(user 行在命令起点即入档),清登记走快照真身;快照缺行=同步命令在途
         // (journal user 行完成时才落)——补显本地回显条,否则 900ms 对账 reseed 会把乐观气泡
         // 冲掉(在途窗内用户再以为卡了)。skip 判同分支(缓存保留)不动:缓存本就含乐观条
@@ -341,7 +341,7 @@ export function useSessionEvents(deps: {
           // 清单走命令通道,skills/普通文本照文本提交——此前裸 sessionSubmit,/命令全成纯文本
           // 外层吞错属良性:submitText 内部已倒 error 条(失败可见),此处仅吸收 rejection 形态
           // 编辑重发时源气泡已随回退消失,提交失败把文本落回输入框(错误条已由 submitText 落)
-          // WS 开门再发(2026-11-28 抖动根修):接力提交早于 WS 握手完成时,daemon 广播帧只达
+          // WS 开门再发(抖动根修):接力提交早于 WS 握手完成时,daemon 广播帧只达
           // 已连接客户端(事件帧不排队)——run/token 帧永久丢失,GUI 停在等待待态空转;composer
           // 同款 connState 门,接力补齐。开门超时(false)=目标落回输入框可见化——静默丢弃即
           // 接力目标无声消失(D30 口径);不选「超时照发」:WS 持续未开时 HTTP 提交可成而帧丢失,
@@ -361,7 +361,7 @@ export function useSessionEvents(deps: {
           else if (row.kind === 'ask') addCard({ kind: 'ask', pid: row.pid, req: (row.req ?? {}) as GuiAskReq });
           else if (row.kind === 'plan-approval') addPlanCard({ kind: 'plan-approval', pid: row.pid, req: (row.req ?? { doc: '', items: [] }) as GuiPlanApprovalReq });
         }
-        // 反向裁剪（2026-11-28 十一轮「第二个或者多个的 ask_question 没有关掉」）：快照挂起表是唯一
+        // 反向裁剪（「第二个或者多个的 ask_question 没有关掉」）：快照挂起表是唯一
         // 权威——本地存在但快照已无的卡（别处已答：群页 dock / IM 回执 / 命令面）在此收口；只增不删
         // 会让旧 ask 永久占着 dock。宽限 2s：reseed 起点前同一瞬间新建的卡可能是「实时帧先于快照」
         // 的在途竞态（App.test G4 不变式），保留待下次权威快照再裁。
@@ -409,7 +409,7 @@ export function useSessionEvents(deps: {
     }, 1200);
   }, [conn, sessionId, reseed]);
 
-  /** 命令回显对账(2026-11-24 用户实测「发 / 命令看不到,切换后才看到」):命令行经 daemon pump
+  /** 命令回显对账(「发 / 命令看不到,切换后才看到」):命令行经 daemon pump
    *  广播,WS 帧偶发未达/未路由(瞬态——直调与键入实测 171-179ms 实时上屏;失败窗与座切换/重启
    *  邻域重合)时只落账不上屏,要手动切换(=重播种)才可见。命令派发成功后 ~900ms 对账。
    *  4B-2 瘦身(不再无条件 tail=2000 全量重播种):
@@ -448,9 +448,9 @@ export function useSessionEvents(deps: {
     if (echoTimerRef.current !== null) clearTimeout(echoTimerRef.current);
   }, []);
 
-  /** G4 回执收口单点(2026-10-27 技术债轮 G8:approval/ask/plan 三通道同构块收敛):寻址用帧顶层
+  /** G4 回执收口单点(技术债 G8:approval/ask/plan 三通道同构块收敛):寻址用帧顶层
    *  pid(T1 契约);成功移卡,失败(404 已决等)也移——不悬挂。失败面不再倒 error 条:挂起生命周期
-   *  以 daemon 挂起表为准,本地卡只是其投影。移卡即派 sx-pending-settled(2026-10-31:App 监听
+   *  以 daemon 挂起表为准,本地卡只是其投影。移卡即派 sx-pending-settled(App 监听
    *  bump recentVersion 重拉侧栏会话行——awaiting「?」标注解除跟手) */
   const settle = useCallback(
     (p: Promise<unknown>, pid: string): void => {
@@ -485,7 +485,7 @@ export function useSessionEvents(deps: {
       const reply = conn.replyPlanApproval(pid, decision);
       settle(reply, pid);
       if (decision.approved) {
-        // 批准=落所选档(可写域=维持当前档)——pill 即时跟档(2026-11-04 实测:批准后 pill 停留
+        // 批准=落所选档(可写域=维持当前档)——pill 即时跟档(批准后 pill 停留
         // 「计划模式」直到下次快照才翻)。回执落定后拉快照做 mode-only 轻同步(零投影重置——
         // 重播种会闪全文;模式漂移只在批准此刻发生,其余 pill 同步面不动)
         reply
@@ -503,10 +503,10 @@ export function useSessionEvents(deps: {
   );
 
   useEffect(() => {
-    // 2026-11-18 keep-alive:隐藏驻留会话不注册 sink、不播种(切回=显示切换,DOM/滚动位/刻度条
+    // keep-alive:隐藏驻留会话不注册 sink、不播种(切回=显示切换,DOM/滚动位/刻度条
     // 原样);active 翻 true 时本 effect 重跑→注册+重播种(sig 同判免整替,本地态不重建)
     if (!active) return;
-    // G14.154 辅助对话首问:挂载注入即落输入框(仅一次;2026-11-07 用户裁定「肯定是追加」——
+    // G14.154 辅助对话首问:挂载注入即落输入框(仅一次;「肯定是追加」——
     // 运行中会话再收圈选也应接续既有输入,改追加接续,整替撤)
     if (initialInsert !== undefined && initialInsert !== '') {
       setInput((prev) => (prev.trim() === '' ? `${initialInsert} ` : `${prev.replace(/\s+$/, '')} ${initialInsert} `));
@@ -514,7 +514,7 @@ export function useSessionEvents(deps: {
     }
     const sink: ChatSink = {
       on: (e, seq) => {
-        // 挂起卡外部回执收口(2026-11-23 用户裁定「回答ask后没有关闭ask弹窗」):notice 携 pid=
+        // 挂起卡外部回执收口(「回答ask后没有关闭ask弹窗」):notice 携 pid=
         // daemon 侧该挂起已被**别处**(IM 通道回执/命令面)消费——本地卡随帧移除,双侧应答都收口
         if (e.type === 'notice' && typeof e.payload?.pid === 'string' && e.payload.pid !== '') {
           removeCard(e.payload.pid);
@@ -549,7 +549,7 @@ export function useSessionEvents(deps: {
                 .filter((o) => o !== null && typeof o === 'object')
                 .map((o) => o as { seq?: unknown; text?: unknown; images?: unknown })
                 .filter((o) => typeof o.text === 'string' && typeof o.seq === 'number')
-                // images 随行透传(2026-10-26 图片附件):队列行小图与「放回输入框」回填数据源
+                // images 随行透传(图片附件):队列行小图与「放回输入框」回填数据源
                 .map((o) => ({
                   seq: o.seq as number,
                   text: o.text as string,
@@ -626,7 +626,7 @@ export function useSessionEvents(deps: {
     };
   }, [sinkRef, reseed, addCard, active, flushStream, scheduleTailAudit]);
 
-  /** 2026-10-26 三期历史链(先上车再补票):尾窗播种落定即自动分段补更老——一页一 effect 轮
+  /** 三期历史链(先上车再补票):尾窗播种落定即自动分段补更老——一页一 effect 轮
    *  (页成 history 换新重触发),失败退避三试置 failed(指示器可点重试重启);Chat 按 sessionId
    *  重挂=切走即暂停,切回断点续跑;辅助对话自身记录照常落屏/照常补页 */
   useEffect(() => {
@@ -651,7 +651,7 @@ export function useSessionEvents(deps: {
   }, [deps.chat.history, conn, sessionId]);
 
   /** G5 idle 清卡:status 经 running→idle 转换(run 收束——daemon 已对本 run 挂起 deny 回填)
-   *  时清 approval/ask 卡;**plan-approval 卡保留**（2026-11-03 交稿协议）：planFlow 恰是「停在卡上、
+   *  时清 approval/ask 卡;**plan-approval 卡保留**（交稿协议）：planFlow 恰是「停在卡上、
    *  run 已收束、挂起行存活」的形态——exit_plan 交稿帧先于 run-close 事件到达时,本效应的无差别清空
    *  会把刚渲染的确认卡抹掉(实测桌面端「交稿后不弹确认卡」根因)。中断路径不受影响:denyPlanPendings
    *  回填后 pending 行已删,daemon 侧本就不该再有卡。reseed 落定的 idle 快照走 prev=null 豁免

@@ -24,7 +24,7 @@ async function loadEditors(conn: Connection): Promise<Array<{ id: string; name: 
   return editorsPromise;
 }
 
-/** 「打开 ▾」统一动作钮(2026-11-14 用户裁定「所有的都是同一 打开 ▾」):主钮=该类产物的主动作
+/** 「打开 ▾」统一动作钮(「所有的都是同一 打开 ▾」):主钮=该类产物的主动作
  *  (file=侧栏预览/url=右栏 Web 页签/command=开终端页签写入声明命令,无接线时兜底复制),caret=选项
  *  菜单;菜单项点击=立即执行。useEditors=true(file 类)=菜单由 /app/editors 实装清单+系统默认装配
  *  (原生图标+反误触缺省);否则用调用方 items(url=系统浏览器/command=复制命令)。主钮文案统一「打开」,
@@ -37,8 +37,7 @@ export function OpenSplit({ conn, onOpError, useEditors = false, label, onOpenDe
   /** 远程工作区根(Task 14,spec §9):true=file 类产物不装配本地编辑器下拉(daemon editors 直调
    *  对远程根 400 拒[T10 面],前端隐藏=双保险);主钮=应用内预览不受影响 */
   remoteRoot?: boolean;
-  /** 纵向开向:默认 below+视口放不下自动翻上(SessionRowMenu 承接;2026-11-14 用户裁定
-   *  「默认下边,下边不能展示,翻到上边」,撤恒 above) */
+  /** 纵向开向:默认 below+视口放不下自动翻上(SessionRowMenu 承接;「默认下边,下边不能展示,翻到上边」,撤恒 above) */
   placement?: 'below' | 'above';
   label?: string;
   onOpenDefault: () => void;
@@ -80,7 +79,7 @@ export function OpenSplit({ conn, onOpError, useEditors = false, label, onOpenDe
     ensureEditors();
     const b = anchor.getBoundingClientRect();
     // y=锚底(fixed 缝由 SessionRowMenu 渲染侧加);anchorTop=锚顶(above 渲染底缝基准——
-    // 2026-11-15 用户裁定「翻到打开上面,不是覆盖打开」:翻转后菜单底缘贴锚顶上方,不遮打开钮)
+    // 「翻到打开上面,不是覆盖打开」:翻转后菜单底缘贴锚顶上方,不遮打开钮)
     setMenu({ x: b.right, y: b.bottom, anchorTop: b.top });
   };
 

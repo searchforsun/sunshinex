@@ -30,7 +30,7 @@ export function TitleMetaCard(props: {
   readonly onLeave: () => void;
 }): JSX.Element {
   const m = props.meta;
-  // 固定宽 280(2026-12-10 用户裁定「应该固定宽度,应用放不下时才缩窄」——侧栏悬浮卡同口径
+  // 固定宽 280(「应该固定宽度,应用放不下时才缩窄」——侧栏悬浮卡同口径
   // Math.max(120, min(280, 可用宽))):锚在标题左缘、向右铺,可用宽=视口−锚 x 坐标−右留白;
   // 窗口窄到放不下才等比缩,下限 120
   const z = zoomScale();

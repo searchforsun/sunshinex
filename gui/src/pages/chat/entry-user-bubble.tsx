@@ -29,7 +29,7 @@ import { SunxIcon } from '../../sunx-icon';
 
 /** 用户条目(Codex 形,G9 spec §3.1):右对齐胶囊(前景 5%/8% 底)+ 下方 hover 浮现复制钮;
  *  G11 §7 增编辑卡:hover 浮现 Edit 钮,点击气泡原位变 composer 同款浮卡(textarea 预填原文——user md 裸文,P11
- *  原文+取消/发送)。发送(2026-11-05):配了 rewindOps=二次确认弹窗后回退到此条并重发;未配(辅助对话/
+ *  原文+取消/发送)。发送:配了 rewindOps=二次确认弹窗后回退到此条并重发;未配(辅助对话/
  *  测试桩)经 onSend 追加发送。成功才关卡(失败保卡保草稿,spec §9),Esc 取消回气泡。md 的 `> ` 引用形态在胶囊内平铺(CSS 收平)。
  *  复制失败(权限等)钮 1.5s 示「未复制」tertiary 态,不弹错。memo 同 ChatEntryView——流式帧
  *  只重渲染流式条(未包 memo 时每帧带动 user 条 md 重渲染,计数回归被击穿);onSend 由调用面
@@ -39,30 +39,30 @@ interface UserEntryOpts {
   onOpenFile?: (p: string) => void;
   /** §7 编辑卡发送回调(=Chat.submitText,Promise:void:resolve 关卡,reject 保卡保草稿——
    *  spec §9 提交失败草稿不丢):未配不渲染 Edit 钮(测试桩免配);images=随行图片附件
-   *  (2026-10-26 图片功能:编辑卡预填原条图片,重发随行) */
+   *  (图片功能:编辑卡预填原条图片,重发随行) */
   onSend?: (text: string, images?: string[]) => Promise<void>;
   /** 回退操作面(主对话配;在场时编辑发送=二次确认弹窗后回退到此条并重发) */
   rewindOps?: RewindOps;
   /** 编辑卡输入环境(@短写记账表与 sessionId——EditComposer 与宿主发送链共享) */
   composerEnv?: ComposerEnv;
-  /** 气泡缩略图点击开查看浮层(2026-10-26 图片功能;未配=缩略图不可点) */
+  /** 气泡缩略图点击开查看浮层(图片功能;未配=缩略图不可点) */
   onOpenImage?: (src: string) => void;
-  /** 跨 Sunx 消息来源行点击跳转(2026-11-26):发送方 journalId → attachSunx 打开该实例;
+  /** 跨 Sunx 消息来源行点击跳转:发送方 journalId → attachSunx 打开该实例;
    *  runSeq=发送方发送轮次锚 → 打开后滚到该轮(用户二轮裁定「定位到对应发送气泡的轮次中」);
    *  未配=归因行只读不跳(测试桩/旁路面免配) */
   onOpenSunx?: (journalId: string, runSeq?: number) => void;
 }
 
-/** 跨 Sunx 注入前缀剥显（2026-11-26 用户裁定「前缀加上 fromSunx」「提示添加到这里」）：md 落档/
+/** 跨 Sunx 注入前缀剥显（「前缀加上 fromSunx」「提示添加到这里」）：md 落档/
  *  模型面保留前缀+回答提示行（链观察即来源与回信说明），气泡显示两者同剥——归因走 fromSunx
  *  字段单独渲染（Sunx 图标+名称行）。形=daemon 投递单点：
  *  `[fromSunx: <name> (<journalId>)] <text>\n\n(From another Sunx, not from the user. Reply to that Sunx with send_sunx_messages, to="<id>".)` */
 const FROM_SUNX_PREFIX = /^\[fromSunx: [^\]\n]*\] ?/;
 const FROM_SUNX_HINT = /\n+\(From another Sunx, not from the user\. Reply to that Sunx with send_sunx_messages[^)]*\)\s*$/;
 
-/** 用户气泡图片条(2026-10-26 图片功能):文本上方横排缩略图(截图口径——图上文下);
+/** 用户气泡图片条(图片功能):文本上方横排缩略图(截图口径——图上文下);
  *  点击开 lightbox(缩放/复制/下载)。空图不渲染 */
-/** 图片占位标识(2026-10-31 用户裁定「无法渲染(原始图片删除了)也要渲染占位的图片标识」):
+/** 图片占位标识(「无法渲染(原始图片删除了)也要渲染占位的图片标识」):
  *  引用解析失败面——图标+文件名,不显破图;布局随缩略图位(.user-img-strip/.tool-images 通用) */
 export function ImageMissing({ name, size = 96 }: { name: string; size?: number }): JSX.Element {
   // 默认 96×96=用户气泡缩略图同尺寸(app.css .user-img-strip img 口径);工具行可传小档
@@ -82,7 +82,7 @@ ${name}`}
 }
 
 function UserImageStrip({ conn, root, images, onOpen }: { conn?: Connection | null; root?: string; images: readonly string[]; onOpen?: (src: string) => void }): JSX.Element | null {
-  const resolved = useResolvedImages(conn ?? null, root, images); // 本地地址 → dataURL;失败=null 占位(2026-10-31 裁定)
+  const resolved = useResolvedImages(conn ?? null, root, images); // 本地地址 → dataURL;失败=null 占位
   if (images.length === 0) return null;
   return (
     <div className="user-img-strip">
@@ -94,7 +94,7 @@ function UserImageStrip({ conn, root, images, onOpen }: { conn?: Connection | nu
           key={`${i}:${src.slice(-24)}`}
           src={resolved[i] || src}
           alt={`${t('Attached image', '附件图片')} ${i + 1}`}
-          /* 2026-10-26 懒加载+异步解码(大截图首滚入视口的主线程解码冻结)——边框/圆角统一在
+          /* 懒加载+异步解码(大截图首滚入视口的主线程解码冻结)——边框/圆角统一在
              app.css .user-img-strip img(明暗主题自适应 color-mix,气泡/输入框/编辑卡同源) */
           loading="lazy"
           decoding="async"
@@ -106,11 +106,11 @@ function UserImageStrip({ conn, root, images, onOpen }: { conn?: Connection | nu
     </div>
   );
 }
-/** 用户气泡限高(2026-11-09 用户裁定):内容超 BUBBLE_MAX_HEIGHT(168;详情块另用 DETAIL_MAX_HEIGHT 320)时
+/** 用户气泡限高:内容超 BUBBLE_MAX_HEIGHT(168;详情块另用 DETAIL_MAX_HEIGHT 320)时
  *  气泡内正文限高+纵向滚动条,气泡底部居中 V;展开=完整高度、滚动条消失,底部 ^ 收回;复制归各页自有动作行。
  *  量测走 useLayoutEffect+ResizeObserver:队友消息/子智能体任务带首帧常在 flex 未定宽时
  *  scrollHeight 偏小(一次 useEffect 钉死不折),布局收敛后须再量 */
-export function CollapsibleBubble({ text, render, header, maxHeight = BUBBLE_MAX_HEIGHT }: { text: string; render: (md: string) => ReactNode; /** 群聊引用区固定槽（2026-11-28 六轮「引用区开辟固定区域,不是浮层」）：渲染在滚动区外、气泡顶缘,弧度随泡 */ header?: ReactNode; /** 群聊 Sunx 消息沿用同件但放高到 480（缺省=会话用户气泡 168） */ maxHeight?: number }): JSX.Element {
+export function CollapsibleBubble({ text, render, header, maxHeight = BUBBLE_MAX_HEIGHT }: { text: string; render: (md: string) => ReactNode; /** 群聊引用区固定槽（「引用区开辟固定区域,不是浮层」）：渲染在滚动区外、气泡顶缘,弧度随泡 */ header?: ReactNode; /** 群聊 Sunx 消息沿用同件但放高到 480（缺省=会话用户气泡 168） */ maxHeight?: number }): JSX.Element {
   const [open, setOpen] = useState(false);
   const [clamped, setClamped] = useState(false);
   const innerRef = useRef<HTMLDivElement | null>(null);
@@ -149,7 +149,7 @@ export function CollapsibleBubble({ text, render, header, maxHeight = BUBBLE_MAX
 }
 
 /** 通道群聊来源前缀（router ⑫ 注入英文单语 `[From 名字 (用户id)]: <正文>`;历史中文形态一并
- *  容忍）→ {from,userId?,text}：气泡上方显示「平台图标 + 发送者名」（2026-11-25 用户裁定
+ *  容忍）→ {from,userId?,text}：气泡上方显示「平台图标 + 发送者名」（
  *  「不用显示成蓝色,不可跳转;hover 显示用户 id,右侧复制按钮」）;单聊不注入前缀=null */
 function channelFromOf(md: string): { from: string; userId?: string; text: string } | null {
   const head = /^\s*\[(?:From|来自)\s+([\s\S]*?)\]\s*[:：]\s*/.exec(md);
@@ -166,7 +166,7 @@ function channelFromOf(md: string): { from: string; userId?: string; text: strin
   return { from, ...(userId !== undefined ? { userId } : {}), text: md.slice(head[0].length) };
 }
 
-/** 通道群聊来源行（2026-11-25 用户裁定）：名称行常态；悬停弹小面板显用户 id + 右侧复制按钮
+/** 通道群聊来源行：名称行常态；悬停弹小面板显用户 id + 右侧复制按钮
  *  （useCopyFeedback 点击反馈 √）；不可跳转，名称不蓝色 */
 function ChannelFromBadge({ from, userId, platform }: { from: string; userId?: string; platform?: string }): JSX.Element {
   const meta = platformMeta(platform);
@@ -202,16 +202,16 @@ function ChannelFromBadge({ from, userId, platform }: { from: string; userId?: s
   );
 }
 
-export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend, rewindOps, composerEnv, onOpenImage, onOpenFile, onOpenSunx, conn, root, sideChat, platform, renderBody, sourceSuffix, alignLeft, bubbleMaxHeight, bubbleHeader }: { entry: ChatEntry; insert?: boolean; conn?: Connection | null; root?: string; sideChat?: boolean; platform?: string; /** 群聊页复用：正文渲染替代（主人纯文+@chip / Sunx md+@chip） */ renderBody?: (md: string) => ReactNode; /** 群聊页复用：来源行后缀（发送给 群主/成员） */ sourceSuffix?: ReactNode; /** 群聊页复用：左对齐（Sunx 消息；缺省右对齐=会话用户气泡原样） */ alignLeft?: boolean; /** 群聊页复用：气泡限高（Sunx=480；缺省=用户气泡 168） */ bubbleMaxHeight?: number; /** 群聊引用区固定槽（2026-11-28 六轮）：渲染在气泡顶缘滚动区外 */ bubbleHeader?: ReactNode } & UserEntryOpts): JSX.Element {
+export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend, rewindOps, composerEnv, onOpenImage, onOpenFile, onOpenSunx, conn, root, sideChat, platform, renderBody, sourceSuffix, alignLeft, bubbleMaxHeight, bubbleHeader }: { entry: ChatEntry; insert?: boolean; conn?: Connection | null; root?: string; sideChat?: boolean; platform?: string; /** 群聊页复用：正文渲染替代（主人纯文+@chip / Sunx md+@chip） */ renderBody?: (md: string) => ReactNode; /** 群聊页复用：来源行后缀（发送给 群主/成员） */ sourceSuffix?: ReactNode; /** 群聊页复用：左对齐（Sunx 消息；缺省右对齐=会话用户气泡原样） */ alignLeft?: boolean; /** 群聊页复用：气泡限高（Sunx=480；缺省=用户气泡 168） */ bubbleMaxHeight?: number; /** 群聊引用区固定槽：渲染在气泡顶缘滚动区外 */ bubbleHeader?: ReactNode } & UserEntryOpts): JSX.Element {
   const { status: copied, copy: copyText } = useCopyFeedback();
-  /** 2026-11-06 用户裁定「fork 说明只进上下文不进气泡」:首条播种的注入前缀显示侧剥离
+  /** 「fork 说明只进上下文不进气泡」:首条播种的注入前缀显示侧剥离
    *  (模型上下文原样,辅助会话转录只呈现用户真实请求;重启重放同径) */
   const rawMd = sideChat === true ? stripSideNote(entry.md) : entry.md;
-  // 通道群聊来源前缀剥离（2026-11-25 用户裁定「气泡上侧显示飞书图标+用户名称,hover 显示 id」）:
+  // 通道群聊来源前缀剥离（「气泡上侧显示飞书图标+用户名称,hover 显示 id」）:
   // router ⑫ 的 `[来自 x]: ` 前缀不再留在气泡正文,改由上方来源章承载;单聊无前缀=零变化
   const channelFrom = sideChat === true ? null : channelFromOf(rawMd);
   const rawMd2 = channelFrom !== null ? channelFrom.text : rawMd;
-  // 跨 Sunx 前缀+回答提示行同剥显(2026-11-26 二轮):二者只属模型面/链面,气泡正文从归属元数据
+  // 跨 Sunx 前缀+回答提示行同剥显:二者只属模型面/链面,气泡正文从归属元数据
   // 走后单独渲染来源行
   const displayMd = entry.fromSunx !== undefined ? rawMd2.replace(FROM_SUNX_PREFIX, '').replace(FROM_SUNX_HINT, '') : rawMd2;
   const [confirm, setConfirm] = useState<{ text: string; images?: string[] } | null>(null);
@@ -251,7 +251,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
     });
   }, []);
   const openEdit = (): void => {
-    // 编辑回填重 token 化(2026-11-04 用户裁定「编辑页也保持 chip」):载入的展开档文按围栏折回
+    // 编辑回填重 token 化(「编辑页也保持 chip」):载入的展开档文按围栏折回
     // token+注册表记账——composer 恢复芯片态,重发经 expandRefContents(注册表兜底)展开回原形态
     setDraft(rebuildPickTokens(entry.md));
     setDraftImages(entry.images ?? []); // 编辑卡预填原条图片（随行重发/可移除）
@@ -281,7 +281,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
     );
   };
   if (editing) {
-    /* 2026-11-06 用户裁定「编辑页直接替换成底部输入框的样式大小」:整卡换 ComposerCard 同款壳
+    /* 「编辑页直接替换成底部输入框的样式大小」:整卡换 ComposerCard 同款壳
        (同宽同高同 max-height),/ @ $ # 触发面板与 + 附加面板全量(EditComposer);
        conn/composerEnv 缺席(测试桩/旁路面)退纯壳兜底——无面板,Esc 关卡 Enter 发送 */
     return (
@@ -340,7 +340,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
   }
   return (
     <div className={`entry entry-user${insert === true ? ' entry-user-insert' : ''}${alignLeft === true ? ' entry-user-left' : ''}`} data-entry-key={entry.key}>
-      {/* 跨 Sunx 来源行(2026-11-26 用户裁定「gui 显示 sunx 的用户气泡,上面 sunx 图标加名称显示,
+      {/* 跨 Sunx 来源行(「gui 显示 sunx 的用户气泡,上面 sunx 图标加名称显示,
           可点击跳转指定 sunx」):气泡仍走用户条形态,来源=图标+实例名;配了 onOpenSunx 即点击
           attachSunx 打开发送方实例(与侧栏 SUNX 行/看板卡片同链) */}
       {entry.fromSunx !== undefined && (
@@ -351,7 +351,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
               className="user-from-sunx-btn"
               onClick={() => onOpenSunx(entry.fromSunx!.id, entry.fromSunx!.runSeq)}
             >
-              {/* 图标随名称同走 accent（2026-11-26 二轮裁定「这个sunx图标改回原来的蓝色」） */}
+              {/* 图标随名称同走 accent（「这个sunx图标改回原来的蓝色」） */}
               <SunxIcon size={16} strokeWidth={1.75} aria-hidden="true" />
               <span>{entry.fromSunx.name}</span>
             </button>
@@ -364,10 +364,10 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
           {sourceSuffix}
         </div>
       )}
-      {/* 通道群聊来源章（2026-11-25 用户裁定「气泡上侧飞书图标+用户名称,不蓝色不可跳转;hover
+      {/* 通道群聊来源章（「气泡上侧飞书图标+用户名称,不蓝色不可跳转;hover
           显示用户 id,右侧复制按钮」）:悬停面板显 id+复制,名称本身非链接 */}
       {channelFrom !== null && <ChannelFromBadge from={channelFrom.from} userId={channelFrom.userId} platform={platform} />}
-      {/* 2026-10-26 用户裁定:图片与气泡分离——图片条独立在气泡外(上方右对齐),纯图消息不渲染空气泡 */}
+      {/* 图片与气泡分离——图片条独立在气泡外(上方右对齐),纯图消息不渲染空气泡 */}
       {entry.images !== undefined && entry.images.length > 0 && (
         <UserImageStrip conn={conn} root={root} images={entry.images} onOpen={onOpenImage} />
       )}
@@ -378,7 +378,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
           {...(bubbleHeader !== undefined ? { header: bubbleHeader } : {})}
           render={(md) => (
             renderBody !== undefined ? renderBody(md) : (
-            /* 2026-11-04 用户裁定:用户气泡不做任何 md 格式化渲染(标题/加粗/代码块/表格/链接
+            /* 用户气泡不做任何 md 格式化渲染(标题/加粗/代码块/表格/链接
                一律原文)——仅 @文件 /命令 ⟦引用⟧ 特殊 token 走 chip 高亮(renderMentionSpans,
                与输入框高亮同口径);换行经 pre-wrap 保真。2026-11-04 裁定续:发送期展开落档的
                browser-element 全文围栏在显示侧折叠回芯片(hover 展开全文,splitBrowserFences) */
@@ -402,7 +402,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
           icon={copied === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
           onClick={copy}
         />
-        {/* 编辑入口裁剪(2026-11-06 用户裁定 P2 + 2026-11-19 用户裁定「我自己发的插入消息也不支持编辑」):
+        {/* 编辑入口裁剪(「我自己发的插入消息也不支持编辑」):
             辅助会话正文与轮内插入档用户气泡均不给编辑——插入=运行中追加的历史,重发会打乱轮序;
             可编辑面只剩常规(非插入)用户气泡 */}
         {onSend !== undefined && sideChat !== true && insert !== true && (

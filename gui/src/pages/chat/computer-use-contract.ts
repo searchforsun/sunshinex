@@ -1,5 +1,5 @@
 /**
- * computer-use 插件契约镜像单点(2026-10-27 技术债轮 G3/G4 收敛):顶栏「正在控制」徽标判定面
+ * computer-use 插件契约镜像单点(技术债 G3/G4 收敛):顶栏「正在控制」徽标判定面
  * 与工具行专属图标前缀共用的 server 名/动作集常量。权威源 = plugins/computer-use/plugin.json 的
  * safety.act 声明(跨包字面量镜像,无构建期生成);computer-use-badge.test 读真 manifest 与本表
  * 对拍——插件侧 id/动作集变更不更新本件即测红,徽标/图标不再可能静默失明。

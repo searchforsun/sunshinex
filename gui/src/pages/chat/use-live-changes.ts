@@ -1,5 +1,5 @@
 /**
- * 轮尾改动条动态渲染(2026-11-07 用户裁定「配合 git 就和审查对上;git 已提交的就不显示,避免冲突
+ * 轮尾改动条动态渲染(「配合 git 就和审查对上;git 已提交的就不显示,避免冲突
  * 错误;最好动态渲染」):Chat 持有本会话一份**当前** git 变动清单(与侧栏审查页同源
  * conn.sessionChanges),各轮汇总条只显示「本轮记录路径 ∩ 当前变动」,行数取当前 git 值——
  * 已提交/已撤销/已手工还原的文件自然退场;他会话同期改动混入属 git 口径固有,不另行剔除。
@@ -25,7 +25,7 @@ type LiveChanges = readonly LiveChangeFile[] | null | undefined;
 
 export const LiveChangesContext = createContext<LiveChanges>(null);
 
-/** 路径 → 最后一个改它的轮(runSeq)(2026-11-11 冻结快照面配套):全 entries 汇总单点,轮尾条据此
+/** 路径 → 最后一个改它的轮(runSeq)(冻结快照面配套):全 entries 汇总单点,轮尾条据此
  *  判「本轮是否仍是该文件最新一轮」——后续轮次覆盖=只能看不能撤(用户裁定),服务端 staleness 兜底 */
 export const TurnLatestContext = createContext<ReadonlyMap<string, number>>(new Map());
 export const useTurnLatest = (): ReadonlyMap<string, number> => useContext(TurnLatestContext);
@@ -37,7 +37,7 @@ export function notifyGitChanged(): void {
 }
 
 export const POLL_MS = 10_000;
-/** 慢响应判定阈值(ms):超过即逐级退避(2026-11-18 实测大会话/大仓 /changes 单次 689–745ms) */
+/** 慢响应判定阈值(ms):超过即逐级退避(实测大会话/大仓 /changes 单次 689–745ms) */
 const SLOW_RESPONSE_MS = 300;
 /** 退避封顶(ms):10s→20s→30s 后不再升 */
 const POLL_MAX_MS = 30_000;
@@ -50,7 +50,7 @@ export function nextPollInterval(lastMs: number, currentMs: number): number {
   return Math.min(currentMs + POLL_MS, POLL_MAX_MS);
 }
 
-/** 同会话短窗合并(2026-11-18 多会话卡顿轮实测):/changes 单次 689–745ms(大会话/大仓
+/** 同会话短窗合并(多会话卡顿实测):/changes 单次 689–745ms(大会话/大仓
  *  `git status`+numstat 口径),而每个 Chat 有两条消费线(live 改动条 + 顶栏总改动)同拍各发
  *  一发——单线程 daemon 被同一 session 的重复请求插队。以 sessionId 为键共享 250ms 内的在途
  *  /已落定 Promise(只够吃掉同拍双双发;不做长 TTL——git-changed 事件必须看到新鲜值)。
@@ -74,7 +74,7 @@ function shareChanges(sessionId: string, run: () => Promise<{ files: LiveChangeF
 }
 
 export function useLiveGitChanges(
-  /** 返回 null=非 git 目录(2026-11-10:checkpoint 面 git 无关,改动卡回落轮记录原样)或拉取失败——
+  /** 返回 null=非 git 目录(checkpoint 面 git 无关,改动卡回落轮记录原样)或拉取失败——
    *  live 缺场时 visibleRunChanges 回落轮记录,轮次数据仍可见 */
   fetcher: (() => Promise<{ files: LiveChangeFile[] } | null>) | undefined,
   sessionId: string,

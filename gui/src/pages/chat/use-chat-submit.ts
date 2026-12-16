@@ -9,10 +9,10 @@ import { expandRefNames, type RefEntries } from '../../ref-palette';
 /** §7 提交路径单点(D32 第六批批F-7a 自 Chat.tsx 平移):idle→submit/running→steer;
  *  /btw /side 拦截/命令通道 supported 白名单/失败倒 error 条再 rethrow(编辑卡保卡
  *  保草稿)。send=Enter 分流壳;interrupt=停止。submitTextRef 赋值留宿主(事件 hook 消费面)。
- *  图片附件(2026-10-26):submitText 第二参 images(dataURL 列)——随 submit/steer 透传;携图时
+ *  图片附件:submitText 第二参 images(dataURL 列)——随 submit/steer 透传;携图时
  *  跳过 /btw·命令通道(命令/旁路面不承载图片,直走 sessionSubmit——daemon plan-arm 提交通道
  *  自行分流),空文+纯图合法(图片即消息)。
- *  计划模式(2026-11-03 无感化):/plan 系命令照走命令通道(命令是底层实现,GUI 只是渲染层,
+ *  计划模式(无感化):/plan 系命令照走命令通道(命令是底层实现,GUI 只是渲染层,
  *  不在上层拦截底层命令)。/plan 命令成功后由宿主回调同步 sessMode pill 显示(渲染层跟随,
  *  不改底层命令语义)。 */
 export function useChatSubmit(deps: {
@@ -22,20 +22,20 @@ export function useChatSubmit(deps: {
   readonly sessMode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
   readonly root: string | undefined;
   readonly resolveFileRef: (name: string) => string | undefined;
-  /** 2026-11-04 元素/终端片段引用账本(token→全量内容,发送期展开) */
+  /** 元素/终端片段引用账本(token→全量内容,发送期展开) */
   readonly refContents: ReadonlyMap<string, string>;
-  /** 2026-12-09 实体引用账本（会话/子智能体/后台命令 chip：⟦   显示名⟧ → EntityRef，发送期展开为标准 Markdown 链接） */
+  /** 实体引用账本（会话/子智能体/后台命令 chip：⟦   显示名⟧ → EntityRef，发送期展开为标准 Markdown 链接） */
   readonly entityRefs?: ReadonlyMap<string, EntityRef>;
-  /** $/# 引用目录(2026-11-20 名称插入口径):草稿插的是名称,发送期按目录还原成 id */
+  /** $/# 引用目录(名称插入口径):草稿插的是名称,发送期按目录还原成 id */
   readonly refEntries?: RefEntries;
   readonly cmdData: { commands: string[]; descriptions: Record<string, string>; supported: string[] } | null;
-  /** /commands 在途/已决 Promise 取用(2026-11-24 接力窗根修):清单未达时门控 await 它再判,
+  /** /commands 在途/已决 Promise 取用(接力窗根修):清单未达时门控 await 它再判,
    *  不再把 null 当「非命令」静默降级纯文本;缺省(测试桩/旧调用面)=不等待,行为同旧 */
   readonly getCmdDataReady?: () => Promise<{ commands: string[]; descriptions: Record<string, string>; supported: string[] } | null>;
-  /** 命令回显对账(2026-11-24「发送命令看不到,切换后才看到」):命令派发成功后 ~900ms 轻量
+  /** 命令回显对账(「发送命令看不到,切换后才看到」):命令派发成功后 ~900ms 轻量
    *  重播种核对——WS 帧偶发未达时命令行只落账不上屏,靠此自动补齐;帧已到则 seedSig 判同零成本 */
   readonly onCommandEcho?: () => void;
-  /** 命令乐观回显登记(2026-11-29 用户裁定「同步命令先显气泡再出结果,用户以为卡了」):命令
+  /** 命令乐观回显登记(「同步命令先显气泡再出结果,用户以为卡了」):命令
    *  派发即本地回显气泡(idle),daemon 在命令完成后才产 journal user 行——期间 reseed 快照
    *  可能尚无该行,登记面供重播种后补显(行已在则清登记),双气泡由快照整替天然收敛 */
   readonly onCommandPendingEcho?: (text: string) => void;
@@ -47,15 +47,15 @@ export function useChatSubmit(deps: {
   /** composer 待发图片附件(dataURL 列,≤8 张;send 发送即清) */
   readonly images: string[];
   readonly setImages: Dispatch<SetStateAction<string[]>>;
-  /** 提交被接受回调(2026-10-27 等待模型待态):idle 提交成功 resolve 即调——宿主据此时点
+  /** 提交被接受回调(等待模型待态):idle 提交成功 resolve 即调——宿主据此时点
    *  起待态计时,run-open 落地(run 条出现)即收——命令通道不调(命令无 run-open,调了=永转) */
   readonly onAccepted?: () => void;
-  /** 发送拦截(2026-10-31 用户报障「转圈时应该阻止发送,防止 409」):等待模型待态/提交在途期
+  /** 发送拦截(「转圈时应该阻止发送,防止 409」):等待模型待态/提交在途期
    *  Enter 与发送钮一律不发(输入保留);运行中不在此列(运行中=steer 排队语义合法) */
   readonly sendBlocked?: boolean;
-  /** 计划模式 pill 同步回调(2026-11-03):/plan 系命令成功后由宿主更新 sessMode 显示 */
+  /** 计划模式 pill 同步回调:/plan 系命令成功后由宿主更新 sessMode 显示 */
   readonly onPlanModeChanged?: (mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan') => void;
-  /** 队列暂停联动（2026-11-23 用户裁定）：停止钮中断时置 daemon 队列暂停态+本地横幅;可缺省(测试桩/辅助会话) */
+  /** 队列暂停联动：停止钮中断时置 daemon 队列暂停态+本地横幅;可缺省(测试桩/辅助会话) */
   readonly onInterrupted?: () => void;
 }): {
   submitText: (text: string, images?: string[]) => Promise<void>;
@@ -70,9 +70,9 @@ const submitText = useCallback(
   (text: string, imgs?: string[]): Promise<void> => {
     const hasImages = imgs !== undefined && imgs.length > 0;
     // G14.124 @短写 → md 绝对链接(模型/正文/气泡统一 md 链接口径);命令面(/开头)不展开
-    // 2026-11-20 名称→id(用户裁定「发送给 agent 时再拼上 id」):$名称/#名称 按目录还原成 id,
+    // 名称→id(「发送给 agent 时再拼上 id」):$名称/#名称 按目录还原成 id,
     // 模型契约不变(名称只是输入框的显示层);目录未装载=原样(len 零变化)
-    // 2026-12-09 实体 chip:⟦   显示名⟧ → [显示名](绝对路径或语义协议)（会话 .jsonl 直达模型 read 面）
+    // 实体 chip:⟦   显示名⟧ → [显示名](绝对路径或语义协议)（会话 .jsonl 直达模型 read 面）
     const withEntities = entityRefs !== undefined ? expandEntityRefs(text, entityRefs) : expandEntityRefs(text);
     const named = refEntries !== undefined ? expandRefNames(withEntities, refEntries) : withEntities;
     const expanded = expandRefContents(expandFileRefs(named, root, resolveFileRef), refContents).trim();
@@ -83,25 +83,25 @@ const submitText = useCallback(
       onSideChat?.();
       return Promise.resolve();
     }
-    // 命令通道判定(2026-11-03 修):**内置命令 /plan 恒识别为命令,不依赖 cmdData**——cmdData 异步
+    // 命令通道判定:**内置命令 /plan 恒识别为命令,不依赖 cmdData**——cmdData 异步
     // 在途/未加载时 isCommand 误 false → /plan 被当普通文本发给模型(用户实测根因)。/plan 是计划
     // 模式底层命令,恒走命令通道(底层承载);其余 / 词仍依赖 cmdData(skills/未知名回落纯文本)
     const cmdName = /^\/([a-z][\w-]*)/i.exec(trimmed)?.[1]?.toLowerCase() ?? '';
     const isBuiltinPlan = cmdName === 'plan';
-    // 2026-11-06 用户裁定「要识别成纯命令;非法命令当普通文本发布」终版:预判只做**形状**识别
+    // 「要识别成纯命令;非法命令当普通文本发布」终版:预判只做**形状**识别
     // (/ 词形状即进命令门),参数合法性在 runWith 按**服务端 /commands 载荷分类**(argless/freeText,
     // D125 单点——与 commandLineFromProtocol 同源,本地集合退役);载荷未达=门控等待既有纪律。
     const argsAfter = trimmed.replace(/^\/[a-z][\w-]*/i, '').trim();
     const hasSecondCmdToken = /(^|\s)\/[a-zA-Z][\w-]/.test(argsAfter);
     const looksLikeCommand = !running && !hasImages && /^\/[a-z][\w-]*(\s|$)/i.test(trimmed);
-    // 命令协议 mdlink（2026-12-10）：daemon 会系统层拦截执行——GUI 侧预判只用于「不做本地乐观回显」，
+    // 命令协议 mdlink：daemon 会系统层拦截执行——GUI 侧预判只用于「不做本地乐观回显」，
     // 避免本地回显 + daemon 命令气泡双条。参数合法性口径与服务端 commandLineFromProtocol 同源。
     const protoM = /^\s*\[[^\]\n]+\]\(cmd:([^)\s]+)\)(?:\s+([\s\S]*))?$/.exec(trimmed);
     const protoName = (protoM?.[1] ?? '').toLowerCase();
     const protoArgs = (protoM?.[2] ?? '').trim();
     const looksLikeProtocolCommand = !running && !hasImages && protoM !== null
       && /^[a-z0-9][a-z0-9-]*$/.test(protoName);
-    // 门控数据解析单点(2026-11-24 用户实测「发 / 系统命令不立即生效/显示」根修):/commands
+    // 门控数据解析单点(「发 / 系统命令不立即生效/显示」根修):/commands
     // 清单在途时**等它落定再判**,不再拿 null 当「非命令」静默降级纯文本——新会话接力窗
     // (建座即提交)必中:Chat 挂载与 /commands fetch 同拍,播种完成早于应答。/plan 当年为此
     // 修过硬编码旁路,其余命令仍中招。仅在「需要清单而清单未达」时走异步等待;其余路径保持
@@ -124,7 +124,7 @@ const submitText = useCallback(
       const commandish = isCommand || isProtocolCommand;
       const dispatch = (): Promise<void> => {
         if (running) return conn.sessionSteer(sessionId, trimmed, imgs).then(() => refreshQueued(), () => {});
-        // 携图/命令/idle 三路:成功侧刷 chips(409 回退穿插时排队文本即时现身输入框上侧,2026-11-23
+        // 携图/命令/idle 三路:成功侧刷 chips(409 回退穿插时排队文本即时现身输入框上侧,
         // 显示时机裁定);**失败侧原样上抛**(错误条语义不变——吞掉即「提交失败不可见」回归)
         if (hasImages) return conn.sessionSubmit(sessionId, trimmed, imgs).then(() => refreshQueued());
         if (isCommand) {
@@ -147,17 +147,17 @@ const submitText = useCallback(
         }
         return conn.sessionSubmit(sessionId, trimmed).then(() => refreshQueued());
       };
-      // 计划模式 arm 竞窗收口(2026-11-03):pill 乐观置选与 daemon setMode 异步在途的窗口内提交,
+      // 计划模式 arm 竞窗收口:pill 乐观置选与 daemon setMode 异步在途的窗口内提交,
       // 先补 arm(快路径幂等恒 ok)再提交/入队,armed 拦截在 daemon submit 单点兜住;命令词不补。
       // 仅 plan 模式走「先 arm 后发」(微任务有序);非 plan 路径保持原同步形态(编辑卡/待态时序锚不动的纪律)
       const ensureArm: Promise<void> = sessMode === 'plan' && !commandish
         ? conn.setSessionMode(sessionId, 'plan').catch(() => undefined)
         : Promise.resolve();
       // G14.89 运行中入队不本地回显:气泡等轮收束自动发送时由 submit 回显(队列语义=还没发生);
-      // idle 提交即发生,照旧回显。2026-11-29 用户裁定「同步命令先显气泡再出结果」:命令通道
+      // idle 提交即发生,照旧回显。「同步命令先显气泡再出结果」:命令通道
       // 并入 idle 本地回显(daemon 的 journal user 行要等命令完成才落,期间无帧无气泡=用户以为
       // 卡了);快照缺行由 onCommandPendingEcho 登记面在重播种后补显,双气泡由快照整替收敛。
-      // 2026-12-10 协议命令例外：daemon 在 runCommand 起点就 pump user 行（即时气泡），本地
+      // 协议命令例外：daemon 在 runCommand 起点就 pump user 行（即时气泡），本地
       // 乐观回显会多一条——跳过本地回显，气泡只由服务端命令气泡提供。
       if (!running && !isProtocolCommand) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
       let req: Promise<void>;
@@ -194,7 +194,7 @@ const send = (): void => {
     submitText(text, images).catch(() => undefined);
 };
 const interrupt = (): void => {
-    onInterrupted?.(); // 队列暂停联动（2026-11-23 用户裁定「中断同时暂停队列,不要自动发出」）
+    onInterrupted?.(); // 队列暂停联动（「中断同时暂停队列,不要自动发出」）
     void conn.sessionInterrupt(sessionId).catch((err: unknown) => {
       setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
     });

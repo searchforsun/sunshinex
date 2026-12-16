@@ -55,9 +55,9 @@ export const ToolEntryView = memo(function ToolEntryView({
   onOpenAgent?: (label: string, agentTitle: string, task?: string) => void;
   /** 任务名/队名链接:`bg:` 前缀=后台任务账本行;`team:` 前缀开指定队卡;其余开板高亮(App openTaskFocus) */
   onOpenTask?: (taskRef: string) => void;
-  /** 成员转录面:发给 leader 的消息行点击 leader → 主对话定位该消息气泡(2026-11-08;缺省=开队卡) */
+  /** 成员转录面:发给 leader 的消息行点击 leader → 主对话定位该消息气泡(缺省=开队卡) */
   onOpenLeader?: (m: { text: string }) => void;
-  /** 2026-11-04 用户裁定:点「待办」字样打开侧栏待办页签并定位对应卡 */
+  /** 点「待办」字样打开侧栏待办页签并定位对应卡 */
   onOpenTodos?: (todos: Array<{ text: string; status: string }>, title?: string) => void;
   onOpenArtifacts?: () => void;
   /** G14.172 task_wait 行任务名解析(App 注入:board+转录映射单点;缺省显示原 id) */
@@ -69,23 +69,23 @@ export const ToolEntryView = memo(function ToolEntryView({
   teams?: readonly { teamId: string; name: string }[];
   /** 后台任务 id → 子智能体(后台 spawn 回执映射;非子智能体任务=undefined)——办公模式等待行链接转录页 */
   taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined;
-  /** 跨 Sunx 投递行目标名点击(2026-11-26 用户裁定「发送消息后面跟上目标 sunx 蓝色名字,点击可以跳转
+  /** 跨 Sunx 投递行目标名点击(「发送消息后面跟上目标 sunx 蓝色名字,点击可以跳转
    *  到指定气泡」):journalId=目标实例,text=消息正文——App 打开目标会话并定位该条气泡 */
   onOpenSunxBubble?: (journalId: string, text: string) => void;
 }): JSX.Element {
   const [expanded, setExpanded] = useState(false);
-  /** task_wait 逐目标行展开态(2026-12-07 用户实测「两个任务要分开展开详情」):按目标序号各自开合 */
+  /** task_wait 逐目标行展开态(「两个任务要分开展开详情」):按目标序号各自开合 */
   const [waitOpen, setWaitOpen] = useState<ReadonlySet<number>>(new Set());
   /** 办公模式(ui-mode.ts):行不可展开(read 行整行开文件=跳转保留);文件行去 +/- 统计;非跳转行只显
    *  类动词头(「执行了命令」),命令/目标原文不显 */
   const office = useUiMode() === 'office';
-  /** 2026-10-26 三期 §4.5:快照分页剥 result.full——展开且缺 full 时按 seq 单条拉观测端点;
+  /** 三期 §4.5:快照分页剥 result.full——展开且缺 full 时按 seq 单条拉观测端点;
    *  ''=已拉且无 full(回落 text),undefined=未拉。live 帧自带 full 不触发 */
   const [fetchedFull, setFetchedFull] = useState<string | undefined>(undefined);
   /** G7 diff 拉取态:undefined=未拉/在途(null 前先示右列现内容);null=拉取失败(退单列现内容);
    *  对象=成功(diff2html 面板)。拉一次缓存——折叠再展开不重拉 */
   const [diff, setDiff] = useState<DiffResp | null | undefined>(undefined);
-  /** 工具结果图片查看浮层(2026-10-26 插件体系图片通道;组件自持——ToolEntryView 主对话/agents
+  /** 工具结果图片查看浮层(插件体系图片通道;组件自持——ToolEntryView 主对话/agents
    *  页签两消费面无差别直用,不依赖页级回调接线)。undefined=关;关闭即清(浮层卸载) */
   const [lightbox, setLightbox] = useState<string | undefined>(undefined);
   // P11 T7 渲染中立:字段单源(entry.name/input/result/status 直映),渲染记号与截断全是本组件职责
@@ -116,7 +116,7 @@ export const ToolEntryView = memo(function ToolEntryView({
   /** 文件写入/编辑分型(G14):折叠=文件名+相对路径+diff stat,展开=diff 面板;read 分型:整行=打开文件标签 */
   const isWrite = (toolName === 'write' || toolName === 'edit') && path !== undefined;
   const isRead = toolName === 'read' && path !== undefined && onOpenFile !== undefined;
-  /** read 图片分型(2026-10-27):结果只是 [image] 说明——行=可折叠展开(展开体重读图片显),
+  /** read 图片分型:结果只是 [image] 说明——行=可折叠展开(展开体重读图片显),
    *  普通 read 文件行维持「整行=打开文件标签」既有面 */
   const isReadImage = toolName === 'read' && path !== undefined && resultText.trim().startsWith('[image]');
   const fileLabel = path !== undefined ? fileLabelOf(path, root) : undefined;
@@ -136,7 +136,7 @@ export const ToolEntryView = memo(function ToolEntryView({
   /** create_agent_team 队名——折叠行「创建智能体团队 {name}」;运行态同构 */
   const teamName =
     toolName === 'create_agent_team' && typeof input.name === 'string' && input.name !== '' ? input.name : '';
-  /** exit_plan 交稿行（2026-11-03 交稿协议）：计划名+计划文件链接。path 只在回放合成链行（宿主 appendChain
+  /** exit_plan 交稿行（交稿协议）：计划名+计划文件链接。path 只在回放合成链行（宿主 appendChain
    *  时入参 {name,path}）;live fork 帧入参是模型出牌原文 {name,doc} 无 path——链接降级纯文本,
    *  live 期点击入口归确认卡头链接（PlanCard） */
   const planName = toolName === 'exit_plan' && typeof input.name === 'string' && input.name !== '' ? input.name : '';
@@ -146,15 +146,15 @@ export const ToolEntryView = memo(function ToolEntryView({
     toolName === 'send_agent_team_message' && typeof input.to === 'string' && input.to !== '' ? input.to : '';
   const messageText =
     toolName === 'send_agent_team_message' && typeof input.text === 'string' ? input.text : '';
-  /** 跨 Sunx 投递行（2026-11-26 用户裁定）：折叠行=动词+目标实例蓝色名（点击跳目标会话该条气泡）；
+  /** 跨 Sunx 投递行：折叠行=动词+目标实例蓝色名（点击跳目标会话该条气泡）；
    *  目标名从投递回执「message delivered to <name> (<id>)」解析（运行中尚未回执=只显动词） */
   const sunxSendText = toolName === 'send_sunx_messages' && typeof input.text === 'string' ? input.text : '';
   const sunxSendReceipt = toolName === 'send_sunx_messages' ? /message delivered to (.+?) \(([^)\s]+)\)/.exec(resultText) : null;
   const sunxSendName = sunxSendReceipt?.[1] ?? '';
   const sunxSendId = sunxSendReceipt?.[2] ?? (typeof input.to === 'string' ? input.to : '');
-  /** 收件人=主会话 leader:点击开智能体团队定位该队(2026-11-07 用户裁定「发送团队消息两模式都可点」——
+  /** 收件人=主会话 leader:点击开智能体团队定位该队(「发送团队消息两模式都可点」——
    *  成员收件人开其转录页) */
-  const messageToLeader = messageTo === 'leader' || messageTo === 'lead'; // 旧档 to='lead' 显示归一 leader(2026-11-08 清残留)
+  const messageToLeader = messageTo === 'leader' || messageTo === 'lead'; // 旧档 to='lead' 显示归一 leader
   const messageToLabel = messageToLeader ? 'leader' : messageTo;
   /** G14.172 等待行任务名(taskNameOf 单点解析)——用户裁决「等待任务显示任务名称,不要用 id」;保留 id 供链接定位。
    *  task_wait=后台账本;agent_team_task_wait=板任务——点击路由前缀分立 */
@@ -162,14 +162,14 @@ export const ToolEntryView = memo(function ToolEntryView({
     ? (Array.isArray(input.taskIds) ? (input.taskIds as unknown[]) : [])
         .filter((x): x is string => typeof x === 'string' && x !== '')
         .map((id) => {
-          // 类型随映射走(2026-12-07 用户裁定「区分等待后台命令/等待子智能体」):exec=后台命令,
+          // 类型随映射走(「区分等待后台命令/等待子智能体」):exec=后台命令,
           // spawn(含未带 kind 的旧映射)=子智能体;未入映射=undefined 不可辨
           const ref = taskAgentOf !== undefined ? taskAgentOf(id) : undefined;
           const kind = ref !== undefined ? (ref.kind ?? 'subagent') : undefined;
           return { id, kind: kind as 'exec' | 'subagent' | undefined, name: taskNameOf !== undefined ? taskNameOf(id) : id };
         })
     : [];
-  /** task_wait 行动词(2026-12-07 用户裁定「一行一个目标,区分后台命令/子智能体」):逐目标按类
+  /** task_wait 行动词(「一行一个目标,区分后台命令/子智能体」):逐目标按类
    *  分型×运行/完成两态——运行态=正在等待后台命令/子智能体(流光),完成态=等待后台命令/子智能体;
    *  不可辨回落泛称(等待任务/正在等待任务)。office 模式沿用既有行不掺此型 */
   const waitLineVerb = toolName === 'task_wait' && !office
@@ -192,7 +192,7 @@ export const ToolEntryView = memo(function ToolEntryView({
         return undefined;
       })()
     : undefined;
-  /** 办公模式 task_wait(2026-11-07 用户裁定):只显具名后台命令(exec purpose,链接开后台任务页签)与子智能体
+  /** 办公模式 task_wait:只显具名后台命令(exec purpose,链接开后台任务页签)与子智能体
    *  (链接开转录页),均在「等待任务」后列出;命令原文任务不显——全为无名时只显「等待了任务」 */
   const officeAgentWaits = office && toolName === 'task_wait' && taskAgentOf !== undefined
     ? waitTasks.flatMap((w) => {
@@ -216,10 +216,10 @@ export const ToolEntryView = memo(function ToolEntryView({
   /** G14.214 task_* 折叠行/运行态任务名：input.taskId 经 taskNameOf 单点解析（board 直查→转录映射→短 id 兜底，
    *  与 task_wait G14.172 同口径）；set_dependency 额外解析 dependsOn（「任务 ← 依赖目标」双名）。
    *  缺 taskId/解析器（测试桩、种子条旧格式）不进该分型，回落默认动词行。
-   *  2026-11-17 用户实测「停止行显示命令原文不是任务名」：task_stop 人名优先走 taskAgentOf
+   *  「停止行显示命令原文不是任务名」：task_stop 人名优先走 taskAgentOf
    *  （后台命令 purpose/后台 spawn goal 转录映射，taskOpNameOf 内部先于回执 label） */
   const taskOpName = taskOpNameOf(toolName, input, resultText, taskNameOf, taskAgentOf);
-  /** 分派回执双通道(2026-11-21 用户实测「子智能体分派行不显示蓝链/分派任务怎么不显示超链接」):
+  /** 分派回执双通道(「子智能体分派行不显示蓝链/分派任务怎么不显示超链接」):
    *  fork=「<id> started in background — <name> (output: …)」、team=「board task <id> created (team …)」
    *  ——两种形态各取 id(fork 支无 "task" 前缀);名=入参 label(模型自拟卡名,缺省回落 agent_id) */
   const dispatchReceipt = toolName === 'dispatch_task' ? (/(\S+) started in background/.exec(resultText) ?? /task (\S+) created/.exec(resultText)) : null;
@@ -257,7 +257,7 @@ export const ToolEntryView = memo(function ToolEntryView({
     };
   }, [expanded, isWrite, callId, diff, conn, sessionId]);
 
-  /** 折叠行主体(G14 分型;2026-10-22 用户裁定:运行态=流光动词标签+目标内容同行——spawn/skill/
+  /** 折叠行主体(G14 分型;运行态=流光动词标签+目标内容同行——spawn/skill/
  *  taskOp 的流光标签已含目标名故不重示):文件工具=文件名+相对路径(+stat);exec=完整命令;其余=动词+目标 */
   const createTaskTitle = toolName === 'create_agent_team_task' && typeof input.title === 'string' ? input.title : '';
   const hideTargetWhileRunning = executing && (
@@ -281,7 +281,7 @@ export const ToolEntryView = memo(function ToolEntryView({
   ) : null;
   const verbSpan = purposeHead !== null ? purposeHead : executing ? (
     // G14.88 纯流光文字(去工具图标+波纹框——双图标视感,用户裁定)
-    // spawn 运行态同样带子智能体蓝链(2026-11-14 用户裁定「同步分派也要显示分派的超链接,分派成功
+    // spawn 运行态同样带子智能体蓝链(「同步分派也要显示分派的超链接,分派成功
     // 即更新显示 分派子智能体 {}」)——名到场(分派已受理)即链,同步等待只是等待,流式照常
     <span className="tool-verb exec-running">
       <span className="exec-running-text">
@@ -321,7 +321,7 @@ export const ToolEntryView = memo(function ToolEntryView({
       {zhToolName(toolName)}
     </span>
   ) : toolName === 'report_artifacts' ? (
-    // 2026-11-14 kind 化:登记产物行——点名字开侧栏产物页签(普通名+指针,stopPropagation 防折叠行误触;非蓝链)
+    // kind 化:登记产物行——点名字开侧栏产物页签(普通名+指针,stopPropagation 防折叠行误触;非蓝链)
     <span
       className="tool-verb"
       role={onOpenArtifacts !== undefined ? 'button' : undefined}
@@ -336,9 +336,9 @@ export const ToolEntryView = memo(function ToolEntryView({
       {zhToolName(toolName)}
     </span>
   ) : toolName === 'spawn' || (toolName === 'task_wait' && !office) ? (
-    // 2026-11-05 用户裁定「动词在前,命名准确」:专用动词分支收敛 zhToolName 单点(EN 规范化标签,
+    // 「动词在前,命名准确」:专用动词分支收敛 zhToolName 单点(EN 规范化标签,
     // 不再露原始名——ask/todo 两支保留自定义交互面,文字同源 zhToolName)。
-    // task_wait 动词按等待类型分型(2026-12-07 用户裁定),不可辨回落泛称
+    // task_wait 动词按等待类型分型,不可辨回落泛称
     <span className="tool-verb">{waitVerb ?? zhToolName(toolName)}</span>
   ) : office && !isOfficeStandaloneTool(toolName) && !(toolName === 'read' && path !== undefined) && officeAgentWaits.length === 0 ? (
     <span className="tool-verb">{officeSingleLabel(toolName)}</span>
@@ -347,10 +347,10 @@ export const ToolEntryView = memo(function ToolEntryView({
   );
   /** 办公模式非跳转行:动词头即全部(命令/目标原文不进折叠行) */
   const officeBare = office && !isOfficeStandaloneTool(toolName) && !(toolName === 'read' && path !== undefined) && officeAgentWaits.length === 0
-    && toolName !== 'load_agent_teams' && toolName !== 'load_subagent' && toolName !== 'skill'; // 加载团队/子智能体/技能:保留名称(2026-11-07 用户裁定)
+    && toolName !== 'load_agent_teams' && toolName !== 'load_subagent' && toolName !== 'skill'; // 加载团队/子智能体/技能:保留名称
   // 只显说明:插件工具恒是;exec 仅办公模式(编程模式=说明头+命令明细,沿用下方命令分支)
   // 只显说明:插件/MCP 类恒是;exec 仅办公模式(编程=说明头+命令明细)。跳转保留集(spawn/团队/文件/
-  // 计划/待办/问询/等待团队任务)不吞——行内链接是入口(2026-11-07 用户裁定「发送团队消息两模式都可点」)
+  // 计划/待办/问询/等待团队任务)不吞——行内链接是入口(「发送团队消息两模式都可点」)
   const purposeOnly = purpose !== undefined && !isOfficeStandaloneTool(toolName) && (toolName !== 'exec' || office);
   const collapsed = purposeOnly ? purposeHead : officeBare ? verbSpan : (
     <>
@@ -387,7 +387,7 @@ export const ToolEntryView = memo(function ToolEntryView({
         /* G14.82:折叠行直接示问题文本(问询即内容,非动词+目标) */
         <span className="tool-file-base tool-cmd">{' '}{typeof input.question === 'string' ? input.question : ''}</span>
       ) : !hideTargetWhileRunning && toolName === 'todo_write' ? (
-        /* 2026-11-25 用户裁定「工具显示 更新待办 {待办名称}」「能够支持蓝色跳转」:折叠行目标位
+        /* 「工具显示 更新待办 {待办名称}」「能够支持蓝色跳转」:折叠行目标位
            显模型自拟清单标题(todo_write.title)为蓝链——点击开待办页签并按标题定位该待办;
            无标题(旧批次/模型未给)回落 G14.199「完成/总数」灰字,展开体不变(本地化三态清单) */
         (() => {
@@ -413,7 +413,7 @@ export const ToolEntryView = memo(function ToolEntryView({
           return <span className="tool-file-base tool-cmd">{' '}{done}/{arr.length}</span>;
         })()
       ) : !hideTargetWhileRunning && toolName === 'exit_plan' ? (
-        /* 交稿行（2026-11-03）：计划名蓝色链接开侧栏计划文件（planFilePath 在场=回放合成行;live fork 帧无
+        /* 交稿行：计划名蓝色链接开侧栏计划文件（planFilePath 在场=回放合成行;live fork 帧无
            path 降级纯文本,点击入口归确认卡头链接） */
         planName !== '' && planFilePath !== undefined && onOpenFile !== undefined ? (
           <span
@@ -521,7 +521,7 @@ export const ToolEntryView = memo(function ToolEntryView({
             className="tool-file-base tool-agent-link"
             onClick={(e) => {
               e.stopPropagation(); // 不触发行展开
-              // 2026-10-25 用户裁定:任务说明禁止截断——开签 task 兜底仍传全量 prompt(与 harness
+              // 任务说明禁止截断——开签 task 兜底仍传全量 prompt(与 harness
               // 现发的 taskBand 双通道;截断即「任务说明被拦腰砍」)
               onOpenAgent(spawnAgentName, spawnAgentName, typeof input.prompt === 'string' ? input.prompt : undefined);
             }}
@@ -540,7 +540,7 @@ export const ToolEntryView = memo(function ToolEntryView({
             className="tool-file-base tool-agent-link"
             onClick={(e) => {
               e.stopPropagation(); // 不触发行展开
-              onOpenAgent(teammateName, teammateName, typeof input.prompt === 'string' ? input.prompt : undefined); // 任务说明不截断(同 spawn,2026-10-25 裁定)
+              onOpenAgent(teammateName, teammateName, typeof input.prompt === 'string' ? input.prompt : undefined); // 任务说明不截断(同 spawn)
             }}
           >
             {' '}{teammateName}
@@ -668,7 +668,7 @@ export const ToolEntryView = memo(function ToolEntryView({
           </span>
         )
       ) : !hideTargetWhileRunning && toolName === 'dispatch_task' && dispatchLabel !== '' ? (
-        /* 分派回执行(2026-11-16 用户实测「分派任务要和子智能体一样显示蓝色任务名和超链接」):
+        /* 分派回执行(「分派任务要和子智能体一样显示蓝色任务名和超链接」):
            名=入参 label 蓝链——dispatch=分派一次性子智能体(harness spawnBackground 单源),
            点开子智能体页签定位(2026-12-08 用户裁定「分派任务也要跳转到子智能体页签」;
            bgsub: 前缀=openSubagentFocus;id 取自回执——入参无 taskId 面);回执全文仍在展开体 */
@@ -754,12 +754,12 @@ export const ToolEntryView = memo(function ToolEntryView({
     </>
   );
   /** 办公模式不可展开:read 文件行整行跳转保留,其余点击无动作;ask_question 例外——展开体是
-   *  问题/选项/回答(用户内容,无命令输出与 diff),办公模式同样需要回看(2026-11-09 用户裁定) */
+   *  问题/选项/回答(用户内容,无命令输出与 diff),办公模式同样需要回看 */
   const officeExpandable = toolName === 'ask_question';
   const expandable = (!office || officeExpandable) && (!isRead || isReadImage);
   const bodyMounted = !office || officeExpandable;
 
-  /** task_wait 逐目标行(2026-12-07 用户实测第三轮「chevron 贴名/两任务分开展开详情/行距和其他一样」):
+  /** task_wait 逐目标行(「chevron 贴名/两任务分开展开详情/行距和其他一样」):
    *  每目标=独立完整 .entry.entry-tool 行(行距吃条目间既有配对规则,与普通工具行同节奏),行内=
    *  图标+动词(分型×两态)+名链接+chevron(内联贴名,同普通行——此前 stack 版 chevron 被撑到行右缘);
    *  各自展开各自回执(splitWaitReceipts 按 `<id> (` 行锚切块,tool-io-pre 与通用展开体同款卡片);
@@ -845,7 +845,7 @@ export const ToolEntryView = memo(function ToolEntryView({
         {collapsed}
         {expandable && <ChevronRight className="tool-chev" size={14} strokeWidth={1.75} aria-hidden="true" />}
       </button>
-      {/* 截图只在展开体回显(2026-10-31 用户裁定「去掉常驻显示的图片,保留内部的就可以」——
+      {/* 截图只在展开体回显(「去掉常驻显示的图片,保留内部的就可以」——
           折叠行不占版面;点击行展开即看) */}
       {/* 办公模式无展开体(命令/输出/diff 不入 DOM);ask 问答体例外 */}
       {bodyMounted && (
@@ -881,6 +881,6 @@ export const ToolEntryView = memo(function ToolEntryView({
   );
 });
 
-/** websearch stdout → 结构化条目(2026-11-01 展开面链接化):格式=「N. 标题⏎ 空格+URL⏎ 摘要(可多行)」,
+/** websearch stdout → 结构化条目(展开面链接化):格式=「N. 标题⏎ 空格+URL⏎ 摘要(可多行)」,
  *  记录界=下一行「N. 」;不匹配整段返回空数组(退回原文展示) */
 export { type TodoBatch, toolTargetOf, commandRunningLabel, fileLabelOf, writeStatOf } from './tool-entry-data';

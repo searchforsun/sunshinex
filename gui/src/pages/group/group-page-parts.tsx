@@ -37,7 +37,7 @@ import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 /** 未接语音面的 setter 垫片（useVoiceInput 钩子恒跑;垫片永不触达——setInput/inputRef 未齐备即不渲染语音钮） */
 const noSetValue = (() => undefined) as Dispatch<SetStateAction<string>>;
 
-/** 群页顶栏（2026-11-27 用户裁定）：群图标+群名，⋯ 紧贴群名右侧；Sunx 面板/查询两钮
+/** 群页顶栏：群图标+群名，⋯ 紧贴群名右侧；Sunx 面板/查询两钮
  *  固定窗控「—」左侧（.sx-group-topbar-right fixed），不随主列宽流动。 */
 export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen, setMenuOpen, setNewSunxOpen, setNameDraft, setNameOpen, sunxPanelOpen, setSunxPanelOpen, searchOpen, onSearchClose, onToggleSearch, onOpenMember, menuClosed, onToggleMenu, nav }: {
   groupId: string;
@@ -60,12 +60,12 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
   onToggleMenu?: () => void;
   nav?: NavControls;
 }): JSX.Element {
-  /** 复制群主 ID 原地回执（2026-11-28 四轮裁定）：Copy→Check 1.2s,替代底部 sx-toast——
+  /** 复制群主 ID 原地回执：Copy→Check 1.2s,替代底部 sx-toast——
    *  纯顶栏自管态（外点收口只关菜单,回执图标随菜单离场） */
   const [ownerCopied, setOwnerCopied] = useState(false);
   return (
     <header className="chat-topbar sx-group-topbar" data-drag-band>
-      {/* 菜单关闭态呼出簇（2026-11-28 五轮裁定）：《》导航钮对+【|】重开菜单——群页盖住
+      {/* 菜单关闭态呼出簇：《》导航钮对+【|】重开菜单——群页盖住
           会话顶栏（menu-occ=0 时连呼出钮簇一并盖住）,页内自备同簇（欢迎页 sx-welcome-nav 同构） */}
       {menuClosed === true && onToggleMenu !== undefined && nav !== undefined && (
         <span className="sx-group-nav">
@@ -99,10 +99,10 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
             <button type="button" role="menuitem" className="sx-menuitem" onClick={() => { setMenuOpen(false); setNameDraft(renameSeed); setNameOpen(true); }}>
               <MessagesSquare size={14} strokeWidth={1.75} /> {t('Rename group', '编辑群名')}
             </button>
-            {/* 复制群主 ID（2026-11-28 四轮裁定「不要下方 toast,和项目风格一样,前缀图标原地显√」）：
+            {/* 复制群主 ID（「不要下方 toast,和项目风格一样,前缀图标原地显√」）：
                 点击复制,前缀图标 Copy→Check 原地回执 1.2s */}
             <button type="button" role="menuitem" className="sx-menuitem" onClick={() => {
-              // √ 先显后收（2026-11-28 八轮「√产生后再关掉弹窗」）：复制成功图标转 √ 1.2s,
+              // √ 先显后收（「√产生后再关掉弹窗」）：复制成功图标转 √ 1.2s,
               // 回执可见后菜单才收(点外收口仍随时生效)
               const p = navigator.clipboard?.writeText(groupId);
               if (p !== undefined) p.then(() => {
@@ -118,7 +118,7 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
           </div>
         )}
       </span>
-      {/* 运行中成员速览（2026-11-28 七轮「顶部 ⋯ 右侧显示正在运行的 sunx:转圈图标+名称,点击跳转」）：
+      {/* 运行中成员速览（「顶部 ⋯ 右侧显示正在运行的 sunx:转圈图标+名称,点击跳转」）：
           数据=成员 1.5s 轮询的 running 位;点击跳该 sunx 会话 */}
       {members.filter((m) => m.running === true).map((m) => (
         <button key={m.id} type="button" className="sx-group-runpill" data-tip={t('Open session', '打开会话')} onClick={() => onOpenMember(m.id)}>
@@ -155,7 +155,7 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
   );
 }
 
-/** ask 单卡分页弹窗（2026-11-28 九轮「来自 sunx 的 ask_question 显示在弹窗内部;顶栏左=来自哪里,
+/** ask 单卡分页弹窗（「来自 sunx 的 ask_question 显示在弹窗内部;顶栏左=来自哪里,
  *  右=数量与位置 1/N 可切换;正文在上;弹窗有最大高度」）：头行 From+成员 与 1/N（‹ › 切换）,
  *  正文+选项在限高滚动区,底部 Skip/Submit 只针对当前条。游标钳制在 useAskCursor（宿主）。 */
 export function GroupAskDock({ askItems, askPicks, askCur, setAskIdx, setAskPick, answerAsk, submitAsk, askDockRef, onOpenMember }: {
@@ -178,7 +178,7 @@ export function GroupAskDock({ askItems, askPicks, askCur, setAskIdx, setAskPick
       <div className="sx-group-ask-head">
         <span className="sx-group-ask-source">
           <span>{t('From', '来自')}</span>
-          {/* 来源=图标+名称,蓝色可点跳成员会话（2026-11-28 十轮） */}
+          {/* 来源=图标+名称,蓝色可点跳成员会话 */}
           <button type="button" className="sx-group-ask-who" onClick={() => onOpenMember(item.member.id)}>
             <SunxIcon size={14} strokeWidth={1.75} />
             <span>{item.member.name}</span>
@@ -197,7 +197,7 @@ export function GroupAskDock({ askItems, askPicks, askCur, setAskIdx, setAskPick
   );
 }
 
-/** footLeft/footRight pill 簇（2026-11-27 二轮裁定「换主对话同件」）：+ 面板钮、权限 ModeMenu
+/** footLeft/footRight pill 簇（「换主对话同件」）：+ 面板钮、权限 ModeMenu
  *  弹层（置顶「跟随成员」=群聊专属档）、模型清单+EffortSlider 弹层、发送钮。modeLabel/modelLabel
  *  派生随件（空串=跟随成员,模型名按聊天同款短名收敛）。弹层开关态 settingsPop 权威在宿主
  *  （外点收口 effect 消费），经 props 注入。 */
@@ -219,11 +219,11 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
   setSettingsPop: (upd: 'model' | 'mode' | null | ((v: 'model' | 'mode' | null) => 'model' | 'mode' | null)) => void;
   setPlusOpen: (upd: boolean | ((v: boolean) => boolean)) => void;
   setMentionOpen: (v: boolean) => void;
-  /** 语音输入（2026-12-05）：草稿 setter+textarea 访问器——一对齐备才渲染语音钮（缺省恒隐）；
+  /** 语音输入：草稿 setter+textarea 访问器——一对齐备才渲染语音钮（缺省恒隐）；
    *  听写文以起听光标为锚合成进草稿（useVoiceInput 单点，主对话同件） */
   setInput?: Dispatch<SetStateAction<string>>;
   inputRef?: RefObject<HTMLTextAreaElement | null>;
-  /** 桌面转写引擎依赖（2026-12-05：壳桥在场面经录音→daemon 代理→厂商转写；缺省=桌面不可用） */
+  /** 桌面转写引擎依赖（壳桥在场面经录音→daemon 代理→厂商转写；缺省=桌面不可用） */
   conn?: VoiceConn;
 }): JSX.Element {
   /** 底栏 pill 文案（空串=跟随成员；配置显示名优先，缺省模型标识短名） */
@@ -231,7 +231,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
     ? t('Follow members', '跟随成员')
     : (() => { const found = models.find((m) => m.id === model); return found !== undefined ? modelLabelOf(found) : baseModelName(model); })();
   const modeLabel = mode === '' ? t('Follow members', '跟随成员') : sessionModeLabel(mode);
-  // 语音输入（2026-12-05，主对话同件同矩阵；三轮裁定）：不可用不渲染；solo（空草稿独占发送
+  // 语音输入（主对话同件同矩阵）：不可用不渲染；solo（空草稿独占发送
   // 槽位）白底同 .send 形，落字后无底从属位恒在发送·投递左侧随时续说。未接线/不可用回旧形。
   const voice = useVoiceInput({ input, setValue: setInput ?? noSetValue, inputRef: inputRef ?? { current: null }, conn });
   const voiceWired = setInput !== undefined && inputRef !== undefined;
@@ -267,7 +267,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
             <span className="pill-label">{modeLabel}</span>
             <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="pill-chevron" />
           </button>
-          {/* 权限弹层（2026-11-27 二轮裁定「把主对话的搬过来」）：ModeMenu 同件——
+          {/* 权限弹层（「把主对话的搬过来」）：ModeMenu 同件——
               图标+双行富行；置顶「跟随成员」=群聊专属档（leading 注入）。 */}
           {settingsPop === 'mode' && (
             <ModeMenu
@@ -304,7 +304,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
             <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="pill-chevron" />
           </button>
           {settingsPop === 'model' && (
-            /* 模型弹层（2026-12-11 用户裁定「sunx 群聊的模型框也要换成分组的，只不过筛选框下侧
+            /* 模型弹层（「sunx 群聊的模型框也要换成分组的，只不过筛选框下侧
                固定一个跟随成员的选项」）：复用主对话 ModelMenu（顶部筛选+右侧模型管理入口、
                按 provider 分组、组头吸顶、底部强度滑条）；群聊专属「跟随成员」=筛选框下侧固定行
                （不参与过滤、不随列表滚动）——模型+强度一并回归各成员自档（2026-11-28 六轮
@@ -337,7 +337,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
         )}
         {(hasDraftContent || sending || !voiceActive) && (
           <button type="button" className={`send tip-right${sending ? ' loading' : ''}`} aria-label="send" data-tip={`${t('Send', '发送')} · Enter`} disabled={sending || (input.trim() === '' && images.length === 0)} onClick={() => { void send(); }}>
-            {/* 投递在途转圈（2026-11-28 五轮移植主对话 send-loading 同语言） */}
+            {/* 投递在途转圈（移植主对话 send-loading 同语言） */}
             {sending ? <span className="run-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
           </button>
         )}
@@ -345,7 +345,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
   );
 }
 
-/** 群消息空态（2026-11-28 四轮裁定「第一行群聊图标,第二行 给 {群名} 群成员分派任务,其他都去掉」）：
+/** 群消息空态（「第一行群聊图标,第二行 给 {群名} 群成员分派任务,其他都去掉」）：
  *  两行构图,@ 用法与群命令说明移居输入框占位。 */
 export function GroupMessagesEmpty({ groupName }: { groupName: string }): JSX.Element {
   return (
@@ -381,7 +381,7 @@ export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, r
         <div className="modal-overlay" onClick={() => setNameOpen(false)}>
           <div className="modal-body rename-dialog" role="dialog" aria-label={t('Rename group', '编辑群名')} onClick={(e) => e.stopPropagation()}>
             <div className="dirpicker-head">{t('Rename group', '编辑群名')}</div>
-            {/* 编辑群名（2026-11-28 四轮裁定「和编辑会话名一致,不要前缀图标」）：裸输入框 */}
+            {/* 编辑群名（「和编辑会话名一致,不要前缀图标」）：裸输入框 */}
             <input className="chat-title-input" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void rename(); }} autoFocus />
             <div className="dirpicker-foot">
               <button type="button" onClick={() => setNameOpen(false)}>{t('Cancel', '取消')}</button>

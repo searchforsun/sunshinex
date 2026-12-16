@@ -2,11 +2,11 @@ import { useEffect, useRef, type MutableRefObject } from 'react';
 import { rAFConverge } from '../../ui-util';
 import { zoomScale } from '../../ui-zoom';
 
-/** 转录区定位簇（D62 批C，2026-11-08 自 Chat.tsx 外提——两 effect 逐字平移，行为零变化）：
+/** 转录区定位簇（D62 批C,自 Chat.tsx 外提——两 effect 逐字平移，行为零变化）：
  *  成员转录 leader 链接定位。命中即撤贴底跟随，锚定+rAF 迭代校正（content-visibility 离屏估高）。
- *  待办卡主名字→用户气泡定位随 2026-11-25「去掉和用户消息的绑定」裁定退役（待办是会话级清单，
+ *  待办卡主名字→用户气泡定位随「去掉和用户消息的绑定」裁定退役（待办是会话级清单，
  *  不再归属某个用户气泡）。
- *  跨 Sunx 两个方向（2026-11-26）：①接收方点来源行→发送轮落点走 MessageList（revealRequest，与左侧
+ *  跨 Sunx 两个方向：①接收方点来源行→发送轮落点走 MessageList（revealRequest，与左侧
  *  刻度同路径、无闪光）；②发送方点投递行目标名→目标会话里刚投递的用户气泡（按正文匹配，本簇
  *  sunxBubbleFocus，leader 同款 rAF 收敛）。
  */
@@ -18,13 +18,13 @@ export function useChatLocate({
   chatStickRef,
 }: {
   leaderFocus: { member: string; text: string; dir: 'toLeader' | 'fromLeader'; nonce: number } | null | undefined;
-  /** 跨 Sunx 投递目标气泡定位（2026-11-26 用户裁定「点击可以跳转到指定气泡」）：正文 needle + nonce */
+  /** 跨 Sunx 投递目标气泡定位（「点击可以跳转到指定气泡」）：正文 needle + nonce */
   sunxBubbleFocus?: { text: string; nonce: number } | null;
   onSunxBubbleFocusDone?: () => void;
   chatScrollRef: MutableRefObject<HTMLElement | null>;
   chatStickRef: MutableRefObject<boolean>;
 }): void {
-  /** 成员转录 leader 链接定位(2026-11-08 用户裁定「定位到主对话对应发送位置,不打开页签」):
+  /** 成员转录 leader 链接定位(「定位到主对话对应发送位置,不打开页签」):
    *  toLeader=成员发给 leader 的消息 → 主对话里该成员的消息气泡(data-from=成员,正文含定位文本);
    *  fromLeader=leader 发来的消息 → 主对话里发送团队消息工具行(收件人=成员)。命中滚到并闪光 */
   useEffect(() => {
@@ -50,7 +50,7 @@ export function useChatLocate({
     }, 2);
   }, [leaderFocus, chatScrollRef, chatStickRef]);
 
-  /** 跨 Sunx 投递目标气泡定位（2026-11-26）：目标会话里刚投递的那条用户气泡（正文前缀匹配，
+  /** 跨 Sunx 投递目标气泡定位：目标会话里刚投递的那条用户气泡（正文前缀匹配，
    *  末条优先——同文多投取最新）；未挂载（播种中）时 ≤90 帧有界轮询，命中即滚到位（无闪光，
    *  与刻度同款 scrollTop+rAFConverge）、消费清信号 */
   const bubbleHandledRef = useRef(0);
@@ -60,7 +60,7 @@ export function useChatLocate({
     const el = chatScrollRef.current;
     if (el === null) return;
     const norm = (x: string): string => x.replace(/\s+/g, ' ').trim();
-    // 2026-11-28 十轮「群主气泡 @sunx chip 点击定位不到」：目标会话里的 @提及 渲染成 chip（textContent
+    // 「群主气泡 @sunx chip 点击定位不到」：目标会话里的 @提及 渲染成 chip（textContent
     // 只有名字、无 @ 前缀），群页 needle 带 @ ——剥掉 @令牌 再比;原文与剥后双针,任一命中即可
     const stripAt = (x: string): string => x.replace(/(^|\s)@[^\s@]+/g, ' ').replace(/\s+/g, ' ').trim();
     const needles = [norm(f.text).slice(0, 60), stripAt(f.text).slice(0, 60)].filter((x) => x !== '');

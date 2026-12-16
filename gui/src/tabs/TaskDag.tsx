@@ -19,7 +19,7 @@ import '@xyflow/react/dist/style.css';
 
 /** 任务节点盒尺寸(dagre 布局步进 + React Flow 免实测尺寸的既定值;CSS 同值配套) */
 const TASK_NODE_W = 224;
-const TASK_NODE_H = 66; // 2026-11-09 节点字号统一 14px:两行(标题+执行者/耗时)+内边距
+const TASK_NODE_H = 66; // 节点字号统一 14px:两行(标题+执行者/耗时)+内边距
 const TASK_NODE_H_COMPACT = 42;
 /** 起止虚拟节点尺寸 */
 const TERMINAL_W = 92;
@@ -99,7 +99,7 @@ export function layoutTaskDag(
       id: `${kind === 'dep' ? 'd' : 'f'}-${from}-${to}`,
       source: from,
       target: to,
-      // 2026-11-03 用户裁定:依赖线=数据流动效果(RF 内建 animated 流动虚线,dashdraw 沿路径推进)
+      // 依赖线=数据流动效果(RF 内建 animated 流动虚线,dashdraw 沿路径推进)
       animated: true,
       className: kind === 'dep' ? 'tb-dag-dep' : 'tb-dag-frame',
     });
@@ -243,7 +243,7 @@ function TaskDagInner({ tasks, agentOf, durationOf, onTaskOpen, onStopTask, focu
     const timer = setTimeout(() => void fitView(FIT_VIEW_OPTIONS), 30);
     return () => clearTimeout(timer);
   }, [fitView, layout.nodes.length]);
-  // 侧栏拖宽即回正(2026-11-10 用户裁定「调整侧栏宽度时始终显示在最佳大小」):容器宽度变化
+  // 侧栏拖宽即回正(「调整侧栏宽度时始终显示在最佳大小」):容器宽度变化
   // (拖宽/收窄/窗口缩放)即 fitView 回装载态;高度变化不触发(拖高不改适配)。手动缩放被回正覆盖
   // =裁定口径的既定代价(下次手动调,再拖宽又回正)
   const wrapRef = useRef<HTMLDivElement | null>(null);

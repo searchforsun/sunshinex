@@ -14,7 +14,7 @@ import { mcpToolParts } from '../../tool-names';
 import { parseAskAnswer, parseAskInput, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
 import { ToolImageThumb } from './tool-entry-media';
 
-/** 工具行展开体（D62 批B，2026-11-07 自 ToolEntry.tsx 外提——宿主留折叠行+壳+拉取态）：按 toolName
+/** 工具行展开体（D62 批B,自 ToolEntry.tsx 外提——宿主留折叠行+壳+拉取态）：按 toolName
  *  分型渲染 write/edit diff 面板、skill md 正文、ask/exit_plan 问答记录、exec/MCP 终端块、websearch
  *  链接卡、todo 清单、团队消息井；其余=输出原文。输入面全经 props 注入（宿主 locals 直映，零闭包依赖），
  *  JSX 与宿主原段逐字等价。 */
@@ -92,7 +92,7 @@ export function ToolEntryBody({
       </div>
     );
   } else if (isWrite) {
-    // 拦截态先行(2026-10-31 用户实测「守卫拦截了但没显示报错」):失败(write/edit 被拒/NOT_READ/
+    // 拦截态先行(「守卫拦截了但没显示报错」):失败(write/edit 被拒/NOT_READ/
     // STALE_READ 等)渲染 err 色错误横幅替代 diff——尝试的替换对未落盘,当 diff 显是误导
     if (entry.result?.ok === false && !executing) {
       body = (
@@ -127,7 +127,7 @@ export function ToolEntryBody({
       <div className="tool-detail">
         {/* G14.51:自绘行级 diff;⇄ 开 diff 标签钮迁入(原 DiffPanel 角标钮,可及名=路径) */}
         <div className="tool-diffwrap">
-          {/* 每刀截断面(2026-11-11「只展示变化前后4行正文,不可展开」):完整前后像在冻结快照,开标签看单文件页 */}
+          {/* 每刀截断面(「只展示变化前后4行正文,不可展开」):完整前后像在冻结快照,开标签看单文件页 */}
           <DiffLines oldStr={diff?.oldContent ?? fallbackOld} newStr={diff !== null && diff !== undefined ? diff.newContent : fallbackNew} path={path} maxHeight={280} hunksOnly />
           {openDiff !== undefined && (
             <button
@@ -145,13 +145,13 @@ export function ToolEntryBody({
     );
     }
   } else if (toolName === 'send_sunx_messages') {
-    // 跨 Sunx 投递行展开体（2026-11-26 用户裁定「展开就是具体的 sunx 信息」）：目标实例（名称+寻址 id）
+    // 跨 Sunx 投递行展开体（「展开就是具体的 sunx 信息」）：目标实例（名称+寻址 id）
     // + 正文；回执不进体（折叠行已示目标名，投递态在 result 行）
     const receipt = /message delivered to (.+?) \(([^)\s]+)\)/.exec(fullResult);
     const toId = receipt?.[2] ?? (typeof input.to === 'string' ? input.to : '');
     const toName = receipt?.[1] ?? '';
     const sent = typeof input.text === 'string' ? input.text : '';
-    // 工具细节档（2026-11-26 用户裁定「展开颜色太亮了，应该只是工具行，不要和正文冲突」）：
+    // 工具细节档（「展开颜色太亮了，应该只是工具行，不要和正文冲突」）：
     // 目标行 tertiary 小字、正文 secondary 13px——权重低于正文，不读成第二段对话
     body = (
       <div className="tool-md tool-sunx-msg">
@@ -185,7 +185,7 @@ export function ToolEntryBody({
       <div className="tool-md ask-record">
         <div className="ask-q">{askQ.question}</div>
         <div className={`ask-answer kind-${answerRow.kind}`}>
-          {/* 2026-11-21 用户实测「等待回答前面是什么东西,去掉」:等待态不挂转圈——提问行本身
+          {/* 「等待回答前面是什么东西,去掉」:等待态不挂转圈——提问行本身
               「正在等待回答」已是进行态语义,再叠 spinner 是重复噪声(且任务被停/重启后该行会
               永久停在等待态,转圈更误导) */}
           <span className="ask-answer-text">{answerRow.text}</span>
@@ -193,12 +193,12 @@ export function ToolEntryBody({
       </div>
     );
   } else if (toolName === 'exit_plan') {
-    // 交稿体（2026-11-03）：计划名(加重)+裁决状态行（ask-answer 同款三态面——等待态 spinner,
+    // 交稿体：计划名(加重)+裁决状态行（ask-answer 同款三态面——等待态 spinner,
     // 终态显 decision 文本）;计划文件链接在场即附(点击开侧栏 file 页签)
     const planExecuting = entry.status === 'pending' || entry.status === 'running';
     body = (
       <div className="tool-md ask-record">
-        {/* 2026-11-04 用户裁定:展开体计划名不可交互不蓝——plan-name-link 摘除 */}
+        {/* 展开体计划名不可交互不蓝——plan-name-link 摘除 */}
         <div className="ask-q">{planName !== '' ? planName : t('Plan', '计划')}</div>
         <div className={`ask-answer ${planExecuting ? 'kind-waiting' : 'kind-answer'}`}>
           {planExecuting && <span className="run-spinner" aria-hidden="true" />}
@@ -223,7 +223,7 @@ export function ToolEntryBody({
     );
   } else if (command !== undefined) {
     body = (
-      // G14.50:命令与输出合一区(终端形态:$ 行命令着色 + 输出同块次级灰——2026-10-25 用户裁定
+      // G14.50:命令与输出合一区(终端形态:$ 行命令着色 + 输出同块次级灰——
       // 「结果再偏灰一点,方便区分命令行和结果」;输出剥 ANSI 转义(终端色码渲染即乱码))
       <div className="tool-exec">
         <ExecCopy text={command} />
@@ -236,7 +236,7 @@ export function ToolEntryBody({
       </div>
     );
   } else if (mcpToolParts(toolName) !== null) {
-    // 2026-10-26 MCP 工具展开面(用户裁定「参数和返回值显示和其他工具一样」):server·tool 标识行 +
+    // MCP 工具展开面(「参数和返回值显示和其他工具一样」):server·tool 标识行 +
     // params JSON(入参全量,空参显 {})+ 返回值,终端块同形态($ 行/输出 的 MCP 对位)
     const mcp = mcpToolParts(toolName)!;
     const shown = withoutPurpose(toolName, input); // purpose 已作行标题,展开体只列插件真实收到的参数
@@ -254,7 +254,7 @@ export function ToolEntryBody({
           {'\n'}
           <span className="exec-output">{fullResult !== '' ? stripAnsi(fullResult) : t('(no result)', '(无结果)')}</span>
         </pre>
-        {/* 回显带图(2026-10-30 用户裁定「回显也要显示截图的图片」):截屏类工具的截图在展开体
+        {/* 回显带图(「回显也要显示截图的图片」):截屏类工具的截图在展开体
             结果后同样渲染——回显卡不只有参数/元数据,图片就近可看(缩略行同款,点击开灯箱) */}
         {entry.images !== undefined && entry.images.length > 0 && (
           <div className="tool-images">
@@ -266,10 +266,10 @@ export function ToolEntryBody({
       </div>
     );
   } else if (toolName === 'websearch') {
-    // 2026-11-01 用户裁定「网址名做链接不显示 url,点击开系统默认浏览器」:websearch 输出结构化解析——
+    // 「网址名做链接不显示 url,点击开系统默认浏览器」:websearch 输出结构化解析——
     // 标题=可点链接(preload 桥 shell.openExternal,OS 默认浏览器承接),URL 行不显示,摘要保留
     const hits = parseWebSearchOutput(fullResult);
-    // 卡片四条(底色/圆角/内距/margin)走 tool-io-pre 类单点(tool-io.css,2026-11-02 技术债轮回归);
+    // 卡片四条(底色/圆角/内距/margin)走 tool-io-pre 类单点(tool-io.css,技术债回归);
     // div 专属高度帽与字号行距内联保留
     body =
       hits.length > 0 ? (
@@ -305,7 +305,7 @@ export function ToolEntryBody({
   return body;
 }
 
-/** exec 展开块右上角复制命令(2026-11-09 用户裁定,后台任务页签同款):hover 显示,点击图标换 ✓ */
+/** exec 展开块右上角复制命令(后台任务页签同款):hover 显示,点击图标换 ✓ */
 function ExecCopy({ text }: { text: string }): JSX.Element {
   const { status, copy } = useCopyFeedback();
   return (

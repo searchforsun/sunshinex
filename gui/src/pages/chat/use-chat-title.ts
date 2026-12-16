@@ -14,7 +14,7 @@ export function resetTitleCacheForTests(): void {
 /** 会话标题子系统(D32 第六批批F-6 自 Chat.tsx 平移,行为零变化):daemon 旁车 meta 单源
  *  (挂载 GET 回读/模型总结一次/rename 乐观落盘)。编辑态与草稿返还宿主(顶栏消费)。 */
 export function useChatTitle(deps: {
-  /** 打开期已知的会话形态(sunx 直链 hint,2026-11-17):首帧即定格,免等 title GET 竞态 */
+  /** 打开期已知的会话形态(sunx 直链 hint):首帧即定格,免等 title GET 竞态 */
   readonly kindHint?: string;
   readonly conn: Connection;
   readonly sessionId: string;
@@ -28,19 +28,19 @@ export function useChatTitle(deps: {
   setTitleDraft: Dispatch<SetStateAction<string>>;
   commitTitle: () => void;
   displayTitle: string;
-  /** 会话形态(P2 2026-11-15 title GET 随响应透出):'sunx' 菜单/欢迎语分支的数据通道 */
+  /** 会话形态(title GET 随响应透出):'sunx' 菜单/欢迎语分支的数据通道 */
   kind: string | undefined;
-  /** 改名回显通道(2026-11-15 编辑 Sunx 双模式弹窗):弹窗自管 renameSession 落盘,本通道只做
+  /** 改名回显通道(编辑 Sunx 双模式弹窗):弹窗自管 renameSession 落盘,本通道只做
    *  顶栏乐观上屏+标题缓存+侧栏联动——不再重发 rename(双发=daemon 双尾追同步行) */
   adoptTitle: (v: string) => void;
 } {
   const { conn, sessionId, fixedTitle, entries, onRenamed, kindHint } = deps;
 /** 会话标题(G14.16/G14.17 统一流):单源=daemon 旁车 meta——rename 落盘、挂载 GET 回读,
  *  顶栏/侧栏/TUI 一名三处;零历史兼容(旧 localStorage 键不读不迁,旧会话删档重测)。
- *  缺省回落首条用户消息摘要,再落「新会话」——不回落会话 id(2026-11-07 用户裁定:顶栏不显 id 过渡态)。
+ *  缺省回落首条用户消息摘要,再落「新会话」——不回落会话 id(顶栏不显 id 过渡态)。
  *  回读落定前显空(不先闪摘要再换名);见过的名按会话缓存,切回即直显。点击标题即改 */
 const [title, setTitle] = useState<string | null>(() => titleCache.get(sessionId) ?? null);
-/** 会话形态(title GET 随响应透出;sunx 菜单/欢迎语分支消费;2026-11-17 增 kindHint+模块缓存:
+/** 会话形态(title GET 随响应透出;sunx 菜单/欢迎语分支消费;增 kindHint+模块缓存:
  *  attach 应答/打开链 hint 即首帧定格,GET 到货再校准——避免「Sunx 会话先显示普通欢迎页」竞态) */
 const kindCache = new Map<string, string>();
 const [kind, setKind] = useState<string | undefined>(() => kindCache.get(sessionId) ?? kindHint);
@@ -67,7 +67,7 @@ const applyTitle = useCallback(
   },
   [conn, sessionId],
 );
-/** 回显通道(2026-11-15):落盘已由调用方完成(renameSession 在弹窗内),这里只上屏+联动 */
+/** 回显通道:落盘已由调用方完成(renameSession 在弹窗内),这里只上屏+联动 */
 const adoptTitle = useCallback((v: string): void => {
   setTitle(v);
   onRenamedRef.current?.();
