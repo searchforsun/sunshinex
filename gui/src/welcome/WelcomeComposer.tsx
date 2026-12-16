@@ -413,7 +413,7 @@ export function WelcomeComposer({
           placeholder={
             officeMode
               ? t('Describe the goal, results are delivered', '描述目标即可交付结果')
-              : t('Describe the goal to start (@ adds context, / picks commands)', '描述目标开始任务（@ 添加上下文、/ 选择命令）')
+              : t('Describe the goal to start, @ adds context, / picks commands', '描述目标开始任务，@ 添加上下文、/ 选择命令')
           }
           onChange={(v) => {
             setGoal(v);
