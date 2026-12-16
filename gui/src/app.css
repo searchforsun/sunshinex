@@ -323,7 +323,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 .sx-perm-addrow { margin-top: 4px; }
 .sx-perm-addrow .sx-setting-input { flex: 1; min-width: 0; width: auto; padding: 2px 6px; font-size: calc(14px * var(--fz)); font-family: var(--font-mono); }
 
-/* 高级 raw 编辑器(等宽;控制行) */.sx-raw-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }.sx-raw-controls label { display: flex; align-items: center; gap: 4px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.sx-raw-controls select { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 6px; font: inherit; }.sx-raw-controls button { padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.sx-raw-controls button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.sx-raw-hint { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.sx-raw-editor { width: 100%; min-height: 320px; background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px; font: calc(12px * var(--fz)) var(--font-mono); resize: vertical; }
+/* 高级 raw 编辑器(等宽;控制行) */.sx-raw-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }.sx-raw-controls label { display: flex; align-items: center; gap: 4px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.sx-raw-controls select { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 6px; font: inherit; }.sx-raw-controls button { padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.sx-raw-controls button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.sx-raw-hint { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 
 
 /* G8d T5 流式光标(特批小段:app.css 冻结面唯一豁免——动画 keyframes + 基础外观;其余新类
@@ -3845,7 +3845,7 @@ section[aria-label='settings pane prompts'] .sx-rc-subtitle { font-family: var(-
 .sx-modal-field-name { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
 .sx-modal-field-hint { font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
 /* 弹窗正文域(args/正文等 textarea;.sx-setting-input 令牌由标记直挂 input,textarea 无令牌此处补齐同面) */
-.sx-editor-modal-fields textarea { width: 100%; box-sizing: border-box; background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; font: calc(12px * var(--fz))/1.6 var(--font-mono); resize: vertical; }
+.sx-editor-modal-fields textarea { width: 100%; box-sizing: border-box; background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; font: calc(14px * var(--fz))/1.6 var(--font-mono); resize: vertical; } /* 2026-12-16 用户裁定「设置页大输入框字体样式对齐普通输入框,避免太小太浅」:12px→14px(--fz)——本规则(0,1,1)压过 .sx-raw-editor(0,1,0),弹窗内原文 textarea 实字号由此承载 */
 .sx-editor-modal-fields textarea:focus { border-color: var(--border-strong); outline: none; }
 /* ④ 源码 JSON 编辑面(去裸 textarea 观感:主题代码底/边框容器/等宽/合理高度,同 .sx-raw-editor
    语言;换行与回填逻辑零变化——仅外观) */
