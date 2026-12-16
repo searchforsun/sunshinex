@@ -25,4 +25,15 @@
 
 ## 三、首次实跑记录
 
-（Task 3 实跑后回填：日期、任务集、臂、门槛、结果、判定）
+- **日期**：2026-12-17
+- **任务集**：T1-create 单任务（单文件创建）× 2 replicate × 2 臂 = 4 次真实模型调用（每 cell 超时 600s）
+- **臂**：`baseline` = 空临时工作区（无 AGENTS.md）；`with-agents-md` = 按 §二.1 变体准备——变体目录仅携带仓库根 AGENTS.md（192 行，2026-12-17 时点），fixtures 后递归拷入任务临时工作区
+- **命令**：`node scripts/eval-run.mjs --only T1-create --replicate 2 --variant eval-results/variant-with-agents-md:with-agents-md --timeout 600`
+- **预注册门槛（跑前写死，跑完不改）**：「两臂 T1-create 完成率均 100%，且带 AGENTS.md 臂 tokens 相对基线涨幅记录如实；任一臂完成率 <100% 即记 inconclusive 并如实落档」（机器校验目的 = 证明消融机器正确与方向可观测，非规则价值结论；按 §二.6 单任务小样本只证「机器与方向」）
+- **结果**（4/4，100%）——每 cell 完成/tokens/时长/干预（a=approvals，q=asks）/工具调用：
+  - baseline：r1 PASS 41543 tok · 7.9s · a=1 · 工具 1(ok)；r2 PASS 41539 tok · 5.7s · a=1 · 工具 1(ok)——臂计 2/2 · 83082 tok · 13.6s
+  - with-agents-md：r1 PASS 54737 tok · 10.9s · a=1 · 工具 1(ok)；r2 PASS 82131 tok · 8.2s · a=2 · 工具 2(ok)——臂计 2/2 · 136868 tok · 19.0s
+  - 对照表（T1-create）：baseline 2/2 · 83082 tok · a=2/q=0 ｜ with-agents-md 2/2 · 136868 tok · a=3/q=0；全臂合计 219950 tok · 工具 5 次全 ok · 总时长 32.6s
+  - tokens 涨幅（带 AGENTS.md 臂 vs 基线，如实记录）：臂计 +64.7%（+53786）；逐 replicate r1 +31.7%、r2 +97.7%
+  - 报告 JSON：`eval-results/eval-2026-12-16T17-17-37.json`（UTC 时间戳命名；gitignore 不入库，关键数值已内嵌本记录）
+- **判定**：**门槛达成**——两臂完成率均 100%，带 AGENTS.md 臂 tokens 涨幅已如实落档（+64.7%），inconclusive 条款未触发。按 §二.6 单任务小样本口径，本次实跑只证「消融机器正确与方向可观测」（AGENTS.md 在场 → tokens 系统性上升），规则价值结论归扩任务集另批。实读审计注记：一次性 spawn 无 daemon 日志、任务临时目录用后即清零残留——变体文件在场由脚本侧权威验盘（`task.verify` 读盘核 `greeting.txt` 内容）与 tokens 系统性差值承载，直接残留审计缺口如实标注
