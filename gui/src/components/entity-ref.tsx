@@ -336,6 +336,21 @@ export function expandEntityRefs(text: string, ledger?: ReadonlyMap<string, Enti
   });
 }
 
+/** 文件链接反折叠锚(href → @文件 token;实体 href 已由 parseEntityHref 先行消费):与
+ *  expandFileRefs 展开形互逆——`./rel#L30-L35`→`rel:L30-L35`(剥 ./ 前缀,#L 行锚转 :L),
+ *  绝对路径(win 盘符/posix 根)原样,目录尾斜杠保留;非路径形(web url/bare 相对名)不折叠 */
+function fileRefTokenOfHref(href: string): string | null {
+  let core: string;
+  if (href.startsWith('./')) core = href.slice(2);
+  else if (/^[A-Za-z]:[\\/]/.test(href) || href.startsWith('/')) core = href;
+  else return null;
+  const hashM = /#(L\d+(?:-L\d+)?)$/.exec(core);
+  const lines = hashM !== null ? hashM[1] : '';
+  if (hashM !== null) core = core.slice(0, hashM.index);
+  if (core === '' || core.includes('#')) return null;
+  return `@${core}${lines !== '' ? `:${lines}` : ''}`;
+}
+
 /** 编辑回填 / 队列退回 / 粘贴反折叠：把 `[名称](.../sessions/<id>.jsonl)` 或实体协议链接折回输入框 `⟦   名称⟧` chip 并落账 */
 export function rebuildEntityTokens(
   text: string,
@@ -345,8 +360,12 @@ export function rebuildEntityTokens(
   let running = text;
   running = running.replace(/\[([^\]\n]+)\]\(([^()\s]+)\)/g, (raw, label: string, href: string) => {
     const parsed = parseEntityHref(href, { label });
-    if (parsed === null) return raw;
-    return mintEntityToken(parsed, running, ledger);
+    if (parsed !== null) return mintEntityToken(parsed, running, ledger);
+    // 文件链接反折叠(2026-12-16 用户报障「有超链接的回到编辑光标跑到最后」):@文件引用发送期
+    // 展开([名](./相对#L..)/[名](绝对))原样滞留输入框=textarea 按原文排版而高亮层按 chip 紧凑
+    // 排版,宽度错位使光标/点击落点飞出可视文本末尾;折回 @token(锚 #L→:L,剥 ./ 前缀)与
+    // expandFileRefs 展开互逆,重发展开零漂移
+    return fileRefTokenOfHref(href) ?? raw;
   });
   return running;
 }
