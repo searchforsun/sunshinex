@@ -4766,7 +4766,10 @@ html[data-theme='light'][data-code-dark='1'] :is(.files-body, .entry-tool .tool-
    保存钮几乎隐形;2026-11-12 用户裁定「保存副作用钮=反相色,取消无副作用钮=主菜单灰以区分」):
    保存=前景实心白字,取消=菜单灰(上规则 :not(.primary) 让位) */
 [data-theme='light'] .sx-settings-main .sx-editor-modal-actions button.primary { background: var(--fg); color: var(--fg-on-solid); }
-[data-theme='light'] .sx-settings-main :is(.sx-mcp-meta dt, .sx-agent-desc, .sx-chip, .sx-card-form label) { color: var(--fg); }
+/* 卡片说明行退强制名单(2026-12-16 用户裁定「按设置行主次方式,说明偏灰,标题深说明浅」):
+   .sx-agent-desc 移出全_fg 强制组,回 --fg-secondary 70% 灰——智能体卡/提示词行/团队卡说明行
+   主次分明;meta dt/chip/表单 label 未在反馈面,维持全_fg */
+[data-theme='light'] .sx-settings-main :is(.sx-mcp-meta dt, .sx-chip, .sx-card-form label) { color: var(--fg); }
 
 /* 设置七轮补遗(2026-11-12 用户实测三件):①下拉触发器也归菜单灰(六轮只白了卡内,通用页
    「终端」等下拉仍白=红框所指;全设置主面 dd-trigger 统一 surface-under,弹层边线已在) 
