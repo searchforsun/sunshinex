@@ -566,8 +566,8 @@ export interface Connection {
   /** DELETE /prompts/<id>（恢复默认=删覆盖档）：缺档 404 {error}（严格非幂等）以 HTTP 失败抛错；
    *  成功 200 {ok:true} */
   promptDelete(id: string, body: PromptDeleteBody): Promise<void>;
-  /** GET /settings/sunx-templates?root=（sunx P2 Task 6，NewSunxDialog 模板挑选数据源）：品性模板
-   *  两级宽容清单（root 缺省=仅全局清单；charter 全文随行——弹窗选中即回填）。只读面无写端点；
+  /** GET /settings/sunx-templates?root=（sunx P2 Task 6；2026-12-16 裁定下拉撤除，NewSunxDialog/通道弹窗「写入默认品性」钮数据源）：品性模板
+   *  两级宽容清单（root 缺省=仅全局清单；charter 全文随行——写入钮点击即回填）。只读面无写端点；
    *  弹窗打开时惰拉一次，失败静默=无模板态（不打扰创建主流程） */
   sunxTemplates(root?: string): Promise<SunxTemplatesView>;
   /** GET /settings/skills?root=（T6）：三源分组固定序 project/user/learned（root 缺省 = 仅 user 组） */

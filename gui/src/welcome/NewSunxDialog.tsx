@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Cloud, FolderPlus, MessagesSquare, Monitor } from 'lucide-react';
+import { Cloud, FileText, FolderPlus, MessagesSquare, Monitor } from 'lucide-react';
 import { SunxMark } from '../sunx-icon';
 import type { DirPickerResp, SunxTemplateEntry } from '../connection';
 import type { SunxGroupRow } from '../connection-types';
@@ -29,9 +29,11 @@ import { usePopOutsideClose } from '../use-pop-outside-close';
  * 关闭三径:ESC/点外(遮罩)/取消钮;提交中 busy 锁禁重复提交且三关闭路径拒关(创建=「发出即必建」
  * 不可取消;编辑=保存在途不可取消)。全局 portal 到 body(WelcomeIsoDialog 同款)。
  *
- * 模板挑选(创建模式,sunx P2 Task 6):表单态顶部模板下拉(GET /settings/sunx-templates 惰拉,
- * 锚=当前 picked),选中回填 name=模板 name、charter=章程全文(回填只是播种——改后以改后为准);
- * 清单空/惰拉失败=选择器隐藏。被遮蔽行(shadowed)不进选项(生效视图口径)。
+ * 默认品性写入(创建模式,2026-12-16 用户裁定「模板独立下拉撤除——就一条模板不必要单独下拉框」):
+ * 品性字段头「写入默认品性」钮(GET /settings/sunx-templates 惰拉),点击回填生效清单首个未遮蔽
+ * 模板章程全文(回填只是播种——改后以改后为准;只写品性不动姓名);清单空/惰拉失败=钮隐藏。
+ * 模板维护位置:<root>/.sunshinex/sunx/<id>/sunx.md(项目)遮蔽 ~/.sunshinex/sunx/<id>/sunx.md
+ * (全局),再垫底程序内置(catalog/sunx BUILTIN_SUNX_TEMPLATES)。
  */
 
 /** 连接面(收窄子集,Connection/ProjectMenuConn 均满足) */
@@ -104,9 +106,8 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   const [createOpen, setCreateOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  /** 模板清单(创建模式):空数组=无模板态(选择器隐藏);templateId=下拉当前选中(空串=未选) */
+  /** 模板清单(创建模式):空数组=无模板态(写入钮隐藏) */
   const [templates, setTemplates] = useState<SunxTemplateEntry[]>([]);
-  const [templateId, setTemplateId] = useState('');
   /** 群组字段（2026-11-26 群组规格 §6.3）：groups=清单；groupId=选中；pop=下拉；query=筛选；
    *  新建群组改为项目选择弹层同款的「新建群组…」行 → NewGroupDialog（2026-11-26 样式重做） */
   const [groups, setGroups] = useState<SunxGroupRow[]>([]);
@@ -194,11 +195,10 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
     };
   }, [open]);
 
-  /** 模板清单惰拉(创建模式,P2 Task 6 裁定 5):弹窗打开取一次,root=当前 picked;失败静默 */
+  /** 模板清单惰拉(创建模式):弹窗打开取一次,root=当前 picked;失败静默(清单空=写入钮隐藏) */
   useEffect(() => {
     if (!open || isEdit) return;
     setTemplates([]);
-    setTemplateId('');
     let alive = true;
     conn
       .sunxTemplates(picked.trim() === '' ? undefined : picked)
@@ -343,37 +343,6 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             ✕
           </button>
         </header>
-        {/* 模板挑选(创建模式,P2 Task 6):表单态顶部下拉;无模板数据=不渲染(选择器不阻塞手填)。
-            选中回填 name/charter 可改;shadowed 行不进选项(生效视图口径,模块头注) */}
-        {!isEdit && templates.length > 0 && (
-          <label className="sx-sunx-field">
-            <span>{t('Template', '模板')}</span>
-            <select
-              aria-label={t('Template', '模板')}
-              value={templateId}
-              onChange={(e) => {
-                const id = e.target.value;
-                setTemplateId(id);
-                // 取未遮蔽行（生效视图口径，与 option 列表同谓词）——同 id 双行时 find 裸查会
-                // 命中在列序更早的全局 shadowed 行，回填被顶掉的章程
-                const tpl = templates.find((x) => x.id === id && !x.shadowed);
-                if (tpl) {
-                  setName(tpl.name); // ruling 3:模板 name 回填姓名
-                  setCharter(tpl.charter); // charter 章程全文回填品性(回填可改,以改后为准)
-                }
-              }}
-            >
-              <option value="">{t('Select a template…', '选择模板…')}</option>
-              {templates
-                .filter((x) => !x.shadowed)
-                .map((x) => (
-                  <option key={`${x.source}/${x.id}`} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-        )}
         <label className="sx-sunx-field">
           <span>{t('Name', '姓名')}</span>
           <input
@@ -527,8 +496,25 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
           </div>
           )}
         </div>
-        <label className="sx-sunx-field">
-          <span>{t('Charter', '品性')}</span>
+        <div className="sx-sunx-field">
+          <div className="sx-sunx-field-head">
+            <span>{t('Charter', '品性')}</span>
+            {/* 写入默认品性(2026-12-16 用户裁定,模块头注):回填生效清单首个未遮蔽模板章程全文
+                (只写品性不动姓名;回填可改);无模板数据=不渲染(不阻塞手填) */}
+            {!isEdit && templates.length > 0 && (
+              <button
+                type="button"
+                className="sx-add-button sx-create-in-chat"
+                onClick={() => {
+                  const tpl = templates.find((x) => !x.shadowed);
+                  if (tpl !== undefined) setCharter(tpl.charter);
+                }}
+              >
+                <FileText size={14} strokeWidth={1.75} aria-hidden="true" />
+                {t('Insert default charter', '写入默认品性')}
+              </button>
+            )}
+          </div>
           <textarea
             aria-label={t('Charter', '品性')}
             rows={6}
@@ -537,7 +523,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             placeholder={t('Personality and rules for this Sunx.', '这个 Sunx 的品性与守则')}
             onChange={(e) => setCharter(e.target.value)}
           />
-        </label>
+        </div>
         {charterError && (
           <p className="dirpicker-error" role="alert">
             {t('Failed to load current charter — editing is disabled. Close and reopen the dialog to retry.', '品性读取失败,编辑已禁用。关闭弹窗重开可重试。')}

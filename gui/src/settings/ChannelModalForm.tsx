@@ -1,7 +1,7 @@
 import { openSettingsPane } from '../ui-util';
 import { useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { Cloud, Monitor } from 'lucide-react';
+import { Cloud, FileText, Monitor } from 'lucide-react';
 import { t } from '../i18n';
 import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner } from './components';
@@ -52,8 +52,9 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
   readonly project?: { conn: ProjectCreateConn; refreshRows: () => void };
   /** 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):GET /models choices */
   readonly modelChoices: ReadonlyArray<{ id: string; model: string; displayName?: string }>;
-  /** 品性模板清单(GET /settings/sunx-templates 未遮蔽行,Pane 弹窗开启时拉取):选中即全文回填
-   *  品性 textarea(可改)——GUI 新建 Sunx 弹窗同款挑选交互(2026-11-24 用户裁定通道支持 Sunx 模式) */
+  /** 品性模板清单(GET /settings/sunx-templates 未遮蔽行,Pane 弹窗开启时拉取):「写入默认品性」钮
+   *  数据源——点击回填首个未遮蔽模板章程全文进品性 textarea(可改;2026-12-16 用户裁定下拉撤除,
+   *  GUI 新建 Sunx 弹窗同款;2026-11-24 用户裁定通道支持 Sunx 模式) */
   readonly sunxTemplates: ReadonlyArray<SunxTemplateEntry>;
   /** 'full'=平台+凭证齐全(自主创建/编辑);'quick'=快速创建(平台钉飞书,凭证走扫码) */
   readonly variant?: 'full' | 'quick';
@@ -204,8 +205,9 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
           </div>
         </ModalField>
         {/* 会话模式(2026-11-24 用户裁定「创建通道时支持选择模式:普通会话还是 Sunx」):Sunx=各聊天
-            建 Sunx 编排会话(品性冻结层,/new 重建仅品性复用——会话级,全异步驱动);展开品性模板下拉+
-            textarea,模板选中即全文回填可改(GUI 新建 Sunx 同款交互) */}
+            建 Sunx 编排会话(品性冻结层,/new 重建仅品性复用——会话级,全异步驱动);展开「写入默认
+            品性」钮+textarea,点击回填首个未遮蔽模板章程可改(2026-12-16 用户裁定下拉撤除,GUI 新建
+            Sunx 弹窗同款交互) */}
         <ModalField label={t('Session mode', '会话模式')}>
           <Select
             ariaLabel={t('Session mode', '会话模式')}
@@ -219,16 +221,19 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
           {form.sessionKind === 'sunx' && (
             <>
               {sunxTemplates.length > 0 && (
-                <Select
-                  ariaLabel={t('Charter template', '品性模板')}
-                  value=""
-                  placeholder={t('Pick a template…', '从模板选择…')}
-                  options={sunxTemplates.map((tp) => ({ v: tp.id, l: tp.description !== undefined ? `${tp.name} — ${tp.description}` : tp.name }))}
-                  onChange={(id) => {
-                    const tp = sunxTemplates.find((x) => x.id === id);
-                    if (tp !== undefined) setForm({ ...form, charter: tp.charter });
-                  }}
-                />
+                <div className="sx-charter-head">
+                  <button
+                    type="button"
+                    className="sx-add-button sx-create-in-chat"
+                    onClick={() => {
+                      const tp = sunxTemplates.find((x) => !x.shadowed);
+                      if (tp !== undefined) setForm({ ...form, charter: tp.charter });
+                    }}
+                  >
+                    <FileText size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {t('Insert default charter', '写入默认品性')}
+                  </button>
+                </div>
               )}
               <textarea
                 className="sx-charter-area"

@@ -8,11 +8,11 @@ import type { SkillsGroup } from '../../connection';
  * Task 25 SkillsPane 遮蔽标注桩测:conn 全桩(skillsGroups 单面,不出网),用例沿 task brief——
  * ①遮蔽标注渲染+gating(行带 shadowedBy 字段 → 卡灰显+「被 <来源> 同名技能遮蔽」角标+sourceDir
  *   tip;无字段卡零角标零灰显——gating 契约沿 T23);②跨组同 id 去重保持(先者胜),shadowedBy
- *   随保留行透出;③refreshTick 变化触发重拉;④工具栏合并项目下拉(2026-10-29 用户裁定:原
- *   「作用域下拉+项目筛选」语义重复合并为一个,提到最前——选项=全部项目|全局|注册项目;
- *   'all'(缺省)走 scope=all 数据路径且壳层不上抛(壳不下发 root,pane 自持拉取);全局/项目
- *   两态上抛同步壳 targetRoot 并按对应目标重拉;原独立项目筛选 Select 不再渲染;下拉定宽
- *   sx-dd-fixed——2026-10-29 用户裁定)。
+ *   随保留行透出;③refreshTick 变化触发重拉;④工具栏项目下拉=ScopeSelect v2 统一件(2026-12-16
+ *   用户裁定「设置页所有项目选择复用工作区项目下拉框」)——行=全部项目|全局|注册项目(行图标/
+ *   筛选/行⋯编辑族全组件);'all'(缺省)走 scope=all 数据路径且壳层不上抛(壳不下发 root,
+ *   pane 自持拉取);全局/项目两态上抛同步壳 targetRoot 并按对应目标重拉;触发条带选中目标
+ *   前缀图标;定宽 sx-dd-fixed。
  * 测试基准语言钉 en(test-setup G14.104),断言单语 en。
  */
 
@@ -54,8 +54,17 @@ const connOf = (
   };
 };
 
-/** 合并项目下拉触发钮(aria-label=Project,2026-10-29 合并裁定) */
-const projectTrigger = (): HTMLButtonElement => screen.getByRole('button', { name: 'Project' }) as HTMLButtonElement;
+/** 合并项目下拉触发钮(ScopeSelect v2 统一件,aria-label=Settings scope) */
+const projectTrigger = (): HTMLButtonElement => screen.getByRole('button', { name: 'Settings scope' }) as HTMLButtonElement;
+
+/** ScopeSelect 连接面桩:workspaces 注册表两行(proj/other 本地项目;可选成员缺席=编辑族降级) */
+const scopeConnOf = (): object => ({
+  workspaces: () =>
+    Promise.resolve([
+      { slug: 'w-proj', root: '/w/proj', name: 'proj', kind: 'local' },
+      { slug: 'w-other', root: '/w/other', name: 'other', kind: 'local' },
+    ]),
+});
 
 describe('SkillsPane(遮蔽标注)', () => {
   it('遮蔽标注:行带 shadowedBy → 卡灰显+角标+sourceDir tip;无字段卡零角标零灰显(gating 契约);跨组同 id 去重保持(先者胜)', async () => {
@@ -65,7 +74,7 @@ describe('SkillsPane(遮蔽标注)', () => {
       { source: 'user', skills: [row('alpha', { name: 'Alpha User', shadowedBy: 'project', sourceDir: '/u/.sunshinex/skills/alpha' })] },
       { source: 'project', project: 'proj', skills: [row('alpha', { name: 'Alpha Native' }), row('solo', { name: 'Solo' })] },
     ]);
-    const { container } = render(<SkillsPane conn={conn} root="/w/proj" title="Skills" />);
+    const { container } = render(<SkillsPane conn={conn} title="Skills" />);
     expect((await screen.findAllByText('alpha'))[0]).toBeDefined();
     expect(calls[0]).toEqual(['', true]); // 缺省 target='all' → scope=all 跨项目视图(壳层不下发 root)
     // 2026-11-07 用户裁定「项目名无法区分,需要绝对路径」:跨组不再按 id 去重——user alpha 与
@@ -88,71 +97,54 @@ describe('SkillsPane(遮蔽标注)', () => {
 
   it('refreshTick 变化触发重拉(config-changed 外部改动信号)', async () => {
     const { conn, calls } = connOf([{ source: 'user', skills: [row('alpha')] }]);
-    const { rerender } = render(<SkillsPane conn={conn} root="/w/proj" title="Skills" refreshTick={0} />);
+    const { rerender } = render(<SkillsPane conn={conn} title="Skills" refreshTick={0} />);
     await screen.findByText('alpha');
     expect(calls).toEqual([['', true]]);
-    rerender(<SkillsPane conn={conn} root="/w/proj" title="Skills" refreshTick={1} />);
+    rerender(<SkillsPane conn={conn} title="Skills" refreshTick={1} />);
     await waitFor(() => expect(calls).toEqual([['', true], ['', true]]));
   });
 
-  it('工具栏合并项目下拉(2026-10-29 用户裁定:作用域下拉+项目筛选二合一,提到最前):全部项目(缺省,scope=all 数据路径,不上抛壳层)|全局|注册项目各走对应目标重拉;原独立项目筛选 Select 不再渲染;下拉定宽', async () => {
+  it('工具栏项目下拉=ScopeSelect v2 统一件(2026-12-16 裁定「设置页所有项目选择复用工作区项目下拉框」):全部项目(缺省,scope=all 数据路径,不上抛壳层)|全局|注册项目各走对应目标重拉;触发条带选中目标前缀图标;定宽', async () => {
     const { conn, calls } = connOf([{ source: 'user', skills: [row('alpha')] }]);
     const raised: string[] = [];
-    const scopeOptions = [
-      { value: '', label: 'Global' },
-      { value: '/w/proj', label: 'proj' },
-      { value: '/w/other', label: 'other' },
-    ];
-    render(<SkillsPane conn={conn} root="/w/proj" title="Skills" scopeOptions={scopeOptions} onScopeChange={(v) => raised.push(v)} />);
+    render(<SkillsPane conn={conn} title="Skills" scopeConn={scopeConnOf()} onScopeChange={(v) => raised.push(v)} />);
     await screen.findByText('alpha');
     // 只读面:无添加钮;搜索入工具栏(SearchBar 统一入口)
     expect(screen.queryByRole('button', { name: '+ Add' })).toBeNull();
     expect(screen.getByLabelText('Search')).toBeDefined();
-    // 原独立项目筛选 Select(aria-label=skills project)不再渲染;原 ScopeSelect(Settings scope)不再渲染
-    expect(screen.queryByLabelText('skills project')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Settings scope' })).toBeNull();
-    // 合并项目下拉:缺省当值=全部项目;定宽类挂包裹层(sx-dd-fixed)
+    // 统一件触发钮:缺省当值=全部项目+前缀图标(svg 在座);定宽类挂包裹层(sx-dd-fixed)
     expect(projectTrigger().textContent).toContain('All projects');
+    expect(projectTrigger().querySelector('svg')).not.toBeNull();
     expect(projectTrigger().closest('.sx-dd')!.className).toContain('sx-dd-fixed');
     expect(calls).toEqual([['', true]]); // 缺省 scope=all 数据路径(不带 root)
-    // 弹层选项=全部项目+全局+注册项目
+    // 弹层=工作区项目下拉全组件:topPicks(全部项目/全局)+注册项目行(scopeConn 惰性拉取)
     fireEvent.click(projectTrigger());
-    expect(screen.getByRole('option', { name: 'All projects' })).toBeDefined();
-    expect(screen.getByRole('option', { name: 'Global' })).toBeDefined();
-    expect(screen.getByRole('option', { name: 'other' })).toBeDefined();
+    expect(await screen.findByRole('menuitem', { name: 'other' })).toBeDefined();
+    expect(screen.getByRole('menuitem', { name: 'All projects' })).toBeDefined();
+    expect(screen.getByRole('menuitem', { name: 'Global' })).toBeDefined();
     // 选全局:上抛 ''(同步壳 targetRoot)+按全局目标重拉(仅 user 组,不带 all)
-    fireEvent.click(screen.getByRole('option', { name: 'Global' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Global' }));
     expect(raised).toEqual(['']);
     await waitFor(() => expect(calls).toEqual([['', true], ['', false]]));
     expect(projectTrigger().textContent).toContain('Global');
     // 选注册项目:上抛 root 字符串+按该项目重拉(带 root,不带 all)
     fireEvent.click(projectTrigger());
-    fireEvent.click(screen.getByRole('option', { name: 'other' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'other' }));
     expect(raised).toEqual(['', '/w/other']);
     await waitFor(() => expect(calls).toEqual([['', true], ['', false], ['/w/other', false]]));
+    expect(projectTrigger().textContent).toContain('other');
   });
 
   it("选回'全部项目':壳层不上抛('all' 非壳 targetRoot 值——壳不下发 root,pane 自持 scope=all 拉取)+回落 scope=all 数据路径", async () => {
     const { conn, calls } = connOf([{ source: 'user', skills: [row('alpha')] }]);
     const raised: string[] = [];
-    render(
-      <SkillsPane
-        conn={conn}
-        root="/w/proj"
-        title="Skills"
-        scopeOptions={[
-          { value: '', label: 'Global' },
-          { value: '/w/proj', label: 'proj' },
-        ]}
-        onScopeChange={(v) => raised.push(v)}
-      />,
-    );
+    render(<SkillsPane conn={conn} title="Skills" scopeConn={scopeConnOf()} onScopeChange={(v) => raised.push(v)} />);
     await screen.findByText('alpha');
     fireEvent.click(projectTrigger());
-    fireEvent.click(screen.getByRole('option', { name: 'Global' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Global' }));
     await waitFor(() => expect(calls).toEqual([['', true], ['', false]]));
     fireEvent.click(projectTrigger());
-    fireEvent.click(screen.getByRole('option', { name: 'All projects' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'All projects' }));
     expect(raised).toEqual(['']); // 'all' 不上抛(壳层不感知)
     await waitFor(() => expect(calls).toEqual([['', true], ['', false], ['', true]])); // 回 scope=all 路径
     expect(projectTrigger().textContent).toContain('All projects');
@@ -168,7 +160,7 @@ describe('SkillsPane(遮蔽标注)', () => {
       ],
       { disabledSkills: dirB },
     );
-    const { container } = render(<SkillsPane conn={conn} root="/w/proj" title="Skills" />);
+    const { container } = render(<SkillsPane conn={conn} title="Skills" />);
     // 同名两卡并存(路径身份),各带开关;默认开,disabled 行关
     await screen.findAllByText('test-skill');
     expect(screen.getAllByText('test-skill')).toHaveLength(2);
@@ -194,7 +186,7 @@ describe('SkillsPane(遮蔽标注)', () => {
 
   it('开关默认开(无 disabledSkills 配置)且 env 覆盖行禁编', async () => {
     const { conn } = connOf([{ source: 'user', skills: [row('alpha', { sourceDir: '/u/skills/alpha' })] }], { envOverride: true });
-    const { container } = render(<SkillsPane conn={conn} root="/w/proj" title="Skills" />);
+    const { container } = render(<SkillsPane conn={conn} title="Skills" />);
     const sw = await screen.findByRole('switch', { name: 'Load skill alpha' });
     expect(sw.getAttribute('aria-checked')).toBe('true'); // 缺省=开启
     expect((sw as HTMLButtonElement).disabled).toBe(true); // env 覆盖=只读

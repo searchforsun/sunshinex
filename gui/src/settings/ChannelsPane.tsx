@@ -52,7 +52,7 @@ export interface ChannelsPaneConn {
   /** GET /models:全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」)——弹窗缺省档数据源 */
   models(): Promise<{ choices: Array<{ id: string; model: string; displayName?: string }> }>;
   /** GET /settings/sunx-templates(2026-11-24 用户裁定通道支持 Sunx 模式):品性模板清单,弹窗
-   *  模式=Sunx 时挑选数据源;可选——旧桩缺省时模板下拉隐藏,textarea 直填不受影响 */
+   *  模式=Sunx 时「写入默认品性」钮数据源;可选——旧桩缺省时写入钮隐藏,textarea 直填不受影响 */
   sunxTemplates?(): Promise<{ entries: SunxTemplateEntry[]; warnings: string[] }>;
   workspaces(): Promise<WorkspaceRow[]>;
   /** 远程主机清单(公共项目组件 C2+:通道高级设置工作区字段换 ProjectSelect 的后置所属数据源;
@@ -158,7 +158,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   /** 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):弹窗模型下拉数据源;
    *  拉取失败静默=空列(强度档静态不受影响) */
   const [modelChoices, setModelChoices] = useState<Array<{ id: string; model: string; displayName?: string }>>([]);
-  /** 品性模板清单(2026-11-24 通道 Sunx 模式;弹窗开启时拉取一次,连接面缺席=空列下拉隐藏) */
+  /** 品性模板清单(2026-11-24 通道 Sunx 模式;弹窗开启时拉取一次,连接面缺席=空列写入钮隐藏) */
   const [sunxTemplates, setSunxTemplates] = useState<SunxTemplateEntry[]>([]);
   const applySources = useCallback((): void => {
     if (!aliveRef.current) return;
@@ -366,7 +366,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       setForm({ platform: d.platform, name: d.name, secret: d.secret, appId: d.appId, rootText: d.rootText, mode: d.mode, model: d.model, effort: d.effort, sessionKind: d.sessionKind, charter: d.charter, commands: d.commands, allowKind: d.allowKind, userIdsText: d.userIdsText });
       setModal({ mode: 'edit', id: d.id });
     }
-    // 品性模板拉取(尽力而为:连接面缺席/失败=空列,模板下拉隐藏,textarea 直填不受影响)
+    // 品性模板拉取(尽力而为:连接面缺席/失败=空列,写入钮隐藏,textarea 直填不受影响)
     void conn.sunxTemplates?.().then(
       (v) => setSunxTemplates(v.entries.filter((e) => !e.shadowed)),
       () => setSunxTemplates([]),

@@ -8,16 +8,17 @@ import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import type { SkillsGroup, SettingsView } from '../connection';
 import { Select } from '../components/controls';
-import { SearchBar, Switch, defaultScopeOptions } from './components';
+import { SearchBar, Switch, ScopeSelect } from './components';
+import type { ScopeSelectConn } from './components';
 import { ModalShell } from '../components/modal-shell';
-import type { ScopeOption } from './components';
 
 /**
  * G8c T9 技能面板(设置·技能页):技能清单视图——工具栏(2026-10-29 用户裁定两件套)前端
- * **项目下拉**(定宽 sx-dd-fixed)+搜索(200ms 防抖,弹性)+ 来源筛选(全部来源/项目/全局/
- * 学习沉淀)。项目下拉(同日裁定:原「作用域下拉+项目筛选」语义重复合并为一个,提到最前):
- * 选项=「全部项目」(跨项目视图)+'全局'+各注册项目(scopeOptions=壳 GET /workspaces 注册表,
- * 未接=缺省 全局+当前 root)。target 数据面三分:
+ * **项目下拉**+搜索(200ms 防抖,弹性)+ 来源筛选(全部来源/项目/全局/学习沉淀)。项目下拉
+ * (2026-12-16 用户裁定「设置页所有项目选择复用工作区项目下拉框」)=ScopeSelect v2 统一件
+ * (allowAllProjects):行=「全部项目」(跨项目视图)+'全局'+各注册项目(scopeConn=壳
+ * SettingsShellConn 直传——行图标/筛选/行⋯编辑族/添加弹窗全组件;缺席=静态行降级)。
+ * target 数据面三分:
  * - 'all'(缺省,即原 scope=all 跨项目全量视图):`skillsGroups(undefined, true)`——**壳层不下发
  *   root**,本面自持 scope=all 拉取(user 全局 + 注册项目域逐项目分组);拉取不带 root=无锚链,
  *   user 组遮蔽富化省字段(daemon enrichSkillsGroups 裁定:无项目上下文无从遮蔽)。
@@ -74,16 +75,14 @@ interface SkillRow {
 
 interface SkillsPaneProps {
   readonly conn: SkillsPaneConn;
-  /** 快照项目上下文(缺省选项面兜底——scopeOptions 未接时缺省 全局+当前 root;数据面不消费:
-   *  target 三态各走各的取参,见头注) */
-  readonly root: string;
+  /** 作用域选择器连接面(2026-12-16 统一件):壳 SettingsShellConn 直传(ResourceToolbar 同款
+   *  object 收窄直转 ScopeSelectConn);缺席=ScopeSelect 静态行降级(直渲/桩测) */
+  readonly scopeConn?: object;
   /** 导航标题(aria-label/标题行) */
   readonly title: string;
   /** 2026-10-29 项目下拉上抛口('全局'/项目两态同步壳 targetRoot;'all' 态不上抛——壳层
    *  targetRoot 无 'all' 值,本面自持;未接(直接渲染/桩测)时切换不回写) */
   readonly onScopeChange?: (targetRoot: string) => void;
-  /** 目标选择器选项面(壳下发:全局+全部注册项目按名;未接=直渲/桩测缺省 全局+当前 root) */
-  readonly scopeOptions?: readonly ScopeOption[];
   /** T21 config-changed 订阅 tick(skills 资源计数——外部改动信号,变化即重拉;未消费可忽略) */
   readonly refreshTick?: number;
   /** 「在会话中创建」（2026-12-01）：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
@@ -91,7 +90,7 @@ interface SkillsPaneProps {
   readonly onCreateInChat?: () => void;
 }
 
-export function SkillsPane({ conn, root, title, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: SkillsPaneProps): JSX.Element {
+export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick, onCreateInChat }: SkillsPaneProps): JSX.Element {
   /** 平铺技能行(null = 加载中) */
   const [skills, setSkills] = useState<SkillRow[] | null>(() => swrGet<SkillRow[]>(conn, 'settings:skills:all') ?? null);
   const [loadError, setLoadError] = useState('');
@@ -199,13 +198,6 @@ export function SkillsPane({ conn, root, title, onScopeChange, scopeOptions, ref
     };
   }, [conn, target, refreshTick]); // refreshTick 变化=外部改动信号 → 重拉(config-changed 订阅消费面)
 
-  /** 项目下拉选项面:'全部项目' 恒首(跨项目视图)+ 壳装配清单(全局+注册项目;未接=缺省面) */
-  const targetOptions = useMemo(() => {
-    const opts = [{ v: 'all', l: t('All projects', '全部项目') }];
-    for (const o of scopeOptions ?? defaultScopeOptions(root)) opts.push({ v: o.value, l: o.label });
-    return opts;
-  }, [scopeOptions, root]);
-
   /** 搜索+来源叠加:id/描述大小写不敏感包含;空查询/全部=不限(项目维度已由 target 收窄) */
   const filtered = useMemo(() => {
     if (skills === null) return null;
@@ -247,16 +239,10 @@ export function SkillsPane({ conn, root, title, onScopeChange, scopeOptions, ref
       <h2>{title}</h2>
       {loadError !== '' && <p className="home-error" role="alert">{loadError}</p>}
       <div className="sx-res-toolbar">
-        {/* 项目下拉(2026-10-29 合并裁定,提到最前;定宽 sx-dd-fixed——超长项目名 ellipsis,
-            data-tip 全名):全部项目|全局|各注册项目 */}
-        <Select
-          className="sx-dd-fixed"
-          ariaLabel={t('Project', '项目')}
-          value={target}
-          options={targetOptions}
-          title={targetOptions.find((o) => o.v === target)?.l}
-          onChange={pickTarget}
-        />
+        {/* 项目下拉=ScopeSelect v2 统一件(2026-12-16 裁定「设置页所有项目选择复用工作区项目下拉
+            框」):allowAllProjects=「全部项目」跨项目视图行;触发条前缀图标随选中目标;行编辑族/
+            添加弹窗随 scopeConn 在座 */}
+        <ScopeSelect root={target} onChange={pickTarget} allowAllProjects conn={scopeConn as ScopeSelectConn | undefined} />
         <SearchBar value={query} onChange={setQuery} placeholder={t('Search skills…', '搜索技能…')} />
         <div className="sx-skills-filter">
           <Select

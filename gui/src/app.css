@@ -2808,6 +2808,10 @@ input.sx-setting-input { width: 100%; }
 /* ---- 自绘下拉(Select):触发钮(当值+chevron)+弹层 listbox(sx-menu-pop 同语言) ---- */
 .sx-dd { position: relative; }
 .sx-dd-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; cursor: pointer; }
+/* 触发条前缀图标组(2026-12-16 用户裁定「选中后,选中行前面显示对应图标」):图标+当值左组,
+    space-between 下 chevron 恒贴右缘;图标 ≥14px 硬门(§13.1 icon-min) */
+.sx-dd-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sx-dd-main > svg { flex: none; }
 .sx-dd-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-dd-value.placeholder { color: var(--fg-tertiary); }
 .sx-dd-chevron { flex: none; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--fg-secondary); transition: transform var(--dur-basic) var(--ease-enter); }
@@ -5384,9 +5388,13 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 通道弹窗品性域(2026-11-25 用户裁定「品性编辑框和新建 sunx 的品性编辑大小对齐」):新建
    Sunx 弹窗同语言——软底无边框 mono,六行起步可纵向拉伸;.sx-editor-modal-fields textarea
    基线(细边框 12px 字)会被本类同选择器后段覆写 */
-.sx-editor-modal-fields textarea.sx-charter-area { width: 100%; box-sizing: border-box; min-height: 132px; background: var(--surface-soft); color: var(--fg); border: none; border-radius: var(--radius-md); padding: 6px 8px; font: calc(14px * var(--fz))/1.5 var(--font-mono); resize: vertical; }
-.sx-editor-modal-fields textarea.sx-charter-area:focus { outline: none; }
+.sx-editor-modal-fields textarea.sx-charter-area { width: 100%; box-sizing: border-box; min-height: 132px; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 8px; font: calc(14px * var(--fz))/1.5 var(--font-mono); resize: vertical; }
+.sx-editor-modal-fields textarea.sx-charter-area:focus { outline: none; border-color: var(--border-strong); }
 .sx-editor-modal-fields textarea.sx-charter-area::placeholder { color: var(--fg-tertiary); }
+/* 品性字段头行(2026-12-16 用户裁定「写入默认品性」钮):标签左/钮右(sx-sunx-field);
+   通道表单同钮右置行(sx-charter-head)。文字钮=sx-add-button 既有胶囊族零新样式 */
+.sx-sunx-field-head { display: flex; align-items: center; justify-content: space-between; }
+.sx-charter-head { display: flex; justify-content: flex-end; }
 
 /* ===== Sunx 群聊页（2026-11-27 用户裁定「摒弃所有飞书样式，完全使用当前项目样式」）=====
    消息面 = 会话 .chat + UserEntryView 用户气泡（主人右 / Sunx 左变体）；

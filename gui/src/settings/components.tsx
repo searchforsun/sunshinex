@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { SourceBadge } from './SourceBadge';
 import type { SourceBadgeProps } from './SourceBadge';
 import { ModalShell } from '../components/modal-shell';
-import { ProjectSelect, projectRowLabel, type ProjectSelectConn, type ProjectSelectRow } from '../project-picker/ProjectSelect';
+import { ProjectSelect, projectRowIcon, projectRowLabel, type ProjectSelectConn, type ProjectSelectRow } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/ProjectCreateDialog';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import type { WorkspaceRow } from '../../src/connection';
@@ -69,26 +69,6 @@ export function Switch({ on, onToggle, ariaLabel, disabled, title }: {
 /** 设置作用域(与 src/catalog/types 的 Scope 同形——gui 侧自持别名,面板 props 统一此名) */
 export type SettingsScope = 'global' | 'project';
 
-/** 作用域目标选择器选项行:value=项目 root('' = 全局);label=项目名(basename) */
-export interface ScopeOption {
-  readonly value: string;
-  readonly label: string;
-}
-
-/** root → 项目显示名(取末段 basename;win32 反斜杠/unix 斜杠双容错,纯路径段) */
-export function scopeTargetLabel(root: string): string {
-  const parts = root.split(/[\\/]/).filter((p) => p !== '');
-  return parts[parts.length - 1] ?? root;
-}
-
-/** 缺省选项面(壳未下发 scopeOptions 时——pane 直渲/桩测):全局 + 当前 root(非空时)。
- *  壳层真值面=GET /workspaces 注册表(全局+全部注册项目按名排序),见 SettingsShell */
-export function defaultScopeOptions(root: string): ScopeOption[] {
-  const opts: ScopeOption[] = [{ value: '', label: t('Global', '全局') }];
-  if (root !== '') opts.push({ value: root, label: scopeTargetLabel(root) });
-  return opts;
-}
-
 /** ScopeSelect 连接面(结构子集,Connection 实传满足):行数据源 + 行 ⋯ 编辑族 + 创建弹窗面 */
 export interface ScopeSelectConn extends ProjectSelectConn, ProjectCreateConn {
   workspaces(): Promise<WorkspaceRow[]>;
@@ -124,17 +104,9 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
   usePopOutsideClose(open, '.proj-pop', '.sx-scope-bar', () => setOpen(false));
   /** 行数据源:开弹层惰性拉 + 改名/删除/创建回源(宿主 onRenamed/onRemoved 旁挂上抛) */
   const fetchRows = (): void => {
-    // eslint-disable-next-line no-console
-    console.log('[dbg] fetchRows conn?.workspaces =', typeof conn?.workspaces);
     conn?.workspaces?.().then((ws) => {
-      // eslint-disable-next-line no-console
-      console.log('[dbg] rows fetched:', ws.length);
       setRows(ws.map((w) => ({ slug: w.slug, root: w.root, name: w.name, kind: w.kind, hostId: w.hostId, hostName: w.hostName, sessionCount: 0 })));
-    }, (e: unknown) => {
-      // eslint-disable-next-line no-console
-      console.log('[dbg] workspaces REJECTED:', e instanceof Error ? e.message : String(e), new Error().stack?.slice(0, 200));
-      setRows([]);
-    });
+    }, () => setRows([]));
   };
   useEffect(() => {
     if (open && initialRows === undefined) fetchRows();
@@ -154,8 +126,9 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
     { id: '', label: t('Global', '全局'), icon: Globe },
     ...(allowAllProjects ? [{ id: 'all', label: t('All projects', '全部项目'), icon: FolderOpen }] : []),
   ];
-  // eslint-disable-next-line no-console
-  console.log('[dbg] ScopeSelect render rows:', rows.length, 'open:', open);
+  // 选中条前缀图标(2026-12-16 用户裁定「选中后,选中行前面显示对应图标」):全局 Globe/全部项目
+  // FolderOpen/项目行=行图标同源单点(远程 Cloud/默认锚 Monitor/本地 Folder)
+  const TriggerIcon = root === '' ? Globe : allowAllProjects && root === 'all' ? FolderOpen : projectRowIcon(root, pickedRow?.slug);
   return (
     <div className="sx-dd sx-dd-fixed sx-scope-bar">
       <button
@@ -166,7 +139,10 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className="sx-dd-value">{pickedLabel}</span>
+        <span className="sx-dd-main">
+          <TriggerIcon size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span className="sx-dd-value">{pickedLabel}</span>
+        </span>
         <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
       </button>
       {open && (

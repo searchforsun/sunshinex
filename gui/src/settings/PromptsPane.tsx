@@ -61,6 +61,9 @@ const SLOT_DESC: Record<string, { readonly en: string; readonly zh: string }> = 
   'memory-consolidation': { en: 'How memory entries are merged and superseded during consolidation.', zh: '记忆条目合并与汰换的整理策略（后台管线一次性调用）。' },
   'learned-distill': { en: 'How session experience is distilled into reusable learned skills.', zh: '会话经验提炼为学习级技能的沉淀策略。' },
   'compaction': { en: 'How compaction summarizes the conversation when the context budget fills.', zh: '长会话触顶压缩时的摘要写作策略。' },
+  'init-guide': { en: 'How /init analyzes the repository and writes AGENTS.md.', zh: '/init 分析仓库并撰写 AGENTS.md 的写作策略。' },
+  'plan-doc': { en: 'Structure of the plan document submitted via exit_plan (plan mode).', zh: '计划模式经 exit_plan 交稿的计划书结构策略。' },
+  'sunx-strategy': { en: 'Dispatch-count guidance and ask-first boundary for Sunx orchestration sessions.', zh: 'Sunx 编排会话的分派路数与问询边界指引。' },
 };
 
 export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick, onCreateInChat }: PromptsPaneProps): JSX.Element {

@@ -83,6 +83,16 @@ export function projectRowLabel(r: { root?: string; slug?: string; name?: string
   return alias !== '' ? alias : nm;
 }
 
+/** 行前缀图标公共单点(行渲染/消费方选中条同源,2026-12-16 用户裁定「选中后,选中行前面显示
+ *  对应图标」):远程 Cloud/默认锚 Monitor/其余本地 Folder;「全局」/「全部项目」两合成行不在
+ *  此列(调用方自取 Globe/FolderOpen)。 */
+export function projectRowIcon(root: string | undefined, slug?: string): LucideIcon {
+  const key = root ?? slug ?? '';
+  if (isRemoteRoot(key)) return Cloud;
+  if (isDefaultName(pathBasename(key))) return Monitor;
+  return Folder;
+}
+
 /** 选中条设备段公共单点(2026-12-07 用户裁定「欢迎页选中显示 图标(电脑或云) 此电脑|远程名称
  *  项目名称,全局统一」):远程=主机别名(缺档回「远程工作区」通称)/本地=「此电脑」。图标随
  *  设备分流(远程 Cloud/本地 Monitor),默认锚不带设备段(非实体项目)。 */
@@ -146,8 +156,6 @@ export function ProjectSelect({
    *  等非工作区行——图标+标签,filter 命中时显示,pick 回抛 id,picked 命中高亮;缺席不渲染） */
   topPicks?: Array<{ id: string; label: string; icon: LucideIcon }>;
 }): JSX.Element {
-  // eslint-disable-next-line no-console
-  console.log('[dbg] PS rows:', rows.length, 'picked:', picked, 'topPicks:', (topPicks ?? []).length);
   const q = query.trim().toLowerCase();
   /** 行显示名单点(行渲染/筛选同源):委托公共单点(消费方选中条回显同源,别名回显一致) */
   const rowLabel = (r: ProjectSelectRow): string => projectRowLabel(r, t);
@@ -155,8 +163,6 @@ export function ProjectSelect({
     q === ''
       ? rows
       : rows.filter((r) => rowLabel(r).toLowerCase().includes(q) || (r.root ?? '').toLowerCase().includes(q));
-  // eslint-disable-next-line no-console
-  console.log('[dbg] PS q:', JSON.stringify(q), 'projRows:', projRows.length, 'labels:', JSON.stringify(projRows.map((r) => rowLabel(r))));
   /** 远程主机档案清单(挂载拉取;conn 缺 remoteHosts=不拉=后缀恒缺;失败静默=空档无 join 同降) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
   useEffect(() => {
@@ -259,15 +265,9 @@ export function ProjectSelect({
                 className={`sx-menuitem${r.root === picked ? ' active' : ''}`}
                 onClick={() => onPick(r.root ?? '')}
               >
-                {/* 前缀图标分流(2026-12-08 用户裁定:默认锚=Monitor 此电脑语义,常驻第一;
-                    远程 Cloud/本地 Folder)。14px(§13.1 icon-min 硬门) */}
-                {remote ? (
-                  <Cloud size={14} strokeWidth={1.75} aria-hidden="true" className="proj-remote" />
-                ) : isDefault ? (
-                  <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
-                )}
+                {/* 前缀图标=行图标单点(2026-12-08 用户裁定:默认锚=Monitor 此电脑语义,常驻第一;
+                    远程 Cloud/本地 Folder)。14px(§13.1 icon-min 硬门);远程 tint 类随行透出 */}
+                {(() => { const RowIcon = projectRowIcon(r.root, r.slug); return <RowIcon size={14} strokeWidth={1.75} aria-hidden="true" className={remote ? 'proj-remote' : undefined} />; })()}
                 {label}
                 {/* 后置所属(行改动点③):远程行设备名,弱化小字贴行右缘;aria-hidden=
                     补充视觉信息不入可及名(行名保持=项目名,读屏主语义不混入主机档案) */}

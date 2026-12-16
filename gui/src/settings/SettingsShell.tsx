@@ -308,9 +308,10 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         // agents-teams P1 Task 3:智能体团队面(TeamsPane 五件套下发同款——目标选择器状态留本壳)
         return <TeamsPane key="teams" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.teams} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('teams') : undefined} />;
       case 'skills':
-        // 2026-10-29 用户裁定:Skills 工具栏合并为项目下拉(全部项目|全局|项目们)——'all' 态
-        // 壳层不感知(pane 自持 scope=all 拉取,不上抛);全局/项目两态经 onScopeChange 同步本壳
-        return <SkillsPane key="skills" conn={conn} root={targetRoot} title={t('Skills', '技能')} onScopeChange={onTargetChange} refreshTick={refreshTick.skills} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('skills') : undefined} />;
+        // 2026-10-29 用户裁定:Skills 工具栏合并为项目下拉;2026-12-16 统一件=ScopeSelect v2
+        // (scopeConn 直传)——'all' 态壳层不感知(pane 自持 scope=all 拉取,不上抛);全局/项目
+        // 两态经 onScopeChange 同步本壳
+        return <SkillsPane key="skills" conn={conn} scopeConn={conn} title={t('Skills', '技能')} onScopeChange={onTargetChange} refreshTick={refreshTick.skills} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('skills') : undefined} />;
       case 'permissions':
         return <PermissionsPane key="permissions" conn={conn} root={root} title={t('Permissions', '权限')} scope={scope} refreshTick={refreshTick.permissions} />;
       case 'shortcuts':
