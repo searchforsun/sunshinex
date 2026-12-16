@@ -199,7 +199,10 @@ function parsePort(child, logFile, timeoutMs = 30_000) {
  *  MCP/插件。先例=产品自有测试姿态全绿在案：scripts/test-env.cjs:28-38（全量门 HOME 钉）、gui/src/
  *  e2e.test.ts:288-296（双钉 HOME/USERPROFILE，注释即 app-state 理由）、daemon.test.ts:942
  *  （withSettingsDaemon 同口径）。USERPROFILE 同钉：homeDir() 只读 HOME（Windows Node os.homedir() 优先
- *  USERPROFILE），git-for-windows/ssh 等子进程读 USERPROFILE——双钉防半改道。数据面四注入保留（纵深）。 */
+ *  USERPROFILE），git-for-windows/ssh 等子进程读 USERPROFILE——双钉防半改道。数据面四注入保留（纵深）。
+ *  凭据 env 槽剥除（Task3 fix I1）：HOME 钉扎令 settings cfg 恒空后，process.env 直兜底（model/adapter.ts
+ *  SUNSHINEX_API_KEY/BASE_URL/MODEL 三槽 + config/env.ts EMBEDDING_* 同族回退）成唯一凭据源——有钥 runner
+ *  上验证会话发真实 API 调用（花真 token）且 send-error 断言面失形；剥后适配器报 not configured=确定可见错误。 */
 export async function launchDaemon(dataDir) {
   fs.mkdirSync(AUDIT, { recursive: true });
   const home = path.join(AUDIT, 'home');
@@ -216,8 +219,12 @@ export async function launchDaemon(dataDir) {
     SUNSHINEX_CHANNELS_DIR: path.join(AUDIT, 'channels'),
     SUNSHINEX_ARCHIVE_RETENTION_DAYS: '0',
   };
+  // 凭据槽剥除：模型三槽（API_KEY/BASE_URL/MODEL）+ embedding 同族三槽（EMBEDDING_API_KEY/EMBEDDING_BASE_URL/
+  // EMBEDDING_MODEL，config/env.ts 回退同名主键故一并剥）——全仓 env 直读凭据面仅此六槽（channels secret
+  // 已退役改 cfg 承载），验证会话不装配真实凭据
+  for (const k of ['SUNSHINEX_API_KEY', 'SUNSHINEX_BASE_URL', 'SUNSHINEX_MODEL', 'SUNSHINEX_EMBEDDING_API_KEY', 'SUNSHINEX_EMBEDDING_BASE_URL', 'SUNSHINEX_EMBEDDING_MODEL']) delete env[k];
   // 隔离横幅（父进程侧落日志）：daemon.log 即审计面可回查的注入证据（retention days=0 与 HOME 钉证明法）
-  fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS}\n`);
+  fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS} credentialEnvSlots=stripped(6)\n`);
   const port = await reserveFreePort();
   const child = spawn(process.execPath, [path.join(REPO, 'dist', 'cli', 'index.js'), 'serve', '--port', String(port)], {
     cwd: REPO,
