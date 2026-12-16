@@ -49,7 +49,7 @@ import { CatalogWriteError, writeJsonAtomic } from '../catalog/io';
 // 词法叶单点（mode 解析与「已带 frontmatter」判定——registry/catalog 同源零第二词法）
 import { listPromptSlots } from '../catalog/prompts';
 import { isRemoteRoot } from '../config/root-scheme';
-import { ensureRemoteMirror, resolveConfigRoot, unlinkThrough, writeThrough } from './remote-config';
+import { ensureRemoteMirror, mirrorDirFor, resolveConfigRoot, unlinkThrough, writeThrough } from './remote-config';
 import { PROMPT_SLOTS } from '../harness/prompts/registry';
 import type { PromptSlotMode } from '../harness/prompts/registry';
 import { FRONTMATTER_RE, parseFrontmatterKV } from '../frontmatter';
@@ -176,7 +176,7 @@ export async function handleSettingsPut(io: ConfigHandlerIo, req: http.IncomingM
       return;
     }
   }
-  const root = typeof rootRaw === 'string' && rootRaw.length > 0 ? path.resolve(rootRaw) : undefined;
+  const root = typeof rootRaw === 'string' && rootRaw.length > 0 ? effectiveProjectRoot(rootRaw) : undefined;
   const target = scope === 'global' ? loadGlobalSettings() : loadProjectSettings(root!);
   let raw: string | null = null;
   try {
@@ -201,6 +201,7 @@ export async function handleSettingsPut(io: ConfigHandlerIo, req: http.IncomingM
     return;
   }
   writeJsonAtomic(target, applied.text); // 原子写单点（catalog/io，D60）
+  writeThroughIfRemote(typeof rootRaw === 'string' ? rootRaw : '', target);
   io.reloadSettingsChain(root);
   io.send(res, 200, { ok: true });
 }
@@ -284,9 +285,9 @@ export async function handleSettingsRawPut(io: ConfigHandlerIo, req: http.Incomi
       io.send(res, 400, { error: 'root required for scope=project' });
       return;
     }
-    root = path.resolve(rootRaw);
+    root = effectiveProjectRoot(rootRaw);
   } else if (typeof rootRaw === 'string' && rootRaw.length > 0) {
-    root = path.resolve(rootRaw); // global：定位面忽略 root（rawSettingsFile），此处仅留作 reload 锚
+    root = effectiveProjectRoot(rootRaw); // global：定位面忽略 root（rawSettingsFile），此处仅留作 reload 锚
   }
   const target = rawSettingsFile(scope, file, root ?? '');
   // 原子写+验证拒存：先落同目录 tmp → 验证 tmp（字节面=目标面）→ rename 原子替换；目录缺则递归建
@@ -357,7 +358,7 @@ export async function handleMcpProbe(io: ConfigHandlerIo, req: http.IncomingMess
     return;
   }
   const rootRaw = body?.root;
-  const root = typeof rootRaw === 'string' && rootRaw.length > 0 ? path.resolve(rootRaw) : undefined;
+  const root = typeof rootRaw === 'string' && rootRaw.length > 0 ? effectiveProjectRoot(rootRaw) : undefined;
   const manifest = root !== undefined ? loadMcpServers(root) : parseMcpJsonFile(path.join(userConfigDir(), 'mcp.json'));
   const cfg = manifest.find((s) => s.name === name);
   if (cfg === undefined) {
@@ -441,7 +442,7 @@ export async function handleMcpPut(io: ConfigHandlerIo, req: http.IncomingMessag
     }
     record[r.name] = row; // 输入原样（含 env/headers 全值与未知字段——写面不擅自裁剪）
   }
-  const root = path.resolve(rootRaw);
+  const root = effectiveProjectRoot(rootRaw);
   const target = path.join(root, '.sunshinex', 'mcp.json');
   // 409 守卫：既有文件注释/畸形（T2 同款；mcp 装载面严格 JSON，注释文件会被静默读空——结构化写
   // 不得静默越权改写这类文件）
@@ -476,6 +477,7 @@ export async function handleMcpPut(io: ConfigHandlerIo, req: http.IncomingMessag
   }
   obj['mcpServers'] = record; // 整块替换（mcpServers 键以外顶层键原样保留，与 T2 settings PUT 同语义）
   writeJsonAtomic(target, JSON.stringify(obj, null, 2) + '\n'); // 原子写单点（catalog/io，D60）
+  writeThroughIfRemote(typeof rootRaw === 'string' ? rootRaw : '', target);
   io.send(res, 200, { ok: true }); // 不触发 settings reload——mcp 装配期语义
 }
 
@@ -544,7 +546,7 @@ export async function handleMcpOp(io: ConfigHandlerIo, req: http.IncomingMessage
     return;
   }
   // global 恒忽略 root（定位面——与其余配置写面同裁定）；project 必有（上方守卫）
-  const root = scope === 'project' ? path.resolve(rootRaw as string) : null;
+  const root = scope === 'project' ? effectiveProjectRoot(rootRaw as string) : null;
   try {
     switch (op) {
       case 'add':
@@ -618,7 +620,7 @@ export async function handlePermissionsOp(io: ConfigHandlerIo, req: http.Incomin
     io.send(res, 400, { error: 'root required for scope=project' });
     return;
   }
-  const root = scope === 'project' ? path.resolve(rootRaw as string) : null; // global 恒忽略 root（定位面）
+  const root = scope === 'project' ? effectiveProjectRoot(rootRaw as string) : null; // global 恒忽略 root（定位面）
   try {
     if (op === 'add') addPermission(root, scope, list, body.value);
     else removePermission(root, scope, list, body.value);
@@ -750,7 +752,7 @@ export async function handlePluginsPut(io: ConfigHandlerIo, req: http.IncomingMe
     return;
   }
   const rootRaw = body?.root;
-  const root = typeof rootRaw === 'string' && rootRaw.length > 0 ? path.resolve(rootRaw) : undefined;
+  const root = typeof rootRaw === 'string' && rootRaw.length > 0 ? effectiveProjectRoot(rootRaw) : undefined;
   const target = root !== undefined ? loadProjectSettings(root) : loadGlobalSettings();
   // 409 守卫（readStrictSettingsRootForWrite 单点，D108）——先于 404 定位：定位器 parseSettingsFile
   // 对畸形 settings fail-fast，目标文件现状须先在这里收口
@@ -793,6 +795,7 @@ export async function handlePluginsPut(io: ConfigHandlerIo, req: http.IncomingMe
   obj['plugins'] = pluginsMap;
   // 原子写：同目录 tmp + rename（rename 在两平台均原子替换目标）；.sunshinex 目录缺则递归建
   writeJsonAtomic(target, JSON.stringify(obj, null, 2) + '\n'); // 原子写单点（catalog/io，D60）
+  writeThroughIfRemote(typeof rootRaw === 'string' ? rootRaw : '', target);
   if (root !== undefined) io.reloadSettingsChain(root); // plugins 键随 settings 链生效；无 root 无项目锚不 reload
   io.send(res, 200, { ok: true });
 }
@@ -930,7 +933,7 @@ async function handleCatalogPut(io: ConfigHandlerIo, req: http.IncomingMessage, 
     io.send(res, 400, { error: 'root required for scope=project' });
     return;
   }
-  const root = scope === 'project' ? path.resolve(rootRaw as string) : null; // global 恒忽略 root（定位面）
+  const root = scope === 'project' ? effectiveProjectRoot(rootRaw as string) : null; // global 恒忽略 root（定位面）
   if (op === 'delete') {
     try {
       f.remove(root, scope, id); // catalog 收口：rm -rf 条目整目录（含同级私有文件）
@@ -1289,8 +1292,20 @@ function promptsRootError(scope: 'project' | 'global', rootParam: string | null)
 
 /** 项目 root → 配置读取根单点（configRoot 接缝,端点侧）：ssh:// root → 镜像目录（本地绝对路径,
  *  端点 fs 面零远端逻辑）；本地 root → path.resolve 原语义 */
-function promptsEffectiveRoot(rootParam: string): string {
+function effectiveProjectRoot(rootParam: string): string {
   return isRemoteRoot(rootParam) ? resolveConfigRoot(rootParam) : path.resolve(rootParam);
+}
+
+/** 镜像写穿（configRoot 接缝写面,spec 2026-12-15-remote-config-plane §2.2）：target 落在镜像目录内
+ *  时 fire-and-forget 写穿远端（远端权威——写穿失败仅 console,镜像已有新值,下次 pull 会同步远端）；
+ *  本地 root 不动。content 由调用方从 target 读回（调用方刚写完,内容即最新） */
+function writeThroughIfRemote(rootRaw: string, target: string): void {
+  if (!isRemoteRoot(rootRaw)) return;
+  const rel = path.relative(mirrorDirFor(rootRaw), target).replace(/\\/g, '/');
+  if (rel.startsWith('..')) return;
+  writeThrough(rootRaw, rel, fs.readFileSync(target, 'utf8')).catch((e: unknown) => {
+    console.error(`[remote-config] write-through failed: ${e instanceof Error ? e.message : String(e)}`);
+  });
 }
 
 /** GET /prompts?root=<abs|空>（spec §7 清单端点，GUI PromptsPane 槽位菜单数据源）：行=listPromptSlots
@@ -1312,7 +1327,7 @@ export async function handlePromptsList(io: ConfigHandlerIo, req: http.IncomingM
   if (rootParam !== null && rootParam.length > 0 && isRemoteRoot(rootParam)) {
     await ensureRemoteMirror(rootParam);
   }
-  const listing = listPromptSlots(rootParam !== null && rootParam.length > 0 ? promptsEffectiveRoot(rootParam) : null);
+  const listing = listPromptSlots(rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : null);
   io.send(res, 200, listing.entries);
 }
 
@@ -1342,7 +1357,7 @@ export async function handlePromptsGet(io: ConfigHandlerIo, req: http.IncomingMe
   if (scope === 'project' && rootParam !== null && isRemoteRoot(rootParam)) {
     await ensureRemoteMirror(rootParam);
   }
-  const file = promptOverrideFile(scope, id, scope === 'project' ? promptsEffectiveRoot(rootParam as string) : '');
+  const file = promptOverrideFile(scope, id, scope === 'project' ? effectiveProjectRoot(rootParam as string) : '');
   const exists = fs.existsSync(file);
   const content = exists ? fs.readFileSync(file, 'utf8') : '';
   // mode=frontmatter 生效口径（registry 同判：kv.mode==='replace' 才 replace，缺/非法=append）
@@ -1391,12 +1406,13 @@ export async function handlePromptsPut(io: ConfigHandlerIo, req: http.IncomingMe
   // 远程配置面（spec R1）：ssh root → 镜像写 + write-through 远端（远端权威——远端成功才落镜像,
   // 失败整体失败不落假成功）；本地 root → 原语义不变
   const remote = scope === 'project' && typeof rootRaw === 'string' && isRemoteRoot(rootRaw);
-  const root = scope === 'project' ? (remote ? resolveConfigRoot(rootRaw as string) : path.resolve(rootRaw as string)) : null;
+  const root = scope === 'project' ? (remote ? resolveConfigRoot(rootRaw as string) : effectiveProjectRoot(rootRaw as string)) : null;
   const target = promptOverrideFile(scope, id, root ?? '');
   const text = FRONTMATTER_RE.test(body.content)
     ? body.content // 已带 frontmatter：原文直写（raw 回环保真，mode 以文件内 frontmatter 为准）
     : `---\nmode: ${mode}\n---\n\n${body.content.trim()}\n`; // 裸正文：按 body mode 组装（预填流）
   writeJsonAtomic(target, text); // 原子写单点（catalog/io，D60；缺目录递归建）——ssh root 落镜像
+  writeThroughIfRemote(typeof rootRaw === 'string' ? rootRaw : '', target);
   if (remote) {
     await writeThrough(rootRaw as string, `.sunshinex/prompts/${id}.md`, text);
   }
@@ -1433,7 +1449,7 @@ export async function handlePromptsDelete(io: ConfigHandlerIo, req: http.Incomin
   // 远程配置面（spec R1）：ssh root → unlink-through 远端（远端权威,缺档容忍=幂等删）+ 镜像删除；
   // 本地 root → 原语义不变
   const remote = scope === 'project' && typeof rootRaw === 'string' && isRemoteRoot(rootRaw);
-  const root = scope === 'project' ? (remote ? resolveConfigRoot(rootRaw as string) : path.resolve(rootRaw as string)) : null;
+  const root = scope === 'project' ? (remote ? resolveConfigRoot(rootRaw as string) : effectiveProjectRoot(rootRaw as string)) : null;
   const target = promptOverrideFile(scope, id, root ?? '');
   if (!fs.existsSync(target)) {
     io.send(res, 404, { error: `override file not found: ${target}` });
