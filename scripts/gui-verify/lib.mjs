@@ -200,10 +200,19 @@ function parsePort(child, logFile, timeoutMs = 30_000) {
  *  e2e.test.ts:288-296（双钉 HOME/USERPROFILE，注释即 app-state 理由）、daemon.test.ts:942
  *  （withSettingsDaemon 同口径）。USERPROFILE 同钉：homeDir() 只读 HOME（Windows Node os.homedir() 优先
  *  USERPROFILE），git-for-windows/ssh 等子进程读 USERPROFILE——双钉防半改道。数据面四注入保留（纵深）。
- *  凭据 env 槽剥除（Task3 fix I1）：HOME 钉扎令 settings cfg 恒空后，process.env 直兜底（model/adapter.ts
- *  SUNSHINEX_API_KEY/BASE_URL/MODEL 三槽 + config/env.ts EMBEDDING_* 同族回退）成唯一凭据源——有钥 runner
- *  上验证会话发真实 API 调用（花真 token）且 send-error 断言面失形；剥后适配器报 not configured=确定可见错误。 */
+ *  凭据 env 槽剥除（Task3 fix I1+终审 I2）：HOME 钉扎令 settings cfg 恒空后，process.env 直兜底（model/adapter.ts
+ *  SUNSHINEX_API_KEY/BASE_URL/MODEL 三槽 + config/env.ts EMBEDDING_* 同族回退 + websearch BING_API_KEY）
+ *  成唯一凭据源——有钥 runner 上验证会话发真实 API 调用（花真 token）且 send-error 断言面失形；七槽全剥
+ *  后适配器报 not configured=确定可见错误。 */
 export async function launchDaemon(dataDir) {
+  // 项目层 settings 预检（final review I1）：daemon 以 cwd=仓库根起，CLI 装载链 loadSettingsChain(process.cwd())
+  // 读 <REPO>/.sunshinex/settings.json（项目层，gitignored、可含真实 providers/apiKey），其值按
+  // 「已导出环境变量 > 项目 settings > 全局 settings」在父 env 剥除之后重新武装槽位——HOME 钉扎与凭据
+  // 剥离双双被绕。在场即拒起（fail-fast 于任何 spawn 之前），移走或临时改名后重试。
+  const repoSettings = path.join(REPO, '.sunshinex', 'settings.json');
+  if (fs.existsSync(repoSettings)) {
+    throw new Error(`仓库项目层 settings.json 在场（可含真实 providers）——gui-verify 拒绝在该仓起验证会话；移走或临时改名后重试（${repoSettings}）`);
+  }
   fs.mkdirSync(AUDIT, { recursive: true });
   const home = path.join(AUDIT, 'home');
   fs.mkdirSync(home, { recursive: true });
@@ -219,12 +228,13 @@ export async function launchDaemon(dataDir) {
     SUNSHINEX_CHANNELS_DIR: path.join(AUDIT, 'channels'),
     SUNSHINEX_ARCHIVE_RETENTION_DAYS: '0',
   };
-  // 凭据槽剥除：模型三槽（API_KEY/BASE_URL/MODEL）+ embedding 同族三槽（EMBEDDING_API_KEY/EMBEDDING_BASE_URL/
-  // EMBEDDING_MODEL，config/env.ts 回退同名主键故一并剥）——全仓 env 直读凭据面仅此六槽（channels secret
-  // 已退役改 cfg 承载），验证会话不装配真实凭据
-  for (const k of ['SUNSHINEX_API_KEY', 'SUNSHINEX_BASE_URL', 'SUNSHINEX_MODEL', 'SUNSHINEX_EMBEDDING_API_KEY', 'SUNSHINEX_EMBEDDING_BASE_URL', 'SUNSHINEX_EMBEDDING_MODEL']) delete env[k];
+  // 凭据槽剥除（七槽）：模型三槽（API_KEY/BASE_URL/MODEL）+ embedding 同族三槽（EMBEDDING_API_KEY/
+  // EMBEDDING_BASE_URL/EMBEDDING_MODEL，config/env.ts 回退同名主键故一并剥）+ SUNSHINEX_BING_API_KEY
+  // （harness/tools/websearch.ts 直读，休眠至模型轮触发 websearch）——全仓 env 直读凭据面仅此七槽
+  // （channels secret 已退役改 cfg 承载），验证会话不装配真实凭据
+  for (const k of ['SUNSHINEX_API_KEY', 'SUNSHINEX_BASE_URL', 'SUNSHINEX_MODEL', 'SUNSHINEX_EMBEDDING_API_KEY', 'SUNSHINEX_EMBEDDING_BASE_URL', 'SUNSHINEX_EMBEDDING_MODEL', 'SUNSHINEX_BING_API_KEY']) delete env[k];
   // 隔离横幅（父进程侧落日志）：daemon.log 即审计面可回查的注入证据（retention days=0 与 HOME 钉证明法）
-  fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS} credentialEnvSlots=stripped(6)\n`);
+  fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS} credentialEnvSlots=stripped(7)\n`);
   const port = await reserveFreePort();
   const child = spawn(process.execPath, [path.join(REPO, 'dist', 'cli', 'index.js'), 'serve', '--port', String(port)], {
     cwd: REPO,

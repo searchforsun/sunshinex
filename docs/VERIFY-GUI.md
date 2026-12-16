@@ -56,15 +56,21 @@ node scripts/gui-verify.mjs down            # 停自起实例（daemon + 浏览�
 
 | 注入面 | 值 | 效果 |
 |--------|----|------|
-| `HOME` / `USERPROFILE` | `.audit/gui-verify/home` | 家目录钉扎：settings/凭据/MCP/技能/插件全不装配，GUI 配置写路径全落钉扎域（providers 写进 `.audit/gui-verify/home/.sunshinex/settings.json`），真实用户配置零触碰；served providers 清单**缺省恒空** |
+| `HOME` / `USERPROFILE` | `.audit/gui-verify/home` | 家目录钉扎：settings/凭据/MCP/技能/插件全不装配，GUI 配置写路径全落钉扎域（providers 写进 `.audit/gui-verify/home/.sunshinex/settings.json`），真实用户配置零触碰；served providers 清单**缺省恒空**（前提见下方预检说明） |
 | `SUNSHINEX_DATA_DIR` | `.audit/gui-verify/data` | 会话域 + daemon 状态档 + retention state 全假档化 |
 | `SUNSHINEX_PROJECTS_DIR` | `.audit/gui-verify/projects` | 项目数据域隔离 |
 | `SUNSHINEX_SUNX_DIR` | `.audit/gui-verify/sunx` | Sunx 容器隔离（boot 舰队扫只见隔离域，恒空=合法空态） |
 | `SUNSHINEX_CHANNELS_DIR` | `.audit/gui-verify/channels` | IM 通道域隔离 |
 | `SUNSHINEX_ARCHIVE_RETENTION_DAYS` | `0` | retention 清扫短路禁用（双保险） |
-| 凭据 env 槽 | 剥除六槽 | `SUNSHINEX_API_KEY` / `SUNSHINEX_BASE_URL` / `SUNSHINEX_MODEL` + `EMBEDDING_` 同族三槽——即使 runner 导出了真钥，验证会话也走确定性的 not-configured 错误路径，零真实 API 调用 |
+| 凭据 env 槽 | 剥除七槽 | `SUNSHINEX_API_KEY` / `SUNSHINEX_BASE_URL` / `SUNSHINEX_MODEL` + `EMBEDDING_` 同族三槽 + `SUNSHINEX_BING_API_KEY`（websearch 直读）——即使 runner 导出了真钥，验证会话也走确定性的 not-configured 错误路径，零真实 API 调用（前提同下方预检） |
 
-隔离横幅落在 daemon.log 首行：`[gui-verify] isolation env: … credentialEnvSlots=stripped(6)`——注入在场的
+**项目层 settings 预检（fail-fast）**：daemon 以 cwd=仓库根启动，CLI 装载链 `loadSettingsChain(process.cwd())`
+会读 `<REPO>/.sunshinex/settings.json`（项目层，gitignored、可含真实 providers/apiKey），其值按
+「已导出环境变量 > 项目 settings > 全局 settings」在 env 剥除之后重新武装槽位——家目录钉扎与凭据剥离
+双双可被绕过。因此该文件在场时 `up` 预检直接拒起（移走或临时改名后重试）；上方「恒空 / 零真实 API 调用」
+两行保证以此为前提。
+
+隔离横幅落在 daemon.log 首行：`[gui-verify] isolation env: … credentialEnvSlots=stripped(7)`——注入在场的
 可回查证据。审计根可用 `GUI_VERIFY_AUDIT_DIR` 重定向（wiring 测试隔离专用约定）。
 
 ### 冷启动快照（完整链，逐行可复制）
@@ -135,7 +141,7 @@ export async function drive(ctx) { /* … */ }
 - 锚点只走 **aria-label（精确等值）/ 语义 class / localStorage 键**，禁坐标定位。
 - 文案锚 **en/zh 双语并匹配**：headless 首访无 localStorage 缓存，GUI 语言随 `navigator.language`（本机
   中文环境实测渲染中文）——双语匹配是驱动器可移植的前提；恒英字面量锚（如 `open settings`）无语言分叉。
-- 等待一律页内轮询（`awaitPromise` 单往返，120ms 步进，超时 throw 带 label）——固定 sleep 会放大时序脆弱
+- 等待一律页内轮询（`awaitPromise` 单往返，典型步进（120–300ms 视驱动器），超时 throw 带 label）——固定 sleep 会放大时序脆弱
   且掩盖回归。
 - 每步 DOM 断言失败即 throw → drive 路由 catch → 非零退出；PASS 声明以 `drive <id>: PASS` 输出行为准。
 - **可重入**：驱动器自带残留清理（前次半程遗留的 TEST_ 数据按真实用户路径清掉）与壳在场幂等（入口点击

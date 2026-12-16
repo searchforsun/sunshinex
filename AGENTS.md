@@ -23,7 +23,7 @@ pnpm gui:build  # 构建 GUI 前端产物 dist-gui/
 pnpm test       # 主仓全量单测（清空编译 dist/ → node --test；测试数据钉仓内 .data-test）
 ```
 
-测试分层 / GUI 全量与 e2e / 桌面壳 / 真实模型 e2e / 长任务基准集 / 联调（serve 端口与 HTTP posture）/ 桌面端部署与重装 / 发版链：唯一登记 `docs/RELEASE-DEPLOY.md`。GUI 验证手动门（gui-verify：up/doctor/drive/shot/down）唯一登记 docs/VERIFY-GUI.md。
+测试分层 / GUI 全量与 e2e / 桌面壳 / 真实模型 e2e / 长任务基准集 / 联调（serve 端口与 HTTP posture）/ 桌面端部署与重装 / 发版链：唯一登记 `docs/RELEASE-DEPLOY.md`。GUI 验证手动门（gui-verify：up/doctor/drive/shot/down）唯一登记 `docs/VERIFY-GUI.md`。
 
 ## 3. 目录结构
 

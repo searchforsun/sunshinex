@@ -45,13 +45,18 @@ node scripts/gui-verify.mjs drive welcome-composer
 ## 陷阱（Gotchas）
 
 - **本驱动器依赖 lib.mjs 的凭据 env 剥除**：隔离 HOME 钉扎令 settings providers 恒空后，`process.env`
-  直兜底（`SUNSHINEX_API_KEY` 三槽 + `EMBEDDING_` 同族三槽）是唯一凭据源——daemon 注入组剥六槽后，
-  **导出真钥的 runner 上跑本驱动器仍走确定错误路径**（适配器报 not configured，零真实网络调用、不花
-  token），哨兵实证在案。剥离在场的证据=daemon.log 首行隔离横幅的 `credentialEnvSlots=stripped(6)`。
+  直兜底（`SUNSHINEX_API_KEY` 三槽 + `EMBEDDING_` 同族三槽 + `SUNSHINEX_BING_API_KEY` websearch 槽）是
+  唯一凭据源——daemon 注入组剥七槽后，**导出真钥的 runner 上跑本驱动器仍走确定错误路径**（适配器报
+  not configured，零真实网络调用、不花 token），哨兵实证在案。剥离在场的证据=daemon.log 首行隔离横幅的
+  `credentialEnvSlots=stripped(7)`。
+- **仓库项目层 settings 在场即拒起**：`<REPO>/.sunshinex/settings.json`（gitignored、可含真实 providers）
+  经 cwd 装载链绕过家目录钉扎重新武装凭据——`up` 预检 fail-fast 拒起（移走或临时改名后重试）。本页与
+  手册的「served providers 恒空 / 零真实 API 调用」保证均以此为前提。
 - 错误文案断言只锚「非空」不锁语向：错误行文案带双语前缀（`错误: / Error: `）；本机实测文案=
   `SUNSHINEX_API_KEY is not configured`（模型面英文恒定）。
 - 发送钮在默认工作区锚落位前 `disabled`——先轮询可用再点，否则点击无效。
 - reload 期 `Runtime.evaluate` 暂态报错是正常态（导航中执行环境未就绪）——轮询吞掉继续，#root 回来即过。
 - 截图前必须 settle：DOM 断言已过但合成器可能还在出上一帧，`captureScreenshot` 取最近呈现帧——
   `settlePaint`（选项条在场 + 双 rAF）后就近拍。
-- 隔离会话 served providers 恒空是**设计态**而非故障：send-error 断言面依赖这一点（见隔离会话说明）。
+- 隔离会话 served providers 恒空是**设计态**而非故障：send-error 断言面依赖这一点（见隔离会话说明）；
+  前提=仓库项目层 settings 不在场（在场则 `up` 预检拒起，见上方 Gotcha）。
