@@ -15,7 +15,7 @@ interface Perceived {
 /** 打包产物目录前缀(.gitignore shell/r* 通配同源:release/rel/r 临时打包目录全族) */
 const SCAN_SKIP_PREFIXES = ['shell/r'];
 
-export const SCAN_SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-remote', '.git', '.pnpm-store', '.npm-cache', '.data', '.data-test', '.sunshinex', '.zcode', '.cursor', '.codex', '.claude', '.agents', '.superpowers', '.longtask', '.corepack', '.corepack-home', '.worktrees', '.shots', 'default', 'dist-gui', 'gui-dist', 'vendor', 'shell/out', 'shell/build', 'shell/release', 'shell/release-fresh', 'shell/release-u2', 'shell/release-*', 'shell/r*', 'shell/rel*', 'shell/release-v190200', 'shell/release-w194207', 'shell/release-x200910', 'shell/release-y213844', 'gui/sessions', 'eval-results', '.data-visual', '.data-visual2', 'plugins/browser-use/.playwright-mcp', '.playwright-mcp']);
+export const SCAN_SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-remote', '.git', '.pnpm-store', '.npm-cache', '.data', '.data-test', '.sunshinex', '.zcode', '.cursor', '.codex', '.claude', '.agents', '.superpowers', '.longtask', '.corepack', '.corepack-home', '.worktrees', '.shots', '.audit', 'default', 'dist-gui', 'gui-dist', 'vendor', 'shell/out', 'shell/build', 'shell/release', 'shell/release-fresh', 'shell/release-u2', 'shell/release-*', 'shell/r*', 'shell/rel*', 'shell/release-v190200', 'shell/release-w194207', 'shell/release-x200910', 'shell/release-y213844', 'gui/sessions', 'eval-results', '.data-visual', '.data-visual2', 'plugins/browser-use/.playwright-mcp', '.playwright-mcp']);
 
 /** 项目感知引擎：目录扫描 + 依赖解析 + AGENTS.md + Git 分支（降级不抛）。
  *  Task 8 远程降级(spec §7「显式降级」,报告同记):远程 root 的深扫描(readdirSync 递归/package.json

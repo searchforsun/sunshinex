@@ -72,3 +72,6 @@ plugins/browser-use/browsers.json
 plugins/browser-use/.playwright-mcp/
 shell/r*/
 shell/rel*/
+
+# gui-verify 手动验证门（AGENTS.md §2）：审计产物（instance.json/截图/daemon 日志/隔离数据域）不入库
+.audit/
