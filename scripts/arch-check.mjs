@@ -82,7 +82,7 @@ for (const file of [...srcFiles(), ...guiFiles()]) {
   lines.forEach((line, i) => {
     if (!isCodeLine(line)) return;
     if (R2_PATTERNS.some((re) => re.test(line)) && !allowed(lines, i, 'R2')) {
-      violations.push(`${rel(file)}:${i + 1}  [R2] 散写随机 id 旧方言——一律走 src/ids.ts 的 newId(prefix)（前缀方言全表见该文件头注与 AGENTS.md §4）`);
+      violations.push(`${rel(file)}:${i + 1}  [R2] 散写随机 id 旧方言——一律走 src/ids.ts 的 newId(prefix)（前缀方言全表唯一登记见 src/ids.ts）`);
     }
   });
 }

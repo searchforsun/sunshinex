@@ -46,7 +46,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 - 技能与子智能体经「目录约定」加载，第三方工具经 MCP 接入（登记于项目/全局 mcp.json，项目遮蔽全局）；插件 = MCP server 与技能的可开关治理单元（docs/PLUGIN-DEV.md）
 - 错误通道分域：工具与安全域返回 `Result`；引擎在节点边界 `catch` 转节点状态与 `reply`——两通道不得跨域混用
 - 运行时装配收敛于 `src/runtime.ts`，交互面只做参数解析与呈现
-- **统一随机标识（2026-12-08 用户裁定）**：一切随机生成的 id 一律走 `src/ids.ts` 单点——`newId(prefix)` 产出 `前缀_UUIDv4`，`randomUuid()` 取裸 v4；**禁止**新代码散写 `Math.random()`/`randomBytes`/`Date.now` 拼接式 id（凭据类与 slug 名字类例外；排序走时间戳列、归属走 meta）。实体前缀方言全表由 `scripts/arch-check.mjs` R2 违规报错自带，不在此重复
+- **统一随机标识（2026-12-08 用户裁定）**：一切随机生成的 id 一律走 `src/ids.ts` 单点——`newId(prefix)` 产出 `前缀_UUIDv4`，`randomUuid()` 取裸 v4；**禁止**新代码散写 `Math.random()`/`randomBytes`/`Date.now` 拼接式 id（凭据类与 slug 名字类例外；排序走时间戳列、归属走 meta）。实体前缀方言全表唯一登记于 `src/ids.ts`（`newId` 文档注）；散写由 `scripts/arch-check.mjs` R2 拦截
 
 ## 5. 编码规范
 
