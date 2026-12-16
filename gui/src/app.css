@@ -3741,6 +3741,26 @@ input.sx-setting-input { width: 100%; }
 section[aria-label='settings pane prompts'] .sx-rc-subtitle { font-family: var(--font-mono); color: var(--fg); }
 /* 槽位标题不加粗(2026-12-16 用户裁定「这个不应该加粗了」):回常规字重,主次靠色阶(标题深/说明灰) */
 section[aria-label='settings pane prompts'] .sx-rc-title { font-weight: 400; }
+/* 槽位清单并单容器(2026-12-16 用户裁定「可以做成一个区域的,不会违反整体样式」):镜像存储页
+   缓存卡既有模式(.sx-card 家族=单容器+分隔线行,border-subtle/radius-lg)——scope 内重排
+   .sx-rc-list/.sx-rc,行结构/工具栏/编辑钮零改动;overflow hidden 裁齐首尾行圆角(带边框容器
+   裁齐惯例) */
+section[aria-label='settings pane prompts'] .sx-rc-list {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  gap: 0;
+  padding: 2px 0 6px;
+  overflow: hidden;
+}
+section[aria-label='settings pane prompts'] .sx-rc {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  padding: 10px 16px;
+}
+section[aria-label='settings pane prompts'] .sx-rc:first-child { border-top: none; }
 .sx-rc-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .sx-rc-details summary { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); cursor: pointer; }
 /* 空态/错误条 */
