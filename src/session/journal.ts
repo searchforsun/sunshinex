@@ -11,6 +11,7 @@ import type { WakeRef } from './entry';
 import { newId } from '../ids';
 // ChatItem/TodoItem 仍住在 TUI 会话控制器（D80① 外迁留档残留：type-only 边，运行时零依赖；
 // 彻底消除待 v1/v2 msg 行淘汰数据格式迁移，独立议题）
+// arch-check-allow(R1): type-only 边运行时零依赖（D80① 外迁留档残留；消除待 v1/v2 msg 行淘汰数据格式迁移）
 import type { ChatItem, TodoItem } from '../tui/session';
 // CtxSnapshot 类型定义在上下文域（src/harness/context/index.ts）——journal 是持久化层，type-only import 防反向依赖；
 // 此处 re-export 保 Task 1 消费方零改动

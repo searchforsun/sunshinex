@@ -14,6 +14,7 @@ import { runSettings } from './commands/settings-cli';
 import { runProviders } from './commands/providers';
 import { runMcpCommand } from './commands/mcp';
 import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEYS, SKILLS_FLAG_KEYS, backfillFlags } from './commands/catalog-common';
+// arch-check-allow(R1): 入口分发边——CLI 交互模式经 runTui 进 TUI（AGENTS.md §3：cli/tui 双入口共用 entry-shared；互引禁约束的是共享代码放置，非入口分发）
 import { runTui } from '../tui/entry';
 import { loadSettingsChain } from '../config/settings';
 import { parseLanguage, setLanguage, t } from '../i18n';
