@@ -67,7 +67,7 @@ import type { KnowledgeBase } from './knowledge';
 /** headless 缺省问询接缝：无交互面即视为用户跳过（观察回 dismissal，任务不因问询挂死——AskQuestion 线 D7） */
 const headlessAskStub: AskUserSeam = async () => ({ type: 'dismissed' });
 
-/** sunx 会话主链工具面白名单（2026-11-15 sunx P1 Task 3；P2 Task 2 增板监视面；P2 Task 3 增定时调度两件）：
+/** sunx 会话主链工具面白名单（sunx P1 Task 3；P2 Task 2 增板监视面；P2 Task 3 增定时调度两件）：
  *  常量单点——装配注册（kind==='sunx' 分叉）、内核运行时 face 派生（session/runtime createKernelRuntime
  *  的 derive({only})）与测试三方同源。编排器不做执行（身份行即「never do the work yourself」）：只持分派
  *  （dispatch_task，只分派一次性子智能体）/台账窥视与停止（task_status/task_stop）/问询（ask_question）/
@@ -77,7 +77,7 @@ const headlessAskStub: AskUserSeam = async () => ({ type: 'dismissed' });
 export const SUNX_FACE_TOOLS: readonly string[] = [
   'dispatch_task', 'task_status', 'task_stop',
   'ask_question', 'todo_write', 'skill', 'report_artifacts',
-  // 智能体团队控制面(2026-11-20 用户裁定「sunx 现在不支持随意控制智能体团队吗」):编排者要能
+  // 智能体团队控制面(「sunx 现在不支持随意控制智能体团队吗」):编排者要能
   // 读章程卡/建队建单/指派改单/取消/给成员发消息,全部为编排动作,
   // 不违反「不亲做」;fork 子面仍经 FORK_EXCLUDED_TOOLS 剔除(子生孙依旧禁止)
   'load_agent_teams', 'load_subagent', 'get_agent_team_board', // 子智能体章程卡(sunx 委派前读卡)
@@ -85,12 +85,12 @@ export const SUNX_FACE_TOOLS: readonly string[] = [
   'update_agent_team_task', // assign|depend 两 action 合一
   'agent_team_task_stop', 'send_agent_team_message',
   'schedule_wakeup', 'schedule_task',
-  // 跨 Sunx 对等消息两件(2026-11-26 用户裁定「两个工具实现 sunx 之间的聊天」):发现活实例/投递消息。
+  // 跨 Sunx 对等消息两件(「两个工具实现 sunx 之间的聊天」):发现活实例/投递消息。
   // 对等协作属编排动作(不亲做);fork 子面经 SUNX_ORCHESTRATION_TOOLS 剔除(子智能体互聊=绕过防子生孙)
   'list_sunx_peers', 'send_sunx_messages',
 ];
 
-/** 会话形态装配档案（D74 收敛,2026-11-16）：kind→主链 face 白名单+专属工具注册钩键控映射——
+/** 会话形态装配档案（D74 收敛）：kind→主链 face 白名单+专属工具注册钩键控映射——
  *  新增会话类=types 联合扩值+本表加一条；装配注册（Harness 构造期末段查表调钩）与内核 face
  *  派生（session/runtime createKernelRuntime derive({only})）不再各自 if 分叉。standard=空档案
  *  （主链 face 基线不变量：非 sunx 注册表不含 dispatch_task/task_status） */
@@ -108,25 +108,25 @@ export const SESSION_FACE_PROFILES: Record<SessionKind, SessionFaceProfile> = {
 export interface HarnessOptions {
   /** 问询接缝（ask_question 消费方）：缺省 headlessAskStub——headless 下工具恒在清单且诚实告知不可达 */
   ask?: AskUserSeam;
-  /** exit_plan 出牌接缝（2026-11-03 无感化;2026-11-04 泛化为通用提案工具）：awaitDecision 弹卡
+  /** exit_plan 出牌接缝（无感化;泛化为通用提案工具）：awaitDecision 弹卡
    *  阻塞等裁决,裁决即工具结果回喂——审批面=计划卡本体（按钮集按当前档自适应,宿主侧承载）。
    *  接缝缺省不注册（ask 先例） */
   plan?: {
     awaitDecision(name: string, doc: string): Promise<{ approved: boolean; mode?: string; feedback?: string }>;
   };
-  /** 定时调度接缝（2026-11-15 sunx P2 Task 3）：schedule_wakeup/schedule_task 的 arm 出口——
+  /** 定时调度接缝（sunx P2 Task 3）：schedule_wakeup/schedule_task 的 arm 出口——
    *  宿主（serve/session.ts）持 TimerController（单活跃调度位+id 铸造+journal 机制行落档），
    *  harness 只透传。缺省不注册=工具执行期 NOT_SUPPORTED 确定降级（dispatch team 缝先例） */
   schedule?: {
     arm(rec: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string };
   };
-  /** send_channel_message 接缝（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
+  /** send_channel_message 接缝（spec §6;「补上 send_channel_message」）：
    *  通道绑定会话的主动推送出口（daemon lifecycleIo channelSendFor 按 sessionId 注入）——
    *  接缝在场才注册工具（ask/memoryWrite 先例）；send=false=会话未绑定任何聊天 */
   channelSend?: {
     send(text: string): Promise<boolean>;
   };
-  /** 跨 Sunx 对等消息接缝（2026-11-26 用户裁定「两个工具实现 sunx 之间的聊天」）：
+  /** 跨 Sunx 对等消息接缝（「两个工具实现 sunx 之间的聊天」）：
    *  daemon lifecycleIo sunxPeersFor 按 sessionId 注入（活实例枚举+投递，归因由宿主按 caller 补全）
    *  ——两件恒注册（face 白名单精确集合不变量），接缝缺席执行期 NOT_SUPPORTED 确定降级 */
   sunxPeers?: SunxPeersSeam;
@@ -136,7 +136,7 @@ export interface HarnessOptions {
    *  提示词槽位的读取根——缺席=root（本地会话逐字节不变）；ssh:// 会话=daemon 预拉的远端镜像目录 */
   configRoot?: string;
   model?: ModelAdapter;
-  /** 权限模式，默认 full-access（原 dontAsk,2026-10-24 档改名）：不询问、自动批准未 deny 的操作（最大权限，供测试/受信场景） */
+  /** 权限模式，默认 full-access（原 dontAsk,档改名）：不询问、自动批准未 deny 的操作（最大权限，供测试/受信场景） */
   mode?: PermissionMode;
   /** 事件流旁路（5A TUI/GUI 公共地基）：透传给 Reactor；缺省零副作用 */
   onEvent?: (e: SessionEvent) => void;
@@ -159,30 +159,30 @@ export interface HarnessOptions {
   /** 会话团队根键（journalId）。缺省未绑定时团队/板/inbox 驻内存；daemon/TUI 在 journal 铸造后
    *  经 adoptSessionTeams 收养。测试可直接传入以落盘。 */
   teamsSessionId?: string;
-  /** 定时分派清单接缝（2026-11-25 用户裁定④「定时任务也要在任务状态中显示,显示何时执行」）：
+  /** 定时分派清单接缝（「定时任务也要在任务状态中显示,显示何时执行」）：
    *  按工作区根回列启用中的分派（daemon 装配自 ScheduleEngine,root 过滤）——task_status 空闲窥视
    *  路径（taskIds=null ∧ running ∧ 零在跑）回执附「scheduled dispatches」段;缺席=无接缝零输出 */
   schedulesFor?: (root: string) => Array<{ name: string; nextRunAt: number | null }>;
-  /** 会话形态（2026-11-14 sunx 设计：装配期按 kind 分叉 profile）。提示词面已消费（2026-11-15）：
+  /** 会话形态（sunx 设计：装配期按 kind 分叉 profile）。提示词面已消费：
    *  'sunx' = 稳定段身份槽替换 + 编排章程行（prompts/shared.ts 单点，stableSegment 观测面与单发
    *  Reactor 同源）；缺席=standard 零变化。工具面/serve 生命周期分叉在后续任务 */
   kind?: SessionKind;
-  /** 实例品性原文（sunx 会话用户自撰物料原样直存；2026-11-15 术语裁定「用户面=品性、代码面=charter」）。
-   *  提示词面已消费（2026-11-15）：构造注入 ContextManager 会话冻结层（全局 → 项目 → 品性），随
+  /** 实例品性原文（sunx 会话用户自撰物料原样直存；「用户面=品性、代码面=charter」）。
+   *  提示词面已消费：构造注入 ContextManager 会话冻结层（全局 → 项目 → 品性），随
    *  ctx-snap 导出/回种逐字节随行；缺席=无此层。standard 会话恒缺席 */
   charter?: string;
-  /** 持久化域目录（2026-11-15 sunx P3 Task 1：一 Sunx 一持久化项目域）：FileStore/write 快照/任务账本/
+  /** 持久化域目录（sunx P3 Task 1：一 Sunx 一持久化项目域）：FileStore/write 快照/任务账本/
    *  输出归档/插件宿主/MCP 日志/记忆装配链（含子智能体与成员记忆）全部落本目录；缺席=resolveDataDir(root)
    *  既有推导（逐字节同今日）。**工作 root 语义不可漂移**——sandbox cwd/safePath 信任根/perception/
    *  worktree 锚仍绑 base，只有持久化数据面走本接缝 */
   dataDir?: string;
-  /** 执行后端接缝（spec 2026-11-24 远程工作区 SSH §7,Task 6）：root scheme 为 `ssh://` 的远程会话
+  /** 执行后端接缝（spec 远程工作区 SSH §7,Task 6）：root scheme 为 `ssh://` 的远程会话
    *  由 serve 装配链（daemon → session-lifecycle → SessionRuntime.assemble → createKernelRuntime）
    *  经 backendForRoot 解析后注入 SshBackend——exec/文件工具链全部落 SSH 通道远端。缺席=本地
    *  ProcessSandbox（既有形态,本地路径零变化）；安全判界仍本地 root 字符串不变（spec §7 治理清单
    *  的通道化/降级面归后续任务） */
   backend?: ToolBackend;
-  /** 宿主机本机后端（2026-12-09 远程会话本机访问）：远程会话（`ssh://` root）exec/read 显式
+  /** 宿主机本机后端（远程会话本机访问）：远程会话（`ssh://` root）exec/read 显式
    *  `host:'local'` 时的执行后端——Sunshinex 宿主机自身文件面（会话日志/技能/配置所在机器）。
    *  缺席=构造期 `new ProcessSandbox()`（本地形态该参数无分叉，零变化）；安全判界仍锚会话 root
    *  字符串不变 */
@@ -212,19 +212,19 @@ export class Harness {
   readonly reactor: Reactor;
   /** 稳定段 outputStyle 装配口径（P7,构造期缓存——run 级常量） */
   private readonly stableOutputStyle?: OutputStyle;
-  /** 稳定段 kind 装配口径（2026-11-15 sunx 提示词面,构造期缓存——run 级常量）：'sunx' = 身份槽替换 + 编排章程行 */
+  /** 稳定段 kind 装配口径（sunx 提示词面,构造期缓存——run 级常量）：'sunx' = 身份槽替换 + 编排章程行 */
   private readonly stableKind?: SessionKind;
   /** 定时调度 arm 缝镜像（同上；缺席=调度两件执行期 NOT_SUPPORTED 确定降级） */
   private readonly scheduleArmOpt?: { arm(rec: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string } };
-  /** 跨 Sunx 对等消息缝镜像（2026-11-26；缺席=两件不注册——TUI/CLI/子面零工具面变化） */
+  /** 跨 Sunx 对等消息缝镜像（缺席=两件不注册——TUI/CLI/子面零工具面变化） */
   private readonly sunxPeersOpt?: SunxPeersSeam;
   readonly skills: SkillsFacade;
-  /** 团队门面（team 工具接缝；spec 2026-11-04 §3.3）：live 只读视图——每次 resolve 现读两级目录链，
+  /** 团队门面（team 工具接缝；spec §3.3）：live 只读视图——每次 resolve 现读两级目录链，
    *  会中新建/停用即时可见（skills 同款惰性纪律，纯构造零副作用） */
   readonly teams: TeamsFacade;
   /** write 影子快照单点（rewind/fork 规格 §6.1）：write 工具落盘前捕获 pre-image，任务收口随 user 事件落盘 */
   readonly writeSnapshot: ReturnType<typeof makeWriteSnapshotSink>;
-  /** 产物收集器单点（2026-11-12 spec §3.3）：write/edit 落盘声明进 pending，tool-result 回执回标 callId，轮末 drain 进产物卡 */
+  /** 产物收集器单点（spec §3.3）：write/edit 落盘声明进 pending，tool-result 回执回标 callId，轮末 drain 进产物卡 */
   readonly artifacts: ArtifactCollector;
   /** 子智能体执行单元（spawn 已注册进主链工具面；fork 子面一律派生剔除） */
   readonly runner: SubagentRunner;
@@ -239,12 +239,12 @@ export class Harness {
   readonly taskboard: TaskBoard;
   /** AgentTeam 注册表：create_agent_team / create_agent_teammate / create_agent_team_task 共用同一实例（按会话落盘） */
   readonly agentTeams: AgentTeamRegistry;
-  /** teammate 注册表（P2 spec §5 T3;2026-10-20 起 create_agent_teammate 独立动词创建）
+  /** teammate 注册表（P2 spec §5 T3;create_agent_teammate 独立动词创建）
    *  建出的长驻执行体登记处；注入 TaskBoard 派发路由（assignee 命中/留 claim）与 spawn 分流接缝 */
   readonly team: TeamRegistry;
   /** agent 间消息收件箱：会话 teams 根下 main/inbox/<agent>.jsonl；主链与 teammate 面共用 */
   readonly inbox: FileInbox;
-  /** 团队消息发送限流闸（2026-12-07 用户裁定「智能体团队之间也加上限流」）：harness 单实例两面共享
+  /** 团队消息发送限流闸（「智能体团队之间也加上限流」）：harness 单实例两面共享
    *  （leader 面与 teammate 派生面同一 FileInbox 同理）；仅拦 teammate→teammate 平级互发——teammate→
    *  leader（逃生=主 agent）与 leader→teammate（主 agent 协调当前执行体）双向豁免（message-tools 内判） */
   private readonly teamMsgRateGuard = new RateGuard();
@@ -252,7 +252,7 @@ export class Harness {
   private readonly inboxCursors: InboxCursorStore;
   /** 工作区数据根（adoptSessionTeams 拼会话 teams 路径） */
   private readonly dataDir: string;
-  /** 稳定段数据域事实行源（2026-11-23 用户裁定「系统上下文说明两个地址」；二轮裁定 channels 域同给）：
+  /** 稳定段数据域事实行源（「系统上下文说明两个地址」；channels 域同给）：
    *  workspace+data 双地址+内容清单行进稳定段（主链 Reactor/loop/fork 子代/teammate 同源同面）。
    *  公开只读：createKernelRuntime LoopDeps 装配点同源消费（loop 内 Reactor 与单发同面） */
   readonly segmentDataDir: string | undefined;
@@ -286,7 +286,7 @@ export class Harness {
     settleMemory: (r: SettlePayload) => string | undefined;
   };
   /** MCP 装配就绪门槛（两级 mcp.json → McpHost 注册链）：loop 引擎 run 入口统一 await，单发/loop/graph 嵌套全覆盖。
-   *  每次调用重读两级 mcp.json 比对装配基线（2026-10-30 用户裁定「MCP 生效时下次执行追加新工具描述」）——
+   *  每次调用重读两级 mcp.json 比对装配基线（「MCP 生效时下次执行追加新工具描述」）——
    *  配置变更即整链重注册（旧 host close 撤牌 → 新 host 注册，guard 名单/safety 表同步对齐），返回应尾追
    *  进链的漂移说明行（added/removed 工具面 diff；引擎按 notice 行落链，本轮 wire 即携带）；未变更零开销直通。
    *  注册链 fail-fast（连接/握手/拉取任一失败即 run 入口转确定性失败），配置为空时零开销直通 */
@@ -311,11 +311,11 @@ export class Harness {
     this.harnessConfigRoot = configRoot;
     this.scheduleArmOpt = opts.schedule;
     this.sunxPeersOpt = opts.sunxPeers;
-    // 持久化域单点（2026-11-15 sunx P3 Task 1 装配单点化）：构造期一次推导，下方全部持久化数据面消费点
+    // 持久化域单点（sunx P3 Task 1 装配单点化）：构造期一次推导，下方全部持久化数据面消费点
     // 同源取本变量；缺席=resolveDataDir(base) 既有推导（零变化）。base 保持工作树共享面锚（sandbox/safePath/
     // perception/worktree），不随注入漂移
     const dataDir = opts.dataDir ?? resolveDataDir(base);
-    // 数据域事实行（2026-11-23 用户裁定「系统上下文说明两个地址」；二轮裁定「还有通道 channels 的」：
+    // 数据域事实行（「系统上下文说明两个地址」；「还有通道 channels 的」：
     // channels 域同样给行——隔离裁定只防目录误踩，不防知情）：workspace+data 双地址行进稳定段，
     // 主链 Reactor/Harness.stableSegment()/loop 透传/fork 子代/teammate 全部同源消费本字段（同面不漂移）。
     // 赋值先于 runner/teamAdapter 构造（两处 deps 同消费）
@@ -329,7 +329,7 @@ export class Harness {
     this.sandbox = opts.backend ?? new ProcessSandbox();
     // MCP 登记制闸门构造期同步注入（两级 mcp.json ∪ 插件贡献，一次合成避免双算——userServerNames 传用户名单名集合，
     // 插件同名 server 被用户遮蔽）：guard 在工具注册前即持名单。
-    // enabled=false 整机停用（2026-10-26）：guard 名单与装配面同跳过——停用服务器的工具既不注册也不放行
+    // enabled=false 整机停用：guard 名单与装配面同跳过——停用服务器的工具既不注册也不放行
     // （插件贡献 server 无 enabled 键，不受此滤影响；停用走 settings plugins.<id>.enabled 整插件面）
     const userServers = loadMcpServers(base);
     // safety 声明合成（Task 9 接线）：pluginMcp.safety（server 名 → act/confirm/observe 三类声明，仅启用且平台
@@ -345,18 +345,18 @@ export class Harness {
     // safety 表注入（Task 9）：与 mcpServers 名单同一装配单点——插件贡献 server 的三类安全声明驱动 guard 问线
     // （act 强制 ask 绕档位/observe 白名单/confirm 走通用 ask+always）；未声明 server 不落键，guard 行为零变化
     this.security.setMcpSafety(pluginMcp.safety);
-    // 域绑定注入缝（2026-11-15 终审 Fix 2）：链记忆判界随域（窄口+闸内复核同走 boundary 单点）——
+    // 域绑定注入缝：链记忆判界随域（窄口+闸内复核同走 boundary 单点）——
     // sunx 注入域后，旧 projects 推导区 memory/** 越界写在链侧即拦（纵深防御恢复）；缺席=既有推导字节不变；
-    // 宿主机本机后端（2026-12-09 host:'local' 路由面）随构造缝透传，缺席=ProcessSandbox（本地形态零变化）
+    // 宿主机本机后端（host:'local' 路由面）随构造缝透传，缺席=ProcessSandbox（本地形态零变化）
     this.safety = new SafetyChain(this.security, this.sandbox, base, undefined, opts.dataDir, opts.localBackend);
     this.safety.setPermissions(perms.config);
     this.safety.setAdditionalDirs([...perms.config.additionalDirs, ...(opts.addDirs ?? [])]);
     this.permissionWarningList = perms.warnings;
     // 技能门面先于工具装配创建（skill 工具经它按 id 解析正文；纯构造无副作用）
     this.skills = createSkillsFacade(base);
-    // 团队门面先于工具装配创建（team 工具经它按 id 解析章程，spec 2026-11-04 §3.3；纯构造无副作用——list/get/resolve 全惰性现读）
+    // 团队门面先于工具装配创建（team 工具经它按 id 解析章程，spec §3.3；纯构造无副作用——list/get/resolve 全惰性现读）
     this.teams = createTeamsFacade(base);
-    // 子智能体注册表（hoist 自 runner 装配点，2026-11-04 §3.3）：team/agent 工具接缝与下方 SubagentRunnerDeps
+    // 子智能体注册表（hoist 自 runner 装配点，§3.3）：team/agent 工具接缝与下方 SubagentRunnerDeps
     // 共用同一同名局部（同实例零二义）；agents 两级目录（全局 userConfigDir() + 项目 root）装配期一次性加载
     // fail-fast（项目遮蔽全局；运行期零增删）
     const agents = new AgentRegistry();
@@ -364,7 +364,7 @@ export class Harness {
     agents.loadAgents(base, userConfigDir());
     // write 影子快照单点（rewind/fork 规格 §6.1）：blob 落数据目录，清单随任务收口进 user 事件
     this.writeSnapshot = makeWriteSnapshotSink(dataDir, base);
-    // 产物收集器单点（2026-11-12 spec §3.3）：write-snapshot 同模式——纯构造零副作用，随工具面注入声明接缝
+    // 产物收集器单点（spec §3.3）：write-snapshot 同模式——纯构造零副作用，随工具面注入声明接缝
     this.artifacts = new ArtifactCollector();
     // 统一后台任务账本（后台任务线规格 D1）：任务日志落 <dataDir>/tasks/;账本持久化走会话维
     // adoptLedger 收养（serve/session.ts syncTasksLedger,journalId 推导路径）——纯构造零注入面
@@ -372,11 +372,11 @@ export class Harness {
     // bg-wake 宿主闸①（spec §4.2）：hint=true 装配分派回执唤醒提示（daemon/TUI 注入；CLI 缺省无提示）
     if (opts.wake?.hint === true) this.tasks.wakeHint = true;
     // 后台任务账本直播(GUI 侧栏/顶栏计数):submit/finish 旁路;adopt 重放不经 onChange。
-    // 板任务派发登记(boardDispatch)不直播(2026-11-03 用户裁定「等待团队任务不进后台任务面」)——
+    // 板任务派发登记(boardDispatch)不直播(「等待团队任务不进后台任务面」)——
     // 团队任务呈现归任务板,/tasks 端点同口径过滤。
     // bg-wake 终态分流汇（spec §3.1）：终态先行分流 onFinished（板任务也纳入，过滤归
     // WakeController），在 boardDispatch 显示过滤**之前**——GUI 显示裁定不受影响。
-    // 2026-12-07 用户裁定「后台命令和子智能体异常结束也要支持唤醒」：stopped（含 interrupt/
+    // 「后台命令和子智能体异常结束也要支持唤醒」：stopped（含 interrupt/
     // cascade 级联终止）一并分流，不再只 done/failed——收口原因随回执透出（receiptBody）
     if (opts.onEvent !== undefined || opts.wake !== undefined) {
       const emit = opts.onEvent;
@@ -394,7 +394,7 @@ export class Harness {
             label: task.label,
             ...(task.title !== undefined ? { title: task.title } : {}),
             status: task.status,
-            ...(task.stopReason !== undefined ? { stopReason: task.stopReason } : {}), // 取消类型(2026-11-16 用户裁定)
+            ...(task.stopReason !== undefined ? { stopReason: task.stopReason } : {}), // 取消类型
             startedAt: task.startedAt,
             ...(task.endedAt !== undefined ? { endedAt: task.endedAt } : {}),
             ...(task.exitCode !== undefined ? { exitCode: task.exitCode } : {}),
@@ -417,7 +417,7 @@ export class Harness {
       // 包一层透传 dataDir（缺席=原函数引用原样，逐字节同今日）
       memory: opts.dataDir !== undefined ? (req) => guardMemoryWrite({ ...req, dataDir: opts.dataDir }) : guardMemoryWrite,
       memoryWrite: (input) => {
-        // 注入键置尾（2026-11-15 sunx P3 Task 2 清偿加固）：dataDir/root 展开在 input 之后——工具入参
+        // 注入键置尾（sunx P3 Task 2 清偿加固）：dataDir/root 展开在 input 之后——工具入参
         // 面永远覆盖不了域绑定与安全根（此前 dataDir 在前,input 携带同名键即可静默改道落盘区）；
         // 缺席（undefined）与缺席键同形（writeMemoryFact/MemoryStore 内 ?? 推导,逐字节同今日）
         const r = writeMemoryFact({ ...input, root: base, dataDir: opts.dataDir });
@@ -427,19 +427,19 @@ export class Harness {
       },
       ask: opts.ask ?? headlessAskStub,
       writeSnapshot: this.writeSnapshot,
-      artifacts: this.artifacts, // 产物声明接缝(2026-11-20 收敛):唯一来源=report_artifacts 声明,serve 侧轮末 drain
+      artifacts: this.artifacts, // 产物声明接缝:唯一来源=report_artifacts 声明,serve 侧轮末 drain
       activeRoot: () => this.safety.activeRoot,
       todos: opts.todos ?? { set: () => {} },
       tasks: this.tasks,
-      readGuard: this.readGuard, // edit 先读守卫(2026-10-31 用户裁定):随运行时铸造,换铸后须重读再改
-      plan: opts.plan, // exit_plan 挂起接缝(2026-11-03 无感化):宿主 awaitDecision 弹卡等裁决
-      teams: this.teams, // team 工具接缝(spec 2026-11-04 §3.3):live 只读门面,接缝在场即注册
-      channelSend: opts.channelSend, // send_channel_message 接缝(spec §6;2026-11-23 用户裁定):在场才注册工具
+      readGuard: this.readGuard, // edit 先读守卫:随运行时铸造,换铸后须重读再改
+      plan: opts.plan, // exit_plan 挂起接缝(无感化):宿主 awaitDecision 弹卡等裁决
+      teams: this.teams, // team 工具接缝(spec §3.3):live 只读门面,接缝在场即注册
+      channelSend: opts.channelSend, // send_channel_message 接缝(spec §6):在场才注册工具
       // agent 工具接缝(spec §3.3):Registry.resolve 是 throw 语义,包 try/catch 适配成三态 undefined——
       // 内建/目录条目统一出卡面,装配面其余字段(memory/isolation/executor)不透模型
       agents: { get: (id: string) => { try { return agents.resolve(id); } catch { return undefined; } } },
     })) this.tools.register(t);
-    // 品性层构造注入（2026-11-15 sunx §17.1）：charter 随装配面入会话冻结层（全局 → 项目 → 品性）；
+    // 品性层构造注入（sunx §17.1）：charter 随装配面入会话冻结层（全局 → 项目 → 品性）；
     // 缺席=standard 无层。kind 透传 Reactor 与稳定段观测面（下方 stableKind）
     // B-P1 批二 sunx-strategy（spec §3 session-frozen）：仅 sunx 会话解析槽位（standard 零感知），
     // 解析体经 ContextManagerOpts.strategy 进冻结快照（AGENTS.md 之后、charter 之前）；会中改盘由
@@ -452,7 +452,7 @@ export class Harness {
     this.pipeline = new MemoryPipeline({
       model: this.model,
       root: configRoot,
-      // 持久化域目录（2026-11-15 sunx P3）：记忆提取/整理与容量提醒面随域——缺席=既有推导
+      // 持久化域目录（sunx P3）：记忆提取/整理与容量提醒面随域——缺席=既有推导
       dataDir: opts.dataDir,
       notify: (source, text) => {
         this.context.appendChain([{ action: 'notice', observation: text }]);
@@ -465,7 +465,7 @@ export class Harness {
       memoryEnabled: () => (opts.memoryOverride ?? resolveMemoryConfig().autoMemory) === true,
     });
     // MCP 装配链（两级 mcp.json → McpHost）：注册链 fail-fast（连接/握手/拉取任一失败即 run 入口转确定性失败），guard 名单已构造期注入；懒连接——首次 run 前才发起，空配置零开销。
-    // 会话内热载（2026-10-30）：mcpReady 每次 run 入口重读两级配置比对基线（mcpSig），变更即 close 撤旧牌
+    // 会话内热载：mcpReady 每次 run 入口重读两级配置比对基线（mcpSig），变更即 close 撤旧牌
     // → 重建 host 注册 → guard 名单/safety 表对齐 → 返回工具面 diff 漂移行（引擎落 notice 链行，本轮 wire 携带——
     // 追加发生在 Reactor 种子捕获之前）；未变更且已注册零开销直通
     let mcpHost: McpHost | undefined;
@@ -476,7 +476,7 @@ export class Harness {
     const mcpToolSnapshot = (): Map<string, string> =>
       new Map(this.tools.list().filter((t) => t.name.startsWith('mcp__')).map((t) => [t.name, t.description]));
     /** 无会话身份(TUI/测试)时的浏览器键:本 harness 实例专属(会话间隔离,不跨进程持久);
-     *  2026-12-08 统一随机单点 newId('proc')——旧 proc-<pid>-<8 位 base36> 退役 */
+     *  统一随机单点 newId('proc')——旧 proc-<pid>-<8 位 base36> 退役 */
     const fallbackBrowserKey = newId('proc');
     this.mcpReady = async (): Promise<string[]> => {
       const freshUser = loadMcpServers(base);
@@ -495,10 +495,10 @@ export class Harness {
       }));
       const fresh = [...freshUser, ...pluginServers.filter((s) => s !== undefined)].filter((s) => s.enabled !== false);
       const sig = JSON.stringify(fresh);
-      // 失败重建(2026-11-01「失败连接被缓存永不重试」根修):连接失败的 server 留在 host 的死连接里,
+      // 失败重建(「失败连接被缓存永不重试」根修):连接失败的 server 留在 host 的死连接里,
       // sig 未变直通即永不重试(模型侧表现=工具永不挂载,重启会话才恢复)——存在失败 server 时
       // 走下方重建(close 撤旧牌→重连重注册),成功 server 同步重注册(幂等,漂移零行)
-      await mcpHost?.livenessCheck(); // 每轮连通性验证(2026-11-01 用户裁定:stdio 存活探测+http/sse 协议 ping,并行 1s 封顶)——server 中途死亡入失败名单触发同轮重建
+      await mcpHost?.livenessCheck(); // 每轮连通性验证(stdio 存活探测+http/sse 协议 ping,并行 1s 封顶)——server 中途死亡入失败名单触发同轮重建
       if (sig === mcpSig && (mcpHost !== undefined || fresh.length === 0) && mcpHost?.hasFailedServers() !== true) return []; // 未变更：已注册直通/空配置零开销
       const before = mcpEverRegistered ? mcpToolSnapshot() : null;
       if (mcpHost) {
@@ -512,7 +512,7 @@ export class Harness {
         mcpEverRegistered = false;
         return drift;
       }
-      // stderr 日志面(2026-11-01):<dataDir>/plugins/logs/<server>.log——插件崩退/有头启动失败诊断源
+      // stderr 日志面:<dataDir>/plugins/logs/<server>.log——插件崩退/有头启动失败诊断源
       mcpHost = new McpHost(fresh, this.tools, { logDir: path.join(dataDir, 'plugins', 'logs') });
       try {
         const report = await mcpHost.registerTools();
@@ -601,19 +601,19 @@ export class Harness {
         ledger,
         ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
         ...(opts.outputStyle ? { outputStyle: opts.outputStyle } : {}),
-        // 子智能体 ask 路由(2026-11-14 用户裁定):父链真实接缝在座才透传——headless 装配
+        // 子智能体 ask 路由:父链真实接缝在座才透传——headless 装配
         // (opts.ask 缺省=工具注册面落 headlessAskStub)不透传,fork 维持剔除旧制
         ...(opts.ask ? { ask: opts.ask } : {}),
-        // fork 子代 kind 继承(2026-11-15 sunx P1 Task 3,spec §17.2):sunx 装配的 fork 子 Reactor
+        // fork 子代 kind 继承(sunx P1 Task 3,spec §17.2):sunx 装配的 fork 子 Reactor
         // 稳定段与父逐字节同面(身份行/章程行随 Reactor kind);缺席=standard
         ...(opts.kind ? { kind: opts.kind } : {}),
-        // 持久化域目录(2026-11-15 sunx P3 Task 1):子智能体自有记忆(memory:true 的 agent.md)随域——
+        // 持久化域目录(sunx P3 Task 1):子智能体自有记忆(memory:true 的 agent.md)随域——
         // 缺席=resolveDataDir(root) 既有推导
         ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}),
-        // 存储适配器(2026-11-16 clean 派发通道):clean 子代自有 fresh ContextManager 构造入参——
+        // 存储适配器(clean 派发通道):clean 子代自有 fresh ContextManager 构造入参——
         // 与主链同仓 FileStore 单例(ContextManager 构造入参 _store 现阶段未消费,透传为形态完备)
         store,
-        // 数据域事实行源(2026-11-23 用户裁定):fork 子代稳定段与主链同面(channels 域装配缝已裁缺席)
+        // 数据域事实行源:fork 子代稳定段与主链同面(channels 域装配缝已裁缺席)
         ...(this.segmentDataDir !== undefined ? { segmentDataDir: this.segmentDataDir } : {}),
       },
       agents,
@@ -624,7 +624,7 @@ export class Harness {
     // 团队/板/inbox 按会话隔离：构造期驻内存（或显式 teamsSessionId 立即落盘）；daemon/TUI
     // 在 journal 铸造后 adoptSessionTeams(journalId)。成员名会话内唯一（inbox 按名落档）；
     // 认领与 send_agent_team_message 仅同 teamId——不跨队共享。
-    // 字段语义（2026-11-15 sunx P3）=「本会话持久化域目录」：注入时=域目录，缺席=resolveDataDir(base) 既有推导
+    // 字段语义=「本会话持久化域目录」：注入时=域目录，缺席=resolveDataDir(base) 既有推导
     // （与上方 7 处消费同源单点）
     this.dataDir = dataDir;
     this.memoryBoardStore = new MemoryTeamStore();
@@ -687,7 +687,7 @@ export class Harness {
               ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
               from: () => name,
               ...teammateSendTargets(this.team, teamId, name),
-              // 发送方限流闸（2026-12-07 用户裁定）：teammate→teammate 平级互发受窗（leader 双向豁免）
+              // 发送方限流闸：teammate→teammate 平级互发受窗（leader 双向豁免）
               rateGuard: this.teamMsgRateGuard,
             }),
             tasks: this.tasks, // task_wait 换装 exec-only(自动转后台可等;板任务不可等)
@@ -697,17 +697,17 @@ export class Harness {
           // kind 透传(P2 Task 1,spec §17.2):sunx 装配的成员逐任务 Reactor 稳定段与主链同面
           // (Sunx 身份行/编排章程行);缺席=standard 字节不变
           ...(opts.kind ? { kind: opts.kind } : {}),
-          // 持久化域目录(2026-11-15 sunx P3 Task 1):成员 own ContextManager 记忆引导随域(实际写入面
+          // 持久化域目录(sunx P3 Task 1):成员 own ContextManager 记忆引导随域(实际写入面
           // 经 derive 共享闭包本就落域)——缺席=既有推导
           ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}),
-          // 数据域事实行源(2026-11-23 用户裁定):成员稳定段与主链同面(channels 域装配缝已裁缺席)
+          // 数据域事实行源:成员稳定段与主链同面(channels 域装配缝已裁缺席)
           ...(this.segmentDataDir !== undefined ? { segmentDataDir: this.segmentDataDir } : {}),
         },
       });
       const registered = this.team.register(tm);
       if (!registered.ok) return registered;
       persistRoster({ name, teamId, framing, createdAt: tm.createdAt });
-      // teammate 定位(2026-10-20 用户裁决):长驻执行体是「声明」不是任务——无生命周期、不进任务
+      // teammate 定位:长驻执行体是「声明」不是任务——无生命周期、不进任务
       // 账本(账本只承载有生命周期的工作单元,假 running 态即语义污染,task_wait 等待面随之纯净);
       // 存活面=TeamRegistry(退出链 team.stopAll() 收口),打断走 agent_team_task_stop 按名寻址
       tm.kick(); // 建即起 claim 循环(「claims unassigned tasks」承诺即时生效;空板自然收兵零开销)
@@ -760,11 +760,11 @@ export class Harness {
     this.tools.register({ ...makeTaskStopTool(this.tasks, this.taskboard), display: { verb: 'TASK_STOP' } });
     // task_wait：仅 exec/spawn 台账等待（板 id 拒识点名 agent_team_task_wait）；第三参 run 信号穿透阻塞期
     this.tools.register({ ...makeTaskWaitTool(this.tasks, this.taskboard, () => this.sandbox.currentRunSignal), display: { verb: 'TASK_WAIT' } });
-    // sunx 工具面（2026-11-15 sunx P1 Task 3；P2 Task 2 增板通道接缝）随会话形态档案表注册（D74）：
+    // sunx 工具面（sunx P1 Task 3；P2 Task 2 增板通道接缝）随会话形态档案表注册（D74）：
     // 构造期查 SESSION_FACE_PROFILES 调 register 钩——sunx=编排四件（分派/窥视/定时调度两件）；
     // standard=空档案零注册（不变量：非 sunx 装配注册表不含 dispatch_task/task_status）。
-    // dispatch_task=分派即返回两段式（只分派一次性子智能体；团队工作走八件套——2026-11-21 用户裁定
-    // 删 target/team 通道）。task_status=恒窥视台账查询（窥视即消费）。白名单派生消费面在
+    // dispatch_task=分派即返回两段式（只分派一次性子智能体；团队工作走八件套——
+    // 「删 target/team 通道」）。task_status=恒窥视台账查询（窥视即消费）。白名单派生消费面在
     // createKernelRuntime（SESSION_FACE_PROFILES 单点）
     SESSION_FACE_PROFILES[opts.kind ?? 'standard'].register?.(this);
     // 智能体团队八件套：agentTeams 关则不注入模型面（板协调器仍构造，盘数据不删）
@@ -777,7 +777,7 @@ export class Harness {
         ...makeAgentTeamTaskStopTool(this.tasks, this.team, this.taskboard),
         display: { verb: 'AGENT_TEAM_TASK_STOP' },
       });
-      // create_agent_teammate：长驻执行体创建(2026-10-20 与 spawn 分家的独立动词)——team 接缝的模型面出口,
+      // create_agent_teammate：长驻执行体创建(与 spawn 分家的独立动词)——team 接缝的模型面出口,
       // 复杂多角色相互依赖工程专用;spawn 回归纯一次性 fork(两动词两契约,重量级通道不再作为隐藏参数)
       this.tools.register({
         name: 'create_agent_teammate',
@@ -852,13 +852,13 @@ export class Harness {
         knownRecipients: () => this.team.aliveNames(),
         from: () => LEADER_RECIPIENT,
         recipientTeamId: (name) => this.team.teamIdOf(name),
-        // 限流闸透传（2026-12-07 用户裁定）：leader 面豁免在 message-tools 内判——主 agent 协调当前
+        // 限流闸透传：leader 面豁免在 message-tools 内判——主 agent 协调当前
         // 执行体恒不限流,闸单实例两面共享与 teammate 面同账本（键含队 id 不串账）
         rateGuard: this.teamMsgRateGuard,
       }));
     }
     // P7:稳定段观测面装配口径缓存(outputStyle 是 run 级常量)——harness.stableSegment 与 reactor
-    // 构造行同源,不引入第二份 deps 面;kind 同口径缓存(sunx 提示词面,2026-11-15)
+    // 构造行同源,不引入第二份 deps 面;kind 同口径缓存(sunx 提示词面)
     this.stableOutputStyle = opts.outputStyle;
     this.stableKind = opts.kind;
     // imageHistoryLimit（spec §3.2 settings 键接线）：装配期两级解析一次（0-50 整数，非法/缺省回 3），
@@ -872,17 +872,17 @@ export class Harness {
       context: this.context,
       model: this.model,
       root: base,
-      // 活动根接缝（2026-11-23 路线一）：workDir 行静态化后仅喂轮边界
+      // 活动根接缝（路线一）：workDir 行静态化后仅喂轮边界
       // 环境事实巡检（翻转→链尾 env 行尾追,前缀缓存零重写）;与 exec cwd / glob 锚同源（safety 单点）
       activeRoot: () => this.safety.activeRoot,
-      // 数据域事实行（2026-11-23 用户裁定）：workspace+data 双地址+内容清单进稳定段（channels 域缺席）
+      // 数据域事实行：workspace+data 双地址+内容清单进稳定段（channels 域缺席）
       ...(this.segmentDataDir !== undefined ? { dataDir: this.segmentDataDir } : {}),
       ledger,
       runner: this.runner,
       imageHistoryLimit: imageHistory.value,
       ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
       ...(opts.outputStyle ? { outputStyle: opts.outputStyle } : {}),
-      // 会话形态分叉（2026-11-15 sunx 提示词面）：单发 Reactor 稳定段带 kind；loop 内 Reactor 的
+      // 会话形态分叉（sunx 提示词面）：单发 Reactor 稳定段带 kind；loop 内 Reactor 的
       // 同源透传在装配根（createKernelRuntime LoopDeps，后续 serve 生命周期任务接线）——本点只接 harness 面
       ...(opts.kind ? { kind: opts.kind } : {}),
       // 运行中穿插（对标 CC queued messages）：步边界 drain 单点；未消费行由会话层收口兜底补跑
@@ -894,7 +894,7 @@ export class Harness {
   }
 
   /** sunx 编排专属工具面注册钩（SESSION_FACE_PROFILES.sunx.register 消费,构造期末段调用）：
-   *  dispatch_task（只分派一次性子智能体；2026-11-21 用户裁定「删掉 target 参数与 team 通道」——
+   *  dispatch_task（只分派一次性子智能体；「删掉 target 参数与 team 通道」——
    *  团队工作走 team 工具）+ task_status 恒窥视 + 定时调度两件（宿主 TimerController arm 缝注入，
    *  接缝缺省（测试直构）执行期 NOT_SUPPORTED 确定降级）。仅 sunx 档案消费——standard 装配零注册 */
   registerOrchestrationTools(): void {
@@ -909,7 +909,7 @@ export class Harness {
     const scheduleArm: ScheduleArmSeam | undefined = this.scheduleArmOpt !== undefined ? { arm: this.scheduleArmOpt.arm } : undefined;
     this.tools.register({ ...makeScheduleWakeupTool(scheduleArm), display: { verb: 'SCHEDULE' } });
     this.tools.register({ ...makeScheduleTaskTool(scheduleArm), display: { verb: 'SCHEDULE_TASK' } });
-    // 跨 Sunx 对等消息两件（2026-11-26 用户裁定）：恒注册（白名单精确集合不变量）——接缝缺席
+    // 跨 Sunx 对等消息两件：恒注册（白名单精确集合不变量）——接缝缺席
     // （TUI/CLI 直构）执行期 NOT_SUPPORTED 确定降级（schedule_* 先例）
     this.tools.register({ ...makeListSunxPeersTool(this.sunxPeersOpt), display: { verb: 'SUNX_PEERS' } });
     this.tools.register({ ...makeSendSunxMessagesTool(this.sunxPeersOpt), display: { verb: 'SUNX_SEND' } });
@@ -963,7 +963,7 @@ export class Harness {
 
   /** 稳定段观测面（P7:出执行器命名空间）——/context 构成观测消费,与 Reactor chatRound 装配同一
    *  stableSegmentOf 单点(零第二拼装);生产/测试观测统一走此薄委托,不再借道 harness.reactor;
-   *  kind 装配口径随行（sunx=身份槽替换+编排章程行尾随,2026-11-15） */
+   *  kind 装配口径随行（sunx=身份槽替换+编排章程行尾随） */
   stableSegment(): string {
     return stableSegmentOf({
       ...(this.stableOutputStyle ? { outputStyle: this.stableOutputStyle } : {}),

@@ -39,7 +39,7 @@ function resolveProjectPath(root: string, p: string): string {
   return path.isAbsolute(p) ? p : path.join(root, p);
 }
 
-/** host:'local' 路径校验单点（2026-12-09 远程会话本机访问）：宿主机读取必须绝对路径——会话根
+/** host:'local' 路径校验单点（远程会话本机访问）：宿主机读取必须绝对路径——会话根
  *  归一（resolveProjectPath）是会话设备语义，宿主机没有对应根；相对路径给英文引导错误
  *  （工具结果入链=模型上下文，英文单语纪律），带目标示例防模型二次试错 */
 function localAbsInput(raw: string): string {
@@ -83,11 +83,11 @@ async function readBodyCapped(res: Response, cap: number): Promise<string> {
   return text;
 }
 
-/** exec 账本业务标签单点：完整命令（拍平空白;超长中段省略——2026-10-25 用户裁定「后台任务回执/等待行
+/** exec 账本业务标签单点：完整命令（拍平空白;超长中段省略——「后台任务回执/等待行
  *  显完整命令,不要只显示命令头」;id 业务段仍走 slugify ≤16 截断不受影响）——直接启动与超时转后台
  *  两条登记路径共用 */
 function execLabel(cmd: string): string {
-  // 2026-10-31 用户裁定「命令后面的省略号不对」:不再中截烙「…」进台账 label——详情/复制钮要全文
+  // 「命令后面的省略号不对」:不再中截烙「…」进台账 label——详情/复制钮要全文
   // (GUI 头部行由 CSS text-overflow 截断,省略语义在显示层);id 段 slug16 封顶不受影响
   return cmd.trim().replace(/\s+/g, ' ');
 }
@@ -132,26 +132,26 @@ export function builtinTools(
     memoryWrite?: MemoryWriteTool;
     ask?: AskUserSeam;
     writeSnapshot?: { capture(p: string): void; captureAfter(p: string, content: string): void; drain(): SnapshotEntry[] };
-    /** 产物接缝（2026-11-12 spec §3.3;2026-11-14 kind 化）：record=write/edit 落盘自动声明（白名单门,
+    /** 产物接缝（spec §3.3;kind 化）：record=write/edit 落盘自动声明（白名单门,
      *  commitFileWrite 单点调钩）;declare=report_artifacts 模型显式声明（任意 kind 不限白名单）。
      *  缺省不注入＝无产物、零工具面变化 */
-    artifacts?: { declare(entries: Artifact[]): void }; // 2026-11-20 起只留声明面(report_artifacts)
+    artifacts?: { declare(entries: Artifact[]): void }; // 只留声明面(report_artifacts)
     activeRoot?: () => string | null;
     todos?: { set(items: { text: string; status: TodoStatus }[]): void };
     tasks?: TaskRegistry;
     readGuard?: ReadGuard;
-    /** exit_plan 出牌接缝（2026-11-03 无感化,ask_question 同构;2026-11-04 泛化）：awaitDecision
+    /** exit_plan 出牌接缝（无感化,ask_question 同构;泛化）：awaitDecision
      *  弹卡阻塞等裁决——审批面=计划卡本体（按钮集按当前档自适应,宿主侧承载）。接缝不在场不注册 */
     plan?: {
       awaitDecision(name: string, doc: string): Promise<{ approved: boolean; mode?: string; feedback?: string }>;
     };
-    /** team 工具接缝（spec 2026-11-04 §3.3）：teams 门面（live——每次 resolve 现读两级目录链）；
+    /** team 工具接缝（spec §3.3）：teams 门面（live——每次 resolve 现读两级目录链）；
      *  接缝不在场不注册（ask/memoryWrite 先例——graph/fork 等无接缝装配清单零变化） */
     teams?: TeamsFacade;
     /** agent 工具接缝（spec §3.3）：agents 清单窄视图 get（缺 id 回 undefined）——装配层以
      *  AgentRegistry.resolve 包 try/catch 适配（throw 语义 → 三态 undefined），目录条目不暴露装配面其余字段 */
     agents?: { get(id: string): { id: string; name: string; description: string; framing: string } | undefined };
-    /** send_channel_message 接缝（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
+    /** send_channel_message 接缝（spec §6;「补上 send_channel_message」）：
      *  通道绑定会话的主动推送出口（daemon lifecycleIo channelSendFor 注入）——接缝在场才注册
      *  工具（ask/memoryWrite 先例：TUI/CLI/子智能体零工具面变化）；send=false=会话未绑定 */
     channelSend?: { send(text: string): Promise<boolean> };
@@ -161,7 +161,7 @@ export function builtinTools(
   const { kb, webSearch, archive, skills, memory, memoryWrite, ask, writeSnapshot, artifacts, activeRoot, todos, tasks, readGuard, plan, teams, agents, channelSend } = opts;
   // 出口预算统一管线：注册了 archive 的工具出口过 fit；未注册保持现行行为（逐字节不变）
   const fitOut = (tool: string, out: string): string => (archive ? archive.fit(tool, out) : out);
-  /** 出口预算说明后缀(2026-11-13 用户裁定「工具截断字符数要在描述里说明,避免 agent 多次试错」):
+  /** 出口预算说明后缀(「工具截断字符数要在描述里说明,避免 agent 多次试错」):
    *  数字从 output-archive 常量派生(单点),描述面不再只写「oversized 会截断」而无量级——
    *  agent 可据此首轮就规划「读大文件用行区间 / 长输出转 grep 收窄」 */
   const budgetNote = `output limit ${TOOL_OUTPUT_CHAR_LIMIT} chars: beyond that the output is truncated to the first ${PREVIEW_CHARS} chars and the full text is saved to disk (path shown in the result)`;
@@ -170,7 +170,7 @@ export function builtinTools(
   /** 写族落盘共用尾段（D41 留座清偿：write/edit 两执行器同构序列收敛）：记忆闸门 → 影子快照
    *  捕获 → 落盘 → diff 统计 → 快照过期回执。oldContent=调用方已持有的 pre-image（edit 读原文
    *  做替换后直传）；缺省=现场试读（write 面无先读，读失败按无 pre-image 计全增）。verb=回执动词。
-   *  async 化（2026-12-05 ToolBackend 文件三面异步化裁定）：backend.readFile/writeFile 返 Promise，
+   *  async 化（ToolBackend 文件三面异步化）：backend.readFile/writeFile 返 Promise，
    *  此处 await——本地实现已决 Promise 即续，行为零变化 */
   const commitFileWrite = async (absPath: string, finalContent: string, oldContent: string | undefined, verb: 'written' | 'edited'): Promise<ExecResult> => {
     if (memory) {
@@ -193,11 +193,11 @@ export function builtinTools(
       }
     }
     await backend.writeFile(target, finalContent);
-    // 每次改动的后像快照（2026-11-11 用户裁定「不兼容旧会话，就是读快照」）：紧跟 capture 落库
+    // 每次改动的后像快照（「不兼容旧会话，就是读快照」）：紧跟 capture 落库
     // 写入的新内容——/diff 查询面读冻结前后像 blob（before→after），不再读现盘（多刀写同文件
     // 时逐刀快照互不漂移）
     writeSnapshot?.captureAfter(target, finalContent);
-    // 产物只认模型显式声明（2026-11-20 用户裁定「完全去掉自己去解析,交给 agent 自己判断哪些是产物」）：
+    // 产物只认模型显式声明（「完全去掉自己去解析,交给 agent 自己判断哪些是产物」）：
     // write/edit 落盘不再自动登记产物——三条自动网（写盘钩/轮末 git 差集/mtime 扫描）全部退役，
     // 产物面唯一来源=report_artifacts（artifacts.declare）；此处零产物副作用
     // diff stat（G14 工具行改版）：统计随结果串同源下发——GUI 折叠行与 TUI ⎿ 行同一 `+A -D`，无 second fetch
@@ -214,7 +214,7 @@ export function builtinTools(
         additionalProperties: false,
         required: ['purpose', 'command', 'background', 'kind', 'host'],
         properties: {
-          // 操作说明(2026-11-07 用户裁定):GUI 工具行以它为标题(编程模式附命令明细,办公模式只显说明);
+          // 操作说明:GUI 工具行以它为标题(编程模式附命令明细,办公模式只显说明);
           // 选填——一眼可读的命令传 null 省 token,长命令/管道串写一句
           purpose: {
             type: ['string', 'null'],
@@ -244,7 +244,7 @@ export function builtinTools(
         const cmd = String(input.command ?? '');
         /** 任务名(purpose):后台任务页签/等待行显它而非命令原文 */
         const title = typeof input.purpose === 'string' ? input.purpose.replace(/\s+/g, ' ').trim() : '';
-        // host:'local' 显式宿主机路由（2026-12-09 远程会话本机访问）：仅远程会话分叉——直调后端
+        // host:'local' 显式宿主机路由（远程会话本机访问）：仅远程会话分叉——直调后端
         // 的分支（后台/收割句柄）换本机实例；前台 run 与 cwd 经 runtimeSafety 视图切换（tools.ts），
         // 本地形态该参数等价缺省。显式参数不静默回退：不加 host 的调用严格走会话后端
         const hostLocal = hostLocalRequested(input, safety.isRemote);
@@ -255,7 +255,7 @@ export function builtinTools(
         const gate = gateView.execCommandAllowed(cmd);
         if (!gate.allowed) return { exitCode: 127, stdout: '', stderr: gate.reason, timedOut: false };
         if (input.background === true) {
-          // 后台命令必须命名(2026-11-07 用户裁定):后台任务页签与等待行以 purpose 为任务名
+          // 后台命令必须命名:后台任务页签与等待行以 purpose 为任务名
           if (title === '') throw new CodedToolError('INVALID_ARG', 'background exec requires a non-empty purpose (it names the background task shown to the user); retry with purpose set');
           if (tasks === undefined) throw new CodedToolError('NOT_SUPPORTED', 'background execution requires a task registry (not wired in this assembly)');
           if (runBackend.execBackground === undefined) throw new CodedToolError('NOT_SUPPORTED', 'background exec requires a backend with execBackground');
@@ -272,7 +272,7 @@ export function builtinTools(
           }
           // 轮询法在回执点下发（触发才付费）：参数描述只留输入输出契约，后台工作法随两张启动回执走（本行与下方超时转后台行）；
           // 尾段唤醒提示（bg-wake §4.2）：宿主闸①+harness 账本 × 闸②主链归属合成，缺省空串零变化
-          // 回执格式(2026-11-17 用户裁定「为什么加了 task 前缀,为什么没有直接获取到任务名」根治):
+          // 回执格式(「为什么加了 task 前缀,为什么没有直接获取到任务名」根治):
           //   裸 id 起头(不冠 task 名词——模型照抄「task <id>」当 taskId 曾致 INVALID_ARG 误报重试),
           //   随行携任务名(title=purpose,缺省回落 label=命令原文)
           return execOut(`${task.id} started in background — ${task.title ?? task.label} (output: ${task.outputFilePath}); poll that file (it ends with [exit N] when the command finishes) or block with task_wait${wakeHintSuffix(tasks)}`);
@@ -282,7 +282,7 @@ export function builtinTools(
         // 前台执行走运行期链视图（D19-a）：run 内联判界+landlock 包装——fork 子链（withRoot 克隆）的写围栏
         // 随执行期链锚专属树；旧形态走闭包装配链（其可写根恒主根）架空隔离承诺。视图缺 run（直调桩）回落装配链，行为不变。
         // 两分支都是成员调用（this 绑定）——不可提取 gateView.run 函数引用（链实例成员解绑即 this 丢失）
-        // 前台窗口 120s(2026-11-13 用户裁定「exec 超过 120s 就转后台」,原 30 分钟):窗口值收敛进
+          // 前台窗口 120s(「exec 超过 120s 就转后台」):窗口值收敛进
         // sandbox 缺省(测试 QuickTimeoutSandbox 靠 opts 缺省注入小窗,此处不得硬传 timeoutMs 顶掉)
         const fgOpts = { cwd: gateView.execCwd(), ...(wantsBg ? { timeoutToBackground: true } : {}) };
         const r = await (gateView.run !== undefined ? gateView.run(cmd, fgOpts) : safety.run(cmd, fgOpts));
@@ -301,7 +301,7 @@ export function builtinTools(
           return execOut(`${task.id} moved to background after timeout — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
         }
         if (r.ok && r.value.timedOut && r.value.execId) {
-          // 远程后台分支（2026-12-04 Task 5/6 裁定）：ExecResult.execId 承载存活远程进程（child↔execId
+          // 远程后台分支（Task 5/6）：ExecResult.execId 承载存活远程进程（child↔execId
           // 互斥单出）——账本结构沿用现行形态（submit/append/finish + stop 句柄,零新面）;收流/收口经
           // backend.waitBackground(execId)（通道 execWait 直通）,收割 task_stop 经 backend.killExec
           // (通道 execKill)。通道断链→waitBackground reject→任务落 failed（远程进程随连接死,如实终态）
@@ -355,7 +355,7 @@ export function builtinTools(
       category: 'read',
       display: { verb: 'READ', targetFields: ['path'] },
       executor: async (input: ToolInput) => {
-        // host:'local' 宿主机读取（2026-12-09 远程会话本机访问）：路径走宿主机绝对路径校验——
+        // host:'local' 宿主机读取（远程会话本机访问）：路径走宿主机绝对路径校验——
         // resolveProjectPath 是会话设备语义（ssh:// 根会产杂交串），宿主机没有对应根；相对路径给
         // 英文引导错误（工具结果入链=模型上下文，英文单语纪律）。后端换本机实例；仅远程会话分叉，
         // 本地形态该参数等价缺省（显式不静默回退：不加 host 的读取严格走会话后端）
@@ -365,7 +365,7 @@ export function builtinTools(
         // 空语义归一单点：undefined / JSON null / "null"·"undefined" 字符串字面量（模型把可空联合当字符串传的形态）均按整文件处理
         // （归一在图片分支之前——图片观察行的 range ignored 提示与文本路径同一口径）
         const range = input.range === undefined || input.range === null || input.range === 'null' || input.range === 'undefined' ? '' : String(input.range).trim();
-        // 图片文件分支（2026-10-26 读取图片）：扩展名识别 → dataURL 随 ExecResult.images 下发——
+        // 图片文件分支：扩展名识别 → dataURL 随 ExecResult.images 下发——
         // 模型视觉（批后伴随 user 帧入 wire）与 GUI 工具行缩略图（tool-result 事件 payload.images）
         // 共用既有通道；文本通道读二进制只会出 mojibake，故图片扩展名在此截流。
         // 缺档/读失败落文本路径继承 backend 原错误语义；超帽出文本指引不内联（journal 行也免巨型 base64）
@@ -450,13 +450,13 @@ export function builtinTools(
         if (raw !== undefined && (typeof raw !== 'object' || raw === null)) throw new CodedToolError('INVALID_ARG', 'params must be a name→value object');
         const r = skills.resolve(id, raw as Record<string, string> | undefined);
         if (!r.ok) throw new CodedToolError(r.error.code, `${r.error.code}: ${r.error.message}`);
-        recordSkillUsage(root, id); // 最近使用排序源（2026-09-30）：硬载退役后唯一记账点（spec §4.3）
+        recordSkillUsage(root, id); // 最近使用排序源：硬载退役后唯一记账点（spec §4.3）
         // 正文整读（fullObservation）：SKILL.md 是策划物料、按需装载即全读——不走 fitOut 归档（恢复指针式
         // 二跳破坏「加载指令」语义）；超限上下文由反应式压缩兜底（§12）
         return execOut(`${skillHeader(r.value.manifest)}\n\n${r.value.body}`);
       },
     },
-    // team/agent 工具（spec 2026-11-04 §3.3）：接缝在场才注册（缺省不注册——graph/fork 等无接缝装配零变化）；
+    // team/agent 工具（spec §3.3）：接缝在场才注册（缺省不注册——graph/fork 等无接缝装配零变化）；
     // 注册顺位在 skill 条目之后（模型面清单按名排序下发，注册序不影响 prompt 字节布局）
     ...(teams !== undefined ? [makeTeamTool(teams, agents)] : []),
     ...(agents !== undefined ? [makeAgentTool(agents)] : []),
@@ -514,10 +514,10 @@ export function builtinTools(
           if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') throw err;
           throw new CodedToolError('INVALID_ARG', `file not found: ${target} — edit modifies an existing file; use write to create one`);
         }
-        readGuard?.ensureRead(target, content); // 先读守卫(2026-10-31 用户裁定):NOT_READ/STALE_READ 硬闸——匹配失败前先拦「凭记忆编辑」
+        readGuard?.ensureRead(target, content); // 先读守卫:NOT_READ/STALE_READ 硬闸——匹配失败前先拦「凭记忆编辑」
         let count = content.split(oldString).length - 1;
         let newContent: string | null = count > 0 ? content.split(oldString).join(newString) : null;
-        // 行尾自适应匹配(2026-11-14 使用者 issue:autocrlf=true 工作树文件 CRLF、模型串 LF,字面匹配
+        // 行尾自适应匹配(autocrlf=true 工作树文件 CRLF、模型串 LF,字面匹配
         // 必然失配且重读无解):字面未命中且 old_string 跨行时剥归一定位、按映射回原始字节替换,
         // 插入串按命中区间的实际行尾形态写回——文件行尾保持原样不混杂;LF 文件归一是恒等,零行为变化
         if (newContent === null && oldString.includes('\n')) {
@@ -706,7 +706,7 @@ export function builtinTools(
       // (optionals 以 null 联合表达,builtin.schema.test 游走校验)
       required: ['title', 'todos'],
       properties: {
-        // 待办标题(2026-11-25 用户裁定「给待办一个标题参数,代替用户输入信息」):GUI 按标题归并
+        // 待办标题(「给待办一个标题参数,代替用户输入信息」):GUI 按标题归并
         // 跨轮更新为同一待办(同标题=同一份清单,进度推进就地更新不裂卡),卡头/会话顶条/工具行显示
         title: {
           type: ['string', 'null'],
@@ -813,7 +813,7 @@ export function builtinTools(
 
   if (ask !== undefined) tools.push(makeAskQuestionTool(ask));
 
-/** ask_question 工具工厂(AskQuestion 线 T2;2026-11-14 子智能体路由抽出单点):问询即用户交互通道本身
+/** ask_question 工具工厂(AskQuestion 线 T2;子智能体路由抽出单点):问询即用户交互通道本身
  *  (规格 D1:零 IO 副作用,manual/plan 免审批沿安全链 ask_question 分支);入参钳制与观察文案单点在此,
  *  挂起/渲染/CLI 回落全部在 seam 消费方(Harness 装配层)。主链与 fork 子面(spawn 路由,见 subagent
  *  deriveChildRegistry)共用此工厂——子面 seam 由 Runner 包装归因(askedBy)后直通父接缝 */
@@ -867,7 +867,7 @@ export function builtinTools(
     },
   });
 
-  // exit_plan（2026-11-03 无感化,ask_question 同构;2026-11-04 泛化为通用提案工具）：挂起型出牌工具
+  // exit_plan（无感化,ask_question 同构;泛化为通用提案工具）：挂起型出牌工具
   // ——模型调研完显式出牌,executor 弹卡阻塞等裁决（run 不收口,界面保持运行中）,裁决作为工具结果回喂,
   // 模型同 run 无感继续。**任何权限档可调**（非计划模式专属）——审批面=计划卡本体,按钮集按当前档
   // 自适应（只读域=选落档三键;可写域=维持当前档两键）。接缝不在场不注册（ask 先例）
@@ -889,7 +889,7 @@ export function builtinTools(
       category: 'plan',
       display: { verb: 'PLAN', targetFields: ['name'] },
       executor: async (input: ToolInput) => {
-        // name 可空(2026-11-03 实测:glm 出牌漏 name→INVALID_ARG 硬失败→交稿不达;缺省交由
+        // name 可空(glm 出牌漏 name→INVALID_ARG 硬失败→交稿不达;缺省交由
         // 宿主 derivePlanName(goal) 兜底);doc 缺失仍是硬错误(无计划书即无交稿)
         const name = typeof input.name === 'string' ? input.name.trim() : '';
         const doc = typeof input.doc === 'string' ? input.doc : '';
@@ -906,7 +906,7 @@ export function builtinTools(
     });
   }
 
-  // report_artifacts 模型显式声明产物（2026-11-14 kind 化改宗,用户裁定「文件锚定狭隘——网址/
+  // report_artifacts 模型显式声明产物（kind 化,「文件锚定狭隘——网址/
   // 启动命令/入口类产物非文件可表达」）：模型收尾前登记本轮主交付物,任意 kind 不限白名单;
   // file 落盘存在性校验(防虚报),url http(s) 形态,command 非空;声明条遮蔽同键自动网条,
   // title/desc 上卡。category 'read'=纯内存登记零 IO 副作用
@@ -951,7 +951,7 @@ export function builtinTools(
       for (const item of raw) {
         const o = (item ?? {}) as Record<string, unknown>;
         const title = typeof o.title === 'string' ? o.title : undefined;
-        // desc 卡面单行硬钳(2026-11-16 用户裁定「描述一点过要严格限制长度」):40 字符截断加省略号,
+        // desc 卡面单行硬钳(「描述一点过要严格限制长度」):40 字符截断加省略号,
         // 模型超长也落卡不破版;细节归文件本身
         const descRaw = typeof o.desc === 'string' ? o.desc : undefined;
         const desc = descRaw !== undefined && [...descRaw].length > 40 ? [...descRaw].slice(0, 39).join('') + '…' : descRaw;
@@ -993,7 +993,7 @@ export function builtinTools(
   });
 
 
-  // send_channel_message 主动推送工具（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
+  // send_channel_message 主动推送工具（spec §6;「补上 send_channel_message」）：
   // 通道绑定会话的 IM 出口——任务中主动触达用户(进度/完成/非阻塞提问);回复当前对话不需要调用
   // (回复自动送达)。接缝缺席不注册(TUI/CLI/子智能体零工具面变化);未绑定执行报 not_bound
   if (channelSend !== undefined) {
@@ -1029,7 +1029,7 @@ function execOut(stdout: string, stderr = ''): ExecResult {
   return { exitCode: 0, stdout, stderr, timedOut: false };
 }
 
-/** ask_question 工具工厂(AskQuestion 线 T2;2026-11-14 子智能体路由抽出单点):问询即用户交互通道本身
+/** ask_question 工具工厂(AskQuestion 线 T2;子智能体路由抽出单点):问询即用户交互通道本身
  *  (规格 D1:零 IO 副作用,manual/plan 免审批沿安全链 ask_question 分支);入参钳制与观察文案单点在此,
  *  挂起/渲染/CLI 回落全部在 seam 消费方(Harness 装配层)。主链与 fork 子面(spawn 路由,见 subagent
  *  deriveChildRegistry)共用此工厂——子面 seam 由 Runner 包装归因(askedBy)后直通父接缝 */
@@ -1098,7 +1098,7 @@ export function makeAskQuestionTool(askSeam: AskUserSeam): RegisteredTool {
   };
 }
 
-/** load_agent_teams 工具（spec 2026-11-04 §3.3，镜像 skill 工具，2026-11-05 用户裁定更名自 team——命名准确不省略）：清单内 id 才可用、teams 是 live 的；
+/** load_agent_teams 工具（spec §3.3，镜像 skill 工具，更名自 team——命名准确不省略）：清单内 id 才可用、teams 是 live 的；
  *  观察原文=章程卡整读不截断（fullObservation） */
 export function makeTeamTool(teams: { resolve(id: string): { ok: true; value: import('../../types').TeamManifest } | { ok: false; error: { code: string; message: string } } }, agents?: { get(id: string): { id: string; name: string; description: string; framing: string } | undefined }) {
   return {
@@ -1136,7 +1136,7 @@ export function makeTeamTool(teams: { resolve(id: string): { ok: true; value: im
   };
 }
 
-/** load_subagent 工具（spec §3.3，2026-11-05 用户裁定更名自 agent——命名准确不省略）：清单内 id 出卡（角色框定原文随卡）、不在册 NOT_IN_CATALOG */
+/** load_subagent 工具（spec §3.3，更名自 agent——命名准确不省略）：清单内 id 出卡（角色框定原文随卡）、不在册 NOT_IN_CATALOG */
 export function makeAgentTool(agents: { get(id: string): { id: string; name: string; description: string; framing: string } | undefined }) {
   return {
     parameters: {

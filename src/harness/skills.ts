@@ -35,7 +35,7 @@ export function learnedSkillsDir(root: string): string {
 export const PROJECT_SKILL_ROOTS_ASC = ['.cursor', '.codex', '.claude', '.agents', '.sunshinex'] as const;
 
 /** 全局兼容技能根清单（升序=优先级升序，.agents 最高）：HOME 下四兼容根 ~/.cursor/.codex/.claude/
- *  .agents 的 skills/（2026-11-13 用户裁定「skills 加载兼容 ~/.agents/skills ~/.claude/skills
+ *  .agents 的 skills/（「skills 加载兼容 ~/.agents/skills ~/.claude/skills
  *  ~/.codex/skills ~/.cursor/skills」）——与项目五根同形；原生 userSkillsDir()（~/.sunshinex/skills,
  *  含 SUNSHINEX_USER_SKILLS_DIR 覆盖）恒在本段最高。装载/清单/watch 三面共此单点 */
 export const USER_SKILL_ROOTS_ASC = ['.cursor', '.codex', '.claude', '.agents'] as const;
@@ -61,7 +61,7 @@ function skillFileAt(skillDir: string): string | undefined {
 
 /** 技能文件名查找单点（SKILL.md 标准名优先、skill.md 兜底）：装载与解析共用，防两处漂移。
  *  兜底理由——Windows/macOS 文件系统本不区分大小写（两者同一文件），Linux 显式补齐才保三平台装载结果一致。
- *  导出面(2026-11-01)：GUI 学习技能页「原样展示正文」按此定位读原文件 */
+ *  导出面：GUI 学习技能页「原样展示正文」按此定位读原文件 */
 export function skillFileIn(dir: string, id: string): string | undefined {
   return skillFileAt(path.join(dir, id));
 }
@@ -136,7 +136,7 @@ function pluginSpaceOf(root: string | undefined, builtinRoot?: string): (dir: st
   return (dir) => map.get(normSkillDir(dir));
 }
 
-/** 停用技能目录判定(2026-11-07 用户裁定「技能卡片项目标签换加载开关,默认开启」+「项目名无法
+/** 停用技能目录判定(「技能卡片项目标签换加载开关,默认开启」+「项目名无法
  *  区分,需要绝对路径」):settings `disabledSkills` 语义键 → SUNSHINEX_DISABLED_SKILLS 槽,值为逗号
  *  分隔的技能目录**绝对路径**(id 跨项目/跨来源撞名,路径才是唯一落点;Windows 路径含空格合法,
  *  故只按逗号切分)。每次装载现读 env——PUT /settings 链重载改槽,惰性装载立即可见 */
@@ -195,7 +195,7 @@ export interface SkillsLoadOpts {
 }
 
 export function loadSkills(root: string, opts?: SkillsLoadOpts): SkillManifest[] {
-  // 停用过滤(2026-11-07 加载开关):被停用目录的技能不进装配面(工具清单/上下文技能索引/漂移检测
+  // 停用过滤(加载开关):被停用目录的技能不进装配面(工具清单/上下文技能索引/漂移检测
   // 全走本单点);视图面 loadSkillsGrouped/listSkills 不滤——设置页开关要能看见关态拨回来
   return loadSkillsChain(priorityChain(root, pluginSkills(root, opts?.builtinRoot).map((t) => t.dir)), pluginSpaceOf(root, opts?.builtinRoot)).filter((m) => !isSkillDisabled(m.sourceRoot));
 }
@@ -226,7 +226,7 @@ function skillSourceOf(sourceDir: string, root: string): SkillSource {
   return 'plugin';
 }
 
-/** 点击定位单点（2026-12-10 用户裁定「保证定位到当前真正生效的文件，可能存在多个重名技能」）：
+/** 点击定位单点（「保证定位到当前真正生效的文件，可能存在多个重名技能」）：
  *  与装配面 loadSkills **同一优先级链/遮蔽/停用口径**——沿链取第一个同 id 条目（它就是遮蔽胜者），
  *  胜者被停用 → disabled（不再向下找同名兜底，与 loadSkills 先遮蔽后过滤一致）；否则返回该条目
  *  目录内实际命中的 SKILL.md/skill.md 绝对路径。id 非法（扁平与 `<空间>:<leaf>` 引用形之外）/链上
@@ -252,21 +252,21 @@ export interface SkillsGroup {
   /** 项目归属显示名(设置·技能页项目筛选面;scope=all 跨项目枚举时携带——project 组=当前项目,
    *  learned 组=沉淀时项目;user 组无归属不载) */
   project?: string;
-  skills: Array<{ id: string; name?: string; description?: string; createdMs?: number; /** 原样正文(2026-11-01 learned 组专附:SKILL.md/skill.md 原文件全文,GUI 展开行直读) */ body?: string; /** 落盘目录绝对路径(2026-11-07 加载开关落点键:id 跨源撞名,路径唯一) */ sourceDir?: string }>;
+  skills: Array<{ id: string; name?: string; description?: string; createdMs?: number; /** 原样正文(learned 组专附:SKILL.md/skill.md 原文件全文,GUI 展开行直读) */ body?: string; /** 落盘目录绝对路径(加载开关落点键:id 跨源撞名,路径唯一) */ sourceDir?: string }>;
 }
 
 /** 分组行投影：id 恒在，name/description 空串不透出（无 frontmatter 的技能行只含 id） */
 function skillRow(m: SkillManifest): { id: string; name?: string; description?: string; sourceDir?: string } {
   return {
     id: m.id,
-    // 落盘目录绝对路径(2026-11-07 加载开关落点键:GUI 卡片开关据此读写);清单缺路径行(理论不达)不落键
+    // 落盘目录绝对路径(加载开关落点键:GUI 卡片开关据此读写);清单缺路径行(理论不达)不落键
     ...(m.sourceRoot !== undefined ? { sourceDir: m.sourceRoot } : {}),
     ...(m.name.length > 0 ? { name: m.name } : {}),
     ...(m.description.length > 0 ? { description: m.description } : {}),
   };
 }
 
-/** 条目目录创建时刻（2026-10-31 学习技能页「显示创建时间」）：birthtime 优先（win32 落盘可靠），
+/** 条目目录创建时刻（学习技能页「显示创建时间」）：birthtime 优先（win32 落盘可靠），
  *  回退 mtime（跨平台拷贝丢出生时间）；stat 失败/无意义值 = 不透出（GUI 缺省不列） */
 function createdMsOf(dir: string, id: string): { createdMs?: number } {
   try {
@@ -278,7 +278,7 @@ function createdMsOf(dir: string, id: string): { createdMs?: number } {
   }
 }
 
-/** 学习技能删除（2026-10-31 GUI/TUI 删除面单点后端）：只作用于 learnedSkillsDir(root) 学习根
+/** 学习技能删除（GUI/TUI 删除面单点后端）：只作用于 learnedSkillsDir(root) 学习根
  *  （学习沉淀=机器产物可删;project/user 技能=用户资产,目录物理上不在学习根=天然不可达）。
  *  id 过 isValidSkillId 规范校验（防路径逃逸）;'unknown'=目录不存在/校验拒/清理失败（幂等安全） */
 export function removeLearnedSkill(root: string, id: string): 'ok' | 'unknown' {
@@ -295,7 +295,7 @@ export function removeLearnedSkill(root: string, id: string): 'ok' | 'unknown' {
 
 /** 三源分组装载（G8c T6）：project 段=projectSkillDirs(root) 逆转序（.sunshinex > .agents > .claude > .codex > .cursor）合并一组；
  *  user 段=userSkillsDir()（全局，root 无关）；learned 段=learnedSkillsDir(root)（工作区锚定）+
- *  createdMs（学习技能页创建时间列,2026-10-31） */
+ *  createdMs（学习技能页创建时间列） */
 export function loadSkillsGrouped(root: string, opts?: SkillsLoadOpts): SkillsGroup[] {
   return [
     { source: 'project', skills: loadSkillsChain(projectSkillDirs(root).reverse()).map(skillRow) },
@@ -425,7 +425,7 @@ export function createSkillsFacade(root: string, opts?: SkillsLoadOpts): SkillsF
       // 引用两形（B-P1 命名空间，spec §9.2）：全名 `<空间>:<leaf>` 只在标注空间内解析；裸名 `<leaf>`
       // 沿链解析——扁平根精确命中恒优先（链序天然承载），插件根作裸名别名候选**全量收集**（多空间
       // 撞名不遮蔽 → INVALID_ARG 列全名清单，ZCode 同款逃生指引）。
-      // 停用目录(2026-11-07 加载开关)按未注册处理——开关关掉的技能不可出牌,照常下探下一根
+      // 停用目录(加载开关)按未注册处理——开关关掉的技能不可出牌,照常下探下一根
       const ref = parseSkillRef(id);
       if (ref === null) return fail('SKILL_NOT_FOUND', `SKILL_NOT_FOUND: skill not registered: ${id}`);
       const disabled = disabledSkillDirs();

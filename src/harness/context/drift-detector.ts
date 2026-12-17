@@ -14,7 +14,7 @@ export interface DriftDetectorDeps {
   root: string;
   /** 配置族读取根（configRoot 接缝）：AGENTS/技能/团队基线与比对读此根;缺席=root */
   configRoot?: string;
-  /** 持久化域目录（2026-11-15 sunx P3 注入缝）：记忆漂移说明的 MEMORY.md 指针路径随域；缺席=既有推导 */
+  /** 持久化域目录（sunx P3 注入缝）：记忆漂移说明的 MEMORY.md 指针路径随域；缺席=既有推导 */
   dataDir?: string;
   /** 全局层 ~/.sunshinex/AGENTS.md 原文读盘（不存在或不可读为 null） */
   readGlobalAgents(): string | null;
@@ -40,9 +40,9 @@ export class DriftDetector {
   private globalAgentsBaseline: string | null = null;
   /** 技能清单基线（id 集排序 join；新增才告知，正文永不进上下文） */
   private skillsBaseline = '';
-  /** 智能体清单基线（内置四角色 + 目录条目三元组排序 join；spec 2026-11-04 §2.1） */
+  /** 智能体清单基线（内置四角色 + 目录条目三元组排序 join；spec §2.1） */
   private agentsBaseline = '';
-  /** 团队清单基线（两级目录三元组排序 join；spec 2026-11-04 §2.1） */
+  /** 团队清单基线（两级目录三元组排序 join；spec §2.1） */
   private teamsBaseline = '';
   /** 记忆索引基线（MEMORY.md 全文；跨轮整理/写入时增量告知，快照仍冻结） */
   private memoryBaseline = '';
@@ -121,7 +121,7 @@ export class DriftDetector {
   }
 
   /** 基线导出（ctx-snap 落档面）：六基线现值随快照同出生/同更新。sig 两字段名随 B-P0 AGENTS.md 硬切更名
-   *  （2026-12-14：sunshinex→agentsDoc、globalSunshine→globalAgents——快照形态演进，旧档字段名零识别零迁移） */
+   *  （sunshinex→agentsDoc、globalSunshine→globalAgents——快照形态演进，旧档字段名零识别零迁移） */
   exportSig(): { skills: string; memory: string; agentsDoc: string | null; globalAgents: string | null; agents: string; teams: string; strategy: string | null } {
     return { skills: this.skillsBaseline, memory: this.memoryBaseline, agentsDoc: this.agentsDocBaseline, globalAgents: this.globalAgentsBaseline, agents: this.agentsBaseline, teams: this.teamsBaseline, strategy: this.sunxStrategyBaseline };
   }
@@ -153,7 +153,7 @@ export class DriftDetector {
     ].join('\n');
   }
 
-  /** 记忆索引漂移说明构建（对齐 agentsDriftText 形态，2026-10-02 用户要求「上下文绝对正确」——
+  /** 记忆索引漂移说明构建（对齐 agentsDriftText 形态，「上下文绝对正确」——
    *  指针式「去读 MEMORY.md」升级为正文级尾追：变更头带 supersession 声明与 slug 失联警告，正文承载
    *  新索引全文（超限截断附 read 指针），使「链尾即真相」成立——模型不花工具调用也能拿到当前态） */
   private memoryDriftText(current: string, indexPath: string): string {
@@ -174,7 +174,7 @@ export class DriftDetector {
 /** 签名 diff → 三态 notice 行（skills/agents/teams 共用单点，防三处口径漂移）：
  *  added/updated 带描述截 128，removed 仅 id；文案形态与既有 [skills] 行逐字节同构。
  *  disabledNow=现被设置开关停用的 id（文件仍在）：从 removed 分出单列 disabled 行——模型须知是用户
- *  关闭而非文件消失，此前清单/快照里的该项作废、不得再加载（2026-11-09 用户裁定） */
+ *  关闭而非文件消失，此前清单/快照里的该项作废、不得再加载 */
 function sigDiffNotices(tag: string, beforeSig: string, afterSig: string, loadHint: string, disabledNow?: ReadonlySet<string>): string[] {
   const parse = (block: string): Map<string, [string, string]> =>
     new Map(block.split('\n').filter((l) => l.length > 0).map((l) => { const [id, name, desc] = JSON.parse(l) as [string, string, string]; return [id, [name, desc]] as [string, [string, string]]; }));
@@ -199,7 +199,7 @@ function sigDiffNotices(tag: string, beforeSig: string, afterSig: string, loadHi
 }
 
 /** 技能指纹（排序后逐条 JSON 行，跨环境逐字节稳定）：漂移比对用——id+name+description 三元，
- *  描述/名称变更与新增/移除同等可检（2026-10-30 用户裁定「技能描述变化后肯定要追尾」）；
+ *  描述/名称变更与新增/移除同等可检（「技能描述变化后肯定要追尾」）；
  *  正文永不进上下文。装载走 loadSkills 全优先级链（项目 .sunshinex → 全局用户根 → 学习根 → 插件根，
  *  两级+装载口径与快照技能清单同源） */
 function skillSig(root: string): string {

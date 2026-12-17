@@ -23,7 +23,7 @@ type PipelineNotice = (source: 'memory' | 'skills', line: string) => void;
 interface MemoryPipelineDeps {
   model: ModelAdapter;
   root: string;
-  /** 持久化域目录（2026-11-15 sunx P3 注入缝）：记忆提取/整理与容量提醒面随域；缺席=resolveDataDir(root) 既有推导 */
+  /** 持久化域目录（sunx P3 注入缝）：记忆提取/整理与容量提醒面随域；缺席=resolveDataDir(root) 既有推导 */
   dataDir?: string;
   notify: PipelineNotice;
   /** 记忆开关判门（会话级 /memory on|off 覆盖优先于控制面）：逐项消费时求值，不在构造期冻结；缺省读控制面 */
@@ -121,7 +121,7 @@ export class MemoryPipeline {
     }
     this.recentSettlesPush(item.goal, item.outcome);
     const r = new LearnedSkillStore(this.deps.root).settle(item.goal, item.reply, { limit: cfg.learnedSkillLimit });
-    // 撞名沉淀=原地更新（2026-10-15 用户裁决）：updated 时文案归 updated，不再产 -N 副本
+    // 撞名沉淀=原地更新：updated 时文案归 updated，不再产 -N 副本
     return r.ok ? `[skills] ${r.value.updated ? 'updated' : 'learned'}: ${r.value.id}` : undefined;
   }
 
@@ -143,7 +143,7 @@ export class MemoryPipeline {
       if (stepLines < 3) return;
       // 三态裁决（重试环在 extractLearnedSkill 内——三次皆败 skip 丢弃，无回退写盘：
       // 回退产物 learned:34/rm 类噪声正是污染源，宁缺勿滥）。
-      // 沉淀偏好唯一入口=learned-distill 槽（spec 2026-12-14 Task 15）：call-time 现读现解析
+      // 沉淀偏好唯一入口=learned-distill 槽（spec Task 15）：call-time 现读现解析
       // （两级文件遮蔽 append|replace，坏档回内置门控+章节结构策略），解析正文经 input.strategyBody
       // 必填传入——本管线是提炼链唯一接线点（MemoryPipelineDeps.root 已在座）
       const verdict = await extractLearnedSkill(this.deps.model, {
@@ -164,7 +164,7 @@ export class MemoryPipeline {
           return;
         }
       }
-      // create 裁决撞名时 settle 原地覆盖（2026-10-15 用户裁决「禁止 -1/-2 后缀」），文案随 updated 归位
+      // create 裁决撞名时 settle 原地覆盖（「禁止 -1/-2 后缀」），文案随 updated 归位
       const r = store.settle(item.goal, item.reply, { limit: cfg.learnedSkillLimit, refined: verdict.skill });
       if (r.ok) this.deps.notify('skills', `[skills] ${r.value.updated ? 'updated' : 'learned'}: ${r.value.id}`);
     } catch {
@@ -193,7 +193,7 @@ export class MemoryPipeline {
 
   /** 说明行文案（G14.106 GUI 可见面去路径引用——recall 指针只留在 TUI/链行侧,径经链接化会
    *  在正文拖出长蓝链）；近限提醒（规格 §3.4）以 ` — ` 并入同一行——单行契约不拆。
-   *  slug 全量显示(2026-10-31 用户裁定「不要省略 saved 和 update 的内容」):上轮 24 字截短
+   *  slug 全量显示(「不要省略 saved 和 update 的内容」):上轮 24 字截短
    *  退役,逐条全名拼行(slugifyMemory 上限 40 字符,量级可控);模型面引用口径不变 */
   private memoryLine(slugs: string[]): string {
     const base = `[memory] saved: ${slugs.join(', ')}`;

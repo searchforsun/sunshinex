@@ -21,7 +21,7 @@ import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 const PATH_TOOLS = PATH_TOOL_NAMES;
 
 /** .git 内部路径判据（spec D6）：路径任一段为 .git 即命中（仓库 .git 目录与 worktree 指针文件同护）。
- *  豁免：.git/sunshinex/worktrees/** = 会话隔离工作树落位(2026-11-10 用户裁定迁入项目内)——
+ *  豁免：.git/sunshinex/worktrees/** = 会话隔离工作树落位(迁入项目内)——
  *  树内文件是会话的工作产物,写保护只护 git 自管状态,不拦自家工作树 */
 function isGitInternalPath(real: string): boolean {
   const segs = real.split(path.sep);
@@ -56,7 +56,7 @@ function posixNormalizedWithin(base: string, p: string): string {
   return `/${out.join('/')}`;
 }
 
-/** 技能子树形态判据（2026-11-21 channels §5.3；纯判定零 IO，与 isMemoryPath 同位）：
+/** 技能子树形态判据（channels §5.3；纯判定零 IO，与 isMemoryPath 同位）：
  *  路径落于 <dataDir>/skills/** 子树（含目录本身）。isWithin 契约：两侧口径同源——判界处
  *  字面∪real 双查各以对应形态传入（对齐记忆窄口 isMemoryPath 的两侧同归一纪律） */
 function isSkillsPath(dataDir: string, absPath: string): boolean {
@@ -90,7 +90,7 @@ export class SafetyChain {
    *  resolveSafe 入口按它分发（远程串判界 vs 本地 fs 判界），见 resolveSafeRemote */
   private readonly remoteRootBase: string | undefined;
 
-  /** 宿主机本机后端（2026-12-09 远程会话本机访问）：exec `host:'local'` 显式路由的执行面
+  /** 宿主机本机后端（远程会话本机访问）：exec `host:'local'` 显式路由的执行面
    *  （runLocal/execCwdLocal 与 read 工具直取）；构造参缺省=ProcessSandbox */
   readonly localBackend: ToolBackend;
 
@@ -100,10 +100,10 @@ export class SafetyChain {
     private readonly root: string,
     /** 记忆写 scope（规格 §4.2）：undefined=主链可写 memory/** 整子树；子智能体 fork 传自身 agents/<id> 收窄 */
     readonly memoryScope?: MemoryScope,
-    /** 域绑定注入缝（2026-11-15 终审 Fix 2）：显式持久化域目录（sunx 域绑定）——记忆判界随域
+    /** 域绑定注入缝：显式持久化域目录（sunx 域绑定）——记忆判界随域
      *  （boundaryDataDir 单点）；缺席=resolveDataDir(root) 既有推导逐字节不变 */
     private readonly dataDirOverride?: string,
-    /** 宿主机本机后端（2026-12-09 远程会话本机访问）：远程会话 exec `host:'local'` 显式路由的
+    /** 宿主机本机后端（远程会话本机访问）：远程会话 exec `host:'local'` 显式路由的
      *  执行后端——Sunshinex 宿主机自身文件面（会话日志/技能/配置）。缺席=构造期 ProcessSandbox
      *  （本地形态该参数无分叉，零变化）；克隆族透传，fork/域链共享同一实例 */
     localBackend?: ToolBackend,
@@ -128,7 +128,7 @@ export class SafetyChain {
     }
   }
 
-  /** 记忆判界基准目录单点（2026-11-15 终审 Fix 2）：注入域优先（dirReal 同法归一——与
+  /** 记忆判界基准目录单点：注入域优先（dirReal 同法归一——与
    *  dataDirReal 归一段共用单点防漂移），缺席=resolveDataDir(root) 既有推导（字节不变）。
    *  narrow gate（字面∪real 双查）与 memoryWriteAllowed（闸内复核）同走本单点——判界与闸
    *  不再各持一份基准，注入域后两处同步随域（纵深防御恢复） */
@@ -162,7 +162,7 @@ export class SafetyChain {
    *  经 guard.resolveAsk 路由（spec 5.1 写/读分支：'always' 目录登记，会话内同目录后续读写免批；
    *  asker 缺失/失败维持原拒绝，宁停不误）。非路径工具语义不变。 */
   async evaluateAsync(tool: string, input: unknown): Promise<GuardDecision> {
-    // host:'local' 宿主机路径面短路（2026-12-09 远程会话本机访问）：宿主机文件不受远程信任根判界
+    // host:'local' 宿主机路径面短路（远程会话本机访问）：宿主机文件不受远程信任根判界
     // 管辖（不同机器，posix 归一会把 Windows 盘符串当远端相对路径改写成杂交串）——read 族直放且
     // safePath 保持原样本机绝对路径（executor 侧 localAbsInput 另行校验绝对性）；write 族 v1 无
     // host 参数（schema 不声明），强送即 fail-closed 拒绝
@@ -233,9 +233,9 @@ export class SafetyChain {
    * 异常按拒绝处理不放行（spec 2.1 兜底条款）。求值序：settings.json → .git → 记忆写窄口（字面∪real 双查）→
    * 域绑定防漏 → 技能写窄口（字面∪real 双查）→ userConfigDir 白名单恒拒（写族专属，两豁免）→ worktree 主根拒写 →
    * 用户 deny → 会话目录放行 → 用户 allow → 读分支 → 写分支（信任域放行 → 隔离链根外恒拒 → 数据目录只读 → 档位）。
-   * 产品硬底线先于用户规则（规则只可收窄不可放宽；用户 allow 不可放宽白名单恒拒，2026-11-21 channels §5.3）；
+   * 产品硬底线先于用户规则（规则只可收窄不可放宽；用户 allow 不可放宽白名单恒拒，channels §5.3）；
    * 读分支（D1）信任域内直放、域外缺省全放（fence 开启才收窄：acceptEdits=ask、其余档=拒）；
-   * 写分支（D2/D3）信任域放行——**信任域不含 userConfigDir 整根**（2026-11-21 channels §5.3：其放行语义由
+   * 写分支（D2/D3）信任域放行——**信任域不含 userConfigDir 整根**（channels §5.3：其放行语义由
    * 白名单六面承接，应用档与三容器 projects/sunx/channels 的 data 随之只读）、域外按档位（acceptEdits=ask
    * 且 askDir 记目录），隔离链根外恒拒；
    * 数据目录只读在写分支信任域之后求值：root/活动工作树落在 dataDir 子树内的布局（SUNSHINEX_DATA_DIR 重定向、
@@ -261,13 +261,12 @@ export class SafetyChain {
       if (WRITE_TOOL_NAMES.has(tool) && this.isProtectedSettingsPath(real)) {
         return { allowed: false, reason: `COMMAND_DENIED: settings.json is protected (edit it manually): ${real}` };
       }
-      // ② .git/** 写保护（D6）。sunshinex worktrees 子树豁免——树落位(2026-11-10)在主根
+      // ② .git/** 写保护（D6）。sunshinex worktrees 子树豁免——树落位在主根
       // .git/sunshinex/worktrees 内,那是隔离会话的工作产物区,不是 git 自管状态
       if (WRITE_TOOL_NAMES.has(tool) && isGitInternalPath(real)) {
         return { allowed: false, reason: `COMMAND_DENIED: .git is protected (git state changes go through exec git): ${real}` };
       }
-      // ③ 记忆写窄口（既有；先于信任域放行，不绕记忆总开关与 scope）。判界随域（2026-11-15 终审
-      // Fix 2）：注入域在场判界=域（boundary 单点），缺席=resolveDataDir 既有推导。
+      // ③ 记忆写窄口（既有；先于信任域放行，不绕记忆总开关与 scope）。判界随域：注入域在场判界=域（boundary 单点），缺席=resolveDataDir 既有推导。
       // 字面∪real 双查（对齐 realpath 判界不可逃逸语义）：仅查 real 时，dataDir 内 memory 下由模型植入的
       // 符号链接指向子树之外，realpath 后即不呈记忆形态，窄口失察、写面落到下方写分支档位放行（安全回归）；
       // 字面形态先查保证「链接形式上是记忆路径」一律进窄口定论，real 形态维持既有判定（链接目标真实落位）
@@ -283,7 +282,7 @@ export class SafetyChain {
           ? { allowed: true, safePath: real }
           : { allowed: false, reason: `COMMAND_DENIED: ${memory.reason}: ${real}` };
       }
-      // ③b 域绑定防漏（2026-11-15 终审 Fix 2）：注入域在场时，旧 projects 推导区（resolveDataDir
+      // ③b 域绑定防漏：注入域在场时，旧 projects 推导区（resolveDataDir
       // (root)）memory/** 的写入恒拒——窄口判界已随域，旧区命中即「跨域写共享记忆区」通道
       // （链窄口误放行 → 域缝 guardMemoryWrite 判不中 → 裸写绕过六闸），不落信任域/档位放行。
       // 非 memory 形态的旧区路径不受本条管辖（既有信任域/档位分支照旧）
@@ -294,7 +293,7 @@ export class SafetyChain {
       ) {
         return { allowed: false, reason: `COMMAND_DENIED: memory writes are domain-bound (write <dataDir>/memory/** in the session domain instead): ${real}` };
       }
-      // ③c 技能写窄口（2026-11-21 channels §5.3，记忆窄口同构邻位）：仅 <dataDir>/skills/** 放行
+      // ③c 技能写窄口（channels §5.3，记忆窄口同构邻位）：仅 <dataDir>/skills/** 放行
       // （学习技能唯一写入面 learnedSkillsDir——skills.ts learnedSkillsDir 落 <dataDir>/skills），总开关
       // resolveMemoryConfig().learnedSkills 联动。字面∪real 双查对齐记忆窄口（链接形式上是技能路径即进窄口
       // 定论）：仅查 real 时，dataDir 内 skills 下由模型植入的符号链接指向子树之外，realpath 后不呈技能形态，
@@ -311,14 +310,14 @@ export class SafetyChain {
       }
 
       // ── 信任域布尔（单点求值：读/写分支与白名单豁免共用。自写分支原位上移至白名单豁免判定之前——
-      // 2026-11-21 channels §5.3 最小侵入重排，各布尔语义逐字节不变）──
+      // channels §5.3 最小侵入重排，各布尔语义逐字节不变）──
       const cfgReal = this.userConfigReal();
       const inUserConfig = real === cfgReal || isWithin(cfgReal, real);
       const inActiveRoot = this.activeRootReal !== null && (real === this.activeRootReal || isWithin(this.activeRootReal, real));
       const inMainRoot = real === this.rootReal || isWithin(this.rootReal, real);
       const inAdditional = this.additionalDirs.some((d) => real === d || isWithin(d, real));
 
-      // ④ userConfigDir 白名单恒拒（2026-11-21 channels §5.3；写族专属——读路径完全不走本判定）：
+      // ④ userConfigDir 白名单恒拒（channels §5.3；写族专属——读路径完全不走本判定）：
       // 写族路径 ∈ ~/.sunshinex/ 时白名单六面放行（skills/**、agents/**、teams/**、prompts/**、
       // sunx/<模板id>/sunx.md、AGENTS.md——内容性目录/文件，agent 协助修改面），其余一律恒拒：
       // 应用档（mcp.json/serve-token/schedules.json/plugins/gui…）
@@ -336,7 +335,7 @@ export class SafetyChain {
           ? { allowed: true, safePath: real }
           : { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, AGENTS.md): ${real}` };
       }
-      // ⑤ worktree 主根拒写（既有硬底线；主根读类恒开放）。树落位(2026-11-10)在主根
+      // ⑤ worktree 主根拒写（既有硬底线；主根读类恒开放）。树落位在主根
       // .git/sunshinex/worktrees 内——字面落在主根域,但那是隔离会话的工作树(活动根域),不按主根拒
       if (this.activeRootReal !== null && WRITE_TOOL_NAMES.has(tool) && !isIsolatedTreePath(real) && (real === this.rootReal || isWithin(this.rootReal, real))) {
         return { allowed: false, reason: `COMMAND_DENIED: path escapes active worktree root (write outside worktree session): ${real}` };
@@ -362,7 +361,7 @@ export class SafetyChain {
       }
 
       // 写分支（D2/D3）：信任域放行（userConfigDir 整根已移出写信任域——放行语义由上方白名单四面承接，
-      // 2026-11-21 channels §5.3，应用档与三容器 data 只读随之成立）；隔离链根外恒拒（程序化隔离，spec D2 边界）；
+      // channels §5.3，应用档与三容器 data 只读随之成立）；隔离链根外恒拒（程序化隔离，spec D2 边界）；
       // 数据目录只读在信任域之后求值（上移会误伤 root/活动树落 dataDir 内的布局，见方法注释）；
       // 两域之外的 dataDir 子树写仍恒拒（不借档位放行），写通道仅两窄口（<dataDir>/memory/** 与 <dataDir>/skills/**）
       if (inActiveRoot || inAdditional || inMainRoot) return { allowed: true, safePath: real };
@@ -436,7 +435,7 @@ export class SafetyChain {
     return new SafetyChain(this.guard, this.backend, this.root, scope, this.dataDirOverride, this.localBackend);
   }
 
-  /** 域绑定链式注入（2026-11-15 终审 Fix 2）：与构造第 5 参等价的换缝克隆——记忆判界随域；
+  /** 域绑定链式注入：与构造第 5 参等价的换缝克隆——记忆判界随域；
    *  其余依赖引用共享，原实例零突变 */
   withDataDir(dataDir: string): SafetyChain {
     return new SafetyChain(this.guard, this.backend, this.root, this.memoryScope, dataDir, this.localBackend);
@@ -463,7 +462,7 @@ export class SafetyChain {
     return this.activeRootPath ?? this.root;
   }
 
-  /** 远程形态外窥（2026-12-09 host:'local' 路由面消费）：`ssh://` 会话=true——host 参数仅远程
+  /** 远程形态外窥（host:'local' 路由面消费）：`ssh://` 会话=true——host 参数仅远程
    *  会话有分叉（本地形态 'local' 等价缺省，路由面零介入） */
   get isRemote(): boolean {
     return this.remoteRootBase !== undefined;
@@ -475,7 +474,7 @@ export class SafetyChain {
     return os.homedir();
   }
 
-  /** 宿主机执行单点（host:'local' 显式路由，2026-12-09）：镜像 run 的会话级闸门
+  /** 宿主机执行单点（host:'local' 显式路由）：镜像 run 的会话级闸门
    *  （execCommandAllowed 隔离树判界照走——fail-closed），两处分叉：①后端换本机实例；
    *  ②landlock wrap 跳过——可写根从会话根推导（远程形态是 ssh:// 字符串），对宿主机替跑无意义。
    *  只由显式 host:'local' 调用面触达，绝不静默回退（backend-factory 头注同源裁定） */
@@ -499,7 +498,7 @@ export class SafetyChain {
 
   /**
    * 记忆写入窄口（规格 §4.2）：仅 <dataDir>/memory/** 放行，且总开关开启、scope 覆盖三者齐备；判定两侧同走 realpath 归一（数据目录自身含符号链接段时不误拒合法写入），符号链接逃逸仍被拒。
-   * 返回**带原因的判定**而非裸 boolean（2026-09-18 审查次要项）：三种拒绝成因（总开关关闭 / 不在记忆子树内 / 越出本代理 scope）分别给出记忆侧可读原因，
+   * 返回**带原因的判定**而非裸 boolean：三种拒绝成因（总开关关闭 / 不在记忆子树内 / 越出本代理 scope）分别给出记忆侧可读原因，
    * 不再与「路径越出项目 root」共用文案——写窄口先于 root 内外分支定论时，调用方只能转述本方法的结论，笼统文案会让「开关在起作用」这一事实不可辨识。
    * 拒绝理由经工具结果入链（进模型上下文）→ 英文单语，不随 --language 分叉。
    */
@@ -510,7 +509,7 @@ export class SafetyChain {
         reason: 'memory write denied: auto memory is off',
       };
     }
-    const dataDir = this.boundaryDataDirReal(); // 判界随域（2026-11-15 终审 Fix 2）：注入域优先，缺席=既有推导
+    const dataDir = this.boundaryDataDirReal(); // 判界随域：注入域优先，缺席=既有推导
     if (isMemoryPath(dataDir, real) === null) {
       return {
         allowed: false,
@@ -527,7 +526,7 @@ export class SafetyChain {
   }
 
   /**
-   * 技能写入窄口（2026-11-21 channels §5.3，memoryWriteAllowed 同构）：仅 <dataDir>/skills/** 放行
+   * 技能写入窄口（channels §5.3，memoryWriteAllowed 同构）：仅 <dataDir>/skills/** 放行
    * （学习技能唯一写入面 learnedSkillsDir——skills.ts 单点落 <dataDir>/skills），总开关
    * resolveMemoryConfig().learnedSkills（技能沉淀开关，与记忆窄口 autoMemory 对齐同构）联动；
    * 无 scope 维度（学习技能按工作区隔离落盘，不存在子智能体收窄形态，路径形状即全部判据）。
@@ -563,7 +562,7 @@ export class SafetyChain {
   }
 
   /**
-   * userConfigDir 白名单判据（2026-11-21 channels §5.3；2026-12-14 dynamic-prompt-slots Task 17 扩容）：
+   * userConfigDir 白名单判据（channels §5.3；dynamic-prompt-slots Task 17 扩容）：
    * 写族路径 ∈ ~/.sunshinex/ 时仅六面放行——skills/**（用户级技能根，userSkillsDir 缺省根）、
    * agents/**（用户级子智能体定义）、teams/**（预定义团队用户级根 userTeamsDir；会话级
    * <dataDir>/teams/<journalId>/ 板面运行态**不在此列**，随数据目录只读条款定论）、prompts/**
@@ -585,7 +584,7 @@ export class SafetyChain {
     return real === path.join(cfgReal, 'AGENTS.md');
   }
 
-  /** sunx 模板写窄口（spec 2026-12-14 §7）：仅 <userConfigDir>/sunx/<模板id>/sunx.md 形态放行——
+  /** sunx 模板写窄口（spec §7）：仅 <userConfigDir>/sunx/<模板id>/sunx.md 形态放行——
    *  模板 id 走 kebab 规范（isValidTeamId 同款正则），会话域目录（sess_ 前缀 journalId）与 data 子树排除。
    *  容器内其余路径（实例持久化域）保持只读自然子集。 */
   private sunxTemplateWriteAllowed(real: string): boolean {

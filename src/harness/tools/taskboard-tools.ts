@@ -20,7 +20,7 @@ export const FORK_EXCLUDED_TOOLS = [
   ...TASKBOARD_TOOL_NAMES,
 ] as const;
 
-/** sunx 编排件剔除族（2026-11-15 sunx P1 Task 3 fix round 1）：dispatch_task / task_status——分派权与
+/** sunx 编排件剔除族：dispatch_task / task_status——分派权与
  *  台账窥视权归 sunx 编排主链（SUNX_FACE_TOOLS 白名单成员，harness/index.ts），fork 子面一律剔
  *  （防子生孙/自派发）。三处 fork-scope 派生点（subagent.deriveChildRegistry / loop agentNode /
  *  graph makeLoopNode）与 FORK_EXCLUDED_TOOLS 同点同源消费。独立成族不入 FORK_EXCLUDED_TOOLS：
@@ -28,11 +28,11 @@ export const FORK_EXCLUDED_TOOLS = [
  *  落位本叶模块（而非 index.ts 与 SUNX_FACE_TOOLS 同文件）：三派生点皆已引本模块；若落 index.ts
  *  则 subagent.ts 须反向 import './index' 成环（harness index → subagent → index 的 CJS 循环）。
  *  语义对偶：SUNX_FACE_TOOLS=主链准入面，本清单=子面必剔面。
- *  2026-11-26 增跨 Sunx 对等消息两件（list_sunx_peers/send_sunx_messages）——子智能体互聊=绕过
+ *  跨 Sunx 对等消息两件（list_sunx_peers/send_sunx_messages）——子智能体互聊=绕过
  *  防子生孙的等价物，同族剔除 */
 export const SUNX_ORCHESTRATION_TOOLS = ['dispatch_task', 'task_status', 'schedule_wakeup', 'schedule_task', 'list_sunx_peers', 'send_sunx_messages'] as const;
 
-/** 目录加载件在子面是死路（2026-11-20 用户问询「load_subagent/load_agent_teams 这个需要吗」）：
+/** 目录加载件在子面是死路（「load_subagent/load_agent_teams 这个需要吗」）：
  *  两个工具的价值都是「加载 → 再委派/建队」——load_subagent 后要 spawn、load_agent_teams 后要
  *  create_agent_team，而子面这两件都被剔除（防子生孙/板权归 leader），加载出来的章程无处可用。
  *  三处 fork 派生点（subagent/loop/graph）同点同源消费；主链（standard/sunx）不受影响 */

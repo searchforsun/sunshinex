@@ -66,7 +66,7 @@ export class CompactionCoordinator {
     this.compactions++; // first=首个压缩事件（计 1）、new=新一轮压缩；replay 不计数
     let summaryBody: string | undefined;
     if (opts?.summaryModel && isModelSummarizer(opts.summaryModel)) {
-      // 压缩偏好唯一入口=prompts/compaction 槽（spec 2026-12-14 §4）：call-time 现读现解析（两级文件遮蔽 append|replace，
+      // 压缩偏好唯一入口=prompts/compaction 槽（spec §4）：call-time 现读现解析（两级文件遮蔽 append|replace，
       // 坏档回内置策略），解析正文经 strategyBody 恒传入摘要 prompt——本协调器是唯一接线点
       const mergedFocus = [opts.focus].filter((s): s is string => typeof s === 'string' && s.trim().length > 0).join('\n');
       const slot = resolvePromptSlot('compaction', this.deps.configRoot ?? this.deps.root);
@@ -169,7 +169,7 @@ export async function runCompaction(
     }
   }
   const chunks = await cm.window.compact(cm.foldableItems(items), { summaryTokenBudget: opts.summaryTokenBudget });
-  // 中断检查点(2026-10-31 /compact 可中断):摘要已算但未 apply——此处抛出=上下文零副作用回滚
+  // 中断检查点(/compact 可中断):摘要已算但未 apply——此处抛出=上下文零副作用回滚
   if (opts.signal?.aborted === true) throw new Error('compaction interrupted');
   const via = await cm.applyCompaction(chunks, {
     rereadTokenBudget: opts.rereadTokenBudget,
