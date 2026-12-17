@@ -40,7 +40,7 @@ function mentionedPaths(line: string): string[] {
     .map((p) => (p.startsWith('src/') || p.startsWith('gui/') ? p : `src/${p}`));
 }
 
-test('登记册 ↔ 源 arch-check-allow 标注一一对应（双向，防腐锚）', () => {
+test('登记册 ↔ 源 arch-check-allow 标注一一对应（双向+规则数多重集，防腐锚）', () => {
   assert.ok(row !== undefined);
   const registered = mentionedPaths(row);
   // 行内计数（「N 处」）与清单同源——登记行改数目不改清单本身也红
@@ -64,4 +64,13 @@ test('登记册 ↔ 源 arch-check-allow 标注一一对应（双向，防腐锚
     { unregistered: [], phantom: [] },
     `登记册与源标注漂移——标注无登记：${JSON.stringify(unregistered)}；登记无标注：${JSON.stringify(phantom)}`,
   );
+
+  // 规则数多重集（文件集不变的重标如 R5→R1 不再静默绿）：行内 R<n>×m 声明 ↔ 标注规则号多重集
+  const claimedRules = [...row.matchAll(/R(\d+)×(\d+)/g)]
+    .flatMap((m) => Array<number>(Number(m[2])).fill(Number(m[1])))
+    .sort((a, b) => a - b);
+  const markedRules = marked
+    .flatMap((f) => [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/arch-check-allow\(R(\d+)\)/g)].map((m) => Number(m[1])))
+    .sort((a, b) => a - b);
+  assert.deepEqual(markedRules, claimedRules, `规则数漂移——标注多重集 ${markedRules} ≠ 登记声明 ${claimedRules}`);
 });
