@@ -4,7 +4,7 @@ import { errText } from './ui-util';
 import { useAutoToast } from './use-auto-toast';
 
 /**
- * raw 文本编辑面共享 hook（D92 收敛，2026-11-23 续轮七）：GlobalRulesPane 与 RawPane 原
+ * raw 文本编辑面共享 hook（D92 收敛， 续轮七）：GlobalRulesPane 与 RawPane 原
  * 「readGenRef 代际竞态回显+save+toast 3s（useAutoToast）+textarea 自增长 ≥320+保存禁用
  * loaded 门」全同构双写，差异仅端点与重读清场语义——本 hook 参数化承载：
  * - read/write：各面端点（agentsDocGet/Put vs settingsRaw/putSettingsRaw）
@@ -29,7 +29,7 @@ export function useRawEditor(opts: RawEditorOpts): {
   loadError: string;
   saveError: string;
   saving: boolean;
-  /** 读取在途（mount 自动回显/手动「重新读取」共用;2026-12-15 用户裁定「重新读取点击后要转圈」） */
+  /** 读取在途（mount 自动回显/手动「重新读取」共用; 「重新读取点击后要转圈」） */
   reading: boolean;
   toast: string | null;
   editorRef: React.MutableRefObject<HTMLTextAreaElement | null>;
@@ -71,7 +71,7 @@ export function useRawEditor(opts: RawEditorOpts): {
     setLoadError('');
     setSaveError('');
     clearToast();
-    // 转圈最短时长(2026-12-15 用户裁定「还是不会转」:本地读取毫秒级,一帧未画即归位=感知不到;
+    // 转圈最短时长(「还是不会转」:本地读取毫秒级,一帧未画即归位=感知不到;
     // 500ms 下限保反馈可见,期间新读在途(代升级)不归位)
     const startedAt = Date.now();
     const settleReading = (): void => {

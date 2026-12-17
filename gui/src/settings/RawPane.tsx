@@ -7,13 +7,13 @@ import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import type { SettingsScope } from './components';
 
 /**
- * G8c T9 高级面板——原文级编辑面:settings/mcp 双文件。**恒全局**(2026-10-31 用户裁定
+ * G8c T9 高级面板——原文级编辑面:settings/mcp 双文件。**恒全局**(
  * 「高级页面要始终读取全局配置,也只能读取全局配置」):本面读写恒省参(全局文件),项目侧
  * 配置走 GUI 表单面。
  * 回显面:mount/切文件即自动「读取」;content=null(缺文件)=空态判据照旧。
  * 「重新读取」钮保留(编辑中途弃改回磁盘现值)。textarea 受控;服务端验证拒存+原子写——GUI
  * 不本地预解析(parseSettingsFile 严格口径在服务端,原文保真是本面板价值)。
- * 空态示例占位(2026-10-31 用户裁定「里面给上示例占位,如果没有内容」):content 空时
+ * 空态示例占位(「里面给上示例占位,如果没有内容」):content 空时
  * textarea placeholder 显该文件的示例结构(键位形状=服务端解析口径;验证行为由
  * 「验证并保存」钮与服务端 400 行内错误自明)。
  * 切文件即回未读取态:content/错误/toast 清 + 保存禁用,自动读取随即装新原文——A 文件内容
@@ -48,7 +48,7 @@ export interface RawPaneConn {
 
 interface RawPaneProps {
   readonly conn: RawPaneConn;
-  /** 已退役注入面(2026-10-31 用户裁定恒全局):壳仍下发 scope/root 但本面不再消费——
+  /** 已退役注入面(恒全局):壳仍下发 scope/root 但本面不再消费——
    *  字段留置保壳层接线零变化;refreshTick 不由壳下发(raw 跨 settings+mcp 两资源——
    *  需要时本面自持 conn 调 useConfigChanged 自取) */
   readonly scope?: SettingsScope;
@@ -56,7 +56,7 @@ interface RawPaneProps {
 }
 
 export function RawPane({ conn }: RawPaneProps): JSX.Element {
-  /** 恒全局(2026-10-31 用户裁定):读写恒省参定位(全局文件)——scope/root 注入退役 */
+  /** 恒全局:读写恒省参定位(全局文件)——scope/root 注入退役 */
   const effScope: SettingsScope = 'global';
   const effRoot = undefined;
   const [file, setFile] = useState<'settings' | 'mcp'>('settings');
@@ -65,7 +65,7 @@ export function RawPane({ conn }: RawPaneProps): JSX.Element {
   // 编辑器机制走 use-raw-editor 共享 hook（D92 收敛）:切文件清场语义=resetBeforeAutoRead
   const ed = useRawEditor({
     read: useCallback(() => conn.settingsRaw(effScope, effRoot, file), [conn, file]),
-    // 保存即格式化(2026-12-15 用户裁定「JSON 输入保存自动格式化」):合法 parse 面重排落盘;
+    // 保存即格式化(「JSON 输入保存自动格式化」):合法 parse 面重排落盘;
     // 注释档/非法 JSON 原文透传(服务端验证口径自明,GUI 不本地预解析纪律不变)
     write: useCallback((content: string) => conn.putSettingsRaw(effScope, effRoot, file, formatJsonIfValid(content)), [conn, file]),
     readDeps: [conn, file],
@@ -111,14 +111,14 @@ export function RawPane({ conn }: RawPaneProps): JSX.Element {
               onChange={(v) => setFile(v as 'settings' | 'mcp')}
             />
           </label>
-          {/* 前缀图标(2026-12-15 用户裁定):RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
+          {/* 前缀图标:RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
           <button type="button" className="sx-add-button sx-create-in-chat" onClick={ed.readNow}>
             <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" style={ed.reading ? { animation: 'sx-spin 1s linear infinite' } : undefined} />
             {t('Reload', '重新读取')}
           </button>
         </div>
         {ed.loadError !== '' && <p className="home-error" role="alert">{ed.loadError}</p>}
-        {/* JsonSourceEditor 共享件(2026-12-15 用户裁定「JSON 高亮+保存自动格式化」;settings/mcp 双文件恒 json) */}
+        {/* JsonSourceEditor 共享件(「JSON 高亮+保存自动格式化」;settings/mcp 双文件恒 json) */}
         <JsonSourceEditor
           label="raw editor"
           value={ed.content}

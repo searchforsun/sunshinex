@@ -19,18 +19,18 @@ import type { SunxTemplateEntry } from '../connection-types';
 import type { WorkspaceRow } from '../connection';
 
 /**
- * ChannelsPane(channels Task 15 第三版重做,**2026-11-22 终形态用户裁定**:保留多实例 + ProvidersPane
- * 形态克隆 + 2026-11-22 追加裁定:弃原生 select 改共享 Select 弹层控件、工作区改文件夹选择(空=聊天
+ * ChannelsPane(channels Task 15 第三版重做,** 终形态**:保留多实例 + ProvidersPane
+ * 形态克隆 +  追加裁定:弃原生 select 改共享 Select 弹层控件、工作区改文件夹选择(空=聊天
  * 专属工作区)、文案只留简短主要作用、密钥内联可回显(推翻 D6)、飞书首发可测)。本件=装配与编排
  * (D112 拆分后壳):草稿引擎在 channel-drafts.ts、弹窗字段面在 ChannelModalForm.tsx、卡片簇在
  * ChannelCard.tsx。
  *
  * 页面结构:节头「通道」+ 一句简介 + 「+ 新增通道」工具栏(搜索锚 channels.add)+ 每通道一张卡片
  * (状态点+应用名称+平台副标+操作簇,ChannelCard)。卡片无内嵌表单——全部编辑走弹窗
- * (EditorModal+ChannelModalForm 字段面)。保存 → putChannels 全表(secret 随条目内联,2026-11-22
+ * (EditorModal+ChannelModalForm 字段面)。保存 → putChannels 全表(secret 随条目内联,
  * 裁定)→ 成功自动 testChannel。
  *
- * 新增弹窗双模式(2026-11-29 用户裁定「可以选择快速创建/自主创建,默认快速创建」):顶部胶囊分段
+ * 新增弹窗双模式(「可以选择快速创建/自主创建,默认快速创建」):顶部胶囊分段
  * (sx-seg);quick=ChannelQuickCreate 扫码件+ChannelModalForm(variant quick,凭证缺席)+高级折叠;
  * manual=完整 ChannelModalForm(variant full,凭证手输)+高级折叠。扫码成功即自动保存+试连
  * (「通过后直接使用」);编辑弹窗仍 full 单形态。
@@ -47,18 +47,18 @@ export interface ChannelsPaneConn {
   settingsChannels(): Promise<{ channels: ChannelConfigMsg[]; warnings: string[] }>;
   putChannels(channels: ChannelConfigMsg[]): Promise<{ ok: true; warnings: string[] }>;
   testChannel(id: string): Promise<{ ok: boolean; botId?: string; error?: string }>;
-  /** DELETE /channels/:id(2026-11-23 用户裁定「真正的删除各种配置和目录」):条目移除+解绑+聊天域目录真删 */
+  /** DELETE /channels/:id(「真正的删除各种配置和目录」):条目移除+解绑+聊天域目录真删 */
   deleteChannel(id: string): Promise<{ ok: true; removedSessionIds?: string[] }>;
-  /** GET /models:全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」)——弹窗缺省档数据源 */
+  /** GET /models:全局模型清单(「可以选择默认的模型和强度」)——弹窗缺省档数据源 */
   models(): Promise<{ choices: Array<{ id: string; model: string; displayName?: string }> }>;
-  /** GET /settings/sunx-templates(2026-11-24 用户裁定通道支持 Sunx 模式):品性模板清单,弹窗
+  /** GET /settings/sunx-templates(通道支持 Sunx 模式):品性模板清单,弹窗
    *  模式=Sunx 时「写入默认品性」钮数据源;可选——旧桩缺省时写入钮隐藏,textarea 直填不受影响 */
   sunxTemplates?(): Promise<{ entries: SunxTemplateEntry[]; warnings: string[] }>;
   workspaces(): Promise<WorkspaceRow[]>;
   /** 远程主机清单(公共项目组件 C2+:通道高级设置工作区字段换 ProjectSelect 的后置所属数据源;
    *  可选——旧桩缺席时后缀降级) */
   remoteHosts?(): Promise<RemoteHost[]>;
-  /** 公共项目组件完整能力(2026-12-08 用户裁定「通道工作区选择直接复用已有组件」:行 ⋯ 编辑+
+  /** 公共项目组件完整能力(「通道工作区选择直接复用已有组件」:行 ⋯ 编辑+
    *  常驻添加入口+创建弹窗;可选——缺席=对应能力降级隐藏)。App 实传整只 Connection 结构性满足 */
   renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
   createWorkspace?(body: { path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
@@ -66,13 +66,13 @@ export interface ChannelsPaneConn {
   remoteDirpicker?(host: string, path?: string): Promise<import('../connection').DirPickerResp>;
   remoteHostCreate?(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
-  /** 项目引用面/注销(2026-12-08 用户裁定「通道项目下拉行菜单删除项」;可选缺席=删除项降级) */
+  /** 项目引用面/注销(「通道项目下拉行菜单删除项」;可选缺席=删除项降级) */
   workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>;
   deleteWorkspace?(slug: string): Promise<{ ok: true }>;
-  /** GET /channels/:id/permissions（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗
+  /** GET /channels/:id/permissions（「创建通道时主动检测缺少哪些权限,给弹窗
    *  说明,卡片一个按钮」）:可选——旧测试桩缺席时按钮/自动检测静默跳过 */
   channelPermissions?(id: string): Promise<{ ok: boolean; rows: ChannelPermissionRowMsg[]; error?: string }>;
-  /** 飞书快速创建(2026-11-29 用户裁定「扫码创建应用,默认快速创建」):可选——旧测试桩缺席时
+  /** 飞书快速创建(「扫码创建应用,默认快速创建」):可选——旧测试桩缺席时
    *  快速面板显「不支持」提示,引导切自主创建 */
   quickCreateBegin?(): Promise<QuickCreateBeginMsg>;
   quickCreatePoll?(deviceCode: string): Promise<QuickCreatePollMsg>;
@@ -93,14 +93,14 @@ const NAME_MAX = 80;
 
 interface ChannelsPaneProps {
   readonly conn: ChannelsPaneConn;
-  /** 远程控制弹窗快捷创建入口（反馈轮 2026-11-30「支持飞书和 telegram 快速创建入口」）：非空时
+  /** 远程控制弹窗快捷创建入口（「支持飞书和 telegram 快速创建入口」）：非空时
    *  开一次新增弹窗并钉创建方式/平台，随即 onAutoOpenConsumed 归零——seq 递增=宿主每击一次新
    *  指令（同值重击也生效），pane 按 seq 去重不重复消费。feishu-quick=扫码快速创建（平台钉飞书）；
    *  telegram-manual=自主创建预选 Telegram（Telegram 应用创建在 BotFlow 无设备流协议，快建入口=
    *  预选好的手动表单） */
   readonly autoOpen?: { kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null;
   readonly onAutoOpenConsumed?: () => void;
-  /** embedded（反馈轮 2026-11-30）：远程控制弹窗右列嵌入形态——撤页头/简介/「+ 新增通道」工具栏
+  /** embedded：远程控制弹窗右列嵌入形态——撤页头/简介/「+ 新增通道」工具栏
    *  （快建入口两钮即创建面，冗余内容不再重复），列表/空态/弹窗/toast 原样 */
   readonly variant?: 'pane' | 'embedded';
 }
@@ -108,7 +108,7 @@ interface ChannelsPaneProps {
 export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, variant = 'pane' }: ChannelsPaneProps): JSX.Element {
   const cached = swrGet<ChannelsCacheShape>(conn, CHANNELS_CACHE_KEY);
   /** 工作区行清单(公共项目组件 C2+:通道弹窗工作区字段换 ProjectSelect;挂载拉取一次,失败空降;
-   *  2026-12-08 起可刷新——改名/新建后回源) */
+   *  起可刷新——改名/新建后回源) */
   const [wsRows, setWsRows] = useState<WorkspaceRow[]>([]);
   const loadWsRows = useCallback((): void => {
     conn.workspaces?.().then((r) => setWsRows(r)).catch(() => setWsRows([]));
@@ -122,7 +122,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   const [actionError, setActionError] = useState('');
   /** 写面在途门(单通道在途:保存/删除/试连/Switch 共用——禁再发) */
   const [savingId, setSavingId] = useState('');
-  /** 测试结果 toast(2026-11-22 用户裁定:居中 toast 3s 自隐;四档色——成功绿/异常红,四档
+  /** 测试结果 toast(居中 toast 3s 自隐;四档色——成功绿/异常红,四档
    *  提示色规范见 CLAUDE.md;useAutoToast 单点,D113——原手写 timer 克隆退役) */
   const { toast: testToast, showToast } = useAutoToast<{ tone: 'ok' | 'warn' | 'err'; text: string }>();
   const [modal, setModal] = useState<ChannelModal | null>(null);
@@ -155,10 +155,10 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   useEffect(() => {
     if (drafts !== null) swrSet<ChannelsCacheShape>(conn, CHANNELS_CACHE_KEY, { drafts, health, warnings: cfgWarnings });
   }, [conn, drafts, health, cfgWarnings]);
-  /** 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):弹窗模型下拉数据源;
+  /** 全局模型清单(「可以选择默认的模型和强度」):弹窗模型下拉数据源;
    *  拉取失败静默=空列(强度档静态不受影响) */
   const [modelChoices, setModelChoices] = useState<Array<{ id: string; model: string; displayName?: string }>>([]);
-  /** 品性模板清单(2026-11-24 通道 Sunx 模式;弹窗开启时拉取一次,连接面缺席=空列写入钮隐藏) */
+  /** 品性模板清单(通道 Sunx 模式;弹窗开启时拉取一次,连接面缺席=空列写入钮隐藏) */
   const [sunxTemplates, setSunxTemplates] = useState<SunxTemplateEntry[]>([]);
   const applySources = useCallback((): void => {
     if (!aliveRef.current) return;
@@ -251,9 +251,9 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
     writeAll(next, d.id);
   };
 
-  /** 删除确认弹窗态(2026-11-23 用户裁定「删除增加弹窗确认,不是原地二次确认」):id+展示名 */
+  /** 删除确认弹窗态(「删除增加弹窗确认,不是原地二次确认」):id+展示名 */
   const [delAsk, setDelAsk] = useState<{ id: string; name: string } | null>(null);
-  /** 权限自检弹窗态（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗说明,卡片一个
+  /** 权限自检弹窗态（「创建通道时主动检测缺少哪些权限,给弹窗说明,卡片一个
    *  按钮」）:loading=探测中;rows=平台无关口径(scope/label/required/granted/fallback) */
   const [permAsk, setPermAsk] = useState<{
     id: string;
@@ -286,12 +286,12 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
         setDelAsk(null);
         removedRef.current.add(id);
         setDrafts((prev) => (prev ?? []).filter((d) => d.id !== id));
-        // 被清会话通知（2026-11-25 用户报障「删除后回来直接掉欢迎页+404」）:SESSION_DELETED_EVENT
-        // 卸载该会话页签池/常驻 webview(App 对正开着的会话 deliberate 回欢迎页——2026-11-04 既有裁定)
+        // 被清会话通知（「删除后回来直接掉欢迎页+404」）:SESSION_DELETED_EVENT
+        // 卸载该会话页签池/常驻 webview(App 对正开着的会话 deliberate 回欢迎页—— 既有裁定)
         for (const sid of r.removedSessionIds ?? []) {
           if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(SESSION_DELETED_EVENT, { detail: sid }));
         }
-        notifyChannelsChanged(); // 侧栏通道组立即重拉(2026-11-25 用户裁定「删除后要立即隐藏」)
+        notifyChannelsChanged(); // 侧栏通道组立即重拉(「删除后要立即隐藏」)
         load();
       }, (err: unknown) => {
         setSavingId('');
@@ -335,10 +335,10 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       });
   };
 
-  /** 新增弹窗创建方式(2026-11-29 用户裁定「默认快速创建」):quick=扫码(平台钉飞书,凭证协议回传);
+  /** 新增弹窗创建方式(「默认快速创建」):quick=扫码(平台钉飞书,凭证协议回传);
    *  manual=自主(平台自选,凭证手输)。编辑弹窗不受此态影响(恒 full) */
   const [createMode, setCreateMode] = useState<'quick' | 'manual'>('quick');
-  /** 快捷创建入口消费游标（反馈轮 2026-11-30）：seq 单调去重——宿主每击一次递增 seq，pane 只消费
+  /** 快捷创建入口消费游标：seq 单调去重——宿主每击一次递增 seq，pane 只消费
    *  见过的新 seq（同一渲染周期内 prop 复归 null 的重复渲染不重复触发） */
   const autoOpenSeqRef = useRef(0);
   useEffect(() => {
@@ -355,12 +355,12 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
     // eslint-disable-next-line react-hooks/exhaustive-deps -- openModal 非 memo（本件装配面惯例）；触发面=autoOpen.seq 变更
   }, [autoOpen, onAutoOpenConsumed]);
   /** 打开弹窗:add=写面缺省草稿(平台待选);edit=卡片草稿逐字段回填(settingsChannels 真值已
-   *  经 mergeDrafts 回填进草稿;secret 回显已存值——2026-11-22 内联可回显裁定) */
+   *  经 mergeDrafts 回填进草稿;secret 回显已存值—— 内联可回显裁定) */
   const openModal = (d: ChannelDraft | null): void => {
     setFormError('');
     if (d === null) {
       setForm(EMPTY_FORM);
-      setCreateMode('quick'); // 默认快速创建(2026-11-29 用户裁定)
+      setCreateMode('quick'); // 默认快速创建
       setModal({ mode: 'add' });
     } else {
       setForm({ platform: d.platform, name: d.name, secret: d.secret, appId: d.appId, rootText: d.rootText, mode: d.mode, model: d.model, effort: d.effort, sessionKind: d.sessionKind, charter: d.charter, commands: d.commands, allowKind: d.allowKind, userIdsText: d.userIdsText });
@@ -373,11 +373,11 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
     );
   };
 
-  /** 弹窗保存:putChannels 全表读改写(secret 随条目内联,2026-11-22 裁定)→ 成功关弹窗 + 重拉 +
+  /** 弹窗保存:putChannels 全表读改写(secret 随条目内联, 裁定)→ 成功关弹窗 + 重拉 +
    *  自动 testChannel 一次。id 新增时自动生成;编辑保留原 id(平台锁定同因)。
    *  在途门全程闭合(D112:原中途 setSavingId('')→取名腿再置 savingId 有空窗,试连期可再触发写
    *  与回填写竞态)——单链收口,save/试连/自动取名全程 busy,收尾统一放门。
-   *  override(2026-11-29 快速创建):扫码成功即携协议回传凭证自动走本链——「通过后直接使用」;
+   *  override(快速创建):扫码成功即携协议回传凭证自动走本链——「通过后直接使用」;
    *  缺省=表单当前值(手动保存) */
   const submitChannel = (override?: Partial<ChannelForm>): void => {
     if (modal === null || savingId !== '' || drafts === null) return;
@@ -401,12 +401,12 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       setFormError(t('Allow-list needs at least one user id', '白名单准入至少需要一个 userId'));
       return;
     }
-    // 快速创建手动保存门(2026-11-29):扫码未完成凭证为空——显式提示,不落死通道
+    // 快速创建手动保存门:扫码未完成凭证为空——显式提示,不落死通道
     if (modal.mode === 'add' && createMode === 'quick' && override === undefined && (form.appId.trim() === '' || form.secret === '')) {
       setFormError(t('Scan the QR code with Feishu first, or switch to manual setup.', '请先用飞书扫码完成创建，或切换到「自主创建」。'));
       return;
     }
-    // 唯一标识去重(2026-11-23 用户裁定「根据 AppID 去重,其他应用也根据唯一标识去重,保存时
+    // 唯一标识去重(「根据 AppID 去重,其他应用也根据唯一标识去重,保存时
     // warn toast 提示」)：feishu=App ID/telegram=Bot Token;同标识他通道在场(排除自身)即拦下
     const identity = identityOf(form.platform, form.appId.trim(), form.secret);
     const selfId = modal.mode === 'edit' ? modal.id : undefined; // 编辑=排除自身
@@ -445,10 +445,10 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
         setModal(null);
         setForm(EMPTY_FORM);
         load();
-        // 创建通道时主动检测权限（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗
+        // 创建通道时主动检测权限（「创建通道时主动检测缺少哪些权限,给弹窗
         // 说明」）:新增后自动探一次并弹说明（编辑保存不打扰）;非 feishu 平台该面空列=不弹
         if (modal.mode === 'add' && supportsPermissionCheck(saved.platform)) checkPermissions(id, displayNameOf(saved));
-        // 自动取名(2026-11-22 用户裁定「保存时自动获取飞书的应用名称做占位」):应用名称留空
+        // 自动取名(「保存时自动获取飞书的应用名称做占位」):应用名称留空
         // 且试连拿到平台侧应用名 → 静默回填 name=botId 再落一次(全表写,门保持闭合)
         return conn.testChannel(id).then(
           (r) => {
@@ -480,9 +480,9 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   const editingDraft = modal?.mode === 'edit' ? drafts?.find((d) => d.id === modal.id) : undefined;
   return (
     <section className="sx-settings-form" aria-label="settings pane channels">
-      {/* embedded 变体（反馈轮 2026-11-30）撤页头/简介/新增工具栏——宿主快建入口即创建面 */}
+      {/* embedded 变体撤页头/简介/新增工具栏——宿主快建入口即创建面 */}
       {variant === 'pane' && <h2>{t('Channels', '通道')}</h2>}
-      {/* 一句简介(本页主要作用;2026-11-22 文案精简裁定——仅此一句,无内部术语) */}
+      {/* 一句简介(本页主要作用; 文案精简裁定——仅此一句,无内部术语) */}
       {variant === 'pane' && (
         <p className="sx-provider-hint">
           {t('Connect third-party apps (e.g. Feishu, WeCom) to Sunshinex.', '把三方应用（如飞书，企业微信）接入 Sunshinex。')}
@@ -535,9 +535,9 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
           />
         ))}
       </ul>
-      {/* 新增/编辑弹窗:标题=应用名称(2026-11-22 用户裁定「应用名称是飞书1,编辑 feishu-1 是什么」
-          ;未命名回退平台默认名占位——与卡面同源 displayNameOf,2026-11-25 用户裁定);字段面
-          ChannelModalForm 单点。新增=双创建方式分段(2026-11-29 用户裁定「默认快速创建」):
+      {/* 新增/编辑弹窗:标题=应用名称(「应用名称是飞书1,编辑 feishu-1 是什么」
+          ;未命名回退平台默认名占位——与卡面同源 displayNameOf);字段面
+          ChannelModalForm 单点。新增=双创建方式分段(「默认快速创建」):
           quick=扫码件(凭证协议回传,成功即自动保存)+quick 表单(平台钉飞书);manual=full 表单;
           编辑=full 单形态(无分段) */}
       {modal !== null && (
@@ -548,7 +548,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
             : t(`Edit bot channel · ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`, `编辑机器人通道 · ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`)}
           onClose={() => setModal(null)}
           onSubmit={() => submitChannel()}
-          modifier="sx-channel-add" // 新增/编辑恒钉同高(2026-11-29「弹窗高度要固定,不要上下抖动」+2026-11-30「编辑也要同高度,不要变低」)
+          modifier="sx-channel-add" // 新增/编辑恒钉同高(「弹窗高度要固定,不要上下抖动」+「编辑也要同高度,不要变低」)
         >
           {modal.mode === 'add' && (
             <div className="sx-seg" role="tablist" aria-label={t('Create method', '创建方式')}>
@@ -583,7 +583,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
             <ChannelQuickCreate
               conn={conn}
               onCredentials={(appId, secret) => {
-                // 扫码成功即自动落库+试连(2026-11-29 用户裁定「通过后直接使用」):凭证并入表单
+                // 扫码成功即自动落库+试连(「通过后直接使用」):凭证并入表单
                 // 走既有保存链(自动权限检测/自动取名/测试回执全继承)
                 setForm((f) => ({ ...f, appId, secret }));
                 submitChannel({ appId, secret, platform: 'feishu' });
@@ -593,7 +593,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
           <ChannelModalForm modal={modal} form={formState} setForm={setForm} formError={formError} modelChoices={modelChoices} sunxTemplates={sunxTemplates} variant={modal.mode === 'add' && createMode === 'quick' ? 'quick' : 'full'} workspaceRows={wsRows} {...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {})} {...(conn.dirpicker !== undefined && conn.createWorkspace !== undefined && conn.renameWorkspace !== undefined ? { project: { conn: { dirpicker: conn.dirpicker, createWorkspace: conn.createWorkspace, renameWorkspace: conn.renameWorkspace, ...(conn.remoteHosts !== undefined ? { remoteHosts: conn.remoteHosts } : {}), ...(conn.remoteDirpicker !== undefined ? { remoteDirpicker: conn.remoteDirpicker } : {}), ...(conn.remoteHostCreate !== undefined ? { remoteHostCreate: conn.remoteHostCreate } : {}), ...(conn.remoteHostTest !== undefined ? { remoteHostTest: conn.remoteHostTest } : {}), ...(conn.workspaceRefs !== undefined ? { workspaceRefs: conn.workspaceRefs } : {}), ...(conn.deleteWorkspace !== undefined ? { deleteWorkspace: conn.deleteWorkspace } : {}) }, refreshRows: loadWsRows } } : {})} />
         </EditorModal>
       )}
-      {/* 删除确认弹窗(2026-11-23 用户裁定「弹窗确认,不是原地二次确认」):文案明示真删除
+      {/* 删除确认弹窗(「弹窗确认,不是原地二次确认」):文案明示真删除
           范围(应用+相关会话记录+数据目录)不可恢复;确认=DELETE /channels/:id 真删除 */}
       {delAsk !== null && (
         <ModalShell title={t('Delete channel', '删除通道')} onClose={() => setDelAsk(null)} modifier="sx-turn-confirm">
@@ -612,7 +612,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
               )}
             </p>
           </form>
-          {/* 按钮位(2026-11-24 用户报障「按钮离边框太远,和其他弹窗不一致」):actions 移出 body
+          {/* 按钮位(「按钮离边框太远,和其他弹窗不一致」):actions 移出 body
               form 成弹窗直接子级(sx-turn-confirm-actions 同构 EditorModal 尾栏——22px 侧衬/
               全出血分隔线);提交钮经 form 属性关联上方表单,回车提交不变 */}
           <div className="sx-turn-confirm-actions">
@@ -625,7 +625,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
           </div>
         </ModalShell>
       )}
-      {/* 权限自检弹窗(2026-11-25 用户裁定):列出必开/可选权限、当前状态与缺失时的兜底表现 */}
+      {/* 权限自检弹窗:列出必开/可选权限、当前状态与缺失时的兜底表现 */}
       {permAsk !== null && (
         <ModalShell title={`${t('Permissions', '权限检查')} · ${permAsk.name}`} onClose={() => setPermAsk(null)} modifier="sx-turn-confirm">
           <div className="sx-turn-confirm-body">

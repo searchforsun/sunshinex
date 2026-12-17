@@ -35,7 +35,7 @@ import { useDeveloperMode } from '../developer-mode';
 interface SettingsFieldDef {
   readonly key: string;
   /** text/number=自由输入;select=闭集弹层;combo=自由文本+动态建议;path=文本+右侧选择钮(pick 定目录/文件);
-   *  switch=布尔开关(2026-11-17 用户裁定「有开关的下拉都换开关,默认值开或关」——未设置显 SELECT_DEFAULT_VALUES 默认档,拨动写 on/off) */
+   *  switch=布尔开关(「有开关的下拉都换开关,默认值开或关」——未设置显 SELECT_DEFAULT_VALUES 默认档,拨动写 on/off) */
   readonly control: 'text' | 'number' | 'select' | 'combo' | 'path' | 'switch';
   /** path 控件选择对象:dir=目录(桌面壳原生对话框,浏览器态回落应用内目录浏览)/file=文件(仅桌面壳) */
   readonly pick?: 'dir' | 'file';
@@ -82,7 +82,7 @@ export interface SettingsFormConn {
   dirpicker?: DirPickerConn['dirpicker'];
 }
 
-/** 键描述(2026-10-26 i18n 补全,用户裁定):label=行标题短标签双语对(desc 分离)——行标题不再
+/** 键描述(i18n 补全):label=行标题短标签双语对(desc 分离)——行标题不再
  *  裸显键名(language/projectsDir 中文页露英文);标题显本地化 label,键名降为 data-tip。
  *  en/zh=说明句(既有) */
 export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string }; en: string; zh: string }> = {
@@ -173,7 +173,7 @@ const modelsOf = (view: SettingsView): string[] => [...new Set(view.providers.ch
 
 /** select 未设置项(置顶;清值=存 null 删键,与 text 行空串同语义) */
 const text = (key: string, placeholder?: string): SettingsFieldDef => ({ key, control: 'text', ...(placeholder !== undefined ? { placeholder } : {}) });
-/** 路径行(2026-11-07 用户裁定:目录/文件地址行右侧放选择钮,点开系统资源管理器选取) */
+/** 路径行(目录/文件地址行右侧放选择钮,点开系统资源管理器选取) */
 const dirPath = (key: string): SettingsFieldDef => ({ key, control: 'path', pick: 'dir' });
 const filePath = (key: string): SettingsFieldDef => ({ key, control: 'path', pick: 'file' });
 const num = (key: string, limits?: { min?: number; max?: number; step?: number; placeholder?: string }): SettingsFieldDef => ({
@@ -184,9 +184,9 @@ const num = (key: string, limits?: { min?: number; max?: number; step?: number; 
 /** 闭集选项(lz=中文标签,渲染期 t 求值——选项标签曾于模块加载期 t() 冻结,切中文后仍显英文) */
 type SettingsOption = SelectOption & { readonly lz?: string };
 const sel = (key: string, options: readonly SettingsOption[]): SettingsFieldDef => ({ key, control: 'select', options });
-/** 布尔开关行(2026-11-17 用户裁定):on/off 二态键统一换 Switch——未设置按 SELECT_DEFAULT_VALUES 默认档显态 */
+/** 布尔开关行:on/off 二态键统一换 Switch——未设置按 SELECT_DEFAULT_VALUES 默认档显态 */
 const sw = (key: string): SettingsFieldDef => ({ key, control: 'switch' });
-/* 未设置显默认值(2026-10-30 用户裁定;占位=默认选项的本地化标签,渲染期 t 求值随语言切换;
+/* 未设置显默认值(占位=默认选项的本地化标签,渲染期 t 求值随语言切换;
  *  存值仍=清空删键):键→默认选项的 value(在 options 集里按值找回双语标签) */
 const SELECT_DEFAULT_VALUES: Record<string, string> = {
   tier: 'medium',
@@ -216,13 +216,13 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
         { v: 'en', l: 'English' },
         { v: 'zh-CN', l: '简体中文' },
       ]), sw('terminalDock')] },
-      // 语音输入(2026-12-05 用户裁定「提供开关,默认不开启」):开关总闸管按钮显隐;
+      // 语音输入(「提供开关,默认不开启」):开关总闸管按钮显隐;
       // 转写两行为桌面引擎附属配置(浏览器走 Web Speech 不消费),文案已简化
       { title: { en: 'Voice input', zh: '语音输入' }, fields: [sw('voiceInput'), text('transcribeProvider'), text('transcribeModel', 'whisper-1')] },
     ],
   },
   {
-    // Task 3(2026-11-17 ui-mode-layering):路径/执行环境从通用页抽出独立 pane(高级组)
+    // Task 3(ui-mode-layering):路径/执行环境从通用页抽出独立 pane(高级组)
     id: 'paths',
     title: { en: 'Paths & shell', zh: '路径与执行环境' },
     groups: [
@@ -622,7 +622,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
                     <span className="sx-setting-label" data-tip={fd.key}>{desc !== undefined ? t(desc.label.en, desc.label.zh) : fd.key}</span>
                     {dev && row.source !== 'global' && row.source !== 'default' && <SourceBadge source={row.source} />}
                   </div>
-                  {/* 2026-10-31 用户裁定「所有配置细项要加上一简要的说明」:KEY_DESCRIPTIONS
+                  {/*  「所有配置细项要加上一简要的说明」:KEY_DESCRIPTIONS
                       说明句(此前仅作搜索匹配面)升格为行内描述渲染,与外观行同形态 */}
                   {desc !== undefined && <p className="sx-setting-desc">{t(desc.en, desc.zh)}</p>}
                 </div>
@@ -630,7 +630,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
               </div>
             );
           };
-          /** terminalDock 行(2026-11-17 用户裁定「终端调到简洁模式下方」):从字段序抽出、按
+          /** terminalDock 行(「终端调到简洁模式下方」):从字段序抽出、按
            *  外观特例行序插在简洁模式之后;普通态(开发者模式关)整行不渲染——终端下栏恒关 */
           const dockDef = visible.find((fd) => fd.key === 'terminalDock');
           return (
@@ -641,8 +641,8 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
               <div className="sx-card-rows">
                 {g.developerRow && q === '' && <DeveloperModeRow />}
                 {g.themeRow && q === '' && <ThemeRow />}
-                {/* 2026-11-06 用户裁定:语言行置第二项(紧随主题,先于放缩/字体)。
-                    2026-11-17 用户裁定「非开发者模式下办公模式/简洁模式/用量统计/终端都是关的,没有用且冲突」:
+                {/*  语言行置第二项(紧随主题,先于放缩/字体)。
+                     「非开发者模式下办公模式/简洁模式/用量统计/终端都是关的,没有用且冲突」:
                     普通态隐藏 uimode/usagestats/concisemode/terminaldock 四行(取值由模式派生,见各模块) */}
                 {[...visible.filter((fd) => fd.key === 'language'), ...(g.zoomRow && q === '' ? (['uimode', 'darkbubbles', 'darkcode', 'usagestats', 'artifactcards', 'changecards', 'sessioninfocards', 'concisemode', 'terminaldock', 'zoom', 'uifont', 'codefont'] as const).filter((k) => dev || (k !== 'uimode' && k !== 'usagestats' && k !== 'changecards' && k !== 'concisemode' && k !== 'sessioninfocards' && k !== 'terminaldock')) : []), ...(g.paletteRow && q === '' ? ['palette' as const] : []), ...(g.fontRow && q === '' ? ['font' as const] : []), ...visible.filter((fd) => fd.key !== 'language' && fd.key !== 'terminalDock')].map((fd) => {
                   if (fd === 'zoom') return <ZoomRow key="zoom" />;

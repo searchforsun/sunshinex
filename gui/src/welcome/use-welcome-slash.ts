@@ -5,9 +5,9 @@ import { setKnownSlashCommands } from '../components/entity-ref';
 import { slashItemsFor, skillLeaf, type SkillRow } from '../pages/chat/use-command-palette';
 import type { WelcomeComposerConn } from './welcome-conn';
 
-/** 欢迎页 / 命令面板数据簇（D62 批C，2026-11-07 自 WelcomeComposer 外提）：命令清单+技能
+/** 欢迎页 / 命令面板数据簇（D62 批C， 自 WelcomeComposer 外提）：命令清单+技能
  *  清单（惰性拉取 5s 节流+项目切换强制重拉）+ 高亮/Esc 收起态 + 渲染期面板项派生。宿主只消费返回面。
- *  B-P1 命名空间（2026-12-15 用户实测统一裁定）：与会话内 use-command-palette 同构——面板行显
+ *  B-P1 命名空间（统一裁定）：与会话内 use-command-palette 同构——面板行显
  *  裸名叶 + 「空间名 · 描述」（slashItemsFor 单点），不再呈全名 `/superpowers:brainstorming`。 */
 export function useWelcomeSlash(conn: WelcomeComposerConn, picked: string, goal: string, goalRef: RefObject<HTMLTextAreaElement | null>) {
   /** G14.213 欢迎页 / 命令面板(与会话内同构):命令清单+技能(skillsGroups,无会话依赖) */
@@ -24,7 +24,7 @@ export function useWelcomeSlash(conn: WelcomeComposerConn, picked: string, goal:
     setKnownSlashCommands(welcomeCmdData?.commands ?? [], welcomeSkills.flatMap((s) => (s.space !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
   }, [welcomeCmdData, welcomeSkills]);
   /** G14.213 技能清单惰性拉取:敲 `/`/点开 + 面板起手拉(挂载即拉会污染 G8c skillsGroupsCalls 计数)。
-   *  2026-10-31 用户裁定:主动触发即可拉最新清单,5s 节流防抖(时间戳闸替代单次布尔闸——
+   *  主动触发即可拉最新清单,5s 节流防抖(时间戳闸替代单次布尔闸——
    *  首拉恒过,窗口内重复触发静默跳过) */
   const WELCOME_SKILLS_THROTTLE_MS = 5000;
   const welcomeSkillsAtRef = useRef(0);
@@ -38,7 +38,7 @@ export function useWelcomeSlash(conn: WelcomeComposerConn, picked: string, goal:
     conn.skillsGroups?.(root).then(
       (r) => {
         if (pickedRef.current !== root) return;
-        // 停用技能不进出牌候选(与会话内 use-command-palette 同口径;2026-11-09 用户裁定补欢迎页同款);
+        // 停用技能不进出牌候选(与会话内 use-command-palette 同口径; 补欢迎页同款);
         // 插件空间随行(行派生「空间名 · 描述」与插入面全名,同 Chat 技能区投影)
         const seen = new Set<string>();
         const out: SkillRow[] = [];
@@ -56,8 +56,8 @@ export function useWelcomeSlash(conn: WelcomeComposerConn, picked: string, goal:
       () => undefined,
     );
   };
-  // 项目切换/新建登记后静默重拉（2026-10-30 用户裁定「创建项目后该加载都要静默加载」）：切换即清空旧项目
-  // 技能（2026-11-09 用户实测「换目录后 / + 内容要随之更换」——旧清单残留到新应答落定前）；已拉过清单时
+  // 项目切换/新建登记后静默重拉（「创建项目后该加载都要静默加载」）：切换即清空旧项目
+  // 技能（「换目录后 / + 内容要随之更换」——旧清单残留到新应答落定前）；已拉过清单时
   // 切到新项目（选中/新建/登记）即强制重拉该 root 的 skills（绕过 5s 节流——项目语义变更非防抖对象）；
   // 未拉过（还没敲 `/`）不拉，惰性口径与 G8c 计数污染防护不变（同 workspaceFiles 的 [picked] effect 对照口径）
   useEffect(() => {
@@ -67,8 +67,8 @@ export function useWelcomeSlash(conn: WelcomeComposerConn, picked: string, goal:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked]);
   /** G14.213 欢迎页 / 面板项派生单点(渲染期与 keydown 两面共用):行首 /token → 命令+技能;行中 →
-   *  仅技能池(2026-11-05 用户二次裁定与会话内同构);空数组=面板不开。技能行派生走 slashItemsFor
-   *  会话内单点（裸名叶+「空间名 · 描述」,2026-12-15 用户裁定统一,自派生副本退役） */
+   *  仅技能池(与会话内同构);空数组=面板不开。技能行派生走 slashItemsFor
+   *  会话内单点（裸名叶+「空间名 · 描述」, 统一,自派生副本退役） */
   const slashItemsAt = (text: string, caret: number): CmdItem[] => {
     const tok = slashTokenAt(text, caret);
     if (tok === null || `/${tok.query}` === (welcomeSlashDismissed ?? '\u0000')) return [];

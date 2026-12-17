@@ -20,7 +20,7 @@ export interface CmdItem {
   space?: string;
 }
 
-/** 内置命令描述双语表(2026-11-11 用户裁定「+ / 也要 i18n」):en/zh 双面都由 **GUI** 语言求值,
+/** 内置命令描述双语表(「+ / 也要 i18n」):en/zh 双面都由 **GUI** 语言求值,
  *  daemon 语言与描述面彻底解耦(单 zh 面会在英文 GUI 下回落 daemon 原文,出现英文命令×中文描述混排);
  *  unknown 命令回落 daemon 原文。键=去斜杠命令词,与 src/tui/slash-commands.ts 同源口径 */
 const CMD_DESC: Record<string, [en: string, zh: string]> = {
@@ -103,7 +103,7 @@ export function CommandPalette(props: CommandPaletteProps): JSX.Element {
   useEffect(() => {
     activeRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [active, items]);
-  // 2026-11-05 用户裁定:与 + 弹窗对齐——命令/技能上下分组各自带分组头(无符号首行);组内行序
+  //  与 + 弹窗对齐——命令/技能上下分组各自带分组头(无符号首行);组内行序
   // = items 原序(cmds 在前 skills 在后),键盘 active 仍指 items 下标
   const firstCmd = items.findIndex((i) => i.kind === 'cmd');
   const firstSkill = items.findIndex((i) => i.kind === 'skill');

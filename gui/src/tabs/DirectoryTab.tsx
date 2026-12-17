@@ -21,7 +21,7 @@ import { useLiveGitChanges } from '../pages/chat/use-live-changes';
  * mount/刷新钮/每次提交搜索即重拉——多层级文件状态实时渲染。目录行点击 = 惰拉
  * 单层(展开态缓存保留,错误层重拉重试,G8e-T2),拖拽 = @目录引用(同文件行私有类型);
  * 文件行点击 = openTab('file', { path })。会话切换整体重置(G8b-T7 评审 #1)。
- * 工作区变动感知刷新(2026-12-16 用户裁定「目录树能感知变化并刷新」):接 /changes 信号族
+ * 工作区变动感知刷新(「目录树能感知变化并刷新」):接 /changes 信号族
  * (D127 裁定口径——useLiveGitChanges 轮询 10s→30s 退避+回焦/恢复可见/git-changed 事件刷新,
  * 与 Chat 改动条同源共享去重),变动集(路径+状态)与上次不同即已载层原位静默重拉(root+已载/
  * 缓存层,展开态不动——刷新钮才是折叠重置语义)+git 徽标重拉;内容级修改(status 不变)树面
@@ -79,11 +79,11 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => INITIAL_EXPANDED);
   /** G14.7 文件过滤(VSCode「搜索文件」同位):非空 = 全层级服务端搜索(命中面替代树面) */
   const [filter, setFilter] = useState('');
-  /** 刷新在途(2026-11-03 用户裁定:全局刷新按钮都要转圈) */
+  /** 刷新在途(全局刷新按钮都要转圈) */
   const [refreshing, setRefreshing] = useState(false);
   /** G14.2xx 搜索态机(见 SearchState) */
   const [search, setSearch] = useState<SearchState>({ status: 'idle' });
-  /** 2026-11-21 用户裁定「所有搜索框下边可以置顶分类」:命中面 全部/文件/目录 三档 */
+  /** 「所有搜索框下边可以置顶分类」:命中面 全部/文件/目录 三档 */
   const [hitCat, setHitCat] = useState<'all' | 'file' | 'dir'>('all');
   /** 搜索框 ref(键盘 ↑↓/Enter 跳转;分类切换后回焦) */
   const hitInputRef = useRef<HTMLInputElement>(null);
@@ -91,7 +91,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
   const searchSeq = useRef(0);
   /** G14.2xx 定位去重:同一路径只定位一次(重开同路径不重放) */
   const locatedRef = useRef<string | undefined>(undefined);
-  /** 浏览设备(2026-12-09 用户裁定「侧栏本地和远程的目录都能打开」):'session'=会话设备
+  /** 浏览设备(「侧栏本地和远程的目录都能打开」):'session'=会话设备
    *  (缺省,既有语义);'local'=宿主机「此电脑」浏览(root 寻址 /app/tree,基=本机用户目录)。
    *  仅远程会话出切换段(本地会话的树本来就是本机,零分叉);会话切换回会话设备 */
   const [dev, setDev] = useState<'session' | 'local'>('session');
@@ -99,7 +99,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
   const [localBase, setLocalBase] = useState('');
   /** 此电脑行 rel→abs 映射(树层拉取时随 entries.abs 累计;开签/拖拽载荷直用绝对路径) */
   const absByRelRef = useRef<Record<string, string>>({});
-  /** 工作区变动信号(2026-12-16 用户裁定「目录树感知变化并刷新」;D127 口径=/changes 轮询族):
+  /** 工作区变动信号(「目录树感知变化并刷新」;D127 口径=/changes 轮询族):
    *  useLiveGitChanges 与 Chat 改动条同件——轮询 10s→30s 自适应退避+回焦/恢复可见/git-changed
    *  事件刷新+同会话 250ms 在途共享去重;非 git 目录(branch='')映射 null=信号缺场,树保持手动
    *  刷新。此电脑浏览面(dev='local')无会话 root 的 git 语义,不接信号 */
@@ -122,7 +122,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
 
   /** G14.112 git 状态映射(path → modified/untracked/deleted/renamed/ignored):树节点着色/徽标/暗淡 */
   const [gitMap, setGitMap] = useState<Record<string, string>>({});
-  /** 2026-10-24 状态新鲜度:git 状态重拉单点(mount/刷新钮/每次提交搜索顺带——多层级文件状态实时渲染面);
+  /** 状态新鲜度:git 状态重拉单点(mount/刷新钮/每次提交搜索顺带——多层级文件状态实时渲染面);
    *  此电脑浏览面无 git 语义(git 状态是会话根概念,本机任意目录无)——空集即无徽标无暗淡 */
   const gitRefresh = useCallback((): void => {
     if (dev === 'local') {
@@ -405,7 +405,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
       <>
         {shownHits.map((h, i) => {
           const gst = gitMap[h.path];
-          // 2026-10-24 用户裁定:服务端忽略标记(git check-ignore)与 gitMap ignored 双源,命中行暗淡
+          //  服务端忽略标记(git check-ignore)与 gitMap ignored 双源,命中行暗淡
           const dimmed = h.ignored === true || gst === 'ignored';
           const badge = gst === 'modified' ? 'M' : gst === 'untracked' ? 'U' : gst === 'deleted' ? 'D' : gst === 'renamed' ? 'R' : null;
           const dirGitSt = h.kind === 'dir' ? (gst === 'untracked' ? 'untracked' : dirGit[h.path]) : undefined;
@@ -556,7 +556,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
 
   return (
     <div className="sx-tree" aria-label="directory tree">
-      {/* 头行(VSCode explorer 同位):工作区名 + 设备切换(远程会话:☁ 远程主机/💻 此电脑,2026-12-09
+      {/* 头行(VSCode explorer 同位):工作区名 + 设备切换(远程会话:☁ 远程主机/💻 此电脑,
           用户裁定「侧栏本地和远程的目录都能打开」) + 刷新/全部折叠 */}
       {wsName !== undefined && (
         <div className="sx-tree-head">
@@ -598,7 +598,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
         </div>
       )}
       {/* 文件过滤 + 分类(VSCode「搜索文件」同位;G14.2xx 起非空即全层级服务端搜索)。
-          2026-11-21 用户裁定「所有搜索框下边可以置顶分类」:搜索头整条吸顶,列表内滚不带走
+           「所有搜索框下边可以置顶分类」:搜索头整条吸顶,列表内滚不带走
           搜索框/分类条;↑↓/Enter 直接打开命中。 */}
       <div className="sx-tree-searchhead">
         <div className="sx-tree-filter">

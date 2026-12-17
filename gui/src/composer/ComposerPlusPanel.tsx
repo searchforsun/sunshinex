@@ -11,12 +11,12 @@ import { useSessionPicks, type SessionPicksConn } from '../components/use-sessio
 /**
  * 「+」附加面板(G12 统一 composer):浮在输入卡上方、与卡同宽(absolute left/right 0,锚
  * `.sx-composer`,经 ComposerCard overlays 槽渲染)。分区列表:
- * - 附件(2026-10-26 图片功能,置首):图片选择——系统文件资源管理器,多选;欢迎页不传不渲染;
- * - 会话(2026-12-09):左侧菜单同源全域会话+群聊(use-session-picks 单点),带筛选,点击插实体芯片;
- * - 子智能体/智能体团队(2026-11-05 目录面;2026-12-09 用户裁定「提前」恒显):agentsView/teamsView
+ * - 附件(图片功能,置首):图片选择——系统文件资源管理器,多选;欢迎页不传不渲染;
+ * - 会话:左侧菜单同源全域会话+群聊(use-session-picks 单点),带筛选,点击插实体芯片;
+ * - 子智能体/智能体团队(目录面; 「提前」恒显):agentsView/teamsView
  *   生效集,点击插 `$<id> `/`#<id> ` 软引用(模型契约不变);
- * - 后台命令(2026-12-09 用户裁定「单独分出」):本会话运行实例,点击插实体芯片开右栏页签;
- * - 命令/技能(2026-11-17 普通态收起,/ 键盘直达不变);
+ * - 后台命令(「单独分出」):本会话运行实例,点击插实体芯片开右栏页签;
+ * - 命令/技能(普通态收起,/ 键盘直达不变);
  * - 文件:仅会话内(sessionId 在场);欢迎页无会话不渲染此区。
  * 插入即收口:调用面 onInsert/onInsertEntity 负责落文本/芯片+关面板+焦点回输入框。
  */
@@ -25,7 +25,7 @@ interface PlusPanelConn extends SessionPicksConn {
   skillsGroups(root?: string): Promise<{
     groups: Array<{ source: string; project?: string; skills: Array<{ id: string; name?: string; description?: string; disabled?: boolean }> }>;
   }>;
-  /** 智能体/团队区数据源(2026-11-05;可选——桩面未挂即区块不渲染) */
+  /** 智能体/团队区数据源(可选——桩面未挂即区块不渲染) */
   agentsView?(root?: string): Promise<{ builtins: Array<{ role: string; name: string }>; view: { entries: Array<{ id: string; name: string; shadowed?: boolean }>; warnings: string[] } }>;
   teamsView?(root?: string): Promise<{ view: { entries: Array<{ id: string; name: string; shadowed?: boolean }>; warnings: string[] } }>;
   tree(sessionId: string, path?: string): Promise<{ entries: Array<{ name: string; kind: 'dir' | 'file' }>; truncated?: boolean }>;
@@ -39,7 +39,7 @@ function parentOf(path: string): string {
   return parts.join('/');
 }
 
-/** 内置命令描述 zh 面已上移 CommandPalette.cmdDescOf 单源(2026-10-31;两面板同数据源同口径,
+/** 内置命令描述 zh 面已上移 CommandPalette.cmdDescOf 单源(两面板同数据源同口径,
  *  渲染期 t 求值随语言切换——原 getLanguage() 装载期取词在切换后滞后,一并退役) */
 
 export function ComposerPlusPanel({
@@ -61,20 +61,20 @@ export function ComposerPlusPanel({
   /** 工作区 root(skills 的 project 组源);缺省只拉 user/learned */
   root?: string;
   onInsert: (text: string) => void;
-  /** 2026-12-09 选择会话 / 群聊 / 本会话后台命令，插入可点实体 chip */
+  /** 选择会话 / 群聊 / 本会话后台命令，插入可点实体 chip */
   onInsertEntity?: (ref: EntityRef) => void;
   /** 当前会话 journalId（会话选择列表自动排除自身） */
   currentJournalId?: string;
   /** 当前会话后台命令清单（bgCommands 独立分区数据源；子智能体/团队引用由 $/# 面板承载） */
   bgCommands?: readonly EntityRef[];
-  /** 图片附件(2026-10-26 置首区):文件选择承接(装载+钳制在调用面);未配不渲染附件区 */
+  /** 图片附件(置首区):文件选择承接(装载+钳制在调用面);未配不渲染附件区 */
   onAttachImages?: (files: File[]) => void;
   /** 命令区剔除项（群聊页 Sunx 无计划模式：'/plan' 不进 + 面板；普通会话缺省零变化） */
   excludeCommands?: readonly string[];
   /** 群聊专用命令（/stop /clear /continue）：daemon /commands 不列，由调用面补入面板；
    *  描述继续走 cmdDescOf 内置双语表。 */
   extraCommands?: readonly string[];
-  /** 脚行 @ 提示文案（2026-11-28 群聊裁定「@文件 换成 @群成员」）：缺省=添加文件 */
+  /** 脚行 @ 提示文案（群聊裁定「@文件 换成 @群成员」）：缺省=添加文件 */
   atHint?: string;
 }): JSX.Element {
   const [cmds, setCmds] = useState<Array<{ name: string; desc: string }> | null>(null);
@@ -84,7 +84,7 @@ export function ComposerPlusPanel({
   const [entries, setEntries] = useState<Array<{ name: string; kind: 'dir' | 'file' }> | null>(null);
   const [truncated, setTruncated] = useState(false);
   const filePickRef = useRef<HTMLInputElement | null>(null);
-  /** 普通态(开发者模式关)命令/技能/子智能体/团队四区收起,面板内记忆展开态(2026-11-17 裁定) */
+  /** 普通态(开发者模式关)命令/技能/子智能体/团队四区收起,面板内记忆展开态(裁定) */
   const dev = useDeveloperMode();
   const [showTools, setShowTools] = useState(false);
 
@@ -125,7 +125,7 @@ export function ComposerPlusPanel({
           // B-P1 命名空间（spec §9.2）：插件空间组行携带空间名——描述行呈「空间名·描述」，显示名恒裸名（用户面零前缀）
           const space = g.source === 'plugin' && g.project !== undefined ? g.project : undefined;
           for (const s of g.skills) {
-            if (s.disabled === true) continue; // 停用技能(2026-11-07 加载开关)不进 + 面板技能区
+            if (s.disabled === true) continue; // 停用技能(加载开关)不进 + 面板技能区
             if (seen.has(s.id)) continue;
             seen.add(s.id);
             rows.push({ id: s.id, desc: s.description ?? s.name ?? '', ...(space !== undefined ? { space } : {}) });
@@ -161,7 +161,7 @@ export function ComposerPlusPanel({
     };
   }, [conn, sessionId, path]);
 
-  /** 智能体/团队区数据(2026-11-05):内置四角色+生效集(builtin-first 去重,shadowed 行剔除);
+  /** 智能体/团队区数据:内置四角色+生效集(builtin-first 去重,shadowed 行剔除);
    *  失败静默空列(区块显示「暂无」,不拖垮其余分区)。root 同 Chat 守卫(空/'default'=全局) */
   const [agents, setAgents] = useState<Array<{ id: string; name: string }> | null>(null);
   const [teams, setTeams] = useState<Array<{ id: string; name: string }> | null>(null);
@@ -220,10 +220,10 @@ export function ComposerPlusPanel({
     };
   }, [conn, root]);
 
-  /** 2026-12-09 左侧菜单会话清单（use-session-picks 共享 hook 单点：＋ 面板与 @ 面板同源） */
+  /** 左侧菜单会话清单（use-session-picks 共享 hook 单点：＋ 面板与 @ 面板同源） */
   const sessionPicks = useSessionPicks(conn, currentJournalId);
   const [sessionQuery, setSessionQuery] = useState('');
-  /** 技能筛选(2026-12-09 用户裁定「技能下面也要添加一行筛选框」) */
+  /** 技能筛选(「技能下面也要添加一行筛选框」) */
   const [skillQuery, setSkillQuery] = useState('');
   const filteredSessions = useMemo(() => {
     if (sessionPicks === null) return null;
@@ -234,7 +234,7 @@ export function ComposerPlusPanel({
       .slice(0, 40);
   }, [sessionPicks, sessionQuery]);
 
-  /** 高度不足量测(2026-11-10 用户裁定「不足以展示全部弹窗高度就把输入框整体覆盖」):锚上方空间
+  /** 高度不足量测(「不足以展示全部弹窗高度就把输入框整体覆盖」):锚上方空间
    *  < 满高 360 即挂 cover 类——面板整体下移覆盖 composer,不再向上裁切 */
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [cover, setCover] = useState(false);
@@ -244,7 +244,7 @@ export function ComposerPlusPanel({
     const r = el.getBoundingClientRect();
     if (r.top < 8) {
       // 不止挂 cover:面板底边钉到 composer 卡底——完全覆盖,卡体任何部分不得从面板下露出
-      // (2026-11-10 用户裁定「要完全覆盖,还不够就再往下露出」:foot 行漏出即红)
+      // (「要完全覆盖,还不够就再往下露出」:foot 行漏出即红)
       setCover(true);
       el.style.bottom = '0px';
     } else setCover(false);
@@ -252,7 +252,7 @@ export function ComposerPlusPanel({
   return (
     <div ref={panelRef} className={'sx-plus-panel' + (cover ? ' cover' : '')} role="menu" aria-label={t('Add context', '添加附件')}>
       <div className="sx-plus-scroll">
-      {/* 附件区(2026-10-26 置首):图片选择开系统文件资源管理器;隐藏 input 承接 onChange */}
+      {/* 附件区(置首):图片选择开系统文件资源管理器;隐藏 input 承接 onChange */}
       {onAttachImages !== undefined && (
         <>
           <div className="sx-plus-sec">{t('Attach', '附件')}</div>
@@ -282,7 +282,7 @@ export function ComposerPlusPanel({
           />
         </>
       )}
-      {/* 2026-12-09 会话引用区（普通态常显，use-session-picks 单点聚合，点击插入可点芯片） */}
+      {/*  会话引用区（普通态常显，use-session-picks 单点聚合，点击插入可点芯片） */}
       {onInsertEntity !== undefined && sessionPicks !== null && (
         <>
           <div className="sx-plus-sec">{t('Sessions', '会话')}</div>
@@ -318,9 +318,9 @@ export function ComposerPlusPanel({
           ))}
         </>
       )}
-      {/* 2026-12-09 用户裁定「+ 中已有子智能体和团队,将他们提前,后台命令单独分出」：
+      {/*  「+ 中已有子智能体和团队,将他们提前,后台命令单独分出」：
           目录子智能体/智能体团队分区提前至会话区后（恒显,不再折叠）；行只显显示名——
-          id 不上屏(用户裁定「用户不关心 id」)。2026-12-10 协议统一：点击插 ⟦  名称⟧ 实体
+          id 不上屏(「用户不关心 id」)。 协议统一：点击插 ⟦  名称⟧ 实体
           chip（发送期展开 subagent:/team: mdlink，与气泡同件）。 */}
       {conn.agentsView !== undefined && (
         <>
@@ -366,7 +366,7 @@ export function ComposerPlusPanel({
           ))}
         </>
       )}
-      {/* 后台命令独立分区（2026-12-09 用户裁定）：本会话运行实例 entity chip，点击开右栏后台命令页签；
+      {/* 后台命令独立分区：本会话运行实例 entity chip，点击开右栏后台命令页签；
           子智能体运行实例不上 + （右栏子智能体页签承载,目录引用走上方分区/$/#） */}
       {onInsertEntity !== undefined && bgCommands !== undefined && bgCommands.length > 0 && (
         <>
@@ -385,14 +385,14 @@ export function ComposerPlusPanel({
           ))}
         </>
       )}
-      {/* 2026-11-17 裁定:命令/技能分区普通态收起(逃生面:/ 键盘直达不变;子智能体/团队已提前恒显) */}
+      {/*  裁定:命令/技能分区普通态收起(逃生面:/ 键盘直达不变;子智能体/团队已提前恒显) */}
       {!dev && (
         <button type="button" role="menuitem" className="sx-plus-row" aria-expanded={showTools} onClick={() => setShowTools((v) => !v)}>
           {showTools ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />}
           <span className="sx-plus-name">{showTools ? t('Hide commands & skills', '收起命令与技能') : t('Browse commands & skills', '浏览命令与技能')}</span>
         </button>
       )}
-      {/* 引用区已退役(2026-11-05 用户裁定:改为技能区后的 智能体/智能体团队 实体分组——见下) */}
+      {/* 引用区已退役(改为技能区后的 智能体/智能体团队 实体分组——见下) */}
       {(dev || showTools) && (
         <>
       <div className="sx-plus-sec">{t('Commands', '命令')}</div>
@@ -413,14 +413,14 @@ export function ComposerPlusPanel({
           }}
         >
           <EntityChipIcon kind="cmd" />
-          {/* 2026-12-11 用户裁定「+ 中的命令应该去掉 /,有图标了」:行显裸命令词(类型由 ⌘ 图标
+          {/*  「+ 中的命令应该去掉 /,有图标了」:行显裸命令词(类型由 ⌘ 图标
               表达;插入面仍用 c.name 原形,显示层单点剥斜杠,主对话/欢迎页/辅助对话/编辑卡全入口生效) */}
           <span className="sx-plus-name">{c.name.replace(/^\//, '')}</span>
           <span className="sx-plus-desc">{cmdDescOf(c.name, c.desc)}</span>
         </button>
       ))}
       <div className="sx-plus-sec">{t('Skills', '技能')}</div>
-      {/* 2026-12-09 用户裁定「技能下面也要添加一行筛选框」:清单 >6 行才弹(零噪音,会话区同口径) */}
+      {/*  「技能下面也要添加一行筛选框」:清单 >6 行才弹(零噪音,会话区同口径) */}
       {skills !== null && skills.length > 6 && (
         <div className="sx-plus-search-wrap">
           <input
@@ -509,7 +509,7 @@ export function ComposerPlusPanel({
         </>
       )}
       </div>
-      {/* 快捷键提示脚行(2026-11-03 用户裁定):钉底恒显——@ 添加文件(atHint 可换,群聊=群成员) / 选择命令或技能 / $ # 引用 / Ctrl+V 粘贴图片 */}
+      {/* 快捷键提示脚行:钉底恒显——@ 添加文件(atHint 可换,群聊=群成员) / 选择命令或技能 / $ # 引用 / Ctrl+V 粘贴图片 */}
       <div className="sx-plus-foot">
         <span className="sx-plus-hint"><kbd>@</kbd>{atHint ?? t('Add context', '添加上下文')}</span>
         <span className="sx-plus-hint"><kbd>/</kbd>{t('Pick command or skill', '选择命令或技能')}</span>

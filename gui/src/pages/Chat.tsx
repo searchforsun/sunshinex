@@ -82,7 +82,7 @@ import type { ComposerEnv } from './chat/edit-composer';
 
 /** tokens 格式:共享面迁移 ui-util.fmtTokens(G14.17)——本文件 re-export 保既有引用零迁移 */
 
-/** G14.212 会话滚动位存档单点(2026-10-27 技术债轮外提 chat/scroll-mem.ts——≤800 验收线回弹清算):
+/** G14.212 会话滚动位存档单点(技术债轮外提 chat/scroll-mem.ts——≤800 验收线回弹清算):
  *  saveScrollPos/peekScrollPos 原路径同名导入,行为零变化 */
 
 /** G14.95 slash 面板令牌解析:原语下沉 mention.ts(与 atomicRange 同族单点),原路径再导出保消费方 */
@@ -90,14 +90,14 @@ import type { ComposerEnv } from './chat/edit-composer';
 export function Chat({ conn, active = true, sessionId, connState, opening = false, sinkRef, onSeeded, onOpenFile, onOpenDiff, onOpenTurnDiff, onOpenAgent, onOpenWeb, onRunInTerminal, onOpenMemory, onOpenLearned, onOpenTask, board, teams, members, onFork, onOpError, onOpenArtifacts, pendingGoal, onPendingGoalDone, root, onRenamed, onSideChat, fixedTitle, kindHint, sideChat, journalId, onTodos, onSubagents, initialInsert, initialInsertContent, onInsertConsumed, onTodoBatches, onOpenTab, agentTeamsOn = true, bgCmdRunning = 0, bgAgentRunning = 0, bgTasks, subagentCounts, chatMem, onSessionsMutated, pins, persistPins, menuClosed, onToggleMenu, nav, onRunStart, leaderFocus, onSideAsk, onTodoLocate, onOpenSession, onOpenSunx, onOpenSunxBubble, onOpenGroupChat, sunxPeerFocus, onSunxPeerFocusDone, onRewind, ptyIdFor, onPtyAllocated, onCloseDockTab }: ChatProps): JSX.Element {
   /** G14.213 滚动位存档键:journal 档案 id(稳定)优先,缺省回落 sessionId(测试桩/旁路面) */
   const archiveKey = journalId !== undefined && journalId !== '' ? journalId : sessionId;
-  /** 通道会话信息(2026-11-22 用户裁定系列):journalId 命中绑定档 → 空态平台图标 hero、
+  /** 通道会话信息(系列):journalId 命中绑定档 → 空态平台图标 hero、
    *  顶栏 ⋯ 菜单去置顶/复制聊天 id;拉取失败/旧桩=非通道口径 */
   const channelInfo = useChannelJournalInfo(conn, journalId ?? '');
   // G14.2xx b 转录内存缓存:挂载命中即直渲缓存态(快照播种落定无缝整替校准),卸载写回最新投影
   const [chat, setChat] = useState<ChatState>(() => chatMem?.get(archiveKey) ?? initialChatState());
   const chatRef = useRef<ChatState>(chat);
   chatRef.current = chat;
-  // 渲染窗口镜像(2026-11-17 切回卡顿实测轮):挂载读缓存上次展开宽度作为**后台补齐目标**
+  // 渲染窗口镜像(切回卡顿实测轮):挂载读缓存上次展开宽度作为**后台补齐目标**
   // (MessageList 首帧恒只挂入口窗,空闲分批爬到目标);无缓存=MAX 预暖(冷会话平滑补齐口径不变)。
   // 每拍上抛即更 ref,卸载随 chatMem 写回——ref 而非 state:回放每批免整树重渲
   const renderWindowRef = useRef<number>(chatMem?.get(archiveKey)?.renderWindow ?? RENDER_WINDOW_MAX);
@@ -106,36 +106,36 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   }, []);
   useEffect(() => {
     return () => {
-      // memSeat 随写(2026-11-16 流畅轮):journal 键在 daemon 侧恒同一会话,但 attach 未收编时
+      // memSeat 随写(流畅轮):journal 键在 daemon 侧恒同一会话,但 attach 未收编时
       // 换座壳 id 会换——reseed sig-skip 须同座才免整替(防跨座串显),写回即落当前座别
       if (chatMem !== undefined) chatMem.put(archiveKey, { ...chatRef.current, memSeat: sessionId, renderWindow: renderWindowRef.current });
     };
   }, [archiveKey, chatMem, sessionId]);
 
 
-  /** 2026-10-26 用户裁定:输入草稿按会话持久化(localStorage 键=journalId 优先同滚动存档口径);
+  /** 输入草稿按会话持久化(localStorage 键=journalId 优先同滚动存档口径);
    *  草稿存档/键迁移/芯片账本回灌+首问种子收口 use-chat-draft(D62 批I) */
   const refContentsRef = useRef(new Map<string, string>());
-  /** 2026-12-09 实体引用账本（会话/群聊/子智能体/后台命令 chip）：随草稿同键持久化+回灌 */
+  /** 实体引用账本（会话/群聊/子智能体/后台命令 chip）：随草稿同键持久化+回灌 */
   const entityRefsRef = useRef(new Map<string, EntityRef>());
   const { input, setInput } = useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent, entityRefsRef });
 
-  /** 2026-11-10 终端下栏:显能读 settings·terminalDock(on/off,缺省 on;use-chat-session-info
+  /** 终端下栏:显能读 settings·terminalDock(on/off,缺省 on;use-chat-session-info
    *  同款挂载拉取+config-changed 重拉),面板显隐本地态(入口钮切;设置翻 off 即卸载 dock)。
    *  开态/高度/显能簇收口 use-chat-terminal-dock(D62 批I) */
   const { dockOpen, setDockOpen, dockHeight, setDockHeight, terminalDockEnabled } = useChatTerminalDock({ conn, sessionId, root, sideChat });
-  /** 下栏真在座单点判定(2026-11-18 keep-alive 回归修复):渲染终端面与 composer 抬升/滚条让位
+  /** 下栏真在座单点判定(keep-alive 回归修复):渲染终端面与 composer 抬升/滚条让位
    *  必须同一口径——座位壳(.sx-chat-seat display:contents)让下栏不再是 .sx-main 直子,旧
    *  CSS `:has(> .terminal-dock)` 抬升规则恒假,composer 压在下栏上(用户实测「输入框跑下面」)。
    *  active 不参与:隐藏驻留座不渲 composer/下栏,判定只服务前台渲染面。 */
   const dockShown = terminalDockEnabled && dockOpen && ptyIdFor !== undefined && onPtyAllocated !== undefined && onCloseDockTab !== undefined;
-  /** 下栏开合平滑(2026-11-18 用户裁定「下栏展开和关闭要平滑」):收起时保留挂载 200ms,外壳高度收到 0 跑过渡 */
+  /** 下栏开合平滑(「下栏展开和关闭要平滑」):收起时保留挂载 200ms,外壳高度收到 0 跑过渡 */
   const dockAnim = useCollapseTransition(dockShown);
 
   /** G10-C4 composer pills:会话权限态 + 模型信息(snapshot 回显,切换即乐观更新);缺省 full-access(serve 缺省档) */
   const [sessMode, setSessMode] = useState<'read-only' | 'acceptEdits' | 'full-access' | 'plan'>('full-access');
   const [sessEffort, setSessEffort] = useState<string | undefined>(undefined);
-  /** 设置变更帧计数（2026-11-25 用户裁定「通道设置/飞书侧更改模型强度要实时同步输入框」）：
+  /** 设置变更帧计数（「通道设置/飞书侧更改模型强度要实时同步输入框」）：
    *  settings tick 即重读快照 effort——强度 chip 随飞书 /effort、通道设置保存实时翻转 */
   const cfgTicks = useConfigChanged(conn);
   useEffect(() => {
@@ -145,7 +145,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       () => undefined,
     );
   }, [cfgTicks.settings, conn, sessionId]);
-  /** 归档态(2026-10-21):快照播种对齐(sessMode 同链,use-session-events reseed 回填)——顶栏归档钮/徽标三态 */
+  /** 归档态:快照播种对齐(sessMode 同链,use-session-events reseed 回填)——顶栏归档钮/徽标三态 */
   const [archived, setArchived] = useState(false);
   /** pill 开合('plus' = + 附加面板) */
   const [pillOpen, setPillOpen] = useState<'mode' | 'model' | 'plus' | null>(null);
@@ -157,7 +157,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   // 存档位待恢复 + 贴底跟随挂起(stick 初值 false,每渲染归底 effect 让位;恢复后 onScroll 接管)。
   // 贴底离开无存档=照旧跳底
   const scrollRestoreRef = useRef<number | null>(peekScrollPos(archiveKey));
-  /** 虚拟窗口锚式恢复位(2026-11-18):块 key+块顶视口偏移——距底反推在估算总高下不可靠,
+  /** 虚拟窗口锚式恢复位:块 key+块顶视口偏移——距底反推在估算总高下不可靠,
    *  MessageList 按块坐标落点(只读一次;jsdom/无包装面恒 null) */
   const scrollRestoreAnchorRef = useRef(peekScrollAnchor(archiveKey));
   const chatStickRef = useRef(scrollRestoreRef.current === null);
@@ -170,7 +170,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const chatLastDistRef = useRef(0);
   /** 滚动内容锚镜像(非贴底每拍更新;切回锚式落点数据源,同 scroll-mem 存档) */
   const chatAnchorRef = useRef<{ key: string; off: number } | undefined>(undefined);
-  /** 发送方视角目标气泡定位（2026-11-26 用户裁定「点击可以跳转到指定气泡」）：目标=目标会话里刚投递的
+  /** 发送方视角目标气泡定位（「点击可以跳转到指定气泡」）：目标=目标会话里刚投递的
    *  那条用户气泡（按正文匹配，useMemo 保引用恒定） */
   const sunxBubbleFocus = useMemo(
     () => (sunxPeerFocus !== null && sunxPeerFocus !== undefined && typeof sunxPeerFocus.text === 'string' && sunxPeerFocus.text !== ''
@@ -237,7 +237,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     setChat,
   );
   const { cmdData: rawCmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady } = useCommandPalette(conn, root);
-  // /fork 不入 Sunx 命令清单(2026-11-21 用户裁定「顺带关闭 fork 入口」:分叉出平行实例与
+  // /fork 不入 Sunx 命令清单(「顺带关闭 fork 入口」:分叉出平行实例与
   // 「Sunx 单活跃实例」冲突;worker 层并行靠 dispatch_task,不靠会话分叉)
   // 4B-1 memo 化(每渲染 IIFE 换新引用曾击穿 slashPanelItems/ChatComposerDock memo 判等链)
   const cmdData = useMemo(() => {
@@ -247,8 +247,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       ? { commands: commands.filter((c) => c !== '/fork' && c !== '/plan'), descriptions, supported: supported.filter((c) => c !== '/fork' && c !== '/plan') }
       : rawCmdData;
   }, [rawCmdData, kindHint]);
-  // 2026-11-07 用户实测「+ 能实时加出来,/ 不实时」:/ 面板在场即现拉技能清单(运行中新装技能实时可弹)
-  // 2026-11-25 输入根治轮:只在「/ 面板由关到开」沿拉一次——旧实现每键都拉(打字 /xxx 时每个
+  //  「+ 能实时加出来,/ 不实时」:/ 面板在场即现拉技能清单(运行中新装技能实时可弹)
+  //  输入根治轮:只在「/ 面板由关到开」沿拉一次——旧实现每键都拉(打字 /xxx 时每个
   // 字符一次 IPC 往返,面板明明已开着;技能清单不需要键级刷新)
   const slashShownRef = useRef(false);
   useEffect(() => {
@@ -260,7 +260,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
    *  声明前置于事件 hook(deps 求值早于 submitText 定义);赋值仍在其定义处,首帧空档无消费路径 */
   const submitTextRef = useRef<(text: string, images?: string[]) => Promise<void>>(() => Promise.resolve());
   const expandRefsRef = useRef<(text: string) => string>((text) => text);
-  /** 命令乐观回显登记面(2026-11-29「同步命令先显气泡再出结果」):提交侧派发即登记,重播种
+  /** 命令乐观回显登记面(「同步命令先显气泡再出结果」):提交侧派发即登记,重播种
    *  快照缺行时补显本地回显条、行已在(journal 落)则清——乐观气泡跨 900ms 对账 reseed 存续 */
   const pendingCmdEchoRef = useRef<{ sessionId: string; text: string; ts: number } | null>(null);
   /** 会话事件 hook(D32 批C):播种门/种子窗缓冲/挂起卡/事件分流 sink 装配 + G5 idle 清卡——
@@ -302,7 +302,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const runFooterByEntry = useRunFooterOfStable({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen, status: chat.status });
 
   /** 回退/派生轮寻址簇(fork 序位/rewind 操作面/轮次 checkpoint 通道)收口 use-chat-undo(D62 批I) */
-  /** 跨 Sunx 归因定位请求（2026-11-26 用户裁定「和左侧刻度一样,定位到轮次就可以」）：命中本会话
+  /** 跨 Sunx 归因定位请求（「和左侧刻度一样,定位到轮次就可以」）：命中本会话
    *  才下发——key=k<发送方 run seq>；落点单点在 MessageList（刻度跳转同路径，无闪光）。useMemo 保
    *  引用恒定（ChatTranscript memo 判等面不破） */
   const sunxRevealRequest = useMemo(
@@ -348,22 +348,22 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     onRenamed,
     ...(kindHint !== undefined ? { kindHint } : {}),
   });
-  /** Sunx 显示名单点(2026-11-17):kind 已由打开链 hint 首帧定格;标题未载回落品牌名 'Sunx'
+  /** Sunx 显示名单点:kind 已由打开链 hint 首帧定格;标题未载回落品牌名 'Sunx'
    *  (空名会让 hero/占位露「给  一个目标」) */
   const sunxLabel = kind === SESSION_KIND_SUNX ? (displayTitle.trim() !== '' ? displayTitle.trim() : 'Sunx') : undefined;
   const { modelInfo, setModelInfo, ctxInfo, refreshCtx, runCount } = useChatSessionInfo({ conn, sessionId, chat, active });
 
-  /** 命令执行中(2026-10-31 用户裁定「命令运行态=可插入的运行态,可中断」):命令三态系统行未收终态
+  /** 命令执行中(「命令运行态=可插入的运行态,可中断」):命令三态系统行未收终态
    *  (result 未到)即运行中——与 run 同权进 running(composer 显停止钮/插入占位,Enter 走 steer 排队;
    *  停止钮 → interrupt 端点 → daemon 中止命令)。4B-1 冻结化(useCommandRunning):流式内容帧
    *  零扫描,依赖=[结构键, status](命令收口恒伴随尾条 result 跃迁=sv 翻面;轮收口兜底重查) */
   const commandRunning = useCommandRunning({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen, status: chat.status });
   const running = chat.status === 'running' || commandRunning;
-  /** run-live 行/顶部运行态只认真实 run(2026-10-31 用户裁定「步数 tokens 行是普通对话用的,命令期不显」)——命令期 composer 侧运行态走 commandRunning */
+  /** run-live 行/顶部运行态只认真实 run(「步数 tokens 行是普通对话用的,命令期不显」)——命令期 composer 侧运行态走 commandRunning */
   const runLive = chat.status === 'running';
   /** 轮尾改动条+顶栏总改动簇(hasRunChanges 门双 useLiveGitChanges+add/del 汇总)收口 use-chat-changes(D62 批K) */
   const { liveChanges, changesTotal } = useChatChanges({ conn, sessionId, entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen, running, active, sideChat });
-  /** 浏览器导航跟随(2026-10-31 用户裁定「浏览器默认直接打开侧栏的浏览器」):browser_navigate
+  /** 浏览器导航跟随(「浏览器默认直接打开侧栏的浏览器」):browser_navigate
    *  工具条落条即上抛目标 url 开 web 页签;lastNavRef 免对同一条目逐帧重开 */
   const lastNavRef = useRef('');
   useEffect(() => {
@@ -377,7 +377,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       }
     }
   }, [chat.entries, onOpenWeb]);
-  /** 队列防竞态面(2026-10-31):当前会话用户条文本集(trim)——SteerQueue 立即/插入转圈直至
+  /** 队列防竞态面:当前会话用户条文本集(trim)——SteerQueue 立即/插入转圈直至
    *  文本命中正文;4B-1 冻结化(useEntryTexts):流式内容帧零重算零换新 */
   const entryTexts = useEntryTexts({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen });
   // Win 完成通知卡(完成沿+窗口失焦才弹,点击聚焦窗口)收口 use-chat-notify(D62 批I)
@@ -401,7 +401,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   // 顶栏动态信息块+最近两轮快照+轮内步数 tokens 基线差收口 use-chat-dyn-blocks(D62 批I)
   const { dynBlocks, liveSteps, liveTokens } = useChatDynBlocks({ entries: chat.entries, board, todoTotal, todoActive, taskDone, taskRunning, planCardCount: planCards.length, bgCmdRunning, bgAgentRunning, subagentCounts, agentTeamsOn, running, sessionId, chatSteps: chat.steps, chatTokens: chat.tokens });
 
-  /** 同步 spawn 子智能体清单上抛(2026-12-07 用户裁定「子智能体页签含同步和异步」):结构键翻面
+  /** 同步 spawn 子智能体清单上抛(「子智能体页签含同步和异步」):结构键翻面
    *  重算——流式内容帧零重算(4B-1 同口径);异步腿由 App bgTasks 直供页签,此处只上抛同步腿 */
   const onSubagentsRef = useRef(onSubagents);
   onSubagentsRef.current = onSubagents;
@@ -410,7 +410,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     onSubagentsRef.current?.(syncSubagentList);
   }, [syncSubagentList]);
 
-  /** 2026-12-09 后台命令清单（＋ 面板「后台命令」独立分区数据源；子智能体/团队引用由提前的
+  /** 后台命令清单（＋ 面板「后台命令」独立分区数据源；子智能体/团队引用由提前的
    *  目录分区与 $/# 面板承载——用户裁定「+ 中已有子智能体和团队,后台命令单独分出」） */
   const bgCommands = useMemo<EntityRef[]>(
     () => (bgTasks ?? []).filter((r) => r.kind !== 'subagent').map((r) => ({ kind: 'bg' as const, id: r.id, label: r.title ?? r.label })),
@@ -439,7 +439,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   }, []);
   /** G14.74 回到底部钮:非贴底即显(滚动 handler 里置态,值不变时 React 自动跳过重渲染) */
   const [atBottom, setAtBottom] = useState(scrollRestoreRef.current === null); // G14.212 恢复中非贴底:跳底钮即显
-  /** 等待模型待态(2026-10-27):idle 提交被接受→run-open 落地之间的空窗计时——上游首 token
+  /** 等待模型待态:idle 提交被接受→run-open 落地之间的空窗计时——上游首 token
    *  延迟实测 29-60s 且此间零反馈(用户「卡住 1 分钟不显示计时」)。run 条出现/error 条即收 */
   const [awaitModelSince, setAwaitModelSince] = useState<number | null>(null);
   const prevRunningRef = useRef(false);
@@ -448,11 +448,11 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   }, [sessionId]);
   useEffect(() => {
     if (awaitModelSince === null) { prevRunningRef.current = running; return; }
-    // running 即收(2026-11-28 抖动防御):run-open 落地晚于提交回执 resolve 时(onAccepted 重置
+    // running 即收(抖动防御):run-open 落地晚于提交回执 resolve 时(onAccepted 重置
     // 时间戳),此后若条目不再以 run/error/tool 收尾(慢端点零反馈窗),拦截会滞留吞掉后续发送——
     // 会话已在跑=等待待态定义上结束,running 翻真一律解除
     if (running) { setAwaitModelSince(null); prevRunningRef.current = true; return; }
-    // run 完成(true→false)即收(2026-11-28 二修):极载下提交回执可在整轮收束后才 resolve——
+    // run 完成(true→false)即收(二修):极载下提交回执可在整轮收束后才 resolve——
     // onAccepted 晚到重置时轮已收尾,尾条目形态不定(assistant 终答/notice 说明行)——按转换清,
     // 不赌尾条目形态
     if (prevRunningRef.current) { setAwaitModelSince(null); prevRunningRef.current = false; return; }
@@ -487,7 +487,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     resolveFileRef,
     refContents: refContentsRef.current,
     entityRefs: entityRefsRef.current,
-    refEntries: liveRefEntries, // 2026-11-20 名称→id 发送期展开(目录+本会话实时同源)
+    refEntries: liveRefEntries, //  名称→id 发送期展开(目录+本会话实时同源)
     cmdData,
     getCmdDataReady,
     onCommandEcho: nudgeEcho,
@@ -504,7 +504,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     onAccepted: () => { setAwaitModelSince(Date.now()); onRunStart?.(); },
     sendBlocked: awaitModelSince !== null,
     onPlanModeChanged: setSessMode,
-    onInterrupted: pauseQueue, // 停止钮联动队列暂停（2026-11-23 用户裁定「中断同时暂停队列」）
+    onInterrupted: pauseQueue, // 停止钮联动队列暂停（「中断同时暂停队列」）
   });
   /** 4B-1 中断面 latest-ref 稳定包装(useChatSubmit 的 interrupt 逐渲染新闭包,直传击穿 dock memo) */
   const interruptRef = useRef(interrupt);
@@ -512,10 +512,10 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const interruptStable = useCallback((): void => interruptRef.current(), []);
   /** G14.213 欢迎页接力取用(ref 跳板,声明前置于事件 hook):恒取最新 submitText */
   submitTextRef.current = submitText;
-  // 编辑卡 resend 展开跳板:名称→id(2026-11-20 名称插入口径,编辑卡键面/点击面同插名称——
+  // 编辑卡 resend 展开跳板:名称→id(名称插入口径,编辑卡键面/点击面同插名称——
   // 不还原则模型收裸名称,主链契约破坏;D85 与 submitText 同序) → @短写 → 片段
   expandRefsRef.current = (text) => expandRefContents(expandEntityRefs(expandFileRefs(expandRefNames(text, liveRefEntries), root, resolveFileRef), entityRefsRef.current), refContentsRef.current);
-  /** 2026-10-26 用户裁定:发送即跳底——视口停在上文时发新消息,立即置回贴底跟随
+  /** 发送即跳底——视口停在上文时发新消息,立即置回贴底跟随
    *  (stick 先置 true:发送回显帧与本轮流式内容随后由既有贴底 effect 接管不脱手) */
   const jumpToBottom = useCallback((): void => {
     chatStickRef.current = true;
@@ -529,7 +529,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const send = useCallback((): void => {
     // agents-teams P1 R5 未知引用提示(发送入口只读检查,use-chat-submit 零改动):entries 已
     // 拉过才对照(从未拉过=跳过,不为提示补拉);拉过但两组全空=拉取失败(或空目录)不提示
-    // (评审 2026-11-04:失败静默空列若照检,每条含 $/# 消息都会吃到假「未匹配」提示)。
+    // (评审 :失败静默空列若照检,每条含 $/# 消息都会吃到假「未匹配」提示)。
     // 未命中者聚合一条 transient 提示(imgHint 同款 role="status" 自隐行),原文照发——
     // 不拦截、不改写
     if (refEntriesLoadedRef.current && (liveRefEntries.agents.length > 0 || liveRefEntries.teams.length > 0)) {
@@ -566,7 +566,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
 
   // composer 输入面键分发与守卫（token 原子性三面/@ 面板//面板/Enter 分流）——分支本体收编
   // use-composer-keys（D32 批G 补批，行为零变化）；共享状态经参数传入，渲染面留宿主
-  /** $/# 行选中（键盘/点击同源，2026-12-10 协议统一）：插入 ⟦  名称⟧ 实体 chip，发送期展开
+  /** $/# 行选中（键盘/点击同源， 协议统一）：插入 ⟦  名称⟧ 实体 chip，发送期展开
    *  `[名称](kind:id)`——图标 14px 与气泡同件、原文含图标位=光标零漂移 */
   const onPickRefEntity = useCallback((item: RefItem, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(entityRefOfRefItem(item), {
@@ -623,7 +623,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     send,
     onOpenMemory,
   });
-  /** 2026-12-09 / 命令/技能图标解析单点注册（mention 模块单点,输入框高亮/气泡/队列渲染共用）：
+  /** / 命令/技能图标解析单点注册（mention 模块单点,输入框高亮/气泡/队列渲染共用）：
    *  已注册命令(supported 清单)或技能(skills 清单)才渲染图标前缀;mid-typing 未知名原样。
    *  ref 转发取最新 cmdData/skills,注册一次零重挂 */
   const cmdDataRef = useRef(cmdData);
@@ -631,7 +631,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const skillsRef = useRef(skills);
   skillsRef.current = skills;
   useEffect(() => {
-    // 2026-12-09 用户裁定「都渲染成命令了,比较混乱」根修:图标按**内容**判型——技能清单命中=
+    //  「都渲染成命令了,比较混乱」根修:图标按**内容**判型——技能清单命中=
     // skill(星火),supported 命令清单命中=cmd(⌘);两清单都不在=null(未注册词,输入框/气泡原样)
     return setSlashIconResolver((word) => {
       const w = word.toLowerCase();
@@ -656,11 +656,11 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
 
 
   /** G14.95 面板项(渲染期,光标位置):/ 令牌 → 面板项;空=面板不开(无匹配自动关)。
-   *  2026-11-25 输入根治轮:memo 化(旧为渲染期 IIFE,每次 Chat 重渲都重建面板项数组→面板
+   *  输入根治轮:memo 化(旧为渲染期 IIFE,每次 Chat 重渲都重建面板项数组→面板
    *  overlays 元素树跟着重造;打字帧无相关变化时直接复用) */
   const slashPanelItems: CmdItem[] | null = useMemo(() => {
     const caret = inputRef.current?.selectionStart ?? input.length;
-    // 2026-11-05 用户裁定:技能回归 / 触发面板(插入引用行,kind='skill'——G14.213 纯文本语义,
+    //  技能回归 / 触发面板(插入引用行,kind='skill'——G14.213 纯文本语义,
     // Enter 有参=普通发送落软引用,不回命令通道;P0 命令派发退役口径不变)
     const items = slashItemsFor(cmdData, slashTokenAt(input, caret), skills ?? []);
     return items.length > 0 ? items : null;
@@ -673,16 +673,16 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     if (refPal === null) return null;
     if (input[refPal.from] !== '$' && input[refPal.from] !== '#') return null;
     // 空命中也返回 [](面板照开 + 空态引导,不再静默隐藏——用户实测:零目录时 $/# 弹了等于没弹;
-    // 池空指路设置面,有池无匹配报无匹配)。$/# 拆开各自单域(2026-11-05 用户裁定)
+    // 池空指路设置面,有池无匹配报无匹配)。$/# 拆开各自单域
     return buildRefPanelItems(liveRefEntries, refPal.query, refPal.sym);
   }, [refPal, input, liveRefEntries]);
 
   /** G14.95 输入框高亮层:token 着色 spans(与 textarea 同排版);ref 芯片 hover 全文取账本;
    *  composer=true:ref 芯片 ⟦⟧ 定界符保字宽+图标绝对定位(显形宽度=原文宽度硬约束) */
   /** IME 组字段范围(compositionstart/update/end 三拍回抛,ComposerCard 上抛)——高亮层把与范围
-   *  交叠的 token 压平为普通段,既有芯片全程保留(2026-11-05 用户实测「组字期芯片消失」根修) */
+   *  交叠的 token 压平为普通段,既有芯片全程保留(「组字期芯片消失」根修) */
   const [compRange, setCompRange] = useState<{ start: number; end: number } | null>(null);
-  /** IME 组字段判等闸(2026-11-25 输入粘滞轮):三拍回抛每拍都是新对象,同值拍(部分 IME 一拍
+  /** IME 组字段判等闸(输入粘滞轮):三拍回抛每拍都是新对象,同值拍(部分 IME 一拍
    *  多派/end 已 null 再派)直接吞掉——不换引用就不触发整树重渲 */
   const compRangeRef = useRef<{ start: number; end: number } | null>(null);
   const setCompRangeGuarded = useCallback((r: { start: number; end: number } | null): void => {
@@ -708,7 +708,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
    *  刻度跳转/锚定回钉——真实位移且未登记)按距离放手。跳底钮仍用 80 显隐(近底不闪钮)。 */
   const handleChatScroll = (e: { currentTarget: HTMLElement }): void => {
     const el = e.currentTarget;
-    // 2026-11-18 落点固化:隐藏驻留座(display:none)期间浏览器钳位 scrollTop 也会派 scroll,
+    //  落点固化:隐藏驻留座(display:none)期间浏览器钳位 scrollTop 也会派 scroll,
     // 此刻几何全零——照常存档会写入垃圾距底/垃圾锚(实测 o=6952),切回落点随即错乱。忽略之
     if (el.clientHeight === 0) return;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -738,14 +738,14 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     }
   };
 
-  /** 正文 md 图片解析器(2026-10-26 正文支持显示图片):绑定会话的 readFile,md 图片语法的工作区
+  /** 正文 md 图片解析器(正文支持显示图片):绑定会话的 readFile,md 图片语法的工作区
    *  路径经它读成 dataURL(MdImageContext 单向注入,MessageList/气泡/正文全子树可达) */
   const mdImageLoader = useCallback(
     (p: string) => conn.readFile(sessionId, p),
     [conn, sessionId],
   );
 
-  /** 路径→最后改它的轮(2026-11-11 冻结快照面配套):全 entries 汇总,轮尾条据此判最新性——
+  /** 路径→最后改它的轮(冻结快照面配套):全 entries 汇总,轮尾条据此判最新性——
    *  后续轮次覆盖过的文件,前面轮次只能看不能撤(用户裁定)。
    *  4A-6 冻结化(4A-6 fix round 1 抽为导出 hook useTurnLatestByPath,生产调用面原样直测):
    *  判据四元组见 use-chat-derived.ts——entries 每 token 帧换新引用曾让本 memo 每帧重算并换新
@@ -762,7 +762,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       <TurnLatestContext.Provider value={turnLatestByPath}>
       <TurnUndoContext.Provider value={turnUndoApi}>
 
-      {/* 2026-11-18 keep-alive:隐藏驻留座只保转录 DOM——顶栏/输入卡不渲染(免重复控件同时省白渲);
+      {/*  keep-alive:隐藏驻留座只保转录 DOM——顶栏/输入卡不渲染(免重复控件同时省白渲);
           条件位在静态子数组里占槽,转录区索引不变=DOM 原样保留 */}
       {active ? (
       <ChatTopbar
@@ -776,7 +776,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         sessionKind={kind}
         onAdoptTitle={adoptTitle}
         sessionId={sessionId}
-        channelChatId={channelInfo.isChannel ? channelInfo.chatId : undefined} // ⋯菜单:通道会话去置顶+复制平台聊天 id(2026-11-22 裁定)
+        channelChatId={channelInfo.isChannel ? channelInfo.chatId : undefined} // ⋯菜单:通道会话去置顶+复制平台聊天 id(裁定)
         tokens={chat.tokens}
         steps={chat.steps}
         running={running}
@@ -803,7 +803,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
 
       <ChatTranscript
         active={active}
-        channelChat={channelInfo.isChannel} // 通道会话空态=平台图标 hero(2026-11-22 用户裁定样式)
+        channelChat={channelInfo.isChannel} // 通道会话空态=平台图标 hero(样式)
         channelPlatform={channelInfo.platform} // 空态大图标随应用(飞书/Telegram…;缺席=中性通道形)
         restoreAnchor={scrollRestoreAnchorRef.current ?? undefined}
         heightScope={archiveKey}
@@ -838,7 +838,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         teams={teams}
         collapsedRuns={collapsedRuns}
         toggleRun={toggleRun}
-        // Sunx 编辑重发入口关闭(2026-11-24 用户实测「还是可以编辑」):气泡 Edit 钮随 onSend 在场
+        // Sunx 编辑重发入口关闭(「还是可以编辑」):气泡 Edit 钮随 onSend 在场
         // 渲染,submitText 对 sunx 置空即整链收口(rewindOps 同批收——编辑卡确认弹窗依赖面)
         submitText={kindHint === 'sunx' ? undefined : submitText}
         rewindOps={kindHint === 'sunx' ? undefined : rewindOps}
@@ -848,7 +848,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         onEntryRestore={onEntryRestore}
         onOpenTurn={onTurnOpen}
         onTurnRestore={onTurnRestore}
-        onFork={kindHint === 'sunx' ? undefined : onForkRun} // Sunx fork=域内新线程入口,旧会话级 fork 关闭(2026-11-21)
+        onFork={kindHint === 'sunx' ? undefined : onForkRun} // Sunx fork=域内新线程入口,旧会话级 fork 关闭
         onOpenSession={onOpenSession}
         onOpenSunx={onOpenSunx}
         onOpenSunxBubble={onOpenSunxBubble}
@@ -865,7 +865,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         liveTokens={liveTokens}
         onOpenImage={setLightboxSrc}
       />
-            {/* 2026-10-27 固定长纵向滚动条(用户裁定「长度应该固定,不像现在抖动分段」):仅主对话挂载
+            {/*  固定长纵向滚动条(「长度应该固定,不像现在抖动分段」):仅主对话挂载
        *  (overlay 定位于 .sx-main);侧栏 dock/其余滚动面保原生条 */}
       {sideChat !== true && <ChatScrollbar containerRef={chatScrollRef} bottomOffset={dockShown ? dockHeight : undefined} />}
       {/* G12 统一输入卡:与欢迎页同一份 ComposerCard(唯一差异:无项目选择条,.composer 只提供
@@ -970,7 +970,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         awaitModelSince={awaitModelSince}
       />
       ) : null}
-      {/* 2026-11-10 终端下栏改版(用户六条):主对话对等区(.sx-main 直子,非 chat-dock 内——主对话滚条
+      {/*  终端下栏改版(用户六条):主对话对等区(.sx-main 直子,非 chat-dock 内——主对话滚条
          bottom 让位不再盖进下栏)——分割线+拖动条(侧栏分割条同款横置)+页签条(侧栏页签同形条形)。
          标签 × 走 App 既有 kill 链,面板 × 只收显不 kill——重开经 ptyIdFor 同 uid 重连 replay 还原 */}
       {active && dockAnim.mounted && ptyIdFor !== undefined && onPtyAllocated !== undefined && onCloseDockTab !== undefined && (

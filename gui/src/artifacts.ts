@@ -1,4 +1,4 @@
-/** 产物共享面（2026-11-12 spec §3.2;kind 化改宗——内核登记点 src/types.ts Artifact,
+/** 产物共享面（spec §3.2;kind 化改宗——内核登记点 src/types.ts Artifact,
  *  gui 侧同形局部声明不引,惯例同 ChangeFile）：file/url/command 三类判别 + 类目标签 */
 
 export type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';

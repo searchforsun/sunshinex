@@ -13,15 +13,15 @@ import { swrGet } from '../swr-cache';
 import { ResourceToolbar, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
- * Task 24 PluginsPane 重构(Phase F 第三面板,2026-10-28):一屏式卡片列表——T21 共享组件
- * verbatim 消费(McpPane/T23 同款骨架)。工具栏三件套(2026-10-29 用户裁定入页):ScopeSelect
+ * Task 24 PluginsPane 重构(Phase F 第三面板):一屏式卡片列表——T21 共享组件
+ * verbatim 消费(McpPane/T23 同款骨架)。工具栏三件套(入页):ScopeSelect
  * 作用域下拉+SearchBar(200ms 防抖过滤 id/name/description,弹性)——无新增钮(插件由目录
  * 扫描发现,安装=目录拷贝,非用户创建面,无新增 op 端点);主体 ul.sx-rc-list ×
  * ResourceCard(title=名/subtitle 无/chips=版本+平台不支持标/badge=SourceBadge(builtin|user)/
  * 开关=启停/折叠详情=ID·servers·skills 元信息+configSchema 键说明+config 原值只读——卡片详情
  * 折叠保留)。
  *
- * 「配置」钮 → EditorModal 居中模态(2026-10-29 用户裁定:弹窗替换右滑抽屉)。弹窗体同日
+ * 「配置」钮 → EditorModal 居中模态(弹窗替换右滑抽屉)。弹窗体同日
  * 再裁定改**顶部两 Tab**(ModalTabs 共享件,McpPane 同构):「配置」=configSchema 在场键值
  * 表单(逐键播种既有 config 值,type=boolean 复选框/number 数字校验/string 文本;schema 外
  * 既有键 rest 透传保全——T22 seedRest 同纪律),「源码」=JSON 文本域。纪律不变:「源码」
@@ -41,13 +41,13 @@ import { ResourceToolbar, resourceCacheKey, useResourcePane } from './use-resour
  * 均 ErrorBanner 行内。saving 门单点:写面在途禁再发。config-changed 订阅:壳下发 refreshTick
  * (plugins 资源计数)变化即重拉(外部改动信号,零轮询)。
  *
- * 浏览器插件卡描述行右侧「使用系统浏览器」开关(2026-11-30 用户裁定):锚 id=browser-use,
+ * 浏览器插件卡描述行右侧「使用系统浏览器」开关:锚 id=browser-use,
  * 恒写全局档 config.useSystemBrowser 单键(桌面壳级行为,不随作用域下拉走项目级——后端
  * browserHostMode 只读全局档,builtin→default 改走系统默认浏览器,新会话生效);显示态读
  * GET 两级合并后的 config,默认关。
  */
 
-/** 浏览器插件 id(卡片「使用系统浏览器」开关的锚面,2026-11-30):开关落 settings 语义键
+/** 浏览器插件 id(卡片「使用系统浏览器」开关的锚面):开关落 settings 语义键
  *  plugins.browser-use.config.useSystemBrowser(全局档),后端 browserHostMode 同键消费 */
 const BROWSER_PLUGIN_ID = 'browser-use';
 
@@ -67,28 +67,28 @@ interface PluginsPaneProps {
   readonly root: string;
   /** T21 设置壳注入:作用域(缺省按 root 推断——非空即 project,壳缺省同款) */
   readonly scope?: SettingsScope;
-  /** 2026-10-29 工具栏 ScopeSelect 上抛口(目标选择器,状态留壳层):上抛新目标项目 root
+  /** 工具栏 ScopeSelect 上抛口(目标选择器,状态留壳层):上抛新目标项目 root
    *  字符串('' = 全局);未接(直接渲染/桩测)时切换不回写 */
   readonly onScopeChange?: (targetRoot: string) => void;
-  /** 2026-10-29 目标选择器选项面(壳下发:全局+全部注册项目按名;未接=直渲/桩测缺省 全局+当前 root) */
+  /** 目标选择器选项面(壳下发:全局+全部注册项目按名;未接=直渲/桩测缺省 全局+当前 root) */
   /** T21 config-changed 订阅 tick(plugins 资源计数——外部改动信号,变化即重拉) */
   readonly refreshTick?: number;
 }
 
-/** 枚举值显示 label(2026-11-01 用户裁定「枚举值即说明,用 label+i18n」):值名即键,t() 落中文;
+/** 枚举值显示 label(「枚举值即说明,用 label+i18n」):值名即键,t 落中文;
  *  未命中映射原样显示(自定义值/其他插件枚举零破坏) */
 function optLabelOf(key: string, o: string): string {
   const labels: Record<string, Record<string, string>> = {};
   return labels[key]?.[o] ?? o;
 }
 
-/** 弹窗 Tab 键(McpPane 同构):「配置」=schema 表单面;「工具」=缺省暴露工具开关面(2026-10-31,
+/** 弹窗 Tab 键(McpPane 同构):「配置」=schema 表单面;「工具」=缺省暴露工具开关面(
  *  manifest.exposedTools 在场才渲染);「源码」=JSON 文本域(非空保存整对象以 JSON 为准) */
 type ModalTab = 'config' | 'tools' | 'source';
 
 /** 配置抽屉表单态(受控单对象):values=schema 键的字符串态播种;rest=config 中 schema 外
  *  既有键(表单不建模——提交透传保全;disabledTools 由工具开关页专管,不入 rest 防双源);
- *  disabled=停用工具短名集(2026-10-31 工具开关面);tab=顶部 Tab 当值;jsonText=「源码」文本 */
+ *  disabled=停用工具短名集(工具开关面);tab=顶部 Tab 当值;jsonText=「源码」文本 */
 interface ConfigForm {
   values: Record<string, string>;
   rest: Record<string, unknown>;
@@ -153,17 +153,17 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
     runOp({ fr: fetchRoot, id: p.id, patch: { enabled: !p.enabled } });
   };
 
-  /** 浏览器插件「使用系统浏览器」开关(2026-11-30 用户裁定):开=桌面端浏览器自动化不再驱动
+  /** 浏览器插件「使用系统浏览器」开关:开=桌面端浏览器自动化不再驱动
    *  内置侧栏浏览器,改在系统默认浏览器进行(后端 browserHostMode builtin→default,新会话生效)。
    *  恒写全局档(fr 省参)——桌面壳级行为,不随作用域下拉走项目级;config 单键整对象覆写(内置
-   *  插件 config 其余键是死面,2026-11-03 裁定,无有效键可丢);显示态读 GET 两级合并后的 config */
+   *  插件 config 其余键是死面, 裁定,无有效键可丢);显示态读 GET 两级合并后的 config */
   const toggleSystemBrowser = (p: PluginRow): void => {
     if (!p.platformSupported) return;
     runOp({ fr: undefined, id: p.id, patch: { config: { useSystemBrowser: p.config?.useSystemBrowser !== true } } });
   };
 
   /** 抽屉打开:schema 键逐键播种既有 config 值(String 化;缺省空串=未设);schema 外既有键
-   *  收进 rest(提交透传保全——T22 seedRest 同纪律)。默认 Tab(2026-10-29 用户裁定,McpPane
+   *  收进 rest(提交透传保全——T22 seedRest 同纪律)。默认 Tab(McpPane
    *  同构):无 schema=「源码」+预填既有 config(JSON 唯一编辑面);有 schema 且存在 schema
    *  外既有键(表单外隐藏键)=「源码」+预填既有 config;其余=「配置」(jsonText 空=表单组装
    *  生效) */
@@ -193,7 +193,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
     setDrawer(p);
   };
 
-  /** 「源码」Tab 切换(T22 预填语义沿袭,**切 Tab 不清内容**——2026-10-29 用户裁定):
+  /** 「源码」Tab 切换(T22 预填语义沿袭,**切 Tab 不清内容**——):
    *  入「源码」且文本空 → 按当前表单+rest 预填整对象(逐键按 schema type lenient 转换——
    *  非法数字回落原串,预览不篡改类型);源码非空留存=提交仍以 JSON 为准,清空方回表单组装 */
   const switchTab = (next: ModalTab): void => {
@@ -267,7 +267,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
   const needle = query.trim().toLowerCase();
   const visible = (rows ?? []).filter((p) => (needle === '' ? true : `${p.id} ${p.name} ${p.description}`.toLowerCase().includes(needle)));
 
-  /** 卡副题行(2026-10-31 用户裁定「去掉这种标签,直接显示」):版本+工具计数纯文本 */
+  /** 卡副题行(「去掉这种标签,直接显示」):版本+工具计数纯文本 */
   const chipsOf = (p: PluginRow): ReactNode => (
     <span className="sx-rc-subtitle">
       {t(`v${p.version}`, `v${p.version}`)}
@@ -278,9 +278,9 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
     </span>
   );
 
-  /** 卡面(2026-10-31 用户裁定「不用现在的详情显示等」):描述+逐插件 warnings 行内直出(罕见
+  /** 卡面(「不用现在的详情显示等」):描述+逐插件 warnings 行内直出(罕见
    *  诊断面不再折叠藏详情),配置与工具开关全部进「配置」弹窗。浏览器插件描述行右侧加
-   *  「使用系统浏览器」开关(2026-11-30 用户裁定,描述行左右布局——左描述右开关) */
+   *  「使用系统浏览器」开关(描述行左右布局——左描述右开关) */
   const cardBodyOf = (p: PluginRow): ReactNode => (
     <>
       {(p.description !== '' || p.id === BROWSER_PLUGIN_ID) && (
@@ -333,7 +333,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
                 enabled={p.enabled}
                 onToggle={writable ? () => toggle(p) : undefined}
                 body={cardBodyOf(p)}
-                // 内置插件只有开关(2026-11-03 用户裁定):不出「配置」入口
+                // 内置插件只有开关:不出「配置」入口
                 actions={p.source === 'builtin' ? undefined : (
                   <button
                     type="button"
@@ -383,10 +383,10 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
             onChange={(id) => switchTab(id === 'source' ? 'source' : id === 'tools' ? 'tools' : 'config')}
           />
           {form.tab === 'source' ? (
-            /* JsonSourceEditor 共享件(2026-12-15 用户裁定「JSON 高亮+保存自动格式化」) */
+            /* JsonSourceEditor 共享件(「JSON 高亮+保存自动格式化」) */
             <JsonSourceEditor label={t('Config JSON', '配置 JSON')} value={form.jsonText} onChange={(v) => setForm({ ...form, jsonText: v })} height={280} />
           ) : form.tab === 'tools' ? (
-            /* 工具开关页(2026-10-31 用户裁定「配置弹窗控制哪些工具可用」):manifest 缺省暴露清单
+            /* 工具开关页(「配置弹窗控制哪些工具可用」):manifest 缺省暴露清单
                逐具开关——开=注册进模型工具面,关=装配期不注册(模型不可见);落 config.disabledTools */
             <div className="sx-plugin-tools" role="group" aria-label={t('Tool toggles', '工具开关')}>
               {drawer.exposedTools!.map((name) => {
@@ -410,7 +410,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
             </div>
           ) : (
             <>
-          {/* 2026-10-30 用户裁定:schema 键值表单改 ModalField 表单行;2026-10-31 用户裁定
+          {/*  schema 键值表单改 ModalField 表单行; 
               「能用下拉的,不要用自由输入」——options 枚举键=下拉(单选)/勾选组(multi 逗号多选),
               仅无 options 键(自由路径等)保持文本输入;显示面按「生效默认」(config ?? configDefaults)
               —未设置的键勾选/下拉显示缺省态而非空白;提交形状零变化(未触碰=不落键) */}
@@ -454,7 +454,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
                 <Select
                   ariaLabel={k}
                   value={value !== '' ? value : typeof effDefault === 'string' && effDefault !== '' ? effDefault : ''}
-                  /* 无独立「默认」项(2026-11-01 用户裁定「直接显示成对应实际值」):未设置时直接选中
+                  /* 无独立「默认」项(「直接显示成对应实际值」):未设置时直接选中
                      schema 缺省值实际项;无缺省才落空选 */
                   options={s.options.map((o) => ({ v: o, l: optLabelOf(k, o) }))}
                   onChange={(v) => setForm({ ...form, values: { ...form.values, [k]: v } })}

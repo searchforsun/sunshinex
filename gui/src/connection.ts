@@ -73,7 +73,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
   /** Task 21 config-changed 订阅注册表：transport 可选回调单点 → 全部在册订阅者（退订=Set 摘除）。
    *  挂钩面最小化——帧分发（connection-transport）只多一个可选回调分支，主流程不动 */
   const configChangedSubs = new Set<(f: ConfigChangedInfo) => void>();
-  /** 状态迁移订阅注册表（whenOpen 承载面，2026-11-28）：onStateChange 单回调外旧行为不变,
+  /** 状态迁移订阅注册表（whenOpen 承载面）：onStateChange 单回调外旧行为不变,
    *  迁移帧并发派发全部在册订阅者 */
   const stateSubs = new Set<(s: ConnectionState) => void>();
 
@@ -148,7 +148,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
     if (!res.ok) throw new Error(`${path} -> ${res.status}`);
   }
 
-  /** 非 2xx → Error（2026-10-29 用户裁定:op 族失败透出服务端 {error,hint}——GUI 行内错误条
+  /** 非 2xx → Error（op 族失败透出服务端 {error,hint}——GUI 行内错误条
    *  呈服务端真因,不再裸显 `<path> -> <status>` 连接层格式;hint 在场拼随原文引流）。体缺/
    *  非 JSON/无 error 字段 → 回落 `<path> -> <status>` 旧格式（非 op 形状应答容错面） */
   /** 审查页两区操作单点(stage/unstage/discard):失败读应答体 error 透出 */
@@ -251,12 +251,12 @@ export function createConnection(opts: ConnectionOpts): Connection {
   }
 
   /** sessionSnapshot 单点：GET + 代次守卫下的基线抬高（慢到应答不污新连接的全量重放窗）。
-   *  bumpSeq=false 供辅助拉取（批准后的 mode 轻同步等）——只读数据不动 seq 门（2026-11-04 实测
+   *  bumpSeq=false 供辅助拉取（批准后的 mode 轻同步等）——只读数据不动 seq 门（实测
    *  根修:批准回执落定→executor 同拍恢复→tool-result 帧在途;此刻辅助快照应答先行处理即把
    *  lastSeq 抬过在途帧序,帧落门内被当重放丢=交稿行永卡「正在提交」） */
   async function fetchSessionSnapshot(id: string, page?: { before?: number; limit?: number; tail?: number }, opts?: { bumpSeq?: boolean }): Promise<SnapshotResponse & { lastSeq: number }> {
     const gen = transport.generation();
-    // tail 与 before 互斥(daemon 400):tail=尾窗条数(2026-11-19 刻度一次加载轮——
+    // tail 与 before 互斥(daemon 400):tail=尾窗条数(刻度一次加载轮——
     // reseed 取全量尾窗 2000=kernel 档面上限,免分页补历史致刻度/正文两段加载)
     const q = page === undefined
       ? ''
@@ -266,7 +266,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
     const resp = await getJson<SnapshotResponse & { lastSeq: number }>(`/session/${encodeURIComponent(id)}/snapshot${q}`);
     if (opts?.bumpSeq === false) return resp;
     if (gen === transport.generation()) {
-      // D124 根修（2026-12-08,T4δ/G3 回复丢失实证链）:水位只抬到快照**实际交付**的最后一帧。
+      // D124 根修（T4δ/G3 回复丢失实证链）:水位只抬到快照**实际交付**的最后一帧。
       // resp.lastSeq=全流位置（含 assistant 段行等非 kernel-entry 帧——段行按设计走 WS 帧通道,
       // daemon.contract ⑤ 契约钉其=已收帧最大 seq 供缺口判定,不可动）;若按它抬门,段行帧
       // (seq ∈ (lastMsgSeq, lastSeq])被当重放全灭=回复永不到（4B-2 轻量对账下无自愈面）。
@@ -322,24 +322,24 @@ export function createConnection(opts: ConnectionOpts): Connection {
     createWorkspace(body: { name?: string; path?: string; remote?: { hostId: string; path: string } }) {
       return postJson<{ ok: true; root: string; slug: string }>('/workspace/create', body);
     },
-    /** 工作区显示名别名（2026-12-06 项目显示名别名面,POST /workspaces/rename {slug,name}）：
+    /** 工作区显示名别名（项目显示名别名面,POST /workspaces/rename {slug,name}）：
      *  trim/60 码元限长/控制符由服务端 400 中文兜底;空串=清除别名;成功经 daemon afterRename
      *  广播 config-changed('workspaces') 全局帧（侧栏重拉） */
     renameWorkspace(slug: string, name: string) {
       return postJson<{ ok: true }>('/workspaces/rename', { slug, name });
     },
-    /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回。
-     *  2026-12-08 用户裁定「移除项目弹窗二选」:deleteSessions=true 连带清会话档(可重加但
+    /** 移除工作区:slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回。
+     *  「移除项目弹窗二选」:deleteSessions=true 连带清会话档(可重加但
      *  会话数据已清),缺省=仅移除 */
     async hideWorkspace(slug: string, deleteSessions?: boolean) {
       await postJson<{ ok: true }>('/workspace/hide', { slug, ...(deleteSessions === true ? { deleteSessions: true } : {}) });
     },
-    /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
+    /** 项目引用面(「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
      *  sessions=count+items(标题+更新时刻),channels=配置指向该 root 的通道名 */
     async workspaceRefs(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }> {
       return getJson<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>(`/workspace/refs?slug=${encodeURIComponent(slug)}`);
     },
-    /** 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」):
+    /** 项目注销(「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」):
      *  409{error} 经 opError 透服务端中文(重按=重查) */
     async deleteWorkspace(slug: string): Promise<{ ok: true }> {
       await postJson<{ ok: true }>('/workspace/delete', { slug });
@@ -432,7 +432,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       await post('/git/branch-create', { root, branch });
     },
     async gitFetchRemote(root: string) {
-      // 错误面读响应体(2026-11-13 用户实测「拉取500」:通用 postJson 只抛 '->status',用户看不到
+      // 错误面读响应体(「拉取500」:通用 postJson 只抛 '->status',用户看不到
       // 原因)——daemon 回 {error,code} 时透出可读消息,网络/凭据失败照常抛
       const res = await fetch(`${base}/git/fetch`, {
         method: 'POST',
@@ -445,7 +445,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       }
       return (await res.json()) as { fetched: string[]; warning?: string };
     },
-    /** 切换代价面(2026-11-10):numstat 汇总+未提交改动数;missing=目标分支不存在(新建面) */
+    /** 切换代价面:numstat 汇总+未提交改动数;missing=目标分支不存在(新建面) */
     branchDiffStat(root: string, branch: string): Promise<{ files: number; added: number; deleted: number; dirty: number; dirtyAdded: number; dirtyDeleted: number; missing: boolean }> {
       return getJson(`/git/branch-diff?root=${encodeURIComponent(root)}&branch=${encodeURIComponent(branch)}`);
     },
@@ -493,7 +493,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
     async saveAppSeen(seen) {
       await put('/app/seen', { seen });
     },
-    /** 外部打开应用族(2026-10-27 顶栏「打开」分体钮):安装态探测 + 以指定应用打开路径 */
+    /** 外部打开应用族(顶栏「打开」分体钮):安装态探测 + 以指定应用打开路径 */
     editorsList() {
       return getJson('/app/editors');
     },
@@ -516,7 +516,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       await changesOp(id, 'discard', paths);
     },
     async commitChanges(id: string, message: string, stagedOnly?: boolean) {
-      // 失败读应答体 error 透出(2026-10-31 用户实测 push 400 裸显——服务端 git 真因直达审查页)
+      // 失败读应答体 error 透出(push 400 裸显——服务端 git 真因直达审查页)
       const res = await fetch(`${base}/session/${encodeURIComponent(id)}/changes/commit`, {
         method: 'POST', headers: { ...authHeaders, 'content-type': 'application/json' }, body: JSON.stringify({ message, ...(stagedOnly === true ? { staged: true } : {}) }),
       });
@@ -632,7 +632,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
     setSessionGroup(id: string, groupId: string) {
       return patchJson<{ ok: true; groupId: string }>(`/session/${encodeURIComponent(id)}/group`, { groupId });
     },
-    // 定时任务面（2026-11-20 scheduled-tasks Task 7）：路径/形状与 brief 逐字对齐；id 恒 encodeURIComponent
+    // 定时任务面（scheduled-tasks Task 7）：路径/形状与 brief 逐字对齐；id 恒 encodeURIComponent
     schedules() {
       return getJson<SchedulesView>('/schedules');
     },
@@ -660,11 +660,11 @@ export function createConnection(opts: ConnectionOpts): Connection {
     previewSchedule(body: { recurrence: ScheduleRecurrence; startAt: number; until?: number }) {
       return postJson<{ next: number[] }>('/schedules/preview', body);
     },
-    // ---- 通道面（2026-11-21 channels Task 11）：路径/应答形状与 channels Task 9 serve 实装逐字对齐 ----
+    // ---- 通道面（channels Task 11）：路径/应答形状与 channels Task 9 serve 实装逐字对齐 ----
     channelsView() {
       return getJson<{ channels: ChannelHealthRowMsg[] }>('/channels');
     },
-    // GET /settings/channels（2026-11-21 channels Task 12 修复波补缺）：配置读面——serve
+    // GET /settings/channels（channels Task 12 修复波补缺）：配置读面——serve
     // handleChannelsGet 应答 {channels,warnings} 逐字对齐；ChannelsPane 草稿回填数据源
     settingsChannels() {
       return getJson<{ channels: ChannelConfigMsg[]; warnings: string[] }>('/settings/channels');
@@ -677,13 +677,13 @@ export function createConnection(opts: ConnectionOpts): Connection {
       return postJson<{ ok: boolean; botId?: string; error?: string; code?: string }>(`/channels/${encodeURIComponent(id)}/test`, {});
     },
     channelPermissions(id: string) {
-      // 权限自检（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗说明」）
+      // 权限自检（「创建通道时主动检测缺少哪些权限,给弹窗说明」）
       return getJson<{ ok: boolean; rows: Array<{ scope: string; label: string; required: boolean; granted: boolean | null; fallback: string }>; error?: string }>(
         `/channels/${encodeURIComponent(id)}/permissions`,
       );
     },
     quickCreateBegin() {
-      // 快速创建①begin(2026-11-29 用户裁定「扫码创建应用,默认快速创建」):daemon 无状态中继
+      // 快速创建①begin(「扫码创建应用,默认快速创建」):daemon 无状态中继
       return postJson<QuickCreateBeginMsg>('/channels/quick-create/begin', {});
     },
     quickCreatePoll(deviceCode: string) {
@@ -710,8 +710,8 @@ export function createConnection(opts: ConnectionOpts): Connection {
       return { ok: true };
     },
     async deleteChannel(id: string): Promise<{ ok: true; removedSessionIds?: string[] }> {
-      // DELETE /channels/:id(2026-11-23 用户裁定「真正的删除各种配置和目录」):条目移除+解绑+
-      // 聊天域目录真删(404 unknown channel 经 opError 透出)。**应答体必须解析**（2026-11-25
+      // DELETE /channels/:id(「真正的删除各种配置和目录」):条目移除+解绑+
+      // 聊天域目录真删(404 unknown channel 经 opError 透出)。**应答体必须解析**（
       // 用户报障「删除通道后停在死对话回不到欢迎页」根修）:daemon 返 {removedDomains,
       // removedSessionIds},GUI 据后者派 SESSION_DELETED_EVENT 卸载页签池/正开会话回欢迎页
       const res = await fetch(`${base}/channels/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders });
@@ -742,7 +742,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       return patchJson<{ ok: true; host: RemoteHost }>(`/remote/hosts/${encodeURIComponent(id)}`, patch);
     },
     async remoteHostDelete(id: string): Promise<{ ok: true }> {
-      // 带引用工作区 409(2026-12-08 用户裁定「删除主机弹窗列关联项目名,否则阻断」):refs 名单
+      // 带引用工作区 409(「删除主机弹窗列关联项目名,否则阻断」):refs 名单
       // 随错误对象附着(err.refs=项目名数组,设置面删除弹窗逐行渲染);未知 id 404 经 opError 透出
       const res = await fetch(`${base}/remote/hosts/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders });
       if (!res.ok) {
@@ -934,16 +934,16 @@ export function createConnection(opts: ConnectionOpts): Connection {
       // input 原文即请求体（putMcpOp/putPermissionOp 同款——scope=global 省参不留 root 空串伪参）
       return putOp('/settings/providers/op', input);
     },
-    /** 提供方连通探测（2026-11-17 模型列表测试钮）：daemon 侧 GET {baseUrl}/models，零 token */
+    /** 提供方连通探测（模型列表测试钮）：daemon 侧 GET {baseUrl}/models，零 token */
     probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }> {
       return postJson('/settings/providers/probe', { name });
     },
-    /** 单模型配置实测（2026-12-11）：daemon 侧实发最小 chat 请求验证模型名/JSON 参数/图片多模态，
+    /** 单模型配置实测：daemon 侧实发最小 chat 请求验证模型名/JSON 参数/图片多模态，
      *  首个异常随应答回（stage 标阶段） */
     testProviderModel(name: string, model: string): Promise<ProviderModelTestResult> {
       return postJson('/settings/providers/model-test', { name, model });
     },
-    /** 桌面语音输入转写（2026-12-05）：POST /transcribe，音频 base64 → 厂商转写（daemon 代理） */
+    /** 桌面语音输入转写：POST /transcribe，音频 base64 → 厂商转写（daemon 代理） */
     transcribeAudio(body: { audio: string; mime: string }): Promise<{ text: string }> {
       return postJson('/transcribe', body);
     },
@@ -966,7 +966,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       );
     },
     putAgent(input: { root?: string; scope: 'project' | 'global'; op: 'upsert' | 'delete'; id: string; frontmatter?: AgentFrontmatterInput; body?: string }): Promise<void> {
-      // op 族端点(agents 唯一写面,op 字段随身)——错误组装走 putOp(error/hint 透出,2026-10-29)
+      // op 族端点(agents 唯一写面,op 字段随身)——错误组装走 putOp(error/hint 透出)
       return putOp('/settings/agents', input);
     },
     putAgentOp(input: AgentsOpInput): Promise<void> {
@@ -980,7 +980,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       const query = `scope=${scope}&id=${encodeURIComponent(id)}${root === undefined ? '' : `&root=${encodeURIComponent(root)}`}`;
       return getJson<{ body: string }>(`/settings/agents/body?${query}`);
     },
-    // ---- 全局规范(2026-11-05 设置页「全局规范」面板):全局 AGENTS.md 读写两方法 ----
+    // ---- 全局规范(设置页「全局规范」面板):全局 AGENTS.md 读写两方法 ----
     agentsDocGet(): Promise<GlobalRulesView> {
       return getJson<GlobalRulesView>('/settings/agents-doc');
     },
@@ -1002,7 +1002,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       const query = `scope=${scope}&id=${encodeURIComponent(id)}${root === undefined ? '' : `&root=${encodeURIComponent(root)}`}`;
       return getJson<{ body: string }>(`/settings/teams/body?${query}`);
     },
-    // ---- 提示词槽位面(2026-12-14 动态提示词槽位 spec §7,Task 18 daemon 四端点 / Task 19 GUI 接线):
+    // ---- 提示词槽位面(动态提示词槽位 spec §7,Task 18 daemon 四端点 / Task 19 GUI 接线):
     // root 缺省省查询参(仅全局,teamsView 同款);GET 走 getJsonOp——404 未知槽/400 坏 scope 的服务端
     // error 直达面板错误行(op 族同纪律),不裸显 path->status
     promptsList(root?: string): Promise<PromptsListView> {
@@ -1043,7 +1043,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
         root === undefined ? '/settings/memory-stats' : `/settings/memory-stats?root=${encodeURIComponent(root)}`,
       );
     },
-    // ---- 2026-10-26 插件面：root 缺省省查询参/省 body 字段（settings 系同款——空串 root 不可靠）----
+    // ----  插件面：root 缺省省查询参/省 body 字段（settings 系同款——空串 root 不可靠）----
     plugins(root?: string): Promise<{ plugins: PluginRow[]; warnings: string[] }> {
       return getJson<{ plugins: PluginRow[]; warnings: string[] }>(root === undefined ? '/settings/plugins' : `/settings/plugins?root=${encodeURIComponent(root)}`);
     },
@@ -1051,7 +1051,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       return put('/settings/plugins', { ...(root === undefined ? {} : { root }), id, ...patch });
     },
     close: () => transport.close(),
-    /** 终态（4001 单消费槽踢线）后就地重开事件流（2026-12-02 重连平滑过渡）：换票 200 已落新
+    /** 终态（4001 单消费槽踢线）后就地重开事件流（重连平滑过渡）：换票 200 已落新
      *  cookie，直接重建 WS 回到 open，免整页重载（整页重载=隧道重拉 SPA 数秒白屏） */
     reopenEvents: (): void => transport.reopen(),
     state(): ConnectionState {

@@ -20,7 +20,7 @@ import { useWorkspaceFiles } from '../pages/chat/use-workspace-files';
 import { ComposerPlusPanel } from '../composer/ComposerPlusPanel';
 
 /**
- * 辅助会话草稿 composer(2026-11-06 用户裁定「完全复制主对话输入框的能力」):fork 前的草稿态
+ * 辅助会话草稿 composer(「完全复制主对话输入框的能力」):fork 前的草稿态
  * 也要芯片高亮/五面守卫/@ / 命令、$# 三面板/insert-ref 片段通道——交互面与主对话同构,差异仅在
  * 提交(文本经 expandFileRefs/expandRefContents 展开后交 upgrade fork)与无 pills(权限/模型 pill
  * 需会话绑定,草稿未 fork 无会话;升级后真 Chat 自带全量 pills)。
@@ -31,15 +31,15 @@ export function SideChatComposer(props: {
   readonly insert?: string;
   readonly busy: boolean;
   readonly onSend: (text: string) => void;
-  /** 2026-12-11 用户裁定「辅助对话的 @ 只有文件,应该对标主对话」：后台命令/团队任务实体组
+  /** 「辅助对话的 @ 只有文件,应该对标主对话」：后台命令/团队任务实体组
    *  数据源(registry 自 services 透传;缺省=仅会话+文件组,旧桩面零变化) */
   readonly bgTasks?: readonly BgTaskRow[];
   readonly board?: TaskBoardState;
   /** 草稿文本回档初值(gui/sessions 盘档 params.draftText,重启恢复输入框内容) */
   readonly initialText?: string;
-  /** insert token 的选取全文(2026-11-07 串扰根修:与 insert 同路入私有账本,hover/展开不落全局兜底) */
+  /** insert token 的选取全文(串扰根修:与 insert 同路入私有账本,hover/展开不落全局兜底) */
   readonly insertContent?: string;
-  /** 账本快照回档初值(JSON [token,content][];2026-11-07 落地即清配套——账本内存态重启即空,
+  /** 账本快照回档初值(JSON [token,content][]; 落地即清配套——账本内存态重启即空,
    *  恢复的草稿芯片无内容=空壳紊乱;随页签档持久化,挂载回灌) */
   readonly draftRefContents?: string;
   /** 账本快照变更上报(与 onTextChange 同走 gui-state 落盘) */
@@ -53,7 +53,7 @@ export function SideChatComposer(props: {
   const composingRef = useRef(false);
   const pickRelRef = useRef(new Map<string, string>());
   const refContentsRef = useRef(new Map<string, string>());
-  /** 2026-12-09 实体引用账本（会话/子智能体/后台命令 chip）：随草稿 gui-state 落盘回灌 */
+  /** 实体引用账本（会话/子智能体/后台命令 chip）：随草稿 gui-state 落盘回灌 */
   const entityRefsRef = useRef(new Map<string, EntityRef>());
   const [filePal, setFilePal] = useState<{ query: string; from: number } | null>(null);
   const [filePalFiles, setFilePalFiles] = useState<string[]>([]);
@@ -64,7 +64,7 @@ export function SideChatComposer(props: {
    *  注册表/跳转接线全局单主归 Chat） */
   const { refEntries, loadRefEntries } = useRefCatalog({ conn, root });
   const { cmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills } = useCommandPalette(conn, root);
-  // 2026-11-07 用户实测「+ 能实时加出来,/ 不实时」:/ 面板在场即现拉技能清单(主对话同款)
+  //  「+ 能实时加出来,/ 不实时」:/ 面板在场即现拉技能清单(主对话同款)
   useEffect(() => {
     if (slashTokenAt(text, inputRef.current?.selectionStart ?? text.length) !== null) reloadSkills();
   }, [text, reloadSkills]);
@@ -84,20 +84,20 @@ export function SideChatComposer(props: {
     resolveFileRef,
     target: 'side',
   });
-  // pills=真组件复用(2026-11-06 用户裁定「和会话中的输入框一样,只去掉上下文圈;不要手搓」):
+  // pills=真组件复用(「和会话中的输入框一样,只去掉上下文圈;不要手搓」):
   // ComposerPillsLeft/Right 原件,本地态+空会话 ID(持久化调用静默失败=纯样式复用零逻辑改动);
   // ctxInfo 恒 null=无上下文圆环(未 fork 无共享 ctx);modelInfo 本地构造(conn.settings 缺省模型)
   const [pillOpen, setPillOpen] = useState<'mode' | 'model' | 'plus' | null>(null);
   const [sessMode, setSessMode] = useState<'read-only' | 'acceptEdits' | 'full-access' | 'plan'>('full-access');
   const [modelInfo, setModelInfo] = useState<{ current?: string; choices: Array<{ id: string; model: string; baseUrl: string; effort?: string; supportsImages?: boolean }> } | null>(null);
   const [sessEffort, setSelEffort] = useState<string | undefined>('medium');
-  // 模型清单(2026-12-06 用户报障「新加的模型不在模型列表」同类面):挂载拉取 + config-changed
+  // 模型清单(「新加的模型不在模型列表」同类面):挂载拉取 + config-changed
   // settings/providers 帧重拉(daemon 收帧前已热载共享切换器)——曾只挂载快照一次,设置页加模型后滞留旧清单
   const cfgTicks = useConfigChanged(conn);
   useEffect(() => {
     conn.settings().then(
       (view) => {
-        // 2026-11-06 用户裁定「去掉默认模型,用第一个 provider 的第一个 model」
+        //  「去掉默认模型,用第一个 provider 的第一个 model」
         const def = view.providers.choices[0]?.id;
         setModelInfo({
           current: def,
@@ -120,12 +120,12 @@ export function SideChatComposer(props: {
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [pillOpen]);
-  // 2026-11-07 用户裁定:辅助会话圈选=追加(此前整替是误改,第二个片段加不进去),改回追加:insert 变更回流=追加接续(去尾空白
+  //  辅助会话圈选=追加(此前整替是误改,第二个片段加不进去),改回追加:insert 变更回流=追加接续(去尾空白
   // +单空格);防重入保留——挂载首拍跳过(初值已含 insert,不防则 append 致双份)
-  // insertContent 渲染期入账(2026-11-07 用户实测「草稿第 1 枚内容是主会话的」根修):子组件
+  // insertContent 渲染期入账(「草稿第 1 枚内容是主会话的」根修):子组件
   // ComposerCard 的规范化 effect 先于本组件 effect 执行——种子若在 effect 里写,改名已带空账本
   // 跑完,种子键对不上=hover/展开回落全局注册表取到别会话同键内容。渲染期直写幂等
-  // 挂载回灌账本快照(一次性;2026-11-07 落地即清配套)
+  // 挂载回灌账本快照(一次性; 落地即清配套)
   const restoredRef = useRef(false);
   if (restoredRef.current === false) {
     restoredRef.current = true;
@@ -176,7 +176,7 @@ export function SideChatComposer(props: {
     if (trimmed === '') return;
     onSend(trimmed);
   };
-  /** $/# 行选中：统一实体 chip 插入（2026-12-10 协议统一；与主对话/编辑卡同单点） */
+  /** $/# 行选中：统一实体 chip 插入（协议统一；与主对话/编辑卡同单点） */
   const onPickRefEntity = useCallback((item: RefItem, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(entityRefOfRefItem(item), {
       ...anchor,
@@ -199,7 +199,7 @@ export function SideChatComposer(props: {
       pinTo: () => inputRef.current,
     });
   }, [setText, text]);
-  /** @ 实体行选中（2026-12-11 辅助对话对标主对话）：替换 @query 区间为实体短芯片 */
+  /** @ 实体行选中（辅助对话对标主对话）：替换 @query 区间为实体短芯片 */
   const onPickAtEntity = useCallback((row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(row.ref, {
       ...anchor,
@@ -308,7 +308,7 @@ export function SideChatComposer(props: {
           active={Math.max(0, Math.min(refActive, refItems.length - 1))}
           onHover={setRefActive}
           onPick={(item) => {
-            // 2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip（发送期展开 mdlink；同单点）
+            //  协议统一：插入 ⟦  名称⟧ 实体 chip（发送期展开 mdlink；同单点）
             onPickRefEntity(item, { atFrom: refPal.from, queryLen: refPal.query.length });
           }}
         />
@@ -333,7 +333,7 @@ export function SideChatComposer(props: {
             const tok = slashTokenAt(text, text.length);
             const from = tok !== null ? tok.from : text.length;
             const cur = inputRef.current?.selectionStart ?? text.length;
-            // 2026-12-10 协议统一：命令/技能插实体 chip（不再落 /cmd 文本）
+            //  协议统一：命令/技能插实体 chip（不再落 /cmd 文本）
             onPickSlashItem(item, { from, caret: cur });
           };
           return <CommandPalette items={items} active={active} onHover={setCmdActive} onPick={pick} />;
@@ -379,8 +379,8 @@ export function SideChatComposer(props: {
       onInputClick={onInputClick}
       overlays={overlays}
       highlight={
-        /* refContents=会话私有账本优先(2026-11-07 串扰根修):全局注册表键跨会话共享,同键异内容
-           时 hover 取到别的会话的片段——私有账本命中即不落全局。纯文本不挂叠层(2026-11-19) */
+        /* refContents=会话私有账本优先(串扰根修):全局注册表键跨会话共享,同键异内容
+           时 hover 取到别的会话的片段——私有账本命中即不落全局。纯文本不挂叠层 */
         hasMentionTokens(text) ? renderMentionSpans(text, (n) => pickRelRef.current.get(n) ?? filePalFiles.find((f) => pathBasename(f) === n), refContentsRef.current, undefined, true, null, entityRefsRef.current) : undefined
       }
       footLeft={

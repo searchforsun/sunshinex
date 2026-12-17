@@ -44,7 +44,7 @@ import { readPersistedIsolate, readPersistedProject, useOptsBarCut, useWelcomeDr
  *  模块私有件转公开导出——消费方仅 App.tsx 一处）。 */
 /** 思考强度档位(G14.10):滑动块 0..5 与档位一一对应(daemon effort 白名单序) */
 /** 欢迎页 goal 接力态:welcome 输入的目标,openSession 后由 Chat 播种完成时提交;
- *  images=随行图片附件（2026-10-26,欢迎页粘贴/+面板附件,随首条消息带图发送） */
+ *  images=随行图片附件（欢迎页粘贴/+面板附件,随首条消息带图发送） */
 export interface WelcomeGoal {
   root: string;
   goal: string;
@@ -69,26 +69,26 @@ export function WelcomeComposer({
   presetRoot?: string;
   /** 预选意图序号:递增即按 presetRoot 重选(缺 presetRoot=回默认工作区) */
   presetSeq?: number;
-  /** 预填输入框(2026-11-20 定时任务「在会话中创建」):seq 递增即把 text 写进 goal——用户可改后发送;
+  /** 预填输入框(定时任务「在会话中创建」):seq 递增即把 text 写进 goal——用户可改后发送;
    *  与草稿持久化同槽（写入后照常落 localStorage），不改发送/建会话链 */
   presetGoal?: { text: string; seq: number };
   onOpened: (sessionId: string, root: string, goal: string, images?: string[]) => void;
-  /** 选中工作区上提(2026-11-14 用户裁定「欢迎页终端实时用当前选的工作区目录」):picked 每变
+  /** 选中工作区上提(「欢迎页终端实时用当前选的工作区目录」):picked 每变
    *  即回传 App 镜像,右栏终端草稿页签 cwd 数据源;缺省不传=零影响 */
   readonly onPickedChange?: (root: string) => void;
-  /** 2026-12-10 用户裁定:冷打开会话(attach→快照)期间欢迎页输入框同样禁用——上下文没
+  /** 冷打开会话(attach→快照)期间欢迎页输入框同样禁用——上下文没
    *  加载出来前不该可输入(App 壳 openingSession 在场) */
   readonly opening?: boolean;
 }): JSX.Element {
-  // 挂载即恢复上次选择(2026-11-12 用户裁定「项目/分支/隔离持久化,切会话不回默认」;失效根由 useWelcomeWorkspaces 回源校验回落默认)
+  // 挂载即恢复上次选择(「项目/分支/隔离持久化,切会话不回默认」;失效根由 useWelcomeWorkspaces 回源校验回落默认)
   const [picked, setPicked] = useState<string>(readPersistedProject);
   // 草稿与引用账本持久化域(goal 档/预填/两账本回灌/变更落档)收口 useWelcomeDraft(D73 批八)
   const { goal, setGoal, pickRelRef, entityRefsRef } = useWelcomeDraft(presetGoal);
 
-  /** 占位分档(2026-11-17 文案轮):办公模式去技术提示(@ /),只留目标邀请——办公用户不关心语法 */
+  /** 占位分档(文案轮):办公模式去技术提示(@ /),只留目标邀请——办公用户不关心语法 */
   const officeMode = useUiMode() === 'office';
   const [projOpen, setProjOpen] = useState(false);
-  /** 项目弹层筛选(2026-11-11 用户裁定:与分支筛选同款,仅筛不建);开弹层时清空 */
+  /** 项目弹层筛选(与分支筛选同款,仅筛不建);开弹层时清空 */
   const [projQuery, setProjQuery] = useState('');
   /** 「创建项目」弹窗(公共项目组件·组件二 C2):底部入口「添加工作区项目…」改开 ProjectCreateDialog
    *  (组件一)——旧 DirPicker 两段式对外触发面退役(目录浏览收编弹窗内三臂) */
@@ -101,9 +101,9 @@ export function WelcomeComposer({
   /** 审批模式(G10-C16):新会话创建时带出;缺省 full-access(serve 缺省档;权限档改名对齐后端) */
   const [mode, setMode] = useState<'read-only' | 'acceptEdits' | 'full-access' | 'plan'>('full-access');
   const [modeOpen, setModeOpen] = useState(false);
-  /** 工作区隔离(2026-11-10 用户裁定「新会话可选 git worktree 隔离」):pill 武装态随提交下发;
+  /** 工作区隔离(「新会话可选 git worktree 隔离」):pill 武装态随提交下发;
    *  首次开启弹说明框(益处/代价),armed 后再点即解除。仅 git 项目可开(gitBr 在场判定);
-   *  武装态持久(2026-11-12 用户裁定,同项目/分支一族) */
+   *  武装态持久(同项目/分支一族) */
   const [isolate, setIsolate] = useState<boolean>(readPersistedIsolate);
   /* 远程工作区锚面(Task 14,spec §9;修复环 F1):picked 为 ssh:// 形态时——worktree 隔离入口
      不渲染(harness T8 服务端单点拒,前端隐藏=双保险;分支 pill 不受累,git 通道 T9 已支持远程);
@@ -114,7 +114,7 @@ export function WelcomeComposer({
   /** 缺省模型名(G13 反馈轮):settings model 键回显(拉取失败留 undefined → 「默认模型」兜底) */
   const [defaultModel, setDefaultModel] = useState<string | undefined>(undefined);
   const [modelChoices, setModelChoices] = useState<Array<{ id: string; model?: string; displayName?: string; effort?: string; supportsImages?: boolean }>>([]);
-  // 模型/思考强度持久(2026-11-09 用户裁定「欢迎页记录上次选的模型和强度」):localStorage 即时层挂载读回
+  // 模型/思考强度持久(「欢迎页记录上次选的模型和强度」):localStorage 即时层挂载读回
   const { selModel, setSelModel, selEffort, setSelEffort } = useWelcomePersistedModel(modelChoices);
   const currentRaw = selModel ?? defaultModel;
   const currentModelChoice = currentChoiceOf(modelChoices, currentRaw) ?? (currentRaw === undefined ? modelChoices[0] : undefined);
@@ -125,7 +125,7 @@ export function WelcomeComposer({
   const [filePal, setFilePal] = useState<{ query: string; from: number } | null>(null);
   const { files: filePalFiles, refresh: refreshFilePalFiles } = useWelcomeFiles(conn, picked);
   const [filePalActive, setFilePalActive] = useState(0);
-  /** $/# 引用面板(2026-11-05 用户裁定:欢迎页与会话页同构)——触发态+catalog 装载(useRefCatalog
+  /** $/# 引用面板(欢迎页与会话页同构)——触发态+catalog 装载(useRefCatalog
    *  单点,D85;欢迎页无会话即无实时段,conn 桩缺 agentsView/teamsView=装载器缺席面板照开仅
    *  无项;按名注册表/跳转接线全局单主归 Chat) */
   const [refPal, setRefPal] = useState<RefPal | null>(null);
@@ -143,7 +143,7 @@ export function WelcomeComposer({
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, []);
   const goalRef = useRef<HTMLTextAreaElement | null>(null);
-  /** 语音输入(2026-12-05):听写文以起听光标为锚合成进 goal;默认(空草稿)声纹麦占位发送钮;
+  /** 语音输入:听写文以起听光标为锚合成进 goal;默认(空草稿)声纹麦占位发送钮;
       桌面壳=录音→daemon 转写引擎(conn 注入,WelcomeComposerConn 可选 transcribeAudio) */
   const voice = useVoiceInput({ input: goal, setValue: setGoal, inputRef: goalRef, conn });
   /** 草稿有内容(正文或附图):语音钮让位发送钮的判定单点(与发送禁用口径同源) */
@@ -153,7 +153,7 @@ export function WelcomeComposer({
   const guards = useWelcomeTokenGuards(goal, goalRef, setGoal);
 
 
-  // 模型清单/缺省模型(2026-12-06 用户报障「新加的模型不在模型列表」):挂载拉取 + config-changed
+  // 模型清单/缺省模型(「新加的模型不在模型列表」):挂载拉取 + config-changed
   // settings/providers 帧重拉——曾只挂载快照一次,设置页加模型后欢迎页菜单滞留旧清单(daemon 侧
   // refreshModelLayer 热载的是共享切换器,补 GUI 重拉信号即闭环;会话内 pill 同款机制 use-chat-session-info)
   const cfgTicks = useConfigChanged(conn);
@@ -176,7 +176,7 @@ export function WelcomeComposer({
   // 首次点输入框/保存即卸载弹层连带弹窗,改名静默丢,review Critical-1 修复)。全屏弹窗点外照收
   // =旧口径不变
   usePopOutsideClose(projOpen, '.proj-pop, .sx-session-row-pop, .sx-editor-modal-backdrop', '.choose-project-bar', () => setProjOpen(false));
-  // + 面板外点收(面板内点与 + 钮自持);2026-10-31 用户裁定:主动点开 + 即拉最新技能清单(5s 节流在 fetch 侧)
+  // + 面板外点收(面板内点与 + 钮自持); 主动点开 + 即拉最新技能清单(5s 节流在 fetch 侧)
   usePopOutsideClose(plusOpen, '.sx-plus-panel', '.composer-plus-btn', () => setPlusOpen(false));
   useEffect(() => {
     if (!plusOpen) return;
@@ -192,7 +192,7 @@ export function WelcomeComposer({
     const nm = baseName(picked);
     return nm === 'default' || nm.startsWith('sunshinex-default');
   })();
-  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
+  /** 选中条统一样式(「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
    *  「全局 · 分隔改一主一副:项目主信息+设备定位信息(小一点暗一点)」):未选=选择项目(Folder),
    *  默认锚=默认工作区(Monitor),实体项目=项目名 · 设备段——项目名=别名优先回 basename(主段在前,
    *  TwoPartLabel 拆段显形;与侧栏 wsName/ProjectSelect projectRowLabel 同口径)。图标随选中分流
@@ -207,7 +207,7 @@ export function WelcomeComposer({
     : isDefaultPicked
       ? t('Default workspace', '默认工作区')
       : `${pickedAlias !== '' ? pickedAlias : baseName(picked)} · ${pillDeviceLabel(picked, pickedRow, t)}`;
-  // 选择持久化+分支恢复单次闸(2026-11-12/13 用户裁定,细节见 use-welcome-persisted)
+  // 选择持久化+分支恢复单次闸(细节见 use-welcome-persisted)
   useWelcomePersistedPicks({ picked, selectedBranch, isolate, gitBr, setSelBranch });
   /** 发送编排域(展开单点/发送门/doSend/切换确认链+本域八态)收口 use-welcome-send(D73 批八) */
   const {
@@ -220,7 +220,7 @@ export function WelcomeComposer({
     isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef,
     filePalFiles, onOpened,
   });
-  /** 选项条窄宽隐现(2026-11-12 用户裁定「过窄自动隐现工作区/分支名,不换行不超视口」):
+  /** 选项条窄宽隐现(「过窄自动隐现工作区/分支名,不换行不超视口」):
    *  名字 span 溢出打 data-cut=右缘 14px 渐隐(同页签隐现口径);条级不打点不裁剪——分支弹层
    *  向上伸出条外,条级 overflow 会连弹层一起截(227abef6 首版撤回根因)。ResizeObserver 盯条
    *  随宽重算,选中/项目名变更随内容重算 */
@@ -242,7 +242,7 @@ export function WelcomeComposer({
               setProjOpen((v) => !v);
             }}
           >
-            {/* 图标随选中分流(2026-12-07 用户裁定):未选 Folder/默认锚+本地 Monitor/远程 Cloud */}
+            {/* 图标随选中分流:未选 Folder/默认锚+本地 Monitor/远程 Cloud */}
             {picked === '' ? (
               <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
             ) : pickedRemote ? (
@@ -278,7 +278,7 @@ export function WelcomeComposer({
               )}
             </div>
           )}
-          {/* 工作区隔离 pill(2026-11-10,git 项目才显;Task 14:远程 root 不渲染——worktree
+          {/* 工作区隔离 pill(git 项目才显;Task 14:远程 root 不渲染——worktree
               签出在远程工作区被 harness 显式拒,双保险前端隐藏):武装态高亮;首开弹益处/代价说明框 */}
           {!pickedRemote && gitBr !== null && gitBr.current !== '' && (
             <button
@@ -295,7 +295,7 @@ export function WelcomeComposer({
           )}
         </div>
         {/* 发送前切换确认(全局 portal):branchDiffStat 代价面;脏树=提交信息框+±数量;
-            确认=confirmSwitchSend 直进 doSend(2026-11-16 回环根修,不再指回 send 重开弹窗) */}
+            确认=confirmSwitchSend 直进 doSend(回环根修,不再指回 send 重开弹窗) */}
         {switchPending !== null && (
           <WelcomeSwitchDialog
             pending={switchPending}
@@ -345,7 +345,7 @@ export function WelcomeComposer({
             }}
           />
         )}
-        {/* 全局弹窗(2026-11-10 用户裁定「弹窗是全局的」):portal 到 body——composer 祖先带定位上下文,
+        {/* 全局弹窗(「弹窗是全局的」):portal 到 body——composer 祖先带定位上下文,
             内联 modal-overlay 的 fixed 会被困住落底部 */}
         {isoOpen && <WelcomeIsoDialog onConfirm={() => { setIsolate(true); setIsoOpen(false); }} onClose={() => setIsoOpen(false)} />}
         {projOpen && (
@@ -382,7 +382,7 @@ export function WelcomeComposer({
           />
         )}
         {/* 输入卡 = 会话中同一份 ComposerCard(唯一差异:欢迎页在卡外多项目选择条)。
-            highlight 第5参 composer=true(2026-11-06 用户实测「光标越来越多偏」根修):漏传=
+            highlight 第5参 composer=true(「光标越来越多偏」根修):漏传=
             高亮层走气泡分支(无定界符/占位区,芯片 56px)而 textarea 原文=全 token(79.8px),
             每枚恒差 23.8px——层与原文位置的隔阂即「光标越来越飞,越多偏越多」 */}
         <ComposerCard
@@ -403,7 +403,7 @@ export function WelcomeComposer({
             insertRefToken(rel, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: pickRelRef.current });
           }}
           onDropPaths={(paths) => {
-            // 外部拖拽(2026-11-14 资源管理器拖文件/文件夹):绝对路径归一 @短写(picked 根下相对化),同内部拖入语言
+            // 外部拖拽(资源管理器拖文件/文件夹):绝对路径归一 @短写(picked 根下相对化),同内部拖入语言
             for (const { base, ledger } of dropRefsOf(paths, picked)) {
               insertRefBase(base, ledger, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: pickRelRef.current });
             }
@@ -429,7 +429,7 @@ export function WelcomeComposer({
               setRefPal(null); // 面板互斥(与 Chat 同款)
               refreshFilePalFiles();
             } else if (rt !== null) {
-              // $/# 引用面板触发(2026-11-05 用户裁定:欢迎页与会话页同构)——锚符号+空 query 起手
+              // $/# 引用面板触发(欢迎页与会话页同构)——锚符号+空 query 起手
               setRefPal(rt);
               setRefActive(0);
               loadRefEntries();
@@ -497,7 +497,7 @@ export function WelcomeComposer({
             } else if (filePal !== null) {
               setFilePal(null);
             }
-            // $/# 引用面板键分支(2026-11-05;先于 @/命令面板——同 Chat 链序):↑↓ 单域循环、
+            // $/# 引用面板键分支(先于 @/命令面板——同 Chat 链序):↑↓ 单域循环、
             // Esc 收、Enter 插入;锚符号已被改写=面板不拦键
             const effRefTok = refTokenAt(goal, caret);
             const effRefPal = effRefTok ?? refPal;
@@ -520,7 +520,7 @@ export function WelcomeComposer({
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && refItems.length > 0) {
                 e.preventDefault();
                 const item = refItems[Math.min(refActive, refItems.length - 1)];
-                // 键盘路同一份插入件(insertRefPick,D85:分隔守卫/名称显形随单点;名称显形=2026-11-20
+                // 键盘路同一份插入件(insertRefPick,D85:分隔守卫/名称显形随单点;名称显形=
                 // 用户裁定,发送期 expandedGoal 按目录还原 id;pinTo=已焦点 textarea,焦点 no-op 钉光标)
                 insertRefPick(setGoal, {
                   sym: item.sym,
@@ -554,7 +554,7 @@ export function WelcomeComposer({
               }
             }
             // G14.213 欢迎页 / 命令+技能面板(与会话内同构):行首 /token → 命令+技能,行中 → 仅
-            // 技能池(2026-11-05 用户二次裁定);↑↓ 选择、Enter/Tab 补全 `/cmd `(执行发生在会话
+            // 技能池;↑↓ 选择、Enter/Tab 补全 `/cmd `(执行发生在会话
             // 建立后:pendingGoal 经 submitText 命令门控),Esc 本次收起;无匹配=面板不开
             const slashTok = slashTokenAt(goal, caret);
             const slashItems = slashItemsAt(goal, caret); // 与渲染期 welcomeSlashItems 同派生单点
@@ -574,7 +574,7 @@ export function WelcomeComposer({
                 e.preventDefault();
                 const item = slashItems[Math.min(welcomeCmdActive, slashItems.length - 1)];
                 if (item !== undefined) {
-                  // 2026-12-10 协议统一：命令/技能落实体 chip（命令发送后由 daemon 拦截执行）
+                  //  协议统一：命令/技能落实体 chip（命令发送后由 daemon 拦截执行）
                   insertEntityPick(skillEntityRef(item), {
                     atFrom: slashTok.from,
                     queryLen: Math.max(0, caret - slashTok.from - 1),
@@ -709,7 +709,7 @@ export function WelcomeComposer({
                 data-tip={selModel ?? defaultModel ?? modelChoices[0]?.id ?? undefined}
                 onClick={() => setModelOpen((v) => !v)}
               >
-                {/* 2026-10-29 用户裁定:默认兜底显示当前(首个)provider 的第一个 model——不再笼统「默认模型」 */}
+                {/*  默认兜底显示当前(首个)provider 的第一个 model——不再笼统「默认模型」 */}
                 {currentModelLabel}
                 <EffortChip effort={selEffort ?? 'medium'} />
                 <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -728,7 +728,7 @@ export function WelcomeComposer({
                 />
               )}
               </div>
-              {/* 语音输入(2026-12-05 三轮):不可用不渲染;solo(空草稿独占发送槽位)白底同 .send
+              {/* 语音输入(三轮):不可用不渲染;solo(空草稿独占发送槽位)白底同 .send
                   形,落字后无底从属位恒在发送钮左侧(写到一半随时续说);busy(建会话在途)只留发送钮 */}
               {!busy && voice.supported && (
                 <div className="sx-voice-anchor">
@@ -751,7 +751,7 @@ export function WelcomeComposer({
                 className="send"
                 aria-label="send"
                 data-tip={`${t('Send', '发送')} · Enter`}
-                // 弹窗在场(含代价面统计中)禁用:2026-11-16 实测「加载期间没有禁用发送按钮」
+                // 弹窗在场(含代价面统计中)禁用: 实测「加载期间没有禁用发送按钮」
                 disabled={opening || busy || switchPending !== null || (goal.trim() === '' && images.length === 0) || picked === ''}
                 onClick={() => send()}
               >

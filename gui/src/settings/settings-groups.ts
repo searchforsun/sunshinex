@@ -1,5 +1,5 @@
 /**
- * 设置导航分组数据(2026-11-21 从 SettingsShell 抽出):壳层与全局搜索索引共用同一份
+ * 设置导航分组数据(从 SettingsShell 抽出):壳层与全局搜索索引共用同一份
  * 面板清单/标题——settings-search 不再反向 import 组件模块,消除循环依赖。
  */
 export interface SettingsGroupDef {
@@ -17,7 +17,7 @@ export const SETTINGS_GROUPS: ReadonlyArray<SettingsGroupDef> = [
       // 远程主机(remote-workspace-ssh T13,spec §9;Codex Settings → Connections 同位):
       // 主机档案管理面(RemoteHostsPane)——机器级全局档,基础组恒显
       { id: 'remote', title: { en: 'Remote hosts', zh: '远程主机' } },
-      // 通道项撤除(反馈轮 2026-11-30「通道移到远程控制处」):通道管理面整体迁远程访问弹窗右列
+      // 通道项撤除(「通道移到远程控制处」):通道管理面整体迁远程访问弹窗右列
       // (MobileExposeDialog 嵌 ChannelsPane 原件)——设置壳不再设入口
       { id: 'storage', title: { en: 'Storage', zh: '存储' } },
       { id: 'shortcuts', title: { en: 'Shortcuts', zh: '快捷键' } },
@@ -31,7 +31,7 @@ export const SETTINGS_GROUPS: ReadonlyArray<SettingsGroupDef> = [
       { id: 'memory', title: { en: 'Memory', zh: '记忆' } },
       { id: 'kb', title: { en: 'Knowledge & search', zh: '知识库与搜索' } },
       { id: 'global-rules', title: { en: 'Global norms', zh: '全局规范' } },
-      // 提示词策略（2026-12-14 动态提示词槽位 spec §7 裁定 9,PromptsPane）——四槽覆盖编辑
+      // 提示词策略（动态提示词槽位 spec §7 裁定 9,PromptsPane）——四槽覆盖编辑
       // （记忆提取/记忆整理/技能沉淀/压缩摘要）,紧随全局规范（同为「改系统怎么干活」的策略面）
       { id: 'prompts', title: { en: 'Prompt policies', zh: '提示词策略' } },
     ],

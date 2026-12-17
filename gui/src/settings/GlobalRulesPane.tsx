@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { useRawEditor } from '../use-raw-editor';
 
 /**
- * 全局规范面板（2026-11-05 用户裁定，编码分组）——**形态对标「高级」raw 面**（sx-raw-card 卡、
+ * 全局规范面板（编码分组）——**形态对标「高级」raw 面**（sx-raw-card 卡、
  * sx-raw-editor 自增长编辑器 ≥320、sx-save-bar 保存、sx-toast 3s 自隐），零冗余说明文字。
  * 数据面：GET/PUT /settings/agents-doc 读写全局 AGENTS.md（跨工作区个人标准，对标
  * ~/.claude/CLAUDE.md；路径/读/写单点在 harness/context/loader.ts，PUT 原子写）。
@@ -42,7 +42,7 @@ export function GlobalRulesPane({ conn, refreshTick }: GlobalRulesPaneProps): JS
       <h2>{t('Global norms (AGENTS.md)', '全局规范(AGENTS.md)')}</h2>
       <div className="sx-card sx-raw-card">
         <div className="sx-raw-controls">
-          {/* 前缀图标(2026-12-15 用户裁定):RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
+          {/* 前缀图标:RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
           <button type="button" className="sx-add-button sx-create-in-chat" onClick={ed.readNow}>
             <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" style={ed.reading ? { animation: 'sx-spin 1s linear infinite' } : undefined} />
             {t('Reload', '重新读取')}

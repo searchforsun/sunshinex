@@ -29,9 +29,9 @@ export function canWriteInScope(myScope: SettingsScope, root: string, source: 'p
 
 /** 资源页工具栏三件套单点（ScopeSelect 目标选择器+SearchBar+新增钮；Plugins 无新增入口
  *  =onNew 缺省不渲染钮）。onCreateInChat
- *  在场=追加「在会话中创建」钮（2026-12-01，参考定时任务同款入口：退设置层回欢迎页预填示例
+ *  在场=追加「在会话中创建」钮（参考定时任务同款入口：退设置层回欢迎页预填示例
  *  提示词，默认全局作用域；App 侧收口，本件只渲染）。createLabel 覆写钮文案（PromptsPane
- *  用「在会话中定制」——2026-12-15 用户裁定与 MCP 页同布局，语义沿本面既有措辞）。 */
+ *  用「在会话中定制」—— 与 MCP 页同布局，语义沿本面既有措辞）。 */
 export function ResourceToolbar({ root, myScope, onScopeChange, query, onQueryChange, searchPlaceholder, onNew, newLabel, onCreateInChat, createLabel, scopeConn }: {
   /** 壳下发 targetRoot（ScopeSelect 值与缺省选项面共源） */
   readonly root: string;
@@ -48,13 +48,13 @@ export function ResourceToolbar({ root, myScope, onScopeChange, query, onQueryCh
   readonly onCreateInChat?: () => void;
   /** 在会话中钮文案（缺省「在会话中创建」；aria-label 同文） */
   readonly createLabel?: string;
-  /** 作用域选择器连接面（B-P2 选择器统一,2026-12-16 用户裁定「复用工作区项目下拉」）：行数据源
+  /** 作用域选择器连接面（B-P2 选择器统一, 「复用工作区项目下拉」）：行数据源
    *  + 行 ⋯ 编辑族 + 添加弹窗面——pane 整只 conn 实传（结构子集满足,实运行时=Connection 全形） */
   readonly scopeConn?: object;
 }): JSX.Element {
   return (
     <div className="sx-res-toolbar">
-      {/* 作用域选择器 v2(2026-12-16 用户裁定「复用工作区项目下拉」):ProjectSelect 完整弹层——
+      {/* 作用域选择器 v2(「复用工作区项目下拉」):ProjectSelect 完整弹层——
           行图标/筛选/⋯编辑/添加工作区项目入口/远程项目;root='' = 全局(Globe 合成行) */}
       <ScopeSelect root={myScope === 'project' ? root : ''} onChange={(v) => onScopeChange?.(v)} conn={scopeConn as ScopeSelectConn | undefined} />
       <SearchBar value={query} onChange={onQueryChange} placeholder={searchPlaceholder} />

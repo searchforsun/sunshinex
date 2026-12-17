@@ -57,7 +57,7 @@ import type { RestorePlan, RewindResult, RewindTarget } from './connection-types
 import type { SessionEvent } from '../../src/types';
 import type { ConnectionState } from './connection-types';
 
-/** 通道面视图类型（2026-11-21 channels Task 11）：形状镜像 serve 侧 channels/model.ts 实裁
+/** 通道面视图类型（channels Task 11）：形状镜像 serve 侧 channels/model.ts 实裁
  *  （GUI 不 import serve 层——house 规矩，本地声明；SessionRow 复用 connection-types 既有行形）。
  *  ChannelConfigMsg=PUT /settings/channels 写面入参行（parseChannelsKey 归一形）、
  *  ChannelHealthRowMsg=GET /channels 健康快照行、ChannelBindingMsg=GET /channels/bindings 绑定行
@@ -71,7 +71,7 @@ export interface ChannelPermissionRowMsg {
   fallback: string;
 }
 
-/** 飞书快速创建 begin 应答（2026-11-29;镜像 serve channels/quickcreate.ts QuickCreateBegin） */
+/** 飞书快速创建 begin 应答（镜像 serve channels/quickcreate.ts QuickCreateBegin） */
 export interface QuickCreateBeginMsg {
   deviceCode: string;
   userCode: string;
@@ -92,22 +92,22 @@ export interface ChannelConfigMsg {
   id: string;
   platform: 'feishu' | 'dingtalk' | 'wecom' | 'telegram' | 'mock';
   enabled: boolean;
-  /** 应用名称（2026-11-22 spec §8 终形态）：用户自定义展示名，1..80 trim；缺席=UI 回退平台名
+  /** 应用名称（spec §8 终形态）：用户自定义展示名，1..80 trim；缺席=UI 回退平台名
    *  （镜像 serve/channels/model.ts ChannelConfig.name——parseChannelsKey 宽容口径：坏值 warning 跳字段） */
   name?: string;
-  /** 通道密钥（2026-11-22 内联裁定推翻 D6）：随条目存放、GET 可回显（密钥框显隐切换） */
+  /** 通道密钥（内联裁定推翻 D6）：随条目存放、GET 可回显（密钥框显隐切换） */
   secret?: string;
   root: string;
   mode: 'read-only' | 'acceptEdits' | 'full-access';
   model?: string;
   ident?: Record<string, string>;
-  /** 开放的聊天命令（2026-11-22 用户裁定「聊天命令配置化,下拉多选」）：子集出自
+  /** 开放的聊天命令（「聊天命令配置化,下拉多选」）：子集出自
    *  CHANNEL_COMMANDS 目录；缺席=全部开放（镜像 serve/channels/model.ts ChannelConfig.commands） */
   commands?: string[];
-  /** 思考强度（2026-11-23 用户裁定「可以选择默认的模型和强度」）：EFFORT_ORDER 子集；
+  /** 思考强度（「可以选择默认的模型和强度」）：EFFORT_ORDER 子集；
    *  缺席=跟随全局默认（镜像 serve/channels/model.ts ChannelConfig.effort） */
   effort?: string;
-  /** 会话模式（2026-11-24 用户裁定「普通会话还是 Sunx」）：'sunx'=各聊天建 Sunx 编排会话;
+  /** 会话模式（「普通会话还是 Sunx」）：'sunx'=各聊天建 Sunx 编排会话;
    *  缺席=普通会话（镜像 serve/channels/model.ts ChannelConfig.sessionKind） */
   sessionKind?: 'sunx';
   /** Sunx 品性原文（sessionKind==='sunx' 消费;/new 仅品性复用）：逐字保存（镜像 charter） */
@@ -125,7 +125,7 @@ export interface ChannelBindingMsg {
   /** 聊天形态(单聊/群聊,Task 13 信息条只读面):可选防旧 daemon——wire 暂未透出时信息条
    *  只示聊天 id 不示单聊群聊标(GUI 无平台无关推导法,如实缺省) */
   chatKind?: 'direct' | 'group';
-  /** 聊天名称(2026-11-21 定时目标选择器消费):daemon 绑定档透出,缺席回落 chatId */
+  /** 聊天名称(定时目标选择器消费):daemon 绑定档透出,缺席回落 chatId */
   chatTitle?: string;
   updatedAt: number;
 }
@@ -135,10 +135,10 @@ export interface Connection {
   workspaces(): Promise<WorkspaceRow[]>;
   /** GET /sessions?root=：工作区会话（journal）列表（T2） */
   sessionsOf(root: string): Promise<SessionRow[]>;
-  /** GET /sunx/sessions（2026-11-15 sunx P3 Task 3 数据源改向）：sunx 域容器全域枚举——
+  /** GET /sunx/sessions（sunx P3 Task 3 数据源改向）：sunx 域容器全域枚举——
    *  SUNX 组/总览页数据源单点（kind 恒 'sunx'，行附 liveSessionId/awaiting/status 标注） */
   sunxSessions(): Promise<SessionRow[]>;
-  /** 群组面（2026-11-26 群组规格 §4.1）：群列表（含默认群/成员数/lastMessageAt）/CRUD/详情/
+  /** 群组面（群组规格 §4.1）：群列表（含默认群/成员数/lastMessageAt）/CRUD/详情/
    *  房间读取（seq 游标）/查询/群主发送/换群 */
   sunxGroups(): Promise<SunxGroupRow[]>;
   createSunxGroup(name: string): Promise<{ ok: true; group: SunxGroupRow }>;
@@ -149,7 +149,7 @@ export interface Connection {
   sunxGroupSearch(id: string, q: string, limit?: number): Promise<{ results: SunxGroupSearchHit[] }>;
   sunxGroupSend(id: string, body: SunxGroupSendBody): Promise<SunxGroupSendResp>;
   setSessionGroup(id: string, groupId: string): Promise<{ ok: true; groupId: string }>;
-  /** 定时任务面（2026-11-20 scheduled-tasks Task 7）：daemon /schedules* 端点全声明——
+  /** 定时任务面（scheduled-tasks Task 7）：daemon /schedules* 端点全声明——
    *  GET 清单 / POST 创建 / PUT 更新 / DELETE 删除 / POST run 立即运行 / POST enabled 启停 /
    *  GET runs 运行史（limit 可选）/ POST preview 预览 next 时刻。写面 body=ScheduleDraft 直发 */
   schedules(): Promise<SchedulesView>;
@@ -160,11 +160,11 @@ export interface Connection {
   setScheduleEnabled(id: string, enabled: boolean): Promise<ScheduleJobView>;
   scheduleRuns(id: string, limit?: number): Promise<{ runs: ScheduleRunView[] }>;
   previewSchedule(body: { recurrence: ScheduleRecurrence; startAt: number; until?: number }): Promise<{ next: number[] }>;
-  /** 通道面（2026-11-21 channels Task 11）：daemon /channels* 运维面 + /settings/channels 配置写面
+  /** 通道面（channels Task 11）：daemon /channels* 运维面 + /settings/channels 配置写面
    *  全封装——健康快照 / 配置整键写（daemon 写盘后 engine.applyConfigs 热生效）/ dry-run 测试 /
    *  绑定档读·解除 / 通道域会话枚举（Task 12 ChannelsPane 与 Task 13 侧栏「通道」组数据源） */
   channelsView(): Promise<{ channels: ChannelHealthRowMsg[] }>;
-  /** GET /settings/channels（2026-11-21 channels Task 12 修复波补缺）：全局档 channels 配置读面
+  /** GET /settings/channels（channels Task 12 修复波补缺）：全局档 channels 配置读面
    *  （serve handleChannelsGet 实装 {channels,warnings}——Task 11 方法清单漏列,上游裁定补缺）；
    *  ChannelsPane 编辑已有通道的草稿回填数据源（无此读面时细粒度字段 root/mode/allow 读不回） */
   settingsChannels(): Promise<{ channels: ChannelConfigMsg[]; warnings: string[] }>;
@@ -177,11 +177,11 @@ export interface Connection {
    *  not-found/secret-missing/ident-invalid/connect-failed/start-failed，D111：GUI 按码映射文案
    *  免 daemon 文案子串耦合），成功 {ok:true,botId} */
   testChannel(id: string): Promise<{ ok: boolean; botId?: string; error?: string; code?: string }>;
-  /** GET /channels/:id/permissions（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗
+  /** GET /channels/:id/permissions（「创建通道时主动检测缺少哪些权限,给弹窗
    *  说明,哪些必须/哪些可选,缺失时兜底显示什么」）：dry-run 独立实例探测；rows 平台无关口径
    *  （granted null=无法在空聊天态探测，需自行确认） */
   channelPermissions(id: string): Promise<{ ok: boolean; rows: ChannelPermissionRowMsg[]; error?: string }>;
-  /** POST /channels/quick-create/begin（2026-11-29 用户裁定「扫码创建应用,预置好权限,通过后
+  /** POST /channels/quick-create/begin（「扫码创建应用,预置好权限,通过后
    *  直接使用,默认快速创建」）：飞书智能体应用注册 Device Flow ①——daemon 无状态中继;
    *  verifyUrl=验证页完整链接（GUI 渲染二维码）;expiresInSeconds=轮询预算;intervalSeconds=轮询节奏 */
   quickCreateBegin(): Promise<QuickCreateBeginMsg>;
@@ -193,13 +193,13 @@ export interface Connection {
   /** DELETE /channels/bindings/:key：解除绑定（journal 留盘；缺失 404 非幂等，写面从严）——
    *  key=`channelId:chatId` 绑定键，恒 encodeURIComponent（chatId 可含 ':' 等保留字） */
   /** GET /models：全局模型清单（daemon ModelSwitcher choices；单模型装配=空列）——
-   *  通道弹窗「默认模型」下拉数据源（2026-11-23 用户裁定） */
+   *  通道弹窗「默认模型」下拉数据源 */
   models(): Promise<{ choices: Array<{ id: string; model: string; displayName?: string }> }>;
   deleteChannelBinding(key: string): Promise<{ ok: true }>;
-  /** DELETE /channels/:id（2026-11-23 用户裁定「删除弹窗确认,真正的删除各种配置和目录」）：
+  /** DELETE /channels/:id（「删除弹窗确认,真正的删除各种配置和目录」）：
    *  通道真删除——settings 条目移除+绑定解绑+在座释放+聊天域目录(im-<slug>-*)真删 */
   deleteChannel(id: string): Promise<{ ok: true; removedSessionIds?: string[] }>;
-  /** PUT /channels/bindings/:key body {rootOverride?: string|null}（2026-11-21 channels Task 13
+  /** PUT /channels/bindings/:key body {rootOverride?: string|null}（channels Task 13
    *  聊天信息条「绑定工作区切换」写面）：绑定不存在 404、空串/非串 400（写面从严）；null/缺席=
    *  清除、非空字符串=设置（trim 归一）——每次 PUT 完全决定 rootOverride 态；生效语义=下次
    *  /new（或解绑重聊），当前会话不动（spec §9.3） */
@@ -235,7 +235,7 @@ export interface Connection {
   /** GET /sessions/recent：跨工作区扁平最近会话（G10-C2 侧栏 Recents 区） */
   recentSessions(): Promise<Array<SessionRow & { root: string; slug: string }>>;
   /** GET /session/:id/model：模型 pill 数据源(G10-C4;choices 空=不可切;无缺省标记位——
-   *  2026-10-28 spec §15 T11:providers 列表唯一事实源,服务端恒切 choices[0],契约面随服务端收窄) */
+   *  spec §15 T11:providers 列表唯一事实源,服务端恒切 choices[0],契约面随服务端收窄) */
   sessionModel(id: string): Promise<{ current?: string; choices: Array<{ id: string; model: string; displayName?: string; baseUrl: string; effort?: string; contextWindow?: number; supportsImages?: boolean }> }>;
   /** 模型总结会话标题(G10-C7):text=首条用户消息;daemon 一次 chat 调用回 ≤20 字标题(503=模型未接线) */
   sessionTitle(id: string, text: string): Promise<{ title: string }>;
@@ -256,18 +256,18 @@ export interface Connection {
    *  ssh:// URI 档);同名幂等返回既有行。注意注册面(path/remote 分支)daemon **不收 name**
    *  (公共项目组件 Task B1 核证)——显示名别名走下方 renameWorkspace 补链 */
   createWorkspace(body: { name?: string; path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
-  /** 工作区显示名别名(2026-12-06 项目显示名别名面,POST /workspaces/rename {slug,name}):
+  /** 工作区显示名别名(项目显示名别名面,POST /workspaces/rename {slug,name}):
    *  name trim(空串=清除别名)/超长 60 码元/控制符服务端 400 中文兜底;成功广播 workspaces 帧 */
   renameWorkspace(slug: string, name: string): Promise<{ ok: true }>;
-  /** 移除工作区(2026-10-23):slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回。
-   *  2026-12-08 用户裁定「移除项目弹窗二选」:deleteSessions=true 连带清会话档(可重加但会话
+  /** 移除工作区:slug 入隐藏档——仅摘出侧栏,数据保留;重新 create 即原地加回。
+   *  「移除项目弹窗二选」:deleteSessions=true 连带清会话档(可重加但会话
    *  数据已清),缺省=仅移除 */
   hideWorkspace(slug: string, deleteSessions?: boolean): Promise<void>;
-  /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
+  /** 项目引用面(「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
    *  sessions=count+items(标题+更新时刻,弱标题如「1」靠时刻分辨),channels=配置指向该 root
    *  的通道名 */
   workspaceRefs(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>;
-  /** 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」):
+  /** 项目注销(「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」):
    *  删 data 注册档(下拉选项消失,承载已清为前置) */
   deleteWorkspace(slug: string): Promise<{ ok: true }>;
   /** G14.69 原生选择定位:按标记文件全盘找所选目录绝对路径(超时/未找到 path:null) */
@@ -284,13 +284,13 @@ export interface Connection {
   frontSteer(id: string, seq: number): Promise<void>;
   /** POST /session/:id/steer/edit:队列条目内联改写(P5 spec §12.2) */
   editSteer(id: string, seq: number, text: string): Promise<void>;
-  /** POST /session/:id/rewind(2026-11-05 编辑重发/回到此轮):restoreFiles=同时回退文件;
+  /** POST /session/:id/rewind(编辑重发/回到此轮):restoreFiles=同时回退文件;
    *  成功后会话换到返回的 sessionId/journalId(换座同 fork) */
   rewindSession(id: string, target: RewindTarget, restoreFiles?: boolean): Promise<RewindResult>;
   forkSession(id: string, turn: number, side?: boolean): Promise<{ sessionId: string }>;
   /** GET /session/:id/anchors:任务轮锚点(rewind/fork 寻址) */
   sessionAnchors(id: string): Promise<Array<{ turn: number; text: string }>>;
-  /** GET /session/:id/restore-plan(2026-11-05 二次确认弹窗):回退点之后的文件改动清单(只读) */
+  /** GET /session/:id/restore-plan(二次确认弹窗):回退点之后的文件改动清单(只读) */
   restorePlan(id: string, target: RewindTarget): Promise<RestorePlan>;
   /** POST /memory/rm:记忆删除(G10-C1d) */
   removeMemory(root: string, slugs: string[]): Promise<{ removed: string[]; failed: Array<{ slug: string; error: string }> }>;
@@ -300,7 +300,7 @@ export interface Connection {
   /** argless/freeText=无参/自由文本命令分类（D125 参数合法性单点下发）——旧 daemon 缺字段
    *  (shortcut: 旧 daemon 退役后转必选),缺省=GUI 门控宽松降级,真实合法性仍由 daemon 提交面强制 */
   commands(): Promise<{ commands: string[]; descriptions: Record<string, string>; supported: string[]; argless?: string[]; freeText?: string[] }>;
-  /** 辅助对话清单(2026-10-31 用户裁定「辅助对话持久化+编号页签」):主会话的 side 档;
+  /** 辅助对话清单(「辅助对话持久化+编号页签」):主会话的 side 档;
    *  sessionId=在座会话 id(daemon 重启后缺席,页签恢复仅限同 daemon 生命周期) */
   sessionSides(id: string): Promise<Array<{ journalId: string; sessionId?: string; title: string; updatedAt: number }>>;
   /** G14.99 工作区未提交变动面（Diff 标签数据源） */
@@ -309,11 +309,11 @@ export interface Connection {
   gitStatus(id: string): Promise<{ branch: string; map: Record<string, string> }>;
   /** G14.113 分支清单+切换(欢迎页分支选择弹窗;非 git 目录 branches 空) */
   gitBranches(root: string): Promise<{ current: string; branches: string[]; occupied?: Record<string, string> }>;
-  /** 新建分支不切换(2026-11-10 用户裁定「欢迎页创建分支只创建」) */
+  /** 新建分支不切换(「欢迎页创建分支只创建」) */
   gitBranchCreate(root: string, branch: string): Promise<void>;
-  /** 拉取远程分支到本地(2026-11-13 分支弹窗 fetch 按钮):fetch --all --prune+仅远程分支建本地跟踪分支 */
+  /** 拉取远程分支到本地(分支弹窗 fetch 按钮):fetch --all --prune+仅远程分支建本地跟踪分支 */
   gitFetchRemote(root: string): Promise<{ fetched: string[] }>;
-  /** 切换代价面(2026-11-10):numstat 汇总+未提交改动数;missing=目标分支不存在(新建面) */
+  /** 切换代价面:numstat 汇总+未提交改动数;missing=目标分支不存在(新建面) */
   branchDiffStat(root: string, branch: string): Promise<{ files: number; added: number; deleted: number; dirty: number; dirtyAdded: number; dirtyDeleted: number; missing: boolean }>;
   /** 切换/新建分支;未提交改动阻断时抛 code='DIRTY_TREE' 的 Error(前端弹「提交并切换」确认) */
   gitCheckout(root: string, branch: string, create?: boolean): Promise<void>;
@@ -322,7 +322,7 @@ export interface Connection {
   /** G14.121 工作区文件索引(@ 面板数据源):posix 相对路径+mtime,倒序=最近改动优先;
    *  dirs=尾斜杠目录清单(@面板滤出文件夹/目录引用面;旧 daemon 无此字段 → undefined) */
   workspaceFiles(root: string): Promise<{ files: Array<{ path: string; mtime: number }>; dirs?: string[] }>;
-  /** 2026-10-25 Web 标签页名/站标(daemon 服务端代取——iframe 跨域拒访):title 空串=解析不出
+  /** Web 标签页名/站标(daemon 服务端代取——iframe 跨域拒访):title 空串=解析不出
    *  (GUI 退 host);icon 空串=无站标声明(退地球图标)。尽力而为展示面,失败不报错 */
   fetchWebMeta(url: string): Promise<{ title: string; icon: string }>;
   /** G14.2xx GUI 面私有态存取(标签页等,按会话键;daemon 落 <slug>/gui/sessions/<id>.json) */
@@ -331,11 +331,11 @@ export interface Connection {
   /** G14.2xx 应用级指针档(恢复现场入口;<projectsRoot>/gui/ui-state.json:lastRoot/lastJournalId) */
   appGuiState(): Promise<{ state: unknown }>;
   saveAppGuiState(state: object): Promise<void>;
-  /** 置顶档(GET/PUT /app/pins;2026-10-21 GUI 专属会话置顶,机器级跨工作区)。kind=sunx 形态快照
+  /** 置顶档(GET/PUT /app/pins; GUI 专属会话置顶,机器级跨工作区)。kind=sunx 形态快照
    *  (sunx P2 Task 7 徽标透传;老钉缺省) */
   appPins(): Promise<{ pins: Array<{ id: string; root: string; title?: string; updatedAt?: number; kind?: string }> }>;
   saveAppPins(pins: Array<{ id: string; root: string; title?: string; updatedAt?: number; kind?: string }>): Promise<void>;
-  /** 已读档(GET/PUT /app/seen;2026-10-23 已读/未读态落底层,机器级 id→最近已读 updatedAt) */
+  /** 已读档(GET/PUT /app/seen; 已读/未读态落底层,机器级 id→最近已读 updatedAt) */
   appSeen(): Promise<{ seen: Record<string, number> }>;
   saveAppSeen(seen: Record<string, number>): Promise<void>;
   /** 预设外部打开应用安装态(GET /app/editors;只列实际存在的,explorer 恒在) */
@@ -355,7 +355,7 @@ export interface Connection {
   pushChanges(id: string): Promise<void>;
   /** G14.100 撤销单个变动文件(restore 回 HEAD/删除本轮新建) */
   restoreChange(id: string, path: string): Promise<void>;
-  /** 轮次 checkpoint(2026-11-10):冻结前像/后像 diff 内容 + staleness 闸门撤销 */
+  /** 轮次 checkpoint:冻结前像/后像 diff 内容 + staleness 闸门撤销 */
   turnDiff(id: string, run: number, path: string): Promise<{ path: string; oldContent?: string; newContent: string; truncated?: boolean; deleted?: boolean }>;
   turnRestore(id: string, run: number, paths: string[]): Promise<{ results: Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }> }>;
   /** GET /session/:id/context:上下文分段构成(G10-C6 面板) */
@@ -365,10 +365,10 @@ export interface Connection {
    *  必溢出,恢复唯一可靠入口)。cut=服务端读档时刻泵水位:在途缓冲帧按 seq>cut 重放,零丢帧零重复 */
   shadowEvents(id: string): Promise<{ events: SessionEvent[]; cut: number }>;
   /** GET /session/:id/tasks:后台任务账本行(G10-C6 面板)。本面保留 exec + 后台 spawn(subagent)
-   *  ——2026-11-02 用户裁定 spawn 行回归(停止=task_stop 打断线;行点击跳转录页);teammate 行仍滤
+   *  ——  spawn 行回归(停止=task_stop 打断线;行点击跳转录页);teammate 行仍滤
    *  (队卡/成员面专属)。本方法单点过滤(顶栏计数与后台任务页签共用)。行形 SessionTaskRow 单点 */
   sessionTasks(id: string): Promise<SessionTaskRow[]>;
-  /** POST /session/:id/tasks/stop {id: taskId}：后台任务停止（2026-11-02 用户裁定「暂停=复用
+  /** POST /session/:id/tasks/stop {id: taskId}：后台任务停止（「暂停=复用
    *  task_stop,撤恢复」）。task_stop 同语义（exec 杀进程树/subagent 打断线），终态 stopped 即
    *  task_wait 可见；404=会话/任务未知；幂等=已终态 200 */
   taskStop(id: string, taskId: string): Promise<void>;
@@ -381,14 +381,14 @@ export interface Connection {
   dirpicker(path?: string): Promise<DirPickerResp>;
   /** POST /session/new {root, mode?}:按 root 装配新会话（并置激活）→ {sessionId};mode 可选
    *  ('acceptEdits' 工作区编辑 / 缺省 'full-access')——缺省不发 body 字段(旧 daemon 兼容)。
-   *  第 5 参 opts（2026-11-15 sunx P1 Task 4）：kind/name/charter 透传 body——缺席时 body 与今日
+   *  第 5 参 opts（sunx P1 Task 4）：kind/name/charter 透传 body——缺席时 body 与今日
    *  逐字节相同（向后兼容锚）;kind='sunx'=编排会话（出生 meta 落 kind/title/charterRev:1）,
    *  name=自定义会话名（meta.title）,charter=品性原文。GUI 弹窗（Task 6）只消费本签名 */
   newSession(root: string, mode?: 'acceptEdits' | 'full-access', worktree?: boolean, branch?: string, opts?: { kind?: 'sunx'; name?: string; charter?: string; groupId?: string }): Promise<{ sessionId: string; worktree?: { name: string; path: string; branch: string } }>;
   /** POST /session/:id/attach {journalId}：恢复既有 journal 到该会话（并置激活） */
   /** attach:daemon 可能收编同 journal 在座会话(运行中刷新恢复)——返回**实际** sessionId(可能异于入参) */
   attach(sessionId: string, journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
-  /** POST /sunx/attach {journalId}（2026-11-15 sunx P3 Task 2 端点封装）：按 journalId 直开 sunx
+  /** POST /sunx/attach {journalId}（sunx P3 Task 2 端点封装）：按 journalId 直开 sunx
    *  域会话——daemon 侧自铸壳（kind='sunx'/dataDir=域）+attachSessionIn 全链（reCast/播种/重布防/
    *  恢复轮）。SUNX 组/总览页数据源切换消费本封装=Task 3 */
   attachSunx(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
@@ -402,14 +402,14 @@ export interface Connection {
   sessionSteer(id: string, text: string, images?: string[]): Promise<void>;
   /** POST /session/:id/interrupt：中止在跑 run（无在跑 409） */
   sessionInterrupt(id: string): Promise<void>;
-  /** 队列暂停（2026-11-23 用户裁定「中断同时暂停队列」）：置 daemon 暂停态,轮收束不自动发出 */
+  /** 队列暂停（「中断同时暂停队列」）：置 daemon 暂停态,轮收束不自动发出 */
   queuePause(id: string): Promise<void>;
   /** 队列恢复：解除暂停；idle 即按序自动发送待发条目（横幅「继续」按钮） */
   queueResume(id: string): Promise<void>;
   /** GET /session/:id/snapshot：会话全量快照；lastSeq 同源 seq 泵——本连接层以其抬高该会话
    *  过滤基线（种子替换投影后的迟到补发帧双应用防线） */
   sessionSnapshot(id: string, page?: { before?: number; limit?: number; tail?: number }, opts?: { bumpSeq?: boolean }): Promise<SnapshotResponse & { lastSeq: number }>;
-  /** 2026-10-26 三期 §4.5:按需全量观测(快照分页剥 full 后,工具行展开按 seq 单条拉) */
+  /** 三期 §4.5:按需全量观测(快照分页剥 full 后,工具行展开按 seq 单条拉) */
   fetchObservation(id: string, seq: number): Promise<{ seq: number; text?: string; full?: string }>;
   /** POST /approval/:pid {decision}（G4）：decision ∈ 'allow'|'always'|'deny'——回执寻址用帧
    *  顶层 pid（非 req.id）；未知/已决/kind 不符 pid 404（GUI 侧失败也移卡） */
@@ -425,22 +425,22 @@ export interface Connection {
   /** GET /session/:id/file?path=（G6 预览面）：path 相对会话 root 或绝对均可；403(越界)/404(不
    *  存在/目录)/415(二进制)以 HTTP 失败抛错（消息含 status）——Files 页错误态消费 */
   readFile(sessionId: string, path: string): Promise<FileResp>;
-  /** GET /session/:id/plans(2026-11-04 计划页签):数据目录计划书清单——name=文件首行计划名,
+  /** GET /session/:id/plans(计划页签):数据目录计划书清单——name=文件首行计划名,
    *  path=绝对路径(/session/:id/file 直开),mtime=末次生成时刻(ms,修订覆盖写即刷新);mtime 降序 */
   sessionPlans(sessionId: string): Promise<{ plans: Array<{ name: string; path: string; mtime: number }> }>;
 
-  /** GET /app/file?root=&path=（2026-10-27 欢迎页全局草稿）:无会话文件读,信任域=注册工作区根+数据目录 */
+  /** GET /app/file?root=&path=（欢迎页全局草稿）:无会话文件读,信任域=注册工作区根+数据目录 */
   appFile(root: string, filePath: string, scope?: 'data'): Promise<FileResp>;
   /** GET /session/:id/diff?callId=（G7 diff 面）：write 调用双内容（见 DiffResp）；404（无快照/
    *  callId 无帧/会话）以 HTTP 失败抛错——Chat write 展开退单列现内容的判据 */
   fetchDiff(sessionId: string, callId: string, path?: string): Promise<DiffResp>;
-  /** POST /session/:id/delete(2026-10-21 受控删除):须先归档(未归档 409);真清会话档全家 */
+  /** POST /session/:id/delete(受控删除):须先归档(未归档 409);真清会话档全家 */
   deleteSession(id: string): Promise<void>;
   /** POST /session/:id/archive {archived}:归档/撤销(运行中照常受理,不停运行) */
   archiveSession(id: string, archived: boolean): Promise<void>;
   /** GET /sessions/archived:跨工作区归档列表(归档页数据源)。kind=sunx 形态透出(归档行徽标) */
   archivedSessions(): Promise<Array<{ id: string; slug: string; root: string; title?: string; updatedAt: number; archivedAt: number; liveSessionId?: string; awaiting?: boolean; kind?: string }>>;
-  /** GET /cache(2026-11-21 缓存清理):登记表逐类体积+保留期信息 */
+  /** GET /cache(缓存清理):登记表逐类体积+保留期信息 */
   cacheStatus(): Promise<CacheStatusResp>;
   /** POST /cache/clear {categories?}:受控清理——ids 缺省=daemon safe 全档(http-cache 归壳桥) */
   clearCache(categories?: string[]): Promise<CacheClearResp>;
@@ -451,7 +451,7 @@ export interface Connection {
   /** DELETE /session/:id/pty/:ptyId（G8b T3）：同步注销——kill 后新 WS 连入收 error
    *  'pty not found'（注销即失效，无宽限窗） */
   killPty(sessionId: string, ptyId: string): Promise<void>;
-  /** POST /app/pty（2026-10-27 欢迎页全局草稿）:无会话 pty 分配（root 直供 cwd,owner '@app'） */
+  /** POST /app/pty（欢迎页全局草稿）:无会话 pty 分配（root 直供 cwd,owner '@app'） */
   openPtyAt(root: string, cols?: number, rows?: number, prevPtyId?: string): Promise<{ ptyId: string }>;
   /** DELETE /app/pty/:ptyId:App 级 pty 回收 */
   killPtyAt(ptyId: string): Promise<void>;
@@ -465,7 +465,7 @@ export interface Connection {
   /** GET /session/:id/tree?query=（全层级搜索）：服务端项目路径索引（TTL 缓存，refresh=true 强制
    *  重建）内存过滤名包含（忽略集外全层级，100 命中有界，truncated 标截断）；403/404/400 同 tree */
   searchTree(sessionId: string, query: string, refresh?: boolean): Promise<TreeSearchResp>;
-  /** GET /app/tree?root=&path=（2026-12-09 侧栏「此电脑」浏览）：root 寻址不绑会话——本地形态
+  /** GET /app/tree?root=&path=（侧栏「此电脑」浏览）：root 寻址不绑会话——本地形态
    *  base=显式路径或缺省 homedir、ssh:// root 走通道远端面；单层语义/忽略集/排序/截断同 tree；
    *  本地分支行携带 abs 绝对路径、响应回带 base */
   treeByRoot(root: string, path?: string): Promise<TreeResp>;
@@ -490,21 +490,21 @@ export interface Connection {
   /** PUT /settings/permissions/op（Task 16 单条目操作端点，Task 25 PermissionsPane 消费）：op
    *  add|remove；scope='project' 必带 root（缺 400）、'global' 省参；400=纯请求形状错误、409=
    *  内容/写面错误（COMMENTS 带 hint:'use raw editor' 引流 raw 编辑面，INVALID 无 hint——
-   *  2026-10-28 终审修复波按 code 分流）以 HTTP 失败抛错；成功 200 {ok:true}
+   *  终审修复波按 code 分流）以 HTTP 失败抛错；成功 200 {ok:true}
    *  （add 幂等去重，remove 缺失 409） */
   putPermissionOp(input: PermissionOpInput): Promise<void>;
   /** PUT /settings/providers/op（Task 16 单条目操作端点，Task 26 ProvidersPane 消费）：op 七值
    *  add|update|remove|modelAdd|modelRemove|modelMove|setKey；scope='project' 必带 root（缺 400）、
    *  'global' 省参；400=纯请求形状错误、409=内容/写面错误（COMMENTS 带 hint:'use raw editor'，
-   *  INVALID 无 hint——2026-10-28 终审修复波按 code 分流）以 HTTP 失败抛错；成功 200 {ok:true}
+   *  INVALID 无 hint—— 终审修复波按 code 分流）以 HTTP 失败抛错；成功 200 {ok:true}
    *  （setKey 密钥零回显——响应恒 {ok:true} 不携键值） */
   putProviderOp(input: ProviderOpInput): Promise<void>;
-  /** 提供方连通探测(2026-11-17 模型列表测试钮):daemon 侧 GET {baseUrl}/models,零 token */
+  /** 提供方连通探测(模型列表测试钮):daemon 侧 GET {baseUrl}/models,零 token */
   probeProvider(name: string): Promise<{ ok: boolean; status?: number; count?: number; error?: string }>;
-  /** 单模型配置实测(2026-12-11):daemon 侧校验上下文/JSON 参数后实发最小 chat 请求验证模型名,
+  /** 单模型配置实测:daemon 侧校验上下文/JSON 参数后实发最小 chat 请求验证模型名,
    *  声明支持图片时补发小图验证多模态;失败只回第一条异常（stage 标阶段） */
   testProviderModel(name: string, model: string): Promise<ProviderModelTestResult>;
-  /** POST /transcribe（2026-12-05 桌面语音输入）：录音(wav) base64 → daemon 代理 → 配置厂商的
+  /** POST /transcribe（桌面语音输入）：录音(wav) base64 → daemon 代理 → 配置厂商的
    *  /audio/transcriptions，密钥恒 daemon 侧出站零回显。非 200 以 HTTP 失败抛错（消息含 status；
    *  503 transcribe-not-configured=未配置提供方/密钥——GUI 引导设置页「语音转写」） */
   transcribeAudio(body: { audio: string; mime: string }): Promise<{ text: string }>;
@@ -517,7 +517,7 @@ export interface Connection {
   putMcpServers(root: string, servers: McpRowInput[]): Promise<void>;
   /** PUT /settings/mcp/op（Task 15 单条目操作端点）：add/remove/enable/disable/approve/deny 六值；
    *  scope='project' 必带 root（缺 400）、'global' 省参；400=纯请求形状错误、409=内容/写面错误
-   *  （COMMENTS 带 hint:'use raw editor' 引流 raw 编辑面，INVALID 无 hint——2026-10-28 终审
+   *  （COMMENTS 带 hint:'use raw editor' 引流 raw 编辑面，INVALID 无 hint—— 终审
    *  修复波按 code 分流）以 HTTP 失败抛错；成功 200 {ok:true} */
   putMcpOp(input: McpOpInput): Promise<void>;
   /** GET /settings/agents?root=（T5）：builtins 四预设 + 两级宽容清单（root 缺省 = 仅全局清单） */
@@ -534,7 +534,7 @@ export interface Connection {
    *  frontmatter 后正文全文（bodyPreview 200 帽不适用）；root 缺省省查询参（scope=global 忽略
    *  root）；404（缺文件）/400（坏 id·scope=project 缺 root·畸形 frontmatter）以 HTTP 失败抛错 */
   agentBody(scope: 'project' | 'global', id: string, root?: string): Promise<{ body: string }>;
-  /** GET /settings/agents-doc（2026-11-05 设置页「全局规范」面板）：全局 AGENTS.md 原文+绝对路径+存在性（缺失不 404——编辑器首开即可用） */
+  /** GET /settings/agents-doc（设置页「全局规范」面板）：全局 AGENTS.md 原文+绝对路径+存在性（缺失不 404——编辑器首开即可用） */
   agentsDocGet(): Promise<GlobalRulesView>;
   /** PUT /settings/agents-doc body {content}：全局规范原子写回（校验 400/网络失败抛错由面板呈现） */
   agentsDocPut(content: string): Promise<void>;
@@ -552,7 +552,7 @@ export interface Connection {
    *  root 缺省省查询参（scope=global 忽略 root）；404（缺文件）/400（坏 id·scope=project 缺 root·
    *  畸形 frontmatter）以 HTTP 失败抛错 */
   teamBody(scope: 'project' | 'global', id: string, root?: string): Promise<{ body: string }>;
-  /** GET /prompts?root=（2026-12-14 动态提示词槽位 spec §7 清单端点，Task 19 PromptsPane 数据源）：
+  /** GET /prompts?root=（动态提示词槽位 spec §7 清单端点，Task 19 PromptsPane 数据源）：
    *  槽位行裸数组（registry 序恒 4 员，overrides=两级生效覆盖视图；root 缺省省查询参=仅全局，
    *  与 teamsView/agentsView 同款「无项目上下文不伪扫 cwd」口径） */
   promptsList(root?: string): Promise<PromptsListView>;
@@ -566,7 +566,7 @@ export interface Connection {
   /** DELETE /prompts/<id>（恢复默认=删覆盖档）：缺档 404 {error}（严格非幂等）以 HTTP 失败抛错；
    *  成功 200 {ok:true} */
   promptDelete(id: string, body: PromptDeleteBody): Promise<void>;
-  /** GET /settings/sunx-templates?root=（sunx P2 Task 6；2026-12-16 裁定下拉撤除，NewSunxDialog/通道弹窗「写入默认品性」钮数据源）：品性模板
+  /** GET /settings/sunx-templates?root=（sunx P2 Task 6； 裁定下拉撤除，NewSunxDialog/通道弹窗「写入默认品性」钮数据源）：品性模板
    *  两级宽容清单（root 缺省=仅全局清单；charter 全文随行——写入钮点击即回填）。只读面无写端点；
    *  弹窗打开时惰拉一次，失败静默=无模板态（不打扰创建主流程） */
   sunxTemplates(root?: string): Promise<SunxTemplatesView>;
@@ -574,17 +574,17 @@ export interface Connection {
   /** all=true：跨项目视图（scope=all——user 全局 + 当前项目 project 组 + 全项目学习沉淀逐项目
    *  分组，组带 project 归属名）；缺省 = 当前 root 视图（T6 原语义，composer 技能清单消费） */
   skillsGroups(root?: string, all?: boolean): Promise<{ groups: SkillsGroup[] }>;
-  /** GET /settings/skills/resolve?id=&root=（2026-12-10）：技能 chip 点击定位——与装配面
+  /** GET /settings/skills/resolve?id=&root=：技能 chip 点击定位——与装配面
    *  loadSkills 同一优先级链/遮蔽/停用口径，返回当前真正生效的 SKILL.md/skill.md 路径 */
   resolveSkill(id: string, root: string): Promise<SkillResolveResp>;
-  /** POST /settings/skills/rm {root, id}（2026-10-31 学习技能删除面）：只作用于学习根
+  /** POST /settings/skills/rm {root, id}（学习技能删除面）：只作用于学习根
    *  （learnedSkillsDir(root)——学习沉淀=机器产物可删）；404=学习根无此 id */
   skillsRemove(root: string, id: string): Promise<void>;
   /** GET /settings/skills/body:SKILL.md 原文(dir=清单行 sourceDir,服务端只放行已枚举技能目录) */
   skillBody(dir: string, root?: string): Promise<{ body: string }>;
   /** GET /settings/memory-stats?root=（T6）：主域记忆概览（root 缺省 = 零值非 400） */
   memoryStats(root?: string): Promise<{ entries: number; lastWriteAt: number | null }>;
-  /** GET /settings/plugins?root=（2026-10-26 插件面）：loadEffectivePlugins 两级清单 + 装载聚合警告
+  /** GET /settings/plugins?root=（插件面）：loadEffectivePlugins 两级清单 + 装载聚合警告
    *  （root 缺省 = 仅全局装载——与 /settings·/settings/mcp「无 root 仅全局面」同裁定） */
   plugins(root?: string): Promise<{ plugins: PluginRow[]; warnings: string[] }>;
   /** PUT /settings/plugins {root?, id, enabled?, config?}（插件面开关/配置写）：settings 语义键
@@ -593,12 +593,12 @@ export interface Connection {
    *  HTTP 失败抛错；生效语义 = 下次会话装配生效（GUI 开关成功后重拉清单） */
   putPlugin(root: string | undefined, id: string, patch: { enabled?: boolean; config?: Record<string, unknown> }): Promise<void>;
   close(): void;
-  /** 终态（4001 单消费槽踢线）后就地重开事件流（2026-12-02 重连平滑过渡）：换票 200 后重建
+  /** 终态（4001 单消费槽踢线）后就地重开事件流（重连平滑过渡）：换票 200 后重建
    *  WS 回 open，不再整页 reload（隧道下重拉 SPA 数秒白屏=用户反馈「重新连接卡一下」）；
    *  非 closed 态幂等无动作 */
   reopenEvents(): void;
   state(): ConnectionState;
-  /** 等待连接开门(2026-11-28 接力根修):已 open 立即 resolve(true);否则订阅状态迁移,open 时
+  /** 等待连接开门(接力根修):已 open 立即 resolve(true);否则订阅状态迁移,open 时
    *  resolve(true),超时 resolve(false)(调用方自决兜底)——欢迎页接力提交先等开门:daemon 广播
    *  事件帧不排队,握手期发出的提交其 run/token 帧永久丢失(GUI 停在等待待态空转) */
   whenOpen(timeoutMs?: number): Promise<boolean>;

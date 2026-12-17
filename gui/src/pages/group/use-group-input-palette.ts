@@ -67,14 +67,14 @@ export function useGroupInputPalette(opts: {
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionFrom, setMentionFrom] = useState<number | null>(null);
-  /** @ 面板键盘游标（2026-11-28 六轮「@ 支持上下选择」）：0=全体成员行,1..n=成员;↑↓ 循环,
+  /** @ 面板键盘游标（「@ 支持上下选择」）：0=全体成员行,1..n=成员;↑↓ 循环,
    *  Enter 选中,hover 同步;行滚动跟游标(scrollIntoView nearest,RefPalette 同款)。 */
   const [mentionActive, setMentionActive] = useState(0);
   const mentionActiveRef = useRef<HTMLButtonElement | null>(null);
-  /** 「/」面板外点收口闸（2026-11-28 三轮裁定「点击其他地方自动关闭，再次点击输入框再显示」）：
+  /** 「/」面板外点收口闸（三轮裁定「点击其他地方自动关闭，再次点击输入框再显示」）：
    *  面板项由输入内容派生，外点关闭后需隐蔽闸；输入框点击/继续输入即复位重开。 */
   const [slashHidden, setSlashHidden] = useState(false);
-  /** $/# 引用面板（2026-11-28 三轮裁定「# $ 也要提示和 chip」）：目录=useRefCatalog(catalog-only)，
+  /** $/# 引用面板（三轮裁定「# $ 也要提示和 chip」）：目录=useRefCatalog(catalog-only)，
    *  触发/过滤/插入复用 ref-palette 单点；群 send 前按目录 expandRefNames 还原 id。 */
   const [refPal, setRefPal] = useState<RefPal | null>(null);
   const [refActive, setRefActive] = useState(0);
@@ -83,7 +83,7 @@ export function useGroupInputPalette(opts: {
     () => (refPal === null ? null : buildRefPanelItems(refEntries, refPal.query, refPal.sym)),
     [refPal, refEntries],
   );
-  /** 「/」面板（2026-11-27 二轮裁定「换成主对话的，分命令/技能，命令带说明」）：复用
+  /** 「/」面板（二轮裁定「换成主对话的，分命令/技能，命令带说明」）：复用
    *  useCommandPalette 数据面 + CommandPalette 渲染件；群控制命令并入、/plan 排除。 */
   const { cmdData, cmdActive, setCmdActive, skills, reloadSkills } = useCommandPalette(conn);
   /** 群控制命令也纳入粘贴反解析判据（命令面板清单不含群控制三条） */
@@ -109,9 +109,9 @@ export function useGroupInputPalette(opts: {
   }, [input, reloadSkills, inputRef]);
 
   /** 「/」面板项（主对话同件）：群支持集 = daemon supported ∪ 群控制命令 − /plan；
-   *  2026-11-28 五轮移植 caret 级触发——slashTokenAt(input, caret)（行首=命令+技能,行中=技能池,
+   *  五轮移植 caret 级触发——slashTokenAt(input, caret)（行首=命令+技能,行中=技能池,
    *  主对话同式）；@ 令牌在场即收口（同一 caret 前缀互斥）。
-   *  2026-11-28 七轮「@智能体后面 支持 /」：atStart 判定放过 @ 前缀——token 之前只有行首
+   *  「@智能体后面 支持 /」：atStart 判定放过 @ 前缀——token 之前只有行首
    *  @成员/@全体成员 与空白时仍按行首（命令+技能）;命令行解析同口径由 send 侧剥 @ 直发。
    *  命令集=daemon supported ∪ /commands 清单（群控制三条不在 SLASH_COMMANDS,仅并 supported
    *  不够） */
@@ -150,7 +150,7 @@ export function useGroupInputPalette(opts: {
   }, [entityLedger, input, inputRef, setInput]);
   const pickSlash = useCallback((item: CmdItem): void => {
     if (!item.ok) return;
-    // caret 级插入（2026-12-10 协议统一）：替换已敲 /query 为实体 chip
+    // caret 级插入（协议统一）：替换已敲 /query 为实体 chip
     const caret = inputRef.current?.selectionStart ?? input.length;
     const tok = slashTokenAt(input, caret);
     const from = tok !== null ? tok.from : input.length;
@@ -161,7 +161,7 @@ export function useGroupInputPalette(opts: {
   }, [input, inputRef, insertSlashChip, setMentions, setMentionAll]);
   const pickRef = useCallback((item: RefItem): void => {
     if (refPal === null) return;
-    // 2026-12-10 协议统一：$/# 行插实体 chip（发送期展开 kind:id mdlink）
+    //  协议统一：$/# 行插实体 chip（发送期展开 kind:id mdlink）
     insertEntityPick(entityRefOfRefItem(item), {
       atFrom: refPal.from,
       queryLen: refPal.query.length,
@@ -172,7 +172,7 @@ export function useGroupInputPalette(opts: {
       pinTo: () => inputRef.current,
     });
   }, [entityLedger, input, inputRef, refPal, setInput]);
-  /** 输入框点击（2026-11-28 三轮裁定「再次点击输入框再显示」）：按点击落点 caret 重估三面板——
+  /** 输入框点击（三轮裁定「再次点击输入框再显示」）：按点击落点 caret 重估三面板——
    *  行首 / 令牌=重开 / 面板,@ 令牌=重开 @ 面板,$/# 令牌=重开引用面板;均不命中=收口。 */
   const onInputClick = useCallback((): void => {
     const ta = inputRef.current;
@@ -241,7 +241,7 @@ export function useGroupInputPalette(opts: {
       setMentionActive(0); // 查询变更重置游标（残留箭头位防落空）
       setRefPal(null);
     } else if (rt !== null) {
-      // $/# 引用面板（2026-11-28 三轮裁定）：与 @ 互斥（同一 caret 前缀不可能同时命中）
+      // $/# 引用面板（三轮裁定）：与 @ 互斥（同一 caret 前缀不可能同时命中）
       setMentionOpen(false);
       setMentionFrom(null);
       setRefPal(rt);
@@ -260,7 +260,7 @@ export function useGroupInputPalette(opts: {
    *  @ 链（0=全体成员行循环）/ $# 链（Tab·Enter 选中）/「/」链（Tab 补全,Enter 查询=完整命令名时
    *  不拦截——落宿主 Enter→send,主对话同款）。消费=true 宿主短路;false=落宿主后续分支。 */
   const paletteKeyDown = useCallback((e: ReactKeyboardEvent<HTMLTextAreaElement>): boolean => {
-    // @ 成员面板键盘链（2026-11-28 六轮「@ 支持上下选择」）：↑↓ 循环(0=全体成员行) /
+    // @ 成员面板键盘链（「@ 支持上下选择」）：↑↓ 循环(0=全体成员行) /
     // Enter 选中 / Esc 收口;面板不在场或零候选时自然落下方分支
     if (mentionOpen && mentionCandidates.length > 0) {
       const rows = mentionCandidates.length + 1; // 首行=全体成员

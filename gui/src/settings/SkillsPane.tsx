@@ -13,9 +13,9 @@ import type { ScopeSelectConn } from './components';
 import { ModalShell } from '../components/modal-shell';
 
 /**
- * G8c T9 技能面板(设置·技能页):技能清单视图——工具栏(2026-10-29 用户裁定两件套)前端
+ * G8c T9 技能面板(设置·技能页):技能清单视图——工具栏(两件套)前端
  * **项目下拉**+搜索(200ms 防抖,弹性)+ 来源筛选(全部来源/项目/全局/学习沉淀)。项目下拉
- * (2026-12-16 用户裁定「设置页所有项目选择复用工作区项目下拉框」)=ScopeSelect v2 统一件
+ * (「设置页所有项目选择复用工作区项目下拉框」)=ScopeSelect v2 统一件
  * (allowAllProjects):行=「全部项目」(跨项目视图)+'全局'+各注册项目(scopeConn=壳
  * SettingsShellConn 直传——行图标/筛选/行⋯编辑族/添加弹窗全组件;缺席=静态行降级)。
  * target 数据面三分:
@@ -34,11 +34,11 @@ import { ModalShell } from '../components/modal-shell';
  */
 export interface SkillsPaneConn {
   skillsGroups(root?: string, all?: boolean): Promise<{ groups: SkillsGroup[] }>;
-  /** 停用清单读写(2026-11-07 加载开关):settings keys 行取 disabledSkills 生效值(逗号分隔绝对
+  /** 停用清单读写(加载开关):settings keys 行取 disabledSkills 生效值(逗号分隔绝对
    *  路径);toggle 经 PUT scope='global' 写回(开关=全局语义,技能装载面跨项目统一) */
   settings(root?: string): Promise<SettingsView>;
   putSettings(scope: 'project' | 'global', root: string | undefined, updates: Record<string, string | number | null>): Promise<void>;
-  /** SKILL.md 原文(2026-11-09 点击描述弹窗);缺失时卡片描述不可点 */
+  /** SKILL.md 原文(点击描述弹窗);缺失时卡片描述不可点 */
   skillBody?(dir: string, root?: string): Promise<{ body: string }>;
 }
 
@@ -67,7 +67,7 @@ interface SkillRow {
   readonly project?: string;
   /** T25 遮蔽标注(daemon 富化):同 id 被更高优先来源遮蔽的胜者来源名——字段在场才灰显+角标 */
   readonly shadowedBy?: string;
-  /** 条目落盘目录绝对路径(2026-11-07 起逐行携带):加载开关落点键+卡片路径行(id 跨源撞名,路径唯一) */
+  /** 条目落盘目录绝对路径(逐行携带):加载开关落点键+卡片路径行(id 跨源撞名,路径唯一) */
   readonly sourceDir?: string;
   /** 停用标注(disabledSkills 绝对路径命中;true=开关关=不装载) */
   readonly disabled?: boolean;
@@ -75,17 +75,17 @@ interface SkillRow {
 
 interface SkillsPaneProps {
   readonly conn: SkillsPaneConn;
-  /** 作用域选择器连接面(2026-12-16 统一件):壳 SettingsShellConn 直传(ResourceToolbar 同款
+  /** 作用域选择器连接面(统一件):壳 SettingsShellConn 直传(ResourceToolbar 同款
    *  object 收窄直转 ScopeSelectConn);缺席=ScopeSelect 静态行降级(直渲/桩测) */
   readonly scopeConn?: object;
   /** 导航标题(aria-label/标题行) */
   readonly title: string;
-  /** 2026-10-29 项目下拉上抛口('全局'/项目两态同步壳 targetRoot;'all' 态不上抛——壳层
+  /** 项目下拉上抛口('全局'/项目两态同步壳 targetRoot;'all' 态不上抛——壳层
    *  targetRoot 无 'all' 值,本面自持;未接(直接渲染/桩测)时切换不回写) */
   readonly onScopeChange?: (targetRoot: string) => void;
   /** T21 config-changed 订阅 tick(skills 资源计数——外部改动信号,变化即重拉;未消费可忽略) */
   readonly refreshTick?: number;
-  /** 「在会话中创建」（2026-12-01）：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
+  /** 「在会话中创建」：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
    *  （默认全局作用域，见 settings/create-in-chat.ts）；未接（直接渲染/桩测）不渲染钮 */
   readonly onCreateInChat?: () => void;
 }
@@ -99,7 +99,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
   /** 项目下拉 target(本面自持;'all'=缺省跨项目视图,即原 scope=all 数据面。壳 targetRoot
    *  不感知 'all'——切到 全局/项目 才上抛同步壳状态) */
   const [target, setTarget] = useState<SkillsTarget>('all');
-  /** 停用清单(2026-11-07 加载开关):绝对路径集;envLock=键来自真导出环境变量(GUI 禁编惯例,开关禁点) */
+  /** 停用清单(加载开关):绝对路径集;envLock=键来自真导出环境变量(GUI 禁编惯例,开关禁点) */
   const [disabledDirs, setDisabledDirs] = useState<ReadonlySet<string>>(new Set());
   const [envLocked, setEnvLocked] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -164,7 +164,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
     conn.skillsGroups(fetchRoot, target === 'all' ? true : undefined).then(
       (v) => {
         if (!alive) return;
-        // 2026-11-07 用户裁定「项目名无法区分,需要绝对路径」:跨组不再按 id 去重——同名技能跨
+        //  「项目名无法区分,需要绝对路径」:跨组不再按 id 去重——同名技能跨
         // 项目/跨来源各是各的卡(各带路径行+独立加载开关),遮蔽关系由 shadowedBy 角标表达;
         // 组内去重仍由 daemon 装载序承担(先者胜)
         const seen = new Set<string>();
@@ -207,7 +207,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
     );
   }, [skills, query, sourceFilter]);
 
-  /** 分节展示(2026-11-07 用户裁定「用不同的开头分组分开展示」):按来源(+项目)分组各成节——
+  /** 分节展示(「用不同的开头分组分开展示」):按来源(+项目)分组各成节——
    *  项目(逐项目)/全局/学习沉淀,节头=来源标签+项目名+条数;节序 project→user→learned(与
    *  装载优先级链一致;'all' 视图 payload 为 user 先行,此处统一归序);空节(搜索/来源过滤后
    *  无匹配)不渲染 */
@@ -239,7 +239,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
       <h2>{title}</h2>
       {loadError !== '' && <p className="home-error" role="alert">{loadError}</p>}
       <div className="sx-res-toolbar">
-        {/* 项目下拉=ScopeSelect v2 统一件(2026-12-16 裁定「设置页所有项目选择复用工作区项目下拉
+        {/* 项目下拉=ScopeSelect v2 统一件(裁定「设置页所有项目选择复用工作区项目下拉
             框」):allowAllProjects=「全部项目」跨项目视图行;触发条前缀图标随选中目标;行编辑族/
             添加弹窗随 scopeConn 在座 */}
         <ScopeSelect root={target} onChange={pickTarget} allowAllProjects conn={scopeConn as ScopeSelectConn | undefined} />
@@ -252,7 +252,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
             onChange={(v) => setSourceFilter(v as SourceFilter)}
           />
         </div>
-        {/* 「在会话中创建」(2026-12-01,与 Agents/Teams/Mcp 工具栏同款钮):退设置层回欢迎页
+        {/* 「在会话中创建」(与 Agents/Teams/Mcp 工具栏同款钮):退设置层回欢迎页
             预填示例提示词(默认全局作用域);本面无「+ 新增」——此钮即本面唯一创建入口 */}
         {onCreateInChat !== undefined && (
           <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
@@ -286,7 +286,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
                 {s.shadowedBy !== undefined && (
                   <span className="sx-shadow-tag">{t(`Shadowed by ${s.shadowedBy} skill`, `被 ${s.shadowedBy} 同名技能遮蔽`)}</span>
                 )}
-                {/* 加载开关(2026-11-07 用户裁定「项目标签位置换开关,控制是否加载,默认开启」):
+                {/* 加载开关(「项目标签位置换开关,控制是否加载,默认开启」):
                     落点=sourceDir 绝对路径;env 覆盖行禁编(设置页惯例);写回=全局档 disabledSkills */}
                 <Switch
                   on={!off}

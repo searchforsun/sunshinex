@@ -15,7 +15,7 @@ import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 
 /**
- * 「新建 Sunx」弹窗——创建/编辑双模式(sunx P1 Task 6;2026-11-15 用户裁定「编辑 Sunx 复用创建
+ * 「新建 Sunx」弹窗——创建/编辑双模式(sunx P1 Task 6; 「编辑 Sunx 复用创建
  * 弹窗,禁用工作区」+「编辑 Sunx 支持修改名称和品性」)。
  *
  * 创建模式(缺省):三元组表单——姓名(必填)/工作目录(欢迎页 useWelcomeWorkspaces 下拉,创建定死;
@@ -29,7 +29,7 @@ import { usePopOutsideClose } from '../use-pop-outside-close';
  * 关闭三径:ESC/点外(遮罩)/取消钮;提交中 busy 锁禁重复提交且三关闭路径拒关(创建=「发出即必建」
  * 不可取消;编辑=保存在途不可取消)。全局 portal 到 body(WelcomeIsoDialog 同款)。
  *
- * 默认品性写入(创建模式,2026-12-16 用户裁定「模板独立下拉撤除——就一条模板不必要单独下拉框」):
+ * 默认品性写入(创建模式, 「模板独立下拉撤除——就一条模板不必要单独下拉框」):
  * 品性字段头「写入默认品性」钮(GET /settings/sunx-templates 惰拉),点击回填生效清单首个未遮蔽
  * 模板章程全文(回填只是播种——改后以改后为准;只写品性不动姓名);清单空/惰拉失败=钮隐藏。
  * 模板维护位置:<root>/.sunshinex/sunx/<id>/sunx.md(项目)遮蔽 ~/.sunshinex/sunx/<id>/sunx.md
@@ -55,9 +55,9 @@ export interface NewSunxConn {
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
   /** 工作区在他面创建落库时广播(旧桩/降级面缺名即不订阅) */
   onConfigChanged?(cb: (info: { resource: string; scope?: string; root?: string | null }) => void): () => void;
-  /** 第 5 参 opts(2026-11-15 Task 4):kind/name/charter 透传——缺席字段省发,body 与旧形态逐字节相同 */
+  /** 第 5 参 opts(Task 4):kind/name/charter 透传——缺席字段省发,body 与旧形态逐字节相同 */
   newSession(root: string, mode?: 'acceptEdits' | 'full-access', worktree?: boolean, branch?: string, opts?: { kind?: 'sunx'; name?: string; charter?: string; groupId?: string }): Promise<{ sessionId: string }>;
-  /** 群列表（2026-11-26 群组规格）：创建/编辑弹窗群字段；缺名=旧 daemon，降级默认群 */
+  /** 群列表（群组规格）：创建/编辑弹窗群字段；缺名=旧 daemon，降级默认群 */
   sunxGroups?(): Promise<SunxGroupRow[]>;
   /** 行内新建群组（下拉底部入口） */
   createSunxGroup?(name: string): Promise<{ ok: true; group: { id: string; name: string } }>;
@@ -81,7 +81,7 @@ interface NewSunxDialogProps {
   readonly conn: NewSunxConn;
   /** 创建模式:成功后打开新会话(既有 openSession 链路);编辑模式不消费 */
   readonly onOpenSession?: (sessionId: string, root: string) => void;
-  /** 编辑模式(2026-11-15 用户裁定「编辑 Sunx 复用创建弹窗,禁用工作区,支持改名+品性」):
+  /** 编辑模式(「编辑 Sunx 复用创建弹窗,禁用工作区,支持改名+品性」):
    *  sessionId 寻址;name=当前显示名(预填);root=工作目录(禁用显示,创建定死不可改——域绑定语义);
    *  提交走 rename+editCharter 双端点 */
   readonly edit?: { sessionId: string; name: string; root?: string; groupId?: string };
@@ -89,7 +89,7 @@ interface NewSunxDialogProps {
   readonly defaultRoot?: string;
   /** 创建模式缺省群（群行 + 进入时=该群；缺省=默认群） */
   readonly defaultGroupId?: string;
-  /** 编辑模式成功回显(2026-11-15 换挂 ChatTopbar):改名落盘后宿主乐观上屏+侧栏联动
+  /** 编辑模式成功回显(换挂 ChatTopbar):改名落盘后宿主乐观上屏+侧栏联动
    *  (adoptTitle 通道——弹窗自管 renameSession,通道不重发,防双尾追同步行) */
   readonly onEdited?: (name: string) => void;
 }
@@ -108,15 +108,15 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   const [error, setError] = useState('');
   /** 模板清单(创建模式):空数组=无模板态(写入钮隐藏) */
   const [templates, setTemplates] = useState<SunxTemplateEntry[]>([]);
-  /** 群组字段（2026-11-26 群组规格 §6.3）：groups=清单；groupId=选中；pop=下拉；query=筛选；
-   *  新建群组改为项目选择弹层同款的「新建群组…」行 → NewGroupDialog（2026-11-26 样式重做） */
+  /** 群组字段（群组规格 §6.3）：groups=清单；groupId=选中；pop=下拉；query=筛选；
+   *  新建群组改为项目选择弹层同款的「新建群组…」行 → NewGroupDialog（样式重做） */
   const [groups, setGroups] = useState<SunxGroupRow[]>([]);
   const [groupId, setGroupId] = useState('');
   const [groupPop, setGroupPop] = useState(false);
   const [groupQuery, setGroupQuery] = useState('');
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   /** 编辑模式品性预填(GET /session/:id/charter;失败=加载失败态,保存禁用+错误行可见——
-   *  2026-11-16 技术债补审 I2:原失败静默置 loaded=true,用户保存吃裸 400 无前置提示) */
+   *  技术债补审 I2:原失败静默置 loaded=true,用户保存吃裸 400 无前置提示) */
   const [charterLoaded, setCharterLoaded] = useState(false);
   const [charterError, setCharterError] = useState(false);
   /** 编辑模式品性回源基线(GET 应答原文;提交时与现文比较——未变不重发) */
@@ -244,12 +244,12 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   /** 远程锚面(Task 14):picked 为 ssh:// 形态时选择条换云图标——确认链零改口
       (newSession(root) URI 原样透传,daemon 侧已支持) */
   const targetRemote = isRemoteRoot(target);
-  /** 选中条统一样式(2026-12-07 用户裁定「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
+  /** 选中条统一样式(「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
    *  「全局 · 分隔改一主一副:项目主信息+设备定位信息」):主段=项目名(别名回显),副段=设备,
    *  TwoPartLabel 拆段显形 */
   const wsLabel = isDefaultPicked
     ? t('Default workspace', '默认工作区')
-    : `${projectRowLabel({ root: target, name: (rows.find((r) => r.root === target) as { name?: string } | undefined)?.name }, t)} · ${pillDeviceLabel(target, rows.find((r) => r.root === target) as { hostName?: string } | undefined, t)}`; // 别名回显(2026-12-06 用户裁定:回显同显工作区项目别名)
+    : `${projectRowLabel({ root: target, name: (rows.find((r) => r.root === target) as { name?: string } | undefined)?.name }, t)} · ${pillDeviceLabel(target, rows.find((r) => r.root === target) as { hostName?: string } | undefined, t)}`; // 别名回显(回显同显工作区项目别名)
   /** 编辑模式工作目录显示(禁用态):会话出生根 项目名(basename) · 设备段;缺省/默认锚同款「默认工作区」 */
   const editRootLabel = (() => {
     const r = edit?.root ?? '';
@@ -284,7 +284,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
         },
         (err: unknown) => {
           setBusy(false);
-          // 工作目录被删(2026-11-21 用户补充「选择后创建时文件夹不存在,提示文件夹不存在」):
+          // 工作目录被删(「选择后创建时文件夹不存在,提示文件夹不存在」):
           // daemon 报 root does not exist:<path> → 友好化(目录可能已被移动或删除)
           const msg = errText(err);
           setError(/root does not exist/i.test(msg)
@@ -321,7 +321,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
     );
   };
 
-  /** 群字段展示/筛选/行内创建（2026-11-26 群组规格 §6.3） */
+  /** 群字段展示/筛选/行内创建（群组规格 §6.3） */
   const selectedGroup = groups.find((g) => g.id === groupId);
   const groupLabel = selectedGroup?.name ?? (groupId === DEFAULT_GROUP_ID ? t('Default group', '默认群组') : groupId);
   const filteredGroups = groups.filter((g) => g.name.toLowerCase().includes(groupQuery.trim().toLowerCase()));
@@ -329,12 +329,12 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   const submit = isEdit ? submitEdit : submitCreate;
 
   return createPortal(
-    // 点外不关（2026-11-25 用户裁定「编辑性弹窗不点空白关闭」——误触空白不丢已填表单;关闭走
+    // 点外不关（「编辑性弹窗不点空白关闭」——误触空白不丢已填表单;关闭走
     // ×/取消/Esc）
     <div className="modal-overlay">
       <div className="modal-body sx-sunx-dialog" role="dialog" aria-label={isEdit ? t('Edit Sunx', '编辑 Sunx') : t('New Sunx', '新建 Sunx')}>
         <header className="dirpicker-head">
-          {/* 弹窗头名片标(2026-11-17 用户裁定「Sunx 图标是产品名片,欢迎页要加上」):与标题同簇,
+          {/* 弹窗头名片标(「Sunx 图标是产品名片,欢迎页要加上」):与标题同簇,
               24px 小号;编辑模式同标(同一实例身份) */}
           <SunxMark size={24} strokeWidth={3.2} className="sx-sunx-dialog-mark" />
           <span>{isEdit ? t('Edit Sunx', '编辑 Sunx') : t('New Sunx', '新建 Sunx')}</span>
@@ -361,7 +361,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
           <div className="sx-sunx-field">
             <span>{t('Group', '群组')}</span>
             {isEdit ? (
-              /* 编辑模式=固定群组（2026-11-28 四轮裁定「编辑 Sunx 怎么没有固定的群组」）：
+              /* 编辑模式=固定群组（四轮裁定「编辑 Sunx 怎么没有固定的群组」）：
                  禁用态展示所属群名（与工作目录禁用行同款,域归属语义不可在此改） */
               <div className="sx-sunx-ws-anchor">
                 <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Group', '群组')} disabled>
@@ -382,7 +382,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
               </button>
               {groupPop && (
                 <div className="proj-pop" role="menu" aria-label={t('Choose group', '选择群组')}>
-                  {/* 与项目选择弹层同构（2026-11-26 样式重做）：筛选行/行滚动区/底部新建入口 */}
+                  {/* 与项目选择弹层同构（样式重做）：筛选行/行滚动区/底部新建入口 */}
                   <div className="branch-pop-filter">
                     <input
                       autoFocus
@@ -429,11 +429,11 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             )}
           </div>
         )}
-        {/* 工作区项目(2026-11-15 用户实测反馈「不支持手写,参考欢迎页」;2026-12-06 术语裁定
+        {/* 工作区项目(反馈「不支持手写,参考欢迎页」; 术语裁定
             「入口处是工作区项目」——字段名从「工作目录」改挂公共组件名):choose-project-bar 同款
             选择条+ProjectSelect 弹层(公共项目组件 C2:筛选/别名/远程后置所属/行菜单重命名/默认
             工作区锚),底部入口=ProjectCreateDialog(组件一,登记走创建链)。anchor 相对容器使弹层
-            向下展开(dialog 内无 welcome-dock 锚)。编辑模式=禁用显示(2026-11-15 用户裁定「复用
+            向下展开(dialog 内无 welcome-dock 锚)。编辑模式=禁用显示(「复用
             创建的弹窗,禁用工作区就可以」——创建定死不可改,域绑定语义;只示出生根,无下拉无浏览) */}
         <div className="sx-sunx-field">
           <span>{t('Workspace project', '工作区项目')}</span>
@@ -499,7 +499,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
         <div className="sx-sunx-field">
           <div className="sx-sunx-field-head">
             <span>{t('Charter', '品性')}</span>
-            {/* 写入默认品性(2026-12-16 用户裁定,模块头注):回填生效清单首个未遮蔽模板章程全文
+            {/* 写入默认品性(模块头注):回填生效清单首个未遮蔽模板章程全文
                 (只写品性不动姓名;回填可改);无模板数据=不渲染(不阻塞手填) */}
             {!isEdit && templates.length > 0 && (
               <button

@@ -20,7 +20,7 @@ import { useWorkspaceFiles } from './use-workspace-files';
 import type { Connection } from '../../connection';
 
 /**
- * 编辑卡输入面(2026-11-06 用户裁定「编辑页直接替换成底部输入框的样式大小」):ComposerCard 同款壳
+ * 编辑卡输入面(「编辑页直接替换成底部输入框的样式大小」):ComposerCard 同款壳
  * + 同款触发面——/ 命令面板、@ 文件面板、$/# 引用面板、+ 附加面板、token 原子性守卫全量
  * (useComposerKeys 参数化注入,面板态归本组件私有);差异只有三件:无权限档/上下文圆环/模型
  * pills,footer 左侧只留「+」,右侧=取消 X(32px 与发送钮同规格)+发送。@短写记账(pickRelRef)
@@ -62,7 +62,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
   const [compRange, setCompRange] = useState<{ start: number; end: number } | null>(null);
   /** 编辑卡实体账本（渲染期从全局注册表补种；$/# 面板与 + 面板/拖拽共用） */
   const editEntityLedger = useRef(new Map<string, EntityRef>());
-  /** $/# 行选中：统一实体 chip 插入（2026-12-10 协议统一；与主对话/侧聊同单点） */
+  /** $/# 行选中：统一实体 chip 插入（协议统一；与主对话/侧聊同单点） */
   const onPickRefEntity = useCallback((item: RefItem, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(entityRefOfRefItem(item), {
       ...anchor,
@@ -179,7 +179,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
             active={Math.max(0, Math.min(refActive, refPanelItems.length - 1))}
             onHover={setRefActive}
             onPick={(item) => {
-              // 2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip（发送期展开 mdlink；与主对话同单点）
+              //  协议统一：插入 ⟦  名称⟧ 实体 chip（发送期展开 mdlink；与主对话同单点）
               onPickRefEntity(item, { atFrom: refPal.from, queryLen: refPal.query.length });
             }}
           />
@@ -219,7 +219,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
               const tok = slashTokenAt(value, value.length);
               const from = tok !== null ? tok.from : value.length;
               const caret = taRef.current?.selectionStart ?? value.length;
-              // 2026-12-10 协议统一：命令/技能插实体 chip（不再落 /cmd 文本）
+              //  协议统一：命令/技能插实体 chip（不再落 /cmd 文本）
               onPickSlashItem(item, { from, caret });
             };
             return <CommandPalette items={items} active={active} onHover={setCmdActive} onPick={pick} />;
@@ -231,7 +231,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
     [refPal, refPanelItems, refActive, filePal, filePalFiles, filePalActive, pillOpen, slashPanelItems, cmdActive, value],
   );
 
-  /** 弹出层视口适配。上方空间不足(2026-11-07 用户裁定「上面不够时整体向下移动一下,弹窗关掉后
+  /** 弹出层视口适配。上方空间不足(「上面不够时整体向下移动一下,弹窗关掉后
    *  再回到原来位置」):面板向上开,编辑卡贴转录顶部时被滚动容器上沿(会话顶栏下缘)裁掉,且滚动位
    *  已到顶、滚无可滚——整张卡(连面板)translateY 下移到面板完整可见,面板关闭即清位移回原位
    *  (transform 不占布局,滚动位零副作用)。下方越界照旧滚最近滚动祖先带回 */
@@ -282,7 +282,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
     return () => ro.disconnect();
   });
 
-  /** 宽度对齐底部输入框(2026-11-06 用户实测「宽度没有对齐,太窄」):编辑卡在转录内容盒内,
+  /** 宽度对齐底部输入框(「宽度没有对齐,太窄」):编辑卡在转录内容盒内,
    *  盒宽与盒位都和 .chat-dock(composer 容器)不同源,纯公式/margin-auto 算不齐(实测同宽仍右偏
    *  11px)——直接量测同主区 composer 实宽钉宽 + composer 左缘相对条目盒的偏移钉 margin-left,
    *  ResizeObserver 跟随窗宽/右栏宽变化;找不到 composer(旁路面)回落 CSS 缺省宽 */
@@ -293,12 +293,12 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
     const composer = (main ?? document).querySelector('.chat-dock .chat-composer');
     if (composer === null) return;
     // 量测为视觉 px、样式为本地 px:界面放缩(根 zoom≠1)下须 /zoom 归一——不除则卡宽×zoom
-    // 越出视口压到右栏下(2026-11-07 用户实测 110% 编辑卡超出视口),左缘补偿同理
+    // 越出视口压到右栏下(110% 编辑卡超出视口),左缘补偿同理
     const apply = (): void => {
       const z = zoomScale();
       const cr = composer.getBoundingClientRect();
       wrap.style.width = `${cr.width / z}px`;
-      // 左缘自校正(2026-11-06):父盒(.entry-user,flex 尾对齐+内边距)的合位规则绕不准——
+      // 左缘自校正:父盒(.entry-user,flex 尾对齐+内边距)的合位规则绕不准——
       // 置零 margin 量出自然左缘相对 composer 左缘的偏差,再反向补偿,对任意父盒规则成立
       wrap.style.marginLeft = '0px';
       const wr = wrap.getBoundingClientRect();
@@ -319,9 +319,9 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
     taRef.current?.focus();
   }, []);
 
-  /** 面板点外自动收(2026-11-06 用户实测「+ 显示后,点击其他地方要自动关闭」):pointerdown 落
+  /** 面板点外自动收(「+ 显示后,点击其他地方要自动关闭」):pointerdown 落
    *  编辑卡外即收全部浮层(+面板/@文件/$#/引用);面板行锚卡内,选中点击不受影响(Chat 点外即收同款) */
-  // 2026-11-06 用户裁定续「点击编辑框内部也要关掉 + 弹出层」:卡内点击(面板本体与 + 钮自持除外)
+  //  续「点击编辑框内部也要关掉 + 弹出层」:卡内点击(面板本体与 + 钮自持除外)
   // 亦收 + 面板;@/$# 面板随光标前 token 自开合,卡内点击不动
   useEffect(() => {
     const onDocPointerDown = (e: PointerEvent): void => {
@@ -338,7 +338,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, []);
 
-  // 编辑卡私有账本(2026-11-07):规范化改名须迁账本才有内容可搬——渲染期从全局注册表补种
+  // 编辑卡私有账本:规范化改名须迁账本才有内容可搬——渲染期从全局注册表补种
   // 当前值内全部 ref token(幂等;子 ComposerCard effect 先于本组件 effect,种子必须在渲染期)
   const editLedger = useRef(new Map<string, string>());
   for (const tk of splitMentionTokens(value)) {
@@ -347,7 +347,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
       if (c !== undefined) editLedger.current.set(tk.text, c);
     }
   }
-  /** 2026-12-09 编辑卡实体账本（会话/子智能体/后台命令 chip）：渲染期从全局注册表补种（幂等） */
+  /** 编辑卡实体账本（会话/子智能体/后台命令 chip）：渲染期从全局注册表补种（幂等） */
   for (const tk of splitMentionTokens(value)) {
     if (tk.kind === 'ref' && !editEntityLedger.current.has(tk.text)) {
       const e = lookupEntityRef(tk.text);
@@ -385,7 +385,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
           taRef.current?.focus();
         }}
         onDropPaths={(paths) => {
-          // 外部拖拽(2026-11-14 资源管理器拖文件/文件夹):绝对路径归一 @短写(根下相对化),同内部拖入语言
+          // 外部拖拽(资源管理器拖文件/文件夹):绝对路径归一 @短写(根下相对化),同内部拖入语言
           for (const { base, ledger } of dropRefsOf(paths, root)) {
             const ta = taRef.current;
             const pos = ta?.selectionStart ?? value.length;

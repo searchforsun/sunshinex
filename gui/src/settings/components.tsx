@@ -12,7 +12,7 @@ import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/P
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import type { WorkspaceRow } from '../../src/connection';
 
-/** 统一开关(2026-11-17 用户裁定「设置页所有开关换胶囊按钮,黑白灰配色,不要绿色,稍大」):
+/** 统一开关(「设置页所有开关换胶囊按钮,黑白灰配色,不要绿色,稍大」):
  *  sx-switch 令牌单点——胶囊形状(corner-shape:initial 拔出全局超椭园级联,端部正圆弧不被拉椭圆);
  *  on=var(--fg) 黑白反色(原 --ok 绿退役),off=fg 20% 灰;40×22 较原 26×15 大一档。
  *  设置页布尔行(DarkSurfaceRow)与各卡片头开关(MCP/插件/技能/资源卡)共用 */
@@ -43,26 +43,26 @@ export function Switch({ on, onToggle, ariaLabel, disabled, title }: {
 /**
  * Task 21 设置共享组件 kit(Phase F 六面板改版的统一消费面,T22-27 逐页verbatim消费):
  * - ScopeSelect:作用域目标选择器下拉(共享 Select 弹层控件,规则见下方组件注)——资源页
- *   工具栏内联目标选择面(2026-10-29 用户裁定:工具栏三件套入页,壳顶分段控件撤除,
+ *  工具栏内联目标选择面(工具栏三件套入页,壳顶分段控件撤除,
  *   目标状态留壳层统一下发)。
  * - SearchBar:受控输入+内置 200ms 防抖(契约见 SearchBarProps 注)——列表过滤统一入口。
  * - ResourceCard:资源卡(icon/标题/副题/来源徽标/chips/开关/actions)——结构沿 sx-mcp-card
  *   现行卡片语言(surface-elevated 面+border 圆角+头部行),开关=Switch 组件(sx-switch 令牌);
  *   children=折叠详情(<details>,summary「Details/详情」)。
  * - EditorModal:居中模态编辑对话框(遮罩+居中;Cancel/右上 ×/Esc/遮罩点击=onClose,Save=
- *   onSubmit)——raw/JSON 类编辑面统一容器(2026-10-29 用户裁定:弹窗替换右滑抽屉;Esc 走
+ *  onSubmit)——raw/JSON 类编辑面统一容器(弹窗替换右滑抽屉;Esc 走
  *   document 捕获段并 stopPropagation——设置壳「Esc 回会话态」监听在 document 冒泡段,弹窗
  *   开着时 Esc 只关弹窗不退设置态;焦点落对话框,不做完整焦点陷阱)。
- * - ModalTabs:弹窗顶部 Tab 条(2026-10-29 用户裁定:MCP/Plugins 配置弹窗改「配置|源码」两 Tab
+ * - ModalTabs:弹窗顶部 Tab 条(MCP/Plugins 配置弹窗改「配置|源码」两 Tab
  *   替代"表单+折叠 JSON 段"堆叠;共享件,role=tablist/tab)。同轮裁定:ScopeSelect 工具栏下拉
  *   定宽(sx-dd-fixed 150px,超长项目名 ellipsis+title tip 全名)。
  * - EmptyState/ErrorBanner:空态/错误条(role=alert,沿 home-error 的告警语义)。
- * - ModalField:弹窗表单行(2026-10-30 用户裁定:弹窗内容对齐主设置面行形态)——label(+hint)
+ * - ModalField:弹窗表单行(弹窗内容对齐主设置面行形态)——label(+hint)
  *   行与控件行两段纵向,字级/间距对齐 .sx-setting-label/.sx-setting-desc;纯容器零逻辑
  *   (children 原样透传,受控件/aria-label 全由消费方持有)。
  * 样式零新依赖:全部走 app.css 既有令牌(--surface-elevated/--border/--radius 系列/--warn…),
  * 新类前缀 sx-scope-/sx-search-/sx-rc-/sx-drawer-field/sx-empty-/sx-error-(Task 21 追加段)+
- * sx-editor-modal-/sx-res-toolbar(2026-10-29 追加段)+ sx-modal-field-(2026-10-30 追加段,同纯加法纪律)。
+ * sx-editor-modal-/sx-res-toolbar(追加段)+ sx-modal-field-(追加段,同纯加法纪律)。
  * 字符串一律渲染期 t(en,zh)(G14.213 设置面 i18n 纪律)。
  */
 
@@ -74,7 +74,7 @@ export interface ScopeSelectConn extends ProjectSelectConn, ProjectCreateConn {
   workspaces(): Promise<WorkspaceRow[]>;
 }
 
-/** ScopeSelect props(2026-12-16 用户裁定「设置页所有项目选择复用工作区项目下拉」):root=当前目标
+/** ScopeSelect props(「设置页所有项目选择复用工作区项目下拉」):root=当前目标
  *  ('' = 全局,'all' = 全部项目可选面);conn=行数据源+⋯编辑族+添加弹窗面(缺席=纯静态行降级);
  *  allowAllProjects=「全部项目」行(跨项目视图语义由 pane 承载,缺省不渲染) */
 interface ScopeSelectProps {
@@ -89,7 +89,7 @@ interface ScopeSelectProps {
   initialRows?: ProjectSelectRow[];
 }
 
-/** 作用域目标选择器 v2(2026-12-16 用户裁定「设置页所有项目选择复用工作区项目下拉框,同样支持
+/** 作用域目标选择器 v2(「设置页所有项目选择复用工作区项目下拉框,同样支持
  *  添加和编辑项目,远程项目等」):ProjectSelect 完整组件嵌入——行前缀图标(默认锚 Monitor/本地
  *  Folder/远程 Cloud)、筛选行、行 ⋯ 改名/删除/远程主机配置、「添加工作区项目…」入口
  *  (ProjectCreateDialog 弹窗,远程源/设备下拉全量),顶部合成行「全局」(Globe)/「全部项目」
@@ -126,7 +126,7 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
     { id: '', label: t('Global', '全局'), icon: Globe },
     ...(allowAllProjects ? [{ id: 'all', label: t('All projects', '全部项目'), icon: FolderOpen }] : []),
   ];
-  // 选中条前缀图标(2026-12-16 用户裁定「选中后,选中行前面显示对应图标」):全局 Globe/全部项目
+  // 选中条前缀图标(「选中后,选中行前面显示对应图标」):全局 Globe/全部项目
   // FolderOpen/项目行=行图标同源单点(远程 Cloud/默认锚 Monitor/本地 Folder)
   const TriggerIcon = root === '' ? Globe : allowAllProjects && root === 'all' ? FolderOpen : projectRowIcon(root, pickedRow?.slug);
   return (
@@ -189,7 +189,7 @@ interface ModalTabItem {
   readonly label: string;
 }
 
-/** ModalTabs props:受控顶部 Tab 条(2026-10-29 用户裁定:MCP/Plugins 配置弹窗改「配置|源码」
+/** ModalTabs props:受控顶部 Tab 条(MCP/Plugins 配置弹窗改「配置|源码」
  *  两 Tab 替代"表单+折叠 JSON 段"堆叠;切 Tab 不清内容——内容留存由弹窗宿主持有)。
  *  role=tablist/tab+aria-selected(键盘焦点沿钮原生序,无 roving tabindex——弹窗内两 Tab 小集,
  *  Tab 键遍历即可达) */
@@ -280,7 +280,7 @@ export function SearchBar({ value, placeholder, onChange }: SearchBarProps): JSX
 /** ResourceCard props:icon 任意节点(aria-hidden 装饰位);subtitle 副题行;chips 任意 chips 行
  *  (sx-chip 令牌);badge=SourceBadgeProps 直通;enabled+onToggle 同在才渲染开关(Switch 组件,
  *  aria-label=`Enable {title}`——enabled 缺省 true);actions=卡尾操作钮行;
- *  body=直显卡身(2026-10-31 用户裁定:描述等内容不折「详情」,直接展示);children=折叠详情
+ *  body=直显卡身(描述等内容不折「详情」,直接展示);children=折叠详情
  *  (<details>,summary「Details/详情」)。根元素 <li>——置于 ul.sx-rc-list(或既有 sx-mcp-list
  *  语言)列表内消费 */
 interface ResourceCardProps {
@@ -321,11 +321,11 @@ export function ResourceCard({ icon, title, subtitle, chips, badge, enabled, onT
       </div>
       {chips !== undefined && <div className="sx-rc-chips">{chips}</div>}
       {actions !== undefined && <div className="sx-card-actions">{actions}</div>}
-      {/* 展开面板(2026-11-17 对齐修复):操作行之后整宽块——团队章程等长内容左右与卡片内缘对称 */}
+      {/* 展开面板(对齐修复):操作行之后整宽块——团队章程等长内容左右与卡片内缘对称 */}
       {body !== undefined && <div className="sx-rc-body">{body}</div>}
       {children !== undefined && (
         <details className="sx-rc-details">
-          {/* 2026-11-07 用户裁定:原生三角退役→胶囊开关(chevron 随开合旋转,面底语言同 ghost 钮) */}
+          {/*  原生三角退役→胶囊开关(chevron 随开合旋转,面底语言同 ghost 钮) */}
           <summary>
             {t('Details', '详情')}
             <ChevronDown size={16} strokeWidth={2} className="sx-disc-chev" aria-hidden="true" />
@@ -337,7 +337,7 @@ export function ResourceCard({ icon, title, subtitle, chips, badge, enabled, onT
   );
 }
 
-/** 高级设置折叠壳（2026-11-29 用户裁定「除了一些必须设置的,其他的设置可以放到高级折叠中;
+/** 高级设置折叠壳（「除了一些必须设置的,其他的设置可以放到高级折叠中;
  *  折叠形式也是 C 端的样式」）:单行头钮(label+chevron 随开合旋转)+展开体——圆角卡面,
  *  非 fieldset 表单语言。开合态本组件自持;defaultOpen 供深链/测试面。展开体恒挂载+
  *  grid 0fr→1fr 高度过渡（铁律 3 平滑过渡;.sx-collapse 同族,内衬层承载 padding——
@@ -366,7 +366,7 @@ export function AdvancedCollapse({ label, children, defaultOpen = false }: {
 interface EditorModalProps {
   readonly open: boolean;
   readonly title: string;
-  /** 标题图标（反馈轮 2026-11-30 远程访问弹窗：标题前置图标；可选——缺省无图标零影响） */
+  /** 标题图标（远程访问弹窗：标题前置图标；可选——缺省无图标零影响） */
   readonly titleIcon?: ReactNode;
   readonly onClose: () => void;
   readonly onSubmit: () => void;
@@ -375,9 +375,9 @@ interface EditorModalProps {
   readonly modifier?: string;
 }
 
-/** 居中模态编辑对话框(2026-10-29 用户裁定:弹窗替换右滑抽屉;raw/JSON 编辑统一容器):ModalShell
- *  组合(D96)+form 体 Save/Cancel 尾栏;尺寸 2026-10-30 用户裁定加宽:min(92vw,680px)/max-height
- *  84vh 内滚动(app.css 覆写段)。modifier(2026-11-29):透传 ModalShell 修饰类——通道新增弹窗
+/** 居中模态编辑对话框(弹窗替换右滑抽屉;raw/JSON 编辑统一容器):ModalShell
+ *  组合(D96)+form 体 Save/Cancel 尾栏;尺寸  加宽:min(92vw,680px)/max-height
+ *  84vh 内滚动(app.css 覆写段)。modifier:透传 ModalShell 修饰类——通道新增弹窗
  *  固定高防抖(sx-channel-add)用 */
 export function EditorModal({ open, title, onClose, onSubmit, children, modifier }: EditorModalProps): JSX.Element | null {
   if (!open) return null;
@@ -392,7 +392,7 @@ export function EditorModal({ open, title, onClose, onSubmit, children, modifier
       >
         <div className="sx-editor-modal-fields">{children}</div>
         <div className="sx-card-actions sx-editor-modal-actions">
-          {/* 按钮位（2026-11-23 用户裁定「取消等在左侧,确认保存等在右侧」）：取消左/保存右,容器 space-between */}
+          {/* 按钮位（「取消等在左侧,确认保存等在右侧」）：取消左/保存右,容器 space-between */}
           <button type="button" onClick={onClose}>
             {t('Cancel', '取消')}
           </button>
@@ -433,7 +433,7 @@ interface ConfirmDeleteButtonProps {
   readonly onConfirm: () => void;
 }
 
-/** 两段式删除确认钮(2026-10-30 用户裁定「删除按钮应该有二次确认,原地显示确认红按钮」):
+/** 两段式删除确认钮(「删除按钮应该有二次确认,原地显示确认红按钮」):
  *  同一按钮原地两段——首击=武装(变红显「确认删除」并落焦,Enter 同确认),DELETE_CONFIRM_MS
  *  内再击才执行 onConfirm;超时/失焦(点击他处/Tab 离开)自动解除回「删除」。确认前零副作用,
  *  无弹窗无遮罩。aria-label 恒定不变段,accessible name 稳定 */

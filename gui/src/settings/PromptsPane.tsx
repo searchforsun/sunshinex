@@ -10,7 +10,7 @@ import { ResourceToolbar } from './use-resource-pane';
 import type { PromptsListView, PromptSlotMode, PromptSlotRow, PromptView } from '../connection-types';
 
 /**
- * 提示词策略面板（2026-12-14 动态提示词槽位 spec §7 裁定 9，Task 19；2026-12-15 用户裁定
+ * 提示词策略面板（动态提示词槽位 spec §7 裁定 9，Task 19； 
  * 改版对齐资源页统一形态+直接编辑语义）：MCP 页同款布局——工具栏三件套（ScopeSelect 作用域
  * 下拉+SearchBar 筛选+「在会话中定制」钮）+ ul.sx-rc-list × ResourceCard 行卡 + 编辑走
  * EditorModal 居中弹窗。策略槽四员（PROMPT_SLOTS 注册表序）恒列、不可增删——状态徽章/
@@ -54,7 +54,7 @@ interface PromptsPaneProps {
   readonly onCreateInChat?: () => void;
 }
 
-/** 槽位一行说明（2026-12-15 用户裁定「原编辑位置加一行简短说明」;id 键映射,缺席=无说明行;
+/** 槽位一行说明（「原编辑位置加一行简短说明」;id 键映射,缺席=无说明行;
  *  渲染期 t() 求值——G14.213 设置面 i18n 纪律） */
 const SLOT_DESC: Record<string, { readonly en: string; readonly zh: string }> = {
   'memory-extraction': { en: 'How conversations are distilled into memory entries (one-shot background pipeline call).', zh: '会话内容提炼为记忆条目的提取策略（后台管线一次性调用）。' },
@@ -166,7 +166,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
   return (
     <section className="sx-settings-form" aria-label="settings pane prompts">
       <h2>{t('Prompt policies', '提示词策略')}</h2>
-      {/* 工具栏三件套（2026-12-15 用户裁定:MCP 页同款——作用域下拉+筛选项+在会话中定制;
+      {/* 工具栏三件套（MCP 页同款——作用域下拉+筛选项+在会话中定制;
           本面无新增入口,「+ 添加」不渲染） */}
       <ResourceToolbar
         root={root}
@@ -184,7 +184,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
       {rows === null && listError === '' && <EmptyState text={t('Loading prompt policies…', '加载提示词策略…')} />}
       {rows !== null && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
       {/* 槽位清单（registry 序;行=标题+槽 id 副题+操作钮右置(sx-rc-head-acts 既有位)+说明行(body)
-          ——状态徽章退役,2026-12-15 用户裁定「不可新增删除,不必要区分」;「按钮右置+原编辑位置
+          ——状态徽章退役, 「不可新增删除,不必要区分」;「按钮右置+原编辑位置
           放一行简短说明」同裁定,行骨架沿 .sx-rc 既有类零新样式） */}
       {visible.length > 0 && (
         <ul className="sx-rc-list">
@@ -200,7 +200,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
                   <span className="sx-rc-subtitle">{row.id}</span>
                   <span className="sx-rc-head-acts">
                     {/* sx-add-button=设置页文字钮既有胶囊族(技能页编辑钮同款),右置零新样式;
-                        恢复默认在编辑左(2026-12-15 用户裁定);前缀图标同裁定(Pencil/RotateCcw,
+                        恢复默认在编辑左;前缀图标同裁定(Pencil/RotateCcw,
                         sx-create-in-chat 行内 flex 族复用) */}
                     {row.overrides.some((o) => o.scope === myScope) && (
                       <button type="button" className="sx-add-button sx-create-in-chat" onClick={() => restoreDefault(row)}>
@@ -225,7 +225,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
         </ul>
       )}
       {/* 编辑弹窗（选中槽位才渲染;EditorModal=资源页统一容器,弹窗内仅「重新读取」+原文 textarea
-          ——mode 分段/基于默认改写/说明行退役,2026-12-15 用户裁定直接编辑语义） */}
+          ——mode 分段/基于默认改写/说明行退役, 直接编辑语义） */}
       {sel !== null && (
         <EditorModal
           open
@@ -234,7 +234,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
           onSubmit={ed.save}
         >
           <div className="sx-raw-controls">
-            {/* 前缀图标(2026-12-15 用户裁定):RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
+            {/* 前缀图标:RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
             <button type="button" className="sx-add-button sx-create-in-chat" onClick={ed.readNow}>
               <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" style={ed.reading ? { animation: 'sx-spin 1s linear infinite' } : undefined} />
               {t('Reload', '重新读取')}
