@@ -3154,7 +3154,7 @@ input.sx-setting-input { width: 100%; }
 
 .sx-iconbtn.sx-danger:hover { color: var(--err); }
 .session-row-actions { flex: none; display: none; align-items: center; }
-.sx-session-row .session-row-actions { margin-right: -8px; } /* -8:归档钮中心线对齐上方新会话(编辑)钮(2026-10-22) */
+.sx-session-row .session-row-actions { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); } /* 2026-12-17 用户实测「hover 覆盖标题后面的内容」根修:动作钮绝对覆盖在隐藏的时间槽位(原 margin-right:-8 占流内宽,hover 显形即挤窄摘要→标题尾部被截/被盖),摘要宽 hover 前后恒定、截断测量与悬停滚动距离不再失效 */
 
 .sx-session-row:hover .session-row-actions, .sx-session-row:focus-within .session-row-actions { display: inline-flex; }
 /* 侧栏归档区行:两行式(标题+来源 slug),窄栏适配;动作钮 hover/聚焦显形(会话行同语言) */
