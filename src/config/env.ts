@@ -15,7 +15,8 @@ export function homeDir(): string {
  * 用户级全局配置目录（对标 Claude Code 的 ~/.claude / Codex 的 ~/.codex 惯例）：跨项目共享一份配置。
  * SUNSHINEX_USER_CONFIG_DIR 显式覆盖首读（照 homeDir() 读 HOME 同款形态）——env-only 重定向口，
  * 照 SUNSHINEX_DATA_DIR 先例（§7）不进 settings 语义键表：开发与测试/可移植部署专用，非用户配置面。
- * gui-verify 不走此缝（scripts/gui-verify/lib.mjs 靠 HOME 钉扎已整体覆盖派生路径）。
+ * 读序即本注释首行：env 覆盖最前、HOME 派生垫底——验证装置（scripts/gui-verify/lib.mjs launchDaemon、
+ * scripts/test-env.cjs 套件钉）显式 delete 本槽中和 runner 继承，钉扎 HOME 方得治理派生路径。
  */
 export function userConfigDir(): string {
   const override = process.env.SUNSHINEX_USER_CONFIG_DIR;

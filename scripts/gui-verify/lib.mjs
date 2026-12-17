@@ -179,10 +179,11 @@ function parsePort(child, logFile, timeoutMs = 30_000) {
  *  三域并扫）由此全假档化；ARCHIVE_RETENTION_DAYS=0 双保险（resolveRetentionDays('0')=0 在扫描前短路的
  *  软禁闸——真实归档会话 30 天删除风险根除）。
  *  家目录钉扎（评审 fix 2/5 裁定，取代 fix 1/5 对 GUI 态面的「记录式接受」）：HOME/USERPROFILE 恒指
- *  <AUDIT>/home——providers 全局写路径零 env 接缝可绕（ProvidersPane opInput 恒 scope:'global' →
- *  settingsPathOf('global')=userConfigDir()/settings.json，userConfigDir()=homeDir()/.sunshinex 而后者首读
- *  HOME），钉扎即测试条目/伪 apiKey 永不触真实 ~/.sunshinex/settings.json；副产=验证会话不装配真实凭据/
- *  MCP/插件。先例=产品自有测试姿态全绿在案：scripts/test-env.cjs:28-38（全量门 HOME 钉）、gui/src/
+ *  <AUDIT>/home——settingsPathOf('global')=userConfigDir()/settings.json，而 userConfigDir() 读序=
+ *  SUNSHINEX_USER_CONFIG_DIR env 缝最前、HOME 派生垫底（config/env.ts，2026-12-17 backlog B1 落地）：
+ *  缝存在故 launchDaemon 以下显式 delete 中和继承，runner shell 携该变量时钉扎治理如旧——测试条目/
+ *  伪 apiKey 永不触真实 ~/.sunshinex/settings.json；副产=验证会话不装配真实凭据/MCP/插件。先例=产品
+ *  自有测试姿态全绿在案：scripts/test-env.cjs（全量门 HOME 钉+同款缝中和）、gui/src/
  *  e2e.test.ts:288-296（双钉 HOME/USERPROFILE，注释即 app-state 理由）、daemon.test.ts:942
  *  （withSettingsDaemon 同口径）。USERPROFILE 同钉：homeDir() 只读 HOME（Windows Node os.homedir() 优先
  *  USERPROFILE），git-for-windows/ssh 等子进程读 USERPROFILE——双钉防半改道。数据面四注入保留（纵深）。
@@ -219,12 +220,16 @@ export async function launchDaemon(dataDir) {
   // （harness/tools/websearch.ts 直读，休眠至模型轮触发 websearch）——全仓 env 直读凭据面仅此七槽
   // （channels secret 已退役改 cfg 承载），验证会话不装配真实凭据
   for (const k of ['SUNSHINEX_API_KEY', 'SUNSHINEX_BASE_URL', 'SUNSHINEX_MODEL', 'SUNSHINEX_EMBEDDING_API_KEY', 'SUNSHINEX_EMBEDDING_BASE_URL', 'SUNSHINEX_EMBEDDING_MODEL', 'SUNSHINEX_BING_API_KEY']) delete env[k];
+  // userConfigDir 覆盖槽中和（遗留终审 I1）：config/env.ts userConfigDir() 读序=本缝最前、HOME 派生
+  // 垫底——runner shell 携 SUNSHINEX_USER_CONFIG_DIR 时整个配置面（settings.json/mcp.json/plugins/
+  // 全局 skills/teams/agents/prompts 根）静默绕过钉扎 home，banner 所证隔离失效；删槽即钉扎重归治理
+  delete env.SUNSHINEX_USER_CONFIG_DIR;
   // websearch 两槽注入记录（B7）：SUNSHINEX_WEBSEARCH_ENDPOINT / SUNSHINEX_BING_API_KEY 是 runner
   // 主动注入面（非意外继承），进不进验证会话均系此处显式裁定——前者不在剥除名单（非凭据，仅重定向
   // 搜索流量且 network guard 判界随之，runner 可注入本地 mock）；后者在七槽剥除名单内（凭据，休眠至
   // websearch 工具被真回合触发，防有钥 runner 烧真实搜索配额）
   // 隔离横幅（父进程侧落日志）：daemon.log 即审计面可回查的注入证据（retention days=0 与 HOME 钉证明法）
-  fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS} credentialEnvSlots=stripped(7)\n`);
+  fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS} credentialEnvSlots=stripped(7) userConfigDirOverride=neutralized\n`);
   // --port 0 直传（serve CLI 恢复临时端口形态后规避层退场）：listen(0) 内核派位，回执恒报实际
   // 监听端口——parsePort 照旧从 daemon.log listening 行解析真实值
   const child = spawn(process.execPath, [path.join(REPO, 'dist', 'cli', 'index.js'), 'serve', '--port', '0'], {

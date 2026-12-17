@@ -31,6 +31,7 @@ process.env.SUNSHINEX_DATA_DIR = dir;
 process.env.SUNSHINEX_USER_SKILLS_DIR = path.join(dir, 'user-skills');
 process.env.SUNSHINEX_GLOBAL_AGENTS = path.join(dir, 'global-agents');
 process.env.HOME = home;
+delete process.env.SUNSHINEX_USER_CONFIG_DIR; // userConfigDir 缝中和（同 gui-verify launchDaemon，遗留终审 I1）：缝读序先于 HOME，runner 携变量即绕钉
 // HOME 同钉（单点纪律同上）：env.ts homeDir() 显式优先读 HOME——不钉则 userConfigDir() 落真实
 // ~/.sunshinex，全局 settings.json（本机 plugins.browser-use/computer-use enabled=true 等）经
 // loadEffectivePlugins → 插件 skills/MCP server 泄入测试装配面（实测五败：技能清单零注入钉
