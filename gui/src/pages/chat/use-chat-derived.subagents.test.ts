@@ -8,7 +8,7 @@ const mk = (key: string, input: Record<string, unknown>, result?: string, status
   ({ key, kind: 'tool', name: 'spawn', input, result: result !== undefined ? { text: result } : undefined, status, seq: 1, ts: 42 }) as unknown as ChatEntry;
 
 describe('syncSubagentsOf(子智能体页同步腿派生)', () => {
-  it('内联完成 spawn 入列(名/提示词/状态);转后台回执 spawn 排除(异步腿归账本);无名排除', () => {
+  it('内联完成 spawn 入列(名/提示词/状态);转后台回执 spawn 排除(异步腿归账本);无 label 排除(不回退 agent_id)', () => {
     const entries = [
       mk('s1', { label: '评审员', prompt: 'review it' }, '结论: 通过', 'done'),
       mk('s2', { label: '后台构建' }, 'b1 started in background — 后台构建 (output: /x)', 'done'),
@@ -16,9 +16,8 @@ describe('syncSubagentsOf(子智能体页同步腿派生)', () => {
       mk('s4', { label: '' }, 'done', 'done'),
     ];
     const rows = syncSubagentsOf(entries);
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ key: 's1', name: '评审员', prompt: 'review it', origin: 'sync', status: 'done', ts: 42 });
-    expect(rows[1]).toMatchObject({ key: 's3', name: '未命名', origin: 'sync' });
     expect(rows.every((r) => r.origin === 'sync')).toBe(true);
   });
 

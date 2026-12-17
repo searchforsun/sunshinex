@@ -774,8 +774,8 @@ export function createConnection(opts: ConnectionOpts): Connection {
       if (path !== undefined) q.set('path', path);
       return getJsonOp<DirPickerResp>(`/remote/dirpicker?${q.toString()}`);
     },
-    sessionSubmit(id: string, goal: string, images?: string[]): Promise<void> {
-      return post(`/session/${encodeURIComponent(id)}/submit`, { goal, ...(images !== undefined && images.length > 0 ? { images } : {}) });
+    sessionSubmit(id: string, goal: string, images?: string[]): Promise<{ compacting?: boolean }> {
+      return postJson<{ compacting?: boolean }>(`/session/${encodeURIComponent(id)}/submit`, { goal, ...(images !== undefined && images.length > 0 ? { images } : {}) });
     },
     sessionSteer(id: string, text: string, images?: string[]): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/steer`, { text, ...(images !== undefined && images.length > 0 ? { images } : {}) });

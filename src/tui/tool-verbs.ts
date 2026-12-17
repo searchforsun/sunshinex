@@ -36,11 +36,11 @@ export function toolCallLine(tool: string, input: unknown, meta?: Readonly<Recor
   return target ? `${verb} ${target}` : verb;
 }
 
-/** spawn 调用关联基名（规格 §4.4，D26/J1 收敛单点）：label ?? agent_id ?? 'subagent'
- *  （与 Runner 解析同源；消歧后缀不含入内）——extractTarget 的 spawn 分支与 chat-model 转发导出共用 */
+/** spawn 调用关联基名（规格 §4.4，D26/J1 收敛单点）：label 必传（与 Runner 必传校验同源，
+ *  无 agent_id/缺省名回退；消歧后缀不含入内）——extractTarget 的 spawn 分支与 chat-model 转发导出共用 */
 export function spawnBaseLabel(input: unknown): string {
   const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
-  return strVal(obj.label) ?? strVal(obj.agent_id) ?? 'subagent';
+  return strVal(obj.label) ?? '';
 }
 
 /** 工具 → target 分派（spec §4.5）：按工具语义取 target，避免固定候选顺序误取 */

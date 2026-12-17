@@ -9,12 +9,12 @@ import { SafetyChain } from './security/chain';
 import { BatchRunner } from './batch-runner';
 import { stableSegmentOf } from './prompts/shared';
 import { entityContainersLineAssembled } from './entity-containers';
-import { chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction } from './context';
+import { autoCompactionBudget, chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction } from './context';
 import { envWorkdirLine } from './prompts/shared';
 import { buildMessages, formatToolCallLine, PHASE_ACTION, TOOL_CALL_ACTION, TOOL_RESULT_ACTION } from './context/messages';
 import { resolveMemoryConfig } from '../config/memory-config';
 import { DEFAULT_IMAGE_HISTORY_LIMIT } from '../config/image-history';
-import { reactorMaxStepsEnv, reciteEveryEnv, resolveRunWindow, subagentTokenCapEnv, compactionThreshold, compactionReserveFromThreshold } from '../config/termination-config';
+import { reactorMaxStepsEnv, reciteEveryEnv, subagentTokenCapEnv } from '../config/termination-config';
 
 /** 任务输入：goal 为观测标签（ledger/settle 留痕），不进提示词——真实任务文本走链尾「当前指令行」 */
 export interface Task { goal: string; }
@@ -173,13 +173,9 @@ export class Reactor {
     // 缺省预算：窗口随当前生效模型走（适配器自带 contextWindow 优先——/model 多源每模型配置；
     // 回退 SUNSHINEX_CONTEXT_WINDOW，再回退内建 200k 长上下文安全水位；状态栏「上下文占用」分母与
     // 压缩占比共用此基准）；非法值 fail-fast（contextWindowEnv，对齐 MAX_STEPS/MAX_LOOP_ITERATIONS 同款口径）
-    const window = resolveRunWindow(adapter);
     // 压缩阈值（% 占用，settings 语义键 compactionThreshold / env 槽，缺省 80=占用到 80% 压缩，
-    // [10,95] 硬限 fail-fast——用户口径「一个数超过就压」，reserve 由阈值倒推，见 termination-config）
-    const budget = opts?.budget ?? {
-      total: window,
-      reserve: Math.floor(window * compactionReserveFromThreshold(compactionThreshold())),
-    };
+    // [10,95] 硬限 fail-fast——用户口径「一个数超过就压」，reserve 由阈值倒推，预算单点 autoCompactionBudget）
+    const budget = opts?.budget ?? autoCompactionBudget(adapter);
     const tokenCap = opts?.tokenCap;
     const deadlineAt = opts?.deadlineAt;
     this.emit('route', undefined, { tier: route.tier, reason: route.reason });

@@ -121,15 +121,9 @@ export const ToolEntryView = memo(function ToolEntryView({
   const isReadImage = toolName === 'read' && path !== undefined && resultText.trim().startsWith('[image]');
   const fileLabel = path !== undefined ? fileLabelOf(path, root) : undefined;
   const stat = isWrite ? writeStatOf(resultText) : {};
-  /** G14.171 spawn 子智能体名(label ?? agent_id)——运行态文案与折叠行链接共用 */
+  /** G14.171 spawn 子智能体名(label 必传,无 agent_id 回退)——运行态文案与折叠行链接共用 */
   const spawnAgentName =
-    toolName === 'spawn'
-      ? typeof input.label === 'string' && input.label !== ''
-        ? input.label
-        : typeof input.agent_id === 'string'
-          ? input.agent_id
-          : ''
-      : '';
+    toolName === 'spawn' && typeof input.label === 'string' && input.label !== '' ? input.label : '';
   /** create_agent_teammate 成员名(name 必填)——与 spawn 同款:运行态文案+折叠行蓝色链接 */
   const teammateName =
     toolName === 'create_agent_teammate' && typeof input.name === 'string' && input.name !== '' ? input.name : '';
@@ -221,14 +215,10 @@ export const ToolEntryView = memo(function ToolEntryView({
   const taskOpName = taskOpNameOf(toolName, input, resultText, taskNameOf, taskAgentOf);
   /** 分派回执双通道(「子智能体分派行不显示蓝链/分派任务怎么不显示超链接」):
    *  fork=「<id> started in background — <name> (output: …)」、team=「board task <id> created (team …)」
-   *  ——两种形态各取 id(fork 支无 "task" 前缀);名=入参 label(模型自拟卡名,缺省回落 agent_id) */
+   *  ——两种形态各取 id(fork 支无 "task" 前缀);名=入参 label(必传,无 agent_id 回退) */
   const dispatchReceipt = toolName === 'dispatch_task' ? (/(\S+) started in background/.exec(resultText) ?? /task (\S+) created/.exec(resultText)) : null;
   const dispatchReceiptId = dispatchReceipt !== null ? (dispatchReceipt[1] ?? dispatchReceipt[2]) : undefined;
-  const dispatchLabel = toolName === 'dispatch_task'
-    ? (typeof input.label === 'string' && input.label !== ''
-        ? input.label
-        : typeof input.agent_id === 'string' && input.agent_id !== '' ? input.agent_id : '')
-    : '';
+  const dispatchLabel = toolName === 'dispatch_task' && typeof input.label === 'string' && input.label !== '' ? input.label : '';
   const taskOpDepName = taskOpDepNameOf(input, taskNameOf);
   /** P11 全工具双态:executing 读三态 status(md 占位 `…` 判定退役)——pending/running=执行中
    *  (流光+「正在…」),done(缺省终态)=各型折叠行 */

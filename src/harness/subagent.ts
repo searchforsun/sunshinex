@@ -135,11 +135,26 @@ export class AgentRegistry {
  *  幂等多层防御（C6）：registry 剥真 JSON null（tools.ts stripNullInputArgs，第一道）→ 本函数归一字符串/null
  *  字面量（第二道）→ 执行入口（validateSpawnInput / runSubagent / spawnBackground）再各归一一次，纯为防御性
  *  幂等（任一层漏过不致坏）——权威层在本函数，重复归一非漂移 */
+/** 名称必传错误文案单点（2026-12-17 用户裁定「内部调用也要加上姓名 required…都要加上 name/label，
+ *  当前不用做兼容适配」）：label 缺席/空白即 INVALID_ARG，不回退 agent_id 与缺省名 */
+export const LABEL_REQUIRED_MSG =
+  'label is required: pass a short descriptive name (what it does, e.g. "review auth middleware") — do not pass null';
+
+/** 名称必传校验单点：非空字符串（trim 后）才放行；空值抛 CodedToolError('INVALID_ARG') */
+export function requireSpawnLabel(label: unknown): string {
+  if (typeof label !== 'string' || label.trim() === '') {
+    throw new CodedToolError('INVALID_ARG', LABEL_REQUIRED_MSG);
+  }
+  return label;
+}
+
 export function normalizeSpawnInput(input: SubagentSpawnInput): SubagentSpawnInput {
+  const rawLabel: unknown = input.label;
   return {
     ...input,
     agent_id: input.agent_id !== undefined && jsonAbsent(input.agent_id) ? undefined : input.agent_id,
-    label: input.label !== undefined && jsonAbsent(input.label) ? undefined : input.label,
+    // label 必传:JSON null/字面 "null"/"undefined" 归一空串,下游校验面据此 INVALID_ARG（不回退缺省名）
+    label: typeof rawLabel === 'string' && !jsonAbsent(rawLabel) ? rawLabel : '',
     isolation: input.isolation !== undefined && jsonAbsent(input.isolation) ? undefined : input.isolation,
     resume: input.resume !== undefined && jsonAbsent(input.resume) ? undefined : input.resume,
   };
@@ -162,6 +177,9 @@ export function resolveSpawnSpec(
   if (!input.agent_id && !input.prompt && !opts?.taskLine) {
     throw new Error('agent_id and prompt are both missing');
   }
+  if (typeof input.label !== 'string' || input.label.trim() === '') {
+    throw new Error(LABEL_REQUIRED_MSG);
+  }
   const roleLine = input.agent_id
     ? (() => {
         const def = registry.resolve(input.agent_id!);
@@ -172,7 +190,7 @@ export function resolveSpawnSpec(
     opts?.taskLine ??
     input.prompt ??
     'Continue the current task per your role framing.';
-  return { roleLine, taskLine, label: input.label ?? input.agent_id ?? 'subagent' };
+  return { roleLine, taskLine, label: input.label };
 }
 
 /* ---------- 执行半边 ---------- */
@@ -388,6 +406,8 @@ export class SubagentRunner {
     if (!input.agent_id && !input.prompt) {
       throw new CodedToolError('INVALID_ARG', 'agent_id and prompt are both missing');
     }
+    // 名称必传(2026-12-17 用户裁定):内部/外部调用统一校验,无回退兼容
+    requireSpawnLabel(input.label);
     if (input.isolation !== undefined && input.isolation !== 'worktree') {
       throw new CodedToolError('INVALID_ARG', `Unknown isolation: ${String(input.isolation)} (only 'worktree')`);
     }
@@ -449,11 +469,10 @@ export class SubagentRunner {
       if (!resumed.ok) throw new CodedToolError(resumed.error.code, resumed.error.message);
     }
     const clean = opts?.context === 'clean';
-    // 账本 label 与 spec.label 同源（input.label ?? agent_id ?? 'subagent'）：旧口径只取 agent_id——
-    // 模型按 label 出牌时 /tasks 业务列两行同显 'subagent'；此 label 亦为 id 业务段语义源
-    const label = input.label ?? input.agent_id ?? 'subagent';
+    // 名称必传(2026-12-17 用户裁定):内部/外部调用统一必传 label,不回退 agent_id/缺省名
+    const label = requireSpawnLabel(input.label);
     const task = ledger.submit({ kind: 'subagent', label, ownerRun: ledger.currentOwner() });
-    const name = label; // 任务名直随回执(模型/GUI 免转录反推)——label=spec.label ?? agent_id ?? 'subagent'
+    const name = label; // 任务名直随回执(模型/GUI 免转录反推)
     const budget = this.getBudget?.();
     const effectiveBudget = budget !== undefined && opts?.tier !== undefined ? { ...budget, tier: opts.tier } : budget;
     const abort = new AbortController();
@@ -497,7 +516,6 @@ export class SubagentRunner {
     input: SubagentSpawnInput,
     opts?: {
       taskLine?: string;
-      label?: string;
       budget?: SubagentBudget;
       signal?: AbortSignal;
       taskId?: string;
@@ -521,7 +539,7 @@ export class SubagentRunner {
     } catch (e) {
       return fail('INVALID_ARG', e instanceof Error ? e.message : String(e));
     }
-    const label = opts?.label ?? spec.label;
+    const label = spec.label;
     if (this.inFlight >= SUBAGENT_CONCURRENCY_LIMIT) {
       return fail(
         'CONCURRENCY_LIMIT',
@@ -735,7 +753,7 @@ export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
       properties: {
         prompt: { type: ['string', 'null'], description: 'Self-contained subtask brief: goal, key facts, paths, constraints, acceptance (the subagent receives your brief plus a frozen session snapshot taken at dispatch — write the brief so it stands alone)' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role; null spawns an inline subagent' },
-        label: { type: ['string', 'null'], description: 'Required short descriptive card title naming what this subagent does (e.g. "review auth middleware") — do not pass null; null is rejected with an error' },
+        label: { type: 'string', description: 'Required short descriptive card title naming what this subagent does (e.g. "review auth middleware")' },
         tools: { type: ['array', 'null'], items: { type: 'string' }, description: 'Optional child tool-name allowlist; null defaults to the parent surface minus spawn' },
         background: { type: ['boolean', 'null'], description: 'null/false (default) = synchronous dispatch: blocks until the subagent finishes and returns its final report inline — best for quick subtasks whose result you need right away in this turn. true = asynchronous background spawn: returns a task id immediately while the subagent runs in the background and writes its conclusion to the task log — good for long-running subtasks or work you do not need to block on' },
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: "Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)" },
@@ -748,12 +766,9 @@ export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
     category: 'subagent',
     fullObservation: true,
     executor: async (input) => {
-      const spec = normalizeSpawnInput(input as SubagentSpawnInput);
-      // 名称必传(2026-12-17 用户裁定「名称不是必传的直接报错给模型」):无名义分派=时间线卡片
-      // 与任务列表只显兜底 'subagent',不可读不可辨——缺省即 INVALID_ARG 让模型当轮补名重试
-      if ((spec.label?.trim() ?? '') === '') {
-        throw new CodedToolError('INVALID_ARG', 'label is required: pass a short descriptive name for the subagent card (what it does, e.g. "review auth middleware") — do not pass null');
-      }
+      const spec = normalizeSpawnInput(input as unknown as SubagentSpawnInput);
+      // 名称必传(2026-12-17 用户裁定):无名义分派=INVALID_ARG,模型当轮补名重试
+      requireSpawnLabel(spec.label);
       runner.validateSpawnInput(spec);
       // 长驻 teammate 不在本工具面:create_agent_teammate 动词独立承载(两动词两契约,见工厂注释)
       if (spec.background === true) {
@@ -773,12 +788,13 @@ export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
  *  结论只经台账终态唤醒轮回流） */
 export function forkDispatch(
   runner: SubagentRunner,
-  input: { spec?: string; agent_id?: string; label?: string; isolation?: 'worktree'; tier?: ModelTier; context?: 'clean' | 'chain'; resume?: string },
+  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; context?: 'clean' | 'chain'; resume?: string },
 ): { taskId: string; outputFilePath: string; wakeHint?: string; name: string } {
   const specInput: SubagentSpawnInput = {
     prompt: typeof input.spec === 'string' && input.spec.length > 0 ? input.spec : undefined,
     ...(typeof input.agent_id === 'string' && input.agent_id.length > 0 ? { agent_id: input.agent_id } : {}),
-    ...(typeof input.label === 'string' && input.label.length > 0 ? { label: input.label } : {}),
+    // 名称必传(2026-12-17 用户裁定):内部调用方同样必传 label,不回落缺省名
+    label: requireSpawnLabel(input.label),
     ...(input.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
     // 追加消息：resume 指向会话内已终态分派（label 或任务 id）——复用其累计步续跑
     ...(typeof input.resume === 'string' && input.resume.trim().length > 0 ? { resume: input.resume.trim() } : {}),
@@ -808,7 +824,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
       properties: {
         spec: { type: 'string', description: 'Self-contained task brief for the dispatched subagent: goal, key facts, file paths, constraints, and ACCEPTANCE criteria. The worker sees ONLY this brief in a clean context — no session snapshot, no charter; anything not stated here is unknown to it' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role for the subagent; null = inline subagent' },
-        label: { type: ['string', 'null'], description: 'Required short descriptive name for the background task (what it does) — do not pass null; null is rejected with an error' },
+        label: { type: 'string', description: 'Required short descriptive name for the background task (what it does)' },
         tier: { type: ['string', 'null'], enum: ['small', 'medium', 'large', null], description: 'Optional model tier override for this dispatch only; null inherits the session tier' },
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: 'Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)' },
         context: { type: ['string', 'null'], enum: ['clean', 'chain', null], description: 'Context mode; null = "clean" (default). "clean" = the worker starts from ONLY this brief in a fresh context (no session snapshot, no charter) — put every needed fact in the brief. "chain" = legacy: the brief plus a frozen snapshot of this session taken at dispatch' },
@@ -834,13 +850,11 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
       }
       const resume = typeof raw.resume === 'string' && raw.resume.trim().length > 0 ? raw.resume.trim() : undefined;
       // 名称必传(同 spawn 面,2026-12-17 用户裁定):缺名义分派直接 INVALID_ARG,模型当轮补名重试
-      if (typeof raw.label !== 'string' || raw.label.trim().length === 0) {
-        throw new CodedToolError('INVALID_ARG', 'label is required: pass a short descriptive name for the task (what it does) — do not pass null');
-      }
+      const label = requireSpawnLabel(raw.label);
       const specInput: SubagentSpawnInput = {
         prompt: typeof raw.spec === 'string' && raw.spec.length > 0 ? raw.spec : undefined,
         ...(typeof raw.agent_id === 'string' && raw.agent_id.length > 0 ? { agent_id: raw.agent_id } : {}),
-        ...(typeof raw.label === 'string' && raw.label.length > 0 ? { label: raw.label } : {}),
+        label,
         ...(raw.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
         ...(resume !== undefined ? { resume } : {}),
       };
@@ -852,7 +866,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
       const started = forkDispatch(runner, {
         spec: typeof raw.spec === 'string' ? raw.spec : undefined,
         ...(typeof raw.agent_id === 'string' && raw.agent_id.length > 0 ? { agent_id: raw.agent_id } : {}),
-        ...(typeof raw.label === 'string' && raw.label.length > 0 ? { label: raw.label } : {}),
+        label,
         ...(raw.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
         ...(tier !== undefined ? { tier } : {}),
         ...(context !== undefined ? { context } : {}),

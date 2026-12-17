@@ -9,7 +9,7 @@ import { createReadGuard, type ReadGuard } from './tools/read-guard';
 import { makeWriteSnapshotSink } from './tools/write-snapshot';
 import { ArtifactCollector } from './tools/artifact-collector';
 import { createToolOutputArchive } from './tools/output-archive';
-import { AgentRegistry, SubagentRunner, makeDispatchTool, makeSpawnTool } from './subagent';
+import { AgentRegistry, SubagentRunner, makeDispatchTool, makeSpawnTool, requireSpawnLabel } from './subagent';
 import { makeAgentTeamTaskStopTool, makeTaskStopTool } from './tools/task-stop';
 import { makeAgentTeamTaskWaitTool, makeTaskStatusTool, makeTaskWaitTool } from './tools/task-wait';
 import { makeScheduleWakeupTool, makeScheduleTaskTool } from './tools/schedule-tools';
@@ -635,7 +635,7 @@ export class Harness {
     this.schedulesFor = opts.schedulesFor;
     this.harnessBase = base;
     // teammate 创建接缝(P2 T3):spawn 分流命中(makeSpawnTool executor)在此构造长驻 Teammate——
-    // 名 = label ?? agent_id ?? 'worker';框定 = 角色行(目录注册制 agent.md)或内联 prompt 前 300 字符;
+    // 名 = label(必传,无回退);框定 = 角色行(目录注册制 agent.md)或内联 prompt 前 300 字符;
     // 工具面 = deriveTeammateRegistry 派生(剔 spawn/todo_write/worktree/板面五件套 + 注
     // get_agent_team_board/get_task;路由版 ask_question 按接缝在场条件注册——P2 Task 1 收口)。
     // 重名裁定(T2 register 为替换语义,spawn 通道在其上收紧):活名重复 spawn → INVALID_ARG fail-fast
@@ -716,7 +716,13 @@ export class Harness {
     this.restoreTeammate = (rec) => mountTeammate(rec.name, rec.framing, rec.teamId, rec.createdAt);
     this.teamAdapter = {
       spawn: (input: SubagentSpawnInput, teamId: string): Result<{ name: string }> => {
-        const name = input.label ?? input.agent_id ?? 'worker';
+        // 名称必传(2026-12-17 用户裁定「内部调用也要加上姓名 required」):team 通道同口径,不回退 agent_id/'worker'
+        let name: string;
+        try {
+          name = requireSpawnLabel(input.label);
+        } catch (e) {
+          return fail('INVALID_ARG', e instanceof Error ? e.message : String(e));
+        }
         let framing: string;
         if (input.agent_id !== undefined) {
           try {

@@ -108,7 +108,7 @@ export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessa
       io.send(res, fr.status, { error: fr.error });
       return;
     }
-    io.send(res, 202, { ok: true });
+    io.send(res, 202, { ok: true, ...(fr.compacting === true ? { compacting: true } : {}) });
     return;
   }
   const r = session.submit(goal, imgs.images);
@@ -116,7 +116,7 @@ export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessa
     io.send(res, r.status, { error: r.error });
     return;
   }
-  io.send(res, 202, { ok: true });
+  io.send(res, 202, { ok: true, ...(r.compacting === true ? { compacting: true } : {}) });
 }
 
 /** interrupt 处理：无在跑 run 409；中止信号发出即 200（run 以 stopReason=interrupted 收束后清锁）。

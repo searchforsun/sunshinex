@@ -39,7 +39,7 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
     const taskId = backgroundTaskIdOf(e.result?.text ?? e.result?.full ?? '');
     if (taskId !== undefined) m.set(taskId, command);
   }
-  // 后台 spawn:回执 id → 展示名=label ?? agent_id(CJK label 的 id 业务段会塌成
+  // 后台 spawn:回执 id → 展示名=label(必传,无回退)(CJK label 的 id 业务段会塌成
   // ASCII 碎片如「spawn」,短 id 兜底即误显「spawn」——须用转录名盖住)
   for (const e of entries) {
     if (e.kind !== 'tool' || e.name !== 'spawn') continue;
@@ -66,7 +66,7 @@ export function taskNameResolverOf(entries: readonly ChatEntry[], board: TaskBoa
 }
 
 /** 后台任务 id → 子智能体(办公模式等待行链接转录页):后台 spawn 回执 `task <id> started`
- *  → {名=label ?? agent_id, prompt};id 探测口径同 taskNameResolverOf(剥台账时间戳尾/task- 前缀) */
+ *  → {名=label(必传), prompt};id 探测口径同 taskNameResolverOf(剥台账时间戳尾/task- 前缀) */
 /** exec 条目的 purpose(任务名;空白折叠,null/空 → undefined) */
 function execPurposeOf(e: ChatEntry): string | undefined {
   const v = e.input?.purpose;
@@ -85,13 +85,10 @@ function backgroundTaskIdOf(receipt: string): string | undefined {
   return hit !== null ? hit[1]! : undefined;
 }
 
-/** spawn 展示名派生单点（D97：label ?? agent_id trim 空守卫原两份逐字） */
-function spawnNameOf(input: { label?: unknown; agent_id?: unknown } | undefined): string {
+/** spawn 展示名派生单点（D97）：label 必传（2026-12-17 用户裁定——无 agent_id/缺省名回退） */
+function spawnNameOf(input: { label?: unknown } | undefined): string {
   const i = input ?? {};
-  return (
-    (typeof i.label === 'string' && i.label.trim() !== '' ? i.label.trim() : '')
-    || (typeof i.agent_id === 'string' && i.agent_id.trim() !== '' ? i.agent_id.trim() : '')
-  );
+  return typeof i.label === 'string' ? i.label.trim() : '';
 }
 
 /** 等待行可显名的后台任务:子智能体(后台 spawn,可链接转录页)与具名 exec(purpose,纯文本——

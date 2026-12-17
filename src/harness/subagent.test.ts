@@ -380,30 +380,30 @@ describe('Task 7 两级装载收口', () => {
   });
 });
 
-test('resolveSpawnSpec：同传两行 / 仅 prompt 内联 / 仅 agent_id 缺省续接行 / 显式任务行优先 / 皆缺报错', () => {
+test('resolveSpawnSpec：同传两行 / 仅 prompt 内联 / 仅 agent_id 缺省续接行 / 显式任务行优先 / 缺名与皆缺报错', () => {
   const reg = new AgentRegistry();
   reg.registerBuiltins();
 
-  const both = resolveSpawnSpec(reg, { agent_id: 'reviewer', prompt: '审查 src/foo.ts' });
+  const both = resolveSpawnSpec(reg, { agent_id: 'reviewer', prompt: '审查 src/foo.ts', label: '审查' });
   assert.ok(both.roleLine!.includes('reviewer'), '角色行含角色标识（graph 先例模板）');
   assert.equal(both.taskLine, '审查 src/foo.ts');
-  assert.equal(both.label, 'reviewer');
+  assert.equal(both.label, '审查');
 
-  const inline = resolveSpawnSpec(reg, { prompt: '独立任务' });
+  const inline = resolveSpawnSpec(reg, { prompt: '独立任务', label: '独立任务' });
   assert.equal(inline.roleLine, undefined, '内联临时无角色行');
   assert.equal(inline.taskLine, '独立任务');
-  assert.equal(inline.label, 'subagent', 'label 缺省 subagent');
+  assert.equal(inline.label, '独立任务');
 
-  const onlyId = resolveSpawnSpec(reg, { agent_id: 'planner' });
+  const onlyId = resolveSpawnSpec(reg, { agent_id: 'planner', label: 'planner' });
   assert.ok(onlyId.roleLine !== undefined);
   assert.ok(onlyId.taskLine.length > 0, '仅 agent_id 时缺省续接任务行兜底');
 
-  assert.equal(resolveSpawnSpec(reg, { agent_id: 'planner', label: '规划' }).label, '规划', 'label 显式优先');
-
-  const explicit = resolveSpawnSpec(reg, { agent_id: 'tester' }, { taskLine: '跑全量回归' });
+  const explicit = resolveSpawnSpec(reg, { agent_id: 'tester', label: '回归' }, { taskLine: '跑全量回归' });
   assert.equal(explicit.taskLine, '跑全量回归', 'graph 显式任务行优先于缺省续接行');
 
-  assert.throws(() => resolveSpawnSpec(reg, {}), /agent_id 与 prompt 皆缺|both missing/i);
+  assert.throws(() => resolveSpawnSpec(reg, { label: 'x' }), /agent_id 与 prompt 皆缺|both missing/i);
+  assert.throws(() => resolveSpawnSpec(reg, { prompt: 'x', label: '' }), /label is required/i, '缺名不做回退兜底');
+  assert.throws(() => resolveSpawnSpec(reg, { prompt: 'x', label: '   ' }), /label is required/i, '空白名同拒');
 });
 
 /* ---------- 执行半边（Task 3）测试脚手架 ---------- */
@@ -474,9 +474,9 @@ test('spawn 声明面：isolation 非法值 INVALID_ARG；worktree 合法', () =
   try {
     const h = makeHarness(tmp);
     const runner = h.makeRunner(new ScriptedAdapter(['{"done":true,"reply":"ok"}']));
-    assert.throws(() => runner.validateSpawnInput({ prompt: 'w', isolation: 'docker' as 'worktree' }), /Unknown isolation/, '非法 isolation fail-fast');
-    assert.doesNotThrow(() => runner.validateSpawnInput({ prompt: 'w', isolation: 'worktree' }), '合法值放行');
-    assert.doesNotThrow(() => runner.validateSpawnInput({ prompt: 'w' }), '缺省无隔离放行');
+    assert.throws(() => runner.validateSpawnInput({ prompt: 'w', label: 'w', isolation: 'docker' as 'worktree' }), /Unknown isolation/, '非法 isolation fail-fast');
+    assert.doesNotThrow(() => runner.validateSpawnInput({ prompt: 'w', label: 'w', isolation: 'worktree' }), '合法值放行');
+    assert.doesNotThrow(() => runner.validateSpawnInput({ prompt: 'w', label: 'w' }), '缺省无隔离放行');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -498,7 +498,7 @@ test('Runner fork 组装：子首帧 = 主链严格前缀 + 尾追（role/task �
     h.context.appendChain([{ action: 'node', observation: 'planner：上游结论行' }, { action: 'task', observation: '主任务：落地某功能' }]);
     const mainTail = h.context.chainView();
     const runner = h.makeRunner(model);
-    const r = await runner.runSubagent({ prompt: '独立子任务' }, { label: 'worker' });
+    const r = await runner.runSubagent({ prompt: '独立子任务', label: 'worker' });
     assert.ok(r.ok, `runSubagent 应成功：${JSON.stringify(r)}`);
     const forkFrame = prompts[prompts.length - 1];
     assert.ok(forkFrame.length > 0);
@@ -524,7 +524,7 @@ test('Runner 私有性：子运行期间 chainView 零增长；成功终态恰�
     const h = makeHarness(tmp);
     const baseline = h.context.chainView().length;
     const runner = h.makeRunner(model);
-    const r = await runner.runSubagent({ prompt: '干点活' }, { label: 'worker' });
+    const r = await runner.runSubagent({ prompt: '干点活', label: 'worker' });
     assert.ok(r.ok);
     assert.equal(r.value.reply, '结论首行\n第二行不应入链');
     const after = h.context.chainView();
@@ -548,7 +548,7 @@ test('Runner 失败补丁行：子 Reactor 未完成 → 恰好 +1 行（action 
     const h = makeHarness(tmp);
     const baseline = h.context.chainView().length;
     const runner = h.makeRunner(model);
-    const r = await runner.runSubagent({ prompt: '干点活' }, { label: 'worker', budget: { maxSteps: 1, tokenCap: 100_000 } });
+    const r = await runner.runSubagent({ prompt: '干点活', label: 'worker' }, { budget: { maxSteps: 1, tokenCap: 100_000 } });
     assert.ok(!r.ok, '未完成收束应返回 fail');
     assert.ok(['INCOMPLETE', 'MAX_STEPS'].includes(r.error.code), `失败码应为护栏语义，实际 ${r.error.code}`);
     const after = h.context.chainView();
@@ -612,7 +612,7 @@ test('Runner 预算源缺失：未 attachParent 时显式 INVALID_STATE（禁静
     const h = makeHarness(tmp);
     // 显式关闭脚手架缺省预算源：spawn 通道无预算 → 必须失败而非静默
     const runner = h.makeRunner(new ScriptedAdapter([JSON.stringify({ done: true, reply: 'ok' })]), undefined, { noBudget: true });
-    const r = await runner.runSubagent({ prompt: '孤儿派生' }, { label: 'w' });
+    const r = await runner.runSubagent({ prompt: '孤儿派生', label: 'w' });
     assert.ok(!r.ok && r.error.code === 'INVALID_STATE', `无预算源应 INVALID_STATE，实际 ${JSON.stringify(r)}`);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -626,7 +626,7 @@ test('Runner 事件透传：子智能体事件经 onEvent 流出并带 subagent 
     const h = makeHarness(tmp);
     const events: SessionEvent[] = [];
     const runner = h.makeRunner(model, (e) => events.push(e));
-    const r = await runner.runSubagent({ prompt: '发点事件' }, { label: 'evt' });
+    const r = await runner.runSubagent({ prompt: '发点事件', label: 'evt' });
     assert.ok(r.ok);
     assert.ok(events.some((e) => e.type === 'done'), 'done 事件应透传');
     const doneEvt = events.find((e) => e.type === 'done')!;

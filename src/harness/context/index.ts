@@ -17,7 +17,7 @@ import { CompactionCoordinator, runCompaction } from './compaction';
 import type { ApplyCompactionOpts, RunCompactionResult } from './compaction';
 import { chainToHistoryItems, contextBreakdown } from './breakdown';
 import type { ContextBreakdown } from './breakdown';
-import { resolveRunWindow } from '../../config/termination-config';
+import { resolveRunWindow, compactionThreshold, compactionReserveFromThreshold } from '../../config/termination-config';
 import type { ModelAdapter } from '../../model/adapter';
 
 export { chainToHistoryItems, contextBreakdown } from './breakdown';
@@ -424,7 +424,53 @@ function memoryIndexText(root: string, dataDir?: string): string {
   return readMemoryIndex(memoryDir(root, dataDir));
 }
 
-/** 链行 → history 条目的唯一拼装格式（reactor toHistory 与 TUI /compact 补链共用，防两处漂移） */
+export interface AutoCompactionBudget {
+  total: number;
+  reserve: number;
+  summaryTokenBudget: number;
+  rereadTokenBudget: number;
+}
+
+/** 自动压缩预算单点（Reactor observe 与 daemon 提交前置同源）：窗口→阈值倒推 reserve→摘要/重读各半 */
+export function autoCompactionBudget(model?: { contextWindow?: number }): AutoCompactionBudget {
+  const total = resolveRunWindow(model);
+  const reserve = Math.floor(total * compactionReserveFromThreshold(compactionThreshold()));
+  return { total, reserve, summaryTokenBudget: Math.floor(reserve / 2), rereadTokenBudget: Math.floor(reserve / 2) };
+}
+
+/** 提交前置自动压缩判定（与 Reactor observe 同口径）：snapshot+compacted+chain(+待追加条目) 估算超阈值即 true。
+ *  pendingItems 用于把即将处理的新用户消息计入阈值（消息尚未入链，避免 Reactor 首轮把新指令折进摘要）。 */
+export function contextOverAutoCompactionThreshold(
+  ctx: ContextManager,
+  model?: { contextWindow?: number },
+  pendingItems: readonly ContextItem[] = [],
+): boolean {
+  const budget = autoCompactionBudget(model);
+  const items = ctx.assemble([...chainToHistoryItems(ctx.chainView()), ...pendingItems]);
+  const used = ctx.window.estimate(items).used;
+  return ctx.window.shouldCompact({ total: budget.total, used, reserve: budget.reserve });
+}
+
+/** 提交前置自动压缩操作序（与 Reactor 自动压缩同预算/折链口径；signal 透传=apply 前检查，中断零副作用） */
+export async function compactSessionAuto(
+  ctx: ContextManager,
+  opts: { summaryModel: ModelAdapter; signal?: AbortSignal },
+): Promise<RunCompactionResult & { before: number; after: number }> {
+  const budget = autoCompactionBudget(opts.summaryModel);
+  const chainItems = chainToHistoryItems(ctx.chainView());
+  const items = ctx.assemble(chainItems);
+  const before = ctx.window.estimate(items).used;
+  const r = await runCompaction(ctx, items, {
+    summaryTokenBudget: budget.summaryTokenBudget,
+    rereadTokenBudget: budget.rereadTokenBudget,
+    chainFoldedCount: chainItems.length,
+    summaryModel: opts.summaryModel,
+    ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
+  });
+  const after = ctx.window.estimate(ctx.assemble()).used;
+  return { ...r, before, after };
+}
+
 /** 会话 /compact 操作序单点（D82 批B:TUI/daemon 两面逐字同形收编——补链参与→压缩→折链→前后水位;
  *  预算 2000/2000 与折链计数一处承载）。两面壳各自保留:TUI 更新 metrics+pushMsg,daemon notice
  *  过程行+signal 透传经参注入 */

@@ -8,7 +8,7 @@ import { Harness } from './index';
 import { CodedToolError } from './tools';
 import { ScriptedAdapter } from '../model/adapter';
 import type { ModelAdapter } from '../model/adapter';
-import { makeDispatchTool, normalizeSpawnInput, SubagentRunner } from './subagent';
+import { forkDispatch, makeDispatchTool, normalizeSpawnInput, SubagentRunner } from './subagent';
 import { WAKE_HINT } from './tasks';
 import type { ModelTier, SubagentSpawnInput } from '../types';
 
@@ -81,6 +81,22 @@ test('spawn 输入校验：双缺 INVALID_ARG / background 两段式开通（D6�
     await assert.rejects(
       spawn!.executor({}),
       (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG',
+    );
+    // 名称必传(2026-12-17 用户裁定):缺名/null/空白即 INVALID_ARG,不做兜底
+    await assert.rejects(
+      spawn!.executor({ prompt: 'x' }),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /label is required/.test(e.message),
+      '缺 label 拒',
+    );
+    await assert.rejects(
+      spawn!.executor({ prompt: 'x', label: null }),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /label is required/.test(e.message),
+      'null label 拒',
+    );
+    await assert.rejects(
+      spawn!.executor({ prompt: 'x', label: '   ' }),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /label is required/.test(e.message),
+      '空白 label 拒',
     );
     // T2 起 background:true 走两段式（规格 D6）：不再 NOT_SUPPORTED，改为立即返回任务回执
     const bg = (await spawn!.executor({ prompt: 'x', label: 'x', background: true })) as { stdout: string };
@@ -157,6 +173,7 @@ test('dispatch_task executor：spec→spawnBackground 带 tier 覆盖透传；�
     undefined,
     'dispatch_task schema 不得有 tools 参数（spawn tools 口封闭）',
   );
+  assert.equal((props.label as { type?: unknown }).type, 'string', 'dispatch_task label 为非空联合外的必传 string');
   const r = await tool.executor({ spec: 'do the thing with acceptance', agent_id: null, label: 'w', tier: 'large', isolation: null });
   assert.equal(calls.length, 1, '分派即返回：恰一次 spawnBackground');
   assert.equal(calls[0]!.input.prompt, 'do the thing with acceptance', 'spec 承载自包含简报');
@@ -172,4 +189,32 @@ test('dispatch_task executor：spec→spawnBackground 带 tier 覆盖透传；�
     tool.executor({ spec: null, agent_id: null }),
     (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG',
   );
+  // 缺名/null 名 → INVALID_ARG（标签必传，无兼容回退）
+  await assert.rejects(
+    tool.executor({ spec: 's', label: null }),
+    (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /label is required/.test(e.message),
+  );
+  await assert.rejects(
+    tool.executor({ spec: 's' }),
+    (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /label is required/.test(e.message),
+  );
+});
+
+test('forkDispatch 名称必传：内部调用缺名/空白 label 即 INVALID_ARG（不落 spawnBackground）', () => {
+  let spawned = false;
+  const stub = {
+    validateSpawnInput: (): void => {},
+    spawnBackground: (): never => { spawned = true; throw new Error('must not spawn'); },
+  } as unknown as SubagentRunner;
+  assert.throws(
+    () => forkDispatch(stub, { spec: 'x' } as never),
+    (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /label is required/.test(e.message),
+    '缺 label 内部调用拒',
+  );
+  assert.throws(
+    () => forkDispatch(stub, { spec: 'x', label: '   ' }),
+    (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /label is required/.test(e.message),
+    '空白 label 内部调用拒',
+  );
+  assert.equal(spawned, false, '拒绝先于 spawnBackground');
 });

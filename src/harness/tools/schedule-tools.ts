@@ -86,8 +86,8 @@ export function makeScheduleWakeupTool(arm?: ScheduleArmSeam): RegisteredTool {
 }
 
 /** schedule_task 工具工厂（P2 Task 3）：timing + 自包含简报 spec（agent_id/label 命名面）——到点宿主
- *  先 fork 派发（dispatch_task fork 通道同款路径）再起定时唤醒轮（同一回调内完成）。note 缺省=
- *  label ?? spec 首行（通知文正文兼作派发台账任务名）；重复 arm=替换同上 */
+ *  先 fork 派发（dispatch_task fork 通道同款路径）再起定时唤醒轮（同一回调内完成）。label 必传=
+ *  note（通知文正文兼作派发台账任务名，不做 spec 首行回退）；重复 arm=替换同上 */
 export function makeScheduleTaskTool(arm?: ScheduleArmSeam): RegisteredTool {
   return {
     parameters: {
@@ -97,14 +97,14 @@ export function makeScheduleTaskTool(arm?: ScheduleArmSeam): RegisteredTool {
       properties: {
         spec: { type: 'string', description: 'Self-contained task brief for the dispatched executor: goal, key facts, paths, constraints, and ACCEPTANCE criteria (it cannot see this conversation)' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role for the future dispatch; JSON null = inline subagent' },
-        label: { type: ['string', 'null'], description: 'Short name for the scheduled task (dispatch ledger label and wake-note title); JSON null defaults to the first line of spec' },
+        label: { type: 'string', description: 'Required short descriptive name for the scheduled task (dispatch ledger label and wake-note title)' },
         delay_seconds: { type: ['number', 'null'], description: 'Dispatch after this many seconds; mutually exclusive with at_iso — pass exactly one, the other JSON null' },
         at_iso: { type: ['string', 'null'], description: 'Dispatch at an absolute ISO-8601 timestamp; mutually exclusive with delay_seconds — pass exactly one, the other JSON null' },
       },
     },
     name: 'schedule_task',
     description:
-      'Schedule one work unit to be DISPATCHED automatically in the future: after the delay (delay_seconds) or at the absolute time (at_iso — exactly one of the two, the other JSON null) the session forks a background subagent with this spec (same path as dispatch_task fork channel; agent_id selects a registered agent or preset role, JSON null = inline) and then wakes you with a scheduled-wake notice, so the task runs even if the conversation went idle. The spec must be a self-contained brief (goal, key facts, paths, constraints, ACCEPTANCE criteria). label titles the future task; scheduling again replaces the previous schedule session-wide (receipt names what was replaced). One active schedule per session.',
+      'Schedule one work unit to be DISPATCHED automatically in the future: after the delay (delay_seconds) or at the absolute time (at_iso — exactly one of the two, the other JSON null) the session forks a background subagent with this spec (same path as dispatch_task fork channel; agent_id selects a registered agent or preset role, JSON null = inline) and then wakes you with a scheduled-wake notice, so the task runs even if the conversation went idle. The spec must be a self-contained brief (goal, key facts, paths, constraints, ACCEPTANCE criteria). label is required and titles the future task; scheduling again replaces the previous schedule session-wide (receipt names what was replaced). One active schedule per session.',
     category: 'task',
     fullObservation: true,
     executor: async (input) => {
@@ -112,8 +112,9 @@ export function makeScheduleTaskTool(arm?: ScheduleArmSeam): RegisteredTool {
       const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; delay_seconds?: unknown; at_iso?: unknown };
       const spec = typeof raw.spec === 'string' ? raw.spec.trim() : '';
       if (spec === '') throw new CodedToolError('INVALID_ARG', 'spec is required: a self-contained brief for the future dispatch (the executor cannot see this conversation)');
-      const label = typeof raw.label === 'string' && raw.label.trim() !== '' ? raw.label.trim() : undefined;
-      const note = label ?? spec.split('\n')[0]!.trim();
+      const label = typeof raw.label === 'string' ? raw.label.trim() : '';
+      if (label === '') throw new CodedToolError('INVALID_ARG', 'label is required: pass a short descriptive name for the scheduled task (what it does)');
+      const note = label;
       const fireAt = parseScheduleFireAt(raw, Date.now());
       const r = arm.arm({ fireAt, note, taskSpec: spec });
       return { exitCode: 0, stdout: scheduleReceipt('task', r.id, fireAt, note, r.replacedId), stderr: '', timedOut: false };

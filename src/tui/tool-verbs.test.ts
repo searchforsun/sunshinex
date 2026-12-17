@@ -30,9 +30,9 @@ function wireProductionMeta(): void {
 }
 wireProductionMeta();
 
-test('toolCallLine：spawn 映射 SPAWN + label 摘要（规格 §6 调用行口径）', () => {
+test('toolCallLine：spawn 映射 SPAWN + label 摘要（规格 §6 调用行口径；label 必传无回退）', () => {
   assert.equal(toolCallLine('spawn', { prompt: 'x', label: 'w' }), 'SPAWN w');
-  assert.equal(toolCallLine('spawn', { prompt: 'x' }), 'SPAWN subagent');
+  assert.equal(toolCallLine('spawn', { prompt: 'x' }), 'SPAWN');
 });
 
 test('toolCallLine：已登记工具映射英文动词 + target 摘要', () => {

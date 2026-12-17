@@ -1156,7 +1156,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     expect(document.querySelector('.seg-collapse.open')).toBeNull();
   });
 
-  it('G14.166 spawn 折叠行带子智能体名(label 优先,回退 agent_id;无名只出动词)', async () => {
+  it('G14.166 spawn 折叠行带子智能体名(label 必传;无 label 不出名,不回退 agent_id)', async () => {
     mountChat([]);
     await flushed();
     fire({ type: 'tool-call', text: 'spawn', ts: Date.now(), payload: { callId: 's1', input: { prompt: 'x', label: '架构分析' } } });
@@ -1165,7 +1165,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     const rows = [...document.querySelectorAll('.entry-tool')];
     expect(rows).toHaveLength(3);
     expect(rows[0]!.textContent).toContain('架构分析'); // label 同源(时间线卡/委派标签)
-    expect(rows[1]!.textContent).toContain('reviewer'); // agent_id 兜底
+    expect(rows[1]!.textContent).not.toContain('reviewer'); // label 必传:无 label 不回退 agent_id
     expect(rows[2]!.textContent).not.toMatch(/spawn\s+\S/); // 无名:只出动词,不编名
   });
 
@@ -2322,6 +2322,35 @@ describe('等待模型待态(2026-10-27)', () => {
     // run-open 落地(model-start 建 run 条)→loading 收
     fire({ type: 'model-start', ts: Date.now() });
     expect(document.querySelector('.send.loading')).toBeNull();
+  });
+});
+
+describe('自动压缩提交顺序（compacting 回执）', () => {
+  it('先显示压缩流光行，压缩完成后才落用户气泡（气泡在提示下方）', async () => {
+    setLanguage('en');
+    const sessionSubmit = vi.fn(() => Promise.resolve({ compacting: true }));
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
+    render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await screen.findByLabelText('message input');
+    await act(async () => {});
+    const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '压缩后消息' } });
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await act(async () => {});
+    expect(sessionSubmit).toHaveBeenCalledWith('s1', '压缩后消息');
+    expect(document.querySelector('.entry-user')).toBeNull(); // 压缩完成前不显示用户气泡
+    const ts = Date.now();
+    act(() => sinkRef.current!.on({ type: 'tool-call', text: '/compact', payload: { input: {}, callId: 'cmd-1', status: 'pending' }, ts }, 10));
+    await waitFor(() => expect(document.querySelector('.cmd-entry')?.getAttribute('data-state')).toBe('running'));
+    expect(document.querySelector('.entry-user')).toBeNull();
+    act(() => {
+      sinkRef.current!.on({ type: 'tool-result', text: 'Context compacted (ctx 100 → 20 tokens)', payload: { callId: 'cmd-1', status: 'completed', ok: true }, ts: ts + 1 }, 11);
+      sinkRef.current!.on({ type: 'user', text: '压缩后消息', ts: ts + 2 }, 12);
+    });
+    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
+    const order = [...document.querySelectorAll('.cmd-entry, .entry-user')].map((el) => (el.classList.contains('cmd-entry') ? 'cmd' : 'user'));
+    expect(order).toEqual(['cmd', 'user']);
   });
 });
 

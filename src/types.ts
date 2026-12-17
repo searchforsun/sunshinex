@@ -306,8 +306,8 @@ export type AskUserSeam = (req: AskUserRequest) => Promise<AskUserAnswer>;
 export interface SubagentSpawnInput {
   agent_id?: string;
   prompt?: string;
-  /** 时间线卡片短标题（缺省 agent_id ?? 'subagent'） */
-  label?: string;
+  /** 时间线卡片短标题（必传：无名称分派即 INVALID_ARG，不做回退兜底） */
+  label: string;
   /** 隔离声明（规格 2026-09-23-subagent-worktree-isolation D2）：'worktree' = fork 前程序建专属树并在树内执行，收口随树生命周期；
    * 入参优先于 agent.md frontmatter；工作区非 git 仓时静默降级为主工作区执行（D3） */
   isolation?: 'worktree';

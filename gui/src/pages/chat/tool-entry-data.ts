@@ -338,7 +338,7 @@ export function runningLabelOf(deps: {
   planName: string;
 }): string {
   const { toolName, input } = deps;
-  // G14.166 spawn 运行态带子智能体名(label ?? agent_id);「只显示子智能体 {}」(不再分派/正在字样)
+  // G14.166 spawn 运行态带子智能体名(label 必传);「只显示子智能体 {}」(不再分派/正在字样)
   if (toolName === 'spawn' && deps.spawnAgentName !== '') return t(`Subagent ${deps.spawnAgentName}`, `子智能体 ${deps.spawnAgentName}`);
   if (toolName === 'create_agent_teammate' && deps.teammateName !== '') return t(`Creating member ${deps.teammateName}`, `正在创建团队成员 ${deps.teammateName}`);
   if (toolName === 'create_agent_team' && deps.teamName !== '') return t(`Creating team ${deps.teamName}`, `正在创建智能体团队 ${deps.teamName}`);

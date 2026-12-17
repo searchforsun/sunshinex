@@ -72,7 +72,9 @@ export function fireScheduledOn(rt: SessionRuntime, rec: WakeScheduleRecord, lat
       runner.attachParent(() => ({ maxSteps: reactorMaxStepsEnv() ?? 400, ...(tokenCap !== undefined ? { tokenCap } : {}) }));
     }
     try {
-      forkDispatch(runner, { spec: rec.taskSpec, ...(rec.note !== '' ? { label: rec.note } : {}) });
+      // 名称必传(2026-12-17 用户裁定):到点派发同样直传 label(rec.note=schedule_task label),
+      // 缺名由 forkDispatch 统一 INVALID_ARG 报错(catch 落日志),不做缺省名兼容
+      forkDispatch(runner, { spec: rec.taskSpec, label: rec.note });
     } catch (e) {
       console.error('[serve] scheduled dispatch failed:', e);
     } finally {

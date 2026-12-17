@@ -2271,6 +2271,12 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* 主对话条目关 content-visibility:历史 auto+估算高 40px 在滚动水合时改 scrollHeight,
    与锚定/自绘条叠加=thumb 与视口上下回退;侧栏/他处 .entry 规则不动 */
 .sx-main .chat .entry { content-visibility: visible; contain-intrinsic-size: none; }
+/* 子智能体转录页/辅助对话同为会话转录滚动容器(不在 .sx-main 下,上面规则罩不到):
+   content-visibility:auto 同病——离屏条目按估算高 40px/塌陷参与 scrollHeight,滚动时
+   水合撑高/塌陷改 scrollHeight=上下滚不动+回到底部需迭代追平;对齐主对话全关
+   (2026-12-17 用户报障「子智能体完成后工具折叠行多时无法上下滑动,回到底部可直达」) */
+.sx-agent-page .entry,
+.sx-sidechat .entry { content-visibility: visible; contain-intrinsic-size: none; }
 .entry-thinking .thinking-label { font-variant-numeric: tabular-nums; }
 
 /* 2026-11-26 用户裁定「运行中最后一行转圈和上面太远了,应和其他工具思考行行距一致」:

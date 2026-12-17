@@ -8,7 +8,9 @@ import type { KernelRuntime } from '../session/runtime';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
-import type { ApprovalDecision, AskUserAnswer, SessionEvent, SunxPeerRef, TodoItem } from '../types';
+import type { ApprovalDecision, AskUserAnswer, ContextItem, SessionEvent, SunxPeerRef, TodoItem } from '../types';
+import { compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
+import { newId } from '../ids';
 import { applyBoardEvent, emptyBoard } from '../taskboard/model';
 import { t } from '../i18n';
 import type { TaskBoardState } from '../taskboard/model';
@@ -136,9 +138,9 @@ interface SessionSnapshot {
   forkedFrom?: { sessionId: string; title: string };
 }
 
-/** submit 结果：ok=true 受理（HTTP 202 面）；ok=false 拒（运行中 409——不排队，GUI 侧无队列语义，
- *  排队会静默吞掉用户意图） */
-type SessionSubmitResult = { ok: true } | { ok: false; status: 409; error: string };
+/** submit 结果：ok=true 受理（HTTP 202 面；compacting=true 表示已进入提交前置自动压缩，
+ *  压缩完成前不落用户气泡）；ok=false 拒（运行中 409——不排队，GUI 侧无队列语义，排队会静默吞掉用户意图） */
+type SessionSubmitResult = { ok: true; compacting?: true } | { ok: false; status: 409; error: string };
 
 /** interrupt 结果：ok=true 已发中止信号；ok=false 无在跑 run（409 面） */
 type SessionInterruptResult = { ok: true } | { ok: false; error: string };
@@ -1039,6 +1041,40 @@ ${this.sessionCharter ?? ''}` }
     };
   }
 
+  /** 用户消息受理前的自动压缩阶段（仅 submit 用户路径；系统命令走 runCommand 不经此面）。
+   *  经 pump 落 /compact 三态行：pending 阶段 GUI 以流光「上下文压缩中」显示在用户气泡之前，
+   *  压缩完成后再落用户气泡（user 帧），随后指令行入链起跑。
+   *  goal/images/fromSunx 在压缩完成后统一经 pump 落内核 user 条 + 广播（journal 与 live 同序）。 */
+  private async autoCompactBeforeSubmit(abort: AbortController, goal: string, images?: string[], fromSunx?: SunxPeerRef): Promise<void> {
+    const callId = newId('cmd');
+    this.pump({ type: 'tool-call', text: '/compact', payload: { input: {}, callId, status: 'pending' }, ts: Date.now() });
+    try {
+      const r = await compactSessionAuto(this.runtimeImpl.harness.context, {
+        summaryModel: this.runtimeImpl.harness.model,
+        signal: abort.signal,
+      });
+      this.pump({
+        type: 'tool-result',
+        text: `Context compacted (ctx ${r.before} → ${r.after} tokens)`,
+        payload: { callId, status: 'completed', ok: true },
+        ts: Date.now(),
+      });
+    } catch (err) {
+      if (abort.signal.aborted) {
+        this.pump({ type: 'tool-result', text: 'Context compaction interrupted', payload: { callId, status: 'completed', ok: true, interrupted: true }, ts: Date.now() });
+      } else {
+        this.pump({ type: 'tool-result', text: err instanceof Error ? err.message : String(err), payload: { callId, status: 'failed', ok: false }, ts: Date.now() });
+      }
+    }
+    this.pump({
+      type: 'user',
+      text: goal,
+      ...(images !== undefined && images.length > 0 ? { images } : {}),
+      ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}),
+      ts: Date.now(),
+    });
+  }
+
   /** 提交任务（每会话 run 串行，spec §7）：单 run 锁在先（409 拒二次提交），受理后 202 即回——run
    *  异步走主链入口 runTask（同 TUI /goal 路径），失败吞错转 stderr 日志行（daemon 不因单 run 失败
    *  倒面），finally 清锁。user 条入转录在锁检查之后——409 拒绝的提交不留痕。任务文本经链尾指令行
@@ -1059,6 +1095,8 @@ ${this.sessionCharter ?? ''}` }
     },
     /** 跨 Sunx 投递来源：进内核 user 条归因（seg 行/replay 全链贯通） */
     fromSunx?: SunxPeerRef,
+    /** 调用面需要 live user 回显帧时置真（队列续发/IM 外部提交）——普通 HTTP 提交由 GUI 本地回显 */
+    opts?: { echoUser?: boolean },
   ): SessionSubmitResult {
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
     if (wake === undefined) {
@@ -1109,48 +1147,77 @@ ${this.sessionCharter ?? ''}` }
     this.runUsage = undefined;
     this.runCtxUsed = undefined;
     const hasImages = images !== undefined && images.length > 0;
-    if (armed) {
-      // 计划模式:read-only 覆盖在座(调研期强制只读;批准落档时退出)+提示 note(退出/批准结果都回喂模型)
-      this.runtimeImpl.harness.security.enterModeOverride('read-only');
-      this.runtimeImpl.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.runtimeImpl.harness.configRoot).body) }]);
-    }
+    const planNote = armed ? planModeNote(resolvePromptSlot('plan-doc', this.runtimeImpl.harness.configRoot).body) : undefined;
     // 轮次 checkpoint 寻址键:run-open 条目 seq——GUI run 条 key(`k<seq>`)同源,
     // 跨重启稳定(journal seq 原样随档),turn-diff/turn-restore 端点按 run+path 寻址
     const runSeq = this.kernel.openRun();
-    if (wake !== undefined && wake.tasks !== undefined) {
-      // 任务终态唤醒轮（spec §5.3）：通知 notice 条 + 链尾 note——无 user 条、无指令行；模型输入与恢复面同构
-      const refs = toWakeRefs(wake.tasks, (ledgerId) => this.boardTaskTitle(ledgerId));
-      const md = buildWakeNotice(refs, this.runtimeImpl.harness.tasks);
-      // 唤醒 notice 走宿主泵(帧缓冲+WS 广播+kernel.pump 全链)——直调 kernel.pump 只落档不发帧,
-      // GUI live 收不到事件帧,前缀只在切会话(快照 seed)后出现
-      this.pumpWakeNotice(md, { wake: refs });
-    } else if (wake !== undefined && wake.schedule !== undefined) {
-      // 定时唤醒轮（P2 Task 3）：submitWake 同管线双态第二员——notice 携 schedule 标记
-      // （scheduledWakeOfRun 独立配对，不混 WakeRef 词汇）+ 链尾 note；错过注明延迟（R7/busy 排队）
-      this.pumpWakeNotice(buildScheduleWakeNotification(wake.schedule.note, wake.schedule.lateMs), { schedule: true });
-    } else if (wake !== undefined && wake.restored !== undefined) {
-      // 恢复唤醒轮（R9,P2 Task 5）：submitWake 同管线第三员——notice 携 restored 标记
-      // （sessionRestoredOfRun 独立配对,与 wake/schedule 词汇零交集）+ 链尾 note;无 wake 引用——
-      // 打断清单/素材列在通知文正文（人读投影）,显示走普通 run 行（<session-restored> 安静清单不显示）
-      this.pumpWakeNotice(buildSessionRestoredNotification(wake.restored.interrupted, wake.restored.materials), { restored: true });
-    } else {
-      this.kernel.submit(goal, images, fromSunx);
-      this.runtimeImpl.harness.context.appendInstructionLine(goal, hasImages ? images : undefined);
-    }
     let runOutcome: import('../types').RunOutcome | undefined; // G14.89 finally 续发判停
     // 轮收尾观察面本地记账（定时任务 Task 4）：收尾在 then 计算、finally 回调；
     // 异常路径（runTask 拒绝）then 可能没算出——finally 回退到 startedAt 兜底有限值
     let runEndedAt = 0;
     let runSeconds = 0;
-    const p: Promise<void> = this.runtimeImpl
-      .runTask(goal, {
-        signal: abort.signal,
-        ...(this.tier ? { tier: this.tier } : {}),
-        ...(this.effort ? { effort: this.effort } : {}),
-      })
-      .catch((err) => {
-        console.error('[serve] run failed:', err);
-      })
+    const runOnce = (): Promise<import('../types').RunOutcome | undefined> =>
+      this.runtimeImpl
+        .runTask(goal, {
+          signal: abort.signal,
+          ...(this.tier ? { tier: this.tier } : {}),
+          ...(this.effort ? { effort: this.effort } : {}),
+        })
+        .catch((err) => {
+          console.error('[serve] run failed:', err);
+          return undefined;
+        });
+    let started: Promise<import('../types').RunOutcome | undefined>;
+    let compacting = false;
+    if (wake === undefined) {
+      const ctx = this.runtimeImpl.harness.context;
+      const pendingItems: ContextItem[] = [];
+      if (planNote !== undefined) pendingItems.push({ kind: 'history', content: `note -> ${planNote}` });
+      pendingItems.push({ kind: 'history', content: `task -> ${goal}` });
+      const applyMessage = (): void => {
+        if (planNote !== undefined) {
+          // 计划模式:read-only 覆盖在座(调研期强制只读;批准落档时退出)+提示 note(退出/批准结果都回喂模型)
+          this.runtimeImpl.harness.security.enterModeOverride('read-only');
+          ctx.appendChain([{ action: 'note', observation: planNote }]);
+        }
+        ctx.appendInstructionLine(goal, hasImages ? images : undefined);
+      };
+      if (contextOverAutoCompactionThreshold(ctx, this.runtimeImpl.harness.model, pendingItems)) {
+        // 自动压缩前置于消息处理：压缩中指示（与主动 /compact 同形流光行）→ 压缩完成 → 用户气泡 → 指令入链起跑
+        compacting = true;
+        started = Promise.resolve()
+          .then(() => this.autoCompactBeforeSubmit(abort, goal, images, fromSunx))
+          .then(() => {
+            applyMessage();
+            return runOnce();
+          });
+      } else {
+        this.kernel.submit(goal, images, fromSunx);
+        if (opts?.echoUser === true) this.broadcastUserEcho(goal, images, fromSunx);
+        applyMessage();
+        started = runOnce();
+      }
+    } else {
+      if (wake.tasks !== undefined) {
+        // 任务终态唤醒轮（spec §5.3）：通知 notice 条 + 链尾 note——无 user 条、无指令行；模型输入与恢复面同构
+        const refs = toWakeRefs(wake.tasks, (ledgerId) => this.boardTaskTitle(ledgerId));
+        const md = buildWakeNotice(refs, this.runtimeImpl.harness.tasks);
+        // 唤醒 notice 走宿主泵(帧缓冲+WS 广播+kernel.pump 全链)——直调 kernel.pump 只落档不发帧,
+        // GUI live 收不到事件帧,前缀只在切会话(快照 seed)后出现
+        this.pumpWakeNotice(md, { wake: refs });
+      } else if (wake.schedule !== undefined) {
+        // 定时唤醒轮（P2 Task 3）：submitWake 同管线双态第二员——notice 携 schedule 标记
+        // （scheduledWakeOfRun 独立配对，不混 WakeRef 词汇）+ 链尾 note；错过注明延迟（R7/busy 排队）
+        this.pumpWakeNotice(buildScheduleWakeNotification(wake.schedule.note, wake.schedule.lateMs), { schedule: true });
+      } else if (wake.restored !== undefined) {
+        // 恢复唤醒轮（R9,P2 Task 5）：submitWake 同管线第三员——notice 携 restored 标记
+        // （sessionRestoredOfRun 独立配对,与 wake/schedule 词汇零交集）+ 链尾 note;无 wake 引用——
+        // 打断清单/素材列在通知文正文（人读投影）,显示走普通 run 行（<session-restored> 安静清单不显示）
+        this.pumpWakeNotice(buildSessionRestoredNotification(wake.restored.interrupted, wake.restored.materials), { restored: true });
+      }
+      started = runOnce();
+    }
+    const p: Promise<void> = started
       .then(async (outcome) => {
         runOutcome = outcome ?? undefined;
         // 本轮写改动逐轮落档:只在 dispose 封存则整段会话的改动挤在档尾,回退文件无从按轮定位
@@ -1340,10 +1407,8 @@ ${this.sessionCharter ?? ''}` }
           const pending = this.queuePausedFlag ? [] : this.kernel.steerTakePending();
           if (pending.length > 0) {
             for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx);
-            // G14.89 user 回显帧:GUI 运行中入队不本地回显,气泡靠此帧。回显走纯帧广播(不经
-            // kernel.pump,why 见 broadcastUserEcho)——kernel.submit 自身写 user 段
-            this.broadcastUserEcho(pending[0]!.text, pending[0]!.images, pending[0]!.fromSunx);
-            this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx);
+            // G14.89 user 回显帧:GUI 运行中入队不本地回显,气泡靠此帧——echoUser 由 submit 内部按是否压缩前置决定时序
+            this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true });
           } else {
             // bg-wake 续发（spec §6）：steer 空时问唤醒——有终态登记且空闲即起唤醒轮（合批窗内到点的
             // 在途批也在此收口）；interrupted 不问（上方守卫，保留 pending §10-1）。返回值弃置：
@@ -1362,7 +1427,7 @@ ${this.sessionCharter ?? ''}` }
       this.pump({ type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() });
     });
     this.current = { abort, done: p };
-    return { ok: true };
+    return compacting ? { ok: true, compacting: true } : { ok: true };
   }
 
   /** 外部（IM 通道）提交：语义同 submit + **user 回显帧广播**（「还是没有
@@ -1370,9 +1435,7 @@ ${this.sessionCharter ?? ''}` }
    *  用户气泡要等重播才现身；本方法提交成功即广播 user 纯帧，GUI live 即显。GUI 自身提交走
    *  submit+本地乐观回显，不得走此方法防双气泡，G14.89 口径）。router IM 入站专用 */
   submitExternal(goal: string, images?: string[], fromSunx?: SunxPeerRef): SessionSubmitResult {
-    const r = this.submit(goal, images, undefined, fromSunx);
-    if (r.ok) this.broadcastUserEcho(goal, images, fromSunx);
-    return r;
+    return this.submit(goal, images, undefined, fromSunx, { echoUser: true });
   }
 
   /** 在飞轮次锚（kernel run 条目 seq；空闲=-1。跨 Sunx 定位：发送方发送时刻的轮次，
@@ -1576,8 +1639,7 @@ ${this.sessionCharter ?? ''}` }
     const pending = this.kernel.steerTakePending();
     if (pending.length > 0) {
       for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx);
-      this.broadcastUserEcho(pending[0]!.text, pending[0]!.images, pending[0]!.fromSunx);
-      this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx);
+      this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true });
     }
   }
 

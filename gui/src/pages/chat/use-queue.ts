@@ -91,11 +91,18 @@ export function useQueue(
         refreshQueued();
         return;
       }
-      setChat((c) => appendUserMessage(c, q.text, undefined, q.images));
-      await conn.sessionSubmit(sessionId, expandFileRefs(q.text, root, resolveFileRef), q.images).catch((err: unknown) => {
+      const echo = (): void => {
+        setChat((c) => appendUserMessage(c, q.text, undefined, q.images));
+      };
+      try {
+        const res = await conn.sessionSubmit(sessionId, expandFileRefs(q.text, root, resolveFileRef), q.images);
+        // compacting=true：daemon 先压缩、压缩完成后广播 user 帧落气泡（气泡不抢在压缩提示前面）
+        if (res?.compacting !== true) echo();
+      } catch (err: unknown) {
         // 提交失败必须可见(409=上一 run 未及退出/网络失败)——静默即「暂停并发送」的消息无声丢失
+        echo();
         setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
-      });
+      }
     },
     [conn, sessionId, root, resolveFileRef, expandFileRefs, setChat, refreshQueued],
   );

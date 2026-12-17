@@ -157,7 +157,7 @@ export interface ChildLiveState {
   thinkStartedAt?: number;
 }
 
-/** spawn 调用关联基名（规格 §4.4）：label ?? agent_id ?? 'subagent'（与 Runner 解析同源；消歧后缀不含入内）。
+/** spawn 调用关联基名（规格 §4.4）：label 必传（与 Runner 必传校验同源；无回退兜底，消歧后缀不含入内）。
  *  D26/J1 收敛单点：实现迁 tool-verbs（extractTarget 的 spawn 分支共用），此处转发导出保持既有导入面 */
 export { spawnBaseLabel } from './tool-verbs';
 

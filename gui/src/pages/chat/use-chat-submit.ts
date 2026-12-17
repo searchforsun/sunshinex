@@ -122,16 +122,35 @@ const submitText = useCallback(
       // 协议命令=服务端 supported 清单内的整条 cmd 链接（daemon 拦截执行，不投模型）
       const isProtocolCommand = looksLikeProtocolCommand && !protoShapeIllegal && (cd?.supported.some((c) => c.toLowerCase() === `/${protoName}`) ?? false);
       const commandish = isCommand || isProtocolCommand;
+      const optimisticEcho = (): void => {
+        if (!running && !isProtocolCommand) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
+      };
+      // 普通提交：回执 compacting=true 时 daemon 会先广播压缩中提示、压缩完成后再 pump user 帧落气泡
+      // （避免用户气泡先于压缩提示出现）；非压缩路径保持本地乐观回显；失败照旧保留回显并抛错。
+      const submitUser = (): Promise<void> => {
+        const req = hasImages ? conn.sessionSubmit(sessionId, trimmed, imgs) : conn.sessionSubmit(sessionId, trimmed);
+        return req.then(
+          (res) => {
+            if (res?.compacting !== true) optimisticEcho();
+            refreshQueued();
+          },
+          (err: unknown) => {
+            optimisticEcho();
+            throw err;
+          },
+        );
+      };
       const dispatch = (): Promise<void> => {
         if (running) return conn.sessionSteer(sessionId, trimmed, imgs).then(() => refreshQueued(), () => {});
         // 携图/命令/idle 三路:成功侧刷 chips(409 回退穿插时排队文本即时现身输入框上侧,
         // 显示时机裁定);**失败侧原样上抛**(错误条语义不变——吞掉即「提交失败不可见」回归)
-        if (hasImages) return conn.sessionSubmit(sessionId, trimmed, imgs).then(() => refreshQueued());
+        if (hasImages) return submitUser();
         if (isCommand) {
           // G14.213 skills 回归纯文本:仅「daemon supported 清单内」的 / 词走命令通道,skills/
           // 未知名一律当普通文本提交(系统提示词 skills 清单含「/skill-id 引用优先加载」提示,
           // 模型自主判断)。此前一律先试命令通道、报文含 unsupported 才回落——daemon 现回 400
           // 报文不带该字样,回落失效直接倒错误条(「还是识别成命令了」)
+          optimisticEcho(); // 同步命令先显气泡再出结果（daemon journal user 行命令完成才落）
           onCommandPendingEcho?.(trimmed); // 乐观回显登记(重播种快照缺行时补显,行已在则清)
           return conn
             .runCommand(sessionId, trimmed)
@@ -145,7 +164,7 @@ const submitText = useCallback(
               onCommandEcho?.(); // 回显对账(见 onCommandEcho 注):帧丢了 ~900ms 后自动补齐
             });
         }
-        return conn.sessionSubmit(sessionId, trimmed).then(() => refreshQueued());
+        return submitUser();
       };
       // 计划模式 arm 竞窗收口:pill 乐观置选与 daemon setMode 异步在途的窗口内提交,
       // 先补 arm(快路径幂等恒 ok)再提交/入队,armed 拦截在 daemon submit 单点兜住;命令词不补。
@@ -159,7 +178,6 @@ const submitText = useCallback(
       // 卡了);快照缺行由 onCommandPendingEcho 登记面在重播种后补显,双气泡由快照整替收敛。
       // 协议命令例外：daemon 在 runCommand 起点就 pump user 行（即时气泡），本地
       // 乐观回显会多一条——跳过本地回显，气泡只由服务端命令气泡提供。
-      if (!running && !isProtocolCommand) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
       let req: Promise<void>;
       if (sessMode === 'plan' && !commandish) req = ensureArm.then(dispatch);
       else req = dispatch();

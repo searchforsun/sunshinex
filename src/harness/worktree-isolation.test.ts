@@ -207,7 +207,7 @@ test('T5-5a 缺项目根 → 同静默兜底：正常执行、零链行', async 
     agents.registerBuiltins();
     const runner = new SubagentRunner({ registry, safety, context, model: new ScriptedAdapter(['{"done":true,"reply":"rootless ok"}']) }, agents);
     runner.attachParent(() => ({ maxSteps: 10, tokenCap: 50_000 }));
-    const r = await runner.runSubagent({ prompt: 'rootless probe', isolation: 'worktree' });
+    const r = await runner.runSubagent({ prompt: 'rootless probe', label: 'rootless probe', isolation: 'worktree' });
     assert.ok(r.ok, `缺根静默兜底应成功执行：${r.ok ? '' : r.error.message}`);
     assert.equal(context.chainView().some((s) => s.observation.includes('isolation')), false, '零链行');
   }));

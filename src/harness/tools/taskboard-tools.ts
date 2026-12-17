@@ -90,7 +90,7 @@ export function makeTaskBoardTools(
       required: ['teamId', 'title', 'spec', 'dependsOn', 'assignee', 'executor', 'retryOf'],
       properties: {
         teamId: { type: 'string', description: 'teamId from create_agent_team.' },
-        title: { type: ['string', 'null'], description: 'Required short descriptive title naming the board task (what it does) — do not pass null; null is rejected with an error' },
+        title: { type: 'string', description: 'Required short descriptive title naming the board task (what it does)' },
         spec: {
           type: ['string', 'null'],
           description: 'Self-contained instructions for the teammate (they see only this — include paths, inputs, outputs, acceptance).',

@@ -134,7 +134,7 @@ test('memory:true agent → fork 私有尾块含自有记忆索引（role < memo
     const scripted = new ScriptedAdapter([JSON.stringify({ done: true, reply: '复核完成' })]);
     const { model, prompts } = capturePrompts(scripted);
     const before = h.context.chainView();
-    const r = await h.makeRunner(model).runSubagent({ agent_id: 'auditor', prompt: '复核并给出结论' });
+    const r = await h.makeRunner(model).runSubagent({ agent_id: 'auditor', prompt: '复核并给出结论', label: 'auditor' });
     assert.ok(r.ok, `spawn 应成功：${JSON.stringify(r)}`);
     // 主链零污染：终态唯一一行 node 结论行，绝无 memory 行入主链
     const after = h.context.chainView();
@@ -166,7 +166,7 @@ test('chain 形态 fork 种子含调度者上下文分界行（先于角色/任�
       // 父链先有现场（分界行仅在 base 非空=chain 形态注入；空链派发=等价干净种子，设计如此）
       h.context.appendChain([{ action: 'note', observation: '调度者现场：先前已完成的调研记录' }]);
       // chain 形态（缺省）：父链非空 → 分界行居首，先于角色行与任务行
-      await runner.runSubagent({ agent_id: 'plain', prompt: '链形态任务' });
+      await runner.runSubagent({ agent_id: 'plain', prompt: '链形态任务', label: 'plain' });
       const chainFrame = prompts[prompts.length - 1];
       const boundaryPos = chainFrame.indexOf('background from the dispatching session');
       const rolePos = chainFrame.indexOf('Your role:');
@@ -175,7 +175,7 @@ test('chain 形态 fork 种子含调度者上下文分界行（先于角色/任�
       assert.ok(rolePos >= 0 && taskPos >= 0, '帧应含角色行与任务行');
       assert.ok(boundaryPos < rolePos && rolePos < taskPos, `分界行应先于角色/任务行：${boundaryPos} ${rolePos} ${taskPos}`);
       // bare 干净种子：无上文，分界行不注入（无边界可声明）
-      await runner.runSubagent({ agent_id: 'plain', prompt: 'bare 任务' }, { bare: true });
+      await runner.runSubagent({ agent_id: 'plain', prompt: 'bare 任务', label: 'plain' }, { bare: true });
       const bareFrame = prompts[prompts.length - 1];
       assert.ok(!bareFrame.includes('background from the dispatching session'), 'bare 种子不得注入分界行');
       assert.ok(bareFrame.includes('bare 任务'), 'bare 帧应含任务行');
@@ -192,7 +192,7 @@ test('chain 形态 fork 种子含调度者上下文分界行（先于角色/任�
     // 目录注册制（plain）：帧无记忆引导、无目录创建
     const s1 = new ScriptedAdapter([JSON.stringify({ done: true, reply: 'ok' })]);
     const { model: m1, prompts: p1 } = capturePrompts(s1);
-    await h.makeRunner(m1).runSubagent({ agent_id: 'plain', prompt: '普通任务' });
+    await h.makeRunner(m1).runSubagent({ agent_id: 'plain', prompt: '普通任务', label: 'plain' });
     const frame1 = p1[p1.length - 1];
     assert.ok(frame1.includes('Your role:'), 'plain 有角色行');
     assert.ok(!frame1.includes('Your own persistent memory'), '未声明 memory 不得注入记忆引导行');
@@ -201,7 +201,7 @@ test('chain 形态 fork 种子含调度者上下文分界行（先于角色/任�
     // 内建预设角色（planner）：同形态
     const s2 = new ScriptedAdapter([JSON.stringify({ done: true, reply: 'ok' })]);
     const { model: m2, prompts: p2 } = capturePrompts(s2);
-    await h.makeRunner(m2).runSubagent({ agent_id: 'planner', prompt: '内建角色任务' });
+    await h.makeRunner(m2).runSubagent({ agent_id: 'planner', prompt: '内建角色任务', label: 'planner' });
     assert.ok(!p2[p2.length - 1].includes('Your own persistent memory'), '内建预设角色无记忆行');
     assert.ok(!fs.existsSync(path.join(h.dataDir, 'memory', 'agents', 'planner')), '内建预设角色不得创建自有目录');
   });
@@ -222,7 +222,7 @@ test('子智能体写入 scope 收窄：只可写自身 agents/<id>，主记忆�
       JSON.stringify({ done: true, reply: '写入收口' }),
     ]);
     const { model } = capturePrompts(scripted);
-    const r = await h.makeRunner(model).runSubagent({ agent_id: 'auditor', prompt: '写自有记忆' });
+    const r = await h.makeRunner(model).runSubagent({ agent_id: 'auditor', prompt: '写自有记忆', label: 'auditor' });
     assert.ok(r.ok, `spawn 应成功：${JSON.stringify(r)}`);
     // 主记忆目录被拒：越界写入零落盘
     assert.ok(!fs.existsSync(path.join(mainDir, 'hijack.md')), '越界写主记忆目录必须被拒且零落盘');
@@ -245,7 +245,7 @@ test('autoMemory: off → memory:true agent 亦无记忆行、无自有目录（
     const scripted = new ScriptedAdapter([JSON.stringify({ done: true, reply: 'ok' })]);
     const { model, prompts } = capturePrompts(scripted);
     const before = h.context.chainView();
-    const r = await h.makeRunner(model).runSubagent({ agent_id: 'auditor', prompt: '关态任务' });
+    const r = await h.makeRunner(model).runSubagent({ agent_id: 'auditor', prompt: '关态任务', label: 'auditor' });
     assert.ok(r.ok);
     const frame = prompts[prompts.length - 1];
     assert.ok(frame.includes('Your role:'), '角色行不受开关影响');
