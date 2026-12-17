@@ -23,6 +23,12 @@ const USAGE = `用法：node scripts/gui-verify.mjs <up|doctor|drive <feature>|s
 const [, , cmd, ...rest] = process.argv;
 if (cmd === '--help' || cmd === undefined) { console.log(USAGE); process.exit(cmd === undefined ? 1 : 0); }
 
+/** CDP 截图→落盘单点（shot 子命令与驱动器 ctx.shot 共用） */
+async function capturePng(session, file) {
+  const r = await session.send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(file, Buffer.from(r.result.data, 'base64'));
+}
+
 async function ensureUp() {
   const reg = readRegistry();
   if (reg && alive(reg.pid) && alive(reg.browserPid)) return { reg, existing: true };
@@ -97,9 +103,8 @@ async function main() {
     const name = rest[0];
     if (!name) { console.error('shot 需要名称：shot <name>'); process.exit(1); }
     await withCdp(async (reg, session) => {
-      const r = await session.send('Page.captureScreenshot', { format: 'png' });
       const file = path.join(AUDIT, `${Date.now()}-${name}.png`);
-      fs.writeFileSync(file, Buffer.from(r.result.data, 'base64'));
+      await capturePng(session, file);
       console.log(`shot: ${file}`);
     });
     process.exit(0);
@@ -114,13 +119,16 @@ async function main() {
       process.exit(1);
     }
     const mod = await import(pathToFileURL(featurePath).href);
+    if (mod.id !== id || typeof mod.drive !== 'function') {
+      console.error(`drive: 驱动器契约不符（${id}.mjs 须导出 id === "${id}" 且 drive(ctx) 为函数）`);
+      process.exit(1);
+    }
     await withCdp(async (reg, session) => {
       const ctx = {
         port: reg.port, send: session.send, evalJs: session.evalJs,
         shot: async (name) => {
-          const r = await session.send('Page.captureScreenshot', { format: 'png' });
           const file = path.join(AUDIT, `${Date.now()}-${id}-${name}.png`);
-          fs.writeFileSync(file, Buffer.from(r.result.data, 'base64'));
+          await capturePng(session, file);
           console.log(`  shot: ${path.basename(file)}`);
         },
         log: (m) => console.log(`  ${m}`),

@@ -155,7 +155,7 @@ describe('useVoiceInput 桌面引擎(壳桥在场)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'voice input' }).textContent).toBe('off')); // 转写完回闲
   });
 
-  it('转写失败(503 未配置)→ 错误气泡指路设置页;providers 零持密钥 → 按钮不可用', async () => {
+  it('转写失败(503 未配置)→ 错误气泡指路设置页;无 voiceModels 生效条目 → 按钮不可用', async () => {
     (window as unknown as { sunshinex?: unknown }).sunshinex = { pickFolder: () => undefined };
     const transcribeAudio = vi.fn(async () => {
       throw new Error('HTTP 503 transcribe-not-configured');
@@ -640,12 +640,39 @@ describe('useVoiceInput 流式引擎(「默认支持流式」:activeStream 在�
       });
       expect(ch.sent).toContain(JSON.stringify({ kind: 'start' }));
       await act(async () => {
-        vi.advanceTimersByTime(5100); // ready 守护到点
+        vi.advanceTimersByTime(12_100); // ready 守护到点（共享常量=daemon 连接超时 10s + 2s 余量）
       });
       expect(screen.getByRole('status').textContent).toContain('未进入流式');
       expect(batchRec.start).toHaveBeenCalled(); // 降级批量
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('ready 后录音器起录失败 → 关流通道并报错，不留悬空上游会话', async () => {
+    const ch = fakeChannel();
+    const closeSpy = vi.spyOn(ch, 'close');
+    const rec: VoiceStreamRecorder & { chunks: Array<(chunk: ArrayBuffer) => void>; stopCalls: number } = {
+      chunks: [],
+      stopCalls: 0,
+      startStreaming: vi.fn(async () => { throw new Error('NotAllowedError: permission denied'); }),
+      stopStreaming: vi.fn(),
+      abort: vi.fn(),
+    };
+    const conn: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: null, activeStream: 'rt' } })),
+      openVoiceStream: vi.fn(() => ch),
+    };
+    render(<StreamHarness conn={conn} rec={rec} />);
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
+    });
+    await waitFor(() => expect(ch.sent).toContain(JSON.stringify({ kind: 'start' })));
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'ready' }));
+    });
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('麦克风权限被拒'));
+    expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 });

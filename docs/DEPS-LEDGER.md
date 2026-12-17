@@ -19,7 +19,7 @@
 | vscode-icons-js + @iconify-json/vscode-icons（GUI） | 文件树/工具行文件图标（离线 SVG 内联），收敛于 `gui/src/file-icon.tsx`（含 `ChatTopbar` 图标集消费） | 回落缺省文件图标 |
 | mermaid（GUI） | 会话流围栏图渲染，收敛于 `gui/src/Mermaid.tsx` | 回落原文 |
 | @deepseek-ai/node-addon-landlock-run | exec 内核级写围栏（Linux-only），收敛于 `security/landlock.ts`；缺失/不支持静默降级不阻断 | `SUNSHINEX_SANDBOX=off` 回 JS 检查 |
-| ws | daemon WS 服务面，收敛于 `serve/daemon-ws.ts` + `serve/cdp-facade.ts` | 退 HTTP 快照轮询（路径已在） |
+| ws | WS 服务/客户端面，收敛于 `serve/daemon-ws.ts`、`serve/cdp-facade.ts`、`serve/voice-stream.ts`、`serve/voice-models-probe.ts` 与 `scripts/gui-verify/lib.mjs`（CDP 驱动） | 退 HTTP 快照轮询（路径已在） |
 | node-pty | 终端标签 PTY 宿主，收敛于 `serve/pty.ts`（原生模块） | 终端降级不可用提示 |
 | @xyflow/react + @dagrejs/dagre | 团队编排图，收敛于 `gui/src/tabs/TaskDag.tsx` | 降级任务列表；布局接缝 `layoutTaskDag` 纯函数 |
 | @playwright/mcp | browser-use 插件的浏览器 MCP server（钉版，插件目录开发依赖非主仓依赖；esbuild 内联单宿主束 host.js=manifest 启动入口） | 插件不启用即零依赖面 |

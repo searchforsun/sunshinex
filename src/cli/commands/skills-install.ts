@@ -1,12 +1,13 @@
 /**
- * sunshinex skills install <来源> [--force]
- * 技能一键安装到全局技能根（userSkillsDir，缺省 ~/.sunshinex/skills）：
+ * sunshinex skills install <来源> [--as <集合名>] [--force] / remove <集合名>
+ * 技能一键安装：单技能摊平到全局技能根（userSkillsDir，缺省 ~/.sunshinex/skills）；
+ * 集合（带 plugin.json 或多技能目录）整体落 ~/.sunshinex/plugins/<集合名>/：
  * - 来源形态：git URL（https://… 或 git@… ）、owner/repo 简写（缺省按 GitHub 展开为 https URL）、本地目录路径
  * - 仓库内技能目录定位序：skills/ → 项目标准技能根（.sunshinex/.agents/.claude/.codex/.cursor 下的 skills/，
  *   取装载根清单单点 PROJECT_SKILL_ROOTS_ASC）→ 仓库根自身
- *   直接含 {id}/SKILL.md 时整仓即技能集（对标 superpowers 这类「整仓就是一包技能」的组织）
+ *   直接含 {id}/SKILL.md 时整仓即技能集
  * - 落盘形态与装载器同口径：{目标}/skills/{id}/SKILL.md（SKILL.md 优先、skill.md 兜底）；同名已存在缺省跳过，
- *   --force 覆盖；id 仅认 [A-Za-z0-9._-]，拒绝来源仓内的任意路径片段
+ *   --force 覆盖；id 与集合名走装载面单点 isValidSkillId（小写字母/数字/连字符 kebab），拒绝路径片段
  * 纯节点实现零 shell 语法：git 经 spawnSync 直调（.exe 免 shell，§14 启动形态）
  */
 import { spawnSync } from 'node:child_process';
@@ -15,7 +16,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { userConfigDir } from '../../config/env';
 import { userSkillsDir } from '../../config/data-dir';
-import { PROJECT_SKILL_ROOTS_ASC } from '../../harness/skills';
+import { PROJECT_SKILL_ROOTS_ASC, isValidSkillId, skillFileAt } from '../../harness/skills';
 import { t } from '../../i18n';
 import type { CliArgs } from '../index';
 
@@ -26,11 +27,9 @@ const REPO_SKILL_DIR_CANDIDATES: readonly string[] = [
   ...PROJECT_SKILL_ROOTS_ASC.map((dot) => path.join(dot, 'skills')).reverse(),
 ];
 
-const SKILL_ID_RE = /^[A-Za-z0-9._-]+$/;
-
-/** 技能目录判据（与装载面 skillFileIn 同口径：SKILL.md 优先、skill.md 兜底） */
+/** 技能目录判据（与装载面 skillFileAt 同口径：SKILL.md 优先、skill.md 兜底） */
 export function hasSkillFile(dir: string): boolean {
-  return fs.existsSync(path.join(dir, 'SKILL.md')) || fs.existsSync(path.join(dir, 'skill.md'));
+  return skillFileAt(dir) !== undefined;
 }
 
 function isGitUrl(src: string): boolean {
@@ -64,7 +63,7 @@ interface InstallOutcome {
 export function installSkillsFromDir(skillDir: string, targetRoot: string, force: boolean): InstallOutcome {
   const out: InstallOutcome = { installed: [], skipped: [] };
   for (const entry of fs.readdirSync(skillDir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !SKILL_ID_RE.test(entry.name)) continue;
+    if (!entry.isDirectory() || !isValidSkillId(entry.name)) continue;
     const src = path.join(skillDir, entry.name);
     if (!hasSkillFile(src)) continue;
     const dest = path.join(targetRoot, entry.name);
@@ -101,7 +100,7 @@ export function readManifestId(sourceRoot: string): string | undefined {
 /** 定位面内的技能 id 计数（集合/单体分流判据：>1 或 manifest 在场 = 集合；=1 = 单体） */
 export function countLocatedSkills(sourceRoot: string, dirs: string[], layout: 'candidate' | 'flat-root'): number {
   if (layout === 'candidate') {
-    return dirs.flatMap((d) => fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && SKILL_ID_RE.test(e.name) && hasSkillFile(path.join(d, e.name))).map((e) => e.name)).length;
+    return dirs.flatMap((d) => fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && isValidSkillId(e.name) && hasSkillFile(path.join(d, e.name))).map((e) => e.name)).length;
   }
   return fs.readdirSync(sourceRoot, { withFileTypes: true }).filter((e) => e.isDirectory() && hasSkillFile(path.join(sourceRoot, e.name))).length;
 }
@@ -123,10 +122,10 @@ export function resolveCollectionName(source: string, sourceRoot: string, manife
     }
   }
   const name = raw.trim();
-  if (!SKILL_ID_RE.test(name)) {
+  if (!isValidSkillId(name)) {
     throw new Error(t(
-      `Invalid collection name "${name}" — use --as <name> (letters, digits, dot, dash, underscore).`,
-      `集合名非法「${name}」——请用 --as <名称>（字母/数字/点/横线/下划线）`,
+      `Invalid collection name "${name}" — use --as <name> (lowercase letters, digits, single hyphens).`,
+      `集合名非法「${name}」——请用 --as <名称>（小写字母/数字/单连字符）`,
     ));
   }
   if (name === BUILTIN_COLLECTION_ID) {
@@ -206,6 +205,12 @@ export function removeCollection(pluginsDir: string, name: string): void {
     throw new Error(t(
       `"${name}" is the built-in sunshinex plugin and cannot be removed.`,
       `「${name}」是内置 sunshinex 插件，不可删除`,
+    ));
+  }
+  if (!isValidSkillId(name)) {
+    throw new Error(t(
+      `Invalid collection name "${name}".`,
+      `集合名非法「${name}」`,
     ));
   }
   const target = path.join(pluginsDir, name);

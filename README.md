@@ -147,6 +147,7 @@ sunshinex --mode=acceptEdits   # 权限模式（read-only / acceptEdits / full-a
 | `docs/GUI-STYLE.md` | 交互面构建规范 · 组件选型登记 · GUI 风格铁律九条 |
 | `docs/REPO-MAP.md` | 仓库目录地图（全树逐目录职责） |
 | `docs/VERIFY-GUI.md` | GUI 验证手册（gui-verify CLI + 功能地图） |
+| `docs/REVIEW-PROTOCOL.md` | 对抗评审与盲测消融双协议（对抗评审四要件 · 盲测预注册与 promote/trim/reject） |
 | `MANUAL.md` | 使用手册（CLI + TUI：命令、快捷键、权限模式、配置全表） |
 | `MANUAL-GUI.md` | GUI 使用手册（桌面壳/浏览器） |
 | `AGENTS.md` | AI 协作规范（目录主干树+全树指针 docs/REPO-MAP.md / 编码规范 / 架构约定） |

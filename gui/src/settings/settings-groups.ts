@@ -34,8 +34,8 @@ export const SETTINGS_GROUPS: ReadonlyArray<SettingsGroupDef> = [
       { id: 'memory', title: { en: 'Memory', zh: '记忆' } },
       { id: 'kb', title: { en: 'Knowledge & search', zh: '知识库与搜索' } },
       { id: 'global-rules', title: { en: 'Global norms', zh: '全局规范' } },
-      // 提示词策略（动态提示词槽位 spec §7 裁定 9,PromptsPane）——四槽覆盖编辑
-      // （记忆提取/记忆整理/技能沉淀/压缩摘要）,紧随全局规范（同为「改系统怎么干活」的策略面）
+      // 提示词策略（动态提示词槽位 spec §7,PromptsPane）——七槽覆盖编辑
+      // （记忆提取/记忆整理/技能沉淀/压缩摘要/init 写法/计划书结构/Sunx 编排）,紧随全局规范（同为「改系统怎么干活」的策略面）
       { id: 'prompts', title: { en: 'Prompt policies', zh: '提示词策略' } },
     ],
   },

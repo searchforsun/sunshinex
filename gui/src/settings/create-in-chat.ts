@@ -5,7 +5,7 @@ import { t } from '../i18n';
  * teams/mcp 四面板各一条,点击时按当前语言求值。提示词钉**全局作用域**(对所有项目生效)
  * ——设置页的写面默认目标随下拉可切,会话创建无下拉,全局是最不意外的落点;具体要创建什么
  * 留给用户改后发送,agent 让用户补细节后经既有写面落档。
- * 'prompts'(动态提示词槽位 T19):提示词策略面同款入口——四槽覆盖文件写面示例。
+ * 'prompts'(动态提示词槽位):提示词策略面同款入口——七槽覆盖文件写面示例。
  */
 export type SettingsCreatePane = 'skills' | 'agents' | 'teams' | 'mcp' | 'prompts';
 
@@ -33,8 +33,8 @@ export function settingsCreateExample(pane: SettingsCreatePane): string {
       );
     case 'prompts':
       return t(
-        'Customize a system prompt policy (memory extraction / skill distillation / compaction / Sunx strategy): ask me which policy I want to tune and how, then write the override file.',
-        '定制一条系统提示词策略（记忆提取/技能沉淀/压缩摘要/Sunx 策略）：先问我想调哪条、怎么调，再写覆盖文件。',
+        'Customize a system prompt policy (memory extraction / memory consolidation / skill distillation / compaction /init writing norms / plan document structure / Sunx strategy): ask me which policy I want to tune and how, then write the override file.',
+        '定制一条系统提示词策略（记忆提取/记忆整理/技能沉淀/压缩摘要//init 写法/计划书结构/Sunx 策略）：先问我想调哪条、怎么调，再写覆盖文件。',
       );
   }
 }

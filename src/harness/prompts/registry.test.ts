@@ -47,6 +47,10 @@ describe('resolvePromptSlot', () => {
   it('缺 mode 合法缺省 append；非法 mode 回退 append', () => {
     const f = path.join(home, 'prompts', 'compaction.md');
     fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, '---\nname: x\n---\nEXTRA');
+    const noMode = resolvePromptSlot('compaction', proj, home);
+    assert.equal(noMode.source, 'global-append', 'frontmatter 无 mode = 合法缺省 append');
+    assert.ok(noMode.body.endsWith('EXTRA'));
     fs.writeFileSync(f, '---\nmode: banana\n---\nEXTRA');
     assert.equal(resolvePromptSlot('compaction', proj, home).source, 'global-append');
     fs.rmSync(f);
@@ -60,8 +64,20 @@ describe('resolvePromptSlot', () => {
     assert.equal(resolvePromptSlot('compaction', proj, home).source, 'builtin');
     fs.rmSync(f);
   });
-  it('槽位清单四员且 timing 恒 call-time', () => {
+  it('槽位清单七员且 timing 三态映射固定', () => {
     assert.deepEqual(PROMPT_SLOTS.map((s) => s.id).sort(), ['compaction', 'init-guide', 'learned-distill', 'memory-consolidation', 'memory-extraction', 'plan-doc', 'sunx-strategy']);
+    assert.deepEqual(
+      Object.fromEntries(PROMPT_SLOTS.map((s) => [s.id, s.timing])),
+      {
+        'compaction': 'call-time',
+        'learned-distill': 'call-time',
+        'memory-extraction': 'call-time',
+        'memory-consolidation': 'call-time',
+        'init-guide': 'call-time',
+        'plan-doc': 'chain-tail',
+        'sunx-strategy': 'session-frozen',
+      },
+    );
   });
   it('compaction defaultBody 已回填（Task 13）：内置策略三行单点，append 叠加不再空默认裸奔', () => {
     const def = PROMPT_SLOTS.find((s) => s.id === 'compaction');

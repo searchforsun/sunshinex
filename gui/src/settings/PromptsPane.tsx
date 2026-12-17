@@ -10,24 +10,22 @@ import { ResourceToolbar } from './use-resource-pane';
 import type { PromptsListView, PromptSlotMode, PromptSlotRow, PromptView } from '../connection-types';
 
 /**
- * 提示词策略面板（动态提示词槽位 spec §7 裁定 9，Task 19； 
- * 改版对齐资源页统一形态+直接编辑语义）：MCP 页同款布局——工具栏三件套（ScopeSelect 作用域
+ * 提示词策略面板（动态提示词槽位 spec §7）：MCP 页同款布局——工具栏三件套（ScopeSelect 作用域
  * 下拉+SearchBar 筛选+「在会话中定制」钮）+ ul.sx-rc-list × ResourceCard 行卡 + 编辑走
- * EditorModal 居中弹窗。策略槽四员（PROMPT_SLOTS 注册表序）恒列、不可增删——状态徽章/
- * mode 分段/基于默认改写/说明行全退役（用户裁定「直接编辑，不区分追加替换，不显示内置默认，
- * 不要多余说明」）。
- * 数据面：Task 18 daemon 四端点——GET /prompts（清单）、GET /prompts/<id>（单槽回显：
+ * EditorModal 居中弹窗。策略槽七员（PROMPT_SLOTS 注册表序）恒列、不可增删，每槽一行 SLOT_DESC
+ * 说明；直接编辑语义（不显示内置默认、不区分追加替换）。
+ * 数据面：daemon 四端点——GET /prompts（清单）、GET /prompts/<id>（单槽回显：
  * exists+覆盖原文含 frontmatter+builtin 内置默认裸文）、PUT /prompts/<id>（daemon 双分支：
- * content 以 `---` 开头=原样直写 raw 回环；裸正文=按 append 组装 frontmatter——mode 分段退役后
- * 保存恒携 'append'，replace 语义归 power 用户手写 frontmatter）、DELETE /prompts/<id>
+ * content 以 `---` 开头=原样直写 raw 回环；裸正文=按 append 组装 frontmatter——保存恒携
+ * 'append'，replace 语义归 power 用户手写 frontmatter）、DELETE /prompts/<id>
  * （恢复默认=删覆盖档，缺档 404）。
  * 编辑器语义：编辑在档覆盖=GET 原文（含 frontmatter）整段可编，保存 PUT 原文 verbatim
  * （round-trip 不产双 frontmatter）；缺档=builtin 裸文回显，保存走 append 组装。弹窗内保留
  * 「重新读取」（弃改回磁盘现值）；「恢复默认」在行卡 actions（仅覆盖在座渲染——DELETE 对缺档
  * 404 严格非幂等，不渲染即不 404）。回显面：清单 mount/scope/refreshTick['prompts'] 变化即重拉
  * （外部/他窗改动信号）；编辑器 readDeps=[sel, scope, root, tick] 随选中/作用域/信号重装载。
- * 形态全走资源页共享件（spec §0 裁定 9 零新增 CSS）：sx-res-toolbar/sx-rc-list/sx-rc
- * （MCP 同款）/sx-raw-editor 编辑器（GlobalRulesPane 同款 textarea）/sx-toast 3s 自隐。
+ * 形态全走资源页共享件：sx-res-toolbar/sx-rc-list/sx-rc（MCP 同款）/sx-raw-editor 编辑器
+ * （GlobalRulesPane 同款 textarea）/sx-toast 3s 自隐。
  */
 
 /** raw 面连接面(结构满足即收,App 传整只 Connection;四方法=Task 18 端点族一一对应) */
@@ -110,7 +108,9 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
         setRows(v);
         setListError('');
       },
-      () => undefined,
+      (err: unknown) => {
+        setListError(errText(err));
+      },
     );
   }, [conn, scopeRoot]);
 
@@ -126,8 +126,8 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
     });
   }, [conn, sel, myScope, scopeRoot]);
 
-  /** 编辑器 write：编辑器原文 verbatim 作 content + mode 恒 'append'（mode 分段退役——
-   *  在档原文带 frontmatter 时 daemon 按原样直写分支 mode 不介入;裸正文按 append 组装）;
+  /** 编辑器 write：编辑器原文 verbatim 作 content + mode 恒 'append'（在档原文带 frontmatter 时
+   *  daemon 按原样直写分支 mode 不介入;裸正文按 append 组装）;
    *  落定回拉清单对账+收弹窗（失败 promise 拒——saveError 落弹窗内,不收） */
   const write = useCallback(
     (content: string): Promise<void> => {
@@ -225,7 +225,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
         </ul>
       )}
       {/* 编辑弹窗（选中槽位才渲染;EditorModal=资源页统一容器,弹窗内仅「重新读取」+原文 textarea
-          ——mode 分段/基于默认改写/说明行退役, 直接编辑语义） */}
+          ——直接编辑语义） */}
       {sel !== null && (
         <EditorModal
           open

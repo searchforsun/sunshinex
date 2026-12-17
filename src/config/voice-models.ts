@@ -1,10 +1,9 @@
 /**
- * 语音模型配置（settings.json 结构化语义键 `voiceModels`）：语音输入的 STT 端点清单，取代
- * 退役的 transcribeProvider/transcribeModel 语义键（providers 条目间接模式——为一个 STT 端点
- * 伪造 chat provider 条目且污染 /model 选择卡，2026-12-17 用户裁定退役）。
+ * 语音模型配置（settings.json 结构化语义键 `voiceModels`）：语音输入的 STT 端点清单
+ * （取代 providers 条目间接模式——为一个 STT 端点伪造 chat provider 条目且污染 /model 选择卡）。
  * 条目形态：`{ name, baseUrl, apiKey?, model, mode?, params?, enabled? }`——mode='stream'（缺省，
  * OpenAI Realtime 标准协议真流式）| 'batch'（整段上传 OpenAI 兼容 /audio/transcriptions）。
- * **零厂商方言**（2026-12-17 用户裁定）：流式只说 OpenAI Realtime 一种协议，端点不兼容即使用时
+ * **零厂商方言**：流式只说 OpenAI Realtime 一种协议，端点不兼容即使用时
  * 报「不支持」，不做任何厂商适配——配置面因此无 protocol 字段、无适配器注册表。
  * 校验口径与 providers 同律（宽容 opt* + 告警忽略；形状坏跳条目不炸装载）：
  * name/baseUrl/model 空缺 → 条目跳过；apiKey 串 trim 1..2000（空串=缺席）；mode 非法告警归缺省；
@@ -12,7 +11,7 @@
  * 两级装载：项目键在场即整键遮蔽全局（loadProvidersFull 同律）；root:null 仅全局。
  */
 import { loadGlobalSettings, loadProjectSettings, parseSettingsFile } from './settings';
-import { sanitizeRequestParams, type RequestParams } from './request-params';
+import { sanitizeRequestParams, VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS, type RequestParams } from './request-params';
 
 export type VoiceModelMode = 'batch' | 'stream';
 
@@ -57,7 +56,7 @@ function modeOf(raw: unknown, label: string, origin: string, warnings: string[])
 }
 
 /** 单级解析：逐条目宽容校验，形状坏跳过（装配面宁可少配不可错配）；同名重复幂等去重（保留首条） */
-function parseVoiceModelsAll(raw: unknown, origin: string): LoadedVoiceModels {
+export function parseVoiceModelsAll(raw: unknown, origin: string): LoadedVoiceModels {
   const warnings: string[] = [];
   const entries: ParsedVoiceModel[] = [];
   if (raw === undefined) return { entries, warnings };
@@ -95,12 +94,7 @@ function parseVoiceModelsAll(raw: unknown, origin: string): LoadedVoiceModels {
     const mode = modeOf(e['mode'], name, origin, warnings);
     let params: RequestParams | undefined;
     if (e['params'] !== undefined) {
-      const sanitized = sanitizeRequestParams(e['params']);
-      if (sanitized.params['file'] !== undefined) {
-        // 表单保留键（batch 形态 file 字段由本端点独占）——providers 保留键清单之上的语音侧追加
-        warnings.push(`settings.json voiceModels.${name} params.file 是保留键，已剔除`);
-        delete sanitized.params['file'];
-      }
+      const sanitized = sanitizeRequestParams(e['params'], VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS);
       if (sanitized.problems.length > 0) warnings.push(`settings.json voiceModels.${name} params：${sanitized.problems.join('; ')}（已剔除坏键）`);
       if (Object.keys(sanitized.params).length > 0) params = sanitized.params;
     }
@@ -122,12 +116,6 @@ function parseVoiceModelsAll(raw: unknown, origin: string): LoadedVoiceModels {
     });
   }
   return { entries, warnings };
-}
-
-/** 单级解析（既有 API 面投影）：{entries, warnings} 两键形态（parseProvidersSpec 同款——
- *  钉子用例整体 deepEqual 锁定；全量产物走 loadVoiceModels 单点，本函数零独立解析逻辑） */
-export function parseVoiceModelsSpec(raw: unknown, origin: string): { entries: ParsedVoiceModel[]; warnings: string[] } {
-  return parseVoiceModelsAll(raw, origin);
 }
 
 /**

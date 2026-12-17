@@ -57,54 +57,74 @@ export const PROMPT_SLOTS: readonly PromptSlotDef[] = [
 
 export interface ResolvedPromptSlot { body: string; source: 'builtin' | 'global-append' | 'global-replace' | 'project-append' | 'project-replace' }
 
+export interface PromptOverrideView { mode: PromptSlotMode; body: string }
+export interface PromptOverrideInspection { override: PromptOverrideView | null; warnings: string[] }
+
 function slotDef(id: PromptSlotId): PromptSlotDef {
   const def = PROMPT_SLOTS.find((s) => s.id === id);
   if (def === undefined) throw new Error(`unknown prompt slot: ${id}`);
   return def;
 }
 
-function readOverride(file: string): { mode: PromptSlotMode; body: string } | null {
+/** 槽位覆盖档落位单点：project=<root>/.sunshinex/prompts/<id>.md；global=<globalDir>/prompts/<id>.md */
+export function promptOverridePath(
+  id: PromptSlotId,
+  scope: 'project' | 'global',
+  root: string,
+  globalDir: string = userConfigDir(),
+): string {
+  return scope === 'global'
+    ? path.join(globalDir, 'prompts', `${id}.md`)
+    : path.join(root, '.sunshinex', 'prompts', `${id}.md`);
+}
+
+/** 单档读取/校验单点（registry/catalog/端点共用）：缺档=合法缺席零警告；读失败/无 frontmatter/空正文
+ *  告警并回内置默认；非法 mode 告警按 append 生效。 */
+export function inspectPromptOverride(file: string): PromptOverrideInspection {
+  const warnings: string[] = [];
   let md: string;
   try {
     md = fs.readFileSync(file, 'utf8');
-  } catch {
-    return null; // 缺档=合法缺席
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+      warnings.push(`${file}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    return { override: null, warnings };
   }
   const m = FRONTMATTER_RE.exec(md);
   if (!m) {
-    console.warn(`[prompts] override file has no frontmatter, builtin default applies: ${file}`);
-    return null;
+    warnings.push(`${file}: override file has no frontmatter, builtin default applies`);
+    return { override: null, warnings };
   }
   const kv = parseFrontmatterKV(md);
   const mode: PromptSlotMode = kv.mode === 'replace' ? 'replace' : 'append';
   if (kv.mode !== undefined && kv.mode !== 'append' && kv.mode !== 'replace') {
-    console.warn(`[prompts] override mode "${String(kv.mode)}" is not append|replace, append applies: ${file}`);
+    warnings.push(`${file}: override mode "${String(kv.mode)}" is not append|replace, append applies`);
   }
   const body = md.slice(m[0].length).trim();
   if (body.length === 0) {
-    console.warn(`[prompts] override body is empty, builtin default applies: ${file}`);
-    return null;
+    warnings.push(`${file}: override body is empty, builtin default applies`);
+    return { override: null, warnings };
   }
-  return { mode, body };
+  return { override: { mode, body }, warnings };
 }
 
-/** 解析单点：项目级遮蔽全局遮蔽内置；append = 默认正文 + '\n\n' + 用户正文；replace = 仅用户正文。
- *  defaultBody 空串期间（Task 13–15 回填前）append 不产生前导空行（裁定 2）。 */
+/** 解析单点：项目级遮蔽全局遮蔽内置；append = 默认正文 + '\n\n' + 用户正文；replace = 仅用户正文 */
 export function resolvePromptSlot(id: PromptSlotId, root: string, globalDir: string = userConfigDir()): ResolvedPromptSlot {
   const def = slotDef(id);
-  const projectFile = path.join(root, '.sunshinex', 'prompts', `${id}.md`);
-  const project = readOverride(projectFile);
-  if (project !== null) {
-    return project.mode === 'replace'
-      ? { body: project.body, source: 'project-replace' }
-      : { body: def.defaultBody.length > 0 ? `${def.defaultBody}\n\n${project.body}` : project.body, source: 'project-append' };
+  const project = inspectPromptOverride(promptOverridePath(id, 'project', root, globalDir));
+  for (const w of project.warnings) console.warn(`[prompts] ${w}`);
+  if (project.override !== null) {
+    return project.override.mode === 'replace'
+      ? { body: project.override.body, source: 'project-replace' }
+      : { body: `${def.defaultBody}\n\n${project.override.body}`, source: 'project-append' };
   }
-  const globalFile = path.join(globalDir, 'prompts', `${id}.md`);
-  const global = readOverride(globalFile);
-  if (global !== null) {
-    return global.mode === 'replace'
-      ? { body: global.body, source: 'global-replace' }
-      : { body: def.defaultBody.length > 0 ? `${def.defaultBody}\n\n${global.body}` : global.body, source: 'global-append' };
+  const global = inspectPromptOverride(promptOverridePath(id, 'global', root, globalDir));
+  for (const w of global.warnings) console.warn(`[prompts] ${w}`);
+  if (global.override !== null) {
+    return global.override.mode === 'replace'
+      ? { body: global.override.body, source: 'global-replace' }
+      : { body: `${def.defaultBody}\n\n${global.override.body}`, source: 'global-append' };
   }
   return { body: def.defaultBody, source: 'builtin' };
 }

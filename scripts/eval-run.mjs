@@ -41,7 +41,15 @@ function argsOf(flag) {
 const TIMEOUT_MS = Number(argOf('--timeout', '600')) * 1000;
 const MODEL_FLAG = process.argv.includes('--model') ? [`--model=${argOf('--model')}`] : [];
 const ONLY = argOf('--only');
-const REPLICATES = Math.max(1, Math.floor(Number(argOf('--replicate', '1'))) || 1);
+const REPLICATE_ARG = argOf('--replicate');
+const REPLICATES = (() => {
+  if (!process.argv.includes('--replicate')) return 1;
+  if (REPLICATE_ARG === undefined || !/^\d+$/.test(REPLICATE_ARG) || Number(REPLICATE_ARG) < 1) {
+    console.error(`[eval] --replicate 需正整数: ${REPLICATE_ARG ?? '(缺失)'}`);
+    process.exit(1);
+  }
+  return Number(REPLICATE_ARG);
+})();
 const DRY_RUN = process.argv.includes('--dry-run');
 // <目录>:<标签> 按最后一个冒号切分——Windows 盘符路径自带冒号（C:\…）,标签为短名不含冒号
 const VARIANTS = argsOf('--variant').map((spec) => {

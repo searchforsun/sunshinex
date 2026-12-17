@@ -114,6 +114,38 @@ test('add → update（apiKey 三态）→ setEnabled → remove 全链落盘 + 
   });
 });
 
+test('params 清空/保留键拒绝 + apiKey 写面归一（trim/2000 上限）', async () => {
+  await withFakeHome(async (home) => {
+    const add = fakeIo({ op: 'add', scope: 'global', name: 'p', entry: { baseUrl: 'https://gw.example/v1', model: 'm', params: { language: 'zh' } } });
+    await handleVoiceModelsOp(add.io, {} as Parameters<typeof handleVoiceModelsOp>[1], dummyRes);
+    assert.equal(add.sends[0]!.status, 200);
+    let entry = (readDoc(home)['voiceModels'] as Array<Record<string, unknown>>)[0]!;
+    assert.deepEqual(entry['params'], { language: 'zh' });
+
+    // params:{} = 删键归默认（用户清空配置）
+    const clear = fakeIo({ op: 'update', scope: 'global', name: 'p', entry: { params: {} } });
+    await handleVoiceModelsOp(clear.io, {} as Parameters<typeof handleVoiceModelsOp>[1], dummyRes);
+    assert.equal(clear.sends[0]!.status, 200);
+    entry = (readDoc(home)['voiceModels'] as Array<Record<string, unknown>>)[0]!;
+    assert.equal(entry['params'], undefined, '空对象删键归默认');
+
+    // 表单保留键 file 写面同样拒收（与解析面同源）
+    const reserved = fakeIo({ op: 'update', scope: 'global', name: 'p', entry: { params: { file: 'x' } } });
+    await handleVoiceModelsOp(reserved.io, {} as Parameters<typeof handleVoiceModelsOp>[1], dummyRes);
+    assert.equal(reserved.sends[0]!.status, 409);
+    assert.ok(String(reserved.sends[0]!.body['error']).includes('params.file'));
+
+    // apiKey 写面 trim；超 2000 拒收
+    const padded = fakeIo({ op: 'update', scope: 'global', name: 'p', entry: { apiKey: '  sk-trim  ' } });
+    await handleVoiceModelsOp(padded.io, {} as Parameters<typeof handleVoiceModelsOp>[1], dummyRes);
+    entry = (readDoc(home)['voiceModels'] as Array<Record<string, unknown>>)[0]!;
+    assert.equal(entry['apiKey'], 'sk-trim');
+    const tooLong = fakeIo({ op: 'update', scope: 'global', name: 'p', entry: { apiKey: 'x'.repeat(2001) } });
+    await handleVoiceModelsOp(tooLong.io, {} as Parameters<typeof handleVoiceModelsOp>[1], dummyRes);
+    assert.equal(tooLong.sends[0]!.status, 409);
+  });
+});
+
 test('请求形状 400（坏 op/缺 name/project 缺 root/entry 非对象/setEnabled 非布尔）+ INVALID 409（add 缺 baseUrl/model）+ COMMENTS 409', async () => {
   await withFakeHome(async (home) => {
     for (const [body, needle] of [

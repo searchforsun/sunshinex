@@ -947,7 +947,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       return postJson('/settings/providers/model-test', { name, model });
     },
     /** 语音输入批量引擎转写：POST /transcribe，音频 base64 → 语音模型条目转写（daemon 代理；
-     *  root 省参=全局档 voiceModels——GUI 语音面恒走全局口径，与旧 transcribeProvider 一致） */
+     *  root 省参=全局档 voiceModels——GUI 语音面恒走全局口径） */
     transcribeAudio(body: { audio: string; mime: string; root?: string }): Promise<{ text: string }> {
       return postJson('/transcribe', body);
     },
@@ -968,17 +968,28 @@ export function createConnection(opts: ConnectionOpts): Connection {
       const sock = new WebSocket(url, token ? [`bearer.${token}`] : []);
       const msgSubs = new Set<(text: string) => void>();
       const closeSubs = new Set<(code: number) => void>();
+      // CONNECTING 期发送方已推 start/音频：入队，open 后按序补发（浏览器 WS 首帧 readyState=0）
+      const pending: Array<string | ArrayBuffer> = [];
+      sock.onopen = () => {
+        const queued = pending.splice(0);
+        for (const item of queued) sock.send(item);
+      };
       sock.onmessage = (ev) => {
         if (typeof ev.data !== 'string') return; // 上行分片才走二进制，下行恒文本
         for (const cb of msgSubs) cb(ev.data);
       };
       sock.onclose = (ev) => {
+        pending.length = 0;
         for (const cb of closeSubs) cb(ev.code);
       };
       sock.onerror = () => { /* socket 级杂音：close 统一承载终局 */ };
+      const pushOrSend = (item: string | ArrayBuffer): void => {
+        if (sock.readyState === 1) sock.send(item);
+        else if (sock.readyState === 0) pending.push(item);
+      };
       return {
-        send: (frame) => { if (sock.readyState === 1) sock.send(frame); },
-        sendAudio: (chunk) => { if (sock.readyState === 1) sock.send(chunk); },
+        send: (frame) => { pushOrSend(frame); },
+        sendAudio: (chunk) => { pushOrSend(chunk); },
         close: () => { try { sock.close(); } catch { /* 已死连接 */ } },
         onMessage: (cb) => { msgSubs.add(cb); return () => { msgSubs.delete(cb); }; },
         onClose: (cb) => { closeSubs.add(cb); return () => { closeSubs.delete(cb); }; },

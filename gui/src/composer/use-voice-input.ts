@@ -5,7 +5,7 @@ import { bytesToBase64 } from '../b64';
 import { PcmRecorder } from './pcm-recorder';
 import type { VoiceRecorder } from './pcm-recorder';
 import { registerVoiceResponder } from './voice-bus';
-import { VOICE_STREAM_SAMPLE_RATE } from '../../../src/serve/voice-stream-wire';
+import { VOICE_STREAM_READY_TIMEOUT_MS, VOICE_STREAM_SAMPLE_RATE } from '../../../src/serve/voice-stream-wire';
 import type { VoiceStreamChannel } from '../connection-types';
 
 export type { VoiceRecorder };
@@ -62,7 +62,7 @@ const shellBridge = (): { voiceDictate?: () => void } | null =>
 export interface VoiceConn {
   transcribeAudio?(body: { audio: string; mime: string; root?: string }): Promise<{ text: string }>;
   openVoiceStream?(root?: string): VoiceStreamChannel;
-  settings?(root?: string): Promise<{ providers?: { apiKeyPresent?: Record<string, boolean>; choices?: unknown }; voiceModels?: { activeBatch?: string | null; activeStream?: string | null }; keys?: Array<{ key: string; value: string | null }> }>;
+  settings?(root?: string): Promise<VoiceSettingsView | null>;
   onConfigChanged?(cb: (info: { resource: string }) => void): () => void;
 }
 
@@ -108,7 +108,6 @@ export interface VoiceInput {
 /** settings 视图共享缓存(按 conn 实例 WeakMap;四输入面挂载共享一次拉取,不逐面打点——
  *  App.test settingsCalls 序列钉子依赖此单次口径;config-changed 即失效重拉) */
 interface VoiceSettingsView {
-  providers?: { apiKeyPresent?: Record<string, boolean>; choices?: unknown };
   voiceModels?: { activeBatch?: string | null; activeStream?: string | null };
   keys?: Array<{ key: string; value: string | null }>;
 }
@@ -319,7 +318,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setError(/503|not-configured|key-missing/i.test(msg) ? t('Voice input not configured — Settings → Voice input', '语音输入未配置 — 设置 → 语音输入') : t('Transcription failed: ', '转写失败：') + msg.slice(0, 100));
+      setError(/503|not-configured/i.test(msg) ? t('Voice input not configured — Settings → Voice input', '语音输入未配置 — 设置 → 语音输入') : t('Transcription failed: ', '转写失败：') + msg.slice(0, 100));
     } finally {
       setTranscribing(false);
     }
@@ -385,6 +384,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
             }, VOICE_STREAM_SAMPLE_RATE);
           } catch (e) {
             settled = true;
+            try { ch.close(); } catch { /* 已死连接 */ }
             streamCleanup();
             const msg = e instanceof Error ? e.message : String(e);
             setError(/denied|permission/i.test(msg) ? t('Microphone permission denied — allow mic access and retry', '麦克风权限被拒 — 允许麦克风后重试') : /find|not.*available|device/i.test(msg) ? t('No microphone found', '未检测到麦克风') : msg.slice(0, 120));
@@ -414,7 +414,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       }
     });
     ch.send(JSON.stringify({ kind: 'start' }));
-    // ready 守护:5s 未就绪=端点不可达/协议不符——报「不支持」并降级(避免无限律动假活);
+    // ready 守护:共享常量大于 daemon 连接超时(daemon 超时会回 error 帧);超时=报「不支持」并降级
     // 降级先行再补说明(降级链入口清错误面,顺序同 failOver)
     setTimeout(() => {
       if (settled || ready) return;
@@ -423,7 +423,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       streamCleanup();
       streamFallbackRef.current();
       setError(t('Voice model did not start streaming (requires an OpenAI Realtime-compatible endpoint) — switched to fallback', '语音模型未进入流式(需 OpenAI Realtime 兼容端点)——已切换备用引擎'));
-    }, 5000);
+    }, VOICE_STREAM_READY_TIMEOUT_MS);
   }, [deps.conn, deps.streamRecorderFactory, compose, streamCleanup]);
 
   const stopStream = useCallback((): void => {

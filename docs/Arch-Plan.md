@@ -63,7 +63,7 @@ OpenAI 协议兼容适配器（内置 fetch 直连、流式/非流式双路）�
 
 - **CLI**（src/cli/）：selfcheck / run / pipeline / serve / skills install / kb-index / plugins / agents / providers / mcp / settings 子命令 + 全局 flags（`--mode`、`--language`、`--tier`、`--effort`、`--continue`、`--worktree`、`--workdir`）；命令面统一化重设计（设计规格 `specs/2026-09-21-cli-tui-interaction-redesign.md`）
 - **TUI**（src/tui/，已交付）：会话 REPL、Static 化历史 + 动态帧流式渲染、Markdown 全框线表格（对标 Claude Code）、plan/goal/子智能体面板、审批卡与统一选择器、斜杠命令族、状态栏（cache/ctx/turns/steps/tier/effort）、运行中中断与 steering 穿插提示词、worktree 隔离入口
-- **GUI**（已交付）：React 前端（gui/ 工作区包，浏览器模式经 `serve` daemon）+ Electron 桌面壳（shell/ 工作区包，托盘/全局快捷键/安装包）；页签族覆盖对话/文件目录/Diff/终端（PTY 中继）/看板/DAG/Sunx 总览/计划/待办卡/Web 标签（内置浏览器 CDP facade + 元素拾取）/产物库/调度卡，组件选型唯一登记于 `AGENTS.md §12`
+- **GUI**（已交付）：React 前端（gui/ 工作区包，浏览器模式经 `serve` daemon）+ Electron 桌面壳（shell/ 工作区包，托盘/全局快捷键/安装包）；页签族覆盖对话/文件目录/Diff/终端（PTY 中继）/看板/DAG/Sunx 总览/计划/待办卡/Web 标签（内置浏览器 CDP facade + 元素拾取）/产物库/调度卡，组件选型唯一登记于 `docs/GUI-STYLE.md`
 
 ### 2.8 运行服务层（src/serve/）
 
@@ -80,8 +80,8 @@ GUI daemon（HTTP+WS 控制面恒回环、静态资源、catalog 配置热载）
 ## 三、技术栈
 
 - 底座：Node.js ≥ 22.9、TypeScript（strict）、pnpm（packageManager 钉版）、node:test（测试零框架依赖）
-- 已引入依赖（用途/收敛边界/回退预案）唯一登记于 `AGENTS.md §5` 依赖台账
-- GUI 组件选型（已引入与规划选型分态登记）唯一登记于 `AGENTS.md §12` 组件选型登记表
+- 已引入依赖（用途/收敛边界/回退预案）唯一登记于 `docs/DEPS-LEDGER.md` 依赖台账
+- GUI 组件选型（已引入与规划选型分态登记）唯一登记于 `docs/GUI-STYLE.md` 组件选型登记表
 - 存储：本地 JSON 底座（src/storage/）；运行时数据（账本/记忆/学习技能/KB/会话日志/worktree/团队板）统一落 `~/.sunshinex/projects/<工作区>/data`；Sunx 编排会话独立域 `~/.sunshinex/sunx/<journalId>/data`，IM 通道落 channelsDir 独立容器，调度 jobs 落 userConfigDir/schedules.json
 - 配置：settings.json 两级装载（全局 `~/.sunshinex/settings.json` + 项目级 `.sunshinex/settings.json`），语义键 + providers/通道条目内联密钥，JSONC 容忍；全局约定层 `~/.sunshinex/AGENTS.md` 对标 `~/.claude/CLAUDE.md`
 - 平台：Windows / macOS / Linux 三平台可部署，LF 由 `.gitattributes` + `.editorconfig` 机器强制，CI 矩阵 ubuntu+windows × Node 22/24；机制细节见 `docs/PLATFORM.md`
@@ -89,7 +89,7 @@ GUI daemon（HTTP+WS 控制面恒回环、静态资源、catalog 配置热载）
 
 ## 四、依赖引入与候选池
 
-引入原则与评审标准见 `AGENTS.md §5`（解决真实问题、维护活跃、类型完善、许可证兼容、依赖面可控）。候选选型池（引入前逐项评审）：项目感知增强 tree-sitter / depcheck；执行后端 dockerode（已登记 GUI 可选增强）。ssh2（远程工作区线，spec 2026-11-24）已于 2026-12-05 评审转正——维护活跃、类型完善（@types/ssh2）、许可证 BSD-2，登记入 `AGENTS.md §5` 依赖台账。存储 better-sqlite3 / keyv（node:sqlite 内置已承载 KB 存储）与向量匹配 chromadb（KB 已以 sqlite-vec/local-json 交付）候选失效，除名。
+引入原则与评审标准见 `AGENTS.md §5`（解决真实问题、维护活跃、类型完善、许可证兼容、依赖面可控）。候选选型池（引入前逐项评审）：项目感知增强 tree-sitter / depcheck；执行后端 dockerode（已登记 GUI 可选增强）。ssh2（远程工作区线，spec 2026-11-24）已于 2026-12-05 评审转正——维护活跃、类型完善（@types/ssh2）、许可证 BSD-2，登记入 `docs/DEPS-LEDGER.md` 依赖台账。存储 better-sqlite3 / keyv（node:sqlite 内置已承载 KB 存储）与向量匹配 chromadb（KB 已以 sqlite-vec/local-json 交付）候选失效，除名。
 
 ## 五、关键设计规格索引
 

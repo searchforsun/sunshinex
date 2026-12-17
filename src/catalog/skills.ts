@@ -16,8 +16,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { loadEffectivePlugins } from '../config/plugins';
-import { PROJECT_SKILL_ROOTS_ASC, USER_SKILL_ROOTS_ASC, isValidSkillId, parseSkillFrontmatter, priorityChain } from '../harness/skills';
+import { PROJECT_SKILL_ROOTS_ASC, USER_SKILL_ROOTS_ASC, allPluginSkills, isValidSkillId, parseSkillFrontmatter, pluginSkills, priorityChain, skillFileAt } from '../harness/skills';
 import type { Listing } from './types';
 
 /** 技能来源段（对齐装载优先级链的语义级）：project = 项目五根 .sunshinex/.agents/.claude/.codex/.cursor 合并一组（loadSkillsGrouped 同款） */
@@ -39,22 +38,9 @@ export interface SkillEntry {
   pluginEnabled?: boolean;
 }
 
-/** 插件 skills 根收集（缺省口）：口径与 harness/skills.ts 私有 pluginSkillDirs 逐位一致（启用且平台
- *  可用的插件，manifest.skills 相对插件根解析为绝对目录）——harness 不导出该函数，视图侧镜像此一行；
- *  漂移防线 = 两处同以 loadEffectivePlugins 为唯一来源，且 skills 页不写盘、漂移最多影响展示不含装载 */
-/** 插件技能根收集（B-P1 命名空间镜像：与 harness/skills.ts pluginSkills 同口径——`{dir, space}` 二元组，
- *  插件段条目 id 装载为 `<空间>:<目录id>` 全名；两处同以 loadEffectivePlugins 为唯一来源防漂移） */
-function defaultPluginSkills(root: string): Array<{ dir: string; space: string }> {
-  return loadEffectivePlugins(root).plugins
-    .filter((p) => p.enabled && p.platformSupported)
-    .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), space: p.manifest.id })));
-}
-
 /** 停用/平台不可用插件的技能根（B-P2 启用态列只读展示面）：不在装载链，仅入清单标 pluginEnabled:false */
-function disabledPluginSkills(root: string): Array<{ dir: string; space: string }> {
-  return loadEffectivePlugins(root).plugins
-    .filter((p) => !(p.enabled && p.platformSupported))
-    .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), space: p.manifest.id })));
+function disabledPluginSkills(root: string, enabled: Array<{ dir: string; space: string }>): Array<{ dir: string; space: string }> {
+  return allPluginSkills(root).filter((p) => !enabled.some((e) => e.dir === p.dir && e.space === p.space));
 }
 
 /** 单目录枚举候选 id（条目几何层）：仅收子目录且 id 过 isValidSkillId 规范校验（沿 loadSkillsFrom
@@ -70,33 +56,26 @@ function listCandidateIds(dir: string): string[] {
   return entries.filter((d) => d.isDirectory() && isValidSkillId(d.name)).map((d) => d.name);
 }
 
-/** 技能文件名查找（与 harness/skills.ts 私有 skillFileIn 同一行口径：SKILL.md 标准名优先、skill.md
- *  兜底——Windows/macOS 文件系统本不区分大小写，Linux 显式补齐保三平台列举一致）。属解析粘合
- *  （文件定位一行），非 brief 禁止的优先级/去重逻辑复制 */
-function skillMdIn(dir: string, id: string): string | undefined {
-  return ['SKILL.md', 'skill.md'].map((f) => path.join(dir, id, f)).find((f) => fs.existsSync(f));
-}
-
 /**
- * 技能只读视图（Task 12）：沿装载优先级链全段列出，同 id 跨源高优先正选、低优先保留在列标
+ * 技能只读视图：沿装载优先级链全段列出，同 id 跨源高优先正选、低优先保留在列标
  * shadowedBy=<胜者来源名>；组内同 id 就近去重（loadSkillsGrouped 现序同款）。组序恒
  * project > user > learned > plugin，组内沿链现序（readdir 序）。opts.pluginSkillDirs 显式传参 =
- * 测试/重定向口（沿 priorityChain 尾参口径），缺省经 loadEffectivePlugins 收集。
+ * 测试/重定向口（沿 priorityChain 尾参口径），缺省经 harness pluginSkills 收集。
  */
 export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: string; space: string }> }): Listing<SkillEntry> {
-  const pluginSkills = opts?.pluginSkills ?? defaultPluginSkills(root);
-  const disabledPluginRows = opts?.pluginSkills ?? disabledPluginSkills(root);
+  const pluginSkillRows = opts?.pluginSkills ?? pluginSkills(root);
+  const disabledPluginRows = opts?.pluginSkills ?? disabledPluginSkills(root, pluginSkillRows);
   // 段切分沿 priorityChain 构成（项目根 → user 根 → learned 根 → 插件根）：前段长度 =
   // PROJECT_SKILL_ROOTS_ASC.length，随后 user/learned 各一根，尾段 = 插件根。链构成（含顺序）由
   // priorityChain 单点承载，本面只按语义段切片、不重复拼接与排序逻辑
-  const chain = priorityChain(root, pluginSkills.map((t) => t.dir));
+  const chain = priorityChain(root, pluginSkillRows.map((t) => t.dir));
   const nProject = PROJECT_SKILL_ROOTS_ASC.length;
   const nUser = 1 + USER_SKILL_ROOTS_ASC.length; // 用户段=原生根+HOME 四兼容根(全局兼容)
   const segments: ReadonlyArray<{ source: SkillSource; dirs: string[]; spaces?: string[] }> = [
     { source: 'project', dirs: chain.slice(0, nProject) },
     { source: 'user', dirs: chain.slice(nProject, nProject + nUser) },
     { source: 'learned', dirs: chain.slice(nProject + nUser, nProject + nUser + 1) },
-    { source: 'plugin', dirs: chain.slice(nProject + nUser + 1), spaces: pluginSkills.map((t) => t.space) },
+    { source: 'plugin', dirs: chain.slice(nProject + nUser + 1), spaces: pluginSkillRows.map((t) => t.space) },
   ];
   const entries: SkillEntry[] = [];
   const winner = new Map<string, SkillSource>(); // id → 跨源胜者来源（链上首个成功装载的来源段）
@@ -112,7 +91,7 @@ export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: st
         // 清单解析走 parseSkillFrontmatter 单点（frontmatter 词法沿装载口径），刻意不走 resolveSkill——
         // 后者是出牌面（resolve 三态），manifest.params 非空且无实参即 SKILL_PARAM_MISSING 失败，
         // 套在清单上会让带参技能整条从视图消失（T12 评审修补）；本视图也不需要正文/参数替换产物
-        const file = skillMdIn(dir, leafId);
+        const file = skillFileAt(path.join(dir, leafId));
         if (file === undefined) continue; // 无 SKILL.md/skill.md 的占位目录：不构成条目（装载面同款）
         let meta: ReturnType<typeof parseSkillFrontmatter>;
         try {
@@ -143,7 +122,7 @@ export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: st
     for (const leafId of listCandidateIds(row.dir)) {
       const id = `${row.space}:${leafId}`;
       if (winner.has(id)) continue;
-      const file = skillMdIn(row.dir, leafId);
+      const file = skillFileAt(path.join(row.dir, leafId));
       if (file === undefined) continue;
       let meta: ReturnType<typeof parseSkillFrontmatter>;
       try {

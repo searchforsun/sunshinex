@@ -27,7 +27,7 @@ export interface VoiceModelProbeResult {
 export interface VoiceModelProbeDeps {
   WebSocketImpl?: typeof WsClient;
   fetchImpl?: typeof fetch;
-  /** 探测超时（缺省 6s） */
+  /** 探测超时（stream 缺省 6s；batch 缺省 10s） */
   timeoutMs?: number;
 }
 

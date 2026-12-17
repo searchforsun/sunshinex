@@ -1,4 +1,4 @@
-// src/catalog/prompts.test.ts —— catalog/prompts 读面（槽位注册表全 4 行菜单 + 两级覆盖视图 + 坏档宽容）钉行为。
+// src/catalog/prompts.test.ts —— catalog/prompts 读面（槽位注册表全 7 行菜单 + 两级覆盖视图 + 坏档宽容）钉行为。
 // 纪律：HOME 一律 mkdtempSync(tmpdir()) 桩钉（沿 sunx.test.ts withFixture 先例：桩保密闭全局面，
 // 绝不触真实用户配置目录——listPromptSlots 全局分支经 userConfigDir() 落 HOME/.sunshinex/prompts）。
 import { test } from 'node:test';
@@ -42,14 +42,14 @@ function writeOverride(dir: string, id: string, md: string): string {
   return file;
 }
 
-test('listPromptSlots: 无覆盖 → 全 4 槽定义行照列（overrides 空、零告警），行形状随 PROMPT_SLOTS 注册表', () => {
+test('listPromptSlots: 无覆盖 → 全 7 槽定义行照列（overrides 空、零告警），行形状随 PROMPT_SLOTS 注册表', () => {
   withFixture(() => {
     const listing = listPromptSlots('/defunct-root');
     assert.equal(listing.warnings.length, 0, '缺目录/缺档=合法缺席零告警（D7 容错口径）');
     assert.deepEqual(
       listing.entries.map((e) => e.id),
       PROMPT_SLOTS.map((s) => s.id),
-      '槽位定义行恒列满 4 员（daemon 需要完整槽位菜单），行序=注册表序',
+      '槽位定义行恒列满 7 槽（daemon 需要完整槽位菜单），行序=注册表序',
     );
     for (let i = 0; i < listing.entries.length; i++) {
       const entry = listing.entries[i]!;

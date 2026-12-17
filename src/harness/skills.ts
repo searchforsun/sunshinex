@@ -54,8 +54,8 @@ function projectSkillDirs(root: string): string[] {
   return PROJECT_SKILL_ROOTS_ASC.map((dot) => path.join(root, dot, 'skills'));
 }
 
-/** 技能条目目录内实际文件名（SKILL.md 优先、skill.md 兜底）：装载/解析/点击定位共用 */
-function skillFileAt(skillDir: string): string | undefined {
+/** 技能条目目录内实际文件名（SKILL.md 优先、skill.md 兜底）：装载/解析/点击定位/视图/安装共用 */
+export function skillFileAt(skillDir: string): string | undefined {
   return ['SKILL.md', 'skill.md'].map((f) => path.join(skillDir, f)).find((f) => fs.existsSync(f));
 }
 
@@ -119,12 +119,18 @@ function loadSkillsFrom(dir: string, space?: string): SkillManifest[] {
 /** 插件 skills 目录收集单点（装载入口一次调用）：启用且平台可用的插件，把 manifest.skills（相对插件根）
  *  解析为绝对目录，作为最低优先级根并入装载链。尽力而为口径：loadEffectivePlugins 的 warnings 不入技能链
  *  （技能装载静默容忍，沿装配面既有口径），目录不存在/为空由 loadSkillsFrom 容错跳过 */
-/** 插件技能贡献（B-P1 命名空间，spec §9.2）：启用且平台可用的插件，其 skills 相对目录解析为
- *  `{dir, space}` 二元组——dir=物理技能根（链尾参与装载），space=插件 id（命名空间全名
- *  `<space>:<目录id>` 的前半，模型面索引/解析恒用全名） */
-interface PluginSkillDir { dir: string; space: string }
+/** 插件技能贡献（B-P1 命名空间，spec §9.2）：插件 skills 相对目录解析为 `{dir, space}` 二元组——
+ *  dir=物理技能根（链尾参与装载），space=插件 id（命名空间全名 `<space>:<目录id>` 的前半） */
+export interface PluginSkillDir { dir: string; space: string }
 
-function pluginSkills(root: string | undefined, builtinRoot?: string): PluginSkillDir[] {
+/** 全部插件技能根（含停用插件——视图启用态列消费） */
+export function allPluginSkills(root: string | undefined, builtinRoot?: string): PluginSkillDir[] {
+  return loadEffectivePlugins(root, builtinRoot !== undefined ? { builtinRoot } : {}).plugins
+    .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), space: p.manifest.id })));
+}
+
+/** 启用且平台可用的插件技能根（装载链尾参与消费） */
+export function pluginSkills(root: string | undefined, builtinRoot?: string): PluginSkillDir[] {
   return loadEffectivePlugins(root, builtinRoot !== undefined ? { builtinRoot } : {}).plugins
     .filter((p) => p.enabled && p.platformSupported)
     .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), space: p.manifest.id })));
@@ -419,8 +425,8 @@ export function createSkillsFacade(root: string, opts?: SkillsLoadOpts): SkillsF
   const spaceOf = pluginSpaceOf(root, opts?.builtinRoot);
   const chain = priorityChain(root, pluginSkills(root, opts?.builtinRoot).map((t) => t.dir));
   return {
-    list: () => loadSkills(root),
-    get: (id) => loadSkills(root).find((s) => s.id === id),
+    list: () => loadSkills(root, opts),
+    get: (id) => loadSkills(root, opts).find((s) => s.id === id),
     resolve: (id, params) => {
       // 引用两形（B-P1 命名空间，spec §9.2）：全名 `<空间>:<leaf>` 只在标注空间内解析；裸名 `<leaf>`
       // 沿链解析——扁平根精确命中恒优先（链序天然承载），插件根作裸名别名候选**全量收集**（多空间
@@ -443,7 +449,6 @@ export function createSkillsFacade(root: string, opts?: SkillsLoadOpts): SkillsF
         return result;
       }
       // 裸名：扁平根精确解析（既有语义），插件根收集别名候选
-      let result: Result<ResolvedSkill> | null = null;
       const aliasDirs: string[] = [];
       for (const dir of chain) {
         if (disabled.has(normSkillDir(physical(dir)))) continue;
@@ -451,20 +456,17 @@ export function createSkillsFacade(root: string, opts?: SkillsLoadOpts): SkillsF
           if (skillFileIn(dir, ref.leaf) !== undefined) aliasDirs.push(dir);
           continue;
         }
-        result = resolveSkill(dir, ref.leaf, params);
+        const result = resolveSkill(dir, ref.leaf, params);
         if (result.ok || result.error.code !== 'SKILL_NOT_FOUND') return result;
-        result = null; // 未注册：清场继续下探（裸名别名候选相仍在前方）
       }
-      if (result !== null) return result;
       // 裸名别名兑付：唯一候选 → 解析；多空间撞名 → INVALID_ARG 带全名清单（spaces 均来自插件 id 规范集）
       if (aliasDirs.length === 1) return resolveSkill(aliasDirs[0]!, ref.leaf, params);
       if (aliasDirs.length >= 2) {
         const fullNames = aliasDirs.map((dir) => `${spaceOf(dir)}:${ref.leaf}`).join(', ');
         return fail('INVALID_ARG', `skill id "${ref.leaf}" is ambiguous across skill spaces: ${fullNames} — retry with the fully qualified id`);
       }
-      // 链尾学习根兜底同受开关约束(链已含学习根,此路仅在链全 NOT_FOUND 时触达)
-      if (disabled.has(normSkillDir(path.join(learnedDir, ref.leaf)))) return fail('SKILL_NOT_FOUND', `SKILL_NOT_FOUND: skill not registered: ${id}`);
-      return resolveSkill(learnedDir, ref.leaf, params);
+      // 链已含学习根；至此扁平根/学习根/插件别名均无命中（含停用跳过）→ 未注册
+      return fail('SKILL_NOT_FOUND', `SKILL_NOT_FOUND: skill not registered: ${id}`);
     },
     learnedCount: () => loadSkillsFrom(learnedDir).length,
   };

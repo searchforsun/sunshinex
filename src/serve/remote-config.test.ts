@@ -44,6 +44,7 @@ describe('remote-config 镜像管理器', () => {
       assert.equal(fs.readFileSync(path.join(mirror, 'AGENTS.md'), 'utf8'), '# agents', 'AGENTS.md 入镜像');
       assert.equal(fs.readFileSync(path.join(mirror, '.sunshinex', 'prompts', 'compaction.md'), 'utf8').includes('pref'), true, 'prompts 档入镜像');
       assert.ok(r.files.includes('AGENTS.md') && r.files.includes('.sunshinex/prompts/compaction.md'), '清单含配置档');
+      assert.ok(r.warnings.some((w) => w.includes('.sunshinex/skills/big/SKILL.md')), '超帽档记 warning');
       assert.ok(!fs.existsSync(path.join(mirror, 'unrelated.txt')), '配置树外不入镜像');
       // 先清后拉:远端删除后 re-pull 镜像同步消失
       files.delete('/usr/local/game/.sunshinex/prompts/compaction.md');
@@ -72,14 +73,15 @@ describe('remote-config 镜像管理器', () => {
     try {
       const root = 'ssh://host_test/usr/local/game';
       await writeThrough(root, '.sunshinex/prompts/compaction.md', 'custom', { channel: ch });
-      assert.equal(files.get('/r'.length === 0 ? '' : '/usr/local/game/.sunshinex/prompts/compaction.md'), 'custom', '远端先落');
+      assert.equal(files.get('/usr/local/game/.sunshinex/prompts/compaction.md'), 'custom', '远端先落');
       assert.equal(fs.readFileSync(path.join(mirrorDirFor(root), '.sunshinex', 'prompts', 'compaction.md'), 'utf8'), 'custom', '镜像随后同步');
       await unlinkThrough(root, '.sunshinex/prompts/compaction.md', { channel: ch });
       assert.equal(unlinks.length, 1, '远端 unlink');
       assert.equal(fs.existsSync(path.join(mirrorDirFor(root), '.sunshinex', 'prompts', 'compaction.md')), false, '镜像删除');
-      // ensureRemoteMirror 惰性:镜像缺席时拉取
+      // ensureRemoteMirror 惰性:只剩空目录壳（无文件）也算未拉取 → 重新 pull
+      files.set('/usr/local/game/AGENTS.md', '# agents');
       await ensureRemoteMirror(root, { channel: ch });
-      assert.ok(fs.existsSync(path.join(mirrorDirFor(root), 'AGENTS.md')) === false || true, '空树拉取幂等（远端无档=镜像空）');
+      assert.equal(fs.readFileSync(path.join(mirrorDirFor(root), 'AGENTS.md'), 'utf8'), '# agents', '空壳镜像触发惰性拉取');
       // 未连通道:抛错上屏（断链不静默）
       await assert.rejects(() => writeThrough(root, '.sunshinex/prompts/compaction.md', 'x', {}), /remote host not connected/);
     } finally {

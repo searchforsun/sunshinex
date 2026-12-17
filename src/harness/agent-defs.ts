@@ -17,7 +17,7 @@ export const ROLE_PRESETS: Record<AgentRole, { label: string; framing: string }>
 
 /** 解析 agent.md 的简易 frontmatter（词法单点 frontmatter.parseFrontmatterKV；严格策略：
  *  无 frontmatter 块或缺 name 即 fail-fast）。enabled 缺省 true，仅字面 'false' 为 false。 */
-export function parseAgentFrontmatter(md: string): {
+export function parseAgentFrontmatter(md: string, label = 'agent.md'): {
   name: string;
   description: string;
   version: string;
@@ -28,9 +28,9 @@ export function parseAgentFrontmatter(md: string): {
   executor?: 'internal-team' | 'external-cli';
 } {
   const m = FRONTMATTER_RE.exec(md);
-  if (!m) throw new Error('agent.md missing frontmatter');
+  if (!m) throw new Error(`${label} missing frontmatter`);
   const out: Record<string, string> = { name: '', description: '', version: '0.1.0', ...parseFrontmatterKV(md) };
-  if (!out.name) throw new Error('agent.md frontmatter missing name');
+  if (!out.name) throw new Error(`${label} frontmatter missing name`);
   const executor = out.executor === 'internal-team' || out.executor === 'external-cli' ? out.executor : undefined;
   return {
     name: out.name,

@@ -142,6 +142,12 @@ More options, commands and shortcuts: [MANUAL](MANUAL.md) (CLI + TUI) and [MANUA
 | `docs/ROADMAP.md` | Development roadmap |
 | `docs/PLUGIN-DEV.md` | Plugin development guide |
 | `docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md` | Phone access with a custom domain (Cloudflare named tunnel) |
+| `docs/RELEASE-DEPLOY.md` | Test layers · integration · desktop deploy/reinstall · release chain |
+| `docs/DEPS-LEDGER.md` | Dependency ledger (convergence boundaries and fallback plans) |
+| `docs/GUI-STYLE.md` | GUI build spec · component selection register · nine style rules |
+| `docs/REPO-MAP.md` | Repository map (full tree directory responsibilities) |
+| `docs/VERIFY-GUI.md` | GUI verification manual (gui-verify CLI + feature map) |
+| `docs/REVIEW-PROTOCOL.md` | Adversarial review and blind ablation protocols |
 | `MANUAL.md` | User manual (CLI + TUI: commands, shortcuts, permission modes, full config) |
 | `MANUAL-GUI.md` | GUI user manual (desktop shell / browser) |
 | `AGENTS.md` | AI collaboration spec (full layout / coding conventions / architecture rules) |

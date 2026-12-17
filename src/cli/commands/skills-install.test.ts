@@ -143,6 +143,7 @@ test('resolveCollectionName: --as > manifest id > 来源名三级;非法字符�
   assert.equal(resolveCollectionName('obj/repo', srcRoot, undefined, undefined), 'repo');
   assert.equal(resolveCollectionName('some/dir/name', path.join(os.tmpdir(), 'name'), undefined, undefined), 'name');
   assert.throws(() => resolveCollectionName('x', srcRoot, undefined, 'bad name!'), /Invalid collection name|--as/);
+  assert.throws(() => resolveCollectionName('x', srcRoot, undefined, 'Bad_Name'), /Invalid collection name|--as/, '集名与技能/插件 id 同规范（kebab）');
   assert.throws(() => resolveCollectionName('x', srcRoot, undefined, 'sunshinex'), /reserved|保留/);
   fs.rmSync(srcRoot, { recursive: true, force: true });
 });

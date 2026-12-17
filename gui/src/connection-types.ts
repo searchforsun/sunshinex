@@ -817,7 +817,8 @@ export type TeamsOpInput =
   | { op: 'enable' | 'disable'; scope: 'project' | 'global'; root?: string; id: string; enabled?: boolean };
 
 /* ---------- 提示词槽位面（动态提示词槽位 spec §7，Task 18 daemon 四端点 / Task 19 GUI 接线）----------
- * 槽位定义恒 PROMPT_SLOTS 注册表 4 员（memory-extraction/memory-consolidation/learned-distill/compaction，
+ * 槽位定义恒 PROMPT_SLOTS 注册表七槽（memory-extraction/memory-consolidation/learned-distill/compaction/
+ * init-guide/plan-doc/sunx-strategy，
  * call-time）；覆盖档 global=<userConfigDir>/prompts/<id>.md、project=<root>/.sunshinex/prompts/<id>.md。
  * GUI 侧本地声明（不 import serve/harness 层——house 规矩，形状镜像 catalog/prompts.ts PromptSlotEntry
  * 与 serve handlePromptsGet/Put/Delete 请求应答体） */
@@ -833,8 +834,8 @@ export interface PromptSlotOverrideRow {
   mode: PromptSlotMode;
 }
 
-/** GET /prompts 行（registry 序恒 4 员，无覆盖也列——槽位菜单完整面）：title 双语随注册表定义、
- * timing=注入时机（现全集 call-time）、overrides=两级生效覆盖视图（层序 global→project；坏档
+/** GET /prompts 行（registry 序恒七槽，无覆盖也列——槽位菜单完整面）：title 双语随注册表定义、
+ * timing=注入时机（call-time / chain-tail / session-frozen 三态）、overrides=两级生效覆盖视图（层序 global→project；坏档
  * warnings 跳过不入列——daemon 消费 entries 裸数组，warnings 不透 GUI） */
 export interface PromptSlotRow {
   id: string;
@@ -849,7 +850,7 @@ export type PromptsListView = PromptSlotRow[];
 
 /** GET /prompts/<id>?scope=&root= 应答（编辑器装载端点）：exists=覆盖档在座；content=覆盖文件
  * 原文（**含 frontmatter**，缺档空串）；mode=frontmatter 生效口径（缺档=append 缺省）；
- * builtin=注册表内置默认正文（裸文无 frontmatter——「基于默认改写」预填源） */
+ * builtin=注册表内置默认正文（裸文无 frontmatter） */
 export interface PromptView {
   id: string;
   exists: boolean;
@@ -860,8 +861,8 @@ export interface PromptView {
 }
 
 /** PUT /prompts/<id> 请求体（覆盖原子写，daemon 双分支）：content 以 `---` 开头=已带 frontmatter
- * 原样直写（raw 回环保真，body mode 不介入）；裸正文=按 mode 组装 `---\nmode: <mode>\n---\n\n<正文>\n`
- * （「基于默认改写」预填流）。scope=project 必带 root（服务端 400 守卫，global 恒省参） */
+ * 原样直写（raw 回环保真，body mode 不介入）；裸正文=按 mode 组装 `---\nmode: <mode>\n---\n\n<正文>\n`。
+ * scope=project 必带 root（服务端 400 守卫，global 恒省参） */
 export interface PromptPutBody {
   scope: 'project' | 'global';
   root?: string;

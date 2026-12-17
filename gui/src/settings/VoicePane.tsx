@@ -7,24 +7,24 @@ import { useAutoToast } from '../use-auto-toast';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
 import { SecretInput } from '../components/controls';
-import { sanitizeRequestParams } from '../../../src/model/request-params';
+import { sanitizeRequestParams, VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS } from '../../../src/model/request-params';
 import type { SettingsView, VoiceModelEntry, VoiceModelOpInput } from '../connection-types';
 
 /**
  * VoicePane(语音输入独立设置页):语音输入相关设置收拢单页——总开关 + 语音模型配置卡片列表。
- * **页面即全局**(STT 端点是机器级配置——GUI 语音输入恒消费全局档 voiceModels,与旧
- * transcribeProvider 全局口径一致):读恒省参(GET /settings 仅全局),写恒 scope='global'
- * (PUT /settings/voice-models/op 单条目操作 + PUT /settings 语义键)。
+ * **页面即全局**(STT 端点是机器级配置——GUI 语音输入恒写全局档 voiceModels):读恒省参
+ * (GET /settings 仅全局),写恒 scope='global'(PUT /settings/voice-models/op 单条目操作 +
+ * PUT /settings 语义键)。
  * 门禁(「不存在语音模型配置则关闭语音输入开关」):总开关 Switch 在无 enabled 条目时禁用,
  * 提示行引导先加条目;开关语义=voiceInput 语义键(putSettings 写 null=清键归缺省 off)。
- * **配置后自动兼容性测试**(用户裁定):add/update 成功与启用开关拨开前,自动调
+ * **配置后自动兼容性测试**:add/update 成功与启用开关拨开前,自动调
  * POST /settings/voice-models/probe 做 OpenAI 标准协议断言——不兼容 → toast 提示「不兼容」并
  * 自动 setEnabled=false 禁用该模型(不启用不生效);兼容 → toast「兼容」。代码零厂商适配。
  * 条目卡片:名称/baseUrl 副行/mode chip(stream=流式|batch=批量)+「使用中」徽标(activeBatch/
  * activeStream 命中)/启停 Switch/删除两段确认;添加/编辑 → EditorModal 居中弹窗
  * (名称/Base URL/模型 id/API key password(编辑播种已存值,留空=清槽)/mode select/
  * params JSON textarea——前端 sanitizeRequestParams 同源预检,保留键/坏 JSON 弹窗内拦截)。
- * 弹窗探出配置详情(用户裁定形态);空态=EmptyState 文本行+新增钮(零占位)。
+ * 弹窗探出配置详情;空态=EmptyState 文本行+新增钮(零占位)。
  * 测试锚:VoicePane.test.tsx(ProvidersPane.test 桩形态)。
  */
 
@@ -161,7 +161,7 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
           setFormError(t('Params must be a JSON object', '参数须为 JSON 对象'));
           return;
         }
-        const sanitized = sanitizeRequestParams(parsed);
+        const sanitized = sanitizeRequestParams(parsed, VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS);
         if (sanitized.problems.length > 0) {
           setFormError(sanitized.problems[0]!);
           return;
@@ -178,7 +178,7 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
       model,
       mode: form.mode,
       apiKey: form.apiKey,
-      ...(params !== undefined ? { params } : {}),
+      ...(modal?.mode === 'edit' ? { params: params ?? {} } : params !== undefined ? { params } : {}),
     };
     const op = modal?.mode === 'edit' ? 'update' : 'add';
     void runOp({ op, name: modal?.original ?? name, entry }).then((ok) => {

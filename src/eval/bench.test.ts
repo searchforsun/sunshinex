@@ -125,6 +125,17 @@ test('eval-run wiring: --dry-run 打印臂×任务×replicate 矩阵且零 spawn
   assert.match(out, /真实模型调用.*2/); // 1 臂 × 1 任务 × 2 replicate
 });
 
+test('eval-run wiring: --replicate 非法/缺失值显式 exit 1（不静默归 1）', () => {
+  const script = path.join(__dirname, '..', '..', 'scripts', 'eval-run.mjs');
+  for (const bad of ['abc', '0', '-3']) {
+    const r = spawnSync(process.execPath, [script, '--dry-run', '--replicate', bad], { encoding: 'utf8', timeout: 30_000 });
+    assert.equal(r.status, 1, `--replicate ${bad} 应 exit 1`);
+    assert.match(r.stderr, /--replicate 需正整数/);
+  }
+  const missing = spawnSync(process.execPath, [script, '--dry-run', '--replicate'], { encoding: 'utf8', timeout: 30_000 });
+  assert.equal(missing.status, 1, '尾随无值 --replicate 须 exit 1');
+});
+
 test('eval-run wiring: --variant 注入矩阵与标签显示', () => {
   const script = path.join(__dirname, '..', '..', 'scripts', 'eval-run.mjs');
   const vdir = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-variant-'));

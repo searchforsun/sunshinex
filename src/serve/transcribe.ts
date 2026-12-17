@@ -6,9 +6,8 @@ import type { RequestParamValue } from '../config/request-params';
  * POST /transcribe（语音输入·批量引擎）：GUI 录音(wav)→ base64 上行 → daemon 代理调用语音模型条目
  * 的 OpenAI 兼容 /audio/transcriptions 端点，文本回传。密钥恒 daemon 侧出站零回显。
  * 配置=voiceModels 结构化键（config/voice-models.ts 形状裁决；body.root 选带——项目级清单生效面），
- * 生效条目=首个 enabled 且 mode='batch'（**零默认回退**：无「首个持密钥条目」、无缺省模型——
- * transcribeProvider/transcribeModel 语义键 2026-12-17 退役）。条目 params 并入 multipart
- * （标量 String(v)、数组/对象 JSON.stringify、null 剔除；协议保留键解析面已拒）。
+ * 生效条目=首个 enabled 且 mode='batch'（**零默认回退**：无「首个持密钥条目」、无缺省模型）。
+ * 条目 params 并入 multipart（标量 String(v)、数组/对象 JSON.stringify、null 剔除；协议/表单保留键解析面已拒）。
  * 错误语义：400=请求形状坏（audio 缺/非串）；503=未配置（transcribe-not-configured=无任何 enabled
  * 条目 / voice-batch-not-configured=仅 stream 条目，code 提示 GUI 引导语音设置页；voice-input-disabled=
  * 总闸关）；502=上游失败（status/detail 透出）。
@@ -91,7 +90,7 @@ export async function handleTranscribeRequest(
     if (fv !== null) form.append(key, fv);
   }
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 60_000); // 音频转写耗时高于聊天探测(probe 6s),60s 预算
+  const timer = setTimeout(() => ctrl.abort(), 60_000); // 音频转写耗时高于探针(stream 6s / batch 10s),60s 预算
   let r: Response;
   try {
     const headers: Record<string, string> = {};

@@ -108,13 +108,12 @@ export async function drive(ctx) {
 
   // 3. 输入 goal 草稿：断言 React 态接住 + 变更即落档（useWelcomeDraft effect 写 localStorage）
   await typeGoal(evalJs, DRAFT);
-  const saved = await waitNode(
+  await waitNode(
     evalJs,
     `localStorage.getItem('sx-draft:welcome') === ${JSON.stringify(DRAFT)} ? true : null`,
     5000,
     '草稿落档 sx-draft:welcome',
   );
-  if (!saved) throw new Error('草稿未落档（sx-draft:welcome 与输入不符）');
   log(`草稿已输入并落档（${DRAFT.length} 字）`);
 
   // 4. 刷新页面：草稿经持久化回灌（挂载读档）——本特性的核心断言

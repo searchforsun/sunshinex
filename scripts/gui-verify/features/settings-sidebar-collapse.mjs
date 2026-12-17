@@ -9,7 +9,7 @@
  * expanded/collapsed/re-expanded 三态截图证据落 .audit/gui-verify/。
  */
 export const id = 'settings-sidebar-collapse';
-export const description = '设置侧栏：宽度阶跃扫描断点带（≥1122 展开 / <1002 收起 / 滞回带容忍）+ 双态截图';
+export const description = '设置侧栏：宽度阶跃扫描断点带（≥1122 展开 / <1002 收起 / 滞回带容忍）+ 三态截图';
 
 /** 等待出现：expr 求值非空即过，页内轮询（awaitPromise 单往返），超时 throw */
 const waitNode = (evalJs, expr, timeoutMs, label) =>

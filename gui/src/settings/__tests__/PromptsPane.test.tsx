@@ -5,16 +5,16 @@ import type { PromptsPaneConn } from '../PromptsPane';
 import type { PromptsListView, PromptView } from '../../connection-types';
 
 /**
- * 提示词策略面板桩测（2026-12-14 动态提示词槽位 spec §7，Task 19；2026-12-15 用户裁定改版
- * 资源页统一形态）：四槽清单渲染+工具栏三件套（ScopeSelect 作用域下拉/SearchBar 筛选/在会话中
- * 定制上抛）+ 恢复默认 DELETE+toast + 编辑弹窗（缺档=builtin 回显 / 在档=frontmatter 原文）
- * + 保存 PUT 原文 verbatim（mode 恒 append——mode 分段退役）+ 保存成功收弹窗。
+/**
+ * 提示词策略面板桩测（动态提示词槽位 spec §7）：七槽清单渲染+工具栏三件套（ScopeSelect 作用域
+ * 下拉/SearchBar 筛选/在会话中定制上抛）+ 恢复默认 DELETE+toast + 编辑弹窗（缺档=builtin 回显 /
+ * 在档=frontmatter 原文）+ 保存 PUT 原文 verbatim（mode 恒 append）+ 保存成功收弹窗。
  * 数据面全桩不出网；测试基准语言钉 en（test-setup）。
  */
 
 const BUILTIN = 'BUILTIN BODY';
 
-/** 清单桩（registry 序 4 员；overrides 层序 global→project） */
+/** 清单桩（registry 序 7 员；overrides 层序 global→project） */
 const SLOT_ROWS: PromptsListView = [
   { id: 'memory-extraction', titleEn: 'Memory extraction', titleZh: '记忆提取策略', timing: 'call-time', overrides: [] },
   {
@@ -35,6 +35,9 @@ const SLOT_ROWS: PromptsListView = [
     ],
   },
   { id: 'compaction', titleEn: 'Compaction summary', titleZh: '压缩摘要策略', timing: 'call-time', overrides: [] },
+  { id: 'init-guide', titleEn: '/init writing norms', titleZh: '/init 写法策略', timing: 'call-time', overrides: [] },
+  { id: 'plan-doc', titleEn: 'Plan document structure', titleZh: '计划书结构策略', timing: 'chain-tail', overrides: [] },
+  { id: 'sunx-strategy', titleEn: 'Sunx orchestration strategy', titleZh: 'Sunx 编排策略', timing: 'session-frozen', overrides: [] },
 ];
 
 type GetFor = (id: string, scope: 'project' | 'global') => PromptView;
@@ -104,20 +107,26 @@ const openScopeSelect = (): void => {
 };
 
 describe('PromptsPane(提示词策略,上下文与记忆组)', () => {
-  it('清单:四槽全列(registry 序)+工具栏三件套;恢复默认钮仅覆盖在座渲染(状态徽章退役)', async () => {
+  it('清单:七槽全列(registry 序)+工具栏三件套;恢复默认钮仅覆盖在座渲染(状态徽章退役)', async () => {
     const h = connOf();
     render(<PromptsPane conn={h.conn} root="/w/proj" />);
     await screen.findByText('Memory extraction');
     expect(screen.getByText('Memory consolidation')).toBeDefined();
     expect(screen.getByText('Skill distillation')).toBeDefined();
     expect(screen.getByText('Compaction summary')).toBeDefined();
+    expect(screen.getByText('/init writing norms')).toBeDefined();
+    expect(screen.getByText('Plan document structure')).toBeDefined();
+    expect(screen.getByText('Sunx orchestration strategy')).toBeDefined();
     // 工具栏三件套:作用域下拉+筛选(在会话中定制钮未接线不渲染——见专项用例);无新增钮(不可增删)
     expect(screen.getByRole('button', { name: 'Settings scope' })).toBeDefined();
     expect(screen.getByRole('textbox', { name: 'Search' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Customize in chat' })).toBeNull();
-    // 槽位一行说明(原编辑位置,SLOT_DESC id 键映射)
+    // 槽位一行说明(SLOT_DESC id 键映射;含批二新增三槽)
     expect(within(rowOf('Memory extraction')).getByText('How conversations are distilled into memory entries (one-shot background pipeline call).')).toBeDefined();
     expect(within(rowOf('Compaction summary')).getByText('How compaction summarizes the conversation when the context budget fills.')).toBeDefined();
+    expect(within(rowOf('/init writing norms')).getByText('How /init analyzes the repository and writes AGENTS.md.')).toBeDefined();
+    expect(within(rowOf('Plan document structure')).getByText('Structure of the plan document submitted via exit_plan (plan mode).')).toBeDefined();
+    expect(within(rowOf('Sunx orchestration strategy')).getByText('Dispatch-count guidance and ask-first boundary for Sunx orchestration sessions.')).toBeDefined();
     // 恢复默认钮:仅覆盖在座行渲染(project scope=learned-distill 一行)
     expect(within(rowOf('Skill distillation')).getByRole('button', { name: 'Restore default' })).toBeDefined();
     expect(within(rowOf('Memory extraction')).queryByRole('button', { name: 'Restore default' })).toBeNull();

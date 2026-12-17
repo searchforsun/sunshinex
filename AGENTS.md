@@ -21,6 +21,7 @@ pnpm cli        # CLI 执行面（内置自动构建，自动装载 settings.jso
 pnpm selfcheck  # 编译并运行全链路自检（dist 可启动性；shell/isolation 决议上屏）
 pnpm gui:build  # 构建 GUI 前端产物 dist-gui/
 pnpm test       # 主仓全量单测（清空编译 dist/ → node --test；测试数据钉仓内 .data-test）
+pnpm arch-check # 机械纪律门禁 R1–R5（判别力锚挂 pnpm test 链）
 ```
 
 测试分层 / GUI 全量与 e2e / 桌面壳 / 真实模型 e2e / 长任务基准集 / 联调（serve 端口与 HTTP posture）/ 桌面端部署与重装 / 发版链：唯一登记 `docs/RELEASE-DEPLOY.md`。GUI 验证手动门（gui-verify：up/doctor/drive/shot/down）唯一登记 `docs/VERIFY-GUI.md`。
@@ -61,6 +62,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 
 - 标准形态 `{根}/skills/{id}/SKILL.md`（SKILL.md 优先、skill.md 兜底），frontmatter name/description/version+正文。**装载面仅限标准形态**——`rules/*.mdc`、裸 `AGENTS.md`、`commands/*.md` 均不装载
 - 装载优先级（右遮左，id 撞名就近遮蔽；resolve 仅 SKILL_NOT_FOUND 逐级回退、SKILL_PARAM_MISSING 就近不回退）：项目五根 `.sunshinex > .agents > .claude > .codex > .cursor` > 全局 `~/.sunshinex/skills/`（`SUNSHINEX_USER_SKILLS_DIR` 覆盖）> 学习级 > 插件链尾——根清单常量单点见 `src/harness/skills.ts`（`PROJECT_SKILL_ROOTS_ASC` / `USER_SKILL_ROOTS_ASC`），不在正文重复
+- 插件技能命名空间：插件技能注册为 `<插件id>:<技能id>` 全名；裸名沿链解析，唯一别名自动命中、跨空间撞名报 INVALID_ARG 列全名——解析单点 `parseSkillRef`（`src/harness/skills.ts`）。内置插件 `plugins/sunshinex/`（缺省启用，六种子技能）；`sunshinex skills install <源> [--as <集合名>]` 集合安装落 `~/.sunshinex/plugins/<集合名>/`，`sunshinex skills remove <集合名>` 卸载
 
 - 发现与加载（渐进披露）：name+description 清单由 `formatSkillsIndex` 注入会话冻结段，模型经 `skill` 工具按 id 加载正文。用户入口 = `/skill-id` 软引用与 `/skill` 选择卡；命令面仅内置命令
 - 技能启停：settings 语义键 `disabledSkills`（槽 `SUNSHINEX_DISABLED_SKILLS`）按 id 停用装载，停用条目不进清单注入（GUI 技能面板开关落点）
@@ -115,7 +117,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 
 **核心不变量**（违反即回归；任何新能力先回答「落在提示词哪个位置、击穿多长前缀」）：
 
-- **消息视图单一来源**：模型上下文只由 `buildMessages`（`context/messages.ts`）派生；稳定段单点 `stableSegmentOf`（`prompts/shared.ts`）；loop/graph 角色框定与任务文本复用主链（判据仲裁等独立一次性调用模板收 `prompts/`，内部同样禁时变字段）；call-time 提示词槽（memory-extraction / memory-consolidation / learned-distill / compaction，`prompts/registry.ts` 两级覆盖解析）属各自构造点的独立一次性小调用，不进主链任何帧——主链前缀零影响；各层禁止自行拼提示词
+- **消息视图单一来源**：模型上下文只由 `buildMessages`（`context/messages.ts`）派生；稳定段单点 `stableSegmentOf`（`prompts/shared.ts`）；loop/graph 角色框定与任务文本复用主链（判据仲裁等独立一次性调用模板收 `prompts/`，内部同样禁时变字段）；提示词槽位（`prompts/registry.ts` 七槽三态两级覆盖解析）：call-time=memory-extraction / memory-consolidation / learned-distill / compaction / init-guide，属各自构造点的独立一次性小调用，不进主链任何帧——主链前缀零影响；chain-tail=plan-doc（随 note 一次入链）；session-frozen=sunx-strategy（进会话冻结段）；各层禁止自行拼提示词
 - **前置段字节冻结**：禁时间戳/随机值/时变字段；工具清单按名排序；环境事实行静态报装配根（会话级常量；运行期可变事实走链尾 env 行，见三段分流）；观察与事件一律尾部追加，禁写回前置段——链即记忆
 - **系统提示三段分流**：新增模型面信息按「信息会不会变」归段，禁止混装——**不变 → 稳定段；会变 → env 行；只说一次 → 普通行**
   - 会话级常量 → 稳定段槽位（`stableSegmentOf` 单点，字节冻结零缓存失效）：数据域行、长会话提示行、技能/团队安装行、静态工作目录行（恒报装配根）、实体数据容器事实行（四根缺席=不落行）

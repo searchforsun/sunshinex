@@ -17,6 +17,9 @@ export type RequestParams = Record<string, RequestParamValue>;
  *  （如 stream 关流、messages 换载荷）。解析面告警忽略该键、写面拒收、GUI 前置拦截三面同源 */
 export const RESERVED_REQUEST_PARAM_KEYS: readonly string[] = ['model', 'messages', 'tools', 'tool_choice', 'stream', 'stream_options'];
 
+/** 语音批量转写表单保留键：`file` 字段由 multipart 独占，voiceModels.params 不得占用（三面同源） */
+export const VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS: readonly string[] = ['file'];
+
 /** 嵌套上限：JSON 载荷真实嵌套远低于此，超限视为形态错误（防循环引用/失控深递归） */
 const MAX_PARAM_DEPTH = 8;
 
@@ -68,7 +71,7 @@ function checkValue(v: unknown, path: string, depth: number, problems: string[])
  * （坏参数不连坐模型本体，与 contextWindow 同纪律），写面 problems 非空即拒收。
  * 顶层非对象 → 空产物 + 一条问题；键名空白与协议保留键各记一条。
  */
-export function sanitizeRequestParams(raw: unknown): { params: RequestParams; problems: string[] } {
+export function sanitizeRequestParams(raw: unknown, extraReserved: readonly string[] = []): { params: RequestParams; problems: string[] } {
   const params: RequestParams = {};
   const problems: string[] = [];
   if (raw === undefined) return { params, problems };
@@ -83,6 +86,10 @@ export function sanitizeRequestParams(raw: unknown): { params: RequestParams; pr
     }
     if (RESERVED_REQUEST_PARAM_KEYS.includes(key)) {
       problems.push(`params.${key} 是协议字段，自定义参数不得占用`);
+      continue;
+    }
+    if (extraReserved.includes(key)) {
+      problems.push(`params.${key} 是保留键，自定义参数不得占用`);
       continue;
     }
     const r = checkValue(value, `params.${key}`, 0, problems);

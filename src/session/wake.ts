@@ -16,7 +16,7 @@ export function wakeOfRun(entries: readonly KernelEntry[], runIdx: number): Wake
 }
 
 /** 任务名解析（spec §5.1）：exec=title 缺省无名（label 是命令原文永不上屏）；subagent=title??label
- *  （回退段 'subagent' 无名）；板任务（boardDispatch）=板名优先（label 是板 id） */
+ *  （label 已必传业务名，空串才无名）；板任务（boardDispatch）=板名优先（label 是板 id） */
 export function resolveWakeName(
   t: { kind: 'exec' | 'subagent'; label: string; title?: string },
   boardDispatch: boolean,
@@ -25,7 +25,7 @@ export function resolveWakeName(
   if (boardDispatch) return boardTitle !== undefined && boardTitle !== '' ? boardTitle : undefined;
   if (t.kind === 'exec') return t.title !== undefined && t.title !== '' ? t.title : undefined;
   if (t.title !== undefined && t.title !== '') return t.title;
-  return t.label !== 'subagent' ? t.label : undefined;
+  return t.label.trim() !== '' ? t.label : undefined;
 }
 
 /** 登记任务 → 唤醒引用。板任务板名解析键=台账 label（=板派发登记的板 id 本名，统一 id

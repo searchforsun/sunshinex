@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encodeWav } from './pcm-recorder';
+import { encodeWav, floatToInt16, resampleLinear } from './pcm-recorder';
 
 /** encodeWav 直测(2026-12-05 桌面语音输入):44 字节头字段逐位锚(RIFF/WAVE/采样率/位深/数据长)
  *  + 采样钳制(>1→0x7fff、<-1→-0x8000)+ 空采样=纯头。任一失守即厂商端点拒收音频。 */
@@ -44,5 +44,30 @@ describe('encodeWav(Float32 → 16-bit PCM mono WAV)', () => {
     const buf = encodeWav(new Float32Array([]), 16000);
     expect(buf.byteLength).toBe(44);
     expect(new DataView(buf).getUint32(40, true)).toBe(0);
+  });
+});
+
+describe('floatToInt16(流式分片与 encodeWav 共用转换)', () => {
+  it('钳制越界并保留符号半轴幅度（-1→-32768、1→32767、0.5→16383）', () => {
+    const out = floatToInt16(new Float32Array([2, -2, 0, 1, -1, 0.5, -0.5]));
+    expect(Array.from(out)).toEqual([32767, -32768, 0, 32767, -32768, 16383, -16384]);
+  });
+});
+
+describe('resampleLinear(麦克风率→流式上行率)', () => {
+  it('同率原样返回；空输入原样返回', () => {
+    const a = new Float32Array([0.1, 0.2, 0.3]);
+    expect(resampleLinear(a, 48000, 48000)).toBe(a);
+    expect(resampleLinear(new Float32Array([]), 48000, 24000).length).toBe(0);
+  });
+
+  it('输出长度=round(n×to/from)，首尾锚定、中间线性插值', () => {
+    const out = resampleLinear(new Float32Array([0, 1, 0, 1]), 4, 2);
+    expect(Array.from(out)).toEqual([0, 1]);
+    const out2 = resampleLinear(new Float32Array([0, 1]), 2, 3);
+    expect(out2.length).toBe(3); // round(2×3/2)=3
+    expect(out2[0]).toBe(0);
+    expect(out2[1]).toBeCloseTo(0.5, 5);
+    expect(out2[2]).toBe(1);
   });
 });

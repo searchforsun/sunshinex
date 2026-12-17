@@ -182,6 +182,22 @@ describe('VoicePane 弹窗编辑', () => {
     }]));
   });
 
+  it('编辑清空 params textarea → update 携带 params:{}（服务端空对象删键归默认）', async () => {
+    const conn = connOf(viewOf({ entries: [entryOf({ params: { language: 'zh' } })] }));
+    render(<VoicePane conn={conn} />);
+    await screen.findByText('rt');
+    fireEvent.click(screen.getByLabelText('编辑 rt'));
+    expect((screen.getByLabelText('参数（JSON）') as HTMLTextAreaElement).value).toContain('language');
+    fireEvent.change(screen.getByLabelText('参数（JSON）'), { target: { value: '' } });
+    fireEvent.click(screen.getByText('保存'));
+    await waitFor(() => expect(conn.opCalls).toEqual([{
+      op: 'update',
+      scope: 'global',
+      name: 'rt',
+      entry: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini-transcribe', mode: 'stream', apiKey: 'sk-1', params: {} },
+    }]));
+  });
+
   it('必填校验:name/baseUrl/model 空即弹窗内报错零 op', async () => {
     const conn = connOf(viewOf({ entries: [entryOf()] }));
     render(<VoicePane conn={conn} />);

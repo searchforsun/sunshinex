@@ -1,16 +1,20 @@
 import { WebSocket as WsClient, type WebSocket as WsSocket } from 'ws';
 import { activeStreamVoiceModel, type LoadedVoiceModels } from '../config/voice-models';
 import type { RequestParams } from '../config/request-params';
-import { VOICE_STREAM_PATH, VOICE_STREAM_SAMPLE_RATE, type VoiceStreamServerFrame } from './voice-stream-wire';
+import {
+  VOICE_STREAM_CONNECT_TIMEOUT_MS,
+  VOICE_STREAM_PATH,
+  VOICE_STREAM_SAMPLE_RATE,
+  type VoiceStreamServerFrame,
+} from './voice-stream-wire';
 
 export { VOICE_STREAM_PATH, VOICE_STREAM_SAMPLE_RATE };
 export type { VoiceStreamServerFrame };
 
-
 /**
  * /voice-stream（语音输入·真流式引擎）：GUI 录音 PCM 分片 → daemon WS 中转 → 上游 **OpenAI Realtime
  * transcription 标准协议** 会话 → partial/final 帧回推。
- * **零厂商方言**（2026-12-17 用户裁定）：流式只说 OpenAI Realtime 一种协议——`ws` 客户端 +
+ * **零厂商方言**：流式只说 OpenAI Realtime 一种协议——`ws` 客户端 +
  * `session.update`（transcription 会话）+ `input_audio_buffer.append`（base64 PCM16）→
  * `conversation.item.input_audio_transcription.delta`（partial）/`.completed`（final）。端点不兼容
  * （握手失败/事件面不符）即向客户端报 `voice-stream-failed`——**提示不支持，不做厂商适配**
@@ -27,13 +31,13 @@ export type { VoiceStreamServerFrame };
  * daemon↔GUI 归一契约（本文件单点）：C→S 文本帧 `{"kind":"start"}`（首帧）| 二进制帧（PCM 分片）|
  * `{"kind":"stop"}`；S→C `{"kind":"ready"}`|`{"kind":"partial","text"}`|`{"kind":"final","text"}`|
  * `{"kind":"error","error","detail"?,"hint"?}`。stop=commit 冲刷在途语句（speech_started 后无 completed
- * 才发，空缓冲 commit 会被上游拒）→ 等 final 或 3s 宽限 → 关连接。错误帧后恒关连接（fail-closed），
- * GUI 走既有引擎降级链。协议违规（start 前二进制/未知 start 形态）error+close；未知 kind 静默忽略
- * （事件面同律）。语音连接不入 WsHub 心跳簿记（录音会话短生命周期，音频流天然保活）。
+ * 才发，空缓冲 commit 会被上游拒）→ 等 final 或 `STOP_FLUSH_GRACE_MS` 宽限 → 关连接。错误帧后恒关
+ * 连接（fail-closed），GUI 走既有引擎降级链。协议违规（start 前二进制/未知 start 形态）error+close；
+ * 未知 kind 静默忽略（事件面同律）。语音连接不入 WsHub 心跳簿记（录音会话短生命周期，音频流天然保活）。
  */
 
-/** 上游连接超时（握手+open；GUI 侧等待 ready 的预期上限） */
-const UPSTREAM_CONNECT_TIMEOUT_MS = 10_000;
+/** 上游连接超时（握手+open）；GUI 守护常量自 voice-stream-wire 共享 */
+const UPSTREAM_CONNECT_TIMEOUT_MS = VOICE_STREAM_CONNECT_TIMEOUT_MS;
 /** stop 冲刷宽限：commit 后等 final 的上限。实测上游处理可滞后于实时流数秒（网关排队/网络抖动），
  *  宽限过短会在 completed 到达前强关丢尾句——8s 覆盖滞后尾巴（GUI 侧等待上限须大于此值） */
 const STOP_FLUSH_GRACE_MS = 8_000;
@@ -205,6 +209,7 @@ export function openRealtimeTranscriptionSession(
     // 其余事件（session.created/updated、speech_stopped/committed、item.created…）协议面忽略
   });
   ws.on('error', (err: unknown) => {
+    if (ended) return; // 主动 stop/收口后握手中止的 error 不反向打扰 GUI
     failOnce(err instanceof Error ? err.message : String(err));
   });
   ws.on('close', () => {
@@ -222,7 +227,15 @@ export function openRealtimeTranscriptionSession(
       sendEvent({ type: 'input_audio_buffer.append', audio: chunk.toString('base64') });
     },
     stop(): void {
-      if (ended || ws.readyState !== 1) return;
+      if (ended) return;
+      if (ws.readyState === 0) {
+        // 握手未完成即被弃用：关闭上游连接并立即收口（不等 connectTimer 超时）
+        stopRequested = true;
+        try { ws.close(); } catch { /* 未连即关 */ }
+        endOnce();
+        return;
+      }
+      if (ws.readyState !== 1) return;
       stopRequested = true;
       if (!pendingSpeech) {
         // 无在途语句：直关（close 事件 → endOnce 幂等收口）

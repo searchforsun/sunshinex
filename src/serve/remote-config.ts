@@ -26,11 +26,6 @@ const MAX_FILE_BYTES = 512 * 1024;
 /** 整树文件数帽：防远端 .sunshinex 下异常巨型树 */
 const MAX_FILES = 400;
 
-/** ssh:// root 判定（端点分支单点） */
-export function isRemoteConfigRoot(root: string): boolean {
-  return isRemoteRoot(root);
-}
-
 /** 镜像目录单点：`<dataDir>/config-mirror/`（resolveDataDir(root) 同源——archive/journal 域内，
  *  归档域命运一致；目录由 pull/writeThrough 惰性创建） */
 export function mirrorDirFor(root: string): string {
@@ -43,16 +38,20 @@ export function resolveConfigRoot(root: string): string {
   return isRemoteRoot(root) ? mirrorDirFor(root) : root;
 }
 
-/** 镜像在座判定（惰性拉取判据）：镜像目录内有文件=已拉过（目录本身可能被前期操作建出但为空——
- *  空目录视为未拉过,触发 pull） */
-export function mirrorExists(root: string): boolean {
-  const dir = mirrorDirFor(root);
-  if (!fs.existsSync(dir)) return false;
+/** 目录树内是否存在文件（空目录壳不算已拉取） */
+function dirHasFile(dir: string): boolean {
+  let entries: fs.Dirent[];
   try {
-    return fs.readdirSync(dir, { withFileTypes: true }).length > 0;
+    entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
     return false;
   }
+  return entries.some((e) => (e.isDirectory() ? dirHasFile(path.join(dir, e.name)) : true));
+}
+
+/** 镜像在座判定（惰性拉取判据）：镜像目录内存在文件=已拉过（空目录/残留空壳不算） */
+function mirrorExists(root: string): boolean {
+  return dirHasFile(mirrorDirFor(root));
 }
 
 /** 通道解析（未连=抛英文错误上屏,不静默）：注入通道（测试假件/调用方已持通道）优先,否则按需建连 */
@@ -77,8 +76,8 @@ function ensureMirrorDir(root: string): string {
   return dir;
 }
 
-/** pull 全量拉（先清后拉）：返回拉取文件相对清单（相对远端根,`/` 分隔）；通道未连/远端错误抛出 */
-export async function pullRemoteConfig(root: string, opts?: ChannelOpts): Promise<{ files: string[] }> {
+/** pull 全量拉（先清后拉）：返回拉取文件相对清单与跳过警告（相对远端根,`/` 分隔）；通道未连/远端错误抛出 */
+export async function pullRemoteConfig(root: string, opts?: ChannelOpts): Promise<{ files: string[]; warnings: string[] }> {
   const ch = await channelOf(root, opts?.channel);
   const base = strictRoot(root);
   const mirror = ensureMirrorDir(root);
@@ -90,7 +89,7 @@ export async function pullRemoteConfig(root: string, opts?: ChannelOpts): Promis
   for (const rel of CONFIG_TREE) {
     await mirrorTree(ch, base, mirror, rel, rel, files, warnings);
   }
-  return { files };
+  return { files, warnings };
 }
 
 /** 递归镜像单树：文件=读+写镜像（512KB 帽跳过计 warning）；目录=镜像建目录+子项递归；总量 400 帽 */

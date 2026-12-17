@@ -190,6 +190,17 @@ test('上游握手超时 → 「不支持」语义报错', async () => {
   assert.equal(log.ended, 1); // 超时即 close → close 事件 → onEnded 收口
 });
 
+test('stop 于握手期（CONNECTING）→ 关闭上游并立即收口，不误报错误', () => {
+  const { log, session, upstream } = harness({ apiKey: 'k' });
+  assert.equal(upstream().readyState, 0);
+  session.stop();
+  assert.equal(upstream().closed, true, '握手期 stop 主动关上游（不等 10s 超时）');
+  assert.equal(log.ended, 1);
+  assert.equal(log.errors.length, 0);
+  upstream().emit('error', new Error('WebSocket was closed before the connection was established'));
+  assert.equal(log.errors.length, 0, '已收口后的握手中止错误不外报');
+});
+
 /* ---------- 连接面（voiceStreamConnectionFactory） ---------- */
 
 /** GUI 侧 ws 假体（'ws' 服务端连接面同形：on/send/close/readyState） */

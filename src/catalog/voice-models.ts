@@ -8,8 +8,8 @@
  * 全部返回 void、零打印（密钥值无回显路径，echo 属调用面禁域）。
  */
 import { loadVoiceModels, type ParsedVoiceModel } from '../config/voice-models';
-import { sanitizeRequestParams } from '../model/request-params';
-import type { RequestParams } from '../model/request-params';
+import { sanitizeRequestParams, VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS } from '../config/request-params';
+import type { RequestParams } from '../config/request-params';
 import type { Scope } from './types';
 import { CatalogWriteError, finishCatalogWrite, readWritableDoc, requireProjectRoot, settingsPathOf } from './io';
 
@@ -110,22 +110,27 @@ function normalizePatchFields(label: string, patch: VoiceModelPatch): {
     if (typeof patch.apiKey !== 'string') {
       throw new CatalogWriteError('INVALID', `voiceModels.${label} apiKey must be a string (empty string clears it)`);
     }
-    out.apiKey = patch.apiKey;
+    const apiKey = patch.apiKey.trim();
+    if (apiKey.length > 2000) {
+      throw new CatalogWriteError('INVALID', `voiceModels.${label} apiKey must be at most 2000 characters`);
+    }
+    out.apiKey = apiKey;
   }
   if (patch.params !== undefined) {
     if (asRecord(patch.params) === undefined) {
       throw new CatalogWriteError('INVALID', `voiceModels.${label} params must be an object`);
     }
-    const sanitized = sanitizeRequestParams(patch.params);
+    const sanitized = sanitizeRequestParams(patch.params, VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS);
     if (sanitized.problems.length > 0) {
       throw new CatalogWriteError('INVALID', `voiceModels.${label} ${sanitized.problems.join('; ')}`);
     }
-    out.params = Object.keys(sanitized.params).length > 0 ? sanitized.params : undefined; // 空对象=删键归默认
+    out.params = sanitized.params;
   }
   return out;
 }
 
-/** 逐键落 patch（update 路径共用）：mode='stream' 删键归缺省语义（absent=stream，文件最小化） */
+/** 逐键落 patch（update 路径共用）：mode='stream' 删键归缺省语义（absent=stream，文件最小化）；
+ *  params 空对象=删键归默认（清空既有参数） */
 function applyPatchFields(target: Record<string, unknown>, norm: ReturnType<typeof normalizePatchFields>): void {
   if (norm.baseUrl !== undefined) target['baseUrl'] = norm.baseUrl;
   if (norm.model !== undefined) target['model'] = norm.model;
@@ -137,7 +142,10 @@ function applyPatchFields(target: Record<string, unknown>, norm: ReturnType<type
     if (norm.enabled) delete target['enabled'];
     else target['enabled'] = false;
   }
-  if (norm.params !== undefined) target['params'] = norm.params;
+  if (norm.params !== undefined) {
+    if (Object.keys(norm.params).length === 0) delete target['params'];
+    else target['params'] = norm.params;
+  }
   if (norm.apiKey !== undefined) {
     if (norm.apiKey === '') delete target['apiKey'];
     else target['apiKey'] = norm.apiKey;

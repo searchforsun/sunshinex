@@ -16,3 +16,9 @@ export const VOICE_STREAM_PATH = '/voice-stream';
 
 /** PCM16 单声道采样率（realtime pcm16 原生 24k；GUI 侧把麦克风流重采样到此率再分片上行） */
 export const VOICE_STREAM_SAMPLE_RATE = 24_000;
+
+/** daemon 上游连接超时（握手+open）；GUI 等待 ready 的守护须大于此值（共享单点防两侧漂移） */
+export const VOICE_STREAM_CONNECT_TIMEOUT_MS = 10_000;
+
+/** GUI 等待 ready 的守护上限（daemon 连接超时后仍会回 error 帧，余量 2s） */
+export const VOICE_STREAM_READY_TIMEOUT_MS = VOICE_STREAM_CONNECT_TIMEOUT_MS + 2_000;

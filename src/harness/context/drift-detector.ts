@@ -83,7 +83,7 @@ export class DriftDetector {
     }
     const ids = skillSig(this.deps.configRoot ?? this.deps.root);
     if (ids !== this.skillsBaseline) {
-      out.push(...sigDiffNotices('[skills]', this.skillsBaseline, ids, 'load with the skill tool', disabledSkillIds(this.deps.root)));
+      out.push(...sigDiffNotices('[skills]', this.skillsBaseline, ids, 'load with the skill tool', disabledSkillIds(this.deps.configRoot ?? this.deps.root)));
       this.skillsBaseline = ids;
     }
     const agents = agentSig(this.deps.configRoot ?? this.deps.root);

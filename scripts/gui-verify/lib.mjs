@@ -15,21 +15,32 @@ export const AUDIT = process.env.GUI_VERIFY_AUDIT_DIR ?? path.join(REPO, '.audit
 export const REGISTRY = path.join(AUDIT, 'instance.json');
 
 const BROWSER_CANDIDATES = [
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  ...(process.env.GUI_VERIFY_BROWSER ? [process.env.GUI_VERIFY_BROWSER] : []),
+  ...(process.platform === 'win32'
+    ? [
+        'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+        'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+        'C:/Program Files/Google/Chrome/Application/chrome.exe',
+        'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+      ]
+    : process.platform === 'darwin'
+      ? [
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+        ]
+      : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge']),
 ];
 
 export function findBrowserExecutable() {
-  return BROWSER_CANDIDATES.find((p) => fs.existsSync(p));
+  return BROWSER_CANDIDATES.find((p) => p && fs.existsSync(p));
 }
 
 export function readRegistry() {
   try {
     return JSON.parse(fs.readFileSync(REGISTRY, 'utf8'));
-  } catch {
-    return null;
+  } catch (e) {
+    if (e && e.code === 'ENOENT') return null;
+    throw new Error(`instance.json 不可读/损坏（${REGISTRY}）：${e instanceof Error ? e.message : String(e)}——手工清理登记进程后删除该档重试`);
   }
 }
 
@@ -173,29 +184,21 @@ function parsePort(child, logFile, timeoutMs = 30_000) {
   });
 }
 
-/** 起 daemon（全数据面隔离+家目录钉扎+--port 0 直传+输出落 daemon.log+detached 脱离控制台组）；返回子进程与回执端口 promise。
- *  数据面隔离（评审 fix 1/5 裁定全组注入）：DATA_DIR（会话域+daemon 状态档+retention state）+ PROJECTS_DIR +
- *  SUNX_DIR（群组容器随其 -groups 派生）+ CHANNELS_DIR——retention 清扫扫描域（projects 全 slug+sunx+channels
- *  三域并扫）由此全假档化；ARCHIVE_RETENTION_DAYS=0 双保险（resolveRetentionDays('0')=0 在扫描前短路的
- *  软禁闸——真实归档会话 30 天删除风险根除）。
- *  家目录钉扎（评审 fix 2/5 裁定，取代 fix 1/5 对 GUI 态面的「记录式接受」）：HOME/USERPROFILE 恒指
- *  <AUDIT>/home——settingsPathOf('global')=userConfigDir()/settings.json，而 userConfigDir() 读序=
- *  SUNSHINEX_USER_CONFIG_DIR env 缝最前、HOME 派生垫底（config/env.ts，2026-12-17 backlog B1 落地）：
- *  缝存在故 launchDaemon 以下显式 delete 中和继承，runner shell 携该变量时钉扎治理如旧——测试条目/
- *  伪 apiKey 永不触真实 ~/.sunshinex/settings.json；副产=验证会话不装配真实凭据/MCP/插件。先例=产品
- *  自有测试姿态全绿在案：scripts/test-env.cjs（全量门 HOME 钉+同款缝中和）、gui/src/
- *  e2e.test.ts:288-296（双钉 HOME/USERPROFILE，注释即 app-state 理由）、daemon.test.ts:942
- *  （withSettingsDaemon 同口径）。USERPROFILE 同钉：homeDir() 只读 HOME（Windows Node os.homedir() 优先
- *  USERPROFILE），git-for-windows/ssh 等子进程读 USERPROFILE——双钉防半改道。数据面四注入保留（纵深）。
- *  凭据 env 槽剥除（Task3 fix I1+终审 I2）：HOME 钉扎令 settings cfg 恒空后，process.env 直兜底（model/adapter.ts
- *  SUNSHINEX_API_KEY/BASE_URL/MODEL 三槽 + config/env.ts EMBEDDING_* 同族回退 + websearch BING_API_KEY）
- *  成唯一凭据源——有钥 runner 上验证会话发真实 API 调用（花真 token）且 send-error 断言面失形；七槽全剥
- *  后适配器报 not configured=确定可见错误。 */
+/** 起 daemon（全数据面隔离+家目录钉扎+--port 0 直传+输出落 daemon.log+detached 脱离控制台组）；
+ *  隔离边界：数据四目录（data/projects/sunx/channels）全假档化 + ARCHIVE_RETENTION_DAYS=0 短路清扫；
+ *  HOME/USERPROFILE 钉 <AUDIT>/home 且中和 SUNSHINEX_USER_CONFIG_DIR 继承缝；凭据 env 槽整组剥除；
+ *  项目层 <REPO>/.sunshinex/settings.json 在场即拒起（cwd 装载链会绕过 HOME 钉扎）。 */
+const CREDENTIAL_ENV_KEYS = [
+  'SUNSHINEX_API_KEY',
+  'SUNSHINEX_BASE_URL',
+  'SUNSHINEX_MODEL',
+  'SUNSHINEX_EMBEDDING_API_KEY',
+  'SUNSHINEX_EMBEDDING_BASE_URL',
+  'SUNSHINEX_EMBEDDING_MODEL',
+  'SUNSHINEX_BING_API_KEY',
+];
+
 export async function launchDaemon(dataDir) {
-  // 项目层 settings 预检（final review I1）：daemon 以 cwd=仓库根起，CLI 装载链 loadSettingsChain(process.cwd())
-  // 读 <REPO>/.sunshinex/settings.json（项目层，gitignored、可含真实 providers/apiKey），其值按
-  // 「已导出环境变量 > 项目 settings > 全局 settings」在父 env 剥除之后重新武装槽位——HOME 钉扎与凭据
-  // 剥离双双被绕。在场即拒起（fail-fast 于任何 spawn 之前），移走或临时改名后重试。
   const repoSettings = path.join(REPO, '.sunshinex', 'settings.json');
   if (fs.existsSync(repoSettings)) {
     throw new Error(`仓库项目层 settings.json 在场（可含真实 providers）——gui-verify 拒绝在该仓起验证会话；移走或临时改名后重试（${repoSettings}）`);
@@ -215,21 +218,10 @@ export async function launchDaemon(dataDir) {
     SUNSHINEX_CHANNELS_DIR: path.join(AUDIT, 'channels'),
     SUNSHINEX_ARCHIVE_RETENTION_DAYS: '0',
   };
-  // 凭据槽剥除（七槽）：模型三槽（API_KEY/BASE_URL/MODEL）+ embedding 同族三槽（EMBEDDING_API_KEY/
-  // EMBEDDING_BASE_URL/EMBEDDING_MODEL，config/env.ts 回退同名主键故一并剥）+ SUNSHINEX_BING_API_KEY
-  // （harness/tools/websearch.ts 直读，休眠至模型轮触发 websearch）——全仓 env 直读凭据面仅此七槽
-  // （channels secret 已退役改 cfg 承载），验证会话不装配真实凭据
-  for (const k of ['SUNSHINEX_API_KEY', 'SUNSHINEX_BASE_URL', 'SUNSHINEX_MODEL', 'SUNSHINEX_EMBEDDING_API_KEY', 'SUNSHINEX_EMBEDDING_BASE_URL', 'SUNSHINEX_EMBEDDING_MODEL', 'SUNSHINEX_BING_API_KEY']) delete env[k];
-  // userConfigDir 覆盖槽中和（遗留终审 I1）：config/env.ts userConfigDir() 读序=本缝最前、HOME 派生
-  // 垫底——runner shell 携 SUNSHINEX_USER_CONFIG_DIR 时整个配置面（settings.json/mcp.json/plugins/
-  // 全局 skills/teams/agents/prompts 根）静默绕过钉扎 home，banner 所证隔离失效；删槽即钉扎重归治理
+  for (const k of CREDENTIAL_ENV_KEYS) delete env[k];
   delete env.SUNSHINEX_USER_CONFIG_DIR;
-  // websearch 两槽注入记录（B7）：SUNSHINEX_WEBSEARCH_ENDPOINT / SUNSHINEX_BING_API_KEY 是 runner
-  // 主动注入面（非意外继承），进不进验证会话均系此处显式裁定——前者不在剥除名单（非凭据，仅重定向
-  // 搜索流量且 network guard 判界随之，runner 可注入本地 mock）；后者在七槽剥除名单内（凭据，休眠至
-  // websearch 工具被真回合触发，防有钥 runner 烧真实搜索配额）
-  // 隔离横幅（父进程侧落日志）：daemon.log 即审计面可回查的注入证据（retention days=0 与 HOME 钉证明法）
-  fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS} credentialEnvSlots=stripped(7) userConfigDirOverride=neutralized\n`);
+  // SUNSHINEX_WEBSEARCH_ENDPOINT 属 runner 主动注入面（非凭据，重定向搜索流量），BING_API_KEY 已在剥除名单
+  fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS} credentialEnvSlots=stripped(${CREDENTIAL_ENV_KEYS.length}) userConfigDirOverride=neutralized\n`);
   // --port 0 直传（serve CLI 恢复临时端口形态后规避层退场）：listen(0) 内核派位，回执恒报实际
   // 监听端口——parsePort 照旧从 daemon.log listening 行解析真实值
   const child = spawn(process.execPath, [path.join(REPO, 'dist', 'cli', 'index.js'), 'serve', '--port', '0'], {

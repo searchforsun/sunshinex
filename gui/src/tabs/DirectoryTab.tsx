@@ -186,11 +186,14 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
    *  失败保旧内容零声张(错误态展示归 fetchLayer/手动刷新管,本面下轮信号差自然再试)。
    *  dir='' 即 root 层同径。服务端 tree 列举直读盘(readdirSync 无缓存),回包即实态 */
   const refetchLayer = useCallback(
-    (dir: string): void => {
+    (dir: string): Promise<boolean> => {
       const req = dev === 'local' ? conn.treeByRoot('', dir) : conn.tree(sessionId, dir);
-      void req.then(
-        (r) => setNode(dir, { status: 'loaded', entries: r.entries, truncated: r.truncated === true }),
-        () => {},
+      return req.then(
+        (r) => {
+          setNode(dir, { status: 'loaded', entries: r.entries, truncated: r.truncated === true });
+          return true;
+        },
+        () => false,
       );
     },
     [conn, sessionId, dev, setNode],
@@ -213,9 +216,14 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
     changesSigRef.current = sig;
     if (prev === null || prev === sig) return;
     gitRefresh();
+    const targets: string[] = [];
     for (const [dir, st] of nodes) {
-      if (st.status === 'loaded') refetchLayer(dir);
+      if (st.status === 'loaded') targets.push(dir);
     }
+    void Promise.all(targets.map((dir) => refetchLayer(dir))).then((results) => {
+      // 任一层静默重拉失败：回滚信号基线，下一轮轮询同信号可重试（不把失败吞成永久陈旧树）
+      if (results.includes(false) && changesSigRef.current === sig) changesSigRef.current = prev;
+    });
   }, [liveChanges, gitRefresh, nodes, refetchLayer]);
 
   /** mount/会话切换拉 root:整体重置(层缓存+展开集+过滤)再拉新会话 root;设备切换同款重置 */
