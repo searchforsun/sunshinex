@@ -99,7 +99,7 @@ import { isRemoteRoot, parseRemoteRoot } from '../config/root-scheme';
 import { setRemoteChannelEnsureResolver, setRemoteChannelResolver } from './remote-route';
 
 export { LOOPBACK_HOST } from './daemon-wire';
-// 壳装配序依赖(2026-10-23):桌面壳在 buildModel 前须跑 settings 链(全局 env 块=API key、
+// 壳装配序依赖:桌面壳在 buildModel 前须跑 settings 链(全局 env 块=API key、
 // projectsDir、language)——CLI serve 同序先例 cli/index.ts;不导出则壳侧模型适配器构造期读空 env
 export { loadSettingsChain } from '../config/settings';
 export type { ApprovalFrame, AskFrame, ResetFrame, ConfigChangedFrame, ExposeFrame, DaemonFrame } from './daemon-wire';
@@ -113,7 +113,7 @@ interface GuiDaemonOpts {
   staticRoot?: string;
   /** providers 装载根（与 assembleGuiModel 装配期同一根；配置热重载按它重读清单）——缺省 process.cwd() */
   providerRoot?: string;
-  /** 定时任务档路径（终审 finding 7）：缺省 schedulesFile()（SUNSHINEX_DATA_DIR / ~/.sunshinex）。
+  /** 定时任务档路径：缺省 schedulesFile()（SUNSHINEX_DATA_DIR / ~/.sunshinex）。
    *  测试可注入临时文件，避免裸跑时读/补跑真实用户的 schedules.json */
   schedulesFile?: string;
   /** 通道 bindings 档路径（channels Task 8）：缺省 channelsBindingsFile()（SUNSHINEX_DATA_DIR /
@@ -162,7 +162,7 @@ export interface WorkspaceRow {
   slug: string;
   mtime: number;
   sessionCount: number;
-  /** 注册目录创建时刻(birthtimeMs;2026-10-31 项目排序「创建时间」维度;旧档/平台不支持=可缺省) */
+  /** 注册目录创建时刻(birthtimeMs;项目排序「创建时间」维度;旧档/平台不支持=可缺省) */
   createdAt?: number;
   /** 工作区形态(Task 7,spec §3):root 谓词推导——`ssh://` 形态=remote;本地=local;无档历史行
    *  (root 缺省,不可 attach)本字段缺省不参与形态分组。可选字段=响应形状向后兼容(旧 GUI 忽略) */
@@ -171,10 +171,10 @@ export interface WorkspaceRow {
    *  ——降级可见,GUI 侧按 hostName 空串自行渲染「主机已删」占位) */
   hostId?: string;
   hostName?: string;
-  /** 项目显示名别名(2026-12-06 项目选择器 rename 面,纯显示层):workspace.json name 键透出——
+  /** 项目显示名别名(项目选择器 rename 面,纯显示层):workspace.json name 键透出——
    *  缺省=无别名(GUI 回退 basename 显示);slug/root/路径/数据档全不动 */
   name?: string;
-  /** 移除(隐藏)标记(2026-12-08 用户裁定「移除项目不影响项目选择下拉框」):行在隐藏档→true;
+  /** 移除(隐藏)标记(「移除项目不影响项目选择下拉框」):行在隐藏档→true;
    *  侧栏项目组渲染层滤除,下拉/选择器照常可见(服务端不再滤除) */
   hidden?: boolean;
 }
@@ -199,12 +199,12 @@ interface Route {
   run: (req: http.IncomingMessage, res: http.ServerResponse, params: Record<string, string>) => Promise<void>;
 }
 
-/** 多源多模型装配单点（2026-10-23 桌面「默认模型/无法选模型」根因修复）：settings providers 键
+/** 多源多模型装配单点（桌面「默认模型/无法选模型」根因修复）：settings providers 键
  *  展开为 ModelSwitcher——CLI serve 与桌面壳共用本工厂。同束结构性排除跨束 instanceof 坑：
  *  壳形态 GuiDaemon 在 daemon.cjs、buildModel 在 runtime.cjs,两束各有一份 ModelSwitcher 类,
  *  壳侧 `new (外部目录 ModelSwitcher)` 过不了 daemon 束的 `instanceof ModelSwitcher` 注入闸
  *  （modelSwitcher 恒 null → /model 恒 {choices:[]}）;工厂与本文件同类 → instanceof 恒真。
- *  2026-10-28 spec §15 散键退役裁定：explicitDefault 档退役——providers 列表唯一事实源,
+ *  spec §15 散键退役裁定：explicitDefault 档退役——providers 列表唯一事实源,
  *  choices 非空恒切首个源模型 choices[0]（默认模型 = 第一个 provider 的第一个 model）,
  *  SUNSHINEX_MODEL env 只喂 default 内芯（无 providers 的单模型形态,buildModel env 读取保留）;
  *  effort 缺省随装配注入各源内芯;providers warnings 原样透出（调用方 i18n 打印）。 */
@@ -235,7 +235,7 @@ export function assembleGuiModel(
  * 广播全部连接 + 各会话 512 环形缓冲，连接建立即补发全部会话缓冲（会话序 s1..sN，各内缓冲序——
  * T1 裁定：全部会话，客户端按 sessionId 过滤）；升级同走 Bearer 头鉴权。
  */
-/** 挂起 pid 进程盐（2026-11-28 十一轮「双发 ask 只出一张卡」；2026-12-08 统一随机单点 randomUuid）：
+/** 挂起 pid 进程盐（「双发 ask 只出一张卡」；统一随机单点 randomUuid）：
  *  pid 跨重启不撞号——GUI 挂起帧按 pid 幂等去重,裸序号重启从头编会被旧代次残留误判为重发丢弃 */
 const pidSalt = randomUuid();
 
@@ -264,12 +264,12 @@ export class GuiDaemon {
    *  纯进程内序号重启归零即撞上新进程的活 pty(连错壳)、落盘回放档也被同号覆盖 */
   private readonly ptyManager = new PtyManager();
   private ptySeq = 0;
-  private readonly ptyBoot = randomUuid(); // 统一随机单点(2026-12-08):旧 3 字节 hex 退役,pty-<boot>-<n> 模板不变
+  private readonly ptyBoot = randomUuid(); // 统一随机单点:旧 3 字节 hex 退役,pty-<boot>-<n> 模板不变
   /** 回放周期落盘(5s,只写有变化的条目):落盘原只在 teardown 尾段——壳关闭有界等待 5s 常截断,
    *  强杀/崩溃则全丢,重启后终端回不到原屏。lastSaved 记每条上次落盘文本,未变不写 */
   private ptyPersistTimer: ReturnType<typeof setInterval> | undefined;
   private readonly ptyLastSaved = new Map<string, string>();
-  /** WS 传输域 hub（daemon-ws 单点，2026-10-27 技术债轮 D31 骨架域续批外提）：连接生命周期/
+  /** WS 传输域 hub（daemon-ws 单点）：连接生命周期/
    *  batch 合帧窗/保活心跳/pty 专用连接/泵广播面,传输状态归 hub 私有;teardown 步 1 经 hub.close */
   private readonly wsHub = new WsHub({
     sessions: this.sessions,
@@ -278,7 +278,7 @@ export class GuiDaemon {
     // 隧道 WS 升级 cookie 校验（Task 4）：闭包读内存 token（鉴权热路径零文件 IO）——语义与
     // authorizeHttp 隧道分支同源（cookieTokenOf 单点解析 + verifyExposeToken 恒时验证）
     exposeVerify: (ck) => this.exposeToken !== undefined && ck !== undefined && verifyExposeToken(ck, this.exposeToken),
-    // 单消费槽校验（反馈轮 2026-11-29）：闭包读内存槽位——consumer 在场且与槽位相等；槽位 undefined
+    // 单消费槽校验：闭包读内存槽位——consumer 在场且与槽位相等；槽位 undefined
     // （尚无 exchange/已被 expire 清）= 一切隧道升级拒（与 authorizeHttp 隧道分支同源）
     exposeConsumerOk: (consumer) => consumer !== undefined && this.exposeConsumer !== undefined && consumer === this.exposeConsumer,
     // 消费端 WS 接入/退场真值广播（D119 批3）：phoneConnected 字段语义=「有消费端身份且 WS 存活」
@@ -296,25 +296,25 @@ export class GuiDaemon {
   private builtinFacade: { facade: import('./cdp-facade').BuiltinFacade; ws: string } | undefined;
   private builtinMetaTimer: ReturnType<typeof setInterval> | undefined;
   private readonly providerRoot: string;
-  /** 定时任务（2026-11-20）：store/engine/executor 单例；引擎 start/stop 随 daemon 生命周期 */
+  /** 定时任务：store/engine/executor 单例；引擎 start/stop 随 daemon 生命周期 */
   private readonly scheduleStore: ScheduleStore;
   private readonly scheduleExecutor: ScheduleExecutor;
   private readonly scheduleEngine: ScheduleEngine;
-  /** 对等消息发送限流闸（2026-12-07 用户裁定）：daemon 单实例（键=发送方 journalId 滑动窗） */
+  /** 对等消息发送限流闸：daemon 单实例（键=发送方 journalId 滑动窗） */
   private readonly peerRateGuard: RateGuard;
-  /** 通道引擎（2026-11-21 channels Task 8）：router/projector/适配器装配单点，start/stop 随 daemon
+  /** 通道引擎（channels Task 8）：router/projector/适配器装配单点，start/stop 随 daemon
    *  生命周期；public readonly 供测试（mockAdapter 注入面）与后续 handlers（GET /channels/* 端点）消费 */
   readonly channelsEngine: ChannelsEngine;
   /** 通道 bindings 运行时档（channels Task 8）：engine 持引用读写（router 绑定三态/projector 反解），
    *  daemon 只管档路径注入与生命周期 */
   private readonly channelsBindings: ChannelsBindingsStore;
-  /** 归档保留期清扫器（2026-11-21）：start 布防/teardown 摘除；undefined=未布防（直构 daemon 未 start 的测试面可缺） */
+  /** 归档保留期清扫器：start 布防/teardown 摘除；undefined=未布防（直构 daemon 未 start 的测试面可缺） */
   private retentionSweeper: RetentionSweeper | undefined;
   /** expose token 内存持有（Task 3 隧道强制鉴权）：ctor 从 expose-state.json 读入一次——鉴权热路径
    *  零文件 IO；undefined=未启用过（本机免鉴权语义不变，但隧道流量仍 401——判别钉）。写入面同步
    *  （ExposeManager 挂接 enable/refresh 回写本字段）为 Task 4 面，本任务以 reloadExposeState 热载 */
   private exposeToken: string | undefined;
-  /** 隧道单消费槽（反馈轮 2026-11-29）：当前消费端 id（/auth/exchange 成功即接管槽位）。内存单槽
+  /** 隧道单消费槽：当前消费端 id（/auth/exchange 成功即接管槽位）。内存单槽
    *  不持久——enable 重生/disable/token 轮换一律经 expireExposeConsumers 清槽踢线，所有消费端须持
    *  新链接重新 exchange（「打开的地方要唯一，一个链接同时只允许一个消费端」）；daemon 重启自然清零
    *  （内存字段） */
@@ -360,7 +360,7 @@ export class GuiDaemon {
     this.remoteHosts = hosts;
     this.remotePool = opts.remotePool ?? new ConnectionPool(
       hosts!, // 真池分支(缺 opts.remotePool)此刻档案必已建——上行的 undefined 分支只在假池时触达
-      // bundleDir 透传(2026-12-07 安装包实测「安装根 dist-remote 缺失」):缺省**不落
+      // bundleDir 透传(「安装根 dist-remote 缺失」实测):缺省**不落
       // CWD 兜底**——显式值会整体旁路 launcher 候选链(模块锚/resources 平铺/resourcesPath/
       // CWD 四候选),打包应用 CWD 恒=安装目录 → 恒指安装根(重装即清)→ 恒报缺失;undefined 时
       // 由 launcher.ts 候选链自决(链尾自带 CWD 兜底),opts.remoteBundleDir 仅测试/显式覆盖用。
@@ -370,7 +370,7 @@ export class GuiDaemon {
         onHostEvent: () => this.broadcastFrame({ kind: 'config-changed', resource: 'remote-hosts', scope: 'global', root: null }),
       },
     );
-    // 启动自动重连(2026-12-07 用户裁定「重启时自动触发重连,不要等报错」):daemon 起池即对全部
+    // 启动自动重连(「重启时自动触发重连,不要等报错」):daemon 起池即对全部
     // enabled 主机 fire-and-forget ensure——状态点随连接落定自翻(ready 绿/error 红带最近错误),
     // 会话/工具链首用即热通道;失败不阻塞启动(dot 呈 ⨯,hover 见原因)。仅自建真池生效(测试注入
     // 假池不触发,refs 记账面零扰动);无 ensure 静默跳过
@@ -389,7 +389,7 @@ export class GuiDaemon {
         return undefined;
       }
     });
-    // 读面按需建连（2026-12-10 用户实测「一重启远程文件都不可达，切换会话才显示」）：读面
+    // 读面按需建连（「一重启远程文件都不可达，切换会话才显示」）：读面
     // （file/tree）等 ensure 落成——启动自动重连在飞时直接并流，未起则按需重连，连接生效即
     // 首帧返回内容。ensure 的一次性引用即刻归还（生产 idleCloseMs=0
     // 常连，零副作用；保证测试小闲置窗语义不被读面污染）
@@ -411,7 +411,7 @@ export class GuiDaemon {
     // v1 仅本地(pty-handlers 400 拒),本工厂只服务会话维终端页签
     this.ptyManager.setRemotePtyFactory(async (cwd, dims) => {
       const { hostId, path: remotePath } = parseRemoteRoot(cwd);
-      // 惰性重连(2026-12-07 用户裁定「断连不拦,远程面提示」):ready 通道优先,未连走 ensure
+      // 惰性重连(「断连不拦,远程面提示」):ready 通道优先,未连走 ensure
       // 按需重连(启动自动重连漏掉/中途断开的场景);真不可达=归一化连接错误透出
       const ch = this.remotePool.channelIfReady(hostId) ?? (this.remotePool.ensure !== undefined
         ? await this.remotePool.ensure(hostId)
@@ -429,12 +429,12 @@ export class GuiDaemon {
     // 这里会读真实用户档，且 start() 对逾期任务补跑（真模型、真会话）——裸跑必须
     // `--require scripts/test-env.cjs`（批量走测试 runner 已自动注入），或用 opts.schedulesFile 注入临时档。
     this.scheduleStore = new ScheduleStore(opts.schedulesFile ?? schedulesFile());
-    // 对等消息发送限流闸（2026-12-07 用户裁定「成员互发要加上限流和循环检测」+「限流后,可以发送
+    // 对等消息发送限流闸（「成员互发要加上限流和循环检测」+「限流后,可以发送
     // 给用户或者群主」）：daemon 单实例跨会话聚合（键=发送方 journalId），缺省 60s/5 条；仅拦实例间
     // 互发——群主房间通道（grp_）与用户会话回复是止损汇报面，恒不限流
     this.peerRateGuard = new RateGuard();
     this.scheduleExecutor = new ScheduleExecutor({
-      // 通道绑定会话复用（2026-11-25 用户裁定②「定时/唤醒落最新会话,sunx 只有一个活的」）：
+      // 通道绑定会话复用（「定时/唤醒落最新会话,sunx 只有一个活的」）：
       // 同根+通道绑定+在座的会话即触发目标（闲=新轮,忙=排队）——不另建席
       reuseChannelSession: (root) => {
         for (const [, sess] of this.sessions.entries()) {
@@ -444,7 +444,7 @@ export class GuiDaemon {
         }
         return undefined;
       },
-      // SUNX 目标（2026-11-21 用户裁定「指令落点三种」）：在座即返；离座按 journal 复活
+      // SUNX 目标（「指令落点三种」）：在座即返；离座按 journal 复活
       // （activate:false——定时执行不抢用户当前页）
       sunxTargetSession: (journalId) => {
         const live = this.runtimeByJournal(journalId);
@@ -467,7 +467,7 @@ export class GuiDaemon {
         if (jid === undefined) return undefined;
         // 离座 journal 寻址：缺省形态（cfg.root='auto'）落通道容器,容器扫描即中；固定 root 通道
         // （cfg.root≠'auto'）或绑定工作区切换（rootOverride）的会话档在配置 root 的 data 下——
-        // 容器扫描不覆盖,此处兜底直查（2026-11-28 定时派发复活链补齐,与归档三扫同纪律）
+        // 容器扫描不覆盖,此处兜底直查（与归档三扫同纪律）
         let dataDir = findChannelsJournalOwner(jid);
         if (dataDir === undefined) {
           const dd = binding.rootOverride !== undefined && binding.rootOverride !== ''
@@ -479,7 +479,7 @@ export class GuiDaemon {
         }
         if (dataDir === undefined) return undefined;
         try {
-          // 壳显式领养聊天域 dataDir（2026-12-08 通道域落档缝同拍）：不再依赖 root 归约
+          // 壳显式领养聊天域 dataDir：不再依赖 root 归约
           // （resolveDataDir(域目录) 在测试环境被 SUNSHINEX_DATA_DIR 覆盖短路,生产虽两态同归,
           // 显式缝与 router 落档缝同纪律零歧义）。壳根=域目录,attach 读 meta.root 后自动回挂
           // 项目真根（rehomeRoot 既有链,档案在盘即重挂）——定时执行 cwd 与出生通道一致
@@ -491,7 +491,7 @@ export class GuiDaemon {
             this.releaseSession(created.value.sessionId);
             return undefined;
           }
-          // 绑定迁座（2026-11-28 用户裁定「定时任务派发的会话任务不要被过滤,要正常显示到通道中」
+          // 绑定迁座（「定时任务派发的会话任务不要被过滤,要正常显示到通道中」
           // 根修）：离座复活=新运行时 id,绑定档仍指已死旧座——通道投影器 boundTargets 按
           // binding.sessionId 反查投递目标,不迁座则定时轮全部帧（正文/终态/审批/提问投影）找不到
           // 目标被静默丢弃,飞书零输出。IM 入站路径早有同款迁座（router upsertBinding）,定时复活
@@ -502,7 +502,7 @@ export class GuiDaemon {
           return undefined;
         }
       },
-      // 项目指定会话目标（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：在座直接用；
+      // 项目指定会话目标（「项目会话添加指定会话的定时任务」）：在座直接用；
       // 离座按 root 建席+attach 复活（attachSessionIn 会设 GUI active——存旧值还原，不抢当前页）
       projectTargetSession: (root, journalId) => {
         const live = this.runtimeByJournal(journalId);
@@ -540,7 +540,7 @@ export class GuiDaemon {
     this.channelsBindings = new ChannelsBindingsStore(opts.channelsBindingsFile ?? channelsBindingsFile());
     const channelsConfigs = opts.channelsConfigs;
     this.channelsEngine = new ChannelsEngine({
-      // 会话 IO 八面注入（channels Task 8 + 终审修复波 F1 第 8 面）：前五面对齐 lifecycleIo 既有单点
+      // 会话 IO 八面注入（channels Task 8）：前五面对齐 lifecycleIo 既有单点
       // （attach 双参同款写法）；onFrame=进程内订阅 seam（broadcastFrame 旁挂）；resolveApproval=审批
       // 回执单点翻译——daemon 既有回执是 ApprovalDecision（'allow'|'always'|'deny'）三态（POST
       // /approval/:pid 路由经 sessionHandlers 最终落 resolveApproval），IM 面只产 y/n 语义：
@@ -558,14 +558,14 @@ export class GuiDaemon {
       onFrame: (cb) => this.onFrame(cb),
       resolveApproval: (pid, d) => this.resolveApproval(pid, d.approved ? 'allow' : 'deny'),
       resolveAsk: (pid, answer) => this.resolveAsk(pid, answer),
-      // 旧座让位（2026-11-25 结构性修「只有一个活的」）：绑定切换时同聊天其他在座通道会话暂停
+      // 旧座让位（「只有一个活的」）：绑定切换时同聊天其他在座通道会话暂停
       // （在飞 run 中断、在飞后台任务真取消落终态,旧座留档可回看；记录复制面见下方「只复制
       // 任务记录」单点——任务板/智能体团队本体按 journal 隔离,从不跨会话复制）
       retireOtherChatSessions: (chatId, keepSessionId) => {
         const keep = this.sessions.get(keepSessionId);
         for (const [, sess] of this.sessions.entries()) {
           if (sess.id === keepSessionId || sess.channelMeta?.chatId !== chatId) continue;
-          // 主链正常暂停（2026-11-25 用户裁定「老的会话正常暂停」+「非sunx模式也要活会话隔离」）：
+          // 主链正常暂停（「老的会话正常暂停」+「非sunx模式也要活会话隔离」）：
           // 在飞 run 与 /stop 同链中断（abort 主链）——此后 token/done/终态注记由投影器活会话
           // 门禁静默（无绑定即丢弃），GUI 面照常收尾可回看
           try {
@@ -573,7 +573,7 @@ export class GuiDaemon {
           } catch {
             /* 尽力而为：空跑会话报 no run in progress */
           }
-          // 在飞任务真正取消（2026-11-25 用户裁定「老的会话正常暂停」根修——此前只标账本不
+          // 在飞任务真正取消（同裁定根修——此前只标账本不
           // 真终止,子智能体仍在跑）：stop 闭包=真终止（subagent 中断线 abort/exec 进程 kill）
           // + 终态行 reason manual=「用户主动取消」落旧座账本
           try {
@@ -586,17 +586,17 @@ export class GuiDaemon {
           } catch {
             /* 取消尽力而为：级联收口兜底 */
           }
-          // **不 release**（2026-11-25 用户裁定①「原来的会话报错直接 404」根修）：旧座留在
+          // **不 release**（「原来的会话报错直接 404」根修）：旧座留在
           // 注册表——GUI 开着旧会话的 snapshot/pty/后台任务页照常寻址不 404,转录/记录可回看,
           // GUI 在旧会话派发新任务照常（与 /new「就放着」裁定同款语义）
-          // 任务记录并入新座（2026-11-25 用户裁定「复制任务记录,不复制后台任务板」）:旧座在飞已
+          // 任务记录并入新座（「复制任务记录,不复制后台任务板」）:旧座在飞已
           // 全部收口,并入的全是终态行——task_status 等记录面照常可见旧记录;逐行打 inherited 标,
           // GUI 后台任务页签查询面按标过滤（面板只列本会话自己的任务,不整屏继承旧任务）;
           // **boardDispatch 行过滤不复制**（任务板派发登记,任务板/智能体团队本体 teams/<journal>
           // 按 journal 隔离,从不跨会话复制）
           try {
             const oldLedger = path.join(sess.dataDir, 'tasks', `ledger-${sess.attachedJournalId ?? ''}.jsonl`);
-            // 仅 sunx 模式新座复制记录(2026-11-25 用户裁定「只有 sunx 模式会复制,普通会话只是
+            // 仅 sunx 模式新座复制记录(「只有 sunx 模式会复制,普通会话只是
             // 取消老的任务」);standard 新座=纯取消,记录留旧座
             if (fs.existsSync(oldLedger) && keep !== undefined && keep.sessionKind === 'sunx') {
               const rows: string[] = [];
@@ -626,7 +626,7 @@ export class GuiDaemon {
       // 配置档：测试注入（opts.channelsConfigs）优先——engine.start() 调和时取值；缺省读全局档
       // channels 键（loadChannels 单点，config/channels.ts 全局豁免裁定）
       configs: channelsConfigs !== undefined ? () => channelsConfigs : () => loadChannels().value,
-      // 模型/强度变更广播（2026-11-25 用户裁定「飞书侧更改实时同步 GUI 输入框」）：config-changed
+      // 模型/强度变更广播（「飞书侧更改实时同步 GUI 输入框」）：config-changed
       // settings 帧直发——GUI 模型 pill/强度 chip 随帧重拉实时同步
       notifyConfigChanged: () => this.broadcastFrame({ kind: 'config-changed', resource: 'settings', scope: 'global', root: null }),
     });
@@ -645,7 +645,7 @@ export class GuiDaemon {
    *  才落盘建新档，档 id 同源 newSessionId()；空会话零文件，TUI 惰性先例同构）——首 run 起链持久，
    *  后续 /sessions 列档与 attach 重开（chain 派生转录）可消费。
    */
-  /** 会话生命周期域(session-lifecycle 单点,2026-10-27 技术债轮 D31 骨架域续批外提):
+  /** 会话生命周期域(session-lifecycle 单点):
    *  create/attach 双入口+id 铸造+default 锚定,类状态触点=io 六面 */
   private get lifecycleIo(): SessionLifecycleIo {
     return {
@@ -655,7 +655,7 @@ export class GuiDaemon {
         this.seqCounter += 1;
         return this.seqCounter;
       },
-      // pid 带进程随机盐（2026-11-28 十一轮）：跨 daemon 重启不撞号——GUI 端挂起帧按 pid 幂等去重，
+      // pid 带进程随机盐：跨 daemon 重启不撞号——GUI 端挂起帧按 pid 幂等去重，
       // 裸序号（p1..）重启后从头编号会被旧代次残留误判为重发而丢弃
       mintPid: () => {
         this.pendingSeq += 1;
@@ -668,10 +668,10 @@ export class GuiDaemon {
       watchProject: (root) => this.watchProjectRoot(root),
       unwatchProject: (root) => this.unwatchProjectRoot(root),
       scheduleCreate: this.scheduleCreateSeam,
-      // 落点解析（2026-11-21 用户裁定「SUNX/通道能够自己创建定时任务」）：sunx 实例=发本实例；
+      // 落点解析（「SUNX/通道能够自己创建定时任务」）：sunx 实例=发本实例；
       // 通道绑定会话=发本绑定聊天（含平台快照供 GUI 图标）；普通会话=undefined 即 project
       scheduleTargetFor: (sessionId) => {
-        // 身份形态（2026-12-07 用户确认设计）：只回「我是谁」，落点由工具 target 参数决定——
+        // 身份形态：只回「我是谁」，落点由工具 target 参数决定——
         // sunx/通道恒发自己；project 缺省每次新建，显式 target:'self' 才发当前会话
         const sess = this.sessions.get(sessionId);
         if (sess === undefined) return undefined;
@@ -708,12 +708,12 @@ export class GuiDaemon {
         if (title === '') title = readSessionMeta(sess.dataDir, jid).title ?? '';
         return { kind: 'project', journalId: jid, ...(title !== '' ? { label: title } : {}) };
       },
-      // send_channel_message 接缝(spec §6;2026-11-23 用户裁定「补上 send_channel_message」):
+      // send_channel_message 接缝(spec §6;「补上 send_channel_message」):
       // 按 sessionId 产出通道推送出口——引擎绑定反查投递(未绑定=false,工具报 not_bound)
       channelSendFor: (sessionId) => ({
         send: async (text: string) => this.channelsEngine.sendToSessionChat(sessionId, text),
       }),
-      // 跨 Sunx 对等消息接缝（2026-11-26 用户裁定「两个工具实现 sunx 之间的聊天」；「只投活实例」）:
+      // 跨 Sunx 对等消息接缝（「两个工具实现 sunx 之间的聊天」；「只投活实例」）:
       // 按 sessionId 产出枚举/投递出口——daemon 会话表（活实例判据）+ sunx 域容器（名称/品行/活动）
       sunxPeersFor: (sessionId) => ({
         list: async () => listSunxPeers(this.sessions, sessionId),
@@ -721,13 +721,13 @@ export class GuiDaemon {
           deliverSunxPeerMessage(this.sessions, sessionId, to, text, {
             // 未在座实例投递=先 attach 开座（与点侧栏 SUNX 行同一重开链）
             ensureLive: (jid) => this.attachSunxRuntime(jid, { activate: false }).ok,
-            // 发送方滑动窗限流（2026-12-07 用户裁定）——超窗错误模型面可读
+            // 发送方滑动窗限流——超窗错误模型面可读
             rateGuard: this.peerRateGuard,
-            // realtime=true 透传（2026-12-07 用户裁定）：目标忙/有排队强制阻断，回执带排队元数据
+            // realtime=true 透传：目标忙/有排队强制阻断，回执带排队元数据
             ...(sendOpts?.realtime !== undefined ? { realtime: sendOpts.realtime } : {}),
           }),
       }),
-      // 定时分派清单接缝（2026-11-25 用户裁定④「定时任务也要在任务状态中显示,显示何时执行」）:
+      // 定时分派清单接缝（「定时任务也要在任务状态中显示,显示何时执行」）:
       // ScheduleEngine root 过滤——启用中/未结束的分派随 task_status 回执附段
       schedulesFor: (root) =>
         this.scheduleEngine
@@ -741,7 +741,7 @@ export class GuiDaemon {
     };
   }
 
-  /** create_scheduled_task 工具出口（2026-11-20）：与 HTTP /schedules 面同一 validateDraft + 同一
+  /** create_scheduled_task 工具出口：与 HTTP /schedules 面同一 validateDraft + 同一
    *  ScheduleEngine.create——自然语言创建与表单创建共用一套校验/落档/布防规则，不另造第二套。
    *  root 缺省已由工具填当前会话根；这里只兜绝对路径/目录存在（executor 每轮按 root 建会话）。 */
   private get scheduleCreateSeam(): ScheduleCreateSeam {
@@ -810,7 +810,7 @@ export class GuiDaemon {
   private releaseSession(id: string): void {
     const session = this.sessions.get(id);
     if (session === undefined) return;
-    // 挂起回填（终审 finding 6：与 session-delete 路径同纪律）：teardown 前先 deny 未决审批/问询，
+    // 挂起回填（与 session-delete 路径同纪律）：teardown 前先 deny 未决审批/问询，
     // 不让回收把挂起 promise 悬空（审批流收到 deny 后自行收束）
     this.denyPendingFor(id);
     void session.teardown().then(
@@ -843,7 +843,7 @@ export class GuiDaemon {
     };
   }
 
-  /** 缓存面 handlers 触点面（2026-11-21 缓存清理 spec §5；send/readJson 复用 daemon 单点，
+  /** 缓存面 handlers 触点面（缓存清理 spec §5；send/readJson 复用 daemon 单点，
    *  status/clear/retentionInfo 供真实现——cache-inventory 单点 + retention state） */
   private get cacheIo(): CacheHandlerIo {
     return {
@@ -963,7 +963,7 @@ export class GuiDaemon {
   async start(opts?: GuiDaemonStartOpts): Promise<GuiDaemonHandle> {
     // token 语义(G10 后裁定):undefined = 免鉴权档(服务恒绑 127.0.0.1,本地工具不设密);显式传入才启用鉴权
     const token = opts?.token;
-    // 出生档启动清扫(2026-10-31「点击运行中会话每次多一个新对话」存量收口):boot 序零在座
+    // 出生档启动清扫(「点击运行中会话每次多一个新对话」存量收口):boot 序零在座
     // 会话,birth-only 档(零实质行)删除无引用可破——历次点击遗留的孤儿「新会话」行就此清零
     try {
       const swept = lifecycle.sweepBirthOnlyJournals();
@@ -972,7 +972,7 @@ export class GuiDaemon {
     } catch {
       /* 清扫失败不阻塞启动(下次 boot 再扫) */
     }
-/** keep-alive 加长窗（2026-11-07 用户实测「置顶 Failed to fetch/卡」根修）：Node 缺省 5s 关空闲连接，
+/** keep-alive 加长窗（「置顶 Failed to fetch/卡」根修）：Node 缺省 5s 关空闲连接，
  *  浏览器连接池旧 socket 上 PUT 不重试直接炸（GET 会自动重试故鲜感）；65s>浏览器池复用窗 */
 const KEEP_ALIVE_TIMEOUT_MS = 65_000;
 /** keep-alive +1s：防 requestTimeout 误杀 65s 内长连接（headersTimeout 须 ≥ keepAliveTimeout） */
@@ -996,7 +996,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // + 写回环抑制/直发钩子 + 变更→config-changed 帧广播（无 seq，broadcastFrame 全连接直发）
     this.watcher.watchGlobal(userConfigDir());
     setOnCatalogWrite((resource, scope, root) => {
-      // 补监听（终审修复波 2026-10-28）：project-scope 写通知到达时该 root 尚未监听（会话打开时
+      // 补监听：project-scope 写通知到达时该 root 尚未监听（会话打开时
       // `.sunshinex` 还不存在——watchProjectRoot 当时静默跳过）则就地补挂，使 `.sunshinex` 后建的
       // 项目也能获得实时帧（首次写本身已产直发帧；补挂保证后续外部编辑走 watcher 同样有帧）。
       // watchProjectRoot 幂等 + 内建 `.sunshinex` 存在性守卫，global 通知 root 恒 null 不入此支。
@@ -1034,7 +1034,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // failed 不击穿启动）
     this.expose.setPort(addr.port);
     this.expose.restore();
-    // 退出兜底收割(2026-11-01「应用停止也要停内置 mcp 服务」belt):teardown 首刀之外,任何优雅
+    // 退出兜底收割(「应用停止也要停内置 mcp 服务」belt):teardown 首刀之外,任何优雅
     // 退出路径(未走 close 的 process.exit/未捕获异常等)也收割——exit 钩子只跑同步码,spawnSync
     // 合法;强杀(TerminateProcess)不触发属物理极限。幂等:二次收割杀已死 pid 无害
     process.once('exit', () => {
@@ -1047,11 +1047,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 通道引擎布防（channels Task 8）：帧订阅先挂 → 配置调和起座（engine.start 内序）——mock/平台
     // 适配器入站自此可达完整会话栈（createSession/submit/steer 同 lifecycleIo 单点）
     this.channelsEngine.start();
-    // sunx 舰队启动即活跃（2026-12-03 用户裁定「应用重启时，所有的sunx都是处于活跃状态」）：
+    // sunx 舰队启动即活跃（「应用重启时，所有的sunx都是处于活跃状态」）：
     // 容器全域后台开座（activate:false 不抢 GUI 当前页）——中断恢复轮/会话内自声明定时唤醒/
     // 群 @ 与对等投递自此免点击自动执行
     this.activateSunxFleet();
-    // 归档保留期清扫器布防（2026-11-21 spec §4）：schedule 引擎之后——错过窗口（≥24h 未扫）即刻
+    // 归档保留期清扫器布防（spec §4）：schedule 引擎之后——错过窗口（≥24h 未扫）即刻
     // 补扫，否则 5 分钟首扫，此后每 24h；在座会话跳过（runtime 表按 attachedJournalId 反查）
     this.retentionSweeper = new RetentionSweeper({
       isKnownSession: (jid) => [...this.sessions.values()].some((s) => s.attachedJournalId === jid),
@@ -1060,7 +1060,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     return { port: addr.port, token, close: () => this.close() };
   }
 
-  /** 存量定时执行会话补标(2026-11-21 用户裁定「定时任务的会话时间左侧显示定时任务图标」)：
+  /** 存量定时执行会话补标(「定时任务的会话时间左侧显示定时任务图标」)：
    *  新执行由 executor 建会话时直接落 scheduled=true；本次升级前已产生的会话从 schedules.json
    *  执行记录（journalId+root）反查 dataDir 补写——否则侧栏旧会话永远没有钟面标。只写已存在的
    *  meta（不凭空造档），单档/整库失败静默（下次 boot 再试，不阻塞启动）。 */
@@ -1105,7 +1105,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     if (this.builtinMetaTimer !== undefined) clearInterval(this.builtinMetaTimer);
     this.builtinFacade?.facade.stop();
     delete process.env.SUNSHINEX_BUILTIN_CDP;
-    // -1) 内置浏览器收割**最先**执行(2026-11-01 实测踩坑:壳侧 close 有界等待仅 5s,teardown 前段
+    // -1) 内置浏览器收割**最先**执行(踩坑:壳侧 close 有界等待仅 5s,teardown 前段
     //     步骤(全会话 abort/WS/HTTP 收口/mcpClose)任一拖住即超时放行退出——排末尾的收割刀没跑到,
     //     孤儿 Chrome 锁死数据目录(用户面「应用关了文件夹删不掉」);收割独立于其它收口步骤且为
     //     同步 spawnSync,置顶后即使后续被有界等待截断也已杀净)
@@ -1182,9 +1182,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     reapBuiltinBrowsersHost([...this.sessions.values()].map((rt) => rt.root));
   }
 
-  /** pty 双锚清杀单点（2026-11-07 收敛——此前 teardown/单会话 delete/side 连带三面四处展开）：
+  /** pty 双锚清杀单点（收敛——此前 teardown/单会话 delete/side 连带三面四处展开）：
    *  每锚先落回放最后一笔（seal 先于 kill，防复活后丢尾段）再 killAllFor（幂等）；owners 传
-   *  runtime id 与 attachedJournalId 双锚（2026-11-01 漏杀根修：建档前 owner=runtime id 不回填，
+   *  runtime id 与 attachedJournalId 双锚（漏杀根修：建档前 owner=runtime id 不回填，
    *  只锚 journalId 会漏），同值去重杀一遍 */
   private sealAndKillPtyFor(...owners: Array<string | undefined>): void {
     for (const owner of new Set(owners.filter((o): o is string => o !== undefined))) {
@@ -1218,13 +1218,13 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/session/:id/submit', auth: true, run: (req, res, p) => this.handleSubmit(req, res, p.id) },
     { method: 'POST', path: '/session/:id/steer', auth: true, run: (req, res, p) => this.handleSteer(req, res, p.id) },
     { method: 'POST', path: '/session/:id/interrupt', auth: true, run: async (_req, res, p) => this.handleInterrupt(res, p.id) },
-    // 队列暂停/恢复（2026-11-23 用户裁定「中断同时暂停队列」）：暂停态轮收束不自动发出,横幅继续钮解除
+    // 队列暂停/恢复（「中断同时暂停队列」）：暂停态轮收束不自动发出,横幅继续钮解除
     { method: 'POST', path: '/session/:id/queue/pause', auth: true, run: async (_req, res, p) => sessionHandlers.handleQueuePause(this.sessionIo, res, p.id) },
     { method: 'POST', path: '/session/:id/queue/resume', auth: true, run: async (_req, res, p) => sessionHandlers.handleQueueResume(this.sessionIo, res, p.id) },
     { method: 'POST', path: '/session/:id/reset', auth: true, run: async (_req, res, p) => this.handleReset(res, p.id) },
     { method: 'GET', path: '/session/:id/snapshot', auth: true, run: async (req, res, p) => this.handleSnapshot(req, res, p.id) },
     { method: 'POST', path: '/session/:id/board/stop', auth: true, run: (req, res, p) => sessionHandlers.handleBoardStop(this.sessionIo, req, res, p.id) },
-    // 2026-10-26 三期 §4.5:按需全量观测(快照分页剥 full 后,工具行展开按 seq 单条拉)
+    // 三期 §4.5:按需全量观测(快照分页剥 full 后,工具行展开按 seq 单条拉)
     { method: 'GET', path: '/session/:id/entry/:seq/observation', auth: true, run: async (_req, res, p) => {
         const session = this.sessionFor(res, p.id);
         if (session === undefined) return;
@@ -1239,26 +1239,26 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/session/:id/tier', auth: true, run: async (req, res, p) => this.handleSessionTierEffort(req, res, p.id, 'tier') },
     { method: 'POST', path: '/session/:id/effort', auth: true, run: async (req, res, p) => this.handleSessionTierEffort(req, res, p.id, 'effort') },
     { method: 'POST', path: '/session/:id/mode', auth: true, run: (req, res, p) => this.handleSessionMode(req, res, p.id) },
-    // sunx 品性编辑（2026-11-15 sunx P1 Task 4）：尾追替代行进链+meta.charterRev 递增；非 sunx 409
+    // sunx 品性编辑（sunx P1 Task 4）：尾追替代行进链+meta.charterRev 递增；非 sunx 409
     { method: 'POST', path: '/session/:id/charter', auth: true, run: (req, res, p) => this.handleSessionCharter(req, res, p.id) },
-    // sunx 品性读面（2026-11-15 sunx P2 Task 7）：GET 当前全文+rev（GUI CharterDialog 预填;只读零建档）
+    // sunx 品性读面（sunx P2 Task 7）：GET 当前全文+rev（GUI CharterDialog 预填;只读零建档）
     { method: 'GET', path: '/session/:id/charter', auth: true, run: async (_req, res, p) => sessionHandlers.handleSessionCharterGet(this.sessionIo, res, p.id) },
     // G14.2xx GUI 面私有态存取(标签页等;CLAUDE.md §13 持久化分层——<slug>/gui/sessions/<id>.json)
     { method: 'GET', path: '/session/:id/gui-state', auth: true, run: async (_req, res, p) => sessionHandlers.handleGuiStateGet(this.sessionIo, res, p.id) },
     { method: 'PUT', path: '/session/:id/gui-state', auth: true, run: async (req, res, p) => sessionHandlers.handleGuiStatePut(this.sessionIo, req, res, p.id) },
     // G14.2xx 应用级指针档(恢复现场入口:刷新后据此重放 lastRoot/lastJournalId 打开链)
-    // 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):通道弹窗缺省档数据源——
+    // 全局模型清单(「可以选择默认的模型和强度」):通道弹窗缺省档数据源——
     // daemon 装配 ModelSwitcher 时出 choices(单模型装配=空列,GUI 回落「跟随全局默认」单选)
     { method: 'GET', path: '/models', auth: true, run: async (_req, res) => this.handleModels(res) },
     { method: 'GET', path: '/app/gui-state', auth: true, run: async (_req, res) => sessionHandlers.handleAppGuiStateGet(this.sessionIo, res) },
     { method: 'PUT', path: '/app/gui-state', auth: true, run: async (req, res) => sessionHandlers.handleAppGuiStatePut(this.sessionIo, req, res) },
-    // 置顶档(2026-10-21 GUI 专属):userConfigDir/gui/pins.json,机器级跨工作区视图偏好
+    // 置顶档(GUI 专属):userConfigDir/gui/pins.json,机器级跨工作区视图偏好
     { method: 'GET', path: '/app/pins', auth: true, run: async (_req, res) => sessionHandlers.handleAppPinsGet(this.sessionIo, res) },
     { method: 'PUT', path: '/app/pins', auth: true, run: async (req, res) => sessionHandlers.handleAppPinsPut(this.sessionIo, req, res) },
-    // 已读档(2026-10-23):userConfigDir/gui/seen.json,机器级 id→最近已读 updatedAt(已读/未读态落底层)
+    // 已读档:userConfigDir/gui/seen.json,机器级 id→最近已读 updatedAt(已读/未读态落底层)
     { method: 'GET', path: '/app/seen', auth: true, run: async (_req, res) => sessionHandlers.handleAppSeenGet(this.sessionIo, res) },
     { method: 'PUT', path: '/app/seen', auth: true, run: async (req, res) => sessionHandlers.handleAppSeenPut(this.sessionIo, req, res) },
-    // 定时任务面（2026-11-20，spec §12）：CRUD/预览/启停/手动触发/记录；handler 薄层经 scheduleHandlerIo 取 engine
+    // 定时任务面（spec §12）：CRUD/预览/启停/手动触发/记录；handler 薄层经 scheduleHandlerIo 取 engine
     { method: 'GET', path: '/schedules', auth: true, run: async (_req, res) => scheduleHandlers.handleSchedulesList(this.scheduleHandlerIo, res) },
     { method: 'POST', path: '/schedules', auth: true, run: async (req, res) => scheduleHandlers.handleSchedulesCreate(this.scheduleHandlerIo, req, res) },
     { method: 'POST', path: '/schedules/preview', auth: true, run: async (req, res) => scheduleHandlers.handleSchedulesPreview(this.scheduleHandlerIo, req, res) },
@@ -1267,7 +1267,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/schedules/:id/run', auth: true, run: async (_req, res, p) => scheduleHandlers.handleSchedulesRun(this.scheduleHandlerIo, res, p.id) },
     { method: 'POST', path: '/schedules/:id/enabled', auth: true, run: async (req, res, p) => scheduleHandlers.handleSchedulesEnabled(this.scheduleHandlerIo, req, res, p.id) },
     { method: 'GET', path: '/schedules/:id/runs', auth: true, run: async (req, res, p) => scheduleHandlers.handleSchedulesRuns(this.scheduleHandlerIo, req, res, p.id) },
-    // 外部打开应用族(2026-10-27 顶栏「打开」分体钮):预设应用安装态探测 + 以指定应用打开路径
+    // 外部打开应用族(顶栏「打开」分体钮):预设应用安装态探测 + 以指定应用打开路径
     { method: 'GET', path: '/app/editors', auth: true, run: async (_req, res) => editorsHandlers.handleEditorsGet(this.sessionIo, res) },
     { method: 'POST', path: '/app/open', auth: true, run: async (req, res) => editorsHandlers.handleEditorsOpen(this.sessionIo, req, res) },
     { method: 'GET', path: '/app/editors/icon/:id', auth: true, run: async (_req, res, p) => editorsHandlers.handleEditorsIcon(this.sessionIo, res, decodeURIComponent(p.id)) },
@@ -1275,20 +1275,20 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/session/:id/title', auth: true, run: (req, res, p) => this.handleSessionTitle(req, res, p.id) },
     // G14.16 标题统一流：rename 落旁车 <id>.meta.json(侧栏/TUI 列表同源)；GET 回读(重开回显)
     { method: 'POST', path: '/session/:id/rename', auth: true, run: (req, res, p) => this.handleSessionRename(req, res, p.id) },
-    // 群组换群（2026-11-26 群组规格）：写 meta.groupId，房间历史不迁移
+    // 群组换群（群组规格）：写 meta.groupId，房间历史不迁移
     { method: 'PATCH', path: '/session/:id/group', auth: true, run: async (req, res, p) => sessionHandlers.handleSessionGroup(this.sessionIo, req, res, p.id) },
     { method: 'GET', path: '/session/:id/title/get', auth: true, run: async (_req, res, p) => this.handleSessionTitleGet(res, p.id) },
     // G10-C11 建项目面：原生文件选择器选完自动建项目——name=浏览器态(projectsRoot 下建目录+初始化)、
     // path=桌面壳态(系统对话框回全路径,直接注册外部根);同名幂等返回既有行
     { method: 'POST', path: '/workspace/create', auth: true, run: (req, res) => this.handleWorkspaceCreate(req, res) },
-    // 移除工作区(2026-10-23):slug 入隐藏档,仅摘出侧栏;数据保留,重新 create 即原地加回
+    // 移除工作区:slug 入隐藏档,仅摘出侧栏;数据保留,重新 create 即原地加回
     { method: 'POST', path: '/workspace/hide', auth: true, run: (req, res) => this.handleWorkspaceHide(req, res) },
-    // 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」)
+    // 项目注销(「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」)
     { method: 'POST', path: '/workspace/delete', auth: true, run: (req, res) => this.handleWorkspaceDelete(req, res) },
-    // 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
+    // 项目引用面(「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」):
     // sessions=count+标题,channels=配置指向该 root 的通道名
     { method: 'GET', path: '/workspace/refs', auth: true, run: async (req, res) => workspaceHandlers.handleWorkspaceRefs(this.workspaceIo, req, res) },
-    // 项目显示名别名(2026-12-06 项目选择器 rename 面):workspace.json name 键置/摘——纯显示层,
+    // 项目显示名别名(项目选择器 rename 面):workspace.json name 键置/摘——纯显示层,
     // slug/root/路径/数据档不动;成功即 config-changed('workspaces')全局帧广播(侧栏重拉)
     { method: 'POST', path: '/workspaces/rename', auth: true, run: (req, res) => this.handleWorkspaceRename(req, res) },
     // G14.69 原生选择定位:浏览器态 showDirectoryPicker 拿不到绝对路径——GUI 在所选目录落标记
@@ -1304,13 +1304,13 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/session/:id/fork', auth: true, run: async (req, res, p) => this.handleBranch(req, res, p.id, 'fork') },
     // G14.29 辅助问答：fork 整档旁路 + 隔离一轮，主会话零污染（TUI /btw 同机制）
     { method: 'POST', path: '/session/:id/btw', auth: true, run: (req, res, p) => this.handleSessionBtw(req, res, p.id) },
-    // 辅助对话列表(2026-10-31 用户裁定「辅助对话持久化+编号页签」):主会话的 side 档清单
+    // 辅助对话列表(「辅助对话持久化+编号页签」):主会话的 side 档清单
     // (GUI 重进主会话恢复 辅助对话 N 页签;sideOf=主 journal 的档按 mtime 正序)
     { method: 'GET', path: '/session/:id/sides', auth: true, run: async (_req, res, p) => sessionAddressing.sessionSidesOn(this.sessionAddressingIo, res, p.id) },
     { method: 'POST', path: '/memory/rm', auth: true, run: (req, res) => this.handleMemoryRm(req, res) },
     { method: 'GET', path: '/memory', auth: true, run: async (req, res) => this.handleMemoryList(req, res) },
     { method: 'GET', path: '/session/:id/tasks', auth: true, run: async (_req, res, p) => this.handleSessionTasks(res, p.id) },
-    // 后台任务停止面（2026-11-02 用户裁定「暂停=复用 task_stop,撤恢复」）：body {id: taskId}——
+    // 后台任务停止面（「暂停=复用 task_stop,撤恢复」）：body {id: taskId}——
     // task_stop 同语义（abortLedger：exec 杀进程树/subagent 打断线），终态 stopped 即 task_wait 可见
     { method: 'POST', path: '/session/:id/tasks/stop', auth: true, run: async (req, res, p) => {
         const parsed = await this.readJson(req);
@@ -1318,7 +1318,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         sessionHandlers.handleTaskStop(this.sessionIo, res, p.id, String((parsed.body as { id?: unknown }).id ?? ''));
       } },
 
-    // 内置浏览器会话键(2026-11-03):GUI 侧栏 webview 持久分区 persist:sx-<key> 与插件连接同键
+    // 内置浏览器会话键:GUI 侧栏 webview 持久分区 persist:sx-<key> 与插件连接同键
     { method: 'GET', path: '/session/:id/browser-key', auth: true, run: async (_req, res, p) => {
         const s = this.sessionFor(res, p.id);
         if (s !== undefined) this.send(res, 200, { key: s.ensureBrowserKey() });
@@ -1333,21 +1333,21 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/session/:id/diff', auth: true, run: async (req, res, p) => this.handleDiff(req, res, p.id) },
     // G8b T4 tree 面：会话 root 内单层目录列举（Files 页树消费；忽略集/500 上限/判界语义见 handleTree）
     { method: 'GET', path: '/session/:id/tree', auth: true, run: async (req, res, p) => this.handleTree(req, res, p.id) },
-    // 2026-11-04 计划页签数据面：数据目录计划书清单（名/绝对路径/末次生成时刻，mtime 降序——PlansTab 消费）
+    // 计划页签数据面：数据目录计划书清单（名/绝对路径/末次生成时刻，mtime 降序——PlansTab 消费）
     { method: 'GET', path: '/session/:id/plans', auth: true, run: async (req, res, p) => fileHandlers.handlePlans(this.sessionIo, req, res, p.id) },
     { method: 'POST', path: '/session/:id/attach', auth: true, run: (req, res, p) => this.handleAttach(req, res, p.id) },
-    // sunx 重开链（2026-11-15 sunx P3 Task 2）：POST /sunx/attach {journalId}——容器按 journalId 定位域
+    // sunx 重开链（sunx P3 Task 2）：POST /sunx/attach {journalId}——容器按 journalId 定位域
     // 目录,壳出生即 sunx 形态+attachSessionIn 全链复用（reCast/播种/重布防/恢复轮）。INVALID_ARG→400
     // （未知域/坏 id/根缺场）/INVALID_STATE→409（在座运行中竞争）；200 {ok,sessionId,root}（并置激活）。
     // GUI 侧 Task 3 切数据源——本端点为 connection.attachSunx 封装的就绪面
     { method: 'POST', path: '/sunx/attach', auth: true, run: (req, res) => this.handleSunxAttach(req, res) },
-    // 会话 chip 直达重开链（2026-12-09）：POST /sessions/attach-by-id {journalId}——在座热命中直接激活，
+    // 会话 chip 直达重开链：POST /sessions/attach-by-id {journalId}——在座热命中直接激活，
     // 否则三容器（sunx/projects/channels）+ SUNSHINEX_DATA_DIR 自动寻址建壳并 attach，跨项目/远程/SUNX/通道统一入口
     { method: 'POST', path: '/sessions/attach-by-id', auth: true, run: (req, res) => this.handleAttachById(req, res) },
-    // GET /sunx/sessions（2026-11-15 sunx P3 Task 3 数据源改向）：sunx 域容器全域枚举——GUI SUNX
+    // GET /sunx/sessions（sunx P3 Task 3 数据源改向）：sunx 域容器全域枚举——GUI SUNX
     // 组/总览页数据源单点（宿主 /sessions 聚合不再过路 sunx）
     { method: 'GET', path: '/sunx/sessions', auth: true, run: async (_req, res) => this.handleSunxSessions(res) },
-    // 群组面（2026-11-26 群组规格 §4.1）：群 CRUD / 详情 / 房间读取 / 查询 / 群主发送
+    // 群组面（群组规格 §4.1）：群 CRUD / 详情 / 房间读取 / 查询 / 群主发送
     { method: 'GET', path: '/sunx/groups', auth: true, run: async (_req, res) => this.handleSunxGroupsList(res) },
     { method: 'POST', path: '/sunx/groups', auth: true, run: (req, res) => this.handleSunxGroupCreate(req, res) },
     { method: 'GET', path: '/sunx/groups/:id', auth: true, run: async (_req, res, p) => this.handleSunxGroupDetail(res, p.id) },
@@ -1356,29 +1356,29 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/sunx/groups/:id/messages', auth: true, run: async (req, res, p) => this.handleSunxGroupMessages(req, res, p.id) },
     { method: 'GET', path: '/sunx/groups/:id/search', auth: true, run: async (req, res, p) => this.handleSunxGroupSearch(req, res, p.id) },
     { method: 'POST', path: '/sunx/groups/:id/send', auth: true, run: async (req, res, p) => this.handleSunxGroupSend(req, res, p.id) },
-    // 2026-10-21 归档面:双寻址(daemon 会话 id 或 journalId)+ 跨工作区归档列表(归档页消费)
+    // 归档面:双寻址(daemon 会话 id 或 journalId)+ 跨工作区归档列表(归档页消费)
     { method: 'POST', path: '/session/:id/archive', auth: true, run: async (req, res, p) => {
         const parsed = await this.readJson(req);
         if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
         sessionHandlers.handleSessionArchive(this.sessionIo, res, p.id, parsed.body as { archived?: unknown });
       } },
     { method: 'GET', path: '/sessions/archived', auth: true, run: async (_req, res) => sessionHandlers.handleSessionsArchived(this.sessionIo, res) },
-    // 缓存面（2026-11-21 spec §5）：登记表三档口径——GET 报体积/保留期信息，POST 受控清理
+    // 缓存面（spec §5）：登记表三档口径——GET 报体积/保留期信息，POST 受控清理
     // （ids 缺省=safe 全档；http-cache 归壳 IPC，不经本端点）
     { method: 'GET', path: '/cache', auth: true, run: async (_req, res) => handleCacheStatus(this.cacheIo, res) },
     { method: 'POST', path: '/cache/clear', auth: true, run: async (req, res) => handleCacheClear(this.cacheIo, req, res) },
-    // 受控删除(2026-10-21 门禁升级):双寻址同 archive;未归档 409;归档态 purgeSession 真清全家
+    // 受控删除(门禁升级):双寻址同 archive;未归档 409;归档态 purgeSession 真清全家
     { method: 'POST', path: '/session/:id/delete', auth: true, run: async (_req, res, p) => sessionAddressing.deleteSessionOn(this.sessionAddressingIo, res, p.id) },
     // G8b T3 pty 面：分配（shell 探测 daemon 内定，cols/rows 缺省 80/24）+ kill（幂等）
     { method: 'POST', path: '/session/:id/pty', auth: true, run: (req, res, p) => this.handlePtyAlloc(req, res, p.id) },
     { method: 'DELETE', path: '/session/:id/pty/:ptyId', auth: true, run: async (_req, res, p) => this.handlePtyKill(res, p.id, p.ptyId) },
-    // 2026-10-27 欢迎页全局草稿:App 级 pty（终端页签不绑会话;root 直供 cwd,owner '@app'）
+    // 欢迎页全局草稿:App 级 pty（终端页签不绑会话;root 直供 cwd,owner '@app'）
     { method: 'POST', path: '/app/pty', auth: true, run: (req, res) => ptyHandlers.handleAppPtyAlloc(this.ptyIo, req, res) },
     { method: 'DELETE', path: '/app/pty/:ptyId', auth: true, run: async (_req, res, p) => ptyHandlers.handleAppPtyKill(this.ptyIo, res, p.ptyId) },
-    // 2026-10-27 欢迎页全局草稿:App 级文件读（注册工作区根信任域,不绑会话;handler 同步,async 包一层
-    // 适配 Route.run 的 Promise<void> 契约——f08cbd6 带伤入库,HEAD tsc 不通,技术债轮补直）
+    // 欢迎页全局草稿:App 级文件读（注册工作区根信任域,不绑会话;handler 同步,async 包一层
+    // 适配 Route.run 的 Promise<void> 契约）
     { method: 'GET', path: '/app/file', auth: true, run: async (req, res) => fileHandlers.handleAppFile(this.fileIo, req, res) },
-    // 侧栏「此电脑」浏览树（2026-12-09 用户裁定「侧栏本地和远程的目录都能打开」）：root 寻址不绑
+    // 侧栏「此电脑」浏览树（「侧栏本地和远程的目录都能打开」）：root 寻址不绑
     // 会话——本地形态缺省 homedir、ssh:// root 走通道远端面（handleTreeRemote 复用）；行携带 abs
     // 绝对路径（GUI 开签免二次拼接，见 handleAppTree）
     { method: 'GET', path: '/app/tree', auth: true, run: async (req, res) => fileHandlers.handleAppTree(this.fileIo, req, res) },
@@ -1429,11 +1429,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // sunx P2 Task 6 品性模板面：两级宽容清单只读端点（创建弹窗模板挑选数据源；无写端点——
     // 模板由用户手编文件落盘；全程宽容口径 catalog/sunx 单点，坏档 warnings 跳过不抛死）
     { method: 'GET', path: '/settings/sunx-templates', auth: true, run: async (req, res) => skillsHandlers.handleSunxTemplatesGet(this.configIo, req, res) },
-    // 全局规范面(2026-11-05 设置页「全局规范」):全局 AGENTS.md 原文读写——PUT 写在 daemon 进程
+    // 全局规范面(设置页「全局规范」):全局 AGENTS.md 原文读写——PUT 写在 daemon 进程
     // 内,回声抑制+直发帧经 notify 注入(handleAgentsDocPut 薄面,watcher 'agents-doc' 键同 suppress 口径)
     { method: 'GET', path: '/settings/agents-doc', auth: true, run: async (_req, res) => configHandlers.handleAgentsDocGet(this.configIo, res) },
     { method: 'PUT', path: '/settings/agents-doc', auth: true, run: async (req, res) => configHandlers.handleAgentsDocPut(this.configIo, req, res, () => this.notifyAgentsDocWrite()) },
-    // 提示词槽位面(2026-12-14 动态提示词槽位 spec §7,Task 18):清单/单槽回显(builtin 预填源)/
+    // 提示词槽位面(动态提示词槽位 spec §7,Task 18):清单/单槽回显(builtin 预填源)/
     // 覆盖原子写/恢复默认(删档)——写面 notify 注入镜像 agents-doc 形(watcher 'prompts' 键,
     // suppress+直发;project 通知另担补监听,见 notifyPromptsWrite)
     { method: 'GET', path: '/prompts', auth: true, run: async (req, res) => configHandlers.handlePromptsList(this.configIo, req, res) },
@@ -1443,13 +1443,13 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // G8c T6 skills/memory-stats 面：三源分组清单（project 五根合并一组/user 全局/learned 工作区锚定；
     // 组内沿装载序去重、跨组不去重——展示面重复 id 保留）+ 主域记忆概览（条数+最近写入，只读零副作用）
     { method: 'GET', path: '/settings/skills', auth: true, run: async (req, res) => skillsHandlers.handleSkillsGet(this.configIo, req, res) },
-    // 学习技能删除面(2026-10-31 GUI 学习技能页签/TUI /skills-rm 共用)
+    // 学习技能删除面(GUI 学习技能页签/TUI /skills-rm 共用)
     { method: 'GET', path: '/settings/skills/body', auth: true, run: async (req, res) => skillsHandlers.handleSkillsBodyGet(this.configIo, req, res) },
-    // 技能 chip 点击定位(2026-12-10):与装配面 loadSkills 同一优先级链,返回当前真正生效的文件
+    // 技能 chip 点击定位:与装配面 loadSkills 同一优先级链,返回当前真正生效的文件
     { method: 'GET', path: '/settings/skills/resolve', auth: true, run: async (req, res) => skillsHandlers.handleSkillResolveGet(this.configIo, req, res) },
     { method: 'POST', path: '/settings/skills/rm', auth: true, run: async (req, res) => skillsHandlers.handleSkillsRemove(this.configIo, req, res) },
     { method: 'GET', path: '/settings/memory-stats', auth: true, run: async (req, res) => this.handleMemoryStatsGet(req, res) },
-    // 2026-10-26 插件面：两级装载清单视图（loadEffectivePlugins 可视化，manifest/启用态/平台/装配
+    // 插件面：两级装载清单视图（loadEffectivePlugins 可视化，manifest/启用态/平台/装配
     // 摘要/语义键 config 逐行列示）+ settings 语义键 plugins.<id> 结构化写（含注释/畸形 409 引流
     // raw、原子写；root 在场成功后链重载——plugins 键随 settings 链生效语义）
     { method: 'GET', path: '/settings/plugins', auth: true, run: async (req, res) => configHandlers.handlePluginsGet(this.configIo, req, res) },
@@ -1458,11 +1458,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // CatalogWriteError→409+hint 沿 mcp/op 同映射；providers 写后链重载——env/模型清单随 settings 链
     // 生效；permissions 装配期语义不 reload；config-changed 帧由写内 notify 直发）
     { method: 'PUT', path: '/settings/providers/op', auth: true, run: (req, res) => providersHandlers.handleProvidersOp(this.configIo, req, res) },
-    // 提供方连通探测(2026-11-17 用户裁定「模型列表加测试链接图标」):GET {baseUrl}/models,零 token
+    // 提供方连通探测(「模型列表加测试链接图标」):GET {baseUrl}/models,零 token
     { method: 'POST', path: '/settings/providers/probe', auth: true, run: async (req, res) => providersHandlers.handleProvidersProbe(this.configIo, req, res) },
-    // 单模型配置实测(2026-12-11 用户裁定):模型名/上下文/JSON 参数/图片多模态,首个异常回执进 toast
+    // 单模型配置实测:模型名/上下文/JSON 参数/图片多模态,首个异常回执进 toast
     { method: 'POST', path: '/settings/providers/model-test', auth: true, run: async (req, res) => providersHandlers.handleProvidersModelTest(this.configIo, req, res) },
-    // 桌面语音输入(2026-12-05):录音 base64 → 厂商 /audio/transcriptions 代理(transcribe.ts 单点;
+    // 桌面语音输入:录音 base64 → 厂商 /audio/transcriptions 代理(transcribe.ts 单点;
     // 密钥恒 daemon 侧出站零回显;配置=语义键 transcribeProvider/transcribeModel)
     { method: 'POST', path: '/transcribe', auth: true, run: async (req, res) => this.handleTranscribe(req, res) },
     { method: 'PUT', path: '/settings/permissions/op', auth: true, run: (req, res) => configHandlers.handlePermissionsOp(this.configIo, req, res) },
@@ -1472,13 +1472,13 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/settings/channels', auth: true, run: async (_req, res) => configHandlers.handleChannelsGet(this.configIo, res) },
     { method: 'PUT', path: '/settings/channels', auth: true, run: (req, res) => this.handleChannelsPut(req, res) },
     { method: 'GET', path: '/channels', auth: true, run: async (_req, res) => channelsHandlers.handleChannelsList(this.channelsHandlerIo, res) },
-    // 快速创建（2026-11-29 用户裁定「扫码创建应用,预置好权限,通过后直接使用,默认快速创建」）:
+    // 快速创建（「扫码创建应用,预置好权限,通过后直接使用,默认快速创建」）:
     // 飞书应用注册 Device Flow 无状态中继（协议见 channels/quickcreate.ts;注册在 :id 前缀路由前
     // 防 quick-create 被当 :id 误配——同 bindings DELETE 先行惯例）
     { method: 'POST', path: '/channels/quick-create/begin', auth: true, run: async (_req, res) => channelsHandlers.handleChannelsQuickCreateBegin(this.channelsHandlerIo, res) },
     { method: 'POST', path: '/channels/quick-create/poll', auth: true, run: async (req, res) => channelsHandlers.handleChannelsQuickCreatePoll(this.channelsHandlerIo, req, res) },
     { method: 'POST', path: '/channels/:id/test', auth: true, run: async (_req, res, p) => channelsHandlers.handleChannelsTest(this.channelsHandlerIo, res, p.id) },
-    // 通道权限自检（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗说明」）:
+    // 通道权限自检（「创建通道时主动检测缺少哪些权限,给弹窗说明」）:
     // dry-run 独立实例探测,返 {ok, rows:[{scope,label,required,granted,fallback}]}
     { method: 'GET', path: '/channels/:id/permissions', auth: true, run: async (_req, res, p) => {
         const r = await this.channelsEngine.permissions(p.id);
@@ -1488,7 +1488,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'PUT', path: '/channels/bindings/:key', auth: true, run: async (req, res, p) => channelsHandlers.handleChannelsBindingPut(this.channelsHandlerIo, req, res, p.key) },
     { method: 'DELETE', path: '/channels/bindings/:key', auth: true, run: async (_req, res, p) => channelsHandlers.handleChannelsBindingDelete(this.channelsHandlerIo, res, p.key) },
     { method: 'GET', path: '/channels/sessions', auth: true, run: async (_req, res) => channelsHandlers.handleChannelsSessions(this.channelsHandlerIo, res) },
-    // 通道真删除(2026-11-23 用户裁定「弹窗确认,真正的删除各种配置和目录」):条目移除+解绑+
+    // 通道真删除(「弹窗确认,真正的删除各种配置和目录」):条目移除+解绑+
     // 聊天域目录真删;afterWrite=applyConfigs 热生效+config-changed(handleChannelsPut 同款);
     // 注册在 bindings DELETE 之后防 /channels/bindings/:key 被 /channels/:id 前缀误配
     { method: 'DELETE', path: '/channels/:id', auth: true, run: async (_req, res, p) => channelsHandlers.handleChannelsDelete(this.channelsHandlerIo, res, p.id, (channels: ChannelConfig[]) => {
@@ -1496,7 +1496,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       this.watcher.suppress('settings', 'global', null);
       this.broadcastFrame({ kind: 'config-changed', resource: 'settings', scope: 'global', root: null });
     }) },
-    // 远程主机运维面（Task 10，spec 2026-11-24 远程工作区 SSH §4/§8）：主机 CRUD + 连接测试 +
+    // 远程主机运维面（Task 10，远程工作区 SSH spec §4/§8）：主机 CRUD + 连接测试 +
     // 远程目录浏览——GUI Task 11-13 数据源。handler 薄层经 remoteHandlerIo 取 HostStore 单例
     // （T7 硬约束）与池结构面；写面成功 broadcast config-changed remote-hosts 帧（GUI 重拉）
     { method: 'GET', path: '/remote/hosts', auth: true, run: async (_req, res) => remoteHandlers.handleHostsList(this.remoteHandlerIo, res) },
@@ -1775,7 +1775,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
    *  PUT 回 500（写成功却报失败误导；且坏文件会结构性死锁一切后续结构化改写）。该级跳过、错误经
    *  stderr 透出（与 warnings 同通道）；畸形文件的 fail-fast 属装载链入口（CLI）职责，不在此处。
    *  窄缝：进程内链可能来自其他 root 的项目文件——本重载以 PUT 目标 root 为准重装，跨 root 场景
-   *  以最近编辑为准。root 缺省（scope=global 写）**不再只装全局面**（2026-11-09 用户裁定「全局更改
+   *  以最近编辑为准。root 缺省（scope=global 写）**不再只装全局面**（「全局更改
    *  时后台重载新的全局和项目配置」）：锚本 daemon 的装载根（providerRoot=serve 预选根/壳 cwd，与
    *  启动期 loadSettingsChain 的项目层同组成）重装两层——既保全局变更即时生效，又不丢启动装入的
    *  项目槽（只装全局=清掉项目槽的半截链，曾因此不敢在 raw 全局写路径触发 reload）。 */
@@ -1807,7 +1807,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     }
   }
 
-  /** POST /transcribe（2026-12-05 桌面语音输入）：录音 base64 → 厂商 /audio/transcriptions 代理。
+  /** POST /transcribe（桌面语音输入）：录音 base64 → 厂商 /audio/transcriptions 代理。
    *  音频体量大（wav 16kHz≈32KB/s，上限 120s≈3.8MB → base64 ≈5MB），读体上限 16MB（图片随行
    *  32MB 同款放宽先例）；核心解析/出站在 serve/transcribe 单点（deps 注入可单测） */
   private async handleTranscribe(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -1825,7 +1825,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   private async handleChannelsPut(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     await configHandlers.handleChannelsPut(this.configIo, req, res, (channels: ChannelConfig[]) => {
       this.channelsEngine.applyConfigs(channels);
-      // 模型/强度实时同步到绑定活会话（2026-11-25 用户裁定「通道设置更改模型和强度要实时同步
+      // 模型/强度实时同步到绑定活会话（「通道设置更改模型和强度要实时同步
       // 到活的会话输入框下」）：cfg 有值=应用(setModel/setEffort 即改即落 meta),缺省=回全局
       // 默认(setModel(undefined)/clearEffort);GUI 模型 pill 随紧随的 config-changed 帧重拉
       for (const cfg of channels) {
@@ -1847,24 +1847,24 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
   private handleMemoryStatsGet(req: http.IncomingMessage, res: http.ServerResponse): void {
-    // sunx 域接线（2026-11-15 sunx P3 Task 3，Task 2 移交清偿）：root 命中在座 sunx 会话 →
+    // sunx 域接线（sunx P3 Task 3）：root 命中在座 sunx 会话 →
     // 统计随域（memoryStats(root, dataDir) 域缝——sunx 记忆在 ~/.sunshinex/sunx/<jid>/data/memory）；
     // 未命中/无 sunx 在座=undefined → 既有单参推导（standard 字节不变）。反查单点= sunxDataDirOfRoot
-    // （终审 Fix 3 提取——memory list/rm 同法接线）
+    // （memory list/rm 同法接线）
     const url = new URL(req.url ?? '/', 'http://localhost');
     const rootParam = url.searchParams.get('root');
     const sunxDataDir = rootParam !== null && rootParam.length > 0 ? this.sunxDataDirOfRoot(rootParam) : undefined;
     configHandlers.handleMemoryStatsGet(this.configIo, req, res, sunxDataDir);
   }
 
-  /** 全局规范写后通知(2026-11-05):watcher 抑制(写发生在本进程,防自触回声)+config-changed 直发——
+  /** 全局规范写后通知:watcher 抑制(写发生在本进程,防自触回声)+config-changed 直发——
    *  与 onCatalogWrite 钩子同套两路合一,唯 agents-doc 无 catalog 写面,由 PUT 包装层就地注入 */
   private notifyAgentsDocWrite(): void {
     this.watcher.suppress('agents-doc', 'global', null);
     this.broadcastFrame({ kind: 'config-changed', resource: 'agents-doc', scope: 'global', root: null });
   }
 
-  /** 提示词槽位写后通知(2026-12-14 动态提示词槽位 spec §7,Task 18——notifyAgentsDocWrite 镜像,
+  /** 提示词槽位写后通知(动态提示词槽位 spec §7,Task 18——notifyAgentsDocWrite 镜像,
    *  双 scope 形):watcher 抑制(写发生在本进程,防自触回声)+config-changed 直发;project 通知另担
    *  补监听(onCatalogWrite 钩子同款——.sunshinex/prompts 目录可能由本写新建,该 root 尚未监听时
    *  就地补挂,后续外部编辑走 watcher 同样有帧) */
@@ -1943,14 +1943,14 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     return {
       send: (res, status, body) => this.send(res, status, body),
       readJson: (req, cap) => this.readJson(req, cap),
-      // 创建/登记成功后静默补全（2026-10-30 用户裁定「创建项目后该加载都要静默加载」）：既有目录
+      // 创建/登记成功后静默补全（「创建项目后该加载都要静默加载」）：既有目录
       // 登记（选完即建）时 `.sunshinex` 可能已就位——就地挂 watcher（会话未开也有帧）+ 广播 skills
       // 帧（在座 GUI 面静默重拉该 root 的 skills 视图）；纯新目录（无 `.sunshinex`）不挂不广播，
       // 会话打开时「GET 即读」+ watchProject 补挂兜底
       afterCreate: (root) => {
         if (this.watchProjectRoot(root)) this.broadcastFrame({ kind: 'config-changed', resource: 'skills', scope: 'project', root });
       },
-      // 改名成功广播(2026-12-06 项目显示名别名面):config-changed 'workspaces' 全局帧(侧栏重拉
+      // 改名成功广播(项目显示名别名面):config-changed 'workspaces' 全局帧(侧栏重拉
       // 清单)——remote-hosts 直发同形态(scope global/root null;清单是全局面,非单项目 skills 帧)
       afterRename: () => {
         this.broadcastFrame({ kind: 'config-changed', resource: 'workspaces', scope: 'global', root: null });
@@ -1963,7 +1963,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         return h === undefined ? undefined : { name: h.name, enabled: h.enabled };
       },
       remoteStat: (hostId, p) => this.remoteStatFor(hostId, p),
-      // 通道配置投影(2026-12-08 项目引用面 /workspace/refs 数据源):loadChannels 全局档单点,
+      // 通道配置投影(项目引用面 /workspace/refs 数据源):loadChannels 全局档单点,
       // root==='auto'(聊天专属域)=不指向任何项目,折 undefined 过滤
       channelRoots: () => loadChannels().value.map((c) => ({ id: c.id, name: c.name ?? '', platform: c.platform, root: c.root === 'auto' ? undefined : c.root })),
     };
@@ -2029,7 +2029,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     workspaceHandlers.handleDirpicker(this.workspaceIo, req, res);
   }
 
-  /** root 反查在座 sunx 会话域目录（终审 Fix 3 域缝单点，memory-stats 同款）：命中=其域目录
+  /** root 反查在座 sunx 会话域目录（域缝单点，memory-stats 同款）：命中=其域目录
    *  （memory list/rm 随域）；未命中/无 sunx 在座=undefined → 既有单参推导（standard 字节不变） */
   private sunxDataDirOfRoot(rootParam: string): string | undefined {
     return [...this.sessions.values()].find((s) => s.sessionKind === 'sunx' && path.resolve(s.root) === path.resolve(rootParam))?.dataDir;
@@ -2054,7 +2054,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     await sessionHandlers.handleSessionNew(this.sessionIo, req, res);
   }
 
-  /** POST /session/:id/charter {text}（2026-11-15 sunx P1 Task 4）：品性编辑——薄委托 sessionHandlers */
+  /** POST /session/:id/charter {text}（sunx P1 Task 4）：品性编辑——薄委托 sessionHandlers */
   private async handleSessionCharter(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
     await sessionHandlers.handleSessionCharter(this.sessionIo, req, res, id);
   }
@@ -2091,7 +2091,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     sessionHandlers.handleSunxSessions(this.sessionIo, res);
   }
 
-  // ─── 群组面（2026-11-26 群组规格 §4.1）────────────────────────────────────────────────────────
+  // ─── 群组面（群组规格 §4.1）────────────────────────────────────────────────────────
 
   private handleSunxGroupsList(res: http.ServerResponse): void {
     this.send(res, 200, { groups: listGroupSummaries() });
@@ -2233,9 +2233,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
   private async handleSubmit(req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): Promise<void> {
-    // GUI 发起轮打标(2026-11-23 用户裁定「sunshinex 的输入回答不应该让飞书收到」):通道绑定
+    // GUI 发起轮打标(「sunshinex 的输入回答不应该让飞书收到」):通道绑定
     // 会话的 HTTP 提交进引擎抑制集,该轮出站不投影进 IM(engine done 帧清位)。
-    // **仅空闲提交打标**(用户复裁定「共享轮正常显示给飞书用户回答」):busy=IM 轮进行中,GUI
+    // **仅空闲提交打标**(复裁定「共享轮正常显示给飞书用户回答」):busy=IM 轮进行中,GUI
     // 穿插进共享轮——回答照常给飞书;空闲提交才是 GUI 发起的新轮,才静默
     if (id !== undefined) {
       const rt = this.sessions.get(id);
@@ -2249,7 +2249,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
   private async handleSteer(req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): Promise<void> {
-    // 穿插不打标(用户复裁定:穿插=进共享轮,回答照常给飞书)
+    // 穿插不打标(复裁定:穿插=进共享轮,回答照常给飞书)
     await sessionHandlers.handleSteer(this.sessionIo, req, res, id);
   }
 
@@ -2287,7 +2287,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
   private handleSnapshot(req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): void {
-    // 2026-10-26 三期分页:tail(缺省 200)/before+limit(补全页)。校验失败 400;tail 与 before 互斥
+    // 三期分页:tail(缺省 200)/before+limit(补全页)。校验失败 400;tail 与 before 互斥
     const q = urlOf(req).searchParams;
     const numOf = (k: string): number | undefined => {
       const v = q.get(k);
@@ -2363,14 +2363,14 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   /** sunx 重开链单点（HTTP /sunx/attach 与跨 Sunx 对等投递共用）：薄委托 lifecycle.attachSunxIn
    *  （域定位/壳铸造/attach 全链都在单点）。对等投递面用它把「存在但未打开」的目标实例开座后投递
-   *  ——与用户点侧栏 SUNX 行同一链（2026-11-26 用户问询「gui侧肯定都是活的」：存在即活，在座只是状态）；
+   *  ——与用户点侧栏 SUNX 行同一链（「gui侧肯定都是活的」：存在即活，在座只是状态）；
    *  后台路径（对等投递/群 fan-out/群命令）传 {activate:false} 不抢用户当前页 */
   private attachSunxRuntime(journalId: string, opts?: { activate?: boolean }): Result<{ sessionId: string; root: string }> {
     return lifecycle.attachSunxIn(this.lifecycleIo, journalId, opts);
   }
 
   /**
-   * sunx 舰队启动活跃扫（2026-12-03 用户裁定「应用重启时，所有的sunx都是处于活跃状态」）：
+   * sunx 舰队启动活跃扫（「应用重启时，所有的sunx都是处于活跃状态」）：
    * boot 序（通道引擎起座后）扫 sunx 域容器逐域 listSessions，非归档档逐个后台开座
    * （attachSunxIn {activate:false}——与群 fan-out/对等投递同链）。attach 全链自带中断恢复轮
    * （板自愈/台账孤儿/未决挂起素材→R9 重估起跑）、定时调度重布防（过期项补发一次）、群 @ 与
@@ -2417,7 +2417,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     }
   }
 
-  /** POST /sunx/attach {journalId}（2026-11-15 sunx P3 Task 2）：sunx 重开链——薄委托
+  /** POST /sunx/attach {journalId}（sunx P3 Task 2）：sunx 重开链——薄委托
    *  lifecycle.attachSunxIn（域定位/壳铸造/attach 全链都在单点）；body 形判 400 面与 handleAttach 同口径 */
   private async handleSunxAttach(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const parsed = await this.readJson(req);
@@ -2435,11 +2435,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       this.send(res, r.error.code === 'INVALID_STATE' ? 409 : 400, { error: r.error.message });
       return;
     }
-    // sunx 域重开恒 sunx(2026-11-17 同拍:GUI 首帧即知形态)
+    // sunx 域重开恒 sunx(GUI 首帧即知形态)
     this.send(res, 200, { ok: true, sessionId: r.value.sessionId, root: r.value.root, kind: 'sunx' });
   }
 
-  /** POST /sessions/attach-by-id {journalId}（2026-12-09 会话 chip 点击直达单点）：
+  /** POST /sessions/attach-by-id {journalId}（会话 chip 点击直达单点）：
    *  仅凭 journalId 统一打开任意域会话——在座热命中直接激活返回，否则按三容器
    *  （sunx → projects → channels，及 SUNSHINEX_DATA_DIR 显式重定向兜底）寻址建壳并 attach。 */
   private async handleAttachById(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {

@@ -1,12 +1,12 @@
 /**
- * 远程工作区配置面镜像管理器（spec 2026-12-15-remote-config-plane §2.2，R1）：`ssh://` root 的
+ * 远程工作区配置面镜像管理器（remote-config-plane 规格 §2.2，R1）：`ssh://` root 的
  * 配置族 {AGENTS.md, .sunshinex/**} 经 RemoteChannel SFTP 整树拉入本地镜像目录
  * `<dataDir>/config-mirror/`（resolveDataDir(root) 同源——会话装配 configRoot 接缝的读根）。
  * - pull（全量拉）：walk AGENTS.md + .sunshinex/**（缺席=合法跳过）；单文件 512KB 帽、总量 400 文件
  *   帽（配置族面预算，防失控远端树拖垮装配链）；镜像先清后拉（远端删除同步到镜像）。
  * - write-through：先写远端（sftpWrite 含父目录语义）成功后落镜像——远端写失败整体失败（镜像绝不
  *   先行，spec §3「远端权威」）；unlink-through 同序（远端缺失容忍=幂等删）。
- * - 通道获取走 remoteChannelReadyOf（按需建连，2026-12-10 根修口径）；未连=英文错误上屏（§14 daemon
+ * - 通道获取走 remoteChannelReadyOf（按需建连，根修口径）；未连=英文错误上屏（§14 daemon
  *   文案恒英文单语），不静默回退本地写（spec §3）。
  * - 判界/拼装一律 remoteJoin/remoteRootPathStrict（远端禁本地 path API 契约，§3 延续）；镜像侧才是
  *   本地 path 消费面。
@@ -118,7 +118,7 @@ async function mirrorTree(ch: RemoteChannel, remoteBase: string, mirrorDir: stri
   fs.mkdirSync(path.join(mirrorDir, relOut), { recursive: true });
   const names = await ch.sftpReaddir(remotePath).catch(() => [] as string[]);
   for (const name of names) {
-    // rel 纯字符串拼接（禁 remoteJoin——点开头隐藏目录 .sunshinex 会被绝对化语义丢根,2026-12-16 活页实测根修）
+    // rel 纯字符串拼接（禁 remoteJoin——点开头隐藏目录 .sunshinex 会被绝对化语义丢根,实测根修）
     await mirrorTree(ch, remoteBase, mirrorDir, rel === '' ? name : `${rel}/${name}`, `${relOut}/${name}`, files, warnings);
   }
 }

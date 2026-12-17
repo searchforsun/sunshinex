@@ -38,7 +38,7 @@ export type KernelEvent =
   | { t: 'runmeta'; entry: KernelEntry }; // open run meta 随统计前进(步数统计持久化)——增量落 runmeta 行,journal-only 不广播(切换会话/重启重建=在飞回合统计精确)
 
 /**
- * SessionKernel:会话转录唯一投影 + 事件泵(spec 2026-10-17-session-kernel §3/§6)。
+ * SessionKernel:会话转录唯一投影 + 事件泵(session-kernel 规格 §3/§6)。
  * 事件经 pump 单点驱动纯 reducer(entry.ts);seq 由状态机自分配;replay 只读快照;
  * truncate 承载 rewind/compact/reset 的视图截断;onKernelEvent 为段级事件外抛面
  * (daemon 持久化写者经它落 seg 行;seed 回种不触发——防双写)。

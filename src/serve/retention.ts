@@ -5,7 +5,7 @@ import { listSessions, purgeSideJournals, purgeSession } from '../session/journa
 import { listScanDataDirs } from './sessions-list-handlers';
 
 /**
- * 归档保留期清扫器(2026-11-21 spec §4,docs/superpowers/specs/2026-11-21-archive-retention-
+ * 归档保留期清扫器(spec §4,docs/superpowers/specs/2026-11-21-archive-retention-
  * cache-clear-design.md):按语义键 archiveRetentionDays(SUNSHINEX_ARCHIVE_RETENTION_DAYS 槽)
  * 每日扫 projectsRoot 全 slug + sunx 容器全域,把 archived 超 N 天的会话走既有受控删除单点
  * purgeSession 真清(side 全家级联,与删除面同落点)。在座(runtime 表)跳过——后台面不做运行时

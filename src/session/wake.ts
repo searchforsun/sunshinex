@@ -28,7 +28,7 @@ export function resolveWakeName(
   return t.label !== 'subagent' ? t.label : undefined;
 }
 
-/** 登记任务 → 唤醒引用。板任务板名解析键=台账 label（=板派发登记的板 id 本名，2026-12-08 统一 id
+/** 登记任务 → 唤醒引用。板任务板名解析键=台账 label（=板派发登记的板 id 本名，统一 id
  *  后旧 task-tN 方言退役）：boardRef 即板 id（TaskBoardTab 定位 resolveId 面直接命中） */
 export function toWakeRefs(
   tasks: ReadonlyArray<{ id: string; kind: 'exec' | 'subagent'; label: string; title?: string; boardDispatch?: boolean }>,
@@ -48,11 +48,11 @@ export function toWakeRefs(
 export const WAKE_NOTICE_TAG = '<task-notification>';
 const WAKE_NOTICE_TAG_END = '</task-notification>';
 
-/** 定时唤醒通知标签（2026-11-15 sunx P2 Task 3）：与任务唤醒标签同族两员——构建端
+/** 定时唤醒通知标签（sunx P2 Task 3）：与任务唤醒标签同族两员——构建端
  *  （buildScheduleWakeNotification）与过滤端（entry.ts isQuietNotice 安静清单）同源引用 */
 export const SCHEDULE_WAKE_TAG = '<schedule-wake>';
 
-/** 恢复唤醒轮通知标签（2026-11-15 sunx P2 Task 5,R9）：attach 收尾自动重估的通知定性前缀——
+/** 恢复唤醒轮通知标签（sunx P2 Task 5,R9）：attach 收尾自动重估的通知定性前缀——
  *  构建端（buildSessionRestoredNotification）与过滤端（entry.ts isQuietNotice 安静清单）同源引用。
  *  三员同族：机制通知对显示面零信息量（notice 本体不上屏,恢复轮显示走普通 run 行） */
 export const SESSION_RESTORED_TAG = '<session-restored>';
@@ -93,7 +93,7 @@ export function scheduledWakeOfRun(entries: readonly KernelEntry[], runIdx: numb
   return prev !== undefined && prev.kind === 'notice' && prev.schedule === true;
 }
 
-// ===== 恢复唤醒轮通知文（2026-11-15 sunx P2 Task 5,R9 自动重估）=====
+// ===== 恢复唤醒轮通知文（sunx P2 Task 5,R9 自动重估）=====
 
 /** 恢复轮打断任务行（attach 序推导的「自愈清单」条目——板上 recoverOnLoad 自愈 cancelled/台账
  *  孤儿重放标 stopped 两源归一）：name=人读名（板 title/台账 title??label）、id=寻址键、status=自愈终态 */
@@ -178,7 +178,7 @@ export interface WakeControllerOpts {
   maxChain?: number;
 }
 
-/** 连续自动唤醒上限缺省（2026-11-16 技术债补审 I2 收编）。B-P1 批二裁定修订：本叶值导入恒零
+/** 连续自动唤醒上限缺省：本叶值导入恒零
  *  （session/entry 经 GUI chat-reducer 进浏览器包，leader.test 守卫钉）——spec §5.2「单点到
  *  termination-config」在浏览器包纪律下不可行，改双宿 + 测试锚同值钉（SUNX_LOOP_LINE 含
  *  `~${WAKE_MAX_CHAIN_DEFAULT}` 由 harness 侧测试跨层断言）。导出仅供该测试锚消费 */
@@ -220,7 +220,7 @@ export class WakeController {
    *  非终态/非主链非板/重复登记一律忽略 */
   onTaskFinished(task: WakeTaskInput): void {
     if (this.ignored.has(task.id)) return; // 会话换新屏蔽：旧会话任务不唤醒新会话（bg-wake §3 跨会话隔离）
-    // 终态全量登记（2026-12-07 用户裁定「后台命令和子智能体异常结束也要支持唤醒」）：
+    // 终态全量登记（「后台命令和子智能体异常结束也要支持唤醒」）：
     // stopped（用户停/级联/中断收口）不再静默——收口原因随回执透出，模型据此决定是否重派；
     // adopt 重放（重启孤儿标 stopped）不经 onChange，不产生幽灵唤醒
     if (task.status !== 'done' && task.status !== 'failed' && task.status !== 'stopped') return;

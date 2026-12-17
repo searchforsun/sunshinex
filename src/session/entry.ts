@@ -3,7 +3,7 @@ import { LEADER_RECIPIENT } from '../taskboard/leader';
 import { WAKE_NOTICE_TAG, SCHEDULE_WAKE_TAG, SESSION_RESTORED_TAG } from './wake';
 
 /**
- * SessionKernel 条目模型与纯 reducer(spec 2026-10-17-session-kernel §3.3)。三份投影的并集语义
+ * SessionKernel 条目模型与纯 reducer(session-kernel 规格 §3.3)。三份投影的并集语义
  * (tui/session · serve/transcript · gui/chat-reducer),差异处显式裁定:
  * - 段边界 = 非流内事件(token/reasoning/usage/step/ctx 之外的一切)——关闭开启中的 assistant/
  *   thinking 段(collector G14.213 语义);error 例外不封段(G14.51:done 必发,收口让位防裂段)。

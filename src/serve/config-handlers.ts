@@ -32,7 +32,7 @@ import {
   type AgentUpsertSpec,
 } from '../catalog/agents';
 // agents-teams P1 Task 2：teams 读写面收口 catalog 单点（id 词法 isValidTeamId 严格 kebab harness
-// 单点——AMENDMENT 2026-11-04：catalog teamWriteTarget P0 起即 enforce kebab，serve 入口同口径防坏
+// 单点——catalog teamWriteTarget P0 起即 enforce kebab，serve 入口同口径防坏
 // id 漏 409；team.md 装载解析 parseTeamFrontmatter 同单点）
 import { isValidTeamId, parseTeamFrontmatter } from '../harness/teams';
 import { listTeams, removeTeam, setTeamEnabled, teamsDir, upsertTeam, type TeamUpsertSpec } from '../catalog/teams';
@@ -44,7 +44,7 @@ import { approveMcpServer, denyMcpServer } from '../catalog/approvals';
 import { listProviders } from '../catalog/providers';
 import { addPermission, removePermission } from '../catalog/permissions';
 import { CatalogWriteError, writeJsonAtomic } from '../catalog/io';
-// 提示词槽位面（2026-12-14 动态提示词槽位 spec §7，Task 18）：清单=listPromptSlots catalog 单点
+// 提示词槽位面（动态提示词槽位 spec §7，Task 18）：清单=listPromptSlots catalog 单点
 // （两级覆盖视图），槽位定义=registry PROMPT_SLOTS 单点（成员判定/builtin 正文同源）；frontmatter
 // 词法叶单点（mode 解析与「已带 frontmatter」判定——registry/catalog 同源零第二词法）
 import { listPromptSlots } from '../catalog/prompts';
@@ -92,7 +92,7 @@ export interface ConfigHandlerIo {
  *  {merged, project, global}（两级文件分立拆解 + 拼接去重合并——与 loadPermissions 同口径的
  *  视图态）；providers = catalog listProviders 单点（Task 16 增量消费：choices 生效面 + entries
  *  源级分组显式值面（含 tier/apiKeyEnv，T9 语义标注见实现处注释）+ apiKeyPresent 布尔
- *  （条目 apiKey 判存，值随 entries 回显——2026-11-22 内联裁定））。G8d T5 增 warnings：两级 settings.json 的 flatten 告警（未知
+ *  （条目 apiKey 判存，值随 entries 回显））。G8d T5 增 warnings：两级 settings.json 的 flatten 告警（未知
  *  键，项目先行拼全局）。daemon 不调装载链（CLI 入口先跑、daemon 继承其 env），本端点纯读
  *  process.env + 文件面，零副作用 */
 export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
@@ -123,7 +123,7 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
   const view = listProviders(root ?? null);
   const apiKeyPresent: Record<string, boolean> = {};
   for (const entry of view.providers) {
-    // 密钥在场（2026-11-22 内联裁定）：条目 apiKey 单判据——无 env 槽回退（无兼容回退裁定）
+    // 密钥在场：条目 apiKey 单判据——无 env 槽回退（无兼容回退裁定）
     apiKeyPresent[entry.name] = (entry.apiKey ?? '') !== '';
   }
   // G8d T5 warnings：两级 settings.json 的 flatten 告警（未知键）项目先行拼全局——GET /settings
@@ -252,7 +252,7 @@ export function handleSettingsRawGet(io: ConfigHandlerIo, req: http.IncomingMess
  *    验证失败清 tmp。
  *  - scope=project 必带 root（缺 400）；scope=global 忽略 root 定位、但 root 在 body 时作为
  *    reload 锚（file=settings 成功后 reloadSettingsChain(root)——global 链随跑；root 缺省由 daemon
- *    锚其装载根重装两层（项目+全局），2026-11-09 用户裁定「全局更改后台重载全局和项目配置」——
+ *    锚其装载根重装两层（项目+全局），「全局更改后台重载全局和项目配置」——
  *    旧「无 root 只写盘不 reload」随锚根语义退役）。
  *  - file=mcp 恒不触发 reload（mcp 不在 settings 链）。IO 失败（写/换名）不经本地捕获——沿
  *    dispatch 500 收口（T2 同惯例）。 */
@@ -376,7 +376,7 @@ export async function handleMcpProbe(io: ConfigHandlerIo, req: http.IncomingMess
  *  （同目录 tmp+rename）；成功不触发 settings reload——mcp 不在 settings 链，装配期读取（新会话
  *  生效）。键面用 null 原型记录承载：'__proto__' 一类名经普通对象赋值会改写原型而非落自键
  *  （JSON.parse 回读是自键——T2 Object.hasOwn 教训的写面镜像） */
-/** mcp server 行可选键形状守卫表(2026-10-27 技术债轮 D53② 表驱动;键序=原逐字段判定序,
+/** mcp server 行可选键形状守卫表(表驱动;键序=原逐字段判定序,
  *  400 文案逐字保持)。headers（http/sse 请求头，string→string）/ enabled（布尔整机开关）/
  *  disabledTools（停用工具短名数组）等装载面消费键,坏形在写面拦——写面虽原样透传未知字段 */
 const MCP_ROW_FIELD_CHECKS: ReadonlyArray<{ readonly key: string; readonly ok: (v: unknown) => boolean; readonly expect: string }> = [
@@ -430,7 +430,7 @@ export async function handleMcpPut(io: ConfigHandlerIo, req: http.IncomingMessag
       io.send(res, 400, { error: `servers[${i}]: ${transport} transport requires a url` });
       return;
     }
-    // 可选键形状守卫(2026-10-27 技术债轮 D53② 表驱动:原逐字段 if-return 线性堆叠,每新增
+    // 可选键形状守卫(表驱动:原逐字段 if-return 线性堆叠,每新增
     // McpServerConfig 字段本函数再涨一段——headers/enabled/disabledTools 三段即 +17 行;新增字段
     // = 表中加一行)。可选键 undefined 跳过;形状谓词单点 config.strArr/strRecord(G-4 上收)
     for (const { key, ok, expect } of MCP_ROW_FIELD_CHECKS) {
@@ -481,8 +481,8 @@ export async function handleMcpPut(io: ConfigHandlerIo, req: http.IncomingMessag
   io.send(res, 200, { ok: true }); // 不触发 settings reload——mcp 装配期语义
 }
 
-/** CatalogWriteError→HTTP 映射单点（T15 裁定 2026-10-28 于 handleMcpOp 首立，Task 16 抽出共用；
- *  终审修复波 2026-10-28 二裁 hint 分流）：两码恒 409（400 恒留纯请求形状错误），hint 按 code 分流——
+/** CatalogWriteError→HTTP 映射单点（T15 于 handleMcpOp 首立，Task 16 抽出共用；
+ *  hint 分流二裁）：两码恒 409（400 恒留纯请求形状错误），hint 按 code 分流——
  *  COMMENTS → {error, hint:'use raw editor'}（手写注释只有 raw 编辑面能解，引流）；INVALID → {error}
  *  无 hint（条目缺失/形状不收/畸形 JSON 等写面拒写：raw 编辑器修不了缺失条目，error 原文已指名目标
  *  与原因，挂「去 raw 编辑」是误导引流）。返回是否已回执：false = 非 catalog 面（IO 竞态等），
@@ -505,7 +505,7 @@ export function sendCatalogWriteError(io: ConfigHandlerIo, res: http.ServerRespo
  *  - remove/enable/disable：目标条目缺失/形状非法 → catalog INVALID（严格语义，非幂等）；
  *  - approve/deny：仅 project 有效（global → 400——全局条目用户手配不过批准阀），走
  *    approvals.approveMcpServer/denyMcpServer 既有写面（互斥维护 + notify 回填）。
- *  CatalogWriteError 映射（控制器裁定 2026-10-28；hint 分流终审修复波二裁）：两码统一 → 409——
+ *  CatalogWriteError 映射（控制器裁定；hint 分流二裁）：两码统一 → 409——
  *  brief 契约行钉死 COMMENTS/INVALID → 409；同资源族三个既有
  *  结构化写面（settings 结构化/raw、mcp 整块 PUT、plugins PUT）对「目标文件现状不可结构化写」一律
  *  409 同判；本端点是首个 CatalogWriteError→HTTP 映射，无「既有分野」可沿。语义定案：**400=纯请求
@@ -567,7 +567,7 @@ export async function handleMcpOp(io: ConfigHandlerIo, req: http.IncomingMessage
         break;
     }
   } catch (err) {
-    // CatalogWriteError（COMMENTS/INVALID 两码）统一 409——控制器裁定 2026-10-28（理由与语义
+    // CatalogWriteError（COMMENTS/INVALID 两码）统一 409——控制器裁定（理由与语义
     // 定案见上注，映射单点 sendCatalogWriteError，hint 按 code 分流）：400 恒留请求形状面，写面
     // 拒写（含条目缺失/server 形状不收/文件畸形）不落 400
     if (!sendCatalogWriteError(io, res, err)) throw err; // 非 catalog 面（IO 竞态等）沿 dispatch 500 收口
@@ -631,7 +631,7 @@ export async function handlePermissionsOp(io: ConfigHandlerIo, req: http.Incomin
   io.send(res, 200, { ok: true });
 }
 
-/** GET /settings/plugins?root=（2026-10-26 插件面，Settings 页插件清单数据源）：loadEffectivePlugins
+/** GET /settings/plugins?root=（插件面，Settings 页插件清单数据源）：loadEffectivePlugins
  *  两级装载语义的可视化拆解——manifest 必填五元（id/name/version/description）+ 落位与启用态裁决
  *  （source/enabled/platformSupported，装载层只标记不丢弃：platformSupported=false 照常列示供设置页
  *  置灰）+ 装配面摘要（servers=mcpServers 名数组、skillsCount=skills 目录数）+ 设置语义键面
@@ -673,7 +673,7 @@ export function handlePluginsGet(io: ConfigHandlerIo, req: http.IncomingMessage,
   });
 }
 
-/** PUT /settings/plugins {root?, id, enabled?, config?}（2026-10-26 插件面，设置页插件开关/配置表单）：
+/** PUT /settings/plugins {root?, id, enabled?, config?}（插件面，设置页插件开关/配置表单）：
  *  settings 语义键 plugins.<id> = {enabled?, config?} 的结构化写——目标文件 root 在场 = 项目级
  *  `<root>/.sunshinex/settings.json`、缺省 = 全局 settings（与 GET 装载裁定镜像；写哪级读哪级，
  *  两级合并语义不变）。守卫面：id 必填非空串（缺/空 400）；enabled 在场须布尔、config 在场须浅对象
@@ -685,7 +685,7 @@ export function handlePluginsGet(io: ConfigHandlerIo, req: http.IncomingMessage,
  *  语义键），定位器因**他级** settings 畸形抛错（target 已过守卫，抛点必在另一级）→ 放行写入：
  *  结构化写不因无关级文件现状 500（T2 ⑲「reload 逐级容错」同精神），且未定位到的 id 记录落盘
  *  无害（装载面按 id 查表，陌生记录自然闲置）。
- *  写面：记录内合并保留（既有记录深拷贝起步、入场字段覆盖——2026-11-01「保存配置后插件自动关闭」
+ *  写面：记录内合并保留（既有记录深拷贝起步、入场字段覆盖——「保存配置后插件自动关闭」
  *  根修；跨层级的整面语义在装载侧合并）；既有 plugins 键形状坏（非对象）→ 整键重置
  *  （装载面本就告警忽略坏形状，写面不保留垃圾）；id 来自装载面定位，ID_RE（^[a-z0-9]+(-[a-z0-9]+)*$）
  *  已滤 '__proto__' 一类原型键，普通对象赋值安全。原子写（同目录 tmp+rename，T2/T4 同款）；
@@ -773,7 +773,7 @@ export async function handlePluginsPut(io: ConfigHandlerIo, req: http.IncomingMe
     io.send(res, 404, { error: `plugin not found: ${id}` });
     return;
   }
-  // 记录内合并保留(2026-11-01 用户报障「保存配置后插件自动关闭」根修):此前只写入场字段——
+  // 记录内合并保留(「保存配置后插件自动关闭」根修):此前只写入场字段——
   // 保存 config 即抹掉同记录的 enabled 键(回落 manifest defaultEnabled=false=浏览器插件「自动关闭」
   // 真因;反向存 enabled 也曾丢 config)。现按既有记录深拷贝起步、入场字段覆盖;跨层级(项目遮蔽全局)
   // 的整面语义在装载侧合并,不受影响。清某键走「源码」raw 面(布尔无法表达键删除,保留方向安全)
@@ -864,7 +864,7 @@ export function handleAgentsGet(io: ConfigHandlerIo, req: http.IncomingMessage, 
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
   const root = rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : undefined;
-  const projectRoot = root ?? path.join(os.tmpdir(), newId('agents-empty')); // 统一随机单点(2026-12-08):旧 randomUUID 裸拼退役
+  const projectRoot = root ?? path.join(os.tmpdir(), newId('agents-empty')); // 统一随机单点:旧 randomUUID 裸拼退役
   io.send(res, 200, { builtins: builtinAgentRoles(), view: loadAgentsView(projectRoot, userConfigDir()) });
 }
 
@@ -884,7 +884,7 @@ export function handleAgentsGet(io: ConfigHandlerIo, req: http.IncomingMessage, 
  *    就地吞作幂等 200（既有契约零变）
  *  - enable/disable（Task 15 新增）：catalog setAgentEnabled（frontmatter enabled 行保序手术 +
  *    写后回环）；条目缺失 → 409（写面只认标准两级——旧位置条目由清单/装载入口一次性迁移收口）
- *  CatalogWriteError 映射（控制器裁定 2026-10-28，理由见 handleMcpOp 注；hint 分流终审修复波二裁
+ *  CatalogWriteError 映射（控制器裁定，理由见 handleMcpOp 注；hint 分流二裁
  *  见 sendCatalogWriteError 注）：INVALID → 409 {error}（内容/写面错误；delete 例外——缺失 INVALID
  *  就地吞作幂等 200，见分支注）。
  *  COMMENTS 不可达（agent.md 无注释形态——真如此沿兜底抛错走 dispatch 500）。IO 失败不经本地捕获
@@ -1107,7 +1107,7 @@ export function handleTeamsGet(io: ConfigHandlerIo, req: http.IncomingMessage, r
  *  表单增删改——handleAgentsPut 同构镜像：本 handler 只剩请求形态校验与 CatalogWriteError→HTTP 码
  *  映射，文件操作/校验/原子写/写通知全在 catalog/teams 单点；config-changed WS 帧由写内 notify 直发，
  *  本 handler 不自行广播防双发。与 agents 的差异一处：id 词法用 isValidTeamId 严格 kebab（AMENDMENT
- *  2026-11-04——catalog teamWriteTarget P0 起即 enforce kebab，permissive AGENT_ID_RE 检查会放
+ *  ——catalog teamWriteTarget P0 起即 enforce kebab，permissive AGENT_ID_RE 检查会放
  *  'MixedCase' 一类坏 id 到 409 混淆面，入口即同口径单点））：
  *  - op 四值/scope 二值/scope=project 必带 root/global 恒忽略 root（与 agents/raw/mcp 面同裁定）
  *  - upsert：parseTeamFrontmatterInput 单点校验+归一（首错 400，零部分写）→ body 非串 400 →
@@ -1121,7 +1121,7 @@ export function handleTeamsGet(io: ConfigHandlerIo, req: http.IncomingMessage, r
 export async function handleTeamsPut(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   return handleCatalogPut(io, req, res, {
     idOk: (id) => isValidTeamId(id),
-    // AMENDMENT（ledger 2026-11-04）：id 词法 = 严格 kebab isValidTeamId（harness 单点，与 catalog
+    // AMENDMENT：id 词法 = 严格 kebab isValidTeamId（harness 单点，与 catalog
     // teamWriteTarget P0 同口径）——id 直接拼目录路径，路径分隔/穿越/大写/点开头/下划线一律 400
     idErr: 'id must match /^[a-z0-9]+(-[a-z0-9]+)*$/ (used as a directory name)',
     remove: (root, scope, id) => removeTeam(root, scope, id), // catalog 收口：rm -rf 条目整目录（含同级私有文件）
@@ -1155,7 +1155,7 @@ export async function handleTeamsPut(io: ConfigHandlerIo, req: http.IncomingMess
 export function handleTeamsBodyGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   return handleCatalogBodyGet(io, req, res, {
     idOk: (id) => isValidTeamId(id),
-    // id 词法严格 kebab 同 PUT 守卫（AMENDMENT，ledger 2026-11-04）
+    // id 词法严格 kebab 同 PUT 守卫（AMENDMENT）
     idErr: 'id must match /^[a-z0-9]+(-[a-z0-9]+)*$/ (used as a directory name)',
     dir: teamsDir,
     fileBase: 'team.md',
@@ -1174,7 +1174,7 @@ export function handleTeamsBodyGet(io: ConfigHandlerIo, req: http.IncomingMessag
 /** GET /settings/memory-stats?root=（G8c T6，Settings 页记忆概览）：root 在场 → memoryStats 主域
  *  只读统计（条数/最近写入，见模块级单点）；无 root = 零值（无项目上下文无记忆面——恒定形态，
  *  不 400：概览页无项目时的空态是合法呈现而非请求形态错）。
- *  sunxDataDir（2026-11-15 sunx P3 Task 3 接线，Task 2 移交清偿）：调用方（daemon 包装层）按
+ *  sunxDataDir（sunx P3 Task 3 接线）：调用方（daemon 包装层）按
  *  root 反查在座 sunx 会话传入其域目录——统计随域（memoryStats(root, dataDir) 域缝）；缺席=
  *  既有单参推导（standard 字节不变） */
 export function handleMemoryStatsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, sunxDataDir?: string): void {
@@ -1186,7 +1186,7 @@ export function handleMemoryStatsGet(io: ConfigHandlerIo, req: http.IncomingMess
 
 
 /** POST /memory/rm {root, slugs}(G10-C1d):记忆删除(记忆面板多选;root 寻址与 TUI /memory-rm 同形)。
- *  sunxDataDirOf（2026-11-15 终审 Fix 3 域缝，memory-stats 同款）：调用方（daemon 包装层）按 body.root
+ *  sunxDataDirOf（域缝单点，memory-stats 同款）：调用方（daemon 包装层）按 body.root
  *  反查在座 sunx 会话传入其域目录——删除随域；未命中回 undefined=既有单参推导（standard 字节不变） */
 export async function handleMemoryRm(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, sunxDataDirOf?: (root: string) => string | undefined): Promise<void> {
   const parsed = await io.readJson(req);
@@ -1208,7 +1208,7 @@ export async function handleMemoryRm(io: ConfigHandlerIo, req: http.IncomingMess
 }
 
 /** GET /memory?root=(G10-C6 记忆面板):清单(slug/type/created/modified/description)。
- *  sunxDataDirOf（终审 Fix 3 域缝，同 rm 面）：root 反查在座 sunx 会话域目录——清单随域；
+ *  sunxDataDirOf（域缝单点，同 rm 面）：root 反查在座 sunx 会话域目录——清单随域；
  *  未命中=既有单参推导（standard 字节不变） */
 export function handleMemoryList(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, sunxDataDirOf?: (root: string) => string | undefined): void {
   const url = urlOf(req);
@@ -1222,7 +1222,7 @@ export function handleMemoryList(io: ConfigHandlerIo, req: http.IncomingMessage,
   io.send(res, 200, rows);
 }
 
-/* ---------- 全局规范(2026-11-05 设置页「全局规范」面板):全局 AGENTS.md 读写 ----------
+/* ---------- 全局规范(设置页「全局规范」面板):全局 AGENTS.md 读写 ----------
  *  跨工作区个人标准文件(~/.sunshinex/AGENTS.md,SUNSHINEX_GLOBAL_AGENTS 可覆盖所在目录),
  *  路径/读/写单点在 harness/context/loader.ts;此处只做 HTTP 面:GET 原文+路径+存在性,
  *  PUT 原子写回+回声抑制/直发帧由 daemon 包装层注入 notify(写发生在 daemon 进程内) */
@@ -1250,7 +1250,7 @@ export async function handleAgentsDocPut(io: ConfigHandlerIo, req: http.Incoming
   io.send(res, 200, { ok: true });
 }
 
-/* ---------- 提示词槽位面（2026-12-14 动态提示词槽位 spec §7，Task 18）：四端点 ----------
+/* ---------- 提示词槽位面（动态提示词槽位 spec §7，Task 18）：四端点 ----------
  * 槽位清单 / 单槽覆盖回显（builtin 预填源）/ 覆盖原子写 / 恢复默认（删档）。槽位定义恒
  * PROMPT_SLOTS 注册表单点（4 员，非成员 id=unknown slot 404——词法面即注册表成员判定）；
  * 覆盖档落位=global `<userConfigDir>/prompts/<id>.md`、project `<root>/.sunshinex/prompts/<id>.md`
@@ -1283,7 +1283,7 @@ function promptOverrideFile(scope: 'project' | 'global', id: string, root: strin
 function promptsRootError(scope: 'project' | 'global', rootParam: string | null): string | undefined {
   if (scope === 'global') return undefined;
   if (rootParam === null || rootParam.length === 0) return 'root required for scope=project';
-  // 远程配置面（spec 2026-12-15-remote-config-plane R1）：ssh:// root 合法——路径解析走镜像目录
+  // 远程配置面（remote-config-plane 规格 R1）：ssh:// root 合法——路径解析走镜像目录
   // （resolveConfigRoot 单点），写面 write-through 远端；绝对路径校验仅约束本地 root
   if (isRemoteRoot(rootParam)) return undefined;
   if (!path.isAbsolute(rootParam)) return `root must be an absolute workspace path: ${rootParam}`;
@@ -1296,7 +1296,7 @@ function effectiveProjectRoot(rootParam: string): string {
   return isRemoteRoot(rootParam) ? resolveConfigRoot(rootParam) : path.resolve(rootParam);
 }
 
-/** 镜像写穿（configRoot 接缝写面,spec 2026-12-15-remote-config-plane §2.2）：target 落在镜像目录内
+/** 镜像写穿（configRoot 接缝写面,remote-config-plane 规格 §2.2）：target 落在镜像目录内
  *  时 fire-and-forget 写穿远端（远端权威——写穿失败仅 console,镜像已有新值,下次 pull 会同步远端）；
  *  本地 root 不动。content 由调用方从 target 读回（调用方刚写完,内容即最新） */
 function writeThroughIfRemote(rootRaw: string, target: string): void {

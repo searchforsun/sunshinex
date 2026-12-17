@@ -18,7 +18,7 @@ import type { ChatItem, TodoItem } from '../tui/session';
 import type { CtxSnapshot } from '../harness/context/index';
 export type { CtxSnapshot };
 
-/** 分档血缘（规格 2026-09-20 rewind+fork §5.1）：upToLine=源档 1-based 行号，新档含源档第 1..upToLine 行 */
+/** 分档血缘（rewind+fork 规格 §5.1）：upToLine=源档 1-based 行号，新档含源档第 1..upToLine 行 */
 interface ForkedFrom {
   sourceSessionId: string;
   upToLine: number;
@@ -26,14 +26,14 @@ interface ForkedFrom {
 }
 
 /** write 影子快照条目：path=相对项目根 POSIX；deleted=true 表示写入时文件不存在（hash 置空串）；
- *  afterHash=本次落盘后的后像 blob hash（2026-11-11 用户裁定「不兼容旧会话，就是读快照」——
+ *  afterHash=本次落盘后的后像 blob hash（「不兼容旧会话，就是读快照」——
  *  每次改动一张冻结快照 before→after，diff 查询不再读现盘） */
 export interface SnapshotEntry {
   path: string;
   hash: string;
   deleted?: true;
   afterHash?: string;
-  /** 产生本捕获的工具调用 id（`step:N-idx:i`，2026-11-11 每刀独立快照）：落盘订阅在 tool-result
+  /** 产生本捕获的工具调用 id（`step:N-idx:i`，每刀独立快照）：落盘订阅在 tool-result
    *  回执时回标——callId 是 /diff 面按调用 id 直取的寻址键（重启后 snapshots 行同字段回查） */
   callId?: string;
 }
@@ -53,7 +53,7 @@ export type JournalEvent =
   | { t: 'user'; text: string; files?: SnapshotEntry[] }
   | { t: 'snapshots'; files: SnapshotEntry[] }
   | { t: 'msg'; item: ChatItem }
-  /** 已入档消息的终态覆盖（2026-09-30 归档富化回写）：subagent 归档把 detail/subagentMeta 富化进既有 SPAWN 调用行——
+  /** 已入档消息的终态覆盖（归档富化回写）：subagent 归档把 detail/subagentMeta 富化进既有 SPAWN 调用行——
    *  归档时该行已以 'msg' 入档，不回写即 resume/rewind 回放退回裸调用行、Ctrl+B 历史归档全消失（真机「6 个只显示 1 个」） */
   | { t: 'msg-update'; item: ChatItem }
   | { t: 'chain'; steps: HistoryStep[] }
@@ -85,16 +85,16 @@ export type JournalEvent =
   /** 子智能体流影子投影行(同上):payload.subagent 标签事件原件落档——attach 以帧重放给渲染层,
    *  子智能体活动面(agent 页签)跨重启/换渲染层可重建;reduceJournal 忽略 */
   | { t: 'subagent'; e: SessionEvent }
-  /** 定时调度机制行(2026-11-15 sunx P2 Task 3):arm 落未触发态行、到点触发/被替换落 firedAt 终态行——
+  /** 定时调度机制行(sunx P2 Task 3):arm 落未触发态行、到点触发/被替换落 firedAt 终态行——
    *  attach 重布防回放(未触发 re-arm,R7 停机跨越=补发一次注明延迟;已触发跳过)。reduceSegRows 读面
    *  (reduceWakeScheduleRows),reduceJournal 忽略(机制行非转录);旧档无此行=行为不变 */
   | { t: 'wake-schedule'; id: string; fireAt: number; note: string; taskSpec?: string; firedAt?: number }
-  /** 挂起持久化机制行（2026-11-15 sunx P2 Task 4）：suspend 入口落 pending-open（pid/kind/req 原件）、
+  /** 挂起持久化机制行（sunx P2 Task 4）：suspend 入口落 pending-open（pid/kind/req 原件）、
    *  resolve/deny 出口落 pending-resolve（pid+结果摘要）——审计①+attach 回放未决转恢复轮素材②
    *  （reducePendingRows 读面,reduceJournal 忽略——机制行非转录;旧档无此行=行为不变） */
   | { t: 'pending-open'; pid: string; kind: 'ask' | 'approval' | 'plan-approval'; req: unknown }
   | { t: 'pending-resolve'; pid: string; outcome: string }
-  /** 会话前缀快照落档行(2026-10-31 spec:会话档生命周期快照冻结):items=快照条目,
+  /** 会话前缀快照落档行(spec:会话档生命周期快照冻结):items=快照条目,
    *  sig=漂移基线签名;重放末条合法行为准,载荷不合法的行视同不存在(v3 零兼容,未知行双向可忽略) */
   | { t: 'ctx-snap'; items: unknown; sig: unknown };
 
@@ -115,7 +115,7 @@ export interface SessionSidecarMeta {
   title?: string;
   /** 末次活动 epoch ms（run 收尾/closeTask；列表排序仍以 journal mtime 为准） */
   updatedAt?: number;
-  /** 会话工作区根(2026-11-10 worktree 会话=树真实路径;悬浮卡显真实地址/复制钮消费) */
+  /** 会话工作区根(worktree 会话=树真实路径;悬浮卡显真实地址/复制钮消费) */
   root?: string;
   /** 累计 run 数（TUI 侧取台账 summary().runs，serve 侧逐 run +1） */
   runs?: number;
@@ -147,42 +147,42 @@ export interface SessionSidecarMeta {
   mode?: string;
   /** 辅助会话标记(G14.29 /btw /side 旁路档)——listSessions 全列表滤除,不进 RECENTS 与 /resume */
   side?: boolean;
-  /** 辅助会话编号(2026-10-31 用户裁定):父档 sideCount=N 持久化,辅助档题=辅助对话 N */
+  /** 辅助会话编号:父档 sideCount=N 持久化,辅助档题=辅助对话 N */
   sideCount?: number;
   /** 辅助会话回指父档 journalId(重进主会话列其辅助对话) */
   sideOf?: string;
   /** 辅助会话自身序号(fork 建档时落档,标题仅展示不承载语义——nextSideSeq 推导单源;存量档无此键
    *  回退标题正则) */
   sideSeq?: number;
-  /** 归档标记(2026-10-21):纯标记态——主列表/RECENTS/TUI /resume 滤除,会话本体零行为差异 */
+  /** 归档标记:纯标记态——主列表/RECENTS/TUI /resume 滤除,会话本体零行为差异 */
   archived?: boolean;
   /** 归档时刻 epoch ms(归档页排序;撤销即删键) */
   archivedAt?: number;
-  /** GUI 编辑重发/回到此轮的旧时间线标记(2026-11-05):值=接替它的新档 id。档保留在盘,
+  /** GUI 编辑重发/回到此轮的旧时间线标记:值=接替它的新档 id。档保留在盘,
    *  listSessions 滤除——否则每回退一次列表多一条同名会话 */
   rewoundTo?: string;
-  /** 会话形态(2026-11-14 sunx 设计 §17.1 实例身份三元组):出生写一次,不改档。string 而非联合——
+  /** 会话形态(sunx 设计 §17.1 实例身份三元组):出生写一次,不改档。string 而非联合——
    *  旁车 JSON 保持宽容、消费侧收窄(读侧白名单键值校验既有纪律);缺席=standard 不落键 */
   kind?: string;
-  /** Sunx 所属群（2026-11-26 群组规格 §3.2）：出生写一次；缺席=默认群 `grp_default`（读取兜底，
+  /** Sunx 所属群（群组规格 §3.2）：出生写一次；缺席=默认群 `grp_default`（读取兜底，
    *  不批量改写存量）。换群走 PATCH /session/:id/group 覆盖本键；房间历史不迁移 */
   groupId?: string;
   /** 品性替代序次(改品性=尾追替代行,+1/次;缺席=初版未替代)——实例身份三元组的第三面 */
   charterRev?: number;
-  /** 品性当前全文(sunx P2 Task 7 fix round 1):POST /charter 编辑时与 charterRev 同拍落盘——
+  /** 品性当前全文(sunx P2 Task 7):POST /charter 编辑时与 charterRev 同拍落盘——
    *  attach reCast 品性读面的事实源(charterLayer 构造即冻结恒出生文,快照 sig.charter 不随编辑动;
    *  缺席=未编辑过,回落快照出生文——旧档/未编辑会话字节不变) */
   charterText?: string;
-  /** 定时任务执行会话标记(2026-11-21 用户裁定「定时任务的会话时间左侧显示定时任务图标」):
+  /** 定时任务执行会话标记(「定时任务的会话时间左侧显示定时任务图标」):
    *  调度执行建会话时出生写一次;侧栏会话行据此在相对时间左侧挂钟面标记。缺席=普通会话 */
   scheduled?: boolean;
-  /** 通道会话标记(2026-11-21-channels spec §4):IM 通道建会话时出生写一次,值=通道配置 id;
+  /** 通道会话标记(channels spec §4):IM 通道建会话时出生写一次,值=通道配置 id;
    *  侧栏「通道」分组据此消费(spec §4 Task 13),缺席=普通会话 */
   channel?: string;
-  /** 平台聊天会话标识(2026-11-23):飞书 oc_/Telegram chat id 等——悬浮卡显示+复制用;
+  /** 平台聊天会话标识:飞书 oc_/Telegram chat id 等——悬浮卡显示+复制用;
    *  出生写一次(通道建会话时),绑定档反查缺席(旧会话//new 后解绑)时的权威源 */
   chatId?: string;
-  /** 聊天名称(2026-11-24 用户裁定「hover 显示聊天名称,单聊=聊天人名称,群聊=群聊名称」):
+  /** 聊天名称(「hover 显示聊天名称,单聊=聊天人名称,群聊=群聊名称」):
    *  出生写一次(通道建会话时,chatTitleOf 铸形),悬浮卡聊天行显示面;绑定档反查缺席时同权威源口径 */
   chatTitle?: string;
 }
@@ -193,7 +193,7 @@ const SIDECAR_KEYS: ReadonlyArray<keyof SessionSidecarMeta> = [
   'archived', 'archivedAt', 'sideCount', 'sideOf', 'sideSeq', 'rewoundTo', 'kind', 'charterRev', 'charterText',
   'scheduled', 'channel', 'chatId', 'chatTitle', 'groupId',
 ];
-/** 字符串值键（其余键一律 number 值，类型不合法即弃该键防脏数据回流）。root（2026-11-11 根修）：
+/** 字符串值键（其余键一律 number 值，类型不合法即弃该键防脏数据回流）。root（根修）：
  *  写侧早已落盘、读侧漏列=按数字键校验被丢——列表行/attach 归位恒读不到真根(树会话重启回主分支/hover 主根真根因) */
 const SIDECAR_STR_KEYS: ReadonlySet<string> = new Set(['title', 'model', 'effort', 'tier', 'mode', 'sideOf', 'rewoundTo', 'root', 'kind', 'charterText', 'channel', 'chatId', 'chatTitle', 'groupId']);
 /** 布尔值键（G14.29 side 辅助会话标记 / archived 归档标记 / scheduled 定时任务执行会话标记） */
@@ -236,7 +236,7 @@ async function readSessionMetaAsync(dataDir: string, id: string): Promise<Sessio
   }
 }
 
-/** 辅助对话 fork 档视图起点裁剪（2026-10-31 用户裁定「只 fork 继承上下文,不显示之前的时间线」）：
+/** 辅助对话 fork 档视图起点裁剪（「只 fork 继承上下文,不显示之前的时间线」）：
  *  剥转录面行（seg/seg-update/run-open/runmeta/subagent/delegation/board/todos/snapshots/msg 等）,
  *  留 header/ctx-snap/chain/compact/steer——模型侧上下文完整继承(chain 行即主链),GUI 视图从空时间线
  *  开始(辅助对话自己的段行随对话增量落档)。坏行保留(半行撕裂由装载侧容错);handleBranch side 分支
@@ -313,7 +313,7 @@ export function purgeSession(dataDir: string, id: string): void {
       /* 幂等 */
     }
   }
-  // 会话绑定旁档(2026-11-06 用户裁定「会话删除后一并删除」):任务板账本+会话级团队目录
+  // 会话绑定旁档(「会话删除后一并删除」):任务板账本+会话级团队目录
   // (`<dataDir>/tasks/ledger-<id>.jsonl`、`<dataDir>/teams/<id>/`——均以 journalId 键,缺文件静默幂等)
   try {
     fs.rmSync(path.join(dataDir, 'tasks', `ledger-${id}.jsonl`), { force: true });
@@ -350,7 +350,7 @@ export function sideJournalsOf(dataDir: string, id: string): string[] {
   return out;
 }
 
-/** 辅助会话连带清理(2026-11-06 用户裁定「只有删除主会话后,才一同删除辅助会话内容」):
+/** 辅助会话连带清理(「只有删除主会话后,才一同删除辅助会话内容」):
  *  side 全家逐个 purgeSession(档+gui/tui 页签态+任务板账本+团队目录),返回被清 journal id
  *  供调用方(删除面)接力清浏览器状态/pty 锚杀 */
 export function purgeSideJournals(dataDir: string, id: string): string[] {
@@ -387,7 +387,7 @@ interface JournalReplay {
   snapshot?: CtxSnapshot;
 }
 
-/** 会话 id（2026-12-08 用户裁定「所有随机 id 统一 前缀_UUIDv4」）：`sess_` + UUID v4（ids.ts 单点,
+/** 会话 id（「所有随机 id 统一 前缀_UUIDv4」）：`sess_` + UUID v4（ids.ts 单点,
  *  文件名安全）。列表排序走 updatedAt（破坏性更新:旧档不迁移不删除,字符集仍过 validSessionId） */
 export function newSessionId(): string {
   return newId('sess');
@@ -415,7 +415,7 @@ function writeSessionsIndex(dataDir: string, metas: SessionMeta[]): void {
   });
   const text = `# Session Index\n\n> <id>.transcript.md = readable projection; <id>.jsonl = byte-exact source of record.\n\n${lines.join('\n')}\n`;
   try {
-    // 写前比对（2026-11-08 审计补：listSessions 是 /workspaces 计数面与侧栏刷新的公共路径——
+    // 写前比对（审计补：listSessions 是 /workspaces 计数面与侧栏刷新的公共路径——
     // 无变更照写=每次 GET 都动盘；派生物逐字节相同即跳过，churn 归零且新鲜度语义不变）
     const file = path.join(sessionsDir(dataDir), SESSIONS_INDEX_NAME);
     if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text) return;
@@ -425,7 +425,7 @@ function writeSessionsIndex(dataDir: string, metas: SessionMeta[]): void {
   }
 }
 
-/** 计划书落盘单点（2026-11-03 交稿协议）：`<dataDir>/sessions/<journalId>.plan.md` 覆盖写，
+/** 计划书落盘单点（交稿协议）：`<dataDir>/sessions/<journalId>.plan.md` 覆盖写，
  *  返回绝对路径（GUI 经既有 /session/:id/file 端点打开——数据目录已放行,零新端点）。
  *  命名沿用 `<id>.` 旁车前缀先例（<id>.jsonl/<id>.meta.json 同族）：purgeSession 的前缀全家清理
  *  天然覆盖——删除会话即删除计划文件（删除即无痕纪律,零新增清理面）。每轮修订覆盖写（journal
@@ -433,7 +433,7 @@ function writeSessionsIndex(dataDir: string, metas: SessionMeta[]): void {
 export function writePlanDoc(dataDir: string, journalId: string, name: string, doc: string): string {
   const file = path.join(sessionsDir(dataDir), `${journalId}.plan.md`);
   fs.mkdirSync(sessionsDir(dataDir), { recursive: true });
-  // 文件首行=计划名(2026-11-03 用户裁定「计划文件要有计划名」):提示词骨架不含 H1 标题——doc 无前导
+  // 文件首行=计划名(「计划文件要有计划名」):提示词骨架不含 H1 标题——doc 无前导
   // `# ` 标题时前置 `# <name>`,有则保留原文(模型自拟标题优先,不双标题)
   const firstLine = doc.slice(0, Math.max(0, doc.indexOf('\n') + 1));
   const hasTitle = /^[ \t]*# /.test(firstLine);
@@ -442,7 +442,7 @@ export function writePlanDoc(dataDir: string, journalId: string, name: string, d
   return file;
 }
 
-/** 档装载规模守卫上限（2026-12-06 桌面启动挂死根修防线）：单档字节/事件数超限=档已被异常回写
+/** 档装载规模守卫上限（桌面启动挂死根修防线）：单档字节/事件数超限=档已被异常回写
  *  灌爆——fail-bounded 拒载并给出可读错误（用户侧归档/清理后重开），绝不静默吞掉继续死磕解析投影。
  *  上限取「真实长任务」量级远超合法档：128MB/百万事件,合法档永不可达,异常档早死早报 */
 const JOURNAL_MAX_FILE_BYTES = 128 * 1024 * 1024;
@@ -492,11 +492,11 @@ function normalizeTodoItems(raw: unknown[]): TodoItem[] {
 }
 
 /** ctx-snap 行面净化单点（行面字段不予信任——journal 既有口径）：任一字段形态不合法即整行视同不存在。
- *  part 五值闭集（2026-11-04 §2.1 扩 agents/teams——旧档三值行原样通过，五段行不再被误判坏档）；
+ *  part 五值闭集（§2.1 扩 agents/teams——旧档三值行原样通过，五段行不再被误判坏档）；
  *  sig 两清单字段可选（在场须为 string，缺省即旧档形态——restore 侧 `?? ''` 容错，归约面不吞不补）；
- *  sig.charter 同法随档（2026-11-15 sunx §17.1，string|null 两形在场皆合法，无字段即旧档形态——
+ *  sig.charter 同法随档（sunx §17.1，string|null 两形在场皆合法，无字段即旧档形态——
  *  不透传则 attach 回种后 charterLayer=null，后续刷新点 rebuild 掉品性层、破坏重建字节稳定）；
- *  sig 两层基线字段名随 B-P0 AGENTS.md 硬切更名（2026-12-14：sunshinex→agentsDoc、globalSunshine→globalAgents，
+ *  sig 两层基线字段名随 AGENTS.md 硬切更名（sunshinex→agentsDoc、globalSunshine→globalAgents，
  *  快照形态演进零兼容——旧键名不在识别集，携旧键行整行视同不存在，零迁移） */
 function normalizeCtxSnap(items: unknown, sig: unknown): CtxSnapshot | undefined {
   if (!Array.isArray(items) || typeof sig !== 'object' || sig === null) return undefined;
@@ -867,7 +867,7 @@ export function listSessions(dataDir: string): SessionMeta[] {
     const sid = name.slice(0, -'.jsonl'.length);
     const side = readSessionMeta(dataDir, sid);
     if (side.rewoundTo !== undefined) continue;
-    if (side.side === true) continue; // G14.29:辅助会话不进列表(RECENTS//resume//sessions)——2026-10-31 用户实时反馈「不要进主菜单」,持久化入口=主会话页签恢复(/session/:id/sides)
+    if (side.side === true) continue; // G14.29:辅助会话不进列表(RECENTS//resume//sessions)——「不要进主菜单」,持久化入口=主会话页签恢复(/session/:id/sides)
     metas.push({
       id: sid,
       file,
@@ -926,7 +926,7 @@ export async function listSessionsAsync(dataDir: string): Promise<SessionMeta[]>
       const sid = name.slice(0, -'.jsonl'.length);
       const side = await readSessionMetaAsync(dataDir, sid);
       if (side.rewoundTo !== undefined) continue;
-      if (side.side === true) continue; // G14.29:辅助会话不进列表——2026-10-31 用户裁定「不要进主菜单」
+      if (side.side === true) continue; // G14.29:辅助会话不进列表——「不要进主菜单」
       metas.push({
         id: sid,
         file,
@@ -972,7 +972,7 @@ export function listAnchors(parsed: ParsedJournal): JournalAnchor[] {
 }
 
 /**
- * fork 含轮切点（2026-11-04 用户裁定「fork 显示点击点之上所有记录」→点击轮**整轮含**）：
+ * fork 含轮切点（「fork 显示点击点之上所有记录」→点击轮**整轮含**）：
  * 切在下一轮锚点行之前；紧贴切点的下轮 user 行回撤（回撤语义单点见 retractDanglingUser）。
  * 末轮（无下轮锚点）=整档长度。rewind 不走此函数（锚点行不进新档的规格语义不变）。
  */
@@ -986,7 +986,7 @@ export function forkIncludeCut(parsed: ParsedJournal, anchors: JournalAnchor[], 
  *  29=user 段/30=task 链行），TUI 档 user 事件行同形。rewind「锚点行不进新档」（规格 §5.2）在
  *  GUI 锚点面（chain 行）下须把该轮 user 段行一并排除：编辑重发/回到此轮语义=被编辑消息本体
  *  不进新档（否则原文+编辑文双显）；TUI 档锚点=user 行自身，cut 落在其前一行，本回撤对其零动。
- *  2026-11-29 用户裁定「fork 多余复制一个用户气泡」：G14.2xx 起轮前多落一行 run-open
+ *  「fork 多余复制一个用户气泡」：G14.2xx 起轮前多落一行 run-open
  *  （kernel.openRun 先于 kernel.submit,行序=run-open/seg user/chain）——回撤词汇扩入 run-open：
  *  轮开启机制行与该轮 user 行同属轮前导,一并回撤。 */
 export function retractDanglingUser(parsed: ParsedJournal, cut: number): number {
@@ -1203,7 +1203,7 @@ function filterInboxCursors(cursorsFile: string, cutoff: number, maxTsByAgent: M
 }
 
 /**
- * 会话级静态存储随 fork 复制（2026-11-04 用户裁定「fork 之上静态内容记录完整复制」）——三件
+ * 会话级静态存储随 fork 复制（「fork 之上静态内容记录完整复制」）——三件
  * journalId 键控的物理面，fork 换 id 后子会话 adoptSessionStores 收养空壳即丢，此处逐一克隆：
  * ①后台任务账本 `<dataDir>/tasks/ledger-<jid>.jsonl`（静态记录；运行中任务归父会话进程=动态不复制）
  * ②智能体团队物理面 `<dataDir>/teams/<jid>/`（注册表/板/inbox 位点递归；成员进程动态不复制）
@@ -1231,7 +1231,7 @@ export function copySessionStores(dataDir: string, srcId: string, newId: string)
 }
 
 /**
- * 会话级静态存储随 rewind 换档迁移（2026-11-05 编辑重发/回到此轮裁定「侧栏内容回退到当前点」）：
+ * 会话级静态存储随 rewind 换档迁移（「侧栏内容回退到当前点」）：
  * rewind 同 visible id 换挂新 journal，attach 收养面按新 id 扫描——不迁移即账本/团队面收养空壳、
  * 辅助对话 sideOf 回指旧档 sides 清单变空。①账本 ②团队物理面：整件克隆（fork 先例同口径；
  * 旧档自带原件零改动，/resume 回原时间线仍可读）；③辅助对话档：同会话续档**不克隆**，sideOf
@@ -1267,7 +1267,7 @@ export function rewindSessionStores(dataDir: string, srcId: string, newId: strin
 }
 
 /**
- * 分档原语（规格 2026-09-20 rewind+fork §5.2）：复制源档第 1..upToLine 行到新档（第 2..upToLine 行逐字节相等），
+ * 分档原语（rewind+fork 规格 §5.2）：复制源档第 1..upToLine 行到新档（第 2..upToLine 行逐字节相等），
  * header 重写（新 id / 新 createdAt / forkedFrom 血缘），写新档；源档零改动。
  * 任一前缀行非合法 JSON、upToLine 越界、源档缺失即 throw Error('INVALID_ARG: ...')，零副作用。
  */
@@ -1312,7 +1312,7 @@ export function branchFrom(
 
 /** 缓冲 journal 选项（4A-4）：buffered=true 走 40ms/64KB 异步批量 appendFile（daemon 活会话子智能体
  *  token 流性能面——逐事件 appendFileSync 逐 token 阻塞事件循环的病根）；缺省 false=逐事件同步落盘
- *  （规格 2026-09-22 D1 语义原样，既有同步单测夹具零变化） */
+ *  （事件级落盘规格 D1 语义原样，既有同步单测夹具零变化） */
 export interface SessionJournalOptions {
   buffered?: boolean;
   flushIntervalMs?: number;
@@ -1354,7 +1354,7 @@ interface InFlightChunk {
   settled: boolean;
 }
 
-/** 会话日志写面（事件级落盘）：未缓冲=逐事件 appendFileSync（规格 2026-09-22 D1 原样）；缓冲
+/** 会话日志写面（事件级落盘）：未缓冲=逐事件 appendFileSync（事件级落盘规格 D1 原样）；缓冲
  *  （4A-4，daemon 活会话）=内存缓冲 40ms/64KB 批量 appendFile——user/snapshots/truncate 事件即
  *  时触发批量落盘（生命周期点低延迟），子智能体 token 流等高频机械行走定时/定量批量。崩溃丢失
  *  窗口从「在飞一步」放宽到「一个批量窗」（≤64KB），换 daemon 活会话 token 流零同步阻塞；
@@ -1375,7 +1375,7 @@ export class SessionJournal {
   private registeredPath: string | undefined;
   private inFlight: InFlightChunk[] = [];
   private closed = false;
-  /** 末条已落档行（2026-12-06 同重复行守卫）：档面不变量「同一字节级行不连续重复落档」——
+  /** 末条已落档行（同重复行守卫）：档面不变量「同一字节级行不连续重复落档」——
    *  正常链每行 ts/seq 至少一项推进,连续重复行只可能来自上游重放 churn。写面单点拒收,上游
    *  任何失控都到此为止（fail-bounded,丢重复行不丢新事实）;镜像同守卫（投影语义一致）。
    *  跨档重置：换档（rotate/attach）按新档首行重计 */
@@ -1421,7 +1421,7 @@ export class SessionJournal {
     this.startId(newSessionId(), version);
   }
 
-  /** 预铸 id 建档（2026-11-15 sunx P3 Task 2「先铸 id 再建档」缝）：sunx 出生即铸档——域目录路径依赖
+  /** 预铸 id 建档（sunx P3 Task 2「先铸 id 再建档」缝）：sunx 出生即铸档——域目录路径依赖
    *  journalId（sunxDomainDir 单点），id 须先于域目录存在。写面同 startId（header 立即落盘），仅 id 由
    *  调用方给定；已建档幂等 no-op（start 同守卫）。standard 惰性建档（start）路径零变化 */
   startWithId(id: string, version = 3): void {

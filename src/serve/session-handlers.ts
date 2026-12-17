@@ -87,7 +87,7 @@ export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessa
   }
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
-  // 命令协议系统层拦截（2026-12-10 用户裁定「命令显示成同样的 mdlink 协议，解析在系统层拦截」）：
+  // 命令协议系统层拦截（「命令显示成同样的 mdlink 协议，解析在系统层拦截」）：
   // 整条消息锚定为 `[名](cmd:<name>) [args]` 时直接走 runCommand，不投递模型（与 /session/:id/command
   // 同链路，转录/回执不变）；非支持命令回落斜杠文本（与旧「不支持的 /cmd 照发模型」一致）。
   // 带图消息不做命令解释（命令不消费图片，避免静默丢图）。
@@ -221,9 +221,9 @@ export async function handleSessionRename(io: SessionHandlerIo, req: http.Incomi
   const jid = session.attachedJournalId;
   if (jid === undefined) return io.send(res, 409, { error: 'no journaled session' });
   writeSessionMeta(session.dataDir, jid, { title }); // 域绑定寻址（P3 Task 3）：sunx 随域,standard=resolveDataDir 既有推导字节不变
-  // sunx 改名同步（2026-11-15 用户裁定「支持改名,按照你的方式」）：尾追一行进链——模型下一轮即知新名
+  // sunx 改名同步（「支持改名,按照你的方式」）：尾追一行进链——模型下一轮即知新名
   // （append-only 前缀零破坏;出生名冻结层定版不重写,改名行=唯一同步通道,后到者优先）
-  // 通道聊天会话不注入（2026-11-25 用户报障「飞书发『任务状态』被当成我的改名指令」根修）：
+  // 通道聊天会话不注入（「飞书发『任务状态』被当成我的改名指令」根修）：
   // 通道 Sunx 的身份=通道配置的应用名（出生品性冻结层），会话名只是显示标签；且通道会话名由
   // GUI 首条消息总结自动派生（use-chat-title 总结→rename 同链）——注入 [rename] 会把一次普通
   // 的标题派生变成模型眼里的「用户把我改名」，模型据此改写记忆/自称
@@ -233,7 +233,7 @@ export async function handleSessionRename(io: SessionHandlerIo, req: http.Incomi
   io.send(res, 200, { ok: true, title });
 }
 
-/** PATCH /session/:id/group {groupId}（2026-11-26 群组规格 §3.2）：Sunx 换群——写旁车 meta.groupId，
+/** PATCH /session/:id/group {groupId}（群组规格 §3.2）：Sunx 换群——写旁车 meta.groupId，
  *  房间历史不迁移；归档/非 sunx/无档/未知群拒绝。群存在性走 groups.json 单点。 */
 export async function handleSessionGroup(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   if (!validSessionId(id)) return io.send(res, 400, { error: 'invalid session id' });
@@ -262,7 +262,7 @@ export function handleSessionTitleGet(io: SessionHandlerIo, res: http.ServerResp
   if (!validSessionId(id)) return io.send(res, 400, { error: 'invalid session id' });
   const session = io.sessions.get(id);
   if (session === undefined) return io.send(res, 404, { error: 'unknown session' });
-  // 未铸档(出生后零实质事件):meta 缺——sunx 回创建名+kind(2026-11-15 用户实测「打开就是
+  // 未铸档(出生后零实质事件):meta 缺——sunx 回创建名+kind(「打开就是
   // 新会话」:打开即显姓名,窗口期到首条消息落 birth 为止;零档案语义不变,不提前建档)。
   // kind 随响应透出——GUI 菜单/欢迎语 Sunx 化分支的单点数据通道(useChatTitle 挂载回读)
   const name = session.sunxName;
@@ -272,7 +272,7 @@ export function handleSessionTitleGet(io: SessionHandlerIo, res: http.ServerResp
     return io.send(res, 200, { ...(kind === 'sunx' && name !== undefined ? { title: name } : {}), kind });
   }
   const meta = readSessionMeta(session.dataDir, journalId); // 域绑定寻址（P3 Task 3）：sunx 随域,standard 字节不变
-  // 出生名回落仅手建 Sunx（2026-11-25 用户裁定「每个会话的名称和普通会话一样显示成第一句
+  // 出生名回落仅手建 Sunx（「每个会话的名称和普通会话一样显示成第一句
   // 消息的总结」+「内部会话名称没有实时更新」根修）:通道聊天会话(channelMeta 在场)不回落
   // 应用名——顶栏随首条消息总结/重命名走,不再钉应用名
   io.send(res, 200, {
@@ -285,7 +285,7 @@ export function handleSessionTitleGet(io: SessionHandlerIo, res: http.ServerResp
   });
 }
 
-/** POST /session/:id/charter {text}（2026-11-15 sunx P1 Task 4）：品性（charter）编辑——
+/** POST /session/:id/charter {text}（sunx P1 Task 4）：品性（charter）编辑——
  *  ①尾追替代行进链（appendChain note——append-only,运行中调用安全,pump 侧链行订阅自动落档+广播,
  *  模型下一轮即见「以本行为准」）②meta.charterRev=旧值+1（?? 0 起步;出生品性=1,首次编辑即 v2）
  *  ③200 {ok,charterRev}。非 sunx 会话 409（kind 判定读 sessionKind 实例字段）;text 空白 400;
@@ -310,14 +310,14 @@ export async function handleSessionCharter(io: SessionHandlerIo, req: http.Incom
   const rev = (readSessionMeta(dataDir, jid).charterRev ?? 0) + 1;
   // 尾追替代行（裁定字面：英文单语,前缀行+空行+全文）——append-only 链行,运行中安全
   session.runtime.harness.context.appendChain([{ action: 'note', observation: `[charter v${rev}] supersedes the earlier charter; from now on follow the charter below.\n\n${text}` }]);
-  // meta 同拍双键（fix round 1）：charterRev 序次 + charterText 当前全文（读面持久事实源——重启
+  // meta 同拍双键：charterRev 序次 + charterText 当前全文（读面持久事实源——重启
   // 重开 reCast 读 meta.charterText,编辑文跨重启存活;快照 sig.charter 是出生冻结层恒不随编辑动）
   writeSessionMeta(dataDir, jid, { charterRev: rev, charterText: text });
   session.noteCharterEdit(text); // 读面内存跟进（在座窗 GET 预填=当前全文,非出生冻结层旧文）
   io.send(res, 200, { ok: true, charterRev: rev });
 }
 
-/** GET /session/:id/charter（2026-11-15 sunx P2 Task 7）：品性读面——当前全文+rev（GUI
+/** GET /session/:id/charter（sunx P2 Task 7）：品性读面——当前全文+rev（GUI
  *  CharterDialog 预填数据源;append-only 替代行语义=全文替换,预填空会让用户盲改）。合同与
  *  POST 同口径：坏 id 400 / 未知会话 404 / 非 sunx 409。只读无写副作用——未铸档 sunx 不
  *  ensureJournalMinted（rev 回落出生初版 1,text 取会话跟踪面出生原文;幽灵会话不变式不破） */
@@ -348,7 +348,7 @@ export async function handleSessionCommand(io: SessionHandlerIo, req: http.Incom
 
 
 /** GET /session/:id/tasks(G10-C6 后台任务面板):账本行(脱敏——stop 句柄/文件路径不出端点) */
-/** 任务输出尾读（2026-10-24 后台任务面结果区）：末 4KB 有界读，头截断标 outputTruncated——
+/** 任务输出尾读（后台任务面结果区）：末 4KB 有界读，头截断标 outputTruncated——
  *  账本输出流式落 <dataDir>/tasks/<id>.log，结果(如果有)随 /tasks 行内联回（任务量小,逐行
  *  尾读成本可控）;读失败(竞态删除/权限)缺字段,GUI 结果区即不示 */
 const TASK_TAIL_BYTES = 4096;
@@ -374,9 +374,9 @@ function taskOutputTail(file: string): { outputTail: string; outputTruncated?: b
 export function handleSessionTasks(io: SessionHandlerIo, res: http.ServerResponse, id: string): void {
   const session = io.sessions.get(id);
   if (session === undefined) return io.send(res, 404, { error: 'unknown session' });
-  // 板任务派发登记(boardDispatch)不进 GUI 后台任务面(2026-11-03 用户裁定):团队任务归任务板呈现,
+  // 板任务派发登记(boardDispatch)不进 GUI 后台任务面:团队任务归任务板呈现,
   // 此处只剩 exec / 后台 spawn(subagent);等待面(task_wait/agent_team_task_wait)仍见全量账本。
-  // 继承记录(inherited,2026-11-25 用户裁定「复制任务记录,不复制后台任务板」)同样不进本面板——
+  // 继承记录(inherited,「复制任务记录,不复制后台任务板」)同样不进本面板——
   // /new 并入的旧座终态记录只作记录面可溯(task_status 可见),后台任务页签只列本会话自己的任务
   const rows = session.runtime.harness.tasks.list()
     .filter((t2) => t2.boardDispatch !== true && t2.inherited !== true)
@@ -386,7 +386,7 @@ export function handleSessionTasks(io: SessionHandlerIo, res: http.ServerRespons
     label: t2.label,
     ...(t2.title !== undefined ? { title: t2.title } : {}),
     status: t2.status,
-    ...(t2.stopReason !== undefined ? { stopReason: t2.stopReason } : {}), // 取消类型(2026-11-16 用户裁定)
+    ...(t2.stopReason !== undefined ? { stopReason: t2.stopReason } : {}), // 取消类型
     startedAt: t2.startedAt,
     ...(t2.endedAt !== undefined ? { endedAt: t2.endedAt } : {}),
     ...(t2.exitCode !== undefined ? { exitCode: t2.exitCode } : {}),
@@ -395,7 +395,7 @@ export function handleSessionTasks(io: SessionHandlerIo, res: http.ServerRespons
   io.send(res, 200, rows);
 }
 
-/** POST /session/:id/tasks/stop（2026-11-02 用户裁定「暂停就是复用 task_stop」）：body {id: taskId}；
+/** POST /session/:id/tasks/stop（「暂停就是复用 task_stop」）：body {id: taskId}；
  *  经 resolveId 归一（task_wait 同款）。停止语义=abortLedger（exec 杀进程树/subagent 打断线），终态落
  *  'stopped'，task_wait 等待面自然收敛。404=会话/任务未知；已终态幂等回执 200 */
 export function handleTaskStop(io: SessionHandlerIo, res: http.ServerResponse, id: string, taskId: string): void {
@@ -407,7 +407,7 @@ export function handleTaskStop(io: SessionHandlerIo, res: http.ServerResponse, i
   if (t.status !== 'running') {
     return io.send(res, 200, { id: t.id, status: t.status, receipt: `task ${t.id} already finished with status ${t.status}` });
   }
-  abortLedger(session.runtime.harness.tasks, t, 'manual'); // 人为取消(2026-11-16 用户裁定:页签停止钮走 HTTP 直停)
+  abortLedger(session.runtime.harness.tasks, t, 'manual'); // 人为取消(页签停止钮走 HTTP 直停)
   io.send(res, 200, { id: t.id, status: session.runtime.harness.tasks.get(tid)?.status ?? 'stopped' });
 }
 
@@ -455,7 +455,7 @@ export function handleAnchors(io: SessionHandlerIo, res: http.ServerResponse, id
   io.send(res, 200, { anchors });
 }
 
-/** 回退点后仍在运行的执行体停掉(2026-11-06 严格回退):其记录已被裁出新档,留着即不可见的
+/** 回退点后仍在运行的执行体停掉(严格回退):其记录已被裁出新档,留着即不可见的
  *  孤儿进程。后台任务(exec/直发 spawn)走 abortLedger;板任务走 stopBoardTask(pending 取消/
  *  running 中止台账);活成员走 team.stop(成员台账行已随 createdAt 裁出)。执行体停止事件落在
  *  旧会话对象投影上(旧档不在列表),新会话零污染 */
@@ -576,7 +576,7 @@ export async function handleSessionTierEffort(io: SessionHandlerIo, req: http.In
 export { handleAppPinsGet, handleAppPinsPut, handleAppSeenGet, handleAppSeenPut, handleAppGuiStateGet, handleAppGuiStatePut, handleGuiStateGet, handleGuiStatePut } from './app-state-handlers';
 
 /** 会话列表面+归档族（sessions-list-handlers.ts 单点,本路径再导出供 daemon 路由/测试消费）;
- *  sunx 域枚举面（2026-11-15 sunx P3 Task 3 GET /sunx/sessions）同族随拆挂载 */
+ *  sunx 域枚举面（sunx P3 Task 3 GET /sunx/sessions）同族随拆挂载 */
 export { handleSessionsRecent, handleSessions, handleSunxSessions, liveSessionByJournal, findJournalOwner, findSunxJournalOwner, findChannelsJournalOwner, handleSessionArchive, handleSessionsArchived } from './sessions-list-handlers';
 export function handleSessionModelGet(io: SessionHandlerIo, res: http.ServerResponse, id: string): void {
   const session = io.sessions.get(id);
@@ -585,7 +585,7 @@ export function handleSessionModelGet(io: SessionHandlerIo, res: http.ServerResp
   if (sw === null) return io.send(res, 200, { current: undefined, choices: [] });
   // current 回退(SUNSHINEX_MODEL env 直导出档):切换器未选时 default 内芯即 env 模型——回其名供 GUI
   // pill 显示具体模型(Codex 同形),而非「默认模型」占位
-  // (2026-10-28 spec §15:providers 唯一事实源,装配方恒切 choices[0],响应不携带缺省标记位)
+  // (spec §15:providers 唯一事实源,装配方恒切 choices[0],响应不携带缺省标记位)
   const envDefault = (process.env.SUNSHINEX_MODEL ?? '').trim();
   io.send(res, 200, {
     current: sw.currentId() ?? (envDefault !== '' ? envDefault : undefined),
@@ -593,7 +593,7 @@ export function handleSessionModelGet(io: SessionHandlerIo, res: http.ServerResp
   });
 }
 
-/** 队列暂停/恢复（2026-11-23 用户裁定「中断同时暂停队列,横幅继续钮解除」）：置/清运行时暂停态——
+/** 队列暂停/恢复（「中断同时暂停队列,横幅继续钮解除」）：置/清运行时暂停态——
  *  暂停态轮收束不自动发出（待发条目留存,快照 queuePaused 面板横幅）;恢复 idle 即按序续发。
  *  与 interrupt 分立端点：composer 停止钮= interrupt + queue/pause 两连;「暂停并立即发送」仅 interrupt
  *  （恢复既有自动流）。无排队条目同样受理（状态先行,后入队条目同受暂停管辖） */
@@ -634,7 +634,7 @@ export async function handleSessionMode(io: SessionHandlerIo, req: http.Incoming
   if (mode !== 'read-only' && mode !== 'acceptEdits' && mode !== 'full-access' && mode !== 'plan') return io.send(res, 400, { error: 'invalid mode' });
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
-  // Sunx 不支持计划模式（2026-11-27 用户裁定）：权限面三档；plan 仅在普通会话开放。
+  // Sunx 不支持计划模式：权限面三档；plan 仅在普通会话开放。
   if (session.sessionKind === 'sunx' && mode === 'plan') return io.send(res, 400, { error: 'plan mode is not supported for Sunx' });
   // setMode 异步化(终审修复:disarm 收口——切离 plan 先中止在途流程再实切)后本端点 await 等其落定,
   // 409 busy 面语义不变;disarm 收束窗口内被并发 run 抢跑同样归 busy
@@ -658,7 +658,7 @@ export async function handleBoardStop(io: SessionHandlerIo, req: http.IncomingMe
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
   const raw = taskId.trim();
-  const stopped = stopBoardTask(session.runtime.harness.taskboard, session.runtime.harness.tasks, raw, 'manual'); // 人为取消(GUI 板停止钮,2026-11-16 用户裁定)
+  const stopped = stopBoardTask(session.runtime.harness.taskboard, session.runtime.harness.tasks, raw, 'manual'); // 人为取消(GUI 板停止钮)
   if (stopped === undefined) {
     io.send(res, 400, { error: `unknown task: ${raw}` });
     return;
@@ -680,7 +680,7 @@ export async function handleBoardStop(io: SessionHandlerIo, req: http.IncomingMe
 export function handleSnapshot(io: SessionHandlerIo, res: http.ServerResponse, id: string | undefined, page?: import('../serve/session').SessionSnapshotPage): void {
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
-  // P6 §4:挂起段由会话自产（表下沉后快照合并零过滤）;2026-10-26 三期:page 透传分页(缺省尾窗 200)
+  // P6 §4:挂起段由会话自产（表下沉后快照合并零过滤）;三期:page 透传分页(缺省尾窗 200)
   io.send(res, 200, { ...session.snapshotResponse(page), pending: session.pendingSnapshot() });
 }
 
@@ -706,7 +706,7 @@ export async function handleAttach(io: SessionHandlerIo, req: http.IncomingMessa
     io.send(res, r.error.code === 'INVALID_STATE' ? 409 : 400, { error: r.error.message });
     return;
   }
-  // kind 随 attach 应答透出(2026-11-17 用户实测「Sunx 会话打开先显示普通欢迎页」根因:
+  // kind 随 attach 应答透出(「Sunx 会话打开先显示普通欢迎页」根因:
   //   GUI 只能靠后续 title GET 拿 kind,首帧/失败即落普通欢迎——attach 就地带回消除竞态)
   const attached = io.sessions.get(r.value.sessionId);
   io.send(res, 200, { ok: true, sessionId: r.value.sessionId, root: r.value.root, ...(attached?.sessionKind !== undefined ? { kind: attached.sessionKind } : {}) });
@@ -745,7 +745,7 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
     io.send(res, 400, { error: 'invalid mode' });
     return;
   }
-  // 工作区隔离(2026-11-10 用户裁定「新会话可选 git worktree 隔离」):worktree=true(自动名 wt-xxxx)
+  // 工作区隔离(「新会话可选 git worktree 隔离」):worktree=true(自动名 wt-xxxx)
   // 或名字串——建树后以树路径为 root 走既有装配链(CLI --worktree 同一条路径);非 git 目录 400。
   // 树根 <dataDir>/worktrees/<name>,分支 wt-<name>,登记 registry.json(删档连带清理,见 DELETE)
   const wtRaw = (parsed.body as { worktree?: unknown } | null)?.worktree;
@@ -753,14 +753,14 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
     io.send(res, 400, { error: 'worktree must be true or a name' });
     return;
   }
-  // 隔离会话签出分支(2026-11-10 用户裁定):branch=既有分支直签/不存在按名新建;被其他 worktree
+  // 隔离会话签出分支:branch=既有分支直签/不存在按名新建;被其他 worktree
   // 签出 → 409 BRANCH_HELD(GUI 弹「已被签出」引导重选/改名)
   const wtBranchRaw = (parsed.body as { branch?: unknown } | null)?.branch;
   if (wtBranchRaw !== undefined && typeof wtBranchRaw !== 'string') {
     io.send(res, 400, { error: 'branch must be a string' });
     return;
   }
-  // sunx 会话三参（2026-11-15 sunx P1 Task 4）：kind 仅认 'sunx' 字面（其余值 400——不静默收留,
+  // sunx 会话三参（sunx P1 Task 4）：kind 仅认 'sunx' 字面（其余值 400——不静默收留,
   // mode 白名单同纪律）;name=自定义会话名（trim 非空,帽 80 与 rename 同口径）;charter=品性原文
   // （原样直存,不 trim——用户自撰物料逐字进冻结层）。name/charter 仅 kind='sunx' 时透传——
   // kind 缺席=standard 路径零变化（旧形态 body 行为逐字节不变,向后兼容锚）。
@@ -780,7 +780,7 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
     io.send(res, 400, { error: 'charter must be a non-empty string' });
     return;
   }
-  // 群组归属（2026-11-26 群组规格 §3.2）：只对 sunx 生效；缺省=默认群；未知群 400。校验放在
+  // 群组归属（群组规格 §3.2）：只对 sunx 生效；缺省=默认群；未知群 400。校验放在
   // worktree 创建之前（与 mode/kind 同位）——非法入参零副作用，不遗孤儿树。
   const groupIdRaw = (parsed.body as { groupId?: unknown } | null)?.groupId;
   if (groupIdRaw !== undefined && typeof groupIdRaw !== 'string') {
@@ -816,7 +816,7 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
     ...(isSunx && typeof charterRaw === 'string' ? { charter: charterRaw } : {}),
     ...(isSunx ? { groupId } : {}),
   };
-  // 远程配置面（spec 2026-12-15-remote-config-plane R1）：ssh root 会话创建前惰性拉配置镜像
+  // 远程配置面（remote-config-plane 规格 R1）：ssh root 会话创建前惰性拉配置镜像
   // （configRoot 装配读面）；拉取失败不拦建席（工具面不经镜像,镜像平面=已存在内容,R2 补 staleness 上屏）
   if (isRemoteRoot(root)) {
     await pullRemoteConfig(root).catch(() => undefined);
@@ -827,7 +827,7 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
     io.send(res, 400, { error: r.error.message });
     return;
   }
-  // 首会话落座=项目分组「创建」时机(2026-12-08 用户裁定「创建项目不要自动在项目分组下创建,
+  // 首会话落座=项目分组「创建」时机(「创建项目不要自动在项目分组下创建,
   // 只有真正发送第一个会话时才创建」:创建注册面已自动隐藏,此处从隐藏档摘除让侧栏组出现;
   // 摘除幂等——default 草稿锚/worktree 派生 slug 不在隐藏档时零副作用)
   try {
@@ -883,7 +883,7 @@ export async function handleAskReply(io: SessionHandlerIo, req: http.IncomingMes
   io.send(res, 200, { ok: true });
 }
 
-/** POST /plan-approval/:pid {approved,mode?,feedback?}（阶段三 plan-arm,spec §5.1;2026-11-03 修订
+/** POST /plan-approval/:pid {approved,mode?,feedback?}（阶段三 plan-arm,spec §5.1;修订
  *  批准卡三选）：planFlow 裁决回执——沿既有审批路由同形：approved 必布尔（400）、mode 可选且仅
  *  acceptEdits|full-access（400,缺省 acceptEdits 由 plan-flow 兜底）、feedback 可选非空字符串（400;
  *  无 feedback 的 approved:false=放弃本轮,空反馈不 400——GUI 重新计划空框即此形态）;命中且 kind 对
@@ -958,10 +958,10 @@ export async function handleSessionBtw(io: SessionHandlerIo, req: http.IncomingM
   }
 }
 
-/** 辅助对话下一编号:扫父档名下 side 档取最大 N+1。2026-11-06 根修——原为父档 meta sideCount
+/** 辅助对话下一编号:扫父档名下 side 档取最大 N+1。根修——原为父档 meta sideCount
  *  计数,该键随父会话换档(rewind/fork 产新 journal)丢失=序号重置重名(实测「辅助对话 4/5」与盘上
  *  「辅助对话 1」并存);盘面派生对换档与计数丢失免疫(sideCount 停写,存量档不再读)。
- *  2026-11-07:序号落辅助档自身 meta 的显式 sideSeq 数字键(建档时随批写)——标题改文案/多语言不再
+ *  序号落辅助档自身 meta 的显式 sideSeq 数字键(建档时随批写)——标题改文案/多语言不再
  *  静默重号(标题仅展示);存量档无此键回退标题正则(兼容面,随存量自然消亡) */
 export function nextSideSeq(dataDir: string, srcId: string): number {
   let seq = 0;
@@ -997,7 +997,7 @@ export async function handleBranch(io: SessionHandlerIo, req: http.IncomingMessa
   const restoreFiles = body.restoreFiles === true && kind === 'rewind';
   const session = io.sessions.get(id);
   if (session === undefined) return io.send(res, 404, { error: 'unknown session' });
-  // 2026-11-04 用户裁定「辅助会话=观察主对话当前状态,运行中也能 fork」:side fork 放行——
+  // 「辅助会话=观察主对话当前状态,运行中也能 fork」:side fork 放行——
   // journal 追加写、fork 只读复制已落盘行,与运行中的源会话互不干扰;普通 rewind/fork 仍拦
   if (session.status() === 'running' && !side) return io.send(res, 409, { error: 'session is running' });
   const srcId = session.attachedJournalId;
@@ -1017,7 +1017,7 @@ export async function handleBranch(io: SessionHandlerIo, req: http.IncomingMessa
   } else {
     const anchors = listAnchors(jrnl);
     if (anchors[(turn as number) - 1] === undefined) return io.send(res, 400, { error: 'no such turn' });
-    // fork=含点击轮整轮(2026-11-04 用户裁定「点哪轮 fork 其上全部」实测修订:旧切点在点击轮
+    // fork=含点击轮整轮(「点哪轮 fork 其上全部」实测修订:旧切点在点击轮
     // 锚点前=点击轮内容不进子档+下轮 user 段行悬挂)
     cutLine = forkIncludeCut(jrnl, anchors, turn as number);
   }
@@ -1032,13 +1032,13 @@ export async function handleBranch(io: SessionHandlerIo, req: http.IncomingMessa
   if (kind === 'fork') {
     copySessionStores(dataDir, srcId, newId); // 会话级静态存储随 fork 克隆(账本/团队面/辅助档;attach 收养前落位)
     if (side) {
-      // 2026-10-31 用户裁定「辅助对话持久化可见+编号」:辅助档题=辅助对话 N、sideOf 回指父档
+      // 「辅助对话持久化可见+编号」:辅助档题=辅助对话 N、sideOf 回指父档
       // (重进主会话可列其辅助对话)
       const seq = nextSideSeq(dataDir, srcId);
       writeSessionMeta(dataDir, newId, { side: true, title: `辅助对话 ${seq}`, sideSeq: seq, sideOf: srcId });
       pruneSideForkArchive(dataDir, newId);
     } else {
-      // fork 子档题=`Fork of 父显示题`(2026-11-04 用户裁定:前缀显性化,递归 fork 自然链名——
+      // fork 子档题=`Fork of 父显示题`(前缀显性化,递归 fork 自然链名——
       // 父档已带前缀即 Fork of Fork of …)。父显示题经 journalDisplayTitle 单点(meta 题/首条
       // 输入摘要/源 root 名兜底),落 meta 后 /sessions 列表与标题面即显
       writeSessionMeta(dataDir, newId, { title: `Fork of ${journalDisplayTitle(dataDir, srcId, path.basename(session.root))}` });
@@ -1061,7 +1061,7 @@ export async function handleBranch(io: SessionHandlerIo, req: http.IncomingMessa
     session.sessionKind === 'sunx'
       ? ((): CreateSessionOpts => {
           const srcCharter = readSessionMeta(dataDir, srcId).charterText;
-          // 子档出生 meta 补全（2026-11-15 终审 Fix 5）：root/kind 随档落 meta——重启 attachSunxIn
+          // 子档出生 meta 补全：root/kind 随档落 meta——重启 attachSunxIn
           // 重开链读 meta.root 铸壳根（缺席=400 'root missing' 死态）、/sunx/sessions 行 root 非空
           // （GUI 分组键）；kind='sunx' 形态标注。charterText 源档有则随迁（编辑文跨 fork 存续——
           // 与换座壳 charter 同源）。writeSessionMeta 合并语义:fork 题名/side 标记照旧叠加

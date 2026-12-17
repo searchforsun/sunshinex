@@ -4,7 +4,7 @@ import { userConfigDir } from '../config/env';
 import { listScanDataDirs } from './sessions-list-handlers';
 
 /**
- * 缓存登记表单点(2026-11-21 spec §3,docs/superpowers/specs/2026-11-21-archive-retention-
+ * 缓存登记表单点(spec §3,docs/superpowers/specs/2026-11-21-archive-retention-
  * cache-clear-design.md):「正确识别哪些是缓存」的唯一事实源——id/safe 档位/落点三元登记,
  * GET /cache 报体积、POST /cache/clear 受控清理;GUI 双语标签按 id 本地映射(id 稳定)。
  *
