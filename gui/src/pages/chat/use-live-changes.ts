@@ -56,19 +56,33 @@ export function nextPollInterval(lastMs: number, currentMs: number): number {
  *  /已落定 Promise(只够吃掉同拍双双发;不做长 TTL——git-changed 事件必须看到新鲜值)。
  *  隐藏驻留座不轮询由调用面 enabled 门控(Chat 传 active)。 */
 const CHANGES_SHARE_MS = 250;
-const changesShare = new Map<string, { at: number; p: Promise<{ files: LiveChangeFile[] } | null> }>();
-function shareChanges(sessionId: string, run: () => Promise<{ files: LiveChangeFile[] } | null>): Promise<{ files: LiveChangeFile[] } | null> {
+type ChangesShareMap = Map<string, { at: number; p: Promise<{ files: LiveChangeFile[] } | null> }>;
+/** 归属隔离（连接实例级）：同一连接内 Chat 改动条/顶栏/目录树共享同会话在途，跨连接（测试新桩/重连换实例）
+ *  不共享，防旧连接在途/落定 Promise 串到新连接（sessionId 同名跨测试即互串）。 */
+const changesShareByOwner = new WeakMap<object, ChangesShareMap>();
+const changesShareFallback: ChangesShareMap = new Map();
+function shareMapOf(owner?: object): ChangesShareMap {
+  if (owner === undefined) return changesShareFallback;
+  let map = changesShareByOwner.get(owner);
+  if (map === undefined) {
+    map = new Map();
+    changesShareByOwner.set(owner, map);
+  }
+  return map;
+}
+function shareChanges(sessionId: string, run: () => Promise<{ files: LiveChangeFile[] } | null>, owner?: object): Promise<{ files: LiveChangeFile[] } | null> {
+  const share = shareMapOf(owner);
   const now = performance.now();
-  const hit = changesShare.get(sessionId);
+  const hit = share.get(sessionId);
   if (hit !== undefined && now - hit.at < CHANGES_SHARE_MS) return hit.p;
   const p = run();
-  changesShare.set(sessionId, { at: now, p });
-  if (changesShare.size > 8) {
-    const oldest = changesShare.keys().next().value;
-    if (oldest !== undefined) changesShare.delete(oldest);
+  share.set(sessionId, { at: now, p });
+  if (share.size > 8) {
+    const oldest = share.keys().next().value;
+    if (oldest !== undefined) share.delete(oldest);
   }
   p.catch(() => {
-    if (changesShare.get(sessionId)?.p === p) changesShare.delete(sessionId);
+    if (share.get(sessionId)?.p === p) share.delete(sessionId);
   });
   return p;
 }
@@ -81,6 +95,8 @@ export function useLiveGitChanges(
   running: boolean,
   /** 会话内有轮改动记录才拉(无汇总条的会话/辅助对话零 git 开销) */
   enabled: boolean,
+  /** 共享域归属（连接实例；缺省退回全局共享——测试直调场景） */
+  owner?: object,
 ): LiveChanges {
   const [files, setFiles] = useState<LiveChanges>(undefined);
   const genRef = useRef(0);
@@ -99,7 +115,7 @@ export function useLiveGitChanges(
     }
     const gen = ++genRef.current;
     const startedAt = performance.now();
-    return shareChanges(sessionId, f).then(
+    return shareChanges(sessionId, f, owner).then(
       (r) => {
         if (gen === genRef.current) setFiles(r === null ? null : r.files);
         return performance.now() - startedAt;
@@ -109,7 +125,7 @@ export function useLiveGitChanges(
         return performance.now() - startedAt;
       },
     );
-  }, [sessionId]);
+  }, [sessionId, owner]);
 
   useEffect(() => {
     setFiles(undefined);

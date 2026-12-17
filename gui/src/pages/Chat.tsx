@@ -405,7 +405,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
    *  重算——流式内容帧零重算(4B-1 同口径);异步腿由 App bgTasks 直供页签,此处只上抛同步腿 */
   const onSubagentsRef = useRef(onSubagents);
   onSubagentsRef.current = onSubagents;
-  const syncSubagentList = useMemo(() => syncSubagentsOf(chat.entries), [chat.structureVersion, chat.seedGen, chat.entries]);
+  const syncSubagentList = useMemo(() => syncSubagentsOf(chat.entries), [chat.structureVersion, chat.seedGen]);
   useEffect(() => {
     onSubagentsRef.current?.(syncSubagentList);
   }, [syncSubagentList]);

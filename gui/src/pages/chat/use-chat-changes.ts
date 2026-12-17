@@ -47,6 +47,7 @@ export function useChatChanges(opts: {
     sessionId,
     running,
     active && hasRunChanges,
+    conn,
   );
   // 顶栏总改动(「主会话顶部实时展示 +A −D,点击开审查页」):独立于改动卡的
   // enabled 门(有 run 改动记录才拉)——主会话恒拉(辅助会话不拉,零 git 开销);live 缺场=null 不渲染。
@@ -59,6 +60,7 @@ export function useChatChanges(opts: {
     sessionId,
     running,
     active && sideChat !== true,
+    conn,
   );
   const changesTotal = useMemo(() => {
     const files = topbarLive;

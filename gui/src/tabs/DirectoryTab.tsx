@@ -114,6 +114,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
     sessionId,
     false,
     true,
+    conn,
   );
 
   const setNode = useCallback((path: string, s: NodeState): void => {

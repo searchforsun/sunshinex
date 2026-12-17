@@ -57,6 +57,22 @@ describe('useLiveGitChanges 请求收口(多会话卡顿轮)', () => {
     expect(b.result.current).toEqual(files);
   });
 
+  it('owner 隔离:跨连接同 sessionId 不共享在途(防旧连接 Promise 串入新连接);同 owner 仍共享', async () => {
+    const callsA = vi.fn(() => Promise.resolve({ files }));
+    const callsB = vi.fn(() => Promise.resolve({ files: [{ path: 'b.ts', status: 'M', added: 1, deleted: 0 }] }));
+    const ownerA = {};
+    const ownerB = {};
+    const a = renderHook(() => useLiveGitChanges(callsA, 's-owner-iso', false, true, ownerA));
+    const b = renderHook(() => useLiveGitChanges(callsB, 's-owner-iso', false, true, ownerB));
+    const a2 = renderHook(() => useLiveGitChanges(callsA, 's-owner-iso', false, true, ownerA));
+    await act(async () => {});
+    expect(callsA).toHaveBeenCalledTimes(1); // ownerA 两钩共享
+    expect(callsB).toHaveBeenCalledTimes(1); // ownerB 独立一条不串
+    expect(a.result.current).toEqual(files);
+    expect(b.result.current?.[0]?.path).toBe('b.ts');
+    expect(a2.result.current).toEqual(files);
+  });
+
   it('4B-2:10s 轮询在跑;document.hidden 暂停(到点不拉),恢复可见立即刷新并复位', async () => {
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
