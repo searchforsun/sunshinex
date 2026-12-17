@@ -314,8 +314,15 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     const root = sideScrollRef.current;
     if (root === null) return;
     for (const el of root.querySelectorAll<HTMLElement>('.sx-ws-name, .session-summary')) {
-      if (el.scrollWidth > el.clientWidth + 1) el.setAttribute('data-cut', '');
-      else el.removeAttribute('data-cut');
+      if (el.scrollWidth > el.clientWidth + 1) {
+        el.setAttribute('data-cut', '');
+        // 悬停延迟滚动量(2026-12-17 用户裁定「鼠标放置超过一定时间自动向左滚动显示剩下内容」):
+        // CSS 以负 text-indent 滑出溢出量,滚动距离=此处实测
+        el.style.setProperty('--cut-overflow', `${el.scrollWidth - el.clientWidth}px`);
+      } else {
+        el.removeAttribute('data-cut');
+        el.style.removeProperty('--cut-overflow');
+      }
     }
   }, []);
   useLayoutEffect(() => {
