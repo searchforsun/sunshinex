@@ -1,5 +1,5 @@
 /**
- * 远程主机档案存储(spec 2026-11-24 远程工作区 SSH §4):host 档案(id/name/host/port/auth/
+ * 远程主机档案存储(远程工作区 SSH 规格 §4):host 档案(id/name/host/port/auth/
  * keyPath/keyPassphrase/password/enabled + hostKeyFingerprint)持久化单点——load 带 ENOENT
  * 容忍 + 坏档 quarantine + persist tmp+rename 原子写,骨架与 channels/store.ts 同款(先读它
  * 对齐习惯),仅数据形状换为 {version:1, hosts: RemoteHost[]}。

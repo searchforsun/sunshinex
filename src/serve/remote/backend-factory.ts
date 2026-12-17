@@ -1,5 +1,5 @@
 /**
- * BackendFactory(spec 2026-11-24 远程工作区 SSH §7「BackendFactory」):root scheme →
+ * BackendFactory(远程工作区 SSH 规格 §7「BackendFactory」):root scheme →
  * 执行后端的分发单点——`ssh://` 形态解析 hostId 从连接池取 ready 通道造 SshBackend;本地形态
  * 回 ProcessSandbox(旧路径)。消费点=serve 装配链(session-lifecycle createSessionIn 构造期解析,
  * 经 SessionRuntime.assemble 透传 createKernelRuntime → buildHarness → new Harness 的

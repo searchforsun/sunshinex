@@ -1,5 +1,5 @@
 /**
- * server bundle 部署器(spec 2026-11-24 远程工作区 SSH §5):把本地 esbuild 单文件
+ * server bundle 部署器(远程工作区 SSH 规格 §5):把本地 esbuild 单文件
  * dist-remote/server.cjs(+remote-server.version 档,bundle 脚本产物)部署到远程
  * ~/.sunshinex/remote/。部署发生在协议会话建立前(鸡生蛋解耦,简报 Interfaces 钉死)——
  * conn 只依赖裸 ssh2 连接级访问器 `{exec, sftpRead, sftpWrite, sftpStat}`,不经 RemoteChannel;

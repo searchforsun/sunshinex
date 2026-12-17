@@ -1,5 +1,5 @@
 /**
- * 远程 server 拉起器(spec 2026-11-24 远程工作区 SSH §5「拉起与生命周期」):连接池
+ * 远程 server 拉起器(远程工作区 SSH 规格 §5「拉起与生命周期」):连接池
  * launcher 注入缝(PoolOptions.launcher:`(conn) => Promise<RemoteChannel>`)的生产实现——
  * 拿裸 ssh2 Client 走全链:
  *   (a) 部署器 ensureDeployed(T4,吃裸访问器 {exec,sftpRead,sftpWrite,sftpStat},鸡生蛋解耦:

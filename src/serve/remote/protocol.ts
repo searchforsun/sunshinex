@@ -3,7 +3,7 @@
 export const SIGNAL_NUMBERS: Record<string, number> = { SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGTERM: 15 };
 
 /**
- * sunx-remote 帧协议编解码单点(spec 2026-11-24 远程工作区 SSH §6):daemon 与远程 server 之间
+ * sunx-remote 帧协议编解码单点(远程工作区 SSH 规格 §6):daemon 与远程 server 之间
  * 跑在 SSH exec 通道 stdio 上的 JSON-lines 协议(stdout = 帧流,\n 分界;stderr 是日志不入协议)。
  * 连接池(task-3)与远程 server 入口(task-4)双向共享本模块,故必须零依赖——不 import 任何
  * 模块(Buffer 为 Node 全局),task-4 的 server.cjs 单文件也能逐字抄走同一套编解码。

@@ -1,5 +1,5 @@
 /**
- * serve 层路由判定单点(spec 2026-11-24 远程工作区 SSH §8「file/tree/git 按工作区形态
+ * serve 层路由判定单点(远程工作区 SSH 规格 §8「file/tree/git 按工作区形态
  * 分发」):remoteChannelOf(root)——root 为 `ssh://` 远程形态**且**连接池已有该主机 ready 通道时
  * 返回通道;本地 root 恒 undefined 走原路径,远程未连接/池通道不在同样 undefined(T8「session-changes
  * 族静默空」降级形态,本任务清偿后仍保留为连接断开时的优雅降级)。session-changes.ts(git 全家桶)

@@ -1,5 +1,5 @@
 /**
- * ssh2 连接池(spec 2026-11-24 远程工作区 SSH §4):每 hostId 至多 1 条 ssh2 Client,产出
+ * ssh2 连接池(远程工作区 SSH 规格 §4):每 hostId 至多 1 条 ssh2 Client,产出
  * RemoteChannel(exec/sftp/pty 三面)——SshBackend 与 serve 路由统一
  * 消费本接口,不直接触碰 ssh2。结构:
  * - **ensure 的最终产物是 RemoteChannel**;launcher 注入缝让部署器可插拔——Task 4 部署器接入

@@ -1,4 +1,4 @@
-/** mock 平台适配器(spec 2026-11-21-channels §3 SPI 的测试夹具实现)——注册表工厂唯一
+/** mock 平台适配器(channels 规格 §3 SPI 的测试夹具实现)——注册表工厂唯一
  *  现役平台:无外连,`start` 存 sink、`emit` 注入 InboundMessage 直达 sink,出站全量记入
  *  公开 `sent` 日志供测试断言;caps 可由 `ident.mockCaps`(JSON 字符串,解析失败回缺省)
  *  覆写,供下游 router 降级链用例捏造能力组合。供 Task 5 router / Task 7 engine 测试消费。 */

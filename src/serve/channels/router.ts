@@ -1,4 +1,4 @@
-/** 通道入站管线（spec 2026-11-21-channels §4 绑定解析/提交分派）：IM 聊天消息 →
+/** 通道入站管线（channels 规格 §4 绑定解析/提交分派）：IM 聊天消息 →
  *  去重（(channel,msgId) LRU 4096）→ 配置门（缺失/!enabled 静默丢弃）→ 准入（群聊须 atBot；
  *  list 白名单 userIds/chatIds 命中其一；first-user 锁定 ≠ 发送者 → ack 拒绝）→ 审批回复截胡
  *  （deps.pendingReply 命中即消费，不发 ack——engine 接线 projector，Task 6/7）→ 指令短路

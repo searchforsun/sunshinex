@@ -1,5 +1,5 @@
 /**
- * sunx-remote 远程 server 入口(spec 2026-11-24 远程工作区 SSH §5/§6):跑在远程机上的执行服务,
+ * sunx-remote 远程 server 入口(远程工作区 SSH 规格 §5/§6):跑在远程机上的执行服务,
  * esbuild 打成单文件 server.cjs(scripts/bundle-remote-server.mjs)部署到 ~/.sunshinex/remote/,
  * 由 daemon 连接池经 SSH exec 通道拉起,协议跑在通道 stdio 上(JSON-lines,\n 分界)。stdout 只写
  * 协议帧,诊断日志全走 stderr(T2 审查约束:exec 通道不带 PTY 由拉起方保证,防 LF→CRLF 混入行)。

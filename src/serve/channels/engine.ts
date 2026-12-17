@@ -1,4 +1,4 @@
-/** 通道引擎(spec 2026-11-21-channels §2/§8.3):生命周期与调和单点——把 router(入站管线)/
+/** 通道引擎(channels 规格 §2/§8.3):生命周期与调和单点——把 router(入站管线)/
  *  ReplyProjector(出站投影)/平台适配器(SPI 收发)/ChannelsBindingsStore(绑定档)组装成有生命周期的
  *  整体:start() 装载配置调和起停、stop() 全量收口、health() 健康快照、test(id) dry-run 测试连接、
  *  mockAdapter() 测试注入面。

@@ -1,4 +1,4 @@
-/** 通道平台适配器 SPI(spec 2026-11-21-channels §3)——唯一每平台一变的接口:
+/** 通道平台适配器 SPI(channels 规格 §3)——唯一每平台一变的接口:
  *  一个平台实现一个类,只声明 caps + 实现收发,降级链(流式→分段 send→终稿 send、
  *  markdown→纯文本、卡片→文字 y/n)在 router 不在适配器。
  *  本文件另承载注册表工厂 createChannelAdapter(按 cfg.platform 分派到具体适配器,

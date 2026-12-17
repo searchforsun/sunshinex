@@ -1,4 +1,4 @@
-/** 通道 bindings 运行时档存储(spec 2026-11-21-channels §4):IM 聊天 ↔ sunshine 会话绑定
+/** 通道 bindings 运行时档存储(channels 规格 §4):IM 聊天 ↔ sunshine 会话绑定
  *  的持久化单点——load 带 ENOENT 容忍 + 坏档 quarantine + persist tmp+rename 原子写,
  *  骨架与 schedules/store.ts 同款,仅数据形状换为 {version:1, bindings: Binding[]}。
  *  供 Task 5 router 做绑定读写;文件 channels-bindings.json。 */

@@ -1,5 +1,5 @@
 /**
- * sunx-remote 协议会话(Task 6,spec 2026-11-24 远程工作区 SSH §6):包住「拉起的远程 server exec
+ * sunx-remote 协议会话(Task 6,远程工作区 SSH 规格 §6):包住「拉起的远程 server exec
  * 通道 stdio」,把 JSON-lines 帧协议(JUST protocol.ts 编解码单点)整理成 daemon 侧的请求-响应 +
  * exec 事件总线——launcher(src/serve/remote/launcher.ts)以它产出 RemoteChannel 的 exec 三方法。
  * 双端形态同构:stdio 源可以是 ssh2 exec 裸通道(生产),也可以是本进程子进程 pipe(测试 ⑤ 裁定:

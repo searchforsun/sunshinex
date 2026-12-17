@@ -1,5 +1,5 @@
 /**
- * /remote HTTP 运维面(spec 2026-11-24 远程工作区 SSH §4「连接层 HTTP 面」/§8):
+ * /remote HTTP 运维面(远程工作区 SSH 规格 §4「连接层 HTTP 面」/§8):
  * 远程主机 CRUD(GET/POST /remote/hosts、PATCH/DELETE /remote/hosts/:id)+ 连接测试
  * (POST :id/test)+ 远程目录浏览(GET /remote/dirpicker)——GUI 远程面的数据源单点。
  * handler 薄层(经 io 取 HostStore 单例与池结构面),daemon 侧 routes 表薄委托。

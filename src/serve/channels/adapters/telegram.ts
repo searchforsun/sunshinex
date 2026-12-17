@@ -1,4 +1,4 @@
-/** telegram 平台适配器(spec 2026-11-21-channels §10,第一个真实平台/SPI 中立性样板)——
+/** telegram 平台适配器(channels 规格 §10,第一个真实平台/SPI 中立性样板)——
  *  收:long-poll getUpdates 循环(update→InboundMessage 映射经 sink);推:sendMessage 全量。
  *  caps 全量覆盖 {streaming:false, markdown:true, card:false, maxTextLength:4096}:不实现
  *  reply/stream(SPI 可选成员),router 据此走「分段 send→终稿 send」降级链;>4096 由
