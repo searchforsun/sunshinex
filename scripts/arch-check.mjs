@@ -56,7 +56,8 @@ function guiFiles() {
 }
 
 // —— R1 分层反向边（TECH-DEBT Q 类机械化；共享中性叶 entry-shared.ts 不在禁向内）——
-const IMPORT_RE = /(?:from\s+|require\(\s*)['"](\.\.?\/[^'"]+)['"]/g;
+// 静态 from/require 与动态 import('…') 两形态同捕（B5：动态 import 同样构成层间值边）
+const IMPORT_RE = /(?:from\s+|require\(\s*|\bimport\(\s*)['"](\.\.?\/[^'"]+)['"]/g;
 for (const file of srcFiles()) {
   const lines = fs.readFileSync(file, 'utf8').split('\n');
   const from = rel(file);

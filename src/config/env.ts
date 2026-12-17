@@ -11,8 +11,15 @@ export function homeDir(): string {
   return home !== undefined && home !== '' ? home : os.homedir();
 }
 
-/** 用户级全局配置目录（对标 Claude Code 的 ~/.claude / Codex 的 ~/.codex 惯例）：跨项目共享一份配置 */
+/**
+ * 用户级全局配置目录（对标 Claude Code 的 ~/.claude / Codex 的 ~/.codex 惯例）：跨项目共享一份配置。
+ * SUNSHINEX_USER_CONFIG_DIR 显式覆盖首读（照 homeDir() 读 HOME 同款形态）——env-only 重定向口，
+ * 照 SUNSHINEX_DATA_DIR 先例（§7）不进 settings 语义键表：开发与测试/可移植部署专用，非用户配置面。
+ * gui-verify 不走此缝（scripts/gui-verify/lib.mjs 靠 HOME 钉扎已整体覆盖派生路径）。
+ */
 export function userConfigDir(): string {
+  const override = process.env.SUNSHINEX_USER_CONFIG_DIR;
+  if (override !== undefined && override !== '') return override;
   return path.join(homeDir(), '.sunshinex');
 }
 

@@ -5,7 +5,6 @@
  * 控制台组回收不掉 daemon/浏览器——跨调用 up/down 生命周期的 Windows 前提）。
  */
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
@@ -143,19 +142,6 @@ export async function waitAppReady(evalJs, timeoutMs = 20_000) {
   throw new Error('GUI 页面就绪超时（#root 未出现）');
 }
 
-/** 预留一个空闲回环端口（serve CLI 档口收紧 1-65535，--port 0 不收——listen(0) 探测后即放） */
-function reserveFreePort() {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.on('error', reject);
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address();
-      const port = typeof addr === 'object' && addr !== null ? addr.port : 0;
-      srv.close(() => (port > 0 ? resolve(port) : reject(new Error('空闲端口探测失败'))));
-    });
-  });
-}
-
 function logTail(logFile) {
   try {
     return fs.readFileSync(logFile, 'utf8').trimEnd().split('\n').slice(-4).join(' | ').slice(0, 240);
@@ -187,7 +173,7 @@ function parsePort(child, logFile, timeoutMs = 30_000) {
   });
 }
 
-/** 起 daemon（全数据面隔离+家目录钉扎+空闲端口+输出落 daemon.log+detached 脱离控制台组）；返回子进程与回执端口 promise。
+/** 起 daemon（全数据面隔离+家目录钉扎+--port 0 直传+输出落 daemon.log+detached 脱离控制台组）；返回子进程与回执端口 promise。
  *  数据面隔离（评审 fix 1/5 裁定全组注入）：DATA_DIR（会话域+daemon 状态档+retention state）+ PROJECTS_DIR +
  *  SUNX_DIR（群组容器随其 -groups 派生）+ CHANNELS_DIR——retention 清扫扫描域（projects 全 slug+sunx+channels
  *  三域并扫）由此全假档化；ARCHIVE_RETENTION_DAYS=0 双保险（resolveRetentionDays('0')=0 在扫描前短路的
@@ -233,10 +219,15 @@ export async function launchDaemon(dataDir) {
   // （harness/tools/websearch.ts 直读，休眠至模型轮触发 websearch）——全仓 env 直读凭据面仅此七槽
   // （channels secret 已退役改 cfg 承载），验证会话不装配真实凭据
   for (const k of ['SUNSHINEX_API_KEY', 'SUNSHINEX_BASE_URL', 'SUNSHINEX_MODEL', 'SUNSHINEX_EMBEDDING_API_KEY', 'SUNSHINEX_EMBEDDING_BASE_URL', 'SUNSHINEX_EMBEDDING_MODEL', 'SUNSHINEX_BING_API_KEY']) delete env[k];
+  // websearch 两槽注入记录（B7）：SUNSHINEX_WEBSEARCH_ENDPOINT / SUNSHINEX_BING_API_KEY 是 runner
+  // 主动注入面（非意外继承），进不进验证会话均系此处显式裁定——前者不在剥除名单（非凭据，仅重定向
+  // 搜索流量且 network guard 判界随之，runner 可注入本地 mock）；后者在七槽剥除名单内（凭据，休眠至
+  // websearch 工具被真回合触发，防有钥 runner 烧真实搜索配额）
   // 隔离横幅（父进程侧落日志）：daemon.log 即审计面可回查的注入证据（retention days=0 与 HOME 钉证明法）
   fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS} credentialEnvSlots=stripped(7)\n`);
-  const port = await reserveFreePort();
-  const child = spawn(process.execPath, [path.join(REPO, 'dist', 'cli', 'index.js'), 'serve', '--port', String(port)], {
+  // --port 0 直传（serve CLI 恢复临时端口形态后规避层退场）：listen(0) 内核派位，回执恒报实际
+  // 监听端口——parsePort 照旧从 daemon.log listening 行解析真实值
+  const child = spawn(process.execPath, [path.join(REPO, 'dist', 'cli', 'index.js'), 'serve', '--port', '0'], {
     cwd: REPO,
     env,
     stdio: ['ignore', logFd, logFd],

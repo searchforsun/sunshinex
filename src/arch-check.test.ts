@@ -56,6 +56,22 @@ test('R1 判别力锚: tui→cli 互引即红', () => {
   });
 });
 
+test('R1 判别力锚: cli→tui 专属夹具即红', () => {
+  withFixture({ 'src/cli/x.ts': "import { a } from '../tui/session';\nexport const b = a;\n" }, (root) => {
+    const r = run(root);
+    assert.notEqual(r.status, 0);
+    assert.match(r.out, /\[R1\]/);
+  });
+});
+
+test('R1 判别力锚: 动态 import() 相对路径同捕（B5 形态）', () => {
+  withFixture({ 'src/harness/x.ts': "export const load = (): Promise<unknown> => import('../tui/session');\n" }, (root) => {
+    const r = run(root);
+    assert.notEqual(r.status, 0);
+    assert.match(r.out, /\[R1\]/);
+  });
+});
+
 test('R2 判别力锚: Math.random 拼接旧方言即红', () => {
   withFixture({ 'src/a.ts': 'export const id = Math.random().toString(36).slice(2);\n' }, (root) => {
     const r = run(root);

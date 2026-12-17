@@ -7,7 +7,7 @@ import type { CliArgs } from '../../entry-shared';
 import { resolveCommandDir } from '../dir-arg';
 import { t } from '../../i18n';
 
-/** 缺省端口（spec §4.3 鉴权/监听裁定的用户面常量）：--port=N 可覆盖；G2 收紧后档口=1-65535，--port=0 已拒（临时端口形态仅 daemon.start({port:0}) 进程内测试通道） */
+/** 缺省端口（spec §4.3 鉴权/监听裁定的用户面常量）：--port=N 可覆盖；--port=0 临时端口（listen(0)，回执报实际监听端口——daemon handle s.port 恒回真实绑定值） */
 const SERVE_DEFAULT_PORT = 7788;
 
 /**
@@ -29,21 +29,22 @@ export async function runServe(args: CliArgs): Promise<void> {
   if (d === undefined) return;
   const preselect = d.dir !== undefined ? path.resolve(d.dir) : undefined;
 
-  // --port 收紧（G2）：只认纯数字串且 1-65535——parseInt 宽松形态（'12abc'、'0x10'）与裸 --port/
-  //  数组形态一律 fail-fast（stderr + exit 1，同「无法识别命令」收口形态）；缺省回落 SERVE_DEFAULT_PORT
+  // --port 校验：只认纯数字串且 0-65535（0=临时端口，listen(0) 由内核派位、回执报实际值）——parseInt
+  //  宽松形态（'12abc'、'0x10'）与裸 --port/数组形态一律 fail-fast（stderr + exit 1，同「无法识别命令」
+  //  收口形态）；缺省回落 SERVE_DEFAULT_PORT
   const portRaw = args.flags.port;
   // --token <t>(G10):显式传入才启用鉴权;缺省免鉴权档(服务恒绑 127.0.0.1,本地工具不设密)
   const tokenFlag = typeof args.flags.token === 'string' && args.flags.token.length > 0 ? args.flags.token : undefined;
   let port = SERVE_DEFAULT_PORT;
   if (portRaw !== undefined && portRaw !== '') {
     if (typeof portRaw !== 'string' || !/^\d+$/.test(portRaw)) {
-      console.error(t(`Invalid --port value: ${String(portRaw)} (digits only, 1-65535)`, `非法的 --port 取值：${String(portRaw)}（纯数字，1-65535）`));
+      console.error(t(`Invalid --port value: ${String(portRaw)} (digits only, 0-65535, 0 = ephemeral)`, `非法的 --port 取值：${String(portRaw)}（纯数字，0-65535，0=临时端口）`));
       process.exitCode = 1;
       return;
     }
     const n = Number(portRaw);
-    if (n < 1 || n > 65535) {
-      console.error(t(`Invalid --port value: ${String(portRaw)} (digits only, 1-65535)`, `非法的 --port 取值：${String(portRaw)}（纯数字，1-65535）`));
+    if (n < 0 || n > 65535) {
+      console.error(t(`Invalid --port value: ${String(portRaw)} (digits only, 0-65535, 0 = ephemeral)`, `非法的 --port 取值：${String(portRaw)}（纯数字，0-65535，0=临时端口）`));
       process.exitCode = 1;
       return;
     }
