@@ -60,14 +60,12 @@ export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
   channelsDir: 'SUNSHINEX_CHANNELS_DIR',
   embeddingBaseUrl: 'SUNSHINEX_EMBEDDING_BASE_URL',
   embeddingModel: 'SUNSHINEX_EMBEDDING_MODEL',
-  // 语音输入总开关(缺省不开启):on=输入框显示语音按钮;
-  // 缺省/off=按钮不渲染(浏览器 Web Speech 与桌面转写引擎一并管住)。转写配置见下两键
+  // 语音输入总开关(缺省不开启):on=输入框显示语音按钮——但生效还需 voiceModels 结构化键
+  // 存在 enabled 条目(无任何语音模型配置=开关强制关,GUI 面禁用+daemon 兜底双闸)。STT 端点
+  // 清单=voiceModels 结构化键(config/voice-models.ts 形状裁决),取代退役的
+  // transcribeProvider/transcribeModel 两键(2026-12-17 裁定:删除即无痕,旧键自 settings.json
+  // 消失后与任何未知键同判=flatten 未知键告警)
   voiceInput: 'SUNSHINEX_VOICE_INPUT',
-  // 语音转写(桌面语音输入):transcribeProvider=providers 条目名(缺省=首个持密钥
-  // 条目),transcribeModel=该厂商 /audio/transcriptions 的音频模型 id(缺省 whisper-1)——
-  // GUI 录音(wav)→ POST /transcribe → daemon 代理调用,密钥恒 daemon 侧(浏览器 Web Speech 不经此)
-  transcribeProvider: 'SUNSHINEX_TRANSCRIBE_PROVIDER',
-  transcribeModel: 'SUNSHINEX_TRANSCRIBE_MODEL',
   websearchProvider: 'SUNSHINEX_WEBSEARCH_PROVIDER',
   websearchEndpoint: 'SUNSHINEX_WEBSEARCH_ENDPOINT',
   websearchApiKey: 'SUNSHINEX_BING_API_KEY',
@@ -96,6 +94,9 @@ interface SettingsDoc {
    *  config/channels.ts，不经 flatten/env 槽；**全局豁免**——项目级整键忽略（通道是 daemon 主动外连的
    *  执行面，项目档定义通道=克隆仓库注入外连目标的供应链攻击面），装载恒走全局档（loadChannels 单点） */
   channels?: unknown;
+  /** voiceModels 结构化语义键原值（语音输入 STT 端点清单，取代退役的 transcribeProvider/
+   *  transcribeModel）：形状裁决在 config/voice-models.ts，不经 flatten/env 槽 */
+  voiceModels?: unknown;
 }
 
 /**
@@ -181,6 +182,7 @@ export function parseSettingsFile(filePath: string): SettingsDoc | null {
   let mcpApprovals: unknown = undefined;
   let mcpDenied: unknown = undefined;
   let channels: unknown = undefined;
+  let voiceModels: unknown = undefined;
   for (const [key, value] of Object.entries(root)) {
     if (key === 'version') continue;
     if (key === 'permissions') {
@@ -211,9 +213,13 @@ export function parseSettingsFile(filePath: string): SettingsDoc | null {
       channels = root[key] as unknown;
       continue;
     }
+    if (key === 'voiceModels') {
+      voiceModels = root[key] as unknown;
+      continue;
+    }
     semantic[key] = value;
   }
-  return { semantic, permissions, providers, plugins, imageHistoryLimit, mcpApprovals, mcpDenied, channels };
+  return { semantic, permissions, providers, plugins, imageHistoryLimit, mcpApprovals, mcpDenied, channels, voiceModels };
 }
 
 interface FlattenResult {

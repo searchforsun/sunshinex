@@ -125,6 +125,41 @@ test('compact 摘要预算化：丢尽可丢块仍超限 → 确定性均匀截�
   assert.deepEqual(chunks.map((c) => c.summary), again.map((c) => c.summary), '同输入确定性一致');
 });
 
+test('compact 去重合并：相同 id 与 Jaccard > 0.9 的近似块合并（保留较长摘要）', async () => {
+  const w = new ContextWindow();
+  const base = Array.from({ length: 40 }, (_, i) => `token${i}`).join(' ');
+  const variant = `${base.replace('token0', 'tokenX')} tail`;
+  const items: ContextItem[] = [
+    { kind: 'history', content: base },
+    { kind: 'history', content: base },
+    { kind: 'history', content: variant },
+  ];
+  const chunks = await w.compact(items);
+  assert.equal(chunks.length, 1, '三块应合并为一块');
+  assert.equal(chunks[0]!.summary, variant, '合并保留较长摘要');
+});
+
+test('compact 大上下文性能：500 chunk 不全量两两 Jaccard 比较', async () => {
+  const words: string[] = [];
+  for (let i = 0; i < 50000; i += 1) words.push(`w${i.toString(36)}`);
+  let seed = 42;
+  const rnd = (): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const items: ContextItem[] = [];
+  for (let i = 0; i < 500; i += 1) {
+    let s = `## S${i}\n`;
+    while (s.length < 1990) s += `${words[Math.floor(rnd() * words.length)]} `;
+    items.push({ kind: 'history', content: s });
+  }
+  const w = new ContextWindow();
+  const t0 = Date.now();
+  const chunks = await w.compact(items, { summaryTokenBudget: 20000 });
+  assert.ok(Date.now() - t0 < 3000, '500 chunk 压缩应在秒级内完成（O(n²) 全量比较会阻塞 daemon 主线程）');
+  assert.ok(chunks.length > 0);
+});
+
 test('summarize 支持外部摘要体：checksum 头不变，正文整体替换', () => {
   const w = new ContextWindow();
   const chunks = [{ id: 'x', summary: 's', type: 'history', priority: 1 }];

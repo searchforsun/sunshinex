@@ -20,7 +20,7 @@ test('spawn 两段式：立即返回任务记录，结论行落任务日志、�
     root,
     mode: 'full-access',
     model: new ScriptedAdapter([
-      JSON.stringify({ tool: 'spawn', input: { prompt: '背景调研：统计 dist 目录', background: true } }),
+      JSON.stringify({ tool: 'spawn', input: { prompt: '背景调研：统计 dist 目录', label: 'dist 统计', background: true } }),
       JSON.stringify({ done: true, reply: '已提交后台子智能体' }),
     ]),
   });

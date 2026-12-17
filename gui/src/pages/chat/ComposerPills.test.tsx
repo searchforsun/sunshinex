@@ -22,8 +22,8 @@ class FakeVoiceRec {
 const CONN = {
   setSessionModel: vi.fn().mockResolvedValue(undefined),
   setSessionEffort: vi.fn().mockResolvedValue(undefined),
-  // 语音总开关开(开关轮):CONN 桩补 settings——voiceInput=on 且无持密钥条目(桌面路径闭)
-  settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { choices: [], apiKeyPresent: {} } })),
+  // 语音总开关开(开关轮):CONN 桩补 settings——voiceInput=on + voiceModels 有生效条目(门禁)且无持密钥条目(桌面路径闭)
+  settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: null }, providers: { choices: [], apiKeyPresent: {} } })),
 } as unknown as Connection;
 
 beforeEach(() => {

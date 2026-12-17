@@ -25,6 +25,7 @@ function mkConn(opts: { voiceOn?: boolean } = {}): WelcomeComposerConn {
     tree: vi.fn(async () => ({ entries: [] })),
     settings: vi.fn(async () => ({
       keys: opts.voiceOn === false ? [] : [{ key: 'voiceInput', value: 'on' }],
+      voiceModels: opts.voiceOn === false ? undefined : { activeBatch: 'glm', activeStream: null },
       providers: { choices: [] },
     })),
     workspaceFiles: vi.fn(async () => ({ files: [] })),

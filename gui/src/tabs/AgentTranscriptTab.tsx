@@ -6,6 +6,7 @@ import type { AgentActivity } from './agent-activity';
 import type { TaskBoardState } from '../projection';
 import type { Connection } from '../connection';
 import { ChatEntryView, CollapsibleBubble, ThinkingEntryView, ToolEntryView } from '../pages/Chat';
+import { PlainUserText } from '../pages/chat/entry-user-bubble';
 import { RunEntryView } from '../pages/chat/EntryViews';
 import { TipButton } from '../pages/chat/RunFooter';
 import { ToolSegBlock } from '../pages/chat/ToolGroups';
@@ -66,7 +67,7 @@ interface AgentTranscriptTabProps {
  *  只读——编辑能力与入口一并退役(「插入会话去掉编辑能力和入口,包括智能体
  *  团队的 send_message」;转录页的插入气泡本就是只读上下文回放)。copied/onCopy 沿页级
  *  useCopyFeedback 单点注入,memo 保流式帧零重渲染 */
-const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, entryKey, ts, copied, onCopy }: {
+const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, entryKey, ts, copied, onCopy, onOpenFile }: {
   text: string;
   insert?: boolean;
   entryKey?: string;
@@ -74,10 +75,13 @@ const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, 
   ts?: number;
   copied: boolean;
   onCopy: () => void;
+  /** 2026-12-17 用户实测「子智能体气泡 [x](skill:x) 没格式化成芯片」:走 PlainUserText 同源
+   *  (实体 mdlink/@文件/⟦引用⟧ chip 化,不只是裸文本) */
+  onOpenFile?: (p: string) => void;
 }): JSX.Element {
   return (
     <div className={`entry entry-user child-user-entry${insert ? ' entry-user-insert' : ''}`} data-entry-key={entryKey}>
-      <CollapsibleBubble text={text} render={(md) => <div className="child-user-text">{md}</div>} />
+      <CollapsibleBubble text={text} render={(md) => <div className="child-user-text"><PlainUserText md={md} onOpenFile={onOpenFile} /></div>} />
       {/* 时刻+复制同排 hover 浮现(「怎么是常显,不是 hover 时显示?还有和复制按钮
           在同一行」):直接复用主对话用户气泡的 .user-actions 行(绝对定位挂气泡下沿、hover/focus
           才显),时刻在前复制钮在后,与主对话逐像素同款 */}
@@ -213,7 +217,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
         renderAssistant={(e2) => <ChatEntryView key={e2.key} entry={e2} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />}
         renderEntry={(e2) => {
           if (e2.kind === 'user') {
-            return <TranscriptUserBubble text={e2.md} insert entryKey={e2.key} ts={e2.ts} copied={copied === 'ok'} onCopy={() => copyText(e2.md)} />;
+            return <TranscriptUserBubble text={e2.md} insert entryKey={e2.key} ts={e2.ts} copied={copied === 'ok'} onCopy={() => copyText(e2.md)} onOpenFile={onOpenFile} />;
           }
           return <ChatEntryView key={e2.key} entry={e2} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />;
         }}
@@ -238,7 +242,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
     if (e.kind === 'user') {
       const insert = isMidRunInsert(entries, i);
       nodes.push(
-        <TranscriptUserBubble key={e.key} text={e.md} insert={insert} entryKey={e.key} ts={e.ts} copied={copied === 'ok'} onCopy={() => copyText(e.md)} />,
+        <TranscriptUserBubble key={e.key} text={e.md} insert={insert} entryKey={e.key} ts={e.ts} copied={copied === 'ok'} onCopy={() => copyText(e.md)} onOpenFile={onOpenFile} />,
       );
       continue;
     }
@@ -260,7 +264,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
       <SelActionsOverlay containerRef={bodyRef} onInsert={onInsertMain ?? (() => {})} onSideAsk={onSideAsk} />
       <div className="sx-agent-page-body sx-agent-thread chat" ref={bodyRef} onScroll={onScroll}>
         {userText !== '' && (
-          <TranscriptUserBubble text={userText} copied={copied === 'ok'} onCopy={() => copyText(userText)} />
+          <TranscriptUserBubble text={userText} copied={copied === 'ok'} onCopy={() => copyText(userText)} onOpenFile={onOpenFile} />
         )}
         {activities === undefined || entries.length === 0 ? (
           userText === '' ? (

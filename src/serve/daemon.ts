@@ -44,6 +44,9 @@ import { userConfigDir } from '../config/env';
 import * as configHandlers from './config-handlers';
 import * as skillsHandlers from './config-handlers.skills';
 import * as providersHandlers from './config-handlers.providers';
+import * as voiceModelsHandlers from './config-handlers.voice-models';
+import { voiceStreamConnectionFactory } from './voice-stream';
+import { loadVoiceModels } from '../config/voice-models';
 import type { ConfigHandlerIo } from './config-handlers';
 import { findJournalOwner, findSunxJournalOwner, findChannelsJournalOwner, validSessionId } from './session-handlers';
 import * as sessionHandlers from './session-handlers';
@@ -285,6 +288,12 @@ export class GuiDaemon {
     // ——连接两态迁移时点各出一帧照实广播，桌面/手机弹窗在握手窗口内回绿/翻灰
     onConsumerConnected: () => this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: phoneConnected(this.exposeHandlerIo) }),
     onConsumerDisconnected: () => this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: phoneConnected(this.exposeHandlerIo) }),
+    // /voice-stream 真流式语音面（voice-stream.ts 单点——OpenAI Realtime 标准协议 + 归一契约；
+    // root 选带=项目级 voiceModels 生效面；总闸读 env 与 /transcribe 双闸同源）
+    voiceStream: voiceStreamConnectionFactory({
+      loadEntries: (root) => loadVoiceModels(root),
+      voiceInputOn: () => process.env['SUNSHINEX_VOICE_INPUT'] === 'on',
+    }),
   });
   /** 配置变更监听（任务14：双向实时同步的「外部编辑感知」半边）——daemon 持单例；start 时挂全局
    *  目录 + onChange→config-changed 帧广播，会话打开/关闭随 lifecycleIo 挂/拆项目监听；写回环抑制
@@ -1462,9 +1471,13 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/settings/providers/probe', auth: true, run: async (req, res) => providersHandlers.handleProvidersProbe(this.configIo, req, res) },
     // 单模型配置实测:模型名/上下文/JSON 参数/图片多模态,首个异常回执进 toast
     { method: 'POST', path: '/settings/providers/model-test', auth: true, run: async (req, res) => providersHandlers.handleProvidersModelTest(this.configIo, req, res) },
-    // 桌面语音输入:录音 base64 → 厂商 /audio/transcriptions 代理(transcribe.ts 单点;
-    // 密钥恒 daemon 侧出站零回显;配置=语义键 transcribeProvider/transcribeModel)
+    // 桌面语音输入·批量引擎:录音 base64 → 语音模型条目 /audio/transcriptions 代理(transcribe.ts
+    // 单点;密钥恒 daemon 侧出站零回显;配置=voiceModels 结构化键,生效=首个 enabled mode:'batch')
     { method: 'POST', path: '/transcribe', auth: true, run: async (req, res) => this.handleTranscribe(req, res) },
+    // 语音模型配置单条目操作（providers op 同构）:写后链重载——请求时读盘面即改即生效
+    { method: 'PUT', path: '/settings/voice-models/op', auth: true, run: (req, res) => voiceModelsHandlers.handleVoiceModelsOp(this.configIo, req, res) },
+    // 语音模型兼容性探测（配置后自动测试）:OpenAI 标准协议断言（stream=Realtime 会话握手；batch=转写路由）
+    { method: 'POST', path: '/settings/voice-models/probe', auth: true, run: (req, res) => voiceModelsHandlers.handleVoiceModelsProbe(this.configIo, req, res) },
     { method: 'PUT', path: '/settings/permissions/op', auth: true, run: (req, res) => configHandlers.handlePermissionsOp(this.configIo, req, res) },
     // 通道面（channels Task 9，spec §2/§8.3）：/settings/channels 结构化键写面（全局豁免单档——
     // 带 root 400/warnings 非空 400；写后 applyConfigs 热生效 + config-changed 直发，configIo 薄委托）

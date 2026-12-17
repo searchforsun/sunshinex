@@ -1,23 +1,24 @@
 import * as http from 'http';
-import { listProviders } from '../catalog/providers';
-import { resolveProviderApiKey } from '../config/providers';
+import { loadVoiceModels, activeBatchVoiceModel, type LoadedVoiceModels } from '../config/voice-models';
+import type { RequestParamValue } from '../config/request-params';
 
 /**
- * POST /transcribe（桌面语音输入）：GUI 录音(wav/opus)→ base64 上行 → daemon 代理
- * 调用 providers 条目的 OpenAI 兼容 /audio/transcriptions 端点，文本回传。密钥恒 daemon 侧
- * 出站零回显（probe 同口径）；浏览器形态语音走 Web Speech 不经此。
- * 配置=语义键 transcribeProvider（providers 条目名；缺省=首个持密钥条目）+ transcribeModel
- * （音频模型 id，缺省 whisper-1）——settings 页「语音转写」组读写，装载链落 env 槽。
- * 错误语义：400=请求形状坏（audio 缺/非串）；404=指名条目不存在；503=未配置（无条目/无密钥，
- * code 提示 GUI 引导设置页）；502=上游失败（status/detail 透出）。
+ * POST /transcribe（语音输入·批量引擎）：GUI 录音(wav)→ base64 上行 → daemon 代理调用语音模型条目
+ * 的 OpenAI 兼容 /audio/transcriptions 端点，文本回传。密钥恒 daemon 侧出站零回显。
+ * 配置=voiceModels 结构化键（config/voice-models.ts 形状裁决；body.root 选带——项目级清单生效面），
+ * 生效条目=首个 enabled 且 mode='batch'（**零默认回退**：无「首个持密钥条目」、无缺省模型——
+ * transcribeProvider/transcribeModel 语义键 2026-12-17 退役）。条目 params 并入 multipart
+ * （标量 String(v)、数组/对象 JSON.stringify、null 剔除；协议保留键解析面已拒）。
+ * 错误语义：400=请求形状坏（audio 缺/非串）；503=未配置（transcribe-not-configured=无任何 enabled
+ * 条目 / voice-batch-not-configured=仅 stream 条目，code 提示 GUI 引导语音设置页；voice-input-disabled=
+ * 总闸关）；502=上游失败（status/detail 透出）。
  */
 
-/** 可注入面（单测桩：env/providers/密钥/fetch 全可换） */
+/** 可注入面（单测桩：env/清单/fetch 全可换） */
 interface TranscribeDeps {
   env?: Record<string, string | undefined>;
-  /** providers 条目面（缺省=catalog listProviders(null)——probe/装配同源） */
-  providers?: Array<{ name: string; baseUrl: string }>;
-  resolveKey?: (name: string) => string | undefined;
+  /** voiceModels 装载产物（缺省=按 body.root loadVoiceModels(root ?? null) 真读盘） */
+  voiceModels?: LoadedVoiceModels;
   fetchImpl?: typeof fetch;
 }
 
@@ -35,6 +36,15 @@ const mimeExt = (mime: string): string => {
 
 const snippet = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, 200);
 
+/** multipart 字段值形态：标量 String(v)；数组/对象 JSON.stringify；null 剔除（JSON null 入表单=「null」
+ *  字面串，语义误导） */
+function formValueOf(v: RequestParamValue): string | null {
+  if (v === null) return null;
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  return JSON.stringify(v);
+}
+
 export async function handleTranscribeRequest(
   send: (res: http.ServerResponse, status: number, body: object) => void,
   res: http.ServerResponse,
@@ -43,58 +53,50 @@ export async function handleTranscribeRequest(
 ): Promise<void> {
   const env = deps?.env ?? process.env;
   const doFetch = deps?.fetchImpl ?? fetch;
-  // 总开关守卫(缺省不开启):settings voiceInput 缺省/off 时
-  // 一律拒——GUI 面按钮已隐,此处兜底防旁路客户端直打端点
+  // 总开关守卫(缺省不开启):settings voiceInput 缺省/off 时一律拒——GUI 面按钮已隐,
+  // 此处兜底防旁路客户端直打端点。生效还需 voiceModels 有 enabled 条目(GUI 开关门禁同源)
   if (env['SUNSHINEX_VOICE_INPUT'] !== 'on') {
-    send(res, 503, { error: 'voice-input-disabled', hint: 'enable voice input in settings → 通用 → 语音输入' });
+    send(res, 503, { error: 'voice-input-disabled', hint: 'enable voice input in settings → voice input' });
     return;
   }
-  const shape = (typeof body === 'object' && body !== null ? body : {}) as { audio?: unknown; mime?: unknown };
+  const shape = (typeof body === 'object' && body !== null ? body : {}) as { audio?: unknown; mime?: unknown; root?: unknown };
   const audio = typeof shape.audio === 'string' ? shape.audio.trim() : '';
   if (audio === '') {
     send(res, 400, { error: 'audio required (base64)' });
     return;
   }
   const mime = typeof shape.mime === 'string' && shape.mime.trim() !== '' ? shape.mime.trim() : 'audio/wav';
+  const root = typeof shape.root === 'string' && shape.root.trim() !== '' ? shape.root.trim() : null;
 
-  // 条目解析：指名（env 槽）→ 该条目；未指名 → 首个持密钥条目（probe/装配同源 listProviders(null)）
-  const wanted = env['SUNSHINEX_TRANSCRIBE_PROVIDER']?.trim() ?? '';
-  const entries = deps?.providers ?? listProviders(null).providers;
-  const keyOf = deps?.resolveKey ?? resolveProviderApiKey;
-  let entry = wanted !== '' ? entries.find((p) => p.name === wanted) : undefined;
-  if (wanted !== '' && entry === undefined) {
-    send(res, 404, { error: `transcribe provider not found: ${wanted}`, hint: 'check settings → 语音转写 (transcribeProvider)' });
-    return;
-  }
-  let key = entry !== undefined ? keyOf(entry.name) : undefined;
+  // 条目解析：voiceModels 生效面=首个 enabled 且 mode='batch'（零默认回退——只认显式配置）
+  const loaded = deps?.voiceModels ?? loadVoiceModels(root);
+  const entries = loaded.entries;
+  const entry = activeBatchVoiceModel(entries);
   if (entry === undefined) {
-    for (const p of entries) {
-      const k = keyOf(p.name);
-      if (k !== undefined && k !== '') {
-        entry = p;
-        key = k;
-        break;
-      }
+    if (entries.some((e) => e.enabled)) {
+      // 有 enabled 条目但全是 stream 形态：批量引擎无可用端点（分流指引，区别于「完全没配」）
+      send(res, 503, { error: 'voice-batch-not-configured', hint: 'the enabled voice models are stream-only; add a mode:"batch" entry or use the streaming engine' });
+    } else {
+      send(res, 503, { error: 'transcribe-not-configured', hint: 'configure a voice model in settings → voice input' });
     }
-  }
-  if (entry === undefined) {
-    send(res, 503, { error: 'transcribe-not-configured', hint: 'configure a provider with an API key, or set transcribeProvider in settings → 语音转写' });
     return;
   }
-  if (key === undefined || key === '') {
-    send(res, 503, { error: 'transcribe-provider-key-missing', provider: entry.name, hint: `set the API key for provider "${entry.name}"` });
-    return;
-  }
-  const model = env['SUNSHINEX_TRANSCRIBE_MODEL']?.trim() || 'whisper-1';
+
   const url = `${entry.baseUrl.replace(/\/+$/, '')}/audio/transcriptions`;
   const form = new FormData();
   form.append('file', new Blob([Buffer.from(audio, 'base64')], { type: mime }), `audio.${mimeExt(mime)}`);
-  form.append('model', model);
+  form.append('model', entry.model);
+  for (const [key, value] of Object.entries(entry.params ?? {})) {
+    const fv = formValueOf(value);
+    if (fv !== null) form.append(key, fv);
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 60_000); // 音频转写耗时高于聊天探测(probe 6s),60s 预算
   let r: Response;
   try {
-    r = await doFetch(url, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form, signal: ctrl.signal });
+    const headers: Record<string, string> = {};
+    if (entry.apiKey !== undefined && entry.apiKey !== '') headers['authorization'] = `Bearer ${entry.apiKey}`;
+    r = await doFetch(url, { method: 'POST', headers, body: form, signal: ctrl.signal });
   } catch (e) {
     clearTimeout(timer);
     send(res, 502, { error: 'transcription upstream unreachable', detail: e instanceof Error ? e.message : String(e) });
@@ -103,10 +105,10 @@ export async function handleTranscribeRequest(
   clearTimeout(timer);
   if (!r.ok) {
     const detail = snippet(await r.text().catch(() => ''));
-    send(res, 502, { error: `transcription upstream HTTP ${r.status}`, ...(detail !== '' ? { detail } : {}), model, provider: entry.name });
+    send(res, 502, { error: `transcription upstream HTTP ${r.status}`, ...(detail !== '' ? { detail } : {}), model: entry.model, provider: entry.name });
     return;
   }
   const data = (await r.json().catch(() => null)) as { text?: unknown } | null;
   const text = typeof data?.text === 'string' ? data.text : '';
-  send(res, 200, { text, model, provider: entry.name });
+  send(res, 200, { text, model: entry.model, provider: entry.name });
 }

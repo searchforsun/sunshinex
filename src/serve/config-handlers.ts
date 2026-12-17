@@ -42,6 +42,8 @@ import { approveMcpServer, denyMcpServer } from '../catalog/approvals';
 // Task 16 providers/permissions 写面：op 端点收口 catalog 单点（读面 GET /settings 同源 listProviders；
 // 写面三端点随 D126 批F 迁 config-handlers.providers.ts,daemon/测试直配该叶）
 import { listProviders } from '../catalog/providers';
+import { listVoiceModels } from '../catalog/voice-models';
+import { activeBatchVoiceModel, activeStreamVoiceModel } from '../config/voice-models';
 import { addPermission, removePermission } from '../catalog/permissions';
 import { CatalogWriteError, writeJsonAtomic } from '../catalog/io';
 // 提示词槽位面（动态提示词槽位 spec §7，Task 18）：清单=listPromptSlots catalog 单点
@@ -129,10 +131,20 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
   // G8d T5 warnings：两级 settings.json 的 flatten 告警（未知键）项目先行拼全局——GET /settings
   // 透出（RawPane 顶部告警列表消费）；降级语义沿 fileSlots（缺文件/畸形按空）
   const warnings = [...(root !== undefined ? fileWarnings(loadProjectSettings(root)) : []), ...fileWarnings(loadGlobalSettings())];
+  // voiceModels 回显（语音输入设置页数据源，providers 同 posture）：entries=解析归一条目（apiKey
+  // 随条目回显 + apiKeyPresent 布尔供状态点）、activeBatch/activeStream=首启用生效条目名（零默认
+  // 语义的观察面——null=该引擎无可用端点）。warnings=装载告警单（形状裁决逐条跳过的告知面）
+  const voiceView = listVoiceModels(root ?? null);
   io.send(res, 200, {
     keys,
     permissions: { merged, project: projectPerms, global: globalPerms },
     providers: { choices: view.choices, entries: view.providers, apiKeyPresent, warnings: view.warnings },
+    voiceModels: {
+      entries: voiceView.entries,
+      activeBatch: activeBatchVoiceModel(voiceView.entries)?.name ?? null,
+      activeStream: activeStreamVoiceModel(voiceView.entries)?.name ?? null,
+      warnings: voiceView.warnings,
+    },
     warnings,
   });
 }

@@ -26,6 +26,8 @@ import type {
   ProviderModelTestResult,
   RemoteHost,
   RemoteHostInput,
+  VoiceModelOpInput,
+  VoiceStreamChannel,
   CacheClearResp,
   CacheStatusResp,
   ScheduleDraft,
@@ -504,10 +506,22 @@ export interface Connection {
   /** 单模型配置实测:daemon 侧校验上下文/JSON 参数后实发最小 chat 请求验证模型名,
    *  声明支持图片时补发小图验证多模态;失败只回第一条异常（stage 标阶段） */
   testProviderModel(name: string, model: string): Promise<ProviderModelTestResult>;
-  /** POST /transcribe（桌面语音输入）：录音(wav) base64 → daemon 代理 → 配置厂商的
-   *  /audio/transcriptions，密钥恒 daemon 侧出站零回显。非 200 以 HTTP 失败抛错（消息含 status；
-   *  503 transcribe-not-configured=未配置提供方/密钥——GUI 引导设置页「语音转写」） */
-  transcribeAudio(body: { audio: string; mime: string }): Promise<{ text: string }>;
+  /** POST /transcribe（语音输入·批量引擎）：录音(wav) base64 → daemon 代理 → voiceModels 生效
+   *  条目（首个 enabled mode:'batch'）的 /audio/transcriptions，密钥恒 daemon 侧出站零回显。
+   *  非 200 以 HTTP 失败抛错（消息含 status；503 transcribe-not-configured=无任何 enabled 条目、
+   *  voice-batch-not-configured=仅 stream 条目——GUI 引导语音输入设置页） */
+  transcribeAudio(body: { audio: string; mime: string; root?: string }): Promise<{ text: string }>;
+  /** PUT /settings/voice-models/op：语音模型配置单条目操作（providers op 同构）；op 四值
+   *  add|update|remove|setEnabled；400=纯请求形状错误、409=内容/写面错误；成功 200 {ok:true}
+   *  （apiKey 三态随 entry 透传，响应零密钥回显） */
+  putVoiceModelsOp(input: VoiceModelOpInput): Promise<void>;
+  /** POST /settings/voice-models/probe {name}：语音模型兼容性探测（配置后自动测试）——OpenAI 标准
+   *  协议断言（stream=Realtime 握手 session.updated；batch=转写路由），失败即结果 {ok:false,error} */
+  probeVoiceModel(name: string): Promise<{ ok: boolean; error?: string }>;
+  /** /voice-stream（语音输入·真流式引擎通道）：OpenAI Realtime 归一契约客户端面——send=文本帧
+   *  （start/stop），sendAudio=PCM16 分片，onMessage=下行 JSON（ready/partial/final/error），
+   *  onClose=终局。错误帧后服务端即关连接，GUI 走引擎降级链 */
+  openVoiceStream(root?: string): VoiceStreamChannel;
   /** GET /settings/mcp?root=（T4）：两级遮蔽清单（项目全量 source='project' + 全局逐名 shadowed 标记） */
   mcpServers(root?: string): Promise<{ servers: McpRow[] }>;
   /** POST /settings/mcp/probe {root?, name}（T4）：单台真探测联合应答（失败即结果非错误码，见

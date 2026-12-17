@@ -14,6 +14,9 @@ export const SETTINGS_GROUPS: ReadonlyArray<SettingsGroupDef> = [
     items: [
       { id: 'general', title: { en: 'General', zh: '通用' } },
       { id: 'providers', title: { en: 'Models & providers', zh: '模型与提供方' } },
+      // 语音输入(VoicePane,2026-12-17):总开关+语音模型配置卡片列表——从通用页迁出的
+      // 独立设置页(用户裁定「单独的设置页,弹窗探出配置详情」);STT 端点是机器级全局档
+      { id: 'voice', title: { en: 'Voice input', zh: '语音输入' } },
       // 远程主机(remote-workspace-ssh T13,spec §9;Codex Settings → Connections 同位):
       // 主机档案管理面(RemoteHostsPane)——机器级全局档,基础组恒显
       { id: 'remote', title: { en: 'Remote hosts', zh: '远程主机' } },

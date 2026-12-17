@@ -48,6 +48,7 @@ function makeConn(): Connection {
     sunxGroupSend: vi.fn(async () => ({ ok: true as const, messageId: 'm3', seq: 3, targets: [] })),
     settings: vi.fn(async () => ({
       keys: [{ key: 'voiceInput', value: 'on' }],
+      voiceModels: { activeBatch: 'glm', activeStream: null },
       providers: { choices: [{ id: 'm1', model: 'm1' }], apiKeyPresent: { m1: true } },
     })),
     sunxGroupSearch: vi.fn(async () => ({ results: [] })),

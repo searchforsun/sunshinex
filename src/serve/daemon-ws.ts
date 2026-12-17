@@ -7,6 +7,7 @@ import { BATCH_FLUSH_MS, urlOf } from './daemon-wire';
 import { safeDecode } from './daemon-static';
 import type { PtyManager } from './pty';
 import { consumerCookieOf, cookieTokenOf, isTunnelRequest } from './expose';
+import { VOICE_STREAM_PATH } from './voice-stream';
 
 /** WS 保活节拍：30s 一 ping；pong 静默超 60s 即 terminate（close 事件统一清理） */
 const PING_INTERVAL_MS = 30_000;
@@ -97,6 +98,10 @@ interface WsHubDeps {
   /** 消费端 WS 退场回调（D119 批3）：带 consumer 身份的连接关闭即触发——daemon 出真值帧
    *  （存活 WS 归零→false），「手机未连接」不再滞留旧值 */
   readonly onConsumerDisconnected?: () => void;
+  /** /voice-stream 真流式语音连接面（voice-stream.ts 工厂）：upgrade 按路径委托——
+   *  (ws, root 查询参数选带)。协议与事件面/pty 完全不同（二进制音频上行/partial-final 下行），
+   *  不分支会串协议（pty 分支同律）；连接不入广播面与心跳簿记（录音会话短生命周期） */
+  readonly voiceStream?: (ws: WebSocket, root: string | null) => void;
 }
 
 export class WsHub {
@@ -240,6 +245,13 @@ export class WsHub {
       if (m) {
         // 段解码失败按字面处理（get 未命中 → error 帧，fail-closed 不放行错位寻址）
         wss.handleUpgrade(req, socket, head, (ws) => this.onPtyConnection(ws, safeDecode(m[1]), safeDecode(m[2])));
+        return;
+      }
+      if (pathname === VOICE_STREAM_PATH) {
+        // 真流式语音连接面（voice-stream.ts 工厂，G8b T3 pty 分支同律——协议异面不串流）；
+        // root 查询参数选带（项目级 voiceModels 生效面，缺省 null=仅全局档）
+        const root = urlOf(req).searchParams.get('root');
+        wss.handleUpgrade(req, socket, head, (ws) => this.deps.voiceStream?.(ws, root !== null && root !== '' ? root : null));
         return;
       }
       const sp = urlOf(req).searchParams;

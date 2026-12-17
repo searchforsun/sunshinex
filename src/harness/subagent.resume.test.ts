@@ -108,7 +108,7 @@ test('spawn 追加消息在飞拒绝：后台任务 running 期间 resume 回执
     assert.equal(ledgerOf(h).list().filter((t) => t.kind === 'subagent').length, 1, '预检拒绝不产生任务登记');
     // 按 label 追加同拒绝（双键在飞判据）
     await assert.rejects(
-      spawn!.executor({ prompt: 'follow-up', resume: 'w', background: true }),
+      spawn!.executor({ prompt: 'follow-up', label: 'w-follow2', resume: 'w', background: true }),
       (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_STATE',
     );
     gateResolve();
@@ -147,13 +147,13 @@ test('spawn 追加消息未知名：回执 exitCode 1 且提示可续跑清单�
     assert.ok(spawn, 'spawn 应已注册');
     // 空会话未知名：清单为空提示（后台两段式同步预检，提交前内联拒绝）
     await assert.rejects(
-      spawn!.executor({ prompt: 'x', resume: 'ghost', background: true }),
+      spawn!.executor({ prompt: 'x', label: 'x', resume: 'ghost', background: true }),
       (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && e.message.includes('nothing has finished'),
     );
     // 跑完一轮后：未知名提示应列出可续跑键（首轮 label）
     await h.reactor.run({ goal: 'main task' }, { maxSteps: 6 });
     await assert.rejects(
-      spawn!.executor({ prompt: 'x', resume: 'ghost', background: true }),
+      spawn!.executor({ prompt: 'x', label: 'x', resume: 'ghost', background: true }),
       (e: unknown) => {
         assert.ok(e instanceof CodedToolError && e.code === 'INVALID_ARG');
         assert.ok(e.message.includes('resumable: alpha'), `错误应带可续跑清单：${(e as Error).message}`);
@@ -183,7 +183,7 @@ test('dispatch_task resume：透传 forkDispatch（specInput.resume）；null �
   const r = await tool.executor({ spec: 'next round spec', agent_id: null, label: 'w', resume: 'task-prev-01' });
   assert.equal(calls[0]!.input.resume, 'task-prev-01', 'resume 透传 spawnBackground（复用该执行体累计步续跑）');
   assert.match(r.stdout, /^task-x-ts01-ab12 started in background/);
-  await tool.executor({ spec: 'fresh', resume: null });
+  await tool.executor({ spec: 'fresh', label: 'fresh2', resume: null });
   assert.equal(calls[1]!.input.resume, undefined, 'resume=null 归一缺席（新建一次性 worker）');
   await assert.rejects(
     tool.executor({ spec: 'x', resume: 42 }),
@@ -195,7 +195,7 @@ test('dispatch_task resume：透传 forkDispatch（specInput.resume）；null �
     const h = new Harness({ root: tmp, mode: 'full-access', model: { provider: 'probe', chat: textReplyToChatFace(() => JSON.stringify({ done: true, reply: 'idle' })) }, learnSkills: false });
     const spawn = h.tools.get('spawn');
     await assert.rejects(
-      spawn!.executor({ prompt: 'x', background: true, resume: 'ghost' }),
+      spawn!.executor({ prompt: 'x', label: 'x', background: true, resume: 'ghost' }),
       (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && e.message.includes('no finished subagent matched'),
     );
     assert.equal(ledgerOf(h).list().length, 0, '预检拒绝不产生任务登记');

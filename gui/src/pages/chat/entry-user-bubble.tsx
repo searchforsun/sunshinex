@@ -106,6 +106,20 @@ function UserImageStrip({ conn, root, images, onOpen }: { conn?: Connection | nu
     </div>
   );
 }
+/** 用户文本纯渲染单点(2026-12-17 用户实测「子智能体气泡里 [x](skill:x) 没格式化成芯片」):
+ *  用户气泡不做 md 格式化(标题/加粗/代码块一律原文),但 @文件 /命令 ⟦引用⟧ 与实体 mdlink
+ *  (session:/skill:/cmd:/team: …) 走 chip 高亮;发送期落档的 browser-element 全文围栏折叠回芯片。
+ *  主对话用户气泡 / 子智能体转录气泡 / 团队成员消息三面同源,避免各写一份漏格式。 */
+export function PlainUserText({ md, onOpenFile }: { md: string; onOpenFile?: (p: string) => void }): JSX.Element | null {
+  if (md.trim() === '') return null;
+  return (
+    <div className="user-md-plain">
+      {splitBrowserFences(md).map((seg, i) =>
+        'fence' in seg ? <RefTokenChip key={i} inner={seg.label} isTerm={seg.kind === 'text-selection'} content={seg.fence} /> : <Fragment key={i}>{renderMentionSpans(seg.text, undefined, undefined, onOpenFile)}</Fragment>,
+      )}
+    </div>
+  );
+}
 /** 用户气泡限高:内容超 BUBBLE_MAX_HEIGHT(168;详情块另用 DETAIL_MAX_HEIGHT 320)时
  *  气泡内正文限高+纵向滚动条,气泡底部居中 V;展开=完整高度、滚动条消失,底部 ^ 收回;复制归各页自有动作行。
  *  量测走 useLayoutEffect+ResizeObserver:队友消息/子智能体任务带首帧常在 flex 未定宽时
@@ -382,13 +396,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
                一律原文)——仅 @文件 /命令 ⟦引用⟧ 特殊 token 走 chip 高亮(renderMentionSpans,
                与输入框高亮同口径);换行经 pre-wrap 保真。续:发送期展开落档的
                browser-element 全文围栏在显示侧折叠回芯片(hover 展开全文,splitBrowserFences) */
-            md.trim() !== '' ? (
-              <div className="user-md-plain">
-                {splitBrowserFences(md).map((seg, i) =>
-                  'fence' in seg ? <RefTokenChip key={i} inner={seg.label} isTerm={seg.kind === 'text-selection'} content={seg.fence} /> : <Fragment key={i}>{renderMentionSpans(seg.text, undefined, undefined, onOpenFile)}</Fragment>,
-                )}
-              </div>
-            ) : null
+            <PlainUserText md={md} onOpenFile={onOpenFile} />
             )
           )}
         />

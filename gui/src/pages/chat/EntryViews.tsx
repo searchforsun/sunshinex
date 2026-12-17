@@ -16,7 +16,7 @@ import { useChangeCards } from '../../change-cards';
 import { buildMdComponents, MarkdownCached, renderMdCached, useDirOpener, useDirResolver } from './md-render';
 import { sealPartialImage, streamMdCut, unclosedFenceLang } from './stream-md';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
-import { CollapsibleBubble } from './entry-user-bubble';
+import { CollapsibleBubble, PlainUserText } from './entry-user-bubble';
 
 /** 用户气泡族(编辑卡/来源章/折叠气泡/图片条)=entry-user-bubble.tsx 外提(D73 批);facade 再导出保全消费面 import 零改动(mention 先例) */
 export { UserEntryView, CollapsibleBubble, ImageMissing } from './entry-user-bubble';
@@ -453,7 +453,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
           )}
         </div>
         {msg.text !== '' && (
-          <CollapsibleBubble text={msg.text} render={(md) => <div className="agent-msg-text">{md}</div>} />
+          <CollapsibleBubble text={msg.text} render={(md) => <div className="agent-msg-text"><PlainUserText md={md} onOpenFile={onOpenFile} /></div>} />
         )}
         <div className="user-actions">
           {entry.ts !== undefined && <span className="user-time">{messageTimeMs(entry.ts)}</span>}

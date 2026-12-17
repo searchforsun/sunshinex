@@ -4,7 +4,8 @@ import { useRef, useState } from 'react';
 import { setLanguage } from '../i18n';
 import { installShortcutDispatcher } from '../shortcuts/dispatch';
 import { useVoiceInput } from './use-voice-input';
-import type { VoiceConn, VoiceRecorder } from './use-voice-input';
+import type { VoiceConn, VoiceRecorder, VoiceStreamRecorder } from './use-voice-input';
+import type { VoiceStreamChannel } from '../connection-types';
 
 /** useVoiceInput 直测(2026-12-05 语音输入轮):假 SpeechRecognition 注入 window,验「起听光标
  *  锚定合成/interim 实时显形/final 落定/中英空格缝合/收声保留/权限拒绝出提示」。判别力:光标
@@ -37,9 +38,11 @@ class FakeRecognition {
   }
 }
 
-/** 桩 conn(总开关 on;开关轮:可用性=voiceInput on+引擎能力,经 settings 惰检) */
+/** 桩 conn(总开关 on;门禁=voiceModels 有 enabled 生效条目——无条目=强制关;开关轮:可用性
+ *  =voiceInput on+门禁+引擎能力,经 settings 惰检)。activeBatch 在场=门禁过、流式缺席
+ *  (浏览器测试走 Web Speech/批量) */
 const SETTINGS_CONN: VoiceConn = {
-  settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })),
+  settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: null } })),
   transcribeAudio: vi.fn(async () => ({ text: '' })),
 };
 
@@ -95,14 +98,24 @@ function DesktopHarness({ conn, recorder }: { conn: VoiceConn; recorder: VoiceRe
 }
 
 describe('useVoiceInput 桌面引擎(壳桥在场)', () => {
-  it('引擎① 系统听写(桥有 voiceDictate):零配置可用(无持密钥条目也不影响),toggle 聚焦输入框并唤起', async () => {
+  it('门禁:voiceInput on 但 voiceModels 无生效条目 → unsupported(「不存在语音模型配置则关闭语音输入开关」——消费面按钮隐藏,Alt+V 裁决面同闸)', async () => {
     const voiceDictate = vi.fn();
     (window as unknown as { sunshinex?: unknown }).sunshinex = { pickFolder: () => undefined, voiceDictate };
     const conn: VoiceConn = {
-      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { apiKeyPresent: {} } })), // 零持密钥
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })), // 无 voiceModels 面=无配置
     };
     render(<DesktopHarness conn={conn} recorder={{ start: vi.fn(), stop: vi.fn(async () => ({ blob: new ArrayBuffer(8), mime: 'audio/wav' })), abort: vi.fn() }} />);
-    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported')); // 系统听写=零配置
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('unsupported'));
+  });
+
+  it('引擎① 系统听写(桥有 voiceDictate):门禁过(有条目)即可用,toggle 聚焦输入框并唤起', async () => {
+    const voiceDictate = vi.fn();
+    (window as unknown as { sunshinex?: unknown }).sunshinex = { pickFolder: () => undefined, voiceDictate };
+    const conn: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: null } })),
+    };
+    render(<DesktopHarness conn={conn} recorder={{ start: vi.fn(), stop: vi.fn(async () => ({ blob: new ArrayBuffer(8), mime: 'audio/wav' })), abort: vi.fn() }} />);
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported')); // 听写=有条目即用
     fireEvent.change(ta(), { target: { value: '前' } });
     ta().setSelectionRange(1, 1);
     await act(async () => {
@@ -123,7 +136,7 @@ describe('useVoiceInput 桌面引擎(壳桥在场)', () => {
     };
     const conn: VoiceConn = {
       transcribeAudio,
-      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { apiKeyPresent: { main: true } } })),
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'main', activeStream: null } })),
     };
     render(<DesktopHarness conn={conn} recorder={recorder} />);
     await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported'));
@@ -154,7 +167,7 @@ describe('useVoiceInput 桌面引擎(壳桥在场)', () => {
     };
     const conn: VoiceConn = {
       transcribeAudio,
-      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { apiKeyPresent: { main: true } } })),
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'main', activeStream: null } })),
     };
     render(<DesktopHarness conn={conn} recorder={recorder} />);
     await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported'));
@@ -164,11 +177,11 @@ describe('useVoiceInput 桌面引擎(壳桥在场)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'stop voice input' }));
     });
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('语音转写未配置'));
-    // 零持密钥档:换 conn 重渲(supported 惰检失败=不可用)
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('语音输入未配置'));
+    // 门禁档:settings 无 voiceModels 面(无任何语音模型配置)=不可用
     const poor: VoiceConn = {
       transcribeAudio,
-      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { apiKeyPresent: { main: false } } })),
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })),
     };
     render(<DesktopHarness conn={poor} recorder={recorder} />);
     await waitFor(() => {
@@ -310,7 +323,7 @@ describe('useVoiceInput 浏览器降级(Web Speech 不可达 → 录音转写;�
       abort: vi.fn(),
     };
     const conn: VoiceConn = {
-      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })),
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: null } })),
       transcribeAudio,
     };
     function FallbackHarness(): JSX.Element {
@@ -357,7 +370,7 @@ describe('useVoiceInput 浏览器降级(Web Speech 不可达 → 录音转写;�
   it('无识别 API 且无转写通道 → 「不支持」老文案', async () => {
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
-    const noBatch: VoiceConn = { settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })) };
+    const noBatch: VoiceConn = { settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: null } })) };
     render(<Harness conn={noBatch} />);
     await screen.findByText('voice-unsupported');
     await act(async () => {
@@ -370,7 +383,7 @@ describe('useVoiceInput 浏览器降级(Web Speech 不可达 → 录音转写;�
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
     const withBatch: VoiceConn = {
-      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })),
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: null } })),
       transcribeAudio: vi.fn(async () => ({ text: 'x' })),
     };
     render(<Harness conn={withBatch} />);
@@ -458,7 +471,7 @@ describe('useVoiceInput 快捷键裁决(composer.voice/Alt+V 缺省,voice-bus �
     const uninstall = installShortcutDispatcher();
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
-    const noBatch: VoiceConn = { settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }] })) };
+    const noBatch: VoiceConn = { settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: null } })) };
     render(<Harness conn={noBatch} />);
     await screen.findByText('voice-unsupported'); // 惰检收口(API 缺席且无转写通道=不可用)
     const e = kd('v', { altKey: true });
@@ -467,5 +480,172 @@ describe('useVoiceInput 快捷键裁决(composer.voice/Alt+V 缺省,voice-bus �
     });
     expect(e.defaultPrevented).toBe(false);
     uninstall();
+  });
+});
+
+describe('useVoiceInput 流式引擎(「默认支持流式」:activeStream 在场即流式优先;门禁/降级链)', () => {
+  /** /voice-stream 通道桩:收发记录+事件注入 */
+  function fakeChannel(): VoiceStreamChannel & { sent: string[]; audio: ArrayBuffer[]; emit(t: string): void; end(): void } {
+    const sent: string[] = [];
+    const audio: ArrayBuffer[] = [];
+    let msgCb: ((text: string) => void) | null = null;
+    let closeCb: ((code: number) => void) | null = null;
+    return {
+      sent,
+      audio,
+      send: (frame) => { sent.push(frame); },
+      sendAudio: (chunk) => { audio.push(chunk); },
+      close: () => { closeCb?.(1000); },
+      onMessage: (cb) => { msgCb = cb; return () => { msgCb = null; }; },
+      onClose: (cb) => { closeCb = cb; return () => { closeCb = null; }; },
+      emit: (text) => { msgCb?.(text); },
+      end: () => { closeCb?.(1000); },
+    };
+  }
+
+  /** 流式录音器桩:startStreaming 捕获 onChunk 供注入分片;stopStreaming 计数 */
+  function fakeStreamRec(): VoiceStreamRecorder & { chunks: Array<(chunk: ArrayBuffer) => void>; stopCalls: number } {
+    const rec = {
+      chunks: [] as Array<(chunk: ArrayBuffer) => void>,
+      stopCalls: 0,
+      startStreaming: vi.fn(async function (this: { chunks: Array<(chunk: ArrayBuffer) => void> }, onChunk: (chunk: ArrayBuffer) => void, _rate: number): Promise<void> { rec.chunks.push(onChunk); }),
+      stopStreaming: vi.fn(function (this: { stopCalls: number }): void { rec.stopCalls += 1; }),
+      abort: vi.fn(),
+    };
+    return rec;
+  }
+
+  /** 流式测试面:DesktopHarness + streamRecorderFactory(桌面/浏览器同形);
+   *  recorder=批量降级录音器桩(流式失败降级批量时消费,缺省=PcmRecorder→jsdom 无 mediaDevices) */
+  function StreamHarness({ conn, rec, recorder }: { conn: VoiceConn; rec: VoiceStreamRecorder; recorder?: VoiceRecorder }): JSX.Element {
+    const [text, setText] = useState('');
+    const ref = useRef<HTMLTextAreaElement | null>(null);
+    const voice = useVoiceInput({ input: text, setValue: setText, inputRef: ref, conn, streamRecorderFactory: () => rec, ...(recorder !== undefined ? { recorderFactory: () => recorder } : {}) });
+    return (
+      <>
+        <div role="note">{voice.supported ? 'supported' : 'unsupported'}</div>
+        <textarea ref={ref} aria-label="ta" value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="button" aria-label={voice.listening ? 'stop voice input' : 'voice input'} onClick={voice.toggle}>
+          {voice.transcribing ? 'busy' : voice.listening ? 'on' : 'off'}
+        </button>
+        {voice.error !== null && <div role="status">{voice.error}</div>}
+      </>
+    );
+  }
+
+  it('起流→ready 起录音→partial 实时显形→final 落定;stop 发 stop 帧+停录音', async () => {
+    const ch = fakeChannel();
+    const rec = fakeStreamRec();
+    const openVoiceStream = vi.fn(() => ch);
+    const conn: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: 'rt' } })),
+      openVoiceStream,
+      transcribeAudio: vi.fn(async () => ({ text: '' })),
+    };
+    render(<StreamHarness conn={conn} rec={rec} />);
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' })); // 起流
+    });
+    await waitFor(() => expect(ch.sent).toContain(JSON.stringify({ kind: 'start' }))); // start 帧
+    ch.emit(JSON.stringify({ kind: 'ready' }));
+    await waitFor(() => expect(rec.startStreaming).toHaveBeenCalled()); // ready 后起录音
+    rec.chunks.forEach((emit) => emit(new ArrayBuffer(8))); // 录音分片→通道 binary
+    expect(ch.audio.length).toBeGreaterThanOrEqual(1);
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'partial', text: '你好' }));
+    });
+    expect(ta().value).toBe('你好'); // partial 实时显形(compose 为 setState,act 后可断言)
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'final', text: '你好世界' }));
+    });
+    expect(ta().value).toBe('你好世界'); // final 落定
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'stop voice input' })); // 收束
+    });
+    expect(rec.stopStreaming).toHaveBeenCalled();
+    expect(ch.sent).toContain(JSON.stringify({ kind: 'stop' })); // stop 帧(commit 冲刷由 daemon 侧做)
+    ch.end();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'voice input' }).textContent).toBe('off'));
+  });
+
+  it('流式优先仲裁:activeStream 在场时桌面壳也起流,不走系统听写', async () => {
+    const voiceDictate = vi.fn();
+    (window as unknown as { sunshinex?: unknown }).sunshinex = { pickFolder: () => undefined, voiceDictate };
+    const ch = fakeChannel();
+    const rec = fakeStreamRec();
+    const conn: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: null, activeStream: 'rt' } })),
+      openVoiceStream: vi.fn(() => ch),
+    };
+    render(<StreamHarness conn={conn} rec={rec} />);
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
+    });
+    await waitFor(() => expect(ch.sent).toContain(JSON.stringify({ kind: 'start' })));
+    expect(voiceDictate).not.toHaveBeenCalled(); // 流式优先:听写桥未动
+  });
+
+  it('上游 error 帧 → 报「不支持流式」并降级批量(浏览器形态起录音机)', async () => {
+    (window as unknown as { sunshinex?: unknown }).sunshinex = { pickFolder: () => undefined }; // 桌面无听写桥
+    const ch = fakeChannel();
+    const rec = fakeStreamRec();
+    const openVoiceStream = vi.fn(() => ch);
+    const batchRec: VoiceRecorder = {
+      start: vi.fn(async () => undefined),
+      stop: vi.fn(async () => ({ blob: new ArrayBuffer(8), mime: 'audio/wav' })),
+      abort: vi.fn(),
+    };
+    const conn: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: 'rt' } })),
+      openVoiceStream,
+      transcribeAudio: vi.fn(async () => ({ text: '降级批量' })),
+    };
+    render(<StreamHarness conn={conn} rec={rec} recorder={batchRec} />);
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' })); // 起流
+    });
+    await waitFor(() => expect(ch.sent).toContain(JSON.stringify({ kind: 'start' })));
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'error', error: 'voice-stream-failed', detail: 'HTTP 404' }));
+    });
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('不支持流式'));
+    await waitFor(() => expect(batchRec.start).toHaveBeenCalled()); // 降级链:批量起录(语义连续,不丢话)
+    expect(openVoiceStream).toHaveBeenCalledTimes(1); // 本拍只开一次流
+  });
+
+  it('ready 超时(端点不兼容无响应)→ 报「未进入流式」并降级', async () => {
+    vi.useFakeTimers();
+    try {
+      delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition; // 降级链直走批量(浏览器)
+      delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+      const ch = fakeChannel();
+      const rec = fakeStreamRec();
+      const batchRec: VoiceRecorder = {
+        start: vi.fn(async () => undefined),
+        stop: vi.fn(async () => ({ blob: new ArrayBuffer(8), mime: 'audio/wav' })),
+        abort: vi.fn(),
+      };
+      const conn: VoiceConn = {
+        settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: 'rt' } })),
+        openVoiceStream: vi.fn(() => ch),
+        transcribeAudio: vi.fn(async () => ({ text: 'x' })),
+      };
+      render(<StreamHarness conn={conn} rec={rec} recorder={batchRec} />);
+      await act(async () => {}); // 惰检(fake timers 下微任务手动清)
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
+      });
+      expect(ch.sent).toContain(JSON.stringify({ kind: 'start' }));
+      await act(async () => {
+        vi.advanceTimersByTime(5100); // ready 守护到点
+      });
+      expect(screen.getByRole('status').textContent).toContain('未进入流式');
+      expect(batchRec.start).toHaveBeenCalled(); // 降级批量
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -580,7 +580,62 @@ export interface SettingsView {
   keys: SettingsKeyRow[];
   permissions: { merged: PermissionsBlocks; project: PermissionsBlocks; global: PermissionsBlocks };
   providers: { choices: ProviderChoice[]; apiKeyPresent: Record<string, boolean>; warnings: string[]; entries?: ProviderEntry[] };
+  /** voiceModels 回显（语音输入设置页数据源，可选防旧 daemon）——entries=解析归一条目
+   *  （apiKey 随条目回显 + apiKeyPresent 布尔）、activeBatch/activeStream=首启用生效条目名
+   *  （null=该引擎无可用端点；语音输入门禁=两者皆 null 时开关强制关） */
+  voiceModels?: VoiceModelsView;
   warnings?: string[];
+}
+
+/** voiceModels 条目（GET /settings 回显形态，主仓 catalog VoiceModelEntry 同构） */
+export interface VoiceModelEntry {
+  name: string;
+  baseUrl: string;
+  model: string;
+  mode: 'batch' | 'stream';
+  apiKey?: string;
+  params?: Record<string, unknown>;
+  enabled: boolean;
+  apiKeyPresent: boolean;
+}
+
+export interface VoiceModelsView {
+  entries: VoiceModelEntry[];
+  activeBatch: string | null;
+  activeStream: string | null;
+  warnings: string[];
+}
+
+/** PUT /settings/voice-models/op 请求体（主仓 handleVoiceModelsOp 契约镜像）：op 四值；
+ *  scope 两级（'project' 必带 root——服务端 400 守卫，'global' 省参）；name=目标条目名；
+ *  add|update 携 entry 补丁（add 必备 baseUrl+model，update 增量未提字段不动、apiKey 三态
+ *  undefined=保留/''=清空/值=设置）；响应恒 {ok:true} 零密钥回显 */
+export interface VoiceModelOpInput {
+  op: 'add' | 'update' | 'remove' | 'setEnabled';
+  scope: 'project' | 'global';
+  root?: string;
+  name: string;
+  entry?: {
+    name?: string;
+    baseUrl?: string;
+    model?: string;
+    mode?: 'batch' | 'stream';
+    apiKey?: string;
+    params?: Record<string, unknown>;
+    enabled?: boolean;
+  };
+  enabled?: boolean;
+}
+
+/** /voice-stream 流式语音通道（GUI↔daemon 归一契约客户端面）：send=文本帧（start/stop JSON），
+ *  sendAudio=二进制 PCM16 分片；onMessage=下行 JSON 帧（ready/partial/final/error）；
+ *  onClose=连接终局（含 daemon 主动关）。订阅返回退订函数（多订阅者并存） */
+export interface VoiceStreamChannel {
+  send(frame: string): void;
+  sendAudio(chunk: ArrayBuffer): void;
+  close(): void;
+  onMessage(cb: (text: string) => void): () => void;
+  onClose(cb: (code: number) => void): () => void;
 }
 
 /** GET /settings/mcp 行（T4 两级遮蔽视图）：env/headers 打码折叠为键名列表（值不回传——PUT 结构化写

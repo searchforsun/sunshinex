@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, Settings, SlidersHorizontal, Cpu, Radio, Database, Keyboard,
   Gauge, Brain, BookOpen, ScrollText, Terminal, Sparkles, Plug, Puzzle,
-  Bot, Users, ShieldCheck, Braces, Server, MessageSquareText,
+  Bot, Users, ShieldCheck, Braces, Server, MessageSquareText, Mic,
 } from 'lucide-react';
 import { t } from '../i18n';
 import { chatMaxFor, THREAD_FILL_MAX_PX } from '../thread-width';
@@ -11,6 +11,8 @@ import { SettingsForm, SETTINGS_PANES } from './SettingsForm';
 import type { SettingsFormConn } from './SettingsForm';
 import { ProvidersPane } from './ProvidersPane';
 import type { ProvidersPaneConn } from './ProvidersPane';
+import { VoicePane } from './VoicePane';
+import type { VoicePaneConn } from './VoicePane';
 import { McpPane } from './McpPane';
 import type { McpPaneConn } from './McpPane';
 import { PluginsPane } from './PluginsPane';
@@ -99,7 +101,7 @@ import type { SettingsCreatePane } from './create-in-chat';
  *  TeamsPaneConn(teams 三端点:teamsView/putTeamOp/teamBody——成员多选数据源复用
  *  AgentsPaneConn.agentsView)。 remote-workspace-ssh T13 并入 RemoteHostsPaneConn
  *  (remote 主机 CRUD+test 五方法,channels 并集先例同款——T11 Connection 已落,结构满足零新造) */
-export interface SettingsShellConn extends SettingsFormConn, ProvidersPaneConn, McpPaneConn, PluginsPaneConn, AgentsPaneConn, TeamsPaneConn, SkillsPaneConn, PermissionsPaneConn, GlobalRulesPaneConn, PromptsPaneConn, ConfigChangedSource, RemoteHostsPaneConn, Omit<RawPaneConn, 'settings'> {
+export interface SettingsShellConn extends SettingsFormConn, ProvidersPaneConn, VoicePaneConn, McpPaneConn, PluginsPaneConn, AgentsPaneConn, TeamsPaneConn, SkillsPaneConn, PermissionsPaneConn, GlobalRulesPaneConn, PromptsPaneConn, ConfigChangedSource, RemoteHostsPaneConn, Omit<RawPaneConn, 'settings'> {
   /** GET /workspaces:工作区注册表扫描(T2;行含 slug+root——root 缺档历史行不可选) */
   workspaces(): Promise<WorkspaceRow[]>;
   /** GET/POST /cache(存储页):缓存清点与受控清理 */
@@ -119,6 +121,7 @@ const ADVANCED_IDS = new Set(SETTINGS_GROUPS.filter((g) => g.advanced === true).
 const NAV_ICONS: Record<string, typeof SlidersHorizontal> = {
   general: SlidersHorizontal,
   providers: Cpu,
+  voice: Mic,
   remote: Server,
   channels: Radio,
   storage: Database,
@@ -283,6 +286,9 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
       case 'providers':
         //  提供方页即全局——不下发 root/scope/下拉选项(页面不再提供项目切换)
         return <ProvidersPane key="providers" conn={conn} refreshTick={refreshTick.providers} />;
+      case 'voice':
+        // 语音输入(2026-12-17):总开关+语音模型配置——STT 端点机器级全局档,providers 即全局先例
+        return <VoicePane key="voice" conn={conn} refreshTick={refreshTick.settings} />;
       case 'remote':
         // 远程主机(remote-workspace-ssh T13,spec §9):主机档案机器级全局档,channels pane 即
         // 全局先例——不下发 root/scope;refreshTick['remote-hosts']=T10 handlers CRUD 直发帧,

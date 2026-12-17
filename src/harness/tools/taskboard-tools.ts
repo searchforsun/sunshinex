@@ -90,7 +90,7 @@ export function makeTaskBoardTools(
       required: ['teamId', 'title', 'spec', 'dependsOn', 'assignee', 'executor', 'retryOf'],
       properties: {
         teamId: { type: 'string', description: 'teamId from create_agent_team.' },
-        title: { type: ['string', 'null'], description: 'Short title on the board.' },
+        title: { type: ['string', 'null'], description: 'Required short descriptive title naming the board task (what it does) — do not pass null; null is rejected with an error' },
         spec: {
           type: ['string', 'null'],
           description: 'Self-contained instructions for the teammate (they see only this — include paths, inputs, outputs, acceptance).',
@@ -136,9 +136,15 @@ export function makeTaskBoardTools(
       const dependsOn = Array.isArray(raw.dependsOn)
         ? raw.dependsOn.map(String).filter((d) => d !== '' && !jsonAbsent(d, true))
         : undefined;
+      // 名称必传(2026-12-17 用户裁定「名称不是必传的直接报错给模型」):空标题落板=看板只显
+      // taskId 不可辨——缺省即 INVALID_ARG 让模型当轮补名重试
+      const title = String(raw.title ?? '').trim();
+      if (title === '') {
+        throw new CodedToolError('INVALID_ARG', 'title is required: pass a short descriptive name for the board task (what it does) — do not pass null');
+      }
       const r = board.create({
         teamId: String(raw.teamId ?? ''),
-        title: String(raw.title ?? ''),
+        title,
         spec: String(raw.spec ?? ''),
         dependsOn,
         assignee,
@@ -146,8 +152,7 @@ export function makeTaskBoardTools(
         ...(retryOf !== undefined ? { retryOf } : {}),
       });
       if (!r.ok) throw new CodedToolError('INVALID_ARG', r.error.message);
-      const title = String(raw.title ?? '').trim();
-      const titleBit = title !== '' ? `"${title}"` : r.value.taskId;
+      const titleBit = `"${title}"`;
       // 指派忙碌成员的排队提示(C):入队不并行——lead 看得见后果
       const queueHint = assignee !== undefined ? board.assignmentQueueHint(assignee, r.value.taskId) : undefined;
       return {

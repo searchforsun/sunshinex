@@ -51,10 +51,13 @@ import type {
   TeamsView,
   TreeResp,
   TreeSearchResp,
+  VoiceModelOpInput,
+  VoiceStreamChannel,
   WorkspaceRow,
 } from './connection-types';
 import type { RestorePlan, RewindResult, RewindTarget } from './connection-types';
 import type { SessionEvent } from '../../src/types';
+import { VOICE_STREAM_PATH } from '../../src/serve/voice-stream-wire';
 
 
 import type { ChannelBindingMsg, ChannelConfigMsg, ChannelHealthRowMsg, QuickCreateBeginMsg, QuickCreatePollMsg } from './connection-api';
@@ -943,9 +946,43 @@ export function createConnection(opts: ConnectionOpts): Connection {
     testProviderModel(name: string, model: string): Promise<ProviderModelTestResult> {
       return postJson('/settings/providers/model-test', { name, model });
     },
-    /** 桌面语音输入转写：POST /transcribe，音频 base64 → 厂商转写（daemon 代理） */
-    transcribeAudio(body: { audio: string; mime: string }): Promise<{ text: string }> {
+    /** 语音输入批量引擎转写：POST /transcribe，音频 base64 → 语音模型条目转写（daemon 代理；
+     *  root 省参=全局档 voiceModels——GUI 语音面恒走全局口径，与旧 transcribeProvider 一致） */
+    transcribeAudio(body: { audio: string; mime: string; root?: string }): Promise<{ text: string }> {
       return postJson('/transcribe', body);
+    },
+    putVoiceModelsOp(input: VoiceModelOpInput): Promise<void> {
+      // input 原文即请求体（putProviderOp/putMcpOp 同款——scope=global 省参不留 root 空串伪参）
+      return putOp('/settings/voice-models/op', input);
+    },
+    /** 语音模型兼容性探测（配置后自动测试）：OpenAI 标准协议断言（stream=Realtime 握手；batch=转写路由） */
+    probeVoiceModel(name: string): Promise<{ ok: boolean; error?: string }> {
+      return postJson('/settings/voice-models/probe', { name });
+    },
+    /** 语音输入真流式通道：/voice-stream WS（bearer subprotocol 鉴权同事件面浏览器路径；
+     *  root 省参=全局档）。协议归一契约见主仓 voice-stream.ts 头注 */
+    openVoiceStream(root?: string): VoiceStreamChannel {
+      const proto = base.startsWith('https:') ? 'wss:' : 'ws:';
+      const host = base.replace(/^https?:\/\//, '');
+      const url = `${proto}//${host}${VOICE_STREAM_PATH}${root === undefined ? '' : `?root=${encodeURIComponent(root)}`}`;
+      const sock = new WebSocket(url, token ? [`bearer.${token}`] : []);
+      const msgSubs = new Set<(text: string) => void>();
+      const closeSubs = new Set<(code: number) => void>();
+      sock.onmessage = (ev) => {
+        if (typeof ev.data !== 'string') return; // 上行分片才走二进制，下行恒文本
+        for (const cb of msgSubs) cb(ev.data);
+      };
+      sock.onclose = (ev) => {
+        for (const cb of closeSubs) cb(ev.code);
+      };
+      sock.onerror = () => { /* socket 级杂音：close 统一承载终局 */ };
+      return {
+        send: (frame) => { if (sock.readyState === 1) sock.send(frame); },
+        sendAudio: (chunk) => { if (sock.readyState === 1) sock.send(chunk); },
+        close: () => { try { sock.close(); } catch { /* 已死连接 */ } },
+        onMessage: (cb) => { msgSubs.add(cb); return () => { msgSubs.delete(cb); }; },
+        onClose: (cb) => { closeSubs.add(cb); return () => { closeSubs.delete(cb); }; },
+      };
     },
     mcpServers(root?: string): Promise<{ servers: McpRow[] }> {
       return getJson<{ servers: McpRow[] }>(root === undefined ? '/settings/mcp' : `/settings/mcp?root=${encodeURIComponent(root)}`);

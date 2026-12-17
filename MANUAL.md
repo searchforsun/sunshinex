@@ -180,9 +180,12 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "userSkillsDir": "",                               // 全局技能目录
   "globalAgents": "",                                // 全局约定 AGENTS.md 所在目录
   "shell": "",                                       // 命令执行 shell（POSIX 兼容）；Windows 留空自动探测 Git Bash，无则 PowerShell，末位 cmd 兜底
-  // "voiceInput": "on",                              // 桌面语音输入总闸：on 时输入框显语音钮（Win+H 系统听写/浏览器 Web Speech/厂商转写三引擎，GUI 设置·语音转写组可改）；留空 = off
-  // "transcribeProvider": "",                        // 语音转写 providers 条目名；留空 = 首个持密钥条目（密钥恒 daemon 侧,浏览器 Web Speech 不经此）
-  // "transcribeModel": "",                           // 语音转写音频模型 id（该厂商 /audio/transcriptions 端点）；留空 = whisper-1
+  // "voiceInput": "on",                              // 语音输入总闸：on 且下方 voiceModels 有 enabled 生效条目时输入框显语音钮（GUI 设置·语音输入页可改）；留空 = off；无任何语音模型配置时开关强制关
+  // "voiceModels": [                                 // 语音模型清单（STT 端点，机器级全局档；GUI 设置·语音输入页卡片+弹窗编辑；取首个 enabled 条目生效，零默认回退）
+  //   { "name": "glm", "baseUrl": "https://open.bigmodel.cn/api/paas/v4", "model": "glm-asr-2512", "apiKey": "", "mode": "batch", "params": { "language": "zh" } },
+  //   { "name": "realtime", "baseUrl": "https://api.openai.com/v1", "model": "gpt-4o-mini-transcribe", "apiKey": "", "mode": "stream" }
+  // ]
+  // ↑ mode: stream（缺省）=边说边出字，需 OpenAI Realtime 兼容端点（不兼容即提示不支持并降级备用引擎，不做厂商适配；GUI 配置后自动兼容性测试，不兼容则 toast 提示并禁用该条目）；batch=整段上传 OpenAI 兼容 /audio/transcriptions；params 为额外请求参数（batch 并入 multipart，stream 映射 language/prompt/vadThreshold/vadSilenceMs）；apiKey 三态=缺席保留/空串清空/值设置；密钥恒 daemon 侧出站零回显
 
   // ── 权限规则与信任目录（deny/allow 语法见「六、权限模式与审批」）──
   "permissions": {

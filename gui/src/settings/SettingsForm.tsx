@@ -132,21 +132,6 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
   channelsDir: { label: { en: 'Channels data directory', zh: '通道数据目录' }, en: 'Channels persistence container directory', zh: '通道持久化容器目录' },
   embeddingBaseUrl: { label: { en: 'Embedding API URL', zh: 'Embedding API 地址' }, en: 'Embedding API base URL', zh: 'Embedding API 地址' },
   embeddingModel: { label: { en: 'Embedding model', zh: 'Embedding 模型' }, en: 'Embedding model id', zh: 'Embedding 模型 id' },
-  voiceInput: {
-    label: { en: 'Voice button', zh: '语音按钮' },
-    en: 'Show the voice button in the message box',
-    zh: '在输入框显示语音按钮',
-  },
-  transcribeProvider: {
-    label: { en: 'Transcription provider', zh: '转写提供方' },
-    en: 'Provider for desktop voice transcription; empty picks automatically',
-    zh: '桌面语音的转写服务,不填自动选择',
-  },
-  transcribeModel: {
-    label: { en: 'Transcription model', zh: '转写模型' },
-    en: 'Audio model, e.g. whisper-1',
-    zh: '音频模型,如 whisper-1',
-  },
   websearchProvider: { label: { en: 'Search provider', zh: '搜索提供方' }, en: 'Web search provider', zh: '网页搜索提供方' },
   websearchEndpoint: { label: { en: 'Search endpoint', zh: '搜索端点' }, en: 'Web search endpoint', zh: '网页搜索端点' },
   archiveRetentionDays: {
@@ -200,7 +185,6 @@ const SELECT_DEFAULT_VALUES: Record<string, string> = {
   agentTeams: 'on',
   terminalDock: 'off',
   websearchProvider: 'bing-html',
-  voiceInput: 'off',
 };
 const modelCombo = (key: string): SettingsFieldDef => ({ key, control: 'combo' });
 
@@ -216,9 +200,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
         { v: 'en', l: 'English' },
         { v: 'zh-CN', l: '简体中文' },
       ]), sw('terminalDock')] },
-      // 语音输入(「提供开关,默认不开启」):开关总闸管按钮显隐;
-      // 转写两行为桌面引擎附属配置(浏览器走 Web Speech 不消费),文案已简化
-      { title: { en: 'Voice input', zh: '语音输入' }, fields: [sw('voiceInput'), text('transcribeProvider'), text('transcribeModel', 'whisper-1')] },
+      // 语音输入行迁移:总开关与条目配置整体迁独立「语音输入」页(VoicePane)——通用页不再承载
     ],
   },
   {

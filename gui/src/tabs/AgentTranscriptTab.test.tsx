@@ -47,6 +47,23 @@ describe('AgentTranscriptTab 对标主对话', () => {
     expect(container.querySelector('.entry-tool')).not.toBeNull();
   });
 
+  it('任务气泡里的实体 mdlink([x](skill:x)) 渲染为芯片而非裸 markdown(2026-12-17 用户实测)', () => {
+    const { container } = render(
+      <AgentTranscriptTab
+        conn={connStub}
+        sessionId="s1"
+        activities={runningActivities().an}
+        board={boardStub}
+        task="[middleware-xalert](skill:middleware-xalert) 分析这个缺陷"
+      />,
+    );
+    const chip = container.querySelector<HTMLElement>('.child-user-text .entity-link');
+    expect(chip).not.toBeNull();
+    expect(chip!.getAttribute('data-entity-kind')).toBe('skill');
+    expect(chip!.getAttribute('data-entity-id')).toBe('middleware-xalert');
+    expect(container.querySelector('.child-user-text')!.textContent).not.toContain('](skill:');
+  });
+
   it('read 工具行整行点击 → onOpenFile(主对话同款文件跳转)', () => {
     const onOpenFile = vi.fn();
     const { container } = render(
