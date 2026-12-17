@@ -3874,6 +3874,7 @@ section[aria-label='settings pane prompts'] .sx-rc-subtitle { font-family: var(-
   /* 主设置面:行纵向(设置名+描述在上、控件在下独占行)+卡/卡行 padding 收紧 */
   .sx-settings-form { padding: 14px 14px 40px; gap: 10px; }
   .sx-setting-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .sx-setting-row:has(.sx-switch) { align-items: stretch; } /* 开关行居中规则(:has 特异性 0,2,0 压过上面 stretch)窄宽纵向堆叠时回位——否则文字块(fit-content)被水平居中悬空(2026-12-17 用户报障「缩窄宽度后语音按钮行右移」) */
   .sx-setting-main { padding-top: 0; }
   .sx-setting-ctl { width: 100%; max-width: none; flex: none; }
   .sx-card-head { flex-wrap: wrap; padding: 10px 14px 2px; }
