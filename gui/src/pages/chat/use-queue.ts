@@ -61,8 +61,9 @@ export function useQueue(
   const resumeQueue = useCallback((): void => {
     queuePausedRef.current = false;
     setQueuePaused(false);
-    conn.queueResume(sessionId).catch(() => {});
-    refreshQueued();
+    // 先落 daemon 恢复再拉快照:并发发出时快照可能先于 POST 处理,读回旧 queuePaused=true
+    // 把横幅又点亮(「继续发送队列后暂停行突然再现」竞窗根修)
+    void conn.queueResume(sessionId).then(() => refreshQueued(), () => {});
   }, [conn, sessionId, refreshQueued]);
   /** G14.83 暂停当前轮并立即发送本条:撤队列→中断当前 run→等 idle→作为新任务提交。
    *  G14.89 本地回显用户气泡(与 submitText 同款)——submit 无回显帧时气泡不缺席。

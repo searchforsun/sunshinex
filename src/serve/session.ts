@@ -250,6 +250,8 @@ export interface SessionRuntimeOpts {
    *  工具链落 SSH 通道远端），assemble() 透传 createKernelRuntime → buildHarness → new Harness
    *  的 opts.backend；缺席=Harness 缺省 ProcessSandbox,本地零变化 */
   backend?: import('../types').ToolBackend;
+  /** 子智能体模型覆写解析：settings.subagentModel → 已构建适配器（daemon 固定模型会话同用共享切换器） */
+  resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
 }
 
 /** 会话模式（G10-C1b，spec §3.2）：read-only/acceptEdits/full-access 为权限档（=PermissionMode）；
@@ -718,6 +720,7 @@ ${this.sessionCharter ?? ''}` }
       // 执行后端透传（Task 6,spec §7）：构造链解析好的 SshBackend 进 Harness 装配点一行分支——
       // 缺席（本地会话）=undefined,Harness 缺省 ProcessSandbox,本地零变化
       ...(this.opts.backend !== undefined ? { backend: this.opts.backend } : {}),
+      ...(this.opts.resolveSubagentModel !== undefined ? { resolveSubagentModel: this.opts.resolveSubagentModel } : {}),
       // todo_write 接缝（todos 字段单点收写）：批准时宿主按 Steps 播种,执行期模型 todo_write 自管维护
       onTodos: (items) => {
         this.todos = items;
@@ -1099,6 +1102,9 @@ ${this.sessionCharter ?? ''}` }
     opts?: { echoUser?: boolean },
   ): SessionSubmitResult {
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
+    // 队列暂停态只对暂存中的条目有意义:队列已空时新一轮提交即解除陈旧暂停——否则先前
+    // 空队列点暂停留下的标志会在后续新排队条目上突然再现「队列已暂停」且阻塞自动续发
+    if (this.queuePausedFlag && this.kernel.steerPendingItems().length === 0) this.queuePausedFlag = false;
     if (wake === undefined) {
       this.wake.markUserActivity(); // 用户路径：连续唤醒计数归零（唤醒路径不重置）
       // 对等连环深度记账（「成员互发要加循环检测」）：run 起点判定——本轮由

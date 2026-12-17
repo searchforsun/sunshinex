@@ -22,11 +22,15 @@ export function useChatComposerSide(deps: {
   /** 本面会话 id(「A 会话截取,B 会话也多一枚」):side 广播带 sideId,
    *  不匹配即忽略——side 页签同屏共存,无作用域则每次圈选全体追加 */
   readonly ownSessionId?: string;
+  /** 前台座判定(热切换 keep-alive 驻留座为 false):insert-ref 是 window 级广播,前台与
+   *  隐藏驻留座同时挂载,不门控则驻留座草稿也吃进 chip(切过去突然出现=2026-12-17 用户实测) */
+  readonly active?: boolean;
 }): { onInputClick: () => void } {
-  const { pickRelRef, refContents, inputRef, setInput, input, resolveFileRef, onOpenFile, target = 'main', ownSessionId } = deps;
+  const { pickRelRef, refContents, inputRef, setInput, input, resolveFileRef, onOpenFile, target = 'main', ownSessionId, active = true } = deps;
 /** G14.139 文件标签选区「添加到会话」:接收插入事件(文件图标+文件名(L30-L35) token 落输入框) */
 useEffect(() => {
   const onInsert = (ev: Event): void => {
+    if (active === false) return; // 隐藏驻留座不消费广播(跨会话 chip 残留根修)
     const detail = (ev as CustomEvent<{ text?: string; rel?: string; kind?: string; token?: string; content?: string; target?: 'main' | 'side'; sideId?: string }>).detail;
     // 作用域过滤(P4/P5):事件目标≠本面即忽略(undefined=历史派发默认主对话)
     if ((detail?.target ?? 'main') !== target) return;
@@ -81,7 +85,7 @@ useEffect(() => {
   };
   window.addEventListener('sunshinex:insert-ref', onInsert);
   return () => window.removeEventListener('sunshinex:insert-ref', onInsert);
-}, []);
+}, [active]);
 /** G14.135 输入区点击 @文件 token → 解析并开侧栏 file 标签(click 后 caret 已落在 textarea,
  *  按 token 区间命中判定;解析同发送期口径:记账/索引兜底/带目录直用) */
 const onInputClick = (): void => {

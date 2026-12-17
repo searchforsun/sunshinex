@@ -558,6 +558,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   target: sideChat === true ? 'side' : 'main',
   // side 广播作用域:本面会话 id(非本会话的 side composer 忽略)
   ownSessionId: sideChat === true ? sessionId : undefined,
+  // 热切换驻留座(active=false)不消费 insert-ref 广播(跨会话草稿残留根修)
+  active,
   });
   /** 4B-1 点击面 latest-ref 稳定包装(useChatComposerSide 逐渲染新闭包,直传击穿 dock memo) */
   const onInputClickRef = useRef(onInputClick);

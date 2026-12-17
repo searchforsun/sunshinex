@@ -135,6 +135,8 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "tier": "medium",                                  // 缺省档位 small|medium|large（/model-tier 按上面 tier 标注选中对应模型，无标注回默认）
   "contextWindow": 200000,                           // 全局窗口 tokens（未按模型配置时的回退；1M 模型填 1000000）
   "reasoningEffort": "high",                         // 缺省思考强度 none|minimal|low|medium|high|xhigh|max；留空 = 不下发（用端点默认）；端点不支持时按阶梯自动降级
+  // "subagentModel": "deepseek/deepseek-flash",     // 子智能体模型（providers 条目 id=源名/模型名）；留空 = 跟随主对话当前模型
+  // "subagentReasoningEffort": "high",              // 子智能体思考强度 none|minimal|low|medium|high|xhigh|max；留空 = 跟随主对话思考强度
   "imageHistoryLimit": 3,                            // 图片历史半径（0-50 整数，0=全部剥图留文本标记）：跨轮历史仅最近 N 个带图行保图；当前轮内图片全保（工作集，超 N×4 才剪）——水位只在轮边界前移
 
   // ── 长任务 ────────────────────────────────────────────
@@ -447,6 +449,7 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 - 结束后：整段记录折叠进 `● [SPAWN]` 调用行（单行摘要含步数/耗时尾注）；`Ctrl+B` 浏览模式下 `Enter` 进全屏查看回看完整转录（运行中子智能体为实时流式；`Tab` 切换完整时间线/正文形态，`Esc` 退出）；`Ctrl+O` 展开当前轮次全文。
 - 展开状态跨窗口缩放保留；`/resume` 恢复后回落折叠。
 - 预算护栏：子智能体不设 token 硬顶（护栏交给步数与墙钟），需要限时配 `subagentTokenCap`（独享值，不继承主链剩余）；步数上限与主链同源（`maxSteps`）。
+- 模型与思考强度：设置页「上下文与限额 → 子智能体与团队」的「子智能体模型」选择器（语义键 `subagentModel` / `subagentReasoningEffort`）可单独指定子智能体所用模型与思考强度；两项留空时默认跟随主对话（主对话当前模型与主会话思考强度）。
 - 自定义角色：项目级放 `<项目>/.sunshinex/agents/{id}/agent.md`，全局级放 `~/.sunshinex/agents/{id}/agent.md`（frontmatter `name`、正文写职责）；可声明 `isolation: worktree` 获得独立工作树（见 5.5）。frontmatter 可选 `enabled`（缺省 `true`；`false` = 从注册表剔除，等同不存在，`/agents` 面板仍可见可再启用）。两级装载序 后装遮蔽：全局 → 项目新家（同名就近遮蔽）。历史旧位置 `<项目>/agents/` 在首次装载/列举时一次性自动迁入新家（同 id 撞新家按陈旧重复删旧副本），此后盘上只有标准两级。启停与增删改：`/agents` 面板或 `sunshinex agents` 子命令。
 - 追加消息（续跑）：`spawn` / `dispatch_task` 传 `resume: <卡片名或后台任务 id>`，指向本会话已终态的子智能体——新任务追加到该执行体的累计上下文（上轮简报、工具轨迹、结论）之后续跑，不新开实例；适合对同一份工作上下文做迭代打磨/修复/追加。还在跑的目标会被拒绝（先等终态，如 `task_wait`），未知名会带回可续跑清单。相互独立的任务不要带 `resume`（保持上下文隔离）；每轮结论照常回写主链一行。
 - 团队形态：`create_agent_teammate` 工具创建智能体团队成员（长驻，自主认领团队任务，见 5.6）；frontmatter `executor: external-cli` 交外部 CLI 执行体。

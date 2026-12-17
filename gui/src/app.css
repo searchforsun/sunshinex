@@ -2789,6 +2789,11 @@ html[data-theme='light'] .files-selbar button:hover { background: color-mix(in s
 .sx-setting-label { font-family: var(--font-ui); font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); overflow-wrap: anywhere; } /* 2026-10-26 用户裁定:行标题等宽小字退役——无衬线 13px 与卡片/预设名同档 */
 .sx-setting-desc { margin: 3px 0 0; font-size: calc(14px * var(--fz)); line-height: 1.5; color: var(--fg-tertiary); }
 .sx-setting-ctl { flex: none; width: 300px; max-width: 46%; }
+/* 子智能体模型选择器:触发钮内名+强度 chip 左组、chevron 右缘;弹层 portal 到 body 固定定位(设置滚动视口不裁切) */
+.sx-setting-model-trigger .sx-dd-main { flex: 1; min-width: 0; }
+.sx-setting-model-trigger .model-effort-chip { flex: none; }
+.sx-setting-model-pop { position: fixed; z-index: 200; }
+.sx-setting-model-pop .model-menu.sx-menu-pop.pill-pop { position: static; top: auto; right: auto; bottom: auto; left: auto; min-width: 0; }
 
 /* ---- 输入面统一(输入/触发器同高同面):内嵌暗面+焦点 accent ---- */
 .sx-setting-input,

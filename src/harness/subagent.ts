@@ -4,7 +4,8 @@
  *  前缀缓存纪律：定义装配期一次性加载 fail-fast、运行期零增删（同 skills/MCP 纪律）；文案恒英文单语（角色行/工具 description 直接进模型） */
 import * as fs from 'fs';
 import * as path from 'path';
-import { AgentRole, ModelTier, OutputStyle, SessionEvent, SessionKind, SubagentSpawnInput } from '../types';
+import { AgentRole, ModelTier, OutputStyle, ReasoningEffort, SessionEvent, SessionKind, SubagentSpawnInput } from '../types';
+import { parseEffort } from '../config/effort';
 import { Result, ok, fail } from '../result';
 import { Reactor, StepRecord } from './reactor';
 import { CodedToolError, RegisteredTool, ToolRegistry, jsonAbsent } from './tools';
@@ -262,6 +263,9 @@ interface SubagentRunnerDeps {
    *  同面（workspace+data 双地址行）；channels 域同给（二轮裁定）。与 deps.dataDir（memory 域注入）
    *  分立——同源不同语义 */
   segmentDataDir?: string;
+  /** 子智能体模型覆写解析（settings.subagentModel → 已构建适配器；daemon/TUI 由 ModelSwitcher.adapterFor 注入）。
+   *  缺席/未知 id = 回退主对话模型（默认跟随主对话） */
+  resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
 }
 
 /** 子智能体生命周期唯一权威：spawn 工具与 graph 节点都是薄入口，只传参不拼装（防两处拼装漂移）。
@@ -281,6 +285,9 @@ export class SubagentRunner {
 
   /** 父任务中断信号（attachParent 同点挂载，run 起止生命周期）：前台 spawn 级联进子 Reactor、后台 spawn 级联进任务 abort */
   private parentSignal?: AbortSignal;
+  /** 父对话运行面（attachParent 同点挂载）：缺省子智能体跟随主对话的模型与思考强度 */
+  private parentModel?: ModelAdapter;
+  private parentEffort?: ReasoningEffort;
 
   /** clean 子代自有 ContextManager（「执行者上下文纯净」）：无品性层（构造
    *  第三参缺省=charter 缺席）——快照只剩工作区约定族（AGENTS.md/技能/记忆索引），与主链快照
@@ -298,15 +305,44 @@ export class SubagentRunner {
 
   /** spawn 通道预算源：reactor run 起止挂/摘（graph 通道经 opts.budget 显式传入，不走此源）。
    *  同点挂父中断信号（Esc/Ctrl+C）：前台 spawn 默认级联到子 Reactor、后台 spawn 级联到任务 abort——
-   *  「主任务暂停，子智能体一并停」 */
-  attachParent(getBudget: () => SubagentBudget, signal?: AbortSignal): void {
+   *  「主任务暂停，子智能体一并停」；父运行面（模型/显式思考强度）同点挂载，缺省子智能体跟随主对话 */
+  attachParent(getBudget: () => SubagentBudget, signal?: AbortSignal, parent?: { model?: ModelAdapter; effort?: ReasoningEffort }): void {
     this.getBudget = getBudget;
     this.parentSignal = signal;
+    this.parentModel = parent?.model;
+    this.parentEffort = parent?.effort;
   }
 
   detachParent(): void {
     this.getBudget = null;
     this.parentSignal = undefined;
+    this.parentModel = undefined;
+    this.parentEffort = undefined;
+  }
+
+  /** 父运行面快照（后台 spawn 异步起跑前同步固定，防父 run 收束清空后子代失父） */
+  private parentContextSnapshot(): { model?: ModelAdapter; effort?: ReasoningEffort } | undefined {
+    if (this.parentModel === undefined && this.parentEffort === undefined) return undefined;
+    return {
+      ...(this.parentModel !== undefined ? { model: this.parentModel } : {}),
+      ...(this.parentEffort !== undefined ? { effort: this.parentEffort } : {}),
+    };
+  }
+
+  /** 子智能体运行面解析：模型（settings.subagentModel 覆写 > 父对话模型）与思考强度
+   *  （settings.subagentReasoningEffort 覆写 > 父对话显式强度 > 父模型缺省档）——缺省跟随主对话 */
+  private resolveChildRuntime(parent?: { model?: ModelAdapter; effort?: ReasoningEffort }): { model: ModelAdapter; router?: ModelRouter; effort?: ReasoningEffort } {
+    const configuredModel = (process.env.SUNSHINEX_SUBAGENT_MODEL ?? '').trim();
+    const override = configuredModel !== '' ? this.deps.resolveSubagentModel?.(configuredModel) : undefined;
+    const parentModel = parent?.model ?? this.deps.model;
+    const router = override === undefined ? this.deps.router : undefined;
+    const configuredEffort = parseEffort(process.env.SUNSHINEX_SUBAGENT_REASONING_EFFORT);
+    const effort = configuredEffort ?? parent?.effort ?? parentModel.resolveEffort?.();
+    return {
+      model: override ?? parentModel,
+      ...(router !== undefined ? { router } : {}),
+      ...(effort !== undefined ? { effort } : {}),
+    };
   }
 
   /** 在飞子智能体标签（同名并发按事件面 finalLabel 口径展开 #N）。GUI 悬空 run 封口在 team.busy
@@ -475,6 +511,7 @@ export class SubagentRunner {
     const name = label; // 任务名直随回执(模型/GUI 免转录反推)
     const budget = this.getBudget?.();
     const effectiveBudget = budget !== undefined && opts?.tier !== undefined ? { ...budget, tier: opts.tier } : budget;
+    const parentRuntime = this.parentContextSnapshot();
     const abort = new AbortController();
     task.stop = () => abort.abort();
     // 主任务暂停级联：父中断信号 abort 即连带停本后台子智能体——主任务暂停/中断时
@@ -490,6 +527,7 @@ export class SubagentRunner {
           ...(effectiveBudget !== undefined ? { budget: effectiveBudget } : {}),
           signal: abort.signal,
           taskId: task.id,
+          ...(parentRuntime !== undefined ? { parent: parentRuntime } : {}),
           // clean 通道=bare 种子+fresh 面（chain=旧形逐字节同今日）
           ...(clean ? { bare: true, cleanFace: true } : {}),
         });
@@ -527,12 +565,15 @@ export class SubagentRunner {
        *  +standard 身份面(零任何 sunx 旗标——dispatch 工具本就不在子面,提示词零 dispatch 字样,
        *  与全体 standard 会话字节同面)。与 opts.bare 同传(bare 管种子,cleanFace 管面) */
       cleanFace?: boolean;
+      /** 父运行面快照（后台 spawn 用；缺省取 attachParent 当前挂载） */
+      parent?: { model?: ModelAdapter; effort?: ReasoningEffort };
     },
   ): Promise<Result<{ reply: string; tokens: number }>> {
     const budget = opts?.budget ?? this.getBudget?.();
     if (!budget) {
       return fail('INVALID_STATE', 'Subagent budget source not attached');
     }
+    const childRuntime = this.resolveChildRuntime(opts?.parent ?? this.parentContextSnapshot());
     let spec: { roleLine?: string; taskLine: string; label: string };
     try {
       spec = resolveSpawnSpec(this.agents, normalizeSpawnInput(input), { taskLine: opts?.taskLine });
@@ -649,12 +690,12 @@ export class SubagentRunner {
         context: cleanFace ? this.cleanChildContext() : this.deps.context,
         // 数据域事实行源:fork 子代稳定段与主链同面(全域同给,含 channels)
         ...(this.deps.segmentDataDir !== undefined ? { dataDir: this.deps.segmentDataDir } : {}),
-        model: this.deps.model,
+        model: childRuntime.model,
         // 主任务暂停级联：显式 opts.signal 优先（后台两段式已带任务 abort），
         // 缺省取父中断信号——前台 spawn 的子 Reactor 步边界与在途模型调用随父 Esc/Ctrl+C 即刻中止
         ...(childSignal ? { signal: childSignal } : {}),
         ...(iso !== undefined ? { root: iso.tree } : this.forkRoot() ? { root: this.forkRoot()! } : {}),
-        ...(this.deps.router ? { router: this.deps.router } : {}),
+        ...(childRuntime.router ? { router: childRuntime.router } : {}),
         ...(this.deps.ledger ? { ledger: this.deps.ledger } : {}),
         ...(this.deps.outputStyle ? { outputStyle: this.deps.outputStyle } : {}),
         // fork 子代 kind 继承（sunx P1 Task 3，spec §17.2）：sunx 派发的子智能体
@@ -690,6 +731,7 @@ export class SubagentRunner {
               tokenCap: budget.tokenCap,
               ...(budget.deadlineAt !== undefined ? { deadlineAt: budget.deadlineAt } : {}),
               ...(budget.tier !== undefined ? { tier: budget.tier } : {}),
+              ...(childRuntime.effort !== undefined ? { effort: childRuntime.effort } : {}),
               scope: 'fork',
               seedHistory,
             },

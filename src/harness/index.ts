@@ -30,6 +30,7 @@ import { entityContainersLineAssembled } from './entity-containers';
 import { ContextManager } from './context';
 import { FileStore } from '../storage/adapter';
 import { ModelAdapter, StubAdapter } from '../model/adapter';
+import { ModelSwitcher } from '../model/catalog';
 import { SkillsFacade, createSkillsFacade } from './skills';
 import { TeamsFacade, createTeamsFacade } from './teams';
 import { TaskRegistry, type BackgroundTask } from './tasks';
@@ -187,6 +188,9 @@ export interface HarnessOptions {
    *  缺席=构造期 `new ProcessSandbox()`（本地形态该参数无分叉，零变化）；安全判界仍锚会话 root
    *  字符串不变 */
   localBackend?: ToolBackend;
+  /** 子智能体模型覆写解析接缝：settings.subagentModel → 已构建适配器。缺省若 model 本身是
+   *  ModelSwitcher 则取其 adapterFor（daemon/TUI 公共路径）；缺席=子智能体跟随主对话模型 */
+  resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
 }
 
 /** Harness 门面：聚合五大能力，上层只依赖此门面 */
@@ -447,6 +451,8 @@ export class Harness {
     const sunxStrategy = opts.kind === 'sunx' ? resolvePromptSlot('sunx-strategy', configRoot).body : undefined;
     this.context = new ContextManager(base, store, undefined, { charter: opts.charter, configRoot, ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}), ...(sunxStrategy !== undefined ? { strategy: sunxStrategy } : {}) });
     this.model = opts.model ?? new StubAdapter();
+    const modelSwitcher = this.model instanceof ModelSwitcher ? this.model : undefined;
+    const resolveSubagentModel = opts.resolveSubagentModel ?? (modelSwitcher !== undefined ? (id: string) => modelSwitcher.adapterFor(id) : undefined);
     // 后台沉淀管线（规格 §3.1/§3.5）：收口零等待入队 → 空闲/收尾消化；notify 双通道=链尾 notice 行（模型面）+ notice 事件（用户面），
     // 与 reactor announce 逐字同形；两个开关逐项消费时求值（/memory on|off 与 --learn 语义贯通）
     this.pipeline = new MemoryPipeline({
@@ -613,6 +619,9 @@ export class Harness {
         // 存储适配器(clean 派发通道):clean 子代自有 fresh ContextManager 构造入参——
         // 与主链同仓 FileStore 单例(ContextManager 构造入参 _store 现阶段未消费,透传为形态完备)
         store,
+        // 子智能体模型覆写解析(settings.subagentModel):daemon/TUI 的 ModelSwitcher 缺省自动注入;
+        // 缺席/未知 id 回退主对话模型
+        ...(resolveSubagentModel !== undefined ? { resolveSubagentModel } : {}),
         // 数据域事实行源:fork 子代稳定段与主链同面(channels 域装配缝已裁缺席)
         ...(this.segmentDataDir !== undefined ? { segmentDataDir: this.segmentDataDir } : {}),
       },

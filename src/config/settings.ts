@@ -19,6 +19,9 @@ import { t, setLanguage, parseLanguage } from '../i18n';
 export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
   tier: 'SUNSHINEX_TIER',
   reasoningEffort: 'SUNSHINEX_REASONING_EFFORT',
+  // 子智能体模型/思考强度覆写(2026-12-17):留空=跟随主对话(主模型+主会话思考强度)
+  subagentModel: 'SUNSHINEX_SUBAGENT_MODEL',
+  subagentReasoningEffort: 'SUNSHINEX_SUBAGENT_REASONING_EFFORT',
   language: 'SUNSHINEX_LANGUAGE',
   contextWindow: 'SUNSHINEX_CONTEXT_WINDOW',
   compactionThreshold: 'SUNSHINEX_COMPACTION_THRESHOLD',

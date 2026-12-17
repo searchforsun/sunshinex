@@ -234,12 +234,15 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
   // isAborted/manual 档位判定)/组帧/回执全部在 SessionRuntime 挂起面(suspendApproval/suspendAsk)
   // 定时任务固定模型：从 daemon 的 ModelSwitcher 取该 id 的已构建适配器，
   // 只用于本会话 harness；不注入全局 switcher（避免 setModel 侧切到用户当前模型/全局选择）
-  const fixedModel = opts?.model !== undefined && io.model instanceof ModelSwitcher ? io.model.adapterFor(opts.model) : undefined;
+  const switcher = io.model instanceof ModelSwitcher ? io.model : undefined;
+  const fixedModel = opts?.model !== undefined && switcher !== undefined ? switcher.adapterFor(opts.model) : undefined;
   const session = new SessionRuntime({
     id,
     root: abs,
     model: fixedModel ?? io.model,
-    ...(fixedModel === undefined && io.model instanceof ModelSwitcher ? { modelSwitcher: io.model } : {}),
+    ...(fixedModel === undefined && switcher !== undefined ? { modelSwitcher: switcher } : {}),
+    // 子智能体模型覆写解析：即使本会话用固定模型适配器（无全局切换器），仍共享 daemon 的 choices 表
+    ...(switcher !== undefined ? { resolveSubagentModel: (id: string) => switcher.adapterFor(id) } : {}),
     nextSeq: io.nextSeq,
     broadcast: io.broadcast,
     ...(opts?.mode !== undefined ? { mode: opts.mode } : {}),
@@ -567,11 +570,12 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
   if (replay.version !== 3) return fail('INVALID_ARG', `unsupported journal version: ${String(replay.version)} (v3 required)`);
   const charter = meta.charterText ?? replay.snapshot?.sig.charter ?? null;
   const id = mintSessionId(io.sessions);
+  const switcher = io.model instanceof ModelSwitcher ? io.model : undefined;
   const session = new SessionRuntime({
     id,
     root: shellRoot,
     model: io.model,
-    ...(io.model instanceof ModelSwitcher ? { modelSwitcher: io.model } : {}),
+    ...(switcher !== undefined ? { modelSwitcher: switcher, resolveSubagentModel: (id: string) => switcher.adapterFor(id) } : {}),
     nextSeq: io.nextSeq,
     broadcast: io.broadcast,
     kind: 'sunx',

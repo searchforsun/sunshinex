@@ -284,9 +284,9 @@ test('language 槽（D9）：settings language:"zh" 填 SUNSHINEX_LANGUAGE；she
   }
 });
 
-test('SEMANTIC_KEYS 全表钉子：40 键、槽名规范、providers/channels 密钥不进表（密钥内联进条目，2026-11-22 推翻 D6）', () => {
+test('SEMANTIC_KEYS 全表钉子：42 键、槽名规范、providers/channels 密钥不进表（密钥内联进条目，2026-11-22 推翻 D6）', () => {
   const entries = Object.entries(SEMANTIC_KEYS);
-  assert.equal(entries.length, 40, '可配置变量全量语义化：新增/删除键必须同步本表与 MANUAL.md 模板（2026-11-21 增 archiveRetentionDays；2026-11-22 增 embeddingApiKey/websearchApiKey——env 分组退役，非 provider 密钥转正语义键；增 channelsDir——通道持久化容器目录，2026-11-22 用户裁定；2026-12-06 增 voiceInput——桌面语音输入，2026-12-05；2026-12-17 退 transcribeProvider/transcribeModel——voiceModels 结构化键取代）');
+  assert.equal(entries.length, 42, '可配置变量全量语义化：新增/删除键必须同步本表与 MANUAL.md 模板（2026-11-21 增 archiveRetentionDays；2026-11-22 增 embeddingApiKey/websearchApiKey——env 分组退役，非 provider 密钥转正语义键；增 channelsDir——通道持久化容器目录，2026-11-22 用户裁定；2026-12-06 增 voiceInput——桌面语音输入，2026-12-05；2026-12-17 退 transcribeProvider/transcribeModel——voiceModels 结构化键取代；2026-12-17 增 subagentModel/subagentReasoningEffort——子智能体模型与思考强度覆写，留空=跟随主对话）');
   assert.equal(SEMANTIC_KEYS['voiceInput'], 'SUNSHINEX_VOICE_INPUT', '桌面语音输入总闸语义键（on 时输入框显语音钮，生效还需 voiceModels 有 enabled 条目，2026-12-05）');
   assert.equal(SEMANTIC_KEYS['transcribeProvider'], undefined, 'transcribeProvider 已退役（2026-12-17）：voiceModels 结构化键取代 providers 条目间接模式');
   assert.equal(SEMANTIC_KEYS['transcribeModel'], undefined, 'transcribeModel 已退役（2026-12-17）：条目 model 字段取代，零缺省模型');
@@ -319,6 +319,8 @@ test('SEMANTIC_KEYS 全表钉子：40 键、槽名规范、providers/channels �
   assert.equal(SEMANTIC_KEYS['providers'], undefined, 'providers 结构化键不经语义键表（形状裁决在 config/providers）');
   assert.equal(SEMANTIC_KEYS['channels'], undefined, 'channels 结构化键不经语义键表（形状裁决在 config/channels）');
   assert.equal(SEMANTIC_KEYS['reasoningEffort'], 'SUNSHINEX_REASONING_EFFORT', '思考强度语义键（--effort/--model effort 会话参数链）');
+  assert.equal(SEMANTIC_KEYS['subagentModel'], 'SUNSHINEX_SUBAGENT_MODEL', '子智能体模型覆写语义键（留空=跟随主对话）');
+  assert.equal(SEMANTIC_KEYS['subagentReasoningEffort'], 'SUNSHINEX_SUBAGENT_REASONING_EFFORT', '子智能体思考强度覆写语义键（留空=跟随主对话）');
   assert.equal(SEMANTIC_KEYS['dataDir'], undefined, 'dataDir 不存在：不隔离的整目录直指口不进用户配置面（只留环境变量给开发与测试）');
   assert.equal(SEMANTIC_KEYS['structuredOutput'], undefined, 'structuredOutput 不存在：function calling 恒开、无结构化输出开关');
   assert.equal(SEMANTIC_KEYS['model'], undefined, 'model 已退役（2026-10-28 spec §15）：providers 列表唯一事实源');

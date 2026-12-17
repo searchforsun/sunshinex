@@ -143,4 +143,9 @@ export class ModelSwitcher implements ModelAdapter {
   resolvedEffort(requested: ReasoningEffort): ReasoningEffort | undefined {
     return this.current.resolvedEffort?.(requested);
   }
+
+  /** 当前内芯的缺省思考强度：子智能体默认跟随主对话时继承之 */
+  resolveEffort(): ReasoningEffort | undefined {
+    return this.current.resolveEffort?.();
+  }
 }

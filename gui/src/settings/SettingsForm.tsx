@@ -13,6 +13,8 @@ import { useAutoToast } from '../use-auto-toast';
 import { FolderOpen } from 'lucide-react';
 import { DirPicker, type DirPickerConn } from './DirPicker';
 import { useDeveloperMode } from '../developer-mode';
+import { SubagentModelControl } from './SubagentModelControl';
+import type { ModelMenuChoice } from '../model-menu';
 
 /**
  * G8c T8 通用键值表单引擎(设置自动保存轮):mount/effect 拉 conn.settings(root)→按 pane 分组
@@ -35,8 +37,11 @@ import { useDeveloperMode } from '../developer-mode';
 interface SettingsFieldDef {
   readonly key: string;
   /** text/number=自由输入;select=闭集弹层;combo=自由文本+动态建议;path=文本+右侧选择钮(pick 定目录/文件);
-   *  switch=布尔开关(「有开关的下拉都换开关,默认值开或关」——未设置显 SELECT_DEFAULT_VALUES 默认档,拨动写 on/off) */
-  readonly control: 'text' | 'number' | 'select' | 'combo' | 'path' | 'switch';
+   *  switch=布尔开关(「有开关的下拉都换开关,默认值开或关」——未设置显 SELECT_DEFAULT_VALUES 默认档,拨动写 on/off);
+   *  model=子智能体模型+思考强度选择器（复用主对话 ModelMenu，主键存模型，extraKeys[0] 存强度覆写） */
+  readonly control: 'text' | 'number' | 'select' | 'combo' | 'path' | 'switch' | 'model';
+  /** 随主控件联合读写但不单列一行行的附加键（如 subagentModel 的 subagentReasoningEffort） */
+  readonly extraKeys?: readonly string[];
   /** path 控件选择对象:dir=目录(桌面壳原生对话框,浏览器态回落应用内目录浏览)/file=文件(仅桌面壳) */
   readonly pick?: 'dir' | 'file';
   /** select 选项集;combo 建议集。函数形 = 动态源(入参 models=providers 现配模型去重集) */
@@ -105,6 +110,16 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
     zh: '上下文占用达到该百分比即自动压缩（10–95，默认 80%）',
   },
   maxTokens: { label: { en: 'Max tokens', zh: '单请求上限' }, en: 'Hard cap on tokens per request', zh: '单请求 token 硬顶' },
+  subagentModel: {
+    label: { en: 'Subagent model', zh: '子智能体模型' },
+    en: 'Model and reasoning effort for subagents — defaults to following the main conversation',
+    zh: '子智能体使用的模型与思考强度，默认跟随主对话',
+  },
+  subagentReasoningEffort: {
+    label: { en: 'Subagent reasoning effort', zh: '子智能体思考强度' },
+    en: 'Reasoning effort for subagents — defaults to following the main conversation',
+    zh: '子智能体思考强度，默认跟随主对话',
+  },
   subagentTokenCap: { label: { en: 'Subagent cap', zh: '子智能体上限' }, en: 'Token cap for subagents', zh: '子智能体 token 上限' },
   teamTokenCap: { label: { en: 'Team cap', zh: '团队上限' }, en: 'Token cap for the team registry', zh: '团队注册表 token 上限' },
   agentTeams: {
@@ -145,16 +160,30 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
  *  说明句任一命中即留(空查询=不限;中英混检双侧可达:中文页键 'model'、英文页键 '模型' 均命中) */
 const rowMatches = (fd: SettingsFieldDef, q: string): boolean => {
   if (q === '') return true;
-  const d = KEY_DESCRIPTIONS[fd.key];
-  return (
-    fd.key.toLowerCase().includes(q) ||
-    (d !== undefined &&
-      (d.label.en.toLowerCase().includes(q) || d.label.zh.includes(q) || d.en.toLowerCase().includes(q) || d.zh.includes(q)))
-  );
+  const matchOne = (key: string): boolean => {
+    const d = KEY_DESCRIPTIONS[key];
+    return (
+      key.toLowerCase().includes(q) ||
+      (d !== undefined &&
+        (d.label.en.toLowerCase().includes(q) || d.label.zh.includes(q) || d.en.toLowerCase().includes(q) || d.zh.includes(q)))
+    );
+  };
+  return [fd.key, ...(fd.extraKeys ?? [])].some(matchOne);
 };
 
 /** providers 现配模型去重集(动态建议/选项源的 ctx;choices 缺面=空集) */
 const modelsOf = (view: SettingsView): string[] => [...new Set(view.providers.choices.map((c) => c.model))].filter((m) => m !== '');
+
+/** providers choices → ModelMenu 选项形（设置页复用主对话模型选择框的数据面） */
+const modelChoicesOf = (view: SettingsView): ModelMenuChoice[] =>
+  view.providers.choices.map((c) => ({
+    id: c.id,
+    model: c.model,
+    ...(c.displayName !== undefined ? { displayName: c.displayName } : {}),
+    ...(c.reasoningEffort !== undefined ? { effort: c.reasoningEffort } : {}),
+    ...(c.supportsImages !== undefined ? { supportsImages: c.supportsImages } : {}),
+    provider: c.provider,
+  }));
 
 /** select 未设置项(置顶;清值=存 null 删键,与 text 行空串同语义) */
 const text = (key: string, placeholder?: string): SettingsFieldDef => ({ key, control: 'text', ...(placeholder !== undefined ? { placeholder } : {}) });
@@ -187,6 +216,8 @@ const SELECT_DEFAULT_VALUES: Record<string, string> = {
   websearchProvider: 'bing-html',
 };
 const modelCombo = (key: string): SettingsFieldDef => ({ key, control: 'combo' });
+/** 子智能体模型/强度联合选择器行：主键=模型，extraKeys[0]=思考强度覆写（两者缺省空=跟随主对话） */
+const subagentModelPicker = (key: string, effortKey: string): SettingsFieldDef => ({ key, control: 'model', extraKeys: [effortKey] });
 
 /** 四简单面板(SETTINGS_PANES):键名与 daemon SEMANTIC_KEYS 逐字对齐;分组卡=语义盒。
  *  标题双语对(G14.213 设置面 i18n):渲染期 t() 求值——此前裸中文字面量,设置页永不随语言切换 */
@@ -220,7 +251,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: { en: 'Context & limits', zh: '上下文与限额' },
     groups: [
       { title: { en: 'Context window', zh: '上下文窗口' }, fields: [num('contextWindow'), num('maxTokens'), num('compactionThreshold', { min: 10, max: 95, step: 5, placeholder: '80' })] },
-      { title: { en: 'Subagents & team', zh: '子智能体与团队' }, fields: [num('subagentTokenCap'), num('teamTokenCap'), sw('agentTeams')] },
+      { title: { en: 'Subagents & team', zh: '子智能体与团队' }, fields: [subagentModelPicker('subagentModel', 'subagentReasoningEffort'), num('subagentTokenCap'), num('teamTokenCap'), sw('agentTeams')] },
       { title: { en: 'Steps & loops', zh: '步数与循环' }, fields: [num('maxSteps', { min: 1 }), num('maxLoopIterations', { min: 1 }), num('maxGraphNodes', { min: 1 })] },
       {
         title: { en: 'Safety fences', zh: '安全围栏' },
@@ -304,20 +335,23 @@ function seedPaneFromView(view: SettingsView | undefined, pane: SettingsPaneDef)
   rows: Record<string, SettingsKeyRow> | null;
   values: Record<string, string>;
   models: string[];
+  choices: ModelMenuChoice[];
 } {
-  if (view === undefined) return { rows: null, values: {}, models: [] };
+  if (view === undefined) return { rows: null, values: {}, models: [], choices: [] };
   const byKey = new Map(view.keys.map((k) => [k.key, k]));
   const rows: Record<string, SettingsKeyRow> = {};
   const values: Record<string, string> = {};
   for (const g of pane.groups) {
     for (const fd of g.fields) {
-      const row = byKey.get(fd.key);
-      if (row === undefined) continue;
-      rows[fd.key] = row;
-      values[fd.key] = row.value ?? '';
+      for (const key of [fd.key, ...(fd.extraKeys ?? [])]) {
+        const row = byKey.get(key);
+        if (row === undefined) continue;
+        rows[key] = row;
+        values[key] = row.value ?? '';
+      }
     }
   }
-  return { rows, values, models: modelsOf(view) };
+  return { rows, values, models: modelsOf(view), choices: modelChoicesOf(view) };
 }
 
 export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFormProps): JSX.Element {
@@ -334,6 +368,8 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
   const [values, setValues] = useState<Record<string, string>>(() => initial.values);
   /** providers 现配模型去重集(combo 动态建议源;视图应答即定格) */
   const [models, setModels] = useState<string[]>(() => initial.models);
+  /** providers choices（模型选择器选项源；视图应答即定格） */
+  const [modelChoices, setModelChoices] = useState<ModelMenuChoice[]>(() => initial.choices);
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   /** toast 3s 自隐（useAutoToast 单点，D113） */
@@ -369,17 +405,20 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
         const prevValues = valuesRef.current;
         for (const g of pane.groups) {
           for (const fd of g.fields) {
-            const row = byKey.get(fd.key);
-            if (row === undefined) continue; // daemon 未报键(旧版缺面)——行省略
-            nextRows[fd.key] = row;
-            const prevRow = prevRows?.[fd.key];
-            const dirty = prevRow !== undefined && prevValues[fd.key] !== undefined && prevValues[fd.key] !== (prevRow.value ?? '');
-            nextValues[fd.key] = dirty ? prevValues[fd.key] : (row.value ?? ''); // 脏字段保本地,余回落服务端
+            for (const key of [fd.key, ...(fd.extraKeys ?? [])]) {
+              const row = byKey.get(key);
+              if (row === undefined) continue; // daemon 未报键(旧版缺面)——行省略
+              nextRows[key] = row;
+              const prevRow = prevRows?.[key];
+              const dirty = prevRow !== undefined && prevValues[key] !== undefined && prevValues[key] !== (prevRow.value ?? '');
+              nextValues[key] = dirty ? prevValues[key] : (row.value ?? ''); // 脏字段保本地,余回落服务端
+            }
           }
         }
         setRows(nextRows);
         setValues(nextValues);
         setModels(modelsOf(view));
+        setModelChoices(modelChoicesOf(view));
         setLoadError('');
       },
       (err: unknown) => {
@@ -405,32 +444,44 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
     load();
   }, [load]);
 
-  /** 单字段自动保存(入队串行):值与来源文件行相同即跳过;空值→null=delete,数字键 number 化;
-   *  按行 source 归桶写回('project' → 项目档需 root;余 → 全局档)。成功 toast+重拉(保脏合并),
+  /** 多键自动保存(入队串行):逐键比对来源文件行，未变更跳过;空值→null=delete,数字键 number 化;
+   *  按行 source 归桶合并写回('project' → 项目档需 root;余 → 全局档)。成功 toast+重拉(保脏合并),
    *  失败错误条示出、行值保持脏(改后再触发可重试) */
-  const persistField = (fd: SettingsFieldDef, raw: string): void => {
-    const row = rowsRef.current?.[fd.key];
-    if (row === undefined || row === null || row.envOverride) return;
-    if (raw === (row.value ?? '')) return; // 未变更不写
-    const v = raw === '' ? null : fd.control === 'number' ? Number(raw) : raw;
-    const isProject = row.source === 'project';
+  const persistFields = (entries: ReadonlyArray<{ key: string; raw: string; numeric?: boolean }>): void => {
+    const pending: Array<{ key: string; v: string | number | null; isProject: boolean }> = [];
+    for (const { key, raw, numeric } of entries) {
+      const row = rowsRef.current?.[key];
+      if (row === undefined || row === null || row.envOverride) continue;
+      if (raw === (row.value ?? '')) continue; // 未变更不写
+      const v = raw === '' ? null : numeric === true ? Number(raw) : raw;
+      pending.push({ key, v, isProject: row.source === 'project' });
+    }
+    if (pending.length === 0) return;
     setSaveError('');
     saveChainRef.current = saveChainRef.current
-      .then(() =>
-        isProject
-          ? root === ''
-            ? Promise.reject(new Error(t('Project-level settings need a project context — open settings inside a project', '项目级配置需项目上下文——请在项目内打开设置再修改')))
-            : conn.putSettings('project', root, { [fd.key]: v })
-          : conn.putSettings('global', undefined, { [fd.key]: v }),
-      )
+      .then(() => {
+        const projectUpdates: Record<string, string | number | null> = {};
+        const globalUpdates: Record<string, string | number | null> = {};
+        for (const p of pending) (p.isProject ? projectUpdates : globalUpdates)[p.key] = p.v;
+        const hasProject = Object.keys(projectUpdates).length > 0;
+        if (hasProject && root === '') {
+          throw new Error(t('Project-level settings need a project context — open settings inside a project', '项目级配置需项目上下文——请在项目内打开设置再修改'));
+        }
+        let chain: Promise<void> = Promise.resolve();
+        if (hasProject) chain = chain.then(() => conn.putSettings('project', root, projectUpdates));
+        if (Object.keys(globalUpdates).length > 0) chain = chain.then(() => conn.putSettings('global', undefined, globalUpdates));
+        return chain;
+      })
       .then(() => {
         // 语言键保存即热切换 GUI chrome 双语(G10-C3c;其余键新建会话起);onLanguageChanged 上抛
         // 重渲染壳(G14.213——t 非响应式,导航/标题等本组件外的 t() 面不重拉不翻面)
-        if (fd.key === 'language' && typeof v === 'string') {
-          const p = parseLanguage(v);
-          if (p !== undefined) {
-            setGuiLanguage(p);
-            onLanguageChanged?.();
+        for (const p of pending) {
+          if (p.key === 'language' && typeof p.v === 'string') {
+            const lang = parseLanguage(p.v);
+            if (lang !== undefined) {
+              setGuiLanguage(lang);
+              onLanguageChanged?.();
+            }
           }
         }
         showToast(t('Applied — takes effect for new sessions', '已生效：新建会话起'));
@@ -440,12 +491,41 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
         setSaveError(errText(err)); // 400/409 原文行内示出;行值保持脏,可改后再触发
       });
   };
+  const persistField = (fd: SettingsFieldDef, raw: string): void => {
+    persistFields([{ key: fd.key, raw, numeric: fd.control === 'number' }]);
+  };
 
   /** 行控件装配(select 当值不在闭集内→前插现实值项保回显;combo 建议=providers 动态集) */
   const renderControl = (fd: SettingsFieldDef, row: SettingsKeyRow): JSX.Element => {
     const value = values[fd.key] ?? '';
-    const disabled = row.envOverride;
-    const title = row.envOverride ? t('Overridden by env — read-only', 'env 覆盖中,改文件不生效') : undefined;
+    const disabled = row.envOverride || (fd.extraKeys ?? []).some((k) => rows?.[k]?.envOverride === true);
+    const title = disabled ? t('Overridden by env — read-only', 'env 覆盖中,改文件不生效') : undefined;
+    if (fd.control === 'model') {
+      const effortKey = fd.extraKeys?.[0];
+      const effort = effortKey !== undefined ? (values[effortKey] ?? '') : '';
+      return (
+        <SubagentModelControl
+          value={value}
+          effort={effort}
+          choices={modelChoices}
+          disabled={disabled}
+          title={title}
+          onPickModel={(id) => {
+            setValues((vals) => ({ ...vals, [fd.key]: id }));
+            persistFields([{ key: fd.key, raw: id }]);
+          }}
+          onPickEffort={(ev) => {
+            if (effortKey === undefined) return;
+            setValues((vals) => ({ ...vals, [effortKey]: ev }));
+            persistFields([{ key: effortKey, raw: ev }]);
+          }}
+          onFollow={() => {
+            setValues((vals) => ({ ...vals, [fd.key]: '', ...(effortKey !== undefined ? { [effortKey]: '' } : {}) }));
+            persistFields([{ key: fd.key, raw: '' }, ...(effortKey !== undefined ? [{ key: effortKey, raw: '' }] : [])]);
+          }}
+        />
+      );
+    }
     if (fd.control === 'select') {
       const base0 = typeof fd.options === 'function' ? fd.options({ models }) : (fd.options ?? []);
       const base = base0.map((o) => (o.lz !== undefined ? { ...o, l: t(o.l, o.lz) } : o));

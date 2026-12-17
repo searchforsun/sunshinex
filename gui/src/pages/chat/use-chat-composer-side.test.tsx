@@ -7,7 +7,7 @@ import { setMainRevealHandler } from '../../main-reveal';
  *  main 目标 insert-ref 广播 → revealMain 唤起([|] 覆盖态主区不可见,插入否则静默);
  *  side 目标广播不唤起(右栏页签恒可见)。 */
 
-function harness(target: 'main' | 'side') {
+function harness(target: 'main' | 'side', active = true) {
   const pickRel = new Map<string, string>();
   const refContents = new Map<string, string>();
   const inputRef = { current: document.createElement('textarea') };
@@ -26,6 +26,7 @@ function harness(target: 'main' | 'side') {
       input: '',
       resolveFileRef: () => undefined,
       target,
+      active,
     }),
   );
   return { hook, input: () => input, inputRef };
@@ -78,5 +79,25 @@ describe('insert-ref 主区唤起(2026-12-10)', () => {
     });
     expect(revealed).toBe(0);
     h.hook.unmount();
+  });
+});
+
+describe('insert-ref 驻留座门控(2026-12-17 用户实测「已发出的 chip 切换会话后出现在另一会话输入框」)', () => {
+  afterEach(() => {
+    setMainRevealHandler(null);
+    document.body.innerHTML = '';
+  });
+
+  test('隐藏驻留座(active=false)不消费广播:chip 只落前台会话输入框,不污染驻留会话草稿', () => {
+    setMainRevealHandler(() => undefined);
+    const activeSeat = harness('main', true);
+    const cachedSeat = harness('main', false);
+    act(() => {
+      window.dispatchEvent(new CustomEvent('sunshinex:insert-ref', { detail: { kind: 'ref', token: '⟦片段⟧', content: 'x' } }));
+    });
+    expect(activeSeat.input()).toContain('⟦片段⟧');
+    expect(cachedSeat.input()).toBe(''); // 曾两颗全吃:切到驻留会话即「突然出现」
+    activeSeat.hook.unmount();
+    cachedSeat.hook.unmount();
   });
 });
