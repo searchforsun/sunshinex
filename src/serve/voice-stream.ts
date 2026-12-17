@@ -7,6 +7,7 @@ import {
   VOICE_STREAM_SAMPLE_RATE,
   type VoiceStreamServerFrame,
 } from './voice-stream-wire';
+import { realtimeHeaders, upstreamErrorDetailOf } from './voice-upstream';
 
 export { VOICE_STREAM_PATH, VOICE_STREAM_SAMPLE_RATE };
 export type { VoiceStreamServerFrame };
@@ -139,12 +140,7 @@ export function openRealtimeTranscriptionSession(
     errorSent = true;
     sinks.onError('voice-stream-failed', detail);
   };
-  const ws = new Impl(url, {
-    headers: {
-      ...(cfg.apiKey !== undefined && cfg.apiKey !== '' ? { authorization: `Bearer ${cfg.apiKey}` } : {}),
-      'openai-beta': 'realtime=v1',
-    },
-  }) as WsSocket;
+  const ws = new Impl(url, { headers: realtimeHeaders(cfg.apiKey) }) as WsSocket;
   const connectTimer = setTimeout(() => {
     try { ws.close(); } catch { /* 握手未完成即死：close 事件兜底 */ }
     failOnce(`upstream connect timeout after ${connectTimeoutMs / 1000}s`);
@@ -200,10 +196,7 @@ export function openRealtimeTranscriptionSession(
       return;
     }
     if (e.type === 'error') {
-      const detail = e.error !== null && typeof e.error === 'object'
-        ? String((e.error as Record<string, unknown>)['message'] ?? JSON.stringify(e.error))
-        : String(e.error ?? 'upstream error');
-      failOnce(detail);
+      failOnce(upstreamErrorDetailOf(e));
       return;
     }
     // 其余事件（session.created/updated、speech_stopped/committed、item.created…）协议面忽略

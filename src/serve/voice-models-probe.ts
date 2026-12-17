@@ -1,6 +1,7 @@
 import { WebSocket as WsClient } from 'ws';
 import type { RequestParams } from '../config/request-params';
 import { realtimeUrlOf, sessionUpdateOf } from './voice-stream';
+import { appendVoiceTranscriptionForm, realtimeHeaders, upstreamErrorDetailOf, voiceAuthHeaders, voiceSnippet } from './voice-upstream';
 
 /**
  * 语音模型兼容性探测（「配置好后自动测试」服务端单点）：纯 OpenAI 标准协议断言，零厂商适配。
@@ -51,8 +52,6 @@ function probeWav(): Buffer {
   return buf;
 }
 
-const snippet = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, 200);
-
 /** stream 模式兼容性探测：握手 + 标准 session.update → 等 session.updated（或 error/超时） */
 function probeStream(input: VoiceModelProbeInput, deps: VoiceModelProbeDeps): Promise<VoiceModelProbeResult> {
   const Impl = deps.WebSocketImpl ?? WsClient;
@@ -67,12 +66,7 @@ function probeStream(input: VoiceModelProbeInput, deps: VoiceModelProbeDeps): Pr
       resolve(r);
     };
     const url = realtimeUrlOf(input.baseUrl, input.model);
-    const ws = new Impl(url, {
-      headers: {
-        ...(input.apiKey !== undefined && input.apiKey !== '' ? { authorization: `Bearer ${input.apiKey}` } : {}),
-        'openai-beta': 'realtime=v1',
-      },
-    });
+    const ws = new Impl(url, { headers: realtimeHeaders(input.apiKey) });
     const timer = setTimeout(() => finish({ ok: false, error: `compatibility probe timed out after ${timeoutMs / 1000}s` }), timeoutMs);
     ws.on('open', () => {
       ws.send(JSON.stringify(sessionUpdateOf({ baseUrl: input.baseUrl, model: input.model, apiKey: input.apiKey, params: input.params })));
@@ -90,16 +84,7 @@ function probeStream(input: VoiceModelProbeInput, deps: VoiceModelProbeDeps): Pr
         return;
       }
       if (e.type === 'error' || typeof e.code === 'string') {
-        const detail = (() => {
-          if (e.error !== null && typeof e.error === 'object') {
-            const m = (e.error as Record<string, unknown>)['message'];
-            return typeof m === 'string' ? m : JSON.stringify(e.error);
-          }
-          if (typeof e.error === 'string') return e.error;
-          if (typeof e.message === 'string') return e.message;
-          return String(e.code ?? 'upstream error');
-        })();
-        finish({ ok: false, error: snippet(detail) });
+        finish({ ok: false, error: voiceSnippet(upstreamErrorDetailOf(e)) });
       }
     });
     ws.on('error', (err: unknown) => finish({ ok: false, error: err instanceof Error ? err.message : String(err) }));
@@ -116,20 +101,19 @@ async function probeBatch(input: VoiceModelProbeInput, deps: VoiceModelProbeDeps
   const form = new FormData();
   const wav = probeWav();
   // BlobPart 类型口径同 transcribe.ts:Buffer.from([string]) 产 Buffer<ArrayBuffer>
-  form.append('file', new Blob([Buffer.from(wav.toString('base64'), 'base64')], { type: 'audio/wav' }), 'probe.wav');
-  form.append('model', input.model);
-  for (const [key, value] of Object.entries(input.params ?? {})) {
-    if (value === null) continue;
-    form.append(key, typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : JSON.stringify(value));
-  }
+  appendVoiceTranscriptionForm(
+    form,
+    new Blob([Buffer.from(wav.toString('base64'), 'base64')], { type: 'audio/wav' }),
+    'probe.wav',
+    input.model,
+    input.params,
+  );
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const headers: Record<string, string> = {};
-    if (input.apiKey !== undefined && input.apiKey !== '') headers['authorization'] = `Bearer ${input.apiKey}`;
-    const r = await doFetch(url, { method: 'POST', headers, body: form, signal: ctrl.signal });
+    const r = await doFetch(url, { method: 'POST', headers: voiceAuthHeaders(input.apiKey), body: form, signal: ctrl.signal });
     if (!r.ok) {
-      const detail = snippet(await r.text().catch(() => ''));
+      const detail = voiceSnippet(await r.text().catch(() => ''));
       return { ok: false, error: `HTTP ${r.status}${detail !== '' ? `: ${detail}` : ''}` };
     }
     return { ok: true };

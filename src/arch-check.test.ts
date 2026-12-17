@@ -72,8 +72,24 @@ test('R1 判别力锚: 动态 import() 相对路径同捕（B5 形态）', () =>
   });
 });
 
+test('R1 判别力锚: require() 相对路径同捕（IMPORT_RE 分支）', () => {
+  withFixture({ 'src/harness/x.ts': "export const a = require('../tui/session');\n" }, (root) => {
+    const r = run(root);
+    assert.notEqual(r.status, 0);
+    assert.match(r.out, /\[R1\]/);
+  });
+});
+
 test('R2 判别力锚: Math.random 拼接旧方言即红', () => {
   withFixture({ 'src/a.ts': 'export const id = Math.random().toString(36).slice(2);\n' }, (root) => {
+    const r = run(root);
+    assert.notEqual(r.status, 0);
+    assert.match(r.out, /\[R2\]/);
+  });
+});
+
+test('R2 判别力锚: Date.now 拼接旧方言即红（第二模式分支）', () => {
+  withFixture({ 'src/a.ts': 'export const id = Date.now().toString(36);\n' }, (root) => {
     const r = run(root);
     assert.notEqual(r.status, 0);
     assert.match(r.out, /\[R2\]/);

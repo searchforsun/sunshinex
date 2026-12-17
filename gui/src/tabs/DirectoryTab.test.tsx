@@ -211,6 +211,39 @@ describe('DirectoryTab(左菜单 dirview 承载的目录树;原 G8b 目录标签
     expect(screen.getByRole('button', { name: 'fileA.ts' })).toBeDefined(); // 已载子层同批刷新
   });
 
+  it('静默重拉失败:保旧树且回滚信号基线,同信号下一拍可重试成功', async () => {
+    const { conn, treeCalls } = stubConn();
+    conn.treeByPath = {
+      '': { entries: [{ name: 'dirA', kind: 'dir' }] },
+      dirA: { entries: [{ name: 'fileA.ts', kind: 'file' }] },
+    };
+    conn.changesSets = [
+      { branch: 'main', files: [{ path: 'dirA/fileA.ts', status: 'untracked', added: null, deleted: null }] },
+      { branch: 'main', files: [{ path: 'new.ts', status: 'untracked', added: null, deleted: null }] },
+    ];
+    const baseChanges = conn.sessionChanges.bind(conn);
+    conn.sessionChanges = async (sessionId: string) => {
+      const r = await baseChanges(sessionId);
+      return { branch: r.branch, files: r.files.map((f) => ({ ...f })) }; // 真实 /changes 每次新数组
+    };
+    mountTab(conn, 's1', []);
+    await waitFor(() => expect(treeCalls).toEqual([['s1', '']]));
+    click('dirA');
+    await waitFor(() => expect(treeCalls).toEqual([['s1', ''], ['s1', 'dirA']]));
+    await new Promise((r) => setTimeout(r, 260)); // 出 /changes 250ms 在途共享窗
+    conn.treeReject = new Error('refetch boom');
+    notifyGitChanged();
+    await waitFor(() => expect(treeCalls).toHaveLength(4)); // root+dirA 静默重拉各失败一次
+    expect(screen.getByRole('button', { name: 'dirA' })).toBeDefined(); // 失败保旧内容零破坏
+    expect(screen.getByRole('button', { name: 'fileA.ts' })).toBeDefined();
+    conn.treeReject = null;
+    conn.treeByPath[''] = { entries: [{ name: 'dirA', kind: 'dir' }, { name: 'new.ts', kind: 'file' }] };
+    await new Promise((r) => setTimeout(r, 260)); // 出共享窗
+    notifyGitChanged(); // 同信号重拍:基线已回滚,须重试
+    await waitFor(() => expect(treeCalls).toHaveLength(6));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'new.ts' })).toBeDefined());
+  });
+
   it('全层级搜索:文件/目录分类条带计数;↑↓+Enter 打开命中(目录回树面定位,文件开签)', async () => {
     const { conn, openTabCalls } = stubConn();
     const searchTree = vi.fn(async () => ({

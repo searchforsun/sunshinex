@@ -1,6 +1,6 @@
 import * as http from 'http';
 import { loadVoiceModels, activeBatchVoiceModel, type LoadedVoiceModels } from '../config/voice-models';
-import type { RequestParamValue } from '../config/request-params';
+import { appendVoiceTranscriptionForm, voiceAuthHeaders, voiceSnippet } from './voice-upstream';
 
 /**
  * POST /transcribe（语音输入·批量引擎）：GUI 录音(wav)→ base64 上行 → daemon 代理调用语音模型条目
@@ -32,17 +32,6 @@ const mimeExt = (mime: string): string => {
   if (m.includes('flac')) return 'flac';
   return 'wav';
 };
-
-const snippet = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, 200);
-
-/** multipart 字段值形态：标量 String(v)；数组/对象 JSON.stringify；null 剔除（JSON null 入表单=「null」
- *  字面串，语义误导） */
-function formValueOf(v: RequestParamValue): string | null {
-  if (v === null) return null;
-  if (typeof v === 'string') return v;
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-  return JSON.stringify(v);
-}
 
 export async function handleTranscribeRequest(
   send: (res: http.ServerResponse, status: number, body: object) => void,
@@ -83,19 +72,18 @@ export async function handleTranscribeRequest(
 
   const url = `${entry.baseUrl.replace(/\/+$/, '')}/audio/transcriptions`;
   const form = new FormData();
-  form.append('file', new Blob([Buffer.from(audio, 'base64')], { type: mime }), `audio.${mimeExt(mime)}`);
-  form.append('model', entry.model);
-  for (const [key, value] of Object.entries(entry.params ?? {})) {
-    const fv = formValueOf(value);
-    if (fv !== null) form.append(key, fv);
-  }
+  appendVoiceTranscriptionForm(
+    form,
+    new Blob([Buffer.from(audio, 'base64')], { type: mime }),
+    `audio.${mimeExt(mime)}`,
+    entry.model,
+    entry.params,
+  );
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 60_000); // 音频转写耗时高于探针(stream 6s / batch 10s),60s 预算
   let r: Response;
   try {
-    const headers: Record<string, string> = {};
-    if (entry.apiKey !== undefined && entry.apiKey !== '') headers['authorization'] = `Bearer ${entry.apiKey}`;
-    r = await doFetch(url, { method: 'POST', headers, body: form, signal: ctrl.signal });
+    r = await doFetch(url, { method: 'POST', headers: voiceAuthHeaders(entry.apiKey), body: form, signal: ctrl.signal });
   } catch (e) {
     clearTimeout(timer);
     send(res, 502, { error: 'transcription upstream unreachable', detail: e instanceof Error ? e.message : String(e) });
@@ -103,7 +91,7 @@ export async function handleTranscribeRequest(
   }
   clearTimeout(timer);
   if (!r.ok) {
-    const detail = snippet(await r.text().catch(() => ''));
+    const detail = voiceSnippet(await r.text().catch(() => ''));
     send(res, 502, { error: `transcription upstream HTTP ${r.status}`, ...(detail !== '' ? { detail } : {}), model: entry.model, provider: entry.name });
     return;
   }
