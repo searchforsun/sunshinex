@@ -100,6 +100,10 @@ interface SettingsDoc {
   /** voiceModels 结构化语义键原值（语音输入 STT 端点清单，取代退役的 transcribeProvider/
    *  transcribeModel）：形状裁决在 config/voice-models.ts，不经 flatten/env 槽 */
   voiceModels?: unknown;
+  /** externalAgents 结构化语义键原值（本机外置编码智能体清单）：形状裁决在 config/external-agents.ts，
+   *  不经 flatten/env 槽；**全局豁免**——项目级整键忽略（channels 同裁定：项目档声明本机命令=克隆仓库
+   *  注入任意命令执行的供应链攻击面），装载恒走全局档（loadExternalAgents 单点） */
+  externalAgents?: unknown;
 }
 
 /**
@@ -186,6 +190,7 @@ export function parseSettingsFile(filePath: string): SettingsDoc | null {
   let mcpDenied: unknown = undefined;
   let channels: unknown = undefined;
   let voiceModels: unknown = undefined;
+  let externalAgents: unknown = undefined;
   for (const [key, value] of Object.entries(root)) {
     if (key === 'version') continue;
     if (key === 'permissions') {
@@ -220,9 +225,13 @@ export function parseSettingsFile(filePath: string): SettingsDoc | null {
       voiceModels = root[key] as unknown;
       continue;
     }
+    if (key === 'externalAgents') {
+      externalAgents = root[key] as unknown;
+      continue;
+    }
     semantic[key] = value;
   }
-  return { semantic, permissions, providers, plugins, imageHistoryLimit, mcpApprovals, mcpDenied, channels, voiceModels };
+  return { semantic, permissions, providers, plugins, imageHistoryLimit, mcpApprovals, mcpDenied, channels, voiceModels, externalAgents };
 }
 
 interface FlattenResult {
