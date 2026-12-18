@@ -555,8 +555,14 @@ export interface ToolBackend {
   readonly name: string;
   exec(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>>;
   /** 后台执行（后台任务线）：提交即返回 pid；stdout/stderr 经 onData 增量回调，进程退出经 onExit 回调（exitCode 语义同 exec）。
+   *  input 在场即一次性 stdin 投递（write→end 收口，stdio[0] 换 pipe）；缺省行为零变化。
    *  平台形态（spawn/detached/进程组收割）只允许落 ProcessSandbox 本文件（CLAUDE.md §14） */
-  execBackground?(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void }): Promise<Result<{ pid: number }>>;
+  execBackground?(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void; input?: string }): Promise<Result<{ pid: number }>>;
+  /** 交互执行（外部 agent acp 传输的执行底座）：stdio 三管道常开，返回 pid 与常开 stdin——ACP 等协议
+   *  对子进程多次往返写 stdin，execBackground 的一次性投递承载不了。收割复用 killBackground。
+   *  可选成员——SshBackend 不实现（远程通道无本地交互管道形态），缺席即 acp 传输在 ssh root 报
+   *  NOT_SUPPORTED 的判据；平台形态收敛 ProcessSandbox 单文件（CLAUDE.md §14） */
+  execInteractive?(cmd: string, opts?: { cwd?: string; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void }): Promise<Result<{ pid: number; stdin: NodeJS.WritableStream }>>;
   /** 按进程组/进程树终止后台任务（task_stop 单点后端） */
   killBackground?(pid: number): void;
   /** 读文件（异步化裁定见接口头注）：utf8 串；缺档/权限按实现抛原始错误（SshBackend 归一缺档

@@ -325,3 +325,46 @@ test('exec timeoutToBackground：正常快速命令语义不变', async () => {
   assert.equal(r.value.timedOut, false);
   assert.equal(r.value.stdout.trim(), 'fast-ok');
 });
+
+/**
+ * 外部 agent cli/acp 传输的执行底座（stdin 面）：ACP 等协议需要对子进程写 stdin——execBackground
+ * 缺省 stdio[0]='ignore'（无 stdin 管道）承载不了，input 一次性投递与 execInteractive 常开管道由此承接。
+ * 断言前提对 shell 中立（§14）：经 node -e 读 stdin（JS 串无 $/反引号，双引号内的 > 不落 shell 重定向，
+ * 跨 Git Bash/POSIX sh/PowerShell 回落面语义一致）。
+ */
+test('execBackground input：stdin 写入后收口，子进程回读投递内容', async () => {
+  const sb = new ProcessSandbox();
+  const chunks: string[] = [];
+  let exited: (() => void) | undefined;
+  const done = new Promise<void>((r) => { exited = r; });
+  const r = await sb.execBackground(`node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log('got:'+d.trim()))"`, {
+    input: 'hello-prompt\n',
+    onData: (d) => chunks.push(d),
+    onExit: () => exited?.(),
+  });
+  assert.ok(r.ok, `提交应成功，实际 ${r.ok ? '' : r.error.code}`);
+  await done;
+  assert.match(chunks.join(''), /got:hello-prompt/);
+});
+
+test('execInteractive：常开 stdin 双向——写入一行读回显，随后收割不留孤儿', async () => {
+  const sb = new ProcessSandbox();
+  let pid = 0;
+  const p = new Promise<string>((res, rej) => {
+    void sb.execInteractive!(`node -e "process.stdin.on('data',c=>console.log('echo:'+c.toString().trim()))"`, {
+      onData: (d) => { if (d.includes('echo:')) res(d.trim()); },
+      onExit: () => {},
+    }).then((rr) => {
+      if (!rr.ok) { rej(new Error(`提交应成功，实际 ${rr.error.code}`)); return; }
+      assert.ok(rr.value.pid > 0, '应返回存活子进程 pid');
+      pid = rr.value.pid;
+      rr.value.stdin.write('ping\n');
+    }, rej);
+  });
+  try {
+    assert.match(await p, /^echo:ping$/);
+  } finally {
+    // 交互进程 stdin 常开不会自退：断言后按树收割（成败皆收），不留孤儿
+    sb.killBackground(pid);
+  }
+});
