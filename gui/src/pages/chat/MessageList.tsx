@@ -1636,17 +1636,11 @@ export function MessageList(props: MessageListProps): JSX.Element {
         )}
         {/* G14.52 运行状态行:常驻流区末行(圆圈+步数+tokens),轮次完成/停止即隐;
             原「尾参挂最后一个工具行」只在工具执行期可见且左缘随工具行缩进不齐——独立成行对齐 */}
-        {running && (
-          <div className="run-live-line" role="status" aria-label="run status">
-            <span className="run-spinner" aria-hidden="true" />
-            {usageOn && <span>{t(`${liveSteps} steps`, `${liveSteps} 步`)}</span>}
-            {usageOn && <span>{fmtTokens(liveTokens)}</span>}
-          </div>
-        )}
-        {toolProgress !== undefined && (() => {
+        {toolProgress !== undefined && toolProgress.lines > 0 && (() => {
           // 生成期影子工具行（GUI-STYLE 铁律 10 用户裁定「原地动态变化」）：与 write/edit 真实工具行
-          // 同形同位（流区末行=未来出牌位）——图标+流光动词+文件图标+文件名+「+N -0」原地递增，
-          // tool-call 出牌即被同位真实行接棒（行形/左缘/字级全同，视觉只有数字定格）
+          // 同形同位（条目流末行=未来出牌位，转圈状态行之上）——图标+流光动词+文件图标+文件名+
+          // 「+N -0」原地递增，tool-call 出牌即被同位真实行接棒（行形/左缘/字级全同，视觉只有数字定格）。
+          // lines=0 不渲染：端点「首片只有路径+键名、内容整块末片才到」的形态下，+0 卡整窗是假预览
           const label = fileLabelOf(toolProgress.path ?? '');
           const verb = runningVerbOf(toolProgress.tool);
           return (
@@ -1665,6 +1659,13 @@ export function MessageList(props: MessageListProps): JSX.Element {
             </div>
           );
         })()}
+        {running && (
+          <div className="run-live-line" role="status" aria-label="run status">
+            <span className="run-spinner" aria-hidden="true" />
+            {usageOn && <span>{t(`${liveSteps} steps`, `${liveSteps} 步`)}</span>}
+            {usageOn && <span>{fmtTokens(liveTokens)}</span>}
+          </div>
+        )}
     </main>
   );
 }

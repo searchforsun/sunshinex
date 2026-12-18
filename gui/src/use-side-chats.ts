@@ -27,13 +27,16 @@ export function useSideChats(deps: {
    *  只读复制与源会话互不干扰)→ 取持久化编号题 → 首条文本登记 App 态位(挂真 Chat 后经
    *  pendingGoal 自动提交;重启态位丢失=不发,安全)→ params 落 sideId(判重键/真 Chat 随之挂) */
   const [sideGoals, setSideGoals] = useState<Map<string, { root: string; goal: string }>>(new Map());
-  const upgradeSideChat = async (uid: string, text: string): Promise<void> => {
+  const upgradeSideChat = async (uid: string, text: string, selection?: { model?: string; effort?: string }): Promise<void> => {
     const conn = connRef.current;
     if (conn === null || openSessionId === '') return;
     const r = await conn.forkSession(openSessionId, 1, true);
     sideSinksRef.current.set(r.sessionId, { current: null });
     sideParentRef.current.set(r.sessionId, openSessionId);
     releaseSide(r.sessionId);
+    // 草稿期模型/思考强度选择随首条落到新 side 会话（fork 新会话默认不继承主会话 meta 的 effort）
+    if (selection?.model !== undefined) await conn.setSessionModel(r.sessionId, selection.model).catch(() => undefined);
+    if (selection?.effort !== undefined) await conn.setSessionEffort(r.sessionId, selection.effort).catch(() => undefined);
     // 持久化编号题(daemon fork 落 meta「辅助对话 N」;页签显编号)
     const title = await conn.getSessionTitle(r.sessionId).then((x) => (typeof x.title === 'string' && x.title !== '' ? x.title : undefined)).catch(() => undefined);
     // 「fork 时要给模型加说明」:首条播种注入 fork 说明——以上是主会话上下文、

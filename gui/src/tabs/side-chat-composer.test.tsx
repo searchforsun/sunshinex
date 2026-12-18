@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SideChatComposer } from './side-chat-composer';
 import type { Connection } from '../connection';
@@ -68,5 +68,61 @@ describe('辅助对话 @ 面板对标主对话', () => {
     fireEvent.change(ta, { target: { value: '@task_bg', selectionStart: 8 } });
     await waitFor(() => expect(screen.getByText('跑构建')).toBeTruthy());
     expect(screen.queryByText('团队讨论')).toBeNull();
+  });
+});
+
+describe('辅助对话模型选择复用主对话数据面', () => {
+  const modelConn = {
+    ...conn,
+    sessionModel: async () => ({
+      current: 'a/m1',
+      effort: 'low',
+      choices: [
+        { id: 'a/m1', model: 'm1', displayName: 'Alpha One', baseUrl: 'https://a/v1', effort: 'high', supportsImages: true },
+        { id: 'b/m2', model: 'm2', displayName: 'Beta Two', baseUrl: 'https://b/v1' },
+      ],
+    }),
+    setSessionModel: async () => undefined,
+    setSessionEffort: async () => undefined,
+  } as unknown as Connection;
+
+  it('主会话 sessionModel：当前模型/强度与选项同源，显示名无前缀、视觉标记保留；发送携带选择', async () => {
+    const onSend = vi.fn();
+    render(<SideChatComposer conn={modelConn} sessionId="sess_main" root="D:/repo/app" busy={false} onSend={onSend} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'session model' }).textContent).toMatch(/Alpha One/));
+    const pill = screen.getByRole('button', { name: 'session model' });
+    expect(pill.textContent).toMatch(/Alpha One/);
+    expect(pill.textContent).toMatch(/Low|低/);
+    fireEvent.click(pill);
+    const alpha = screen.getByRole('menuitem', { name: /Alpha One/ });
+    const beta = screen.getByRole('menuitem', { name: /Beta Two/ });
+    expect(alpha.textContent).not.toContain('a/');
+    expect(beta.textContent).not.toContain('b/');
+    expect(screen.getAllByText(/Vision|视觉/).length).toBeGreaterThan(0);
+    fireEvent.click(beta);
+    const ta = screen.getByLabelText('side chat draft') as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: 'hello' } });
+    fireEvent.click(screen.getByRole('button', { name: 'send' }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith('hello', { model: 'b/m2', effort: 'low' }));
+  });
+
+  it('无主会话 id（旧桩面）回退 settings.providers.choices 同字段映射，仍保留显示名/视觉标记', async () => {
+    const fallbackConn = {
+      ...conn,
+      settings: async () => ({
+        providers: {
+          choices: [
+            { id: 'a/m1', provider: 'a', model: 'm1', displayName: 'Alpha One', baseUrl: 'https://a/v1', reasoningEffort: 'high', supportsImages: true },
+            { id: 'b/m2', provider: 'b', model: 'm2', displayName: 'Beta Two', baseUrl: 'https://b/v1' },
+          ],
+        },
+        keys: [],
+      }),
+    } as unknown as Connection;
+    render(<SideChatComposer conn={fallbackConn} root="D:/repo/app" busy={false} onSend={() => undefined} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'session model' }).textContent).toMatch(/Alpha One/));
+    fireEvent.click(screen.getByRole('button', { name: 'session model' }));
+    expect(screen.getByRole('menuitem', { name: /Alpha One/ }).textContent).not.toContain('a/');
+    expect(screen.getAllByText(/Vision|视觉/).length).toBeGreaterThan(0);
   });
 });

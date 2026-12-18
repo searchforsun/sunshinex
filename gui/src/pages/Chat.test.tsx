@@ -2773,4 +2773,13 @@ describe('leader 链接定位(2026-11-08 成员转录页点 leader → 主对话
     fire({ type: 'model-end', payload: { step: 1 }, ts: Date.now() });
     expect(document.querySelector('.write-progress-row')).toBeNull();
   });
+  it('生成期影子行 lines=0 不渲染(端点「首片只有路径+键名」形态下 +0 卡整窗是假预览)', async () => {
+    mountChat([{ seq: 1, ts: DAY1, kind: 'user', md: '写个文件' }]);
+    await flushed();
+    fire({ type: 'tool-args', payload: { index: 0, tool: 'write', path: 'docs/design.md', lines: 0 }, ts: Date.now() } as SessionEvent);
+    expect(document.querySelector('.write-progress-row')).toBeNull();
+    // 行数 >0 才上屏
+    fire({ type: 'tool-args', payload: { index: 0, tool: 'write', path: 'docs/design.md', lines: 7 }, ts: Date.now() } as SessionEvent);
+    expect(document.querySelector('.write-progress-row')).not.toBeNull();
+  });
 });

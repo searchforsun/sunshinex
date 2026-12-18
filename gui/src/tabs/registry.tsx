@@ -110,8 +110,9 @@ export interface TabRenderProps {
   readonly openMemory?: (focus?: string) => void;
   readonly openLearned?: (focus?: string) => void;
   /** 草稿升级(首条发送才 fork):App 注入——fork 主会话(运行中亦放行)、取编号题、
-   *  params 落 sideId 并登记首条目标(sideGoal);拒绝(无会话/连接断)以 rejection 上抛 */
-  readonly upgradeSideChat?: (uid: string, text: string) => Promise<void>;
+   *  params 落 sideId 并登记首条目标(sideGoal);selection=草稿里选定的模型/思考强度(落新 side 会话);
+   *  拒绝(无会话/连接断)以 rejection 上抛 */
+  readonly upgradeSideChat?: (uid: string, text: string, selection?: { model?: string; effort?: string }) => Promise<void>;
   /** 首条目标(升级后挂真 Chat 时经 pendingGoal 播种落定自动提交;App 态位,done 即清) */
   readonly sideGoal?: { root: string; goal: string };
   readonly onSideGoalDone?: (uid: string) => void;
@@ -514,7 +515,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
           />
         </div>
       ) : p.upgradeSideChat !== undefined ? (
-        <SideChatDraft uid={p.uid} insert={p.params.insert} insertContent={p.params.insertContent} draftText={p.params.draftText} draftRefContents={p.params.draftRefContents} onDraftRefContents={p.onDraftRefContents} onDraftText={p.onDraftText} onUpgrade={p.upgradeSideChat} conn={p.conn} root={p.root} bgTasks={p.services.bgTasks} board={p.services.board} />
+        <SideChatDraft uid={p.uid} sessionId={p.sessionId} insert={p.params.insert} insertContent={p.params.insertContent} draftText={p.params.draftText} draftRefContents={p.params.draftRefContents} onDraftRefContents={p.onDraftRefContents} onDraftText={p.onDraftText} onUpgrade={p.upgradeSideChat} conn={p.conn} root={p.root} bgTasks={p.services.bgTasks} board={p.services.board} />
       ) : (
         // 防御面:无 upgrade 通道的旧装配/测试桩
         <div className="sx-sidechat sx-sidechat-empty">
@@ -566,17 +567,18 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
 /** 辅助对话草稿页(首条发送才 fork):表层=主对话同款 ComposerCard+原提示语,
    底层=发送时才升级(fork 主对话整档→挂真 Chat→首条自动提交)。busy 防重入;失败落
    composer 行内错误条保草稿 */
-function SideChatDraft({ uid, insert, insertContent, draftText, draftRefContents, onDraftText, onDraftRefContents, onUpgrade, conn, root, bgTasks, board }: { uid: string; insert?: string; insertContent?: string; draftText?: string; draftRefContents?: string; onDraftText?: (uid: string, text: string) => void; onDraftRefContents?: (uid: string, json: string) => void; onUpgrade: (uid: string, text: string) => Promise<void>; conn: Connection; root?: string; bgTasks?: readonly import('../projection').BgTaskRow[]; board?: import('../projection').TaskBoardState }): JSX.Element {
+function SideChatDraft({ uid, sessionId, insert, insertContent, draftText, draftRefContents, onDraftText, onDraftRefContents, onUpgrade, conn, root, bgTasks, board }: { uid: string; sessionId: string; insert?: string; insertContent?: string; draftText?: string; draftRefContents?: string; onDraftText?: (uid: string, text: string) => void; onDraftRefContents?: (uid: string, json: string) => void; onUpgrade: (uid: string, text: string, selection?: { model?: string; effort?: string }) => Promise<void>; conn: Connection; root?: string; bgTasks?: readonly import('../projection').BgTaskRow[]; board?: import('../projection').TaskBoardState }): JSX.Element {
   // 「辅助会话完全复制主对话输入框的能力」:交互面移交 SideChatComposer
   // (芯片高亮/五面守卫/@ / 命令、$# 三面板/insert-ref 片段通道;文本展开在组件内完成后回调);
-  // 空态居中「辅助会话」标题+说明行。pills 需会话绑定(草稿未 fork),升级后真 Chat 自带全量
+  // 空态居中「辅助会话」标题+说明行。pills 复用主会话 sessionModel 数据面(模型清单/强度),
+  // 草稿态只改本地选择,fork 时随首条落到新 side 会话(升级后真 Chat 自带全量 pills)
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const send = (v: string): void => {
+  const send = (v: string, selection?: { model?: string; effort?: string }): void => {
     if (busy || v.trim() === '') return;
     setBusy(true);
     setErr('');
-    void onUpgrade(uid, v).then(
+    void onUpgrade(uid, v, selection).then(
       () => undefined, // 升级成→真 Chat 挂载,本组件卸载;首条经 pendingGoal 自动提交
       (e: unknown) => {
         setBusy(false);
@@ -591,7 +593,7 @@ function SideChatDraft({ uid, insert, insertContent, draftText, draftRefContents
         <p role="status">{t('A side discussion around the main chat.', '围绕主会话的辅助讨论。')}</p>
       </div>
       <div className="composer sx-sidechat-draft-composer">
-        <SideChatComposer conn={conn} root={root} bgTasks={bgTasks} board={board} insert={insert} insertContent={insertContent} busy={busy} onSend={send} initialText={draftText} draftRefContents={draftRefContents} onTextChange={onDraftText !== undefined ? (v) => onDraftText(uid, v) : undefined} onRefContentsChange={onDraftRefContents !== undefined ? (json) => onDraftRefContents(uid, json) : undefined} />
+        <SideChatComposer conn={conn} sessionId={sessionId} root={root} bgTasks={bgTasks} board={board} insert={insert} insertContent={insertContent} busy={busy} onSend={send} initialText={draftText} draftRefContents={draftRefContents} onTextChange={onDraftText !== undefined ? (v) => onDraftText(uid, v) : undefined} onRefContentsChange={onDraftRefContents !== undefined ? (json) => onDraftRefContents(uid, json) : undefined} />
         {err !== '' && <div className="sx-img-hint" role="status">{err}</div>}
       </div>
     </div>
