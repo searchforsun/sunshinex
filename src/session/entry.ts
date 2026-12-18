@@ -721,11 +721,18 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
     }
     case 'bg-task':
     case 'catalog-changed':
-    case 'tool-args':
-      // GUI 旁路直播(后台账本/清单变点)+生成期入参进度(write/edit 在途行数):不产转录条目、
-      // 不承担段边界——中途收口不得拆流式正文(default 分支会封段,进度帧逐 250ms 一封即碎流)。
-      // 思考行与工具行解耦(用户裁定):进度帧不封 thinking 段,思考行照常「思考中计时→思考了几秒」
+      // GUI 旁路直播(后台账本/清单变点):不产转录条目、不承担段边界——中途收口不得拆流式正文
       return state;
+    case 'tool-args': {
+      // 生成期入参进度(write/edit 在途行数):不产转录条目。**首片 delta=思考→出牌的相变边界**
+      // (对标 Anthropic content_block_stop:OpenAI 兼容流无显式思考结束帧,任一工具首片 delta 即
+      // 等价边界——他方 Agent 同款语义)——封开放的 thinking 段,「思考了 Ns」=真实思考时长;
+      // 开启段是 assistant 正文时不封(防拆流式正文);此后续帧 openSeg=-1 自然免套
+      const openIdx = state.openSeg >= 0 ? state.entries.findIndex((e) => e.seq === state.openSeg) : -1;
+      const open = openIdx >= 0 ? state.entries[openIdx] : undefined;
+      if (open !== undefined && open.kind === 'thinking') return sealSeg(state, e.ts);
+      return state;
+    }
     default: {
       // 非流内事件(route/approval 系/task 系/delegation 系)一律先封流式段
       // ——collector G14.213 同构:不产条目的事件也承担段边界职责;model-end 流内

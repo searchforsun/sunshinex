@@ -588,15 +588,14 @@ export function useSessionEvents(deps: {
         }
         seqMark(seq);
         if (e.type === 'tool-args') {
-          // 生成期 write/edit 入参进度(reactor 已 250ms 节流):瞬态呈现面——不入转录投影
-          // (reducer 有同款守卫)、不进合批队(直投最新值);tool-call 出牌/model-end/done 即清
+          // 生成期 write/edit 入参进度(reactor 已 250ms 节流):瞬态呈现面进度归影子行(setToolProgress);
+          // **不在此截收**——边界帧(任一工具首片)继续流入转录投影,reducer 据此封思考段(相变边界)
           const tool = typeof e.payload?.tool === 'string' ? e.payload.tool : '';
           const lines = typeof e.payload?.lines === 'number' ? e.payload.lines : -1;
           if (tool !== '' && lines >= 0) {
             const path = typeof e.payload?.path === 'string' ? e.payload.path : undefined;
             setToolProgress?.({ tool, ...(path !== undefined && path !== '' ? { path } : {}), lines });
           }
-          return;
         }
         if (e.type === 'model-end') setToolProgress?.(null); // 轮收束无出牌:进度行随清(防陈旧残行)
         // 终态帧立即冲刷(先按序落账排队帧,再投终态),其余帧按 STREAM_BATCH_MS 合批——见 streamQueueRef 注

@@ -167,7 +167,7 @@ export function commandRunningLabel(name: string): string {
   return t(pair[0], pair[1]);
 }
 
-/** 生成期进度行动词(工具行 RUNNING_LABELS 同源——write/edit 在途预览行与正式工具行同一套动词;
+/** 生成期影子行动词(工具行 RUNNING_LABELS 同源——write/edit 在途预览行与正式工具行同一套动词;
  *  双语对原样返回,调用面走 t() 求值) */
 export function runningVerbOf(toolName: string): [string, string] {
   return RUNNING_LABELS[toolName] ?? ['Running', '正在执行'];

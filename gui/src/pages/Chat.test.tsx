@@ -2746,10 +2746,20 @@ describe('leader 链接定位(2026-11-08 成员转录页点 leader → 主对话
     expect(document.querySelector('.entry-locate')).toBeNull();
     r.unmount();
   });
-  it('生成期影子工具行:tool-args 帧投影与 write/edit 工具行同形原地(动词+文件+「+N -0」),出牌即替换;run 收束终清', async () => {
+  it('生成期影子工具行:tool-args 投影同形原地「+N -0」,首片封思考段(相变边界,他方 Agent 同款);出牌即替换;run 收束终清', async () => {
     mountChat([{ seq: 1, ts: DAY1, kind: 'user', md: '写个文件' }]);
     await flushed();
+    // 思考流式开启(「思考中」)
+    fire({ type: 'reasoning', text: 'thinking about it', ts: Date.now() } as SessionEvent);
+    const think = document.querySelector('.entry-thinking');
+    expect(think).not.toBeNull();
+    expect(think!.className).toContain('streaming');
+    expect(think!.textContent).toMatch(/Thinking|思考中/);
+    // 首片 tool-args:影子行上屏 + 思考段封口(相变边界——「思考了 Ns」=真实思考时长)
     fire({ type: 'tool-args', payload: { index: 0, tool: 'write', path: 'docs/design.md', lines: 89 }, ts: Date.now() } as SessionEvent);
+    const thinkSealed = document.querySelector('.entry-thinking');
+    expect(thinkSealed!.className).not.toContain('streaming');
+    expect(thinkSealed!.textContent).toMatch(/Thought for|思考了/);
     const row = document.querySelector('.write-progress-row');
     expect(row).not.toBeNull();
     expect(row!.getAttribute('data-tool')).toBe('write');

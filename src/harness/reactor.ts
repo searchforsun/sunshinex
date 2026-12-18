@@ -408,9 +408,15 @@ export class Reactor {
             const now = Date.now();
             for (const c of calls) {
               const prog = toolArgsProgressOf(c.name ?? '', c.args);
-              if (prog.lines === undefined) continue; // 非进度工具/目标字段未现：无可报
               const gate = progressGate.get(c.index);
-              if (gate !== undefined && (now - gate.ms < 250 || (gate.lines === prog.lines && gate.path === prog.path))) continue;
+              if (gate === undefined) {
+                // 相变边界帧：任一工具的首片 delta=思考→出牌相变（不依赖 write/edit，reducer 据此封思考段）
+                progressGate.set(c.index, { ms: now, lines: prog.lines ?? -1, ...(prog.path !== undefined ? { path: prog.path } : {}) });
+                this.emit('tool-args', undefined, { index: c.index, ...(c.name !== undefined ? { tool: c.name } : {}), ...(prog.path !== undefined ? { path: prog.path } : {}), ...(prog.lines !== undefined ? { lines: prog.lines } : {}) });
+                continue;
+              }
+              if (prog.lines === undefined) continue; // 非进度工具后续帧：边界已发，无进度可报
+              if (now - gate.ms < 250 || (gate.lines === prog.lines && gate.path === prog.path)) continue;
               progressGate.set(c.index, { ms: now, lines: prog.lines, ...(prog.path !== undefined ? { path: prog.path } : {}) });
               this.emit('tool-args', undefined, { index: c.index, ...(c.name !== undefined ? { tool: c.name } : {}), ...(prog.path !== undefined ? { path: prog.path } : {}), lines: prog.lines });
             }

@@ -1640,7 +1640,9 @@ export function MessageList(props: MessageListProps): JSX.Element {
           // 生成期影子工具行（GUI-STYLE 铁律 10 用户裁定「原地动态变化」）：与 write/edit 真实工具行
           // 同形同位（条目流末行=未来出牌位，转圈状态行之上）——图标+流光动词+文件图标+文件名+
           // 「+N -0」原地递增，tool-call 出牌即被同位真实行接棒（行形/左缘/字级全同，视觉只有数字定格）。
-          // lines=0 不渲染：端点「首片只有路径+键名、内容整块末片才到」的形态下，+0 卡整窗是假预览
+          // lines=0 不渲染：端点「首片只有路径+键名、内容整块末片才到」的形态下，+0 卡整窗是假预览。
+          // 动词=「正在写入/正在编辑」(runningVerbOf 与真实行同源)：思考段已在边界帧封口,
+          // 此行即「参数生成阶段」的正确表述,出牌后被同位真实行接棒
           const label = fileLabelOf(toolProgress.path ?? '');
           const verb = runningVerbOf(toolProgress.tool);
           return (
