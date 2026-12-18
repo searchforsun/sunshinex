@@ -390,3 +390,29 @@ test('execInteractive：常开 stdin 双向——写入一行读回显，随后�
     sb.killBackground(pid);
   }
 });
+
+/**
+ * acp 条目 env 透传面（多账号/多端点隔离，DEEPSEEK_API_KEY 类）：execInteractive env 合并式注入与
+ * execBackground 同式——不吞宿主环境（node 命令本身经宿主 PATH 解析即隐证，注入变量显式断言）。
+ */
+test('execInteractive env：条目 env 合并注入，子进程可见注入变量', async () => {
+  const sb = new ProcessSandbox();
+  const chunks: string[] = [];
+  let pid = 0;
+  let exited: (() => void) | undefined;
+  const done = new Promise<void>((r) => { exited = r; });
+  try {
+    const r = await sb.execInteractive(`node -e "console.log('V='+process.env.__SUNX_TEST_ENV)"`, {
+      env: { __SUNX_TEST_ENV: 'y' },
+      onData: (d) => chunks.push(d),
+      onExit: () => exited?.(),
+    });
+    assert.ok(r.ok, `提交应成功，实际 ${r.ok ? '' : r.error.code}`);
+    pid = r.value.pid;
+    await done;
+    assert.match(chunks.join(''), /V=y/, '注入变量子进程可见');
+  } finally {
+    // 交互进程 stdin 常开不会自退：子进程自退后 killBackground 幂等，成败皆收不留孤儿
+    sb.killBackground(pid);
+  }
+});

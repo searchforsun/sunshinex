@@ -212,11 +212,13 @@ export class ProcessSandbox implements ToolBackend {
    *  ACP 等协议对子进程多次往返写 stdin（JSON-RPC 双向流），execBackground 的一次性投递（input）
    *  与 'ignore' 缺省 stdin 均承载不了。onData/onExit 接线与 execBackground 同构（stdout+stderr
    *  合流入 onData，close/error 落 onExit）；收割复用既有 killBackground（按树，stdin 常开不自退）。
+   *  env 合并注入与 execBackground 同式（条目 env 透传——多账号/多端点隔离；合并式不吞宿主环境）。
    */
-  async execInteractive(cmd: string, opts?: { cwd?: string; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void }): Promise<Result<{ pid: number; stdin: NodeJS.WritableStream }>> {
+  async execInteractive(cmd: string, opts?: { cwd?: string; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void; env?: Record<string, string> }): Promise<Result<{ pid: number; stdin: NodeJS.WritableStream }>> {
     const shell = resolveShell();
     const child = spawn(shell.file, [...shell.args, cmd], {
       cwd: opts?.cwd,
+      env: opts?.env !== undefined ? { ...process.env, ...opts.env } : process.env,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });

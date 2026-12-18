@@ -218,7 +218,13 @@ export async function runAcpSession(
     try {
       spawned = await sandbox.execInteractive(
         [shellQuote(spec.command), ...spec.args.map(shellQuote)].join(' '),
-        { cwd: req.cwd, onData, onExit },
+        {
+          cwd: req.cwd,
+          onData,
+          onExit,
+          // 条目 env 透传（多账号/多端点隔离）：值已在配置解析面做过 ~/$ENV: 展开，此处原样合并注入
+          ...(spec.env !== undefined && Object.keys(spec.env).length > 0 ? { env: spec.env } : {}),
+        },
       );
     } catch (e) {
       return unavailable(e instanceof Error ? e.message : String(e));

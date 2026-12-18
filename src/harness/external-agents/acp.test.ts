@@ -16,6 +16,7 @@ class FakeAcpSandbox {
   readonly name = 'process';
   cmds: string[] = [];
   cwds: Array<string | undefined> = [];
+  envs: Array<Record<string, string> | undefined> = [];
   killed: number[] = [];
   stdinLines: string[] = [];
   ended = false;
@@ -24,9 +25,10 @@ class FakeAcpSandbox {
   private onData: (chunk: string) => void = () => {};
   private onExit: (code: number) => void = () => {};
   private nextPid = 200;
-  async execInteractive(cmd: string, opts?: { cwd?: string; onData?: (chunk: string) => void; onExit?: (code: number) => void }): Promise<Result<{ pid: number; stdin: NodeJS.WritableStream }>> {
+  async execInteractive(cmd: string, opts?: { cwd?: string; onData?: (chunk: string) => void; onExit?: (code: number) => void; env?: Record<string, string> }): Promise<Result<{ pid: number; stdin: NodeJS.WritableStream }>> {
     this.cmds.push(cmd);
     this.cwds.push(opts?.cwd);
+    this.envs.push(opts?.env);
     this.onData = opts?.onData ?? (() => {});
     this.onExit = opts?.onExit ?? (() => {});
     const pid = this.nextPid++;
@@ -118,6 +120,7 @@ test('acp happy path:三请求串行;chunk 聚合 reply+token 事件;tool_call/u
   assert.deepEqual(r.value, { reply: 'ACP reply', tokens: 0 }, 'chunk 累计=reply,usage 不保证 → tokens=0');
   assert.equal(sb.cmds[0], `'dsh' '--profile' 'acp'`, 'command+args 逐个 shellQuote(acp 无 prompt 占位符)');
   assert.equal(sb.cwds[0], '/w', 'req.cwd 透传 execInteractive');
+  assert.equal(sb.envs[0], undefined, 'env 缺席零 env 键');
   assert.equal(sb.stdinLines.length, 3, '三请求串行:上一响应决了才发下一');
   const f0 = JSON.parse(sb.stdinLines[0]!) as Record<string, unknown>;
   assert.equal(f0['method'], 'initialize');
@@ -271,4 +274,13 @@ test('acp:execInteractive 缺席(ssh root) → NOT_SUPPORTED', async () => {
   const e = await failOf(runAcpSession(ACPSPEC, makeReq(), { name: 'ssh' } as unknown as ToolBackend));
   assert.equal(e.code, 'NOT_SUPPORTED');
   assert.equal(e.message, 'external agents require a local process backend');
+});
+
+test('spec.env 透传:execInteractive env=条目 env(多账号隔离)', async () => {
+  const sb = new FakeAcpSandbox();
+  const envSpec: ExternalAgentSpec = { ...ACPSPEC, env: { DEEPSEEK_API_KEY: 'k2', DSH_HOME: '/cfg/dsh' } };
+  sb.script = [INIT_OK, NEW_OK, `${chunkFrame('ok')}\n${PROMPT_OK}`];
+  const r = await runAcpSession(envSpec, makeReq(), sb as unknown as ToolBackend);
+  assert.ok(r.ok, `run 应成功:${r.ok ? '' : r.error.message}`);
+  assert.deepEqual(sb.envs[0], { DEEPSEEK_API_KEY: 'k2', DSH_HOME: '/cfg/dsh' }, 'env 原样透传(~/$ENV: 展开归 Task 2 解析面,此处不重复)');
 });
