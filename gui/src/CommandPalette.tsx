@@ -71,17 +71,35 @@ export function cmdDescOf(name: string, daemonDesc: string): string {
   return pair === undefined ? daemonDesc : t(pair[0], pair[1]);
 }
 
+/** 模糊匹配评分：前缀 0 < 子串位置 1..n < 子序列 1000；无命中 -1。空查询全命中 0。
+ *  与 @ 的 fileHit 同为子序列口径，上下键遍历的即全部命中项。 */
+export function fuzzyRank(name: string, query: string): number {
+  if (query === '') return 0;
+  const n = name.toLowerCase();
+  const q = query.toLowerCase();
+  if (n.startsWith(q)) return 0;
+  const at = n.indexOf(q);
+  if (at >= 0) return 1 + at;
+  let i = 0;
+  for (const ch of q) {
+    i = n.indexOf(ch, i);
+    if (i < 0) return -1;
+    i += 1;
+  }
+  return 1000;
+}
+
 export function filterCommands(
   commands: readonly string[],
   descriptions: Record<string, string>,
   seed: string,
   supported: readonly string[],
 ): CmdItem[] {
-  const q = seed.trim().toLowerCase();
+  const q = seed.trim();
   return commands
     .map((c) => {
       const name = c.slice(1);
-      const idx = name.indexOf(q);
+      const idx = fuzzyRank(name, q);
       return { cmd: c, name, desc: descriptions[name] ?? '', idx, ok: supported.includes(c), kind: 'cmd' as const };
     })
     // G14.160 不可用命令不展示(supported 过滤,用户裁定直接不列)

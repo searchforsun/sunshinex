@@ -9,7 +9,7 @@ import { applyFilePick, dropRefsOf, isDefaultWorkspacePath, pathBasename, insert
 import { atomicRange, hasMentionTokens, tokenDeleteRange, tokenSpanAt } from '../mention-lexer';
 import { baseModelName } from '../ui-util';
 import { ModeIcon } from '../composer/mode-menu';
-import { rankFileHits, renderMentionSpans, slashTokenAt } from '../mention-palette';
+import { filterAtEntities, rankFileHits, renderMentionSpans, slashTokenAt, type AtEntityRow } from '../mention-palette';
 import { entityRefOfRefItem, insertEntityChip, insertEntityPick } from '../components/entity-ref';
 import { refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../ref-palette';
 import type { RefPal } from '../ref-palette';
@@ -31,6 +31,7 @@ import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { useWelcomeFiles } from './use-welcome-files';
 import { useWelcomeSlash } from './use-welcome-slash';
 import { skillEntityRef } from '../pages/chat/use-command-palette';
+import { atEntitiesOf, useSessionPicks, type SessionPicksConn } from '../components/use-session-picks';
 import { useWelcomeBranch } from './use-welcome-branch';
 import { WelcomeLogo } from '../components/welcome-logo';
 import { ModelMenu, currentChoiceOf, modelLabelOf } from '../model-menu';
@@ -125,6 +126,21 @@ export function WelcomeComposer({
   const [filePal, setFilePal] = useState<{ query: string; from: number } | null>(null);
   const { files: filePalFiles, refresh: refreshFilePalFiles } = useWelcomeFiles(conn, picked);
   const [filePalActive, setFilePalActive] = useState(0);
+  /** @ 面板实体候选（会话域；欢迎页与会话内 @ 同源——「@ 也要展示会话上下文」）：共享
+   *  useSessionPicks 聚合 + 桶排单点；键盘/渲染与文件行共用同一全局游标（实体在前文件在后）。 */
+  const sessionPicks = useSessionPicks(conn as unknown as SessionPicksConn, undefined);
+  const atEntities: AtEntityRow[] = atEntitiesOf(sessionPicks, undefined, undefined);
+  const atEntityRows = filterAtEntities(atEntities, filePal?.query ?? '');
+  const onPickAtEntity = (row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
+    insertEntityPick(row.ref, {
+      ...anchor,
+      get: () => goalRef.current?.value ?? goal,
+      setText: setGoal,
+      ledger: entityRefsRef.current,
+      close: () => setFilePal(null),
+      pinTo: () => goalRef.current,
+    });
+  };
   /** $/# 引用面板(欢迎页与会话页同构)——触发态+catalog 装载(useRefCatalog
    *  单点,D85;欢迎页无会话即无实时段,conn 桩缺 agentsView/teamsView=装载器缺席面板照开仅
    *  无项;按名注册表/跳转接线全局单主归 Chat) */
@@ -419,6 +435,7 @@ export function WelcomeComposer({
             const caret = goalRef.current?.selectionStart ?? v.length;
             const m = /@([\w./:\\-]*)$/.exec(v.slice(0, caret));
             const rt = refTokenAt(v, caret);
+            if (slashTokenAt(v, caret) !== null) setWelcomeCmdActive(0);
             if (m !== null) {
               setFilePal({ query: m[1] ?? '', from: caret - (m[1]?.length ?? 0) - 1 });
               setFilePalActive(0); // G14.2xx 查询变更即重置 active(残留箭头位回车选中邻项)
@@ -528,11 +545,16 @@ export function WelcomeComposer({
                 return;
               }
             }
-            const items = picked === '' ? [] : rankFileHits(filePalFiles, filePal?.query ?? '');
-            if (filePal !== null && items.length > 0) {
+            const fileItems = picked === '' ? [] : rankFileHits(filePalFiles, filePal?.query ?? '');
+            const fileEntRows = filterAtEntities(atEntities, filePal?.query ?? '');
+            const totalAt = fileEntRows.length + fileItems.length;
+            if (filePal !== null && totalAt > 0) {
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
-                setFilePalActive((a) => (e.key === 'ArrowDown' ? (a + 1) % items.length : (a - 1 + items.length) % items.length));
+                setFilePalActive((a) => {
+                  const cur = Math.min(a, totalAt - 1);
+                  return e.key === 'ArrowDown' ? (cur + 1) % totalAt : (cur - 1 + totalAt) % totalAt;
+                });
                 return;
               }
               if (e.key === 'Escape') {
@@ -542,7 +564,12 @@ export function WelcomeComposer({
               }
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                const rel = items[Math.min(filePalActive, items.length - 1)];
+                const idx = Math.min(filePalActive, totalAt - 1);
+                if (idx < fileEntRows.length) {
+                  onPickAtEntity(fileEntRows[idx]!, { atFrom: filePal.from, queryLen: filePal.query.length });
+                  return;
+                }
+                const rel = fileItems[idx - fileEntRows.length]!;
                 // G14.126 短写显形+记账供发送期展开——applyFilePick 单点(D86;G14.211 光标钉)
                 applyFilePick(pickRelRef, setGoal, { rel, atFrom: filePal.from, queryLen: filePal.query.length, close: () => setFilePal(null), pinTo: () => goalRef.current });
                 return;
@@ -611,6 +638,8 @@ export function WelcomeComposer({
               filePalFiles={filePalFiles}
               filePalActive={filePalActive}
               setFilePalActive={setFilePalActive}
+              atEntityRows={atEntityRows}
+              onPickAtEntity={onPickAtEntity}
               welcomeSlashItems={welcomeSlashItems}
               welcomeCmdActive={welcomeCmdActive}
               setWelcomeCmdActive={setWelcomeCmdActive}

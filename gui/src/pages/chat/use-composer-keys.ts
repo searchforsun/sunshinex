@@ -173,7 +173,10 @@ export function useComposerKeys(deps: {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         if (items.length > 0) {
-          setRefActive((a) => (e.key === 'ArrowDown' ? (a + 1) % items.length : (a - 1 + items.length) % items.length));
+          setRefActive((a) => {
+            const cur = Math.min(a, items.length - 1);
+            return e.key === 'ArrowDown' ? (cur + 1) % items.length : (cur - 1 + items.length) % items.length;
+          });
         }
         return;
       }
@@ -219,7 +222,10 @@ export function useComposerKeys(deps: {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         if (total > 0) {
-          setFilePalActive((a) => (e.key === 'ArrowDown' ? (a + 1) % total : (a - 1 + total) % total));
+          setFilePalActive((a) => {
+            const cur = Math.min(a, total - 1);
+            return e.key === 'ArrowDown' ? (cur + 1) % total : (cur - 1 + total) % total;
+          });
           setFilePal((fp) => fp ?? { query: '', from: 0 });
         }
         return;
@@ -260,7 +266,10 @@ export function useComposerKeys(deps: {
     if (slashToken !== null && slashItems.length > 0) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setCmdActive((a) => (e.key === 'ArrowDown' ? (a + 1) % slashItems.length : (a - 1 + slashItems.length) % slashItems.length));
+        setCmdActive((a) => {
+          const cur = Math.min(a, slashItems.length - 1);
+          return e.key === 'ArrowDown' ? (cur + 1) % slashItems.length : (cur - 1 + slashItems.length) % slashItems.length;
+        });
         return;
       }
       if (e.key === 'Escape') {

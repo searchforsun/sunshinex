@@ -2309,6 +2309,24 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
   });
 });
 
+describe('@ 面板实体组(会话上下文)', () => {
+  it('输入 @ 展示会话实体行(项目分组)且位于文件组之前', async () => {
+    setLanguage('en');
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).recentSessions = vi.fn(() => Promise.resolve([
+      { id: 'sess_other', title: '另一会话', root: '/w/repo', slug: 'repo', updatedAt: 100, file: '/data/sessions/sess_other.jsonl' },
+    ]));
+    (conn as unknown as Record<string, unknown>).workspaceFiles = vi.fn(() => Promise.resolve({ files: [{ path: 'src/a.ts', mtime: 1 }] }));
+    render(<Chat conn={conn} sessionId="s1" journalId="sess_self" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '@' } });
+    await screen.findByText('另一会话');
+    const heads = [...document.querySelectorAll('.sx-plus-sec')].map((el) => el.textContent);
+    expect(heads[0]).toBe('Projects');
+    expect(heads).toContain('Files');
+  });
+});
+
 describe('等待模型待态(2026-10-27)', () => {
   it('idle 提交被接受→发送钮 loading;run-open 落地→收', async () => {
     setLanguage('zh');

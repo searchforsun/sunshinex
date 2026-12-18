@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { CommandPalette, filterCommands } from './CommandPalette';
+import { CommandPalette, filterCommands, fuzzyRank } from './CommandPalette';
+import { slashTokenAt } from './mention-palette';
 
 const CMDS = ['/help', '/status', '/compact', '/context', '/plan', '/tasks'];
 const DESC: Record<string, string> = { status: 'session summary', compact: 'compress', plan: 'plan first' };
@@ -18,6 +19,25 @@ describe('filterCommands 命令过滤(G10-C4)', () => {
   });
   it('无匹配:空列表', () => {
     expect(filterCommands(CMDS, DESC, 'zzz', SUPPORTED)).toEqual([]);
+  });
+  it('模糊(子序列)筛选:子序列命中不绑前缀,前缀优先排序', () => {
+    expect(fuzzyRank('middleware-alert-defect-triage', 'mid')).toBe(0);
+    expect(fuzzyRank('middleware-alert-defect-triage', 'alert')).toBeGreaterThan(0);
+    expect(fuzzyRank('middleware-alert-defect-triage', 'mdt')).toBe(1000);
+    expect(fuzzyRank('interrogate', 'rgt')).toBe(1000);
+    expect(fuzzyRank('bro', 'zzz')).toBe(-1);
+    // 命令侧同步走子序列:'ct' 命中 compact(子序列)
+    expect(filterCommands(CMDS, DESC, 'ct', SUPPORTED).map((x) => x.cmd)).toContain('/compact');
+  });
+});
+
+describe('slashTokenAt 令牌边界(2026-12-18 用户实测「输入 /mid + URL 面板弹出全量技能」)', () => {
+  it('行首/空白后可触发;URL 与路径里的斜杠不触发斜杠面板', () => {
+    expect(slashTokenAt('/mid', 4)).toEqual({ query: 'mid', from: 0, atStart: true });
+    expect(slashTokenAt('前文 /mid', 7)).toEqual({ query: 'mid', from: 3, atStart: false });
+    expect(slashTokenAt('/mid https://project.feishu.cn/test-liepin/issue/detail/7203096575', 72)).toBeNull();
+    expect(slashTokenAt('https://', 8)).toBeNull();
+    expect(slashTokenAt('a/b', 3)).toBeNull();
   });
 });
 

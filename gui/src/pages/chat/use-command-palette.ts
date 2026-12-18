@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { filterCommands } from '../../CommandPalette';
+import { filterCommands, fuzzyRank } from '../../CommandPalette';
 import type { CmdItem } from '../../CommandPalette';
 import type { Connection } from '../../connection';
 import { setKnownSlashCommands } from '../../components/entity-ref';
@@ -132,12 +132,12 @@ export function slashItemsFor(
   skills: SkillRow[] = [],
 ): CmdItem[] {
   if (token === null) return [];
-  const q = token.query.toLowerCase();
+  const q = token.query;
   const skillItems = skills
     .map((s) => {
       // 用户面零前缀：面板显裸名叶 + 「插件 id · 描述」；name=叶（选中插叶形软引用，模型侧裸名别名解析），pluginId 随行供插入面落全名
       const leaf = skillLeaf(s.id);
-      return { cmd: `/${leaf}`, name: leaf, desc: s.pluginId !== undefined ? `${s.pluginId} · ${s.desc}` : s.desc, pluginId: s.pluginId, idx: leaf.toLowerCase().indexOf(q), ok: true, kind: 'skill' as const };
+      return { cmd: `/${leaf}`, name: leaf, desc: s.pluginId !== undefined ? `${s.pluginId} · ${s.desc}` : s.desc, pluginId: s.pluginId, idx: fuzzyRank(leaf, q), ok: true, kind: 'skill' as const };
     })
     .filter((x) => x.idx >= 0)
     .sort((a, b) => a.idx - b.idx);

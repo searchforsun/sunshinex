@@ -1,7 +1,7 @@
 import { applyFilePick, insertRefPick } from '../ui-util';
 import { type Dispatch, type SetStateAction } from 'react';
 import { t } from '../i18n';
-import { FilePalette, fileHit, rankFileHits, slashTokenAt } from '../mention-palette';
+import { FilePalette, fileHit, rankFileHits, slashTokenAt, type AtEntityRow } from '../mention-palette';
 import { RefPalette } from '../mention-palette';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { refPickLabel, refPanelItems as buildRefPanelItems } from '../ref-palette';
@@ -29,6 +29,8 @@ export function WelcomeOverlays({
   filePalFiles,
   filePalActive,
   setFilePalActive,
+  atEntityRows,
+  onPickAtEntity,
   welcomeSlashItems,
   welcomeCmdActive,
   setWelcomeCmdActive,
@@ -55,6 +57,8 @@ export function WelcomeOverlays({
   filePalFiles: string[];
   filePalActive: number;
   setFilePalActive: (v: number) => void;
+  atEntityRows: readonly AtEntityRow[];
+  onPickAtEntity: (row: AtEntityRow, anchor: { atFrom: number; queryLen: number }) => void;
   welcomeSlashItems: CmdItem[] | null;
   welcomeCmdActive: number;
   setWelcomeCmdActive: (v: number) => void;
@@ -107,11 +111,13 @@ export function WelcomeOverlays({
         })()
       ) : // G14.121 @ 文件面板优先(命中才渲染;点击行=插入绝对路径,面板收起);
       // G14.211 锚点校验:@ 被删后面板残留在此拦下(同 Chat 渲染面)
-      filePal !== null && picked !== '' && goal[filePal.from] === '@' && filePalFiles.some((f) => fileHit(f, filePal.query)) ? (
+      filePal !== null && goal[filePal.from] === '@' && (atEntityRows.length > 0 || (picked !== '' && filePalFiles.some((f) => fileHit(f, filePal.query)))) ? (
         <FilePalette
-          items={rankFileHits(filePalFiles, filePal.query)}
-          active={Math.min(filePalActive, 11)}
+          items={picked === '' ? [] : rankFileHits(filePalFiles, filePal.query)}
+          active={Math.min(filePalActive, atEntityRows.length + 11)}
           onHover={setFilePalActive}
+          entityRows={atEntityRows}
+          onPickEntity={(row) => onPickAtEntity(row, { atFrom: filePal.from, queryLen: filePal.query.length })}
           onPick={(p) => {
             // G14.126 短写显形+记账;G14.211 焦点回框+光标钉——applyFilePick 单点(D86)
             applyFilePick(pickRelRef, setGoal, { rel: p, atFrom: filePal.from, queryLen: filePal.query.length, close: () => setFilePal(null), pinTo: () => goalRef.current });

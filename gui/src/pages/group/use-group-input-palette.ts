@@ -253,7 +253,10 @@ export function useGroupInputPalette(opts: {
       if (refPal !== null) setRefPal(null);
     }
     // 「/」面板：继续输入即复位外点收口闸（再显示）
-    if (slashTokenAt(v, inputRef.current?.selectionStart ?? v.length) !== null) setSlashHidden(false);
+    if (slashTokenAt(v, inputRef.current?.selectionStart ?? v.length) !== null) {
+      setSlashHidden(false);
+      setCmdActive(0);
+    }
   }, [inputRef, loadRefEntries, refPal]);
 
   /** 三面板 keydown 键链（原 ComposerCard onKeyDown 内联链平迁）：↑↓/Enter/Esc 各链自洽——

@@ -257,6 +257,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
             // agents-teams P1 §3.2 $/# 引用面板同款跟随(与 @ 互斥:同一 caret 前缀不可能同时
             // 以 @词与 $/#词 收尾;@ 命中即收引用面板,反之亦然)
             const rt = refTokenAt(v, caret);
+            if (slashTokenAt(v, caret) !== null) setCmdActive(0); // 「/」查询变更重置游标(残留位防错选)
             if (m !== null) {
               setFilePal({ query: m[1] ?? '', from: caret - (m[1]?.length ?? 0) - 1 });
               // G14.2xx 查询变更即重置 active:残留箭头位在新命中集上会指向邻项(回车选中非目标)

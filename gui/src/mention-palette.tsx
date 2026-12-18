@@ -813,9 +813,17 @@ const refLinkOf = (p: string, rel: string): string => {
 /** / 令牌解析:caret 前 /词。atStart=开头(内置命令面板)/中间(不弹面板;/skill-id 软引用=纯文本)。原 Chat.tsx 模块层导出
  *  (App 欢迎页 /命令 目标分流复用)下沉本件——与 atomicRange/tokenSpanAt 同族原语单点 */
 export const slashTokenAt = (text: string, caret: number): { query: string; from: number; atStart: boolean } | null => {
-  const m = /\/([\w-]*)$/.exec(text.slice(0, caret));
+  const before = text.slice(0, caret);
+  const m = /\/([\w-]*)$/.exec(before);
   if (m === null) return null;
-  return { query: m[1] ?? '', from: m.index, atStart: m.index === 0 };
+  const from = m.index;
+  // 斜杠词只认行首/空白后(或紧贴上枚 chip 尾):URL/path 内的 `/` 不是命令令牌——
+  // 否则光标落在 https:// 或路径斜杠后,面板会按空查询弹出全部技能/命令。
+  if (from > 0) {
+    const prev = before[from - 1] ?? '';
+    if (!/\s/.test(prev) && prev !== '⟧' && prev !== '】') return null;
+  }
+  return { query: m[1] ?? '', from, atStart: from === 0 };
 };
 
 export function expandFileRefs(
