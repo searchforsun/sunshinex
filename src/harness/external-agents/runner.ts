@@ -1,11 +1,11 @@
-/** ExternalAgentRunner（spec §5）：外部 coding agent 以 cli 传输（headless 子进程）拉起并收取终报——
+/** ExternalAgentRunner（spec §5）：外部 coding agent 拉起并收取终报——
  *  并发信号量护持（Semaphore 单点，帽 = maxConcurrent ?? externalConcurrentEnv()）→ 条目实时决议
- *  （resolve 每次调 load()，disabled 当未知——配置变更下轮即生效，spec §3.5）→ 命令拼装与投递
- *  （transports/cli.ts 单点：{prompt} argv / {promptFile} 临时简报文件 / 皆无 stdin）→ 输出方言解析
+ *  （resolve 每次调 load()，disabled 当未知——配置变更下轮即生效，spec §3.5）→ 传输分派：
+ *  cli=headless 子进程（transports/cli.ts 单点：{prompt} argv / {promptFile} 临时简报文件 / 皆无 stdin）、
+ *  acp=JSON-RPC over stdio（transports/acp.ts，approval 审批经 deps.ask 路由 §5.4）→ 输出方言解析
  *  （claude/codex 行缓冲喂 dialects 公共单点逐事件转发；text 全量缓冲兜底，不发 token 事件）→
  *  exit/deadline 竞速 + abort 杀树（taskboard external-cli 同款机制，收编自 taskboard 形态；
- *  那边自登台账是板分支特例，此处按 spec §5.1 不二次登账）。错误通道归 Result EXTERNAL 域；
- *  acp 传输由 ACP 客户端另行承载（transports/acp.ts 接线），此处明确降级。 */
+ *  那边自登台账是板分支特例，此处按 spec §5.1 不二次登账）。错误通道归 Result EXTERNAL 域。 */
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -17,6 +17,7 @@ import { newId } from '../../ids';
 import { createDialectState, dialectResult, translateClaudeLine, translateCodexLine } from './dialects';
 import { Semaphore } from './semaphore';
 import { buildCliCommand } from './transports/cli';
+import { runAcpSession } from './transports/acp';
 
 export interface ExternalRunRequest {
   /** 配置条目 id（resolve 实时决议） */
@@ -56,18 +57,25 @@ export class ExternalAgentRunner {
   private readonly sandbox: ToolBackend;
   private readonly load: () => { entries: ExternalAgentSpec[] };
   private readonly dataDir: string | undefined;
+  private readonly ask: AskUserSeam | undefined;
   private readonly semaphore: Semaphore;
 
   constructor(deps: ExternalAgentRunnerDeps) {
     this.sandbox = deps.sandbox;
     this.load = deps.load ?? loadExternalAgents;
     this.dataDir = deps.dataDir;
+    this.ask = deps.ask;
     this.semaphore = new Semaphore(deps.maxConcurrent ?? externalConcurrentEnv());
   }
 
   /** 条目决议实时读清单（disabled 当未知）：配置变更后下一个调用即按新清单决议（spec §3.5 下轮生效） */
   resolve(id: string): ExternalAgentSpec | undefined {
     return this.load().entries.find((e) => e.enabled && e.id === id);
+  }
+
+  /** 已启用 id 清单（spawn 校验面 unknown 提示用）：与 resolve 同一实时读清单口径——单点防两处列表漂移 */
+  enabledIds(): string[] {
+    return this.load().entries.filter((e) => e.enabled).map((e) => e.id);
   }
 
   /** 核心执行：并发信号量全程护持——槽位获取 → 持槽执行 → finally 释放（排队等待计入 deadline） */
@@ -84,12 +92,13 @@ export class ExternalAgentRunner {
   private async runHeld(req: ExternalRunRequest): Promise<Result<ExternalRunResult>> {
     const spec = this.resolve(req.id);
     if (spec === undefined) {
-      const ids = this.load().entries.filter((e) => e.enabled).map((e) => e.id);
+      const ids = this.enabledIds();
       return fail('EXTERNAL', `unknown external agent "${req.id}"; configured: ${ids.length > 0 ? ids.join(', ') : '(none)'}`);
     }
-    if (spec.transport !== 'cli') {
-      // acp 传输由 ACP 客户端承载（transports/acp.ts），cli 传输先行交付——acp 条目到此明确降级
-      return fail('NOT_SUPPORTED', `external agent "${req.id}" uses acp transport; not supported by this build`);
+    if (spec.transport === 'acp') {
+      // acp 传输经 ACP 客户端（transports/acp.ts）：JSON-RPC over stdio；approval:'ask' 审批经 deps.ask 路由（§5.4，
+      // headless 缺席按 deny 兜底在客户端内裁决）
+      return runAcpSession(spec, req, this.sandbox, this.ask !== undefined ? { ask: this.ask } : undefined);
     }
     if (spec.dialect !== 'text' && spec.dialect !== 'claude-stream-json' && spec.dialect !== 'codex-jsonl') {
       return fail('EXTERNAL', `external agent "${req.id}" has unsupported dialect "${spec.dialect}" for cli transport`);

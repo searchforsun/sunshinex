@@ -249,13 +249,14 @@ export function loadExternalAgents(): LoadedExternalAgents {
   return parseExternalAgentsAll(raw, globalPath);
 }
 
-/** 漂移基线 sig（DriftDetector 第八基线用）：已启用条目 `id(name):description`（description 缺席省略
- *  冒号段）按 id 排序 join '\n'——纯派生零时变字段，逐字节确定；条目决议实时读盘见目录/投递面 */
+/** 漂移基线 sig（DriftDetector 第八基线用）：已启用条目 [id,name,description] 三元 JSON 行（skills/agents/teams
+ *  漂移族同形——sigDiffNotices 单点解析口径，description 缺席空串）按 id 排序 join '\n'——纯派生零时变字段，
+ *  逐字节确定；条目决议实时读盘见目录/投递面 */
 export function externalAgentsSig(): string {
   const { entries } = loadExternalAgents();
   return entries
     .filter((e) => e.enabled)
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    .map((e) => (e.description !== undefined ? `${e.id}(${e.name}):${e.description}` : `${e.id}(${e.name})`))
+    .map((e) => JSON.stringify([e.id, e.name, e.description ?? '']))
     .join('\n');
 }

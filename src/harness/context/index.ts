@@ -3,6 +3,7 @@ import { ArchiveStore, createFsArchiveStore } from '../../storage/archive';
 import { ChainAction, ContextItem, HistoryStep } from '../../types';
 import { resolveDataDir } from '../../config/data-dir';
 import { resolveMemoryConfig } from '../../config/memory-config';
+import { externalAgentsSig } from '../../config/external-agents';
 import { formatSkillsIndex, loadSkills } from '../skills';
 import { envWorkdirLine } from '../prompts/shared';
 import { formatTeamsIndex, loadTeams } from '../teams';
@@ -138,6 +139,8 @@ export class ContextManager {
       // B-P1 第七基线（spec §3）：现读解析比对（append/replace 文件改盘即变）；standard 会话无层
       // → deps 回调恒 null → 基线 null → detect 零比对零通知
       readSunxStrategy: this.strategyLayer !== null ? () => resolvePromptSlot('sunx-strategy', this.configRoot).body : () => null,
+      // 第八基线（spec §5）：外置 agent 清单 sig 现读（config 叶单点闭包注入,零读盘直连）
+      readExternalAgents: () => externalAgentsSig(),
     });
     this.ledger = new ChainLedger();
     // 压缩协调器：compact 事件的 chainFrom（账本水位）与 compacted（压缩块）经门面回调实时接线；

@@ -170,3 +170,36 @@ test('记忆索引清空 → 漂移块显式空态标注（不产空正文）', 
     assert.match(memNotice, /\(the memory index is now empty\)/, '空态显式标注');
   });
 });
+
+test('外置 agent 清单漂移（第八基线）→ 尾追一行 [external agents] 说明（spawn 工具描述可能过期，该行为当前），基线前进只告知一次', () => {
+  // 外置清单只读全局档：SUNSHINEX_USER_CONFIG_DIR 重定向（config/external-agents.test 同款夹具）
+  const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-cm-extdrift-'));
+  const prevConfigDir = process.env.SUNSHINEX_USER_CONFIG_DIR;
+  process.env.SUNSHINEX_USER_CONFIG_DIR = cfg;
+  const writeAgents = (entries: object[]): void =>
+    fs.writeFileSync(path.join(cfg, 'settings.json'), JSON.stringify({ version: 1, externalAgents: entries }), 'utf8');
+  try {
+    const root = path.join(cfg, 'root');
+    fs.mkdirSync(root, { recursive: true });
+    writeAgents([{ id: 'codex', preset: 'codex' }]); // 构造前就位（基线含该条——首查零漂移）
+    const cm = cmAt(root);
+    assert.equal(cm.appendInstructionLine('t1').filter((n) => n.startsWith('[external agents]')).length, 0, '基线捕获后零漂移');
+    writeAgents([{ id: 'codex', preset: 'codex' }, { id: 'claude-code', preset: 'claude-code' }]); // 全局档加一条
+    const notices = cm.appendInstructionLine('t2');
+    const ext = notices.find((n) => n.startsWith('[external agents]'));
+    assert.ok(ext !== undefined, '外置清单变更尾追说明行');
+    assert.match(
+      ext!,
+      /^\[external agents\] added: claude-code \(Claude Code\) — spawn with the external parameter \(the list in the spawn tool description above may be stale; this line is current\)$/,
+      'added 行带实例名与尾追提示（链行英文单语）',
+    );
+    assert.equal(cm.checkConstantsDrift().filter((n) => n.startsWith('[external agents]')).length, 0, '基线前进：同一变更只告知一次');
+    // 指令恒为链尾最后一行（说明行紧邻其前——appendInstructionLine 既有秩序不变）
+    const chain = cm.chainView();
+    assert.equal(chain[chain.length - 1].observation, 't2');
+    assert.equal(chain[chain.length - 2].action, 'notice');
+  } finally {
+    if (prevConfigDir === undefined) delete process.env.SUNSHINEX_USER_CONFIG_DIR; else process.env.SUNSHINEX_USER_CONFIG_DIR = prevConfigDir;
+    fs.rmSync(cfg, { recursive: true, force: true });
+  }
+});

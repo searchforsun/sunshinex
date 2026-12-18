@@ -59,7 +59,7 @@ test('env 展开:~ 与 $ENV:VAR;enabled/approval 非法值告警归缺省;disabl
   assert.equal(parseExternalAgentsAll([PK({ approval: 'deny' })], 't').entries[0]!.approval, 'deny');
 });
 
-test('externalAgentsSig:enabled-only/id 排序/description 有无两形态,逐字节确定(漂移基线)', () => {
+test('externalAgentsSig:enabled-only/id 排序/三元 JSON 行(skills 漂移族同形),逐字节确定(漂移基线)', () => {
   const fakeConfig = fs.mkdtempSync(path.join(os.tmpdir(), 'external-agents-sig-'));
   const prevConfigDir = process.env.SUNSHINEX_USER_CONFIG_DIR;
   process.env.SUNSHINEX_USER_CONFIG_DIR = fakeConfig;
@@ -71,14 +71,14 @@ test('externalAgentsSig:enabled-only/id 排序/description 有无两形态,逐�
       version: 1,
       externalAgents: [
         { id: 'bb', preset: 'codex', enabled: false },                // disabled:装载保留,sig 剔除
-        { id: 'aa', preset: 'codex' },                                // 无 description → id(name)
-        { id: 'cc', preset: 'codex', description: 'runs review' },    // 有 description → id(name):description
+        { id: 'aa', preset: 'codex' },                                // 无 description → 空串三元
+        { id: 'cc', preset: 'codex', description: 'runs review' },    // 有 description → 第三元承载
       ],
     }), 'utf8');
     const loaded = loadExternalAgents();
     assert.deepEqual(loaded.entries.map((e) => e.id), ['bb', 'aa', 'cc']); // disabled 条目保留,装载序=文件序
     const sig = externalAgentsSig();
-    assert.equal(sig, ['aa(Codex)', 'cc(Codex):runs review'].join('\n'));  // id 排序:aa<cc;bb 停用剔除
+    assert.equal(sig, [JSON.stringify(['aa', 'Codex', '']), JSON.stringify(['cc', 'Codex', 'runs review'])].join('\n')); // id 排序:aa<cc;bb 停用剔除
     assert.equal(externalAgentsSig(), sig);                                 // 两次调用逐字节一致
   } finally {
     if (prevConfigDir === undefined) delete process.env.SUNSHINEX_USER_CONFIG_DIR; else process.env.SUNSHINEX_USER_CONFIG_DIR = prevConfigDir;

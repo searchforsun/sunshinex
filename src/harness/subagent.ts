@@ -31,6 +31,8 @@ import { makeTaskWaitTool } from './tools/task-wait';
 import { makeAskQuestionTool } from './tools/builtin';
 import type { ModelAdapter, ModelRouter } from '../model/adapter';
 import type { AskUserSeam } from '../types';
+import type { ExternalAgentSpec } from '../config/external-agents';
+import type { ExternalAgentRunner } from './external-agents/runner';
 
 export { ROLE_PRESETS, parseAgentFrontmatter, listAgentDefs };
 
@@ -155,6 +157,7 @@ export function normalizeSpawnInput(input: SubagentSpawnInput): SubagentSpawnInp
     label: typeof rawLabel === 'string' && !jsonAbsent(rawLabel) ? rawLabel : '',
     isolation: input.isolation !== undefined && jsonAbsent(input.isolation) ? undefined : input.isolation,
     resume: input.resume !== undefined && jsonAbsent(input.resume) ? undefined : input.resume,
+    external: input.external !== undefined && jsonAbsent(input.external) ? undefined : input.external,
   };
 }
 
@@ -263,6 +266,8 @@ interface SubagentRunnerDeps {
   /** 子智能体模型覆写解析（settings.subagentModel → 已构建适配器；daemon/TUI 由 ModelSwitcher.adapterFor 注入）。
    *  缺席/未知 id = 回退主对话模型（默认跟随主对话） */
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
+  /** 外置智能体执行单元（external 分流用）：缺席 = external 入参按 unknown 拒（未接线装配确定降级） */
+  externalRunner?: ExternalAgentRunner;
 }
 
 /** 子智能体生命周期唯一权威：spawn 工具与 graph 节点都是薄入口，只传参不拼装（防两处拼装漂移）。
@@ -433,6 +438,8 @@ export class SubagentRunner {
   }
 
   /** spawn 输入面校验（fail-fast，禁静默）：双缺 INVALID_ARG、tools 未知名 INVALID_ARG（T2 起两段式开通，background 分支放行）。
+   *  external 分支（spec §5）：+resume 拒（外置进程无状态、无续跑面）；agent_id 同传合法（2026-12-18 放宽裁定：
+   *  框定拼简报首行）；条目决议经 externalRunner.resolve 实时读盘（disabled 当 unknown），miss 列可用清单。
    *  校验前先过 normalizeSpawnInput（null 字面量归一,机理见该函数注） */
   validateSpawnInput(rawInput: SubagentSpawnInput): void {
     const input = normalizeSpawnInput(rawInput);
@@ -447,6 +454,16 @@ export class SubagentRunner {
     // resume 类型守卫（数字/对象等非字符串字面会绕过 jsonAbsent 归一，直落 runSubagent .trim() 即 TypeError）
     if (input.resume !== undefined && typeof input.resume !== 'string') {
       throw new CodedToolError('INVALID_ARG', `resume must be a string (finished subagent label or background task id), got: ${typeof input.resume}`);
+    }
+    if (input.external !== undefined) {
+      if (input.resume !== undefined) {
+        throw new CodedToolError('INVALID_ARG', 'external subagents do not support resume (stateless per-run processes)');
+      }
+      const ext = this.deps.externalRunner;
+      const ids = ext?.enabledIds() ?? [];
+      if (ext === undefined || ext.resolve(input.external) === undefined) {
+        throw new CodedToolError('INVALID_ARG', `unknown external agent "${input.external}"; configured: ${ids.length > 0 ? ids.join(', ') : '(none)'}`);
+      }
     }
   }
 
@@ -604,9 +621,11 @@ export class SubagentRunner {
       return fail('INVALID_STATE', 'Subagent budget source not attached');
     }
     const childRuntime = this.resolveChildRuntime(opts?.parent ?? this.parentContextSnapshot());
+    // 入参归一单点（顶部一次，spec 解析与 external 分流共用——单一权威防双重归一漂移，机理见 normalizeSpawnInput 注）
+    const normalized = normalizeSpawnInput(input);
     let spec: { roleLine?: string; taskLine: string; label: string };
     try {
-      spec = resolveSpawnSpec(this.agents, normalizeSpawnInput(input), { taskLine: opts?.taskLine });
+      spec = resolveSpawnSpec(this.agents, normalized, { taskLine: opts?.taskLine });
     } catch (e) {
       return fail('INVALID_ARG', e instanceof Error ? e.message : String(e));
     }
@@ -616,6 +635,26 @@ export class SubagentRunner {
         'CONCURRENCY_LIMIT',
         `Subagent concurrency limit reached (${SUBAGENT_CONCURRENCY_LIMIT})`,
       );
+    }
+    // 外置分流（spec §5，零 fork）：不建种子历史、不派生子注册表、不占 fork 在飞计数（外置 runner 自带
+    // 并发信号量）。位置钉死在 fork 并发护栏之后、在飞计数/delegation 事件面之前——护栏对两通道同样生效，
+    // 计数与事件序归 fork 专用；worktree 隔离是 fork 子 Reactor 语义（安全链 withRoot+cwd），外置进程
+    // 自带工作目录管理不建树——cwd 取活动根（worktree 会话随 rootProvider 翻转）。agent_id 在场 = 角色框定
+    // 拼简报首行（2026-12-18 放宽裁定）；deadline 缺省 30min（长任务缺省量级）
+    if (normalized.external !== undefined) {
+      const ext = this.deps.externalRunner;
+      if (ext === undefined) return fail('NOT_SUPPORTED', 'external agents are not wired in this assembly');
+      const brief = spec.roleLine !== undefined ? `${spec.roleLine}\n\n${spec.taskLine}` : spec.taskLine;
+      const cwd = this.forkRoot() ?? this.deps.root ?? process.cwd();
+      return ext.run({
+        id: normalized.external,
+        label,
+        prompt: brief,
+        cwd,
+        deadlineAt: budget.deadlineAt ?? Date.now() + 30 * 60_000,
+        ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
+        ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}),
+      });
     }
     // 追加消息：resume 在场 = 种子改取目标累计步（复用上下文续跑），不再 fork 新实例；
     // 三态 fail-fast（在飞 INVALID_STATE / 未知名 INVALID_ARG 带可续跑清单），早退先于在飞计数（零计数污染）
@@ -815,13 +854,21 @@ export class SubagentRunner {
  * 同轮 tools 数组批量并行由 reactor 并行闸门放行（subagent 类非 bash）；本身无直接 IO 副作用
  * （guard manual 分支免审批），子智能体内部每个工具调用独立过安全链。
  * 单一职责:spawn 只产一次性 fork 子智能体——长驻 teammate 经独立的
- * create_agent_teammate 动词创建(两个动词两份契约,防重量级通道被顺手误选) */
-export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
+ * create_agent_teammate 动词创建(两个动词两份契约,防重量级通道被顺手误选)。
+ * externals（装配期可选注入）：外置 agent 实例清单——description 尾部条件拼装配期常量清单
+ * （tools 数组整场冻结,清单按 id 字母序确定性展开,零运行期读盘）；缺省/空清单零尾巴 */
+export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentSpec[]): RegisteredTool {
+  const externalLine = externals !== undefined && externals.length > 0
+    ? `\n\nConfigured external agents — pick one per task via the external parameter:\n${
+        [...externals].sort((a, b) => a.id.localeCompare(b.id))
+          .map((s) => `- ${s.id} (${s.name})${s.description !== undefined ? `: ${s.description}` : ''}`)
+          .join('\n')}`
+    : '';
   return {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['prompt', 'agent_id', 'label', 'tools', 'background', 'isolation', 'resume'],
+      required: ['prompt', 'agent_id', 'label', 'tools', 'background', 'isolation', 'resume', 'external'],
       properties: {
         prompt: { type: ['string', 'null'], description: 'Self-contained subtask brief: goal, key facts, paths, constraints, acceptance (the subagent receives your brief plus a frozen session snapshot taken at dispatch — write the brief so it stands alone)' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role; null spawns an inline subagent' },
@@ -830,11 +877,12 @@ export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
         background: { type: ['boolean', 'null'], description: 'null/false (default) = synchronous dispatch: blocks until the subagent finishes and returns its final report inline — best for quick subtasks whose result you need right away in this turn. true = asynchronous background spawn: returns a task id immediately while the subagent runs in the background and writes its conclusion to the task log — good for long-running subtasks or work you do not need to block on' },
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: "Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)" },
         resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a subagent that already finished in this session, by its card label or background task id: instead of forking a fresh instance, the executor reruns with its retained context (its prior brief, tool work and conclusions) as the prefix and your prompt appended as the next task — use it for iterative refinement, fixes and follow-ups on the same working context; a still-running target is rejected (wait for it to finish first) and an unknown key is rejected with the resumable list; null (default) = fresh fork' },
+        external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents (e.g. "codex"): runs your prompt in that product outside this harness — it receives ONLY the prompt (no session snapshot, no tools from this session) and returns its final report as the observation; null (default) = built-in fork subagent' },
       },
     },
     name: SPAWN_TOOL_NAME,
     description:
-      `Spawn one or more subagents. By default (background=null/false) each call runs synchronously and returns the final report inline — ideal for quick subtasks needed in this turn; independent subtasks can be grouped in ONE round to run concurrently (in-flight cap ${SUBAGENT_CONCURRENCY_LIMIT}). Set background=true for long-running or non-blocking subtasks: it returns a task id immediately and writes its conclusion to the task log; collect the conclusion later via task_wait or by reading the task log. Each spawn must carry a self-contained prompt (goal, key facts, paths, constraints, acceptance) — the subagent works from the brief plus a frozen session snapshot taken at dispatch, so the brief must stand alone; agent_id references a registered agent or preset role. Positioning: a one-shot fork executes one self-contained task and finishes — the default for ordinary subtasks. For follow-up work that benefits from a subagent's prior run (refine, fix, extend its previous output), set resume to that finished subagent's label or task id: the same executor reruns with its retained context instead of starting over — independent tasks must NOT set resume (keep their contexts separate).`,
+      `Spawn one or more subagents. By default (background=null/false) each call runs synchronously and returns the final report inline — ideal for quick subtasks needed in this turn; independent subtasks can be grouped in ONE round to run concurrently (in-flight cap ${SUBAGENT_CONCURRENCY_LIMIT}). Set background=true for long-running or non-blocking subtasks: it returns a task id immediately and writes its conclusion to the task log; collect the conclusion later via task_wait or by reading the task log. Each spawn must carry a self-contained prompt (goal, key facts, paths, constraints, acceptance) — the subagent works from the brief plus a frozen session snapshot taken at dispatch, so the brief must stand alone; agent_id references a registered agent or preset role. Positioning: a one-shot fork executes one self-contained task and finishes — the default for ordinary subtasks. For follow-up work that benefits from a subagent's prior run (refine, fix, extend its previous output), set resume to that finished subagent's label or task id: the same executor reruns with its retained context instead of starting over — independent tasks must NOT set resume (keep their contexts separate).${externalLine}`,
     category: 'subagent',
     fullObservation: true,
     executor: async (input, runtimeSafety) => {

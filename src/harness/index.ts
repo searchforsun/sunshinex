@@ -59,6 +59,8 @@ import { pluginMcpServers } from '../config/plugins';
 import { loadPermissions } from '../config/permissions';
 import { resolveImageHistoryLimit } from '../config/image-history';
 import { agentTeamsEnabled } from '../config/agent-teams';
+import { loadExternalAgents, type ExternalAgentSpec } from '../config/external-agents';
+import { ExternalAgentRunner } from './external-agents/runner';
 import * as fs from 'fs';
 import { isRemoteRoot } from '../config/root-scheme';
 import { McpHost } from './mcp/client';
@@ -191,6 +193,8 @@ export interface HarnessOptions {
   /** 子智能体模型覆写解析接缝：settings.subagentModel → 已构建适配器。缺省若 model 本身是
    *  ModelSwitcher 则取其 adapterFor（daemon/TUI 公共路径）；缺席=子智能体跟随主对话模型 */
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
+  /** 外置 agent 清单测试注入口：在场=整体替换 loadExternalAgents（runner 决议与 spawn 描述注入同源）；缺席=全局 settings */
+  externalAgents?: ExternalAgentSpec[];
   /** 插入发送让路面（front 置首转后台）：会话装配注入，单发 Reactor 同源透传；缺席=无让路面 */
   promote?: PromoteGate;
 }
@@ -596,6 +600,17 @@ export class Harness {
       settle: (r: SettlePayload) => this.pipeline.enqueue({ kind: 'learned', ...r }),
       settleMemory: (r: SettlePayload) => this.pipeline.enqueue({ kind: 'memory', ...r }),
     };
+    // 外置 agent（spec §5）：runner 恒构造（resolve 每次实时读盘,配置变更下轮即生效）；描述注入用装配期
+    // 清单（tools 数组整场冻结,启用集确定性展开）。opts.externalAgents 注入=整体替换 loadExternalAgents
+    // （runner load 与描述清单同源,测试钉决议源）；ask 接缝透传 = ACP 审批路由（§5.4）
+    const externalEntries = opts.externalAgents ?? loadExternalAgents().entries;
+    const externalEnabled = externalEntries.filter((e) => e.enabled);
+    const externalRunner = new ExternalAgentRunner({
+      sandbox: this.sandbox,
+      ...(dataDir !== undefined ? { dataDir } : {}),
+      ...(opts.ask !== undefined ? { ask: opts.ask } : {}),
+      ...(opts.externalAgents !== undefined ? { load: () => ({ entries: opts.externalAgents!, warnings: [] }) } : {}),
+    });
     // 子智能体执行单元：注册表/安全链/上下文/模型同源装配（registry 实例于工具装配点前 hoist 构造——同上引用同名局部）
     this.runner = new SubagentRunner(
       {
@@ -605,6 +620,7 @@ export class Harness {
         model: this.model,
         root: base,
         rootProvider: () => this.safety.activeRoot,
+        externalRunner,
         tasks: this.tasks,
         ledger,
         ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
@@ -751,7 +767,7 @@ export class Harness {
     // spawn 注册附带呈现元数据（D26/J1）：调用行动词迁自 tui/tool-verbs 旧 VERBS 表；display 为纯
     // 呈现数据（模型面 schema 只取 name/description/parameters，零影响）。工厂文件（subagent.ts 等）
     // 不在 J1 改动清单，故在注册点附加
-    this.tools.register({ ...makeSpawnTool(this.runner), display: { verb: 'SPAWN' } });
+    this.tools.register({ ...makeSpawnTool(this.runner, externalEnabled), display: { verb: 'SPAWN' } });
     // TaskBoard:会话内单物理板;init 只恢复不 kick;leader 工具面;team 预算帽缺省不设;
     // external-cli 执行体路由(无环:executors 零 board 反向引用)
     this.agentTeams = new AgentTeamRegistry(new MemoryAgentTeamStore());

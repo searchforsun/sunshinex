@@ -27,6 +27,9 @@ export interface DriftDetectorDeps {
   /** B-P1 sunx-strategy 现读解析（spec §3 第七基线）：ContextManager 注入 registry 现读回调——
    *  standard 会话/无层回调恒 null → 基线 null → detect 零比对零通知 */
   readSunxStrategy(): string | null;
+  /** 外置 agent 清单 sig（spec §5 第八基线）：config 叶 externalAgentsSig 单点闭包注入——
+   *  零读盘直连防口径漂移（记忆索引 readMemoryIndex 同律） */
+  readExternalAgents(): string;
 }
 
 /** 会话常量漂移探测器（规范 N1 / 规格 §9.2）：刷新点捕获六类基线（全局/项目 AGENTS.md、技能/智能体/团队清单、记忆索引全文），
@@ -48,6 +51,9 @@ export class DriftDetector {
   private memoryBaseline = '';
   /** B-P1 sunx-strategy 基线（spec §3 第七基线）：解析产物全文比对；null=无层（standard）不跟踪 */
   private sunxStrategyBaseline: string | null = null;
+  /** 外置 agent 清单基线（spec §5 第八基线）：externalAgentsSig 三元 JSON 行比对——spawn 工具描述里的
+   *  装配期实例清单已冻结，「下个轮次生效」的模型侧半边（变更说明尾追链尾，读者后到者优先） */
+  private externalAgentsBaseline = '';
 
   constructor(private readonly deps: DriftDetectorDeps) {
     this.captureBaselines();
@@ -63,6 +69,7 @@ export class DriftDetector {
     this.teamsBaseline = teamSig(croot);
     this.memoryBaseline = this.deps.readMemoryIndex();
     this.sunxStrategyBaseline = this.deps.readSunxStrategy();
+    this.externalAgentsBaseline = this.deps.readExternalAgents();
   }
 
   /** 漂移检测（原 ContextManager.checkConstantsDrift，语义逐字保持）：读盘比对刷新点基线，返回应尾追的说明行文本。
@@ -107,6 +114,14 @@ export class DriftDetector {
     if (strategy !== this.sunxStrategyBaseline) {
       out.push(this.sunxStrategyDriftText(strategy));
       this.sunxStrategyBaseline = strategy;
+    }
+    // 第八基线（spec §5）：外置 agent 清单 sig 比对——skills/agents/teams 同族三态 notice（added/removed/
+    // updated 走 sigDiffNotices 既有单点）；load hint 声明「spawn 工具描述中的清单可能过期，本行为当前」
+    // （描述是装配期常量，尾追行即模型知道的新真相）；基线随比对前进（同一变更只告知一次）
+    const ext = this.deps.readExternalAgents();
+    if (ext !== this.externalAgentsBaseline) {
+      out.push(...sigDiffNotices('[external agents]', this.externalAgentsBaseline, ext, 'spawn with the external parameter (the list in the spawn tool description above may be stale; this line is current)'));
+      this.externalAgentsBaseline = ext;
     }
     return out;
   }

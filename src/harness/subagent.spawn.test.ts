@@ -5,12 +5,22 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { Harness } from './index';
-import { CodedToolError } from './tools';
+import { CodedToolError, ToolRegistry } from './tools';
 import { ScriptedAdapter } from '../model/adapter';
 import type { ModelAdapter } from '../model/adapter';
-import { forkDispatch, makeDispatchTool, normalizeSpawnInput, SubagentRunner } from './subagent';
+import { AgentRegistry, forkDispatch, makeDispatchTool, makeSpawnTool, normalizeSpawnInput, SubagentRunner } from './subagent';
 import { WAKE_HINT } from './tasks';
 import type { ModelTier, SubagentSpawnInput } from '../types';
+import { builtinTools } from './tools/builtin';
+import { SafetyChain } from './security/chain';
+import { SecurityGuard } from './security/guard';
+import { PolicyEngine } from './security/policy';
+import { ProcessSandbox } from './security/sandbox';
+import { ContextManager } from './context';
+import { FileStore } from '../storage/adapter';
+import type { ExternalAgentRunner, ExternalRunRequest } from './external-agents/runner';
+import type { ExternalAgentSpec } from '../config/external-agents';
+import { ok, type Result } from '../result';
 
 const SPAWN_ENVELOPE = JSON.stringify({ tool: 'spawn', input: { prompt: '子任务：产出报告', label: 'w' } });
 
@@ -217,4 +227,244 @@ test('forkDispatch 名称必传：内部调用缺名/空白 label 即 INVALID_AR
     '空白 label 内部调用拒',
   );
   assert.equal(spawned, false, '拒绝先于 spawnBackground');
+});
+
+/* ---------- external 分流（外置智能体 spec §5：零 fork、简报即全部上下文）测试脚手架 ---------- */
+
+const EXT_CODEX: ExternalAgentSpec = { id: 'codex', name: 'Codex', transport: 'cli', command: 'codex', args: ['exec', '--json', '-'], dialect: 'codex-jsonl', enabled: true };
+
+/** 外置 runner fake 形态（brief 同款）：run/resolve/enabledIds 三件，Result 域同形直返 */
+type FakeExternalRunner = {
+  resolve?: (id: string) => ExternalAgentSpec | undefined;
+  enabledIds?: () => string[];
+  run?: (req: ExternalRunRequest) => Promise<Result<{ reply: string; tokens: number }>>;
+};
+
+interface ExtHarness {
+  tmp: string;
+  safety: SafetyChain;
+  registry: ToolRegistry;
+  context: ContextManager;
+  makeRunner(ext: FakeExternalRunner, opts?: { root?: string; onEvent?: (e: unknown) => void }): SubagentRunner;
+}
+
+function makeExtHarness(tmp: string): ExtHarness {
+  const store = new FileStore(path.join(tmp, '.data'));
+  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'full-access'), new ProcessSandbox(), tmp);
+  const registry = new ToolRegistry();
+  for (const t of builtinTools(safety, tmp)) registry.register(t);
+  const context = new ContextManager(tmp, store);
+  const reg = new AgentRegistry();
+  reg.registerBuiltins();
+  return {
+    tmp,
+    safety,
+    registry,
+    context,
+    makeRunner: (ext, opts) => {
+      const runner = new SubagentRunner(
+        {
+          registry,
+          safety,
+          context,
+          model: new ScriptedAdapter([]),
+          ...(opts?.root !== undefined ? { root: opts.root } : {}),
+          ...(opts?.onEvent !== undefined ? { onEvent: opts.onEvent as never } : {}),
+          externalRunner: ext as unknown as ExternalAgentRunner,
+        },
+        reg,
+      );
+      runner.attachParent(() => ({ maxSteps: 10 }));
+      return runner;
+    },
+  };
+}
+
+/** registry.derive 计数剥点：外置分流必须零 fork——派生子注册表一旦发生即被点名 */
+function spyDerive(registry: ToolRegistry): { calls(): number } {
+  let n = 0;
+  const orig = registry.derive.bind(registry);
+  (registry as { derive: unknown }).derive = (...args: Parameters<ToolRegistry['derive']>) => {
+    n++;
+    return orig(...args);
+  };
+  return { calls: () => n };
+}
+
+test('external 分流:不建种子历史(registry.derive 零调用),回写走外部 runner', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const deriveSpy = spyDerive(h.registry);
+    const calls: ExternalRunRequest[] = [];
+    const runner = h.makeRunner(
+      {
+        resolve: (id: string) => (id === 'codex' ? EXT_CODEX : undefined),
+        enabledIds: () => ['codex'],
+        run: async (req: ExternalRunRequest) => {
+          calls.push(req);
+          return ok({ reply: 'ext-done', tokens: 5 });
+        },
+      },
+      { root: h.tmp },
+    );
+    const before = Date.now();
+    const r = await runner.runSubagent({ external: 'codex', prompt: 'brief text', label: 'L' } as SubagentSpawnInput, { budget: { maxSteps: 10 } });
+    assert.equal(r.ok, true, `外置分流应成功：${JSON.stringify(r)}`);
+    assert.deepEqual(r.ok ? r.value : null, { reply: 'ext-done', tokens: 5 });
+    assert.equal(calls.length, 1, '恰一次外部 runner 调用');
+    assert.equal(calls[0]!.id, 'codex');
+    assert.equal(calls[0]!.prompt, 'brief text', '简报原文直投（零快照零包装）');
+    assert.equal(calls[0]!.label, 'L');
+    assert.equal(calls[0]!.cwd, h.tmp, 'cwd 取装配根（deps.root）');
+    assert.equal(calls[0]!.signal, undefined, '缺省零信号透传');
+    assert.equal(calls[0]!.onEvent, undefined, '缺省零事件透传');
+    assert.ok(calls[0]!.deadlineAt >= before + 30 * 60_000 - 200, 'deadline 缺省回退 now+30min（长任务缺省量级）');
+    assert.equal(deriveSpy.calls(), 0, '零 fork:子注册表派生不得发生');
+    assert.equal(h.context.chainView().length, 0, '外置分流零主链写入（私有步骤不回链）');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('external 分流:signal/onEvent 透传;deadline 显式预算优先', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-passthru-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const calls: ExternalRunRequest[] = [];
+    const seenEvents: unknown[] = [];
+    const ac = new AbortController();
+    const runner = h.makeRunner(
+      {
+        resolve: () => EXT_CODEX,
+        run: async (req: ExternalRunRequest) => {
+          calls.push(req);
+          return ok({ reply: 'x', tokens: 0 });
+        },
+      },
+      { onEvent: (e) => seenEvents.push(e) },
+    );
+    await runner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'L' } as SubagentSpawnInput,
+      { budget: { maxSteps: 10, deadlineAt: 12345 }, signal: ac.signal },
+    );
+    assert.equal(calls[0]!.deadlineAt, 12345, '显式预算 deadline 优先于 30min 缺省');
+    assert.equal(calls[0]!.signal, ac.signal, '父中断信号透传');
+    assert.equal(typeof calls[0]!.onEvent, 'function', 'deps.onEvent 在场即透传（方言翻译事件出口）');
+    assert.ok(seenEvents.length === 0, '透传的是出口引用，外部 runner 未发事件则主链零事件');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('external+agent_id:角色框定拼简报首行(prompt=roleLine+空行+taskLine)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-role-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const calls: ExternalRunRequest[] = [];
+    const runner = h.makeRunner({
+      resolve: () => EXT_CODEX,
+      run: async (req: ExternalRunRequest) => {
+        calls.push(req);
+        return ok({ reply: 'x', tokens: 0 });
+      },
+    });
+    const r = await runner.runSubagent({ external: 'codex', agent_id: 'reviewer', prompt: 'brief text', label: 'L' } as SubagentSpawnInput, { budget: { maxSteps: 10 } });
+    assert.equal(r.ok, true);
+    assert.ok(
+      calls[0]!.prompt.startsWith('Your role: Reviewer (reviewer); duties: convention, logic and security review'),
+      `框定行拼简报首行，实际：${calls[0]!.prompt}`,
+    );
+    assert.ok(calls[0]!.prompt.includes('\n\nbrief text'), '框定行与简报以空行分隔');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('校验:external+resume / 未知 id / 禁用 id 各 INVALID_ARG(未知列可用清单;决议经 runner.resolve 实时读盘)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-validate-'));
+  try {
+    const h = makeExtHarness(tmp);
+    // 实时读盘形态：resolve 闭包持可变清单（同 runner.test 实时决议口径）——禁用 id 剔出启用清单即当未知
+    let enabled = true;
+    const runner = h.makeRunner({
+      resolve: (id: string) => (id === 'codex' && enabled ? EXT_CODEX : undefined),
+      enabledIds: () => (enabled ? ['codex'] : []),
+    });
+    assert.throws(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', resume: 'w' } as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /external subagents do not support resume/.test(e.message),
+      'external+resume 拒（外置进程无状态，无续跑面）',
+    );
+    assert.throws(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'ghost' } as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /unknown external agent "ghost"; configured: codex/.test(e.message),
+      '未知 id 拒并列可用清单',
+    );
+    enabled = false; // 禁用后实时读盘：同 id 立即当未知
+    assert.throws(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex' } as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /unknown external agent "codex"; configured: \(none\)/.test(e.message),
+      '禁用 id 当未知（enabled 过滤 + 空清单 (none)）',
+    );
+    // agent_id 同传合法（2026-12-18 放宽裁定：框定拼简报）
+    enabled = true;
+    assert.doesNotThrow(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', agent_id: 'reviewer' } as SubagentSpawnInput),
+      'external+agent_id 合法',
+    );
+    // 未接线装配：externalRunner 缺席 → 同归 unknown with (none)
+    const bare = new SubagentRunner({ registry: h.registry, safety: h.safety, context: h.context, model: new ScriptedAdapter([]) }, new AgentRegistry());
+    assert.throws(
+      () => bare.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex' } as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /unknown external agent "codex"; configured: \(none\)/.test(e.message),
+      '未接线装配拒',
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('normalize:external null/"null" 字面量归一缺席', () => {
+  assert.equal(normalizeSpawnInput({ label: 'x', external: null } as unknown as SubagentSpawnInput).external, undefined, '真 JSON null 归一缺席');
+  assert.equal(normalizeSpawnInput({ label: 'x', external: 'null' } as SubagentSpawnInput).external, undefined, '字面 "null" 归一缺席');
+  assert.equal(normalizeSpawnInput({ label: 'x', external: 'codex' } as SubagentSpawnInput).external, 'codex', '真实 id 原样保留');
+});
+
+test('spawn schema:external 属性 + required 数组尾;描述尾装配期实例清单(注入时)/零尾巴(缺省)', () => {
+  const tool = makeSpawnTool({} as unknown as SubagentRunner);
+  const p = tool.parameters!;
+  assert.ok(p.required!.includes('external'), 'external 进 required（strict 口径可选项 null 联合）');
+  assert.equal(p.required![p.required!.length - 1], 'external', '追加在 required 数组尾');
+  assert.deepEqual((p.properties!.external as { type: unknown }).type, ['string', 'null'], 'external 为 string|null 联合');
+  assert.ok(!tool.description.includes('Configured external agents'), '缺省装配零实例清单尾巴');
+  const externals: ExternalAgentSpec[] = [
+    { id: 'zz', name: 'ZZ', transport: 'cli', command: 'zz', args: [], dialect: 'text', enabled: true },
+    { id: 'aa', name: 'AA', description: 'runs review', transport: 'cli', command: 'aa', args: [], dialect: 'text', enabled: true },
+  ];
+  const tool2 = makeSpawnTool({} as unknown as SubagentRunner, externals);
+  assert.ok(
+    tool2.description.includes('Configured external agents — pick one per task via the external parameter:'),
+    '描述尾注入装配期实例清单头',
+  );
+  const aaAt = tool2.description.indexOf('- aa (AA): runs review');
+  const zzAt = tool2.description.indexOf('- zz (ZZ)');
+  assert.ok(aaAt > 0 && zzAt > aaAt, '每实例一行、按 id 字母序、含 description 用途说明');
+});
+
+test('装配:externalAgents 注入 → spawn 描述携带实例清单;校验决议走注入清单（替换 loadExternalAgents）', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-assembly-'));
+  try {
+    const h = new Harness({ root: tmp, mode: 'full-access', model: new ScriptedAdapter([]), learnSkills: false, externalAgents: [EXT_CODEX] });
+    const spawn = h.tools.get('spawn');
+    assert.ok(spawn, 'spawn 应已注册');
+    assert.ok(spawn!.description.includes('- codex (Codex)'), '装配期清单进描述尾');
+    await assert.rejects(
+      spawn!.executor({ prompt: 'x', label: 'x', external: 'ghost' }),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /configured: codex/.test(e.message),
+      '校验决议走注入清单（非全局档）',
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

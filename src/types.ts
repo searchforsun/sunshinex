@@ -317,6 +317,9 @@ export interface SubagentSpawnInput {
    * 在场 = 不 fork 新实例——新任务行尾追到该执行体的累计步（RunResult.steps 含种子行）作种子续跑，
    * 复用其上下文；在飞/未知名 fail-fast（不静默降级为新建） */
   resume?: string;
+  /** 外置智能体 id（settings externalAgents）；缺省=内置 fork。
+   * 在场 = 零 fork 分流——简报原文直投外部进程（无会话快照/无本会话工具），终报即工具观察 */
+  external?: string;
 }
 
 /** 模型路由决策留痕（tier + reason + 实际承载适配器，随 run 结果可观测） */
