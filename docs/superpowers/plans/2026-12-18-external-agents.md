@@ -60,7 +60,7 @@ export function shellQuote(s: string): string {
 **Interfaces:**
 - Produces:
   - `type ExternalTransport = 'cli' | 'acp'`；`type ExternalDialect = 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp'`
-  - `interface ExternalAgentSpec { id: string; name: string; transport: ExternalTransport; command: string; args: string[]; dialect: ExternalDialect; env?: Record<string,string>; loginHint?: string; probeArgs?: string[]; enabled: boolean }`
+  - `interface ExternalAgentSpec { id: string; name: string; transport: ExternalTransport; command: string; args: string[]; dialect: ExternalDialect; approval?: 'ask' | 'deny' | 'allow'; env?: Record<string,string>; loginHint?: string; probeArgs?: string[]; enabled: boolean }`（`approval` 缺省 `'ask'`，非法值告警归缺省；仅 acp 传输消费）
   - `const EXTERNAL_AGENT_PRESETS: Readonly<Record<string, { name: string; transport: ExternalTransport; command: string; args: string[]; dialect: ExternalDialect; loginHint: string }>>`
   - `function parseExternalAgentsAll(raw: unknown, origin: string): { entries: ExternalAgentSpec[]; warnings: string[] }`
   - `function loadExternalAgents(): { entries: ExternalAgentSpec[]; warnings: string[] }`（读全局档；含 disabled 条目——启停由消费面 filter）
@@ -105,11 +105,12 @@ test('校验:缺 id/坏词法/同名重复保首/无 preset 无 command 各自�
   assert.ok(r.warnings.length >= 3);
 });
 
-test('env 展开:~ 与 $ENV:VAR;enabled 非布尔告警归 true;disabled 保留', () => {
+test('env 展开:~ 与 $ENV:VAR;enabled/approval 非法值告警归缺省;disabled 保留', () => {
   process.env.__EXT_TEST_VAR = 'hello';
   const { entries, warnings } = parseExternalAgentsAll([
     PK({ env: { A: '~/sub', B: '$ENV:__EXT_TEST_VAR', C: '$ENV:__EXT_MISSING__' } }),
-    PK({ id: 'cc', preset: 'claude-code', enabled: false, enabledNote: 1 }),
+    PK({ id: 'claude-code', preset: 'claude-code', enabled: false, enabledNote: 1 }),
+    PK({ approval: 'sometimes' }),
   ], 't');
   assert.equal(entries[0]!.env!['A'], `${(process.env.HOME ?? process.env.USERPROFILE)}/sub`);
   assert.equal(entries[0]!.env!['B'], 'hello');
@@ -117,6 +118,8 @@ test('env 展开:~ 与 $ENV:VAR;enabled 非布尔告警归 true;disabled 保留'
   assert.ok(warnings.some((w) => w.includes('__EXT_MISSING__')));
   assert.equal(entries[1]!.enabled, false);
   assert.ok(warnings.some((w) => w.includes('enabled')));
+  assert.equal(entries[2]!.approval, 'ask');            // 非法值归缺省
+  assert.equal(parseExternalAgentsAll([PK({ approval: 'deny' })], 't').entries[0]!.approval, 'deny');
 });
 ```
 
@@ -146,10 +149,11 @@ export const EXTERNAL_AGENT_PRESETS = {
 ```
 
 解析要点（全部实现，逐条对应测试）：id trim 后过 `AGENT_ID_RE` 否则告警跳过；同名重复告警保首条；
-`preset` 在表内取缺省再逐键覆盖（`preset` 不在表 → 告警跳条目）；无 preset 时 `command` 必备否则跳过、
-`transport`/`dialect` 非法值告警归缺省（cli/text）；`env` 值展开 `~` → `os.homedir()`、`$ENV:NAME` →
-`process.env[NAME] ?? ''`（缺失加告警）；`enabled` 非布尔告警归 true。`loadExternalAgents()` 照
-`loadVoiceModels` 的 read-try-catch 形态读全局档（`parseSettingsFile` throw 按 undefined）。
+`preset` 在表内取缺省再逐键覆盖（`preset` 不在表 → 告警跳条目；**id≠preset id 由 catalog 写面校验，解析面不拦**）；
+无 preset 时 `command` 必备否则跳过、`transport`/`dialect` 非法值告警归缺省（cli/text）、`approval` 非法值告警归
+`'ask'`；`env` 值展开 `~` → `os.homedir()`、`$ENV:NAME` → `process.env[NAME] ?? ''`（缺失加告警）；`enabled`
+非布尔告警归 true。`loadExternalAgents()` 照 `loadVoiceModels` 的 read-try-catch 形态读全局档
+（`parseSettingsFile` throw 按 undefined）。
 
 - [ ] **Step 4: settings.ts 挂键**：`SettingsDoc` 加 `externalAgents?: unknown;` 字段、`parseSettingsFile` 加 `if (key === 'externalAgents') { externalAgents = root[key]; continue; }` 同族分支（照 voiceModels 逐字形态）。
 
@@ -266,8 +270,8 @@ test('execBackground input:stdin 写入后收口;execInteractive:常开 stdin �
 - Consumes: Task 2 的 `ExternalAgentSpec`/`loadExternalAgents`；Task 3 `dialects`；Task 4 `execBackground{input}`；Task 1 `shellQuote`
 - Produces:
   - `interface ExternalRunRequest { id: string; label: string; prompt: string; cwd?: string; deadlineAt: number; signal?: AbortSignal; onEvent?: (e: SessionEvent) => void }`
-  - `class ExternalAgentRunner { constructor(deps: { sandbox: ToolBackend; specs: ExternalAgentSpec[]; dataDir?: string }); resolve(id: string): ExternalAgentSpec | undefined; run(req: ExternalRunRequest): Promise<Result<{ reply: string; tokens: number }>> }`
-  - `const MAX_EXTERNAL_CONCURRENT = 2`（`semaphore.ts` 导出 `class Semaphore { acquire(): Promise<void>; release(): void }`）
+  - `class ExternalAgentRunner { constructor(deps: { sandbox: ToolBackend; specs: ExternalAgentSpec[]; dataDir?: string; ask?: AskUserSeam; maxConcurrent?: number }); resolve(id: string): ExternalAgentSpec | undefined; run(req: ExternalRunRequest): Promise<Result<{ reply: string; tokens: number }>> }`（`maxConcurrent` 缺省 `externalConcurrentEnv()`；`ask` 供 ACP 审批 `approval:'ask'` 路由，缺席按 deny 兜底）
+  - `src/config/termination-config.ts` 新增 `externalConcurrentEnv(): number`——读 `SUNSHINEX_EXTERNAL_CONCURRENT`，缺省 **10**（非数字/≤0 归缺省）
 
 - [ ] **Step 1: 失败测试**——核心分支全铺（fake sandbox 捕获 cmd/input/cwd、手动驱动 onData/onExit）：
 
@@ -279,13 +283,15 @@ test('命令不存在:execBackground fail → EXTERNAL + loginHint', async () =>
 test('exit0 无正文 → fail EXTERNAL finished without a reply', async () => { /* 空输出 exit 0 */ });
 test('deadline 超时 → killBackground 被调 + failed + 已累计 tokens', async () => { /* deadlineAt 已过 → fake.killed 含 pid */ });
 test('abort signal → killBackground + failed', async () => { /* run 中途 ac.abort() */ });
-test('并发帽 2:第三请求排队,spawned - exited ≤ 2 全程成立', async () => { /* 三并发 run,fake 计数 */ });
+test('并发帽:构造传 maxConcurrent:2,第三请求排队,spawned - exited ≤ 2 全程成立', async () => { /* 三并发 run,fake 计数 */ });
+test('externalConcurrentEnv:缺省 10;数字串解析;非数字/≤0 归 10', () => { /* env 注入三分支 */ });
 test('未知 id → fail EXTERNAL unknown external agent', async () => { /* resolve miss */ });
 ```
 
 - [ ] **Step 2: 确认失败** → **Step 3: 实现**：
 
-`semaphore.ts`：照 taskboard `acquire/release` 逐字形态（active/waiters/FIFO）。
+`semaphore.ts`：照 taskboard `acquire/release` 逐字形态（active/waiters/FIFO）。`externalConcurrentEnv()`
+落 `src/config/termination-config.ts`（同文件既有 `reactorMaxStepsEnv` 形态）。
 `runner.ts`：`resolve` 在 specs 内查 `enabled` 条目（disabled 当未知）；`run` 流程=信号量 → 解析 spec →
 占位符替换（`{prompt}`→`shellQuote(prompt)`、`{promptFile}`→写 `<dataDir>/tmp/external-<taskId 或 newId('ext')>.md`
 再 `shellQuote(path)`、其余 arg 逐个 `shellQuote`；command 本身也 `shellQuote`）→ 无占位符时
@@ -314,19 +320,19 @@ exit0=reply、不发 token 事件。`finally` 删 promptFile、release 信号量
 - [ ] **Step 1: 失败测试**——fake 进程剧本（`execInteractive` 假件：stdin 写入被脚本捕获、按行回预录 ACP 帧）：
 
 ```ts
-test('acp:initialize→session/new→session/prompt;agent_message_chunk 聚合 reply;request_permission deny;prompt 响应终态', async () => {
-  // fake 侧:读到 initialize 请求回 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{}}}
-  //          读到 session/new 回 id2 result {sessionId:'sess1'}
-  //          读到 session/prompt 后连发:
-  //            {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"ACP "}}}}
-  //            {... "update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"reply"}}}
-  //            {"jsonrpc":"2.0","method":"session/request_permission","params":{...options:[{optionId:"deny",kind:"reject_once"}...]},"id":90}
-  //          然后回 id3(对应 session/prompt) result {stopReason:"end_turn"}
+test('acp approval=deny:permission 自动回 reject_once', async () => {
+  // 剧本含 session/request_permission(options:[{optionId:'ok1',kind:'allow_once'},{optionId:'deny',kind:'reject_once'}])
+  const r = await runAcpSession({ ...acpSpec, approval: 'deny' }, req, fakeSandbox);
+  assert.ok(fakeStdinLines.some((l) => l.includes('"optionId":"deny"')));
+});
+test('acp approval=ask:经 deps.ask 弹卡,选批→allow_once;弃权→reject_once', async () => {
+  // ask 假件返回 selected ['Approve'] → 回 optionId 'ok1';再跑一次 dismissed → 回 'deny'
+});
+test('acp approval=allow:自动选首个非 reject 选项', async () => { /* 断言回 'ok1' 无 ask 调用 */ });
+test('acp approval 缺省(未配) → 按 ask;ask 缝缺席(headless) → 按 deny 兜底', async () => { /* 两分支 */ });
+test('acp:initialize→session/new→session/prompt;agent_message_chunk 聚合 reply;prompt 响应终态', async () => {
   const r = await runAcpSession(acpSpec, { id: 'dsh', label: 'L', prompt: 'do it', deadlineAt: Date.now() + 5000 }, fakeSandbox);
   assert.deepEqual(r, { ok: true, reply: 'ACP reply', tokens: 0 });
-  // 断言 deny 回包:{"jsonrpc":"2.0","id":90,"result":{"outcome":{"outcome":"selected","optionId":"deny"}}}
-  assert.ok(fakeStdinLines.some((l) => l.includes('"optionId":"deny"')));
-  // 断言 token 事件转发(带 subagent 标)
   assert.equal(events.filter((e) => e.type === 'token').map((e) => e.text).join(''), 'ACP reply');
 });
 test('acp:initialize 协议不支持 → fail EXTERNAL;deadline → killBackground;exit 非0 无正文 → failed', async () => { /* 各一分支 */ });
@@ -338,9 +344,11 @@ test('acp:initialize 协议不支持 → fail EXTERNAL;deadline → killBackgrou
 /** 最小 ACP 客户端（JSON-RPC 2.0 over stdio,换行分帧）：
  *  initialize(protocolVersion:1) → session/new {cwd} → session/prompt {sessionId, content:[{type:'text',text}]}
  *  → 消费 session/update：agent_message_chunk → token 事件+reply 累计；tool_call/tool_call_update →
- *  tool-call/tool-result（自增 callId FIFO）；request_permission → 回 {outcome:{outcome:'selected',
- *  optionId:<kind==='reject_once' 的首个 optionId>}}（无 reject 项回 {outcome:{outcome:'cancelled'}}）+ 任务日志注记事件；
- *  session/prompt 的响应（stopReason）即终态。deadline/abort → 杀进程树。usage 不保证 → tokens=0。
+ *  tool-call/tool-result（自增 callId FIFO）；request_permission → 按 spec.approval（缺省 'ask'）处置：
+ *  ask=await deps.ask({question:`External agent "<name>" requests permission`, options:[{label:'Approve'},{label:'Deny'}]})
+ *  → Approve 选首个非 reject 选项 / Deny·dismissed 选 reject_once；deny=直接 reject_once+注记；
+ *  allow=自动首个非 reject；ask 缝缺席按 deny 兜底。session/prompt 的响应（stopReason）即终态。
+ *  deadline/abort → 杀进程树。usage 不保证 → tokens=0。
  *  execInteractive 缺席 → fail('NOT_SUPPORTED', 'external agents require a local process backend')。 */
 ```
 
@@ -377,7 +385,11 @@ test('external 分流:不建种子历史(registry.derive 零调用),回写走外
   assert.equal(deriveSpy.calls.length, 0);
 });
 
-test('校验:external+agent_id / external+resume / 未知 id / 禁用 id 各 INVALID_ARG(未知列可用清单)', () => { /* validateSpawnInput 四分支断言 */ });
+test('external+agent_id:角色框定拼简报首行(prompt=roleLine+空行+taskLine)', async () => {
+  // agent_id:'reviewer' (内建预设) → calls[0].prompt 以 'Your role: Reviewer (reviewer); duties:' 开头
+});
+
+test('校验:external+resume / 未知 id / 禁用 id 各 INVALID_ARG(未知列可用清单)', () => { /* validateSpawnInput 三分支断言 */ });
 test('normalize:external null/"null" 字面量归一缺席', () => { /* assert normalizeSpawnInput */ });
 ```
 
@@ -385,14 +397,15 @@ test('normalize:external null/"null" 字面量归一缺席', () => { /* assert n
 
 1. `types.ts`：`SubagentSpawnInput` 加注释+字段 `/** 外置智能体 id（settings externalAgents）；缺省=内置 fork */ external?: string;`
 2. `normalizeSpawnInput`：`external: input.external !== undefined && jsonAbsent(input.external) ? undefined : input.external`
-3. `validateSpawnInput`：external 在场时——`agent_id` 同传 → `INVALID_ARG 'external and agent_id are mutually exclusive'`；`resume` 同传 → `INVALID_ARG 'external subagents do not support resume (stateless per-run processes)'`；`this.deps.externalRunner?.resolve(external)` miss → `INVALID_ARG \`unknown external agent "${external}"; configured: ${list}\``（list=已启用 id join 或 '(none)'）
-4. `runSubagent`：`resolveSpawnSpec` 之后、worktree 解析块之后（`iso` 在场时 cwd=iso.tree，否则 `this.forkRoot() ?? this.deps.root ?? process.cwd()`）、种子历史组装之前插入：
+3. `validateSpawnInput`：external 在场时——`resume` 同传 → `INVALID_ARG 'external subagents do not support resume (stateless per-run processes)'`（`agent_id` 同传**合法**，2026-12-18 放宽裁定：框定拼简报）；`this.deps.externalRunner?.resolve(external)` miss → `INVALID_ARG \`unknown external agent "${external}"; configured: ${list}\``（list=已启用 id join 或 '(none)'）
+4. `runSubagent`：`resolveSpawnSpec` 之后、worktree 解析块之后（`iso` 在场时 cwd=iso.tree，否则 `this.forkRoot() ?? this.deps.root ?? process.cwd()`）、种子历史组装之前插入（`spec.roleLine` 在场 = agent_id 框定拼简报首行）：
 
 ```ts
 if (input.external !== undefined) {
   const ext = this.deps.externalRunner;
   if (ext === undefined) return fail('NOT_SUPPORTED', 'external agents are not wired in this assembly');
-  return ext.run({ id: input.external, label, prompt: spec.taskLine, cwd, deadlineAt: budget.deadlineAt ?? Date.now() + 30 * 60_000, ...(opts?.signal !== undefined ? { signal: opts.signal } : {}), ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}) });
+  const brief = spec.roleLine !== undefined ? `${spec.roleLine}\n\n${spec.taskLine}` : spec.taskLine;
+  return ext.run({ id: input.external, label, prompt: brief, cwd, deadlineAt: budget.deadlineAt ?? Date.now() + 30 * 60_000, ...(opts?.signal !== undefined ? { signal: opts.signal } : {}), ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}) });
 }
 ```
 
@@ -405,7 +418,11 @@ if (input.external !== undefined) {
 const externalEntries = opts.externalAgents ?? loadExternalAgents().entries;
 const externalEnabled = externalEntries.filter((e) => e.enabled);
 const externalRunner = externalEnabled.length > 0
-  ? new ExternalAgentRunner({ sandbox: this.sandbox, specs: externalEnabled, ...(dataDir !== undefined ? { dataDir } : {}) })
+  ? new ExternalAgentRunner({
+      sandbox: this.sandbox, specs: externalEnabled,
+      ...(dataDir !== undefined ? { dataDir } : {}),
+      ...(opts.ask !== undefined ? { ask: opts.ask } : {}),   // ACP 审批 ask 路由（§5.4）
+    })
   : undefined;
 ```
 
@@ -563,9 +580,9 @@ test('probe:cli 条目 command 指向 fake 脚本(echo 1.2.3) → status ok+vers
 
 - [ ] **Step 2: 确认失败** → **Step 3: 实现**：
 
-1. `catalog/external-agents.ts`：照 `catalog/voice-models.ts` 读写管线逐形态（`CatalogWriteError('COMMENTS'|'INVALID')`、原子写、写后 notify 触发 config-changed）；patch 键 `{ preset?, name?, command?, args?, env?, dialect?, loginHint?, probeArgs? }`；upsert 时 `parseExternalAgentsAll` 预检（新数组任一告警即 INVALID 报首条）。
+1. `catalog/external-agents.ts`：照 `catalog/voice-models.ts` 读写管线逐形态（`CatalogWriteError('COMMENTS'|'INVALID')`、原子写、写后 notify 触发 config-changed）；patch 键 `{ preset?, name?, command?, args?, env?, dialect?, approval?, loginHint?, probeArgs? }`；**id 恒等校验（§3.3 用户裁定）**：patch.preset 在场且 `id !== patch.preset` → `INVALID`（'preset entry id must equal the preset id'）；upsert 时 `parseExternalAgentsAll` 预检（新数组任一告警即 INVALID 报首条）。
 2. `config-handlers.external-agents.ts`：op handler 照 voice-models op 形态（恒全局：`upsertExternalAgent(id, entry)` 等直调 catalog；成功后 `io.reloadSettingsChain(undefined)`）。
-3. probe：cli = `new ProcessSandbox()` `exec(\`${shellQuote(command)} ${probeArgs.map(shellQuote).join(' ')}\`, { timeout: 5000 })` 解析 stdout 首行版本；acp = `execInteractive` + initialize 握手（复用 Task 6 的帧循环、只发 initialize 读 protocolVersion，随即杀进程）；exit code 非 0 且 stderr 含 'not found'/'ENOENT' → `not_installed`；acp 握手响应含 authMethods 非空且无已存凭据信号 → `auth_required`（探测面只报状态闭集，不判凭据真伪——handshake 失败归 `handshake_failed`）。
+3. probe：cli = `new ProcessSandbox()` `exec(\`${shellQuote(command)} ${probeArgs.map(shellQuote).join(' ')}\`, { timeout: 5000 })` 解析 stdout 首行版本；acp = `execInteractive` + initialize 握手（复用 Task 6 的帧循环、只发 initialize 读 protocolVersion，随即杀进程）；exit code 非 0 且 stderr 含 'not found'/'ENOENT' → `not_installed`；握手失败 → `handshake_failed`；其余 → `error`。登录态不预判（§7 spec 口径）。
 4. daemon.ts 路由注册照 voice-models 两行形态（`{ method: 'PUT', path: '/settings/external-agents/op', auth: true, run: ... }` / POST probe）。
 5. `config-handlers.ts` `handleSettingsGet` 回执对象加 `externalAgents` 块（`loadExternalAgents()` + `EXTERNAL_AGENT_PRESETS` 值数组 + warnings）。
 
@@ -590,26 +607,29 @@ test('probe:cli 条目 command 指向 fake 脚本(echo 1.2.3) → status ok+vers
 - [ ] **Step 2: 失败测试**：
 
 ```tsx
-it('渲染卡片列表:logo/名/状态点/命令行/开关;probe 失败态第二行换 loginHint', async () => { /* mock conn:两条目(codex ok / claude no-auth) → 断言 alt 文本与行内容 */ });
-it('新增弹窗:preset 下拉预填(command/args 随 preset 带出);编辑态 id 锁定', async () => { /* 打开弹窗选 dsh → command=dsh;保存调 putExternalAgentsOp op:'add' */ });
-it('探测钮:点击调 probeExternalAgent,结果刷新状态点;enabled 开关翻面调 op', async () => { /* act + 断言 */ });
-it('空态:EmptyState 一句话 + New 钮', async () => { /* 空列表断言 */ });
+it('渲染卡片列表:logo/名/状态点/命令行/开关;probe 失败态该行换 loginHint', async () => { /* mock conn:两条目(codex ok / claude-code handshake_failed) → 断言行内容 */ });
+it('快速添加行:七家 logo 一字排开,点一下建 {id:presetId,preset};已添加预置呈已添加态不可再点;Custom 入口开全字段弹窗', async () => { /* 断言 click 调 putExternalAgentsOp op:'add' id:'dsh';已有条目钮 disabled */ });
+it('编辑弹窗:preset 下拉预填(command/args 随 preset 带出);id 锁定;approval 下拉 ask|deny|allow', async () => { /* 选 dsh → command=dsh;保存 op:'update' */ });
+it('探测钮:点击调 probeExternalAgent,结果刷新状态点;enabled 开关翻面调 op;保存回执一句「新会话生效」', async () => { /* act + 断言 */ });
+it('空态:EmptyState 一句话 + 快速添加行', async () => { /* 空列表断言 */ });
 ```
 
 - [ ] **Step 3: 实现**——组件结构（ResourceCard 复用，横排由 pane 级 class 调）：
 
 ```tsx
 export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProps): JSX.Element {
-  // use-resourcePane 形态照 AgentsPane:cache resource 'external-agents'、fetch=conn.settingsView 取 externalAgents 块
+  // use-resourcePane 形态照 AgentsPane:cache resource 'external-agents'、fetch=conn.settings 取 externalAgents 块
+  // 快速添加行(空态与列表顶部同位):presets.map → logo 钮;已有同 id 条目 → disabled 已添加态;Custom → 全字段弹窗
   // 列表项:
-  //   <ResourceCard icon={<img src={logoOf(e)} width={40} height={40} alt="" aria-hidden />} 
+  //   <ResourceCard icon={<img src={logoOf(e)} width={40} height={40} alt="" aria-hidden />}
   //     title={e.name} subtitle={`· ${e.id}`} enabled={e.enabled} onToggle={...op setEnabled}
-  //     chips={<> 状态点(sx-ext-dot ok|warn|err,据最近 probe 缓存或 默认未知) <code className="sx-ext-cmd">{e.command} {e.args.join(' ')}</code></>}
+  //     chips={<> 状态点(sx-ext-dot,据最近 probe 结果缓存,默认未知态) <code className="sx-ext-cmd">{e.command} {e.args.join(' ')}</code></>}
   //     actions={<><button Test/> <button Edit/> <ConfirmDeleteButton/></>} />
-  //   probe 失败态: chips 行替换为 <span className="sx-error-banner">{e.loginHint ?? status.detail}</span>
-  // EditorModal 字段:preset Select(七预置+custom,选后预填 command/args/dialect) / id(编辑锁定) / name / command /
-  //   args(textarea 每行一个) / env(键值行) / 高级折叠(dialect+probeArgs, preset==null 才开放)
-  // 工具栏:SearchBar + New(无作用域下拉——页面即全局)
+  //   probe 失败态: chips 行替换为 <span className="sx-error-banner">{e.loginHint ?? detail}</span>
+  // EditorModal 字段:preset Select(选后预填 command/args/dialect) / id(编辑锁定) / name / command /
+  //   args(textarea 每行一个) / env(键值行) / approval Select(ask|deny|allow,缺省 ask) / 高级折叠(probeArgs)
+  // 保存成功回执:t('Applies to new sessions', '新会话生效') 一句,零多余描述
+  // 工具栏:SearchBar(无作用域下拉——页面即全局)
 }
 ```
 
@@ -628,7 +648,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
 .sx-ext .sx-card-actions { margin-left: auto; flex: none; }
 ```
 
-- [ ] **Step 4: GUI typecheck + 单测 PASS**（`gui` 包 `vitest run` 该文件 + `tsc`）→ Commit `feat(gui): 外置智能体设置页——一行一agent横卡/原厂logo 40px/probe状态点/preset预填弹窗,Agents组挂载`
+- [ ] **Step 4: GUI typecheck + 单测 PASS**（`gui` 包 `vitest run` 该文件 + `tsc`）→ Commit `feat(gui): 外置智能体设置页——横卡/原厂logo/快速添加行/approval下拉/新会话生效回执,Agents组挂载`
 
 ---
 
@@ -639,7 +659,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
 - Modify: `MANUAL.md`（设置页·外置智能体段：七家预设表精简版 + settings.json `externalAgents` 示例 + loginHint 表）
 - Modify: `docs/RELEASE-DEPLOY.md` 仅在涉及（无构建链变化则不动）
 
-- [ ] **Step 1: 文档落笔**（REPO-MAP 逐目录一行职责注记，MANUAL 照语音输入段的组织形态：页面行为 + 配置示例 + 探测/登录提示）
+- [ ] **Step 1: 文档落笔**（REPO-MAP 逐目录一行职责注记，MANUAL 照语音输入段的组织形态：页面行为 + 配置示例 + 探测/登录提示 + `approval` 键与 `SUNSHINEX_EXTERNAL_CONCURRENT` 各一行）
 
 - [ ] **Step 2: 全量门禁**：
 

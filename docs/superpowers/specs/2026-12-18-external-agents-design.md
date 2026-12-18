@@ -62,11 +62,12 @@ create_agent_teammate 长驻成员五面（用户 2026-12-18 两次扩面裁定�
 {
   "externalAgents": [
     { "id": "codex", "preset": "codex" },
-    { "id": "cc", "preset": "claude-code" },
-    // 多账号 = 多条目（同 preset 不同配置目录），不是切账号
-    { "id": "cc-work", "preset": "claude-code",
-      "command": "C:\\bin\\claude.exe", "env": { "CLAUDE_CONFIG_DIR": "~/.claude-work" } },
+    { "id": "claude-code", "preset": "claude-code" },
     { "id": "dsh", "preset": "dsh" },
+    // 多账号 = Custom 条目（不带 preset，command/env 自填指向同一二进制不同配置目录）
+    { "id": "claude-work", "transport": "cli", "command": "claude",
+      "args": ["-p", "--output-format", "stream-json", "--verbose"],
+      "dialect": "claude-stream-json", "env": { "CLAUDE_CONFIG_DIR": "~/.claude-work" } },
     // 全自填兜底（任意其他 agent）
     { "id": "mycli", "transport": "cli", "command": "mycli", "args": ["--task", "{prompt}"], "dialect": "text" }
   ]
@@ -83,6 +84,7 @@ interface ExternalAgentSpec {
   command: string;            // 可执行文件，支持绝对路径（daemon PATH 与终端常不一致）
   args: string[];             // 模板，占位符 {prompt} {promptFile}；cwd 由 runner 传不进模板
   dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
+  approval?: 'ask' | 'deny' | 'allow';  // ACP 审批策略，缺省 'ask'（仅 acp 传输消费，见 §5.4）
   env?: Record<string, string>;   // 值支持 "~" 展开 与 "$ENV:VAR" 引用（敏感值不落盘）
   loginHint?: string;         // 设置页登录提示（如 "claude auth login"）
   probeArgs?: string[];       // 探测参数（cli 缺省 ["--version"]；acp 用 initialize 握手）
@@ -96,6 +98,10 @@ interface ExternalAgentSpec {
 harness 消费，避免 config→harness 反向边；同 `ROLE_PRESETS` 形态装配期冻结）。
 条目 = preset 缺省 + 用户逐键覆盖（command/args/env/dialect/name/loginHint/probeArgs）；`preset` 名不在
 预置表 → 告警跳条目；`preset` 与全自填二选一（preset 在场时 transport/command 取 preset，显式覆盖仍可逐键改）。
+
+**id 恒等规则（2026-12-18 用户裁定「每个预设只能配置一次」）**：带 `preset` 的条目 `id` 恒等于 preset id
+（写面/catalog 校验 `id !== preset` 即 INVALID；GUI 快速添加天然满足）——每预置至多一条，id 撞名不存在；
+多账号走 Custom 条目（无 preset，command/env 自填）。`approval` 非法值告警归缺省 `'ask'`。
 
 **prompt 投递约定（args 模板占位符语义）**：`{prompt}` = argv 投递（占位处替换并整体单引号转义）；
 `{promptFile}` = 临时简报文件路径替换（`<dataDir>/tmp/external-<taskId>.md`，run 收束删除）；两者皆无
@@ -172,7 +178,9 @@ stdin 优先：Windows 单条命令行上限 32k 字符，spawn 简报要求自�
 
 ### 4.6 校验新规（五面同律，`validateSpawnInput` 单点）
 
-- `external` 与 `agent_id` 同传 → `INVALID_ARG`（禁静默择一）；
+- `external` + `agent_id` 同传**合法**（2026-12-18 放宽裁定）：agent_id 的角色框定拼接为简报首行
+  （`resolveSpawnSpec` 既有 roleLine，external 分流 prompt = `roleLine + '\n\n' + taskLine`）——
+  「让 codex 以 reviewer 框定跑」零成本可用；
 - `external` + `resume` → `INVALID_ARG`（v1 明确不支持）；
 - `external` 不在已启用配置 → `INVALID_ARG` 并列可用 id 清单；
 - `prompt`（或 spec/taskLine）必传（外部进程拿不到快照，简报即全部上下文）；
@@ -197,8 +205,9 @@ Runner 每 harness 一实例、五面共用（并发帽全局生效）。分流�
 | 台账 | spawn 层统一登账（kind:'subagent'）；runner **不二次登账**（区别于 taskboard 执行体自登——那边是板分支不带 ledgerId 的特例） |
 
 预算语义：deadline 是唯一硬闸（`budget.deadlineAt`）；token 硬顶对外部进程不可强制，方言带 usage 就记账、
-不带就 0（诚实记账，不估算）。并发帽独立于 fork 的 8：`MAX_EXTERNAL_CONCURRENT = 2`（沿 taskboard 先例
-——外部进程每个都是完整 agent，更重）。
+不带就 0（诚实记账，不估算）。并发帽独立于 fork 的 8：缺省 **10**，env 槽 `SUNSHINEX_EXTERNAL_CONCURRENT`
+可调（termination-config 同款 env 解析单点；2026-12-18 用户裁定「默认 10，可以配置」——外部进程是本机
+资源，帽防失控非限能力）。
 
 ### 5.2 模块布局（`src/harness/external-agents/`）
 
@@ -240,8 +249,12 @@ promptFile 占位符：写 `<dataDir>/tmp/external-<taskId>.md`，run 收束删�
 tool_call_update → tool-result），其余 update 类型忽略 → prompt 请求响应（stopReason）即终态，**最终 reply =
 该轮 agentMessage 文本聚合**。
 
-- **审批**：`session/request_permission` 到来 → v1 一律回 **deny** + 任务日志注记（默认档不够时审批才冒头，
-  自动放权违背 §3.6 姿态；deny 后 agent 自适应收尾）。不路由到 Sunshinex ask 面（另批升级）。
+- **审批（per 条目 `approval`，缺省 `'ask'`——2026-12-18 用户裁定「与主 agent 选择性适配，缺省 ask」）**：
+  `session/request_permission` 到达时按策略处置——`ask` = 经 ask 缝（`AskUserSeam`，runner 构造注入，
+  harness 装配透传既有 `opts.ask`；后台/teammate 场景与 fork 子面 ask 路由同构）弹主对话审批卡，
+  用户点批/拒（批 → 选第一个非 reject 选项，拒/放弃 → 选 `reject_once` 选项）；`deny` = 直接回
+  `reject_once` + 任务日志注记；`allow` = 自动选第一个非 reject 选项（无人值守场景自担）。ask 缝缺席
+  （headless 装配）按 `deny` 兜底。CLI 传输不受此键影响（权限由各家自身 flag/配置管）。
 - usage 字段 ACP 不保证 → tokens 记 0。
 
 ### 5.5 事件面与前缀缓存
@@ -275,8 +288,10 @@ google、deepseek、xai 等；未收录的 OpenCode/GLM 用官方品牌页可取
 每行一个）→ env 键值行（值掩码不回显明文敏感面照 providers）→ 高级折叠（dialect/probeArgs，custom 才开放）；
 字段只带 placeholder 示例，零字段说明文案。
 
-**页面骨架**：工具栏仅 搜索 + New（无作用域下拉——页面即全局，VoicePane 同裁定）；空态 EmptyState 一句话 +
-New 钮。挂载链：`settings-groups.ts` Agents 组追加 `{ id: 'external-agents', title: { en: 'External agents',
+**页面骨架**：工具栏 = 搜索 + **快速添加行**（七家 logo 一字排开，点一下即建 `{id: presetId, preset}`——
+已添加的预置显示为已添加态不可再点；全自填退居 Custom 入口）+ New。空态 EmptyState 一句话 + 快速添加行。
+保存成功回执一句「新会话生效」（外观双语，文案克制——2026-12-18 裁定「不过度描述」）。挂载链：
+`settings-groups.ts` Agents 组追加 `{ id: 'external-agents', title: { en: 'External agents',
 zh: '外置智能体' } }`（agents 之后）→ SettingsShell/App 路由 + connection.ts 三方法 + i18n 词条 +
 config-changed refreshTick 重拉。
 
@@ -288,9 +303,9 @@ config-changed refreshTick 重拉。
   - `PUT /settings/external-agents/op`：`add | update | remove | enable | disable`，**只写全局档** settings.json
     的 `externalAgents` 键（结构化写管线：读原文 → 注释 409 引流 raw 面 → 改键 → 原子写）；
   - `POST /settings/external-agents/probe`：按条目探测。cli = 跑 `<command> --version` 解析版本；acp = 只做
-    `initialize` 握手（协议版本/能力/authMethods），**不开 session、不跑 prompt**（被动健康检查纪律）。
-    返回状态闭集：`ok | not_installed | handshake_failed | auth_required | error` + detail——设置页「测试」钮
-    与 loginHint 配套。
+    `initialize` 握手，**不开 session、不跑 prompt**（被动健康检查纪律）。实判状态闭集
+    `ok | not_installed | handshake_failed | error` + detail（登录态不预判——运行时报错 + loginHint 呈现；
+    `auth_required` 枚举保留，仅 acp 显式 authRequired 标志才返回）。设置页「测试」钮与 loginHint 配套。
 
 ## 8. 模型侧可见性（前缀缓存纪律内）
 
@@ -300,16 +315,17 @@ spawn 工具 description **装配期追加已启用 id 清单**（如 `Configure
 
 ## 9. v1 边界清单（冻结）
 
-1. 配置只落全局档；
-2. `external+resume`、`external+agent_id` 一律 INVALID_ARG（五面同律；teammate 面的 agent_id 框定本可省）；
+1. 配置只落全局档；带 `preset` 条目 id 恒等 preset id（每预置至多一条，写面校验；多账号走 Custom 条目）；
+2. `external+resume` 一律 INVALID_ARG（五面同律）；`external+agent_id` 合法（框定拼简报首行，§4.6）；
 3. spawn / dispatch_task / schedule_task 到点派发 / graph 节点 / create_agent_teammate 五面 v1 全支持
    external；外部成员为收窄形态（§4.5：每任务独立进程、无收件箱、不参与成员互发消息、会话续跑 v2）；
-4. taskboard `ExternalCliExecutor` 行为不动（仅抽 shellQuote/dialect 公共单点，既有测试作回归锚；收编另批）；
-5. ssh:// root 一律 NOT_SUPPORTED；
-6. ACP 审批一律 deny + 注记；
-7. tokens 诚实记账（无 usage = 0）；
-8. 模型入口仅上述四面工具面，UI 不旁路直发；
-9. Windows 经 Git Bash shell 决议 + taskkill 树收割（既有 killBackground 承载）。
+4. ACP 审批 per 条目 `approval`（缺省 ask 路由主对话审批卡，§5.4）；CLI 面权限归各家自身 flag；
+5. 并发帽缺省 10，`SUNSHINEX_EXTERNAL_CONCURRENT` 可调；
+6. taskboard `ExternalCliExecutor` 行为不动（仅抽 shellQuote/dialect 公共单点，既有测试作回归锚；收编另批）；
+7. ssh:// root 一律 NOT_SUPPORTED；
+8. tokens 诚实记账（无 usage = 0）；
+9. 模型入口仅上述五面工具面，UI 不旁路直发；
+10. Windows 经 Git Bash shell 决议 + taskkill 树收割（既有 killBackground 承载）。
 
 ## 10. 测试与验收
 
