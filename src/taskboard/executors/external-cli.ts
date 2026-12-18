@@ -1,13 +1,15 @@
 /** ExternalCliExecutor(spec §5 P2 external-cli 执行体):外部 CLI 子进程适配——经
  *  sandbox.execBackground 分层拉起 `<command> -p <spec> --output-format stream-json`,
- *  stream-json 行缓冲翻译为 SessionEvent(assistant 文本段→token、tool_use→tool-call、
- *  tool_result→tool-result,统一打 subagent 标)、result 行收结论与 usage、deadline 到点
- *  killBackground 强杀、CLI 拉起失败降级 unavailable。黑盒韧性:解析失败行/未知行忽略,
- *  tool_result 与 tool_use 的 callId 配对按发序 FIFO 尽力而为(外部 CLI 输出非契约面)。
+ *  stream-json 行缓冲后交 harness/external-agents/dialects 公共翻译单点(translateClaudeLine:
+ *  assistant 文本段→token、tool_use→tool-call、tool_result→tool-result FIFO 配对、result 行收
+ *  结论与 usage,统一打 subagent 标)逐事件 emit,deadline 到点 killBackground 强杀、CLI 拉起
+ *  失败降级 unavailable。行级翻译语义与黑盒韧性(坏行忽略/FIFO 尽力配对)随公共单点,本文件
+ *  只保留缓冲、发射与进程生命周期机制。
  *  分层口径:board 只依赖 ExternalExecutorLike 最小接口(本文件产),真装配在 harness/index.ts;
- *  本文件只依赖 sandbox/tasks/types/executor 接口,零 board 反向引用(无环)。 */
+ *  本文件只依赖 sandbox/tasks/types/executor 接口与 dialects 纯函数,零 board 反向引用(无环)。 */
 import { shellQuote } from '../../shellquote';
 import type { SessionEvent, ToolBackend } from '../../types';
+import { createDialectState, translateClaudeLine } from '../../harness/external-agents/dialects';
 import type { TaskRegistry } from '../../harness/tasks';
 import type { Executor } from '../executor';
 import type { Inbox } from '../inbox';
@@ -34,10 +36,6 @@ const DEFAULT_DEADLINE_MS = 30 * 60 * 1000;
  *  拉起 N 个 claude 进程(无界失控);内部信号量限 2,排队者 await 挂起,排队等待计入 deadline
  *  (deadline 竞速的定时器基线在获得槽位后才取,排队超预算自然短促失败) */
 export const MAX_EXTERNAL_CONCURRENT = 2;
-
-function isObj(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
 
 export class ExternalCliExecutor implements ExternalExecutorLike, Executor {
   private readonly deps: ExternalCliExecutorDeps;
@@ -147,53 +145,13 @@ export class ExternalCliExecutor implements ExternalExecutorLike, Executor {
     };
     // 登账本:external 任务在 executor 内部自持(board external 分支 finishExecution 不带 ledgerId)
     const ledgerTask = this.deps.registry.submit({ kind: 'exec', label: subagent });
-    let conclusion: string | undefined;
-    let tokensSoFar = 0;
-    let toolCallSeq = 0;
-    const pendingCallIds: string[] = [];
+    // 行翻译跨行状态外置 dialects 公共单点(callId 序号/FIFO 配对/结论/tokens),本文件自持引用
+    const st = createDialectState();
     let buffer = '';
     const handleLine = (line: string): void => {
       const trimmed = line.trim();
       if (trimmed.length === 0) return;
-      let obj: unknown;
-      try {
-        obj = JSON.parse(trimmed);
-      } catch {
-        return; // 解析失败行忽略(黑盒韧性)
-      }
-      if (!isObj(obj)) return;
-      if (obj.type === 'assistant' && isObj(obj.message)) {
-        const content = obj.message.content;
-        if (!Array.isArray(content)) return;
-        for (const block of content) {
-          if (!isObj(block)) continue;
-          if (block.type === 'text' && typeof block.text === 'string') {
-            emit({ type: 'token', text: block.text, payload: { subagent }, ts: Date.now() });
-          } else if (block.type === 'tool_use' && typeof block.name === 'string') {
-            toolCallSeq += 1;
-            const callId = `ext-${toolCallSeq}`;
-            pendingCallIds.push(callId);
-            emit({ type: 'tool-call', text: block.name, payload: { input: block.input, callId, subagent }, ts: Date.now() });
-          }
-        }
-        return;
-      }
-      if (obj.type === 'user' && isObj(obj.message)) {
-        const content = obj.message.content;
-        if (!Array.isArray(content)) return;
-        if (!content.some((b) => isObj(b) && b.type === 'tool_result')) return;
-        const callId = pendingCallIds.shift();
-        if (callId === undefined) return; // 无配对 tool_use 的结果行丢弃(FIFO 尽力配对,黑盒降级容忍)
-        emit({ type: 'tool-result', text: JSON.stringify(content).slice(0, 200), payload: { ok: true, callId, subagent }, ts: Date.now() });
-        return;
-      }
-      if (obj.type === 'result') {
-        if (typeof obj.result === 'string') conclusion = obj.result;
-        const usage = isObj(obj.usage) ? obj.usage : {};
-        tokensSoFar = (typeof usage.output_tokens === 'number' ? usage.output_tokens : 0)
-          + (typeof usage.input_tokens === 'number' ? usage.input_tokens : 0);
-      }
-      // 其他行类型忽略(system/ping 等)
+      for (const e of translateClaudeLine(trimmed, st, subagent, Date.now())) emit(e);
     };
     const onData = (chunk: string): void => {
       buffer += chunk;
@@ -256,10 +214,10 @@ export class ExternalCliExecutor implements ExternalExecutorLike, Executor {
     this.stops.delete(task.id);
     if (outcome === 'timeout') {
       this.deps.sandbox.killBackground?.(pid); // 进程树收割(sandbox 单点);迟到的 onExit 幂等无害
-      return this.settle(ledgerTask.id, { ok: false, reply: 'external executor timed out', tokens: tokensSoFar });
+      return this.settle(ledgerTask.id, { ok: false, reply: 'external executor timed out', tokens: st.tokens });
     }
-    const finished = exitCode === 0 && conclusion !== undefined;
-    return this.settle(ledgerTask.id, { ok: finished, reply: conclusion ?? '(no conclusion)', tokens: tokensSoFar });
+    const finished = exitCode === 0 && st.conclusion !== undefined;
+    return this.settle(ledgerTask.id, { ok: finished, reply: st.conclusion ?? '(no conclusion)', tokens: st.tokens });
   }
 
   /** 台账收口 + 终值单点:ok → done 带 conclusion marker(与 board P1 路径口径对称);fail → failed */
