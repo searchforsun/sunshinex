@@ -74,6 +74,12 @@ export interface ProjectSelectConn {
 /** 默认锚判定单点(basename 'default'/'sunshinex-default*' 同义;use-welcome-workspaces 同规则) */
 const isDefaultName = (nm: string): boolean => nm === 'default' || nm.startsWith('sunshinex-default');
 
+/** 默认锚行判定单点(注册表行面:root ?? slug 末段配 isDefaultName 同规则——SettingsShell 'default'
+ *  哨兵解析等消费面共用;别名 name 可缺/可为用户自起别名,不参与判定) */
+export function isDefaultWorkspaceRow(r: { root?: string; slug?: string }): boolean {
+  return isDefaultName(pathBasename(r.root ?? r.slug ?? ''));
+}
+
 /** 行显示名公共单点(组件内行渲染/筛选 + 消费方选中条回显共用, 「回显也要显示
  *  定义的项目别名」):默认锚=「默认工作区」;其余别名优先回 basename。r.slug 可缺(消费方合成行)。 */
 export function projectRowLabel(r: { root?: string; slug?: string; name?: string }, t: (en: string, zh: string) => string): string {

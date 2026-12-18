@@ -36,6 +36,7 @@ import { StoragePane } from './StoragePane';
 import { RemoteHostsPane } from './RemoteHostsPane';
 import type { RemoteHostsPaneConn } from './RemoteHostsPane';
 import type { SettingsScope } from './components';
+import { isDefaultWorkspaceRow } from '../project-picker/ProjectSelect';
 import type { WorkspaceRow } from '../connection';
 import type { CacheClearResp, CacheStatusResp } from '../connection-types';
 import { useConfigChanged } from '../use-config-changed';
@@ -230,22 +231,34 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
    *  项目 root('' = 全局;缺省=当前打开项目 root——root='' 时缺省全局)。root 维持快照语义
    *  (打开设置时的活动工作区,只读不改——仅作缺省目标与兜底) */
   const [targetRoot, setTargetRoot] = useState<string>(root);
+  /** 快照 root 的哨兵解析态(非资源页/表单页 root 源:它们不随工具条下拉,但同样不能
+   *  吃字面哨兵 'default'——同由下方锚解析换发) */
+  const [snapshotRoot, setSnapshotRoot] = useState<string>(root);
   useEffect(() => {
     if (root === '') setTargetRoot(''); // root 快照变化兜底(理论不发生——防御面)
   }, [root]);
-  /** 默认锚解析(远程配置面选择器 v2 后本壳仅存此职责):'default' 是欢迎页默认工作区
-   *  的字面哨兵(锚点未解析前),真身=注册表里 sunshinex-default 锚点行——映射换发真 root;
-   *  注册表拉取失败保留哨兵(下拉自拉注册表,不阻塞设置态) */
+  /** 默认锚解析(远程配置面选择器 v2 后本壳仅存此职责):'default' 是欢迎页默认工作区的
+   *  字面哨兵(锚点未解析前;默认工作区会话的 openRoot 即字面 'default'),真身=注册表里默认
+   *  锚行(root/slug 末段 default|sunshinex-default*,isDefaultWorkspaceRow 判定单点——别名 name
+   *  可缺/可改,不作判据)。映射换发真 root(用户已手选其他目标时不覆盖);解析在途/失败不把
+   *  哨兵外泄给 pane(哨兵当 root 发端点会被 400 拒,2026-12-18 用户报障),失败回落全局
+   *  ('' 安全面,不阻塞设置态) */
   useEffect(() => {
     if (root !== 'default') return;
     let alive = true;
+    const settle = (real: string): void => {
+      setSnapshotRoot(real);
+      setTargetRoot((cur) => (cur === 'default' ? real : cur));
+    };
     conn.workspaces().then(
       (rows) => {
         if (!alive) return;
-        const anchor = (rows as WorkspaceRow[]).find((w) => (w.name ?? '').startsWith('sunshinex-default'));
-        if (anchor !== undefined && anchor.root !== undefined && anchor.root !== '') setTargetRoot((cur) => (cur === 'default' ? anchor.root! : cur));
+        const anchor = (rows as WorkspaceRow[]).find(isDefaultWorkspaceRow);
+        settle(anchor !== undefined && anchor.root !== undefined && anchor.root !== '' ? anchor.root : '');
       },
-      () => undefined,
+      () => {
+        if (alive) settle('');
+      },
     );
     return () => {
       alive = false;
@@ -277,10 +290,16 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
    *  推导)+ scopeOptions(注册项目清单)+ onScopeChange(targetRoot 字符串)——pane 读写逻辑
    *  零改动;四 SettingsForm 简单页与权限/高级两页维持快照 root(非资源页,不随下拉) */
   const renderPane = (): JSX.Element => {
+    // 哨兵在途(2026-12-18 用户报障「每次进入提示词页都报 root must be an absolute workspace
+    // path: default,选一次下拉才正常」根因):锚未解析前 targetRoot 仍是字面 'default',直接
+    // 下发给 pane 会被端点 400 拒——等 workspaces 落定换真 root(或失败回落 '')再渲 pane
+    if (targetRoot === 'default') {
+      return <p className="home-loading">{t('Loading…', '加载中…')}</p>;
+    }
     const formDef = SETTINGS_PANES.find((p) => p.id === activePane);
     if (formDef !== undefined)
       return (
-        <SettingsForm key={formDef.id} conn={conn} root={root} pane={formDef} scope={scope} refreshTick={refreshTick.settings} onLanguageChanged={() => setLangTick((v) => v + 1)} />
+        <SettingsForm key={formDef.id} conn={conn} root={snapshotRoot} pane={formDef} scope={scope} refreshTick={refreshTick.settings} onLanguageChanged={() => setLangTick((v) => v + 1)} />
       );
     switch (activePane) {
       case 'providers':
@@ -319,15 +338,15 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         // 两态经 onScopeChange 同步本壳
         return <SkillsPane key="skills" conn={conn} scopeConn={conn} title={t('Skills', '技能')} onScopeChange={onTargetChange} refreshTick={refreshTick.skills} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('skills') : undefined} />;
       case 'permissions':
-        return <PermissionsPane key="permissions" conn={conn} root={root} title={t('Permissions', '权限')} scope={scope} refreshTick={refreshTick.permissions} />;
+        return <PermissionsPane key="permissions" conn={conn} root={snapshotRoot} title={t('Permissions', '权限')} scope={scope} refreshTick={refreshTick.permissions} />;
       case 'shortcuts':
         // 快捷键说明页(纯静态文档面,无连接面/读写)
         return <ShortcutsPane key="shortcuts" />;
       case 'storage':
         // 存储页:归档保留天数+缓存清点/清理——快照 root(保留天数行随行 source 归桶)
-        return <StoragePane key="storage" conn={conn} root={root} />;
+        return <StoragePane key="storage" conn={conn} root={snapshotRoot} />;
       default:
-        return <RawPane key="raw" conn={conn} root={root} scope={scope} />;
+        return <RawPane key="raw" conn={conn} root={snapshotRoot} scope={scope} />;
     }
   };
 
