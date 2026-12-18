@@ -347,6 +347,28 @@ test('execBackground input：stdin 写入后收口，子进程回读投递内容
   assert.match(chunks.join(''), /got:hello-prompt/);
 });
 
+/**
+ * 外部 agent 条目 env 透传面（多账号/多端点隔离，CLAUDE_CONFIG_DIR 类）：env 合并式注入——
+ * 不吞宿主环境（node 命令本身经宿主 PATH 解析即隐证，注入变量显式断言）。
+ * 断言前提对 shell 中立（§14）：node -e 读环境变量（JS 串无 $/反引号，跨 shell 面语义一致）。
+ */
+test('execBackground env：条目 env 合并注入，子进程可见注入变量', async () => {
+  const sb = new ProcessSandbox();
+  const chunks: string[] = [];
+  let exitCode = -1;
+  let exited: (() => void) | undefined;
+  const done = new Promise<void>((r) => { exited = r; });
+  const r = await sb.execBackground(`node -e "console.log('V='+process.env.__SUNX_TEST_ENV)"`, {
+    env: { __SUNX_TEST_ENV: 'x' },
+    onData: (d) => chunks.push(d),
+    onExit: (code) => { exitCode = code; exited?.(); },
+  });
+  assert.ok(r.ok, `提交应成功，实际 ${r.ok ? '' : r.error.code}`);
+  await done;
+  assert.equal(exitCode, 0);
+  assert.match(chunks.join(''), /V=x/, '注入变量子进程可见');
+});
+
 test('execInteractive：常开 stdin 双向——写入一行读回显，随后收割不留孤儿', async () => {
   const sb = new ProcessSandbox();
   let pid = 0;

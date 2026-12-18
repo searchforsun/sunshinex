@@ -19,6 +19,7 @@ class FakeSandbox {
   cmds: string[] = [];
   inputs: Array<string | undefined> = [];
   cwds: Array<string | undefined> = [];
+  envs: Array<Record<string, string> | undefined> = [];
   killed: number[] = [];
   throwOnSpawn: Error | undefined;
   failMsgOnSpawn: string | undefined;
@@ -32,10 +33,11 @@ class FakeSandbox {
   private procs = new Map<number, { onExit: (code: number) => void }>();
   onData: (chunk: string) => void = () => {};
   onExit: (code: number) => void = () => {};
-  async execBackground(cmd: string, opts?: { cwd?: string; onData?: (chunk: string) => void; onExit?: (code: number) => void; input?: string }): Promise<Result<{ pid: number }>> {
+  async execBackground(cmd: string, opts?: { cwd?: string; onData?: (chunk: string) => void; onExit?: (code: number) => void; input?: string; env?: Record<string, string> }): Promise<Result<{ pid: number }>> {
     this.cmds.push(cmd);
     this.inputs.push(opts?.input);
     this.cwds.push(opts?.cwd);
+    this.envs.push(opts?.env);
     this.spawnedCount += 1;
     if (this.throwOnSpawn !== undefined) throw this.throwOnSpawn;
     if (this.failMsgOnSpawn !== undefined) return { ok: false, error: { code: 'EXEC', message: this.failMsgOnSpawn } };
@@ -293,6 +295,26 @@ test('promptFile 占位:写 <dataDir>/tmp/external-<taskId>.md,run 收束删除;
   assert.ok(r2.ok, `兜底 run 应走 exit 收口:${r2.ok ? '' : r2.error.message}`);
   assert.deepEqual(r2.value, { reply: 'done2', tokens: 0 });
   assert.ok(!fs.existsSync(m2![1]!), '兜底路径同样收束删除');
+});
+
+test('spec.env 透传:execBackground env=条目 env(多账号隔离);缺席零 env 键', async () => {
+  const envSpec: ExternalAgentSpec = { ...TEXT_SPEC, env: { CLAUDE_CONFIG_DIR: '/cfg/work' } };
+  const { runner, sb } = makeRunner([envSpec]);
+  const p = runner.run({ id: 'opencode', label: 'L', prompt: 'p', deadlineAt: Date.now() + 10_000 });
+  await flush();
+  assert.deepEqual(sb.envs[0], { CLAUDE_CONFIG_DIR: '/cfg/work' }, 'env 原样透传(~/$ENV: 展开归 Task 2 解析面,此处不重复)');
+  sb.onData('ok');
+  sb.exitPid(123, 0);
+  const r = await p;
+  assert.ok(r.ok, `run 应成功:${r.ok ? '' : r.error.message}`);
+  // 缺席:不传 env 键(假件捕获 undefined)
+  const { runner: runner2, sb: sb2 } = makeRunner([TEXT_SPEC]);
+  const p2 = runner2.run({ id: 'opencode', label: 'L', prompt: 'p', deadlineAt: Date.now() + 10_000 });
+  await flush();
+  assert.equal(sb2.envs[0], undefined, 'env 缺席零 env 键');
+  sb2.onData('ok');
+  sb2.exitPid(123, 0);
+  assert.ok((await p2).ok);
 });
 
 test('externalConcurrentEnv:缺省 10;数字串解析;非数字/≤0 归 10', () => {
