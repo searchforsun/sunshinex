@@ -474,9 +474,13 @@ export function SessionRow(props: {
         }}
         onMouseLeave={hoverDelayClose}
       >
-        {props.label}
-        {/* 行副段(一主一副;two-part-sub=12px 暗色,与 pill 副段/项目行 proj-own 同语言) */}
-        {props.labelSub !== undefined && props.labelSub !== '' && <span className="two-part-sub">{props.labelSub}</span>}
+        {/* 悬停滚动走内层 transform(2026-12-18 用户实测「hover 左右抖动、变卡」):text-indent 是布局属性
+            每帧触发行内重排,列表长时卡顿抖帧;内层块位移走合成器,父层 overflow 裁剪不变 */}
+        <span className="session-summary-inner">
+          {props.label}
+          {/* 行副段(一主一副;two-part-sub=12px 暗色,与 pill 副段/项目行 proj-own 同语言) */}
+          {props.labelSub !== undefined && props.labelSub !== '' && <span className="two-part-sub">{props.labelSub}</span>}
+        </span>
       </span>
       {infoCards && hover !== null && (
         <SessionHoverCard

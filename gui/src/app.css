@@ -3146,8 +3146,9 @@ input.sx-setting-input { width: 100%; }
 .sx-ws-name[data-cut], .sx-session-row .session-summary[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }
 /* 悬停延迟滚动(2026-12-17 用户裁定「截断的会话标题鼠标放置超过一定时间,自动向左滚动显示剩下内容」):
    常态保持右缘渐隐的隐现效果;停留 0.6s 后负 text-indent 滑到溢出末端露出全文,移开即归位 */
-.sx-session-row .session-summary[data-cut] { transition: text-indent 0.18s var(--ease-enter); text-indent: 0; }
-.sx-session-row .session-summary[data-cut]:hover { text-indent: calc(-1 * var(--cut-overflow, 0px)); transition: text-indent 1.4s linear 0.6s; }
+.sx-session-row .session-summary-inner { display: block; white-space: nowrap; }
+.sx-session-row .session-summary[data-cut] .session-summary-inner { transition: transform 0.18s var(--ease-enter); transform: translateX(0); }
+.sx-session-row .session-summary[data-cut]:hover .session-summary-inner { transform: translateX(calc(-1 * var(--cut-overflow, 0px))); transition: transform 1.4s linear 0.6s; }
 
 /* 2026-10-21 归档面:徽标/确认钮/侧栏归档区(两行式行+hover 动作) */
 
