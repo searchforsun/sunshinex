@@ -4,8 +4,8 @@
  * 组件面 verbatim 承接。文件行开标签经 openTab 回调断言,不再经 App 标签条)
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { DirectoryTab } from './DirectoryTab';
+import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
+import { DirectoryTab, TREE_POLL_MS } from './DirectoryTab';
 import { notifyGitChanged } from '../pages/chat/use-live-changes';
 import type { Connection, TreeResp } from '../connection';
 // 语言由 test-setup 钉 en(断言面以 en 书写)
@@ -209,6 +209,44 @@ describe('DirectoryTab(左菜单 dirview 承载的目录树;原 G8b 目录标签
     expect(screen.getByRole('button', { name: 'newfile.ts' })).toBeDefined(); // 根层新内容原位呈现
     expect(screen.getByRole('button', { name: 'dirA' })).toBeDefined(); // 展开态保留(不折叠)
     expect(screen.getByRole('button', { name: 'fileA.ts' })).toBeDefined(); // 已载子层同批刷新
+  });
+
+  it('已载层 3s 轮询:非 git 工作区删除/新增自动入树(/changes 信号缺场也刷新)', async () => {
+    const { conn, treeCalls } = stubConn();
+    conn.treeByPath = {
+      '': { entries: [{ name: 'agent-workspace', kind: 'dir' }] },
+      'agent-workspace': { entries: [{ name: 'defect-1.md', kind: 'file' }, { name: 'keep.json', kind: 'file' }] },
+    };
+    // 捕获 DirectoryTab 的 3s 轮询回调:真实定时器保留(不扰 waitFor),测试手动触发一拍
+    let poll: (() => void) | undefined;
+    const origSetInterval = window.setInterval.bind(window) as (fn: TimerHandler, ms?: number) => number;
+    const capture = ((fn: TimerHandler, ms?: number): number => {
+      if (ms === TREE_POLL_MS) poll = fn as () => void;
+      return origSetInterval(fn, ms);
+    }) as unknown as typeof window.setInterval;
+    const spy = vi.spyOn(window, 'setInterval').mockImplementation(capture);
+    try {
+      mountTab(conn, 's1', []);
+      await waitFor(() => expect(treeCalls).toEqual([['s1', '']]));
+      click('agent-workspace');
+      await waitFor(() => expect(treeCalls).toEqual([['s1', ''], ['s1', 'agent-workspace']]));
+      expect(screen.getByRole('button', { name: 'defect-1.md' })).toBeDefined();
+      // 非 git 工作区(changes 分支空→信号恒 null):删除一个文件、新增一个文件
+      conn.treeByPath[''] = { entries: [{ name: 'agent-workspace', kind: 'dir' }, { name: 'root-new.txt', kind: 'file' }] };
+      conn.treeByPath['agent-workspace'] = { entries: [{ name: 'keep.json', kind: 'file' }] };
+      expect(poll).toBeDefined();
+      await act(async () => {
+        poll!();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'defect-1.md' })).toBeNull());
+      expect(screen.getByRole('button', { name: 'keep.json' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'root-new.txt' })).toBeDefined();
+      expect(treeCalls.filter(([, p]) => p === 'agent-workspace')).toHaveLength(2);
+      expect(conn.changesCalls).toBe(1); // 全程只有挂载首拉:刷新来自轮询而非 /changes
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('静默重拉失败:保旧树且回滚信号基线,同信号下一拍可重试成功', async () => {
