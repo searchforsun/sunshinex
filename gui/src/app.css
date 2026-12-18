@@ -1262,7 +1262,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   padding: 5px 8px; border-radius: var(--radius-sm);
   border: none; background: transparent; color: var(--fg);
   font-size: calc(14px * var(--fz)); cursor: pointer; text-align: left;
-}.file-palette-row.active, .file-palette-row:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.file-palette-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+}.file-palette-row.active { background: color-mix(in srgb, var(--fg) 8%, transparent); }.file-palette-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 /* G14.124 目录后缀(右侧灰):与技能行/变动列表同构 */.file-palette-dir { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); } /* G14.135 目录后缀紧跟文件名(不甩最右) */.file-palette-empty { padding: 6px 8px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
 
 /* agents-teams P1 Task 4:$/# 引用面板(浮层几何/行配方镜像 .file-palette;双组单游标,组头小字) */
@@ -1280,7 +1280,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   padding: 5px 8px; border-radius: var(--radius-sm);
   border: none; background: transparent; color: var(--fg);
   font-size: calc(14px * var(--fz)); cursor: pointer; text-align: left;
-}.ref-palette-row.active, .ref-palette-row:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.ref-palette-name { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}.ref-palette-row.active { background: color-mix(in srgb, var(--fg) 8%, transparent); }.ref-palette-name { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 2026-12-09 用户裁定「# $ 变图标前缀」:sym 槽=14px 图标容器(机器人=子智能体/成员 accent、
    团队/任务=warn),色别沿用同源变量(--accent/--warn,不新增硬编码色);dim id 后缀退役(不感知 id) */
 .ref-palette-sym { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; }
@@ -5687,7 +5687,6 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-expose-scan, .sx-expose-channels { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; min-width: 0; }
 .sx-expose-scan { display: flex; flex-direction: column; gap: 12px; overflow: hidden; } /* 内容面设计上恒在卡内——横纵滚条都不出现(反馈轮 2026-11-30) */
 .sx-expose-scan .sx-editor-modal-fields { display: flex; flex-direction: column; gap: 10px; }
-.sx-expose-scan .sx-editor-modal-actions { margin-top: auto; } /* 动作簇钉底(开关钮不随内容高漂移) */
 /* 运行态 C 端三段(反馈轮 2026-11-30 参考稿):状态卡在上/辅助行/二维码居中,原始链接不上屏 */
 .sx-expose-status-card { border: 1px solid var(--border); background: var(--surface-elevated); border-radius: var(--radius-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
 .sx-expose-status-row { display: flex; align-items: center; gap: 10px; } /* 名称/状态点/停止钮间距放宽 */
@@ -5706,6 +5705,8 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* C 端状态面(反馈轮 2026-11-30):失败/loading 大图标居中一体,不设底部按钮分区域 */
 .sx-expose-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 12px; text-align: center; min-height: 0; padding: 8px 0; }
+.sx-expose-enable-btn { min-height: 32px; padding: 5px 16px; font-size: calc(14px * var(--fz)); border-radius: var(--radius-md); background: var(--fg); color: var(--fg-on-solid); border: none; cursor: pointer; }
+.sx-expose-enable-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
 .sx-expose-center > svg { color: var(--fg-icon); flex: none; }
 .sx-expose-center-title { margin: 0; font-size: calc(15px * var(--fz)); font-weight: 600; color: var(--fg); }
 .sx-expose-center-detail { margin: -6px 0 0; font-size: calc(12px * var(--fz)); color: var(--fg-tertiary); overflow-wrap: anywhere; }

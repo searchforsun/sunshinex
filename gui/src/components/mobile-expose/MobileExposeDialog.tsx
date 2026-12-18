@@ -166,6 +166,13 @@ export function MobileExposeDialog(props: {
                   </button>
                 </div>
               )}
+              {state.status === 'off' && (
+                <div className="sx-expose-center">
+                  <button type="button" className="sx-expose-enable-btn" onClick={onEnable}>
+                    {t('Enable remote access', '开启远程访问')}
+                  </button>
+                </div>
+              )}
               {state.status === 'running' && link === undefined && (
                 <p className="sx-agent-desc" role="status">
                   {t('Waiting for the tunnel address…', '等待隧道地址…')}
@@ -224,13 +231,6 @@ export function MobileExposeDialog(props: {
                 </div>
               )}
             </div>
-            {state.status === 'off' && (
-              <div className="sx-card-actions sx-editor-modal-actions">
-                <button type="button" className="primary" onClick={onEnable}>
-                  {t('Enable remote access', '开启远程访问')}
-                </button>
-              </div>
-            )}
             {/* 自定义域名入口：按钮右侧外侧启用/禁用开关（二次确认,
                 切完刷新连接）；绿色主机名徽标退役（开关位即状态） */}
             {onSaveCustomHost !== undefined && (

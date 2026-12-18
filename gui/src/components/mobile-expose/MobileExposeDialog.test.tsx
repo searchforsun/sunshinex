@@ -73,12 +73,15 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     expect(container.textContent).toBe('');
   });
 
-  /** ② off 态：说明文案+「开启远程访问」钮，点击回调 onEnable */
-  it('shows the enable button in off state and calls onEnable on click', () => {
+  /** ② off 态：说明文案+「开启远程访问」钮居中显示（内容面中心，非底部动作栏），点击回调 onEnable */
+  it('shows the enable button in off state, centered in the content area, and calls onEnable on click', () => {
     const p = makeProps({ status: 'off' });
     render(<MobileExposeDialog {...p} />);
     expect(screen.getByRole('dialog')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: bi('Enable remote access', '开启远程访问') }));
+    const enable = screen.getByRole('button', { name: bi('Enable remote access', '开启远程访问') });
+    expect(enable.closest('.sx-expose-center')).not.toBeNull();
+    expect(enable.closest('.sx-editor-modal-actions')).toBeNull();
+    fireEvent.click(enable);
     expect(p.onEnable).toHaveBeenCalledTimes(1);
     expect(p.onClose).not.toHaveBeenCalled();
   });

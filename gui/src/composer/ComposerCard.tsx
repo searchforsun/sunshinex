@@ -117,6 +117,9 @@ export function ComposerCard({
   highlight,
 }: ComposerCardProps): JSX.Element {
   const hlRef = useRef<HTMLDivElement | null>(null);
+  /** IME 组字期按下 Enter(palette 在场):按键本身先交输入法提交组字,compositionend 后补发一次
+   *  Enter 选中高亮项——否则首击只提交组字,须再按一次 Enter 才选中面板行。 */
+  const imeEnterPendingRef = useRef(false);
   // 自增高(「手动输入不长高只有粘贴才长」):rows 随换行数派生,软换行的长行不加
 
   // =rows 不变→过早出纵向滚动条;改为按内容实际高度自增(scrollHeight,封顶 240px 与 CSS max-height 同源)
@@ -299,7 +302,14 @@ export function ComposerCard({
           disabled={disabled}
           rows={rows}
           onChange={(e) => onChange(e.target.value)}
-          onKeyDown={onKeyDown}
+          onKeyDown={(e) => {
+            // 组字期 Chromium 可能报 key='Process',物理键位仍可由 code 识别
+            if ((e.key === 'Enter' || e.code === 'Enter') && !e.shiftKey && e.nativeEvent.isComposing) {
+              imeEnterPendingRef.current =
+                e.currentTarget.closest('.sx-composer')?.querySelector('.file-palette, .ref-palette, .cmd-palette, .sx-group-palette') !== null;
+            }
+            onKeyDown(e);
+          }}
           onBeforeInput={onBeforeInput}
           onPaste={handlePaste}
           onCompositionStart={(e) => {
@@ -311,10 +321,21 @@ export function ComposerCard({
             const start = compStartRef.current;
             if (start !== null) onCompositionRange?.({ start, end: start + e.data.length });
           }}
-          onCompositionEnd={() => {
+          onCompositionEnd={(e) => {
+            const pendingEnter = imeEnterPendingRef.current;
+            imeEnterPendingRef.current = false;
             compStartRef.current = null;
             onCompositionRange?.(null);
             onCompositionEndGuard?.();
+            if (pendingEnter) {
+              const el = e.currentTarget;
+              window.setTimeout(() => {
+                const root = el.closest('.sx-composer');
+                if (root === null || root.querySelector('.file-palette, .ref-palette, .cmd-palette, .sx-group-palette') === null) return;
+                el.focus();
+                el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+              }, 0);
+            }
           }}
           onSelect={onSelectGuard}
           onClick={() => onInputClick?.()}

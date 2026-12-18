@@ -2310,6 +2310,36 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
 });
 
 describe('@ 面板实体组(会话上下文)', () => {
+  it('IME 组字期 Enter 提交后自动选中高亮行(单次 Enter;无面板时组字 Enter 不误发送)', async () => {
+    setLanguage('en');
+    const conn = connOf([]);
+    const sessionSubmit = vi.fn(() => Promise.resolve());
+    (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
+    (conn as unknown as Record<string, unknown>).workspaceFiles = vi.fn(() => Promise.resolve({ files: [{ path: 'src/alpha.ts', mtime: 1 }] }));
+    render(<Chat conn={conn} sessionId="s1" root="/w" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '@al' } });
+    await screen.findByText('alpha.ts');
+    // 组字期首击 Enter:先交输入法提交组字,不当场选中
+    fireEvent.keyDown(ta, { key: 'Enter', isComposing: true });
+    expect(ta.value).toBe('@al');
+    // 组字提交完成(compositionend)→ 补发 Enter 选中当前高亮行
+    fireEvent.compositionEnd(ta);
+    await waitFor(() => expect(ta.value).toBe('@alpha.ts '));
+    // Chromium 组字期 key='Process' + code='Enter' 同判
+    fireEvent.change(ta, { target: { value: '@al' } });
+    await screen.findByText('alpha.ts');
+    fireEvent.keyDown(ta, { key: 'Process', code: 'Enter', isComposing: true });
+    fireEvent.compositionEnd(ta);
+    await waitFor(() => expect(ta.value).toBe('@alpha.ts '));
+    // 无面板时组字 Enter 提交后不得补发 Enter 触发发送
+    fireEvent.change(ta, { target: { value: '普通消息' } });
+    fireEvent.keyDown(ta, { key: 'Enter', isComposing: true });
+    fireEvent.compositionEnd(ta);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sessionSubmit).not.toHaveBeenCalled();
+  });
+
   it('输入 @ 展示会话实体行(项目分组)且位于文件组之前', async () => {
     setLanguage('en');
     const conn = connOf([]);
