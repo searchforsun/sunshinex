@@ -6,9 +6,9 @@ import { slashItemsFor, skillLeaf, type SkillRow } from '../pages/chat/use-comma
 import type { WelcomeComposerConn } from './welcome-conn';
 
 /** 欢迎页 / 命令面板数据簇（D62 批C， 自 WelcomeComposer 外提）：命令清单+技能
- *  清单（惰性拉取 5s 节流+项目切换强制重拉）+ 高亮/Esc 收起态 + 渲染期面板项派生。宿主只消费返回面。
- *  B-P1 命名空间（统一裁定）：与会话内 use-command-palette 同构——面板行显
- *  裸名叶 + 「空间名 · 描述」（slashItemsFor 单点），不再呈全名 `/superpowers:brainstorming`。 */
+ *  清单（惰性拉取；/ 面板每次打开强制现拉+项目切换强拉）+ 高亮/Esc 收起态 + 渲染期面板项派生。宿主只消费返回面。
+ *  与会话内 use-command-palette 同构——面板行显裸名叶 + 「插件 id · 描述」
+ *  （slashItemsFor 单点），不再呈全名 `/superpowers:brainstorming`。 */
 export function useWelcomeSlash(conn: WelcomeComposerConn, picked: string, goal: string, goalRef: RefObject<HTMLTextAreaElement | null>) {
   /** G14.213 欢迎页 / 命令面板(与会话内同构):命令清单+技能(skillsGroups,无会话依赖) */
   const [welcomeCmdData, setWelcomeCmdData] = useState<{ commands: string[]; descriptions: Record<string, string>; supported: string[] } | null>(null);
@@ -18,10 +18,10 @@ export function useWelcomeSlash(conn: WelcomeComposerConn, picked: string, goal:
   useEffect(() => {
     conn.commands().then(setWelcomeCmdData, () => setWelcomeCmdData(null));
   }, [conn]);
-  /** 在册命令/技能名注册（粘贴 `/cmd` 文本反解析成实体 chip 的判据；空间技能双形全名+叶同注册，
+  /** 在册命令/技能名注册（粘贴 `/cmd` 文本反解析成实体 chip 的判据；插件技能双形全名+叶同注册，
    *  与会话内 use-command-palette 同口径） */
   useEffect(() => {
-    setKnownSlashCommands(welcomeCmdData?.commands ?? [], welcomeSkills.flatMap((s) => (s.space !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
+    setKnownSlashCommands(welcomeCmdData?.commands ?? [], welcomeSkills.flatMap((s) => (s.pluginId !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
   }, [welcomeCmdData, welcomeSkills]);
   /** G14.213 技能清单惰性拉取:敲 `/`/点开 + 面板起手拉(挂载即拉会污染 G8c skillsGroupsCalls 计数)。
    *  主动触发即可拉最新清单,5s 节流防抖(时间戳闸替代单次布尔闸——
@@ -39,16 +39,16 @@ export function useWelcomeSlash(conn: WelcomeComposerConn, picked: string, goal:
       (r) => {
         if (pickedRef.current !== root) return;
         // 停用技能不进出牌候选(与会话内 use-command-palette 同口径; 补欢迎页同款);
-        // 插件空间随行(行派生「空间名 · 描述」与插入面全名,同 Chat 技能区投影)
+        // 插件 id 随行(行派生「插件 id · 描述」与插入面全名,同 Chat 技能区投影)
         const seen = new Set<string>();
         const out: SkillRow[] = [];
         for (const g of r.groups) {
-          const space = g.source === 'plugin' && g.project !== undefined ? g.project : undefined;
+          const pluginId = g.source === 'plugin' && g.project !== undefined ? g.project : undefined;
           for (const s of g.skills) {
             if (s.disabled === true) continue;
             if (seen.has(s.id)) continue;
             seen.add(s.id);
-            out.push({ id: s.id, desc: s.description ?? s.name ?? '', ...(space !== undefined ? { space } : {}) });
+            out.push({ id: s.id, desc: s.description ?? s.name ?? '', ...(pluginId !== undefined ? { pluginId } : {}) });
           }
         }
         setWelcomeSkills(out);
@@ -66,9 +66,17 @@ export function useWelcomeSlash(conn: WelcomeComposerConn, picked: string, goal:
     fetchWelcomeSkills(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked]);
+  /** / 面板每次由关到开现拉技能清单(绕过 5s 节流):「+ 能第一时间识别新装技能,/ 不能」根修——
+   *  运行/其他窗口新装的技能在首次敲 / 打开面板即见(与 + 面板每次挂载现拉同口径)。 */
+  const slashOpenRef = useRef(false);
+  useEffect(() => {
+    const open = slashTokenAt(goal, goalRef.current?.selectionStart ?? goal.length) !== null;
+    if (open && !slashOpenRef.current) fetchWelcomeSkills(true);
+    slashOpenRef.current = open;
+  }, [goal]);
   /** G14.213 欢迎页 / 面板项派生单点(渲染期与 keydown 两面共用):行首 /token → 命令+技能;行中 →
    *  仅技能池(与会话内同构);空数组=面板不开。技能行派生走 slashItemsFor
-   *  会话内单点（裸名叶+「空间名 · 描述」, 统一,自派生副本退役） */
+   *  会话内单点（裸名叶+「插件 id · 描述」, 统一,自派生副本退役） */
   const slashItemsAt = (text: string, caret: number): CmdItem[] => {
     const tok = slashTokenAt(text, caret);
     if (tok === null || `/${tok.query}` === (welcomeSlashDismissed ?? '\u0000')) return [];

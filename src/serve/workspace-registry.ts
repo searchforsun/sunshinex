@@ -8,7 +8,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { projectsRoot } from '../config/data-dir';
 import { userConfigDir } from '../config/env';
-import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './session-lifecycle';
 
 /** 隐藏 slug 清单读（机器级视图偏好，与 pins/seen 同语义——坏档不作致命）：缺档/坏档回空集 */
 export function readHiddenSlugs(): Set<string> {
@@ -47,7 +46,6 @@ export function registeredWorkspaceRoots(): string[] {
     } catch {
       // 历史工作区无档/坏档 → root undefined,不可 attach,不出列
     }
-    if (root === undefined && isDefaultWorkspaceSlug(ent.name)) root = defaultScratchRootPath(); // G14.96 默认锚点历史档降级,handleWorkspaces 同款
     if (root !== undefined) roots.push({ root, mtime: st.mtimeMs });
   }
   return roots.sort((a, b) => b.mtime - a.mtime).map((r) => r.root);

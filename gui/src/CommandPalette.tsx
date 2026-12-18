@@ -16,8 +16,8 @@ export interface CmdItem {
   ok: boolean;
   /** G14.213 命令=走命令通道;skill=纯文本语义(有参数已敲时 Enter 落普通发送,不 runCommand) */
   kind: 'cmd' | 'skill';
-  /** B-P1 命名空间：技能行的空间名（面板描述行已拼入；插入面据此落全名实体 id） */
-  space?: string;
+  /** 插件技能行所属插件 id（面板描述行已拼入；插入面据此落全名实体 id） */
+  pluginId?: string;
 }
 
 /** 内置命令描述双语表(「+ / 也要 i18n」):en/zh 双面都由 **GUI** 语言求值,

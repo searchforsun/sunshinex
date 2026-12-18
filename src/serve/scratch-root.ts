@@ -15,9 +15,9 @@ export function defaultScratchRootPath(): string {
   return path.join(os.tmpdir(), DEFAULT_SCRATCH_SLUG);
 }
 
-/** 默认锚点工作区判定单点（D90：入参取末段——'default' 字面量或含 sunshinex-default 锚点名） */
+/** 默认锚点工作区判定单点（入参取末段——'default' 字面量或标准锚点名 sunshinex-default） */
 export function isDefaultWorkspaceSlug(name: string): boolean {
-  return name === DEFAULT_ROOT_LITERAL || name.includes(DEFAULT_SCRATCH_SLUG);
+  return name === DEFAULT_ROOT_LITERAL || name === DEFAULT_SCRATCH_SLUG;
 }
 
 /** default 工作区锚定专用临时目录：<tmp>/sunshinex-default（缺场 mkdir recursive） */

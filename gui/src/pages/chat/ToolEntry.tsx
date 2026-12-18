@@ -148,7 +148,7 @@ export const ToolEntryView = memo(function ToolEntryView({
   const sunxSendId = sunxSendReceipt?.[2] ?? (typeof input.to === 'string' ? input.to : '');
   /** 收件人=主会话 leader:点击开智能体团队定位该队(「发送团队消息两模式都可点」——
    *  成员收件人开其转录页) */
-  const messageToLeader = messageTo === 'leader' || messageTo === 'lead'; // 旧档 to='lead' 显示归一 leader
+  const messageToLeader = messageTo === 'leader';
   const messageToLabel = messageToLeader ? 'leader' : messageTo;
   /** G14.172 等待行任务名(taskNameOf 单点解析)——用户裁决「等待任务显示任务名称,不要用 id」;保留 id 供链接定位。
    *  task_wait=后台账本;agent_team_task_wait=板任务——点击路由前缀分立 */

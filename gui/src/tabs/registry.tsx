@@ -487,7 +487,6 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
             onBack={() => {}}
             sinkRef={p.chatSinkRef}
             root={p.root}
-            freshView
             fixedTitle=""
             sideChat
             initialInsert={p.params.insert}

@@ -98,7 +98,7 @@ test('listSkills：plugin 来源经 opts 钉根（B-P1 共载）——plugin 组
       const pluginSharedDir = writeSkill(pluginA, 'shared', 'PluginShared');
       writeSkill(pluginA, 'plugin-a-only', 'PluginAOnly');
       writeSkill(pluginB, 'plugin-b-only', 'PluginBOnly');
-      const { entries } = listSkills(root, { pluginSkills: [{ dir: pluginA, space: 'pluga' }, { dir: pluginB, space: 'pluginb' }] });
+      const { entries } = listSkills(root, { pluginSkills: [{ dir: pluginA, pluginId: 'pluga' }, { dir: pluginB, pluginId: 'pluginb' }] });
       // B-P1 共载（spec §9.2）：插件段条目 id = `<空间>:<目录id>` 全名，跨空间同名不遮蔽各行在列
       assert.deepEqual(entries.map((e) => e.source), ['learned', 'plugin', 'plugin', 'plugin'], 'plugin 组恒排尾（learned 之后）');
       const sharedLearned = entries.find((e) => e.source === 'learned' && e.id === 'shared');
@@ -133,7 +133,7 @@ test('listSkills：组内同 id 就近去重（project 兼容根与 plugin 双�
       writeSkill(path.join(root, '.cursor', 'skills'), 'cursor-only', 'CursorOnly');
       writeSkill(pluginA, 'plug', 'PluginA');
       writeSkill(pluginB, 'plug', 'PluginB');
-      const { entries } = listSkills(root, { pluginSkills: [{ dir: pluginA, space: 'pluga' }, { dir: pluginB, space: 'pluginb' }] });
+      const { entries } = listSkills(root, { pluginSkills: [{ dir: pluginA, pluginId: 'pluga' }, { dir: pluginB, pluginId: 'pluginb' }] });
       assert.deepEqual(
         entries.map((e) => [e.source, e.id, e.name, e.shadowedBy ?? null]),
         [

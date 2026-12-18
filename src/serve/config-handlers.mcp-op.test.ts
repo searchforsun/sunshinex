@@ -241,8 +241,7 @@ test('agents op：enable/disable 落 frontmatter enabled 行（原位替换非�
     assert.equal(md.split('enabled:').length - 1, 1, 'enabled 行原位替换（恰一行）');
     assert.ok(md.includes('enabled: false'), 'disable 落 enabled:false');
 
-    // 缺失条目 → 409（catalog INVALID 写面拒写；写面只认标准两级——旧位置条目由清单/装载入口的
-    // migrateLegacyAgentsOnce 一次性迁移收口，写面不再认旧位）；
+    // 缺失条目 → 409（catalog INVALID 写面拒写；写面只认标准两级，旧位置条目不在寻址面）；
     // 终审修复波二裁：INVALID 无 hint（raw 编辑器修不了缺失条目）
     fs.mkdirSync(path.join(proj, 'agents', 'legacy1'), { recursive: true });
     fs.writeFileSync(path.join(proj, 'agents', 'legacy1', 'agent.md'), '---\nname: L1\n---\nold\n', 'utf8');
@@ -278,7 +277,7 @@ test('agents op delete：catalog 收口新家 rm -rf + 缺失幂等 200（旧位
     fs.writeFileSync(legacyOldFile, '---\nname: Old\n---\nold\n', 'utf8');
     r = await agentsPut({ op: 'delete', scope: 'project', root: proj, id: 'old' });
     assert.equal(r.status, 200, '旧位条目 delete → 幂等 200（写面只认标准两级）');
-    assert.equal(fs.existsSync(legacyOldFile), true, '旧位条目不被写面触碰（迁移属清单/装载入口一次性收口）');
+    assert.equal(fs.existsSync(legacyOldFile), true, '旧位条目不被写面触碰');
   });
 });
 

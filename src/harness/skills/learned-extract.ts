@@ -51,17 +51,6 @@ ${body}`)) return null;
   return { action: 'create', skill };
 }
 
-/** 兼容旧面（learned.test 消费）：envelope 文本 → 二态。三态语义下 create 才算产物，update/skip 归 null */
-export function parseLearnedEnvelope(out: string): { skill: RefinedSkill | null } | null {
-  const text = String(out ?? '').trim().replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/, '').trim();
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start < 0 || end <= start) return null;
-  const v = parseLearnedVerdict(text.slice(start, end + 1));
-  if (v === null || v.action !== 'create' || v.skill === undefined) return { skill: null };
-  return { skill: v.skill };
-}
-
 const MAX_ATTEMPTS = 3; // 首次 + 2 次带错误反馈重试；仍败即丢弃（宁缺勿滥）
 
 /**

@@ -23,7 +23,7 @@ describe('$ / # 软引用 token（spec 2026-11-04 §3.1）', () => {
     // 2026-11-05 用户二次裁定:行中 /word = skill 芯片照亮(视觉),「普通文本」仅指派发语义
     expect(splitMentionTokens('a /sk b').find((t) => t.text === '/sk')).toEqual({ text: '/sk', kind: 'skill' });
   });
-  it('B-P1 命名空间:/软引用词法放行冒号(全名 /sunshinex:bro 整枚 token,不截断成 /sunshinex)', () => {
+  it('插件技能全名:/软引用词法放行冒号(全名 /sunshinex:bro 整枚 token,不截断成 /sunshinex)', () => {
     // spec §9.2 双冒号词法锚:换回旧词法(不含 :)即红
     expect(splitMentionTokens('a /sunshinex:bro b').find((t) => t.text === '/sunshinex:bro')).toEqual({ text: '/sunshinex:bro', kind: 'skill' });
     expect(splitMentionTokens('/sunshinex:bro 帮我').find((t) => t.text === '/sunshinex:bro')).toEqual({ text: '/sunshinex:bro', kind: 'cmd' });

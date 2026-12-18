@@ -325,7 +325,7 @@ test('插件 skills 无冲突入清单可 resolve；未启用/平台不符不并
     writeHomePlugin(path.join(dir, 'home'), 'alien', { platforms: ['sunos'] }, 'alien-skill', 'AlienSkill');
     const list = loadSkills(root, opts);
     const ids = list.map((s) => s.id);
-    // B-P1 命名空间（spec §9.2）：插件技能 id 装载为 `<插件id>:<目录id>` 全名
+    // 插件技能 id 装载为 `<插件id>:<目录id>` 全名
     assert.ok(ids.includes('live:plug-skill'), '启用且平台可用插件的技能以全名 id 入清单');
     assert.equal(list.find((s) => s.id === 'live:plug-skill')?.sourceRoot, path.join(live, 'skills', 'plug-skill'), 'sourceRoot 指向插件内技能目录（伴随文件按此解析）');
     assert.ok(!ids.includes('off-skill') && !ids.includes('live:off-skill'), '未启用插件（defaultEnabled false 且无 settings 覆盖）技能不并入');
@@ -371,14 +371,14 @@ test('B-P1 同名共载：项目扁平与插件同名各自成行不遮蔽；裸
     // 全名直达插件行
     const full = facade.resolve('live:dup');
     assert.ok(full.ok);
-    if (full.ok) assert.ok(full.value.body.includes('PlugDup 正文'), '全名精确命中插件空间技能');
+    if (full.ok) assert.ok(full.value.body.includes('PlugDup 正文'), '全名精确命中插件技能');
   } finally {
     restorePluginEnv(prevData, prevUser, prevHome);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('B-P1 裸名多空间撞名 → INVALID_ARG 报错列出可选全名（ZCode 同款逃生指引）', () => {
+test('B-P1 裸名多插件撞名 → INVALID_ARG 报错列出可选全名（ZCode 同款逃生指引）', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-plugin-'));
   const prevData = process.env.SUNSHINEX_DATA_DIR;
   const prevUser = process.env.SUNSHINEX_USER_SKILLS_DIR;
@@ -394,7 +394,7 @@ test('B-P1 裸名多空间撞名 → INVALID_ARG 报错列出可选全名（ZCod
     // facade 在夹具落盘后构造（chain/spaceOf 构造期快照——先写后建，spec §9.2 共载语义可观测）
     const facade = createSkillsFacade(root, opts);
     const r = facade.resolve('dup');
-    assert.equal(r.ok, false, '多空间裸名撞名不静默放行');
+    assert.equal(r.ok, false, '多插件裸名撞名不静默放行');
     if (!r.ok) {
       assert.equal(r.error.code, 'INVALID_ARG');
       assert.ok(r.error.message.includes('live:dup') && r.error.message.includes('other:dup'), '报错列出全部可选全名');
@@ -408,7 +408,7 @@ test('B-P1 裸名多空间撞名 → INVALID_ARG 报错列出可选全名（ZCod
   }
 });
 
-test('B-P1 设置页空间分组：plugin 组一空间一组（project 槽=空间名），跨项目枚举尾随一份', () => {
+test('设置页插件分组：plugin 组一插件一组（project 槽=插件 id），跨项目枚举尾随一份', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-plugin-'));
   const prevData = process.env.SUNSHINEX_DATA_DIR;
   const prevUser = process.env.SUNSHINEX_USER_SKILLS_DIR;
@@ -423,11 +423,11 @@ test('B-P1 设置页空间分组：plugin 组一空间一组（project 槽=空�
     const grouped = loadSkillsGrouped(root, opts);
     const pluginGroups = grouped.filter((g) => g.source === 'plugin');
     assert.equal(pluginGroups.length, 1, '一空间一组');
-    assert.equal(pluginGroups[0].project, 'live', 'project 槽=空间名（GUI 组头直渲染）');
+    assert.equal(pluginGroups[0].project, 'live', 'project 槽=插件 id（GUI 组头直渲染）');
     assert.ok(pluginGroups[0].skills.some((s) => s.id === 'live:plug-skill'), '组内行携带全名 id');
     // 跨项目枚举：projects 根无域也尾随插件组
     const cross = loadCrossProjectSkillGroups(root, opts);
-    assert.ok(cross.some((g) => g.source === 'plugin' && g.project === 'live'), '跨项目枚举尾随插件空间组');
+    assert.ok(cross.some((g) => g.source === 'plugin' && g.project === 'live'), '跨项目枚举尾随插件组');
   } finally {
     restorePluginEnv(prevData, prevUser, prevHome);
     fs.rmSync(dir, { recursive: true, force: true });

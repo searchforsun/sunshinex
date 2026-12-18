@@ -481,14 +481,15 @@ export function parseJournalFile(file: string): ParsedJournal {
   return { events, lines, truncated };
 }
 
-/** todos 载荷三态归一（规格 D8）：旧档 {text, done} 布尔形态 → status（done:true→completed / false→pending），新载荷原样通过 */
+/** todos 载荷净化：仅收三态 status 条目（text 非字符串回落 ''；缺/非法 status 整条丢弃） */
 function normalizeTodoItems(raw: unknown[]): TodoItem[] {
-  return raw.map((it) => {
-    const o = (it ?? {}) as { text?: unknown; status?: unknown; done?: unknown };
-    const text = typeof o.text === 'string' ? o.text : '';
-    if (o.status === 'pending' || o.status === 'in_progress' || o.status === 'completed') return { text, status: o.status };
-    return { text, status: o.done === true ? 'completed' : 'pending' };
-  });
+  const out: TodoItem[] = [];
+  for (const it of raw) {
+    const o = (it ?? {}) as { text?: unknown; status?: unknown };
+    if (o.status !== 'pending' && o.status !== 'in_progress' && o.status !== 'completed') continue;
+    out.push({ text: typeof o.text === 'string' ? o.text : '', status: o.status });
+  }
+  return out;
 }
 
 /** ctx-snap 行面净化单点（行面字段不予信任——journal 既有口径）：任一字段形态不合法即整行视同不存在。

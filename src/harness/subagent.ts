@@ -1,5 +1,5 @@
 /** 子智能体执行单元（单一权威）：fork 组装（seedHistory = 主链快照 + 角色行/任务行，行号与 action 词汇对齐 graph 先例）→ 执行 → 终态一行回写。
- *  静态定义/落位/解析原语（ROLE_PRESETS/parseAgentFrontmatter/agentsDir/migrateLegacyAgentsOnce/listAgentDefs）
+ *  静态定义/落位/解析原语（ROLE_PRESETS/parseAgentFrontmatter/agentsDir/listAgentDefs）
  *  已下沉 agent-defs 叶（Q 环解：消除 catalog/agents↔harness/subagent 与 subagent↔reactor↔context/index 环），原路径再导出。
  *  前缀缓存纪律：定义装配期一次性加载 fail-fast、运行期零增删（同 skills/MCP 纪律）；文案恒英文单语（角色行/工具 description 直接进模型） */
 import * as fs from 'fs';
@@ -15,7 +15,6 @@ import {
   ROLE_PRESETS,
   parseAgentFrontmatter,
   agentsDir,
-  migrateLegacyAgentsOnce,
   listAgentDefs,
 } from './agent-defs';
 import { SafetyChain } from './security/chain';
@@ -80,15 +79,12 @@ export class AgentRegistry {
 
   /** 两级装载：全局 <globalDir>/agents/ → 新家 <root>/.sunshinex/agents/，后装遮蔽同 id（last-wins
    *  就近覆盖，与 loadMcpServers/skills 多级链同机制）——新家是目录注册制的归位终点（最高优先），
-   *  全局垫底。进面先跑 migrateLegacyAgentsOnce(projectRoot)：历史旧位置 <root>/agents/ 一次性自动
-   *  搬入新家（去兼容清理），同轮装载即见迁入条目；legacy 目录不在场 = 快路径
-   *  零开销，迁移完成后永不再触发（失败条目留原地 + 装载面不认旧位，零阻塞）。
+   *  全局垫底。
    *  两级路径一律取 catalog 落位单点（agentsDir），不手拼路径防漂移。
    *  缺省 globalDir=userConfigDir()（既有单参调用零破坏——全局目录不存在 = 空注册）。
    *  装配纪律不变：任一级畸形文件整次 loadAgents throw（fail-fast 语义零变）；enabled:false 条目
    *  装配期剔除（loadAgentsFrom 内，见该函数注释） */
   loadAgents(projectRoot: string, globalDir?: string): void {
-    migrateLegacyAgentsOnce(projectRoot);
     this.loadAgentsFrom(agentsDir('global', projectRoot, globalDir));
     this.loadAgentsFrom(agentsDir('project', projectRoot, globalDir));
   }
@@ -483,19 +479,15 @@ export class SubagentRunner {
    * spawnBackground 返回值承载、spawn 工具回执串尾追（fork 面缺省 undefined 零变化）。
    * opts.tier（sunx P1 Task 3，dispatch_task 消费）：覆盖合并进父预算（{...budget, tier}）——
    * 单次分派档位覆盖，不影响父链其余分派；预算缺省（未 attachParent）原样透传（NOT_SUPPORTED 路径零变化） */
-  spawnBackground(rawInput: SubagentSpawnInput, opts?: { tier?: ModelTier; context?: 'clean' | 'chain' }): { taskId: string; outputFilePath: string; wakeHint?: string; name: string } {
+  spawnBackground(rawInput: SubagentSpawnInput, opts?: { tier?: ModelTier; clean?: boolean }): { taskId: string; outputFilePath: string; wakeHint?: string; name: string } {
     const input = normalizeSpawnInput(rawInput);
     const ledger = this.deps.tasks;
     if (ledger === undefined) {
       throw new CodedToolError('NOT_SUPPORTED', 'background spawn requires a task registry (not wired in this assembly)');
     }
-    // context 通道（「执行者上下文纯净」）：'clean'=bare 种子+自有 fresh ctx+
-    // standard 身份面（dispatch fork 通道）；缺席/'chain'=旧形（主链快照+共享父面+同面稳定段+worker
-    // 覆写尾行）。**缺省不在此翻转**——普通 spawn 工具后台分支（GUI 子智能体主链快照体验）直走本
-    // 方法，clean 缺省收口在 forkDispatch（dispatch/schedule 两消费面）；非法值 fail-fast
-    if (opts?.context !== undefined && opts.context !== 'clean' && opts.context !== 'chain') {
-      throw new CodedToolError('INVALID_ARG', `Unknown context channel: ${String(opts.context)} (only 'clean' | 'chain')`);
-    }
+    // clean 通道（「执行者上下文纯净」）：bare 种子+自有 fresh ctx+standard 身份面；
+    // 缺席=主链快照+共享父面+同面稳定段+worker 覆写尾行（普通 spawn 工具后台分支直走本方法，
+    // dispatch 与 schedule 到点派发经 forkDispatch 恒走 clean）
     // 追加消息同步预检：resume 目标在提交任务前先过三态校验——在飞/未知名在工具
     // 回执面内联 fail-fast（模型当轮即可换键重试），不等到异步终态才从任务日志里发现；异步 runSubagent
     // 内的二次校验为幂等防御（提交与起跑间隙目标态不会 terminal→非 terminal，仅防极端淘汰竞态）
@@ -504,7 +496,7 @@ export class SubagentRunner {
       const resumed = this.lookupResumable(resumeKey);
       if (!resumed.ok) throw new CodedToolError(resumed.error.code, resumed.error.message);
     }
-    const clean = opts?.context === 'clean';
+    const clean = opts?.clean === true;
     // 名称必传(2026-12-17 用户裁定):内部/外部调用统一必传 label,不回退 agent_id/缺省名
     const label = requireSpawnLabel(input.label);
     const task = ledger.submit({ kind: 'subagent', label, ownerRun: ledger.currentOwner() });
@@ -528,7 +520,7 @@ export class SubagentRunner {
           signal: abort.signal,
           taskId: task.id,
           ...(parentRuntime !== undefined ? { parent: parentRuntime } : {}),
-          // clean 通道=bare 种子+fresh 面（chain=旧形逐字节同今日）
+          // clean 通道=bare 种子+fresh 面
           ...(clean ? { bare: true, cleanFace: true } : {}),
         });
         if (r.ok) {
@@ -830,7 +822,7 @@ export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
  *  结论只经台账终态唤醒轮回流） */
 export function forkDispatch(
   runner: SubagentRunner,
-  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; context?: 'clean' | 'chain'; resume?: string },
+  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; resume?: string },
 ): { taskId: string; outputFilePath: string; wakeHint?: string; name: string } {
   const specInput: SubagentSpawnInput = {
     prompt: typeof input.spec === 'string' && input.spec.length > 0 ? input.spec : undefined,
@@ -843,11 +835,10 @@ export function forkDispatch(
   };
   const spec = normalizeSpawnInput(specInput);
   runner.validateSpawnInput(spec);
-  // context 缺省='clean'（「执行者上下文纯净」）——dispatch 与 schedule 到点派发
-  // 两消费面同采 clean 缺省；普通 spawn 工具不经本单点，主链快照体验不受影响
+  // dispatch 与 schedule 到点派发两消费面同采 clean 通道；普通 spawn 工具不经本单点
   return runner.spawnBackground(spec, {
     ...(input.tier !== undefined ? { tier: input.tier } : {}),
-    ...(input.context !== undefined ? { context: input.context } : { context: 'clean' }),
+    clean: true,
   });
 }
 
@@ -862,30 +853,23 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['spec', 'agent_id', 'label', 'tier', 'isolation', 'context', 'resume'],
+      required: ['spec', 'agent_id', 'label', 'tier', 'isolation', 'resume'],
       properties: {
         spec: { type: 'string', description: 'Self-contained task brief for the dispatched subagent: goal, key facts, file paths, constraints, and ACCEPTANCE criteria. The worker sees ONLY this brief in a clean context — no session snapshot, no charter; anything not stated here is unknown to it' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role for the subagent; null = inline subagent' },
         label: { type: 'string', description: 'Required short descriptive name for the background task (what it does)' },
         tier: { type: ['string', 'null'], enum: ['small', 'medium', 'large', null], description: 'Optional model tier override for this dispatch only; null inherits the session tier' },
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: 'Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)' },
-        context: { type: ['string', 'null'], enum: ['clean', 'chain', null], description: 'Context mode; null = "clean" (default). "clean" = the worker starts from ONLY this brief in a fresh context (no session snapshot, no charter) — put every needed fact in the brief. "chain" = legacy: the brief plus a frozen snapshot of this session taken at dispatch' },
         resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a previously dispatched subagent of this session, by its task id (from the dispatch receipt) or card label: the worker reruns with its retained context (prior brief, tool work, conclusion) as the prefix and this spec appended as the next task — use for iterative refinement on the same working context; a still-running target is rejected (wait for its terminal wake first) and an unknown key is rejected with the resumable list; null (default) = fresh one-shot worker' },
       },
     },
     name: 'dispatch_task',
     description:
-      'Dispatch one background subagent task and return immediately — a one-shot subagent runs out-of-band and the receipt names the task id and its output log path; no report comes back in this tool result. This tool is for SUBAGENT work only: for agent-team board work use the team tools instead (create_agent_team / create_agent_teammate / create_agent_team_task, update_agent_team_task for assign|depend, agent_team_task_stop, send_agent_team_message, get_agent_team_board). The spec must be a fully self-contained brief (goal, key facts, file paths, constraints, ACCEPTANCE criteria): the worker starts from ONLY the brief in a clean context (default context:"clean" — no session snapshot, no charter; context:"chain" restores the legacy frozen-snapshot behavior) and never sees live updates; agent_id references a registered agent or preset role; tier optionally overrides the model tier and isolation optionally requests a dedicated git worktree. Independent work units = several dispatch_task calls in ONE round; they run concurrently. For follow-up work on a task that already reached a terminal state (refine, fix, extend its output), set resume to that task\'s id or label: the same executor reruns with its retained context and the new spec appended — independent tasks must NOT set resume (keep their contexts separate).',
+      'Dispatch one background subagent task and return immediately — a one-shot subagent runs out-of-band and the receipt names the task id and its output log path; no report comes back in this tool result. This tool is for SUBAGENT work only: for agent-team board work use the team tools instead (create_agent_team / create_agent_teammate / create_agent_team_task, update_agent_team_task for assign|depend, agent_team_task_stop, send_agent_team_message, get_agent_team_board). The spec must be a fully self-contained brief (goal, key facts, file paths, constraints, ACCEPTANCE criteria): the worker starts from ONLY the brief in a clean context (no session snapshot, no charter) and never sees live updates; agent_id references a registered agent or preset role; tier optionally overrides the model tier and isolation optionally requests a dedicated git worktree. Independent work units = several dispatch_task calls in ONE round; they run concurrently. For follow-up work on a task that already reached a terminal state (refine, fix, extend its output), set resume to that task\'s id or label: the same executor reruns with its retained context and the new spec appended — independent tasks must NOT set resume (keep their contexts separate).',
     category: 'subagent',
     fullObservation: true,
     executor: async (input) => {
-      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; tier?: unknown; isolation?: unknown; context?: unknown; resume?: unknown };
-      // context 归一：'chain' 字面 → 旧形；'clean'/缺席/null → 缺省（forkDispatch
-      // 内 clean 缺省）；其余字面 INVALID_ARG
-      if (raw.context !== undefined && !jsonAbsent(raw.context) && raw.context !== 'clean' && raw.context !== 'chain') {
-        throw new CodedToolError('INVALID_ARG', `Unknown context: ${String(raw.context)} (only 'clean' | 'chain')`);
-      }
-      const context = raw.context === 'chain' ? 'chain' as const : raw.context === 'clean' ? 'clean' as const : undefined;
+      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; tier?: unknown; isolation?: unknown; resume?: unknown };
       // resume 归一：非字符串字面（数字/对象等）INVALID_ARG；空串/null 字面 → 缺席语义（新建一次性 worker）
       if (raw.resume !== undefined && !jsonAbsent(raw.resume) && typeof raw.resume !== 'string') {
         throw new CodedToolError('INVALID_ARG', `resume must be a string (task id or label), got: ${typeof raw.resume}`);
@@ -911,7 +895,6 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         label,
         ...(raw.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
         ...(tier !== undefined ? { tier } : {}),
-        ...(context !== undefined ? { context } : {}),
         ...(resume !== undefined ? { resume } : {}),
       });
       return { exitCode: 0, stdout: `${started.taskId} started in background — ${started.name} (output: ${started.outputFilePath})${started.wakeHint ?? ''}`, stderr: '', timedOut: false };

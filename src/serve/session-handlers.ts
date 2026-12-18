@@ -18,8 +18,8 @@ import { isRemoteRoot } from '../config/root-scheme';
 /** sidecar 问询墙钟上限（fork/ask 旁车一次性调用，与主链长任务预算解耦） */
 const FORK_ABORT_TIMEOUT_MS = 180_000;
 
-/** 旧 /session/new 裸软重置的迁移提示（G3 裸端点兼容裁定：无 root 的旧语义让位 /session/:id/reset） */
-const ROOT_REQUIRED_HINT = 'root required — the old soft-reset moved to /session/:id/reset';
+/** POST /session/new 必填 root 的恒定错误文案 */
+const ROOT_REQUIRED_HINT = 'root required';
 import { branchFrom, copySessionStores, forkIncludeCut, journalDisplayTitle, listAnchors, parseJournalFile, pruneSideForkArchive, readSessionMeta, rewindCutOfTurn, rewindCutOfUser, rewindSessionStores, sessionsDir, writeSessionMeta, type RewindCut } from '../session/journal';
 import { repointPin } from './app-state-handlers';
 import { applyRestorePlan, collectRestorePlan } from '../tui/session-snapshots'; // arch-check-allow(R1): restoreSession 三位点共用函数现居 tui/session-snapshots（AGENTS.md §10：daemon attach 与 TUI resume+rewind 共用）——落位上迁独立议题
@@ -44,7 +44,7 @@ export interface SessionHandlerIo {
   send(res: http.ServerResponse, status: number, body: object): void;
   /** cap=body 字节上限（缺省 1MB）；submit/steer 携图请求传 MAX_IMAGE_BODY_BYTES */
   readJson(req: http.IncomingMessage, cap?: number): Promise<{ ok: true; body: unknown } | { ok: false; status: number; error: string }>;
-  sessionFor(res: http.ServerResponse, id: string | undefined): SessionRuntime | undefined;
+  sessionFor(res: http.ServerResponse, id: string): SessionRuntime | undefined;
   sessions: Map<string, SessionRuntime>;
   denyPendingFor(sessionId: string): void;
   broadcastFrame(frame: DaemonFrame): void;
@@ -66,9 +66,9 @@ import { createWorktree, randomWorktreeName } from '../harness/worktree';
 /** submit/steer 携图请求的 body 上限：8 张 × 单张上限 × JSON 转义余量 */
 const MAX_IMAGE_BODY_BYTES = 32 * 1024 * 1024;
 
-/** submit 处理（会话维 + 裸别名共用）：goal 非空 string 校验 → 会话 run 锁（409 拒二次提交）→
+/** submit 处理：goal 非空 string 校验 → 会话 run 锁（409 拒二次提交）→
  *  202 即回（受理面；run 异步收束细节见 SessionRuntime.submit） */
-export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): Promise<void> {
+export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const parsed = await io.readJson(req, MAX_IMAGE_BODY_BYTES);
   if (!parsed.ok) {
     io.send(res, parsed.status, { error: parsed.error });
@@ -122,7 +122,7 @@ export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessa
 /** interrupt 处理：无在跑 run 409；中止信号发出即 200（run 以 stopReason=interrupted 收束后清锁）。
  *  G4 裁定 3：中止后该会话全部未决挂起以 deny/dismissed 回填并清表——asker promise 不回填则被中止
  *  run 永不收束（僵尸 run） */
-export function handleInterrupt(io: SessionHandlerIo, res: http.ServerResponse, id: string | undefined): void {
+export function handleInterrupt(io: SessionHandlerIo, res: http.ServerResponse, id: string): void {
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
   const r = session.interrupt();
@@ -137,7 +137,7 @@ export function handleInterrupt(io: SessionHandlerIo, res: http.ServerResponse, 
 /** steer 处理（G3）：text 非空 string 校验（空白串与 enqueue 的 trim-忽略口径一致前置拒——静默
  *  no-op 的 200 比显式 400 更糟）→ 入该会话 steering → 恒 200 {ok:true}，无 409 分径（裁定：
  *  steering 非独占面，排队语义即承诺） */
-export async function handleSteer(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): Promise<void> {
+export async function handleSteer(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const parsed = await io.readJson(req, MAX_IMAGE_BODY_BYTES);
   if (!parsed.ok) {
     io.send(res, parsed.status, { error: parsed.error });
@@ -160,11 +160,11 @@ export async function handleSteer(io: SessionHandlerIo, req: http.IncomingMessag
   io.send(res, 200, { ok: true });
 }
 
-/** reset 处理（旧 /session/new 软重置语义迁入）：中止在跑 run + 换新运行时 + 清投影/转录/缓冲，
+/** reset 处理：中止在跑 run + 换新运行时 + 清投影/转录/缓冲，
  *  200 {ok:true}（语义面见 SessionRuntime.reset）。G4：中止前该会话挂起回填（deny/dismissed——
  *  同 interrupt 裁定 3，防僵尸 asker promise 拖住被中止 run）；收尾广播 `{kind:'reset', sessionId}`
  *  通知帧（裁定 7：GUI 清本地投影重播种；无 seq，不入单调序列） */
-export async function handleReset(io: SessionHandlerIo, res: http.ServerResponse, id: string | undefined): Promise<void> {
+export async function handleReset(io: SessionHandlerIo, res: http.ServerResponse, id: string): Promise<void> {
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
   io.denyPendingFor(session.id);
@@ -644,7 +644,7 @@ export async function handleSessionMode(io: SessionHandlerIo, req: http.Incoming
 
 
 /** POST /session/:id/board/stop {taskId}：与 agent_team_task_stop 板分支同语义——pending|running → cancelled，running 再 abort 台账。 */
-export async function handleBoardStop(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): Promise<void> {
+export async function handleBoardStop(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) {
     io.send(res, parsed.status, { error: parsed.error });
@@ -677,7 +677,7 @@ export async function handleBoardStop(io: SessionHandlerIo, req: http.IncomingMe
  *  → [{pid, kind, req}]（G7 增 req=挂起表 entry.req 直序列化——连接层 pid 去重拦了重连重发帧，
  *  snapshot.pending 是 GUI 刷新/reseed 后卡内容的唯一来源），跨会话卡恢复（GUI 刷新/重连后重放
  *  挂起面）的基座 */
-export function handleSnapshot(io: SessionHandlerIo, res: http.ServerResponse, id: string | undefined, page?: import('../serve/session').SessionSnapshotPage): void {
+export function handleSnapshot(io: SessionHandlerIo, res: http.ServerResponse, id: string, page?: import('../serve/session').SessionSnapshotPage): void {
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
   // P6 §4:挂起段由会话自产（表下沉后快照合并零过滤）;三期:page 透传分页(缺省尾窗 200)
@@ -712,8 +712,8 @@ export async function handleAttach(io: SessionHandlerIo, req: http.IncomingMessa
   io.send(res, 200, { ok: true, sessionId: r.value.sessionId, root: r.value.root, ...(attached?.sessionKind !== undefined ? { kind: attached.sessionKind } : {}) });
 }
 
-/** POST /session/new {root, mode?}（spec §4.1）：root 必填（无 root 400+迁移提示——旧裸软重置语义让位
- *  /session/:id/reset）；可选 mode:'acceptEdits' 透传 createSession（G4 补面：HTTP 建 acceptEdits 会话——CLI
+/** POST /session/new {root, mode?}（spec §4.1）：root 必填（缺 400）；可选 mode:'acceptEdits'
+ *  透传 createSession（G4 补面：HTTP 建 acceptEdits 会话——CLI
  *  --manual 只作用预选会话,无此面 e2e/客户端无法经 HTTP 装配 acceptEdits;其余值含缺省 = full-access 零变化）；
  *  createSession 单点（存在性/目录校验 INVALID_ARG → 400）→ 200 {ok,sessionId} */
 export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -763,7 +763,7 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
   // sunx 会话三参（sunx P1 Task 4）：kind 仅认 'sunx' 字面（其余值 400——不静默收留,
   // mode 白名单同纪律）;name=自定义会话名（trim 非空,帽 80 与 rename 同口径）;charter=品性原文
   // （原样直存,不 trim——用户自撰物料逐字进冻结层）。name/charter 仅 kind='sunx' 时透传——
-  // kind 缺席=standard 路径零变化（旧形态 body 行为逐字节不变,向后兼容锚）。
+  // kind 缺席=standard 路径。
   // 校验置于 worktree 创建之前（mode 白名单同位）——非法入参零副作用（不遗孤儿树）
   const kindRaw = (parsed.body as { kind?: unknown } | null)?.kind;
   if (kindRaw !== undefined && kindRaw !== 'sunx') {
@@ -961,8 +961,7 @@ export async function handleSessionBtw(io: SessionHandlerIo, req: http.IncomingM
 /** 辅助对话下一编号:扫父档名下 side 档取最大 N+1。根修——原为父档 meta sideCount
  *  计数,该键随父会话换档(rewind/fork 产新 journal)丢失=序号重置重名(实测「辅助对话 4/5」与盘上
  *  「辅助对话 1」并存);盘面派生对换档与计数丢失免疫(sideCount 停写,存量档不再读)。
- *  序号落辅助档自身 meta 的显式 sideSeq 数字键(建档时随批写)——标题改文案/多语言不再
- *  静默重号(标题仅展示);存量档无此键回退标题正则(兼容面,随存量自然消亡) */
+ *  序号落辅助档自身 meta 的显式 sideSeq 数字键(建档时随批写)——标题改文案/多语言不再静默重号 */
 export function nextSideSeq(dataDir: string, srcId: string): number {
   let seq = 0;
   try {
@@ -972,10 +971,7 @@ export function nextSideSeq(dataDir: string, srcId: string): number {
       if (m.side !== true || m.sideOf !== srcId) continue;
       if (typeof m.sideSeq === 'number' && Number.isInteger(m.sideSeq)) {
         seq = Math.max(seq, m.sideSeq);
-        continue;
       }
-      const hit = /^(?:辅助对话|Side chat)\s+(\d+)$/.exec(m.title ?? '');
-      if (hit !== null) seq = Math.max(seq, Number(hit[1]));
     }
   } catch {
     /* 目录缺席=首个辅助对话 */

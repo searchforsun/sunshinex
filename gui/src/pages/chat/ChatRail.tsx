@@ -123,8 +123,6 @@ export const ChatRail = memo(function ChatRail(props: {
   readonly structureVersion?: number;
   readonly seedGen?: number;
   readonly chatScrollRef: MutableRefObject<HTMLElement | null>;
-  /** 辅助对话标记(不再门控显隐——辅助会话同样显示刻度行;保留 prop 兼容调用方) */
-  readonly sideChat?: boolean;
   /** 目标条目未挂载时先扩挂载窗(MessageList 提供:返回是否已挂上);缺省=旧行为(找不到即不跳) */
   readonly onReveal?: (key: string) => boolean;
   /** 模型反查当前轮(「刻度时刻显示视口下侧所属用户气泡轮次、没有空档期」):
@@ -456,7 +454,6 @@ export const ChatRail = memo(function ChatRail(props: {
   // 未接键调用面(群聊页)按 entries 身份判等(旧行为)。滚动/测量全走 ref 与 DOM 直写
 }, (a, b) =>
   a.chatScrollRef === b.chatScrollRef
-  && a.sideChat === b.sideChat
   && a.onReveal === b.onReveal
   && a.activeKeyAt === b.activeKeyAt
   && a.structureVersion === b.structureVersion

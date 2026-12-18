@@ -22,7 +22,7 @@ import type { Delegation } from '../../src/delegation/projection';
  *   全部补发帧（基线清零 → 补发帧各会话依序全过）。
  * 退避重连/显式 close/generation guard 语义平移：非显式 close 掉线 → reconnecting →
  * base×2^n 帽 30s 重连，成功建立（open 落定）清零；旧 socket 迟到回调凭代次失效。
- * 会话维 :id 形态唯一（daemon 侧裸端点仍是激活别名，gui 面不再消费）。
+ * 会话维 :id 形态唯一（daemon 侧裸端点已移除）。
  * G4 挂起面（审批/问询/reset）：approval/ask 挂起帧无 seq 不入单调序列——pid（daemon 级
  * 铸票，连接生命周期维 Set 去重，重连重发幂等）回调上层；回执走 HTTP（replyApproval/
  * replyAsk，寻址统一帧顶层 pid——req.id 是会话内编号非寻址键）；reset 通知帧帧帧回调
@@ -756,8 +756,7 @@ export interface AgentFrontmatterInput {
  *  - upsert/delete：scope 必带（'project' 必带 root——服务端 400 守卫，'global' 恒忽略省参）；
  *    upsert 携 frontmatter（name 必填）+ body（缺省空串）。
  *  - enable/disable：scope 必带 + id 定位；enabled 可选回显面（服务端校验须与 op 同义，op 是
- *    权威——矛盾体 400）。条目缺失 → 409 无 hint（写面只认标准两级——历史旧位置条目由清单/
- *  装载入口一次性迁移收口；INVALID 分流无 hint）。
+ *    权威——矛盾体 400）。条目缺失 → 409 无 hint（写面只认标准两级；INVALID 分流无 hint）。
  *  错误语义（T15 裁定；hint 按 code 分流）：400=纯请求形状、409=写面
  *  错误（INVALID → {error} 无 hint）——均以 HTTP 失败抛错；成功 200 {ok:true} */
 export type AgentsOpInput =
@@ -908,7 +907,7 @@ export interface SunxTemplatesView {
  *    渲染——gating 契约沿 T23）。
  *  - sourceDir：条目落盘目录（<链根>/<id>；id 悬停 tip）。 */
 export interface SkillsGroup {
-  source: 'project' | 'user' | 'learned' | 'plugin'; // B-P1 命名空间：插件空间分组行（project 槽=空间名，组头直渲染）
+  source: 'project' | 'user' | 'learned' | 'plugin'; // 插件分组行：project 槽=插件 id，组头直渲染
   project?: string;
   skills: Array<{ id: string; name?: string; description?: string; shadowedBy?: string; sourceDir?: string; /** 停用标注(加载开关;disabledSkills 绝对路径命中) */ disabled?: boolean; createdMs?: number; /** 原样正文(learned 组专附:技能原文件全文,展开行直读) */ body?: string }>;
 }

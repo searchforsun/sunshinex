@@ -141,7 +141,7 @@ function openCollecting(url: string): Promise<{ ws: WebSocket; frames: Frame[] }
   });
 }
 
-test('① 全链跨会话：s1 轮 run 事件流至 done → 新建 s2 二轮续推（帧各挂 sessionId、seq 全局续接、快照各归各、裸端点随激活）', async () => {
+test('① 全链跨会话：s1 轮 run 事件流至 done → 新建 s2 二轮续推（帧各挂 sessionId、seq 全局续接、快照各归各）', async () => {
   // 每会话一张 done 卡：两会话 run 各消耗一卡（done 卡一次模型调用即收束）
   const model = new ScriptedAdapter(['{"done":true,"reply":"one"}', '{"done":true,"reply":"two"}']);
   await withDaemon(model, async (ctx) => {
@@ -197,9 +197,6 @@ test('① 全链跨会话：s1 轮 run 事件流至 done → 新建 s2 二轮续
       const m2 = await snapOf(s2);
       assert.ok(m2.includes('第二轮 goal') && m2.includes('two'), 's2 快照含第二轮全转录');
       assert.ok(!m2.includes('第一轮'), 's2 快照不含 s1 轮事件');
-      // 裸 /snapshot = 激活会话（s2）
-      const bareSnap = (await (await fetch(`${ctx.http}/snapshot`, { headers: { authorization: 'Bearer test-token' } })).json()) as { messages: Array<{ md: string }> };
-      assert.ok(bareSnap.messages.map((m) => m.md).join('\n').includes('第二轮 goal'), '裸 snapshot 回激活会话（s2）');
     } finally {
       ws.close();
     }
@@ -216,7 +213,7 @@ test('② API 面收口：未知 GET 404+hint；无 token 401；运行中 submit
     assert.equal(nfPost.status, 404);
     assert.deepEqual(await nfPost.json(), { error: 'not found', hint: GUI_HINT }, 'POST 未知路径同 404 同 hint（统一裁定）');
 
-    // 401：无 token 提交（会话维端点鉴权面同裸端点）
+    // 401：无 token 提交（会话维端点鉴权）
     const noTok = await fetch(`${ctx.http}/session/${ctx.sid}/submit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ goal: 'x' }) });
     assert.equal(noTok.status, 401);
     assert.deepEqual(await noTok.json(), { error: 'unauthorized' });

@@ -50,44 +50,6 @@ export function agentsDir(scope: 'global' | 'project', root: string | null, glob
   return path.join(root ?? process.cwd(), '.sunshinex', 'agents');
 }
 
-/** 旧位置一次性自动迁移：<root>/agents/ 在场时把历史条目搬入标准新家 <root>/.sunshinex/agents/，
- *  搬空后删除旧目录；legacy 目录不存在 = 快路径零开销。 */
-export function migrateLegacyAgentsOnce(root: string): string[] {
-  const warnings: string[] = [];
-  const legacyDir = path.join(root, 'agents');
-  if (!fs.existsSync(legacyDir)) return warnings;
-  const newHome = agentsDir('project', root);
-  for (const entry of fs.readdirSync(legacyDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) {
-      warnings.push(`agents 迁移：非目录条目留在原地 ${path.join(legacyDir, entry.name)}`);
-      continue;
-    }
-    const src = path.join(legacyDir, entry.name);
-    const dest = path.join(newHome, entry.name);
-    try {
-      if (fs.existsSync(dest)) {
-        fs.rmSync(src, { recursive: true }); // 新家已有同 id = 陈旧重复：删旧副本、新家不动
-        continue;
-      }
-      fs.mkdirSync(newHome, { recursive: true });
-      try {
-        fs.renameSync(src, dest); // 同卷 rename 原子搬移
-      } catch {
-        fs.cpSync(src, dest, { recursive: true }); // rename 异常回退拷贝+删源
-        fs.rmSync(src, { recursive: true });
-      }
-    } catch (e) {
-      warnings.push(`agents 迁移失败（条目留在原地）${src}: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-  try {
-    if (fs.readdirSync(legacyDir).length === 0) fs.rmdirSync(legacyDir);
-  } catch {
-    // 旧目录删除失败不致命：内容已空/已迁，留待用户手清
-  }
-  return warnings;
-}
-
 /** 生效子智能体清单（ContextManager 冻结快照与 DriftDetector 漂移比对同源单点）：
  *  层序 = 内建四角色（链底兜底）→ 全局目录 → 项目目录（就近遮蔽，后到 set 覆盖先到）；
  *  同名 agent.md 可覆盖内建角色或 `enabled: false` 停用（B-P1 批二 spec §5.5——内建保护行删，

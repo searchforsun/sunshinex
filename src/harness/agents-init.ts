@@ -2,7 +2,7 @@
  * /init 目标构造器（纯函数）：构造 Claude Code /init 同款的模型驱动分析任务——
  * 模型在主链（Reactor → 工具面）里自行 read/grep 感知代码库并 write 生成/完善 AGENTS.md，
  * 写盘经安全链（manual 模式经 asker 审批）。本模块只产出 goal 文本，不做任何 IO。
- * B-P1 命名空间（spec §9.4）：写法策略层（L4a 大纲口径 / L4b A 档 / L4c B 档 / L5 写法质量）
+ * B-P1 写法策略层（spec §9.4）：（L4a 大纲口径 / L4b A 档 / L4c B 档 / L5 写法质量）
  * 经 `init-guide` 槽位可覆写（call-time 现读，append 叠加 / replace 替换）；任务锚 / 文件性质 /
  * 探索协议 / 新建完善分支 / 收尾为协议外壳恒由本模块承载。registry 单点引自本文件 DEFAULT
  * （壳肉同源，禁第二处拷贝）。

@@ -30,9 +30,9 @@ test('mergeRunArtifacts:声明按 artifactKey 去重保序,64 帽截断', () => 
 test('scanArtifactsJsonl:跨 run 同路径保最新 run,坏行跳过,runSeq 倒序', () => {
   const jsonl = [
     JSON.stringify({ t: 'run-open', seq: 1 }),
-    JSON.stringify({ t: 'runmeta', artifacts: [{ path: 'a.md', source: 'write', callId: 'c1' }], endedTs: 100 }),
+    JSON.stringify({ t: 'runmeta', artifacts: [{ kind: 'file', path: 'a.md', source: 'write', callId: 'c1' }], endedTs: 100 }),
     JSON.stringify({ t: 'run-open', seq: 2 }),
-    JSON.stringify({ t: 'runmeta', artifacts: [{ path: 'a.md', source: 'edit', callId: 'c2' }, { path: 'b.png', source: 'bash' }], endedTs: 200 }),
+    JSON.stringify({ t: 'runmeta', artifacts: [{ kind: 'file', path: 'a.md', source: 'edit', callId: 'c2' }, { kind: 'file', path: 'b.png', source: 'bash' }], endedTs: 200 }),
     'junk-line',
     JSON.stringify({ t: 'runmeta', changes: [] }), // 无 artifacts 行忽略
   ].join('\n');
@@ -44,7 +44,7 @@ test('scanArtifactsJsonl:跨 run 同路径保最新 run,坏行跳过,runSeq 倒�
 
 test('scanArtifactsJsonl:空文本/无 run-open 前缀的 runmeta 不认', () => {
   assert.deepEqual(scanArtifactsJsonl(''), []);
-  assert.deepEqual(scanArtifactsJsonl(JSON.stringify({ t: 'runmeta', artifacts: [{ path: 'x.md', source: 'write' }] })), []);
+  assert.deepEqual(scanArtifactsJsonl(JSON.stringify({ t: 'runmeta', artifacts: [{ kind: 'file', path: 'x.md', source: 'write' }] })), []);
 });
 
 test('全链(2026-11-20 收敛):write 落盘不再自动登记产物,仅 report_artifacts 声明入卡', async () => {

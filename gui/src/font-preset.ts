@@ -85,10 +85,7 @@ export const FONT_PRESET_CHOICES: ReadonlyArray<{ v: FontPreset; l: { en: string
 export function readFontPreset(): FontPreset {
   try {
     const v = localStorage.getItem(KEY);
-    // 旧档迁移:首版发散不足的 cozy/cozyMono 就近映射新四款
     if (v === 'serif' || v === 'mono' || v === 'roomy') return v;
-    if (v === 'cozyMono') return 'mono';
-    if (v === 'cozy') return 'roomy';
     return 'default';
   } catch {
     return 'default';

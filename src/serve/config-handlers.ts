@@ -889,13 +889,13 @@ export function handleAgentsGet(io: ConfigHandlerIo, req: http.IncomingMessage, 
  *  - upsert：parseAgentFrontmatterInput 单点校验+归一（首错 400，零部分写）→ catalog upsertAgent
  *    （内部 renderAgentMd 生成 + 写前 round-trip 过真解析器 + 原子落盘——较旧 tmp+回读+rename 更进一步：
  *    坏内容根本不进 tmp）。落位=新家 <root>/.sunshinex/agents/<id>（catalog agentsDir 单点——storage
- *    归一裁定；历史旧位置条目由清单/装载入口的 migrateLegacyAgentsOnce 一次性自动迁入）；frontmatter
+ *    归一裁定）；frontmatter
  *    枚举越型（isolation/executor）旧路径落 tmp 回读失败 500，现 catalog 枚举守卫 INVALID → 409
  *    （罕见路径语义升级，见映射注）
  *  - delete：catalog removeAgent（rm -rf 条目整目录含同级私有文件；缺失 INVALID）；缺失 INVALID
  *    就地吞作幂等 200（既有契约零变）
  *  - enable/disable（Task 15 新增）：catalog setAgentEnabled（frontmatter enabled 行保序手术 +
- *    写后回环）；条目缺失 → 409（写面只认标准两级——旧位置条目由清单/装载入口一次性迁移收口）
+ *    写后回环）；条目缺失 → 409（写面只认标准两级）
  *  CatalogWriteError 映射（控制器裁定，理由见 handleMcpOp 注；hint 分流二裁
  *  见 sendCatalogWriteError 注）：INVALID → 409 {error}（内容/写面错误；delete 例外——缺失 INVALID
  *  就地吞作幂等 200，见分支注）。

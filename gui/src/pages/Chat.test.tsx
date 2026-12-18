@@ -1824,7 +1824,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     expect(onOpenAgent).toHaveBeenCalledWith('评审', '评审', longPrompt); // 尾段在场=未被 slice(0,2000) 截断
   });
 
-  it('freshView:辅助对话自身记录随种子落屏(重开/重启恢复不清空)', async () => {
+  it('辅助对话自身记录随种子落屏(重开/重启恢复不清空)', async () => {
     render(
       <Chat
         conn={connOf([
@@ -1835,7 +1835,6 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
         connState="open"
         onBack={() => {}}
         sinkRef={sinkRef}
-        freshView
       />,
     );
     await flushed();
@@ -2278,6 +2277,19 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     fireEvent.keyDown(ta, { key: 'Enter' });
     await flushed();
     expect(runCommand).toHaveBeenCalled(); // 纯命令照常执行
+  });
+
+  it('技能清单现拉(2026-12-18 用户实测「+ 实时识别新装技能,/ 不识别」):挂载后新装技能在 / 面板首次打开即现', async () => {
+    setLanguage('zh');
+    const conn = connOf([]);
+    let calls = 0;
+    (conn as unknown as Record<string, unknown>).skillsGroups = vi.fn(() =>
+      Promise.resolve({ groups: [{ source: 'project', skills: calls++ === 0 ? [{ id: 'pdf', description: 'pdf 工具' }] : [{ id: 'pdf', description: 'pdf 工具' }, { id: 'fresh-skill', description: '新装技能' }] }] }),
+    );
+    render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '/' } });
+    await screen.findByText('/fresh-skill');
   });
 
   it('行中 `/` 也要弹——仅技能池(2026-11-05 用户二次裁定:命令面板只在行首);无匹配=自动关', async () => {

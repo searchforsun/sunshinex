@@ -209,7 +209,7 @@ test('removeCollection: 内置拒删/缺档报错/manifest id 不匹配拒删/�
   }
 });
 
-test('B-P2 全链证据(装→停→删):集合装后 loadSkills 见命名空间 id;插件停用后 loadSkills 剔除而 listSkills 只读展示 pluginEnabled:false;删除后归零', () => {
+test('B-P2 全链证据(装→停→删):集合装后 loadSkills 见插件 id 前缀全名;插件停用后 loadSkills 剔除而 listSkills 只读展示 pluginEnabled:false;删除后归零', () => {
   const src = makeMultiSource();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-chain-home-'));
   const proj = path.join(home, 'proj');
@@ -219,7 +219,7 @@ test('B-P2 全链证据(装→停→删):集合装后 loadSkills 见命名空间
   try {
     const r = installCollection(src, path.join(home, '.sunshinex', 'plugins'), 'mycoll', false);
     const ids = loadSkills(proj).map((s) => s.id);
-    assert.ok(ids.includes('mycoll:alpha') && ids.includes('mycoll:beta'), '装:命名空间 id 进装载链');
+    assert.ok(ids.includes('mycoll:alpha') && ids.includes('mycoll:beta'), '装:插件 id 前缀全名进装载链');
     const rows = listSkills(proj).entries.filter((e) => e.id.startsWith('mycoll:'));
     assert.equal(rows.length, 2);
     assert.ok(rows.every((e) => e.pluginEnabled === true), '启用态列=启用');

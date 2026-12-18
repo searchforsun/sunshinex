@@ -19,7 +19,7 @@ import { mirrorDirFor } from './remote-config';
 import type { RemoteChannel } from '../types';
 
 /** T1 会话管理器测试：daemon 从单会话改注册表——POST /session/new 创建、/session/:id/* 会话维端点、
- *  裸端点激活别名、双会话并发互不串流、全会话 teardown。既有 G1/G2 单会话用例已迁移 :id 形态（语义不变） */
+ *  双会话并发互不串流、全会话 teardown。既有 G1/G2 单会话用例已迁移 :id 形态（语义不变） */
 
 /** 轮询等待（同 session.interrupt.test.ts 惯例）：20ms 片轮询直至 pred 为真，超时抛错 */
 async function waitFor(pred: () => boolean, timeoutMs: number): Promise<void> {
@@ -104,20 +104,14 @@ async function withDaemon(model: ModelAdapter, fn: (ctx: Ctx) => Promise<void>):
   }
 }
 
-test('① healthz 免鉴权 200；会话维/裸端点无/错 token 401；未知路径 404', async () => {
+test('① healthz 免鉴权 200；会话维端点无/错 token 401；未知路径 404', async () => {
   await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
     const { base } = ctx;
     const h = await fetch(`${base}/healthz`);
     assert.equal(h.status, 200);
     assert.deepEqual(await h.json(), { ok: true }, 'healthz 只回 ok，零其它信息');
 
-    // 鉴权恒在会话解析之前：裸端点与会话维端点同面
-    for (const p of ['/submit', '/steer', '/interrupt']) {
-      const noTok = await fetch(`${base}${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-      assert.equal(noTok.status, 401, `${p} 无 token 401`);
-    }
-    const noTokSnap = await fetch(`${base}/snapshot`);
-    assert.equal(noTokSnap.status, 401, '/snapshot 无 token 401');
+    // 鉴权恒在会话解析之前
     const noTokNew = await fetch(`${base}/session/new`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     assert.equal(noTokNew.status, 401, '/session/new 无 token 401');
     const badTok = await fetch(`${base}/session/s1/submit`, { method: 'POST', headers: { ...AUTH, authorization: 'Bearer wrong' }, body: JSON.stringify({ goal: 'x' }) });
@@ -130,13 +124,13 @@ test('① healthz 免鉴权 200；会话维/裸端点无/错 token 401；未知�
   });
 });
 
-test('② POST /session/new：合法 root 200 回 sessionId=s1 且置激活；无 root 400 迁移提示；root 不存在/非目录 400', async () => {
+test('② POST /session/new：合法 root 200 回 sessionId=s1 且置激活；无 root 400；root 不存在/非目录 400', async () => {
   await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
     const { base, tmp, daemon } = ctx;
-    // 无 root（旧裸软重置语义）：400 + 迁移提示（G3 裸端点兼容裁定）
+    // 无 root：400
     const bare = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: '{}' });
     assert.equal(bare.status, 400, '无 root 400');
-    assert.equal((await bare.json()).error, 'root required — the old soft-reset moved to /session/:id/reset');
+    assert.equal((await bare.json()).error, 'root required');
     for (const bad of [undefined, 123, '']) {
       const r = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: bad }) });
       assert.equal(r.status, 400, `root=${JSON.stringify(bad)} 非法 → 400`);
@@ -267,45 +261,17 @@ test('⑤ 双会话事件流互不串流：各 root 独立装配，转录/快照
   });
 });
 
-test('⑥ 裸端点激活别名：无 active 409 {no active session}；创建后裸端点=激活会话语义；激活随最近创建前移', async () => {
-  await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"one"}', '{"done":true,"reply":"two"}']), async (ctx) => {
-    const { base, tmp, daemon } = ctx;
-    // 创建前：四裸端点统一 409
-    for (const [m, p, body] of [['POST', '/submit', JSON.stringify({ goal: 'x' })], ['POST', '/steer', JSON.stringify({ text: 'x' })], ['POST', '/interrupt', undefined], ['GET', '/snapshot', undefined]] as const) {
-      const r = await fetch(`${base}${p}`, { method: m, headers: AUTH, body });
-      assert.equal(r.status, 409, `无激活会话 ${p} → 409`);
-      assert.equal((await r.json()).error, 'no active session');
+test('⑥ 裸端点已移除：/submit /steer /interrupt 一律 404', async () => {
+  await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
+    const { base } = ctx;
+    for (const p of ['/submit', '/steer', '/interrupt']) {
+      const r = await fetch(`${base}${p}`, { method: 'POST', headers: AUTH, body: '{}' });
+      assert.equal(r.status, 404, `${p} 已退役 → 404`);
     }
-
-    // 创建 s1 后：裸端点 = s1 语义（提交入 s1 转录）
-    const s1 = await ctx.newSession();
-    const bare1 = await fetch(`${base}/submit`, { method: 'POST', headers: AUTH, body: JSON.stringify({ goal: '裸提交一' }) });
-    assert.equal(bare1.status, 202, '有激活会话后裸 submit 受理');
-    await waitFor(() => daemon.get(s1)!.status() === 'idle', 10_000);
-
-    // 创建 s2（激活前移）：裸端点随迁 s2——s1 转录不再增长
-    const tmpB = path.join(tmp, 'root-b');
-    fs.mkdirSync(tmpB, { recursive: true });
-    const s2 = await ctx.newSession(tmpB);
-    assert.equal(daemon.activeId(), s2);
-    const bare2 = await fetch(`${base}/submit`, { method: 'POST', headers: AUTH, body: JSON.stringify({ goal: '裸提交二' }) });
-    assert.equal(bare2.status, 202);
-    await waitFor(() => daemon.get(s2)!.status() === 'idle', 10_000);
-
-    const snapOf = async (sid: string): Promise<string> => {
-      const r = await fetch(`${base}/session/${sid}/snapshot`, { headers: AUTH });
-      return ((await r.json()) as { messages: Array<{ md: string }> }).messages.map((m) => m.md).join('\n');
-    };
-    assert.ok((await snapOf(s1)).includes('裸提交一'), 's1 收到激活期内的裸提交一(user 裸文,P11)');
-    assert.ok(!(await snapOf(s1)).includes('裸提交二'), '激活前移后裸提交不入 s1');
-    assert.ok((await snapOf(s2)).includes('裸提交二'), '裸提交二入激活会话 s2');
-    // 裸 /snapshot = 激活会话（s2）快照
-    const bareSnap = (await (await fetch(`${base}/snapshot`, { headers: AUTH })).json()) as { messages: Array<{ md: string }> };
-    assert.ok(bareSnap.messages.map((m) => m.md).join('\n').includes('裸提交二'), '裸 snapshot 回激活会话的转录');
   });
 });
 
-test('⑦ POST /session/:id/reset（旧 /session/new 软重置迁入）：200 清转录与影子；未知 :id 404', async () => {
+test('⑦ POST /session/:id/reset：200 清转录与影子；未知 :id 404', async () => {
   await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
     const { base } = ctx;
     const sid = await ctx.newSession();
@@ -1790,32 +1756,32 @@ interface AgentsBody {
 }
 
 describe('G8c T5 /settings/agents 端点', () => {
-  test('㉜ GET 两级+builtins 四角色+warnings(畸形宽容)+旧位置一次性迁移;无 token 401;无 root=仅全局(不扫 cwd 相对 agents/)', async () => {
+  test('㉜ GET 两级+builtins 四角色+warnings(畸形宽容);无 token 401;无 root=仅全局(不扫 cwd 相对 agents/)', async () => {
     await withSettingsDaemon(async ({ base, tmp, home }) => {
       const proj = path.join(tmp, 'proj');
       const writeAgent = (dir: string, id: string, md: string): void => {
-        fs.mkdirSync(path.join(dir, 'agents', id), { recursive: true });
-        fs.writeFileSync(path.join(dir, 'agents', id, 'agent.md'), md, 'utf8');
+        fs.mkdirSync(path.join(dir, id), { recursive: true });
+        fs.writeFileSync(path.join(dir, id, 'agent.md'), md, 'utf8');
       };
       // 项目级:projA(带可选键)+shared(与全局同名→全局行 shadowed)+broken(缺 frontmatter→warnings 不抛死)
-      // +off(enabled:false 富化钉——照列且行上 enabled:false);落 <root>/agents 旧位置几何(writeAgent
-      // 几何)——GET 经 loadAgentsView→listAgents 触发一次性迁移,条目自动搬入新家后照常列举;全局级落
-      // userConfigDir=<home>/.sunshinex
-      writeAgent(proj, 'projA', '---\nname: Proj A\ndescription: project one\n---\nproj body\n');
-      writeAgent(proj, 'shared', '---\nname: Shared P\n---\nfrom project\n');
-      writeAgent(proj, 'off', '---\nname: Off\nenabled: false\n---\noff body\n');
-      writeAgent(proj, 'broken', 'no frontmatter here\n');
-      const globalDir = path.join(home, '.sunshinex');
+      // +off(enabled:false 富化钉——照列且行上 enabled:false);落新家 <root>/.sunshinex/agents;
+      // 全局级落 userConfigDir=<home>/.sunshinex/agents
+      const projectAgents = path.join(proj, '.sunshinex', 'agents');
+      writeAgent(projectAgents, 'projA', '---\nname: Proj A\ndescription: project one\n---\nproj body\n');
+      writeAgent(projectAgents, 'shared', '---\nname: Shared P\n---\nfrom project\n');
+      writeAgent(projectAgents, 'off', '---\nname: Off\nenabled: false\n---\noff body\n');
+      writeAgent(projectAgents, 'broken', 'no frontmatter here\n');
+      const globalDir = path.join(home, '.sunshinex', 'agents');
       writeAgent(globalDir, 'globalA', '---\nname: Global A\n---\nglobal body\n');
       writeAgent(globalDir, 'shared', '---\nname: Shared G\n---\nfrom global\n');
+      // 旧位置 <root>/agents 不再装载
+      writeAgent(path.join(proj, 'agents'), 'legacy', '---\nname: Legacy\n---\nold\n');
 
       const noAuth = await fetch(`${base}/settings/agents`);
       assert.equal(noAuth.status, 401, '/settings/agents 无 token 401');
 
       const r = await fetch(`${base}/settings/agents?root=${encodeURIComponent(proj)}`, { headers: AUTH });
       assert.equal(r.status, 200);
-      // 一次性迁移随 GET 收口:旧位置条目全部搬入新家,旧目录删除(用户裁定 2026-10-29 去兼容清理)
-      assert.equal(fs.existsSync(path.join(proj, 'agents')), false, 'GET 后旧位置目录已随一次性迁移删除');
       const body = (await r.json()) as AgentsBody;
       assert.deepEqual(body.builtins, [
         { role: 'planner', name: 'Planner', framing: 'requirement breakdown, solution and plan' },
@@ -1831,7 +1797,7 @@ describe('G8c T5 /settings/agents 端点', () => {
       ], '同名两行:项目行生效+全局行 shadowed=true 仍列示(序:项目先全局后);enabled=Task 27.5 富化恒在场');
       assert.deepEqual(body.view.entries.find((e) => e.id === 'projA'), {
         id: 'projA', name: 'Proj A', description: 'project one', source: 'project', shadowed: false, enabled: true, bodyPreview: 'proj body',
-      }, '项目条目:可选键按需透出(旧位置条目已随一次性迁移入新家)');
+      }, '项目条目:可选键按需透出');
       assert.deepEqual(body.view.entries.find((e) => e.id === 'globalA'), {
         id: 'globalA', name: 'Global A', source: 'global', shadowed: false, enabled: true, bodyPreview: 'global body',
       }, '未被遮蔽的全局条目');
@@ -1840,7 +1806,7 @@ describe('G8c T5 /settings/agents 端点', () => {
         id: 'off', name: 'Off', source: 'project', shadowed: false, enabled: false, bodyPreview: 'off body',
       }, 'enabled:false 行照列且显式 enabled:false(缺省 true 由富化 daemon 显式化——恒布尔契约)');
       assert.equal(body.view.warnings.length, 1, '畸形文件恰一条 warning');
-      assert.ok(body.view.warnings[0]!.includes(path.join(proj, '.sunshinex', 'agents', 'broken', 'agent.md')), 'warning 含文件路径(迁移后=新家路径)');
+      assert.ok(body.view.warnings[0]!.includes(path.join(proj, '.sunshinex', 'agents', 'broken', 'agent.md')), 'warning 含文件路径');
       assert.ok(ids.indexOf('projA') < ids.indexOf('globalA'), '项目条目先于全局条目(生效视图优先)');
 
       // 无 root=仅全局清单:projectRoot 哨兵不落 cwd 相对 'agents'——测试进程 cwd=仓库根(真有 agents/
@@ -1872,7 +1838,7 @@ describe('G8c T5 /settings/agents 端点', () => {
       assert.equal(full.status, 200, 'project upsert 应 200');
       assert.deepEqual(await full.json(), { ok: true });
       // Task 15 写面收口 catalog：project upsert 落位=新家 <root>/.sunshinex/agents/<id>（catalog
-      // agentsDir 单点——存储归一定版；历史旧位置条目由清单/装载入口一次性迁移收口）
+      // agentsDir 单点——存储归一定版）
       assert.equal(
         fs.readFileSync(path.join(proj, '.sunshinex', 'agents', 'newagent', 'agent.md'), 'utf8'),
         '---\nname: New Agent\ndescription: does many things\nmemory: true\nisolation: worktree\nexecutor: internal-team\n---\nFrame line one.\nLine two.',
@@ -2450,7 +2416,7 @@ describe('G8c T6 /settings/skills + /settings/memory-stats 端点', () => {
       const r = await fetch(`${base}/settings/skills?root=${encodeURIComponent(proj)}`, { headers: AUTH });
       assert.equal(r.status, 200);
       const body = (await r.json()) as SkillsBody;
-      // B-P1 命名空间（spec §9.2）：内置 sunshinex 插件启用 → plugin 空间组尾随（真内置根装载，共载第四组）
+      // 内置 sunshinex 插件启用 → plugin 插件组尾随（真内置根装载，共载第四组）
       assert.deepEqual(body.groups.map((g) => g.source), ['project', 'user', 'learned', 'plugin'], '四组固定序:project→user→learned→plugin');
       const group = (s: string): { skills: SkillsRow[] } => body.groups.find((g) => g.source === s)!;
 
@@ -2495,7 +2461,7 @@ describe('G8c T6 /settings/skills + /settings/memory-stats 端点', () => {
       const r = await fetch(`${base}/settings/skills?root=${encodeURIComponent(proj)}&scope=all`, { headers: AUTH });
       assert.equal(r.status, 200);
       const body = (await r.json()) as SkillsBody;
-      assert.deepEqual(body.groups.map((g) => g.source), ['user', 'project', 'learned', 'plugin'], '固定序:user→project→learned→plugin(逐项目,插件空间组尾随)');
+      assert.deepEqual(body.groups.map((g) => g.source), ['user', 'project', 'learned', 'plugin'], '固定序:user→project→learned→plugin(逐项目,插件组尾随)');
       const user = body.groups.find((g) => g.source === 'user')!;
       assert.equal(user.project, undefined, 'user 组无项目归属');
       // Task 25 富化:scope=all 仅 user 组锚当前 root 链(域组各锚各域,handler 不代锚防撞键错配)

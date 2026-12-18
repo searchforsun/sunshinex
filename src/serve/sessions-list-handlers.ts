@@ -3,7 +3,7 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 import type { SessionRuntime } from './session';
 import { validSessionId } from './session-id';
-import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './scratch-root';
+import { isDefaultWorkspaceSlug } from './scratch-root';
 import type { SessionHandlerIo } from './session-handlers';
 import { urlOf } from './daemon-wire';
 import { listSessions, listSessionsAsync, markSessionArchived, sessionsDir, type SessionSidecarMeta } from '../session/journal';
@@ -24,13 +24,12 @@ export async function handleSessionsRecent(io: SessionHandlerIo, res: http.Serve
   const liveByJournal = liveSessionByJournal(io.sessions); // G14.52:行附活跃会话 id(运行圆点直比)
   const awaiting = awaitingByJournal(io.sessions); // 行附待确认标注(主菜单「?」图标)
   // projects 区扫描脚手架走 forEachProjectSlug 单点（D89②）；root 语义本面自裁——
-  // G14.96 历史档降级:workspace.json 缺失(TUI 时代档/落档失败)但 slug 含默认锚点名
-  // → 视为默认工作区(root 回锚定路径,attach 可用),不再被过滤出 RECENTS;
+  // 缺 workspace.json 的 slug-only 行不参与 RECENTS（无 root 不可 attach）;
   // 非默认命名 undefined=跳过(项目会话归 PROJECTS 各组,组列表由 /workspaces 承载)
   // 4B-2:逐 slug 扫描走 listSessionsAsync（异步扫盘）,在飞 Promise 收齐后再排序回执
   const pending: Array<Promise<void>> = [];
   forEachProjectSlug(
-    (slug, raw) => (raw !== undefined ? raw : isDefaultWorkspaceSlug(slug) ? defaultScratchRootPath() : undefined),
+    (_slug, raw) => raw,
     (slug, dataDir, root) => {
       // G14.35:RECENTS 只收默认锚点工作区——先过滤工作区再调用 listSessionsAsync，跳过其余全部项目扫盘
       if (!isDefaultWorkspaceSlug(root.split(/[\\/]+/).filter(Boolean).pop() ?? '')) return;
@@ -305,7 +304,7 @@ export function handleSessionsArchived(io: SessionHandlerIo, res: http.ServerRes
 
 /** projects 区逐 slug 扫描脚手架（D89②收敛：handleSessionsRecent/handleSessionsArchived 原
  *  「readdir→逐 slug dataDir→读 workspace.json 取 root→listSessions」双写收此一处）。readRoot
- *  裁各面 root 语义（recent=缺省锚点降级、非默认锚 undefined=跳过；archived='' 兜底不滤），
+ *  裁各面 root 语义（recent=仅标准注册行、非默认锚 undefined=跳过；archived='' 兜底不滤），
  *  返回 undefined=跳过该 slug；容器不可读=零迭代。 */
 function forEachProjectSlug(
   readRoot: (slug: string, rawRoot: string | undefined) => string | undefined,
@@ -325,7 +324,7 @@ function forEachProjectSlug(
       const raw = JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
       if (typeof raw?.root === 'string' && raw.root.length > 0) rawRoot = raw.root;
     } catch {
-      rawRoot = undefined; // 历史工作区无档/坏档：readRoot 面自裁（slug 自证/空兜底各形）
+      rawRoot = undefined; // 历史工作区无档/坏档：readRoot 面自裁（默认锚跳过/空兜底各形）
     }
     const root = readRoot(ent.name, rawRoot);
     if (root === undefined) continue;

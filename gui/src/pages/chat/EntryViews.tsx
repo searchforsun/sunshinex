@@ -419,8 +419,8 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
   if (office && isOfficeHiddenNotice(entry.kind, entry.md)) return <></>;
   if (msg !== null) {
     // 与插入档用户胶囊同形(+发送人名可点;无编辑):限高折叠 + 下沿复制。
-    // from=leader(旧档 'lead' 显示归一):点击=定位主对话对应发送气泡
-    const fromLeader = msg.from === 'leader' || msg.from === 'lead';
+    // from=leader:点击=定位主对话对应发送气泡
+    const fromLeader = msg.from === 'leader';
     const fromLabel = fromLeader ? 'leader' : msg.from;
     return (
       <div className="entry entry-user entry-user-insert agent-msg" data-from={fromLabel}>

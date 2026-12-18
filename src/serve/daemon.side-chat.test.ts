@@ -69,7 +69,7 @@ test('辅助对话编号+持久化可见:side fork 两次→辅助对话 1/2,编
       const lines = fs.readFileSync(path.join(sessionsDir(dataDir), `${jid}.jsonl`), 'utf8').split('\n').filter((l) => l !== '').length;
       const newId = branchFrom(dataDir, jid, lines, 'fork');
       const seq = nextSideSeq(dataDir, jid);
-      writeSessionMeta(dataDir, newId, { side: true, title: `辅助对话 ${seq}`, sideOf: jid });
+      writeSessionMeta(dataDir, newId, { side: true, title: `辅助对话 ${seq}`, sideOf: jid, sideSeq: seq });
       pruneSideForkArchive(dataDir, newId);
     }
     // 编号盘面派生(2026-11-06 根修):父档不再记计数,续号=已有最大编号+1——旧 sideCount 随父档

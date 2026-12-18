@@ -79,13 +79,13 @@ export const SESSION_RENEWAL_LINE =
 
 /** 技能安装政策行：模型可自助安装技能（项目级直接写标准形态；全局根可写），settings.json 两级受保护 */
 export const SKILLS_INSTALL_LINE =
-  'To install skills, write them directly as <root>/skills/<id>/SKILL.md (frontmatter: name/description/version) under the project skills root (.sunshinex/skills) or the global skills root (~/.sunshinex/skills). Multi-skill collections install as plugins via `sunshinex skills install <git-url|owner/repo|dir> [--as <collection>]` into ~/.sunshinex/plugins/<collection>/ (a plugin package whose plugin.json lists its skills dirs, typically skills/<id>/SKILL.md); their skills use namespaced ids <collection>:<skill-id>, are removed with `sunshinex skills remove <collection>`, and appear in the available skills list under those ids. settings.json files (project and global) are protected and never editable by you.';
+  'To install skills, write them directly as <root>/skills/<id>/SKILL.md (frontmatter: name/description/version) under the project skills root (.sunshinex/skills) or the global skills root (~/.sunshinex/skills). Multi-skill collections install as plugins via `sunshinex skills install <git-url|owner/repo|dir> [--as <collection>]` into ~/.sunshinex/plugins/<collection>/ (a plugin package whose plugin.json lists its skills dirs, typically skills/<id>/SKILL.md); their skills use plugin-prefixed ids <collection>:<skill-id>, are removed with `sunshinex skills remove <collection>`, and appear in the available skills list under those ids. settings.json files (project and global) are protected and never editable by you.';
 
 /** 团队安装政策行（spec §5）：模型可自助预定义团队（members 引用 agents 注册表 id），
- *  settings.json 两级受保护与 SKILLS_INSTALL_LINE 同口径。shortcut: legacy "#team-id" 旧词法
- *  双轨识别——服务存量档/旧消息内的既有引用；解析面实测全走 team: mdlink 后摘除 */
+ *  settings.json 两级受保护与 SKILLS_INSTALL_LINE 同口径。用户侧双形：Markdown 链接 target
+ *  team:<team-id>（GUI 实体 chip 展开形）或 #<team-id> 软引用（TUI 输入形） */
 export const TEAMS_INSTALL_LINE =
-  'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with a Markdown link whose target is team:<team-id> (legacy "#team-id" text still works). settings.json files (project and global) are protected and never editable by you.';
+  'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with a Markdown link whose target is team:<team-id> or a "#team-id" tag. settings.json files (project and global) are protected and never editable by you.';
 
 /** 工作目录环境事实行（路线一静态化：恒报装配根——worktree 翻转事实改由链尾 env 行
  *  承载（envWorkdirLine 尾追 supersedes），本行回会话级常量零重写，前缀缓存纪律闭合。

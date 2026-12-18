@@ -92,8 +92,8 @@ export function seedTodoBatchesOn(rt: SessionRuntime, rows: ReadonlyArray<SegRow
 export function seedShadowOn(rt: SessionRuntime, events: ReadonlyArray<JournalEvent>): void {
   for (const row of events) {
     if (row.t === 'board') {
-      // 旧写面(serve 级短暂窗口)ev 键兼容:同义原始事件二取一;缺一跳过(坏行不得炸 attach)
-      const raw = (row as { e?: SessionEvent }).e ?? (row as { ev?: SessionEvent }).ev;
+      // 坏行（缺事件载荷）跳过，不得炸 attach
+      const raw = (row as { e?: SessionEvent }).e;
       if (raw === undefined) continue;
       const bev = boardEventFrom(raw);
       if (bev !== undefined) rt.board = applyBoardEvent(rt.board, bev);

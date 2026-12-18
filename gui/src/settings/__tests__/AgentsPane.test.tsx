@@ -13,7 +13,7 @@ import type { Connection, AgentEntryView, BuiltinRole } from '../../connection';
  *   截断守卫兜底仍在);④SearchBar 搜索过滤(200ms 防抖);⑤refreshTick 变化触发重拉;
  * ⑥工具栏作用域下拉切换上抛+壳换发 scope 后按新作用域重拉(2026-10-29 三件套入页)。
  * (2026-10-29 去兼容清理:旧位置卡「Old location」标注与 Migrate 钮随 oldLocation 字段/op migrate
- * 一并退役——agents 旧位置由清单/装载入口一次性自动迁移,GUI 无迁移面)
+ * 一并退役——agents 只认标准两级落位,GUI 无迁移面)
  * 测试基准语言钉 en(test-setup G14.104),断言单语 en。
  */
 

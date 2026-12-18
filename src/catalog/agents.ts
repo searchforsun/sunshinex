@@ -2,9 +2,7 @@
  * catalog/agents 读面 + 写面：子智能体定义（<agents 目录>/<id>/agent.md）两级位置合并列举 + 遮蔽/
  * 启用标注；写面（Task 6）upsert/remove/setEnabled 收口（serve 面与 GUI 后续一律经此，Task 15 迁）。
  * 位置级序（高→低，与 harness.AgentRegistry.loadAgents 装载序 global→新家 last-wins 同构）：
- * 项目新家 <root>/.sunshinex/agents → 全局 <userConfigDir>/agents。历史旧位置 <root>/agents 不再
- * 兼容读——进面入口（listAgents / AgentRegistry.loadAgents）经 migrateLegacyAgentsOnce 一次性自动
- * 搬入新家（不兼容的改成标准形态），此后盘上只有标准两级。
+ * 项目新家 <root>/.sunshinex/agents → 全局 <userConfigDir>/agents。
  * 与装载面（harness.AgentRegistry）的分工：装载面 fail-fast 且每 id 运行期只装一份；本面是「视图」
  * ——全量列出 + 来源标注（撞名者生效、被撞者标 shadowed 保留在列：项目撞全局——视图对齐装载器
  * 语义，杜绝「显示全局、生效项目副本」的显示/运行分叉）。
@@ -15,11 +13,11 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { agentsDir, migrateLegacyAgentsOnce, parseAgentFrontmatter } from '../harness/agent-defs';
+import { agentsDir, parseAgentFrontmatter } from '../harness/agent-defs';
 import { CatalogWriteError, writeJsonAtomic, notifyCatalogWrite, requireProjectRoot } from './io';
 import type { Listing, Scope } from './types';
 
-export { agentsDir, migrateLegacyAgentsOnce };
+export { agentsDir };
 
 /** PUT /settings/agents 的 id 安全面（单点；Task 15 自 serve/config-helpers 上收——T6 评审移交：
  *  消除 catalog→serve 运行时依赖倒置，serve 面改从本模块 import）：id 直接拼进
@@ -51,11 +49,9 @@ export interface AgentEntry {
 
 /**
  * 两级合并列举（层序=装载序：全局 → 项目新家；各层内按 id 字典序沿 listMcpServers 口径）。
- * 进面先跑 migrateLegacyAgentsOnce（root 非 null 时）——旧位置条目随迁入新家、同轮即可见；迁移
- * warning 并入本面 warnings（失败条目留在原地、不再列举——视图只认标准两级）。
  * 容错口径沿 Listing（D7）：目录缺 = 空条目不算错；单文件畸形（frontmatter 缺块/缺 name、读失败）
- * 一律降级产 warnings 不抛——列举面宁可少列不可抛死。root:null 时项目级整体跳过（只列全局，且不触发
- * 迁移）：与 mcp 模块 root:null→cwd 回退刻意不同——mcp 需要「无项目上下文时回落 cwd 惯例位」继续可操作，
+ * 一律降级产 warnings 不抛——列举面宁可少列不可抛死。root:null 时项目级整体跳过（只列全局）：
+ * 与 mcp 模块 root:null→cwd 回退刻意不同——mcp 需要「无项目上下文时回落 cwd 惯例位」继续可操作，
  * agents 列表面无此需求：目录注册制定义本就依附具体工作区（.sunshinex/agents 是项目概念），凭空落
  * cwd 只会伪造条目。
  * 遮蔽语义（与 harness.AgentRegistry.loadAgents 装载序逐层同构）：项目新家最高（同 id 撞全局，被撞
@@ -63,7 +59,6 @@ export interface AgentEntry {
  */
 export function listAgents(root: string | null, globalDir?: string): Listing<AgentEntry> {
   const warnings: string[] = [];
-  if (root !== null) warnings.push(...migrateLegacyAgentsOnce(root));
   /** 单目录扫描：仅收 <id>/agent.md 常规目录（沿 loadAgentsView 几何，无 agent.md 的目录跳过） */
   const scan = (dir: string, scope: Scope): Map<string, AgentEntry> => {
     const out = new Map<string, AgentEntry>();

@@ -168,9 +168,6 @@ export interface ChatProps {
   onOpenMemory?: (focus?: string) => void;
   /** 学习技能页签:[skills] learned/updated 回显行点击打开(App 开 learned 页签) */
   onOpenLearned?: (skillId?: string) => void;
-  /** G14.31 辅助对话全新视图标记(语义退役:side fork 档零继承转录行,种子=辅助对话
-   *  自身往来,清种子曾致重启恢复后空白)——保留 prop 兼容旧装配,组件内不再消费 */
-  freshView?: boolean;
   /** G14.32 顶栏定名(辅助对话):压过会话名回落链,不露注册 id */
   fixedTitle?: string;
   /** 打开期已知会话形态(attach 应答/打开链 hint):sunx 首帧即定格,免 title GET 竞态 */

@@ -314,8 +314,8 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
       }
       console.log(t(`[skills] collection ${name} installed at ${result.dir}`, `[skills] 集合 ${name} 已安装到 ${result.dir}`));
       console.log(t(
-        `skills (${result.skills.length}): ${result.skills.join(', ')} — usable as /${name}:<id> (namespace ids; disable via GUI plugins panel or plugins CLI)`,
-        `技能 ${result.skills.length} 个：${result.skills.join('、')}——以 /${name}:<id> 使用（命名空间 id；可在 GUI 插件面板或 plugins CLI 停用）`,
+        `skills (${result.skills.length}): ${result.skills.join(', ')} — usable as /${name}:<id> (plugin-id prefix; disable via GUI plugins panel or plugins CLI)`,
+        `技能 ${result.skills.length} 个：${result.skills.join('、')}——以 /${name}:<id> 使用（插件 id 前缀；可在 GUI 插件面板或 plugins CLI 停用）`,
       ));
       if (result.skills.length === 0) process.exitCode = 1;
       return;

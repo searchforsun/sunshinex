@@ -1577,7 +1577,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
       }}
     >
         {/* 对话刻度导航条:左侧 sticky 悬浮(不参与内容流),余量自适应显隐 */}
-        <ChatRail entries={entries} entriesRef={entriesMirrorRef} structureVersion={structureVersion} seedGen={seedGen} chatScrollRef={chatScrollRef} sideChat={sideChat} onReveal={onRevealStable} activeKeyAt={activeUserKeyAt} />
+        <ChatRail entries={entries} entriesRef={entriesMirrorRef} structureVersion={structureVersion} seedGen={seedGen} chatScrollRef={chatScrollRef} onReveal={onRevealStable} activeKeyAt={activeUserKeyAt} />
         {/* 空会话=对应欢迎页 hero(「去掉过时空态,空会话直接显示对应欢迎页」:
             标准会话=WelcomeLogo+欢迎标语(与欢迎页同件同尺),Sunx 会话=SunxMark 名片标+目标标语;
             通道会话=平台大图标+「新会话」(「改回欢迎页样式,图标随应用」——

@@ -20,23 +20,23 @@ interface CmdData {
 export interface SkillRow {
   id: string;
   desc: string;
-  /** B-P1 命名空间（spec §9.2）：插件空间名（空间分组行派生）——面板描述行呈「空间名 · 描述」，插入恒全名 */
-  space?: string;
+  /** 插件技能行所属插件 id（插件分组行派生）——面板描述行呈「插件 id · 描述」，插入恒全名 */
+  pluginId?: string;
 }
 
-/** 命名空间 id → 裸名叶（用户面显示形；`sunshinex:bro` → `bro`，扁平 id 原样） */
+/** 技能 id → 裸名叶（用户面显示形；`sunshinex:bro` → `bro`，扁平 id 原样） */
 export function skillLeaf(id: string): string {
   const i = id.indexOf(':');
   return i < 0 ? id : id.slice(i + 1);
 }
 
 /** 技能面板行 → 实体 chip 引用（插入面单点，「同技能两面插入出 brainstorming·2
- *  消歧尾巴」根修）：id 恒全名（空间技能 `空间:叶`、扁平技能原样）、label 恒裸名叶（用户面零前缀）
+ *  消歧尾巴」根修）：id 恒全名（插件技能 `插件id:叶`、扁平技能原样）、label 恒裸名叶（用户面零前缀）
  *  ——各面（/ 面板、+ 面板、编辑卡、欢迎页、群聊、侧聊）同形铸造，同技能复用同一 chip token；
  *  此前 side-chat/欢迎页散写裸 id、label 形状漂移，同技能被判异实体触发 mintEntityToken 的 ·N 改名 */
 export function skillEntityRef(item: CmdItem): { kind: 'skill' | 'cmd'; id: string; label: string } {
   if (item.kind !== 'skill') return { kind: 'cmd', id: item.name, label: item.name };
-  return { kind: 'skill', id: item.space !== undefined ? `${item.space}:${item.name}` : item.name, label: item.name };
+  return { kind: 'skill', id: item.pluginId !== undefined ? `${item.pluginId}:${item.name}` : item.name, label: item.name };
 }
 
 /** /commands 装载窗(「发 / 系统命令不立即生效/显示」根修面):模块级缓存 +
@@ -105,8 +105,8 @@ export function useCommandPalette(
             if (s.disabled === true) continue; // 停用技能(加载开关)不进出牌候选
             if (seen.has(s.id)) continue;
             seen.add(s.id);
-            const space = g.source === 'plugin' && g.project !== undefined ? g.project : undefined;
-            rows.push({ id: s.id, desc: s.description ?? s.name ?? '', ...(space !== undefined ? { space } : {}) });
+            const pluginId = g.source === 'plugin' && g.project !== undefined ? g.project : undefined;
+            rows.push({ id: s.id, desc: s.description ?? s.name ?? '', ...(pluginId !== undefined ? { pluginId } : {}) });
           }
         }
         setSkills(rows);
@@ -117,7 +117,7 @@ export function useCommandPalette(
   useEffect(reloadSkills, [reloadSkills]);
   /** 在册命令/技能名注册（粘贴 `/cmd` 文本反解析成实体 chip 的判据；面板装载即刷新） */
   useEffect(() => {
-    setKnownSlashCommands(cmdData?.commands ?? [], skills.flatMap((s) => (s.space !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
+    setKnownSlashCommands(cmdData?.commands ?? [], skills.flatMap((s) => (s.pluginId !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
   }, [cmdData, skills]);
   const getCmdDataReady = useCallback((): Promise<CmdData | null> => cmdReady ?? Promise.resolve(null), []);
   return { cmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady };
@@ -135,9 +135,9 @@ export function slashItemsFor(
   const q = token.query.toLowerCase();
   const skillItems = skills
     .map((s) => {
-      // B-P1（spec §9.2 用户面零前缀）：面板显裸名叶 + 「空间名 · 描述」；name=叶（选中插叶形软引用，模型侧裸名别名解析），space 随行供插入面落全名
+      // 用户面零前缀：面板显裸名叶 + 「插件 id · 描述」；name=叶（选中插叶形软引用，模型侧裸名别名解析），pluginId 随行供插入面落全名
       const leaf = skillLeaf(s.id);
-      return { cmd: `/${leaf}`, name: leaf, desc: s.space !== undefined ? `${s.space} · ${s.desc}` : s.desc, space: s.space, idx: leaf.toLowerCase().indexOf(q), ok: true, kind: 'skill' as const };
+      return { cmd: `/${leaf}`, name: leaf, desc: s.pluginId !== undefined ? `${s.pluginId} · ${s.desc}` : s.desc, pluginId: s.pluginId, idx: leaf.toLowerCase().indexOf(q), ok: true, kind: 'skill' as const };
     })
     .filter((x) => x.idx >= 0)
     .sort((a, b) => a.idx - b.idx);

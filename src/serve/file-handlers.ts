@@ -22,7 +22,7 @@ import type { RemoteChannel } from '../types';
 
 export interface FileHandlerIo {
   send(res: http.ServerResponse, status: number, body: object): void;
-  sessionFor(res: http.ServerResponse, id: string | undefined): SessionRuntime | undefined;
+  sessionFor(res: http.ServerResponse, id: string): SessionRuntime | undefined;
 }
 
 /** tree 忽略名集（G8b T4 /tree 端点）：VCS 内脏/依赖安装物/构建产物——GUI 树的纯噪音，恒不枚举 */

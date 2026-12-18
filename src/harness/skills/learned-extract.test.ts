@@ -6,7 +6,6 @@ import * as path from 'path';
 import {
   LEARNED_EXTRACTION_MARKER,
   buildLearnedExtractionPrompt,
-  parseLearnedEnvelope,
   parseLearnedVerdict,
   validSkillName,
   extractLearnedSkill,
@@ -200,14 +199,6 @@ test('learned-extract：三态裁决解析——create / update(带 id) / skip',
   assert.equal(parseLearnedVerdict(JSON.stringify({ action: 'update', skill: { name: 'verify-before-done', description: 'd', body } })), null);
   // 未知 action → 畸形
   assert.equal(parseLearnedVerdict('{"action":"delete"}'), null);
-});
-
-test('learned-extract：兼容面 parseLearnedEnvelope——create 出 skill,update/skip/畸形归 null', () => {
-  const body = '## When to Use\nx\n## Procedure\ny\n## Pitfalls\nz — because w\n## Verification\nv';
-  const raw = JSON.stringify({ action: 'create', skill: { name: 'verify-before-done', description: 'Assert green', body } });
-  assert.equal(parseLearnedEnvelope(raw)?.skill?.name, 'verify-before-done');
-  assert.equal(parseLearnedEnvelope('```json\n' + raw + '\n```')?.skill?.name, 'verify-before-done');
-  assert.equal(parseLearnedEnvelope('{"action":"skip"}')?.skill, null);
 });
 
 test('learned-extract：名字质量门(G14.92)——纯数字/单词命令/回退名/无字母全挡', () => {

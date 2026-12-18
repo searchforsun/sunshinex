@@ -17,7 +17,7 @@ describe('统一实体协议（skill / cmd / $# 面板映射）', () => {
 
   it('formatEntityHref: 协议往返稳定', () => {
     expect(formatEntityHref({ kind: 'skill', id: 'deploy', label: 'deploy' })).toBe('skill:deploy');
-    // B-P1 命名空间（spec §9.2 双冒号词法锚）：namespaced id 全名往返——href 承载 `skill:<空间>:<名>`，解析首冒号切 kind、余量整体作 id（换回旧解析即红）
+    // 插件技能 id 全名往返——href 承载 `skill:<插件id>:<名>`，解析首冒号切 kind、余量整体作 id（换回旧解析即红）
     expect(formatEntityHref({ kind: 'skill', id: 'sunshinex:bro', label: 'bro' })).toBe('skill:sunshinex:bro');
     expect(formatEntityHref({ kind: 'cmd', id: 'compact', label: 'compact' })).toBe('cmd:compact');
   });

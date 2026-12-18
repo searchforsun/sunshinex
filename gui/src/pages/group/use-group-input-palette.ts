@@ -88,7 +88,7 @@ export function useGroupInputPalette(opts: {
   const { cmdData, cmdActive, setCmdActive, skills, reloadSkills } = useCommandPalette(conn);
   /** 群控制命令也纳入粘贴反解析判据（命令面板清单不含群控制三条） */
   useEffect(() => {
-    setKnownSlashCommands([...(cmdData?.commands ?? []), ...SUNX_GROUP_COMMANDS], skills.flatMap((s) => (s.space !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
+    setKnownSlashCommands([...(cmdData?.commands ?? []), ...SUNX_GROUP_COMMANDS], skills.flatMap((s) => (s.pluginId !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
   }, [cmdData, skills]);
 
   const mentionCandidates = useMemo(() => {

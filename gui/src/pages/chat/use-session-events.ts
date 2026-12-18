@@ -284,9 +284,9 @@ export function useSessionEvents(deps: {
           openRun: snap.openRun ?? -1,
           openSeg: snap.openSeg ?? -1,
         });
-        // 辅助对话(freshView)种子照常落屏(「辅助会话持久化和加载还是有问题」):
+        // 辅助对话种子照常落屏(「辅助会话持久化和加载还是有问题」):
         // side fork 档零转录行(主对话上下文只在模型侧,daemon pruneSideForkArchive 裁剪),种子里只有
-        // 辅助对话自身的往来——旧「种子清零」在重启/重开恢复时把自身记录也清空=加载后空白
+        // 辅助对话自身的往来
         if (snap.hasMore !== undefined) {
           // 三期历史链:尾窗播种(服务端缺省 200)元数据入态——后台加载链(下方 effect)消费
           next = { ...next, history: { total: snap.total ?? snap.messages.length, oldestSeq: snap.oldestSeq ?? 0, hasMore: snap.hasMore === true, complete: snap.hasMore !== true } };

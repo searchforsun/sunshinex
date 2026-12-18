@@ -78,7 +78,7 @@ export function ComposerPlusPanel({
   atHint?: string;
 }): JSX.Element {
   const [cmds, setCmds] = useState<Array<{ name: string; desc: string }> | null>(null);
-  const [skills, setSkills] = useState<Array<{ id: string; desc: string; space?: string }> | null>(null);
+  const [skills, setSkills] = useState<Array<{ id: string; desc: string; pluginId?: string }> | null>(null);
   /** 文件浏览当前目录('' = 会话 root)与目录项;null = 加载中 */
   const [path, setPath] = useState('');
   const [entries, setEntries] = useState<Array<{ name: string; kind: 'dir' | 'file' }> | null>(null);
@@ -120,15 +120,15 @@ export function ComposerPlusPanel({
       (r) => {
         if (!alive) return;
         const seen = new Set<string>(); // 跨源同 id 去重(面板单列,遮蔽裁决属装配面)
-        const rows: Array<{ id: string; desc: string; space?: string }> = [];
+        const rows: Array<{ id: string; desc: string; pluginId?: string }> = [];
         for (const g of r.groups) {
-          // B-P1 命名空间（spec §9.2）：插件空间组行携带空间名——描述行呈「空间名·描述」，显示名恒裸名（用户面零前缀）
-          const space = g.source === 'plugin' && g.project !== undefined ? g.project : undefined;
+          // 插件组行携带插件 id——描述行呈「插件 id·描述」，显示名恒裸名（用户面零前缀）
+          const pluginId = g.source === 'plugin' && g.project !== undefined ? g.project : undefined;
           for (const s of g.skills) {
             if (s.disabled === true) continue; // 停用技能(加载开关)不进 + 面板技能区
             if (seen.has(s.id)) continue;
             seen.add(s.id);
-            rows.push({ id: s.id, desc: s.description ?? s.name ?? '', ...(space !== undefined ? { space } : {}) });
+            rows.push({ id: s.id, desc: s.description ?? s.name ?? '', ...(pluginId !== undefined ? { pluginId } : {}) });
           }
         }
         if (alive) setSkills(rows);
@@ -437,14 +437,14 @@ export function ComposerPlusPanel({
       {skills === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
       {skills !== null && skills.length === 0 && <div className="sx-plus-empty">{t('No skills', '暂无技能')}</div>}
       {skills
-        ?.filter((s) => skillQuery.trim() === '' || s.id.toLowerCase().includes(skillQuery.trim().toLowerCase()) || s.desc.toLowerCase().includes(skillQuery.trim().toLowerCase()) || (s.space ?? '').toLowerCase().includes(skillQuery.trim().toLowerCase()))
+        ?.filter((s) => skillQuery.trim() === '' || s.id.toLowerCase().includes(skillQuery.trim().toLowerCase()) || s.desc.toLowerCase().includes(skillQuery.trim().toLowerCase()) || (s.pluginId ?? '').toLowerCase().includes(skillQuery.trim().toLowerCase()))
         .map((s) => (
           <button
             key={s.id}
             type="button"
             role="menuitem"
             className="sx-plus-row"
-            data-tip={s.space !== undefined ? `${s.space} · ${s.desc}` : s.desc}
+            data-tip={s.pluginId !== undefined ? `${s.pluginId} · ${s.desc}` : s.desc}
             onClick={() => {
               // B-P1：插入实体 id 恒全名（用户面显示裸名，双击/模型侧解析走全名）；纯文本回落行同样全名
               if (onInsertEntity !== undefined) onInsertEntity({ kind: 'skill', id: s.id, label: s.id.split(':').pop() ?? s.id });
@@ -453,7 +453,7 @@ export function ComposerPlusPanel({
           >
             <EntityChipIcon kind="skill" />
             <span className="sx-plus-name">{s.id.split(':').pop() ?? s.id}</span>
-            <span className="sx-plus-desc">{s.space !== undefined ? `${s.space} · ${s.desc}` : s.desc}</span>
+            <span className="sx-plus-desc">{s.pluginId !== undefined ? `${s.pluginId} · ${s.desc}` : s.desc}</span>
           </button>
         ))}
         </>

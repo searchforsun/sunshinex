@@ -438,8 +438,8 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
     const sessionCount = listSessions(dataDir).length;
     // Task 7 kind 透出（spec §3,GUI 侧栏远程组消费归 Task 11）:root 谓词推导——`ssh://` 形态=
     // remote(hostId 自 URI 拆解;hostName 查档案,缺档/已删主机留空串,行仍出列=降级可见);本地=
-    // local;无档历史行(不可 attach)kind 缺省不参与形态分组。响应形状向后兼容(kind 等为新可选
-    // 字段,旧 GUI 忽略)。坏形态 URI(手改档)hostId/hostName 留空不抛——行照出
+    // local;无档历史行(不可 attach)kind 缺省不参与形态分组。坏形态 URI(手改档)hostId/hostName
+    // 留空不抛——行照出
     let kind: 'local' | 'remote' | undefined;
     let hostId: string | undefined;
     let hostName: string | undefined;
@@ -455,9 +455,8 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
     } else if (root !== undefined) {
       kind = 'local';
     }
-    // 默认锚点工作区只读标记(2026-12-18 统一收敛):root 末段走 isDefaultWorkspaceSlug 单点
-    // (与 G14.96 降级判定同源);每行恒显式布尔(默认锚 true/普通行 false),不兼容旧契约——
-    // GUI 默认工作区判定只读本字段,不再各面自拼 basename
+    // 默认锚点工作区只读标记(2026-12-18 统一收敛):root 末段走 isDefaultWorkspaceSlug 单点;
+    // 每行恒显式布尔(默认锚 true/普通行 false)——GUI 默认工作区判定只读本字段,不再各面自拼 basename
     const isDefault = root !== undefined && isDefaultWorkspaceSlug(path.basename(root.replace(/[\\/]+$/, '')));
     // createdAt=注册目录创建时刻(birthtime;项目排序「创建时间」维度的数据面)
     rows.push({
@@ -466,7 +465,7 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
       ...(hostId !== undefined ? { hostId } : {}),
       ...(hostName !== undefined ? { hostName } : {}),
       isDefault,
-      // 显示名别名：可选字段向后兼容（旧 GUI 忽略），缺省=无别名
+      // 显示名别名（可选字段，缺省=无别名）
       ...(name !== undefined ? { name } : {}),
       slug: ent.name,
       mtime: st.mtimeMs,

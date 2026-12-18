@@ -39,8 +39,8 @@ export interface SkillEntry {
 }
 
 /** 停用/平台不可用插件的技能根（B-P2 启用态列只读展示面）：不在装载链，仅入清单标 pluginEnabled:false */
-function disabledPluginSkills(root: string, enabled: Array<{ dir: string; space: string }>): Array<{ dir: string; space: string }> {
-  return allPluginSkills(root).filter((p) => !enabled.some((e) => e.dir === p.dir && e.space === p.space));
+function disabledPluginSkills(root: string, enabled: Array<{ dir: string; pluginId: string }>): Array<{ dir: string; pluginId: string }> {
+  return allPluginSkills(root).filter((p) => !enabled.some((e) => e.dir === p.dir && e.pluginId === p.pluginId));
 }
 
 /** 单目录枚举候选 id（条目几何层）：仅收子目录且 id 过 isValidSkillId 规范校验（沿 loadSkillsFrom
@@ -62,7 +62,7 @@ function listCandidateIds(dir: string): string[] {
  * project > user > learned > plugin，组内沿链现序（readdir 序）。opts.pluginSkillDirs 显式传参 =
  * 测试/重定向口（沿 priorityChain 尾参口径），缺省经 harness pluginSkills 收集。
  */
-export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: string; space: string }> }): Listing<SkillEntry> {
+export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: string; pluginId: string }> }): Listing<SkillEntry> {
   const pluginSkillRows = opts?.pluginSkills ?? pluginSkills(root);
   const disabledPluginRows = opts?.pluginSkills ?? disabledPluginSkills(root, pluginSkillRows);
   // 段切分沿 priorityChain 构成（项目根 → user 根 → learned 根 → 插件根）：前段长度 =
@@ -71,11 +71,11 @@ export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: st
   const chain = priorityChain(root, pluginSkillRows.map((t) => t.dir));
   const nProject = PROJECT_SKILL_ROOTS_ASC.length;
   const nUser = 1 + USER_SKILL_ROOTS_ASC.length; // 用户段=原生根+HOME 四兼容根(全局兼容)
-  const segments: ReadonlyArray<{ source: SkillSource; dirs: string[]; spaces?: string[] }> = [
+  const segments: ReadonlyArray<{ source: SkillSource; dirs: string[]; pluginIds?: string[] }> = [
     { source: 'project', dirs: chain.slice(0, nProject) },
     { source: 'user', dirs: chain.slice(nProject, nProject + nUser) },
     { source: 'learned', dirs: chain.slice(nProject + nUser, nProject + nUser + 1) },
-    { source: 'plugin', dirs: chain.slice(nProject + nUser + 1), spaces: pluginSkillRows.map((t) => t.space) },
+    { source: 'plugin', dirs: chain.slice(nProject + nUser + 1), pluginIds: pluginSkillRows.map((t) => t.pluginId) },
   ];
   const entries: SkillEntry[] = [];
   const winner = new Map<string, SkillSource>(); // id → 跨源胜者来源（链上首个成功装载的来源段）
@@ -83,10 +83,10 @@ export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: st
   for (const seg of segments) {
     seenInSegment.clear();
     for (const [segIdx, dir] of seg.dirs.entries()) {
-      // B-P1 命名空间：插件段条目 id = `<空间>:<目录id>` 全名（seg.spaces 与 dirs 同序；非插件段 undefined=扁平）
-      const segSpace = seg.spaces?.[segIdx];
+      // 插件段条目 id = `<插件id>:<目录id>`（seg.pluginIds 与 dirs 同序；非插件段 undefined=扁平）
+      const segPluginId = seg.pluginIds?.[segIdx];
       for (const leafId of listCandidateIds(dir)) {
-        const id = segSpace !== undefined ? `${segSpace}:${leafId}` : leafId;
+        const id = segPluginId !== undefined ? `${segPluginId}:${leafId}` : leafId;
         if (seenInSegment.has(id)) continue; // 组内去重：同 source 段内就近胜出，败者不列（非跨源遮蔽）
         // 清单解析走 parseSkillFrontmatter 单点（frontmatter 词法沿装载口径），刻意不走 resolveSkill——
         // 后者是出牌面（resolve 三态），manifest.params 非空且无实参即 SKILL_PARAM_MISSING 失败，
@@ -107,7 +107,7 @@ export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: st
           description: meta.description,
           version: meta.version,
           source: seg.source,
-          // 落盘目录随 leafId（B-P1 命名空间：插件段 id 带空间前缀，物理目录仍是 `<dir>/<leafId>`）
+          // 落盘目录随 leafId（插件段 id 带插件 id 前缀，物理目录仍是 `<dir>/<leafId>`）
           sourceDir: path.join(dir, leafId),
           ...(shadowedBy !== undefined ? { shadowedBy } : {}),
           ...(seg.source === 'plugin' ? { pluginEnabled: true } : {}),
@@ -120,7 +120,7 @@ export function listSkills(root: string, opts?: { pluginSkills?: Array<{ dir: st
   // （停用行的可见性让位给链上生效行，防同 id 双行混淆）
   for (const row of disabledPluginRows) {
     for (const leafId of listCandidateIds(row.dir)) {
-      const id = `${row.space}:${leafId}`;
+      const id = `${row.pluginId}:${leafId}`;
       if (winner.has(id)) continue;
       const file = skillFileAt(path.join(row.dir, leafId));
       if (file === undefined) continue;

@@ -73,7 +73,7 @@ function chainEntries(root: string): Array<{ action?: string; observation: strin
 // /skill 改插入引用（spec 2026-11-04 §4.2 硬载退役）：选定即把 `/id ` 回填输入框（用户补意图后提交——
 // 模型经清单+skill 工具软加载）；链上零注入、无硬载回执；使用记录保留（选择卡排序源）
 
-/** B-P1 技能命名空间（spec §9.2）后的内置技能尾集：sunshinex:* 内置插件技能恒在册，
+/** 插件技能后的内置技能尾集：sunshinex:* 内置插件技能恒在册，
  *  按名码点排序恒尾随大写开头的夹具技能名（formatSkillsIndex 同比较器）。 */
 const BUILTIN_SKILL_NAMES = ['bro', 'interrogate', 'ketchup', 'reflect', 'reframe', 'sharpen'] as const; // 码点序(reflect<reframe)
 
@@ -89,7 +89,7 @@ test('/skill：选择卡列技能、选定即回填 /id 引用（零链上注入
     const q = ctrl.getState().question;
     assert.ok(q, '选择卡挂起');
     assert.equal(q!.filterable, undefined, '≤8 项不开筛选');
-    // B-P1 命名空间面：项目技能夹具（大写名，码点序在前）+ 内置 sunshinex:* 技能尾集
+    // 插件技能面：项目技能夹具（大写名，码点序在前）+ 内置 sunshinex:* 技能尾集
     assert.deepEqual(
       q!.options.map((o) => o.label),
       ['Greet', 'Retro', ...BUILTIN_SKILL_NAMES],
@@ -113,7 +113,7 @@ test('/skill：>8 技能全量选项 + filterable 标记（筛选在渲染层，
     await waitFor(() => ctrl.getState().status === 'awaiting-question');
     const q = ctrl.getState().question;
     assert.equal(q!.filterable, true, '>8 启用筛选');
-    // 9 夹具 + 5 内置 sunshinex:* 插件技能（B-P1 命名空间面——在册技能恒含内置尾集）
+    // 9 夹具 + 5 内置 sunshinex:* 插件技能（在册技能恒含内置尾集）
     assert.equal(q!.options.length, 9 + BUILTIN_SKILL_NAMES.length, '全量直出、无 More… 导航行');
     assert.ok(!q!.options.some((o) => o.label === 'More…'), '会话层不注入导航行');
     ctrl.resolveAskAnswer({ type: 'dismissed' });
@@ -135,7 +135,7 @@ test('/skill：零项目技能仍弹卡（内置 sunshinex:* 保底，空清单�
     assert.deepEqual(emptyQ!.options.map((o) => o.label), [...BUILTIN_SKILL_NAMES], '卡列恰为内置 sunshinex:* 技能');
     ctrl.resolveAskAnswer({ type: 'selected', labels: ['bro'] });
     await pEmpty;
-    assert.deepEqual(emptyPrefilled, ['/sunshinex:bro '], '选定内置技能回填全空间 id 引用（命名空间面）');
+    assert.deepEqual(emptyPrefilled, ['/sunshinex:bro '], '选定内置技能回填带插件 id 前缀的引用');
     assert.equal(ctrl.getState().status, 'idle');
 
     // 运行中拒绝（守卫沿 /resume 先例；manual 模式下 guard 层 ask 已收敛于非只读命令——

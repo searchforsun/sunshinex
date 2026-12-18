@@ -236,7 +236,7 @@ export function assembleGuiModel(
  * SessionRuntime（按 root 独立装配 createRuntime——独立泵/影子投影/转录/run 票据），daemon 持
  * 全局面：seq 计数（T1 裁定：全局单调而非每会话——跨会话帧不重号，客户端按 sessionId 过滤后仍是
  * 严格递增流）、WS 连接面、激活会话指针。HTTP 面：healthz 免鉴权 + 会话维端点（/session/:id/*）
- * 与裸端点（/submit 等四件 = 激活会话别名，G2 gui 面渐进迁移不破，v1.x 移除）经 Bearer token 鉴权
+ * 经 Bearer token 鉴权
  * （§4.3：仅回环 + token；远程暴露由 ExposeManager 承载——bind 回环仍是鉴权面的第一道，隧道侧另走
  * 长期 token+单消费槽 cookie）。WS 事件面：onEvent 单点泵入 → 帧挂 sessionId
  * 广播全部连接 + 各会话 512 环形缓冲，连接建立即补发全部会话缓冲（会话序 s1..sN，各内缓冲序——
@@ -252,8 +252,8 @@ export class GuiDaemon {
   /** seq 泵计数（G3 seq 协议 + T1 全局裁定）：计数在先帧在后（首帧 seq=1），跨会话全局单调不重置——
    *  各会话 snapshot.lastSeq 同一计数器分配故各自单调 */
   private seqCounter = 0;
-  /** 激活会话（spec §7 Ruling 1）：最近 create/attach 的会话；裸端点挂它。UI 切换 =
-   *  纯前端状态，不改 daemon active（协议兼容层概念，不是 UI 状态） */
+  /** 激活会话（spec §7 Ruling 1）：最近 create/attach 的会话；channels/schedules 在座判据与
+   *  activeId() 观测消费。UI 切换 = 纯前端状态，不改 daemon active */
   private active?: string;
   private server?: http.Server;
   /** 幂等收口：首调落链，后续调用复用同一 Promise（close 链只走一遍） */
@@ -813,7 +813,7 @@ export class GuiDaemon {
     return this.sessions.get(id);
   }
 
-  /** 激活会话 id（无会话时 undefined——裸端点 409 的判据） */
+  /** 激活会话 id（无会话时 undefined） */
   activeId(): string | undefined {
     return this.active;
   }
@@ -1223,7 +1223,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     ? monitorEventLoopDelay({ resolution: 20 })
     : undefined;
 
-  /** 内部路由表（T1 会话中心：会话维端点 + 裸端点激活别名；G2 /snapshot、G3 /steer 平移）；
+  /** 内部路由表（T1 会话中心：全部会话维端点 /session/:id/*）；
    *  静态资源走 dispatch 的 GET 兜底分支，不占路由表 */
   private readonly routes: ReadonlyArray<Route> = [
     { method: 'GET', path: '/healthz', auth: false, run: async (_req, res) => this.send(res, 200, { ok: true }) },
@@ -1522,11 +1522,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'DELETE', path: '/remote/hosts/:id', auth: true, run: async (_req, res, p) => remoteHandlers.handleHostsDelete(this.remoteHandlerIo, res, p.id) },
     { method: 'POST', path: '/remote/hosts/:id/test', auth: true, run: async (_req, res, p) => remoteHandlers.handleHostsTest(this.remoteHandlerIo, res, p.id) },
     { method: 'GET', path: '/remote/dirpicker', auth: true, run: async (req, res) => remoteHandlers.handleRemoteDirpicker(this.remoteHandlerIo, req, res) },
-    // 裸端点 = 激活会话别名（G3 兼容裁定：G2 gui 面不破，v1.x 移除）；无 active 409
-    { method: 'POST', path: '/submit', auth: true, run: (req, res) => this.handleSubmit(req, res, undefined) },
-    { method: 'POST', path: '/steer', auth: true, run: (req, res) => this.handleSteer(req, res, undefined) },
-    { method: 'POST', path: '/interrupt', auth: true, run: async (_req, res) => this.handleInterrupt(res, undefined) },
-    { method: 'GET', path: '/snapshot', auth: true, run: async (req, res) => this.handleSnapshot(req, res, undefined) },
     // 远程暴露五端点（D119 批3 外提 serve/expose-handlers 单点）：exchange 单消费槽接管+status/enable/
     // disable/token-refresh 四薄委托——io getter 每请求取当帧触点面（槽位/token 随路由变更即时生效）
     ...exposeRoutes(() => this.exposeHandlerIo),
@@ -1731,17 +1726,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     }
   }
 
-  /** 会话解析单点：id=undefined 走激活别名（无 active 409 {no active session}——G3 裸端点兼容裁定）；
-   *  显式 id 未知 404 {unknown session}。响应已发即回 undefined（调用方直返） */
-  private sessionFor(res: http.ServerResponse, id: string | undefined): SessionRuntime | undefined {
-    if (id === undefined) {
-      const active = this.active !== undefined ? this.sessions.get(this.active) : undefined;
-      if (active === undefined) {
-        this.send(res, 409, { error: 'no active session' });
-        return undefined;
-      }
-      return active;
-    }
+  /** 会话解析单点：未知 id 404 {unknown session}。响应已发即回 undefined（调用方直返） */
+  private sessionFor(res: http.ServerResponse, id: string): SessionRuntime | undefined {
     const session = this.sessions.get(id);
     if (session === undefined) {
       this.send(res, 404, { error: 'unknown session' });
@@ -2249,28 +2235,26 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     return undefined;
   }
 
-  private async handleSubmit(req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): Promise<void> {
+  private async handleSubmit(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
     // GUI 发起轮打标(「sunshinex 的输入回答不应该让飞书收到」):通道绑定
     // 会话的 HTTP 提交进引擎抑制集,该轮出站不投影进 IM(engine done 帧清位)。
     // **仅空闲提交打标**(复裁定「共享轮正常显示给飞书用户回答」):busy=IM 轮进行中,GUI
     // 穿插进共享轮——回答照常给飞书;空闲提交才是 GUI 发起的新轮,才静默
-    if (id !== undefined) {
-      const rt = this.sessions.get(id);
-      if (rt === undefined || rt.status() === 'idle') this.channelsEngine.markGuiRun(id);
-    }
+    const rt = this.sessions.get(id);
+    if (rt === undefined || rt.status() === 'idle') this.channelsEngine.markGuiRun(id);
     await sessionHandlers.handleSubmit(this.sessionIo, req, res, id);
   }
 
-  private handleInterrupt(res: http.ServerResponse, id: string | undefined): void {
+  private handleInterrupt(res: http.ServerResponse, id: string): void {
     sessionHandlers.handleInterrupt(this.sessionIo, res, id);
   }
 
-  private async handleSteer(req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): Promise<void> {
+  private async handleSteer(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
     // 穿插不打标(复裁定:穿插=进共享轮,回答照常给飞书)
     await sessionHandlers.handleSteer(this.sessionIo, req, res, id);
   }
 
-  private async handleReset(res: http.ServerResponse, id: string | undefined): Promise<void> {
+  private async handleReset(res: http.ServerResponse, id: string): Promise<void> {
     await sessionHandlers.handleReset(this.sessionIo, res, id);
   }
 
@@ -2303,7 +2287,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     this.send(res, 400, { error: 'turn or userFromEnd query param required' });
   }
 
-  private handleSnapshot(req: http.IncomingMessage, res: http.ServerResponse, id: string | undefined): void {
+  private handleSnapshot(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
     // 三期分页:tail(缺省 200)/before+limit(补全页)。校验失败 400;tail 与 before 互斥
     const q = urlOf(req).searchParams;
     const numOf = (k: string): number | undefined => {

@@ -333,8 +333,7 @@ export function sanitizeTurn(raw: unknown): TurnFileChange[] | undefined {
 
 /** 轮次产物行净化（行面字段不予信任，同 sanitizeChanges 口径）：kind 判别联合逐类校验——
  *  file=path 必带非空+source 枚举收敛+callId 严判；url=http(s) 形态；command=非空；title/desc
- *  严判非空串截 120；旧档 {path,source} 行（kind 化前落档）一次性升级为 kind:'file'（读取侧
- *  迁移,非双轨）；key 去重保首现——坏行整条弃 */
+ *  严判非空串截 120；缺/未知 kind 整条丢弃；key 去重保首现——坏行整条弃 */
 export function sanitizeArtifacts(raw: unknown): Artifact[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out: Artifact[] = [];
@@ -352,7 +351,7 @@ export function sanitizeArtifacts(raw: unknown): Artifact[] | undefined {
   };
   for (const a of raw) {
     const o = (a ?? {}) as Partial<Record<string, unknown>>;
-    const kind = typeof o.kind === 'string' ? o.kind : 'file'; // 旧档无 kind:path 行升级为 file
+    const kind = typeof o.kind === 'string' ? o.kind : '';
     const title = str(o.title);
     const desc = str(o.desc);
     const meta = { ...(title !== undefined ? { title } : {}), ...(desc !== undefined ? { desc } : {}) };
@@ -368,6 +367,7 @@ export function sanitizeArtifacts(raw: unknown): Artifact[] | undefined {
       push({ kind: 'command', command, source: 'tool', ...meta });
       continue;
     }
+    if (kind !== 'file') continue;
     const path = typeof o.path === 'string' && o.path !== '' ? o.path : undefined;
     if (path === undefined || typeof o.source !== 'string') continue;
     if (o.source !== 'write' && o.source !== 'edit' && o.source !== 'bash' && o.source !== 'tool') continue;

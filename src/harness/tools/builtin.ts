@@ -439,7 +439,7 @@ export function builtinTools(
       },
       name: 'skill',
       description:
-        'Load a skill\'s full instructions by id when the task matches an entry in the available skills list; use only ids that appear in the available skills list — never guess or invent a name; plugin/collection skills are listed with namespaced ids <plugin-id>:<skill-id> and live under ~/.sunshinex/plugins/<plugin-id>/; the body is returned verbatim and never truncated, so load it only when the task matches. Skills are live: one you create (or one announced by a later [skills] notice in this conversation) is usable by its id immediately — no new session needed',
+        'Load a skill\'s full instructions by id when the task matches an entry in the available skills list; use only ids that appear in the available skills list — never guess or invent a name; plugin/collection skills are listed with plugin-prefixed ids <plugin-id>:<skill-id> and live under ~/.sunshinex/plugins/<plugin-id>/; the body is returned verbatim and never truncated, so load it only when the task matches. Skills are live: one you create (or one announced by a later [skills] notice in this conversation) is usable by its id immediately — no new session needed',
       category: 'read',
       fullObservation: true,
       executor: async (input: ToolInput) => {

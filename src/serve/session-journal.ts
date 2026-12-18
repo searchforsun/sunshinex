@@ -139,13 +139,8 @@ export function shadowJournalEventsOn(rt: SessionRuntime): { events: SessionEven
     if (!fs.existsSync(file)) return { events: [], cut: rt.lastSeqNum };
     const events: SessionEvent[] = [];
     for (const row of parseJournalFile(file).events) {
-      // 旧写面兼容(seedShadow 同款):board 行 ev/e 二取一,缺一跳过(坏行不得炸水合)
-      const e =
-        row.t === 'board'
-          ? ((row as { e?: SessionEvent }).e ?? (row as { ev?: SessionEvent }).ev)
-          : row.t === 'delegation' || row.t === 'subagent'
-            ? row.e
-            : undefined;
+      // 坏行（缺事件载荷）跳过，不得炸水合
+      const e = row.t === 'board' || row.t === 'delegation' || row.t === 'subagent' ? (row as { e?: SessionEvent }).e : undefined;
       if (e !== undefined && isShadowEvent(e)) events.push(e);
     }
     return { events, cut: rt.lastSeqNum };

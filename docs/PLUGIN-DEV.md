@@ -118,7 +118,7 @@ server 名即工具前缀段（`mcp__<server名>__<工具名>`）。撞名裁定
 ### 4.2 skills
 
 - `skills` = 相对插件根的**目录数组**；每个目录内含 `{id}/SKILL.md`（frontmatter 与正文同主仓技能规范，见 AGENTS.md §6）。
-- 插件技能以 `<插件id>:<技能id>` 全名注册（命名空间共载，跨插件同叶名不遮蔽）；裸名沿装载链解析为唯一别名，跨空间撞名报 INVALID_ARG 列全名清单。
+- 插件技能以 `<插件id>:<技能id>` 全名注册（跨插件同叶名共载不遮蔽）；裸名沿装载链解析为唯一别名，跨插件撞名报 INVALID_ARG 列全名清单。
 - 优先级整链最低：项目级五根（`.sunshinex` > `.agents` > `.claude` > `.codex` > `.cursor`）> 全局级 > 学习级 > 插件；扁平根 id 撞名就近遮蔽，被遮蔽者静默让位。
 - 仅 enabled 且平台可用的插件并入；目录缺失/为空静默跳过。集合形态（含多技能目录或 `plugin.json`）可用 `sunshinex skills install <来源> [--as <集合名>]` 安装到 `~/.sunshinex/plugins/<集合名>/`，`sunshinex skills remove <集合名>` 卸载。
 

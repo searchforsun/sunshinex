@@ -75,21 +75,21 @@ export function isValidSkillId(id: string): boolean {
   return SKILL_ID_PATTERN.test(id);
 }
 
-/** 技能引用解析（B-P1 命名空间，spec §9.2）：全名 `<空间>:<leaf>` → {space, leaf}；裸名 `<leaf>` →
- *  {leaf}（space 缺席 = 裸名别名通道）。词形校验：两段各自过 SKILL_ID_PATTERN（冒号仅作切分符，
+/** 技能引用解析（插件技能）：全名 `<插件id>:<leaf>` → {pluginId, leaf}；裸名 `<leaf>` →
+ *  {leaf}（pluginId 缺席 = 裸名别名通道）。词形校验：两段各自过 SKILL_ID_PATTERN（冒号仅作切分符，
  *  不入 id 字符集）；非法词形返回 null（调用方落 SKILL_NOT_FOUND）。 */
-export function parseSkillRef(id: string): { space?: string; leaf: string } | null {
+export function parseSkillRef(id: string): { pluginId?: string; leaf: string } | null {
   const idx = id.indexOf(':');
   if (idx < 0) return SKILL_ID_PATTERN.test(id) ? { leaf: id } : null;
-  const space = id.slice(0, idx);
+  const pluginId = id.slice(0, idx);
   const leaf = id.slice(idx + 1);
-  if (!SKILL_ID_PATTERN.test(space) || !SKILL_ID_PATTERN.test(leaf)) return null;
-  return { space, leaf };
+  if (!SKILL_ID_PATTERN.test(pluginId) || !SKILL_ID_PATTERN.test(leaf)) return null;
+  return { pluginId, leaf };
 }
 
 /** 扫描单根目录下 {id}/SKILL.md（文件名口径见 skillFileIn）。
- *  space（B-P1 命名空间，spec §9.2）在场 = 插件根：条目 id 装载为 `<空间>:<目录id>` 全名 */
-function loadSkillsFrom(dir: string, space?: string): SkillManifest[] {
+ *  pluginId 在场 = 插件技能根：条目 id 装载为 `<pluginId>:<目录id>` */
+function loadSkillsFrom(dir: string, pluginId?: string): SkillManifest[] {
   if (!fs.existsSync(dir)) return [];
   let entries: fs.Dirent[];
   try {
@@ -105,7 +105,7 @@ function loadSkillsFrom(dir: string, space?: string): SkillManifest[] {
     if (named === undefined) continue;
     try {
       const meta = parseSkillFrontmatter(fs.readFileSync(named, 'utf8'));
-      const id = space !== undefined ? `${space}:${d.name}` : d.name;
+      const id = pluginId !== undefined ? `${pluginId}:${d.name}` : d.name;
       out.push({ id, sourceRoot: path.join(dir, d.name), ...meta } as SkillManifest);
     } catch {
       // 单条目不可读（枚举与读取之间被移除 / 目录占位 / 权限）逐条跳过，不拖垮整次扫描：
@@ -119,26 +119,26 @@ function loadSkillsFrom(dir: string, space?: string): SkillManifest[] {
 /** 插件 skills 目录收集单点（装载入口一次调用）：启用且平台可用的插件，把 manifest.skills（相对插件根）
  *  解析为绝对目录，作为最低优先级根并入装载链。尽力而为口径：loadEffectivePlugins 的 warnings 不入技能链
  *  （技能装载静默容忍，沿装配面既有口径），目录不存在/为空由 loadSkillsFrom 容错跳过 */
-/** 插件技能贡献（B-P1 命名空间，spec §9.2）：插件 skills 相对目录解析为 `{dir, space}` 二元组——
- *  dir=物理技能根（链尾参与装载），space=插件 id（命名空间全名 `<space>:<目录id>` 的前半） */
-export interface PluginSkillDir { dir: string; space: string }
+/** 插件技能贡献：插件 skills 相对目录解析为 `{dir, pluginId}` 二元组——
+ *  dir=物理技能根（链尾参与装载），pluginId=插件 manifest id（技能全名 `<pluginId>:<目录id>` 的前缀） */
+export interface PluginSkillDir { dir: string; pluginId: string }
 
 /** 全部插件技能根（含停用插件——视图启用态列消费） */
 export function allPluginSkills(root: string | undefined, builtinRoot?: string): PluginSkillDir[] {
   return loadEffectivePlugins(root, builtinRoot !== undefined ? { builtinRoot } : {}).plugins
-    .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), space: p.manifest.id })));
+    .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), pluginId: p.manifest.id })));
 }
 
 /** 启用且平台可用的插件技能根（装载链尾参与消费） */
 export function pluginSkills(root: string | undefined, builtinRoot?: string): PluginSkillDir[] {
   return loadEffectivePlugins(root, builtinRoot !== undefined ? { builtinRoot } : {}).plugins
     .filter((p) => p.enabled && p.platformSupported)
-    .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), space: p.manifest.id })));
+    .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), pluginId: p.manifest.id })));
 }
 
-/** 链目录 → 空间名映射（归一化键，与 disabledSkillDirs 同款 win32 小写口径；扁平根不在映射=undefined） */
-function pluginSpaceOf(root: string | undefined, builtinRoot?: string): (dir: string) => string | undefined {
-  const map = new Map(pluginSkills(root, builtinRoot).map((t) => [normSkillDir(t.dir), t.space] as const));
+/** 链目录 → 插件 id 映射（归一化键，与 disabledSkillDirs 同款 win32 小写口径；扁平根不在映射=undefined） */
+function pluginIdOfSkillDir(root: string | undefined, builtinRoot?: string): (dir: string) => string | undefined {
+  const map = new Map(pluginSkills(root, builtinRoot).map((t) => [normSkillDir(t.dir), t.pluginId] as const));
   return (dir) => map.get(normSkillDir(dir));
 }
 
@@ -177,13 +177,13 @@ export function priorityChain(root: string, pluginSkillDirs: string[] = []): str
 
 /** 多根链装载单点（R6 同族收敛）：按入参目录序（=优先级降序）装载，id 撞名就近遮蔽（先装者留、
  *  后到同名跳过，被遮蔽者静默让位不抛）——loadSkills 全链与 loadSkillsGrouped 各组段共用，
- *  防两处去重口径漂移。spaceOf（B-P1 命名空间）：链目录 → 空间名（插件根），命中目录的条目
- *  id 装载为 `<空间>:<目录id>` 全名（同全名仍就近遮蔽；跨空间同目录名全名天然不同=共载） */
-function loadSkillsChain(dirs: string[], spaceOf?: (dir: string) => string | undefined): SkillManifest[] {
+ *  防两处去重口径漂移。pluginIdOf：链目录 → 插件 id，命中目录的条目 id 装载为
+ *  `<pluginId>:<目录id>`（同全名仍就近遮蔽；不同插件同目录名全名天然不同=共载） */
+function loadSkillsChain(dirs: string[], pluginIdOf?: (dir: string) => string | undefined): SkillManifest[] {
   const out: SkillManifest[] = [];
   const seen = new Set<string>();
   for (const dir of dirs) {
-    for (const s of loadSkillsFrom(dir, spaceOf?.(dir))) {
+    for (const s of loadSkillsFrom(dir, pluginIdOf?.(dir))) {
       if (seen.has(s.id)) continue;
       seen.add(s.id);
       out.push(s);
@@ -203,13 +203,13 @@ export interface SkillsLoadOpts {
 export function loadSkills(root: string, opts?: SkillsLoadOpts): SkillManifest[] {
   // 停用过滤(加载开关):被停用目录的技能不进装配面(工具清单/上下文技能索引/漂移检测
   // 全走本单点);视图面 loadSkillsGrouped/listSkills 不滤——设置页开关要能看见关态拨回来
-  return loadSkillsChain(priorityChain(root, pluginSkills(root, opts?.builtinRoot).map((t) => t.dir)), pluginSpaceOf(root, opts?.builtinRoot)).filter((m) => !isSkillDisabled(m.sourceRoot));
+  return loadSkillsChain(priorityChain(root, pluginSkills(root, opts?.builtinRoot).map((t) => t.dir)), pluginIdOfSkillDir(root, opts?.builtinRoot)).filter((m) => !isSkillDisabled(m.sourceRoot));
 }
 
 /** 装载链上被停用的技能 id(漂移检测区分「停用」与「移除」:停用技能文件仍在,只是开关关闭) */
 export function disabledSkillIds(root: string, opts?: SkillsLoadOpts): ReadonlySet<string> {
-  const spaceOf = pluginSpaceOf(root, opts?.builtinRoot);
-  return new Set(loadSkillsChain(priorityChain(root, pluginSkills(root, opts?.builtinRoot).map((t) => t.dir)), spaceOf).filter((m) => isSkillDisabled(m.sourceRoot)).map((m) => m.id));
+  const pluginIdOf = pluginIdOfSkillDir(root, opts?.builtinRoot);
+  return new Set(loadSkillsChain(priorityChain(root, pluginSkills(root, opts?.builtinRoot).map((t) => t.dir)), pluginIdOf).filter((m) => isSkillDisabled(m.sourceRoot)).map((m) => m.id));
 }
 
 /** 技能来源段（点击解析回执用；与 priorityChain 三段 + 插件尾段同口径） */
@@ -235,12 +235,12 @@ function skillSourceOf(sourceDir: string, root: string): SkillSource {
 /** 点击定位单点（「保证定位到当前真正生效的文件，可能存在多个重名技能」）：
  *  与装配面 loadSkills **同一优先级链/遮蔽/停用口径**——沿链取第一个同 id 条目（它就是遮蔽胜者），
  *  胜者被停用 → disabled（不再向下找同名兜底，与 loadSkills 先遮蔽后过滤一致）；否则返回该条目
- *  目录内实际命中的 SKILL.md/skill.md 绝对路径。id 非法（扁平与 `<空间>:<leaf>` 引用形之外）/链上
- *  无条目 = missing（B-P1 命名空间：插件技能以全名定位，spec §9.2）。 */
+ *  目录内实际命中的 SKILL.md/skill.md 绝对路径。id 非法（扁平与 `<插件id>:<leaf>` 引用形之外）/链上
+ *  无条目 = missing（插件技能以全名 `<pluginId>:<leaf>` 定位）。 */
 export function resolveEffectiveSkill(root: string, id: string, opts?: SkillsLoadOpts): EffectiveSkillResolution {
-  const spaceOf = pluginSpaceOf(root, opts?.builtinRoot);
+  const pluginIdOf = pluginIdOfSkillDir(root, opts?.builtinRoot);
   const dirs = priorityChain(root, pluginSkills(root, opts?.builtinRoot).map((t) => t.dir));
-  const winner = loadSkillsChain(dirs, spaceOf).find((m) => m.id === id);
+  const winner = loadSkillsChain(dirs, pluginIdOf).find((m) => m.id === id);
   if (winner === undefined) return { state: 'missing', id };
   if (winner?.sourceRoot === undefined) return { state: 'missing', id };
   const source = skillSourceOf(winner.sourceRoot, root);
@@ -310,19 +310,19 @@ export function loadSkillsGrouped(root: string, opts?: SkillsLoadOpts): SkillsGr
       source: 'learned',
       skills: loadSkillsChain([learnedSkillsDir(root)]).map(skillRow).map((r) => ({ ...r, ...createdMsOf(learnedSkillsDir(root), r.id) })),
     },
-    ...pluginSpaceGroups(root, opts?.builtinRoot),
+    ...pluginSkillGroups(root, opts?.builtinRoot),
   ];
 }
 
-/** 插件空间分组（B-P1 §9.2，spec 用户面「设置页按空间分组」数据源）：一空间一组（空间名落 project
- *  槽——GUI 组头直渲染），组内沿装载链（全名 id 撞名就近遮蔽同款）；空组滤除。root 随 loadEffectivePlugins
- *  传导项目级插件设置（缺席=纯全局链） */
-function pluginSpaceGroups(root: string | undefined, builtinRoot?: string): SkillsGroup[] {
-  const spaceOf = pluginSpaceOf(root, builtinRoot);
+/** 插件技能分组（设置页按插件分组数据源）：一插件一组（插件 id 落 project 槽——GUI 组头直渲染），
+ *  组内沿装载链（全名 id 撞名就近遮蔽同款）；空组滤除。root 随 loadEffectivePlugins 传导项目级
+ *  插件设置（缺席=纯全局链） */
+function pluginSkillGroups(root: string | undefined, builtinRoot?: string): SkillsGroup[] {
+  const pluginIdOf = pluginIdOfSkillDir(root, builtinRoot);
   const dirs = pluginSkills(root, builtinRoot).map((t) => t.dir);
   const bySpace = new Map<string, string[]>();
   for (const dir of dirs) {
-    const sp = spaceOf(dir);
+    const sp = pluginIdOf(dir);
     if (sp === undefined) continue;
     const list = bySpace.get(sp);
     if (list !== undefined) list.push(dir);
@@ -330,7 +330,7 @@ function pluginSpaceGroups(root: string | undefined, builtinRoot?: string): Skil
   }
   return [...bySpace.entries()]
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([space, dirs]) => ({ source: 'plugin' as const, project: space, skills: loadSkillsChain(dirs, spaceOf).map(skillRow) }))
+    .map(([pluginId, dirs]) => ({ source: 'plugin' as const, project: pluginId, skills: loadSkillsChain(dirs, pluginIdOf).map(skillRow) }))
     .filter((g) => g.skills.length > 0);
 }
 
@@ -347,7 +347,7 @@ export function loadCrossProjectSkillGroups(root?: string, opts?: SkillsLoadOpts
     domains = fs.readdirSync(base).filter((s) => fs.existsSync(path.join(base, s, 'data')));
   } catch {
     // projects 根不存在/不可读 = 无学习级技能组——空组是合法确定态（学习沉淀未启用），非错误
-    return pluginSpaceGroups(root, opts?.builtinRoot); // B-P1：插件空间组与域枚举无关，照常出（spec §9.2）
+    return pluginSkillGroups(root, opts?.builtinRoot); // 插件组与域枚举无关，照常出
   }
   const out: SkillsGroup[] = [];
   if (root !== undefined) {
@@ -380,7 +380,7 @@ export function loadCrossProjectSkillGroups(root?: string, opts?: SkillsLoadOpts
       out.push({ source: 'learned', project: domRoot !== undefined ? path.basename(domRoot) : slug, skills: learned });
     }
   }
-  return [...out, ...pluginSpaceGroups(root, opts?.builtinRoot)]; // B-P1：插件空间组尾随一份（全局资产，不随域枚举展开）
+  return [...out, ...pluginSkillGroups(root, opts?.builtinRoot)]; // 插件组尾随一份（全局资产，不随域枚举展开）
 }
 
 /** 仅 user 组（G8c T6 daemon 裁定）：无项目上下文（root 缺省）时的分组面——userSkillsDir 全局可扫
@@ -422,25 +422,25 @@ export interface SkillsFacade {
 
 export function createSkillsFacade(root: string, opts?: SkillsLoadOpts): SkillsFacade {
   const learnedDir = learnedSkillsDir(root);
-  const spaceOf = pluginSpaceOf(root, opts?.builtinRoot);
+  const pluginIdOf = pluginIdOfSkillDir(root, opts?.builtinRoot);
   const chain = priorityChain(root, pluginSkills(root, opts?.builtinRoot).map((t) => t.dir));
   return {
     list: () => loadSkills(root, opts),
     get: (id) => loadSkills(root, opts).find((s) => s.id === id),
     resolve: (id, params) => {
-      // 引用两形（B-P1 命名空间，spec §9.2）：全名 `<空间>:<leaf>` 只在标注空间内解析；裸名 `<leaf>`
-      // 沿链解析——扁平根精确命中恒优先（链序天然承载），插件根作裸名别名候选**全量收集**（多空间
-      // 撞名不遮蔽 → INVALID_ARG 列全名清单，ZCode 同款逃生指引）。
+      // 引用两形：全名 `<pluginId>:<leaf>` 只在该插件内解析；裸名 `<leaf>` 沿链解析——扁平根
+      // 精确命中恒优先（链序天然承载），插件根作裸名别名候选**全量收集**（多插件撞名不遮蔽
+      // → INVALID_ARG 列全名清单，ZCode 同款逃生指引）。
       // 停用目录(加载开关)按未注册处理——开关关掉的技能不可出牌,照常下探下一根
       const ref = parseSkillRef(id);
       if (ref === null) return fail('SKILL_NOT_FOUND', `SKILL_NOT_FOUND: skill not registered: ${id}`);
       const disabled = disabledSkillDirs();
       const physical = (dir: string): string => path.join(dir, ref.leaf);
-      if (ref.space !== undefined) {
-        // 全名：只在标注空间内沿链解析（命中或缺参即止——SKILL_PARAM_MISSING 就近不回退）
+      if (ref.pluginId !== undefined) {
+        // 全名：只在该插件的技能根内沿链解析（命中或缺参即止——SKILL_PARAM_MISSING 就近不回退）
         let result: Result<ResolvedSkill> | null = null;
         for (const dir of chain) {
-          if (spaceOf(dir) !== ref.space) continue;
+          if (pluginIdOf(dir) !== ref.pluginId) continue;
           if (disabled.has(normSkillDir(physical(dir)))) continue;
           result = resolveSkill(dir, ref.leaf, params);
           if (result.ok || result.error.code !== 'SKILL_NOT_FOUND') break;
@@ -452,18 +452,18 @@ export function createSkillsFacade(root: string, opts?: SkillsLoadOpts): SkillsF
       const aliasDirs: string[] = [];
       for (const dir of chain) {
         if (disabled.has(normSkillDir(physical(dir)))) continue;
-        if (spaceOf(dir) !== undefined) {
+        if (pluginIdOf(dir) !== undefined) {
           if (skillFileIn(dir, ref.leaf) !== undefined) aliasDirs.push(dir);
           continue;
         }
         const result = resolveSkill(dir, ref.leaf, params);
         if (result.ok || result.error.code !== 'SKILL_NOT_FOUND') return result;
       }
-      // 裸名别名兑付：唯一候选 → 解析；多空间撞名 → INVALID_ARG 带全名清单（spaces 均来自插件 id 规范集）
+      // 裸名别名兑付：唯一候选 → 解析；多插件撞名 → INVALID_ARG 带全名清单（前缀均为插件 id）
       if (aliasDirs.length === 1) return resolveSkill(aliasDirs[0]!, ref.leaf, params);
       if (aliasDirs.length >= 2) {
-        const fullNames = aliasDirs.map((dir) => `${spaceOf(dir)}:${ref.leaf}`).join(', ');
-        return fail('INVALID_ARG', `skill id "${ref.leaf}" is ambiguous across skill spaces: ${fullNames} — retry with the fully qualified id`);
+        const fullNames = aliasDirs.map((dir) => `${pluginIdOf(dir)}:${ref.leaf}`).join(', ');
+        return fail('INVALID_ARG', `skill id "${ref.leaf}" is ambiguous across plugins: ${fullNames} — retry with the fully qualified id`);
       }
       // 链已含学习根；至此扁平根/学习根/插件别名均无命中（含停用跳过）→ 未注册
       return fail('SKILL_NOT_FOUND', `SKILL_NOT_FOUND: skill not registered: ${id}`);

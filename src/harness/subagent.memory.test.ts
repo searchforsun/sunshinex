@@ -84,14 +84,14 @@ function withEnv(autoMemory: 'on' | 'off' | undefined, fn: (tmp: string) => Prom
 
 /** 写两个 agent 物料：auditor 声明 memory:true，plain 不声明 */
 function writeAgentMaterials(root: string): void {
-  fs.mkdirSync(path.join(root, 'agents', 'auditor'), { recursive: true });
+  fs.mkdirSync(path.join(root, '.sunshinex', 'agents', 'auditor'), { recursive: true });
   fs.writeFileSync(
-    path.join(root, 'agents', 'auditor', 'agent.md'),
+    path.join(root, '.sunshinex', 'agents', 'auditor', 'agent.md'),
     ['---', 'name: auditor', 'description: code review agent', 'version: 1.0.0', 'memory: true', '---', '', 'Review conventions live in your own memory.', ''].join('\n'),
   );
-  fs.mkdirSync(path.join(root, 'agents', 'plain'), { recursive: true });
+  fs.mkdirSync(path.join(root, '.sunshinex', 'agents', 'plain'), { recursive: true });
   fs.writeFileSync(
-    path.join(root, 'agents', 'plain', 'agent.md'),
+    path.join(root, '.sunshinex', 'agents', 'plain', 'agent.md'),
     ['---', 'name: plain', 'description: no memory agent', 'version: 1.0.0', '---', '', 'No memory declared.', ''].join('\n'),
   );
 }

@@ -256,12 +256,12 @@ test('reduceJournal：全词汇归约 + 未知事件类型跳过（additive 兼�
     { t: 'msg', item: { role: 'assistant', text: '答一句', ts: 2, seq: 5 } },
     // msg-update（2026-09-30 归档富化回写）：同 seq 原位终态覆盖，序不重复
     { t: 'msg-update', item: { role: 'assistant', text: '答一句(终稿)', ts: 2, seq: 5 } },
-    { t: 'todos', items: [{ text: '旧待办', done: true }] },
-    { t: 'todos', items: [{ text: '新待办', done: false }] },
+    { t: 'todos', items: [{ text: '旧待办', status: 'completed' }] },
+    { t: 'todos', items: [{ text: '新待办', status: 'pending' }] },
     { t: 'model', tier: 'small' },
     { t: 'model', tier: 'large' },
     { t: 'view', expandAll: false, latestFull: true },
-  ] as unknown as JournalEvent[]); // 旧布尔载荷与三态 TodoItem 类型不可直转（tsc2352）：双重断言保留旧形态输入以驱动归一
+  ] as unknown as JournalEvent[]);
   assert.equal(r.version, 1);
   assert.deepEqual(r.history, ['问一句']);
   assert.deepEqual(r.chain, [{ step: 1, observation: 's1' }, { step: 2, action: 'edit', observation: 's2' }]);
@@ -324,15 +324,11 @@ test('建档/轮转/续挂：目录树零指针文件，最近会话由 listSess
   );
 });
 
-test('todos 旧载荷布尔形态重放归一为三态（todo_write 规格 D8）', () => {
+test('todos 旧布尔载荷整条丢弃（仅收三态 status 条目）', () => {
   const r = reduceJournal([
     { t: 'todos', items: [{ text: '旧项', done: true }, { text: '中项', done: false }, { text: '新项', status: 'in_progress' }] },
-  ] as unknown as JournalEvent[]); // 旧布尔载荷与三态类型不可直转（tsc2352）：双重断言保留旧形态输入
-  assert.deepEqual(r.todos, [
-    { text: '旧项', status: 'completed' },
-    { text: '中项', status: 'pending' },
-    { text: '新项', status: 'in_progress' },
-  ]);
+  ] as unknown as JournalEvent[]);
+  assert.deepEqual(r.todos, [{ text: '新项', status: 'in_progress' }]);
 });
 
 const JID = '20261021T000000Z-test';
