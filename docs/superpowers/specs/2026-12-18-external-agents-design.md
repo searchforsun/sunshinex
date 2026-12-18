@@ -92,9 +92,14 @@ interface ExternalAgentSpec {
 
 ### 3.3 preset 合并语义
 
-七家预置 preset 为常量单点（`src/harness/external-agents/presets.ts`，同 `ROLE_PRESETS` 形态装配期冻结）。
+七家预置 preset 为常量单点（`src/config/external-agents.ts` 内 `EXTERNAL_AGENT_PRESETS`——config 叶被
+harness 消费，避免 config→harness 反向边；同 `ROLE_PRESETS` 形态装配期冻结）。
 条目 = preset 缺省 + 用户逐键覆盖（command/args/env/dialect/name/loginHint/probeArgs）；`preset` 名不在
 预置表 → 告警跳条目；`preset` 与全自填二选一（preset 在场时 transport/command 取 preset，显式覆盖仍可逐键改）。
+
+**prompt 投递约定（args 模板占位符语义）**：`{prompt}` = argv 投递（占位处替换并整体单引号转义）；
+`{promptFile}` = 临时简报文件路径替换（`<dataDir>/tmp/external-<taskId>.md`，run 收束删除）；两者皆无
+（cli 传输）= stdin 投递。acp 传输无占位符概念（简报走 session/prompt 原生）。
 
 ### 3.4 七家预设表（v1 冻结版）
 
@@ -203,7 +208,7 @@ transports/
   cli.ts       # 拉起 + stdin/promptFile 投递 + 行缓冲喂 dialect 解析器
   acp.ts       # 最小 ACP 客户端（JSON-RPC over stdio）
 dialects.ts    # 纯函数行解析：claude-stream-json / codex-jsonl / text 兜底
-presets.ts     # 七家预置常量单点
+semaphore.ts   # 并发信号量单点（taskboard 同款语义，收编时改引）
 ```
 
 关键基建改动（`ProcessSandbox` 单文件内，平台分支纪律不破）：
