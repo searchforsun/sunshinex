@@ -4,6 +4,7 @@ import { ChevronDown, FolderOpen, Globe } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
+import { isDefaultWorkspacePath } from '../ui-util';
 import { SourceBadge } from './SourceBadge';
 import type { SourceBadgeProps } from './SourceBadge';
 import { ModalShell } from '../components/modal-shell';
@@ -109,6 +110,10 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
     }, () => setRows([]));
   };
   useEffect(() => {
+    if (initialRows === undefined) fetchRows(); // 挂载即拉:选中条回显(label/别名/默认锚图标)不依赖展开弹层
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conn]);
+  useEffect(() => {
     if (open && initialRows === undefined) fetchRows();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, conn]);
@@ -117,18 +122,20 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
     onRenamed?.();
   };
   const pickedRow = rows.find((r) => r.root === root);
+  // 行未到达前用路径串判定兜底(默认锚 root 末段),避免默认工作区回显成裸目录名
+  const pickedIsDefault = pickedRow?.isDefault === true || (pickedRow === undefined && isDefaultWorkspacePath(root));
   const pickedLabel = root === ''
     ? t('Global', '全局')
     : allowAllProjects && root === 'all'
       ? t('All projects', '全部项目')
-      : projectRowLabel({ root, name: pickedRow?.name, isDefault: pickedRow?.isDefault }, t);
+      : projectRowLabel({ root, name: pickedRow?.name, isDefault: pickedIsDefault }, t);
   const topPicks: Array<{ id: string; label: string; icon: LucideIcon }> = [
     { id: '', label: t('Global', '全局'), icon: Globe },
     ...(allowAllProjects ? [{ id: 'all', label: t('All projects', '全部项目'), icon: FolderOpen }] : []),
   ];
   // 选中条前缀图标(「选中后,选中行前面显示对应图标」):全局 Globe/全部项目
   // FolderOpen/项目行=行图标同源单点(远程 Cloud/默认锚 Monitor/本地 Folder)
-  const TriggerIcon = root === '' ? Globe : allowAllProjects && root === 'all' ? FolderOpen : projectRowIcon(root, pickedRow?.slug, pickedRow?.isDefault);
+  const TriggerIcon = root === '' ? Globe : allowAllProjects && root === 'all' ? FolderOpen : projectRowIcon(root, pickedRow?.slug, pickedIsDefault);
   return (
     <div className="sx-dd sx-dd-fixed sx-scope-bar">
       <button
