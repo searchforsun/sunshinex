@@ -22,10 +22,15 @@ OpenCode、GLM Agent。
 
 ## 2. 方案裁定
 
-**选定：方案 A——harness 内统一 `ExternalAgentRunner` + cli/acp 双传输适配器，spawn 契约加 `external` 参数。**
+**选定：方案 A——harness 内统一 `ExternalAgentRunner` + cli/acp 双传输适配器，spawn 契约加 `external` 参数；
+全部子智能体面（spawn / dispatch_task / schedule_task 到点派发 / graph 节点）v1 一并支持 external
+（用户 2026-12-18 扩面裁定）。**
 
 - 配置：全局 `settings.json` 结构化键 `externalAgents`（`voiceModels` 同款：宽容解析+告警+preset 合并）；
 - 生命周期全复用 spawn 既有面（后台两段式/插入让路/task_wait/task_stop/父中断级联/worktree）；
+- **外置 agent 在一切子智能体面恒零主链 fork**：只收自包含简报，不注入会话快照/角色历史（用户裁定
+  「不 fork 主 agent 上下文」）——分流发生在 fork 组装之前，结论按各面既有通道回写（spawn 工具观察 /
+  任务日志 / graph 节点 reply）；
 - 主模型上下文恒收最终结论；翻译事件打 `payload.subagent` 进既有子智能体卡片通道（用户裁定「流式进 UI，
   结论进上下文」）；黑盒降级只有起止+结论。
 
@@ -115,25 +120,48 @@ stdin 优先：Windows 单条命令行上限 32k 字符，spawn 简报要求自�
 预置 args 保持各家自身缺省安全档（codex exec 沙箱档、claude -p 权限默认、ACP 会话默认 mode）；**放权 flag
 （`--full-auto` / `--dangerously-skip-permissions` 类）不进预置**，由用户在自己条目 args 里显式追加。
 
-## 4. spawn 契约扩展
+## 4. 全子智能体面契约扩展
+
+统一校验归一单点在 `SubagentSpawnInput`（normalize/validate），四个面共用同一校验、同一 Runner 分流：
+
+### 4.1 spawn 工具（主链）
 
 - `src/types.ts` `SubagentSpawnInput` 加 `external?: string`（配置条目 id 引用）；
 - `makeSpawnTool` schema 加 `external: { type: ['string','null'] }` 进 `required`；描述明确「external 运行
   本机已配置的外部 CLI agent，只收 prompt 简报，无会话快照」；
-- `normalizeSpawnInput` 归一 `external` 的 null/"null" 字面量（三道幂等防御既有模式随行）；
-- `validateSpawnInput` fail-fast 新规：
-  - `external` 与 `agent_id` 同传 → `INVALID_ARG`（禁静默择一）；
-  - `external` + `resume` → `INVALID_ARG`（v1 明确不支持）；
-  - `external` 不在已启用配置 → `INVALID_ARG` 并列可用 id 清单；
-  - `prompt` 必传（外部进程拿不到快照，简报即全部上下文）；
-- fork 子面派生零变化（spawn 本就被剔除）；`dispatch_task`/graph/sunx 面 v1 不加 external 参数。
+- `normalizeSpawnInput` 归一 `external` 的 null/"null" 字面量（三道幂等防御既有模式随行）。
+
+### 4.2 dispatch_task / schedule_task 到点派发（sunx）
+
+- `forkDispatch`（dispatch 与 schedule 到点派发的共用执行单点）输入加 `external?: string`，穿参至
+  `spawnBackground`（clean 通道语义不变）；工具回执与唤醒回流路径零变化；
+- `makeDispatchTool` schema 加 `external` 进 `required`（null=内置 fork 派发）；`schedule-tools` 的
+  taskSpec 存储面加同名字段，到点 fire 原样穿参；
+- external 在场时 `spec`/`prompt` 即外部简报（clean 恒成立，与外部零快照天然同构）。
+
+### 4.3 graph 节点
+
+- 图模板节点定义加可选 `external` 字段（节点级声明执行体）：该节点运行时走
+  `runner.runSubagent({ external, prompt: 任务行, label })` 分流，**零 fork 组装**（不建种子历史，
+  只注入节点任务行简报），结论回 `GraphNodeOutput.reply`，节点状态机（pass/failed/错误局部化）零变化；
+- 内置 `makeRoleAgent` 四预设保持 agent_id 形态不变；external 节点经模板 DSL 显式声明（不加全局开关）。
+
+### 4.4 校验新规（四面同律，`validateSpawnInput` 单点）
+
+- `external` 与 `agent_id` 同传 → `INVALID_ARG`（禁静默择一）；
+- `external` + `resume` → `INVALID_ARG`（v1 明确不支持）；
+- `external` 不在已启用配置 → `INVALID_ARG` 并列可用 id 清单；
+- `prompt`（或 spec/taskLine）必传（外部进程拿不到快照，简报即全部上下文）；
+- fork 子面派生零变化（spawn 本就被剔除）。
 
 ## 5. 运行时：ExternalAgentRunner
 
 ### 5.1 分流点与生命周期复用
 
-分流在 `SubagentRunner.runSubagent` 内、`resolveSpawnSpec` 之后：`input.external` 在场 → 走
-`ExternalAgentRunner.run(...)`，返回 `Result<{ reply, tokens }>` 原路返回。复用矩阵：
+Runner 每 harness 一实例、四面共用（并发帽全局生效）。分流在 `SubagentRunner.runSubagent` 内、
+**fork 组装之前**（`resolveSpawnSpec` 之后）：`input.external` 在场 → `ExternalAgentRunner.run(...)`，
+返回 `Result<{ reply, tokens }>` 原路返回——种子历史/会话快照/角色行组装整体跳过（外置恒零 fork）。
+复用矩阵：
 
 | 既有机制 | 外部 agent 获得的语义 |
 |---|---|
@@ -249,13 +277,15 @@ spawn 工具 description **装配期追加已启用 id 清单**（如 `Configure
 ## 9. v1 边界清单（冻结）
 
 1. 配置只落全局档；
-2. `external+resume`、`external+agent_id` 一律 INVALID_ARG；
-3. dispatch_task/graph/sunx 不加 external（v2）；
+2. `external+resume`、`external+agent_id` 一律 INVALID_ARG（四面同律）；
+3. spawn / dispatch_task / schedule_task 到点派发 / graph 节点四面 v1 全支持 external；**长驻 teammate
+   （create_agent_teammate）除外**——teammate 是板协议成员（claim 循环/收件箱），外部 CLI 不说板协议，
+   不具化为 teammate（用户「全部子 agent 面」所指为一次性子智能体四面）；
 4. taskboard `ExternalCliExecutor` 行为不动（仅抽 shellQuote/dialect 公共单点，既有测试作回归锚；收编另批）；
 5. ssh:// root 一律 NOT_SUPPORTED；
 6. ACP 审批一律 deny + 注记；
 7. tokens 诚实记账（无 usage = 0）；
-8. 模型入口仅 spawn 面，UI 不旁路直发；
+8. 模型入口仅上述四面工具面，UI 不旁路直发；
 9. Windows 经 Git Bash shell 决议 + taskkill 树收割（既有 killBackground 承载）。
 
 ## 10. 测试与验收
@@ -267,6 +297,7 @@ spawn 工具 description **装配期追加已启用 id 清单**（如 `Configure
 | runner | `.../runner.test.ts` | fake sandbox（external-cli.test FakeSandbox 同款）：前后台、abort、deadline 竞速、并发帽 2、stdin input 断言 |
 | ACP 客户端 | `.../acp.test.ts` | 预录 initialize/session/update 帧驱动：握手、审批 deny 回包、stopReason 终态、正文聚合 |
 | spawn 契约 | `subagent.spawn.test.ts` 扩 | 新校验规则全分支；相邻帧前缀稳定用例（会话内冻结断言） |
+| dispatch/schedule/graph 面 | `subagent.delegation.test.ts` / `schedule-tools.test.ts` / graph 面测试扩 | forkDispatch external 穿参到 spawnBackground、schedule taskSpec 存取回放、graph external 节点零 fork（种子历史缺席断言）+ 结论回节点 reply |
 | serve | `daemon.external-agents.test.ts` | op 五值写面（注释 409/原子写）、probe 状态闭集（fake 子进程） |
 | GUI | `ExternalAgentsPane.test.tsx` | 增删改/开关/探测/预填 |
 | 门禁 | — | `pnpm build` + 全量 + selfcheck；arch-check R1–R5（新文件动态源零泄漏 R3 + 提示词英文单语）；MANUAL.md 配置示例 + REPO-MAP 登记新目录 |
