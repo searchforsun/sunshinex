@@ -124,7 +124,12 @@ stdin 优先：Windows 单条命令行上限 32k 字符，spawn 简报要求自�
 ### 3.5 校验/告警口径（voiceModels 同律）
 
 `id` 缺失跳条目；`id` 坏词法告警跳过；同名重复保首条；`transport`/`dialect` 非法值告警归缺省；无 preset 且
-无 command 跳条目；`enabled` 非布尔告警归 true。运行期零读盘增删（装配期一次性装载，同 skills/MCP 纪律）。
+无 command 跳条目；`enabled` 非布尔告警归 true；`approval` 非法值告警归 `'ask'`。
+
+**生效时机（2026-12-18 用户裁定「下个轮次生效」）**：装配期快照只承担工具 description 注入（tools 数组
+整场冻结不可破）；**条目决议（validate/resolve）实时读盘**（spawn 非热路径，配置文件小，IO 可忽略）——
+配置变更后下一个 spawn 调用即按新清单决议；**漂移经 DriftDetector 第八基线**轮次边界尾追告知（模型知道
+清单变了）。与技能同构：清单快照冻结 + 差异尾追 + 执行面现读。
 
 ### 3.6 安全姿态（用户确认）
 
@@ -190,7 +195,8 @@ stdin 优先：Windows 单条命令行上限 32k 字符，spawn 简报要求自�
 
 ### 5.1 分流点与生命周期复用
 
-Runner 每 harness 一实例、五面共用（并发帽全局生效）。分流在 `SubagentRunner.runSubagent` 内、
+Runner 每 harness 一实例（**恒构造**——条目决议实时读盘，装配期零条目也照常工作）、五面共用（并发帽全局
+生效）。分流在 `SubagentRunner.runSubagent` 内、
 **fork 组装之前**（`resolveSpawnSpec` 之后）：`input.external` 在场 → `ExternalAgentRunner.run(...)`，
 返回 `Result<{ reply, tokens }>` 原路返回——种子历史/会话快照/角色行组装整体跳过（外置恒零 fork）。
 复用矩阵：
@@ -290,7 +296,7 @@ google、deepseek、xai 等；未收录的 OpenCode/GLM 用官方品牌页可取
 
 **页面骨架**：工具栏 = 搜索 + **快速添加行**（七家 logo 一字排开，点一下即建 `{id: presetId, preset}`——
 已添加的预置显示为已添加态不可再点；全自填退居 Custom 入口）+ New。空态 EmptyState 一句话 + 快速添加行。
-保存成功回执一句「新会话生效」（外观双语，文案克制——2026-12-18 裁定「不过度描述」）。挂载链：
+保存成功回执一句「下个轮次生效」（外观双语，文案克制——2026-12-18 裁定「不过度描述」）。挂载链：
 `settings-groups.ts` Agents 组追加 `{ id: 'external-agents', title: { en: 'External agents',
 zh: '外置智能体' } }`（agents 之后）→ SettingsShell/App 路由 + connection.ts 三方法 + i18n 词条 +
 config-changed refreshTick 重拉。
@@ -307,10 +313,9 @@ config-changed refreshTick 重拉。
     `ok | not_installed | handshake_failed | error` + detail（登录态不预判——运行时报错 + loginHint 呈现；
     `auth_required` 枚举保留，仅 acp 显式 authRequired 标志才返回）。设置页「测试」钮与 loginHint 配套。
 
-## 8. 模型侧可见性（前缀缓存纪律内）
+## 8. 模型侧可见性与生效时机（前缀缓存纪律内）
 
-spawn 工具 description **装配期追加已启用实例清单，每实例一行**（多实例下模型须能分辨并选择——
-2026-12-18 用户裁定）：
+**装配期注入**：spawn 工具 description 追加已启用实例清单，每实例一行（多实例下模型须能分辨并选择）：
 
 ```text
 Configured external agents — pick one per task via the external parameter:
@@ -320,8 +325,13 @@ Configured external agents — pick one per task via the external parameter:
 ```
 
 行格式 = `- <id> (<name>)` +（`description` 在场时）`: <description>`；**按 id 字母序**（装配期确定性，
-字节冻结）；工具清单是请求级字段、会话内冻结，装配期常量零运行期漂移（MCP 工具按配置出入清单同先例）。
-改配置下个会话/`/new` 生效，**不尾追链行**（配置是装配面事实，非运行期事实）。禁时间戳等动态源照 R3 纪律。
+字节冻结）；工具清单是请求级字段、会话内冻结（tools 数组整场冻结不变量）。
+
+**轮次边界漂移尾追（2026-12-18 用户裁定「下个轮次生效」）**：外部 agent 清单入 DriftDetector 第八基线
+（sig = 已启用条目 `id(name):description` 排序 join）——轮次边界探测比对，磁盘现值与基线不一致即尾追
+英文说明行（`sigDiffNotices('[external agents]', …, 'spawn with the external parameter')` 同族；基线随
+比对前进，同一变更只告知一次），append-only 链尾合法、读者后到者优先；执行面条目决议实时读盘（§3.5）。
+净效果：**配置保存 → 下个轮次模型见增量行、spawn 决议即按新清单**。禁时间戳等动态源照 R3 纪律。
 
 ## 9. v1 边界清单（冻结）
 

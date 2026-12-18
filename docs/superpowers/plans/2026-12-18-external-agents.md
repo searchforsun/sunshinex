@@ -64,6 +64,7 @@ export function shellQuote(s: string): string {
   - `const EXTERNAL_AGENT_PRESETS: Readonly<Record<string, { name: string; transport: ExternalTransport; command: string; args: string[]; dialect: ExternalDialect; loginHint: string }>>`
   - `function parseExternalAgentsAll(raw: unknown, origin: string): { entries: ExternalAgentSpec[]; warnings: string[] }`
   - `function loadExternalAgents(): { entries: ExternalAgentSpec[]; warnings: string[] }`（读全局档；含 disabled 条目——启停由消费面 filter）
+  - `function externalAgentsSig(): string`（漂移基线 sig：**已启用**条目 `id(name):description` 按 id 排序 join '\n'；DriftDetector 第八基线用——漂移=比对此值，条目决议实时读盘见 Task 5/7）
 
 - [ ] **Step 1: 写失败测试**（覆盖：preset 合并/覆盖、告警跳条目、id 词法、同名保首、`~`/`$ENV:` 展开、enabled 归一、disabled 条目保留）
 
@@ -270,7 +271,7 @@ test('execBackground input:stdin 写入后收口;execInteractive:常开 stdin �
 - Consumes: Task 2 的 `ExternalAgentSpec`/`loadExternalAgents`；Task 3 `dialects`；Task 4 `execBackground{input}`；Task 1 `shellQuote`
 - Produces:
   - `interface ExternalRunRequest { id: string; label: string; prompt: string; cwd?: string; deadlineAt: number; signal?: AbortSignal; onEvent?: (e: SessionEvent) => void }`
-  - `class ExternalAgentRunner { constructor(deps: { sandbox: ToolBackend; specs: ExternalAgentSpec[]; dataDir?: string; ask?: AskUserSeam; maxConcurrent?: number }); resolve(id: string): ExternalAgentSpec | undefined; run(req: ExternalRunRequest): Promise<Result<{ reply: string; tokens: number }>> }`（`maxConcurrent` 缺省 `externalConcurrentEnv()`；`ask` 供 ACP 审批 `approval:'ask'` 路由，缺席按 deny 兜底）
+  - `class ExternalAgentRunner { constructor(deps: { sandbox: ToolBackend; load?: () => { entries: ExternalAgentSpec[] }; dataDir?: string; ask?: AskUserSeam; maxConcurrent?: number }); resolve(id: string): ExternalAgentSpec | undefined; run(req: ExternalRunRequest): Promise<Result<{ reply: string; tokens: number }>> }`——`load` 缺省 `loadExternalAgents()`；**`resolve` 实时调 `load()` 取已启用条目**（下个轮次生效，§3.5；spawn 非热路径 IO 可忽略；测试注入假 load）；`maxConcurrent` 缺省 `externalConcurrentEnv()`；`ask` 供 ACP 审批 `approval:'ask'` 路由，缺席按 deny 兜底
   - `src/config/termination-config.ts` 新增 `externalConcurrentEnv(): number`——读 `SUNSHINEX_EXTERNAL_CONCURRENT`，缺省 **10**（非数字/≤0 归缺省）
 
 - [ ] **Step 1: 失败测试**——核心分支全铺（fake sandbox 捕获 cmd/input/cwd、手动驱动 onData/onExit）：
@@ -365,8 +366,9 @@ tool_call → tool-call 事件 input 取 `params.update` 的 raw 字段（`title
 **Files:**
 - Modify: `src/types.ts`（`SubagentSpawnInput.external?: string`）
 - Modify: `src/harness/subagent.ts`（normalize/validate、`makeSpawnTool` schema+描述注入、`SubagentRunnerDeps.externalRunner?`、`runSubagent` 分流）
-- Modify: `src/harness/index.ts`（装配 `ExternalAgentRunner`、`makeSpawnTool` 注入清单、Harness opts `externalAgents?: ExternalAgentSpec[]`）
-- Test: `src/harness/subagent.spawn.test.ts` 扩 + `src/harness/reactor.prefix.test.ts` 回归
+- Modify: `src/harness/index.ts`（装配 `ExternalAgentRunner` 恒构造、`makeSpawnTool` 注入装配期清单、Harness opts `externalAgents?: ExternalAgentSpec[]` 测试注入口）
+- Modify: `src/harness/context/drift-detector.ts` + `src/harness/context/index.ts`（第八基线：外部 agent 清单漂移尾追——下个轮次生效的「模型知道」半边）
+- Test: `src/harness/subagent.spawn.test.ts` 扩、`src/harness/context/index.drift.test.ts` 扩、`src/harness/reactor.prefix.test.ts` 回归
 
 **Interfaces:**
 - Consumes: Task 5 `ExternalAgentRunner`
@@ -389,8 +391,12 @@ test('external+agent_id:角色框定拼简报首行(prompt=roleLine+空行+taskL
   // agent_id:'reviewer' (内建预设) → calls[0].prompt 以 'Your role: Reviewer (reviewer); duties:' 开头
 });
 
-test('校验:external+resume / 未知 id / 禁用 id 各 INVALID_ARG(未知列可用清单)', () => { /* validateSpawnInput 三分支断言 */ });
+test('校验:external+resume / 未知 id / 禁用 id 各 INVALID_ARG(未知列可用清单;决议经 runner.resolve 实时读盘)', () => { /* validateSpawnInput 三分支断言 */ });
 test('normalize:external null/"null" 字面量归一缺席', () => { /* assert normalizeSpawnInput */ });
+test('漂移第八基线:externalAgentsSig 变化 → checkConstantsDrift 尾追一行 [external agents] 说明;基线前进同一变更只告知一次', () => {
+  // ContextManager 夹具照 index.drift.test.ts 同款:改全局 settings.json externalAgents(加一条) →
+  // appendInstructionLine 前 notices 含 '[external agents]' 行;再查一次 notices 空
+});
 ```
 
 - [ ] **Step 2: 确认失败** → **Step 3: 实现**：
@@ -425,20 +431,37 @@ const externalLine = externals !== undefined && externals.length > 0
 6. `harness/index.ts` 装配（构造体内，`this.runner = new SubagentRunner(...)` 之前）：
 
 ```ts
+// 外置 agent:runner 恒构造(resolve 实时读盘,下个轮次生效);描述注入用装配期清单(tools 数组整场冻结)
 const externalEntries = opts.externalAgents ?? loadExternalAgents().entries;
 const externalEnabled = externalEntries.filter((e) => e.enabled);
-const externalRunner = externalEnabled.length > 0
-  ? new ExternalAgentRunner({
-      sandbox: this.sandbox, specs: externalEnabled,
-      ...(dataDir !== undefined ? { dataDir } : {}),
-      ...(opts.ask !== undefined ? { ask: opts.ask } : {}),   // ACP 审批 ask 路由（§5.4）
-    })
-  : undefined;
+const externalRunner = new ExternalAgentRunner({
+  sandbox: this.sandbox,
+  ...(dataDir !== undefined ? { dataDir } : {}),
+  ...(opts.ask !== undefined ? { ask: opts.ask } : {}),   // ACP 审批 ask 路由（§5.4）
+});
 ```
 
-`SubagentRunnerDeps` 加 `...(externalRunner !== undefined ? { externalRunner } : {})`；`makeSpawnTool(this.runner, externalEnabled)`；`HarnessOpts` 加 `externalAgents?: ExternalAgentSpec[]`（测试注入口）。import：`loadExternalAgents` from `../config/external-agents`、`ExternalAgentRunner` from `./external-agents/runner`。
+`SubagentRunnerDeps` 加 `externalRunner`（恒传）；`makeSpawnTool(this.runner, externalEnabled)`；`HarnessOpts` 加 `externalAgents?: ExternalAgentSpec[]`（测试注入口）。import：`loadExternalAgents` from `../config/external-agents`、`ExternalAgentRunner` from `./external-agents/runner`。
 
-- [ ] **Step 4: PASS + `pnpm build` + `pnpm test src/harness/reactor.prefix.test.ts` 回归**（工具 schema 变更=装配期常量，会话内冻结断言必须绿）→ Commit `feat(harness): spawn external 参数全链——normalize/validate fail-fast、runSubagent 零 fork 分流、装配期清单注入描述`
+7. **漂移第八基线**（`drift-detector.ts` + `context/index.ts` 装配——「下个轮次生效」的模型侧半边）：
+
+```ts
+// drift-detector.ts:照 readMemoryIndex 注入形态——DriftDetectorDeps 加 readExternalAgents(): string
+//   （ContextManager 装配闭包内 = externalAgentsSig()，config 叶单点）；零读盘直连防口径漂移
+private externalAgentsBaseline = '';
+// captureBaselines(): this.externalAgentsBaseline = this.deps.readExternalAgents();
+// detect() 追加（与 skills/agents/teams 同族，sigDiffNotices 既有单点直接复用）:
+const ext = this.deps.readExternalAgents();
+if (ext !== this.externalAgentsBaseline) {
+  out.push(...sigDiffNotices('[external agents]', this.externalAgentsBaseline, ext, 'spawn with the external parameter (the list in the spawn tool description above may be stale; this line is current)'));
+  this.externalAgentsBaseline = ext;
+}
+// context/index.ts:DriftDetectorDeps 装配处加 readExternalAgents: () => externalAgentsSig()
+```
+
+（尾试行 append-only 合法、读者后到者优先；基线随比对前进，同一变更只告知一次——drift-detector 既有纪律零新增。）
+
+- [ ] **Step 4: PASS + `pnpm build` + `pnpm test src/harness/reactor.prefix.test.ts` 回归**（工具 schema 变更=装配期常量，会话内冻结断言必须绿；漂移尾试行相邻帧稳定由 index.drift.test.ts 扩展用例钉）→ Commit `feat(harness): spawn external 全链——零 fork 分流、描述装配期注入、条目决议实时读盘+DriftDetector 第八基线尾追(下个轮次生效)`
 
 ---
 
@@ -620,7 +643,7 @@ test('probe:cli 条目 command 指向 fake 脚本(echo 1.2.3) → status ok+vers
 it('渲染卡片列表:logo/名/状态点/命令行/开关;probe 失败态该行换 loginHint', async () => { /* mock conn:两条目(codex ok / claude-code handshake_failed) → 断言行内容 */ });
 it('快速添加行:七家 logo 一字排开,点一下建 {id:presetId,preset};id 已存在自动后缀(-2 递进);Custom 入口开全字段弹窗', async () => { /* 已有 'codex' 条目时点 codex logo → op:'add' id:'codex-2' */ });
 it('编辑弹窗:preset 下拉预填(command/args 随 preset 带出);id 可改(同 preset 多实例);description 一行用途;approval 下拉 ask|deny|allow', async () => { /* 选 claude-code → command=claude;保存 op:'update' */ });
-it('探测钮:点击调 probeExternalAgent,结果刷新状态点;enabled 开关翻面调 op;保存回执一句「新会话生效」', async () => { /* act + 断言 */ });
+it('探测钮:点击调 probeExternalAgent,结果刷新状态点;enabled 开关翻面调 op;保存回执一句「下个轮次生效」', async () => { /* act + 断言 */ });
 it('空态:EmptyState 一句话 + 快速添加行', async () => { /* 空列表断言 */ });
 ```
 
@@ -640,7 +663,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   // EditorModal 字段:preset Select(选后预填 command/args/dialect) / id(新增可改,默认 nextId;编辑锁定) /
   //   name / description(一行用途,模型选实例说明) / command / args(textarea 每行一个) / env(键值行) /
   //   approval Select(ask|deny|allow,缺省 ask) / 高级折叠(probeArgs)
-  // 保存成功回执:t('Applies to new sessions', '新会话生效') 一句,零多余描述
+  // 保存成功回执:t('Takes effect next turn', '下个轮次生效') 一句,零多余描述
   // 工具栏:SearchBar(无作用域下拉——页面即全局)
 }
 ```
@@ -660,7 +683,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
 .sx-ext .sx-card-actions { margin-left: auto; flex: none; }
 ```
 
-- [ ] **Step 4: GUI typecheck + 单测 PASS**（`gui` 包 `vitest run` 该文件 + `tsc`）→ Commit `feat(gui): 外置智能体设置页——横卡/原厂logo/快速添加行/approval下拉/新会话生效回执,Agents组挂载`
+- [ ] **Step 4: GUI typecheck + 单测 PASS**（`gui` 包 `vitest run` 该文件 + `tsc`）→ Commit `feat(gui): 外置智能体设置页——横卡/原厂logo/快速添加行/approval下拉/下个轮次生效回执,Agents组挂载`
 
 ---
 
