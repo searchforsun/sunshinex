@@ -121,7 +121,7 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
     ? t('Global', '全局')
     : allowAllProjects && root === 'all'
       ? t('All projects', '全部项目')
-      : projectRowLabel({ root, name: pickedRow?.name }, t);
+      : projectRowLabel({ root, name: pickedRow?.name, isDefault: pickedRow?.isDefault }, t);
   const topPicks: Array<{ id: string; label: string; icon: LucideIcon }> = [
     { id: '', label: t('Global', '全局'), icon: Globe },
     ...(allowAllProjects ? [{ id: 'all', label: t('All projects', '全部项目'), icon: FolderOpen }] : []),

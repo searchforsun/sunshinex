@@ -5,7 +5,7 @@ import { ArrowUp, ChevronDown, Cloud, Folder, FolderGit2, GitBranch, Mic, Monito
 import { WelcomeHeldBranchDialog, WelcomeIsoBranchDialog, WelcomeIsoDialog, WelcomeSwitchDialog } from './welcome-send-dialogs';
 import { ProjectSelect, pillDeviceLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
-import { applyFilePick, dropRefsOf, isDefaultWorkspaceRow, pathBasename, insertRefBase, insertRefPick, insertRefToken, openSettingsPane } from '../ui-util';
+import { applyFilePick, dropRefsOf, isDefaultWorkspacePath, pathBasename, insertRefBase, insertRefPick, insertRefToken, openSettingsPane } from '../ui-util';
 import { atomicRange, hasMentionTokens, tokenDeleteRange, tokenSpanAt } from '../mention-lexer';
 import { baseModelName } from '../ui-util';
 import { ModeIcon } from '../composer/mode-menu';
@@ -188,7 +188,7 @@ export function WelcomeComposer({
   }, [picked, onPickedChange]);
   const baseName = pathBasename;
   /** G14.34:默认锚点统一显示「默认工作区」(default/sunshinex-default*带尾哈希变体同义) */
-  const isDefaultPicked = picked !== '' && isDefaultWorkspaceRow({ root: picked }); // 2026-12-18 单点收敛
+  const isDefaultPicked = picked !== '' && isDefaultWorkspacePath(picked); // 2026-12-18 单点收敛(路径串场景)
   /** 选中条统一样式(「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
    *  「全局 · 分隔改一主一副:项目主信息+设备定位信息(小一点暗一点)」):未选=选择项目(Folder),
    *  默认锚=默认工作区(Monitor),实体项目=项目名 · 设备段——项目名=别名优先回 basename(主段在前,

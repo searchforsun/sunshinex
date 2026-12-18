@@ -52,7 +52,7 @@ describe('SettingsShell 默认锚哨兵 default 解析', () => {
     const { conn, promptsList } = makeConn(() =>
       Promise.resolve([
         { slug: 'D-MyWorkStation-sx-biz-lab-5343dfbf7746', root: 'D:\\MyWorkStation\\sx-biz-lab' },
-        { slug: 'C-Users-sunshine-AppData-Local-Temp-sunshinex-default-5898ce7a4018', root: 'C:\\Users\\sunshine\\AppData\\Local\\Temp\\sunshinex-default' },
+        { slug: 'C-Users-sunshine-AppData-Local-Temp-sunshinex-default-5898ce7a4018', root: 'C:\\Users\\sunshine\\AppData\\Local\\Temp\\sunshinex-default', isDefault: true },
       ]),
     );
     render(<SettingsShell conn={conn} root="default" onBack={vi.fn()} requestedPane={{ id: 'prompts' }} />);
@@ -65,15 +65,15 @@ describe('SettingsShell 默认锚哨兵 default 解析', () => {
   });
 
   it('解析在途零请求（不把哨兵发给端点）', async () => {
-    let resolveRows: (rows: Array<{ slug: string; root?: string }>) => void = () => undefined;
-    const pending = new Promise<Array<{ slug: string; root?: string }>>((r) => {
+    let resolveRows: (rows: Array<{ slug: string; root?: string; isDefault?: boolean }>) => void = () => undefined;
+    const pending = new Promise<Array<{ slug: string; root?: string; isDefault?: boolean }>>((r) => {
       resolveRows = r;
     });
     const { conn, promptsList } = makeConn(() => pending);
     render(<SettingsShell conn={conn} root="default" onBack={vi.fn()} requestedPane={{ id: 'prompts' }} />);
     await new Promise((r) => setTimeout(r, 20));
     expect(promptsList).not.toHaveBeenCalled(); // 在途:不挂 pane
-    resolveRows([{ slug: 'C-Users-sunshine-AppData-Local-Temp-sunshinex-default-x', root: 'C:\\tmp\\sunshinex-default' }]);
+    resolveRows([{ slug: 'C-Users-sunshine-AppData-Local-Temp-sunshinex-default-x', root: 'C:\\tmp\\sunshinex-default', isDefault: true }]);
     await waitFor(() => expect(promptsList).toHaveBeenCalledWith('C:\\tmp\\sunshinex-default'));
   });
 

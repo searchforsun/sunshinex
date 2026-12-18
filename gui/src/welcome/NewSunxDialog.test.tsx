@@ -44,7 +44,7 @@ function makeConn(
       newSession: newSessionImpl !== undefined ? vi.fn(newSessionImpl) : fallback,
       dirpicker: vi.fn(async (path?: string) => ({ path: path ?? '/home', parent: '/home', dirs: ['proj'] })),
       sunxTemplates: sunxTemplatesImpl !== undefined ? vi.fn(sunxTemplatesImpl) : fallbackTemplates,
-      workspaces: vi.fn(async () => [{ slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 }]),
+      workspaces: vi.fn(async () => [{ slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 }]),
       createWorkspace: vi.fn(async (body: { path?: string }) => ({ ok: true as const, root: body.path ?? '', slug: body.path ?? '' })),
       sessionCharter: vi.fn(async () => ({ text: null, charterRev: 1 })),
       editCharter: vi.fn(async () => ({ ok: true as const, charterRev: 2 })),
@@ -203,7 +203,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
   it('下拉选已有工作区:弹层列默认锚+其余行,选中非默认行 → 载荷 root 跟随', async () => {
     const conn = makeConn();
     conn.workspaces = vi.fn(async () => [
-      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 },
       { slug: 'p2', root: 'D:/w/shared-p', sessionCount: 3 },
     ]);
     render(<Harness conn={conn} />);
@@ -231,7 +231,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     conn.workspaces = vi.fn(async () => {
       const calls = (conn.createWorkspace as ReturnType<typeof vi.fn>).mock.calls as Array<[{ path?: string }]>;
       return [
-        { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+        { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 },
         ...calls.map((c) => ({ slug: c[0]?.path ?? '', root: c[0]?.path ?? '', sessionCount: 0 })),
       ];
     });
@@ -256,7 +256,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
   it('远程工作区行(Task 14,spec §9;C2 前缀分流):下拉行前缀 Monitor 小屏标,选中后载荷 root=ssh:// URI 原样透传(daemon 已支持)', async () => {
     const conn = makeConn();
     conn.workspaces = vi.fn(async () => [
-      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 },
       { slug: 'ws-rem', root: 'ssh://h1/home/u/proj', sessionCount: 2 },
     ]);
     render(<Harness conn={conn} />);
@@ -284,7 +284,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     const conn = makeConn();
     conn.renameWorkspace = vi.fn(async () => ({ ok: true as const }));
     conn.workspaces = vi.fn(async () => [
-      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 },
       { slug: 'p1', root: 'D:/w/alpha', sessionCount: 2 },
     ]);
     render(<Harness conn={conn} />);

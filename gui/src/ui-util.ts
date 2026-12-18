@@ -509,13 +509,8 @@ export function markJumpHighlight(el: Element, ms = 3000): void {
   jumpLit.set(scope, { el, timer });
 }
 
-/** 旧档 slug → 显示名清洗（截尾部 8 hex 随机段,连字符转空格;wsName 回退面） */
-export function legacyWsName(slug: string): string {
-  return slug.replace(/-[0-9a-f]{8}$/i, '').replace(/-/g, ' ');
-}
-
 /** 工作区行显名单点（原落 sidebar/project-menu-util,Q 类 tabs→sidebar 反向腿收敛——
- *  SunxBoardTab/sidebar 双域消费中性直连）：显示名别名优先,回 basename,再回 legacy 清洗 */
+ *  SunxBoardTab/sidebar 双域消费中性直连）：显示名别名优先,回 basename,再回 slug */
 export function wsName(row: { root?: string; slug: string; name?: string }): string {
   const alias = (row.name ?? '').trim();
   if (alias !== '') return alias; // 显示名别名优先(rename 面;无别名回 basename)
@@ -523,17 +518,21 @@ export function wsName(row: { root?: string; slug: string; name?: string }): str
     const base = pathBasename(row.root);
     if (base !== '') return base;
   }
-  return legacyWsName(row.slug);
+  return row.slug;
 }
 
-/** 默认锚行判定单点（2026-12-18 统一收敛）：daemon `/workspaces` 行 `isDefault` 只读字段为主
- *  （由 daemon isDefaultWorkspaceSlug 单点按 root 末段算出）；旧 daemon/合成行无字段时回落
- *  root ?? slug 末段 default|sunshinex-default* 同义判定（原各面自拼 basename 的规则原样）。
- *  所有 GUI 默认工作区判定读本单点；不复用用户可改的 name 别名。 */
-export function isDefaultWorkspaceRow(r: { root?: string; slug?: string; isDefault?: boolean }): boolean {
-  if (r.isDefault === true) return true;
-  const nm = pathBasename(r.root ?? r.slug ?? '');
-  return nm === 'default' || nm.startsWith('sunshinex-default');
+/** 默认锚行判定单点（2026-12-18 统一收敛，不兼容旧数据）：只读 daemon `/workspaces` 行
+ *  `isDefault` 字段（daemon 按 root 末段 isDefaultWorkspaceSlug 单点实时算出，普通行显式 false）。
+ *  行场景一律走本单点，不回落路径、不复用用户可改的 name 别名。 */
+export function isDefaultWorkspaceRow(r: { isDefault?: boolean }): boolean {
+  return r.isDefault === true;
+}
+
+/** 默认锚路径判定（仅路径字符串场景：调度任务 root、编辑态出生根、欢迎页 picked 等无行对象处）：
+ *  末段 `default` 字面哨兵 / 标准锚点目录 `sunshinex-default`。有行对象处用 isDefaultWorkspaceRow。 */
+export function isDefaultWorkspacePath(root: string | undefined): boolean {
+  const nm = pathBasename(root ?? '');
+  return nm === 'default' || nm === 'sunshinex-default';
 }
 
 

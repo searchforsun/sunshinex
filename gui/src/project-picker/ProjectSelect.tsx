@@ -88,7 +88,7 @@ export function projectRowLabel(r: { root?: string; slug?: string; name?: string
 export function projectRowIcon(root: string | undefined, slug?: string, isDefault?: boolean): LucideIcon {
   const key = root ?? slug ?? '';
   if (isRemoteRoot(key)) return Cloud;
-  if (isDefaultWorkspaceRow({ root, slug, ...(isDefault === true ? { isDefault: true } : {}) })) return Monitor;
+  if (isDefault === true) return Monitor;
   return Folder;
 }
 

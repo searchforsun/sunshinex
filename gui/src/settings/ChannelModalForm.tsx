@@ -72,10 +72,10 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
   const projRef = useRef<HTMLDivElement | null>(null);
   usePopOutsideClose(wsOpen, '.proj-pop', '.sx-sunx-ws-bar', () => setWsOpen(false));
   const wsPicked = form.rootText.trim();
-  const wsPickedRow = wsPicked === '' ? undefined : workspaceRows.find((r) => r.root === wsPicked) as { name?: string; hostName?: string } | undefined;
+  const wsPickedRow = wsPicked === '' ? undefined : workspaceRows.find((r) => r.root === wsPicked) as { name?: string; hostName?: string; isDefault?: boolean } | undefined;
   const pickedLabel = wsPicked === '' || wsPicked === 'default'
     ? t('Default workspace', '默认工作区')
-    : `${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name }, t)} · ${pillDeviceLabel(wsPicked, wsPickedRow, t)}`; // 一主一副:项目主+设备副,TwoPartLabel 拆段显形
+    : `${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name, isDefault: wsPickedRow?.isDefault }, t)} · ${pillDeviceLabel(wsPicked, wsPickedRow, t)}`; // 一主一副:项目主+设备副,TwoPartLabel 拆段显形
   return (
     <>
       {/* 平台(C 端化:quick=钉飞书图钉行,图标=平台权威 Feather(

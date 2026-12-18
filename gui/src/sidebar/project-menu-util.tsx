@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { WorkspaceRow } from '../connection';
-import { isDefaultWorkspaceRow, loadStoredMap, pathBasename, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
+import { isDefaultWorkspaceRow, loadStoredMap, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
 import { t } from '../i18n';
 import { readUsageStats } from '../usage-stats';
 import { useSessionInfoCards } from '../session-info-cards';
@@ -537,9 +537,7 @@ export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
  *  (daemon createSession 同规则解析)。新建 Sunx 弹窗缺省工作目录锚消费(sunx P1 Task 6) */
 export function defaultWorkspaceAnchor(rows: WorkspaceRow[] | null): string {
   const usable = (rows ?? []).filter((r) => r.root !== undefined && r.root !== '');
-  const anchor =
-    usable.find((r) => r.root !== undefined && pathBasename(r.root) === 'sunshinex-default') ??
-    usable.find(isDefaultWorkspaceRow);
+  const anchor = usable.find(isDefaultWorkspaceRow);
   return anchor?.root ?? 'default';
 }
 

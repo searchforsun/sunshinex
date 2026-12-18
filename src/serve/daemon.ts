@@ -178,9 +178,9 @@ export interface WorkspaceRow {
    *  缺省=无别名(GUI 回退 basename 显示);slug/root/路径/数据档全不动 */
   name?: string;
   /** 默认锚点工作区只读标记(2026-12-18 统一收敛):root 末段经 isDefaultWorkspaceSlug 单点
-   *  算出(默认锚行 true;普通行缺省)。GUI 默认工作区判定读此字段,不再各面自拼 basename;
+   *  算出,每行恒为显式布尔(默认锚 true/普通行 false)。GUI 默认工作区判定只读本字段;
    *  与 name(可被 rename 改)无关 */
-  isDefault?: boolean;
+  isDefault: boolean;
   /** 移除(隐藏)标记(「移除项目不影响项目选择下拉框」):行在隐藏档→true;
    *  侧栏项目组渲染层滤除,下拉/选择器照常可见(服务端不再滤除) */
   hidden?: boolean;

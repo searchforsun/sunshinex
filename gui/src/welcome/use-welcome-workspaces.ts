@@ -1,6 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { pruneRecentDirs, readRecentDirs, rememberDir } from './recent-dirs';
-import { isDefaultWorkspaceRow, pathBasename } from '../ui-util';
+import { isDefaultWorkspaceRow } from '../ui-util';
 import type { WelcomeComposerConn } from './welcome-conn';
 
 /** 工作区清单行(WorkspaceRow 结构子集+别名/远程归属字段透传):conn.workspaces()(整只
@@ -74,15 +74,10 @@ export function useWelcomeWorkspaces(
       (list) => {
         const usable = list.filter((r) => r.root !== undefined && r.root !== '');
         // default 工作区(用户裁定):置顶缺省——非文件类任务与对话的落点
-        // G14.10 B 方案:default 锚定专用临时目录(daemon 侧 <tmp>/sunshinex-default),按 basename
-        // 识别('sunshinex-default' 为新锚,'default' 兼容旧仓库内工作区);无注册行时回落字面
-        // 'default'(daemon createSession 同规则解析)。default 行置顶。basename 取 pathBasename 单点。
-        // G14.34 去重:default 与 sunshinex-default*(含旧临时锚点的带尾哈希变体)同义——
-        // 全部坍缩为唯一「默认工作区」项(root 取现存锚点行;全无则回落字面 'default')
-        // 2026-12-18 统一收敛:默认锚判定走 isDefaultWorkspaceRow 单点(daemon isDefault 字段优先)
-        const anchorRow =
-          usable.find((r) => r.root !== undefined && pathBasename(r.root) === 'sunshinex-default') ??
-          usable.find(isDefaultWorkspaceRow);
+        // G14.10 B 方案:default 锚定专用临时目录(daemon 侧 <tmp>/sunshinex-default);
+        // 无注册行时回落字面 'default'(daemon createSession 同规则解析)。default 行置顶。
+        // 默认锚判定走 isDefaultWorkspaceRow 单点(只读 daemon isDefault 字段)。
+        const anchorRow = usable.find(isDefaultWorkspaceRow);
         const deduped = usable.filter((r) => !isDefaultWorkspaceRow(r));
         const withDefault = anchorRow !== undefined
           ? [anchorRow, ...deduped]
@@ -114,8 +109,7 @@ export function useWelcomeWorkspaces(
     } else if (presetSeq !== undefined && presetSeq > 0) {
       // 显式新对话:持久选择清档+选默认锚(行表已在场用现值,否则 refreshRows 回填后由守卫落锚)
       try { localStorage.setItem('sx-welcome:project', ''); } catch { /* 隐私模式忽略 */ }
-      const anchor = rows.find((r) => r.root !== undefined && pathBasename(r.root) === 'sunshinex-default')
-        ?? rows.find(isDefaultWorkspaceRow);
+      const anchor = rows.find(isDefaultWorkspaceRow);
       setPicked(anchor?.root ?? 'default');
       refreshRows();
     }

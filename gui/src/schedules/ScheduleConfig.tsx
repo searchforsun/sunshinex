@@ -133,8 +133,8 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const wsLabel = useMemo(() => {
     const r = picked.trim();
     if (r === '' || r === 'default') return t('Default workspace', '默认工作区');
-    const row = rows.find((x) => x.root === r) as { name?: string; hostName?: string } | undefined;
-    return `${projectRowLabel({ root: r, name: row?.name }, t)} · ${pillDeviceLabel(r, row, t)}`; // 别名回显
+    const row = rows.find((x) => x.root === r) as { name?: string; hostName?: string; isDefault?: boolean } | undefined;
+    return `${projectRowLabel({ root: r, name: row?.name, isDefault: row?.isDefault }, t)} · ${pillDeviceLabel(r, row, t)}`; // 别名回显
   }, [picked, rows]);
   const customSrc = job !== undefined ? { recurrence: job.recurrence, startAt: job.startAt } : undefined;
 

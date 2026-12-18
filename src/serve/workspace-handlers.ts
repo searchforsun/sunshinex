@@ -7,7 +7,7 @@ import { projectsRoot, projectSlug } from '../config/data-dir';
 import { userConfigDir } from '../config/env';
 import { clearAppGuiStatePointer, removePinsByRoot } from './app-state-handlers';
 import { writeJsonAtomic } from '../catalog/io';
-import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './session-lifecycle';
+import { isDefaultWorkspaceSlug } from './session-lifecycle';
 import { readHiddenSlugs } from './workspace-registry';
 import { groupById } from './sunx-groups';
 import { listSessions, readSessionMeta } from '../session/journal';
@@ -432,10 +432,6 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
     } catch {
       // 历史工作区无档/坏档 → slug-only（root undefined，前端不可 attach）
     }
-    if (root === undefined && isDefaultWorkspaceSlug(ent.name)) {
-      // G14.96 默认锚点历史档降级:slug 自证身份,root 回锚定路径(可 attach/可开回)——判定与路径走单点(D90)
-      root = defaultScratchRootPath();
-    }
     // G14.32:计数与列表同源(listSessions——side 辅助会话滤除),徽标不再虚高
     // G14.165 回退:注册表恒全量(欢迎页项目下拉要能选到刚建 0 会话的工作区);
     // 0 会话残渣的隐藏归 GUI 侧栏渲染层(sessionCount>0 门)
@@ -460,8 +456,8 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
       kind = 'local';
     }
     // 默认锚点工作区只读标记(2026-12-18 统一收敛):root 末段走 isDefaultWorkspaceSlug 单点
-    // (与 G14.96 降级判定同源;'default' 旧仓库锚/ sunshinex-default* 同义坍缩);远端 root 末段
-    // 不命中。GUI 默认工作区判定统一读本字段,不再各面自拼 basename
+    // (与 G14.96 降级判定同源);每行恒显式布尔(默认锚 true/普通行 false),不兼容旧契约——
+    // GUI 默认工作区判定只读本字段,不再各面自拼 basename
     const isDefault = root !== undefined && isDefaultWorkspaceSlug(path.basename(root.replace(/[\\/]+$/, '')));
     // createdAt=注册目录创建时刻(birthtime;项目排序「创建时间」维度的数据面)
     rows.push({
@@ -469,7 +465,7 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
       ...(kind !== undefined ? { kind } : {}),
       ...(hostId !== undefined ? { hostId } : {}),
       ...(hostName !== undefined ? { hostName } : {}),
-      ...(isDefault ? { isDefault: true } : {}),
+      isDefault,
       // 显示名别名：可选字段向后兼容（旧 GUI 忽略），缺省=无别名
       ...(name !== undefined ? { name } : {}),
       slug: ent.name,

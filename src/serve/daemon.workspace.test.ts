@@ -155,11 +155,11 @@ test('① GET /workspaces：createSession 落 workspace.json（root 反解）；
     assert.equal(legacy.root, undefined, '无 workspace.json → root undefined（前端不可 attach）');
     assert.equal(legacy.sessionCount, 1, '历史档计数照常');
     assert.equal(legacy.kind, undefined, '无档历史行 kind 缺省(不可 attach,不参与形态分组)');
-    assert.equal(aRow.isDefault, undefined, '普通行无 isDefault 字段（只读标记缺省=非默认）');
+    assert.equal(aRow.isDefault, false, '普通行 isDefault=false（显式布尔，无缺省语义）');
   });
 });
 
-test('①b GET /workspaces isDefault 只读标记（2026-12-18 统一收敛）：默认锚行 true（root 末段 isDefaultWorkspaceSlug 单点，含历史 slug-only 锚行降级）；普通行缺省', async () => {
+test('①b GET /workspaces isDefault 只读标记（2026-12-18 统一收敛）：默认锚行 true（root 末段精确锚点名）；普通行 false；历史 slug-only 锚行不降级', async () => {
   await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
     const { base, tmp } = ctx;
     const anchorRoot = path.join(tmp, 'sunshinex-default');
@@ -176,10 +176,11 @@ test('①b GET /workspaces isDefault 只读标记（2026-12-18 统一收敛）�
 
     const rows = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
     assert.equal(rows.find((x) => x.root === path.resolve(anchorRoot))?.isDefault, true, '默认锚行 isDefault=true');
-    assert.equal(rows.find((x) => x.root === path.resolve(normalRoot))?.isDefault, undefined, '普通行无 isDefault 字段');
+    assert.equal(rows.find((x) => x.root === path.resolve(normalRoot))?.isDefault, false, '普通行 isDefault=false');
     const legacyAnchor = rows.find((x) => x.slug === legacyAnchorSlug);
-    assert.ok(legacyAnchor, '历史默认锚 slug-only 行在场');
-    assert.equal(legacyAnchor.isDefault, true, '历史默认锚行（root 降级锚定路径）同判 isDefault=true');
+    assert.ok(legacyAnchor, '历史 slug-only 行在场');
+    assert.equal(legacyAnchor.root, undefined, '历史 slug-only 锚行不降级出 root');
+    assert.equal(legacyAnchor.isDefault, false, '历史 slug-only 锚行不判默认');
   });
 });
 

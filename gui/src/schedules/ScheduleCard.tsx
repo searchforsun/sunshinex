@@ -1,6 +1,6 @@
 import { Clock3, Folder, History, MessageSquare, MoreHorizontal, Pencil, Play, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
-import { isDefaultWorkspaceRow, pathBasename } from '../ui-util';
+import { isDefaultWorkspacePath, pathBasename } from '../ui-util';
 import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
 import { whenOf, whenSummary } from './cycle';
@@ -54,7 +54,7 @@ function targetOf(job: ScheduleJobView): { kind: ScheduleTargetKind; label: stri
     return { kind, label: job.targetLabel ?? (fallback !== '' ? fallback : t('Channel', '通道')) };
   }
   const base = job.root === 'default' ? '' : pathBasename(job.root);
-  const label = job.targetLabel ?? (base === '' || isDefaultWorkspaceRow({ root: job.root }) ? t('Default workspace', '默认工作区') : base);
+  const label = job.targetLabel ?? (base === '' || isDefaultWorkspacePath(job.root) ? t('Default workspace', '默认工作区') : base);
   return { kind, label };
 }
 

@@ -7,7 +7,7 @@ import type { WelcomeComposerConn } from './welcome-conn';
 const DEFAULT_ROOT = '/tmp/sunshinex-default';
 const conn = {
   workspaces: async () => [
-    { slug: 'd', root: DEFAULT_ROOT, sessionCount: 0 },
+    { slug: 'd', root: DEFAULT_ROOT, isDefault: true, sessionCount: 0 },
     { slug: 'p', root: '/w/proj-a', sessionCount: 2 },
   ],
 } as unknown as WelcomeComposerConn;
