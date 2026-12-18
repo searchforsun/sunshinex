@@ -6,7 +6,7 @@ import { resolveDataDir } from '../config/data-dir';
 import { suspendAskerFor, interrupt } from './approval';
 import type { SessionController } from './session';
 
-// D52 拆分件（D17 commands-* 族先例;2026-11-03 无感化收敛,ask_question 同构;2026-11-04 泛化）：
+// D52 拆分件（D17 commands-* 族先例;无感化收敛,ask_question 同构;键位泛化）：
 // exit_plan=通用提案工具（任何档可调）,审批面=计划卡本体,按钮集按当前档自适应（只读域=选落档三键;
 // 可写域=维持当前档两键）。计划模式=「read-only 覆盖 + 计划提示 note」纪律档（armed 提交走会话作用域
 // run,override 在座）——exit_plan executor 弹卡阻塞等裁决,confirmPlan 回填裁决并落档,executor 恢复后
@@ -16,7 +16,7 @@ import type { SessionController } from './session';
 // ⚠ 验收红线：①执行写操作仍全过安全链（guard 活读,批准落档后放权）;②armed 只读强制=override
 // （判别力锚:armed run 中 write 被拒）;③空反馈=中断 run 放弃本轮（decide 回填+信号,非静默）。
 
-/** 卡面键位按当前档自适应（2026-11-04 泛化）：只读域（plan/read-only）三键=选落档实施;
+/** 卡面键位按当前档自适应（泛化）：只读域（plan/read-only）三键=选落档实施;
  *  可写域（acceptEdits/full-access）两键=维持当前档实施（f 隐藏——档位切换不混入计划卡） */
 function planKeyline(items: string[], mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan'): string {
   if (mode === 'acceptEdits' || mode === 'full-access') {
@@ -38,7 +38,7 @@ function planCardText(name: string, doc: string, items: string[], mode: 'read-on
   ].join('\n');
 }
 
-/** TUI 侧 exit_plan 挂起接缝（2026-11-03 无感化,ask_question 同构;2026-11-04 卡键位随当前档自适应）：落盘计划文件+挂卡
+/** TUI 侧 exit_plan 挂起接缝（无感化,ask_question 同构;卡键位随当前档自适应）：落盘计划文件+挂卡
  *  （pendingPlan+卡上屏+状态转 awaiting-plan 供卡键模态;run 仍 open——界面保持运行中转圈,
  *  ask_question「等待回答」同观感）+阻塞等 confirmPlan 回填裁决;批准在 executor 恢复前落档
  *  （退出只读覆盖+落所选档+todos 播种——无感继续的放权点） */
@@ -54,7 +54,7 @@ export async function planAwaitDecisionOn(ctrl: SessionController, name: string,
   ctrl.state = { ...ctrl.state, status: 'awaiting-plan' };
   ctrl.notify();
   const decision: PlanDecision = await new Promise((resolve) => { ctrl.planDecide = resolve; });
-  // 摘卡即回 running（2026-11-03 卡间单义化）：裁决间隙 status 不再停留 awaiting-plan——修订环两卡
+  // 摘卡即回 running（卡间单义化）：裁决间隙 status 不再停留 awaiting-plan——修订环两卡
   // 之间「awaiting-plan」只指新卡在挂(测试等待面/UI pill 单义,重新计划回喂轮不被误认)
   if (ctrl.state.status === 'awaiting-plan') {
     ctrl.state = { ...ctrl.state, status: 'running' };
@@ -71,7 +71,7 @@ export async function planAwaitDecisionOn(ctrl: SessionController, name: string,
   return decision;
 }
 
-/** 计划卡裁决回填（2026-11-03 无感化）：摘卡清反馈态 → 裁决回填（executor 恢复）。
+/** 计划卡裁决回填（无感化）：摘卡清反馈态 → 裁决回填（executor 恢复）。
  *  空反馈=放弃本轮:中断 run 回输入态——decide 回填与信号双通道汇于 executor 收尾 */
 export async function confirmPlanOn(ctrl: SessionController, yes: boolean, feedback?: string, mode?: PlanLandMode): Promise<void> {
   if (!ctrl.pendingPlan) return;
@@ -92,7 +92,7 @@ export async function confirmPlanOn(ctrl: SessionController, yes: boolean, feedb
   }
 }
 
-/** 批准落所选档（2026-11-03 批准卡三选;2026-11-04 泛化:可写域=维持当前档,同值幂等直落）：
+/** 批准落所选档（批准卡三选;泛化:可写域=维持当前档,同值幂等直落）：
  *  退出只读覆盖+真档 setBaseMode+arm 解除（acceptEdits
  *  补挂 asker——full-access 侧宁停语义与 CLI --mode=full-access 一致） */
 function landModeOn(ctrl: SessionController, mode: PlanLandMode): void {

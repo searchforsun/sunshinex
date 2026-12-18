@@ -15,22 +15,22 @@ interface ScheduleExecutorIo {
   getSession(id: string): SessionRuntime | undefined;
   releaseSession(id: string): void;
   activeSessionId(): string | undefined;
-  /** 通道绑定会话复用（2026-11-25 用户裁定②「定时/唤醒落最新会话,sunx 只有一个活的」）：
+  /** 通道绑定会话复用（定时/唤醒落最新会话,sunx 只有一个活的）：
    *  按工作区根回列通道绑定且在座的会话（daemon 按绑定档+channelMeta 判定）——定时触发提交进
    *  它（闲=新轮,忙=排队）,不再另建会话;缺席=按既有建席流程 */
   reuseChannelSession?(root: string): SessionRuntime | undefined;
-  /** SUNX 目标（2026-11-21 用户裁定「指令落点三种」）：按 journal id 取在座会话，缺席则复活
+  /** SUNX 目标（指令落点三种之一）：按 journal id 取在座会话，缺席则复活
    *  （不抢 GUI active）；不可用=undefined。执行器只提交，不再建会话。 */
   sunxTargetSession?(journalId: string): SessionRuntime | undefined;
   /** 通道目标：按 通道id+聊天id 取该聊天绑定会话（在座直接用；离座按绑定 journal 复活）。 */
   channelTargetSession?(channelId: string, chatId: string): SessionRuntime | undefined;
-  /** 项目指定会话目标（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：按工作区根+
+  /** 项目指定会话目标（项目会话可挂指定会话的定时任务）：按工作区根+
    *  journal id 取会话（在座直接用；离座按 root 建席+attach 复活，不抢 active）。 */
   projectTargetSession?(root: string, journalId: string): SessionRuntime | undefined;
   now?: () => number;
 }
 
-/** runId 铸造(2026-12-08 用户裁定「前缀_UUIDv4」):run_<uuid>——旧 run-+8hex(仅 32bit 防撞)退役 */
+/** runId 铸造(前缀_UUIDv4 规范):run_<uuid> */
 function newRunId(): string {
   return newId('run');
 }
@@ -110,7 +110,7 @@ export class ScheduleExecutor {
     try {
       startedAt = this.now();
       root = job.root === 'default' ? defaultScratchRoot() : job.root;
-      // 指令落点（2026-11-21 用户裁定三种；2026-12-07 project 增指定会话）：sunx/channel 发给
+      // 指令落点（sunx/channel/project-指定会话=发已有会话）：sunx/channel 发给
       // 已有会话（不建席）；project 带目标 journal=发该已有项目会话（不建席，忙=排队）；
       // project 无目标/旧任务（target 缺席）走下方原建席链，行为不变
       if (job.target === 'sunx' || job.target === 'channel' || (job.target === 'project' && job.targetJournalId !== undefined)) {
@@ -149,7 +149,7 @@ export class ScheduleExecutor {
       session.ensureJournalMinted();
       journalId = session.attachedJournalId;
       if (journalId !== undefined) {
-        // scheduled=定时任务执行会话标记（2026-11-21）：侧栏会话行在相对时间左侧挂钟面图标
+        // scheduled=定时任务执行会话标记：侧栏会话行在相对时间左侧挂钟面图标
         writeSessionMeta(session.dataDir, journalId, { title: `${job.name} · ${stamp(startedAt)}`, scheduled: true });
       }
       const submitted = session.submit(job.prompt);
@@ -174,7 +174,7 @@ export class ScheduleExecutor {
     }
   }
 
-  /** 发给已有会话（2026-11-21 用户裁定「SUNX/通道 后面两种发给已有会话」）：解析目标 → 记 running
+  /** 发给已有会话（sunx/channel 发已有会话）：解析目标 → 记 running
    *  → 透传模型/强度/权限 → 提交（忙=steer 排队）。目标不可用=记 failed，绝不新建会话。
    *  设置透传与提交异步完成（setMode 是 Promise），提交失败回写 failed。 */
   private runOnExisting(
@@ -230,7 +230,7 @@ export class ScheduleExecutor {
     }
     void (async () => {
       try {
-        // 右侧权限/模型/强度透传（2026-11-21 用户裁定）：模型/强度立即生效；权限在会话运行中
+        // 右侧权限/模型/强度透传：模型/强度立即生效；权限在会话运行中
         // 改不了（busy）则保持当前，提交仍走 steer 排队
         if (job.model !== undefined) {
           try {

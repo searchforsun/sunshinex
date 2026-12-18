@@ -11,7 +11,7 @@ import type { Connection, ScheduleJobView, ScheduleRunStatus, ScheduleRunView, S
  * 任务执行记录表(scheduled-tasks Task 9,spec §9.5):
  * 触发方式/目标/计划时间/开始时间/状态/耗时/会话七列;状态只用项目 `.tb-status-dot`(五态点+转圈),
  * 失败不展原因行(失败信息经 toast 呈现),会话列 accent 文本链直开 journal 会话。
- * 2026-11-21 用户裁定「指令落点三种」:目标列体现 项目/SUNX/通道 + 目标名;SUNX 记录打开走
+ * 「指令落点三种」:目标列体现 项目/SUNX/通道 + 目标名;SUNX 记录打开走
  * attachSunx(容器域 journal 不能用普通工作区 attach 链)。
  */
 interface ScheduleRunsProps {
@@ -63,7 +63,7 @@ function timeLabel(ts: number | undefined): string {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** 耗时 → 时/分/秒（2026-11-21 用户裁定「这个显示应该是时分秒」）：不足 1 分只显示秒，
+/** 耗时 → 时/分/秒（「这个显示应该是时分秒」）：不足 1 分只显示秒，
  *  不足 1 时显示分+秒，≥1 时显示时+分+秒；原始秒数四舍五入为整数。 */
 function durationLabel(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
@@ -76,7 +76,7 @@ function durationLabel(seconds: number): string {
 }
 
 export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsProps): JSX.Element {
-  /** 连接级 SWR 缓存（2026-12-02 同「定时任务页每次加载」面）：同任务重进记录页首帧直出旧行，
+  /** 连接级 SWR 缓存（同「定时任务页每次加载」面）：同任务重进记录页首帧直出旧行，
    *  挂载/tick 照常后台重取对齐（保留旧行静默刷新语义） */
   const warm = swrGet<ScheduleRunView[]>(conn, `schedules:runs:${job.id}`);
   const [state, setState] = useState<{ runs: ScheduleRunView[] | null; error: string }>({ runs: warm ?? null, error: '' });
@@ -98,7 +98,7 @@ export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsPro
     return () => { alive = false; };
   }, [conn, job.id, tick]);
   const { runs, error } = state;
-  /** 记录目标（2026-11-21）：旧记录 target 缺席=项目；label 优先快照，回退根 basename */
+  /** 记录目标：旧记录 target 缺席=项目；label 优先快照，回退根 basename */
   const targetOf = (run: ScheduleRunView): { kind: ScheduleTargetKind; type: string; label: string } => {
     const kind: ScheduleTargetKind = run.target === 'sunx' || run.target === 'channel' ? run.target : 'project';
     const type = kind === 'sunx' ? t('SUNX', 'SUNX') : kind === 'channel' ? t('Channel', '通道') : t('Project', '项目');
@@ -132,7 +132,7 @@ export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsPro
               <tr key={run.id}>
                 <td>{t(triggerLabel(run.trigger).en, triggerLabel(run.trigger).zh)}</td>
                 <td>
-                  {/* 目标 = 图标 + 名称一行（2026-11-21 用户裁定，不再「类型 chip + 名字两行」） */}
+                  {/* 目标 = 图标 + 名称一行（不再「类型 chip + 名字两行」） */}
                   {(() => {
                     const tg = targetOf(run); // 行内单次求解（kind 判两次+label 一次不再各跑一遍）
                     return (

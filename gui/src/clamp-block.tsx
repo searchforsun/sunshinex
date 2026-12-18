@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ElementType
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { t } from './i18n';
 
-/** 详情限高(记忆/学习技能/后台任务输出/团队章程同一值,2026-11-09 用户裁定 320) */
+/** 详情限高(记忆/学习技能/后台任务输出/团队章程同一值,320) */
 export const DETAIL_MAX_HEIGHT = 320;
-/** 用户气泡限高(2026-11-09 用户裁定保持 168) */
+/** 用户气泡限高(168) */
 export const BUBBLE_MAX_HEIGHT = 168;
 
 /** 展开/收起钮(纯 V/^ 18px 无框,hover 底走项目统一弧度):详情块与用户气泡共用 */
@@ -25,7 +25,7 @@ export function ClampToggle({ open, onToggle }: { open: boolean; onToggle: () =>
   );
 }
 
-/** 限高⇄完整高度平滑过渡(2026-11-09 用户裁定「展开关闭要有平滑效果」):命令式驱动 height/max-height——
+/** 限高⇄完整高度平滑过渡(「展开关闭要有平滑效果」):命令式驱动 height/max-height——
  *  起点钉当前像素值、强制回流、过渡到终点(scrollHeight 或限高),结束后展开态撤内联值回自然高度(内容后续增减
  *  照常伸缩)。过渡期 overflow hidden 防滚动条闪现;时长取 --dur-relaxed(reduced-motion 下为 0 即刻落定)。
  *  只在 open 切换时过渡;首挂与 active 变化(气泡量测出超限)即刻落定,不在加载时播收缩。active=false 不施加限高 */
@@ -71,7 +71,7 @@ export function useClampMotion(ref: RefObject<HTMLElement | null>, open: boolean
   }, [open, active, limit, prop, ref]);
 }
 
-/** 详情固定高块(2026-11-09 用户裁定「固定高度」):收起态恒为 DETAIL_MAX_HEIGHT 固定高(内容短也不缩),
+/** 详情固定高块(「固定高度」):收起态恒为 DETAIL_MAX_HEIGHT 固定高(内容短也不缩),
  *  内容超出即纵向滚动条+块下方 V;点开=完整高度、滚动条消失,块下方 ^ 收回。展开态块内私有——外层行折叠即卸载,再展开回限高态(外部折叠自动带走内部 ^)。
  *  as 透传宿主标签(pre 裸文本/div md 面),className 承载宿主原有底色/边框样式 */
 export function ClampBlock({

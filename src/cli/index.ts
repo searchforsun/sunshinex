@@ -14,6 +14,7 @@ import { runSettings } from './commands/settings-cli';
 import { runProviders } from './commands/providers';
 import { runMcpCommand } from './commands/mcp';
 import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEYS, SKILLS_FLAG_KEYS, backfillFlags } from './commands/catalog-common';
+// arch-check-allow(R1): 入口分发边——CLI 交互模式经 runTui 进 TUI（AGENTS.md §3：cli/tui 双入口共用 entry-shared；互引禁约束的是共享代码放置，非入口分发）
 import { runTui } from '../tui/entry';
 import { loadSettingsChain } from '../config/settings';
 import { parseLanguage, setLanguage, t } from '../i18n';
@@ -22,6 +23,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { flagList } from '../entry-shared';
 import type { CliArgs } from '../entry-shared';
+import { isPathForm, resolveCommandDir, resolveDirArg } from './dir-arg';
+
+export { isPathForm, resolveCommandDir, resolveDirArg };
 
 /** CLI 版本号：以 package.json 为单一来源（dist 相对定位清单文件，与 npm 安装副本天然同源） */
 function cliVersion(): string {
@@ -80,42 +84,6 @@ export function parseArgs(argv: string[]): CliArgs {
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
 const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'help'];
 
-/** 路径形态判据（规格 §6.2）：绝对路径（POSIX `/` 前缀、Windows 盘符）、`.`/`..` 显式相对形态、或含路径分隔符 */
-export function isPathForm(arg: string): boolean {
-  if (!arg) return false;
-  if (/^(?:[A-Za-z]:)?[\\/]/.test(arg)) return true;
-  if (arg === '.' || arg === '..' || arg.startsWith('./') || arg.startsWith('../') || arg.startsWith('.\\') || arg.startsWith('..\\')) return true;
-  return /[/\\]/.test(arg);
-}
-
-/**
- * 目录来源统一单点（顶层与 run/pipeline 同判据，规格 §6.2）：--workdir flag 优先于位置路径（同传登记 ignored）；
- * 路径形态判据外的一切裸词报 unrecognized（调用方报「无法识别命令」并不启动）。
- */
-export function resolveDirArg(args: CliArgs): { dir?: string; ignored?: string; unrecognized?: string } {
-  const positional = args.positional[0];
-  const flagDir = typeof args.flags.workdir === 'string' && args.flags.workdir ? args.flags.workdir : undefined;
-  if (positional && flagDir) return { dir: flagDir, ignored: positional };
-  if (flagDir) return { dir: flagDir };
-  if (!positional) return {};
-  if (isPathForm(positional)) return { dir: positional };
-  return { unrecognized: positional };
-}
-
-/** 目录前置守卫单点（D101 收敛：tui/run/serve/pipeline 四处「resolveDirArg→unrecognized 双语报错
- *  →ignored 警告」7 行 ×4，退出口径原已漂移——tui 版 process.exit(1) 其余三版 exitCode=1+return）。
- *  unrecognized=已报错返回 undefined，调用方即返（统一 exitCode=1 非即杀口径）；正常返回 {dir,ignored} */
-export function resolveCommandDir(args: CliArgs): { dir?: string; ignored?: string } | undefined {
-  const d = resolveDirArg(args);
-  if (d.unrecognized !== undefined) {
-    console.error(t('Unrecognized command. Run sunshinex help for usage.', '无法识别命令，使用 sunshinex help 查看使用方法'));
-    process.exitCode = 1;
-    return undefined;
-  }
-  if (d.ignored !== undefined) console.warn(t(`--workdir takes precedence; ignoring positional dir ${d.ignored}`, `--workdir 优先，位置参数目录 ${d.ignored} 已忽略`));
-  return { dir: d.dir, ignored: d.ignored };
-}
-
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
  * 路径形态首个 positional = 指定目录 TUI；其余裸词报 unrecognized（main 据此 stderr 透出并退出非零）。
@@ -142,7 +110,8 @@ export function usageText(): string {
                                           GUI daemon (HTTP control + WS events)
   sunshinex skills list [--scope=all|project|global] [--json]
                                           list skills along the source chain (project/user/learned/plugin, shadow marks)
-  sunshinex skills install <git-url | owner/repo | local-dir> [--force]
+  sunshinex skills install <git-url | owner/repo | local-dir> [--as <name>] [--force]
+  sunshinex skills remove <collection-name>               remove an installed skill collection (readback-guarded)
                                           install skills into the global skills root (~/.sunshinex/skills)
   sunshinex kb-index [dir]                build the knowledge-base index for md/txt files (billed embedding; kb_search source)
   sunshinex plugins list [--root <abs>] | validate <dir> | enable|disable <id> [--scope=global|project]

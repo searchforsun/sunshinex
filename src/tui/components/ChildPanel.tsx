@@ -8,13 +8,13 @@ import { theme } from '../theme';
 interface ChildRow {
   label: string;
   startedAt: number;
-  /** 当前任务标题(teammate 委派带;行渲染「名 · 任务」,2026-10-06 用户定版)。fork 行不带 */
+  /** 当前任务标题(teammate 委派带;行渲染「名 · 任务」)。fork 行不带 */
   title?: string;
 }
 
 /** 子智能体并行面板（动态区，输入框下侧，CC 式）：每个运行中子智能体 一行（规格 §3.1）——运行态信息由单行承载，
- *  完整转录经全屏查看视图（ChildInspector）查看；外层特殊边框（圆角主题主色，2026-09-27 用户裁决对标 CC）：
- *  与主链活动行视觉分域，派发批一眼可辨。完成态不进面板（2026-09-28 用户裁决：动态区只显运行中、无两页/计数行），
+ *  完整转录经全屏查看视图（ChildInspector）查看；外层特殊边框（圆角主题主色，对标 CC）：
+ *  与主链活动行视觉分域，派发批一眼可辨。完成态不进面板（动态区只显运行中、无两页/计数行），
  *  归档即从面板离场折进历史区 SPAWN 行 detail，Ctrl+B 浏览器直接浏览全部已完成。空态渲染零占位帧 */
 export function ChildPanel({ childrenState, columns, rows }: { childrenState: ChildLiveState[]; columns: number; rows?: ChildRow[] }): JSX.Element {
   // 成员资格(P0 过渡接线,spec §13):rows 在场=委派投影并集口径,明细 join children;
@@ -31,7 +31,7 @@ export function ChildPanel({ childrenState, columns, rows }: { childrenState: Ch
       paddingX={1}
     >
       {membership.map((r) => {
-        // 单行保证（2026-09-28 用户裁决：工具不要超过一行自动省略）：target 预算从内容宽实账起算——
+        // 单行保证（工具行不超一行自动省略）：target 预算从内容宽实账起算——
         // [label] 前缀（displayWidth 口径，CJK 计 2）、每调用耗时段与 tokens 尾巴按实际字符串宽度计入，
         // 剩余宽度才均分给各调用 target；旧估算常数（每调用 9 / 尾巴 12）在长耗时段（10m 35s）与
         // 大 token 数（↑184k tokens）下双双击穿，行尾 tokens 折到第二行（真机截图实锤）
@@ -40,7 +40,7 @@ export function ChildPanel({ childrenState, columns, rows }: { childrenState: Ch
         const tokens = c?.tokens ?? 0;
         const steps = c?.steps ?? 0;
         const startedAt = c?.startedAt ?? r.startedAt;
-        // 「名 · 任务」后缀(2026-10-06 用户定版):teammate 行标识到「谁在干什么」;fork 行无 title 原样
+        // 「名 · 任务」后缀:teammate 行标识到「谁在干什么」;fork 行无 title 原样
         const label = r.title !== undefined ? `${r.label} · ${r.title}` : r.label;
         const headCost = glyph.length + 1 + displayWidth(label) + 2;
         const tail = ` · ↑${formatTokens(tokens)} tokens`;

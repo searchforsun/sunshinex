@@ -18,7 +18,7 @@ export class MemoryAgentTeamStore implements AgentTeamStoreBackend {
   }
 }
 
-/** teamId 铸造（2026-12-08 用户裁定「前缀_UUIDv4」）：team_<uuid>——旧「team-<slug16>-<4 位尾>」
+/** teamId 铸造（「前缀_UUIDv4」）：team_<uuid>——旧「team-<slug16>-<4 位尾>」
  *  方言退役(团队名由记录 name 列承载);撞库重掷循环保留兜底 */
 function genTeamId(exists: (id: string) => boolean): string {
   let teamId = newId('team');

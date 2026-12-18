@@ -65,7 +65,7 @@ export function teamsPanel(ctrl: SessionController, rest: string): void {
  * ∪ catalog listTeams entry ids；未命中 token（GUI unknownRefTokens 同词法：(^|\s) 起手 + 小写
  * 首字符，a$b / PATH=$PATH / #L30 / #Title 天然不命中）去重保序聚合一条普通 system 行（R6），
  * 原文照发不拦截不改写。两读面各自 try/catch——任一读失败整个检查跳过（fail-soft：读面失败时
- * 照检会让每条含 $/# 消息吃到假「未匹配」提示，GUI Chat.tsx 评审 2026-11-04 同裁定）；无候选
+ * 照检会让每条含 $/# 消息吃到假「未匹配」提示）；无候选
  * token 快速门零读盘（词法必要条件先行，纯文本发送零开销）。
  */
 export function pushUnknownRefHint(ctrl: SessionController, text: string): void {

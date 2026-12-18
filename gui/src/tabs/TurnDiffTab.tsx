@@ -8,7 +8,7 @@ import { notifyGitChanged } from '../pages/chat/use-live-changes';import type { 
 import type { TabParams } from './tab-state';
 
 /**
- * 本轮改动页签(2026-11-10 用户裁定「每轮精确看到自己的改动」):单文件 diff,内容随轮冻结——
+ * 本轮改动页签(「每轮精确看到自己的改动」):单文件 diff,内容随轮冻结——
  * run+path 寻址读 runmeta.turn 前像/后像 blob(后续轮次再改同文件,页签内容不漂移;区别于审查页
  * 的 git 现值口径);callId+path 寻址(主对话 write/edit 工具行跳转,与轮 diff 复用同一页签)走
  * 既有 /diff 端点(write 前像 vs 现盘)。撤销=checkpoint 回写(前像 blob 落盘),staleness 闸门
@@ -26,7 +26,7 @@ interface TurnDiffTabProps {
   readonly conn: Connection;
   readonly sessionId: string;
   readonly params: TabParams;
-  /** 会话根(2026-11-11 面包屑头:根名 > 相对路径,与源文件页签同语言) */
+  /** 会话根(面包屑头:根名 > 相对路径,与源文件页签同语言) */
   readonly root?: string;
   /** 点击文件名 → 打开 file 标签预览(App 注入 openTabInSession('file')) */
   readonly onOpenFile?: (path: string) => void;
@@ -50,7 +50,7 @@ export function TurnDiffTab({ conn, sessionId, params, root, onOpenFile }: TurnD
       setLoadErr(t('Nothing to show', '没有可展示的内容'));
       return;
     }
-    // run 缺场+callId 空=path-only 兜底(2026-11-11):旧装配回退/参数残缺页签不再死面——服务端
+    // run 缺场+callId 空=path-only 兜底:旧装配回退/参数残缺页签不再死面——服务端
     // /diff 放行空 callId+path 走 journal 末次前像
     withMinSpin(
       run !== undefined
@@ -107,8 +107,8 @@ export function TurnDiffTab({ conn, sessionId, params, root, onOpenFile }: TurnD
   return (
     <div className="sx-diff-tab sx-turn-diff" aria-label="turn diff tab">
       <div className="sx-changes-bar sx-turn-diff-head">
-        {/* 面包屑头(2026-11-11 用户裁定「和源文件一样」):根名 > 相对路径,hover 无下划线;
-            2026-11-11 二轮:图标贴文件名(不站行首) */}
+        {/* 面包屑头(「和源文件一样」):根名 > 相对路径,hover 无下划线;
+            图标贴文件名(不站行首) */}
         <span className="sx-change-name">
           {root !== undefined && root !== '' ? `${pathBasename(root)} > ` : ''}
           {dir !== '' ? dir : ''}
@@ -151,7 +151,7 @@ export function TurnDiffTab({ conn, sessionId, params, root, onOpenFile }: TurnD
       {restored && <div className="sx-changes-result ok" role="status">{t('Reverted to the state before this turn.', '已恢复到本轮之前的状态。')}</div>}
       {content !== null && (
         <div className="sx-change-body sx-turn-diff-body">
-          {/* 每刀截断面(2026-11-11「不可展开,直接截断,和审查区分开」):折叠可展开退役 */}
+          {/* 每刀截断面(「不可展开,直接截断,和审查区分开」):折叠可展开退役 */}
           <DiffLines oldStr={content.oldContent ?? ''} newStr={content.newContent} path={norm} variant="flat" hunksOnly />
         </div>
       )}

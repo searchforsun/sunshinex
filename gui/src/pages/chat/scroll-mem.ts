@@ -3,7 +3,7 @@
  * 非贴底(>80px,同贴底判定阈值)才记;贴底离开删档(再进照旧跳底)。内存单例跨 Chat 重挂载
  * 存活(key 换装即读),localStorage 节流落盘(冷却 800ms 直写+尾随写);容量封顶 100(超出丢
  * 最旧),存储满/禁用静默。
- * (2026-10-27 技术债轮自 Chat.tsx 外提——≤800 验收线回弹清算,行为零变化;消费面 Chat
+ * (技术债轮自 Chat.tsx 外提——≤800 验收线回弹清算,行为零变化;消费面 Chat
  * onScroll 存档/挂载恢复位)
  */
 import { loadStoredMap, persistCappedMap } from '../../ui-util';
@@ -13,7 +13,7 @@ type ScrollMem = Record<string, { d: number; t: number; k?: string; o?: number }
 let scrollMem: ScrollMem | null = null;
 let scrollFlushAt = 0;
 /** 最近一次 saveScrollPos 时刻(=滚动活动探针):落盘必须等滚动停顿,滚动中同步写 localStorage
- *  会打进当前帧——2026-11-19 用户实测「快速滑动有卡顿感」:滚动中每 ~800ms 一次的同步落盘
+ *  会打进当前帧——「快速滑动有卡顿感」:滚动中每 ~800ms 一次的同步落盘
  *  (JSON.stringify 全表 + setItem)在实测帧线里对应 22ms 尖峰(压掉 setItem 后 0 帧>20ms) */
 let lastSaveAt = 0;
 let scrollFlushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -48,10 +48,10 @@ function flushWhenSettled(): void {
   flushScrollMem();
 }
 
-/** 落档(2026-11-18 虚拟窗口):除距底 dist 外再记内容锚(块 key + 块顶相对视口偏移)——虚拟
+/** 落档(虚拟窗口):除距底 dist 外再记内容锚(块 key + 块顶相对视口偏移)——虚拟
  *  窗口下总高是估算值,距底反推不可靠;锚式恢复按块模型坐标落点,冷开/换座都准。
  *  anchor 缺省(jsdom/降级面)照旧只记距底。
- *  2026-11-19:落盘异步化(见 lastSaveAt 注)——内存表即权威,localStorage 仅供跨重启;
+ *  落盘异步化(见 lastSaveAt 注)——内存表即权威,localStorage 仅供跨重启;
  *  滚动停顿 SETTLE_MS 后才写,滚动中零同步 I/O */
 export function saveScrollPos(id: string, dist: number, anchor?: { key: string; off: number }): void {
   const m = scrollMemMap();

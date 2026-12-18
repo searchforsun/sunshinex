@@ -9,7 +9,7 @@ import { t } from '../i18n';
  * - BoardEmptyState：board-empty-state 名片空态（title+hint 两行）——InsightTabs/PlansTab
  *   六处纯两行样板；带前置附件（如 SunxBoard 空态 SunxMark 名片标）的面板走 children 留座；
  * - useArmDelete：二段确认武装态（首击武装，3s 内再击执行，超时解除）——Memory/LearnedSkills
- *   删除行与 BgTasks 停止钮三处同语义（2026-11-02 用户裁定「点击按钮变红边框」）。
+ *   删除行与 BgTasks 停止钮三处同语义（「点击按钮变红边框」）。
  */
 
 export function TabRefreshButton({ onClick, fetching }: { onClick: () => void; fetching: boolean }): JSX.Element {

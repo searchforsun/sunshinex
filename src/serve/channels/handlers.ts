@@ -22,12 +22,12 @@ import { loadGlobalSettings } from '../../config/settings';
 import { readSessionMeta } from '../../session/journal';
 import { writeJsonAtomic } from '../../catalog/io';
 import { slugify } from '../../slug';
+import { isWithin } from '../../paths';
 import { enumerateContainerSessions } from '../sessions-list-handlers';
 import { listSessions } from '../../session/journal';
 import { readStrictSettingsRootForWrite } from '../config-handlers';
 import type { ChannelsEngine } from './engine';
 import type { ChannelsBindingsStore } from './store';
-import { parseChannelsKey } from './model';
 import type { ChannelConfig } from './model';
 import { feishuQuickCreateBegin, feishuQuickCreatePoll } from './quickcreate';
 
@@ -56,7 +56,7 @@ export async function handleChannelsTest(io: ChannelsHandlerIo, res: http.Server
   io.send(res, 200, await io.engine.test(id));
 }
 
-/** POST /channels/quick-create/begin（2026-11-29 用户裁定「通道支持扫码创建应用,默认快速创建」）：
+/** POST /channels/quick-create/begin（通道扫码创建应用,默认快速创建）：
  *  飞书智能体应用注册 Device Flow ① begin——daemon 无状态中继（协议见 quickcreate.ts 头注）。
  *  上游失败 502 {error}（外部服务不可达=网关面错误,非调用方参数问题）;fetchImpl 单测注入 */
 export async function handleChannelsQuickCreateBegin(io: ChannelsHandlerIo, res: http.ServerResponse, fetchImpl?: typeof fetch): Promise<void> {
@@ -78,49 +78,7 @@ export async function handleChannelsQuickCreatePoll(io: ChannelsHandlerIo, req: 
 }
 
 
-/** PUT /channels/:id/secret body {secret: string}（内联裁定,权威口径 model.ts 头注）：通道密钥写面
- *  ——把密钥写进**全局 settings.json 的 channels 键对应条目**的 secret 字段（密钥随配置项存放、
- *  GET /settings/channels 可回显；env 块不再承载密钥）。本端点是 GUI 弹窗保存链的密钥腿。
- *  守卫族照 config-handlers.handleChannelsPut 同款（settings 结构化写面既有口径）：文件不可读 409 /
- *  注释档 409 引流 raw（hint 'use raw editor'）/ 畸形 JSON 409 / 根非对象 409 / version≠1 409 /
- *  BOM 容忍（0xfeff 剥除，装载口径一致）/ 原子写（writeJsonAtomic，新档补 version:1）。
- *  操作对象 = root['channels'] 数组中 id 匹配的条目：无键/无条目 404（GUI 只以真实配置 id 调用，
- *  引擎面校验属 testChannel 职责）；条目其余字段零触碰（解析归一后的形状——重写前用 parseChannelsKey
- *  归一回写，防手编档混入畸形字段）；secret 空串 = 删除该字段（删缺席字段 = 幂等零写）。
- *  响应与日志**永不回显 secret**——成功回执恰 {ok:true}，错误回执零键值。写后 afterWrite 注入
- *  （daemon：settings 链重载 + config-changed 广播，同 handleChannelsPut 收尾）。 */
-export async function handleChannelsSecretPut(io: ChannelsHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string, afterWrite?: () => void): Promise<void> {
-  const parsed = await io.readJson(req);
-  if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
-  const secret = (parsed.body as { secret?: unknown } | null)?.secret;
-  if (typeof secret !== 'string') return io.send(res, 400, { error: 'secret must be a string' });
-  const target = loadGlobalSettings();
-  // 409 守卫族（readStrictSettingsRootForWrite 单点，D108——原 config-handlers 同款内联第三份）：
-  // 不可读/注释/畸形/根非对象/version≠1（结构化写不越权处置）
-  const guarded = readStrictSettingsRootForWrite(target);
-  if (!guarded.ok) {
-    io.send(res, guarded.status, guarded.hint !== undefined ? { error: guarded.error, hint: guarded.hint } : { error: guarded.error });
-    return;
-  }
-  const obj = guarded.root;
-  // channels 条目手术：定位 id 匹配条目（无键/无条目 404，catalog 写面同文案）；条目经 parseChannelsKey
-  // 归一后回写（防手编档混入畸形字段随写固化）；secret 覆写/空串删除字段；条目外键与数组其余条目零触碰
-  const listRaw = obj['channels'];
-  if (!Array.isArray(listRaw)) return io.send(res, 404, { error: `channel not found: ${id}` });
-  const parsedList = parseChannelsKey(listRaw);
-  const entry = parsedList.value.find((c) => c.id === id);
-  if (entry === undefined) return io.send(res, 404, { error: `channel not found: ${id}` });
-  const { secret: _prev, ...rest } = entry; // 先剥旧密钥再按入场值落（缺席/空串=清除）
-  const nextEntry: Record<string, unknown> = { ...rest, ...(secret !== '' ? { secret } : {}) };
-  const idx = listRaw.findIndex((item) => (item as { id?: unknown } | null)?.['id'] === id);
-  listRaw[idx] = nextEntry;
-  obj['channels'] = listRaw;
-  writeJsonAtomic(target, JSON.stringify(obj, null, 2) + '\n'); // 原子写单点（catalog/io，D60）
-  afterWrite?.(); // daemon 注入：settings 链重载 + config-changed 广播（handleChannelsPut 收尾同语义）
-  io.send(res, 200, { ok: true }); // 回执恰 {ok:true}——secret 值不出现在响应/日志任何位置
-}
-
-/** DELETE /channels/:id（2026-11-23 用户裁定「删除增加弹窗确认……真正的删除各种配置和目录」）：
+/** DELETE /channels/:id（弹窗确认后真删除——配置与目录一体清除）：
  *  通道**真删除**——① settings.json channels 条目移除（readStrictSettingsRootForWrite 守卫族同
  *  secret 写面；afterWrite=daemon 注入 applyConfigs 热生效+config-changed 广播）；② 绑定解绑+
  *  在座运行时释放（active 会话不释放——用户正看的不动）；③ 该通道全部聊天域目录真删
@@ -128,7 +86,7 @@ export async function handleChannelsSecretPut(io: ChannelsHandlerIo, req: http.I
  *  条目缺失 404（secret 写面同文案） */
 export function handleChannelsDelete(io: ChannelsHandlerIo, res: http.ServerResponse, id: string, afterWrite?: (channels: ChannelConfig[]) => void): void {
   // ① settings 条目移除（其余条目原样保留——raw 数组过滤,不重归一防手编档字段固化/丢失）。
-  // 守卫走 **raw 数组**（2026-11-25 用户裁定「删除也删除不掉,再进入后就报错了」根修：原守卫走
+  // 守卫走 **raw 数组**（归一清单守卫曾让删除永不可达：原守卫走
   // parseChannelsKey 归一清单——装载/解析任何异常（整档读失败/单条目 warning 跳过）都会让条目
   // 404 永不可删,设置页卡死;raw 在=可删,解析态不再握删除权）
   const target = loadGlobalSettings();
@@ -147,10 +105,10 @@ export function handleChannelsDelete(io: ChannelsHandlerIo, res: http.ServerResp
   writeJsonAtomic(target, JSON.stringify(obj, null, 2) + '\n');
   afterWrite?.(loadChannels().value); // daemon 注入:applyConfigs(teardown 该通道适配器)+config-changed
   // ② 绑定解绑+在座释放（**含 active**：数据目录随后要真删，留着活座=幽灵运行时——GUI 页签态
-  // 保存会把已删域目录重建（2026-11-27 用户报障「已删除通道元数据还在」实测：域下只剩
+  // 保存会把已删域目录重建（已删通道元数据残留的实测形态：域下只剩
   // gui/sessions/*.json）;GUI 凭 removedSessionIds 回欢迎页,不留死会话）
-  // 被清会话 id 收集（GUI 据此 SESSION_DELETED_EVENT 回欢迎页+卸页签池）——**绑定座直收是根修**
-  // （2026-11-25 用户报障「删除通道后没有回到普通对话的欢迎页」）：rootOverride 指到工作区的
+  // 被清会话 id 收集（GUI 据此 SESSION_DELETED_EVENT 回欢迎页+卸页签池）——**绑定座必须直收**：
+  // rootOverride 指到工作区的
   // 活会话 dataDir 在通道容器外,③ 的 dataDir 前缀扫描收不进,GUI 收不到事件不回欢迎页;
   // 运行时 id+journalId 双列（GUI 两 ref 双寻址）
   const removedSessionIds: string[] = [];
@@ -164,7 +122,7 @@ export function handleChannelsDelete(io: ChannelsHandlerIo, res: http.ServerResp
     for (const [sid, sess] of io.sessions.entries()) {
       const dd = sess.dataDir;
       if (dd === undefined) continue;
-      if (dd !== domainDir && !dd.startsWith(domainDir + path.sep)) continue;
+      if (!isWithin(domainDir, dd)) continue;
       pushRemoved(sid);
       io.releaseSession(sid);
     }
@@ -192,7 +150,7 @@ export function handleChannelsDelete(io: ChannelsHandlerIo, res: http.ServerResp
   } catch {
     /* 容器缺席/不可读=无域可删（合法空态） */
   }
-  // ③b sunx 容器滞留域清扫（2026-11-25 布局迁移前的通道 Sunx 会话落在 sunx 容器——删通道
+  // ③b sunx 容器滞留域清扫（旧布局的通道 Sunx 会话可能滞留 sunx 容器——删通道
   // 一并真删,防幽灵档永驻 SUNX 组;meta.channel===id 判据,手建 Sunx 零波及;尽力而为）
   try {
     const sunxRoot = sunxContainerDir();
@@ -255,7 +213,7 @@ export function handleChannelsBindingDelete(io: ChannelsHandlerIo, res: http.Ser
   io.send(res, 200, { ok: true });
 }
 
-/** 行 chatId 三重兜底（2026-11-23 用户裁定「旧会话也要有会话 id hover」）：
+/** 行 chatId 三重兜底（旧会话行也要有会话 id hover）：
  *  ① 出生档 meta chatId（seatAndTag 落档，权威源）；② 绑定档 journalId 反查（现行绑定）；
  *  ③ 域名反查——`<域>=im-<通道slug>-<聊天slug>`，聊天 slug 为已知 id 前缀（oc/ou）时首
  *  '-' 还原 '_'（slugify 只换 '_'→'-'，oc_/ou_ 形可逆）；都缺=undefined（卡回落根路径行） */
@@ -268,7 +226,7 @@ function rowChatId(r: { id: string; chatId?: string }, domainDir: string, chatId
   return m !== null ? m[1].replace('-', '_') : undefined;
 }
 
-/** 行 chatTitle 双兜底（2026-11-24 用户裁定「hover 显示聊天名称,单聊=聊天人名称,群聊=群聊名称」）：
+/** 行 chatTitle 双兜底（hover 显示聊天名称,单聊=聊天人名称,群聊=群聊名称）：
  *  ① 出生档 meta chatTitle（seatAndTag 落档,权威源）；② 绑定档 journalId 反查（现行绑定）;
  *  都缺=undefined（卡回落显示 chatId 旧行） */
 function rowChatTitle(r: { id: string; chatTitle?: string }, chatTitleByJournal: ReadonlyMap<string, string>): string | undefined {
@@ -287,7 +245,7 @@ function rowChatTitle(r: { id: string; chatTitle?: string }, chatTitleByJournal:
  *  出行，GUI 既有消费形 getJson<SessionRow[]>('/sunx/sessions') 同款，无信封）。空容器（目录不
  *  存在/不可读）=空列合法空态；行序 updatedAt 降序 */
 export function handleChannelsSessions(io: ChannelsHandlerIo, res: http.ServerResponse): void {
-  // chatId 反查表（2026-11-22 用户裁定「hover 显示飞书会话 id」）：绑定档 journalId → 聊天 id
+  // chatId 反查表（悬浮卡显示/复制会话 id）：绑定档 journalId → 聊天 id
   // （key=`<channelId>:<chatId>` 首冒号切分）——平台聊天会话标识（飞书 oc_/Telegram chat id），
   // GUI 会话悬浮卡显示与复制用；未绑定行（异常）缺席=卡回落根路径行
   const chatIdByJournal = new Map<string, string>();
@@ -309,19 +267,19 @@ export function handleChannelsSessions(io: ChannelsHandlerIo, res: http.ServerRe
       const chatTitle = rowChatTitle(r, chatTitleByJournal);
       return {
         root: domainDir, // 行 root=域目录（GUI attach 直寻址：resolveDataDir 对容器内路径归约回 <域>/data）
-        // 会话真根（2026-12-10 用户实测「远程项目的通道下 hover 地址不对」）：旁车 meta.root=逻辑
+        // 会话真根（远程项目的通道行 hover 地址正确性依赖此根）：旁车 meta.root=逻辑
         // cwd（项目路径/远程 ssh:// URI/auto 的域 workspace），与 attach 寻址根解耦——悬浮卡
         // 工作区行/远程设备行按此显形，与顶栏卡（attach 归位真根同源）一致
         ...(r.root !== undefined && r.root !== '' ? { workRoot: r.root } : {}),
         ...(r.channel !== undefined ? { channel: r.channel } : {}), // 通道配置 id（Task 13 分组键）
         // 平台聊天会话标识（悬浮卡显示/复制）——meta 出生档 → 绑定反查 → 域名反查三重兜底
         ...(chatId !== undefined ? { chatId } : {}),
-        // 聊天名称（悬浮卡聊天名称行,2026-11-24 裁定）——meta 出生档 → 绑定反查双兜底
+        // 聊天名称（悬浮卡聊天名称行）——meta 出生档 → 绑定反查双兜底
         ...(chatTitle !== undefined ? { chatTitle } : {}),
       };
     },
   });
-  // Sunx 模式通道的聊天会话**不并入**本列（2026-11-25 用户裁定「不能直接改到 channels 下,
+  // Sunx 模式通道的聊天会话**不并入**本列（并进 channels 会与 sunx 组重叠,
   // 不然和 sunx 重叠了」）：sessionKind='sunx' 通道的聊天会话走 sunx 出生路径——journal 落
   // sunx 容器,由 GET /sunx/sessions（SUNX 组）独家承载;通道组只扫通道容器,两组零重叠。
   io.send(res, 200, out); // 裸 SessionRow[]（sunx 面同款，GUI 消费形对齐）

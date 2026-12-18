@@ -20,7 +20,7 @@ export interface BoardTask {
   assignee?: string;
   /** 实际执行者:派发即落(status-changed by)、回写刷新;与 assignee(应派谁)正交 */
   executedBy?: string;
-  /** 取消类型(2026-11-16 用户裁定「只是后台标记,用户无感知」):仅 cancelled 态可能携带——
+  /** 取消类型(「只是后台标记,用户无感知」):仅 cancelled 态可能携带——
    *  interrupt=重启自愈/agent=agent_team_task_stop/manual=GUI 板停止钮/cascade=rewind 连带 */
   cancelReason?: string;
   /** 执行体路由提示(P2):internal=子智能体 fork(缺省)/external-cli=外部 CLI 执行体 */

@@ -20,7 +20,7 @@ import { openExternalUrl } from '../ui-util';
 
 
 interface WebTabProps {
-  /** daemon 连接(2026-10-25 页名/站标服务端代取——iframe 跨域拒访,fetchWebMeta 尽力而为) */
+  /** daemon 连接(页名/站标服务端代取——iframe 跨域拒访,fetchWebMeta 尽力而为) */
   readonly conn: import('../connection').Connection;
   /** 开档参数:url 可选(带 url 开档即直开;「+」菜单裸开 = 空态引导面) */
   readonly params: TabParams;
@@ -34,11 +34,11 @@ interface WebTabProps {
   readonly partition?: string;
   /** 切到本页签(agent 正在驱动本页) */
   readonly onActivate?: () => void;
-  /** 工作区根(2026-11-01 CDP 形态:内置浏览器端点发现按数据目录解析;缺省=纯 iframe 形态) */
+  /** 工作区根(CDP 形态:内置浏览器端点发现按数据目录解析;缺省=纯 iframe 形态) */
   readonly root?: string;
 }
 
-// normalizeWebUrl/webPageName 拆至 tab-meta.ts(2026-10-26 二期分包:registry 同步层消费纯函数,
+// normalizeWebUrl/webPageName 拆至 tab-meta.ts(二期分包:registry 同步层消费纯函数,
 // WebTab 体 lazy 化)
 import { normalizeWebUrl, webPageName } from './tab-meta';
 import { useWebPick } from './use-web-pick';
@@ -47,7 +47,7 @@ import { useWebPick } from './use-web-pick';
  *  映射画布退役;壳侧 webviewTag:true + will-attach-webview 安全纪律) */
 interface WvElement extends HTMLElement {
   loadURL(url: string): void;
-  /** 页内执行(2026-11-04 元素选取模式:注入拾取脚本,Promise 回传选中元素数据/Escape=null) */
+  /** 页内执行(元素选取模式:注入拾取脚本,Promise 回传选中元素数据/Escape=null) */
   executeJavaScript?(code: string, userGesture?: boolean): Promise<unknown>;
   goBack(): void;
   goForward(): void;
@@ -77,7 +77,7 @@ function sameWebTabData(a: WebTabProps, b: WebTabProps): boolean {
 export const WebTab = memo(WebTabImpl, sameWebTabData);
 
 function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, partition }: WebTabProps): JSX.Element {
-  // 内置浏览器融合(M1,2026-11-01 用户裁定「自由使用浏览器,插件打开的也是普通页签」):
+  // 内置浏览器融合(M1,「自由使用浏览器,插件打开的也是普通页签」):
   // root 在场(会话绑定档)=Electron webview **真实嵌入页面**——点击/输入/滚轮原生;root 缺省
   // (欢迎页裸开)=纯 iframe 形态不变。自动化(M2)经壳内 CDP facade 附加
   // 同一 webview,模型打开的页签=用户眼前的页签
@@ -145,7 +145,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
   const [nonce, setNonce] = useState(0);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   /** G14.2xx 自由尺寸(设备模拟):开关/宽高 px(缺省=面板现尺寸)/适应窗口|固定倍率。
-   *  2026-11-01 用户裁定 CDP 镜像档**缺省开**(镜像即固定视口语义,尺寸面直接可见可填) */
+   *  CDP 镜像档**缺省开**(镜像即固定视口语义,尺寸面直接可见可填) */
   const [deviceMode, setDeviceMode] = useState(true);
   const [devW, setDevW] = useState<number | null>(null);
   const [devH, setDevH] = useState<number | null>(null);
@@ -173,7 +173,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
   /** scale 计算入参镜像(propsRef 手法,activeRef 同款):RO 回调读 ref 免闭包陈旧 */
   const scaleInputsRef = useRef({ deviceMode, deviceW, deviceH, devFit, devZoom });
   scaleInputsRef.current = { deviceMode, deviceW, deviceH, devFit, devZoom };
-  /** 视口缩放直写(2026-11-04 用户实测「从最小宽度放大延迟/宽间隙」根修):RO 回调(paint 前阶段)
+  /** 视口缩放直写(「从最小宽度放大延迟/宽间隙」根修):RO 回调(paint 前阶段)
    *  与测量同帧直写 DOM——经 React 提交会走 Scheduler 宏任务、可落 paint 后,连续拖宽下 scaler
    *  每帧慢一拍=盒子滞后边界(宽间隙)。
    *  zoom 契约:gBCR 视觉 px /zoomScale 落本地,再减 wrap 8px×2 padding(=contentRect 口径) */
@@ -306,7 +306,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
     return () => window.removeEventListener('pointerdown', close);
   }, [scaleOpen]);
 
-  /** ⋯ 更多操作菜单(2026-10-31):开关态+点外即收(同缩放档收口,锚共类);调试项=桌面壳
+  /** ⋯ 更多操作菜单:开关态+点外即收(同缩放档收口,锚共类);调试项=桌面壳
    *  openDevtools 桥在场才渲染(旧壳/浏览器态自动隐) */
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
@@ -354,14 +354,14 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
     if (builtin) { wvRef.current?.reload(); return; }
     setNonce((v) => v + 1);
   };
-  // 2026-10-25 用户报障:window.open 在 Electron 里只开自家子窗,不是系统默认浏览器——
+  // window.open 在 Electron 里只开自家子窗,不是系统默认浏览器——
   // openExternalUrl 单点(桌面壳走 preload 桥 shell.openExternal,OS 默认浏览器承接;浏览器态回落 window.open)
   const openExternal = (): void => {
     const target = builtin ? (wvUrl !== '' ? wvUrl : null) : active;
     if (target !== null) openExternalUrl(target);
   };
 
-  /** 页名/站标精化(2026-10-25 用户报障「页签只显 host+地球,应显网页标题+站标」):跨域帧
+  /** 页名/站标精化(「页签只显 host+地球,应显网页标题+站标」):跨域帧
    *  contentDocument 拒访(syncPageTitle 恒空),改 daemon /web/meta 服务端代取——title+favicon
    *  尽力而为,失败退 host/地球。竞态守卫:回写前校验 active 仍为发起时的 url(导航/重载作废) */
   const syncPageMeta = (url: string): void => {
@@ -378,7 +378,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
   };
 
   /** 页名精化:load 后取 document.title(跨域帧不可读,SecurityError 静默)——空/失败退 host;
-   *  2026-10-25 起站标/页名以服务端代取为主(上方 syncPageMeta),本函数保留同源帧的即时页名 */
+   *  站标/页名以服务端代取为主(上方 syncPageMeta),本函数保留同源帧的即时页名 */
   const syncPageTitle = (): void => {
     if (active === null) return;
     const url = active;
@@ -399,13 +399,13 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
     if (Number.isFinite(n) && n >= 16) apply(Math.round(n));
   };
 
-  /** 视口边角拖拽调尺寸(2026-11-06 用户裁定:上下左右+四角手柄,最小 320):
+  /** 视口边角拖拽调尺寸(上下左右+四角手柄,最小 320):
    *  拖动位移 ÷ 当前倍率 = 设备 px 增量,直接写 devW/H——顶行宽高输入框(显 deviceW/H)与
    *  视口盒实时同步。适应窗口态开拖先定格当前倍率(fit 恒占满面板会吞掉尺寸变化),
    *  之后同固定倍率档;zoom 契约:pointer 坐标 /zoomScale 归一后再算增量 */
   const MIN_DIM = 320;
   /** 拖拽在途方向(渲染全屏遮罩):webview 的 guest 页面会吞掉其上方指针事件,宿主 window
-   *  监听收不到 move=拖到网页内即断触(2026-11-07 实测);遮罩挡在 webview 前承接整段拖拽 */
+   *  监听收不到 move=拖到网页内即断触;遮罩挡在 webview 前承接整段拖拽 */
   const [resizeDir, setResizeDir] = useState<'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw' | null>(null);
   const dragViewport = (e: React.PointerEvent<HTMLDivElement>, dir: 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'): void => {
     if (e.button !== 0) return;
@@ -497,7 +497,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
             }}
           />
         </div>
-        {/* ⋯ 更多操作菜单(2026-10-31 用户裁定:外链钮升级为菜单钮——在默认浏览器打开+打开
+        {/* ⋯ 更多操作菜单(外链钮升级为菜单钮——在默认浏览器打开+打开
             调试工具;两项均需已输入网址;调试项仅桌面壳在场(旧壳无 openDevtools 桥自动隐)) */}
         <div className="sx-web-dev-anchor">
           <button
@@ -535,7 +535,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
                     role="menuitem"
                     disabled={builtin ? wvUrl === '' : active === null}
                     onClick={() => {
-                      // 2026-11-04 用户裁定:DevTools 只挂内置浏览器页签(webview 的 guest wc),
+                      // DevTools 只挂内置浏览器页签(webview 的 guest wc),
                       // 不落桌面端主窗;id 缺席(iframe 态/旧壳)由壳侧回退主窗
                       devtoolsBridge(wvRef.current?.getWebContentsId?.());
                       setMoreOpen(false);
@@ -549,7 +549,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
             </>
           )}
         </div>
-        {/* 元素拾取独立钮(2026-11-04 用户裁定:从 ⋯ 菜单抽出置自由尺寸前;检视中=active 态,
+        {/* 元素拾取独立钮(从 ⋯ 菜单抽出置自由尺寸前;检视中=active 态,
             选中/点外/Esc/再点均收——状态机见 pickElement/exitPick);仅桥面在场渲染(新壳) */}
         {builtin && window.sunshinexWindow?.pickElementStart !== undefined && (
           <button
@@ -565,7 +565,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
         )}
         {/* G14.2xx 自由尺寸开关(设备模拟形):开=缺省 16:9 标准档 1280×720 定格为视口 px(此后
             只随输入变,不随侧栏漂移)+缩放下拉;关=流式+缩放钮。开关留条上;宽高/缩放控件
-            2026-10-31 用户裁定移至独立一行(不挤网址右侧) */}
+            移至独立一行(不挤网址右侧) */}
         <button
           type="button"
           className={`sx-web-nav${deviceMode ? ' active' : ''}`}
@@ -720,7 +720,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
               />
             )}
           </div>
-          {/* 视口边角拖拽手柄(2026-11-06 用户裁定:四边+四角 8 向;拖动实时改视口 px,顶行尺寸同步) */}
+          {/* 视口边角拖拽手柄(四边+四角 8 向;拖动实时改视口 px,顶行尺寸同步) */}
           {(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const).map((dir) => (
             <div key={dir} className={`sx-web-rz sx-web-rz-${dir}`} onPointerDown={(e) => dragViewport(e, dir)} aria-hidden="true" />
           ))}

@@ -21,7 +21,7 @@ export interface SteerItem {
   text: string;
   front: boolean;
   images?: string[];
-  /** 跨 Sunx 投递来源（2026-11-26）：排队期随行——drain 出队时归因不丢（出队气泡同显来源行） */
+  /** 跨 Sunx 投递来源：排队期随行——drain 出队时归因不丢（出队气泡同显来源行） */
   fromSunx?: SunxPeerRef;
 }
 
@@ -35,10 +35,10 @@ export type KernelEvent =
   | { t: 'steer'; items: SteerItem[] } // 等待队列变更(整列重写快照;持久化整列落一行,广播走全量列表)
   | { t: 'stats'; stats: SessionStats } // 会话统计变更(P9,全量快照;不落档——seed 自 run meta 重建)
   | { t: 'shadow'; e: SessionEvent } // G14.2xx 面事件透传落档(board/delegation/子智能体流)——凡界面可见皆落库,渲染层回溯共用;持久化映射见 seglog.kernelEventRows
-  | { t: 'runmeta'; entry: KernelEntry }; // open run meta 随统计前进(2026-10-31 用户裁定「步数统计要持久化」)——增量落 runmeta 行,journal-only 不广播(切换会话/重启重建=在飞回合统计精确)
+  | { t: 'runmeta'; entry: KernelEntry }; // open run meta 随统计前进(步数统计持久化)——增量落 runmeta 行,journal-only 不广播(切换会话/重启重建=在飞回合统计精确)
 
 /**
- * SessionKernel:会话转录唯一投影 + 事件泵(spec 2026-10-17-session-kernel §3/§6)。
+ * SessionKernel:会话转录唯一投影 + 事件泵(session-kernel 规格 §3/§6)。
  * 事件经 pump 单点驱动纯 reducer(entry.ts);seq 由状态机自分配;replay 只读快照;
  * truncate 承载 rewind/compact/reset 的视图截断;onKernelEvent 为段级事件外抛面
  * (daemon 持久化写者经它落 seg 行;seed 回种不触发——防双写)。
@@ -59,7 +59,7 @@ export class SessionKernel {
   }
 
   /** 提交回显(collector.submit 平移):user 条 `> <goal>`——与 user 事件同路径,事件语义单点。
-   *  fromSunx=跨 Sunx 投递来源(2026-11-26):随 payload 进条目,seg 行/replay 全链贯通 */
+   *  fromSunx=跨 Sunx 投递来源:随 payload 进条目,seg 行/replay 全链贯通 */
   submit(goal: string, images?: string[], fromSunx?: SunxPeerRef): void {
     this.pump({
       type: 'user',
@@ -84,7 +84,7 @@ export class SessionKernel {
     this.state = applyEvent(this.state, e);
     if (prev.stats !== this.state.stats) {
       this.emit({ t: 'stats', stats: this.state.stats });
-      // P9 落档收口(2026-10-31 用户裁定「步数统计要持久化,不能靠前端估算」):open run meta 随统计
+      // P9 落档收口(步数统计要持久化,不能靠前端估算):open run meta 随统计
       // 前进并增量落 runmeta 行。steps 载荷=会话累计(applySeed max 语义),runSteps=回合自身(基线=
       // run-open 时刻累计),tokens/cache=回合累计;done 收尾既有 runmeta 覆盖写语义不变
       if (this.state.openRun >= 0) {

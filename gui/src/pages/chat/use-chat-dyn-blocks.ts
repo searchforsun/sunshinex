@@ -14,11 +14,11 @@ function lastBy<T extends ChatEntry>(entries: readonly ChatEntry[], pred: (e: Ch
 }
 
 /**
- * 顶栏动态信息块簇(Chat 外提,D62 批I;2026-11-11 用户裁定「最近两轮中最后生效块」,中断轮额外
+ * 顶栏动态信息块簇(Chat 外提,D62 批I;「最近两轮中最后生效块」,中断轮额外
  * 回溯一轮):运行中=活值(转圈);收尾时把当前四类计数快照进历史(cap 2,最新在前,中断/跳过轮标记
  * interrupted);每类取「最近的非零值」——运行中优先,否则最近快照;0 不显示。
  * 计划块在轮出现标记(plan-approval 卡在场即置,轮开始清)+ 最近两轮快照(运行→收尾时捕获)。
- * 团队任务「最近一个版」计数(2026-11-11 用户裁定):最近两轮的 run 窗口内按 createdAt 归位,
+ * 团队任务「最近一个版」计数:最近两轮的 run 窗口内按 createdAt 归位,
  * 取最近一个有创建的窗口的任务数(一个版=一次编排创建的一批);捕获面与显示面共用。
  */
 export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDone, taskRunning, planCardCount, bgCmdRunning, bgAgentRunning, subagentCounts, agentTeamsOn, running, sessionId, chatSteps, chatTokens }: {
@@ -31,7 +31,7 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
   planCardCount: number;
   bgCmdRunning: number;
   bgAgentRunning: number;
-  /** 子智能体全量计数(App 单点:同步腿+后台账本 spawn;2026-12-08 常驻语义) */
+  /** 子智能体全量计数(App 单点:同步腿+后台账本 spawn;常驻语义) */
   subagentCounts?: { running: number; done: number };
   agentTeamsOn: boolean;
   running: boolean;
@@ -44,7 +44,7 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
   const [runBlocksHistory, setRunBlocksHistory] = useState<Array<{ state: 'done' | 'interrupted'; blocks: Array<{ kind: DynBlockKind; count: number }> }>>([]);
   const sawPlanInRun = sawPlanRef.current ? true : false;
   if (planCardCount > 0) sawPlanRef.current = true;
-  // 团队任务「最近一个版」计数(2026-11-11 用户裁定):最近两轮的 run 窗口内按 createdAt 归位,
+  // 团队任务「最近一个版」计数:最近两轮的 run 窗口内按 createdAt 归位,
   // 取最近一个有创建的窗口的任务数(一个版=一次编排创建的一批);捕获面与显示面共用
   const taskCount = useMemo(() => {
     const boardTasks = board !== undefined ? Object.values(board.tasks) : [];
@@ -58,7 +58,7 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
     }
     return 0;
   }, [board, entries]);
-  /** 待办「两轮内操作过」判据（2026-11-21 用户裁定「待办不和轮次绑定,但要求两个轮次内操作了该
+  /** 待办「两轮内操作过」判据（「待办不和轮次绑定,但要求两个轮次内操作了该
    *  待办才显示到顶部」）：最后一次 todo_write 条目的位置 ≥ 倒数第二轮 run 的位置即在窗口内；
    *  轮次数不足两轮=全在窗口。收尾捕获同口径（刚结束的轮内没碰待办就不落待办快照）。 */
   const todoTouchIdx = useMemo(() => {
@@ -95,7 +95,7 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
     const lastRun = lastBy<ChatEntry>(entries, (e) => e.kind === 'run');
     const state: 'done' | 'interrupted' = lastRun?.stopped === true ? 'interrupted' : 'done';
     const blocks: Array<{ kind: DynBlockKind; count: number; done?: number }> = [];
-    // 待办快照只在「刚结束的轮内真的操作过待办」才落（2026-11-21 用户裁定）——否则旧计数会借
+    // 待办快照只在「刚结束的轮内真的操作过待办」才落——否则旧计数会借
     // 后续无关轮次一直续命在顶栏
     const lastRunIdx = (() => {
       for (let i = entries.length - 1; i >= 0; i -= 1) if (entries[i]!.kind === 'run') return i;
@@ -107,27 +107,27 @@ export function useChatDynBlocks({ entries, board, todoTotal, todoActive, taskDo
     if (blocks.length === 0) return;
     setRunBlocksHistory((h) => [{ state, blocks }, ...h].slice(0, 2)); // 最近两轮
   }, [running, entries, todoTotal, todoActive, taskCount, taskDone, sawPlanInRun, agentTeamsOn, sessionId, todoTouchIdx]);
-  // 顶栏动态信息块(2026-11-11 用户裁定「最近两轮中最后生效块」,中断轮额外回溯一轮):
+  // 顶栏动态信息块(「最近两轮中最后生效块」,中断轮额外回溯一轮):
   // 运行中=活值(转圈);收尾时把当前四类计数快照进历史(cap 2,最新在前,中断/跳过轮标记 interrupted);
   // 每类取「最近的非零值」——运行中优先,否则最近快照;0 不显示
   // 4B-1 内容浅等复用:四类块 {kind,count,done,state} 全等即沿用旧数组引用——逐帧 new 数组曾
   // 让 ChatTopbar memo 判等恒失配(顶栏子树逐帧重渲)。recompute 仍随依赖跑,只是零分配直通
   const dynBlocksPrevRef = useRef<Array<{ kind: DynBlockKind; count: number; done: number; state: 'running' | 'done' }>>([]);
   const dynBlocksComputed = useMemo(() => {
-    // 数量=完整数量(2026-11-11 用户裁定「4 个待办就一直显示 4 个」:总数不随完成收缩);
+    // 数量=完整数量(「4 个待办就一直显示 4 个」:总数不随完成收缩);
     // 待办/团队任务=「最近两轮的最近一个版」:团队任务按 createdAt 落进最近两轮的 run 窗口,
-    // 取最近一个有创建的窗口计数(2026-11-11 用户裁定「一个版包裹,比较好区分」);
+    // 取最近一个有创建的窗口计数(「一个版包裹,比较好区分」);
     // 后台任务特殊(用户裁定「只有运行中才显示,不管两轮」):有在跑的后台任务才显示,数量=在跑数
     const live: Array<{ kind: DynBlockKind; count: number; done: number; running: boolean }> = [];
-    // 待办全完成即不转圈(2026-11-11 用户裁定「全部完成显示图标就可以」):运行中且有未完成项才算跑;
-    // 2026-11-21 用户裁定:仅「两轮内操作过待办」才显示(否则 12/12 完结后仍永挂顶栏)
+    // 待办全完成即不转圈(「全部完成显示图标就可以」):运行中且有未完成项才算跑;
+    // 仅「两轮内操作过待办」才显示(否则 12/12 完结后仍永挂顶栏)
     if (todoTotal > 0 && todoInWindow) live.push({ kind: 'todo', count: todoTotal, done: todoTotal - todoActive, running: running && todoActive > 0 });
     if (sawPlanInRun) live.push({ kind: 'plan', count: 1, done: 0, running: planCardCount > 0 });
     if (agentTeamsOn && taskCount > 0) live.push({ kind: 'task', count: taskCount, done: taskDone, running: taskRunning });
-    // 后台两枚分立(2026-12-07 用户裁定「区分后台命令/子智能体」):后台命令=有在跑才显,数量=在跑数;
-    // 子智能体钮常驻(2026-12-08 用户裁定「子智能体数量常驻显示」):有运行中=转圈+运行数,无运行=
+    // 后台两枚分立(「区分后台命令/子智能体」):后台命令=有在跑才显,数量=在跑数;
+    // 子智能体钮常驻(「子智能体数量常驻显示」):有运行中=转圈+运行数,无运行=
     // Bot 图标+已完成数——计数=同步腿(subagentRows)+后台账本(spawn)全量(App subagentCounts 单点下发);
-    // 常驻边界=零史不显(2026-12-08 用户实测「0 子智能体」圈红):从无子智能体的会话顶栏挂 0 计数
+    // 常驻边界=零史不显(「0 子智能体」圈红):从无子智能体的会话顶栏挂 0 计数
     // 纯噪音,与全族「0 不显示」同规;计数面缺场(旧测试桩/旁路挂载)同口径自然归此(有在跑才显)
     if (bgCmdRunning > 0) live.push({ kind: 'bgcmd', count: bgCmdRunning, done: 0, running: true });
     const agentRunning = subagentCounts !== undefined ? subagentCounts.running : bgAgentRunning;

@@ -1,8 +1,8 @@
 /**
  * G14.2xx TUI 面私有态落盘（CLAUDE.md §13 持久化分层）：视图偏好与输入历史跨**进程**续命——
  * `<projects 根>/<工作区 slug>/tui/ui-state.json`（与 data/ 共享域平级的面私有子目录）。
- * 盘为真相源，内存 retain 只作缓存/加速；expandAll/todoExpanded 不入档（2026-09-30/10-01
- * 用户裁定：Tab opt-in 瞬态，落盘会把演示态带回下一进程）。
+ * 盘为真相源，内存 retain 只作缓存/加速；expandAll/todoExpanded 不入档
+ * （Tab opt-in 瞬态，落盘会把演示态带回下一进程）。
  */
 import * as fs from 'fs';
 import * as path from 'path';

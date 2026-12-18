@@ -1,10 +1,10 @@
-// src/catalog/agents.test.ts —— catalog/agents 读面（两级视图 + 旧位置一次性迁移 + 遮蔽/启用标注）与写面
+// src/catalog/agents.test.ts —— catalog/agents 读面（两级视图 + 遮蔽/启用标注）与写面
 // （upsert/remove/setEnabled，Task 6）钉行为。
 // 纪律：globalDir/root 一律 mkdtempSync(tmpdir()) 桩 + HOME 钉桩，禁止直写真实 ~/.sunshinex（沿 mcp.test.ts withHome 先例）。
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { agentsDir, listAgents, migrateLegacyAgentsOnce, removeAgent, setAgentEnabled, upsertAgent } from './agents';
+import { agentsDir, listAgents, removeAgent, setAgentEnabled, upsertAgent } from './agents';
 import { CatalogWriteError } from './io';
 import { parseAgentFrontmatter } from '../harness/subagent';
 
@@ -53,48 +53,20 @@ test('listAgents: 项目新家遮蔽全局同名 id，全局条目保留在列�
   });
 });
 
-test('migrateLegacyAgentsOnce + listAgents：旧位置条目一次性迁入新家（同轮可见），搬空删旧目录；再列举零迁移告警', () => {
+test('listAgents：只认标准两级，旧位置 <root>/agents 不参与装载', () => {
   withHome(() => {
     const g = mkdtempSync(join(tmpdir(), 'g')), p = mkdtempSync(join(tmpdir(), 'p'));
     writeAgent(join(g, 'agents'), 'in-global', agentMd('in-global'));
     writeAgent(join(p, '.sunshinex', 'agents'), 'in-new-home', agentMd('in-new-home'));
-    // 旧位置两态：独占（随迁新家后列出）/ 撞新家同 id（陈旧重复：删旧副本、新家保留）
     writeAgent(join(p, 'agents'), 'legacy-only', agentMd('legacy-only', '', 'OLD'));
-    writeFileSync(join(p, 'agents', 'legacy-only', 'notes.txt'), 'side');
-    writeAgent(join(p, 'agents'), 'in-new-home', agentMd('stale-dup'));
     const r = listAgents(p, g);
-    // 清单序钉死：全局 → 新家（迁入条目同轮可见；旧目录已删除、不再有旧位置层）
     assert.deepEqual(
       r.entries.map((e) => `${e.scope}:${e.id}`),
-      ['global:in-global', 'project:in-new-home', 'project:legacy-only'],
+      ['global:in-global', 'project:in-new-home'],
     );
-    const legacy = r.entries.find((e) => e.id === 'legacy-only')!;
-    assert.equal(legacy.scope, 'project', '迁入条目属项目作用域');
-    assert.equal(legacy.dir, join(agentsDir('project', p), 'legacy-only'), '条目目录=新家');
-    assert.equal(legacy.meta.name, 'legacy-only', '内容随迁');
-    assert.equal(readFileSync(join(agentsDir('project', p), 'legacy-only', 'notes.txt'), 'utf8'), 'side', '递归搬移含非 agent.md 同级文件');
-    assert.equal(readFileSync(join(agentsDir('project', p), 'in-new-home', 'agent.md'), 'utf8'), agentMd('in-new-home'), '撞新家同 id：新家版本保留（陈旧重复删旧副本）');
-    assert.equal(existsSync(join(p, 'agents')), false, '搬空后旧目录删除');
-    assert.deepEqual(r.warnings, [], '迁移成功零告警');
-    // 幂等：迁移完成后永不再触发（旧目录不在场，二次列举零告警零变化）
-    const again = listAgents(p, g);
-    assert.deepEqual(again.entries.map((e) => `${e.scope}:${e.id}`), r.entries.map((e) => `${e.scope}:${e.id}`));
-    assert.deepEqual(again.warnings, []);
-  });
-});
-
-test('migrateLegacyAgentsOnce：失败条目留在原地出 warning（非目录条目不搬），旧目录保留', () => {
-  withHome(() => {
-    const p = mkdtempSync(join(tmpdir(), 'p'));
-    writeAgent(join(p, 'agents'), 'good', agentMd('good'));
-    writeFileSync(join(p, 'agents', 'stray.txt'), 'not a directory');
-    const warnings = migrateLegacyAgentsOnce(p);
-    assert.equal(warnings.length, 1, '非目录条目恰一条告警');
-    assert.ok(warnings[0]!.includes(join(p, 'agents', 'stray.txt')), '告警含条目路径');
-    assert.equal(existsSync(join(p, 'agents', 'stray.txt')), true, '失败条目留在原地');
-    assert.equal(existsSync(join(p, 'agents', 'good', 'agent.md')), false, '可搬条目已迁走');
-    assert.equal(existsSync(join(agentsDir('project', p), 'good', 'agent.md')), true, '可搬条目落新家');
-    assert.equal(existsSync(join(p, 'agents')), true, '旧目录保留（尚有未迁条目）');
+    assert.equal(r.entries.some((e) => e.id === 'legacy-only'), false, '旧位置条目不装载');
+    assert.equal(existsSync(join(p, 'agents', 'legacy-only', 'agent.md')), true, '旧位置目录不被触碰');
+    assert.deepEqual(r.warnings, []);
   });
 });
 
@@ -131,17 +103,15 @@ test('parseAgentFrontmatter: enabled 缺省 true，仅字面 false 为 false；t
   assert.throws(() => parseAgentFrontmatter('---\ndescription: d\n---\nb'), /missing name/, '缺 name 仍 fail-fast');
 });
 
-test('listAgents: root=null 只列全局（项目级整体跳过且不触发迁移，与 mcp 的 cwd 回退刻意不同）', () => {
+test('listAgents: root=null 只列全局（项目级整体跳过，与 mcp 的 cwd 回退刻意不同）', () => {
   withHome(() => {
     const g = mkdtempSync(join(tmpdir(), 'g')), p = mkdtempSync(join(tmpdir(), 'p'));
     writeAgent(join(g, 'agents'), 'glob', agentMd('glob'));
-    // 项目级都有物料，root=null 时必须整体跳过（不回退 cwd 伪造条目）且不动盘（迁移不在场触发）
+    // 项目级都有物料，root=null 时必须整体跳过（不回退 cwd 伪造条目）
     writeAgent(join(p, '.sunshinex', 'agents'), 'new-home', agentMd('new-home'));
-    writeAgent(join(p, 'agents'), 'legacy', agentMd('legacy'));
     const r = listAgents(null, g);
     assert.deepEqual(r.entries.map((e) => `${e.scope}:${e.id}`), ['global:glob']);
     assert.equal(r.warnings.length, 0);
-    assert.equal(existsSync(join(p, 'agents', 'legacy', 'agent.md')), true, 'root=null 不触发迁移（旧目录原样）');
   });
 });
 

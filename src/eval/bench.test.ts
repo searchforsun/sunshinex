@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -109,4 +110,43 @@ test('O3/O6 报告聚合：完成率/干预合计/成本合计/工具分桶', ()
     { ...r, tasks: undefined },
     { total: 2, passed: 1, passRate: 0.5, tokensUsed: 150, approvals: 3, asks: 3, durationMs: 40, toolUsage: { calls: 6, byOutcome: { ok: 5, INVALID_ARG: 1 } }, tasks: undefined },
   );
+});
+
+test('eval-run wiring: --dry-run 打印臂×任务×replicate 矩阵且零 spawn（零 token）', () => {
+  const script = path.join(__dirname, '..', '..', 'scripts', 'eval-run.mjs');
+  const r = spawnSync(process.execPath, [script, '--dry-run', '--only', 'T1-create', '--replicate', '2'], {
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  assert.equal(r.status, 0);
+  const out = `${r.stdout}${r.stderr}`;
+  assert.match(out, /T1-create/);
+  assert.match(out, /replicate=2/);
+  assert.match(out, /真实模型调用.*2/); // 1 臂 × 1 任务 × 2 replicate
+});
+
+test('eval-run wiring: --replicate 非法/缺失值显式 exit 1（不静默归 1）', () => {
+  const script = path.join(__dirname, '..', '..', 'scripts', 'eval-run.mjs');
+  for (const bad of ['abc', '0', '-3']) {
+    const r = spawnSync(process.execPath, [script, '--dry-run', '--replicate', bad], { encoding: 'utf8', timeout: 30_000 });
+    assert.equal(r.status, 1, `--replicate ${bad} 应 exit 1`);
+    assert.match(r.stderr, /--replicate 需正整数/);
+  }
+  const missing = spawnSync(process.execPath, [script, '--dry-run', '--replicate'], { encoding: 'utf8', timeout: 30_000 });
+  assert.equal(missing.status, 1, '尾随无值 --replicate 须 exit 1');
+});
+
+test('eval-run wiring: --variant 注入矩阵与标签显示', () => {
+  const script = path.join(__dirname, '..', '..', 'scripts', 'eval-run.mjs');
+  const vdir = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-variant-'));
+  fs.writeFileSync(path.join(vdir, 'AGENTS.md'), '# test variant\n');
+  const r = spawnSync(process.execPath, [script, '--dry-run', '--only', 'T1-create', '--variant', `${vdir}:testv`], {
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /baseline/);
+  assert.match(r.stdout, /testv/);
+  // 计数公式 arms×tasks×n（n=replicate 缺省 1）:2 臂 × 1 任务 × 1 replicate = 2 次
+  assert.match(r.stdout, /真实模型调用.*2/);
 });

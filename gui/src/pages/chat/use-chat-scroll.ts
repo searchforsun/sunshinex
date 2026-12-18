@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { zoomScale } from '../../ui-zoom';
 import type { MutableRefObject } from 'react';
 
-/** 程序贴底写入登记(2026-10-31 跟随闩二修):跟随类写入(scrollTop=scrollHeight,被浏览器钳到
+/** 程序贴底写入登记(跟随闩):跟随类写入(scrollTop=scrollHeight,被浏览器钳到
  *  当帧 max)落点登记于此,scroll 事件里 scrollTop 命中登记值=程序位移而非用户位移——跟随闩
  *  不得据此释放。为何不用「scrollTop 较上次事件位移」判用户:Chromium 把写入事件与同帧内容
  *  生长合并成一次派发,事件同时携带程序位移与 dist 虚增,位移门照样误释放(实机探针复现,
@@ -17,7 +17,7 @@ function isProgBottom(el: HTMLElement, top: number): boolean {
 }
 export { isProgBottom };
 
-/** 贴底跟随期的锚定模式(2026-10-31 跟随闩三修联动手):stick 期间关 .chat 的 scroll anchoring
+/** 贴底跟随期的锚定模式(跟随闩联动手):stick 期间关 .chat 的 scroll anchoring
  *  ——流式中估算高校正触发的锚定回拉(原生改 scrollTop,不经 setter=绕过一切写入日志)是跟随
  *  死亡头号杀手(实机探针:一轮内 -796px 回拉即脱闩,关 anchoring 后 322 次跟随写入零断);
  *  阅读期(stick=false)恢复 auto=G14.211 视口稳定契约不动。CSS 缺省 auto 即阅读态 */
@@ -35,7 +35,7 @@ export function chatAnchorOf(el: HTMLElement): { key: string; off: number } | un
     const r = child.getBoundingClientRect();
     if (r.bottom > cTop) {
       const key = child.dataset.unitKey ?? '';
-      return key === '' ? undefined : { key, off: Math.round(r.top - cTop) };
+      return key === '' ? undefined : { key, off: Math.round((r.top - cTop) / zoomScale()) };
     }
   }
   return undefined;
@@ -49,21 +49,21 @@ export function useChatScroll(deps: {
   readonly scrollRestoreRef: MutableRefObject<number | null>;
   readonly seeding: boolean;
   readonly entriesLen: number;
-  /** 内容引用桥(2026-11-20 长代码流末段跳动):流式每批换新、打字等纯 UI 重渲不变——
+  /** 内容引用桥(长代码流末段跳动):流式每批换新、打字等纯 UI 重渲不变——
    *  layout 贴底只随内容跑(见下方 layout effect 注) */
   readonly entries?: readonly unknown[];
-  /** 前台态(2026-11-18 keep-alive):隐藏期间 composer/顶栏不渲染、容器零尺寸——切回时须
+  /** 前台态(keep-alive):隐藏期间 composer/顶栏不渲染、容器零尺寸——切回时须
    *  ①重测 dock 高写 padding-bottom(否则正文尾行/运行行被输入卡盖住,滚不到底)
    *  ②恢复隐藏前滚动位(display:none 期间 scrollTop 被浏览器钳位) */
   readonly active?: boolean;
-  /** 虚拟窗口锚式恢复接管(2026-11-18):true=距底恢复不写 scrollTop(总高为估算值,反推不可靠;
+  /** 虚拟窗口锚式恢复接管:true=距底恢复不写 scrollTop(总高为估算值,反推不可靠;
    *  MessageList 按块坐标落点),只清存档位 */
   readonly skipRestore?: boolean;
-  /** 贴底重贴静默窗(2026-11-18 落点固化):切回驻留座的锚式/距底恢复期间,高度瞬态塌陷会让
+  /** 贴底重贴静默窗(落点固化):切回驻留座的锚式/距底恢复期间,高度瞬态塌陷会让
    *  dist<4 一次而把闩翻回 follow=贴底,恢复写完又被逐渲染贴底 effect 拽到底——读取位被吃掉
    *  (用户实测「每次回来都是底部」)。窗口期内 handleChatScroll/归底 effect 都不得重贴 */
   readonly stickSuppressRef?: MutableRefObject<boolean>;
-  /** 最近一次滚动事件的距底值(2026-11-18 落点固化):display:none 后元素几何全零,切走当拍
+  /** 最近一次滚动事件的距底值(落点固化):display:none 后元素几何全零,切走当拍
    *  读不到真实位置——用滚动期持续更新的镜像代替隐藏态读取 */
   readonly lastDistRef?: MutableRefObject<number>;
   /** 最近一次滚动的内容锚(非贴底时更新;切回时非空=锚式落点接管,本 hook 不写距底位——
@@ -74,7 +74,7 @@ export function useChatScroll(deps: {
   /** 在途归底调度(P1 Task 4):非 null=本动画帧已有待执行回调——后续渲染的 effect 直接跳过,
    *  同帧 N 次渲染只调度一次;回调内先清槽再判态(stick/锚旗读 flush 时值,滚轮放手即时生效) */
   const bottomRafRef = useRef<number | null>(null);
-/** 流区贴底跟随·内容帧同步位(2026-11-20 用户实测「长代码块输出时最后部分上下跳动」):
+/** 流区贴底跟随·内容帧同步位(「长代码块输出时最后部分上下跳动」):
  *  归底须在绘制前——React 18 的 passive effect 在绘制之后才跑,那条路径下每个流式批次都是
  *  「内容先长出一截(尾部新行在视口外,画面里最后一行被切)→ 下一帧才 scrollTop
  *  归底并整段上跳」;32ms 合批后一批可达上百 px,长代码块尾部即锯齿状上下跳。
@@ -94,7 +94,7 @@ useLayoutEffect(() => {
  *  (Chat onScroll:仅距底 <4 重贴,避免旧 80px 磁区在上滑后被 scroll 抢回)。wheel 上翻与 stick
  *  ref 互补。P1 Task 4 rAF 合并:scrollHeight 读取与 scrollTop 赋值收进动画帧——同帧多渲染
  *  调度一次,回调内重核 stick,放手即弃。
- *  2026-11-25 输入根治轮:依赖面收为 entries(旧为「每渲染后跑」)——打字/IME 组字每拍都会
+ *  输入根治:依赖面收为 entries(旧为「每渲染后跑」)——打字/IME 组字每拍都会
  *  重渲宿主,无依赖面=每键都读一次 scrollHeight(强制布局)+ 写 scrollTop,是输入粘滞的固定
  *  成本;而「非条目来源」的增高各有专门信号(dock 高度 RO / 行开合 sx-row-toggle / mermaid
  *  sx-mermaid-settled / 块实测走 MessageList 自钉),不需要通用兜底 */
@@ -143,7 +143,7 @@ useEffect(() => {
   return () => cancelAnimationFrame(raf);
 }, [seeding, entriesLen, skipRestore]);
 
-/** 2026-10-26 用户报障「贴地时打开思考/工具行,内容向下长看不见」:行展开是行组件本地 state
+/** 「贴地时打开思考/工具行,内容向下长看不见」:行展开是行组件本地 state
  *  不触发本组件渲染,逐渲染归底收不到信号——行组件切换时派 sx-row-toggle,贴地态在此逐帧
  *  钉底 450ms(覆盖 grid 0fr→1fr 过渡全程):展开内容即整体向上生长入视口(=内容上移);
  *  非贴底(用户已上翻)不接管,展开向下生长不动视口 */
@@ -213,10 +213,10 @@ useEffect(() => {
     ro.disconnect();
     chat.style.paddingBottom = '';
   };
-  // active 入依赖(2026-11-18):隐藏座 composer 不渲染→切回重挂时本 effect 不重跑=padding 停旧值,
+  // active 入依赖:隐藏座 composer 不渲染→切回重挂时本 effect 不重跑=padding 停旧值,
   // 正文尾部/运行中行被输入卡盖住且滚不到底(用户实测截图);切回重测一次即复位
 }, [active]);
-  /** 隐藏前滚动位快照(2026-11-18 keep-alive):display:none 期间浏览器会把 scrollTop 钳为 0,
+  /** 隐藏前滚动位快照(keep-alive):display:none 期间浏览器会把 scrollTop 钳为 0,
    *  切回原样恢复——贴底态照旧贴底(运行行/尾部可见),阅读态按距底位回位 */
   const hiddenScrollRef = useRef<{ dist: number } | null>(null);
   useEffect(() => {

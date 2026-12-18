@@ -1,9 +1,9 @@
-import { ArrowUp, ChevronDown, Square, SquareTerminal } from 'lucide-react';
+import { ArrowUp, ChevronDown, Mic, Square, SquareTerminal } from 'lucide-react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import { ContextRing } from '../../context-ring';
 import { EffortChip } from '../../effort-slider';
-import { ModelMenu } from '../../model-menu';
+import { ModelMenu, currentChoiceOf, modelLabelOf } from '../../model-menu';
 import type { Connection, ConnectionState } from '../../connection';
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
 import { baseModelName } from '../../ui-util';
@@ -11,7 +11,7 @@ import { PlusAddIcon } from '../../components/project-row-ui';
 import { useDeveloperMode } from '../../developer-mode';
 import { useShortcutKeys } from '../../shortcuts/store';
 import { useVoiceInput } from '../../composer/use-voice-input';
-import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
+import { VoiceWaveIndicator } from '../../composer/VoiceWaveIndicator';
 // ModeIcon 值回引宿主(调用期解绑,EntryViews 同款先例;Chat 原路径再导出保 WelcomeComposer 消费)
 import { ModeMenu, sessionModeLabel, sessionModeTip } from '../../composer/mode-menu';
 import { ModeIcon } from '../../composer/mode-menu';
@@ -67,7 +67,7 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
                 onClick={() => setPillOpen((v) => (v === 'mode' ? null : 'mode'))}
               >
                 <ModeIcon mode={sessMode} />
-                {/* 2026-10-24 用户裁定:主栏窄于阈值时标签/箭头 CSS 塌缩(sx-main-narrow),纯图标+tooltip 承载文案 */}
+                {/* 主栏窄于阈值时标签/箭头 CSS 塌缩(sx-main-narrow),纯图标+tooltip 承载文案 */}
                 <span className="pill-label">{modeLabel}</span>
                 <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="pill-chevron" />
               </button>
@@ -86,7 +86,7 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
                 />
               )}
             </div>
-            {/* 终端下栏入口(2026-11-10 用户裁定:移到完全访问右侧与 + 对齐,亮度降 fg60) */}
+            {/* 终端下栏入口(移到完全访问右侧与 + 对齐,亮度降 fg60) */}
             {props.terminalDockEnabled === true && (
               <button
                 type="button"
@@ -121,30 +121,30 @@ interface PillsRightProps {
   /** 会话首字延迟累计 ms 与计得轮数(圆环弹层平均 TTFT) */
   readonly ttftMs?: number;
   readonly ttftRounds?: number;
-  /** 形态单源：sessionModel 返回类型直推（含图片能力位，防内联窄化漂移；explicitDefault 位 2026-10-28 T11 退役） */
+  /** 形态单源：sessionModel 返回类型直推（含图片能力位，防内联窄化漂移；explicitDefault 位退役） */
   readonly modelInfo: SessionModelInfo | null;
   readonly setModelInfo: Dispatch<SetStateAction<SessionModelInfo | null>>;
   readonly sessEffort: string | undefined;
   readonly setSessEffort: Dispatch<SetStateAction<string | undefined>>;
   readonly running: boolean;
   readonly input: string;
-  /** 运行中是否仍有可发送内容(2026-11-19 用户实测「只有图片,输入框也没有变成发送按钮」):
+  /** 运行中是否仍有可发送内容(「只有图片,输入框也没有变成发送按钮」):
    *  纯图附件(正文为空)也算——运行中「停止/发送」二选一按「空输入且无图」判停止 */
   readonly hasImages?: boolean;
   readonly send: () => void;
   readonly interrupt: () => void;
   readonly connState: ConnectionState;
   readonly seeding: boolean;
-  /** 2026-12-10:冷打开在途(attach→快照)——发送同禁(与输入框同门) */
+  /** 冷打开在途(attach→快照)——发送同禁(与输入框同门) */
   readonly opening?: boolean;
-  /** 等待模型待态(2026-10-27 用户裁定:提交被接受→run-open 间 loading 效果挂在发送钮上,
+  /** 等待模型待态(提交被接受→run-open 间 loading 效果挂在发送钮上,
    *  正文等待文字退役)——true 时发送钮转圈 */
   readonly sendLoading?: boolean;
-  /** 2026-11-10 终端下栏:显能开关(settings·terminalDock)与开关回调——true 才渲染入口钮
+  /** 终端下栏:显能开关(settings·terminalDock)与开关回调——true 才渲染入口钮
    *  (欢迎页/辅助对话等旁路面不传=恒隐);点击切 dock 显隐 */
   readonly terminalDockEnabled?: boolean;
   readonly onToggleDock?: () => void;
-  /** 语音输入(2026-12-05):草稿 setter+textarea 访问器——一对齐备才渲染语音钮(缺省=该面
+  /** 语音输入:草稿 setter+textarea 访问器——一对齐备才渲染语音钮(缺省=该面
    *  不接语音,恒隐);听写文由 useVoiceInput 以起听光标为锚合成进草稿 */
   readonly setInput?: Dispatch<SetStateAction<string>>;
   readonly inputRef?: RefObject<HTMLTextAreaElement | null>;
@@ -152,13 +152,16 @@ interface PillsRightProps {
 
 export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
   const { pillOpen, setPillOpen, conn, sessionId, ctxInfo, refreshCtx, runCount, steps, tokens, cacheTokens, modelInfo, setModelInfo, sessEffort, setSessEffort, running, input, send, interrupt, connState, seeding, opening = false, sendLoading, hasImages } = props;
+  /** pill 模型名：配置显示名优先，缺省模型标识短名（与菜单行同源） */
+  const currentModelChoice = currentChoiceOf(modelInfo?.choices ?? [], modelInfo?.current);
+  const currentModelLabel = currentModelChoice !== undefined ? modelLabelOf(currentModelChoice) : baseModelName(modelInfo?.current);
   const dev = useDeveloperMode();
-  // 语音输入(2026-12-05):状态矩阵(三轮用户裁定——「发送钮左侧应有语音按钮」「独占发送槽位
+  // 语音输入:状态矩阵(「发送钮左侧应有语音按钮」「独占发送槽位
   // 时用发送钮同款白底,在发送钮左侧时去掉白底」「语音不可使用就不显示」)——
   //   语音钮:接线且可用才渲染;默认(空草稿)solo 白底独占发送槽位;落字/运行中后无底从属位
   //           (恒在发送·停止左侧,写到一半随时续说)
   //   发送钮:有草稿/发送中才回位(空草稿=语音钮独占);未接线或语音不可用=回旧形(发送常在,
-  //           运行中除外——运行中空草稿只显停止,2026-12-06 用户实测双按钮并存根修)
+  //           运行中除外——运行中空草稿只显停止,双按钮并存根修)
   //   停止钮:运行中+空草稿(G14.89 口径不变)
   const voice = useVoiceInput({ input, setValue: props.setInput ?? noSetValue, inputRef: props.inputRef ?? { current: null }, conn });
   const voiceWired = props.setInput !== undefined && props.inputRef !== undefined;
@@ -172,11 +175,11 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
   const voiceKeys = useShortcutKeys('composer.voice');
   return (
           <div className="composer-pills composer-pills-right">
-            {/* 2026-11-10 终端下栏入口(G14.18 圆环左邻):settings·terminalDock=on 才渲染(旁路面
+            {/* 终端下栏入口(G14.18 圆环左邻):settings·terminalDock=on 才渲染(旁路面
                 不传该 prop=恒隐);点击切 composer 下方 dock 显隐——面板关不 kill pty */}
 
             {/* G14.18 上下文圆环:模型 pill 左侧,hover 弹上下文占用/构成明细/轮次步数/tokens/缓存。
-                2026-11-06 用户裁定「辅助草稿去掉上下文圈」:ctxInfo=null(无会话无共享 ctx)不渲染
+                「辅助草稿去掉上下文圈」:ctxInfo=null(无会话无共享 ctx)不渲染
                 圆环——会话中 ctxInfo 恒非空不受影响 */}
             {dev && ctxInfo !== null && (
             <ContextRing
@@ -204,7 +207,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 aria-expanded={pillOpen === 'model'}
                 onClick={() => setPillOpen((v) => (v === 'model' ? null : 'model'))}
               >
-                <span className="pill-label">{baseModelName(modelInfo?.current)}</span>
+                <span className="pill-label">{currentModelLabel}</span>
                 {/* 思考强度随名(G13 反馈轮):`模型 · effort` 同 pill,Codex 同形 */}
                 <EffortChip effort={sessEffort ?? 'medium'} />
                 <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -232,12 +235,12 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
               )}
             </div>
             {/* G14.89 运行中输入框有内容 → 显示发送(入队)而非停止;空输入才是停止。
-                2026-11-19 用户实测「只有图片,输入框也没有变成发送按钮」:纯图附件同样算可发送内容,
-                停止钮只在「无正文且无图」时出现。2026-12-05 语音轮:接线面空草稿=声纹麦占位,
+                「只有图片,输入框也没有变成发送按钮」:纯图附件同样算可发送内容,
+                停止钮只在「无正文且无图」时出现。语音接线面:空草稿=麦克风钮占位,
                 发送钮让位(未接线面回旧形:发送常在) */}
             {showVoice && (
-              /* 语音输入(2026-12-05):声纹麦(VoiceWaveIcon)——solo(独占发送槽位)白底同 .send
-                 形,从属位无底;录音态 warn 律动+呼吸光环;桌面转写在途=spinner(transcribing);
+              /* 语音输入:麦克风钮(lucide Mic,与设置页导航同图标)——solo(独占发送槽位)白底同 .send
+                 形,从属位无底;录音态 warn 色+呼吸光环;桌面转写在途=spinner(transcribing);
                  失败短提示气泡锚按钮上方,6s 自清 */
               <div className="sx-voice-anchor">
                 <button
@@ -248,7 +251,18 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                   data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
                   onClick={voice.toggle}
                 >
-                  {voice.transcribing ? <span className="run-spinner" aria-hidden="true" /> : <VoiceWaveIcon size={16} active={voice.listening} />}
+                  {voice.transcribing ? (
+                    <span className="run-spinner" aria-hidden="true" />
+                  ) : voice.listening ? (
+                    <>
+                      <VoiceWaveIndicator levels={voice.levels} />
+                      <span className="sx-voice-stop" aria-hidden="true">
+                        <Square size={14} strokeWidth={2.5} />
+                      </span>
+                    </>
+                  ) : (
+                    <Mic size={16} strokeWidth={2} aria-hidden="true" />
+                  )}
                 </button>
                 {voice.error !== null && <div className="sx-voice-err" role="status">{voice.error}</div>}
               </div>
@@ -265,12 +279,12 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 aria-label="send"
                 data-tip={`${t('Send', '发送')} · Enter`}
                 onClick={send}
-                /* 2026-12-10 用户实测「没有任何输入发送钮仍可点」:占位渲染(!voiceActive && !running,
+                /* 「没有任何输入发送钮仍可点」:占位渲染(!voiceActive && !running,
                    无语音钮时保位防布局跳动)不等于可发送——无内容且未在运行即禁用 */
                 disabled={connState !== 'open' || seeding || opening || sendLoading === true || (!hasContent && !running)}
               >
                 {sendLoading === true ? (
-                  /* 2026-10-29 用户裁定:loading 用真转圈(run-spinner 环,与运行态同语言)——箭头自转观感滑稽 */
+                  /* loading 用真转圈(run-spinner 环,与运行态同语言)——箭头自转观感滑稽 */
                   <span className="run-spinner" aria-hidden="true" />
                 ) : (
                   <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />

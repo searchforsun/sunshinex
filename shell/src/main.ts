@@ -515,23 +515,28 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('shell:pick-file', (_e, defaultPath?: unknown) => pickPath('openFile', defaultPath));
 
     // 缓存清理(2026-11-21):主窗 session + 已登记 webview 持久分区逐个 clearCache——
-    // cookie/localStorage(登录态)不动,只清 HTTP cache;单分区失败不阻断(逐项记账)
-    ipcMain.handle('shell:clear-cache', async (): Promise<{ ok: boolean; partitions: number }> => {
+    // cookie/localStorage(登录态)不动,只清 HTTP cache;单分区失败不阻断(逐项记账)。
+    // I·轻 正名（轻留观清偿轮）:记账失败数如实回执——此前恒 ok:true 把部分/全败掩成成功,
+    // GUI toast failed 计数道（cache-clear 单点）消费 failed 字段呈现
+    ipcMain.handle('shell:clear-cache', async (): Promise<{ ok: boolean; partitions: number; failed: number }> => {
       let partitions = 0;
+      let failed = 0;
       for (const name of webviewPartitions) {
         try {
           await session.fromPartition(name).clearCache();
           partitions += 1;
         } catch (err) {
+          failed += 1;
           console.error(`[shell] clearCache(${name}) failed:`, err);
         }
       }
       try {
         if (mainWindow !== undefined && !mainWindow.isDestroyed()) await mainWindow.webContents.session.clearCache();
       } catch (err) {
+        failed += 1;
         console.error('[shell] main session clearCache failed:', err);
       }
-      return { ok: true, partitions };
+      return { ok: failed === 0, partitions, failed };
     });
 
     // 驻留序（H-D2）：非退出流程中关窗=preventDefault+hide（会话/PTY 不中断），退出流程放行真关闭

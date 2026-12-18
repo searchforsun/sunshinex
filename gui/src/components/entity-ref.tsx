@@ -7,11 +7,11 @@ import { createPersistedRegistry } from './persisted-registry';
 import type { RefItem } from '../ref-palette';
 
 /**
- * 实体芯片引用单点（2026-12-09）：会话（本地项目 / 远程 SSH / SUNX / 通道 / SUNX 群聊）、
+ * 实体芯片引用单点：会话（本地项目 / 远程 SSH / SUNX / 通道 / SUNX 群聊）、
  * 子智能体（同步 / 异步 / 智能体团队成员）、智能体团队 / 板任务、后台命令、技能/命令引用的统一
  * 解析、输入框草稿 token 账本、发送期展开、编辑回填折回与双面芯片渲染。
  *
- * 持久化 / 模型协议口径（2026-12-10 用户裁定「统一使用 mdlink 协议」）：
+ * 持久化 / 模型协议口径（「统一使用 mdlink 协议」）：
  * - 全部实体（含 $/# 面板的子智能体/团队/成员/板任务）统一为语义 Markdown 链接：
  *   `[名称](kind:id)`——输入框用 ⟦  名称⟧ 短 token（14px 图标位内建在原文里，镜像零漂移），
  *   发送期展开成同一 mdlink；正文/气泡/队列同一渲染件（EntityLinkChip）。
@@ -101,7 +101,7 @@ export function encodeEntityHrefPath(raw: string): string {
     .replace(/[\s()<>]/g, (ch) => encodeURIComponent(ch));
 }
 
-/** 构造发给模型/落盘的链接目标（2026-12-09 用户裁定「路径解析匹配不稳定,统一专业协议格式」：
+/** 构造发给模型/落盘的链接目标（「路径解析匹配不稳定,统一专业协议格式」：
  *  全实体一律语义协议 `kind:id`——磁盘路径不再作链接目标,路径=文件芯片,两不打架） */
 export function formatEntityHref(ref: EntityRef): string {
   if (ref.kind === 'channel' && ref.platform !== undefined && ref.platform !== '') {
@@ -121,7 +121,7 @@ export function formatEntityMdLink(ref: EntityRef): string {
 }
 
 /**
- * 解析 Markdown 链接 href → 实体引用（2026-12-09 用户裁定「统一专业协议格式,路径解析匹配
+ * 解析 Markdown 链接 href → 实体引用（「统一专业协议格式,路径解析匹配
  * 不稳定」）：**仅显式语义协议**（session:/sunx:/channel:/group:/subagent:/bgsub:/member:/
  * team:/board:/bg:）判实体；磁盘路径一律回落普通文件芯片（日志/转录 .jsonl 都是文件），两类
  * 意图不打架。非实体链接返回 null。
@@ -171,7 +171,7 @@ export function parseEntityHref(
     };
   }
 
-  // 2) 磁盘路径一律**不**判实体（2026-12-09 用户裁定「路径就是文件,协议才是实体」——路径解析
+  // 2) 磁盘路径一律**不**判实体（「路径就是文件,协议才是实体」——路径解析
   //  匹配不稳定:agent 想展示 .jsonl 日志文件被误判成会话芯片,意图无法从路径区分）。会话/群聊/
   //  任务等引用只走上方显式语义协议(session:/sunx:/channel:/group:/subagent:/member:/team:/
   //  board:/bg:),任务日志 <dataDir>/tasks/<id>.log 与会话 .jsonl 均回落普通文件芯片(点击=文件
@@ -300,7 +300,7 @@ export function insertEntityChip(
   });
 }
 
-/** @ 面板实体行选中插入（2026-12-09 用户裁定「@ 也能显示会话,后台命令,任务」；镜像 insertRefPick 单点：
+/** @ 面板实体行选中插入（「@ 也能显示会话,后台命令,任务」；镜像 insertRefPick 单点：
  *  替换 @query 区间为 `⟦   显示名⟧ ` 短原子 token，分隔符守卫+尾随空格即终态，落账并关面板 */
 export function insertEntityPick(
   ref: EntityRef,
@@ -336,6 +336,21 @@ export function expandEntityRefs(text: string, ledger?: ReadonlyMap<string, Enti
   });
 }
 
+/** 文件链接反折叠锚(href → @文件 token;实体 href 已由 parseEntityHref 先行消费):与
+ *  expandFileRefs 展开形互逆——`./rel#L30-L35`→`rel:L30-L35`(剥 ./ 前缀,#L 行锚转 :L),
+ *  绝对路径(win 盘符/posix 根)原样,目录尾斜杠保留;非路径形(web url/bare 相对名)不折叠 */
+function fileRefTokenOfHref(href: string): string | null {
+  let core: string;
+  if (href.startsWith('./')) core = href.slice(2);
+  else if (/^[A-Za-z]:[\\/]/.test(href) || href.startsWith('/')) core = href;
+  else return null;
+  const hashM = /#(L\d+(?:-L\d+)?)$/.exec(core);
+  const lines = hashM !== null ? hashM[1] : '';
+  if (hashM !== null) core = core.slice(0, hashM.index);
+  if (core === '' || core.includes('#')) return null;
+  return `@${core}${lines !== '' ? `:${lines}` : ''}`;
+}
+
 /** 编辑回填 / 队列退回 / 粘贴反折叠：把 `[名称](.../sessions/<id>.jsonl)` 或实体协议链接折回输入框 `⟦   名称⟧` chip 并落账 */
 export function rebuildEntityTokens(
   text: string,
@@ -345,8 +360,12 @@ export function rebuildEntityTokens(
   let running = text;
   running = running.replace(/\[([^\]\n]+)\]\(([^()\s]+)\)/g, (raw, label: string, href: string) => {
     const parsed = parseEntityHref(href, { label });
-    if (parsed === null) return raw;
-    return mintEntityToken(parsed, running, ledger);
+    if (parsed !== null) return mintEntityToken(parsed, running, ledger);
+    // 文件链接反折叠(「有超链接的回到编辑光标跑到最后」):@文件引用发送期
+    // 展开([名](./相对#L..)/[名](绝对))原样滞留输入框=textarea 按原文排版而高亮层按 chip 紧凑
+    // 排版,宽度错位使光标/点击落点飞出可视文本末尾;折回 @token(锚 #L→:L,剥 ./ 前缀)与
+    // expandFileRefs 展开互逆,重发展开零漂移
+    return fileRefTokenOfHref(href) ?? raw;
   });
   return running;
 }
@@ -435,7 +454,7 @@ export function EntityChipIcon({ kind, platform }: { kind: EntityRefKind; platfo
   }
 }
 
-/** $/# 面板行 → 统一实体引用（2026-12-10 用户裁定「子智能体/团队协议与正文一致，统一 mdlink」）：
+/** $/# 面板行 → 统一实体引用（「子智能体/团队协议与正文一致，统一 mdlink」）：
  *  $=子智能体（目录）/本会话成员，#=团队（本会话/目录）/板任务。面板选择走 chips 插入单点，
  *  发送期展开 `[名称](kind:id)`，气泡/正文同一 EntityLinkChip 渲染。 */
 export function entityRefOfRefItem(item: RefItem): EntityRef {

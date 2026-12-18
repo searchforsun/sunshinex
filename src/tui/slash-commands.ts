@@ -1,18 +1,18 @@
 import { t } from '../i18n';
 
 /** 内置斜杠命令清单唯一源：TUI 分发/补全/help 与 GUI /commands 同源消费；
- *  技能已退出命令面（2026-11-04 agents-teams-catalog spec §4），命令面仅内置命令。
+ *  技能已退出命令面（agents-teams-catalog spec §4），命令面仅内置命令。
  *  App 重导出保持既有 import 路径（components/App），session 消费同一单点防双清单漂移；
  *  顺序即 Tab 循环顺序（handleSlash 分支与 /help 文案的相邻排布同源：/terminal-setup 紧随 /status，
- *  2026-10-03 批A D1 补登——实现与 /help 文案早已在场，清单缺席即三源漂移病根）。 */
+ *  实现与 /help 文案早已在场，清单缺席即三源漂移病根）。 */
 export const SLASH_COMMANDS = ['/help', '/init', '/status', '/terminal-setup', '/tasks', '/skill', '/new', '/resume', '/rewind', '/fork', '/btw', '/side', '/archive', '/unarchive', '/delete', '/compact', '/context', '/plan', '/goal', '/model', '/model-tier', '/model-effort', '/mcp', '/agents', '/teams', '/plugins', '/providers', '/add-dir', '/kb-index', '/memory', '/memory-add', '/memory-rm', '/memory-gc', '/memory-on', '/memory-off'];
 
-/** 内置命令描述（2026-09-30 纵向命令面板）：键为去斜杠命令词，值为运行期求值的本地化描述——
+/** 内置命令描述（纵向命令面板）：键为去斜杠命令词，值为运行期求值的本地化描述——
  *  t() 运行期求值防语言装配冻结（先例：approvalSelectorOptions）；文案与 slashHelp 同源口径收一行为限 */
 export function slashCommandDescriptions(): Record<string, string> {
   return {
     help: t('show available commands', '查看可用命令'),
-    init: t('analyze & write SUNSHINE.md', '分析生成/完善 SUNSHINE.md'),
+    init: t('analyze & write AGENTS.md', '分析生成/完善 AGENTS.md'),
     status: t('session & ledger summary', '会话与账本摘要'),
     'terminal-setup': t('configure terminal keys (Shift+Enter newline, Windows Terminal)', '配置终端键位（Shift+Enter 换行，Windows Terminal）'),
     tasks: t('list background tasks', '列出后台任务'),

@@ -308,6 +308,34 @@ test('转后台后 run 中止不追杀(ProcessSandbox D5 同裁定)', async () =
   assert.equal(ch.killed.length, 0, '已转后台的进程独立于 run 存活,不追杀');
 });
 
+test('insert 让路:promote pending 提前转后台(execId, backgroundedBy=insert),不杀进程', async () => {
+  const ch = new FakeChannel();
+  ch.steps.push({ hang: true });
+  const sb = new SshBackend(ch);
+  let pending = false;
+  const listeners = new Set<() => void>();
+  const gate = {
+    pending: () => pending,
+    subscribe: (fn: () => void) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+  };
+  const p = sb.exec('long task', { cwd: '/work', timeoutMs: 60_000, promote: gate });
+  await sleep(20);
+  pending = true;
+  for (const fn of [...listeners]) fn();
+  const r = await p;
+  assert.equal(r.ok, true);
+  assert.ok(r.ok);
+  assert.equal(r.value.timedOut, true);
+  assert.equal(r.value.backgroundedBy, 'insert');
+  assert.match(r.value.execId!, /^x-\d+$/);
+  assert.equal(ch.killed.length, 0, '插入转后台不得杀远端进程');
+});
+
 test('超时非转后台:execKill(SIGKILL) 收割,fail EXEC_TIMEOUT', async () => {
   const ch = new FakeChannel();
   ch.steps.push({ hang: true });

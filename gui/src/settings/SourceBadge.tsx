@@ -3,7 +3,7 @@
  * effective 归因的渲染面——键名**后置**单色 hairline chip(env/project/global 三态文案,
  * default 隐藏不占位;前置圆点已移除——键名恒左对齐,色彩区分面撤销,title=来源说明 hover
  * 提示)。类名 sx-src-{source} 供测试与样式定位。纯展示组件,零状态。
- * 2026-10-26 插件面(Task 12)扩 builtin/user 两态——插件 pane 卡头来源徽标同 chip 语言复用,
+ * 插件面(Task 12)扩 builtin/user 两态——插件 pane 卡头来源徽标同 chip 语言复用,
  * 键值域加宽为加法(既有四态消费面不受扰)。
  */
 

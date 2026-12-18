@@ -2,11 +2,12 @@ import * as path from 'path';
 import { DEFAULT_TERMINATION, GraphTemplate, softwarePipelineTemplate, TemplateTaskSpec, templateToTaskSpecs } from '../../graph/templates';
 import { LoopDeps } from '../../loop/engine';
 import { buildDeps } from '../../runtime';
-import { resolveCommandDir, flagList } from '../index';
+import { flagList } from '../../entry-shared';
+import type { CliArgs } from '../../entry-shared';
+import { resolveCommandDir } from '../dir-arg';
 import { fail, ok, Result } from '../../result';
 import type { TaskBoard } from '../../taskboard/board';
 import type { BoardTask } from '../../taskboard/model';
-import type { CliArgs } from '../index';
 
 /** 交互审批：gate 名单 → {gate: bool}；readline 注入便于测试 */
 export async function confirmApprovals(

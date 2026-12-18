@@ -1,5 +1,5 @@
 /**
- * 快捷键覆盖档(2026-11-25 调研轮):动作 id → 用户自定义键串(''=已清除,显示「无」)。
+ * 快捷键覆盖档:动作 id → 用户自定义键串(''=已清除,显示「无」)。
  * 持久与字号/主题同通路(ui-pref-sync 三登记点):localStorage 即时层(sunshinex.shortcuts,
  * 值=JSON 串)+ /app/gui-state 公共档双写(浏览器/壳跨端共用);远端权威值经
  * use-appearance-sync 注入 applyShortcutOverridesRemote 回灌。

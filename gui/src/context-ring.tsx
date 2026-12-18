@@ -78,7 +78,7 @@ function level(pct: number): 0 | 1 | 2 {
 
 export function ContextRing(props: ContextRingProps): JSX.Element {
   const { used, window: win, parts, runs, steps, tokens, cacheTokens, completionTokens, genMs, ttftMs, ttftRounds, onOpen } = props;
-  // 用量统计开关(2026-11-14 用户裁定「转圈里的具体数字只留百分比,除了第一行总的」):关=构成段
+  // 用量统计开关(「转圈里的具体数字只留百分比,除了第一行总的」):关=构成段
   // 只留百分比(去括号去具体 tokens)、轮次/步数行整行隐、缓存命中率只留百分比
   const usageOn = useUsageStats();
   const [open, setOpen] = useState(false);
@@ -165,7 +165,7 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
           onMouseLeave={hide}
         >
           {/* G14.97 三分区横线分割:上下文(构成含 token+百分比) / 轮次步数 / 缓存命中率(含具体量)。
-              2026-10-26 二轮裁定(参考图):总量一根条(占用率色阶),构成段行改彩色圆点+数值——
+              二轮裁定(参考图):总量一根条(占用率色阶),构成段行改彩色圆点+数值——
               不再每段一根条;数值括号形态;缓存命中率行同括号口径 */}
           <div className="ctx-pop-row">
             <span className="k">{t('Context', '上下文')}</span>
@@ -195,7 +195,7 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
               <span className="v">{`${runs} / ${steps}`}</span>
             </div>
           )}
-          {/* 2026-12-05 用户裁定「全局 token 速度显示在缓存命中率上面一行」:会话纯解码均速=输出
+          {/* 「全局 token 速度显示在缓存命中率上面一行」:会话纯解码均速=输出
               tokens 累计/解码窗累计(二轮裁定 TTFT 拆开:首字等待不占速度分母),一位小数;同轮次/
               步数行归用量统计开关(关=隐),任一元缺场整行隐藏。TTFT 平均值紧随其后同行区 */}
           {usageOn && fmtSpeed(completionTokens, genMs, ttftMs) !== undefined && (
@@ -210,7 +210,7 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
               <span className="v">{fmtTtftValue(ttftMs, ttftRounds)}</span>
             </div>
           )}
-          {/* 缓存命中率上方分割线恒显(2026-11-14 用户复裁定「缓存命中不是有一行线分割吗」):
+          {/* 缓存命中率上方分割线恒显(「缓存命中不是有一行线分割吗」):
               关态只隐轮次/步数行与其上分割线,缓存段保持独立分割形态 */}
           <div className="ctx-pop-sep" />
           <div className="ctx-pop-row">

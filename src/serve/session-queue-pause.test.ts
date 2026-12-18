@@ -52,6 +52,23 @@ test('clearSteer 清空全部排队（群聊 /clear）：返回条数、队列�
   }
 });
 
+test('空队列暂停态:新用户提交即解除(陈旧暂停不伏击后续排队)', async () => {
+  const model = {
+    provider: 'scripted-stale-pause',
+    chat: async () => JSON.stringify({ done: true, reply: 'ok' }),
+  } as unknown as import('../model/adapter').ModelAdapter;
+  const s = makeSession(model);
+  try {
+    s.queuePause();
+    assert.equal(s.snapshotResponse().queuePaused, true, '空队列点暂停仍进快照(状态先行)');
+    assert.deepEqual(s.submit('新一轮'), { ok: true });
+    assert.equal(s.snapshotResponse().queuePaused, false, '新提交且队列为空→陈旧暂停清除,后续排队不再突现暂停横幅');
+    await waitFor(() => s.status() === 'idle');
+  } finally {
+    await s.teardown().catch(() => undefined);
+  }
+});
+
 test('队列暂停:暂停态轮收束不自动发出(待发留存+queuePaused=true);恢复即按序续发', async () => {
   const replies = [
     JSON.stringify({ done: true, reply: '第一轮完成' }),

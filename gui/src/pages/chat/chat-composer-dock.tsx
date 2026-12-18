@@ -26,7 +26,7 @@ type QueuedRow = { seq: number; text: string; images?: string[] };
 type Mode = 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
 
 /**
- * 会话输入 dock(Chat 外提,D62 批I):统一输入卡区(2026-11-10 终端下栏改版同容器)——队列条/
+ * 会话输入 dock(Chat 外提,D62 批I):统一输入卡区(终端下栏改版同容器)——队列条/
  * 跳底钮/审批·计划·问答三态 dock/ComposerCard 装配(@文件面板·$/# 引用面板·/ 命令面板·+ 附加
  * 四链 overlays、权限/模型 pills 双 foot)。与欢迎页同一份 ComposerCard(唯一差异:无项目选择条,
  * .composer 只提供会话语境限宽贴底);输入面逻辑(键分发/守卫/展开)留宿主,本件纯装配渲染。
@@ -40,9 +40,9 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   sessionId: string;
   root: string | undefined;
   sideChat: boolean | undefined;
-  /** Sunx 编排者会话显示名(2026-11-17 文案轮):占位据此换「给 {name} 一个目标」 */
+  /** Sunx 编排者会话显示名(文案轮):占位据此换「给 {name} 一个目标」 */
   sunxName?: string;
-  /** Sunx 无计划模式闭环（2026-11-27 用户裁定）：权限菜单不列 plan */
+  /** Sunx 无计划模式闭环：权限菜单不列 plan */
   allowPlan?: boolean;
   /** 会话尚无任何条目(空会话):占位区分「首次交代目标」与「接续对话」 */
   emptyChat: boolean;
@@ -50,7 +50,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   queued: QueuedRow[];
   setQueued: Dispatch<SetStateAction<QueuedRow[]>>;
   queueFolded: boolean;
-  /** 队列暂停态（2026-11-23 用户裁定「中断同时暂停队列」）：真=首条上侧横幅（暂停说明+继续钮） */
+  /** 队列暂停态（「中断同时暂停队列」）：真=首条上侧横幅（暂停说明+继续钮） */
   queuePaused?: boolean;
   /** 横幅「继续」钮：解除暂停（daemon idle 即按序续发） */
   onResumeQueue?: () => void;
@@ -78,7 +78,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   entityRefsRef: MutableRefObject<Map<string, EntityRef>>;
   journalId?: string;
   bgCommands?: readonly EntityRef[];
-  /** 2026-12-09 @ 面板实体组（会话/后台命令/板任务,已按 query 过滤;子智能体与团队由 $/# 承载） */
+  /** @ 面板实体组（会话/后台命令/板任务,已按 query 过滤;子智能体与团队由 $/# 承载） */
   atEntityRows?: readonly AtEntityRow[];
   onPickAtEntityRow?: (row: AtEntityRow, anchor: { atFrom: number; queryLen: number }) => void;
   pendingImages: string[];
@@ -92,10 +92,10 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   running: boolean;
   seeding: boolean;
-  /** 2026-12-10 用户裁定:冷打开(attach→快照)期间输入框保持禁用 */
+  /** 冷打开(attach→快照)期间输入框保持禁用 */
   opening?: boolean;
   composerKeys: ReturnType<typeof useComposerKeys>;
-  /** 组字段回抛 setter(2026-11-25 输入粘滞轮收窄为普通 setter:Chat 侧判等闸只收值对象,
+  /** 组字段回抛 setter(输入粘滞轮收窄为普通 setter:Chat 侧判等闸只收值对象,
    *  ComposerCard 三拍回抛也只传值对象,无需 updater 形态) */
   setCompRange: (range: { start: number; end: number } | null) => void;
   refPal: RefPal | null;
@@ -124,7 +124,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   dockOpen: boolean;
   setDockOpen: Dispatch<SetStateAction<boolean>>;
   /** 终端下栏高度(px;>0=下栏在座 → composer 整体抬到下栏上方,呼吸缝 10px 留在中间)。
-   *  2026-11-18 座位壳回归:原由 CSS `.sx-main:has(> .terminal-dock)` 驱动,keep-alive 座位壳把
+   *  座位壳回归:原由 CSS `.sx-main:has(> .terminal-dock)` 驱动,keep-alive 座位壳把
    *  下栏变成孙代后计数恒假,composer 压回下栏之上(用户实测「输入框跑下面」)——改显式上传,
    *  不再依赖 DOM 层级(dom 结构改写不再能静默弄丢抬升) */
   dockLift: number;
@@ -159,7 +159,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
     onInputClick, terminalDockEnabled, dockOpen, setDockOpen, ctxInfo, refreshCtx, runCount, steps, tokens,
     cacheTokens, modelInfo, setModelInfo, send, interrupt, awaitModelSince, dockLift,
   } = props;
-  /** 输入卡占位(2026-11-17 文案轮单点):按「运行中/辅助对话/Sunx/计划模式/只读/空会话 vs 接续」
+  /** 输入卡占位(文案轮单点):按「运行中/辅助对话/Sunx/计划模式/只读/空会话 vs 接续」
    *  分档——占位=动作邀请而非说明书:运行中讲清可插话,辅助对话讲清不打断主任务,计划模式讲清
    *  先计划后执行,只读讲清不改文件 */
   const composerPlaceholder = running
@@ -194,6 +194,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
           setInput={setInput}
           setImages={setPendingImages}
           entryTexts={entryTexts}
+          editBlocked={input.trim() !== '' || pendingImages.length > 0}
         />
       )}
       {!atBottom && (
@@ -204,7 +205,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
           data-tip={t('Scroll to bottom', '回到底部')}
           onClick={() => {
             const el = chatScrollRef.current;
-            // G14.74 跳底 + 迭代校正(2026-10-27):CV 估算高一次 scrollTo 落点偏短要连点多次,追平收口
+            // G14.74 跳底 + 迭代校正:CV 估算高一次 scrollTo 落点偏短要连点多次,追平收口
             if (el !== null) chaseScrollBottom(el);
           }}
         >
@@ -256,6 +257,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
             // agents-teams P1 §3.2 $/# 引用面板同款跟随(与 @ 互斥:同一 caret 前缀不可能同时
             // 以 @词与 $/#词 收尾;@ 命中即收引用面板,反之亦然)
             const rt = refTokenAt(v, caret);
+            if (slashTokenAt(v, caret) !== null) setCmdActive(0); // 「/」查询变更重置游标(残留位防错选)
             if (m !== null) {
               setFilePal({ query: m[1] ?? '', from: caret - (m[1]?.length ?? 0) - 1 });
               // G14.2xx 查询变更即重置 active:残留箭头位在新命中集上会指向邻项(回车选中非目标)
@@ -295,7 +297,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                 active={Math.max(0, Math.min(refActive, refPanelItems.length - 1))}
                 onHover={setRefActive}
                 onPick={(item) => {
-                  // 2026-12-10 协议统一：插入 ⟦  名称⟧ 实体 chip（与气泡/正文同一 mdlink 协议、
+                  //  协议统一：插入 ⟦  名称⟧ 实体 chip（与气泡/正文同一 mdlink 协议、
                   // 14px 图标位内建在原文里=光标零漂移）；不再插 `$名称`/`#名称` 文本
                   insertEntityPick(entityRefOfRefItem(item), {
                     atFrom: refPal.from,
@@ -310,7 +312,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
               />
             ) : // G14.121 @ 文件面板(此前数据链在而渲染面缺失——@ 弹窗从未出现的根因):命中才渲染;
               // G14.211 锚点校验:@ 已被整删/程序化改写后 filePal 残留,锚位不再是 '@' 即不渲染;
-              // 2026-12-09 实体组扩展:实体命中即渲染(文件零命中也开——会话/命令/任务在列)
+              //  实体组扩展:实体命中即渲染(文件零命中也开——会话/命令/任务在列)
               filePal !== null && input[filePal.from] === '@' && ((props.atEntityRows?.length ?? 0) > 0 || filePalFiles.some((f) => fileHit(f, filePal.query))) ? (
               <FilePalette
                 items={rankFileHits(filePalFiles, filePal.query)}
@@ -336,7 +338,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                   setPillOpen(null);
                 }}
                 onInsert={(text) => {
-                  // 2026-11-05 用户裁定:+面板智能体/团队区插整 token(`$id `/`#id `)——与命令/技能
+                  //  +面板智能体/团队区插整 token(`$id `/`#id `)——与命令/技能
                   // 行同款落文本即收,不再有裸符号触发行(引用面板交给输入触发)
                   setInput((v) => (v.trim() === '' ? text : `${v.replace(/\s+$/, '')} ${text}`));
                   setPillOpen(null);
@@ -352,7 +354,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                   const tok = slashTokenAt(input, input.length);
                   const from = tok !== null ? tok.from : input.length;
                   const caret = inputRef.current?.selectionStart ?? input.length;
-                  // 2026-12-10 协议统一：命令/技能插实体 chip（命令发送后由 daemon 锚定拦截执行；
+                  //  协议统一：命令/技能插实体 chip（命令发送后由 daemon 锚定拦截执行；
                   // 技能走 skill 协议）；替换已敲 /query，光标钉 chip 右沿
                   insertEntityPick({ kind: item.kind === 'skill' ? 'skill' : 'cmd', id: item.name, label: item.name }, {
                     atFrom: from,
@@ -380,7 +382,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
             insertRefToken(rel, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: pickRelRef.current });
           }}
           onDropPaths={(paths) => {
-            // 外部拖拽(2026-11-14 资源管理器拖文件/文件夹进输入框):绝对路径归一 @短写(根下相对化),
+            // 外部拖拽(资源管理器拖文件/文件夹进输入框):绝对路径归一 @短写(根下相对化),
             // 与内部树拖入同语言(高亮可点,发送期 @ 展开解析)
             for (const { base, ledger } of dropRefsOf(paths, root)) {
               insertRefBase(base, ledger, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: pickRelRef.current });

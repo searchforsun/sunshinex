@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { WorkspaceRow } from '../connection';
-import { loadStoredMap, pathBasename, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
+import { isDefaultWorkspaceRow, loadStoredMap, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
 import { t } from '../i18n';
 import { readUsageStats } from '../usage-stats';
 import { useSessionInfoCards } from '../session-info-cards';
@@ -34,7 +34,7 @@ export function fuzzyHit(text: string, query: string): boolean {
   return true;
 }
 
-/** 列表浅等(2026-11-16 流畅轮):30s 轮询/聚焦刷新的应答对象恒为新引用——setter 直喂
+/** 列表浅等:30s 轮询/聚焦刷新的应答对象恒为新引用——setter 直喂
  *  即每 30s 换掉 rows/recents 身份,ProjectMenu 及 memo 分区全量重渲。此比较逐项浅等
  *  (同键集+基本值相等),内容未变则 setter 保旧引用=零重渲。O(n·k) 每 30s 一趟,可忽略 */
 export function listShallowEqual<T extends object>(a: readonly T[] | null, b: readonly T[]): boolean {
@@ -75,10 +75,10 @@ export function isSeenHydrated(conn: object): boolean {
   return hydratedSeenConns.has(conn);
 }
 
-/** 已读戳单点(2026-10-23 落底层):localStorage 即时 + /app/seen 服务端双写(断链/旧 daemon 静默)。
+/** 已读戳单点(落底层):localStorage 即时 + /app/seen 服务端双写(断链/旧 daemon 静默)。
  *  返回落库 promise——联动上抛须待其落定,否则侧栏重拉读到旧档(竞态同 pin)。
  *  conn 取结构性子集(测试桩/旧连接缺 saveAppSeen 即跳过远端,探活口径同 sessionTasks) */
-/** 显式标记未读抑制旗(2026-11-07 用户实测「标记未读蓝点不亮」):顶栏 markUnread 落旗,
+/** 显式标记未读抑制旗(「标记未读蓝点不亮」):顶栏 markUnread 落旗,
  *  压已读三面(打开面 stamp effects/侧栏自动已读)见旗即跳——蓝点亮到用户再次进入该会话
  *  (openSession 清旗)为止;localStorage 直写保证跨组件同拍可见 */
 const AUTO_SEEN_SUPPRESS_KEY = 'sunshinex.autoseen-suppress';
@@ -147,10 +147,10 @@ export const RECENT_VISIBLE_STEP = 10;
  *  本地时区单点——项目组行原 UTC 切片分叉已收编) */
 export function sessionMetaLine(r: { runs?: number; steps?: number; createdAt?: string }, branch?: string): string {
   // G14.106 会话行 tooltip 收敛两行:会话名称(调用方拼)+「N 轮 M 步 · 创建于 时间」;
-  // 2026-10-24 用户裁定:前插分支信息(如 dev1,有则显)
+  // 前插分支信息(如 dev1,有则显)
   const parts: string[] = [];
   if (branch) parts.push(branch);
-  // 用量统计开关(2026-11-14):关=tooltip 不带轮次步数段(时刻保留)
+  // 用量统计开关:关=tooltip 不带轮次步数段(时刻保留)
   const usageOn = readUsageStats();
   if (usageOn && r.runs !== undefined) parts.push(t(`${r.runs} run${r.runs === 1 ? '' : 's'}`, `${r.runs} 轮`));
   if (usageOn && r.steps !== undefined) parts.push(t(`${r.steps} step${r.steps === 1 ? '' : 's'}`, `${r.steps} 步`));
@@ -167,7 +167,7 @@ function ArchiveConfirmButton(props: {
   readonly onArm: () => void;
   readonly onConfirm: () => void;
 }): JSX.Element {
-  // 二次确认统一形态(2026-11-09 用户裁定):同图标原地红底 18px 盒(白 14px 图形),hover tip=确认归档
+  // 二次确认统一形态:同图标原地红底 18px 盒(白 14px 图形),hover tip=确认归档
   return props.active ? (
     <button
       type="button"
@@ -197,12 +197,12 @@ function ArchiveConfirmButton(props: {
   );
 }
 
-/** 会话行悬浮卡数据(2026-10-26 用户裁定四段制):完整会话名/分支/轮次步数/建档时刻;
- *  2026-10-27 增补:rootPath=所属项目根路径(名下细分割线后换行展示);
- *  2026-11-22 用户裁定:chatId=平台聊天会话标识(飞书 oc_ 等)——在场时替代根路径行
+/** 会话行悬浮卡数据(四段制):完整会话名/分支/轮次步数/建档时刻;
+ *  rootPath=所属项目根路径(名下细分割线后换行展示);
+ *  chatId=平台聊天会话标识(飞书 oc_ 等)——在场时替代根路径行
  *  (聊天图标+id+复制钮,「hover 显示飞书会话 id,可复制」);
- *  2026-11-24 用户裁定:chatTitle=聊天名称(单聊=聊天人名称,群聊=群聊名称);
- *  2026-12-07 用户裁定:卡内聊天行退役(「hover 不要显示聊天名」——聊天名已在侧栏通道行副段),
+ *  chatTitle=聊天名称(单聊=聊天人名称,群聊=群聊名称);
+ *  卡内聊天行退役(「hover 不要显示聊天名」——聊天名已在侧栏通道行副段),
  *  chatTitle 仅随档透传保留(数据面不动),chatId 仍参与根路径复制钮文案分叉 */
 interface SessionRowInfo {
   readonly branch?: string;
@@ -212,21 +212,21 @@ interface SessionRowInfo {
   readonly rootPath?: string;
   readonly chatId?: string;
   readonly chatTitle?: string;
-  /** SUNX 所属群组名（2026-11-28 五轮裁定「sunx hover 信息增加群组信息,群组图标+名称」） */
+  /** SUNX 所属群组名（「sunx hover 信息增加群组信息,群组图标+名称」） */
   readonly group?: string;
   /** remote 行主机显示名(remote-workspace-ssh Task 14):仅项目组行可携(WorkspaceRow.hostName
    *  透传);Sunx/最近行无主机档案,经 root 谓词给「远程工作区」通用标 */
   readonly hostName?: string;
-  /** remote 行设备地址(公共项目组件 C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」;
-   *  2026-12-07 追加「设备/地址分两行」):档案 host 串(user@hostname/ip),ProjectMenu 按
+  /** remote 行设备地址(公共项目组件 C3,「会话 hover 加所属设备信息 ip 用户」;
+   *  追加「设备/地址分两行」):档案 host 串(user@hostname/ip),ProjectMenu 按
    *  remoteHosts join 合成透传;缺席=无地址行 */
   readonly deviceAddr?: string;
-  /** remote 行连接状态(2026-12-07 用户裁定「hover 信息也显示连接状态」):池观测投影
+  /** remote 行连接状态(「hover 信息也显示连接状态」):池观测投影
    *  (ready/idle/connecting/error),ProjectMenu 按 remoteHosts join 合成透传;缺席=无状态标 */
   readonly deviceState?: 'ready' | 'idle' | 'connecting' | 'error';
 }
 
-/** 会话行悬浮卡(2026-10-26 用户裁定,文本 data-tip 退役):固定宽 280,仅应用宽度不够时收缩
+/** 会话行悬浮卡(文本 data-tip 退役):固定宽 280,仅应用宽度不够时收缩
  *  (min 160);四段信息——①会话名占一到多行(换行不省略)②分支图标+分支名③图标+轮次·步数
  *  ④时钟图标+建档时刻,②③④各占一行,宽度不够尾部省略。fixed 定位贴侧栏右缘,行垂直居中;
  *  视觉测量写入本地样式按 D50 契约 /zoomScale() 归一 */
@@ -235,17 +235,17 @@ function SessionHoverCard(props: {
   readonly info: SessionRowInfo;
   /** 锚点视觉坐标(summary 中心)与侧栏右缘(视觉 px) */
   readonly anchor: { top: number; height: number; menuRight: number };
-  /** 卡上悬停桥(2026-11-11 用户实测「鼠标无法停留」):行 span leave 只延时收卡,卡内 enter
+  /** 卡上悬停桥(「鼠标无法停留」):行 span leave 只延时收卡,卡内 enter
    *  取消收卡、卡 leave 即收——行与卡之间 4px 缝隙不再打断悬停 */
   readonly onCardEnter: () => void;
   readonly onCardLeave: () => void;
 }): JSX.Element {
   const z = zoomScale();
-  // 低应用宽度不越视口:余量不足时收缩,下限 120(2026-10-27 用户裁定「不要超出视口」)
+  // 低应用宽度不越视口:余量不足时收缩,下限 120(「不要超出视口」)
   const avail = (window.innerWidth - props.anchor.menuRight - 12) / z;
   const width = Math.max(120, Math.min(280, avail));
   const { branch, runs, steps, createdAt, rootPath, chatId, chatTitle, group, hostName, deviceAddr, deviceState } = props.info;
-  // 远程 root 面(Task 14;2026-12-07 云图标):root 谓词判定(禁手拼 startsWith)——远程行卡=Cloud 图标+主机行
+  // 远程 root 面(Task 14;云图标):root 谓词判定(禁手拼 startsWith)——远程行卡=Cloud 图标+主机行
   // (主机名缺=「远程工作区」通用标,Sunx/最近行同权);路径剥壳显示远端绝对路径,复制仍 URI 原样
   const remote = rootPath !== undefined && rootPath !== '' && isRemoteRoot(rootPath);
   let remotePath = rootPath;
@@ -257,13 +257,13 @@ function SessionHoverCard(props: {
     }
   }
   const hostLabel = hostName !== undefined && hostName !== '' ? hostName : t('Remote workspace', '远程工作区');
-  // 设备归属行(C3,2026-12-06 用户裁定「会话 hover 加所属设备信息 ip 用户」;2026-12-07 云图标):Cloud+主机名·用户@IP
+  // 设备归属行(C3,「会话 hover 加所属设备信息 ip 用户」;云图标):Cloud+主机名·用户@IP
   // (地址=档案 host 串,缺席只显主机名);路径行回归纯路径(主机归属不再拼进路径行,免重复)
-  // 聊天名行(2026-12-08 用户裁定「群组名称应该是群组的图标加上名称,单独一行,不是后面副标题
+  // 聊天名行(「群组名称应该是群组的图标加上名称,单独一行,不是后面副标题
   // 显示」:头行副段混排退役,聊天/群名=MessagesSquare 图标+名称独立行,旧形态回归;侧栏行副段
   // 不受影响);chatId 仍参与根路径复制钮文案分叉
   const chatName = chatTitle !== undefined && chatTitle !== '' ? chatTitle : chatId;
-  // 用量统计开关(2026-11-14):关=悬停卡隐轮次步数行
+  // 用量统计开关:关=悬停卡隐轮次步数行
   const usageOn = readUsageStats();
   const stats: string[] = [];
   if (usageOn && runs !== undefined) stats.push(t(`${runs} run${runs === 1 ? '' : 's'}`, `${runs} 轮`));
@@ -279,9 +279,7 @@ function SessionHoverCard(props: {
         {props.label}
         <CardCopy text={props.label} label={t('Copy session name', '复制会话名')} />
       </div>
-      {/* 会话卡行结构裁定集(2026-10-27 分割线+根路径 / 11-10 行右端复制钮 / 11-11 文件夹图标 /
-          11-22 通道行 chatId+工作区两行并存 / 12-08 聊天·群名独立行);chatId 保留为复制钮文案分叉 */}
-      {/* SUNX 所属群组行（2026-11-28 五轮裁定「hover 信息增加群组信息,群组图标+名称」）：
+      {/* SUNX 所属群组行（「hover 信息增加群组信息,群组图标+名称」）：
           群组图标+群名,紧随会话名,通道行/普通行不传不显 */}
       {group !== undefined && group !== '' && (
         <>
@@ -305,13 +303,13 @@ function SessionHoverCard(props: {
           </div>
         </>
       )}
-      {/* 远程两行+状态标(2026-12-07 用户裁定):①设备行=Cloud+设备名,右贴统一状态标
+      {/* 远程两行+状态标:①设备行=Cloud+设备名,右贴统一状态标
           (RemoteStatusBadge:状态图标+文字,与设置卡/设备下拉同款);②地址行=Server 图标+
           档案地址串(user@ip)——「三个同样图标换一下:文件行文件图标,设备行云,地址行 Server」。
           路径行回 Folder(文件还是文件图标) */}
       {remote && (
         <>
-          {/* 分割线(2026-12-08 用户裁定「第一个也加上一个分割线」:头行下首行(设备行)与其余
+          {/* 分割线(「第一个也加上一个分割线」:头行下首行(设备行)与其余
               行同形,群组/聊天/路径行都带分隔,设备行不例外) */}
           <div className="sx-sess-card-divider" role="separator" />
           <div className="sx-sess-card-row">
@@ -358,7 +356,7 @@ function SessionHoverCard(props: {
       )}
     </div>
   );
-  // 卡挂 body 层(2026-12-07 用户实测「hover 信息应该在最上面」——卡被 composer 盖住):
+  // 卡挂 body 层(「hover 信息应该在最上面」——卡被 composer 盖住):
   // fixed z150 只在根层叠上下文里恒顶;挂行 li 内时被菜单链层叠上下文压进主区之下
   // (ref-chip-preview「挂 body 层避 chat-dock transform 包含块劫持」同族先例)
   return createPortal(card, document.body);
@@ -367,20 +365,20 @@ function SessionHoverCard(props: {
 /** 会话行（项目组行/最近会话行两组共用，D41 G6b 收敛；DOM 以 RECENTS 形为准）：置顶钮（pin 未传
  *  =不渲染）+运行/未读状态点+标题（悬浮卡贴标题）+相对时间+归档确认 morph。open 已在
  *  调用方闭包好各自寻址形（组行 3 参/recents 2 参）与 root 缺省守卫。
- *  行布局与最近会话完全同款；编辑 Sunx 唯一入口=顶栏 ⋯ 菜单（2026-11-15 用户裁定） */
+ *  行布局与最近会话完全同款；编辑 Sunx 唯一入口=顶栏 ⋯ 菜单 */
 export function SessionRow(props: {
   readonly rowId: string;
   readonly label: string;
-  /** 行副段(2026-12-07 用户裁定「全局 · 分隔改一主一副」:通道行=会话名主+聊天名副;缺省=单段)。
+  /** 行副段(「全局 · 分隔改一主一副」:通道行=会话名主+聊天名副;缺省=单段)。
    *  只上行显形——悬浮卡头行只显主段(label),聊天名不再重复入卡(同日「hover 不要显示聊天名」) */
   readonly labelSub?: string;
   readonly info: SessionRowInfo;
   readonly updatedAt: number;
   readonly active: boolean;
   readonly running: boolean;
-  /** 会话待确认(2026-10-31 主菜单「?」图标):运行中遇 ask/approval 挂起,转圈换 ? 图标 */
+  /** 会话待确认(主菜单「?」图标):运行中遇 ask/approval 挂起,转圈换 ? 图标 */
   readonly awaiting?: boolean;
-  /** 定时任务执行会话(2026-11-21):相对时间左侧挂钟面图标,与定时任务入口同件 */
+  /** 定时任务执行会话:相对时间左侧挂钟面图标,与定时任务入口同件 */
   readonly scheduled?: boolean;
   readonly unseen: boolean;
   readonly busy: boolean;
@@ -389,7 +387,7 @@ export function SessionRow(props: {
   readonly confirmId: string;
   readonly onArm: () => void;
   readonly onConfirm: () => void;
-  /** 2026-12-09 左侧菜单拖拽入输入框载荷（传值即 draggable，携带 text/sunshinex-entity） */
+  /** 左侧菜单拖拽入输入框载荷（传值即 draggable，携带 text/sunshinex-entity） */
   readonly dragEntity?: EntityRef;
 }): JSX.Element {
   const dot =
@@ -402,13 +400,13 @@ export function SessionRow(props: {
     ) : props.running ? (
       <span className="sx-session-dot running" />
     ) : props.unseen && !props.active ? (
-      // 当前打开的会话恒已读(2026-10-31 用户裁定「处于当前会话,到自动已读」):active 行不亮
+      // 当前打开的会话恒已读(「处于当前会话,到自动已读」):active 行不亮
       // 蓝点——后台 markSeen effect 异步补戳,渲染层此守卫兜即时态(新活动帧落到补戳间隙不闪点)
       <span className="sx-session-dot unseen" />
     ) : null;
-  // 悬浮卡显隐(2026-10-26 四段卡替代文本 tip):enter 锚 summary 量位,leave/行点击即收;
-  // 2026-11-11 用户实测「鼠标无法停留」:行 leave 改 140ms 延时收,卡 enter 取消、卡 leave 即收
-  /** 会话信息卡显隐(2026-11-17 用户裁定:普通态不显示,开发者模式缺省开) */
+  // 悬浮卡显隐(四段卡替代文本 tip):enter 锚 summary 量位,leave/行点击即收;
+  // 「鼠标无法停留」:行 leave 改 140ms 延时收,卡 enter 取消、卡 leave 即收
+  /** 会话信息卡显隐(普通态不显示,开发者模式缺省开) */
   const infoCards = useSessionInfoCards();
   const [hover, setHover] = useState<{ top: number; height: number; menuRight: number } | null>(null);
   const hoverTimer = useRef<number | undefined>(undefined);
@@ -467,7 +465,7 @@ export function SessionRow(props: {
       <span className="session-summary" data-id={props.rowId}
         onMouseEnter={(e) => {
           if (isTouchMode()) return; // 触摸模式点击会话行即打开会话，不再弹悬浮卡避免与跳转/收抽屉冲突
-          // 浮窗抽屉在座不弹信息卡（2026-12-02 用户裁定「抽屉浮窗下,不再展示侧栏 hover 信息」）：
+          // 浮窗抽屉在座不弹信息卡（「抽屉浮窗下,不再展示侧栏 hover 信息」）：
           // 抽屉是临时悬浮层,卡(fixed z150)会越出抽屉右缘压住主区
           if (e.currentTarget.closest('.sx-shell.sx-menu-float') !== null) return;
           const r = e.currentTarget.getBoundingClientRect();
@@ -476,9 +474,13 @@ export function SessionRow(props: {
         }}
         onMouseLeave={hoverDelayClose}
       >
-        {props.label}
-        {/* 行副段(一主一副;two-part-sub=12px 暗色,与 pill 副段/项目行 proj-own 同语言) */}
-        {props.labelSub !== undefined && props.labelSub !== '' && <span className="two-part-sub">{props.labelSub}</span>}
+        {/* 悬停滚动走内层 transform(2026-12-18 用户实测「hover 左右抖动、变卡」):text-indent 是布局属性
+            每帧触发行内重排,列表长时卡顿抖帧;内层块位移走合成器,父层 overflow 裁剪不变 */}
+        <span className="session-summary-inner">
+          {props.label}
+          {/* 行副段(一主一副;two-part-sub=12px 暗色,与 pill 副段/项目行 proj-own 同语言) */}
+          {props.labelSub !== undefined && props.labelSub !== '' && <span className="two-part-sub">{props.labelSub}</span>}
+        </span>
       </span>
       {infoCards && hover !== null && (
         <SessionHoverCard
@@ -511,21 +513,21 @@ export function SessionRow(props: {
 
 /** 工作区显示名:别名(Task A 透出 WorkspaceRow.name;公共项目组件 C2 侧栏组头「重命名」的
  *  上屏面——改名落档后组头即时同名)优先,无别名回真实项目目录名(basename),路径 slug 仅兜底
- *  (2026-10-08 可读性裁定:路径 slug「D-project-bi-mammoth-internal-410e80d4」换行破碎不可读
+   *  (可读性:路径 slug「D-project-bi-mammoth-internal-410e80d4」换行破碎不可读
  *  ——目录名才是用户心智的项目名) */
 /** default 锚点唯一化(G14.10):临时锚 <tmp>/sunshinex-default 在场时,旧仓库内 default
  *  工作区行隐藏(目录与历史会话保留,RECENTS/搜索仍可达)——两个「default」行只示其一 */
 export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
   // G14.34:默认锚点工作区(sunshinex-default,非项目会话的落点)不再入 PROJECTS 列表——
   // 其会话仍经 RECENTS 可达(attach 只需 root/slug,与工作区行在场与否无关)
-  // 2026-12-08 用户裁定③「创建项目不要自动在项目分组下创建,只有真正发送第一个会话时才创建」
+  // 「创建项目不要自动在项目分组下创建,只有真正发送第一个会话时才创建」
   // +「移除项目不影响项目选择下拉框(下拉照常可见)」:项目组=会话>0 且未移除(hidden)——
   // 0 会话残渣/已移除行由本渲染层滤除(/workspaces 行照出,下拉不受影响)
   return rows.filter((r) => {
     if (r.hidden === true) return false;
     if (r.sessionCount === 0) return false;
     if (r.root === undefined) return true;
-    if (pathBasename(r.root) === 'sunshinex-default') return false; // G14.34:默认锚点不入 PROJECTS(会话走 RECENTS)
+    if (isDefaultWorkspaceRow(r)) return false; // G14.34:默认锚点不入 PROJECTS(会话走 RECENTS);2026-12-18 单点 isDefaultWorkspaceRow(daemon isDefault 字段优先)
     return true;
   });
 }
@@ -535,14 +537,11 @@ export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
  *  (daemon createSession 同规则解析)。新建 Sunx 弹窗缺省工作目录锚消费(sunx P1 Task 6) */
 export function defaultWorkspaceAnchor(rows: WorkspaceRow[] | null): string {
   const usable = (rows ?? []).filter((r) => r.root !== undefined && r.root !== '');
-  const isDefaultNm = (nm: string): boolean => nm === 'default' || nm.startsWith('sunshinex-default');
-  const anchor =
-    usable.find((r) => r.root !== undefined && pathBasename(r.root) === 'sunshinex-default') ??
-    usable.find((r) => isDefaultNm(pathBasename(r.root ?? r.slug)));
+  const anchor = usable.find(isDefaultWorkspaceRow);
   return anchor?.root ?? 'default';
 }
 
-/** 行内「确认」morph 点外部取消(2026-10-21 用户裁定:归档/删除二次确认,点击其他地方即取消):
+/** 行内「确认」morph 点外部取消(归档/删除二次确认,点击其他地方即取消):
  *  confirmId 非空时挂 document mousedown——点击落在确认行(data-row-id=confirmId)外即清;
    mousedown 先于 click,点他行「归档/删除」时先取消旧再入列新,时序自洽。三面共用
    (归档层删除/项目组行归档/最近会话行归档) */
@@ -565,11 +564,11 @@ export function rowRunning(active: boolean, activeSessionId: string, runningIds:
   return active ? runningIds.has(activeSessionId) : liveSessionId !== undefined && liveSessionId !== activeSessionId;
 }
 
-/** 组头排序弹层 zIndex 单点（D75 收敛,2026-11-16：两处直写魔数退役）——遮罩在下、弹层在上 */
+/** 组头排序弹层 zIndex 单点（D75 收敛：两处直写魔数退役）——遮罩在下、弹层在上 */
 const SORT_OVERLAY_Z = 44;
 const SORT_POP_Z = 45;
 
-/** 组头排序钮+radio 弹层共用件（D75 收敛,2026-11-16：sunx 二选与 projects 三选近逐字双写
+/** 组头排序钮+radio 弹层共用件（D75 收敛：sunx 二选与 projects 三选近逐字双写
  *  收编单点）——遮罩点击即收（不挡弹层自身,z 序在弹层之下）、选中项 Check 徽标、选项面经
  *  items 注入（label 为已 t() 化文案）。buttonMouseDown=sunx 组头同款 mousedown 截断（projects
  *  头无此语义不传） */
@@ -603,7 +602,7 @@ export function SortPop<M extends string>({ open, ariaLabel, buttonLabel, items,
         type="button"
         className="sx-iconbtn"
         aria-label={buttonLabel}
-        // 2026-11-20 用户实测「排序不是 i18n」:buttonLabel 是英文测试钩子(aria 定位用),
+        // 「排序不是 i18n」:buttonLabel 是英文测试钩子(aria 定位用),
         // 人类可见提示取 ariaLabel(调用点传 t('Sort Sunx','Sunx 排序') 之类)——两者职责分离
         data-tip={ariaLabel}
         onMouseDown={buttonMouseDown}

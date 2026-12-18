@@ -47,6 +47,23 @@ describe('AgentTranscriptTab 对标主对话', () => {
     expect(container.querySelector('.entry-tool')).not.toBeNull();
   });
 
+  it('任务气泡里的实体 mdlink([x](skill:x)) 渲染为芯片而非裸 markdown(2026-12-17 用户实测)', () => {
+    const { container } = render(
+      <AgentTranscriptTab
+        conn={connStub}
+        sessionId="s1"
+        activities={runningActivities().an}
+        board={boardStub}
+        task="[middleware-xalert](skill:middleware-xalert) 分析这个缺陷"
+      />,
+    );
+    const chip = container.querySelector<HTMLElement>('.child-user-text .entity-link');
+    expect(chip).not.toBeNull();
+    expect(chip!.getAttribute('data-entity-kind')).toBe('skill');
+    expect(chip!.getAttribute('data-entity-id')).toBe('middleware-xalert');
+    expect(container.querySelector('.child-user-text')!.textContent).not.toContain('](skill:');
+  });
+
   it('read 工具行整行点击 → onOpenFile(主对话同款文件跳转)', () => {
     const onOpenFile = vi.fn();
     const { container } = render(
@@ -139,19 +156,15 @@ describe('AgentTranscriptTab 对标主对话', () => {
     expect(onOpenAgent).toHaveBeenCalledWith('w1', 'w1');
   });
 
-  it('inbox drain 的 messageLine 步单独成气泡;leader 来源名点击=定位主对话(不打开页签),旧档 lead 显示归一', () => {
-    const s = applyAgentEvent({}, sub('step', 'w2', '', { messageLine: 'lead: 去跑测试', from: 'leader', to: 'w2', text: '去跑测试', messageId: 'm9', teamId: 'team-a' }));
-    const sLegacy = applyAgentEvent({}, sub('step', 'w2', '', { messageLine: 'lead: 旧档消息', from: 'lead', to: 'w2', text: '旧档消息', messageId: 'm8', teamId: 'team-a' }));
+  it('inbox drain 的 messageLine 步单独成气泡;leader 来源名点击=定位主对话(不打开页签)', () => {
+    const s = applyAgentEvent({}, sub('step', 'w2', '', { messageLine: 'leader: 去跑测试', from: 'leader', to: 'w2', text: '去跑测试', messageId: 'm9', teamId: 'team-a' }));
     const onOpenAgent = vi.fn();
     const onOpenLeader = vi.fn();
     const { container } = render(
-      <>
-        <AgentTranscriptTab conn={connStub} sessionId="s1" activities={s.w2} board={boardStub} onOpenAgent={onOpenAgent} onOpenLeader={onOpenLeader} />
-        <AgentTranscriptTab conn={connStub} sessionId="s1" activities={sLegacy.w2} board={boardStub} onOpenAgent={onOpenAgent} onOpenLeader={onOpenLeader} />
-      </>,
+      <AgentTranscriptTab conn={connStub} sessionId="s1" activities={s.w2} board={boardStub} onOpenAgent={onOpenAgent} onOpenLeader={onOpenLeader} />,
     );
     const froms = [...container.querySelectorAll('.agent-msg-from')];
-    expect(froms.map((f) => f.textContent)).toEqual(['leader', 'leader']); // 旧档 lead 显示归一
+    expect(froms.map((f) => f.textContent)).toEqual(['leader']);
     fireEvent.click(froms[0]!);
     expect(onOpenLeader).toHaveBeenCalledWith({ member: 'w2', text: '去跑测试', dir: 'fromLeader' }); // member=转录页主名(activities.label)
     expect(onOpenAgent).not.toHaveBeenCalled();

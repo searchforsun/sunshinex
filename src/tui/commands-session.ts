@@ -23,7 +23,7 @@ import { emptyBoard } from '../taskboard/model';
 export async function resumeFlow(ctrl: SessionController): Promise<void> {
   const dataDir = resolveDataDir(ctrl.root);
   // /resume 候选排除当前在飞会话（事件级落盘：命令输入自身即时建档，不排除会把本次命令的自建档选为最新恢复目标）
-  // + 滤除归档会话（2026-10-21 归档 spec §2：与主列表同口径——归档面只有 GUI 归档页，/resume 不再回捞）
+  // + 滤除归档会话（归档 spec §2：与主列表同口径——归档面只有 GUI 归档页，/resume 不再回捞）
   const currentId = ctrl.journal?.currentId;
   const sessions = listSessions(dataDir).filter((s) => s.id !== currentId && s.archived !== true);
   if (sessions.length === 0) {
@@ -50,7 +50,7 @@ export async function resumeFlow(ctrl: SessionController): Promise<void> {
     await restoreOrFork(ctrl, pick);
     return;
   }
-  // ≤8 档全量直出（2026-09-30 翻页口径统一：滑窗自动翻页由渲染层承载，More…/Back… 循环退役）
+  // ≤8 档全量直出（翻页口径统一：滑窗自动翻页由渲染层承载，More…/Back… 循环退役）
   const answer = await ctrl.askUser({
     question: t('Resume which session?', '恢复哪个会话？'),
     options: sessions.map((s) => ({ label: s.id, description: (s.title ?? s.firstUser) ? (s.title ?? s.firstUser)!.slice(0, 60) : t('(no user input)', '（无用户输入）') })),
@@ -68,7 +68,7 @@ export async function resumeFlow(ctrl: SessionController): Promise<void> {
   await restoreOrFork(ctrl, pick);
 }
 
-/** /unarchive（2026-10-21 D40 裁决：TUI 撤销归档通道）：已归档会话选择卡（archivedAt 降序，
+/** /unarchive（D40：TUI 撤销归档通道）：已归档会话选择卡（archivedAt 降序，
  *  输入即筛选）→ 选中即撤销归档——只翻 meta 标记不切会话，回执提示 /resume 可找回。
  *  与 GUI 归档页撤销钮同原语（markSessionArchived false）；当前会话在归档中亦入卡。 */
 export async function unarchiveFlow(ctrl: SessionController): Promise<void> {
@@ -99,7 +99,7 @@ export async function unarchiveFlow(ctrl: SessionController): Promise<void> {
 }
 
 /** --continue（规格 D1/D3）：续接最近会话（listSessions mtime 降序首项，对标 CC -c）；无档提示后按新会话继续（不静默吞）。
- *  归档会话滤除（2026-10-21 spec §2：与 /resume 主列表同口径——首项在归档面时跳过取下一非归档档） */
+ *  归档会话滤除（spec §2：与 /resume 主列表同口径——首项在归档面时跳过取下一非归档档） */
 export function resumeLatest(ctrl: SessionController): void {
   const dataDir = resolveDataDir(ctrl.root);
   const meta = listSessions(dataDir).filter((s) => s.archived !== true)[0];
@@ -121,7 +121,7 @@ export function entriesToChatItems(entries: readonly KernelEntry[], mdWidth: () 
     const seq = items.length + 1;
     if (e.kind === 'user') {
       // user 裸文直读(v3 写面单形态,P11-T2 零读侧归一——旧 `> ` 剥前缀随 v2 退役);
-      // images 随行透传(2026-10-26 图片功能),渲染面显 [Image N] 占位标记
+      // images 随行透传(图片功能),渲染面显 [Image N] 占位标记
       items.push({ role: 'user', text: e.md, ts: e.ts, seq, ...(e.images !== undefined && e.images.length > 0 ? { images: e.images } : {}) });
       continue;
     }
@@ -173,10 +173,10 @@ function restoreFromSession(ctrl: SessionController, meta: SessionMeta): void {
   const messages = entriesToChatItems(entries, () => ctrl.mdWidth(), ctrl.runtime.toolDisplay);
   // 三面还原（直注入不经 pushMsg/订阅——零重复入志、零前缀击穿）：链/压缩归 ContextManager；消息/待办/档位归控制器；UI 现场暂存供 entry 播种
   ctrl.runtime.harness.context.restoreSession({ chain: replay.chain, chainFrom: replay.chainFrom, compacted: replay.compacted });
-  // 环境事实行对齐（2026-11-23 路线一，/resume 与 /rewind 共用本函数）：分档/回退后的链 vs 当前活动根
+  // 环境事实行对齐（/resume 与 /rewind 共用本函数）：分档/回退后的链 vs 当前活动根
   // （worktree 翻转行被锚点截掉/跨会话恢复携带他档翻转行）失配即尾追修正——重建上下文不带入错位
   ensureEnvWorkdirFact(ctrl.runtime.harness.context, ctrl.runtime.harness.context.root, ctrl.runtime.harness.safety.activeRoot);
-  // 快照回种（2026-10-31 spec §4）：落档快照直注入（不重读磁盘,离场变更留首条提交追尾）;旧档无行/坏包
+  // 快照回种（spec §4）：落档快照直注入（不重读磁盘,离场变更留首条提交追尾）;旧档无行/坏包
   // 视同不存在——保持 restoreSession 的磁盘现读,并在 attach 后补出生写（快照冻结起点随恢复重建）
   const snapOk = replay.snapshot !== undefined && ctrl.runtime.harness.context.restoreSnapshot(replay.snapshot);
   ctrl.msgSeq = messages.length;
@@ -212,7 +212,7 @@ function restoreFromSession(ctrl: SessionController, meta: SessionMeta): void {
   ctrl.ensureJournal().attach(meta.id);
   ctrl.bindSessionStores();
   ctrl.state = { ...ctrl.state, board: ctrl.runtime.harness.taskboard.snapshot() };
-  // 崩溃档兜底回灌（2026-10-30 spec §2）：seg 面有而链没有的在飞窗口归约成链行 appendChain——
+  // 崩溃档兜底回灌（spec §2）：seg 面有而链没有的在飞窗口归约成链行 appendChain——
   // 走单点故压缩/面板/后续 seed 自动一致；attach 之后执行,回灌行经订阅落 journal chain 行（恢复
   // 即持久化）。正常档窗口恒空、零开销;回灌失败不阻塞 resume——恢复永远可用,只是兜底少一条
   try {
@@ -221,7 +221,7 @@ function restoreFromSession(ctrl: SessionController, meta: SessionMeta): void {
   } catch {
     /* 兜底尽力而为:残缺档不阻塞恢复 */
   }
-  // 快照出生写回退（2026-10-31 spec §4）：旧档无 ctx-snap 行或坏包被拒——磁盘现读即出生写,档尾补新行
+  // 快照出生写回退（spec §4）：旧档无 ctx-snap 行或坏包被拒——磁盘现读即出生写,档尾补新行
   // （必须在 attach 之后——journal 有 id 才落行;置末序与 serve 对等:attach → 崩溃回灌 → 出生写）
   if (!snapOk) ctrl.persistSnapshotRow();
   // 模型配置漂移告警（状态注入后上屏，防被 replay.messages 吞掉）
@@ -312,8 +312,8 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
   }
   // 切点单点（D82 批A 与 daemon 对齐，原裸 anchor.line-1 为两处漂移载体）：rewind=rewindCutOfTurn
   // （retractDanglingUser 回撤紧贴切点的悬挂 user 段行——GUI seg 档 user 行先于其 task 链行,裸切
-  // 留悬挂 user 行）;fork=forkIncludeCut（2026-11-04 用户裁定「点哪轮 fork 其上全部」=含点击轮整轮,
-  // 旧切点在点击轮锚点前=点击轮内容不进子档+下轮 user 段行悬挂）。rewind 血缘随 daemon 同款
+  // 留悬挂 user 行）;fork=forkIncludeCut（「点哪轮 fork 其上全部」=含点击轮整轮——切点若在
+  // 点击轮锚点前,点击轮内容不进子档+下轮 user 段行悬挂）。rewind 血缘随 daemon 同款
   // inheritLineage（GUI 回退=同一会话延续,列表不出「↳ rewind from」）
   const turn = anchors.indexOf(anchor) + 1;
   let cutLine: number;

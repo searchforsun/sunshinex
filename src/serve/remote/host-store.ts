@@ -1,5 +1,5 @@
 /**
- * 远程主机档案存储(spec 2026-11-24 远程工作区 SSH §4):host 档案(id/name/host/port/auth/
+ * 远程主机档案存储(远程工作区 SSH 规格 §4):host 档案(id/name/host/port/auth/
  * keyPath/keyPassphrase/password/enabled + hostKeyFingerprint)持久化单点——load 带 ENOENT
  * 容忍 + 坏档 quarantine + persist tmp+rename 原子写,骨架与 channels/store.ts 同款(先读它
  * 对齐习惯),仅数据形状换为 {version:1, hosts: RemoteHost[]}。
@@ -37,7 +37,7 @@ export interface RemoteHost {
   os?: string;
 }
 
-export interface HostStoreFile {
+interface HostStoreFile {
   version: 1;
   hosts: RemoteHost[];
 }
@@ -47,8 +47,8 @@ export function remoteHostsFile(): string {
   return path.join(userConfigDir(), 'remote-hosts.json');
 }
 
-/** 新档案 id(2026-12-08 用户裁定「前缀_UUIDv4」):host_<uuid>——旧「36stamp+16hex」裸方言退役
- *  (可排序品味退役:列表排序走存储序,id 只做标识)。纯生成函数,无全局状态。 */
+/** 新档案 id(前缀_UUIDv4 规范):host_<uuid>
+ *  (列表排序走存储序,id 只做标识)。纯生成函数,无全局状态。 */
 function newHostId(): string {
   return newId('host');
 }

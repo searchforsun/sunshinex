@@ -13,7 +13,7 @@ import { mergeTodoBatches } from './tool-entry-data';
  *  (daemon 重启即空),历史会话的任务名只能从转录回执重建。
  *  P11 T7:标题直读 entry.input(name/input 内核字段全量随档);P11 T8:任务 id 取 result
  *  回执文本(text 优先,full 兜底)——tool md 恒空,回执不再落 md。
- *  2026-10-25 后台 exec 命令映射:回执裸 id 起头(2026-11-17 根治形)→ 完整命令
+ *  后台 exec 命令映射:回执裸 id 起头(根治形)→ 完整命令
  *  (input.command)——等待行显完整命令而非命令头标签(用户裁定「不要只显示命令头」)。
  *  G14.2xx b:抽纯函数单点——主对话 hook 与子智能体转录页(activities.chat.entries)同源消费 */
 function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
@@ -23,7 +23,7 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
     const input = e.input ?? {};
     const title = typeof input.title === 'string' ? input.title.trim() : '';
     const receipt = e.result?.text ?? e.result?.full ?? '';
-    // 名优先回执 `task "…" created (id=…)` 取 id=(2026-12-08 统一 id——delegationId=板 id 本名)
+    // 名优先回执 `task "…" created (id=…)` 取 id=(统一 id——delegationId=板 id 本名)
     const created = /id=([^\s);,]+)/.exec(receipt);
     if (title !== '' && created !== null) {
       m.set(created[1]!, title);
@@ -31,15 +31,15 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
   }
   for (const e of entries) {
     if (e.kind !== 'tool' || e.name !== 'exec') continue;
-    // 任务名优先 purpose(2026-11-07 用户裁定「等待行显任务名称而非命令原文」),无则完整命令
+    // 任务名优先 purpose(「等待行显任务名称而非命令原文」),无则完整命令
     const command = execPurposeOf(e) ?? (typeof e.input?.command === 'string' ? e.input.command.trim().replace(/\s+/g, ' ') : '');
     if (command === '') continue;
-    // 回执格式(2026-11-17 根治+2026-12-08 统一 id):裸 id 起头+「started in background/moved to
+    // 回执格式(根治+统一 id):裸 id 起头+「started in background/moved to
     //   background」——解析走 backgroundTaskIdOf 单点
     const taskId = backgroundTaskIdOf(e.result?.text ?? e.result?.full ?? '');
     if (taskId !== undefined) m.set(taskId, command);
   }
-  // 后台 spawn:回执 id → 展示名=label ?? agent_id(CJK label 的 id 业务段会塌成
+  // 后台 spawn:回执 id → 展示名=label(必传,无回退)(CJK label 的 id 业务段会塌成
   // ASCII 碎片如「spawn」,短 id 兜底即误显「spawn」——须用转录名盖住)
   for (const e of entries) {
     if (e.kind !== 'tool' || e.name !== 'spawn') continue;
@@ -52,7 +52,7 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
 }
 
 /** G14.172 任务 id → 展示名单点：board 直查 → 转录映射 → 原 id 兜底——用户裁决「等待任务显示
- *  任务名称,不要用 id」(映射键=回执 id= 本名,与等待行 id 同源直查;统一 id 2026-12-08)。
+ *  任务名称,不要用 id」(映射键=回执 id= 本名,与等待行 id 同源直查;统一 id)。
  *  G14.2xx b:纯函数单点(依赖入参 entries+board),主对话 hook 与子智能体转录页同源 */
 export function taskNameResolverOf(entries: readonly ChatEntry[], board: TaskBoardState | undefined): (id: string) => string {
   const taskTitleMap = taskTitleMapOf(entries);
@@ -65,8 +65,8 @@ export function taskNameResolverOf(entries: readonly ChatEntry[], board: TaskBoa
   };
 }
 
-/** 后台任务 id → 子智能体(2026-11-07 办公模式等待行链接转录页):后台 spawn 回执 `task <id> started`
- *  → {名=label ?? agent_id, prompt};id 探测口径同 taskNameResolverOf(剥台账时间戳尾/task- 前缀) */
+/** 后台任务 id → 子智能体(办公模式等待行链接转录页):后台 spawn 回执 `task <id> started`
+ *  → {名=label(必传), prompt};id 探测口径同 taskNameResolverOf(剥台账时间戳尾/task- 前缀) */
 /** exec 条目的 purpose(任务名;空白折叠,null/空 → undefined) */
 function execPurposeOf(e: ChatEntry): string | undefined {
   const v = e.input?.purpose;
@@ -76,7 +76,7 @@ function execPurposeOf(e: ChatEntry): string | undefined {
 }
 
 /** 后台回执 → 任务 id 单点（D97 收敛：started/moved 正则原文件内 4 处且备选分支集已漂移）：
- *  回执恒裸 id 起头（2026-11-17 根治后新形；2026-12-08 统一 id 后旧形历史档 fallback 退役）。
+ *  回执恒裸 id 起头（根治后新形；统一 id 后旧形历史档 fallback 退役）。
  *  未命中 undefined */
 function backgroundTaskIdOf(receipt: string): string | undefined {
   const hit =
@@ -85,18 +85,15 @@ function backgroundTaskIdOf(receipt: string): string | undefined {
   return hit !== null ? hit[1]! : undefined;
 }
 
-/** spawn 展示名派生单点（D97：label ?? agent_id trim 空守卫原两份逐字） */
-function spawnNameOf(input: { label?: unknown; agent_id?: unknown } | undefined): string {
+/** spawn 展示名派生单点（D97）：label 必传（2026-12-17 用户裁定——无 agent_id/缺省名回退） */
+function spawnNameOf(input: { label?: unknown } | undefined): string {
   const i = input ?? {};
-  return (
-    (typeof i.label === 'string' && i.label.trim() !== '' ? i.label.trim() : '')
-    || (typeof i.agent_id === 'string' && i.agent_id.trim() !== '' ? i.agent_id.trim() : '')
-  );
+  return typeof i.label === 'string' ? i.label.trim() : '';
 }
 
-/** 等待行可显名的后台任务:子智能体(后台 spawn,可链接转录页)与具名 exec(purpose,纯文本——2026-11-07
+/** 等待行可显名的后台任务:子智能体(后台 spawn,可链接转录页)与具名 exec(purpose,纯文本——
  *  后台命令必须命名,办公模式等待行因此可显任务名;无名 exec 仍不显,以免露命令原文)。
- *  kind 双值显式(2026-12-07 用户裁定「区分等待后台命令/等待子智能体」):spawn 腿落 'subagent',
+ *  kind 双值显式(「区分等待后台命令/等待子智能体」):spawn 腿落 'subagent',
  *  exec 腿落 'exec';undefined=未入映射(转录无出处,类型不可辨) */
 type WaitTaskRef = { name: string; prompt?: string; kind?: 'exec' | 'subagent' };
 
@@ -117,7 +114,7 @@ export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string)
     if (name === '' || taskId === undefined) continue;
     m.set(taskId, { name, kind: 'subagent', ...(typeof input.prompt === 'string' ? { prompt: input.prompt } : {}) });
   }
-  // dispatch_task 腿(2026-12-08 用户裁定「分派任务跳子智能体页/唤醒也是子智能体唤醒」):
+  // dispatch_task 腿(「分派任务跳子智能体页/唤醒也是子智能体唤醒」):
   // dispatch=分派一次性子智能体(harness spawnBackground 单源 subagent.ts:536 kind:'subagent',
   // 回执同形 `<id> started in background — <名> (output: …)`)——kind 恒 subagent;名=label,
   // 无 label 取回执名段;说明=spec
@@ -136,7 +133,7 @@ export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string)
       ...(typeof input.spec === 'string' && input.spec !== '' ? { prompt: input.spec } : {}),
     });
   }
-  return (id: string) => m.get(id); // 统一 id(2026-12-08):映射键=回执 id= 本名
+  return (id: string) => m.get(id); // 统一 id:映射键=回执 id= 本名
 }
 
 /** 队名解析:投影 teams 直查 → 转录 create_agent_team 回执映射 → 原 ref 兜底 */
@@ -170,7 +167,7 @@ interface ChatDerivedDeps {
   readonly onTodoBatches?: (batches: TodoBatch[]) => void;
 }
 
-/** 电脑控制指示判定面单点在 computer-use-contract(2026-10-27 技术债轮收敛:server 名/动作集与
+/** 电脑控制指示判定面单点在 computer-use-contract(技术债收敛:server 名/动作集与
  *  ToolEntry 图标前缀三方共用,原字面量复制改导入单点);原路径再导出保徽标测试与既有引用零迁移 */
 import { isComputerUseControlTool } from './computer-use-contract';
 export { isComputerUseControlTool };
@@ -181,7 +178,7 @@ export function useChatDerived(deps: ChatDerivedDeps): {
   teamNameOf: (ref: string) => string;
   todoBatches: TodoBatch[];
   todoActive: number;
-  /** 待办总数(2026-11-11 用户裁定「顶栏数量=完整数量」:末批 items 总数,不随完成收缩) */
+  /** 待办总数(「顶栏数量=完整数量」:末批 items 总数,不随完成收缩) */
   todoTotal: number;
   taskActive: number;
   /** 团队任务总数(同上口径) */
@@ -199,7 +196,7 @@ export function useChatDerived(deps: ChatDerivedDeps): {
   const taskNameOf = useMemo(() => taskNameResolverOf(chat.entries, board), [chat.structureVersion, chat.seedGen, board]);
   const teamNameOf = useMemo(() => teamNameResolverOf(chat.entries, teams), [chat.structureVersion, chat.seedGen, teams]);
   const taskAgentOf = useMemo(() => taskAgentResolverOf(chat.entries), [chat.structureVersion, chat.seedGen]);
-  /** G14.174 待办(2026-11-25 用户裁定「一个待办可以跨多个轮次:给待办一个标题参数,代替用户输入
+  /** G14.174 待办(「一个待办可以跨多个轮次:给待办一个标题参数,代替用户输入
    *  信息」):转录各批 todo_write 经 mergeTodoBatches 按**标题**归并——同标题跨轮更新=同一待办
    *  (进度推进/措辞改写收敛),不同标题=不同待办;goal/userKey(用户气泡回链)退役。
    *  P11 T7 字段单源:清单直读 entry.input.todos(内核条目 name/input 全量随档) */
@@ -231,7 +228,7 @@ export function useChatDerived(deps: ChatDerivedDeps): {
   const taskRunning = boardTasks.some((x) => x.status === 'running');
   const taskDone = boardTasks.filter((x) => x.status === 'success').length;
 
-  /** 电脑控制徽标(2026-10-27):运行轮内存在未收口的控制类 computer-use 工具条(pending/running)
+  /** 电脑控制徽标:运行轮内存在未收口的控制类 computer-use 工具条(pending/running)
    *  ——running 门使轮收束即隐(异常中断遗留的未决条不长久驻留);冻结键沿派生面同口径
    *  (成员/收口配对才重算,pending→running 翻转不改变判定结果) */
   const computerUseActive = useMemo(
@@ -347,7 +344,7 @@ export function useEntryTexts(input: FrozenDerivedInput): ReadonlySet<string> {
   }, [structureVersion, seedGen]);
 }
 
-/** 命令执行中(2026-10-31 用户裁定「命令运行态=可插入的运行态,可中断」):'/' 命令三态系统行未收
+/** 命令执行中(「命令运行态=可插入的运行态,可中断」):'/' 命令三态系统行未收
  *  终态(result 未到)即运行中。4B-1 冻结化:依赖=结构键+status——命令行收口(tool-result 原位写入
  *  尾条)恒伴随 sv 翻面,轮收口(status 翻 idle)兜底重查一次,流式 token 帧零重算。
  *  输出与逐帧全量扫描恒等:可翻面事件(user/'/'-tool 入列=长度,result 到达=尾条 result 跃迁,
@@ -370,7 +367,7 @@ export interface TurnLatestInput {
   readonly running: boolean;
 }
 
-/** 路径→最后改它的轮(2026-11-11 冻结快照面配套;4A-6 冻结化,自 Chat.tsx 平移为导出 hook 以便
+/** 路径→最后改它的轮(冻结快照面配套,自 Chat.tsx 平移为导出 hook 以便
  *  结构面回归测试直测生产实现):全 entries 汇总,轮尾条据此判最新性——后续轮次覆盖过的文件,
  *  前面轮次只能看不能撤(用户裁定)。
  *  冻结判据四元组(4A-6 fix round 1 起为唯一失效面,回归测试 memo-stability.test.tsx 钉死):
@@ -405,7 +402,7 @@ export function useTurnLatestByPath(input: TurnLatestInput): ReadonlyMap<string,
   }, [structureVersion, seedGen, running, lastRunEntry]);
 }
 
-/** 同步 spawn 子智能体清单行(2026-12-07 用户裁定「子智能体页签含同步和异步的」):异步腿=后台账本
+/** 同步 spawn 子智能体清单行(「子智能体页签含同步和异步的」):异步腿=后台账本
  *  (bgTasks kind='subagent',页签面直取);同步腿=转录 spawn 调用未转后台者(结果=内联结论)。
  *  4B-1 同口径:按结构键调用,行只存标量 */
 export interface SubagentListRow {
@@ -432,7 +429,7 @@ export function syncSubagentsOf(entries: readonly ChatEntry[]): SubagentListRow[
     const receipt = e.result?.text ?? e.result?.full ?? '';
     if (backgroundTaskIdOf(receipt) !== undefined) continue;
     const status = e.status ?? 'done';
-    // 时长终点(2026-12-07 用户报障「同步子智能体执行时间对不上」):条目 ts=起点无终点字段——
+    // 时长终点(「同步子智能体执行时间对不上」):条目 ts=起点无终点字段——
     // 近似=次条目 ts(转录后继事件时刻≥结果落定);无后继=在跑/尾条,时长实时跳
     const next = entries[i + 1];
     const endedAt = next !== undefined && (next.ts ?? 0) > (e.ts ?? 0) ? next.ts : undefined;

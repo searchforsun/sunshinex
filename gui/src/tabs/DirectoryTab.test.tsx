@@ -4,19 +4,25 @@
  * 组件面 verbatim 承接。文件行开标签经 openTab 回调断言,不再经 App 标签条)
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { DirectoryTab } from './DirectoryTab';
+import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
+import { DirectoryTab, TREE_POLL_MS } from './DirectoryTab';
+import { notifyGitChanged } from '../pages/chat/use-live-changes';
 import type { Connection, TreeResp } from '../connection';
 // 语言由 test-setup 钉 en(断言面以 en 书写)
 
-/** 目录树桩:treeByPath(会话无关)/treeBySession(会话维)/treeReject(错误注入);调用记录 */
+/** 目录树桩:treeByPath(会话无关)/treeBySession(会话维)/treeReject(错误注入);调用记录。
+ *  changesSets=/changes 信号队列(按调用序取,末位粘滞;缺省 branch='' = 非 git → 信号缺场,
+ *  既有用例零行为变化) */
 interface TreeStub {
   treeCalls: Array<[string, string]>;
   openTabCalls: Array<[string, { path?: string } | undefined]>;
   treeByPath: Record<string, TreeResp>;
   treeBySession: Record<string, Record<string, TreeResp>>;
   treeReject: Error | null;
+  changesSets: Array<{ branch: string; files: Array<{ path: string; status: string; added: number | null; deleted: number | null }> }>;
+  changesCalls: number;
   tree(sessionId: string, path?: string): Promise<TreeResp>;
+  sessionChanges(sessionId: string): Promise<{ branch: string; files: Array<{ path: string; status: string; added: number | null; deleted: number | null }> }>;
 }
 
 function stubConn(): { conn: Connection & TreeStub; treeCalls: Array<[string, string]>; openTabCalls: Array<[string, { path?: string } | undefined]> } {
@@ -28,6 +34,8 @@ function stubConn(): { conn: Connection & TreeStub; treeCalls: Array<[string, st
     treeByPath: {} as Record<string, TreeResp>,
     treeBySession: {} as Record<string, Record<string, TreeResp>>,
     treeReject: null as Error | null,
+    changesSets: [] as Array<{ branch: string; files: Array<{ path: string; status: string; added: number | null; deleted: number | null }> }>,
+    changesCalls: 0,
     tree(sessionId: string, path?: string): Promise<TreeResp> {
       treeCalls.push([sessionId, path ?? '']);
       if (this.treeReject !== null) return Promise.reject(this.treeReject);
@@ -35,6 +43,13 @@ function stubConn(): { conn: Connection & TreeStub; treeCalls: Array<[string, st
       const bySession = this.treeBySession[sessionId]?.[p];
       if (bySession !== undefined) return Promise.resolve(bySession);
       return Promise.resolve(this.treeByPath[p] ?? { entries: [] });
+    },
+    sessionChanges(_sessionId: string): Promise<{ branch: string; files: Array<{ path: string; status: string; added: number | null; deleted: number | null }> }> {
+      this.changesCalls += 1;
+      const i = Math.min(this.changesCalls - 1, this.changesSets.length - 1);
+      const set = this.changesSets[i];
+      if (set === undefined) return Promise.resolve({ branch: '', files: [] });
+      return Promise.resolve(set);
     },
   };
   return { conn: conn as Connection & TreeStub, treeCalls, openTabCalls };
@@ -156,6 +171,115 @@ describe('DirectoryTab(左菜单 dirview 承载的目录树;原 G8b 目录标签
     // 文件行绝对路径开档(跨会话同 root 仍 abs;readFile 由 App 标签体承接)
     click('fileB.ts');
     expect(openTabCalls).toEqual([['file', { path: '/w/root-a/dirA/fileB.ts' }]]);
+  });
+
+  it('工作区变动感知(2026-12-16 用户裁定):/changes 信号差 → 已载层原位静默重拉(root+展开层,展开态保留);同值信号零重拉', async () => {
+    const { conn, treeCalls } = stubConn();
+    conn.treeByPath = {
+      '': { entries: [{ name: 'dirA', kind: 'dir' }] },
+      dirA: { entries: [{ name: 'fileA.ts', kind: 'file' }] },
+    };
+    // 信号队列按调用序取、末位粘滞:①mount 基线 ②同值事件(不触发刷新) ③差异事件(触发刷新)
+    conn.changesSets = [
+      { branch: 'main', files: [{ path: 'dirA/fileA.ts', status: 'untracked', added: null, deleted: null }] },
+      { branch: 'main', files: [{ path: 'dirA/fileA.ts', status: 'untracked', added: null, deleted: null }] },
+      {
+        branch: 'main',
+        files: [
+          { path: 'dirA/fileA.ts', status: 'untracked', added: null, deleted: null },
+          { path: 'newfile.ts', status: 'untracked', added: null, deleted: null },
+        ],
+      },
+    ];
+    mountTab(conn, 's1', []);
+    await waitFor(() => expect(treeCalls).toEqual([['s1', '']])); // mount:root 一笔+基线信号落定
+    click('dirA');
+    await waitFor(() => expect(treeCalls).toEqual([['s1', ''], ['s1', 'dirA']]));
+    // 同值信号:git-changed 事件触发 /changes 重拉,变动集未变 → 树层零重拉
+    // (先出 250ms 同会话在途共享窗——窗口内事件命中共享 Promise,fetcher 不再调用)
+    await new Promise((r) => setTimeout(r, 260));
+    notifyGitChanged();
+    await waitFor(() => expect(conn.changesCalls).toBe(2));
+    await new Promise((r) => setTimeout(r, 260)); // 重拉落定+信号效应跑完+出共享窗
+    expect(treeCalls).toHaveLength(2);
+    // 差异信号:变动集多了 newfile.ts → root+已载 dirA 层原位重拉(树桩已备新内容)
+    conn.treeByPath[''] = { entries: [{ name: 'dirA', kind: 'dir' }, { name: 'newfile.ts', kind: 'file' }] };
+    notifyGitChanged();
+    await waitFor(() => expect(treeCalls).toEqual([['s1', ''], ['s1', 'dirA'], ['s1', ''], ['s1', 'dirA']]));
+    expect(screen.getByRole('button', { name: 'newfile.ts' })).toBeDefined(); // 根层新内容原位呈现
+    expect(screen.getByRole('button', { name: 'dirA' })).toBeDefined(); // 展开态保留(不折叠)
+    expect(screen.getByRole('button', { name: 'fileA.ts' })).toBeDefined(); // 已载子层同批刷新
+  });
+
+  it('已载层 3s 轮询:非 git 工作区删除/新增自动入树(/changes 信号缺场也刷新)', async () => {
+    const { conn, treeCalls } = stubConn();
+    conn.treeByPath = {
+      '': { entries: [{ name: 'agent-workspace', kind: 'dir' }] },
+      'agent-workspace': { entries: [{ name: 'defect-1.md', kind: 'file' }, { name: 'keep.json', kind: 'file' }] },
+    };
+    // 捕获 DirectoryTab 的 3s 轮询回调:真实定时器保留(不扰 waitFor),测试手动触发一拍
+    let poll: (() => void) | undefined;
+    const origSetInterval = window.setInterval.bind(window) as (fn: TimerHandler, ms?: number) => number;
+    const capture = ((fn: TimerHandler, ms?: number): number => {
+      if (ms === TREE_POLL_MS) poll = fn as () => void;
+      return origSetInterval(fn, ms);
+    }) as unknown as typeof window.setInterval;
+    const spy = vi.spyOn(window, 'setInterval').mockImplementation(capture);
+    try {
+      mountTab(conn, 's1', []);
+      await waitFor(() => expect(treeCalls).toEqual([['s1', '']]));
+      click('agent-workspace');
+      await waitFor(() => expect(treeCalls).toEqual([['s1', ''], ['s1', 'agent-workspace']]));
+      expect(screen.getByRole('button', { name: 'defect-1.md' })).toBeDefined();
+      // 非 git 工作区(changes 分支空→信号恒 null):删除一个文件、新增一个文件
+      conn.treeByPath[''] = { entries: [{ name: 'agent-workspace', kind: 'dir' }, { name: 'root-new.txt', kind: 'file' }] };
+      conn.treeByPath['agent-workspace'] = { entries: [{ name: 'keep.json', kind: 'file' }] };
+      expect(poll).toBeDefined();
+      await act(async () => {
+        poll!();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'defect-1.md' })).toBeNull());
+      expect(screen.getByRole('button', { name: 'keep.json' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'root-new.txt' })).toBeDefined();
+      expect(treeCalls.filter(([, p]) => p === 'agent-workspace')).toHaveLength(2);
+      expect(conn.changesCalls).toBe(1); // 全程只有挂载首拉:刷新来自轮询而非 /changes
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('静默重拉失败:保旧树且回滚信号基线,同信号下一拍可重试成功', async () => {
+    const { conn, treeCalls } = stubConn();
+    conn.treeByPath = {
+      '': { entries: [{ name: 'dirA', kind: 'dir' }] },
+      dirA: { entries: [{ name: 'fileA.ts', kind: 'file' }] },
+    };
+    conn.changesSets = [
+      { branch: 'main', files: [{ path: 'dirA/fileA.ts', status: 'untracked', added: null, deleted: null }] },
+      { branch: 'main', files: [{ path: 'new.ts', status: 'untracked', added: null, deleted: null }] },
+    ];
+    const baseChanges = conn.sessionChanges.bind(conn);
+    conn.sessionChanges = async (sessionId: string) => {
+      const r = await baseChanges(sessionId);
+      return { branch: r.branch, files: r.files.map((f) => ({ ...f })) }; // 真实 /changes 每次新数组
+    };
+    mountTab(conn, 's1', []);
+    await waitFor(() => expect(treeCalls).toEqual([['s1', '']]));
+    click('dirA');
+    await waitFor(() => expect(treeCalls).toEqual([['s1', ''], ['s1', 'dirA']]));
+    await new Promise((r) => setTimeout(r, 260)); // 出 /changes 250ms 在途共享窗
+    conn.treeReject = new Error('refetch boom');
+    notifyGitChanged();
+    await waitFor(() => expect(treeCalls).toHaveLength(4)); // root+dirA 静默重拉各失败一次
+    expect(screen.getByRole('button', { name: 'dirA' })).toBeDefined(); // 失败保旧内容零破坏
+    expect(screen.getByRole('button', { name: 'fileA.ts' })).toBeDefined();
+    conn.treeReject = null;
+    conn.treeByPath[''] = { entries: [{ name: 'dirA', kind: 'dir' }, { name: 'new.ts', kind: 'file' }] };
+    await new Promise((r) => setTimeout(r, 260)); // 出共享窗
+    notifyGitChanged(); // 同信号重拍:基线已回滚,须重试
+    await waitFor(() => expect(treeCalls).toHaveLength(6));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'new.ts' })).toBeDefined());
   });
 
   it('全层级搜索:文件/目录分类条带计数;↑↓+Enter 打开命中(目录回树面定位,文件开签)', async () => {

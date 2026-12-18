@@ -16,14 +16,16 @@ export interface CmdItem {
   ok: boolean;
   /** G14.213 命令=走命令通道;skill=纯文本语义(有参数已敲时 Enter 落普通发送,不 runCommand) */
   kind: 'cmd' | 'skill';
+  /** 插件技能行所属插件 id（面板描述行已拼入；插入面据此落全名实体 id） */
+  pluginId?: string;
 }
 
-/** 内置命令描述双语表(2026-11-11 用户裁定「+ / 也要 i18n」):en/zh 双面都由 **GUI** 语言求值,
+/** 内置命令描述双语表(「+ / 也要 i18n」):en/zh 双面都由 **GUI** 语言求值,
  *  daemon 语言与描述面彻底解耦(单 zh 面会在英文 GUI 下回落 daemon 原文,出现英文命令×中文描述混排);
  *  unknown 命令回落 daemon 原文。键=去斜杠命令词,与 src/tui/slash-commands.ts 同源口径 */
 const CMD_DESC: Record<string, [en: string, zh: string]> = {
   help: ['Show available commands', '查看可用命令'],
-  init: ['Analyze and generate/refine SUNSHINE.md', '分析生成/完善 SUNSHINE.md'],
+  init: ['Analyze and generate/refine AGENTS.md', '分析生成/完善 AGENTS.md'],
   status: ['Session and ledger summary', '会话与账本摘要'],
   'terminal-setup': ['Configure terminal keybindings (Shift+Enter newline, Windows Terminal)', '配置终端键位（Shift+Enter 换行，Windows Terminal）'],
   tasks: ['List background tasks', '列出后台任务'],
@@ -69,17 +71,35 @@ export function cmdDescOf(name: string, daemonDesc: string): string {
   return pair === undefined ? daemonDesc : t(pair[0], pair[1]);
 }
 
+/** 模糊匹配评分：前缀 0 < 子串位置 1..n < 子序列 1000；无命中 -1。空查询全命中 0。
+ *  与 @ 的 fileHit 同为子序列口径，上下键遍历的即全部命中项。 */
+export function fuzzyRank(name: string, query: string): number {
+  if (query === '') return 0;
+  const n = name.toLowerCase();
+  const q = query.toLowerCase();
+  if (n.startsWith(q)) return 0;
+  const at = n.indexOf(q);
+  if (at >= 0) return 1 + at;
+  let i = 0;
+  for (const ch of q) {
+    i = n.indexOf(ch, i);
+    if (i < 0) return -1;
+    i += 1;
+  }
+  return 1000;
+}
+
 export function filterCommands(
   commands: readonly string[],
   descriptions: Record<string, string>,
   seed: string,
   supported: readonly string[],
 ): CmdItem[] {
-  const q = seed.trim().toLowerCase();
+  const q = seed.trim();
   return commands
     .map((c) => {
       const name = c.slice(1);
-      const idx = name.indexOf(q);
+      const idx = fuzzyRank(name, q);
       return { cmd: c, name, desc: descriptions[name] ?? '', idx, ok: supported.includes(c), kind: 'cmd' as const };
     })
     // G14.160 不可用命令不展示(supported 过滤,用户裁定直接不列)
@@ -101,7 +121,7 @@ export function CommandPalette(props: CommandPaletteProps): JSX.Element {
   useEffect(() => {
     activeRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [active, items]);
-  // 2026-11-05 用户裁定:与 + 弹窗对齐——命令/技能上下分组各自带分组头(无符号首行);组内行序
+  //  与 + 弹窗对齐——命令/技能上下分组各自带分组头(无符号首行);组内行序
   // = items 原序(cmds 在前 skills 在后),键盘 active 仍指 items 下标
   const firstCmd = items.findIndex((i) => i.kind === 'cmd');
   const firstSkill = items.findIndex((i) => i.kind === 'skill');

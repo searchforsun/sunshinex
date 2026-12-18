@@ -12,7 +12,7 @@ import { SearchCatBar, SearchSectionHead, useSearchListNav } from '../search-kit
  * G14.2xx 标签搜索弹窗(chrome「搜索标签页」同位,用户裁定纵向形态):搜索框过滤 +
  * 「打开的标签页」(图标/消歧标题/相对时间/×关)+「最近关闭的标签页」(点击重开)。
  * 纯受控渲染件:开合与数据全部上抛(TabStrip 触发,App 持 recentClosed/reopen)。
- * 2026-11-21 用户裁定「所有搜索框下边可以置顶分类,搜索出来内容可以进行合理跳转」:
+ * 「所有搜索框下边可以置顶分类,搜索出来内容可以进行合理跳转」:
  * 搜索框下常驻 全部/打开的标签页/最近关闭 分类条,分组头吸顶;↑↓/Enter 直达(打开项切过去,
  * 最近关闭项重开)。
  */
@@ -62,7 +62,7 @@ export function TabSearchPop({ tabs, activeUid, recentClosed, onSelect, onCloseT
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   /**
-   * 视口钳制(2026-11-21 用户实测「搜索页面不要超过视口,对应缩窄」):浮层锚在右栏页签条左侧、
+   * 视口钳制(「搜索页面不要超过视口,对应缩窄」):浮层锚在右栏页签条左侧、
    * 向右展开,窄窗/右栏靠右时右缘越出视口被裁。按「视口右界 − 面板左缘」缩宽(常规宽 360,
    * 下限 220;可用宽不足时整体左移保读),高度取视口底与 70vh 的较小者;窗口/右栏尺寸变化重算。
    * 与分支弹层(use-branch fit)同口径:先清旧内联值再量,避免状态回环。

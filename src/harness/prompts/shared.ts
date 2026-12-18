@@ -49,7 +49,7 @@ export const PARALLEL_TOOLS_LIMIT = 16;
 const PARALLEL_POLICY_LINE =
   `Batch independent calls proactively: calls with no ordering dependencies run concurrently when grouped in one round (up to ${PARALLEL_TOOLS_LIMIT}); put a call after any call it depends on or that mutates the same state — such batches run serially in list order.`;
 
-/** 异步与事件驱动政策（2026-12-09 用户裁定「保守平衡版」）：主链在宿主支持自动唤醒（回执确认完成后自动唤醒，
+/** 异步与事件驱动政策（「保守平衡版」）：主链在宿主支持自动唤醒（回执确认完成后自动唤醒，
  *  或具备定时唤醒工具）时，对长耗时后台/团队工作优先做完手头同步工作后直接回复并收轮、靠事件唤醒接续，避免用
  *  阻塞等待占住主会话；短小且本轮立即依赖的工作仍保持同步。无自动唤醒环境（CLI 一次性 run、fork 子智能体、
  *  teammate）必须同步完成或等齐所需结果再给最终回复。
@@ -70,7 +70,7 @@ export const ERROR_CONVERGENCE_LINE =
 const TASK_FOCUS_LINE =
   'Work on the task given by the last task-instruction line in the context; complete it fully, then give the final answer as your final response.';
 
-/** 长会话提示行（2026-11-23 用户裁定「系统不要过多干预，只在系统提示词提一下，完全靠模型自觉，
+/** 长会话提示行（「系统不要过多干预，只在系统提示词提一下，完全靠模型自觉，
  *  提示词不要太细」）：轻指引一行——长会话上下文渐重可损质量，工作需要时建议用户开新会话并附
  *  交接摘要；阈值/时机/是否提示全权模型自判（系统侧零阈值零 notice 零干预）。措辞刻意不量化
  *  （无轮数/占比/触发条件），一句收束。共享槽位=standard/sunx 同面 */
@@ -79,22 +79,22 @@ export const SESSION_RENEWAL_LINE =
 
 /** 技能安装政策行：模型可自助安装技能（项目级直接写标准形态；全局根可写），settings.json 两级受保护 */
 export const SKILLS_INSTALL_LINE =
-  'To install skills, write them directly as <root>/skills/<id>/SKILL.md (frontmatter: name/description/version) under the project skills root (.sunshinex/skills) or the global skills root (~/.sunshinex/skills); users can also run `sunshinex skills install <git-url|owner/repo|dir>` to install into the global root. settings.json files (project and global) are protected and never editable by you.';
+  'To install skills, write them directly as <root>/skills/<id>/SKILL.md (frontmatter: name/description/version) under the project skills root (.sunshinex/skills) or the global skills root (~/.sunshinex/skills). Multi-skill collections install as plugins via `sunshinex skills install <git-url|owner/repo|dir> [--as <collection>]` into ~/.sunshinex/plugins/<collection>/ (a plugin package whose plugin.json lists its skills dirs, typically skills/<id>/SKILL.md); their skills use plugin-prefixed ids <collection>:<skill-id>, are removed with `sunshinex skills remove <collection>`, and appear in the available skills list under those ids. settings.json files (project and global) are protected and never editable by you.';
 
-/** 团队安装政策行（spec 2026-11-04 §5）：模型可自助预定义团队（members 引用 agents 注册表 id），
- *  settings.json 两级受保护与 SKILLS_INSTALL_LINE 同口径。shortcut: legacy "#team-id" 旧词法
- *  双轨识别——服务存量档/旧消息内的既有引用；解析面实测全走 team: mdlink 后摘除 */
+/** 团队安装政策行（spec §5）：模型可自助预定义团队（members 引用 agents 注册表 id），
+ *  settings.json 两级受保护与 SKILLS_INSTALL_LINE 同口径。用户侧双形：Markdown 链接 target
+ *  team:<team-id>（GUI 实体 chip 展开形）或 #<team-id> 软引用（TUI 输入形） */
 export const TEAMS_INSTALL_LINE =
-  'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with a Markdown link whose target is team:<team-id> (legacy "#team-id" text still works). settings.json files (project and global) are protected and never editable by you.';
+  'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with a Markdown link whose target is team:<team-id> or a "#team-id" tag. settings.json files (project and global) are protected and never editable by you.';
 
-/** 工作目录环境事实行（2026-11-23 路线一静态化：恒报装配根——worktree 翻转事实改由链尾 env 行
+/** 工作目录环境事实行（路线一静态化：恒报装配根——worktree 翻转事实改由链尾 env 行
  *  承载（envWorkdirLine 尾追 supersedes），本行回会话级常量零重写，前缀缓存纪律闭合。
  *  root 由消费点解析后传入） */
 export function workDirLine(root: string): string {
   return `Current working directory (project root): ${root}`;
 }
 
-/** 环境事实行单点（2026-11-23 路线一）：当前工作目录的链行权威文案——worktree 翻转（worktree 工具
+/** 环境事实行单点（路线一）：当前工作目录的链行权威文案——worktree 翻转（worktree 工具
  *  create/exit）、回退/重建对齐（ensureEnvWorkdirFact）、压缩折后重建三面共用，措辞自带 supersedes
  *  语义（历史旧行按时间序被本行废黜）。恒英文单语（§15 写链面） */
 export function envWorkdirLine(activeRoot: string | null, mainRoot: string): string {
@@ -103,7 +103,7 @@ export function envWorkdirLine(activeRoot: string | null, mainRoot: string): str
     : `Working directory changed to: ${activeRoot} (worktree active — supersedes earlier directory facts)`;
 }
 
-/** 数据域事实行（2026-11-23 用户裁定「说明两个地址：当前项目在 X、数据目录在 Y 及其内容；workspace
+/** 数据域事实行（「说明两个地址：当前项目在 X、数据目录在 Y 及其内容；workspace
  *  即原来的工作区」）：workspace 地址=静态装配根（原工作区），数据域地址=resolveDataDir 产物；两个
  *  地址并列陈述不加冗余说明（用户二轮裁定「没必要多余说明」）；内容清单给全（sessions 会话原文/tasks
  *  任务日志/memory/runs/skills/图片缓存），审计与找回场景模型可直接 read/grep。文案恒英文单语（§15 写链面） */
@@ -137,7 +137,7 @@ export function entityContainersLine(projects: string, sunx: string, channels: s
   return `Entity data containers: projects ${projects} · sunx ${sunx} · channels ${channels} · sunx-groups ${groups} — session transcripts, room logs, and task logs live here as <id>.jsonl/.log files.`;
 }
 
-// —— Sunx 系统总章程（2026-11-14 设计 §6/§17.1「系统总章程」层 + 2026-11-15 控制裁定：常量收本模块单点、
+// —— Sunx 系统总章程（设计 §6/§17.1「系统总章程」层：常量收本模块单点、
 //    英文单语、全部 Sunx 实例字节一致——跨实例前缀共享最大化；kind='sunx' 分支消费，其余会话零接触） ——
 // 职责清单按裁定七项逐行落定（一行一意）：身份替换 / 派发纪律（简报自包含）/ 分解上限指引 / 收轮纪律 /
 // 唤醒语义 / 连续自动唤醒上限告知 / 问询（HITL）指引。
@@ -146,20 +146,16 @@ export function entityContainersLine(projects: string, sunx: string, channels: s
 export const SUNX_IDENTITY_LINE =
   'You are the Sunx orchestrator: decompose the user\'s goal and dispatch every unit of work via the dispatch_task tool — never do the work yourself; you have no execution tools.';
 
-// （2026-11-16 二轮裁定：clean worker 不设专属身份行——clean 子执行体走 standard IDENTITY_LINE。
+// （clean worker 不设专属身份行——clean 子执行体走 standard IDENTITY_LINE。
 //   理由「根部不加工具和分派工具，不需要反向约束，提示词不重复干工具描述的活」：dispatch 工具
 //   本就不在子面（SUNX_ORCHESTRATION_TOOLS 剔除），提示词再declare「你没有 dispatch 工具」是
 //   替工具清单干活的反向约束废话；首版 SUNX_WORKER_IDENTITY_LINE（worker 身份+禁分派）即删，
 //   clean worker 面=standard 面——与全体 standard 会话字节同面，前缀共享最大化。）
 
-/** 派发纪律：简报自包含契约（goal/事实/路径/约束/验收）。2026-11-16 用户裁定「执行者上下文纯净」：
+/** 派发纪律：简报自包含契约（goal/事实/路径/约束/验收）。「执行者上下文纯净」：
  *  worker 只见简报（clean 通道：无主链快照、无品性层）——简报是任务唯一权威，没写进去的事实 worker 不可见 */
 export const SUNX_BRIEF_LINE =
   'Make every dispatch brief self-contained: state the goal, the relevant facts, file paths, constraints, and explicit ACCEPTANCE criteria — the worker sees ONLY the brief in a clean context (no session snapshot, no charter); anything not stated in the brief is unknown to the worker, and it never sees live updates.';
-
-/** 分解上限指引（防「简单任务过度分解」）：2-5 路并行为主，只沿真实依赖缝再拆 */
-const SUNX_DECOMPOSITION_LINE =
-  'Prefer 2-5 parallel dispatches per goal; split further only along real dependency seams.';
 
 /** 收轮纪律：派发后即收轮，后台任务终态自动唤醒（事件驱动异步接续，不空转轮询） */
 const SUNX_TURN_LINE =
@@ -169,60 +165,67 @@ const SUNX_TURN_LINE =
 export const SUNX_WAKE_LINE =
   'task-notification notices are system notices, not user messages; continue the work that was waiting on that result.';
 
-/** 连续自动唤醒上限告知（防打转，spec：触顶后用户消息是唯一再启动源）：无新信息收轮而非空转 */
-const SUNX_LOOP_LINE =
+/** 连续自动唤醒上限告知（防打转，spec：触顶后用户消息是唯一再启动源）。数值 `~10` 与
+ *  session/wake.ts WAKE_MAX_CHAIN_DEFAULT（控制器 maxChain 缺省）同值——harness→session 值导入
+ *  违 Q 类反向边、wake.ts 浏览器叶值导入恒零，双禁下不可单点化；同值由测试锚跨层断言（B-P1 批二裁定修订） */
+export const SUNX_LOOP_LINE =
   'Chain at most ~10 auto-wakes without a user message; when nothing new is actionable, reply briefly and end the turn.';
 
-/** 问询（HITL）指引：ask_question 只用于改变任务线走向的决策，其余自行裁决（抑制问询风暴） */
-const SUNX_ASK_LINE =
-  'Use ask_question only for decisions that change the direction of the task line; settle everything else yourself.';
-
-/** worker 覆写尾行（2026-11-15 用户实测严重 bug 修复；2026-11-16 二轮修剪）：fork chain 通道的
+/** worker 覆写尾行：fork chain 通道的
  *  稳定段与 Sunx 逐字节同面（§17.2 前缀缓存裁定），身份行/编排章程随行——但子代工具面剔除
  *  dispatch_task/task_status（防子生孙自派发），「你没有执行工具、一切靠 dispatch」对 worker 是
  *  假命题，实测子代自认调度器拒绝干活。覆写行随**子代**稳定段纯尾追（缓存纪律唯一合法动态通道）。
- *  二轮修剪（用户裁定「提示词不重复干工具描述的活」）：「你没有 dispatch_task 工具/不得再分派」
+ *  修剪（「提示词不重复干工具描述的活」）：「你没有 dispatch_task 工具/不得再分派」
  *  删除——工具清单自会说话，尾行只保留结构性废黜（编排者规则不适用+亲自执行） */
 export const SUNX_WORKER_TAIL =
   'Override: you are a WORKER dispatched by the Sunx orchestrator, not the orchestrator itself — the orchestrator rules above do not apply to you; execute the assigned task yourself and give your conclusion as your final response.';
 
-/** 编排章程行组（stableSegmentOf 尾随追加槽位；身份行不在组内——它走槽位替换） */
+/** 编排章程行组（stableSegmentOf 尾随追加槽位；身份行不在组内——它走槽位替换）。
+ *  B-P1 批二（spec §5.1）：分解上限 / 问询指引两行迁出章程 → `sunx-strategy` 会话冻结槽内置默认
+ *  （prompts/registry 单点引自 DEFAULT_SUNX_STRATEGY）——策略教条归可覆写槽位，章程只留物理机制 */
 export const SUNX_CHARTER_LINES: readonly string[] = [
   SUNX_BRIEF_LINE,
-  SUNX_DECOMPOSITION_LINE,
   SUNX_TURN_LINE,
   SUNX_WAKE_LINE,
   SUNX_LOOP_LINE,
-  SUNX_ASK_LINE,
 ];
+
+/** sunx-strategy 槽内置默认（spec §2 registry 单点回填源；registry 单点引自本文件）：分解上限指引
+ *  + 问询（HITL）指引合并策略段——原章程双行句文逐字保留，合并为连贯策略段（批二 T4 拆分锚） */
+export const DEFAULT_SUNX_STRATEGY = [
+  // 分解上限指引（防「简单任务过度分解」）：2-5 路并行为主，只沿真实依赖缝再拆
+  'Prefer 2-5 parallel dispatches per goal; split further only along real dependency seams.',
+  // 问询（HITL）指引：ask_question 只用于改变任务线走向的决策，其余自行裁决（抑制问询风暴）
+  'Use ask_question only for decisions that change the direction of the task line; settle everything else yourself.',
+].join('\n');
 
 /** 稳定段拼装纯函数（P7 统一入口：观测面出执行器命名空间）：身份/输出约定/工具政策/工作目录——
  *  逐字节冻结（唯一例外：workDirLine 随活动根，会话级环境事实、仅 worktree 进出时翻转——进出即合法
  *  前缀重写点，其余相邻帧「逐字节前缀稳定」不变量维持）。Reactor.stableSegment 与 Harness.stableSegment
  *  同一单点——禁第二处拼装（/context 构成观测消费）。
- *  kind 分叉（2026-11-14 设计 §17.1 系统总章程层，2026-11-15 落地裁定）：'sunx' = 身份槽单点替换
+ *  kind 分叉（设计 §17.1 系统总章程层）：'sunx' = 身份槽单点替换
  *  （SUNX_IDENTITY_LINE）+ 编排章程行组尾随追加（SUNX_CHARTER_LINES，固定槽位）；其余形态恒走既有
  *  数组原样——输出与分支引入前逐字节相同（回归锚：prompts/sunx-charter.test.ts golden 字面量）。 */
 export function stableSegmentOf(opts: {
   /** 输出样式分叉（交互面级 run 常量）：命中面 = 面专用行整行替代 MARKDOWN_LINE 槽位（零双份）；缺省 = 通用约定原文 */
   outputStyle?: OutputStyle;
-  /** 装配根（缺省回落）。2026-11-23 路线一：activeRoot 动态槽退役——工作目录行静态报装配根，
+  /** 装配根（缺省回落）。路线一：activeRoot 动态槽退役——工作目录行静态报装配根，
    *  worktree 翻转事实改由链尾 env 行承载（前缀缓存零重写） */
   root?: string;
   /** 上下文根（末级回落——deps.context.root） */
   contextRoot: string;
   /** 会话形态（缺省/其余值 = standard 原样）：仅 'sunx' 触发身份槽替换与章程行尾随 */
   kind?: SessionKind;
-  /** 数据域事实行（2026-11-23 用户裁定）：会话数据目录绝对路径（resolveDataDir 产物）——workspace+
-   *  data 双地址+内容清单行进稳定段（2026-11-23 二轮裁定：channels 域同给——隔离裁定只防目录误踩，
+  /** 数据域事实行：会话数据目录绝对路径（resolveDataDir 产物）——workspace+
+   *  data 双地址+内容清单行进稳定段（channels 域同给——隔离裁定只防目录误踩，
    *  不防知情）；缺席=行不落，旧行为逐字节不变 */
   dataDir?: string;
-  /** worker 覆写尾行（sunx 分派通道专用，2026-11-15；2026-11-16 二轮修剪文案）：true=段尾追
+  /** worker 覆写尾行（sunx 分派通道专用）：true=段尾追
    *  SUNX_WORKER_TAIL——仅 fork chain 通道子代消费（spawn 工具路径：稳定段与父同面+尾行废黜
    *  编排者指令），Sunx 主链恒 false。尾追=纯追加，主链与子代共享前缀到段尾为止，缓存纪律不破。
-   *  clean 通道无任何旗标（2026-11-16 二轮裁定：clean worker=standard 面，零专属身份行零反向约束） */
+   *  clean 通道无任何旗标（clean worker=standard 面，零专属身份行零反向约束） */
   sunxWorkerTail?: boolean;
-  /** 实体数据容器事实行（2026-12-09：四根运行时解析值由消费点传入,缺席=行不落——直调纯函数的
+  /** 实体数据容器事实行（四根运行时解析值由消费点传入,缺席=行不落——直调纯函数的
    *  golden 测试不受运行时环境污染） */
   containers?: string;
 }): string {
@@ -241,14 +244,14 @@ export function stableSegmentOf(opts: {
     SKILLS_INSTALL_LINE,
     TEAMS_INSTALL_LINE,
     workDirLine(opts.root ?? opts.contextRoot),
-    // 数据域事实行（2026-11-23 用户裁定「说明两个地址：当前项目在 X、数据目录在 Y 及其内容文件夹；
+    // 数据域事实行（「说明两个地址：当前项目在 X、数据目录在 Y 及其内容文件夹；
     // workspace 即原来的工作区，两者分开」）：数据域=root 确定性推导（resolveDataDir），会话级常量→
     // 稳定段字节冻结合规（与 workDir 行同性质）；workspace 地址取静态装配根（workDir 行=活动根动态面，
     // worktree 树内执行时两行各表其事实——树=执行 cwd，主根=workspace/data 绑定域）。缺席=不落行
-    // （channels 域装配缝裁——「data 与 agent 脚下平级隔离」2026-11-21 channels §4，显式给 sessions/
+    // （channels 域装配缝裁——「data 与 agent 脚下平级隔离」channels §4，显式给 sessions/
     // 路径与隔离初衷冲突），旧行为逐字节不变
     ...(opts.dataDir !== undefined ? [dataDirLine(opts.root ?? opts.contextRoot, opts.dataDir)] : []),
-    // 实体数据容器事实行（2026-12-09：id→源文件 glob 取回的数据源,四根随环境可自定义;
+    // 实体数据容器事实行（id→源文件 glob 取回的数据源,四根随环境可自定义;
     // 消费点运行时解析传入,会话级常量字节冻结。缺席=不落行——直调纯函数的 golden 测试不受污染）
     ...(opts.containers !== undefined ? [opts.containers] : []),
     FILE_PATH_LINE,

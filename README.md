@@ -13,8 +13,8 @@
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.9-339933?logo=nodedotjs&logoColor=white)](docs/PLATFORM.md)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6?logo=windows95&logoColor=white)](docs/PLATFORM.md)
 [![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/searchforsun/sunshinex/releases/tag/v1.0.0)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](CLAUDE.md)
-[![Tests](https://img.shields.io/badge/tests-4800%2B%20passing-4c1)](CLAUDE.md)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](AGENTS.md)
+[![Tests](https://img.shields.io/badge/tests-4800%2B%20passing-4c1)](AGENTS.md)
 
 </div>
 
@@ -79,7 +79,7 @@ graph LR
   M --> C
 ```
 
-分层依赖：`graph → loop → harness → model / storage`；CLI / TUI / GUI 三面共用同一装配根，新能力三面同步获得。文件级结构详见 [CLAUDE.md](CLAUDE.md)。
+分层依赖：`graph → loop → harness → model / storage`；CLI / TUI / GUI 三面共用同一装配根，新能力三面同步获得。文件级结构详见 [AGENTS.md](AGENTS.md)。
 
 ## 安装
 
@@ -142,6 +142,13 @@ sunshinex --mode=acceptEdits   # 权限模式（read-only / acceptEdits / full-a
 | `docs/ROADMAP.md` | 开发路线图 |
 | `docs/PLUGIN-DEV.md` | 插件开发指南 |
 | `docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md` | 手机远程访问·自定义域名（Cloudflare 命名隧道）永久链接配置 |
+| `docs/RELEASE-DEPLOY.md` | 测试分层 · 联调 · 桌面端部署与重装 · 发版链 |
+| `docs/DEPS-LEDGER.md` | 依赖台账（收敛边界与回退预案） |
+| `docs/GUI-STYLE.md` | 交互面构建规范 · 组件选型登记 · GUI 风格铁律九条 |
+| `docs/REPO-MAP.md` | 仓库目录地图（全树逐目录职责） |
+| `docs/VERIFY-GUI.md` | GUI 验证手册（gui-verify CLI + 功能地图） |
+| `docs/REVIEW-PROTOCOL.md` | 对抗评审与盲测消融双协议（对抗评审四要件 · 盲测预注册与 promote/trim/reject） |
 | `MANUAL.md` | 使用手册（CLI + TUI：命令、快捷键、权限模式、配置全表） |
 | `MANUAL-GUI.md` | GUI 使用手册（桌面壳/浏览器） |
-| `CLAUDE.md` | AI 协作规范（完整目录结构 / 编码规范 / 架构约定） |
+| `AGENTS.md` | AI 协作规范（目录主干树+全树指针 docs/REPO-MAP.md / 编码规范 / 架构约定） |
+| `CLAUDE.md` | 一行垫片（@AGENTS.md；兼容仅认 CLAUDE.md 的环境） |

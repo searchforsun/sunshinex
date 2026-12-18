@@ -12,12 +12,12 @@ interface AppLinksConn {
 }
 
 /**
- * 记忆/技能/目录/文件/任务定位开签簇(App 外提,D62 批H):记忆页签+定位(2026-10-31 用户裁定
+ * 记忆/技能/目录/文件/任务定位开签簇(App 外提,D62 批H):记忆页签+定位(
  * 「点击打开侧栏对应记忆行」,focus slug 随 render props 下发,nonce 保重复点击触发);学习技能
- * 同构(2026-11-01 用户裁定);目录树入左菜单层(2026-10-27 用户裁定,menuDir 驱动 ProjectMenu
+ * 同构;目录树入左菜单层(menuDir 驱动 ProjectMenu
  * 目录视图,locate 相对路径树内展开定位);目录路径解析(在册项目 → 左树定位,区外按默认打开
- * 方式外开);文件开签(尾斜杠=目录同口径);树内点文件排队旗(无会话先建席再补开,2026-11-14
- * 用户裁定「打开项目不要自动打开之前运行的会话项」:一律开新壳会话承载);SUNX 总览页进实例
+ * 方式外开);文件开签(尾斜杠=目录同口径);树内点文件排队旗(无会话先建席再补开,
+ * 「打开项目不要自动打开之前运行的会话项」:一律开新壳会话承载);SUNX 总览页进实例
  * (sunx P2 Task 8,attachSunx 直寻址重开);后台任务页签+行定位(task_wait 链);工具行定位
  * (`bg:`=账本行/`team:`=队卡/其余=板任务行)。
  */
@@ -48,21 +48,21 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
   openTaskFocus: (ref: string) => void;
   setMenuDir: (v: { root: string; sessionId: string; locate?: string } | null) => void;
 } {
-  /** 记忆页签+定位(2026-10-31 用户裁定「点击打开侧栏对应记忆行」):focus slug 随 render props
+  /** 记忆页签+定位(「点击打开侧栏对应记忆行」):focus slug 随 render props
    *  下发 MemoryTab,展开并滚至对应行;nonce 保证同 slug 重复点击仍触发 */
   const [memoryFocus, setMemoryFocus] = useState<{ slug: string; nonce: number } | undefined>(undefined);
   const openMemoryTab = useCallback((focus?: string): void => {
     openTabInSession('memory');
     setMemoryFocus(focus !== undefined && focus !== '' ? { slug: focus, nonce: Date.now() } : undefined);
   }, [openTabInSession]);
-  /** 学习技能页签+定位(2026-11-01 用户裁定「点击正文 学习|更新技能 → 侧栏展开指定技能,内容原样展示」):
+  /** 学习技能页签+定位(「点击正文 学习|更新技能 → 侧栏展开指定技能,内容原样展示」):
    *  与记忆同构——focus slug 随 render props 下发 LearnedSkillsTab,展开并滚至对应行 */
   const [learnedFocus, setLearnedFocus] = useState<{ slug: string; nonce: number } | undefined>(undefined);
   const openLearnedTab = useCallback((focus?: string): void => {
     openTabInSession('learned');
     setLearnedFocus(focus !== undefined && focus !== '' ? { slug: focus, nonce: Date.now() } : undefined);
   }, [openTabInSession]);
-  /** 2026-10-27 目录树入左菜单层(用户裁定):menuDir={root,sessionId,locate?} 驱动 ProjectMenu 目录视图;
+  /** 目录树入左菜单层:menuDir={root,sessionId,locate?} 驱动 ProjectMenu 目录视图;
    *  locate=相对目录,树打开后逐层展开定位;sessionId 由 ensureSessionForRoot 落值 */
   const [menuDir, setMenuDir] = useState<{ root: string; sessionId: string; locate?: string } | null>(null);
   /** 组头/正文目录链:ensureSession → 左菜单目录视图;locate 相对路径则树内展开定位 */
@@ -109,7 +109,7 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
   }, [connInstance, openRoot, openProjectDirectory, showOpError]);
   /** 文件开签;尾斜杠=目录 → 走 openDirectoryPath(正文目录芯片/畸形 ./D:\\… 同口径) */
   const openFileTab = useCallback((p: string): void => {
-    // 行段锚(2026-11-14 用户裁定「文件预览支持 #L40-L57 查询同款」):#L123/#L123-L235 拆出随
+    // 行段锚(「文件预览支持 #L40-L57 查询同款」):#L123/#L123-L235 拆出随
     // params 下发,preview 定位起始行;lineNonce 每次点击换号→同段重复点击也重新定位
     // (判重命中时 openTab 合并 params,不重开新签)
     const anchored = splitLineAnchor(p.trim());
@@ -147,7 +147,7 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
     }
     if (connInstance === null) return;
     pendingFileTabRef.current = abs;
-    // 2026-11-14 用户裁定「打开项目不要自动打开之前运行的会话项」:原先无会话时点树内文件会
+    // 「打开项目不要自动打开之前运行的会话项」:原先无会话时点树内文件会
     // attach 到该项目最近一次会话(rows[0],常是**运行中**的那个)并接管主视图——运行中会话被
     // 乱动。改为一律开该根的新壳会话承载文件页签,旧会话原样不动
     void Promise.resolve()
@@ -186,14 +186,14 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
     openTabInSession('bgtasks');
     if (id !== '') setBgFocus({ id, nonce: Date.now() });
   }, [openTabInSession]);
-  /** 子智能体页签+行定位(2026-12-07 用户裁定「后台任务页签拆分」:子智能体行链接开子智能体页) */
+  /** 子智能体页签+行定位(「后台任务页签拆分」:子智能体行链接开子智能体页) */
   const [subagentFocus, setSubagentFocus] = useState<{ id: string; nonce: number } | undefined>(undefined);
   const openSubagentFocus = useCallback((id: string): void => {
     openTabInSession('subagents');
     if (id !== '') setSubagentFocus({ id, nonce: Date.now() });
   }, [openTabInSession]);
   /** 工具行定位:开任务板页签 + focus。`bg:` 前缀=后台任务账本行(task_wait);
-   *  `team:` 前缀=队卡定位；`member:` 前缀=队卡成员行定位（2026-11-28 八轮「$ 打开智能体团队
+   *  `team:` 前缀=队卡定位；`member:` 前缀=队卡成员行定位（「$ 打开智能体团队
    *  要高亮显示蓝色」）；其余=板任务行高亮(create_agent_team_task/agent_team_task_wait 等) */
   const openTaskFocus = useCallback((ref: string): void => {
     if (ref.startsWith('bg:')) {
@@ -201,7 +201,7 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
       return;
     }
     if (ref.startsWith('bgsub:')) {
-      // 子智能体等待目标(2026-12-07 页签拆分):开子智能体页定位对应行
+      // 子智能体等待目标(页签拆分):开子智能体页定位对应行
       openSubagentFocus(ref.slice(6));
       return;
     }

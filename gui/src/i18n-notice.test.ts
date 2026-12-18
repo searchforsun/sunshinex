@@ -100,9 +100,27 @@ describe('localizeNotice skills/memory/archive/delete 族', () => {
     expect(localizeNotice('Usage: /skills-rm <id> — remove a learned skill from this workspace')).toBe('用法：/skills-rm <id>——删除本工作区的一个学习技能');
   });
 
-  it('/memory-on|off', () => {
+  it('/memory 全族（/memory /memory-rm /memory-gc /memory-on|off）', () => {
+    expect(localizeNotice('No memories yet')).toBe('暂无记忆');
+    expect(localizeNotice('Persistent memories (2):\n1. a [user] x\n2. b [feedback] y')).toBe('持久记忆（2 条）：\n1. a [user] x\n2. b [feedback] y');
+    expect(localizeNotice('No memories yet — nothing to remove')).toBe('暂无记忆——没有可删除的内容');
+    expect(localizeNotice('Usage: /memory-rm <name or index>. Memories:\n1. a [user] x')).toBe('用法：/memory-rm <名称或序号>。持久记忆：\n1. a [user] x');
+    expect(localizeNotice('Unknown memory: foo')).toBe('没有这条记忆：foo');
+    expect(localizeNotice('Memory removed: foo')).toBe('已删除记忆：foo');
+    expect(localizeNotice('Removal failed')).toBe('删除失败');
+    expect(localizeNotice('No memories yet — nothing to consolidate')).toBe('暂无记忆——没有可整理的内容');
+    expect(localizeNotice('Consolidation requires a real model (current channel is stub/scripted)')).toBe('整理需要真实模型（当前通道为 stub/scripted）');
+    expect(localizeNotice('Memory consolidated')).toBe('记忆整理完成');
     expect(localizeNotice('Persistent memory on for this session')).toBe('本会话持久记忆已开启');
     expect(localizeNotice('Persistent memory off for this session')).toBe('本会话持久记忆已关闭');
+  });
+
+  it('文件回退与群控制回执（/rewind /stop /clear /continue）', () => {
+    expect(localizeNotice('Files rewound (2 restored, 1 removed, 0 skipped)')).toBe('文件已回退(恢复 2、删除 1、跳过 0)');
+    expect(localizeNotice('Execution paused')).toBe('已暂停执行');
+    expect(localizeNotice('Cleared 1 queued message')).toBe('已清理 1 条排队消息');
+    expect(localizeNotice('Cleared 3 queued messages')).toBe('已清理 3 条排队消息');
+    expect(localizeNotice('Queue resumed')).toBe('已恢复排队');
   });
 
   it('/archive /unarchive /delete 全部固定回执', () => {
@@ -114,6 +132,22 @@ describe('localizeNotice skills/memory/archive/delete 族', () => {
     expect(localizeNotice('Nothing to delete yet')).toBe('暂无可删除的会话档');
     expect(localizeNotice('Archive first (/archive), then /delete')).toBe('先归档（/archive）再删除');
     expect(localizeNotice('Session deleted')).toBe('已删除');
+  });
+});
+
+describe('localizeNotice 远程主机连接/部署阶段(daemon 恒英文)', () => {
+  it('阶段行中英映射:进行中省略号原样保留,推进收口后无省略号同样命中', () => {
+    expect(localizeNotice('Connecting and authenticating over SSH…')).toBe('建立 SSH 连接与认证…');
+    expect(localizeNotice('Connecting and authenticating over SSH')).toBe('建立 SSH 连接与认证');
+    expect(localizeNotice('Checking remote environment…')).toBe('检测远程环境…');
+    expect(localizeNotice('Downloading Node.js v22.22.3 x64…')).toBe('下载 Node.js v22.22.3 x64 发行包…');
+    expect(localizeNotice('Uploading to remote host…')).toBe('上传到远程机…');
+    expect(localizeNotice('Node.js v22.22.3 installed')).toBe('Node.js v22.22.3 安装完成');
+    expect(localizeNotice('Environment probe complete — node v22.22.3')).toBe('环境探测完成,node v22.22.3');
+    expect(localizeNotice('Auto-installing Node.js v22.22.3…')).toBe('自动安装 Node.js v22.22.3…');
+    expect(localizeNotice('Remote server ready — version matches')).toBe('远程 server 已就绪,版本一致');
+    expect(localizeNotice('Deploying remote server…')).toBe('部署远程 server…');
+    expect(localizeNotice('Remote environment ready')).toBe('远程环境就绪');
   });
 });
 

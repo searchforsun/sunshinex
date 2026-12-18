@@ -43,7 +43,7 @@ function makeConn(over: Partial<ProjectSelectConn> = {}): ProjectSelectConn & {
 
 /** 行夹具:默认锚置顶/本地别名行/远程行(kind/hostId 透传) */
 const baseRows = (): ProjectSelectRow[] => [
-  { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+  { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 },
   { slug: 'p1', root: 'D:/w/alpha', sessionCount: 2, name: 'Alpha 项目' },
   { slug: 'ws-rem', root: 'ssh://h1/home/u/proj', sessionCount: 3, kind: 'remote', hostId: 'h1', hostName: '' },
 ];

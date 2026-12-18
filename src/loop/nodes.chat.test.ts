@@ -5,6 +5,7 @@ import * as path from 'path';
 import assert from 'node:assert/strict';
 import { ScriptedAdapter } from '../model/adapter';
 import type { ModelAdapter } from '../model/adapter';
+import { DEFAULT_SUMMARY_STRATEGY } from '../harness/prompts/summarizer';
 import type { ChatRequest, ChatResult } from '../types';
 
 /**
@@ -102,7 +103,7 @@ test('压缩摘要走 chat 面（tools 字段 submit_summary）', async () => {
     },
   ]);
   const { summarizeWithModel } = await import('../harness/context/summarizer');
-  const summary = await summarizeWithModel(stub, [{ id: 'c1', summary: 'line1', type: 'history', priority: 1 }], 100);
+  const summary = await summarizeWithModel(stub, [{ id: 'c1', summary: 'line1', type: 'history', priority: 1 }], 100, undefined, DEFAULT_SUMMARY_STRATEGY);
   assert.ok(summary, 'summary must be produced from structured submit_summary');
   assert.match(summary!, /fix the bug/);
   const names = (stub.requests[0].tools ?? []).map((t) => t.function.name);
@@ -131,7 +132,8 @@ test('learned 提炼走 chat 面（tools 字段 submit_refined_skill）', async 
     },
   ]);
   const { extractLearnedSkill } = await import('../harness/skills/learned-extract');
-  const out = await extractLearnedSkill(stub, { goal: 'g', reply: 'r', outcome: 'done', digest: 'd', recent: [], existing: [] });
+  const { DEFAULT_LEARNED_STRATEGY } = await import('../harness/prompts/learned');
+  const out = await extractLearnedSkill(stub, { goal: 'g', reply: 'r', outcome: 'done', digest: 'd', recent: [], existing: [], strategyBody: DEFAULT_LEARNED_STRATEGY });
   assert.ok(out?.skill, 'refined skill must be produced');
   assert.equal(out!.skill!.name, 'fix-flaky-tests');
   const names = (stub.requests[0].tools ?? []).map((t) => t.function.name);

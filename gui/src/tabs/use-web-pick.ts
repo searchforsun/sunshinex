@@ -7,7 +7,7 @@ interface PickWv {
   getWebContentsId(): number;
 }
 
-/** 元素拾取脚本(2026-11-04 元素选取面):注入页内——悬停高亮/点击捕获/Escape 取消;
+/** 元素拾取脚本(元素选取面):注入页内——悬停高亮/点击捕获/Escape 取消;
  *  回传 {url,title,path,html}(html 截 2000 字防大 DOM 灌会话);capture 阶段拦截页面自身点击 */
 const PICK_ELEMENT_JS = String.raw`
 (() => new Promise((resolve) => {
@@ -51,10 +51,10 @@ const PICK_ELEMENT_JS = String.raw`
 }))`;
 
 /**
- * 元素选取簇(WebTab 外提,D62 批J;2026-11-04 用户裁定「选中元素发到会话,补页签 id/网址等
+ * 元素选取簇(WebTab 外提,D62 批J;「选中元素发到会话,补页签 id/网址等
  * 元数据」):注入拾取脚本→悬停高亮→点击捕获(定位路径+outerHTML 片段)+页元数据,Escape 取消;
  * DevTools 开着也能用(不走其选中态,通道独立)。两入口:发主对话(事件通道)/发辅助会话。
- * 2026-11-04 CDP Overlay inspect 改宗+交互简化(用户裁定):工具条独立钮(自由尺寸前,检视中
+ * CDP Overlay inspect 改宗+交互简化:工具条独立钮(自由尺寸前,检视中
  * active 态)→原生高亮+showInfo 信息条→点击直投主对话;点网页外/Esc 自动退出。
  */
 export function useWebPick(wvRef: RefObject<PickWv | null>): {
@@ -65,7 +65,7 @@ export function useWebPick(wvRef: RefObject<PickWv | null>): {
   /** 桥面拾取在途态(订阅回调寻址;refs 免闭包陈旧) */
   const pickWcRef = useRef(0);
   const pickViaBridgeRef = useRef(false);
-  /** 拾取结果直投主对话(2026-11-04 用户裁定「点击后自动放到主对话框,不用再次点击」:选择卡
+  /** 拾取结果直投主对话(「点击后自动放到主对话框,不用再次点击」:选择卡
    *  两段式退役)——⟦token⟧ 简标识落 composer(内容入账本发送期展开) */
   const insertPicked = (el: { wcId: number; url: string; title: string; path: string; html: string }): void => {
     const content = [
@@ -96,7 +96,7 @@ export function useWebPick(wvRef: RefObject<PickWv | null>): {
       if (info !== null && info.html !== '') insertPicked({ wcId, url: info.url, title: info.title, path: info.path, html: info.html });
     });
   }, []);
-  // 点击非网页区=自动退出(2026-11-04 用户裁定):host DOM 事件不经 webview,网页内点击被
+  // 点击非网页区=自动退出:host DOM 事件不经 webview,网页内点击被
   // inspect 模式拦截不冒泡到宿主——picking 期宿主任一 pointerdown 即页外,捕获段先于 UI 处理
   useEffect(() => {
     if (pickState !== 'picking' || pickViaBridgeRef.current !== true) return;
@@ -115,18 +115,18 @@ export function useWebPick(wvRef: RefObject<PickWv | null>): {
     const wv = wvRef.current;
     if (wv === null) return;
     if (pickState === 'picking') {
-      // 检视中再点=取消(2026-11-04 用户裁定:按钮开合态随检视,选中/点外/Esc/再点均收)
+      // 检视中再点=取消(按钮开合态随检视,选中/点外/Esc/再点均收)
       exitPick();
       return;
     }
     const failHint = (): void => {
-      // 2026-11-04 用户裁定:失败提示=通知框形态,3s 自愈回落,不常驻
+      // 失败提示=通知框形态,3s 自愈回落,不常驻
       setPickState('failed');
       window.setTimeout(() => setPickState((c) => (c === 'failed' ? 'idle' : c)), 3000);
     };
     const bridge = window.sunshinexWindow?.pickElementStart;
     if (bridge !== undefined && wv.executeJavaScript !== undefined) {
-      // 桌面壳桥面(2026-11-04 用户裁定「任何页面都能选取,参考开源实现」):CDP Overlay inspect=
+      // 桌面壳桥面(「任何页面都能选取,参考开源实现」):CDP Overlay inspect=
       // DevTools 检视同源——原生蓝框+showInfo 信息条+点击拦截在浏览器层,不注脚本,
       // 任意 CSP/框架页面可用(注入版被页面环境卡死即此弃因)。结果经 onPickNode 回投
       let wcId = 0;

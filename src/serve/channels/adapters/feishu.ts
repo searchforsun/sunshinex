@@ -1,28 +1,28 @@
 /**
- * 飞书适配器（2026-11-22 用户裁定「先提供飞书一个能力,飞书我可以直接测试」）：官方 SDK
+ * 飞书适配器：官方 SDK
  * （@larksuiteoapi/node-sdk）**WS 长连接**收事件（自建应用,无需公网回调）、HTTP 面回消息。
  * - 入站:im.message.receive_v1 → 规范化 InboundMessage（P0 仅 text 消息;群聊 mentions 在场=atBot,
  *   私聊恒 true——群聊仅 @ 机器人才会推消息的语义由飞书侧保证,mentions 是双保险）。
  * - 出站:reply 走 im.message.reply（引用入站 message_id,raw 携带）;send 走 im.message.create
  *   （receive_id_type=chat_id）;均 msg_type=text（P0 纯文本,caps.markdown=false 走投影降级链）。
  * - 测试连接(dry-run):WS 连上 + GET /open-apis/bot/v3/info 取 bot.app_name 作 botId。
- * - 接收 icon(2026-11-23 用户裁定「任何输入都要有接收 icon,这就是已读标记,包括命令输入」):
+ * - 接收 icon(任何输入都要有已读标记,包括命令输入):
  *   入站即贴官方 OnIt「处理中」表情——命令/回执/任务全消息统一已读标记,回答送达(reply)自动
  *   摘除;同消息幂等(重投/受理链路复入不双贴);失败静默(icon 是确认面,不阻断处理);
  *   ack 平台面对飞书即空操作(已读标记已贴,受理免文本/排队文本由 engine 文案路负责)。
- * - 定向 @(2026-11-22 用户裁定「群聊才 @ 人」):caps.mention=true——群聊出站 @ 标签由飞书服务端
+ * - 定向 @(仅群聊 @ 人):caps.mention=true——群聊出站 @ 标签由飞书服务端
  *   渲染真实姓名(单聊零 @,回执式回复天然指向本人;text 面 `<at user_id>`/卡片面 `<at id>`
  *   两套语法各随其面);发送者姓名富化走通讯录 API+缓存(权限未开静默降级 open_id)。
- * - markdown(2026-11-23 用户裁定「不是卡片,是普通文本中显示 md 格式化——可复制」):
+ * - markdown(非卡片,普通文本中显示 md 格式化——可复制):
  *   caps.markdown=true/card=false——投影正文走 post 富文本单 `md` 标签:标准消息气泡保留
  *   完整右键菜单(复制/回复/转发),语法=CommonMark 0.31+GFM(标题/GFM 表格(前后空行分隔)/
  *   围栏代码块/任务列表/引用);at 提及=<at user_id>(与 text 面同语法,md 标签内直用)。
- * - 凭证:App ID 走 cfg.ident.appId,App Secret 走 deps.secret（cfg.secret 内联,2026-11-22 裁定）。
+ * - 凭证:App ID 走 cfg.ident.appId,App Secret 走 deps.secret（cfg.secret 内联）。
  * SDK 靠 start() 内动态 import——加载延迟到首个飞书通道启用;连接保活/断线重连由 SDK 内部负责
  * （Reconnect/pingLoop）,stop() = ws.close() 主动退场。
  */
 import { CHANNEL_MAX_TEXT_LENGTH } from '../model';
-import { ChannelAdapterError } from './types';
+import { ChannelAdapterError } from './error';
 import type { AdapterDeps, ChannelAdapter, ChannelPermissionRow, ChatRef } from './types';
 import type { ChannelConfig, DeliveryCaps, InboundMessage, OutboundMessage } from '../model';
 
@@ -32,7 +32,7 @@ const APP_ID_RE = /^cli_[0-9a-fA-F]{16}$/;
 /** 飞书 text 消息 content JSON 上限防御（正常 <1KB;超限按畸形丢正文） */
 const CONTENT_PARSE_MAX = 64 * 1024;
 
-/** 接收 icon 表情（2026-11-23 用户裁定「任何输入都要有接收 icon,这就是已读标记」）：OnIt=
+/** 接收 icon 表情（任何输入的统一已读标记）：OnIt=
  *  飞书官方「正在处理」表情，入站即贴（命令/回执/任务全消息统一），回答到达（reply）后摘除 */
 const ACK_EMOJI = 'OnIt';
 
@@ -79,13 +79,13 @@ function eventOf(data: unknown): FeishuMessageEvent {
 }
 
 /** 纯函数（单测锚点）：飞书文本消息里的 @ 提及占位符（`@_user_1`）→ 真实姓名
- *  （2026-11-25 用户报障「agent 上下文里只看到 @_user_1,不知道是谁」）:mentions 数组自带
+ *  （agent 上下文不得出现 @_user_1 式占位符）:mentions 数组自带
  *  key/name/id——按 key 全文替换成 `@姓名`（姓名缺席用 open_id 兜底;机器人自身也会在这份名单）;
  *  非文本/无占位符/形状不符零改动 */
 export function feishuResolveMentions(text: string, mentions: unknown): string {
   if (text === '') return text;
   // 残留占位符一律清除（mentions 缺失/形状不符时也不得把平台内部编码送进模型与转录）:
-  // 新消息的用户气泡只含用户内容（2026-11-25 用户裁定「不兼容老记录,保证新气泡只包含用户消息」）
+  // 新消息的用户气泡只含用户内容（不做旧记录兼容）
   const stripLeftovers = (v: string): string => v.replace(/@_user_\d+\s*/g, '');
   if (!Array.isArray(mentions)) return stripLeftovers(text);
   let out = text;
@@ -177,7 +177,7 @@ interface LarkUserResponse extends LarkRespBase {
   data?: { user?: { name?: string } };
 }
 
-/** Lark 业务响应公共头（2026-11-25 排查:SDK request 对 code!==0 的**业务错误不抛异常**,
+/** Lark 业务响应公共头（SDK request 对 code!==0 的**业务错误不抛异常**,
  *  直接回 {code,msg}——读面必须判 code） */
 interface LarkRespBase {
   code?: number;
@@ -195,8 +195,8 @@ interface LarkChatMembersResponse extends LarkRespBase {
   data?: { items?: Array<{ member_id?: string; name?: string }>; has_more?: boolean; page_token?: string };
 }
 
-/** 飞书权限探测三态判定（纯函数·单测锚点，2026-11-25 用户指正「没申请的显示已开通,已开通的
- *  显示未确认」根修）：**只有明确证据才给 true**——code 0=成功;非权限码的业务错误(参数非法/
+/** 飞书权限探测三态判定（纯函数·单测锚点——未申请的不得显示已开通、已开通的不得显示未确认）：
+ *  **只有明确证据才给 true**——code 0=成功;非权限码的业务错误(参数非法/
  *  目标不存在)=有权限;权限码(99991672 系)或权限文案=false;无可解析码/传输失败=null(未知),
  *  绝不再把「请求失败」当「已开通」 */
 export function feishuPermissionVerdict(resp: { code?: number; msg?: string }): boolean | null {
@@ -220,7 +220,7 @@ export class FeishuAdapter implements ChannelAdapter {
   private readonly nameCache = new Map<string, Promise<string | undefined>>();
   /** 聊天名称缓存（chatId → 群名,含失败=undefined 不再反复打）：hover 聊天名称行富化面 */
   private readonly chatCache = new Map<string, Promise<string | undefined>>();
-  /** 群成员姓名表缓存（chatId → open_id→name;2026-11-25 用户报障「群聊权限已有,用户名还是拿不到」）:
+  /** 群成员姓名表缓存（chatId → open_id→name;通讯录取名失败时的回落面）:
    *  通讯录取名失败时按群成员列表回落——同一 im:chat:readonly 权限即可取成员姓名;只缓存成功 */
   private readonly memberNamesCache = new Map<string, Promise<Map<string, string> | undefined>>();
 
@@ -377,7 +377,7 @@ export class FeishuAdapter implements ChannelAdapter {
   }
 
   /** 发送者姓名（通讯录 API + 进程内缓存）:权限未开（需 contact:user.base:readonly 等通讯录
-   *  读域）静默降级 open_id。**只缓存成功**（2026-11-25 根修:失败曾永久缓存→权限后来开通也
+   *  读域）静默降级 open_id。**只缓存成功**（失败缓存会永久化——权限后来开通也
    *  再不重试,直到进程重启）——失败即摘缓存,下条消息再试 */
   private userName(openId: string): Promise<string | undefined> {
     const hit = this.nameCache.get(openId);
@@ -394,11 +394,11 @@ export class FeishuAdapter implements ChannelAdapter {
         const name = resp?.data?.user?.name;
         if (typeof name === 'string' && name !== '') return name;
         // 可诊断:接口 code 0 但用户对象只有 open_id/user_id/union_id——权限已开,是**数据权限
-        // 范围**未覆盖该成员（2026-11-26 用户报障「权限都显示已开通,还是拿不到用户名」实测）
+        // 范围**未覆盖该成员（实测形态）
         (this.deps.log ?? (() => {}))(`feishu 用户姓名缺失(${openId}): 通讯录接口成功但未含 name——应用通讯录数据权限范围未覆盖该用户（开发者后台「权限管理→数据权限」可放到全员），或为外部租户用户`);
         return undefined;
       } catch (e) {
-        // 可诊断日志（2026-11-25 用户报障「群聊权限已有,用户名拿不到」）:姓名走通讯录 API,
+        // 可诊断日志:姓名走通讯录 API,
         // 需「通讯录」读权限（contact:user.base:readonly）且应用可见范围含该用户——与群权限无关
         (this.deps.log ?? (() => {}))(`feishu 用户姓名读取失败(${openId}): ${e instanceof Error ? e.message : String(e)}；通讯录读权限 contact:user.base:readonly 未授权或用户不在应用可见范围`);
         return undefined;
@@ -412,10 +412,10 @@ export class FeishuAdapter implements ChannelAdapter {
   }
 
   /** 聊天名称（GET im/v1/chats/:chat_id 的 name;需 im:chat:readonly 域）：群聊=群名（悬浮卡
-   *  聊天名称行,2026-11-24 用户裁定「群聊就是群聊名称」）;单聊群名常空甚至群信息接口直接报错
-   *  ——**按消息 chatKind 回落成员列表**（chats/:chat_id/members 同域可取成员姓名,2026-11-25
-   *  用户报障「有 im:chat 权限仍拿不到单聊名称」根修:不再依赖通讯录读域,也不以群信息成功为前提）。
-   *  失败**不缓存**（2026-11-25 同轮根修:失败曾永久缓存→权限后开/版本发布后仍恒 undefined,
+   *  聊天名称行,群聊=群名）;单聊群名常空甚至群信息接口直接报错
+   *  ——**按消息 chatKind 回落成员列表**（chats/:chat_id/members 同域可取成员姓名——
+   *  不再依赖通讯录读域,也不以群信息成功为前提）。
+   *  失败**不缓存**（失败缓存会永久化→权限后开/版本发布后仍恒 undefined,
    *  直到进程重启才重试）——成功才进 chatCache,失败即摘,下条消息自然重试（每消息至多一次调用） */
   private chatName(chatId: string, chatKind: 'direct' | 'group'): Promise<string | undefined> {
     const hit = this.chatCache.get(chatId);
@@ -428,7 +428,7 @@ export class FeishuAdapter implements ChannelAdapter {
         const name = resp?.data?.name;
         if (typeof name === 'string' && name !== '') return name;
       } catch (e) {
-        // 读取失败可诊断（2026-11-25 用户报障「hover 还是显示聊天 id」）:群聊名称需应用开通
+        // 读取失败可诊断:群聊名称需应用开通
         // 「获取群组信息」(im:chat:readonly)——失败静默降级,但留一行日志供排查（单聊仍走下方
         // 成员回落,不受此失败影响）
         (this.deps.log ?? (() => {}))(`feishu chat info 读取失败(${chatId}): ${e instanceof Error ? e.message : String(e)}；群聊名称需应用开通 im:chat:readonly`);
@@ -464,9 +464,9 @@ export class FeishuAdapter implements ChannelAdapter {
     (this.deps.log ?? (() => {}))(`feishu ${name} 失败(${key}): code=${resp.code} msg=${resp.msg ?? ''}`);
   }
 
-  /** 权限自检（2026-11-25 用户裁定「创建通道时主动检测缺少哪些权限,给弹窗说明,哪些必须/哪些可选,
-   *  缺失时兜底显示什么」）——2026-11-26 用户报障「权限都已开通,用户名/聊天名还是 id」后按**真实
-   *  被拦的接口**重定口径:
+  /** 权限自检（创建通道时主动检测缺少哪些权限,给弹窗说明,哪些必须/哪些可选,
+   *  缺失时兜底显示什么）——按**真实
+   *  被拦的接口**判定口径:
    *  ① im:chat.members:read(或 im:chat:readonly/im:chat/im:chat.group_info:readonly 任一):
    *     成员**枚举**才被 scope 拦——GET /im/v1/chats/:chat_id 与 /im/v1/chats 对 bot 所在聊天
    *     不受限（实测成功）;
@@ -543,7 +543,7 @@ export class FeishuAdapter implements ChannelAdapter {
     return rows;
   }
 
-  /** 群成员姓名回落（2026-11-25 用户报障「群聊权限已有,用户名拿不到」根修）:通讯录取名需
+  /** 群成员姓名回落（通讯录取名被权限拦时的回落面）:通讯录取名需
    *  contact 读域——改用 GET im/v1/chats/:chat_id/members（im:chat:readonly 同域）建
    *  open_id→name 表;按 chat 缓存,只缓存成功。分页至多 3 页(300 人)防大群卡顿,超出者回落 id */
   private memberName(chatId: string, openId: string): Promise<string | undefined> {

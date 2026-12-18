@@ -47,7 +47,7 @@ export function makeLoopNode(id: string, config: LoopNodeConfig): GraphNode {
         // fork 私有面收口(「spawn 只在主链工具面」全局不变量)+ fork 面剔除族闭合(L2 终审 Important):
         // 子面剔 spawn,并同源剔 FORK_EXCLUDED_TOOLS(send_agent_team_message / create_agent_teammate / 板四件套
         // ——防 lead 冒充,与 subagent/loop 同一常量)与 SUNX_ORCHESTRATION_TOOLS(dispatch_task/task_status
-        // ——编排件不下放,防子生孙/自派发,2026-11-15 sunx P1 Task 3 fix round 1,与 subagent/loop 同一常量)
+        // ——编排件不下放,防子生孙/自派发,与 subagent/loop 同一常量)
         { ...deps, registry: deps.registry.derive({ exclude: [SPAWN_TOOL_NAME, ...SUNX_ORCHESTRATION_TOOLS, ...FORK_CATALOG_LOAD_EXCLUDED, ...FORK_EXCLUDED_TOOLS] }), scope: 'fork' as const },
         {
           ruleCheckers: config.ruleCheckers,

@@ -1,10 +1,10 @@
-// 跨 Sunx 对等消息宿主实现（2026-11-26 用户裁定「两个工具实现 sunx 之间的聊天」；「只投活实例」）：
+// 跨 Sunx 对等消息宿主实现（两个工具实现 sunx 之间的聊天；只投活实例）：
 // 活实例=daemon 会话表里 attachedJournalId 命中的运行时（未在座=不可达，不 attach——裁定只投活实例）。
 // 枚举数据源=域容器（sunxContainerDir/<jid>/data listSessions + 旁车 meta 的 charterText/root/活动），
 // 与 GET /sunx/sessions 同底座；行内容原样（名称/品性零翻译——用户裁定「内容是什么就是什么」）。
 // 投递=对方视角的**用户消息**语义（用户气泡直接入队）：idle→submitExternal（回显帧+起轮），
 // running→steer（排队，轮收束补跑）；来源归因 fromSunx 由本层按 caller 会话补全（工具壳不持身份）。
-// 三道护栏（2026-12-07 用户裁定「要加上限流和循环检测……发送时检测相关消息在排队,工具上给出提示」）：
+// 三道护栏（限流/连环深度检测/排队重复检测——提示随工具回执透出）：
 // 发送方滑动窗限流（RateGuard）、目标方连环深度上限拒发（peerTurnDepth——多方环上任一节点到
 // 顶即断链）、排队重复拒发+队列深度随回执透出（queuedAhead——异步排队实时性可见）。
 import { readSessionMeta } from '../session/journal';
@@ -14,7 +14,7 @@ import type { SunxPeerRef } from '../types';
 import { DEFAULT_GROUP_ID, appendRoomPeer, effectiveGroupIdOf, groupById, inferQuote, lastMessageAt, liveByJournal, scanSunxContainerSessions } from './sunx-groups';
 import type { RateGuard } from '../rate-guard';
 
-/** 连环深度上限（2026-12-07 用户裁定）：目标连续由对等消息触发的轮数到顶即拒收——发送方工具
+/** 连环深度上限：目标连续由对等消息触发的轮数到顶即拒收——发送方工具
  *  收到可读错误自然停链。与 WakeController maxChain=10 同量级（单节点自主活动人感安全水位） */
 const PEER_LOOP_DEPTH_CAP = 8;
 
@@ -72,9 +72,9 @@ function callerGroup(sessions: ReadonlyMap<string, PeersSessionLike>, callerId: 
 /**
  * 实例枚举（同群；排己；归档不列）：域容器逐域 listSessions（行形=id/title/firstUser/updatedAt/archived/
  * root/runs/steps）+ 旁车 charterText + 群归属。**存在即列**——GUI SUNX 分组可见面=未归档存在实例面，
- * 枚举与之同口径（2026-11-26 用户裁定「gui侧肯定都是活的」）；在座与否只作状态标注（running/idle/
+ * 枚举与之同口径（GUI 可见面=活实例）；在座与否只作状态标注（running/idle/
  * not open），未在座实例投递时自动 attach（见 deliver 的 ensureLive 缝）——不再以「有运行时」为列/投条件。
- * 群组规格（2026-11-26）：只列 caller 同群成员；置首一行群目标（kind='group'，id=群 id），成员回群主
+ * 群组规格：只列 caller 同群成员；置首一行群目标（kind='group'，id=群 id），成员回群主
  * 即发到这一行。跨群成员不列（作用域隔离）。
  */
 export function listSunxPeers(sessions: ReadonlyMap<string, PeersSessionLike>, callerId: string): SunxPeerInfo[] {
@@ -135,7 +135,7 @@ export function deliverToTarget(
     quote?: { name: string; text: string };
     /** 随行图片（群主 fan-out；工具消息暂无图片）：dataURL 列，原样进目标用户消息 */
     images?: string[];
-    /** 要求实时送达（2026-12-07 用户裁定）：目标忙或有排队即强制阻断，回执带排队元数据
+    /** 要求实时送达：目标忙或有排队即强制阻断，回执带排队元数据
      *  （条数/来源方名单/其中己方条数——**不含内容**：其他 Sunx 的消息内容是它们与目标的
      *  对话，第三方发送方不可见；内容披露面=目标会话的队列 chips，用户永远可见） */
     realtime?: boolean;
@@ -166,7 +166,7 @@ export function deliverToTarget(
   if (target.pendingSnapshot().length > 0) {
     return { ok: false, error: `cannot deliver to ${name}: awaiting input - answer its question in its session first` };
   }
-  // 循环检测闸（2026-12-07 用户裁定）：目标连续对等触发轮数到顶即拒收——错误回发送方工具（模型面
+  // 循环检测闸：目标连续对等触发轮数到顶即拒收——错误回发送方工具（模型面
   // 可读），环在首个到顶节点关门。多方环/两方乒乓/级联同式覆盖（每节点深度都在涨）
   if (target.peerTurnDepth() >= PEER_LOOP_DEPTH_CAP) {
     return {
@@ -176,10 +176,10 @@ export function deliverToTarget(
   }
   const quoteLine = opts?.quote !== undefined ? `> [${opts.quote.name}] ${opts.quote.text}\n` : '';
   const body = `[fromSunx: ${from.name} (${from.id})] ${quoteLine}${text}\n\n(From another Sunx, not from the user. Reply to that Sunx with send_sunx_messages, to="${from.id}".)`;
-  // 排队可见性（2026-12-07 用户裁定「检测相关消息在排队,工具上给出提示」）：完全同文重复（同发送方
+  // 排队可见性（相关消息在排队→工具回执提示）：完全同文重复（同发送方
   // +同正文）已在队=拒发（重发不会加速处理——确定性防重）；其余情形队列深度随回执透出
   const queuedItems = target.steerQueueItems();
-  // 实时闸（2026-12-07 用户裁定「选择实时,有排队则强制阻断,返回排队的信息」）：忙或有排队即拒，
+  // 实时闸（实时=有排队即强制阻断,回执只带排队元数据）：忙或有排队即拒，
   // 元数据出队——条数/来源方名单/己方条数，零内容（隔离口径：其他 Sunx 与目标之间的对话内容
   // 对第三方发送方不可见；内容披露面=目标会话队列 chips，用户永远可见）
   if (opts?.realtime === true && (target.status() !== 'idle' || queuedItems.length > 0)) {
@@ -214,9 +214,9 @@ export function deliverToTarget(
  *  - 目标=本群群 id → 写房间 peer（回复群主），不 attach 任何会话；回执 kind='group'
  *  - 目标=同群成员（含未在座可 attach 的实例）→ 现有 idle/running/409 用户消息语义；成功后房间镜像
  *  - 跨群/归档/未知/自己 → 英文可读错误
- *  - 注入 md = 来源前缀 + 正文 + 回答提示行（2026-11-26 用户二轮裁定「提示添加到这里」：
+ *  - 注入 md = 来源前缀 + 正文 + 回答提示行（回答提示随消息正文进模型面：
  *    回答提示随消息正文进模型面，不再只靠工具描述；提示行恒英文——进模型上下文的文案恒英文
- *    单语，2026-09-18 prompt-english-only；GUI 显示侧前缀与提示行同剥，用户只看到正文） */
+ *    单语——进模型上下文的文案恒英文纪律；GUI 显示侧前缀与提示行同剥，用户只看到正文） */
 export function deliverSunxPeerMessage(
   sessions: ReadonlyMap<string, PeersSessionLike>,
   callerId: string,
@@ -240,7 +240,7 @@ export function deliverSunxPeerMessage(
   const groupId = callerGroup(sessions, callerId);
 
   // 群目标（回群主）：群 id 必须=caller 自己的群；只写房间，不投任何会话。
-  // **不限流**（2026-12-07 用户裁定「限流后,可以发送给用户或者群主」）：房间回写=止损汇报通道，
+  // **不限流**（止损面恒畅——限流期仍可发送给用户或群主）：房间回写=止损汇报通道，
   // 限流拦截期间必须保持畅通（零模型调用的廉价写,环风险为零——房间消息不触发任何轮）
   if (to.startsWith('grp_')) {
     if (to !== groupId) return { ok: false, error: `cannot send_sunx_messages to ${to}: not your group` };
@@ -256,7 +256,7 @@ export function deliverSunxPeerMessage(
     return { ok: true, name: group.name, queued: false, kind: 'group' };
   }
 
-  // 发送方限流闸（2026-12-07 用户裁定，仅拦实例间互发——群主通道已在上方先行放行）：窗口超限
+  // 发送方限流闸（仅拦实例间互发——群主通道已在上方先行放行）：窗口超限
   // 即拒（错误模型面可读，escapeHint 指明逃生通道=用户会话答复或群主房间，止损路径永远畅通）
   const rateError = opts?.rateGuard?.check(from.id, 'report to the user by ending your turn with a summary, or send to the group id (owner channel, not rate limited)');
   if (rateError !== undefined) return { ok: false, error: rateError };

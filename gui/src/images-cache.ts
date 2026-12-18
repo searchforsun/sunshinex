@@ -3,7 +3,7 @@ import { LruMap } from './lru-map';
 import type { Connection } from './connection';
 
 /**
- * images-cache 引用解析(2026-10-31 用户裁定「图片暂存项目数据目录 images-cache,上下文引用文件
+ * images-cache 引用解析(「图片暂存项目数据目录 images-cache,上下文引用文件
  * 地址」GUI 显示面):daemon 档/上下文里的图片附件是文件地址(dataURL/http 之外的本地路径),
  * 气泡/工具行缩略图经既有 /app/file 端点取回 base64 转 dataURL 显示。三态:dataURL/http 原样
  * 直显;本地地址取回成功→dataURL;取回失败(原始图片已删等)→ null=渲染占位图标识(不显破图)。

@@ -1,5 +1,5 @@
 /**
- * 快捷键集中分发器 + 动作总线(2026-11-25 调研轮,取代散落的 window keydown 内联绑定):
+ * 快捷键集中分发器 + 动作总线(取代散落的 window keydown 内联绑定):
  * window keydown 捕获态按注册表规范化匹配 → 动作 id → bus 广播;处理器回 true=已消费,
  * 分发器才 preventDefault + stopImmediatePropagation——未消费不拦(如 Alt+← 无史可退时
  * 放浏览器态原生历史导航,与旧 use-nav-history 行为一致)。

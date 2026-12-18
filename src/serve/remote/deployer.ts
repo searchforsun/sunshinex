@@ -1,5 +1,5 @@
 /**
- * server bundle 部署器(spec 2026-11-24 远程工作区 SSH §5):把本地 esbuild 单文件
+ * server bundle 部署器(远程工作区 SSH 规格 §5):把本地 esbuild 单文件
  * dist-remote/server.cjs(+remote-server.version 档,bundle 脚本产物)部署到远程
  * ~/.sunshinex/remote/。部署发生在协议会话建立前(鸡生蛋解耦,简报 Interfaces 钉死)——
  * conn 只依赖裸 ssh2 连接级访问器 `{exec, sftpRead, sftpWrite, sftpStat}`,不经 RemoteChannel;
@@ -59,7 +59,7 @@ export interface RemoteServerArchive {
   sha256: string;
 }
 
-export interface DeployResult {
+interface DeployResult {
   version: string;
   /** true=本次上传+换装(首装/档不符);false=档一致秒级跳过(头注裁定) */
   launched: boolean;
@@ -74,7 +74,7 @@ const VERSION_BASENAME = 'version';
 /** 探测要求:远程登录 shell PATH 内 node 主版本 ≥ 22(spec §5 远程前提;package engines 同值)。 */
 const MIN_NODE_MAJOR = 22;
 
-/** ---------- 远程 node 自动安装(2026-12-08 用户裁定「初次连接提供一个初始化的过程,远程
+/** ---------- 远程 node 自动安装(初次连接提供初始化过程,远程
  *  准备环境」:node 缺失/过旧不再只报错,首次连接自动准备环境) ----------
  *  策略(免 sudo,不碰系统包管理器——不改动用户系统环境):桌面侧下载 nodejs.org/dist 官方
  *  linux tar.gz(钉版 LTS;~/.sunshinex/remote-node-cache 本地缓存,重装主机零重复下载)→
@@ -119,7 +119,7 @@ async function fetchNodeTarball(url: string, cacheFile: string): Promise<Buffer>
   return buf;
 }
 
-export interface NodeInstallOpts {
+interface NodeInstallOpts {
   /** 远程 HOME(探测臂 marker 提取;解包落点与 tarball 暂存都拼在这下面) */
   home: string;
   /** tarball 下载注入缝(测试桩;缺省 https 下载+本地缓存) */
@@ -129,12 +129,12 @@ export interface NodeInstallOpts {
 }
 
 /** 阶段回调统一形(level=ok 完成/run 进行中/err 失败;msg 面向用户直显)。 */
-export type DeployStageHook = (level: 'ok' | 'run' | 'err', msg: string) => void;
+type DeployStageHook = (level: 'ok' | 'run' | 'err', msg: string) => void;
 
 /** 远程安装 node(免 sudo;头注策略):下载/缓存→上传→解包→自装目录探测复核。 */
 async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promise<{ home: string; nodeVersion: string }> {
   const stage = (level: 'ok' | 'run' | 'err', msg: string): void => opts.onStage?.(level, msg);
-  stage('run', '检测远程环境…');
+  stage('run', 'Checking remote environment…');
   const [kernel, machine] = [await conn.exec('uname -s'), await conn.exec('uname -m')];
   if (kernel.stdout.trim() !== 'Linux') {
     throw new Error(`远程自动安装仅支持 Linux 远程机,实探 ${kernel.stdout.trim() || '未知'}。请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
@@ -143,11 +143,11 @@ async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promi
   if (arch === null) {
     throw new Error(`远程架构不支持自动安装,实探 ${machine.stdout.trim() || '未知'}。请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
   }
-  stage('run', `下载 Node.js ${NODE_REMOTE_VERSION} ${arch} 发行包…`);
+  stage('run', `Downloading Node.js ${NODE_REMOTE_VERSION} ${arch}…`);
   const url = `https://nodejs.org/dist/${NODE_REMOTE_VERSION}/node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`;
   const cacheFile = path.join(os.homedir(), '.sunshinex', 'remote-node-cache', `node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`);
   const tarball = opts.fetchTarball !== undefined ? await opts.fetchTarball(url) : await fetchNodeTarball(url, cacheFile);
-  stage('run', '上传到远程机…');
+  stage('run', 'Uploading to remote host…');
   const home = opts.home.replace(/\/+$/, '');
   const tgz = `${home}/.sunshinex/node.tar.gz`;
   const nodeDir = `${home}/${LOCAL_NODE_DIR}`;
@@ -164,7 +164,7 @@ async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promi
   if (verify.code !== 0 || Number.isNaN(major) || major < MIN_NODE_MAJOR) {
     throw new Error(`自动安装后 node 仍不可用(${verify.stderr.trim().slice(0, 120) || vLine || '(无输出)'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
   }
-  stage('ok', `Node.js ${vLine} 安装完成`);
+  stage('ok', `Node.js ${vLine} installed`);
   return { home: opts.home, nodeVersion: vLine! };
 }
 
@@ -244,9 +244,9 @@ async function uploadSwapAndVerify(conn: DeployConn, bundle: Buffer, newPath: st
   throw new Error(`server bundle sha256 复核不符(重传一次后仍不一致):期望 ${expectedSha.slice(0, 16)}…,远程实得 ${lastSha.slice(0, 16)}…——请检查远程磁盘/传输面后重试`);
 }
 
-export interface DeployOpts {
-  /** node 探测失败时自动安装(缺省 true——2026-12-08 用户裁定「初次连接提供一个初始化的
-   *  过程,远程准备环境」;测试可显式 false 钉死报错臂/免下载面) */
+interface DeployOpts {
+  /** node 探测失败时自动安装(缺省 true——初次连接自动准备远程环境;
+   *  测试可显式 false 钉死报错臂/免下载面) */
   autoNode?: boolean;
   /** 阶段回调(环境探测/自动安装/server 部署各步骤,池侧推 stages 台账+广播) */
   onStage?: DeployStageHook;
@@ -260,10 +260,10 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
   let probe: { home: string; nodeVersion: string };
   try {
     probe = await probeRemote(conn);
-    opts.onStage?.('ok', `环境探测完成,node ${probe.nodeVersion}`);
+    opts.onStage?.('ok', `Environment probe complete — node ${probe.nodeVersion}`);
   } catch (e) {
     if (opts.autoNode !== false && e instanceof NodeEnvError && e.installable && e.home !== '') {
-      opts.onStage?.('run', `自动安装 Node.js ${NODE_REMOTE_VERSION}…`);
+      opts.onStage?.('run', `Auto-installing Node.js ${NODE_REMOTE_VERSION}…`);
       probe = await installRemoteNode(conn, {
         home: e.home,
         onStage: opts.onStage,
@@ -285,11 +285,11 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
     && remoteVersion.version === archive.version
     && remoteVersion.sha256 === archive.sha256
     && remoteVersion.protocol === PROTOCOL_VERSION) {
-    opts.onStage?.('ok', '远程 server 已就绪,版本一致');
+    opts.onStage?.('ok', 'Remote server ready — version matches');
     return { version: archive.version, launched: false }; // 三键全对齐:秒级跳过
   }
 
-  opts.onStage?.('run', '部署远程 server…');
+  opts.onStage?.('run', 'Deploying remote server…');
   const bundle = fs.readFileSync(archive.bundlePath);
   await uploadSwapAndVerify(conn, bundle, newPath, serverPath, archive.sha256);
   // 复核通过才写 version 档(档=「内容已验证」凭证;复核不过不写,下次重连自然重部署)

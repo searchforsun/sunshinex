@@ -26,11 +26,11 @@ export function useAppRewind(opts: {
     void connInstance
       .sessionAnchors(openSessionId)
       .then(async (a) => {
-        // 逐轮 fork(2026-11-04 用户裁定「fork 显示点击点之上所有记录」):turn 在场=点击 run 的
+        // 逐轮 fork(「fork 显示点击点之上所有记录」):turn 在场=点击 run 的
         // 轮序位(点哪轮,分档切在该轮锚点前=新会话时间线即其上全部记录);缺省=最近轮(原行为)
         const last = turn ?? (a.length > 0 ? a[a.length - 1]!.turn : 1);
         const r = await connInstance.forkSession(openSessionId, last);
-        // 侧栏内容随 fork 复制(2026-11-04 用户裁定):父座位页签克隆到子座位——旁路对话页签除外
+        // 侧栏内容随 fork 复制:父座位页签克隆到子座位——旁路对话页签除外
         // (sidechat 语义绑定父档),终端剥 ptyId(pty 归父会话进程,子会话点开即新开);active 不
         // 还原(「侧栏不必还原成父会话的打开状态」)——子座位空 active,页签条全在
         setTabStates((s) => {
@@ -46,7 +46,7 @@ export function useAppRewind(opts: {
       .catch(showOpError);
   };
   const onForkStable = useCallback((turn: number): void => { forkLatestRef.current(turn); }, []);
-  /** 回退(2026-11-05 编辑重发/回到此轮):daemon 挂新会话对象+截短档,此处换座——正文与动态侧栏
+  /** 回退(编辑重发/回到此轮):daemon 挂新会话对象+截短档,此处换座——正文与动态侧栏
    *  (板/待办/子智能体/后台任务)由 openSession+快照播种按新档重建,静态页签按回退点迁座;
    *  编辑文本走 pendingGoal 接力(播种落定才提交,回显不被整替冲掉),纯回退则原文回填新座草稿 */
   const rewindLatestRef = useRef((_req: RewindRequest): Promise<void> => Promise.resolve());

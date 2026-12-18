@@ -187,7 +187,7 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
 
   it('default/无根工作区:账本命中绝对路径(外部拖拽根外落账)照常展开,相对解析保持原样(2026-12-07 用户实测拖 topics 发给模型只是裸 @topics)', () => {
     // 外部拖拽(default 会话根外)→ dropRefsOf 落账绝对路径 → resolve 命中展开绝对链接
-    const abs = 'C:/Users/sunshine/.sunshinex/projects/ws/data/memory/topics/';
+    const abs = 'C:/Users/demo/.sunshinex/projects/ws/data/memory/topics/';
     expect(expandFileRefs('看 @topics', 'default', (n) => (n === 'topics' ? abs : undefined))).toBe(
       `看 [topics](${abs.replace(/\/$/, '')}/)`,
     );
@@ -1156,7 +1156,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     expect(document.querySelector('.seg-collapse.open')).toBeNull();
   });
 
-  it('G14.166 spawn 折叠行带子智能体名(label 优先,回退 agent_id;无名只出动词)', async () => {
+  it('G14.166 spawn 折叠行带子智能体名(label 必传;无 label 不出名,不回退 agent_id)', async () => {
     mountChat([]);
     await flushed();
     fire({ type: 'tool-call', text: 'spawn', ts: Date.now(), payload: { callId: 's1', input: { prompt: 'x', label: '架构分析' } } });
@@ -1165,7 +1165,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     const rows = [...document.querySelectorAll('.entry-tool')];
     expect(rows).toHaveLength(3);
     expect(rows[0]!.textContent).toContain('架构分析'); // label 同源(时间线卡/委派标签)
-    expect(rows[1]!.textContent).toContain('reviewer'); // agent_id 兜底
+    expect(rows[1]!.textContent).not.toContain('reviewer'); // label 必传:无 label 不回退 agent_id
     expect(rows[2]!.textContent).not.toMatch(/spawn\s+\S/); // 无名:只出动词,不编名
   });
 
@@ -1824,7 +1824,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     expect(onOpenAgent).toHaveBeenCalledWith('评审', '评审', longPrompt); // 尾段在场=未被 slice(0,2000) 截断
   });
 
-  it('freshView:辅助对话自身记录随种子落屏(重开/重启恢复不清空)', async () => {
+  it('辅助对话自身记录随种子落屏(重开/重启恢复不清空)', async () => {
     render(
       <Chat
         conn={connOf([
@@ -1835,7 +1835,6 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
         connState="open"
         onBack={() => {}}
         sinkRef={sinkRef}
-        freshView
       />,
     );
     await flushed();
@@ -1849,7 +1848,7 @@ describe('G14.41 write 行 diffstat 保留', () => {
   it('write 行:路径省略时 +N -M 仍在行尾(宽度保留,不随省略消失)', async () => {
     mountChat([]);
     await flushed();
-    fire({ type: 'tool-call', text: 'write', ts: Date.now(), payload: { callId: 'w1', input: { path: 'D:/very/long/path/sunshine-repo-path.md', content: 'x' } } });
+    fire({ type: 'tool-call', text: 'write', ts: Date.now(), payload: { callId: 'w1', input: { path: 'D:/very/long/path/demo-repo-path.md', content: 'x' } } });
     fire({ type: 'tool-result', text: 'written +1 -0', ts: Date.now(), payload: { callId: 'w1' } });
     expect(document.querySelector('.tool-stat-add')?.textContent).toContain('+1');
     expect(document.querySelector('.tool-stat-del')?.textContent).toContain('-0');
@@ -2280,6 +2279,19 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     expect(runCommand).toHaveBeenCalled(); // 纯命令照常执行
   });
 
+  it('技能清单现拉(2026-12-18 用户实测「+ 实时识别新装技能,/ 不识别」):挂载后新装技能在 / 面板首次打开即现', async () => {
+    setLanguage('zh');
+    const conn = connOf([]);
+    let calls = 0;
+    (conn as unknown as Record<string, unknown>).skillsGroups = vi.fn(() =>
+      Promise.resolve({ groups: [{ source: 'project', skills: calls++ === 0 ? [{ id: 'pdf', description: 'pdf 工具' }] : [{ id: 'pdf', description: 'pdf 工具' }, { id: 'fresh-skill', description: '新装技能' }] }] }),
+    );
+    render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '/' } });
+    await screen.findByText('/fresh-skill');
+  });
+
   it('行中 `/` 也要弹——仅技能池(2026-11-05 用户二次裁定:命令面板只在行首);无匹配=自动关', async () => {
     setLanguage('zh');
     const conn = connOf([]);
@@ -2294,6 +2306,54 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     expect(names()).toEqual(['/pdf']); // 仅技能行,零命令行(命令面板只在行首)
     fireEvent.change(ta, { target: { value: '前文 /z' } }); // 无匹配 → 面板自动关
     expect(document.querySelector('.cmd-palette')).toBeNull();
+  });
+});
+
+describe('@ 面板实体组(会话上下文)', () => {
+  it('IME 组字期 Enter 提交后自动选中高亮行(单次 Enter;无面板时组字 Enter 不误发送)', async () => {
+    setLanguage('en');
+    const conn = connOf([]);
+    const sessionSubmit = vi.fn(() => Promise.resolve());
+    (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
+    (conn as unknown as Record<string, unknown>).workspaceFiles = vi.fn(() => Promise.resolve({ files: [{ path: 'src/alpha.ts', mtime: 1 }] }));
+    render(<Chat conn={conn} sessionId="s1" root="/w" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '@al' } });
+    await screen.findByText('alpha.ts');
+    // 组字期首击 Enter:先交输入法提交组字,不当场选中
+    fireEvent.keyDown(ta, { key: 'Enter', isComposing: true });
+    expect(ta.value).toBe('@al');
+    // 组字提交完成(compositionend)→ 补发 Enter 选中当前高亮行
+    fireEvent.compositionEnd(ta);
+    await waitFor(() => expect(ta.value).toBe('@alpha.ts '));
+    // Chromium 组字期 key='Process' + code='Enter' 同判
+    fireEvent.change(ta, { target: { value: '@al' } });
+    await screen.findByText('alpha.ts');
+    fireEvent.keyDown(ta, { key: 'Process', code: 'Enter', isComposing: true });
+    fireEvent.compositionEnd(ta);
+    await waitFor(() => expect(ta.value).toBe('@alpha.ts '));
+    // 无面板时组字 Enter 提交后不得补发 Enter 触发发送
+    fireEvent.change(ta, { target: { value: '普通消息' } });
+    fireEvent.keyDown(ta, { key: 'Enter', isComposing: true });
+    fireEvent.compositionEnd(ta);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sessionSubmit).not.toHaveBeenCalled();
+  });
+
+  it('输入 @ 展示会话实体行(项目分组)且位于文件组之前', async () => {
+    setLanguage('en');
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).recentSessions = vi.fn(() => Promise.resolve([
+      { id: 'sess_other', title: '另一会话', root: '/w/repo', slug: 'repo', updatedAt: 100, file: '/data/sessions/sess_other.jsonl' },
+    ]));
+    (conn as unknown as Record<string, unknown>).workspaceFiles = vi.fn(() => Promise.resolve({ files: [{ path: 'src/a.ts', mtime: 1 }] }));
+    render(<Chat conn={conn} sessionId="s1" journalId="sess_self" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '@' } });
+    await screen.findByText('另一会话');
+    const heads = [...document.querySelectorAll('.sx-plus-sec')].map((el) => el.textContent);
+    expect(heads[0]).toBe('Projects');
+    expect(heads).toContain('Files');
   });
 });
 
@@ -2322,6 +2382,35 @@ describe('等待模型待态(2026-10-27)', () => {
     // run-open 落地(model-start 建 run 条)→loading 收
     fire({ type: 'model-start', ts: Date.now() });
     expect(document.querySelector('.send.loading')).toBeNull();
+  });
+});
+
+describe('自动压缩提交顺序（compacting 回执）', () => {
+  it('先显示压缩流光行，压缩完成后才落用户气泡（气泡在提示下方）', async () => {
+    setLanguage('en');
+    const sessionSubmit = vi.fn(() => Promise.resolve({ compacting: true }));
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
+    render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await screen.findByLabelText('message input');
+    await act(async () => {});
+    const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '压缩后消息' } });
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await act(async () => {});
+    expect(sessionSubmit).toHaveBeenCalledWith('s1', '压缩后消息');
+    expect(document.querySelector('.entry-user')).toBeNull(); // 压缩完成前不显示用户气泡
+    const ts = Date.now();
+    act(() => sinkRef.current!.on({ type: 'tool-call', text: '/compact', payload: { input: {}, callId: 'cmd-1', status: 'pending' }, ts }, 10));
+    await waitFor(() => expect(document.querySelector('.cmd-entry')?.getAttribute('data-state')).toBe('running'));
+    expect(document.querySelector('.entry-user')).toBeNull();
+    act(() => {
+      sinkRef.current!.on({ type: 'tool-result', text: 'Context compacted (ctx 100 → 20 tokens)', payload: { callId: 'cmd-1', status: 'completed', ok: true }, ts: ts + 1 }, 11);
+      sinkRef.current!.on({ type: 'user', text: '压缩后消息', ts: ts + 2 }, 12);
+    });
+    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
+    const order = [...document.querySelectorAll('.cmd-entry, .entry-user')].map((el) => (el.classList.contains('cmd-entry') ? 'cmd' : 'user'));
+    expect(order).toEqual(['cmd', 'user']);
   });
 });
 

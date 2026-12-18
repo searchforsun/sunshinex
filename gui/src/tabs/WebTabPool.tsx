@@ -5,7 +5,7 @@ import { zoomScale } from '../ui-zoom';
 import { seatKey, type TabParams } from './tab-state';
 import { WebTab } from './WebTab';
 
-/** 浏览器页签常驻池(2026-11-03 浏览器状态按会话隔离):全部会话座位的 web 页签统一挂在应用根下,
+/** 浏览器页签常驻池(浏览器状态按会话隔离):全部会话座位的 web 页签统一挂在应用根下,
  *  切会话/收起侧栏/进设置都不卸载——webview 卸载=页面状态丢失,且后台会话的 agent 失去可驱动页。
  *  可见项=当前座位活动的 web 页签,按侧栏页签体占位框(anchorRef)逐帧对位;其余离屏(不 display:none
  *  ——隐藏的 guest 停止出帧,agent 截图黑屏)。
@@ -30,7 +30,7 @@ export interface WebPoolItem {
 
 const DRAFT_PARTITION = 'sx-draft';
 
-/** 池项身份=座位+uid(tab-state seatKey 单点;2026-11-08 用户报障「切会话还能看到上一个会话的浏览器页签」) */
+/** 池项身份=座位+uid(tab-state seatKey 单点;「切会话还能看到上一个会话的浏览器页签」) */
 export const poolKey = seatKey;
 
 /** 挂载 guest(webview 实例)上限(4C-1;池项条数不受此限——驱逐只卸实例) */

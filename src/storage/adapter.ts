@@ -26,7 +26,7 @@ export class FileStore implements StorageAdapter {
     const target = path.join(this.baseDir, `${key}.json`);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     // 原子写：先写同目录临时文件再 rename 替换——并发读者只见旧或新完整内容，永不撞截断中间态
-    // (2026-12-08 统一随机单点 randomUuid:pid 调试段保留,旧 8 位 base36 退役)
+    // (临时名 pid+randomUuid:pid 调试段保留)
     const tmp = `${target}.${process.pid}.${randomUuid()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
     fs.renameSync(tmp, target);

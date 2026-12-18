@@ -1,7 +1,6 @@
 import { compactSessionChain, sessionContextBreakdown } from '../harness/context';
 import { newId } from '../ids';
 import { isModelSummarizer } from '../harness/context/summarizer';
-import { t } from '../i18n';
 import { removeLearnedSkill } from '../harness/skills';
 import { setMemorySessionOverride } from '../config/memory-config';
 import { MemoryStore } from '../harness/memory/store';
@@ -15,7 +14,7 @@ import type { SunxPeerRef } from '../types';
  *  harness/context 公开面直接 import——零复制;pushMsg → transcript.push(notice)。
  *  支持集按批扩:重流程分支(/init /goal /plan /skill /kb-index /memory-add /memory-gc /tasks)随
  *  共享化批次逐批入列,GET /commands 消费面置灰判定同步。
- *  回执文案=规范英文单语产出(2026-11-04 裁定:底层产出语言中立原始语言——agent 动态内容与报错
+ *  回执文案=规范英文单语产出(底层产出语言中立原始语言——agent 动态内容与报错
  *  除外;语言渲染归前端:GUI 固定头模式表 gui/src/i18n-notice.ts、TUI 自身 t()。daemon 语言不再
  *  影响回执,改文案须与 GUI 模式表两处同添) */
 
@@ -36,7 +35,7 @@ function isCommandSupported(line: string): boolean {
 }
 
 /** 用户消息里的命令协议链接 `[显示名](cmd:<name>)`（可带参数）→ 斜杠命令行；否则 null。
- *  2026-12-10 用户裁定「命令显示成同样的 mdlink 协议，解析在系统层拦截」：只有**整条消息**
+ *  命令以 mdlink 协议呈现，解析在系统层拦截：只有**整条消息**
  *  锚定为单个 cmd 链接才当命令执行（正文里的命令引用不误触）。
  *  参数合法性对齐 GUI submitText 门控：无参命令带任何参数=整条不构成合法命令（回落普通文本），
  *  自由文本命令（plan/compact/skills-rm）允许任意参数；不支持的命令名同样不拦截。 */
@@ -58,25 +57,25 @@ export function commandLineFromProtocol(text: string, extraSupported: readonly s
 export async function runCommand(s: SessionRuntime, line: string, capture?: (text: string) => void, fromSunx?: SunxPeerRef, displayText?: string): Promise<CommandRunResult> {
   const cmd = line.split(/\s/)[0] ?? '';
   if (!isCommandSupported(line)) return 'unsupported';
-  // Sunx 无 exit_plan 出牌面（SUNX_FACE_TOOLS 不含）——计划模式在 Sunx 无闭环（2026-11-27 用户裁定）
+  // Sunx 无 exit_plan 出牌面（SUNX_FACE_TOOLS 不含）——计划模式在 Sunx 无闭环
   if (s.sessionKind === 'sunx' && cmd === '/plan') return 'unsupported';
   if (IDLE_ONLY.has(cmd) && s.status() !== 'idle') return 'busy';
-  // 命令气泡入档+回显(2026-10-21 用户裁决,对齐 TUI submit 先例 j.log({t:'user'})+pushMsg 回显):
+  // 命令气泡入档+回显(对齐 TUI submit 先例 j.log({t:'user'})+pushMsg 回显):
   // unsupported/busy 先行拦截——只有真执行的命令落 user 行,回放(刷新/回溯)才可见「执行过什么命令」
   // 的气泡而不仅结果回执;user 事件走 pump 单点(kernel 归约→journal 行+WS 广播),不进模型上下文
-  // (命令不调 appendInstructionLine,模型链零影响)。群主 fan-out（2026-11-26 群组规格）：
+  // (命令不调 appendInstructionLine,模型链零影响)。群主 fan-out：
   // fromSunx 随 user 行落归因——命令正文不加前缀，命令解析仍看原始 line（首 token）。
   s.pump({ type: 'user', text: displayText ?? line, ts: Date.now(), ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}) });
-  // 命令执行三态(2026-10-31 用户裁定「与工具行三态一致」):tool-call 行=执行中(波纹),tool-result
+  // 命令执行三态(与工具行三态一致):tool-call 行=执行中(波纹),tool-result
   // 行=完成/失败终态——同步命令不再只落孤立 notice;回执文本经 notice 捕获为结果载荷
-  const callId = newId('cmd'); // 统一随机单点(2026-12-08):旧 Date.now+6 位 base36 退役
+  const callId = newId('cmd'); // 统一随机标识单点(newId)
   s.pump({ type: 'tool-call', text: cmd, payload: { input: {}, callId, status: 'pending' }, ts: Date.now() });
   let resultText = '';
   const notice = (text: string): void => {
     resultText = text; // 捕获为工具结果载荷(不再单独落 notice——三态行即回执面)
     capture?.(text); // IM 通道回执面(channels /context 等):同文本旁路捕获,帧面零变化
   };
-  // 命令中断(2026-10-31 用户裁定「命令运行态可中断,后台统一返回对应命令的中断信息」):中止信号
+  // 命令中断(命令运行态可中断,中断回执=对应命令的专属文案):中止信号
   // 挂 Session.commandAbort,interrupt 端点无 run 在途即中止命令;中断即刻落终态回执(命令名专属文案,
   // 灰色系统提示——用户主动止,非失败),命令体迟到结果不再二次落行;体内在 apply 前检查信号=零副作用回滚
   const ac = new AbortController();
@@ -116,10 +115,9 @@ export async function runCommand(s: SessionRuntime, line: string, capture?: (tex
   }
 }
 
-/** /context 摘要单点（2026-11-25 用户裁定「根据 settings 里的语言设置返回,gui 侧渲染按当前
- *  设置语言实时显示」;CLAUDE.md §15 外观双语——命令回执走 t() 调用时求值,语言经 settings
- *  装载链尾 setLanguage 跟随、设置改即热生效）:runCommandBody /context 分支(GUI/TUI 转录面)
- *  与通道 commandText（IM 回执面)共用本单点,零第二实现 */
+/** /context 摘要单点（daemon 恒规范英文产出——GUI i18n-notice 整块镜像逐字消费；标签双语由
+ *  渲染层承载）:runCommandBody /context 分支(GUI/TUI 转录面)与通道 commandText（IM 回执面)
+ *  共用本单点,零第二实现 */
 export function contextBreakdownNotice(s: SessionRuntime): string {
   const b = sessionContextBreakdown(s.runtime.harness); // 装配单点(D82 批B);紧凑行呈现留本面(GUI i18n 镜像逐字消费)
   const LABELS: Record<string, string> = {
@@ -151,7 +149,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
 
   if (cmd === '/status') {
     const snap = s.snapshotResponse();
-    // daemon 恒规范英文产出（2026-11-28 用户裁定「daemon 返回英文,gui 层按设置渲染」）:
+    // daemon 恒规范英文产出（daemon 返回英文,gui 层按设置渲染）:
     // 显示侧本地化=i18n-notice PATTERNS(/status 会话行已在表),此处不再做 daemon 侧翻译
     notice(`session ${s.id} · ${snap.status} · model ${snap.model ?? 'default'} · mode ${snap.mode}`);
     return 'ok';
@@ -159,9 +157,9 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
 
   if (cmd === '/compact') {
     // 压缩协调单点(与 Reactor 自动压缩同链路):补链参与 → 压缩 → 摘要 → 折链(TUI /compact 同形移植)
-    // 过程回执先行(2026-10-31 用户裁定「发送后正文显示压缩中说明」):压缩成功才落完成回执,
+    // 过程回执先行(发送后正文立即显示压缩中说明):压缩成功才落完成回执,
     // 中途失败/中断无完成行=链面自动回滚语义(runCompaction apply 前零副作用)
-    notice('Compacting context'); // 运行态由波纹承载,不用 … 标识(2026-10-31 裁定)
+    notice('Compacting context'); // 运行态由波纹承载,不用 … 标识
     const focus = line.trim().split(/\s+/).slice(1).join(' ').trim();
     // 操作序单点 compactSessionChain(D82 批B 与 TUI 收编);signal 透传=apply 前检查,中断即零副作用回滚
     const r = await compactSessionChain(s.runtime.harness.context, {
@@ -175,22 +173,22 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
 
   if (cmd === '/context') {
     // 上下文构成观测(只读零副作用):不经 assemble、不写链(TUI /context 同形移植)。
-    // 文案单点 contextBreakdownNotice(2026-11-25 用户裁定「根据 settings 语言设置返回」:
-    // t() 调用时求值——GUI/TUI/通道三面同语言,设置改经装载链尾 setLanguage 热生效)
+    // 文案单点 contextBreakdownNotice（daemon 恒英文；GUI i18n-notice 模式表/整块映射渲染期本地化）
     notice(contextBreakdownNotice(s));
     return 'ok';
   }
 
   if (cmd === '/memory') {
-    // 持久记忆清单（2026-11-25 用户裁定「/memory-gc /memory 等命令 gui 也要加上」;TUI memoryList
+    // 持久记忆清单（与 GUI/TUI memory 面同源;TUI memoryList
     // 同源 MemoryStore(root)——root=会话工作区,通道聊天域会话天然按聊天共享）。只读不设 idle 门
+    // §14 daemon 回执恒英文单语（notice 经 pump 入档=写链；中文面由 GUI i18n-notice 模式表渲染期映射）
     const records = new MemoryStore(s.root).list();
     if (records.length === 0) {
-      notice(t('No memories yet', '暂无记忆'));
+      notice('No memories yet');
       return 'ok';
     }
     notice(
-      t(`Persistent memories (${records.length}):`, `持久记忆（${records.length} 条）：`) +
+      `Persistent memories (${records.length}):` +
         '\n' +
         records.map((r, i) => `${i + 1}. ${r.slug} [${r.type}] ${r.description}`).join('\n'),
     );
@@ -202,13 +200,13 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     const store = new MemoryStore(s.root);
     const records = store.list();
     if (records.length === 0) {
-      notice(t('No memories yet — nothing to remove', '暂无记忆——没有可删除的内容'));
+      notice('No memories yet — nothing to remove');
       return 'ok';
     }
     const arg = line.slice('/memory-rm'.length).trim();
     if (arg === '') {
       notice(
-        t('Usage: /memory-rm <name or index>. Memories:', '用法：/memory-rm <名称或序号>。持久记忆：') +
+        'Usage: /memory-rm <name or index>. Memories:' +
           '\n' +
           records.map((r, i) => `${i + 1}. ${r.slug} [${r.type}] ${r.description}`).join('\n'),
       );
@@ -217,11 +215,11 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     const byIdx = /^\d+$/.test(arg) ? records[Number.parseInt(arg, 10) - 1] : undefined;
     const rec = byIdx ?? records.find((r) => r.slug === arg);
     if (rec === undefined) {
-      notice(t(`Unknown memory: ${arg}`, `没有这条记忆：${arg}`));
+      notice(`Unknown memory: ${arg}`);
       return 'ok';
     }
     const r = store.remove(rec.slug);
-    notice(r.ok ? t(`Memory removed: ${rec.slug}`, `已删除记忆：${rec.slug}`) : t('Removal failed', '删除失败'));
+    notice(r.ok ? `Memory removed: ${rec.slug}` : 'Removal failed');
     return 'ok';
   }
 
@@ -231,22 +229,22 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     // 即静默空转还报成功=误导回执）
     const records = new MemoryStore(s.root).list();
     if (records.length === 0) {
-      notice(t('No memories yet — nothing to consolidate', '暂无记忆——没有可整理的内容'));
+      notice('No memories yet — nothing to consolidate');
       return 'ok';
     }
     if (!isModelSummarizer(s.runtime.harness.model)) {
-      notice(t('Consolidation requires a real model (current channel is stub/scripted)', '整理需要真实模型（当前通道为 stub/scripted）'));
+      notice('Consolidation requires a real model (current channel is stub/scripted)');
       return 'ok';
     }
     await consolidateMemory({ model: s.runtime.harness.model, root: s.root, force: true });
-    notice(t('Memory consolidated', '记忆整理完成'));
+    notice('Memory consolidated');
     return 'ok';
   }
 
   if (cmd === '/memory-on' || cmd === '/memory-off') {
     const on = cmd === '/memory-on';
     setMemorySessionOverride(on); // 会话内覆盖单点(与 TUI 同一全局控制面;daemon 侧即全局生效)
-    notice(t(`Persistent memory ${on ? 'on' : 'off'} for this session`, `本会话持久记忆已${on ? '开启' : '关闭'}`));
+    notice(`Persistent memory ${on ? 'on' : 'off'} for this session`);
     return 'ok';
   }
 
@@ -256,12 +254,12 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
       notice('Nothing to archive yet');
       return 'ok';
     }
-    markSessionArchived(s.dataDir, jid, true); // 域绑定寻址（2026-11-15 终审 Fix 3）：随域外窥——旧 resolveDataDir(root) 对 sunx=projects 区杂散 meta 违零污染;standard 字节不变
+    markSessionArchived(s.dataDir, jid, true); // 域绑定寻址：随域外窥——resolveDataDir(root) 对 sunx 会落 projects 区杂散 meta 违零污染;standard 字节不变
     notice('Session archived');
     return 'ok';
   }
   if (cmd === '/unarchive') {
-    // D40 裁决（2026-10-21）：/unarchive 底层命令，gui 命令通道同名支持——作用于当前附接会话；
+    // /unarchive 底层命令，gui 命令通道同名支持——作用于当前附接会话；
     // 跨会话撤销走归档会话页（撤销钮同 markSessionArchived false 原语）
     const jid = s.attachedJournalId;
     if (jid === undefined) {
@@ -298,12 +296,12 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     notice('Session deleted');
     await s.teardown();
     purgeSession(dataDir, jid);
-    purgeSideJournals(dataDir, jid); // 辅助会话档连带删除(2026-11-06 用户裁定:主删则 side 全家清)
+    purgeSideJournals(dataDir, jid); // 辅助会话档连带删除:主删则 side 全家清
     return 'ok';
   }
 
   if (cmd === '/skills-rm') {
-    // 学习技能删除(2026-10-31,GUI 学习技能页签删除钮同源 removeLearnedSkill):/skills-rm <id>
+    // 学习技能删除(GUI 学习技能页签删除钮同源 removeLearnedSkill):/skills-rm <id>
     // 只作用于学习根(learnedSkillsDir(root)),project/user 用户资产不可达;共享方=GUI 学习技能页签删除(POST /settings/skills/rm,config-handlers 同源 removeLearnedSkill)——TUI 无此命令(清单面 COMMAND_SUPPORT 独有)
     const id = line.trim().split(/\s+/).slice(1).join(' ').trim();
     if (id.length === 0) {
@@ -316,7 +314,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
   }
 
   if (cmd === '/plan') {
-    // 2026-11-03 无感化（ask_question 同构）：/plan=纯切档（武装）——任何状态可用、幂等、永不 busy。
+    // 无感化（ask_question 同构）：/plan=纯切档（武装）——任何状态可用、幂等、永不 busy。
     // 带目标分流：挂卡在途→中断弃卡+按新目标重新提交；run 在途（调研/普通任务）→入 steer 队列
     // （run 收口后经 arm 拦截自然转规划,不中断在途工作）；空闲→立即提交（read-only 覆盖+会话作用域 run）。
     // off=解除武装（run 在途先中断弃卡;空闲直接落 acceptEdits）

@@ -256,12 +256,12 @@ test('reduceJournal：全词汇归约 + 未知事件类型跳过（additive 兼�
     { t: 'msg', item: { role: 'assistant', text: '答一句', ts: 2, seq: 5 } },
     // msg-update（2026-09-30 归档富化回写）：同 seq 原位终态覆盖，序不重复
     { t: 'msg-update', item: { role: 'assistant', text: '答一句(终稿)', ts: 2, seq: 5 } },
-    { t: 'todos', items: [{ text: '旧待办', done: true }] },
-    { t: 'todos', items: [{ text: '新待办', done: false }] },
+    { t: 'todos', items: [{ text: '旧待办', status: 'completed' }] },
+    { t: 'todos', items: [{ text: '新待办', status: 'pending' }] },
     { t: 'model', tier: 'small' },
     { t: 'model', tier: 'large' },
     { t: 'view', expandAll: false, latestFull: true },
-  ] as unknown as JournalEvent[]); // 旧布尔载荷与三态 TodoItem 类型不可直转（tsc2352）：双重断言保留旧形态输入以驱动归一
+  ] as unknown as JournalEvent[]);
   assert.equal(r.version, 1);
   assert.deepEqual(r.history, ['问一句']);
   assert.deepEqual(r.chain, [{ step: 1, observation: 's1' }, { step: 2, action: 'edit', observation: 's2' }]);
@@ -324,15 +324,11 @@ test('建档/轮转/续挂：目录树零指针文件，最近会话由 listSess
   );
 });
 
-test('todos 旧载荷布尔形态重放归一为三态（todo_write 规格 D8）', () => {
+test('todos 旧布尔载荷整条丢弃（仅收三态 status 条目）', () => {
   const r = reduceJournal([
     { t: 'todos', items: [{ text: '旧项', done: true }, { text: '中项', done: false }, { text: '新项', status: 'in_progress' }] },
-  ] as unknown as JournalEvent[]); // 旧布尔载荷与三态类型不可直转（tsc2352）：双重断言保留旧形态输入
-  assert.deepEqual(r.todos, [
-    { text: '旧项', status: 'completed' },
-    { text: '中项', status: 'pending' },
-    { text: '新项', status: 'in_progress' },
-  ]);
+  ] as unknown as JournalEvent[]);
+  assert.deepEqual(r.todos, [{ text: '新项', status: 'in_progress' }]);
 });
 
 const JID = '20261021T000000Z-test';
@@ -379,7 +375,7 @@ test('purgeSession:会话档全家清(journal/meta/transcript 前缀匹配)+ gui
 const snapRow = (content: string): JournalEvent => ({
   t: 'ctx-snap',
   items: [{ part: 'skills', kind: 'system', content }],
-  sig: { skills: 'a', memory: '', sunshinex: null, globalSunshine: null },
+  sig: { skills: 'a', memory: '', agentsDoc: null, globalAgents: null },
 });
 
 test('reduceJournal: ctx-snap 末行为准', () => {
@@ -398,10 +394,10 @@ test('reduceJournal: ctx-snap 载荷不合法视同不存在（坏档不炸归�
 test('reduceJournal: ctx-snap sig.charter 随档透传（string/null）；旧档无字段原样通过', () => {
   const hdr = { t: 'header', v: 3, id: 'x', createdAt: 'c' } as unknown as JournalEvent;
   // string 形（sunx 会话品性层随档，2026-11-15）——归约面不吞不补
-  const withCharter = reduceJournal([hdr, { t: 'ctx-snap', items: [{ part: 'instructions', kind: 'instruction', content: 'C1' }], sig: { skills: 'a', memory: '', sunshinex: null, globalSunshine: null, charter: 'Charter v1' } } as unknown as JournalEvent]);
+  const withCharter = reduceJournal([hdr, { t: 'ctx-snap', items: [{ part: 'instructions', kind: 'instruction', content: 'C1' }], sig: { skills: 'a', memory: '', agentsDoc: null, globalAgents: null, charter: 'Charter v1' } } as unknown as JournalEvent]);
   assert.equal(withCharter.snapshot?.sig.charter, 'Charter v1');
   // null 形（standard 会话缺省态）原样通过
-  const nullCharter = reduceJournal([hdr, { t: 'ctx-snap', items: [], sig: { skills: 'a', memory: '', sunshinex: null, globalSunshine: null, charter: null } } as unknown as JournalEvent]);
+  const nullCharter = reduceJournal([hdr, { t: 'ctx-snap', items: [], sig: { skills: 'a', memory: '', agentsDoc: null, globalAgents: null, charter: null } } as unknown as JournalEvent]);
   assert.equal(nullCharter.snapshot?.sig.charter, null);
   // 旧档无字段 → undefined（restore 侧 ?? null 容错，历史档零迁移）
   const legacy = reduceJournal([hdr, snapRow('old')]);

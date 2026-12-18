@@ -26,9 +26,10 @@ describe('resolveWakeName', () => {
     assert.equal(resolveWakeName({ ...t, title: '构建前端' }, false), '构建前端');
     assert.equal(resolveWakeName(t, false), undefined);
   });
-  test('subagent：title ?? label；label 为回退段 subagent 视为无名', () => {
+  test('subagent：title ?? label；label 必传业务名（字面 subagent 亦合法），空串才无名', () => {
     assert.equal(resolveWakeName({ kind: 'subagent', label: 'doc-writer', title: undefined }, false), 'doc-writer');
-    assert.equal(resolveWakeName({ kind: 'subagent', label: 'subagent', title: undefined }, false), undefined);
+    assert.equal(resolveWakeName({ kind: 'subagent', label: 'subagent', title: undefined }, false), 'subagent');
+    assert.equal(resolveWakeName({ kind: 'subagent', label: '   ', title: undefined }, false), undefined);
   });
   test('板任务：板名优先，无板名无名（label 是板 id 不是人读名）', () => {
     assert.equal(resolveWakeName({ kind: 'subagent', label: 'task_9f2c7ab4-1d3e-4a5b-8c9d-0e1f2a3b4c5d', title: undefined }, true, '修复登录'), '修复登录');

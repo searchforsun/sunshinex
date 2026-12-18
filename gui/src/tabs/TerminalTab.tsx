@@ -52,17 +52,17 @@ interface TerminalTabProps {
   readonly ptyIdFor: (uid: string) => string | undefined;
   /** pty 分配落定回传(App ptyIdsRef 记账;关标签 → killPty) */
   readonly onPtyAllocated: (uid: string, ptyId: string) => void;
-  /** 2026-10-27 欢迎页全局草稿:draft=true = 不绑会话——分配走 /app/pty(root 直供 cwd),
+  /** 欢迎页全局草稿:draft=true = 不绑会话——分配走 /app/pty(root 直供 cwd),
    *  WS 寻址会话段用 '@welcome' 占位(serve 帧中继只按 ptyId 寻址,段不校验) */
   readonly draft?: boolean;
   readonly draftRoot?: string;
   /** xterm 画布底色覆写(终端下栏=--terminal-dock-bg,与右栏井色区分) */
   readonly background?: string;
-  /** 选区工具条·辅助会话(2026-11-03 用户裁定「终端选中后也能添加到会话/辅助会话」):缺省不渲染该动作 */
+  /** 选区工具条·辅助会话(「终端选中后也能添加到会话/辅助会话」):缺省不渲染该动作 */
   readonly onSideAsk?: (text: string) => void;
 }
 
-/** 亮色 ANSI 16 色谱(2026-11-07 用户实测「白字/黄字看不见」根修):xterm 缺省谱是暗底专用的
+/** 亮色 ANSI 16 色谱(「白字/黄字看不见」根修):xterm 缺省谱是暗底专用的
  *  (白/亮白/亮黄在浅底近不可读;PowerShell 正文恰用 white/亮白,数字表用黄)。亮底改官方亮色系
  *  口径——body 文字(white/brightWhite)映射中灰/深灰,黄系压深,彩系取 VS Code Light 档 */
 const XTERM_ANSI_LIGHT = {
@@ -76,9 +76,9 @@ const XTERM_ANSI_LIGHT = {
  *  亮色档 16 色平铺进主题顶层——xterm ITheme 无 ansi 嵌套字段,嵌套即整组被忽略回落暗底缺省谱
  *  (实测亮色下 PowerShell 命令名亮黄近不可读) */
 const xtermThemeFor = (p: Palette, background?: string): ITheme => ({
-  // 画布底色=主对话背景 surface(2026-11-11 用户裁定「侧栏终端正文也改主对话背景色」):
+  // 画布底色=主对话背景 surface(「侧栏终端正文也改主对话背景色」):
   // 下栏经 --terminal-dock-bg(=var(--surface) 解析值)覆写,右栏直用 tokens.surface,双面同色。
-  // 2026-11-25「暗色代码下下栏/侧栏终端也要变暗」:effectivePalette 在亮色+暗码时返回暗色档——
+  // 「暗色代码下下栏/侧栏终端也要变暗」:effectivePalette 在亮色+暗码时返回暗色档——
   // 此时忽略 dock 传入的亮面井色(它按亮主题解析),统一取暗面 surface,双面同暗
   background: p.mode === 'dark' ? p.tokens.surface : (background ?? p.tokens.surface),
   foreground: p.tokens.fg,
@@ -95,17 +95,17 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
   const [socketError, setSocketError] = useState<string | null>(null);
   /** exit 帧 code(退出态条;term 内另有换行提示) */
   const [exitCode, setExitCode] = useState<number | null>(null);
-  /** 选区悬浮工具条(2026-11-03 用户裁定「终端选中后添加到会话/辅助会话」):xterm 选区非空即显,
+  /** 选区悬浮工具条(「终端选中后添加到会话/辅助会话」):xterm 选区非空即显,
    *  位置=mouseup 落点(相对容器);双动作=原文入主对话 composer(事件同 Files 页)/辅助会话提问 */
   const [selBar, setSelBar] = useState<{ x: number; y: number; text: string } | null>(null);
-  /** 选区复制回显（2026-11-25 用户裁定「终端 hover 也加复制按钮」）:项目既有
+  /** 选区复制回显（「终端 hover 也加复制按钮」）:项目既有
    *  TipButton+useCopyFeedback 单点,无 tooltip,图标 Copy→Check 即回执 */
   const { status: copyStatus, copy: copySelection } = useCopyFeedback();
   /** xterm 实例引用(background 到场补涂用——下栏井色 dock 挂载后才解析,装配期尚未定) */
   const termRef = useRef<Terminal | null>(null);
 
   /** background 最新值 ref:装配是异步链(openPty.then 里建 Terminal),闭包捕获的是挂载期旧值——
-   *  下栏井色 dockBg 挂载后才解析,建实例时须读最新(2026-11-10 用户实测画布仍 #eee 的根因) */
+   *  下栏井色 dockBg 挂载后才解析,建实例时须读最新(画布仍 #eee 的根因) */
   const backgroundRef = useRef(background);
   backgroundRef.current = background;
   /** background 到场补涂:下栏井色 dock 挂载后才解析(dockBg 经 prop 到此),装配期 Terminal 已按
@@ -180,7 +180,7 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
             reused = false;
           }
           // ② jsdom 守卫:降级面(App.test 断言面;真浏览器 clientWidth>0 走 xterm)。
-          //  2026-11-07 用户实测「重启后终端不见了」根修:恢复的非活动页签隐藏挂载=容器 0 尺寸,
+          //  「重启后终端不见了」根修:恢复的非活动页签隐藏挂载=容器 0 尺寸,
           //  原地立刻永久降级——切回该页签也不再装配。改为等布局出现(RO 观测,15s 超时护栏)
           //  再装配;jsdom 无 RO/超时仍降级(测试断言面保留)
           const container = containerRef.current;
@@ -218,7 +218,7 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
             });
             if (cancelled) return;
             if (!laid) {
-              // 真浏览器不给永久降级面(2026-11-10 用户裁定「为什么要显示这个」):恢复的隐藏页签
+              // 真浏览器不给永久降级面(「为什么要显示这个」):恢复的隐藏页签
               // 布局迟到/主面瞬时 0 尺寸都等下一次 RO/重试,装配永不放弃;降级面只保留给 jsdom 测试
               if ((import.meta as { env?: { MODE?: string } }).env?.MODE !== 'test') return;
               setFallback(true);
@@ -226,11 +226,11 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
             }
           }
           // ③ xterm + FitAddon + pty WS 装配
-          const fontSpec = terminalFontSpec(); // 字体预设管线(2026-10-29 用户裁定「终端可控也跟随」):family=--font-mono 生效值,size=--f-code——canvas 接 CSS 变量字符串不解析,经 computed 取实值
+          const fontSpec = terminalFontSpec(); // 字体预设管线(「终端可控也跟随」):family=--font-mono 生效值,size=--f-code——canvas 接 CSS 变量字符串不解析,经 computed 取实值
           // scrollOnEraseInDisplay:清屏(ED2)把屏上内容推进滚动区而非抹除——新壳启动即发清屏,不开则
           // 回种的历史屏一出现就被抹掉(Windows Terminal/PuTTY 同款 cls 语义)
           termRef.current = term = new Terminal({ theme: xtermThemeFor(effectivePalette(), backgroundRef.current), fontFamily: fontSpec.family, fontSize: fontSpec.size, scrollOnEraseInDisplay: true });
-          // 主题热随(2026-11-04 亮色终端裁定):html[data-theme] 变更即换 theme,存活的 pty 不重连
+          // 主题热随:html[data-theme] 变更即换 theme,存活的 pty 不重连
           const unwatch = watchThemeChange(() => {
             if (term !== null) term.options.theme = xtermThemeFor(effectivePalette(), background);
           });
@@ -239,11 +239,11 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
           fit = new FitAddon();
           term.loadAddon(fit);
           term.open(container);
-          let seedSent = false; // 产物命令种子只写一次(2026-11-14)
+          let seedSent = false; // 产物命令种子只写一次
           let sawFrame = false; // replay/data 任一到达 = pty 活着(回退判据)
           let dead = false; // error 帧+closed = 档键已死(回退触发)
           socket = new PtySocket({
-            // draftPty 旗(2026-11-14 欢迎页终端):/app/pty 分配的 pty 转移入会话后仍走 '@welcome'
+            // draftPty 旗(欢迎页终端):/app/pty 分配的 pty 转移入会话后仍走 '@welcome'
             // 别名段(归属校验只认 @welcome↔@app 对,真会话段会 1008 拒)
             url: `${toWsUrl(location.origin)}/session/${encodeURIComponent(draft || params.draftPty === true ? '@welcome' : sessionId)}/pty/${encodeURIComponent(ptyId)}`,
             token: '', // G10 退役:免鉴权档恒空(bearer. 空子协议,主 WS 同形态)
@@ -257,7 +257,7 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
                 term?.write(`\r\n[${t(`Process exited with code ${f.code}`, `进程已退出 code ${f.code}`)}]`);
                 setExitCode(f.code);
               } else if (f.t === 'error') {
-                // 2026-11-04 用户裁定「重启后连报错条都不闪」:盘档直连且零数据帧=死档,静默回退
+                // 「重启后连报错条都不闪」:盘档直连且零数据帧=死档,静默回退
                 // (error 条不亮);有回放=会话曾活,错误属运行期,照常显示
                 if (reused && !sawFrame) dead = true;
                 else setSocketError(f.message);
@@ -270,7 +270,7 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
             //  重连(replay 恢复屏幕),提示语引导。jsdom 降级守卫互斥(xterm 路径无 jsdom 测试面),
             //  本分支归 e2e/人审盖
             onState: (s) => {
-              // 产物 command 卡「打开」种子(2026-11-14):WS open 即写入声明命令(行缓冲在 shell
+              // 产物 command 卡「打开」种子:WS open 即写入声明命令(行缓冲在 shell
               // 读取前安全,不带换行,用户过目后回车执行);sendInput 非 open 态静默丢——必须在
               // open 后写,连接前写会被丢(初版缺陷根因),一次性
               if (s === 'open' && !seedSent && typeof params.seedCmd === 'string' && params.seedCmd !== '') {
@@ -287,7 +287,7 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
             },
           });
           term.onData((d) => socket?.sendInput(d));
-          // 选区工具条(2026-11-03):选区清空即隐;mouseup 落点定条位(容器相对坐标,钳制到容器内)
+          // 选区工具条:选区清空即隐;mouseup 落点定条位(容器相对坐标,钳制到容器内)
           const onMouseUp = (e: MouseEvent): void => {
             const sel = term?.getSelection() ?? '';
             if (sel.trim() === '') return;
@@ -339,7 +339,7 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
       }
     })();
 
-    // 字体预设热更(2026-10-29 字体一致性面):预设切换重读 --font-mono/--f-code 热更选项,
+    // 字体预设热更(字体一致性面):预设切换重读 --font-mono/--f-code 热更选项,
     // canvas 度量随字变 → refit 重同步 pty 尺寸(不适配会错行)
     const onFontPreset = (): void => {
       if (term === null || fit === null) return;
@@ -381,8 +381,8 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
           <button
             type="button"
             onClick={() => {
-              // 2026-11-04 用户裁定:终端片段也走简标识芯片(⟦终端片段⟧),原文入账本发送期展开;
-              // 2026-11-05 续:铸造走 mintSnippetToken——同类二铸 ·N,固定 token 会把先选内容互覆
+              // 终端片段也走简标识芯片(⟦终端片段⟧),原文入账本发送期展开;
+              // 铸造走 mintSnippetToken——同类二铸 ·N,固定 token 会把先选内容互覆
               const token = mintSnippetToken('term');
               window.dispatchEvent(new CustomEvent('sunshinex:insert-ref', { detail: { kind: 'ref', token, content: selBar.text } }));
               setSelBar(null);

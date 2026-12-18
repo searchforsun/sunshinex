@@ -23,7 +23,7 @@ export const NAME_PLACEHOLDERS: Record<string, { en: string; zh: string }> = {
   telegram: { en: 'My Telegram bot', zh: '我的 Telegram 机器人' },
 };
 
-/** 聊天命令目录（镜像 serve/channels/model.ts CHANNEL_COMMANDS——2026-11-22 用户裁定
+/** 聊天命令目录（镜像 serve/channels/model.ts CHANNEL_COMMANDS——
  *  「配置可以给聊天执行的命令,一个下拉多选(每项的命令以及说明)」):label=命令+一句说明 */
 export const COMMAND_OPTIONS: ReadonlyArray<{ v: string; en: string; zh: string }> = [
   { v: '/help', en: '/help — Show this help', zh: '/help — 显示本帮助' },
@@ -60,8 +60,8 @@ export const allowLabel = (d: ChannelDraft): string => {
   return `${t('Allow-list', '白名单')}(${n})`;
 };
 
-/** 卡片展示名（2026-11-22 用户裁定「应用名称是飞书1,编辑 feishu-1 是什么」:显示名=应用名称;
- *  缺省回退**平台默认名占位**——2026-11-25 用户裁定「加载飞书名称时,使用 我的飞书机器人 占位,
+/** 卡片展示名（「应用名称是飞书1,编辑 feishu-1 是什么」:显示名=应用名称;
+ *  缺省回退**平台默认名占位**——「加载飞书名称时,使用 我的飞书机器人 占位,
  *  和默认名称一致」:自动取名在保存后异步回填,回填前卡面显平台默认名(与新增弹窗输入框占位同源),
  *  不再示人内部通道 id;无占位平台(mock 等)仍回退 id） */
 export const displayNameOf = (d: ChannelDraft): string => {
@@ -75,7 +75,7 @@ export const platformLabel = (v: string): string => {
   return p === undefined ? v : t(p.en, p.zh);
 };
 
-/** 卡草稿(卡片显示 + 弹窗回填种子;id 运行期自动生成 platform-<序>)。secret=密钥内联(2026-11-22
+/** 卡草稿(卡片显示 + 弹窗回填种子;id 运行期自动生成 platform-<序>)。secret=密钥内联(
  *  裁定,回显已存值);rootText=''=聊天专属工作区(auto);appId=飞书 App ID(ident.appId);dirty=
  *  用户已改写——配置读面晚到回填时只替换未改写卡;model/ident=raw 配置既有值原样携带回写 */
 export interface ChannelDraft {
@@ -84,24 +84,24 @@ export interface ChannelDraft {
   /** 应用名称;'' = 未命名(卡片回退平台名,落盘省 name 键) */
   name: string;
   enabled: boolean;
-  /** 通道密钥(内联可回显,2026-11-22 裁定);'' = 未配置 */
+  /** 通道密钥(内联可回显);'' = 未配置 */
   secret: string;
   /** '' = 聊天专属工作区(auto);其余 = 已注册项目 root */
   rootText: string;
   mode: ModeValue;
   /** '' = 跟随全局默认(raw 配置既有值原样携带) */
   model: string;
-  /** '' = 跟随全局默认(2026-11-23 用户裁定「可以选择默认的模型和强度」) */
+  /** '' = 跟随全局默认(「可以选择默认的模型和强度」) */
   effort: string;
   /** 飞书 App ID(ident.appId);'' = 未配置 */
   appId: string;
   /** 平台其余非密钥标识(raw 配置既有值原样携带,编辑不丢) */
   ident?: Record<string, string>;
-  /** 会话模式(2026-11-24 用户裁定「普通会话还是 Sunx」)：'sunx'=各聊天建 Sunx 编排会话 */
+  /** 会话模式(「普通会话还是 Sunx」)：'sunx'=各聊天建 Sunx 编排会话 */
   sessionKind: 'standard' | 'sunx';
   /** Sunx 品性原文(/new 仅品性复用);'' = 未配置 */
   charter: string;
-  /** 开放的聊天命令(2026-11-22 裁定命令配置化):子集;落盘=全选省键(absent=全部开放) */
+  /** 开放的聊天命令(命令配置化):子集;落盘=全选省键(absent=全部开放) */
   commands: string[];
   allowKind: AllowKind;
   /** 白名单粘贴原文(空格/逗号/分号/换行分隔),提交时切分去重 */
@@ -216,7 +216,7 @@ export const toMsg = (d: ChannelDraft): ChannelConfigMsg => {
     mode: d.mode,
     ...(d.model !== '' ? { model: d.model } : {}),
     ...(d.effort !== '' ? { effort: d.effort } : {}),
-    // Sunx 三键(2026-11-24 用户裁定「普通会话还是 Sunx」):sunx=落 sessionKind(charter 空省键);
+    // Sunx 三键(「普通会话还是 Sunx」):sunx=落 sessionKind(charter 空省键);
     // 普通=双键全省(后端缺席=普通会话,旧档零迁移)
     ...(d.sessionKind === 'sunx' ? { sessionKind: 'sunx' as const } : {}),
     ...(d.sessionKind === 'sunx' && d.charter !== '' ? { charter: d.charter } : {}),
@@ -226,9 +226,9 @@ export const toMsg = (d: ChannelDraft): ChannelConfigMsg => {
   };
 };
 
-/** 新卡 id 生成（2026-12-08 用户裁定「所有随机 id 统一 前缀_UUIDv4」）：
+/** 新卡 id 生成（「所有随机 id 统一 前缀_UUIDv4」）：
  *  `<平台>_<uuid>`——平台即前缀（feishu/telegram/mock/dingtalk/wecom 全小写 slug）,碰撞重掷
- *  （同批草稿查重）。旧「<平台>-5 位无混淆字符」（2026-11-22 裁定）随统一退役 */
+ *  （同批草稿查重）。旧「<平台>-5 位无混淆字符」随统一退役 */
 export function newChannelId(platform: string, drafts: ChannelDraft[]): string {
   for (;;) {
     const id = newId(platform);
@@ -236,7 +236,7 @@ export function newChannelId(platform: string, drafts: ChannelDraft[]): string {
   }
 }
 
-/** 通道唯一标识（2026-11-23 用户裁定「添加通道时,根据 AppID 去重,其他应用也根据唯一标识
+/** 通道唯一标识（「添加通道时,根据 AppID 去重,其他应用也根据唯一标识
  *  去重」）：feishu=App ID、telegram=Bot Token(密钥即身份)；mock 无唯一标识=不去重(测试夹具)；
  *  undefined=该平台无标识可比 */
 export const identityOf = (platform: string, appId: string, secret: string): string | undefined => {
@@ -262,7 +262,7 @@ export interface ChannelForm {
   userIdsText: string;
 }
 
-export const EMPTY_FORM: ChannelForm = { platform: 'feishu', name: '', secret: '', appId: '', rootText: '', mode: 'read-only', model: '', effort: '', sessionKind: 'standard', charter: '', commands: [...COMMAND_KEYS], allowKind: 'first-user', userIdsText: '' }; // 平台缺省飞书(2026-11-22 裁定);模式缺省普通会话;命令缺省全开放
+export const EMPTY_FORM: ChannelForm = { platform: 'feishu', name: '', secret: '', appId: '', rootText: '', mode: 'read-only', model: '', effort: '', sessionKind: 'standard', charter: '', commands: [...COMMAND_KEYS], allowKind: 'first-user', userIdsText: '' }; // 平台缺省飞书;模式缺省普通会话;命令缺省全开放
 
 /** 弹窗开合态:add=新增(平台待选);edit=编辑(锁定 original id) */
 export interface ChannelModal {

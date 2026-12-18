@@ -16,7 +16,7 @@ import { FileText, GitCompare, FileDiff, ListTodo, Hourglass, Database, MessageC
 import { normalizeWebUrl, webPageName } from './tab-meta';
 import type { SingletonProbe, TabTypeId, TabParams } from './tab-state';
 
-// 2026-10-26 二期分包(用户裁定):标签体 lazy 化——Monaco/xterm 等重依赖随体出主包
+// 二期分包:标签体 lazy 化——Monaco/xterm 等重依赖随体出主包
 // (主包 9.4MB→目标 <1.5MB);元数据(title/resolveKey/icon)同步层不受影响
 const Files = lazy(() => import('../pages/Files').then((m) => ({ default: m.Files })));
 const TerminalTab = lazy(() => import('./TerminalTab').then((m) => ({ default: m.TerminalTab })));
@@ -57,13 +57,13 @@ export interface TabServices {
   readonly todos: import('../../../src/types').TodoItem[];
   /** G14.174 待办批次(每批 todo_write 一卡;Chat 从转录重建上抛)——「待办」页签数据面 */
   readonly todoBatches: readonly import('../pages/Chat').TodoBatch[];
-  /** 待办批次上抛(2026-11-07「辅助投影挂主对话下」:side 会话待办同收主待办页签) */
+  /** 待办批次上抛(「辅助投影挂主对话下」:side 会话待办同收主待办页签) */
   readonly onTodoBatches?: (batches: import('../pages/Chat').TodoBatch[]) => void;
-  /** 成员转录 leader 链接点击(App 注入):主对话定位对应消息位置(2026-11-08;nonce 变更即滚动高亮) */
+  /** 成员转录 leader 链接点击(App 注入):主对话定位对应消息位置(nonce 变更即滚动高亮) */
   readonly onOpenLeader?: (m: { member: string; text: string; dir: 'toLeader' | 'fromLeader' }) => void;
   /** 工具行点开的定位信号(App 注入;nonce 变更即滚动高亮;kind=team 定位队卡) */
   readonly taskFocus: { ref: string; nonce: number; kind?: 'task' | 'team' | 'agent' } | null;
-  /** 2026-11-04 待办行点击定位信号:待办页签滚到同签名卡并闪光 */
+  /** 待办行点击定位信号:待办页签滚到同签名卡并闪光 */
   readonly todoLocateSig: { sig: string; nonce: number; title?: string } | null;
   /** G14.2xx b create_agent_team_task 行任务名点击 → 开智能体团队页签并定位高亮(App 注入 openBoardTab+setTaskFocus;
    *  子智能体转录页与主对话 Chat 同构消费) */
@@ -72,7 +72,7 @@ export interface TabServices {
   readonly onTabMeta: (sessionId: string, uid: string, patch: { url?: string; pageTitle?: string; pageIcon?: string; insert?: string; insertContent?: string }) => void;
   /** 切到该页签(内置浏览器:agent 驱动哪个页签,侧栏就显示哪个——用户所见即 agent 所操作) */
   readonly onActivateTab?: (sessionId: string, uid: string) => void;
-  /** 智能体团队顶部刷新(2026-10-31):App 注入——sessionSnapshot 拉 journal 权威 board 整替投影。
+  /** 智能体团队顶部刷新:App 注入——sessionSnapshot 拉 journal 权威 board 整替投影。
    *  可选(旧装配/测试桩缺省,刷新钮不渲染) */
   readonly refreshBoard?: (sessionId: string) => Promise<void>;
   /** 后台任务账本 live(App 经 bg-task 事件维护;开签/手动刷新仍走 GET 带 outputTail) */
@@ -98,34 +98,34 @@ export interface TabRenderProps {
   readonly openTab: (type: TabTypeId, params?: TabParams) => void;
   /** 关自身页签(file 页签探测到目录:目录移交左侧树定位后自关——文件夹不作右侧标签) */
   readonly closeTab: (uid: string) => void;
-  /** 2026-10-30 目录分流(用户裁定「正文点目录=左侧目录树定位展开;区外目录按左上角配置的打开
+  /** 目录分流(「正文点目录=左侧目录树定位展开;区外目录按左上角配置的打开
    *  方式外开」):App openFileTab——尾斜杠/目录回抛走 openDirectoryPath,file 照旧开签;缺省回落
    *  openTab(直开 file 签,旧行为) */
   readonly openFilePath?: (path: string) => void;
   /** G14.154 辅助对话带问启动(文件选区「在辅助对话中提问」通道)——开/聚焦草稿页,首条发送
-   *  才 fork(2026-11-04 用户裁定,见 upgradeSideChat) */
+   *  才 fork(见 upgradeSideChat) */
   readonly startSideChat?: (insert?: string) => void;
-  /** 记忆/学习技能页签+定位(2026-11-06 用户裁定「辅助会话里点击技能、记忆、文件等与主对话一致」):
+  /** 记忆/学习技能页签+定位(「辅助会话里点击技能、记忆、文件等与主对话一致」):
    *  App openMemoryTab/openLearnedTab——辅助对话 Chat 回显行点击走主对话同一开签+定位口径 */
   readonly openMemory?: (focus?: string) => void;
   readonly openLearned?: (focus?: string) => void;
-  /** 2026-11-04 草稿升级(首条发送才 fork):App 注入——fork 主会话(运行中亦放行)、取编号题、
+  /** 草稿升级(首条发送才 fork):App 注入——fork 主会话(运行中亦放行)、取编号题、
    *  params 落 sideId 并登记首条目标(sideGoal);拒绝(无会话/连接断)以 rejection 上抛 */
   readonly upgradeSideChat?: (uid: string, text: string) => Promise<void>;
   /** 首条目标(升级后挂真 Chat 时经 pendingGoal 播种落定自动提交;App 态位,done 即清) */
   readonly sideGoal?: { root: string; goal: string };
   readonly onSideGoalDone?: (uid: string) => void;
-  /** 草稿文本持久化(2026-11-06 用户裁定「欢迎页输入框内容持久化,页签打开状态下」):回档初值
+  /** 草稿文本持久化(「欢迎页输入框内容持久化,页签打开状态下」):回档初值
    *  与变更上报——App 落 params.draftText 随 gui-state 落盘 */
   readonly onDraftText?: (uid: string, text: string) => void;
-  /** 草稿芯片账本快照上抛(2026-11-07 落地即清配套:随 gui-state 落盘,重启回灌) */
+  /** 草稿芯片账本快照上抛(落地即清配套:随 gui-state 落盘,重启回灌) */
   readonly onDraftRefContents?: (uid: string, json: string) => void;
   /** G10-C6 记忆面板寻址(App 注入 openRoot;file/tasks 忽略) */
   readonly root: string;
-  /** 记忆定位(2026-10-31 用户裁定「点击打开侧栏对应记忆行」:saved 回显行点击下发 slug,
+  /** 记忆定位(「点击打开侧栏对应记忆行」:saved 回显行点击下发 slug,
    *  MemoryTab 展开滚至对应行;nonce 防同 slug 重入不触发;他型忽略) */
   readonly memoryFocus?: { slug: string; nonce: number };
-  /** 学习技能定位(2026-11-01 用户裁定「点击正文 学习|更新技能 → 侧栏展开指定技能」:learned 回显行
+  /** 学习技能定位(「点击正文 学习|更新技能 → 侧栏展开指定技能」:learned 回显行
    *  点击下发 slug,LearnedSkillsTab 展开滚至对应行并原样展示正文;他型忽略) */
   readonly learnedFocus?: { slug: string; nonce: number };
   /** 后台命令定位(task_wait 行点击:开后台命令页签并瞬跳到指定账本行;他型忽略) */
@@ -140,7 +140,7 @@ export interface TabRenderProps {
   readonly catalogTick?: { memory: number; learned: number };
   /** G14.29 辅助对话(App 按 sideId 注入旁路聊天 sink——App onEvent 同键路由帧;他型忽略) */
   readonly chatSinkRef?: MutableRefObject<import('../pages/Chat').ChatSink | null>;
-  /** 辅助对话挂载闸门(2026-11-06):sideId 经 App 恢复对账核验/改指后才挂真 Chat——持久化旧 id
+  /** 辅助对话挂载闸门:sideId 经 App 恢复对账核验/改指后才挂真 Chat——持久化旧 id
    *  (上个 daemon 生命周期)直挂必 snapshot 404。缺省=放行(旧装配/测试桩) */
   readonly sideReady?: (sideId: string) => boolean;
   /** SUNX 总览页进实例(sunx P2 Task 8,App 注入;他型忽略):journalId=attach 两步(newSession 壳+
@@ -154,17 +154,17 @@ export const TAB_ICONS: Partial<Record<TabTypeId, typeof FileText>> = {
   sidechat: MessageCircle,
   file: FileText,
   diff: GitCompare, // G14.180 审查(改动对比)——与欢迎页快捷卡同图标
-  turndiff: FileDiff, // 本轮改动单文件页签(2026-11-10)
+  turndiff: FileDiff, // 本轮改动单文件页签
   tasks: ListTodo, // G14.180 待办——与欢迎页快捷卡同图标
-  agents: UsersRound, // 智能体团队聚合面(2026-11-26 用户裁定「智能体团队的图标换成双人…和子智能体区分」——Bot 归单个子智能体)
+  agents: UsersRound, // 智能体团队聚合面(「智能体团队的图标换成双人…和子智能体区分」——Bot 归单个子智能体)
   agent: Bot, // G14.175 子智能体只读转录页(机器人图标,用户裁决)
-  bgtasks: Hourglass, // G14.180 后台命令(等待执行;2026-12-07 页签拆分更名)
-  subagents: Bot, // 2026-12-07 子智能体清单页(同步+异步;与单开转录页 agent 同族机器人)
-  memory: Database, // G14.180 持久记忆(2026-10-31 用户裁定:与正文 [memory] 回显同件,Brain 退役)
-  learned: Sparkles, // 学习技能(2026-10-31,[skills] 回显同族图标)
-  plans: NotebookPen, // 计划页签(2026-11-04,与计划卡卡头/计划模式 pill 同件)
-  artifacts: Package, // 产物库(2026-11-12)
-  sunxboard: KanbanSquare, // SUNX 总览页(2026-11-15 spec §17.3;与侧栏 SUNX 组头看板钮同件)
+  bgtasks: Hourglass, // G14.180 后台命令(等待执行;页签拆分更名)
+  subagents: Bot, // 子智能体清单页(同步+异步;与单开转录页 agent 同族机器人)
+  memory: Database, // G14.180 持久记忆(与正文 [memory] 回显同件,Brain 退役)
+  learned: Sparkles, // 学习技能([skills] 回显同族图标)
+  plans: NotebookPen, // 计划页签(与计划卡卡头/计划模式 pill 同件)
+  artifacts: Package, // 产物库
+  sunxboard: KanbanSquare, // SUNX 总览页(spec §17.3;与侧栏 SUNX 组头看板钮同件)
   terminal: SquareTerminal, // G8b 缓议清偿(G8d U-D21 同步)
   web: Globe, // G8d 内嵌网页标签
 };
@@ -189,7 +189,7 @@ interface TabTypeEntry {
  * 终端(nonce 多实例)+ web(by url 判重多实例——裸开档 key='' 聚焦既有,标签体内输入开档) */
 import { Chat } from '../pages/Chat';
 
-/** onOpenFile 统一走 App openFilePath(尾斜杠/目录回抛→左侧树定位/配置打开方式外开;2026-10-30
+/** onOpenFile 统一走 App openFilePath(尾斜杠/目录回抛→左侧树定位/配置打开方式外开;
  *  此前直开 file 签,目录回抛在 Files 页签内打转=空态卡)——缺省回落 openTab 直开 */
 const fileTabOf = (p: TabRenderProps): ((path: string) => void) =>
   p.openFilePath ?? ((path: string) => p.openTab('file', { path }));
@@ -230,7 +230,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     group: 'content',
     // G14.114 文件类标签只显文件名(全路径在标签体内已有:file 面包屑/diff 头)——win/posix 双分隔
     title: (params) => (params.path !== undefined ? baseName(params.path) : t('File', '文件')),
-    // 2026-10-27 用户裁定:同文件判同键——路径归一(win 分隔统一/连续分隔收敛/剥 ./ 前缀),
+    // 同文件判同键——路径归一(win 分隔统一/连续分隔收敛/剥 ./ 前缀),
     // 否则工具行相对形态(./gomoku.bat)与树内/链接形态(gomoku.bat)各开一签
     resolveKey: (params) => (params.path ?? '').replace(/\\/g, '/').replace(/\/{2,}/g, '/').replace(/(?:^|\/)\.\//g, '$1'),
     singleton: false,
@@ -262,7 +262,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
     id: 'turndiff',
     group: 'content',
-    // 本轮改动单文件页签(2026-11-10 用户裁定「每轮精确看到自己的改动」):run+path=冻结轮 diff
+    // 本轮改动单文件页签(「每轮精确看到自己的改动」):run+path=冻结轮 diff
     // (runmeta.turn 前像/后像 blob,后续轮次不漂移);callId+path=write/edit 工具行跳转同页签复用
     // (/diff 端点)。被动入口(轮尾改动条/工具行,菜单不列)
     title: (params) => (params.path !== undefined ? baseName(params.path) : t('This turn', '本轮')),
@@ -273,7 +273,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
     id: 'tasks',
     group: 'session',
-    // G14.174 重定位:任务页签 → 待办(会话级当前待办单卡,2026-11-25「一个就是一个」;原看板迁任务板页签)
+    // G14.174 重定位:任务页签 → 待办(会话级当前待办单卡,「一个就是一个」;原看板迁任务板页签)
     title: () => t('Todos', '待办'),
     resolveKey: () => '',
     singleton: true,
@@ -290,7 +290,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
     id: 'plans',
     group: 'session',
-    // 计划页签(2026-11-04 用户裁定):数据目录计划书清单——每行=计划名+生成时间,点击开侧栏原文
+    // 计划页签:数据目录计划书清单——每行=计划名+生成时间,点击开侧栏原文
     title: () => t('Plans', '计划'),
     resolveKey: () => '',
     singleton: true,
@@ -331,7 +331,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     render: (p) => <AgentTabConnected p={p} />,
   },
   {
-    // 2026-12-07 用户裁定「后台任务页签拆成两个」:本页=后台命令(账本 exec 行);
+    // 「后台任务页签拆成两个」:本页=后台命令(账本 exec 行);
     // 子智能体(账本 spawn 行+同步 spawn)=subagents 页分立
     id: 'bgtasks',
     group: 'session',
@@ -461,7 +461,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     group: 'session',
     // G14.29 辅助对话:fork 旁路会话绑定的完整 Chat(sideId 寻址;帧路由经 App chatSinkRef)
     // 题=持久化编号(辅助对话 N,daemon fork 时落 meta;开签经 params.title 注入)
-    // 2026-11-04 「首条发送才 fork」:无 sideId=草稿页(复用同一页,类似欢迎页临时会话)——
+    // 「首条发送才 fork」:无 sideId=草稿页(复用同一页,类似欢迎页临时会话)——
     // SideChatDraft 收首条 → upgradeSideChat fork 主对话整档 → params 落 sideId 挂真 Chat,
     // 首条文本经 sideGoal/pendingGoal 播种落定自动提交
     title: (params) => params.title ?? t('Side chat', '辅助对话'),
@@ -479,7 +479,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
             key={p.params.sideId}
             conn={p.conn}
             sessionId={p.params.sideId}
-            // journalId=sideJournal(2026-11-07 用户实测「升级后的辅助会话草稿不持久」根修):
+            // journalId=sideJournal(「升级后的辅助会话草稿不持久」根修):
             // archiveKey 落 sideId=daemon 生命周期内 id,重启必换=旧键草稿永不命中。sideJournal
             // 是持久化 journal 身份(页签定址同款),草稿/滚动存档按它跨重启稳定
             journalId={p.params.sideJournal}
@@ -487,16 +487,15 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
             onBack={() => {}}
             sinkRef={p.chatSinkRef}
             root={p.root}
-            freshView
             fixedTitle=""
             sideChat
             initialInsert={p.params.insert}
             initialInsertContent={p.params.insertContent}
             onInsertConsumed={() => p.services.onTabMeta(p.sessionId, p.uid, { insert: '', insertContent: '' })}
-            // 跳转面与主对话完全同构(2026-11-07 用户裁定「辅助会话有主会话所有能力,子智能体/
+            // 跳转面与主对话完全同构(「辅助会话有主会话所有能力,子智能体/
             // 团队/待办/后台任务/计划等所有链接都可点,挂到主对话下」):sidechat 页签属主会话
             // 页签条,p.services/openTab 即主会话投影——子智能体转录/团队板/待办定位/后台任务/
-            // 计划全部按主会话口径开签(2026-11-06「辅助不接」裁定撤)
+            // 计划全部按主会话口径开签
             onOpenFile={fileTabOf(p)}
             onOpenDiff={(callId, path) => p.openTab('diff', { callId, path })}
             onOpenWeb={(url) => p.openTab('web', { url })}
@@ -526,7 +525,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
     id: 'artifacts',
     group: 'content',
-    // 产物库页签(2026-11-12 spec §6):会话级聚合,跨 run 按 path 去重保留最新(含子 run);
+    // 产物库页签(spec §6):会话级聚合,跨 run 按 path 去重保留最新(含子 run);
     // 被动入口(轮末卡区节头链接)为主,「+」菜单不刻意推广
     title: () => t('Artifacts', '产物'),
     resolveKey: () => '',
@@ -545,10 +544,10 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   },
   {
     id: 'sunxboard',
-    // SUNX 总览页(2026-11-15 sunx P2 Task 8,spec §17.3):应用级单例(不绑会话——数据自拉
+    // SUNX 总览页(spec §17.3):应用级单例(不绑会话——数据自拉
     // 全量 sunx 实例,欢迎页座同渲染),group 归 tools(与终端/浏览器同族=非会话绑定面);
-    // 常量键判重+singleton 双保险(重开=聚焦既有)。入口只保留群聊顶栏 Sunx 面板(2026-11-27
-    // 用户裁定「群隔离,去掉其他任何地方入口」):「+」菜单隐藏,侧栏/菜单/搜索入口全退役;
+    // 常量键判重+singleton 双保险(重开=聚焦既有)。入口只保留群聊顶栏 Sunx 面板(
+    // 「群隔离,去掉其他任何地方入口」):「+」菜单隐藏,侧栏/菜单/搜索入口全退役;
     // 注册表条目保留=存量页签照常渲染。
     group: 'tools',
     title: () => t('Sunx board', 'Sunx 看板'),
@@ -564,11 +563,11 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   },
   ];
 
-/** 辅助对话草稿页(2026-11-04 首条发送才 fork):表层=主对话同款 ComposerCard+原提示语,
+/** 辅助对话草稿页(首条发送才 fork):表层=主对话同款 ComposerCard+原提示语,
    底层=发送时才升级(fork 主对话整档→挂真 Chat→首条自动提交)。busy 防重入;失败落
    composer 行内错误条保草稿 */
 function SideChatDraft({ uid, insert, insertContent, draftText, draftRefContents, onDraftText, onDraftRefContents, onUpgrade, conn, root, bgTasks, board }: { uid: string; insert?: string; insertContent?: string; draftText?: string; draftRefContents?: string; onDraftText?: (uid: string, text: string) => void; onDraftRefContents?: (uid: string, json: string) => void; onUpgrade: (uid: string, text: string) => Promise<void>; conn: Connection; root?: string; bgTasks?: readonly import('../projection').BgTaskRow[]; board?: import('../projection').TaskBoardState }): JSX.Element {
-  // 2026-11-06 用户裁定「辅助会话完全复制主对话输入框的能力」:交互面移交 SideChatComposer
+  // 「辅助会话完全复制主对话输入框的能力」:交互面移交 SideChatComposer
   // (芯片高亮/五面守卫/@ / 命令、$# 三面板/insert-ref 片段通道;文本展开在组件内完成后回调);
   // 空态居中「辅助会话」标题+说明行。pills 需会话绑定(草稿未 fork),升级后真 Chat 自带全量
   const [busy, setBusy] = useState(false);

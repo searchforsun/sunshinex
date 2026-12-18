@@ -83,7 +83,7 @@ export const PENDING_IMAGE_SRC = 'sx-pending-image:';
 /** 尾部未写完的图片语法(`![alt`/`![alt](路径` 截至文末,不跨行) */
 const PARTIAL_IMAGE_TAIL = /!\[([^\]\n]*)(\](\([^)\n]*)?)?$/;
 
-/** 流式尾块图片语法收口(2026-11-07 用户报障「正文图片中间出现 md 链接原文」):`![alt](路径` 未闭合
+/** 流式尾块图片语法收口(「正文图片中间出现 md 链接原文」):`![alt](路径` 未闭合
  *  期间 CommonMark 不认图片,原文逐字外露——替换为占位图(alt 已写完则保留);末字符单个 `!` 可能
  *  是图片起笔,先藏一帧。未闭合围栏内/行内反引号内的文本是代码,原样保留 */
 export function sealPartialImage(tail: string): string {

@@ -6,7 +6,7 @@ import { errText } from '../ui-util';
 import type { AgentsView, BuiltinRole, TeamEntryView, TeamFrontmatterInput, TeamsOpInput, TeamsView } from '../connection';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
-import type { SettingsScope, ScopeOption } from './components';
+import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { ClampBlock } from '../clamp-block';
 import { swrGet } from '../swr-cache';
@@ -32,7 +32,7 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
  * 去重保首现；空集本地拦（daemon 400 同文案）。lead=Select，选项=当前合并 members；提交守卫
  * lead ∈ members——勾选变更致 lead 失效时不落键（catalog upsertTeam 同裁决，前端预守卫）。
  *
- * id 安全面（AMENDMENT 2026-11-04 口径）：新增态本地校验严格 kebab（daemon isValidTeamId 同款
+ * id 安全面（AMENDMENT  口径）：新增态本地校验严格 kebab（daemon isValidTeamId 同款
  * 正则与文案——id 拼目录路径，大写/下划线/点开头/路径穿越一律行内拦）；编辑态锁定。
  *
  * 启停 gating、编辑播种/截断守卫、错误面三分：沿 agents 同款口径，见下方点位注。
@@ -50,7 +50,7 @@ export interface TeamsPaneConn {
   agentsView(root?: string): Promise<{ builtins: BuiltinRole[]; view: AgentsView }>;
 }
 
-/** id 安全面（daemon isValidTeamId 严格 kebab 同款，AMENDMENT 2026-11-04：id 拼目录路径——
+/** id 安全面（daemon isValidTeamId 严格 kebab 同款，AMENDMENT ：id 拼目录路径——
  *  大写/下划线/点开头/路径穿越一律拒；较 agents 的 permissive 词法收紧） */
 const TEAM_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -101,15 +101,14 @@ interface TeamsPaneProps {
    *  （'' = 全局）；未接（直接渲染/桩测）时切换不回写 */
   readonly onScopeChange?: (targetRoot: string) => void;
   /** 目标选择器选项面（壳下发：全局+全部注册项目按名；未接=直渲/桩测缺省 全局+当前 root） */
-  readonly scopeOptions?: readonly ScopeOption[];
   /** config-changed 订阅 tick（teams 资源计数——外部改动信号，变化即重拉） */
   readonly refreshTick?: number;
-  /** 「在会话中创建」（2026-12-01）：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
+  /** 「在会话中创建」：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
    *  （默认全局作用域，见 settings/create-in-chat.ts）；未接（直接渲染/桩测）不渲染钮 */
   readonly onCreateInChat?: () => void;
 }
 
-export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: TeamsPaneProps): JSX.Element {
+export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, onCreateInChat }: TeamsPaneProps): JSX.Element {
   const [data, setData] = useState<TeamsView | null>(
     () => swrGet<TeamsView>(conn, resourceCacheKey('teams', root, scope)) ?? null,
   );
@@ -138,14 +137,14 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions,
   /** 额外成员 chips(不在上方卡片中的既有 id):extraMembers 空格串存储形态不变(提交合并单点
    *  不触),chip 列表只是可视形态,摘除回写;自定义 id 添加入口按裁定移除(先到智能体页创建) */
   const customMembers = form?.extraMembers.split(/\s+/).filter((x) => x !== '') ?? [];
-  /** 卡面章程详情全文缓存(2026-11-05 用户裁定:详情展开=320px 固定高纵滚,编辑器同高)——
+  /** 卡面章程详情全文缓存(详情展开=320px 固定高纵滚,编辑器同高)——
    *  key=`${source}:${id}`;展开首拍拉 teamBody 全文,失败回退 bodyPreview(防重拉循环) */
   const [bodyMap, setBodyMap] = useState<Record<string, string>>({});
-  /** 详情展开键(2026-11-17 用户实测「左右还是没对齐」:details display:contents 的匿名内容盒使
+  /** 详情展开键(「左右还是没对齐」:details display:contents 的匿名内容盒使
    *  展开面宽度算错=右侧留白——改显式展开态,详情面板作为卡片内整宽块渲染) */
   const [openKey, setOpenKey] = useState<string>('');
 
-  /** 已知 agent 面（成员卡片数据源，R3；2026-11-17 用户裁定「卡片展示信息,不要 checkbox」）：
+  /** 已知 agent 面（成员卡片数据源，R3；「卡片展示信息,不要 checkbox」）：
    *  builtins 四角色先+注册清单后，按 id 去重保首现；desc=卡片描述行(builtins framing/注册 description) */
   const seenKnown = new Set<string>();
   const knownAgents: Array<{ id: string; name: string; desc?: string }> = [];
@@ -304,7 +303,8 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions,
   return (
     <section className="sx-settings-form" aria-label="settings pane teams">
       <h2>{t('Agent Teams', '智能体团队')}</h2>
-      <ResourceToolbar root={root} myScope={myScope} scopeOptions={scopeOptions} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery} searchPlaceholder={t('Search teams', '搜索团队')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
+      <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
+        scopeConn={conn} searchPlaceholder={t('Search teams', '搜索团队')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {data === null && loadError === '' && <EmptyState text={t('Loading teams…', '加载团队清单…')} />}
@@ -344,7 +344,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions,
                         dataTip={writable ? undefined : globalTip}
                         onConfirm={() => runOp(opFor(e, 'delete'))}
                       />
-                      {/* 详情钮(2026-11-07 裁定「详情放删除同行最右侧」+2026-11-17 对齐修复):
+                      {/* 详情钮(裁定「详情放删除同行最右侧」+ 对齐修复):
                           展开面板改为卡片内整宽块(见下方 body),按钮只切态;章程懒加载同前 */}
                       <button
                         type="button"
@@ -404,7 +404,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions,
           <ModalField label={t('Version', '版本')}>
             <input className="sx-setting-input" aria-label="team version" value={form.version} placeholder="0.1.0" onChange={(e) => setForm({ ...form, version: e.target.value })} spellCheck={false} />
           </ModalField>
-          {/* R3 成员组合形态(2026-11-17 用户裁定「卡片式选择智能体+支持自定义 agent id」):
+          {/* R3 成员组合形态(「卡片式选择智能体+支持自定义 agent id」):
               已知 agent=网格卡片(名+id+描述,点击整卡切换);自定义成员=chips 行内输入(回车/添加钮
               入列,chip 摘除)——extraMembers 空格串存储形态不变,提交合并去重保首现(submitDrawer 单点) */}
           <ModalField label={t('Members', '成员')} hint={t('Choose from existing agents', '从已有智能体中选择')}>
@@ -434,7 +434,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions,
             </div>
           </ModalField>
           {/* 额外成员(不在上方卡片中的既有 id,历史配置/已删智能体遗留):只读 chip 展示可摘除。
-              自定义 agent id 入口是当初有意去掉的(2026-11-17 用户澄清「否则对用户不友好,只能
+              自定义 agent id 入口是当初有意去掉的(「否则对用户不友好,只能
               通过智能体页先创建」)——新智能体请到「智能体」页创建,此处只做选择 */}
           {customMembers.length > 0 && (
             <ModalField label={t('Legacy members', '额外成员')} hint={t('Kept from the original roster', '沿自原成员名单')}>
@@ -463,7 +463,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, scopeOptions,
               onChange={(v) => setForm({ ...form, lead: v })}
             />
           </ModalField>
-          {/* 开关左置(2026-11-17 用户裁定,仅本弹窗):sx-switch-row-lead 归零卡片头右推 margin */}
+          {/* 开关左置(仅本弹窗):sx-switch-row-lead 归零卡片头右推 margin */}
           <div className="sx-switch-row sx-switch-row-lead">
             <Switch on={form.enabled} onToggle={() => setForm({ ...form, enabled: !form.enabled })} ariaLabel="team enabled" />
             <span className="sx-switch-row-label">{t('Enabled', '启用')}</span>

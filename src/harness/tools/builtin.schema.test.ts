@@ -163,6 +163,8 @@ test('spawn 工厂声明 parameters（至少其一约束留执行面）', () => 
     'spawn parameters must mirror SubagentSpawnInput',
   );
   assert.deepEqual((p.properties?.tools as JsonSchema).items?.type, 'string');
+  assert.equal((p.properties?.label as JsonSchema).type, 'string', 'label 必传非 null（无缺省回退）');
+  assert.ok(p.required?.includes('label'), 'label 在 required 列表');
 });
 
 test('整读特性登记：skill/spawn/task_wait 声明 fullObservation；输出型工具不挂（截断面语义不变）', () => {

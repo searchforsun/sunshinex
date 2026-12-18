@@ -303,9 +303,10 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     await screen.findByText('p1');
     fireEvent.click(screen.getByRole('button', { name: 'search' }));
     const input = document.querySelector('.sx-search-modal input') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '外观' } });
-    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('Appearance'));
-    const settingRow = Array.from(document.querySelectorAll('.sx-search-modal .sx-search-row')).find((b) => (b.textContent ?? '').includes('Appearance'));
+    // 搜说明词「主题配色」=desc 索引面(行显形=label 界面主题,desc 走 data-tip)
+    fireEvent.change(input, { target: { value: '主题配色' } });
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('Interface theme'));
+    const settingRow = Array.from(document.querySelectorAll('.sx-search-modal .sx-search-row')).find((b) => (b.textContent ?? '').includes('Interface theme'));
     fireEvent.click(settingRow!);
     expect(onOpenSettingsItem).toHaveBeenCalledWith('general', 'theme');
     // 重开搜索:操作分类直达执行

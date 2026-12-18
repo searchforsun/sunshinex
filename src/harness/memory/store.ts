@@ -137,7 +137,7 @@ export function parseMemoryFrontmatter(raw: string, opts: { lenient: boolean }):
 }
 
 /** 主记忆目录定位单点（R12 收敛）：<dataDir(root)>/memory——store 构造、context 快照/漂移、pipeline 说明行共用。
- *  dataDir（2026-11-15 sunx P3 注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
+ *  dataDir（注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
 export function memoryDir(root: string, dataDir?: string): string {
   return path.join(dataDir ?? resolveDataDir(root), 'memory');
 }
@@ -192,7 +192,7 @@ export class MemoryStore {
   private readonly source: MemoryLogSource;
 
   constructor(root: string, opts?: { subdir?: string; source?: MemoryLogSource; dataDir?: string }) {
-    // dataDir（2026-11-15 sunx P3 注入缝）：缺席=resolveDataDir(root) 既有推导；子目录形态（规格 §5）：
+    // dataDir（注入缝）：缺席=resolveDataDir(root) 既有推导；子目录形态（规格 §5）：
     // 子智能体自有记忆 memory/agents/<id>，与主目录互不干扰
     const base = memoryDir(root, opts?.dataDir);
     this.dirPath = opts?.subdir === undefined ? base : path.join(base, opts.subdir);
@@ -369,10 +369,10 @@ export class MemoryStore {
   }
 
   /** 索引全量重建（派生物语义：空集写空文件，保持文件存在形态统一）。
-   *  行形态为 Markdown 链接（2026-10-02 用户裁决「做成这样的 md 链接」）：`- [description](<slug>.md)：正文单行化说明`
+   *  行形态为 Markdown 链接（编辑器浏览可点击直达记录文件）：`- [description](<slug>.md)：正文单行化说明`
    *  ——编辑器浏览时链接可点击直达记录文件；正文空白折叠防多行 body 破坏一行一条纪律（容量两级按非空行计数口径不变，
    *  头部 `# Memory Index` 计 1 行即有效容量 199，量级无感）；type 不进索引行（记录 frontmatter 为单一事实源）。
-   *  Wiki 两段（2026-11-09）：topics/ 有页时分「## Topics」主题段（一句话，不内联正文）+「## Records」散条段
+   *  Wiki 两段：topics/ 有页时分「## Topics」主题段（一句话，不内联正文）+「## Records」散条段
    *  （仅未归入任何主题的记录，沿用上述行形态）——归入主题的记录经主题页按需读取，注入体积随主题化收敛；
    *  无主题页时输出与旧形态逐字节一致。supersededBy 非空的记录恒不进索引（已被取代，文件仍在供追溯）。 */
   rebuildIndex(): void {

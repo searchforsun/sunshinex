@@ -14,7 +14,7 @@ import { LruMap } from './lru-map';
  * G13 批次1:base 主题 + 主题变量取 app.css 令牌同值——dark 下不再出现 mermaid 默认亮底节点
  * (节点面=--surface-elevated/文字=--fg/连线=fg 50%),与流区底色同源。
  * G14.2xx 会话进场不割裂:①模块加载即预取 mermaid chunk;②渲染缓存;③sx-mermaid-settled 广播。
- * 流式策略(2026-10-30 用户报障「mermaid 无法实时流式渲染」;推翻 10-31 零 render 策略——
+ * 流式策略(「mermaid 无法实时流式渲染」;推翻 10-31 零 render 策略——
  * 整图压到流末才现形,与流式体验相悖):围栏未闭合 draft=true → live 试渲——半截源码对
  * mermaid.render 节流尝试(首帧立即,后续 600ms 一发尾随;每次 chart 变化重排计时),成功即
  * 成图随流生长(sx-mermaid-settled 照常广播,贴底跟随不断链);失败=半截语法,静默回落软
@@ -76,7 +76,7 @@ const cacheKey = (theme: string, chart: string): string => `${theme}\u0000${char
 const RENDER_TIMEOUT_MS = 5_000;
 /** 流式 live 试渲节流间隔:半截图随流成形的最大延迟上界(首帧不受限) */
 const LIVE_RENDER_INTERVAL_MS = 600;
-/** live 候选逐行回退上限(2026-11-07 用户报障「erDiagram 输出时露源码」):块作用域语法(erDiagram/
+/** live 候选逐行回退上限(「erDiagram 输出时露源码」):块作用域语法(erDiagram/
  *  classDiagram/stateDiagram 的 `{...}` 属性块、mindmap 缩进块)在块打开期间任何前缀都解析失败,
  *  只退一行=荒漠期图不生长。逐行回退到最近可解析边界(通常即上个块闭合点),图按「整块」生长,
  *  图型零清单;单窗至多 24 次失败试渲,失败=语法早退(毫秒级),节流兜 CPU */
@@ -87,7 +87,7 @@ export function mermaidCacheClear(): void {
   liveFrames.clear();
 }
 
-/** live 成图帧暂存(2026-10-30 用户报障「输出完时闪现源码再显示 svg」):围栏闭合时块由尾块迁头块
+/** live 成图帧暂存(「输出完时闪现源码再显示 svg」):围栏闭合时块由尾块迁头块
  *  重挂载,state 随旧实例丢;单槽缓存只在「最后一次 live 恰渲全文」时命中,末 token 与闭合落在同一
  *  节流窗内(常态)则未渲全文→新实例初始态落回中性占位,正式渲落定才换图=零闪。帧表 src→svg(FIFO 上限
  *  16),新实例按「已渲 src 是 chart 前缀且不短于其半」取最长帧作占位,正式渲落定即替换——过渡期恒有图 */
@@ -102,7 +102,7 @@ function liveFrameFor(chart: string): string | null {
   let best: string | null = null;
   let bestLen = -1;
   for (const [src, svg] of liveFrames) {
-    // 前缀命中即取最长(2026-11-07 撤半长条件):占位帧只与「露源码/中性占位」二选一,旧帧再陈旧也优;
+    // 前缀命中即取最长(撤半长条件):占位帧只与「露源码/中性占位」二选一,旧帧再陈旧也优;
     // 逐行回退后成功帧密集,陈旧窗本就大幅收窄
     if (src.length > bestLen && chart.startsWith(src)) {
       best = svg;
@@ -112,7 +112,7 @@ function liveFrameFor(chart: string): string | null {
   return best;
 }
 
-/** 渲染配置单点(live/正式两路同参)。suppressErrorRendering 必开(2026-10-30 用户报障「显示不出来了」
+/** 渲染配置单点(live/正式两路同参)。suppressErrorRendering 必开(「显示不出来了」
  *  根因):mermaid 12.1 render 在 body 上挂临时容器 #d<id> 作画,parse 失败时 throw 落在
  *  removeTempElements() 之前(draw 失败分支亦画完错误图直接 throw)——容器连同整张「Syntax error」
  *  错误图永久残留 body;live 试渲令半截失败高频,残留逐块撑高 body,正文被推出视口。开关令其失败
@@ -225,7 +225,7 @@ export function Mermaid({
    *  多退 LIVE_RETREAT_MAX_LINES 行(token 多行中,半截末行是最常见失败因)。同源去重免重渲;不报 onStatus(草稿期动作钮本就
    *  不挂)。全文成图单槽写缓存(旧槽即删,零污染):闭合时块由尾块迁头块重挂载,初始态命中缓存
    *  即零闪替换。
-   *  状态机与 token 解耦(2026-10-30 用户报障「每次只渲染一段、不往下长」根修):在途渲染不受
+   *  状态机与 token 解耦(「每次只渲染一段、不往下长」根修):在途渲染不受
    *  token 打断(以 chart 为 effect 依赖会让每个 token 清掉上一实例——在途 render 几十到上百 ms
    *  的结果一律被丢,连续流式下几乎每次试渲都被下一 token 作废;在途结果是当前图的前缀,照样显示
    *  ——单调生长);渲染/排程期间来的变化不打断,完成后按 chart 变化尾随再渲一次;
@@ -320,11 +320,11 @@ export function Mermaid({
     );
   }
   if (svg === null) {
-    // 流式草稿(live 未成/半截语法)/ 正式成图在途:中性占位(2026-11-07 用户裁定撤软源码——源码任何
+    // 流式草稿(live 未成/半截语法)/ 正式成图在途:中性占位(撤软源码——源码任何
     // 窗口不再外露;成图即替换,失败态另有错误卡带源码供修复)
     return (
       <div className="mermaid-pending mermaid-draft" data-testid="mermaid-pending" aria-busy="true">
-        {/* SVG 圆环(2026-11-07 实测:border 环在界面放缩栅格化下 24px 圆角方走样,SVG 路径不受累) */}
+        {/* SVG 圆环(实测:border 环在界面放缩栅格化下 24px 圆角方走样,SVG 路径不受累) */}
         <svg className="mermaid-pending-spin" viewBox="0 0 24 24" aria-hidden="true">
           <circle className="mermaid-pending-spin-track" cx="12" cy="12" r="10" />
           <circle className="mermaid-pending-spin-arc" cx="12" cy="12" r="10" />

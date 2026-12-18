@@ -1,9 +1,9 @@
 import { getLanguage } from './i18n';
 
 /**
- * 命令回执/系统提示行本地化（渲染层**固定头**翻译；2026-11-04 裁定细化：正文/思考/工具行之外的
+ * 命令回执/系统提示行本地化（渲染层**固定头**翻译；细化口径：正文/思考/工具行之外的
  * 固定系统提示与固定告警头随 GUI 语言渲染——**动态内容不经由本表**，按捕获组原样透传，工具行与
- * 思考行头此前已同口径实现）。daemon 面（2026-11-04 收敛）恒规范英文单语产出，本表即语言门：
+ * 思考行头此前已同口径实现）。daemon 面恒规范英文单语产出，本表即语言门：
  * GUI 中文时按模式表映射，GUI 英文时整行透传——落档字节恒不动，纯显示面翻译。未命中的行原样
  * 透出（未知/新增回执兜底，不丢信息）。模式表与 daemon 文案人工同源：新增固定提示须两处同添
  * （文案源=src/serve/session-commands.ts、src/serve/session.ts 的 notice/pump 面与
@@ -36,16 +36,31 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/, zh: '上下文已压缩（水位 $1 → $2 tokens）' },
   { re: /^Compacting context…?$/, zh: '上下文压缩中' },
   { re: /^Context compaction interrupted$/, zh: '上下文压缩已中断' },
-  // —— /context：整块匹配保正文；2026-11-28 八轮「命令返回 i18n,不要一边英文一边中文」：
+  // —— /context：整块匹配保正文；「命令返回 i18n,不要一边英文一边中文」：
   //    明细标签也随语言（daemon 恒英文 'stable segment: …'，此前只换头尾=中文界面露出英文标签）
   //    整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填），先于模式表分流
   // —— /skills-rm ——
   { re: /^Learned skill removed: (.+)$/, zh: '已删除学习技能：$1' },
   { re: /^No learned skill '(.+)' in this workspace$/, zh: '本工作区没有学习技能 "$1"' },
   { re: /^Usage: (\/skills-rm <id>) — remove a learned skill from this workspace$/, zh: '用法：$1——删除本工作区的一个学习技能' },
-  // —— /memory-on|off ——
+  // —— /memory /memory-rm /memory-gc /memory-on|off ——
+  { re: /^No memories yet$/, zh: '暂无记忆' },
+  { re: /^Persistent memories \((\d+)\):\n([\s\S]+)$/, zh: '持久记忆（$1 条）：\n$2' },
+  { re: /^No memories yet — nothing to remove$/, zh: '暂无记忆——没有可删除的内容' },
+  { re: /^Usage: \/memory-rm <name or index>\. Memories:\n([\s\S]+)$/, zh: '用法：/memory-rm <名称或序号>。持久记忆：\n$1' },
+  { re: /^Unknown memory: (.+)$/, zh: '没有这条记忆：$1' },
+  { re: /^Memory removed: (.+)$/, zh: '已删除记忆：$1' },
+  { re: /^Removal failed$/, zh: '删除失败' },
+  { re: /^No memories yet — nothing to consolidate$/, zh: '暂无记忆——没有可整理的内容' },
+  { re: /^Consolidation requires a real model \(current channel is stub\/scripted\)$/, zh: '整理需要真实模型（当前通道为 stub/scripted）' },
+  { re: /^Memory consolidated$/, zh: '记忆整理完成' },
   { re: /^Persistent memory on for this session$/, zh: '本会话持久记忆已开启' },
   { re: /^Persistent memory off for this session$/, zh: '本会话持久记忆已关闭' },
+  // —— /rewind 文件回退 + 群控制回执（/stop /clear /continue）——
+  { re: /^Files rewound \((\d+) restored, (\d+) removed, (\d+) skipped\)$/, zh: '文件已回退(恢复 $1、删除 $2、跳过 $3)' },
+  { re: /^Execution paused$/, zh: '已暂停执行' },
+  { re: /^Cleared (\d+) queued messages?$/, zh: '已清理 $1 条排队消息' },
+  { re: /^Queue resumed$/, zh: '已恢复排队' },
   // —— /archive /unarchive /delete ——
   { re: /^Nothing to archive yet$/, zh: '暂无可归档的会话档' },
   { re: /^Session archived$/, zh: '已归档' },
@@ -55,6 +70,17 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Nothing to delete yet$/, zh: '暂无可删除的会话档' },
   { re: /^Archive first \(\/archive\), then \/delete$/, zh: '先归档（/archive）再删除' },
   { re: /^Session deleted$/, zh: '已删除' },
+  // —— 远程主机连接/部署阶段台账（serve/remote connection-pool.ts + deployer.ts；daemon 恒英文）——
+  { re: /^Connecting and authenticating over SSH(…)?$/, zh: '建立 SSH 连接与认证$1' },
+  { re: /^Remote environment ready$/, zh: '远程环境就绪' },
+  { re: /^Checking remote environment(…)?$/, zh: '检测远程环境$1' },
+  { re: /^Downloading Node\.js (\S+) ([^\s…]+)(…)?$/, zh: '下载 Node.js $1 $2 发行包$3' },
+  { re: /^Uploading to remote host(…)?$/, zh: '上传到远程机$1' },
+  { re: /^Node\.js (\S+) installed$/, zh: 'Node.js $1 安装完成' },
+  { re: /^Environment probe complete — node (\S+)$/, zh: '环境探测完成,node $1' },
+  { re: /^Auto-installing Node\.js (\S+)(…)?$/, zh: '自动安装 Node.js $1$2' },
+  { re: /^Remote server ready — version matches$/, zh: '远程 server 已就绪,版本一致' },
+  { re: /^Deploying remote server(…)?$/, zh: '部署远程 server$1' },
   // —— /status（状态词闭集拆分映射,未知状态词落泛式透传）与命令中断泛式（尾部兜底）——
   { re: /^session (\S+) · running · model (.+?) · mode (.+)$/, zh: '会话 $1 · 运行中 · 模型 $2 · 权限 $3' },
   { re: /^session (\S+) · idle · model (.+?) · mode (.+)$/, zh: '会话 $1 · 空闲 · 模型 $2 · 权限 $3' },
@@ -62,7 +88,7 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^(\/[\w-]+) interrupted$/, zh: '$1 已中断' },
 ];
 
-/** /context 明细标签中英对照（2026-11-28 八轮）：daemon 恒英文、整块本地化时逐行替换行首标签，
+/** /context 明细标签中英对照：daemon 恒英文、整块本地化时逐行替换行首标签，
  *  数字/占比原样（行格式 `label: tokens (pct)`）。 */
 const CTX_LABELS: ReadonlyArray<[string, string]> = [
   ['stable segment', '稳定段'], ['instructions', '指令'], ['skills', '技能'],

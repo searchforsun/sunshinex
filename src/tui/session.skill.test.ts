@@ -73,6 +73,10 @@ function chainEntries(root: string): Array<{ action?: string; observation: strin
 // /skill 改插入引用（spec 2026-11-04 §4.2 硬载退役）：选定即把 `/id ` 回填输入框（用户补意图后提交——
 // 模型经清单+skill 工具软加载）；链上零注入、无硬载回执；使用记录保留（选择卡排序源）
 
+/** 插件技能后的内置技能尾集：sunshinex:* 内置插件技能恒在册，
+ *  按名码点排序恒尾随大写开头的夹具技能名（formatSkillsIndex 同比较器）。 */
+const BUILTIN_SKILL_NAMES = ['bro', 'interrogate', 'ketchup', 'reflect', 'reframe', 'sharpen'] as const; // 码点序(reflect<reframe)
+
 test('/skill：选择卡列技能、选定即回填 /id 引用（零链上注入、无硬载回执）', async () => {
   await withRoot(async (root) => {
     writeSkill(root, 'greet', 'Greet', 'Say hello to someone');
@@ -85,7 +89,12 @@ test('/skill：选择卡列技能、选定即回填 /id 引用（零链上注入
     const q = ctrl.getState().question;
     assert.ok(q, '选择卡挂起');
     assert.equal(q!.filterable, undefined, '≤8 项不开筛选');
-    assert.deepEqual(q!.options.map((o) => o.label), ['Greet', 'Retro'], '按名排序（formatSkillsIndex 同比较器）');
+    // 插件技能面：项目技能夹具（大写名，码点序在前）+ 内置 sunshinex:* 技能尾集
+    assert.deepEqual(
+      q!.options.map((o) => o.label),
+      ['Greet', 'Retro', ...BUILTIN_SKILL_NAMES],
+      '按名排序（formatSkillsIndex 同比较器；内置 sunshinex:* 尾集恒在）',
+    );
     ctrl.resolveAskAnswer({ type: 'selected', labels: ['Greet'] });
     await p;
     assert.deepEqual(prefilled, ['/greet '], '选定即回填 /id 引用（尾随空格留意图位）');
@@ -104,19 +113,30 @@ test('/skill：>8 技能全量选项 + filterable 标记（筛选在渲染层，
     await waitFor(() => ctrl.getState().status === 'awaiting-question');
     const q = ctrl.getState().question;
     assert.equal(q!.filterable, true, '>8 启用筛选');
-    assert.equal(q!.options.length, 9, '全量直出、无 More… 导航行');
+    // 9 夹具 + 5 内置 sunshinex:* 插件技能（在册技能恒含内置尾集）
+    assert.equal(q!.options.length, 9 + BUILTIN_SKILL_NAMES.length, '全量直出、无 More… 导航行');
     assert.ok(!q!.options.some((o) => o.label === 'More…'), '会话层不注入导航行');
     ctrl.resolveAskAnswer({ type: 'dismissed' });
     await p;
   });
 });
 
-test('/skill：空清单回执不弹卡；运行中拒绝；带参形态命令词命中卡照弹；dismissed 静默零回填', async () => {
+test('/skill：零项目技能仍弹卡（内置 sunshinex:* 保底，空清单分支退役）；运行中拒绝；带参形态命令词命中卡照弹；dismissed 静默零回填', async () => {
   await withRoot(async (root) => {
+    // B-P1 内置技能恒在册（spec §9.2）——「暂无可用技能」空清单分支不可达：裸 /skill 照常弹卡
+    // 列内置技能，选定即回填 /sunshinex:<id> 引用
     const ctrl = new SessionController({ root, model: new ScriptedAdapter([]) });
-    await ctrl.submit('/skill');
-    assert.ok(sysTexts(ctrl).some((x) => /No skills available|暂无可用技能/.test(x)), '空清单回执');
-    assert.equal(ctrl.getState().question, undefined, '不弹卡');
+    const emptyPrefilled: string[] = [];
+    ctrl.onPrefillInput((x) => emptyPrefilled.push(x));
+    const pEmpty = ctrl.submit('/skill');
+    await waitFor(() => ctrl.getState().status === 'awaiting-question');
+    const emptyQ = ctrl.getState().question;
+    assert.ok(emptyQ, '内置技能保底——零项目技能仍弹卡（不再「暂无可用技能」回执）');
+    assert.deepEqual(emptyQ!.options.map((o) => o.label), [...BUILTIN_SKILL_NAMES], '卡列恰为内置 sunshinex:* 技能');
+    ctrl.resolveAskAnswer({ type: 'selected', labels: ['bro'] });
+    await pEmpty;
+    assert.deepEqual(emptyPrefilled, ['/sunshinex:bro '], '选定内置技能回填带插件 id 前缀的引用');
+    assert.equal(ctrl.getState().status, 'idle');
 
     // 运行中拒绝（守卫沿 /resume 先例；manual 模式下 guard 层 ask 已收敛于非只读命令——
     // 行为变更①后 path 写直放安全链不再挂审批，故以非只读 Bash 命令制造「运行中」态）

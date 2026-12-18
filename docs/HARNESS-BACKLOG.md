@@ -42,7 +42,7 @@
 
 **已完成 / 做得好**
 
-- 前缀缓存第一要义（CLAUDE.md §11）三段式：会话开始装载冻结快照 → 运行中一律尾追 → 轮次起点主动探测（`checkConstantsDrift` + confirmPlan 即时探测）。Manus 三条缓存实践逐条覆盖且更体系化（过期/冲突补丁行语义、四刷新点收敛、动态面全仓审计）；探针实证 41.1% → 97.9%。
+- 前缀缓存第一要义（AGENTS.md §10）三段式：会话开始装载冻结快照 → 运行中一律尾追 → 轮次起点主动探测（`checkConstantsDrift` + confirmPlan 即时探测）。Manus 三条缓存实践逐条覆盖且更体系化（过期/冲突补丁行语义、四刷新点收敛、动态面全仓审计）；探针实证 41.1% → 97.9%。
 - 记忆双轨对齐 CoALA/LangGraph：learned 技能=程序性、auto memory=陈述性（提取挂 settle 单点、五重准入闸门、`/memory` 命令族），均已落地；异步管线（settle 单点提取+五重准入）与 memory_write 主通道均已落地（memory/pipeline+tools/builtin 接缝）。
 - 压缩可恢复（Manus 原则）：模型驱动六要素摘要 + 失败回退确定性 + Full trace 归档留指针；不可再生事实保具体弃叙事（d919e07）。保留错误在上下文中（Manus 原则）实现一致。
 - Recitation 机制在座（O4 closed）：SUNSHINEX_RECITE_EVERY 软旋钮缺省关+reactor 步边界尾追 task 链行，A/B 首轮短任务面中性，真收益判定待 50+ 步样本。
@@ -77,7 +77,7 @@
 
 **已完成 / 做得好**
 
-- 错误双通道分域（Result 显式失败 vs 引擎节点边界 catch，CLAUDE.md §4）。
+- 错误双通道分域（Result 显式失败 vs 引擎节点边界 catch，AGENTS.md §4）。
 - 判据错误分级 `classifyJudgeError`（fatal 401/402/403/quota/model not found 不重试→failed-with-reason；recoverable 超时/断连/5xx 重试 ≤3 → paused 显式续走，nodes.ts:39）+ impossible 三值终局防空转。
 - 模型超时 600s AbortController；FileStore 双防线（读侧空/撕裂 JSON 回退自愈 + 写侧临时文件 rename 原子替换）；会话日志 JSONL 尾行撕裂重放到上一条完整事件；子代理失败隔离（捕获 → 补丁行 → 父模型决策）；stopReason 显式化、paused 不伪造完成。
 

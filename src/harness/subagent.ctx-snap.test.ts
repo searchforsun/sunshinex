@@ -24,17 +24,17 @@ import { ProcessSandbox } from './security/sandbox';
 
 const SPAWN_ENVELOPE = JSON.stringify({ tool: 'spawn', input: { prompt: '子任务：读一下现状', label: 'w' } });
 
-/** 会话出生磁盘态：初始 SUNSHINE.md + 初始技能（构造 Harness 即捕获四基线=出生态） */
+/** 会话出生磁盘态：初始 AGENTS.md + 初始技能（构造 Harness 即捕获四基线=出生态） */
 function seedBirthDisk(root: string): void {
-  fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'rule A\n');
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), 'rule A\n');
   const dir = path.join(root, '.sunshinex', 'skills', 'birth');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'SKILL.md'), ['---', 'name: Birth', 'description: birth skill', '---', 'body', ''].join('\n'));
 }
 
-/** 出生后磁盘突变：新增技能 + 修改 SUNSHINE.md（父链尚未消费——diff 应留存到父链首次指令落点） */
+/** 出生后磁盘突变：新增技能 + 修改 AGENTS.md（父链尚未消费——diff 应留存到父链首次指令落点） */
 function mutateDisk(root: string): void {
-  fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'rule A\nrule B\n');
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), 'rule A\nrule B\n');
   const dir = path.join(root, '.sunshinex', 'skills', 'newone');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'SKILL.md'), ['---', 'name: New One', 'description: brand new skill', '---', 'body', ''].join('\n'));
@@ -75,15 +75,15 @@ test('fork 零基线推进：子链跑完父漂移基线不变、主链零 notic
     assert.equal(r.done, true, '主任务应正常收束（spawn 同步回流）');
     assert.ok(r.steps.some((s) => s.observation.includes('子任务报告')), '子报告应回流该轮观察（子链确实跑过）');
 
-    // (a) 父漂移基线未被子链消费前进：checkConstantsDrift 仍报全部 diff（技能新增 + SUNSHINE 变更）
+    // (a) 父漂移基线未被子链消费前进：checkConstantsDrift 仍报全部 diff（技能新增 + AGENTS 变更）
     const notices = h.context.checkConstantsDrift();
     assert.ok(
       notices.some((n) => n.startsWith('[skills] added:') && n.includes('newone')),
       `技能新增 diff 应仍报出（基线未被子链前进），实际：${JSON.stringify(notices)}`,
     );
     assert.ok(
-      notices.some((n) => n.startsWith('SUNSHINE.md changed')),
-      `SUNSHINE.md 变更 diff 应仍报出，实际：${JSON.stringify(notices)}`,
+      notices.some((n) => n.startsWith('AGENTS.md changed')),
+      `AGENTS.md 变更 diff 应仍报出，实际：${JSON.stringify(notices)}`,
     );
 
     // (b) 主链零子链引入的 notice 行：整条链视图无 notice 动作、无 drift 文案
@@ -92,13 +92,13 @@ test('fork 零基线推进：子链跑完父漂移基线不变、主链零 notic
     assert.deepEqual(noticeRows, [], `主链不得含 notice 行（子链零主链回写污染），实际：${JSON.stringify(noticeRows)}`);
     const chainText = JSON.stringify(chain);
     assert.ok(!chainText.includes('[skills]'), '主链不得含 [skills] 说明行');
-    assert.ok(!chainText.includes('SUNSHINE.md changed'), '主链不得含 SUNSHINE.md changed 说明行');
+    assert.ok(!chainText.includes('AGENTS.md changed'), '主链不得含 AGENTS.md changed 说明行');
 
     // (c) 子链 transcript/seed 零 drift notice：全部模型请求全文（含子链 seedHistory 装配面）不含说明文案
     assert.ok(capturing.prompts.length >= 2, '子链与主链各应至少发起一次模型调用');
     for (const p of capturing.prompts) {
       assert.ok(!p.includes('[skills] added'), '子链 seed 装配面不得含技能新增说明行');
-      assert.ok(!p.includes('SUNSHINE.md changed'), '子链 seed 装配面不得含 SUNSHINE 漂移说明行');
+      assert.ok(!p.includes('AGENTS.md changed'), '子链 seed 装配面不得含 AGENTS 漂移说明行');
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -130,9 +130,9 @@ test('fork 零基线推进(直驱等价钉)：子 Reactor scope=fork+seedHistory
     // 子链收束后：父漂移基线仍全量报出（fork 装配路径未消费基线）+ 子链零 notice 步
     const notices = context.checkConstantsDrift();
     assert.equal(notices.filter((n) => n.startsWith('[skills] added')).length, 1, '技能新增 diff 应仍报出');
-    assert.equal(notices.filter((n) => n.startsWith('SUNSHINE.md changed')).length, 1, 'SUNSHINE 变更 diff 应仍报出');
+    assert.equal(notices.filter((n) => n.startsWith('AGENTS.md changed')).length, 1, 'AGENTS 变更 diff 应仍报出');
     assert.ok(!out.steps.some((s) => s.action === 'notice'), '子链步骤不得含 notice 行');
-    assert.ok(!JSON.stringify(out.steps).includes('SUNSHINE.md changed'), '子链步骤零 SUNSHINE 漂移文案');
+    assert.ok(!JSON.stringify(out.steps).includes('AGENTS.md changed'), '子链步骤零 AGENTS 漂移文案');
     // fork 零主链回写不变量：context 链视图仍为空（seedHistory 只进子 prompt 面，不落主链）
     assert.deepEqual(context.chainView(), [], 'fork 直驱不得向主链回写任何链行');
   } finally {

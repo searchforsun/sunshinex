@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { derivePlanName, parseNumberedSteps, PLAN_MODE_NOTE } from './plan-flow';
+import { DEFAULT_PLAN_DOC_STRATEGY, derivePlanName, parseNumberedSteps, planModeNote } from './plan-flow';
 
 /** plan 模式支撑纯件单测（2026-11-03 无感化收敛）：计划名派生/Steps 解析/提示 note。
  *  挂起协议与落档语义的行为锚在 serve plan-flow.e2e（真挂起表+真裁决路径）。 */
@@ -20,8 +20,8 @@ test('parseNumberedSteps：编号行→步骤,非编号行滤除(计划书 Steps
   assert.deepEqual(parseNumberedSteps('没有编号'), [], '零编号=空(交稿无步骤→宿主拒绝面)');
 });
 
-test('PLAN_MODE_NOTE：armed 提交注入链的提示面(只读约束+exit_plan 协议+批准后 todo 自管)', () => {
-  assert.match(PLAN_MODE_NOTE, /exit_plan/);
-  assert.match(PLAN_MODE_NOTE, /read-only/i);
-  assert.match(PLAN_MODE_NOTE, /todo_write/);
+test('planModeNote(DEFAULT_PLAN_DOC_STRATEGY)：armed 提交注入链的提示面(只读约束+exit_plan 协议+批准后 todo 自管)', () => {
+  assert.match(planModeNote(DEFAULT_PLAN_DOC_STRATEGY), /exit_plan/);
+  assert.match(planModeNote(DEFAULT_PLAN_DOC_STRATEGY), /read-only/i);
+  assert.match(planModeNote(DEFAULT_PLAN_DOC_STRATEGY), /todo_write/);
 });

@@ -405,6 +405,9 @@ describe('daemon 远程 file/tree 通道分发(Task 9)', () => {
     };
     await withDaemon(pool, async ({ base, newSession }) => {
       const sid = await newSession(ROOT_URI); // 远程装配期不要求已连(2026-12-07 裁定)
+      // R1 建席拉镜像钩子（2026-12-16 远程配置面 spec）：newSession 即消费首次 ensure(配置镜像拉取)——
+      // 复位后验证文件读的 ensure 等待路径
+      ready = false;
       assert.equal(ready, false, '前置：首读时远程未连');
 
       const fr = await fetch(`${base}/session/${sid}/file?path=${encodeURIComponent(`${BASE}/readme.md`)}`, { headers: AUTH });

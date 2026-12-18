@@ -183,9 +183,37 @@ test('写 project/.sunshinex/teams/t1/team.md → 收 teams/project/root（watch
   } finally { w.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
-// ---------- 全局规范(2026-11-05 设置页「全局规范」面板)：globalDir 本层 SUNSHINE.md 映射 ----------
+// ---------- 全局规范(2026-11-05 设置页「全局规范」面板)：globalDir 本层 AGENTS.md 映射 ----------
 
-test('mapFilename: SUNSHINE.md 本层文件映射 sunshine；子目录 SUNSHINE.md 不误判（段循环不含文件名）', () => {
-  assert.equal(mapFilename('SUNSHINE.md'), 'sunshine'); // globalDir 本层原子写 rename 事件落最终名
-  assert.equal(mapFilename('agents/x/SUNSHINE.md'), 'agents'); // 子目录 SUNSHINE.md 先按段循环归 agents(段优先)
+test('mapFilename: AGENTS.md 本层文件映射 agents-doc；子目录 AGENTS.md 不误判（段循环不含文件名）', () => {
+  assert.equal(mapFilename('AGENTS.md'), 'agents-doc'); // globalDir 本层原子写 rename 事件落最终名
+  assert.equal(mapFilename('agents/x/AGENTS.md'), 'agents'); // 子目录 AGENTS.md 先按段循环归 agents(段优先)
+});
+
+// ---------- prompts 资源族（2026-12-14-dynamic-prompt-slots Task 16）：prompts 目录段映射 + 两级目录 spec ----------
+
+test('mapFilename: prompts 路径段映射 prompts（win32 目录冒泡 filename 只剩子目录名同判）；无关文件仍 null', () => {
+  assert.equal(mapFilename('prompts/compaction.md'), 'prompts'); // 子路径含 prompts 段
+  assert.equal(mapFilename('prompts\\compaction.md'), 'prompts'); // win32 反斜杠归一
+  assert.equal(mapFilename('prompts'), 'prompts'); // win32 目录级事件 filename 常只是子目录名
+  assert.equal(mapFilename('compaction.md'), null); // 无 prompts/skills/agents/plugins 段仍不映射
+});
+
+test('写 globalDir/prompts/<id>.md 与 project/.sunshinex/prompts/<id>.md → 各收 prompts/global/null、prompts/project/root', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cw-prompts-'));
+  const root = join(dir, 'proj');
+  const w = new ConfigWatcher();
+  const got: ConfigChange[] = [];
+  w.onChange(c => got.push(c));
+  mkdirSync(join(dir, 'prompts'), { recursive: true }); // 结构先于监听存在（缺失目录会降级跳过）
+  mkdirSync(join(root, '.sunshinex', 'prompts'), { recursive: true });
+  w.watchGlobal(dir);
+  w.watchProject(root);
+  try {
+    await waitMs(250);
+    writeFileSync(join(dir, 'prompts', 'compaction.md'), '---\nmode: append\n---\nGLOBAL');
+    writeFileSync(join(root, '.sunshinex', 'prompts', 'compaction.md'), '---\nmode: replace\n---\nPROJECT');
+    await waitFor(() => got.some(c => c.resource === 'prompts' && c.scope === 'global' && c.root === null));
+    await waitFor(() => got.some(c => c.resource === 'prompts' && c.scope === 'project' && c.root === root));
+  } finally { w.close(); rmSync(dir, { recursive: true, force: true }); }
 });

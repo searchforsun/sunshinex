@@ -1,5 +1,5 @@
 /**
- * 图片附件 GUI 装载面(2026-10-26 图片功能):文件→dataURL 装载——GUI 唯一转码点:小文件原样读
+ * 图片附件 GUI 装载面(图片功能):文件→dataURL 装载——GUI 唯一转码点:小文件原样读
  * (保 GIF 动画/PNG 透明),大文件 canvas 降采样(长边 1568px/JPEG q0.85,vision 端点友好体积)。
  * dataURL 形态自此原样贯穿(HTTP images 字段→转录条目→链行→wire image_url 块,daemon 侧零转码)。
  * 常量与追加钳制(MAX_IMAGES/appendImages/IMAGE_MAX_EDGE/IMAGE_JPEG_QUALITY)单源在主仓 src/images.ts

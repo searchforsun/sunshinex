@@ -9,7 +9,8 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { handleProvidersModelTest, type ConfigHandlerIo } from './config-handlers';
+import { handleProvidersModelTest } from './config-handlers.providers';
+import type { ConfigHandlerIo } from './config-handlers';
 
 function fakeIo(body: unknown): { io: ConfigHandlerIo; sends: Array<{ status: number; body: Record<string, unknown> }> } {
   const sends: Array<{ status: number; body: Record<string, unknown> }> = [];

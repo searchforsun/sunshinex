@@ -1,9 +1,9 @@
 /**
- * Task 8 远程降级面测试(spec 2026-11-24 远程工作区 SSH §7):SUNSHINE.md 通道化——
+ * Task 8 远程降级面测试(spec 2026-11-24 远程工作区 SSH §7):AGENTS.md 通道化——
  * 远程 root 的项目层指令装载经 backend.readFile(SFTP 通道)预取后回放,断言:
  * - warmRemote 预取走通道(sftpRead 调用留痕,路径为远端 POSIX 拼接,非本地 path.join 杂交串)
- * - 预取后 load()/readSunshinex() 回放通道内容(指令行逐行进上下文,@import 递归展开同经通道)
- * - 缺档 warmRemote=false、load() 零项目条目、readSunshinex()=null(缺档 null 语义不变)
+ * - 预取后 load()/readProjectAgents() 回放通道内容(指令行逐行进上下文,@import 递归展开同经通道)
+ * - 缺档 warmRemote=false、load() 零项目条目、readProjectAgents()=null(缺档 null 语义不变)
  * - 本地对照:默认构造(不注入 read 缝)行为逐字节不变(全局层/项目层同一读法)
  * 裁定注:装配链(createSessionIn→new Harness→new ContextManager)全同步,SFTP 异步面只能在
  * 异步点预取——loader 以注入式 read 缝 + warmRemote 预取缓存承载,生产接线在 Harness mcpReady
@@ -59,37 +59,37 @@ function fakeChannel(files: Record<string, string>): RemoteChannel & { reads: st
 }
 
 const REMOTE_ROOT = 'ssh://t1/home/u/proj';
-const SUNSHINE_PATH = '/home/u/proj/SUNSHINE.md';
+const AGENTS_PATH = '/home/u/proj/AGENTS.md';
 const NO_GLOBAL = path.join(os.tmpdir(), 'sunshinex-loader-remote-nonexistent', 'GLOBAL.md');
 
-test('warmRemote 预取走通道:root/SUNSHINE.md 与 @import 同经 sftpRead(远端 POSIX 拼接路径)', async () => {
+test('warmRemote 预取走通道:root/AGENTS.md 与 @import 同经 sftpRead(远端 POSIX 拼接路径)', async () => {
   const ch = fakeChannel({
-    '/home/u/proj/SUNSHINE.md': '# P\nrule one\n@docs/extra.md\n',
+    '/home/u/proj/AGENTS.md': '# P\nrule one\n@docs/extra.md\n',
     '/home/u/proj/docs/extra.md': 'extra line\n',
   });
   const loader = new ContextLoader(REMOTE_ROOT, NO_GLOBAL);
   const warmed = await loader.warmRemote(new SshBackend(ch));
   assert.equal(warmed, true, '有档可读即 warmed');
-  assert.deepEqual(ch.reads, ['/home/u/proj/SUNSHINE.md', '/home/u/proj/docs/extra.md'], '根档+import 逐次通道读');
+  assert.deepEqual(ch.reads, ['/home/u/proj/AGENTS.md', '/home/u/proj/docs/extra.md'], '根档+import 逐次通道读');
   // 内容回放:项目层指令行逐行进上下文(全局层空)
   const items = loader.load();
   assert.ok(items.some((i) => i.kind === 'instruction' && i.content === 'rule one'), '根档行回放');
   assert.ok(items.some((i) => i.kind === 'instruction' && i.content === 'extra line'), '@import 行经通道展开');
-  assert.equal(loader.readSunshinex(), '# P\nrule one\n@docs/extra.md\n', '漂移检测基线读同源');
+  assert.equal(loader.readProjectAgents(), '# P\nrule one\n@docs/extra.md\n', '漂移检测基线读同源');
 });
 
-test('warmRemote 缺档:false + load() 零项目条目 + readSunshinex()=null(null 语义不变)', async () => {
+test('warmRemote 缺档:false + load() 零项目条目 + readProjectAgents()=null(null 语义不变)', async () => {
   const ch = fakeChannel({});
   const loader = new ContextLoader(REMOTE_ROOT, NO_GLOBAL);
   const warmed = await loader.warmRemote(new SshBackend(ch));
   assert.equal(warmed, false);
   assert.deepEqual(loader.load(), []);
-  assert.equal(loader.readSunshinex(), null);
+  assert.equal(loader.readProjectAgents(), null);
 });
 
 test('warmRemote 本地 root no-op(零通道调用、零行为变化)', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-loader-local-'));
-  fs.writeFileSync(path.join(tmp, 'SUNSHINE.md'), 'local line\n', 'utf8');
+  fs.writeFileSync(path.join(tmp, 'AGENTS.md'), 'local line\n', 'utf8');
   try {
     const ch = fakeChannel({});
     const loader = new ContextLoader(tmp, NO_GLOBAL);
@@ -97,28 +97,28 @@ test('warmRemote 本地 root no-op(零通道调用、零行为变化)', async ()
     assert.equal(warmed, false, '本地形态不预热');
     assert.deepEqual(ch.reads, [], '零通道调用');
     assert.deepEqual(loader.load().filter((i) => i.content === 'local line').length, 1, '本地读法逐字节不变');
-    assert.equal(loader.readSunshinex(), 'local line\n');
+    assert.equal(loader.readProjectAgents(), 'local line\n');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
 test('warmRemote 每 run 重 warm(审查 I-1):一致 false 不换装,变更/消失 true 换装,持续缺档 false', async () => {
-  const ch = fakeChannel({ [SUNSHINE_PATH]: 'v1\n' });
+  const ch = fakeChannel({ [AGENTS_PATH]: 'v1\n' });
   const backend = new SshBackend(ch);
   const loader = new ContextLoader(REMOTE_ROOT, NO_GLOBAL);
   assert.equal(await loader.warmRemote(backend), true, '首读=变更(快照重建一次)');
   const readsAfterFirst = ch.reads.length;
   assert.equal(await loader.warmRemote(backend), false, '内容一致:不换装(防 ctx-snap 刷屏)');
   assert.ok(ch.reads.length > readsAfterFirst, '撤销 once-only 阀:每 run 仍重读通道');
-  assert.equal(loader.readSunshinex(), 'v1\n', '缓存未换装,回放原内容');
+  assert.equal(loader.readProjectAgents(), 'v1\n', '缓存未换装,回放原内容');
 
-  ch.set(SUNSHINE_PATH, 'v2\n');
+  ch.set(AGENTS_PATH, 'v2\n');
   assert.equal(await loader.warmRemote(backend), true, '内容变化=变更');
-  assert.equal(loader.readSunshinex(), 'v2\n', '缓存换装,回放新内容');
+  assert.equal(loader.readProjectAgents(), 'v2\n', '缓存换装,回放新内容');
 
-  ch.remove(SUNSHINE_PATH);
+  ch.remove(AGENTS_PATH);
   assert.equal(await loader.warmRemote(backend), true, '档消失=变更(缓存清空)');
-  assert.equal(loader.readSunshinex(), null, '消失后回放 null(零条目重建)');
+  assert.equal(loader.readProjectAgents(), null, '消失后回放 null(零条目重建)');
   assert.equal(await loader.warmRemote(backend), false, '持续缺档=无变化(空 vs 空)');
 });

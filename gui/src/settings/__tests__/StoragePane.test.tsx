@@ -120,6 +120,20 @@ describe('StoragePane(存储页)', () => {
     }
   });
 
+  it('壳侧失败计数入 toast 道(I·轻 正名钉):壳 {ok:false,failed:2} → 文案 2 项清理失败', async () => {
+    const httpCache = vi.fn(() => Promise.resolve({ ok: false, partitions: 0, failed: 2 }));
+    (window as unknown as { sunshinexWindow?: unknown }).sunshinexWindow = { clearHttpCache: httpCache };
+    try {
+      const spy = connOf(viewOf([keyRow('archiveRetentionDays', { value: '30' })]), cacheOf());
+      renderPane(spy);
+      const btns = screen.getAllByRole('button', { name: 'Clear cache' });
+      fireEvent.click(btns[0]!);
+      await screen.findByText('2 item(s) failed to clear');
+    } finally {
+      delete (window as unknown as { sunshinexWindow?: unknown }).sunshinexWindow;
+    }
+  });
+
   it('壳桥缺席:浏览器 HTTP 缓存行不渲染,主按钮照常出网', async () => {
     const spy = connOf(viewOf([keyRow('archiveRetentionDays', { value: '30' })]), cacheOf());
     renderPane(spy);

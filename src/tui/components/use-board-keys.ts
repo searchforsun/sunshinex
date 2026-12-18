@@ -7,7 +7,7 @@ import type { RawKey } from './use-input';
 /** 任务板行序单点（仿 browseRows，P2 spec §10.3）：Object.values 按 id 数值序（t2 < t10 的数值语义，
  *  summaryLines 同款 localeCompare numeric）；label = title + 依赖箭头 ` ← t2,t3`（英文 needs 语义用
  *  箭头省宽度）+ 执行者/指派后缀 `@w1`——↑↓ 键盘分发与动态区列表渲染共用同一函数，两侧永不漂移。
- *  状态符号制（2026-10-06 用户定版：与全 TUI 同一符号语言，替代英文状态词双份口径）——
+ *  状态符号制（与全 TUI 同一符号语言）：
  *  ○ 待派 / ▸ 执行中 / ✓ 完成 / ✗ 失败 / ⊘ 取消 */
 const STATUS_SYMBOL: Record<string, string> = {
   pending: '○', running: '▸', success: '✓', failed: '✗', cancelled: '⊘',
@@ -18,7 +18,7 @@ export function boardRows(st: TuiState): BoardRow[] {
     .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))
     .map((task) => ({
       id: task.id,
-      // @ 后缀(2026-10-06 用户定版 Ctrl+T 语义「哪个代理执行的」):实际执行者优先,未执行回落指派者
+      // @ 后缀(Ctrl+T 语义「哪个代理执行的」):实际执行者优先,未执行回落指派者
       title: task.title,
       label: `${task.title}${task.dependsOn.length > 0 ? ` ← ${task.dependsOn.join(',')}` : ''}${(task.executedBy ?? task.assignee) !== undefined ? ` @${task.executedBy ?? task.assignee}` : ''}`,
       status: STATUS_SYMBOL[task.status] ?? task.status,
@@ -61,12 +61,12 @@ export function useBoardKeys({
       if (st.status === 'awaiting-question' && st.question) return false;
       const rows = boardRows(st);
       if (key.escape) { setBoard(false); return true; }
-      // 空板视图不再自退（2026-10-06 用户实机反馈「Ctrl+T 不起作用」：空板静默吞键无任何反馈）——
+      // 空板视图不自退（「Ctrl+T 不起作用」病根：空板静默吞键无任何反馈）——
       // 进入即渲染「任务板为空」提示框（BoardList 组件层契约），按键吞掉待板事件/Esc 退出
       if (rows.length === 0) return true;
       if (key.upArrow || key.downArrow) {
         // 光标移动零 repaint（列表动态区每帧自绘）；窗口按每页 8 行自动平移（BoardList 同口径）；
-        // 回环移动（2026-10-02 交互统一）：问询/审批/计划/斜杠/浏览全部 moveCursor 回环，任务视图同款
+        // 回环移动：问询/审批/计划/斜杠/浏览全部 moveCursor 回环，任务视图同款
         setBoard(true, moveCursor(boardCursorRef.current, rows.length, key.upArrow ? -1 : 1));
         return true;
       }

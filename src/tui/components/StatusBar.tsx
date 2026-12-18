@@ -21,7 +21,7 @@ function statusLabel(status: SessionStatus): string {
 
 /** 状态栏段降级适配（纯函数，导出供钉测试）：head/tail 恒保留（↑tokens / 状态词），mid 各段自带
  *  ' · ' 前缀、prio 大者先离场；丢尽仍超宽对残余整行硬省略——恒 1 行。
- *  动机（2026-10-02「流式极小闪动」收尾）：状态栏原是裸 Text 自然折行，段多时（ctx+turns+model+
+ *  动机（「流式极小闪动」收尾）：状态栏原是裸 Text 自然折行，段多时（ctx+turns+model+
  *  effort+cache+状态词）折到第 2 行即击穿 App previewCap 的 chrome 实账 +1，动态帧触顶 rows 走
  *  ink3 clearTerminal 整屏重放路径（闪屏源）；恒 1 行后实账精确、该路径结构性不可达 */
 export function fitStatusLine(

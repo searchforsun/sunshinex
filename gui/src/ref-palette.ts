@@ -1,5 +1,5 @@
 /**
- * $ / # 软引用 palette 纯函数域（agents-teams P1 Task 4，spec 2026-11-04 §3.1/§3.2 GUI 面）——
+ * $ / # 软引用 palette 纯函数域（agents-teams P1 Task 4，spec §3.1/§3.2 GUI 面）——
  * 触发令牌解析（refTokenAt，词法与 mention.splitMentionTokens 的 $/# 支同款：词边界起手 +
  * 小写首字符）、目录前缀过滤（filterRefEntries）、面板行单点（refPanelItems，实时段置顶+目录
  * 在后）、未知引用
@@ -15,7 +15,7 @@ interface RefEntry {
   name: string;
 }
 
-/** 会话任务板任务（2026-11-20 用户裁定「$/# 出来当前会话正在运行的或存在的团队及任务,不含
+/** 会话任务板任务（「$/# 出来当前会话正在运行的或存在的团队及任务,不含
  *  临时 spawn 子智能体」）：任务板上的开放任务（pending/running）——spawn 子智能体在账本不在板，
  *  天然不入列 */
 interface RefTask {
@@ -24,14 +24,14 @@ interface RefTask {
   status: string;
 }
 
-/** 两目录缓存+本会话实时实体（2026-11-20）：agents/teams=目录（惰拉一次）；liveTeams/liveTasks=
+/** 两目录缓存+本会话实时实体：agents/teams=目录（惰拉一次）；liveTeams/liveTasks=
  *  当前会话实时（Chat 由投影 teams/board 派生，随快照更新）——实时项置顶，目录项在后 */
 export interface RefEntries {
   agents: RefEntry[];
   teams: RefEntry[];
   liveTeams?: RefEntry[];
   liveTasks?: RefTask[];
-  /** 本会话存活团队成员（2026-11-21 用户实测「$ 怎么不显示会话中的团队成员」）：id=成员名
+  /** 本会话存活团队成员（「$ 怎么不显示会话中的团队成员」）：id=成员名
    *  （send_agent_team_message 按名寻址），name 同值仅作显示 */
   liveMembers?: RefEntry[];
 }
@@ -58,7 +58,7 @@ export interface RefItem extends RefEntry {
  *  注：任务面给的正则 /([$#])([a-z][a-z0-9-]*)$/ 是词法核，词边界与空 query 两条件
  *  （测试规格 a$b 不触发 / 刚敲 $ 触发）由 (^|\s) 前导 + 可选 query 组补齐。 */
 export function refTokenAt(text: string, caret: number): RefPal | null {
-  // $ 域放开大写首字符(2026-11-28 七轮「普通会话输入框 $ 没有高亮」同源:在册 id 允许大写,
+  // $ 域放开大写首字符(「普通会话输入框 $ 没有高亮」同源:在册 id 允许大写,
   // Developer 型 id 触发/高亮/对照三面一致);# 域保持小写首字符(#L30/#Title 不误伤,代码校验)
   // id 词法含下划线（团队 id `team_<uuid>` 粘贴/编辑补全不截断，与 splitMentionTokens 同源）
   const m = /(^|\s)([$#])([A-Za-z][a-zA-Z0-9_-]*)?$/.exec(text.slice(0, Math.max(0, caret)));
@@ -69,7 +69,7 @@ export function refTokenAt(text: string, caret: number): RefPal | null {
   return { query, from: (m.index ?? 0) + (m[1]?.length ?? 0), sym };
 }
 
-/** 条目展示名/插入名（2026-11-20 用户裁定「# $ 后面只跟上名称,用户不感知 id」）：名称优先，
+/** 条目展示名/插入名（「# $ 后面只跟上名称,用户不感知 id」）：名称优先，
  *  无名/与 id 同形回落 id；**含空白字符的名称回落 id**（token 词法以空白为界，名称带空格会
  *  被截断成半个 token——宁可让这条显 id 也不产坏引用） */
 export function refPickLabel(e: RefEntry): string {
@@ -77,7 +77,7 @@ export function refPickLabel(e: RefEntry): string {
   return /\s/.test(name) ? e.id : name;
 }
 
-/** 名称→id 发送期展开（2026-11-20 用户裁定「发送给 agent 时再拼上 id」）：草稿里插入的是名称，
+/** 名称→id 发送期展开（「发送给 agent 时再拼上 id」）：草稿里插入的是名称，
  *  发送前按目录把 `#名称`/`$名称` 还原成 `#id`/`$id`（模型契约不变）。长名先换（防前缀吞并：
  *  「数据」不会吃掉「数据平台专家」的头部）；已在册的 id 形态原样保留（幂等） */
 export function expandRefNames(text: string, entries: RefEntries): string {
@@ -90,7 +90,7 @@ export function expandRefNames(text: string, entries: RefEntries): string {
     const label = refPickLabel(t);
     if (label !== t.id) pairs.push({ from: `#${label}`, to: `#${t.id}` });
   }
-  // 本会话实时团队/任务(2026-11-20):名称/标题插入 → 发送期还原 id(任务 id=t<seq>,模型按板 id 用)
+  // 本会话实时团队/任务:名称/标题插入 → 发送期还原 id(任务 id=t<seq>,模型按板 id 用)
   for (const t of entries.liveTeams ?? []) {
     const label = refPickLabel(t);
     if (label !== t.id) pairs.push({ from: `#${label}`, to: `#${t.id}` });
@@ -117,12 +117,12 @@ export function filterRefEntries(entries: RefEntries, query: string): RefEntries
 }
 
 /** 面板行单点（渲染/键盘/四面 composer 共用，D85 统一口径）：$=本会话成员置顶+目录子智能体；
- *  #=本会话团队 → 本会话任务 → 目录团队（2026-11-20 用户裁定「直接 $ # 出来当前会话正在运行
+ *  #=本会话团队 → 本会话任务 → 目录团队（「直接 $ # 出来当前会话正在运行
  *  的或存在的团队及任务」）。实时段任一在场时目录段补组头以示来源；实时全空=旧形单段无组头
  *  （catalog-only 装配逐项等价，欢迎页/侧聊/编辑卡即此形态）。 */
 export function refPanelItems(entries: RefEntries, query: string, sym: '$' | '#'): RefItem[] {
   if (sym === '$') {
-    // 本会话成员置顶（2026-11-21）：成员名即寻址键，选中插 $名；目录 agents 在后
+    // 本会话成员置顶：成员名即寻址键，选中插 $名；目录 agents 在后
     const qs = query.toLowerCase();
     const liveM = (entries.liveMembers ?? [])
       .filter((e) => qs === '' || e.name.toLowerCase().includes(qs))
@@ -155,7 +155,7 @@ export function unknownRefTokens(text: string, entries: RefEntries): string[] {
     ...(entries.liveTeams ?? []).map((e) => e.id),
     ...(entries.liveTasks ?? []).map((e) => e.id),
   ]);
-  // 名称形态也算已匹配（2026-11-20 名称插入口径：插入的是名称，未匹配提示不得因此误报）
+  // 名称形态也算已匹配（名称插入口径：插入的是名称，未匹配提示不得因此误报）
   const names = new Set<string>();
   for (const e of [...entries.agents, ...entries.teams, ...(entries.liveTeams ?? [])]) {
     if (e.name !== '' && e.name !== e.id && !/\s/.test(e.name)) names.add(e.name);

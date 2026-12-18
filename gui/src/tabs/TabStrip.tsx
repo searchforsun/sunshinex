@@ -19,7 +19,7 @@ import { useDeveloperMode } from '../developer-mode';
 import { onShortcut } from '../shortcuts/dispatch';
 import { useDragSort } from '../use-drag-sort';
 
-/** 2026-10-25 web 站标(用户报障「页签只有地球图标,应显网站图标」):daemon /web/meta 代取的
+/** web 站标(「页签只有地球图标,应显网站图标」):daemon /web/meta 代取的
  *  favicon URL;加载失败(防盗链/离线)退地球图标。img 独立组件——onError 是逐标签的本地态 */
 function WebFavicon({ src }: { src: string }): JSX.Element {
   const [failed, setFailed] = useState(false);
@@ -33,7 +33,7 @@ interface TabStripProps {
   readonly tabs: readonly import('./tab-state').TabInstance[];
   readonly activeUid: string | null;
   readonly disabled?: boolean; // 无会话:整条灰
-  /** 2026-10-27 欢迎页全局草稿:true = 「+」菜单只示浏览器(2026-11-11 用户裁定:终端与会话根目录绑定,欢迎页无根目录不示) */
+  /** 欢迎页全局草稿:true = 「+」菜单只示浏览器(终端与会话根目录绑定,欢迎页无根目录不示) */
   readonly welcomeOnly?: boolean;
   readonly onSelect: (uid: string) => void;
   readonly onClose: (uid: string) => void;
@@ -44,22 +44,22 @@ interface TabStripProps {
   readonly onCloseActive: () => void;
   /** G14.2xx 标签搜索弹窗:最近关闭历史(App 持有)+按索引重开;缺场=弹窗无「最近关闭」节 */
   readonly recentClosed?: readonly ClosedTab[];
-  /** 终端标签题(2026-10-31 用户裁定「终端标签名显项目名,多个 1234 递增」):项目名由宿主注入 */
+  /** 终端标签题(「终端标签名显项目名,多个 1234 递增」):项目名由宿主注入 */
   readonly projectName?: string;
   readonly onReopenClosed?: (index: number) => void;
   /** 额外隐藏于「+」菜单的类型(如 agentTeams 关闭时藏 agents) */
   readonly hiddenMenuIds?: ReadonlySet<string>;
-  /** 2026-12-09 用户裁定「侧栏左侧增加 [|] 图标按钮直接打开和关闭主对话区域」:主区覆盖/还原
+  /** 「侧栏左侧增加 [|] 图标按钮直接打开和关闭主对话区域」:主区覆盖/还原
    *  开关(主区隐藏时侧栏占满余宽);缺席=不渲染(浮窗抽屉态宿主不传——浮窗恒覆盖层无需本钮) */
   readonly mainToggle?: { hidden: boolean; onToggle: () => void };
 }
 
-/** 「+」菜单原序(2026-11-17 用户裁定「顺序不要动」):content → session → tools 拍平渲染,
+/** 「+」菜单原序(「顺序不要动」):content → session → tools 拍平渲染,
  *  不分节但保持既有菜单顺序——常驻四项即该序中的待办/产物/辅助对话/浏览器 */
 const GROUP_ORDER: readonly ('content' | 'session' | 'tools')[] = ['content', 'session', 'tools'];
-/** G14.159 不入「+」菜单的标签类型(类型仍注册:目录树/工具行照常开 file 标签,既有标签照常渲染) */const MENU_HIDDEN = new Set(['file', 'context', 'agent', 'directory', 'turndiff', 'sunxboard']); // directory 已退役(2026-10-29 用户裁定「目录和页签都去掉」):不再入「+」菜单;注册表条目保留=存量页签/file 移交链不断;turndiff 被动入口只留轮尾改动条/工具行(2026-11-11 用户裁定「去掉本轮入口」:单文件 diff 落具体页签,无公共裸开面);sunxboard 入口收敛到群聊顶栏 Sunx 面板(2026-11-27 用户裁定「群隔离,去掉其他任何地方入口」),存量页签照常渲染
+/** G14.159 不入「+」菜单的标签类型(类型仍注册:目录树/工具行照常开 file 标签,既有标签照常渲染) */const MENU_HIDDEN = new Set(['file', 'context', 'agent', 'directory', 'turndiff', 'sunxboard']); // directory 已退役(「目录和页签都去掉」):不再入「+」菜单;注册表条目保留=存量页签/file 移交链不断;turndiff 被动入口只留轮尾改动条/工具行(「去掉本轮入口」:单文件 diff 落具体页签,无公共裸开面);sunxboard 入口收敛到群聊顶栏 Sunx 面板(「群隔离,去掉其他任何地方入口」),存量页签照常渲染
 
-/** 常驻四项(2026-11-17 用户裁定「待办,产物,浏览器,辅助对话 这四个常驻」) */
+/** 常驻四项(「待办,产物,浏览器,辅助对话 这四个常驻」) */
 const RESIDENT_MENU: ReadonlySet<string> = new Set(['tasks', 'artifacts', 'web', 'sidechat']);
 
 /** 「+」菜单可见性单点(纯函数——渲染与测试共用):
@@ -105,7 +105,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
   const menuAnchorRef = useRef<HTMLDivElement>(null);
   /** portal 弹层根(不在锚容器内——外点判定须并入,点菜单项勿先被 document 收掉) */
   const menuPopRef = useRef<HTMLDivElement>(null);
-  // 2026-12-04 用户裁定「拖动排序要顺滑」:拖动让位(共享 use-drag-sort)——dragover 活移落点,
+  // 「拖动排序要顺滑」:拖动让位(共享 use-drag-sort)——dragover 活移落点,
   // 其余页签按真实落点平滑滑开,松手清位移像素恒等零跳变(drop 交 onReorder 落 tabStates 数组)
   const sort = useDragSort('x');
   // G14.2xx 同名消歧:file 标签撞名时显示最小区分相对路径(chrome 同位);引用随 tabs 变
@@ -152,7 +152,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
     return () => document.removeEventListener('mousedown', onDown);
   }, [menuOpen, searchOpen]);
 
-  // 快捷键(2026-11-25 注册表轮:键面匹配移集中分发器 dispatch.ts,此处只接动作 bus;
+  // 快捷键(键面匹配移集中分发器 dispatch.ts,此处只接动作 bus;
   // 处理器回 true=已消费分发器才拦截)。disabled 不响应;e.repeat 长按连发守卫保留——
   // 按住 Alt+W 只关一次(连发即连关全部标签)
   useEffect(() => {
@@ -182,16 +182,16 @@ export function TabStrip(props: TabStripProps): JSX.Element {
     };
   }, [disabled, onCloseActive, onCycle]);
 
-  // 2026-10-23 用户裁定:折叠钮退役——[|] 唯一渲染=固定窗控簇(页签条自有钮与收起迷你条
+  // 折叠钮退役——[|] 唯一渲染=固定窗控簇(页签条自有钮与收起迷你条
   // 双实现致切换变尺寸);本组件恒为展开态(App 仅在右栏展开时挂载)
   const stripStyle = disabled ? { opacity: 0.5 } : undefined;
   const stripTitle = disabled ? '先从左侧选择会话' : undefined;
 
   return (
     <div className="sx-tabstrip" ref={rootRef} style={stripStyle} data-tip={stripTitle} data-drag-band>
-      {/* 2026-12-09 主区覆盖开关(2026-12-09 用户复裁定「放最左侧,在搜索钮左边」;2026-12-09 二轮
+      {/* 主区覆盖开关(「放最左侧,在搜索钮左边」;
           「图标用已有 [|] 同款,不要里面的箭头」:与窗控簇侧栏开关同一 PanelLeft 字形,态由 tooltip 区分;
-          2026-12-10 用户实测「展开图标比之前的两个大」:14px 与菜单/窗控簇 [|] 全家族同尺寸同粗细):
+          「展开图标比之前的两个大」:14px 与菜单/窗控簇 [|] 全家族同尺寸同粗细):
           点击隐藏/还原主对话区,侧栏占满余宽 */}
       {mainToggle !== undefined && (
         <div style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}>
@@ -231,7 +231,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
       </div>
       {/* 页签+加号同入滚区:宽裕 + 跟末签;溢出才 sticky 贴滚口右缘(= [|] 左,底色盖下层) */}
       {/* drop 允许面=整条滚区(容器级):让位预览中源页签会滑到指针下方,松手命中源签/片间空隙
-          须同样落点(最后经过的页签位)——只逐签放行会让松手落空成「弹回」(2026-12-04 用户报障) */}
+          须同样落点(最后经过的页签位)——只逐签放行会让松手落空成「弹回」*/}
       <div
         className="sx-tabstrip-scroll"
         ref={scrollRef}
@@ -250,7 +250,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
       {tabs.map((t, idx) => {
         const entry = tabEntry(t.type);
         // G14.2xx file 标签撞名 → 最小区分相对路径;其余回落 registry 原题
-        // 终端标签题(2026-10-31 用户裁定):项目名;多个终端 1234 递增(项目名 n)
+        // 终端标签题:项目名;多个终端 1234 递增(项目名 n)
         let title = titles.get(t.uid) ?? entry.title(t.params);
         if (t.type === 'terminal' && projectName !== undefined && projectName !== '') {
           const ord = tabs.filter((x) => x.type === 'terminal').indexOf(t) + 1;
@@ -283,7 +283,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
             onDragEnd={() => sort.revert()}
             onClick={() => onSelect(t.uid)}
             onAuxClick={(e) => {
-              // 鼠标中键关页签(2026-10-31 用户裁定;浏览器同款):button 1=中键;preventDefault
+              // 鼠标中键关页签(浏览器同款):button 1=中键;preventDefault
               // 压掉 Chromium 中键自动滚动手势,避免误触发
               if (e.button === 1) {
                 e.preventDefault();
@@ -348,7 +348,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
           role="menu"
           aria-label="new tab types"
         >
-          {/* 2026-11-17 用户裁定「前四个是固定的,显示更多也上面四个固定,不要回到之前的」:
+          {/* 「前四个是固定的,显示更多也上面四个固定,不要回到之前的」:
               常驻四项恒居顶部(保持既有相对序),展开后其余项补在其后(仍按原菜单序),末行「显示更多/收起」 */}
           {(() => {
             const visible = GROUP_ORDER.flatMap((g) => TAB_REGISTRY.filter((e) => e.group === g && !MENU_HIDDEN.has(e.id) && !(hiddenMenuIds?.has(e.id) ?? false) && menuEntryVisible(e.id, { dev, showMore, welcomeOnly })));

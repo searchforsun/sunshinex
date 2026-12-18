@@ -1,0 +1,155 @@
+/**
+ * 远程工作区配置面镜像管理器（remote-config-plane 规格 §2.2，R1）：`ssh://` root 的
+ * 配置族 {AGENTS.md, .sunshinex/**} 经 RemoteChannel SFTP 整树拉入本地镜像目录
+ * `<dataDir>/config-mirror/`（resolveDataDir(root) 同源——会话装配 configRoot 接缝的读根）。
+ * - pull（全量拉）：walk AGENTS.md + .sunshinex/**（缺席=合法跳过）；单文件 512KB 帽、总量 400 文件
+ *   帽（配置族面预算，防失控远端树拖垮装配链）；镜像先清后拉（远端删除同步到镜像）。
+ * - write-through：先写远端（sftpWrite 含父目录语义）成功后落镜像——远端写失败整体失败（镜像绝不
+ *   先行，spec §3「远端权威」）；unlink-through 同序（远端缺失容忍=幂等删）。
+ * - 通道获取走 remoteChannelReadyOf（按需建连，根修口径）；未连=英文错误上屏（§14 daemon
+ *   文案恒英文单语），不静默回退本地写（spec §3）。
+ * - 判界/拼装一律 remoteJoin/remoteRootPathStrict（远端禁本地 path API 契约，§3 延续）；镜像侧才是
+ *   本地 path 消费面。
+ */
+import * as fs from 'fs';
+import * as path from 'path';
+import { resolveDataDir } from '../config/data-dir';
+import { remoteChannelReadyOf, remoteJoin } from './remote-route';
+import { isRemoteRoot, remoteRootPathStrict as strictRoot } from '../config/root-scheme';
+import type { RemoteChannel } from '../types';
+
+/** 配置族拉取清单（相对远端根的顶层条目）：AGENTS.md + .sunshinex 整树 */
+const CONFIG_TREE: readonly string[] = ['AGENTS.md', '.sunshinex'];
+
+/** 单文件拉取帽（字节）：配置族档（提示词/技能/章程）超限即跳过并计 warning——防巨型误置档拖垮装配 */
+const MAX_FILE_BYTES = 512 * 1024;
+/** 整树文件数帽：防远端 .sunshinex 下异常巨型树 */
+const MAX_FILES = 400;
+
+/** 镜像目录单点：`<dataDir>/config-mirror/`（resolveDataDir(root) 同源——archive/journal 域内，
+ *  归档域命运一致；目录由 pull/writeThrough 惰性创建） */
+export function mirrorDirFor(root: string): string {
+  return path.join(resolveDataDir(root), 'config-mirror');
+}
+
+/** 配置族读取根解析单点（端点族共用）：`ssh://` root → 镜像目录（本地绝对路径,端点 fs 直读面零
+ *  远端逻辑）；本地 root 原样。调用方约定：ssh 分支在写前自行 write-through（本函数只管读根）。 */
+export function resolveConfigRoot(root: string): string {
+  return isRemoteRoot(root) ? mirrorDirFor(root) : root;
+}
+
+/** 目录树内是否存在文件（空目录壳不算已拉取） */
+function dirHasFile(dir: string): boolean {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  return entries.some((e) => (e.isDirectory() ? dirHasFile(path.join(dir, e.name)) : true));
+}
+
+/** 镜像在座判定（惰性拉取判据）：镜像目录内存在文件=已拉过（空目录/残留空壳不算） */
+function mirrorExists(root: string): boolean {
+  return dirHasFile(mirrorDirFor(root));
+}
+
+/** 通道解析（未连=抛英文错误上屏,不静默）：注入通道（测试假件/调用方已持通道）优先,否则按需建连 */
+async function channelOf(root: string, injected?: RemoteChannel): Promise<RemoteChannel> {
+  if (injected !== undefined) return injected;
+  const ch = await remoteChannelReadyOf(root);
+  if (ch === undefined) {
+    throw new Error(`remote host not connected: ${root}`);
+  }
+  return ch;
+}
+
+/** 通道注入面（测试假件直注——不经 global 解析器,测试进程间零全局污染）：各入口 opts 可选 */
+interface ChannelOpts {
+  readonly channel?: RemoteChannel;
+}
+
+/** 镜像目录（懒建） */
+function ensureMirrorDir(root: string): string {
+  const dir = mirrorDirFor(root);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+/** pull 全量拉（先清后拉）：返回拉取文件相对清单与跳过警告（相对远端根,`/` 分隔）；通道未连/远端错误抛出 */
+export async function pullRemoteConfig(root: string, opts?: ChannelOpts): Promise<{ files: string[]; warnings: string[] }> {
+  const ch = await channelOf(root, opts?.channel);
+  const base = strictRoot(root);
+  const mirror = ensureMirrorDir(root);
+  // 先清后拉：远端删除的档同步从镜像消失（全量拉语义）
+  fs.rmSync(mirror, { recursive: true, force: true });
+  fs.mkdirSync(mirror, { recursive: true });
+  const files: string[] = [];
+  const warnings: string[] = [];
+  for (const rel of CONFIG_TREE) {
+    await mirrorTree(ch, base, mirror, rel, rel, files, warnings);
+  }
+  return { files, warnings };
+}
+
+/** 递归镜像单树：文件=读+写镜像（512KB 帽跳过计 warning）；目录=镜像建目录+子项递归；总量 400 帽 */
+async function mirrorTree(ch: RemoteChannel, remoteBase: string, mirrorDir: string, rel: string, relOut: string, files: string[], warnings: string[]): Promise<void> {
+  if (files.length >= MAX_FILES) return;
+  const remotePath = remoteJoin(remoteBase, rel);
+  const st = await ch.sftpStat(remotePath).catch(() => null);
+  if (st === null) return; // 远端缺席=合法态（配置族允许残缺），镜像不放空档
+  if (!st.isDirectory) {
+    const buf = await ch.sftpRead(remotePath).catch(() => null);
+    if (buf === null) {
+      warnings.push(rel);
+      return;
+    }
+    if (buf.byteLength > MAX_FILE_BYTES) {
+      warnings.push(`${rel} (>${MAX_FILE_BYTES}B skipped)`);
+      return;
+    }
+    const dst = path.join(mirrorDir, relOut);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.writeFileSync(dst, buf);
+    files.push(relOut);
+    return;
+  }
+  fs.mkdirSync(path.join(mirrorDir, relOut), { recursive: true });
+  const names = await ch.sftpReaddir(remotePath).catch(() => [] as string[]);
+  for (const name of names) {
+    // rel 纯字符串拼接（禁 remoteJoin——点开头隐藏目录 .sunshinex 会被绝对化语义丢根,实测根修）
+    await mirrorTree(ch, remoteBase, mirrorDir, rel === '' ? name : `${rel}/${name}`, `${relOut}/${name}`, files, warnings);
+  }
+}
+
+/** 镜像在座兜底拉取（端点读前单点）：镜像目录不在座（工作区登记后尚无会话）→ 惰性全量拉一次；
+ *  已在座=跳过（阶段一新鲜度=create/resume 拉取+write-through，轮询驱动归 R2）；拉取失败抛出
+ *  （调用方 50x 上屏，不静默回退） */
+export async function ensureRemoteMirror(root: string, opts?: ChannelOpts): Promise<void> {
+  if (!isRemoteRoot(root) || mirrorExists(root)) return;
+  await pullRemoteConfig(root, opts);
+}
+
+/** write-through（spec §3 远端权威）：先写远端（sftpWrite）成功后落镜像——远端失败抛出（镜像与
+ *  GUI 均不见新值）；rel 相对远端根（如 `.sunshinex/prompts/<slot>.md`） */
+export async function writeThrough(root: string, rel: string, content: string, opts?: ChannelOpts): Promise<void> {
+  const ch = await channelOf(root, opts?.channel);
+  const remotePath = remoteJoin(strictRoot(root), rel);
+  await ch.sftpWrite(remotePath, Buffer.from(content, 'utf8'));
+  const mirror = path.join(mirrorDirFor(root), rel);
+  fs.mkdirSync(path.dirname(mirror), { recursive: true });
+  fs.writeFileSync(mirror, content, 'utf8');
+}
+
+/** unlink-through：先删远端（缺档容忍=幂等删）成功后删镜像；远端删除失败抛出（镜像保留=一致性） */
+export async function unlinkThrough(root: string, rel: string, opts?: ChannelOpts): Promise<void> {
+  const ch = await channelOf(root, opts?.channel);
+  const remotePath = remoteJoin(strictRoot(root), rel);
+  try {
+    await ch.sftpUnlink(remotePath);
+  } catch {
+    /* 远端已缺档：幂等删（镜像侧仍须同步删——不吞错误语义） */
+  }
+  const mirror = path.join(mirrorDirFor(root), rel);
+  fs.rmSync(mirror, { force: true });
+}

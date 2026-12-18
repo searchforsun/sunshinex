@@ -3,36 +3,36 @@ import type { MutableRefObject } from 'react';
 import { memo } from 'react';
 import type { ChatEntry } from '../../chat-reducer';
 import { t } from '../../i18n';
+import { zoomScale } from '../../ui-zoom';
 import { rAFConverge } from '../../ui-util';
 import { CHAT_MAX_EVENT } from '../../thread-width';
-import { zoomScale } from '../../ui-zoom';
 import { isTouchMode } from '../../touch-hover';
 import { MD_IMAGE_STRIP_RE } from './md-image-syntax';
 
 /**
- * 对话刻度导航条(2026-10-27 十一轮):
+ * 对话刻度导航条:
  * - 位置:贴主对话滚动口左缘(边框+固定呼吸距 6px),实测视觉坐标 /zoomScale 归一注入 fixed 子树;
  * - 刻度:每条用户消息一枚等长短横(12×1.5);hover 变长为默认两倍(24px),相邻 18px 成弧形;
  *   当前滚动位置正对的刻度加重显色(不加长,长度变化只在 hover);
  * - 预览:hover 刻度右侧浮出固定宽 280px 预览卡(视觉对齐全局 data-tip 卡),高度随内容 8 行封顶;
- * - 显隐:列左实测余量 ≥17(上一轮 34 减半,2026-10-27 用户裁定「缩到当前间距的一半就开启」)
+ * - 显隐:列左实测余量 ≥17(上一轮 34 减半,「缩到当前间距的一半就开启」)
  *   且 ≥2 条用户消息——余量=滚动容器 padding-left−18(限宽由对称 padding 承担,满宽档/平台档
  *   同口径);贴边 6+hover 刻度 24 仍不侵入列起位(18+17=35>30);
  * - 居中:刻度串几何中线=滚动口视觉中线(rect 中心 /zoomScale),inner translateY(-50%) 精确
  *   落中线(弃 10vh..90vh 视口带,顶栏/composer 不对称致假居中)。列高限=76vh 与滚区净高取小
- *   (2026-12-06 用户裁定「刻度串收进对话区」,railAnchor cap 注),超限条内滚(预览卡 2026-11-20
+ *   (「刻度串收进对话区」,railAnchor cap 注),超限条内滚(预览卡
  *   已移出列表,内滚裁切不再波及)。
  */
 
 /** 呼吸参数(单一出处:组件测量门控与 CSS 视觉同口径) */
 const HUG_LEFT = 6; // 贴边距
-const SHOW_MIN_MARGIN = 17; // 余量门控:上一轮 34 减半(2026-10-27 用户裁定「缩到当前间距的一半就开启」)
+const SHOW_MIN_MARGIN = 17; // 余量门控:上一轮 34 减半(「缩到当前间距的一半就开启」)
 const MIN_USERS = 2;
 
 /** 滚动口实测锚(单点):show=余量门控;left/top=贴滚动口左缘+中线(视觉坐标 /zoomScale 归一,D50 契约)。
  *  容器 display:none(keep-alive 隐藏席/换页瞬间)时 rect 全 0——零尺寸返回 null=坐标不写、
  *  显隐保持上一态(fixed 子树本就不可见,恢复由 RO 非零重测)。
- *  cap=刻度串限高(2026-12-06 用户裁定「刻度串收进对话区」):76vh 视口带(2026-11-20「齿轮」裁定)
+ *  cap=刻度串限高(「刻度串收进对话区」):76vh 视口带(「齿轮」裁定)
  *  与滚区净高取小——下栏/输入框占高后滚区比视口矮,原 76vh 固定带会探出对话区(顶部顶到窗顶、
  *  底部压到下栏);呼吸位上下各留(视口带按 12vh/侧,滚区带压到 48px/侧封顶),下限 96px 保可滚 */
 function railAnchor(el: HTMLElement): { show: boolean; left: number; top: number; cap: number } | null {
@@ -74,11 +74,11 @@ function previewText(md: string): string {
   return flat.length > 200 ? `${flat.slice(0, 200)}…` : flat;
 }
 
-/** 刻度行数据一次算好(2026-11-18 大会话滚动 CPU 轮抽纯函数,4B-1 冻结面直测点):
+/** 刻度行数据一次算好(大会话滚动 CPU 抽纯函数,冻结面直测点):
  *  行只存条目引用,预览串不再封存——previewText 要对每条正文全文跑正则,长回答(大表格/代码)
- *  上是 O(总字符);预览只在 hover 那一刻算当前一枚。每部分回复正文(2026-10-31 用户裁定:取该轮
+ *  上是 O(总字符);预览只在 hover 那一刻算当前一枚。每部分回复正文(取该轮
  *  最后一个正文条——流式/思考分段会把一轮拆成多条 assistant,末条=收束全文)。纯图用户输入
- *  (2026-11-19 裁定)同样入刻度 */
+ *  同样入刻度 */
 interface RailRow { key: string; user: ChatEntry; reply?: ChatEntry }
 
 function buildRailRows(entries: readonly ChatEntry[]): RailRow[] {
@@ -109,7 +109,7 @@ function liveReplyOf(mirror: Readonly<{ current: readonly ChatEntry[] }> | undef
 }
 
 export const ChatRail = memo(function ChatRail(props: {
-  /** 全量条目(2026-11-18 用户裁定「刻度条一次加载完」:序列=模型而非挂载窗——冷/后台补齐期
+  /** 全量条目(「刻度条一次加载完」:序列=模型而非挂载窗——冷/后台补齐期
    *  刻度即刻完整;点击未挂载条目经 onReveal 先扩窗后落点)。DOM 气泡按 data-entry-key 寻址,
    *  纯图/空 md 不入列。4B-1:接入 structureVersion/seedGen 的调用面按结构键封存行(纯内容帧
    *  零重算,entries 经 ref 快照);未接键的调用面(群聊页)退回 entries 身份判等(行为不变) */
@@ -123,11 +123,9 @@ export const ChatRail = memo(function ChatRail(props: {
   readonly structureVersion?: number;
   readonly seedGen?: number;
   readonly chatScrollRef: MutableRefObject<HTMLElement | null>;
-  /** 辅助对话标记(2026-11-18 起不再门控显隐——辅助会话同样显示刻度行;保留 prop 兼容调用方) */
-  readonly sideChat?: boolean;
   /** 目标条目未挂载时先扩挂载窗(MessageList 提供:返回是否已挂上);缺省=旧行为(找不到即不跳) */
   readonly onReveal?: (key: string) => boolean;
-  /** 模型反查当前轮(2026-11-18 用户裁定「刻度时刻显示视口下侧所属用户气泡轮次、没有空档期」):
+  /** 模型反查当前轮(「刻度时刻显示视口下侧所属用户气泡轮次、没有空档期」):
    *  入参=判定线的内容坐标(块前缀和同空间),返回该线所属用户条的 key。虚拟窗口下长正文轮的
    *  用户气泡常在挂载窗外,旧 DOM 反查取不到=加亮断档;传入即按模型算,缺省回落 DOM 反查 */
   readonly activeKeyAt?: (lineContent: number) => string | null;
@@ -147,7 +145,7 @@ export const ChatRail = memo(function ChatRail(props: {
   const keyIdx = useMemo(() => new Map(rows.map((r, i) => [r.key, i])), [rows]);
   /** hover/focus 的刻度序(-1=无):预览串按需只为这一枚计算 */
   const [hover, setHover] = useState(-1);
-  /** 预览卡锚点(2026-11-20 刻度条内滚轮滚动):预览移出滚动列表 DOM,按悬停刻度实测位置在
+  /** 预览卡锚点(刻度条内滚轮滚动):预览移出滚动列表 DOM,按悬停刻度实测位置在
    *  inner 坐标系(视觉 /zoomScale)定位——列表 overflow 裁切不再波及预览卡 */
   const [hoverPos, setHoverPos] = useState<{ left: number; top: number } | null>(null);
   const hoverAt = (i: number, el: HTMLElement): void => {
@@ -179,13 +177,13 @@ export const ChatRail = memo(function ChatRail(props: {
   // 落地比测量晚一拍——拖三栏滑动线/开关菜单时锚点追着布局跑,刻度悬在半空不落新边框。
   // show 仍走 state(挂卸载决策,翻转由 layout effect 当帧补锚)
   const innerRef = useRef<HTMLDivElement | null>(null);
-  /** 刻度列表节点(限高直写面,2026-12-06 刻度串收进对话区——见 railAnchor cap 注) */
+  /** 刻度列表节点(限高直写面,刻度串收进对话区——见 railAnchor cap 注) */
   const listRef = useRef<HTMLDivElement | null>(null);
   const [show, setShow] = useState(false);
-  /** 首亮放行门(2026-10-31 用户复测「稳定门后仍会跳」):两次相同测量可能都落在内容未渲染的
+  /** 首亮放行门(「稳定门后仍会跳」):两次相同测量可能都落在内容未渲染的
    *  过渡布局上,条目落位后照样跳——改为时限放行:挂载 350ms 沉降期内的测量只静默写坐标不放行
    *  显示,沉降完成才可首亮(亮起即终位);已亮后实时跟随不受门限(流式高度变化不停亮)。
-   *  2026-11-19 热切换轮:挂载即有行(keep-alive 缓存座重挂/切回)时沉降期缩到 40ms——座内
+   *  热切换:挂载即有行(keep-alive 缓存座重挂/切回)时沉降期缩到 40ms——座内
    *  布局随显示翻转同拍定格(RO 可立即量到终值),350ms 门只剩「刻度迟一步出现」的观感;
    *  冷座(播种未到)维持 350ms,避免首亮落在内容涌进的重排期 */
   const revealAtRef = useRef(false);
@@ -211,7 +209,7 @@ export const ChatRail = memo(function ChatRail(props: {
     //   派发,冒泡至 window)——渲染步冻结时也送达,专治 RO 停摆段;自身 left/top 写回同值
     //   自愈(setGeo 守卫截停)
     measure();
-    // 首载沉降补测(2026-10-28 用户实测:首次加载锚在左上角,加宽才复位)——首帧测量时
+    // 首载沉降补测(首次加载锚在左上角,加宽才复位)——首帧测量时
     // 顶栏/菜单/字体未定稿,rect 是过渡值;其后滚动口尺寸若不变 RO 不再触发,错锚即滞留。
     // 挂载后数帧+350ms+字体就绪各补测一次(railAnchor 幂等,零尺寸由守卫收起)
     const settleRafs = [2, 5, 9].map(() => requestAnimationFrame(() => measure()));
@@ -255,7 +253,7 @@ export const ChatRail = memo(function ChatRail(props: {
    *  scroll rAF 节流单点,加重显色不加长(长度变化只在 hover)。
    *  十二轮半:DOM .entry-user 与刻度序列不再同序同长(纯图/空 md 用户气泡进 DOM 不进刻度),
    *  按 data-entry-key 键寻址——越线的最后一只带键气泡反查刻度序。
-   *  2026-11-18 大会话滚动 CPU 轮(用户实测「打开多个会话后滑动 CPU 高」,上千条产品口径):
+   *  大会话滚动 CPU(「打开多个会话后滑动 CPU 高」,上千条产品口径):
    *  ①气泡节点表一次收集、按 rows 签名失效;②二分查越线气泡(O(log N) 次盒读,文档序=纵向序);
    *  ③加亮直改 DOM class,不走 state;④80ms 节流 + 尾帧补算:加亮是视觉指示,不需要逐帧。 */
   const activeRef = useRef(-1);
@@ -268,7 +266,7 @@ export const ChatRail = memo(function ChatRail(props: {
     const next = tickRefs.current[idx];
     if (next !== undefined && next !== null) {
       next.classList.add('active');
-      // 刻度过多条内滚动时,让当前刻度始终保持在条可见区(2026-11-20;nearest 只滚本容器)
+      // 刻度过多条内滚动时,让当前刻度始终保持在条可见区(nearest 只滚本容器)
       next.scrollIntoView({ block: 'nearest' });
     }
   }, []);
@@ -308,7 +306,7 @@ export const ChatRail = memo(function ChatRail(props: {
         applyActive(-1);
         return;
       }
-      // 判定线=滚动口下缘上 40px(2026-10-28 用户裁定:加粗刻度=「输入框上面那个会话」,
+      // 判定线=滚动口下缘上 40px(加粗刻度=「输入框上面那个会话」,
       // 旧 top+120 以视口顶为准,与尾随阅读位不符);取线上最后一只带键气泡反查刻度序
       const line = el.getBoundingClientRect().bottom - 40;
       let lo = 0;
@@ -351,7 +349,7 @@ export const ChatRail = memo(function ChatRail(props: {
   }, [chatScrollRef, rows, keyIdx, applyActive]);
 
   // <2 条用户消息/余量不足放不下变长刻度:整条不渲染(用户裁定);辅助会话与主会话同规
-  // (2026-11-18 用户裁定「辅助会话也要正常显示左侧刻度行」「到第一个阶梯时再有空隙才会显示,
+  // (「辅助会话也要正常显示左侧刻度行」「到第一个阶梯时再有空隙才会显示,
   //  否则隐藏」):显隐只看本处余量门控(pad−18≥17),不按 sideChat 特判、不强行加宽内边距
   if (rows.length < MIN_USERS || !show) return <></>;
 
@@ -368,7 +366,7 @@ export const ChatRail = memo(function ChatRail(props: {
       // 未挂载条目(刻度全量、挂载窗/虚拟窗口未覆盖):先扩窗并落模型坐标(虚拟窗口下滚动事件
       // 驱动切片重算),块序列/切片落定后节点才出现——有界 rAF 轮询(≤90 帧)再落点收敛
       if (onReveal === undefined) return;
-      // 2026-11-19 跳转后跳动根修:虚拟窗口下 revealEntry 已用 landOnUnit 按目标块独占落点并
+      // 跳转后跳动根修:虚拟窗口下 revealEntry 已用 landOnUnit 按目标块独占落点并
       // 自收敛(150 帧);这里若再开一套 rAFConverge(目标 0 vs 落点 off)两循环每帧互相推翻,
       // 实测跳转后内容 ~8-13px 高频抖动。true=已接管,直接返回
       if (onReveal(target.key)) return;
@@ -380,8 +378,8 @@ export const ChatRail = memo(function ChatRail(props: {
           if (tries < 90) requestAnimationFrame(seek);
           return;
         }
-        el.scrollTop += n2.getBoundingClientRect().top - el.getBoundingClientRect().top;
-        rAFConverge(el, () => n2.getBoundingClientRect().top - el.getBoundingClientRect().top, (d) => { el.scrollTop += d; }, 2);
+        el.scrollTop += (n2.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale();
+        rAFConverge(el, () => (n2.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale(), (d) => { el.scrollTop += d; }, 2);
       };
       requestAnimationFrame(seek);
       return;
@@ -390,10 +388,10 @@ export const ChatRail = memo(function ChatRail(props: {
     // 只有估算高(contain-intrinsic-size),scrollIntoView 一次到位按估算高算滚动量必落偏——
     // 即时跳到位后按目标真实盒位置迭代校正;上方条目陆续水合会把目标继续推偏,迭代骨架
     // =ui-util rAFConverge 单点(eps=2,150 帧封顶:24 帧封顶实测残差 87px)
-    el.scrollTop += node.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    el.scrollTop += (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale();
     rAFConverge(
       el,
-      () => node.getBoundingClientRect().top - el.getBoundingClientRect().top,
+      () => (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale(),
       (delta) => {
         el.scrollTop += delta;
       },
@@ -405,7 +403,7 @@ export const ChatRail = memo(function ChatRail(props: {
     <div className="sx-rail" aria-hidden="true">
       {/* 贴滚动口左缘+中线:fixed 锚实测 x/中线 y 直写 style(测量同帧落位;translateY(-50%) 落中线)。
           挂载即锚(ref 回调):show 已亮期间 users<2→≥2 跨渲染门阈值时 inner 首次挂载,而 [show]
-          布局效应不重跑——此前坐标从未写入,fixed 落静态位置=内容左缘顶部(2026-11-07 用户报障
+          布局效应不重跑——此前坐标从未写入,fixed 落静态位置=内容左缘顶部(
           「运行中生成第二用户气泡产生刻度时出现在左上角」) */}
       <div
         ref={(el) => {
@@ -440,7 +438,7 @@ export const ChatRail = memo(function ChatRail(props: {
             </button>
           ))}
         </div>
-        {/* 预览卡(2026-10-31 改版文案;2026-11-20 移出滚动列表):前段=用户输入(2 行封顶),
+        {/* 预览卡(改版文案;移出滚动列表):前段=用户输入(2 行封顶),
             后段=该轮回复正文(2 行封顶),line-clamp 省略;仅 hover/focus 一枚挂载 */}
         {hover !== -1 && hoverPreview !== null && hoverPos !== null && (
           <span className="sx-rail-preview" style={{ left: hoverPos.left, top: hoverPos.top }}>
@@ -456,7 +454,6 @@ export const ChatRail = memo(function ChatRail(props: {
   // 未接键调用面(群聊页)按 entries 身份判等(旧行为)。滚动/测量全走 ref 与 DOM 直写
 }, (a, b) =>
   a.chatScrollRef === b.chatScrollRef
-  && a.sideChat === b.sideChat
   && a.onReveal === b.onReveal
   && a.activeKeyAt === b.activeKeyAt
   && a.structureVersion === b.structureVersion

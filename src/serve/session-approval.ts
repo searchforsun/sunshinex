@@ -34,7 +34,7 @@ export interface SnapshotPendingRow {
  *  非 acceptEdits 视为拒绝兜底;ghost（run 已中止——interrupt/reset/delete 的 denyPending 回填发生在
  *  abort 时点,其后的迟到 asker 调用即幽灵）直接 deny 不入表不广播（G14.10） */
 export function suspendApprovalOn(rt: SessionRuntime, req: ApprovalRequest): Promise<ApprovalDecision> {
-  // 档位门退役(2026-11-01 用户裁定):能到这里的审批只有两类——acceptEdits 交互面与插件 act 类
+  // 档位门:能到这里的审批只有两类——acceptEdits 交互面与插件 act 类
   // 强制问线(full-access 常规 ask 在 guard 层已自动放行,不会到这)。ghost 窗守卫保留
   if (rt.isAborted()) return Promise.resolve('deny');
   return new Promise((resolve) => {
@@ -76,7 +76,7 @@ export function awaitPlanApprovalOn(rt: SessionRuntime, card: { name: string; pa
 }
 
 /** plan 审批回执（kind 判别——plan 回执打到 approval/ask 挂起 = false→HTTP 404 面,反之亦然）：
- *  删表→resolve——裁决不 pump 系统提示（2026-11-04 用户裁定「用户不关心,从底层去掉」:卡面即结果,
+ *  删表→resolve——裁决不 pump 系统提示（卡面即结果,
  *  转录零诊断行;approval/ask 回执诊断行保留不受影响） */
 export function resolvePendingPlanApprovalOn(rt: SessionRuntime, pid: string, decision: PlanDecision): boolean {
   const entry = rt.pending.get(pid);
@@ -85,7 +85,7 @@ export function resolvePendingPlanApprovalOn(rt: SessionRuntime, pid: string, de
   // 挂起持久化（Task 4）：resolve 行落档先于回填——裁决审计行先于 executor 恢复产生的任何续跑行
   const feedback = (decision.feedback ?? '').trim();
   rt.logPendingRow({ t: 'pending-resolve', pid, outcome: decision.approved ? 'approved' : feedback !== '' ? `rejected: ${feedback}` : 'dismissed' });
-  // 落档钩（2026-11-03 无感化;2026-11-04 泛化）:**批准在 executor 恢复前落档**——exit override+
+  // 落档钩（无感化出牌）:**批准在 executor 恢复前落档**——exit override+
   // 真档 setBaseMode+arm 解除+todos 按 Steps 播种;此后 executor 恢复,模型以已放权的档位同 run
   // 无感继续实施。mode 缺省=当前档（可写域两键卡语义:批准=维持当前档实施;只读域缺省回落
   // acceptEdits——防御路径,正常流程卡面必带显式落档）。重新计划:带反馈=修订环回喂(只读域维持);
@@ -95,13 +95,13 @@ export function resolvePendingPlanApprovalOn(rt: SessionRuntime, pid: string, de
     const fallback: PlanLandMode = rt.currentMode === 'full-access' ? 'full-access' : 'acceptEdits';
     landPlanDecisionOn(rt, decision.mode ?? fallback, entry.req.items);
   } else if ((decision.feedback ?? '').trim() === '') {
-    rt.interrupt(); // 空反馈=放弃本轮:中断 run 回输入态(2026-11-04 用户裁定:裁决系统提示不入转录——卡面即结果,用户不关心诊断行)
+    rt.interrupt(); // 空反馈=放弃本轮:中断 run 回输入态(裁决系统提示不入转录——卡面即结果,用户不关心诊断行)
   }
   entry.resolve(decision);
   return true;
 }
 
-/** 批准落档单点（2026-11-03 无感化,executor 恢复前调用）：exit read-only 覆盖+真档 setBaseMode
+/** 批准落档单点（executor 恢复前调用）：exit read-only 覆盖+真档 setBaseMode
  *  （guard 活改,下一未决调用即放权）+arm 解除+todos 按 Steps 播种（执行期模型 todo_write 自管） */
 function landPlanDecisionOn(rt: SessionRuntime, mode: PlanLandMode, items: string[]): void {
   rt.runtime.harness.security.exitModeOverride();
@@ -131,7 +131,7 @@ export function resolvePendingApprovalOn(rt: SessionRuntime, pid: string, decisi
   rt.pending.delete(pid);
   rt.logPendingRow({ t: 'pending-resolve', pid, outcome: decision }); // 挂起持久化（Task 4）：裁决字面即结果摘要
   entry.resolve(decision);
-  // payload.pid 随帧(2026-11-23 用户裁定「回答ask后没有关闭ask弹窗」):GUI 挂起卡据此清卡——
+  // payload.pid 随帧(GUI 挂起卡据此清卡——
   // IM 侧回执(approval/ask 经通道文本消费)不经过 GUI settle,无 pid 卡永不关
   rt.pump({ type: 'notice', text: `approval ${pid} resolved: ${decision}`, ts: Date.now(), payload: { pid } });
   return true;

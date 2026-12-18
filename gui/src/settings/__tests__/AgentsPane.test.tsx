@@ -13,7 +13,7 @@ import type { Connection, AgentEntryView, BuiltinRole } from '../../connection';
  *   截断守卫兜底仍在);④SearchBar 搜索过滤(200ms 防抖);⑤refreshTick 变化触发重拉;
  * ⑥工具栏作用域下拉切换上抛+壳换发 scope 后按新作用域重拉(2026-10-29 三件套入页)。
  * (2026-10-29 去兼容清理:旧位置卡「Old location」标注与 Migrate 钮随 oldLocation 字段/op migrate
- * 一并退役——agents 旧位置由清单/装载入口一次性自动迁移,GUI 无迁移面)
+ * 一并退役——agents 只认标准两级落位,GUI 无迁移面)
  * 测试基准语言钉 en(test-setup G14.104),断言单语 en。
  */
 
@@ -243,19 +243,14 @@ describe('AgentsPane(卡片化+启停)', () => {
   it('工具栏作用域下拉(2026-10-29 目标选择器):切换上抛目标 root 字符串(\'\'=全局);壳换发 root+scope 后按新目标重拉(global 省参)', async () => {
     const { conn, agentsViewCalls } = connOf([row({ source: 'global' })]);
     const raised: string[] = [];
-    const scopeOptions = [
-      { value: '', label: 'Global' },
-      { value: '/w/proj', label: 'proj' },
-      { value: '/w/other', label: 'other' },
-    ];
-    const { rerender } = render(<AgentsPane conn={conn} root="/w/proj" scope="project" scopeOptions={scopeOptions} onScopeChange={(v) => raised.push(v)} />);
+      const { rerender } = render(<AgentsPane conn={conn} root="/w/proj" scope="project" onScopeChange={(v) => raised.push(v)} />);
     await screen.findByText('dev');
     await waitFor(() => expect(agentsViewCalls).toEqual(['/w/proj']));
     fireEvent.click(screen.getByRole('button', { name: 'Settings scope' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Global' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Global' }));
     expect(raised).toEqual(['']); // 只上抛(''=全局,状态留壳层)
     // 壳回写 targetRoot('')后随 props 回流(scope=global+root=''):读面按新目标重拉(global 省参)
-    rerender(<AgentsPane conn={conn} root="" scope="global" scopeOptions={scopeOptions} onScopeChange={(v) => raised.push(v)} />);
+    rerender(<AgentsPane conn={conn} root="" scope="global" onScopeChange={(v) => raised.push(v)} />);
     await waitFor(() => expect(agentsViewCalls).toEqual(['/w/proj', undefined]));
   });
 });

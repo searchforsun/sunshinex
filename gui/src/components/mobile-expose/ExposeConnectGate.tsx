@@ -2,12 +2,12 @@ import { AlertTriangle, Check, CircleAlert, Info, RotateCw } from 'lucide-react'
 import { t } from '../../i18n';
 
 /**
- * ExposeConnectGate——手机档连接过程页（反馈轮 2026-12-01 参考稿，纯呈现件）：
+ * ExposeConnectGate——手机档连接过程页（参考稿，纯呈现件）：
  * `?tk=` 进入序列与手机档断线重连共用的全屏门面，四步进度可视（连接中转服务 → 设备鉴权 →
  * 等待桌面端配对 → 同步工作区），步态由宿主单 prop 驱动：
  *   step=0..3 当前步（之前的步已过），status='active' 进行中（当前步 spinner，头部橙点呼吸）/
  *   'ready' 就绪（全步对勾，头部绿点，宿主短暂停留后收门）/ 'failed' 停驻——**分态呈现**
- *   （2026-12-01 用户反馈「不要统一显示成连接失败，也不一定是红色，显示可以操作的提示和按钮」）：
+ *   （「不要统一显示成连接失败，也不一定是红色，显示可以操作的提示和按钮」）：
  *   fail.tone 分三档——'error'（红：网络不可达等真失败）/ 'warn'（琥珀：其他设备已接管、链接已失效、
  *   桌面端超时、同步超时等可处置状态）/ 'info'（蓝：访问链接已更新等提示态）；fail.title/message
  *   为各态专属文案与操作建议；fail.action 驱动主按钮（exchange=重换票接管 / retry-tk=重试验证 /

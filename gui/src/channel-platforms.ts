@@ -21,7 +21,7 @@ export const CHANNEL_PLATFORMS: ReadonlyArray<{ v: string; Icon: LucideIcon; en:
   { v: 'wecom', Icon: MessagesSquare, en: 'WeCom', zh: '企业微信', supports: false },
 ];
 
-/** 权限自检能力闸（2026-11-25 裁定飞书先落：探测/弹窗说明仅实装适配器在座；新平台实现时在此行开闸） */
+/** 权限自检能力闸（飞书先落：探测/弹窗说明仅实装适配器在座；新平台实现时在此行开闸） */
 export function supportsPermissionCheck(platform: string): boolean {
   return CHANNEL_PLATFORMS.find((p) => p.v === platform)?.permissionsCheck === true;
 }
@@ -31,7 +31,7 @@ export function platformMeta(platform?: string): { Icon: LucideIcon; en: string;
   return CHANNEL_PLATFORMS.find((p) => p.v === platform) ?? { Icon: MessageSquare, en: 'Channel', zh: '通道' };
 }
 
-/** 通道变更事件（2026-11-25 用户裁定「删除后要立即隐藏对应的通道显示」):设置页删除/保存
+/** 通道变更事件（「删除后要立即隐藏对应的通道显示」):设置页删除/保存
  *  成功即广播,ProjectMenu 监听 bump channelReload——通道组立即重拉(容器域/配置双源),不再等
  *  30s tick;窗口事件与 SESSION_ARCHIVE_CHANGED 同款跨组件信号 */
 export const CHANNELS_CHANGED_EVENT = 'sunshinex:channels-changed';

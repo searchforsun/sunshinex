@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Copy, Minus, PanelRight, Square, X } from 'lucide-react';
 import { t } from './i18n';
 
-/** 桌面壳窗控面（D62 批B，2026-11-08 自 App.tsx 外提——逐字平移零行为变化）：壳判定/窗控桥/窗控簇/程序化拖拽 */
+/** 桌面壳窗控面（D62 批B，自 App.tsx 外提——逐字平移零行为变化）：壳判定/窗控桥/窗控簇/程序化拖拽 */
 
-/** 桌面壳判定(2026-10-23 用户实测修正):UA 含 Electron 不充分——ZCode 等 Electron 系
+/** 桌面壳判定:UA 含 Electron 不充分——ZCode 等 Electron 系
  *  浏览器的内嵌页同样命中,致 web 误吃桌面让位(页签条 92px 幽灵簇位,[|] 不贴右缘);
  *  须自家 preload 桥在场才算桌面壳(桥由 contextBridge 注入,先于页面脚本,模块期可判) */
 export const IS_SHELL =
@@ -40,7 +40,7 @@ export function WindowControls({
         </button>
       )}
       {bridge !== undefined && (
-        /* 2026-12-10 用户裁定「手机不管开着还是收起都要显示 [|]——开着为了关闭,关闭为了开启」:
+        /* 「手机不管开着还是收起都要显示 [|]——开着为了关闭,关闭为了开启」:
            −□× 独立成组(sx-winbtns)——左菜单宽抽屉盖住右上角时只隐这组窗控钮(防残影),
            [|] 恒可见(移动端无桥时簇内只有 [|],旧整簇隐=把一个功能开关一起藏掉) */
         <div className="sx-winbtns">

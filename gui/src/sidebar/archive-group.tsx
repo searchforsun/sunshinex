@@ -4,7 +4,7 @@ import { t, useLanguage } from '../i18n';
 import { pathBasename, relTime } from '../ui-util';
 import { RECENT_VISIBLE_DEFAULT, RECENT_VISIBLE_STEP, rowRunning, useConfirmOutsideCancel } from './project-menu-util';
 
-/** 归档会话层(2026-10-21 用户裁定:点项目组头归档钮后,侧栏下侧整层替换为归档列表——
+/** 归档会话层(点项目组头归档钮后,侧栏下侧整层替换为归档列表——
  *  覆盖项目组与最近会话,无独立分组头;组头 X 退出。跨工作区聚合行(GET /sessions/archived):
  *  行=标题+末次活动时间 / 来源项目(目录名 basename)+动作两行式,hover 显 [撤销归档]
  *  [红删除→「确认」morph];尾部分页「显示更多」(默认 10 条步进 10,同 RECENTS 档);
@@ -18,18 +18,18 @@ export interface ArchivedRow {
   archivedAt: number;
   /** 会话形态(sunx P2 Task 7,daemon /sessions/archived meta 读面):'sunx'=编排会话(行徽标) */
   kind?: string;
-  /** 来源展示名(2026-11-22 通道归档专域):通道行=应用名(免 domainSlug 长名);缺席=pathBasename(root) */
+  /** 来源展示名(通道归档专域):通道行=应用名(免 domainSlug 长名);缺席=pathBasename(root) */
   rootLabel?: string;
-  /** 所属群组名（2026-11-26 用户裁定「归档的要显示所属群组」）：仅 Sunx 归档域注入 */
+  /** 所属群组名（「归档的要显示所属群组」）：仅 Sunx 归档域注入 */
   groupLabel?: string;
-  /** daemon 运行标注(运行中可归档,2026-11-07):仅 running 运行时才带 */
+  /** daemon 运行标注(运行中可归档):仅 running 运行时才带 */
   liveSessionId?: string;
   awaiting?: boolean;
 }
 
 interface ArchiveSectionProps {
   readonly rows: ArchivedRow[] | null;
-  /** 归档层作用域(2026-11-16 用户裁定「归档 Sunx ≠ 归档会话」;2026-11-22 用户裁定「通道归档
+  /** 归档层作用域(「归档 Sunx ≠ 归档会话」;「通道归档
    *  单独成域」):标题/空态文案随域——'sunx'=「归档 Sunx」,'channel'=「归档通道」;缺省 'session' */
   readonly scope?: 'session' | 'sunx' | 'channel';
   readonly busy: boolean;
@@ -47,12 +47,12 @@ interface ArchiveSectionProps {
 /** 来源项目目录名(用户裁定「项目使用文件名」):pathBasename 单点(D34 口径),slug 折叠名太长不可读 */
 
 export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSectionProps): JSX.Element {
-  useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,2026-11-16 混排根修)
+  useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,混排根修)
   const { rows, busy, scope = 'session', onOpenSession, onUnarchive, onDelete, activeSessionId = '', runningIds, journalOfSession } = props;
   /** 行内删除确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消删除确认(用户裁定)
-  /** 尾部分页(2026-10-21 用户裁定:最大显示条数+「显示更多」;同 RECENTS 10/步进 10 档) */
+  /** 尾部分页(最大显示条数+「显示更多」;同 RECENTS 10/步进 10 档) */
   const [limit, setLimit] = useState(RECENT_VISIBLE_DEFAULT);
   const visible = (rows ?? []).slice(0, limit);
   const hidden = (rows ?? []).length - visible.length;
@@ -84,11 +84,11 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
           <span className="sx-archive-item-main">
             <span className="sx-archive-title-row">
               <span className="sx-archive-title">{r.title ?? r.id}</span>
-              {/* kind 徽标退役(2026-11-15 用户裁定「Sunx 标签去掉」):归档行与普通行同款零徽标 */}
+              {/* kind 徽标退役(「Sunx 标签去掉」):归档行与普通行同款零徽标 */}
               <span className="sx-archive-time">{relTime(r.updatedAt)}</span>
             </span>
             <span className="sx-archive-slug-row">
-              {/* 归档 Sunx 先示所属群组（2026-11-26 用户裁定「归档的要显示所属群组」），
+              {/* 归档 Sunx 先示所属群组（「归档的要显示所属群组」），
                   再示来源工作区；两段同用归档第二行弱色，动作簇仍钉右缘 */}
               {r.groupLabel !== undefined && (
                 <>
@@ -101,10 +101,10 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
               )}
               <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
               <span className="sx-archive-slug">{r.rootLabel ?? pathBasename(r.root)}</span>
-              {/* 动作钮常驻第二行右缘(2026-10-21 用户裁定:非 hover 显隐) */}
+              {/* 动作钮常驻第二行右缘(非 hover 显隐) */}
               <span className="session-row-actions">
                 {confirmId === r.id ? (
-                  // 二次确认统一形态(2026-11-09 用户裁定):删除图标原地红底 18px 盒(白 14px 图形)
+                  // 二次确认统一形态:删除图标原地红底 18px 盒(白 14px 图形)
                   <button
                     type="button"
                     className="sx-arm"

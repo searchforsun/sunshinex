@@ -6,7 +6,7 @@ import { wrapByWidth } from '../text-band';
 const THINK_TAIL_LINES = 6;
 
 /**
- * 动态实时区（2026-09-30 markdansi 替换批次后仅承载思考流）：思考流滚动显示末 6 行
+ * 动态实时区（仅承载思考流）：思考流滚动显示末 6 行
  * （按显示宽度折行取尾、不足补空行）——过程活性反馈，收束后折叠为摘要行。
  * 正文流式（reply）已改走 markdansi 流式通道——片段即时入档为 ansi 条目（历史区 Static 呈现）、
  * 未完结构尾段由 MessageList 的 MdBufferPreview 原文预览；旧 reply 预览窗

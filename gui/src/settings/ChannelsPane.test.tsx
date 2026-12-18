@@ -355,9 +355,9 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     expect(putChannels).not.toHaveBeenCalled();
   });
 
-  /** ⑯ 会话模式 Sunx（2026-11-24 用户裁定「普通会话还是 Sunx…品性会话级,/new 仅品性复用」）：
-   *  模式切 Sunx → 品性模板下拉+textarea 展开;模板选中全文回填;保存 → putChannels 行载
-   *  sessionKind/charter;改回普通 → 双键全省 */
+  /** ⑯ 会话模式 Sunx（2026-11-24 用户裁定「普通会话还是 Sunx…品性会话级,/new 仅品性复用」；
+   *  2026-12-16 用户裁定模板下拉撤除）：模式切 Sunx → 「写入默认品性」钮+textarea 展开;
+   *  钮点击回填首个未遮蔽模板章程全文;保存 → putChannels 行载 sessionKind/charter;改回普通 → 双键全省 */
   it('writes sessionKind/charter when the session mode is Sunx', async () => {
     const cfg: ChannelConfigMsg = { id: 'telegram-9', platform: 'telegram', name: '我的TG', enabled: true, root: 'auto', mode: 'read-only', allow: { kind: 'first-user' } };
     const { conn, putChannels, sunxTemplates } = makeConn([healthRow({ id: 'telegram-9' })], {
@@ -373,8 +373,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     fireEvent.click(await screen.findByRole('option', { name: bi('Sunx orchestration', 'Sunx 编排') }));
     const charter = await screen.findByRole('textbox', { name: bi('Charter', '品性') });
     expect(charter).toBeDefined(); // 品性 textarea 展开
-    fireEvent.click(await screen.findByRole('button', { name: bi('Charter template', '品性模板') }));
-    fireEvent.click(await screen.findByRole('option', { name: /评审助手/ }));
+    fireEvent.click(await screen.findByRole('button', { name: bi('Insert default charter', '写入默认品性') }));
     expect((screen.getByRole('textbox', { name: bi('Charter', '品性') }) as HTMLTextAreaElement).value).toBe('# 评审品性\n结论先行'); // 模板全文回填
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(putChannels).toHaveBeenCalledTimes(1));

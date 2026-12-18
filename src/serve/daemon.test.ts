@@ -13,9 +13,13 @@ import type { ChatRequest, ChatResult } from '../types';
 import { UNIFIED_ID_RE } from '../ids';
 import { SEMANTIC_KEYS, applySettings, loadGlobalSettings, loadProjectSettings, resetSelfFilledSlots, stripJsonComments } from '../config/settings';
 import { approveMcpServer } from '../catalog/approvals';
+import { PROMPT_SLOTS } from '../harness/prompts/registry';
+import { setRemoteChannelEnsureResolver, setRemoteChannelResolver } from './remote-route';
+import { mirrorDirFor } from './remote-config';
+import type { RemoteChannel } from '../types';
 
 /** T1 会话管理器测试：daemon 从单会话改注册表——POST /session/new 创建、/session/:id/* 会话维端点、
- *  裸端点激活别名、双会话并发互不串流、全会话 teardown。既有 G1/G2 单会话用例已迁移 :id 形态（语义不变） */
+ *  双会话并发互不串流、全会话 teardown。既有 G1/G2 单会话用例已迁移 :id 形态（语义不变） */
 
 /** 轮询等待（同 session.interrupt.test.ts 惯例）：20ms 片轮询直至 pred 为真，超时抛错 */
 async function waitFor(pred: () => boolean, timeoutMs: number): Promise<void> {
@@ -100,20 +104,14 @@ async function withDaemon(model: ModelAdapter, fn: (ctx: Ctx) => Promise<void>):
   }
 }
 
-test('① healthz 免鉴权 200；会话维/裸端点无/错 token 401；未知路径 404', async () => {
+test('① healthz 免鉴权 200；会话维端点无/错 token 401；未知路径 404', async () => {
   await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
     const { base } = ctx;
     const h = await fetch(`${base}/healthz`);
     assert.equal(h.status, 200);
     assert.deepEqual(await h.json(), { ok: true }, 'healthz 只回 ok，零其它信息');
 
-    // 鉴权恒在会话解析之前：裸端点与会话维端点同面
-    for (const p of ['/submit', '/steer', '/interrupt']) {
-      const noTok = await fetch(`${base}${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-      assert.equal(noTok.status, 401, `${p} 无 token 401`);
-    }
-    const noTokSnap = await fetch(`${base}/snapshot`);
-    assert.equal(noTokSnap.status, 401, '/snapshot 无 token 401');
+    // 鉴权恒在会话解析之前
     const noTokNew = await fetch(`${base}/session/new`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     assert.equal(noTokNew.status, 401, '/session/new 无 token 401');
     const badTok = await fetch(`${base}/session/s1/submit`, { method: 'POST', headers: { ...AUTH, authorization: 'Bearer wrong' }, body: JSON.stringify({ goal: 'x' }) });
@@ -126,13 +124,13 @@ test('① healthz 免鉴权 200；会话维/裸端点无/错 token 401；未知�
   });
 });
 
-test('② POST /session/new：合法 root 200 回 sessionId=s1 且置激活；无 root 400 迁移提示；root 不存在/非目录 400', async () => {
+test('② POST /session/new：合法 root 200 回 sessionId=s1 且置激活；无 root 400；root 不存在/非目录 400', async () => {
   await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
     const { base, tmp, daemon } = ctx;
-    // 无 root（旧裸软重置语义）：400 + 迁移提示（G3 裸端点兼容裁定）
+    // 无 root：400
     const bare = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: '{}' });
     assert.equal(bare.status, 400, '无 root 400');
-    assert.equal((await bare.json()).error, 'root required — the old soft-reset moved to /session/:id/reset');
+    assert.equal((await bare.json()).error, 'root required');
     for (const bad of [undefined, 123, '']) {
       const r = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: bad }) });
       assert.equal(r.status, 400, `root=${JSON.stringify(bad)} 非法 → 400`);
@@ -263,45 +261,17 @@ test('⑤ 双会话事件流互不串流：各 root 独立装配，转录/快照
   });
 });
 
-test('⑥ 裸端点激活别名：无 active 409 {no active session}；创建后裸端点=激活会话语义；激活随最近创建前移', async () => {
-  await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"one"}', '{"done":true,"reply":"two"}']), async (ctx) => {
-    const { base, tmp, daemon } = ctx;
-    // 创建前：四裸端点统一 409
-    for (const [m, p, body] of [['POST', '/submit', JSON.stringify({ goal: 'x' })], ['POST', '/steer', JSON.stringify({ text: 'x' })], ['POST', '/interrupt', undefined], ['GET', '/snapshot', undefined]] as const) {
-      const r = await fetch(`${base}${p}`, { method: m, headers: AUTH, body });
-      assert.equal(r.status, 409, `无激活会话 ${p} → 409`);
-      assert.equal((await r.json()).error, 'no active session');
+test('⑥ 裸端点已移除：/submit /steer /interrupt 一律 404', async () => {
+  await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
+    const { base } = ctx;
+    for (const p of ['/submit', '/steer', '/interrupt']) {
+      const r = await fetch(`${base}${p}`, { method: 'POST', headers: AUTH, body: '{}' });
+      assert.equal(r.status, 404, `${p} 已退役 → 404`);
     }
-
-    // 创建 s1 后：裸端点 = s1 语义（提交入 s1 转录）
-    const s1 = await ctx.newSession();
-    const bare1 = await fetch(`${base}/submit`, { method: 'POST', headers: AUTH, body: JSON.stringify({ goal: '裸提交一' }) });
-    assert.equal(bare1.status, 202, '有激活会话后裸 submit 受理');
-    await waitFor(() => daemon.get(s1)!.status() === 'idle', 10_000);
-
-    // 创建 s2（激活前移）：裸端点随迁 s2——s1 转录不再增长
-    const tmpB = path.join(tmp, 'root-b');
-    fs.mkdirSync(tmpB, { recursive: true });
-    const s2 = await ctx.newSession(tmpB);
-    assert.equal(daemon.activeId(), s2);
-    const bare2 = await fetch(`${base}/submit`, { method: 'POST', headers: AUTH, body: JSON.stringify({ goal: '裸提交二' }) });
-    assert.equal(bare2.status, 202);
-    await waitFor(() => daemon.get(s2)!.status() === 'idle', 10_000);
-
-    const snapOf = async (sid: string): Promise<string> => {
-      const r = await fetch(`${base}/session/${sid}/snapshot`, { headers: AUTH });
-      return ((await r.json()) as { messages: Array<{ md: string }> }).messages.map((m) => m.md).join('\n');
-    };
-    assert.ok((await snapOf(s1)).includes('裸提交一'), 's1 收到激活期内的裸提交一(user 裸文,P11)');
-    assert.ok(!(await snapOf(s1)).includes('裸提交二'), '激活前移后裸提交不入 s1');
-    assert.ok((await snapOf(s2)).includes('裸提交二'), '裸提交二入激活会话 s2');
-    // 裸 /snapshot = 激活会话（s2）快照
-    const bareSnap = (await (await fetch(`${base}/snapshot`, { headers: AUTH })).json()) as { messages: Array<{ md: string }> };
-    assert.ok(bareSnap.messages.map((m) => m.md).join('\n').includes('裸提交二'), '裸 snapshot 回激活会话的转录');
   });
 });
 
-test('⑦ POST /session/:id/reset（旧 /session/new 软重置迁入）：200 清转录与影子；未知 :id 404', async () => {
+test('⑦ POST /session/:id/reset：200 清转录与影子；未知 :id 404', async () => {
   await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
     const { base } = ctx;
     const sid = await ctx.newSession();
@@ -1786,32 +1756,32 @@ interface AgentsBody {
 }
 
 describe('G8c T5 /settings/agents 端点', () => {
-  test('㉜ GET 两级+builtins 四角色+warnings(畸形宽容)+旧位置一次性迁移;无 token 401;无 root=仅全局(不扫 cwd 相对 agents/)', async () => {
+  test('㉜ GET 两级+builtins 四角色+warnings(畸形宽容);无 token 401;无 root=仅全局(不扫 cwd 相对 agents/)', async () => {
     await withSettingsDaemon(async ({ base, tmp, home }) => {
       const proj = path.join(tmp, 'proj');
       const writeAgent = (dir: string, id: string, md: string): void => {
-        fs.mkdirSync(path.join(dir, 'agents', id), { recursive: true });
-        fs.writeFileSync(path.join(dir, 'agents', id, 'agent.md'), md, 'utf8');
+        fs.mkdirSync(path.join(dir, id), { recursive: true });
+        fs.writeFileSync(path.join(dir, id, 'agent.md'), md, 'utf8');
       };
       // 项目级:projA(带可选键)+shared(与全局同名→全局行 shadowed)+broken(缺 frontmatter→warnings 不抛死)
-      // +off(enabled:false 富化钉——照列且行上 enabled:false);落 <root>/agents 旧位置几何(writeAgent
-      // 几何)——GET 经 loadAgentsView→listAgents 触发一次性迁移,条目自动搬入新家后照常列举;全局级落
-      // userConfigDir=<home>/.sunshinex
-      writeAgent(proj, 'projA', '---\nname: Proj A\ndescription: project one\n---\nproj body\n');
-      writeAgent(proj, 'shared', '---\nname: Shared P\n---\nfrom project\n');
-      writeAgent(proj, 'off', '---\nname: Off\nenabled: false\n---\noff body\n');
-      writeAgent(proj, 'broken', 'no frontmatter here\n');
-      const globalDir = path.join(home, '.sunshinex');
+      // +off(enabled:false 富化钉——照列且行上 enabled:false);落新家 <root>/.sunshinex/agents;
+      // 全局级落 userConfigDir=<home>/.sunshinex/agents
+      const projectAgents = path.join(proj, '.sunshinex', 'agents');
+      writeAgent(projectAgents, 'projA', '---\nname: Proj A\ndescription: project one\n---\nproj body\n');
+      writeAgent(projectAgents, 'shared', '---\nname: Shared P\n---\nfrom project\n');
+      writeAgent(projectAgents, 'off', '---\nname: Off\nenabled: false\n---\noff body\n');
+      writeAgent(projectAgents, 'broken', 'no frontmatter here\n');
+      const globalDir = path.join(home, '.sunshinex', 'agents');
       writeAgent(globalDir, 'globalA', '---\nname: Global A\n---\nglobal body\n');
       writeAgent(globalDir, 'shared', '---\nname: Shared G\n---\nfrom global\n');
+      // 旧位置 <root>/agents 不再装载
+      writeAgent(path.join(proj, 'agents'), 'legacy', '---\nname: Legacy\n---\nold\n');
 
       const noAuth = await fetch(`${base}/settings/agents`);
       assert.equal(noAuth.status, 401, '/settings/agents 无 token 401');
 
       const r = await fetch(`${base}/settings/agents?root=${encodeURIComponent(proj)}`, { headers: AUTH });
       assert.equal(r.status, 200);
-      // 一次性迁移随 GET 收口:旧位置条目全部搬入新家,旧目录删除(用户裁定 2026-10-29 去兼容清理)
-      assert.equal(fs.existsSync(path.join(proj, 'agents')), false, 'GET 后旧位置目录已随一次性迁移删除');
       const body = (await r.json()) as AgentsBody;
       assert.deepEqual(body.builtins, [
         { role: 'planner', name: 'Planner', framing: 'requirement breakdown, solution and plan' },
@@ -1827,7 +1797,7 @@ describe('G8c T5 /settings/agents 端点', () => {
       ], '同名两行:项目行生效+全局行 shadowed=true 仍列示(序:项目先全局后);enabled=Task 27.5 富化恒在场');
       assert.deepEqual(body.view.entries.find((e) => e.id === 'projA'), {
         id: 'projA', name: 'Proj A', description: 'project one', source: 'project', shadowed: false, enabled: true, bodyPreview: 'proj body',
-      }, '项目条目:可选键按需透出(旧位置条目已随一次性迁移入新家)');
+      }, '项目条目:可选键按需透出');
       assert.deepEqual(body.view.entries.find((e) => e.id === 'globalA'), {
         id: 'globalA', name: 'Global A', source: 'global', shadowed: false, enabled: true, bodyPreview: 'global body',
       }, '未被遮蔽的全局条目');
@@ -1836,7 +1806,7 @@ describe('G8c T5 /settings/agents 端点', () => {
         id: 'off', name: 'Off', source: 'project', shadowed: false, enabled: false, bodyPreview: 'off body',
       }, 'enabled:false 行照列且显式 enabled:false(缺省 true 由富化 daemon 显式化——恒布尔契约)');
       assert.equal(body.view.warnings.length, 1, '畸形文件恰一条 warning');
-      assert.ok(body.view.warnings[0]!.includes(path.join(proj, '.sunshinex', 'agents', 'broken', 'agent.md')), 'warning 含文件路径(迁移后=新家路径)');
+      assert.ok(body.view.warnings[0]!.includes(path.join(proj, '.sunshinex', 'agents', 'broken', 'agent.md')), 'warning 含文件路径');
       assert.ok(ids.indexOf('projA') < ids.indexOf('globalA'), '项目条目先于全局条目(生效视图优先)');
 
       // 无 root=仅全局清单:projectRoot 哨兵不落 cwd 相对 'agents'——测试进程 cwd=仓库根(真有 agents/
@@ -1868,7 +1838,7 @@ describe('G8c T5 /settings/agents 端点', () => {
       assert.equal(full.status, 200, 'project upsert 应 200');
       assert.deepEqual(await full.json(), { ok: true });
       // Task 15 写面收口 catalog：project upsert 落位=新家 <root>/.sunshinex/agents/<id>（catalog
-      // agentsDir 单点——存储归一定版；历史旧位置条目由清单/装载入口一次性迁移收口）
+      // agentsDir 单点——存储归一定版）
       assert.equal(
         fs.readFileSync(path.join(proj, '.sunshinex', 'agents', 'newagent', 'agent.md'), 'utf8'),
         '---\nname: New Agent\ndescription: does many things\nmemory: true\nisolation: worktree\nexecutor: internal-team\n---\nFrame line one.\nLine two.',
@@ -2315,7 +2285,7 @@ interface SunxTemplateRow {
   name: string;
   description?: string;
   charter: string;
-  source: 'project' | 'global';
+  source: 'project' | 'global' | 'builtin';
   shadowed: boolean;
 }
 
@@ -2325,6 +2295,17 @@ interface SunxTemplatesBody {
   entries: SunxTemplateRow[];
   warnings: string[];
 }
+
+/** 批三 builtin interview 模板 charter 镜像断言面:与 catalog/sunx.ts BUILTIN_SUNX_TEMPLATES 同源
+ *  逐字断言(防漂移:改模板必同步此处)。 */
+const BUILTIN_INTERVIEW_CHARTER = [
+  'Build the Sunx charter by interviewing the user — ask exactly ONE question per turn, wait for the answer, then continue. Never batch questions.',
+  '',
+  "1. Outcome. Ask what the Sunx should drive toward, in the user's own words.",
+  '2. Restate. Summarize the goal and the working flow back in plain language; have the user confirm or correct it.',
+  '3. Pin down, one question each: data sources (what to read, where it lives), acceptance (how a run is judged done), and hard prohibitions (what must never happen).',
+  '4. Finalize. Write the charter from the answers, then propose the first scheduled task for user approval before creating anything.',
+].join('\n');
 
 describe('sunx P2 /settings/sunx-templates 端点', () => {
   test('㊿ GET 两级宽容清单(层序 global→project+同 id 全局行 shadowed:true+charter 全文不截断+description 空省键)+坏档 warnings 跳过;无 token 401;无 root=仅全局', async () => {
@@ -2351,7 +2332,8 @@ describe('sunx P2 /settings/sunx-templates 端点', () => {
         { id: 'g-tpl', name: 'G Tpl', description: 'global desc', charter: 'global charter body', source: 'global', shadowed: false },
         { id: 'shared', name: 'Shared G', charter: 'from global charter', source: 'global', shadowed: true },
         { id: 'shared', name: 'Shared P', charter: 'from project charter', source: 'project', shadowed: false },
-      ], '两级清单:层序 global→project(catalog listSunxTemplates 装载序同构)+同 id 全局行 shadowed:true 保留+description 空省键+charter 全文(无预览帽)');
+        { id: 'interview', name: 'Reverse-interview standup', description: 'Question-driven charter building: one question at a time, plain-language restatement, then data sources / acceptance / prohibitions.', charter: BUILTIN_INTERVIEW_CHARTER, source: 'builtin', shadowed: false },
+      ], '两级清单:层序 global→project→builtin 链底(catalog listSunxTemplates 装载序同构)+同 id 全局行 shadowed:true 保留+description 空省键+charter 全文(无预览帽)+批三内置行');
       assert.equal(body.warnings.length, 1, '坏档一行 warning');
       assert.ok(body.warnings[0].includes('broken'), 'warning 指名坏档条目');
 
@@ -2361,8 +2343,8 @@ describe('sunx P2 /settings/sunx-templates 端点', () => {
       const gBody = (await g.json()) as SunxTemplatesBody;
       assert.deepEqual(
         gBody.entries.map((e) => [e.id, e.source, e.shadowed]),
-        [['g-tpl', 'global', false], ['shared', 'global', false]],
-        '无 root 只出全局面(shared 不再被项目遮蔽)',
+        [['g-tpl', 'global', false], ['shared', 'global', false], ['interview', 'builtin', false]],
+        '无 root 只出全局面(shared 不再被项目遮蔽)+builtin 链底',
       );
       assert.deepEqual(gBody.warnings, [], '项目坏档随项目级跳过不出 warning');
     });
@@ -2434,7 +2416,8 @@ describe('G8c T6 /settings/skills + /settings/memory-stats 端点', () => {
       const r = await fetch(`${base}/settings/skills?root=${encodeURIComponent(proj)}`, { headers: AUTH });
       assert.equal(r.status, 200);
       const body = (await r.json()) as SkillsBody;
-      assert.deepEqual(body.groups.map((g) => g.source), ['project', 'user', 'learned'], '三组固定序:project→user→learned');
+      // 内置 sunshinex 插件启用 → plugin 插件组尾随（真内置根装载，共载第四组）
+      assert.deepEqual(body.groups.map((g) => g.source), ['project', 'user', 'learned', 'plugin'], '四组固定序:project→user→learned→plugin');
       const group = (s: string): { skills: SkillsRow[] } => body.groups.find((g) => g.source === s)!;
 
       // project 组=五根合并装载(.sunshinex>.agents>.claude>.codex>.cursor,同 id 就近遮蔽)——alpha 恰一行且为原生版;
@@ -2478,7 +2461,7 @@ describe('G8c T6 /settings/skills + /settings/memory-stats 端点', () => {
       const r = await fetch(`${base}/settings/skills?root=${encodeURIComponent(proj)}&scope=all`, { headers: AUTH });
       assert.equal(r.status, 200);
       const body = (await r.json()) as SkillsBody;
-      assert.deepEqual(body.groups.map((g) => g.source), ['user', 'project', 'learned'], '固定序:user→project→learned(逐项目)');
+      assert.deepEqual(body.groups.map((g) => g.source), ['user', 'project', 'learned', 'plugin'], '固定序:user→project→learned→plugin(逐项目,插件组尾随)');
       const user = body.groups.find((g) => g.source === 'user')!;
       assert.equal(user.project, undefined, 'user 组无项目归属');
       // Task 25 富化:scope=all 仅 user 组锚当前 root 链(域组各锚各域,handler 不代锚防撞键错配)
@@ -2603,51 +2586,250 @@ test('attach 版本守卫:v2 档拒载(INVALID_ARG,message 含 v3 与 purge 指�
   });
 });
 
-describe('全局规范 GET/PUT /settings/sunshine(2026-11-05 设置页「全局规范」面板)', () => {
-  test('㊶ GET 缺失=exists false+空 content;PUT 写入→GET 往返一致;盘上真落 fakeHome/.sunshinex/SUNSHINE.md', async () => {
+describe('全局规范 GET/PUT /settings/agents-doc(2026-11-05 设置页「全局规范」面板)', () => {
+  test('㊶ GET 缺失=exists false+空 content;PUT 写入→GET 往返一致;盘上真落 fakeHome/.sunshinex/AGENTS.md', async () => {
     await withSettingsDaemon(async ({ base, home }) => {
-      const get1 = await fetch(`${base}/settings/sunshine`, { headers: AUTH });
+      const get1 = await fetch(`${base}/settings/agents-doc`, { headers: AUTH });
       assert.equal(get1.status, 200);
       const v1 = (await get1.json()) as { content: string; path: string; exists: boolean };
       assert.equal(v1.exists, false);
       assert.equal(v1.content, '');
-      assert.ok(v1.path.endsWith('SUNSHINE.md'), 'path 指向全局 SUNSHINE.md');
+      assert.ok(v1.path.endsWith('AGENTS.md'), 'path 指向全局 AGENTS.md');
       assert.ok(v1.path.includes(home), '路径在 fake home 内(env 解析口径)');
 
-      const put = await fetch(`${base}/settings/sunshine`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ content: '规范一：全库中文注释\n' }) });
+      const put = await fetch(`${base}/settings/agents-doc`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ content: '规范一：全库中文注释\n' }) });
       assert.equal(put.status, 200);
       const putBody = (await put.json()) as { ok: boolean };
       assert.equal(putBody.ok, true);
 
-      const get2 = await fetch(`${base}/settings/sunshine`, { headers: AUTH });
+      const get2 = await fetch(`${base}/settings/agents-doc`, { headers: AUTH });
       const v2 = (await get2.json()) as { content: string; exists: boolean };
       assert.equal(v2.exists, true);
       assert.equal(v2.content, '规范一：全库中文注释\n');
 
-      const onDisk = fs.readFileSync(path.join(home, '.sunshinex', 'SUNSHINE.md'), 'utf8');
+      const onDisk = fs.readFileSync(path.join(home, '.sunshinex', 'AGENTS.md'), 'utf8');
       assert.equal(onDisk, '规范一：全库中文注释\n'); // 真落盘(原子写)
     });
   });
 
   test('㊷ PUT 校验 400:content 非串/缺失;无 token 401', async () => {
     await withSettingsDaemon(async ({ base }) => {
-      const bad = await fetch(`${base}/settings/sunshine`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ content: 42 }) });
+      const bad = await fetch(`${base}/settings/agents-doc`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ content: 42 }) });
       assert.equal(bad.status, 400);
-      const missing = await fetch(`${base}/settings/sunshine`, { method: 'PUT', headers: AUTH, body: JSON.stringify({}) });
+      const missing = await fetch(`${base}/settings/agents-doc`, { method: 'PUT', headers: AUTH, body: JSON.stringify({}) });
       assert.equal(missing.status, 400);
-      const noAuth = await fetch(`${base}/settings/sunshine`);
+      const noAuth = await fetch(`${base}/settings/agents-doc`);
       assert.equal(noAuth.status, 401);
     });
   });
 
   test('㊸ PUT 空串=清空合法;PUT 后 exists 翻转 true(建档)', async () => {
     await withSettingsDaemon(async ({ base }) => {
-      await fetch(`${base}/settings/sunshine`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ content: 'x' }) });
-      const clear = await fetch(`${base}/settings/sunshine`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ content: '' }) });
+      await fetch(`${base}/settings/agents-doc`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ content: 'x' }) });
+      const clear = await fetch(`${base}/settings/agents-doc`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ content: '' }) });
       assert.equal(clear.status, 200);
-      const v = (await (await fetch(`${base}/settings/sunshine`, { headers: AUTH })).json()) as { content: string; exists: boolean };
+      const v = (await (await fetch(`${base}/settings/agents-doc`, { headers: AUTH })).json()) as { content: string; exists: boolean };
       assert.equal(v.content, '');
       assert.equal(v.exists, true); // 文件存在但为空——exists=文件在,不因空串回 false
+    });
+  });
+});
+
+// ---------- 提示词槽位四端点(Task 18,spec §7):GET /prompts 清单 + GET/PUT/DELETE /prompts/<id> ----------
+
+describe('提示词槽位 GET/PUT/DELETE /prompts(Task 18)', () => {
+  /** 提示词槽位清单行(GET /prompts 响应元素形状) */
+  interface PromptSlotRow {
+    id: string;
+    titleEn: string;
+    titleZh: string;
+    overrides: Array<{ scope: string; path: string; mode: string }>;
+  }
+
+  test('㊹ GET /prompts 清单形状:无 root=只列全局(4 槽全列,overrides 空);?root= 两级同列(global→project);空 root 同无 root;相对 root 400', async () => {
+    await withSettingsDaemon(async ({ base, tmp, home }) => {
+      const noAuth = await fetch(`${base}/prompts`);
+      assert.equal(noAuth.status, 401, '/prompts 无 token 401');
+
+      const r = await fetch(`${base}/prompts`, { headers: AUTH });
+      assert.equal(r.status, 200);
+      const slots = (await r.json()) as PromptSlotRow[];
+      assert.deepEqual(slots.map((s) => s.id), PROMPT_SLOTS.map((s) => s.id), '行序=注册表序(七槽全列,无覆盖也列)');
+      for (const s of slots) {
+        assert.equal(typeof s.titleEn, 'string');
+        assert.equal(typeof s.titleZh, 'string');
+        assert.deepEqual(s.overrides, [], '无覆盖档=overrides 空');
+      }
+
+      // 全局 + 项目各写一档 → ?root= 两级同列(层序 global→project)
+      const proj = path.join(tmp, 'proj');
+      fs.mkdirSync(path.join(home, '.sunshinex', 'prompts'), { recursive: true });
+      fs.mkdirSync(path.join(proj, '.sunshinex', 'prompts'), { recursive: true });
+      fs.writeFileSync(path.join(home, '.sunshinex', 'prompts', 'compaction.md'), '---\nmode: append\n---\n\n全局压缩偏好', 'utf8');
+      fs.writeFileSync(path.join(proj, '.sunshinex', 'prompts', 'compaction.md'), '---\nmode: replace\n---\n\n项目压缩偏好', 'utf8');
+      const r2 = await fetch(`${base}/prompts?root=${encodeURIComponent(proj)}`, { headers: AUTH });
+      assert.equal(r2.status, 200);
+      const comp = ((await r2.json()) as PromptSlotRow[]).find((s) => s.id === 'compaction')!;
+      assert.deepEqual(comp.overrides, [
+        { scope: 'global', path: path.join(home, '.sunshinex', 'prompts', 'compaction.md'), mode: 'append' },
+        { scope: 'project', path: path.join(proj, '.sunshinex', 'prompts', 'compaction.md'), mode: 'replace' },
+      ], '两级覆盖同列,层序 global→project');
+
+      // 空 root=同无 root(只列全局——无项目上下文不伪扫)
+      const r3 = await fetch(`${base}/prompts?root=`, { headers: AUTH });
+      assert.deepEqual(((await r3.json()) as PromptSlotRow[]).find((s) => s.id === 'compaction')!.overrides.map((o) => o.scope), ['global']);
+
+      // 相对 root 400(path.resolve 伪扫 cwd 防线)
+      const rel = await fetch(`${base}/prompts?root=relative/path`, { headers: AUTH });
+      assert.equal(rel.status, 400);
+    });
+  });
+
+  test('㊺ GET /prompts/<id> 缺档回显:exists=false/content 空串/mode=append 缺省/builtin=注册表默认正文;校验面 400', async () => {
+    await withSettingsDaemon(async ({ base, home }) => {
+      const r = await fetch(`${base}/prompts/compaction?scope=global`, { headers: AUTH });
+      assert.equal(r.status, 200);
+      const v = (await r.json()) as { id: string; exists: boolean; path: string; content: string; mode: string; builtin: string };
+      assert.equal(v.id, 'compaction');
+      assert.equal(v.exists, false);
+      assert.equal(v.content, '', '缺档 content=空串');
+      assert.equal(v.mode, 'append', '缺档 mode=append(registry 同口径缺省)');
+      assert.equal(v.builtin, PROMPT_SLOTS.find((s) => s.id === 'compaction')!.defaultBody, 'builtin=注册表默认正文(「基于默认改写」预填源)');
+      assert.equal(v.path, path.join(home, '.sunshinex', 'prompts', 'compaction.md'));
+
+      const badScope = await fetch(`${base}/prompts/compaction?scope=nope`, { headers: AUTH });
+      assert.equal(badScope.status, 400);
+      const noRoot = await fetch(`${base}/prompts/compaction?scope=project`, { headers: AUTH });
+      assert.equal(noRoot.status, 400);
+      const relRoot = await fetch(`${base}/prompts/compaction?scope=project&root=rel/path`, { headers: AUTH });
+      assert.equal(relRoot.status, 400);
+      const noAuth = await fetch(`${base}/prompts/compaction?scope=global`);
+      assert.equal(noAuth.status, 401);
+    });
+  });
+
+  test('㊻ PUT append 组装落盘→GET exists=true 原文回显→project replace 直写→DELETE 恢复默认→再 DELETE 404;notify prompts 帧(global+project)', async () => {
+    await withSettingsDaemon(async ({ daemon, base, tmp, home }) => {
+      const frames: DaemonFrame[] = [];
+      const off = daemon.onFrame((f) => frames.push(f));
+      try {
+        // global append:裸正文按 mode 组装 frontmatter(「基于默认改写」预填流——builtin 原文无 frontmatter)
+        const put = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'global', mode: 'append', content: '自定义压缩偏好' }) });
+        assert.equal(put.status, 200);
+        assert.deepEqual(await put.json(), { ok: true });
+        const onDisk = fs.readFileSync(path.join(home, '.sunshinex', 'prompts', 'compaction.md'), 'utf8');
+        assert.equal(onDisk, '---\nmode: append\n---\n\n自定义压缩偏好\n', '裸正文按 mode 组装 frontmatter 原子落盘');
+        const get = await fetch(`${base}/prompts/compaction?scope=global`, { headers: AUTH });
+        assert.equal(get.status, 200);
+        const v = (await get.json()) as { exists: boolean; content: string; mode: string };
+        assert.equal(v.exists, true);
+        assert.equal(v.content, onDisk, 'GET content=覆盖文件原文(含 frontmatter)');
+        assert.equal(v.mode, 'append');
+        await waitFor(() => frames.some((f) => f.kind === 'config-changed' && f.resource === 'prompts' && f.scope === 'global' && f.root === null), 2000);
+
+        // project scope:已带 frontmatter 的 content 原样直写(raw 回环——GET 回显原文再存不双 frontmatter)
+        const proj = path.join(tmp, 'proj');
+        const raw = '---\nmode: append\n---\n\n原样直写(已带 frontmatter 不二次组装)';
+        const put2 = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'project', root: proj, mode: 'replace', content: raw }) });
+        assert.equal(put2.status, 200);
+        const projFile = path.join(proj, '.sunshinex', 'prompts', 'compaction.md');
+        assert.equal(fs.readFileSync(projFile, 'utf8'), raw, '已带 frontmatter 的 content 原样直写');
+        const get2 = await fetch(`${base}/prompts/compaction?scope=project&root=${encodeURIComponent(proj)}`, { headers: AUTH });
+        const v2 = (await get2.json()) as { exists: boolean; mode: string; path: string };
+        assert.equal(v2.exists, true);
+        assert.equal(v2.mode, 'append', 'mode=frontmatter 实际值(非 body mode)');
+        assert.equal(v2.path, projFile);
+        await waitFor(() => frames.some((f) => f.kind === 'config-changed' && f.resource === 'prompts' && f.scope === 'project' && f.root === proj), 2000);
+
+        // DELETE=恢复内置默认(删档);缺档再删 404
+        const del = await fetch(`${base}/prompts/compaction`, { method: 'DELETE', headers: AUTH, body: JSON.stringify({ scope: 'global' }) });
+        assert.equal(del.status, 200);
+        assert.deepEqual(await del.json(), { ok: true });
+        assert.equal(fs.existsSync(path.join(home, '.sunshinex', 'prompts', 'compaction.md')), false, '删除=覆盖档不在,内置默认恢复');
+        const delAgain = await fetch(`${base}/prompts/compaction`, { method: 'DELETE', headers: AUTH, body: JSON.stringify({ scope: 'global' }) });
+        assert.equal(delAgain.status, 404);
+        assert.ok(((await delAgain.json()) as { error: string }).error.length > 0);
+      } finally {
+        off();
+      }
+    });
+  });
+
+  test('㊽ 远程配置面(R1):ssh root prompts 四端点走镜像+写穿——GET 惰性拉镜像/PUT 写穿单次/DELETE 冷镜像不误判 404', async () => {
+    await withSettingsDaemon(async ({ base }) => {
+      const root = 'ssh://host_test/usr/local/game';
+      const remoteFiles = new Map<string, string>([
+        ['/usr/local/game/AGENTS.md', '# remote agents'],
+        ['/usr/local/game/.sunshinex/prompts/compaction.md', '---\nmode: append\n---\n\nremote pref'],
+      ]);
+      const writeCalls: Array<{ p: string; v: string }> = [];
+      const unlinks: string[] = [];
+      const ch = {
+        sftpStat: async (p: string) => remoteFiles.has(p) ? { isDirectory: false } : [...remoteFiles.keys()].some((k) => k.startsWith(p + '/')) ? { isDirectory: true } : null,
+        sftpRead: async (p: string) => Buffer.from(remoteFiles.get(p) ?? '', 'utf8'),
+        sftpReaddir: async (p: string) => [...new Set([...remoteFiles.keys()].filter((k) => k.startsWith(p + '/')).map((k) => k.slice((p + '/').length).split('/')[0]))],
+        sftpWrite: async (p: string, b: Buffer) => { writeCalls.push({ p, v: b.toString('utf8') }); remoteFiles.set(p, b.toString('utf8')); },
+        sftpUnlink: async (p: string) => { unlinks.push(p); remoteFiles.delete(p); },
+      } as unknown as RemoteChannel;
+      setRemoteChannelResolver(() => ch);
+      setRemoteChannelEnsureResolver(() => Promise.resolve(ch));
+      try {
+        const q = `root=${encodeURIComponent(root)}`;
+        // GET 清单:镜像缺席惰性拉一次(AGENTS.md+compaction 覆盖档入镜像)——清单呈远程覆盖档
+        const list = await fetch(`${base}/prompts?${q}`, { headers: AUTH });
+        assert.equal(list.status, 200);
+        const comp = ((await list.json()) as PromptSlotRow[]).find((s) => s.id === 'compaction')!;
+        assert.deepEqual(comp.overrides.map((o) => [o.scope, o.mode]), [['project', 'append']], '远程覆盖档经镜像入清单');
+        const mirrorComp = path.join(mirrorDirFor(root), '.sunshinex', 'prompts', 'compaction.md');
+        assert.equal(fs.readFileSync(mirrorComp, 'utf8').includes('remote pref'), true, '镜像文件落盘');
+        // GET 单槽回显走镜像原文
+        const get = await fetch(`${base}/prompts/compaction?scope=project&${q}`, { headers: AUTH });
+        assert.equal(((await get.json()) as { content: string }).content.includes('remote pref'), true);
+        // PUT:先写远端成功再落镜像——恰一次 sftpWrite（防 R2 写穿名册与 R1 分支双发）
+        const put = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'project', root, mode: 'append', content: 'remote custom' }) });
+        assert.equal(put.status, 200);
+        assert.equal(writeCalls.length, 1, 'PUT 写穿远端恰一次');
+        assert.equal(writeCalls[0]!.p, '/usr/local/game/.sunshinex/prompts/compaction.md');
+        assert.equal(writeCalls[0]!.v, '---\nmode: append\n---\n\nremote custom\n', '写穿远端(按 mode 组装)');
+        assert.equal(fs.readFileSync(mirrorComp, 'utf8').includes('remote custom'), true, '镜像同步新值');
+        // 冷镜像 DELETE:本地镜像清空后仍须从远端拉回判在座（2026-12-17 修复：不再冷镜像误判 404）
+        fs.rmSync(mirrorDirFor(root), { recursive: true, force: true });
+        const del = await fetch(`${base}/prompts/compaction`, { method: 'DELETE', headers: AUTH, body: JSON.stringify({ scope: 'project', root }) });
+        assert.equal(del.status, 200, '冷镜像 DELETE 先拉镜像再判档存在');
+        assert.ok(unlinks.some((u) => u === '/usr/local/game/.sunshinex/prompts/compaction.md'), '远端 unlink');
+        assert.equal(fs.existsSync(mirrorComp), false, '镜像删除');
+      } finally {
+        setRemoteChannelResolver(undefined);
+        setRemoteChannelEnsureResolver(undefined);
+      }
+    });
+  });
+
+  test('㊼ 非法 id 404(GET/PUT/DELETE 三端点同判)', async () => {
+    await withSettingsDaemon(async ({ base }) => {
+      const g = await fetch(`${base}/prompts/nope?scope=global`, { headers: AUTH });
+      assert.equal(g.status, 404);
+      const p = await fetch(`${base}/prompts/nope`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'global', mode: 'append', content: 'x' }) });
+      assert.equal(p.status, 404);
+      const d = await fetch(`${base}/prompts/nope`, { method: 'DELETE', headers: AUTH, body: JSON.stringify({ scope: 'global' }) });
+      assert.equal(d.status, 404);
+    });
+  });
+
+  test('㊽ PUT/DELETE 校验 400:mode 非 append|replace/content 非串/scope 坏/project 缺 root/相对 root', async () => {
+    await withSettingsDaemon(async ({ base }) => {
+      const badMode = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'global', mode: 'bogus', content: 'x' }) });
+      assert.equal(badMode.status, 400);
+      const badContent = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'global', mode: 'append', content: 42 }) });
+      assert.equal(badContent.status, 400);
+      const badScope = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'nope', mode: 'append', content: 'x' }) });
+      assert.equal(badScope.status, 400);
+      const noRoot = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'project', mode: 'append', content: 'x' }) });
+      assert.equal(noRoot.status, 400);
+      const relRoot = await fetch(`${base}/prompts/compaction`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ scope: 'project', root: 'rel/path', mode: 'append', content: 'x' }) });
+      assert.equal(relRoot.status, 400);
+      const delNoRoot = await fetch(`${base}/prompts/compaction`, { method: 'DELETE', headers: AUTH, body: JSON.stringify({ scope: 'project' }) });
+      assert.equal(delNoRoot.status, 400);
     });
   });
 });
@@ -3058,64 +3240,6 @@ describe('通道 HTTP 面(Task 9)', () => {
       assert.equal(r.status, 200, '诊断面失败也是 200,此处应成功');
       const body = (await r.json()) as { ok: boolean; botId?: string };
       assert.equal(body.ok, true, 'mock 通道 dry-run 应 ok');
-    });
-  });
-
-  test('④b PUT /channels/:id/secret:写 channels 条目 secret 字段(覆写/空串清除),GET 回显,env 块与顶层键零触碰,注释档 409/非串 400/缺条目 404,响应零回显 secret', async () => {
-    await withSettingsDaemon(async ({ base, home }) => {
-      const settingsFile = path.join(home, '.sunshinex', 'settings.json');
-      const readDisk = (): { channels?: Array<Record<string, unknown>>; env?: Record<string, unknown>; model?: unknown; version?: unknown } =>
-        JSON.parse(fs.readFileSync(settingsFile, 'utf8')) as { channels?: Array<Record<string, unknown>>; env?: Record<string, unknown>; model?: unknown; version?: unknown };
-      // 预置:channels 条目(enabled:false——telegram 非 mock,避免 daemon 起真适配器外连)+ env 块既有键
-      // + env 外顶层键——写入后逐一对账「零触碰」
-      const entry = { id: 'tg-1', platform: 'telegram', enabled: false, root: 'D:/w', mode: 'read-only', allow: { kind: 'first-user' } };
-      fs.writeFileSync(
-        settingsFile,
-        JSON.stringify({ version: 1, env: { OTHER_KEY: 'v0' }, model: 'x/y', channels: [entry] }, null, 2),
-        'utf8',
-      );
-      // 写入:200 回执恰 {ok:true}——secret 值零回显
-      const put = await fetch(`${base}/channels/tg-1/secret`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ secret: 'tok-abc' }) });
-      assert.equal(put.status, 200, '合法写入应 200');
-      assert.deepEqual(await put.json(), { ok: true }, '响应恰 {ok:true},secret 零回显');
-      let onDisk = readDisk();
-      const row = onDisk.channels![0]!;
-      assert.equal(row['secret'], 'tok-abc', '条目 secret 字段落盘(2026-11-22 用户裁定:密钥内联可回显)');
-      assert.equal(row['id'], 'tg-1', '条目身份保留');
-      assert.equal(row['platform'], 'telegram', '条目其余字段零触碰');
-      assert.equal(onDisk.env!['OTHER_KEY'], 'v0', 'env 块既有键零触碰(密钥不再写 env)');
-      assert.equal(onDisk.model, 'x/y', 'env 外顶层键零触碰');
-      assert.equal(onDisk.version, 1, 'version 保留');
-      assert.equal('SUNSHINEX_CHANNEL_SECRET_TG_1' in (onDisk.env ?? {}), false, 'env 槽已退役:不落 SUNSHINEX_CHANNEL_SECRET_*');
-      // GET /settings/channels 回显 secret(读面零剥离)
-      const got = (await (await fetch(`${base}/settings/channels`, { headers: AUTH })).json()) as { channels: Array<Record<string, unknown>> };
-      assert.equal(got.channels[0]!['secret'], 'tok-abc', 'GET /settings/channels 回显条目 secret');
-      // 覆写:同条目换值
-      const put2 = await fetch(`${base}/channels/tg-1/secret`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ secret: 'tok-2' }) });
-      assert.equal(put2.status, 200);
-      assert.equal(readDisk().channels![0]!['secret'], 'tok-2', '同条目覆写');
-      // 空串清除:secret 键摘除,条目其余字段保留;空串重复清除幂等 200
-      const del = await fetch(`${base}/channels/tg-1/secret`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ secret: '' }) });
-      assert.equal(del.status, 200);
-      assert.deepEqual(await del.json(), { ok: true });
-      const afterDel = readDisk();
-      assert.equal('secret' in afterDel.channels![0]!, false, '空串=清除条目 secret 字段');
-      assert.equal(afterDel.channels![0]!['id'], 'tg-1', '清除时条目其余字段保留');
-      const del2 = await fetch(`${base}/channels/tg-1/secret`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ secret: '' }) });
-      assert.equal(del2.status, 200, '空串重复清除幂等');
-      // 非串 secret → 400(写面从严)
-      const bad = await fetch(`${base}/channels/tg-1/secret`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ secret: 42 }) });
-      assert.equal(bad.status, 400, '非串 secret → 400');
-      // 注释档 → 409 引流 raw(handleChannelsPut 同款守卫)
-      fs.writeFileSync(settingsFile, '{\n  // 手注\n  "version": 1\n}\n', 'utf8');
-      const commented = await fetch(`${base}/channels/tg-1/secret`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ secret: 'tok-x' }) });
-      assert.equal(commented.status, 409, '注释档 409');
-      assert.equal(((await commented.json()) as { hint?: string }).hint, 'use raw editor');
-      // 缺条目/channels 键缺席 → 404(密钥存条目,无条目无从落)
-      fs.writeFileSync(settingsFile, JSON.stringify({ version: 1, model: 'x/y' }), 'utf8');
-      const missing = await fetch(`${base}/channels/mk-1/secret`, { method: 'PUT', headers: AUTH, body: JSON.stringify({ secret: 'tok-n' }) });
-      assert.equal(missing.status, 404, 'channels 键缺席/条目缺失 → 404');
-      assert.equal(((await missing.json()) as { error?: string }).error, 'channel not found: mk-1');
     });
   });
 

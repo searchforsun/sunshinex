@@ -135,6 +135,8 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "tier": "medium",                                  // 缺省档位 small|medium|large（/model-tier 按上面 tier 标注选中对应模型，无标注回默认）
   "contextWindow": 200000,                           // 全局窗口 tokens（未按模型配置时的回退；1M 模型填 1000000）
   "reasoningEffort": "high",                         // 缺省思考强度 none|minimal|low|medium|high|xhigh|max；留空 = 不下发（用端点默认）；端点不支持时按阶梯自动降级
+  // "subagentModel": "deepseek/deepseek-flash",     // 子智能体模型（providers 条目 id=源名/模型名）；留空 = 跟随主对话当前模型
+  // "subagentReasoningEffort": "high",              // 子智能体思考强度 none|minimal|low|medium|high|xhigh|max；留空 = 跟随主对话思考强度
   "imageHistoryLimit": 3,                            // 图片历史半径（0-50 整数，0=全部剥图留文本标记）：跨轮历史仅最近 N 个带图行保图；当前轮内图片全保（工作集，超 N×4 才剪）——水位只在轮边界前移
 
   // ── 长任务 ────────────────────────────────────────────
@@ -178,11 +180,14 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "terminalDock": "",                                // 终端下栏 on/off——主对话输入框下方内嵌终端面板显能开关；留空 = on（GUI 设置·通用页可改）
   // "archiveRetentionDays": 30,                      // 归档会话保留天数：daemon 每日后台清理归档超 N 天的会话（真删，含辅助会话）；0 = 永不清理；留空 = 30（设置·存储页可改）
   "userSkillsDir": "",                               // 全局技能目录
-  "globalSunshine": "",                              // 全局约定 SUNSHINE.md 所在目录
+  "globalAgents": "",                                // 全局约定 AGENTS.md 所在目录
   "shell": "",                                       // 命令执行 shell（POSIX 兼容）；Windows 留空自动探测 Git Bash，无则 PowerShell，末位 cmd 兜底
-  // "voiceInput": "on",                              // 桌面语音输入总闸：on 时输入框显语音钮（Win+H 系统听写/浏览器 Web Speech/厂商转写三引擎，GUI 设置·语音转写组可改）；留空 = off
-  // "transcribeProvider": "",                        // 语音转写 providers 条目名；留空 = 首个持密钥条目（密钥恒 daemon 侧,浏览器 Web Speech 不经此）
-  // "transcribeModel": "",                           // 语音转写音频模型 id（该厂商 /audio/transcriptions 端点）；留空 = whisper-1
+  // "voiceInput": "on",                              // 语音输入总闸：on 且下方 voiceModels 有 enabled 生效条目时输入框显语音钮（GUI 设置·语音输入页可改）；留空 = off；无任何语音模型配置时开关强制关
+  // "voiceModels": [                                 // 语音模型清单（STT 端点，机器级全局档；GUI 设置·语音输入页卡片+弹窗编辑；取首个 enabled 条目生效，零默认回退）
+  //   { "name": "glm", "baseUrl": "https://open.bigmodel.cn/api/paas/v4", "model": "glm-asr-2512", "apiKey": "", "mode": "batch", "params": { "language": "zh" } },
+  //   { "name": "realtime", "baseUrl": "https://api.openai.com/v1", "model": "gpt-4o-mini-transcribe", "apiKey": "", "mode": "stream" }
+  // ]
+  // ↑ mode: stream（缺省）=边说边出字，需 OpenAI Realtime 兼容端点（不兼容即提示不支持并降级备用引擎，不做厂商适配；GUI 配置后自动兼容性测试，不兼容则 toast 提示并禁用该条目）；batch=整段上传 OpenAI 兼容 /audio/transcriptions；params 为额外请求参数（batch 并入 multipart，stream 映射 language/prompt/vadThreshold/vadSilenceMs）；apiKey 三态=缺席保留/空串清空/值设置；密钥恒 daemon 侧出站零回显
 
   // ── 权限规则与信任目录（deny/allow 语法见「六、权限模式与审批」）──
   "permissions": {
@@ -253,6 +258,58 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 
 `mcp.json` 的增删改查走 `sunshinex mcp` 子命令（见第一节「资源管理子命令」）或 GUI 设置页；手编文件同样有效。
 
+### 提示词策略（提示词槽位）
+
+七类内部动作各有一份内置最优提示词，不配置即开箱最优。想按自己的习惯调整时放一个覆盖文件即可——配置在文件、不在设置键（语义键表零新增），两级位置任选：
+
+| 槽位文件 | 策略面 |
+| --- | --- |
+| `memory-extraction.md` | 记忆提取：对话结束后提取什么记忆、准入标准 |
+| `memory-consolidation.md` | 记忆整理：条目互联、按主题归组、取代标记的整理策略 |
+| `learned-distill.md` | 技能沉淀：什么样的经验值得沉淀与沉淀的章节结构 |
+| `compaction.md` | 上下文压缩：摘要时优先保留什么 |
+| `init-guide.md` | `/init` 写法策略：AGENTS.md 的大纲口径与写法质量（任务锚/探索协议为协议外壳不可覆写） |
+| `plan-doc.md` | 计划书结构策略：`exit_plan` 交稿文档的结构括注（编号步骤行 `1. ...` 为播种 todos 的解析契约，覆写须保留） |
+| `sunx-strategy.md` | Sunx 编排策略：sunx 会话冻结段随装配注入的策略两行（仅 sunx 会话消费） |
+
+| 级别 | 位置 |
+| --- | --- |
+| 全局（本机所有项目生效） | `~/.sunshinex/prompts/<槽位文件>.md` |
+| 项目（仅该项目生效，遮蔽全局） | `<项目>/.sunshinex/prompts/<槽位文件>.md` |
+
+覆盖文件 = frontmatter（只写 `mode` 一行）+ 策略正文：
+
+```markdown
+---
+mode: append
+---
+
+（策略正文，语言随你的习惯）
+```
+
+- `mode: append`（缺省）：内置默认正文在前、你的正文尾随叠加——内置默认随程序升级自动跟进，补充长期有效；`mode: replace`：整段替换为你的正文。
+- 文件在 = 已覆盖；删除文件 = 恢复内置默认。内置默认随程序内置分发，安装时绝不预写文件——目录零脏状态。
+- 正文语言不限（属你的物料，原样进提示词）；正文内 `{{大写_TOKEN}}` 形式的占位符会被对应运行值替换，请避用此类写法。frontmatter 缺失、正文为空、`mode` 拼错等坏档按内置默认执行并在服务端日志告警，会话不中断。
+- 保存即生效：每次策略调用现读覆盖文件，改完无需重启（下一次提取/整理/沉淀/压缩即按新档执行）。
+
+定制入口三选一：
+
+| 入口 | 操作 |
+| --- | --- |
+| GUI 设置页 | 「上下文与记忆」组「提示词策略」面板：作用域下拉（全局/各项目）+ 筛选 + 「在会话中定制」；行卡=标题+槽位 id+一行说明，编辑/恢复默认右置（恢复默认仅覆盖在座渲染）；「编辑」开居中弹窗直接改正文（重新读取弃改回磁盘现值，保存即生效——mode 分段已退役，裸正文保存恒按追加组装，replace 语义手写 frontmatter 即可）（见 [MANUAL-GUI](MANUAL-GUI.md)） |
+| 手编文件 | 按上表位置自建覆盖档（GUI 面板透出文件路径） |
+| 让 Agent 代写 | 会话里说「帮我定制记忆提取策略」——Agent 反向问清需求后直接落盘覆盖档；GUI 面板「在会话中定制」按钮给出同款开场白 |
+
+安全白名单：`~/.sunshinex/` 整体写保护，白名单面放行 Agent 按你的请求直接代为维护——`prompts/**`（提示词槽位覆盖档）与 `sunx/<模板id>/sunx.md`（Sunx 模板），连同技能/子智能体/团队/`AGENTS.md`；应用档（`settings.json`、`mcp.json` 等）与运行数据目录恒只读（见第六节）。
+
+### 升级与迁移（v1.1 AGENTS.md 硬切）
+
+v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处（文件/键名更替，配置数据零损失）：
+
+- 项目指令文件名为 `AGENTS.md`（全局级 `~/.sunshinex/AGENTS.md`、项目级 `<项目>/AGENTS.md`，见第三节目录树）：旧名 `SUNSHINE.md` 不再被识别，文件名不改即静默不装载——更名为 `AGENTS.md` 即恢复装载。
+- 压缩偏好的入口是提示词槽位 `compaction.md`（两级位置与 `mode: append | replace` 语义见上文「提示词策略」节）：`AGENTS.md` 内旧 `## Compact Instructions` 段落不再被机器消费、落为普通文本，压缩偏好请移入 `compaction.md` 覆盖档。
+- 全局约定目录的语义键为 `globalAgents`、环境变量为 `SUNSHINEX_GLOBAL_AGENTS`（二者均指 `AGENTS.md` 所在目录，缺省 `~/.sunshinex`）：旧名 `globalSunshine` / `SUNSHINEX_GLOBAL_SUNSHINE` 不再被识别（语义键按未知键同判——告警不生效），改写新名即生效。
+
 ## 三、目录与文件
 
 **全局级 `~/.sunshinex/`**
@@ -267,7 +324,8 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 ├── plugins/<id>/               # 用户级插件（plugin.json + 资源；同 id 遮蔽内置，见 6.4）
 ├── agents/<id>/agent.md        # 全局子智能体（frontmatter 可选 enabled，缺省开；见 5.3）
 ├── teams/<id>/team.md          # 全局预定义团队（frontmatter name/description/members/lead/enabled，正文=章程；项目级同名遮蔽，见 5.6）
-├── SUNSHINE.md                 # 个人全局约定，跨所有项目生效（对标 ~/.claude/CLAUDE.md）
+├── prompts/<槽位>.md           # 提示词槽位覆盖档（见第二节「提示词策略」）
+├── AGENTS.md                   # 个人全局约定，跨所有项目生效（对标 ~/.claude/CLAUDE.md）
 ├── skills/<id>/SKILL.md        # 全局技能，跨项目共享
 └── projects/<工作区>/data/     # 各项目的运行时数据（按启动目录自动隔离）
     ├── sessions/               # 会话日志（/resume、--resume、--continue 据此恢复）
@@ -292,21 +350,21 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 
 ```
 <项目>/
-├── SUNSHINE.md                 # 项目约定（/init 生成或手写）
+├── AGENTS.md                   # 项目约定（/init 生成或手写）
 ├── .sunshinex/
 │   ├── settings.json           # 项目级配置（覆盖全局；已在 .gitignore）
 │   ├── mcp.json                # 项目级 MCP 服务器登记（同名遮蔽全局；首次装载过批准阀；可提交入库共享）
 │   ├── skills/<id>/SKILL.md    # 项目技能（原生项目技能根；.agents/.claude/.codex/.cursor 同形兼容根也装载）
 │   ├── agents/<id>/agent.md    # 项目子智能体（唯一项目落位；见 5.3）
+│   ├── prompts/<槽位>.md       # 项目级提示词槽位覆盖档（遮蔽全局；见第二节「提示词策略」）
 │   └── teams/<id>/team.md      # 项目预定义团队（frontmatter name/description/members/lead/enabled，正文=章程；同名遮蔽全局，见 5.6）
-└── （历史旧位置 <项目>/agents/ 的子智能体条目在首次装载/列举时一次性自动迁入 .sunshinex/agents/）
 ```
 
 - 技能标准形态统一为 `{根}/skills/{id}/SKILL.md`，正文前 frontmatter 写 `name` 与 `description`。
 - 技能生效顺序：项目级 > 全局级 > 学习级（沉淀产物垫底）。
 - 文件读取缺省全盘开放；写入信任项目根与已登记信任目录，越界写走审批或拒绝（详见第六节）。
 
-**配置实时同步（serve/GUI）**：`sunshinex serve` 运行期间监听全局 `~/.sunshinex/`（settings.json / mcp.json / agents / plugins）与各活跃项目的 `.sunshinex/`（settings / mcp / skills / agents）及 `.agents/.claude/.codex` 兼容技能根的 skills/；文件改动（手编、CLI 写、另一窗口 GUI 写）经 300ms 防抖合并后以 WS `config-changed` 帧广播，打开中的设置页自动刷新（≤1s）；daemon 自身的结构化写做回环抑制，不产生多余刷新。CLI 与 TUI 是一次性进程不做监听——它们写盘后由 GUI 跟上，GUI 写后 CLI / TUI 下次读盘即见。settings.json 变更额外触发模型层热重载（providers 清单原地换芯，新任务即刻按新配置装配）。监听不可用（网络盘 / 权限）时降级为打开页面即读，功能不阻塞。
+**配置实时同步（serve/GUI）**：`sunshinex serve` 运行期间监听全局 `~/.sunshinex/`（settings.json / mcp.json / agents / plugins / teams / prompts）与各活跃项目的 `.sunshinex/`（settings / mcp / skills / agents / teams / prompts）及 `.agents/.claude/.codex` 兼容技能根的 skills/；文件改动（手编、CLI 写、另一窗口 GUI 写）经 300ms 防抖合并后以 WS `config-changed` 帧广播，打开中的设置页自动刷新（≤1s）；daemon 自身的结构化写做回环抑制，不产生多余刷新。CLI 与 TUI 是一次性进程不做监听——它们写盘后由 GUI 跟上，GUI 写后 CLI / TUI 下次读盘即见。settings.json 变更额外触发模型层热重载（providers 清单原地换芯，新任务即刻按新配置装配）。监听不可用（网络盘 / 权限）时降级为打开页面即读，功能不阻塞。
 
 ## 四、基本用法
 
@@ -328,7 +386,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 | 命令 | 作用 |
 | --- | --- |
 | `/help` | 命令清单 |
-| `/init` | 分析项目，生成或补全 `SUNSHINE.md`（已存在时只补缺失项，不改动既有内容） |
+| `/init` | 分析项目，生成或补全 `AGENTS.md`（已存在时只补缺失项，不改动既有内容） |
 | `/goal <目标>` | 标准验收修正环，见 5.2 |
 | `/plan <目标>` | 先规划后执行，见 5.1 |
 | `/status` | 会话与账本摘要 |
@@ -347,7 +405,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 | `/add-dir <目录>` | 向会话追加信任目录（读写同项目根，本会话内生效；另见 6.1 的 `--add-dir` 与配置面） |
 | `/kb-index [目录]` | 构建知识库索引（缺省当前工作区；对目录内 md/txt 走计费 embedding，完成后 `kb_search` 本会话即时可用；同 `sunshinex kb-index`） |
 | `/compact [关注点]` | 立即压缩上下文，可指定优先保留的内容；接近窗口上限时也会自动压缩 |
-| `/context` | 上下文构成报表：各段（系统提示词稳定段 / SUNSHINE.md 指令 / 技能清单 / 记忆索引 / 压缩摘要 / 会话链 / 待注入技能块）的估算 token 大小与占窗口比例，会话链再按动作细分（task / reply / tool-call / tool-result…）；只读观测，不改变上下文 |
+| `/context` | 上下文构成报表：各段（系统提示词稳定段 / AGENTS.md 指令 / 技能清单 / 记忆索引 / 压缩摘要 / 会话链 / 待注入技能块）的估算 token 大小与占窗口比例，会话链再按动作细分（task / reply / tool-call / tool-result…）；只读观测，不改变上下文 |
 | `/memory` | 列出持久记忆 |
 | `/memory-add <内容>` | 添加记忆（与自动提取同一写时闸门） |
 | `/memory-rm` | 删除记忆：多选卡 Space 勾选、Enter 批删、Esc 取消；>8 条支持输入筛选（`Esc` 先清词再取消） |
@@ -390,7 +448,8 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 - 结束后：整段记录折叠进 `● [SPAWN]` 调用行（单行摘要含步数/耗时尾注）；`Ctrl+B` 浏览模式下 `Enter` 进全屏查看回看完整转录（运行中子智能体为实时流式；`Tab` 切换完整时间线/正文形态，`Esc` 退出）；`Ctrl+O` 展开当前轮次全文。
 - 展开状态跨窗口缩放保留；`/resume` 恢复后回落折叠。
 - 预算护栏：子智能体不设 token 硬顶（护栏交给步数与墙钟），需要限时配 `subagentTokenCap`（独享值，不继承主链剩余）；步数上限与主链同源（`maxSteps`）。
-- 自定义角色：项目级放 `<项目>/.sunshinex/agents/{id}/agent.md`，全局级放 `~/.sunshinex/agents/{id}/agent.md`（frontmatter `name`、正文写职责）；可声明 `isolation: worktree` 获得独立工作树（见 5.5）。frontmatter 可选 `enabled`（缺省 `true`；`false` = 从注册表剔除，等同不存在，`/agents` 面板仍可见可再启用）。两级装载序 后装遮蔽：全局 → 项目新家（同名就近遮蔽）。历史旧位置 `<项目>/agents/` 在首次装载/列举时一次性自动迁入新家（同 id 撞新家按陈旧重复删旧副本），此后盘上只有标准两级。启停与增删改：`/agents` 面板或 `sunshinex agents` 子命令。
+- 模型与思考强度：设置页「上下文与限额 → 子智能体与团队」的「子智能体模型」选择器（语义键 `subagentModel` / `subagentReasoningEffort`）可单独指定子智能体所用模型与思考强度；两项留空时默认跟随主对话（主对话当前模型与主会话思考强度）。
+- 自定义角色：项目级放 `<项目>/.sunshinex/agents/{id}/agent.md`，全局级放 `~/.sunshinex/agents/{id}/agent.md`（frontmatter `name`、正文写职责）；可声明 `isolation: worktree` 获得独立工作树（见 5.5）。frontmatter 可选 `enabled`（缺省 `true`；`false` = 从注册表剔除，等同不存在，`/agents` 面板仍可见可再启用）。两级装载序 后装遮蔽：全局 → 项目新家（同名就近遮蔽）。启停与增删改：`/agents` 面板或 `sunshinex agents` 子命令。
 - 追加消息（续跑）：`spawn` / `dispatch_task` 传 `resume: <卡片名或后台任务 id>`，指向本会话已终态的子智能体——新任务追加到该执行体的累计上下文（上轮简报、工具轨迹、结论）之后续跑，不新开实例；适合对同一份工作上下文做迭代打磨/修复/追加。还在跑的目标会被拒绝（先等终态，如 `task_wait`），未知名会带回可续跑清单。相互独立的任务不要带 `resume`（保持上下文隔离）；每轮结论照常回写主链一行。
 - 团队形态：`create_agent_teammate` 工具创建智能体团队成员（长驻，自主认领团队任务，见 5.6）；frontmatter `executor: external-cli` 交外部 CLI 执行体。
 

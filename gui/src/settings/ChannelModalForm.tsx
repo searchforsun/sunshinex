@@ -1,7 +1,7 @@
 import { openSettingsPane } from '../ui-util';
 import { useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { Cloud, Monitor } from 'lucide-react';
+import { Cloud, FileText, Monitor } from 'lucide-react';
 import { t } from '../i18n';
 import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner } from './components';
@@ -12,20 +12,21 @@ import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/P
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { isRemoteRoot } from '../root-scheme';
 
-/** 思考强度档(2026-11-23 用户裁定「可以选择默认的模型和强度」):EFFORT_ORDER 子集(滑杆同款
- *  六档,标签复用 effortLabel);'' =跟随全局默认(选项前置) */
-const EFFORT_OPTIONS: ReadonlyArray<{ v: string }> = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map((v) => ({ v }));
 import { COMMAND_OPTIONS, NAME_MAX, NAME_PLACEHOLDERS, platformLabel } from './channel-drafts';
-import { effortLabel } from '../effort-slider';
+import { EFFORTS, effortLabel } from '../effort-slider';
 import type { AllowKind, ChannelForm, ChannelModal, ModeValue } from './channel-drafts';
 import type { SunxTemplateEntry } from '../connection-types';
 
+/** 思考强度档(「可以选择默认的模型和强度」):EFFORT_ORDER 全序七档(单源复用
+ *  effort-slider EFFORTS/effortLabel);'' =跟随全局默认(选项前置) */
+const EFFORT_OPTIONS: ReadonlyArray<{ v: string }> = EFFORTS.map((v) => ({ v }));
+
 /**
- * 通道弹窗表单件（D112 拆分件二;2026-11-29 C 端化重排——用户裁定「布局和样式更加面向 C 端,
+ * 通道弹窗表单件（D112 拆分件二; C 端化重排——「布局和样式更加面向 C 端,
  * 不是这种表单方式:必须设置的在外,其余进高级折叠,折叠也是 C 端样式」）:
  *  - variant='full'(缺省):平台(新增可选/编辑锁定)+应用名称+凭证(按平台)+AdvancedCollapse
  *    「高级设置」(工作区/会话模式/权限模式/默认模型/思考强度/准入/聊天命令)。
- *  - variant='quick'(快速创建,2026-11-29 用户裁定默认快速创建):平台钉飞书(图钉静态行,不选)+
+ *  - variant='quick'(快速创建, 默认快速创建):平台钉飞书(图钉静态行,不选)+
  *    应用名称+高级折叠——**凭证缺席**(app_id/app_secret 由扫码协议回传,见 ChannelQuickCreate)。
  * 表单真值经 setForm 上抛（Pane 自持），校验错误行内（formError）。
  */
@@ -45,40 +46,41 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
   }>;
   /** 远程主机清单(ProjectSelect 后置所属数据源;可选——缺席后缀降级) */
   readonly remoteHosts?: () => Promise<import('../connection-types').RemoteHost[]>;
-  /** 公共项目组件完整能力(2026-12-08 用户裁定「通道工作区选择直接复用已有:行 ⋯ 编辑+常驻
+  /** 公共项目组件完整能力(「通道工作区选择直接复用已有:行 ⋯ 编辑+常驻
    *  添加入口+创建弹窗」;可选——缺席=对应能力降级隐藏,旧行为)。conn=ProjectCreateConn
    *  全形(创建/改名/浏览面),refreshRows=清单回源(改名/创建成功后宿主重拉) */
   readonly project?: { conn: ProjectCreateConn; refreshRows: () => void };
-  /** 全局模型清单(2026-11-23 用户裁定「可以选择默认的模型和强度」):GET /models choices */
-  readonly modelChoices: ReadonlyArray<{ id: string; model: string }>;
-  /** 品性模板清单(GET /settings/sunx-templates 未遮蔽行,Pane 弹窗开启时拉取):选中即全文回填
-   *  品性 textarea(可改)——GUI 新建 Sunx 弹窗同款挑选交互(2026-11-24 用户裁定通道支持 Sunx 模式) */
+  /** 全局模型清单(「可以选择默认的模型和强度」):GET /models choices */
+  readonly modelChoices: ReadonlyArray<{ id: string; model: string; displayName?: string }>;
+  /** 品性模板清单(GET /settings/sunx-templates 未遮蔽行,Pane 弹窗开启时拉取):「写入默认品性」钮
+   *  数据源——点击回填首个未遮蔽模板章程全文进品性 textarea(可改; 下拉撤除,
+   *  GUI 新建 Sunx 弹窗同款; 通道支持 Sunx 模式) */
   readonly sunxTemplates: ReadonlyArray<SunxTemplateEntry>;
   /** 'full'=平台+凭证齐全(自主创建/编辑);'quick'=快速创建(平台钉飞书,凭证走扫码) */
   readonly variant?: 'full' | 'quick';
 }): JSX.Element {
   const quick = variant === 'quick';
   const FeishuIcon = platformMeta('feishu').Icon;
-  /** 工作区项目弹层开合+筛选草稿(2026-12-07 用户裁定「通道用 sunx 同款样式」——pill 条+锚定
+  /** 工作区项目弹层开合+筛选草稿(「通道用 sunx 同款样式」——pill 条+锚定
    *  弹层,替代 v1 内嵌静态列表);pickedLabel=选中条统一样式(图标 设备名 · 项目名,默认锚
    *  不带设备段,与欢迎页/新建 Sunx/定时任务同源单点) */
   const [wsQuery, setWsQuery] = useState('');
   const [wsOpen, setWsOpen] = useState(false);
-  /** 「添加工作区项目…」入口(2026-12-08 用户裁定复用完整组件):创建弹窗(ProjectCreateDialog
+  /** 「添加工作区项目…」入口(复用完整组件):创建弹窗(ProjectCreateDialog
    *  portal 叠顶;成功=收编选中+清单回源) */
   const [createOpen, setCreateOpen] = useState(false);
   const projRef = useRef<HTMLDivElement | null>(null);
   usePopOutsideClose(wsOpen, '.proj-pop', '.sx-sunx-ws-bar', () => setWsOpen(false));
   const wsPicked = form.rootText.trim();
-  const wsPickedRow = wsPicked === '' ? undefined : workspaceRows.find((r) => r.root === wsPicked) as { name?: string; hostName?: string } | undefined;
+  const wsPickedRow = wsPicked === '' ? undefined : workspaceRows.find((r) => r.root === wsPicked) as { name?: string; hostName?: string; isDefault?: boolean } | undefined;
   const pickedLabel = wsPicked === '' || wsPicked === 'default'
     ? t('Default workspace', '默认工作区')
-    : `${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name }, t)} · ${pillDeviceLabel(wsPicked, wsPickedRow, t)}`; // 一主一副(2026-12-07 用户裁定):项目主+设备副,TwoPartLabel 拆段显形
+    : `${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name, isDefault: wsPickedRow?.isDefault }, t)} · ${pillDeviceLabel(wsPicked, wsPickedRow, t)}`; // 一主一副:项目主+设备副,TwoPartLabel 拆段显形
   return (
     <>
-      {/* 平台(2026-11-29 C 端化:quick=钉飞书图钉行,图标=平台权威 Feather(2026-11-29 用户裁定
+      {/* 平台(C 端化:quick=钉飞书图钉行,图标=平台权威 Feather(
           「飞书图标不对」根修——此前误用 Bot);full 新增可选/编辑锁定)。说明行退役:与扫码件
-          主提示冗余(2026-11-29 用户裁定「上面的说明去掉冗余描述」) */}
+          主提示冗余(「上面的说明去掉冗余描述」) */}
       {quick ? (
         <div className="sx-qc-platform" aria-label={t('Platform', '平台')}>
           <FeishuIcon size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -91,7 +93,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
               ariaLabel={t('Platform', '平台')}
               value={form.platform}
               placeholder={t('Choose a platform…', '选择平台…')}
-              // 行级平台图标(2026-11-29 用户裁定「卡片和下拉选项选中都显示对应平台的图标」)
+              // 行级平台图标(「卡片和下拉选项选中都显示对应平台的图标」)
               options={CHANNEL_PLATFORMS.filter((p) => p.supports).map((p) => ({ v: p.v, l: t(p.en, p.zh), icon: p.Icon }))}
               onChange={(v: string) => setForm({ ...form, platform: v })}
             />
@@ -117,7 +119,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
           spellCheck={false}
         />
       </ModalField>
-      {/* 凭证区(仅自主创建/编辑;quick 的凭证由扫码协议回传——2026-11-29 用户裁定;SecretInput 眼睛显隐切换) */}
+      {/* 凭证区(仅自主创建/编辑;quick 的凭证由扫码协议回传—— ;SecretInput 眼睛显隐切换) */}
       {!quick && form.platform === 'feishu' && (
         <>
           <ModalField label={t('App ID', 'App ID')}>
@@ -145,11 +147,11 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
           />
         </ModalField>
       )}
-      {/* 高级折叠(2026-11-29 用户裁定):非常设项全部收进 C 端折叠——工作区/会话模式/权限模式/
+      {/* 高级折叠:非常设项全部收进 C 端折叠——工作区/会话模式/权限模式/
           默认模型/思考强度/准入/聊天命令;内容与拆分前逐字节一致 */}
       <AdvancedCollapse label={t('Advanced', '高级设置')}>
         <ModalField label={t('Workspace project', '工作区项目')}>
-          {/* 公共项目组件·组件二(2026-12-06 用户裁定「通道高级设置也用这个组件选择」+2026-12-07
+          {/* 公共项目组件·组件二(「通道高级设置也用这个组件选择」+
               「用 sunx 的样式,别直接显示下拉」+「手动路径整行移除」):pill 选择条(sunx 同款
               choose-project-bar)+锚定弹层,选中条=统一样式(图标 设备名 · 项目名) */}
           <div className="sx-sunx-ws-anchor">
@@ -165,9 +167,9 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             >
               {wsPicked !== '' && isRemoteRoot(wsPicked) ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
               <span className="wc-pill-label"><TwoPartLabel text={pickedLabel} /></span>
-              {/* 无 ChevronDown(2026-12-08 用户实测「多了一个V图标」:NewSunxDialog 同款选择条无箭头,这颗是多的) */}
+              {/* 无 ChevronDown(「多了一个V图标」:NewSunxDialog 同款选择条无箭头,这颗是多的) */}
             </button>
-            {/* 完整复用(2026-12-08 用户裁定「通道 sunx 项目 欢迎页,各个地方这个组件都是一个,
+            {/* 完整复用(「通道 sunx 项目 欢迎页,各个地方这个组件都是一个,
                 数据源也都一样」):行 ⋯ 编辑+删除+常驻「添加工作区项目…」入口——conn 全形
                 (rename/创建/浏览/引用/注销)自 project 穿线,能力缺一即对应功能降级 */}
             {wsOpen && (
@@ -202,9 +204,10 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             )}
           </div>
         </ModalField>
-        {/* 会话模式(2026-11-24 用户裁定「创建通道时支持选择模式:普通会话还是 Sunx」):Sunx=各聊天
-            建 Sunx 编排会话(品性冻结层,/new 重建仅品性复用——会话级,全异步驱动);展开品性模板下拉+
-            textarea,模板选中即全文回填可改(GUI 新建 Sunx 同款交互) */}
+        {/* 会话模式(「创建通道时支持选择模式:普通会话还是 Sunx」):Sunx=各聊天
+            建 Sunx 编排会话(品性冻结层,/new 重建仅品性复用——会话级,全异步驱动);展开「写入默认
+            品性」钮+textarea,点击回填首个未遮蔽模板章程可改(下拉撤除,GUI 新建
+            Sunx 弹窗同款交互) */}
         <ModalField label={t('Session mode', '会话模式')}>
           <Select
             ariaLabel={t('Session mode', '会话模式')}
@@ -218,16 +221,22 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
           {form.sessionKind === 'sunx' && (
             <>
               {sunxTemplates.length > 0 && (
-                <Select
-                  ariaLabel={t('Charter template', '品性模板')}
-                  value=""
-                  placeholder={t('Pick a template…', '从模板选择…')}
-                  options={sunxTemplates.map((tp) => ({ v: tp.id, l: tp.description !== undefined ? `${tp.name} — ${tp.description}` : tp.name }))}
-                  onChange={(id) => {
-                    const tp = sunxTemplates.find((x) => x.id === id);
-                    if (tp !== undefined) setForm({ ...form, charter: tp.charter });
-                  }}
-                />
+                <div className="sx-charter-head">
+                  {/* 品性行标题(「左侧应该有一个品性的标题名」):左标签右钮,
+                      标签同 ModalField 字段名款(.sx-modal-field-name 500/--fg) */}
+                  <span className="sx-charter-head-label">{t('Charter', '品性')}</span>
+                  <button
+                    type="button"
+                    className="sx-add-button sx-create-in-chat"
+                    onClick={() => {
+                      const tp = sunxTemplates.find((x) => !x.shadowed);
+                      if (tp !== undefined) setForm({ ...form, charter: tp.charter });
+                    }}
+                  >
+                    <FileText size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {t('Insert default charter', '写入默认品性')}
+                  </button>
+                </div>
               )}
               <textarea
                 className="sx-charter-area"
@@ -261,7 +270,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             </p>
           )}
         </ModalField>
-        {/* 字段说明退役(2026-11-24 用户裁定「不要加多余的解释」):默认模型/思考强度/聊天命令的
+        {/* 字段说明退役(「不要加多余的解释」):默认模型/思考强度/聊天命令的
             hint 与标签同义反复,全部摘除;Bot Token 获取途径与两类红字警示是有用信息,保留 */}
         <ModalField label={t('Default model', '默认模型')}>
           <Select
@@ -269,7 +278,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             value={form.model}
             options={[
               { v: '', l: t('Follow global default', '跟随全局默认') },
-              ...modelChoices.map((m) => ({ v: m.id, l: m.model })),
+              ...modelChoices.map((m) => ({ v: m.id, l: m.displayName ?? m.model })),
             ]}
             onChange={(v) => setForm({ ...form, model: v })}
           />
@@ -328,7 +337,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
         </ModalField>
       </AdvancedCollapse>
       {formError !== '' && <ErrorBanner text={formError} />}
-      {/* 「添加工作区项目…」创建弹窗(2026-12-08 用户裁定复用组件一):portal 叠顶;成功=收编
+      {/* 「添加工作区项目…」创建弹窗(复用组件一):portal 叠顶;成功=收编
           选中(rootText)+清单回源(改名/新建行即时上列) */}
       {createOpen && project !== undefined && (
         <ProjectCreateDialog

@@ -33,7 +33,7 @@ export function applyZoom(pref: UiZoom): void {
   // 成本地 px——zoom 子树内 px 是本地值,不除则 flex 最小宽×zoom 越视口(600 窗 zoom1.1 实测
   // 主栏右溢 16px,输入卡居中偏右贴窗沿)。除数须纯数字 token,calc 除法才合法
   document.documentElement.style.setProperty('--ui-zoom', String(parseFloat(pref)) || '1');
-  // --ui-zoom-inv = 1/zoom(2026-10-29 原生拖拽位图挖孔错位根修配套,位图机制 2026-10-30 已
+  // --ui-zoom-inv = 1/zoom(原生拖拽位图挖孔错位根修配套,位图机制已
   // 整族退役、变量保留作 CSS 通用倒数):Chromium 原生拖拽区位图按未缩放布局坐标记录、
   // 命中按缩放视觉坐标判定——zoom=1.1 下挖孔
   // 整体左移 9.09%(实测收起按钮仅左 5px 可点、右上 [|] 整钮不可点)。顶带 drag 容器
@@ -45,7 +45,7 @@ export function applyZoom(pref: UiZoom): void {
   } catch {
     /* 隐私模式等持久化失败:仅内存态生效,不阻断 */
   }
-  // 公共持久化上收(2026-10-24 用户裁定):偏好变更双写 /app/gui-state(公共档权威,跨端共用)
+  // 公共持久化上收:偏好变更双写 /app/gui-state(公共档权威,跨端共用)
   notifyUiPref('uiZoom', pref);
   // 画布面(xterm/monaco)重排通知:zoom 变更改变布局尺寸,容器尺寸观测面即刻重算
   window.dispatchEvent(new Event('resize'));

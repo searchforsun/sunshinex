@@ -25,7 +25,7 @@ type TimelineItem =
   | { kind: 'msgLine'; text: string }
   | { kind: 'meta'; text: string };
 
-/** 全屏查看视图（2026-09-29 用户裁决重构：视作独立主 agent session）——
+/** 全屏查看视图（视作独立主 agent session）——
  *  与主 agent MessageList+LiveArea 同构三层：委派 prompt 作用户输入带（灰底，只是有输入、不支持再次会话）+
  *  Static 时间线（打印一次进滚动缓冲，完整时间线不取尾不压缩）+ 动态区（未闭合正文尾段 markdown 预览、
  *  思考流 6 行滚动窗——流式可观测）+ 尾部状态行（label/step/tokens/耗时/Tab/Esc）；无外框，Esc 退出。 */
@@ -79,16 +79,16 @@ export function ChildInspector(props: {
     }
     if (done) flushRun();
     else openTail = run;
-    // 输入带抑制(2026-10-19 真机「用户字段重复渲染」):转录已含任务带(播种输入=子智能体实收内容,
+    // 输入带抑制(「用户字段重复渲染」病根):转录已含任务带(播种输入=子智能体实收内容,
     // 带 Task 头+全文)时,spawn 框定词输入带即重复播报——委派词单点承载原则的对称应用(转录带在场,
     // 带让位);无任务带的子智能体(异常/极旧)回退输入带兜底
     if (items.some((i) => i.kind === 'taskBand')) prompt = undefined;
   } else if (archived) {
-    // ⏺ 委派行恒过滤（2026-09-30 真机重复项修复）：archiveInto 同一委派词写两份（subagentMeta.prompt 驱动输入带
+    // ⏺ 委派行恒过滤（重复项病根）：archiveInto 同一委派词写两份（subagentMeta.prompt 驱动输入带
     // + detail ⏺ 行），meta 形态再渲染即开头双显；委派词由输入带单点承载。旧档 meta 缺 prompt 时回退取该行。
     // 委派词多行续行（序列化 4 空格缩进）随 ⏺ 行一并吸收进输入带——漏过去即被正文分流拆散成独立段
     //（真机「归档后多余输入内容」病根）；meta 已带全文时续行随 ⏺ 行一并丢弃（同一委派词不重播）。
-    // ▶ 任务带块（2026-10-19 对称去重）：任务播种行（▶ Task 行+4 空格缩进 spec 全文）与 ⏺ 输入带同义
+    // ▶ 任务带块（对称去重）：任务播种行（▶ Task 行+4 空格缩进 spec 全文）与 ⏺ 输入带同义
     // 重复——输入带在场（meta 有 prompt）即整块吸收；输入带缺位（旧档）回退保留 ▶ 块承载输入
     const lines: string[] = [];
     let promptOpen = false;
@@ -125,7 +125,7 @@ export function ChildInspector(props: {
     }
   }
 
-  // call+results 组块化（2026-09-30 对标主 agent ToolRow）：pairChildResults 已把结果归位到调用行后，
+  // call+results 组块化（对标主 agent ToolRow）：pairChildResults 已把结果归位到调用行后，
   // 此处把 call 及其后连续 result 合并为单个 Static 条目（同 Box 内渲染），结果不与调用行拆条
   type ResultItem = Extract<TimelineItem, { kind: 'result' }>;
   type StaticEntry = { kind: 'prompt'; text: string } | TimelineItem | { kind: 'group'; call: TimelineItem; results: ResultItem[] };
@@ -152,10 +152,10 @@ export function ChildInspector(props: {
     ? Math.max(4, Math.min(REPLY_PREVIEW_MAX_ROWS, rows - THINK_TAIL_LINES - 4))
     : Math.min(REPLY_PREVIEW_MAX_ROWS, Math.max(8, rows - 5));
   // 帧高实账（ink3 纪律 outputHeight ≥ rows 即 clearTerminal 整屏重写）：思考期动态区 = 正文尾窗 textCap
-  // + 思考尾窗 THINK_TAIL_LINES + head 行 + marginBottom 1 + App 层键提示条 1 行（2026-10-02 恒驻条，
+  // + 思考尾窗 THINK_TAIL_LINES + head 行 + marginBottom 1 + App 层键提示条 1 行（恒驻条，
   // Tab/Esc 提示从 head 退役、由键提示条承载）——预算必须给满 4 行 chrome，恰等于 rows 即每帧触发
   // clearTerminal 整屏重写洪流
-  // 尾段预览（2026-09-30 markdansi 统一批次）：尾段原文一次性 renderMd（宽度即 width 参数自带收敛）——
+  // 尾段预览：尾段原文一次性 renderMd（宽度即 width 参数自带收敛）——
   // 超预览行预算时对 ANSI 输出按行 slice 自尾保留
   // （markdansi 行级 SGR 自闭合，切行不切半截码；尾部空行剥除不吃预算）
   const previewLines =
@@ -175,7 +175,7 @@ export function ChildInspector(props: {
     `${tokens !== undefined ? ` · ↑${formatTokens(tokens)} tokens` : ''}` +
     `${secs !== undefined ? ` · ${formatDuration(secs)}` : ''}` +
     `${done ? ` · ${t('done', '完成')}` : ''}`;
-  // Tab/Esc 键提示已从 head 退役（2026-10-02）：由 App 层恒驻键提示条统一承载（head 只留状态元数据）
+  // Tab/Esc 键提示由 App 层恒驻键提示条统一承载（head 只留状态元数据）
 
   return (
     <Box flexDirection="column">
@@ -206,7 +206,7 @@ export function ChildInspector(props: {
             ) : item.kind === 'think' ? (
               <ThinkRow text={item.text} detail={item.detail} expanded={expanded} columns={columns} />
             ) : item.kind === 'taskBand' ? (
-              /* 委派任务内容带(2026-10-06 用户定版:每轮任务像主 agent 用户内容一样灰底分带,每轮一条) */
+              /* 委派任务内容带(每轮任务像主 agent 用户内容一样灰底分带,每轮一条) */
               <Box flexDirection="column">
                 {bandLines(item.text, columns).map((line, j) => (
                   <Text key={j} backgroundColor="gray">
@@ -215,7 +215,7 @@ export function ChildInspector(props: {
                 ))}
               </Box>
             ) : item.kind === 'msgLine' ? (
-              /* agent 间交流行(✉ 前缀,与任务带/正文区分;2026-10-06 用户定版) */
+              /* agent 间交流行(✉ 前缀,与任务带/正文区分) */
               <Text dimColor>{`✉ ${item.text}`}</Text>
             ) : item.kind === 'meta' ? (
               <Text dimColor>{item.text}</Text>

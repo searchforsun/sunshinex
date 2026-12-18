@@ -1,7 +1,7 @@
 // schedule_wakeup / schedule_task 工具面单测（2026-11-15 sunx P2 Task 3）：timing 归一单点四钉
 // （双填/双缺 INVALID_ARG、delay_seconds 非正数 INVALID_ARG、at_iso 解析失败 INVALID_ARG、合法时刻
 // 透传）、arm 接缝三钉（回执方言逐字节、被替换者透传回执、taskSpec 随载荷落缝）、接缝缺席
-// NOT_SUPPORTED 确定降级（dispatch team 缝先例）、schedule_task note 缺省=label ?? spec 首行。
+// NOT_SUPPORTED 确定降级（dispatch team 缝先例）、schedule_task label 必传=note（缺名拒，不做 spec 首行回退）。
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeScheduleWakeupTool, makeScheduleTaskTool } from './schedule-tools';
@@ -64,24 +64,26 @@ describe('schedule_wakeup', () => {
 });
 
 describe('schedule_task', () => {
-  test('spec 必填拒；note 缺省=label ?? spec 首行；taskSpec 随载荷落缝', async () => {
+  test('spec 必填拒；label 必传=note（缺名/空名拒，不做 spec 首行回退）；taskSpec 随载荷落缝', async () => {
     const { seam, calls } = armStub();
     const exec = executorOf(makeScheduleTaskTool(seam));
-    await assert.rejects(() => exec({ spec: '', label: null, agent_id: null, delay_seconds: 5, at_iso: null }), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG', '空 spec 拒');
-    await exec({ spec: 'Fix the login flow.\nAcceptance: login works', label: null, agent_id: null, delay_seconds: null, at_iso: '2027-06-01T00:00:00Z' });
-    assert.equal(calls[0]!.note, 'Fix the login flow.', 'note 缺省=spec 首行');
+    await assert.rejects(() => exec({ spec: '', label: 'x', agent_id: null, delay_seconds: 5, at_iso: null }), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG', '空 spec 拒');
+    await assert.rejects(() => exec({ spec: 's', label: null, agent_id: null, delay_seconds: 5, at_iso: null }), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG', '缺 label 拒');
+    await assert.rejects(() => exec({ spec: 's', label: '   ', agent_id: null, delay_seconds: 5, at_iso: null }), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG', '空白 label 拒');
+    await exec({ spec: 'Fix the login flow.\nAcceptance: login works', label: 'fix-login', agent_id: null, delay_seconds: null, at_iso: '2027-06-01T00:00:00Z' });
+    assert.equal(calls[0]!.note, 'fix-login', 'note=label');
     assert.equal(calls[0]!.taskSpec, 'Fix the login flow.\nAcceptance: login works', '自包含简报随调度位');
     await exec({ spec: 'Do the thing', label: 'thing-doer', agent_id: null, delay_seconds: 30, at_iso: null });
-    assert.equal(calls[1]!.note, 'thing-doer', 'label 优先为 note');
-    const r = await exec({ spec: 'Do it again', label: null, agent_id: null, delay_seconds: 30, at_iso: null });
+    assert.equal(calls[1]!.note, 'thing-doer', 'label 透传为 note');
+    const r = await exec({ spec: 'Do it again', label: 'again', agent_id: null, delay_seconds: 30, at_iso: null });
     assert.match(r.stdout, /^scheduled task sched-9 at /, '回执方言：scheduled task <id> at <iso>');
   });
 
   test('timing 归一同底座：双缺 INVALID_ARG；接缝缺席 NOT_SUPPORTED', async () => {
     const { seam } = armStub();
     const exec = executorOf(makeScheduleTaskTool(seam));
-    await assert.rejects(() => exec({ spec: 's', delay_seconds: null, at_iso: null }), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG');
+    await assert.rejects(() => exec({ spec: 's', label: 'x', delay_seconds: null, at_iso: null }), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG');
     const bare = executorOf(makeScheduleTaskTool());
-    await assert.rejects(() => bare({ spec: 's', delay_seconds: 5, at_iso: null }), (e: unknown) => e instanceof CodedToolError && e.code === 'NOT_SUPPORTED');
+    await assert.rejects(() => bare({ spec: 's', label: 'x', delay_seconds: 5, at_iso: null }), (e: unknown) => e instanceof CodedToolError && e.code === 'NOT_SUPPORTED');
   });
 });

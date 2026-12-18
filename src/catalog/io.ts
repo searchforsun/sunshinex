@@ -8,10 +8,12 @@
  * 注释识别/剥离复用 settings.ts 既有词法单点（hasJsonComments/stripJsonComments），本文件不再造解析器。
  */
 import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { hasJsonComments, stripJsonComments, loadGlobalSettings, loadProjectSettings } from '../config/settings';
+import { writeJsonAtomic } from '../storage/atomic';
 import { t } from '../i18n';
 import type { ResourceKind, Scope } from './types';
+
+export { writeJsonAtomic };
 
 /** 项目作用域写面 root 必备守卫单点：root 缺失即 INVALID 拒写（resource 点名资源面进文案）——
  *  写面绝不借道 cwd 兜底，凭空落 cwd 是伪写（mcpWriteTarget 先例裁定上收）；返回验过的 root */
@@ -72,10 +74,6 @@ export class CatalogWriteError extends Error {
   constructor(readonly code: 'COMMENTS' | 'INVALID', message: string) { super(message); }
 }
 
-function ensureDir(dir: string): void {
-  fs.mkdirSync(dir, { recursive: true });
-}
-
 export function readJsoncDoc(file: string): { exists: boolean; raw: string; doc: Record<string, unknown>; hasComments: boolean; warnings: string[] } {
   if (!fs.existsSync(file)) return { exists: false, raw: '', doc: {}, hasComments: false, warnings: [] };
   const raw = fs.readFileSync(file, 'utf8');
@@ -101,19 +99,6 @@ export function readJsoncDoc(file: string): { exists: boolean; raw: string; doc:
       warnings: [t(`${file} failed to parse: ${(e as Error).message}`, `${file} 解析失败：${(e as Error).message}`)],
     };
   }
-}
-
-/** 原子写 JSON 文件:同目录 tmp + rename(崩溃/并发读者至多见旧或新,不见半截)。
- *  mode(可选,POSIX 位):传 0o600 供凭据类档(serve-token 先例 fs.writeFileSync mode 0o600;
- *  2026-12-04 I-3 审查裁定:remote-hosts.json 内联 password/keyPassphrase,落盘 0600)——
- *  Windows 忽略 POSIX 位,权限由用户 profile 目录 ACL 继承,本参数在 win32 无副作用。
- *  缺省 undefined 保持既有 25 处调用零变化。 */
-export function writeJsonAtomic(file: string, text: string, mode?: number): void {
-  ensureDir(path.dirname(file));
-  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${Date.now()}.tmp`);
-  // rename 同盘原子换装:目标文件的模式即 tmp 的模式,写 tmp 时落 mode 即终态(无需事后 chmod)
-  fs.writeFileSync(tmp, text, mode !== undefined ? { mode } : undefined);
-  fs.renameSync(tmp, file);
 }
 
 /* ---------- 写通知钩子（任务14：双向实时同步的「内部写」半边） ----------

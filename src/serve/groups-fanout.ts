@@ -8,7 +8,6 @@ import { appendRoomCommand, appendRoomDelivery, isGroupControlCommand, replyPrev
 import { deliverToTarget } from './sunx-peers';
 import { runCommand } from './session-commands';
 import { readSessionMeta } from '../session/journal';
-import { t } from '../i18n';
 import type { Result } from '../result';
 import type { SessionRuntime } from './session';
 
@@ -19,7 +18,7 @@ export interface GroupsFanoutIo {
   attachSunxRuntime(journalId: string, opts?: { activate?: boolean }): Result<{ sessionId: string; root: string }>;
 }
 
-/** 群选择透传到目标（2026-11-27 用户裁定）：模型/强度/权限在投递前逐个 set；失败=该目标失败。 */
+/** 群选择透传到目标：模型/强度/权限在投递前逐个 set；失败=该目标失败。 */
 export async function applyGroupSettings(io: GroupsFanoutIo, prepared: GroupSendPrepared, target: SunxRoomTarget): Promise<string | undefined> {
   if (prepared.model === undefined && prepared.mode === undefined && prepared.effort === undefined) return undefined;
   let rt = io.runtimeByJournal(target.id);
@@ -117,9 +116,10 @@ export async function fanoutGroupSend(io: GroupsFanoutIo, prepared: GroupSendPre
   }
 }
 
-/** 群聊控制命令执行（2026-11-27）：/stop=中断当前执行并暂停队列；/clear=清空排队；
+/** 群聊控制命令执行：/stop=中断当前执行并暂停队列；/clear=清空排队；
  *  /continue=恢复队列（idle 有排队即续跑第一条）。返回落房间的回执文本。 */
 export function runGroupControl(rt: SessionRuntime, cmd: string): string {
+  // 群控制回执恒英文单语（§14 daemon 回执；IM 面渲染语言随客户端）
   if (cmd === '/stop') {
     try {
       rt.interrupt(); // 无在跑 run 时 interrupt 会抛；/stop 仍把队列置暂停
@@ -127,15 +127,15 @@ export function runGroupControl(rt: SessionRuntime, cmd: string): string {
       /* idle：仅暂停队列 */
     }
     rt.queuePause();
-    return t('Execution paused', '已暂停执行');
+    return 'Execution paused';
   }
   if (cmd === '/clear') {
     const n = rt.clearSteer();
-    return t(`Cleared ${n} queued message${n === 1 ? '' : 's'}`, `已清理 ${n} 条排队消息`);
+    return `Cleared ${n} queued message${n === 1 ? '' : 's'}`;
   }
   if (cmd === '/continue') {
     rt.queueResume();
-    return t('Queue resumed', '已恢复排队');
+    return 'Queue resumed';
   }
   throw new Error('unsupported command');
 }

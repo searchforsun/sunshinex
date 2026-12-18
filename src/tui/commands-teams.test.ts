@@ -29,11 +29,11 @@ async function withFixture(fn: (f: Fixture) => Promise<void>): Promise<void> {
   const prevHome = process.env.HOME;
   const prevData = process.env.SUNSHINEX_DATA_DIR;
   const prevSkills = process.env.SUNSHINEX_USER_SKILLS_DIR;
-  const prevSunshine = process.env.SUNSHINEX_GLOBAL_SUNSHINE;
+  const prevGlobalAgents = process.env.SUNSHINEX_GLOBAL_AGENTS;
   process.env.HOME = home;
   process.env.SUNSHINEX_DATA_DIR = path.join(home, 'data');
   process.env.SUNSHINEX_USER_SKILLS_DIR = path.join(home, 'user-skills');
-  process.env.SUNSHINEX_GLOBAL_SUNSHINE = home;
+  process.env.SUNSHINEX_GLOBAL_AGENTS = home;
   let ctrl: SessionController | undefined;
   try {
     ctrl = new SessionController({ root, model: new ScriptedAdapter([]) });
@@ -42,7 +42,7 @@ async function withFixture(fn: (f: Fixture) => Promise<void>): Promise<void> {
     if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
     if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR; else process.env.SUNSHINEX_DATA_DIR = prevData;
     if (prevSkills === undefined) delete process.env.SUNSHINEX_USER_SKILLS_DIR; else process.env.SUNSHINEX_USER_SKILLS_DIR = prevSkills;
-    if (prevSunshine === undefined) delete process.env.SUNSHINEX_GLOBAL_SUNSHINE; else process.env.SUNSHINEX_GLOBAL_SUNSHINE = prevSunshine;
+    if (prevGlobalAgents === undefined) delete process.env.SUNSHINEX_GLOBAL_AGENTS; else process.env.SUNSHINEX_GLOBAL_AGENTS = prevGlobalAgents;
     fs.rmSync(home, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });
   }

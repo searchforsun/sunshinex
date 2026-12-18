@@ -2,8 +2,9 @@
  * catalog/watch（任务13）：配置变更监听原语——目录级 fs.watch + 300ms 防抖 + 写回环抑制 + 失败降级。
  * 供任务14 daemon 接线，构成配置双向实时同步的「外部变更感知」半边；零新依赖，只用 node:fs.watch。
  * 设计口径（win32 实测口径）：
- * - fs.watch 按目录监听：globalDir 本层 + agents/plugins/teams 子目录；项目侧监听 <root>/.sunshinex 本层
- *   + skills/agents/teams 子目录，另挂 .agents/.claude/.codex/.cursor 兼容技能根的 skills/ 子目录
+ * - fs.watch 按目录监听：globalDir 本层 + agents/plugins/teams/prompts 子目录；项目侧监听
+ *   <root>/.sunshinex 本层 + skills/agents/teams/prompts 子目录，另挂 .agents/.claude/.codex/.cursor
+ *   兼容技能根的 skills/ 子目录
  *   （目录清单派生自 PROJECT_SKILL_ROOTS_ASC 单点；缺失目录逐个降级跳过）。
  * - Windows 上编辑器原子替换/重命名的事件常落在目录上、filename 可能只是子目录名——一律以
  *   「哪个被监听目录响了」定 scope/root 与固定 resource，本层文件再按 filename 前缀映射，不依赖单一 filename 的精确性。
@@ -49,11 +50,12 @@ export function mapFilename(filename: string): ResourceKind | null {
     if (s === 'agents') return 'agents';
     if (s === 'plugins') return 'plugins';
     if (s === 'teams') return 'teams';
+    if (s === 'prompts') return 'prompts'; // 提示词槽位覆盖族（Task 16，catalog/prompts 列举面）
   }
   const base = segments[segments.length - 1];
   if (base === 'settings.json') return 'settings';
   if (base === 'mcp.json') return 'mcp';
-  if (base === 'SUNSHINE.md') return 'sunshine'; // 全局规范(2026-11-05 设置页「全局规范」面板)——globalDir 本层
+  if (base === 'AGENTS.md') return 'agents-doc'; // 全局规范(2026-11-05 设置页「全局规范」面板)——globalDir 本层
   return null;
 }
 
@@ -66,7 +68,7 @@ export class ConfigWatcher {
   private suppressedUntil = new Map<string, number>();
   private closed = false;
 
-  /** 监听全局目录：globalDir 本层文件（settings.json/mcp.json）+ agents/ plugins/ teams/ 子目录
+  /** 监听全局目录：globalDir 本层文件（settings.json/mcp.json）+ agents/ plugins/ teams/ prompts/ 子目录
    *  （缺失的子目录逐个降级，不影响其余）；另挂 HOME 下 .cursor/.codex/.claude/.agents 兼容技能根
    *  的 skills/ 子目录（2026-11-13 用户裁定「skills 加载兼容全局四根」,清单派生自
    *  PROJECT_SKILL_ROOTS_ASC 单点,.sunshinex 即 globalDir 本体不重复挂） */
@@ -80,11 +82,12 @@ export class ConfigWatcher {
       { dir: path.join(globalDir, 'agents'), resource: 'agents', scope: 'global', root: null },
       { dir: path.join(globalDir, 'plugins'), resource: 'plugins', scope: 'global', root: null },
       { dir: path.join(globalDir, 'teams'), resource: 'teams', scope: 'global', root: null },
+      { dir: path.join(globalDir, 'prompts'), resource: 'prompts', scope: 'global', root: null },
       ...compatGlobalSkillSpecs,
     ]);
   }
 
-  /** 监听项目根：<root>/.sunshinex 整目录（本层文件 + skills/ agents/ teams/ 子目录），另挂
+  /** 监听项目根：<root>/.sunshinex 整目录（本层文件 + skills/ agents/ teams/ prompts/ 子目录），另挂
    *  .agents/.claude/.codex/.cursor 兼容技能根的 skills/ 子目录（清单派生自 PROJECT_SKILL_ROOTS_ASC 单点，
    *  .sunshinex 已含其中，不重复挂）；重复监听同一 root 幂等跳过 */
   watchProject(root: string): void {
@@ -97,6 +100,7 @@ export class ConfigWatcher {
       { dir: path.join(base, 'skills'), resource: 'skills', scope: 'project', root },
       { dir: path.join(base, 'agents'), resource: 'agents', scope: 'project', root },
       { dir: path.join(base, 'teams'), resource: 'teams', scope: 'project', root },
+      { dir: path.join(base, 'prompts'), resource: 'prompts', scope: 'project', root },
       ...compatSkillSpecs,
     ]);
   }

@@ -6,7 +6,7 @@ import { Result, ok, fail } from '../../result';
 import { escapeRegExp } from '../../textmatch';
 
 /** process 执行后端：命令与文件 IO 的统一执行面；Docker/SSH 后端同接口预留，1D 不实现。
- *  文件三面异步化裁定（2026-12-05 远程工作区 spec，types.ts ToolBackend 头注同记）：readFile/
+ *  文件三面异步化（远程工作区 spec，types.ts ToolBackend 头注同记）：readFile/
  *  writeFile/listFiles 改 Promise——SFTP 天生异步，同步签名装不下远程通道往返；本类实现逻辑
  *  逐字不动仅包 async（已决 Promise 即返，行为零变化），远程形态由 SshBackend 以 SFTP 承载 */
 export class ProcessSandbox implements ToolBackend {
@@ -22,7 +22,7 @@ export class ProcessSandbox implements ToolBackend {
     this.runSignal = signal;
   }
 
-  /** 在跑 run 信号外窥（2026-10-26 立即暂停）：前台阻塞型工具（task_wait 等）经工厂 getter 接入
+  /** 在跑 run 信号外窥（立即暂停）：前台阻塞型工具（task_wait 等）经工厂 getter 接入
    *  中断面——用户中断即刻穿透阻塞,不再挂满等待时长;无 run 在途 undefined */
   get currentRunSignal(): AbortSignal | undefined {
     return this.runSignal;
@@ -56,7 +56,7 @@ export class ProcessSandbox implements ToolBackend {
     // 已中止的 run 不再拉起命令:原先照常 spawn 再收割(用户已停仍有命令短暂执行=副作用风险,
     // 且收割等进程树退出白耗约 2s)
     if (this.runSignal?.aborted === true) return fail('EXEC_ABORTED', 'aborted by user');
-    // 前台窗口 120s(2026-11-13 用户裁定「exec 超过 120s 就转后台」,原 30 分钟盲等):超时转后台路径
+    // 前台窗口 120s(exec 超过 120s 转后台):超时转后台路径
     // 到点不杀进程、登记后台任务续跑;非转后台路径(sleep 豁免等)同窗 EXEC_TIMEOUT 失败——无盲等
     const timeoutMs = opts?.timeoutMs ?? 120_000;
     const shell = resolveShell();
@@ -64,46 +64,75 @@ export class ProcessSandbox implements ToolBackend {
     const args = opts?.wrap !== undefined
       ? [...opts.wrap.args, '--', shell.file, ...shell.args, cmd]
       : [...shell.args, cmd];
-    if (opts?.timeoutToBackground) {
-      // 超时转后台形态（后台任务线规格 D5，对标 CC 超时自动转后台）：自管计时器——到点不杀进程，把存活子进程连同
-      // 已缓冲输出交回调用方登记为后台任务；正常结束/真失败语义与 execFile 形态一致。
-      // G14.2xx 立即停止:转后台**之前**仍在同步窗口——run 信号中止即强制收割(同步调用必须中止);
+    const promote = opts?.promote;
+    if (opts?.timeoutToBackground || promote !== undefined) {
+      // 超时转后台 / 插入让路形态（后台任务线规格 D5 + 插入转后台）：自管计时器与存活子进程收割——
+      // 到点按 timeoutToBackground 分流（转后台不杀 / 非转后台路径杀进程落 EXEC_TIMEOUT）；
+      // 插入让路面 pending 成真则提前把存活子进程交回调用方转后台（不杀进程，已缓冲输出随回执）。
+      // G14.2xx 立即停止：转后台**之前**仍在同步窗口——run 信号中止即强制收割(同步调用必须中止);
       // 已转后台则不追杀(后台任务独立于 run 存活,用户裁定)
       return new Promise((resolve) => {
         const child = spawn(file, args, { cwd: opts?.cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
         let stdout = '';
         let stderr = '';
         let settled = false;
-        const onRunAbort = (): void => {
-          if (settled) return; // 已转后台:不追杀
-          settled = true;
-          clearTimeout(timer);
-          this.abortKill(child);
-          resolve(fail('EXEC_ABORTED', 'aborted by user'));
+        let timer: NodeJS.Timeout | undefined;
+        let unsubPromote: (() => void) | undefined;
+        const runSignal = this.runSignal;
+        const cleanup = (): void => {
+          if (timer !== undefined) clearTimeout(timer);
+          timer = undefined;
+          if (unsubPromote !== undefined) {
+            const u = unsubPromote;
+            unsubPromote = undefined;
+            u();
+          }
+          if (runSignal !== undefined) runSignal.removeEventListener('abort', onRunAbort);
         };
-        if (this.runSignal !== undefined) {
-          if (this.runSignal.aborted) { onRunAbort(); return; }
-          this.runSignal.addEventListener('abort', onRunAbort, { once: true });
-        }
-        const timer = setTimeout(() => {
+        const finish = (r: Result<ExecResult>): void => {
           if (settled) return;
           settled = true;
-          resolve(ok({ exitCode: 0, stdout, stderr, timedOut: true, child }));
-        }, timeoutMs);
+          cleanup();
+          resolve(r);
+        };
+        const onRunAbort = (): void => {
+          if (settled) return; // 已转后台:不追杀
+          this.abortKill(child);
+          finish(fail('EXEC_ABORTED', 'aborted by user'));
+        };
+        const backgroundize = (by: 'timeout' | 'insert'): void => {
+          finish(ok({ exitCode: 0, stdout, stderr, timedOut: true, child, backgroundedBy: by }));
+        };
         child.stdout?.on('data', (c: Buffer) => { if (stdout.length < 32 * 1024 * 1024) stdout += c.toString('utf8'); });
         child.stderr?.on('data', (c: Buffer) => { if (stderr.length < 1024 * 1024) stderr += c.toString('utf8'); });
         child.on('error', (e: Error) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          resolve(fail('EXEC_FAILED', e.message));
+          finish(fail('EXEC_FAILED', e.message));
         });
         child.on('close', (code) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          resolve(code === 0 ? ok({ exitCode: 0, stdout, stderr, timedOut: false }) : fail('EXEC_FAILED', stderr || `command failed with exit code ${code}`));
+          finish(code === 0 ? ok({ exitCode: 0, stdout, stderr, timedOut: false }) : fail('EXEC_FAILED', stderr || `command failed with exit code ${code}`));
         });
+        if (runSignal !== undefined) {
+          if (runSignal.aborted) { onRunAbort(); return; }
+          runSignal.addEventListener('abort', onRunAbort, { once: true });
+        }
+        if (promote !== undefined) {
+          const trigger = (): void => {
+            if (!settled && promote.pending()) backgroundize('insert');
+          };
+          unsubPromote = promote.subscribe(trigger);
+          trigger();
+        }
+        if (!settled) {
+          timer = setTimeout(() => {
+            if (settled) return;
+            if (opts?.timeoutToBackground) {
+              backgroundize('timeout');
+            } else {
+              this.abortKill(child);
+              finish(fail('EXEC_TIMEOUT', `command timed out: ${cmd}`));
+            }
+          }, timeoutMs);
+        }
       });
     }
     return new Promise((resolve) => {
@@ -175,7 +204,7 @@ export class ProcessSandbox implements ToolBackend {
   killBackground(pid: number): void {
     if (pid <= 0) return;
     if (process.platform === 'win32') {
-      // 收割闭环（2026-09-30 第四/五轮 EPERM 实锤修订）：taskkill 投递在高负载下可失败（OpenProcess/终止投递
+      // 收割闭环（EPERM 实锤修订）：taskkill 投递在高负载下可失败（OpenProcess/终止投递
       // 短暂被拒）、树进程退出与 cwd 句柄释放异步——闭环 = taskkill 投递 → 轮询根 pid 消失 → 残留重投（≤3 轮）。
       // 轮询/重投只盯根 pid：taskkill 输出里的其他 PID（conhost/msys 宿主）不持 cwd、退出时序不受控，
       // 纳入集合会在重投轮反复 taskkill 无辜进程（PID 复用即误杀面），且宿主被 /F 后滞后数秒才退——

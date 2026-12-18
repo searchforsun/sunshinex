@@ -6,6 +6,7 @@ import type { AgentActivity } from './agent-activity';
 import type { TaskBoardState } from '../projection';
 import type { Connection } from '../connection';
 import { ChatEntryView, CollapsibleBubble, ThinkingEntryView, ToolEntryView } from '../pages/Chat';
+import { PlainUserText } from '../pages/chat/entry-user-bubble';
 import { RunEntryView } from '../pages/chat/EntryViews';
 import { TipButton } from '../pages/chat/RunFooter';
 import { ToolSegBlock } from '../pages/chat/ToolGroups';
@@ -40,16 +41,16 @@ interface AgentTranscriptTabProps {
   readonly board: TaskBoardState;
   /** 开档定格的任务内容（用户输入兜底；无 taskBand 时上屏） */
   readonly task?: string;
-  /** 任务定位(2026-11-03):任务板/编排点开成员转录时携带的板任务 id——命中该任务气泡即滚至+闪光 */
+  /** 任务定位:任务板/编排点开成员转录时携带的板任务 id——命中该任务气泡即滚至+闪光 */
   readonly focusTaskId?: string;
   /** 与主对话同构的回调链（App openTab 系注入；缺省=对应交互退化纯文本） */
   readonly onOpenFile?: (p: string) => void;
-  /** 2026-11-04 正文圈选(用户裁定):圈选正文浮出 添加到主对话/辅助对话 动作条 */
+  /** 正文圈选:圈选正文浮出 添加到主对话/辅助对话 动作条 */
   readonly onInsertMain?: (text: string) => void;
   readonly onSideAsk?: (text: string) => void;
   readonly onOpenDiff?: (callId: string, p: string) => void;
   readonly onOpenAgent?: (label: string, agentTitle: string, task?: string) => void;
-  /** leader 链接点击→主对话定位(2026-11-08 用户裁定「定位到主对话对应发送位置,不打开页签」):
+  /** leader 链接点击→主对话定位(「定位到主对话对应发送位置,不打开页签」):
    *  toLeader=本成员发给 leader 的消息(主对话里该成员的消息气泡);fromLeader=leader 发来的消息
    *  (主对话里 leader 发出它的发送团队消息工具行) */
   readonly onOpenLeader?: (m: { member: string; text: string; dir: 'toLeader' | 'fromLeader' }) => void;
@@ -61,12 +62,12 @@ interface AgentTranscriptTabProps {
  *  与主对话 applyChatEvent 走同一 applyEvent 实现）——tool 行 name/input/result 全量在场,与主对话
  *  逐字段同构 */
 
-/** 转录页用户气泡(目标带/轮内插入统一件):折叠气泡+气泡外右下复制钮+时刻(2026-11-26 用户裁定
+/** 转录页用户气泡(目标带/轮内插入统一件):折叠气泡+气泡外右下复制钮+时刻(
  *  「子智能体中任务气泡底部要显示时间,和其他气泡一致」——轮尾 RunFooter 的时刻同档,复制钮左侧)。
- *  只读——编辑能力与入口一并退役(2026-11-19 用户裁定「插入会话去掉编辑能力和入口,包括智能体
+ *  只读——编辑能力与入口一并退役(「插入会话去掉编辑能力和入口,包括智能体
  *  团队的 send_message」;转录页的插入气泡本就是只读上下文回放)。copied/onCopy 沿页级
  *  useCopyFeedback 单点注入,memo 保流式帧零重渲染 */
-const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, entryKey, ts, copied, onCopy }: {
+const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, entryKey, ts, copied, onCopy, onOpenFile }: {
   text: string;
   insert?: boolean;
   entryKey?: string;
@@ -74,11 +75,14 @@ const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, 
   ts?: number;
   copied: boolean;
   onCopy: () => void;
+  /** 2026-12-17 用户实测「子智能体气泡 [x](skill:x) 没格式化成芯片」:走 PlainUserText 同源
+   *  (实体 mdlink/@文件/⟦引用⟧ chip 化,不只是裸文本) */
+  onOpenFile?: (p: string) => void;
 }): JSX.Element {
   return (
     <div className={`entry entry-user child-user-entry${insert ? ' entry-user-insert' : ''}`} data-entry-key={entryKey}>
-      <CollapsibleBubble text={text} render={(md) => <div className="child-user-text">{md}</div>} />
-      {/* 时刻+复制同排 hover 浮现(2026-11-26 用户裁定「怎么是常显,不是 hover 时显示?还有和复制按钮
+      <CollapsibleBubble text={text} render={(md) => <div className="child-user-text"><PlainUserText md={md} onOpenFile={onOpenFile} /></div>} />
+      {/* 时刻+复制同排 hover 浮现(「怎么是常显,不是 hover 时显示?还有和复制按钮
           在同一行」):直接复用主对话用户气泡的 .user-actions 行(绝对定位挂气泡下沿、hover/focus
           才显),时刻在前复制钮在后,与主对话逐像素同款 */}
       <div className="user-actions">
@@ -96,7 +100,7 @@ const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, 
 });
 
 export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, task, focusTaskId, onOpenFile, onOpenDiff, onOpenAgent, onOpenLeader, onOpenTask, onInsertMain, onSideAsk }: AgentTranscriptTabProps): JSX.Element {
-  const usageOn = useUsageStats(); // 用量统计开关(2026-11-14,子智能体面同口径):关=运行行隐步数+tokens
+  const usageOn = useUsageStats(); // 用量统计开关(子智能体面同口径):关=运行行隐步数+tokens
   const member = activities?.label ?? '';
   const leaderTo = onOpenLeader !== undefined ? (m: { text: string }): void => onOpenLeader({ member, text: m.text, dir: 'toLeader' }) : undefined;
   const leaderFrom = onOpenLeader !== undefined ? (m: { from: string; text: string }): void => onOpenLeader({ member, text: m.text, dir: 'fromLeader' }) : undefined;
@@ -116,7 +120,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
   // collapsedRuns 本地态(只读面无恢复语义),hiddenKeys 走 collapsedHiddenKeys 纯函数单点
   // (与主对话 useChatFold 同源;段内中间 sealed assistant 一并随轮折叠)
   const [collapsedRuns, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set());
-  // 2026-10-24 用户裁定:轮次完成(sealed)自动折叠工具/思考行(主对话同款,手动展开不回折)
+  // 轮次完成(sealed)自动折叠工具/思考行(主对话同款,手动展开不回折)
   useAutoCollapseRuns(entries, setCollapsedRuns);
   const toggleRun = useCallback((key: string): void => {
     setCollapsedRuns((prev) => {
@@ -136,7 +140,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
     const el = bodyRef.current;
     if (el !== null && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [entries, activities?.currentTool]);
-  /** 任务气泡定位(2026-11-03 用户裁定「任务板/编排点开子智能体时定位到该条任务的气泡」;同日裁定
+  /** 任务气泡定位(「任务板/编排点开子智能体时定位到该条任务的气泡」;
    *  只滚不加闪光):成员连跑多个任务,转录内每任务一条带(Task <id>: … 前缀的用户条)——focusTaskId
    *  命中即 scrollIntoView 并闩住;未命中(任务尚未开跑,气泡未出)随 entries 流入继续试。
    *  闩按 focusTaskId 值:同 agent 页签换任务重开(openTab 判重聚焦+params 刷新)即换定位目标;
@@ -177,8 +181,8 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
   const userText = !hasUserInChat ? (activities?.taskBand ?? task ?? '') : '';
   // G14.202 复制钮:右下角,hover 行时显示(参考主对话复制钮方位);点击回显已复制(useCopyFeedback 单点)
   const { status: copied, copy: copyText } = useCopyFeedback();
-  /** 2026-11-16 用户裁定「插入的用户气泡不支持编辑」:编辑发送=作为新用户消息追加到所属会话
-   *  (sessionSubmit——运行中即 steer 排队,空闲即新开一轮;成员报告编辑 2026-11-13 同语义) */
+  /** 「插入的用户气泡不支持编辑」:编辑发送=作为新用户消息追加到所属会话
+   *  (sessionSubmit——运行中即 steer 排队,空闲即新开一轮;成员报告编辑同语义) */
   /** G14.2xx 工具/思考段 = 主对话 ToolSegBlock 同件:同类型相邻已完成工具行聚合并可平级展开
    *  (buildSegNodes 单点),非同类行/思考行天然切断;closed=轮折叠态(主对话 G14.31 同款,
    *  hiddenKeys 折叠区间内的工具/思考行进 seg-collapse 平滑容器) */
@@ -213,7 +217,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
         renderAssistant={(e2) => <ChatEntryView key={e2.key} entry={e2} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />}
         renderEntry={(e2) => {
           if (e2.kind === 'user') {
-            return <TranscriptUserBubble text={e2.md} insert entryKey={e2.key} ts={e2.ts} copied={copied === 'ok'} onCopy={() => copyText(e2.md)} />;
+            return <TranscriptUserBubble text={e2.md} insert entryKey={e2.key} ts={e2.ts} copied={copied === 'ok'} onCopy={() => copyText(e2.md)} onOpenFile={onOpenFile} />;
           }
           return <ChatEntryView key={e2.key} entry={e2} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />;
         }}
@@ -238,7 +242,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
     if (e.kind === 'user') {
       const insert = isMidRunInsert(entries, i);
       nodes.push(
-        <TranscriptUserBubble key={e.key} text={e.md} insert={insert} entryKey={e.key} ts={e.ts} copied={copied === 'ok'} onCopy={() => copyText(e.md)} />,
+        <TranscriptUserBubble key={e.key} text={e.md} insert={insert} entryKey={e.key} ts={e.ts} copied={copied === 'ok'} onCopy={() => copyText(e.md)} onOpenFile={onOpenFile} />,
       );
       continue;
     }
@@ -260,7 +264,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
       <SelActionsOverlay containerRef={bodyRef} onInsert={onInsertMain ?? (() => {})} onSideAsk={onSideAsk} />
       <div className="sx-agent-page-body sx-agent-thread chat" ref={bodyRef} onScroll={onScroll}>
         {userText !== '' && (
-          <TranscriptUserBubble text={userText} copied={copied === 'ok'} onCopy={() => copyText(userText)} />
+          <TranscriptUserBubble text={userText} copied={copied === 'ok'} onCopy={() => copyText(userText)} onOpenFile={onOpenFile} />
         )}
         {activities === undefined || entries.length === 0 ? (
           userText === '' ? (
@@ -290,7 +294,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
           data-tip={t('Scroll to bottom', '回到底部')}
           onClick={() => {
             const el = bodyRef.current;
-            // 迭代校正(2026-10-27 同主对话):CV 估算高一次 scrollTo 落点偏短要连点多次
+            // 迭代校正(同主对话):CV 估算高一次 scrollTo 落点偏短要连点多次
             if (el !== null) chaseScrollBottom(el);
           }}
         >

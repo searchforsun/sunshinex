@@ -6,7 +6,7 @@ import { moveCursor } from './OptionSelector';
 import { BrowseRow } from './BrowseList';
 import type { RawKey } from './use-input';
 
-/** Ctrl+B 浏览序列单点（2026-09-28 统一口径）：运行中委派在前（启动序,并集选择器口径）+ 已完成 spawn 按
+/** Ctrl+B 浏览序列单点（统一口径）：运行中委派在前（启动序,并集选择器口径）+ 已完成 spawn 按
  *  subagentMeta.delegatedAt 委派时间升序在后（旧档字段缺省回落 seq 序）——↑↓ 键盘分发与动态区列表渲染
  *  共用同一函数，两侧永不漂移 */
 export function browseRows(st: TuiState): BrowseRow[] {
@@ -18,7 +18,7 @@ export function browseRows(st: TuiState): BrowseRow[] {
     childLabel: r.label,
     running: true as const,
   }));
-  // 闲置 teammate 行(2026-10-06 用户实机:跑完后 Ctrl+B 静默无响应=「不启作用」观感)——teammate 常驻
+  // 闲置 teammate 行(跑完后 Ctrl+B 静默无响应的观感病根)——teammate 常驻
   // 无 done 事件、SPAWN 行永不归档,children 里留有完整转录(多轮任务带+✉ 交流行);按 label 去重
   // (工作中者已由委派行承载,不双显)
   const runningIds = new Set(running.map((r) => r.id));
@@ -79,7 +79,7 @@ export function useBrowseKeys({
   // 光标与模式取 ref 真值（处理器经 effect 重挂存在闭包滞后，对标 qCursor 先例）；仅 idle/error 可进入
   const handleKey = (input: string, key: RawKey): boolean => {
     if (browseModeRef.current) {
-      // 统一子智能体浏览器（2026-09-28 用户裁决：历史与运行中全部由动态区承载）：合并序列单点口径——
+      // 统一子智能体浏览器（历史与运行中全部由动态区承载）：合并序列单点口径——
       // 运行中子智能体在前 + 已完成 spawn 委派时间升序在后；常态 ChildPanel 只显运行中，浏览列表两类行统一呈现
       const st = stateRef.current;
       const rows = browseRows(st);
@@ -88,7 +88,7 @@ export function useBrowseKeys({
       if (key.escape) { setBrowse(false); return true; }
       if (key.upArrow || key.downArrow) {
         // 光标移动零 repaint（选中列表动态区每帧自绘）；窗口按每页 8 行自动平移（BrowseList 同口径）。
-        // 回环移动（2026-10-02 交互统一）：问询/审批/计划/斜杠菜单全部 moveCursor 回环，浏览列表同款——
+        // 回环移动：问询/审批/计划/斜杠菜单全部 moveCursor 回环，浏览列表同款——
         // 全部列表一套肌肉记忆，到边即停是孤例
         setBrowse(true, moveCursor(browseCursorRef.current, rows.length, key.upArrow ? -1 : 1));
         return true;

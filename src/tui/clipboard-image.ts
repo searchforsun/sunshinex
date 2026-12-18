@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import { promisify } from 'node:util';
 
 /**
- * TUI 剪贴板图片读取（2026-10-26 图片功能；对标 Claude Code Ctrl+V 贴图）：
+ * TUI 剪贴板图片读取（图片功能；对标 Claude Code Ctrl+V 贴图）：
  * - win32：PowerShell `Get-Clipboard -Format Image` → PNG base64（System.Drawing 落 PNG 编码）
  * - darwin：osascript `clipboard as «class PNGf»`（hex 文本）→ 字节
  * - linux：wl-paste → xclip 逐级回退（Wayland/X11）

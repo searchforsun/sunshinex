@@ -1,4 +1,4 @@
-import { ToolSpec, ToolCategory, ToolInput, ToolExecutor, ExecResult, ExecOpts } from '../types';
+import { ToolSpec, ToolCategory, ToolInput, ToolExecutor, ExecResult, ExecOpts, PromoteGate } from '../types';
 import { Result, ok, fail } from '../result';
 import { SafetyChain } from './security/chain';
 
@@ -144,14 +144,14 @@ export class ToolRegistry {
     return out;
   }
 
-  async execute(name: string, rawInput: ToolInput, safety: SafetyChain): Promise<Result<ExecResult>> {
+  async execute(name: string, rawInput: ToolInput, safety: SafetyChain, promote?: PromoteGate): Promise<Result<ExecResult>> {
     const tool = this.tools.get(name);
     if (!tool) {
       this.countOutcome('TOOL_NOT_FOUND');
       return fail('TOOL_NOT_FOUND', `Tool not registered: ${name}`);
     }
 
-    // null 键剥离（schema 可选项缺省标记）：安全链与 executor 前单点归一（2026-10-03 真机
+    // null 键剥离（schema 可选项缺省标记）：安全链与 executor 前单点归一（真机
     // 「INVALID_ARG: Unknown isolation: null」——严格守约端点按 enum:['worktree',null] 必发字面 null）
     const input = stripNullInputArgs(rawInput);
     const canonical = CANONICAL_TOOL_NAMES[name] ?? name;
@@ -169,7 +169,7 @@ export class ToolRegistry {
       // execWrap 转发（spec 5.4）：后台 exec 分支经视图取链侧 landlock 包装（gateView.execWrap 缺省即旧行为）。
       // run 转发（D19-a）：前台 exec 分支经视图取链侧判界+landlock 包装单点（fork 克隆的可写根随链锚树）。
       // `?? null` 收口可选契约的 undefined 余量（RuntimeSafetyGate 契约 Promise<wrap|null>；Task 5 台账 parked 承接）
-      // host:'local' 显式宿主机路由（2026-12-09 远程会话本机访问）：仅远程会话有分叉（本地形态参数
+      // host:'local' 显式宿主机路由（远程会话本机访问）：仅远程会话有分叉（本地形态参数
       // 等价缺省）——execCwd/run 换链侧宿主机面（runLocal 跳 landlock wrap：可写根从 ssh:// 会话根
       // 推导，对宿主机替跑无意义）；显式参数不静默回退，绝不自动切本机
       const hostLocal = hostLocalRequested(input, safety.isRemote);
@@ -178,6 +178,7 @@ export class ToolRegistry {
         execCommandAllowed: (cmd: string) => safety.execCommandAllowed(cmd),
         execWrap: async (cmd: string) => (hostLocal ? null : (await safety.execWrap(cmd)) ?? null),
         run: (cmd: string, opts?: ExecOpts) => (hostLocal ? safety.runLocal(cmd, opts) : safety.run(cmd, opts)),
+        ...(promote !== undefined ? { promote } : {}),
       };
       const result = await tool.executor(execInput, runtimeSafety);
       this.countOutcome('ok');

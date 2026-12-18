@@ -6,7 +6,7 @@ import { parseSettingsFile, loadGlobalSettings } from '../config/settings';
 import { userConfigDir } from '../config/env';
 import type { McpServerConfig } from '../types';
 
-/** 内置插件单进程宿主(2026-11-03):每个进程(daemon/CLI)每个插件只起一个宿主,全部会话经 HTTP
+/** 内置插件单进程宿主:每个进程(daemon/CLI)每个插件只起一个宿主,全部会话经 HTTP
  *  各连一条 MCP 连接,会话键/项目数据目录随连接 URL 下发,宿主按连接隔离会话态——
  *  - browser-use:server/host.js(每会话专属浏览器上下文,状态按会话持久)
  *  - computer-use:server/index.js --http(桌面共享;每会话「最近截图坐标系」与截图目录隔离)
@@ -25,7 +25,7 @@ export function browserUseProfileDir(): string {
 }
 
 /** 单进程宿主化的插件 server(manifest mcpServers 键)→ 宿主启动脚本与参数。
- *  浏览器 --profile=用户级常驻档案(2026-12-01「使用系统浏览器」档共享持久上下文的落盘位,
+ *  浏览器 --profile=用户级常驻档案(「使用系统浏览器」档共享持久上下文的落盘位,
  *  登录一次永久保留;位在 userConfigDir——系统浏览器=用户一份身份,不随项目分档) */
 const HOSTED: Record<string, { script: string; args: () => string[] }> = {
   [BROWSER_SERVER_NAME]: { script: path.join('server', 'host.js'), args: () => ['--mode', browserHostMode(), '--profile', browserUseProfileDir()] },
@@ -36,7 +36,7 @@ export function isHostedServer(name: string): boolean {
   return Object.prototype.hasOwnProperty.call(HOSTED, name);
 }
 
-/** 「使用系统浏览器」读取单点(2026-11-30 用户裁定):全局 settings plugins.browser-use.config
+/** 「使用系统浏览器」读取单点:全局 settings plugins.browser-use.config
  *  .useSystemBrowser=true 时,桌面端浏览器自动化不再驱动内置侧栏浏览器,改起系统默认浏览器。
  *  只读全局档(桌面壳级行为,无项目级语义——设置面开关亦恒写全局);档缺失/形状不符/畸形档
  *  (parseSettingsFile fail-fast 抛错)一律视同未设,回落运行环境缺省形态 */
@@ -54,7 +54,7 @@ export function useSystemBrowserPreferred(): boolean {
 }
 
 /** 运行环境→浏览器形态:桌面壳(daemon 在 Electron 主进程)=内置侧栏;sunshinex serve(网页端)=
- *  系统默认浏览器;其余(TUI/CLI)=无头。桌面档可被「使用系统浏览器」开关改走 default(2026-11-30):
+ *  系统默认浏览器;其余(TUI/CLI)=无头。桌面档可被「使用系统浏览器」开关改走 default:
  *  GUI 不再驱动内置侧栏,自动化在系统默认浏览器进行;serve/无头档不受开关影响(形态本就吻合) */
 export function browserHostMode(): BrowserHostMode {
   if (process.versions.electron !== undefined) return useSystemBrowserPreferred() ? 'default' : 'builtin';
@@ -124,7 +124,7 @@ function startHost(name: string, pluginDir: string): Promise<{ port: number; tok
 }
 
 function ensureHost(name: string, pluginDir: string): Promise<{ port: number; token: string }> {
-  // 浏览器宿主形态变更重启(2026-11-30「使用系统浏览器」开关):在跑宿主按旧 --mode 起的,
+  // 浏览器宿主形态变更重启(「使用系统浏览器」开关):在跑宿主按旧 --mode 起的,
   // stdin 收尾(保存态退出)+清缓存,本次装配按新形态重启
   if (name === BROWSER_SERVER_NAME) {
     const want = browserHostMode();

@@ -1,4 +1,4 @@
-/** 字节/UTF-8 串 → base64 单点(2026-12-08 技术债轮收敛:use-voice-input/superellipse-aa 两份
+/** 字节/UTF-8 串 → base64 单点(技术债收敛:use-voice-input/superellipse-aa 两份
  *  分块 btoa 内联与 pty-codec utf8ToB64 逐字节循环三写退役):分块转 binary string 再 btoa——
  *  避免超长参数触发 apply 栈溢。 */
 

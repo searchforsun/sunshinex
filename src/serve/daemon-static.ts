@@ -1,10 +1,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as zlib from 'node:zlib';
-import { isWithin } from '../paths';
 
-/** 静态资源与文件读取原语（D31 分域拆分自 daemon.ts）：mime 表、静态读、realpath 归一、信任根
- *  判界、有界读（预览三态）与 URL 段安全解码——叶子模块，daemon 路由面与 file/diff 树域共用。
+/** 静态资源与文件读取原语（D31 分域拆分自 daemon.ts）：mime 表、静态读、realpath 归一、
+ *  有界读（预览三态）与 URL 段安全解码——叶子模块，daemon 路由面与 file/diff 树域共用。
  */
 
 /** 文件预览上限（G6 /file 端点，512KB）：≤ 上限全文回执；> 上限读首 512KB + truncated:true
@@ -32,12 +31,12 @@ const STATIC_MIME: Readonly<Record<string, string>> = {
   '.woff2': 'font/woff2',
 };
 
-export function mimeOf(file: string): string {
+function mimeOf(file: string): string {
   return STATIC_MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
 }
 
 /** 静态读文件：任何读失败（缺失/目录/权限）归一 null——SPA 兜底与 404 由调用方分径 */
-export function readStaticFile(file: string): Promise<Buffer | null> {
+function readStaticFile(file: string): Promise<Buffer | null> {
   return new Promise((resolve) => fs.readFile(file, (err, data) => resolve(err === null ? data : null)));
 }
 
@@ -111,24 +110,9 @@ export function realPathOf(abs: string): string | undefined {
   }
 }
 
-/** 信任根判定（G6 /file 判界单点；G7 /diff 共用）：主根 rootReal ∪ 活动工作树根（read 工具同口径
- *  信任域；rootReal/activeRoot 是 SafetyChain 仅有公开判定面）。real 已归一（realPathOf ?? 字面兜底） */
-export function insideTrustedRoots(safety: { rootReal: string; activeRoot: string | null }, real: string): boolean {
-  const roots = [safety.rootReal];
-  const active = safety.activeRoot; // worktree 会话的活动根（null=缺省主根态）
-  if (active !== null) {
-    try {
-      roots.push(fs.existsSync(active) ? fs.realpathSync(active) : active);
-    } catch {
-      roots.push(active);
-    }
-  }
-  return roots.some((r) => real === r || isWithin(r, real));
-}
-
 /** 有界读文件（G6 /file 单点；G7 /diff 共用）：≤512KB 全文；>512KB 读首 512KB + truncated:true；
  *  首 8KB 含 \0 按二进制定论（'binary'）；不存在/非文件/读失败归一 'missing'（调用方 404）——
- *  预览语义的读侧三态，判界（insideTrustedRoots）由调用方先行 */
+ *  预览语义的读侧三态 */
 export function readFileBounded(resolved: string): { content: string; truncated: boolean } | 'binary' | 'missing' {
   let st: fs.Stats;
   try {

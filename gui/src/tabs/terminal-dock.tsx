@@ -9,13 +9,13 @@ import { TerminalTab } from './TerminalTab';
 import { useDragSort } from '../use-drag-sort';
 
 /**
- * 2026-11-10 终端下栏(terminal dock,用户需求「主对话 composer 下方内嵌终端」):
+ * 终端下栏(terminal dock,「主对话 composer 下方内嵌终端」):
  * 标签条 + 拖高把手 + 标签体三段;标签体复用右栏同款 TerminalTab(pty 记账/kill 链同一 App 单点——
  * uid 即寻址键,`dock-term-<n>` 与右栏页签 uid 空间不相交)。
  * 生命周期口径:面板关(×)只卸载不 kill(TerminalTab dispose 不 kill,重开经 ptyIdFor 重连 replay
  * 还原屏面);标签 × 走 App onCloseTab(既有 takePtyId→killPty 链)。标签清单/激活/高度/计数
  * 全落 localStorage 按会话键绑定(切会话/重启各回各档),面板重开原样恢复。
- * 2026-11-10 改版(用户实测六条):①面板=主对话对等区(.sx-main 直子,滚条 bottom 让位)非 chat-dock 内;
+ * 改版(用户实测六条):①面板=主对话对等区(.sx-main 直子,滚条 bottom 让位)非 chat-dock 内;
  * ②页签条形样式对齐侧栏页签(.sx-tab 同形),缺省名=项目名+序号;③面板 × 右缘常显;④页签点击切换;
  * ⑤档按会话绑定;⑥入口图标 16px 对齐窗控钮。
  */
@@ -23,7 +23,7 @@ import { useDragSort } from '../use-drag-sort';
 const LS_SESSIONS = 'sunshinex.terminal-dock.sessions';
 const LS_HEIGHT = 'sunshinex.terminal-dock-h';
 
-/** 会话绑定档(2026-11-10 用户裁定「页签样式持久化和会话绑定,重启/切会话保持原状」):
+/** 会话绑定档(「页签样式持久化和会话绑定,重启/切会话保持原状」):
  *  {sessionId: {open, tabs, active}} 一档映射;高度全局一档(窗口形状相关不分会话) */
 interface DockSessionState {
   open: boolean;
@@ -88,7 +88,7 @@ const nextUidOf = (tabs: DockTab[]): { uid: string; n: number } => {
 };
 
 const clampHeight = (h: number): number => {
-  // 上限=主对话高度一半(2026-11-10 用户裁定「任何放大缩小下,下栏只占主对话一半高度」):
+  // 上限=主对话高度一半(「任何放大缩小下,下栏只占主对话一半高度」):
   // 视口视觉高 /zoom 归一成布局 px 再取半;窗口 resize 由调用方重钳
   const vh = typeof window === 'undefined' ? 720 : window.innerHeight / zoomScale();
   const ceiling = Math.max(HEIGHT_MIN, Math.floor(vh / 2));
@@ -103,7 +103,7 @@ interface TerminalDockProps {
   readonly onPtyAllocated: (uid: string, ptyId: string) => void;
   /** 标签 ×:App 侧既有 kill 链(takePtyId→killPty)——面板 × 不走此(保 pty 活) */
   readonly onCloseTab: (uid: string) => void;
-  /** 项目根(缺省页签名=项目名,2026-11-10 用户裁定「不是 终端123,是项目名123」) */
+  /** 项目根(缺省页签名=项目名,「不是 终端123,是项目名123」) */
   readonly root?: string;
   /** 高度上报(Chat 滚动条让位 bottomOffset 用) */
   readonly onHeightChange: (h: number) => void;
@@ -132,11 +132,11 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
     const v = getComputedStyle(document.documentElement).getPropertyValue('--terminal-dock-bg').trim();
     if (v !== '') setDockBg(v);
   }, []);
-  /** 页签名截断隐现(2026-11-11 用户裁定「不是省略,是隐现,同侧栏」):同 TabStrip G14.2xx 口径——
+  /** 页签名截断隐现(「不是省略,是隐现,同侧栏」):同 TabStrip G14.2xx 口径——
    *  逐名量溢出打 data-cut,右缘 14px 渐隐标识被截;无省略号。ResizeObserver 盯页签条(拖宽/增删签) */
   const stripRef = useRef<HTMLDivElement | null>(null);
-  // 2026-12-04 用户裁定「拖动排序要顺滑」:页签可拖动重排(拖动让位共享 use-drag-sort)——
-  // drop 允许面=整条页签条(容器级,2026-12-04 页签同款报障:源签滑到指针下方,只逐签放行松手会落空);
+  // 「拖动排序要顺滑」:页签可拖动重排(拖动让位共享 use-drag-sort)——
+  // drop 允许面=整条页签条(容器级,页签同款报障:源签滑到指针下方,只逐签放行松手会落空);
   // 落序=本地 tabs 数组,持久化走既有 saveSession effect 自动落档
   const sort = useDragSort('x');
   const nameRefs = useRef(new Map<string, HTMLSpanElement>());
@@ -158,7 +158,7 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
   useEffect(() => saveSession(sessionId, { open: true, tabs, active }), [sessionId, tabs, active]);
   useEffect(() => lsWrite(LS_HEIGHT, height), [height]);
   /** 高度上报:回宿主(Chat 侧滚条让位 bottomOffset + composer 抬升 dockLift 同一口径)。
-   *  2026-11-18 前另写根变量 --terminal-dock-h 供 CSS :has() 直子规则用——座位壳(.sx-chat-seat)
+   *  旧方案另写根变量 --terminal-dock-h 供 CSS :has() 直子规则用——座位壳(.sx-chat-seat)
    *  使该规则恒失配(composer 压回下栏),抬升改内联,根变量副作用随之退役 */
   useEffect(() => {
     onHeightChange(height);
@@ -247,7 +247,7 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
           });
         }}
       >
-        {/* 区域标识(2026-11-11 用户裁定「页签行最左侧加终端图标」):下栏=终端专属区域,
+        {/* 区域标识(「页签行最左侧加终端图标」):下栏=终端专属区域,
             图标只标区不交互(与会话页签列图标同亮度口径) */}
         <span className="terminal-dock-mark" aria-hidden="true">
           <SquareTerminal size={14} strokeWidth={1.75} />

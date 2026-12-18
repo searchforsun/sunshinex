@@ -78,9 +78,9 @@ function cwdOf(prompt: string): string {
 test('T5-1 frontmatter 声明 → 建树执行、干净树自动删且零 note 行', () =>
   withIso((tmp) => {
     const repo = makeRepo();
-    fs.mkdirSync(path.join(repo, 'agents', 'isow'), { recursive: true });
+    fs.mkdirSync(path.join(repo, '.sunshinex', 'agents', 'isow'), { recursive: true });
     fs.writeFileSync(
-      path.join(repo, 'agents', 'isow', 'agent.md'),
+      path.join(repo, '.sunshinex', 'agents', 'isow', 'agent.md'),
       '---\nname: Iso Worker\ndescription: isolation probe agent\nisolation: worktree\n---\nDo isolated work.',
     );
     const prompts: string[] = [];
@@ -112,8 +112,8 @@ test('T5-1 frontmatter 声明 → 建树执行、干净树自动删且零 note �
 test('T5-2 入参通道：普通 agent + spawn 入参 isolation=worktree 同样派生专属树', () =>
   withIso((tmp) => {
     const repo = makeRepo();
-    fs.mkdirSync(path.join(repo, 'agents', 'plain'), { recursive: true });
-    fs.writeFileSync(path.join(repo, 'agents', 'plain', 'agent.md'), '---\nname: Plain\ndescription: no isolation declared\n---\nJust work.');
+    fs.mkdirSync(path.join(repo, '.sunshinex', 'agents', 'plain'), { recursive: true });
+    fs.writeFileSync(path.join(repo, '.sunshinex', 'agents', 'plain', 'agent.md'), '---\nname: Plain\ndescription: no isolation declared\n---\nJust work.');
     const prompts: string[] = [];
     const model: ModelAdapter = {
       provider: 'capture',
@@ -207,7 +207,7 @@ test('T5-5a 缺项目根 → 同静默兜底：正常执行、零链行', async 
     agents.registerBuiltins();
     const runner = new SubagentRunner({ registry, safety, context, model: new ScriptedAdapter(['{"done":true,"reply":"rootless ok"}']) }, agents);
     runner.attachParent(() => ({ maxSteps: 10, tokenCap: 50_000 }));
-    const r = await runner.runSubagent({ prompt: 'rootless probe', isolation: 'worktree' });
+    const r = await runner.runSubagent({ prompt: 'rootless probe', label: 'rootless probe', isolation: 'worktree' });
     assert.ok(r.ok, `缺根静默兜底应成功执行：${r.ok ? '' : r.error.message}`);
     assert.equal(context.chainView().some((s) => s.observation.includes('isolation')), false, '零链行');
   }));
@@ -282,8 +282,8 @@ test('T5-7 回归锚：未声明 isolation 的 spawn 行为零变化', () =>
         return JSON.stringify({ done: true, reply: 'parent done' });
       }),
     };
-    fs.mkdirSync(path.join(repo, 'agents', 'plain'), { recursive: true });
-    fs.writeFileSync(path.join(repo, 'agents', 'plain', 'agent.md'), '---\nname: Plain\ndescription: no isolation\n---\nwork.');
+    fs.mkdirSync(path.join(repo, '.sunshinex', 'agents', 'plain'), { recursive: true });
+    fs.writeFileSync(path.join(repo, '.sunshinex', 'agents', 'plain', 'agent.md'), '---\nname: Plain\ndescription: no isolation\n---\nwork.');
     const h = new Harness({ root: repo, mode: 'full-access', model, learnSkills: false });
     return h.reactor.run({ goal: 'g' }, { maxSteps: 6 }).then((r) => {
       assert.equal(r.done, true);

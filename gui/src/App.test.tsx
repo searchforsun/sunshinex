@@ -730,6 +730,8 @@ describe('路由骨架:welcome | chat(Chat 页挂载)', () => {
     await waitFor(() => expect((screen.getByLabelText('message input') as HTMLInputElement).disabled).toBe(false));
     type('s1 目标');
     pressEnter();
+    // 普通提交：回执后落本地回显（compacting 回执路径由 daemon user 帧落气泡）——先等气泡再投运行帧
+    await waitFor(() => expect(screen.getAllByText('s1 目标')[0]).toBeDefined());
     fire(conn, ev('model-start'));
     fire(conn, ev('token', 's1 流内容'));
     expect(conn.sessionSubmitCalls).toEqual([['s1', 's1 目标']]);
@@ -752,7 +754,7 @@ describe('路由骨架:welcome | chat(Chat 页挂载)', () => {
       ['s1', 's1 目标'],
       ['s2', 's2 目标'],
     ]);
-    expect(screen.getAllByText('s2 目标')[0]).toBeDefined();
+    expect(await screen.findAllByText('s2 目标')).not.toHaveLength(0);
     unmount();
   });
 });
@@ -926,7 +928,8 @@ describe('对话流渲染:会话播种基线 + 事件续推(md/gfm)', () => {
     const { conn } = await enterChat();
     openConn(conn);
     type('stable');
-    pressEnter(); // user 条 → 1 次 md 渲染
+    pressEnter(); // user 条 → 1 次 md 渲染（提交回执后落本地回显）
+    await screen.findAllByText('stable');
     fire(conn, ev('model-start'));
     fire(conn, ev('token', 'a')); // 流式条开条 → 尾块 markdown 实时渲染(+1)
     const before = md.renders;
@@ -1060,7 +1063,7 @@ describe('底部输入区:Enter 分流与 Stop(会话维 :id)', () => {
     pressEnter();
     expect(conn.sessionSubmitCalls).toEqual([['s1', 'do the thing']]);
     expect(conn.sessionSteerCalls).toEqual([]);
-    expect(screen.getAllByText('do the thing')[0]).toBeDefined(); // `> do the thing` → blockquote 正文(标题回落同文——scope 到气泡)
+    expect((await screen.findAllByText('do the thing'))[0]).toBeDefined(); // `> do the thing` → blockquote 正文(标题回落同文——scope 到气泡)
     expect((screen.getByLabelText('message input') as HTMLInputElement).value).toBe('');
   });
 
@@ -2174,8 +2177,8 @@ describe('热切换 keep-alive 座位(2026-11-18 实测轮:驻留座曾被重挂
     await waitFor(() => expect((screen.getByLabelText('message input') as HTMLTextAreaElement).disabled).toBe(false));
     type('s1 目标');
     pressEnter();
+    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
     const node = document.querySelector('.entry-user')!;
-    expect(node).not.toBeNull();
     conn.nextSessionId = 's2';
     const row2 = [...document.querySelectorAll('[data-session-row]')].find((el) => (el.textContent ?? '').includes('工作乙')) as HTMLElement | undefined;
     expect(row2).toBeDefined();

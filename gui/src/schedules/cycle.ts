@@ -1,6 +1,6 @@
 import type { ScheduleRecurrence } from '../connection-types';
 
-/** 周期口径（2026-12-07 用户裁定「周期：分钟/小时/天/周/月，每隔 N；分钟不带秒，小时带分钟，
+/** 周期口径（「周期：分钟/小时/天/周/月，每隔 N；分钟不带秒，小时带分钟，
  *  天带时分，周带 1234567+时分，月带 1-31 几号+时分」）：unit 五档 + 每档自己的时间面；
  *  custom=编辑既有非五档（年/多倍 day 等）任务时保留原 recurrence 不动。所有时刻取本地墙钟。 */
 export type ScheduleCadence = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'custom';
@@ -101,7 +101,7 @@ export function whenOf(src?: { recurrence: ScheduleRecurrence; startAt: number }
   return { cadence: 'custom', ...base };
 }
 
-/** 调度值 → 存储 recurrence + 锚（2026-12-07 五档+每隔 N 口径）：
+/** 调度值 → 存储 recurrence + 锚（五档+每隔 N 口径）：
  *  - minute：{unit:'minute',every}，锚=当前分钟整（秒清零——分钟档不带秒）；
  *  - hour：{unit:'hour',every,at:第M分钟}，锚=当前小时+选中分钟；
  *  - day/week/month：{unit,every,at}（week 另带 weekdays，month 另带 dayOfMonth），锚=now。

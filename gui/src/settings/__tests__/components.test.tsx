@@ -1,17 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, ScopeSelect, SearchBar, defaultScopeOptions, scopeTargetLabel } from '../components';
+import { EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, ScopeSelect, SearchBar } from '../components';
 import { ModalField } from '../../components/modal-shell';
-import type { ScopeOption } from '../components';
 import { Select } from '../../components/controls';
 import { useConfigChanged } from '../../use-config-changed';
 import type { ConfigChangedInfo, ConfigChangedSource } from '../../use-config-changed';
 import type { SourceBadgeProps } from '../SourceBadge';
 
 /**
- * Task 21 设置共享组件 kit 桩测:ScopeSelect 目标选择器(2026-10-29 用户裁定:两选项形态
- * 退役——选项列表形态,选项渲染/当值回显/上抛 value=root 字符串,''=全局;defaultScopeOptions
- * 缺省面+scopeTargetLabel basename 双分隔容错)、SearchBar 200ms 防抖、ResourceCard 开关与
+ * Task 21 设置共享组件 kit 桩测:ScopeSelect 目标选择器(v2 2026-12-16 用户裁定:工作区项目
+ * 下拉复用——当值回显/上抛 value=root 字符串,''=全局;触发条带选中目标前缀图标)、
+ * SearchBar 200ms 防抖、ResourceCard 开关与
  * actions/折叠详情渲染、EditorModal 开合与提交(2026-10-29 弹窗替换抽屉:Cancel/×/遮罩/Esc=关,
  * Save=提交,焦点落对话框)、EmptyState/ErrorBanner、useConfigChanged 帧后按 resource 合并
  * 200ms 递增(connection 桩注入帧)。测试基准语言钉 en(test-setup G14.104),断言单语 en。
@@ -54,38 +53,40 @@ function TickProbe({ conn }: { readonly conn: ConfigChangedSource }): JSX.Elemen
   );
 }
 
-describe('ScopeSelect(目标选择器形态)', () => {
-  const options: ScopeOption[] = [
-    { value: '', label: 'Global' },
-    { value: '/w/sunshinex', label: 'sunshinex' },
-    { value: '/w/project1', label: 'project1' },
+describe('ScopeSelect v2(工作区项目下拉复用,2026-12-16 用户裁定)', () => {
+  /** 行直注(initialRows):跳过异步拉取,测试零竞态;⋯ 编辑族缺席=降级无菜单 */
+  const ROWS = [
+    { slug: 'sunshinex', root: '/w/sunshinex', sessionCount: 0 },
+    { slug: 'project1', root: '/w/project1', sessionCount: 0 },
   ];
 
-  it('选项列表渲染:弹层按 options 展开,当值(项目 root 字符串)回显,选中上抛 value', () => {
+  it('弹层展开:顶部「全局」合成行(Globe)+工作区行(initialRows 直注);选中上抛 root;触发条带前缀图标', () => {
     const calls: string[] = [];
-    render(<ScopeSelect value="/w/sunshinex" options={options} onChange={(v) => calls.push(v)} />);
+    render(<ScopeSelect root="/w/sunshinex" onChange={(v) => calls.push(v)} initialRows={ROWS} />);
     const trigger = screen.getByRole('button', { name: 'Settings scope' }) as HTMLButtonElement;
-    expect(trigger.textContent).toContain('sunshinex'); // 当值=项目 root 对应项回显
-    expect(trigger.disabled).toBe(false);
+    expect(trigger.textContent).toContain('sunshinex'); // 当值=项目名回显(projectRowLabel 单点)
+    expect(trigger.querySelector('svg')).not.toBeNull(); // 2026-12-16 裁定:选中条前缀图标(项目行=行图标单点)
     fireEvent.click(trigger);
-    expect(screen.getByRole('option', { name: 'Global' })).toBeDefined(); // 全局恒在
-    expect(screen.getByRole('option', { name: 'project1' })).toBeDefined(); // 注册项目逐项
-    fireEvent.click(screen.getByRole('option', { name: 'Global' }));
+    expect(screen.getByRole('menuitem', { name: 'Global' })).toBeDefined(); // 全局合成行恒在(topPicks)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Global' }));
     expect(calls).toEqual(['']); // '' = 全局
+    expect(trigger.querySelector('svg')).not.toBeNull(); // 图标恒在座(受控 root 本测不随上抛变更,换发由真实宿主承载)
     fireEvent.click(trigger); // 重开弹层
-    fireEvent.click(screen.getByRole('option', { name: 'project1' }));
-    expect(calls).toEqual(['', '/w/project1']); // 项目=root 字符串上抛(壳 setState 换发)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'sunshinex' }));
+    expect(calls).toEqual(['', '/w/sunshinex']); // 项目=root 字符串上抛(壳 setState 换发)
   });
 
-  it("value='' 全局回显;defaultScopeOptions(root)=全局+当前 root basename;scopeTargetLabel 双分隔容错", () => {
-    render(<ScopeSelect value="" options={defaultScopeOptions('/w/sunshinex')} onChange={() => {}} />);
+  it("value='' 全局回显;allowAllProjects=「全部项目」合成行在座", () => {
+    const calls: string[] = [];
+    render(<ScopeSelect root="" onChange={(v) => calls.push(v)} initialRows={ROWS} allowAllProjects />);
     const trigger = screen.getByRole('button', { name: 'Settings scope' });
     expect(trigger.textContent).toContain('Global'); // 全局当值照显
+    expect(trigger.querySelector('svg')).not.toBeNull(); // 全局=Globe 前缀图标
     fireEvent.click(trigger);
-    expect(screen.getByRole('option', { name: 'Global' })).toBeDefined();
-    expect(screen.getByRole('option', { name: 'sunshinex' })).toBeDefined(); // basename 标签
-    expect(scopeTargetLabel('D:\\repos\\demo')).toBe('demo'); // win32 反斜杠容错
-    expect(scopeTargetLabel('/w/root-a/')).toBe('root-a'); // unix 斜杠+尾分隔符
+    expect(screen.getByRole('menuitem', { name: 'All projects' })).toBeDefined(); // 全部项目合成行
+    expect(screen.getByRole('menuitem', { name: 'sunshinex' })).toBeDefined(); // basename 标签
+    fireEvent.click(screen.getByRole('menuitem', { name: 'All projects' }));
+    expect(calls).toEqual(['all']); // 全部项目上抛('all',跨项目语义由 pane 承载)
   });
 });
 
@@ -270,8 +271,8 @@ describe('ModalTabs', () => {
     expect(configTab.className).not.toContain('active');
   });
 
-  it('ScopeSelect 定宽(2026-10-29 用户裁定):包裹层挂 sx-dd-fixed(150px 定宽,超长项目名 ellipsis 由 .sx-dd-value 既有规则承接)', () => {
-    render(<ScopeSelect value="" options={[{ value: '', label: 'Global' }]} onChange={() => {}} />);
+  it('ScopeSelect 定宽(2026-10-29 用户裁定;2026-12-16 v2 加宽——sx-dd-fixed 定宽由 CSS 段加宽承接,超长项目名 ellipsis 由 .sx-dd-value 既有规则承接)', () => {
+    render(<ScopeSelect root="" onChange={() => {}} initialRows={[]} />);
     const wrap = screen.getByRole('button', { name: 'Settings scope' }).closest('.sx-dd');
     expect(wrap!.className).toContain('sx-dd-fixed');
   });

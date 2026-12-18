@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import type { QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
 
 /**
- * 飞书智能体应用「快速创建」扫码件（2026-11-29 用户裁定「可以选择快速创建/自主创建,默认快速
+ * 飞书智能体应用「快速创建」扫码件（「可以选择快速创建/自主创建,默认快速
  * 创建;通过后直接使用」）:应用注册 Device Flow 的 GUI 面——
  *   begin(取 device_code/user_code/验证页链接) → 二维码渲染(白底卡,C 端观感) → 每 interval 秒
  *   经 daemon 无状态中继 poll → success 即把协议回传的 App ID/Secret 上抛宿主(自动落库+试连,
@@ -31,7 +31,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
   const [beginError, setBeginError] = useState('');
   /** 上抛一次门:success 状态下重渲染不重复回调 */
   const deliveredRef = useRef(false);
-  /** 已有二维码旗:刷新时不回落 loading(2026-11-29 用户裁定「刷新时会闪动,应该原地刷新」)——
+  /** 已有二维码旗:刷新时不回落 loading(「刷新时会闪动,应该原地刷新」)——
    *  旧码原地保留,新 begin 返回即原地换 d,零卸载零闪动 */
   const hasQrRef = useRef(false);
   useEffect(() => {
@@ -98,7 +98,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
         <p className="sx-provider-hint">{t('Quick create is unavailable on this connection — use manual setup.', '当前连接不支持扫码创建，请使用「自主创建」。')}</p>
       ) : (
         <>
-          {/* 卡片槽(2026-11-29 用户裁定「loading 图标显示在卡片里面」):白卡常驻占位,载入=卡内
+          {/* 卡片槽(「loading 图标显示在卡片里面」):白卡常驻占位,载入=卡内
               转圈环(白底配色,见 css),就绪=同卡内环→码原地替换——卡永不重挂,零抖动零闪动 */}
           <div className="sx-qc-card" aria-label={status === 'loading' ? t('Generating QR code…', '正在生成二维码…') : t('Feishu QR code', '飞书二维码')}>
             {status === 'loading' ? (
@@ -112,7 +112,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
               )
             )}
           </div>
-          {/* 提示+刷新钮恒渲染(2026-11-29 用户裁定「下面的也要占位,避免上下抖动」):所有状态同一
+          {/* 提示+刷新钮恒渲染(「下面的也要占位,避免上下抖动」):所有状态同一
               三行结构;异常态在提示与按钮之间插一行状态文本(按钮文案换「重试」) */}
           <p className="sx-qc-step main">{t('Open Feishu and scan this code', '打开飞书，扫一扫')}</p>
           {status === 'success' && (

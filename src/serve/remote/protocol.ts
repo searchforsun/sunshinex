@@ -3,7 +3,7 @@
 export const SIGNAL_NUMBERS: Record<string, number> = { SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGTERM: 15 };
 
 /**
- * sunx-remote 帧协议编解码单点(spec 2026-11-24 远程工作区 SSH §6):daemon 与远程 server 之间
+ * sunx-remote 帧协议编解码单点(远程工作区 SSH 规格 §6):daemon 与远程 server 之间
  * 跑在 SSH exec 通道 stdio 上的 JSON-lines 协议(stdout = 帧流,\n 分界;stderr 是日志不入协议)。
  * 连接池(task-3)与远程 server 入口(task-4)双向共享本模块,故必须零依赖——不 import 任何
  * 模块(Buffer 为 Node 全局),task-4 的 server.cjs 单文件也能逐字抄走同一套编解码。
@@ -13,7 +13,7 @@ export const SIGNAL_NUMBERS: Record<string, number> = { SIGHUP: 1, SIGINT: 2, SI
  * - 「单帧 1MB 上限即整体 fail」:超限行抛 Error 后连接不可续,调用方(池/server)收到异常必须
  *   拆链重来,不得跳帧续跑——跳帧会让后续帧对不上号,比断链更危险。
  * - 未分界缓冲也按上限抛(不等 \n):防恶意/失控对端发无界行撑爆内存;分界完整帧超限同样抛。
- * - 吐帧时机(2026-11-24 控制器裁定:行刷新语义;计划简报锚「分界后仍欠 → []」系计划文本错误):
+ * - 吐帧时机(行刷新语义):
  *   缓冲内见行界 \n 即刻吐出该帧,不等块尾恰落在行界——SSH 流分块任意,块中完整帧若滞留,
  *   会与对端请求-响应互等死锁;粘包块一次吐多帧,残余未分界半包照旧滞留(半包不吐)。
  * - 解码不校验帧形状(不验 kind/必填字段):校验是消费方(分发器)的职责,编解码只负责

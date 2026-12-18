@@ -34,17 +34,17 @@ export type ChatMessage =
   | { role: 'assistant'; content: string | null; toolCalls?: ToolCallSpec[]; reasoning?: string }
   | { role: 'tool'; content: string; toolCallId: string };
 
-/** 跨 Sunx 来源归属（2026-11-26 用户裁定「send_sunx_messages 前缀加上 fromSunx」）：
+/** 跨 Sunx 来源归属（send_sunx_messages 前缀携带）：
  *  id=发送方 journalId（GUI 归因行点击跳转的寻址键），name=发送方实例名（显示面）。
  *  随 user 事件 payload 进内核条目 → seg 行 → 快照/replay 全链原样贯通；旧档无此字段=普通用户条。
- *  kind（2026-11-26 群组规格）：'sunx'=真实实例；'group'=群主虚拟身份（id=群 id，GUI 点击开群聊页）。
+ *  kind（群组规格）：'sunx'=真实实例；'group'=群主虚拟身份（id=群 id，GUI 点击开群聊页）。
  *  缺席=旧档，按 'sunx' 处理。 */
 export type SunxPeerKind = 'sunx' | 'group';
 export interface SunxPeerRef {
   id: string;
   name: string;
-  /** 发送方发送时刻的在飞轮次锚（kernel run 条目 seq；2026-11-26 用户裁定「点击气泡上蓝色 sunx
-   *  名字定位到对应发送气泡的轮次中」）——接收方点击归因行时打开发送方会话并滚到该轮；缺席=只能
+  /** 发送方发送时刻的在飞轮次锚（kernel run 条目 seq；点击气泡上蓝色 sunx
+   *  名字定位到对应发送气泡的轮次中）——接收方点击归因行时打开发送方会话并滚到该轮；缺席=只能
    *  打开会话（发送方已空闲/旧档） */
   runSeq?: number;
   /** 来源类型（群组规格）：'group'=群主虚拟身份；缺席/'sunx'=真实实例 */
@@ -107,7 +107,7 @@ export interface SkillManifest {
   sourceRoot?: string;
 }
 
-/** 智能体团队清单（teams/{id}/team.md 解析结果；spec 2026-11-04 §1.3）：成员按 id 引用 agents 注册表，
+/** 智能体团队清单（teams/{id}/team.md 解析结果）：成员按 id 引用 agents 注册表，
  *  missing=装载期解析失败的成员 id（fail-soft，UI 警示、卡片只列存活成员） */
 export interface TeamManifest {
   id: string;
@@ -125,7 +125,7 @@ export interface TeamManifest {
   missing: string[];
 }
 
-/** 项目上下文（SUNSHINE.md 解析结果） */
+/** 项目上下文（AGENTS.md 解析结果） */
 export interface ProjectContext {
   name: string;
   rules: string[];
@@ -258,7 +258,7 @@ export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | '
 /** 输出样式分叉（交互面级 run 常量，进稳定段）：terminal=TUI 文字面（围栏带语言标签、图示走 ASCII）；缺省=仅 Markdown 通用约定 */
 export type OutputStyle = 'terminal';
 
-/** 会话形态（2026-11-14 sunx 编排者设计：profile 化会话按 kind 装配分叉）——'sunx'=编排会话
+/** 会话形态（profile 化会话按 kind 装配分叉）——'sunx'=编排会话
  *  （章程提示词 + 分派工具白名单面），'standard'=既有普通会话；缺席=standard（可选性即兼容故事，
  *  普通会话恒不落键不落档） */
 export type SessionKind = 'standard' | 'sunx';
@@ -273,7 +273,7 @@ export interface TodoItem {
 }
 
 /** 工具类别（阶段四扩容：network=webfetch 等网络工具，external=MCP 服务器工具，subagent=spawn 子智能体派生；
- *  plan=exit_plan 交稿（2026-11-03 交稿协议：批次面串行独占 + 子面剔除） */
+ *  plan=exit_plan 交稿（交稿协议：批次面串行独占 + 子面剔除） */
 export type ToolCategory = 'read' | 'write' | 'bash' | 'network' | 'external' | 'subagent' | 'ask' | 'worktree' | 'todo' | 'task' | 'plan';
 
 /** AskQuestion 问询请求（ask_question 工具入参钳制后的装配面；customIndex=「Other…」末项下标，allowCustom 时存在） */
@@ -286,7 +286,7 @@ export interface AskUserRequest {
   customIndex?: number;
   /** 筛选卡标记（规格 D6，仅 TUI 渲染面消费）：调用方按 items.length > 8 设置；CLI stdin 编号回落与 headless 桩忽略降级 */
   filterable?: boolean;
-  /** 子智能体路由归因（2026-11-14 用户裁定「子智能体支持 ask_question,路由到主对话」）：fork 子面
+  /** 子智能体路由归因（子智能体 ask_question 路由到主对话）：fork 子面
    *  ask_question 经父 ask 接缝直通主对话挂起卡——askedBy=发起方标签(+板任务 id),GUI 卡头超链接
    *  跳子智能体转录;主链直问无此字段 */
   askedBy?: { label: string; taskId?: string };
@@ -306,14 +306,14 @@ export type AskUserSeam = (req: AskUserRequest) => Promise<AskUserAnswer>;
 export interface SubagentSpawnInput {
   agent_id?: string;
   prompt?: string;
-  /** 时间线卡片短标题（缺省 agent_id ?? 'subagent'） */
-  label?: string;
+  /** 时间线卡片短标题（必传：无名称分派即 INVALID_ARG，不做回退兜底） */
+  label: string;
   /** 隔离声明（规格 2026-09-23-subagent-worktree-isolation D2）：'worktree' = fork 前程序建专属树并在树内执行，收口随树生命周期；
    * 入参优先于 agent.md frontmatter；工作区非 git 仓时静默降级为主工作区执行（D3） */
   isolation?: 'worktree';
   /** 预留语义位：v1 传 true 报 NOT_SUPPORTED（后台两段式后批开通） */
   background?: boolean;
-  /** 追加消息目标（2026-11-22 用户裁定「spawn 追加消息」）：会话内已终态子智能体的 label 或后台任务 id。
+  /** 追加消息目标（spawn 追加消息）：会话内已终态子智能体的 label 或后台任务 id。
    * 在场 = 不 fork 新实例——新任务行尾追到该执行体的累计步（RunResult.steps 含种子行）作种子续跑，
    * 复用其上下文；在飞/未知名 fail-fast（不静默降级为新建） */
   resume?: string;
@@ -353,7 +353,7 @@ type SessionEventType =
   | 'bg-task'
   // 记忆/学习技能清单变点(memory_write·沉淀管线落盘;GUI 对应页签主动重拉)
   | 'catalog-changed'
-  // journal 铸造推送(2026-11-07 用户裁定「主动推送是基本能力」):首条实质事件建档即广播
+  // journal 铸造推送(主动推送是基本能力):首条实质事件建档即广播
   // journalId(payload.journalId)——欢迎页升级链 GUI 即刻回填稳定身份,免对账轮询窗口
   | 'journal-minted';
 
@@ -397,7 +397,7 @@ export interface ChangeFile {
   newLines?: number;
 }
 
-/** 轮次 checkpoint 文件行（2026-11-10 用户裁定「每轮精确看到自己的改动、能撤销」）：hash 寻址
+/** 轮次 checkpoint 文件行（每轮精确看到自己的改动、能撤销）：hash 寻址
  *  <dataDir>/sessions/_blobs/<sha256>（write-snapshot 同库）；before=本轮首个 write/edit 前像
  *  （缺场=非快照族改动如 bash——不支持本轮撤销）；after=轮末磁盘后像（撤销 staleness 闸门比对基准） */
 export interface TurnFileChange {
@@ -416,7 +416,7 @@ export interface TurnFileChange {
 /** 产物来源：write/edit=工具面写盘声明；bash=收尾差集/mtime 网兜底；tool=模型 report_artifacts 显式声明 */
 export type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';
 
-/** 产物 kind 三类判别联合（2026-11-14 kind 化改宗,用户裁定「文件锚定狭隘」——网址/启动命令/入口
+/** 产物 kind 三类判别联合（文件锚定狭隘——网址/启动命令/入口
  *  类产物非文件可表达）：file=项目内文件(自动三网只产此类且限白名单;声明面不限白名单);
  *  url=网址(在线服务/部署页);command=启动/复现命令。title/desc 仅声明面携带(模型给的
  *  人话名与说明,卡面第一/二行优先展示) */
@@ -432,7 +432,7 @@ export function artifactKey(a: Artifact): string {
   return `c:${a.command.trim()}`;
 }
 
-/** 交付物扩展名白名单（2026-11-12 spec §3.2 非代码口径，用户裁定）：内核声明钩与 bash 兜底
+/** 交付物扩展名白名单（非代码口径）：内核声明钩与 bash 兜底
  *  共用单点；GUI 侧类目标签副本在 gui/src/artifacts.ts */
 const ARTIFACT_EXTS: ReadonlySet<string> = new Set([
   'md', 'txt', 'pdf', 'rst',
@@ -458,7 +458,7 @@ export interface ApprovalRequest {
   kind: ApprovalKind;
   subject: string;
   reason?: string;
-  /** 执行机器身份（2026-12-09 远程会话本机访问）：'local'=显式落宿主机执行（远程会话 exec
+  /** 执行机器身份（远程会话本机访问）：'local'=显式落宿主机执行（远程会话 exec
    *  `host:'local'` 时盖章）——审批卡据此显「本机执行」徽标、会话放行键随 host 分离；缺席=会话
    *  缺省后端（本地形态或远程缺省臂），不盖章 */
   host?: string;
@@ -477,7 +477,7 @@ export interface KbHit {
 }
 
 /** MCP 服务器装配配置（项目级 .sunshinex/mcp.json 与全局 ~/.sunshinex/mcp.json 的 `mcpServers` 键解析产物，项目级 id 撞名遮蔽全局）。transport 缺省 = stdio；url 仅远程传输（http/sse）使用，command/args 仅 stdio 使用。
- *  2026-10-26 用户实测第三种主流形态：`{ url, headers, enabled }`（gitnexus 风格）——headers 随 http/sse
+ *  第三种主流实测形态：`{ url, headers, enabled }`（gitnexus 风格）——headers 随 http/sse
  *  请求透传（Bearer 鉴权面）、enabled=false 整机停用（装配与 guard 名单同跳过）、无 scheme url 容错补 http:// */
 export interface McpServerConfig {
   name: string;
@@ -515,13 +515,22 @@ export interface ExecResult {
   timedOut: boolean;
   /** 超时转后台（后台任务线规格 D5）：timedOut=true 时携带仍存活的子进程，调用方登记后台任务并接管输出流 */
   child?: import('child_process').ChildProcess;
-  /** 远程形态进程句柄（2026-12-04 Task 5 裁定）：SshBackend 无本机 child——超时转后台时以通道
+  /** 远程形态进程句柄：SshBackend 无本机 child——超时转后台时以通道
    *  execId 承载存活远程进程（与 child 互斥单出），后台任务线经 SshBackend.waitBackground(execId)
    *  收口输出流与退出码、收割经通道 execKill */
   execId?: string;
+  /** 转后台触发源（timedOut=true 携带 child/execId 时）:insert=插入发送让路,timeout=前台窗口到点(缺省=timeout,旧形态) */
+  backgroundedBy?: 'timeout' | 'insert';
   /** 工具结果随行图片（dataURL，MCP image content/截屏回流）：链行 images 通道的数据源；
    *  生产者负责视觉规范编码（≤1568 边/JPEG q0.85），harness 层零转码 */
   images?: string[];
+}
+
+/** 插入发送（front steer）让路面:会话层在置首插入时通知,工具执行期消费——pending=有待注入的置首条目,
+ *  subscribe=新插入请求回调（返回退订）。Reactor 仅 session 作用域下传工具面（fork 子代不透传） */
+export interface PromoteGate {
+  pending(): boolean;
+  subscribe(listener: () => void): () => void;
 }
 
 /** exec 透传选项（后台任务线 T2）：timeoutToBackground=true 时超时不杀进程，把存活子进程经 ExecResult.child 交回调用方 */
@@ -529,12 +538,14 @@ export interface ExecOpts {
   cwd?: string;
   timeoutMs?: number;
   timeoutToBackground?: boolean;
+  /** 插入转后台让路面（可选）:在途/新起前台 exec 在 pending 成真时提前转后台（不杀进程） */
+  promote?: PromoteGate;
   /** Landlock launcher 前缀（spec 5.4）：由安全链组装、ProcessSandbox 消费；缺省无围栏 */
   wrap?: { file: string; args: string[] };
 }
 
 /** Tool 执行后端：命令与文件 IO 的统一执行面（process/SshBackend 现行）
- *  2026-12-05 远程工作区 spec 裁定：文件三面（readFile/writeFile/listFiles）异步化——SFTP 天生异步，
+ *  文件三面（readFile/writeFile/listFiles）异步化——SFTP 天生异步，
  *  同步签名装不下远程通道往返，远程形态由 SshBackend 以 SFTP 承载（本地 ProcessSandbox 包 async，行为零变化） */
 export interface ToolBackend {
   /** 后端标识，如 process / docker / ssh */
@@ -547,7 +558,7 @@ export interface ToolBackend {
   killBackground?(pid: number): void;
   /** 读文件（异步化裁定见接口头注）：utf8 串；缺档/权限按实现抛原始错误（SshBackend 归一缺档
    *  为 code:'ENOENT'，Task 8——builtin edit 的缺档引导文案特判依赖 err.code，远程通道原始错误
-   *  无 code 会漏判）。可选成员（2026-12-04 Task 6 随 sandbox:ToolBackend 拓宽上收）——假件/后续后端可缺席 */
+   *  无 code 会漏判）。可选成员（随 sandbox:ToolBackend 拓宽上收）——假件/后续后端可缺席 */
   readFile(absPath: string): Promise<string>;
   /** 二进制整量读（Task 8 可选面,图片直读承载,报告裁定同记）：readFile 的 utf8 串装不下二进制
    *  （有损替换字符),builtin read 图片分支原为本地 fs Buffer 直读——远程通道化由此面承载
@@ -559,11 +570,11 @@ export interface ToolBackend {
   /** 递归枚举（相对路径串数组，node_modules/.git/dist 跳过，glob 分段语义） */
   listFiles(root: string, pattern: string): Promise<string[]>;
   /** 当前 run 的中止信号装配（运行中断面，两实现 ProcessSandbox/SshBackend 同语义）：submit 装入、
-   *  轮收束/重置清空。可选成员（2026-12-04 Task 6 随 sandbox:ToolBackend 拓宽上收）——假件/后续后端可缺席 */
+   *  轮收束/重置清空。可选成员（随 sandbox:ToolBackend 拓宽上收）——假件/后续后端可缺席 */
   setRunSignal?(signal: AbortSignal | undefined): void;
   /** 在跑 run 信号外窥（前台阻塞型工具经工厂 getter 接入中断面；无 run 在途 undefined）。可选，缺席=无中断面 */
   readonly currentRunSignal?: AbortSignal | undefined;
-  /** 远程后台收口透传（2026-12-04 Task 5/6 裁定）：超时转后台的 ExecResult.execId 承载存活远程进程——
+  /** 远程后台收口透传：超时转后台的 ExecResult.execId 承载存活远程进程——
    *  后台账本经它继续等退出与流（SshBackend 实现=channel.execWait 直通）；缺席=后端无远程后台面 */
   waitBackground?(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }>;
   /** 远程后台收割（Task 6 接线）：按通道 execKill 杀远程进程树（task_stop 承接）；缺席=无远程后台面 */
@@ -626,6 +637,8 @@ export interface RuntimeSafetyGate {
   /** 前台 exec 执行面转发（D19-a）：判界+landlock 包装在链内 run 单点——隔离子链（withRoot 克隆）的
    *  写围栏随执行期链锚专属树，不再锚闭包装配链（其可写根恒主根）；缺省回落调用方闭包链（旧行为） */
   run?(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>>;
+  /** 插入转后台让路面（Reactor session 作用域下传；spawn/task_wait 经此感知 front 插入并让路） */
+  promote?: PromoteGate;
 }
 
 /** 工具执行器签名（经安全链执行；第二参为执行期安全缝，registry 注入） */
@@ -653,7 +666,7 @@ export type ChainAction =
   | 'node' /* graph/子智能体节点结论行（graph nodes/subagent） */
   | 'memory' /* 记忆注入行（subagent fork 前缀） */
   | 'role' /* 角色框定行（subagent fork 前缀） */
-  | 'env'; /* 环境事实行（2026-11-23 路线一：worktree 翻转/回退对齐/压缩重建——当前工作目录权威行,尾追 supersedes,局部压缩折后由 ensure 重建） */
+  | 'env'; /* 环境事实行（worktree 翻转/回退对齐/压缩重建——当前工作目录权威行,尾追 supersedes,局部压缩折后由 ensure 重建） */
 
 /** 跨 run 链式执行的步骤记录（与 Reactor StepRecord 同形；类型自包含，types 层不反向依赖 harness） */
 export interface HistoryStep {

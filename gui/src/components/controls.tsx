@@ -11,7 +11,7 @@ import { t } from '../i18n';
  *   check 标），键面 ↑↓ 移动/Enter 选中/Esc 收、外点收；disabled（env 覆盖行）禁触发。
  * - Combo：自由文本输入+动态建议面（模型 id 等开放值集——建议自 providers 动态来，自由
  *   键入恒合法）；过滤大小写不敏感包含序，点击建议即落值，Esc/外点收。
- * - SecretInput：密钥回显输入（2026-11-22 用户裁定「密钥可回显」）——password/明文显隐切换
+ * - SecretInput：密钥回显输入（「密钥可回显」）——password/明文显隐切换
  *   （Eye/EyeOff），值受控上层持。布局复用 sx-setting-path（输入+右缘钮，路径行同款）。
  * 两件皆纯受控（值与 onChange 全由上层持——表单引擎统一 values 表），弹层内滚
  * （max-height+overflow）不出设置主区滚动面。
@@ -20,12 +20,12 @@ import { t } from '../i18n';
 export interface SelectOption {
   readonly v: string;
   readonly l: string;
-  /** 行级平台/类别图标（2026-11-29 用户裁定「卡片和下拉选项选中都显示对应平台的图标」——
+  /** 行级平台/类别图标（「卡片和下拉选项选中都显示对应平台的图标」——
    *  通道平台选择消费;可选,缺席行零变化) */
   readonly icon?: LucideIcon;
 }
 
-/** 弹层翻转测量单点（Select/MultiSelect 共用,原两份逐字克隆收敛;2026-11-22 用户裁定
+/** 弹层翻转测量单点（Select/MultiSelect 共用,原两份逐字克隆收敛;
  *  「下拉显示不全就翻转显示到上面」）:按**最近的滚动容器**(弹窗体/设置主区)量上下空间——
  *  下放不下且上空间更大即翻转(.sx-dd-pop-up)。按打开瞬间的容器位置判定,不随滚动抖动;
  *  jsdom 无布局(全 0 rect)不触发,测试面零影响 */
@@ -76,7 +76,7 @@ export function Select(props: {
   readonly title?: string;
   readonly ariaLabel: string;
   readonly placeholder?: string;
-  /** 包裹层附加类(2026-10-29 用户裁定:工具栏作用域/项目下拉定宽——sx-dd-fixed 150px,
+  /** 包裹层附加类(工具栏作用域/项目下拉定宽——sx-dd-fixed 150px,
    *  超长项目名 ellipsis 截断;不随内容伸缩) */
   readonly className?: string;
   /** 禁用触发器与选项的全局 data-tip 气泡（短文本完整可见时无需冗余 hover 提示） */
@@ -89,7 +89,7 @@ export function Select(props: {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const popRef = useRef<HTMLUListElement | null>(null);
   const activeRef = useRef<HTMLButtonElement | null>(null);
-  /** 弹层翻转(2026-11-22 用户裁定「下拉显示不全就翻转显示到上面」):useDropUp 单点(Select/MultiSelect 共用) */
+  /** 弹层翻转(「下拉显示不全就翻转显示到上面」):useDropUp 单点(Select/MultiSelect 共用) */
   const dropUp = useDropUp(open, wrapRef, popRef);
 
   /** 外点收：mousedown 在包裹外即收（trigger 点击自身由 toggle 先行，不双触发） */
@@ -121,7 +121,7 @@ export function Select(props: {
   };
 
   const onTriggerKey = (e: React.KeyboardEvent): void => {
-    // Esc 收弹层（2026-11-20）：焦点在 trigger 时 list 的 onKeyDown 收不到，不能让 Esc 冒泡到
+    // Esc 收弹层：焦点在 trigger 时 list 的 onKeyDown 收不到，不能让 Esc 冒泡到
     // 页面级监听（定时任务配置页会误退回列表）
     if (e.key === 'Escape' && open) {
       e.stopPropagation();
@@ -174,7 +174,7 @@ export function Select(props: {
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onTriggerKey}
       >
-        {/* 当值平台图标(2026-11-29 用户裁定「选中显示对应平台的图标」;缺席行零变化) */}
+        {/* 当值平台图标(「选中显示对应平台的图标」;缺席行零变化) */}
         {CurrentIcon !== undefined && <CurrentIcon size={14} strokeWidth={1.75} aria-hidden="true" className="sx-dd-opt-icon" />}
         <span className={`sx-dd-value${current === undefined ? ' placeholder' : ''}`}>{current?.l ?? placeholder ?? ''}</span>
         <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
@@ -191,7 +191,7 @@ export function Select(props: {
                   aria-selected={o.v === value}
                   className={`sx-dd-opt${i === active ? ' active' : ''}`}
                   ref={o.v === value ? activeRef : undefined}
-                  data-tip={noTip ? undefined : o.l} /* 长项目名省略后 hover 显全名(2026-10-31 用户裁定);data-tip=
+                  data-tip={noTip ? undefined : o.l} /* 长项目名省略后 hover 显全名;data-tip=
                                     项目统一气泡面(全局单例层),title 原生提示与项目风格不合已退役 */
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(o.v)}
@@ -284,7 +284,7 @@ export function Combo(props: {
   );
 }
 
-/** SecretInput 密钥回显输入（2026-11-22 用户裁定「密钥可回显」）：password/明文显隐切换（眼睛钮）；
+/** SecretInput 密钥回显输入（「密钥可回显」）：password/明文显隐切换（眼睛钮）；
  *  值受控上层持——回显已存值由上层播种。布局复用路径行 sx-setting-path（输入+右缘钮） */
 export function SecretInput(props: {
   readonly value: string;
@@ -324,7 +324,7 @@ export function SecretInput(props: {
 }
 
 /**
- * MultiSelect 多选下拉（2026-11-22 用户裁定「聊天命令配置——一个下拉多选（每项的命令以及
+ * MultiSelect 多选下拉（「聊天命令配置——一个下拉多选（每项的命令以及
  * 说明）」）：Select 同构弹层克隆——trigger 显摘要（全选=「全部」/空=「不开启」/部分=已选名
  * 逗号连），弹层 checkbox 行（Check 图标勾选标），点击行即翻转勾选（弹层不收，连续多选）；
  * 外点收/Esc 收；翻转测量与 Select 同款（最近滚动容器上下空间,jsdom 零 rect 不触发）。纯受控。

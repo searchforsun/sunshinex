@@ -25,7 +25,7 @@ export class SecurityGuard {
     this.mcpSafety = map;
   }
 
-  /** 登记名单运行期对齐（2026-10-30 MCP 会话内热载）：mcp.json 变更经 harness mcpReady 同步重注册后
+  /** 登记名单运行期对齐（MCP 会话内热载）：mcp.json 变更经 harness mcpReady 同步重注册后
    *  调用——新 server 工具才放行、移除/停用 server 名单同步收口（防已卸载 server 的残留工具被放行）。
    *  整表替换语义（调用方传合并后全量名单），与构造期名单同源同形 */
   setMcpServers(names: string[]): void {
@@ -76,8 +76,8 @@ export class SecurityGuard {
       const cls = this.mcpSafetyClass(tool);
       if (cls === 'observe') return { allowed: true };
       if (cls === 'act') {
-        // 档位语义（2026-11-01 用户裁定）：act 类直执行工具 full-access 自动授权、acceptEdits 弹确认、
-        // read-only 拒绝——「恒问线」退役（此前 full-access 也要弹,实测打断全自动桌面/浏览器流）
+        // 档位语义：act 类直执行工具 full-access 自动授权、acceptEdits 弹确认、
+        // read-only 拒绝（full-access 弹卡会打断全自动桌面/浏览器流）
         if (this.mode === 'read-only') return { allowed: false, reason: 'COMMAND_DENIED: read-only mode denies plugin action tools' };
         if (this.mode === 'full-access') return { allowed: true };
         return { allowed: false, ask: true, reason: 'COMMAND_DENIED: plugin action tools require approval in acceptEdits mode' };
@@ -91,10 +91,10 @@ export class SecurityGuard {
     // todo_write（todo_write 规格 D4）：零 IO 副作用的进程内状态写，三档放行（对标 ask_question/spawn 先例）；
     // deny 规则与破坏性硬底线仍先行
     if (tool === 'todo_write') return { allowed: true };
-    // exit_plan（2026-11-04 泛化为通用提案工具）：guard 恒放行——审批面=计划卡本体（宿主弹卡,
+    // exit_plan（泛化提案工具）：guard 恒放行——审批面=计划卡本体（宿主弹卡,
     // 按钮集按当前档自适应）
     if (tool === 'exit_plan') return { allowed: true };
-    // create_scheduled_task（2026-11-20 用户裁定「在会话中创建」）：定时任务定义面=零直接 IO
+    // create_scheduled_task（会话中创建）：定时任务定义面=零直接 IO
     // （只落 schedules.json 配置）；任务执行权限由当前输入框 mode 继承（工具面无 root/effort/mode
     // 参数，只降不升）。三档放行——否则 read-only 被只读闸门拒、acceptEdits 挂审批卡，无法配置
     // 一条与输入框同档的任务。deny 规则与破坏性硬底线仍先行。
@@ -145,7 +145,7 @@ export class SecurityGuard {
   /** 放行登记键：Bash 归一为命令族（首 token basename，放行 npm run build 即放行本会话 npm 族），其余工具用 subject 原样（path/url）。
    *  空 subject 一律并入工具规范名（`<tool>:`）：键空间必须至少含工具身份——否则 `''` 成为跨工具族的公共键，
    *  一次 always（如无 path/url/query 入参的记忆写入或 MCP 工具）会连带放行本会话内所有「键同为空」的其它工具。
-   *  host 维度（2026-12-09 远程会话本机访问）：host:'local' 的审批键带前缀——「总是放行」不跨机器复用
+   *  host 维度（远程会话本机访问）：host:'local' 的审批键带前缀——「总是放行」不跨机器复用
    *  （同一命令族在远程主机放行过，不等于宿主机替跑也放行；机器身份是安全参数不是显示参数） */
   private allowKey(tool: string, subject: string, host?: string): string {
     const prefix = host !== undefined ? `${host}:` : '';
@@ -167,7 +167,7 @@ export class SecurityGuard {
   private override: PermissionMode | undefined;
   enterModeOverride(mode: PermissionMode): void { this.override = mode; }
   exitModeOverride(): void { this.override = undefined; }
-  /** override 活跃外窥（2026-11-03 轻量切档边界):规划轮 read-only 覆盖在座=true——真档 setBaseMode
+  /** override 活跃外窥（轻量切档边界):规划轮 read-only 覆盖在座=true——真档 setBaseMode
    *  活改在此窗口被遮蔽到 exitReadOnly,serve setMode 边界据此 busy 不放开 */
   get overrideActive(): boolean { return this.override !== undefined; }
 
@@ -228,7 +228,7 @@ export class SecurityGuard {
     this.sessionDirAllows.clear();
   }
 
-  /** 审批机器身份提取（2026-12-09 远程会话本机访问）：工具入参显式 `host:'local'` 时返回 'local'——
+  /** 审批机器身份提取（远程会话本机访问）：工具入参显式 `host:'local'` 时返回 'local'——
    *  审批卡徽标与会话放行键分离共用此单点；缺席=会话缺省后端不标记 */
   private approvalHost(input: unknown): string | undefined {
     if (typeof input === 'object' && input !== null && (input as { host?: unknown }).host === 'local') return 'local';

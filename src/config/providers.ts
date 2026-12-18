@@ -4,13 +4,13 @@
  *   （对标 settings 标量键「项目级覆盖全局级」，MANUAL 第二节）；两级都缺 = 无可切换模型。
  * - 单级形状非法 → 该级 warning 跳过、不致命（对标 permissions/mcp.json 非法条目跳过语义）；
  *   畸形 JSON 由 settings 装载链统一 fail-fast，此处按缺级处理。
- * - 密钥内联条目（2026-11-22 用户裁定推翻 D6「密钥与配置分离」）：providers 条目 apiKey 字段直接
+ * - 密钥内联条目（密钥与配置同档内联）：providers 条目 apiKey 字段直接
  *   承载、读面可回显；真实进程环境变量 SUNSHINEX_API_KEY 由适配器作最后兜底。
  */
 import { parseSettingsFile, loadProjectSettings, loadGlobalSettings } from './settings';
-import { EFFORT_ORDER, parseEffort } from '../model/effort';
-import { sanitizeRequestParams } from '../model/request-params';
-import type { RequestParams } from '../model/request-params';
+import { EFFORT_ORDER, parseEffort } from './effort';
+import { sanitizeRequestParams } from './request-params';
+import type { RequestParams } from './request-params';
 import type { ModelTier, ReasoningEffort } from '../types';
 
 /** 单个可选模型（源 × 模型展开条目）：id = `<name>/<model>`，是 /model 选择卡与 journal modelId 的稳定标识 */
@@ -18,6 +18,9 @@ export interface ModelChoice {
   id: string;
   provider: string;
   model: string;
+  /** 显示名称（模型弹窗字段）：仅展示用，缺省展示 model——模型切换菜单/输入框 pill
+   *  的显示名数据源（choices 随 /session/:id/model 与 /models 透出，调用方零二次解析） */
+  displayName?: string;
   baseUrl: string;
   /** 源级内联密钥（内联裁定,见本文件头注）：providers 条目 apiKey 字段，可回显；缺席=未配置 */
   apiKey?: string;
@@ -75,7 +78,7 @@ export interface ParsedProviderEntry {
   /** 源级内联密钥（内联裁定,见本文件头注）：条目 apiKey 字段直接承载、读面回显；
    *  非串/trim 超 2000 warning 跳字段不致命；空串=缺席 */
   apiKey?: string;
-  /** 源启停（2026-11-17 用户裁定「provider 加开关,默认开」）：absent/true=启用,false=停用——
+  /** 源启停（缺省开）：absent/true=启用,false=停用——
    *  停用源条目保留（设置页可见可拨回）但其 models 不进 choices（/model 选择卡不可见） */
   enabled?: boolean;
   contextWindow?: number;
@@ -104,11 +107,36 @@ interface ParsedProviders {
   warnings: string[];
 }
 
+/** 可选布尔字段（缺省=undefined;非布尔告警忽略——标注值坏不连坐本体,源级/模型级同纪律,H·轻观察字段链收束单点） */
+function optBool(v: unknown, warnMsg: string, warnings: string[]): boolean | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v === 'boolean') return v;
+  warnings.push(warnMsg);
+  return undefined;
+}
+
+/** 可选正数字段（有限正数;非法告警忽略——窗口/预算只是请求参数,跳过整个模型反而过罚） */
+function optPositive(v: unknown, warnMsg: string, warnings: string[]): number | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
+  warnings.push(warnMsg);
+  return undefined;
+}
+
+/** 可选 effort 枚举字段（parseEffort 单点;非法告警忽略） */
+function optEffort(v: unknown, warnMsg: string, warnings: string[]): ReasoningEffort | undefined {
+  if (v === undefined) return undefined;
+  const parsed = parseEffort(typeof v === 'string' ? v : undefined);
+  if (parsed !== undefined) return parsed;
+  warnings.push(warnMsg);
+  return undefined;
+}
+
 /**
  * 单级 providers 键解析（全量内点）：`[{ "name", "baseUrl", "contextWindow?", "reasoningEffort?", "supportsImages?", "models": [{ "model", "contextWindow?", "reasoningEffort?", "supportsImages?", "tier?" }] }]`
  * 一次遍历同产源级分组（ParsedProviderEntry 去 origin 的中间形——两级来源归因由 loadProvidersFull
  * 盖章，见 stampOrigin；文件结构镜像）与展平 choices（生效值），序同为
- * providers 数组序 × models 数组序。models 条目标准形态 = 对象（2026-10-29 去兼容清理：字符串简写
+ * providers 数组序 × models 数组序。models 条目标准形态 = 对象（字符串简写
  * 退役，遇之告警跳过）；逐项两级优先级 = 条目级 > 源级缺省（contextWindow / reasoningEffort /
  * supportsImages 同口径，缺省回全局链）；
  * tier 仅条目对象形态可声明（无源级缺省），非法值告警忽略档位、模型保留
@@ -147,43 +175,14 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
       warnings.push(`settings.json providers.${name} models 须为数组（${origin}），该源已跳过`);
       continue;
     }
-    // 空 models 允许保留(2026-11-17 用户裁定「先创建 provider,再在卡片里添加模型」):条目在设置页
+    // 空 models 允许保留(先创建 provider,再在卡片里添加模型):条目在设置页
     // 可见可补模型,不产 choices(/model 不可见)——此前「空 models 即非法跳过」使加模型前的源不可编辑
     // 源启停（默认开）：非布尔告警忽略按启用处理（标注值坏不连坐源本体，supportsImages 同纪律）
-    let providerEnabled: boolean | undefined;
-    if (e.enabled !== undefined) {
-      if (typeof e.enabled === 'boolean') {
-        providerEnabled = e.enabled;
-      } else {
-        warnings.push(`settings.json providers.${name} enabled 须为布尔（${origin}），已忽略`);
-      }
-    }
-    // 源级缺省（该源各模型的回退值）：非法值告警忽略
-    let providerWindow: number | undefined;
-    if (e.contextWindow !== undefined) {
-      if (typeof e.contextWindow === 'number' && Number.isFinite(e.contextWindow) && e.contextWindow > 0) {
-        providerWindow = e.contextWindow;
-      } else {
-        warnings.push(`settings.json providers.${name} contextWindow 须为正数（${origin}），已忽略`);
-      }
-    }
-    let providerEffort: ReasoningEffort | undefined;
-    if (e.reasoningEffort !== undefined) {
-      const parsed = parseEffort(typeof e.reasoningEffort === 'string' ? e.reasoningEffort : undefined);
-      if (parsed !== undefined) {
-        providerEffort = parsed;
-      } else {
-        warnings.push(`settings.json providers.${name} reasoningEffort 须为 ${EFFORT_ORDER.join('|')}（${origin}），已忽略`);
-      }
-    }
-    let providerImages: boolean | undefined;
-    if (e.supportsImages !== undefined) {
-      if (typeof e.supportsImages === 'boolean') {
-        providerImages = e.supportsImages;
-      } else {
-        warnings.push(`settings.json providers.${name} supportsImages 须为布尔（${origin}），已忽略`);
-      }
-    }
+    const providerEnabled = optBool(e.enabled, `settings.json providers.${name} enabled 须为布尔（${origin}），已忽略`, warnings);
+    // 源级缺省（该源各模型的回退值）：非法值告警忽略——三链收 opt* 单点（H·轻观察字段链收束）
+    const providerWindow = optPositive(e.contextWindow, `settings.json providers.${name} contextWindow 须为正数（${origin}），已忽略`, warnings);
+    const providerEffort = optEffort(e.reasoningEffort, `settings.json providers.${name} reasoningEffort 须为 ${EFFORT_ORDER.join('|')}（${origin}），已忽略`, warnings);
+    const providerImages = optBool(e.supportsImages, `settings.json providers.${name} supportsImages 须为布尔（${origin}），已忽略`, warnings);
     // 源级分组先于 models 遍历入列（引用共享）：条目全坏该源仍以 models:[] 留列（文件结构如实镜像）
     const models: ParsedProviderEntry['models'] = [];
     // 条目内联密钥（内联裁定）：串 trim 后 1..2000 收口；空串=缺席；非串/超长 warning 跳字段
@@ -215,11 +214,11 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
     for (const item of e.models as unknown[]) {
       let model: string | undefined;
       let itemDisplay: string | undefined;
-      // 模型级启停(2026-11-17 用户裁定「下面的模型支持单独禁用」):缺省启用,false=停用——
+      // 模型级启停(模型可单独禁用):缺省启用,false=停用——
       // 条目保留在 models 列表(设置页可见可拨回),choices 不进(/model 选择卡不可见)
       let itemEnabled: boolean | undefined;
       let itemWindow: number | undefined;
-      /** 最大输出 tokens(2026-11-17 模型弹窗字段):设置页可见/可写,运行时由适配器按需消费 */
+      /** 最大输出 tokens(模型弹窗字段):设置页可见/可写,运行时由适配器按需消费 */
       let itemMaxOut: number | undefined;
       /** 视频输入能力(模型弹窗「支持输入类型 文本|图片|视频」):false=不支持,缺省未知按文本+图片 */
       let itemVideo: boolean | undefined;
@@ -227,7 +226,7 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
       let itemImages: boolean | undefined;
       let itemTier: ModelTier | undefined;
       let itemParams: RequestParams | undefined;
-      // 字符串简写退役（2026-10-29 去兼容清理）：models 条目须为对象形态，遇字符串告警跳过
+      // 字符串简写退役：models 条目须为对象形态，遇字符串告警跳过
       if (typeof item === 'string') {
         warnings.push(`settings.json providers.${name} models 条目须为对象形态（${origin}），已跳过`);
         continue;
@@ -235,51 +234,14 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
       if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
         const o = item as { model?: unknown; displayName?: unknown; enabled?: unknown; contextWindow?: unknown; maxOutputTokens?: unknown; reasoningEffort?: unknown; supportsImages?: unknown; supportsVideo?: unknown; tier?: unknown; params?: unknown };
         model = typeof o.model === 'string' ? o.model.trim() : undefined;
-        // 显示名称(2026-11-17 用户裁定「模型标识是传参,另加显示名称」):仅展示用,不与 model 混
+        // 显示名称(模型标识是传参,另加显示名称):仅展示用,不与 model 混
         itemDisplay = typeof o.displayName === 'string' && o.displayName.trim() !== '' ? o.displayName.trim() : undefined;
-        if (o.enabled !== undefined) {
-          if (typeof o.enabled === 'boolean') {
-            itemEnabled = o.enabled;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 enabled 须为布尔（${origin}），已忽略`);
-          }
-        }
-        if (o.contextWindow !== undefined) {
-          if (typeof o.contextWindow === 'number' && Number.isFinite(o.contextWindow) && o.contextWindow > 0) {
-            itemWindow = o.contextWindow;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 contextWindow 须为正数（${origin}），该窗口已忽略`);
-          }
-        }
-        if (o.maxOutputTokens !== undefined) {
-          if (typeof o.maxOutputTokens === 'number' && Number.isFinite(o.maxOutputTokens) && o.maxOutputTokens > 0) {
-            itemMaxOut = o.maxOutputTokens;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 maxOutputTokens 须为正数（${origin}），该值已忽略`);
-          }
-        }
-        if (o.supportsVideo !== undefined) {
-          if (typeof o.supportsVideo === 'boolean') {
-            itemVideo = o.supportsVideo;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 supportsVideo 须为布尔（${origin}），已忽略`);
-          }
-        }
-        if (o.reasoningEffort !== undefined) {
-          const parsedEffort = parseEffort(typeof o.reasoningEffort === 'string' ? o.reasoningEffort : undefined);
-          if (parsedEffort !== undefined) {
-            itemEffort = parsedEffort;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 reasoningEffort 须为 ${EFFORT_ORDER.join('|')}（${origin}），该强度已忽略`);
-          }
-        }
-        if (o.supportsImages !== undefined) {
-          if (typeof o.supportsImages === 'boolean') {
-            itemImages = o.supportsImages;
-          } else {
-            warnings.push(`settings.json providers.${name} models 条目 supportsImages 须为布尔（${origin}），已忽略`);
-          }
-        }
+        itemEnabled = optBool(o.enabled, `settings.json providers.${name} models 条目 enabled 须为布尔（${origin}），已忽略`, warnings);
+        itemWindow = optPositive(o.contextWindow, `settings.json providers.${name} models 条目 contextWindow 须为正数（${origin}），该窗口已忽略`, warnings);
+        itemMaxOut = optPositive(o.maxOutputTokens, `settings.json providers.${name} models 条目 maxOutputTokens 须为正数（${origin}），该值已忽略`, warnings);
+        itemVideo = optBool(o.supportsVideo, `settings.json providers.${name} models 条目 supportsVideo 须为布尔（${origin}），已忽略`, warnings);
+        itemEffort = optEffort(o.reasoningEffort, `settings.json providers.${name} models 条目 reasoningEffort 须为 ${EFFORT_ORDER.join('|')}（${origin}），该强度已忽略`, warnings);
+        itemImages = optBool(o.supportsImages, `settings.json providers.${name} models 条目 supportsImages 须为布尔（${origin}），已忽略`, warnings);
         if (o.tier !== undefined) {
           if (o.tier === 'small' || o.tier === 'medium' || o.tier === 'large') {
             itemTier = o.tier;
@@ -320,6 +282,7 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
         id,
         provider: name,
         model,
+        ...(itemDisplay !== undefined ? { displayName: itemDisplay } : {}),
         baseUrl,
         ...(providerKey !== undefined ? { apiKey: providerKey } : {}),
         ...(itemWindow !== undefined ? { contextWindow: itemWindow } : providerWindow !== undefined ? { contextWindow: providerWindow } : {}),
@@ -383,7 +346,7 @@ export function loadProviders(projectRoot: string | null): LoadedProviders {
 
 /** providers /models 连通探测单点（CLI testCmd 与 daemon providers model-test 端点同源——
  *  G 收敛:此前两实现超时 10s/6s、取钥路径各自为政）。GET <baseUrl>/models 带条目密钥
- *  （2026-11-22 内联裁定,无 env 回退——与 resolveProviderApiKey 读档同语义）;OpenAI 兼容
+ *  （密钥内联,无 env 回退——与 resolveProviderApiKey 读档同语义）;OpenAI 兼容
  *  {data:[...]} 计数,他形态如实 unknown——2xx 即连通,计数不是判据;失败是结果不是异常
  *  （网络层/超时文案入 error）。密钥只进请求头,零回显。 */
 export interface ProviderModelsProbeResult {

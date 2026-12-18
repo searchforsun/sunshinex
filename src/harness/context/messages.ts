@@ -70,7 +70,7 @@ function parseToolCallLine(observation: string): { name: string; argsJson: strin
 interface BuildMessagesInput {
   /** 稳定段全文（身份/输出约定/工具选择政策/工作目录；system#1，逐字节冻结） */
   stableSegment: string;
-  /** 会话冻结快照条目（SUNSHINE/技能清单/记忆索引；合并为 system#2 单条，刷新点语义在调用方） */
+  /** 会话冻结快照条目（AGENTS/技能清单/记忆索引；合并为 system#2 单条，刷新点语义在调用方） */
   snapshot: ContextItem[];
   /** 压缩块（唯一合法重写产物；每条一条 user 消息） */
   compacted: ContextItem[];
@@ -131,7 +131,7 @@ export function buildMessages(input: BuildMessagesInput, imageHistoryLimit = DEF
   };
 
   // reasoning_content 回传半径 = 当前任务轮（当前轮起点之后的行）：交错思考端点（DeepSeek/Qwen 系）
-  // 的工具续轮硬约束是**字段在场**（实测 2026-10-03：空串 200、缺字段 400 "must be passed back"——
+  // 的工具续轮硬约束是**字段在场**（实测：空串 200、缺字段 400 "must be passed back"——
   // 思考模式默认开但模型偶尔整轮零思考，如实省略字段即炸）；故当轮批 assistant 消息恒带 reasoning
   // （轮思考原文，零思考轮兜底空串）。旧任务轮的思考是已完成回合的中间产物——字段省略（实测端点
   // 接受历史省略），链行恒存储（append-only 事实源）。轮中穿插/goal 重申不改轮起点——

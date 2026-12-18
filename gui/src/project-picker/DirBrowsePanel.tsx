@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import type { DirPickerResp } from '../connection';
 
 /**
- * 目录浏览面板（公共项目组件 Task B1,2026-12-06——自 DirPicker 第二屏抽出的**可复用内嵌件**）:
+ * 目录浏览面板（公共项目组件 Task B1——自 DirPicker 第二屏抽出的**可复用内嵌件**）:
  * 组件一 ProjectCreateDialog 的源文件夹区在「无桌面壳桥（浏览器态）/ 远程设备」两臂内嵌本面板;
  * DirPicker 两段式对外弹窗本体暂不动（NewSunxDialog/欢迎页/ScheduleConfig 消费点归下任务
  * 「组件二」收敛），本件只承载浏览态本身供新组件复用。
@@ -31,12 +31,12 @@ export interface DirBrowsePanelProps {
   hiddenToggle?: boolean;
   /** 确认钮文案(缺省「选择此目录」) */
   confirmLabel?: string;
-  /** 收起内建确认页脚(2026-12-07 独立浏览弹窗形态:确认上移到弹窗 footer,宿主经
+  /** 收起内建确认页脚(独立浏览弹窗形态:确认上移到弹窗 footer,宿主经
    *  onSelectionChange 拿实时有效选中) */
   hideConfirm?: boolean;
   /** 有效选中变化上报(自定义输入非空优先,否则当前浏览路径):弹窗 footer 确认钮数据源 */
   onSelectionChange?: (path: string) => void;
-  /** 初始定位路径(「更换」臂 2026-12-07 用户裁定「更换进去之后要定位到当前选择的文件夹」:
+  /** 初始定位路径(「更换」臂「更换进去之后要定位到当前选择的文件夹」:
    *  宿主传入当前选中目录,挂载首载即落在该层;空/缺省=数据源缺省起径) */
   initialPath?: string;
 }
@@ -91,13 +91,13 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
   const canConfirm = current !== null || custom.trim() !== '';
   // 隐藏目录过滤(纯前端):hiddenToggle 在场且未开启=滤 `.` 前缀;其余(本地分支/已开启)=全列
   const hideDots = hiddenToggle && !showHidden;
-  // 恒滤 '.'/'..'(2026-12-07 实机:部分 sshd READDIR 吐相对条目,曾把 '..' 当目录渲染;上级导航
+  // 恒滤 '.'/'..'(实机:部分 sshd READDIR 吐相对条目,曾把 '..' 当目录渲染;上级导航
   // 走「↑ 上级」行,与「显示隐藏目录」开关无关——开关只管 `.` 前缀的普通隐藏目录)
   const dirs = (current?.dirs ?? [])
     .filter((d) => d !== '.' && d !== '..')
     .filter((d) => (hideDots ? !d.startsWith('.') : true));
   const filteredCount = hideDots && (current?.dirs.length ?? 0) !== dirs.length;
-  // 合并路径行(2026-12-07 用户裁定「布局参考示意图」):单输入框=当前路径(可改)+跳转+显示
+  // 合并路径行(「布局参考示意图」):单输入框=当前路径(可改)+跳转+显示
   // 隐藏目录(文字按,非胶囊)——旧「当前路径展示行+自定义行+胶囊开关行」三段合并;手输未跳转时
   // 输入框内容优先(确认面沿用 custom 非空优先语义)
   const inputPath = custom !== '' ? custom : (current?.path ?? '');
@@ -153,7 +153,7 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
       <ul className="dirpicker-list" aria-label="directory listing">
         {current !== null && (
           <li>
-            {/* 上级行与其他条目同形:文件夹图标 + ..(2026-12-07 用户裁定) */}
+            {/* 上级行与其他条目同形:文件夹图标 + .. */}
             <button type="button" className="dir-parent" disabled={atRoot} onClick={() => loadAt(current.parent)}>
               <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
               {t('..', '..')}

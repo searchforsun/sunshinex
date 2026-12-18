@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Cloud, Folder, Monitor, MoreHorizontal, SquarePen, Trash2 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
 import type { RemoteHost } from '../connection';
 import { t } from '../i18n';
-import { isRemoteExpose, pathBasename } from '../ui-util';
+import { isDefaultWorkspaceRow, isRemoteExpose, pathBasename } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { FolderAddIcon, CardCopy } from '../components/project-row-ui';
 import { splitHostField } from '../components/remote-host-form';
@@ -13,7 +14,7 @@ import { useRenameWorkspace, workspaceEditSnapshot } from './use-rename-workspac
 import { ModalShell } from '../components/modal-shell';
 
 /**
- * 项目选择下拉(公共项目组件·组件二 Task C2,2026-12-06)——自 welcome/welcome-project-pop.tsx
+ * 项目选择下拉(公共项目组件·组件二 Task C2)——自 welcome/welcome-project-pop.tsx
  * 公共化:筛选行+工作区行滚动区+底部入口三段结构、默认工作区/默认锚特殊行(basename 'default'/
  * 'sunshinex-default*' 同义坍缩为「默认工作区」置顶)、Enter 唯一命中即选(多命中选首个,空列表
  * 不动作)等现行语义逐字保留;三消费方(欢迎页 WelcomeComposer/新建 Sunx 弹窗/定时任务
@@ -24,7 +25,7 @@ import { ModalShell } from '../components/modal-shell';
  *   谓词,禁手拼 startsWith);默认工作区/默认锚行不带图标(缺省锚非实体项目)。
  * ②项目名 = WorkspaceRow.name 别名优先(Task A daemon 透出),无别名回 basename;筛选同步
  *   匹配别名(别名也是「项目名」的一部分)。
- * ③后置所属——远程行追加**设备名**(2026-12-07 用户裁定「只包含设备名称,不包含用户名」;
+ * ③后置所属——远程行追加**设备名**(「只包含设备名称,不包含用户名」;
  *   conn.remoteHosts 在场才拉清单;数据:row.hostId → join 主机档案取 name/host,主机名
  *   row.hostName 优先,缺失回档案 name、再回 host 按最后一个 '@' 拆 hostname 段——
  *   splitHostField(C1)同口径;conn 缺 remoteHosts=降级无后缀,清单拉取失败静默同降)。
@@ -33,7 +34,7 @@ import { ModalShell } from '../components/modal-shell';
  *   成功 onRenamed 回调(宿主重拉清单即时上屏)。conn 缺 renameWorkspace=无行菜单(降级)。
  *   默认工作区/默认锚行不带图标后缀菜单(缺省锚非实体项目,现行语义)。
  *
- * 底部入口「添加工作区项目…」(2026-12-06 用户裁定「入口处是工作区项目,内部弹窗还是使用项目」:
+ * 底部入口「添加工作区项目…」(「入口处是工作区项目,内部弹窗还是使用项目」:
  * 弹层内部文案=「项目」族,入口按钮带全名):onClick=onCreateProject(宿主开组件一 ProjectCreateDialog,成功
  * onConfirm(root) 回抛宿主收编选中);onCreateProject 缺席=入口不渲染。conn 缺席=
  * 降级无后缀无行菜单无创建入口(纯本地桩无感);远程暴露面(isRemoteExpose)不出入口。
@@ -52,6 +53,8 @@ export interface ProjectSelectRow {
   hostId?: string;
   /** remote 行:主机显示名(HostStore 档案查;空串=「主机已删」占位——回档案 name/host 拆段) */
   hostName?: string;
+  /** 默认锚点工作区只读标记(2026-12-18 daemon /workspaces 行透出;isDefaultWorkspaceRow 单点消费) */
+  isDefault?: boolean;
 }
 
 /** 连接面(收窄子集;App 实传整只 Connection 运行时满足,旧测试桩可选成员缺名即降级) */
@@ -60,29 +63,36 @@ export interface ProjectSelectConn {
   renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
   /** 远程主机清单(后置所属数据源;缺席=无后缀) */
   remoteHosts?(): Promise<RemoteHost[]>;
-  /** 项目引用面(2026-12-08 用户裁定「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」;
+  /** 项目引用面(「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」;
    *  缺席=行菜单删除项降级隐藏) */
   workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>;
-  /** 项目注销(2026-12-08 用户裁定「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」;
+  /** 项目注销(「项目删除=删除下拉选项;承载[会话/通道]先清否则 409」;
    *  缺席=删除项降级隐藏) */
   deleteWorkspace?(slug: string): Promise<{ ok: true }>;
   /** 删除/移除成功后的清单回源回调(宿主重拉 /workspaces;缺席=回源交 daemon 广播链) */
   onRemoved?: () => void;
 }
 
-/** 默认锚判定单点(basename 'default'/'sunshinex-default*' 同义;use-welcome-workspaces 同规则) */
-const isDefaultName = (nm: string): boolean => nm === 'default' || nm.startsWith('sunshinex-default');
-
-/** 行显示名公共单点(组件内行渲染/筛选 + 消费方选中条回显共用,2026-12-06 用户裁定「回显也要显示
+/** 行显示名公共单点(组件内行渲染/筛选 + 消费方选中条回显共用, 「回显也要显示
  *  定义的项目别名」):默认锚=「默认工作区」;其余别名优先回 basename。r.slug 可缺(消费方合成行)。 */
-export function projectRowLabel(r: { root?: string; slug?: string; name?: string }, t: (en: string, zh: string) => string): string {
+export function projectRowLabel(r: { root?: string; slug?: string; name?: string; isDefault?: boolean }, t: (en: string, zh: string) => string): string {
   const nm = pathBasename(r.root ?? r.slug ?? '');
-  if (isDefaultName(nm)) return t('Default workspace', '默认工作区');
+  if (isDefaultWorkspaceRow(r)) return t('Default workspace', '默认工作区');
   const alias = (r.name ?? '').trim();
   return alias !== '' ? alias : nm;
 }
 
-/** 选中条设备段公共单点(2026-12-07 用户裁定「欢迎页选中显示 图标(电脑或云) 此电脑|远程名称
+/** 行前缀图标公共单点(行渲染/消费方选中条同源, 「选中后,选中行前面显示
+ *  对应图标」):远程 Cloud/默认锚 Monitor/其余本地 Folder;「全局」/「全部项目」两合成行不在
+ *  此列(调用方自取 Globe/FolderOpen)。 */
+export function projectRowIcon(root: string | undefined, slug?: string, isDefault?: boolean): LucideIcon {
+  const key = root ?? slug ?? '';
+  if (isRemoteRoot(key)) return Cloud;
+  if (isDefault === true) return Monitor;
+  return Folder;
+}
+
+/** 选中条设备段公共单点(「欢迎页选中显示 图标(电脑或云) 此电脑|远程名称
  *  项目名称,全局统一」):远程=主机别名(缺档回「远程工作区」通称)/本地=「此电脑」。图标随
  *  设备分流(远程 Cloud/本地 Monitor),默认锚不带设备段(非实体项目)。 */
 export function pillDeviceLabel(root: string, row: { hostName?: string } | undefined, t: (en: string, zh: string) => string): string {
@@ -91,7 +101,7 @@ export function pillDeviceLabel(root: string, row: { hostName?: string } | undef
   return hn !== '' ? hn : t('Remote workspace', '远程工作区');
 }
 
-/** 复合标签两段渲染(2026-12-07 用户裁定「全局所有 · 分隔改一主一副:主要信息+定位信息,副段
+/** 复合标签两段渲染(「全局所有 · 分隔改一主一副:主要信息+定位信息,副段
  *  小一点暗一点」):文本按首个 ' · ' 拆主/副两段,副段 two-part-sub(12px 暗色);无分隔=单段
  *  原样。生产者侧负责把「主信息」拼在前(pill=项目名 · 设备名;sunx 行=会话名 · 群组;通道行
  *  =会话/通道名 · 聊天名),本件只管拆分显形——落档文本(targetLabel 等)仍整串原样。 */
@@ -119,6 +129,7 @@ export function ProjectSelect({
   onOpenRemoteHostSettings,
   hint,
   projRef,
+  topPicks,
 }: {
   rows: ProjectSelectRow[];
   picked: string;
@@ -131,15 +142,18 @@ export function ProjectSelect({
   onCreateProject?: () => void;
   /** 行菜单改名落档成功回调(宿主重拉 /workspaces 清单;缺席=回源交 daemon 广播链) */
   onRenamed?: () => void;
-  /** 行菜单删除/移除落档成功回调(2026-12-08 用户裁定「删除项目」;宿主重拉清单,缺席=回源
+  /** 行菜单删除/移除落档成功回调(「删除项目」;宿主重拉清单,缺席=回源
    *  交 daemon 广播链) */
   onRemoved?: () => void;
-  /** 远程行菜单「远程主机配置」回调(2026-12-09 用户裁定「远程项目三个点下加远程主机配置,
+  /** 远程行菜单「远程主机配置」回调(「远程项目三个点下加远程主机配置,
    *  点击跳转设置页」):宿主组合 onClose+openSettingsPane('remote')(ui-util 事件,App 壳监听
    *  openSettingsPaneStable)。缺席=项不渲染(接缝缺席不渲染惯例,纯本地桩无感) */
   onOpenRemoteHostSettings?: () => void;
   hint: string;
   projRef: React.Ref<HTMLDivElement>;
+  /** 顶部合成可选行（settings 作用域面, 「复用工作区项目下拉」:全局/全部项目
+   *  等非工作区行——图标+标签,filter 命中时显示,pick 回抛 id,picked 命中高亮;缺席不渲染） */
+  topPicks?: Array<{ id: string; label: string; icon: LucideIcon }>;
 }): JSX.Element {
   const q = query.trim().toLowerCase();
   /** 行显示名单点(行渲染/筛选同源):委托公共单点(消费方选中条回显同源,别名回显一致) */
@@ -166,7 +180,7 @@ export function ProjectSelect({
     };
   }, [conn]);
   /** 行尾设备名称单点(仅远程行消费;空=无后缀):row.hostName 优先 → 档案 name → host '@' 尾段
-   *  (hostname)。2026-12-07 用户裁定「只包含设备名称,不包含用户名」——旧「主机名 · 用户」
+   *  (hostname)。「只包含设备名称,不包含用户名」——旧「主机名 · 用户」
    *  复合段退役;显示面紧跟项目名(样式 .proj-own) */
   const hostOwn = (r: ProjectSelectRow): string => {
     const host = (hosts ?? []).find((h) => h.id === r.hostId);
@@ -178,7 +192,7 @@ export function ProjectSelect({
   const { beginRename, renameDialog } = useRenameWorkspace(conn, onRenamed);
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; slug: string; name: string } | null>(null);
   const canRename = conn?.renameWorkspace !== undefined;
-  /** 删除项目弹窗态(2026-12-08 用户裁定④):refs=null=拉取中;会话/通道承载在场=删除钮不渲染 */
+  /** 删除项目弹窗态(④):refs=null=拉取中;会话/通道承载在场=删除钮不渲染 */
   const [deleteDlg, setDeleteDlg] = useState<{ slug: string; name: string; refs: { sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> } | null; error: string } | null>(null);
   useEffect(() => {
     if (deleteDlg === null || deleteDlg.refs !== null || conn?.workspaceRefs === undefined) return;
@@ -197,7 +211,7 @@ export function ProjectSelect({
   }, [deleteDlg, conn]);
   return (
     <div className="proj-pop" role="menu" aria-label={t('Projects', '项目')} ref={projRef}>
-      {/* 筛选行(2026-11-11 用户裁定:与分支弹层同款,仅筛不建);按项目名(含别名)/路径包含匹配 */}
+      {/* 筛选行(与分支弹层同款,仅筛不建);按项目名(含别名)/路径包含匹配 */}
       <div className="branch-pop-filter">
         <input
           autoFocus
@@ -214,15 +228,30 @@ export function ProjectSelect({
           }}
         />
       </div>
-      {/* 工作区行滚动区(2026-11-21 用户裁定「最多显示四个,筛选/浏览固定」):仅此层纵向滚动。
-          2026-12-08 用户裁定:默认工作区常驻第一(稳定排序,其余保持原序)+默认锚行补前置图标
+      {/* 工作区行滚动区(「最多显示四个,筛选/浏览固定」):仅此层纵向滚动。
+           默认工作区常驻第一(稳定排序,其余保持原序)+默认锚行补前置图标
           (Monitor,此电脑语义与选中条一致) */}
       <div className="proj-rows-scroll">
+        {topPicks !== undefined &&
+          topPicks
+            .filter((tp) => q === '' || tp.label.toLowerCase().includes(q))
+            .map((tp) => (
+              <button
+                key={tp.id}
+                type="button"
+                role="menuitem"
+                className={`sx-menuitem${picked === tp.id ? ' active' : ''}`}
+                onClick={() => onPick(tp.id)}
+              >
+                <tp.icon size={14} strokeWidth={1.75} aria-hidden="true" />
+                {tp.label}
+              </button>
+            ))}
         {[...projRows]
-          .sort((a, b) => Number(isDefaultName(pathBasename(b.root ?? b.slug))) - Number(isDefaultName(pathBasename(a.root ?? a.slug))))
+          .sort((a, b) => Number(isDefaultWorkspaceRow(b)) - Number(isDefaultWorkspaceRow(a)))
           .map((r) => {
           const label = rowLabel(r);
-          const isDefault = isDefaultName(pathBasename(r.root ?? r.slug));
+          const isDefault = isDefaultWorkspaceRow(r);
           const remote = r.root !== undefined && isRemoteRoot(r.root); // 谓词判定(Task 14;禁手拼)
           const own = remote ? hostOwn(r) : '';
           return (
@@ -235,15 +264,9 @@ export function ProjectSelect({
                 className={`sx-menuitem${r.root === picked ? ' active' : ''}`}
                 onClick={() => onPick(r.root ?? '')}
               >
-                {/* 前缀图标分流(2026-12-08 用户裁定:默认锚=Monitor 此电脑语义,常驻第一;
-                    远程 Cloud/本地 Folder)。14px(§13.1 icon-min 硬门) */}
-                {remote ? (
-                  <Cloud size={14} strokeWidth={1.75} aria-hidden="true" className="proj-remote" />
-                ) : isDefault ? (
-                  <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
-                )}
+                {/* 前缀图标=行图标单点(默认锚=Monitor 此电脑语义,常驻第一;
+                    远程 Cloud/本地 Folder)。14px(§13.1 icon-min 硬门);远程 tint 类随行透出 */}
+                {(() => { const RowIcon = projectRowIcon(r.root, r.slug, r.isDefault); return <RowIcon size={14} strokeWidth={1.75} aria-hidden="true" className={remote ? 'proj-remote' : undefined} />; })()}
                 {label}
                 {/* 后置所属(行改动点③):远程行设备名,弱化小字贴行右缘;aria-hidden=
                     补充视觉信息不入可及名(行名保持=项目名,读屏主语义不混入主机档案) */}
@@ -307,7 +330,7 @@ export function ProjectSelect({
                 beginRename(workspaceEditSnapshot(row));
               },
             },
-            // 远程主机配置(2026-12-09 用户裁定「远程项目三个点下加远程主机配置,点击跳转设置页」):
+            // 远程主机配置(「远程项目三个点下加远程主机配置,点击跳转设置页」):
             // 仅远程行+宿主回调在场(接缝缺席不渲染);跳转=ui-util 事件,App 壳 openSettingsPaneStable('remote')
             ...(onOpenRemoteHostSettings !== undefined && (() => {
               const mr = rows.find((x) => x.slug === rowMenu.slug);
@@ -322,7 +345,7 @@ export function ProjectSelect({
                   },
                 ]
               : []),
-            // 删除项目(2026-12-08 用户裁定「项目右侧三个点,删除图标+按钮,红色标识,点击弹窗
+            // 删除项目(「项目右侧三个点,删除图标+按钮,红色标识,点击弹窗
             // 确认,提示相关的 sunx 和通道名称,否则阻断」):conn 缺 refs/注销面=项不渲染(降级)
             ...(conn?.workspaceRefs !== undefined && conn?.deleteWorkspace !== undefined
               ? [
@@ -341,7 +364,7 @@ export function ProjectSelect({
           ] : []}
         />
       )}
-      {/* 删除项目弹窗(2026-12-08 用户裁定语义「项目删除=删除下拉选项;绑定的 [项目][通道]
+      {/* 删除项目弹窗(语义「项目删除=删除下拉选项;绑定的 [项目][通道]
           [SUNX] 是会话数据承载,需先删除承载或更换绑定(通道可更换)」):refs 拉取中→会话标题+
           通道名逐行展示(每行右侧复制钮);承载未清(会话>0 或通道引用)=只显「知道了」(②裁定
           禁用删除钮不渲染,避免三次确认观感);全清后确认→deleteWorkspace(注销注册)→onRemoved */}
@@ -382,7 +405,7 @@ export function ProjectSelect({
                     </p>
                     <ul className="sx-turn-confirm-files">
                       {deleteDlg.refs.sessions.items.map((s, i) => {
-                        // 副标题后缀(2026-12-08 用户裁定「不是单纯类别名,是对应的项目名称/sunx
+                        // 副标题后缀(「不是单纯类别名,是对应的项目名称/sunx
                         // 群聊名称/通道名称,前置对应图标区分」):承载图标+承载实名随行
                         const ParentIcon = s.kind === 'sunx' ? SunxIcon : s.kind === 'channel' && s.platform !== '' ? platformMeta(s.platform).Icon : Folder;
                         return (

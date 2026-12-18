@@ -575,8 +575,8 @@ test('⑱ /effort:无参列表;序号/名切换 setEffort;非法提示', async (
   };
   await h.router.handleInbound(mkMsg({ msgId: 'f2', text: '/effort' }));
   assert.ok(h.acks[1]!.text.includes('当前思考强度：中'));
-  assert.ok(h.acks[1]!.text.includes('1. 关（最快）'));
-  assert.ok(h.acks[1]!.text.includes('7. 最大'));
+  assert.ok(h.acks[1]!.text.includes('1. 关闭'));
+  assert.ok(h.acks[1]!.text.includes('7. 最高'));
   await h.router.handleInbound(mkMsg({ msgId: 'f3', text: '/effort 5' })); // 序号 5=high
   assert.deepEqual(efforts, ['high']);
   assert.ok(h.acks[2]!.text.includes('已切换思考强度到 高'));

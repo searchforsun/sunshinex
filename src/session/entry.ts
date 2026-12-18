@@ -3,7 +3,7 @@ import { LEADER_RECIPIENT } from '../taskboard/leader';
 import { WAKE_NOTICE_TAG, SCHEDULE_WAKE_TAG, SESSION_RESTORED_TAG } from './wake';
 
 /**
- * SessionKernel 条目模型与纯 reducer(spec 2026-10-17-session-kernel §3.3)。三份投影的并集语义
+ * SessionKernel 条目模型与纯 reducer(session-kernel 规格 §3.3)。三份投影的并集语义
  * (tui/session · serve/transcript · gui/chat-reducer),差异处显式裁定:
  * - 段边界 = 非流内事件(token/reasoning/usage/step/ctx 之外的一切)——关闭开启中的 assistant/
  *   thinking 段(collector G14.213 语义);error 例外不封段(G14.51:done 必发,收口让位防裂段)。
@@ -37,16 +37,16 @@ export interface RunMeta {
   stopped?: boolean;
   /** 本轮 git 变动增量(轮尾汇总条) */
   changes?: ChangeFile[];
-  /** 轮次 checkpoint(2026-11-10 用户裁定「每轮精确看到自己的改动、能撤销」):路径级前像/后像
+  /** 轮次 checkpoint(每轮精确看到自己的改动、能撤销):路径级前像/后像
    *  blob hash——GUI 本轮 diff 页签(冻结前后像)与 checkpoint 撤销(staleness 闸门)数据面 */
   turn?: TurnFileChange[];
-  /** 轮次产物（2026-11-12 spec §3;2026-11-14 kind 化）：file/url/command 判别联合,声明+兜底;落档重放同 turn */
+  /** 轮次产物：file/url/command 判别联合,声明+兜底;落档重放同 turn */
   artifacts?: Artifact[];
 }
 
 /** 唤醒引用（bg-wake spec §5.1）：id=账本寻址键；name=人读任务名（写入端解析一次，无业务含义缺省——
  *  exec 无 purpose、subagent 回退段、板上无 title）；board=板任务（点击路由团队管理页签，boardRef=板 id）；
- *  kind=账本类（2026-12-07 用户裁定「唤醒行区分后台命令/子智能体」——显示层前缀按类分型；板任务不带
+ *  kind=账本类（唤醒行区分后台命令/子智能体——显示层前缀按类分型；板任务不带
  *  kind、旧档无 kind 双双回落泛称「后台任务」） */
 export interface WakeRef {
   id: string;
@@ -98,7 +98,7 @@ export interface KernelEntry {
   md: string;
   /** user:随行图片附件（dataURL 形态，≤8 张）——快照/seg 行/wire 全链原样承载 */
   images?: string[];
-  /** user:跨 Sunx 消息来源（2026-11-26；send_sunx_messages 投递的 user 轮携带）——seg 行随档、
+  /** user:跨 Sunx 消息来源（send_sunx_messages 投递的 user 轮携带）——seg 行随档、
    *  快照/replay 原样回放，GUI 归因行（SunxIcon+名称+点击跳转）数据源；旧档无此字段=普通用户条 */
   fromSunx?: SunxPeerRef;
   /** tool:调用关联面(input 全量随档——折叠/图标/diff 寻址零推导) */
@@ -111,10 +111,10 @@ export interface KernelEntry {
   level?: 'warn' | 'error';
   /** notice:后台任务唤醒引用（bg-wake spec §5.1；仅唤醒通知条携带——显示归 run 行前缀，本条不显示） */
   wake?: WakeRef[];
-  /** notice:定时唤醒标记（2026-11-15 sunx P2 Task 3；仅 schedule_wakeup/schedule_task 到点通知条携带——
+  /** notice:定时唤醒标记（仅 schedule_wakeup/schedule_task 到点通知条携带——
    *  显示前缀「定时唤醒」走 scheduledWakeOfRun 独立配对推导，与 wake 引用词汇零交集） */
   schedule?: true;
-  /** notice:恢复唤醒轮标记（2026-11-15 sunx P2 Task 5,R9；仅 attach 收尾自动重估通知条携带——
+  /** notice:恢复唤醒轮标记（仅 attach 收尾自动重估通知条携带——
    *  显示走普通 run 行,sessionRestoredOfRun 独立配对推导,与 wake/schedule 词汇零交集） */
   restored?: true;
   /** thinking:段耗时秒(封段时首尾 ts 差取整) */
@@ -333,8 +333,7 @@ export function sanitizeTurn(raw: unknown): TurnFileChange[] | undefined {
 
 /** 轮次产物行净化（行面字段不予信任，同 sanitizeChanges 口径）：kind 判别联合逐类校验——
  *  file=path 必带非空+source 枚举收敛+callId 严判；url=http(s) 形态；command=非空；title/desc
- *  严判非空串截 120；旧档 {path,source} 行（kind 化前落档）一次性升级为 kind:'file'（读取侧
- *  迁移,非双轨）；key 去重保首现——坏行整条弃 */
+ *  严判非空串截 120；缺/未知 kind 整条丢弃；key 去重保首现——坏行整条弃 */
 export function sanitizeArtifacts(raw: unknown): Artifact[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out: Artifact[] = [];
@@ -352,7 +351,7 @@ export function sanitizeArtifacts(raw: unknown): Artifact[] | undefined {
   };
   for (const a of raw) {
     const o = (a ?? {}) as Partial<Record<string, unknown>>;
-    const kind = typeof o.kind === 'string' ? o.kind : 'file'; // 旧档无 kind:path 行升级为 file
+    const kind = typeof o.kind === 'string' ? o.kind : '';
     const title = str(o.title);
     const desc = str(o.desc);
     const meta = { ...(title !== undefined ? { title } : {}), ...(desc !== undefined ? { desc } : {}) };
@@ -368,6 +367,7 @@ export function sanitizeArtifacts(raw: unknown): Artifact[] | undefined {
       push({ kind: 'command', command, source: 'tool', ...meta });
       continue;
     }
+    if (kind !== 'file') continue;
     const path = typeof o.path === 'string' && o.path !== '' ? o.path : undefined;
     if (path === undefined || typeof o.source !== 'string') continue;
     if (o.source !== 'write' && o.source !== 'edit' && o.source !== 'bash' && o.source !== 'tool') continue;
@@ -493,7 +493,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
     case 'tool-result': {
       const sealed = sealSeg(state, e.ts);
       const callId = typeof e.payload?.callId === 'string' && e.payload.callId !== '' ? e.payload.callId : undefined;
-      // 工具结果图片随档(2026-10-31 用户报障「截屏的图片要能回显时显示」):KernelEntry.images 复用
+      // 工具结果图片随档(截屏的图片要能回显时显示):KernelEntry.images 复用
       // user attachments 同字段(全链 wire/快照原样承载),GUI mapEntries 已透传
       const rawImgs = e.payload?.images;
       const imgs = Array.isArray(rawImgs) ? rawImgs.filter((x): x is string => typeof x === 'string') : undefined;
@@ -509,7 +509,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       if (callId !== undefined) {
         const consumed = consumePending(sealed, (p) => p.callId === callId, fill);
         if (consumed !== sealed) return consumed;
-        // 迟到配对(2026-10-25 用户报障「等待结果显示在两行,等待行恒运行中」):同 callId 的在列
+        // 迟到配对(等待结果显示在两行、等待行恒运行中的根修):同 callId 的在列
         // 未决条目原位回填——pending 池是内存态,GUI 重连重播种/daemon 重启后快照条(status running)
         // 不在池,迟到 result 走占位新条即裂两行且原行永卡运行中;按 callId 回寻 heals 重连/重启两面
         const li = sealed.entries.findIndex((x) => x.kind === 'tool' && x.callId === callId && x.result === undefined);
@@ -544,7 +544,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       const rawLevel = e.payload?.level;
       const level = rawLevel === 'warn' || rawLevel === 'error' ? rawLevel : undefined;
       const row: Omit<KernelEntry, 'seq'> = { ts: e.ts, kind: 'notice', md: e.text ?? '', ...(level !== undefined ? { level } : {}), ...(wake !== undefined ? { wake } : {}), ...(scheduled ? { schedule: true as const } : {}), ...(restored ? { restored: true as const } : {}) };
-      // 模型切换说明先于提交回显（2026-11-24 用户裁定「提示应该在上面」）：GUI 本地回显 user 条
+      // 模型切换说明先于提交回显（提示应该在上面）：GUI 本地回显 user 条
       // 先行入核（HTTP 提交路径 daemon 不产 user 帧），说明帧后到——切换语义上先于发送，插到
       // 尾随 user 条之前（seq 顺延重排保持单调；重播种后即盘面本序）
       if (e.payload?.modelSwitch === true) {
@@ -622,7 +622,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       return { ...state, stats: { ...state.stats, ctxUsed: used, ctxExact: exact } };
     }
     case 'step': {
-      // P9 统计面:步数计账=模型被调用的轮数(2026-10-31 二次裁定「终稿轮也计」):直答轮=1 步,
+      // P9 统计面:步数计账=模型被调用的轮数(终稿轮也计):直答轮=1 步,
       // 每个工具出牌批再+1
       const bumped: KernelState = { ...state, stats: { ...state.stats, sessionSteps: state.stats.sessionSteps + 1 } };
       // inbox drain 的 messageLine 步:转录气泡与 agent-message 同形,来源名在方括号左侧
@@ -654,7 +654,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
           const seconds = e.ts > run.ts ? Math.round((e.ts - run.ts) / 1000) : undefined;
           const p = e.payload ?? {};
           const stopped = typeof p.stopReason === 'string' && p.stopReason !== 'done';
-          // steps/runSteps 不取 done 载荷(2026-10-31「1 轮 1 动作显示 5 步」根修):载荷=reactor
+          // steps/runSteps 不取 done 载荷(1 轮 1 动作误显示多步的根修):载荷=reactor
           // 链全宽步号,与 stats 模型动作轮口径不一致。权威=stats——主链 live 另有 kernel pump
           // 逐变更同步;子智能体投影/影子水合只走 applyEvent,须在 done 落盘 stats,否则重启后
           // RunFooter 仅剩 tokens/时刻、步数蒸发。本轮=会话累计 − 前一收口 run 的累计水位。

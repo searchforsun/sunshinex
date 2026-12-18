@@ -1,10 +1,10 @@
 /**
- * sunx-remote 协议会话(Task 6,spec 2026-11-24 远程工作区 SSH §6):包住「拉起的远程 server exec
+ * sunx-remote 协议会话(Task 6,远程工作区 SSH 规格 §6):包住「拉起的远程 server exec
  * 通道 stdio」,把 JSON-lines 帧协议(JUST protocol.ts 编解码单点)整理成 daemon 侧的请求-响应 +
  * exec 事件总线——launcher(src/serve/remote/launcher.ts)以它产出 RemoteChannel 的 exec 三方法。
  * 双端形态同构:stdio 源可以是 ssh2 exec 裸通道(生产),也可以是本进程子进程 pipe(测试 ⑤ 裁定:
  * 「假 ssh2 Client 壳+真协议会话两端都在进程内」,spawn 真 node main.js 对接本类,跳过 ssh2 层)。
- * 裁定(控制器 2026-12-04 任务 6 要点逐条):
+ * 要点:
  * - **hello 超时 10s**:server 启动首行 hello 帧;超时/校验不符(protocol ≠ PROTOCOL_VERSION、
  *   version ≠ 期望部署版本)即明确报错拒建(简报「hello 校验不符→明确报错」)。
  * - **res 超时**:请求(id→settle map)挂 resTimeoutMs 计时(缺省 30s),超时仅拒该请求并记诊断,
@@ -36,7 +36,7 @@ export interface ProtocolDuplex {
   end(): void;
 }
 
-export interface ProtocolSessionOpts {
+interface ProtocolSessionOpts {
   /** hello 等待上限(裁定:10s);缺省 10000 */
   helloTimeoutMs?: number;
   /** 单请求 res 等待上限;缺省 30000(超时只拒该请求,不拆链,见头注) */
@@ -52,7 +52,7 @@ export interface ProtocolSessionOpts {
 }
 
 /** exec 流面(通道 RawChannel 对齐:onStream(stream, chunk))。 */
-export type ExecStreamFn = (stream: 'stdout' | 'stderr', chunk: string) => void;
+type ExecStreamFn = (stream: 'stdout' | 'stderr', chunk: string) => void;
 
 /** exec 通道记录(execId → 记录):waiter 集 + 间隙缓冲 + 终值(I-2 bounded retention 同款)。 */
 interface ExecRecord {

@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { ExecResult, ToolCallSpec } from '../types';
+import { ExecResult, PromoteGate, ToolCallSpec } from '../types';
 import { Result } from '../result';
 import { ToolRegistry } from './tools';
 import { SafetyChain } from './security/chain';
@@ -43,6 +43,8 @@ interface BatchRunInput {
   argsOf: (Record<string, unknown> | null)[];
   step: number;
   ledger: BatchLedger;
+  /** 插入发送让路面（session 作用域才传入；经 ToolRegistry 执行期安全缝下传工具） */
+  promote?: PromoteGate;
 }
 
 /** 批次执行器（chatRound 抽件，普查 H5）：批次签名去重 + 串行/超限政策 + 串/并发扇出 + 逐结果回发。
@@ -64,7 +66,7 @@ export class BatchRunner {
     // 保证先到的调用完成后后者才开跑、副作用顺序与模型意图一致；仅超上限仍拒绝。单调用不限
     // （todo_write 不在独占集：毫秒级全量替换写、与调研/委派类调用无序依赖，独占会连带整批委派串行）
     const overLimit = calls.length > PARALLEL_TOOLS_LIMIT;
-    // ask 移出独占集（2026-11-28 十二轮「一次发两个 ask_question 只出一张卡」）：ask_question 是
+    // ask 移出独占集（「一次发两个 ask_question 只出一张卡」）：ask_question 是
     // 纯等待、无副作用、无前后序依赖——串行会让第一题挂起后第二题根本不执行（daemon 挂起表恒 1 行,
     // GUI 恒单卡无 1/2）;并发挂起后两题同时进挂起表,前端按集合分页（同批工具/子智能体投递同页）。
     const exclusive = (c: ToolCallSpec) => {
@@ -115,7 +117,7 @@ export class BatchRunner {
     }
 
     const runOne = (c: ToolCallSpec, args: Record<string, unknown> | null) =>
-      args === null ? null : this.deps.registry.execute(c.name, args, this.deps.safety);
+      args === null ? null : this.deps.registry.execute(c.name, args, this.deps.safety, input.promote);
 
     // P11 三态:执行起点补发 running(同 callId 二次 tool-call——内核按 pending 槽幂等回填升级,零新事件型);
     // 超限重复/非法参调用跳执行、无执行起点,不发中态直落 result(Produced 契约:超限/非法参调用跳过 running)

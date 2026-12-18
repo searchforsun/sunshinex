@@ -52,6 +52,25 @@ describe('欢迎页工作区切换:/ 与 + 技能清单随目录更换', () => {
   });
 });
 
+describe('欢迎页 / 面板打开即现拉最新技能(2026-12-18 用户实测「+ 实时,/ 不实时」)', () => {
+  it('再次打开 / 面板绕过 5s 节流,新装技能第一时间可见', async () => {
+    let calls = 0;
+    const conn = {
+      commands: async () => ({ commands: [], descriptions: {}, supported: [] }),
+      skillsGroups: async () => ({
+        groups: [{ source: 'project', skills: calls++ === 0 ? [{ id: 'old-skill', description: '旧' }] : [{ id: 'old-skill', description: '旧' }, { id: 'fresh-skill', description: '新装' }] }],
+      }),
+    } as unknown as WelcomeComposerConn;
+    const ref = createRef<HTMLTextAreaElement>();
+    const { result, rerender } = renderHook(({ goal }: { goal: string }) => useWelcomeSlash(conn, '/a', goal, ref), { initialProps: { goal: '' } });
+    rerender({ goal: '/' });
+    await waitFor(() => expect(result.current.welcomeSkills.map((s) => s.id)).toEqual(['old-skill']));
+    rerender({ goal: '' });
+    rerender({ goal: '/' });
+    await waitFor(() => expect(result.current.welcomeSkills.map((s) => s.id)).toContain('fresh-skill'));
+  });
+});
+
 describe('欢迎页 / 技能清单停用过滤', () => {
   it('disabled 行不进 / 与 + 候选(与会话内同口径)', async () => {
     const conn = {

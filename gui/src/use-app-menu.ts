@@ -40,7 +40,7 @@ export function useAppMenu(opts: {
   setScheduleFocus: Dispatch<SetStateAction<string | null>>;
   settingsOpen: boolean;
   openSettings: () => void;
-  /** 设置态关闭(「在会话中创建」退层用,2026-12-01:资源页钮→关设置层回欢迎页) */
+  /** 设置态关闭(「在会话中创建」退层用:资源页钮→关设置层回欢迎页) */
   closeSettings: () => void;
   setSettingsPane: Dispatch<SetStateAction<{ readonly id: string; readonly row?: string } | undefined>>;
   setTabStates: Dispatch<SetStateAction<TabStates>>;
@@ -60,7 +60,7 @@ export function useAppMenu(opts: {
   openScheduleFromSearchStable: (id: string) => void;
   closeSchedulesStable: () => void;
   createScheduleInChatStable: () => void;
-  /** 设置资源页「在会话中创建」(2026-12-01):pane=落点面板(提示词按面板分条) */
+  /** 设置资源页「在会话中创建」:pane=落点面板(提示词按面板分条) */
   createSettingsInChatStable: (pane: SettingsCreatePane) => void;
   openLiveSeatStable: (journalId: string) => boolean;
   newChatFromMenu: () => void;
@@ -74,7 +74,7 @@ export function useAppMenu(opts: {
   const toggleMenuStable = useStableCallback((): void => {
     const opening = menuClosed;
     setMenuClosed(!menuClosed);
-    // 两侧抽屉互斥(2026-10-24 用户裁定):开菜单抽屉即收右抽屉
+    // 两侧抽屉互斥:开菜单抽屉即收右抽屉
     if (opening && sidebarFloating && !tabState.collapsed) {
       setTabStates((s) => setCollapsed(s, isWelcome ? WELCOME_TAB_SEAT : openSessionId, true));
     }
@@ -87,24 +87,24 @@ export function useAppMenu(opts: {
     () => ({ canBack: navControls.canBack, canForward: navControls.canForward, back: navBackStable, forward: navForwardStable }),
     [navControls.canBack, navControls.canForward, navBackStable, navForwardStable],
   );
-  /** kind 透传(2026-11-17 用户实测「加载会话时的占位是普通欢迎页」):侧栏 attach 链带回的会话形态
+  /** kind 透传(「加载会话时的占位是普通欢迎页」):侧栏 attach 链带回的会话形态
    *  在此曾丢失(只转 3 参)——Sunx 会话加载期落普通欢迎面;补齐第 5 参 */
   const openSessionFromMenu = useStableCallback((sessionId: string, root: string, journalId?: string, kind?: string): void => { closeMenuDrawer(); openSession(sessionId, root, journalId, false, kind); });
   const closeDirViewStable = useStableCallback((): void => setMenuDir(null));
   const openSettingsFromMenu = useStableCallback((): void => { closeMenuDrawer(); openSettings(); });
-  /** 设置面板/行直达(2026-11-21 全局搜索):开设置覆盖层并落指定面板;row=行锚(SettingsShell 滚动) */
+  /** 设置面板/行直达(全局搜索):开设置覆盖层并落指定面板;row=行锚(SettingsShell 滚动) */
   const openSettingsPaneStable = useStableCallback((pane: string, row?: string): void => {
     closeMenuDrawer();
     setSettingsPane({ id: pane, row });
     if (!settingsOpen) openSettings();
   });
-  /** 定时任务层开合(2026-11-20):侧栏入口开(抽屉态自动收),页内返回/Esc 关 */
+  /** 定时任务层开合:侧栏入口开(抽屉态自动收),页内返回/Esc 关 */
   const openSchedulesFromMenu = useStableCallback((): void => {
     closeMenuDrawer();
     setScheduleFocus(null); // 手动开页:不继承上次搜索落点
     setSchedulesMain(true);
   });
-  /** 搜索「定时任务」条目跳转(2026-11-21):开任务页并把该卡滚入视野+短高亮 */
+  /** 搜索「定时任务」条目跳转:开任务页并把该卡滚入视野+短高亮 */
   const openScheduleFromSearchStable = useStableCallback((id: string): void => {
     closeMenuDrawer();
     setScheduleFocus(id);
@@ -117,24 +117,24 @@ export function useAppMenu(opts: {
   /** 「在会话中创建」：退层 → 欢迎页 → 输入框预填示例提示词（用户可改后发送；agent 用
    *  create_scheduled_task 工具落档）——与 New chat 同路径，goal 走 preset 序号通道 */
   const createScheduleInChatStable = useStableCallback((): void => {
-    revealMain(); // 落主区欢迎面,主区覆盖态先唤起(2026-12-10 裁定「开新对话类动作自动打开主对话」)
+    revealMain(); // 落主区欢迎面,主区覆盖态先唤起(「开新对话类动作自动打开主对话」)
     setSchedulesMain(false);
     presetCompose(null, scheduleCreateExample());
     setPage('welcome');
     recordNav({ k: 'welcome' });
   });
-  /** 设置资源页「在会话中创建」(2026-12-01,与定时任务同链路):关设置覆盖层 → 欢迎页预填
+  /** 设置资源页「在会话中创建」(与定时任务同链路):关设置覆盖层 → 欢迎页预填
    *  对应面板示例提示词(默认全局作用域,见 settings/create-in-chat.ts) */
   const createSettingsInChatStable = useStableCallback((pane: SettingsCreatePane): void => {
-    revealMain(); // 落主区欢迎面,主区覆盖态先唤起(2026-12-10 裁定同上)
+    revealMain(); // 落主区欢迎面,主区覆盖态先唤起(同上)
     if (settingsOpen) closeSettings();
     presetCompose(null, settingsCreateExample(pane));
     setPage('welcome');
     recordNav({ k: 'welcome' });
   });
-  /** 侧栏点会话直达(2026-11-18):在座表命中=直接 openSession 复用运行时(零网络),未命中=false
+  /** 侧栏点会话直达:在座表命中=直接 openSession 复用运行时(零网络),未命中=false
    *  走既有 newSession+attach 两步链(首次冷开仍需日志装载,不可免)。
-   *  2026-12-02 用户裁定「抽屉状态点击任意会话都关闭菜单栏」:直达路径同样先收浮窗抽屉——
+   *  「抽屉状态点击任意会话都关闭菜单栏」:直达路径同样先收浮窗抽屉——
    *  此前只有冷开路径经 openSessionFromMenu 收抽屉,live 命中路径漏收,抽屉留在原地 */
   const openLiveSeatStable = useStableCallback((journalId: string): boolean => {
     // 仅会话内切换走直达:从欢迎页点会话=一次「打开」(既有 newSession+attach 链语义/收编核对不变)
@@ -146,7 +146,7 @@ export function useAppMenu(opts: {
     return true;
   });
   const newChatFromMenu = useStableCallback((): void => {
-    revealMain(); // 落主区欢迎面,主区覆盖态先唤起(2026-12-10 裁定「侧栏需要打开主对话的操作都加上」)
+    revealMain(); // 落主区欢迎面,主区覆盖态先唤起(「侧栏需要打开主对话的操作都加上」)
     closeMenuDrawer();
     setSchedulesMain(false);
     presetCompose(null);
@@ -154,7 +154,7 @@ export function useAppMenu(opts: {
     recordNav({ k: 'welcome' });
   });
   const composeInFromMenu = useStableCallback((root: string): void => {
-    revealMain(); // 同上(2026-12-10 裁定)
+    revealMain(); // 同上
     closeMenuDrawer();
     setSchedulesMain(false);
     presetCompose(root);
@@ -163,7 +163,7 @@ export function useAppMenu(opts: {
   });
   const collapseMenuStable = useStableCallback((): void => setMenuClosed(true));
   const openProjectDirectoryStable = useStableCallback((root: string): void => { openProjectDirectory(root); });
-  /** 文件树点开(2026-11-20 终审 minor):关定时任务层——层内无文件树,但层在时点击不应在层后开页签 */
+  /** 文件树点开:关定时任务层——层内无文件树,但层在时点击不应在层后开页签 */
   const openFileFromTreeStable = useStableCallback((filePath: string, root: string): void => {
     setSchedulesMain(false);
     openFileFromTree(filePath, root);

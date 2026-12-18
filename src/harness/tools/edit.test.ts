@@ -172,15 +172,15 @@ test('edit：read-only 档拒绝；规则名域——Edit(deny) 命中 edit、Wr
   }
 });
 
-test('edit：SUNSHINE.md 目标 → 快照过期回执（与 write 同一口径）', async () => {
+test('edit：AGENTS.md 目标 → 快照过期回执（与 write 同一口径）', async () => {
   const root = tmp();
   try {
-    writeRoot(root, 'SUNSHINE.md', '# proj\nold line\n');
+    writeRoot(root, 'AGENTS.md', '# proj\nold line\n');
     const { registry, safety } = makeRegistry(root);
-    const r = await registry.execute('edit', { path: 'SUNSHINE.md', oldString: 'old line', newString: 'new line', replaceAll: null }, safety);
+    const r = await registry.execute('edit', { path: 'AGENTS.md', oldString: 'old line', newString: 'new line', replaceAll: null }, safety);
     assert.ok(r.ok);
     assert.match(r.value.stdout, /edited \+\d+ -\d+/);
-    assert.match(r.value.stdout, /snapshot is stale/, 'SUNSHINE.md 改写附快照过期回执');
+    assert.match(r.value.stdout, /snapshot is stale/, 'AGENTS.md 改写附快照过期回执');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

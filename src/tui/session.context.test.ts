@@ -24,7 +24,7 @@ test('会话控制器：/context 输出各段大小与占窗口比例，链段�
   delete process.env.SUNSHINEX_CONTEXT_WINDOW;
   const tmp = tmpdir('sunshinex-ctx-');
   try {
-    fs.writeFileSync(path.join(tmp, 'SUNSHINE.md'), '# 项目约定\n- 提交前跑全量测试\n');
+    fs.writeFileSync(path.join(tmp, 'AGENTS.md'), '# 项目约定\n- 提交前跑全量测试\n');
     const skillDir = path.join(tmp, '.sunshinex', 'skills', 'demo-skill');
     fs.mkdirSync(skillDir, { recursive: true });
     fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: demo\nversion: 1.0.0\n---\n\nBody.');
@@ -37,10 +37,10 @@ test('会话控制器：/context 输出各段大小与占窗口比例，链段�
     await ctrl.submit('/context');
     const text = ctrl.getState().messages.filter((m) => m.role === 'system').map((m) => m.text).join('\n');
     assert.ok(/Context: [\d,]+ \/ 200,000 tokens \([\d.]+% used, [\d,]+ free\)/.test(text), '头行汇总（缺省窗口 200k）');
-    for (const label of ['system prompt (stable)', 'instructions (SUNSHINE.md)', 'skills index', 'memory index', 'compacted summary', 'session chain']) {
+    for (const label of ['system prompt (stable)', 'instructions (AGENTS.md)', 'skills index', 'memory index', 'compacted summary', 'session chain']) {
       assert.ok(text.includes(label), `分段 ${label} 呈现`);
     }
-    assert.ok(rowTokens(text, 'instructions \\(SUNSHINE\\.md\\)') > 0, 'SUNSHINE.md 两行指令计入指令段');
+    assert.ok(rowTokens(text, 'instructions \\(AGENTS\\.md\\)') > 0, 'AGENTS.md 两行指令计入指令段');
     assert.ok(rowTokens(text, 'skills index') > 0, '技能清单段计入');
     const expected = chainToHistoryItems(ctx.chainView()).reduce((s, i) => s + estimateTokens(i.content), 0);
     assert.equal(rowTokens(text, 'session chain'), expected, '链段=Σ estimateTokens(链行)（与 ctx 水位同口径）');
@@ -103,12 +103,12 @@ test('会话控制器：/context 窗口分母随 SUNSHINEX_CONTEXT_WINDOW，带�
 test('构成口径自洽：TUI 分支输入与 contextBreakdown 纯函数一致（快照分段/压缩水位齐备）', async () => {
   const tmp = tmpdir('sunshinex-ctx-parts-');
   try {
-    fs.writeFileSync(path.join(tmp, 'SUNSHINE.md'), '- 只有一行约定\n');
+    fs.writeFileSync(path.join(tmp, 'AGENTS.md'), '- 只有一行约定\n');
     const ctrl = new SessionController({ root: tmp, model: new ScriptedAdapter([]) });
     const ctx = ctrl.runtime.harness.context;
     ctx.appendChain([{ action: 'task', observation: 'Current instruction: x' }]);
     const parts = ctx.snapshotPartsView();
-    assert.ok(parts.instructions.length > 0, '指令段非空（SUNSHINE.md 已写盘）');
+    assert.ok(parts.instructions.length > 0, '指令段非空（AGENTS.md 已写盘）');
     assert.deepEqual(
       [...parts.instructions, ...parts.skills, ...parts.agents, ...parts.teams, ...parts.memory].map((i) => i.content),
       ctx.snapshotView().map((i) => i.content),

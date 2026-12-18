@@ -161,8 +161,9 @@ test('resolveSafe 判界异常按拒绝处理（spec 2.1 兜底条款）', () =>
   }
 });
 
-// ═══════════ userConfigDir 白名单围栏（2026-11-21 channels spec §5.3 / Task 14）═══════════
-// 写族路径 ∈ ~/.sunshinex/：白名单四面（skills/**、agents/**、teams/**、SUNSHINE.md）放行，
+// ═══════════ userConfigDir 白名单围栏（2026-11-21 channels spec §5.3 / Task 14；Task 17 扩容）═══════════
+// 写族路径 ∈ ~/.sunshinex/：白名单六面（skills/**、agents/**、teams/**、prompts/**、
+// sunx/<模板id>/sunx.md、AGENTS.md）放行，
 // 其余恒拒——应用档（mcp.json/serve-token/schedules.json/plugins/gui）与三容器 data
 // （projects/sunx/channels）只读；自 dataDir 子树交给记忆+技能两窄口；自 root/活动树豁免；
 // 用户 allow 不可放宽。读族零影响。范式对齐 chain.settings-protect.test.ts：
@@ -263,10 +264,10 @@ test('围栏⑥：写 ~/.sunshinex/agents/** 与 teams/**（team.md）放行（�
   });
 });
 
-test('围栏⑦：写 ~/.sunshinex/SUNSHINE.md 放行（白名单单档）', () => {
+test('围栏⑦：写 ~/.sunshinex/AGENTS.md 放行（白名单单档）', () => {
   withFenceChain(({ chain, userCfg }) => {
-    const target = path.join(userCfg, 'SUNSHINE.md');
-    assertGateAllow(chain.evaluate('Write', { path: target }), target, '用户级 SUNSHINE.md');
+    const target = path.join(userCfg, 'AGENTS.md');
+    assertGateAllow(chain.evaluate('Write', { path: target }), target, '用户级 AGENTS.md');
   });
 });
 
@@ -322,5 +323,45 @@ test('围栏⑫：读族不受影响（settings.json/serve-token/三容器 data 
     }
     const g = chain.evaluate('Grep', { path: path.join(userCfg, 'sunx', 'j-1', 'data') });
     assert.equal(g.allowed, true, `Grep 域外读按 D1 缺省全放：${g.allowed ? '' : g.reason}`);
+  });
+});
+
+// ═══════════ 白名单扩容（2026-12-14 dynamic-prompt-slots Task 17）═══════════
+// 新增两面：prompts/**（提示词槽位覆写档）与 sunx/<模板id>/sunx.md（Sunx 章程模板窄口）。
+// 模板窄口数据容器防漏：~/.sunshinex/sunx/<journalId>/data/** 是运行态只读域——journalId
+// 走 sess_ 前缀且含下划线，kebab 正则自然排除；模板 id 形态=kebab + depth2 + 精确 basename。
+
+test('围栏⑬：写 ~/.sunshinex/prompts/** 放行（白名单扩容·Task 17）', () => {
+  withFenceChain(({ chain, userCfg }) => {
+    const target = path.join(userCfg, 'prompts', 'x.md');
+    assertGateAllow(chain.evaluate('Write', { path: target }), target, '用户级 prompts 写');
+  });
+});
+
+test('围栏⑭：写 ~/.sunshinex/sunx/<模板id>/sunx.md 放行（sunx 模板窄口·kebab id·depth2）', () => {
+  withFenceChain(({ chain, userCfg }) => {
+    const target = path.join(userCfg, 'sunx', 'my-agent', 'sunx.md');
+    assertGateAllow(chain.evaluate('Write', { path: target }), target, 'sunx 模板窄口写');
+  });
+});
+
+test('围栏⑮：写 ~/.sunshinex/sunx/sess_abc/data/foo.md 恒拒（实例持久化域 data 只读·数据容器防漏）', () => {
+  withFenceChain(({ chain, userCfg }) => {
+    const target = path.join(userCfg, 'sunx', 'sess_abc', 'data', 'foo.md');
+    assertHardDeny(chain.evaluate('Write', { path: target }), target, 'sunx 会话域 data');
+  });
+});
+
+test('围栏⑯：写 ~/.sunshinex/sunx/sess_abc/sunx.md 恒拒（sess_ journalId 含下划线非 kebab 模板 id）', () => {
+  withFenceChain(({ chain, userCfg }) => {
+    const target = path.join(userCfg, 'sunx', 'sess_abc', 'sunx.md');
+    assertHardDeny(chain.evaluate('Write', { path: target }), target, 'sunx 会话域 sunx.md');
+  });
+});
+
+test('围栏⑰：写 ~/.sunshinex/sunx/Other/sunx.md 恒拒（大写非 kebab 模板 id）', () => {
+  withFenceChain(({ chain, userCfg }) => {
+    const target = path.join(userCfg, 'sunx', 'Other', 'sunx.md');
+    assertHardDeny(chain.evaluate('Write', { path: target }), target, 'sunx 模板大写 id');
   });
 });

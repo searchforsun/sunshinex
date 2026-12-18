@@ -18,7 +18,7 @@ describe('SkillsPane SKILL.md 预览弹窗', () => {
         return Promise.resolve({ body: '---\nname: demo\n---\n# Demo Title\n\nhello **world**\n' });
       },
     };
-    render(<SkillsPane conn={conn} root="" title="Skills" />);
+    render(<SkillsPane conn={conn} title="Skills" />);
     fireEvent.click(await screen.findByRole('button', { name: 'A demo skill' }));
     const dlg = await screen.findByRole('dialog', { name: 'demo' });
     await waitFor(() => expect(dlg.querySelector('h1')?.textContent).toBe('Demo Title'));

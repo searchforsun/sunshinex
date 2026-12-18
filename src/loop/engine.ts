@@ -6,6 +6,7 @@ import {
   LoopTermination,
   ModelTier,
   NodeOutput,
+  PromoteGate,
   SessionEvent,
   SteerLine,
   StopReason,
@@ -32,7 +33,7 @@ export interface LoopDeps {
   model: ModelAdapter;
   /** 项目根绝对路径（环境事实注入：提示词告知模型工作目录，杜绝相对路径瞎拼） */
   root?: string;
-  /** 活动根提供者（2026-11-23 路线一）：loop 内 Reactor 轮边界环境事实巡检消费——worktree 翻转在
+  /** 活动根提供者：loop 内 Reactor 轮边界环境事实巡检消费——worktree 翻转在
    *  daemon 主链（loop 模板）同样被尾追 env 行；缺席（fork 图等无接缝装配）=巡检自然 no-op */
   activeRoot?: () => string | null;
   router?: ModelRouter;
@@ -46,11 +47,13 @@ export interface LoopDeps {
   effort?: import('../types').ReasoningEffort;
   /** 输出样式分叉（交互面级 run 常量，进稳定段）：装配面注入（TUI=terminal）；缺省回 MARKDOWN_LINE 通用约定 */
   outputStyle?: import('../types').OutputStyle;
-  /** 会话形态随主链 Reactor 同源透传（2026-11-15 sunx 稳定段分支，fix round 1）：'sunx' = 身份槽替换 +
+  /** 会话形态随主链 Reactor 同源透传（sunx 稳定段分支）：'sunx' = 身份槽替换 +
    *  编排章程行（prompts/shared.ts 单点；agent 节点 childDeps 原样下传 new Reactor）；缺席=standard 字节不变 */
   kind?: import('../types').SessionKind;
   /** 用户中断信号（Esc/Ctrl+C）：agent 节点下传 Reactor；判据模型调用同样尊重（见 nodes.ts modelJudge） */
   signal?: AbortSignal;
+  /** 插入发送让路面（front 置首）：装配根注入，agent 节点原样下传 Reactor（仅 session 作用域消费） */
+  promote?: PromoteGate;
   /** 运行中穿插通道（对标 CC queued messages，用户→运行时方向）：下传循环内构造的 Reactor，session 主链步边界 drain 消费；fork 私有面不消费（reactor 侧 scope 闸门） */
   steer?: () => SteerLine[];
   /** 作用域：session=主链追加（缺省）；fork=私有执行（零主链回写，graph loop 节点用） */
@@ -60,7 +63,7 @@ export interface LoopDeps {
   /** 后台沉淀管线（装配层注入；CLI 收尾 await drain 用）：纯类型依赖，内联 import 规避模块环 */
   pipeline?: import('../harness/memory/pipeline').MemoryPipeline;
   /** MCP 装配就绪门槛（Harness 注入）：run 入口统一 await——mcp__ 工具注册完成后才进首节点；拒绝转确定性 failed（装配期 fail-fast 收敛为节点状态）。
-   *  返回值=会话内热载漂移说明行（2026-10-30：mcp.json 变更重注册后的工具面 diff；引擎按 notice 行落链） */
+   *  返回值=会话内热载漂移说明行（mcp.json 变更重注册后的工具面 diff；引擎按 notice 行落链） */
   mcpReady?: () => Promise<string[] | void>;
   /** MCP 连接收口（Harness 注入）：CLI 命令收尾关闭 stdio 子进程，防悬挂事件循环 */
   mcpClose?: () => Promise<void>;
@@ -129,7 +132,7 @@ export class LoopEngine {
     if (this.deps.mcpReady) {
       try {
         const drift = await this.deps.mcpReady();
-        // 会话内热载漂移行落链（2026-10-30）：mcp.json 变更重注册后的工具面 diff——本轮 Reactor 种子
+        // 会话内热载漂移行落链：mcp.json 变更重注册后的工具面 diff——本轮 Reactor 种子
         // 在其之后捕获（agentNode 逐 run 构造），wire 即携带「新增/移除/更新工具」认知
         for (const line of Array.isArray(drift) ? drift : []) {
           this.deps.context.appendChain([{ action: 'notice', observation: line }]);

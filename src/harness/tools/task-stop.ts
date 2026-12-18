@@ -13,7 +13,7 @@ function receipt(stdout: string): { exitCode: number; stdout: string; stderr: st
   return { exitCode: 0, stdout, stderr: '', timedOut: false };
 }
 
-/** 板键：原生 id 直查，或台账 label（=板派发登记的板 id 本名）反查（2026-12-08 统一 id 后
+/** 板键：原生 id 直查，或台账 label（=板派发登记的板 id 本名）反查（统一 id 后
  *  旧档 task-tN 补前缀方言随 dispatchTag 单点退役） */
 function boardKeyOf(board: TaskBoard, tasks: TaskRegistry, rawId: string): string | undefined {
   const snap = board.snapshot().tasks;
@@ -59,7 +59,7 @@ export function stopBoardTask(board: TaskBoard, tasks: TaskRegistry, rawId: stri
 }
 
 /** 执行体中止并收口台账。stop 句柄由提交方挂载（fork/teammate=abort，external=强杀）；已终态的 finish 幂等。
- *  reason(2026-11-16 用户裁定「取消类型」):task_stop 工具=agent 自主取消;HTTP 直停(后台任务页签钮)=manual */
+ *  reason(取消类型):task_stop 工具=agent 自主取消;HTTP 直停(后台任务页签钮)=manual */
 export function abortLedger(tasks: TaskRegistry, ledger: BackgroundTask | undefined, reason: TaskStopReason = 'agent'): void {
   if (ledger === undefined) return;
   ledger.stop?.();
@@ -111,7 +111,7 @@ export function makeTaskStopTool(tasks: TaskRegistry, board?: TaskBoard): Regist
       }
       if (task.status === 'running') {
         abortLedger(tasks, task);
-        // 回执格式(2026-11-17 用户裁定「为什么加了 task 前缀,为什么没有直接获取到任务名」根治):
+        // 回执格式(「为什么加了 task 前缀,为什么没有直接获取到任务名」根治):
         //   裸 id 起头+任务名直随(title=purpose/转入 label;exec 台账 label=命令原文,不再示命令)
         return receipt(`${taskId} stopped — ${task.title ?? task.label}`);
       }

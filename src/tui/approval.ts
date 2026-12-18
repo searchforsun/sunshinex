@@ -105,13 +105,13 @@ export function interrupt(ctrl: SessionController): boolean {
     ctrl.state = { ...ctrl.state, question: undefined };
     pendingQ.resolve({ type: 'dismissed' });
   }
-  // 待确认计划（2026-11-03 无感化）：exit_plan executor 阻塞等裁决中——中断=deny 回填放弃本轮
+  // 待确认计划（无感化）：exit_plan executor 阻塞等裁决中——中断=deny 回填放弃本轮
   // （executor 恢复凭中止信号收尾,run interrupted;arm 保持）。悬卡无 run 在途=旧式弃卡（防御路径）
   if (ctrl.pendingPlan) {
     void ctrl.confirmPlan(false);
     return true;
   }
-  // 排队穿插行随中断**保留并转暂停**（2026-10-19 用户裁决「中断不丢弃队列」，废止旧「中断即丢弃」）：
+  // 排队穿插行随中断**保留并转暂停**（中断不丢弃队列）：
   // 暂停态不自动发送（收口补跑跳过），新提交空闲态直接发送/运行中照常入队；主动恢复（Ctrl+Q 面板 R）
   // 后继续按序自动发送。一次性模式变更回执上屏（非队列操作回显——用户须知道待发条目不会自跑）
   const pendingSteer = ctrl.steeringPending();

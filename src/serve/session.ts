@@ -2,37 +2,38 @@ import * as path from 'node:path';
 import { spillImages } from './images-cache';
 import { createKernelRuntime } from '../session/runtime';
 import { resolveDataDir } from '../config/data-dir';
-import { parseTier } from '../runtime';
-import { parseEffort } from '../model/effort';
 import type { ModelTier, ReasoningEffort, SessionKind } from '../types';
 import { ModelSwitcher } from '../model/catalog';
 import type { KernelRuntime } from '../session/runtime';
-import type { ScheduleCreateSeam, ScheduleCreateTargetDefaults } from '../harness/tools/schedule-create-tool';
+import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
-import type { ApprovalDecision, AskUserAnswer, SessionEvent, SunxPeerRef, TodoItem } from '../types';
+import type { ApprovalDecision, AskUserAnswer, ContextItem, SessionEvent, SunxPeerRef, TodoItem } from '../types';
+import { compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
+import { newId } from '../ids';
 import { applyBoardEvent, emptyBoard } from '../taskboard/model';
 import { t } from '../i18n';
 import type { TaskBoardState } from '../taskboard/model';
 import type { AgentTeam } from '../taskboard/team-registry';
 import { applyDelegation } from '../delegation/projection';
 import type { Delegation } from '../delegation/projection';
-import { boardEventFrom } from '../tui/session';
+import { boardEventFrom } from '../taskboard/translate';
 import type { SessionJournal, JournalEvent } from '../session/journal';
 import * as fs from 'fs';
 import type { SnapshotEntry } from '../session/journal';
 import { SessionKernel, type KernelEvent, type SteerItem } from '../session/kernel';
-import { kernelEventRows, reduceWakeScheduleRows, reducePendingRows } from '../session/seglog';
+import { FrontSteerGate } from '../session/front-steer';
+import { kernelEventRows } from '../session/seglog';
 import type { SegRowLike, WakeScheduleRecord, PendingMaterial } from '../session/seglog';
 import type { KernelEntry } from '../session/entry';
-import { WakeController, WAKE_GOAL, toWakeRefs, buildScheduleWakeNotification, buildSessionRestoredNotification, SCHEDULE_WAKE_GOAL, RESTORED_WAKE_GOAL } from '../session/wake';
-import { boardTaskTitleOf, buildWakeNotice } from '../session/wake-host';
+import { WakeController, toWakeRefs, buildScheduleWakeNotification, buildSessionRestoredNotification } from '../session/wake';
+import { buildWakeNotice } from '../session/wake-host';
 import type { WakeTaskInput, RestoredInterrupted, RestoredMaterial } from '../session/wake';
 import { TimerController } from '../session/timer';
-import { forkDispatch } from '../harness/subagent';
 import { readSessionMeta, writeSessionMeta, sessionsDir, journalDisplayTitle } from '../session/journal';
-import { resolveRunWindow, reactorMaxStepsEnv, subagentTokenCapEnv } from '../config/termination-config';
-import { derivePlanName, parseNumberedSteps, PLAN_MODE_NOTE } from '../harness/plan-flow';
+import { resolveRunWindow } from '../config/termination-config';
+import { derivePlanName, parseNumberedSteps, planModeNote } from '../harness/plan-flow';
+import { resolvePromptSlot } from '../harness/prompts/registry';
 import type { PlanDecision } from '../harness/plan-flow';
 import { writePlanDoc } from '../session/journal';
 import { listChanges, diffChangeSets } from './session-changes';
@@ -43,6 +44,9 @@ import type { ApprovalFrame, AskFrame, DaemonFrame, PlanApprovalFrame } from './
 import { suspendApprovalOn, suspendAskOn, awaitPlanApprovalOn, resolvePendingPlanApprovalOn, denyPlanPendingsOn, resolvePendingApprovalOn, resolvePendingAskOn, denyPendingOn, pendingSnapshotOn, pendingFramesOn, type PendingEntry, type SnapshotPendingRow } from './session-approval';
 import { syncSessionStoresOn, hookJournalSinkOn, ensureBrowserKeyOn, ensureMintedWithBirthOn, ensureJournalMintedOn, ensureSunxBirthOn, persistSnapshotRowOn, shadowJournalEventsOn } from './session-journal';
 import { diffPreImageForOn, snapshotByCallOn, turnChangeForOn, artifactsAggregatedOn } from './session-snapshot';
+import { setTierOn, clearTierOn, setEffortOn, clearEffortOn, setModelOn, persistSelectionOn, scheduleCreateDefaultsOn, currentModelIdOn } from './session-selection';
+import { armScheduleOn, logScheduleRowOn, fireScheduledOn, rearmSchedulesOn, seedPendingMaterialsOn, pumpWakeNoticeOn, submitWakeOn, submitRestoredRoundOn } from './session-wake';
+import { boardTaskTitleOn, trackTodoEventOn, seedTodoBatchesOn, seedShadowOn, pullBoardFromHarnessOn, reconcileBoardWithHarnessOn, syncBoardStopToShadowOn } from './session-board';
 /** RunMeta 本体上收内核条目模型(src/session/entry,内核单点)——此处 type re-export 供既有消费方 */
 export type { RunMeta } from '../session/entry';
 /** snapshot 挂起段行类型随 D116 批2 迁 session-approval（挂起面单点）——此处 type re-export 供既有消费方 */
@@ -74,7 +78,7 @@ export interface EventFrame {
 /** GET /session/:id/snapshot 载荷（G2 Ruling 1 两轨分工的归档面快照）；G5 增 team 段（teammate
  *  投影——harness.team 同源），pending 段由 daemon 侧合并（挂起表 daemon 级资产，session 不持——
  *  见 daemon.handleSnapshot） */
-/** 分页形态(2026-10-26 三期):缺省尾窗 200;before/limit 向前翻页。tail 与 before 互斥 */
+/** 分页形态(三期):缺省尾窗 200;before/limit 向前翻页。tail 与 before 互斥 */
 export interface SessionSnapshotPage {
   tail?: number;
   before?: number;
@@ -82,9 +86,10 @@ export interface SessionSnapshotPage {
 }
 
 /** 会话 todo 批次行(快照载荷面):daemon 权威投影,GUI「待办」页签直显(不再仅靠转录派生)。
- *  2026-11-25「给待办一个标题参数」:title=模型自拟清单名,同标题跨轮更新归并为**同一待办**
+ *  「给待办一个标题参数」:title=模型自拟清单名,同标题跨轮更新归并为**同一待办**
  *  (key/ts=首写落定,updatedTs=最近更新);goal/userKey(用户气泡回链)退役 */
-interface SessionTodoBatch {
+/** todo 批次行（看板投影态）——导出 = 拆分件 session-board 消费（D126 批G;type-only 零运行时边） */
+export interface SessionTodoBatch {
   key: string;
   ts: number;
   /** 最近一次更新时刻(跨轮归并后就地推进;旧行缺省=ts) */
@@ -99,7 +104,7 @@ interface SessionSnapshot {
   /** 内核流式游标(G14.51 归位):快照时刻的 openRun/openSeg——客户端装载直用,不再从条目反推 */
   openRun: number;
   openSeg: number;
-  /** 分页元数据(2026-10-26 三期,恒在):total=内核条目全量数;oldestSeq=本页最旧 seq
+  /** 分页元数据(三期,恒在):total=内核条目全量数;oldestSeq=本页最旧 seq
    *  (客户端向前翻页游标);hasMore=本页之前仍有更早条目 */
   total: number;
   oldestSeq?: number;
@@ -109,7 +114,7 @@ interface SessionSnapshot {
   status: 'idle' | 'running';
   lastSeq: number;
   team: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number }>;
-  /** 在飞子智能体标签（spawn/后台任务子代——不在 team 名册，2026-11-27）:GUI 悬空 run 封口的
+  /** 在飞子智能体标签（spawn/后台任务子代——不在 team 名册）:GUI 悬空 run 封口的
    *  第二权威（与 team.busy 并集），防在飞子代被误封「已停止」；重启后恒空=悬空轮照旧封口 */
   subagents: string[];
   /** 工作区 AgentTeam 注册表投影（teamId/name/createdAt） */
@@ -122,21 +127,21 @@ interface SessionSnapshot {
   effort?: ReasoningEffort;
   /** G10-C1d 排队插话段(steering FIFO 快照;seq=队列下标,cancel 寻址键);images=随行图片附件 */
   queued: Array<{ seq: number; text: string; images?: string[] }>;
-  /** 队列暂停态（2026-11-23 用户裁定「中断同时暂停队列」）：真=轮收束不自动发出,待发条目留存,
+  /** 队列暂停态（「中断同时暂停队列」）：真=轮收束不自动发出,待发条目留存,
    *  GUI 队列面板显示暂停横幅;解除仅经队列恢复端点 */
   queuePaused: boolean;
-  /** 归档态(2026-10-21):旁车 meta archived 回读——GUI 顶栏归档钮/徽标三态播种;未附 journal 恒 false */
+  /** 归档态:旁车 meta archived 回读——GUI 顶栏归档钮/徽标三态播种;未附 journal 恒 false */
   archived: boolean;
-  /** todo 批次权威投影(2026-10-31 用户裁定):journal 全量派生+live 增量——GUI 直显,无旧档兼容面 */
+  /** todo 批次权威投影:journal 全量派生+live 增量——GUI 直显,无旧档兼容面 */
   todoBatches: SessionTodoBatch[];
-  /** fork 血缘(2026-11-04 用户裁定「分叉于会话」横幅面):journal header forkedFrom 读数(kind='fork'
+  /** fork 血缘(「分叉于会话」横幅面):journal header forkedFrom 读数(kind='fork'
    *  主链分档;side=辅助档不显)。title=父档显示题(journalDisplayTitle 单点)。原生会话缺省缺席 */
   forkedFrom?: { sessionId: string; title: string };
 }
 
-/** submit 结果：ok=true 受理（HTTP 202 面）；ok=false 拒（运行中 409——不排队，GUI 侧无队列语义，
- *  排队会静默吞掉用户意图） */
-type SessionSubmitResult = { ok: true } | { ok: false; status: 409; error: string };
+/** submit 结果：ok=true 受理（HTTP 202 面；compacting=true 表示已进入提交前置自动压缩，
+ *  压缩完成前不落用户气泡）；ok=false 拒（运行中 409——不排队，GUI 侧无队列语义，排队会静默吞掉用户意图） */
+type SessionSubmitResult = { ok: true; compacting?: true } | { ok: false; status: 409; error: string };
 
 /** interrupt 结果：ok=true 已发中止信号；ok=false 无在跑 run（409 面） */
 type SessionInterruptResult = { ok: true } | { ok: false; error: string };
@@ -164,11 +169,11 @@ const EVENT_BUFFER_CAP = 512;
  *  signal 无视的工具悬挂 teardown；超时即放行进后续步骤 */
 const ABORTED_RUN_SETTLE_MS = 2_000;
 
-/** 通道元信息 → 会话冻结层文本（2026-11-23 用户裁定「平台/聊天 id/应用名进系统上下文」）：
+/** 通道元信息 → 会话冻结层文本（「平台/聊天 id/应用名进系统上下文」）：
  *  全静态字段——同一聊天所有轮次逐字节一致（前缀缓存零损失）；发言用户是动态的（群聊每人
  *  不同）**不进此层**，由消息级 [来自 x]: 前缀承载（router ⑫）。appName 可改（设置页改名），
- *  改名后新轮次缓存重铸一次为可接受代价（用户裁定确认）。
- *  身份来源（2026-11-25 裁定「和 sunx 是隔离的,应该注入的是应用名称」）：通道会话的身份字段
+ *  改名后新轮次缓存重铸一次为可接受代价。
+ *  身份来源（「和 sunx 是隔离的,应该注入的是应用名称」）：通道会话的身份字段
  *  只取此处的应用名称——身份由数据来源决定,不靠措辞约束模型 */
 function channelMetaCharter(m: { platform: string; chatId: string; appName?: string; userName?: string; userId?: string }): string {
   const lines = [
@@ -176,7 +181,7 @@ function channelMetaCharter(m: { platform: string; chatId: string; appName?: str
     `当前聊天 id: ${m.chatId}`,
   ];
   if (m.appName !== undefined && m.appName !== '') lines.push(`当前应用名称: ${m.appName}`);
-  // 单聊用户身份（2026-11-25 用户裁定「上下文中应该知道当前用户 userid 和用户名」）:群聊发送者
+  // 单聊用户身份（「上下文中应该知道当前用户 userid 和用户名」）:群聊发送者
   // 随消息变（消息级 [来自 名字（id）] 前缀承载）,单聊对象固定=聊天人——出生定版进冻结层
   if (m.userName !== undefined || m.userId !== undefined) {
     const name = m.userName !== undefined && m.userName !== '' ? m.userName : m.userId ?? '';
@@ -205,47 +210,49 @@ export interface SessionRuntimeOpts {
   mintPid: () => string;
   /** 模型切换器（G10-C1b）：daemon 装配为 ModelSwitcher 时注入（全会话共享同一实例——切换 daemon 级生效） */
   modelSwitcher?: ModelSwitcher;
-  /** 会话形态（2026-11-15 sunx P1 Task 4）：'sunx' 时 assemble() 透传 createKernelRuntime——稳定段身份槽/
+  /** 会话形态（sunx P1 Task 4）：'sunx' 时 assemble() 透传 createKernelRuntime——稳定段身份槽/
    *  编排章程、SUNX_FACE_TOOLS 白名单、fork 子代 kind 继承全链激活；缺席=standard 装配逐字节不变 */
   kind?: SessionKind;
-  /** 自定义会话名（2026-11-15 sunx P1 Task 4）：出生 meta 落 title——只进 G14.16 既有显示链
+  /** 自定义会话名（sunx P1 Task 4）：出生 meta 落 title——只进 G14.16 既有显示链
    *  （侧栏/悬浮卡/列表题），不进提示词（出生身份行不变） */
   name?: string;
-  /** 实例品性原文（charter，2026-11-15 sunx §17.1 用户面=品性/代码面=charter）：assemble() 透传
+  /** 实例品性原文（charter，sunx §17.1 用户面=品性/代码面=charter）：assemble() 透传
    *  ContextManager 会话冻结层（全局 → 项目 → 品性）；后续编辑走 /session/:id/charter 尾追替代行 */
   charter?: string;
-  /** Sunx 所属群（2026-11-26 群组规格 §3.2）：出生 meta 落 groupId；缺席=不写键（读取兜底默认群） */
+  /** Sunx 所属群（群组规格 §3.2）：出生 meta 落 groupId；缺席=不写键（读取兜底默认群） */
   groupId?: string;
-  /** 通道元信息（2026-11-23 用户裁定「平台/聊天 id/应用名进系统上下文」）：assemble() 透传
+  /** 通道元信息（「平台/聊天 id/应用名进系统上下文」）：assemble() 透传
    *  ContextManager 会话冻结层——出生定版一次不重写（前缀缓存纪律：同一聊天逐字节一致；
    *  动态发言用户走消息级 [来自 x]: 前缀不入此层）；缺席=普通会话装配字节不变 */
   channelMeta?: { platform: string; chatId: string; appName?: string; userName?: string; userId?: string };
-  /** 定时分派清单接缝（2026-11-25 用户裁定④,session-lifecycle io 透传）：task_status 工具回执附段 */
+  /** 定时分派清单接缝（session-lifecycle io 透传）：task_status 工具回执附段 */
   schedulesFor?: (root: string) => Array<{ name: string; nextRunAt: number | null }>;
-  /** 持久化域目录（2026-11-15 sunx P3 Task 2 域绑定）：sunx 出生即铸档时由 createSessionIn 注入
+  /** 持久化域目录（sunx P3 Task 2 域绑定）：sunx 出生即铸档时由 createSessionIn 注入
    *  `~/.sunshinex/sunx/<journalId>/data`——assemble() 透传 buildHarness（持久化数据面全落域），
    *  `dataDir` 外窥供 handler 寻址；缺席（standard/TUI/CLI）=resolveDataDir(root) 既有推导逐字节不变 */
   dataDir?: string;
-  /** 定时任务创建接缝（2026-11-20）：daemon 注入 ScheduleEngine 出口，assemble() 透传
+  /** 定时任务创建接缝：daemon 注入 ScheduleEngine 出口，assemble() 透传
    *  createKernelRuntime——create_scheduled_task 工具由它落档/布防；缺席=工具不注册（TUI/CLI） */
   scheduleCreate?: ScheduleCreateSeam;
-  /** create_scheduled_task 落点解析（2026-11-21 用户裁定「SUNX/通道自己创建定时任务」）：daemon
+  /** create_scheduled_task 落点解析（「SUNX/通道自己创建定时任务」）：daemon
    *  按会话身份回填——sunx 实例={target:'sunx',journalId},通道聊天会话={target:'channel',绑定键}；
    *  工具缺省合并进草稿；缺席/普通会话=project（新建会话）原样 */
   scheduleCreateTarget?: () => import('../harness/tools/schedule-create-tool').ScheduleCreateTargetDefaults | undefined;
-  /** send_channel_message 接缝（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
+  /** send_channel_message 接缝（spec §6;「补上 send_channel_message」）：
    *  daemon lifecycleIo channelSendFor 按 sessionId 注入，assemble() 透传 harness——
    *  send_channel_message 工具由它投递到绑定聊天；缺席=工具不注册（TUI/CLI） */
   channelSend?: { send(text: string): Promise<boolean> };
-  /** 跨 Sunx 对等消息接缝（2026-11-26 用户裁定「两个工具实现 sunx 之间的聊天」）：
+  /** 跨 Sunx 对等消息接缝（「两个工具实现 sunx 之间的聊天」）：
    *  daemon lifecycleIo sunxPeersFor 按 sessionId 注入，assemble() 透传 harness——
    *  list_sunx_peers/send_sunx_messages 由它枚举活实例/投递；缺席=工具不注册（TUI/CLI/子面） */
   sunxPeers?: SunxPeersSeam;
-  /** 执行后端（spec 2026-11-24 远程工作区 SSH §7,Task 6）：`ssh://` root 的会话由
+  /** 执行后端（远程工作区 SSH spec §7,Task 6）：`ssh://` root 的会话由
    *  session-lifecycle 构造期经 backendForRoot(remotePool) 解析后注入（SshBackend——exec/文件
    *  工具链落 SSH 通道远端），assemble() 透传 createKernelRuntime → buildHarness → new Harness
    *  的 opts.backend；缺席=Harness 缺省 ProcessSandbox,本地零变化 */
   backend?: import('../types').ToolBackend;
+  /** 子智能体模型覆写解析：settings.subagentModel → 已构建适配器（daemon 固定模型会话同用共享切换器） */
+  resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
 }
 
 /** 会话模式（G10-C1b，spec §3.2）：read-only/acceptEdits/full-access 为权限档（=PermissionMode）；
@@ -258,37 +265,37 @@ type SessionTier = ModelTier;
 
 export class SessionRuntime {
   readonly id: string;
-  /** 会话工作区根(树会话=工作树路径;可变仅经 rehomeRoot——attach 按档归位,2026-11-11 树会话
+  /** 会话工作区根(树会话=工作树路径;可变仅经 rehomeRoot——attach 按档归位,树会话
    *  重启回主分支根修:GUI 恢复链只有组根,journal 旁车 meta.root 才是真根) */
   root: string;
-  /** 会话形态（2026-11-15 sunx P1 Task 4；2026-11-15 final review fix wave 起可变——唯一写点
+  /** 会话形态（sunx P1 Task 4；可变——唯一写点
    *  reCast）：出生装配定死，存实例字段——reset/rehomeRoot/reCast 换铸经同一 assemble() 每次透传
    *  不丢（setMode 真档直切不换铸更是零风险）；sunx 判定外窥供 charter 编辑端点 409 面消费 */
   sessionKind: SessionKind | undefined;
-  /** 自定义会话名（2026-11-15）：仅出生 meta.title 消费（显示链），不进提示词；reCast 唯一写点。
+  /** 自定义会话名：仅出生 meta.title 消费（显示链），不进提示词；reCast 唯一写点。
    *  公开 = 拆分件 session-journal 出生 meta 消费（D116 批2） */
   sessionName: string | undefined;
-  /** 创建名外窥(sunx P2 2026-11-15 用户实测「打开就是新会话」修):title GET 未铸档窗口回显
+  /** 创建名外窥(sunx P2「打开就是新会话」修):title GET 未铸档窗口回显
    *  创建名——打开即显姓名,窗口期到首条消息落 birth 为止;sessionKind 同款公开面 */
   get sunxName(): string | undefined {
     return this.sessionName;
   }
-  /** 通道绑定外窥（2026-11-25 用户裁定「每个会话的名称和普通会话一样」）：channelMeta 在场=
+  /** 通道绑定外窥（「每个会话的名称和普通会话一样」）：channelMeta 在场=
    *  通道聊天会话——title GET 的出生名回落对其关闭（顶栏随首条消息总结/重命名走,不再钉
    *  应用名;手建 Sunx 回落保持「打开即显姓名」既有语义） */
   get channelMeta(): { platform: string; chatId: string; appName?: string } | undefined {
     return this.opts.channelMeta;
   }
-  /** 持久化域目录外窥（2026-11-15 sunx P3 Task 2 寻址面单点）：注入（sunx 出生即铸档）=域目录；
+  /** 持久化域目录外窥（sunx P3 Task 2 寻址面单点）：注入（sunx 出生即铸档）=域目录；
    *  缺席=resolveDataDir(root) 既有推导——handler/attach 链/会话内落盘面统一改走本外窥后，
    *  standard 字节不变、sunx 全部持久化面（journal/meta/台账/板/记忆/计划书/快照）自动随域 */
   get dataDir(): string {
     return this.opts.dataDir ?? resolveDataDir(this.root);
   }
-  /** 实例品性原文（2026-11-15 sunx §17.1）：assemble() 每次换铸透传 ContextManager 品性冻结层；
+  /** 实例品性原文（sunx §17.1）：assemble() 每次换铸透传 ContextManager 品性冻结层；
    *  reCast 唯一写点 */
   private sessionCharter: string | undefined;
-  /** 品性当前态（2026-11-15 sunx P2 Task 7 GET 读面事实源）：出生 charter 起步，编辑端点
+  /** 品性当前态（sunx P2 Task 7 GET 读面事实源）：出生 charter 起步，编辑端点
    *  noteCharterEdit 单点推进——charterLayer 构造即冻结不随编辑动（前缀缓存纪律+append-only
    *  替代行语义），读面若直读冻结层，编辑后 GET 会落出生旧文（合同测试 ⑨b 红检实证） */
   private charterCurrent: string | null;
@@ -298,63 +305,58 @@ export class SessionRuntime {
   opts: SessionRuntimeOpts;
   /** 会话运行时本体（reset 时整体换新——软重置等价 /new：换 Harness 即换上下文链/沉淀管线/steering） */
   private runtimeImpl: KernelRuntime;
-  private current?: CurrentRun;
+  current?: CurrentRun;
   /** 轮收尾观察者（一次性；run finally 清空——定时任务执行记录）。finally 内 current 清位后同步回调 */
   private readonly runEndListeners = new Set<(info: RunEndInfo) => void>();
   /** 唤醒控制器（bg-wake spec §3）：登记/合批/续发单点；receipted 查 harness live 面（换铸后新实例同账本对象） */
-  private readonly wake = new WakeController({
+  readonly wake = new WakeController({
     busy: () => this.current !== undefined,
     receipted: (id) => this.runtimeImpl.harness.tasks.isReceipted(id),
     fire: (tasks) => this.submitWake(tasks),
     onLimit: () => this.pump({ type: 'notice', text: 'auto-wake limit reached (no user message in between)', ts: Date.now() }),
   });
 
-  /** 定时调度控制器（2026-11-15 sunx P2 Task 3）：会话级单活跃调度位——到点=fireScheduled 宿主接缝
+  /** 定时调度控制器（sunx P2 Task 3）：会话级单活跃调度位——到点=fireScheduled 宿主接缝
    *  （组 notice+起轮/schedule_task 先派发，同一回调内完成）；busy 排队沿 WakeController 空闲判定模式。
    *  reset/reCast 换铸随 disposeRuntime reset()（句柄收口，WakeController 同纪律） */
-  private readonly timer = new TimerController({
+  readonly timer = new TimerController({
     busy: () => this.current !== undefined,
     fire: (rec, lateMs) => this.fireScheduled(rec, lateMs),
   });
   /** 定时调度 id 计数器（sched-<n>，会话内单调——机制行/回执寻址键；重启后 attach 重布防沿用档上 id 不重铸） */
-  private scheduleSeq = 0;
+  scheduleSeq = 0;
 
-  /** 工具 arm 接缝（harness opts.schedule 注入，仅 sunx 装配）：id 铸造+未触发态机制行落档+
-   *  被替换者终态行（回放面跳过的闸门——替换语义跨重启不复活旧调度） */
+  /** 定时/唤醒族薄委托（D126 批G 迁 session-wake——控制器与登记态在宿主,函数面迁出,文档随迁） */
   private armSchedule(input: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string } {
-    const id = `sched-${(this.scheduleSeq += 1)}`;
-    const prev = this.timer.scheduled;
-    this.armScheduleRecord({ ...input, id });
-    this.logScheduleRow({ ...input, id });
-    return { id, ...(prev !== undefined ? { replacedId: prev.id } : {}) };
+    return armScheduleOn(this, input);
   }
 
-  /** 调度位装配单点（工具 arm 与 attach 重布防共用）：先落被替换者终态行再换位——顺序保证
-   *  journal 扫描（按 id 末行）永远看到替换者已终结 */
-  private armScheduleRecord(rec: WakeScheduleRecord): void {
-    const prev = this.timer.scheduled;
-    if (prev !== undefined && prev.id !== rec.id) this.logScheduleRow({ ...prev, firedAt: Date.now() });
-    this.timer.arm(rec);
+  private fireScheduled(rec: WakeScheduleRecord, lateMs: number): boolean {
+    return fireScheduledOn(this, rec, lateMs);
   }
 
-  /** wake-schedule 机制行落档单点（runmeta 直写先例——arm 非内核转录事件，不经 kernelEventRows）：
-   *  尽力落档，写失败不影响运行面 */
-  private logScheduleRow(rec: WakeScheduleRecord): void {
-    try {
-      this.journal?.log({
-        t: 'wake-schedule',
-        id: rec.id,
-        fireAt: rec.fireAt,
-        note: rec.note,
-        ...(rec.taskSpec !== undefined ? { taskSpec: rec.taskSpec } : {}),
-        ...(rec.firedAt !== undefined ? { firedAt: rec.firedAt } : {}),
-      });
-    } catch {
-      // 尽力落档：机制行写失败不阻断调度运行面
-    }
+  rearmSchedules(rows: ReadonlyArray<SegRowLike>): void {
+    rearmSchedulesOn(this, rows);
   }
 
-  /** pending 机制行落档单点（2026-11-15 sunx P2 Task 4,wake-schedule 同先例——挂起非内核转录事件，
+  seedPendingMaterials(rows: ReadonlyArray<SegRowLike>): void {
+    seedPendingMaterialsOn(this, rows);
+  }
+
+  private pumpWakeNotice(md: string, payload: { wake?: unknown; schedule?: boolean; restored?: boolean }): void {
+    pumpWakeNoticeOn(this, md, payload);
+  }
+
+  private submitWake(tasks: WakeTaskInput[]): boolean {
+    return submitWakeOn(this, tasks);
+  }
+
+  submitRestoredRound(interrupted: ReadonlyArray<RestoredInterrupted>, materials: ReadonlyArray<PendingMaterial>): boolean {
+    return submitRestoredRoundOn(this, interrupted, materials);
+  }
+
+
+  /** pending 机制行落档单点（sunx P2 Task 4,wake-schedule 同先例——挂起非内核转录事件，
    *  不经 kernelEventRows）：suspend 入口落 pending-open、resolve/deny 出口落 pending-resolve。
    *  尽力而为落档纪律：写失败不影响挂起运行面（帧广播照常）。journal 未挂载（测试直构）即丢弃。
    *  公开 = 拆分件 session-approval 挂起/回执审计行消费（D116 批2；bindStopAudit 取消面同用） */
@@ -367,66 +369,14 @@ export class SessionRuntime {
     }
   }
 
-  /** 到点回调（TimerController fire 接缝）：plan 武装态不受理（留位待下次轮收束——submitWake 同判定）
-   *  → 连续唤醒上限计入（触顶=调度终结[落终态行防重放重发]、放弃起轮——定时唤醒受同一防循环约束）
-   *  → schedule_task 先 fork 派发（dispatch fork 通道同款路径 forkDispatch 单点）→ 起定时唤醒轮
-   *  （submitWake 同管线：notice 携 schedule 标记+run 固定序）。受理才落终态行——回队/停机跨越
-   *  （R7）保持未触发态，重启重布防补发至多一次 */
-  private fireScheduled(rec: WakeScheduleRecord, lateMs: number): boolean {
-    if (this.planArmed()) return false;
-    if (!this.wake.consumeChain()) {
-      this.logScheduleRow({ ...rec, firedAt: Date.now() });
-      return true;
-    }
-    if (rec.taskSpec !== undefined) {
-      // schedule_task：先派发再起轮——同一回调内完成；派发失败不阻断唤醒轮（简报随 notice 正文可见）。
-      // 到点派发在 run 外（控制器空闲判定保证；防御式复读）：runner 预算源随 reactor run 起止挂/摘
-      // （reactor.ts attachParent），空闲期无源=INVALID_STATE——挂缺省预算（maxSteps 同 reactor 缺省
-      // 口径 reactorMaxStepsEnv ?? 400；tokenCap 同 SUNSHINEX_SUBAGENT_TOKEN_CAP 单点）后即摘：
-      // spawnBackground 同步捕获预算，子代随后自跑不依赖父源；在途 run 在场则不触碰其预算源
-      const runner = this.runtimeImpl.harness.runner;
-      const idle = this.current === undefined;
-      if (idle) {
-        const tokenCap = subagentTokenCapEnv();
-        runner.attachParent(() => ({ maxSteps: reactorMaxStepsEnv() ?? 400, ...(tokenCap !== undefined ? { tokenCap } : {}) }));
-      }
-      try {
-        forkDispatch(runner, { spec: rec.taskSpec, ...(rec.note !== '' ? { label: rec.note } : {}) });
-      } catch (e) {
-        console.error('[serve] scheduled dispatch failed:', e);
-      } finally {
-        if (idle) runner.detachParent();
-      }
-    }
-    const accepted = this.submit(SCHEDULE_WAKE_GOAL, undefined, { schedule: { note: rec.note, lateMs } }).ok;
-    if (accepted) this.logScheduleRow({ ...rec, firedAt: Date.now() });
-    return accepted;
-  }
-
-  /** attach 重布防（P2 Task 3，session-lifecycle.attachSessionIn 在 attachJournal 之后调用）：
-   *  journal wake-schedule 机制行回放——已触发（firedAt 终态行在场）跳过，未触发项 re-arm；
-   *  fireAt 已过（daemon 停机跨越）=R7 错过：到点即补发一次并在通知文注明延迟时长
-   *  （TimerController.arm 对过期 fireAt 延迟 0 异步即发，迟到时长现算）。多枚未触发档行按行序
-   *  逐枚入位（单活跃位替换语义，末行为准）。id 计数器随回放播种存档最大位（fix round 1）——
-   *  每实例 scheduleSeq 归零，不播种则重启后首铸 sched-1 必撞存档 id（by-id 末行映射遮蔽存档
-   *  审计史；撞存活调度时替换终态行守卫 prev.id!==rec.id 还会漏落终态行） */
-  rearmSchedules(rows: ReadonlyArray<SegRowLike>): void {
-    for (const rec of reduceWakeScheduleRows(rows)) {
-      const m = /^sched-(\d+)$/.exec(rec.id);
-      if (m !== null) this.scheduleSeq = Math.max(this.scheduleSeq, Number(m[1]));
-      if (rec.firedAt !== undefined) continue;
-      this.armScheduleRecord(rec);
-    }
-  }
-
-  /** 恢复轮素材清单（2026-11-15 sunx P2 Task 4）：attach 回放产出——journal pending 机制行中**未决**
+  /** 恢复轮素材清单（sunx P2 Task 4）：attach 回放产出——journal pending 机制行中**未决**
    *  （open 无 resolve 对位=daemon 重启蒸发的挂起）转成素材（问题原文+选项+askedBy 归因），由恢复后
    *  的 Sunx 在新 run 重新处理（Task 5 接线消费）。裁定 ②：**不复活 promise**——不重建挂起表、不重发
    *  挂起帧（executor 已死,复活无消费者;GUI 卡不复活）,本字段是唯一产出物。裁定 ④：standard/sunx
    *  同产（行面/回放面普适）,素材消费（恢复轮 notice）限 sunx（Task 5 范围）。生命周期（裁定 3）：
    *  attach 时产出 → Task 5 恢复轮消费后 clearPendingMaterial 清空;幂等——素材由行推导非累加态,
    *  下一次 attach 前再重启则重产（seedPendingMaterials 整列替换） */
-  private pendingMaterials: PendingMaterial[] = [];
+  pendingMaterials: PendingMaterial[] = [];
 
   /** 素材清单外窥（Task 5 恢复轮 notice 消费接口；Task 4 移交义务清偿——返回类型收口
    *  ReadonlyArray,消费侧不可变） */
@@ -439,53 +389,6 @@ export class SessionRuntime {
     this.pendingMaterials = [];
   }
 
-  /** attach 回放单点（session-lifecycle.attachSessionIn 在 rearmSchedules 之后调用,同区并列）：
-   *  journal 全量行 → reducePendingRows → 未决素材整列替换（旧档无行=空列,行为不变;已决行仅审计
-   *  不入素材）。纯内存赋值零副作用——不 pump 不广播不落档 */
-  seedPendingMaterials(rows: ReadonlyArray<SegRowLike>): void {
-    this.pendingMaterials = reducePendingRows(rows).open;
-  }
-
-  /** 板任务名解析（daemon 侧板投影）：wake-host 单点委托，板投影来源（this.board.tasks）为宿主差异面 */
-  private boardTaskTitle(ledgerId: string): string | undefined {
-    return boardTaskTitleOf(ledgerId, this.board.tasks);
-  }
-
-  /** 唤醒 notice 落链单点（G2 收敛,2026-11-16）：宿主泵（帧缓冲+WS 广播+kernel.pump 全链——直调
-   *  kernel.pump 只落档不发帧,GUI live 收不到）+ 链尾 note。任务/定时/恢复三种唤醒轮共用 */
-  private pumpWakeNotice(md: string, payload: { wake?: unknown; schedule?: boolean; restored?: boolean }): void {
-    this.pump({ type: 'notice', text: md, payload, ts: Date.now() });
-    this.runtimeImpl.harness.context.appendChain([{ action: 'note', observation: md }]);
-  }
-
-  /** 唤醒轮入口（fire 接缝）：plan 武装态不受理（批次回队）；真 submit 双态收口，快照/统计/续发全共用 */
-  private submitWake(tasks: WakeTaskInput[]): boolean {
-    if (this.planArmed()) return false;
-    return this.submit(WAKE_GOAL, undefined, { tasks }).ok;
-  }
-
-
-  /**
-   * 恢复唤醒轮入口（R9,2026-11-15 sunx P2 Task 5）：session-lifecycle.attachSessionIn 全序收尾后
-   * 一次性 fire-and-forget 调用——专用 submitWake 变体第三员（notice→run 固定序同管线）。触发判定
-   * 在调用方（attach 序已有信息推导：板 init 自愈读面+台账孤儿 stopped 读面+挂起素材清单——零新增
-   * 生产状态）；本入口只管起轮纪律：
-   * - standard 会话零触发（裁定 4）——kind 守卫最前；
-   * - 计入连续唤醒上限（consumeChain——与任务/定时唤醒同账本,触顶 onLimit 由控制器发,本口静默弃）；
-   * - 消费口（裁定 3）：起跑成功即 clearPendingMaterial（素材单次消费——本实例语义;409 丢弃不清,
-   *   行推导幂等下次 attach 重产）;
-   * - busy 竞争用户优先（裁定 2）：恢复轮走 submit 单 run 锁,409（run 在途）即丢弃并落 skip notice
-   *   「recovery round skipped: session busy」——素材已入链可被下一轮自然消费,不做复杂排队。
-   */
-  submitRestoredRound(interrupted: ReadonlyArray<RestoredInterrupted>, materials: ReadonlyArray<PendingMaterial>): boolean {
-    if (this.sessionKind !== 'sunx') return false;
-    if (this.planArmed()) return false;
-    if (!this.wake.consumeChain()) return false;
-    const accepted = this.submit(RESTORED_WAKE_GOAL, undefined, { restored: { interrupted, materials } }).ok;
-    if (accepted) this.clearPendingMaterial();
-    else this.pump({ type: 'notice', text: 'recovery round skipped: session busy', ts: Date.now() });
-    return accepted;
-  }
   /** 事件环形缓冲（补发窗口）：pump/emitBypassFrame 单点写入，连接建立即逐会话补发；帧自带
    *  seq+sessionId。4B-2 定长环形实现（ringHead/ringCount 游标,写入 O(1)）——旧
    *  Array.push+shift 每次溢出搬移全窗(512 项),子智能体高频流下每帧 O(n)；回放面
@@ -499,14 +402,17 @@ export class SessionRuntime {
    *  公开 = 拆分件 session-journal shadowJournalEventsOn 水位读数消费（D116 批2） */
   lastSeqNum = 0;
   /** 影子投影（G2 snapshot 套件）：board/delegation 与 TUI session 同源纯件从同一事件流推导 */
-  private board: TaskBoardState = emptyBoard();
-  private delegations: Delegation[] = [];
+  board: TaskBoardState = emptyBoard();
+  delegations: Delegation[] = [];
   /** 会话内核转录（session-kernel spec §3,P2 接入）：pump 同源喂入,snapshot 的 messages 字段
    *  （reset 换新实例清空）。持久化 = v3 单档唯一写者：内核段级事件经 persistKernelEvent 落
    *  journal 行（seg/seg-update/run-open/truncate;chain/compact/runmeta 行为既有路径）——
    *  collector 与 G14.213b 第二 jsonl 退役,装载走 attach 位 reduceSegRows */
   private kernel: SessionKernel;
-  /** 对等连环深度（2026-12-07 用户裁定「成员互发要加循环检测」）：连续由对等消息触发的轮数
+  /** 插入发送让路面（front 置首转后台）：pending 现读内核队列（reset 换内核不悬空），
+   *  仅 steerFront（GUI 点击插入入口）触发 request，普通入队不触发 */
+  private readonly promoteGate = new FrontSteerGate(() => this.kernel.steerPendingItems().some((x) => x.front));
+  /** 对等连环深度（「成员互发要加循环检测」）：连续由对等消息触发的轮数
    *  （中间无真实用户输入）——run 起点记账（submit 内：fromSunx 在场+1/缺席归零/wake 中性）。
    *  deliverToTarget 对 ≥CAP 的目标拒发：环上任一节点到顶即断链——两方乒乓、多方环（A→B→C→A）
    *  与广播级联同式覆盖（环上每节点都在收,深度都在涨,首个到顶者关门）。重启归零（会话级活性护栏,
@@ -520,10 +426,10 @@ export class SessionRuntime {
   /** G14.17 run 内 usage/ctx 末值（pump 旁路捕获，run 收尾落旁车 meta 后随下次 submit 清零） */
   private runUsage?: { total: number; cache: number; prompt: number; completion: number; genMs: number; ttftMs: number; ttftRounds: number };
   private runCtxUsed?: number;
-  /** 会话 todo 批次权威投影(2026-10-31 用户裁定「任务历史持久化可见」):attach 自 journal 全量行
+  /** 会话 todo 批次权威投影(「任务历史持久化可见」):attach 自 journal 全量行
    *  派生(seedTodoBatches)+live 随段级事件增量维护(trackTodoEvent)——内核环形窗 CAP 2000 之外的
    *  老批次只有档上有,GUI 转录派生面覆盖不到;快照载荷以此为准(不留旧 daemon 兼容面) */
-  private todoBatches: SessionTodoBatch[] = [];
+  todoBatches: SessionTodoBatch[] = [];
   /** fork 血缘读数缓存( lineage 随档不变,按 journalId 键控失效——换挂/轮转后重读) */
   private forkedFromCache: { jid: string; info: SessionSnapshot['forkedFrom'] } | null = null;
   /** attach/出生挂载的会话日志（T2）：在场即链行续落（context.onContextChange 订阅）与 teardown seal；
@@ -537,7 +443,7 @@ export class SessionRuntime {
    *  公开 = 拆分件 session-approval landPlanDecision 批准落档消费（D116 批2） */
   currentMode: SessionMode;
 
-  // ---- plan 模式（2026-11-03 无感化,ask_question 同构）：无宿主编排状态机——armed 提交=会话作用域
+  // ---- plan 模式（无感化,ask_question 同构）：无宿主编排状态机——armed 提交=会话作用域
   // run（read-only 覆盖在座）,exit_plan executor 弹卡阻塞等裁决,裁决落档后同 run 无感继续;
   // 挂起复用 approval/ask 挂起表形态。----
 
@@ -548,7 +454,7 @@ export class SessionRuntime {
   private activeGoal = '';
 
   /** arm 判定单点：mode==='plan' 即 armed——下条提交走 read-only 覆盖+计划提示 note（纪律档强制先规划） */
-  private planArmed(): boolean {
+  planArmed(): boolean {
     return this.currentMode === 'plan';
   }
 
@@ -563,7 +469,7 @@ export class SessionRuntime {
     return false;
   }
 
-  /** exit_plan 出牌接缝（2026-11-03 无感化;2026-11-04 泛化）：落盘计划文件+挂起行（卡/帧）+
+  /** exit_plan 出牌接缝（无感化;泛化）：落盘计划文件+挂起行（卡/帧）+
    *  阻塞等裁决;批准落档由 resolvePendingPlanApproval 在 executor 恢复前完成。run 不收口——
    *  界面保持运行中（与 ask_question「等待回答」同观感）。任何档可调（通用提案工具） */
   private async planAwaitDecision(name: string, doc: string): Promise<PlanDecision> {
@@ -590,7 +496,7 @@ export class SessionRuntime {
     this.opts = opts;
     this.id = opts.id;
     this.root = opts.root;
-    this.sessionKind = opts.kind; // 构造入参落实例字段（2026-11-15 sunx P1 Task 4）——换铸透传不丢
+    this.sessionKind = opts.kind; // 构造入参落实例字段（sunx P1 Task 4）——换铸透传不丢
     this.sessionName = opts.name;
     this.sessionCharter = opts.charter;
     this.charterCurrent = opts.charter ?? null;
@@ -600,7 +506,7 @@ export class SessionRuntime {
     this.bindStopAudit(this.runtimeImpl);
   }
 
-  /** 任务停止审计线（2026-11-21 用户需求）：后台任务终态 stopped 时——该任务名下若有待答提问
+  /** 任务停止审计线：后台任务终态 stopped 时——该任务名下若有待答提问
    *  （子智能体路由版 ask，req.askedBy 归因），取消并落 pending-resolve、在主对话留一行说明
    *  （否则用户只看到子转录停在「正在等待回答」+轮带已停止，无从判断「问了没等到」还是「压根没问」）。
    *  换铸（reset/rehomeRoot/setMode）后须对新运行时重绑 */
@@ -623,10 +529,10 @@ export class SessionRuntime {
     });
   }
 
-  /** attach 重挂根(2026-11-11):档记 meta.root 在盘且异于壳根时由 attachSessionIn 调——**整链换根**
+  /** attach 重挂根:档记 meta.root 在盘且异于壳根时由 attachSessionIn 调——**整链换根**
    *  不止字段:装配面(沙箱 cwd/安全链信任根/快照 sink root/感知)都按 opts.root 铸造,须换新运行时
    *  (reset/setMode 同路径)。attach 时壳为出生态(无实质事件),换铸零损;旧运行时后台收割。
-   *  dataDir 可选钉住(2026-12-10 根修):standard 会话 dataDir 本由 root 惰性推导——壳根=通道域
+   *  dataDir 可选钉住(根修):standard 会话 dataDir 本由 root 惰性推导——壳根=通道域
    *  目录、真根=远程 ssh:// 时换根会把推导域骤变(projects 域),journal 寻址/续写错位(attach
    *  400 unknown journalId / 会话落错域)。归位时把归位前数据域显式落 opts,数据域与 cwd 解耦 */
   rehomeRoot(root: string, dataDir?: string): void {
@@ -643,7 +549,7 @@ export class SessionRuntime {
   }
 
   /**
-   * 会话形态重铸（2026-11-15 final review fix wave，spec §13 P1 场景「用户关掉 GUI 重开恢复」根修）：
+   * 会话形态重铸（spec §13 P1 场景「用户关掉 GUI 重开恢复」根修）：
    * GUI 重开链 = 壳 newSession（无 kind=standard 出生态）→ attach 附 journal——旁车 meta.kind='sunx'
    * 而在座壳非 sunx 时由 attachSessionIn 调本方法把壳重铸为 sunx 形态（kind/charter/name 三字段与
    * 构造入参同面，assemble 单点透传不丢）。rehomeRoot 同路径先例：attach 时壳为出生态（零实质事件
@@ -656,7 +562,7 @@ export class SessionRuntime {
     this.sessionKind = opts.kind;
     this.sessionName = opts.name;
     this.sessionCharter = opts.charter ?? undefined; // null=无品性层（装配 charter 键缺席同形）
-    this.charterCurrent = opts.charter ?? null; // 读面=调用方传文（fix round 1：attach 侧 meta.charterText 编辑文优先/缺席回落快照出生文——与链回放替代行同文,读面/模型面两窗不漂移;null=无品性层同缺席门。reset 路径另归 birth 文,见 reset() 注释）
+    this.charterCurrent = opts.charter ?? null; // 读面=调用方传文（attach 侧 meta.charterText 编辑文优先/缺席回落快照出生文——与链回放替代行同文,读面/模型面两窗不漂移;null=无品性层同缺席门。reset 路径另归 birth 文,见 reset() 注释）
     this.runtimeImpl = this.assemble();
     this.bindStopAudit(this.runtimeImpl);
     if (this.journal !== undefined) {
@@ -683,142 +589,35 @@ export class SessionRuntime {
     this.trackTodoEvent(ev);
   }
 
-  /** todo 批次 live 增量(权威投影维护面):todo_write 工具段=按**标题**归并(2026-11-25:
-   *  同标题跨轮更新=同一待办,首写 key/ts 不漂,updatedTs 推进;无标题退签名归并,旧行为) */
+  /** 看板/影子族薄委托（D126 批G 迁 session-board——投影态与帧道在宿主,函数面迁出,文档随迁） */
+  private boardTaskTitle(ledgerId: string): string | undefined {
+    return boardTaskTitleOn(this, ledgerId);
+  }
+
   private trackTodoEvent(ev: KernelEvent): void {
-    if (ev.t !== 'seg-open') return;
-    const en = ev.entry;
-    if (en.kind !== 'tool' || en.name !== 'todo_write') return;
-    const rawInput = en.input as { todos?: unknown; title?: unknown } | undefined;
-    const arr = rawInput !== undefined && Array.isArray(rawInput.todos) ? rawInput.todos : [];
-    const title = typeof rawInput?.title === 'string' ? rawInput.title.trim() : '';
-    const items = arr
-      .map((o) => {
-        const x = (o ?? {}) as { text?: unknown; status?: unknown };
-        const text = typeof x.text === 'string' ? x.text : '';
-        const status: SessionTodoBatch['items'][number]['status'] = x.status === 'completed' ? 'completed' : x.status === 'in_progress' ? 'in_progress' : 'pending';
-        return { text, status };
-      })
-      .filter((x) => x.text !== '');
-    if (items.length === 0) return;
-    // 归并键:标题优先(模型改写条目措辞也收敛同一待办);无标题退条目签名(旧行为)
-    const groupOf = (b: SessionTodoBatch): string => (b.title !== undefined ? `t:${b.title}` : `s:${b.items.map((i) => i.text).join('|')}`);
-    const mine = title !== '' ? `t:${title}` : `s:${items.map((i) => i.text).join('|')}`;
-    const idx = this.todoBatches.findIndex((b) => groupOf(b) === mine);
-    if (idx >= 0) this.todoBatches[idx] = { ...this.todoBatches[idx], updatedTs: en.ts, items };
-    else this.todoBatches.push({ key: `t${en.seq}`, ts: en.ts, updatedTs: en.ts, ...(title !== '' ? { title } : {}), items });
+    trackTodoEventOn(this, ev);
   }
 
-  /** journal 全量行 → todo 批次(attach 播种单点,2026-10-31 用户裁定「任务历史持久化可见」):
-   *  todo_write tool 行按**标题**归并(2026-11-25:同标题跨轮=同一待办,首写 key/ts/updatedTs 落定;
-   *  无标题退条目签名,旧行为),ts 正序。坏行字段缺省回落逐行跳过 */
   seedTodoBatches(rows: ReadonlyArray<SegRowLike>): void {
-    for (const row of rows) {
-      if (row.t !== 'seg') continue;
-      const kind = typeof row.kind === 'string' ? row.kind : undefined;
-      if (kind !== 'tool') continue;
-      const name = typeof row.name === 'string' ? row.name : undefined;
-      const seq = typeof row.seq === 'number' ? row.seq : undefined;
-      if (name !== 'todo_write' || seq === undefined) continue;
-      const input = row.input !== undefined && typeof row.input === 'object' && row.input !== null ? (row.input as { todos?: unknown; title?: unknown }) : undefined;
-      const arr = input !== undefined && Array.isArray(input.todos) ? input.todos : [];
-      const title = typeof input?.title === 'string' ? input.title.trim() : '';
-      const items = arr
-        .map((o) => {
-          const x = (o ?? {}) as { text?: unknown; status?: unknown };
-          const text = typeof x.text === 'string' ? x.text : '';
-          const status: SessionTodoBatch['items'][number]['status'] = x.status === 'completed' ? 'completed' : x.status === 'in_progress' ? 'in_progress' : 'pending';
-          return { text, status };
-        })
-        .filter((x) => x.text !== '');
-      if (items.length === 0) continue;
-      const batch: SessionTodoBatch = { key: `t${seq}`, ts: typeof row.ts === 'number' ? row.ts : 0, updatedTs: typeof row.ts === 'number' ? row.ts : 0, ...(title !== '' ? { title } : {}), items };
-      const idx = this.todoBatches.findIndex((b) => b.key === batch.key);
-      if (idx >= 0) this.todoBatches[idx] = batch;
-      else this.todoBatches.push(batch);
-    }
-    // 2026-11-25:同标题(同一份待办)合并保留**首写** key/ts(唯一 id 稳定,创建时间=首写
-    // 时刻),条目与 updatedTs 取最新——与 live 路径同口径;无标题退签名归并(旧行为)
-    const groupOf = (b: SessionTodoBatch): string => (b.title !== undefined ? `t:${b.title}` : `s:${b.items.map((i) => i.text).join('|')}`);
-    const byGroup = new Map<string, SessionTodoBatch>();
-    for (const b of [...this.todoBatches].sort((a, b) => (a.updatedTs ?? a.ts) - (b.updatedTs ?? b.ts))) {
-      const g = groupOf(b);
-      const prev = byGroup.get(g);
-      byGroup.set(g, prev !== undefined ? { ...prev, updatedTs: b.updatedTs ?? b.ts, items: b.items } : b);
-    }
-    this.todoBatches = [...byGroup.values()].sort((a, b) => a.ts - b.ts);
+    seedTodoBatchesOn(this, rows);
   }
 
-  /** attach 回种(G14.2xx 内核层落库):journal 影子行折叠回影子投影——board/delegation 行经翻译
-   *  折叠(快照即恢复,重启/重连/换渲染层不再空板空委派);subagent 行以**帧重放**交还渲染层
-   *  (agent 页签的聚合面从帧重建,与实时流同一消费通道)。daemon.attach 序在 kernelSeed 后调用 */
   seedShadow(events: ReadonlyArray<JournalEvent>): void {
-    for (const row of events) {
-      if (row.t === 'board') {
-        // 旧写面(serve 级短暂窗口)ev 键兼容:同义原始事件二取一;缺一跳过(坏行不得炸 attach)
-        const raw = (row as { e?: SessionEvent }).e ?? (row as { ev?: SessionEvent }).ev;
-        if (raw === undefined) continue;
-        const bev = boardEventFrom(raw);
-        if (bev !== undefined) this.board = applyBoardEvent(this.board, bev);
-      } else if (row.t === 'delegation') {
-        this.delegations = applyDelegation(this.delegations, row.e);
-      } else if (row.t === 'subagent') {
-        this.emitShadowFrame(row.e);
-      }
-    }
+    seedShadowOn(this, events);
   }
 
-  /**
-   * attachJournal 收养 TeamStore 后:GUI 影子板改以物理板快照为权威——journal 影子回放缺
-   * artifact.durationMs(旧 emit 未带)且与盘面 createdAt 偶发不一致;物理板 event sourcing
-   * 含完整 createdAt/耗时,重启后任务/编排时间面同源。盘空则保留 seedShadow 板(旧档兜底)。
-   */
   pullBoardFromHarness(): void {
-    const physical = this.runtimeImpl.harness.taskboard.snapshot();
-    if (Object.keys(physical.tasks).length === 0) return;
-    this.board = physical;
+    pullBoardFromHarnessOn(this);
   }
 
-  /**
-   * attach 后板投影对齐:Harness TaskBoard.init 已把打开态自愈为 cancelled,但 seedShadow 会从
-   * journal 回放旧 running/pending 盖回影子板——GUI 出现不可停孤儿(物理板已终态、stop 幂等无事件)。
-   * 物理板为生命周期权威:影子打开态跟 harness 对齐,差异经 pump 落档+广播。
-   */
   reconcileBoardWithHarness(): void {
-    const physical = this.runtimeImpl.harness.taskboard;
-    const auth = physical.snapshot().tasks;
-    for (const task of Object.values(this.board.tasks)) {
-      if (task.status !== 'pending' && task.status !== 'running') continue;
-      const live = auth[task.id];
-      // harness 仍打开 → stopTask 发事件经 onEvent→pump 同步影子
-      if (live !== undefined && (live.status === 'pending' || live.status === 'running')) {
-        physical.stopTask(task.id);
-        continue;
-      }
-      // harness 已终态(或缺失):影子单独补 cancelled,落档防下次 attach 再孤儿
-      const from = task.status;
-      const note = from === 'running'
-        ? 'interrupted by restart (execution lost — recreate the task if needed)'
-        : 'no live executors after restart — recreate the task if needed';
-      this.pump({
-        type: 'task-status-changed',
-        ts: Date.now(),
-        payload: { taskId: task.id, from, status: 'cancelled', note },
-      });
-    }
+    reconcileBoardWithHarnessOn(this);
   }
 
-  /** 板停后影子同步:物理板已终态时 stopBoardTask 不发事件——影子若仍打开则补 pump cancelled */
   syncBoardStopToShadow(taskId: string): void {
-    const task = this.board.tasks[taskId];
-    if (task === undefined) return;
-    if (task.status !== 'pending' && task.status !== 'running') return;
-    this.pump({
-      type: 'task-status-changed',
-      ts: Date.now(),
-      payload: { taskId, from: task.status, status: 'cancelled', note: 'stopped' },
-    });
+    syncBoardStopToShadowOn(this, taskId);
   }
+
 
   /** 环窗写入单点（O(1)）：写槽→head 环进→计数至帽不再涨（最老帧被覆写） */
   private ringPush(frame: EventFrame): void {
@@ -842,7 +641,7 @@ export class SessionRuntime {
 
   /** 子智能体影子帧重放:journal 里的子智能体事件按新 seq 回灌帧缓冲+广播,
    *  GUI agent 页签的聚合面从帧重建(实时流同一消费通道) */
-  private emitShadowFrame(e: SessionEvent): void {
+  emitShadowFrame(e: SessionEvent): void {
     this.emitBypassFrame(e);
   }
 
@@ -874,13 +673,13 @@ export class SessionRuntime {
       model: this.opts.model,
       // plan-arm 态内核闲置于 acceptEdits——替换旧 plan→dontAsk 假映射,内核档位恒三档（spec §3.2）
       mode: this.currentMode === 'plan' ? 'acceptEdits' : this.currentMode,
-      // sunx 装配透传（2026-11-15 sunx P1 Task 4）：kind→稳定段身份槽/编排章程+工具白名单+fork kind
+      // sunx 装配透传（sunx P1 Task 4）：kind→稳定段身份槽/编排章程+工具白名单+fork kind
       // 继承（buildHarness/loopDeps 两路）,charter→ContextManager 品性冻结层——reset/rehomeRoot/reCast
       // 换铸走本单点,实例字段恒透传不丢;缺席=standard 字节不变
       ...(this.sessionKind !== undefined ? { kind: this.sessionKind } : {}),
-      // 出生名身份行（2026-11-15 用户问询裁定「让 agent 知道姓名」）：姓名与品性同拍入会话冻结层——
+      // 出生名身份行（「让 agent 知道姓名」）：姓名与品性同拍入会话冻结层——
       // 定版一次不重写（前缀缓存纪律：出生定版+改名尾追为预留机制）；缺席不加行。
-      // 通道会话独立分支（2026-11-25 用户裁定「和 sunx 是隔离的,应该注入的是应用名称,不是第一个
+      // 通道会话独立分支（「和 sunx 是隔离的,应该注入的是应用名称,不是第一个
       // 会话'数字1'」）：通道聊天会话的身份来源=通道配置应用名称（channelMeta.appName），与 sunx
       // 会话名通道隔离——身份由数据来源决定（sessionName 对通道会话只是显示兜底,不进身份层）；
       // 品性（cfg.charter）在场仍随附
@@ -896,7 +695,7 @@ export class SessionRuntime {
 
 ${this.sessionCharter ?? ''}` }
           : this.sessionCharter !== undefined ? { charter: this.sessionCharter } : {}),
-      // 持久化域透传（2026-11-15 sunx P3 Task 2 域绑定）：缺席=既有推导零变化
+      // 持久化域透传（sunx P3 Task 2 域绑定）：缺席=既有推导零变化
       ...(this.opts.dataDir !== undefined ? { dataDir: this.opts.dataDir } : {}),
       // 学习沉淀关闸（P2 遗留义务清偿,P3 Task 2 裁定）：sunx 装配 learnSkills:false——编排轮不沉淀
       // 伪技能（域目录零 learned/ 基座）;standard 不传=既有推导逐字节不变
@@ -904,27 +703,29 @@ ${this.sessionCharter ?? ''}` }
       onEvent: (e) => this.pump(e),
       onApproval: (req) => suspendApprovalOn(this, req),
       onAskUser: (req) => suspendAskOn(this, req),
-      // exit_plan 出牌接缝（2026-11-03 无感化;2026-11-04 泛化）：弹卡阻塞等裁决（run 不收口）,
+      // exit_plan 出牌接缝（无感化;泛化）：弹卡阻塞等裁决（run 不收口）,
       // 批准落档（landPlanDecisionOn）在 reply 路径 executor 恢复前完成
       plan: {
         awaitDecision: (name, doc) => this.planAwaitDecision(name, doc),
       },
-      // 定时调度接缝（2026-11-15 sunx P2 Task 3）：schedule_wakeup/schedule_task 的 arm 出口——
+      // 定时调度接缝（sunx P2 Task 3）：schedule_wakeup/schedule_task 的 arm 出口——
       // 宿主 TimerController 承载（id 铸造+机制行落档+被替换终态行都在会话）；仅 sunx 装配注入
       // （standard 字节不变——工具不注册+缝缺席双保险）
       ...(this.sessionKind === 'sunx' ? { schedule: { arm: (rec: { fireAt: number; note: string; taskSpec?: string }) => this.armSchedule(rec) } } : {}),
-      // 定时任务创建工具接缝（2026-11-20）：宿主 daemon 的 ScheduleEngine 出口——接缝在场即注册
+      // 定时任务创建工具接缝：宿主 daemon 的 ScheduleEngine 出口——接缝在场即注册
       // create_scheduled_task（标准/sunx 会话同源；CLI/TUI 不注入=工具缺席）
       ...(this.opts.scheduleCreate !== undefined ? { scheduleCreate: this.opts.scheduleCreate } : {}),
-      ...(this.opts.scheduleCreate !== undefined ? { scheduleCreateDefaults: () => this.scheduleCreateDefaults() } : {}),
-      // send_channel_message 工具接缝（spec §6;2026-11-23 用户裁定「补上 send_channel_message」）：
+      ...(this.opts.scheduleCreate !== undefined ? { scheduleCreateDefaults: () => scheduleCreateDefaultsOn(this) } : {}),
+      // send_channel_message 工具接缝（spec §6;「补上 send_channel_message」）：
       // daemon lifecycleIo channelSendFor 按 sessionId 注入——接缝在场即注册（CLI/TUI 不注入=缺席）
       ...(this.opts.channelSend !== undefined ? { channelSend: this.opts.channelSend } : {}),
-      // 跨 Sunx 对等消息接缝（2026-11-26）：daemon 注入活实例枚举/投递口——在场即注册两件工具
+      // 跨 Sunx 对等消息接缝：daemon 注入活实例枚举/投递口——在场即注册两件工具
       ...(this.opts.sunxPeers !== undefined ? { sunxPeers: this.opts.sunxPeers } : {}),
       // 执行后端透传（Task 6,spec §7）：构造链解析好的 SshBackend 进 Harness 装配点一行分支——
       // 缺席（本地会话）=undefined,Harness 缺省 ProcessSandbox,本地零变化
       ...(this.opts.backend !== undefined ? { backend: this.opts.backend } : {}),
+      ...(this.opts.resolveSubagentModel !== undefined ? { resolveSubagentModel: this.opts.resolveSubagentModel } : {}),
+      promote: this.promoteGate,
       // todo_write 接缝（todos 字段单点收写）：批准时宿主按 Steps 播种,执行期模型 todo_write 自管维护
       onTodos: (items) => {
         this.todos = items;
@@ -935,13 +736,13 @@ ${this.sessionCharter ?? ''}` }
     });
     // 插入发送（front 置首条目）步边界消费口：取走即回显——user 帧（live 气泡）+ kernel user 条
     // （journal/快照,重连后不缺席）
-    // 内置浏览器按会话隔离(2026-11-03):插件 MCP 连接取本会话浏览器键(=journalId)与侧栏座位(运行时 id)
+    // 内置浏览器按会话隔离:插件 MCP 连接取本会话浏览器键(=journalId)与侧栏座位(运行时 id)
     rt.harness.browserSession = () => ({ key: this.ensureBrowserKey(), seat: this.id });
     rt.harness.steerSource = () => {
       const lines = this.kernel.steerDrain();
       for (const line of lines) {
         this.kernel.submit(line.text, line.images, line.fromSunx); // journal user 条（kernel 事件只走落档面,不广播——帧在下）
-        this.broadcastUserEcho(line.text, line.images, line.fromSunx); // 出队注入即回显气泡(2026-11-23 用户裁定:出队=入对话;入队期只在队列 chips)
+        this.broadcastUserEcho(line.text, line.images, line.fromSunx); // 出队注入即回显气泡(出队=入对话;入队期只在队列 chips)
       }
       return lines;
     };
@@ -967,7 +768,7 @@ ${this.sessionCharter ?? ''}` }
    *  协调；公开面同名薄委托保持 daemon 回执端点与测试调用面零变化 */
 
   /** plan 审批回执（kind 判别——plan 回执打到 approval/ask 挂起 = false→HTTP 404 面,反之亦然）：
-   *  删表→resolve——裁决不 pump 系统提示（2026-11-04 用户裁定「用户不关心,从底层去掉」:卡面即结果,
+   *  删表→resolve——裁决不 pump 系统提示（「用户不关心,从底层去掉」:卡面即结果,
    *  转录零诊断行;approval/ask 回执诊断行保留不受影响）；批准落档（executor 恢复前 exit override+
    *  setBaseMode+arm 解除+todos 播种）细节随拆分件 */
   resolvePendingPlanApproval(pid: string, decision: PlanDecision): boolean {
@@ -1023,21 +824,21 @@ ${this.sessionCharter ?? ''}` }
     return diffPreImageForOn(this, relPath);
   }
 
-  /** 按 callId 直取捕获（2026-11-11 每刀独立快照,/diff 面消费）：先内存清单（在座会话零 IO）,
+  /** 按 callId 直取捕获（每刀独立快照,/diff 面消费）：先内存清单（在座会话零 IO）,
    *  未命中扫 journal snapshots 行（重启后清单空=唯一可达面;落盘条目自带 callId 回标字段）。
    *  每刀快照互不覆盖——同路径第 N 刀取回的就是第 N 刀自己的前后像 */
   snapshotByCall(callId: string): { abs: string; entry: SnapshotEntry } | undefined {
     return snapshotByCallOn(this, callId);
   }
 
-  /** 轮次 checkpoint 内存索引(2026-11-10):runSeq → 本轮路径级前像/后像——轮收尾时填充;
+  /** 轮次 checkpoint 内存索引:runSeq → 本轮路径级前像/后像——轮收尾时填充;
    *  daemon 重启即空,读面 turnChangeFor 落 journal 扫描回退(重放会话同可用)。
    *  公开 = 拆分件 session-snapshot turnChangeForOn 读数消费（D116 批2;pump/submit 写面留宿主） */
   readonly turnChanges = new Map<number, TurnFileChange[]>();
-  /** 轮次产物(2026-11-12 spec §6.2 端点当轮面)。
+  /** 轮次产物(spec §6.2 端点当轮面)。
    *  公开 = 拆分件 session-snapshot artifactsAggregatedOn 读数消费（D116 批2;submit 写面留宿主） */
   readonly runArtifacts = new Map<number, Artifact[]>();
-  /** 快照回标用 callId→路径暂存（2026-11-11 每刀独立快照）：write/edit tool-call 记入,tool-result
+  /** 快照回标用 callId→路径暂存（每刀独立快照）：write/edit tool-call 记入,tool-result
    *  回执消费即删（泵内单点,见 pump 注释）。
    *  公开 = 拆分件 session-snapshot snapshotByCallOn 读数消费（D116 批2;pump 写面留宿主） */
   readonly callPaths = new Map<string, string>();
@@ -1049,7 +850,7 @@ ${this.sessionCharter ?? ''}` }
     return turnChangeForOn(this, run, relPath);
   }
 
-  /** 产物库聚合（2026-11-12 spec §6.2;2026-11-14 kind 化:key=artifactKey）：内存当轮面 + journal 落档面合并，跨 run
+  /** 产物库聚合（spec §6.2;kind 化:key=artifactKey）：内存当轮面 + journal 落档面合并，跨 run
    *  去重保留最新 run（库语义），runSeq 倒序；含子 run（journal 全量扫） */
   artifactsAggregated(): { items: AggregatedArtifact[] } {
     return artifactsAggregatedOn(this);
@@ -1086,20 +887,20 @@ ${this.sessionCharter ?? ''}` }
    *  hookJournalSink 订阅、emitJournalMinted 铸造帧——journal 实例留宿主（rt.journal 公开面），
    *  公开入口同名薄委托保持 daemon/charter 端点调用面零变化 */
 
-  /** 内置浏览器会话键(2026-11-03 浏览器状态按会话隔离):= journalId——稳定身份,重启不变;侧栏
+  /** 内置浏览器会话键(浏览器状态按会话隔离):= journalId——稳定身份,重启不变;侧栏
    *  webview 持久分区 persist:sx-<键> 与浏览器插件 MCP 连接同键。未建档即建档:取键只发生在打开浏览器
    *  页签/浏览器插件首次装配,均为实质交互,不产幽灵会话;无 journal(测试桩)回落运行时 id */
   ensureBrowserKey(): string {
     return ensureBrowserKeyOn(this);
   }
 
-  /** 惰性建档外窥（2026-11-15 charter 编辑端点消费）：sunx 会话未铸档时先落 birth（含 meta
+  /** 惰性建档外窥（charter 编辑端点消费）：sunx 会话未铸档时先落 birth（含 meta
    *  charterRev:1）再算替代序次——替代链行 append 紧随其后,零幽灵窗;已铸档幂等 no-op */
   ensureJournalMinted(): void {
     ensureJournalMintedOn(this);
   }
 
-  /** sunx 出生即铸档收尾（2026-11-15 sunx P3 Task 2）：createSessionIn 已在域目录内建档并
+  /** sunx 出生即铸档收尾（sunx P3 Task 2）：createSessionIn 已在域目录内建档并
    *  attachJournal——出生三面（快照冻结起点/出生 meta/铸造帧）细节随拆分件 session-journal。
    *  持久化实体语义：出生即存在（无实质事件也建档）；standard 惰性建档零变化。非 sunx/档未铸
    *  （直构防御）静默 no-op */
@@ -1107,20 +908,20 @@ ${this.sessionCharter ?? ''}` }
     ensureSunxBirthOn(this);
   }
 
-  /** 品性读面（2026-11-15 sunx P2 Task 7 GET /session/:id/charter 消费）：当前品性原文，
+  /** 品性读面（sunx P2 Task 7 GET /session/:id/charter 消费）：当前品性原文，
    *  null=无品性层。事实源=charterCurrent（出生 charter 起步、编辑端点回写推进）——非
    *  charterLayer（构造即冻结，编辑走链上替代行不回写冻结层，直读会落出生旧文） */
   charterText(): string | null {
     return this.charterCurrent;
   }
 
-  /** 品性编辑回写单点（2026-11-15 sunx P2 Task 7）：charter 编辑端点落替代链行后调——
+  /** 品性编辑回写单点（sunx P2 Task 7）：charter 编辑端点落替代链行后调——
    *  读面与链尾替代行一致（GET 预填=当前全文，非出生旧文） */
   noteCharterEdit(text: string): void {
     this.charterCurrent = text;
   }
 
-  /** 快照落档单点（2026-10-31 spec §2）：出生写与翻新写共用——出生写后每次 newSession 即铸造
+  /** 快照落档单点（spec §2）：出生写与翻新写共用——出生写后每次 newSession 即铸造
    *  header+ctx-snap 档（「空会话零文件」不变式由 spec §2 显式废除）；无 journal（理论不可达,守卫）
    *  no-op。建档/铸造帧序细节随拆分件 session-journal（D116 批2） */
   persistSnapshotRow(): void {
@@ -1163,14 +964,14 @@ ${this.sessionCharter ?? ''}` }
    *  投影与广播同源同序：snapshot 取到的影子态恒等于已广播事件的累积（无连接时投影照走——影子不依赖
    *  消费面在场） */
   pump(rawEvent: SessionEvent): void {
-    // 工具结果图片同赴 images-cache(2026-10-31 用户裁定扩展:工具下拉回显图也零 base64 入档)——
+    // 工具结果图片同赴 images-cache(扩展:工具下拉回显图也零 base64 入档)——
     // 截屏/读图类工具的 payload.images dataURL 在泵口单点落盘换路径引用,journal/帧/快照全链路径串;
     // 模型视觉面在 harness wire 内已消费 dataURL,不受影响
     let e = rawEvent;
     if (e.type === 'tool-result' && Array.isArray(e.payload?.images) && (e.payload!.images as unknown[]).length > 0) {
       e = { ...e, payload: { ...e.payload, images: spillImages(this.root, e.payload!.images as string[]) } };
     }
-    // 每刀独立快照回标（2026-11-11）：write/edit 的 tool-call 先记 callId→路径，同 callId 的
+    // 每刀独立快照回标：write/edit 的 tool-call 先记 callId→路径，同 callId 的
     // tool-result 成功回执时把 sink 里该路径末尾未标条目挂上 callId——/diff 面按 callId 直取
     // （位次计数寻址遇失败调用即错位,不可靠）
     if (e.type === 'tool-call' || e.type === 'tool-result') {
@@ -1248,6 +1049,40 @@ ${this.sessionCharter ?? ''}` }
     };
   }
 
+  /** 用户消息受理前的自动压缩阶段（仅 submit 用户路径；系统命令走 runCommand 不经此面）。
+   *  经 pump 落 /compact 三态行：pending 阶段 GUI 以流光「上下文压缩中」显示在用户气泡之前，
+   *  压缩完成后再落用户气泡（user 帧），随后指令行入链起跑。
+   *  goal/images/fromSunx 在压缩完成后统一经 pump 落内核 user 条 + 广播（journal 与 live 同序）。 */
+  private async autoCompactBeforeSubmit(abort: AbortController, goal: string, images?: string[], fromSunx?: SunxPeerRef): Promise<void> {
+    const callId = newId('cmd');
+    this.pump({ type: 'tool-call', text: '/compact', payload: { input: {}, callId, status: 'pending' }, ts: Date.now() });
+    try {
+      const r = await compactSessionAuto(this.runtimeImpl.harness.context, {
+        summaryModel: this.runtimeImpl.harness.model,
+        signal: abort.signal,
+      });
+      this.pump({
+        type: 'tool-result',
+        text: `Context compacted (ctx ${r.before} → ${r.after} tokens)`,
+        payload: { callId, status: 'completed', ok: true },
+        ts: Date.now(),
+      });
+    } catch (err) {
+      if (abort.signal.aborted) {
+        this.pump({ type: 'tool-result', text: 'Context compaction interrupted', payload: { callId, status: 'completed', ok: true, interrupted: true }, ts: Date.now() });
+      } else {
+        this.pump({ type: 'tool-result', text: err instanceof Error ? err.message : String(err), payload: { callId, status: 'failed', ok: false }, ts: Date.now() });
+      }
+    }
+    this.pump({
+      type: 'user',
+      text: goal,
+      ...(images !== undefined && images.length > 0 ? { images } : {}),
+      ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}),
+      ts: Date.now(),
+    });
+  }
+
   /** 提交任务（每会话 run 串行，spec §7）：单 run 锁在先（409 拒二次提交），受理后 202 即回——run
    *  异步走主链入口 runTask（同 TUI /goal 路径），失败吞错转 stderr 日志行（daemon 不因单 run 失败
    *  倒面），finally 清锁。user 条入转录在锁检查之后——409 拒绝的提交不留痕。任务文本经链尾指令行
@@ -1266,21 +1101,26 @@ ${this.sessionCharter ?? ''}` }
       schedule?: { note: string; lateMs?: number };
       restored?: { interrupted: ReadonlyArray<RestoredInterrupted>; materials: ReadonlyArray<RestoredMaterial> };
     },
-    /** 跨 Sunx 投递来源（2026-11-26）：进内核 user 条归因（seg 行/replay 全链贯通） */
+    /** 跨 Sunx 投递来源：进内核 user 条归因（seg 行/replay 全链贯通） */
     fromSunx?: SunxPeerRef,
+    /** 调用面需要 live user 回显帧时置真（队列续发/IM 外部提交）——普通 HTTP 提交由 GUI 本地回显 */
+    opts?: { echoUser?: boolean },
   ): SessionSubmitResult {
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
+    // 队列暂停态只对暂存中的条目有意义:队列已空时新一轮提交即解除陈旧暂停——否则先前
+    // 空队列点暂停留下的标志会在后续新排队条目上突然再现「队列已暂停」且阻塞自动续发
+    if (this.queuePausedFlag && this.kernel.steerPendingItems().length === 0) this.queuePausedFlag = false;
     if (wake === undefined) {
       this.wake.markUserActivity(); // 用户路径：连续唤醒计数归零（唤醒路径不重置）
-      // 对等连环深度记账（2026-12-07 用户裁定「成员互发要加循环检测」）：run 起点判定——本轮由
+      // 对等连环深度记账（「成员互发要加循环检测」）：run 起点判定——本轮由
       // 对等消息触发（fromSunx 在场）深度+1，真实用户/通道/定时分派提交（fromSunx 缺席）归零；
       // 唤醒轮（wake 在场）中性不动（系统续跑不属用户输入也不属对等输入）。steer 排队不计——
       // 深度在出队起轮那拍随 fromSunx 判定（重复计数源=队列排水重提交，天然规避）。
       this.peerTurnDepthN = fromSunx !== undefined ? this.peerTurnDepthN + 1 : 0;
-      // 模型切换说明补显（2026-11-23 用户裁定「发出消息后才显示」+2026-11-24 二轮「提示应该在
+      // 模型切换说明补显（「发出消息后才显示」+二轮「提示应该在
       // 上面/模型不感知」）：挂起说明在本条消息发出时只落转录面（payload modelSwitch 标记——GUI
       // 回显 user 条先入核、说明帧后到，内核按标记插到回显之前=提示在消息上方）；不落链面——
-      // 链尾 note 已撤，模型对切换零感知（用户裁定「agent 为什么知道模型被切换了」）
+      // 链尾 note 已撤，模型对切换零感知（「agent 为什么知道模型被切换了」）
       if (this.pendingModelNotice !== null) {
         const { from, to } = this.pendingModelNotice;
         this.pendingModelNotice = null;
@@ -1292,11 +1132,11 @@ ${this.sessionCharter ?? ''}` }
         });
       }
     }
-    // 图片落盘点(2026-10-31 用户裁定):dataURL → images-cache 文件路径引用——base64 不再进
+    // 图片落盘点:dataURL → images-cache 文件路径引用——base64 不再进
     // 上下文/档/wire(见 images-cache.ts 头注);此入口覆盖普通提交与计划模式提交全部提交面
     // （唤醒路径零图片:不 spill 不入面）
     images = wake === undefined ? spillImages(this.root, images) : undefined;
-    // 计划模式（2026-11-03 无感化,ask_question 同构）：armed 提交=read-only 覆盖在座+计划提示 note,
+    // 计划模式（无感化,ask_question 同构）：armed 提交=read-only 覆盖在座+计划提示 note,
     // 走**普通会话作用域 run**——不再 fork/不再宿主编排;模型调研后 exit_plan 弹卡阻塞等裁决
     // （run 不收口）,裁决落档后同 run 无感继续。计划名兜底派生源记录（唤醒轮非用户提交,不武装）
     const armed = wake === undefined && this.planArmed();
@@ -1306,7 +1146,7 @@ ${this.sessionCharter ?? ''}` }
     this.runtimeImpl.harness.sandbox.setRunSignal?.(abort.signal);
     const startedAt = Date.now();
     // G14.100 本轮改动基线(run 前 git 变动集):收尾差集=本轮 bash 面增量(runmeta.changes 供 GUI 汇总
-    // 条;2026-11-11 快照族路径已改冻结快照面,git 面只补 bash 改动)。基线 promise 收尾 await——
+    // 条;快照族路径已改冻结快照面,git 面只补 bash 改动)。基线 promise 收尾 await——
     // 旧 void 竞态:轮很短时基线可能在轮末才落,差集吞掉本轮改动
     let runBaseChanges: ChangeFile[] = [];
     let runBaseKnown = false; // 基线不可得时收尾不报 bash 面——空基线差集会把存量文件全算本轮增量(误报)
@@ -1318,54 +1158,83 @@ ${this.sessionCharter ?? ''}` }
     this.runUsage = undefined;
     this.runCtxUsed = undefined;
     const hasImages = images !== undefined && images.length > 0;
-    if (armed) {
-      // 计划模式:read-only 覆盖在座(调研期强制只读;批准落档时退出)+提示 note(退出/批准结果都回喂模型)
-      this.runtimeImpl.harness.security.enterModeOverride('read-only');
-      this.runtimeImpl.harness.context.appendChain([{ action: 'note', observation: PLAN_MODE_NOTE }]);
-    }
-    // 轮次 checkpoint 寻址键(2026-11-10):run-open 条目 seq——GUI run 条 key(`k<seq>`)同源,
+    const planNote = armed ? planModeNote(resolvePromptSlot('plan-doc', this.runtimeImpl.harness.configRoot).body) : undefined;
+    // 轮次 checkpoint 寻址键:run-open 条目 seq——GUI run 条 key(`k<seq>`)同源,
     // 跨重启稳定(journal seq 原样随档),turn-diff/turn-restore 端点按 run+path 寻址
     const runSeq = this.kernel.openRun();
-    if (wake !== undefined && wake.tasks !== undefined) {
-      // 任务终态唤醒轮（spec §5.3）：通知 notice 条 + 链尾 note——无 user 条、无指令行；模型输入与恢复面同构
-      const refs = toWakeRefs(wake.tasks, (ledgerId) => this.boardTaskTitle(ledgerId));
-      const md = buildWakeNotice(refs, this.runtimeImpl.harness.tasks);
-      // 唤醒 notice 走宿主泵(帧缓冲+WS 广播+kernel.pump 全链)——直调 kernel.pump 只落档不发帧,
-      // GUI live 收不到事件帧,前缀只在切会话(快照 seed)后出现(用户实测 2026-11-14)
-      this.pumpWakeNotice(md, { wake: refs });
-    } else if (wake !== undefined && wake.schedule !== undefined) {
-      // 定时唤醒轮（P2 Task 3）：submitWake 同管线双态第二员——notice 携 schedule 标记
-      // （scheduledWakeOfRun 独立配对，不混 WakeRef 词汇）+ 链尾 note；错过注明延迟（R7/busy 排队）
-      this.pumpWakeNotice(buildScheduleWakeNotification(wake.schedule.note, wake.schedule.lateMs), { schedule: true });
-    } else if (wake !== undefined && wake.restored !== undefined) {
-      // 恢复唤醒轮（R9,P2 Task 5）：submitWake 同管线第三员——notice 携 restored 标记
-      // （sessionRestoredOfRun 独立配对,与 wake/schedule 词汇零交集）+ 链尾 note;无 wake 引用——
-      // 打断清单/素材列在通知文正文（人读投影）,显示走普通 run 行（<session-restored> 安静清单不显示）
-      this.pumpWakeNotice(buildSessionRestoredNotification(wake.restored.interrupted, wake.restored.materials), { restored: true });
-    } else {
-      this.kernel.submit(goal, images, fromSunx);
-      this.runtimeImpl.harness.context.appendInstructionLine(goal, hasImages ? images : undefined);
-    }
     let runOutcome: import('../types').RunOutcome | undefined; // G14.89 finally 续发判停
-    // 轮收尾观察面本地记账（2026-11-20 定时任务 Task 4）：收尾在 then 计算、finally 回调；
+    // 轮收尾观察面本地记账（定时任务 Task 4）：收尾在 then 计算、finally 回调；
     // 异常路径（runTask 拒绝）then 可能没算出——finally 回退到 startedAt 兜底有限值
     let runEndedAt = 0;
     let runSeconds = 0;
-    const p: Promise<void> = this.runtimeImpl
-      .runTask(goal, {
-        signal: abort.signal,
-        ...(this.tier ? { tier: this.tier } : {}),
-        ...(this.effort ? { effort: this.effort } : {}),
-      })
-      .catch((err) => {
-        console.error('[serve] run failed:', err);
-      })
+    const runOnce = (): Promise<import('../types').RunOutcome | undefined> =>
+      this.runtimeImpl
+        .runTask(goal, {
+          signal: abort.signal,
+          ...(this.tier ? { tier: this.tier } : {}),
+          ...(this.effort ? { effort: this.effort } : {}),
+        })
+        .catch((err) => {
+          console.error('[serve] run failed:', err);
+          return undefined;
+        });
+    let started: Promise<import('../types').RunOutcome | undefined>;
+    let compacting = false;
+    if (wake === undefined) {
+      const ctx = this.runtimeImpl.harness.context;
+      const pendingItems: ContextItem[] = [];
+      if (planNote !== undefined) pendingItems.push({ kind: 'history', content: `note -> ${planNote}` });
+      pendingItems.push({ kind: 'history', content: `task -> ${goal}` });
+      const applyMessage = (): void => {
+        if (planNote !== undefined) {
+          // 计划模式:read-only 覆盖在座(调研期强制只读;批准落档时退出)+提示 note(退出/批准结果都回喂模型)
+          this.runtimeImpl.harness.security.enterModeOverride('read-only');
+          ctx.appendChain([{ action: 'note', observation: planNote }]);
+        }
+        ctx.appendInstructionLine(goal, hasImages ? images : undefined);
+      };
+      if (contextOverAutoCompactionThreshold(ctx, this.runtimeImpl.harness.model, pendingItems)) {
+        // 自动压缩前置于消息处理：压缩中指示（与主动 /compact 同形流光行）→ 压缩完成 → 用户气泡 → 指令入链起跑
+        compacting = true;
+        started = Promise.resolve()
+          .then(() => this.autoCompactBeforeSubmit(abort, goal, images, fromSunx))
+          .then(() => {
+            applyMessage();
+            return runOnce();
+          });
+      } else {
+        this.kernel.submit(goal, images, fromSunx);
+        if (opts?.echoUser === true) this.broadcastUserEcho(goal, images, fromSunx);
+        applyMessage();
+        started = runOnce();
+      }
+    } else {
+      if (wake.tasks !== undefined) {
+        // 任务终态唤醒轮（spec §5.3）：通知 notice 条 + 链尾 note——无 user 条、无指令行；模型输入与恢复面同构
+        const refs = toWakeRefs(wake.tasks, (ledgerId) => this.boardTaskTitle(ledgerId));
+        const md = buildWakeNotice(refs, this.runtimeImpl.harness.tasks);
+        // 唤醒 notice 走宿主泵(帧缓冲+WS 广播+kernel.pump 全链)——直调 kernel.pump 只落档不发帧,
+        // GUI live 收不到事件帧,前缀只在切会话(快照 seed)后出现
+        this.pumpWakeNotice(md, { wake: refs });
+      } else if (wake.schedule !== undefined) {
+        // 定时唤醒轮（P2 Task 3）：submitWake 同管线双态第二员——notice 携 schedule 标记
+        // （scheduledWakeOfRun 独立配对，不混 WakeRef 词汇）+ 链尾 note；错过注明延迟（R7/busy 排队）
+        this.pumpWakeNotice(buildScheduleWakeNotification(wake.schedule.note, wake.schedule.lateMs), { schedule: true });
+      } else if (wake.restored !== undefined) {
+        // 恢复唤醒轮（R9,P2 Task 5）：submitWake 同管线第三员——notice 携 restored 标记
+        // （sessionRestoredOfRun 独立配对,与 wake/schedule 词汇零交集）+ 链尾 note;无 wake 引用——
+        // 打断清单/素材列在通知文正文（人读投影）,显示走普通 run 行（<session-restored> 安静清单不显示）
+        this.pumpWakeNotice(buildSessionRestoredNotification(wake.restored.interrupted, wake.restored.materials), { restored: true });
+      }
+      started = runOnce();
+    }
+    const p: Promise<void> = started
       .then(async (outcome) => {
         runOutcome = outcome ?? undefined;
         // 本轮写改动逐轮落档:只在 dispose 封存则整段会话的改动挤在档尾,回退文件无从按轮定位
         const turnSealed = this.runtimeImpl.harness.writeSnapshot.takeUnsealed();
         this.journal?.seal(turnSealed);
-        // 本轮改动面(2026-11-11 用户裁定「每轮修改产生快照写死,轮与轮互不影响」):快照族(write/edit)
+        // 本轮改动面(「每轮修改产生快照写死,轮与轮互不影响」):快照族(write/edit)
         // 路径的行数=本轮首刀前像 vs 轮末后像的 blob 差(冻结落档)——与 git 状态完全解耦:轮内提交
         // 不吞行数、后续轮次再改不回头改写本轮数字。git 差集只补充快照族之外的路径(bash 改动等,
         // 无前像=不可本轮撤销)。净零改动(前后像同 hash)不入改动卡
@@ -1411,7 +1280,7 @@ ${this.sessionCharter ?? ''}` }
         } catch {
           // 差集失败不挡收尾(汇总条缺 bash 面数据可接受)
         }
-        // 轮次 checkpoint(2026-11-10 用户裁定「每轮精确看到自己的改动、能撤销」):前像=blob hash
+        // 轮次 checkpoint(「每轮精确看到自己的改动、能撤销」):前像=blob hash
         // (快照族才有,bash 改动无前像=不可本轮撤销),后像=轮末磁盘内容 hash(staleness 闸门基准)
         const runChanges: ChangeFile[] = snapRows.map(({ turn: _t, ...rest }) => rest);
         const turn: TurnFileChange[] = snapRows.map((r) => r.turn);
@@ -1428,7 +1297,7 @@ ${this.sessionCharter ?? ''}` }
           turn.push({ path: relPosix, after, ...(afterDeleted !== undefined ? { afterDeleted } : {}) });
         }
         if (runSeq >= 0 && turn.length > 0) this.turnChanges.set(runSeq, turn);
-        // 产物=模型声明唯一网（2026-11-20 用户裁定「完全去掉自己去解析,交给 agent 自己判断哪些是
+        // 产物=模型声明唯一网（「完全去掉自己去解析,交给 agent 自己判断哪些是
         // 产物」）：三条自动网（写盘钩/git 差集/mtime 扫描）退役，只剩 report_artifacts 声明；
         // mergeRunArtifacts 保留作声明去重+64 帽单点（自动网入参空）
         const declared = this.runtimeImpl.harness.artifacts.drain();
@@ -1449,7 +1318,7 @@ ${this.sessionCharter ?? ''}` }
           // G14.210 停止态入档:中断/失败收口(非 done)→GUI 回放运行条显「已停止」
           ...(outcome?.stopReason !== undefined && outcome.stopReason !== 'done' ? { stopped: true } : {}),
           seconds,
-          // G14.20 口径改宗(2026-10-31「1 轮 1 动作显示 5 步」根修):步数权威=内核 stats.sessionSteps
+          // G14.20 口径改宗(「1 轮 1 动作显示 5 步」根修):步数权威=内核 stats.sessionSteps
           // (模型动作轮;reactor 链全宽步号含指令注入/notice/工具回执行,虚高且与 live 面板/reload 重建不一致)
           ...(this.kernel.stats().sessionSteps > 0 ? { steps: this.kernel.stats().sessionSteps } : {}),
           ...(this.kernel.turnSteps() > 0 ? { runSteps: this.kernel.turnSteps() } : {}),
@@ -1516,7 +1385,7 @@ ${this.sessionCharter ?? ''}` }
       })
       .finally(() => {
         this.current = undefined;
-        // 轮收尾观察面（2026-11-20 定时任务 Task 4，spec §12）：current 清位后一次性回调并清空观察者
+        // 轮收尾观察面（定时任务 Task 4，spec §12）：current 清位后一次性回调并清空观察者
         // 集合——执行记录回填看见的收尾态与 status()=idle 同拍。then 未算出的异常路径回退 startedAt
         // 兜底，保证 endedAt/seconds 恒为有限值；回调失败吞掉，不影响收尾后续（续发/唤醒/定时）
         const endedAt = runEndedAt > 0 ? runEndedAt : Date.now();
@@ -1535,7 +1404,7 @@ ${this.sessionCharter ?? ''}` }
             /* 观察者失败不影响收尾 */
           }
         }
-        // 计划模式收尾(2026-11-03 无感化):run 结束时 read-only 覆盖仍在座(未批准即结束——放弃放弃/
+        // 计划模式收尾(无感化):run 结束时 read-only 覆盖仍在座(未批准即结束——放弃放弃/
         // 中断/异常)→退出覆盖(批准路径已在落档钩退出,此处幂等);退出计划工具武装随 currentMode
         if (this.runtimeImpl.harness.security.overrideActive) this.runtimeImpl.harness.security.exitModeOverride();
         // G14.2xx 立即停止:轮收束即摘 run 信号(在途 exec 收割只属本轮;下轮 submit 重装)
@@ -1544,15 +1413,13 @@ ${this.sessionCharter ?? ''}` }
         // interrupted(用户主动停)不续——停止即停,队列留存由用户决定;余下条目保序回队
         // (P5:取走/回队均走内核——steer 行落档+queue 帧广播随发)
         if (runOutcome?.stopReason !== 'interrupted') {
-          // 队列暂停态（2026-11-23 用户裁定）：不取队即不发出——待发条目留存,解除仅经队列恢复端点;
+          // 队列暂停态：不取队即不发出——待发条目留存,解除仅经队列恢复端点;
           // wake 续发/定时补跑不受队列暂停牵连（背景任务接力与用户队列分立）
           const pending = this.queuePausedFlag ? [] : this.kernel.steerTakePending();
           if (pending.length > 0) {
             for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx);
-            // G14.89 user 回显帧:GUI 运行中入队不本地回显,气泡靠此帧。回显走纯帧广播(不经
-            // kernel.pump,why 见 broadcastUserEcho)——kernel.submit 自身写 user 段
-            this.broadcastUserEcho(pending[0]!.text, pending[0]!.images, pending[0]!.fromSunx);
-            this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx);
+            // G14.89 user 回显帧:GUI 运行中入队不本地回显,气泡靠此帧——echoUser 由 submit 内部按是否压缩前置决定时序
+            this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true });
           } else {
             // bg-wake 续发（spec §6）：steer 空时问唤醒——有终态登记且空闲即起唤醒轮（合批窗内到点的
             // 在途批也在此收口）；interrupted 不问（上方守卫，保留 pending §10-1）。返回值弃置：
@@ -1571,20 +1438,18 @@ ${this.sessionCharter ?? ''}` }
       this.pump({ type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() });
     });
     this.current = { abort, done: p };
-    return { ok: true };
+    return compacting ? { ok: true, compacting: true } : { ok: true };
   }
 
-  /** 外部（IM 通道）提交：语义同 submit + **user 回显帧广播**（2026-11-23 用户裁定「还是没有
+  /** 外部（IM 通道）提交：语义同 submit + **user 回显帧广播**（「还是没有
    *  显示用户的气泡」根修——IM 提交无 GUI 乐观回显，submit 只落档不产帧，GUI 观看该会话时
    *  用户气泡要等重播才现身；本方法提交成功即广播 user 纯帧，GUI live 即显。GUI 自身提交走
    *  submit+本地乐观回显，不得走此方法防双气泡，G14.89 口径）。router IM 入站专用 */
   submitExternal(goal: string, images?: string[], fromSunx?: SunxPeerRef): SessionSubmitResult {
-    const r = this.submit(goal, images, undefined, fromSunx);
-    if (r.ok) this.broadcastUserEcho(goal, images, fromSunx);
-    return r;
+    return this.submit(goal, images, undefined, fromSunx, { echoUser: true });
   }
 
-  /** 在飞轮次锚（kernel run 条目 seq；空闲=-1。2026-11-26 跨 Sunx 定位：发送方发送时刻的轮次，
+  /** 在飞轮次锚（kernel run 条目 seq；空闲=-1。跨 Sunx 定位：发送方发送时刻的轮次，
    *  随 fromSunx 归因下行——接收方点击归因行打开发送方会话并滚到该轮） */
   openRunSeq(): number {
     return this.kernel.openRun();
@@ -1593,7 +1458,7 @@ ${this.sessionCharter ?? ''}` }
   /** 中止当前 run：步边界/在途模型调用经 signal 即刻中止（reactor 既有语义），runTask 以
    *  stopReason=interrupted 收束后 finally 清锁。阻塞中的 exit_plan 挂起 executor 同为中断面：
    *  denyPlanPendings 回填（放弃/拒绝）+中止信号,executor 恢复后 run 以 interrupted 收束 */
-  /** 命令执行中止句柄(2026-10-31 用户裁定「命令运行态可中断,中断后显示命令中断提示」):runCommand
+  /** 命令执行中止句柄(「命令运行态可中断,中断后显示命令中断提示」):runCommand
    *  在途期挂载,interrupt 无 run 在途时转中止命令;收尾清空 */
   commandAbort?: AbortController;
 
@@ -1606,7 +1471,7 @@ ${this.sessionCharter ?? ''}` }
       return { ok: false, error: 'no run in progress' };
     }
     this.current.abort.abort();
-    // 挂起型交稿卡（2026-11-03 无感化）:阻塞中的 exit_plan executor 凭 deny 回填+中止信号收尾
+    // 挂起型交稿卡（无感化）:阻塞中的 exit_plan executor 凭 deny 回填+中止信号收尾
     // （放弃本轮/中断语义,arm 保持由 currentMode 决定）
     denyPlanPendingsOn(this);
     return { ok: true };
@@ -1620,7 +1485,7 @@ ${this.sessionCharter ?? ''}` }
 
   /** 运行中穿插（G3 steer 平移）：队列态在内核(P5)——enqueue 不做运行态检查，运行中步边界
    *  drain 消费、空闲入队下一轮生效（排队语义即承诺，恒 200 由 HTTP 面承担）;steer 行落档与
-   *  queue 帧广播经 onKernelEvent 单槽随发。排队期展示=输入框上侧队列 chips（2026-11-23 用户
+   *  queue 帧广播经 onKernelEvent 单槽随发。排队期展示=输入框上侧队列 chips（
    *  裁定「在队列中就仍在队列中,队列显示在输入框上侧」）;出队注入(drain)才回显气泡——agent
    *  思考/工具回复已出队即入对话,G14.89 入队不回显口径维持 */
   steer(text: string, images?: string[], fromSunx?: SunxPeerRef): void {
@@ -1637,7 +1502,7 @@ ${this.sessionCharter ?? ''}` }
   async reset(): Promise<void> {
     denyPlanPendingsOn(this); // plan 挂起卡放弃回填（阻塞 executor 凭信号收尾）
     this.current = undefined; // 有界 settle 超时后仍清锁，避免 status 假 running
-    // 品性读面随换新归位（P2 Task 7 fix round 1）：reset 换新运行时=链清空+新上下文挂出生品性层
+    // 品性读面随换新归位（P2 Task 7）：reset 换新运行时=链清空+新上下文挂出生品性层
     // （sessionCharter 经 assemble 透传）——charterCurrent 若保留 reset 前编辑文，GET 会返回模型
     // 已不跟的文（反向漂移）。归 birth 文（与 reCast 同拍语义；meta.charterText 不动——重启重开
     // 时链回放含替代行,模型又跟编辑文,读面再由 attach 按 meta 归位）
@@ -1645,13 +1510,13 @@ ${this.sessionCharter ?? ''}` }
     const old = this.runtimeImpl;
     this.runtimeImpl = this.assemble();
     this.bindStopAudit(this.runtimeImpl);
-    // reset 终结已落档调度（终审修复波 Fix 1）：下方 disposeRuntime 的 timer.reset() 只清内存位不落盘
+    // reset 终结已落档调度：下方 disposeRuntime 的 timer.reset() 只清内存位不落盘
     // ——盘上未触发 wake-schedule 行存活，daemon 重启 attach rearmSchedules 会把用户 /reset 丢弃的
     // 闹钟对已清空上下文重布防起一轮定时唤醒（「软重置后调度不复活」此前只在同进程内为真）。对当前
     // 挂起位落 firedAt 终态行（镜像 fireScheduled 链上限路径写法；与挂起面 denyPlanPendings 落
     // resolve 行同对称处理），回放面（rearmSchedules 的 firedAt 在场跳过闸门）即不再重布防
     const discarded = this.timer.scheduled;
-    if (discarded !== undefined) this.logScheduleRow({ ...discarded, firedAt: Date.now() });
+    if (discarded !== undefined) logScheduleRowOn(this, { ...discarded, firedAt: Date.now() });
     if (this.journal !== undefined) {
       hookJournalSinkOn(this);
       syncSessionStoresOn(this);
@@ -1662,7 +1527,7 @@ ${this.sessionCharter ?? ''}` }
     this.board = this.runtimeImpl.harness.taskboard.snapshot();
     this.delegations = [];
     this.todos = []; // 真 /new 等价：待办清单随换新清空（TUI 软重置同语义）
-    this.todoBatches = []; // 真 /new 等价：todo 批次权威投影随换新清空（2026-10-31 同上口径）
+    this.todoBatches = []; // 真 /new 等价：todo 批次权威投影随换新清空（同上口径）
     // 转录清空(v3):truncate 行落档(upToSeq=0 全清——重放视界与 live 清空对齐)+ 内核换新
     // (同一 onKernelEvent 挂点,后续段落新行;truncate 前落行——换新后旧条目不再可达)
     this.kernel.truncate(0);
@@ -1677,96 +1542,53 @@ ${this.sessionCharter ?? ''}` }
    *  运行态 + 事件序列水位——GUI 冷启动/刷新经一次拉取恢复全景，细粒度实时面仍走 WS 事件流（两轨
    *  分工，spec G2 Ruling 1）；lastSeq=本会话已泵最大 seq（与影子态同 tick 读取，pump 序内先影子后
    *  广播）——客户端以「重连后本会话首帧 seq > lastSeq ⇒ 无缺口」判重连补发完备（G4 消费） */
-  /** 当前模型选择 id（undefined = 缺省主模型;无切换器恒 undefined） */
-  private currentModelId(): string | undefined {
-    return this.modelSwitcher?.currentId();
-  }
-
-  /** 档位/思考强度（G10-C2b 可变面）：per-run 注入 runTask opts,下一轮生效 */
-  private tier?: SessionTier;
-  private effort?: ReasoningEffort;
-
-  /** create_scheduled_task 缺省配置（2026-11-20 用户裁定「各种配置复用当前输入框的」）：
-   *  取本会话此刻的强度/权限档——工具在模型省参数时落这两个值；plan 映射 acceptEdits
-   *  （无人值守任务不能挂计划确认）。工作区由工具默认根兜底，模型全局共享不固定。 */
-  private scheduleCreateDefaults(): { model?: string; effort?: ReasoningEffort; mode: 'read-only' | 'acceptEdits' | 'full-access' } & { target?: ScheduleCreateTargetDefaults } {
-    return {
-      ...(this.currentModelId() !== undefined ? { model: this.currentModelId() } : {}),
-      ...(this.effort !== undefined ? { effort: this.effort } : {}),
-      mode: this.currentMode === 'plan' ? 'acceptEdits' : this.currentMode,
-      // 2026-11-21 用户裁定「SUNX/通道能够自己创建定时任务」：在 sunx 实例/通道聊天会话里
-      // 调 create_scheduled_task，落点默认=本会话（不新建项目会话）；普通会话=project 原样
-      ...(this.opts.scheduleCreateTarget !== undefined ? { target: this.opts.scheduleCreateTarget() } : {}),
-    };
-  }
-
-  setTier(tier: string): boolean {
-    const v = parseTier(tier);
-    if (v === undefined) return false;
-    this.tier = v;
-    this.persistSelection({ tier: v }); // G14.2xx 选择即刻落 meta（与 model/effort 同口径——D82 批A 前 tier 无持久锚,重启回落缺省）
-    return true;
-  }
-
-  clearTier(): void {
-    this.tier = undefined;
-    this.persistSelection({ tier: undefined });
-  }
-
-  setEffort(effort: string): boolean {
-    const v = parseEffort(effort);
-    if (v === undefined) return false;
-    this.effort = v;
-    this.persistSelection({ effort: v }); // G14.2xx 选择即刻落 meta(attach 回放,重启不回落缺省)
-    return true;
-  }
-
-  clearEffort(): void {
-    this.effort = undefined;
-    this.persistSelection({ effort: undefined });
-  }
+  /** 档位/思考强度（G10-C2b 可变面）：per-run 注入 runTask opts,下一轮生效。公开 = 拆分件
+   *  session-selection 写面消费（D126 批C）;runTask/snapshot 读面留宿主 */
+  tier?: SessionTier;
+  effort?: ReasoningEffort;
 
   /** 模型切换器外窥（G10-C1b;undefined = daemon 装配为单模型,不可切） */
   get modelSwitcher(): ModelSwitcher | null {
     return this.opts.modelSwitcher ?? null;
   }
 
-  /** 运行中模型切换（G10-C1b）：switchTo 单点;unknown id 幂等 false 不动现状。切换 daemon 级生效。
-   *  系统提示延后显示（2026-11-23 用户二轮裁定「切换模型时不产生提示,切换模型发出消息后才显示」）：
-   *  实际变化（prev≠next）只记挂起说明（from 取首个未显示切换的起点,to 取最新目标——连续试选合并成
-   *  一条;切回起点即作废,来回试选零噪音）;下一条用户消息发出时（submit 用户路径）才落双面——
-   *  notice 事件（用户面,t() 双语）+ 链尾 note 行（模型面,英文单语 §15）。同 id 重选/装配期
-   *  switchTo(choices[0])/reload 配置漂移不记挂起（只响应用户显式切换） */
+  /** 选择面写面四件薄委托（D126 批C 迁 session-selection——字段在宿主/函数面迁出,D116 批2 同构） */
+  setTier(tier: string): boolean {
+    return setTierOn(this, tier);
+  }
+
+  clearTier(): void {
+    clearTierOn(this);
+  }
+
+  setEffort(effort: string): boolean {
+    return setEffortOn(this, effort);
+  }
+
+  clearEffort(): void {
+    clearEffortOn(this);
+  }
+
+  /** 运行中模型切换薄委托（本体=拆分件 session-selection setModelOn,D126 批C;文档随迁） */
   setModel(id: string | undefined): boolean {
-    const sw = this.modelSwitcher;
-    if (sw === null) return false;
-    const prev = sw.currentId();
-    if (!sw.switchTo(id)) return false;
-    const next = sw.currentId();
-    if (next === prev) return true;
-    if (id !== undefined) this.persistSelection({ model: id });
-    this.pendingModelNotice = {
-      from: this.pendingModelNotice?.from ?? (prev ?? 'default model'),
-      to: next ?? 'default model',
-    };
-    return true;
+    return setModelOn(this, id);
   }
 
   /** 权限模式切换（G10-C1b）：真档轻量直切——档位在装配期只进 guard 构造参数
    *  （session.ts assemble 映射）,全消费点（guard/chain）按每次工具调用活读,`security.setBaseMode`
    *  纯字段写即全链生效:**运行中切真档不再 busy,下一未决调用按新档判决;在飞调用/子进程不回溯**。
    *  有意差异登记:①sessionAllows/sessionDirAllows 跨档保留（加法语义）;②readGuard 不换铸
-   *  （降档免重读）。边界（2026-11-03 无感化）:挂卡期切真档=弃卡+中断收口（不再 busy——卡挂起
+   *  （降档免重读）。边界（无感化）:挂卡期切真档=弃卡+中断收口（不再 busy——卡挂起
    *  的 run 由 interrupt 收口,guard 活读承载真档即时生效）;切离 plan 保留 disarm 收口（中止在途,语义不变）。
    *  plan 流程标记（阶段三 plan-arm;/plan 三态）：setMode('plan') 即武装——武装快路径,任何状态可用、
    *  幂等、永不 busy：arm 只是 currentMode 标记位（装配映射恒 acceptEdits）,不重建运行时;运行中武装
    *  对下一次提交生效;规划轮权限面走 read-only 覆盖,与基档无关。本方法即「手动切档解除」路径（切离
    *  plan 档=disarm）。回放语义（spec §5.2,跨重启不恢复 arm）：persistSelection 照写 mode:'plan' 落
    *  meta 旁车,attach 回放只认现值三档（'plan' 照写不照回）——armed 不跨重启;已批准的计划书随链回放。
-   *  disarm 收口（2026-11-03 无感化）：切离 plan 且 run 在途（调研/挂卡阻塞中）即 interrupt——挂起卡
+   *  disarm 收口（无感化）：切离 plan 且 run 在途（调研/挂卡阻塞中）即 interrupt——挂起卡
    *  放弃回填+run 收口回输入态;批准续段=同 run 直切（setBaseMode,无流程可中止）。 */
   async setMode(mode: SessionMode): Promise<'ok' | 'busy'> {
-    // 武装快路径（2026-11-03）：置标记+落 meta 即回,零重建零 busy
+    // 武装快路径：置标记+落 meta 即回,零重建零 busy
     if (mode === 'plan') {
       if (this.currentMode === 'plan') return 'ok'; // 同档幂等
       this.currentMode = 'plan';
@@ -1784,27 +1606,10 @@ ${this.sessionCharter ?? ''}` }
     return 'ok';
   }
 
-  /** G14.2xx 会话选择面持久化单点(model/effort/mode):即改即写 meta 旁车——公共持久化口径
-   *  (CLAUDE.md §13),重启/重开 attach 时回放,不再回落装配缺省;journal 未附(无 id)跳过。
-   *  公开 = 拆分件 session-approval landPlanDecisionOn 批准落档消费（D116 批2） */
+  /** G14.2xx 会话选择面持久化薄委托（本体=拆分件 session-selection persistSelectionOn,D126 批C;
+   *  调用面=setMode/setModel/tier/effort 族+session-approval landPlanDecisionOn 批准落档（D116 批2 在案）） */
   persistSelection(patch: { model?: string; effort?: string; tier?: string; mode?: SessionMode }): void {
-    const journalId = this.journal?.currentId;
-    if (journalId === undefined) return;
-    // 摘键根修（D82 批A）：writeSessionMeta 无删键路径（undefined=跳过），clear effort/tier 的
-    // 清除落不了盘——重启被 meta 旧值复活（attach 回放恒在座）。有 undefined 项即走 markSessionArchived
-    // 同款自管合并体（读改删写）；纯设置项仍走 writeSessionMeta 单点
-    const cleared = Object.entries(patch).filter(([, v]) => v === undefined).map(([k]) => k);
-    if (cleared.length === 0) {
-      writeSessionMeta(this.dataDir, journalId, patch);
-      return;
-    }
-    const merged = { ...readSessionMeta(this.dataDir, journalId) } as Record<string, unknown>;
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === undefined) delete merged[k];
-      else merged[k] = v;
-    }
-    fs.mkdirSync(sessionsDir(this.dataDir), { recursive: true });
-    fs.writeFileSync(path.join(sessionsDir(this.dataDir), journalId + '.meta.json'), JSON.stringify(merged), 'utf8');
+    persistSelectionOn(this, patch);
   }
 
   /** G14.83 队列重排:from → to(拖拽排序);置首=插入发送(下一轮立即注入)——P5 走内核态 */
@@ -1813,7 +1618,9 @@ ${this.sessionCharter ?? ''}` }
   }
 
   steerFront(seq: number): boolean {
-    return this.kernel.steerMoveToFront(seq);
+    const ok = this.kernel.steerMoveToFront(seq);
+    if (ok) this.promoteGate.request();
+    return ok;
   }
 
   /** P5 队列编辑(spec §12.2):第 seq 条文本改写;越界/空白 false */
@@ -1822,14 +1629,15 @@ ${this.sessionCharter ?? ''}` }
   }
 
   /** 排队插话(G10-C1d):内核队列快照(P5),seq=位置下标(每次变更重排,cancel 寻址键) */
-  /** 队列暂停态（2026-11-23 用户裁定「用户点击输入框暂停按钮,同时要暂停队列,不要自动发出」）：
+  /** 队列暂停态（「用户点击输入框暂停按钮,同时要暂停队列,不要自动发出」）：
    *  真=轮收束不自动发出（待发条目留存,面板显示暂停横幅）;输入框停止钮中断时同置;解除仅经队列恢复。
    *  内存态随运行时生命周期（队列本体同源,不落盘） */
   private queuePausedFlag = false;
-  /** 挂起的模型切换说明（2026-11-23 用户裁定「发出消息后才显示」）：setModel 实际变化时记录
+  /** 挂起的模型切换说明（「发出消息后才显示」）：setModel 实际变化时记录
    *  {from,to}（from=首个未显示切换起点,连续试选合并为一条,切回起点作废）;下一条用户消息
-   *  submit 时落双面后清空。内存态随运行时生命周期 */
-  private pendingModelNotice: { from: string; to: string } | null = null;
+   *  submit 时落双面后清空。内存态随运行时生命周期。公开 = 拆分件 session-selection setModelOn
+   *  写面消费（D126 批C）;submit 落双面读面留宿主 */
+  pendingModelNotice: { from: string; to: string } | null = null;
 
   /** 队列暂停:置暂停态并广播快照面（GUI 队列面板横幅切换） */
   queuePause(): void {
@@ -1844,8 +1652,7 @@ ${this.sessionCharter ?? ''}` }
     const pending = this.kernel.steerTakePending();
     if (pending.length > 0) {
       for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx);
-      this.broadcastUserEcho(pending[0]!.text, pending[0]!.images, pending[0]!.fromSunx);
-      this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx);
+      this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true });
     }
   }
 
@@ -1858,7 +1665,7 @@ ${this.sessionCharter ?? ''}` }
     return this.kernel.steerRemoveAt(seq);
   }
 
-  /** 清空排队插话（2026-11-27 群聊 /clear）：取走全部待发条目并返回条数；内核 emitSteer
+  /** 清空排队插话（群聊 /clear）：取走全部待发条目并返回条数；内核 emitSteer
    *  广播整列快照，GUI 队列 chips 随即清空。暂停态不回滚（清队列≠恢复执行）。 */
   clearSteer(): number {
     return this.kernel.steerTakePending().length;
@@ -1869,7 +1676,7 @@ ${this.sessionCharter ?? ''}` }
     return this.peerTurnDepthN;
   }
 
-  /** 对等排队读面（2026-12-07 用户裁定「发送时检测相关消息在排队,工具上给出提示」）：steer 队列
+  /** 对等排队读面（「发送时检测相关消息在排队,工具上给出提示」）：steer 队列
    *  非破坏快照（SteerItem 携 text+fromSunx）——deliverToTarget 的重复检测与 queuedAhead 计数数据源 */
   steerQueueItems(): ReadonlyArray<SteerItem> {
     return this.kernel.steerPendingItems();
@@ -1899,8 +1706,8 @@ ${this.sessionCharter ?? ''}` }
   snapshotResponse(page?: SessionSnapshotPage): SessionSnapshot {
     void this.todos; // 会话 todo 投影读面（批准播种/模型 todo_write 收写;GUI 面走 todo-batches）——TS6133 豁免读
     const full = this.kernel.replay();
-    // 2026-10-26 三期:缺省尾窗 200(首屏);before/limit 向前翻页(补全页,缺省 600 上限 2000)。
-    // 2026-11-19:GUI reseed 改传 tail=2000 一次取全(分页补历史使刻度/正文两段加载)——内核
+    // 三期:缺省尾窗 200(首屏);before/limit 向前翻页(补全页,缺省 600 上限 2000)。
+    // GUI reseed 改传 tail=2000 一次取全(分页补历史使刻度/正文两段加载)——内核
     // 档面本就以 CAP 2000 封顶(src/session/entry.ts),tail 同口径钳上限,其它客户端缺省 200 不变。
     // result.full 恒剥(载荷瘦身,全量观测走 entry/observation 按需端点);journal 落盘不动
     const tail = Math.min(page?.tail ?? 200, 2000);
@@ -1930,7 +1737,7 @@ ${this.sessionCharter ?? ''}` }
       delegations: this.delegations,
       status: this.status(),
       lastSeq: this.lastSeqNum,
-      model: this.currentModelId(),
+      model: currentModelIdOn(this),
       mode: this.currentMode,
       ...(this.tier ? { tier: this.tier } : {}),
       ...(this.effort ? { effort: this.effort } : {}),
@@ -1957,7 +1764,7 @@ ${this.sessionCharter ?? ''}` }
     };
   }
 
-  /** 按需全量观测(2026-10-26 三期 §4.5):快照分页剥 result.full 后,工具行展开按 seq 单条拉取——
+  /** 按需全量观测(三期 §4.5):快照分页剥 result.full 后,工具行展开按 seq 单条拉取——
    *  kernel 内存直取零盘读;未命中(undefined)=seq 越界/已截断,客户端回落 result.text */
   entryObservation(seq: number): { seq: number; text?: string; full?: string } | undefined {
     const e = this.kernel.replay().find((m) => m.seq === seq);

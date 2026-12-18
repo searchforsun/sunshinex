@@ -8,12 +8,12 @@ import { mergeTodoBatches } from '../pages/chat/tool-entry-data';
 
 /**
  * G14.174 「待办」页签体（原任务页签的待办面独立成页,用户裁决「任务→待办」）:
- * **一个待办一卡**（2026-11-25 用户裁定「一个待办可以跨多个轮次:给待办一个标题参数,
+ * **一个待办一卡**（「一个待办可以跨多个轮次:给待办一个标题参数,
  * 代替用户输入信息」——原每批 todo_write 一卡、卡头挂关联轮次用户输入,模型改写清单措辞即
  * 裂成多卡;现按 title 跨轮归并,同标题=同一待办,进度推进/措辞改写收敛同一卡,不同标题才是
  * 不同待办）。卡头 = 标题 + 进度 chip + 创建时间（用户气泡回链退役）;体 = 统一圆圈三态
  * 待办列表(.todo-dot 三态同源)。
- * 2026-10-31 用户裁定:骨架对齐后台任务页签(insight-tab+bar+todo-cards,消双层边距)+
+ * 骨架对齐后台任务页签(insight-tab+bar+todo-cards,消双层边距)+
  * 顶部刷新钮——conn.sessionSnapshot 拉 daemon journal 派生的 todoBatches 权威投影,
  * 覆盖 store 派生面(底层最新数据;拉失败/空集回退 store 实时投影),同一归并口径。
  * 清单变点靠 Chat 转录派生 live 推送;开签/手动刷新走 GET 快照权威面。
@@ -25,7 +25,7 @@ interface TodoCardsTabProps {
   readonly sessionId: string;
   /** 正文/顶栏打开侧栏时 App 递增——主动刷一次 */
   readonly refreshNonce?: number;
-  /** 2026-11-04 待办行点击定位信号:按清单签名匹配卡,滚动+闪光+自动展开 */
+  /** 待办行点击定位信号:按清单签名匹配卡,滚动+闪光+自动展开 */
   readonly locateSig?: { sig: string; nonce: number; title?: string } | null;
 }
 
@@ -58,8 +58,8 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
       setExpanded((s) => new Set([...s, lastKey]));
     }
   }, [lastKey, autoKey]);
-  /** 待办行点击定位(2026-11-04 用户裁定「点待办字样打开侧栏对应待办」):按清单签名匹配卡,
-   *  自动展开+滚动居中(2026-11-08 用户裁定「定位即够,撤全局湛蓝闪光」);无匹配签名静默 */
+  /** 待办行点击定位(「点待办字样打开侧栏对应待办」):按清单签名匹配卡,
+   *  自动展开+滚动居中(「定位即够,撤全局湛蓝闪光」);无匹配签名静默 */
   useEffect(() => {
     if (locateSig === undefined || locateSig === null) return;
     const hit = view.find((b) => b.items.map((x) => x.text).join('\n') === locateSig.sig);

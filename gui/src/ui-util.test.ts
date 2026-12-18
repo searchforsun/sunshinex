@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chaseScrollBottom, cleanPathInput, isAbsPath, joinWsPath, lightFirstPanelRow, messageTimeMs, normRel, rAFConverge, remoteAbsOf, workspaceOfAbs } from './ui-util';
+import { chaseScrollBottom, cleanPathInput, isAbsPath, isDefaultWorkspacePath, isDefaultWorkspaceRow, joinWsPath, lightFirstPanelRow, messageTimeMs, normRel, rAFConverge, remoteAbsOf, workspaceOfAbs } from './ui-util';
 import { setLanguage } from './i18n';
 
 /** rAFConverge/chaseScrollBottom 特征化钉(2026-10-27 技术债轮 D54② 抽取前先锚):
@@ -236,5 +236,21 @@ describe('lightFirstPanelRow 顶栏触发点绑定(2026-11-25 报障「后台任
     } finally {
       root.remove();
     }
+  });
+});
+
+describe('isDefaultWorkspaceRow / isDefaultWorkspacePath（默认锚判定单点，2026-12-18 统一收敛，不兼容旧数据）', () => {
+  it('行判定只读 daemon isDefault 字段（不回落路径）：true=默认锚，缺省/false=非默认', () => {
+    expect(isDefaultWorkspaceRow({ isDefault: true })).toBe(true);
+    expect(isDefaultWorkspaceRow({ isDefault: false })).toBe(false);
+    expect(isDefaultWorkspaceRow({})).toBe(false);
+  });
+
+  it('路径串判定（调度 root/编辑态出生根等无行对象场景）：末段 default 哨兵 / 标准 sunshinex-default 锚点目录', () => {
+    expect(isDefaultWorkspacePath('default')).toBe(true);
+    expect(isDefaultWorkspacePath('C:\\tmp\\sunshinex-default')).toBe(true);
+    expect(isDefaultWorkspacePath('/tmp/sunshinex-default-5898ce7a')).toBe(false);
+    expect(isDefaultWorkspacePath('/w/proj')).toBe(false);
+    expect(isDefaultWorkspacePath('')).toBe(false);
   });
 });

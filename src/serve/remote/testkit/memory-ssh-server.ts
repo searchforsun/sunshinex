@@ -21,7 +21,7 @@ import * as ssh2 from 'ssh2';
 
 /** 单步回放脚本:一次 exec 的三面(stdout/stderr/exit,均可缺省);hang=真时通道挂起不退出
  *  (供 pool 的 execKill/timeoutMs 杀通道路径测试,信号到达才终结)。 */
-export interface MemoryExecStep {
+interface MemoryExecStep {
   stdout?: string;
   stderr?: string;
   exit?: number;
@@ -30,14 +30,14 @@ export interface MemoryExecStep {
 
 /** 夹具选项:rejectPassword / rejectKeyboardInteractive=真时分别拒绝对应认证方法(测 pool 的
  *  keyboard-interactive 回退与「认证失败」归一化分支)。 */
-export interface MemorySshServerOptions {
+interface MemorySshServerOptions {
   rejectPassword?: boolean;
   rejectKeyboardInteractive?: boolean;
 }
 
 /** 夹具句柄:port 回环端口 + close 收尾;execs 记录被 exec 的命令行(断言用);clientCount
  *  查存活连接数(pool「单 Client 复用/闲置收线」断言用)。 */
-export interface MemorySshServerHandle {
+interface MemorySshServerHandle {
   port: number;
   close(): Promise<void>;
   /** 已消费的 exec 记录(命令行原样,顺序即消费序) */
@@ -69,7 +69,7 @@ export async function startMemorySshServer(script: MemoryExecStep[], opts: Memor
       if (i >= 0) connections.splice(i, 1);
     });
     // 认证:none 恒拒(真 sshd 语义——ssh2 客户端缺省先试 none,收了它凭据路径就永远走不到,
-    // KI 回退/认证失败分支都会被 none 短路;2026-12-04 I-4 审查裁定)。其余全收为缺省;
+    // KI 回退/认证失败分支都会被 none 短路)。其余全收为缺省;
     // rejectPassword+rejectKeyboardInteractive 同真 = 凭据全拒(publickey/agent 一并拒——
     // 本机可能挂真 ssh-agent,只拒 password/KI 会被 agent 的真公钥「救活」),逼出「认证失败」
     // 归一化分支;rejectPassword 单真 = 逼 client 走 keyboard-interactive 回退

@@ -94,7 +94,7 @@ declare global {
 /** 判重/单例探针(tab-state 真实现,TAB_REGISTRY 装配;模块级单例——零态闭包可安全共享) */
 const PROBE = registryProbe();
 
-/** 2026-10-27 欢迎页全局草稿座:无会话(欢迎页)时侧栏标签落此键——临时会话思想(2026-10-29 定版):发出去(欢迎页建席)整座继承到新会话并重获空座;开既有会话零交集 */
+/** 欢迎页全局草稿座:无会话(欢迎页)时侧栏标签落此键——临时会话思想:发出去(欢迎页建席)整座继承到新会话并重获空座;开既有会话零交集 */
 
 export function App(): JSX.Element {
   return <AppShell />;
@@ -104,15 +104,15 @@ export function App(): JSX.Element {
 /** 应用壳:单连接装配 + 三栏路由(左 ProjectMenu|中 Chat 恒挂|右标签栏);welcome = 无会话空态 */
 function AppShell(): JSX.Element {
   /** 欢迎页 goal 接力(G10):welcome 提交建会话后,Chat 播种完成即提交该目标 */
-  /** 欢迎页选中工作区(2026-11-14 用户裁定「欢迎页终端实时用当前选的工作区目录」):WelcomeComposer
+  /** 欢迎页选中工作区(「欢迎页终端实时用当前选的工作区目录」):WelcomeComposer
    *  picked 上提镜像——右栏终端草稿页签 cwd 数据源;缺省回 openRoot(进会话页签语义不变) */
   const [welcomePicked, setWelcomePicked] = useState<string>(() => readPersistedProject());
 
   const [welcomeGoal, setWelcomeGoal] = useState<WelcomeGoal | null>(null);
   const [page, setPage] = useState<'welcome' | 'chat'>('welcome');
-  /** 群聊页（2026-11-26 群组规格）：单层覆盖，groupId=null 关闭；打开新会话时自动关闭。
-   *  2026-11-27 用户裁定：打开动作恒定（再点不再 toggle 关闭，无主动退出钮）。
-   *  2026-11-28 七轮「重启后定位到欢迎页了,群聊页面不在 gui 持久化状态内吗」：groupId 落
+  /** 群聊页（群组规格）：单层覆盖，groupId=null 关闭；打开新会话时自动关闭。
+   *  打开动作恒定（再点不再 toggle 关闭，无主动退出钮）。
+   *  「重启后定位到欢迎页了,群聊页面不在 gui 持久化状态内吗」：groupId 落
    *  localStorage,重启即回群聊页（effect 单点同步,任意关闭路径都清档）。 */
   const [groupChatId, setGroupChatId] = useState<string | null>(() => {
     try {
@@ -133,7 +133,7 @@ function AppShell(): JSX.Element {
     setGroupChatId(groupId);
   }, []);
   const closeSunxGroupChat = useCallback((): void => { setGroupChatId(null); }, []);
-  /** 2026-10-27 欢迎页全局草稿:座判定按页面不按 openSessionId——进欢迎页(新对话)不清会话,残留侧栏即此根因 */
+  /** 欢迎页全局草稿:座判定按页面不按 openSessionId——进欢迎页(新对话)不清会话,残留侧栏即此根因 */
   const isWelcome = page === 'welcome';
   const dev = useDeveloperMode();
   /** 欢迎页预选工作区(G10-C16):New chat=空(自选);项目行「+」=该项目(快捷预选) */
@@ -146,7 +146,7 @@ function AppShell(): JSX.Element {
   useEffect(() => {
     if (openSessionId !== '') setGroupChatId(null);
   }, [openSessionId]);
-  /** 打开期会话形态 hint(2026-11-17):sunx 打开链同步下发,首屏即 Sunx 欢迎面 */
+  /** 打开期会话形态 hint:sunx 打开链同步下发,首屏即 Sunx 欢迎面 */
   const [openKind, setOpenKind] = useState<string | undefined>(undefined);
   /** G14.213 会话 journal 档案 id(滚动位存档等跨重挂持久面的稳定键):sessionId 是活动会话
    *  别名(每次重开 newSession+attach 重新发号),journal id 跨重挂/daemon 重启不变;缺省=sessionId */
@@ -168,14 +168,14 @@ function AppShell(): JSX.Element {
   const setSessionTodos = useCallback((todos: TodoItem[]): void => {
     setProjection((p) => ({ ...p, sessionTodos: todos }));
   }, []);
-  /** 会话级操作失败提示(use-op-error 单点,2026-10-27 技术债轮 D53 批E 外提):sx-toast 3s 自隐;
-   *  showOpMessage=同槽正向提示(缓存清理释放量等,2026-11-21) */
+  /** 会话级操作失败提示(use-op-error 单点,技术债 D53 批E 外提):sx-toast 3s 自隐;
+   *  showOpMessage=同槽正向提示(缓存清理释放量等) */
   const { opError, showOpError, showOpMessage } = useOpError();
   /** G8d/G14.2xx 子智能体活动聚合按会话分桶+LRU(use-agent-projections 单点;onEvent 归约与
    *  services.agentActivities 消费) */
   const { agentActivitiesBySession, bumpActs, dropPendingFolds, flushActsNow } = useAgentBuckets();
   /** G14.2xx b 转录内存缓存(use-agent-projections 单点):Chat 卸载写回/重挂缓存直渲 */
-  const { chatMemGet, chatMemPut } = useChatMemory((key) => runningIds.has(key)); // TTL 豁免:运行中会话不剔(60min,2026-10-26)
+  const { chatMemGet, chatMemPut } = useChatMemory((key) => runningIds.has(key)); // TTL 豁免:运行中会话不剔(60min)
   /** Chat 消费面身份恒定:Chat 卸载写回 effect 以它为依赖,每渲染新对象=每帧 cleanup 写回一次 */
   const chatMem = useMemo(() => ({ get: chatMemGet, put: chatMemPut }), [chatMemGet, chatMemPut]);
   /** 侧栏联动 bump(rename/归档/已读等落库后上抛):身份恒定——下游 effect 若以它为依赖,
@@ -183,14 +183,14 @@ function AppShell(): JSX.Element {
   const bumpRecent = useCallback((): void => setRecentVersion((v) => v + 1), []);
   /** G14.174 待办批次/关联轮次输入(Chat 从转录重建上抛)——待办/任务板页签数据面 */
   const [todoBatches, setTodoBatches] = useState<import('./pages/Chat').TodoBatch[]>([]);
-  /** 快照权威投影(2026-10-31 用户裁定「任务历史持久化可见」):daemon journal 全量派生,经 onSeeded
+  /** 快照权威投影(「任务历史持久化可见」):daemon journal 全量派生,经 onSeeded
    *  播种;与转录派生值合并(同签名派生优先——live 批次 ts 更新),环窗/尾窗外的老批次由此可见 */
   const [seededTodoBatches, setSeededTodoBatches] = useState<import('./pages/Chat').TodoBatch[]>([]);
   /** 后台任务账本(bg-task 直播 + 开会话/手动 GET 播种;顶栏计数与后台任务页签同源) */
   const [bgTasks, setBgTasks] = useState<import('./projection').BgTaskRow[]>([]);
-  /** 同步 spawn 子智能体清单(Chat 转录派生 hoist,2026-12-07 子智能体页签;异步腿=bgTasks kind 过滤) */
+  /** 同步 spawn 子智能体清单(Chat 转录派生 hoist;异步腿=bgTasks kind 过滤) */
   const [subagentRows, setSubagentRows] = useState<import('./pages/chat/use-chat-derived').SubagentListRow[]>([]);
-  /** 子智能体全量计数(2026-12-08 用户裁定「顶栏子智能体数量常驻显示」):同步腿(subagentRows)+
+  /** 子智能体全量计数(「顶栏子智能体数量常驻显示」):同步腿(subagentRows)+
    *  后台账本 spawn 全量合并计数——顶栏钮有运行=转圈+运行数,无运行=Bot+已完成数 */
   const subagentCounts = useMemo(() => {
     let running = 0;
@@ -210,7 +210,7 @@ function AppShell(): JSX.Element {
   const [catalogTick, setCatalogTick] = useState({ memory: 0, learned: 0 });
   /** G14.176 create_agent_team_task 行点开的定位信号(任务板滚动高亮对应卡) */
   const [taskFocus, setTaskFocus] = useState<{ ref: string; nonce: number; kind?: 'task' | 'team' | 'agent' } | null>(null);
-  /** 2026-11-04 待办行点击定位信号(Chat 待办字样→开待办页签+定位对应卡) */
+  /** 待办行点击定位信号(Chat 待办字样→开待办页签+定位对应卡) */
   const [todoLocateSig, setTodoLocateSig] = useState<{ sig: string; nonce: number; title?: string } | null>(null);
   const connRef = useRef<Connection | null>(null);
   /** 事件分发判据:连接回调闭包在装配时固定,会话切换经 ref 免闭包陈旧 */
@@ -226,27 +226,27 @@ function AppShell(): JSX.Element {
   }, [openSessionId, openJournalId]);
   /** Chat 事件转投面:Chat 装配期注册(卸载注销)——onEvent/onReset 经此投递 */
   const chatSinkRef = useRef<ChatSink | null>(null);
-  /** 热切换 keep-alive 驻留座(2026-11-18 用户裁定「热切换必须无感:内容与刻度条一次就位,都在
+  /** 热切换 keep-alive 驻留座(「热切换必须无感:内容与刻度条一次就位,都在
    *  内存里」):切走时把上一会话的 Chat 留在 DOM(display:none),切回=显示切换——转录 DOM/滚动位/
    *  刻度条原样,零重挂零分批。只驻留最近一个;再切走/回欢迎页即替换释放(内存有界)。
    *  行内语义=React 19.2 <Activity> 的 React 18 手写等价:隐藏实例不注册事件 sink、不播种
    *  (useSessionEvents active 门),切回时轻量重播种(seedSig 同判免整替=零重渲) */
   const [cachedSeats, setCachedSeats] = useState<Array<{ id: string; journalId: string; root: string; kind: string | undefined }>>([]);
-  /** 在座座席表(journalId → 运行时座;2026-11-18):本运行打开过的会话在 daemon 恒在座(无回收,
+  /** 在座座席表(journalId → 运行时座):本运行打开过的会话在 daemon 恒在座(无回收,
    *  仅删除/归档拆座)——侧栏再点该会话可直接复用运行时 id 打开,免 newSession+attach 两次往返
    *  (实测 attach 198ms=冷进入主延迟)。journal 未铸前以运行时 id 双键登记 */
   const liveSeatRef = useRef(new Map<string, { sessionId: string; root: string; kind?: string }>());
-  /** 会话冷开过渡面（2026-12-02 用户反馈「切换会话要等 3-5s,航向卡了,能不能先切会话再加载」）：
+  /** 会话冷开过渡面（「切换会话要等 3-5s,航向卡了,能不能先切会话再加载」）：
    *  侧栏冷点会话（在座未命中）先关抽屉并在主区盖「正在打开会话…」平滑面，newSession+attach
    *  在后台走，落定后 openSession 接位——导航即时响应，不再让用户盯着旧会话干等往返。首次冷开
    *  仍有一次性 daemon 侧装载（kernel attach 不可免），复访命中在座表零网络直达。 */
   const [openingSession, setOpeningSession] = useState<null | { journalId: string; root: string }>(null);
   /** G14.29 辅助会话 sink 表(sideId → sink ref):连接帧按键路由到旁路 Chat(板/委派/子智能体不聚) */
   const sideSinksRef = useRef<Map<string, MutableRefObject<ChatSink | null>>>(new Map());
-  /** side 父会话表(sideId → 主会话 id;2026-11-07 用户裁定「辅助投影挂到主对话下」):板/委派
+  /** side 父会话表(sideId → 主会话 id;「辅助投影挂到主对话下」):板/委派
    *  live 帧与子智能体桶按此并入主会话投影,待办批次同收 */
   const sideParentRef = useRef<Map<string, string>>(new Map());
-  /** sink 取得/补注册(2026-11-04 用户实测:重启后恢复的辅助对话页签空壳——startSideChat 才注册
+  /** sink 取得/补注册(重启后恢复的辅助对话页签空壳——startSideChat 才注册
    *  sink,恢复路径缺表被 registry 判无 sink 落提示面;页签还原时惰性补位,帧路由即刻可用) */
   const sideSinkFor = (sideId: string, parent?: string): MutableRefObject<ChatSink | null> => {
     let sink = sideSinksRef.current.get(sideId);
@@ -254,17 +254,17 @@ function AppShell(): JSX.Element {
       sink = { current: null };
       sideSinksRef.current.set(sideId, sink);
     }
-    // 父会话登记(2026-11-07「辅助投影挂主对话下」):fork 与页签恢复两路都在此落表——
+    // 父会话登记(「辅助投影挂主对话下」):fork 与页签恢复两路都在此落表——
     // 板/委派 live 帧并入与 side 快照合并都按此表寻主
     if (parent !== undefined && parent !== '') sideParentRef.current.set(sideId, parent);
     return sink;
   };
-  /** 板播种窗(use-board-seed 单点,2026-10-27 技术债轮 D53 批F 外提):G6 seq 门缓冲/重开/
+  /** 板播种窗(use-board-seed 单点,技术债 D53 批F 外提):G6 seq 门缓冲/重开/
    *  快照回填一条域一条文件;refs 穿透 use-connection-wiring 帧路由 */
   /** 在飞执行体权威 = 快照 team.busy ∪ subagents(封悬空 agent run；与影子水合共用) */
   const busyTeamRef = useRef<ReadonlySet<string>>(new Set());
   const busyTeamReadyRef = useRef(false);
-  /** 快照 status 权威(在飞会话不封悬空轮;2026-11-27「运行中显示已停止」守门) */
+  /** 快照 status 权威(在飞会话不封悬空轮;「运行中显示已停止」守门) */
   const sessionLiveRef = useRef(false);
   const { boardPendingRef, boardSeedingRef, reopenBoardSeedWindow, seedFromSnapshot, boardRecentRef, refreshFromSnapshot } = useBoardSeed({
     sessionRef,
@@ -322,7 +322,7 @@ function AppShell(): JSX.Element {
    *  消费清 null 后重击/换钮/弹窗重开致 pane 重挂,seq 都严格递增,pane 按 seq 去重必放行 */
   const [exposeAutoCreate, setExposeAutoCreate] = useState<{ kind: 'feishu-quick' | 'telegram-manual'; seq: number } | null>(null);
   const exposeAutoSeqRef = useRef(0);
-  // 编辑器图标启动预取(2026-11-07 用户裁定「应用启动时就加载」):模块级缓存暖上,
+  // 编辑器图标启动预取(「应用启动时就加载」):模块级缓存暖上,
   // 会话首帧顶栏主钮直显真图标,不再 1/4 字形→真图标跳变
   useEffect(() => {
     if (connInstance !== null) prefetchEditorIcons(connInstance);
@@ -356,13 +356,13 @@ function AppShell(): JSX.Element {
     { dropPendingFolds, flushActsNow },
   );
 
-  /** 外观偏好同步(use-appearance-sync 单点,2026-10-27 技术债轮 D53 批E 外提):语言源随 daemon
+  /** 外观偏好同步(use-appearance-sync 单点,技术债 D53 批E 外提):语言源随 daemon
    *  settings + 公共持久化偏好上收(/app/gui-state 覆盖本地,zoom/theme/fontPreset)两件一次性同步 */
   useAppearanceSync(connInstance, exposeAuthTick);
 
   useEffect(() => () => resizeCleanupRef.current?.(), []);
 
-  /** 挂起确认解除刷侧栏(2026-10-31 主菜单「?」图标):Chat 移卡(settle)派 sx-pending-settled,
+  /** 挂起确认解除刷侧栏(主菜单「?」图标):Chat 移卡(settle)派 sx-pending-settled,
    *  此处 bump recentVersion 重拉会话行——awaiting 标注解除跟手(到达侧 bump 在 wiring 三回调) */
   useEffect(() => {
     const onPendingSettled = (): void => setRecentVersion((v) => v + 1);
@@ -374,19 +374,19 @@ function AppShell(): JSX.Element {
    *  (缺省「任务」页)+ 板投影/team 清零(会话切换串态防线——快照落定后经 onSeeded 重建
    *  权威态)+ 播种窗重开;tabStates 已有该会话则原样(重开同会话标签还原) */
 
-  /** kindHint(2026-11-17):打开链已知会话形态(sunx attach 应答/新建链)——首帧即定格欢迎面,免 title GET 竞态 */
+  /** kindHint:打开链已知会话形态(sunx attach 应答/新建链)——首帧即定格欢迎面,免 title GET 竞态 */
   const openSession = (sessionId: string, root: string, journalId?: string, inheritWelcomeDraft = false, kindHint?: string): void => {
     setOpeningSession(null); // 冷开过渡面收口(attach 落定/在座直达都经此接位)
     setSchedulesMain(false); // 任何会话导航都关定时任务层(记录打开会话/侧栏点会话同路)
-    // 2026-12-10 用户裁定:会话导航落主区,主区被 [|] 覆盖时自动唤起(侧栏点会话/实体 chip/
+    // 会话导航落主区,主区被 [|] 覆盖时自动唤起(侧栏点会话/实体 chip/
     // 记录打开会话全漏斗此点;可见态=同值短路零重渲染)
     setMainHidden(false);
-    // 同点关群聊页（2026-11-28 五轮复裁定「点击群组没有去掉会话的选中,再次点击该会话无法回到
+    // 同点关群聊页（「点击群组没有去掉会话的选中,再次点击该会话无法回到
     // 这个会话,还显示在群聊中」根修）：openSessionId 同值时关群 effect 不触发,必须在导航点关
     setGroupChatId(null);
-    // 临时会话思想(2026-10-29 用户设计定版):欢迎页=临时会话,发出去(欢迎页输入建席)时临时座
-    // 变真座——草稿整座继承到新会话,欢迎页重获新空临时座;开既有会话不继承(全隔离——8d83fa5
-    // 前的泄漏=迁移对开既有会话同样生效,本门即边界:仅 inheritWelcomeDraft 路径放行)
+    // 临时会话思想:欢迎页=临时会话,发出去(欢迎页输入建席)时临时座
+    // 变真座——草稿整座继承到新会话,欢迎页重获新空临时座;开既有会话不继承(全隔离——
+    // 此前的泄漏=迁移对开既有会话同样生效,本门即边界:仅 inheritWelcomeDraft 路径放行)
     if (inheritWelcomeDraft && isWelcome && sessionId !== '') {
       const draft = tabStates[WELCOME_TAB_SEAT];
       if (draft !== undefined && draft.tabs.length > 0) {
@@ -400,7 +400,7 @@ function AppShell(): JSX.Element {
     // 热切换 keep-alive:切走前把当前会话座登记为驻留座(状态即将被新会话覆写,须先取)。
     // page==='chat' 门:New chat 只切页不清会话态——从欢迎页开新会话时旧 Chat 已不在显示,
     // 不应凭空驻留(否则白建一棵隐藏树,且测试的「无 s1 条目串扰」契约被打破)。
-    // 2026-11-18 二轮:驻留最近 2 个(LRU)——三个会话轮转皆无感,内存仍封顶;
+    // 驻留最近 2 个(LRU)——三个会话轮转皆无感,内存仍封顶;
     // 目标座若在驻留表中则移出(它回前台,不是驻留)
     {
       const prev = page === 'chat' && sessionId !== openSessionId && openSessionId !== ''
@@ -413,7 +413,7 @@ function AppShell(): JSX.Element {
     }
     sessionRef.current = sessionId;
     const jid = journalId !== undefined && journalId !== '' ? journalId : sessionId;
-    // 显式标记未读压制旗清理(2026-11-07):用户再次进入该会话=openSession,蓝点生命周期到此为止
+    // 显式标记未读压制旗清理:用户再次进入该会话=openSession,蓝点生命周期到此为止
     clearAutoSeenSuppressed(jid);
     setOpenSessionId(sessionId);
     setOpenJournalId(jid);
@@ -453,7 +453,7 @@ function AppShell(): JSX.Element {
    *  自此解;菜单包装回调(openSettingsFromMenu 等)留宿主,closeMenuDrawer/recordNav 延迟闭包判例同形 */
   const { settingsOpen, settingsRoot, settingsPane, setSettingsPane, schedulesMain, setSchedulesMain, scheduleFocus, setScheduleFocus, agentTeamsOn, openSettings, closeSettings, openJournalSessionStable } = useAppOverlays({ connInstance, connRef, openRoot, openSession, showOpError, setTabStates });
 
-  /** 群聊页⇄定时任务层互斥切换（2026-11-28 五轮复裁定「就是切换显示,不是盖在上面;群聊和普通
+  /** 群聊页⇄定时任务层互斥切换（「就是切换显示,不是盖在上面;群聊和普通
    *  会话没有区别」）：进群聊收定时任务层,进定时任务(菜单/搜索)关群聊页——与会话同层级互切 */
   useEffect(() => {
     if (groupChatId !== null) setSchedulesMain(false);
@@ -462,7 +462,7 @@ function AppShell(): JSX.Element {
     if (schedulesMain) setGroupChatId(null);
   }, [schedulesMain]);
 
-  // 升级链 journalId 回填(2026-11-07 用户实测「欢迎页升级首条完成仍亮未读/点行清草稿」根修):
+  // 升级链 journalId 回填(「欢迎页升级首条完成仍亮未读/点行清草稿」根修):
   // 欢迎发送=临时 id 开席(openJournalId 暂=sessionId),journal 首个事件才建档,id 此后才有。
   // recents 行带 liveSessionId(journal↔活跃会话反查)——本会话收束/侧栏 bump 后对账一回填
   // openJournalId,Chat 的已读压读与草稿键切换随之落到稳定 journal 键。openJournalId≠sessionId
@@ -485,9 +485,9 @@ function AppShell(): JSX.Element {
       alive = false;
     };
   }, [recentVersion, openSessionId, openJournalId, page, runningIds.size]);
-  /** 恢复现场(use-restore-last 单点,2026-10-27 技术债轮 D53 批F 外提):指针档重放打开链,
+  /** 恢复现场(use-restore-last 单点,技术债 D53 批F 外提):指针档重放打开链,
    *  单次闸防 StrictMode 双跑(与既有 effect 序一致——原位即在此回调域)。
-   *  onSettled(2026-11-25 开机就绪轮):恢复落空(无指针/链失败)=欢迎页即终态,放行开机画面;
+   *  onSettled(开机就绪):恢复落空(无指针/链失败)=欢迎页即终态,放行开机画面;
    *  恢复成功不在此放行——等恢复会话首个快照播种落地(chatSeededStable)才交接 */
   useRestoreLast({
     connInstance,
@@ -498,7 +498,7 @@ function AppShell(): JSX.Element {
     },
   });
 
-  /** 开机画面收尾闸(2026-11-25 用户裁定「全部加载到位才显内容,否则显示 loading」):boot-ready
+  /** 开机画面收尾闸(「全部加载到位才显内容,否则显示 loading」):boot-ready
    *  三路放行——①恢复链落定且无会话可恢复(欢迎页终态,useRestoreLast onSettled);②恢复会话首个
    *  快照播种落地(chatSeededStable,转录/页签/投影一次就位);③连接失败面(reconnecting/closed,
    *  放行既有错误面)。就绪前 index.html #boot splash 恒盖(应用壳在下层照常装配拉数据,揭幕
@@ -516,7 +516,7 @@ function AppShell(): JSX.Element {
   const leaveToWelcome = useStableCallback((): void => {
     setOpeningSession(null); // 回欢迎页=放弃在途冷开过渡面
     setSchedulesMain(false);
-    // 回欢迎面落主区:主区被 [|] 覆盖时唤起(2026-12-10 同裁定——侧栏归档/删除当前会话触发
+    // 回欢迎面落主区:主区被 [|] 覆盖时唤起(侧栏归档/删除当前会话触发
     // 本链时,欢迎页不能开在看不见的主区里)
     setMainHidden(false);
     setCachedSeats([]); // 回欢迎页释放驻留 DOM(内存有界;再开走 chatMem 快路径)
@@ -539,13 +539,13 @@ function AppShell(): JSX.Element {
     leaveToWelcome();
     recordNav({ k: 'welcome' });
   });
-  /** 归档/删除当前会话回欢迎页(2026-11-04 用户裁定):事件监听挂一次,经 ref 取最新 backHome */
+  /** 归档/删除当前会话回欢迎页:事件监听挂一次,经 ref 取最新 backHome */
   const backHomeRef = useRef(backHome);
   backHomeRef.current = backHome;
 
-  /** 通道删除会话清场（2026-11-25 用户报障「删除通道后停在死对话回不到欢迎页」收口）:被 purge 的
-   *  会话若正开着,deliberate 回欢迎页(2026-11-04「删除当前会话回欢迎页」裁定同款;页签池卸载
-   *  由 use-app-tabs 的 SESSION_DELETED_EVENT 监听承担)。**双寻址**（2026-11-25 复报根修）:
+  /** 通道删除会话清场（「删除通道后停在死对话回不到欢迎页」收口）:被 purge 的
+   *  会话若正开着,deliberate 回欢迎页(「删除当前会话回欢迎页」同款;页签池卸载
+   *  由 use-app-tabs 的 SESSION_DELETED_EVENT 监听承担)。**双寻址**:
    *  daemon sun-id 每次打开新铸,GUI 正开着的运行时 id 可能≠绑定座 id(或事件只列了 journalId)
    *  ——运行 id 与 journalId 任一命中即回欢迎页 */
   useEffect(() => {
@@ -573,12 +573,12 @@ function AppShell(): JSX.Element {
     handlePtyAllocated, ptyIdFor, webPoolItems, curSeatRef,
   } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, probe: PROBE });
 
-  /** 应用级导航历史(use-nav-history 单点,2026-10-27 技术债轮 D53 批D 外提):记录/回放/控制面/
+  /** 应用级导航历史(use-nav-history 单点,技术债 D53 批D 外提):记录/回放/控制面/
    *  Alt+←/→ 键面一条链一个文件(navLock 回放抑制/零过期闭包语义随码);落点动词注入
    *  (welcome=壳层清场,chat=openSession 直达——会话常驻 daemon 零重播链) */
   const { navControls, recordNav } = useNavHistory({ goWelcome: leaveToWelcome, openSession, settingsOpen: settingsOpen || schedulesMain });
 
-  /** 快捷键集中分发器(2026-11-25 注册表轮):window keydown 捕获态按 shortcuts 注册表匹配 →
+  /** 快捷键集中分发器:window keydown 捕获态按 shortcuts 注册表匹配 →
    *  动作 bus(use-nav-history/TabStrip/ProjectMenu 各自订阅;键位用户改键即时生效)。
    *  设置/定时任务覆盖层全屏期间键面整体挂起(与旧 nav 键同口径),仅「快捷键帮助」白名单豁免——
    *  设置页内 Ctrl+/ 仍可唤起本页 */
@@ -588,13 +588,13 @@ function AppShell(): JSX.Element {
     setShortcutsSuspended(overlaysSuspended);
   }, [overlaysSuspended]);
 
-  /** 2026-11-16 流畅轮恒稳回调簇(全部 useStableCallback——读面经当帧闭包,身份恒定):
+  /** 恒稳回调簇(全部 useStableCallback——读面经当帧闭包,身份恒定):
    *  memo 化三子树的下发面。原内联箭头逐渲染换新,击穿 memo=App 壳任一 setState 全树重渲 */
   const chatSeededStable = useStableCallback((snap: SnapshotResponse): void => {
     seedFromSnapshot(snap);
     // todo 批次权威投影播种(daemon journal 全量派生;快照未带=旧 daemon,清空走纯派生面)
     setSeededTodoBatches(snap.todoBatches ?? []);
-    setBootReady(true); // 开机就绪轮:恢复会话首个快照播种落地=内容整装,放行开机画面(幂等)
+    setBootReady(true); // 开机就绪:恢复会话首个快照播种落地=内容整装,放行开机画面(幂等)
   });
   const runInTerminalStable = useStableCallback((command: string): void => {
     openTabInSession('terminal', { nonce: newId('term'), seedCmd: command });
@@ -616,7 +616,7 @@ function AppShell(): JSX.Element {
       .catch(showOpError);
   });
 
-  /** 缓存清理(2026-11-21):daemon safe 档+壳浏览器 HTTP 缓存并行(cache-clear 共享单点,
+  /** 缓存清理:daemon safe 档+壳浏览器 HTTP 缓存并行(cache-clear 共享单点,
    *  StoragePane 存储页同源);toast 回显释放量——搜索框 Actions 与托盘 clear-cache 同走此稳定
    *  回调,不另造旁路语义 */
   const clearCacheNow = useStableCallback((): void => {
@@ -627,9 +627,9 @@ function AppShell(): JSX.Element {
       .catch(showOpError);
   });
 
-  /** 托盘菜单动作(壳 tray:action,2026-11-07 用户裁定三组菜单):主进程已唤窗,此处只导航——
+  /** 托盘菜单动作(壳 tray:action,三组菜单):主进程已唤窗,此处只导航——
    *  最近会话走 attach 两步(同侧栏:newSession 装壳 → attach 播种 → openSession)/新对话/设置/
-   *  设置·快捷键面/清理缓存(2026-11-21)。监听挂一次,经 ref 取最新闭包 */
+   *  设置·快捷键面/清理缓存。监听挂一次,经 ref 取最新闭包 */
   const trayActionRef = useRef<(a: SxTrayAction) => void>(() => undefined);
   trayActionRef.current = (a) => {
     closeMenuDrawer();
@@ -644,7 +644,7 @@ function AppShell(): JSX.Element {
     }
     if (settingsOpen) closeSettings();
     if (a.kind === 'new-chat') {
-      setMainHidden(false); // 新对话落主区欢迎面,主区覆盖态先唤起(2026-12-10 裁定,同 menu 链)
+      setMainHidden(false); // 新对话落主区欢迎面,主区覆盖态先唤起(同 menu 链)
       presetCompose(null);
       setPage('welcome');
       recordNav({ k: 'welcome' });
@@ -673,7 +673,7 @@ function AppShell(): JSX.Element {
     shadowHydrateRef.current?.(openSessionId);
   }, [connInstance, connState, openSessionId]);
 
-  /** 标签态持久化(use-tab-persistence 单点,2026-10-27 技术债轮 D53 批C-3 外提):附接水合拉档
+  /** 标签态持久化(use-tab-persistence 单点,技术债 D53 批C-3 外提):附接水合拉档
    *  + 变更写透防抖,盘↔内存同步效应在钩子内(水合闸/防抖句柄为钩子私域) */
   useTabPersistence({ connInstance, connState, openSessionId, tabStates, setTabStates });
 
@@ -684,7 +684,7 @@ function AppShell(): JSX.Element {
   /** 活动标签滚动容器(自绘 vbar 数据源):仅活动 tabbody 绑定——keep-alive 隐藏面零监听零几何 */
   const tabBodyRef = useRef<HTMLDivElement | null>(null);
 
-  /** 2026-12-09 用户裁定「侧栏左侧 [|] 按钮直接打开和关闭主对话区域」:主区覆盖态(持久化,
+  /** 「侧栏左侧 [|] 按钮直接打开和关闭主对话区域」:主区覆盖态(持久化,
    *  浮窗抽屉/侧栏折叠态自动复位)。useShellLayout(mainHidden 进几何链)与 AppShellPanes
    *  (按钮渲染/<main> 隐藏)双消费 */
   const [mainHidden, setMainHidden] = useState<boolean>(() => {
@@ -700,7 +700,7 @@ function AppShell(): JSX.Element {
     } catch { /* 隐私模式降级:内存态生效 */ }
   }, [mainHidden]);
 
-  /** 2026-12-10 用户裁定「侧栏中文件/浏览器/终端添加到主对话时自动打开主对话」:主区覆盖态下
+  /** 「侧栏中文件/浏览器/终端添加到主对话时自动打开主对话」:主区覆盖态下
    *  插入/开新对话/开会话类动作经 main-reveal 单点唤起主区(否则静默落进看不见的输入框=
    *  点了没反应)。setMainHidden 恒稳,空依赖一次挂载;可见态调用=setState 同值短路零重渲染。
    *  本回调同时供 useShellLayout 分割线拖拽(隐藏态起拖首次移动唤起)复用 */
@@ -710,7 +710,7 @@ function AppShell(): JSX.Element {
     return (): void => setMainRevealHandler(null);
   }, [revealMainStable]);
 
-  /** 三栏几何簇(use-shell-layout 单点,2026-10-27 技术债轮 D53 批C-1 外提):视口跟踪/浮窗阈值/
+  /** 三栏几何簇(use-shell-layout 单点,技术债 D53 批C-1 外提):视口跟踪/浮窗阈值/
    *  抽屉态/菜单与右栏渲染期钳制/占宽/拖宽手柄,判定序与裁定注释随码在钩子内 */
   const {
     startMenuResize,
@@ -744,7 +744,7 @@ function AppShell(): JSX.Element {
     openProjectDirectory, openDirectoryPath, openFileTab, openFileFromTree, openSunxInstance,
     bgFocus, subagentFocus, openTaskFocus, setMenuDir,
   } = useAppLinks({ connInstance, connRef, openRoot, openSessionId, openSession, openTabInSession, openBoardTab, setTaskFocus, setMenuClosed, showOpError });
-  /** 跨 Sunx 归因行点击（2026-11-26 用户裁定「点击气泡上蓝色 sunx 名字定位到对应发送气泡的轮次中」）：
+  /** 跨 Sunx 归因行点击（「点击气泡上蓝色 sunx 名字定位到对应发送气泡的轮次中」）：
    *  打开发送方实例（attachSunx 直寻址重开）+ 下发该轮定位信号——Chat 播种后滚到对应 run 并闪光； 
    *  runSeq 缺席（旧档/发送方空闲无锚）= 只打开会话 */
   const openSunxPeerStable = useCallback((journalId: string, runSeq?: number): void => {
@@ -755,7 +755,7 @@ function AppShell(): JSX.Element {
     openSunxInstance({ journalId, root: '' });
     if (runSeq !== undefined && runSeq > 0) focusSunxPeer({ journalId, runSeq });
   }, [openSunxGroupChat, openSunxInstance, focusSunxPeer]);
-  /** 发送方视角（2026-11-26 用户裁定「发送消息后面跟上目标 sunx 蓝色名字,点击可以跳转到指定气泡」）：
+  /** 发送方视角（「发送消息后面跟上目标 sunx 蓝色名字,点击可以跳转到指定气泡」）：
    *  打开发送目标会话并按正文定位刚投递的那条用户气泡；目标=群 id 则打开群聊页 */
   const openSunxPeerBubbleStable = useCallback((journalId: string, text: string): void => {
     if (isGroupChatId(journalId)) {
@@ -775,7 +775,7 @@ function AppShell(): JSX.Element {
     closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage });
-  // 「远程主机配置」菜单跳转事件（ProjectSelect 行菜单,2026-12-09 用户裁定「远程项目三个点下
+  // 「远程主机配置」菜单跳转事件（ProjectSelect 行菜单:「远程项目三个点下
   // 加远程主机配置,点击跳转设置页」）：窗口事件解耦弹窗族层级（AUTH_RESTORED_EVENT 先例）——
   // openSettingsPaneStable 为 useStableCallback 恒定身份,监听依赖零抖动
   useEffect(() => {
@@ -786,7 +786,7 @@ function AppShell(): JSX.Element {
     window.addEventListener(OPEN_SETTINGS_PANE_EVENT, onOpenSettingsPane);
     return () => window.removeEventListener(OPEN_SETTINGS_PANE_EVENT, onOpenSettingsPane);
   }, [openSettingsPaneStable]);
-  /** 会话冷开过渡面开始/失败（2026-12-02 用户反馈「切换会话 3-5s 导航卡住」）：侧栏冷点先收
+  /** 会话冷开过渡面开始/失败（「切换会话 3-5s 导航卡住」）：侧栏冷点先收
    *  抽屉/退层并盖主区平滑面（begin 在 attach 前发），attach 失败清面+toast（抽屉已收，行内错误
    *  不可见故上抛）。成功经 openSession 单点收面。 */
   const beginOpeningSessionStable = useStableCallback((journalId: string, root: string): void => {
@@ -799,7 +799,7 @@ function AppShell(): JSX.Element {
     setOpeningSession(null);
     showOpError(err);
   });
-  /** 2026-12-09 实体 chip 点击打开任意会话（本地项目 / 远程 SSH / SUNX / 通道）：
+  /** 实体 chip 点击打开任意会话（本地项目 / 远程 SSH / SUNX / 通道）：
    *  先走热快路径 openLiveSeatStable（零往返秒切），否则显过渡面并走 daemon /sessions/attach-by-id */
   const openSessionByIdStable = useStableCallback((journalId: string, kindHint?: string, root?: string): void => {
     if (journalId === '') return;
@@ -824,7 +824,7 @@ function AppShell(): JSX.Element {
   const toggleRightSidebarStable = useStableCallback((): void => {
     const opening = tabState.collapsed;
     setTabStates((s) => setCollapsed(s, isWelcome ? WELCOME_TAB_SEAT : openSessionId, !opening));
-    // 两侧抽屉互斥(2026-10-24 用户裁定):浮窗态开右抽屉即收菜单抽屉
+    // 两侧抽屉互斥:浮窗态开右抽屉即收菜单抽屉
     if (opening && sidebarFloating) setMenuClosed(true);
   });
 
@@ -837,7 +837,7 @@ function AppShell(): JSX.Element {
   });
   const closeExposeStable = closeExpose;
 
-  /** 全局搜索「操作」分类(2026-11-21):菜单/页面动作从搜索框直达——全部走既有回调,
+  /** 全局搜索「操作」分类:菜单/页面动作从搜索框直达——全部走既有回调,
    *  不另造旁路;键位提示只登记界面真实存在的键(无键位不显示) */
   const searchActions = useMemo<readonly SearchAction[]>(
     () => [
@@ -865,7 +865,7 @@ function AppShell(): JSX.Element {
     [newChatFromMenu, openSchedulesFromMenu, openSettingsFromMenu, openSettingsPaneStable, toggleRightSidebarStable, clearCacheNow, openTabType, openMemoryTab, openLearnedTab, openArtifactsTab, openBoardTab],
   );
 
-  /** 面板开合平滑(2026-11-18 用户裁定「应用的侧栏、菜单栏,下栏,展开和关闭要平滑效果」):
+  /** 面板开合平滑(「应用的侧栏、菜单栏,下栏,展开和关闭要平滑效果」):
    *  左菜单/右栏均条件渲染,收起时先保留挂载 200ms 让根节点关闭类跑完宽度过渡再卸载;
    *  打开立即挂载,根节点自带 sx-panel-in 入场 keyframe */
   const menuAnim = useCollapseTransition(!menuClosed);
@@ -873,7 +873,7 @@ function AppShell(): JSX.Element {
 
   useWindowDrag();
 
-  /** keep-alive LRU(use-heavy-tab-lru 单点,2026-10-27 技术债轮 D53 批F 外提):重标签上限 4 */
+  /** keep-alive LRU(use-heavy-tab-lru 单点,技术债 D53 批F 外提):重标签上限 4 */
   useHeavyTabLru({
     tabs: tabState.tabs,
     activeUid: activeTab?.uid ?? null,
@@ -887,7 +887,7 @@ function AppShell(): JSX.Element {
    *  各按自身实时内容宽经 chatMaxFor 阶梯落内联值(同一策略覆盖主对话、欢迎页、辅助对话、
    *  子智能体转录页;流列/输入卡随三栏拖拽、右栏折叠、视口缩放即时跟宽)。首次 observe 即回调,
    *  首帧就位零闪;jsdom 桩回调宽 0,chatMaxFor 托底不落负。deps:两容器随设置态/页面/折叠/
-   *  切会话换挂,重挂后需重挂观察器;定时任务层开合也令右栏卸载/重挂(2026-11-20 评审) */
+   *  切会话换挂,重挂后需重挂观察器;定时任务层开合也令右栏卸载/重挂 */
   useEffect(() => {
     const els = [mainRef.current, sidebarRef.current].filter((el): el is HTMLElement => el !== null);
     if (els.length === 0) return;
@@ -895,7 +895,7 @@ function AppShell(): JSX.Element {
       for (const entry of entries) {
         const t = entry.target as HTMLElement;
         t.style.setProperty('--chat-max', `${Math.round(chatMaxFor(entry.contentRect.width))}px`);
-        // 写入方直发(I4 根修,2026-10-27):一手通知替代消费方全树 MutationObserver 观测写入后果
+        // 写入方直发(I4 根修):一手通知替代消费方全树 MutationObserver 观测写入后果
         t.dispatchEvent(new Event(CHAT_MAX_EVENT, { bubbles: true }));
       }
     });
@@ -903,7 +903,7 @@ function AppShell(): JSX.Element {
     return () => ro.disconnect();
   }, [settingsOpen, page, tabState.collapsed, openSessionId, schedulesMain]);
 
-  // 目录打开上下文(2026-10-30):正文目录芯片 → openDirectoryPath(在册项目左侧树定位展开;区外按
+  // 目录打开上下文:正文目录芯片 → openDirectoryPath(在册项目左侧树定位展开;区外按
   //  左上角配置的打开方式外开)——Chat/tabs 全子树可达
   const shellPanes: AppShellPanesProps = {
     openDirectoryPath,
@@ -1084,7 +1084,7 @@ function AppShell(): JSX.Element {
           </div>
         );
       })()}
-      {/* 手机档连接过程门（反馈轮 2026-12-01 参考稿）：?tk= 进入序列/掉线重连共用的全屏四步
+      {/* 手机档连接过程门：?tk= 进入序列/掉线重连共用的全屏四步
           进度面——步态/异常/重试全由 exposeGate 状态机驱动（呈现件零逻辑）。failed 不自动收门
           （用户读完错误文案/点重试），ready 短停留自动收 */}
       {exposeGate !== null && (

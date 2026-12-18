@@ -11,7 +11,7 @@ import { usePopOutsideClose } from '../use-pop-outside-close';
 import { RemoteStatusBadge } from '../components/project-row-ui';
 
 /**
- * 创建项目弹窗（公共项目组件·组件一,Task B1,2026-12-06）——「添加工作区」公共入口:
+ * 创建项目弹窗（公共项目组件·组件一,Task B1）——「添加工作区」公共入口:
  * ModalShell 三段表单（项目名称 / 设备 / 源文件夹）+ footer（取消 / 创建项目）。视觉遵循仓库
  * 既有设计语言:ModalShell（settings/components 单点壳）+ ModalField/sx-setting-input 设置
  * 表单控件 + sx-sunx-ws-anchor/proj-pop 弹层形态（NewSunxDialog 工作目录下拉同构）+ dirpicker
@@ -22,23 +22,23 @@ import { RemoteStatusBadge } from '../components/project-row-ui';
  *   上限 60 **UTF-16 码元**（native maxLength 计数与后端 name.length 对齐,勿用「码点」量纲）。
  * - 设备:popover 下拉——「此电脑」/ 各 enabled 远程主机行（name 主行·`host:port` 副行·
  *   状态标,DirPicker 源行同语言;行区 proj-rows-scroll 138px=4 行内滚,入口行固定区外,
- *   2026-12-07 用户裁定「参考项目选择」）/「＋ 添加远程设备…」→ 既有「添加远程主机」ModalShell
+ *   「参考项目选择」）/「＋ 添加远程设备…」→ 既有「添加远程主机」ModalShell
  *   （RemoteHostForm,portal,T12 同款）→ 成功关 SSH 弹窗+清单回源+**设备下拉自动选中新设备**
- *   （创建完自动返回语义,2026-12-06 用户裁定）。弹层不体裁剪:.sx-pcd-body overflow visible,
+ *   （创建完自动返回语义）。弹层不体裁剪:.sx-pcd-body overflow visible,
  *   proj-pop 逸出覆盖 footer（z30 静态 footer 之上,同日用户裁定「下拉框在最上层」）。
- * - 源文件夹:大按钮区（图标+「选择文件夹」,min-height 与选中态同高——弹窗高度不随选中变化,
- *   2026-12-07 用户裁定）;选中后回填路径行（「更换」无省略号,重选定位到当前目录）。三臂:
+ * - 源文件夹:大按钮区（图标+「选择文件夹」,min-height 与选中态同高——弹窗高度不随选中变化）;
+ *   选中后回填路径行（「更换」无省略号,重选定位到当前目录）。三臂:
  *   ①本机+桌面壳（window.sunshinex.pickFolder 在,env-global.d.ts 桥）→ 系统资源管理器;
- *   ②本机+浏览器（无桥）→ 独立目录浏览弹窗（2026-12-07 用户裁定「单独一个弹窗」——内层
+ *   ②本机+浏览器（无桥）→ 独立目录浏览弹窗（「单独一个弹窗」——内层
  *   ModalShell+DirBrowsePanel,现行 dirpicker 数据源）;
  *   ③远程设备 → 同一浏览弹窗（remoteDirpicker + 「显示隐藏目录」toggle:缺省过滤 `.` 前缀,
  *   开=全列——纯前端过滤零 daemon 改动）。设备下拉远程行 hover ⋯ →「编辑主机」弹窗
- *   （RemoteHostForm 编辑臂复用,2026-12-07 用户裁定）。
+ *   （RemoteHostForm 编辑臂复用）。
  *
  * 创建链（Task B1 daemon 核证裁定）:POST /workspace/create 注册面（path/remote 分支）**不收
  * name**（daemon 仅「按名建目录」分支消费 name;Task A 只做了 rename 面）——故创建 body 一律
- * 不带 name,非 basename 缺省名的显示名在创建成功后经 renameWorkspace(slug, name) 补链（2026-12-06
- * Task A 端点;本地/远程同链）;conn 缺 renameWorkspace（旧桩）或名=basename（显示本就回落
+ * 不带 name,非 basename 缺省名的显示名在创建成功后经 renameWorkspace(slug, name) 补链（rename
+ * 端点;本地/远程同链）;conn 缺 renameWorkspace（旧桩）或名=basename（显示本就回落
  * basename,零冗余别名落档）时跳过。rename 失败=项目已建但别名未落:错误行可见+弹窗不关
  * （重按创建=幂等 create+rename 重试）。成功 onConfirm(root, name)——root=daemon 应答原样
  * （本地绝对路径 / 远程 ssh:// URI,GUI 零手拼）;name=回抛生效显示名（手改名或 basename）。
@@ -53,7 +53,7 @@ export interface ProjectCreateConn {
   /** 建项目注册面:本地={path}（原生选择器确认后注册既有目录,幂等）/远程={remote:{hostId,path}};
    *  **不传 name**（daemon 注册面不收,见头注） */
   createWorkspace(body: { path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
-  /** 显示名别名补链（2026-12-06 rename 面）;缺席（旧桩/旧 daemon）=创建后跳过 */
+  /** 显示名别名补链（rename 面）;缺席（旧桩/旧 daemon）=创建后跳过 */
   renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
   /** 远程主机清单(enabled 过滤在组件面做):缺席=设备下拉坍缩为仅此电脑(纯本地降级锚) */
   remoteHosts?(): Promise<RemoteHost[]>;
@@ -61,11 +61,11 @@ export interface ProjectCreateConn {
   remoteDirpicker?(host: string, path?: string): Promise<DirPickerResp>;
   /** 添加远程主机表单写面(缺席=「＋ 添加远程设备…」入口不渲染,清单只读降级) */
   remoteHostCreate?(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
-  /** 远程主机编辑写面(2026-12-07 用户裁定「设备下拉右侧三个点弹编辑弹窗」;缺席=行 ⋯ 不渲染) */
+  /** 远程主机编辑写面(「设备下拉右侧三个点弹编辑弹窗」;缺席=行 ⋯ 不渲染) */
   remoteHostUpdate?(id: string, patch: Partial<RemoteHostInput>): Promise<{ ok: true; host: RemoteHost }>;
   /** 连接测试(缺席=表单只创建不测试) */
   remoteHostTest?(id: string): Promise<{ ok: true; state: 'ready' }>;
-  /** 项目引用面/注销(2026-12-08 用户裁定「通道 sunx 项目 欢迎页各个地方组件统一」:通道表单
+  /** 项目引用面/注销(「通道 sunx 项目 欢迎页各个地方组件统一」:通道表单
    *  project.conn 穿线给内嵌 ProjectSelect 的行菜单删除项;缺席=删除项降级隐藏) */
   workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>;
   deleteWorkspace?(slug: string): Promise<{ ok: true }>;
@@ -92,7 +92,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
   /** 设备下拉弹层开合 */
   const [devPop, setDevPop] = useState(false);
   /** 「＋ 添加远程设备…」→ 既有「添加远程主机」ModalShell(T12 同款);editHost=设备下拉行 ⋯
-   *  →「编辑主机」弹窗(2026-12-07 用户裁定,RemoteHostForm 编辑臂单点复用);browseSel=浏览
+   *  →「编辑主机」弹窗(RemoteHostForm 编辑臂单点复用);browseSel=浏览
    *  弹窗内实时有效选中(footer 确认钮数据源,DirBrowsePanel onSelectionChange 上报) */
   const [showAdd, setShowAdd] = useState(false);
   const [editHost, setEditHost] = useState<RemoteHost | null>(null);
@@ -152,7 +152,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
   };
 
   /** 「选择文件夹」三臂(头注):桌面壳桥 → 系统资源管理器;本机无桥 → 浏览弹窗;远程 → 浏览弹窗。
-   *  已在选中态(路径行)再按=重选(更换语义同臂);重选定位到当前选中目录(2026-12-07 用户裁定:
+   *  已在选中态(路径行)再按=重选(更换语义同臂);重选定位到当前选中目录(
    *  桥臂 defaultPath 直传/浏览弹窗臂 initialPath——非首次选择不再回落起径)。 */
   const chooseFolder = (): void => {
     setBrowseSel('');
@@ -228,8 +228,8 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
       onClose={shellClose}
     >
       <div className="sx-pcd-body">
-        {/* ---- 项目名称(可空;缺省=文件夹 basename;60 码元限长。说明 hint 退役:2026-12-07
-                用户裁定「多余提示」——placeholder 如:web-shop 足示样例) ---- */}
+        {/* ---- 项目名称(可空;缺省=文件夹 basename;60 码元限长。说明 hint 退役(「多余提示」
+                ——placeholder 如:web-shop 足示样例) ---- */}
         <ModalField label={t('Project name', '项目名称')}>
           <input
             className="sx-setting-input"
@@ -253,14 +253,14 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
               aria-label={t('Device', '设备')}
               onClick={() => setDevPop((v) => !v)}
             >
-              {/* 设备图标分流(2026-12-07 用户裁定「非本机电脑显示云图标」):此电脑 Monitor/远程 Cloud */}
+              {/* 设备图标分流(「非本机电脑显示云图标」):此电脑 Monitor/远程 Cloud */}
               {device === 'local' ? <Monitor size={14} strokeWidth={1.75} aria-hidden="true" /> : <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />}
               <span className="wc-pill-label">{deviceLabel}</span>
               <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="sx-pcd-chev" />
             </button>
             {devPop && (
               <div className="proj-pop" role="menu" aria-label={t('Device', '设备')}>
-                {/* 设备行区(2026-12-07 用户裁定「最多显示 4 个行高,多的内部纵向滚动,参考项目选择」):
+                {/* 设备行区(「最多显示 4 个行高,多的内部纵向滚动,参考项目选择」):
                     此电脑+主机行收进 proj-rows-scroll(138px=4 行内滚,sx-sunx-ws-anchor 作用域既有
                     规则),「添加远程设备…」入口固定区外(.proj-browse 惯例) */}
                 <div className="proj-rows-scroll">
@@ -277,7 +277,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
                   {(hosts ?? []).map((h) => {
                     return (
                       // 行包装 div(proj-row-wrap 定位锚):hover ⋯ 绝对定位右缘;行形=云图标+设备名+
-                      // 地址跟随+状态标独占最右(2026-12-07 用户裁定「左侧云图标,ip和用户跟在设备名
+                      // 地址跟随+状态标独占最右(「左侧云图标,ip和用户跟在设备名
                       // 后面,状态图标显示在最右侧」——统一状态标 RemoteStatusBadge)
                       <div className="proj-row-wrap" role="presentation" key={h.id}>
                         <button
@@ -330,8 +330,8 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
             )}
           </div>
         </ModalField>
-        {/* ---- 源文件夹(大按钮区 → 选中回填路径行;三臂见头注。浏览态独立成弹窗:2026-12-07
-                用户裁定「选择文件夹是单独一个弹窗」——本弹窗内只留大按钮/路径行,浏览面板在
+        {/* ---- 源文件夹(大按钮区 → 选中回填路径行;三臂见头注。浏览态独立成弹窗(
+                「选择文件夹是单独一个弹窗」)——本弹窗内只留大按钮/路径行,浏览面板在
                 ModalShell 内层壳展开) ---- */}
         <ModalField label={t('Source folder', '源文件夹')}>
           {folder === '' ? (
@@ -366,10 +366,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
           {busy ? t('Creating…', '创建中…') : t('Create project', '创建项目')}
         </button>
       </footer>
-      {/* 「选择文件夹」浏览弹窗(2026-12-07 用户裁定独立弹窗+同日「显示文件区域,footer 取消/
+      {/* 「选择文件夹」浏览弹窗(独立弹窗+「显示文件区域,footer 取消/
           选择文件夹」):无桌面壳桥(浏览器态)本机/远程设备两臂在内层 ModalShell 展开目录浏览
           面板(portal 到 body=叠顶;本机有桥臂走系统资源管理器不经此)。面板内建确认页脚收起,
-          确认上移弹窗 footer=取消/选择文件夹(2026-12-07 用户裁定);Esc/× =收浏览弹窗(shellClose 守卫) */}
+          确认上移弹窗 footer=取消/选择文件夹;Esc/× =收浏览弹窗(shellClose 守卫) */}
       {browse !== null && (
         <ModalShell
           title={t('Choose folder', '选择文件夹')}
@@ -410,7 +410,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
           </footer>
         </ModalShell>
       )}
-      {/* 设备下拉行 ⋯ →「编辑主机」弹窗(2026-12-07 用户裁定):RemoteHostForm 编辑臂单点复用
+      {/* 设备下拉行 ⋯ →「编辑主机」弹窗:RemoteHostForm 编辑臂单点复用
           (initial 预填+onUpdate PATCH);成功=清单回源+收弹窗(设备选中态不变——id 寻档,改名不断链) */}
       {editHost !== null && conn.remoteHostUpdate !== undefined && (
         <ModalShell
@@ -433,7 +433,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
       )}
       {/* 「＋ 添加远程设备…」→「添加远程主机」正经弹窗(RemoteHostForm 单点表单件,T12 同款;
           portal 到 body 后于本壳挂载=叠顶)。成功=关 SSH 弹窗+清单回源+设备下拉自动选中新设备
-          (创建完自动返回语义,2026-12-06 用户裁定) */}
+          (创建完自动返回语义) */}
       {showAdd && (
         <ModalShell
           title={t('Add remote host', '添加远程主机')}

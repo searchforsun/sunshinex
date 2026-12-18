@@ -21,7 +21,7 @@ const bi = (en: string, zh: string): RegExp =>
 
 /** conn 桩:newSession 可 spy(载荷断言);workspaces 默认返回 sunshinex-default 锚行
  *  (hook 锚定后 picked=root,与既有载荷断言同值);createWorkspace 可 spy(添加新目录断言);
- *  sunxTemplates 缺省空清单(选择器隐藏态),可注入模板行(模板挑选面消费) */
+ *  sunxTemplates 缺省空清单(写入钮隐藏态),可注入模板行(写入默认品性面消费) */
 type NewSessionFn = NewSunxConn['newSession'];
 type NewSessionMock = ReturnType<typeof vi.fn<NewSessionFn>>;
 type SunxTemplatesFn = NewSunxConn['sunxTemplates'];
@@ -44,7 +44,7 @@ function makeConn(
       newSession: newSessionImpl !== undefined ? vi.fn(newSessionImpl) : fallback,
       dirpicker: vi.fn(async (path?: string) => ({ path: path ?? '/home', parent: '/home', dirs: ['proj'] })),
       sunxTemplates: sunxTemplatesImpl !== undefined ? vi.fn(sunxTemplatesImpl) : fallbackTemplates,
-      workspaces: vi.fn(async () => [{ slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 }]),
+      workspaces: vi.fn(async () => [{ slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 }]),
       createWorkspace: vi.fn(async (body: { path?: string }) => ({ ok: true as const, root: body.path ?? '', slug: body.path ?? '' })),
       sessionCharter: vi.fn(async () => ({ text: null, charterRev: 1 })),
       editCharter: vi.fn(async () => ({ ok: true as const, charterRev: 2 })),
@@ -203,7 +203,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
   it('下拉选已有工作区:弹层列默认锚+其余行,选中非默认行 → 载荷 root 跟随', async () => {
     const conn = makeConn();
     conn.workspaces = vi.fn(async () => [
-      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 },
       { slug: 'p2', root: 'D:/w/shared-p', sessionCount: 3 },
     ]);
     render(<Harness conn={conn} />);
@@ -231,7 +231,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     conn.workspaces = vi.fn(async () => {
       const calls = (conn.createWorkspace as ReturnType<typeof vi.fn>).mock.calls as Array<[{ path?: string }]>;
       return [
-        { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+        { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 },
         ...calls.map((c) => ({ slug: c[0]?.path ?? '', root: c[0]?.path ?? '', sessionCount: 0 })),
       ];
     });
@@ -256,7 +256,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
   it('远程工作区行(Task 14,spec §9;C2 前缀分流):下拉行前缀 Monitor 小屏标,选中后载荷 root=ssh:// URI 原样透传(daemon 已支持)', async () => {
     const conn = makeConn();
     conn.workspaces = vi.fn(async () => [
-      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 },
       { slug: 'ws-rem', root: 'ssh://h1/home/u/proj', sessionCount: 2 },
     ]);
     render(<Harness conn={conn} />);
@@ -284,7 +284,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     const conn = makeConn();
     conn.renameWorkspace = vi.fn(async () => ({ ok: true as const }));
     conn.workspaces = vi.fn(async () => [
-      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', sessionCount: 1 },
+      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 },
       { slug: 'p1', root: 'D:/w/alpha', sessionCount: 2 },
     ]);
     render(<Harness conn={conn} />);
@@ -304,15 +304,15 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
   });
 });
 
-describe('NewSunxDialog 模板挑选(sunx P2 Task 6:GET /settings/sunx-templates 惰拉→选择回填 name/charter 可改)', () => {
-  it('惰拉时机:打开/锚回源后取一次,root=锚定工作区;无模板数据=选择器不显(表单照常可用)', async () => {
+describe('NewSunxDialog 写入默认品性(2026-12-16 用户裁定:模板独立下拉撤除——GET /settings/sunx-templates 惰拉→「写入默认品性」钮回填首个未遮蔽模板章程,只写品性不动姓名)', () => {
+  it('惰拉时机:打开/锚回源后取一次,root=锚定工作区;无模板数据=写入钮不显(表单照常可用)', async () => {
     const conn = makeConn();
     render(<Harness conn={conn} />);
     await waitFor(() => expect(conn.sunxTemplates).toHaveBeenCalled());
     await waitFor(() => expect(conn.sunxTemplates).toHaveBeenLastCalledWith('D:/tmp/sunshinex-default')); // 锚=默认工作区
     await new Promise((r) => setTimeout(r, 0)); // 空清单应答沉降
-    expect(screen.queryByLabelText(bi('Template', '模板'))).toBeNull(); // 无模板=选择器隐藏
-    // 表单不被选择器阻塞:填名照常可提交
+    expect(screen.queryByRole('button', { name: 'Insert default charter' })).toBeNull(); // 无模板=钮隐藏
+    // 表单不被阻塞:填名照常可提交
     fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '甲' } });
     expect((screen.getByRole('button', { name: bi('Create', '创建') }) as HTMLButtonElement).disabled).toBe(false);
   });
@@ -324,13 +324,13 @@ describe('NewSunxDialog 模板挑选(sunx P2 Task 6:GET /settings/sunx-templates
     // 微任务沉降后仍零错误示出
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByLabelText(bi('Template', '模板'))).toBeNull(); // 失败=无模板态(选择器隐藏)
+    expect(screen.queryByRole('button', { name: 'Insert default charter' })).toBeNull(); // 失败=无模板态(钮隐藏)
     fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '乙' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(conn.newSession).toHaveBeenCalledTimes(1)); // 主流程照常
   });
 
-  it('选中回填:模板 name→姓名、charter 全文→品性;改后以改后为准(回填可编辑)', async () => {
+  it('点击回填:charter 全文→品性(只写品性,姓名不动);改后以改后为准(回填可编辑)', async () => {
     const conn = makeConn(undefined, async () => ({
       entries: [
         { id: 'steward', name: '仓库管家', description: 'repo caretaker', charter: 'Be terse.\nShip small.', source: 'global', shadowed: false },
@@ -338,9 +338,8 @@ describe('NewSunxDialog 模板挑选(sunx P2 Task 6:GET /settings/sunx-templates
       warnings: [],
     }));
     render(<Harness conn={conn} />);
-    const select = (await screen.findByLabelText(bi('Template', '模板'))) as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: 'steward' } });
-    expect((screen.getByLabelText(bi('Name', '姓名')) as HTMLInputElement).value).toBe('仓库管家');
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert default charter' }));
+    expect((screen.getByLabelText(bi('Name', '姓名')) as HTMLInputElement).value).toBe(''); // 姓名不受模板影响
     expect((screen.getByLabelText(bi('Charter', '品性')) as HTMLTextAreaElement).value).toBe('Be terse.\nShip small.');
     // 用户改后以改后为准:回填只是播种,非锁定
     fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '改编者' } });
@@ -354,7 +353,7 @@ describe('NewSunxDialog 模板挑选(sunx P2 Task 6:GET /settings/sunx-templates
     });
   });
 
-  it('被遮蔽行不进选项(生效视图口径):同 id 两行只出项目生效行一个 option', async () => {
+  it('被遮蔽行不入选(生效视图口径):同 id 两行,写入取项目生效行章程', async () => {
     const conn = makeConn(undefined, async () => ({
       entries: [
         { id: 'shared', name: 'Shared G', charter: 'global charter', source: 'global', shadowed: true },
@@ -363,10 +362,7 @@ describe('NewSunxDialog 模板挑选(sunx P2 Task 6:GET /settings/sunx-templates
       warnings: [],
     }));
     render(<Harness conn={conn} />);
-    const select = (await screen.findByLabelText(bi('Template', '模板'))) as HTMLSelectElement;
-    await waitFor(() => expect(select.options.length).toBe(2)); // 占位 option + 生效行一个
-    expect(select.options[1]?.textContent).toBe('Shared P');
-    fireEvent.change(select, { target: { value: 'shared' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert default charter' }));
     expect((screen.getByLabelText(bi('Charter', '品性')) as HTMLTextAreaElement).value).toBe('project charter'); // 生效版章程
   });
 });
@@ -433,7 +429,7 @@ describe('NewSunxDialog 编辑模式(2026-11-15 用户裁定「编辑 Sunx 复�
     );
   }
 
-  it('骨架:标题「编辑 Sunx」+姓名预填+工作目录禁用显示(出生根 basename)+品性预填(sessionCharter)+模板选择器不渲染', async () => {
+  it('骨架:标题「编辑 Sunx」+姓名预填+工作目录禁用显示(出生根 basename)+品性预填(sessionCharter)+写入钮不渲染', async () => {
     const conn = makeConn();
     (conn.sessionCharter as ReturnType<typeof vi.fn>).mockResolvedValue({ text: '出生章程', charterRev: 3 });
     render(<EditHarness conn={conn} />);
@@ -448,7 +444,7 @@ describe('NewSunxDialog 编辑模式(2026-11-15 用户裁定「编辑 Sunx 复�
     // 品性预填:寻址=edit.sessionId
     await waitFor(() => expect(conn.sessionCharter).toHaveBeenCalledWith('sx-1'));
     await waitFor(() => expect((screen.getByLabelText(bi('Charter', '品性')) as HTMLTextAreaElement).value).toBe('出生章程'));
-    expect(screen.queryByLabelText(bi('Template', '模板'))).toBeNull(); // 编辑态零模板
+    expect(screen.queryByRole('button', { name: 'Insert default charter' })).toBeNull(); // 编辑态零写入钮(创建模式专属)
   });
 
   it('提交按变更分派:改名+改品性 → renameSession+editCharter 双端点;onEdited 回显新名+弹窗关', async () => {

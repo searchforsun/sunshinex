@@ -20,7 +20,7 @@ export function syncSessionStoresOn(rt: SessionRuntime): void {
   if (journalId === undefined) return;
   const dataDir = rt.dataDir;
   const ledgerFile = path.join(dataDir, 'tasks', `ledger-${journalId}.jsonl`);
-  // 账本只认自己的 journal（2026-11-25 用户裁定「只复制任务记录,不复制任务板和智能体团队」）:
+  // 账本只认自己的 journal（只复制任务记录,不复制任务板和智能体团队）:
   // 每个会话读写 ledger-<journalId>;**唯一跨会话记录来源=daemon /new 的显式并入单点**
   // （终态记录,boardDispatch 行过滤）
   rt.runtime.harness.tasks.adoptLedger(ledgerFile);
@@ -28,7 +28,7 @@ export function syncSessionStoresOn(rt: SessionRuntime): void {
 }
 
 /** journal 落盘订阅单点（单槽，后注册覆盖——attachJournal 重挂天然幂等不双写）：attach 与 reset 换新
- *  运行时后重挂共用；出生写语义（2026-10-31 spec §2）——会话铸造即建档落 header+ctx-snap 首拍,
+ *  运行时后重挂共用；出生写语义——会话铸造即建档落 header+ctx-snap 首拍,
  *  订阅内快照翻新走 persistSnapshotRow（末行为准） */
 export function hookJournalSinkOn(rt: SessionRuntime): void {
   rt.runtime.harness.context.onContextChange((c) => {
@@ -36,16 +36,16 @@ export function hookJournalSinkOn(rt: SessionRuntime): void {
       ensureMintedWithBirthOn(rt); // 首条实质事件建档即落 ctx-snap 出生行(header→ctx-snap→chain)——占座壳零事件零档(幽灵会话根因修),真会话冻结起点不变
       rt.journal?.log({ t: 'chain', steps: c.steps });
     } else if (c.kind === 'snap') {
-      persistSnapshotRowOn(rt); // 快照翻新（压缩/显式刷新,/init）：新行落档,末行为准（2026-10-31 spec §2）
+      persistSnapshotRowOn(rt); // 快照翻新（压缩/显式刷新,/init）：新行落档,末行为准（出生写语义）
     } else if (c.kind === 'compact') {
       rt.journal?.log({ t: 'compact', chainFrom: c.chainFrom, compacted: c.compacted });
     }
   });
 }
 
-/** 快照落档单点（2026-10-31 spec §2）：出生写与翻新写共用——journal 未建档则先建档（惰性建档
- *  口径在此退役：出生写后每次 newSession 即铸造 header+ctx-snap 档,「空会话零文件」不变式由
- *  spec §2 显式废除,空会话档案增长是出生写语义的既定成本）;无 journal（理论不可达,守卫）no-op */
+/** 快照落档单点（出生写语义）：出生写与翻新写共用——出生写后每次 newSession 即铸造 header+ctx-snap 档,
+ *  「空会话零文件」不变式随出生写废除,空会话档案增长是出生写语义的既定成本;
+ *  无 journal（理论不可达,守卫）no-op */
 export function persistSnapshotRowOn(rt: SessionRuntime): void {
   if (rt.journal === undefined) return;
   if (rt.journal.currentId === undefined) {
@@ -56,7 +56,7 @@ export function persistSnapshotRowOn(rt: SessionRuntime): void {
   rt.journal.log({ t: 'ctx-snap', ...rt.runtime.harness.context.snapshotExport() } as unknown as Parameters<SessionJournal['log']>[0]);
 }
 
-/** 内置浏览器会话键(2026-11-03 浏览器状态按会话隔离):= journalId——稳定身份,重启不变;侧栏
+/** 内置浏览器会话键(浏览器状态按会话隔离):= journalId——稳定身份,重启不变;侧栏
  *  webview 持久分区 persist:sx-<键> 与浏览器插件 MCP 连接同键。未建档即建档:取键只发生在打开浏览器
  *  页签/浏览器插件首次装配,均为实质交互,不产幽灵会话;无 journal(测试桩)回落运行时 id */
 export function ensureBrowserKeyOn(rt: SessionRuntime): string {
@@ -72,11 +72,11 @@ export function ensureMintedWithBirthOn(rt: SessionRuntime): void {
   j.start(3); // v3 档:daemon 会话 header v=3(段级行词汇,P11-T2 零兼容)
   syncSessionStoresOn(rt); // journalId 此刻才有——团队/账本按会话根收养，须在首笔工具前完成
   persistSnapshotRowOn(rt);
-  persistBirthMetaOn(rt); // sunx 出生 meta（2026-11-15 P1 Task 4）：kind/title(name)/charterRev:1——跟 birth 链路走,禁提前建档
+  persistBirthMetaOn(rt); // sunx 出生 meta：kind/title(name)/charterRev:1——跟 birth 链路走,禁提前建档
   emitJournalMintedOn(rt);
 }
 
-/** sunx 出生 meta 落档单点（2026-11-15 sunx P1 Task 4；P3 Task 2 起可达面=惰性建档
+/** sunx 出生 meta 落档单点（可达面=惰性建档
  *  ensureMintedWithBirth 与出生即铸档 ensureSunxBirth 两路）。kind==='sunx' 才落键;standard 不落
  *  任何新键(既有路径字节不变)。title=自定义名(仅进 G14.16 既有显示链,不进提示词);charterRev:1=
  *  出生品性即初版——charter 编辑端点读旧值 ?? 0 后 +1;root=工作区根（P3 Task 2 域旁车——attachSunx
@@ -87,7 +87,7 @@ function persistBirthMetaOn(rt: SessionRuntime): void {
   if (journalId === undefined) return;
   writeSessionMeta(rt.dataDir, journalId, {
     kind: 'sunx',
-    // title（2026-11-25 用户裁定「每个会话的名称和普通会话一样显示成第一句消息的总结」）：
+    // title（与普通会话一样显示成第一句消息的总结）：
     // **通道聊天会话不题名**——journalDisplayTitle 落到首条用户消息总结（重命名经 ⋯ 菜单落
     // meta.title 同普通会话）;手建 Sunx 保持 name 题名（名称即身份,创建名即显示名）
     ...(rt.sessionName !== undefined && rt.opts.channelMeta === undefined ? { title: rt.sessionName } : {}),
@@ -97,13 +97,13 @@ function persistBirthMetaOn(rt: SessionRuntime): void {
   });
 }
 
-/** 惰性建档外窥（2026-11-15 charter 编辑端点消费）：sunx 会话未铸档时先落 birth（含 meta
+/** 惰性建档外窥（charter 编辑端点消费）：sunx 会话未铸档时先落 birth（含 meta
  *  charterRev:1）再算替代序次——替代链行 append 紧随其后,零幽灵窗;已铸档幂等 no-op */
 export function ensureJournalMintedOn(rt: SessionRuntime): void {
   ensureMintedWithBirthOn(rt);
 }
 
-/** sunx 出生即铸档收尾（2026-11-15 sunx P3 Task 2）：createSessionIn 已在域目录内建档（journalId
+/** sunx 出生即铸档收尾：createSessionIn 已在域目录内建档（journalId
  *  先铸——sunxDomainDir 域路径依赖它；header 经 SessionJournal.startWithId 落盘）并 attachJournal
  *  （syncSessionStores 收养域内台账/团队）——本点补出生三面：ctx-snap 快照冻结起点（persistSnapshotRow）
  *  + 出生 meta（persistBirthMeta——kind/title/charterRev:1/root 落域旁车）+ journal-minted 铸造帧
@@ -117,7 +117,7 @@ export function ensureSunxBirthOn(rt: SessionRuntime): void {
   emitJournalMintedOn(rt);
 }
 
-/** journal 铸造推送(2026-11-07 用户裁定「主动推送是基本能力」):旁路帧(不经 pump 主链)
+/** journal 铸造推送(旁路帧,不经 pump 主链)
  *  ——GUI 即刻回填升级链稳定身份,免 recents 对账窗口 */
 function emitJournalMintedOn(rt: SessionRuntime): void {
   const journalId = rt.journal?.currentId;
@@ -139,13 +139,8 @@ export function shadowJournalEventsOn(rt: SessionRuntime): { events: SessionEven
     if (!fs.existsSync(file)) return { events: [], cut: rt.lastSeqNum };
     const events: SessionEvent[] = [];
     for (const row of parseJournalFile(file).events) {
-      // 旧写面兼容(seedShadow 同款):board 行 ev/e 二取一,缺一跳过(坏行不得炸水合)
-      const e =
-        row.t === 'board'
-          ? ((row as { e?: SessionEvent }).e ?? (row as { ev?: SessionEvent }).ev)
-          : row.t === 'delegation' || row.t === 'subagent'
-            ? row.e
-            : undefined;
+      // 坏行（缺事件载荷）跳过，不得炸水合
+      const e = row.t === 'board' || row.t === 'delegation' || row.t === 'subagent' ? (row as { e?: SessionEvent }).e : undefined;
       if (e !== undefined && isShadowEvent(e)) events.push(e);
     }
     return { events, cut: rt.lastSeqNum };

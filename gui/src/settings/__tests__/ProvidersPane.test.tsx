@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ProvidersPane } from '../ProvidersPane';
 import type { ProvidersPaneConn } from '../ProvidersPane';
@@ -122,6 +122,23 @@ const connOf = (
  *  ④模型弹窗新增=op modelAdd(entry 含窗口/最大输出/视觉/视频/强度/等级/JSON 参数)
  *  ⑤模型弹窗编辑=op update 整组 models 原位替换;⑥模型开关=update enabled false
  *  ⑦测试连接=probeProvider 调用与结果行内;⑧更多参数非法 JSON 拦截零 op;⑨删除=remove */
+// Monaco json 编辑器桩(JsonSourceEditor 共享件面):textarea 形承接 value/onChange/aria-label(wrapperProps 透传)/placeholder(options)
+vi.mock('monaco-editor', () => ({
+  editor: { defineTheme: vi.fn(), setTheme: vi.fn() },
+}));
+vi.mock('@monaco-editor/react', () => ({
+  loader: { config: vi.fn() },
+  Editor: (props: { value?: string; onChange?: (v: string | undefined) => void; wrapperProps?: Record<string, unknown>; options?: { placeholder?: string } }) => (
+    <textarea
+      className="mock-monaco-editor"
+      aria-label={(props.wrapperProps as { 'aria-label'?: string } | undefined)?.['aria-label']}
+      placeholder={props.options?.placeholder}
+      value={props.value}
+      onChange={(e) => props.onChange?.(e.target.value)}
+    />
+  ),
+}));
+
 describe('ProvidersPane(拆分弹窗改版)', () => {
   it('卡片渲染:名/baseUrl 副行/模型列表/特点 chips/密钥状态点/warnings/请求参数卡', async () => {
     const { conn, settingsCalls } = connOf(viewOf());
@@ -329,5 +346,26 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     expect(opCalls).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Delete p1' }));
     await waitFor(() => expect(opCalls).toEqual([{ op: 'remove', scope: 'global', name: 'p1' }]));
+  });
+
+  it('思考强度下拉七档英文标签唯一且 minimal 为 Minimal（与 effort-slider 单源，防撞名回归）', async () => {
+    const { conn } = connOf(viewOf());
+    render(<ProvidersPane conn={conn} />);
+    const cardBtn = await screen.findByRole('button', { name: 'reasoningEffort' });
+    fireEvent.click(cardBtn);
+    const readOptions = (btn: HTMLElement): string[] => {
+      const box = document.getElementById(btn.getAttribute('aria-controls') ?? '')!;
+      return Array.from(box.querySelectorAll('[role="option"]')).map((el) => (el.textContent ?? '').replace(/✓/g, '').trim());
+    };
+    const cardLabels = readOptions(cardBtn);
+    expect(cardLabels).toEqual(['Off', 'Minimal', 'Low', 'Medium', 'High', 'XHigh', 'Max']);
+    expect(new Set(cardLabels).size).toBe(cardLabels.length);
+    fireEvent.click((await screen.findAllByText('+ Add model'))[0]!);
+    await screen.findByRole('dialog', { name: 'New model' });
+    const modalBtn = screen.getByRole('button', { name: 'Default reasoning effort' });
+    fireEvent.click(modalBtn);
+    const modalLabels = readOptions(modalBtn);
+    expect(modalLabels).toEqual(['Default', 'Off', 'Minimal', 'Low', 'Medium', 'High', 'XHigh', 'Max']);
+    expect(new Set(modalLabels).size).toBe(modalLabels.length);
   });
 });

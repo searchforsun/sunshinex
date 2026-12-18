@@ -11,7 +11,7 @@
 import { parseSettingsFile, loadProjectSettings, loadGlobalSettings } from './settings';
 
 /** 图片历史半径缺省值（buildMessages 同缺省，spec §3.2）：跨轮历史最近 3 个带图行保图；
- *  当前轮图片全保（工作集，2026-11-17 前缀缓存轮：水位只在轮边界前移） */
+ *  当前轮图片全保（工作集；水位只在轮边界前移） */
 export const DEFAULT_IMAGE_HISTORY_LIMIT = 3;
 
 interface ImageHistoryResolution {

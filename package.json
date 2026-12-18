@@ -8,6 +8,7 @@
   },
   "packageManager": "pnpm@10.12.1",
   "scripts": {
+    "arch-check": "node scripts/arch-check.mjs",
     "build": "node scripts/clean-dist.js && tsc -p tsconfig.json && node scripts/bundle-remote-server.mjs",
     "start": "node dist/cli/index.js",
     "test": "node scripts/clean-dist.js && tsc -p tsconfig.json && node scripts/run-tests.js",

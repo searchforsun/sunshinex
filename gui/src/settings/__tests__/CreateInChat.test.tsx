@@ -57,7 +57,7 @@ const mcpConn = (): McpPaneConn => ({
 describe('设置资源页「在会话中创建」钮（参考定时任务同款入口）', () => {
   it('四面板：钮在场即渲染，点击上抛 onCreateInChat', async () => {
     const onSkills = vi.fn();
-    const skills = render(<SkillsPane conn={skillsConn()} root="/w/proj" title="Skills" onCreateInChat={onSkills} />);
+    const skills = render(<SkillsPane conn={skillsConn()} title="Skills" onCreateInChat={onSkills} />);
     fireEvent.click(await skills.findByRole('button', { name: 'Create in chat' }));
     expect(onSkills).toHaveBeenCalledTimes(1);
     skills.unmount();
@@ -82,7 +82,7 @@ describe('设置资源页「在会话中创建」钮（参考定时任务同款�
   });
 
   it('prop 缺省（直接渲染/桩测）四面板均不渲染钮', async () => {
-    render(<SkillsPane conn={skillsConn()} root="/w/proj" title="Skills" />);
+    render(<SkillsPane conn={skillsConn()} title="Skills" />);
     render(<AgentsPane conn={agentsConn()} root="/w/proj" />);
     render(<TeamsPane conn={teamsConn()} root="/w/proj" />);
     render(<McpPane conn={mcpConn()} root="/w/proj" />);

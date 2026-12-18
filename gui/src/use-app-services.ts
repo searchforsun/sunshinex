@@ -18,7 +18,7 @@ import type { TodoBatch, ChatSink } from './pages/Chat';
  * 标签元数据回写(页内导航 url/页名 → patchTabMeta,标签条标题/判重键同源演进,useCallback
  * 零依赖稳定——services useMemo 不因回写重建;欢迎页页签落 '@welcome' 草稿座,uid 全局唯一
  * 双座都试);智能体团队刷新(快照整替 board/teams/team/delegations,seq 门防吞增量);side
- * 快照并入主投影(2026-11-07「辅助投影挂主对话下」持久化面,开会话/辅助对账落定逐 side 并集
+ * 快照并入主投影(「辅助投影挂主对话下」持久化面,开会话/辅助对账落定逐 side 并集
  * 合并)+ memo 派生值面(bgCmdRunningCount/bgAgentRunningCount/projectNameOfOpenRoot——ChatMemo/TabStripMemo 下发;4A-5 起
  *  mergedAgentActivities 亦外提为独立 memo 值经 AgentActivitiesContext 下发——子智能体桶整替
  *  不再换 services 引用身份,页签体 memo 不再被打穿)。
@@ -88,7 +88,7 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
       if (sessionId === sessionRef.current) refreshFromSnapshot(snap);
     });
   }, [connRef, sessionRef, refreshFromSnapshot]);
-  /** side 快照并入主投影(2026-11-07「辅助投影挂主对话下」持久化面):重启后 live 帧不会回放,
+  /** side 快照并入主投影(「辅助投影挂主对话下」持久化面):重启后 live 帧不会回放,
    *  开会话/辅助页签对账落定即对本主会话名下每个 side 快照做并集合并——任务/委派按 id、
    *  teams 按 teamId、成员按名去重,团队板/待办跨重启仍在 */
   const mergeSideSnapshot = useCallback((snap: SnapshotResponse): void => {
@@ -120,8 +120,8 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
       alive = false;
     };
   }, [openSessionId, sideListing, mergeSideSnapshot, connRef, sideParentRef]);
-  /** memo 值面(2026-11-16 流畅轮):ChatMemo/TabStripMemo 下发的派生数值——useMemo 免内联重建 */
-  // 顶栏后台计数按类分立(2026-12-07 用户裁定「区分后台命令/子智能体」):exec=后台命令、subagent=子智能体
+  /** memo 值面:ChatMemo/TabStripMemo 下发的派生数值——useMemo 免内联重建 */
+  // 顶栏后台计数按类分立(「区分后台命令/子智能体」):exec=后台命令、subagent=子智能体
   const bgCmdRunningCount = useMemo(() => bgTasks.filter((r) => r.status === 'running' && r.kind === 'exec').length, [bgTasks]);
   const bgAgentRunningCount = useMemo(() => bgTasks.filter((r) => r.status === 'running' && r.kind === 'subagent').length, [bgTasks]);
   const projectNameOfOpenRoot = useMemo(
@@ -129,7 +129,7 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
     [openRoot],
   );
 
-  /** 4A-5 子智能体活动合并桶(自 services 外提):本会话桶+side 会话桶(2026-11-07「辅助投影挂主
+  /** 4A-5 子智能体活动合并桶(自 services 外提):本会话桶+side 会话桶(「辅助投影挂主
    *  对话下」)原式合并,useMemo 依赖同原 services 口径(agentActivitiesBySession/openSessionId/
    *  side 父表规模)。App 以 AgentActivitiesContext.Provider 下发——子智能体帧高频整替此桶时
    *  仅订阅 'agent' 页签重渲染,services 引用身份不再被打穿,TabPaneSlot memo 全量生效 */
@@ -150,7 +150,7 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
       board: projection.board, delegations: [...projection.delegations], team: [...projection.team], teams: projection.teams, onStopTask: stopTask, onTabMeta, onActivateTab,
       // agentActivities 不在此表(经 AgentActivitiesContext 下发,见上方 mergedAgentActivities 注)
       todos: [...projection.sessionTodos], onTodoBatches: setTodoBatches,
-      // 待办=权威播种+转录派生合并后**按标题跨轮归并**（2026-11-25「一个待办跨多轮」:
+      // 待办=权威播种+转录派生合并后**按标题跨轮归并**（「一个待办跨多轮」:
       // 同标题更新收敛同一待办，首写 key/ts 落定；末位=最近更新的待办）
       todoBatches: mergeTodoBatches([...seededTodoBatches, ...todoBatches]),
       taskFocus, onOpenTask: openTaskFocus, todoLocateSig,

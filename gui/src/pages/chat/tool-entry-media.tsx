@@ -6,13 +6,13 @@
 import { useContext, useEffect, useState } from 'react';
 import { t } from '../../i18n';
 import { ImageLightbox } from '../../ImageLightbox';
-import { ImageMissing } from './EntryViews';
+import { ImageMissing } from './entry-user-bubble';
 import { MdImageContext } from './md-render';
 
-/** read 图片行展开体(2026-10-27 用户裁定):点击展开时按路径经 MdImageContext 重读图片——
+/** read 图片行展开体:点击展开时按路径经 MdImageContext 重读图片——
  *  不依赖 result 帧随行 images(切会话回放即丢,曾「切会话后无法再次显示」),随时可显;
  *  裸显无框无底/与其他展开行左缘对齐/contain 保比例高 240 不越行宽/点击开灯箱缩放 */
-/** 工具行图片缩略(2026-10-31 用户裁定「工具下拉中的内部图片要渲染;原图删除渲染占位」):
+/** 工具行图片缩略(「工具下拉中的内部图片要渲染;原图删除渲染占位」):
  *  dataURL 直显;本地文件地址(截屏落盘 images-cache 后档内即地址)经 MdImageContext loader
  *  取回 dataURL;失败渲染同位占位图标识(默认缩略尺寸,不显破图) */
 export function ToolImageThumb({ src, onOpen }: { src: string; onOpen: (src: string) => void }): JSX.Element {
@@ -43,7 +43,7 @@ export function ToolImageThumb({ src, onOpen }: { src: string; onOpen: (src: str
       src={resolved}
       alt={t('Tool image', '工具图片')}
       className="tool-image-thumb"
-      /* 原始长宽比同比缩小(2026-10-31 用户裁定「保持原始长宽比,同比缩小,不超过工具行宽度」):
+      /* 原始长宽比同比缩小(「保持原始长宽比,同比缩小,不超过工具行宽度」):
          width/height auto + maxWidth 100% + maxHeight 240(与 ReadImageBody 展开体同口径) */
       style={{ width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: 240, objectFit: 'contain' }}
       onClick={() => onOpen(resolved)}

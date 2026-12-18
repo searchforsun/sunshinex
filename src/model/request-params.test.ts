@@ -2,7 +2,7 @@
  *  好键保留、坏键（非 JSON 值/非有限数值/空键/协议保留键/嵌套超限）剔出并记原因。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeRequestParams, RESERVED_REQUEST_PARAM_KEYS } from './request-params';
+import { sanitizeRequestParams, RESERVED_REQUEST_PARAM_KEYS, VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS } from './request-params';
 
 test('sanitizeRequestParams：JSON 值全形态保留（string/number/boolean/null/数组/嵌套对象）', () => {
   const r = sanitizeRequestParams({
@@ -63,4 +63,11 @@ test('sanitizeRequestParams：嵌套超限报出（防失控递归/循环引用�
 
 test('RESERVED_REQUEST_PARAM_KEYS：覆盖适配器装配的协议字段', () => {
   assert.deepEqual([...RESERVED_REQUEST_PARAM_KEYS], ['model', 'messages', 'tools', 'tool_choice', 'stream', 'stream_options']);
+});
+
+test('sanitizeRequestParams：域级追加保留键（语音批量 form file）同源拒收', () => {
+  const r = sanitizeRequestParams({ language: 'zh', file: 'x' }, VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS);
+  assert.deepEqual(r.params, { language: 'zh' });
+  assert.ok(r.problems.some((p) => p.includes('params.file')), '追加保留键报出');
+  assert.deepEqual([...VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS], ['file']);
 });

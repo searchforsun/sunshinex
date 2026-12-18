@@ -2,36 +2,36 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ContextItem, ToolBackend } from '../../types';
 import { userConfigDir } from '../../config/env';
-import { writeJsonAtomic } from '../../catalog/io';
+import { writeJsonAtomic } from '../../storage/atomic';
 import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /**
- * 分层指令装载(SUNSHINE.md 全局→项目两层,@import 递归 4 层)。
- * Task 8 远程降级面(spec 2026-11-24 远程工作区 SSH §7):
- * - **项目层通道化**:远程 root 的 `<root>/SUNSHINE.md` 是**远端机**文件,本地 fs/`path.join` 对
+ * 分层指令装载(AGENTS.md 全局→项目两层,@import 递归 4 层)。
+ * 远程降级面(spec 远程工作区 SSH §7):
+ * - **项目层通道化**:远程 root 的 `<root>/AGENTS.md` 是**远端机**文件,本地 fs/`path.join` 对
  *   `ssh://` 串全是垃圾语义(spec §3 禁本地 path API)——项目层读统一经 `readFileText` 缝:本地=
  *   缺省 fs 同步读(行为逐字节不变),远程=「warmRemote 预取缓存」回放。全局层恒 daemon 本地档
- *   (~/.sunshinex/SUNSHINE.md),不经通道。
+ *   (~/.sunshinex/AGENTS.md),不经通道。
  * - **同步面裁定(报告同记)**:装配链 createSessionIn→new SessionRuntime→assemble→new Harness→
  *   new ContextManager **全同步**,SFTP 天生异步装不进构造期——预取只能落在异步点。生产接线在
  *   Harness 把 warmRemote 合成进 mcpReady(每 run 入口恒 await,harness/index.ts 头注同记):
- *   **每 run 重 warm,内容变更才重建快照**(审查 I-1 控制器裁定,撤销初版 once-only 冻结阀——
+ *   **每 run 重 warm,内容变更才重建快照**(once-only 冻结阀已撤销——
  *   /init 经通道写盘后下一 run 即生效,与本地 /init reloadContext 刷新点语义对齐;一致不 reload
  *   防 ctx-snap 刷屏);attach 回种过的快照不重建(ContextManager.snapshotRestored 门,漂移基线
  *   随回种档走=本地同款语义)。
  * - 远程 @import 展开同经通道(预热期递归读,深度≤4 与本地同规);缺档静默跳过(本地同形)。
  */
 
-/** 全局约定文件路径：<目录>/SUNSHINE.md——目录缺省 ~/.sunshinex，SUNSHINEX_GLOBAL_SUNSHINE（语义键 globalSunshine）
- *  覆盖目录（2026-11-07 用户裁定改目录口径，与其它路径设置同形、文件名恒定；对标 ~/.claude/CLAUDE.md）。
+/** 全局约定文件路径：<目录>/AGENTS.md——目录缺省 ~/.sunshinex，SUNSHINEX_GLOBAL_AGENTS（语义键 globalAgents）
+ *  覆盖目录（目录口径与其它路径设置同形、文件名恒定；对标 ~/.claude/CLAUDE.md）。
  *  导出供 serve 面（设置页「全局规范」GET/PUT）单点取径——路径口径全库只此一处 */
-export function globalSunshinePath(): string {
-  const override = (process.env.SUNSHINEX_GLOBAL_SUNSHINE ?? '').trim();
-  return path.join(override.length > 0 ? override : userConfigDir(), 'SUNSHINE.md');
+export function globalAgentsPath(): string {
+  const override = (process.env.SUNSHINEX_GLOBAL_AGENTS ?? '').trim();
+  return path.join(override.length > 0 ? override : userConfigDir(), 'AGENTS.md');
 }
 
 /** 全局层原文（独立函数面：serve GET 复用，与 ContextLoader 实例解耦；不存在/不可读 → null） */
-export function readGlobalSunshineText(file: string = globalSunshinePath()): string | null {
+export function readGlobalAgentsText(file: string = globalAgentsPath()): string | null {
   try {
     return fs.readFileSync(file, 'utf8');
   } catch {
@@ -39,20 +39,20 @@ export function readGlobalSunshineText(file: string = globalSunshinePath()): str
   }
 }
 
-/** 全局规范写回（2026-11-05 设置页「全局规范」PUT）：原子写（同目录 tmp+rename），目录缺省即建 */
-export function writeGlobalSunshine(content: string, file: string = globalSunshinePath()): void {
+/** 全局规范写回（设置页「全局规范」PUT）：原子写（同目录 tmp+rename），目录缺省即建 */
+export function writeGlobalAgents(content: string, file: string = globalAgentsPath()): void {
   writeJsonAtomic(file, content);
 }
 
-/** 项目层 SUNSHINE.md 路径单点:本地=path.join 既有形态(逐字节不变);远程=远端 path 段 POSIX
+/** 项目层 AGENTS.md 路径单点:本地=path.join 既有形态(逐字节不变);远程=远端 path 段 POSIX
  *  字符串拼接(禁 path.join——会把 `ssh://host/…` 解成本地相对路径产杂交串,resolveProjectPath
  *  同款纪律,spec §3)。~ 不展开/非 '/' 开头归一化中文错误(remoteRootPathStrict 严格形态) */
-export function projectSunshinePath(root: string): string {
-  if (isRemoteRoot(root)) return `${remoteRootPathStrict(root).replace(/\/+$/, '')}/SUNSHINE.md`;
-  return path.join(root, 'SUNSHINE.md');
+export function projectAgentsPath(root: string): string {
+  if (isRemoteRoot(root)) return `${remoteRootPathStrict(root).replace(/\/+$/, '')}/AGENTS.md`;
+  return path.join(root, 'AGENTS.md');
 }
 
-/** 本地缺省读缝:try fs.readFileSync utf8 / 失败 null——与旧 readSunshinex 缺档 null 语义逐字节一致 */
+/** 本地缺省读缝:try fs.readFileSync utf8 / 失败 null——缺档 null 语义逐字节一致 */
 function readLocalFile(p: string): string | null {
   try {
     return fs.readFileSync(p, 'utf8');
@@ -61,7 +61,7 @@ function readLocalFile(p: string): string | null {
   }
 }
 
-/** 分层指令加载：全局 ~/.sunshinex/SUNSHINE.md → 项目 SUNSHINE.md（全局在前、项目更近模型注意力）；均支持 @path import 展开（递归 4 层） */
+/** 分层指令加载：全局 ~/.sunshinex/AGENTS.md → 项目 AGENTS.md（全局在前、项目更近模型注意力）；均支持 @path import 展开（递归 4 层） */
 export class ContextLoader {
   /** 远程形态缓存(warmRemote 产物):远端路径串→原文——**上次 warm 的通道态**。每 run 重 warm
    *  时先读入候选表再与缓存逐项比对(键集+值),一致不动、变更才换装(审查 I-1 裁定,头注同记);
@@ -72,7 +72,7 @@ export class ContextLoader {
 
   constructor(
     private root: string,
-    private globalFile: string = globalSunshinePath(),
+    private globalFile: string = globalAgentsPath(),
     /** 读缝注入(Task 8):缺省本地 fs 读(既有调用方零改动);远程形态项目层由 warmRemote 缓存承接,
      *  本缝仅服务本地层(全局层与本地项目层)。签名 `(p) => string | null`——缺档 null 语义不变 */
     private read: (p: string) => string | null = readLocalFile,
@@ -83,23 +83,23 @@ export class ContextLoader {
   load(): ContextItem[] {
     const items: ContextItem[] = [];
     if (fs.existsSync(this.globalFile)) this.collectLocal(this.globalFile, items, 0);
-    const p = projectSunshinePath(this.root);
+    const p = projectAgentsPath(this.root);
     if (this.projectText(p) !== null) this.collectProject(p, items, 0);
     return items;
   }
 
-  /** SUNSHINE.md 原始文本（漂移检测基线与比对用；不存在或不可读返回 null——检测须永不因文件缺失而抛）
+  /** AGENTS.md 原始文本（漂移检测基线与比对用；不存在或不可读返回 null——检测须永不因文件缺失而抛）
    *  远程形态回放预热缓存(未预热/缺档 null 同语义) */
-  readSunshinex(): string | null {
-    return this.projectText(projectSunshinePath(this.root));
+  readProjectAgents(): string | null {
+    return this.projectText(projectAgentsPath(this.root));
   }
 
-  /** 全局层原始文本（漂移检测基线与比对用，语义同 readSunshinex）——委托独立函数面(serve GET 同口径) */
-  readGlobalSunshine(): string | null {
-    return readGlobalSunshineText(this.globalFile);
+  /** 全局层原始文本（漂移检测基线与比对用，语义同 readProjectAgents）——委托独立函数面(serve GET 同口径) */
+  readGlobalAgents(): string | null {
+    return readGlobalAgentsText(this.globalFile);
   }
 
-  /** 远程 SUNSHINE.md 通道预热(spec §7 通道化,头注裁定):backend.readFile 根档+@import 递归档
+  /** 远程 AGENTS.md 通道预热(spec §7 通道化,头注裁定):backend.readFile 根档+@import 递归档
    *  (深度≤4 本地同规)读入候选表,与缓存逐项比对后换装。返回 true=**内容有变**(含首次读到、
    *  内容变化、档消失)——调用方(Harness mcpReady 合成面)据此决定是否重建快照;false=与上次
    *  一致(防 ctx-snap 刷屏)。**每 run 重 warm**(审查 I-1 控制器裁定,撤销 once-only 冻结阀):
@@ -120,7 +120,7 @@ export class ContextLoader {
       if (text !== null) candidate.set(p, text);
       return text;
     };
-    const rootPath = projectSunshinePath(this.root);
+    const rootPath = projectAgentsPath(this.root);
     const rootText = await readViaChannel(rootPath);
     if (rootText === null) {
       // 缺档:旧缓存有货=档消失=变更(换装空缓存,快照重建落零条目);一直缺档=false 零动作
@@ -199,20 +199,4 @@ export class ContextLoader {
       if (line.trim().length > 0) items.push({ kind: 'instruction', content: line });
     }
   }
-}
-
-/** SUNSHINE.md「Compact Instructions」区提取（规格 E 项，对标 CLAUDE.md 同名区）：
- *  识别 `## Compact Instructions` / `## 压缩指令` 标题，区体在下个二级标题或文件尾终止；
- *  无区或区体为空返回 null——压缩摘要 prompt 无区时与现形态逐字节一致。 */
-export function extractCompactInstructions(md: string): string | null {
-  const lines = md.split(/\r?\n/);
-  const start = lines.findIndex((l) => /^##\s+(Compact Instructions|压缩指令)\s*$/.test(l.trim()));
-  if (start < 0) return null;
-  const body: string[] = [];
-  for (let i = start + 1; i < lines.length; i++) {
-    if (/^##\s+/.test(lines[i].trim())) break;
-    body.push(lines[i]);
-  }
-  const text = body.join('\n').trim();
-  return text.length > 0 ? text : null;
 }

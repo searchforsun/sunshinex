@@ -12,7 +12,7 @@ import { ScheduleConfig } from './ScheduleConfig';
 import { ScheduleRuns } from './ScheduleRuns';
 
 /**
- * 定时任务页（2026-11-20 设置页式布局改版）：页顶是空白拖拽条（只有全局窗控 −□×，与本仓
+ * 定时任务页（设置页式布局改版）：页顶是空白拖拽条（只有全局窗控 −□×，与本仓
  * 设置页同构），标题/筛选/刷新/创建全部落在内容区——不再把动作钮塞进窗顶。列表恒三行卡片，
  * 筛选按最近一次执行状态（进行中/完成/失败）；「创建定时任务 ▾ → 在会话中创建」走欢迎页
  * 示例提示词（自然语言创建，由 create_scheduled_task 工具落档）。
@@ -27,7 +27,7 @@ interface SchedulePageProps {
   readonly onToggleMenu?: () => void;
   /** 「在会话中创建」：App 负责退层、切欢迎页并把示例提示词预填进输入框 */
   readonly onCreateInChat?: () => void;
-  /** 搜索「定时任务」条目落点(2026-11-21):开页即定位该卡——过滤回全部、列表视图、
+  /** 搜索「定时任务」条目落点:开页即定位该卡——过滤回全部、列表视图、
    *  滚入视野+短高亮(沿既有 focusId 链,1.6s 自动褪) */
   readonly focusJobId?: string;
 }
@@ -68,7 +68,7 @@ function emptyText(filter: Filter): string {
 
 export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCreateInChat, focusJobId,
 }: SchedulePageProps): JSX.Element {
-  /** 连接级 SWR 缓存（2026-12-02 用户反馈「进入定时任务页面每次都会加载，没有缓存」）：重进
+  /** 连接级 SWR 缓存（「进入定时任务页面每次都会加载，没有缓存」）：重进
    *  本页首帧直出上次列表，后台照常 10s 轮询/挂载即拉对齐——不再每次白屏「加载中…」等往返 */
   const warm = swrGet<{ jobs: ScheduleJobView[]; defaultModel: string }>(conn, 'schedules:list');
   const [jobs, setJobs] = useState<ScheduleJobView[] | null>(warm?.jobs ?? null);
@@ -97,7 +97,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
    *  父级清空落点(退出任务页)后可再次落同一任务 */
   const appliedFocusRef = useRef('');
   const reload = useCallback(() => setRefresh((v) => v + 1), []);
-  // 2026-11-21 用户实测「点刷新不转圈」：手动刷新给转圈反馈，快速返回也至少转 420ms；
+  // 「点刷新不转圈」：手动刷新给转圈反馈，快速返回也至少转 420ms；
   // 轮询/自动刷新走 reload，不转圈；在途时按钮禁用，忽略连点。
   const manualReload = useCallback(() => {
     if (refreshStarted.current !== null) return;
@@ -145,7 +145,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
     const h = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(h);
   }, []);
-  // 宽度阶梯（2026-11-20 用户裁定「整体宽度参考输入框的宽度，动态阶梯变换」）：与主对话同一
+  // 宽度阶梯（「整体宽度参考输入框的宽度，动态阶梯变换」）：与主对话同一
   // chatMaxFor 策略，盯本层实时宽——输入框/内容列随窗口/菜单收展即时跟宽，不再钉死 980。
   useEffect(() => {
     const el = pageRef.current;
@@ -165,7 +165,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
     const h = setTimeout(() => setFocusId(''), FOCUS_MS);
     return () => clearTimeout(h);
   }, [focusId]);
-  // 搜索「定时任务」落点(2026-11-21):任务清单落定后落卡——过滤回全部+列表视图+短高亮;
+  // 搜索「定时任务」落点:任务清单落定后落卡——过滤回全部+列表视图+短高亮;
   // 卡片 ref 已挂载时下方 focusId 效应滚入视野。父级清空落点即复位去重标记。
   useEffect(() => {
     if (focusJobId === undefined || focusJobId === '') {
@@ -265,7 +265,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
     clearConfirm();
     conn.runScheduleNow(job.id).then(
       () => {
-        // 2026-11-21 用户裁定：成功提示改为上部居中 toast（普通 info），不再行内状态条
+        // 成功提示改为上部居中 toast（普通 info），不再行内状态条
         setNotice(t('Triggered once', '已触发一次执行'));
         if (runReloadTimer.current !== null) clearTimeout(runReloadTimer.current);
         runReloadTimer.current = setTimeout(() => {
@@ -310,7 +310,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
       ref={pageRef}
       style={{ '--chat-max': `${chatMax !== null && chatMax > 0 ? chatMax : 750}px` } as CSSProperties}
     >
-      {/* 左菜单收起时的重开钮：与欢迎页同款浮动左上角（2026-11-20 用户裁定「【|】显示在左上角」），
+      {/* 左菜单收起时的重开钮：与欢迎页同款浮动左上角（「【|】显示在左上角」），
           不占标题行——大标题恒独占一行 */}
       {onToggleMenu !== undefined && (
         <div className="sx-schedule-nav">
@@ -402,7 +402,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
             </div>
           ) : view.kind === 'records' ? (
             <div className="sx-schedule-head">
-              {/* 大标题恒独占一行（2026-11-20 用户裁定）；返回与任务名在下一行 */}
+              {/* 大标题恒独占一行；返回与任务名在下一行 */}
               <h1 className="sx-schedule-title">{t('Run history', '执行记录')}</h1>
               <div className="sx-schedule-subhead">
                 <button type="button" className="sx-schedule-back" onClick={() => backToList(recordsJob?.id)}>

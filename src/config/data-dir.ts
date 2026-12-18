@@ -17,8 +17,8 @@ import { userConfigDir } from './env';
 import { isRemoteRoot } from './root-scheme';
 
 /** 工作区 slug：绝对路径确定性折叠（非安全字符 → '-'，截长 60）+ 12 位摘要尾巴防撞名与超长。
- *  2026-10-23 用户裁定：项目 id 不做旧档兼容（8→12 位，老工作区目录整删重注册即可）。
- *  2026-11-24 远程工作区 SSH §3：`ssh://` 形态 root 不经 path.resolve（会把远程形态解成本地
+ *  项目 id 不做旧档兼容（8→12 位，老工作区目录整删重注册即可）。
+ *  `ssh://` 形态 root 不经 path.resolve（会把远程形态解成本地
  *  相对路径）——原样作折叠/摘要键，远程域与本地域 slug 语义一致、零变化 */
 export function projectSlug(root: string): string {
   const key = isRemoteRoot(root) ? root : path.resolve(root);
@@ -53,18 +53,18 @@ export function sessionTeamsRoot(dataDir: string, journalId: string): string {
   return path.join(dataDir, 'teams', journalId);
 }
 
-/** sunx 域容器根（2026-11-15 sunx P3 Task 3 枚举面单点）：`~/.sunshinex/sunx/`——GET /sunx/sessions
+/** sunx 域容器根（枚举面单点）：`~/.sunshinex/sunx/`——GET /sunx/sessions
  *  扫描面用（各 `<journalId>/data` 域逐个 listSessions 归并）。与 sunxDomainDir 同根推导（后者即
  *  本单点下拼 journalId）；不 mkdir（空容器=扫描面 readdir 失败回空列，合法空态不建目录） */
 export function sunxContainerDir(): string {
-  // 显式覆盖（2026-11-15 sunx P3：SUNSHINEX_SUNX_DIR ≡ settings 语义键 sunxDir，userSkillsDir 同款
+  // 显式覆盖（SUNSHINEX_SUNX_DIR ≡ settings 语义键 sunxDir，userSkillsDir 同款
   // 惰性求值——测试可运行期重定向）：缺省 ~/.sunshinex/sunx/；切换容器对新建 Sunx 生效，既有域不迁移
   const override = process.env.SUNSHINEX_SUNX_DIR;
   if (override !== undefined && override.length > 0) return path.resolve(override);
   return path.join(userConfigDir(), 'sunx');
 }
 
-/** sunx 持久化域目录（2026-11-15 sunx P3 Task 2 落位单点）：`~/.sunshinex/sunx/<journalId>/data`——
+/** sunx 持久化域目录（落位单点）：`~/.sunshinex/sunx/<journalId>/data`——
  *  一 Sunx 一持久化项目域（链/转录/品性/台账/板/记忆/调度/挂起审计全落域内）；容器 `~/.sunshinex/sunx/`
  *  独立于 projects/（workspaces 枚举/birth-only 清扫/归档边界天然不波及）。journalId 即域键（出生即铸档
  *  先铸 id——域路径依赖它），同 root 多实体各自独立目录零共享。显式不读 SUNSHINEX_DATA_DIR/SUNSHINEX_PROJECTS_DIR
@@ -74,7 +74,7 @@ export function sunxDomainDir(journalId: string): string {
   return path.join(sunxContainerDir(), journalId, 'data');
 }
 
-/** 群组容器根（2026-11-26 sunx 群组规格 §3.1）：`<sunx 容器>-groups`（缺省 ~/.sunshinex/sunx-groups）——
+/** 群组容器根（sunx 群组规格 §3.1）：`<sunx 容器>-groups`（缺省 ~/.sunshinex/sunx-groups）——
  *  groups.json + `<groupId>/room.jsonl` 落位；跟随 SUNSHINEX_SUNX_DIR 覆盖（与域容器同源换轨），
  *  独立于域扫描面（容器内不出现 groups 目录，避免被当作 journal 域）。不 mkdir（首次写建） */
 export function sunxGroupsDir(): string {
@@ -92,7 +92,7 @@ export function channelsContainerDir(): string {
   return path.join(userConfigDir(), 'channels');
 }
 
-/** worktree 树识别(2026-11-10):树根 .git 是**文件**(gitdir: 指针→主仓 .git/worktrees/<name>/)
+/** worktree 树识别:树根 .git 是**文件**(gitdir: 指针→主仓 .git/worktrees/<name>/)
  *  且旁边有 sunshinex-mainroot 标记(建树时写入主项目根)→ 返回主项目根;普通工作区/主仓(.git 是
  *  目录)undefined。resolveDataDir 据此重定向(会话档/记忆/技能归主项目),session-lifecycle 据此
  *  跳过 workspace.json 注册(树会话不另立伪工作区) */
@@ -112,8 +112,8 @@ export function worktreeMainRootOf(root: string): string | undefined {
 
 /** channels 域工作区判定（resolveDataDir channels 分支单点谓词）：root 位于 channels 容器内的
  *  im-* 域目录（workspace 的父目录）之下。纯路径谓词——SUNSHINEX_DATA_DIR 显式覆盖时 resolveDataDir
- *  走权威分支不经本判定。2026-11-23 二轮裁定：数据域事实行对 channels 域同给（隔离裁定只防目录
- *  误踩，不防知情），本谓词不再作装配缝缺席依据，回归模块内部实现 */
+ *  走权威分支不经本判定。数据域事实行对 channels 域同给（隔离只防目录
+ *  误踩，不防知情），本谓词不作装配缝缺席依据，回归模块内部实现 */
 function isChannelsDomainRoot(root: string): boolean {
   const container = channelsContainerDir();
   const rel = path.relative(container, root);
@@ -126,12 +126,12 @@ export function resolveDataDir(root: string): string {
   if (held !== undefined) return resolveDataDir(held);
   const override = process.env.SUNSHINEX_DATA_DIR;
   if (override !== undefined && override.length > 0) return path.resolve(override);
-  // ②′ channels 聊天域分支（2026-11-21 channels spec §4 绑定解析；用户裁定：data 与 agent 脚下平级隔离、
+  // ②′ channels 聊天域分支（channels 绑定解析；data 与 agent 脚下平级隔离、
   // 不嵌套——full-access agent 不得踩到自己的会话账本；常规项目 root 与 data 异树、sunx 域为纯持久化域，
   // 均无此问题，channels 不做嵌套形态）：root 位于 channels 容器内 → <容器>/<首段>/data（首段 = im-* 域
   // 目录，即 agent 工作区 workspace 的父目录）；置于 SUNSHINEX_DATA_DIR 检查之后=最小侵入（开发与测试
   // 专用直指口仍最高优先，常规路径行为零变动）；容器自身（rel 空串）非域目录，不命中走常规路径。
-  // 域内判定收口 isChannelsDomainRoot 单点（2026-11-23 数据域事实行装配缝同源消费）
+  // 域内判定收口 isChannelsDomainRoot 单点（数据域事实行装配缝同源消费）
   if (isChannelsDomainRoot(root)) {
     const rel = path.relative(channelsContainerDir(), root);
     return path.join(channelsContainerDir(), rel.split(path.sep)[0]!, 'data');
@@ -159,7 +159,7 @@ export function dataDirReal(root: string): string {
   return dirReal(resolveDataDir(root));
 }
 
-/** 目录真实路径归一（dataDirReal 归一段单点，2026-11-15 终审 Fix 2 提取）：安全链域绑定注入缝
+/** 目录真实路径归一（dataDirReal 归一段单点）：安全链域绑定注入缝
  *  对**显式域目录**（非 root 推导）同法归一——注入域与推导区两界判据同源，归一策略零漂移 */
 export function dirReal(dir: string): string {
   try {
@@ -179,7 +179,7 @@ export function userSkillsDir(): string {
   return path.join(userConfigDir(), 'skills');
 }
 
-/** 全局团队目录（预定义智能体团队用户级根，spec 2026-11-04 §1.1；SUNSHINEX_USER_SKILLS_DIR 不影响本目录） */
+/** 全局团队目录（预定义智能体团队用户级根；SUNSHINEX_USER_SKILLS_DIR 不影响本目录） */
 export function userTeamsDir(): string {
   return path.join(userConfigDir(), 'teams');
 }

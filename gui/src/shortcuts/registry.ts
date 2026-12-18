@@ -1,5 +1,5 @@
 /**
- * 快捷键集中注册表(2026-11-25 调研轮:对标 Codex / Claude Code keybindings / ChatGPT 桌面版):
+ * 快捷键集中注册表(对标 Codex / Claude Code keybindings / ChatGPT 桌面版):
  * 单一数据源——动作 id → 默认键位 + 双语标签 + 分组。消费端三处同源,不再各写各的:
  * ① 集中分发器(dispatch.ts,window keydown 捕获态按注册表匹配 → 动作 bus);
  * ② 设置·快捷键页(ShortcutsPane 可编辑行,行内录制改键);
@@ -48,7 +48,7 @@ export const SHORTCUT_DEFS: readonly ShortcutDef[] = [
   { id: 'app.search', keys: 'Ctrl+K', group: 'app', label: { en: 'Search', zh: '搜索' } },
   { id: 'app.settings', keys: 'Ctrl+,', group: 'app', label: { en: 'Settings', zh: '设置' } },
   { id: 'app.shortcuts', keys: 'Ctrl+/', group: 'app', label: { en: 'Shortcut help', zh: '快捷键帮助' } },
-  // 语音输入(2026-12-05 桌面语音轮):起录/收束切换;Alt+V 与 Alt+T(任务)同族助记,浏览器
+  // 语音输入(桌面语音轮):起录/收束切换;Alt+V 与 Alt+T(任务)同族助记,浏览器
   // 形态 Firefox Alt+V 无原生占用,Chrome/壳均无冲突(registry 静态两两冲突测试兜底)
   { id: 'composer.voice', keys: 'Alt+V', group: 'app', label: { en: 'Voice input', zh: '语音输入' } },
   { id: 'nav.back', keys: 'Alt+ArrowLeft', group: 'window', label: { en: 'Navigate back', zh: '会话导航历史·后退' } },
@@ -74,7 +74,7 @@ export interface StaticShortcutGroup {
   readonly rows: readonly StaticShortcutRow[];
 }
 
-/** 静态说明组(组件局部键面,不可改键;2026-11-25 调研裁定精简——↑↓/Tab/←→ 跨 token/
+/** 静态说明组(组件局部键面,不可改键;经调研精简——↑↓/Tab/←→ 跨 token/
  *  Backspace 整删等输入框微导航不上帮助面板,业界同口径(Codex/ChatGPT 帮助面只列动作级);
  *  Enter 发送/Shift+Enter 换行属聊天通用惯例,收「通用输入」组收尾;桌面端补 OS 级唤起键) */
 export const STATIC_SHORTCUT_GROUPS: readonly StaticShortcutGroup[] = [

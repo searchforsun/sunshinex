@@ -119,7 +119,7 @@ describe('ProjectsSection 远程组头(2026-12-07 用户裁定「云图标 项�
 describe('项目空态(可见集判据)', () => {
   it('仅默认锚点被滤 → 「暂无项目」出,零组行', () => {
     const { container } = renderProjects([
-      { slug: 'sunshinex-default', root: 'C:/Users/x/AppData/Local/Temp/sunshinex-default', mtime: 1, sessionCount: 1, kind: 'local' },
+      { slug: 'sunshinex-default', root: 'C:/Users/x/AppData/Local/Temp/sunshinex-default', mtime: 1, sessionCount: 1, kind: 'local', isDefault: true },
     ]);
     expect(screen.getByText('暂无项目')).toBeDefined();
     expect(container.querySelector('.workspace-item')).toBeNull(); // 滤除的锚点不出组行

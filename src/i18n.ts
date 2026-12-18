@@ -9,7 +9,7 @@
 export type Language = 'en' | 'zh';
 
 let current: Language = 'en'; // 进程缺省 en(CLI main 先于装配显式 setLanguage——parseLanguage 未设置→zh;
-// GUI settings language 键显式设置时经 use-appearance-sync 覆写。勿留探针初值:2026-11-11 实测改 zh
+// GUI settings language 键显式设置时经 use-appearance-sync 覆写。勿留探针初值:改 zh
 // 会翻转 dist 侧 daemon 的 t() 缺省,e2e.rewind 服务端 toast 断言随之翻车)
 
 export function getLanguage(): Language {
@@ -21,7 +21,7 @@ export function setLanguage(lang: Language): void {
   for (const fn of languageListeners) fn();
 }
 
-/** 语言变更订阅(GUI useLanguage 响应面,2026-11-16):memo 化组件(SunxSection/ProjectsSection 等
+/** 语言变更订阅(GUI useLanguage 响应面):memo 化组件(SunxSection/ProjectsSection 等
  *  五区块)的 props 不随语言变,memo bail 会把启动期 en→zh 同步前的标签永钉英文——订阅面让
  *  useSyncExternalStore 在语言同步时强制重渲染。主仓 TUI 无消费方,通知空转零开销 */
 const languageListeners = new Set<() => void>();

@@ -1,5 +1,5 @@
 /**
- * 图片附件共享面（2026-10-26 图片功能；serve HTTP 面与 TUI 剪贴板面共用单源）：
+ * 图片附件共享面（serve HTTP 面与 TUI 剪贴板面共用单源）：
  * dataURL 形态（`data:image/<fmt>;base64,<b64>`，≤8 张）自交互面起原样贯穿转录条目/链行/wire
  * image_url 块，任何一层不再二次转码。常量与校验此前散在 serve/session-handlers，TUI 需要同值
  * 钳制后上收本件（serve 面原路径再导出，消费方零改动）。

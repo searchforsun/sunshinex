@@ -1,5 +1,5 @@
 /**
- * 内置浏览器 CDP facade v2(2026-11-01 M2 融合,用户裁定「插件打开的也是普通页签,我也可以点击」):
+ * 内置浏览器 CDP facade v2(插件打开的也是普通页签,agent 可点击操作):
  * 壳主进程经 `--remote-debugging-port=0` 开**真实 CDP**(DevToolsActivePort 文件回读端口),本服务
  * 起一个仅绑回环的**过滤代理**:Playwright(插件 server --cdp-endpoint connectOverCDP)接 facade,
  * 消息双向透传到真实端点,但 target 面经白名单闸过滤——只放行侧栏 <webview> guest,应用自身 UI
@@ -47,7 +47,7 @@ interface FacadeOpts {
   ensureVisible?: () => void;
 }
 
-/** 会话连接身份(2026-11-03 浏览器状态按会话隔离):key=浏览器键(journalId,分区 persist:sx-<key>),
+/** 会话连接身份(浏览器状态按会话隔离):key=浏览器键(journalId,分区 persist:sx-<key>),
  *  seat=GUI 页签座位(运行时会话 id)。连接路径 /session/<key>?seat=<seat> */
 interface SessionScope {
   key: string;

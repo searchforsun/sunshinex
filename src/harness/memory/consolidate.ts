@@ -1,6 +1,7 @@
 import type { ModelAdapter } from '../../model/adapter';
 import { isModelSummarizer } from '../context/summarizer';
 import { buildConsolidationPrompt, CONSOLIDATE_TOOLS } from '../prompts/memory';
+import { resolvePromptSlot } from '../prompts/registry';
 import { MemoryStore, MemoryTopic, MemoryType, MEMORY_CONSOLIDATE_THRESHOLD, normalizeText, slugifyMemory, isSafeSlug } from './store';
 /**
  * 整理管线（auto memory 规格 §5）：任务收口（settleMemory 尾部）与 /memory gc 双入口共用本函数。
@@ -8,7 +9,7 @@ import { MemoryStore, MemoryTopic, MemoryType, MEMORY_CONSOLIDATE_THRESHOLD, nor
  * 并随整理生成 Wiki 组织：条目 links 互联、superseded_by 显式保留链、topics/ 主题综述页（均派生物）。
  * 保护闸：输出条数 > 输入拒绝（整理只减不增）、畸形载荷拒绝、落盘意外异常从 .bak 快照回滚；
  * 未应用（模型不出牌/载荷畸形/只减不增违反/回滚）经 notify 浮出一行说明——否则阈值以上每次收口
- * 静默重试注定失败的整理，白烧模型调用且无人知晓（2026-10-02 修复）。
+ * 静默重试注定失败的整理，白烧模型调用且无人知晓。
  * 模型引用协议：模型不知真实 slug，载荷内以自造短 id 句柄互引（links/superseded_by/topics.ids），
  * 落盘时映射为最终 slug（description 折叠），悬空引用滤除。
  */
@@ -25,7 +26,7 @@ interface MergedCandidate {
 export async function consolidateMemory(opts: {
   model: ModelAdapter;
   root: string;
-  /** 持久化域目录（2026-11-15 sunx P3 注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
+  /** 持久化域目录（注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
   dataDir?: string;
   force?: boolean;
   notify?: (line: string) => void;
@@ -42,7 +43,10 @@ export async function consolidateMemory(opts: {
     const chat = opts.model.chat;
     if (!chat) return; // 门禁同提取：无 chat 面静默跳过
     const res = await chat.call(opts.model, {
-      messages: [{ role: 'user', content: buildConsolidationPrompt(before, new Date().toISOString().slice(0, 10)) }],
+      // 整理偏好唯一入口=memory-consolidation 槽：call-time 现读现解析
+      // （两级文件遮蔽 append|replace，坏档回内置清洗三行），解析正文经 strategyBody 必填传入——
+      // {{COUNT}} 只减不增上限是协议帽，恒在外壳尾段不随策略覆写丢失
+      messages: [{ role: 'user', content: buildConsolidationPrompt(before, new Date().toISOString().slice(0, 10), resolvePromptSlot('memory-consolidation', opts.root).body) }],
       tools: CONSOLIDATE_TOOLS,
     });
     const call = res.toolCalls.find((t) => t.name === 'submit_memory_items');
@@ -58,7 +62,7 @@ export async function consolidateMemory(opts: {
   }
 }
 
-/** 应用合并集（差分应用，2026-10-02 修复）：先经 store.backup() 整目录快照 → 删除未被输出集代表的既有记录 →
+/** 应用合并集（差分应用）：先经 store.backup() 整目录快照 → 删除未被输出集代表的既有记录 →
  *  逐条 put 回写。三处针对性修正——
  *  ① 保 created：输出条目按 slug/归一 description/归一 body 命中既有记录即继承其 created（created 是
  *     整理判 stale 的唯一时效依据，全删全写会把它抹平成整理当天，摧毁时效信号）；

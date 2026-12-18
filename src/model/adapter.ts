@@ -59,6 +59,8 @@ export interface ModelAdapter {
   chatStream?(req: ChatRequest, onDelta: (t: string) => void, hooks?: UsageHooks): Promise<ChatResult>;
   /** effort 探测缓存读取（§5.2 生效档回执）：请求档经降级探测后的实际生效档；未探测回 undefined（调用方回退请求档） */
   resolvedEffort?(requested: ReasoningEffort): ReasoningEffort | undefined;
+  /** 适配器缺省思考强度（配置缺省档，undefined=未配置）；子智能体跟随主对话时继承主模型的缺省档 */
+  resolveEffort?(): ReasoningEffort | undefined;
 }
 
 /** 占位适配器：不实际调用云端。轮面以 stop 收束回未接线提示，绝不回显 prompt——回显会把系统提示词经渲染层泄露到界面 */
@@ -271,7 +273,7 @@ export class OpenAIAdapter implements ModelAdapter {
         // 自定义请求参数先铺：协议字段在其后列装配，同名者以协议为准
         ...(this.params ?? {}),
         model: this.model,
-        messages: toWireMessages(resolveImageRefs(req.messages)), // images-cache 地址回水 dataURL(wire 边界,2026-10-31)
+        messages: toWireMessages(resolveImageRefs(req.messages)), // images-cache 地址回水 dataURL(wire 边界)
         tool_choice: 'auto',
         ...(req.tools && req.tools.length > 0 ? { tools: toWireTools(req.tools) } : {}),
       };
@@ -297,7 +299,7 @@ export class OpenAIAdapter implements ModelAdapter {
         // 自定义请求参数先铺：协议字段在其后列装配，同名者以协议为准
         ...(this.params ?? {}),
         model: this.model,
-        messages: toWireMessages(resolveImageRefs(req.messages)), // images-cache 地址回水 dataURL(wire 边界,2026-10-31)
+        messages: toWireMessages(resolveImageRefs(req.messages)), // images-cache 地址回水 dataURL(wire 边界)
         stream: true,
         stream_options: { include_usage: true },
         tool_choice: 'auto',

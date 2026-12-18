@@ -19,7 +19,7 @@ function isPurposeTool(name: string): boolean {
   return mcp !== null && PURPOSE_SERVERS.has(mcp.server);
 }
 
-/** 工具行操作说明(2026-11-07 用户裁定):宿主插件工具与 exec 入参 purpose——模型按对话语言自拟的
+/** 工具行操作说明:宿主插件工具与 exec 入参 purpose——模型按对话语言自拟的
  *  本次目的;工具行以它为标题(插件=整行替换;exec=描述+命令明细)。null/缺省/空串 → undefined */
 export function toolPurposeOf(name: string, input: Record<string, unknown>): string | undefined {
   const v = input.purpose;
@@ -36,7 +36,7 @@ export function withoutPurpose(name: string, input: Record<string, unknown>): Re
   return rest;
 }
 
-/** 待办批次（2026-11-25 用户裁定「一个待办可以跨多个轮次:给待办一个标题参数,代替用户输入信息」:
+/** 待办批次（「一个待办可以跨多个轮次:给待办一个标题参数,代替用户输入信息」:
  *  title=模型自拟清单名；同标题跨轮更新=同一待办(key/ts=首写落定、updatedTs=最近更新)；
  *  用户气泡回链不在此面（历史批次留在转录工具行） */
 export interface TodoBatch {
@@ -49,7 +49,7 @@ export interface TodoBatch {
   items: Array<{ text: string; status: 'completed' | 'in_progress' | 'pending' }>;
 }
 
-/** 待办归并单点（2026-11-25「一个待办跨多轮」）：按标题把多批 todo_write 收敛成同一待办——
+/** 待办归并单点（「一个待办跨多轮」）：按标题把多批 todo_write 收敛成同一待办——
  *  首写 key/ts 落定（唯一 id/创建时间不漂），条目与 updatedTs 取最新；无标题批次退回条目签名
  *  归并（旧行为）。输出按 updatedTs 升序，末位=最近更新的待办（顶条/顶栏计数取它）。 */
 export function mergeTodoBatches(batches: ReadonlyArray<TodoBatch>): TodoBatch[] {
@@ -63,14 +63,14 @@ export function mergeTodoBatches(batches: ReadonlyArray<TodoBatch>): TodoBatch[]
   return [...byGroup.values()].sort((x, y) => (x.updatedTs ?? x.ts) - (y.updatedTs ?? y.ts));
 }
 
-/** task_wait 等待类型判定(2026-12-07 用户裁定「区分等待后台命令/等待子智能体」):
+/** task_wait 等待类型判定(「区分等待后台命令/等待子智能体」):
  *  逐 id 经映射解析 kind(exec=后台命令;undefined kind 或 spawn=子智能体;未入映射=不可辨)。
  *  'exec'/'agent'=全类;'mixed'=显式数组混类或有可辨有不可辨;'any'=taskIds 非数组(含 null=等全部);
  *  'unknown'=显式数组但无一可辨(回落泛称「等待任务」) */
 export type WaitClass = 'exec' | 'agent' | 'mixed' | 'any' | 'unknown';
 
 /** 后台任务 id → 转录映射引用(名/提示词/类别):exec=后台命令、subagent=子智能体、undefined kind=未入映射。
- *  等待行类型动词/聚合头分型/子智能体页共用此形(2026-12-07 用户裁定「区分等待后台命令/等待子智能体」) */
+ *  等待行类型动词/聚合头分型/子智能体页共用此形 */
 export type TaskAgentRef = { name: string; prompt?: string; kind?: 'exec' | 'subagent' };
 
 export function waitClassOf(taskIds: unknown, taskAgentOf: ((id: string) => { kind?: string } | undefined) | undefined): WaitClass {
@@ -94,7 +94,7 @@ export function waitClassOf(taskIds: unknown, taskAgentOf: ((id: string) => { ki
   return execs > 0 ? 'exec' : 'agent';
 }
 
-/** task_wait 回执逐目标拆分(2026-12-07 用户实测「两个任务要分开展开详情」):回执文本=头行+
+/** task_wait 回执逐目标拆分(「两个任务要分开展开详情」):回执文本=头行+
  *  逐任务块(task-wait.ts receiptBody——块首行恒 `<id> (<kind>) <status>…`),按行首锚 `<id> (`
  *  切块,块尾=下一锚行前(或文末)。行内输出尾可能任意,锚要求恰为请求 id 起始(误配概率可忽略);
  *  未现身的 id(旧 daemon/异常面)不入 Map——调用方据此退非展开行 */
@@ -168,7 +168,7 @@ export function commandRunningLabel(name: string): string {
 }
 
 const RUNNING_LABELS: Record<string, [string, string]> = {
-  // 斜杠命令三态行(2026-10-31 用户裁定「命令执行与工具行三态一致」):/cmd 名即工具名
+  // 斜杠命令三态行(「命令执行与工具行三态一致」):/cmd 名即工具名
   '/compact': ['Compacting context', '上下文压缩中'],
   '/status': ['Querying status', '查询状态'],
   '/context': ['Inspecting context', '检查上下文'],
@@ -197,7 +197,7 @@ const RUNNING_LABELS: Record<string, [string, string]> = {
   create_agent_team: ['Creating team', '正在创建智能体团队'],
   update_agent_team_task: ['Updating team task', '正在更新团队任务'], get_agent_team_board: ['Reading team board', '正在查看团队看板'], probe: ['Probing', '正在探测'],
   send_agent_team_message: ['Sending team message', '正在发送团队消息'], get_task: ['Reading task', '正在读取任务'],
-  task_wait: ['Waiting for background tasks', '正在等待后台任务'], // null=等全部在跑(2026-12-07 用户裁定运行态动词分型,显式数组按目标类逐行)
+  task_wait: ['Waiting for background tasks', '正在等待后台任务'], // null=等全部在跑(运行态动词分型,显式数组按目标类逐行)
   agent_team_task_wait: ['Waiting for team tasks', '正在等待团队任务'],
   task_stop: ['Stopping task', '正在停止任务'],
   agent_team_task_stop: ['Stopping team task', '正在停止团队任务'],
@@ -209,7 +209,7 @@ const RUNNING_LABELS: Record<string, [string, string]> = {
   create_agent_team_task: ['Creating team task', '正在创建团队任务'],
   set_dependency: ['Setting dependency', '正在设置依赖'],
   assign: ['Assigning task', '正在分派任务'],
-  // sunx 编排/调度域运行态(2026-11-15 用户实测 i18n 补齐,与 TOOL_VERBS 同批)
+  // sunx 编排/调度域运行态(i18n 补齐,与 TOOL_VERBS 同批)
   dispatch_task: ['Dispatching task', '正在分派任务'],
   task_status: ['Checking task', '正在查看任务'],
   schedule_wakeup: ['Scheduling wake-up', '正在设置定时唤醒'],
@@ -235,7 +235,7 @@ const TASK_OP_RUNNING: Record<string, [string, string]> = {
 /** 文件行拆分(G14.8):basename + 所在目录(恒显,根目录 = './')——文件名后永远看得到位置 */
 export function fileLabelOf(path: string, root?: string): { base: string; dir: string } {
   let norm = path.replace(/\\/g, '/');
-  // 根下绝对路径相对化(2026-11-14 用户问「多项目时工具行怎么显示绝对路径」:模型传绝对路径合法
+  // 根下绝对路径相对化(「多项目时工具行怎么显示绝对路径」:模型传绝对路径合法
   // (read/write/edit 均允许),折叠行显示归一根相对——与 @ 面包屑同语言;根外路径保持原样)
   if (root !== undefined && root !== '') {
     const r = root.replace(/\\/g, '/').replace(/\/+$/, '');
@@ -295,7 +295,7 @@ export function parseAskAnswer(result: string):
 
 /** task_* 折叠行/运行态任务名解析单点（D62 批G 外提）：input.taskId 经 taskNameOf 链
  *  （board 直查→转录映射→短 id 兜底,G14.214/task_wait G14.172 同口径）；task_stop 完成态回执
- *  label 兜底。2026-11-17 用户实测「停止行显示命令原文,不是后台任务名称」：
+ *  label 兜底。「停止行显示命令原文,不是后台任务名称」：
  *  - taskId 先剥「task 」前缀归一（exec 转后台回执原文带 task 前缀,模型照抄传入——与 resolveId
  *    容错同拍,剥后任务名映射/回执正则都能命中）；
  *  - 人名优先：taskAgentOf 转录映射（后台命令 purpose 名/后台 spawn goal 名）命中即用,命令原文
@@ -338,7 +338,7 @@ export function runningLabelOf(deps: {
   planName: string;
 }): string {
   const { toolName, input } = deps;
-  // G14.166 spawn 运行态带子智能体名(label ?? agent_id);2026-11-14 用户裁定「只显示子智能体 {}」(不再分派/正在字样)
+  // G14.166 spawn 运行态带子智能体名(label 必传);「只显示子智能体 {}」(不再分派/正在字样)
   if (toolName === 'spawn' && deps.spawnAgentName !== '') return t(`Subagent ${deps.spawnAgentName}`, `子智能体 ${deps.spawnAgentName}`);
   if (toolName === 'create_agent_teammate' && deps.teammateName !== '') return t(`Creating member ${deps.teammateName}`, `正在创建团队成员 ${deps.teammateName}`);
   if (toolName === 'create_agent_team' && deps.teamName !== '') return t(`Creating team ${deps.teamName}`, `正在创建智能体团队 ${deps.teamName}`);
@@ -353,8 +353,8 @@ export function runningLabelOf(deps: {
   const opPair = deps.taskOpName !== undefined ? TASK_OP_RUNNING[toolName] : undefined;
   if (opPair !== undefined && deps.taskOpName !== undefined) return t(`${opPair[0]} ${deps.taskOpName}`, `${opPair[1]} ${deps.taskOpName}`);
   // exit_plan 运行态带计划名——「正在提交计划 重构认证模块」
-  if (toolName === 'exit_plan' && deps.planName !== '') return t('Presenting plan', '正在提交计划'); // 计划名归蓝链(2026-11-04 用户裁定「只显示蓝色」——折叠行名+链双显退役)
-  // MCP 工具运行态带本地化工具名(2026-10-30 用户裁定;双语对渲染期求值)
+  if (toolName === 'exit_plan' && deps.planName !== '') return t('Presenting plan', '正在提交计划'); // 计划名归蓝链(「只显示蓝色」——折叠行名+链双显退役)
+  // MCP 工具运行态带本地化工具名(双语对渲染期求值)
   const mcp = mcpToolParts(toolName);
   if (mcp !== null) {
     const pair = MCP_TOOL_LABELS[mcp.tool];

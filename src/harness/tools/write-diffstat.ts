@@ -5,8 +5,8 @@
  * `written`，宁可缺 stat 不拖工具执行。
  */
 
-/** 行切分：尾随换行不产空行（'a\nb\n' → ['a','b']）；行尾 \r 剥离(2026-11-12 用户裁定「+3 -1 应为
- *  +2 -0」根因:edit 重写文件 CRLF→LF 归一,未动行成幻影 -1+1)——与 git autocrlf 同口径 */
+/** 行切分：尾随换行不产空行（'a\nb\n' → ['a','b']）；行尾 \r 剥离(edit 重写文件 CRLF→LF 归一时
+ *  未动行会成幻影 -1+1,剥 \r 后 +3 -1 应为 +2 -0)——与 git autocrlf 同口径 */
 function splitLines(text: string): string[] {
   const lines = text.split('\n');
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
@@ -19,13 +19,13 @@ export function writeDiffStat(oldText: string | undefined, newText: string): str
   return `+${counts.added} -${counts.deleted}`;
 }
 
-/** 行级增删数值面(2026-11-10 轮次 checkpoint 消费):writeDiffStat 的数值形态单点——
+/** 行级增删数值面(轮次 checkpoint 消费):writeDiffStat 的数值形态单点——
  *  oldText 缺场=新建(+全行 -0),newText 缺场=删除(+0 -全行);超护栏(裁剪后 16M 格)回 undefined(宁缺 stat 不拖执行) */
 export function lineDiffCounts(oldText: string | undefined, newText?: string): { added: number; deleted: number } | undefined {
   const newLines = splitLines(newText ?? '');
   if (oldText === undefined) return { added: newLines.length, deleted: 0 };
   const oldLines = splitLines(oldText);
-  // 公共前后缀裁剪(2026-11-11 根修,git xdiff 同款前置):真实编辑只动中段小窗——整文件 LCS
+  // 公共前后缀裁剪(根修,git xdiff 同款前置):真实编辑只动中段小窗——整文件 LCS
   // (如 5954×5955≈35M 格)超护栏回 undefined=工具行无 ±/轮数字 +0-0 的根因;裁剪后 DP 只算
   // 改动窗,常规编辑不再触护栏(整文件重写仍回 undefined 宁缺勿拖)
   let start = 0;

@@ -60,7 +60,7 @@ test('子智能体级联：父中断信号接入前台 spawn——父 abort 即�
     const runner = makeRunner(childModel, tmp);
     const parent = new AbortController();
     runner.attachParent(() => ({ maxSteps: 50 }), parent.signal);
-    const r = runner.runSubagent({ prompt: 'long child task' });
+    const r = runner.runSubagent({ prompt: 'long child task', label: 'long child task' });
     await waitFor(() => childModel.lastSignal !== undefined, 3000); // 子智能体模型调用已发起
     assert.equal(childModel.lastSignal!.aborted, false, '父未中断时子智能体正常运行');
     parent.abort(); // 主任务暂停（interrupt() 的 abort）
@@ -79,7 +79,7 @@ test('子智能体级联：显式 opts.signal 优先于父信号（后台两段�
     const runner = makeRunner(childModel, tmp);
     runner.attachParent(() => ({ maxSteps: 50 })); // 不带父 signal
     const local = new AbortController(); // 显式信号（后台两段式形态）
-    const r = runner.runSubagent({ prompt: 'long child task' }, { signal: local.signal });
+    const r = runner.runSubagent({ prompt: 'long child task', label: 'long child task' }, { signal: local.signal });
     await waitFor(() => childModel.lastSignal !== undefined, 3000);
     assert.equal(childModel.lastSignal!.aborted, false, '未中止时子智能体正常运行');
     local.abort();
@@ -99,7 +99,7 @@ test('子智能体级联：父中断信号接入后台 spawn——主任务暂�
     const runner = makeRunner(childModel, tmp, { tasks });
     const parent = new AbortController();
     runner.attachParent(() => ({ maxSteps: 50 }), parent.signal);
-    const started = runner.spawnBackground({ prompt: 'background child task' });
+    const started = runner.spawnBackground({ prompt: 'background child task', label: 'background child task' });
     await waitFor(() => tasks.get(started.taskId)?.status !== undefined, 3000);
     await waitFor(() => childModel.lastSignal !== undefined, 3000); // 后台子智能体已开跑
     parent.abort(); // 主任务暂停 → 后台任务连带 stop

@@ -6,7 +6,7 @@ import { t } from './i18n';
 import { COPY_RESET_MS } from './use-copy-feedback';
 
 /**
- * 图片查看浮层(2026-10-26 图片功能):全屏遮罩单图查看——缩放(按钮/滚轮/键盘,±25% 步进,
+ * 图片查看浮层(图片功能):全屏遮罩单图查看——缩放(按钮/滚轮/键盘,±25% 步进,
  * 25%–800%)+拖拽平移+倍数显形+复制到剪贴板+下载原文件。点遮罩/Esc 关闭。复制统一转 PNG
  * (ClipboardItem 仅原生 PNG 广泛支持;GIF/JPEG 经 canvas 转码),失败 1.5s 示「未复制」不弹错。
  */
@@ -78,7 +78,7 @@ export function ImageLightbox({ src, name, onClose }: { src: string; name?: stri
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, zoomBy]);
   const pct = Math.round(scale * 100);
-  // 2026-10-27 portal 挂 body:编辑卡等祖先带动画/层叠上下文会把 fixed 劫持成局部定位,
+  // portal 挂 body:编辑卡等祖先带动画/层叠上下文会把 fixed 劫持成局部定位,
   //  「输入框/窗控透出」根因;统一 portal 后所有入口(气泡/工具行/编辑卡/md 图)行为一致
   return createPortal(
     <div

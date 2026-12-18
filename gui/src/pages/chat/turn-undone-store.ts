@@ -1,5 +1,5 @@
 /**
- * 轮次撤销持久化(2026-11-12 用户裁定「撤销后聚合行不应该再出现」):restored 原是组件内存态,
+ * 轮次撤销持久化(「撤销后聚合行不应该再出现」):restored 原是组件内存态,
  * 切会话回来重挂即复现——落 localStorage,journal+run(+path) 为键,跨重挂/重启稳定。
  * 形态 { [journalId]: { [runSeq]: { all?: true, paths?: string[] } } };journalId 缺场(新座)
  * 不持久化,仅会话内内存语义。

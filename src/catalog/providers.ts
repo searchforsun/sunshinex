@@ -61,12 +61,12 @@ export function listProviders(root: string | null): { providers: ProviderEntry[]
 /** models 条目输入面（写面只收对象形态——字符串速记是文件装载的宽容形态，不入写面） */
 export interface ProviderModelInput {
   model: string;
-  /** 显示名称(2026-11-17:模型标识=传参 model,显示名称仅展示用;缺省以 model 显示) */
+  /** 显示名称(模型标识=传参 model,显示名称仅展示用;缺省以 model 显示) */
   displayName?: string;
-  /** 模型级启停(2026-11-17 用户裁定「模型支持单独禁用」):缺省启用,false=停用(保留条目,
+  /** 模型级启停(模型可单独禁用):缺省启用,false=停用(保留条目,
    *  /model 选择卡不可见)——写面直落 settings.json models[].enabled */
   enabled?: boolean;
-  /** 最大输出 tokens(模型弹窗字段,2026-11-17):正数;适配器按需消费 */
+  /** 最大输出 tokens(模型弹窗字段):正数;适配器按需消费 */
   maxOutputTokens?: number;
   /** 视频输入能力(模型弹窗「支持输入类型」):true=支持视频 */
   supportsVideo?: boolean;
@@ -82,7 +82,7 @@ export interface ProviderModelInput {
 export interface ProviderUpsertPatch {
   name?: string;
   baseUrl?: string;
-  /** 源启停（2026-11-17 用户裁定「provider 加开关,默认开」）：true=启用（写面删键归默认）、
+  /** 源启停（缺省开）：true=启用（写面删键归默认）、
    *  false=停用（写 enabled:false）；缺席不动。解析面语义：absent/true=启用,false=停用不进 choices */
   enabled?: boolean;
   contextWindow?: number;
@@ -250,7 +250,7 @@ export function upsertProvider(root: string | null, scope: Scope, name: string, 
   if (idx === -1) {
     // add 路径：baseUrl 与非空 models 必备（models 空的源是解析面拒载形态）
     if (baseUrl === undefined) throw new CatalogWriteError('INVALID', `providers.${label} 新建须携带 baseUrl`);
-    // 2026-11-17 用户裁定「先创建 provider,再在卡片里添加模型」:空 models 数组合法(解析面保留空源)
+    // 空 models 数组合法(先创建 provider 再在卡片里添加模型;解析面保留空源)
     if (patch.models !== undefined && !Array.isArray(patch.models)) {
       throw new CatalogWriteError('INVALID', `providers.${label} models 须为数组（收到 ${typeof patch.models}）`);
     }
@@ -324,7 +324,7 @@ export function removeProvider(root: string | null, scope: Scope, name: string):
   finishCatalogWrite(file, doc, read.exists, { resource: 'settings', scope, root });
 }
 
-/** 源启停翻转（2026-11-17 用户裁定「provider 右侧加开关,默认开」）：enabled=true 删键归默认
+/** 源启停翻转：enabled=true 删键归默认
  *  （absent 即开）、false 写 enabled:false；源不在 → INVALID（幂等收口属调用面裁量） */
 export function setEnabledProvider(root: string | null, scope: Scope, name: string, enabled: boolean): void {
   const { file, read, doc, arr, idx } = locateProviderEntry(root, scope, name);

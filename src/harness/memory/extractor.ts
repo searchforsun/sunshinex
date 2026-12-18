@@ -9,6 +9,7 @@ import { MemoryScope } from './paths';
 import { Result, ok, fail } from '../../result';
 import { resolveMemoryConfig } from '../../config/memory-config';
 import { buildExtractionPrompt, MEMORY_TOOLS } from '../prompts/memory';
+import { resolvePromptSlot } from '../prompts/registry';
 
 /**
  * 记忆提取管线（auto memory 规格 §4）：reactor settle 单点挂载、独立一次性模型调用不进主链。
@@ -17,7 +18,7 @@ import { buildExtractionPrompt, MEMORY_TOOLS } from '../prompts/memory';
  * 闸门正则与命中判定归 `./guards` 公共单点（规格 §3.3），本文件不再自带第二份实现。
  *
  * 运行中自主写入（规格 §3.7）：`writeMemoryFact` 为 `memory_write` 工具的落盘单点，与批量提取**共用**
- * `admitMemory` 这一条准入链（写时扫描 → SUNSHINE.md 去重 → store.add 三级归一去重）——闸门顺序与判定集合
+ * `admitMemory` 这一条准入链（写时扫描 → AGENTS.md 去重 → store.add 三级归一去重）——闸门顺序与判定集合
  * 只有一份实现，「模型自主写」不可能比「批量提取」松。
  */
 
@@ -34,7 +35,7 @@ interface Candidate {
 
 
 /**
- * 任务收尾记忆提取入口：goal+reply+digest 材料面（含 SUNSHINE.md 节）→ chat 面 submit_memory_items 出牌
+ * 任务收尾记忆提取入口：goal+reply+digest 材料面（含 AGENTS.md 节）→ chat 面 submit_memory_items 出牌
  * → 五重准入闸门 → MemoryStore 落盘。返回本次成功入库的 slug 列表（规格 §10 会话内可见性：
  * 调用方据此发 notice 说明行）；失败路径返回已入库部分。notify 收整理未应用的说明行（防静默重试循环）。
  */
@@ -44,7 +45,7 @@ export async function settleMemory(opts: {
   digest?: string;
   model: ModelAdapter;
   root: string;
-  /** 持久化域目录（2026-11-15 sunx P3 注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
+  /** 持久化域目录（注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
   dataDir?: string;
   notify?: (line: string) => void;
 }): Promise<string[]> {
@@ -61,10 +62,13 @@ export async function settleMemory(opts: {
             opts.goal,
             opts.reply,
             new Date().toISOString().slice(0, 10),
-            sunshineExcerpt(opts.root),
+            agentsExcerpt(opts.root),
             (opts.digest ?? '').trim() || '(none)',
-            // 既有记录节（2026-10-15 增删改）：模型持 slug 才能更新/退役既有条目，不再只会追加
+            // 既有记录节：模型持 slug 才能更新/退役既有条目
             new MemoryStore(opts.root, { dataDir: opts.dataDir }).list().map((r) => ({ slug: r.slug, type: r.type, created: r.created, description: r.description })),
+            // 提取偏好唯一入口=memory-extraction 槽：call-time 现读现解析
+            // （两级文件遮蔽 append|replace，坏档回内置维护块），解析正文经 strategyBody 必填传入
+            resolvePromptSlot('memory-extraction', opts.root).body,
           ),
         },
       ],
@@ -75,13 +79,13 @@ export async function settleMemory(opts: {
     const candidates = parseItemsPayload(call.argsJson);
     if (!candidates) return saved;
     const store = new MemoryStore(opts.root, { source: 'extractor', dataDir: opts.dataDir });
-    const sunshine = sunshineText(opts.root);
+    const agentsDoc = agentsText(opts.root);
     const updated: string[] = [];
     const retracted: string[] = [];
     for (const c of candidates) {
       const cSlug = typeof c.slug === 'string' ? c.slug.trim() : '';
       try {
-        // 退役分支（2026-10-15 用户裁决「删除过期条目自己处理」）：{"retract":true,"slug":"..."} → store.remove
+        // 退役分支（删除过期条目模型自理）：{"retract":true,"slug":"..."} → store.remove
         if (c.retract === true) {
           if (cSlug === '' || !isSafeSlug(cSlug)) continue;
           const rm = store.remove(cSlug);
@@ -107,15 +111,15 @@ export async function settleMemory(opts: {
         // 闸门 a（会话性内容不落盘）：结构化条目 schema 不含 scope（scope 不暴露给模型，T1 裁决），
         // 条目按 persistent 构造，闸门无第二形态可拦；type 收编谓词与整理管线共用 consolidate.coerceType 单点
         const type = coerceType(c.type);
-        // 闸门 b/c（guards 单点）→ 闸门 e（SUNSHINE.md）→ 闸门 d（store.add 三级去重）全在 admitMemory 内，与 memory_write 工具同链
-        const r = admitMemory(store, sunshine, { type, description, body: content });
+        // 闸门 b/c（guards 单点）→ 闸门 e（AGENTS.md）→ 闸门 d（store.add 三级去重）全在 admitMemory 内，与 memory_write 工具同链
+        const r = admitMemory(store, agentsDoc, { type, description, body: content });
         // 幂等命中（重复项解析回既有 slug）不算本次新增：批量语义与迁移前逐条一致；超限报错不阻断后续条目
         if (r.ok && !r.value.existed) saved.push(r.value.slug);
       } catch {
         // 旁路纪律：单条落盘失败不影响其余条目与任务收口
       }
     }
-    // 增删改可见性（2026-10-15）：updated/retracted 各自浮出一行说明（saved 行仍由调用方按容量提醒拼接）
+    // 增删改可见性：updated/retracted 各自浮出一行说明（saved 行仍由调用方按容量提醒拼接）
     if (updated.length > 0) opts.notify?.(`[memory] updated: ${updated.join(', ')}`);
     if (retracted.length > 0) opts.notify?.(`[memory] retracted: ${retracted.join(', ')}`);
     // 整理触发（规格 §5）：同收口串行——先提取入库、后判定阈值整理；阈值未达零调用（consolidateMemory 内部门禁）
@@ -138,25 +142,25 @@ function parseItemsPayload(argsJson: string): Candidate[] | null {
   }
 }
 
-/** SUNSHINE.md 全文截断水位（单一来源，context 漂移块 DRIFT_MAX_CHARS 同水位 import 锚定——
- *  材料节与漂移说明同属「SUNSHINE 全文进提示词」预算面，两处水位须同进退） */
-export const SUNSHINE_EXCERPT_MAX_CHARS = 4096;
+/** AGENTS.md 全文截断水位（单一来源，context 漂移块 DRIFT_MAX_CHARS 同水位 import 锚定——
+ *  材料节与漂移说明同属「AGENTS 全文进提示词」预算面，两处水位须同进退） */
+export const AGENTS_EXCERPT_MAX_CHARS = 4096;
 
-/** SUNSHINE.md 材料节（提取 prompt 用）：skip 指令的可执行数据；缺文件/空文件给确定态占位，模板形态恒定 */
-function sunshineExcerpt(root: string): string {
+/** AGENTS.md 材料节（提取 prompt 用）：skip 指令的可执行数据；缺文件/空文件给确定态占位，模板形态恒定 */
+function agentsExcerpt(root: string): string {
   try {
-    const t = fs.readFileSync(path.join(root, 'SUNSHINE.md'), 'utf8').trim();
+    const t = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8').trim();
     if (t.length === 0) return '(empty)';
-    return t.length > SUNSHINE_EXCERPT_MAX_CHARS ? `${t.slice(0, SUNSHINE_EXCERPT_MAX_CHARS)}\n…(truncated)` : t;
+    return t.length > AGENTS_EXCERPT_MAX_CHARS ? `${t.slice(0, AGENTS_EXCERPT_MAX_CHARS)}\n…(truncated)` : t;
   } catch {
-    return '(no SUNSHINE.md found)';
+    return '(no AGENTS.md found)';
   }
 }
 
-/** SUNSHINE.md 归一全文（闸门 e 包含比对基准；无文件为空串） */
-function sunshineText(root: string): string {
+/** AGENTS.md 归一全文（闸门 e 包含比对基准；无文件为空串） */
+function agentsText(root: string): string {
   try {
-    return normalizeText(fs.readFileSync(path.join(root, 'SUNSHINE.md'), 'utf8'));
+    return normalizeText(fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8'));
   } catch {
     return '';
   }
@@ -164,7 +168,7 @@ function sunshineText(root: string): string {
 
 /** 闸门 e 包含口径的最短 description 归一长度：短语包含需防碎片误伤——"pnpm"/"memory" 这类短词
  *  是常见词不是「已写明的事实」，低于门槛不做包含判定（宁漏判不误杀，残余交整理收敛） */
-const MEMORY_SUNSHINE_OVERLAP_MIN_CHARS = 8;
+const MEMORY_AGENTS_OVERLAP_MIN_CHARS = 8;
 
 /** 准入链产出：slug + 本次是否新建（幂等命中为既有项）+ 容量近满提醒（仅新建路径给出） */
 interface MemoryAdmission {
@@ -174,23 +178,23 @@ interface MemoryAdmission {
 }
 
 /**
- * 准入链单点（规格 §3.3/§3.7）：写时扫描 → SUNSHINE.md 去重 → store.add（三级归一去重 / 落盘 / 索引重建 / 容量两级）。
+ * 准入链单点（规格 §3.3/§3.7）：写时扫描 → AGENTS.md 去重 → store.add（三级归一去重 / 落盘 / 索引重建 / 容量两级）。
  * 复用方：批量提取 `settleMemory` 与 `memory_write` 工具 `writeMemoryFact`——闸门顺序、判定集合与失败码只有这一份实现。
  * 失败一律带码返回（调用方决定浮出还是静默降级），不在本函数内抛异常。
  */
 function admitMemory(
   store: MemoryStore,
-  sunshine: string,
+  agentsDoc: string,
   input: { type: MemoryType; description: string; body: string },
 ): Result<MemoryAdmission> {
   // 闸门 b/c：临时措辞与注入/不可见 Unicode（guards 单点，判定集合与迁移前等价）
   const hit = scanMemoryText(`${input.description}\n${input.body}`);
   if (hit !== null) return fail('MEMORY_WRITE_SCAN', `Rejected: session-scoped or unsafe content (${hit}); nothing written`);
-  // 闸门 e：SUNSHINE.md 已写明项（CC 同款精神）。归一短语包含判据（2026-10-02 修正）——
-  // description 是 SUNSHINE.md 的连续子串即判已覆盖（跨行命中由归一空白折叠承载）
+  // 闸门 e：AGENTS.md 已写明项（CC 同款精神）。归一短语包含判据——
+  // description 是 AGENTS.md 的连续子串即判已覆盖（跨行命中由归一空白折叠承载）
   const desc = normalizeText(input.description);
-  if (desc.length >= MEMORY_SUNSHINE_OVERLAP_MIN_CHARS && sunshine.includes(desc)) {
-    return fail('MEMORY_SUNSHINE_OVERLAP', 'Already covered by SUNSHINE.md; nothing written');
+  if (desc.length >= MEMORY_AGENTS_OVERLAP_MIN_CHARS && agentsDoc.includes(desc)) {
+    return fail('MEMORY_AGENTS_OVERLAP', 'Already covered by AGENTS.md; nothing written');
   }
   // 闸门 d：三级归一去重由 add 承载（slug / description / body 任一归一相同即拒）
   const added = store.add(input);
@@ -223,7 +227,7 @@ function findExistingDuplicate(store: MemoryStore, input: { description: string;
  * 本单点收结构化事实（type/content/description），slug 由 description 折叠（`add`）。两者共用同一组闸门单点（`./guards`）
  * 与同一落盘基座（`MemoryStore`：去重/规范化/索引重建/容量两级），不各自拼装——闸门不会因入口不同而放宽。
  *
- * 增删改三动作（2026-10-15 用户裁决「记忆增删改都要自己处理」）：`action` 缺省 `'save'`（原行为）；
+ * 增删改三动作（记忆增删改模型自理）：`action` 缺省 `'save'`；
  * `'update'` 按 `slug` 原地改写既有记录（保 created、刷新 modified；description 缺省沿用既有）；
  * `'delete'` 按 `slug` 删除过期/错误记录。update/delete 目标不存在 → MEMORY_NOT_FOUND（带码浮出，不静默）。
  *
@@ -237,7 +241,7 @@ function findExistingDuplicate(store: MemoryStore, input: { description: string;
  */
 export function writeMemoryFact(opts: {
   root: string;
-  /** 持久化域目录（2026-11-15 sunx P3 注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
+  /** 持久化域目录（注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
   dataDir?: string;
   type: string;
   content: string;
@@ -284,7 +288,7 @@ export function writeMemoryFact(opts: {
   if (!content) return fail('MEMORY_EMPTY', 'memory content must not be empty');
   // description 缺省取正文首行、截 80（单行口径与 MemoryRecord.description 一致；正文去掉首尾空白后首行必非空）
   const description = (opts.description?.trim() || content.split('\n')[0].trim()).slice(0, 80);
-  return admitMemory(store, sunshineText(opts.root), {
+  return admitMemory(store, agentsText(opts.root), {
     type: opts.type as MemoryType,
     description,
     body: content,

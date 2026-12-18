@@ -21,7 +21,7 @@ interface TransportCallbacks {
   /** expose 状态帧回调（远程暴露 Task 6，daemon 级无 sessionId——不 seq/不去重，帧帧回调）：
    *  可选注册——未注册即忽略（同 config-changed 口径），帧主流程零扰动 */
   onExpose?(snapshot: ExposeSnapshotMsg, phoneConnected?: boolean): void;
-  /** 隧道单消费槽踢下线（反馈轮 2026-11-29）：服务端以 4001 'superseded' 关闭本连接（新消费端
+  /** 隧道单消费槽踢下线（反馈轮）：服务端以 4001 'superseded' 关闭本连接（新消费端
    *  接管/链接面变更）时回调一次——上层据此显示「链接已在其他设备打开/已失效」；传输面收到 4001
    *  即入 closed 终态（不再退避重连——旧身份重连必 401 循环无意义） */
   onSuperseded?(): void;
@@ -39,7 +39,7 @@ interface ConnectionTransport {
    *  声明同时记账：之后每次（重）连 URL 直携 `?focus=&sides=`——重连首拍回放即精准。
    *  sessionId 空串（欢迎页无会话）=不声明（no-op,保持全量）。 */
   sendFocus(sessionId: string, sideIds?: string[]): void;
-  /** 终态（4001 踢线）后就地重开（2026-12-02「重新连接平滑过渡」）：换票 200 后不必整页重载——
+  /** 终态（4001 踢线）后就地重开（「重新连接平滑过渡」）：换票 200 后不必整页重载——
    *  原 closed 态清退避计数、回到 connecting 并立即 connect；非 closed 态幂等无动作 */
   reopen(): void;
 }
@@ -91,9 +91,9 @@ const lastSeqBySession = new Map<string, number>();
  *  清空重建」,但两条 reset 路径均被 connection.test 为锚的 G4 幂等契约钉死——①会话 reset 帧
  *  (⑧:reset 后同 pid 重发仍零回调);②连接级 onReset(⑧ 尾:掉线重连后同 pid 重发仍零回调;
  *  daemon 侧 /events 接入即 pendingFrames 重发,daemon-ws.ts「挂起重发」)。daemon 在册挂起帧
- *  每次连接都重发、快照 pending 是 reseed 后卡片唯一来源,清表=重连即重出已显卡(2026-11-28
+ *  每次连接都重发、快照 pending 是 reseed 后卡片唯一来源,清表=重连即重出已显卡(
  *  「双发 ask 只出一张卡」回归)。内存有界目标由 FIFO 帽完整达成(无界 Set→≤2000,最旧出局);
- *  跨 daemon 重启撞号由 daemon 侧 pid 进程盐消解(2026-11-28 十一轮根修在 mintPid) */
+ *  跨 daemon 重启撞号由 daemon 侧 pid 进程盐消解(根修在 mintPid) */
 const seenPids = new LruMap<string, string>(SEEN_PIDS_MAX);
 /** 连接代次：旧 socket 迟到回调（close 后回放的 onclose、慢到的 snapshot 应答）凭此失效 */
 let generation = 0;
@@ -197,7 +197,7 @@ function connect(): void {
     // （daemon 连接即发全部会话缓冲）各会话依序全过，上层重拉 snapshot 重建权威态
     lastSeqBySession.clear();
     // 挂起 pid 去重表**不随连接清**（G4：重连重发幂等契约）——跨 daemon 重启的撞号风险改由
-    // daemon 侧 pid 进程盐消解（2026-11-28 十一轮「双发 ask 只出一张卡」根修在 mintPid）
+    // daemon 侧 pid 进程盐消解（「双发 ask 只出一张卡」根修在 mintPid）
     failures = 0; // 完全建立才清退避计数
     cb.onReset();
     setState('open');
@@ -234,7 +234,7 @@ function connect(): void {
     if (frame.kind === 'expose') {
       const snap = frame.snapshot as ExposeSnapshotMsg | null | undefined;
       if (snap !== null && typeof snap === 'object' && typeof snap.status === 'string')
-        cb.onExpose?.(snap, frame.phoneConnected === true); // 手机连接态随帧直转(反馈轮 2026-11-30)
+        cb.onExpose?.(snap, frame.phoneConnected === true); // 手机连接态随帧直转(反馈轮)
       return;
     }
     // P1 Task 7 batch 合帧解包：内嵌事件帧逐帧过同一条 deliver 通道（单调 seq 过滤/pid 去重语义

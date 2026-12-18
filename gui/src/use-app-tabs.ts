@@ -57,7 +57,7 @@ export function useAppTabs(opts: {
   openAgentTab: (label: string, agentTitle?: string, task?: string, focusTaskId?: string) => void;
   leaderFocus: { member: string; text: string; dir: 'toLeader' | 'fromLeader'; nonce: number } | null;
   openLeaderBubble: (m: { member: string; text: string; dir: 'toLeader' | 'fromLeader' }) => void;
-  /** 跨 Sunx 归因行定位信号(2026-11-26 用户裁定「点击气泡上蓝色 sunx 名字定位到对应发送气泡的
+  /** 跨 Sunx 归因行定位信号(「点击气泡上蓝色 sunx 名字定位到对应发送气泡的
    *  轮次中」):journalId=发送方档,runSeq=发送轮 run 条目 seq——Chat 播种后滚到该轮并闪光 */
   sunxPeerFocus: { journalId: string; nonce: number; runSeq?: number; text?: string } | null;
   focusSunxPeer: (f: { journalId: string; runSeq?: number; text?: string }) => void;
@@ -77,19 +77,19 @@ export function useAppTabs(opts: {
 } {
   const { connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, probe } = opts;
 
-  /** tabStates 镜像(2026-11-16 流畅轮):openTurndiffTab 等读面走 ref 免依赖——草稿直写
+  /** tabStates 镜像:openTurndiffTab 等读面走 ref 免依赖——草稿直写
    *  (patchTabMeta 每击键 setTabStates)换掉回调身份会击穿 ChatMemo/TabStripMemo */
   const tabStatesRef = useRef<TabStates>({});
   tabStatesRef.current = tabStates;
 
   /** G14.29 辅助对话:右栏 sidechat 标签绑定旁路会话。帧路由经 sideSinksRef(onEvent 同键转投);
    *  卡点与 /btw /side 输入拦截同汇本口。
-   *  2026-11-04 用户裁定「发送第一条才 fork」:点开只开草稿页签(不 fork;sidechat 判重键
+   *  「发送第一条才 fork」:点开只开草稿页签(不 fork;sidechat 判重键
    *  sideId 缺='' 互判重聚焦既有——类似欢迎页临时会话,每次打开复用同一草稿页),首条发送时
    *  才 fork 主对话整档(见 upgradeSideChat) */
   const startSideChat = useStableCallback((insert?: string, insertContent?: string): void => {
     if (openSessionId === '') return;
-    // 2026-11-07 串扰根修:token 内容随 insert 同路入参(辅助面私有账本收),全局注册表仅兜底
+    // 串扰根修:token 内容随 insert 同路入参(辅助面私有账本收),全局注册表仅兜底
     openTabInSession('sidechat', insert !== undefined && insert !== '' ? { insert, insertContent } : {});
   });
   const { sideGoals, setSideGoals, upgradeSideChat, sideListing, sideReleased } = useSideChats({
@@ -129,7 +129,7 @@ export function useAppTabs(opts: {
   /** 可刷新侧栏打开信号:正文/顶栏每次 open 递增,页签据此主动拉一次 */
   const [panelRefreshNonce, setPanelRefreshNonce] = useState<number | undefined>(undefined);
   const openTabInSession = useCallback((type: TabTypeId, params: TabParams = {}): void => {
-    // 2026-10-27 欢迎页全局草稿:无会话(欢迎页)写 '@welcome' 草稿座——临时会话思想:发出去
+    // 欢迎页全局草稿:无会话(欢迎页)写 '@welcome' 草稿座——临时会话思想:发出去
     // (欢迎页建席,openSession 第 4 参)才整座继承到新会话;开既有会话零交集(继承门见 openSession)
     const seat = isWelcome ? WELCOME_TAB_SEAT : openSessionId;
     // G14.38:程序化开标签即展开右栏(默认折叠下 write/diff/目录跳转/卡片开面板均可见)
@@ -140,15 +140,15 @@ export function useAppTabs(opts: {
     // isWelcome 必入依赖:进欢迎页不清 openSessionId——chat→welcome 若 openSessionId 不变,
     // 本回调不重建,闭包滞留聊天页 isWelcome=false,落座写成会话座(渲染层读 '@welcome' 恒空)
   }, [openSessionId, isWelcome]);
-  // 2026-11-10 用户裁定「写入/编辑跳转复用本轮 diff 页签,不再跳审查页」:write/edit 工具行跳转
+  // 「写入/编辑跳转复用本轮 diff 页签,不再跳审查页」:write/edit 工具行跳转
   // (callId 寻址)与轮尾改动条(run+path 寻址)统一开 turndiff 单文件页签;'diff' 型保留=审查页
-  // 空入参守卫(2026-11-10 用户裁定「去掉本轮空页签入口」):无 callId 且无 path 的裸开=「没有可展示的内容」死页签,不开
+  // 空入参守卫(「去掉本轮空页签入口」):无 callId 且无 path 的裸开=「没有可展示的内容」死页签,不开
   const openDiffTab = useCallback((callId: string, path: string): void => { if (callId === '' && path === '') return; openTabInSession('turndiff', { callId, path: path.replaceAll('\\', '/').replace(/^(\.\/)+/, '') }); }, [openTabInSession]);
-  // 轮尾行点击(2026-11-11 用户裁定「当作一个区域处理」):同文件已有 turndiff 页签(刀级 callId
+  // 轮尾行点击(「当作一个区域处理」):同文件已有 turndiff 页签(刀级 callId
   // 寻址)就地处切 run+path 聚合寻址并激活——同文件恒一签,点轮尾=看聚合、点工具行=看那一刀
   const openTurndiffTab = useCallback((run: number, path: string): void => {
     if (path === '') return;
-    // 路径归一(2026-11-12):反斜杠统一+剥 ./ 前缀——'./edit-test.md' 与 'edit-test.md' 是同一文件,
+    // 路径归一:反斜杠统一+剥 ./ 前缀——'./edit-test.md' 与 'edit-test.md' 是同一文件,
     // 不归一则复用匹配打穿(实测三页签并存)
     const norm = path.replaceAll('\\', '/').replace(/^(\.\/)+/, '');
     const seat = tabStatesRef.current[openSessionId];
@@ -160,25 +160,25 @@ export function useAppTabs(opts: {
     openTabInSession('turndiff', { run, path: norm });
   }, [openTabInSession, openSessionId]);
   const openAgentTab = useCallback((label: string, agentTitle?: string, task?: string, focusTaskId?: string): void => { openTabInSession('agent', { label, agentTitle, task, focusTaskId }); }, [openTabInSession]);
-  /** 成员转录 leader 链接点击(2026-11-08 用户裁定「定位到主对话对应发送位置,不打开页签」):
+  /** 成员转录 leader 链接点击(「定位到主对话对应发送位置,不打开页签」):
    *  记 {member,text,dir,nonce} 下发 Chat——主对话滚到对应消息气泡/发送工具行并闪光 */
   const [leaderFocus, setLeaderFocus] = useState<{ member: string; text: string; dir: 'toLeader' | 'fromLeader'; nonce: number } | null>(null);
   const openLeaderBubble = useCallback((m: { member: string; text: string; dir: 'toLeader' | 'fromLeader' }): void => { setLeaderFocus({ ...m, nonce: Date.now() }); }, []);
-  /** 跨 Sunx 定位信号（2026-11-26）：App 组合 openSunxInstance 后下发——nonce 驱动 Chat 侧一次性消费 */
+  /** 跨 Sunx 定位信号：App 组合 openSunxInstance 后下发——nonce 驱动 Chat 侧一次性消费 */
   const [sunxPeerFocus, setSunxPeerFocus] = useState<{ journalId: string; nonce: number; runSeq?: number; text?: string } | null>(null);
   const focusSunxPeer = useCallback((f: { journalId: string; runSeq?: number; text?: string }): void => { setSunxPeerFocus({ ...f, nonce: Date.now() }); }, []);
   /** 一次性消费收口（Chat 侧定位完成/放弃后清信号——切回该会话不重复跳转） */
   const clearSunxPeerFocus = useCallback((): void => { setSunxPeerFocus(null); }, []);
-  /** 浏览器工具联动(2026-10-31 用户裁定「浏览器默认直接打开侧栏的浏览器」):agent 走
+  /** 浏览器工具联动(「浏览器默认直接打开侧栏的浏览器」):agent 走
    *  browser_navigate 时 Chat 上抛 url,此处开 web 页签跟随(判重由 openTabInSession 承担) */
   const openWebTab = useCallback((url: string): void => { openTabInSession('web', { url }); }, [openTabInSession]);
-  /** M2 融合(2026-11-02 用户裁定「页内超链接开新页签,和浏览器一样」):guest 弹窗 URL 由壳转发
+  /** M2 融合(「页内超链接开新页签,和浏览器一样」):guest 弹窗 URL 由壳转发
    *  (main setWindowOpenHandler → builtin:open-url),此处开新侧栏 web 页签;判重由 openTab 承担 */
   // 订阅只挂一次,回调经 ref 取最新 openWebTab(闭包滞留首帧会话座=开签落错座,页签不可见)
   const openWebTabRef = useRef(openWebTab);
   openWebTabRef.current = openWebTab;
   // 会话删除:卸载其座位的页签(常驻池里的 webview 随之销毁,不再占资源);删的是正开会话则
-  // 主对话回欢迎页(2026-11-04 用户裁定,归档同裁定)
+  // 主对话回欢迎页(归档同裁定)
   useEffect(() => {
     const onDeleted = (e: Event): void => {
       const id = (e as CustomEvent<string>).detail;
@@ -228,7 +228,7 @@ export function useAppTabs(opts: {
     if (type === 'agents' && !agentTeamsOn) return;
     openTabInSession(type, {});
   }, [openTabInSession, agentTeamsOn]);
-  /** 顶栏计数钮开签(2026-11-24 用户裁定「点击顶部的后台任务/待办/计划书/团队任务等触发点也要
+  /** 顶栏计数钮开签(「点击顶部的后台任务/待办/计划书/团队任务等触发点也要
    *  高亮」):开签后点亮面板**第一行**——顶栏钮=跳转触发点(区别于 + 菜单/命令面板手动开签);
    *  无行面页签(diff)轮询自然过期零副作用 */
   const openTabLit = useCallback((type: TabTypeId): void => {
@@ -243,7 +243,7 @@ export function useAppTabs(opts: {
     [agentTeamsOn],
   );
 
-  /** pty 记账(use-pty-registry 单点,2026-10-27 技术债轮 D53 批F 外提):terminal 标签 uid→ptyId */
+  /** pty 记账(use-pty-registry 单点,技术债 D53 批F 外提):terminal 标签 uid→ptyId */
   const { handlePtyAllocated, ptyIdFor, takePtyId } = usePtyRegistry(isWelcome ? WELCOME_TAB_SEAT : openSessionId, setTabStates);
 
   /** G8b 关标签链(TabStrip onClose/onCloseActive 共用):被关标签为 terminal 且 pty 已记账 →
@@ -253,7 +253,7 @@ export function useAppTabs(opts: {
     const seat = isWelcome ? WELCOME_TAB_SEAT : openSessionId;
     const tab = tabStates[seat]?.tabs.find((x) => x.uid === uid);
     if (tab !== undefined && tab.type === 'sidechat' && tab.params.sideId !== undefined) {
-      // 关闭记忆入座档落盘(2026-11-06 移入 TabSessionState):sideId+sideJournal 双键——
+      // 关闭记忆入座档落盘(随 TabSessionState 持久化):sideId+sideJournal 双键——
       // daemon 重启后 live id 失效,恢复对账按 journal 判「关过不复活」
       const sj = tab.params.sideJournal;
       setTabStates((s) => addSideDismissed(s, seat, typeof sj === 'string' ? [tab.params.sideId!, sj] : [tab.params.sideId!]));
@@ -276,7 +276,7 @@ export function useAppTabs(opts: {
     setTabStates((s) => closeTab(s, isWelcome ? WELCOME_TAB_SEAT : openSessionId, uid));
   };
 
-  /** 2026-11-10 终端下栏标签关闭:同一 kill 链单点复用(takePtyId 出账→killPty 尽力而为)——
+  /** 终端下栏标签关闭:同一 kill 链单点复用(takePtyId 出账→killPty 尽力而为)——
    *  dock 标签 uid(dock-term-<n>)与右栏页签 uid 在同一座位记账表内不相交 */
   const closeDockTab = useCallback(
     (uid: string): void => {

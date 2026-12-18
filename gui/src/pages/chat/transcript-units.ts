@@ -1,7 +1,7 @@
 import type { ChatEntry } from '../../chat-reducer';
 
 /**
- * 转录块模型(2026-11-18 结构性改造第一层):把「窗口内条目」切成虚拟列表的挂载单位。
+ * 转录块模型(结构性改造第一层):把「窗口内条目」切成虚拟列表的挂载单位。
  *
  * 为什么以「块」为单位而不是条目:现有渲染把连续的工具/思考/折叠旁白聚成一个 ToolSegBlock
  * (段内折叠开合是一个整体),虚拟窗口若按条目切会在段中间劈开——同一段被拆成两个块,折叠态
@@ -29,7 +29,7 @@ export interface UnitSpan {
   readonly label: string;
   /** 条目种类(估算用;单条块) */
   readonly entryKind?: ChatEntry['kind'];
-  /** 内容估算高(px,建块时按 md 长度算;实测表命中时不用它)。2026-11-19 冷开长帧轮:
+  /** 内容估算高(px,建块时按 md 长度算;实测表命中时不用它)。冷开长帧根修:
    *  旧估算按块种类给常数(正文恒 150),巨型正文(大表格/代码)在首帧被当成 150px——
    *  视口±overscan 的切片一口气挂十几个大单元(实测 x0e2 冷开 225ms 长任务)。按字符量
    *  估算后首帧切片即贴着真实占比,只挂真正进视口的那几个;实测后仍由高度表覆盖 */
@@ -41,7 +41,7 @@ export function isSegmentEntry(e: ChatEntry, hiddenKeys: ReadonlySet<string>): b
   return e.kind === 'tool' || e.kind === 'thinking' || ((e.kind === 'assistant' || e.kind === 'user' || e.kind === 'notice') && hiddenKeys.has(e.key));
 }
 
-/** 内容估算(px):按**视觉行数**算(2026-11-25 长正文白屏轮)——正文列宽 750px、字号 14px、
+/** 内容估算(px):按**视觉行数**算(长正文白屏根修)——正文列宽 750px、字号 14px、
  *  行高 14×1.6=22px(thread-width.ts / 根令牌),一行约容 88 个半角宽字符,CJK/全角记 2 宽。
  *  字符数×固定 px 的口径会把 ASCII 长文(代码块/表格)高估 2-3 倍:spacer 空洞大到超过 overscan
  *  后,视口一滑进「模型说还有内容、真实 DOM 已是空白 spacer」的区间就再也补挂不出来=滑动白屏。
@@ -83,7 +83,7 @@ function estOfEntry(entry: ChatEntry, kind: UnitKind): number {
 
 /**
  * 把某日分组切成块(镜像 DayGroupBlock 的节点装配循环):
- * - 日分隔行 2026-12-10 退役(用户裁定去掉主对话日期行):不再产 day 块,日分组只作骨架缓存维度;
+ * - 日分隔行退役(去掉主对话日期行):不再产 day 块,日分组只作骨架缓存维度;
  * - 办公模式隐藏旁白整条跳过(不切断段);
  * - 命令三态行独立成块;
  * - 折叠段按「首条 hidden 态」分段(相异即断段);
@@ -104,7 +104,7 @@ export function dayUnitSpans(
     if (segStart < 0) return;
     let chars = 0;
     for (let k = segStart; k < end; k += 1) chars += entries[k]!.md.length;
-    // 折叠态(随轮折叠)整段不可见=实际高 0(2026-11-26:简洁折叠头已收在闭合折叠壳内,不再有
+    // 折叠态(随轮折叠)整段不可见=实际高 0(简洁折叠头已收在闭合折叠壳内,不再有
     // 「Worked」头行)——估 0;旧值 44 会在尾块未挂载时留一条 44px 空洞(运行状态行被顶远);
     // 展开态按行+字符估
     out.push({
@@ -212,7 +212,7 @@ export function firstUnitAt(offsets: readonly number[], scrollTop: number): numb
 
 /** 视口切片:返回 [first, last) 块区间(含 overscan 像素上下余量;至少 1 块)。
  *  二分定位:首块 = 底部越过视口顶-(behind 缺省=overscan) 的第一块;末块 = 顶部越过视口底+overscan
- *  的第一块。behind 独立入参供「停顿期向前预挂载」用(2026-11-19 大块滑动轮:只往前扩,
+ *  的第一块。behind 独立入参供「停顿期向前预挂载」用(只往前扩,
  *  不往前缩)。 */
 export function sliceRange(
   offsets: readonly number[],
@@ -255,7 +255,7 @@ export function sliceRange(
   return { first, last };
 }
 
-/** 组内重切时复用未变块的 span 身份(2026-11-19 流式/滑动去重渲):UnitView memo 以 span 对象
+/** 组内重切时复用未变块的 span 身份(流式/滑动去重渲):UnitView memo 以 span 对象
  *  为身份指纹,流式尾块一变整组重切——若整组 span 全换新,同组已挂块(长会话一个日分组成百块)
  *  每个流式批次全量重渲。按 key 对齐后逐位比对成员条目引用:未变块沿用旧 span,只有真变的块换新。
  *  成员区间用条目引用比对而非下标:前面有插入/隐藏时 start 平移不影响判定 */

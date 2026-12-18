@@ -1,0 +1,235 @@
+/**
+ * gui-verify 原语库：浏览器探测/自起、CDP 连接、实例登记（AGENTS.md §2 手动门，spec 2026-12-14 P1）。
+ * 零新增依赖（ws 已在）；纯 HTTP+CDP 不碰 PTY；数据域恒隔离（SUNSHINEX_DATA_DIR → .audit/gui-verify/data，
+ * SUNSHINEX_SUNX_DIR 同轨隔离——boot 舰队扫否则触用户 ~/.sunshinex/sunx）；自起进程 detached（up 即退，
+ * 控制台组回收不掉 daemon/浏览器——跨调用 up/down 生命周期的 Windows 前提）。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { WebSocket } from 'ws';
+
+export const REPO = path.resolve(import.meta.dirname, '..', '..');
+// 审计目录：GUI_VERIFY_AUDIT_DIR 可注入（wiring 测试隔离专用约定），缺省仓内 .audit/gui-verify/
+export const AUDIT = process.env.GUI_VERIFY_AUDIT_DIR ?? path.join(REPO, '.audit', 'gui-verify');
+export const REGISTRY = path.join(AUDIT, 'instance.json');
+
+const BROWSER_CANDIDATES = [
+  ...(process.env.GUI_VERIFY_BROWSER ? [process.env.GUI_VERIFY_BROWSER] : []),
+  ...(process.platform === 'win32'
+    ? [
+        'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+        'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+        'C:/Program Files/Google/Chrome/Application/chrome.exe',
+        'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+      ]
+    : process.platform === 'darwin'
+      ? [
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+        ]
+      : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge']),
+];
+
+export function findBrowserExecutable() {
+  return BROWSER_CANDIDATES.find((p) => p && fs.existsSync(p));
+}
+
+export function readRegistry() {
+  try {
+    return JSON.parse(fs.readFileSync(REGISTRY, 'utf8'));
+  } catch (e) {
+    if (e && e.code === 'ENOENT') return null;
+    throw new Error(`instance.json 不可读/损坏（${REGISTRY}）：${e instanceof Error ? e.message : String(e)}——手工清理登记进程后删除该档重试`);
+  }
+}
+
+export function writeRegistry(reg) {
+  fs.mkdirSync(AUDIT, { recursive: true });
+  fs.writeFileSync(REGISTRY, JSON.stringify(reg, null, 1));
+}
+
+export function clearRegistry() {
+  try {
+    fs.rmSync(REGISTRY, { force: true });
+  } catch { /* 不存在即目标态 */ }
+}
+
+export function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 等待 DevToolsActivePort 文件回读调试端口（headless 自起唯一可信端口源） */
+async function waitDevtoolsPort(profileDir, timeoutMs = 15_000) {
+  const file = path.join(profileDir, 'DevToolsActivePort');
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    try {
+      const [port] = fs.readFileSync(file, 'utf8').split('\n');
+      if (port.trim()) return Number(port.trim());
+    } catch { /* 未写盘继续等 */ }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`DevToolsActivePort 未出现（${profileDir}）`);
+}
+
+export async function launchBrowser() {
+  const exe = findBrowserExecutable();
+  if (!exe) throw new Error('未找到 Edge/Chrome 可执行档（候选列表见 lib.mjs BROWSER_CANDIDATES）');
+  const profileDir = path.join(AUDIT, 'browser-profile');
+  fs.rmSync(profileDir, { recursive: true, force: true });
+  fs.mkdirSync(profileDir, { recursive: true });
+  const child = spawn(exe, [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profileDir}`,
+    '--no-first-run',
+    '--disable-gpu',
+    '--disable-sync',
+    '--disable-extensions',
+    'about:blank',
+  ], { stdio: 'ignore', detached: true });
+  child.unref();
+  try {
+    const port = await waitDevtoolsPort(profileDir);
+    return { child, port, profileDir };
+  } catch (e) {
+    // 端口回读失败也须收尸：browser 已 spawn（detached 存活），泄漏则锁死 browser-profile，下次 up 的 rmSync 恒败
+    try { child.kill(); } catch { /* 已死即目标态 */ }
+    throw e;
+  }
+}
+
+/** CDP 会话：ws 长连一个 page target，send/evalJs 双原语（task 池 + 事件忽略） */
+export async function connectCdp(debugPort, pageUrl) {
+  const list = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then((r) => r.json());
+  // 优先 http(s) 页——Edge 自起的 edge://sync-confirmation-dialog 等浏览器内建页会排在 list 头部
+  const page = list.find((t) => t.type === 'page' && /^https?:/i.test(t.url)) ?? list.find((t) => t.type === 'page');
+  if (!page) throw new Error('CDP 无 page target');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+  let seq = 0;
+  const pend = new Map();
+  ws.on('message', (d) => {
+    const m = JSON.parse(d.toString());
+    if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
+  });
+  const send = (method, params = {}) => new Promise((res, rej) => {
+    const id = ++seq;
+    const t = setTimeout(() => {
+      pend.delete(id);
+      rej(new Error(`CDP send 超时（30s）：${method}——目标页已死/调试通道断`));
+    }, 30_000);
+    pend.set(id, (m) => { clearTimeout(t); res(m); });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  const evalJs = async (expression) => {
+    const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (r.result?.exceptionDetails) throw new Error(`evalJs 失败：${JSON.stringify(r.result.exceptionDetails).slice(0, 300)}`);
+    return r.result?.result?.value;
+  };
+  if (pageUrl) {
+    await send('Page.navigate', { url: pageUrl });
+    await waitAppReady(evalJs);
+  }
+  return { ws, send, evalJs, close: () => ws.close() };
+}
+
+/** 应用就绪判定：readyState + GUI 根节点在场（可用≠进程应答） */
+export async function waitAppReady(evalJs, timeoutMs = 20_000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    try {
+      const ok = await evalJs(`document.readyState === 'complete' && !!document.querySelector('#root')`);
+      if (ok) return;
+    } catch { /* 导航中暂态 */ }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error('GUI 页面就绪超时（#root 未出现）');
+}
+
+function logTail(logFile) {
+  try {
+    return fs.readFileSync(logFile, 'utf8').trimEnd().split('\n').slice(-4).join(' | ').slice(0, 240);
+  } catch {
+    return '（无日志）';
+  }
+}
+
+/** 回执端口解析：daemon 输出重定向 daemon.log（up 即退，管道会断→运行期 [expose]/[serve] 行会 EPIPE 崩 daemon），轮询日志取 listening 行 */
+function parsePort(child, logFile, timeoutMs = 30_000) {
+  return new Promise((resolve, reject) => {
+    const t0 = Date.now();
+    const tick = () => {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        reject(new Error(`daemon 提前退出（exit ${child.exitCode ?? child.signalCode}）——日志尾：${logTail(logFile)}——检查 dist 是否在（pnpm build）`));
+        return;
+      }
+      try {
+        const m = fs.readFileSync(logFile, 'utf8').match(/listening at http:\/\/127\.0\.0\.1:(\d+)/);
+        if (m) { resolve(Number(m[1])); return; }
+      } catch { /* 未写盘继续等 */ }
+      if (Date.now() - t0 > timeoutMs) {
+        reject(new Error(`daemon 回执超时（未出现 listening 行）——日志尾：${logTail(logFile)}`));
+        return;
+      }
+      setTimeout(tick, 200);
+    };
+    tick();
+  });
+}
+
+/** 起 daemon（全数据面隔离+家目录钉扎+--port 0 直传+输出落 daemon.log+detached 脱离控制台组）；
+ *  隔离边界：数据四目录（data/projects/sunx/channels）全假档化 + ARCHIVE_RETENTION_DAYS=0 短路清扫；
+ *  HOME/USERPROFILE 钉 <AUDIT>/home 且中和 SUNSHINEX_USER_CONFIG_DIR 继承缝；凭据 env 槽整组剥除；
+ *  项目层 <REPO>/.sunshinex/settings.json 在场即拒起（cwd 装载链会绕过 HOME 钉扎）。 */
+const CREDENTIAL_ENV_KEYS = [
+  'SUNSHINEX_API_KEY',
+  'SUNSHINEX_BASE_URL',
+  'SUNSHINEX_MODEL',
+  'SUNSHINEX_EMBEDDING_API_KEY',
+  'SUNSHINEX_EMBEDDING_BASE_URL',
+  'SUNSHINEX_EMBEDDING_MODEL',
+  'SUNSHINEX_BING_API_KEY',
+];
+
+export async function launchDaemon(dataDir) {
+  const repoSettings = path.join(REPO, '.sunshinex', 'settings.json');
+  if (fs.existsSync(repoSettings)) {
+    throw new Error(`仓库项目层 settings.json 在场（可含真实 providers）——gui-verify 拒绝在该仓起验证会话；移走或临时改名后重试（${repoSettings}）`);
+  }
+  fs.mkdirSync(AUDIT, { recursive: true });
+  const home = path.join(AUDIT, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  const logFile = path.join(AUDIT, 'daemon.log');
+  const logFd = fs.openSync(logFile, 'w');
+  const env = {
+    ...process.env,
+    HOME: home,
+    USERPROFILE: home,
+    SUNSHINEX_DATA_DIR: dataDir,
+    SUNSHINEX_PROJECTS_DIR: path.join(AUDIT, 'projects'),
+    SUNSHINEX_SUNX_DIR: path.join(AUDIT, 'sunx'),
+    SUNSHINEX_CHANNELS_DIR: path.join(AUDIT, 'channels'),
+    SUNSHINEX_ARCHIVE_RETENTION_DAYS: '0',
+  };
+  for (const k of CREDENTIAL_ENV_KEYS) delete env[k];
+  delete env.SUNSHINEX_USER_CONFIG_DIR;
+  // SUNSHINEX_WEBSEARCH_ENDPOINT 属 runner 主动注入面（非凭据，重定向搜索流量），BING_API_KEY 已在剥除名单
+  fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS} credentialEnvSlots=stripped(${CREDENTIAL_ENV_KEYS.length}) userConfigDirOverride=neutralized\n`);
+  // --port 0 直传（serve CLI 恢复临时端口形态后规避层退场）：listen(0) 内核派位，回执恒报实际
+  // 监听端口——parsePort 照旧从 daemon.log listening 行解析真实值
+  const child = spawn(process.execPath, [path.join(REPO, 'dist', 'cli', 'index.js'), 'serve', '--port', '0'], {
+    cwd: REPO,
+    env,
+    stdio: ['ignore', logFd, logFd],
+    detached: true,
+  });
+  child.unref();
+  return { child, portPromise: parsePort(child, logFile) };
+}

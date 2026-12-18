@@ -96,6 +96,25 @@ describe('entity-ref: formatting, composer token roundtrip, and drag payload', (
     expect(rebuiltLedger.size).toBe(2);
   });
 
+  it('文件链接反折叠(2026-12-16 用户报障「有超链接的回到编辑光标跑到最后」):@引用展开形 [名](路径) 折回 @token,与 expandFileRefs 互逆', () => {
+    // 相对路径:剥 ./ 前缀(=用户原始键入形)
+    expect(rebuildEntityTokens('[prometheus.md](./prometheus.md) 没有日志吗?')).toBe('@prometheus.md 没有日志吗?');
+    // 行锚:#L 形态转 :L
+    expect(rebuildEntityTokens('[x.md L30-L35](./x.md#L30-L35)')).toBe('@x.md:L30-L35');
+    // 绝对路径(win 盘符)原样
+    expect(rebuildEntityTokens('[p.md](D:\\proj\\p.md)')).toBe('@D:\\proj\\p.md');
+    // posix 根原样
+    expect(rebuildEntityTokens('[p.md](/home/u/p.md)')).toBe('@/home/u/p.md');
+    // 目录尾斜杠保留
+    expect(rebuildEntityTokens('[docs](./docs/)')).toBe('@docs/');
+    // 混排文本其余部分原样
+    expect(rebuildEntityTokens('前缀 [a.md](./a.md) 后缀')).toBe('前缀 @a.md 后缀');
+    // 非路径 href(web url)不折叠
+    expect(rebuildEntityTokens('[site](https://a.com/x) 保持')).toBe('[site](https://a.com/x) 保持');
+    // bare 相对名(非 ./ 形,展开面不产出)不折叠
+    expect(rebuildEntityTokens('[x](x.md)')).toBe('[x](x.md)');
+  });
+
   it('serializes and parses drag payloads safely', () => {
     const ref: EntityRef = { kind: 'channel', id: 'sess_c', label: '告警群', platform: 'feishu', file: '/home/u/.sunshinex/channels/im-feishu/data/sessions/sess_c.jsonl' };
     expect(parseEntityDrag(serializeEntityDrag(ref))).toEqual(ref);

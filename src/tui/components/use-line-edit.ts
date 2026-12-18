@@ -44,7 +44,7 @@ export function useLineEditKeys({
   /** retain 现场初值（store.history / store.histIdx）：跨重挂输入历史与召回指针不丢 */
   initialHistory: string[];
   initialHistIdx: number;
-  /** 待发图片附件（2026-10-26 图片功能；App useState 真值共享）：Enter 提交随行、退格空缓冲弹出 */
+  /** 待发图片附件（图片功能；App useState 真值共享）：Enter 提交随行、退格空缓冲弹出 */
   attachments?: string[];
   setAttachments?: React.Dispatch<React.SetStateAction<string[]>>;
 }): {
@@ -90,7 +90,7 @@ export function useLineEditKeys({
       return true;
     }
 
-    // 纵向命令面板 ↑↓（2026-09-30 对标 CC）：菜单在场即接管方向键，输入历史回填让位（非 / 前缀不受影响）；
+    // 纵向命令面板 ↑↓（对标 CC）：菜单在场即接管方向键，输入历史回填让位（非 / 前缀不受影响）；
     // 回环移动与问询卡同款 moveCursor 语义，光标取 ref 真值（闭包滞后先例）
     if ((key.upArrow || key.downArrow) && menuEntries.length > 0 && (status === 'idle' || status === 'error')) {
       setSlashCursor(moveCursor(Math.min(slashCursorRef.current, menuEntries.length - 1), menuEntries.length, key.upArrow ? -1 : 1));
@@ -138,7 +138,7 @@ export function useLineEditKeys({
       return true;
     }
     if (key.return) {
-      // 纵向命令面板 Enter（2026-09-30 对标 CC）：菜单在场即提交选中命令（半 typing '/ne' + Enter 直接跑 '/new'，
+      // 纵向命令面板 Enter（对标 CC）：菜单在场即提交选中命令（半 typing '/ne' + Enter 直接跑 '/new'，
       // 不再落「无法识别命令」）；带参形态（含空格）过滤必空、菜单不在场，走既有整行提交
       if (menuEntries.length > 0 && (status === 'idle' || status === 'error')) {
         const picked = (menuEntries[Math.min(slashCursorRef.current, menuEntries.length - 1)] ?? menuEntries[0])!.cmd;
@@ -189,7 +189,7 @@ export function useLineEditKeys({
     }
     if (input && !key.ctrl && !key.meta) {
       // 终端粘贴图片文件路径（Windows 复制文件后终端粘贴的是路径文本；引号形态兼容）：整块可解析为
-      // 现存图片文件即转附件 chip，不落文本（2026-10-26 图片功能，与 Ctrl+V 直读剪贴板双通道互补）
+      // 现存图片文件即转附件 chip，不落文本（图片功能，与 Ctrl+V 直读剪贴板双通道互补）
       const path = imageFilePathFromPasteText(input);
       if (path !== undefined && setAttachments !== undefined) {
         const durl = imageFileToDataURL(path);

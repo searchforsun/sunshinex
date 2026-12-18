@@ -4,9 +4,9 @@ import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { SessionRuntime } from './session';
-import { MAX_PREVIEW_BYTES, insideTrustedRoots, realPathOf, readFileBounded, BINARY_PROBE_BYTES } from './daemon-static';
+import { MAX_PREVIEW_BYTES, realPathOf, readFileBounded, BINARY_PROBE_BYTES } from './daemon-static';
 import { urlOf } from './daemon-wire';
-import { projectsRoot, resolveDataDir } from '../config/data-dir';
+import { resolveDataDir } from '../config/data-dir';
 import { imageMimeOf, READ_IMAGE_MAX_BYTES } from '../images';
 import { remoteChannelReadyOf, remoteJoin, shellSafeArg, shq } from './remote-route';
 import { isRemoteRoot, remoteRootPathStrict } from '../config/root-scheme';
@@ -22,7 +22,7 @@ import type { RemoteChannel } from '../types';
 
 export interface FileHandlerIo {
   send(res: http.ServerResponse, status: number, body: object): void;
-  sessionFor(res: http.ServerResponse, id: string | undefined): SessionRuntime | undefined;
+  sessionFor(res: http.ServerResponse, id: string): SessionRuntime | undefined;
 }
 
 /** tree 忽略名集（G8b T4 /tree 端点）：VCS 内脏/依赖安装物/构建产物——GUI 树的纯噪音，恒不枚举 */
@@ -36,8 +36,8 @@ const TREE_MAX_ENTRIES = 500;
 const SEARCH_MAX_RESULTS = 100;
 
 /** ?query= 搜索命中行：path=相对基目录的 / 分隔全路径（gitMap 查表/文件行 openTab/面包屑渲染
- *  直用），name=末段名（图标/展示），kind 同单层口径；ignored=git 忽略项（2026-10-24 用户裁定
- *  「搜索优先显示非 git 忽略的文件和文件夹」——非忽略组先行,忽略组殿后并由 GUI 暗淡渲染） */
+ *  直用），name=末段名（图标/展示），kind 同单层口径；ignored=git 忽略项（搜索优先显示
+ *  非 git 忽略的文件和文件夹——非忽略组先行,忽略组殿后并由 GUI 暗淡渲染） */
 export interface TreeSearchHit {
   path: string;
   name: string;
@@ -45,14 +45,14 @@ export interface TreeSearchHit {
   ignored?: boolean;
 }
 
-/** 项目路径索引（2026-10-24 用户裁定「为项目建立索引」）：按基目录缓存全树清单，TTL 内复用
+/** 项目路径索引（按基目录缓存全树清单）：按基目录缓存全树清单，TTL 内复用
  *  ——搜索连打零 fs 成本；refresh=1 强制重建（GUI 刷新钮）。全层级=忽略集外一切（树未展开的
  *  深层也可搜），构建上限宽于单层（大仓索引化，单次走栈成本换后续零成本） */
 interface ProjectPathIndex {
   builtAt: number;
   entries: TreeSearchHit[];
   truncated: boolean;
-  /** git 忽略路径集(2026-10-24 用户裁定「搜索优先显示非忽略项」):索引构建期一次批量
+  /** git 忽略路径集(搜索优先显示非忽略项):索引构建期一次批量
    *  `git check-ignore --stdin` 判得;git 缺席/非仓库/调失败 = 空集(全按非忽略,零降级行为) */
   gitIgnored: Set<string>;
 }
@@ -130,7 +130,7 @@ async function gitIgnoredPathsRemoteAsync(ch: RemoteChannel, base: string, paths
   return set;
 }
 
-/** 项目路径索引构建（2026-10-24 用户裁定「搜索优先显示非 git 忽略项」重构）：波次 BFS——每波
+/** 项目路径索引构建（搜索优先显示非 git 忽略项）：波次 BFS——每波
  *  先枚举各目录子项,再对本波新路径批量 `git check-ignore` 一次判定;git 忽略目录只留本行标记
  *  (ignored 集)**不入下波**——.pnpm-store/缓存类内容不再淹没索引(旧实现 50k 上限被忽略内容
  *  烧穿,正常文件反被挤出索引),忽略目录自身仍可搜/可点开浏览。名称忽略集(.git 等)恒跳过。
@@ -360,7 +360,7 @@ async function walkTreeBoundedAsyncCore(baseAbs: string, maxDirs: number, maxEnt
 const pathIndexAsyncCache = new Map<string, ProjectPathIndex>();
 const pathIndexInFlight = new Map<string, Promise<ProjectPathIndex>>();
 
-export interface WalkTreeAsyncOpts {
+interface WalkTreeAsyncOpts {
   maxDirs?: number;
   maxEntries?: number;
   /** true=强制重建（GUI 刷新钮 refresh=1 同语义）：跳过 TTL 缓存 */
@@ -420,7 +420,7 @@ async function searchByIndexAsync(baseAbs: string, query: string, refresh: boole
 }
 
 /** ?query= 搜索过滤面（Task 9 抽取共用：本地/远程同一索引形状,过滤逻辑单点不再两份）。
- *  needle 小写包含;非忽略组先行、忽略组殿后带标(2026-10-24 用户裁定);截断保守口径与并行会话
+ *  needle 小写包含;非忽略组先行、忽略组殿后带标;截断保守口径与并行会话
  *  钉测契约一致(与并行会话钉测契约一致:任一组触顶即报截断——恰满 100 也报 true)。 */
 function filterIndexHits(index: ProjectPathIndex, query: string): { results: TreeSearchHit[]; truncated: boolean } {
   const needle = query.toLowerCase();
@@ -464,6 +464,10 @@ async function remoteChannelOr503(io: FileHandlerIo, res: http.ServerResponse, r
   return ch;
 }
 
+/** GET /session/:id/file?path=（G6 预览面，Files 页消费）：query path 必填（400）→ 会话解析
+ *  （未知 :id 404）→ path.resolve(session.root, path) 归一（相对/绝对均可；单用户本机只读预览，
+ *  不设读面信任根门，写入安全网归 harness）→ readFileBounded（missing 404 / binary 415 / >512KB
+ *  截断 truncated:true）→ 200 {path, content, truncated?}。仅 GET（路由表 method 精确匹配） */
 export async function handleFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const url = urlOf(req);
   const q = url.searchParams.get('path');
@@ -482,50 +486,10 @@ export async function handleFile(io: FileHandlerIo, req: http.IncomingMessage, r
     return;
   }
   const abs = path.resolve(session.root, q);
-  // 判界基准：目标经 realPathOf 归一（存在段 realpath，防符号链接逃逸——read 工具同口径）；
-  // 归一不可得回退字面 abs（fail-closed：字面 isWithin 判定兜底，越界照拒）。
-  // G14.40:本会话数据档(data/memory 等)一并放行——memory 产物是用户可见面,Files 预览可达。
-  // G14.106 修复:resolveDataDir 本身即 .../data(原再拼 'data' 成 \data\data,放行从未生效)
-  const real = realPathOf(abs) ?? abs;
-  const dataRoot = path.resolve(resolveDataDir(session.root));
-  const inData = real === dataRoot || real.startsWith(dataRoot + path.sep);
-  // 2026-10-27 用户裁定:注册工作区根一并放行——任意项目的会话可开任意项目的文件(跨项目标签页,
-  // GUI 目录树/正文文件链接跨项目打开)。注册根=projects 注册表逐 workspace.json 的 root 字段
-  // (与 sessions-list 同源扫描);在册即用户显式打开过的目录,信任级与 trusted roots 同档
-  const inWorkspaceRoots = (target: string): boolean => {
-    let entries: fs.Dirent[] = [];
-    try {
-      entries = fs.readdirSync(projectsRoot(), { withFileTypes: true });
-    } catch {
-      return false;
-    }
-    for (const ent of entries) {
-      if (!ent.isDirectory()) continue;
-      try {
-        const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), ent.name, 'data', 'workspace.json'), 'utf8')) as { root?: unknown };
-        if (typeof raw?.root !== 'string' || raw.root === '') continue;
-        const wroot = path.resolve(raw.root);
-        if (target === wroot || target.startsWith(wroot + path.sep)) return true;
-      } catch {
-        /* 坏档跳过 */
-      }
-    }
-    return false;
-  };
-  if (false && (!inData && !insideTrustedRoots(session!.runtime.harness.safety, real) && !inWorkspaceRoots(real))) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
-    // G14.106 判界拒绝诊断(root/dataDir/real 三点对照——memory 放行失配的定位面)
-    console.error(`[file 403] root=${session!.root} dataRoot=${dataRoot} real=${real}`);
-    io.send(res, 403, { error: 'path outside trusted roots' });
-    return;
-  }
-  // 图片预览分支（2026-10-26 侧栏预览）：图片扩展名 → base64 随 JSON 回（Files 页 dataURL 直显）。
-  // 帽内直读；缺档/目录落下方既有 404/directory 面（readFileBounded 语义不变）；超帽 415 指引裁剪。
-  // 帽走 stat 前检（read 工具图片分支同款理由：readFileSync 对巨型文件先整量分配 Buffer 的 OOM 面），
-  // 读后复验兜 stat→read 竞态窗口
   sendFilePayload(io, res, abs);
 }
 
-/** 文件载荷发送(2026-10-27 抽取共用:handleFile 与 handleAppFile 同尾段)——图片预览分支
+/** 文件载荷发送(handleFile 与 handleAppFile 同尾段共用)——图片预览分支
  *  (扩展名→base64 随 JSON 回,帽走 stat 前检防巨型 Buffer OOM,读后复验兜 stat→read 竞态)
  *  + 文本 readFileBounded(404/directory/binary/截断语义) */
 function sendFilePayload(io: FileHandlerIo, res: http.ServerResponse, abs: string): void {
@@ -627,11 +591,9 @@ async function sendFilePayloadRemote(io: FileHandlerIo, res: http.ServerResponse
 }
 
 
-/** App 级文件读（2026-10-27 欢迎页全局草稿:文件页签不绑会话）:GET /app/file?root=&path=。
- *  信任域=注册工作区根(与 sessions-list/handleFile 的 inWorkspaceRoots 同源扫描)+该 root 的
- *  数据目录(memory 等产物可达);无会话寻址,root 缺省按字面解析。
- *  Task 9（spec §8）：远程注册根 → sendFilePayloadRemote 通道读面(与 /file 同规则同尾段);
- *  scope=data 已先行分流恒本地数据目录,不受路由影响。 */
+/** App 级文件读（欢迎页全局草稿:文件页签不绑会话）:GET /app/file?root=&path=。
+ *  无会话寻址，root 缺省按 cwd 解析（单用户本机只读预览，不设读面信任根门，写安全网归 harness）；
+ *  远程注册根 → sendFilePayloadRemote 通道读面；scope=data 先行分流恒本地数据目录。 */
 export async function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = urlOf(req);
   const q = url.searchParams.get('path');
@@ -640,14 +602,13 @@ export async function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage
     return;
   }
   const rootParam = url.searchParams.get('root') ?? '';
-  // scope=data(2026-11-01 内置浏览器档):path 按**数据目录**解析——builtin-cdp.json 等桥产物
+  // scope=data(内置浏览器档):path 按**数据目录**解析——builtin-cdp.json 等桥产物
   // 落在 <dataDir>/plugins/...,工作区相对解析永远够不着
   if (url.searchParams.get('scope') === 'data' && rootParam !== '') {
     sendFilePayload(io, res, path.join(resolveDataDir(rootParam), q));
     return;
   }
-  // 路由判定单点(Task 9):远程 root → 通道读面(sendFilePayloadRemote 内部全捕获不拒);判定先行
-  // 于本地信任域扫描(远端路径本地 fs 摸不到,扫描无意义)。远程形态等按需重连落成(不落本地降级)
+  // 路由判定单点(Task 9):远程 root → 通道读面(sendFilePayloadRemote 内部全捕获不拒)。远程形态等按需重连落成(不落本地降级)
   if (rootParam !== '' && isRemoteRoot(rootParam)) {
     const remoteCh = await remoteChannelOr503(io, res, rootParam);
     if (remoteCh === undefined) return;
@@ -656,43 +617,17 @@ export async function handleAppFile(io: FileHandlerIo, req: http.IncomingMessage
   }
   const base = rootParam !== '' ? rootParam : process.cwd();
   const abs = path.resolve(base, q);
-  const real = realPathOf(abs) ?? abs;
-  const dataRoot = rootParam !== '' ? path.resolve(resolveDataDir(rootParam)) : '';
-  const inData = dataRoot !== '' && (real === dataRoot || real.startsWith(dataRoot + path.sep));
-  let inWorkspaceRoots = false;
-  try {
-    for (const ent of fs.readdirSync(projectsRoot(), { withFileTypes: true })) {
-      if (!ent.isDirectory()) continue;
-      try {
-        const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), ent.name, 'data', 'workspace.json'), 'utf8')) as { root?: unknown };
-        if (typeof raw?.root !== 'string' || raw.root === '') continue;
-        const wroot = path.resolve(raw.root);
-        if (real === wroot || real.startsWith(wroot + path.sep)) {
-          inWorkspaceRoots = true;
-          break;
-        }
-      } catch {
-        /* 坏档跳过 */
-      }
-    }
-  } catch {
-    /* 注册表缺席:仅数据目录域 */
-  }
-  if (false && (!inData && !inWorkspaceRoots)) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
-    io.send(res, 403, { error: 'path outside trusted roots' });
-    return;
-  }
   sendFilePayload(io, res, abs);
 }
 
-/** GET /session/:id/plans(2026-11-04 计划页签数据面):扫数据目录 sessions/*.plan.md——每会话一份
+/** GET /session/:id/plans(计划页签数据面):扫数据目录 sessions/*.plan.md——每会话一份
  *  计划书(修订覆盖写,mtime=末次生成时刻),行={name(文件首行非空行=计划名,剥 H1 前缀),path(绝对,
  *  /session/:id/file 直开),mtime};mtime 降序(最近生成在前)。无数据目录/坏档静默跳过(清单面,
  *  读取失败即少一行,不以错示人) */
 export function handlePlans(io: FileHandlerIo, _req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
-  const dir = path.join(session.dataDir, 'sessions'); // 域绑定寻址（2026-11-15 终审 Fix 3）：读面随域外窥——写面 writePlanDoc 已随域,读/写不对称=sunx 计划页签恒空;standard=resolveDataDir 既有推导字节不变
+  const dir = path.join(session.dataDir, 'sessions'); // 域绑定寻址：读面随域外窥——写面 writePlanDoc 已随域,读/写不对称=sunx 计划页签恒空;standard=resolveDataDir 既有推导字节不变
   let files: fs.Dirent[] = [];
   try {
     files = fs.readdirSync(dir, { withFileTypes: true });
@@ -724,18 +659,33 @@ export function handlePlans(io: FileHandlerIo, _req: http.IncomingMessage, res: 
   io.send(res, 200, { plans });
 }
 
+/** GET /session/:id/diff?callId=（G7 收口交接，Chat write/edit 展开/Files 消费）：快照族（write/edit）
+ *  调用的冻结前像 ↔ 冻结后像双内容（只读快照不做旧会话兼容——写族落盘时
+ *  capture 已捕 pre-image、captureAfter 已把新内容落库挂 afterHash，查询面只读 blob 不读现盘：
+ *  同文件多刀写各自 before→after 互不漂移；无 afterHash 条目=无快照 404 不回退）。查询面现场核
+ *  结论——daemon 会话的影子快照 drain 仅在 dispose/reset（清单随 seal 落 journal），会话存续期内
+ *  sink 内存清单常驻：**run 中与 run 后均查内存实时可得**（blob 落盘 <dataDir>/sessions/_blobs/
+ *  <sha256> 即时可见）。callId → 调用对位：帧缓冲（512 环）内按序扫 tool-call 帧——首枚命中
+ *  callId 的帧即目标（text=注册名须在快照族 write/edit，payload.input.path 解析绝对路径）；
+ *  同路径此前快照族调用的位次=该次 pre-image 在 sink 清单的序（nthFor 按调用序对位，同路径
+ *  多次写各自取写前态）。响应 200 {path, oldContent?, newContent, truncated?}：oldContent=sink
+ *  pre-image blob（512KB 截断；新建写无 blob 缺场）；newContent=afterHash 后像 blob（utf8 截断
+ *  同水位）；truncated=任一侧截断。404 面：未知会话 / callId 无帧（含缓冲环已裁）/ 非快照族 /
+ *  无快照（root 外写不入清单 / 无 afterHash）/ 后像 blob 缺场 → {error:'no snapshot'}；400：
+ *  缺 callId。帧环裁剪的退化：目标帧若已被环裁（>512 事件）即 404——GUI 退单列现内容
+ *  （write 回执 input.content / edit 回执 old→new 串），记档报告 */
 export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
   const url = urlOf(req);
   const callId = url.searchParams.get('callId');
   const relParam = url.searchParams.get('path');
-  // callId 缺场放行 path-only(2026-11-11):轮尾条旧装配回退/死参数页签兜底走 journal 末次前像
+  // callId 缺场放行 path-only:轮尾条旧装配回退/死参数页签兜底走 journal 末次前像
   if ((callId === null || callId.length === 0) && (relParam === null || relParam.length === 0)) {
     io.send(res, 400, { error: 'callId or path query param required' });
     return;
   }
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
-  // 每刀独立快照直取（2026-11-11 用户裁定「每次修改快照不相互影响,只是当时的快照」）：callId
+  // 每刀独立快照直取（每刀快照互不影响,只是当时的快照）：callId
   // 回标面先查——命中即本次调用自己的冻结前后像（内存清单→journal snapshots 行）,重启/多轮/
   // 失败重试均不漂移；未回标的旧条目（升级前捕获）才落下方位次寻址兜底
   const hasCallId = callId !== null && callId !== '';
@@ -801,12 +751,6 @@ export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: ht
     return;
   }
   const target = targetAbs as string; // 到此必已定位(tagged 直取/位次寻址/path 回退三路都落值)
-  // 判界同 /file：pre-image 在场 ⇒ 写时路径在 root 内，此处防符号链接逃逸（现文件读侧）
-  const real = realPathOf(target) ?? target;
-  if (false && (!insideTrustedRoots(session!.runtime.harness.safety, real))) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
-    io.send(res, 403, { error: 'path outside trusted roots' });
-    return;
-  }
   // oldContent：pre-image blob（新建写 entry.deleted 缺场；读侧 512KB 截断）
   let oldContent: string | undefined;
   let truncated = false;
@@ -817,7 +761,7 @@ export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: ht
       oldContent = blob.subarray(0, MAX_PREVIEW_BYTES).toString('utf8');
     }
   }
-  // newContent：每次改动的冻结后像 blob（2026-11-11 用户裁定「不兼容旧会话，就是读快照」）——
+  // newContent：每次改动的冻结后像 blob（只读快照不做旧会话兼容）——
   // 写族落盘时 captureAfter 已把新内容落库（entry.afterHash），查询只读快照不读现盘：同文件
   // 多刀写各自前后像互不漂移；无 afterHash 条目（非本会话写入的快照/回退清单）=无快照 404。
   // blob 为写族落盘的 utf8 文本（写/edit 工具只写文本），截断口径与前像同水位
@@ -839,6 +783,12 @@ export function handleDiff(io: FileHandlerIo, req: http.IncomingMessage, res: ht
   });
 }
 
+/** GET /session/:id/tree?path=<rel>（G8b T4 目录树面，Files 页消费）：path 缺省 ''=会话 root →
+ *  statSync 跟随后实态（不存在 404 / 非目录 400）→ readdirSync withFileTypes 单层列举：IGNORED
+ *  名不枚举；symlink/junction 条目按跟随实态分型（dirent 对链接按链接本体分类——指向目录的
+ *  链接 isDirectory()=false，win32 junction 同理，须 statSync 校正；断链/竞态消失的条目跳过）；
+ *  排序=目录段先于文件段、同段 name 码点序；超 TREE_MAX_ENTRIES 截断+truncated:true →
+ *  200 {entries:[{name,kind:'dir'|'file'}],truncated?} */
 export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const url = urlOf(req);
   const query = (url.searchParams.get('query') ?? '').trim(); // 非空 = 递归搜索面（全层级）
@@ -853,13 +803,6 @@ export async function handleTree(io: FileHandlerIo, req: http.IncomingMessage, r
     return;
   }
   const abs = path.resolve(session.root, rel);
-  // 判界基准同 /file：目标经 realPathOf 归一（存在段 realpath 防符号链接逃逸）；归一不可得回退
-  // 字面 abs（fail-closed：字面 isWithin 判定兜底，越界照拒）
-  const real = realPathOf(abs) ?? abs;
-  if (false && (!insideTrustedRoots(session!.runtime.harness.safety, real))) { /* 2026-10-29 用户裁定「任何目录都能打开,只是访问而已」:读取面信任域门退役——本地单用户、全端点只读;写入安全网(harness 写路径判定)不受影响 */
-    io.send(res, 403, { error: 'path outside trusted roots' });
-    return;
-  }
   await sendLocalTreeEntries(io, res, abs, query, url.searchParams.get('refresh') === '1', false, false);
 }
 
@@ -927,7 +870,7 @@ async function sendLocalTreeEntries(io: FileHandlerIo, res: http.ServerResponse,
   io.send(res, 200, { entries, ...(truncated ? { truncated: true } : {}) });
 }
 
-/** App 级 root 寻址树面（2026-12-09 用户裁定「侧栏本地和远程的目录都能打开」）：不绑会话——
+/** App 级 root 寻址树面（侧栏本地和远程的目录都能打开）：不绑会话——
  *  root 查询参数寻址：ssh:// root=远端机全域（handleTreeRemote 通道面原样复用）；本地形态
  *  base=root 显式路径或缺省 os.homedir()（/dirpicker 同款浏览缺省）。本地分支行携带 abs 绝对
  *  路径（sendLocalTreeEntries withAbs）——GUI「此电脑」树开签免二次拼接歧义。单层语义/忽略集/

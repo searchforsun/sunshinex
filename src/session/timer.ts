@@ -1,4 +1,4 @@
-// sunx 定时调度原语（2026-11-15 P2 Task 3）：会话级定时器——与 WakeController 同居 session 层的
+// sunx 定时调度原语：会话级定时器——与 WakeController 同居 session 层的
 // 纯件控制器，零 IO（timer 除外），宿主（serve/session.ts）经 opts 注入 busy/fire 两接缝与
 // setTimeout/clearTimeout/now 钟面三缝（测试假钟）。
 // 语义裁定（brief §Controller rulings）：

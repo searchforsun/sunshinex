@@ -21,7 +21,7 @@ export function QueuePanel({
   /** 编辑/插入在途输入行（undefined=列表态）；draftSeq=编辑目标条 seq，undefined=插入新条 */
   draft?: string;
   draftSeq?: number;
-  /** 队列暂停态（2026-10-19「中断不丢弃队列」配套）：暂停中不自动发送,面板标示 + R 恢复 */
+  /** 队列暂停态（「中断不丢弃队列」配套）：暂停中不自动发送,面板标示 + R 恢复 */
   paused?: boolean;
 }): JSX.Element {
   const page = Math.floor(cursor / QUEUE_PAGE_ROWS);

@@ -1,6 +1,6 @@
 import { Clock3, Folder, History, MessageSquare, MoreHorizontal, Pencil, Play, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
-import { pathBasename } from '../ui-util';
+import { isDefaultWorkspacePath, pathBasename } from '../ui-util';
 import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
 import { whenOf, whenSummary } from './cycle';
@@ -9,7 +9,7 @@ import type { ScheduleJobView, ScheduleTargetKind } from '../connection';
 /**
  * 列表卡(scheduled-tasks Task 10,spec §9.4):恒四行——首行开关+名称+⋯ 菜单、
  * 内容两行截断、目标行(项目/SUNX/通道+目标名)、倒计时行(停用=已暂停/ended=已结束)。
- * 2026-11-21 用户裁定:倒计时行左侧补调度周期说明(如「每天 00:45 ·」),右端补已运行次数;
+ * 倒计时行左侧补调度周期说明(如「每天 00:45 ·」),右端补已运行次数;
  * 卡面字号随 --sx-font(≥14px)。卡体点击进执行记录;开关/⋯/菜单项各自 stopPropagation。
  */
 interface ScheduleCardProps {
@@ -43,7 +43,7 @@ function countdown(ms: number): string {
   return t(`${Math.floor(h / 24)}d ${h % 24}h`, `${Math.floor(h / 24)} 天 ${h % 24} 小时后`);
 }
 
-/** 目标类型/显示名（2026-11-21 用户裁定「外侧卡片展示三种类型」）：旧任务 target 缺席=项目 */
+/** 目标类型/显示名（「外侧卡片展示三种类型」）：旧任务 target 缺席=项目 */
 function targetOf(job: ScheduleJobView): { kind: ScheduleTargetKind; label: string } {
   const kind: ScheduleTargetKind = job.target === 'sunx' || job.target === 'channel' ? job.target : 'project';
   if (kind === 'sunx') {
@@ -54,13 +54,13 @@ function targetOf(job: ScheduleJobView): { kind: ScheduleTargetKind; label: stri
     return { kind, label: job.targetLabel ?? (fallback !== '' ? fallback : t('Channel', '通道')) };
   }
   const base = job.root === 'default' ? '' : pathBasename(job.root);
-  const label = job.targetLabel ?? (base === '' || base === 'default' || base.startsWith('sunshinex-default') ? t('Default workspace', '默认工作区') : base);
+  const label = job.targetLabel ?? (base === '' || isDefaultWorkspacePath(job.root) ? t('Default workspace', '默认工作区') : base);
   return { kind, label };
 }
 
 export function ScheduleCard(props: ScheduleCardProps): JSX.Element {
   const { job, now, busy, menuOpen, confirmDelete, focus } = props;
-  // 周期说明（2026-11-21 用户裁定「左下角最前面补充调度的周期」）：由 recurrence 反推四档口径
+  // 周期说明（「左下角最前面补充调度的周期」）：由 recurrence 反推四档口径
   const summary = whenSummary(whenOf({ recurrence: job.recurrence, startAt: job.startAt }));
   const target = targetOf(job);
   return (
@@ -123,7 +123,7 @@ export function ScheduleCard(props: ScheduleCardProps): JSX.Element {
           </div>
         )}
       </div>
-      {/* 目标行（2026-11-21 用户裁定）：图标 = 类型（项目文件夹/Sunx 冠标/通道平台图标如飞书）+ 目标名。
+      {/* 目标行：图标 = 类型（项目文件夹/Sunx 冠标/通道平台图标如飞书）+ 目标名。
           独立一行，无边框无底色（用户裁定「不要 hover 背景」），与时钟图标同 x/同大小。 */}
       <div className="sx-schedule-target-row">
         <span

@@ -14,7 +14,7 @@ import { AgentTeamRegistry, MemoryAgentTeamStore } from './team-registry';
 import type { TeamRegistry } from './teammate';
 import type { BoardTask } from './model';
 import { applyBoardEvent, emptyBoard, TaskBoardState } from './model';
-import { boardEventFrom } from '../tui/session';
+import { boardEventFrom } from './translate';
 import { SessionEvent } from '../types';
 import type { TaskRegistry } from '../harness/tasks';
 

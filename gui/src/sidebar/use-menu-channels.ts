@@ -19,19 +19,19 @@ interface MenuChannelsConn {
 /** 侧栏「通道」组行形(channels Task 13,spec §9.1):SessionRow 携 root 直寻址行,再富化三列
  *  ——platform=平台图标反查结果(配置读面失败/通道标缺席=undefined,行退中性图标);
  *  channelLabel=聊天标识(通道配置 id 优先,域目录 basename 兜底);channelName=应用名称
- *  (2026-11-22 用户裁定「一个应用通道相当于一个项目」:组头展示名=配置 name 优先回退 id) */
+ *  (「一个应用通道相当于一个项目」:组头展示名=配置 name 优先回退 id) */
 export interface ChannelSessionRow extends SessionRow {
   root: string;
-  /** 会话真根（banner meta.root，2026-12-10 daemon 行透出）：逻辑 cwd=项目路径/远程 ssh:// URI/
+  /** 会话真根（banner meta.root，daemon 行透出）：逻辑 cwd=项目路径/远程 ssh:// URI/
    *  'auto' 形态的域 workspace——悬浮卡工作区行/远程设备行显形源；缺席=回退通道配置 root */
   workRoot?: string;
   channelLabel: string;
   channelName?: string;
   platform?: ChannelConfigMsg['platform'];
-  /** 聊天名称(2026-11-24 用户裁定「hover 显示聊天名称,单聊=聊天人名称,群聊=群聊名称」):
+  /** 聊天名称(「hover 显示聊天名称,单聊=聊天人名称,群聊=群聊名称」):
    *  daemon 行透出(meta 出生档/绑定反查双兜底);悬浮卡聊天行显示面,缺席回落 chatId 旧行 */
   chatTitle?: string;
-  /** daemon 权威运行态(2026-11-25 用户裁定「后台任务执行中,不是主 agent 执行,不应该显示运行中
+  /** daemon 权威运行态(「后台任务执行中,不是主 agent 执行,不应该显示运行中
    *  图标」):/channels/sessions 行透出——非当前打开的通道行按此显运行态,liveSessionId 在场
    *  不再等价运行中(活着的空闲会话曾被恒显转圈) */
   status?: 'idle' | 'running';
@@ -45,7 +45,7 @@ export interface ChannelSessionRow extends SessionRow {
  * 域容器全域枚举单点(独立容器专属枚举面,宿主 /sessions 不扫通道域)。行携出生 root(域目录)
  * 直寻址;平台图标信息从 SessionRow.channel 反查 settingsChannels() 取得(配置读面失败静默
  * 降级=platform undefined,行面退中性图标,侧栏计数面非权威数据)。拉取失败按空清单降级;
- * 刷新驱动(2026-11-22 用户实测「发了消息侧栏没有通道组」根修):通道会话由 IM 侧外来创建,
+ * 刷新驱动(「发了消息侧栏没有通道组」根修):通道会话由 IM 侧外来创建,
  * 宿主 rows 引用(listShallowEqual 保引用)与 reloadNonce 都不动它——除宿主 nonce 外内置 30s
  * tick 自驱重拉,组新会话落盘后至迟半分钟现身(与既有侧栏刷新节奏同拍)。浅等守卫内容未变保
  * 旧引用。空列=空容器合法空态(组整块不渲染,组内自守卫)。
@@ -56,7 +56,7 @@ export function useMenuChannels(conn: MenuChannelsConn, rows: WorkspaceRow[] | n
   const [channelRows, setChannelRows] = useState<ChannelSessionRow[] | null>(
     () => swrGet<ChannelSessionRow[]>(conn, 'menu:channelRows') ?? null,
   );
-  /** 通道配置清单（2026-11-25 用户裁定「sunx 类型通道怎么不显示了」根修:组存在性改配置驱动
+  /** 通道配置清单（「sunx 类型通道怎么不显示了」根修:组存在性改配置驱动
    *  ——同一次 settingsChannels 拉取顺带回传,通道组播种消费） */
   const [cfgs, setCfgs] = useState<ChannelConfigMsg[]>(
     () => swrGet<ChannelConfigMsg[]>(conn, 'menu:channelCfgs') ?? [],
@@ -88,7 +88,7 @@ export function useMenuChannels(conn: MenuChannelsConn, rows: WorkspaceRow[] | n
             platform: x.channel !== undefined ? byId.get(x.channel)?.platform : undefined,
             channelName: x.channel !== undefined ? byId.get(x.channel)?.name : undefined,
             channelLabel: x.channel !== undefined && x.channel !== '' ? x.channel : pathBasename(x.root ?? ''),
-            // 聊天名称(2026-11-24 用户裁定「hover 显示聊天名称」):daemon 行透出(SessionRow 未
+            // 聊天名称(「hover 显示聊天名称」):daemon 行透出(SessionRow 未
             // 收该键——通道行富化列,随 JSON 直达;cast 窄化取值)
             chatTitle: (x as SessionRow & { chatTitle?: string }).chatTitle,
           }));

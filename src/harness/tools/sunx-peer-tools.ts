@@ -1,4 +1,4 @@
-// 跨 Sunx 对等消息两件套（2026-11-26 用户裁定：「两个工具实现 sunx 之间的聊天」——发现其他 sunx 信息
+// 跨 Sunx 对等消息两件套（两个工具实现 sunx 之间的聊天——发现其他 sunx 信息
 // + 发给指定 sunx；「只投活实例」「发送类似用户气泡直接进入排队」「list 内容是什么就是什么，不强转
 // 英文」「前缀加上 fromSunx 并提示用 send_sunx_messages 回答 sunx」「也要暴露品行」）。
 // 本模块=工具壳（参数/描述/校验/回执文案恒英文单语，进模型面）；枚举与投递全走宿主接缝
@@ -16,7 +16,7 @@ export interface SunxPeerInfo {
   /** 在飞轮状态（在座且非 idle） */
   running: boolean;
   /** 是否在座（daemon 会话表有运行时）。false=实例存在但未打开——投递会自动打开（与点侧栏行同链）；
-   *  GUI 分组可见面=未归档存在实例面，枚举与此同口径（2026-11-26 用户问询「gui侧肯定都是活的」） */
+   *  GUI 分组可见面=未归档存在实例面，枚举与此同口径（GUI 侧均为活实例） */
   live: boolean;
   /** 有待裁决挂起（ask/approval/plan-approval 非空） */
   awaiting: boolean;
@@ -26,7 +26,7 @@ export interface SunxPeerInfo {
   steps?: number;
   /** 品行/品性原文（meta.charterText 原样；缺席=未设品性层） */
   charter?: string;
-  /** 行类型（2026-11-26 群组规格）：'group'=群目标（send 到该 id 即回群主）；缺席/'sunx'=实例 */
+  /** 行类型（群组规格）：'group'=群目标（send 到该 id 即回群主）；缺席/'sunx'=实例 */
   kind?: SunxPeerKind;
   /** 群目标行的未归档成员数（含 caller 自己） */
   memberCount?: number;

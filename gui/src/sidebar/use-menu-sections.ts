@@ -31,7 +31,7 @@ export function useMenuRecentsDisplay(recents: Array<{ id: string }> | null): {
 }
 
 /**
- * 归档会话区簇(ProjectMenu 外提,D62 批J;2026-10-21 用户裁定:归档视图在左侧菜单栏,非右侧
+ * 归档会话区簇(ProjectMenu 外提,D62 批J;归档视图在左侧菜单栏,非右侧
  * 主对话页):开合态+跨工作区聚合行(GET /sessions/archived,浅等守卫保引用)+装载器+三入口
  * (带重拉开层/纯开层/退层)。
  */
@@ -67,12 +67,12 @@ export function useMenuArchive(conn: MenuArchiveConn): {
 }
 
 /**
- * 置顶会话簇(ProjectMenu 外提,D62 批J;2026-10-21 用户裁定,GUI 专属):钉存 userConfigDir/gui/
+ * 置顶会话簇(ProjectMenu 外提,D62 批J;GUI 专属):钉存 userConfigDir/gui/
  * pins.json(GET/PUT /app/pins,桌面壳与浏览器同 daemon 同享;TUI 无此概念不进共享会话档)。
  * pinSessionRow=会话行置顶钮消费面:行快照 → 钉条目入列(Projects/Recents 两组行共用)——
  * D49④ seen 对齐:置顶即压已读戳到钉档同一时刻,与顶栏置顶同一不变量(钉组按钉档 updatedAt
  * 判未读,侧栏路径漏压=「钉组恒亮蓝点」实测病的同源分叉);已读则 no-op(markSeen 自守恒)。
- * pins/persistPins 自 App 单源下传(2026-11-07 置顶卡顿根修:顶栏/侧栏共享乐观态,点击零往返)。
+ * pins/persistPins 自 App 单源下传(置顶卡顿根修:顶栏/侧栏共享乐观态,点击零往返)。
  */
 export function useMenuPins(pins: PinEntry[], persistPins: (next: PinEntry[]) => void, markSeen: (id: string, updatedAt: number) => void): {
   pinSessionRow: (row: { id: string; root: string; title?: string; updatedAt: number; kind?: string }) => void;

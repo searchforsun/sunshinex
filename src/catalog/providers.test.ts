@@ -92,6 +92,16 @@ test('parseProvidersSpec tier 解析：对象形态合法档位进 ModelChoice.t
   assert.equal(r.choices.length, 5, '坏档位不连坐，五个模型全保留（字符串简写已退役不入列）');
 });
 
+test('parseProvidersSpec displayName 透出 choices（模型切换菜单/输入框 pill 显示名,缺省回退 model）', () => {
+  const r = parseProvidersSpec([
+    { name: 'p', baseUrl: 'https://p/v1', models: [{ model: 'm1', displayName: 'GLM-5.3-FLASH' }, { model: 'm2' }] },
+  ], 'test.json');
+  const byId = new Map(r.choices.map((c) => [c.id, c]));
+  assert.equal(byId.get('p/m1')!.displayName, 'GLM-5.3-FLASH', '配置显示名随 choices 透出');
+  assert.equal(byId.get('p/m2')!.displayName, undefined, '未配置显示名=undefined（调用方回退 model）');
+  assert.equal(byId.get('p/m1')!.model, 'm1', '模型标识保持原值（请求参数不受显示名影响）');
+});
+
 test('listProviders apiKeyPresent：条目 apiKey 在场 true、缺席 false（2026-11-22 内联裁定,env 槽退役）', () => {
   withHome((_fakeHome, proj) => {
     writeJson(path.join(proj, '.sunshinex', 'settings.json'), {

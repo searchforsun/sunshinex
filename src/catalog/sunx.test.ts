@@ -45,8 +45,9 @@ test('listSunxTemplates: 两级列出（层序 global→project，各层内 id �
         ['steward', 'global', false],
         ['reviewer', 'project', false],
         ['shared', 'project', false],
+        ['interview', 'builtin', false], // 批三 builtin 链底（无同 id 用户档=生效）
       ],
-      '层序=装载序 global→project（各层内 id 字典序）；同 id 全局行 shadowed:true、项目行生效',
+      '层序=装载序 global→project→builtin 链底（各层内 id 字典序）；同 id 全局行 shadowed:true、项目行生效',
     );
   });
 });
@@ -74,7 +75,7 @@ test('listSunxTemplates: 坏档宽容——畸形档进 warnings 跳过不抛死
     writeTpl(globalBase, 'no-fm', '没有 frontmatter 的纯文本\n'); // 缺 frontmatter 块
     writeTpl(globalBase, 'no-name', '---\ndescription: 缺 name\n---\n章程'); // 块在但缺 name
     const listing = listSunxTemplates(root);
-    assert.deepEqual(listing.entries.map((e) => e.id), ['ok'], '坏档不入列、好档照列');
+    assert.deepEqual(listing.entries.map((e) => e.id), ['ok', 'interview'], '坏档不入列、好档照列；builtin 链底恒在');
     assert.equal(listing.warnings.length, 2, '两坏档各一行 warning');
     assert.ok(listing.warnings.every((w) => w.includes('sunx.md')), 'warning 指名坏档路径');
     assert.ok(listing.warnings.every((w) => !w.includes('agent.md')), 'warning 文案以实际文件名落地（agent.md 语料不透传——终审修复波 Fix 4）');
@@ -86,13 +87,16 @@ test('listSunxTemplates: 坏档宽容——畸形档进 warnings 跳过不抛死
 
 test('listSunxTemplates: 目录缺/空 = 空注册零 warnings；非目录条目与缺 sunx.md 的目录跳过', () => {
   withFixture((root) => {
-    assert.deepEqual(listSunxTemplates(root), { entries: [], warnings: [] }, '两级目录全缺=空清单零告警');
+    const empty = listSunxTemplates(root);
+    assert.deepEqual(empty.warnings, [], '两级目录全缺=零告警');
+    assert.deepEqual(empty.entries.map((e) => [e.id, e.source, e.shadowed]), [['interview', 'builtin', false]], '用户档全缺时 builtin 链底独列');
     const globalBase = sunxDir('global', root);
     fs.mkdirSync(globalBase, { recursive: true });
     fs.writeFileSync(path.join(globalBase, 'loose-file.txt'), '散文件不入列', 'utf8'); // 非目录条目
     fs.mkdirSync(path.join(globalBase, 'empty-dir'), { recursive: true }); // 目录但缺 sunx.md
     const listing = listSunxTemplates(root);
-    assert.deepEqual(listing, { entries: [], warnings: [] }, '几何不合（非目录/缺 sunx.md）静默跳过，非坏档零告警');
+    assert.deepEqual(listing.warnings, [], '几何不合（非目录/缺 sunx.md）静默跳过，非坏档零告警');
+    assert.deepEqual(listing.entries.map((e) => e.id), ['interview'], '几何跳过不伤 builtin 链底');
   });
 });
 
@@ -103,8 +107,8 @@ test('listSunxTemplates: root:null 项目级整体跳过（只列全局，沿 li
     const listing = listSunxTemplates(null);
     assert.deepEqual(
       listing.entries.map((e) => [e.id, e.source]),
-      [['g-tpl', 'global']],
-      'root:null 只列全局（项目级整体跳过）',
+      [['g-tpl', 'global'], ['interview', 'builtin']],
+      'root:null 只列全局（项目级整体跳过）+builtin 链底',
     );
     assert.deepEqual(listing.warnings, []);
   });
@@ -128,8 +132,30 @@ test('sunxDir: 落位单点——project=<root>/.sunshinex/sunx、global=域容�
     writeTpl(path.join(root, 'explicit'), 'x', '---\nname: X\n---\n章程');
     assert.deepEqual(
       listSunxTemplates(root, path.join(root, 'explicit')).entries.map((e) => e.id),
-      ['x'],
-      'globalDir 显式传参重定向读面（不触 HOME 派生位）',
+      ['x', 'interview'],
+      'globalDir 显式传参重定向读面（不触 HOME 派生位）+builtin 链底',
     );
+  });
+});
+
+test('批三 builtin 模板: interview 反向采访建席——charter 全文/同 id 用户档遮蔽/链底恒末位', () => {
+  withFixture((root) => {
+    const projectBase = sunxDir('project', root);
+    // 用户同 id 档（项目级）遮蔽 builtin 行（shadowed:true 保留在列,视图口径）
+    writeTpl(projectBase, 'interview', '---\nname: My Interview\n---\n我的采访章程');
+    const listing = listSunxTemplates(root);
+    const b = listing.entries.find((e) => e.id === 'interview' && e.source === 'builtin');
+    assert.ok(b !== undefined, 'builtin 行保留在列');
+    assert.equal(b.shadowed, true, '被用户同 id 档遮蔽');
+    assert.equal(listing.entries.find((e) => e.id === 'interview' && e.source === 'project')?.charter, '我的采访章程', '用户档生效行不受影响');
+    // 无同 id 用户档:builtin 行生效,charter 全文含四步锚
+    const bare = listSunxTemplates(path.join(root, 'other-proj'));
+    const bi = bare.entries.find((e) => e.id === 'interview' && e.source === 'builtin');
+    assert.ok(bi !== undefined && bi.shadowed === false, '无用户档时 builtin 生效');
+    assert.ok(bi.charter.includes('ONE question per turn'), 'charter 锚:一次一问');
+    assert.ok(bi.charter.includes('first scheduled task'), 'charter 锚:首条 schedule 建议');
+    // 链底恒末位（用户行之后）
+    const ids = bare.entries.map((e) => e.id);
+    assert.equal(ids[ids.length - 1], 'interview', 'builtin 恒链底末位');
   });
 });

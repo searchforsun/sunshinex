@@ -8,7 +8,7 @@ import { isRemoteRoot } from '../config/root-scheme';
 
 /** pty 面 HTTP 处理器（D31 批3 拆分自 daemon.ts 类）：alloc（会话内分配伪终端，ptyId 铸造经 io
  *  回调注入——daemon 持单调 seq）/kill。WS 帧中继不在此（attachWs 升级路径留 daemon 传输域）。
- *  Task 10（spec 2026-11-24 远程工作区 SSH §4/§8）：spawn 改 await PtyManager.spawn（远程分支
+ *  spawn 改 await PtyManager.spawn（远程分支
  *  openPty 异步面），工厂缺席/未连接/openPty 失败的 throw 统一 catch 转 400 中文透出；App 级
  *  终端（handleAppPtyAlloc）v1 仅本地——远程 root 400「App 级终端暂不支持远程目录」（远程 root
  *  的终端入口在会话维终端页签）。
@@ -17,12 +17,12 @@ import { isRemoteRoot } from '../config/root-scheme';
 export interface PtyHandlerIo {
   send(res: http.ServerResponse, status: number, body: object): void;
   readJson(req: http.IncomingMessage, cap?: number): Promise<{ ok: true; body: unknown } | { ok: false; status: number; error: string }>;
-  sessionFor(res: http.ServerResponse, id: string | undefined): SessionRuntime | undefined;
+  sessionFor(res: http.ServerResponse, id: string): SessionRuntime | undefined;
   ptyManager: PtyManager;
   nextPtyId(): string;
 }
 
-/** alloc 公共尾段（D67 收敛，2026-11-07——此前会话/App 两 alloc 校验与 spawn 编排逐行双写，
+/** alloc 公共尾段（D67 收敛——此前会话/App 两 alloc 校验与 spawn 编排逐行双写，
  *  b5a40544 shellArgs 改动被迫双改）：cols/rows 缺省 80/24（非正整数 400）→ prevPtyId 回放回种
  *  （死档环=新 pty 初始环，滚动区跨 daemon 视觉连续）→ spawn（env 整份继承）→ 回种源清档（已
  *  迁入新环）→ 200 {ptyId}。cwd/owner 两面差异经参注入。 */
@@ -32,7 +32,7 @@ async function allocPty(
   res: http.ServerResponse,
   /** 校验后调用(错误优先级保序:400 形状错先于 404 定位错);undefined=响应已回(404 定位错/
    *  Task 10 App 级远程 400),调用方直返。
-   *  2026-11-14 用户实测「欢迎页终端默认打开报错」根修:resolve 改收单次 readJson 的解析体——
+   *  欢迎页终端默认打开曾整面报错的根修:resolve 改收单次 readJson 的解析体——
    *  此前 handleAppPtyAlloc 自读一次(root)+本函数再读一次(cols/rows),请求流只可消费一次,
    *  第二读恒空流 400 'invalid json body',/app/pty 全坏(cols/rows 进 allocPty 起未再被测) */
   resolve: (body: { cols?: unknown; rows?: unknown; prevPtyId?: unknown; root?: unknown } | null) => { cwd: string; owner: string } | undefined,
@@ -52,7 +52,7 @@ async function allocPty(
   const located = resolve(body);
   if (located === undefined) return;
   const ptyId = io.nextPtyId();
-  // 回放回种(2026-11-07 用户裁定「要看连续」):GUI 持有的死档 ptyId(prev)→ 落盘环形缓冲回种为
+  // 回放回种(要看连续):GUI 持有的死档 ptyId(prev)→ 落盘环形缓冲回种为
   // 新 pty 初始环=滚动区跨 daemon 视觉连续(shell 不能跨 daemon 存活,与 VSCode 同边界)
   const prev = typeof body?.prevPtyId === 'string' && body.prevPtyId !== '' ? body.prevPtyId : undefined;
   const seed = prev !== undefined ? loadReplay(prev) : undefined;
@@ -82,7 +82,7 @@ export async function handlePtyAlloc(io: PtyHandlerIo, req: http.IncomingMessage
   return allocPty(io, req, res, () => {
     const session = io.sessionFor(res, id);
     if (session === undefined) return undefined;
-    // owner=journalId(2026-10-31 用户实测切换会话「pty not found for session」根因修):运行时 id
+    // owner=journalId(切会话「pty not found for session」的根因修):运行时 id
     // 每次打开重铸( ephemeral),journalId 才是稳定锚——切会话/收编换壳后终端凭 ptyId 重连不失效
     return { cwd: session.root, owner: session.attachedJournalId ?? session.id };
   });
@@ -102,14 +102,14 @@ export function handlePtyKill(io: PtyHandlerIo, res: http.ServerResponse, id: st
   io.send(res, 200, { ok: true });
 }
 
-/** App 级 pty 分配（2026-10-27 用户裁定:欢迎页全局草稿——终端页签不绑会话）:root 直供 cwd
+/** App 级 pty 分配（欢迎页全局草稿——终端页签不绑会话）:root 直供 cwd
  *  （缺省落临时目录）,owner='@app'（与会话 pty 分域;回收走 handleAppPtyKill）。Task 10:v1
  *  仅本地——远程 root（ssh:// 形态）400「App 级终端暂不支持远程目录」（远程目录的终端入口 =
  *  会话维终端页签,App 级草稿无会话锚也无 dirpicker 的主机语义,不放开） */
 export async function handleAppPtyAlloc(io: PtyHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-  // root 由 allocPty 单次读取的解析体直供(2026-11-14 双读根修,见 allocPty 注)
+  // root 由 allocPty 单次读取的解析体直供(双读根修,见 allocPty 注)
   return allocPty(io, req, res, (body) => {
-    // root 字面 'default'(2026-11-14 欢迎页终端:GUI 上提的欢迎页选中工作区可能是缺省锚字面)——
+    // root 字面 'default'(欢迎页终端:GUI 上提的欢迎页选中工作区可能是缺省锚字面)——
     // 解析为 <tmp>/sunshinex-default(defaultScratchRoot 单点,与 createSession 同规则),不再 cwd='default' 相对目录
     const raw = typeof body?.root === 'string' && body.root !== '' ? body.root : undefined;
     const root = raw === undefined ? os.tmpdir() : raw === DEFAULT_ROOT_LITERAL ? defaultScratchRoot() : raw;
@@ -130,7 +130,7 @@ export function handleAppPtyKill(io: PtyHandlerIo, res: http.ServerResponse, pty
 }
 
 /** 终端 shell(win32 PowerShell,其余 $SHELL ?? bash)。-NoLogo:不打印启动版权横幅——续屏把历史
- *  接在新壳上方,每次重启的横幅会在滚动区层层堆积(2026-11-07 用户实测) */
+ *  接在新壳上方,每次重启的横幅会在滚动区层层堆积 */
 function shellFile(): string {
   return process.platform === 'win32' ? 'powershell.exe' : (process.env.SHELL ?? '/bin/bash');
 }

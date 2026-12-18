@@ -24,6 +24,8 @@ class WsStub {
   onmessage: ((ev: { data: unknown }) => void) | null = null;
   onclose: (() => void) | null = null;
   onerror: (() => void) | null = null;
+  readyState = 0;
+  sent: Array<string | ArrayBuffer> = [];
   closeCalls = 0;
   private closed = false;
   constructor(url: string, protocols?: string | string[]) {
@@ -31,12 +33,16 @@ class WsStub {
     this.protocols = protocols;
     WsStub.instances.push(this);
   }
+  send(data: string | ArrayBuffer): void {
+    this.sent.push(data);
+  }
   close(): void {
     if (this.closed) return;
     this.closed = true;
     this.closeCalls++;
   }
   openNow(): void {
+    this.readyState = 1;
     this.onopen?.();
   }
   recv(sessionId: string, seq: number, e: SessionEvent): void {
@@ -1069,5 +1075,24 @@ describe('D124 GET 网络层瞬断重试(connection fetchGet 单点)', () => {
     last().openNow();
     await expect(conn.workspaces()).rejects.toThrow('-> 500');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('openVoiceStream：CONNECTING 期 start/音频入队，open 后按序补发；下行帧路由到订阅者', () => {
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788/', token: 'tok-1', onEvent: () => {}, onReset: () => {} });
+    last().openNow();
+    const ch = conn.openVoiceStream();
+    const ws = last();
+    expect(ws.url).toBe('ws://127.0.0.1:7788/voice-stream');
+    expect(ws.protocols).toEqual(['bearer.tok-1']);
+    const got: string[] = [];
+    ch.onMessage((t) => got.push(t));
+    ch.send(JSON.stringify({ kind: 'start' }));
+    const audio = new ArrayBuffer(4);
+    ch.sendAudio(audio);
+    expect(ws.sent).toEqual([]);
+    ws.openNow();
+    expect(ws.sent).toEqual(['{"kind":"start"}', audio]);
+    ws.onmessage?.({ data: '{"kind":"ready"}' });
+    expect(got).toEqual(['{"kind":"ready"}']);
   });
 });

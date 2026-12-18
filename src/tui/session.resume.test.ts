@@ -31,6 +31,9 @@ function messageTexts(ctrl: SessionController): string {
   return ctrl.getState().messages.map((m) => m.text).join('\n');
 }
 
+/** B-P1 批二（spec §3）：sig 增第七基线 strategy 键（standard=null、sunx=冻结策略全文）——
+ *  行面净化单点（journal.normalizeCtxSnap 识别集未扩员）在归约读面不透传该键，档读面与
+ *  运行时导出仅差此键；新键的落盘与取值由 raw 行钉把守。 */
 test('resumePicker：构造后即弹会话选择卡 → 选中 → 恢复目标会话', async () => {
   const tmp = tmpRoot();
   const prev = process.env.SUNSHINEX_DATA_DIR;
@@ -165,10 +168,10 @@ test('resume：正常档（chain 行收尾）零回灌——chainView 与 chain 
   }
 });
 
-/** 工作区播种（SUNSHINE.md + 技能目录；daemon.ctx-snap.test seedWorkspace 同形）：快照磁盘形态 */
+/** 工作区播种（AGENTS.md + 技能目录；daemon.ctx-snap.test seedWorkspace 同形）：快照磁盘形态 */
 function seedWorkspace(root: string, sunshine: string, skillId: string, skillDesc: string): void {
   fs.mkdirSync(path.join(root, '.sunshinex', 'skills', skillId), { recursive: true });
-  fs.writeFileSync(path.join(root, 'SUNSHINE.md'), sunshine, 'utf8');
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), sunshine, 'utf8');
   fs.writeFileSync(
     path.join(root, '.sunshinex', 'skills', skillId, 'SKILL.md'),
     `---\nname: ${skillId}\ndescription: ${skillDesc}\n---\nbody\n`,
@@ -196,14 +199,14 @@ test('resume 回种落档快照：快照不重读磁盘;档内无 ctx-snap 行�
     const exported = probe.runtime.harness.context.snapshotExport();
     probe.dispose();
 
-    // 1) 造档含 ctx-snap 行（skills='base-skill' 旧拍）→ 改磁盘（SUNSHINE.md 追加 + 新技能）→ resume
+    // 1) 造档含 ctx-snap 行（skills='base-skill' 旧拍）→ 改磁盘（AGENTS.md 追加 + 新技能）→ resume
     const id1 = '20261031-snap-frozen';
     writeJournalFile(dataDir, id1, [
       { t: 'header', v: 3, id: id1, createdAt: '2026-10-31T00:00:00.000Z' },
       { t: 'chain', steps: [{ step: 1, action: 'task', observation: '旧任务' }] },
       { t: 'ctx-snap', items: exported.items, sig: exported.sig },
     ]);
-    fs.appendFileSync(path.join(tmp, 'SUNSHINE.md'), 'v2 line\n', 'utf8');
+    fs.appendFileSync(path.join(tmp, 'AGENTS.md'), 'v2 line\n', 'utf8');
     fs.mkdirSync(path.join(tmp, '.sunshinex', 'skills', 'new-skill'), { recursive: true });
     fs.writeFileSync(path.join(tmp, '.sunshinex', 'skills', 'new-skill', 'SKILL.md'), '---\nname: new-skill\ndescription: brand new skill\n---\nbody\n', 'utf8');
 
@@ -212,7 +215,7 @@ test('resume 回种落档快照：快照不重读磁盘;档内无 ctx-snap 行�
     // 快照不重读磁盘：导出面与落档行逐位相等（磁盘 v2 行与新技能未烘进）
     const snap1 = ctrl1.runtime.harness.context.snapshotExport();
     assert.deepEqual(snap1, exported, '回种后导出面与落档快照逐位相等（不重读磁盘）');
-    assert.ok(!snap1.items.some((it) => it.content.includes('v2 line')), '磁盘 SUNSHINE.md 新内容未烘进快照');
+    assert.ok(!snap1.items.some((it) => it.content.includes('v2 line')), '磁盘 AGENTS.md 新内容未烘进快照');
     assert.ok(!snap1.items.some((it) => it.content.includes('brand new skill')), '磁盘新技能未烘进快照');
     // 回种成功零出生写追尾：档内 ctx-snap 行仍恰一行
     const events1 = parseJournalFile(path.join(dataDir, 'sessions', id1 + '.jsonl')).events;
@@ -258,7 +261,11 @@ test('出生写：首个持久化事件建档即铸 header+ctx-snap 档（对等
     assert.equal(events[1]?.t, 'ctx-snap', '出生写紧随 header（header+ctx-snap 形态）');
     const snap = reduceJournal(events).snapshot;
     assert.ok(snap, '出生行为合法行（归约面可读）');
-    assert.deepEqual(snap, ctrl.runtime.harness.context.snapshotExport(), '出生行与导出面逐位相等');
+    const exported = ctrl.runtime.harness.context.snapshotExport();
+    // B-P1 批二二次修订：normalizeCtxSnap 已透传 sig.strategy（spec §3 第七基线随档回种）——回放快照与导出面全量等值
+    assert.deepEqual(snap, { ...exported, sig: exported.sig }, '出生行与导出面逐位相等（items+sig 同源同拍，含 sig.strategy）');
+    const rawSig = (events.filter((e) => e.t === 'ctx-snap') as Array<{ sig: unknown }>).at(-1)?.sig as Record<string, unknown> | undefined;
+    assert.equal(rawSig?.strategy, (exported.sig as Record<string, unknown>).strategy, 'disk 行 sig.strategy 与导出面同值（standard 无层=null）');
     ctrl.dispose();
   } finally {
     if (prev === undefined) delete process.env.SUNSHINEX_DATA_DIR; else process.env.SUNSHINEX_DATA_DIR = prev;

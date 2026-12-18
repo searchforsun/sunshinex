@@ -62,8 +62,8 @@ contextBridge.exposeInMainWorld('sunshinexWindow', {
     return () => void ipcRenderer.removeListener('tray:action', handler);
   },
   /** 缓存清理(2026-11-21):主窗+已登记 webview 持久分区 HTTP cache;登录态 cookie 不动。
-   *  旧壳缺席(消费面 ?. 容忍)——浏览器态本就无 Chromium 缓存面 */
-  clearHttpCache: (): Promise<{ ok: boolean; partitions?: number }> => ipcRenderer.invoke('shell:clear-cache'),
+   *  旧壳缺席(消费面 ?. 容忍)——浏览器态本就无 Chromium 缓存面。failed=失败分区数(I·轻 正名) */
+  clearHttpCache: (): Promise<{ ok: boolean; partitions?: number; failed?: number }> => ipcRenderer.invoke('shell:clear-cache'),
   /** 主进程已启用 disable-gpu-rasterization(CPU Skia 256 级解析抗锯齿):前端据此跳过低 DPR 9-slice 补偿并撤发送钮 blur 羽化 */
   cpuRaster: true,
   onMaximizedChange: (cb: (maximized: boolean) => void): (() => void) => {

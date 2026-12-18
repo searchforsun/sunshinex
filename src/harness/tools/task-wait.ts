@@ -1,17 +1,18 @@
 // task_wait：仅等台账 exec / spawn(subagent) 后台任务到终态并内联回执（对标 CC TaskOutput）。
 // agent_team_task_wait：仅等板任务（可含板派发台账 id）；事件等待——任一板任务状态偏离入口快照即回
-// （2026-11-02 用户裁定：不是等全部，leader 每次变更都要能即时反应），全部终态 success/failed/cancelled 仍收口。
+// （不是等全部，leader 每次变更都要能即时反应），全部终态 success/failed/cancelled 仍收口。
 // 分域拒识：task_wait 遇板 id → INVALID_ARG 点名 agent_team_task_wait；对称拒识 exec/spawn 纯后台 id。
 // taskIds=null：task_wait 等当前 running 台账；agent_team_task_wait 等板上非终态任务。
 // timeoutSeconds=0 非阻塞 peek；子面 kinds=['exec'] 防板派发台账自等。
-// task_status（2026-11-15 sunx P1 Task 3）：task_wait 恒窥视变体（timeout 固定 0），仅 sunx 会话注册。
+// task_status：task_wait 恒窥视变体（timeout 固定 0），仅 sunx 会话注册。
 import * as fs from 'fs';
 import { CodedToolError, RegisteredTool } from '../tools';
 import type { BackgroundTask, TaskRegistry } from '../tasks';
 import type { TaskBoard } from '../../taskboard/board';
 import { BOARD_TERMINAL, type TaskStatus } from '../../taskboard/model';
+import type { PromoteGate } from '../../types';
 
-/** 等待阻塞范围(2026-11-13 用户裁定「task_wait 给一个时间范围 1-30 分钟,模型按具体情况设置」):
+/** 等待阻塞范围(1-30 分钟,模型按具体情况设置):
  *  模型声明的 timeoutSeconds 钳进 [60, 1800]——防 30 分钟死等不加节制,也防误传 1s 使等待形同虚设;
  *  0 保留为非阻塞状态窥视(语义=不等待,不进范围) */
 const WAIT_CLAMP_MIN_SECONDS = 60;
@@ -39,9 +40,9 @@ function readTail(filePath: string, lines: number): string {
 /** 终态回执体（bg-wake 批C 导出）：宿主起轮处唤醒通知文复用单点（receiptBody(t, WAKE_HINT_RECEIPT_TOOL)） */
 export function receiptBody(t: BackgroundTask, againTool: string): string {
   const code = t.exitCode !== undefined ? `, exit ${t.exitCode}` : '';
-  // 收口原因透出(2026-12-07 用户裁定「异常结束也要支持唤醒」):stopped 行带 manual/agent/cascade/interrupt
+  // 收口原因透出(异常结束也要支持唤醒):stopped 行带 manual/agent/cascade/interrupt
   const reason = t.status === 'stopped' && t.stopReason !== undefined ? `, ${t.stopReason}` : '';
-  const head = `${t.id} (${t.kind}) ${t.status}${code}${reason} — ${t.title ?? t.label}`; // 任务名优先(2026-11-17 根治同拍)
+  const head = `${t.id} (${t.kind}) ${t.status}${code}${reason} — ${t.title ?? t.label}`; // 任务名优先
   if (t.status === 'running') {
     return `${head} (still running; call ${againTool} again to continue waiting, or task_stop / agent_team_task_stop to cancel)`;
   }
@@ -53,8 +54,7 @@ export function receiptBody(t: BackgroundTask, againTool: string): string {
   return `${head}\n${readTail(t.outputFilePath, RECEIPT_TAIL_LINES)}`;
 }
 
-/** 板键：原生 id 直查（2026-12-08 统一 id 后旧档 task-tN 补前缀方言退役——task-stop/tasks
- *  同款口径「旧档不迁移」,本面为该轮漏网残留 2026-12-12 全局普查对齐） */
+/** 板键：原生 id 直查（旧档 task-tN 补前缀方言不迁移——task-stop/tasks 同款口径） */
 function boardKeyOf(boardTasks: Record<string, { id: string }>, rawId: string): string | undefined {
   return boardTasks[rawId] !== undefined ? rawId : undefined;
 }
@@ -71,13 +71,13 @@ function validateTimeoutSeconds(rawTimeout: number): number {
 }
 
 function parseTimeout(rawTimeout: number): number {
-  // 钳进 1–30 分钟窗口(2026-11-13 用户裁定):低于 1 分钟抬高到 1 分钟(短抖动等待无意义),
+  // 钳进 1–30 分钟窗口:低于 1 分钟抬高到 1 分钟(短抖动等待无意义),
   // 高于 30 分钟压回 30 分钟(防死等;模型可到期回执后再等一轮);0=窥视态不进范围
   const v = validateTimeoutSeconds(rawTimeout);
   return v === 0 ? 0 : Math.min(Math.max(v, WAIT_CLAMP_MIN_SECONDS), WAIT_CLAMP_MAX_SECONDS);
 }
 
-/** 板任务等待钳制(2026-11-13 用户裁定「智能体的等待给 5-30 分钟窗口」):封顶 1800 秒,
+/** 板任务等待钳制(智能体等待给 5-30 分钟窗口):封顶 1800 秒,
  *  下不限——该工具是**事件等待**(任一状态变更即回),短窗口正是核心设计且永不死等;
  *  30 分钟上限防「无事件 blind block」。schema 描述里 5-30 分钟为模型推荐窗口 */
 function parseTeamTimeout(rawTimeout: number): number {
@@ -145,6 +145,39 @@ async function waitMixed(
   }
 }
 
+/** 等待面信号合成：run 中断信号 + 插入让路（promote pending 成真即视为等待中断，标记 yieldedByInsert）。
+ *  无 promote 时原样透传 run 信号（零行为变化）；promote 在场时新建控制器桥接（TUI 无 runSignal 也能让路） */
+function waitSignals(
+  signal: AbortSignal | undefined,
+  promote: PromoteGate | undefined,
+): { signal: AbortSignal | undefined; yieldedByInsert: () => boolean; dispose: () => void } {
+  if (promote === undefined) return { signal, yieldedByInsert: () => false, dispose: () => {} };
+  const ac = new AbortController();
+  let inserted = false;
+  const onRunAbort = (): void => ac.abort();
+  if (signal !== undefined) {
+    if (signal.aborted) ac.abort();
+    else signal.addEventListener('abort', onRunAbort, { once: true });
+  }
+  let unsub: (() => void) | undefined;
+  const trigger = (): void => {
+    if (!ac.signal.aborted && promote.pending()) {
+      inserted = true;
+      ac.abort();
+    }
+  };
+  unsub = promote.subscribe(trigger);
+  trigger();
+  return {
+    signal: ac.signal,
+    yieldedByInsert: () => inserted,
+    dispose: () => {
+      if (signal !== undefined) signal.removeEventListener('abort', onRunAbort);
+      if (unsub !== undefined) { const u = unsub; unsub = undefined; u(); }
+    },
+  };
+}
+
 function formatReceipt(
   result: WaitResult,
   board: TaskBoard | undefined,
@@ -152,6 +185,7 @@ function formatReceipt(
   timeoutSeconds: number,
   signal: AbortSignal | undefined,
   againTool: string,
+  yieldedByInsert = false,
 ): { exitCode: number; stdout: string; stderr: string; timedOut: false } {
   const lines = result.tasks.map((t) => receiptBody(t, againTool));
   let unfinishedBoard = 0;
@@ -170,11 +204,13 @@ function formatReceipt(
     ? `all target tasks finished (${total})`
     : result.changes.length > 0
       ? `status changed: ${result.changes.map((c) => `${c.id} ${c.from} → ${c.to}`).join(', ')}; ${unfinishedBoard} of ${boardWaitIds.length} board task(s) still unfinished — call ${againTool} again to keep waiting`
-      : signal?.aborted === true
-        ? 'aborted by user; tasks still running are marked below'
-        : timeoutSeconds === 0
-          ? 'status peek (timeoutSeconds=0, non-blocking); tasks still running are marked below'
-          : `timeout after ${timeoutSeconds}s; tasks still running are marked below`;
+      : yieldedByInsert
+        ? 'a message was inserted; stopped waiting — tasks still running are marked below'
+        : signal?.aborted === true
+          ? 'aborted by user; tasks still running are marked below'
+          : timeoutSeconds === 0
+            ? 'status peek (timeoutSeconds=0, non-blocking); tasks still running are marked below'
+            : `timeout after ${timeoutSeconds}s; tasks still running are marked below`;
   return { exitCode: 0, stdout: [head, ...lines].join('\n'), stderr: '', timedOut: false };
 }
 
@@ -219,7 +255,7 @@ export function makeTaskWaitTool(
       : 'Wait until listed exec/spawn background ledger tasks reach a terminal state; return id, kind, status, exit, and exec log tail or conclusion. Board task ids belong to agent_team_task_wait. taskIds=null waits currently running ledger work only. Blocking window: timeoutSeconds clamped to 1-30 minutes — pick a short window (1-5 min) for quick checks and re-wait in a loop on the receipt instead of one long blind block.',
     category: 'task',
     fullObservation: true,
-    executor: async (input) => {
+    executor: async (input, runtimeSafety) => {
       const raw = input as { taskIds?: string[] | null; timeoutSeconds: number };
       const rawTimeout = raw.timeoutSeconds;
       let ids: string[];
@@ -280,18 +316,24 @@ export function makeTaskWaitTool(
           );
         }
       }
-      const signal = getRunSignal?.();
       const timeoutSeconds = parseTimeout(rawTimeout);
-      const result = await waitMixed(tasks, ids, undefined, [], timeoutSeconds, signal);
+      // 非阻塞 peek(timeout 0) 无等待期可打断：promote 不参与（避免窥视回执被误报成插入打断）
+      const gates = waitSignals(getRunSignal?.(), timeoutSeconds > 0 ? runtimeSafety?.promote : undefined);
+      let result: WaitResult;
+      try {
+        result = await waitMixed(tasks, ids, undefined, [], timeoutSeconds, gates.signal);
+      } finally {
+        gates.dispose();
+      }
       // bg-wake 终态回执消费标记（spec §3.1）：回执面出现的终态行即视为已消费，唤醒汇不再重复通知
       const doneIds = result.tasks.filter((x) => x.status !== 'running').map((x) => x.id);
       if (doneIds.length > 0) tasks.markReceipted(doneIds);
-      return formatReceipt(result, undefined, [], timeoutSeconds, signal, 'task_wait');
+      return formatReceipt(result, undefined, [], timeoutSeconds, gates.signal, 'task_wait', gates.yieldedByInsert());
     },
   };
 }
 
-/** task_status 可查状态档（2026-11-25 用户裁定「给一个参数查各种状态的任务,默认查正在运行」）：
+/** task_status 可查状态档（按状态查任务,缺省查正在运行）：
  *  running=在跑（缺省）；done/failed/stopped=终态分档；all=全量（含在跑） */
 const TASK_STATUS_FILTERS = ['running', 'done', 'failed', 'stopped', 'all'] as const;
 type TaskStatusFilter = (typeof TASK_STATUS_FILTERS)[number];
@@ -300,7 +342,7 @@ type TaskStatusFilter = (typeof TASK_STATUS_FILTERS)[number];
 const TASK_RECORDS_SECTION_CAP = 8;
 const TASK_RECORDS_LIST_CAP = 20;
 
-/** task_status 工具工厂（2026-11-15 sunx P1 Task 3）：task_wait 的恒窥视变体——timeoutSeconds 固定 0
+/** task_status 工具工厂：task_wait 的恒窥视变体——timeoutSeconds 固定 0
  *  （无阻塞档），sunx 编排主链在自身工作间隙快查台账。与 task_wait 同底座：waitMixed(timeout 0) 单点、
  *  receiptBody/formatReceipt 单点（回执头=既有窥视措辞）、终态行即置 markReceipted（bg-wake spec §3.1
  *  「窥视即消费」同口径——回执面出现过的终态行不再唤醒）。kinds=exec+subagent 双档（编排器名下两类
@@ -357,7 +399,7 @@ export function makeTaskStatusTool(
         const mark = t.stopReason !== undefined ? `, ${t.stopReason}` : '';
         return `- ${t.id} (${t.kind}, ${t.status}${mark}) ${t.label}`;
       };
-      // 终态记录段（2026-11-25 用户裁定「sunx /new 复制任务记录要读取得到」根修）：null 窥视此前
+      // 终态记录段（「sunx /new 复制任务记录要读取得到」根修）：null 窥视此前
       // 只列 running——让位并入的收养行全是终态,新会话查任务状态恒空。补终态记录段（近
       // TASK_RECORDS_SECTION_CAP 条,含收养历史, submit 序倒尾截取）,纯展示不消费——唤醒靠 finish
       // 旁路登记（adopt 重放零回调,收养行不产生幽灵唤醒）,receipted 语义不动
@@ -369,7 +411,7 @@ export function makeTaskStatusTool(
       };
       if (raw.taskIds === null || raw.taskIds === undefined) {
         if (statusFilter !== 'running') {
-          // 显式状态查询（2026-11-25 用户裁定）：按状态列台账（all=含在跑）,近 TASK_RECORDS_LIST_CAP
+          // 显式状态查询：按状态列台账（all=含在跑）,近 TASK_RECORDS_LIST_CAP
           // 条防回执爆长;终态行同「窥视即消费」口径置 receipted（对已终态行是零副作用,不产生幽灵唤醒）
           const hits = tasks.list().filter((t) => statusFilter === 'all' || t.status === statusFilter);
           if (hits.length === 0) {
@@ -435,7 +477,7 @@ export function makeAgentTeamTaskWaitTool(
       'Wait on board tasks and return as soon as ANY listed task changes status (pending → running, running → success/failed/cancelled) or all are terminal — it is an event wait, not wait-for-all. The receipt names the change(s) and how many are still unfinished; react (assign, retry, message) and call again to keep waiting. Returns board status per task (and dispatch ledger receipt when present). Board terminals: success / failed / cancelled (failed/cancelled are final — redo with create_agent_team_task + retryOf). Exec/spawn-only background ids belong to task_wait. taskIds=null waits non-terminal board tasks.',
     category: 'task',
     fullObservation: true,
-    executor: async (input) => {
+    executor: async (input, runtimeSafety) => {
       const raw = input as { taskIds?: string[] | null; timeoutSeconds: number };
       const rawTimeout = raw.timeoutSeconds;
       let ids: string[] = [];
@@ -444,7 +486,7 @@ export function makeAgentTeamTaskWaitTool(
 
       const correlateBoardFromLedger = (hit: BackgroundTask): string | undefined => {
         for (const bt of Object.values(boardTasks)) {
-          if (hit.label === bt.id) return bt.id; // 板派发台账 label=板 id 本名(2026-12-08 统一 id)
+          if (hit.label === bt.id) return bt.id; // 板派发台账 label=板 id 本名(统一 id)
         }
         return undefined;
       };
@@ -499,12 +541,18 @@ export function makeAgentTeamTaskWaitTool(
         }
       }
 
-      const signal = getRunSignal?.();
       const timeoutSeconds = parseTeamTimeout(rawTimeout); // 封顶 1800;短窗口(事件等待)不设下限
       // 去重板 id（派发台账归一可能与显式板 id 重复）
       boardWaitIds = [...new Set(boardWaitIds)];
       ids = [...new Set(ids)];
-      const result = await waitMixed(tasks, ids, board, boardWaitIds, timeoutSeconds, signal);
+      // 非阻塞 peek(timeout 0) 无等待期可打断：promote 不参与（同 task_wait 口径）
+      const gates = waitSignals(getRunSignal?.(), timeoutSeconds > 0 ? runtimeSafety?.promote : undefined);
+      let result: WaitResult;
+      try {
+        result = await waitMixed(tasks, ids, board, boardWaitIds, timeoutSeconds, gates.signal);
+      } finally {
+        gates.dispose();
+      }
       // bg-wake 终态回执消费标记（spec §3.1）：台账侧终态行置 receipted；板侧终态 id 经
       // markBoardReceipted 按板 id 标签匹配 boardDispatch 台账行
       const doneIds = result.tasks.filter((x) => x.status !== 'running').map((x) => x.id);
@@ -513,7 +561,7 @@ export function makeAgentTeamTaskWaitTool(
       if (terminalBoardIds.length > 0) tasks.markBoardReceipted(terminalBoardIds);
       // 板回执权威；台账条目已在 result.tasks 时避免双计——formatReceipt 用 boardWaitIds 条数+台账条
       // 仅输出板行时不把「已关联台账」再算进 finished 总数之外的重复：若 ids 与 board 关联，仍保留台账回执行
-      return formatReceipt(result, board, boardWaitIds, timeoutSeconds, signal, 'agent_team_task_wait');
+      return formatReceipt(result, board, boardWaitIds, timeoutSeconds, gates.signal, 'agent_team_task_wait', gates.yieldedByInsert());
     },
   };
 }

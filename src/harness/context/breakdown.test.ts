@@ -10,7 +10,7 @@ const step = (action: ChainAction | undefined, observation: string): HistoryStep
 function base(over: Partial<Parameters<typeof contextBreakdown>[0]> = {}) {
   return {
     stableSegment: 'stable segment line',
-    instructions: [item('SUNSHINE line A'), item('SUNSHINE line B')],
+    instructions: [item('AGENTS line A'), item('AGENTS line B')],
     skills: [item('Available skills: a, b')],
     agents: [],
     teams: [],
@@ -34,7 +34,7 @@ test('breakdown：分段 token 与各面独立估算一致，Σ parts = total，
   const b = contextBreakdown(input);
   const by = (id: string) => b.parts.find((p) => p.id === id);
   assert.equal(by('stable')?.tokens, estimateTokens(input.stableSegment), '稳定段独立估算');
-  assert.equal(by('instructions')?.tokens, estimateTokens('SUNSHINE line A') + estimateTokens('SUNSHINE line B'), '指令段逐条求和');
+  assert.equal(by('instructions')?.tokens, estimateTokens('AGENTS line A') + estimateTokens('AGENTS line B'), '指令段逐条求和');
   assert.equal(by('compacted')?.tokens, estimateTokens(input.compacted[0].content), '压缩块逐条求和');
   assert.equal(by('chain')?.tokens, b.chainByAction.reduce((s, a) => s + a.tokens, 0), '链段与动作细分严格相等');
   assert.equal(b.total, b.parts.reduce((s, p) => s + p.tokens, 0), '总量=Σ分段');

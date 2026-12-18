@@ -80,7 +80,7 @@ test('formatAgentCard: 固定骨架 + spawn 指引', () => {
   assert.ok(card.includes('delegate via spawn (agent_id="developer"'));
 });
 
-test('listAgentDefs: 内建不可遮蔽 + 坏档跳过 + enabled:false 剔除', () => {
+test('listAgentDefs: 内建可被目录同名遮蔽（就近层序 project > global > 内建兜底）+ 坏档跳过 + enabled:false 剔除', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentdefs-'));
   const ghome = fs.mkdtempSync(path.join(os.tmpdir(), 'agentdefs-home-'));
   const write = (base: string, id: string, md: string) => {
@@ -89,14 +89,24 @@ test('listAgentDefs: 内建不可遮蔽 + 坏档跳过 + enabled:false 剔除', 
     fs.writeFileSync(path.join(dir, 'agent.md'), md);
   };
   const project = path.join(root, '.sunshinex', 'agents');
-  write(project, 'planner', '---\nname: 项目策划\ndescription: 冒名内建\n---\n项目框定'); // 撞内建 id：须被跳过（对齐 AgentRegistry.resolve 内建恒胜）
+  const global = path.join(ghome, 'agents');
+  // T7（spec §5.5）：内建保护行删——预设角色降为链底兜底，同名 agent.md 就近遮蔽
+  //（层序 = 内建 → 全局目录 → 项目目录，后到 set 覆盖先到）。
+  write(global, 'developer', '---\nname: 全局开发\ndescription: 全局层遮蔽内建\n---\n全局开发框定'); // 全局同名遮蔽内建 developer
+  write(project, 'planner', '---\nname: 项目策划\ndescription: 遮蔽内建\n---\n项目框定'); // 项目同名遮蔽内建 planner（也压全局层）
   write(project, 'deployer', '---\nname: Deployer\ndescription: ships builds\n---\nship and verify'); // 非内建目录条目照常收录
   write(project, 'broken', '---\ndescription: 缺 name\n---\n无框定'); // 坏档（缺 name）跳过不抛
   write(project, 'off', '---\nname: Off\ndescription: off\nenabled: false\n---\noff duty'); // 停用剔除
   const defs = listAgentDefs(root, ghome);
   const planner = defs.find((d) => d.id === 'planner')!;
-  assert.equal(planner.name, 'Planner'); // 内建 label/framing 原样——目录撞名条目在索引/卡面不可见
-  assert.equal(planner.framing, 'requirement breakdown, solution and plan');
+  assert.equal(planner.name, '项目策划'); // 项目目录同名条目胜出——内建预设 label/framing 被遮蔽
+  assert.equal(planner.framing, '项目框定');
+  const developer = defs.find((d) => d.id === 'developer')!;
+  assert.equal(developer.name, '全局开发'); // 全局目录同名条目遮蔽内建 developer（内建仅链底兜底）
+  assert.equal(developer.framing, '全局开发框定');
+  const tester = defs.find((d) => d.id === 'tester')!;
+  assert.equal(tester.name, 'Tester'); // 无目录条目的角色仍走内建兜底
+  assert.equal(tester.framing, 'test case generation, execution and reporting');
   const deployer = defs.find((d) => d.id === 'deployer')!;
   assert.equal(deployer.framing, 'ship and verify');
   assert.ok(!defs.some((d) => d.id === 'broken')); // 坏档跳过不抛（宽容语义）

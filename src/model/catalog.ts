@@ -17,7 +17,7 @@ interface ModelSwitcherOpts {
   default: ModelAdapter;
   /** 缺省思考强度（与单模型装配同源 --effort/env）：各源适配器同基继承，防配了多源后 effort 缺省丢失 */
   reasoningEffort?: ReasoningEffort;
-  // 缺省选择（2026-10-28 spec §15）：providers 列表唯一事实源，装配方（daemon/TUI）
+  // 缺省选择：providers 列表唯一事实源，装配方（daemon/TUI）
   // 对非空 choices 恒 switchTo(choices[0])，default 不作为选择卡可选项露出（防陷阱缺省选项）。
 }
 
@@ -27,7 +27,7 @@ interface ModelSwitcherOpts {
  * timeoutMs 装配级旋钮（SUNSHINEX_MODEL_TIMEOUT_MS，D26 尾巴接线：/model 切换路径与主装配链
  * buildModel/buildTierRouterFromChoices 同源吃到旋钮），未设不落字段回适配器内建 600s）。
  *  抽为导出纯函数：优先级链可钉（protected 工厂测试子类钉不了构造入参），buildAdapter 单点消费
- *  （2026-10-28 档位路由改造后 runtime.buildTierRouterFromChoices 同以本函数构造档位适配器——单点不破）
+ *  （runtime.buildTierRouterFromChoices 同以本函数构造档位适配器——单点不破）
  */
 export function choiceAdapterConfig(
   choice: ModelChoice,
@@ -36,7 +36,7 @@ export function choiceAdapterConfig(
   return {
     provider: 'openai',
     baseURL: choice.baseUrl,
-    // 密钥（2026-11-22 内联裁定,无兼容回退）：条目 apiKey 即密钥;缺席=未配置(适配器报错) */
+    // 密钥（内联,无兼容回退）：条目 apiKey 即密钥;缺席=未配置(适配器报错) */
     apiKey: choice.apiKey ?? '',
     model: choice.model,
     ...(defs.timeoutMs !== undefined ? { timeoutMs: defs.timeoutMs } : {}),
@@ -100,7 +100,7 @@ export class ModelSwitcher implements ModelAdapter {
     return this.selectedId;
   }
 
-  /** 指定 id 的已构建适配器（未知/空=undefined；2026-11-20 定时任务按 job.model 起独立会话用）：
+  /** 指定 id 的已构建适配器（未知/空=undefined；定时任务按 job.model 起独立会话用）：
    *  只读暴露，不改全局 selectedId——定时执行不切用户当前模型。适配器本身无会话态，可安全共享。 */
   adapterFor(id: string | undefined): ModelAdapter | undefined {
     if (id === undefined || id === '') return undefined;
@@ -142,5 +142,10 @@ export class ModelSwitcher implements ModelAdapter {
   /** effort 探测缓存透传：内芯未实现/未探测回 undefined（调用方回退请求档，与直连内芯同语义） */
   resolvedEffort(requested: ReasoningEffort): ReasoningEffort | undefined {
     return this.current.resolvedEffort?.(requested);
+  }
+
+  /** 当前内芯的缺省思考强度：子智能体默认跟随主对话时继承之 */
+  resolveEffort(): ReasoningEffort | undefined {
+    return this.current.resolveEffort?.();
   }
 }

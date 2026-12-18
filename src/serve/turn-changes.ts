@@ -4,7 +4,7 @@ import * as path from 'path';
 import type { TurnFileChange } from '../types';
 
 /**
- * 轮次 checkpoint 服务面(2026-11-10 用户裁定「每轮精确看到自己的改动、能撤销」):
+ * 轮次 checkpoint 服务面(每轮精确看到自己的改动、能撤销):
  * turn-diff 端点的 blob 读侧 + turn-restore 的 staleness 闸门回写。不走 git——恢复=前像 blob
  * 写回磁盘(Claude Code checkpoint 同款),与审查页(暂存/提交)完全解耦;撤销后的变化自然以
  * 未暂存改动出现在审查页,两边互不干扰。

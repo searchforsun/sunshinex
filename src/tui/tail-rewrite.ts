@@ -3,7 +3,7 @@ import { bandLines, elideByWidth, wrapByWidth } from './text-band';
 import { ansiLineCount, renderMd } from './md-ansi';
 
 /**
- * 尾部原位重写账本（2026-09-30 方案 A——段折叠闪屏消除）：
+ * 尾部原位重写账本（方案 A——段折叠闪屏消除）：
  * ink3 Static 打印过的行不可修改，折叠/富化历史行必须重放；「卸载→清屏→整屏重放」路径
  * 重放窗内即全量重印闪屏（不支持 DEC 2026 的终端如 Windows Terminal 还会有空白帧）。
  * 本模块以「打印时账本」驱动：逐条目记录打印时的渲染形态（条目引用 + visible/full + 行数），
@@ -46,7 +46,7 @@ export function printedEntryLines(item: ChatItem, full: boolean, columns: number
   switch (item.role) {
     case 'user':
       return bandLines(item.text, columns).length;
-    // D29 渲染双链并轨（2026-10-04）：assistant（旧档回放——现行主链 assistant 恒以 ansi 入档、
+    // D29 渲染双链并轨：assistant（旧档回放——现行主链 assistant 恒以 ansi 入档、
     // 走上方 ansi 分支）与 step 行的渲染出口切换为 MessageRow 渲染层 renderMd 烘焙直嵌——
     // 行数账本同切 ansi 口径：renderMd 真跑产物剥码行数（markdownRowCount 估算退役），
     // 宽度公式与 MessageList 烘焙处镜像同源，差分门禁「计数=真实渲染行数」语义不变

@@ -2,9 +2,7 @@
  * catalog/agents 读面 + 写面：子智能体定义（<agents 目录>/<id>/agent.md）两级位置合并列举 + 遮蔽/
  * 启用标注；写面（Task 6）upsert/remove/setEnabled 收口（serve 面与 GUI 后续一律经此，Task 15 迁）。
  * 位置级序（高→低，与 harness.AgentRegistry.loadAgents 装载序 global→新家 last-wins 同构）：
- * 项目新家 <root>/.sunshinex/agents → 全局 <userConfigDir>/agents。历史旧位置 <root>/agents 不再
- * 兼容读——进面入口（listAgents / AgentRegistry.loadAgents）经 migrateLegacyAgentsOnce 一次性自动
- * 搬入新家（用户裁定 2026-10-29 去兼容清理：不兼容的改成标准形态），此后盘上只有标准两级。
+ * 项目新家 <root>/.sunshinex/agents → 全局 <userConfigDir>/agents。
  * 与装载面（harness.AgentRegistry）的分工：装载面 fail-fast 且每 id 运行期只装一份；本面是「视图」
  * ——全量列出 + 来源标注（撞名者生效、被撞者标 shadowed 保留在列：项目撞全局——视图对齐装载器
  * 语义，杜绝「显示全局、生效项目副本」的显示/运行分叉）。
@@ -15,10 +13,11 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { userConfigDir } from '../config/env';
-import { parseAgentFrontmatter } from '../harness/subagent';
+import { agentsDir, parseAgentFrontmatter } from '../harness/agent-defs';
 import { CatalogWriteError, writeJsonAtomic, notifyCatalogWrite, requireProjectRoot } from './io';
 import type { Listing, Scope } from './types';
+
+export { agentsDir };
 
 /** PUT /settings/agents 的 id 安全面（单点；Task 15 自 serve/config-helpers 上收——T6 评审移交：
  *  消除 catalog→serve 运行时依赖倒置，serve 面改从本模块 import）：id 直接拼进
@@ -48,67 +47,11 @@ export interface AgentEntry {
   bodyPreview: string;
 }
 
-/** agents 落位单点：global=<userConfigDir>/agents（globalDir 显式传参 = 测试/重定向口）；project=<root>/.sunshinex/agents（新家）。
- *  project 分支 root:null → cwd 回退仅为签名全整改（沿 mcpJsonPath 同形）；listAgents 对 root:null 刻意
- *  整体跳过项目级（见该函数注释），不经此回退——写面调本函数前须自行保证 project 有 root。 */
-export function agentsDir(scope: Scope, root: string | null, globalDir?: string): string {
-  if (scope === 'global') return path.join(globalDir ?? userConfigDir(), 'agents');
-  return path.join(root ?? process.cwd(), '.sunshinex', 'agents');
-}
-
-/**
- * 旧位置一次性自动迁移（用户裁定 2026-10-29 去兼容清理的「替身兼容」）：<root>/agents/ 在场时把
- * 历史条目搬入标准新家 <root>/.sunshinex/agents/，搬空后删除旧目录——此后盘上只剩标准两级，本函数
- * 永不再触发（legacy 目录不存在 = 首行 existsSync 快路径零开销）。
- * - 逐子目录搬移：同卷 rename（原子）优先，异常回退 cpSync+rmSync（跨设备等罕见面兜底）；零新依赖。
- * - 新家已有同 id = 陈旧重复（迁移语义下新家是用户后续写位，后写为准）→ 直接删除旧副本、不覆盖新家。
- * - 非目录条目/搬移失败：留在原地 + 出 warning（不阻塞调用方——读面/装载面照常继续）。
- * - 刻意不发 notifyCatalogWrite：迁移只在旧目录在场时发生一次，且写入目标是 .sunshinex/agents——
- *   项目侧 watcher 本就监听该目录，config-changed 帧由监听面自然广播；从读路径再补通知反而自激。
- */
-export function migrateLegacyAgentsOnce(root: string): string[] {
-  const warnings: string[] = [];
-  const legacyDir = path.join(root, 'agents');
-  if (!fs.existsSync(legacyDir)) return warnings;
-  const newHome = agentsDir('project', root);
-  for (const entry of fs.readdirSync(legacyDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) {
-      warnings.push(`agents 迁移：非目录条目留在原地 ${path.join(legacyDir, entry.name)}`);
-      continue;
-    }
-    const src = path.join(legacyDir, entry.name);
-    const dest = path.join(newHome, entry.name);
-    try {
-      if (fs.existsSync(dest)) {
-        fs.rmSync(src, { recursive: true }); // 新家已有同 id = 陈旧重复：删旧副本、新家不动
-        continue;
-      }
-      fs.mkdirSync(newHome, { recursive: true });
-      try {
-        fs.renameSync(src, dest); // 同卷 rename 原子搬移
-      } catch {
-        fs.cpSync(src, dest, { recursive: true }); // rename 异常回退拷贝+删源
-        fs.rmSync(src, { recursive: true });
-      }
-    } catch (e) {
-      warnings.push(`agents 迁移失败（条目留在原地）${src}: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-  try {
-    if (fs.readdirSync(legacyDir).length === 0) fs.rmdirSync(legacyDir); // 搬空才删旧目录（有失败条目则保留）
-  } catch {
-    // 旧目录删除失败不致命：内容已空/已迁，留待用户手清
-  }
-  return warnings;
-}
-
 /**
  * 两级合并列举（层序=装载序：全局 → 项目新家；各层内按 id 字典序沿 listMcpServers 口径）。
- * 进面先跑 migrateLegacyAgentsOnce（root 非 null 时）——旧位置条目随迁入新家、同轮即可见；迁移
- * warning 并入本面 warnings（失败条目留在原地、不再列举——视图只认标准两级）。
  * 容错口径沿 Listing（D7）：目录缺 = 空条目不算错；单文件畸形（frontmatter 缺块/缺 name、读失败）
- * 一律降级产 warnings 不抛——列举面宁可少列不可抛死。root:null 时项目级整体跳过（只列全局，且不触发
- * 迁移）：与 mcp 模块 root:null→cwd 回退刻意不同——mcp 需要「无项目上下文时回落 cwd 惯例位」继续可操作，
+ * 一律降级产 warnings 不抛——列举面宁可少列不可抛死。root:null 时项目级整体跳过（只列全局）：
+ * 与 mcp 模块 root:null→cwd 回退刻意不同——mcp 需要「无项目上下文时回落 cwd 惯例位」继续可操作，
  * agents 列表面无此需求：目录注册制定义本就依附具体工作区（.sunshinex/agents 是项目概念），凭空落
  * cwd 只会伪造条目。
  * 遮蔽语义（与 harness.AgentRegistry.loadAgents 装载序逐层同构）：项目新家最高（同 id 撞全局，被撞
@@ -116,7 +59,6 @@ export function migrateLegacyAgentsOnce(root: string): string[] {
  */
 export function listAgents(root: string | null, globalDir?: string): Listing<AgentEntry> {
   const warnings: string[] = [];
-  if (root !== null) warnings.push(...migrateLegacyAgentsOnce(root));
   /** 单目录扫描：仅收 <id>/agent.md 常规目录（沿 loadAgentsView 几何，无 agent.md 的目录跳过） */
   const scan = (dir: string, scope: Scope): Map<string, AgentEntry> => {
     const out = new Map<string, AgentEntry>();
@@ -326,4 +268,51 @@ export function setAgentEnabled(root: string | null, scope: Scope, id: string, e
   writeJsonAtomic(file, patched);
   // 任务14 写通知：enabled 手术落盘 → ('agents', scope, root)
   notifyCatalogWrite('agents', scope, root);
+}
+
+/** agents 清单展示条目（/settings/agents 应答契约）：listAgents 的只读投影 + 来源/遮蔽标记 + 正文预览 */
+export interface AgentEntryView {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly memory?: boolean;
+  readonly isolation?: string;
+  readonly executor?: string;
+  readonly enabled: boolean;
+  readonly source: 'project' | 'global';
+  readonly shadowed: boolean;
+  readonly bodyPreview: string;
+}
+
+/** 宽容清单产物：生效+被遮蔽全量行 + 逐文件告警 */
+export interface AgentsView {
+  readonly entries: AgentEntryView[];
+  readonly warnings: string[];
+}
+
+/** 两级 agents 目录宽容清单（自 subagent 归位本域，消除 harness→catalog 反向边）：
+ *  项目先、全局殿后，形状直映 listAgents 单点。 */
+export function loadAgentsView(projectRoot: string, globalDir: string): AgentsView {
+  const full = listAgents(projectRoot, globalDir);
+  const toRow = (e: AgentEntry, shadowed: boolean): AgentEntryView => ({
+    id: e.id,
+    name: e.meta.name,
+    ...(e.meta.description ? { description: e.meta.description } : {}),
+    ...(e.meta.memory ? { memory: true } : {}),
+    ...(e.meta.isolation !== undefined ? { isolation: e.meta.isolation } : {}),
+    ...(e.meta.executor !== undefined ? { executor: e.meta.executor } : {}),
+    enabled: e.meta.enabled,
+    source: e.scope,
+    shadowed,
+    bodyPreview: e.bodyPreview,
+  });
+  const projects = full.entries.filter((e) => e.scope === 'project');
+  const globals = full.entries.filter((e) => e.scope === 'global');
+  return {
+    entries: [
+      ...projects.map((e) => toRow(e, e.shadowed)),
+      ...globals.map((e) => toRow(e, e.shadowed)),
+    ],
+    warnings: full.warnings,
+  };
 }

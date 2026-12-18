@@ -10,7 +10,7 @@ export interface BackgroundTask {
   id: string;
   kind: 'exec' | 'subagent';
   label: string;
-  /** 任务名(2026-11-07 用户裁定):exec 的 purpose——后台任务页签/等待行显它而非命令原文;缺省回落 label */
+  /** 任务名:exec 的 purpose——后台任务页签/等待行显它而非命令原文;缺省回落 label */
   title?: string;
   status: 'running' | 'done' | 'failed' | 'stopped';
   outputFilePath: string;
@@ -18,20 +18,20 @@ export interface BackgroundTask {
   /** 终态时刻（finish 落定；running 无——GUI 运行时长=(endedAt ?? now)-startedAt） */
   endedAt?: number;
   exitCode?: number;
-  /** 取消类型(2026-11-16 用户裁定):仅 stopped 态可能携带;重放自 finish 行 reason/孤儿标定恢复 */
+  /** 取消类型:仅 stopped 态可能携带;重放自 finish 行 reason/孤儿标定恢复 */
   stopReason?: TaskStopReason;
   ownerRun?: string;
   /** 停止执行单点（exec=进程 kill、subagent=中断线 abort）；提交方挂载，账本透传——kill 与 abort 两类差异收敛在提交方闭包，账本零 kind 分派 */
   stop?: () => void;
-  /** 板任务派发登记（2026-11-03 用户裁定「等待团队任务不进后台任务面」）：teammate 执行板任务时
-   *  向账本登记板 id 本名条目（2026-12-08 统一 id 后 dispatchTag 单点退役），仅供 task_wait/agent_team_task_wait 等待面与台账回执消费——
+  /** 板任务派发登记（等待团队任务不进后台任务面）：teammate 执行板任务时
+   *  向账本登记板 id 本名条目，仅供 task_wait/agent_team_task_wait 等待面与台账回执消费——
    *  GUI 后台任务面（/tasks 端点 + bg-task 直播事件）按此标过滤，团队任务的呈现归任务板。
    *  落在 task 对象随 submit 行持久化，账本重放后仍携带 */
   boardDispatch?: boolean;
   /** 已被 task_wait/agent_team_task_wait 终态回执消费（bg-wake spec §3.1）：只在内存 live 对象置位，
    *  不入账本——重启后 running 行孤儿标 stopped 本就不唤醒 */
   receipted?: boolean;
-  /** 继承记录标（2026-11-25 用户裁定「复制任务记录,不复制后台任务板」）：/new 把旧座终态记录并入
+  /** 继承记录标（复制任务记录,不复制后台任务板）：/new 把旧座终态记录并入
    *  新座账本时逐行打标——task_status 等记录面照常可见（历史可溯），GUI 后台任务页签查询面
    *  （handleSessionTasks）按此标过滤：面板只列本会话自己的任务，不整屏继承旧任务 */
   inherited?: boolean;
@@ -45,11 +45,11 @@ const liveTasks = new Map<string, BackgroundTask>();
 /** owner 作用域（后台任务线规格 D9）：AsyncLocalStorage 承载 fork 归属，并发 fork 互不串号 */
 const ownerStorage = new AsyncLocalStorage<string>();
 
-/** 账本持久化行（2026-10-24 回溯裁定「后台任务与会话绑定,打开可回溯」）：submit 全量行 + finish
+/** 账本持久化行（后台任务与会话绑定,打开可回溯）：submit 全量行 + finish
  *  增量行,重放重建账本——文件与 **journalId** 绑定（稳定身份;daemon 会话 sun-id 每次打开都新铸,
  *  磁盘绑定不得用它）。submit 行带 pid:重放时 running 行按 pid 判孤儿（异进程=已死→stopped;
  *  同进程=别处活账→保持 running）。stop 句柄不入档（函数不可序列化,JSON.stringify 自然剥离） */
-/** 取消类型(2026-11-16 用户裁定「任务取消时记录取消类型」):manual=人为取消(后台任务页签
+/** 取消类型:manual=人为取消(后台任务页签
  *  停止钮,HTTP 直停)/agent=agent 自主取消(task_stop 工具)/cascade=连带停止(owner 收割)/
  *  interrupt=异常中断(重启孤儿自愈标定,中断唤醒唯一推导源) */
 export type TaskStopReason = 'manual' | 'agent' | 'cascade' | 'interrupt';
@@ -61,10 +61,10 @@ type TaskLedgerRow =
 
 /** 统一任务账本单点（后台任务线规格 D1/D10）：ID 空间/生命周期/状态统一承载；进程内 Map 为运行时真相，
  *  可选账本持久化（构造装载/adoptLedger 收养，见 TaskLedgerRow）。
- *  ID=task_<uuid>（2026-12-08 裁定「前缀_UUIDv4」），跨会话唯一，撞 id 再生成兜底 */
+ *  ID=task_<uuid>（前缀_UUIDv4），跨会话唯一，撞 id 再生成兜底 */
 export class TaskRegistry {
   private readonly tasks = new Map<string, BackgroundTask>();
-  /** 重启孤儿 stopped 行 id 集（2026-11-15 sunx P2 Task 5,R9 恢复轮触发清单推导源）：账本重放时
+  /** 重启孤儿 stopped 行 id 集（恢复轮触发清单推导源）：账本重放时
    *  「异进程且仍 running」被标 stopped 的行——崩溃遗留的派发任务（优雅停机 stopAll 落 finish 行者
    *  不在此列）。读面推导缓存非生产状态：仅内存、随实例生灭、重放逐次并集（已终态行零副作用），
    *  零盘面写入 */
@@ -73,7 +73,7 @@ export class TaskRegistry {
   private readonly restartAckedIds = new Set<string>();
   /** 运行态变更旁路(submit/finish 后触发;装载/adopt 重放零回调——避免开会话刷屏) */
   private onChange?: (task: BackgroundTask) => void;
-  /** 停止通知缝（2026-11-21 用户需求「任务在待答期间被停止/重启时,主对话留一行审计」）：
+  /** 停止通知缝（任务在待答期间被停止/重启时,主对话留一行审计）：
    *  finish(stopped) 时回调——宿主据此取消该任务的待答提问并留痕；与 onChange 分立不抢占 */
   private stopNotifier?: (task: BackgroundTask) => void;
 
@@ -106,8 +106,7 @@ export class TaskRegistry {
     }
   }
 
-  /** 板任务终态回执标记：板 id 匹配 boardDispatch 台账行（teammate execute 登记口径=label=板 id 本名，
-   *  2026-12-08 统一 id 后 dispatchTag 单点退役） */
+  /** 板任务终态回执标记：板 id 匹配 boardDispatch 台账行（teammate execute 登记口径=label=板 id 本名） */
   markBoardReceipted(boardIds: readonly string[]): void {
     const tags = new Set(boardIds);
     for (const t of this.tasks.values()) {
@@ -145,7 +144,7 @@ export class TaskRegistry {
       }
       if (row === undefined) continue;
       if (row.op === 'ack-interrupt') {
-        for (const id of row.ids) this.restartAckedIds.add(id); // 一次性消化(2026-11-16 用户实测重复拍醒根修):已消费的异常中断不再进恢复素材
+        for (const id of row.ids) this.restartAckedIds.add(id); // 一次性消化(重复拍醒根修):已消费的异常中断不再进恢复素材
         continue;
       }
       if (row.op === 'submit') {
@@ -171,13 +170,13 @@ export class TaskRegistry {
       if (t !== undefined && t.status === 'running') {
         t.status = 'stopped';
         t.endedAt = now;
-        t.stopReason = 'interrupt'; // 取消类型(2026-11-16 用户裁定):重启自愈=异常中断——中断唤醒唯一推导源
-        this.restartStoppedIds.add(id); // R9 恢复轮推导源（2026-11-15 sunx P2 Task 5）：自愈产物可观测
+        t.stopReason = 'interrupt'; // 取消类型:重启自愈=异常中断——中断唤醒唯一推导源
+        this.restartStoppedIds.add(id); // 恢复轮推导源：自愈产物可观测
       }
     }
   }
 
-  /** 会话身份收养（2026-10-24 严重 bug 修复）：daemon 会话 sun-id 每次打开都新铸（journalId 才是
+  /** 会话身份收养：daemon 会话 sun-id 每次打开都新铸（journalId 才是
    *  稳定身份）——账本路径由 attachJournal 以 journalId 推导后此处收养（装载回放+后续追加切到该
    *  文件）。幂等：重复收养同文件,重放对已在账条目零副作用（live 胜出+终态守卫） */
   adoptLedger(file: string): void {
@@ -206,8 +205,8 @@ export class TaskRegistry {
   }
 
   submit(input: { kind: 'exec' | 'subagent'; label: string; title?: string; ownerRun?: string; boardDispatch?: boolean }): BackgroundTask {
-    // 统一 id(2026-12-08 用户裁定「前缀_UUIDv4」):task_<uuid>——旧「label slug16-UTC stamp-4 位尾」
-    // 方言退役(label 全称由本记录 label/title 列承载,id 只做标识);撞 id/日志文件重掷循环保留兜底
+    // 统一 id(前缀_UUIDv4):task_<uuid>——label 全称由本记录 label/title 列承载,id 只做标识;
+    // 撞 id/日志文件重掷循环保留兜底
     const gen = (): string => newId('task');
     let id = gen();
     while (this.tasks.has(id) || fs.existsSync(path.join(this.tasksDir, 'tasks', `${id}.log`))) id = gen();
@@ -252,7 +251,7 @@ export class TaskRegistry {
     t.status = status;
     t.endedAt = Date.now();
     if (opts?.exitCode !== undefined) t.exitCode = opts.exitCode;
-    if (opts?.reason !== undefined) t.stopReason = opts.reason; // 取消类型(2026-11-16 用户裁定)
+    if (opts?.reason !== undefined) t.stopReason = opts.reason; // 取消类型
     liveTasks.delete(taskId);
     this.appendLedger({
       op: 'finish',
@@ -271,14 +270,14 @@ export class TaskRegistry {
     return [...this.tasks.values()];
   }
 
-  /** 重启孤儿 stopped 行读面（2026-11-15 sunx P2 Task 5,R9 恢复轮「打断任务清单」推导源之二）：
+  /** 重启孤儿 stopped 行读面（恢复轮「打断任务清单」推导源之二）：
    *  账本重放时标 stopped 的异进程 running 孤儿（P1 语义「重启后台任务不唤醒」的产物在此转为
    *  恢复轮可观测清单——attach 序已有信息的读面投影,零新增生产状态） */
   restartOrphans(): BackgroundTask[] {
     return this.list().filter((t) => t.status === 'stopped' && this.restartStoppedIds.has(t.id) && !this.restartAckedIds.has(t.id));
   }
 
-  /** 异常中断一次性消化(2026-11-16 用户实测重复拍醒根修):恢复轮起跑成功后由调用方回执——
+  /** 异常中断一次性消化(重复拍醒根修):恢复轮起跑成功后由调用方回执——
    *  ack 行落账本(重放即知)+内存集排除,后续 attach 不再对同批孤儿重复拍醒 */
   ackInterruptOrphans(ids: readonly string[]): void {
     const fresh = ids.filter((id) => this.restartStoppedIds.has(id) && !this.restartAckedIds.has(id));
@@ -294,13 +293,13 @@ export class TaskRegistry {
   }
 
   /**
-   * id 归一单点(task_wait/task_stop 共用)：直接命中优先。统一 id(2026-12-08 用户裁定
-   * 「前缀_UUIDv4」)后 id 恒 41 字符,模型截抄前缀宽容——task_<uuid 形态> ≥8 字符按前缀命中,
+   * id 归一单点(task_wait/task_stop 共用)：直接命中优先。统一 id(前缀_UUIDv4)
+   * 后 id 恒 41 字符,模型截抄前缀宽容——task_<uuid 形态> ≥8 字符按前缀命中,
    * 多命中取最近提交(重派发后旧条目让位);旧 tN/slug16 方言特判随统一 id 退役(旧档不迁移)。
    * 无前缀命中原样透传由调用面报 INVALID_ARG
    */
   resolveId(id: string): string {
-    // 「task <id>」前缀容错(2026-11-17 用户实测「taskid 不对,停止报错重试两次」):exec 转后台/
+    // 「task <id>」前缀容错(「taskid 不对,停止报错重试两次」病根):exec 转后台/
     //   提交回执原文是「task <id> started / moved to background: task <id>」,模型照抄带前缀形态
     //   传 task_stop/task_wait 的 taskId——剥前缀归一本名,首调即中,免 INVALID_ARG 重试。
     //   台账 id 恒无空格(统一 id/历史 slug 均无),「task 」带空格前缀不可能 legit,剥离零误伤
@@ -342,9 +341,9 @@ export class TaskRegistry {
 
   /** 等待单点（task_wait 底座）：全部目标到终态即 resolve；超时 resolve settled=false 不抛错——
    *  轮询 100ms 与既有 appendFileSync 落盘口径同源，零事件依赖零新依赖；不存在的 id 直接过滤。
-   *  signal（2026-10-26 立即暂停）：run 中止信号在场即挂监听——用户中断不再等终态/超时，即刻回
+   *  signal：run 中止信号在场即挂监听——用户中断不再等终态/超时，即刻回
    *  settled=false（回执如实显「已中止」面），task_wait 阻塞期(默认 1800s)从不可中断变即时穿透。
-   *  收口卫生（2026-10-27 技术债轮）：单一 finish 出口统一摘 abort 监听+清在途 poll timer */
+   *  收口卫生：单一 finish 出口统一摘 abort 监听+清在途 poll timer */
   waitUntilSettled(taskIds: string[], timeoutMs: number, signal?: AbortSignal): Promise<{ settled: boolean; tasks: BackgroundTask[] }> {
     const deadline = Date.now() + timeoutMs;
     const snapshot = () =>

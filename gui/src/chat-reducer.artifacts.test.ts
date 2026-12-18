@@ -22,7 +22,7 @@ describe('runmeta.artifacts 摄入', () => {
       ev('model-start'),
       ev('token', 'hi'),
       ev('done', 'hi'),
-      ev('runmeta', undefined, { seconds: 2, artifacts: [{ path: 'docs/report.md', source: 'write', callId: 'c1' }] }),
+      ev('runmeta', undefined, { seconds: 2, artifacts: [{ kind: 'file', path: 'docs/report.md', source: 'write', callId: 'c1' }] }),
     ]);
     const run = s.entries.find((e) => e.kind === 'run');
     expect(run?.artifacts).toEqual([{ kind: 'file', path: 'docs/report.md', source: 'write', callId: 'c1' }]);

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { pathBasename } from '../ui-util';
+import { isDefaultWorkspaceRow, pathBasename } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import type { SessionRow, SunxGroupRow, WorkspaceRow } from '../connection-types';
 import type { BgTaskRow, TaskBoardState } from '../projection';
 import { registerSessionMetaHint, type EntityRef } from './entity-ref';
 
 /**
- * 左侧菜单同源会话候选聚合 hook（2026-12-09 实体引用共享面）：项目/最近/SUNX/群聊/通道
+ * 左侧菜单同源会话候选聚合 hook（实体引用共享面）：项目/最近/SUNX/群聊/通道
  * 全域聚合，排除归档与当前会话，按最近活动降序。消费面=＋ 面板「会话」区与 @ 面板实体组——
  * 单点防漂移（此前聚合逻辑内联在 ComposerPlusPanel,@ 扩展时外提）。
  * conn 桩面缺方法（测试）=返回 null（区块不渲染）；行装载时同步回填 sessionMetaHint
@@ -50,7 +50,7 @@ export function useSessionPicks(conn: SessionPicksConn | null, currentJournalId?
         conn.settingsChannels?.().catch(() => ({ channels: [] as Array<{ id: string; name?: string; platform?: string }> })) ?? Promise.resolve({ channels: [] }),
       ]);
       const wsTargets = wsRes
-        .filter((w) => w.hidden !== true && w.sessionCount > 0 && w.root !== undefined && w.root !== '' && pathBasename(w.root) !== 'sunshinex-default')
+        .filter((w) => w.hidden !== true && w.sessionCount > 0 && w.root !== undefined && w.root !== '' && !isDefaultWorkspaceRow(w))
         .sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))
         .slice(0, 16);
       const wsSessions =

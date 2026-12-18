@@ -59,8 +59,8 @@ export function makeTeammateTools(board: TaskBoard): RegisteredTool[] {
   return [getBoard, getTask];
 }
 
-/** 派生可注入面（2026-11-15 sunx P2 Task 2 收敛：Task 1 移交义务——原 6 位置参收敛为 opts 对象，
- *  接缝错位由编译期失配兜底；行为逐字节等价，既有 teammate-face/teammate/message 三套锚保持绿） */
+/** 派生可注入面（6 位置参收敛为 opts 对象，
+ *  接缝错位由编译期失配兜底；既有 teammate-face/teammate/message 三套锚保持绿） */
 interface TeammateRegistryOpts {
   /** teammate 面 send_agent_team_message 注入器（缺席=面无消息件） */
   messageTool?: RegisteredTool;
@@ -79,8 +79,8 @@ interface TeammateRegistryOpts {
  *  task_wait 换装 kinds=['exec'](可等自动转后台的命令,不可等板任务——防自等死锁);
  *  排己白名单由装配点闭包注入。原 registry 零突变;每次调用新面(装配期一次性,teammate.ts registryFactory 消费)。
  *
- *  路由 ask(2026-11-15 sunx P2 Task 1,形态对齐 fork deriveChildRegistry):ask 接缝+归因在场 → 注册路由版
- *  ask_question(askedBy={label:成员名, taskId:板任务 id} 归因直通主对话挂起卡;taskId 参数位由 Task 2 板通道
+ *  路由 ask(形态对齐 fork deriveChildRegistry):ask 接缝+归因在场 → 注册路由版
+ *  ask_question(askedBy={label:成员名, taskId:板任务 id} 归因直通主对话挂起卡;taskId 参数位由板通道
  *  「成员执行板任务时带板任务 id」直接复用);ask 缺席(headless 装配)维持剔除旧制(结论回写即应答)。
  *  实现与 fork 同构:先无条件摘除,接缝+归因双在场才回注册路由版——「移除 ask_question 无条件剔除」。 */
 export function deriveTeammateRegistry(base: ToolRegistry, board: TaskBoard, opts?: TeammateRegistryOpts): ToolRegistry {

@@ -1,0 +1,194 @@
+# AGENTS.md
+
+本文件是 Sunshinex 项目的 AI 协作规范，供智能体与开发者共同遵守。
+它是项目的「工作说明书」，优先于模型默认行为；冲突时以本文件为准。
+
+## 1. 项目概览
+
+- 名称：Sunshinex —— 个人开发者的本机通用 AI Agent
+- 范式：Harness / Loop / Graph 三层嵌套
+- 技术栈：TypeScript（strict）+ Node.js（≥22.9），CommonJS 模块
+- 分工：云端推理，本地负责编排、执行、安全与记忆
+- 交互面：TUI（对标 Claude Code）与 GUI（对标 Codex 工作台，Electron 壳 + 浏览器双形态）均已交付——构建规范与风格铁律见 docs/GUI-STYLE.md
+
+## 2. 常用命令
+
+```bash
+pnpm install    # 安装依赖（pnpm 版本由 packageManager 钉定；store 固定仓内 .pnpm-store）
+pnpm build      # 清空并编译 TS 到 dist/（clean-dist → tsc -p tsconfig.json → bundle-remote-server 出远程 server 束 dist-remote/）
+pnpm start      # 运行入口（node dist/cli/index.js）
+pnpm cli        # CLI 执行面（内置自动构建，自动装载 settings.json）
+pnpm selfcheck  # 编译并运行全链路自检（dist 可启动性；shell/isolation 决议上屏）
+pnpm gui:build  # 构建 GUI 前端产物 dist-gui/
+pnpm test       # 主仓全量单测（清空编译 dist/ → node --test；测试数据钉仓内 .data-test）
+pnpm arch-check # 机械纪律门禁 R1–R5（判别力锚挂 pnpm test 链）
+```
+
+测试分层 / GUI 全量与 e2e / 桌面壳 / 真实模型 e2e / 长任务基准集 / 联调（serve 端口与 HTTP posture）/ 桌面端部署与重装 / 发版链：唯一登记 `docs/RELEASE-DEPLOY.md`。GUI 验证手动门（gui-verify：up/doctor/drive/shot/down）唯一登记 `docs/VERIFY-GUI.md`。
+
+## 3. 目录结构
+
+```text
+src/                 # 主仓 TS 源：cli/ 入口面 · tui/ 呈现面 · harness/ 底座（prompts/context/tools/memory/security/skills/mcp/subagent） · loop·graph/ 编排 · session/ 内核 · serve/ GUI daemon（channels/remote/schedules/expose） · model·storage·taskboard·delegation·eval
+gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）
+shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；与主仓零编译期耦合）
+plugins/             # 插件工作区根（内置插件 plugin.json + schema 校验；用户级根 ~/.sunshinex/plugins/；指南 docs/PLUGIN-DEV.md）
+.sunshinex/          # 项目级目录：skills/（技能，五根兼容见 §6）· teams/ · agents/ · prompts/（提示词槽位覆盖，两级遮蔽）
+AGENTS.md            # 项目指令文件（/init 生成与维护）
+CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的环境）
+```
+
+完整目录树（逐目录职责注记）唯一登记 `docs/REPO-MAP.md`。
+
+## 4. 架构约定
+
+- 分层依赖方向：graph → loop → harness → model / storage
+- Graph 节点可嵌入 Loop 子流程，二者都运行在 Harness 底座之上
+- 技能与子智能体经「目录约定」加载，第三方工具经 MCP 接入（登记于项目/全局 mcp.json，项目遮蔽全局）；插件 = MCP server 与技能的可开关治理单元（docs/PLUGIN-DEV.md）
+- 错误通道分域：工具与安全域返回 `Result`；引擎在节点边界 `catch` 转节点状态与 `reply`——两通道不得跨域混用
+- 运行时装配收敛于 `src/runtime.ts`，交互面只做参数解析与呈现
+- **统一随机标识（2026-12-08 用户裁定）**：一切随机生成的 id 一律走 `src/ids.ts` 单点——`newId(prefix)` 产出 `前缀_UUIDv4`，`randomUuid()` 取裸 v4；**禁止**新代码散写 `Math.random()`/`randomBytes`/`Date.now` 拼接式 id（凭据类与 slug 名字类例外；排序走时间戳列、归属走 meta）。实体前缀方言全表唯一登记于 `src/ids.ts`（`newId` 文档注）；散写由 `scripts/arch-check.mjs` R2 拦截
+
+## 5. 编码规范
+
+- TypeScript strict，禁止无理由 any；一文件一职责；IO 集中在 adapter/store；测试与被测模块同目录（`*.test.ts`，统一 `pnpm test`）；新增共享类型登记 `src/types.ts`；改动后跑 `pnpm selfcheck`
+- **主链工具面**：全量清单唯一登记处 = 装配期一次性登记 + `pnpm selfcheck` 的 `tools :` 行同源上屏（builtin / 另册 / Sunx face / Sunx 对等 / 团队八件套 / 插件 `mcp__<server>__<tool>` 前缀各面的注册条件与降级语义以装配代码为准，正文不复述）。新增工具即一次全量前缀断点（§10）——须论证并经用户裁决；原始操作能靠既有原子工具+既有参数完成的一律不新增专属工具
+- **工具参数声明化**：每工具必须 JSON Schema 声明 `parameters`（function calling strict 口径——`additionalProperties` 显式闭合、可选项 null 联合进 `required`；自由入参属例外须显式登记宽松点），无 schema 不得入清单
+- **依赖引入**：优先 node: 内置；引入第三方须解决真实问题、维护活跃、类型完善、许可证与依赖面可控；登记 `package.json` + docs/DEPS-LEDGER.md 标注，跑全量 build/test。已引入依赖的收敛边界与回退预案唯一登记 `docs/DEPS-LEDGER.md`
+
+- **核心契约零兼容**：模型核心契约不支持即换模型/端点，禁止提示词层兼容适配。允许的容错仅两类：①wire 层差异（闭集形态+确定归一+未知可判定回退）；②运行时自愈与增强降级（反应式压缩、effort 探测降级）。判据：需要预测「模型下一步输出什么」的补丁一律不做
+
+## 6. 技能规范
+
+- 标准形态 `{根}/skills/{id}/SKILL.md`（SKILL.md 优先、skill.md 兜底），frontmatter name/description/version+正文。**装载面仅限标准形态**——`rules/*.mdc`、裸 `AGENTS.md`、`commands/*.md` 均不装载
+- 装载优先级（右遮左，id 撞名就近遮蔽；resolve 仅 SKILL_NOT_FOUND 逐级回退、SKILL_PARAM_MISSING 就近不回退）：项目五根 `.sunshinex > .agents > .claude > .codex > .cursor` > 全局 `~/.sunshinex/skills/`（`SUNSHINEX_USER_SKILLS_DIR` 覆盖）> 学习级 > 插件链尾——根清单常量单点见 `src/harness/skills.ts`（`PROJECT_SKILL_ROOTS_ASC` / `USER_SKILL_ROOTS_ASC`），不在正文重复
+- 插件技能：插件技能注册为 `<插件id>:<技能id>` 全名（插件 id 前缀）；裸名沿链解析，唯一别名自动命中、跨插件撞名报 INVALID_ARG 列全名——解析单点 `parseSkillRef`（`src/harness/skills.ts`）。内置插件 `plugins/sunshinex/`（缺省启用，六种子技能）；`sunshinex skills install <源> [--as <集合名>]` 集合安装落 `~/.sunshinex/plugins/<集合名>/`，`sunshinex skills remove <集合名>` 卸载
+
+- 发现与加载（渐进披露）：name+description 清单由 `formatSkillsIndex` 注入会话冻结段，模型经 `skill` 工具按 id 加载正文。用户入口 = `/skill-id` 软引用与 `/skill` 选择卡；命令面仅内置命令
+- 技能启停：settings 语义键 `disabledSkills`（槽 `SUNSHINEX_DISABLED_SKILLS`）按 id 停用装载，停用条目不进清单注入（GUI 技能面板开关落点）
+- 智能体团队：`.sunshinex/teams/{id}/team.md`（frontmatter name/description/members/lead/enabled，正文=章程），成员按 id 引用 agents 注册表；两级落位=项目级遮蔽全局 `~/.sunshinex/teams/`；清单进冻结快照，`#team-id` 软引用经 `load_agent_teams` 加载章程，实例化走八件套（受 `agentTeams` 门禁）；`$agent-id` 软引用经 `load_subagent` 出卡、spawn 委派
+
+## 7. 提交与验证
+
+- 提交前必须过 `pnpm build`（tsc strict 零报错）；涉加载/解析逻辑补示例物料并 selfcheck
+- 运行时数据统一落盘 `~/.sunshinex/projects/<工作区>/data`（`SUNSHINEX_PROJECTS_DIR` 重定向；工作区保持干净）。sunx 编排会话独立持久化域 `~/.sunshinex/sunx/<journalId>/data`（出生即铸档，域容器随语义键 `sunxDir`）。`SUNSHINEX_DATA_DIR`（整目录直指）为开发与测试专用重定向口，留在 env 面不进 settings 语义键表
+- **SUNSHINEX_* 环境槽是语义键的运行时载体**（`SEMANTIC_KEYS` 为全仓唯一权威；装载链按「显式 env > 语义键落槽」写槽）：运行面读槽属契约消费，槽是装载链输出端而非第二配置面
+
+## 8. 信息对齐与执行准则
+
+- 信息充分：直接执行，不重复追问
+- 缺失关键信息：最多提 3 个关键问题；不影响推进时明确假设、先做探索版再收敛
+- 主动指出更优替代与取舍，不盲从原方案；共同未知转最小实验验证（控制单一变量、明确成功/失败信号）
+
+## 9. 代码与文档修改纪律
+
+- 禁止补丁式修改：追溯根因重构，禁临时 if/开关变量/复制粘贴兜底；同一 bug 反复 2–3 轮即质疑架构与提示词
+- 代码自解释；注释只写业务规则与决策背景，不复述逻辑
+- 无残渣：清死代码、未用 import/字段、注释掉的代码；上新删旧不留悬空引用
+- **删除即无痕**：删一个概念即清出全部引用面（文档/代码/注释/配置/分支），正文零存在史——完整证据只留提交历史与规格存档
+- **正向表述**：规则以「现行是什么、做什么」承载，反向限定仅作边界短标注
+- **命令是底层实现，GUI 只是渲染层**：命令执行与状态变更全在 daemon/命令通道层，GUI 不发旁路、不拦截、不替代语义，仅在命令成功后同步渲染态。回执 i18n 归属见 §14
+
+### 实证验收纪律（判断性规则，无法机检面）
+
+1. 动手前用大白话复述目标与最小改动面；复述有误即纠——一消息成本换一轮错误实现。
+2. 验收 = 运行真产物的证据（命令输出 / 截图 / 前后数值）；「编译过」「测试绿」不构成行为证据。
+3. 同一问题 2–3 轮未解：写出共同前提并直接实验检验前提，再写下一个修复。
+4. 对抗评审发现必须附可复现命令与实际输出；跑不出证据的担忧与风格挑刺一律丢弃。
+5. 纠错优先级：改架构/数据结构 > 类型/Lint（报错指明替代写法）> 行为测试 > 文字规则；能机检的不写 prose。
+6. 新增规则先查 §15 锚点表：有锚点改锚点，无锚点同步评估能否立锚。
+
+## 10. 前缀缓存：产品第一要义（Prompt Caching）
+
+推理成本与时延是核心竞争指标，前缀缓存是最有效杠杆——能力建设必须建立在「相邻请求 token 前缀命中率最大化」之上。对标 Claude Code：系统提示词与工具清单整场冻结、对话只尾部追加、历史仅在压缩点重写。
+
+**上下文模型：单一基座 + fork**（设计原文 `docs/superpowers/specs/2026-09-14-context-fork-design.md`）：
+
+```text
+[稳定段]     身份/输出约定/工具政策等共享行/工作目录（stableSegmentOf 单点）      ← 全层共享，逐字节冻结
+[AGENTS.md]    全局 → 项目两层冻结快照                                        ← 会话级常量
+[技能清单]   name+description 索引（同刷新点冻结、按名排序）                   ← 会话级常量，按需加载
+[压缩块]     会话链前缀折叠摘要                                              ← 唯一合法重写产物
+[会话链]     任务指令行+全量执行轨迹+结论行+环境事实行('env')                  ← append-only，只在尾部变
+[fork 尾追]  角色行+节点任务行+私有步骤                                        ← 仅 graph 节点/子智能体
+```
+
+主任务、plan 步骤、loop 修正轮是主链追加；graph 节点与子智能体是主链 fork（私有步骤不回主链，只回写结论/补丁行）。任何相邻帧差异只允许出现在尾部。
+
+**核心不变量**（违反即回归；任何新能力先回答「落在提示词哪个位置、击穿多长前缀」）：
+
+- **消息视图单一来源**：模型上下文只由 `buildMessages`（`context/messages.ts`）派生；稳定段单点 `stableSegmentOf`（`prompts/shared.ts`）；loop/graph 角色框定与任务文本复用主链（判据仲裁等独立一次性调用模板收 `prompts/`，内部同样禁时变字段）；提示词槽位（`prompts/registry.ts` 七槽三态两级覆盖解析）：call-time=memory-extraction / memory-consolidation / learned-distill / compaction / init-guide，属各自构造点的独立一次性小调用，不进主链任何帧——主链前缀零影响；chain-tail=plan-doc（随 note 一次入链）；session-frozen=sunx-strategy（进会话冻结段）；各层禁止自行拼提示词
+- **前置段字节冻结**：禁时间戳/随机值/时变字段；工具清单按名排序；环境事实行静态报装配根（会话级常量；运行期可变事实走链尾 env 行，见三段分流）；观察与事件一律尾部追加，禁写回前置段——链即记忆
+- **系统提示三段分流**：新增模型面信息按「信息会不会变」归段，禁止混装——**不变 → 稳定段；会变 → env 行；只说一次 → 普通行**
+  - 会话级常量 → 稳定段槽位（`stableSegmentOf` 单点，字节冻结零缓存失效）：数据域行、长会话提示行、技能/团队安装行、静态工作目录行（恒报装配根）、实体数据容器事实行（四根缺席=不落行）
+  - 运行期可变事实 → 链尾 `env` 行：当前工作目录（worktree 翻转）等——落链时机=**run 收束块尾（reply 行之后，链尾纯尾追）**，`ensureEnvWorkdirFact` 幂等对齐（措辞单点 `envWorkdirLine` 自带 supersedes，终态一行胜出；中途翻转不落中间行）；restoreSession 三位点（daemon attach/TUI resume+rewind 共用函数）后强制对齐活动根；仅 session 作用域（fork/clean 子代零主链写入）
+  - 一次性提示 → 普通链行/notice 双面：不承载持续事实，说完即逝——模型切换提示（notice=用户面 t() 双语、note 行=模型面英文单语）、工具回执、后台任务回执
+- **只增不改**：会话链 append-only，过期以补丁行追加修正；压缩是唯一合法重写点（预算驱动、滞回节流）；任务边界不重置上下文
+- **消息形态不变量**：tools 清单为请求级字段不进提示词文本；system 双消息（稳定段+会话冻结段）逐字节冻结
+- **用户级会话参数**：tier/模型选择/思考强度整场恒定或显式切换（经 `ModelSwitcher` 外壳换内芯、持有者引用不变）、不进提示词、模型无自调通道、系统不自动换档；effort 按七档阶梯降级、全不支持省略参数——前缀缓存零影响
+- **渲染期剪枝只随轮边界前移**：thinking 回传半径与图片半径同以「末条 reply 之后的首条 task」为轮起点——轮中穿插（steer）与目标重申行不改轮起点，轮内尾追任意链行既有帧逐字节不变；图片轮前历史按半径、轮内全保（超半径×4 才剪）。请求级字段（`models[].params` 自定义参数、自动 `prompt_cache_key` 按稳定段摘要派生、端点拒即省略）不进提示词正文
+- **动态改动一律尾追**：会话开始装载（AGENTS.md 两层/技能清单/记忆索引进冻结快照）→ 运行中任何变更只尾追说明行 → 轮次边界与跨天 resume 主动探测读盘比对，差异一律尾追。快照重写只发生在既有刷新点（构造/`/init`/`/new`/压缩成功），其余任何时刻不重建
+  - 注入面：AGENTS.md 两层独立基线（全局层 `SUNSHINEX_GLOBAL_AGENTS`（语义键 `globalAgents`）覆盖，缺失为合法态、消失同样尾追告知；全局文件在模型可写边界外）；技能清单变更尾追一行增量告知，正文经 `skill` 实时读盘置尾；记忆索引变更尾追全文块+supersession+slug 失联警告（索引快照不动，记录文件经 `read` 恒 live）
+  - 过期与冲突：新确认与链中旧条目冲突时不删不改，只尾追「过期/冲突说明行」声明以最新为准；读者按「后到者优先」取尾行，历史行留作审计
+  - 反面即回归：新内容插回前置段、就地改写历史行、为生效提前重建快照——任一条击穿其后全部前缀
+
+**验证与回归**（改动强制项）：
+
+- 提示词组装面改动附「相邻步前缀稳定」用例（首个差异点落尾部）；跨层改动附「主链↔fork 首帧严格前缀连续」用例；动态面会中变更附「相邻帧逐字节不变、新内容只以尾追行出现」用例。跑 `pnpm build` + 全量 + selfcheck
+- 新增进上下文的装配面/提示词产出面时，全仓审计动态源零泄漏（`new Date`/`Math.random`/`toISOString` 仅限旁路遥测与耗时统计）；确认无第四类动态面时同步更新本节清单
+- 端点侧缓存能力以探针口径观测（第二轮 `cached_tokens` > 0 即命中）；端点侧缺口归端点侧
+
+## 11. 长任务设计取向
+
+任务由完成判定驱动，非保守步数/超时中断驱动。**缺省放宽原则**：超时/轮次/步数/预算缺省按「真实长任务」量级取值——模型调用 600s、命令 1800s、输出缓冲 32MB、Reactor 400 步（`SUNSHINEX_MAX_STEPS`）、修正环 200 轮/12h（`SUNSHINEX_MAX_LOOP_ITERATIONS`）、全链 1000 节点步/2M tokens/24h（`SUNSHINEX_MAX_GRAPH_NODES`）；主链与子智能体 token 硬顶缺省**不设**（`SUNSHINEX_MAX_TOKENS`/`SUNSHINEX_SUBAGENT_TOKEN_CAP` 显式注入才生效；子智能体硬顶不继承父级）；墙钟为失控保底不进 settings 常规面。宁可放宽缺省，不靠保守中断制造假失败。
+
+**放宽不等于无界**：预算记账、错误局部化、fail-bounded 全保留——上限是安全网非期望路径。
+
+**新增参数**：缺省按长任务场景论证；测试可用显式小值构造边界，不得因测试便利反推缩水产品缺省；**各层缺省同量级一致——单层缩水即整链瓶颈**（入口/模板层显式覆盖值视同产品缺省同等论证）。调整任一处须同步评估其余层级（task_wait 阻塞到终态缺省 1800s 占工具执行槽等敏感点）。
+
+## 12. 交互面构建规范（TUI / GUI）
+
+构建规范、组件选型登记与 GUI 风格铁律九条唯一登记 `docs/GUI-STYLE.md`；交互面只做参数解析与呈现，共用 `src/runtime.ts` 装配根，只消费 SessionEvents 与 asker 契约。
+
+## 13. 平台兼容性目标
+
+「一份代码、三平台可部署」：Windows / macOS / Linux（Node ≥ 22.9）；命令执行以 POSIX sh 为基线，Windows 经 Git Bash 原生支持。机制细节见 docs/PLATFORM.md，本节只留编码强制的工程约束。
+
+- 版本下限 Node ≥ 22.9（engines 为准），实测基线 22 LTS 与 24.x
+- 路径一律 `path.join/resolve/relative` 禁手拼分隔符；子树包含判定一律走 `isWithin`（`src/paths.ts`）；命令执行收敛 `ProcessSandbox` 单点，平台分支只允许在该文件（登记例外见 `docs/PLATFORM.md` 子进程执行收敛面：工具型 git 直调、`serve/pty.ts` PTY 接缝与宿主侧生命周期/外设托管面）；pnpm scripts 零 shell 语法依赖（仅 `&&`）；glob 匹配与产物统一 `/` 分隔
+- 机器强制：CI 矩阵 ubuntu+windows × Node 22/24（fail-fast: false）；`.gitattributes`+`.editorconfig` 双管 LF 契约；子进程统一 `spawn(ComSpec, ['/c', cmd, ...])`，不用 `shell: true` 与 `args` 并用（DEP0190）
+- Landlock exec 写围栏 Linux-only（内核 ABI 探测），macOS/Windows 为 host 口径（ask 兜底）；隔离三态 `landlock | container | host`，auto 探测、selfcheck 上屏；`SUNSHINEX_SANDBOX=off` 一键关
+- 新增平台相关行为须在本节登记差异与结论，并同步复核 docs/PLATFORM.md
+- 测试命令对 shell 中立：断言前提以脚本文件或跨 shell 命令承载；shell 语义用例集中 `security/sandbox.test.ts`
+
+## 14. 语言规范：外观双语、提示词恒英文
+
+两条线各自独立、不得混用。
+
+- **外观（双语，可配置）**：用户直接看到的界面呈现——TUI chrome、审批卡、系统消息、命令帮助、CLI 用法与自检输出。`--language=en|zh`（缺省 en）经 `setLanguage()` 装配前一次性设定、会话内恒定；一律 `t(en, zh)` 调用时求值，禁模块级常量冻结
+- **提示词（恒英文单语，不可配置）**：凡进模型上下文的一切文案（系统提示词、工具名与描述、观察与错误、压缩摘要提示词、角色框定、生成类 goal、判据与链行）一律英文单语。理由：提示词是行为契约而非外观，单语可机械校验
+- **归属判据**：只看串有无写链（`appendChain`/`observation`/`steps`）——写链→英文单语；写死且零写链、只上屏→`t()` 双语。同文件两形态可并存，不按目录一刀切
+- **模型产出不译**：链行承载的模型产出正文照原样保留；我们自写的前缀与兜底文案用英文
+- **机械校验**：「非 `t()` 包裹的中文字面量零出现」于提示词与链产出面。豁免：项目专名与功能性非 ASCII（分句标点、框线字形）
+- **产出语言（模型自判）**：生成文档/答复正文/代码注释/提交说明由模型按当前项目既有文档风格自判，产品侧不设配置项
+- **daemon 回执产出**：serve 层命令回执与 notice/pump 提示恒英文单语字面量，不走 `t()`；例外=不可控动态照原样透传。渲染权在前端：GUI 用 `t()` + 固定头模式表（`gui/src/i18n-notice.ts`），TUI 在展示层 `t()`。模式表与 daemon 文案人工同源、两处同添（`i18n-notice.test.ts` 为防脱节锚）
+
+## 15. 规则 ↔ 守卫锚点对照表
+
+改规则先看锚点、加守卫先登记本表；规则被脚本或测试锁死后，正文删除重复表述只留本表行（/no-prose 纪律）。
+
+| 规则 | 锚点 | 备注 |
+|---|---|---|
+| 提示词恒英文单语（§14 写链面） | `src/harness/prompt-language.test.ts` | 外观双语 `t()` 面另见 `src/i18n.test.ts` |
+| 前缀缓存相邻帧稳定 / 动态面尾追（§10） | `src/harness/reactor.prefix.test.ts` | 组装面用例随改动强制项（§10 验证与回归） |
+| 稳定段 golden / Sunx 章程 / 共享行钉长（§10） | `src/harness/prompts/*.test.ts`（sunx-charter / entity-ref-line 等） | |
+| daemon 回执 ↔ GUI 模式表同源（§14） | `gui/src/i18n-notice.test.ts` | 防脱节锚 |
+| GUI 图标 ≥14px（GUI-STYLE 铁律 7） | `gui/src/icon-min.test.ts` | |
+| R1 分层反向边（§4） | `scripts/arch-check.mjs` + `src/arch-check.test.ts` | TECH-DEBT Q 类 tui 边族自此脚本化；目录级互引仍归 TECH-DEBT 人工轮 |
+| R2 ID 方言（§4） | 同上 | 前缀方言全表唯一登记见 src/ids.ts |
+| R3 提示词面动态源（§10） | 同上 | |
+| R4 spawn 平台约束（§13） | 同上 | |
+| R5 title= / 内联硬编码色值（GUI-STYLE 铁律 2/9） | 同上 | 图标尺寸归 icon-min.test，不双份 |
+| 现行豁免登记 | 6 处——R1×5（`cli/index.ts` 入口分发经 runTui 进 TUI、`cli/commands/selfcheck.ts` 冒烟消费 tui/selfcheck-smoke、`serve/commands.ts` 命令清单数据面居 tui/slash-commands、`serve/session-handlers.ts` restoreSession 三位点共用函数居 tui/session-snapshots（§10 钦定）、`session/journal.ts` type-only 留档残留（D80①））+ R5×1（`gui/src/pages/Files.tsx` 棋盘格 conic-gradient 渐变，2026-10-26 用户裁定视觉形态） | 豁免随收敛清退、登记册见各行 `arch-check-allow` 标注 |
+| §2 低频操作段 / §5 依赖台账 / §12 构建规范与铁律 / §3 全树 | `docs/RELEASE-DEPLOY.md` / `docs/DEPS-LEDGER.md` / `docs/GUI-STYLE.md` / `docs/REPO-MAP.md` | 正文只留指针，搬家零删减 |
+| 实证验收纪律六条（§9） | 无法机检 | 本节承载 |

@@ -85,8 +85,8 @@ test('旧档案容错：ctx-snap 行无 agents/teams sig 字段与段条目 → 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-legacy-'));
   const ctx = new ContextManager(root, {} as never);
   const ok = ctx.restoreSnapshot({
-    items: [{ part: 'instructions', kind: 'instruction', content: 'legacy SUNSHINE line' }],
-    sig: { skills: '', memory: '', sunshinex: null, globalSunshine: null },
+    items: [{ part: 'instructions', kind: 'instruction', content: 'legacy AGENTS line' }],
+    sig: { skills: '', memory: '', agentsDoc: null, globalAgents: null },
   });
   assert.equal(ok, true);
   // 旧档案无 agents/teams 基线字段 → 回种缺省 ''（零迁移容忍），exportSig 如实透出
@@ -95,5 +95,5 @@ test('旧档案容错：ctx-snap 行无 agents/teams sig 字段与段条目 → 
   // 旧档案无 agents/teams 段条目 → 分段空数组兜底，展平面仍含其余段
   assert.deepEqual(ctx.snapshotPartsView().agents, []);
   assert.deepEqual(ctx.snapshotPartsView().teams, []);
-  assert.ok(ctx.snapshotView().some((i) => i.content === 'legacy SUNSHINE line'));
+  assert.ok(ctx.snapshotView().some((i) => i.content === 'legacy AGENTS line'));
 });

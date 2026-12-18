@@ -11,7 +11,7 @@ import { visibleWorkspaces } from './project-menu-util';
 import { wsName } from '../ui-util';
 import { ModalShell } from '../components/modal-shell';
 
-/** 项目排序模式(2026-10-31 用户裁定三选):created=创建时间新→旧 / updated=更新时间新→旧 /
+/** 项目排序模式(三选):created=创建时间新→旧 / updated=更新时间新→旧 /
  *  natural=名称自然顺序;选择持久化 localStorage */
 type WsSortMode = 'created' | 'updated' | 'natural';
 const WS_SORT_KEY = 'sunshinex.ws-sort';
@@ -44,30 +44,30 @@ interface ProjectsSectionProps {
   readonly actionError: string;
   readonly rows: WorkspaceRow[] | null;
   readonly listError: string;
-  /** 展开中的组 slug 集(2026-11-18 用户裁定「打开项目菜单不要自动关闭另一个项目的」:多组同开) */
+  /** 展开中的组 slug 集(「打开项目菜单不要自动关闭另一个项目的」:多组同开) */
   readonly openSlugs: ReadonlySet<string>;
   /** 组会话行按 slug 分桶(各组独立惰拉;拉取失败静默降级,下轮轮询自愈) */
   readonly sessionsBySlug: Readonly<Record<string, SessionRow[] | null>>;
   /** G14.2xx 组内会话默认收窄:24h 内活跃全显(上限 10),显示更多放全量,收起复位(按组分桶) */
   readonly showAllBySlug: Readonly<Record<string, boolean>>;
   readonly onGroupShowMore: (slug: string) => void;
-  /** 移除工作区(2026-10-23 用户裁定):组头 ⋯→移除——仅摘出侧栏,数据保留;重新添加即原地加回。
-   *  2026-12-08 用户裁定「移除弹窗二选」:deleteSessions=true 连带清该项目全部会话档 */
+  /** 移除工作区:组头 ⋯→移除——仅摘出侧栏,数据保留;重新添加即原地加回。
+   *  「移除弹窗二选」:deleteSessions=true 连带清该项目全部会话档 */
   readonly onRemoveWorkspace: (slug: string, deleteSessions?: boolean) => void;
   /** 组头 ⋯→重命名(公共项目组件 C2):use-rename-workspace 单点弹窗由宿主(ProjectMenu)装配,
    *  本区只回抛整行(slug 寻址+预填名=宿主取别名优先);缺席(conn 缺 renameWorkspace 旧桩)=
    *  菜单项不渲染(降级) */
   readonly onRenameWorkspace?: (row: WorkspaceRow) => void;
-  /** 目录页签(2026-10-23 用户裁定):组头目录钮——开当前会话/项目第一会话的目录页签 */
+  /** 目录页签:组头目录钮——开当前会话/项目第一会话的目录页签 */
   readonly onOpenDirectory: (root: string) => void;
-  /** 2026-10-24 用户裁定:会话行 hover tooltip 分支信息(root→current branch;ProjectMenu 缓存拉取) */
+  /** 会话行 hover tooltip 分支信息(root→current branch;ProjectMenu 缓存拉取) */
   readonly branchByRoot?: Record<string, string>;
   /** 远程设备地址映射(hostId→档案 host 串 user@hostname/ip;公共项目组件 C3 hover 设备行数据源,
    *  ProjectMenu 按 remoteHosts join 合成;可选——缺席设备行只显主机名/通用标) */
   readonly hostAddrById?: Record<string, string>;
-  /** 主机连接状态 join 表(2026-12-07 用户裁定「hover 信息也显示连接状态」;hostId→池观测态) */
+  /** 主机连接状态 join 表(「hover 信息也显示连接状态」;hostId→池观测态) */
   readonly hostStateById?: Record<string, 'ready' | 'idle' | 'connecting' | 'error'>;
-  /** 远程主机设置跳转(2026-12-08 用户裁定「远程主机的三个点处,增加远程主机配置按钮,点击
+  /** 远程主机设置跳转(「远程主机的三个点处,增加远程主机配置按钮,点击
    *  跳转远程主机设置页面」;缺席=菜单项不渲染) */
   readonly onOpenHostSettings?: () => void;
   readonly activeRoot: string;
@@ -82,25 +82,25 @@ interface ProjectsSectionProps {
   readonly onArchiveRow: (id: string, archived: boolean) => void;
   /** T6 归档页入口(组头归档箱钮;可选——未配时钮不渲染) */
   readonly onOpenArchived?: () => void;
-  /** 2026-10-21 用户裁定:归档层模式——组头改题「归档会话」+X 退出,列表体整替为归档行 */
+  /** 归档层模式——组头改题「归档会话」+X 退出,列表体整替为归档行 */
   readonly archiveMode?: boolean;
-  /** 归档层作用域(2026-11-16 用户裁定「归档 Sunx ≠ 归档会话」;2026-11-22 用户裁定「通道归档
+  /** 归档层作用域(「归档 Sunx ≠ 归档会话」;「通道归档
    *  单独成域」):标题随域——'sunx'=「归档 Sunx」,'channel'=「归档通道」 */
   readonly archiveScope?: 'session' | 'sunx' | 'channel';
   readonly onExitArchive?: () => void;
-  /** 置顶(2026-10-21,GUI 专属):已钉 journalId 集(列表滤除)+ 行 hover 状态点位置顶钮。
+  /** 置顶(GUI 专属):已钉 journalId 集(列表滤除)+ 行 hover 状态点位置顶钮。
    *  onPinRow 载荷携 kind 快照(PinEntry 形态字段,菜单分支消费) */
   readonly pinnedIds: ReadonlySet<string>;
   readonly onPinRow: (row: { id: string; root: string; title?: string; updatedAt: number; kind?: string }) => void;
 }
 
 export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSectionProps): JSX.Element {
-  useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,2026-11-16 混排根修)
+  useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,混排根修)
   const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory, onOpenHostSettings } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
-  /** 项目排序(2026-10-31 用户裁定三选:创建时间/更新时间/自然顺序):组头排序钮弹层切换,
+  /** 项目排序(三选:创建时间/更新时间/自然顺序):组头排序钮弹层切换,
    *  localStorage 持久化;服务端缺省序=mtime 新→旧,客户端按模式重排 */
   const [wsSort, setWsSort] = useState<WsSortMode>(loadWsSort);
   const [sortOpen, setSortOpen] = useState(false);
@@ -109,17 +109,17 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
     localStorage.setItem(WS_SORT_KEY, m);
     setSortOpen(false);
   };
-  /** 组头 ⋯ 移除弹层(2026-10-23):存锚点坐标+slug,弹层随组头右缘下开 */
+  /** 组头 ⋯ 移除弹层:存锚点坐标+slug,弹层随组头右缘下开 */
   const [removeAsk, setRemoveAsk] = useState<{ slug: string; x: number; y: number } | null>(null);
-  /** 移除弹窗(2026-12-08 用户裁定「弹窗二次确认是否同时删除会话数据,还是只是移除项目,再次
+  /** 移除弹窗(「弹窗二次确认是否同时删除会话数据,还是只是移除项目,再次
    *  添加可显示当前项目会话数据」):deleteSessions 勾选态;确认即 onRemoveWorkspace 二参回抛 */
   const [removeDlg, setRemoveDlg] = useState<{ slug: string; name: string; deleteSessions: boolean } | null>(null);
-  /** 可见工作区集(排序+默认锚点滤除单点):列表渲染与空态判据同源——2026-12-06 用户裁定
+  /** 可见工作区集(排序+默认锚点滤除单点):列表渲染与空态判据同源——
    *  「怎么没有暂无项目占位」:行集非空但可见集为空(仅剩默认锚点 sunshinex-default 被滤)时
    *  同样出「暂无项目」引导行,项目区不再裸组头 */
   const shownWorkspaces = visibleWorkspaces(sortRows(rows ?? [], wsSort));
   if (archiveMode === true) {
-    /* 归档层(2026-10-21 用户裁定):组头=「归档会话」+X 退出(无折叠无归档/新增钮);列表体=归档行 */
+    /* 归档层:组头=「归档会话」+X 退出(无折叠无归档/新增钮);列表体=归档行 */
     return (
       <>
         <div className="sx-side-head sx-side-head-row sx-side-head-btn">
@@ -157,9 +157,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             aria-hidden="true"
             className={`sx-side-chev${projectsOpen ? ' open' : ''}`}
           />
-          {/* 2026-10-21 用户裁定:归档钮挨着新项目钮右侧成簇贴右——组头 space-between 会把裸子元素撑散,包右贴容器 */}
+          {/* 归档钮挨着新项目钮右侧成簇贴右——组头 space-between 会把裸子元素撑散,包右贴容器 */}
           <span className="sx-side-head-actions">
-            {/* 排序钮(2026-10-31 用户裁定:归档左侧)+三选弹层(SortPop 共用件) */}
+            {/* 排序钮(归档左侧)+三选弹层(SortPop 共用件) */}
             <SortPop
               open={sortOpen}
               ariaLabel={t('Sort projects', '项目排序')}
@@ -211,7 +211,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             )}
             {shownWorkspaces.map((row) => {
               const root = row.root; // const 捕获:root 收窄可入回调
-              // 本组数据/开合态(2026-11-18 多组同开:各行只读自己的桶,互不串档)
+              // 本组数据/开合态(多组同开:各行只读自己的桶,互不串档)
               const groupSessions = sessionsBySlug[row.slug] ?? null;
               const groupOpen = openSlugs.has(row.slug);
               // G14.2xx 组内会话默认收窄:默认显 24h 内活跃(最多 10;活跃不足 10 有几条显几条),
@@ -223,7 +223,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
               const showAll = showAllBySlug[row.slug] === true;
               const isActiveRow = (sr: SessionRow) =>
                 activeSessionId !== '' && (sr.liveSessionId === activeSessionId || journalOfSession.get(activeSessionId) === sr.id);
-              // 置顶滤除先行(2026-10-22 用户裁定:分页只数实际可显示行——钉/归档过滤不计为隐藏内容)
+              // 置顶滤除先行(分页只数实际可显示行——钉/归档过滤不计为隐藏内容)
               const listable = sorted24.filter((sr: SessionRow) => !pinnedIds.has(sr.id));
               const headRows = showAll ? listable : listable.slice(0, defN);
               const tailRows = showAll ? [] : listable.slice(defN).filter((sr: SessionRow) => isActiveRow(sr));
@@ -242,16 +242,16 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                       className={`workspace-toggle sx-group-head${root !== undefined && root === activeRoot ? ' active' : ''}`}
                       disabled={root === undefined}
                       aria-expanded={groupOpen}
-                      data-root={root} /* 2026-10-23:路径 tooltip 退役后,测试定位改走无视觉 data-root */
+                      data-root={root} /* 路径 tooltip 退役后,测试定位改走无视觉 data-root */
                       onClick={() => onToggleGroup(row)}
                     >
-                      {/* 项目位图标分流(2026-12-07 用户裁定「项目分组远程行=云图标 项目名 主机标识」):
-                          远程 Cloud/本地 Folder(开合换态);名后缀=主机标识(2026-12-07 追加裁定「默认
+                      {/* 项目位图标分流(「项目分组远程行=云图标 项目名 主机标识」):
+                          远程 Cloud/本地 Folder(开合换态);名后缀=主机标识(「默认
                           是主机名(别名),详情只在编辑/hover 露」——别名优先,缺别名回主机地址
                           (hostAddrById 查表),双缺零后缀) */}
                       <span className={`sx-ws-folder${row.kind === 'remote' && row.hostId !== undefined && props.hostStateById?.[row.hostId] === 'error' ? ' is-err' : ''}`} aria-hidden="true">
                         {row.kind === 'remote' ? (
-                          // 连接失败云图标变红(2026-12-08 用户实测「无法连接远程主机时,云图标变成红色」:
+                          // 连接失败云图标变红(「无法连接远程主机时,云图标变成红色」:
                           // hostStateById 池观测 error → err 色标,复连成功随状态帧回落)
                           <Cloud size={16} strokeWidth={1.75} />
                         ) : groupOpen ? (
@@ -268,9 +268,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                         return suffix !== '' && row.kind === 'remote' && <span className="sx-ws-addr">{suffix}</span>;
                       })()}
                     </button>
-                    {/* 2026-10-28 用户裁定:计数徽章移出组头按钮,作为行内均匀项贴 ⋯ 簇左侧
+                    {/* 计数徽章移出组头按钮,作为行内均匀项贴 ⋯ 簇左侧
                         (与行尾按钮同距同节奏;点击同切换组展开) */}
-                    {/* 2026-10-28 用户裁定:四图标簇(计数/⋯/目录/新会话)静默态整簇隐没不占位,
+                    {/* 四图标簇(计数/⋯/目录/新会话)静默态整簇隐没不占位,
                         项目名占满全行;行 hover/focus 整簇淡入覆盖名尾(左缘渐隐垫保可读) */}
                     <span className="ws-row-actions">
                       <button
@@ -282,8 +282,8 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                       >
                         {row.sessionCount}
                       </button>
-                      {/* 组头 ⋯ 操作钮(2026-10-23 用户裁定:hover 显形 sx-iconbtn 同款,居新会话钮左侧;
-                          2026-12-08 用户裁定「远程控制不显示编辑/删除/移除按钮」:暴露面整钮收起) */}
+                      {/* 组头 ⋯ 操作钮(hover 显形 sx-iconbtn 同款,居新会话钮左侧;
+                          「远程控制不显示编辑/删除/移除按钮」:暴露面整钮收起) */}
                       {!isRemoteExpose() && (
                         <button
                           type="button"
@@ -300,7 +300,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                           <MoreHorizontal size={14} strokeWidth={1.75} />
                         </button>
                       )}
-                      {/* 组头目录钮(2026-10-23 用户裁定):⋯ 与新会话之间——开当前会话/项目第一会话的
+                      {/* 组头目录钮:⋯ 与新会话之间——开当前会话/项目第一会话的
                           目录页签 */}
                       {root !== undefined && (
                         <button
@@ -347,14 +347,14 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                             : sr.liveSessionId !== undefined && sr.liveSessionId !== activeSessionId;
                           const label = sr.title ?? sr.firstUser ?? t('New session', '新会话');
                           // G14.188 项目组会话行同样 hover 出会话信息(与最近会话行同款;贴主对话缘);
-                          // 2026-10-26 四段悬浮卡制:文本 meta 行退役,info 直传卡面(分支名根组取)
+                          // 四段悬浮卡制:文本 meta 行退役,info 直传卡面(分支名根组取)
                           return (
                             <SessionRowView
                               key={sr.id}
                               rowId={sr.id}
                               label={label}
                               info={{
-                                // 行根优先(2026-11-11 树会话):隔离会话 sr.root=工作树路径,分支/地址都按真根取
+                                // 行根优先(树会话):隔离会话 sr.root=工作树路径,分支/地址都按真根取
                                 branch: root !== undefined ? props.branchByRoot?.[sr.root ?? root] ?? props.branchByRoot?.[root] : undefined,
                                 runs: sr.runs,
                                 steps: sr.steps,
@@ -362,7 +362,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                                 rootPath: sr.root !== undefined && sr.root !== '' ? sr.root : root,
                                 // 主机名随组(Task 14):远程组行卡显主机显示名(本地组不落键,卡面零变化)
                                 ...(row.kind === 'remote' && row.hostName !== undefined && row.hostName !== '' ? { hostName: row.hostName } : {}),
-                                // 设备地址(C3,2026-12-06 用户裁定「hover 加所属设备 ip 用户」):ProjectMenu 按
+                                // 设备地址(C3,「hover 加所属设备 ip 用户」):ProjectMenu 按
                                 // remoteHosts join 合成 hostId→host 串透传;缺映射=设备行只显主机名/通用标
                                 ...(row.kind === 'remote' && row.hostId !== undefined && props.hostAddrById?.[row.hostId] !== undefined ? { deviceAddr: props.hostAddrById[row.hostId] } : {}),
                                 ...(row.kind === 'remote' && row.hostId !== undefined && props.hostStateById?.[row.hostId] !== undefined ? { deviceState: props.hostStateById[row.hostId] } : {}),
@@ -418,7 +418,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             onClose={() => setRemoveAsk(null)}
             items={[
               // 重命名(公共项目组件 C2):use-rename-workspace 单点弹窗,宿主按行装配;conn 缺
-              // 写面=项不渲染(降级)。远程暴露面整菜单收起(2026-12-08 用户裁定「远程控制不
+              // 写面=项不渲染(降级)。远程暴露面整菜单收起(「远程控制不
               // 显示编辑/删除/移除按钮」)
               ...(onRenameWorkspace !== undefined
                 ? [
@@ -433,7 +433,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                     },
                   ]
                 : []),
-              // 远程主机设置(2026-12-08 用户裁定「远程主机的三个点处,增加远程主机配置按钮,点击
+              // 远程主机设置(「远程主机的三个点处,增加远程主机配置按钮,点击
               // 跳转远程主机设置页面」):远程行专属,宿主 onOpenHostSettings 跳设置远程主机面
               ...(askRow?.kind === 'remote' && onOpenHostSettings !== undefined
                 ? [
@@ -457,8 +457,8 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
           />
           );
         })()}
-        {/* 移除弹窗(2026-12-08 用户裁定「弹窗二次确认是否同时删除会话数据,还是只是移除项目,
-            再次添加可显示当前项目会话数据」+同日「文案仔细斟酌」):默认仅移除(数据保留,重新
+        {/* 移除弹窗(「弹窗二次确认是否同时删除会话数据,还是只是移除项目,
+            再次添加可显示当前项目会话数据」):默认仅移除(数据保留,重新
             添加找回会话),勾选=彻底铲除(全部会话永久删除,按钮转红) */}
         {removeDlg !== null && (
           <ModalShell

@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, FolderOpen, Globe } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
+import { isDefaultWorkspacePath } from '../ui-util';
 import { SourceBadge } from './SourceBadge';
 import type { SourceBadgeProps } from './SourceBadge';
-import { Select } from '../components/controls';
 import { ModalShell } from '../components/modal-shell';
+import { ProjectSelect, projectRowIcon, projectRowLabel, type ProjectSelectConn, type ProjectSelectRow } from '../project-picker/ProjectSelect';
+import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/ProjectCreateDialog';
+import { usePopOutsideClose } from '../use-pop-outside-close';
+import type { WorkspaceRow } from '../../src/connection';
 
-/** 统一开关(2026-11-17 用户裁定「设置页所有开关换胶囊按钮,黑白灰配色,不要绿色,稍大」):
+/** 统一开关(「设置页所有开关换胶囊按钮,黑白灰配色,不要绿色,稍大」):
  *  sx-switch 令牌单点——胶囊形状(corner-shape:initial 拔出全局超椭园级联,端部正圆弧不被拉椭圆);
  *  on=var(--fg) 黑白反色(原 --ok 绿退役),off=fg 20% 灰;40×22 较原 26×15 大一档。
  *  设置页布尔行(DarkSurfaceRow)与各卡片头开关(MCP/插件/技能/资源卡)共用 */
@@ -39,76 +44,149 @@ export function Switch({ on, onToggle, ariaLabel, disabled, title }: {
 /**
  * Task 21 设置共享组件 kit(Phase F 六面板改版的统一消费面,T22-27 逐页verbatim消费):
  * - ScopeSelect:作用域目标选择器下拉(共享 Select 弹层控件,规则见下方组件注)——资源页
- *   工具栏内联目标选择面(2026-10-29 用户裁定:工具栏三件套入页,壳顶分段控件撤除,
+ *  工具栏内联目标选择面(工具栏三件套入页,壳顶分段控件撤除,
  *   目标状态留壳层统一下发)。
  * - SearchBar:受控输入+内置 200ms 防抖(契约见 SearchBarProps 注)——列表过滤统一入口。
  * - ResourceCard:资源卡(icon/标题/副题/来源徽标/chips/开关/actions)——结构沿 sx-mcp-card
  *   现行卡片语言(surface-elevated 面+border 圆角+头部行),开关=Switch 组件(sx-switch 令牌);
  *   children=折叠详情(<details>,summary「Details/详情」)。
  * - EditorModal:居中模态编辑对话框(遮罩+居中;Cancel/右上 ×/Esc/遮罩点击=onClose,Save=
- *   onSubmit)——raw/JSON 类编辑面统一容器(2026-10-29 用户裁定:弹窗替换右滑抽屉;Esc 走
+ *  onSubmit)——raw/JSON 类编辑面统一容器(弹窗替换右滑抽屉;Esc 走
  *   document 捕获段并 stopPropagation——设置壳「Esc 回会话态」监听在 document 冒泡段,弹窗
  *   开着时 Esc 只关弹窗不退设置态;焦点落对话框,不做完整焦点陷阱)。
- * - ModalTabs:弹窗顶部 Tab 条(2026-10-29 用户裁定:MCP/Plugins 配置弹窗改「配置|源码」两 Tab
+ * - ModalTabs:弹窗顶部 Tab 条(MCP/Plugins 配置弹窗改「配置|源码」两 Tab
  *   替代"表单+折叠 JSON 段"堆叠;共享件,role=tablist/tab)。同轮裁定:ScopeSelect 工具栏下拉
  *   定宽(sx-dd-fixed 150px,超长项目名 ellipsis+title tip 全名)。
  * - EmptyState/ErrorBanner:空态/错误条(role=alert,沿 home-error 的告警语义)。
- * - ModalField:弹窗表单行(2026-10-30 用户裁定:弹窗内容对齐主设置面行形态)——label(+hint)
+ * - ModalField:弹窗表单行(弹窗内容对齐主设置面行形态)——label(+hint)
  *   行与控件行两段纵向,字级/间距对齐 .sx-setting-label/.sx-setting-desc;纯容器零逻辑
  *   (children 原样透传,受控件/aria-label 全由消费方持有)。
  * 样式零新依赖:全部走 app.css 既有令牌(--surface-elevated/--border/--radius 系列/--warn…),
  * 新类前缀 sx-scope-/sx-search-/sx-rc-/sx-drawer-field/sx-empty-/sx-error-(Task 21 追加段)+
- * sx-editor-modal-/sx-res-toolbar(2026-10-29 追加段)+ sx-modal-field-(2026-10-30 追加段,同纯加法纪律)。
+ * sx-editor-modal-/sx-res-toolbar(追加段)+ sx-modal-field-(追加段,同纯加法纪律)。
  * 字符串一律渲染期 t(en,zh)(G14.213 设置面 i18n 纪律)。
  */
 
 /** 设置作用域(与 src/catalog/types 的 Scope 同形——gui 侧自持别名,面板 props 统一此名) */
 export type SettingsScope = 'global' | 'project';
 
-/** 作用域目标选择器选项行:value=项目 root('' = 全局);label=项目名(basename) */
-export interface ScopeOption {
-  readonly value: string;
-  readonly label: string;
+/** ScopeSelect 连接面(结构子集,Connection 实传满足):行数据源 + 行 ⋯ 编辑族 + 创建弹窗面 */
+export interface ScopeSelectConn extends ProjectSelectConn, ProjectCreateConn {
+  workspaces(): Promise<WorkspaceRow[]>;
 }
 
-/** root → 项目显示名(取末段 basename;win32 反斜杠/unix 斜杠双容错,纯路径段) */
-export function scopeTargetLabel(root: string): string {
-  const parts = root.split(/[\\/]/).filter((p) => p !== '');
-  return parts[parts.length - 1] ?? root;
-}
-
-/** 缺省选项面(壳未下发 scopeOptions 时——pane 直渲/桩测):全局 + 当前 root(非空时)。
- *  壳层真值面=GET /workspaces 注册表(全局+全部注册项目按名排序),见 SettingsShell */
-export function defaultScopeOptions(root: string): ScopeOption[] {
-  const opts: ScopeOption[] = [{ value: '', label: t('Global', '全局') }];
-  if (root !== '') opts.push({ value: root, label: scopeTargetLabel(root) });
-  return opts;
-}
-
-/** ScopeSelect props:目标选择器受控——value=当前目标项目 root('' = 全局);options=壳装配的
- *  全局+注册项目清单;onChange 上抛新目标 root 字符串('' = 全局) */
+/** ScopeSelect props(「设置页所有项目选择复用工作区项目下拉」):root=当前目标
+ *  ('' = 全局,'all' = 全部项目可选面);conn=行数据源+⋯编辑族+添加弹窗面(缺席=纯静态行降级);
+ *  allowAllProjects=「全部项目」行(跨项目视图语义由 pane 承载,缺省不渲染) */
 interface ScopeSelectProps {
-  readonly value: string;
-  readonly options: readonly ScopeOption[];
-  readonly onChange: (value: string) => void;
+  readonly root: string;
+  readonly onChange: (root: string) => void;
+  readonly conn?: ScopeSelectConn;
+  readonly allowAllProjects?: boolean;
+  /** 行 ⋯ 改名/删除落档成功回调(宿主重拉注册表;缺席=回源交 daemon 广播链) */
+  onRenamed?: () => void;
+  onRemoved?: () => void;
+  /** 行直注(测试/预置面):跳过异步拉取,行同步在座 */
+  initialRows?: ProjectSelectRow[];
 }
 
-/** 作用域目标选择器下拉(2026-10-29 用户裁定:两选项形态退役,改目标选择器):
- *  沿共享 Select 弹层控件(sx-dd 同款样式);选项=「全局」+ 全部已注册项目(按项目名);
- *  选哪个项目,资源页读写就锚定哪个项目(壳换发 root/scope 后 pane 重拉)——不再限于
- *  当前打开的会话项目。2026-10-29 用户裁定(下拉定宽):sx-dd-fixed 150px 固定宽不随内容
- *  伸缩,超长项目名 ellipsis 截断(.sx-dd-value 既有规则),title tip 提示全名 */
-export function ScopeSelect({ value, options, onChange }: ScopeSelectProps): JSX.Element {
-  const current = options.find((o) => o.value === value);
+/** 作用域目标选择器 v2(「设置页所有项目选择复用工作区项目下拉框,同样支持
+ *  添加和编辑项目,远程项目等」):ProjectSelect 完整组件嵌入——行前缀图标(默认锚 Monitor/本地
+ *  Folder/远程 Cloud)、筛选行、行 ⋯ 改名/删除/远程主机配置、「添加工作区项目…」入口
+ *  (ProjectCreateDialog 弹窗,远程源/设备下拉全量),顶部合成行「全局」(Globe)/「全部项目」
+ *  (FolderOpen,allowAllProjects 在座)。触发条挂 sx-dd-trigger 既有族(aria-label=Settings
+ *  scope,测试/读屏面不变),弹层 drop-down 定位(toolbar 锚定,CSS .sx-scope-bar 段)。 */
+export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, onRenamed, onRemoved, initialRows }: ScopeSelectProps): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [rows, setRows] = useState<ProjectSelectRow[]>(initialRows ?? []);
+  const [createOpen, setCreateOpen] = useState(false);
+  const popRef = useRef<HTMLDivElement | null>(null);
+  usePopOutsideClose(open, '.proj-pop', '.sx-scope-bar', () => setOpen(false));
+  /** 行数据源:开弹层惰性拉 + 改名/删除/创建回源(宿主 onRenamed/onRemoved 旁挂上抛) */
+  const fetchRows = (): void => {
+    conn?.workspaces?.().then((ws) => {
+      setRows(ws.map((w) => ({ slug: w.slug, root: w.root, name: w.name, kind: w.kind, hostId: w.hostId, hostName: w.hostName, ...(w.isDefault === true ? { isDefault: true } : {}), sessionCount: 0 })));
+    }, () => setRows([]));
+  };
+  useEffect(() => {
+    if (initialRows === undefined) fetchRows(); // 挂载即拉:选中条回显(label/别名/默认锚图标)不依赖展开弹层
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conn]);
+  useEffect(() => {
+    if (open && initialRows === undefined) fetchRows();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, conn]);
+  const refresh = (): void => {
+    fetchRows();
+    onRenamed?.();
+  };
+  const pickedRow = rows.find((r) => r.root === root);
+  // 行未到达前用路径串判定兜底(默认锚 root 末段),避免默认工作区回显成裸目录名
+  const pickedIsDefault = pickedRow?.isDefault === true || (pickedRow === undefined && isDefaultWorkspacePath(root));
+  const pickedLabel = root === ''
+    ? t('Global', '全局')
+    : allowAllProjects && root === 'all'
+      ? t('All projects', '全部项目')
+      : projectRowLabel({ root, name: pickedRow?.name, isDefault: pickedIsDefault }, t);
+  const topPicks: Array<{ id: string; label: string; icon: LucideIcon }> = [
+    { id: '', label: t('Global', '全局'), icon: Globe },
+    ...(allowAllProjects ? [{ id: 'all', label: t('All projects', '全部项目'), icon: FolderOpen }] : []),
+  ];
+  // 选中条前缀图标(「选中后,选中行前面显示对应图标」):全局 Globe/全部项目
+  // FolderOpen/项目行=行图标同源单点(远程 Cloud/默认锚 Monitor/本地 Folder)
+  const TriggerIcon = root === '' ? Globe : allowAllProjects && root === 'all' ? FolderOpen : projectRowIcon(root, pickedRow?.slug, pickedIsDefault);
   return (
-    <Select
-      className="sx-dd-fixed"
-      ariaLabel={t('Settings scope', '配置作用域')}
-      value={value}
-      options={options.map((o) => ({ v: o.value, l: o.label }))}
-      title={current?.label}
-      onChange={onChange}
-    />
+    <div className="sx-dd sx-dd-fixed sx-scope-bar">
+      <button
+        type="button"
+        className="sx-dd-trigger"
+        aria-label="Settings scope"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="sx-dd-main">
+          <TriggerIcon size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span className="sx-dd-value">{pickedLabel}</span>
+        </span>
+        <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <ProjectSelect
+          rows={rows}
+          picked={root}
+          query={query}
+          onQuery={setQuery}
+          onPick={(v) => {
+            onChange(v);
+            setOpen(false);
+          }}
+          conn={conn as ProjectSelectConn | undefined}
+          topPicks={topPicks}
+          onCreateProject={conn !== undefined ? () => setCreateOpen(true) : undefined}
+          onRenamed={refresh}
+          onRemoved={() => {
+            refresh();
+            onRemoved?.();
+          }}
+          hint=""
+          projRef={popRef}
+        />
+      )}
+      {createOpen && conn !== undefined && (
+        <ProjectCreateDialog
+          conn={conn}
+          onConfirm={(created) => {
+            onChange(created);
+            setCreateOpen(false);
+            setOpen(false);
+            fetchRows();
+          }}
+          onCancel={() => setCreateOpen(false)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -118,7 +196,7 @@ interface ModalTabItem {
   readonly label: string;
 }
 
-/** ModalTabs props:受控顶部 Tab 条(2026-10-29 用户裁定:MCP/Plugins 配置弹窗改「配置|源码」
+/** ModalTabs props:受控顶部 Tab 条(MCP/Plugins 配置弹窗改「配置|源码」
  *  两 Tab 替代"表单+折叠 JSON 段"堆叠;切 Tab 不清内容——内容留存由弹窗宿主持有)。
  *  role=tablist/tab+aria-selected(键盘焦点沿钮原生序,无 roving tabindex——弹窗内两 Tab 小集,
  *  Tab 键遍历即可达) */
@@ -209,7 +287,7 @@ export function SearchBar({ value, placeholder, onChange }: SearchBarProps): JSX
 /** ResourceCard props:icon 任意节点(aria-hidden 装饰位);subtitle 副题行;chips 任意 chips 行
  *  (sx-chip 令牌);badge=SourceBadgeProps 直通;enabled+onToggle 同在才渲染开关(Switch 组件,
  *  aria-label=`Enable {title}`——enabled 缺省 true);actions=卡尾操作钮行;
- *  body=直显卡身(2026-10-31 用户裁定:描述等内容不折「详情」,直接展示);children=折叠详情
+ *  body=直显卡身(描述等内容不折「详情」,直接展示);children=折叠详情
  *  (<details>,summary「Details/详情」)。根元素 <li>——置于 ul.sx-rc-list(或既有 sx-mcp-list
  *  语言)列表内消费 */
 interface ResourceCardProps {
@@ -250,11 +328,11 @@ export function ResourceCard({ icon, title, subtitle, chips, badge, enabled, onT
       </div>
       {chips !== undefined && <div className="sx-rc-chips">{chips}</div>}
       {actions !== undefined && <div className="sx-card-actions">{actions}</div>}
-      {/* 展开面板(2026-11-17 对齐修复):操作行之后整宽块——团队章程等长内容左右与卡片内缘对称 */}
+      {/* 展开面板(对齐修复):操作行之后整宽块——团队章程等长内容左右与卡片内缘对称 */}
       {body !== undefined && <div className="sx-rc-body">{body}</div>}
       {children !== undefined && (
         <details className="sx-rc-details">
-          {/* 2026-11-07 用户裁定:原生三角退役→胶囊开关(chevron 随开合旋转,面底语言同 ghost 钮) */}
+          {/*  原生三角退役→胶囊开关(chevron 随开合旋转,面底语言同 ghost 钮) */}
           <summary>
             {t('Details', '详情')}
             <ChevronDown size={16} strokeWidth={2} className="sx-disc-chev" aria-hidden="true" />
@@ -266,7 +344,7 @@ export function ResourceCard({ icon, title, subtitle, chips, badge, enabled, onT
   );
 }
 
-/** 高级设置折叠壳（2026-11-29 用户裁定「除了一些必须设置的,其他的设置可以放到高级折叠中;
+/** 高级设置折叠壳（「除了一些必须设置的,其他的设置可以放到高级折叠中;
  *  折叠形式也是 C 端的样式」）:单行头钮(label+chevron 随开合旋转)+展开体——圆角卡面,
  *  非 fieldset 表单语言。开合态本组件自持;defaultOpen 供深链/测试面。展开体恒挂载+
  *  grid 0fr→1fr 高度过渡（铁律 3 平滑过渡;.sx-collapse 同族,内衬层承载 padding——
@@ -295,7 +373,7 @@ export function AdvancedCollapse({ label, children, defaultOpen = false }: {
 interface EditorModalProps {
   readonly open: boolean;
   readonly title: string;
-  /** 标题图标（反馈轮 2026-11-30 远程访问弹窗：标题前置图标；可选——缺省无图标零影响） */
+  /** 标题图标（远程访问弹窗：标题前置图标；可选——缺省无图标零影响） */
   readonly titleIcon?: ReactNode;
   readonly onClose: () => void;
   readonly onSubmit: () => void;
@@ -304,9 +382,9 @@ interface EditorModalProps {
   readonly modifier?: string;
 }
 
-/** 居中模态编辑对话框(2026-10-29 用户裁定:弹窗替换右滑抽屉;raw/JSON 编辑统一容器):ModalShell
- *  组合(D96)+form 体 Save/Cancel 尾栏;尺寸 2026-10-30 用户裁定加宽:min(92vw,680px)/max-height
- *  84vh 内滚动(app.css 覆写段)。modifier(2026-11-29):透传 ModalShell 修饰类——通道新增弹窗
+/** 居中模态编辑对话框(弹窗替换右滑抽屉;raw/JSON 编辑统一容器):ModalShell
+ *  组合(D96)+form 体 Save/Cancel 尾栏;尺寸  加宽:min(92vw,680px)/max-height
+ *  84vh 内滚动(app.css 覆写段)。modifier:透传 ModalShell 修饰类——通道新增弹窗
  *  固定高防抖(sx-channel-add)用 */
 export function EditorModal({ open, title, onClose, onSubmit, children, modifier }: EditorModalProps): JSX.Element | null {
   if (!open) return null;
@@ -321,7 +399,7 @@ export function EditorModal({ open, title, onClose, onSubmit, children, modifier
       >
         <div className="sx-editor-modal-fields">{children}</div>
         <div className="sx-card-actions sx-editor-modal-actions">
-          {/* 按钮位（2026-11-23 用户裁定「取消等在左侧,确认保存等在右侧」）：取消左/保存右,容器 space-between */}
+          {/* 按钮位（「取消等在左侧,确认保存等在右侧」）：取消左/保存右,容器 space-between */}
           <button type="button" onClick={onClose}>
             {t('Cancel', '取消')}
           </button>
@@ -362,7 +440,7 @@ interface ConfirmDeleteButtonProps {
   readonly onConfirm: () => void;
 }
 
-/** 两段式删除确认钮(2026-10-30 用户裁定「删除按钮应该有二次确认,原地显示确认红按钮」):
+/** 两段式删除确认钮(「删除按钮应该有二次确认,原地显示确认红按钮」):
  *  同一按钮原地两段——首击=武装(变红显「确认删除」并落焦,Enter 同确认),DELETE_CONFIRM_MS
  *  内再击才执行 onConfirm;超时/失焦(点击他处/Tab 离开)自动解除回「删除」。确认前零副作用,
  *  无弹窗无遮罩。aria-label 恒定不变段,accessible name 稳定 */

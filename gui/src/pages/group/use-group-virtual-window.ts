@@ -1,5 +1,5 @@
 /**
- * 群聊虚拟窗机件（D118 批2 自 GroupChatPage.tsx 逐字平迁,行为零变化）：2026-11-30 群聊卡顿轮的
+ * 群聊虚拟窗机件（D118 批2 自 GroupChatPage.tsx 逐字平迁,行为零变化）：群聊卡顿的
  * 窗口切片/覆盖补挂/RO 实测落账/前插补偿/跳转桥一条域一个文件（MessageList 同模型简化版）。
  * 群消息是扁平小行(无日分组/流式块/折叠),窗口机件精简:高度=估算(estLines 行数口径)
  * +挂载 RO 实测即时落账(行小,无布局风暴面;流式延迟落账逻辑不适用),视口上方行变化同帧
@@ -12,7 +12,7 @@ import { sliceRange, estLines } from '../chat/transcript-units';
 import { capGroupCache, groupScrolls } from './use-group-room';
 import type { SunxRoomMessage } from '../../connection-types';
 
-/** 群消息实测高按群持久(2026-11-30 群聊虚拟窗):重进群命中上次实测,首帧 spacer/滚动条比例
+/** 群消息实测高按群持久(群聊虚拟窗):重进群命中上次实测,首帧 spacer/滚动条比例
  *  一次到位;跨群 LRU 由 capGroupCache 收容量 */
 const groupHeights = new Map<string, Map<string, number>>();
 const GROUP_VOVERSCAN = 900;

@@ -4,7 +4,7 @@ import { artifactKey, type ArtifactRow } from '../artifacts';
 import { t } from '../i18n';
 import type { Connection } from '../connection';
 
-/** 产物库页签(2026-11-12 spec §6;2026-11-14 kind 化):会话级聚合(GET /session/:id/artifacts,
+/** 产物库页签(spec §6;kind 化):会话级聚合(GET /session/:id/artifacts,
  *  跨 run 按 artifactKey 去重保留最新,含子 run);行卡复用轮末 ArtifactCardView 三分支
  *  (file=侧栏预览+外部菜单/url=右栏 Web 页签+系统浏览器/command=复制);点行名=file 侧栏预览。
  *  onOpError=外部打开失败浮出——页签装配面(registry Package)暂无错误回传面,prop 可选缺省不接线 */
@@ -43,7 +43,7 @@ export function ArtifactsTab({ conn, sessionId, root, refreshNonce, onOpenFile, 
     <div className="sx-artifacts-page">
       {error !== '' && <div className="sx-artifacts-empty">{error}</div>}
       {error === '' && items === null && <div className="sx-artifacts-empty">{t('Loading…', '加载中…')}</div>}
-      {/* 空态与计划页/看板页同语言(2026-11-16 用户实测「暂无产物和其他不一样」):board-empty-state
+      {/* 空态与计划页/看板页同语言(「暂无产物和其他不一样」):board-empty-state
           标题+提示、整页居中——不再左上一行灰字 */}
       {empty && (
         <div className="board-empty-state" role="status">

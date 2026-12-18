@@ -94,13 +94,13 @@ export function teamTokenCapEnv(env: NodeJS.ProcessEnv = process.env): number | 
   return positiveIntOrUndefined(env, 'SUNSHINEX_TEAM_TOKEN_CAP');
 }
 
-/** teammate 数量帽（2026-10-06 用户实机「4 太少」提额）：SUNSHINEX_MAX_TEAMMATES 正整数生效，
+/** teammate 数量帽（「4 太少」提额）：SUNSHINEX_MAX_TEAMMATES 正整数生效，
  *  未设/空 = 缺省 8（DEFAULT_MAX_TEAMMATES），非正整数 fail-fast 带槽名；消费点 TeamRegistry 构造缺省 */
 export function maxTeammatesEnv(env: NodeJS.ProcessEnv = process.env): number {
   return positiveIntOrUndefined(env, 'SUNSHINEX_MAX_TEAMMATES') ?? 8;
 }
 
-/** 模型调用超时 env 解析（J9b 迁入，2026-10-04 归口 termination-config——超时旋钮单点，先例 contextWindowEnv；
+/** 模型调用超时 env 解析（J9b 迁入归口本模块——超时旋钮单点，先例 contextWindowEnv；
  *  对齐 CLAUDE §12「模型调用超时 600s」的可调口径）：SUNSHINEX_MODEL_TIMEOUT_MS 正整数生效，
  * 未设/空串/非正整数静默忽略回适配器内建 600s。**刻意不并入本文件 positiveIntOrUndefined 的
  * fail-fast 口径**（批F 裁决：装配根不打断启动，与 runtime.ts resolveEffortConfig 对非法 env 同宽；
@@ -122,3 +122,8 @@ export function reciteEveryEnv(env: NodeJS.ProcessEnv = process.env): number {
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : 0;
 }
+
+/** 连续自动唤醒上限缺省值（B-P1 批二 WAKE 单点化，spec §5.2）：session/wake.ts WakeController
+ *  maxChain 缺省与 prompts/shared.ts SUNX_LOOP_LINE 提示词行同源引用——消「提示词 ~10 × 控制器 10」
+ *  双源漂移（harness 不反向 import session 层，常量归本单点）。数值语义见 wake.ts（合批窗口另置） */
+export const WAKE_MAX_CHAIN_DEFAULT = 10;

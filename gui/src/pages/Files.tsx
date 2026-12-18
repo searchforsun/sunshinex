@@ -35,7 +35,7 @@ interface FilesProps {
   sessionId: string;
   /** 到场自动加载的路径（跳转注入；undefined = 空态待选） */
   initialPath?: string;
-  /** 行段锚(2026-11-14 用户裁定「文件预览支持 #L40-L57 查询同款」):开签即定位到起始行,
+  /** 行段锚(「文件预览支持 #L40-L57 查询同款」):开签即定位到起始行,
    *  lineEnd(可选)=高亮整段;lineNonce 每点一次换号→同段重复点击也重新定位 */
   initialLine?: number;
   initialLineEnd?: number;
@@ -45,7 +45,7 @@ interface FilesProps {
   /** md 预览内链点击（G14.125）：href 已解析为绝对路径，App 注入开 file 标签 */
   onOpenFile?: (path: string) => void;
   /** G14.2xx 目录路径移交(输入目录 → 目录页签定位展开;undefined = 宿主不支持) */
-  /** 目录探测命中后自关本页签(2026-11-27 用户裁定「文件夹禁止从右侧栏打开,从菜单栏定位到
+  /** 目录探测命中后自关本页签(「文件夹禁止从右侧栏打开,从菜单栏定位到
    *  指定行就可以」):file 页签只会开在目录路径上时闪一下,移交左侧树定位后即自关;缺省不自关 */
   closeSelf?: () => void;
   /** G14.154 选区「在辅助对话中提问」：携带 @引用 文本,App 注入 fork+开辅助标签 */
@@ -76,7 +76,7 @@ function breadcrumbSegments(path: string, root: string | undefined): string[] {
 }
 
 /** G14.125 md 内相对 href → 绝对路径（相对当前 md 所在目录解析，支持 ./ 与 ../；绝对 href 原样）。
- *  2026-12-09 用户实测「md 文件里的相对路径不能跳转」根修：目录截取必须先归一化再找分隔符——
+ *  「md 文件里的相对路径不能跳转」根修：目录截取必须先归一化再找分隔符——
  *  Windows 下 daemon 回的是反斜杠绝对路径，直接 lastIndexOf('/') 会截空目录、href 被当工作区
  *  根相对路径打开（项目根下不存在=404），跳转静默落空。 */
 export function resolveHref(mdPath: string, href: string): string {
@@ -99,7 +99,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
   const rootRemote = root !== undefined && root !== '' && isRemoteRoot(root);
   /** G7 请求序守卫：发号单调节点——发请求 ++,应答落定时号不匹配即过期丢弃 */
   const requestIdRef = useRef(0);
-  /** 远程连接未就绪重试记账（2026-12-10 重启首读根修）：target → 已重试次数，成功/超限即清 */
+  /** 远程连接未就绪重试记账（重启首读根修）：target → 已重试次数，成功/超限即清 */
   const retryRef = useRef(new Map<string, number>());
   const theme = useSxTheme();
   /** G14.121 md 格式化预览态（换路径/换文件即回源码） */
@@ -107,7 +107,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
   const { status: copied, copy: writeCopy } = useCopyFeedback();
   /** G14.2xx 自动换行(正文代码块同款交互):源码视图默认横向滚动,开启后 wordWrap 纵向排布(无横向滚动条) */
   const [wrap, setWrap] = useState(false);
-  /** 2026-10-27 用户裁定:路径行右侧 ⋯ 菜单(复制相对/绝对路径)+外部打开钮(应用=左侧选中方式) */
+  /** 路径行右侧 ⋯ 菜单(复制相对/绝对路径)+外部打开钮(应用=左侧选中方式) */
   const [pathMenu, setPathMenu] = useState<{ x: number; y: number } | null>(null);
   const [pathCopied, setPathCopied] = useState('');
   const pathCopiedTimer = useRef<number | null>(null);
@@ -123,7 +123,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
     if (rn !== '' && p.startsWith(rn + '/')) return p.slice(rn.length + 1);
     return p;
   };
-  /** 2026-10-27 用户裁定:外部打开=打开当前文件本体(非工作区根;explorer 打开其所在位置,
+  /** 外部打开=打开当前文件本体(非工作区根;explorer 打开其所在位置,
    *  Code/Cursor 等编辑器直接开文件)。失败可见化:load.error 面承接(文件已删/应用探测后被
    *  卸载的 spawn 失败走 daemon 侧 error 事件,HTTP 面可能仍 200——此处只接 HTTP 拒绝面) */
   const openExternally = (): void => {
@@ -146,10 +146,10 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
   const bodyRef = useRef<HTMLDivElement | null>(null);
   /** G14.154 悬浮工具条状态(绝对定位 React 面,跟随选区;弃 monaco overlay——其位置不随选区重算) */
   const [selBar, setSelBar] = useState<{ top: number; left: number; rel: string; lines: string; text: string } | null>(null);
-  /** 选区复制回显（2026-11-25 用户裁定「添加到会话的 hover 右侧要加复制按钮」）:项目既有
+  /** 选区复制回显（「添加到会话的 hover 右侧要加复制按钮」）:项目既有
    *  TipButton+useCopyFeedback,无 tooltip,图标 Copy→Check 即回执;与顶部文件复制各自独立 */
   const { status: selCopied, copy: copySelection } = useCopyFeedback();
-  /** Monaco RO 同帧 layout(2026-10-29 果冻残余根修):RO 句柄随编辑器卸载断开 */
+  /** Monaco RO 同帧 layout(果冻残余根修):RO 句柄随编辑器卸载断开 */
   const monoRoRef = useRef<ResizeObserver | null>(null);
   useEffect(() => () => {
     editorRef.current = null;
@@ -166,11 +166,11 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
   }, []);
 
   /** 加载单点：trim 空 no-op；请求期间保留旧文（切换不闪空）,失败倒错误态不静默 */
-  /** 文件读取单点(2026-10-27 欢迎页全局草稿):无会话(欢迎页草稿座)走 /app/file(root 信任域),
-   *  有会话走既有 /session/:id/file。2026-12-08 用户裁定「点击正文文件打不开,主要是远程主机,
+  /** 文件读取单点(欢迎页全局草稿):无会话(欢迎页草稿座)走 /app/file(root 信任域),
+   *  有会话走既有 /session/:id/file。「点击正文文件打不开,主要是远程主机,
    *  相对路径无法定位到远程主机文件夹」:404 时按变体重试——①剥 root 尾段前缀(链接形态
    *  games/README.md,root=/usr/local/games → README.md);②root join(裸相对补全)。
-   *  2026-12-09 用户实测「从目录树还是无法打开文件,是不是有 ssh 前缀」:入参先 remoteAbsOf
+   *  「从目录树还是无法打开文件,是不是有 ssh 前缀」:入参先 remoteAbsOf
    *  归一——树开签产物 `ssh://<hostId>/root/gitproj/a.py` 剥成远端绝对 `/root/gitproj/a.py`
    *  (daemon 远端分支 remoteJoin 对 / 开头 q 按远端绝对命中;ssh:// 原样直发会被当相对段拼穿)。 */
   const readFileOf = useCallback(
@@ -181,7 +181,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
         return i >= 0 ? r.slice(i + 1) : r;
       })();
       const pn = remoteAbsOf(p.replace(/\\/g, '/'));
-      // 设备形状判机（2026-12-09 用户裁定「正文中的绝对路径…本地和远程都能打开」）：远程会话里
+      // 设备形状判机（「正文中的绝对路径…本地和远程都能打开」）：远程会话里
       // ① 盘符/UNC=宿主机绝对路径——远端 remoteJoin 会把它拼穿成杂交串，直走本机读（/app/file
       //    root 空分支对绝对 path 无边界）；② POSIX /…=先会话设备（远端 sftp），404 落本机回退
       //    （只读无害；POSIX 守护机形态同样被覆盖）。仅远程会话分叉，本地形态零变化。
@@ -224,7 +224,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
           if (rid !== requestIdRef.current) return; // 过期应答:丢弃
           retryRef.current.delete(target);
           if (f.type === 'directory') {
-            // 文件夹不作右侧标签(2026-11-27 用户裁定「文件夹禁止从右侧栏打开」):尾斜杠回抛→
+            // 文件夹不作右侧标签(「文件夹禁止从右侧栏打开」):尾斜杠回抛→
             // App 左侧树定位/外开,随后自关本签
             setLoad(EMPTY_LOAD);
             if (onOpenFile !== undefined) {
@@ -238,7 +238,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
         (err: unknown) => {
           if (rid !== requestIdRef.current) return; // 过期应答:丢弃
           const msg = err instanceof Error ? err.message : String(err);
-          // 远程主机未连/重连中(daemon 读面 503;2026-12-10 用户实测「一重启远程文件都不可达」):
+          // 远程主机未连/重连中(daemon 读面 503; 「一重启远程文件都不可达」):
           // 有限退避重试——连接落成后自愈,免「切换一下会话才显示」。仅 503 重试,真 404 照旧立报
           const retries = retryRef.current.get(target) ?? 0;
           if (rootRemote === true && /->\s*503$/.test(msg) && retries < 4) {
@@ -258,7 +258,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
   );
 
   /** initialPath 到场自动加载（跳转面：依赖含 initialPath——已挂载时新跳转同样触发）。
-   *  2026-10-26 keep-alive 去重:同路径不重拉——keep-alive 下隐藏标签随上游回调身份变化
+   *  keep-alive 去重:同路径不重拉——keep-alive 下隐藏标签随上游回调身份变化
    *  重渲染,无去重即 fetch 风暴(实测 a.ts×3);跨实例互不影响(ref 为实例私有) */
   const lastFetchedRef = useRef<string | null>(null);
   useEffect(() => {
@@ -268,14 +268,14 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
     fetchFile(initialPath);
   }, [initialPath, fetchFile]);
 
-  // 磁盘变更感知(2026-11-13 用户裁定「侧栏页签打开的文件,磁盘改了要刷新到」):3s 轮询现路径,
+  // 磁盘变更感知(「侧栏页签打开的文件,磁盘改了要刷新到」):3s 轮询现路径,
   // 内容(dataURL/文本)与现显不同才落态——预览面只读零输入态可丢;过期应答守卫沿用 requestIdRef
   // (readFileOf 单点口径,会话/欢迎页两态同享);轮询失败静默(文件暂不可读不顶掉现有内容)
   const diskWatchPath = load.file?.path;
   useEffect(() => {
     if (diskWatchPath === undefined || diskWatchPath === '') return;
     const timer = window.setInterval(() => {
-      // 应用不可见/页签非活动时不轮询(2026-11-13「多页签+多会话卡顿」):keep-alive 下 N 个
+      // 应用不可见/页签非活动时不轮询(「多页签+多会话卡顿」):keep-alive 下 N 个
       // 文件页签各 1 次/3s 请求会叠加;回窗即续,最多延迟一个周期
       if (document.visibilityState !== 'visible') return;
       const rid = ++requestIdRef.current; // 与用户切换同一守卫:在途轮询被新请求(切换/重载)作废
@@ -292,12 +292,12 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
   }, [diskWatchPath, readFileOf]);
 
   // G14.121 换文件即回源码形态(预览态不跨文件延续);行段锚在场同样回源码(预览态是渲染后
-  // 文档,源码行号无从定位——2026-11-14 用户裁定「#L40-L57 预览支持」)
+  // 文档,源码行号无从定位—— 「#L40-L57 预览支持」)
   useEffect(() => {
     setPreview(false);
   }, [load.file?.path, lineNonce, initialLine]);
 
-  /** 行段锚定位(2026-11-14 用户裁定「#L123/#L123-L235 可以定位到开头一行」):内容就绪后滚到
+  /** 行段锚定位(「#L123/#L123-L235 可以定位到开头一行」):内容就绪后滚到
    *  起始行并整段高亮(lineEnd 缺省=单行);lineNonce 换号=同段重复点击也重新定位 */
   const lineDecoRef = useRef<string[]>([]);
   const [editorTick, setEditorTick] = useState(0);
@@ -321,10 +321,10 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
 
   const segments = load.file !== null ? breadcrumbSegments(load.file.path, root) : [];
   const isMd = load.file !== null && /\.md$/i.test(load.file.path);
-  /** 2026-10-26 侧栏预览:图片扩展名(type=image 载荷)→ dataURL 直显替代源码视图 */
+  /** 侧栏预览:图片扩展名(type=image 载荷)→ dataURL 直显替代源码视图 */
   const isImage = load.file !== null && load.file.type === 'image' && typeof load.file.mime === 'string' && typeof load.file.data === 'string';
   /** G14.125 预览组件面:md 内标准超链接按当前 md 目录解析为绝对路径后开内部 file 标签 */
-  /** 2026-10-26 正文 md 图片同口径:md 预览里图片语法的工作区路径经 readFile 解析直显 */
+  /** 正文 md 图片同口径:md 预览里图片语法的工作区路径经 readFile 解析直显 */
   const mdImageLoader = useCallback(
     (p: string) => readFileOf(p),
     [conn, sessionId],
@@ -352,7 +352,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
               {segments.map((seg, i) => (
                 <span key={`${seg}:${i}`} className="files-crumb">
                   {i > 0 && <ChevronRight size={14} strokeWidth={1.75} className="files-crumb-sep" aria-hidden="true" />}
-                  {/* 2026-11-04 用户裁定:末段文件名前补回文件图标(面包屑曾一度丢失) */}
+                  {/*  末段文件名前补回文件图标(面包屑曾一度丢失) */}
                   {i === segments.length - 1 && i > 0 && load.file !== null && (
                     <span className="files-crumb-ico" aria-hidden="true">
                       <FileIcon path={load.file.path} />
@@ -399,7 +399,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                 {
                   id: 'copy-abs',
                   label: t('Copy absolute path', '复制绝对路径'),
-                  // 复制反馈=前置复制图标换 ✓(2026-11-09 用户裁定,全局同款)
+                  // 复制反馈=前置复制图标换 ✓(全局同款)
                   icon: pathCopied === 'abs' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />,
                   keepOpen: true,
                   onSelect: () => copyPath(load.file!.path, 'abs'),
@@ -471,7 +471,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   {preview ? <CodeXml size={14} strokeWidth={1.75} /> : <Eye size={14} strokeWidth={1.75} />}
                 </button>
               )}
-              {/* 2026-12-09 用户裁定「md 源文件增加整体换行按钮,和代码块换行一致」:md 源码视图
+              {/*  「md 源文件增加整体换行按钮,和代码块换行一致」:md 源码视图
                   同样可切自动换行(消费面=下方 Monaco wordWrap 同一 wrap 态);md 预览态不渲染
                   (Monaco 不在座,开关无对象) */}
               {!isImage && !(isMd && preview) && (
@@ -494,20 +494,20 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   data-tip={copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
                   onClick={copyContent}
                 >
-                  {/* 2026-11-06 用户裁定:复制回显与正文代码块同款——点击后图标换 ✓(1.5s 自回),不只 tooltip 变字 */}
+                  {/*  复制回显与正文代码块同款——点击后图标换 ✓(1.5s 自回),不只 tooltip 变字 */}
                   {copied === 'ok' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />}
                 </button>
               )}
             </div>
             {isImage ? (
-              /* 2026-10-26 侧栏预览:棋盘格垫底铺满整个预览区(用户裁定,PS 画布口径),图片视口
+              /*  侧栏预览:棋盘格垫底铺满整个预览区(PS 画布口径),图片视口
                  双向居中其上——透明像素与图片范围由整面棋盘格衬出 */
               <div
                 aria-label="file content"
                 style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   minHeight: 'calc(100vh - 200px)', padding: 12,
-                  backgroundImage: 'conic-gradient(#00000016 0 25%, transparent 0 50%, #00000016 0 75%, transparent 0)',
+                  backgroundImage: 'conic-gradient(#00000016 0 25%, transparent 0 50%, #00000016 0 75%, transparent 0)', // arch-check-allow(R5): 棋盘格垫底纹样（2026-10-26 用户裁定，PS 画布口径）——图形纹理非主题色，黑白低透明度明暗两态同相
                   backgroundSize: '16px 16px',
                 }}
               >
@@ -545,7 +545,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                     // mousedown preventDefault 保选区;双动作:添加到当前任务/在辅助对话中提问
                     editorRef.current = ed;
                     setEditorTick((v) => v + 1); // 行段锚定位 effect 依赖(挂载后首次可定位)
-                    // 右缘缩放布局同步(2026-10-29 用户实测果冻三轮根修):
+                    // 右缘缩放布局同步(果冻三轮根修):
                     // ①e19e1de 的 RO+120ms 尾沿防抖:连续拖动中定时器每帧重置=拖动全程零重排,恒按
                     //   旧宽绘制(变宽右侧留白带/旧折行溢出多出纵横条/停手一次性 snap)——已出局;
                     // ②RO+rAF 中转:stale 收敛到单帧,但相位差恒在——容器边缘纯 CSS 当帧走,内容
@@ -623,12 +623,12 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                     minimap: { enabled: false },
                     scrollBeyondLastLine: false,
                     lineNumbersMinChars: 3,
-                    stickyScroll: { enabled: false }, // 2026-11-29 用户裁定「方法头覆盖右上角复制/换行钮」:只读预览器不需要 IDE 贴顶方法头(monaco 新版默认开),覆盖面退役
-                    // 歧义字符横幅退役(2026-11-11 用户裁定「去掉源文件上面的提示」):中文注释即触发,纯噪音
+                    stickyScroll: { enabled: false }, //  「方法头覆盖右上角复制/换行钮」:只读预览器不需要 IDE 贴顶方法头(monaco 新版默认开),覆盖面退役
+                    // 歧义字符横幅退役(「去掉源文件上面的提示」):中文注释即触发,纯噪音
                     unicodeHighlight: { ambiguousCharacters: false, invisibleCharacters: false, nonBasicASCII: false },
                     ...monacoCodeFontOptions(), // 字体预设:字号/字族/行高随 --f-code(热更见上)
                     wordWrap: wrap ? 'on' : 'off', // G14.2xx 自动换行:开启即纵向排布,横向滚动条消失
-                    automaticLayout: false, // 2026-10-29 改 RO 回调内同步手动 layout(onMount 内,零相位差见彼注);内建 automaticLayout 时序等同故无需开启
+                    automaticLayout: false, //  改 RO 回调内同步手动 layout(onMount 内,零相位差见彼注);内建 automaticLayout 时序等同故无需开启
                     renderLineHighlight: 'none',
                     overviewRulerLanes: 0,
                     scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8, useShadows: false },
@@ -640,12 +640,12 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
           {load.loading && <div className="files-loading" role="status">{t('Loading…', '加载中…')}</div>}
         </>
       ) : (
-        /* 2026-10-30 用户裁定「目录占位提示卡卸载」:空态只余加载/错误面(目录点击已分流左侧树
+        /*  「目录占位提示卡卸载」:空态只余加载/错误面(目录点击已分流左侧树
          *  定位/外开,不再落此;常驻输入行同卸——注释口径「无常驻输入行/加载钮」本就如此) */
         <div className="files-empty">
           {load.loading && <div className="files-loading" role="status">{t('Loading…', '加载中…')}</div>}
           {load.error !== null && (() => {
-            /* 2026-11-14 用户裁定「无法预览的文件用普通黑色文字说明即可,不要暴露错误信息,不要红框」:
+            /*  「无法预览的文件用普通黑色文字说明即可,不要暴露错误信息,不要红框」:
              *  常见状态码人话一句(404 不存在/403 越界/415 过大),其余一律归「不支持预览」——
              *  原始报文(HTTP 端点路径/状态码)不再露出 */
             const m = /-> (\d{3})\s*$/.exec(load.error);

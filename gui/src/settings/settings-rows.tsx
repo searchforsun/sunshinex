@@ -29,7 +29,7 @@ import type { Palette } from '../palette';
 /** 卡片选中勾(配色/字体预设卡名行最右):与下拉选项勾同一符号与 accent 色(.sx-dd-opt-check),全项目选中态一致 */
 const SELECTED_CHECK = <span className="sx-dd-opt-check sx-card-check" aria-hidden="true">✓</span>;
 
-/** 字体预设行(2026-10-26 用户裁定):四预设卡片,每卡内嵌迷你实时预览(正文行/工具行/代码行
+/** 字体预设行:四预设卡片,每卡内嵌迷你实时预览(正文行/工具行/代码行
  *  按该预设的字号行高内联渲染),点击即全局生效并持久化(theme/ui-zoom 同通路)。GUI 本地偏好,
  *  非 settings 键。名单单源在 font-preset.ts FONT_PRESET_CHOICES(D55② 收敛,加预设只改彼处) */
 
@@ -75,7 +75,7 @@ function FontRow(): JSX.Element {
                 className="sx-font-pv-code"
                 style={{
                   fontSize: 'var(--f-code)',
-                  // 预览=md 代码块真实口径(2026-11-08 对齐:行距 1.5/内距 0.6em 1em 为用户裁定钉值,
+                  // 预览=md 代码块真实口径(对齐:行距 1.5/内距 0.6em 1em 为钉值,
                   // 不随预设 --f-code-lh/pad 变——那两键现只服务 diff 面与 raw 编辑器)
                   lineHeight: 1.5,
                   padding: '0.6em 1em',
@@ -131,7 +131,7 @@ function PaletteSilhouette({ p }: { p: Palette }): JSX.Element {
   );
 }
 
-/** 配色主题行(2026-11-07 用户裁定):亮/暗各四套,只列当前生效模式那一组(外观切换即换组,
+/** 配色主题行:亮/暗各四套,只列当前生效模式那一组(外观切换即换组,
  *  system 跟随系统同经 data-theme 观察);点击即生效,亮暗偏好分记。GUI 本地偏好,非 settings 键 */
 function PaletteRow(): JSX.Element {
   const [, setTick] = useState(0);
@@ -186,9 +186,9 @@ function ThemeRow(): JSX.Element {
     <div className="sx-setting-row" data-setting-key="theme">
       <div className="sx-setting-main">
         <div className="sx-setting-title">
-          <span className="sx-setting-label">{t('Appearance', '外观')}</span>
+          <span className="sx-setting-label">{t('Interface theme', '界面主题')}</span>
         </div>
-        <p className="sx-setting-desc">{t('Color scheme of the app interface', '应用界面的亮暗配色')}</p>
+        <p className="sx-setting-desc">{t('App theme color scheme: follow system / light / dark', '应用界面的主题配色')}</p>
       </div>
       <div className="sx-setting-ctl">
       <Select
@@ -196,8 +196,8 @@ function ThemeRow(): JSX.Element {
         value={pref}
         options={[
           { v: 'system', l: t('System', '跟随系统') },
-          { v: 'light', l: t('Light', '亮色') },
-          { v: 'dark', l: t('Dark', '暗色') },
+          { v: 'light', l: t('Light theme', '浅色主题') },
+          { v: 'dark', l: t('Dark theme', '深色主题') },
         ]}
         onChange={(v) => {
           setPref(v as ThemePref);
@@ -241,7 +241,7 @@ function ZoomRow(): JSX.Element {
   );
 }
 
-/** 字号行(2026-11-07 用户裁定外观两项,对标 Codex):界面字号只缩文字(图标/布局不动)、代码字号管
+/** 字号行(外观两项,对标 Codex):界面字号只缩文字(图标/布局不动)、代码字号管
  *  代码块/文件预览/差异视图;GUI 本地偏好,非 settings 键(font-size.ts 落根) */
 function FontSizeRow({ label, desc, aria, choices, read, apply }: {
   label: string;
@@ -276,7 +276,7 @@ function FontSizeRow({ label, desc, aria, choices, read, apply }: {
   );
 }
 
-/** 暗色面开关行(2026-11-12 用户裁定「暗色气泡/暗色代码」;2026-11-17 用户裁定「布尔行换胶囊
+/** 暗色面开关行(「暗色气泡/暗色代码」; 「布尔行换胶囊
  *  开关,与下拉框左对齐」):开/关 select 退役→Switch 统一开关(sx-switch 令牌);控件列左对齐
  *  (sx-setting-ctl 左缘=下拉框同位);dark-surfaces.ts 落根 data 属性,UI 偏好双写通路 */
 function DarkSurfaceRow({ label, desc, aria, read, apply }: {
@@ -329,7 +329,7 @@ const DarkCodeRow = (): JSX.Element => (
   />
 );
 
-/** 用量统计行(2026-11-14 用户裁定「设置页加开关,gui 控制显示步数轮次和 tokens」):
+/** 用量统计行(「设置页加开关,gui 控制显示步数轮次和 tokens」):
  *  关=上下文弹层只留百分比(首行总量恒显,轮次/步数行隐)、轮尾与运行状态行隐步数+tokens
  *  (时刻保留)、会话悬停卡/tooltip 隐轮次步数;主对话与子智能体面同口径 */
 const UsageStatsRow = (): JSX.Element => (
@@ -342,7 +342,7 @@ const UsageStatsRow = (): JSX.Element => (
   />
 );
 
-/** 产物卡显隐行(2026-11-16 用户裁定「设置页可以控制产物显隐开关」):关=正文轮末产物卡区整块
+/** 产物卡显隐行(「设置页可以控制产物显隐开关」):关=正文轮末产物卡区整块
  *  不渲染;产物仍登记在 runmeta(产物库页签/回放不受影响,只收渲染层)。持久经 artifact-cards.ts */
 const ArtifactCardsRow = (): JSX.Element => (
   <DarkSurfaceRow
@@ -355,7 +355,7 @@ const ArtifactCardsRow = (): JSX.Element => (
 );
 
 
-/** 改动卡显隐行(2026-11-17 用户裁定「产物卡下面显示一个改动卡,普通模式下不显示,开发者模式默认是打开的,
+/** 改动卡显隐行(「产物卡下面显示一个改动卡,普通模式下不显示,开发者模式默认是打开的,
  *  显示 diff 卡条」):关=正文轮末改动卡条整块不渲染;改动仍登记在 runmeta(审查页不受影响) */
 const ChangeCardsRow = (): JSX.Element => (
   <DarkSurfaceRow
@@ -367,7 +367,7 @@ const ChangeCardsRow = (): JSX.Element => (
   />
 );
 
-/** 会话信息卡显隐行(2026-11-17 用户裁定「会话信息卡,也在普通模式下不显示,开发者默认开,同样放到 diff 下」):
+/** 会话信息卡显隐行(「会话信息卡,也在普通模式下不显示,开发者默认开,同样放到 diff 下」):
  *  关=侧栏会话行悬浮信息卡不渲染 */
 const SessionInfoCardsRow = (): JSX.Element => (
   <DarkSurfaceRow
@@ -378,7 +378,7 @@ const SessionInfoCardsRow = (): JSX.Element => (
     apply={applySessionInfoCards}
   />
 );
-/** 开发者模式行(2026-11-17 用户裁定「一个开关控制」):关=C 端简洁界面
+/** 开发者模式行(「一个开关控制」):关=C 端简洁界面
  *  (隐藏终端/高级设置/工程详情类入口);开=完整工程能力。持久经 developer-mode.ts */
 const DeveloperModeRow = (): JSX.Element => (
   <DarkSurfaceRow
@@ -390,7 +390,7 @@ const DeveloperModeRow = (): JSX.Element => (
   />
 );
 
-/** 简洁模式行(2026-11-14 用户裁定「设置页提供简洁模式」):两阶段正文之间的工具/思考段外面
+/** 简洁模式行(「设置页提供简洁模式」):两阶段正文之间的工具/思考段外面
  *  再加一层段级折叠——折叠头=交织双方形图标+类别动词总结(查阅了文件 · 运行了命令…,不带数量);
  *  运行中只显既有聚合行+当前运行行,跑完平滑并入;逃逸面=spawn/团队全家/ask/exit_plan/task_stop */
 const ConciseModeRow = (): JSX.Element => (
@@ -403,7 +403,7 @@ const ConciseModeRow = (): JSX.Element => (
   />
 );
 
-/** 界面模式行(2026-11-07 用户裁定;ui-mode.ts):编程(缺省)/办公 */
+/** 界面模式行(ui-mode.ts):编程(缺省)/办公 */
 function UiModeRow(): JSX.Element {  const mode = useUiMode();
   return (
     <div className="sx-setting-row">

@@ -7,7 +7,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import type { Readable } from 'node:stream';
 
 /** 远程暴露状态（Task 1 原语层；进程管理/鉴权在后续任务建在此之上）。
- *  custom*（2026-12-02 自定义域名隧道）：非空且 customEnabled=true 走命名隧道（dashboard
+ *  custom*（自定义域名隧道）：非空且 customEnabled=true 走命名隧道（dashboard
  *  remotely-managed）模式——spawn `tunnel --no-autoupdate run --token`（ingress 归 Cloudflare
  *  后台管，公网主机名恒定），否则走快速隧道（trycloudflare 随机域名，stderr 扫 URL）。
  *  配置与开关解耦：保存配置默认 customEnabled=false，修改配置不翻转开关；启停一律由开关发起并
@@ -87,7 +87,7 @@ export function cookieTokenOf(headers: IncomingHttpHeaders): string | undefined 
 }
 
 // ====================================================================
-// 反馈轮（2026-11-29）：单消费槽——一个链接同时只允许一个消费端
+// 单消费槽：一个链接同时只允许一个消费端
 // ====================================================================
 
 /** 消费端身份 cookie 名：/auth/exchange 成功时随 sx_expose 一并下发（同属性面），值=服务端单槽
@@ -100,7 +100,7 @@ export function consumerCookieOf(headers: IncomingHttpHeaders): string | undefin
   return cookieValueOf(headers, EXPOSE_CONSUMER_COOKIE);
 }
 
-/** 消费端 id 铸造(2026-12-08 用户裁定「前缀_UUIDv4」):cons_<uuid>——旧 128bit 裸 hex 退役,
+/** 消费端 id 铸造(前缀_UUIDv4 规范):cons_<uuid>——
  *  122bit 熵不变(不可枚举不可猜——id 本身不经鉴权,只作槽位比对) */
 export function mintConsumerId(): string {
   return newId('cons');
@@ -127,7 +127,7 @@ export interface ChildProcessLike {
 }
 export type SpawnFn = (cmd: string, args: string[]) => ChildProcessLike;
 
-/** trycloudflare 配额限流（反馈轮 2026-11-30「直到成功」）：provisioning 429=请求过频被限——
+/** trycloudflare 配额限流（直到成功）：provisioning 429=请求过频被限——
  *  90s 猛冲只会延长限流窗口,改为 10 分钟慢重试直至成功 */
 const THROTTLE_RE = /provisioning failed with status 429/;
 /** 限流后的自动重试间隔（10 分钟） */
@@ -140,7 +140,7 @@ const STDERR_TAIL_CHARS = 200;
 /** stdout/stderr 扫描缓冲上限：URL 横幅只出现在启动初期，超限截尾防长跑膨胀 */
 const STREAM_BUF_CHARS = 64 * 1024;
 
-/** 钉死版本（2026-11-29 从 https://github.com/cloudflare/cloudflared/releases 官方最新稳定版查得；升级时同步换 hash） */
+/** 钉死版本（取自 https://github.com/cloudflare/cloudflared/releases 官方最新稳定版；升级时同步换 hash） */
 export const CLOUDFLARED_VERSION = '2026.11.2';
 /** 官方 release asset 的 sha256（来源：GitHub releases API 的 asset digest 字段，2026.11.2）。
  *  导出＝发版脚本 scripts/release.mjs 的 vendor 入包段同源读取（dist/serve/expose.js），钉表只此一处 */
@@ -221,11 +221,11 @@ export class ExposeManager {
   private url: string | undefined;
   private error: string | undefined;
   private token = '';
-  /** 自定义域名隧道配置（2026-12-02）：customHost 非空=命名隧道模式（token 模式，ingress 在
+  /** 自定义域名隧道配置：customHost 非空=命名隧道模式（token 模式，ingress 在
    *  Cloudflare 后台）；档内持久化，重启 restore 自动沿用。配置变更走 POST /expose/config */
   private customHost: string | undefined;
   private customToken: string | undefined;
-  /** 命名隧道启用开关（2026-12-02）：false=配置保留但停用（走快速隧道），默认关闭——保存配置不
+  /** 命名隧道启用开关：false=配置保留但停用（走快速隧道），默认关闭——保存配置不
    *  联动开关；切换由 GUI 开关（二次确认）发起并联动刷新链接生效 */
   private customEnabled = false;
   private enabled = false; // 用户期望态（持久化面）；failed 也算期望开
@@ -238,12 +238,12 @@ export class ExposeManager {
   private stderrTail = '';
   private failTimes: number[] = [];
   private restartTimer: NodeJS.Timeout | null = null;
-  /** 隧道注册超时（反馈轮 2026-11-30「一直启动不成功」）：spawn 后 URL 久候不至（cloudflared 已连
+  /** 隧道注册超时：spawn 后 URL 久候不至（cloudflared 已连
    *  edge 但注册挂起——真机瞬态实测）则按一次失败计，走既有退避重启/连崩 failed 循环——
    *  避免 UI 面「正在启动」永悬挂，失败可见+自动重试 */
   private registrationTimer: NodeJS.Timeout | null = null;
   private readonly registrationTimeoutMs: number;
-  /** 429 限流态与自动重试旗（反馈轮 2026-11-30）：限流退出/超时杀均走 10 分钟慢重试,不计崩溃窗口 */
+  /** 429 限流态与自动重试旗：限流退出/超时杀均走 10 分钟慢重试,不计崩溃窗口 */
   private provisionThrottled = false;
   private autoRetry = false;
   private readonly throttleRetryMs: number;
@@ -267,7 +267,7 @@ export class ExposeManager {
     this.throttleRetryMs = deps.throttleRetryMs ?? THROTTLE_RETRY_MS;
     this.vendorDir = deps.vendorDir;
     this.vendorHashes = deps.vendorHashes;
-    // token 档内初始化（反馈轮 2026-11-29 单消费槽测试抓出的边界）：disable 在从未 enable 过时
+    // token 档内初始化（单消费槽边界：disable 在从未 enable 过时
     // persistState 会以内存值（''/undefined）落盘——ctor 不读档则档内 token 被擦、下次冷启 token
     // 面全换。读档初始化后 disable 幂等保留档内 token（daemon 鉴权面 readExposeToken 同源读档，
     // 两面不漂移）
@@ -295,7 +295,7 @@ export class ExposeManager {
     return resolveVendorBinary(PACKAGE_VENDOR_DIR, this.vendorHashes ?? CLOUDFLARED_SHA256, this.log);
   }
 
-  /** 开启隧道：off 冷启拉起；running 再入=重生（2026-11-29 反馈轮③——非幂等早退：kill 旧隧道+
+  /** 开启隧道：off 冷启拉起；running 再入=重生（非幂等早退：kill 旧隧道+
    *  轮换 token+重新 spawn，「新的上线，旧的下线」；restore() 走本函数时 status 恒 off 不触发重生，
    *  仅真实 enable 调用重生）。in-flight starting 重入维持短路——返回当前快照不双 spawn
    *  （终审 P1 波顺手项 A。崩溃退避窗（status=starting 但旗已落）重入仍走完整路径=手动强制
@@ -327,7 +327,7 @@ export class ExposeManager {
     this.token = regenerate || typeof st?.token !== 'string' || st.token === '' ? generateExposeToken() : st.token;
     this.persistState();
 
-    // 命名隧道模式预检（2026-12-02）：开关启用但 token 缺席（配置面只填了主机名）直接 failed——
+    // 命名隧道模式预检：开关启用但 token 缺席（配置面只填了主机名）直接 failed——
     // 不进 starting 循环空转（spawn 必因 token 校验被 cloudflared 拒，退避重试无意义）；
     // 开关停用则走快速隧道，不在此预检
     if (this.namedActive() && (typeof this.customToken !== 'string' || this.customToken === '')) {
@@ -406,7 +406,7 @@ export class ExposeManager {
     return this.customHost !== undefined && this.customEnabled;
   }
 
-  /** 配置/清除自定义域名隧道（2026-12-02）：host 空=清除（回快速隧道并复位开关为关闭）；非空=
+  /** 配置/清除自定义域名隧道：host 空=清除（回快速隧道并复位开关为关闭）；非空=
    *  归一后连同 tunnel token 持久化，**不改 customEnabled**（配置与开关解耦：首次保存保持默认关闭，
    *  修改配置不翻转当前开关态）。不 kill 在跑进程；快照随 transition 重广播 */
   setCustomDomain(rawHost: string | undefined, rawToken: string | undefined): { ok: true } | { ok: false; error: string } {
@@ -427,7 +427,7 @@ export class ExposeManager {
     return { ok: true };
   }
 
-  /** 命名隧道启用开关（2026-12-02）：仅当配置在座可切换；不 respawn——上层切完 enable/刷新链接
+  /** 命名隧道启用开关：仅当配置在座可切换；不 respawn——上层切完 enable/刷新链接
    *  生效；transition 重广播快照（GUI 帧面开关位即时回显） */
   setCustomEnabled(on: boolean): { ok: true } | { ok: false; error: string } {
     if (this.customHost === undefined) return { ok: false, error: 'custom domain not configured' };
@@ -499,7 +499,7 @@ export class ExposeManager {
   }
 
   /** URL 就绪扫描单点（stdout/stderr 两路 data 共用）：快速隧道=扫 trycloudflare 横幅 URL；
-   *  命名隧道（token 模式，2026-12-02）=URL 恒为配置的 customHost，扫 `Registered tunnel
+   *  命名隧道（token 模式）=URL 恒为配置的 customHost，扫 `Registered tunnel
    *  connection` 注册就绪横幅——任一命中且未 running 时置 running + 持久化 url */
   private scanReady(buf: string): void {
     if (this.status === 'running') return;
@@ -546,10 +546,10 @@ export class ExposeManager {
   }
 
   private startProc(bin: string): void {
-    // 命名隧道（token 模式，2026-12-02）：ingress 归 Cloudflare 后台（dashboard 配服务地址），
+    // 命名隧道（token 模式）：ingress 归 Cloudflare 后台（dashboard 配服务地址），
     // 命令行不带 --url；--no-autoupdate 是 tunnel 级参数，必须置于 `run` 子命令之前（放 run 后会被
     // urfave/cli 拒为未定义 flag 并在 stdout 打用法后 exit 0）。开关停用即回快速隧道，配置保留随时切回。
-    // --protocol http2（2026-12-05 用户实测「手机打不开链接」复盘）：家用/办公网常封出站 UDP 7844
+    // --protocol http2（手机网络打不开链接的复盘）：家用/办公网常封出站 UDP 7844
     // （QUIC 传输），auto 档会陷在 quic 重试风暴里分钟级不落网、偶发回退时好时坏——恒走 http2
     // （TCP 7844）在通/不通两网都秒连，稳定性优先于 QUIC 弱网增益
     const args = this.namedActive()
@@ -598,7 +598,7 @@ export class ExposeManager {
     }, delay);
   }
 
-  /** 注册超时（反馈轮 2026-11-30）：URL 久候不至=一次失败——杀进程（引用身份，exit 不双计）+
+  /** 注册超时：URL 久候不至=一次失败——杀进程（引用身份，exit 不双计）+
    *  既有退避重启/连崩 failed 循环；错误面明示「注册超时」而非笼统 exit */
   private onRegistrationTimeout(): void {
     this.registrationTimer = null;

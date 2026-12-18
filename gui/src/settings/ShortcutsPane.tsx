@@ -5,7 +5,7 @@ import { resetAllShortcuts, resetShortcut, resolveShortcutKeys, setShortcutCaptu
 import type { ShortcutId } from '../shortcuts/registry';
 
 /**
- * 设置·快捷键页(2026-11-25 注册表轮,原「静态文档面,无读写」退役):前两组=可编辑动作
+ * 设置·快捷键页(原「静态文档面,无读写」退役):前两组=可编辑动作
  * (数据源 shortcuts 注册表 SHORTCUT_DEFS,与集中分发器/侧栏角标同源零漂移)——点键位格
  * 进入录制态,按新组合即改(与默认同值=回落档删除;Backspace 清除=显示「无」;Esc 取消;
  * 冲突行内红字提示且不落档),行尾 ↺ 单条重置、有改键时页头「全部恢复默认」。
@@ -60,7 +60,7 @@ export function ShortcutsPane(): JSX.Element {
       setRecConflict(null);
     };
     window.addEventListener('keydown', onKey, true);
-    // 行外任意 mousedown 即退出录制(2026-11-25 用户裁定「点其他地方直接退出,符合直觉」);
+    // 行外任意 mousedown 即退出录制(「点其他地方直接退出,符合直觉」);
     // 本行编辑钮内的 mousedown 放行——再点同行=取消,交由 click 链自理(外点关闭同 D49 各弹层惯例)
     const onDown = (e: MouseEvent): void => {
       const inEditor = e.target instanceof Element ? e.target.closest('.sx-shortcut-edit.recording') : null;
@@ -83,8 +83,8 @@ export function ShortcutsPane(): JSX.Element {
       {/* 与 SettingsForm 各面板同款 <h2> 标题(导航项文字一致),对齐设置页版式 */}
       <h2>{t('Shortcuts', '快捷键')}</h2>
       <div className="sx-shortcuts-page">
-        {/* 2026-11-06 用户裁定:页首说明文字撤下(其他设置页无此形态);分组改深色背景块卡。
-            2026-11-25 注册表轮:有改键时页头出「全部恢复默认」 */}
+        {/* 页首说明文字撤下(其他设置页无此形态);分组改深色背景块卡。
+            有改键时页头出「全部恢复默认」 */}
         {anyOverride && (
           <div className="sx-shortcuts-toolbar">
             <button

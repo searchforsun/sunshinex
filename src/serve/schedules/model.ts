@@ -5,7 +5,7 @@ export type ScheduleMode = 'read-only' | 'acceptEdits' | 'full-access';
 export type RunStatus = 'running' | 'succeeded' | 'failed' | 'stopped' | 'skipped' | 'interrupted';
 export type RunTrigger = 'schedule' | 'catch-up' | 'manual';
 
-/** 指令落点（2026-11-21 用户裁定三种）：project=按工作区新建会话（原行为，不动）；
+/** 指令落点（三种）：project=按工作区新建会话（原行为，不动）；
  *  sunx=发给已选 Sunx 会话（不新建）；channel=发给通道聊天对应的在座会话（不新建）。
  *  缺席=project（旧任务零迁移）。 */
 export type ScheduleTargetKind = 'project' | 'sunx' | 'channel';
@@ -17,12 +17,12 @@ export interface ScheduleTargetFields {
   targetLabel?: string;
   /** SUNX 目标：目标会话 journal id */
   targetJournalId?: string;
-  /** SUNX 目标所属群组 id（2026-11-21：卡片按此反查群名显示「群组名 · 会话名」） */
+  /** SUNX 目标所属群组 id（卡片按此反查群名显示「群组名 · 会话名」） */
   targetGroupId?: string;
   /** 通道目标：通道配置 id + 聊天 id（binding key 两段） */
   targetChannelId?: string;
   targetChatId?: string;
-  /** 通道目标平台（2026-11-21：卡片/记录按此显示平台图标，如飞书羽毛） */
+  /** 通道目标平台（卡片/记录按此显示平台图标，如飞书羽毛） */
   targetPlatform?: string;
 }
 
@@ -49,7 +49,7 @@ export interface RunRecord {
   root: string;
   error?: string;
   seconds?: number;
-  /** 本轮落点类型/显示名/平台（2026-11-21）：执行记录列表展示目标用 */
+  /** 本轮落点类型/显示名/平台：执行记录列表展示目标用 */
   target?: ScheduleTargetKind;
   targetLabel?: string;
   targetPlatform?: string;
@@ -60,7 +60,7 @@ export interface ScheduleJob extends ScheduleTargetFields {
   name: string;
   prompt: string;
   root: string;
-  /** 固定模型 id（2026-11-20 用户裁定「模型和强度完全用输入框的」）：undefined=执行时用 daemon
+  /** 固定模型 id（模型和强度复用输入框当前值）：undefined=执行时用 daemon
    *  当前默认模型；非 undefined=该任务每轮用此模型（per-session 适配器，不切全局选择） */
   model?: string;
   effort: ReasoningEffort;
@@ -179,7 +179,7 @@ export function validateDraft(raw: unknown, now: number): { ok: true; value: Sch
     return { ok: false, error: 'invalid effort' };
   }
   if (typeof raw.mode !== 'string' || !(MODES as readonly string[]).includes(raw.mode)) return { ok: false, error: 'invalid mode' };
-  // 指令落点（2026-11-21 用户裁定三种）：sunx/channel 必须带齐目标 id；project（旧缺省）不带
+  // 指令落点（三种）：sunx/channel 必须带齐目标 id；project（旧缺省）不带
   const targetRaw = raw.target === undefined || raw.target === null || raw.target === '' ? 'project' : raw.target;
   if (typeof targetRaw !== 'string' || !(TARGETS as readonly string[]).includes(targetRaw)) return { ok: false, error: 'invalid target' };
   const target = targetRaw as ScheduleTargetKind;
@@ -195,7 +195,7 @@ export function validateDraft(raw: unknown, now: number): { ok: true; value: Sch
   if (target === 'channel' && (targetChannelId === '' || targetChatId === '')) {
     return { ok: false, error: 'targetChannelId and targetChatId required for channel target' };
   }
-  // project（2026-12-07 用户裁定「项目会话添加指定会话的定时任务」）：targetJournalId 可选——
+  // project（项目会话可挂指定会话的定时任务）：targetJournalId 可选——
   // 在场=发该已有项目会话（忙=排队）；缺席=每次触发新建会话（原行为）
   const rec = validateRecurrence(raw.recurrence);
   if (!rec.ok) return rec;

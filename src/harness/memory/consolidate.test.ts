@@ -5,6 +5,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { consolidateMemory } from './consolidate';
+import { buildConsolidationPrompt, DEFAULT_CONSOLIDATION_STRATEGY } from '../prompts/memory';
+import { resolvePromptSlot } from '../prompts/registry';
 import { MemoryStore, MEMORY_CONSOLIDATE_THRESHOLD } from './store';
 import type { ModelAdapter } from '../../model/adapter';
 
@@ -46,6 +48,74 @@ function consolidationStub(keep: number): ModelAdapter {
     },
   };
 }
+
+// —— Task 14：memory-consolidation 槽接线锚（golden 字面独立钉死，不引用模块常量——常量漂移不连带漂移基线） ——
+
+/** golden 基线：buildConsolidationPrompt 探针输入（单条既有记录）的逐字节输出。裁定 3 拆分=merge/rewrite/wiki
+ *  三行为策略块（DEFAULT_CONSOLIDATION_STRATEGY，回填 registry memory-consolidation.defaultBody）、
+ *  {{COUNT}} 只减不增上限行移入协议尾段（协议帽必须幸存于 replace 覆写）——故 builtin 输出相对拆分前捕获基线
+ *  的唯一差异=上限行位于 wiki 行之后（裁定 3 明文指定，提审备注项）；其余行零增删零重排。 */
+const GOLDEN_CONSOLIDATION_BUILTIN = [
+  'You are consolidating a persistent memory store (memory-consolidation) for an engineering project.',
+  'Today is 2026-12-14.',
+  'Merge duplicates, drop stale or superseded entries (a newer observation replaces the old), keep one entry per fact, keep details inside the entry body.',
+  'Rewrite entries to be self-contained: resolve any remaining deictic references ("this", "that") into concrete entity names and use absolute dates only.',
+  'Also organize the store as a wiki: give every entry a short unique "id"; set "links" to the ids of closely related entries; group entries about the same subject into "topics" (name, one-line description, a short summary, member ids). Prefer dropping a superseded entry; use "superseded_by" (the replacing id) only when the old entry is worth keeping for history.',
+  'You must NOT output more entries than the 1 given. Keep the original language of each entry.',
+  'Call submit_memory_items once ({"items":[{"id":"a","type":"project","description":"one line","body":"the fact","links":["b"]}],"topics":[{"name":"subject","description":"one line","summary":"overview","ids":["a","b"]}]}).',
+  'Current records:',
+  '- [project] (created: 2026-01-01) probe record — probe body',
+].join('\n');
+
+test('buildConsolidationPrompt：golden 字面钉死 builtin 形态（{{COUNT}} 帽行在协议尾段，幸存于策略覆写）', () => {
+  const p = buildConsolidationPrompt(
+    [{ slug: 'probe-slug', type: 'project', created: '2026-01-01', description: 'probe record', body: 'probe body' }],
+    '2026-12-14',
+    DEFAULT_CONSOLIDATION_STRATEGY,
+  );
+  assert.equal(p, GOLDEN_CONSOLIDATION_BUILTIN, 'builtin 策略解析输出必须与裁定 3 拆分基线逐字节一致');
+});
+
+test('memory-consolidation 槽 replace：策略整段可换而协议帽行必在（只减不增上限幸存于覆写）', () => {
+  const p = buildConsolidationPrompt(
+    [{ slug: 'a', type: 'project', created: '2026-01-01', description: 'd a', body: 'b a' }],
+    '2026-12-14',
+    'USER-ONLY-STRATEGY: keep entries under one line.',
+  );
+  assert.ok(!p.includes('Merge duplicates'), 'replace 语义：内置策略三行不残留');
+  assert.ok(p.includes('USER-ONLY-STRATEGY: keep entries under one line.'), '用户策略正文进入 prompt');
+  assert.ok(p.includes('You must NOT output more entries than the 1 given.'), '协议帽行（只减不增上限）幸存于 replace 覆写');
+  assert.ok(p.includes('Current records:'), '出牌契约与记录节（协议外壳）零变形');
+});
+
+test('memory-consolidation 槽 append：用户句紧跟策略块（wiki 行后、协议帽行前——行号钉死）', () => {
+  // 真实两级解析（项目级 append 档）产出 strategyBody，再钉位次——resolver 拼装(defaultBody+\n\n+user)
+  // 与 build 拼装(before|strategyBody|after) 的接缝锚（裁定锚 b：append 用户句落在策略块与尾段之间）
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-slot14-co-'));
+  try {
+    const f = path.join(tmp, '.sunshinex', 'prompts', 'memory-consolidation.md');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, '---\nmode: append\n---\nUSER-APPEND-MARKER: prefer wiki links between related entries.');
+    const body = resolvePromptSlot('memory-consolidation', tmp, tmp).body;
+    const p = buildConsolidationPrompt(
+      [
+        { slug: 'a', type: 'project', created: '2026-01-01', description: 'd a', body: 'b a' },
+        { slug: 'b', type: 'project', created: '2026-01-01', description: 'd b', body: 'b b' },
+      ],
+      '2026-12-14',
+      body,
+    );
+    const lines = p.split('\n');
+    const wiki = lines.findIndex((l) => l.startsWith('Also organize the store as a wiki'));
+    const user = lines.findIndex((l) => l.startsWith('USER-APPEND-MARKER'));
+    const cap = lines.findIndex((l) => l.startsWith('You must NOT output more entries'));
+    assert.ok(wiki >= 0 && cap >= 0, '策略块末行（wiki 行）与协议帽行在场');
+    assert.equal(user, wiki + 2, 'append 用户句紧跟策略块末行（隔一个空行，resolver \\n\\n 叠加）');
+    assert.equal(cap, user + 1, '协议帽行（尾段首行）紧随用户句（before|body|after 单换行接缝）');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
 
 test('count < 阈值 → 直接返回零调用零副作用', async () => {
   await withMem(async (mem) => {

@@ -2,7 +2,7 @@ import type { SessionRow, SessionTaskRow, SnapshotResponse } from '../connection
 import { SESSION_KIND_SUNX } from '../connection';
 
 /**
- * SUNX 总览页数据组装(sunx P2 Task 8,spec §17.3;2026-11-16 用户实测「数据不对」根修+「状态
+ * SUNX 总览页数据组装(spec §17.3;「数据不对」根修+「状态
  * 词汇/图标对齐既有体系」裁定):任务计数源改**后台任务账本**(conn.sessionTasks——dispatch_task
  * 的 spawn 即 kind:'subagent' 在册,与后台任务页签同源同数)并**并入团队板任务**(dispatch
  * target:'team' 走板通道,板任务有「等待」态)。状态五桶对齐既有体系:运行中/等待/完成/失败/
@@ -19,7 +19,7 @@ interface SunxBoardTaskLite {
   readonly updatedAt?: number;
 }
 
-/** 任务五态计数(后台任务账本+团队板任务并入;2026-11-16 用户裁定状态词汇对齐既有体系) */
+/** 任务五态计数(后台任务账本+团队板任务并入;状态词汇对齐既有体系) */
 interface SunxTaskCounts {
   readonly running: number;
   readonly pending: number;
@@ -55,7 +55,7 @@ export interface SunxSnapSlice {
   readonly ledger: readonly SessionTaskRow[];
   readonly boardTasks: readonly SunxBoardTaskLite[];
   readonly pendingCount: number;
-  /** 快照在场(2026-11-16 降级语义:快照拉取失败=账本计数照用,等待确认退行级 awaitingRow) */
+  /** 快照在场(降级语义:快照拉取失败=账本计数照用,等待确认退行级 awaitingRow) */
   readonly awaitingKnown: boolean;
 }
 
@@ -74,7 +74,7 @@ export function sunxSnapOf(snap: Pick<SnapshotResponse, 'status' | 'board' | 'pe
   };
 }
 
-/** 实例卡(spec §17.3;2026-11-16 状态五桶化):姓名+状态点+任务五态计数+等待确认+最近活动 */
+/** 实例卡(spec §17.3;状态五桶化):姓名+状态点+任务五态计数+等待确认+最近活动 */
 export interface SunxCard {
   readonly journalId: string;
   readonly root: string;

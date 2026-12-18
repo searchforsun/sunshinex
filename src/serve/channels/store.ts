@@ -1,4 +1,4 @@
-/** 通道 bindings 运行时档存储(spec 2026-11-21-channels §4):IM 聊天 ↔ sunshine 会话绑定
+/** 通道 bindings 运行时档存储(channels 规格 §4):IM 聊天 ↔ sunshine 会话绑定
  *  的持久化单点——load 带 ENOENT 容忍 + 坏档 quarantine + persist tmp+rename 原子写,
  *  骨架与 schedules/store.ts 同款,仅数据形状换为 {version:1, bindings: Binding[]}。
  *  供 Task 5 router 做绑定读写;文件 channels-bindings.json。 */
@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import { daemonStateRoot } from '../../config/data-dir';
 import type { Binding } from './model';
 
-export interface ChannelsBindingsStoreFile {
+interface ChannelsBindingsStoreFile {
   version: 1;
   bindings: Binding[];
 }
@@ -92,7 +92,7 @@ export class ChannelsBindingsStore {
     return true;
   }
 
-  /** 绑定自愈（2026-11-27 用户报障「已删除的通道元数据还在」）：清掉指向**不存在通道配置**的残留
+  /** 绑定自愈（「已删除的通道元数据还在」）：清掉指向**不存在通道配置**的残留
    *  绑定——旧版本删除只摘 settings 条目、绑定留档,选择器/侧栏据此把已删通道复活;当前删除链
    *  已即时清,这里兜老档/外部编辑 settings。返回清除条数（幂等,0 条不写盘）。 */
   pruneMissingChannels(channelIds: ReadonlySet<string>): number {

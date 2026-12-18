@@ -18,7 +18,7 @@ export class RunLedger {
   constructor(private store: StorageAdapter) {}
 
   record(entry: Omit<RunLedgerEntry, 'id' | 'createdAt'>): string {
-    const id = newId('run'); // 统一 id(2026-12-08 用户裁定「前缀_UUIDv4」):旧 run-<36stamp>-<6 位尾> 方言退役
+    const id = newId('run'); // 统一 id(「前缀_UUIDv4」):旧 run-<36stamp>-<6 位尾> 方言退役
     const full: RunLedgerEntry = { ...entry, id, createdAt: new Date().toISOString() };
     this.store.write(`runs/${id}`, full);
     const index = this.store.read<string[]>('runs/_index', []);

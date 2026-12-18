@@ -1,4 +1,4 @@
-/** 注册工作区根清单（channels /workspace 命令候选面,2026-11-24 用户裁定「加切换工作区」）：
+/** 注册工作区根清单（channels /workspace 命令候选面,「加切换工作区」）：
  *  扫 projectsRoot 下各 `<slug>/data` 有档者,workspace.json 反解真 root（GET /workspaces 同源
  *  口径——handleWorkspaces 全行版在 workspace-handlers.ts,本文件只取可 attach 的 root 列,独立
  *  小件零 HTTP 依赖,router 经 engine 缺省装配消费）。隐藏档（侧栏「移除」的工作区,机器级视图
@@ -8,7 +8,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { projectsRoot } from '../config/data-dir';
 import { userConfigDir } from '../config/env';
-import { defaultScratchRootPath, isDefaultWorkspaceSlug } from './session-lifecycle';
 
 /** 隐藏 slug 清单读（机器级视图偏好，与 pins/seen 同语义——坏档不作致命）：缺档/坏档回空集 */
 export function readHiddenSlugs(): Set<string> {
@@ -47,7 +46,6 @@ export function registeredWorkspaceRoots(): string[] {
     } catch {
       // 历史工作区无档/坏档 → root undefined,不可 attach,不出列
     }
-    if (root === undefined && isDefaultWorkspaceSlug(ent.name)) root = defaultScratchRootPath(); // G14.96 默认锚点历史档降级,handleWorkspaces 同款
     if (root !== undefined) roots.push({ root, mtime: st.mtimeMs });
   }
   return roots.sort((a, b) => b.mtime - a.mtime).map((r) => r.root);

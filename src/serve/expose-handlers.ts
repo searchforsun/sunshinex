@@ -31,7 +31,7 @@ export interface ExposeHandlerIo {
   setConsumer(consumer: string | undefined): void;
 }
 
-/** 手机端连接态（反馈轮 2026-11-30）：消费端槽位在座且有存活隧道 WS——GUI 状态卡据此显示
+/** 手机端连接态：消费端槽位在座且有存活隧道 WS——GUI 状态卡据此显示
  *  「手机已连接/未连接」；帧面/status 应答双源同参（守卫帧先于 transition 落值的实测定） */
 export function phoneConnected(io: ExposeHandlerIo): boolean {
   return io.consumer() !== undefined && io.wsHub.hasLiveConsumer();
@@ -50,7 +50,7 @@ export function authorizeTunnelRequest(io: ExposeHandlerIo, headers: IncomingHtt
   return verifyExposeToken(ck, tk);
 }
 
-/** 隧道消费端全量失效（反馈轮 2026-11-29 单消费槽执行臂）：清内存槽 + 踢全部隧道 WS（4001）。
+/** 隧道消费端全量失效（单消费槽执行臂）：清内存槽 + 踢全部隧道 WS（4001）。
  *  触发点=enable（重生/冷启一律——旧消费端不再被认）/disable/token 轮换；daemon 重启经内存
  *  清零自然失效。本机连接（consumer=undefined）不在踢线面 */
 function expireExposeConsumers(io: ExposeHandlerIo): void {
@@ -59,7 +59,7 @@ function expireExposeConsumers(io: ExposeHandlerIo): void {
 }
 
 /** 单条 expose 路由形（daemon Route 的结构子集——params 段本域不用,少参函数可赋多参形态） */
-export interface ExposeRoute {
+interface ExposeRoute {
   method: 'GET' | 'POST';
   path: string;
   auth: boolean;
@@ -90,7 +90,7 @@ export function exposeRoutes(ioOf: () => ExposeHandlerIo): ExposeRoute[] {
           io.send(res, 401, { error: 'unauthorized' });
           return;
         }
-        // 单消费槽接管（反馈轮 2026-11-29）：铸造消费端 id 双 cookie 下发（con 同属性面），槽位
+        // 单消费槽接管：铸造消费端 id 双 cookie 下发（con 同属性面），槽位
         // 换新 → 旧消费端 REST 立即 401（authorizeHttp 槽位比对）+ 既有隧道 WS 踢下线（4001，
         // 客户端显示「链接已在其他设备打开」）——「新的上线，旧的下线」在消费端维度对应面
         const consumer = mintConsumerId();
@@ -122,7 +122,7 @@ export function exposeRoutes(ioOf: () => ExposeHandlerIo): ExposeRoute[] {
         if (customToken !== undefined) body.customToken = customToken;
         io.send(res, 200, body);
       } },
-    // 自定义域名隧道配置（2026-12-02）：{host, token} 双字段（dashboard remotely-managed 隧道的
+    // 自定义域名隧道配置：{host, token} 双字段（dashboard remotely-managed 隧道的
     // 公网主机名 + connector token）；host 空=清除回快速隧道。配置与开关解耦：保存默认关闭、不翻转
     // 现有开关态。{enabled} 单独在场=开关切换（须先有配置）——不 respawn，上层切完联动刷新链接生效。
     // 快照随 transition 重广播，帧面即时可见；应答附 customHost/customToken（token 不入 WS 帧）

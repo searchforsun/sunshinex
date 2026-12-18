@@ -2,7 +2,7 @@
  * Task 8 远程降级面测试(spec 2026-11-24 远程工作区 SSH §7):PerceptionEngine 深扫描跳过——
  * 远程 root 的目录扫描/依赖解析/.git 探测全是本地 fs 面(spec §3 禁对远程 root 跑本地 path/IO,
  * 现状核证:scanFiles 的 readdirSync 对 `ssh://` 串产 ENOENT,selfcheck 直构即崩),显式降级为
- * 「远程无本地探测,按不存在处理」的确定形状(头注登记:gitBranch/package.json/SUNSHINE.md
+ * 「远程无本地探测,按不存在处理」的确定形状(头注登记:gitBranch/package.json/AGENTS.md
  * 的远端探测归通道化演进,本任务不接)。本地对照锚(逐字段现状)随行。
  */
 import { test } from 'node:test';
@@ -28,7 +28,7 @@ test('PerceptionEngine 本地对照:扫描/依赖/分支面零变化(降级只�
     assert.deepEqual(s.dependencies, ['alpha']);
     assert.equal(s.gitBranch, 'main');
     assert.ok(Array.isArray(s.files), '本地文件扫描照常');
-    assert.equal(s.project, null, '无 SUNSHINE.md 即 null(既有语义)');
+    assert.equal(s.project, null, '无 AGENTS.md 即 null(既有语义)');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

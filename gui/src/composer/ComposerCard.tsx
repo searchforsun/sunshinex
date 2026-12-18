@@ -22,7 +22,7 @@ import {
  * 行内内容(错误条)。label 即 textarea 的 aria-label(测试查询锚:'welcome goal'/'message input')。
  * G14.95 高亮层:highlight 在场 → textarea 文字透明,背后同步排版的高亮层着色 token
  * (@文件 //命令 //skill);缺省无层,textarea 正常显字。
- * IME 组字期(2026-11-05 用户实测「组字期芯片消失」根修):不再隐高亮层/实色切换——textarea
+ * IME 组字期(「组字期芯片消失」根修):不再隐高亮层/实色切换——textarea
  * 恒透明(单绘制无叠影),组字段由调用面经 onCompositionRange 回抛在高亮层压平为普通前景段
  * (既有芯片全程保留);组字下划线由浏览器装饰层绘制,不受透明字影响。
  */
@@ -41,7 +41,7 @@ interface ComposerCardProps {
   onBeforeInput?: (e: FormEvent<HTMLTextAreaElement>) => void;
   onPasteGuard?: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
   onCompositionGuard?: (e: CompositionEvent<HTMLTextAreaElement>) => void;
-  /** 组字段范围上抛(2026-11-05 用户裁定「组字期芯片消失」根修):组字开始/更新/结束三拍回抛
+  /** 组字段范围上抛(「组字期芯片消失」根修):组字开始/更新/结束三拍回抛
    *  {start,end}(end=start+data.length;结束=null)——调用面据此把组字段在高亮层压平为普通段,
    *  叠层恒可见(既有芯片不再随组字隐藏),textarea 恒透明(单绘制无叠影) */
   onCompositionRange?: (range: { start: number; end: number } | null) => void;
@@ -59,7 +59,7 @@ interface ComposerCardProps {
   footRight?: ReactNode;
   /** textarea 引用(插入面板收口后焦点回输入框) */
   inputRef?: MutableRefObject<HTMLTextAreaElement | null>;
-  /** 会话私有 ref 内容账本(2026-11-07):规范化重写 token 原文时账本键随迁(真搬)。缺席=只走
+  /** 会话私有 ref 内容账本:规范化重写 token 原文时账本键随迁(真搬)。缺席=只走
    *  全局注册表补缺(不覆盖)——账本缺席面(编辑卡/欢迎页)token 键迁移仅注册表兜底 */
   refLedger?: MutableRefObject<Map<string, string> | null>;
   /** G14.95 token 高亮层(与 textarea 同排版;缺省无层,textarea 正常显字) */
@@ -68,14 +68,14 @@ interface ComposerCardProps {
   onInputClick?: () => void;
   /** G14.144 目录树文件拖入:rel 路径落输入框(自动 @文件) */
   onDropFile?: (rel: string) => void;
-  /** 外部拖拽(2026-11-14 资源管理器拖文件/文件夹进输入框):OS 落盘路径经壳桥解出,
+  /** 外部拖拽(资源管理器拖文件/文件夹进输入框):OS 落盘路径经壳桥解出,
    *  宿主面归一为 @短写高亮链接(与会话内拖入同语言);浏览器态/无桥缺席不注册 */
   onDropPaths?: (paths: string[]) => void;
-  /** 2026-12-09 左侧菜单会话/群聊拖入（text/sunshinex-entity） */
+  /** 左侧菜单会话/群聊拖入（text/sunshinex-entity） */
   onDropEntity?: (ref: EntityRef) => void;
   /** 会话私有实体引用账本（粘贴实体 Markdown 链接时自动折回 ⟦   显示名⟧ 芯片并落账） */
   entityLedger?: MutableRefObject<Map<string, EntityRef> | null>;
-  /** 图片附件(2026-10-26):待发 dataURL 列(缺省/空=无条);缩略图条在输入框上方 */
+  /** 图片附件:待发 dataURL 列(缺省/空=无条);缩略图条在输入框上方 */
   images?: string[];
   onRemoveImage?: (index: number) => void;
   /** 缩略图点击开查看浮层(缩放/复制/下载) */
@@ -117,7 +117,10 @@ export function ComposerCard({
   highlight,
 }: ComposerCardProps): JSX.Element {
   const hlRef = useRef<HTMLDivElement | null>(null);
-  // 自增高(2026-11-05 用户实测「手动输入不长高只有粘贴才长」):rows 随换行数派生,软换行的长行不加 
+  /** IME 组字期按下 Enter(palette 在场):按键本身先交输入法提交组字,compositionend 后补发一次
+   *  Enter 选中高亮项——否则首击只提交组字,须再按一次 Enter 才选中面板行。 */
+  const imeEnterPendingRef = useRef(false);
+  // 自增高(「手动输入不长高只有粘贴才长」):rows 随换行数派生,软换行的长行不加
 
   // =rows 不变→过早出纵向滚动条;改为按内容实际高度自增(scrollHeight,封顶 240px 与 CSS max-height 同源)
   const taRef = useRef<HTMLTextAreaElement | null>(null);
@@ -126,15 +129,15 @@ export function ComposerCard({
   const applyHeight = (): void => {
     const ta = taRef.current;
     if (ta === null) return;
-    // 2026-12-10 用户实测「主对话关闭后再开,输入框变得很高,点一下才回默认」:主区收合/开合
+    // 「主对话关闭后再开,输入框变得很高,点一下才回默认」:主区收合/开合
     // 过渡中量 scrollHeight 会把高度钉死在封顶值且展开后无人重测。零宽=未布局态不量(保留上次
     // 高度),宽度回正由 RO 补测
     if (ta.clientWidth === 0) return;
     ta.style.height = 'auto';
     ta.style.height = `${Math.min(ta.scrollHeight, 240)}px`;
-    // 滚动同步兜底(2026-11-05 用户实测「复制正常,上下滚动后光标对不齐」):onScroll 同步之外,
+    // 滚动同步兜底(「复制正常,上下滚动后光标对不齐」):onScroll 同步之外,
     // 渲染后再钉一次——React 提交若瞬态缩短高亮内容,浏览器把 hl.scrollTop 钳到 0 且内容长回
-    // 不恢复=层间错位。与自增高并入同一处(2026-11-25 输入根治轮:原先两段各一个 layout
+    // 不恢复=层间错位。与自增高并入同一处(原先两段各一个 layout
     // effect,每键两次强制布局)
     const hl = hlRef.current;
     if (hl !== null) {
@@ -142,7 +145,7 @@ export function ComposerCard({
       hl.scrollLeft = ta.scrollLeft;
     }
   };
-  /** 宽度变化重测(2026-12-10 同上):折行数随宽度变(主区 [|] 开合/动画/窗口缩放/侧栏拖宽),
+  /** 宽度变化重测(同上):折行数随宽度变(主区 [|] 开合/动画/窗口缩放/侧栏拖宽),
    *  内容高即变——RO 单点补测,宽度回正的当帧(rAF 合并)高度就位;零宽跳过(上面口径)。 */
   useEffect(() => {
     const ta = taRef.current;
@@ -166,7 +169,7 @@ export function ComposerCard({
     };
   }, []);
   useLayoutEffect(() => {
-    // 按键帧零同步布局(2026-11-25 输入根治轮):旧实现同步读 scrollHeight=每次按键都强制一次
+    // 按键帧零同步布局(输入根治轮):旧实现同步读 scrollHeight=每次按键都强制一次
     // 文档布局,字符上屏被排在布局之后——长草稿/大正文下即「粘滞」。改为下一帧测量:字符先上屏,
     // 高度一帧内跟到(人眼不可辨);首帧仍同步(见上注,防恢复草稿闪一帧 min-height)
     if (!measuredOnceRef.current) {
@@ -177,7 +180,7 @@ export function ComposerCard({
     const raf = requestAnimationFrame(applyHeight);
     return () => cancelAnimationFrame(raf);
   }, [value, rows, highlight]);
-  // 草稿 ref token 规范形(2026-11-07 用户实测「清理后再圈选,芯片飞/图标压字」根修):显示层
+  // 草稿 ref token 规范形(「清理后再圈选,芯片飞/图标压字」根修):显示层
   // 重编号不改原文→·2 被显示成第 1 枚(短 2 字)=镜像层宽≠原文宽自此错位。此处把草稿原文
   // 规范化为草稿序(注册表键随迁),原文恒等显示;光标越过首个差异位时按长度差平移,落 token
   // 中间则钉尾(tokenSpanAt 同守卫口径)
@@ -226,7 +229,7 @@ export function ComposerCard({
     if (plain.includes('](')) {
       folded = rebuildEntityTokens(plain, ledger);
     } else {
-      // 2026-12-10 用户实测「复制的命令气泡填成 /status 走老图标」：整段以在册命令/技能开头
+      // 「复制的命令气泡填成 /status 走老图标」：整段以在册命令/技能开头
       // （后接参数或结束）时反解析成同协议 chip，粘贴后与面板插入的芯片完全一致。
       const slashM = /^\/([a-z][\w-]*)(?=\s|$)/i.exec(plain);
       const kind = slashM !== null ? knownSlashKind(slashM[1] ?? '') : null;
@@ -279,7 +282,7 @@ export function ComposerCard({
           ))}
         </div>
       )}
-      {/* 2026-11-19 输入粘滞轮:单一 textarea,高亮叠层按需——highlight 在场=透明文字+同步
+      {/* 输入粘滞轮:单一 textarea,高亮叠层按需——highlight 在场=透明文字+同步
           高亮层(token 着色);纯文本 highlight=undefined → 原生显字(原生字形/光标/IME 上下文),
           不建叠层、不做每键的层间同步。两种形态共用同一 textarea 节点(不换实例),首枚 token
           出现/消失时焦点与光标不丢;包裹层恒在,盒模型与 token 态逐项一致 */}
@@ -299,7 +302,14 @@ export function ComposerCard({
           disabled={disabled}
           rows={rows}
           onChange={(e) => onChange(e.target.value)}
-          onKeyDown={onKeyDown}
+          onKeyDown={(e) => {
+            // 组字期 Chromium 可能报 key='Process',物理键位仍可由 code 识别
+            if ((e.key === 'Enter' || e.code === 'Enter') && !e.shiftKey && e.nativeEvent.isComposing) {
+              imeEnterPendingRef.current =
+                e.currentTarget.closest('.sx-composer')?.querySelector('.file-palette, .ref-palette, .cmd-palette, .sx-group-palette') !== null;
+            }
+            onKeyDown(e);
+          }}
           onBeforeInput={onBeforeInput}
           onPaste={handlePaste}
           onCompositionStart={(e) => {
@@ -311,10 +321,21 @@ export function ComposerCard({
             const start = compStartRef.current;
             if (start !== null) onCompositionRange?.({ start, end: start + e.data.length });
           }}
-          onCompositionEnd={() => {
+          onCompositionEnd={(e) => {
+            const pendingEnter = imeEnterPendingRef.current;
+            imeEnterPendingRef.current = false;
             compStartRef.current = null;
             onCompositionRange?.(null);
             onCompositionEndGuard?.();
+            if (pendingEnter) {
+              const el = e.currentTarget;
+              window.setTimeout(() => {
+                const root = el.closest('.sx-composer');
+                if (root === null || root.querySelector('.file-palette, .ref-palette, .cmd-palette, .sx-group-palette') === null) return;
+                el.focus();
+                el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+              }, 0);
+            }
           }}
           onSelect={onSelectGuard}
           onClick={() => onInputClick?.()}

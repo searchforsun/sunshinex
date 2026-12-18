@@ -41,8 +41,8 @@ function spawnPromptOf(tail: string | undefined): string | undefined {
   return prompt !== undefined && prompt !== '' ? prompt : undefined;
 }
 
-/** 后台任务面板:/tasks 账本行(exec 运行面,与任务板分立)。2026-10-24 用户裁定行制改版:
- *  单行=状态图标+运行时长+命令(一行省略)+创建时间。2026-10-31 用户裁定三改:①运行时长前移到
+/** 后台任务面板:/tasks 账本行(exec 运行面,与任务板分立)。行制改版:
+ *  单行=状态图标+运行时长+命令(一行省略)+创建时间。三改:①运行时长前移到
  *  状态图标后(与右缘创建时间在视觉轴上分开) ②展开详情摘「命令/结果」自解释标题,命令行右缘
  *  复制钮 ③展开详情摘自解释标题。exec 点击展开命令详情与结果;subagent 整行直开转录
  *  (不展开)。运行中时长 1s 实时跳。focus=task_wait 行点击定位(瞬跳到行;exec 顺带展开) */
@@ -87,7 +87,7 @@ export function BgTasksTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.nonce]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  // 复制回显(2026-10-31 用户裁定「与正文中复制按钮一致」):useCopyFeedback 单点+Check 图标交换
+  // 复制回显(「与正文中复制按钮一致」):useCopyFeedback 单点+Check 图标交换
   // ——status=最近一次复制结果,ltRid 锚定到触发行(多行面板仅命中行显 √)
   const { status: copyStatus, copy: copyText } = useCopyFeedback();
   const copiedRowRef = useRef<string | null>(null);
@@ -132,7 +132,7 @@ export function BgTasksTab({
   };
   /** 停止失败可见化 */
   const [actError, setActError] = useState('');
-  /** 二段确认武装态(2026-11-02 用户裁定「点击按钮变红边框」):首击武装,3s 内再击执行——useArmDelete 单点(D93) */
+  /** 二段确认武装态(「点击按钮变红边框」):首击武装,3s 内再击执行——useArmDelete 单点(D93) */
   const { armed: armedId, arm: setArmedId, disarm: clearArmed } = useArmDelete();
   const stopTask = (e: React.MouseEvent, id: string): void => {
     e.stopPropagation();
@@ -187,9 +187,9 @@ export function BgTasksTab({
                 >
                   {/* 状态点对齐智能体团队:灰转圈=running,蓝=done,红=failed,黄=stopped */}
                   <span className={`tb-status-dot bg-${r.status}`} aria-hidden="true" />
-                  {/* kind 图标前缀(2026-11-14 用户裁定「子智能体=Bot,exec=终端」) */}
+                  {/* kind 图标前缀(「子智能体=Bot,exec=终端」) */}
                   {isSub ? <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" /> : <SquareTerminal size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />}
-                  {/* 任务名优先(exec 的 purpose,2026-11-07 用户裁定「显示任务名称而不是命令原文」);命令原文留展开明细 */}
+                  {/* 任务名优先(exec 的 purpose,「显示任务名称而不是命令原文」);命令原文留展开明细 */}
                   <span className={`todo-card-goal${r.title !== undefined ? '' : ' bg-cmd'}`} data-tip={r.title ?? r.label}>{r.title ?? r.label}</span>
 
                   {/* 停止:空心方块图标与智能体团队同形;running 行 hover 显现;
@@ -213,7 +213,7 @@ export function BgTasksTab({
                       <Square size={14} strokeWidth={2} aria-hidden="true" />
                     </button>
                   )}
-                  {/* 耗时右侧(2026-11-14 用户裁定「时间放右侧,创建时间之前」):11-10/31 的开头位退役 */}
+                  {/* 耗时右侧(「时间放右侧,创建时间之前」):开头位退役 */}
                   <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
                     <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
                     {durOf(r)}
@@ -225,7 +225,7 @@ export function BgTasksTab({
                 </div>
                 {open && (
                   <div className="bg-detail">
-                    {/* 2026-11-09 用户裁定:命令并入输出块(对标工具行 exec 展开:$ 命令高亮+输出合一),
+                    {/* 命令并入输出块(对标工具行 exec 展开:$ 命令高亮+输出合一),
                         右上角 hover 复制命令(点击换 √);span 承接 stopPropagation(防触发头行展开) */}
                     <div className="bg-exec">
                       <ClampBlock as="pre" className="tool-io-pre bg-output">
@@ -271,7 +271,7 @@ export function BgTasksTab({
 
 /** 记忆面板:/memory 清单(body 全文)+ /memory/rm 删除。
  *  G14.147 对标 diff 页交互:行点击展开详情(全文),删除=行尾图标单删。
- *  2026-10-31 用户裁定显示优化:①行图标=Database(与正文 [memory] 回显同件) ②「project · 创建」
+ *  显示优化:①行图标=Database(与正文 [memory] 回显同件) ②「project · 创建」
  *  元信息行退役 ③详情=深色底固定高,过高纵向滚动 ④focus(memoryFocus 下发)展开并滚至对应行
  *  ⑤批量勾选入口退役(「去掉批量删除入口」)——单行删除二段确认保留 */
 export function MemoryTab({
@@ -340,7 +340,7 @@ export function MemoryTab({
               }}
             >
               <div className="mem-rowline">
-                {/* 行图标与正文 [memory] 回显同件(Database,2026-10-31 用户裁定「记忆的图标和
+                {/* 行图标与正文 [memory] 回显同件(Database,「记忆的图标和
                     正文中的数据库图标一致」) */}
                 <Database size={14} strokeWidth={1.75} aria-hidden="true" className="mem-icon" />
                 <span
@@ -377,7 +377,7 @@ export function MemoryTab({
               </div>
               {expandedSlug === m.slug && (
                 <div className="mem-detail">
-                  {/* 2026-10-31 用户裁定:「project · 创建」元信息行退役;内容深色底(限高 V 展开全文,无内滚) */}
+                  {/* 「project · 创建」元信息行退役;内容深色底(限高 V 展开全文,无内滚) */}
                   <ClampBlock as="pre" className="mem-body-text">{m.body}</ClampBlock>
                 </div>
               )}
@@ -389,7 +389,7 @@ export function MemoryTab({
   );
 }
 
-/** 学习技能面板(2026-10-31 用户裁定「侧栏增加学习技能页签,页签样式内容和记忆一致」):
+/** 学习技能面板(「侧栏增加学习技能页签,页签样式内容和记忆一致」):
  *  learned 源技能清单——行=Sparkles(与正文 [skills] 回显同件)+id+创建时间+删除(二段确认,
  *  与记忆行同语言;只作用于学习根 learnedSkillsDir,project/user 用户资产不可达);
  *  展开=深色底固定高纵md渲染(mem 同款类) */
@@ -413,7 +413,7 @@ export function LearnedSkillsTab({
     catalogNonce,
   });
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  /** 定位(2026-11-01 用户裁定「点击正文 学习|更新技能 → 侧栏展开指定技能」):focus slug 展开对应
+  /** 定位(「点击正文 学习|更新技能 → 侧栏展开指定技能」):focus slug 展开对应
    *  行并滚至可见——数据在场的展开即时落,数据未到的等加载完成后落(useEffect 随 data/focus 重跑);
    *  nonce 防同 slug 重入不触发 */
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -480,7 +480,7 @@ export function LearnedSkillsTab({
                 >
                   {s.id}
                 </span>
-                {/* 创建时间(2026-10-31 用户裁定「显示创建时间等」):birthtime 回退 mtime,缺省不列 */}
+                {/* 创建时间(「显示创建时间等」):birthtime 回退 mtime,缺省不列 */}
                 {s.createdMs !== undefined && <span className="mem-date"><Clock size={14} strokeWidth={1.75} aria-hidden="true" />{new Date(s.createdMs).toISOString().slice(0, 10)}</span>}
                 <button
                   type="button"
@@ -503,8 +503,8 @@ export function LearnedSkillsTab({
               </div>
               {expandedId === s.id && (
                 <div className="mem-detail">
-                  {/* 2026-11-01 用户裁定「学习技能内容要原样展示」:body 在场=原文件全文(frontmatter+正文)
-                      以 pre 裸文本直出(落盘即所见);旧 daemon/读失败无 body 退回 2026-10-31 的 description
+                  {/* 「学习技能内容要原样展示」:body 在场=原文件全文(frontmatter+正文)
+                      以 pre 裸文本直出(落盘即所见);旧 daemon/读失败无 body 退回 description
                       md 渲染面(不白屏) */}
                   {typeof s.body === 'string' && s.body !== '' ? (
                     <ClampBlock as="pre" className="mem-body-text" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>{s.body}</ClampBlock>
@@ -525,12 +525,12 @@ export function LearnedSkillsTab({
   );
 }
 
-/** 子智能体页(2026-12-07 用户裁定「后台任务页签拆成两个,一个是后台命令,一个是子智能体(同步和
+/** 子智能体页(「后台任务页签拆成两个,一个是后台命令,一个是子智能体(同步和
  *  异步的)」):同步腿=Chat 转录派生(subagentRows origin='sync',内联结论);异步腿=后台账本 spawn 行
  *  (origin='async')。行制与后台命令页同语言:tb-card 卡面+todo-card-head 行=状态点+机器人+名+
- *  时长+创建时间(2026-12-07 用户实测「还是不一样」——此前自造 subagent-card 无 CSS,卡面/内距
+ *  时长+创建时间(「还是不一样」——此前自造 subagent-card 无 CSS,卡面/内距
  *  全失;现直接复用 tb-card 标记,与 BgTasksTab 逐类名同形)。点击开该子智能体转录页。
- *  2026-12-11 用户裁定「参考后台命令页:左上角刷新图标,运行中行支持终止图标」:
+ *  「参考后台命令页:左上角刷新图标,运行中行支持终止图标」:
  *  刷新=后台账本 GET 整替(同步腿随转录 live 派生,无需网络拉取);终止分流——异步腿按账本 id
  *  taskStop,同步腿在父 run 内联执行、唯一停法=中断本轮 run(sessionInterrupt) */
 export function SubagentsTab({
@@ -640,7 +640,7 @@ export function SubagentsTab({
                   <span className={`tb-status-dot bg-${running ? 'running' : failed ? 'failed' : 'done'}`} aria-hidden="true" />
                   <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />
                   <span className="todo-card-goal" data-tip={r.name}>{r.name}</span>
-                  {/* 运行中终止(2026-12-11 用户裁定):空心方块与后台命令页同形,二段确认;
+                  {/* 运行中终止:空心方块与后台命令页同形,二段确认;
                       同步腿在父 run 内联执行,停法=中断本轮 run——tip 明示连带范围 */}
                   {running && (
                     <button

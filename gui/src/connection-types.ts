@@ -22,11 +22,11 @@ import type { Delegation } from '../../src/delegation/projection';
  *   全部补发帧（基线清零 → 补发帧各会话依序全过）。
  * 退避重连/显式 close/generation guard 语义平移：非显式 close 掉线 → reconnecting →
  * base×2^n 帽 30s 重连，成功建立（open 落定）清零；旧 socket 迟到回调凭代次失效。
- * 会话维 :id 形态唯一（daemon 侧裸端点仍是激活别名，gui 面不再消费）。
+ * 会话维 :id 形态唯一（daemon 侧裸端点已移除）。
  * G4 挂起面（审批/问询/reset）：approval/ask 挂起帧无 seq 不入单调序列——pid（daemon 级
  * 铸票，连接生命周期维 Set 去重，重连重发幂等）回调上层；回执走 HTTP（replyApproval/
  * replyAsk，寻址统一帧顶层 pid——req.id 是会话内编号非寻址键）；reset 通知帧帧帧回调
- * （onResetSession）；deleteSession（2026-10-21 受控删除端点——归档门禁后真清,daemon 会话 id /
+ * （onResetSession）；deleteSession（受控删除端点——归档门禁后真清,daemon 会话 id /
  * journalId 双寻址）供归档页删除与 /delete 命令消费。
  */
 
@@ -56,7 +56,7 @@ export interface GuiApprovalReq {
   kind?: string;
   subject?: string;
   reason?: string;
-  /** 执行机器身份（2026-12-09 远程会话本机访问）：'local'=显式落宿主机执行——卡头追加「本机」标识 */
+  /** 执行机器身份（远程会话本机访问）：'local'=显式落宿主机执行——卡头追加「本机」标识 */
   host?: string;
 }
 
@@ -69,13 +69,13 @@ export interface GuiAskReq {
   multiple?: boolean;
   customIndex?: number;
   filterable?: boolean;
-  /** 子智能体路由归因(2026-11-14 用户裁定「子智能体支持 ask_question,路由到主对话」):fork 子面
+  /** 子智能体路由归因(「子智能体支持 ask_question,路由到主对话」):fork 子面
    *  问询经父接缝直通主对话——卡头显发起方超链接(点击开该子智能体转录页签);主链直问无此字段 */
   askedBy?: { label: string; taskId?: string };
 }
 
 /** 阶段三 plan-arm 计划审批挂起请求(对齐 serve PlanApprovalFrame.req 字面,spec §5.1;
- *  2026-11-03 交稿协议 +name/path):doc=计划书 markdown 全文,items=步骤清单——PlanCard 渲染载荷,
+ *  交稿协议 +name/path):doc=计划书 markdown 全文,items=步骤清单——PlanCard 渲染载荷,
  *  回执寻址仍统一帧顶层 pid;name=计划名(exit_plan 出牌/兜底派生),path=计划文件绝对路径
  *  (落盘成功才有——卡头链接经 /session/:id/file 打开侧栏原文) */
 export interface GuiPlanApprovalReq {
@@ -85,8 +85,8 @@ export interface GuiPlanApprovalReq {
   items: string[];
 }
 
-/** 阶段三 plan-arm 决策体(与 serve harness PlanDecision 同构):mode=批准落档档位(2026-11-03 修订
- *  批准卡三选,缺省 acceptEdits);approved=false 携 feedback 进修订轮,feedback 空=纯拒绝(2026-11-03
+/** 阶段三 plan-arm 决策体(与 serve harness PlanDecision 同构):mode=批准落档档位(修订
+ *  批准卡三选,缺省 acceptEdits);approved=false 携 feedback 进修订轮,feedback 空=纯拒绝(
  *  修订=放弃本轮流程,armed 保持)。POST /plan-approval/:pid 请求体字面 */
 export interface GuiPlanDecision {
   approved: boolean;
@@ -109,7 +109,7 @@ export interface SnapshotResponse {
   /** 内核流式游标(P4 归位):快照时刻 openRun/openSeg(-1 无)——seed 直用,客户端不再从条目反推 */
   openRun?: number;
   openSeg?: number;
-  /** 2026-10-26 三期分页(恒在):total=daemon 内核条目全量数;oldestSeq=本页最旧 seq(向前翻页
+  /** 三期分页(恒在):total=daemon 内核条目全量数;oldestSeq=本页最旧 seq(向前翻页
    *  游标);hasMore=本页之前仍有更早条目。分页响应剥 result.full(按需走 observation 端点) */
   total?: number;
   oldestSeq?: number;
@@ -123,25 +123,25 @@ export interface SnapshotResponse {
   tier?: 'small' | 'medium' | 'large';
   effort?: string;
   queued?: Array<{ seq: number; text: string; images?: string[] }>;
-  /** 队列暂停态（2026-11-23 用户裁定「中断同时暂停队列」）：真=轮收束不自动发出,面板显示暂停横幅;
+  /** 队列暂停态（「中断同时暂停队列」）：真=轮收束不自动发出,面板显示暂停横幅;
    *  可选防旧 daemon（无此字段=未暂停面） */
   queuePaused?: boolean;
   team?: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number }>;
-  /** 在飞子智能体标签（spawn/后台任务子代不在 team 名册,2026-11-27）:悬空 run 封口与 team.busy
+  /** 在飞子智能体标签（spawn/后台任务子代不在 team 名册）:悬空 run 封口与 team.busy
    *  取并集——在飞子代不得被误封「已停止」。可选防旧 daemon（无此字段=只按 team.busy 封） */
   subagents?: string[];
   /** 工作区团队注册表（daemon 快照必发） */
   teams?: Array<{ teamId: string; name: string; createdAt: number }>;
   /** 挂起段 kind 三值(阶段三 plan-arm 增 plan-approval):reseed 据此重建挂起卡(卡内容唯一来源) */
   pending?: Array<{ pid: string; kind: 'approval' | 'ask' | 'plan-approval'; req?: unknown }>;
-  /** 2026-10-21 归档态:旁车 meta archived 回读(顶栏归档钮/徽标三态播种);可选防旧 daemon(无此字段=未归档面) */
+  /** 归档态:旁车 meta archived 回读(顶栏归档钮/徽标三态播种);可选防旧 daemon(无此字段=未归档面) */
   archived?: boolean;
-  /** todo 权威投影(2026-10-31 用户裁定「任务历史持久化可见」):daemon journal 全量派生+live 增量,
+  /** todo 权威投影(「任务历史持久化可见」):daemon journal 全量派生+live 增量,
    *  GUI「待办」页签直显——不再仅靠转录派生(内核环窗/尾窗之外的老批次派生面看不到)。
-   *  2026-11-25「一个待办可以跨多个轮次」:载荷带 title(模型自拟清单名)+updatedTs(最近更新),
+   *  「一个待办可以跨多个轮次」:载荷带 title(模型自拟清单名)+updatedTs(最近更新),
    *  daemon 已按标题跨轮归并;goal/userKey(用户气泡回链)已退役 */
   todoBatches?: Array<{ key: string; ts: number; updatedTs?: number; title?: string; items: Array<{ text: string; status: 'completed' | 'in_progress' | 'pending' }> }>;
-  /** fork 血缘(2026-11-04 用户裁定「分叉于会话」横幅面):daemon 快照 header 读数——kind='fork'
+  /** fork 血缘(「分叉于会话」横幅面):daemon 快照 header 读数——kind='fork'
    *  主链分档才有;可选防旧 daemon。title=父档显示题,sessionId=点击横幅回父会话的寻址键 */
   forkedFrom?: { sessionId: string; title: string };
 }
@@ -153,10 +153,14 @@ export interface WorkspaceRow {
   slug: string;
   mtime: number;
   sessionCount: number;
-  /** 工作区显示名别名(2026-12-06 项目显示名别名面,Task A daemon GET /workspaces 同读档点透出;
+  /** 工作区显示名别名(项目显示名别名面,Task A daemon GET /workspaces 同读档点透出;
    *  空串/缺档不出=可选字段向后兼容)——项目选择行/侧栏组头显示别名优先,无别名回 basename */
   name?: string;
-  /** 移除(隐藏)标记(2026-12-08 用户裁定「移除项目不影响项目选择下拉框」):侧栏项目组渲染层
+  /** 默认锚点工作区只读标记(2026-12-18 统一收敛;daemon isDefaultWorkspaceSlug 单点按 root
+   *  末段算出——默认锚行 true、普通行缺省)。GUI 默认工作区判定统一走 isDefaultWorkspaceRow
+   *  单点读本字段(旧 daemon 无字段则 basename 回落) */
+  isDefault?: boolean;
+  /** 移除(隐藏)标记(「移除项目不影响项目选择下拉框」):侧栏项目组渲染层
    *  滤除(hidden+0 会话),下拉/选择器照常可见 */
   hidden?: boolean;
   /** 注册目录创建时刻(birthtimeMs;旧 daemon 不带=可缺省,排序「创建时间」维度回退 mtime) */
@@ -191,7 +195,7 @@ export interface RemoteHost {
   keyPath?: string;
   hasPassphrase: boolean;
   hasPassword: boolean;
-  /** 明文凭据回显(2026-12-07 用户裁定:编辑表单预填,眼睛可见;空=未设) */
+  /** 明文凭据回显(编辑表单预填,眼睛可见;空=未设) */
   password?: string;
   keyPassphrase?: string;
   enabled: boolean;
@@ -199,7 +203,7 @@ export interface RemoteHost {
   lastError?: string;
   /** 远端系统描述(test 面 uname 探测回填;缺省=未探测——主机卡片展示用) */
   os?: string;
-  /** 最近一次连接/初始化的阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个
+  /** 最近一次连接/初始化的阶段台账(「点击测试连接有一个过程显示各个
    *  阶段测试结果,从上到下」;卡片 stages 区逐行渲染,缺省=未试/无记录) */
   stages?: Array<{ msg: string; level: 'ok' | 'run' | 'err'; ts: number }>;
 }
@@ -220,7 +224,7 @@ export interface RemoteHostInput {
 
 /** GET /sessions?root= 行（T2，对齐主仓 session/journal.ts SessionMeta 实际返回）：id=journal id；
  *  title=自定义会话名 + 会话级统计（G14.17 旁车 meta：runs/steps/tokens/缓存/上文/模型档位，回溯面） */
-/** Sunx 会话 kind 判别单点值（wire 由 daemon SessionKind 定死;gui 判据面统一引用——2026-11-16 补审 J） */
+/** Sunx 会话 kind 判别单点值（wire 由 daemon SessionKind 定死;gui 判据面统一引用—— 补审 J） */
 export const SESSION_KIND_SUNX = 'sunx' as const;
 
 export interface SessionRow {
@@ -228,21 +232,21 @@ export interface SessionRow {
   file: string;
   updatedAt: number;
   firstUser?: string;
-  /** 会话工作区根(2026-11-10 worktree 会话=树真实路径;悬浮卡路径/复制钮消费) */
+  /** 会话工作区根(worktree 会话=树真实路径;悬浮卡路径/复制钮消费) */
   root?: string;
   title?: string;
-  /** 会话形态(2026-11-15 sunx P1 Task 4,meta 读面):'sunx'=编排会话;'channel'=通道域会话
-   *  (2026-11-21 channels Task 9,GET /channels/sessions 容器判据钉值);缺席=standard */
+  /** 会话形态(sunx P1 Task 4,meta 读面):'sunx'=编排会话;'channel'=通道域会话
+   *  (channels Task 9,GET /channels/sessions 容器判据钉值);缺席=standard */
   kind?: string;
   /** 通道标(channels Task 9 行透出,meta 读面 SessionSidecarMeta.channel):出生通道配置 id——
    *  侧栏「通道」组平台图标反查键(Task 13,settingsChannels 按 id 对表;缺席=旧会话无标) */
   channel?: string;
-  /** 平台聊天会话标识(2026-11-22 用户裁定「hover 显示飞书会话 id」):绑定档反查——飞书 oc_/
+  /** 平台聊天会话标识(「hover 显示飞书会话 id」):绑定档反查——飞书 oc_/
    *  Telegram chat id 等,悬浮卡显示+复制;缺席=非通道行/未绑定行 */
   chatId?: string;
-  /** 定时任务执行会话(2026-11-21,meta 读面):侧栏会话行相对时间左侧挂定时任务钟面图标 */
+  /** 定时任务执行会话(meta 读面):侧栏会话行相对时间左侧挂定时任务钟面图标 */
   scheduled?: boolean;
-  /** 归档标(2026-11-22 通道归档专域):域枚举面(/sunx/sessions、/channels/sessions)归档行随列
+  /** 归档标(通道归档专域):域枚举面(/sunx/sessions、/channels/sessions)归档行随列
    *  (Fix 4 可达性同款)——GUI 归档层按 scope 取源时滤行;缺席=未归档 */
   archived?: true;
   createdAt?: string;
@@ -260,18 +264,18 @@ export interface SessionRow {
   forkedFrom?: { sourceSessionId: string; upToLine: number; kind: 'rewind' | 'fork' };
   /** G14.52:该 journal 当前挂载的活跃会话 id(daemon 反查标注)——侧栏行运行圆点直比,不依赖 attach 本地映射 */
   liveSessionId?: string;
-  /** 会话待确认(2026-10-31 主菜单「?」图标):daemon 挂起表非空(approval/ask/plan-approval 任一未决) */
+  /** 会话待确认(主菜单「?」图标):daemon 挂起表非空(approval/ask/plan-approval 任一未决) */
   awaiting?: boolean;
-  /** Sunx 所属群（2026-11-26 群组规格）：/sunx/sessions 行透出有效归属（缺失由 daemon 补默认群） */
+  /** Sunx 所属群（群组规格）：/sunx/sessions 行透出有效归属（缺失由 daemon 补默认群） */
   groupId?: string;
 }
 
-// ─── 群组面（2026-11-26 群组规格 §3.4）────────────────────────────────────────────────────────────
+// ─── 群组面（群组规格 §3.4）────────────────────────────────────────────────────────────
 
 export interface SunxGroupRow {
   id: string;
   name: string;
-  /** 群聊房间磁盘绝对路径（room.jsonl；2026-12-09 会话/群聊 chip 引用消费） */
+  /** 群聊房间磁盘绝对路径（room.jsonl； 会话/群聊 chip 引用消费） */
   file?: string;
   isDefault?: boolean;
   memberCount?: number;
@@ -291,7 +295,7 @@ export interface SunxGroupMemberRow {
   root: string;
   runs?: number;
   steps?: number;
-  /** 群页 ask 卡（2026-11-27）：与成员会话同一 pending(pid)；回答走 /ask/:pid/reply，两边同步 */
+  /** 群页 ask 卡：与成员会话同一 pending(pid)；回答走 /ask/:pid/reply，两边同步 */
   asks?: Array<{ pid: string; req: GuiAskReq }>;
 }
 
@@ -361,9 +365,9 @@ export interface SunxGroupSendBody {
   mentionAll?: boolean;
   replyTo?: string;
   clientMsgId?: string;
-  /** 选中模型/权限（2026-11-27 用户裁定）：daemon 在投递前逐个透传到目标 Sunx */
+  /** 选中模型/权限：daemon 在投递前逐个透传到目标 Sunx */
   model?: string;
-  /** 选中思考强度（2026-11-28 用户裁定「模型选择要有强度选择条」）：投递前逐个 setEffort */
+  /** 选中思考强度（「模型选择要有强度选择条」）：投递前逐个 setEffort */
   effort?: string;
   mode?: 'read-only' | 'acceptEdits' | 'full-access';
 }
@@ -385,7 +389,7 @@ export interface DirPickerResp {
 /** rewind 寻址：userFromEnd=用户消息倒序序号（编辑重发，0=最后一条），turn=任务轮锚点（回到此轮菜单） */
 export type RewindTarget = { turn: number } | { userFromEnd: number };
 
-/** POST /session/:id/rewind 载荷（2026-11-05）：回退落在新会话对象+新 journal 上（换座同 fork）；
+/** POST /session/:id/rewind 载荷：回退落在新会话对象+新 journal 上（换座同 fork）；
  *  text=被回退的用户原文，atTs=首个被丢弃行时刻（侧栏页签回退基准），restore=文件回退实际结果 */
 export interface RewindResult {
   ok: true;
@@ -406,7 +410,7 @@ export interface RestorePlan {
 export interface FileResp {
   path: string;
   /** G14.2xx 目录路径回执:path 为目录时 type=directory(content 缺省);图片扩展名 type=image
-   *  (2026-10-26 侧栏预览:mime+base64 载荷,无 content——Files 页 dataURL 直显) */
+   *  (侧栏预览:mime+base64 载荷,无 content——Files 页 dataURL 直显) */
   type?: 'file' | 'directory' | 'image';
   content: string;
   truncated?: boolean;
@@ -429,7 +433,7 @@ export interface DiffResp {
 export interface TreeEntry {
   name: string;
   kind: 'dir' | 'file';
-  /** /app/tree 宿主机浏览面（2026-12-09「侧栏本地和远程目录都能打开」）下发的绝对路径——
+  /** /app/tree 宿主机浏览面（「侧栏本地和远程目录都能打开」）下发的绝对路径——
    *  GUI「此电脑」树开签免二次拼接（会话树不带,载荷零膨胀） */
   abs?: string;
 }
@@ -451,7 +455,7 @@ export interface TreeSearchHit {
   path: string;
   name: string;
   kind: 'dir' | 'file';
-  /** git 忽略项(2026-10-24 用户裁定:搜索非忽略优先,忽略组殿后)——GUI 暗淡渲染判据 */
+  /** git 忽略项(搜索非忽略优先,忽略组殿后)——GUI 暗淡渲染判据 */
   ignored?: boolean;
 }
 
@@ -468,10 +472,10 @@ export interface SessionTaskRow {
   id: string;
   kind: string;
   label: string;
-  /** 任务名(exec 的 purpose,2026-11-07);缺省=无名任务,显示回落 label(命令原文) */
+  /** 任务名(exec 的 purpose);缺省=无名任务,显示回落 label(命令原文) */
   title?: string;
   status: string;
-  /** 取消类型(2026-11-16 用户裁定):仅 stopped 行可能携带——manual 人为取消/agent agent 自主
+  /** 取消类型:仅 stopped 行可能携带——manual 人为取消/agent agent 自主
    *  取消/cascade 连带停止/interrupt 异常中断(重启自愈,中断唤醒唯一源) */
   stopReason?: string;
   startedAt: number;
@@ -506,6 +510,8 @@ export interface ProviderChoice {
   id: string;
   provider: string;
   model: string;
+  /** 显示名称（模型弹窗配置；缺省展示 model）——模型菜单/输入框 pill 显示名数据源 */
+  displayName?: string;
   baseUrl: string;
   contextWindow?: number;
   reasoningEffort?: string;
@@ -517,9 +523,9 @@ export interface ProviderChoice {
  *  ParsedProviderEntry.models——文件显式值；tier/reasoningEffort 宽化为 string 同 choices 口径） */
 export interface ProviderEntryModel {
   model: string;
-  /** 显示名称(2026-11-17):列表展示用,缺省回退 model */
+  /** 显示名称:列表展示用,缺省回退 model */
   displayName?: string;
-  /** 模型级启停(2026-11-17 用户裁定「模型支持单独禁用」):false=停用(/model 不可见,条目保留) */
+  /** 模型级启停(「模型支持单独禁用」):false=停用(/model 不可见,条目保留) */
   enabled?: boolean;
   /** 最大输出 tokens */
   maxOutputTokens?: number;
@@ -533,7 +539,7 @@ export interface ProviderEntryModel {
   params?: Record<string, unknown>;
 }
 
-/** POST /settings/providers/model-test 应答（2026-12-11 用户裁定「每个模型测模型名/上下文/JSON/
+/** POST /settings/providers/model-test 应答（「每个模型测模型名/上下文/JSON/
  *  图片多模态,首个异常进 toast」）：ok=false 时 stage 标失败阶段（config=本地配置、model=模型名/
  *  请求面、image=图片多模态），error 即第一条异常；ok=true 时回上下文窗口与图片实测结论 */
 export interface ProviderModelTestResult {
@@ -553,10 +559,10 @@ export interface ProviderModelTestResult {
 export interface ProviderEntry {
   name: string;
   baseUrl: string;
-  /** 源级内联密钥（2026-11-22 用户裁定推翻 D6：密钥随条目存放、读面回显——GUI 密钥框显隐切换）；
+  /** 源级内联密钥（推翻 D6：密钥随条目存放、读面回显——GUI 密钥框显隐切换）；
    *  可选防旧 daemon（无该字段时按未配置处理，env 槽回退仍在） */
   apiKey?: string;
-  /** 源启停（2026-11-17 用户裁定）：absent/true=启用,false=停用——停用源 models 不进 choices（/model 不可见） */
+  /** 源启停：absent/true=启用,false=停用——停用源 models 不进 choices（/model 不可见） */
   enabled?: boolean;
   contextWindow?: number;
   reasoningEffort?: string;
@@ -578,7 +584,62 @@ export interface SettingsView {
   keys: SettingsKeyRow[];
   permissions: { merged: PermissionsBlocks; project: PermissionsBlocks; global: PermissionsBlocks };
   providers: { choices: ProviderChoice[]; apiKeyPresent: Record<string, boolean>; warnings: string[]; entries?: ProviderEntry[] };
+  /** voiceModels 回显（语音输入设置页数据源，可选防旧 daemon）——entries=解析归一条目
+   *  （apiKey 随条目回显 + apiKeyPresent 布尔）、activeBatch/activeStream=首启用生效条目名
+   *  （null=该引擎无可用端点；语音输入门禁=两者皆 null 时开关强制关） */
+  voiceModels?: VoiceModelsView;
   warnings?: string[];
+}
+
+/** voiceModels 条目（GET /settings 回显形态，主仓 catalog VoiceModelEntry 同构） */
+export interface VoiceModelEntry {
+  name: string;
+  baseUrl: string;
+  model: string;
+  mode: 'batch' | 'stream';
+  apiKey?: string;
+  params?: Record<string, unknown>;
+  enabled: boolean;
+  apiKeyPresent: boolean;
+}
+
+export interface VoiceModelsView {
+  entries: VoiceModelEntry[];
+  activeBatch: string | null;
+  activeStream: string | null;
+  warnings: string[];
+}
+
+/** PUT /settings/voice-models/op 请求体（主仓 handleVoiceModelsOp 契约镜像）：op 四值；
+ *  scope 两级（'project' 必带 root——服务端 400 守卫，'global' 省参）；name=目标条目名；
+ *  add|update 携 entry 补丁（add 必备 baseUrl+model，update 增量未提字段不动、apiKey 三态
+ *  undefined=保留/''=清空/值=设置）；响应恒 {ok:true} 零密钥回显 */
+export interface VoiceModelOpInput {
+  op: 'add' | 'update' | 'remove' | 'setEnabled';
+  scope: 'project' | 'global';
+  root?: string;
+  name: string;
+  entry?: {
+    name?: string;
+    baseUrl?: string;
+    model?: string;
+    mode?: 'batch' | 'stream';
+    apiKey?: string;
+    params?: Record<string, unknown>;
+    enabled?: boolean;
+  };
+  enabled?: boolean;
+}
+
+/** /voice-stream 流式语音通道（GUI↔daemon 归一契约客户端面）：send=文本帧（start/stop JSON），
+ *  sendAudio=二进制 PCM16 分片；onMessage=下行 JSON 帧（ready/partial/final/error）；
+ *  onClose=连接终局（含 daemon 主动关）。订阅返回退订函数（多订阅者并存） */
+export interface VoiceStreamChannel {
+  send(frame: string): void;
+  sendAudio(chunk: ArrayBuffer): void;
+  close(): void;
+  onMessage(cb: (text: string) => void): () => void;
+  onClose(cb: (code: number) => void): () => void;
 }
 
 /** GET /settings/mcp 行（T4 两级遮蔽视图）：env/headers 打码折叠为键名列表（值不回传——PUT 结构化写
@@ -619,7 +680,7 @@ export interface McpRowInput {
 /** PUT /settings/mcp/op 请求体（Task 15 单条目操作端点）：op 六值枚举；scope 必带（'project' 必带
  *  root，'global' 省参——服务端恒忽略）；name=目标服务器名；server=op:'add' 的条目对象（原样透传
  *  catalog upsertMcpServer，形状门 command/url 至少其一在 catalog）。错误语义（T15 裁定；hint
- *  按 code 分流见终审修复波 2026-10-28）：400=纯请求形状错误、409=内容/写面错误（COMMENTS →
+ *  按 code 分流）：400=纯请求形状错误、409=内容/写面错误（COMMENTS →
  *  {error, hint:'use raw editor'} 引流 raw 编辑面；INVALID → {error} 无 hint）——均以 HTTP
  *  失败抛错；成功 200 {ok:true} */
 export interface McpOpInput {
@@ -671,8 +732,8 @@ export interface AgentsView {
   warnings: string[];
 }
 
-/** GET /settings/sunshine 响应（2026-11-05 设置页「全局规范」面板）：全局 SUNSHINE.md 原文 +
- *  绝对路径（env SUNSHINEX_GLOBAL_SUNSHINE 解析口径）+ 存在性（缺失不 404，content 为空串） */
+/** GET /settings/agents-doc 响应（设置页「全局规范」面板）：全局 AGENTS.md 原文 +
+ *  绝对路径（env SUNSHINEX_GLOBAL_AGENTS 解析口径）+ 存在性（缺失不 404，content 为空串） */
 export interface GlobalRulesView {
   content: string;
   path: string;
@@ -695,9 +756,8 @@ export interface AgentFrontmatterInput {
  *  - upsert/delete：scope 必带（'project' 必带 root——服务端 400 守卫，'global' 恒忽略省参）；
  *    upsert 携 frontmatter（name 必填）+ body（缺省空串）。
  *  - enable/disable：scope 必带 + id 定位；enabled 可选回显面（服务端校验须与 op 同义，op 是
- *    权威——矛盾体 400）。条目缺失 → 409 无 hint（写面只认标准两级——历史旧位置条目由清单/
- *    装载入口一次性迁移收口；INVALID 分流无 hint，终审修复波 2026-10-28）。
- *  错误语义（T15 裁定；hint 按 code 分流见终审修复波 2026-10-28）：400=纯请求形状、409=写面
+ *    权威——矛盾体 400）。条目缺失 → 409 无 hint（写面只认标准两级；INVALID 分流无 hint）。
+ *  错误语义（T15 裁定；hint 按 code 分流）：400=纯请求形状、409=写面
  *  错误（INVALID → {error} 无 hint）——均以 HTTP 失败抛错；成功 200 {ok:true} */
 export type AgentsOpInput =
   | { op: 'upsert'; scope: 'project' | 'global'; root?: string; id: string; frontmatter?: AgentFrontmatterInput; body?: string }
@@ -752,17 +812,77 @@ export interface TeamFrontmatterInput {
  *    upsert 携 frontmatter（name+members 必填）+ body（缺省空串）。
  *  - enable/disable：scope 必带 + id 定位；enabled 可选回显面（服务端校验须与 op 同义，op 是
  *    权威——矛盾体 400）。条目缺失 → 409 无 hint；delete 缺失幂等 ok。
- *  id 词法=isValidTeamId 严格 kebab（AMENDMENT 2026-11-04：daemon 入口 400 同口径）。错误语义沿
+ *  id 词法=isValidTeamId 严格 kebab（AMENDMENT ：daemon 入口 400 同口径）。错误语义沿
  *  op 族裁定：400=纯请求形状、409=写面——以 HTTP 失败抛错；成功 200 {ok:true} */
 export type TeamsOpInput =
   | { op: 'upsert'; scope: 'project' | 'global'; root?: string; id: string; frontmatter?: TeamFrontmatterInput; body?: string }
   | { op: 'delete'; scope: 'project' | 'global'; root?: string; id: string }
   | { op: 'enable' | 'disable'; scope: 'project' | 'global'; root?: string; id: string; enabled?: boolean };
 
+/* ---------- 提示词槽位面（动态提示词槽位 spec §7，Task 18 daemon 四端点 / Task 19 GUI 接线）----------
+ * 槽位定义恒 PROMPT_SLOTS 注册表七槽（memory-extraction/memory-consolidation/learned-distill/compaction/
+ * init-guide/plan-doc/sunx-strategy，
+ * call-time）；覆盖档 global=<userConfigDir>/prompts/<id>.md、project=<root>/.sunshinex/prompts/<id>.md。
+ * GUI 侧本地声明（不 import serve/harness 层——house 规矩，形状镜像 catalog/prompts.ts PromptSlotEntry
+ * 与 serve handlePromptsGet/Put/Delete 请求应答体） */
+
+/** 覆盖模式（registry parseFrontmatterKV 生效口径）：append=builtin+覆盖拼接、replace=覆盖顶替 builtin */
+export type PromptSlotMode = 'append' | 'replace';
+
+/** GET /prompts 行内覆盖视图行（catalog/prompts.ts PromptSlotOverride 同构）：scope 定位层级 +
+ * path 透出（手编入口）+ mode=frontmatter 生效口径（缺/非法按 append） */
+export interface PromptSlotOverrideRow {
+  scope: 'project' | 'global';
+  path: string;
+  mode: PromptSlotMode;
+}
+
+/** GET /prompts 行（registry 序恒七槽，无覆盖也列——槽位菜单完整面）：title 双语随注册表定义、
+ * timing=注入时机（call-time / chain-tail / session-frozen 三态）、overrides=两级生效覆盖视图（层序 global→project；坏档
+ * warnings 跳过不入列——daemon 消费 entries 裸数组，warnings 不透 GUI） */
+export interface PromptSlotRow {
+  id: string;
+  titleEn: string;
+  titleZh: string;
+  timing: string;
+  overrides: PromptSlotOverrideRow[];
+}
+
+/** GET /prompts 应答（bare JSON 数组，brief 契约）：行序=registry 序 */
+export type PromptsListView = PromptSlotRow[];
+
+/** GET /prompts/<id>?scope=&root= 应答（编辑器装载端点）：exists=覆盖档在座；content=覆盖文件
+ * 原文（**含 frontmatter**，缺档空串）；mode=frontmatter 生效口径（缺档=append 缺省）；
+ * builtin=注册表内置默认正文（裸文无 frontmatter） */
+export interface PromptView {
+  id: string;
+  exists: boolean;
+  path: string;
+  content: string;
+  mode: PromptSlotMode;
+  builtin: string;
+}
+
+/** PUT /prompts/<id> 请求体（覆盖原子写，daemon 双分支）：content 以 `---` 开头=已带 frontmatter
+ * 原样直写（raw 回环保真，body mode 不介入）；裸正文=按 mode 组装 `---\nmode: <mode>\n---\n\n<正文>\n`。
+ * scope=project 必带 root（服务端 400 守卫，global 恒省参） */
+export interface PromptPutBody {
+  scope: 'project' | 'global';
+  root?: string;
+  mode: PromptSlotMode;
+  content: string;
+}
+
+/** DELETE /prompts/<id> 请求体（恢复默认=删覆盖档；缺档 404 严格非幂等）：scope=project 必带 root */
+export interface PromptDeleteBody {
+  scope: 'project' | 'global';
+  root?: string;
+}
+
 /** GET /settings/sunx-templates entries 行（sunx P2 Task 6，对齐 serve handleSunxTemplatesGet 只读投影
  *  ——ruling 2 行形状）：品性模板（<root>/.sunshinex/sunx/{id}/sunx.md 两级装载，项目遮蔽全局）。
- *  charter=章程正文全量（无 bodyPreview 帽——创建弹窗选中即全文回填，可改）；description 可选键
- *  （frontmatter 空值/缺席省键）；shadowed=true=被更高优先同 id 遮蔽（全局行保留在列，弹窗只取未遮蔽行） */
+ *  charter=章程正文全量（无 bodyPreview 帽——写入钮点击即全文回填，可改）；description 可选键
+ *  （frontmatter 空值/缺席省键）；shadowed=true=被更高优先同 id 遮蔽（全局行保留在列，写入只取未遮蔽行） */
 export interface SunxTemplateEntry {
   id: string;
   name: string;
@@ -787,12 +907,12 @@ export interface SunxTemplatesView {
  *    渲染——gating 契约沿 T23）。
  *  - sourceDir：条目落盘目录（<链根>/<id>；id 悬停 tip）。 */
 export interface SkillsGroup {
-  source: 'project' | 'user' | 'learned';
+  source: 'project' | 'user' | 'learned' | 'plugin'; // 插件分组行：project 槽=插件 id，组头直渲染
   project?: string;
-  skills: Array<{ id: string; name?: string; description?: string; shadowedBy?: string; sourceDir?: string; /** 停用标注(2026-11-07 加载开关;disabledSkills 绝对路径命中) */ disabled?: boolean; createdMs?: number; /** 原样正文(2026-11-01 learned 组专附:技能原文件全文,展开行直读) */ body?: string }>;
+  skills: Array<{ id: string; name?: string; description?: string; shadowedBy?: string; sourceDir?: string; /** 停用标注(加载开关;disabledSkills 绝对路径命中) */ disabled?: boolean; createdMs?: number; /** 原样正文(learned 组专附:技能原文件全文,展开行直读) */ body?: string }>;
 }
 
-/** GET /settings/skills/resolve 应答（2026-12-10）：技能 chip 点击定位——与装配面 loadSkills 同一
+/** GET /settings/skills/resolve 应答：技能 chip 点击定位——与装配面 loadSkills 同一
  *  优先级链/遮蔽/停用口径；effective=当前真正生效的 SKILL.md/skill.md 绝对路径。 */
 export type SkillResolveResp =
   | { state: 'effective'; id: string; file: string; sourceDir: string; source: 'project' | 'user' | 'learned' | 'plugin' }
@@ -802,7 +922,7 @@ export type SkillResolveResp =
 /** PUT /settings/permissions/op 请求体（Task 16 单条目操作端点，Task 25 PermissionsPane 消费）：
  *  op add|remove 两值；scope 两级（'project' 必带 root——服务端 400 守卫，'global' 省参——服务端
  *  恒忽略）；list=目标数组键（settings permissions 三数组）；value=权限规则串。错误语义（T15
- *  裁定；hint 按 code 分流见终审修复波 2026-10-28）：400=纯请求形状错误、409=内容/写面错误
+ *  裁定；hint 按 code 分流）：400=纯请求形状错误、409=内容/写面错误
  *  （注释 → COMMENTS {error, hint:'use raw editor'} 引流 raw 编辑面；value 空白/缺失条目 →
  *  INVALID {error} 无 hint）——均以 HTTP 失败抛错；成功 200 {ok:true}，add 幂等去重（已存在
  *  照常 ok），remove 缺失 409 */
@@ -821,8 +941,8 @@ export interface PermissionOpInput {
  *  （对齐 handleProvidersOp 形状门）：add|update 携 provider（upsert patch——add 必备 baseUrl+
  *  非空 models，update 增量未提字段不动、patch.name 改名）；modelAdd 携 entry（{model,...} 对象）；
  *  modelRemove|modelMove 携 model（modelMove 另携 direction:'up'|'down'）；setKey 携 apiKey
- *  （空串清槽；密钥零回显——响应恒 {ok:true}）。错误语义（T15 裁定；hint 按 code 分流见终审
- *  修复波 2026-10-28）：400=纯请求形状、409=内容/写面错误（COMMENTS → {error,
+ *  （空串清槽；密钥零回显——响应恒 {ok:true}）。错误语义（T15 裁定；hint 按 code 分流
+ * ）：400=纯请求形状、409=内容/写面错误（COMMENTS → {error,
  *  hint:'use raw editor'}；INVALID → {error} 无 hint）——均以 HTTP 失败抛错 */
 export interface ProviderOpInput {
   op: 'add' | 'update' | 'remove' | 'modelAdd' | 'modelRemove' | 'modelMove' | 'setKey' | 'setEnabled';
@@ -840,11 +960,11 @@ export interface ProviderOpInput {
   direction?: 'up' | 'down';
   /** op:'setKey' 键值（空串清槽；GUI 侧仅用户当次键入值——零回显零播种） */
   apiKey?: string;
-  /** op:'setEnabled' 源启停（2026-11-17 用户裁定「provider 右侧加开关,默认开」）：true=启用（删键归默认）/false=停用 */
+  /** op:'setEnabled' 源启停（「provider 右侧加开关,默认开」）：true=启用（删键归默认）/false=停用 */
   enabled?: boolean;
 }
 
-/** GET /settings/plugins 行（2026-10-26 插件面，对齐 daemon handlePluginsGet 载荷 = EffectivePlugin
+/** GET /settings/plugins 行（插件面，对齐 daemon handlePluginsGet 载荷 = EffectivePlugin
  *  可视化拆解）：manifest 必填五元（id/name/version/description）+ 落位与启用态裁决（source 两级/
  *  enabled/platformSupported——装载层只标记不丢弃，platformSupported=false 照常列示供设置页置灰）
  *  + 装配面摘要（servers=mcpServers 名数组、skillsCount=skills 目录数）+ 设置语义键面（configSchema
@@ -862,16 +982,16 @@ export interface PluginRow {
   /** 设置页展示用 config 键说明（v1 仅展示不强校验；daemon 侧仅 manifest 在场时携带；
    *  options=枚举下拉面,multi=逗号多选勾选组） */
   configSchema?: Record<string, { type: string; description?: string; options?: string[]; multi?: boolean }>;
-  /** 缺省暴露工具短名清单(2026-10-31 工具开关面:卡片计数+配置弹窗开关渲染源;旧 daemon 不带) */
+  /** 缺省暴露工具短名清单(工具开关面:卡片计数+配置弹窗开关渲染源;旧 daemon 不带) */
   exposedTools?: string[];
-  /** server 缺省配置(2026-10-31:表单显示「生效默认」的种子面;旧 daemon 不带) */
+  /** server 缺省配置(表单显示「生效默认」的种子面;旧 daemon 不带) */
   configDefaults?: Record<string, unknown>;
   /** settings 语义键 plugins[id].config 原值（浅对象） */
   config?: Record<string, unknown>;
   warnings: string[];
 }
 
-// ---------- 定时任务面类型（2026-11-20 scheduled-tasks Task 7；字段形与 daemon /schedules* 应答同形） ----------
+// ---------- 定时任务面类型（scheduled-tasks Task 7；字段形与 daemon /schedules* 应答同形） ----------
 
 /** 重复规则单位（对齐 daemon RecurrenceUnit） */
 type ScheduleRecurrenceUnit = 'minute' | 'hour' | 'day' | 'weekday' | 'week' | 'month' | 'year';
@@ -896,7 +1016,7 @@ export type ScheduleRunStatus = 'running' | 'succeeded' | 'failed' | 'stopped' |
 /** 触发来源：定时/错过的补跑/手动立即运行 */
 export type ScheduleRunTrigger = 'schedule' | 'catch-up' | 'manual';
 
-/** 指令落点（2026-11-21 用户裁定三种）：project=按工作区新建会话；sunx=发给已选 Sunx 会话；
+/** 指令落点（三种）：project=按工作区新建会话；sunx=发给已选 Sunx 会话；
  *  channel=发给通道聊天会话。缺席=project（旧任务）。 */
 export type ScheduleTargetKind = 'project' | 'sunx' | 'channel';
 
@@ -996,7 +1116,7 @@ export interface WsFrame {
    *  daemon-wire.ts ExposeFrame.snapshot / expose.ts ExposeSnapshot 同形；transport 轻验
    *  status 形后转 onExpose 回调，未注册即忽略 */
   snapshot?: unknown;
-  /** 手机端连接态（反馈轮 2026-11-30「显示手机是否连接」）：与 src/serve/daemon-wire.ts
+  /** 手机端连接态（「显示手机是否连接」）：与 src/serve/daemon-wire.ts
    *  ExposeFrame.phoneConnected 同形——有消费端身份且 WS 存活=true */
   phoneConnected?: unknown;
 }
@@ -1019,9 +1139,9 @@ export interface ExposeSnapshotMsg {
   url?: string;
   /** failed 态失败原因（C 端可读文案） */
   error?: string;
-  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——配置/状态帧双源携带 */
+  /** 自定义域名隧道主机名（undefined=快速隧道模式）——配置/状态帧双源携带 */
   customHost?: string;
-  /** 命名隧道启用开关（2026-12-02；customHost 在场时携带；false=配置保留但停用走临时链接） */
+  /** 命名隧道启用开关（customHost 在场时携带；false=配置保留但停用走临时链接） */
   customEnabled?: boolean;
 }
 
@@ -1048,7 +1168,7 @@ export interface ConnectionOpts {
   /** expose 状态帧回调（远程暴露 Task 6）：daemon ExposeManager 状态迁移广播直发——无 seq/
    *  不去重，帧帧转发；可选（旧上层零感知，帧主流程零扰动） */
   onExpose?: (snapshot: ExposeSnapshotMsg, phoneConnected?: boolean) => void;
-  /** 隧道单消费槽踢下线（反馈轮 2026-11-29）：服务端 4001 关闭连接（新消费端接管/链接面变更）
+  /** 隧道单消费槽踢下线：服务端 4001 关闭连接（新消费端接管/链接面变更）
    *  时回调一次——上层显示「链接已在其他设备打开/已失效」；可选（本机面永不触发） */
   onSuperseded?: () => void;
   /** 状态机迁移回调（含初始 connecting） */
@@ -1057,7 +1177,7 @@ export interface ConnectionOpts {
   backoffBaseMs?: number;
 }
 
-// ---------- 存储面（2026-11-21 缓存清理；字段形与 daemon /cache 应答同形；不引服务端类型） ----------
+// ---------- 存储面（缓存清理；字段形与 daemon /cache 应答同形；不引服务端类型） ----------
 
 export interface CacheCategoryStatus {
   id: string;

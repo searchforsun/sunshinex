@@ -35,7 +35,7 @@ function clip(text: string): string {
 /**
  * 学习技能写入面：成功任务沉淀为 <全局数据目录>/skills/{id}/skill.md（~/.sunshinex/projects/<工作区>/data，不入工作区不入库；
  * 用户技能 skills/ 恒优先于学习产物，本类只管写入不参与运行时合并）。
- * 撞名=原地更新（2026-10-15 用户裁决「禁止 -1/-2 后缀，要在之前 skills 上修改」）：同 slug 二次沉淀覆盖既有产物，
+ * 撞名=原地更新（禁止 -1/-2 后缀，在既有 skills 上修改）：同 slug 二次沉淀覆盖既有产物，
  * 不产 -2/-3 副本；目录上限由控制面 opts.limit 驱动（缺省 DEFAULT_LEARNED_SKILL_LIMIT，对齐 CAP.skill），超限按 mtime 删最旧。
  */
 export class LearnedSkillStore {

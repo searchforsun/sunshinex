@@ -5,28 +5,29 @@ import { errText } from '../ui-util';
 import type { McpRow, McpProbeResult, McpOpInput } from '../connection';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
-import type { SettingsScope, ScopeOption } from './components';
+import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
+import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import { swrGet } from '../swr-cache';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
- * Task 22 McpPane 重构(Phase F 首面板,2026-10-28):一屏式卡片列表——写面全部走
+ * Task 22 McpPane 重构(Phase F 首面板):一屏式卡片列表——写面全部走
  * PUT /settings/mcp/op 单条目操作端点(T15)。
  *
- * 结构(T21 共享组件 verbatim 消费):工具栏三件套(2026-10-29 用户裁定入页:ScopeSelect
+ * 结构(T21 共享组件 verbatim 消费):工具栏三件套(入页:ScopeSelect
  * 作用域下拉+SearchBar(200ms 防抖过滤 name/command/url,弹性)+「+ Add」钮一行);主体
  * ul.sx-rc-list × ResourceCard(icon=探测状态点/title=名/subtitle=
  * 命令行|url/chips=transport+env·header 键+批准阀/badge=SourceBadge/开关=启停);
- * 添加/编辑 → EditorModal 居中模态(2026-10-29 用户裁定:弹窗替换右滑抽屉)。弹窗体
- * 2026-10-29 再裁定改**顶部两 Tab**(ModalTabs 共享件):「配置」(名称/transport select/
+ * 添加/编辑 → EditorModal 居中模态(弹窗替换右滑抽屉)。弹窗体
+ *  再裁定改**顶部两 Tab**(ModalTabs 共享件):「配置」(名称/transport select/
  * command|url/args 逐行 textarea/env 键值行)与「源码」(原 JSON 源码 textarea)——替代
  * "表单+折叠 JSON 段"堆叠形态。纪律不变:源码 Tab 非空保存即整条以 JSON 为准(parse+单条
  * 形状校验+与名称字段一致门——隐藏值(headers/enabled/disabledTools)由此保全);**切 Tab
  * 不清内容**(清空源码文本方回表单组装,覆写规则入弹窗提示行——口径单点见 switchTab 注)。
  * 默认落「配置」Tab;编辑已有条目且存在表单外隐藏键(seedRest 非空——沿现 seed
  * 逻辑判断)→ 默认落「源码」并预填整条 JSON(隐藏键由此可见可编)。
- * 2026-10-30 用户裁定(弹窗对齐主设置面风格):弹窗字段面改 ModalField 表单行(标签行+控件
+ *  (弹窗对齐主设置面风格):弹窗字段面改 ModalField 表单行(标签行+控件
  * 行纵向,标签/间距对齐主设置面卡行);transport 原生 select 换共享 Select(sx-dd 弹层);
  * 「源码」textarea styled(代码底/边框容器,回填逻辑零变化)——零逻辑变化纯容器与控件形态。
  *
@@ -34,7 +35,7 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
  * (GET 带 root,项目先全局后)——项目卡可写(op scope='project' 带 root),全局同名卡
  * 「被项目遮蔽」灰标+写钮全禁用(切全局作用域可编辑);scope='global' 读仅全局清单
  * (GET 省参)——全局卡可写(op scope='global' 省参 root)。root='' 恒强制 global。
- * 2026-10-29 目标选择器:root 由壳按下拉目标换发(全局+全部注册项目可选,不限当前打开
+ *  目标选择器:root 由壳按下拉目标换发(全局+全部注册项目可选,不限当前打开
  * 会话项目),本面读写逻辑零改动。
  *
  * 批准阀(T15 approval 字段):项目卡 approval='pending' → warn 边框+「待审批」chip+
@@ -46,7 +47,7 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
  * 隐藏值丢失风险以弹窗内提示引流「源码」Tab)。409(内容/写面错误,hint
  * 'use raw editor')与 400(HTTP 失败)统一 errText 行内 ErrorBanner 呈现。
  *
- * 探测面沿 2026-10-26 四轮改版保留:挂载即逐台真探测(绿/红/灰点,停用卡不探),
+ * 探测面沿  四轮改版保留:挂载即逐台真探测(绿/红/灰点,停用卡不探),
  * 手动「测试连接」可重探;探测结果内联工具清单(逐工具开关=disabledTools 短名增删,
  * seed 读改写+op add 落盘);开关变更「新会话生效」。config-changed 订阅:壳下发
  * refreshTick(mcp 资源计数)变化即重拉(外部改动信号,零轮询)。
@@ -78,7 +79,7 @@ interface DrawerForm {
   argsText: string;
   /** env 键值行(值面可编辑;键空行忽略) */
   envRows: Array<{ k: string; v: string }>;
-  /** 顶部 Tab 当值(2026-10-29 用户裁定:配置|源码 两 Tab;切 Tab 不清 jsonText) */
+  /** 顶部 Tab 当值(配置|源码 两 Tab;切 Tab 不清 jsonText) */
   tab: ModalTab;
   /** 「源码」Tab 文本;非空=提交时整条以 JSON 为准(清空方回表单组装) */
   jsonText: string;
@@ -100,19 +101,18 @@ interface McpPaneProps {
   readonly root: string;
   /** T21 设置壳注入:作用域(缺省按 root 推断——非空即 project,壳缺省同款) */
   readonly scope?: SettingsScope;
-  /** 2026-10-29 工具栏 ScopeSelect 上抛口(目标选择器,状态留壳层):上抛新目标项目 root
+  /** 工具栏 ScopeSelect 上抛口(目标选择器,状态留壳层):上抛新目标项目 root
    *  字符串('' = 全局);未接(直接渲染/桩测)时切换不回写 */
   readonly onScopeChange?: (targetRoot: string) => void;
-  /** 2026-10-29 目标选择器选项面(壳下发:全局+全部注册项目按名;未接=直渲/桩测缺省 全局+当前 root) */
-  readonly scopeOptions?: readonly ScopeOption[];
+  /** 目标选择器选项面(壳下发:全局+全部注册项目按名;未接=直渲/桩测缺省 全局+当前 root) */
   /** T21 config-changed 订阅 tick(mcp 资源计数——外部改动信号,变化即重拉) */
   readonly refreshTick?: number;
-  /** 「在会话中创建」（2026-12-01）：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
+  /** 「在会话中创建」：壳下发上抛链——工具栏钮点击退设置层回欢迎页预填示例提示词
    *  （默认全局作用域，见 settings/create-in-chat.ts）；未接（直接渲染/桩测）不渲染钮 */
   readonly onCreateInChat?: () => void;
 }
 
-export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refreshTick, onCreateInChat }: McpPaneProps): JSX.Element {
+export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreateInChat }: McpPaneProps): JSX.Element {
   const [servers, setServers] = useState<McpRow[] | null>(
     () => swrGet<McpRow[]>(conn, resourceCacheKey('mcp', root, scope)) ?? null,
   );
@@ -202,7 +202,7 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
   };
 
   /** 抽屉打开(添加=空表单;编辑=raw seed 预填,值保全;seed 不可得降级行字段起步+提示)。
-   *  默认 Tab(2026-10-29 用户裁定):恒「配置」;编辑且存在表单外隐藏键(seedRest 非空——
+   *  默认 Tab:恒「配置」;编辑且存在表单外隐藏键(seedRest 非空——
    *  沿现 seed 逻辑判断)→ 默认「源码」并预填整条 JSON(隐藏键由此可见可编,保存即以 JSON
    *  为准=现纪律);seed 不可得(打码值/注释文件降级)无隐藏键面 → 「配置」起步 */
   const openDrawer = async (s: McpRow | null): Promise<void> => {
@@ -243,7 +243,7 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
     setDrawer(drawerState);
   };
 
-  /** 顶部 Tab 切换(2026-10-29 用户裁定):**切 Tab 不清内容**(旧"收起清空解除武装"退役);
+  /** 顶部 Tab 切换:**切 Tab 不清内容**(旧"收起清空解除武装"退役);
    *  入「源码」且文本空 → 按当前表单预填单条 JSON(顶层键=名称——提交一致性门同源);
    *  源码非空留存=提交仍以 JSON 为准,清空文本方回表单组装(覆写规则入弹窗提示行) */
   const switchTab = (next: ModalTab): void => {
@@ -301,6 +301,8 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
         setFormError(t(`Invalid JSON: ${e instanceof Error ? e.message : String(e)}`, `JSON 非法: ${e instanceof Error ? e.message : String(e)}`));
         return;
       }
+      const formattedJson = formatJsonIfValid(form.jsonText);
+      if (formattedJson !== form.jsonText) setForm((f) => ({ ...f, jsonText: formattedJson })); // 保存即格式化(合法 parse 面;失败路径同屏呈现已排版源码)
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
         setFormError(t('Expected an object: { "<name>": { … } }', '应为对象形态: { "<名称>": { … } }'));
         return;
@@ -503,7 +505,8 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
   return (
     <section className="sx-settings-form" aria-label="settings pane MCP">
       <h2>{t('MCP servers', 'MCP 服务器')}</h2>
-      <ResourceToolbar root={root} myScope={myScope} scopeOptions={scopeOptions} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery} searchPlaceholder={t('Search MCP servers', '搜索 MCP 服务器')} onNew={() => void openDrawer(null)} newLabel={t('+ Add', '+ 添加')} onCreateInChat={onCreateInChat} />
+      <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
+        scopeConn={conn} searchPlaceholder={t('Search MCP servers', '搜索 MCP 服务器')} onNew={() => void openDrawer(null)} newLabel={t('+ Add', '+ 添加')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {servers === null && loadError === '' && <EmptyState text={t('Loading MCP servers…', '加载 MCP 清单…')} />}
@@ -578,7 +581,7 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
           onSubmit={submitDrawer}
         >
           {drawer.mode === 'edit' && drawer.seedNote !== '' && <p className="sx-mcp-hint">{drawer.seedNote}</p>}
-          {/* 顶部说明撤除(2026-11-17 用户裁定「mcp 去掉顶部多余描述」):打码/源码优先等实现口径
+          {/* 顶部说明撤除(「mcp 去掉顶部多余描述」):打码/源码优先等实现口径
               不占用户视线,字段标签与 Tab 自身已表意 */}
           <ModalTabs
             tabs={[
@@ -589,14 +592,8 @@ export function McpPane({ conn, root, scope, onScopeChange, scopeOptions, refres
             onChange={(id) => switchTab(id === 'source' ? 'source' : 'config')}
           />
           {form.tab === 'source' ? (
-            <textarea
-              aria-label={t('Server JSON', '服务器 JSON')}
-              className="sx-mcp-json"
-              value={form.jsonText}
-              onChange={(e) => setForm({ ...form, jsonText: e.target.value })}
-              rows={12}
-              spellCheck={false}
-            />
+            /* JsonSourceEditor 共享件(「JSON 高亮+保存自动格式化」) */
+            <JsonSourceEditor label={t('Server JSON', '服务器 JSON')} value={form.jsonText} onChange={(v) => setForm({ ...form, jsonText: v })} height={300} />
           ) : (
             <>
           <ModalField label={t('Name', '名称')}>

@@ -20,7 +20,7 @@ export function useWorkspaceFiles(
   filesVer: number;
 } {
   const filesCacheRef = useRef<{ key: string; files: string[] } | null>(null);
-  /** basename → 路径索引(2026-11-19 输入粘滞轮):resolveFileRef 旧实现 files.find 线性扫全表,
+  /** basename → 路径索引:resolveFileRef 旧实现 files.find 线性扫全表,
    *  大工作区(万级文件)+ 未走选中记账的手打 token 时每次按键都扫一遍;建表一次 O(n),
    *  之后 O(1)。同 basename 取首个(索引按 mtime 倒序,语义与 find 原序一致) */
   const baseIndexRef = useRef<Map<string, string>>(new Map());

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { AgentRegistry, builtinAgentRoles, loadAgentsView, parseAgentFrontmatter, resolveSpawnSpec, SubagentRunner } from './subagent';
-import { listAgents } from '../catalog/agents';
+import { AgentRegistry, builtinAgentRoles, parseAgentFrontmatter, resolveSpawnSpec, SubagentRunner } from './subagent';
+import { listAgents, loadAgentsView } from '../catalog/agents';
 import { ProcessSandbox } from './security/sandbox';
 import { SecurityGuard } from './security/guard';
 import { PolicyEngine } from './security/policy';
@@ -48,9 +48,9 @@ test('AgentRegistry：内建四角色可解析、未命中 fail-fast', () => {
 test('AgentRegistry：目录注册制加载与畸形 fail-fast（同 skills/MCP 装配纪律）', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-agents-'));
   try {
-    fs.mkdirSync(path.join(root, 'agents', 'code-reviewer'), { recursive: true });
+    fs.mkdirSync(path.join(root, '.sunshinex', 'agents', 'code-reviewer'), { recursive: true });
     fs.writeFileSync(
-      path.join(root, 'agents', 'code-reviewer', 'agent.md'),
+      path.join(root, '.sunshinex', 'agents', 'code-reviewer', 'agent.md'),
       '---\nname: code-reviewer\ndescription: 审查代码变更\nversion: 1.0.0\n---\n\n以审查者角色框定工作，产出审查报告。',
     );
     const reg = new AgentRegistry();
@@ -61,8 +61,8 @@ test('AgentRegistry：目录注册制加载与畸形 fail-fast（同 skills/MCP 
     assert.ok(def.framing.includes('审查者'), '角色框定取 frontmatter 之后正文');
 
     // 缺 frontmatter → 整次加载 fail-fast，不静默跳过
-    fs.mkdirSync(path.join(root, 'agents', 'bad'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'agents', 'bad', 'agent.md'), '无 frontmatter 正文');
+    fs.mkdirSync(path.join(root, '.sunshinex', 'agents', 'bad'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.sunshinex', 'agents', 'bad', 'agent.md'), '无 frontmatter 正文');
     const bad = new AgentRegistry();
     bad.registerBuiltins();
     assert.throws(() => bad.loadAgents(root), /frontmatter/i);
@@ -74,10 +74,16 @@ test('AgentRegistry：目录注册制加载与畸形 fail-fast（同 skills/MCP 
 /* ---------- G8c-T1：AgentRegistry 两级装载（全局先装、项目遮蔽）+ 宽容视图 ---------- */
 
 describe('G8c-T1 两级装载与宽容视图', () => {
-  /** fixture 单点：向 <dir>/agents/<id>/agent.md 写一份注册物料 */
+  /** fixture 单点：向 <dir>/agents/<id>/agent.md 写一份全局注册物料 */
   function writeAgent(dir: string, id: string, md: string): void {
     fs.mkdirSync(path.join(dir, 'agents', id), { recursive: true });
     fs.writeFileSync(path.join(dir, 'agents', id, 'agent.md'), md);
+  }
+
+  /** fixture 单点：向 <root>/.sunshinex/agents/<id>/agent.md 写一份项目注册物料 */
+  function writeProjectAgent(root: string, id: string, md: string): void {
+    fs.mkdirSync(path.join(root, '.sunshinex', 'agents', id), { recursive: true });
+    fs.writeFileSync(path.join(root, '.sunshinex', 'agents', id, 'agent.md'), md);
   }
 
   /** frontmatter 物料模板（extra 透传可选声明键行） */
@@ -90,7 +96,7 @@ describe('G8c-T1 两级装载与宽容视图', () => {
     try {
       writeAgent(globalDir, 'shared', agentMd('shared-global', '全局版框定'));
       writeAgent(globalDir, 'glob-only', agentMd('glob-only', '仅全局框定'));
-      writeAgent(root, 'shared', agentMd('shared-project', '项目版框定'));
+      writeProjectAgent(root, 'shared', agentMd('shared-project', '项目版框定'));
       const reg = new AgentRegistry();
       reg.registerBuiltins();
       reg.loadAgents(root, globalDir);
@@ -110,8 +116,8 @@ describe('G8c-T1 两级装载与宽容视图', () => {
     try {
       writeAgent(globalDir, 'shared', agentMd('g-shared', '全局正文'));
       writeAgent(globalDir, 'glob-only', agentMd('glob-only', '仅全局正文'));
-      writeAgent(root, 'shared', agentMd('p-shared', 'P'.repeat(300)));
-      writeAgent(root, 'proj-only', agentMd('proj-only', '仅项目正文'));
+      writeProjectAgent(root, 'shared', agentMd('p-shared', 'P'.repeat(300)));
+      writeProjectAgent(root, 'proj-only', agentMd('proj-only', '仅项目正文'));
       // 畸形全局物料：视图必须宽容（入 warnings），不影响其余条目
       fs.mkdirSync(path.join(globalDir, 'agents', 'bad'), { recursive: true });
       fs.writeFileSync(path.join(globalDir, 'agents', 'bad', 'agent.md'), '无 frontmatter 正文');
@@ -154,7 +160,7 @@ describe('G8c-T1 两级装载与宽容视图', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ff-proj-'));
     try {
       writeAgent(globalDir, 'ok-g', agentMd('ok-g', '正常全局'));
-      writeAgent(root, 'ok-p', agentMd('ok-p', '正常项目'));
+      writeProjectAgent(root, 'ok-p', agentMd('ok-p', '正常项目'));
       // 全局级畸形
       fs.mkdirSync(path.join(globalDir, 'agents', 'bad-g'), { recursive: true });
       fs.writeFileSync(path.join(globalDir, 'agents', 'bad-g', 'agent.md'), '无 frontmatter 正文');
@@ -165,7 +171,7 @@ describe('G8c-T1 两级装载与宽容视图', () => {
       // 项目级畸形（全局干净）
       const cleanGlobal = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ff-clean-'));
       try {
-        writeAgent(root, 'bad-p', '无 frontmatter 正文');
+        writeProjectAgent(root, 'bad-p', '无 frontmatter 正文');
         const regP = new AgentRegistry();
         regP.registerBuiltins();
         assert.throws(() => regP.loadAgents(root, cleanGlobal), /frontmatter/i, '项目级畸形整次 fail-fast');
@@ -183,7 +189,7 @@ describe('G8c-T1 两级装载与宽容视图', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-solo-'));
     const prevHome = process.env.HOME;
     try {
-      writeAgent(root, 'only', agentMd('only', '项目独有框定'));
+      writeProjectAgent(root, 'only', agentMd('only', '项目独有框定'));
       // HOME 指向空夹具（无 .sunshinex）→ 缺省全局目录不存在 = 空注册，单参调用零破坏
       process.env.HOME = home;
       const reg = new AgentRegistry();
@@ -220,11 +226,10 @@ describe('G8c-T1 两级装载与宽容视图', () => {
   });
 });
 
-/* ---------- Task 7：AgentRegistry 两级装载收口（新家遮蔽全局 + 旧位置一次性迁移 + enabled 剔除 + 视图 catalog 薄委托） ---------- */
+/* ---------- Task 7：AgentRegistry 两级装载收口（新家遮蔽全局 + enabled 剔除 + 视图 catalog 薄委托） ---------- */
 
 describe('Task 7 两级装载收口', () => {
-  /** fixture：向 <dir>/agents/<id>/agent.md 写一份注册物料（全局目录同形；写项目级时即旧位置几何，
-   *  经 loadAgents 进面的 migrateLegacyAgentsOnce 自动迁入新家） */
+  /** fixture：向 <dir>/agents/<id>/agent.md 写一份全局注册物料 */
   function writeAgent(dir: string, id: string, md: string): void {
     fs.mkdirSync(path.join(dir, 'agents', id), { recursive: true });
     fs.writeFileSync(path.join(dir, 'agents', id, 'agent.md'), md);
@@ -240,12 +245,13 @@ describe('Task 7 两级装载收口', () => {
   const agentMd = (name: string, body: string, extra = ''): string =>
     `---\nname: ${name}\ndescription: d-${name}\n${extra}---\n\n${body}`;
 
-  test('①两级装载 + 一次性迁移：装载进面自动迁旧位置条目入新家（旧目录删除、陈旧重复删旧副本），新家遮蔽全局（last-wins）', () => {
+  test('①两级装载：新家遮蔽全局（last-wins），旧位置 <root>/agents 不参与装载', () => {
     const globalDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t7-global-'));
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t7-proj-'));
     try {
       writeAgent(globalDir, 'shared', agentMd('g-shared', '全局框定'));
-      writeAgent(root, 'shared', agentMd('legacy-shared', '旧位置陈旧重复'));
+      fs.mkdirSync(path.join(root, 'agents', 'legacy-only'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'agents', 'legacy-only', 'agent.md'), agentMd('legacy-only', '旧位置框定'));
       writeNewHomeAgent(root, 'shared', agentMd('newhome-shared', '新家框定'));
       const reg = new AgentRegistry();
       reg.registerBuiltins();
@@ -253,25 +259,16 @@ describe('Task 7 两级装载收口', () => {
       const def = reg.resolve('shared');
       assert.equal(def.name, 'newhome-shared', '新家最后装载，同 id 遮蔽全局');
       assert.equal(def.framing, '新家框定', '遮蔽后 framing 取新家版正文');
-      assert.equal(
-        fs.existsSync(path.join(root, 'agents')),
-        false,
-        '进面一次性迁移：新家已有同 id = 陈旧重复删旧副本，旧目录搬空即删',
-      );
+      assert.throws(() => reg.resolve('legacy-only'), /not found/i, '旧位置条目不参与装载');
+      assert.equal(fs.existsSync(path.join(root, 'agents', 'legacy-only', 'agent.md')), true, '旧位置目录不被触碰');
 
-      // 旧位置独占条目：装载进面自动迁入新家（此后即标准项目条目，遮蔽全局）
+      // 项目新家独占条目遮蔽全局
       writeAgent(globalDir, 'migrated', agentMd('g-migrated', '全局框定'));
-      writeAgent(root, 'migrated', agentMd('l-migrated', '旧位置框定'));
+      writeNewHomeAgent(root, 'migrated', agentMd('l-migrated', '新家框定'));
       const reg2 = new AgentRegistry();
       reg2.registerBuiltins();
       reg2.loadAgents(root, globalDir);
-      assert.equal(reg2.resolve('migrated').name, 'l-migrated', '旧位置条目随一次性迁移入新家并生效（项目遮蔽全局）');
-      assert.equal(
-        fs.existsSync(path.join(root, '.sunshinex', 'agents', 'migrated', 'agent.md')),
-        true,
-        '迁移落点=新家 <root>/.sunshinex/agents/<id>',
-      );
-      assert.equal(fs.existsSync(path.join(root, 'agents')), false, '独占条目迁走后旧目录删除');
+      assert.equal(reg2.resolve('migrated').name, 'l-migrated', '项目新家条目生效（遮蔽全局）');
     } finally {
       fs.rmSync(globalDir, { recursive: true, force: true });
       fs.rmSync(root, { recursive: true, force: true });
@@ -287,8 +284,8 @@ describe('Task 7 两级装载收口', () => {
     const prevHome = process.env.HOME;
     try {
       process.env.HOME = home;
-      writeAgent(root, 'off', agentMd('off', '停用框定', 'enabled: false\n'));
-      writeAgent(root, 'on', agentMd('on', '启用框定'));
+      writeNewHomeAgent(root, 'off', agentMd('off', '停用框定', 'enabled: false\n'));
+      writeNewHomeAgent(root, 'on', agentMd('on', '启用框定'));
       const reg = new AgentRegistry();
       reg.registerBuiltins();
       reg.loadAgents(root);
@@ -380,30 +377,30 @@ describe('Task 7 两级装载收口', () => {
   });
 });
 
-test('resolveSpawnSpec：同传两行 / 仅 prompt 内联 / 仅 agent_id 缺省续接行 / 显式任务行优先 / 皆缺报错', () => {
+test('resolveSpawnSpec：同传两行 / 仅 prompt 内联 / 仅 agent_id 缺省续接行 / 显式任务行优先 / 缺名与皆缺报错', () => {
   const reg = new AgentRegistry();
   reg.registerBuiltins();
 
-  const both = resolveSpawnSpec(reg, { agent_id: 'reviewer', prompt: '审查 src/foo.ts' });
+  const both = resolveSpawnSpec(reg, { agent_id: 'reviewer', prompt: '审查 src/foo.ts', label: '审查' });
   assert.ok(both.roleLine!.includes('reviewer'), '角色行含角色标识（graph 先例模板）');
   assert.equal(both.taskLine, '审查 src/foo.ts');
-  assert.equal(both.label, 'reviewer');
+  assert.equal(both.label, '审查');
 
-  const inline = resolveSpawnSpec(reg, { prompt: '独立任务' });
+  const inline = resolveSpawnSpec(reg, { prompt: '独立任务', label: '独立任务' });
   assert.equal(inline.roleLine, undefined, '内联临时无角色行');
   assert.equal(inline.taskLine, '独立任务');
-  assert.equal(inline.label, 'subagent', 'label 缺省 subagent');
+  assert.equal(inline.label, '独立任务');
 
-  const onlyId = resolveSpawnSpec(reg, { agent_id: 'planner' });
+  const onlyId = resolveSpawnSpec(reg, { agent_id: 'planner', label: 'planner' });
   assert.ok(onlyId.roleLine !== undefined);
   assert.ok(onlyId.taskLine.length > 0, '仅 agent_id 时缺省续接任务行兜底');
 
-  assert.equal(resolveSpawnSpec(reg, { agent_id: 'planner', label: '规划' }).label, '规划', 'label 显式优先');
-
-  const explicit = resolveSpawnSpec(reg, { agent_id: 'tester' }, { taskLine: '跑全量回归' });
+  const explicit = resolveSpawnSpec(reg, { agent_id: 'tester', label: '回归' }, { taskLine: '跑全量回归' });
   assert.equal(explicit.taskLine, '跑全量回归', 'graph 显式任务行优先于缺省续接行');
 
-  assert.throws(() => resolveSpawnSpec(reg, {}), /agent_id 与 prompt 皆缺|both missing/i);
+  assert.throws(() => resolveSpawnSpec(reg, { label: 'x' }), /agent_id 与 prompt 皆缺|both missing/i);
+  assert.throws(() => resolveSpawnSpec(reg, { prompt: 'x', label: '' }), /label is required/i, '缺名不做回退兜底');
+  assert.throws(() => resolveSpawnSpec(reg, { prompt: 'x', label: '   ' }), /label is required/i, '空白名同拒');
 });
 
 /* ---------- 执行半边（Task 3）测试脚手架 ---------- */
@@ -474,9 +471,9 @@ test('spawn 声明面：isolation 非法值 INVALID_ARG；worktree 合法', () =
   try {
     const h = makeHarness(tmp);
     const runner = h.makeRunner(new ScriptedAdapter(['{"done":true,"reply":"ok"}']));
-    assert.throws(() => runner.validateSpawnInput({ prompt: 'w', isolation: 'docker' as 'worktree' }), /Unknown isolation/, '非法 isolation fail-fast');
-    assert.doesNotThrow(() => runner.validateSpawnInput({ prompt: 'w', isolation: 'worktree' }), '合法值放行');
-    assert.doesNotThrow(() => runner.validateSpawnInput({ prompt: 'w' }), '缺省无隔离放行');
+    assert.throws(() => runner.validateSpawnInput({ prompt: 'w', label: 'w', isolation: 'docker' as 'worktree' }), /Unknown isolation/, '非法 isolation fail-fast');
+    assert.doesNotThrow(() => runner.validateSpawnInput({ prompt: 'w', label: 'w', isolation: 'worktree' }), '合法值放行');
+    assert.doesNotThrow(() => runner.validateSpawnInput({ prompt: 'w', label: 'w' }), '缺省无隔离放行');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -498,7 +495,7 @@ test('Runner fork 组装：子首帧 = 主链严格前缀 + 尾追（role/task �
     h.context.appendChain([{ action: 'node', observation: 'planner：上游结论行' }, { action: 'task', observation: '主任务：落地某功能' }]);
     const mainTail = h.context.chainView();
     const runner = h.makeRunner(model);
-    const r = await runner.runSubagent({ prompt: '独立子任务' }, { label: 'worker' });
+    const r = await runner.runSubagent({ prompt: '独立子任务', label: 'worker' });
     assert.ok(r.ok, `runSubagent 应成功：${JSON.stringify(r)}`);
     const forkFrame = prompts[prompts.length - 1];
     assert.ok(forkFrame.length > 0);
@@ -524,7 +521,7 @@ test('Runner 私有性：子运行期间 chainView 零增长；成功终态恰�
     const h = makeHarness(tmp);
     const baseline = h.context.chainView().length;
     const runner = h.makeRunner(model);
-    const r = await runner.runSubagent({ prompt: '干点活' }, { label: 'worker' });
+    const r = await runner.runSubagent({ prompt: '干点活', label: 'worker' });
     assert.ok(r.ok);
     assert.equal(r.value.reply, '结论首行\n第二行不应入链');
     const after = h.context.chainView();
@@ -548,7 +545,7 @@ test('Runner 失败补丁行：子 Reactor 未完成 → 恰好 +1 行（action 
     const h = makeHarness(tmp);
     const baseline = h.context.chainView().length;
     const runner = h.makeRunner(model);
-    const r = await runner.runSubagent({ prompt: '干点活' }, { label: 'worker', budget: { maxSteps: 1, tokenCap: 100_000 } });
+    const r = await runner.runSubagent({ prompt: '干点活', label: 'worker' }, { budget: { maxSteps: 1, tokenCap: 100_000 } });
     assert.ok(!r.ok, '未完成收束应返回 fail');
     assert.ok(['INCOMPLETE', 'MAX_STEPS'].includes(r.error.code), `失败码应为护栏语义，实际 ${r.error.code}`);
     const after = h.context.chainView();
@@ -612,7 +609,7 @@ test('Runner 预算源缺失：未 attachParent 时显式 INVALID_STATE（禁静
     const h = makeHarness(tmp);
     // 显式关闭脚手架缺省预算源：spawn 通道无预算 → 必须失败而非静默
     const runner = h.makeRunner(new ScriptedAdapter([JSON.stringify({ done: true, reply: 'ok' })]), undefined, { noBudget: true });
-    const r = await runner.runSubagent({ prompt: '孤儿派生' }, { label: 'w' });
+    const r = await runner.runSubagent({ prompt: '孤儿派生', label: 'w' });
     assert.ok(!r.ok && r.error.code === 'INVALID_STATE', `无预算源应 INVALID_STATE，实际 ${JSON.stringify(r)}`);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -626,7 +623,7 @@ test('Runner 事件透传：子智能体事件经 onEvent 流出并带 subagent 
     const h = makeHarness(tmp);
     const events: SessionEvent[] = [];
     const runner = h.makeRunner(model, (e) => events.push(e));
-    const r = await runner.runSubagent({ prompt: '发点事件' }, { label: 'evt' });
+    const r = await runner.runSubagent({ prompt: '发点事件', label: 'evt' });
     assert.ok(r.ok);
     assert.ok(events.some((e) => e.type === 'done'), 'done 事件应透传');
     const doneEvt = events.find((e) => e.type === 'done')!;

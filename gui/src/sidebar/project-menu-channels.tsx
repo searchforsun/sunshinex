@@ -7,23 +7,23 @@ import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import type { ChannelSessionRow } from './use-menu-channels';
 
 /**
- * 侧栏「通道」分组(channels Task 13,spec §9.1;2026-11-22 用户裁定「整体布局对齐项目——一个
+ * 侧栏「通道」分组(channels Task 13,spec §9.1;「整体布局对齐项目——一个
  * 应用通道相当于一个项目,下面展开才显示某个会话,同样支持归档等能力,复用已有的布局,不要自己
  * 造」):ProjectsSection 同构克隆——分区头(「通道」可折叠+数量 chip)+通道组行(workspace-row
  * 族:平台图标占目录位+应用名称+计数 chip,点击展开/收起)+组内会话行=标准 SessionRowView
  * (右对齐相对时间/运行·待问·未读圆点/悬浮信息卡/行内归档两段确认,与项目会话行同件)。
  *  - 分组键=SessionRow.channel(通道配置 id);组名=应用名称(channelName)回退通道 id。
  *  - 归档行滤除主列表(archive 后由 /sessions/archived 通道域随列进「归档会话」层,撤销/删除
- *    走宿主既有 archive 链——daemon 兜底三扫 projects/sunx/channels,2026-11-22 同裁定)。
+ *    走宿主既有 archive 链——daemon 兜底三扫 projects/sunx/channels,同裁定)。
  *  - 点击会话行 → attach(root, journalId) 直寻址重开(sunxAttach 同语义)。
  * 纯渲染件:数据/动作 props 注入,分区折叠/组开合/归档确认态本组件自持。
  */
 interface ChannelsSectionProps {
   /** 通道域聚合行(跨域;null=装载中);空列=组整块不渲染 */
   readonly rows: ChannelSessionRow[] | null;
-  /** 通道配置清单(2026-11-25 用户裁定「sunx 类型通道怎么不显示了」根修):组存在性改**配置
+  /** 通道配置清单(「sunx 类型通道怎么不显示了」根修):组存在性改**配置
    *  驱动**——每条通道配置必有组(无会话=空组,项目组行同构),不再依赖容器会话档;可选=旧
-   *  测试桩零牵连(缺席=纯会话驱动,既有语义)。root=通道绑定的项目根(2026-12-10 悬浮卡
+   *  测试桩零牵连(缺席=纯会话驱动,既有语义)。root=通道绑定的项目根(悬浮卡
    *  工作区行数据源:'auto'=自动工作区回落容器 workspace) */
   readonly channels?: ReadonlyArray<{ id: string; name?: string; platform: ChannelSessionRow['platform']; root?: string }>
   readonly activeSessionId: string;
@@ -35,19 +35,19 @@ interface ChannelsSectionProps {
   readonly onAttach: (root: string, journalId: string, journalUpdatedAt?: number) => void;
   /** 行内归档(ProjectsSection T6 同款:宿主落库+宿主重拉;确认 morph 由本组件 confirmId 承载) */
   readonly onArchiveRow: (id: string, archived: boolean) => void;
-  /** 归档通道层入口(2026-11-22 用户裁定「通道归档和 sunx 一样单独归档」:组头归档箱钮→宿主
+  /** 归档通道层入口(「通道归档和 sunx 一样单独归档」:组头归档箱钮→宿主
    *  开 archiveScope='channel' 专域;可选——未配时钮不渲染,旧测试桩零牵连) */
   readonly onOpenArchive?: () => void;
-  /** 通道配置页跳转(2026-11-22 用户裁定「具体应用最右侧增加配置图标,跳转对应设置页」) */
+  /** 通道配置页跳转(「具体应用最右侧增加配置图标,跳转对应设置页」) */
   readonly onOpenSettings?: () => void;
-  /** 远程设备映射(2026-12-10 用户实测「远程项目的通道下 hover 地址不对」:通道会话实际跑在
+  /** 远程设备映射(「远程项目的通道下 hover 地址不对」:通道会话实际跑在
    *  通道配置的项目根,远程根行补设备行——与项目/sunx 行悬浮卡同语言):hostId→地址/状态/显示名 */
   readonly hostAddrById?: Record<string, string>;
   readonly hostStateById?: Record<string, 'ready' | 'idle' | 'connecting' | 'error'>;
   readonly hostNameById?: Record<string, string>;
 }
 
-/** 域目录 → 聊天工作区完整路径（2026-11-22 用户裁定「悬浮卡既要显示会话 id,也要显示工作目录」）:
+/** 域目录 → 聊天工作区完整路径（「悬浮卡既要显示会话 id,也要显示工作目录」）:
  *  `<域目录>/workspace`（channelChatWorkspaceRoot 铸造面;分隔符随行 root 形态）——仅悬浮卡展示,
  *  行 attach 寻址仍用域目录(root,resolveDataDir 归约回 <域>/data)。空根守卫=undefined(工作区行缺席) */
 const workspaceOf = (domainDir: string | undefined): string | undefined => {
@@ -61,7 +61,7 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
   const { rows, channels, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, onOpenArchive, onOpenSettings, hostAddrById, hostStateById, hostNameById } = props;
   /** 分区折叠(本组件自持) */
   const [open, setOpen] = useState(true);
-  /** 通道组开合(2026-11-22 项目式布局:缺省全展开,收起集自持——与项目 openSlugs 缺省收起刻意
+  /** 通道组开合(项目式布局:缺省全展开,收起集自持——与项目 openSlugs 缺省收起刻意
    *  分叉:通道数少且 IM 会话常以最新一条为关注点,展开态免一次点击) */
   const [closedKeys, setClosedKeys] = useState<ReadonlySet<string>>(new Set());
   const toggleGroup = (key: string): void => {
@@ -93,7 +93,7 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
       byKey.set(key, g);
     }
     const list = [...byKey.values()];
-    // 组内按聊天聚排（2026-11-25 用户裁定「希望会话能通过聊天名称分组,但别再加第三层」）:
+    // 组内按聊天聚排（「希望会话能通过聊天名称分组,但别再加第三层」）:
     // 同一聊天的会话相邻成组——聊天按组内最新会话时间降序,聊天内按会话时间降序;零新增层级
     const chatKeyOf = (s: ChannelSessionRow): string => s.chatId ?? s.chatTitle ?? '';
     for (const g of list) {
@@ -135,9 +135,9 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
         <span>{t('Channels', '通道')}</span>
         <ChevronRight size={14} strokeWidth={2} aria-hidden="true" className={`sx-side-chev${open ? ' open' : ''}`} />
         <span className="sx-side-head-actions">
-          {/* 计数 chip 在图标钮**左**(2026-11-22 用户裁定「数字显示在行图标按钮前面,和其他保持一致」) */}
+          {/* 计数 chip 在图标钮**左**(「数字显示在行图标按钮前面,和其他保持一致」) */}
           <span className="sx-sunx-count" aria-label="channel count">{groups.length}</span>
-          {/* 归档通道层入口(项目组头归档箱钮同款;2026-11-22 用户裁定「通道归档单独成域」) */}
+          {/* 归档通道层入口(项目组头归档箱钮同款;「通道归档单独成域」) */}
           {onOpenArchive !== undefined && (
             <button type="button" className="sx-iconbtn" data-tip={t('Archived channels', '归档通道')}
               aria-label="archived channels"
@@ -166,12 +166,12 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                       <PlatformIcon size={16} strokeWidth={1.75} />
                     </span>
                     <span className="ws-slug sx-ws-name">{g.name}</span>
-                    {/* 展开/收起指示(2026-11-24 用户裁定「不要常显示,和'项目'一致贴在文字右侧」):
+                    {/* 展开/收起指示(「不要常显示,和'项目'一致贴在文字右侧」):
                         默认隐,行悬停显形+紧跟应用名(CSS .sx-group-head .sx-side-chev 规则;随组开合
                         旋转,收起=向右,展开=向下,与分区头同款) */}
                     <ChevronRight size={14} strokeWidth={2} aria-hidden="true" className={`sx-side-chev${gOpen ? ' open' : ''}`} />
                   </button>
-                  {/* 行尾簇(2026-11-22 用户裁定:计数在图标钮左,最右=通道配置跳转钮) */}
+                  {/* 行尾簇(计数在图标钮左,最右=通道配置跳转钮) */}
                   <span className="ws-row-actions">
                     <button
                       type="button"
@@ -205,23 +205,23 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                       const active =
                         activeSessionId !== '' &&
                         (sr.liveSessionId === activeSessionId || journalOfSession.get(activeSessionId) === sr.id);
-                      // 非当前打开的通道行按 daemon 权威 status 显运行态（2026-11-25 用户裁定
+                      // 非当前打开的通道行按 daemon 权威 status 显运行态（
                       // 「后台任务执行中,不是主 agent 执行,不应该显示运行中图标」）——「live
                       // 即转圈」会把活着的空闲会话全部假运行
                       const running = active ? runningIds.has(activeSessionId) : sr.status === 'running';
                       const title = sr.title ?? sr.firstUser ?? t('New session', '新会话');
-                      // 行=一主一副(2026-12-07 用户裁定「全局 · 分隔改一主一副;通道:会话名称{聊天名称}」):
+                      // 行=一主一副(「全局 · 分隔改一主一副;通道:会话名称{聊天名称}」):
                       // 主=会话标题,副=聊天名称(小号暗色,labelSub)——旧「聊天名 · 会话标题」点串退役;
                       // 悬浮卡头行只显主段(同日「hover 不要显示聊天名」)
                       const chatName = sr.chatTitle ?? sr.chatId;
                       const label = title;
                       const labelSub = chatName !== undefined && chatName !== '' ? chatName : undefined;
-                      // 悬浮卡工作区行(2026-12-10 用户实测「远程项目的通道下,菜单 hover 文件加地址不对,
+                      // 悬浮卡工作区行(「远程项目的通道下,菜单 hover 文件加地址不对,
                       // 顶栏地址对」):行 root=通道域目录(本地容器路径)只作 attach 寻址;展示面用**通道
                       // 配置绑定的项目根**(cfgRoot)——远程根行随卡补设备两行+状态标,与顶栏卡/项目行同形;
                       // 'auto'(自动工作区)或配置缺席时回落域目录 workspace(既有语义)
                       const cfgRoot = sr.channel !== undefined ? channels?.find((c) => c.id === sr.channel)?.root : undefined;
-                      // 真根优先(2026-12-10 daemon 行 workRoot=旁车 meta.root,与顶栏卡/执行面同源):
+                      // 真根优先(daemon 行 workRoot=旁车 meta.root,与顶栏卡/执行面同源):
                       // 会话自身 cwd 恒正确;旧 daemon 缺席回退通道配置 root(非 auto),再退域 workspace
                       const displayRoot = (sr.workRoot !== undefined && sr.workRoot !== '' ? sr.workRoot : undefined)
                         ?? (cfgRoot !== undefined && cfgRoot !== '' && cfgRoot !== 'auto' ? cfgRoot : workspaceOf(sr.root));
@@ -252,7 +252,7 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                             steps: sr.steps,
                             createdAt: sr.createdAt,
                             chatId: sr.chatId, // 平台聊天会话标识(悬浮卡回退显示+复制)
-                            chatTitle: sr.chatTitle, // 聊天名称(2026-11-24 裁定「hover 显示聊天名称」:单聊=人名/群聊=群名,缺席回落 chatId)
+                            chatTitle: sr.chatTitle, // 聊天名称(「hover 显示聊天名称」:单聊=人名/群聊=群名,缺席回落 chatId)
                             rootPath: displayRoot, // 悬浮卡工作区行=通道绑定的项目根(远程根行补设备行;attach 仍走 sr.root 域目录)
                             ...remoteHost,
                           }}

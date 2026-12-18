@@ -2,7 +2,7 @@
 // 共用同一构造器;白名单与发件人身份由装配点闭包注入(harness/index.ts 双注册点)。投递语义:inbox.send
 // 落档(append-only jsonl)→ agent-message 事件(leader 投递轨 = 事件即时呈现 + 落档;teammate 面消息在其
 // 回合边界注入消费)。文案恒英文单语(工具 description/回执直接进模型面)。
-// 发送方限流闸（2026-12-07 用户裁定「智能体团队之间也加上限流……逃生通道有主agent或当前子智能体」）：
+// 发送方限流闸（智能体团队之间限流，逃生通道=主agent或当前子智能体）：
 // 仅拦 teammate→teammate 平级互发——teammate→leader（逃生=主 agent）与 leader→teammate（主 agent
 // 协调当前执行体）双向豁免,闸键=队:成员名（跨队同名不串账）。
 import { CodedToolError, RegisteredTool } from '../harness/tools';
@@ -68,7 +68,7 @@ export function makeSendMessageTool(deps: SendMessageToolDeps): RegisteredTool {
       if (text.trim().length === 0) throw new CodedToolError('INVALID_ARG', 'message text must be non-empty');
       if (text.length > MAX_TEXT) throw new CodedToolError('INVALID_ARG', `message text too long: ${text.length} > ${MAX_TEXT} chars`);
       const from = deps.from();
-      // 发送方限流闸（2026-12-07 用户裁定）：仅拦 teammate→teammate 平级互发——teammate→leader（逃生
+      // 发送方限流闸：仅拦 teammate→teammate 平级互发——teammate→leader（逃生
       // =主 agent）与 leader→teammate（主 agent 协调当前执行体）双向豁免；错误内含 leader 通道指引
       if (to !== LEADER_RECIPIENT && from !== LEADER_RECIPIENT) {
         const senderTeam = deps.teamId?.();

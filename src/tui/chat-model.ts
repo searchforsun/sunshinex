@@ -33,13 +33,13 @@ export interface ChatItem {
   /** 子智能体归档摘要（SPAWN call 行专属）：steps=子智能体步数、durationMs=归档时刻-startedAt、tokens=子智能体 token 消耗、
    *  delegatedAt=委派时刻（spawnCalls 入栈时刻，动态区子智能体列表按委派时间排序的单点数据源）；零子事件即败时缺省 */
   subagentMeta?: { steps: number; durationMs: number; tokens: number; delegatedAt?: number; prompt?: string };
-  /** markdansi 渲染结果条目（2026-09-30 替换批次）：text 承载 ANSI（非 markdown 源），渲染层直嵌 <Text>；
+  /** markdansi 渲染结果条目：text 承载 ANSI（非 markdown 源），渲染层直嵌 <Text>；
    *  journal 按原样序列化，resume 回放照显 */
   ansi?: true;
-  /** user 行随行图片附件（dataURL，≤8 张；2026-10-26 图片功能）：渲染面显 [Image 1] 占位标记
+  /** user 行随行图片附件（dataURL，≤8 张；图片功能）：渲染面显 [Image 1] 占位标记
    *  （Claude Code 对标），图片本体不入终端——转录/模型面全链 dataURL 透传 */
   images?: string[];
-  /** 段中续块（2026-09-30 完整流式裁决）：本 assistant 块由上一块逐行入档续接而来（上一块不以空行结尾=
+  /** 段中续块（完整流式裁决）：本 assistant 块由上一块逐行入档续接而来（上一块不以空行结尾=
    *  同一 Markdown 段）——渲染层折叠块间 marginBottom，逐行块与整段块呈现恒等 */
   cont?: true;
 }
@@ -77,7 +77,7 @@ export interface LiveBlock {
   kind: 'reply' | 'thinking';
   text: string;
   startedAt: number;
-  /** 未消费结构起点（markdansi 批次，2026-09-30 真机「渲染+原文同屏」回归修复）：mdTailStart 水位镜像——
+  /** 未消费结构起点（markdansi 批次，真机「渲染+原文同屏」回归修复）：mdTailStart 水位镜像——
    *  块缓冲期（表格 hold/围栏开栏/未完行）MdBufferPreview 由此切原文，已入档内容不再以裸文本重演；
    *  undefined = 无未消费结构（预览只显示当前未完行） */
   tailStart?: number;
@@ -90,12 +90,12 @@ export interface ChildLine {
   text: string;
   ok?: boolean;
   detail?: string;
-  /** call 关联 id（2026-09-30 并行结果归位）：call 行带自身 callId、result 行带所配对的 callId——
+  /** call 关联 id（并行结果归位）：call 行带自身 callId、result 行带所配对的 callId——
    *  并行批「先全量 call 后按完成序 result」时视图按 callId 把结果归位到对应调用行下（主 agent ToolRow 同构） */
   callId?: string;
 }
 
-/** 并行结果归位（2026-09-30 对标主 agent ToolRow 配对形态）：result 行按 callId 归位到对应 call 行之后——
+/** 并行结果归位（对标主 agent ToolRow 配对形态）：result 行按 callId 归位到对应 call 行之后——
  *  并行批「先全量 call、后按完成序 result」的真实时序下，视图/归档时间线不再「调用块后结果堆叠」；
  *  缺 callId 的 result 按 FIFO 归到最早未配对的 call（延迟入档同口径）；无宿主 call 的孤立 result 原位保留。
  *  text/thinking 行打断配对（已归位组先冲刷，时序不回改）。live 视图与归档序列化同源消费（单点防漂移）。 */
@@ -157,7 +157,7 @@ export interface ChildLiveState {
   thinkStartedAt?: number;
 }
 
-/** spawn 调用关联基名（规格 §4.4）：label ?? agent_id ?? 'subagent'（与 Runner 解析同源；消歧后缀不含入内）。
+/** spawn 调用关联基名（规格 §4.4）：label 必传（与 Runner 必传校验同源；无回退兜底，消歧后缀不含入内）。
  *  D26/J1 收敛单点：实现迁 tool-verbs（extractTarget 的 spawn 分支共用），此处转发导出保持既有导入面 */
 export { spawnBaseLabel } from './tool-verbs';
 
@@ -168,7 +168,7 @@ export function serializeMultiline(text: string): string {
   return text.split('\n').join('\n    ');
 }
 
-/** 任务收尾统计行（规格 2026-09-26-stats-enhancement §3.2）：done 正常完成路径尾追入档；无子智能体消耗省略子智能体段 */
+/** 任务收尾统计行（stats-enhancement 规格 §3.2）：done 正常完成路径尾追入档；无子智能体消耗省略子智能体段 */
 export function formatTaskStatsLine(durationS: number, steps: number, totalTokens: number, childTokens: number): string {
   const base = `${formatDuration(Math.max(0, durationS))} · ${Math.max(0, steps)} steps · ↑${formatTokens(Math.max(0, totalTokens))} tokens`;
   return childTokens > 0
@@ -208,9 +208,9 @@ export interface TuiState {
   /** 输入框回填文本（/rewind //fork 锚点轮输入；瞬态不进 journal，App 取走即消费） */
   backfill?: string;
   /** 暂停确认卡（第一次 Ctrl+C 挂起；瞬态不进 journal）：status 保持 running、abort 不触发——任务与子智能体
-   *  继续跑，再按 Ctrl+C / 确认项才走 interrupt() 真正中断（2026-10-02 用户裁决「两次 Ctrl+C 确认暂停」） */
+   *  继续跑，再按 Ctrl+C / 确认项才走 interrupt() 真正中断（「两次 Ctrl+C 确认暂停」） */
   pauseConfirm?: boolean;
-  /** 等待队列暂停态（2026-10-19 用户裁决「中断不丢弃队列」；瞬态不进 journal）：中断保留队列并转暂停——
+  /** 等待队列暂停态（「中断不丢弃队列」；瞬态不进 journal）：中断保留队列并转暂停——
    *  暂停中不自动发送（收口补跑跳过），新提交空闲态直接发送/运行中继续排队；主动恢复（Ctrl+Q 面板 R）
    *  后继续按序自动发送 */
   queuePaused?: boolean;
@@ -250,7 +250,7 @@ export function resolveContextWindow(state: Pick<TuiState, 'modelWindow'>): numb
   return state.modelWindow ?? Number(process.env.SUNSHINEX_CONTEXT_WINDOW ?? 0);
 }
 
-// 选择卡翻页口径（2026-09-30 用户裁决）：More…/Back… 导航行分页退役（原 paginateOptions 已删）——
+// 选择卡翻页口径：More…/Back… 导航行分页退役——
 // 所有选择卡超窗翻页由渲染层 OptionSelector 光标跟随滑窗统一承载（命令面板式自动翻页），
 // 会话层恒传全量 options
 
@@ -267,7 +267,7 @@ export function runningDelegations(st: Pick<TuiState, 'delegations'>): { label: 
 export function slashHelp(): string[] {
   const lines = [
     t('Commands:', '命令：'),
-    t('  /init          analyze & write SUNSHINE.md', '  /init          分析生成/完善 SUNSHINE.md'),
+    t('  /init          analyze & write AGENTS.md', '  /init          分析生成/完善 AGENTS.md'),
     t('  /goal          run the verify-fix loop: /goal <goal>', '  /goal          运行完整验收修正环：/goal <目标>'),
     t('  /plan          plan first, execute on approval: /plan <goal>', '  /plan          先规划后执行：/plan <目标>'),
     t('  /new           new session (soft reset)', '  /new           新会话（软重置）'),

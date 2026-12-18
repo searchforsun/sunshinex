@@ -29,7 +29,6 @@ describe('SkillsPane 分节展示', () => {
           { source: 'project', project: 'proj-b', skills: [row('test-skill', { sourceDir: '/b/.sunshinex/skills/test-skill' })] },
           { source: 'learned', project: 'proj-a', skills: [row('learned-settle', { sourceDir: '/a/.data/skills/learned-settle' })] },
         ])}
-        root="/w/proj"
         title="Skills"
       />,
     );
@@ -52,7 +51,6 @@ describe('SkillsPane 分节展示', () => {
           { source: 'user', skills: [row('alpha', { description: 'Alpha', sourceDir: '/u/skills/alpha' })] },
           { source: 'learned', skills: [row('beta', { description: 'Beta', sourceDir: '/l/skills/beta' })] },
         ])}
-        root="/w/proj"
         title="Skills"
       />,
     );

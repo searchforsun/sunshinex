@@ -3,6 +3,7 @@ import { Pencil, PlugZap, Trash2 } from 'lucide-react';
 import { RemoteStatusBadge, CardCopy } from '../components/project-row-ui';
 import { t } from '../i18n';
 import { errText, isRemoteExpose } from '../ui-util';
+import { localizeNotice } from '../i18n-notice';
 import { EmptyState, ErrorBanner } from './components';
 import { ModalShell } from '../components/modal-shell';
 import { RemoteHostForm } from '../components/remote-host-form';
@@ -19,7 +20,7 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
  * 源选择屏过滤 enabled,管理面如实全列——档案可见才可改可删)。
  *
  * 添加/编辑都走弹窗(ModalShell+RemoteHostForm 单点表单件,T12 落):添加=create+test 调用序
- * (表单内建);编辑=initial 预填+onUpdate PATCH(口令按形态回显真值,2026-12-07 裁定;留空=
+ * (表单内建);编辑=initial 预填+onUpdate PATCH(口令按形态回显真值;留空=
  * 省参不改)。删除单击即删(未引用直接移除;409 带引用=错误行透服务端中文「仍有工作区引用…」
  * ——opError 纪律,errText 原文呈现)。连接测试钮行级 loading 态(测试中…),成功重拉刷状态点、
  * 失败错误行透归一化中文。
@@ -51,13 +52,13 @@ interface RemoteHostsPaneProps {
 }
 
 export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps): JSX.Element {
-  /** 主机清单(null=首拉中);loadError=清单拉取失败(2026-12-08 删除错误转弹窗内错误行,
+  /** 主机清单(null=首拉中);loadError=清单拉取失败(删除错误转弹窗内错误行,
    *  行内 delError 位退役) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null); // 行级操作在途(测试/删除共用单门——单行在途即全列禁再发,防并发写竞态)
   const [modal, setModal] = useState<PaneModal | null>(null);
-  /** 删除确认弹窗(2026-12-08 用户裁定「删除按钮直接弹出二次确认弹窗,不用再显示红色按钮,
+  /** 删除确认弹窗(「删除按钮直接弹出二次确认弹窗,不用再显示红色按钮,
    *  不然就变成三次确认」):单击删除图标即弹(确认态);确认时 409 refs 在座=转阻断态
    *  (逐行项目名,仅「知道了」——先删关联项目再删主机) */
   const [confirmDlg, setConfirmDlg] = useState<{ host: RemoteHost; phase: 'confirm' | 'blocked'; refs: string[]; busy: boolean; error: string } | null>(null);
@@ -79,7 +80,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
   }, [load, refreshTick]);
 
   /** 连接测试:行级在途禁再发;成败都只落状态点(池观测投影经重拉刷新,⨯ 时 hover 状态点见
-   *  最近原因)——卡内不再铺错误文案(2026-12-07 用户裁定) */
+   *  最近原因)——卡内不再铺错误文案 */
   const testHost = (h: RemoteHost): void => {
     if (busyId !== null) return;
     setBusyId(h.id);
@@ -119,7 +120,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
 
   const loading = hosts === null && loadError === '';
   const editing = modal !== null && modal.mode === 'edit' ? modal.host : null;
-  // 远程暴露面(①手机控制,2026-12-08 用户裁定「远程控制时同样不显示远程主机设置页」):
+  // 远程暴露面(①手机控制,「远程控制时同样不显示远程主机设置页」):
   // 主机档案管理属桌面本机面,手机控制态整页收起(钩子已全部在场,门放 hooks 后合法)
   if (isRemoteExpose()) {
     return (
@@ -165,15 +166,15 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
       {loading && <EmptyState text={t('Loading…', '加载中…')} />}
       {!loading && hosts !== null && hosts.length === 0 && <EmptyState text={t('No hosts yet.', '暂无主机。')} />}
       {/* 主机行卡:头行(状态点+别名+图标操作簇:测试 PlugZap/编辑 Pencil/删除 ConfirmDeleteButton
-          icon——2026-12-07 用户裁定「按钮应该是三个图标,参考模型配置」)+信息竖排块(2026-12-07
-          用户裁定「主机信息美化,系统版本/用户和 ip 等竖着展示」:连接目标/认证形态/系统/密钥路径) */}
+          icon——「按钮应该是三个图标,参考模型配置」)+信息竖排块(「主机信息美化,系统版本/用户
+          和 ip 等竖着展示」:连接目标/认证形态/系统/密钥路径) */}
       <ul className="sx-rc-list">
         {(hosts ?? []).map((h) => {
           const authLabel = h.auth === 'password' ? t('Password', '密码') : h.auth === 'key' ? t('Key file', '密钥文件') : t('Agent', '代理');
           return (
             <li key={h.id} className="sx-rc">
               <div className="sx-rc-head">
-                {/* 状态标领起卡前侧(2026-12-07 用户裁定「状态图标+文字,设置页卡片前侧」;统一
+                {/* 状态标领起卡前侧(「状态图标+文字,设置页卡片前侧」;统一
                     RemoteStatusBadge——hover 状态标可见最近原因) */}
                 <RemoteStatusBadge state={h.state} title={h.lastError} />
                 <span className="sx-rc-title">{h.name}</span>
@@ -199,7 +200,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   >
                     <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
-                  {/* 删除(2026-12-08 用户裁定「删除按钮直接弹出二次确认弹窗,不用再显示红色
+                  {/* 删除(「删除按钮直接弹出二次确认弹窗,不用再显示红色
                       按钮,不然就变成三次确认」):单击即弹确认 ModalShell(承载引用时弹窗转
                       阻断列表),两段武装红钮退役 */}
                   <button
@@ -238,7 +239,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   </div>
                 )}
               </div>
-              {/* 测试/初始化阶段台账(2026-12-08 用户裁定「点击测试连接有一个过程显示各个阶段
+              {/* 测试/初始化阶段台账(「点击测试连接有一个过程显示各个阶段
                   测试结果,从上到下显示;报错信息不一直显示」):最近一次尝试逐行 ✓/•/✗,随阶段
                   帧流式补行;level=ok 完成/run 进行中/err 失败(错误归属所在阶段,不再铺整卡) */}
               {(h.stages ?? []).length > 0 && (
@@ -246,7 +247,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   {(h.stages ?? []).map((s, i) => (
                     <li key={i} className={`sx-remote-stage is-${s.level}`}>
                       <span className="sx-remote-stage-mark" aria-hidden="true">{s.level === 'ok' ? '✓' : s.level === 'err' ? '✗' : '•'}</span>
-                      <span className="sx-remote-stage-msg">{s.msg}</span>
+                      <span className="sx-remote-stage-msg">{localizeNotice(s.msg)}</span>
                     </li>
                   ))}
                 </ol>
@@ -276,7 +277,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
               onCancel={() => setModal(null)}
             />
           ) : (
-            /* 添加流程(2026-12-08 用户裁定「添加配置先保存,关闭弹窗再进行初始化过程」):
+            /* 添加流程(「添加配置先保存,关闭弹窗再进行初始化过程」):
                落档即收弹窗,初始化(分阶段测试)在卡片上流式进行——不在表单里等测试结果 */
             <RemoteHostForm
               onCreate={conn.remoteHostCreate}
@@ -290,7 +291,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
           )}
         </ModalShell>
       )}
-      {/* 删除确认弹窗(2026-12-08 用户裁定「直接弹出二次确认弹窗,不用再显示红色按钮」):
+      {/* 删除确认弹窗(「直接弹出二次确认弹窗,不用再显示红色按钮」):
           confirm 态=取消/删除(红,不可恢复提示);确认时 409 refs 在座=转 blocked 态(逐行
           项目名,仅「知道了」——先删关联项目再删主机) */}
       {confirmDlg !== null && (

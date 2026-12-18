@@ -28,7 +28,7 @@ export interface ExposeViewState {
   readonly url?: string;
   /** failed 态失败原因（C 端可读文案，宿主喂什么显什么） */
   readonly error?: string;
-  /** 手机端连接态（反馈轮 2026-11-30「显示手机是否连接，不显示隧道是否运行」）：状态卡据此
+  /** 手机端连接态（「显示手机是否连接，不显示隧道是否运行」）：状态卡据此
    *  显示已连接/未连接——serve 消费端槽位+存活隧道 WS 双条件，status 轮询/帧面带出 */
   readonly connected?: boolean;
 }
@@ -37,7 +37,7 @@ export interface ExposeViewState {
 const QR_SIZE = 240;
 
 /** 固定域名配置指南（docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md 的 GitHub 页）：配置面「?」钮直达——
- *  用户自带域名模型下唯一要给的东西就是流程说明（2026-12-02 用户裁定「点 ? 直接打开 github 地址」） */
+ *  用户自带域名模型下唯一要给的东西就是流程说明（「点 ? 直接打开 github 地址」） */
 const CUSTOM_DOMAIN_GUIDE_URL = 'https://github.com/searchforsun/sunshinex/blob/main/docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md';
 
 export function MobileExposeDialog(props: {
@@ -54,9 +54,9 @@ export function MobileExposeDialog(props: {
   readonly onClose: () => void;
   readonly onEnable: () => void;
   readonly onDisable: () => void;
-  /** 自定义域名隧道主机名（2026-12-02；undefined=快速隧道模式）——入口行开关位消费 */
+  /** 自定义域名隧道主机名（undefined=快速隧道模式）——入口行开关位消费 */
   readonly customHost?: string;
-  /** 已保存的命名隧道 token 回显（2026-12-02 用户裁定「token 支持回显+眼睛显示，类似 api_key」）——
+  /** 已保存的命名隧道 token 回显（「token 支持回显+眼睛显示，类似 api_key」）——
    *  弹窗打开时灌入输入框，密码态显示 + 行内眼睛切换明文 */
   readonly customToken?: string;
   /** 命名隧道启用开关（customHost 在场时有值；false=配置保留但停用走临时链接） */
@@ -73,23 +73,23 @@ export function MobileExposeDialog(props: {
 }): JSX.Element | null {
   const { open, state, token, channelsSlot, onQuickCreate, onClose, onEnable, onDisable, customHost, customToken, customEnabled, onSaveCustomHost, onToggleCustomEnabled, onRefreshLink } = props;
   const { status: copied, copy } = useCopyFeedback();
-  /** 二次确认（反馈轮 2026-11-30）：刷新=旧链接与二维码立即失效需重扫；停止=手机端断开；
-   *  custom-on/off=命名隧道启用开关切换（2026-12-02 用户裁定「开关二次确认,切完刷新连接」）——
+  /** 二次确认：刷新=旧链接与二维码立即失效需重扫；停止=手机端断开；
+   *  custom-on/off=命名隧道启用开关切换（「开关二次确认,切完刷新连接」）——
    *  四操作都弹确认框，确认才执行 */
   const [confirmAsk, setConfirmAsk] = useState<null | 'regen' | 'stop' | 'custom-on' | 'custom-off'>(null);
-  /** 自定义域名配置面草稿（2026-12-02）：开弹窗时回显已存主机名；token 不回显（服务端不出），
+  /** 自定义域名配置面草稿：开弹窗时回显已存主机名；token 不回显（服务端不出），
    *  每次保存都需粘贴——token 属敏感凭据。保存结果行内展示（null=成功文案/err=服务端 400 原文） */
   const [hostDraft, setHostDraft] = useState('');
   const [tokenDraft, setTokenDraft] = useState('');
   const [configNote, setConfigNote] = useState<null | { kind: 'ok' | 'err'; text: string }>(null);
-  /** 配置弹窗开合（2026-12-02 重做）：主面板入口钮打开，保存成功即关（开关位回显在入口行） */
+  /** 配置弹窗开合（重做版）：主面板入口钮打开，保存成功即关（开关位回显在入口行） */
   const [customOpen, setCustomOpen] = useState(false);
-  /** token 明文显示（2026-12-02 用户裁定「回显+眼睛显示，类似 api_key」）：弹窗打开时回灌已存
+  /** token 明文显示（「回显+眼睛显示，类似 api_key」）：弹窗打开时回灌已存
    *  token，缺省密码态遮蔽，行内眼睛钮切换明文 */
   const [tokenVisible, setTokenVisible] = useState(false);
   const saveCustom = (): void => {
     if (onSaveCustomHost === undefined) return;
-    // token 兼容整条安装命令（2026-12-02 用户裁定「只给参数」形态：CF 后台给的是
+    // token 兼容整条安装命令（「只给参数」形态：CF 后台给的是
     // `cloudflared-…exe service install eyJ…` 整条——从中抠出 eyJ 开头的 token 段，用户不用手抠）
     const rawToken = tokenDraft.trim();
     const extracted = /eyJ[A-Za-z0-9_-]{20,}/.exec(rawToken);
@@ -128,7 +128,7 @@ export function MobileExposeDialog(props: {
       modifier="sx-mobile-expose"
     >
       <div className="sx-editor-modal-body">
-        {/* 双列（反馈轮 2026-11-30「左手机扫码/右聊天通道」）：channelsConn 缺席（旧测试装配/连接面
+        {/* 双列（「左手机扫码/右聊天通道」）：channelsConn 缺席（旧测试装配/连接面
             不支持）时退化为单列扫码面，布局类不挂 */}
         <div className={`sx-expose-cols${channelsSlot !== undefined ? ' two' : ''}`}>
           <div className="sx-expose-scan">
@@ -138,12 +138,12 @@ export function MobileExposeDialog(props: {
                   {t('Phone scan', '手机扫码')}
                 </h4>
               )}
-              {/* 恒显一行描述(反馈轮 2026-11-30「左右两侧可以对齐」):挂在卡面直属,与右列简介同款式同节奏 */}
+              {/* 恒显一行描述(「左右两侧可以对齐」):挂在卡面直属,与右列简介同款式同节奏 */}
               <p className="sx-provider-hint">
                   {t('Turn on to create a one-off link, then scan to chat from your phone.', '开启后生成一次性专属链接，手机扫码即可远程对话。')}
               </p>
               <div className="sx-editor-modal-fields">
-              {/* C 端状态面(反馈轮 2026-11-30「中间居中显示报错/大 loading」):失败=大警示图标+主文案
+              {/* C 端状态面(「中间居中显示报错/大 loading」):失败=大警示图标+主文案
                   「加载失败，请重试。」+小字技术细节+圆形重试图标钮,全部居中一体(无底部按钮分区域);
                   starting=大 loading 居中+状态一行 */}
               {state.status === 'starting' && (
@@ -166,12 +166,19 @@ export function MobileExposeDialog(props: {
                   </button>
                 </div>
               )}
+              {state.status === 'off' && (
+                <div className="sx-expose-center">
+                  <button type="button" className="sx-expose-enable-btn" onClick={onEnable}>
+                    {t('Enable remote access', '开启远程访问')}
+                  </button>
+                </div>
+              )}
               {state.status === 'running' && link === undefined && (
                 <p className="sx-agent-desc" role="status">
                   {t('Waiting for the tunnel address…', '等待隧道地址…')}
                 </p>
               )}
-              {/* C 端运行态(反馈轮 2026-11-30 参考稿+「显示手机是否连接」):状态卡在上(手机连接态+
+              {/* C 端运行态(参考稿+「显示手机是否连接」):状态卡在上(手机连接态+
                   停止带断开图标,二次确认),辅助行(复制/刷新,原始链接不再露出),二维码居中在下 */}
               {state.status === 'running' && (
                 <div className="sx-expose-status-card">
@@ -224,14 +231,7 @@ export function MobileExposeDialog(props: {
                 </div>
               )}
             </div>
-            {state.status === 'off' && (
-              <div className="sx-card-actions sx-editor-modal-actions">
-                <button type="button" className="primary" onClick={onEnable}>
-                  {t('Enable remote access', '开启远程访问')}
-                </button>
-              </div>
-            )}
-            {/* 自定义域名入口（2026-12-02 用户裁定二轮）：按钮右侧外侧启用/禁用开关（二次确认,
+            {/* 自定义域名入口：按钮右侧外侧启用/禁用开关（二次确认,
                 切完刷新连接）；绿色主机名徽标退役（开关位即状态） */}
             {onSaveCustomHost !== undefined && (
               <div className="sx-expose-custom-entry">
@@ -263,7 +263,7 @@ export function MobileExposeDialog(props: {
               </div>
             )}
           </div>
-          {/* 右列=聊天通道（反馈轮 2026-11-30「通道移到远程控制处」）：宿主注入 ChannelsPane 整面
+          {/* 右列=聊天通道（「通道移到远程控制处」）：宿主注入 ChannelsPane 整面
               （列表/增改/健康轮询/toast 全在件内，零逻辑复制）；快建入口两钮经 onQuickCreate 上抛,
               autoOpen 指令序号随槽位归宿主 */}
           {channelsSlot !== undefined && (
@@ -290,7 +290,7 @@ export function MobileExposeDialog(props: {
               <div className="sx-expose-channels-body">{channelsSlot}</div>
             </div>
           )}
-          {/* 自定义域名配置弹窗（2026-12-02 重做）：三行（本机服务地址=只读展示 http://localhost:端口 /
+          {/* 自定义域名配置弹窗（重做版）：三行（本机服务地址=只读展示 http://localhost:端口 /
               自定义域名 / Cloudflare 安装 token）+顶部 ? 直达指南；两栏全空+保存=清除回临时链接；
               保存成功即关弹窗，失败行内 alert 留在弹窗内改 */}
           {customOpen && onSaveCustomHost !== undefined && (
@@ -380,7 +380,7 @@ export function MobileExposeDialog(props: {
               </div>
             </ModalShell>
           )}
-          {/* 二次确认（反馈轮 2026-11-30 + 2026-12-02 开关）：刷新=链接/二维码立即失效需重扫；
+          {/* 二次确认（刷新链接/停止/开关）：刷新=链接/二维码立即失效需重扫；
               停止=手机端断开离线；custom-on/off=命名隧道启用开关切换（切完自动刷新连接） */}
           {confirmAsk !== null && (
             <ModalShell

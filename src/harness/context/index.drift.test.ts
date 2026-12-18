@@ -7,7 +7,7 @@ import { ContextManager } from './index';
 import { FileStore } from '../../storage/adapter';
 import { resolveDataDir } from '../../config/data-dir';
 
-/** 动态改动尾追（规范 N1 / 规格 §9.2 + §9.1）：SUNSHINE.md 会话中途漂移在指令行落点尾追最新全文块；
+/** 动态改动尾追（规范 N1 / 规格 §9.2 + §9.1）：AGENTS.md 会话中途漂移在指令行落点尾追最新全文块；
  *  同一变更只追一次（基线前进，刷新点重置）；超 4KB 截断 + read 指针；技能清单增量只给一行 id（正文不进上下文）；
  *  前缀零击穿（前置段首条字节不变）。全部写链文案恒英文单语（CLAUDE.md §15）。 */
 
@@ -26,14 +26,14 @@ function withRoot(fn: (root: string) => void): void {
 
 const cmAt = (root: string): ContextManager => new ContextManager(root, new FileStore(resolveDataDir(root)));
 
-test('轮次起点 SUNSHINE.md 不一致 → 尾追全文块，且指令行仍是链尾最后一行', () => {
+test('轮次起点 AGENTS.md 不一致 → 尾追全文块，且指令行仍是链尾最后一行', () => {
   withRoot((root) => {
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'rule A\n');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), 'rule A\n');
     const cm = cmAt(root); // 构造 = 刷新点：基线捕获 'rule A\n'
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'rule A\nrule B\n');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), 'rule A\nrule B\n');
     const notices = cm.appendInstructionLine('Current instruction: do X');
     assert.equal(notices.length, 1);
-    assert.match(notices[0], /^SUNSHINE\.md changed/, '说明行以变更头开始（英文单语）');
+    assert.match(notices[0], /^AGENTS\.md changed/, '说明行以变更头开始（英文单语）');
     assert.match(notices[0], /rule B/, '承载最新磁盘全文');
     const chain = cm.chainView();
     assert.equal(chain[chain.length - 1].observation, 'Current instruction: do X', '指令恒为链尾最后一行');
@@ -44,33 +44,33 @@ test('轮次起点 SUNSHINE.md 不一致 → 尾追全文块，且指令行仍�
 test('同一变更只尾追一次（baseline 前进），再改再追', () => {
   withRoot((root) => {
     const cm = cmAt(root);
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'v2\n');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), 'v2\n');
     assert.equal(cm.appendInstructionLine('t1').length, 1);
     assert.equal(cm.appendInstructionLine('t2').length, 0, '未再改不重复');
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'v3\n');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), 'v3\n');
     assert.equal(cm.appendInstructionLine('t3').length, 1);
   });
 });
 
-test('SUNSHINE.md 消失 → 尾追 (SUNSHINE.md is gone)', () => {
+test('AGENTS.md 消失 → 尾追 (AGENTS.md is gone)', () => {
   withRoot((root) => {
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'v1\n');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), 'v1\n');
     const cm = cmAt(root);
-    fs.unlinkSync(path.join(root, 'SUNSHINE.md'));
+    fs.unlinkSync(path.join(root, 'AGENTS.md'));
     const notices = cm.appendInstructionLine('t');
     assert.equal(notices.length, 1);
-    assert.match(notices[0], /^SUNSHINE\.md changed/);
-    assert.match(notices[0], /\(SUNSHINE\.md is gone\)/);
+    assert.match(notices[0], /^AGENTS\.md changed/);
+    assert.match(notices[0], /\(AGENTS\.md is gone\)/);
   });
 });
 
 test('超 4096 字符截断 + read 指针', () => {
   withRoot((root) => {
     const cm = cmAt(root);
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), `start\n${'x'.repeat(5000)}\n`);
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), `start\n${'x'.repeat(5000)}\n`);
     const [notice] = cm.appendInstructionLine('t');
     assert.ok(notice.length < 5000, '已截断');
-    assert.match(notice, /read .*SUNSHINE\.md/, '含 read 指针');
+    assert.match(notice, /read .*AGENTS\.md/, '含 read 指针');
     assert.match(notice, /\(truncated\)/);
   });
 });
@@ -109,7 +109,7 @@ test('技能描述变更 → updated 行；移除 → removed 行（基线随比
 test('reloadContext 后基线重置：快照已是最新，不再重复尾追', () => {
   withRoot((root) => {
     const cm = cmAt(root);
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'v2\n');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), 'v2\n');
     assert.equal(cm.appendInstructionLine('t1').length, 1);
     cm.reloadContext();
     assert.equal(cm.appendInstructionLine('t2').length, 0);
@@ -120,7 +120,7 @@ test('前缀不变量：变更后相邻帧仅尾部新增（断言 contextSnapsh
   withRoot((root) => {
     const cm = cmAt(root);
     const head = cm.assemble([])[0].content;
-    fs.writeFileSync(path.join(root, 'SUNSHINE.md'), 'v2\n');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), 'v2\n');
     cm.appendInstructionLine('t');
     assert.equal(cm.assemble([])[0].content, head, '前置段首条字节不变');
   });

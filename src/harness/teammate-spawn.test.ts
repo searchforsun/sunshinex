@@ -131,9 +131,9 @@ test('create_agent_teammate 带 agent_id:目录注册角色的 frontmatter 成�
   const restore = withDataDir(tmp);
   let h: Harness | undefined;
   try {
-    fs.mkdirSync(path.join(tmp, 'agents', 'ee'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, '.sunshinex', 'agents', 'ee'), { recursive: true });
     fs.writeFileSync(
-      path.join(tmp, 'agents', 'ee', 'agent.md'),
+      path.join(tmp, '.sunshinex', 'agents', 'ee', 'agent.md'),
       '---\nname: EE\ndescription: x\nexecutor: internal-team\n---\nYou are the reviewer.\n',
       'utf8',
     );
@@ -162,7 +162,7 @@ test('mode 缺席 + 无 frontmatter executor:普通 fork 路径原样(team 零�
   try {
     h = new Harness({ root: tmp, mode: 'full-access', model: new ScriptedAdapter([]), learnSkills: false });
     // 无预算源(reactor run 外直执):fork 路径确定性 INVALID_STATE 回执——证明走的是 SubagentRunner 而非 team 分流
-    const r = await h.tools.execute('spawn', { prompt: 'x' }, h.safety);
+    const r = await h.tools.execute('spawn', { prompt: 'x', label: 'x' }, h.safety);
     assert.ok(r.ok && r.value.exitCode === 1 && r.value.stdout.includes('budget source not attached'), `应走 fork 路径,实际:${JSON.stringify(r)}`);
     assert.deepEqual(h.team.aliveNames(), [], 'team 零登记');
   } finally {

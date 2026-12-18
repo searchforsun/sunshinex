@@ -18,7 +18,7 @@ export function InputBox({
   placeholder: string;
   active: boolean;
   cursor?: number;
-  /** 待发图片附件 chips（2026-10-26 图片功能，Ctrl+V 贴图）：[Image 1] [Image 2] … 置于输入行上侧 */
+  /** 待发图片附件 chips（图片功能，Ctrl+V 贴图）：[Image 1] [Image 2] … 置于输入行上侧 */
   attachments?: readonly string[];
 }): JSX.Element {
   const pos = Math.min(Math.max(0, cursor), buffer.length);

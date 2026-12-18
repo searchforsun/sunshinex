@@ -1,6 +1,10 @@
 import { ContextItem, HistoryStep } from '../../types';
 import { estimateTokens } from './window';
-import { chainToHistoryItems } from './index';
+
+/** 会话链转上下文项（自 context/index 下沉消除 index↔breakdown 值环，index 原路径再导出） */
+export function chainToHistoryItems(steps: HistoryStep[]): ContextItem[] {
+  return steps.map((s) => ({ kind: 'history' as const, content: `${s.step}: ${s.action ?? ''} -> ${s.observation}` }));
+}
 
 /** 上下文构成观测（/context 单一数据源，纯计算零副作用）：
  *  按 buildMessages 消息面同构分段——稳定段（system#1）→ 冻结快照五段（instructions/skills/agents/teams/memory）→

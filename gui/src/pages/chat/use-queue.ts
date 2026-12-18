@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Connection } from '../../connection';
 import type { ChatState } from '../../chat-reducer';
 import { appendUserMessage, applyChatEvent } from '../../chat-reducer';
@@ -18,7 +18,7 @@ export function useQueue(
   setQueued: React.Dispatch<React.SetStateAction<Array<{ seq: number; text: string; images?: string[] }>>>;
   queueFolded: boolean;
   setQueueFolded: React.Dispatch<React.SetStateAction<boolean>>;
-  /** 队列暂停态（2026-11-23 用户裁定「中断同时暂停队列」）：真=收束不自动发出,面板显示暂停横幅 */
+  /** 队列暂停态（「中断同时暂停队列」）：真=收束不自动发出,面板显示暂停横幅 */
   queuePaused: boolean;
   setQueuePaused: React.Dispatch<React.SetStateAction<boolean>>;
   /** 暂停（输入框停止钮联动）：置本地态 + daemon 暂停端点（快照重拉自纠） */
@@ -32,8 +32,14 @@ export function useQueue(
   const [queued, setQueued] = useState<Array<{ seq: number; text: string; images?: string[] }>>([]);
   /** G14.87 队列条折叠:折叠只留摘要行,不推高 dock(正文让位) */
   const [queueFolded, setQueueFolded] = useState(false);
-  /** 队列暂停态（2026-11-23 用户裁定）：快照播种 + 停止钮/横幅钮本地直置（权威态随快照重拉自纠） */
+  /** 队列暂停态：快照播种 + 停止钮/横幅钮本地直置（权威态随快照重拉自纠） */
   const [queuePaused, setQueuePaused] = useState(false);
+  /** 暂停态镜像（pauseAndSend 异步流提交闸读取）：pauseQueue/resumeQueue 即时同步（点击拍落 ref，
+   *  免等 effect 帧），快照/横幅等 setState 路径走下方 effect 兜底镜像 */
+  const queuePausedRef = useRef(false);
+  useEffect(() => {
+    queuePausedRef.current = queuePaused;
+  }, [queuePaused]);
   /** G14.83 队列操作后同步 daemon 快照(seq 会重排) */
   const refreshQueued = useCallback((): void => {
     conn.sessionSnapshot(sessionId).then(
@@ -44,39 +50,62 @@ export function useQueue(
       () => {},
     );
   }, [conn, sessionId]);
-  /** 暂停（输入框停止钮联动）：daemon 置暂停态 + 本地态即切（横幅即时出现,快照重拉权威自纠） */
+  /** 暂停（输入框停止钮联动）：daemon 置暂停态 + 本地态即切（横幅即时出现,快照重拉权威自纠）；
+   *  ref 即时同步（pauseAndSend 提交闸读镜像,点击拍即生效） */
   const pauseQueue = useCallback((): void => {
+    queuePausedRef.current = true;
     setQueuePaused(true);
     conn.queuePause(sessionId).catch(() => {});
   }, [conn, sessionId]);
   /** 恢复（横幅「继续」钮）：daemon 解除暂停（idle 即按序自动发送）+ 本地态清 + 快照重拉 */
   const resumeQueue = useCallback((): void => {
+    queuePausedRef.current = false;
     setQueuePaused(false);
-    conn.queueResume(sessionId).catch(() => {});
-    refreshQueued();
+    // 先落 daemon 恢复再拉快照:并发发出时快照可能先于 POST 处理,读回旧 queuePaused=true
+    // 把横幅又点亮(「继续发送队列后暂停行突然再现」竞窗根修)
+    void conn.queueResume(sessionId).then(() => refreshQueued(), () => {});
   }, [conn, sessionId, refreshQueued]);
   /** G14.83 暂停当前轮并立即发送本条:撤队列→中断当前 run→等 idle→作为新任务提交。
-   *  G14.89 本地回显用户气泡(与 submitText 同款)——submit 无回显帧时气泡不缺席 */
+   *  G14.89 本地回显用户气泡(与 submitText 同款)——submit 无回显帧时气泡不缺席。
+   *  行不本地摘除(「立即也要 loading 直到气泡显示出来」):SteerQueue 行
+   *  即转转圈 ghost(文本载荷自带,见 SteerQueue inflight),气泡落出(entryTexts 命中)才撤——
+   *  与插入同款可视契约。暂停竞窗(「暂停时正常恢复,和插入时一样,避免
+   *  状态死锁」, 插入同款裁定对齐):转圈期用户点停止(停止钮联动队列暂停)→
+   *  不送出,原条重回队列(展开档原样回填免二次展开,快照重拉归队),转圈由暂停态统一解除 */
   const pauseAndSend = useCallback(
     async (q: { seq: number; text: string; images?: string[] }): Promise<void> => {
-      setQueued((qs) => qs.filter((x) => x.seq !== q.seq));
-      await conn.cancelSteer(sessionId, q.seq).catch(() => {}); // 撤队列失败不阻断:条目已本地移除,重复撤幂等
+      await conn.cancelSteer(sessionId, q.seq).catch(() => {}); // 撤队列失败不阻断:条目仍在本地+快照重拉自纠,重复撤幂等
       await conn.sessionInterrupt(sessionId).catch(() => {}); // 中断失败不阻断:下方 snapshot 等 idle 兜底,仍未停则 submit 409 倒 error 条
-      // 2026-10-26 立即暂停:run 信号已穿透前台阻塞面(exec 收割/模型中止/task_wait 穿透),
+      //  立即暂停:run 信号已穿透前台阻塞面(exec 收割/模型中止/task_wait 穿透),
       // 收束通常亚秒;窗口放宽到 10s(40×250)覆盖在途模型调用收尾——旧 3s 窗在慢收尾下
-      // 强行 submit 撞 409(「暂停并发送」反成错误条)。仍未 idle 则照旧 submit 面如实倒错
+      // 强行 submit 撞 409(「暂停并发送」反成错误条)。仍未 idle 则照旧 submit 面如实倒错;
+      // 转圈期暂停翻转即早退(送出闸下方改重回队列,免白等 10s)
       for (let i = 0; i < 40; i += 1) {
+        if (queuePausedRef.current === true) break;
         const snap = await conn.sessionSnapshot(sessionId).catch(() => undefined);
         if (snap !== undefined && snap.status === 'idle') break;
         await new Promise((r) => setTimeout(r, 250));
       }
-      setChat((c) => appendUserMessage(c, q.text, undefined, q.images));
-      await conn.sessionSubmit(sessionId, expandFileRefs(q.text, root, resolveFileRef), q.images).catch((err: unknown) => {
+      // 提交闸:转圈期队列被暂停(停止钮联动)→ 不送出重回队列
+      if (queuePausedRef.current === true) {
+        await conn.sessionSteer(sessionId, q.text, q.images).catch(() => {});
+        refreshQueued();
+        return;
+      }
+      const echo = (): void => {
+        setChat((c) => appendUserMessage(c, q.text, undefined, q.images));
+      };
+      try {
+        const res = await conn.sessionSubmit(sessionId, expandFileRefs(q.text, root, resolveFileRef), q.images);
+        // compacting=true：daemon 先压缩、压缩完成后广播 user 帧落气泡（气泡不抢在压缩提示前面）
+        if (res?.compacting !== true) echo();
+      } catch (err: unknown) {
         // 提交失败必须可见(409=上一 run 未及退出/网络失败)——静默即「暂停并发送」的消息无声丢失
+        echo();
         setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
-      });
+      }
     },
-    [conn, sessionId, root, resolveFileRef, expandFileRefs, setChat],
+    [conn, sessionId, root, resolveFileRef, expandFileRefs, setChat, refreshQueued],
   );
   return { queued, setQueued, queueFolded, setQueueFolded, queuePaused, setQueuePaused, pauseQueue, resumeQueue, refreshQueued, pauseAndSend };
 }

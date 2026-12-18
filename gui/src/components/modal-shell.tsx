@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
 
-/** 弹窗壳/表单行中性单点（原落 settings/components.tsx；Q 类目录级互引收敛 2026-12-08——
+/** 弹窗壳/表单行中性单点（原落 settings/components.tsx；Q 类目录级互引收敛——
  *  sidebar/project-picker/pages/mobile-expose 五域消费面直连中性 components，settings 域内
  *  EditorModal 同源组合，settings→侧域零反向边）。 */
 
@@ -16,9 +16,9 @@ interface ModalFieldProps {
   readonly children: ReactNode;
 }
 
-/** 弹窗表单行(2026-10-30 用户裁定:弹窗内容对齐主设置面 SettingsForm 卡+行形态):每字段=
+/** 弹窗表单行(弹窗内容对齐主设置面 SettingsForm 卡+行形态):每字段=
  *  标签行(label+hint,字级对齐 .sx-setting-label/.sx-setting-desc)+控件行;行距/分隔线由
- *  app.css 2026-10-30 追加段(.sx-modal-field-*)承接,四编辑弹窗(MCP/Agents/Plugins/Providers)
+ *  app.css 追加段(.sx-modal-field-*)承接,四编辑弹窗(MCP/Agents/Plugins/Providers)
  *  统一消费 */
 export function ModalField({ label, hint, children }: ModalFieldProps): JSX.Element {
   return (
@@ -35,13 +35,13 @@ export function ModalField({ label, hint, children }: ModalFieldProps): JSX.Elem
 /** 模态壳单点（D96 收敛：EditorModal/rewind-confirm/SkillPreviewModal 三份手写壳——backdrop+
  *  role=dialog/aria-modal/tabIndex=-1+挂载落焦+document keydown 捕获 Esc→stopPropagation→onClose
  *  +header(h3) 各持一份，仅 footer/修饰类/portal/头部动作不同）。Esc 恒走 onClose；遮罩点击同走
- *  onClose 但可经 backdropClose=false 关闭（2026-11-25 用户裁定「编辑性弹窗不点外关」——EditorModal
+ *  onClose 但可经 backdropClose=false 关闭（「编辑性弹窗不点外关」——EditorModal
  *  全族传 false,误触空白不丢已填表单;确认/预览弹窗缺省 true 原行为不变）。
  *  （busy 守卫面以守卫过的回调注入即原语义）；Esc preventDefault 随壳恒带（capture 段截断壳层
  *  「Esc 回会话态」语义不变）；挂载落焦内置（简单落焦，不做完整焦点陷阱） */
 export function ModalShell(props: {
   readonly title: string;
-  /** 标题图标（反馈轮 2026-11-30 远程访问弹窗：标题前置图标；可选——缺省无图标零影响） */
+  /** 标题图标（远程访问弹窗：标题前置图标；可选——缺省无图标零影响） */
   readonly titleIcon?: ReactNode;
   readonly onClose: () => void;
   readonly children?: ReactNode;

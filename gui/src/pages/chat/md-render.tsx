@@ -26,14 +26,14 @@ import { ImageLightbox } from '../../ImageLightbox';
 import { PENDING_IMAGE_SRC } from './stream-md';
 import { EntityLinkChip, parseEntityHref } from '../../components/entity-ref';
 
-/** md 渲染插件单点(2026-10-25 用户报障「数学公式没有渲染」+「特殊显示未渲染」):
+/** md 渲染插件单点(「数学公式没有渲染」+「特殊显示未渲染」):
  *  remark:gfm+math;rehype:raw(行内 HTML 如 <u>)+mark(==高亮==,自写文本切分;~下标~^上标^与 GFM 单波浪删除线语法冲突,不收录)+
  *  sanitize(注:protocols 删除——文件路径 href(C:/ 相对路径)不过协议滤网,导航面由 a
  *  组件全量拦截(openExternalUrl/file-link span),javascript: 不可达)+katex(throwOnError
  *  false+errorColor inherit——流式半截公式不闪红错,落定前以正文色呈现)。
  *  全部 ReactMarkdown 消费面(正文/气泡/尾块/技能体/计划卡/Files/agent 转录)共用同一引用
  *  (数组身份恒定,memo 内面比较不破)。 */
-/** ==高亮== → <mark>(2026-10-25 扩展语法):rehype 文本节点切分,零依赖手写遍历——
+/** ==高亮== → <mark>(扩展语法):rehype 文本节点切分,零依赖手写遍历——
  *  remark-ins 语义是 <ins>(插入)且外件(sub-super 等)与当前 unified 不兼容,不引;后置执行
  *  (sanitize 之后,mark 在 tagNames 白名单) */
 function rehypeMark(): (tree: unknown) => void {
@@ -92,7 +92,7 @@ export const MD_REHYPE_PLUGINS: import('unified').PluggableList = [
   ],
 ];
 
-/** hast 级 md 渲染缓存(2026-11-16 流畅轮:切会话/回放批免重解析)。react-markdown 每次 render
+/** hast 级 md 渲染缓存(切会话/回放批免重解析)。react-markdown 每次 render
  *  重建 unified processor 并全量跑管线(remark 解析+gfm+math+raw(parse5)+sanitize+katex——
  *  单条正文数 KB 即毫秒级);会话切换=整树重挂,80 条尾窗 × 管线 = 切换长帧主源。此处:
  *  ①processor 模块单例(管线只装配一次);②解析产物(hast 树)按 md 原文模块级缓存——重挂载
@@ -127,7 +127,7 @@ export function renderMdCached(md: string, components: Components): ReactNode {
   return toJsxRuntime(hastOf(md) as Parameters<typeof toJsxRuntime>[0], toJsxOpts(components));
 }
 
-/** 2026-11-17 实测记录(勿重蹈):曾试「md→JSX 元素树缓存」省切会话重挂的 toJsxRuntime——
+/** 实测记录(勿重蹈):曾试「md→JSX 元素树缓存」省切会话重挂的 toJsxRuntime——
  *  插桩证实命中率 100%(1185/0)但耗时仅 1261→1097ms:实测成本不在元素转换,而在 React
  *  挂载 DOM 本身,缓存元素树无收益且引入闭包时效风险,已撤。切会话卡顿的正解=首帧只挂
  *  视口级窗口(后台分批补齐),见 MessageList 窗口初值。 */
@@ -165,7 +165,7 @@ function tokenDisplayName(p: string): string {
   return dec.split(/[\\/]/).filter((s) => s.length > 0).pop() ?? dec;
 }
 
-/** 百分号编码还原(2026-10-27 用户报告「中文渲染有问题」):CommonMark 归一把非 ASCII 的
+/** 百分号编码还原(「中文渲染有问题」):CommonMark 归一把非 ASCII 的
  *  链接 href 落成 percent-encoded(中文文件名全中招,%E5%90%AF… 直出给用户,文件打开也必
  *  404)——显示与打开口径按段安全解码,非法序列(字面量 % 等)原样保留;分隔符原位保留 */
 export function safeDecodeHref(p: string): string {
@@ -187,7 +187,7 @@ export function useDirResolver(): (p: string) => boolean {
   return useContext(DirResolverContext);
 }
 
-/** 目录打开上下文(2026-10-30 用户裁定「正文点目录直接开左侧菜单对应目录并自动展开;目录不在
+/** 目录打开上下文(「正文点目录直接开左侧菜单对应目录并自动展开;目录不在
  *  左侧项目则按左上角配置的打开方式外开」):App 注入 openDirectoryPath(在册项目→左侧树定位
  *  展开;否则按 OPEN_DEFAULT_KEY 资源管理器/vscode… 外开)。null=宿主无目录面(代理转录等),
  *  目录芯片回落 onOpenFile(file 签→目录探测回抛链) */
@@ -196,7 +196,7 @@ export function useDirOpener(): ((p: string) => void) | null {
   return useContext(DirOpenerContext);
 }
 
-/** 正文 md 图片解析上下文(2026-10-26 正文支持显示图片):宿主(Chat/Files)注入绑定会话的
+/** 正文 md 图片解析上下文(正文支持显示图片):宿主(Chat/Files)注入绑定会话的
  *  readFile——图片语法 ![alt](路径) 的**工作区路径**(相对/绝对/file:// 剥头)经它读成
  *  {type:'image',mime,data} 转 dataURL;web/data 形态不走解析直通。null=宿主无会话面
  *  (代理转录等),文件路径回落 file-chip 形态 */
@@ -207,7 +207,7 @@ const mdImageCache = new WeakMap<object, Map<string, Promise<string | null>>>();
 /** 已落定结果同步镜像:流式尾块晋升头块会重挂 MdImage,首帧即取落定 dataURL——不闪占位 */
 const mdImageResolved = new WeakMap<object, Map<string, string | null>>();
 
-/** 会话座维图片缓存(2026-11-18 切回卡顿实测轮):mdImageLoader 由 Chat 每次挂载新建(useCallback),
+/** 会话座维图片缓存(切回卡顿):mdImageLoader 由 Chat 每次挂载新建(useCallback),
  *  WeakMap 按 loader 身份分桶 ⇒ 切走再切回=新 loader=桶换新,正文图片全部重拉+重解码(重挂后的
  *  异步 setDurl 再触发一轮重渲)。座键(archiveKey)跨重挂恒定:切回直接命中已落定 dataURL,
  *  首帧即成图零请求零闪烁。容量按会话数封顶(4C-1:LruMap 真 LRU 淘汰最旧座位,两表 twin 同汰
@@ -325,9 +325,9 @@ export function MdImage({ src, alt, onOpenFile }: { src: string; alt: string; on
 /** G14.125 用户气泡组件面:标准 md 链接文件化(a 覆写,onOpenFile 在场才可点;web 新窗)——
  *  非标引用(@token code/裸路径)不做文件渲染(G14.125 去兼容),保持通用 chip 原样;
  *  isDir=目录解析(目录引用链接显黄目录,undefined=全按文件) */
-/** G14.124 md 原生超链接渲染单件(2026-10-27 技术债轮 G1 收敛——用户气泡/正文两工厂曾逐字双份约
+/** G14.124 md 原生超链接渲染单件(技术债 G1 收敛——用户气泡/正文两工厂曾逐字双份约
  *  40 行):非 web 协议 href 视为文件路径,渲染 icon+文件名 file-link(token 同款),点击/回车开侧栏
- *  file 标签;web 链接 2026-10-25 起点击走系统默认浏览器(preventDefault+openExternalUrl——Electron
+ *  file 标签;web 链接点击走系统默认浏览器(preventDefault+openExternalUrl——Electron
  *  内默认行为是开自家子窗);mailto/锚点/无 onOpenFile 回落原生 <a>(onOpenFile 缺省守卫=用户气泡
  *  工厂原语义,正文工厂签名本就必传,守卫对其为防御性) */
 function childrenTextOf(node: ReactNode): string {
@@ -342,7 +342,7 @@ function childrenTextOf(node: ReactNode): string {
 function MdLinkA(props: { href?: string; children?: ReactNode; onOpenFile?: (p: string) => void; isDir?: (p: string) => boolean; onOpenDirectory?: (p: string) => void }): JSX.Element {
   const href = props.href ?? '';
   const labelText = childrenTextOf(props.children).trim();
-  // 2026-12-09 实体芯片拦截：会话 .jsonl 绝对路径（含群聊 room.jsonl）及 session:/sunx:/channel:/
+  // 实体芯片拦截：会话 .jsonl 绝对路径（含群聊 room.jsonl）及 session:/sunx:/channel:/
   // remote:/group:/subagent:/member:/team:/board:/bg: 协议优先渲染为带类型图标前缀的可点击实体
   // 芯片；普通文件（含 <dataDir>/tasks/<task_id>.log 任务日志——日志即普通文件）回落文件芯片
   const entity = href !== '' ? parseEntityHref(href, { label: labelText }) : null;
@@ -350,7 +350,7 @@ function MdLinkA(props: { href?: string; children?: ReactNode; onOpenFile?: (p: 
     return <EntityLinkChip entity={entity} label={labelText !== '' ? labelText : entity.label} />;
   }
   const onOpenFile = props.onOpenDirectory !== undefined || props.isDir !== undefined ? (p: string): void => {
-    // 目录分流(2026-10-30):isDir 命中或尾斜杠(既定内部标记,与 openFileTab/拖拽载荷同口径)
+    // 目录分流:isDir 命中或尾斜杠(既定内部标记,与 openFileTab/拖拽载荷同口径)
     // → onOpenDirectory(左侧树定位/外开);否则文件原链
     if (props.isDir?.(p) === true || /[\/]$/.test(p)) props.onOpenDirectory?.(p);
     else props.onOpenFile?.(p);
@@ -373,7 +373,7 @@ function MdLinkA(props: { href?: string; children?: ReactNode; onOpenFile?: (p: 
     );
   }
   const decoded = safeDecodeHref(href);
-  // 行段锚(#L40-L57)不参与图标扩展名识别(2026-11-14):label/tooltip 保留带锚全串,点击整串交给
+  // 行段锚(#L40-L57)不参与图标扩展名识别:label/tooltip 保留带锚全串,点击整串交给
   // openFileTab 拆分(path+line/lineEnd)
   const iconPath = decoded.replace(/#L\d+(?:-L?\d+)?$/i, '');
   return (
@@ -420,7 +420,7 @@ export function buildUserMdComponents(onOpenFile: ((p: string) => void) | undefi
 type MdComponentsOpts = {
   /** 围栏未闭合:mermaid 流式 live 试渲(节流成图随流生长,失败保留上一帧成图/无帧中性占位) */
   mermaidDraft?: boolean;
-  /** 目录打开面(2026-10-30):目录芯片(isDir/尾斜杠)点它 → 左侧树定位展开/区外按打开方式外开 */
+  /** 目录打开面:目录芯片(isDir/尾斜杠)点它 → 左侧树定位展开/区外按打开方式外开 */
   onOpenDirectory?: (p: string) => void;
 };
 
@@ -453,7 +453,7 @@ export function buildMdComponents(
         </div>
       );
     },
-    // 2026-10-26 正文支持显示图片:web/data 直通;工作区路径经 MdImageContext 解析为
+    // 正文支持显示图片:web/data 直通;工作区路径经 MdImageContext 解析为
     // dataURL(合理尺寸上限+点击开灯箱预览;解析失败回落文件 chip)
     img(props: { src?: string; alt?: string; children?: ReactNode }) {
       return <MdImage src={props.src ?? ''} alt={props.alt ?? ''} onOpenFile={onOpenFile} />;
@@ -532,7 +532,7 @@ export function MermaidBlock({ chart, onNodeClick, draft = false }: { chart: str
   const [zoom, setZoom] = useState(false);
   /** 渲染成败(null=在途/草稿):false 即收放大钮 */
   const [renderOk, setRenderOk] = useState<boolean | null>(null);
-  /** 2026-10-25 错误文案(Mermaid 上抛,展示面不變):在场时复制钮=报错+源码同复制(此前报错不可复制) */
+  /** 错误文案(Mermaid 上抛,展示面不變):在场时复制钮=报错+源码同复制(此前报错不可复制) */
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   /** G14.2xx 复制回显:useCopyFeedback 单点——图标换 ✓ + tooltip 变「已复制」,1.5s 自回 */
   const { status, copy: copyChart } = useCopyFeedback();
@@ -607,7 +607,7 @@ export function MermaidBlock({ chart, onNodeClick, draft = false }: { chart: str
       if (svg !== null) {
         const z = zoomScale();
         const r = svg.getBoundingClientRect();
-        // 2026-10-30 用户报障「预览矢量渲染没了」:基准曾取 contain 适配尺寸——超高图(viewBox 983×8698)
+        // 「预览矢量渲染没了」:基准曾取 contain 适配尺寸——超高图(viewBox 983×8698)
         // 按高压到 8%,100% 档整图不可读、放到上限 800% 仍不足自然尺寸,观感即「小而糊」。基准改按宽
         // 适配且不超自然宽(普通/宽图与 contain 同值,行为不变;超高图开盒即可读,纵向靠拖动/滚轮);
         // 高于面板时初始视图对齐顶部(flex 居中会把顶部裁掉一半)
@@ -712,7 +712,7 @@ export function MermaidBlock({ chart, onNodeClick, draft = false }: { chart: str
           />
         </div>
       )}
-      {/* mermaid 预览 portal 到 body(2026-11-21):.chat-unit 的 contain:layout 是其 fixed 后代的
+      {/* mermaid 预览 portal 到 body:.chat-unit 的 contain:layout 是其 fixed 后代的
           包含块,原地挂载会把 inset:0 面板压进消息块内——与产物菜单「飞了」同根 */}
       {zoom && createPortal(
         <div

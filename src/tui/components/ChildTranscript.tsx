@@ -5,7 +5,7 @@ import { TOOL_VERBS } from '../tool-verbs';
 import { theme } from '../theme';
 
 /**
- * 子智能体转录/detail 共享渲染器（2026-09-28 用户裁决「展开与全屏同构」）：
+ * 子智能体转录/detail 共享渲染器（展开与全屏同构）：
  * 历史区 SPAWN 行展开（ToolRow）与全屏查看视图（ChildInspector）同一分段器同一渲染形态——
  * 连续正文段合并走 renderMd（markdansi 出口，与主 agent 正文同一渲染器，框线表格/围栏统一形态），
  * 动词行还原 call 形态（● [VERB] target）、⎿ 行还原 result、⏺ 委派行与统计行 dim 呈现。
@@ -97,7 +97,7 @@ function TranscriptSegView({ seg, columns }: { seg: TranscriptSeg; columns: numb
     );
   }
   if (seg.kind === 'result') {
-    // 单行结果：内联单行（2026-09-30 用户终审裁决「全形标记行+多行内容凭空多了高度」，与 ChildInspector.ResultRow 折叠态同形）；
+    // 单行结果：内联单行（「全形标记行+多行内容凭空多了高度」病根，与 ChildInspector.ResultRow 折叠态同形）；
     // 多行结果（续行已并回本段）：标记行 + 续行 4 空格缩进按列宽折行——超宽行裸出即横向溢出/yoga 爆栈
     const ls = seg.text.split('\n');
     if (ls.length === 1) {

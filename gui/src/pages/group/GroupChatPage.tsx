@@ -1,5 +1,5 @@
 /**
- * Sunx 群聊页（2026-11-26 群组规格 §7；2026-11-27 样式重做）：主区覆盖层、无右侧页签栏。
+ * Sunx 群聊页（群组规格 §7；样式重做）：主区覆盖层、无右侧页签栏。
  * 消息面完全复用会话件——主人=UserEntryView 用户气泡右对齐，Sunx=同一件左对齐变体
  * （来源行/发送给/时间/复制/回复/送达动作全走会话样式）；输入面=chat-dock + ComposerCard；
  * 查询侧栏=sx-sidebar + sx-resizer + sx-search-*（可拖宽）。房间数据靠 seq 游标轮询。
@@ -10,11 +10,8 @@ import { ArrowDown, CornerUpLeft, Users, X } from 'lucide-react';
 import { newId } from '../../../../src/ids';
 import type { NavControls } from '../../nav-history';
 import type { Connection } from '../../connection';
-import type { SunxGroupMemberRow, SunxRoomTarget } from '../../connection-types';
-import type { GuiAskReq } from '../../connection-types';
-import type { AskPick } from '../chat/PendingCards';
+import type { SunxRoomTarget } from '../../connection-types';
 import { t, useLanguage } from '../../i18n';
-import { useAskCursor } from '../chat/AskPager';
 import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
 import { useGroupInputPalette } from './use-group-input-palette';
 import { ALL_MENTION_TOKENS, GroupMessageRow, groupRailEntries, renderGroupHighlightOn } from './group-message-view';
@@ -39,18 +36,18 @@ import { GroupAskDock, GroupComposerPills, GroupDialogs, GroupMessagesEmpty, Gro
 import { capGroupCache, groupDrafts, useGroupRoom } from './use-group-room';
 import { useGroupVirtualWindow } from './use-group-virtual-window';
 import { useConfigChanged } from '../../use-config-changed';
+import { useGroupAskDock } from './use-group-ask-dock';
 
 /** 群三缓存（房间/滚动/草稿）+缓存帽+测试复位缝随 D114 批5 迁 use-group-room——此处再导出保
  *  既有导入面（group-chat-page.test 消费 resetGroupChatCachesForTests）。 */
 export { resetGroupChatCachesForTests } from './use-group-room';
 const GROUPS_CHANGED_EVENT = 'sunx-groups-changed';
-type AskAnswer = Parameters<Connection['replyAsk']>[1];
 
 interface GroupChatPageProps {
   conn: Connection;
   groupId: string;
   onClose: () => void;
-  /** 跳成员会话（2026-11-28 九轮「点击 sunx 含用户气泡,跳转后定位到发/收消息位置」）：runSeq=
+  /** 跳成员会话（「点击 sunx 含用户气泡,跳转后定位到发/收消息位置」）：runSeq=
    *  接收侧该轮定位（成员回复所属 run）;text=投递正文定位（主人气泡 @成员 / 成员消息的发送给目标
    *  ——目标会话里按正文命中那条用户气泡）。两者皆缺=只打开会话。 */
   onOpenMember: (journalId: string, runSeq?: number, text?: string) => void;
@@ -60,7 +57,7 @@ interface GroupChatPageProps {
   onSearchClose: () => void;
   /** 群聊顶栏查询入口（⋯ 右侧，避开顶栏覆盖窗控簇的点击区） */
   onToggleSearch?: () => void;
-  /** 菜单关闭态呼出簇（2026-11-28 五轮裁定「群组[页开]左侧菜单关闭没有《》【|】」）：群页盖住
+  /** 菜单关闭态呼出簇（「群组[页开]左侧菜单关闭没有《》【|】」）：群页盖住
    *  会话顶栏的导航/菜单钮,页内自备同簇——nav=导航钮对,onToggleMenu=【|】重开菜单 */
   menuClosed?: boolean;
   onToggleMenu?: () => void;
@@ -70,7 +67,7 @@ interface GroupChatPageProps {
 export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   useLanguage();
   const { conn, groupId, onClose, onOpenMember, onOpenSession, onError, searchOpen, onSearchClose, onToggleSearch, menuClosed, onToggleMenu, nav } = props;
-  /** 瞬态提示（2026-11-28 五轮移植主对话 showImgHint 同语义）：未知引用等非阻断信息,4s 自隐 */
+  /** 瞬态提示（移植主对话 showImgHint 同语义）：未知引用等非阻断信息,4s 自隐 */
   const [hint, setHint] = useState('');
   const [input, setInput] = useState('');
   const [mentions, setMentions] = useState<SunxRoomTarget[]>([]);
@@ -78,7 +75,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [replyTo, setReplyTo] = useState<{ id: string; preview: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [supported, setSupported] = useState<string[]>([]);
-  /** Sunx 面板（2026-11-27 用户裁定「群隔离，只保留群聊顶栏这一个入口」）：右侧栏复用
+  /** Sunx 面板（「群隔离，只保留群聊顶栏这一个入口」）：右侧栏复用
    *  SunxBoardTab（groupId 过滤=本群成员），与查询侧栏互斥。 */
   const [sunxPanelOpen, setSunxPanelOpen] = useState(false);
   const [newSunxOpen, setNewSunxOpen] = useState(false);
@@ -86,41 +83,34 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [nameDraft, setNameDraft] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [lightbox, setLightbox] = useState<string | undefined>(undefined);
-  /** 「+」面板（2026-11-27 用户裁定「+ 中去掉文件，其他都可以」）：ComposerPlusPanel 无 session/root
+  /** 「+」面板（「+ 中去掉文件，其他都可以」）：ComposerPlusPanel 无 session/root
    *  → 文件区天然不渲染；图片附件/命令/技能/子智能体/团队保留 */
   const [plusOpen, setPlusOpen] = useState(false);
   const [images, setImages] = useState<string[]>([]);
-  /** 模型/权限选择（2026-11-27 用户裁定）：空串=跟随成员；发送时随 body 透传，daemon 逐个 set */
-  const [models, setModels] = useState<Array<{ id: string; model: string }>>([]);
-  /** config-changed tick(模型清单重拉信号,2026-12-06 用户报障同类面——见 models effect 注) */
+  /** 模型/权限选择：空串=跟随成员；发送时随 body 透传，daemon 逐个 set */
+  const [models, setModels] = useState<Array<{ id: string; model: string; displayName?: string }>>([]);
+  /** config-changed tick(模型清单重拉信号——见 models effect 注) */
   const cfgTicks = useConfigChanged(conn);
   const [model, setModel] = useState('');
   const [mode, setMode] = useState<'' | 'read-only' | 'acceptEdits' | 'full-access'>('');
-  /** 模型/权限 pill 弹层（2026-11-27 二轮裁定：换主对话同件——ModeMenu 富行弹层） */
+  /** 模型/权限 pill 弹层（换主对话同件——ModeMenu 富行弹层） */
   const [settingsPop, setSettingsPop] = useState<'model' | 'mode' | null>(null);
-  /** 思考强度（2026-11-28 三轮裁定「模型选择怎么没有强度选择条」）：''=跟随成员各档（不透传），
+  /** 思考强度（「模型选择怎么没有强度选择条」）：''=跟随成员各档（不透传），
    *  具体档随发送 body 逐目标 setEffort；滑条共享主对话 EffortSlider。 */
   const [effort, setEffort] = useState('');
-  /** 群内 ask 卡（2026-11-27）：与成员会话同一 pending；选择态按 pid 收 */
-  const [askPicks, setAskPicks] = useState<Record<string, AskPick>>({});
-  /** ask 分页游标（2026-11-28 九轮）：多条 ask_question 单卡轮显,1/N 切换;集合缩小时钳回末项 */
-  /** ask 弹窗高度（2026-11-28 十轮「ask 卡覆盖正文」）：实测高度回填滚动区底部内距,
-   *  正文不再被弹窗盖住（量不到=0,不改变原内距） */
-  const [askH, setAskH] = useState(0);
-  const askDockRef = useRef<HTMLDivElement | null>(null);
-  /** 主对话同源动态限宽（2026-11-27 二轮裁定「输入框用主对话动态三级宽度」）：
+  /** 主对话同源动态限宽（「输入框用主对话动态三级宽度」）：
    *  群主列不在 .sx-main 内，App 的 RO 写不到——本列自挂同一 chatMaxFor 阶梯 RO。 */
   const mainRef = useRef<HTMLDivElement | null>(null);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  /** 草稿内在场 ⟦token⟧ 集（2026-11-28 八轮「主动删除也从缓存去除」）：差集消费——删除的
+  /** 草稿内在场 ⟦token⟧ 集（「主动删除也从缓存去除」）：差集消费——删除的
    *  token 即从注册表去除;切群恢复时同步基线,不误删其他群草稿的在途 token。 */
   const draftTokensRef = useRef<Set<string>>(new Set());
-  /** 片段私有账本（2026-11-28 十一轮「参考普通会话的文本片段选中」）：token→全文,插入即写、
+  /** 片段私有账本（「参考普通会话的文本片段选中」）：token→全文,插入即写、
    *  删除即清;芯片 hover/发送展开读它（不再依赖跨面共享的全局注册表,避免与主对话同键串内容） */
   const refLedgerRef = useRef<Map<string, string>>(new Map());
-  /** 2026-12-09 实体引用私有账本（会话/群聊/子智能体/后台命令 chip） */
+  /** 实体引用私有账本（会话/群聊/子智能体/后台命令 chip） */
   const entityLedgerRef = useRef<Map<string, EntityRef>>(new Map());
   const nodeBySeq = useRef(new Map<number, HTMLDivElement>());
   // 房间数据面（D114 批5 单点）：装载/轮询/分页/滚动驻留+revealSeq 高亮——态与函数经 hook 返回,
@@ -160,7 +150,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     setPlusOpen(false);
     setModel('');
     setMode('');
-    // 草稿驻留（2026-11-28 五轮）：回群恢复上次的输入与图片（提交通后 effect 落空值）
+    // 草稿驻留：回群恢复上次的输入与图片（提交通后 effect 落空值）
     const draft = groupDrafts.get(groupId);
     setInput(draft?.input ?? '');
     setImages(draft?.images ?? []);
@@ -172,7 +162,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     );
   }, [conn, groupId]);
 
-  // 模型清单(2026-12-06 用户报障「新加的模型不在模型列表」同类面):挂载/切群拉取 + config-changed
+  // 模型清单(「新加的模型不在模型列表」):挂载/切群拉取 + config-changed
   // settings/providers 帧重拉(daemon 收帧前已热载共享切换器,refreshModelLayer 同口径)——独立 effect
   // (装草稿 effect 不随帧重跑,回群覆写输入面属其既有语义)
   useEffect(() => {
@@ -184,7 +174,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     capGroupCache(groupDrafts, groupId);
     groupDrafts.set(groupId, { input, images, contents: [...refLedgerRef.current] });
   }, [groupId, input, images]);
-  // 片段缓存随删随清（2026-11-28 八轮「主动删除也从缓存去除,不单是发出后」）：输入变化差集
+  // 片段缓存随删随清（「主动删除也从缓存去除,不单是发出后」）：输入变化差集
   // 比对,消失的 ⟦token⟧ 即从注册表去除（退格整删/圈删/清空全盖）;重命名(registry 迁移)的
   // 旧键同路清出,内容已随新键在册
   useEffect(() => {
@@ -202,7 +192,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const addImages = useCallback(async (files: File[]): Promise<void> => {
     const loaded = await loadImages(files);
     if (loaded.length === 0) return;
-    // 超限提示（2026-11-28 五轮移植主对话）：静默截断改提示行（warn 槽,发信即清）
+    // 超限提示（移植主对话）：静默截断改提示行（warn 槽,发信即清）
     if (images.length + loaded.length > MAX_IMAGES) {
       setError(t(`Up to ${MAX_IMAGES} images per message`, `每条消息最多 ${MAX_IMAGES} 张图片`));
     }
@@ -228,13 +218,13 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   }, []);
 
   const send = useCallback(async (): Promise<void> => {
-    // 发送期展开链（2026-11-28 五轮移植主对话全链尾环）：$/# 名称→id（expandRefNames）+
+    // 发送期展开链（移植主对话全链尾环）：$/# 名称→id（expandRefNames）+
     // ⟦片段⟧→正文/终端围栏（expandRefContents,注册表兜底）——圈选「添加到会话」的内容随
     // token 送达成员,不再以字面 ⟦文本片段N⟧ 占位符出站
     const expanded = expandRefContents(expandEntityRefs(expandRefNames(input, refEntries), entityLedgerRef.current), refLedgerRef.current);
     if ((expanded.trim() === '' && images.length === 0) || sending) return;
     const text = expanded;
-    // 命令令牌（2026-11-28 八轮「显示不去,@ 真正发出时才去」）：跳过行首 @提及 后的首个令牌,
+    // 命令令牌（「显示不去,@ 真正发出时才去」）：跳过行首 @提及 后的首个令牌,
     // 仅作客户端 UX 预检;真正剥 @ 与命令生效单点在服务端（prepareGroupSend fanoutText）
     const parts = text.trim().split(/\s+/);
     const mentionTokens = new Set([...ALL_MENTION_TOKENS, ...members.map((m) => `@${m.name}`)]);
@@ -285,7 +275,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
       setMentionAll(false);
       setImages([]);
       setReplyTo(null);
-      // 片段落地即删（2026-11-28 七轮移植主对话 refContentConsume 口径）：token 已随围栏进消息,
+      // 片段落地即删（移植主对话 refContentConsume 口径）：token 已随围栏进消息,
       // 注册表在途条目即清——再次框选重新从 文本片段1 起编,不再命中旧缓存
       for (const m of expanded.matchAll(/⟦[^⟧]{1,120}⟧/g)) refContentConsume(m[0]);
       atBottomRef.current = true;
@@ -312,7 +302,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     }
   }, [conn, groupId, nameDraft, onError]);
 
-  /** 群名显示层本地化（2026-11-28 七轮「重启后群聊名称回到英文」）：daemon 存档默认群名为
+  /** 群名显示层本地化（「重启后群聊名称回到英文」）：daemon 存档默认群名为
    *  英文 'Default group',isDefault 且未自定义改名时显示层直接本地化（侧栏同口径） */
   const groupName = detail === null
     ? t('Group', '群组')
@@ -322,7 +312,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   // token 原子性守卫簇（D114 批3 外提 use-group-token-guards:四闭包+IME 压平+守卫区间双源,逐字平迁）
   const { guardSpans, composingRef, compRange, onCompositionRange: setCompRangeGuarded, onBeforeInputGuard, onPasteGuard, onCompositionGuard, onCompositionEndGuard, onSelectGuard } = useGroupTokenGuards({ input, setInput, inputRef, memberNames: members.map((m) => m.name) });
   /** 三面板（@/「/」/$#）点选/键链/再估/外点收口函数面迁拆分件 use-group-input-palette（D114 批4）。
-   *  弹层外点自关（2026-11-28 三轮裁定 + 六轮收紧「+ 点击除了弹窗以外任何地方都关闭,包括权限
+   *  弹层外点自关（「+ 点击除了弹窗以外任何地方都关闭,包括权限
    *  和模型弹窗;# $ / @ 保持原样」）：③类弹层分域接管——
    *  · +/权限/模型:弹层本体外任何处一律关(输入框、其他 pill 也算"外"),pill 开关钮 mousedown
    *    放行给 click toggle(防先关后开竞态),点弹层本体不关;
@@ -354,14 +344,14 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [popsOpen]);
-  /** 输入框高亮层（2026-11-27 二轮 chip + 2026-11-28 三轮补全 + 五轮守卫适配）：群 @成员/
+  /** 输入框高亮层（chip+补全+守卫适配）：群 @成员/
    *  @全体成员 令牌按主对话 file 芯片同手法（原文 @ 透明保字宽,图标绝对定位落 @ 位）；其余段交
    *  主对话 renderMentionSpans(composer 形态)。五轮两处升级——①IME 组字段交叠的 chip 压平为
    *  普通段（textarea 恒透明,组字串由叠层绘制,芯片不再随组字消失）；②成员 chip 可点击跳成员
    *  会话（@全体成员 无跳转面,点击无害）。纯文本段不包 span（层与 textarea 同为逐字排版）。 */
   const renderGroupHighlight = useCallback((text: string): ReactNode => renderGroupHighlightOn(text, { members, compRange, refLedger: refLedgerRef.current, entityRefs: entityLedgerRef.current, onOpenMember: (jid, txt) => onOpenMember(jid, undefined, txt) }), [members, compRange, onOpenMember]);
   const messageById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
-  /** 刻度条目（2026-11-28 六轮补正「只要右侧群主气泡;亮色显示群主消息,暗色显示回复的第一条消息」）：
+  /** 刻度条目（「只要右侧群主气泡;亮色显示群主消息,暗色显示回复的第一条消息」）：
    *  刻度=仅群主消息（entryOf kind='user'）;紧随其后的第一条成员消息转 kind='assistant' 作回复
    *  预览（ChatRail 预览卡:亮行=pv-user 群主,暗行=pv-reply 回复首条）,后续成员消息不入刻度;
    *  DOM 锚 data-entry-key=m.id 同源,回复条锚=该成员气泡自身。 */
@@ -369,10 +359,10 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
 
   /** 刻度当前位模型反查（ChatRail activeKeyAt 入参=判定线内容坐标）：视口 y=rect.top+(line−scrollTop),
    *  二分最后一只「群主」气泡——成员气泡也在 DOM 但不入刻度序列,不过滤则反查恒断档。
-   *  2026-11-30 群聊卡顿轮:节点集与键集按 (railEntries, messages.length) 缓存——旧实现每滚动帧
+   *  卡顿根修:节点集与键集按 (railEntries, messages.length) 缓存——旧实现每滚动帧
    *  querySelectorAll 全量走 DOM + 逐节点 gBCR 二分(数百节点=每帧强制布局风暴) */
   const railNodesCacheRef = useRef<{ rail: unknown; count: number; first: number; last: number; keys: Set<string>; nodes: Element[] }>({ rail: null, count: -1, first: -1, last: -1, keys: new Set(), nodes: [] });
-  /** 反查上下文经 ref 取最新(2026-11-30 虚拟窗):ChatRail 的滚动 effect 不以 activeKeyAt 为依赖,
+  /** 反查上下文经 ref 取最新(虚拟窗):ChatRail 的滚动 effect 不以 activeKeyAt 为依赖,
    *  闭包会持旧回调——本回调恒等(读 ref),切片/模型变化经 ref 即时生效,缓存签名含挂载区间 */
   const railCtxRef = useRef({ railEntries, messages, range: rangeRef.current });
   railCtxRef.current = { railEntries, messages, range: rangeRef.current };
@@ -411,35 +401,9 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     const key = nodes[hit]?.getAttribute('data-entry-key') ?? '';
     return keys.has(key) ? key : null;
   }, [scrollRef]); // railCtxRef 取最新:回调恒等,ChatRail 旧闭包也读到最新模型
-  /** 群页 ask 卡：来源成员 + 与成员会话同一 pid（回答走 /ask/:pid/reply，两边同步） */
-  const askItems = useMemo<Array<{ pid: string; req: GuiAskReq; member: SunxGroupMemberRow }>>(
-    () => members.flatMap((member) => (member.asks ?? []).map((a) => ({ pid: a.pid, req: a.req, member }))),
-    [members],
-  );
-  const { setIdx: setAskIdx, cur: askCur } = useAskCursor(askItems.length); // D114 批1:游标+钳制单点(集合缩小回写自愈)
-  // ask 弹窗高度让位（2026-11-28 十轮）：挂载/内容变化即量高,滚区底部内距=基础+弹窗高
-  useEffect(() => {
-    const el = askDockRef.current;
-    if (el === null) {
-      setAskH(0);
-      return;
-    }
-    const apply = (): void => setAskH(Math.ceil(el.getBoundingClientRect().height) + 8);
-    apply();
-    const ro = new ResizeObserver(apply);
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  }, [askItems.length]);
-
-  const setAskPick = useCallback((pid: string, patch: Partial<AskPick>): void => {
-    setAskPicks((prev) => ({ ...prev, [pid]: { ...(prev[pid] ?? { labels: [], custom: '' }), ...patch } }));
-  }, []);
-  const dropAsk = useCallback((pid: string): void => {
-    setAskPicks((prev) => {
-      const next = { ...prev };
-      delete next[pid];
-      return next;
-    });
+  /** 群页 ask 交互面（D73 主动清偿批迁 use-group-ask-dock）：来源收集/游标/量高/选项草稿/回执路由；
+   *  撤卡回写 detail 成员快照的摘除回调留宿主（detail 态在本页） */
+  const onAskGone = useCallback((pid: string): void => {
     setDetail((prev) => prev === null ? prev : {
       ...prev,
       members: prev.members.map((m) => (m.asks?.some((a) => a.pid === pid) === true
@@ -447,24 +411,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         : m)),
     });
   }, []);
-  const answerAsk = useCallback(async (pid: string, answer: AskAnswer): Promise<void> => {
-    try {
-      await conn.replyAsk(pid, answer);
-      dropAsk(pid);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      // 404（词边界，防消息正文撞号）=已在成员会话里回答/已过期：撤卡即可；其余真错误保留卡并提示。
-      // 与主会话 dock「任意失败移卡」口径有意分立——群页卡以成员快照轮询对账兜底，可重试错误不丢卡
-      if (/404/.test(msg)) dropAsk(pid);
-      else onError(msg);
-    }
-  }, [conn, dropAsk, onError]);
-  const submitAsk = useCallback((item: { pid: string }): void => {
-    const pick = askPicks[item.pid] ?? { labels: [], custom: '' };
-    const custom = pick.custom.trim();
-    if (custom !== '') { void answerAsk(item.pid, { type: 'custom', text: custom }); return; }
-    if (pick.labels.length > 0) void answerAsk(item.pid, { type: 'selected', labels: pick.labels });
-  }, [answerAsk, askPicks]);
+  const { askItems, askCur, setAskIdx, askH, askDockRef, askPicks, setAskPick, answerAsk, submitAsk } = useGroupAskDock({ conn, members, onError, onAskGone });
+
 
   /** 刻度点击桥:ChatRail 找不到 DOM 锚(未挂载)时经 onReveal 展开——按消息序号走跳转桥 */
   const railReveal = useCallback((key: string): boolean => {
@@ -505,10 +453,10 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           onScroll={() => { onScroll(); scheduleViewport(); }}
           style={askH > 0 ? { paddingBottom: `calc(var(--thread-gutter) + 176px + ${askH}px)` } : undefined}
         >
-          {/* 刻度导航条（2026-11-28 六轮「对齐普通会话的样式和逻辑」）：主对话 ChatRail 同件——
+          {/* 刻度导航条（「对齐普通会话的样式和逻辑」）：主对话 ChatRail 同件——
               群主消息与成员回复各一枚刻度,hover 预览首行内容;跳转直落 DOM 锚不走 revealSeq=无高亮 */}
           <ChatRail entries={railEntries} chatScrollRef={scrollRef} activeKeyAt={railActiveKeyAt} onReveal={railReveal} />
-          {/* 初次装载（2026-12-02 用户裁定「进入群聊加载统一成会话冷开面」）：与普通会话冷开
+          {/* 初次装载（「进入群聊加载统一成会话冷开面」）：与普通会话冷开
               同款 spinner+文案（调大号），仅首屏空消息时覆盖；翻页加载不占用此面 */}
           {loading && messages.length === 0 && (
             <div className="chat-empty">
@@ -548,11 +496,11 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           )}
         </div>
 
-        {/* 群聊输入区 = 会话 chat-dock 同款（2026-11-27 用户裁定「输入框样式和动态宽度」):
+        {/* 群聊输入区 = 会话 chat-dock 同款（「输入框样式和动态宽度」):
             卡面/浮层/脚底 pills/发送钮全走会话件，宽度随主列与查询侧栏动态收放。 */}
         <div className="chat-dock sx-group-dock">
           <div className="chat-dock-fade" aria-hidden="true" />
-          {/* 回到底部钮（2026-11-28 三轮裁定）：发送钮正上方、输入框上侧，非贴底即显（主对话同件） */}
+          {/* 回到底部钮：发送钮正上方、输入框上侧，非贴底即显（主对话同件） */}
           {!atBottom && (
             <button
               type="button"
@@ -628,7 +576,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                 )}
                 {error !== '' && <div className="sx-img-hint warn" role="alert">{error}</div>}
                 {hint !== '' && <div className="sx-img-hint" role="status">{hint}</div>}
-                {/* @ 用法说明改由占位常驻（2026-11-28 四轮裁定「占位常驻为 使用 @ 选择成员…」）,
+                {/* @ 用法说明改由占位常驻（「占位常驻为 使用 @ 选择成员…」）,
                     卡内提示行退役 */}
               </>
             }
@@ -699,10 +647,10 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                 )}
                 {mentionOpen && (
                   <div className="proj-pop sx-group-palette" role="menu">
-                    {/* 成员活滤由输入框 @ 令牌派生(2026-11-28 三轮裁定「去掉筛选成员行,有下侧
+                    {/* 成员活滤由输入框 @ 令牌派生(「去掉筛选成员行,有下侧
                         通过 @ 后自动筛选」) */}
                     <div className="proj-rows-scroll">
-                      {/* 键盘游标（2026-11-28 六轮「@ 支持上下选择」）：0=全体成员行,1..n=成员;
+                      {/* 键盘游标（「@ 支持上下选择」）：0=全体成员行,1..n=成员;
                           活行高亮+hover 同步+nearest 滚动跟随 */}
                       <button
                         ref={mentionActive === 0 ? mentionActiveRef : undefined}
@@ -734,7 +682,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                     {mentionCandidates.length === 0 && <div className="proj-empty">{t('No members', '暂无成员')}</div>}
                   </div>
                 )}
-                {/* $/# 引用面板（2026-11-28 三轮裁定「# $ 也要提示和 chip」）：主对话 RefPalette
+                {/* $/# 引用面板（「# $ 也要提示和 chip」）：主对话 RefPalette
                     同件——$ 成员/# 团队,选中插名称 token,输入框 chip 高亮+发送期还原 id */}
                 {refPal !== null && refItems !== null && (
                   <RefPalette
@@ -747,7 +695,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                     onPick={pickRef}
                   />
                 )}
-                {/* 「/」面板（2026-11-27 二轮裁定）：主对话 CommandPalette 同件——命令/技能
+                {/* 「/」面板：主对话 CommandPalette 同件——命令/技能
                     分组+双语说明+↑↓/Tab 键链；群控制命令并入、/plan 排除；外点收口闸 slashHidden */}
                 {slashItems !== null && !slashHidden && (
                   <CommandPalette items={slashItems} active={slashActive} onHover={setCmdActive} onPick={pickSlash} />
@@ -759,7 +707,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         </div>
       </div>
 
-      {/* Sunx 面板（2026-11-27 用户裁定）：右侧栏复用 SUNX 总览页（D114 批5 拆分件,
+      {/* Sunx 面板：右侧栏复用 SUNX 总览页（D114 批5 拆分件,
           宽度态/拖宽件随件走）；与查询侧栏互斥由顶栏钮与本页 effect 编排。 */}
       {sunxPanelOpen && (
         <GroupSunxPanel
@@ -800,13 +748,13 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         lightbox={lightbox}
         setLightbox={setLightbox}
       />
-      {/* 群气泡圈选操作条（2026-11-28 三轮裁定「气泡中也要支持选中文本后显示 添加到会话+复制」）：
+      {/* 群气泡圈选操作条（「气泡中也要支持选中文本后显示 添加到会话+复制」）：
           主对话 SelActionsOverlay 同件——选区非空浮出,token 铸 ⟦文本片段⟧ 落群 composer 折芯片 */}
       <SelActionsOverlay
         containerRef={scrollRef}
         insertLabel={t('Add to chat', '添加到会话')}
         onInsert={(token, content) => {
-          // 片段入群 composer（2026-11-28 十一轮沿普通会话链路）：token→私有账本,全局注册表
+          // 片段入群 composer（沿普通会话链路）：token→私有账本,全局注册表
           // 落地即清（内容只存本面账本,跨面同键不再串内容）,再追加进输入
           if (content !== undefined && content !== '') {
             refLedgerRef.current.set(token, content);

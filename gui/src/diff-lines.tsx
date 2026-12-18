@@ -25,7 +25,7 @@ const CONTEXT = 4;
 /** LCS DP 单元上限:超过则回退整块 del+add(旧算法)——千行级文件 DP 也在毫秒程,防御性闸 */
 const LCS_CELL_CAP = 4_000_000;
 
-/** 改动组下移对齐(2026-11-11 用户报障「+10 −1 与渲染不一致」根修,git xdl_change_compact 简化款):
+/** 改动组下移对齐(「+10 −1 与渲染不一致」根修,git xdl_change_compact 简化款):
  *  LCS 在重复行场景(如成片的 `x = null;` 清理行)会把新增行配到别处旧行——渲染 ± 少于 numstat。
  *  后处理:每个连续改动组,若组后首行 same 与组内该侧首行同文,则交换(组整体下移一行),循环至
  *  不动——改动 hunk 归位到真实发生处,渲染 ± 与 git numstat 对齐 */
@@ -68,7 +68,7 @@ function compactShift(rows: DiffRow[]): DiffRow[] {
 }
 
 export function diffRows(oldText: string, newText: string): { rows: DiffRow[]; truncated: boolean } {
-  // 行尾 \r 剥离(2026-11-12 用户裁定「+2 -0 显示 +3 -1」渲染侧同源根因):edit 重写文件 CRLF→LF
+  // 行尾 \r 剥离(「+2 -0 显示 +3 -1」渲染侧同源根因):edit 重写文件 CRLF→LF
   // 归一,未动行成幻影删+加对——与 git autocrlf/统计面(splitLines)同口径
   const a = oldText.replace(/\r\n?/g, '\n').split('\n');
   const b = newText.replace(/\r\n?/g, '\n').split('\n');
@@ -188,7 +188,7 @@ export function DiffLines({
   collapsible?: boolean;
   /** G14.120 flat(changes 侧栏):透明平铺无内滚;inline(工具行) maxHeight 封顶内滚——行结构两版同构 */
   variant?: 'inline' | 'flat';
-  /** 每刀截断面(2026-11-11 用户裁定「只展示变化前后4行正文,不可展开,直接截断省略」):工具行/
+  /** 每刀截断面(「只展示变化前后4行正文,不可展开,直接截断省略」):工具行/
    *  单文件 diff 页签消费——只渲染改动 hunk ±CONTEXT 行,其余段以不可点省略条收尾;完整原文仍在
    *  冻结快照 blob 里(撤销读快照不受展示截断影响),与审查页(可展开折叠)分开 */
   hunksOnly?: boolean;
@@ -198,16 +198,16 @@ export function DiffLines({
     if (!collapsible && !hunksOnly) return null;
     const all = hunkSegments(rows);
     if (!hunksOnly) return all;
-    // 截断面去尾部省略(2026-11-11 用户裁定「去掉最后的 792 省略和三个点」):尾部 fold 段整段
+    // 截断面去尾部省略(「去掉最后的 792 省略和三个点」):尾部 fold 段整段
     // 不渲染——尾部上下文行照显,只有尾部 fold 条与末尾 … 截断点退场(审查页可展开折叠条不受影响)
     const last = all[all.length - 1];
     return last !== undefined && last.kind === 'folded' ? all.slice(0, -1) : all;
   }, [rows, collapsible, hunksOnly]);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const flat = variant === 'flat';
-  // 行渲染单点(2026-11-10 用户裁定「审查 diff 与工具行统一叠加单列序号」):flat/inline 同构——色条+单序号
+  // 行渲染单点(「审查 diff 与工具行统一叠加单列序号」):flat/inline 同构——色条+单序号
   // (删除行显旧号、其余显新号),差异只剩 flat 无内滚透明平铺
-  // 行号槽宽随最大位数(2026-11-14 用户实测「行号超两位数无法正常显示」:固定 30px 槽在
+  // 行号槽宽随最大位数(「行号超两位数无法正常显示」:固定 30px 槽在
   // 界面放缩/三位数下两位数字竖排换行)——digits+1ch 随内容自适应,槽内 nowrap 兜底
   const lnDigits = rows.reduce((m, r) => Math.max(m, String(r.kind === 'del' ? r.numOld ?? 0 : r.numNew ?? 0).length), 1);
   const lnStyle = { width: `${lnDigits + 1}ch` } as React.CSSProperties;

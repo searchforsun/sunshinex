@@ -20,17 +20,19 @@ import {
   pushInterruptedNotice,
 } from './approval';
 import { confirmPlanOn, planAwaitDecisionOn } from './commands-plan';
-import { PLAN_MODE_NOTE } from '../harness/plan-flow';
+import { planModeNote } from '../harness/plan-flow';
+import { resolvePromptSlot } from '../harness/prompts/registry';
 import { skillMenuEntriesOn } from './commands-skills';
 import { setToolDisplayMeta } from './tool-verbs';
 import { describeIncomplete } from './stop-reason';
 import { ContextManager, compactSessionChain, sessionContextBreakdown } from '../harness/context';
 import { resolveRunWindow } from '../config/termination-config';
-import { sunshineInitGoal } from '../harness/sunshine-init';
+import { agentsInitGoal } from '../harness/agents-init';
 import * as fs from 'fs';
 import * as path from 'path';
 import { SessionJournal, newSessionId, markSessionArchived, purgeSession, purgeSideJournals, readSessionMeta, writeSessionMeta } from '../session/journal';
 import { SessionKernel, type SteerItem } from '../session/kernel';
+import { FrontSteerGate } from '../session/front-steer';
 import { type KernelEntry, type WakeRef } from '../session/entry';
 import { WakeController, WAKE_GOAL, toWakeRefs } from '../session/wake';
 import type { WakeTaskInput } from '../session/wake';
@@ -76,9 +78,6 @@ import { formatTaskStatsLine, slashHelp, shouldPumpOnIdleBeat } from './chat-mod
 import type { ChatItem, ChatRole, LiveBlock, TodoItem, TuiState } from './chat-model';
 import type { SessionOpts } from './chat-model';
 
-// boardEventFrom 迁出(G3 Task 2):翻译单点已抽纯模块 taskboard/translate.ts(gui 投影实时化消费 +
-// 防浏览器 bundle 拉入 TUI 模块图);此处转发导出保持既有导入面零改(daemon/mirror.test 等既有消费方不迁)
-export { boardEventFrom } from '../taskboard/translate';
 
 /** 会话控制器：事件进 → 状态变更（渲染层订阅）；斜杠命令解析、FIFO 排队、审批挂起/回填；纯逻辑可独立单测 */
 export class SessionController {
@@ -120,6 +119,10 @@ export class SessionController {
    *  换新走 kernelSeedForRestore(/new 清空/resume 装载)。P8 起 onKernelEvent 双消费:
    *  持久化落档 + 视图归档(段闭合事件驱动静态区转录条,chat-projection applyKernelEventOn 单点) */
   private kernel: SessionKernel = new SessionKernel({ onKernelEvent: (ev) => applyKernelEventOn(this, ev) });
+
+  /** 插入发送让路面（front 置首转后台）：pending 现读内核队列（换内核不悬空），
+   *  仅队列面板 F 置首触发 request（普通入队不触发） */
+  private readonly promoteGate = new FrontSteerGate(() => this.kernel.steerPendingItems().some((x) => x.front));
 
   /** error 旁路的思考折叠登记位(G14.51 配套):内核遇 error 故意不封开启段(done 必发,收口让位),
    *  渲染面按旧行为就地折叠(chat-projection foldOpenThinkingOn)并登记条目 seq——随后 done 的 seg-close(thinking)
@@ -171,7 +174,9 @@ export class SessionController {
   }
 
   queueMoveToFront(seq: number): boolean {
-    return this.kernel.steerMoveToFront(seq);
+    const ok = this.kernel.steerMoveToFront(seq);
+    if (ok) this.promoteGate.request();
+    return ok;
   }
 
   queueRemoveAt(seq: number): boolean {
@@ -345,6 +350,7 @@ export class SessionController {
       plan: {
         awaitDecision: (name, doc) => planAwaitDecisionOn(this, name, doc),
       },
+      promote: this.promoteGate,
     });
     // 进程级呈现表兜底接线（D80② 自 session/runtime 拔边归此）：显式注入消费面为主
     // （toolCallLine/applyTaskState 第三四参传 this.runtime.toolDisplay），单例只兜未显式传参的残留面
@@ -465,7 +471,7 @@ export class SessionController {
       this.kernel.submit(text, imgs);
       this.md.clear();
       this.runtime.harness.security.enterModeOverride('read-only');
-      this.runtime.harness.context.appendChain([{ action: 'note', observation: PLAN_MODE_NOTE }]);
+      this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.runtime.harness.configRoot).body) }]);
       pushUnknownRefHint(this, text); // agents-teams P1 Task 5：派发前只读提示（原文照发，见 commands-teams）
       void this.runTaskFlow(text, undefined, imgs); // fire-and-forget:submit 半径到卡
       return;
@@ -910,7 +916,7 @@ export class SessionController {
       if (this.planArmed) {
         // armed 队列行=计划模式任务轮:override+note,普通会话作用域 run(exit_plan 弹卡阻塞)
         this.runtime.harness.security.enterModeOverride('read-only');
-        this.runtime.harness.context.appendChain([{ action: 'note', observation: PLAN_MODE_NOTE }]);
+        this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.runtime.harness.configRoot).body) }]);
         await this.runTaskFlow(it.text, undefined, imgs);
         if (this.runtime.harness.security.overrideActive) this.runtime.harness.security.exitModeOverride();
       } else {
@@ -985,25 +991,26 @@ export class SessionController {
       return;
     }
     if (cmd === '/init') {
-      // Claude Code /init 同款模型驱动：发起真实分析任务，模型自行 read/ls/grep 感知代码库并 write 生成/完善 SUNSHINE.md；
-      // 写盘经安全链（manual 模式经 asker 审批），装载走 ContextLoader 每轮 assemble 从磁盘读取，写盘即对后续轮次生效
+      // Claude Code /init 同款模型驱动：发起真实分析任务，模型自行 read/ls/grep 感知代码库并 write 生成/完善 AGENTS.md；
+      // 写盘经安全链（manual 模式经 asker 审批）；AGENTS.md 属会话开始冻结快照，assemble 不逐轮读盘——
+      // 写盘后由下方 reloadContext() 刷新快照对新内容生效（中途其余改盘保持冻结，见任务收束块注释）
       if (this.state.status !== 'idle') {
         this.pushNotice(t('A task is running; /init unavailable now', '当前有任务进行中，暂不能执行 /init'), 'warn');
         return;
       }
-      const p = path.join(this.root, 'SUNSHINE.md');
+      const p = path.join(this.root, 'AGENTS.md');
       const existed = fs.existsSync(p);
       // 提示词属内部实现不上屏，仅一行启动提示；分析过程经工具实时流可见；fork 隔离——verbose 提示词不进会话链
-      this.pushNotice(existed ? t('/init: analyzing project, updating SUNSHINE.md…', '/init：分析项目，完善 SUNSHINE.md…') : t('/init: analyzing project, generating SUNSHINE.md…', '/init：分析项目，生成 SUNSHINE.md…'));
-      await this.runTaskFlow(t('/init: analyze project and write SUNSHINE.md', '/init：分析项目并写入 SUNSHINE.md'), { forkInstruction: sunshineInitGoal(this.root, existed) });
+      this.pushNotice(existed ? t('/init: analyzing project, updating AGENTS.md…', '/init：分析项目，完善 AGENTS.md…') : t('/init: analyzing project, generating AGENTS.md…', '/init：分析项目，生成 AGENTS.md…'));
+      await this.runTaskFlow(t('/init: analyze project and write AGENTS.md', '/init：分析项目并写入 AGENTS.md'), { forkInstruction: agentsInitGoal(this.root, existed, resolvePromptSlot('init-guide', this.root).body) });
       // 回执只按落盘事实（模型经安全链 write；任务中断时不虚报成功）
       const written = fs.existsSync(p);
       if (written) {
         // G 项刷新点：/init 是显式写盘者——重载快照使新内容立即可见（其余中途改盘仍冻结）
         this.runtime.harness.context.reloadContext();
-        this.pushNotice(existed ? t('SUNSHINE.md written (updated); reloaded into session context', '已写入 SUNSHINE.md（完善）：已重载入会话上下文') : t('SUNSHINE.md written (created); loaded into session context', '已写入 SUNSHINE.md（新建）：已载入会话上下文'));
+        this.pushNotice(existed ? t('AGENTS.md written (updated); reloaded into session context', '已写入 AGENTS.md（完善）：已重载入会话上下文') : t('AGENTS.md written (created); loaded into session context', '已写入 AGENTS.md（新建）：已载入会话上下文'));
       } else {
-        this.pushNotice(t('SUNSHINE.md not written: task incomplete, rerun /init', 'SUNSHINE.md 未生成：任务未完成，可重新执行 /init'), 'warn');
+        this.pushNotice(t('AGENTS.md not written: task incomplete, rerun /init', 'AGENTS.md 未生成：任务未完成，可重新执行 /init'), 'warn');
       }
       return;
     }
@@ -1238,7 +1245,7 @@ export class SessionController {
         return;
       }
       this.runtime.harness.security.enterModeOverride('read-only');
-      this.runtime.harness.context.appendChain([{ action: 'note', observation: PLAN_MODE_NOTE }]);
+      this.runtime.harness.context.appendChain([{ action: 'note', observation: planModeNote(resolvePromptSlot('plan-doc', this.runtime.harness.configRoot).body) }]);
       void this.runTaskFlow(arg); // fire-and-forget:submit 半径到卡
       return;
     }

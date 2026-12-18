@@ -14,12 +14,12 @@ import { applyShortcutOverridesRemote } from './shortcuts/store';
 import { swrSet } from './swr-cache';
 
 /**
- * 外观偏好同步 hook(2026-10-27 技术债轮 D53 批E 自 App.tsx 外提,行为零变化):
+ * 外观偏好同步 hook(技术债 D53 批E 自 App.tsx 外提,行为零变化):
  * 连接装配后两件一次性同步——①GUI chrome 双语语言源(daemon settings language 键,t 为
- * 模块级非响应式,tick 驱动宿主重渲染使静止页面即时翻语言);②公共持久化偏好上收(2026-10-24
- * 用户裁定「能放到公共持久化的务必放」:连接就绪即拉 /app/gui-state 公共档覆盖本地
+ * 模块级非响应式,tick 驱动宿主重渲染使静止页面即时翻语言);②公共持久化偏好上收(
+ * 「能放到公共持久化的务必放」:连接就绪即拉 /app/gui-state 公共档覆盖本地
  * ui-zoom/theme/font-preset,此后变更经 notifyUiPref 去抖双写)。
- * @param authTick 鉴权重拉计数(2026-12-01 手机端设置不生效根修):手机档 ?tk= 进入时本 hook
+ * @param authTick 鉴权重拉计数(手机端设置不生效根修):手机档 ?tk= 进入时本 hook
  * 的挂载首拉抢在 exchange cookie 落定前 401 且无人重试——语言/主题钉死缺省。宿主在 exchange
  * 成功与门内同步步各 +1 计数,两 effect 以此入 deps 整组重拉(本机直连恒 0 零变化;initUiPrefSync
  * 幂等可重入——重复 init 只是重拉覆盖,无监听堆积)。
@@ -41,7 +41,7 @@ export function useAppearanceSync(connInstance: Connection | null, authTick = 0)
     );
   }, [connInstance, authTick]);
 
-  /** 公共持久化偏好上收(2026-10-24 用户裁定「能放到公共持久化的务必放」):连接就绪即拉
+  /** 公共持久化偏好上收(「能放到公共持久化的务必放」):连接就绪即拉
    *  /app/gui-state 公共档覆盖本地(ui-zoom/theme),此后变更经 notifyUiPref 去抖双写。
    *  布尔族段自工厂注册表展开(D84:新增布尔偏好宿主零新增) */
   useEffect(() => {
@@ -61,7 +61,7 @@ export function useAppearanceSync(connInstance: Connection | null, authTick = 0)
         if (v === 'code' || v === 'office') applyUiMode(v);
       },
       developerMode: (v) => applyDeveloperMode(v === '1'),
-      shortcuts: applyShortcutOverridesRemote, // 2026-11-25 快捷键注册表轮:公共档权威整表回灌
+      shortcuts: applyShortcutOverridesRemote, // 快捷键注册表:公共档权威整表回灌
       ...booleanPrefAppliers(),
     });
   }, [connInstance, authTick]);

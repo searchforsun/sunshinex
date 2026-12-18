@@ -22,8 +22,8 @@ class FakeVoiceRec {
 const CONN = {
   setSessionModel: vi.fn().mockResolvedValue(undefined),
   setSessionEffort: vi.fn().mockResolvedValue(undefined),
-  // 语音总开关开(开关轮):CONN 桩补 settings——voiceInput=on 且无持密钥条目(桌面路径闭)
-  settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], providers: { choices: [], apiKeyPresent: {} } })),
+  // 语音总开关开(开关轮):CONN 桩补 settings——voiceInput=on + voiceModels 有生效条目(门禁)且无持密钥条目(桌面路径闭)
+  settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: 'glm', activeStream: null }, providers: { choices: [], apiKeyPresent: {} } })),
 } as unknown as Connection;
 
 beforeEach(() => {
@@ -46,7 +46,7 @@ function mountModelPill(current: string | undefined): void {
       modelInfo={{
         current,
         choices: [
-          { id: 'provider-a/glm-5.3-flash', model: 'glm-5.3-flash', baseUrl: 'https://a/v1' },
+          { id: 'provider-a/glm-5.3-flash', model: 'glm-5.3-flash', displayName: 'GLM-5.3-FLASH', baseUrl: 'https://a/v1' },
           { id: 'provider-b/model-x', model: 'model-x', baseUrl: 'https://b/v1' },
         ],
       }}
@@ -64,17 +64,18 @@ function mountModelPill(current: string | undefined): void {
 }
 
 describe('ComposerPillsRight(模型 pill 菜单 current 判定,L-1 锚)', () => {
-  it('current=裸模型名而 choice id 带 provider 前缀:仍按显示名命中 current 类(旧严格相等恒 false)', () => {
+  it('current=裸模型名而 choice id 带 provider 前缀:仍按 model 命中 current;pill 显示配置显示名', () => {
     mountModelPill('glm-5.3-flash');
-    const hit = screen.getByRole('menuitem', { name: 'glm-5.3-flash' });
+    const hit = screen.getByRole('menuitem', { name: /GLM-5\.3-FLASH/ });
     const miss = screen.getByRole('menuitem', { name: 'model-x' });
     expect(hit.className).toContain('current');
     expect(miss.className).not.toContain('current');
+    expect(document.querySelector('.model-pill .pill-label')?.textContent).toBe('GLM-5.3-FLASH');
   });
 
   it('current=完整带前缀 id(与 choice id 全等):同款命中,不禁用(2026-10-24 裁定:disabled 灰盖强调色,重选同模型无副作用)', () => {
     mountModelPill('provider-a/glm-5.3-flash');
-    const hit = screen.getByRole('menuitem', { name: 'glm-5.3-flash' });
+    const hit = screen.getByRole('menuitem', { name: /GLM-5\.3-FLASH/ });
     expect(hit.className).toContain('current');
     expect(hit.hasAttribute('disabled')).toBe(false);
     expect(screen.getByRole('menuitem', { name: 'model-x' }).className).not.toContain('current');
@@ -120,7 +121,7 @@ function mountRight(opts: { running?: boolean; input?: string; hasImages?: boole
 }
 
 describe('ComposerPillsRight 语音输入状态矩阵(2026-12-05 三轮+开关轮:solo 白底/从属位无底/总开关默认关)', () => {
-  it('接线+闲+空草稿:solo 白底声纹麦独占发送槽位,发送/停止都不在', async () => {
+  it('接线+闲+空草稿:solo 白底麦克风独占发送槽位,发送/停止都不在', async () => {
     mountRight({});
     const mic = await screen.findByRole('button', { name: 'voice input' }); // 等可用性惰检落地
     expect(mic.className).toContain('solo'); // 独占发送槽位=白底(同 .send 形,三轮裁定①)
@@ -129,21 +130,21 @@ describe('ComposerPillsRight 语音输入状态矩阵(2026-12-05 三轮+开关�
     expect(screen.queryByRole('button', { name: 'stop' })).toBeNull();
   });
 
-  it('接线+闲+纯图附件(正文空):声纹麦+发送并存,声纹麦转从属位无底(三轮裁定②)', async () => {
+  it('接线+闲+纯图附件(正文空):麦克风+发送并存,麦克风转从属位无底(三轮裁定②)', async () => {
     mountRight({ hasImages: true });
     const mic = await screen.findByRole('button', { name: 'voice input' });
     expect(mic.className).not.toContain('solo');
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 
-  it('接线+闲+有草稿:无底声纹麦在发送左侧(写到一半随时续说,二轮裁定)', async () => {
+  it('接线+闲+有草稿:无底麦克风在发送左侧(写到一半随时续说,二轮裁定)', async () => {
     mountRight({ input: '要发的正文' });
     const mic = await screen.findByRole('button', { name: 'voice input' });
     expect(mic.className).not.toContain('solo');
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 
-  it('接线+运行中+空草稿:无底声纹麦在停止钮左侧(G14.89 停止口径不变)', async () => {
+  it('接线+运行中+空草稿:无底麦克风在停止钮左侧(G14.89 停止口径不变)', async () => {
     mountRight({ running: true });
     const mic = await screen.findByRole('button', { name: 'voice input' });
     expect(mic.className).not.toContain('solo');
@@ -151,7 +152,7 @@ describe('ComposerPillsRight 语音输入状态矩阵(2026-12-05 三轮+开关�
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
   });
 
-  it('接线+运行中+有草稿:无底声纹麦在入队发送左侧(G14.89 运行中有内容=发送口径不变)', async () => {
+  it('接线+运行中+有草稿:无底麦克风在入队发送左侧(G14.89 运行中有内容=发送口径不变)', async () => {
     mountRight({ running: true, input: '运行中补话' });
     expect(await screen.findByRole('button', { name: 'voice input' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();

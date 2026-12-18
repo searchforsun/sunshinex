@@ -46,11 +46,11 @@ flowchart TB
 - [x] 项目初始化与工程化规范（pnpm 钉版、tsc strict、CI 矩阵 ubuntu+windows × Node 22/24——macOS POSIX 同源按性价比省略，口径见 docs/PLATFORM.md）
 - [x] 统一上下文管理（单一基座 + fork 会话链模型，快照冻结 + 压缩 + 尾追；设计规格 2026-09-14-context-fork-design）
 - [x] 统一工具框架与内置工具集（read/write/grep/glob/exec/webfetch/websearch/kb_search/skill/memory_write/ask_question，参数 JSON Schema 声明化）
-- [x] 项目深度感知引擎：目录扫描、依赖解析、SUNSHINE.md 配置、Git 读取
+- [x] 项目深度感知引擎：目录扫描、依赖解析、AGENTS.md 配置、Git 读取
 - [x] 记忆双轨体系：程序性（learned 技能沉淀）+ 陈述性（auto memory，MEMORY.md 索引 + 记录文件 + log.jsonl 变更历史——OKF 四件套齐备）
 - [x] 分级沙箱与权限管控（ProcessSandbox 单点、权限三态、SafetyChain、路径判界 isWithin 单点）
 - [x] 模型适配层与三档算力路由（tier 为用户级会话参数，请求级字段不进提示词）
-- [x] 全局配置 settings.json 两级装载 + 全局约定层 ~/.sunshinex/SUNSHINE.md
+- [x] 全局配置 settings.json 两级装载 + 全局约定层 ~/.sunshinex/AGENTS.md
 
 **交付物**：可运行 Harness 底座、项目感知能力、安全沙箱、统一工具面、双轨记忆。
 **验收**：`pnpm build` + `pnpm selfcheck` 通过，四大能力可实例化。
@@ -132,10 +132,10 @@ flowchart TB
 - [x] 全量测试体系（node:test 全量 1800+ 用例，tsc strict 零报错 + pnpm selfcheck 双门禁，CI 双平台矩阵）
 - [x] 长任务基准集（目标形态可靠性口径）：固定任务库量化完成率与人工干预次数，可自动判定走脚本化、需人工判定走观察台账，不入提交门禁（防端点抖动污染 CI）——2026-10-24 落地：5 固定任务库（src/eval/tasks.ts,脚本验盘权威）+ scripts/eval-run.mjs 手动门 + 干预双计数（guard ask 决策/ask_question 调用）；glm-5.3-flash 首轮真跑 5/5（约 29.4 万 tokens）；2026-10-24 后续扩至 6 固定任务（+T6 长循环多步创建，O4 recitation 实验载体）
 - [x] 缓存命中率观测（探针 probe-usage-frames / probe-context-usage + 状态栏 cache/ctx 会话累计面，实测 41.1%→97.9%）
-- [ ] 响应速度与内存占用优化（未立项无量化目标；随真实使用反馈定形态，倾向随 D73 大文件外迁一并评估）
+- [ ] 响应速度与内存占用优化（未立项无量化目标；随真实使用反馈定形态——D73 大文件外迁 gui 面已于 2026-12-14 收敛（五件出线）,本项独立待反馈立项）
 - [x] 发版链：`node scripts/release.mjs` 一条命令——全量门禁 → TUI tgz + GUI NSIS 安装包 + 静默装冒烟（v0.8.0 实跑验证；CI 打包矩阵当前仅 Windows）
 - [ ] GUI 桌面端 macOS/Linux 安装包（docs/PLATFORM.md 登记「待验证」，随用户面扩平台再立项）
-- [x] 使用手册拆分：MANUAL.md（CLI + TUI）+ MANUAL-GUI.md（GUI 桌面端/浏览器），开发文档以 CLAUDE.md / docs/ 承载
+- [x] 使用手册拆分：MANUAL.md（CLI + TUI）+ MANUAL-GUI.md（GUI 桌面端/浏览器），开发文档以 AGENTS.md / docs/ 承载
 
 **交付物**：v1.0 正式版本、完整文档、安装包。
 **验收**：全量测试通过，Windows 安装包可静默安装运行（macOS/Linux 桌面包待验证，见 docs/PLATFORM.md）。
@@ -161,10 +161,15 @@ flowchart TB
 - [x] 多 Agent 编排深化（任务板五态 / 审批门 / 裁决 / 长驻 teammate / 外部 CLI 执行体 / 定向消息收件箱 / kill -9 崩溃恢复）
 - [x] 上下文 checksum 压缩 + TUI 消息排队
 - [x] 手机远程访问（daemon ExposeManager + cloudflared 快速隧道 + 长期 token 单消费槽 + 手机连接门；GUI 手机扫码接入、飞书扫码快建通道——规格 docs/superpowers/specs/2026-11-29-remote-expose-design.md）
+- [x] 动态提示词槽位（七槽三级 timing + 两级文件遮蔽 + daemon 四端点 + GUI PromptsPane + AGENTS.md 硬切 + configRoot 前置的底座解耦——规格 docs/superpowers/specs/2026-12-14-dynamic-prompt-slots-design.md，批一/批二 2026-12-15 定谳）
+- [x] 提示词槽位批三：第六内置种子 `sunshinex:reflect` + Sunx 反向采访建席模板 + Judge 客观证据接缝（2026-12-16 落库）
+- [x] B-P2：`skills install` 集合模式（install/remove/list，2026-12-16 落库）
+- [x] 批后文档登记：提示词策略节与 AGENTS.md §10 七槽三态 timing 已对齐（2026-12-17 技术债轮）
+- [ ] 远程工作区配置面：configRoot 接缝 + 远端镜像 write-through（spec docs/superpowers/specs/2026-12-15-remote-config-plane-design.md；R1 端点+镜像管理器已落，会话装配 configRoot 接线与 R2 全端点读写面待续——登记 D135）
 
 基线快照（2026-11-29，v0.8.0 发版日）：tsc strict 零报错、主仓全量 1619 例 0 败（另 2 例 win32 符号链接语义平台跳过）+ selfcheck OK、gui 全量 1214 例全绿（含真 daemon e2e）、壳单测 + shell:smoke 双冒烟绿。实施记录见各 plan 执行回写与 reports/。
 
-下一步：扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）→ 债项跟进（D110 channels 扫描域裁定,余项见 docs/TECH-DEBT-LOG.md 台账）。长任务基准集已于 2026-10-24 落地（6 固定任务），移出待办。
+下一步：扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）。技术债台账 D110–D134 已全数关账（D110 channels 扫描域裁定 2026-12-13 落地,D126 serve 大文件七批/D127 轮询定版/D128 tag 链收口同批闭;D129–D134 架构违规专项 2026-12-14 全清）;在册 D73 大文件回弹伞项留观口径=触线再动刀，D135 远程配置面装配/端点接续（详见 docs/TECH-DEBT-LOG.md）。长任务基准集已于 2026-10-24 落地（6 固定任务），移出待办。
 
 ## 6. 验证策略
 
@@ -179,4 +184,4 @@ flowchart TB
 
 ## 7. 目录结构
 
-实装为 src/ 扁平分层（既定形态）：`src/harness`（perception/reactor/tools/mcp/subagent/worktree/tasks/prompts/knowledge/security/context/memory/skills）、`src/loop`、`src/graph`、`src/model`、`src/taskboard`、`src/delegation`、`src/serve`、`src/catalog`、`src/storage`、`src/config`、`src/session`、`src/eval`、`src/runtime.ts`、`src/tui`、`src/cli`；GUI 双件为根级 pnpm 工作区包 `gui/`（React 前端，构建产物 dist-gui/）与 `shell/`（Electron 桌面壳）。逐文件说明见根目录 `CLAUDE.md §3`。
+实装为 src/ 扁平分层（既定形态）：`src/harness`（perception/reactor/tools/mcp/subagent/worktree/tasks/prompts/knowledge/security/context/memory/skills）、`src/loop`、`src/graph`、`src/model`、`src/taskboard`、`src/delegation`、`src/serve`、`src/catalog`、`src/storage`、`src/config`、`src/session`、`src/eval`、`src/runtime.ts`、`src/tui`、`src/cli`；GUI 双件为根级 pnpm 工作区包 `gui/`（React 前端，构建产物 dist-gui/）与 `shell/`（Electron 桌面壳）。逐目录职责见 `docs/REPO-MAP.md`（AGENTS.md §3 为主干分层指针）。
