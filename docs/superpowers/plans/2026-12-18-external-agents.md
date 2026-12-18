@@ -60,7 +60,7 @@ export function shellQuote(s: string): string {
 **Interfaces:**
 - Produces:
   - `type ExternalTransport = 'cli' | 'acp'`；`type ExternalDialect = 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp'`
-  - `interface ExternalAgentSpec { id: string; name: string; transport: ExternalTransport; command: string; args: string[]; dialect: ExternalDialect; approval?: 'ask' | 'deny' | 'allow'; env?: Record<string,string>; loginHint?: string; probeArgs?: string[]; enabled: boolean }`（`approval` 缺省 `'ask'`，非法值告警归缺省；仅 acp 传输消费）
+  - `interface ExternalAgentSpec { id: string; name: string; description?: string; transport: ExternalTransport; command: string; args: string[]; dialect: ExternalDialect; approval?: 'ask' | 'deny' | 'allow'; env?: Record<string,string>; loginHint?: string; probeArgs?: string[]; enabled: boolean }`（`description` 一句话用途说明供模型选实例；`approval` 缺省 `'ask'`，非法值告警归缺省；仅 acp 传输消费）
   - `const EXTERNAL_AGENT_PRESETS: Readonly<Record<string, { name: string; transport: ExternalTransport; command: string; args: string[]; dialect: ExternalDialect; loginHint: string }>>`
   - `function parseExternalAgentsAll(raw: unknown, origin: string): { entries: ExternalAgentSpec[]; warnings: string[] }`
   - `function loadExternalAgents(): { entries: ExternalAgentSpec[]; warnings: string[] }`（读全局档；含 disabled 条目——启停由消费面 filter）
@@ -411,7 +411,17 @@ if (input.external !== undefined) {
 
 5. `makeSpawnTool(runner, externals?)`：schema `required` 数组尾加 `'external'`；properties 加
    `external: { type: ['string','null'], description: 'External CLI agent id from Settings → External agents (e.g. "codex"): runs your prompt in that product outside this harness — it receives ONLY the prompt (no session snapshot, no tools from this session) and returns its final report as the observation; null (default) = built-in fork subagent' }`；
-   description 尾部条件拼装配期常量行：`externals?.length ? \` Configured external agents: ${externals.map((s) => s.id).join(', ')}.\` : ''`
+   description 尾部条件拼**装配期常量实例清单**（多实例每实例一行、按 id 字母序、含 description 用途说明——§8）：
+
+```ts
+const externalLine = externals !== undefined && externals.length > 0
+  ? `\n\nConfigured external agents — pick one per task via the external parameter:\n${
+      [...externals].sort((a, b) => a.id.localeCompare(b.id))
+        .map((s) => `- ${s.id} (${s.name})${s.description !== undefined ? `: ${s.description}` : ''}`)
+        .join('\n')}`
+  : '';
+// description: `...Spawn one or more subagents...${externalLine}`
+```
 6. `harness/index.ts` 装配（构造体内，`this.runner = new SubagentRunner(...)` 之前）：
 
 ```ts
@@ -580,7 +590,7 @@ test('probe:cli 条目 command 指向 fake 脚本(echo 1.2.3) → status ok+vers
 
 - [ ] **Step 2: 确认失败** → **Step 3: 实现**：
 
-1. `catalog/external-agents.ts`：照 `catalog/voice-models.ts` 读写管线逐形态（`CatalogWriteError('COMMENTS'|'INVALID')`、原子写、写后 notify 触发 config-changed）；patch 键 `{ preset?, name?, command?, args?, env?, dialect?, approval?, loginHint?, probeArgs? }`；**id 恒等校验（§3.3 用户裁定）**：patch.preset 在场且 `id !== patch.preset` → `INVALID`（'preset entry id must equal the preset id'）；upsert 时 `parseExternalAgentsAll` 预检（新数组任一告警即 INVALID 报首条）。
+1. `catalog/external-agents.ts`：照 `catalog/voice-models.ts` 读写管线逐形态（`CatalogWriteError('COMMENTS'|'INVALID')`、原子写、写后 notify 触发 config-changed）；patch 键 `{ preset?, name?, description?, command?, args?, env?, dialect?, approval?, loginHint?, probeArgs? }`；**同 preset 多条目合法（§3.3 多实例裁定）**，写面校验仅：同 id 重复 → `INVALID`（'duplicate external agent id'）；upsert 时 `parseExternalAgentsAll` 预检（新数组任一告警即 INVALID 报首条）。
 2. `config-handlers.external-agents.ts`：op handler 照 voice-models op 形态（恒全局：`upsertExternalAgent(id, entry)` 等直调 catalog；成功后 `io.reloadSettingsChain(undefined)`）。
 3. probe：cli = `new ProcessSandbox()` `exec(\`${shellQuote(command)} ${probeArgs.map(shellQuote).join(' ')}\`, { timeout: 5000 })` 解析 stdout 首行版本；acp = `execInteractive` + initialize 握手（复用 Task 6 的帧循环、只发 initialize 读 protocolVersion，随即杀进程）；exit code 非 0 且 stderr 含 'not found'/'ENOENT' → `not_installed`；握手失败 → `handshake_failed`；其余 → `error`。登录态不预判（§7 spec 口径）。
 4. daemon.ts 路由注册照 voice-models 两行形态（`{ method: 'PUT', path: '/settings/external-agents/op', auth: true, run: ... }` / POST probe）。
@@ -608,8 +618,8 @@ test('probe:cli 条目 command 指向 fake 脚本(echo 1.2.3) → status ok+vers
 
 ```tsx
 it('渲染卡片列表:logo/名/状态点/命令行/开关;probe 失败态该行换 loginHint', async () => { /* mock conn:两条目(codex ok / claude-code handshake_failed) → 断言行内容 */ });
-it('快速添加行:七家 logo 一字排开,点一下建 {id:presetId,preset};已添加预置呈已添加态不可再点;Custom 入口开全字段弹窗', async () => { /* 断言 click 调 putExternalAgentsOp op:'add' id:'dsh';已有条目钮 disabled */ });
-it('编辑弹窗:preset 下拉预填(command/args 随 preset 带出);id 锁定;approval 下拉 ask|deny|allow', async () => { /* 选 dsh → command=dsh;保存 op:'update' */ });
+it('快速添加行:七家 logo 一字排开,点一下建 {id:presetId,preset};id 已存在自动后缀(-2 递进);Custom 入口开全字段弹窗', async () => { /* 已有 'codex' 条目时点 codex logo → op:'add' id:'codex-2' */ });
+it('编辑弹窗:preset 下拉预填(command/args 随 preset 带出);id 可改(同 preset 多实例);description 一行用途;approval 下拉 ask|deny|allow', async () => { /* 选 claude-code → command=claude;保存 op:'update' */ });
 it('探测钮:点击调 probeExternalAgent,结果刷新状态点;enabled 开关翻面调 op;保存回执一句「新会话生效」', async () => { /* act + 断言 */ });
 it('空态:EmptyState 一句话 + 快速添加行', async () => { /* 空列表断言 */ });
 ```
@@ -619,15 +629,17 @@ it('空态:EmptyState 一句话 + 快速添加行', async () => { /* 空列表�
 ```tsx
 export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProps): JSX.Element {
   // use-resourcePane 形态照 AgentsPane:cache resource 'external-agents'、fetch=conn.settings 取 externalAgents 块
-  // 快速添加行(空态与列表顶部同位):presets.map → logo 钮;已有同 id 条目 → disabled 已添加态;Custom → 全字段弹窗
+  // 快速添加行(空态与列表顶部同位):presets.map → logo 钮,点一下建 {id: nextId(presetId), preset};
+  //   nextId=id 已存在则 -2 递进(codex→codex-2);Custom → 全字段弹窗
   // 列表项:
   //   <ResourceCard icon={<img src={logoOf(e)} width={40} height={40} alt="" aria-hidden />}
   //     title={e.name} subtitle={`· ${e.id}`} enabled={e.enabled} onToggle={...op setEnabled}
   //     chips={<> 状态点(sx-ext-dot,据最近 probe 结果缓存,默认未知态) <code className="sx-ext-cmd">{e.command} {e.args.join(' ')}</code></>}
   //     actions={<><button Test/> <button Edit/> <ConfirmDeleteButton/></>} />
   //   probe 失败态: chips 行替换为 <span className="sx-error-banner">{e.loginHint ?? detail}</span>
-  // EditorModal 字段:preset Select(选后预填 command/args/dialect) / id(编辑锁定) / name / command /
-  //   args(textarea 每行一个) / env(键值行) / approval Select(ask|deny|allow,缺省 ask) / 高级折叠(probeArgs)
+  // EditorModal 字段:preset Select(选后预填 command/args/dialect) / id(新增可改,默认 nextId;编辑锁定) /
+  //   name / description(一行用途,模型选实例说明) / command / args(textarea 每行一个) / env(键值行) /
+  //   approval Select(ask|deny|allow,缺省 ask) / 高级折叠(probeArgs)
   // 保存成功回执:t('Applies to new sessions', '新会话生效') 一句,零多余描述
   // 工具栏:SearchBar(无作用域下拉——页面即全局)
 }

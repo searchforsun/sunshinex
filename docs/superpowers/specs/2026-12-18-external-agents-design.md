@@ -64,10 +64,9 @@ create_agent_teammate 长驻成员五面（用户 2026-12-18 两次扩面裁定�
     { "id": "codex", "preset": "codex" },
     { "id": "claude-code", "preset": "claude-code" },
     { "id": "dsh", "preset": "dsh" },
-    // 多账号 = Custom 条目（不带 preset，command/env 自填指向同一二进制不同配置目录）
-    { "id": "claude-work", "transport": "cli", "command": "claude",
-      "args": ["-p", "--output-format", "stream-json", "--verbose"],
-      "dialect": "claude-stream-json", "env": { "CLAUDE_CONFIG_DIR": "~/.claude-work" } },
+    // 多实例 = 同 preset 多条目（多账号/多端点/多档位），id 自由命名（2026-12-18 用户裁定改回多实例）
+    { "id": "claude-work", "preset": "claude-code",
+      "env": { "CLAUDE_CONFIG_DIR": "~/.claude-work" }, "description": "work account, separate config dir" },
     // 全自填兜底（任意其他 agent）
     { "id": "mycli", "transport": "cli", "command": "mycli", "args": ["--task", "{prompt}"], "dialect": "text" }
   ]
@@ -80,6 +79,7 @@ create_agent_teammate 长驻成员五面（用户 2026-12-18 两次扩面裁定�
 interface ExternalAgentSpec {
   id: string;                 // spawn external 参数引用名；^[A-Za-z0-9][A-Za-z0-9_-]*$
   name: string;               // 卡片显示名（preset 缺省名 / 显式覆盖）
+  description?: string;       // 一句话用途说明（模型侧实例选择依据，缺省注入仅 id+名，见 §8）
   transport: 'cli' | 'acp';
   command: string;            // 可执行文件，支持绝对路径（daemon PATH 与终端常不一致）
   args: string[];             // 模板，占位符 {prompt} {promptFile}；cwd 由 runner 传不进模板
@@ -99,9 +99,9 @@ harness 消费，避免 config→harness 反向边；同 `ROLE_PRESETS` 形态�
 条目 = preset 缺省 + 用户逐键覆盖（command/args/env/dialect/name/loginHint/probeArgs）；`preset` 名不在
 预置表 → 告警跳条目；`preset` 与全自填二选一（preset 在场时 transport/command 取 preset，显式覆盖仍可逐键改）。
 
-**id 恒等规则（2026-12-18 用户裁定「每个预设只能配置一次」）**：带 `preset` 的条目 `id` 恒等于 preset id
-（写面/catalog 校验 `id !== preset` 即 INVALID；GUI 快速添加天然满足）——每预置至多一条，id 撞名不存在；
-多账号走 Custom 条目（无 preset，command/env 自填）。`approval` 非法值告警归缺省 `'ask'`。
+**多实例规则（2026-12-18 用户裁定改回）**：同 `preset` 可配置多条目（多账号/多端点/多档位场景），`id` 自由
+命名（词法同前）；写面同 id 重复 INVALID、解析面同名告警保首条。`description?: string` 一句话用途说明供
+模型侧实例选择（§8）。`approval` 非法值告警归缺省 `'ask'`。
 
 **prompt 投递约定（args 模板占位符语义）**：`{prompt}` = argv 投递（占位处替换并整体单引号转义）；
 `{promptFile}` = 临时简报文件路径替换（`<dataDir>/tmp/external-<taskId>.md`，run 收束删除）；两者皆无
@@ -309,13 +309,23 @@ config-changed refreshTick 重拉。
 
 ## 8. 模型侧可见性（前缀缓存纪律内）
 
-spawn 工具 description **装配期追加已启用 id 清单**（如 `Configured external agents: codex, cc, dsh`）——
-工具清单是请求级字段、会话内冻结，装配期常量零运行期漂移（MCP 工具按配置出入清单同先例）。改配置下个
-会话/`/new` 生效，**不尾追链行**（配置是装配面事实，非运行期事实）。禁时间戳等动态源照 R3 纪律。
+spawn 工具 description **装配期追加已启用实例清单，每实例一行**（多实例下模型须能分辨并选择——
+2026-12-18 用户裁定）：
+
+```text
+Configured external agents — pick one per task via the external parameter:
+- codex (Codex)
+- claude-work (Claude Code): work account, separate config dir
+- dsh (DeepSeek Harness)
+```
+
+行格式 = `- <id> (<name>)` +（`description` 在场时）`: <description>`；**按 id 字母序**（装配期确定性，
+字节冻结）；工具清单是请求级字段、会话内冻结，装配期常量零运行期漂移（MCP 工具按配置出入清单同先例）。
+改配置下个会话/`/new` 生效，**不尾追链行**（配置是装配面事实，非运行期事实）。禁时间戳等动态源照 R3 纪律。
 
 ## 9. v1 边界清单（冻结）
 
-1. 配置只落全局档；带 `preset` 条目 id 恒等 preset id（每预置至多一条，写面校验；多账号走 Custom 条目）；
+1. 配置只落全局档；同 preset 可多条目（多实例，id 自由命名；写面同 id INVALID / 解析面保首条告警）；
 2. `external+resume` 一律 INVALID_ARG（五面同律）；`external+agent_id` 合法（框定拼简报首行，§4.6）；
 3. spawn / dispatch_task / schedule_task 到点派发 / graph 节点 / create_agent_teammate 五面 v1 全支持
    external；外部成员为收窄形态（§4.5：每任务独立进程、无收件箱、不参与成员互发消息、会话续跑 v2）；
