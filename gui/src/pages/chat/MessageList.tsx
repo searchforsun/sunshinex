@@ -1551,6 +1551,13 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const enteredRef = useRef<Set<string>>(new Set());
   const enteredPrimedRef = useRef(false);
   useEffect(() => { enteredPrimedRef.current = true; }, []);
+  /** 窗口外历史块首次滚入挂载不是新条目:整份块模型键记已见(含当前未挂载的虚拟窗外块)——
+   *  拖滚动条到顶挂载顶部老块时不再播 opacity:0 淡入(整片正文从透明浮现=白屏一下根因);
+   *  真正新增块(流式/新消息)在本渲染挂载时 claimEnter 仍返回 true,照播一次入场 */
+  useEffect(() => {
+    const seen = enteredRef.current;
+    for (const u of units) if (!seen.has(u.key)) seen.add(u.key);
+  }, [units]);
   /** 挂载认领(UnitView 每实例问一次):true 仅当过了首帧 priming 且本 key 从未进过列表 */
   const claimEnter = useCallback((key: string): boolean => {
     if (!enteredPrimedRef.current) {
