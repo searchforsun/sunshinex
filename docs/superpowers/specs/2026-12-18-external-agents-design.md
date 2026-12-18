@@ -23,14 +23,14 @@ OpenCode、GLM Agent。
 ## 2. 方案裁定
 
 **选定：方案 A——harness 内统一 `ExternalAgentRunner` + cli/acp 双传输适配器，spawn 契约加 `external` 参数；
-全部子智能体面（spawn / dispatch_task / schedule_task 到点派发 / graph 节点）v1 一并支持 external
-（用户 2026-12-18 扩面裁定）。**
+全部子智能体面 v1 一并支持 external——spawn / dispatch_task / schedule_task 到点派发 / graph 节点 /
+create_agent_teammate 长驻成员五面（用户 2026-12-18 两次扩面裁定，teammate 收窄形态见 §4.5）。**
 
 - 配置：全局 `settings.json` 结构化键 `externalAgents`（`voiceModels` 同款：宽容解析+告警+preset 合并）；
 - 生命周期全复用 spawn 既有面（后台两段式/插入让路/task_wait/task_stop/父中断级联/worktree）；
 - **外置 agent 在一切子智能体面恒零主链 fork**：只收自包含简报，不注入会话快照/角色历史（用户裁定
   「不 fork 主 agent 上下文」）——分流发生在 fork 组装之前，结论按各面既有通道回写（spawn 工具观察 /
-  任务日志 / graph 节点 reply）；
+  任务日志 / graph 节点 reply / 板任务终态回写）；
 - 主模型上下文恒收最终结论；翻译事件打 `payload.subagent` 进既有子智能体卡片通道（用户裁定「流式进 UI，
   结论进上下文」）；黑盒降级只有起止+结论。
 
@@ -146,7 +146,26 @@ stdin 优先：Windows 单条命令行上限 32k 字符，spawn 简报要求自�
   只注入节点任务行简报），结论回 `GraphNodeOutput.reply`，节点状态机（pass/failed/错误局部化）零变化；
 - 内置 `makeRoleAgent` 四预设保持 agent_id 形态不变；external 节点经模板 DSL 显式声明（不加全局开关）。
 
-### 4.4 校验新规（四面同律，`validateSpawnInput` 单点）
+### 4.5 create_agent_teammate（长驻成员，收窄形态）
+
+- `create_agent_teammate` schema 加可选 `external` 参数（外部 agent id）：在场时挂**外部成员**——
+  claim 循环/单飞 worker/指派队列/`runTask`/markClaimed/台账登记/delegation 事件/`task_wait` 可等/
+  `agent_team_task_stop`（abort → runner 杀进程树）/restore（claim 循环重挂，无上下文需恢复）全套照旧，
+  仅 `Teammate.execute` 单点分支：逐任务 Reactor fork 换成 `ExternalAgentRunner.run`（task title+spec
+  即简报，cwd=活动根，deadline=板任务预算，事件打 `payload.subagent=成员名` 走既有 ChildPanel 通道），
+  终态强制回写板与 Reactor 路径同收口；
+- **上下文形态（v1）**：每任务一个独立外部进程、spec 自包含——同进程多轮会话不是 v1 语义；成员跨任务
+  连续性靠工作区文件产出与任务简报承载（板语义天然如此）；真正的外部会话续跑（cc `--resume` / ACP
+  session 复用）与 `external+resume` 同批留 v2；
+- **交互收窄（用户裁定「去掉相互交流」）**：外部成员不挂收件箱（零 drainInbox）、不参与
+  `send_agent_team_message`——对它定向发消息 → `INVALID_ARG`（文案引导走板任务/规格）；leader↔成员
+  沟通 = 板任务 spec 与结论回写；
+- `prompt`/`agent_id` 框定在外部成员可省（外部进程无角色框定消费面，简报即上下文）；`name`/`teamId`
+  必传不变；
+- agent.md frontmatter 的 `executor: external-cli` 字段现状运行时未消费，v1 声明走工具参数单点，
+  frontmatter 面本轮不动。
+
+### 4.6 校验新规（五面同律，`validateSpawnInput` 单点）
 
 - `external` 与 `agent_id` 同传 → `INVALID_ARG`（禁静默择一）；
 - `external` + `resume` → `INVALID_ARG`（v1 明确不支持）；
@@ -158,7 +177,7 @@ stdin 优先：Windows 单条命令行上限 32k 字符，spawn 简报要求自�
 
 ### 5.1 分流点与生命周期复用
 
-Runner 每 harness 一实例、四面共用（并发帽全局生效）。分流在 `SubagentRunner.runSubagent` 内、
+Runner 每 harness 一实例、五面共用（并发帽全局生效）。分流在 `SubagentRunner.runSubagent` 内、
 **fork 组装之前**（`resolveSpawnSpec` 之后）：`input.external` 在场 → `ExternalAgentRunner.run(...)`，
 返回 `Result<{ reply, tokens }>` 原路返回——种子历史/会话快照/角色行组装整体跳过（外置恒零 fork）。
 复用矩阵：
@@ -277,10 +296,9 @@ spawn 工具 description **装配期追加已启用 id 清单**（如 `Configure
 ## 9. v1 边界清单（冻结）
 
 1. 配置只落全局档；
-2. `external+resume`、`external+agent_id` 一律 INVALID_ARG（四面同律）；
-3. spawn / dispatch_task / schedule_task 到点派发 / graph 节点四面 v1 全支持 external；**长驻 teammate
-   （create_agent_teammate）除外**——teammate 是板协议成员（claim 循环/收件箱），外部 CLI 不说板协议，
-   不具化为 teammate（用户「全部子 agent 面」所指为一次性子智能体四面）；
+2. `external+resume`、`external+agent_id` 一律 INVALID_ARG（五面同律；teammate 面的 agent_id 框定本可省）；
+3. spawn / dispatch_task / schedule_task 到点派发 / graph 节点 / create_agent_teammate 五面 v1 全支持
+   external；外部成员为收窄形态（§4.5：每任务独立进程、无收件箱、不参与成员互发消息、会话续跑 v2）；
 4. taskboard `ExternalCliExecutor` 行为不动（仅抽 shellQuote/dialect 公共单点，既有测试作回归锚；收编另批）；
 5. ssh:// root 一律 NOT_SUPPORTED；
 6. ACP 审批一律 deny + 注记；
@@ -298,6 +316,7 @@ spawn 工具 description **装配期追加已启用 id 清单**（如 `Configure
 | ACP 客户端 | `.../acp.test.ts` | 预录 initialize/session/update 帧驱动：握手、审批 deny 回包、stopReason 终态、正文聚合 |
 | spawn 契约 | `subagent.spawn.test.ts` 扩 | 新校验规则全分支；相邻帧前缀稳定用例（会话内冻结断言） |
 | dispatch/schedule/graph 面 | `subagent.delegation.test.ts` / `schedule-tools.test.ts` / graph 面测试扩 | forkDispatch external 穿参到 spawnBackground、schedule taskSpec 存取回放、graph external 节点零 fork（种子历史缺席断言）+ 结论回节点 reply |
+| 外部 teammate | `teammate-spawn.test.ts` 扩 | execute 分支：外部成员认领→runner.run（task spec 简报断言）→终态回板；无收件箱/定向消息 INVALID_ARG；abort→进程杀+cancelled；restore 重挂 claim 循环 |
 | serve | `daemon.external-agents.test.ts` | op 五值写面（注释 409/原子写）、probe 状态闭集（fake 子进程） |
 | GUI | `ExternalAgentsPane.test.tsx` | 增删改/开关/探测/预填 |
 | 门禁 | — | `pnpm build` + 全量 + selfcheck；arch-check R1–R5（新文件动态源零泄漏 R3 + 提示词英文单语）；MANUAL.md 配置示例 + REPO-MAP 登记新目录 |
