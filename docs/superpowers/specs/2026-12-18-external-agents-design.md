@@ -1,0 +1,275 @@
+# 外置智能体（external agents）设计
+
+- 日期：2026-12-18
+- 状态：设计定稿（用户逐节确认，含 GUI 布局两轮修订）；实施计划待 writing-plans 产出
+- 关联：AGENTS.md §4（spawn 只在主链工具面）/ §5（工具参数声明化）/ §10（前缀缓存第一要义）/ §7（settings 结构化键族）；`src/harness/subagent.ts`（SubagentRunner 单点）；`src/taskboard/executors/external-cli.ts`（既有雏形）；`docs/superpowers/specs/2026-10-04-multi-agent-orchestration-design.md`（external-cli 执行体先例）
+
+## 1. 背景与目标
+
+Sunshinex 的 spawn 子智能体目前只能 fork 自身模型通道。业界（T3 Code / omegacode / ACP 生态）的主流做法是
+「provider-neutral 控制面」：复用用户本机已安装、已登录的各编码智能体 CLI/协议端点，适配层归一事件与结果。
+用户裁定（2026-12-18）：spawn 新增外置 agent 类型——设置页预置各家产品、简单配置后即可作为 spawn 参数触发
+本机外部智能体，把外部 agent 当子智能体用。
+
+**v1 必须覆盖七家**（用户点名）：codex、claude code、DeepSeek Harness（dsh）、Antigravity、Grok Build、
+OpenCode、GLM Agent。
+
+关键前提（三轮调研收敛建立）：
+
+- 主链真正需要的只是最终结论（`Result<{ reply, tokens }>`），流式内容只服务 UI/可观测性，不进提示词链；
+- CLI 不是唯一接入形态：Antigravity / Grok / GLM / dsh 只有 ACP（或以 ACP 为主），没有可靠 headless 打印模式；
+- 登录态归外部 CLI 自管（T3 同律）：Sunshinex 不存凭据，只存命令路径/环境变量引用，配置继承本机 CLI 登录。
+
+## 2. 方案裁定
+
+**选定：方案 A——harness 内统一 `ExternalAgentRunner` + cli/acp 双传输适配器，spawn 契约加 `external` 参数。**
+
+- 配置：全局 `settings.json` 结构化键 `externalAgents`（`voiceModels` 同款：宽容解析+告警+preset 合并）；
+- 生命周期全复用 spawn 既有面（后台两段式/插入让路/task_wait/task_stop/父中断级联/worktree）；
+- 主模型上下文恒收最终结论；翻译事件打 `payload.subagent` 进既有子智能体卡片通道（用户裁定「流式进 UI，
+  结论进上下文」）；黑盒降级只有起止+结论。
+
+否决备选（登记防重提）：
+
+- **方案 B（泛化 taskboard `ExternalCliExecutor` 复用）**：板执行体按板任务语义建模——无前台阻塞形态、
+  无主链事件流转发链路、abort 与 spawn 插入让路/父中断级联不匹配；spawn 是主链关注点不该耦合板域模型。
+- **方案 C（每家包一层 MCP server，只加 mcp.json）**：包装层进程拉起/输出解析/登录态/超时中断一样要写
+  （挪进 7 个包各自维护），且丢子智能体卡片语义、tokens 记账、deadline/abort 契约变弱。MCP 保留为
+  「任意其他 agent」的兜底通道（PLUGIN-DEV 既有面），不作本特性主路径。
+- **ACP 统一传输（全走 ACP）**：一套客户端覆盖全部，但 cc/codex 原生 headless CLI 更稳（usage/session
+  形态完整），且每个都要多装一层 ACP 包装包。双传输才是 v1 最优。
+
+## 3. 配置模型
+
+### 3.1 落点与装载
+
+新增结构化 settings 键 `externalAgents`，**只读全局档**（`~/.sunshinex/settings.json`），不读项目档
+（防克隆仓库经项目 settings 注入任意本机命令，与 channels 全局豁免同裁定）。不进 `SEMANTIC_KEYS`
+（结构化键族，与 voiceModels/providers/channels 同类）。
+
+- `src/config/settings.ts`：`SettingsDoc` 加 `externalAgents?: unknown`，`parseSettingsFile` 识别该键；
+- 新建 `src/config/external-agents.ts`：`parseExternalAgentsAll(raw, origin)` 宽容解析（形状坏跳条目不炸
+  装载、逐条告警）+ `loadExternalAgents()` 读全局档返回 `{ entries, warnings }`。
+
+### 3.2 条目形态与解析产物
+
+```jsonc
+{
+  "externalAgents": [
+    { "id": "codex", "preset": "codex" },
+    { "id": "cc", "preset": "claude-code" },
+    // 多账号 = 多条目（同 preset 不同配置目录），不是切账号
+    { "id": "cc-work", "preset": "claude-code",
+      "command": "C:\\bin\\claude.exe", "env": { "CLAUDE_CONFIG_DIR": "~/.claude-work" } },
+    { "id": "dsh", "preset": "dsh" },
+    // 全自填兜底（任意其他 agent）
+    { "id": "mycli", "transport": "cli", "command": "mycli", "args": ["--task", "{prompt}"], "dialect": "text" }
+  ]
+}
+```
+
+解析产物（runner 唯一消费形态，装配期冻结）：
+
+```ts
+interface ExternalAgentSpec {
+  id: string;                 // spawn external 参数引用名；^[A-Za-z0-9][A-Za-z0-9_-]*$
+  name: string;               // 卡片显示名（preset 缺省名 / 显式覆盖）
+  transport: 'cli' | 'acp';
+  command: string;            // 可执行文件，支持绝对路径（daemon PATH 与终端常不一致）
+  args: string[];             // 模板，占位符 {prompt} {promptFile}；cwd 由 runner 传不进模板
+  dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
+  env?: Record<string, string>;   // 值支持 "~" 展开 与 "$ENV:VAR" 引用（敏感值不落盘）
+  loginHint?: string;         // 设置页登录提示（如 "claude auth login"）
+  probeArgs?: string[];       // 探测参数（cli 缺省 ["--version"]；acp 用 initialize 握手）
+  enabled: boolean;           // 缺省 true
+}
+```
+
+### 3.3 preset 合并语义
+
+七家预置 preset 为常量单点（`src/harness/external-agents/presets.ts`，同 `ROLE_PRESETS` 形态装配期冻结）。
+条目 = preset 缺省 + 用户逐键覆盖（command/args/env/dialect/name/loginHint/probeArgs）；`preset` 名不在
+预置表 → 告警跳条目；`preset` 与全自填二选一（preset 在场时 transport/command 取 preset，显式覆盖仍可逐键改）。
+
+### 3.4 七家预设表（v1 冻结版）
+
+| preset | transport | command | args 模板 | dialect | loginHint | prompt 投递 |
+|---|---|---|---|---|---|---|
+| `codex` | cli | `codex` | `exec --json -` | codex-jsonl | `codex login` | stdin（`-`） |
+| `claude-code` | cli | `claude` | `-p --output-format stream-json --verbose` | claude-stream-json | `claude auth login` | stdin（`-p` 省略 prompt 参数） |
+| `opencode` | cli | `opencode` | `run` | text（v1 兜底） | `opencode auth login` | argv `{prompt}`（Windows 32k 命令行限；真超限该条目切 ACP） |
+| `dsh` | acp | `dsh` | `--profile acp` | acp | `dsh-acp login` 或 `DEEPSEEK_API_KEY` | session/prompt 原生 |
+| `antigravity` | acp | `antigravity` | `acp --process-per-session` | acp | Google 登录（首次会话引导） | 原生 |
+| `grok` | acp | `grok` | `acp` | acp | Grok 设置页登录 / env | 原生 |
+| `glm` | acp | `glm-acp-agent` | （无参） | acp | GLM key | 原生 |
+
+stdin 优先：Windows 单条命令行上限 32k 字符，spawn 简报要求自包含可能很长，argv 拼长简报会碎。
+
+### 3.5 校验/告警口径（voiceModels 同律）
+
+`id` 缺失跳条目；`id` 坏词法告警跳过；同名重复保首条；`transport`/`dialect` 非法值告警归缺省；无 preset 且
+无 command 跳条目；`enabled` 非布尔告警归 true。运行期零读盘增删（装配期一次性装载，同 skills/MCP 纪律）。
+
+### 3.6 安全姿态（用户确认）
+
+预置 args 保持各家自身缺省安全档（codex exec 沙箱档、claude -p 权限默认、ACP 会话默认 mode）；**放权 flag
+（`--full-auto` / `--dangerously-skip-permissions` 类）不进预置**，由用户在自己条目 args 里显式追加。
+
+## 4. spawn 契约扩展
+
+- `src/types.ts` `SubagentSpawnInput` 加 `external?: string`（配置条目 id 引用）；
+- `makeSpawnTool` schema 加 `external: { type: ['string','null'] }` 进 `required`；描述明确「external 运行
+  本机已配置的外部 CLI agent，只收 prompt 简报，无会话快照」；
+- `normalizeSpawnInput` 归一 `external` 的 null/"null" 字面量（三道幂等防御既有模式随行）；
+- `validateSpawnInput` fail-fast 新规：
+  - `external` 与 `agent_id` 同传 → `INVALID_ARG`（禁静默择一）；
+  - `external` + `resume` → `INVALID_ARG`（v1 明确不支持）；
+  - `external` 不在已启用配置 → `INVALID_ARG` 并列可用 id 清单；
+  - `prompt` 必传（外部进程拿不到快照，简报即全部上下文）；
+- fork 子面派生零变化（spawn 本就被剔除）；`dispatch_task`/graph/sunx 面 v1 不加 external 参数。
+
+## 5. 运行时：ExternalAgentRunner
+
+### 5.1 分流点与生命周期复用
+
+分流在 `SubagentRunner.runSubagent` 内、`resolveSpawnSpec` 之后：`input.external` 在场 → 走
+`ExternalAgentRunner.run(...)`，返回 `Result<{ reply, tokens }>` 原路返回。复用矩阵：
+
+| 既有机制 | 外部 agent 获得的语义 |
+|---|---|
+| `spawnBackground` 两段式 | 后台 spawn、结论落任务日志、`task_wait` 等待 |
+| 前台插入让路 `adoptForegroundRun` | 用户插消息 → 转后台续跑不杀 |
+| `task_stop` / 父中断级联 | abort signal → runner 杀进程树 |
+| worktree 隔离 | 树建好后 cwd 传给外部进程 |
+| 插入发送让路门（PromoteGate） | 与 fork 同款 |
+| 台账 | spawn 层统一登账（kind:'subagent'）；runner **不二次登账**（区别于 taskboard 执行体自登——那边是板分支不带 ledgerId 的特例） |
+
+预算语义：deadline 是唯一硬闸（`budget.deadlineAt`）；token 硬顶对外部进程不可强制，方言带 usage 就记账、
+不带就 0（诚实记账，不估算）。并发帽独立于 fork 的 8：`MAX_EXTERNAL_CONCURRENT = 2`（沿 taskboard 先例
+——外部进程每个都是完整 agent，更重）。
+
+### 5.2 模块布局（`src/harness/external-agents/`）
+
+```text
+runner.ts      # run(req:{id,label,prompt,cwd,deadlineAt,signal,onEvent}) → Result；并发信号量；deadline/abort 竞速
+transports/
+  cli.ts       # 拉起 + stdin/promptFile 投递 + 行缓冲喂 dialect 解析器
+  acp.ts       # 最小 ACP 客户端（JSON-RPC over stdio）
+dialects.ts    # 纯函数行解析：claude-stream-json / codex-jsonl / text 兜底
+presets.ts     # 七家预置常量单点
+```
+
+关键基建改动（`ProcessSandbox` 单文件内，平台分支纪律不破）：
+
+- `execBackground` 加可选 `opts.input?: string`——写完 stdin 即 end（codex `-` / claude `-p` 投递）；
+- 新增可选 `execInteractive`（stdio 三管道，返回 `{ pid, stdin }`）——ACP 双向 JSON-RPC 需要持续写 stdin，
+  现有 execBackground 的 `stdin:'ignore'` 装不下；`ToolBackend` 接口加同名可选成员，`SshBackend` 缺席 →
+  ssh:// root 上 external spawn 明确 `NOT_SUPPORTED`；
+- `shellQuote` 从 taskboard/executors/external-cli.ts **抽中性叶单点**（`src/shellquote.ts`），external-agents
+  与 taskboard 同引（一行 import 改动，行为零变化）；
+- 同理 `dialects.ts` 的 claude-stream-json 翻译纯函数**从 external-cli.ts 抽出公共**，taskboard 改调公共函数
+  （既有 `external-cli.test.ts` 断言不动，作为回归锚；taskboard 收编到新 runner 另批）。
+
+promptFile 占位符：写 `<dataDir>/tmp/external-<taskId>.md`，run 收束删除；供不支持 stdin 的自定义 CLI 用。
+
+### 5.3 CLI 传输语义
+
+命令拼装（quote 单点）→ stdin/argv/promptFile 投递 → stdout/stderr 混流行缓冲 → dialect 解析：
+
+- `claude-stream-json` / `codex-jsonl`：逐行翻译 token/tool-call 事件转发；`result` 行取正文与 usage；
+- `text`：缓冲全量 stdout（cap 512KB 截尾），exit 0 = reply，**不发 token 事件**（非 agent CLI 的输出中间段
+  无意义）；
+- 解析失败行忽略（黑盒韧性先例）；stderr 文本进任务日志尾部 capped，失败时并入错误消息。
+
+### 5.4 ACP 传输语义
+
+`initialize`（协议协商，不支持则报协议版本错）→ `session/new`（带 cwd）→ `session/prompt`（简报）→ 消费
+`session/update`：agentMessage delta → token 事件、tool_call → tool-call 事件（自增 callId FIFO 配对
+tool_call_update → tool-result），其余 update 类型忽略 → prompt 请求响应（stopReason）即终态，**最终 reply =
+该轮 agentMessage 文本聚合**。
+
+- **审批**：`session/request_permission` 到来 → v1 一律回 **deny** + 任务日志注记（默认档不够时审批才冒头，
+  自动放权违背 §3.6 姿态；deny 后 agent 自适应收尾）。不路由到 Sunshinex ask 面（另批升级）。
+- usage 字段 ACP 不保证 → tokens 记 0。
+
+### 5.5 事件面与前缀缓存
+
+翻译事件全部打 `payload.subagent = label` → GUI 子智能体卡片 / TUI / 任务日志既有通道，零前端改动。
+**零写链**（不进提示词、不进 session 链）——外部过程与内部 fork 子代私有步骤同法，主链前缀缓存零影响。
+
+### 5.6 错误与终态口径
+
+- 命令不在/拉起失败 → `fail('EXTERNAL', 'external agent "x" unavailable: <cause>; login hint: ...')`；
+- exit 0 但无正文 → `fail('EXTERNAL', '... finished without a reply')`（宁可明确失败不给空成功）；
+- exit 非 0 → failed，正文有则带出（部分产出可读）；
+- deadline 超时 → killBackground 进程树收割 + failed + 已累计 tokens。
+
+## 6. 设置页 GUI（用户两轮修订定稿）
+
+**一行一 agent 横卡**（回归 `ul.sx-rc-list` 单列，卡内横排；不用多列小卡网格）：
+
+- 左：产品 logo（**40px**，pane 级 `sx-rc-icon` 放大覆写，固定列宽防对齐抖动）；
+- 中：第一行「产品名 · id · 状态点（probe 结果：ok / no auth / not installed）」；第二行 command 单行省略
+  （hover title 全文）；probe 失败态该行换成 loginHint 一句（`sx-error-banner` 风格，如 `Run: claude auth login`）；
+- 右：Test / Edit / Delete + enabled 开关（沿用 `ResourceCard` 头部开关位）；
+- 卡高约 64–72px，视觉令牌全沿用现卡（`--surface-elevated`/边框/圆角/开关）。
+
+**原始产品图标**：资产取官方原标 SVG（优先 simple-icons 收录的官方标准 glyph：openai、anthropic/claude、
+google、deepseek、xai 等；未收录的 OpenCode/GLM 用官方品牌页可取 SVG，取不到才字标 monogram 兜底）——
+不用简化自绘 glyph；文件落 `gui/src/assets/agents/<preset>.svg`，custom 条目兜底 lucide `Bot`；装饰位
+`aria-hidden`；icon ≥14px 铁律满足（icon-min.test 锚）。
+
+**编辑弹窗**（EditorModal 同款）：preset 下拉（带 logo）→ id（编辑态锁定）→ name → command → args（多行
+每行一个）→ env 键值行（值掩码不回显明文敏感面照 providers）→ 高级折叠（dialect/probeArgs，custom 才开放）；
+字段只带 placeholder 示例，零字段说明文案。
+
+**页面骨架**：工具栏仅 搜索 + New（无作用域下拉——页面即全局，VoicePane 同裁定）；空态 EmptyState 一句话 +
+New 钮。挂载链：`settings-groups.ts` Agents 组追加 `{ id: 'external-agents', title: { en: 'External agents',
+zh: '外置智能体' } }`（agents 之后）→ SettingsShell/App 路由 + connection.ts 三方法 + i18n 词条 +
+config-changed refreshTick 重拉。
+
+## 7. serve HTTP 面
+
+- `GET /settings`（config-handlers.ts）回执增 `externalAgents: { entries, presets, warnings }`——读面恒全局档，
+  presets 带七家预置缺省（GUI 新建条目预填）；
+- 新建 `src/serve/config-handlers.external-agents.ts`（照 `config-handlers.voice-models.ts` 全同款）：
+  - `PUT /settings/external-agents/op`：`add | update | remove | enable | disable`，**只写全局档** settings.json
+    的 `externalAgents` 键（结构化写管线：读原文 → 注释 409 引流 raw 面 → 改键 → 原子写）；
+  - `POST /settings/external-agents/probe`：按条目探测。cli = 跑 `<command> --version` 解析版本；acp = 只做
+    `initialize` 握手（协议版本/能力/authMethods），**不开 session、不跑 prompt**（被动健康检查纪律）。
+    返回状态闭集：`ok | not_installed | handshake_failed | auth_required | error` + detail——设置页「测试」钮
+    与 loginHint 配套。
+
+## 8. 模型侧可见性（前缀缓存纪律内）
+
+spawn 工具 description **装配期追加已启用 id 清单**（如 `Configured external agents: codex, cc, dsh`）——
+工具清单是请求级字段、会话内冻结，装配期常量零运行期漂移（MCP 工具按配置出入清单同先例）。改配置下个
+会话/`/new` 生效，**不尾追链行**（配置是装配面事实，非运行期事实）。禁时间戳等动态源照 R3 纪律。
+
+## 9. v1 边界清单（冻结）
+
+1. 配置只落全局档；
+2. `external+resume`、`external+agent_id` 一律 INVALID_ARG；
+3. dispatch_task/graph/sunx 不加 external（v2）；
+4. taskboard `ExternalCliExecutor` 行为不动（仅抽 shellQuote/dialect 公共单点，既有测试作回归锚；收编另批）；
+5. ssh:// root 一律 NOT_SUPPORTED；
+6. ACP 审批一律 deny + 注记；
+7. tokens 诚实记账（无 usage = 0）；
+8. 模型入口仅 spawn 面，UI 不旁路直发；
+9. Windows 经 Git Bash shell 决议 + taskkill 树收割（既有 killBackground 承载）。
+
+## 10. 测试与验收
+
+| 域 | 文件 | 要点 |
+|---|---|---|
+| 配置解析 | `src/config/external-agents.test.ts` | preset 合并/覆盖/告警/跳条目/`~`与`$ENV:`展开（voiceModels.test 同款） |
+| 方言纯函数 | `src/harness/external-agents/dialects.test.ts` | 真录 claude stream-json / codex exec --json fixture 逐行翻译、撕裂行、坏行忽略、usage 抽取 |
+| runner | `.../runner.test.ts` | fake sandbox（external-cli.test FakeSandbox 同款）：前后台、abort、deadline 竞速、并发帽 2、stdin input 断言 |
+| ACP 客户端 | `.../acp.test.ts` | 预录 initialize/session/update 帧驱动：握手、审批 deny 回包、stopReason 终态、正文聚合 |
+| spawn 契约 | `subagent.spawn.test.ts` 扩 | 新校验规则全分支；相邻帧前缀稳定用例（会话内冻结断言） |
+| serve | `daemon.external-agents.test.ts` | op 五值写面（注释 409/原子写）、probe 状态闭集（fake 子进程） |
+| GUI | `ExternalAgentsPane.test.tsx` | 增删改/开关/探测/预填 |
+| 门禁 | — | `pnpm build` + 全量 + selfcheck；arch-check R1–R5（新文件动态源零泄漏 R3 + 提示词英文单语）；MANUAL.md 配置示例 + REPO-MAP 登记新目录 |
+
+验收 = 运行真产物证据：build/test/selfcheck 全绿之外，附一次真机 smoke（本机已装任一外部 CLI，spawn external
+前后台各一轮，GUI 卡片事件流与结论回写截图/日志为证）。
