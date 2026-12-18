@@ -721,7 +721,9 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
     }
     case 'bg-task':
     case 'catalog-changed':
-      // GUI 旁路直播(后台账本/清单变点):不产转录条目、不承担段边界——中途收口不得拆流式正文
+    case 'tool-args':
+      // GUI 旁路直播(后台账本/清单变点)+生成期入参进度(write/edit 在途行数):不产转录条目、
+      // 不承担段边界——中途收口不得拆流式正文(default 分支会封段,进度帧逐 250ms 一封即碎流)
       return state;
     default: {
       // 非流内事件(route/approval 系/task 系/delegation 系)一律先封流式段

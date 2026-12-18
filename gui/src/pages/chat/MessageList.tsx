@@ -1,4 +1,4 @@
-import type { RewindOps } from './chat-types';
+import type { RewindOps, ToolProgress } from './chat-types';
 import type { ComposerEnv } from './edit-composer';
 import type { MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom';
 import { t } from '../../i18n';
 import { zoomScale } from '../../ui-zoom';
 import type { Connection } from '../../connection';
-import { fmtTokens as fmtTokensShared, rAFConverge } from '../../ui-util';
+import { fmtTokens as fmtTokensShared, rAFConverge, pathBasename } from '../../ui-util';
 import { groupEntriesByDay } from '../../chat-groups';
 import type { ChatEntry } from '../../chat-reducer';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
@@ -18,6 +18,7 @@ import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRan
 import { rememberUnitHeight, unitHeightsFor } from './unit-heights';
 import { markProgBottom } from './use-chat-scroll';
 import { peekScrollAnchor } from './scroll-mem';
+import { runningVerbOf } from './tool-entry-data';
 import type { UnitSpan } from './transcript-units';
 function fmtTokens(n: number): string {
   return fmtTokensShared(n);
@@ -161,6 +162,9 @@ export interface MessageListProps {
   readonly running: boolean;
   readonly liveSteps: number;
   readonly liveTokens: number;
+  /** 生成期写入进度(tool-args 帧投影):write/edit 在途行数流区进度行——真实工具行出牌即替换
+   *  (Chat 持态,tool-call/model-end/done 清);缺省=不渲染 */
+  readonly toolProgress?: ToolProgress;
 }
 
 /** 虚拟块视图(滑动去重渲):滚动期 unit 对象与 renderUnit 回调恒稳(useCallback),
@@ -225,7 +229,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const usageOn = useUsageStats(); // 用量统计开关:关=运行状态行隐步数+tokens
   // P1 回调稳定化:宿主回调面(callIdOf/onOpen*/taskNameOf/toggleRun/submitText/onEntry*/onFork)
   // 经 propsRef 取用(见下方稳定化块),解构只留渲染直读面
-  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, onEntryToggleClick, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
+  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, onEntryToggleClick, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, toolProgress, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
   /** D48 尾部窗口:窗口外更早条目折叠为头部「显示更早」行;切点回退见下方。
    *  初值恒为入口窗(视口级)——同步整段挂载缓存窗的成本在 DOM 挂载本身(实测 80 条富文本
    *  ≈214ms、500 条≈1075ms,元素树缓存命中也不省),首帧必须轻。「切回不要重分段」由
@@ -1635,6 +1639,14 @@ export function MessageList(props: MessageListProps): JSX.Element {
             <span className="run-spinner" aria-hidden="true" />
             {usageOn && <span>{t(`${liveSteps} steps`, `${liveSteps} 步`)}</span>}
             {usageOn && <span>{fmtTokens(liveTokens)}</span>}
+          </div>
+        )}
+        {toolProgress !== undefined && (
+          <div className="run-live-line write-progress-line" role="status" aria-label="write progress">
+            <span className="run-spinner" aria-hidden="true" />
+            <span>{t(runningVerbOf(toolProgress.tool)[0], runningVerbOf(toolProgress.tool)[1])}</span>
+            {toolProgress.path !== undefined && <span className="write-progress-target">{pathBasename(toolProgress.path)}</span>}
+            <span>{t(`${toolProgress.lines} lines`, `${toolProgress.lines} 行`)}</span>
           </div>
         )}
     </main>

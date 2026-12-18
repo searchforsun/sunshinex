@@ -7,6 +7,7 @@ import { ToolRegistry } from './tools';
 import { RunLedger } from './ledger';
 import { SafetyChain } from './security/chain';
 import { BatchRunner } from './batch-runner';
+import { toolArgsProgressOf } from './tool-args-progress';
 import { stableSegmentOf } from './prompts/shared';
 import { entityContainersLineAssembled } from './entity-containers';
 import { autoCompactionBudget, chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction } from './context';
@@ -371,6 +372,9 @@ export class Reactor {
         const reqStart = Date.now();
         let roundGenMs = 0;
         let roundTtftMs: number | undefined;
+        // 生成期工具入参进度门（write/edit 在途行数）：250ms 节流 + 值变才发——解析成本只落在
+        // 非节流帧；呈现面瞬态旁路（零链面零 journal），前缀缓存零影响（与 token/reasoning 同族）
+        const progressGate = new Map<number, { ms: number; lines: number; path?: string }>();
         const outcome = await this.chatRound(adapter, steps, step, compactedUpToStep, {
           onCache: (c) => {
             if (c > 0) cacheHitTokens = cacheBase + c;
@@ -400,6 +404,17 @@ export class Reactor {
             this.emit('usage', undefined, { tokens: t, turnTotal: tokensUsed, cacheHitTotal: cacheHitTokens, promptTotal: promptTokens, completionTotal: completionUsed, genMsTotal: Math.round(genMs), ttftMsTotal: Math.round(ttftMs), ttftRoundsTotal: ttftRounds });
           },
           onReasoning: (t) => this.emit('reasoning', t),
+          onToolArgs: (calls) => {
+            const now = Date.now();
+            for (const c of calls) {
+              const prog = toolArgsProgressOf(c.name ?? '', c.args);
+              if (prog.lines === undefined) continue; // 非进度工具/目标字段未现：无可报
+              const gate = progressGate.get(c.index);
+              if (gate !== undefined && (now - gate.ms < 250 || (gate.lines === prog.lines && gate.path === prog.path))) continue;
+              progressGate.set(c.index, { ms: now, lines: prog.lines, ...(prog.path !== undefined ? { path: prog.path } : {}) });
+              this.emit('tool-args', undefined, { index: c.index, ...(c.name !== undefined ? { tool: c.name } : {}), ...(prog.path !== undefined ? { path: prog.path } : {}), lines: prog.lines });
+            }
+          },
         }, opts?.effort, this.deps.signal, promote);
         if (outcome.done) {
           done = true;

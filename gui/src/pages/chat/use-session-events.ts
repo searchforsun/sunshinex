@@ -5,6 +5,7 @@ import type { GuiApprovalReq, GuiAskAnswer, GuiAskReq, GuiPlanApprovalReq, GuiPl
 import type { ChatEntry, ChatState } from '../../chat-reducer';
 import { applyChatEvent, appendUserMessage, initialChatState, markDanglingRunsStopped, prependSeed, seedChatFromSnapshot } from '../../chat-reducer';
 import type { SnapshotTranscriptEntry } from '../../chat-reducer';
+import type { ToolProgress } from './chat-types';
 import { coalesceStreamBatch } from './stream-coalesce';
 import type { SessionEvent, TodoItem } from '../../../../src/types';
 import type { ChatSink } from '../Chat';
@@ -102,6 +103,9 @@ export function useSessionEvents(deps: {
   /** 队列暂停态播种（「中断同时暂停队列」）：快照 queuePaused 回填;
    *  可缺省（side-chat 等无暂停面板的调用方零破坏） */
   setQueuePaused?: Dispatch<SetStateAction<boolean>>;
+  /** 生成期写入进度(tool-args 帧投影):write/edit 在途行数流区进度行;可缺省
+   *  (side-chat 等旁路面零破坏)——tool-call(write/edit 出牌)/model-end/done/error 即清 */
+  setToolProgress?: Dispatch<SetStateAction<ToolProgress | null>>;
   /** 会话 pill(snapshot 回显面) */
   setSessMode: Dispatch<SetStateAction<'read-only' | 'acceptEdits' | 'full-access' | 'plan'>>;
   setSessEffort: Dispatch<SetStateAction<string | undefined>>;
@@ -144,6 +148,7 @@ export function useSessionEvents(deps: {
     setChat,
     setQueued,
     setQueuePaused,
+    setToolProgress,
     setSessMode,
     setSessEffort,
     setArchived,
@@ -523,6 +528,9 @@ export function useSessionEvents(deps: {
         // G14.137 todo_write → 任务标签「会话待办」区上抛(清单全量替换语义)——G6 input 暂存
         // 两分支已随 P11 T7 字段单源退役(条目 name/input/result 由内核 reducer 直挂),本臂只余 todo 上抛
         if (e.type === 'tool-call') {
+          // 生成期进度行让位:write/edit 真实工具行出牌(pending/running 任一形态)即清——
+          // 并行批他工具出牌不清(写入仍在生成,进度行存续)
+          if ((e.text ?? '') === 'write' || (e.text ?? '') === 'edit') setToolProgress?.(null);
           const cid = typeof e.payload?.callId === 'string' ? e.payload.callId : '';
           if (cid !== '' && (e.text ?? '') === 'todo_write' && onTodos !== undefined) {
             const raw = e.payload?.input;
@@ -579,9 +587,22 @@ export function useSessionEvents(deps: {
           return;
         }
         seqMark(seq);
+        if (e.type === 'tool-args') {
+          // 生成期 write/edit 入参进度(reactor 已 250ms 节流):瞬态呈现面——不入转录投影
+          // (reducer 有同款守卫)、不进合批队(直投最新值);tool-call 出牌/model-end/done 即清
+          const tool = typeof e.payload?.tool === 'string' ? e.payload.tool : '';
+          const lines = typeof e.payload?.lines === 'number' ? e.payload.lines : -1;
+          if (tool !== '' && lines >= 0) {
+            const path = typeof e.payload?.path === 'string' ? e.payload.path : undefined;
+            setToolProgress?.({ tool, ...(path !== undefined && path !== '' ? { path } : {}), lines });
+          }
+          return;
+        }
+        if (e.type === 'model-end') setToolProgress?.(null); // 轮收束无出牌:进度行随清(防陈旧残行)
         // 终态帧立即冲刷(先按序落账排队帧,再投终态),其余帧按 STREAM_BATCH_MS 合批——见 streamQueueRef 注
         if (e.type === 'done' || e.type === 'error') {
           flushStream();
+          setToolProgress?.(null); // run 收束:进度行终清(与 model-end 双保险)
           startTransition(() => setChat((c) => applyChatEvent(c, e)));
           scheduleTailAudit(); // 轮收束对账:帧洞自愈(见 tailAuditTimerRef 注——丢结构帧的错序不再留到手动重进)
           return;

@@ -338,6 +338,9 @@ type SessionEventType =
   | 'user'
   // G14.100 runmeta 帧:run 收尾元数据广播(实时轮尾汇总条;journal 落档同步 pump)
   | 'runmeta'
+  // 生成期工具入参进度帧(reactor 节流发射;write/edit 在途行数与目标路径):呈现面瞬态旁路——
+  // 不产转录条目(reducer no-op 不封段)、零 journal;GUI 流区进度行,tool-call 出牌即替换
+  | 'tool-args'
   // P5 等待队列变更帧(spec §12):队列任何变更广播全量列表(payload.items)——TUI/GUI 实时识别,
   // 退役快照轮询;不经 pump 主链(旁路帧:不喂转录内核/影子投影,防边界误闭合)
   | 'queue'

@@ -148,7 +148,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 
 ## 12. 交互面构建规范（TUI / GUI）
 
-构建规范、组件选型登记与 GUI 风格铁律九条唯一登记 `docs/GUI-STYLE.md`；交互面只做参数解析与呈现，共用 `src/runtime.ts` 装配根，只消费 SessionEvents 与 asker 契约。
+构建规范、组件选型登记与 GUI 风格铁律十条唯一登记 `docs/GUI-STYLE.md`；交互面只做参数解析与呈现，共用 `src/runtime.ts` 装配根，只消费 SessionEvents 与 asker 契约。
 
 ## 13. 平台兼容性目标
 
@@ -189,6 +189,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | R3 提示词面动态源（§10） | 同上 | |
 | R4 spawn 平台约束（§13） | 同上 | |
 | R5 title= / 内联硬编码色值（GUI-STYLE 铁律 2/9） | 同上 | 图标尺寸归 icon-min.test，不双份 |
+| GUI 界面文案克制（GUI-STYLE 铁律 10） | 无法机检（判断性规则） | 人工评审；技术债登记见 docs/TECH-DEBT.md R 类 |
 | 现行豁免登记 | 6 处——R1×5（`cli/index.ts` 入口分发经 runTui 进 TUI、`cli/commands/selfcheck.ts` 冒烟消费 tui/selfcheck-smoke、`serve/commands.ts` 命令清单数据面居 tui/slash-commands、`serve/session-handlers.ts` restoreSession 三位点共用函数居 tui/session-snapshots（§10 钦定）、`session/journal.ts` type-only 留档残留（D80①））+ R5×1（`gui/src/pages/Files.tsx` 棋盘格 conic-gradient 渐变，2026-10-26 用户裁定视觉形态） | 豁免随收敛清退、登记册见各行 `arch-check-allow` 标注 |
 | §2 低频操作段 / §5 依赖台账 / §12 构建规范与铁律 / §3 全树 | `docs/RELEASE-DEPLOY.md` / `docs/DEPS-LEDGER.md` / `docs/GUI-STYLE.md` / `docs/REPO-MAP.md` | 正文只留指针，搬家零删减 |
 | 实证验收纪律六条（§9） | 无法机检 | 本节承载 |

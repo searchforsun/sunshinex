@@ -577,6 +577,7 @@ function patchTailTokenEntries(
 export function applyChatEvent(s: ChatState, e: SessionEvent): ChatState {
   if (typeof e.payload?.subagent === 'string') return s; // 子智能体事件另轨(Agents 标签,G8d):主流零条目零计数
   if (e.type === 'queue') return s; // P5 队列面事件(UseSessionEvents 截收 setQueued):不入转录投影(防御——default 分支会把当边界误闭合开启段)
+  if (e.type === 'tool-args') return s; // 生成期入参进度帧(UseSessionEvents 截收 setToolProgress):不入转录投影(种子窗缓冲重放路径可达本函数,与 queue 同款守卫)
   return applySubagentChatEvent(s, e);
 }
 
