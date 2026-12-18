@@ -392,6 +392,18 @@ export class SubagentRunner {
     return this.rootProvider?.() ?? this.deps.root ?? null;
   }
 
+  /** 隔离意图判定单点（fork 块与外置分流共用，防两处谓词漂移；D2 双通道：入参优先于 agent.md frontmatter 声明）。
+   *  registry 解析 throw（未知名）吞为 false——声明面缺失按无隔离（D3 同族静默） */
+  private wantsIsolation(input: SubagentSpawnInput): boolean {
+    if (input.isolation === 'worktree') return true;
+    if (input.agent_id === undefined) return false;
+    try {
+      return this.agents.resolve(input.agent_id)?.isolation === 'worktree';
+    } catch {
+      return false;
+    }
+  }
+
   /** 隔离树收口单点（规格 D4）：干净树自动删（含分支，零链行）；有改动/登记缺失 → 保留 + 路径提示（结论/补丁行前注）；
    * 收口失败逐项容忍，尽力而为 */
   private settleSubagentTree(iso?: { name: string; tree: string }): string | undefined {
@@ -636,25 +648,47 @@ export class SubagentRunner {
         `Subagent concurrency limit reached (${SUBAGENT_CONCURRENCY_LIMIT})`,
       );
     }
-    // 外置分流（spec §5，零 fork）：不建种子历史、不派生子注册表、不占 fork 在飞计数（外置 runner 自带
+    // 外置分流（spec §5/§5.1，零 fork）：不建种子历史、不派生子注册表、不占 fork 在飞计数（外置 runner 自带
     // 并发信号量）。位置钉死在 fork 并发护栏之后、在飞计数/delegation 事件面之前——护栏对两通道同样生效，
-    // 计数与事件序归 fork 专用；worktree 隔离是 fork 子 Reactor 语义（安全链 withRoot+cwd），外置进程
-    // 自带工作目录管理不建树——cwd 取活动根（worktree 会话随 rootProvider 翻转）。agent_id 在场 = 角色框定
-    // 拼简报首行（2026-12-18 放宽裁定）；deadline 缺省 30min（长任务缺省量级）
+    // 计数与事件序归 fork 专用。agent_id 在场 = 角色框定拼简报首行（2026-12-18 放宽裁定）；deadline 缺省
+    // 30min（长任务缺省量级）。worktree 隔离继承（§5.1 禁静默丢参）：意图判定与 fork 块同一谓词单点
+    // （wantsIsolation，D2 双通道），建树调用形态与 D3 降级逐字对齐 fork 块（非 git 仓/root 缺席 → 静默无树，
+    // cwd 取活动根；建树硬失败 → fail INCOMPLETE fail-bounded）；树收口走 settleSubagentTree 既有单点
+    // （finally 收口，运行终态即收口）。本路径禁 appendChain（零主链写入不变量）——脏树保留说明拼 reply
+    // 正文尾随工具观察回流；失败路径 note 丢失可接受（失败全文即观察）
     if (normalized.external !== undefined) {
       const ext = this.deps.externalRunner;
       if (ext === undefined) return fail('NOT_SUPPORTED', 'external agents are not wired in this assembly');
       const brief = spec.roleLine !== undefined ? `${spec.roleLine}\n\n${spec.taskLine}` : spec.taskLine;
-      const cwd = this.forkRoot() ?? this.deps.root ?? process.cwd();
-      return ext.run({
-        id: normalized.external,
-        label,
-        prompt: brief,
-        cwd,
-        deadlineAt: budget.deadlineAt ?? Date.now() + 30 * 60_000,
-        ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
-        ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}),
-      });
+      const rootCwd = this.forkRoot() ?? this.deps.root ?? process.cwd();
+      let iso: { name: string; tree: string } | undefined;
+      if (this.wantsIsolation(normalized) && this.deps.root !== undefined && isRepo(this.deps.root)) {
+        const created = createWorktree(this.deps.root, dataDirReal(this.deps.root), subagentTreeName(label));
+        if (created.ok) iso = { name: created.value.name, tree: created.value.path };
+        else if (created.error.code !== 'WORKTREE_NOT_A_REPO') {
+          return fail('INCOMPLETE', `[${label}] isolation failed (${created.error.code})`);
+        }
+      }
+      let runResult: Result<{ reply: string; tokens: number }> | undefined;
+      let keptNote: string | undefined;
+      try {
+        runResult = await ext.run({
+          id: normalized.external,
+          label,
+          prompt: brief,
+          ...(iso !== undefined ? { cwd: iso.tree } : { cwd: rootCwd }),
+          deadlineAt: budget.deadlineAt ?? Date.now() + 30 * 60_000,
+          ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
+          ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}),
+        });
+      } finally {
+        keptNote = this.settleSubagentTree(iso);
+      }
+      if (runResult === undefined || !runResult.ok) {
+        // 失败透传（keptNote 丢失可接受：错误全文即工具观察；belt 分支防 runner 契约外无值返回）
+        return runResult ?? fail('INCOMPLETE', `[${label}] external runner ended without a result`);
+      }
+      return ok({ reply: keptNote !== undefined ? `${runResult.value.reply}\n\n${keptNote}` : runResult.value.reply, tokens: runResult.value.tokens });
     }
     // 追加消息：resume 在场 = 种子改取目标累计步（复用上下文续跑），不再 fork 新实例；
     // 三态 fail-fast（在飞 INVALID_STATE / 未知名 INVALID_ARG 带可续跑清单），早退先于在飞计数（零计数污染）
@@ -702,17 +736,10 @@ export class SubagentRunner {
           },
         });
       }
-      // D2 双通道声明（入参优先于 frontmatter）；D3 静默兜底——root 缺失或非 git 仓 → iso 静默置空，
-      // 零链行、主工作区执行（隔离是增强非承诺）；是仓但建树失败 → fail-bounded 补丁行回链，父任务不炸
-      const declaredByAgent = (() => {
-        if (input.agent_id === undefined) return false;
-        try {
-          return this.agents.resolve(input.agent_id)?.isolation === 'worktree';
-        } catch {
-          return false;
-        }
-      })();
-      const wantsIso = input.isolation === 'worktree' || declaredByAgent;
+      // D2 双通道声明（入参优先于 frontmatter，谓词单点 wantsIsolation——fork 与外置分流共用）；D3 静默兜底——
+      // root 缺失或非 git 仓 → iso 静默置空，零链行、主工作区执行（隔离是增强非承诺）；是仓但建树失败 →
+      // fail-bounded 补丁行回链，父任务不炸
+      const wantsIso = this.wantsIsolation(input);
       let iso: { name: string; tree: string } | undefined;
       if (wantsIso && this.deps.root !== undefined && isRepo(this.deps.root)) {
         const created = createWorktree(this.deps.root, dataDirReal(this.deps.root), subagentTreeName(finalLabel));
