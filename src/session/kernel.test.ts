@@ -727,3 +727,25 @@ test('4A-3b: reasoning→token 段切换不进快速路径——thinking 封段(
   assert.equal(es[es.length - 1]!.kind, 'assistant');
   assert.equal(es[es.length - 1]!.md, 'answer more', '切换后正文在新 assistant 段续拼');
 });
+
+test('⑮ tool-args 与思考行解耦(用户裁定):thinking 段不因进度帧封口/计时照旧,assistant 正文段不拆', () => {
+  // ① thinking 开启中 → tool-args 不封口:思考行照旧「思考中计时→思考了几秒」,
+  //   进度幕归进度幕(两者不耦合);thinking 段照旧由 done/段切换封口
+  let s = reduce(initialKernelState(), ev('reasoning', 'thinking line', undefined, 1000));
+  const thinkSeq = s.openSeg;
+  assert.ok(thinkSeq! > 0, 'reasoning 开 thinking 段');
+  s = reduce(s, ev('tool-args', undefined, { index: 0, tool: 'write', lines: 12 }, 6500));
+  const think = s.entries.find((e) => e.seq === thinkSeq);
+  assert.equal(think!.status, 'running', 'thinking 段不因进度帧封口(开启段 running,⓱ 口径)');
+  assert.equal(think!.seconds, undefined, '思考计时不被进度帧写入');
+  assert.equal(s.openSeg, thinkSeq, '开启段游标不动');
+  const after = reduce(s, ev('tool-args', undefined, { index: 0, tool: 'write', lines: 30 }, 9000));
+  assert.equal(after, s, '后续进度帧零扰动');
+  // ② assistant 正文段开启中 → tool-args 不拆流式正文
+  let s2 = reduce(initialKernelState(), ev('token', '正文还在流', undefined, 1000));
+  const replySeq = s2.openSeg;
+  s2 = reduce(s2, ev('tool-args', undefined, { index: 0, tool: 'write', lines: 5 }, 4000));
+  const reply = s2.entries.find((e) => e.seq === replySeq);
+  assert.equal(reply!.status, 'running', 'assistant 正文段不被进度帧拆口(开启段 running)');
+  assert.equal(reply!.md, '正文还在流');
+});
