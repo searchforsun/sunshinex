@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { WorkspaceRow } from '../connection';
-import { loadStoredMap, pathBasename, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
+import { isDefaultWorkspaceRow, loadStoredMap, pathBasename, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
 import { t } from '../i18n';
 import { readUsageStats } from '../usage-stats';
 import { useSessionInfoCards } from '../session-info-cards';
@@ -527,7 +527,7 @@ export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
     if (r.hidden === true) return false;
     if (r.sessionCount === 0) return false;
     if (r.root === undefined) return true;
-    if (pathBasename(r.root) === 'sunshinex-default') return false; // G14.34:默认锚点不入 PROJECTS(会话走 RECENTS)
+    if (isDefaultWorkspaceRow(r)) return false; // G14.34:默认锚点不入 PROJECTS(会话走 RECENTS);2026-12-18 单点 isDefaultWorkspaceRow(daemon isDefault 字段优先)
     return true;
   });
 }
@@ -537,10 +537,9 @@ export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
  *  (daemon createSession 同规则解析)。新建 Sunx 弹窗缺省工作目录锚消费(sunx P1 Task 6) */
 export function defaultWorkspaceAnchor(rows: WorkspaceRow[] | null): string {
   const usable = (rows ?? []).filter((r) => r.root !== undefined && r.root !== '');
-  const isDefaultNm = (nm: string): boolean => nm === 'default' || nm.startsWith('sunshinex-default');
   const anchor =
     usable.find((r) => r.root !== undefined && pathBasename(r.root) === 'sunshinex-default') ??
-    usable.find((r) => isDefaultNm(pathBasename(r.root ?? r.slug)));
+    usable.find(isDefaultWorkspaceRow);
   return anchor?.root ?? 'default';
 }
 

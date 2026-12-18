@@ -7,7 +7,7 @@ import type { SunxGroupRow } from '../connection-types';
 import { t } from '../i18n';
 import { DEFAULT_GROUP_ID } from '../group-contract';
 import { isRemoteRoot } from '../root-scheme';
-import { errText, openSettingsPane, pathBasename } from '../ui-util';
+import { errText, isDefaultWorkspaceRow, openSettingsPane, pathBasename } from '../ui-util';
 import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { NewGroupDialog } from './NewGroupDialog';
@@ -237,10 +237,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
 
   /** 提交根(创建=picked 锚定;编辑不消费) */
   const target = picked.trim() === '' ? 'default' : picked.trim();
-  const isDefaultPicked = (() => {
-    const nm = pathBasename(target);
-    return nm === 'default' || nm.startsWith('sunshinex-default');
-  })();
+  const isDefaultPicked = isDefaultWorkspaceRow({ root: target }); // 2026-12-18 单点收敛
   /** 远程锚面(Task 14):picked 为 ssh:// 形态时选择条换云图标——确认链零改口
       (newSession(root) URI 原样透传,daemon 侧已支持) */
   const targetRemote = isRemoteRoot(target);
@@ -255,7 +252,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
     const r = edit?.root ?? '';
     if (r.trim() === '') return t('Default workspace', '默认工作区');
     const nm = pathBasename(r);
-    if (nm === 'default' || nm.startsWith('sunshinex-default')) return t('Default workspace', '默认工作区');
+    if (isDefaultWorkspaceRow({ root: r })) return t('Default workspace', '默认工作区');
     return `${nm} · ${pillDeviceLabel(r, rows.find((x) => x.root === r) as { hostName?: string } | undefined, t)}`;
   })();
   /** 姓名必填(trim 后非空)+ busy 锁(提交中禁重复提交) */

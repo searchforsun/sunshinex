@@ -5,7 +5,7 @@ import { ArrowUp, ChevronDown, Cloud, Folder, FolderGit2, GitBranch, Mic, Monito
 import { WelcomeHeldBranchDialog, WelcomeIsoBranchDialog, WelcomeIsoDialog, WelcomeSwitchDialog } from './welcome-send-dialogs';
 import { ProjectSelect, pillDeviceLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
-import { applyFilePick, dropRefsOf, pathBasename, insertRefBase, insertRefPick, insertRefToken, openSettingsPane } from '../ui-util';
+import { applyFilePick, dropRefsOf, isDefaultWorkspaceRow, pathBasename, insertRefBase, insertRefPick, insertRefToken, openSettingsPane } from '../ui-util';
 import { atomicRange, hasMentionTokens, tokenDeleteRange, tokenSpanAt } from '../mention-lexer';
 import { baseModelName } from '../ui-util';
 import { ModeIcon } from '../composer/mode-menu';
@@ -188,10 +188,7 @@ export function WelcomeComposer({
   }, [picked, onPickedChange]);
   const baseName = pathBasename;
   /** G14.34:默认锚点统一显示「默认工作区」(default/sunshinex-default*带尾哈希变体同义) */
-  const isDefaultPicked = picked !== '' && (() => {
-    const nm = baseName(picked);
-    return nm === 'default' || nm.startsWith('sunshinex-default');
-  })();
+  const isDefaultPicked = picked !== '' && isDefaultWorkspaceRow({ root: picked }); // 2026-12-18 单点收敛
   /** 选中条统一样式(「图标(电脑或云) 全局统一;默认锚不带设备段」+同日
    *  「全局 · 分隔改一主一副:项目主信息+设备定位信息(小一点暗一点)」):未选=选择项目(Folder),
    *  默认锚=默认工作区(Monitor),实体项目=项目名 · 设备段——项目名=别名优先回 basename(主段在前,
@@ -418,7 +415,6 @@ export function WelcomeComposer({
           onChange={(v) => {
             setGoal(v);
             setWelcomeSlashDismissed(null); // G14.213 Esc 收起后任何编辑即重新放行 / 面板
-            if (v.includes('/')) fetchWelcomeSkills(); // G14.213 惰性拉技能清单(敲 / 起手一次)
             // G14.124 面板跟随输入(光标前 @token 即开);无匹配=渲染面自然关闭
             const caret = goalRef.current?.selectionStart ?? v.length;
             const m = /@([\w./:\\-]*)$/.exec(v.slice(0, caret));
@@ -439,7 +435,6 @@ export function WelcomeComposer({
             }
           }}
           onKeyDown={(e) => {
-            if (e.key === '/') fetchWelcomeSkills(); // G14.213 / 起手即拉技能清单
             // G14.212 token 原子性(与会话内同构):整删 + 不可在 token 中间落字(键入/IME)
             if (e.key === 'Backspace' || e.key === 'Delete') {
               const ta = e.currentTarget as HTMLTextAreaElement;

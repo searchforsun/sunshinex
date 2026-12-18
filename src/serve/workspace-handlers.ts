@@ -459,12 +459,17 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
     } else if (root !== undefined) {
       kind = 'local';
     }
+    // 默认锚点工作区只读标记(2026-12-18 统一收敛):root 末段走 isDefaultWorkspaceSlug 单点
+    // (与 G14.96 降级判定同源;'default' 旧仓库锚/ sunshinex-default* 同义坍缩);远端 root 末段
+    // 不命中。GUI 默认工作区判定统一读本字段,不再各面自拼 basename
+    const isDefault = root !== undefined && isDefaultWorkspaceSlug(path.basename(root.replace(/[\\/]+$/, '')));
     // createdAt=注册目录创建时刻(birthtime;项目排序「创建时间」维度的数据面)
     rows.push({
       ...(root !== undefined ? { root } : {}),
       ...(kind !== undefined ? { kind } : {}),
       ...(hostId !== undefined ? { hostId } : {}),
       ...(hostName !== undefined ? { hostName } : {}),
+      ...(isDefault ? { isDefault: true } : {}),
       // 显示名别名：可选字段向后兼容（旧 GUI 忽略），缺省=无别名
       ...(name !== undefined ? { name } : {}),
       slug: ent.name,

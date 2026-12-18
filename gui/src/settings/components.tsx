@@ -105,7 +105,7 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
   /** 行数据源:开弹层惰性拉 + 改名/删除/创建回源(宿主 onRenamed/onRemoved 旁挂上抛) */
   const fetchRows = (): void => {
     conn?.workspaces?.().then((ws) => {
-      setRows(ws.map((w) => ({ slug: w.slug, root: w.root, name: w.name, kind: w.kind, hostId: w.hostId, hostName: w.hostName, sessionCount: 0 })));
+      setRows(ws.map((w) => ({ slug: w.slug, root: w.root, name: w.name, kind: w.kind, hostId: w.hostId, hostName: w.hostName, ...(w.isDefault === true ? { isDefault: true } : {}), sessionCount: 0 })));
     }, () => setRows([]));
   };
   useEffect(() => {
@@ -128,7 +128,7 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
   ];
   // 选中条前缀图标(「选中后,选中行前面显示对应图标」):全局 Globe/全部项目
   // FolderOpen/项目行=行图标同源单点(远程 Cloud/默认锚 Monitor/本地 Folder)
-  const TriggerIcon = root === '' ? Globe : allowAllProjects && root === 'all' ? FolderOpen : projectRowIcon(root, pickedRow?.slug);
+  const TriggerIcon = root === '' ? Globe : allowAllProjects && root === 'all' ? FolderOpen : projectRowIcon(root, pickedRow?.slug, pickedRow?.isDefault);
   return (
     <div className="sx-dd sx-dd-fixed sx-scope-bar">
       <button

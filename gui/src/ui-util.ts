@@ -526,6 +526,16 @@ export function wsName(row: { root?: string; slug: string; name?: string }): str
   return legacyWsName(row.slug);
 }
 
+/** 默认锚行判定单点（2026-12-18 统一收敛）：daemon `/workspaces` 行 `isDefault` 只读字段为主
+ *  （由 daemon isDefaultWorkspaceSlug 单点按 root 末段算出）；旧 daemon/合成行无字段时回落
+ *  root ?? slug 末段 default|sunshinex-default* 同义判定（原各面自拼 basename 的规则原样）。
+ *  所有 GUI 默认工作区判定读本单点；不复用用户可改的 name 别名。 */
+export function isDefaultWorkspaceRow(r: { root?: string; slug?: string; isDefault?: boolean }): boolean {
+  if (r.isDefault === true) return true;
+  const nm = pathBasename(r.root ?? r.slug ?? '');
+  return nm === 'default' || nm.startsWith('sunshinex-default');
+}
+
 
 /** 设置窗格跳转事件（「项目下拉框远程项目三个点加远程主机配置,点击跳转设置页」）：
  *  ProjectSelect 行菜单「远程主机配置」等「任意层级直达设置窗格」场景——窗口事件解耦

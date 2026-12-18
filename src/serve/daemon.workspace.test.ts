@@ -105,6 +105,8 @@ interface WorkspaceRow {
   hostName?: string;
   /** 2026-12-06 项目显示名别名透出(⑩ 锚用) */
   name?: string;
+  /** 2026-12-18 默认锚行只读标记(①b 锚用) */
+  isDefault?: boolean;
 }
 
 test('① GET /workspaces：createSession 落 workspace.json（root 反解）；历史工作区无档 slug-only；sessionCount=sessions jsonl 数；无 token 401', async () => {
@@ -153,6 +155,31 @@ test('① GET /workspaces：createSession 落 workspace.json（root 反解）；
     assert.equal(legacy.root, undefined, '无 workspace.json → root undefined（前端不可 attach）');
     assert.equal(legacy.sessionCount, 1, '历史档计数照常');
     assert.equal(legacy.kind, undefined, '无档历史行 kind 缺省(不可 attach,不参与形态分组)');
+    assert.equal(aRow.isDefault, undefined, '普通行无 isDefault 字段（只读标记缺省=非默认）');
+  });
+});
+
+test('①b GET /workspaces isDefault 只读标记（2026-12-18 统一收敛）：默认锚行 true（root 末段 isDefaultWorkspaceSlug 单点，含历史 slug-only 锚行降级）；普通行缺省', async () => {
+  await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
+    const { base, tmp } = ctx;
+    const anchorRoot = path.join(tmp, 'sunshinex-default');
+    const normalRoot = path.join(tmp, 'root-normal');
+    fs.mkdirSync(anchorRoot, { recursive: true });
+    fs.mkdirSync(normalRoot, { recursive: true });
+    await ctx.newSession(anchorRoot);
+    await ctx.newSession(normalRoot);
+    // 历史默认锚 slug-only 行（无 workspace.json → root 回落 defaultScratchRootPath）
+    const legacyAnchorSlug = 'legacy-sunshinex-default-1234abcd';
+    const legacySess = path.join(projectsRoot(), legacyAnchorSlug, 'data', 'sessions');
+    fs.mkdirSync(legacySess, { recursive: true });
+    fs.writeFileSync(path.join(legacySess, 'old.jsonl'), JSON.stringify({ t: 'header', v: 1, id: 'old', createdAt: new Date().toISOString() }) + '\n', 'utf8');
+
+    const rows = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
+    assert.equal(rows.find((x) => x.root === path.resolve(anchorRoot))?.isDefault, true, '默认锚行 isDefault=true');
+    assert.equal(rows.find((x) => x.root === path.resolve(normalRoot))?.isDefault, undefined, '普通行无 isDefault 字段');
+    const legacyAnchor = rows.find((x) => x.slug === legacyAnchorSlug);
+    assert.ok(legacyAnchor, '历史默认锚 slug-only 行在场');
+    assert.equal(legacyAnchor.isDefault, true, '历史默认锚行（root 降级锚定路径）同判 isDefault=true');
   });
 });
 

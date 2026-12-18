@@ -13,7 +13,7 @@ import { SettingsShell } from '../SettingsShell';
 
 const EMPTY_SETTINGS = { keys: [], permissions: { merged: { deny: [], allow: [], additionalDirs: [] }, project: { deny: [], allow: [], additionalDirs: [] }, global: { deny: [], allow: [], additionalDirs: [] } }, providers: { choices: [], apiKeyPresent: {}, warnings: [] } };
 
-function makeConn(workspaces: () => Promise<Array<{ slug: string; root?: string; name?: string }>>) {
+function makeConn(workspaces: () => Promise<Array<{ slug: string; root?: string; name?: string; isDefault?: boolean }>>) {
   const promptsList = vi.fn(() => Promise.resolve([]));
   const conn = {
     settings: () => Promise.resolve(EMPTY_SETTINGS),
@@ -75,6 +75,14 @@ describe('SettingsShell 默认锚哨兵 default 解析', () => {
     expect(promptsList).not.toHaveBeenCalled(); // 在途:不挂 pane
     resolveRows([{ slug: 'C-Users-sunshine-AppData-Local-Temp-sunshinex-default-x', root: 'C:\\tmp\\sunshinex-default' }]);
     await waitFor(() => expect(promptsList).toHaveBeenCalledWith('C:\\tmp\\sunshinex-default'));
+  });
+
+  it('daemon isDefault 只读字段优先（2026-12-18 统一收敛）：root 末段非默认命名也按锚行解析', async () => {
+    const { conn, promptsList } = makeConn(() =>
+      Promise.resolve([{ slug: 'ws-anchor', root: 'C:\\custom\\anchor-dir', isDefault: true }]),
+    );
+    render(<SettingsShell conn={conn} root="default" onBack={vi.fn()} requestedPane={{ id: 'prompts' }} />);
+    await waitFor(() => expect(promptsList).toHaveBeenCalledWith('C:\\custom\\anchor-dir'));
   });
 
   it('解析失败回落全局（root 省参），哨兵零外泄、不卡加载态', async () => {

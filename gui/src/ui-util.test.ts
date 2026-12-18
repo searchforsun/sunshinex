@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chaseScrollBottom, cleanPathInput, isAbsPath, joinWsPath, lightFirstPanelRow, messageTimeMs, normRel, rAFConverge, remoteAbsOf, workspaceOfAbs } from './ui-util';
+import { chaseScrollBottom, cleanPathInput, isAbsPath, isDefaultWorkspaceRow, joinWsPath, lightFirstPanelRow, messageTimeMs, normRel, rAFConverge, remoteAbsOf, workspaceOfAbs } from './ui-util';
 import { setLanguage } from './i18n';
 
 /** rAFConverge/chaseScrollBottom 特征化钉(2026-10-27 技术债轮 D54② 抽取前先锚):
@@ -236,5 +236,21 @@ describe('lightFirstPanelRow 顶栏触发点绑定(2026-11-25 报障「后台任
     } finally {
       root.remove();
     }
+  });
+});
+
+describe('isDefaultWorkspaceRow（默认锚行判定单点，2026-12-18 统一收敛）', () => {
+  it('daemon isDefault 字段优先（有字段不再看路径）；无字段回落 root ?? slug 末段 default|sunshinex-default*', () => {
+    // isDefault 字段为真即默认（root 任意，字段由 daemon isDefaultWorkspaceSlug 单点算出）
+    expect(isDefaultWorkspaceRow({ isDefault: true, root: '/w/foo', slug: 'w-foo' })).toBe(true);
+    // 无字段回落：root 末段 sunshinex-default 锚 / 旧仓库 default
+    expect(isDefaultWorkspaceRow({ root: 'C:\\tmp\\sunshinex-default' })).toBe(true);
+    expect(isDefaultWorkspaceRow({ root: '/tmp/sunshinex-default-5898ce7a' })).toBe(true);
+    expect(isDefaultWorkspaceRow({ slug: 'default' })).toBe(true);
+    // 普通项目行：false
+    expect(isDefaultWorkspaceRow({ root: '/w/proj', slug: 'w-proj' })).toBe(false);
+    // 带哈希折叠 slug（无斜杠）不能靠 basename 回落命中——依赖 daemon isDefault 字段
+    expect(isDefaultWorkspaceRow({ slug: 'C-Users-x-Temp-sunshinex-default-5898ce7a4018' })).toBe(false);
+    expect(isDefaultWorkspaceRow({ isDefault: true, slug: 'C-Users-x-Temp-sunshinex-default-5898ce7a4018' })).toBe(true);
   });
 });

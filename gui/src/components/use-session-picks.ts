@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { pathBasename } from '../ui-util';
+import { isDefaultWorkspaceRow, pathBasename } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import type { SessionRow, SunxGroupRow, WorkspaceRow } from '../connection-types';
 import type { BgTaskRow, TaskBoardState } from '../projection';
@@ -50,7 +50,7 @@ export function useSessionPicks(conn: SessionPicksConn | null, currentJournalId?
         conn.settingsChannels?.().catch(() => ({ channels: [] as Array<{ id: string; name?: string; platform?: string }> })) ?? Promise.resolve({ channels: [] }),
       ]);
       const wsTargets = wsRes
-        .filter((w) => w.hidden !== true && w.sessionCount > 0 && w.root !== undefined && w.root !== '' && pathBasename(w.root) !== 'sunshinex-default')
+        .filter((w) => w.hidden !== true && w.sessionCount > 0 && w.root !== undefined && w.root !== '' && !isDefaultWorkspaceRow(w))
         .sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))
         .slice(0, 16);
       const wsSessions =

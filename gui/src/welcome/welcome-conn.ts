@@ -7,7 +7,7 @@ export interface WelcomeComposerConn {
   dirpicker(path?: string): Promise<{ path: string; parent: string; dirs: string[] }>;
   /** 行形=WorkspaceRow 结构子集+别名/远程归属透传(use-welcome-workspaces WelcomeWorkspaceRow
    *  同形——ProjectSelect 项目选择行消费;daemon 运行时自带这些字段,可选声明兼容旧测试桩) */
-  workspaces(): Promise<Array<{ slug: string; root?: string; sessionCount: number; name?: string; kind?: 'local' | 'remote'; hostId?: string; hostName?: string }>>;
+  workspaces(): Promise<Array<{ slug: string; root?: string; sessionCount: number; name?: string; isDefault?: boolean; kind?: 'local' | 'remote'; hostId?: string; hostName?: string }>>;
   newSession(root: string, mode?: 'acceptEdits' | 'full-access', worktree?: boolean, branch?: string): Promise<{ sessionId: string; worktree?: { name: string; path: string; branch: string } }>;
   /** 建项目(ProjectCreateDialog 消费):本地={path} 注册既有目录(幂等)/远程={remote:{hostId,path}}
    *  (T7 形态;注册面不收 name——显示名别名经下方 renameWorkspace 补链) */

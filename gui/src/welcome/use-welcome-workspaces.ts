@@ -1,6 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { pruneRecentDirs, readRecentDirs, rememberDir } from './recent-dirs';
-import { pathBasename } from '../ui-util';
+import { isDefaultWorkspaceRow, pathBasename } from '../ui-util';
 import type { WelcomeComposerConn } from './welcome-conn';
 
 /** 工作区清单行(WorkspaceRow 结构子集+别名/远程归属字段透传):conn.workspaces()(整只
@@ -14,6 +14,7 @@ export type WelcomeWorkspaceRow = {
   kind?: 'local' | 'remote';
   hostId?: string;
   hostName?: string;
+  isDefault?: boolean;
 };
 
 /** 欢迎页工作区清单簇（D62 批C，自 WelcomeComposer 外提;公共项目组件 Task C2 收敛:
@@ -78,14 +79,14 @@ export function useWelcomeWorkspaces(
         // 'default'(daemon createSession 同规则解析)。default 行置顶。basename 取 pathBasename 单点。
         // G14.34 去重:default 与 sunshinex-default*(含旧临时锚点的带尾哈希变体)同义——
         // 全部坍缩为唯一「默认工作区」项(root 取现存锚点行;全无则回落字面 'default')
-        const isDefaultNm = (nm: string): boolean => nm === 'default' || nm.startsWith('sunshinex-default');
+        // 2026-12-18 统一收敛:默认锚判定走 isDefaultWorkspaceRow 单点(daemon isDefault 字段优先)
         const anchorRow =
           usable.find((r) => r.root !== undefined && pathBasename(r.root) === 'sunshinex-default') ??
-          usable.find((r) => isDefaultNm(pathBasename(r.root ?? r.slug)));
-        const deduped = usable.filter((r) => !isDefaultNm(pathBasename(r.root ?? r.slug)));
+          usable.find(isDefaultWorkspaceRow);
+        const deduped = usable.filter((r) => !isDefaultWorkspaceRow(r));
         const withDefault = anchorRow !== undefined
           ? [anchorRow, ...deduped]
-          : [{ slug: 'default', root: 'default', sessionCount: 0 }, ...deduped];
+          : [{ slug: 'default', root: 'default', sessionCount: 0, isDefault: true }, ...deduped];
         setRows(withDefault);
         setPicked((p) => {
           if (p === '') return anchorRow?.root ?? 'default';
@@ -113,9 +114,8 @@ export function useWelcomeWorkspaces(
     } else if (presetSeq !== undefined && presetSeq > 0) {
       // 显式新对话:持久选择清档+选默认锚(行表已在场用现值,否则 refreshRows 回填后由守卫落锚)
       try { localStorage.setItem('sx-welcome:project', ''); } catch { /* 隐私模式忽略 */ }
-      const isDefaultNm = (nm: string): boolean => nm === 'default' || nm.startsWith('sunshinex-default');
       const anchor = rows.find((r) => r.root !== undefined && pathBasename(r.root) === 'sunshinex-default')
-        ?? rows.find((r) => isDefaultNm(pathBasename(r.root ?? r.slug)));
+        ?? rows.find(isDefaultWorkspaceRow);
       setPicked(anchor?.root ?? 'default');
       refreshRows();
     }

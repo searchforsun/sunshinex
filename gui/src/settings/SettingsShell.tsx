@@ -36,7 +36,7 @@ import { StoragePane } from './StoragePane';
 import { RemoteHostsPane } from './RemoteHostsPane';
 import type { RemoteHostsPaneConn } from './RemoteHostsPane';
 import type { SettingsScope } from './components';
-import { isDefaultWorkspaceRow } from '../project-picker/ProjectSelect';
+import { isDefaultWorkspaceRow } from '../ui-util';
 import type { WorkspaceRow } from '../connection';
 import type { CacheClearResp, CacheStatusResp } from '../connection-types';
 import { useConfigChanged } from '../use-config-changed';

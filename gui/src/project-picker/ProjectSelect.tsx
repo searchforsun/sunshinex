@@ -5,7 +5,7 @@ import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
 import type { RemoteHost } from '../connection';
 import { t } from '../i18n';
-import { isRemoteExpose, pathBasename } from '../ui-util';
+import { isDefaultWorkspaceRow, isRemoteExpose, pathBasename } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { FolderAddIcon, CardCopy } from '../components/project-row-ui';
 import { splitHostField } from '../components/remote-host-form';
@@ -53,6 +53,8 @@ export interface ProjectSelectRow {
   hostId?: string;
   /** remote 行:主机显示名(HostStore 档案查;空串=「主机已删」占位——回档案 name/host 拆段) */
   hostName?: string;
+  /** 默认锚点工作区只读标记(2026-12-18 daemon /workspaces 行透出;isDefaultWorkspaceRow 单点消费) */
+  isDefault?: boolean;
 }
 
 /** 连接面(收窄子集;App 实传整只 Connection 运行时满足,旧测试桩可选成员缺名即降级) */
@@ -71,20 +73,11 @@ export interface ProjectSelectConn {
   onRemoved?: () => void;
 }
 
-/** 默认锚判定单点(basename 'default'/'sunshinex-default*' 同义;use-welcome-workspaces 同规则) */
-const isDefaultName = (nm: string): boolean => nm === 'default' || nm.startsWith('sunshinex-default');
-
-/** 默认锚行判定单点(注册表行面:root ?? slug 末段配 isDefaultName 同规则——SettingsShell 'default'
- *  哨兵解析等消费面共用;别名 name 可缺/可为用户自起别名,不参与判定) */
-export function isDefaultWorkspaceRow(r: { root?: string; slug?: string }): boolean {
-  return isDefaultName(pathBasename(r.root ?? r.slug ?? ''));
-}
-
 /** 行显示名公共单点(组件内行渲染/筛选 + 消费方选中条回显共用, 「回显也要显示
  *  定义的项目别名」):默认锚=「默认工作区」;其余别名优先回 basename。r.slug 可缺(消费方合成行)。 */
-export function projectRowLabel(r: { root?: string; slug?: string; name?: string }, t: (en: string, zh: string) => string): string {
+export function projectRowLabel(r: { root?: string; slug?: string; name?: string; isDefault?: boolean }, t: (en: string, zh: string) => string): string {
   const nm = pathBasename(r.root ?? r.slug ?? '');
-  if (isDefaultName(nm)) return t('Default workspace', '默认工作区');
+  if (isDefaultWorkspaceRow(r)) return t('Default workspace', '默认工作区');
   const alias = (r.name ?? '').trim();
   return alias !== '' ? alias : nm;
 }
@@ -92,10 +85,10 @@ export function projectRowLabel(r: { root?: string; slug?: string; name?: string
 /** 行前缀图标公共单点(行渲染/消费方选中条同源, 「选中后,选中行前面显示
  *  对应图标」):远程 Cloud/默认锚 Monitor/其余本地 Folder;「全局」/「全部项目」两合成行不在
  *  此列(调用方自取 Globe/FolderOpen)。 */
-export function projectRowIcon(root: string | undefined, slug?: string): LucideIcon {
+export function projectRowIcon(root: string | undefined, slug?: string, isDefault?: boolean): LucideIcon {
   const key = root ?? slug ?? '';
   if (isRemoteRoot(key)) return Cloud;
-  if (isDefaultName(pathBasename(key))) return Monitor;
+  if (isDefaultWorkspaceRow({ root, slug, ...(isDefault === true ? { isDefault: true } : {}) })) return Monitor;
   return Folder;
 }
 
@@ -255,10 +248,10 @@ export function ProjectSelect({
               </button>
             ))}
         {[...projRows]
-          .sort((a, b) => Number(isDefaultName(pathBasename(b.root ?? b.slug))) - Number(isDefaultName(pathBasename(a.root ?? a.slug))))
+          .sort((a, b) => Number(isDefaultWorkspaceRow(b)) - Number(isDefaultWorkspaceRow(a)))
           .map((r) => {
           const label = rowLabel(r);
-          const isDefault = isDefaultName(pathBasename(r.root ?? r.slug));
+          const isDefault = isDefaultWorkspaceRow(r);
           const remote = r.root !== undefined && isRemoteRoot(r.root); // 谓词判定(Task 14;禁手拼)
           const own = remote ? hostOwn(r) : '';
           return (
@@ -273,7 +266,7 @@ export function ProjectSelect({
               >
                 {/* 前缀图标=行图标单点(默认锚=Monitor 此电脑语义,常驻第一;
                     远程 Cloud/本地 Folder)。14px(§13.1 icon-min 硬门);远程 tint 类随行透出 */}
-                {(() => { const RowIcon = projectRowIcon(r.root, r.slug); return <RowIcon size={14} strokeWidth={1.75} aria-hidden="true" className={remote ? 'proj-remote' : undefined} />; })()}
+                {(() => { const RowIcon = projectRowIcon(r.root, r.slug, r.isDefault); return <RowIcon size={14} strokeWidth={1.75} aria-hidden="true" className={remote ? 'proj-remote' : undefined} />; })()}
                 {label}
                 {/* 后置所属(行改动点③):远程行设备名,弱化小字贴行右缘;aria-hidden=
                     补充视觉信息不入可及名(行名保持=项目名,读屏主语义不混入主机档案) */}

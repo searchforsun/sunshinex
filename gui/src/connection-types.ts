@@ -156,6 +156,10 @@ export interface WorkspaceRow {
   /** 工作区显示名别名(项目显示名别名面,Task A daemon GET /workspaces 同读档点透出;
    *  空串/缺档不出=可选字段向后兼容)——项目选择行/侧栏组头显示别名优先,无别名回 basename */
   name?: string;
+  /** 默认锚点工作区只读标记(2026-12-18 统一收敛;daemon isDefaultWorkspaceSlug 单点按 root
+   *  末段算出——默认锚行 true、普通行缺省)。GUI 默认工作区判定统一走 isDefaultWorkspaceRow
+   *  单点读本字段(旧 daemon 无字段则 basename 回落) */
+  isDefault?: boolean;
   /** 移除(隐藏)标记(「移除项目不影响项目选择下拉框」):侧栏项目组渲染层
    *  滤除(hidden+0 会话),下拉/选择器照常可见 */
   hidden?: boolean;
