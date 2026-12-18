@@ -2295,10 +2295,6 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   color: var(--fg-tertiary); font-size: calc(14px * var(--fz));
   font-variant-numeric: tabular-nums;
 }
-/* 生成期写入进度行(tool-args 帧投影,复用 run-live-line 形):动词+目标名(accent 提亮)+
-   在途行数(终态由工具行 +N 接棒,同一把尺) */
-.write-progress-line { min-width: 0; }
-.write-progress-line .write-progress-target { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 左菜单拖宽把手同右栏款(G14.50 起):8px 命中区,高亮 2px 细线 */.sx-menu-resizer { position: relative; background: transparent; }.sx-menu-resizer::before { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; }.sx-menu-resizer:hover::before, .sx-menu-resizer.active::before { background: color-mix(in srgb, var(--fg) 40%, transparent); }.sx-menu-resizer:hover, .sx-menu-resizer.active { background: transparent; }
 

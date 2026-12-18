@@ -42,12 +42,18 @@ export function toolArgsProgressOf(toolName: string, argsJson: string): ToolArgs
       // \uXXXX 后 4 位十六进制收集（escape 位已复位，本分支独占消费防普通路径双计）
       uniN -= 1;
       uniBuf += c;
-      if (uniN === 0 && st === 'inVal' && key === field) {
-        if (uniBuf.toLowerCase() === '000a') {
-          lines += 1;
-          tail = 0;
-        } else {
-          tail += 1;
+      if (uniN === 0) {
+        if (st === 'inVal' && key === field) {
+          if (uniBuf.toLowerCase() === '000a') {
+            lines += 1;
+            tail = 0;
+          } else {
+            tail += 1;
+          }
+        }
+        if (st === 'inVal' && key === 'path') {
+          const code = parseInt(uniBuf, 16);
+          if (Number.isFinite(code)) cur += String.fromCodePoint(code);
         }
       }
       continue;
@@ -55,11 +61,14 @@ export function toolArgsProgressOf(toolName: string, argsJson: string): ToolArgs
     if (inStr && escape) {
       escape = false;
       const onField = st === 'inVal' && key === field;
+      const onPath = st === 'inVal' && key === 'path';
       if (c === 'u') {
         uniN = 4;
         uniBuf = '';
         continue;
       }
+      // path 值回放解码原文（Windows 路径的 \\ 转义不回放即成「C:Userssunshine」断路径）
+      if (onPath) cur += c === 'n' ? '\n' : c === 't' ? '\t' : c === 'r' ? '\r' : c;
       if (onField && c === 'n') {
         lines += 1;
         tail = 0;

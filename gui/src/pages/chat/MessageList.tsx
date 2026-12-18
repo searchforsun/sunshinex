@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom';
 import { t } from '../../i18n';
 import { zoomScale } from '../../ui-zoom';
 import type { Connection } from '../../connection';
-import { fmtTokens as fmtTokensShared, rAFConverge, pathBasename } from '../../ui-util';
+import { fmtTokens as fmtTokensShared, rAFConverge } from '../../ui-util';
 import { groupEntriesByDay } from '../../chat-groups';
 import type { ChatEntry } from '../../chat-reducer';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
@@ -18,7 +18,9 @@ import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRan
 import { rememberUnitHeight, unitHeightsFor } from './unit-heights';
 import { markProgBottom } from './use-chat-scroll';
 import { peekScrollAnchor } from './scroll-mem';
-import { runningVerbOf } from './tool-entry-data';
+import { fileLabelOf, runningVerbOf } from './tool-entry-data';
+import { ToolIcon } from './tool-entry-icon';
+import { FileIcon } from '../../file-icon';
 import type { UnitSpan } from './transcript-units';
 function fmtTokens(n: number): string {
   return fmtTokensShared(n);
@@ -1641,14 +1643,28 @@ export function MessageList(props: MessageListProps): JSX.Element {
             {usageOn && <span>{fmtTokens(liveTokens)}</span>}
           </div>
         )}
-        {toolProgress !== undefined && (
-          <div className="run-live-line write-progress-line" role="status" aria-label="write progress">
-            <span className="run-spinner" aria-hidden="true" />
-            <span>{t(runningVerbOf(toolProgress.tool)[0], runningVerbOf(toolProgress.tool)[1])}</span>
-            {toolProgress.path !== undefined && <span className="write-progress-target">{pathBasename(toolProgress.path)}</span>}
-            <span>{t(`${toolProgress.lines} lines`, `${toolProgress.lines} 行`)}</span>
-          </div>
-        )}
+        {toolProgress !== undefined && (() => {
+          // 生成期影子工具行（GUI-STYLE 铁律 10 用户裁定「原地动态变化」）：与 write/edit 真实工具行
+          // 同形同位（流区末行=未来出牌位）——图标+流光动词+文件图标+文件名+「+N -0」原地递增，
+          // tool-call 出牌即被同位真实行接棒（行形/左缘/字级全同，视觉只有数字定格）
+          const label = fileLabelOf(toolProgress.path ?? '');
+          const verb = runningVerbOf(toolProgress.tool);
+          return (
+            <div className="entry entry-tool write-progress-row" data-tool={toolProgress.tool} role="status" aria-label="write progress">
+              <div className="tool-summary tool-summary-static">
+                <ToolIcon verb={toolProgress.tool} />
+                <span className="tool-verb exec-running">
+                  <span className="exec-running-text">{t(verb[0], verb[1])}</span>
+                </span>
+                {toolProgress.path !== undefined && <FileIcon path={toolProgress.path} />}
+                <span className="tool-file-base">{label.base}</span>
+                {label.dir !== '' && <span className="tool-file-rel">{' '}{label.dir}</span>}
+                <span className="tool-stat tool-stat-add">{' '}+{toolProgress.lines}</span>
+                <span className="tool-stat tool-stat-del">{' '}-0</span>
+              </div>
+            </div>
+          );
+        })()}
     </main>
   );
 }

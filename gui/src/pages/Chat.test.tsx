@@ -2746,25 +2746,31 @@ describe('leader 链接定位(2026-11-08 成员转录页点 leader → 主对话
     expect(document.querySelector('.entry-locate')).toBeNull();
     r.unmount();
   });
-  it('生成期写入进度行:tool-args 帧投影流区进度行(动词+目标+行数),write 出牌即替换;run 收束终清', async () => {
+  it('生成期影子工具行:tool-args 帧投影与 write/edit 工具行同形原地(动词+文件+「+N -0」),出牌即替换;run 收束终清', async () => {
     mountChat([{ seq: 1, ts: DAY1, kind: 'user', md: '写个文件' }]);
     await flushed();
     fire({ type: 'tool-args', payload: { index: 0, tool: 'write', path: 'docs/design.md', lines: 89 }, ts: Date.now() } as SessionEvent);
-    const row = document.querySelector('.write-progress-line');
+    const row = document.querySelector('.write-progress-row');
     expect(row).not.toBeNull();
+    expect(row!.getAttribute('data-tool')).toBe('write');
+    expect(row!.querySelector('.tool-verb.exec-running')).not.toBeNull(); // 流光动词与运行行同源
+    expect(row!.querySelector('.tool-stat-add')).not.toBeNull();
+    expect(row!.textContent).toContain('Writing file');
     expect(row!.textContent).toContain('design.md');
-    expect(row!.textContent).toContain('89');
-    // write 真实工具行出牌:进度行让位(并行他工具出牌不清——仍以 write/edit 为准)
+    expect(row!.textContent).toContain('+89');
+    expect(row!.textContent).toContain('-0');
+    // write 真实工具行出牌:影子行让位(并行他工具出牌不清——仍以 write/edit 为准)
     fire({ type: 'tool-call', text: 'write', payload: { callId: 'c1', input: { path: 'docs/design.md', content: 'x' }, status: 'pending' }, ts: Date.now() });
-    expect(document.querySelector('.write-progress-line')).toBeNull();
-    // 二次生成期进度(edit 面:动词行 RUNNING_LABELS 同源+目标+行数);model-end 轮收束无出牌:防陈旧残行
+    expect(document.querySelector('.write-progress-row')).toBeNull();
+    // 二次生成期进度(edit 面:同形原地「+N -0」);model-end 轮收束无出牌:防陈旧残行
     fire({ type: 'tool-args', payload: { index: 0, tool: 'edit', path: 'b.ts', lines: 3 }, ts: Date.now() } as SessionEvent);
-    const editRow = document.querySelector('.write-progress-line');
+    const editRow = document.querySelector('.write-progress-row');
     expect(editRow).not.toBeNull();
+    expect(editRow!.getAttribute('data-tool')).toBe('edit');
     expect(editRow!.textContent).toContain('Editing file');
     expect(editRow!.textContent).toContain('b.ts');
-    expect(editRow!.textContent).toContain('3');
+    expect(editRow!.textContent).toContain('+3');
     fire({ type: 'model-end', payload: { step: 1 }, ts: Date.now() });
-    expect(document.querySelector('.write-progress-line')).toBeNull();
+    expect(document.querySelector('.write-progress-row')).toBeNull();
   });
 });

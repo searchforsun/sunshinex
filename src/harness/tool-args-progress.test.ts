@@ -49,3 +49,13 @@ test('布尔/null 字面量值跳过不串位;空串值 0 行', () => {
   const p = toolArgsProgressOf('edit', '{"path":"a.ts","oldString":"x","replaceAll":true,"newString":""}');
   assert.deepEqual(p, { path: 'a.ts', lines: 0 });
 });
+
+test('Windows 路径反斜杠转义回放:\\\\ 不被吞(「C:Userssunshine」断路径回归钉)', () => {
+  const p = toolArgsProgressOf('write', '{"path":"C:\\\\Users\\\\sunshine\\\\a.md","content":"l1"}');
+  assert.equal(p.path, 'C:\\Users\\sunshine\\a.md');
+  assert.equal(p.lines, 1);
+  // 流式中途(路径已闭合、content 在途)同样带回放
+  const mid = toolArgsProgressOf('write', '{"path":"C:\\\\Users\\\\sunshine\\\\a.md","content":"l1\\nl2');
+  assert.equal(mid.path, 'C:\\Users\\sunshine\\a.md');
+  assert.equal(mid.lines, 2);
+});
