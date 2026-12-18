@@ -6,6 +6,7 @@
  *  tool_result 与 tool_use 的 callId 配对按发序 FIFO 尽力而为(外部 CLI 输出非契约面)。
  *  分层口径:board 只依赖 ExternalExecutorLike 最小接口(本文件产),真装配在 harness/index.ts;
  *  本文件只依赖 sandbox/tasks/types/executor 接口,零 board 反向引用(无环)。 */
+import { shellQuote } from '../../shellquote';
 import type { SessionEvent, ToolBackend } from '../../types';
 import type { TaskRegistry } from '../../harness/tasks';
 import type { Executor } from '../executor';
@@ -36,11 +37,6 @@ export const MAX_EXTERNAL_CONCURRENT = 2;
 
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-/** POSIX 单引号转义('…'\''…' 形态):shell 决议交 sandbox 既有链,引号形态单点在此 */
-function shellQuote(s: string): string {
-  return `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
 export class ExternalCliExecutor implements ExternalExecutorLike, Executor {
