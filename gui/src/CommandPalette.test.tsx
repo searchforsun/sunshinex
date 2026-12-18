@@ -32,9 +32,13 @@ describe('filterCommands 命令过滤(G10-C4)', () => {
 });
 
 describe('slashTokenAt 令牌边界(2026-12-18 用户实测「输入 /mid + URL 面板弹出全量技能」)', () => {
-  it('行首/空白后可触发;URL 与路径里的斜杠不触发斜杠面板', () => {
+  it('仅整段最开头 / = 命令+技能;其余位置仅空白后触发=仅技能;URL 与路径里的斜杠不触发', () => {
     expect(slashTokenAt('/mid', 4)).toEqual({ query: 'mid', from: 0, atStart: true });
+    // 换行后虽为行首,但不是整段最开头——系统命令带合法性校验,只出技能池
+    expect(slashTokenAt('第一行\n/mid', 8)).toEqual({ query: 'mid', from: 4, atStart: false });
     expect(slashTokenAt('前文 /mid', 7)).toEqual({ query: 'mid', from: 3, atStart: false });
+    expect(slashTokenAt('第一行/中文', 6)).toBeNull(); // 行中无空格不触发(中文紧贴斜杠同样)
+    expect(slashTokenAt('前文/中文', 5)).toBeNull(); // 行中无空格不触发(中文紧贴斜杠同样)
     expect(slashTokenAt('/mid https://project.feishu.cn/test-liepin/issue/detail/7203096575', 72)).toBeNull();
     expect(slashTokenAt('https://', 8)).toBeNull();
     expect(slashTokenAt('a/b', 3)).toBeNull();

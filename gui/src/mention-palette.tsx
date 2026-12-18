@@ -817,13 +817,14 @@ export const slashTokenAt = (text: string, caret: number): { query: string; from
   const m = /\/([\w-]*)$/.exec(before);
   if (m === null) return null;
   const from = m.index;
-  // 斜杠词只认行首/空白后(或紧贴上枚 chip 尾):URL/path 内的 `/` 不是命令令牌——
-  // 否则光标落在 https:// 或路径斜杠后,面板会按空查询弹出全部技能/命令。
-  if (from > 0) {
+  const atStart = from === 0;
+  // 系统命令带合法性校验,只有整段输入最开头的 `/` 才进入命令池;行中仅空白后(或紧随实体 chip 尾)
+  // 触发且只出技能池。URL/路径内的 `/` 不是命令令牌(否则光标落在 https:// 或路径斜杠后会弹全量候选)
+  if (!atStart) {
     const prev = before[from - 1] ?? '';
     if (!/\s/.test(prev) && prev !== '⟧' && prev !== '】') return null;
   }
-  return { query: m[1] ?? '', from, atStart: from === 0 };
+  return { query: m[1] ?? '', from, atStart };
 };
 
 export function expandFileRefs(
