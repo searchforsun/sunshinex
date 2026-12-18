@@ -121,7 +121,7 @@ function mountRight(opts: { running?: boolean; input?: string; hasImages?: boole
 }
 
 describe('ComposerPillsRight 语音输入状态矩阵(2026-12-05 三轮+开关轮:solo 白底/从属位无底/总开关默认关)', () => {
-  it('接线+闲+空草稿:solo 白底声纹麦独占发送槽位,发送/停止都不在', async () => {
+  it('接线+闲+空草稿:solo 白底麦克风独占发送槽位,发送/停止都不在', async () => {
     mountRight({});
     const mic = await screen.findByRole('button', { name: 'voice input' }); // 等可用性惰检落地
     expect(mic.className).toContain('solo'); // 独占发送槽位=白底(同 .send 形,三轮裁定①)
@@ -130,21 +130,21 @@ describe('ComposerPillsRight 语音输入状态矩阵(2026-12-05 三轮+开关�
     expect(screen.queryByRole('button', { name: 'stop' })).toBeNull();
   });
 
-  it('接线+闲+纯图附件(正文空):声纹麦+发送并存,声纹麦转从属位无底(三轮裁定②)', async () => {
+  it('接线+闲+纯图附件(正文空):麦克风+发送并存,麦克风转从属位无底(三轮裁定②)', async () => {
     mountRight({ hasImages: true });
     const mic = await screen.findByRole('button', { name: 'voice input' });
     expect(mic.className).not.toContain('solo');
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 
-  it('接线+闲+有草稿:无底声纹麦在发送左侧(写到一半随时续说,二轮裁定)', async () => {
+  it('接线+闲+有草稿:无底麦克风在发送左侧(写到一半随时续说,二轮裁定)', async () => {
     mountRight({ input: '要发的正文' });
     const mic = await screen.findByRole('button', { name: 'voice input' });
     expect(mic.className).not.toContain('solo');
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();
   });
 
-  it('接线+运行中+空草稿:无底声纹麦在停止钮左侧(G14.89 停止口径不变)', async () => {
+  it('接线+运行中+空草稿:无底麦克风在停止钮左侧(G14.89 停止口径不变)', async () => {
     mountRight({ running: true });
     const mic = await screen.findByRole('button', { name: 'voice input' });
     expect(mic.className).not.toContain('solo');
@@ -152,7 +152,7 @@ describe('ComposerPillsRight 语音输入状态矩阵(2026-12-05 三轮+开关�
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
   });
 
-  it('接线+运行中+有草稿:无底声纹麦在入队发送左侧(G14.89 运行中有内容=发送口径不变)', async () => {
+  it('接线+运行中+有草稿:无底麦克风在入队发送左侧(G14.89 运行中有内容=发送口径不变)', async () => {
     mountRight({ running: true, input: '运行中补话' });
     expect(await screen.findByRole('button', { name: 'voice input' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'send' })).toBeTruthy();

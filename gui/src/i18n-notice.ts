@@ -70,6 +70,17 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Nothing to delete yet$/, zh: '暂无可删除的会话档' },
   { re: /^Archive first \(\/archive\), then \/delete$/, zh: '先归档（/archive）再删除' },
   { re: /^Session deleted$/, zh: '已删除' },
+  // —— 远程主机连接/部署阶段台账（serve/remote connection-pool.ts + deployer.ts；daemon 恒英文）——
+  { re: /^Connecting and authenticating over SSH(…)?$/, zh: '建立 SSH 连接与认证$1' },
+  { re: /^Remote environment ready$/, zh: '远程环境就绪' },
+  { re: /^Checking remote environment(…)?$/, zh: '检测远程环境$1' },
+  { re: /^Downloading Node\.js (\S+) ([^\s…]+)(…)?$/, zh: '下载 Node.js $1 $2 发行包$3' },
+  { re: /^Uploading to remote host(…)?$/, zh: '上传到远程机$1' },
+  { re: /^Node\.js (\S+) installed$/, zh: 'Node.js $1 安装完成' },
+  { re: /^Environment probe complete — node (\S+)$/, zh: '环境探测完成,node $1' },
+  { re: /^Auto-installing Node\.js (\S+)(…)?$/, zh: '自动安装 Node.js $1$2' },
+  { re: /^Remote server ready — version matches$/, zh: '远程 server 已就绪,版本一致' },
+  { re: /^Deploying remote server(…)?$/, zh: '部署远程 server$1' },
   // —— /status（状态词闭集拆分映射,未知状态词落泛式透传）与命令中断泛式（尾部兜底）——
   { re: /^session (\S+) · running · model (.+?) · mode (.+)$/, zh: '会话 $1 · 运行中 · 模型 $2 · 权限 $3' },
   { re: /^session (\S+) · idle · model (.+?) · mode (.+)$/, zh: '会话 $1 · 空闲 · 模型 $2 · 权限 $3' },

@@ -1070,25 +1070,25 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    「loading 用真转圈,箭头自转滑稽」:loading 渲染 run-spinner 环(组件侧替换 svg,箭头旋转规则退役),
    环色用 fg-on-solid(发送钮为实心前景底,--fg 系配色在底上不可见),尺寸 14px 中心对齐 */
 .sx-composer .send .run-spinner { width: 14px; height: 14px; background: none; border-color: transparent; border-top-color: var(--fg-on-solid); border-right-color: var(--fg-on-solid); border-bottom-color: var(--fg-on-solid); border-width: 3px; }
-/* ===== 语音输入(2026-12-05):声纹麦钮(VoiceWaveIcon 三声波棒+托架弧) =====
+/* ===== 语音输入(2026-12-05):麦克风钮(lucide Mic,与设置页导航同图标) =====
    静默=32px 幽灵圆钮(pill 同语言:透明底/fg 次级色/hover 6% 洗色);
-   录音=warn 律动三棒+呼吸光环(「控制中」徽标同语言:sx-controlling-pulse 同族);
-   失败短提示=按钮上方浮泡(sx-voice-err,6s 自清);reduced-motion 停律动停光环 */
+   录音=长条波浪钮(宽 96px:14 条 4px 圆角竖条历史带右到左流动,纯色 currentColor;悬停右侧覆盖方块停止图标);
+   失败短提示=按钮上方浮泡(sx-voice-err,6s 自清);reduced-motion 停流转动画与高度过渡 */
 .sx-voice-anchor { position: relative; display: inline-flex; flex: none; }
 .sx-voice-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: none; border-radius: 999px; background: none; color: var(--fg-secondary); position: relative; transition: background var(--dur-basic) var(--ease-enter), color var(--dur-basic) var(--ease-enter); }
 .sx-voice-btn:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg); }
-.sx-voice-btn.listening { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
-.sx-voice-btn.listening::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; border: 1.5px solid var(--warn); opacity: 0; animation: sx-voice-halo 1.6s ease-out infinite; pointer-events: none; }
-@keyframes sx-voice-halo { 0% { opacity: 0.7; transform: scale(1); } 70% { opacity: 0; transform: scale(1.35); } 100% { opacity: 0; transform: scale(1.35); } }
-.sx-voice-btn .sx-voice-bar { transform-box: fill-box; transform-origin: center; }
-.sx-voice-btn.listening .sx-voice-b1 { animation: sx-voice-bar-a 0.82s ease-in-out infinite alternate; }
-.sx-voice-btn.listening .sx-voice-b2 { animation: sx-voice-bar-b 0.68s ease-in-out infinite alternate; }
-.sx-voice-btn.listening .sx-voice-b3 { animation: sx-voice-bar-a 0.9s ease-in-out 0.21s infinite alternate; }
-@keyframes sx-voice-bar-a { from { transform: scaleY(0.5); } to { transform: scaleY(1.7); } }
-@keyframes sx-voice-bar-b { from { transform: scaleY(0.62); } to { transform: scaleY(1); } }
+.sx-voice-btn.listening { width: 96px; padding: 0 7px; justify-content: center; color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+/* 录音波浪钮(语音输入·纯色):14 条 4px 圆角胶囊竖条等距(2px 缝)历史条带——新帧右端入、旧帧左移=右到左流动;
+   常驻只显波纹,悬停/键盘聚焦右侧覆盖方块停止图标(不隐藏波纹);高度 4~12px 随电平 80ms 过渡 */
+.sx-voice-btn .sx-voice-wave { display: inline-flex; align-items: center; justify-content: space-between; gap: 2px; width: 82px; height: 14px; }
+.sx-voice-btn .sx-voice-wave-bar { width: 4px; flex: none; min-height: 4px; border-radius: 999px; background: currentColor; transition: height 80ms linear; }
+.sx-voice-btn.listening .sx-voice-stop { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--fg) 8%, var(--surface-elevated)); opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+.sx-voice-btn.listening:hover .sx-voice-stop,
+.sx-voice-btn.listening:focus-visible .sx-voice-stop { opacity: 1; }
+.sx-voice-btn.listening.transcribing { width: 32px; padding: 0; }
 /* solo(独占发送槽位,2026-12-05 三轮用户裁定「在输入按钮位置=原来的白色底;在发送钮左侧才
    去掉白底」):与 .send 同款实心前景圆(--send-bg/::before 构造逐字同源,含下方光栅化兼容)。
-   录音态除外(:not(.listening))——白底+warn 律动混色违和,录音即回 warn 洗色形态 */
+   录音态除外(:not(.listening))——白底+声波纹混色违和,录音即回幽灵底形态 */
 .sx-composer .sx-voice-btn.solo:not(.listening) { --send-bg: var(--fg); z-index: 0; background: none; color: var(--fg-on-solid); }
 .sx-composer .sx-voice-btn.solo:not(.listening):hover { --send-bg: color-mix(in srgb, var(--fg) 85%, #fff); background: none; color: var(--fg-on-solid); }
 .sx-composer .sx-voice-btn.solo:not(.listening)::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--send-bg); filter: blur(0.45px); transition: background var(--dur-basic) var(--ease-enter); }
@@ -1099,8 +1099,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* width:max-content 必带:气泡是 absolute,收缩宽默认被包含块(.sx-voice-anchor=32px 钮宽)钳死,
    CJK 逐字换行成竖条(2026-12-05 用户实测);max-content 显式按整行取宽,max-width 封顶换行 */
 @media (prefers-reduced-motion: reduce) {
-  .sx-voice-btn.listening::after { animation: none; opacity: 0.5; }
-  .sx-voice-btn.listening .sx-voice-bar { animation: none; }
+  .sx-voice-btn .sx-voice-wave-bar { transition: none; }
 }
 /* 会话语境(G9-B4 平移):限宽居中+贴底;.composer 由 ComposerCard 卡根复用,不再持卡面样式 */.composer {
   flex: none;

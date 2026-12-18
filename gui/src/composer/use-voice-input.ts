@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { t } from '../i18n';
 import { bytesToBase64 } from '../b64';
 import { PcmRecorder } from './pcm-recorder';
+import { VOICE_WAVE_BARS } from './VoiceWaveIndicator';
 import type { VoiceRecorder } from './pcm-recorder';
 import { registerVoiceResponder } from './voice-bus';
 import { VOICE_STREAM_READY_TIMEOUT_MS, VOICE_STREAM_SAMPLE_RATE } from '../../../src/serve/voice-stream-wire';
@@ -23,7 +24,8 @@ export type { VoiceRecorder };
  * 门禁(「不存在语音模型配置则关闭语音输入开关」):voiceInput=on **且** voiceModels 有 enabled
  * 生效条目(activeBatch/activeStream 任一非 null)才可用——无任何语音模型配置=所有引擎一并关
  * (Win+H 桥与 Web Speech 不例外);settings 惰检 + config-changed 热跟随;失败按缺省关。
- * 听写文以起听光标为锚合成进草稿;录音期用户手改草稿就地重锚(各引擎同 compose 单点)。
+ * 听写文以起听光标(光标后)为锚合成进草稿;录音期用户手改草稿就地重锚(各引擎同 compose 单点,
+ * 防下一帧合成把用户删除/输入覆盖回去)。
  */
 
 /** Web Speech API 最小面(标准名与 Chromium 前缀同形,局部窄类型防全局类型漂移) */
@@ -72,6 +74,8 @@ export interface VoiceStreamRecorder {
   stopStreaming(): void;
   abort(): void;
   onCap?: () => void;
+  /** 录音电平回调(声波纹竖条;0..1,约 80ms 一帧) */
+  onLevel?: (level: number) => void;
 }
 
 /** ASCII 词邻接缝合:左右任一侧含 CJK/标点/空白则直连,两侧都是 ASCII 词即补单空格(中英混排) */
@@ -79,6 +83,17 @@ const joinSp = (a: string, b: string): string => {
   if (a === '' || b === '') return a + b;
   return a + (/\w$/.test(a) && /^\w/.test(b) ? ' ' : '') + b;
 };
+
+/** 听写文合成纯函数:base[0..caret) + appended + interim + base[caret..);pin=合成段尾沿。
+ *  空听写期(dict='')恒等 base(不误插空格);compose 与手改重锚共用单点防口径漂移 */
+function composeDraft(base: string, caret: number, appended: string, interim: string): { text: string; pin: number } {
+  const pre = base.slice(0, caret);
+  const post = base.slice(caret);
+  const dict = joinSp(appended, interim);
+  const head = joinSp(pre, dict);
+  const text = dict !== '' ? joinSp(head, post) : base;
+  return { text, pin: head.length };
+}
 
 export interface VoiceInputDeps {
   /** 当前草稿(经 ref 桥供事件回调取当拍值) */
@@ -100,6 +115,8 @@ export interface VoiceInput {
   readonly listening: boolean;
   /** 桌面引擎转写在途(收束后、文本落框前;按钮显 spinner) */
   readonly transcribing: boolean;
+  /** 录音电平历史(声波纹条带;最后 16 帧 0..1,非录音态空数组) */
+  readonly levels: readonly number[];
   /** 失败短提示(非空=气泡在钮上方,6s 自清) */
   readonly error: string | null;
   readonly toggle: () => void;
@@ -132,6 +149,11 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
   const [transcribing, setTranscribing] = useState(false);
   const transcribingRef = useRef(false);
   transcribingRef.current = transcribing;
+  const [levels, setLevels] = useState<number[]>([]);
+  /** 电平帧入队(声波纹:保最后 VOICE_WAVE_BARS 帧,新帧右端尾追、旧帧左移=右到左流动) */
+  const pushLevel = useCallback((lv: number): void => {
+    setLevels((prev) => [...prev.slice(-(VOICE_WAVE_BARS - 1)), lv]);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const recRef = useRef<VoiceRecognition | null>(null);
   const pcmRef = useRef<VoiceRecorder | null>(null);
@@ -151,25 +173,50 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
   const appendedRef = useRef('');
   const interimRef = useRef('');
 
-  /** 听写文合成进草稿(光标钉在合成段尾沿;rAF 等受控重渲提交后再钉)——两引擎共用单点 */
+  /** 待钉位(compose 写入后 React 提交再落钉——受控 textarea 重渲会把选区推到末尾,rAF 单次
+   *  可能与提交竞态导致钉位丢失,故以 useLayoutEffect 在提交后兜底重钉) */
+  const pendingPinRef = useRef<number | null>(null);
+
+  /** 听写文合成进草稿(插在起听光标锚位,光标钉在合成段尾沿;rAF+提交后兜底双保险)——各引擎共用单点 */
   const compose = useCallback((interim: string): void => {
     const { setValue: set, inputRef: ta } = liveRef.current;
-    const base = baseRef.current;
-    const caret = caretRef.current;
-    const pre = base.slice(0, caret);
-    const post = base.slice(caret);
-    // 空听写期不缝合(dict=''):草稿原样保留,光标居词中也不误插空格
-    const dict = joinSp(appendedRef.current, interim);
-    const head = joinSp(pre, dict);
-    const text = dict !== '' ? joinSp(head, post) : base;
+    const { text, pin: pinAt } = composeDraft(baseRef.current, caretRef.current, appendedRef.current, interim);
+    pendingPinRef.current = pinAt;
     set(text);
     const pin = (): void => {
       const el = ta.current;
-      if (el !== null) el.setSelectionRange(head.length, head.length);
+      if (el !== null) el.setSelectionRange(pinAt, pinAt);
     };
     // rAF 缺席环境(jsdom 等):同步兜底钉位(受控提交重置光标的回归面仅影响钉点精度,不影响文本)
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(pin);
     else pin();
+  }, []);
+
+  // React 提交后落钉(受控 textarea 重渲把选区推到末尾时,提交后的 effect 再钉回目标位)
+  useLayoutEffect(() => {
+    const p = pendingPinRef.current;
+    if (p === null) return;
+    pendingPinRef.current = null;
+    const el = liveRef.current.inputRef.current;
+    if (el !== null) el.setSelectionRange(p, p);
+  });
+
+  /** 录音期用户手改草稿或移动光标:就地重锚(当前草稿为新基、沿用户当前位置续写、清在途分段)——
+   *  ① 草稿值被改(删除/输入)→ 重锚防下一帧合成用旧 base 快照回填被删内容(「删都删不掉」根因);
+   *  ② 仅光标被移动(未改值)→ 按新光标重锚(否则听写仍落在旧锚位=「跑到最后」)
+   *  合成面自带钉位=composeDraft.pin,与当前选区比对即区分用户移动;各引擎在每帧合成前先过此闸 */
+  const reanchorIfEdited = useCallback((): void => {
+    const cur = liveRef.current.inputRef.current;
+    if (cur === null) return;
+    const { text: expected, pin } = composeDraft(baseRef.current, caretRef.current, appendedRef.current, interimRef.current);
+    const selStart = cur.selectionStart ?? cur.value.length;
+    const selEnd = cur.selectionEnd ?? selStart;
+    if (cur.value !== expected || selStart !== pin || selEnd !== pin) {
+      baseRef.current = cur.value;
+      caretRef.current = selEnd;
+      appendedRef.current = '';
+      interimRef.current = '';
+    }
   }, []);
 
   const start = useCallback((): void => {
@@ -196,16 +243,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       rec.continuous = true;
       rec.interimResults = true;
       rec.onresult = (e) => {
-        // 录音期手改草稿:就地重锚(显形识别文已并入正文,新听写续写其后)
-        const cur = liveRef.current.inputRef.current;
-        if (cur !== null) {
-          const expected = baseRef.current.slice(0, caretRef.current) + appendedRef.current + interimRef.current + baseRef.current.slice(caretRef.current);
-          if (cur.value !== expected) {
-            baseRef.current = cur.value;
-            caretRef.current = cur.selectionEnd ?? cur.value.length;
-            appendedRef.current = '';
-          }
-        }
+        reanchorIfEdited(); // 录音期手改草稿:就地重锚
         let interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i]!;
@@ -251,7 +289,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
     } catch {
       /* 已在听(重复 start 掷 InvalidStateError):幂等忽略 */
     }
-  }, [compose, deps.conn]);
+  }, [compose, reanchorIfEdited, deps.conn]);
 
   const stop = useCallback((): void => {
     wantRef.current = false;
@@ -283,6 +321,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
     setError(null);
     const rec = deps.recorderFactory !== undefined ? deps.recorderFactory() : new PcmRecorder();
     pcmRef.current = rec;
+    rec.onLevel = pushLevel;
     try {
       await rec.start();
     } catch (e) {
@@ -297,8 +336,9 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       void stopBatch();
     };
     setListening(true);
+    setLevels(new Array<number>(VOICE_WAVE_BARS).fill(0)); // 声波纹初始平条(首帧电平前即显形)
     return true;
-  }, [deps.conn, deps.recorderFactory]);
+  }, [deps.conn, deps.recorderFactory, pushLevel]);
 
   const stopBatch = useCallback(async (): Promise<void> => {
     const rec = pcmRef.current;
@@ -306,6 +346,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
     if (rec === null || conn === undefined || typeof conn.transcribeAudio !== 'function') return;
     pcmRef.current = null;
     setListening(false);
+    setLevels([]);
     setTranscribing(true);
     try {
       const { blob, mime } = await rec.stop();
@@ -313,6 +354,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       const out = await conn.transcribeAudio({ audio, mime });
       const text = out.text.trim();
       if (text !== '') {
+        reanchorIfEdited();
         appendedRef.current = joinSp(appendedRef.current, text);
         compose('');
       }
@@ -322,7 +364,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
     } finally {
       setTranscribing(false);
     }
-  }, [deps.conn, compose]);
+  }, [deps.conn, compose, reanchorIfEdited]);
 
   // ---- 流式引擎(「默认支持流式」):voiceModels activeStream 在场时优先——/voice-stream WS 会话,
   // partial 实时替换在途分段(interim 同 Web Speech 形态)、final 按句提交 ----
@@ -331,6 +373,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
     streamRecRef.current = null;
     setListening(false);
     setTranscribing(false);
+    setLevels([]);
   }, []);
 
   const startStream = useCallback(async (): Promise<void> => {
@@ -377,6 +420,8 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
           const rec = deps.streamRecorderFactory !== undefined ? deps.streamRecorderFactory() : new PcmRecorder();
           streamRecRef.current = rec;
           rec.onCap = () => { stopStreamRef.current(); };
+          rec.onLevel = pushLevel;
+          setLevels(new Array<number>(VOICE_WAVE_BARS).fill(0));
           try {
             await rec.startStreaming((chunk) => {
               const cur = streamRef.current;
@@ -393,6 +438,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
         return;
       }
       if (f.kind === 'partial') {
+        reanchorIfEdited();
         interimRef.current = f.text ?? '';
         compose(interimRef.current);
         return;
@@ -400,6 +446,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       if (f.kind === 'final') {
         const seg = (f.text ?? '').trim();
         if (seg !== '') {
+          reanchorIfEdited();
           appendedRef.current = joinSp(appendedRef.current, seg);
           interimRef.current = '';
           compose('');
@@ -424,13 +471,14 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       streamFallbackRef.current();
       setError(t('Voice model did not start streaming (requires an OpenAI Realtime-compatible endpoint) — switched to fallback', '语音模型未进入流式(需 OpenAI Realtime 兼容端点)——已切换备用引擎'));
     }, VOICE_STREAM_READY_TIMEOUT_MS);
-  }, [deps.conn, deps.streamRecorderFactory, compose, streamCleanup]);
+  }, [deps.conn, deps.streamRecorderFactory, compose, reanchorIfEdited, streamCleanup, pushLevel]);
 
   const stopStream = useCallback((): void => {
     const ch = streamRef.current;
     const rec = streamRecRef.current;
     if (ch === null && rec === null) return;
     setTranscribing(true);
+    setLevels([]);
     if (rec !== null) rec.stopStreaming();
     streamRecRef.current = null;
     if (ch !== null) {
@@ -612,7 +660,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
     return () => clearTimeout(h);
   }, [error]);
 
-  return { supported, listening, transcribing, error, toggle };
+  return { supported, listening, transcribing, levels, error, toggle };
 }
 
 function voiceErrorText(code: string): string {

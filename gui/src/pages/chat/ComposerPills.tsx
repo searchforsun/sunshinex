@@ -1,4 +1,4 @@
-import { ArrowUp, ChevronDown, Square, SquareTerminal } from 'lucide-react';
+import { ArrowUp, ChevronDown, Mic, Square, SquareTerminal } from 'lucide-react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import { ContextRing } from '../../context-ring';
@@ -11,7 +11,7 @@ import { PlusAddIcon } from '../../components/project-row-ui';
 import { useDeveloperMode } from '../../developer-mode';
 import { useShortcutKeys } from '../../shortcuts/store';
 import { useVoiceInput } from '../../composer/use-voice-input';
-import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
+import { VoiceWaveIndicator } from '../../composer/VoiceWaveIndicator';
 // ModeIcon 值回引宿主(调用期解绑,EntryViews 同款先例;Chat 原路径再导出保 WelcomeComposer 消费)
 import { ModeMenu, sessionModeLabel, sessionModeTip } from '../../composer/mode-menu';
 import { ModeIcon } from '../../composer/mode-menu';
@@ -236,11 +236,11 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
             </div>
             {/* G14.89 运行中输入框有内容 → 显示发送(入队)而非停止;空输入才是停止。
                 「只有图片,输入框也没有变成发送按钮」:纯图附件同样算可发送内容,
-                停止钮只在「无正文且无图」时出现。语音接线面:空草稿=声纹麦占位,
+                停止钮只在「无正文且无图」时出现。语音接线面:空草稿=麦克风钮占位,
                 发送钮让位(未接线面回旧形:发送常在) */}
             {showVoice && (
-              /* 语音输入:声纹麦(VoiceWaveIcon)——solo(独占发送槽位)白底同 .send
-                 形,从属位无底;录音态 warn 律动+呼吸光环;桌面转写在途=spinner(transcribing);
+              /* 语音输入:麦克风钮(lucide Mic,与设置页导航同图标)——solo(独占发送槽位)白底同 .send
+                 形,从属位无底;录音态 warn 色+呼吸光环;桌面转写在途=spinner(transcribing);
                  失败短提示气泡锚按钮上方,6s 自清 */
               <div className="sx-voice-anchor">
                 <button
@@ -251,7 +251,18 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                   data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
                   onClick={voice.toggle}
                 >
-                  {voice.transcribing ? <span className="run-spinner" aria-hidden="true" /> : <VoiceWaveIcon size={16} active={voice.listening} />}
+                  {voice.transcribing ? (
+                    <span className="run-spinner" aria-hidden="true" />
+                  ) : voice.listening ? (
+                    <>
+                      <VoiceWaveIndicator levels={voice.levels} />
+                      <span className="sx-voice-stop" aria-hidden="true">
+                        <Square size={14} strokeWidth={2.5} />
+                      </span>
+                    </>
+                  ) : (
+                    <Mic size={16} strokeWidth={2} aria-hidden="true" />
+                  )}
                 </button>
                 {voice.error !== null && <div className="sx-voice-err" role="status">{voice.error}</div>}
               </div>

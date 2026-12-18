@@ -5,6 +5,7 @@ import { errText } from '../ui-util';
 import type { PluginRow } from '../connection';
 import { Select } from '../components/controls';
 import { zhToolName } from '../tool-names';
+import { pluginLabelsOf } from '../plugin-names';
 import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import { EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
@@ -265,7 +266,11 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
 
   /** 过滤面:id/name/description 大小写不敏感包含 */
   const needle = query.trim().toLowerCase();
-  const visible = (rows ?? []).filter((p) => (needle === '' ? true : `${p.id} ${p.name} ${p.description}`.toLowerCase().includes(needle)));
+  const visible = (rows ?? []).filter((p) => {
+    if (needle === '') return true;
+    const labels = pluginLabelsOf(p);
+    return `${p.id} ${labels.name} ${labels.description}`.toLowerCase().includes(needle);
+  });
 
   /** 卡副题行(「去掉这种标签,直接显示」):版本+工具计数纯文本 */
   const chipsOf = (p: PluginRow): ReactNode => (
@@ -281,11 +286,11 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
   /** 卡面(「不用现在的详情显示等」):描述+逐插件 warnings 行内直出(罕见
    *  诊断面不再折叠藏详情),配置与工具开关全部进「配置」弹窗。浏览器插件描述行右侧加
    *  「使用系统浏览器」开关(描述行左右布局——左描述右开关) */
-  const cardBodyOf = (p: PluginRow): ReactNode => (
+  const cardBodyOf = (p: PluginRow, description: string): ReactNode => (
     <>
-      {(p.description !== '' || p.id === BROWSER_PLUGIN_ID) && (
+      {(description !== '' || p.id === BROWSER_PLUGIN_ID) && (
         <div className="sx-plugin-desc-row">
-          {p.description !== '' && <p className="sx-agent-desc">{p.description}</p>}
+          {description !== '' && <p className="sx-agent-desc">{description}</p>}
           {p.id === BROWSER_PLUGIN_ID && (
             <label className="sx-plugin-sysbrowser">
               <span className="sx-plugin-sysbrowser-label">{t('Use system browser', '使用系统浏览器')}</span>
@@ -325,19 +330,20 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
         <ul className="sx-rc-list">
           {visible.map((p) => {
             const writable = p.platformSupported;
+            const labels = pluginLabelsOf(p);
             return (
               <ResourceCard
                 key={p.id}
-                title={p.name}
+                title={labels.name}
                 chips={chipsOf(p)}
                 enabled={p.enabled}
                 onToggle={writable ? () => toggle(p) : undefined}
-                body={cardBodyOf(p)}
+                body={cardBodyOf(p, labels.description)}
                 // 内置插件只有开关:不出「配置」入口
                 actions={p.source === 'builtin' ? undefined : (
                   <button
                     type="button"
-                    aria-label={`${t('Configure', '配置')} ${p.name}`}
+                    aria-label={`${t('Configure', '配置')} ${labels.name}`}
                     disabled={!writable || saving}
                     data-tip={!writable ? t('Platform not supported', '平台不支持') : undefined}
                     onClick={() => openDrawer(p)}
@@ -364,7 +370,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
       {drawer !== null && form !== null && (
         <EditorModal
           open
-          title={t(`Configure ${drawer.name}`, `配置 ${drawer.name}`)}
+          title={t(`Configure ${pluginLabelsOf(drawer).name}`, `配置 ${pluginLabelsOf(drawer).name}`)}
           onClose={() => {
             setDrawer(null);
             setForm(null);

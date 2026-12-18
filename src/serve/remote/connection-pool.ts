@@ -667,7 +667,7 @@ export class ConnectionPool {
       hooks?.onStage?.(s);
       this.opts.onHostEvent?.();
     };
-    stage('run', '建立 SSH 连接与认证…');
+    stage('run', 'Connecting and authenticating over SSH…');
 
     // 在途跟踪登记(I-1):teardown/close 经 connectingAbort 同步收口,不经 socket 事件回环
     entry.connectingClient = client;
@@ -814,7 +814,7 @@ export class ConnectionPool {
     entry.state = 'ready';
     // 连成就绪:初始化终态行(残留 run 行停在此处即「最后一步完成」的观感)+错误文本清账+广播
     for (const s of entry.stages) if (s.level === 'run') s.level = 'ok';
-    stage('ok', '远程环境就绪');
+    stage('ok', 'Remote environment ready');
     entry.error = undefined;
     // 通道级死亡监视(Task 10 自愈③):server 进程死亡(ssh 连接仍活)——协议会话断链经 onLost
     // 回传,先 end Client(onConnectionLost 只拆账本不 end Client:正常断线路径 Client 已死无需

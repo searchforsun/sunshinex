@@ -1,29 +1,32 @@
-import { Mic, Pencil, Plus } from 'lucide-react';
+import { Loader2, Pencil, PlugZap } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { useAutoToast } from '../use-auto-toast';
-import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard, Switch } from './components';
+import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
-import { SecretInput } from '../components/controls';
+import { SecretInput, Select } from '../components/controls';
+import { JsonSourceEditor } from '../json-editor';
 import { sanitizeRequestParams, VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS } from '../../../src/model/request-params';
 import type { SettingsView, VoiceModelEntry, VoiceModelOpInput } from '../connection-types';
 
 /**
  * VoicePane(语音输入独立设置页):语音输入相关设置收拢单页——总开关 + 语音模型配置卡片列表。
+ * **页面结构与「模型与提供方」页同构(sx-settings-complex)**:
+ * 上部=标准设置页头 section.sx-settings-form.sx-settings-body(大标题 h2 + 设置行卡
+ * sx-card/sx-card-head/sx-card-rows + 总开关行);下部=资源节 section.sx-providers(h3 节题 +
+ * sx-res-toolbar 新增钮 + sx-rc-list 卡片:密钥点 sx-api-dot/标题/baseUrl 副行/操作簇
+ * sx-rc-head-acts + sx-provider-chip 标签);弹窗 EditorModal + ModalField + SecretInput/Select/
+ * JsonSourceEditor(ProvidersPane 同款共享件)。
  * **页面即全局**(STT 端点是机器级配置——GUI 语音输入恒写全局档 voiceModels):读恒省参
  * (GET /settings 仅全局),写恒 scope='global'(PUT /settings/voice-models/op 单条目操作 +
  * PUT /settings 语义键)。
  * 门禁(「不存在语音模型配置则关闭语音输入开关」):总开关 Switch 在无 enabled 条目时禁用,
- * 提示行引导先加条目;开关语义=voiceInput 语义键(putSettings 写 null=清键归缺省 off)。
+ * 说明行引导先加条目;开关语义=voiceInput 语义键(putSettings 写 null=清键归缺省 off)。
  * **配置后自动兼容性测试**:add/update 成功与启用开关拨开前,自动调
  * POST /settings/voice-models/probe 做 OpenAI 标准协议断言——不兼容 → toast 提示「不兼容」并
  * 自动 setEnabled=false 禁用该模型(不启用不生效);兼容 → toast「兼容」。代码零厂商适配。
- * 条目卡片:名称/baseUrl 副行/mode chip(stream=流式|batch=批量)+「使用中」徽标(activeBatch/
- * activeStream 命中)/启停 Switch/删除两段确认;添加/编辑 → EditorModal 居中弹窗
- * (名称/Base URL/模型 id/API key password(编辑播种已存值,留空=清槽)/mode select/
- * params JSON textarea——前端 sanitizeRequestParams 同源预检,保留键/坏 JSON 弹窗内拦截)。
  * 弹窗探出配置详情;空态=EmptyState 文本行+新增钮(零占位)。
  * 测试锚:VoicePane.test.tsx(ProvidersPane.test 桩形态)。
  */
@@ -71,6 +74,8 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
   const [modal, setModal] = useState<{ mode: 'add' | 'edit'; original?: string } | null>(null);
   const [form, setForm] = useState<VoiceForm>(EMPTY_FORM);
   const [formError, setFormError] = useState('');
+  /** 测试连接在途条目名(测试连接图标 spinner;空=闲) */
+  const [testing, setTesting] = useState('');
   /** 兼容性测试结果 toast(ok=兼容 / err=不兼容;3s 自隐) */
   const { toast, showToast } = useAutoToast<{ tone: 'ok' | 'err'; text: string }>();
 
@@ -136,6 +141,17 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
   const hasEnabled = entries.some((e) => e.enabled);
   const voiceInputOn = view?.keys.find((k) => k.key === 'voiceInput')?.value === 'on';
 
+  const openAddModal = (): void => {
+    setForm(EMPTY_FORM);
+    setFormError('');
+    setModal({ mode: 'add' });
+  };
+  const openEditModal = (e: VoiceModelEntry): void => {
+    setForm(formOf(e));
+    setFormError('');
+    setModal({ mode: 'edit', original: e.name });
+  };
+
   /** 弹窗保存:add|update(密钥三态——'' =清槽;表单恒携,未改动值 catalog 零变化不落盘) */
   const saveForm = (): void => {
     const name = form.name.trim();
@@ -188,187 +204,257 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
     });
   };
 
+  /** 连接测试(行内测试连接图标,ProvidersPane 同款):daemon 侧按 OpenAI 标准协议探测 voiceModels 条目 */
+  const testConnection = (name: string): void => {
+    if (testing !== '') return;
+    setTesting(name);
+    conn
+      .probeVoiceModel(name)
+      .then((r) => {
+        setTesting('');
+        if (r.ok) {
+          showToast({ tone: 'ok', text: t(`${name} connected`, `${name} 连接正常`) });
+          return;
+        }
+        showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+      })
+      .catch((err: unknown) => {
+        setTesting('');
+        showToast({ tone: 'err', text: `${name}: ${errText(err)}` });
+      });
+  };
+
   const modeLabel = (mode: VoiceModelEntry['mode']): string =>
     mode === 'stream' ? t('Streaming', '流式') : t('Batch', '批量');
 
   return (
-    <div>
-      {/* 总开关行:voiceInput 语义键(putSettings null=清键归缺省 off);无 enabled 条目=禁用+门禁提示 */}
-      <div className="sx-rc-head" style={{ marginBottom: 12 }}>
-        <span className="sx-rc-icon" aria-hidden="true">
-          <Mic />
-        </span>
-        <span className="sx-rc-title">{t('Voice input switch', '语音输入总开关')}</span>
-        <Switch
-          on={voiceInputOn}
-          disabled={!hasEnabled}
-          onToggle={() => {
-            void conn
-              .putSettings('global', undefined, { voiceInput: voiceInputOn ? null : 'on' })
-              .then(load)
-              .catch((err: unknown) => setActionError(errText(err)));
-          }}
-          ariaLabel={t('Voice input', '语音输入')}
-          title={!hasEnabled ? t('Add a voice model first — the switch stays off with none configured', '请先添加语音模型——未配置任何语音模型时开关保持关闭') : undefined}
-        />
-      </div>
-      {!hasEnabled && (
-        <p className="sx-modal-field-hint" style={{ margin: '0 0 12px' }}>
-          {t(
-            'No voice model configured — add one below to enable voice input (batch transcribes a whole utterance; streaming dictates live via OpenAI Realtime-compatible endpoints)',
-            '尚未配置语音模型——先在下方添加才能启用语音输入（批量=整句转写；流式=边说边出字，需 OpenAI Realtime 兼容端点）',
-          )}
-        </p>
-      )}
-      <div className="sx-card-actions" style={{ marginBottom: 8 }}>
-        <button
-          type="button"
-          onClick={() => {
-            setForm(EMPTY_FORM);
-            setFormError('');
-            setModal({ mode: 'add' });
-          }}
-        >
-          <Plus size={14} aria-hidden="true" /> {t('Add voice model', '添加语音模型')}
-        </button>
-      </div>
-      {loadError !== '' && <ErrorBanner text={loadError} />}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
-      {entries.length === 0 ? (
-        <EmptyState
-          text={t(
-            'No voice models yet — entries are global and feed every voice input engine (streaming and batch)',
-            '还没有语音模型——条目为全局配置，供全部语音输入引擎（流式与批量）使用',
-          )}
-        />
-      ) : (
-        <ul className="sx-rc-list">
-          {entries.map((e) => {
-            const inUse = e.name === activeBatch || e.name === activeStream;
-            return (
-              <ResourceCard
-                key={e.name}
-                icon={<Mic />}
-                title={e.name}
-                subtitle={e.baseUrl}
-                chips={[
-                  <span key="mode">{modeLabel(e.mode)}</span>,
-                  ...(inUse ? [<span key="in-use">{t('In use', '使用中')}</span>] : []),
-                ]}
-                enabled={e.enabled}
-                onToggle={() => {
-                  if (e.enabled) {
-                    // 停用:直接落盘(无需测试)
-                    void runOp({ op: 'setEnabled', name: e.name, enabled: false });
-                    return;
-                  }
-                  // 启用前自动兼容性测试:不兼容 → toast + 保持禁用(不落 setEnabled true)
-                  void conn
-                    .probeVoiceModel(e.name)
-                    .then((r) => {
-                      if (r.ok) {
-                        void runOp({ op: 'setEnabled', name: e.name, enabled: true });
-                        return;
-                      }
-                      showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}` });
-                    })
-                    .catch((err: unknown) => {
-                      showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}: ${errText(err)}` });
-                    });
-                }}
-                actions={
-                  <>
-                    <button
-                      type="button"
-                      aria-label={`${t('Edit', '编辑')} ${e.name}`}
-                      data-tip={t('Edit', '编辑')}
-                      onClick={() => {
-                        setForm(formOf(e));
-                        setFormError('');
-                        setModal({ mode: 'edit', original: e.name });
-                      }}
-                    >
-                      <Pencil size={14} aria-hidden="true" />
-                    </button>
-                    <ConfirmDeleteButton
-                      ariaLabel={`${t('Delete', '删除')} ${e.name}`}
-                      dataTip={t('Delete', '删除')}
-                      icon
-                      onConfirm={() => {
-                        void runOp({ op: 'remove', name: e.name });
-                      }}
+    <div className="sx-settings-complex">
+      {/* 上部:标准设置页头(h2 标题 + 设置行卡)——对齐「模型与提供方」页 SettingsForm 与存储页卡片 */}
+      <section className="sx-settings-form sx-settings-body" aria-label="settings pane voice-input">
+        <h2>{t('Voice input', '语音输入')}</h2>
+        <div className="sx-card sx-settings-card">
+          <div className="sx-card-head">
+            <span className="sx-card-title">{t('Voice input', '语音输入')}</span>
+          </div>
+          <div className="sx-card-rows">
+            <div className="sx-setting-row">
+              <div className="sx-setting-main">
+                <div className="sx-setting-title">
+                  <span className="sx-setting-label">{t('Voice input switch', '语音输入总开关')}</span>
+                </div>
+                <p className="sx-setting-desc">
+                  {!hasEnabled
+                    ? t(
+                        'Add and enable a voice model first',
+                        '请先添加并启用语音模型',
+                      )
+                    : t(
+                        'Show the voice button in the message box; streaming dictates live and batch transcribes the whole utterance',
+                        '在输入框显示语音按钮，流式边说边出字，批量整段转写',
+                      )}
+                </p>
+              </div>
+              <div className="sx-setting-ctl">
+                <Switch
+                  on={voiceInputOn}
+                  disabled={!hasEnabled}
+                  onToggle={() => {
+                    void conn
+                      .putSettings('global', undefined, { voiceInput: voiceInputOn ? null : 'on' })
+                      .then(load)
+                      .catch((err: unknown) => setActionError(errText(err)));
+                  }}
+                  ariaLabel={t('Voice input', '语音输入')}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      {/* 语音模型节:与「模型与提供方」页提供方节同构(h3 节题 + toolbar 新增钮 + 卡片列表) */}
+      <section className="sx-providers" aria-label="voice-models">
+        <h3>{t('Voice models', '语音模型')}</h3>
+        <div className="sx-res-toolbar">
+          <button type="button" className="sx-add-button" onClick={openAddModal}>
+            {t('+ Add voice model', '+ 新增语音模型')}
+          </button>
+        </div>
+        {loadError !== '' && <ErrorBanner text={loadError} />}
+        {actionError !== '' && <ErrorBanner text={actionError} />}
+        {entries.length === 0 ? (
+          <EmptyState
+            text={t(
+              'No voice models yet',
+              '尚未配置语音模型',
+            )}
+          />
+        ) : (
+          <ul className="sx-rc-list">
+            {entries.map((e) => {
+              const inUse = e.name === activeBatch || e.name === activeStream;
+              return (
+                <li key={e.name} className="sx-rc">
+                  <div className="sx-rc-head">
+                    <span
+                      className={`sx-api-dot ${e.apiKeyPresent ? 'present' : 'missing'}`}
+                      data-tip={e.apiKeyPresent ? t('Key configured', '已配置密钥') : t('No key configured', '未配置密钥')}
+                      aria-hidden="true"
                     />
-                  </>
-                }
-              />
-            );
-          })}
-        </ul>
-      )}
-      <EditorModal
-        open={modal !== null}
-        title={modal?.mode === 'edit' ? t('Edit voice model', '编辑语音模型') : t('Add voice model', '添加语音模型')}
-        onClose={() => setModal(null)}
-        onSubmit={saveForm}
-      >
-        <ModalField label={t('Name', '名称')} hint={t('Unique card title for this endpoint', '本端点的唯一卡片名')}>
-          <input
-            className="sx-setting-input"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            aria-label={t('Name', '名称')}
-          />
-        </ModalField>
-        <ModalField label={t('Base URL', 'Base URL')} hint={t('OpenAI-compatible API base, e.g. https://api.openai.com/v1', 'OpenAI 兼容 API 地址，如 https://api.openai.com/v1')}>
-          <input
-            className="sx-setting-input"
-            value={form.baseUrl}
-            onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
-            aria-label={t('Base URL', 'Base URL')}
-            placeholder="https://"
-          />
-        </ModalField>
-        <ModalField
-          label={t('Model id', '模型 id')}
-          hint={
-            form.mode === 'stream'
-              ? t('Realtime transcription model (e.g. gpt-4o-mini-transcribe) on an OpenAI Realtime-compatible endpoint', '流式转写模型（如 gpt-4o-mini-transcribe），需 OpenAI Realtime 兼容端点')
-              : t('Audio model on an OpenAI-compatible /audio/transcriptions endpoint (e.g. glm-asr-2512)', 'OpenAI 兼容 /audio/transcriptions 端点的音频模型（如 glm-asr-2512）')
-          }
+                    <span className="sx-rc-title">{e.name}</span>
+                    <span className="sx-rc-subtitle">{e.baseUrl}</span>
+                    <span className="sx-rc-head-acts">
+                      <ConfirmDeleteButton
+                        icon
+                        ariaLabel={`${t('Delete', '删除')} ${e.name}`}
+                        dataTip={t('Delete', '删除')}
+                        disabled={saving}
+                        onConfirm={() => {
+                          void runOp({ op: 'remove', name: e.name });
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="sx-iconbtn"
+                        aria-label={`${t('Test connection', '测试连接')} ${e.name}`}
+                        data-tip={t('Test connection', '测试连接')}
+                        disabled={testing !== '' || saving}
+                        onClick={() => testConnection(e.name)}
+                      >
+                        {testing === e.name ? (
+                          <Loader2 size={14} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" />
+                        ) : (
+                          <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="sx-iconbtn"
+                        aria-label={`${t('Edit', '编辑')} ${e.name}`}
+                        data-tip={t('Edit', '编辑')}
+                        disabled={saving}
+                        onClick={() => openEditModal(e)}
+                      >
+                        <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                      <Switch
+                        on={e.enabled}
+                        ariaLabel={`${t('Enable', '启用')} ${e.name}`}
+                        onToggle={() => {
+                          if (e.enabled) {
+                            // 停用:直接落盘(无需测试)
+                            void runOp({ op: 'setEnabled', name: e.name, enabled: false });
+                            return;
+                          }
+                          // 启用前自动兼容性测试:不兼容 → toast + 保持禁用(不落 setEnabled true)
+                          void conn
+                            .probeVoiceModel(e.name)
+                            .then((r) => {
+                              if (r.ok) {
+                                void runOp({ op: 'setEnabled', name: e.name, enabled: true });
+                                return;
+                              }
+                              showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+                            })
+                            .catch((err: unknown) => {
+                              showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}: ${errText(err)}` });
+                            });
+                        }}
+                      />
+                    </span>
+                  </div>
+                  <div className="sx-rc-chips">
+                    <span className="sx-provider-chip">{modeLabel(e.mode)}</span>
+                    <span className="sx-provider-chip">{e.model}</span>
+                    {inUse && <span className="sx-provider-chip">{t('In use', '使用中')}</span>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {(view?.voiceModels?.warnings ?? []).map((w) => (
+          <p key={w} className="sx-provider-warn" role="alert">
+            {w}
+          </p>
+        ))}
+      </section>
+      {modal !== null && (
+        <EditorModal
+          open
+          title={modal.mode === 'edit' ? t('Edit voice model', '编辑语音模型') : t('Add voice model', '添加语音模型')}
+          onClose={() => setModal(null)}
+          onSubmit={saveForm}
         >
-          <input
-            className="sx-setting-input"
-            value={form.model}
-            onChange={(e) => setForm({ ...form, model: e.target.value })}
-            aria-label={t('Model id', '模型 id')}
-          />
-        </ModalField>
-        <ModalField label={t('API key', 'API 密钥')} hint={t('Leave empty to clear; stored with the entry, sent by the daemon only', '留空=清除；密钥随条目存放，仅 daemon 侧出站')}>
-          <SecretInput value={form.apiKey} ariaLabel={t('API key', 'API 密钥')} onChange={(v) => setForm({ ...form, apiKey: v })} />
-        </ModalField>
-        <ModalField label={t('Mode', '模式')} hint={t('Streaming dictates live (OpenAI Realtime); batch transcribes the whole utterance', '流式=边说边出字（OpenAI Realtime）；批量=整段上传转写')}>
-          <select
-            className="sx-setting-input"
-            value={form.mode}
-            onChange={(e) => setForm({ ...form, mode: e.target.value === 'batch' ? 'batch' : 'stream' })}
-            aria-label={t('Mode', '模式')}
+          <ModalField label={t('Name', '名称')}>
+            <input
+              className="sx-setting-input"
+              aria-label={t('Name', '名称')}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              spellCheck={false}
+            />
+          </ModalField>
+          <ModalField label={t('Base URL', 'Base URL')}>
+            <input
+              className="sx-setting-input"
+              aria-label={t('Base URL', 'Base URL')}
+              value={form.baseUrl}
+              onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
+              spellCheck={false}
+              placeholder="https://"
+            />
+          </ModalField>
+          <ModalField
+            label={t('Model ID', '模型标识')}
+            hint={
+              form.mode === 'stream'
+                ? t('Realtime transcription model', '流式转写模型')
+                : t('Batch transcription model', '批量转写模型')
+            }
           >
-            <option value="stream">{t('Streaming', '流式')}</option>
-            <option value="batch">{t('Batch', '批量')}</option>
-          </select>
-        </ModalField>
-        <ModalField label={t('Params (JSON)', '参数（JSON）')} hint={t('Extra request parameters; invalid JSON or reserved keys are rejected', '额外请求参数；非法 JSON 或保留键会被拒绝')}>
-          <textarea
-            className="sx-setting-input"
-            rows={4}
-            value={form.paramsText}
-            onChange={(e) => setForm({ ...form, paramsText: e.target.value })}
-            aria-label={t('Params (JSON)', '参数（JSON）')}
-            placeholder={'{ "language": "zh" }'}
-          />
-        </ModalField>
-        {formError !== '' && <ErrorBanner text={formError} />}
-      </EditorModal>
+            <input
+              className="sx-setting-input"
+              aria-label={t('Model ID', '模型标识')}
+              value={form.model}
+              onChange={(e) => setForm({ ...form, model: e.target.value })}
+              spellCheck={false}
+            />
+          </ModalField>
+          <ModalField label={t('API key', 'API 密钥')}>
+            <SecretInput
+              ariaLabel={t('API key', 'API 密钥')}
+              value={form.apiKey}
+              autoComplete="new-password"
+              onChange={(v) => setForm({ ...form, apiKey: v })}
+            />
+          </ModalField>
+          <ModalField
+            label={t('Mode', '模式')}
+            hint={t('Streaming dictates live; batch transcribes the whole utterance', '流式边说边出字，批量整段转写')}
+          >
+            <Select
+              ariaLabel={t('Mode', '模式')}
+              value={form.mode}
+              options={[
+                { v: 'stream', l: t('Streaming', '流式') },
+                { v: 'batch', l: t('Batch', '批量') },
+              ]}
+              onChange={(v) => setForm({ ...form, mode: v === 'batch' ? 'batch' : 'stream' })}
+            />
+          </ModalField>
+          <ModalField label={t('More parameters (JSON)', '更多参数（JSON）')}>
+            {/* JsonSourceEditor 共享件(「JSON 高亮+保存自动格式化」;ProvidersPane 更多参数同款) */}
+            <JsonSourceEditor
+              label={t('More parameters', '更多参数')}
+              value={form.paramsText}
+              onChange={(v) => setForm({ ...form, paramsText: v })}
+              height={140}
+              placeholder={'{ "language": "zh" }'}
+            />
+          </ModalField>
+          {formError !== '' && <ErrorBanner text={formError} />}
+        </EditorModal>
+      )}
       {toast !== null && (
         <div className={`sx-toast ${toast.tone === 'ok' ? 'sx-toast-ok' : 'sx-toast-err'}`} role="status">
           {toast.text}

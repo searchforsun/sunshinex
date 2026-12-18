@@ -229,7 +229,7 @@ describe('useVoiceInput(听写合成链)', () => {
     expect(ta().value).toBe('hello world again');
   });
 
-  it('光标居中起听:听写插在锚位,后文原样保留(空听写期不误插空格)', () => {
+  it('光标居中起听:听写插在光标锚位,后文原样保留(空听写期不误插空格)', () => {
     render(<Harness />);
     fireEvent.change(ta(), { target: { value: '前后文' } });
     ta().setSelectionRange(2, 2);
@@ -245,6 +245,27 @@ describe('useVoiceInput(听写合成链)', () => {
       rec.emit('插入', true);
     });
     expect(ta().value).toBe('前后插入文');
+  });
+
+  it('录音期手改草稿(删除听写文):就地重锚,下一帧不回填被删内容', () => {
+    render(<Harness />);
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
+    });
+    const rec = FakeRecognition.latest!;
+    act(() => {
+      rec.emit('你好', false);
+    });
+    expect(ta().value).toBe('你好');
+    fireEvent.change(ta(), { target: { value: '' } }); // 用户删除听写文
+    act(() => {
+      rec.emit('世界', false);
+    });
+    expect(ta().value).toBe('世界'); // 旧快照不回填被删的「你好」
+    act(() => {
+      rec.emit('世界', true);
+    });
+    expect(ta().value).toBe('世界');
   });
 
   it('收声保留已显形文本,再起听重锚续写;权限拒绝出短提示并停听', () => {
@@ -674,5 +695,105 @@ describe('useVoiceInput 流式引擎(「默认支持流式」:activeStream 在�
     });
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('麦克风权限被拒'));
     expect(closeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('声波纹:录音器 onLevel 回调驱动 levels(初始平条 14 帧,新帧右端尾追;停录清空)', async () => {
+    const ch = fakeChannel();
+    const rec = fakeStreamRec();
+    const conn: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: null, activeStream: 'rt' } })),
+      openVoiceStream: vi.fn(() => ch),
+    };
+    function LevelsProbe(): JSX.Element {
+      const [text, setText] = useState('');
+      const ref = useRef<HTMLTextAreaElement | null>(null);
+      const voice = useVoiceInput({ input: text, setValue: setText, inputRef: ref, conn, streamRecorderFactory: () => rec });
+      return (
+        <>
+          <div role="note">{`${voice.supported ? 's' : 'u'}|${voice.levels.length}|${voice.levels.join(',')}`}</div>
+          <textarea ref={ref} aria-label="ta" value={text} onChange={(e) => setText(e.target.value)} />
+          <button type="button" aria-label={voice.listening ? 'stop voice input' : 'voice input'} onClick={voice.toggle}>x</button>
+        </>
+      );
+    }
+    render(<LevelsProbe />);
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('s|0|'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
+    });
+    await waitFor(() => expect(ch.sent).toContain(JSON.stringify({ kind: 'start' })));
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'ready' }));
+    });
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('s|14|' + '0,'.repeat(13) + '0')); // 初始平条
+    await act(async () => {
+      rec.onLevel?.(0.8);
+    });
+    expect(screen.getByRole('note').textContent).toBe('s|14|' + '0,'.repeat(12) + '0,0.8'); // 新帧右端尾追
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'stop voice input' }));
+    });
+    expect(screen.getByRole('note').textContent).toBe('s|0|'); // 停录清空
+  });
+
+  it('流式录音期手改草稿(删除听写文):就地重锚,下一帧 partial 不回填被删内容', async () => {
+    const ch = fakeChannel();
+    const rec = fakeStreamRec();
+    const conn: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: null, activeStream: 'rt' } })),
+      openVoiceStream: vi.fn(() => ch),
+    };
+    render(<StreamHarness conn={conn} rec={rec} />);
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
+    });
+    await waitFor(() => expect(ch.sent).toContain(JSON.stringify({ kind: 'start' })));
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'ready' }));
+    });
+    await waitFor(() => expect(rec.startStreaming).toHaveBeenCalled());
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'partial', text: '你好' }));
+    });
+    expect(ta().value).toBe('你好');
+    fireEvent.change(ta(), { target: { value: '' } }); // 录音期删除听写文
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'partial', text: '世界' }));
+    });
+    expect(ta().value).toBe('世界'); // 不回填被删的「你好」
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'final', text: '世界' }));
+    });
+    expect(ta().value).toBe('世界');
+  });
+
+  it('录音期仅移动光标(不改值):按新光标位置重锚续写(不跑回旧锚位/末尾)', async () => {
+    const ch = fakeChannel();
+    const rec = fakeStreamRec();
+    const conn: VoiceConn = {
+      settings: vi.fn(async () => ({ keys: [{ key: 'voiceInput', value: 'on' }], voiceModels: { activeBatch: null, activeStream: 'rt' } })),
+      openVoiceStream: vi.fn(() => ch),
+    };
+    render(<StreamHarness conn={conn} rec={rec} />);
+    await waitFor(() => expect(screen.getByRole('note').textContent).toBe('supported'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'voice input' }));
+    });
+    await waitFor(() => expect(ch.sent).toContain(JSON.stringify({ kind: 'start' })));
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'ready' }));
+    });
+    await waitFor(() => expect(rec.startStreaming).toHaveBeenCalled());
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'partial', text: '你好' }));
+    });
+    expect(ta().value).toBe('你好');
+    await act(async () => {}); // 冲刷 compose 钉位(rAF)
+    ta().setSelectionRange(0, 0); // 仅移动光标到开头(不改值)
+    await act(async () => {
+      ch.emit(JSON.stringify({ kind: 'partial', text: '世界' }));
+    });
+    expect(ta().value).toBe('世界你好'); // 按新光标位置插入
   });
 });

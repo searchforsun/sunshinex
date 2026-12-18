@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { useUiMode } from '../ui-mode';
-import { ArrowUp, ChevronDown, Cloud, Folder, FolderGit2, GitBranch, Monitor } from 'lucide-react';
+import { ArrowUp, ChevronDown, Cloud, Folder, FolderGit2, GitBranch, Mic, Monitor, Square } from 'lucide-react';
 import { WelcomeHeldBranchDialog, WelcomeIsoBranchDialog, WelcomeIsoDialog, WelcomeSwitchDialog } from './welcome-send-dialogs';
 import { ProjectSelect, pillDeviceLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
@@ -16,7 +16,7 @@ import type { RefPal } from '../ref-palette';
 import { useRefCatalog } from '../components/use-chat-ref-entries';
 import { ComposerCard } from '../composer/ComposerCard';
 import { useVoiceInput } from '../composer/use-voice-input';
-import { VoiceWaveIcon } from '../composer/VoiceWaveIcon';
+import { VoiceWaveIndicator } from '../composer/VoiceWaveIndicator';
 import { useShortcutKeys } from '../shortcuts/store';
 import { ModeMenu, sessionModeLabel, sessionModeTip } from '../composer/mode-menu';
 import { isRemoteRoot } from '../root-scheme';
@@ -143,7 +143,7 @@ export function WelcomeComposer({
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, []);
   const goalRef = useRef<HTMLTextAreaElement | null>(null);
-  /** 语音输入:听写文以起听光标为锚合成进 goal;默认(空草稿)声纹麦占位发送钮;
+  /** 语音输入:听写文以起听光标为锚合成进 goal;默认(空草稿)麦克风钮占位发送钮;
       桌面壳=录音→daemon 转写引擎(conn 注入,WelcomeComposerConn 可选 transcribeAudio) */
   const voice = useVoiceInput({ input: goal, setValue: setGoal, inputRef: goalRef, conn });
   /** 草稿有内容(正文或附图):语音钮让位发送钮的判定单点(与发送禁用口径同源) */
@@ -740,7 +740,18 @@ export function WelcomeComposer({
                     data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
                     onClick={voice.toggle}
                   >
-                    {voice.transcribing ? <span className="run-spinner" aria-hidden="true" /> : <VoiceWaveIcon size={16} active={voice.listening} />}
+                    {voice.transcribing ? (
+                    <span className="run-spinner" aria-hidden="true" />
+                  ) : voice.listening ? (
+                    <>
+                      <VoiceWaveIndicator levels={voice.levels} />
+                      <span className="sx-voice-stop" aria-hidden="true">
+                        <Square size={14} strokeWidth={2.5} />
+                      </span>
+                    </>
+                  ) : (
+                    <Mic size={16} strokeWidth={2} aria-hidden="true" />
+                  )}
                   </button>
                   {voice.error !== null && <div className="sx-voice-err" role="status">{voice.error}</div>}
                 </div>

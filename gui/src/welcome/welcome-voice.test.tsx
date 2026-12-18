@@ -4,7 +4,7 @@ import { WelcomeComposer } from './WelcomeComposer';
 import { setLanguage } from '../i18n';
 import type { WelcomeComposerConn } from './welcome-conn';
 
-/** 欢迎页语音输入占位测(2026-12-05 语音输入轮):默认(空草稿)声纹麦占位发送钮——落字/附图
+/** 欢迎页语音输入占位测(2026-12-05 语音输入轮):默认(空草稿)麦克风占位发送钮——落字/附图
  *  即让位发送回位;矩阵与主对话同语言(判定单点 hasDraftContent)。 */
 
 function mkConn(opts: { voiceOn?: boolean } = {}): WelcomeComposerConn {
@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 
 describe('欢迎页语音输入占位(2026-12-05 开关轮:solo 白底/总开关默认关/不可用不渲染)', () => {
-  it('开关开+空草稿:solo 白底声纹麦独占发送槽位,发送钮不在', async () => {
+  it('开关开+空草稿:solo 白底麦克风独占发送槽位,发送钮不在', async () => {
     render(<WelcomeComposer conn={mkConn()} onOpened={vi.fn()} />);
     await screen.findByLabelText('welcome goal');
     const mic = await screen.findByRole('button', { name: 'voice input' }); // 等可用性惰检落地
@@ -58,7 +58,7 @@ describe('欢迎页语音输入占位(2026-12-05 开关轮:solo 白底/总开关
     expect(screen.queryByRole('button', { name: 'send' })).toBeNull();
   });
 
-  it('落字:发送回位且无底声纹麦恒在其左侧(写到一半随时续说);清空回 solo 独占', async () => {
+  it('落字:发送回位且无底麦克风恒在其左侧(写到一半随时续说);清空回 solo 独占', async () => {
     render(<WelcomeComposer conn={mkConn()} onOpened={vi.fn()} />);
     const goal = await screen.findByLabelText('welcome goal');
     fireEvent.change(goal, { target: { value: 'do it' } });

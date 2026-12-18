@@ -5,6 +5,23 @@ import { VoicePane } from '../VoicePane';
 import type { VoicePaneConn } from '../VoicePane';
 import type { SettingsView, VoiceModelEntry, VoiceModelOpInput } from '../../connection-types';
 
+// Monaco json 编辑器桩（JsonSourceEditor 共享件面，ProvidersPane.test 同款）：textarea 承接
+vi.mock('monaco-editor', () => ({
+  editor: { defineTheme: vi.fn(), setTheme: vi.fn() },
+}));
+vi.mock('@monaco-editor/react', () => ({
+  loader: { config: vi.fn() },
+  Editor: (props: { value?: string; onChange?: (v: string | undefined) => void; wrapperProps?: Record<string, unknown>; options?: { placeholder?: string } }) => (
+    <textarea
+      className="mock-monaco-editor"
+      aria-label={(props.wrapperProps as { 'aria-label'?: string } | undefined)?.['aria-label']}
+      placeholder={props.options?.placeholder}
+      value={props.value}
+      onChange={(e) => props.onChange?.(e.target.value)}
+    />
+  ),
+}));
+
 /** VoicePane 直测（2026-12-17 语音输入设置页）：conn 全桩零真出站。判别力：空态无占位+门禁开关
  *  禁用/卡片 in-use 徽标与启停/两段删除确认/弹窗编辑（name/baseUrl/model/apiKey/mode/params JSON
  *  预检）/op 形状（scope 恒 global、apiKey 三态、entry 补丁）——任一失守即语音输入配置面断。 */
@@ -75,7 +92,7 @@ describe('VoicePane 空态与门禁', () => {
   it('无 voiceModels 面/空清单 → EmptyState 文本行（零占位行），总开关禁用+提示', async () => {
     const conn = connOf(viewOf());
     render(<VoicePane conn={conn} />);
-    await screen.findByText('还没有语音模型——条目为全局配置，供全部语音输入引擎（流式与批量）使用');
+    await screen.findByText('尚未配置语音模型');
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     const sw = screen.getByRole('switch', { name: '语音输入' });
     expect((sw as HTMLButtonElement).disabled).toBe(true); // 门禁:无条目=开关禁用
@@ -145,12 +162,12 @@ describe('VoicePane 弹窗编辑', () => {
   it('添加:填 name/baseUrl/model/mode=stream → add op(entry 补丁形状;apiKey 空串透传=清语义;params 省略)', async () => {
     const conn = connOf(viewOf({ entries: [], activeStream: null }));
     render(<VoicePane conn={conn} />);
-    await screen.findByText('还没有语音模型——条目为全局配置，供全部语音输入引擎（流式与批量）使用');
-    fireEvent.click(screen.getByText('添加语音模型'));
+    await screen.findByText('尚未配置语音模型');
+    fireEvent.click(screen.getByText('+ 新增语音模型'));
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'rt' } });
     fireEvent.change(screen.getByLabelText('Base URL'), { target: { value: 'https://api.openai.com/v1' } });
-    fireEvent.change(screen.getByLabelText('模型 id'), { target: { value: 'gpt-4o-mini-transcribe' } });
-    fireEvent.change(screen.getByLabelText('参数（JSON）'), { target: { value: '{ "language": "zh" }' } });
+    fireEvent.change(screen.getByLabelText('模型标识'), { target: { value: 'gpt-4o-mini-transcribe' } });
+    fireEvent.change(screen.getByLabelText('更多参数'), { target: { value: '{ "language": "zh" }' } });
     fireEvent.click(screen.getByText('保存'));
     await waitFor(() => expect(conn.opCalls).toEqual([{
       op: 'add',
@@ -168,11 +185,11 @@ describe('VoicePane 弹窗编辑', () => {
     expect((screen.getByLabelText('名称') as HTMLInputElement).value).toBe('rt'); // 播种
     expect((screen.getByLabelText('API 密钥') as HTMLInputElement).value).toBe('sk-1'); // 密钥回显播种
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'rt2' } }); // 改名
-    fireEvent.change(screen.getByLabelText('参数（JSON）'), { target: { value: '{ bad json' } });
+    fireEvent.change(screen.getByLabelText('更多参数'), { target: { value: '{ bad json' } });
     fireEvent.click(screen.getByText('保存'));
     await screen.findByText('参数须为合法 JSON'); // 前置拦截
     expect(conn.opCalls).toHaveLength(0);
-    fireEvent.change(screen.getByLabelText('参数（JSON）'), { target: { value: '{ "prompt": "术语" }' } });
+    fireEvent.change(screen.getByLabelText('更多参数'), { target: { value: '{ "prompt": "术语" }' } });
     fireEvent.click(screen.getByText('保存'));
     await waitFor(() => expect(conn.opCalls).toEqual([{
       op: 'update',
@@ -187,8 +204,8 @@ describe('VoicePane 弹窗编辑', () => {
     render(<VoicePane conn={conn} />);
     await screen.findByText('rt');
     fireEvent.click(screen.getByLabelText('编辑 rt'));
-    expect((screen.getByLabelText('参数（JSON）') as HTMLTextAreaElement).value).toContain('language');
-    fireEvent.change(screen.getByLabelText('参数（JSON）'), { target: { value: '' } });
+    expect((screen.getByLabelText('更多参数') as HTMLTextAreaElement).value).toContain('language');
+    fireEvent.change(screen.getByLabelText('更多参数'), { target: { value: '' } });
     fireEvent.click(screen.getByText('保存'));
     await waitFor(() => expect(conn.opCalls).toEqual([{
       op: 'update',
@@ -214,11 +231,11 @@ describe('VoicePane 配置后自动兼容性测试', () => {
   it('add 成功 → 自动探测(键名)→ 不兼容:toast 提示不兼容 + 自动 setEnabled false 禁用', async () => {
     const conn = connOf(viewOf({ entries: [] }), { probe: { ok: false, error: 'parse parameters failed' } });
     render(<VoicePane conn={conn} />);
-    await screen.findByText('还没有语音模型——条目为全局配置，供全部语音输入引擎（流式与批量）使用');
-    fireEvent.click(screen.getByText('添加语音模型'));
+    await screen.findByText('尚未配置语音模型');
+    fireEvent.click(screen.getByText('+ 新增语音模型'));
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'bad' } });
     fireEvent.change(screen.getByLabelText('Base URL'), { target: { value: 'https://gw/v1' } });
-    fireEvent.change(screen.getByLabelText('模型 id'), { target: { value: 'm' } });
+    fireEvent.change(screen.getByLabelText('模型标识'), { target: { value: 'm' } });
     fireEvent.click(screen.getByText('保存'));
     await waitFor(() => expect(conn.probeCalls).toEqual(['bad'])); // 保存后自动测试
     await screen.findByText(/语音模型不兼容.*parse parameters failed/); // toast 提示不兼容
@@ -228,11 +245,11 @@ describe('VoicePane 配置后自动兼容性测试', () => {
   it('add 成功 → 探测兼容:toast 兼容,零禁用 op;编辑成功同样触发探测(新键名)', async () => {
     const okConn = connOf(viewOf({ entries: [] }));
     render(<VoicePane conn={okConn} />);
-    await screen.findByText('还没有语音模型——条目为全局配置，供全部语音输入引擎（流式与批量）使用');
-    fireEvent.click(screen.getByText('添加语音模型'));
+    await screen.findByText('尚未配置语音模型');
+    fireEvent.click(screen.getByText('+ 新增语音模型'));
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'good' } });
     fireEvent.change(screen.getByLabelText('Base URL'), { target: { value: 'https://gw/v1' } });
-    fireEvent.change(screen.getByLabelText('模型 id'), { target: { value: 'm' } });
+    fireEvent.change(screen.getByLabelText('模型标识'), { target: { value: 'm' } });
     fireEvent.click(screen.getByText('保存'));
     await waitFor(() => expect(okConn.probeCalls).toEqual(['good']));
     await screen.findByText('语音模型兼容，已启用');
@@ -263,5 +280,25 @@ describe('VoicePane 配置后自动兼容性测试', () => {
     await screen.findByText('rt');
     fireEvent.click(screen.getByRole('switch', { name: '启用 rt' }));
     await waitFor(() => expect(conn.opCalls).toEqual([{ op: 'setEnabled', scope: 'global', name: 'rt', enabled: true }]));
+  });
+});
+
+describe('VoicePane 测试连接图标', () => {
+  it('点测试连接 → probeVoiceModel → 成功 toast「连接正常」', async () => {
+    const conn = connOf(viewOf({ entries: [entryOf()] }));
+    render(<VoicePane conn={conn} />);
+    await screen.findByText('rt');
+    fireEvent.click(screen.getByLabelText('测试连接 rt'));
+    await waitFor(() => expect(conn.probeCalls).toEqual(['rt']));
+    await screen.findByText('rt 连接正常');
+  });
+
+  it('点测试连接失败 → toast 提示不兼容（不自动禁用,仅提示）', async () => {
+    const conn = connOf(viewOf({ entries: [entryOf()] }), { probe: { ok: false, error: 'HTTP 404' } });
+    render(<VoicePane conn={conn} />);
+    await screen.findByText('rt');
+    fireEvent.click(screen.getByLabelText('测试连接 rt'));
+    await screen.findByText(/语音模型不兼容.*HTTP 404/);
+    expect(conn.opCalls.some((o) => o.op === 'setEnabled')).toBe(false);
   });
 });

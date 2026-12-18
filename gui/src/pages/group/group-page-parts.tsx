@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import {
-  ArrowUp, Check, ChevronDown, Copy, KanbanSquare, MessagesSquare, MoreHorizontal, PanelLeft, Search, Users,
+  ArrowUp, Check, ChevronDown, Copy, KanbanSquare, MessagesSquare, Mic, MoreHorizontal, PanelLeft, Search, Square, Users,
 } from 'lucide-react';
 import type { SunxGroupMemberRow } from '../../connection-types';
 
@@ -21,8 +21,8 @@ import { PlusAddIcon } from '../../components/project-row-ui';
 import { ModeIcon, ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
 import { ModelMenu, modelLabelOf } from '../../model-menu';
 import { useVoiceInput } from '../../composer/use-voice-input';
+import { VoiceWaveIndicator } from '../../composer/VoiceWaveIndicator';
 import type { VoiceConn } from '../../composer/use-voice-input';
-import { VoiceWaveIcon } from '../../composer/VoiceWaveIcon';
 import { useShortcutKeys } from '../../shortcuts/store';
 import { baseModelName } from '../../ui-util';
 import { ImageLightbox } from '../../ImageLightbox';
@@ -330,7 +330,18 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
               data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
               onClick={voice.toggle}
             >
-              {voice.transcribing ? <span className="run-spinner" aria-hidden="true" /> : <VoiceWaveIcon size={16} active={voice.listening} />}
+              {voice.transcribing ? (
+                    <span className="run-spinner" aria-hidden="true" />
+                  ) : voice.listening ? (
+                    <>
+                      <VoiceWaveIndicator levels={voice.levels} />
+                      <span className="sx-voice-stop" aria-hidden="true">
+                        <Square size={14} strokeWidth={2.5} />
+                      </span>
+                    </>
+                  ) : (
+                    <Mic size={16} strokeWidth={2} aria-hidden="true" />
+                  )}
             </button>
             {voice.error !== null && <div className="sx-voice-err" role="status">{voice.error}</div>}
           </div>

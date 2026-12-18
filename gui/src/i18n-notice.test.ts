@@ -135,6 +135,22 @@ describe('localizeNotice skills/memory/archive/delete 族', () => {
   });
 });
 
+describe('localizeNotice 远程主机连接/部署阶段(daemon 恒英文)', () => {
+  it('阶段行中英映射:进行中省略号原样保留,推进收口后无省略号同样命中', () => {
+    expect(localizeNotice('Connecting and authenticating over SSH…')).toBe('建立 SSH 连接与认证…');
+    expect(localizeNotice('Connecting and authenticating over SSH')).toBe('建立 SSH 连接与认证');
+    expect(localizeNotice('Checking remote environment…')).toBe('检测远程环境…');
+    expect(localizeNotice('Downloading Node.js v22.22.3 x64…')).toBe('下载 Node.js v22.22.3 x64 发行包…');
+    expect(localizeNotice('Uploading to remote host…')).toBe('上传到远程机…');
+    expect(localizeNotice('Node.js v22.22.3 installed')).toBe('Node.js v22.22.3 安装完成');
+    expect(localizeNotice('Environment probe complete — node v22.22.3')).toBe('环境探测完成,node v22.22.3');
+    expect(localizeNotice('Auto-installing Node.js v22.22.3…')).toBe('自动安装 Node.js v22.22.3…');
+    expect(localizeNotice('Remote server ready — version matches')).toBe('远程 server 已就绪,版本一致');
+    expect(localizeNotice('Deploying remote server…')).toBe('部署远程 server…');
+    expect(localizeNotice('Remote environment ready')).toBe('远程环境就绪');
+  });
+});
+
 describe('localizeNotice /status、中断泛式与透传兜底', () => {
   it('/status 行:状态闭集词拆分映射(running/idle),未知状态词落泛式透传', () => {
     expect(localizeNotice('session abc · running · model gpt-x · mode plan')).toBe('会话 abc · 运行中 · 模型 gpt-x · 权限 plan');

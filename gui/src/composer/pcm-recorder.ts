@@ -81,6 +81,8 @@ export interface VoiceRecorder {
   abort(): void;
   /** 采集上限自动停(120s 防 runaway 录音);true=确因上限停(非人为) */
   onCap?: () => void;
+  /** 电平回调(录音声波纹竖条):窗口聚合 RMS 归一到 0..1,约 80ms 报一帧 */
+  onLevel?: (level: number) => void;
 }
 
 /** AudioWorklet 处理器源(每 128 帧量子抛一帧 Float32;process 恒 true 保泵活) */
@@ -94,6 +96,7 @@ const STREAM_CHUNK_MS = 200;
 
 export class PcmRecorder implements VoiceRecorder {
   onCap?: () => void;
+  onLevel?: (level: number) => void;
   private stream: MediaStream | null = null;
   private ctx: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
@@ -107,9 +110,30 @@ export class PcmRecorder implements VoiceRecorder {
   private streamRate = 24000;
   /** 流式重采样残量(<一分片粒度,跨量子滚存) */
   private pending: Float32Array = new Float32Array(0);
+  /** 电平聚合窗(声波纹):窗口内平方和/样本数,约 80ms 出一帧 0..1 */
+  private levelSum = 0;
+  private levelSamples = 0;
+  private levelWindowAt = 0;
   private onChunk = (e: MessageEvent): void => {
     const ch = e.data as Float32Array;
     this.total += ch.length;
+    if (this.onLevel !== undefined) {
+      for (let i = 0; i < ch.length; i++) {
+        const s = ch[i] ?? 0;
+        this.levelSum += s * s;
+      }
+      this.levelSamples += ch.length;
+      const now = Date.now();
+      if (this.levelWindowAt === 0) this.levelWindowAt = now;
+      if (now - this.levelWindowAt >= 80) {
+        const rms = Math.sqrt(this.levelSum / Math.max(1, this.levelSamples));
+        // 平方根压缩(人耳响度感):安静近 0,正常说话中段,大声拉满
+        this.onLevel(Math.min(1, Math.sqrt(rms) * 2.5));
+        this.levelSum = 0;
+        this.levelSamples = 0;
+        this.levelWindowAt = now;
+      }
+    }
     if (this.mode === 'stream' && this.streamSink !== null) {
       // 流式路径:线性重采样→攒满一分片粒度即切 Int16 上行,残量滚存
       const rs = resampleLinear(ch, this.sampleRate, this.streamRate);

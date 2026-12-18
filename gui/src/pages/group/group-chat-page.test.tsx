@@ -85,7 +85,7 @@ describe('GroupChatPage', () => {
     expect(onOpenMember).toHaveBeenCalledWith('jid_a', 2); // runSeq 随归因行定位该轮（七轮半）
   });
 
-  it('语音输入（2026-12-05 三轮）：空草稿 solo 白底声纹麦独占,落字后无底声纹麦+发送并存', async () => {
+  it('语音输入（2026-12-05 三轮）：空草稿 solo 白底麦克风独占,落字后无底麦克风+发送并存', async () => {
     // 可用性桩(jsdom 无 SpeechRecognition,不桩则语音钮按裁定恒隐)
     class FakeVoiceRec {
       lang = '';
