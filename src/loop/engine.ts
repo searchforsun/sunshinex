@@ -6,6 +6,7 @@ import {
   LoopTermination,
   ModelTier,
   NodeOutput,
+  PromoteGate,
   SessionEvent,
   SteerLine,
   StopReason,
@@ -51,6 +52,8 @@ export interface LoopDeps {
   kind?: import('../types').SessionKind;
   /** 用户中断信号（Esc/Ctrl+C）：agent 节点下传 Reactor；判据模型调用同样尊重（见 nodes.ts modelJudge） */
   signal?: AbortSignal;
+  /** 插入发送让路面（front 置首）：装配根注入，agent 节点原样下传 Reactor（仅 session 作用域消费） */
+  promote?: PromoteGate;
   /** 运行中穿插通道（对标 CC queued messages，用户→运行时方向）：下传循环内构造的 Reactor，session 主链步边界 drain 消费；fork 私有面不消费（reactor 侧 scope 闸门） */
   steer?: () => SteerLine[];
   /** 作用域：session=主链追加（缺省）；fork=私有执行（零主链回写，graph loop 节点用） */

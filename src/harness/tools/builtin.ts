@@ -279,12 +279,18 @@ export function builtinTools(
         }
         // 前台超时转后台（规格 D5，对标 CC）：账本在场且非 sleep 开头时带 timeoutToBackground，到点不杀进程、登记转后台
         const wantsBg = tasks !== undefined && !/^\s*sleep(?=\s|$)/.test(cmd.trim());
+        // 插入发送让路面（front 置首转后台）：session 作用域才下传；有账本才可转（无账本无法接管后台生命周期）
+        const promoteGate = tasks !== undefined ? runtimeSafety?.promote : undefined;
         // 前台执行走运行期链视图（D19-a）：run 内联判界+landlock 包装——fork 子链（withRoot 克隆）的写围栏
         // 随执行期链锚专属树；旧形态走闭包装配链（其可写根恒主根）架空隔离承诺。视图缺 run（直调桩）回落装配链，行为不变。
         // 两分支都是成员调用（this 绑定）——不可提取 gateView.run 函数引用（链实例成员解绑即 this 丢失）
           // 前台窗口 120s(「exec 超过 120s 就转后台」):窗口值收敛进
         // sandbox 缺省(测试 QuickTimeoutSandbox 靠 opts 缺省注入小窗,此处不得硬传 timeoutMs 顶掉)
-        const fgOpts = { cwd: gateView.execCwd(), ...(wantsBg ? { timeoutToBackground: true } : {}) };
+        const fgOpts = {
+          cwd: gateView.execCwd(),
+          ...(wantsBg ? { timeoutToBackground: true } : {}),
+          ...(promoteGate !== undefined ? { promote: promoteGate } : {}),
+        };
         const r = await (gateView.run !== undefined ? gateView.run(cmd, fgOpts) : safety.run(cmd, fgOpts));
         if (r.ok && r.value.timedOut && r.value.child) {
           const child = r.value.child;
@@ -297,8 +303,10 @@ export function builtinTools(
           child.on('close', (code) => ledger.finish(task.id, code === 0 ? 'done' : 'failed', { exitCode: code ?? -1 }));
           // 收割收敛 killBackground 单点（§14）：按进程树/进程组同步收割（win32 taskkill /T /F，POSIX kill(-pid)）
           task.stop = () => runBackend.killBackground?.(child.pid ?? 0);
-          ledger.append(task.id, '[moved to background after timeout]\n');
-          return execOut(`${task.id} moved to background after timeout — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
+          const viaInsert = r.value.backgroundedBy === 'insert';
+          ledger.append(task.id, viaInsert ? '[moved to background: user inserted a message]\n' : '[moved to background after timeout]\n');
+          const lead = viaInsert ? `${task.id} moved to background (user inserted a message)` : `${task.id} moved to background after timeout`;
+          return execOut(`${lead} — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
         }
         if (r.ok && r.value.timedOut && r.value.execId) {
           // 远程后台分支（Task 5/6）：ExecResult.execId 承载存活远程进程（child↔execId
@@ -325,8 +333,10 @@ export function builtinTools(
             ledger.finish(task.id, 'failed');
           }
           task.stop = () => backend.killExec?.(execId);
-          ledger.append(task.id, '[moved to background after timeout]\n');
-          return execOut(`${task.id} moved to background after timeout — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
+          const viaInsert = r.value.backgroundedBy === 'insert';
+          ledger.append(task.id, viaInsert ? '[moved to background: user inserted a message]\n' : '[moved to background after timeout]\n');
+          const lead = viaInsert ? `${task.id} moved to background (user inserted a message)` : `${task.id} moved to background after timeout`;
+          return execOut(`${lead} — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
         }
         if (r.ok) return { ...r.value, stdout: fitOut('exec', r.value.stdout) };
         // CodedToolError 保码过界（§4 错误分域）：EXEC_TIMEOUT/EXEC_FAILED 以原码交 registry——

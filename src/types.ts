@@ -519,9 +519,18 @@ export interface ExecResult {
    *  execId 承载存活远程进程（与 child 互斥单出），后台任务线经 SshBackend.waitBackground(execId)
    *  收口输出流与退出码、收割经通道 execKill */
   execId?: string;
+  /** 转后台触发源（timedOut=true 携带 child/execId 时）:insert=插入发送让路,timeout=前台窗口到点(缺省=timeout,旧形态) */
+  backgroundedBy?: 'timeout' | 'insert';
   /** 工具结果随行图片（dataURL，MCP image content/截屏回流）：链行 images 通道的数据源；
    *  生产者负责视觉规范编码（≤1568 边/JPEG q0.85），harness 层零转码 */
   images?: string[];
+}
+
+/** 插入发送（front steer）让路面:会话层在置首插入时通知,工具执行期消费——pending=有待注入的置首条目,
+ *  subscribe=新插入请求回调（返回退订）。Reactor 仅 session 作用域下传工具面（fork 子代不透传） */
+export interface PromoteGate {
+  pending(): boolean;
+  subscribe(listener: () => void): () => void;
 }
 
 /** exec 透传选项（后台任务线 T2）：timeoutToBackground=true 时超时不杀进程，把存活子进程经 ExecResult.child 交回调用方 */
@@ -529,6 +538,8 @@ export interface ExecOpts {
   cwd?: string;
   timeoutMs?: number;
   timeoutToBackground?: boolean;
+  /** 插入转后台让路面（可选）:在途/新起前台 exec 在 pending 成真时提前转后台（不杀进程） */
+  promote?: PromoteGate;
   /** Landlock launcher 前缀（spec 5.4）：由安全链组装、ProcessSandbox 消费；缺省无围栏 */
   wrap?: { file: string; args: string[] };
 }
@@ -626,6 +637,8 @@ export interface RuntimeSafetyGate {
   /** 前台 exec 执行面转发（D19-a）：判界+landlock 包装在链内 run 单点——隔离子链（withRoot 克隆）的
    *  写围栏随执行期链锚专属树，不再锚闭包装配链（其可写根恒主根）；缺省回落调用方闭包链（旧行为） */
   run?(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>>;
+  /** 插入转后台让路面（Reactor session 作用域下传；spawn/task_wait 经此感知 front 插入并让路） */
+  promote?: PromoteGate;
 }
 
 /** 工具执行器签名（经安全链执行；第二参为执行期安全缝，registry 注入） */

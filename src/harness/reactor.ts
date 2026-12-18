@@ -1,4 +1,4 @@
-import { ChainAction, ContextItem, ModelTier, OutputStyle, ReasoningEffort, RouteDecision, SessionEvent, SessionKind, SteerLine, StopReason, ChatRequest, ChatResult } from '../types';
+import { ChainAction, ContextItem, ModelTier, OutputStyle, PromoteGate, ReasoningEffort, RouteDecision, SessionEvent, SessionKind, SteerLine, StopReason, ChatRequest, ChatResult } from '../types';
 import { t } from '../i18n';
 import { guardrailStop } from './guardrail';
 import { ModelAdapter, ModelRouter, RouteHint, UsageHooks } from '../model/adapter';
@@ -91,6 +91,9 @@ export interface ReactorDeps {
   runner?: SubagentRunner;
   /** 用户中断信号（Esc/Ctrl+C）：步边界最先检查，在途模型调用经 adapter 即刻中止；中止态转 interrupted 终态 */
   signal?: AbortSignal;
+  /** 插入发送让路面（front 置首）：仅 session 作用域下传工具面——在途/新起前台阻塞工具转后台/提前返回，
+   *  主循环尽快回到步边界消费插入行；fork 子代（子智能体/图节点/队友）不透传 */
+  promote?: PromoteGate;
   /** 输出样式分叉（交互面级 run 常量，进稳定段）：装配面注入（TUI=terminal）；缺省回 MARKDOWN_LINE 通用约定、前缀基线字节不变 */
   outputStyle?: OutputStyle;
   /** 会话形态（sunx §17.1，进稳定段）：'sunx' = 身份槽替换 + 编排章程行尾随（stableSegmentOf 单点分叉）；
@@ -184,6 +187,8 @@ export class Reactor {
     // fork 模型缺省基座：会话链视图即本 run 前缀（结构性 fork，不传 seed 即续接主链）；
     // 新步骤号自链尾续起，prompt 呈「稳定段 → 链前缀 history → 新步尾部追加」形态；guardrail 迭代计数只约束本 run 新增步
     const scope = opts?.scope ?? 'session';
+    // 插入让路面只对主链 session 作用域生效：fork 子代（子智能体/图节点/队友）执行期不透传（防子代内部工具误让路）
+    const promote = scope === 'session' ? this.deps.promote : undefined;
     const seed = opts?.seedHistory ?? this.deps.context.chainView();
     const seedLen = seed.length;
     const seedLastStep = seed.length > 0 ? seed[seed.length - 1].step : 0;
@@ -395,7 +400,7 @@ export class Reactor {
             this.emit('usage', undefined, { tokens: t, turnTotal: tokensUsed, cacheHitTotal: cacheHitTokens, promptTotal: promptTokens, completionTotal: completionUsed, genMsTotal: Math.round(genMs), ttftMsTotal: Math.round(ttftMs), ttftRoundsTotal: ttftRounds });
           },
           onReasoning: (t) => this.emit('reasoning', t),
-        }, opts?.effort, this.deps.signal);
+        }, opts?.effort, this.deps.signal, promote);
         if (outcome.done) {
           done = true;
           reply = outcome.reply;
@@ -599,6 +604,7 @@ export class Reactor {
     hooks: UsageHooks,
     effort: ReasoningEffort | undefined,
     signal: AbortSignal | undefined,
+    promote: PromoteGate | undefined,
   ): Promise<{ done: boolean; reply?: string; reasoning?: string; thinkSeconds?: number }> {
     const startedAt = Date.now();
     this.emit('model-start', undefined, { step });
@@ -674,6 +680,7 @@ export class Reactor {
       calls,
       argsOf,
       step,
+      ...(promote !== undefined ? { promote } : {}),
       ledger: {
         resultRow: (observation, images) => steps.push({ step, action: TOOL_RESULT_ACTION, observation, ...(images !== undefined && images.length > 0 ? { images } : {}) }),
         trackFile: (p) => this.deps.context.trackFile(p),

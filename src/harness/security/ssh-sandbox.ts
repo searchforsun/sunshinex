@@ -108,25 +108,44 @@ export class SshBackend implements ToolBackend {
         stderr += chunk;
       }
     };
+    const promote = opts?.promote;
     return new Promise<Result<ExecResult>>((resolve) => {
       let timer: NodeJS.Timeout | undefined;
+      let unsubPromote: (() => void) | undefined;
       const finish = (r: Result<ExecResult>): void => {
         if (settled) return;
         settled = true;
         if (timer !== undefined) clearTimeout(timer);
+        if (unsubPromote !== undefined) {
+          const u = unsubPromote;
+          unsubPromote = undefined;
+          u();
+        }
         resolve(r);
       };
-      timer = setTimeout(() => {
-        if (opts?.timeoutToBackground === true) {
-          // 到点不杀(ProcessSandbox D5 同裁定):execId 转后台交调用方——后台账本登记后经
-          // waitBackground(execId) 继续收口输出流与退出码;前台结果带 execId(无 child)
-          finish(ok({ exitCode: 0, stdout, stderr, timedOut: true, execId }));
-        } else {
-          timedOut = true;
-          // 非转后台路径:到点收割(对齐 ProcessSandbox 超时杀),settle 后落 EXEC_TIMEOUT
-          void ch.execKill(execId, 'SIGKILL').catch(() => { /* 通道已断:settle 由断链路径落 */ });
-        }
-      }, timeoutMs);
+      const backgroundize = (by: 'timeout' | 'insert'): void => {
+        finish(ok({ exitCode: 0, stdout, stderr, timedOut: true, execId, backgroundedBy: by }));
+      };
+      if (promote !== undefined) {
+        const trigger = (): void => {
+          if (!settled && promote.pending()) backgroundize('insert');
+        };
+        unsubPromote = promote.subscribe(trigger);
+        trigger();
+      }
+      if (!settled) {
+        timer = setTimeout(() => {
+          if (opts?.timeoutToBackground === true) {
+            // 到点不杀(ProcessSandbox D5 同裁定):execId 转后台交调用方——后台账本登记后经
+            // waitBackground(execId) 继续收口输出流与退出码;前台结果带 execId(无 child)
+            backgroundize('timeout');
+          } else {
+            timedOut = true;
+            // 非转后台路径:到点收割(对齐 ProcessSandbox 超时杀),settle 后落 EXEC_TIMEOUT
+            void ch.execKill(execId, 'SIGKILL').catch(() => { /* 通道已断:settle 由断链路径落 */ });
+          }
+        }, timeoutMs);
+      }
       const onAbort = (): void => {
         if (settled) return; // 已转后台:不追杀(ProcessSandbox D5 同裁定,后台任务独立于 run 存活)
         abortedBySignal = true;

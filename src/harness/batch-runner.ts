@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { ExecResult, ToolCallSpec } from '../types';
+import { ExecResult, PromoteGate, ToolCallSpec } from '../types';
 import { Result } from '../result';
 import { ToolRegistry } from './tools';
 import { SafetyChain } from './security/chain';
@@ -43,6 +43,8 @@ interface BatchRunInput {
   argsOf: (Record<string, unknown> | null)[];
   step: number;
   ledger: BatchLedger;
+  /** 插入发送让路面（session 作用域才传入；经 ToolRegistry 执行期安全缝下传工具） */
+  promote?: PromoteGate;
 }
 
 /** 批次执行器（chatRound 抽件，普查 H5）：批次签名去重 + 串行/超限政策 + 串/并发扇出 + 逐结果回发。
@@ -115,7 +117,7 @@ export class BatchRunner {
     }
 
     const runOne = (c: ToolCallSpec, args: Record<string, unknown> | null) =>
-      args === null ? null : this.deps.registry.execute(c.name, args, this.deps.safety);
+      args === null ? null : this.deps.registry.execute(c.name, args, this.deps.safety, input.promote);
 
     // P11 三态:执行起点补发 running(同 callId 二次 tool-call——内核按 pending 槽幂等回填升级,零新事件型);
     // 超限重复/非法参调用跳执行、无执行起点,不发中态直落 result(Produced 契约:超限/非法参调用跳过 running)

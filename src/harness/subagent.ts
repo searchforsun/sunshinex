@@ -24,6 +24,7 @@ import { MemoryStore } from './memory/store';
 import type { MemoryScope } from './memory/paths';
 import { resolveMemoryConfig } from '../config/memory-config';
 import { RunLedger } from './ledger';
+import { watchPromote } from './promote';
 import { TaskRegistry, WAKE_HINT, wakeHintGate } from './tasks';
 import { FORK_CATALOG_LOAD_EXCLUDED, FORK_EXCLUDED_TOOLS, SUNX_ORCHESTRATION_TOOLS } from './tools/taskboard-tools';
 import { makeTaskWaitTool } from './tools/task-wait';
@@ -504,18 +505,13 @@ export class SubagentRunner {
     const budget = this.getBudget?.();
     const effectiveBudget = budget !== undefined && opts?.tier !== undefined ? { ...budget, tier: opts.tier } : budget;
     const parentRuntime = this.parentContextSnapshot();
-    const abort = new AbortController();
+    const abort = this.newChildAbort();
     task.stop = () => abort.abort();
-    // 主任务暂停级联：父中断信号 abort 即连带停本后台子智能体——主任务暂停/中断时
-    // 不留孤儿在跑；父 run 收束后信号终态（aborted 或无监听必要），一次性监听零泄漏
-    const parent = this.parentSignal;
-    if (parent?.aborted) abort.abort();
-    else parent?.addEventListener('abort', () => abort.abort(), { once: true });
     // fire-and-forget：错误全程 fail-bounded 落日志，绝不冒泡主链
     void (async () => {
       try {
         ledger.append(task.id, `[spawn background]${resumeKey !== undefined && resumeKey !== '' ? ` [resume:${resumeKey}]` : ''} ${input.agent_id ?? 'inline'}: ${input.prompt ?? ''}\n`);
-        const r = await this.runSubagent(input, {
+        const run = this.runSubagent(input, {
           ...(effectiveBudget !== undefined ? { budget: effectiveBudget } : {}),
           signal: abort.signal,
           taskId: task.id,
@@ -523,15 +519,7 @@ export class SubagentRunner {
           // clean 通道=bare 种子+fresh 面
           ...(clean ? { bare: true, cleanFace: true } : {}),
         });
-        if (r.ok) {
-          // 结论全文落任务日志（多行报告完整可读回）：首行前置 [conclusion] 标记供 finish 判据/快速定位，
-          // 后续行原样尾追——日志是后台产出唯一落盘面，截首行即丢产出
-          ledger.append(task.id, `[conclusion] ${r.value.reply}\n`);
-          ledger.finish(task.id, 'done');
-        } else {
-          ledger.append(task.id, `[failed] ${r.error.code}: ${r.error.message}\n`);
-          ledger.finish(task.id, 'failed');
-        }
+        await this.settleBackgroundTask(task.id, run);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         ledger.append(task.id, `[failed] ${msg}\n`);
@@ -539,6 +527,56 @@ export class SubagentRunner {
       }
     })();
     return { taskId: task.id, outputFilePath: task.outputFilePath, name, ...(ledger !== undefined && wakeHintGate(ledger) ? { wakeHint: WAKE_HINT } : {}) };
+  }
+
+  /** 独立子任务 abort：父中断信号链接（后台 spawn 与前台 spawn 插入转后台共用）——主任务暂停级联停本子任务，
+   *  不留孤儿在跑；父 run 收束后信号终态（aborted 或无监听必要），一次性监听零泄漏 */
+  newChildAbort(): AbortController {
+    const abort = new AbortController();
+    const parent = this.parentSignal;
+    if (parent?.aborted) abort.abort();
+    else parent?.addEventListener('abort', () => abort.abort(), { once: true });
+    return abort;
+  }
+
+  /** 后台子智能体结果落账（spawnBackground 与前台 spawn 插入转后台共用）：结论全文/失败行落任务日志 + finish */
+  private async settleBackgroundTask(taskId: string, run: Promise<Result<{ reply: string; tokens: number }>>): Promise<void> {
+    const ledger = this.deps.tasks;
+    if (ledger === undefined) return;
+    try {
+      const r = await run;
+      if (r.ok) {
+        // 结论全文落任务日志（多行报告完整可读回）：首行前置 [conclusion] 标记供 finish 判据/快速定位，
+        // 后续行原样尾追——日志是后台产出唯一落盘面，截首行即丢产出
+        ledger.append(taskId, `[conclusion] ${r.value.reply}\n`);
+        ledger.finish(taskId, 'done');
+      } else {
+        ledger.append(taskId, `[failed] ${r.error.code}: ${r.error.message}\n`);
+        ledger.finish(taskId, 'failed');
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      ledger.append(taskId, `[failed] ${msg}\n`);
+      ledger.finish(taskId, 'failed');
+    }
+  }
+
+  /** 前台 spawn 插入让路转后台：登记台账并把已启动的 run 异步接管（结论/失败落日志、终态收口）——
+   *  返回后台回执字段；无账本返回 undefined（调用方保持阻塞语义）。台账版现成于 spawnBackground 同口径 */
+  adoptForegroundRun(
+    input: SubagentSpawnInput,
+    run: Promise<Result<{ reply: string; tokens: number }>>,
+    abort: AbortController,
+  ): { taskId: string; outputFilePath: string; wakeHint?: string; name: string } | undefined {
+    const ledger = this.deps.tasks;
+    if (ledger === undefined) return undefined;
+    const label = requireSpawnLabel(input.label);
+    const task = ledger.submit({ kind: 'subagent', label, ownerRun: ledger.currentOwner() });
+    task.stop = () => abort.abort();
+    const resumeKey = input.resume !== undefined ? input.resume.trim() : undefined;
+    ledger.append(task.id, `[moved to background: user inserted a message]${resumeKey !== undefined && resumeKey !== '' ? ` [resume:${resumeKey}]` : ''} ${input.agent_id ?? 'inline'}: ${input.prompt ?? ''}\n`);
+    void this.settleBackgroundTask(task.id, run);
+    return { taskId: task.id, outputFilePath: task.outputFilePath, name: label, ...(wakeHintGate(ledger) ? { wakeHint: WAKE_HINT } : {}) };
   }
 
   /** 统一入口：解析 → 并发护栏 → fork 组装 → 执行 → 终态一行回写。失败不炸父任务（错误局部化由父模型决策续跑/换路） */
@@ -799,19 +837,51 @@ export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
       `Spawn one or more subagents. By default (background=null/false) each call runs synchronously and returns the final report inline — ideal for quick subtasks needed in this turn; independent subtasks can be grouped in ONE round to run concurrently (in-flight cap ${SUBAGENT_CONCURRENCY_LIMIT}). Set background=true for long-running or non-blocking subtasks: it returns a task id immediately and writes its conclusion to the task log; collect the conclusion later via task_wait or by reading the task log. Each spawn must carry a self-contained prompt (goal, key facts, paths, constraints, acceptance) — the subagent works from the brief plus a frozen session snapshot taken at dispatch, so the brief must stand alone; agent_id references a registered agent or preset role. Positioning: a one-shot fork executes one self-contained task and finishes — the default for ordinary subtasks. For follow-up work that benefits from a subagent's prior run (refine, fix, extend its previous output), set resume to that finished subagent's label or task id: the same executor reruns with its retained context instead of starting over — independent tasks must NOT set resume (keep their contexts separate).`,
     category: 'subagent',
     fullObservation: true,
-    executor: async (input) => {
+    executor: async (input, runtimeSafety) => {
       const spec = normalizeSpawnInput(input as unknown as SubagentSpawnInput);
       // 名称必传(2026-12-17 用户裁定):无名义分派=INVALID_ARG,模型当轮补名重试
       requireSpawnLabel(spec.label);
       runner.validateSpawnInput(spec);
+      const asOutcome = (r: Result<{ reply: string; tokens: number }>): { exitCode: number; stdout: string; stderr: string; timedOut: boolean } =>
+        r.ok ? { exitCode: 0, stdout: r.value.reply, stderr: '', timedOut: false } : { exitCode: 1, stdout: r.error.message, stderr: '', timedOut: false };
       // 长驻 teammate 不在本工具面:create_agent_teammate 动词独立承载(两动词两契约,见工厂注释)
       if (spec.background === true) {
         const started = runner.spawnBackground(spec);
         return { exitCode: 0, stdout: `${started.taskId} started in background — ${started.name} (output: ${started.outputFilePath})${started.wakeHint ?? ''}`, stderr: '', timedOut: false };
       }
-      const r = await runner.runSubagent(spec);
-      if (!r.ok) return { exitCode: 1, stdout: r.error.message, stderr: '', timedOut: false };
-      return { exitCode: 0, stdout: r.value.reply, stderr: '', timedOut: false };
+      // 插入发送让路：session 作用域下传 promote 面（fork 子代/无让路面走原同步路径）
+      const promote = runtimeSafety?.promote;
+      if (promote === undefined) return asOutcome(await runner.runSubagent(spec));
+      if (promote.pending()) {
+        // 发出前已有置首插入：直接后台化（同 spawn background 两段式，主循环立刻回步边界）
+        const started = runner.spawnBackground(spec);
+        return {
+          exitCode: 0,
+          stdout: `${started.taskId} moved to background (user inserted a message) — ${started.name} (output: ${started.outputFilePath}); the subagent keeps running (not stopped) — poll that file or block with task_wait${started.wakeHint ?? ''}`,
+          stderr: '',
+          timedOut: false,
+        };
+      }
+      // 前台在跑时插入：与 promote 竞态——插入先到则登记台账并让子智能体在后台续跑
+      const abort = runner.newChildAbort();
+      const run = runner.runSubagent(spec, { signal: abort.signal });
+      const watch = watchPromote(promote);
+      const winner = await Promise.race([
+        run.then((r) => ({ kind: 'done' as const, r })),
+        watch.fired.then(() => ({ kind: 'promote' as const })),
+      ]);
+      if (winner.kind === 'done') {
+        watch.dispose();
+        return asOutcome(winner.r);
+      }
+      const adopted = runner.adoptForegroundRun(spec, run, abort);
+      if (adopted === undefined) return asOutcome(await run); // 无账本无法接管：保持阻塞兜底
+      return {
+        exitCode: 0,
+        stdout: `${adopted.taskId} moved to background (user inserted a message) — ${adopted.name} (output: ${adopted.outputFilePath}); the subagent keeps running (not stopped) — poll that file or block with task_wait${adopted.wakeHint ?? ''}`,
+        stderr: '',
+        timedOut: false,
+      };
     },
   };
 }

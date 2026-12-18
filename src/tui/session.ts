@@ -32,6 +32,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { SessionJournal, newSessionId, markSessionArchived, purgeSession, purgeSideJournals, readSessionMeta, writeSessionMeta } from '../session/journal';
 import { SessionKernel, type SteerItem } from '../session/kernel';
+import { FrontSteerGate } from '../session/front-steer';
 import { type KernelEntry, type WakeRef } from '../session/entry';
 import { WakeController, WAKE_GOAL, toWakeRefs } from '../session/wake';
 import type { WakeTaskInput } from '../session/wake';
@@ -119,6 +120,10 @@ export class SessionController {
    *  持久化落档 + 视图归档(段闭合事件驱动静态区转录条,chat-projection applyKernelEventOn 单点) */
   private kernel: SessionKernel = new SessionKernel({ onKernelEvent: (ev) => applyKernelEventOn(this, ev) });
 
+  /** 插入发送让路面（front 置首转后台）：pending 现读内核队列（换内核不悬空），
+   *  仅队列面板 F 置首触发 request（普通入队不触发） */
+  private readonly promoteGate = new FrontSteerGate(() => this.kernel.steerPendingItems().some((x) => x.front));
+
   /** error 旁路的思考折叠登记位(G14.51 配套):内核遇 error 故意不封开启段(done 必发,收口让位),
    *  渲染面按旧行为就地折叠(chat-projection foldOpenThinkingOn)并登记条目 seq——随后 done 的 seg-close(thinking)
    *  凭登记跳过,双档案消除。
@@ -169,7 +174,9 @@ export class SessionController {
   }
 
   queueMoveToFront(seq: number): boolean {
-    return this.kernel.steerMoveToFront(seq);
+    const ok = this.kernel.steerMoveToFront(seq);
+    if (ok) this.promoteGate.request();
+    return ok;
   }
 
   queueRemoveAt(seq: number): boolean {
@@ -343,6 +350,7 @@ export class SessionController {
       plan: {
         awaitDecision: (name, doc) => planAwaitDecisionOn(this, name, doc),
       },
+      promote: this.promoteGate,
     });
     // 进程级呈现表兜底接线（D80② 自 session/runtime 拔边归此）：显式注入消费面为主
     // （toolCallLine/applyTaskState 第三四参传 this.runtime.toolDisplay），单例只兜未显式传参的残留面

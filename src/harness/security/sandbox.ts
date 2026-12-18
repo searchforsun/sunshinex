@@ -64,46 +64,75 @@ export class ProcessSandbox implements ToolBackend {
     const args = opts?.wrap !== undefined
       ? [...opts.wrap.args, '--', shell.file, ...shell.args, cmd]
       : [...shell.args, cmd];
-    if (opts?.timeoutToBackground) {
-      // 超时转后台形态（后台任务线规格 D5，对标 CC 超时自动转后台）：自管计时器——到点不杀进程，把存活子进程连同
-      // 已缓冲输出交回调用方登记为后台任务；正常结束/真失败语义与 execFile 形态一致。
-      // G14.2xx 立即停止:转后台**之前**仍在同步窗口——run 信号中止即强制收割(同步调用必须中止);
+    const promote = opts?.promote;
+    if (opts?.timeoutToBackground || promote !== undefined) {
+      // 超时转后台 / 插入让路形态（后台任务线规格 D5 + 插入转后台）：自管计时器与存活子进程收割——
+      // 到点按 timeoutToBackground 分流（转后台不杀 / 非转后台路径杀进程落 EXEC_TIMEOUT）；
+      // 插入让路面 pending 成真则提前把存活子进程交回调用方转后台（不杀进程，已缓冲输出随回执）。
+      // G14.2xx 立即停止：转后台**之前**仍在同步窗口——run 信号中止即强制收割(同步调用必须中止);
       // 已转后台则不追杀(后台任务独立于 run 存活,用户裁定)
       return new Promise((resolve) => {
         const child = spawn(file, args, { cwd: opts?.cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
         let stdout = '';
         let stderr = '';
         let settled = false;
-        const onRunAbort = (): void => {
-          if (settled) return; // 已转后台:不追杀
-          settled = true;
-          clearTimeout(timer);
-          this.abortKill(child);
-          resolve(fail('EXEC_ABORTED', 'aborted by user'));
+        let timer: NodeJS.Timeout | undefined;
+        let unsubPromote: (() => void) | undefined;
+        const runSignal = this.runSignal;
+        const cleanup = (): void => {
+          if (timer !== undefined) clearTimeout(timer);
+          timer = undefined;
+          if (unsubPromote !== undefined) {
+            const u = unsubPromote;
+            unsubPromote = undefined;
+            u();
+          }
+          if (runSignal !== undefined) runSignal.removeEventListener('abort', onRunAbort);
         };
-        if (this.runSignal !== undefined) {
-          if (this.runSignal.aborted) { onRunAbort(); return; }
-          this.runSignal.addEventListener('abort', onRunAbort, { once: true });
-        }
-        const timer = setTimeout(() => {
+        const finish = (r: Result<ExecResult>): void => {
           if (settled) return;
           settled = true;
-          resolve(ok({ exitCode: 0, stdout, stderr, timedOut: true, child }));
-        }, timeoutMs);
+          cleanup();
+          resolve(r);
+        };
+        const onRunAbort = (): void => {
+          if (settled) return; // 已转后台:不追杀
+          this.abortKill(child);
+          finish(fail('EXEC_ABORTED', 'aborted by user'));
+        };
+        const backgroundize = (by: 'timeout' | 'insert'): void => {
+          finish(ok({ exitCode: 0, stdout, stderr, timedOut: true, child, backgroundedBy: by }));
+        };
         child.stdout?.on('data', (c: Buffer) => { if (stdout.length < 32 * 1024 * 1024) stdout += c.toString('utf8'); });
         child.stderr?.on('data', (c: Buffer) => { if (stderr.length < 1024 * 1024) stderr += c.toString('utf8'); });
         child.on('error', (e: Error) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          resolve(fail('EXEC_FAILED', e.message));
+          finish(fail('EXEC_FAILED', e.message));
         });
         child.on('close', (code) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          resolve(code === 0 ? ok({ exitCode: 0, stdout, stderr, timedOut: false }) : fail('EXEC_FAILED', stderr || `command failed with exit code ${code}`));
+          finish(code === 0 ? ok({ exitCode: 0, stdout, stderr, timedOut: false }) : fail('EXEC_FAILED', stderr || `command failed with exit code ${code}`));
         });
+        if (runSignal !== undefined) {
+          if (runSignal.aborted) { onRunAbort(); return; }
+          runSignal.addEventListener('abort', onRunAbort, { once: true });
+        }
+        if (promote !== undefined) {
+          const trigger = (): void => {
+            if (!settled && promote.pending()) backgroundize('insert');
+          };
+          unsubPromote = promote.subscribe(trigger);
+          trigger();
+        }
+        if (!settled) {
+          timer = setTimeout(() => {
+            if (settled) return;
+            if (opts?.timeoutToBackground) {
+              backgroundize('timeout');
+            } else {
+              this.abortKill(child);
+              finish(fail('EXEC_TIMEOUT', `command timed out: ${cmd}`));
+            }
+          }, timeoutMs);
+        }
       });
     }
     return new Promise((resolve) => {

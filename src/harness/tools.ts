@@ -1,4 +1,4 @@
-import { ToolSpec, ToolCategory, ToolInput, ToolExecutor, ExecResult, ExecOpts } from '../types';
+import { ToolSpec, ToolCategory, ToolInput, ToolExecutor, ExecResult, ExecOpts, PromoteGate } from '../types';
 import { Result, ok, fail } from '../result';
 import { SafetyChain } from './security/chain';
 
@@ -144,7 +144,7 @@ export class ToolRegistry {
     return out;
   }
 
-  async execute(name: string, rawInput: ToolInput, safety: SafetyChain): Promise<Result<ExecResult>> {
+  async execute(name: string, rawInput: ToolInput, safety: SafetyChain, promote?: PromoteGate): Promise<Result<ExecResult>> {
     const tool = this.tools.get(name);
     if (!tool) {
       this.countOutcome('TOOL_NOT_FOUND');
@@ -178,6 +178,7 @@ export class ToolRegistry {
         execCommandAllowed: (cmd: string) => safety.execCommandAllowed(cmd),
         execWrap: async (cmd: string) => (hostLocal ? null : (await safety.execWrap(cmd)) ?? null),
         run: (cmd: string, opts?: ExecOpts) => (hostLocal ? safety.runLocal(cmd, opts) : safety.run(cmd, opts)),
+        ...(promote !== undefined ? { promote } : {}),
       };
       const result = await tool.executor(execInput, runtimeSafety);
       this.countOutcome('ok');

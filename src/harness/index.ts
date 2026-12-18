@@ -1,4 +1,4 @@
-import type { AskUserSeam, OutputStyle, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
+import type { AskUserSeam, OutputStyle, PromoteGate, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
 import { RateGuard } from '../rate-guard';
 import { newId } from '../ids';
 import * as path from 'path';
@@ -191,6 +191,8 @@ export interface HarnessOptions {
   /** 子智能体模型覆写解析接缝：settings.subagentModel → 已构建适配器。缺省若 model 本身是
    *  ModelSwitcher 则取其 adapterFor（daemon/TUI 公共路径）；缺席=子智能体跟随主对话模型 */
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
+  /** 插入发送让路面（front 置首转后台）：会话装配注入，单发 Reactor 同源透传；缺席=无让路面 */
+  promote?: PromoteGate;
 }
 
 /** Harness 门面：聚合五大能力，上层只依赖此门面 */
@@ -900,6 +902,7 @@ export class Harness {
       // 会话形态分叉（sunx 提示词面）：单发 Reactor 稳定段带 kind；loop 内 Reactor 的
       // 同源透传在装配根（createKernelRuntime LoopDeps，后续 serve 生命周期任务接线）——本点只接 harness 面
       ...(opts.kind ? { kind: opts.kind } : {}),
+      ...(opts.promote !== undefined ? { promote: opts.promote } : {}),
       // 运行中穿插（对标 CC queued messages）：步边界 drain 单点；未消费行由会话层收口兜底补跑
       steer: () => this.steerSource(),
       // 沉淀双钩子零等待入队（规格 §3.1/§3.5 D2）：收口同步路径不再 await 模型调用；开关判门在管线内逐项求值

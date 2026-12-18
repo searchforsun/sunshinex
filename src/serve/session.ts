@@ -22,6 +22,7 @@ import type { SessionJournal, JournalEvent } from '../session/journal';
 import * as fs from 'fs';
 import type { SnapshotEntry } from '../session/journal';
 import { SessionKernel, type KernelEvent, type SteerItem } from '../session/kernel';
+import { FrontSteerGate } from '../session/front-steer';
 import { kernelEventRows } from '../session/seglog';
 import type { SegRowLike, WakeScheduleRecord, PendingMaterial } from '../session/seglog';
 import type { KernelEntry } from '../session/entry';
@@ -408,6 +409,9 @@ export class SessionRuntime {
    *  journal 行（seg/seg-update/run-open/truncate;chain/compact/runmeta 行为既有路径）——
    *  collector 与 G14.213b 第二 jsonl 退役,装载走 attach 位 reduceSegRows */
   private kernel: SessionKernel;
+  /** 插入发送让路面（front 置首转后台）：pending 现读内核队列（reset 换内核不悬空），
+   *  仅 steerFront（GUI 点击插入入口）触发 request，普通入队不触发 */
+  private readonly promoteGate = new FrontSteerGate(() => this.kernel.steerPendingItems().some((x) => x.front));
   /** 对等连环深度（「成员互发要加循环检测」）：连续由对等消息触发的轮数
    *  （中间无真实用户输入）——run 起点记账（submit 内：fromSunx 在场+1/缺席归零/wake 中性）。
    *  deliverToTarget 对 ≥CAP 的目标拒发：环上任一节点到顶即断链——两方乒乓、多方环（A→B→C→A）
@@ -721,6 +725,7 @@ ${this.sessionCharter ?? ''}` }
       // 缺席（本地会话）=undefined,Harness 缺省 ProcessSandbox,本地零变化
       ...(this.opts.backend !== undefined ? { backend: this.opts.backend } : {}),
       ...(this.opts.resolveSubagentModel !== undefined ? { resolveSubagentModel: this.opts.resolveSubagentModel } : {}),
+      promote: this.promoteGate,
       // todo_write 接缝（todos 字段单点收写）：批准时宿主按 Steps 播种,执行期模型 todo_write 自管维护
       onTodos: (items) => {
         this.todos = items;
@@ -1613,7 +1618,9 @@ ${this.sessionCharter ?? ''}` }
   }
 
   steerFront(seq: number): boolean {
-    return this.kernel.steerMoveToFront(seq);
+    const ok = this.kernel.steerMoveToFront(seq);
+    if (ok) this.promoteGate.request();
+    return ok;
   }
 
   /** P5 队列编辑(spec §12.2):第 seq 条文本改写;越界/空白 false */

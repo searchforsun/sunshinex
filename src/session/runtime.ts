@@ -10,7 +10,7 @@ import { LoopDeps, LoopRunResult } from '../loop/engine';
 import type { BackgroundTask } from '../harness/tasks';
 import { DEFAULT_GOAL_TEMPLATE, longTaskTemplate, resolveTemplate } from '../loop/templates';
 import { ModelAdapter } from '../model/adapter';
-import { ApprovalDecision, ApprovalRequest, HistoryStep, ModelTier, OutputStyle, ReasoningEffort, RunOutcome, SessionEvent, SessionKind, TodoItem } from '../types';
+import { ApprovalDecision, ApprovalRequest, HistoryStep, ModelTier, OutputStyle, PromoteGate, ReasoningEffort, RunOutcome, SessionEvent, SessionKind, TodoItem } from '../types';
 
 export interface KernelRuntimeOpts {
   /** 问询接缝（ask_question 消费方）：SessionController 缺省接自身问询管线；外部注入用于 headless/脚本 */
@@ -80,6 +80,8 @@ export interface KernelRuntimeOpts {
   backend?: import('../types').ToolBackend;
   /** 子智能体模型覆写解析：settings.subagentModel → 已构建适配器（daemon 固定模型会话经此仍可解析） */
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
+  /** 插入发送让路面（front 置首转后台）：会话层装配注入，Harness/loop 双路同源透传 */
+  promote?: PromoteGate;
 }
 
 /** `RunOutcome` 按全局约束登记在 `src/types.ts`（跨模块共享）；此处按原路径再导出，既有 `./runtime` 导入点无需改动 */
@@ -128,6 +130,7 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     // 缺席=undefined,Harness 缺省 ProcessSandbox,本地装配逐字节不变
     ...(opts.backend !== undefined ? { backend: opts.backend } : {}),
     ...(opts.resolveSubagentModel !== undefined ? { resolveSubagentModel: opts.resolveSubagentModel } : {}),
+    ...(opts.promote !== undefined ? { promote: opts.promote } : {}),
   });
   // 定时任务创建工具：接缝在场即注册（标准会话全量面/太阳面白名单各自生效），
   // 先于 face 派生——sunx 白名单面按 derive 快照取交集，晚注册不会进白名单面
@@ -181,6 +184,7 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     // 会话形态随主链 Reactor 同源透传（sunx 稳定段分支）：loop 内构造的
     // Reactor 与单发 Reactor 同源消费——agent 节点 childDeps 原样下传（LoopDeps.kind）
     ...(opts.kind !== undefined ? { kind: opts.kind } : {}),
+    ...(opts.promote !== undefined ? { promote: opts.promote } : {}),
     pipeline: harness.pipeline,
   };
 
