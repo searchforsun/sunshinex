@@ -4,6 +4,7 @@ import type { MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { t } from '../../i18n';
+import { zoomScale } from '../../ui-zoom';
 import type { Connection } from '../../connection';
 import { fmtTokens as fmtTokensShared, rAFConverge } from '../../ui-util';
 import { groupEntriesByDay } from '../../chat-groups';
@@ -253,7 +254,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
       if (child.classList.contains('chat-spacer')) continue; // 虚拟窗口占位条不是内容
       const r = child.getBoundingClientRect();
       if (r.bottom > cTop) {
-        found = { node: child, top: r.top - cTop };
+        found = { node: child, top: (r.top - cTop) / zoomScale() };
         break;
       }
     }
@@ -274,7 +275,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
     }
     if (!saved.node.isConnected) return;
     const cTop = el.getBoundingClientRect().top;
-    const afterTop = saved.node.getBoundingClientRect().top - cTop;
+    const afterTop = (saved.node.getBoundingClientRect().top - cTop) / zoomScale();
     el.scrollTop += afterTop - saved.top;
   }, [visibleCount, chatScrollRef]);
   /** P1 回调稳定化(Task 3):宿主回调 ref 镜像 + 零依赖稳定包装——行组件 memo 判等的回调引用
@@ -854,7 +855,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
     if (uu === undefined) return;
     const node = unitElsRef.current.get(uu.key);
     if (node !== undefined && node.isConnected) {
-      anchorRef.current = { key: uu.key, off: node.getBoundingClientRect().top - el.getBoundingClientRect().top };
+      anchorRef.current = { key: uu.key, off: (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale() };
     } else {
       anchorRef.current = { key: uu.key, off: (off[at] ?? 0) - el.scrollTop };
     }
@@ -879,9 +880,11 @@ export function MessageList(props: MessageListProps): JSX.Element {
     const fNode = unitElsRef.current.get(fU.key);
     const lNode = unitElsRef.current.get(lU.key);
     if (fNode === undefined || lNode === undefined || !fNode.isConnected || !lNode.isConnected) return;
+    // 视觉/gBCR px ÷ zoomScale() = 本地布局 px(与 h/offsets/scrollTop 同空间;zoom≠1 防误判)
+    const z = zoomScale();
     const cTop = el.getBoundingClientRect().top;
-    const fTop = fNode.getBoundingClientRect().top - cTop;
-    const lBot = lNode.getBoundingClientRect().bottom - cTop;
+    const fTop = (fNode.getBoundingClientRect().top - cTop) / z;
+    const lBot = (lNode.getBoundingClientRect().bottom - cTop) / z;
     // 上方缺口 fTop>0=视口上方有 spacer(白屏真源);下方只在**表尾之外还有块**时才算缺口——
     // 表尾之后的空白是 dock padding/自然尾部(运行行/尾垫),不是白屏,据此不会再无限补挂
     if (fTop <= 0 && (lBot >= h || rr.last >= n)) return;
@@ -1202,7 +1205,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
     if (a !== null) {
       const node = unitElsRef.current.get(a.key);
       if (node !== undefined && node.isConnected) {
-        const delta = (node.getBoundingClientRect().top - el.getBoundingClientRect().top) - a.off;
+        const delta = (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale() - a.off;
         if (Math.abs(delta) > 1) {
           el.scrollTop += delta;
           scrollTopRef.current = el.scrollTop;
@@ -1373,8 +1376,8 @@ export function MessageList(props: MessageListProps): JSX.Element {
     revealHandledRef.current = revealReq.nonce;
     const sel = `.entry[data-entry-key="${CSS.escape(revealReq.key)}"]`;
     const land = (node: HTMLElement): void => {
-      el.scrollTop += node.getBoundingClientRect().top - el.getBoundingClientRect().top;
-      rAFConverge(el, () => node.getBoundingClientRect().top - el.getBoundingClientRect().top, (d) => { el.scrollTop += d; }, 2);
+      el.scrollTop += (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale();
+      rAFConverge(el, () => (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale(), (d) => { el.scrollTop += d; }, 2);
     };
     const hit = el.querySelector<HTMLElement>(sel);
     if (hit !== null) {
@@ -1428,7 +1431,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
         else finish();
         return;
       }
-      const d = node.getBoundingClientRect().top - el2.getBoundingClientRect().top - off;
+      const d = (node.getBoundingClientRect().top - el2.getBoundingClientRect().top) / zoomScale() - off;
       if (Math.abs(d) > 2 && tries < triesMax) {
         tries += 1;
         el2.scrollTop += d;

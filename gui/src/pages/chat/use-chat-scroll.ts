@@ -35,7 +35,7 @@ export function chatAnchorOf(el: HTMLElement): { key: string; off: number } | un
     const r = child.getBoundingClientRect();
     if (r.bottom > cTop) {
       const key = child.dataset.unitKey ?? '';
-      return key === '' ? undefined : { key, off: Math.round(r.top - cTop) };
+      return key === '' ? undefined : { key, off: Math.round((r.top - cTop) / zoomScale()) };
     }
   }
   return undefined;

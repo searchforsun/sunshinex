@@ -3,9 +3,9 @@ import type { MutableRefObject } from 'react';
 import { memo } from 'react';
 import type { ChatEntry } from '../../chat-reducer';
 import { t } from '../../i18n';
+import { zoomScale } from '../../ui-zoom';
 import { rAFConverge } from '../../ui-util';
 import { CHAT_MAX_EVENT } from '../../thread-width';
-import { zoomScale } from '../../ui-zoom';
 import { isTouchMode } from '../../touch-hover';
 import { MD_IMAGE_STRIP_RE } from './md-image-syntax';
 
@@ -378,8 +378,8 @@ export const ChatRail = memo(function ChatRail(props: {
           if (tries < 90) requestAnimationFrame(seek);
           return;
         }
-        el.scrollTop += n2.getBoundingClientRect().top - el.getBoundingClientRect().top;
-        rAFConverge(el, () => n2.getBoundingClientRect().top - el.getBoundingClientRect().top, (d) => { el.scrollTop += d; }, 2);
+        el.scrollTop += (n2.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale();
+        rAFConverge(el, () => (n2.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale(), (d) => { el.scrollTop += d; }, 2);
       };
       requestAnimationFrame(seek);
       return;
@@ -388,10 +388,10 @@ export const ChatRail = memo(function ChatRail(props: {
     // 只有估算高(contain-intrinsic-size),scrollIntoView 一次到位按估算高算滚动量必落偏——
     // 即时跳到位后按目标真实盒位置迭代校正;上方条目陆续水合会把目标继续推偏,迭代骨架
     // =ui-util rAFConverge 单点(eps=2,150 帧封顶:24 帧封顶实测残差 87px)
-    el.scrollTop += node.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    el.scrollTop += (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale();
     rAFConverge(
       el,
-      () => node.getBoundingClientRect().top - el.getBoundingClientRect().top,
+      () => (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale(),
       (delta) => {
         el.scrollTop += delta;
       },
