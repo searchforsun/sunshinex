@@ -255,7 +255,7 @@ test('⑧ seed 播种同裁:注入 2005 条超限 → 恒 2000;后续 pump 续�
   assert.ok(mds2.has('seed-goal-6'), '次老条仍在档');
 });
 
-test('⑨ gui·thinking 秒:reasoning 段聚合,边界封段计秒(首尾 ts 差取整)', () => {
+test('⑨ gui·thinking 秒:reasoning 段聚合,边界封段计秒=真实思考时长(首增量→最近增量;停更后的静默窗不计入)', () => {
   const k = new SessionKernel();
   pump(k, ev('model-start', undefined, undefined, 500), ev('reasoning', '想', undefined, 1000), ev('reasoning', '思路', undefined, 2000), ev('notice', '边界', undefined, 8000));
   const es = k.replay();
@@ -264,7 +264,7 @@ test('⑨ gui·thinking 秒:reasoning 段聚合,边界封段计秒(首尾 ts 差
     ['run', 'thinking', 'notice'],
   );
   assert.equal(es[1]!.md, '想思路');
-  assert.equal(es[1]!.seconds, 7);
+  assert.equal(es[1]!.seconds, 1, '计秒=真实思考时长(1.0s→2.0s);2s→8s 的静默窗不计入');
   assert.equal(k.openSeg(), -1, '封段后无开启段');
 });
 
@@ -728,17 +728,19 @@ test('4A-3b: reasoning→token 段切换不进快速路径——thinking 封段(
   assert.equal(es[es.length - 1]!.md, 'answer more', '切换后正文在新 assistant 段续拼');
 });
 
-test('⑮ tool-args 首片=思考→出牌相变边界:封开放 thinking 段(思考了 Ns=真实思考时长,他方 Agent 同款语义);assistant 正文段不拆;后续帧零扰动', () => {
-  // ① thinking 开启中 → 首片 tool-args 封段:seconds=真实思考时长、openSeg 归位、后续帧零扰动
+test('⑮ tool-args 首片=思考→出牌相变边界:封开放 thinking 段且计秒=真实思考时长(攒块静默窗不计入,他方 Agent 同款语义);assistant 正文段不拆;后续帧零扰动', () => {
+  // ① thinking 开启中 → 首片 tool-args 封段:seconds=首增量→最近增量(真实思考时长),
+  //   攒块静默窗(6s→40s 无增量)不计入;openSeg 归位、后续帧零扰动
   let s = reduce(initialKernelState(), ev('reasoning', 'thinking line', undefined, 1000));
+  s = reduce(s, ev('reasoning', 'still thinking', undefined, 6000));
   const thinkSeq = s.openSeg;
   assert.ok(thinkSeq! > 0, 'reasoning 开 thinking 段');
-  s = reduce(s, ev('tool-args', undefined, { index: 0, tool: 'write', lines: 12 }, 6500));
+  s = reduce(s, ev('tool-args', undefined, { index: 0, tool: 'write', lines: 12 }, 40000));
   const sealed = s.entries.find((e) => e.seq === thinkSeq);
   assert.equal(sealed!.status, undefined, 'thinking 段已封(相变边界)');
-  assert.equal(sealed!.seconds, 6, '封口秒数=真实思考时长(1.0s→6.5s 向上取整 6)');
+  assert.equal(sealed!.seconds, 5, '计秒=真实思考时长(1.0s→6.0s=5s;静默 34s 攒块窗不计入)');
   assert.equal(s.openSeg, -1, '开启段游标归位');
-  const after = reduce(s, ev('tool-args', undefined, { index: 0, tool: 'write', lines: 30 }, 9000));
+  const after = reduce(s, ev('tool-args', undefined, { index: 0, tool: 'write', lines: 30 }, 41000));
   assert.equal(after, s, '后续进度帧零扰动(已封不再动)');
   // ② 非进度工具(exec 等)首片同样是相变边界(无 lines 也封)
   let s1 = reduce(initialKernelState(), ev('reasoning', 'th', undefined, 1000));

@@ -199,12 +199,19 @@ export function useSessionEvents(deps: {
     const batch = coalesceStreamBatch(streamQueueRef.current); // 4A-3:窗口内相邻主流增量先合并(减少重渲输入事件数,语义不变)
     if (batch.length === 0) return;
     streamQueueRef.current = [];
-    startTransition(() => setChat((c) => {
-      let next = c;
-      for (const ev of batch) next = applyChatEvent(next, ev);
-      return next;
-    }));
-  }, [setChat]);
+    startTransition(() => {
+      setChat((c) => {
+        let next = c;
+        for (const ev of batch) next = applyChatEvent(next, ev);
+        return next;
+      });
+      // 影子行同帧清空:出牌条目与本标记在同一 transition 提交(原地无缝)
+      if (progressClearPendingRef.current) {
+        progressClearPendingRef.current = false;
+        setToolProgress?.(null);
+      }
+    });
+  }, [setChat, setToolProgress]);
   /** 播种代次:后继 reseed(在途窗内重连)使先行应答失效 */
   const seedGenRef = useRef(0);
   /** G5 idle 清卡:前次 status 记账(ref 免 effect 重复触发)——仅 running→idle 转换清卡 */
@@ -248,6 +255,9 @@ export function useSessionEvents(deps: {
     if (tailAuditTimerRef.current !== null) clearTimeout(tailAuditTimerRef.current);
   }, []);
 
+  /** 影子行同帧清空标记:write/edit 出牌时不立即清 toolProgress——真实工具行走 32ms 合批,
+   *  立即清会影子先消失 1~2 帧=空窗闪;标记后在合批 transition 内与条目落位同帧提交(原地无缝) */
+  const progressClearPendingRef = useRef(false);
   /** 会话基线重建(挂载与 reset 同路径):清投影 + 缓冲 → sessionSnapshot 播种 → 种子落定后
    *  过滤缓冲(seq ≤ snapshot.lastSeq 丢)依序补投 + G7 挂起卡重建(snapshot.pending 逐项——
    *  连接层 pid 去重拦了 daemon 重发帧,快照是重连/刷新后卡内容的唯一来源;addCard pid 防重,实时
@@ -528,9 +538,9 @@ export function useSessionEvents(deps: {
         // G14.137 todo_write → 任务标签「会话待办」区上抛(清单全量替换语义)——G6 input 暂存
         // 两分支已随 P11 T7 字段单源退役(条目 name/input/result 由内核 reducer 直挂),本臂只余 todo 上抛
         if (e.type === 'tool-call') {
-          // 生成期进度行让位:write/edit 真实工具行出牌(pending/running 任一形态)即清——
-          // 并行批他工具出牌不清(写入仍在生成,进度行存续)
-          if ((e.text ?? '') === 'write' || (e.text ?? '') === 'edit') setToolProgress?.(null);
+          // 生成期影子行让位:write/edit 出牌只登记待清标记,与条目落位同帧提交(原地无缝,不闪)
+          // ——并行批他工具出牌不清(写入仍在生成,影子行存续)
+          if ((e.text ?? '') === 'write' || (e.text ?? '') === 'edit') progressClearPendingRef.current = true;
           const cid = typeof e.payload?.callId === 'string' ? e.payload.callId : '';
           if (cid !== '' && (e.text ?? '') === 'todo_write' && onTodos !== undefined) {
             const raw = e.payload?.input;
@@ -601,13 +611,21 @@ export function useSessionEvents(deps: {
         // 终态帧立即冲刷(先按序落账排队帧,再投终态),其余帧按 STREAM_BATCH_MS 合批——见 streamQueueRef 注
         if (e.type === 'done' || e.type === 'error') {
           flushStream();
+          progressClearPendingRef.current = false;
           setToolProgress?.(null); // run 收束:进度行终清(与 model-end 双保险)
           startTransition(() => setChat((c) => applyChatEvent(c, e)));
           scheduleTailAudit(); // 轮收束对账:帧洞自愈(见 tailAuditTimerRef 注——丢结构帧的错序不再留到手动重进)
           return;
         }
         if (STREAM_BATCH_MS === 0) {
-          startTransition(() => setChat((c) => applyChatEvent(c, e)));
+          startTransition(() => {
+            setChat((c) => applyChatEvent(c, e));
+            // 影子行同帧清空(测试面即时路径;与条目落位同 transition)
+            if (progressClearPendingRef.current) {
+              progressClearPendingRef.current = false;
+              setToolProgress?.(null);
+            }
+          });
           return;
         }
         streamQueueRef.current.push(e);
