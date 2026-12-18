@@ -1,12 +1,14 @@
-/** 最小 ACP 客户端（spec §5.4：JSON-RPC 2.0 over stdio，换行分帧双向）。时序：initialize(protocolVersion:1,
- *  clientCapabilities:{fs:true}) → session/new {cwd} → session/prompt {sessionId, content:[{type:'text',text}]}，
+/** 最小 ACP 客户端（spec §5.4：JSON-RPC 2.0 over stdio，换行分帧双向）。时序：initialize({protocolVersion:1}
+ *  ——契约钉形，不声明 fs：声明即邀请 agent 发 fs server 请求而端侧无 responder→挂死误导 timed out）
+ *  → session/new {cwd} → session/prompt {sessionId, content:[{type:'text',text}]}，
  *  三请求串行 await（上一响应决了才发下一）。入向分帧按行缓冲逐行 JSON.parse（非 JSON 行忽略），按帧形态
  *  分流：method 帧=通知/server 请求（session/update 消费、request_permission 按 spec.approval 处置），
  *  id+result|error 帧=响应决 pending 表（请求 id 单调计数）。update 消费：agent_message_chunk → token 事件
  *  + reply 累计；tool_call → tool-call 事件（自增 callId `acp-<n>` FIFO 入队）；tool_call_update → tool-result
  *  事件（FIFO 出队配对）；其余类型忽略。审批策略（spec §5.4）：ask=经 deps.ask 弹卡（Approve→首个非 reject
  *  选项；Deny/弃权/seam 异常→reject_once）；deny=直接 reject_once；allow=自动首个非 reject；ask 缝缺席
- *  （headless）按 deny 兜底；无 reject_once 选项回 {outcome:'cancelled'}。session/prompt 的响应（stopReason）
+ *  （headless）按 deny 兜底；无 reject_once 选项回 {outcome:'cancelled'}；终态后迟到的审批决议不再回写
+ *  （fail-bounded：write-after-end 上抛宿主即崩）。session/prompt 的响应（stopReason）
  *  即终态——reply 空→fail without a reply；exit/deadline 与响应竞速（abort 经 kill 驱动 exit 收口），
  *  deadline→杀进程树；usage 不保证→tokens=0。execInteractive 缺席（ssh root 无本地交互管道形态）→
  *  fail NOT_SUPPORTED。终态一律 stdin.end()（agents 随 stdin 关闭自退）。 */
@@ -69,7 +71,11 @@ export async function runAcpSession(
   // —— 协议泵状态（onData 接线先于 spawn 装配，stdin 在 spawn 决议后落位） ——
   let stdin: NodeJS.WritableStream | undefined;
   let pid = 0;
+  // 收口闸（fail-bounded）：终态 finally 先置闸再 end——迟到的审批决议（deadline/abort/agent 抢跑后
+  // 用户才点卡）不再回写，write-after-end 对无监听流是宿主崩，一律 no-op 吞
+  let ended = false;
   const write = (frame: JsonRpcFrame): void => {
+    if (ended) return;
     stdin?.write(JSON.stringify(frame) + '\n');
   };
   let nextId = 0;
@@ -232,6 +238,9 @@ export async function runAcpSession(
     if (!spawned.ok) return unavailable(spawned.error.message);
     pid = spawned.value.pid;
     stdin = spawned.value.stdin;
+    // belt（fail-bounded）：stream 'error'（迟到审批决议漏网/子进程侧 EPIPE）无监听即宿主崩——
+    // 一次性挂吞错监听，错误就地降级为收口通道，不上抛宿主
+    stdin.on('error', () => {});
 
     const abortNow = (): void => { aborted = true; kill(); };
     onAbort = abortNow;
@@ -265,8 +274,9 @@ export async function runAcpSession(
       return fail('EXTERNAL', `external agent "${req.id}" exited before completion`);
     };
 
-    // spec §5.4 时序：三请求串行 await（上一响应决了才发下一）
-    const init = await raceStep(send('initialize', { protocolVersion: 1, clientCapabilities: { fs: true } }));
+    // spec §5.4 时序：三请求串行 await（上一响应决了才发下一）；initialize 契约钉形仅 protocolVersion
+    // （fs 声明即邀请 agent 发 fs server 请求而端侧无 responder→挂死误导 timed out）
+    const init = await raceStep(send('initialize', { protocolVersion: 1 }));
     if (!init.done) return terminalFail(init.term);
     if (init.frame['error'] !== undefined) {
       return fail('EXTERNAL', `external agent "${req.id}" initialize failed: ${errorMessageOf(init.frame)}`);
@@ -293,6 +303,7 @@ export async function runAcpSession(
   } finally {
     if (timeoutId !== undefined) clearTimeout(timeoutId);
     if (onAbort !== undefined && req.signal !== undefined) req.signal.removeEventListener('abort', onAbort);
+    ended = true; // 先置闸再收口：此后迟到 write（审批决议等）一律 no-op
     stdin?.end(); // 终态一律收 stdin（agents 随 stdin 关闭自退；kill 路径幂等无害）
   }
 }

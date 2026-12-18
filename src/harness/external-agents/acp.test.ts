@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Writable } from 'stream';
 import type { ExternalAgentSpec } from '../../config/external-agents';
 import type { Result } from '../../result';
-import type { AskUserRequest, AskUserSeam, SessionEvent, ToolBackend } from '../../types';
+import type { AskUserAnswer, AskUserRequest, AskUserSeam, SessionEvent, ToolBackend } from '../../types';
 import type { ExternalRunRequest } from './runner';
 import { runAcpSession } from './transports/acp';
 
@@ -20,6 +20,8 @@ class FakeAcpSandbox {
   killed: number[] = [];
   stdinLines: string[] = [];
   ended = false;
+  /** 流面 error 事件计数（write-after-end/EPIPE 捕获面：迟到的审批决议不得在此留痕） */
+  stdinErrors = 0;
   /** 剧本：每收到一行 stdin 帧 shift 一条回写 */
   script: Array<string | null> = [];
   private onData: (chunk: string) => void = () => {};
@@ -46,6 +48,7 @@ class FakeAcpSandbox {
       },
     });
     stdin.on('finish', () => { self.ended = true; });
+    stdin.on('error', () => { self.stdinErrors += 1; });
     return { ok: true, value: { pid, stdin } };
   }
   exit(code: number): void {
@@ -124,7 +127,7 @@ test('acp happy path:三请求串行;chunk 聚合 reply+token 事件;tool_call/u
   assert.equal(sb.stdinLines.length, 3, '三请求串行:上一响应决了才发下一');
   const f0 = JSON.parse(sb.stdinLines[0]!) as Record<string, unknown>;
   assert.equal(f0['method'], 'initialize');
-  assert.deepEqual(f0['params'], { protocolVersion: 1, clientCapabilities: { fs: true } }, 'initialize 契约字段');
+  assert.deepEqual(f0['params'], { protocolVersion: 1 }, 'initialize 契约钉形:仅 protocolVersion(不声明 fs——无 responder 的声明即邀请 server 请求挂死)');
   const f1 = JSON.parse(sb.stdinLines[1]!) as Record<string, unknown>;
   assert.equal(f1['method'], 'session/new');
   assert.deepEqual(f1['params'], { cwd: '/w' });
@@ -258,6 +261,24 @@ test('acp ask 缝缺席(headless) → 按 deny 兜底', async () => {
   assert.ok(r.ok, `run 应成功:${r.ok ? '' : r.error.message}`);
   const resp = permRespOf(sb);
   assert.ok(resp !== undefined && resp.includes('"optionId":"deny"'), `headless 按 deny 兜底,实际:${resp}`);
+});
+
+test('acp 迟到审批决议:run 终态收口先于 ask 决议,迟到 write 被吞(零 write-after-end)', async () => {
+  const sb = new FakeAcpSandbox();
+  // 剧本:prompt 发出即回 权限请求+chunk+终态(不等审批答复)——ask 卡仍挂着 run 已收口(deadline/abort/agent 抢跑同构)
+  sb.script = [INIT_OK, NEW_OK, `${PERM_REQ}\n${chunkFrame('done')}\n${PROMPT_OK}`];
+  let releaseAsk: (() => void) | undefined;
+  const ask: AskUserSeam = (): Promise<AskUserAnswer> => new Promise<AskUserAnswer>((res) => {
+    releaseAsk = (): void => res({ type: 'selected', labels: ['Approve'] });
+  });
+  const r = await runAcpSession({ ...ACPSPEC, approval: 'ask' }, makeReq(), sb as unknown as ToolBackend, { ask });
+  assert.ok(r.ok, `run 应正常终值:${r.ok ? '' : r.error.message}`);
+  assert.deepEqual(r.value, { reply: 'done', tokens: 0 }, '终态不依赖审批决议(prompt 响应即终)');
+  assert.ok(releaseAsk !== undefined, 'ask 卡已挂起(审批缝已调)');
+  releaseAsk!(); // 迟到决议:此刻 stdin 已 end
+  await flush();
+  await flush(); // 让审批 then 链与迟到 write 走完
+  assert.equal(sb.stdinErrors, 0, '迟到 write 零 write-after-end(fail-bounded 不上抛宿主)');
 });
 
 test('acp 无 reject_once 选项 → cancelled 收口', async () => {
