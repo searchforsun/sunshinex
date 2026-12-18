@@ -2295,6 +2295,10 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   color: var(--fg-tertiary); font-size: calc(14px * var(--fz));
   font-variant-numeric: tabular-nums;
 }
+/* 生成期影子工具行:落点校准到真实工具行的出牌位——真实行在条目单元内部(距内容行底 6px:
+   条目 padding-bottom 4 + 工具行 padding-top 2),影子行在 .chat flex 层(8px gap),净补偿 -2px,
+   出牌瞬间原地接棒零跳变 */
+.chat > .write-progress-row { margin-top: -2px; }
 
 /* 左菜单拖宽把手同右栏款(G14.50 起):8px 命中区,高亮 2px 细线 */.sx-menu-resizer { position: relative; background: transparent; }.sx-menu-resizer::before { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; }.sx-menu-resizer:hover::before, .sx-menu-resizer.active::before { background: color-mix(in srgb, var(--fg) 40%, transparent); }.sx-menu-resizer:hover, .sx-menu-resizer.active { background: transparent; }
 
