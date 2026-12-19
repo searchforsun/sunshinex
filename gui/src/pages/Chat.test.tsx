@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { applyDeveloperMode } from '../developer-mode';
 import { applyUsageStats } from '../usage-stats';
 // mermaid 成功 stub(G14.122 起 zoom 钮受渲染成败门控——成功态才可开 lightbox):
@@ -1694,6 +1696,13 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     await flushed();
     expect(document.querySelector('.entry-assistant pre code')).not.toBeNull();
     expect(document.querySelector('.entry-assistant blockquote')).not.toBeNull();
+  });
+
+  it('流式尾块末元素 margin 收口(2026-12-19 用户实测「正文后运行态工具/思考行行距被加高」根修锚):尾包裹层内末元素与封口态直子收口同口径,段距幽灵不得悬在正文与后续行之间', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../app.css'), 'utf8');
+    expect(css).toMatch(/\.entry-stream-tail-md > :last-child \{ margin-bottom: 0; \}/);
+    // 封口态既有收口(参照底):末块直挂 .entry-md-body 时 margin 归零
+    expect(css).toMatch(/\.entry-md-body > :last-child \{ margin-bottom: 0; \}/);
   });
 
   it('2026-10-25 数学公式管线:行内 $...$ 与块级 $$...$$ 经 remark-math+rehype-katex 出 KaTeX(此前裸文)', async () => {

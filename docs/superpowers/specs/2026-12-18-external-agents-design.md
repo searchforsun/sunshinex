@@ -311,29 +311,34 @@ tool_call_update → tool-result），其余 update 类型忽略 → prompt 请�
 - 外部 agent 运行期不接收 Sunshinex 链尾 steer 行（那些行是主链模型面的）；其「收到用户意图」的唯一
   v1 通道即 resume 续跑简报。
 
-## 6. 设置页 GUI（用户两轮修订定稿）
+## 6. 设置页 GUI（用户多轮修订定稿；2026-12-19 截图评审七改定稿）
 
 **一行一 agent 横卡**（回归 `ul.sx-rc-list` 单列，卡内横排；不用多列小卡网格）：
 
 - 左：产品 logo（**40px**，pane 级 `sx-rc-icon` 放大覆写，固定列宽防对齐抖动）；
-- 中：第一行「产品名 · id · 状态点（probe 结果：ok / no auth / not installed）」；第二行 command 单行省略
-  （hover title 全文）；probe 失败态该行换成 loginHint 一句（`sx-error-banner` 风格，如 `Run: claude auth login`）；
-- 右：Test / Edit / Delete + enabled 开关（沿用 `ResourceCard` 头部开关位）；
+- 中：第一行「产品名 · id」；**第二行内联详情**（无「详情」折叠钮）：description 一句 + 核心命令
+  （`command args` 单行省略，hover title 全文）+ probe 状态点；probe 失败态该行换成 loginHint 一句
+  （`sx-error-banner` 风格，如 `Run: claude auth login`）；
+- 右：**动作图标（Test/Edit/Delete）+ enabled 开关置卡头最右**（照语音模型/模型卡同款结构——图标紧邻开关）；
 - 卡高约 64–72px，视觉令牌全沿用现卡（`--surface-elevated`/边框/圆角/开关）。
 
-**原始产品图标**：资产取官方原标 SVG（优先 simple-icons 收录的官方标准 glyph：openai、anthropic/claude、
-google、deepseek、xai 等；未收录的 OpenCode/GLM 用官方品牌页可取 SVG，取不到才字标 monogram 兜底）——
-不用简化自绘 glyph；文件落 `gui/src/assets/agents/<preset>.svg`，custom 条目兜底 lucide `Bot`；装饰位
-`aria-hidden`；icon ≥14px 铁律满足（icon-min.test 锚）。
+**保存回执**：无回执行（2026-12-19 用户裁定删除「下个轮次生效」句；生效机制=DriftDetector 尾追告知不变）。
 
-**编辑弹窗**（EditorModal 同款）：preset 下拉（带 logo）→ id（编辑态锁定）→ name → command → args（多行
-每行一个）→ env 键值行（值掩码不回显明文敏感面照 providers）→ 高级折叠（dialect/probeArgs，custom 才开放）；
-字段只带 placeholder 示例，零字段说明文案。
+**原始产品图标**：官方原标——codex=openai、**claude-code=Claude 放射星**（simple-icons `claude`）、
+opencode=官方、dsh=deepseek、**antigravity=四角星 ✦**（官方形，simple-icons 无则手绘）、**grok=Grok
+黑洞涡**（simple-icons `grok`，无则手绘近似）、**glm=大写 Z**（Z.ai 标，手绘）；文件落
+`gui/src/assets/agents/<preset>.svg`，custom 条目兜底 lucide `Bot`；装饰位 `aria-hidden`；icon ≥14px
+铁律满足（icon-min.test 锚）。
+
+**编辑弹窗**（EditorModal 同款）：preset 下拉 → id（编辑态锁定）→ name → description → command →
+args（多行每行一个）→ **env 键值行（键/值两输入框等宽；值掩码不回显明文敏感面照 providers）**→
+**审批 Select（选项 i18n 双语：询问 ask / 拒绝 deny / 允许 allow）**→ **dialect Select（仅 custom
+条目显示，四值闭集，普通字段位）**；**高级折叠退役**（2026-12-19 用户裁定：probeArgs 字段从 GUI
+退役——配置键保留供手编，探测恒用 `--version` 缺省）；字段只带 placeholder 示例，零字段说明文案。
 
 **页面骨架**：工具栏 = 搜索 + **快速添加行**（七家 logo 一字排开，点一下即建 `{id: presetId, preset}`——
-已添加的预置显示为已添加态不可再点；全自填退居 Custom 入口）+ New。空态 EmptyState 一句话 + 快速添加行。
-保存成功回执一句「下个轮次生效」（外观双语，文案克制——2026-12-18 裁定「不过度描述」）。挂载链：
-`settings-groups.ts` Agents 组追加 `{ id: 'external-agents', title: { en: 'External agents',
+id 已存在自动后缀 `-2` 递进；全自填退居 Custom 入口）+ New。空态 EmptyState 一句话 + 快速添加行。
+挂载链：`settings-groups.ts` Agents 组追加 `{ id: 'external-agents', title: { en: 'External agents',
 zh: '外置智能体' } }`（agents 之后）→ SettingsShell/App 路由 + connection.ts 三方法 + i18n 词条 +
 config-changed refreshTick 重拉。
 
