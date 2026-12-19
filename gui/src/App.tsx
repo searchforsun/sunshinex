@@ -43,6 +43,7 @@ import { useAppRewind } from './use-app-rewind';
 import { useHeavyTabLru } from './use-heavy-tab-lru';
 import { OPEN_SETTINGS_PANE_EVENT, prefetchEditorIcons } from './ui-util';
 import { cacheClearResultText, clearCacheAll } from './cache-clear';
+import { noteSubagentExternal } from './ext-agent-logos';
 import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
@@ -211,6 +212,16 @@ function AppShell(): JSX.Element {
     }
     return { running, done };
   }, [subagentRows, bgTasks]);
+  // 重载恢复面：同步子智能体行/后台账本/团队名册 -> label 路由表（实体芯片/消息气泡等只持名字的面）
+  useEffect(() => {
+    for (const r of subagentRows) if (r.externalAgent !== undefined) noteSubagentExternal(r.name, r.externalAgent);
+  }, [subagentRows]);
+  useEffect(() => {
+    for (const r of bgTasks) if (r.externalAgent !== undefined) noteSubagentExternal(r.label, r.externalAgent);
+  }, [bgTasks]);
+  useEffect(() => {
+    for (const m of projection.team) if (m.externalAgent !== undefined) noteSubagentExternal(m.name, m.externalAgent);
+  }, [projection.team]);
   /** 记忆/学习技能清单变点(catalog-changed 递增 → 对应页签重拉) */
   const [catalogTick, setCatalogTick] = useState({ memory: 0, learned: 0 });
   /** G14.176 create_agent_team_task 行点开的定位信号(任务板滚动高亮对应卡) */

@@ -1,7 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, systemIconOf } from './entry-notice';
 import type { Components } from 'react-markdown';
-import { AlertCircle, Bot, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
+import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
+import { AgentLogo } from '../../components/agent-logo';
 import { t, getLanguage } from '../../i18n';
 import { localizeNotice } from '../../i18n-notice';
 import { commandRunningLabel } from './ToolEntry';
@@ -446,7 +447,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
               className="agent-msg-from"
               onClick={() => onOpenLeader({ from: 'leader', text: msg.text })}
             >
-              <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+              <AgentLogo label={fromLabel} size={16} />
               <span>{fromLabel}</span>
             </button>
           ) : !fromLeader && onOpenAgent !== undefined ? (
@@ -455,12 +456,12 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
               className="agent-msg-from"
               onClick={() => onOpenAgent(msg.from, msg.from)}
             >
-              <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+              <AgentLogo label={fromLabel} size={16} />
               <span>{fromLabel}</span>
             </button>
           ) : (
             <span className="agent-msg-from">
-              <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+              <AgentLogo label={fromLabel} size={16} />
               <span>{fromLabel}</span>
             </span>
           )}

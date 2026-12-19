@@ -385,6 +385,7 @@ export function handleSessionTasks(io: SessionHandlerIo, res: http.ServerRespons
     kind: t2.kind,
     label: t2.label,
     ...(t2.title !== undefined ? { title: t2.title } : {}),
+    ...(t2.externalAgent !== undefined ? { externalAgent: t2.externalAgent } : {}),
     status: t2.status,
     ...(t2.stopReason !== undefined ? { stopReason: t2.stopReason } : {}), // 取消类型
     startedAt: t2.startedAt,

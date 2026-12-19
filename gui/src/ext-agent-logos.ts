@@ -15,3 +15,17 @@ export function extAgentCommandOf(id: string | undefined): string | undefined {
   if (id === undefined) return undefined;
   return entries.find((e) => e.id === id)?.command;
 }
+
+/** 子智能体/团队成员 label -> 外置条目 id（会话级路由表：runner 事件盖戳 / teammate-created /
+ *  spawn 入参回填——实体芯片、消息气泡、通道行等只持 label 的呈现面按此出产品标）。 */
+const labelExternal = new Map<string, string>();
+
+export function noteSubagentExternal(label: string, externalAgent: string): void {
+  if (label === '' || externalAgent === '') return;
+  labelExternal.set(label, externalAgent);
+}
+
+export function extAgentIdOfLabel(label: string | undefined): string | undefined {
+  if (label === undefined || label === '') return undefined;
+  return labelExternal.get(label);
+}

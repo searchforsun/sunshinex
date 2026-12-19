@@ -403,6 +403,7 @@ export class Harness {
             kind: task.kind,
             label: task.label,
             ...(task.title !== undefined ? { title: task.title } : {}),
+            ...(task.externalAgent !== undefined ? { externalAgent: task.externalAgent } : {}),
             status: task.status,
             ...(task.stopReason !== undefined ? { stopReason: task.stopReason } : {}), // 取消类型
             startedAt: task.startedAt,
@@ -884,6 +885,7 @@ export class Harness {
               teamId,
               createdAt: tm?.createdAt ?? Date.now(),
               busy: tm?.isBusy() ?? false,
+              ...(external !== undefined ? { externalAgent: external } : {}),
             },
             ts: Date.now(),
           });

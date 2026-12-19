@@ -6452,6 +6452,9 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 原厂 logo:40px 盒,官方 glyph fill=currentColor 随主题换色(缺省暗色下黑 glyph 不可见——img 隔离文档不吃宿主 color,故 ?raw 内联) */
 .sx-ext-logo { display: inline-flex; flex: none; color: inherit; }
 .sx-ext-logo svg { width: 40px; height: 40px; display: block; }
+/* 行内产品标（子智能体/团队成员/芯片/气泡）：槽尺寸由 style width/height 给定 */
+.sx-ext-logo.sx-ext-logo-inline { display: inline-flex; flex: none; vertical-align: -0.15em; }
+.sx-ext-logo.sx-ext-logo-inline svg { width: 100%; height: 100%; display: block; }
 .sx-ext .sx-rc-icon .sx-ext-logo svg { width: 40px; height: 40px; }
 /* 探测状态点:项目 api-dot 规范(6px,语音卡同款几何)——ok=绿/auth_required=黄/其余=红(仅 sx-ext 域扩展色) */
 .sx-ext .sx-api-dot.warn { background: var(--warn); }

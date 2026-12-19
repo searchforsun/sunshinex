@@ -4,6 +4,7 @@ import type { SnapshotResponse } from './connection';
 import type { SessionEvent } from '../../src/types';
 import { applyBoardEvent, applyDelegation, applyTeamMemberEvent, applyTeamNameEvent, boardEventFrom, type SessionProjection } from './projection';
 import { applyAgentEvent, sealOrphanAgentRuns, type AgentActivities } from './tabs/agent-activity';
+import { noteSubagentExternal } from './ext-agent-logos';
 
 /**
  * 板播种窗 hook(技术债 D53 批F 自 App.tsx 外提,行为零变化):
@@ -113,6 +114,9 @@ export function useBoardSeed(deps: BoardSeedDeps): {
         // 窗内缓冲帧此前只重放板/委派不投聚合,delegation 终语在播种窗内被吞(卡滞 running)
         if (replayActs && sessionRef.current !== '') bumpActs(sessionRef.current, (a) => applyAgentEvent(a, f.e));
       }
+    }
+    for (const m of nextTeam) {
+      if (typeof m.externalAgent === 'string' && m.externalAgent !== '') noteSubagentExternal(m.name, m.externalAgent);
     }
     // 在飞权威=team.busy ∪ 快照 subagents（spawn/后台任务子代不在成员名册——只按 busy 名册封，
     //  同步派发的在飞子代会被误封「已停止」，根因）

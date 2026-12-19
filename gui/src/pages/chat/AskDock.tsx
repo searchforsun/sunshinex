@@ -1,5 +1,5 @@
-import { Bot } from 'lucide-react';
 import { t } from '../../i18n';
+import { AgentLogo } from '../../components/agent-logo';
 import type { Dispatch, SetStateAction } from 'react';
 import { AskCard, pickAnswered } from './PendingCards';
 import { AskPager, useAskCursor } from './AskPager';
@@ -54,7 +54,7 @@ export function AskDock(props: AskDockProps): JSX.Element {
       {askedBy !== undefined ? (
         <span className="ask-source-who">
           <span>{t('From', '来自')}</span>
-          <Bot size={14} strokeWidth={1.75} aria-hidden="true" />
+          <AgentLogo label={askedBy.label} size={14} />
           <button type="button" className="ask-card-agent-link" onClick={() => onOpenAgent?.(askedBy.label, askedBy.label)}>
             {askedBy.label}
           </button>

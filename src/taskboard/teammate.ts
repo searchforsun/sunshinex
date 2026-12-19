@@ -105,6 +105,11 @@ export class TeamRegistry {
     return t.teamId;
   }
 
+  /** 成员外置智能体 id（外置队友;内置/未注册=undefined） */
+  externalIdOf(name: string): string | undefined {
+    return this.teammates.get(name)?.externalAgentId();
+  }
+
   /** 单停(幂等:Teammate.stop 自身幂等,未注册静默) */
   stop(name: string): void {
     this.teammates.get(name)?.stop();
@@ -188,6 +193,11 @@ export class Teammate {
   /** 外部成员观测(send_message 收件闸/装配与恢复面):externalId 在场即外部收窄形态 */
   isExternal(): boolean {
     return this.externalId !== undefined;
+  }
+
+  /** 外置智能体条目 id 只读面（名册快照/呈现面产品图标路由） */
+  externalAgentId(): string | undefined {
+    return this.externalId;
   }
 
   isBusy(): boolean {

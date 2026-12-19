@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { Bot, Cloud, Command, ListTodo, MessageSquare, MessagesSquare, Sparkles, SquareTerminal, Users } from 'lucide-react';
+import { Cloud, Command, ListTodo, MessageSquare, MessagesSquare, Sparkles, SquareTerminal, Users } from 'lucide-react';
+import { AgentLogo } from './agent-logo';
 import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
 import { createPersistedRegistry } from './persisted-registry';
@@ -423,7 +424,7 @@ export function entityComposerIcoClass(kind: EntityRefKind, platform?: string): 
 }
 
 /** 统一 14px 类型图标前缀（正文 / 用户气泡 / + 面板共用，满足 icon-min ≥ 14px） */
-export function EntityChipIcon({ kind, platform }: { kind: EntityRefKind; platform?: string }): JSX.Element {
+export function EntityChipIcon({ kind, platform, agent }: { kind: EntityRefKind; platform?: string; agent?: string }): JSX.Element {
   switch (kind) {
     case 'sunx':
       return <SunxIcon size={14} strokeWidth={1.75} className="entity-chip-ico" />;
@@ -437,7 +438,7 @@ export function EntityChipIcon({ kind, platform }: { kind: EntityRefKind; platfo
       return <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
     case 'subagent':
     case 'member':
-      return <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
+      return <AgentLogo label={agent} size={14} className="entity-chip-ico" />;
     case 'team':
       return <Users size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
     case 'board':
@@ -524,7 +525,7 @@ export function EntityLinkChip({
         }
       }}
     >
-      <EntityChipIcon kind={entity.kind} platform={entity.platform} />
+      <EntityChipIcon kind={entity.kind} platform={entity.platform} agent={entity.label !== '' ? entity.label : entity.id} />
       <span className="file-link-name">{text}</span>
     </span>
   );

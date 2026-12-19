@@ -12,6 +12,8 @@ export interface BackgroundTask {
   label: string;
   /** 任务名:exec 的 purpose——后台任务页签/等待行显它而非命令原文;缺省回落 label */
   title?: string;
+  /** 外置智能体条目 id（后台 spawn external 参数; GUI 子智能体页/后台任务面产品图标路由键） */
+  externalAgent?: string;
   status: 'running' | 'done' | 'failed' | 'stopped';
   outputFilePath: string;
   startedAt: number;
@@ -204,7 +206,7 @@ export class TaskRegistry {
     return ownerStorage.getStore() ?? 'main';
   }
 
-  submit(input: { kind: 'exec' | 'subagent'; label: string; title?: string; ownerRun?: string; boardDispatch?: boolean }): BackgroundTask {
+  submit(input: { kind: 'exec' | 'subagent'; label: string; title?: string; externalAgent?: string; ownerRun?: string; boardDispatch?: boolean }): BackgroundTask {
     // 统一 id(前缀_UUIDv4):task_<uuid>——label 全称由本记录 label/title 列承载,id 只做标识;
     // 撞 id/日志文件重掷循环保留兜底
     const gen = (): string => newId('task');
@@ -223,6 +225,7 @@ export class TaskRegistry {
       kind: input.kind,
       label: input.label,
       ...(input.title !== undefined && input.title !== '' ? { title: input.title } : {}),
+      ...(input.externalAgent !== undefined && input.externalAgent !== '' ? { externalAgent: input.externalAgent } : {}),
       status: 'running',
       outputFilePath,
       startedAt: Date.now(),

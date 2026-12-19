@@ -551,7 +551,7 @@ export class SubagentRunner {
     const clean = opts?.clean === true;
     // 名称必传(2026-12-17 用户裁定):内部/外部调用统一必传 label,不回退 agent_id/缺省名
     const label = requireSpawnLabel(input.label);
-    const task = ledger.submit({ kind: 'subagent', label, ownerRun: ledger.currentOwner() });
+    const task = ledger.submit({ kind: 'subagent', label, ...(input.external !== undefined ? { externalAgent: input.external } : {}), ownerRun: ledger.currentOwner() });
     const name = label; // 任务名直随回执(模型/GUI 免转录反推)
     const budget = this.getBudget?.();
     const effectiveBudget = budget !== undefined && opts?.tier !== undefined ? { ...budget, tier: opts.tier } : budget;
@@ -622,7 +622,7 @@ export class SubagentRunner {
     const ledger = this.deps.tasks;
     if (ledger === undefined) return undefined;
     const label = requireSpawnLabel(input.label);
-    const task = ledger.submit({ kind: 'subagent', label, ownerRun: ledger.currentOwner() });
+    const task = ledger.submit({ kind: 'subagent', label, ...(input.external !== undefined ? { externalAgent: input.external } : {}), ownerRun: ledger.currentOwner() });
     task.stop = () => abort.abort();
     const resumeKey = input.resume !== undefined ? input.resume.trim() : undefined;
     ledger.append(task.id, `[moved to background: user inserted a message]${resumeKey !== undefined && resumeKey !== '' ? ` [resume:${resumeKey}]` : ''} ${input.agent_id ?? 'inline'}: ${input.prompt ?? ''}\n`);

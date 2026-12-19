@@ -10,7 +10,7 @@ import { resourceCacheKey, useResourcePane } from './use-resource-pane';
 import { randomUuid } from '../../../src/ids';
 import { useAutoToast } from '../use-auto-toast';
 import { createPersistedRegistry } from '../components/persisted-registry';
-import { setExtAgentEntries } from '../ext-agent-logos';
+import { extAgentCommandOf, setExtAgentEntries } from '../ext-agent-logos';
 import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, SettingsView } from '../connection-types';
 import codexLogo from '../assets/agents/codex.svg?raw';
 import claudeCodeLogo from '../assets/agents/claude-code.svg?raw';
@@ -37,10 +37,10 @@ import glmLogo from '../assets/agents/glm.svg?raw';
  * `{id: nextId(presetId), entry: {preset: presetId}}`（缺省展开属装载面,盘上落最小形态;
  * 多实例裁定 spec §3.3——id 已存在自动后缀 -2 递进）;Custom 入口开全字段弹窗。
  *
- * **原厂 logo**：资产 = 官方原标（codex←openai、claude-code←Claude 放射星、opencode←opencode、
- * dsh←deepseek、antigravity←四角星 ✦、grok←黑洞涡、glm←大写 Z——后四者 simple-icons 缺位手绘,
- * 2026-12-19 用户裁定）,文件内 fill=currentColor 随主题换色（缺省暗色主题下黑 glyph 不可见——
- * img 隔离文档不吃宿主 color,故以 ?raw 内联渲染,几何为官方原标）;custom 条目兜底 lucide Bot。
+ * **原厂 logo**：资产 = 官方原标路径（codex<-simple-icons OpenAI、claude-code<-simple-icons Claude
+ * 有机星芒、opencode<-simple-icons OpenCode、dsh<-simple-icons DeepSeek、antigravity<-四角星、grok<-
+ * LobeHub 官方 Grok 环刃、glm<-LobeHub Z.ai 分段 Z）,文件内 fill=currentColor 随主题换色（裸字形,
+ * 无瓷贴——?raw 内联渲染使 svg 吃宿主 currentColor）;custom 条目兜底 lucide Bot。
  *
  * **探测**（2026-12-19 用户裁定三改）：Test 钮 → POST /settings/external-agents/probe——结果走
  * 项目规范 toast 三档（ok=绿/auth_required=黄/其余=红）,卡内不显示结果文案;状态点持久化
@@ -64,6 +64,12 @@ export interface ExternalAgentsPaneConn {
 
 /** 七家预置注册单点（与主仓 EXTERNAL_AGENT_PRESETS 键序同序）：preset id + 显示名 + logo 原文。
  *  编辑弹窗「类型」锁定回显与 logo 映射单点（AgentsPane 执行器下拉经 externalLogoOf 引用） */
+
+/** 外置条目 id -> 预置 logo 原文（会话呈现面产品图标路由单点;custom/未登记/undefined = undefined） */
+export function extAgentLogoOf(id: string | undefined): string | undefined {
+  const command = extAgentCommandOf(id);
+  return command === undefined ? undefined : externalLogoOf(command);
+}
 
 /** command → 预置 logo 原文（AgentsPane 执行器下拉 leading 消费;custom/表外 = undefined） */
 export function externalLogoOf(command: string): string | undefined {

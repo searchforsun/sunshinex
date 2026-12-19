@@ -311,7 +311,7 @@ export function ComposerPlusPanel({
               className="sx-plus-row"
               onClick={() => onInsertEntity(it.ref)}
             >
-              <EntityChipIcon kind={it.ref.kind} platform={it.ref.platform} />
+              <EntityChipIcon kind={it.ref.kind} platform={it.ref.platform} agent={it.ref.label !== '' ? it.ref.label : it.ref.id} />
               <span className="sx-plus-name">{it.ref.label}</span>
               {it.source !== '' && <span className="sx-plus-desc">{it.source}</span>}
             </button>
@@ -338,7 +338,7 @@ export function ComposerPlusPanel({
                 else onInsert(`$${a.id} `);
               }}
             >
-              <EntityChipIcon kind="subagent" />
+              <EntityChipIcon kind="subagent" agent={a.id} />
               <span className="sx-plus-name">{a.name}</span>
             </button>
           ))}
@@ -379,7 +379,7 @@ export function ComposerPlusPanel({
               className="sx-plus-row"
               onClick={() => onInsertEntity(ent)}
             >
-              <EntityChipIcon kind={ent.kind} platform={ent.platform} />
+              <EntityChipIcon kind={ent.kind} platform={ent.platform} agent={ent.label} />
               <span className="sx-plus-name">{ent.label}</span>
             </button>
           ))}

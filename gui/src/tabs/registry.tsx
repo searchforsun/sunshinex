@@ -372,10 +372,11 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
               status: r.status === 'running' ? 'running' : r.status === 'failed' || r.status === 'stopped' ? 'failed' : 'done',
               ts: r.startedAt,
               ...(r.endedAt !== undefined ? { endedAt: r.endedAt } : {}),
+              ...(r.externalAgent !== undefined ? { externalAgent: r.externalAgent } : {}),
             })),
         ]}
         focus={p.subagentFocus}
-        openSubagent={(label) => p.openTab('agent', { label, agentTitle: label })}
+        openSubagent={(label, external) => p.openTab('agent', { label, agentTitle: label, ...(external !== undefined ? { extAgent: external } : {}) })}
         onRefresh={p.services.onRefreshBgTasks}
         refreshNonce={p.panelRefreshNonce}
       />

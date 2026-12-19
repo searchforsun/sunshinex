@@ -113,7 +113,7 @@ interface SessionSnapshot {
   delegations: Delegation[];
   status: 'idle' | 'running';
   lastSeq: number;
-  team: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number }>;
+  team: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number; externalAgent?: string }>;
   /** 在飞子智能体标签（spawn/后台任务子代——不在 team 名册）:GUI 悬空 run 封口的
    *  第二权威（与 team.busy 并集），防在飞子代被误封「已停止」；重启后恒空=悬空轮照旧封口 */
   subagents: string[];
@@ -1750,6 +1750,7 @@ ${this.sessionCharter ?? ''}` }
       ...(this.forkedFromInfo() !== undefined ? { forkedFrom: this.forkedFromInfo() } : {}),
       team: this.runtimeImpl.harness.team.aliveNames().map((name) => {
         const tm = this.runtimeImpl.harness.team.get(name);
+        const extId = tm?.externalAgentId();
         return {
           name,
           busy: tm?.isBusy() ?? false,
@@ -1757,6 +1758,7 @@ ${this.sessionCharter ?? ''}` }
             ? { teamId: this.runtimeImpl.harness.team.teamIdOf(name)! }
             : {}),
           ...(tm !== undefined && tm.createdAt > 0 ? { createdAt: tm.createdAt } : {}),
+          ...(extId !== undefined ? { externalAgent: extId } : {}),
         };
       }),
       teams: this.runtimeImpl.harness.agentTeams.list(),

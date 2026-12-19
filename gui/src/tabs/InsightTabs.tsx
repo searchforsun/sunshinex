@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { AlarmClock, Bot, Check, Clock, Copy, Database, Sparkles, Square, SquareTerminal, Trash2 } from 'lucide-react';
+import { AlarmClock, Check, Clock, Copy, Database, Sparkles, Square, SquareTerminal, Trash2 } from 'lucide-react';
+import { useAgentActivities } from '../agent-activities-context';
+import { AgentLogo } from '../components/agent-logo';
 import { TipButton } from '../pages/chat/RunFooter';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS, keepUrl } from '../pages/Chat';
@@ -65,6 +67,7 @@ export function BgTasksTab({
   onRefresh?: () => Promise<void>;
   refreshNonce?: number;
 }): JSX.Element {
+  const acts = useAgentActivities();
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState('');
   const reload = useCallback((): void => {
@@ -124,7 +127,8 @@ export function BgTasksTab({
     });
   const openSubagent = (r: BgTaskRow): void => {
     if (openTab === undefined) return;
-    openTab('agent', { label: r.label, agentTitle: r.label, task: spawnPromptOf(r.outputTail) });
+    const ext = r.externalAgent ?? acts[r.label]?.externalAgent;
+    openTab('agent', { label: r.label, agentTitle: r.label, task: spawnPromptOf(r.outputTail), ...(ext !== undefined ? { extAgent: ext } : {}) });
   };
   const copyCmd = (id: string, label: string): void => {
     copiedRowRef.current = id;
@@ -187,8 +191,8 @@ export function BgTasksTab({
                 >
                   {/* 状态点对齐智能体团队:灰转圈=running,蓝=done,红=failed,黄=stopped */}
                   <span className={`tb-status-dot bg-${r.status}`} aria-hidden="true" />
-                  {/* kind 图标前缀(「子智能体=Bot,exec=终端」) */}
-                  {isSub ? <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" /> : <SquareTerminal size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />}
+                  {/* kind 图标前缀(「子智能体=外置产品标/内置 Bot,exec=终端」) */}
+                  {isSub ? <AgentLogo external={r.externalAgent ?? acts[r.label]?.externalAgent} size={14} className="bg-kind-icon" /> : <SquareTerminal size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />}
                   {/* 任务名优先(exec 的 purpose,「显示任务名称而不是命令原文」);命令原文留展开明细 */}
                   <span className={`todo-card-goal${r.title !== undefined ? '' : ' bg-cmd'}`} data-tip={r.title ?? r.label}>{r.title ?? r.label}</span>
 
@@ -546,11 +550,12 @@ export function SubagentsTab({
   sessionId: string;
   rows: ReadonlyArray<import('../pages/chat/use-chat-derived').SubagentListRow>;
   focus?: { id: string; nonce: number };
-  openSubagent?: (label: string) => void;
+  openSubagent?: (label: string, external?: string) => void;
   /** 手动/开签刷新:GET /tasks 整替(App bgTasks;异步腿数据源) */
   onRefresh?: () => Promise<void>;
   refreshNonce?: number;
 }): JSX.Element {
+  const acts = useAgentActivities();
   const [now, setNow] = useState(Date.now());
   const hasRunning = rows.some((r) => r.status === 'running');
   useEffect(() => {
@@ -615,6 +620,7 @@ export function SubagentsTab({
           {chrono.map((r) => {
             const running = r.status === 'running';
             const failed = r.status === 'failed';
+            const ext = r.externalAgent ?? acts[r.name]?.externalAgent;
             return (
               <section
                 key={r.key}
@@ -629,16 +635,16 @@ export function SubagentsTab({
                   role="button"
                   tabIndex={0}
                   data-tip={r.prompt ?? r.name}
-                  onClick={() => openSubagent?.(r.name)}
+                  onClick={() => openSubagent?.(r.name, ext)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      openSubagent?.(r.name);
+                      openSubagent?.(r.name, ext);
                     }
                   }}
                 >
                   <span className={`tb-status-dot bg-${running ? 'running' : failed ? 'failed' : 'done'}`} aria-hidden="true" />
-                  <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />
+                  <AgentLogo external={ext} size={14} className="bg-kind-icon" />
                   <span className="todo-card-goal" data-tip={r.name}>{r.name}</span>
                   {/* 运行中终止:空心方块与后台命令页同形,二段确认;
                       同步腿在父 run 内联执行,停法=中断本轮 run——tip 明示连带范围 */}

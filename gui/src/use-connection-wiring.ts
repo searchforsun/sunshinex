@@ -8,6 +8,7 @@ import type { AgentActivities } from './tabs/agent-activity';
 import { applyAgentEvent } from './tabs/agent-activity';
 import { applyBgTaskEvent, applyBoardEvent, applyDelegation, applyTeamMemberEvent, applyTeamNameEvent, emptyBoard, boardEventFrom, type BgTaskRow, type SessionProjection } from './projection';
 import type { ChatSink } from './pages/Chat';
+import { noteSubagentExternal } from './ext-agent-logos';
 
 /** D34 串态收口的投影空态(D42 自 App.tsx 随连接装配迁入导出——openSession/backHome 清零与
  *  连接回调 onReset/onResetSession 整替共此一口径) */
@@ -138,6 +139,19 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
       onExpose,
       onSuperseded,
       onEvent: (sessionId, e: SessionEvent, seq: number) => {
+        // 外置子智能体路由表（会话级）：事件盖戳/队友创建/spawn 入参 -> label->external id
+        const p0 = e.payload as Record<string, unknown> | undefined;
+        const ext0 = typeof p0?.externalAgent === 'string' && p0.externalAgent !== '' ? p0.externalAgent : undefined;
+        if (ext0 !== undefined) {
+          if (typeof p0?.subagent === 'string' && p0.subagent !== '') noteSubagentExternal(p0.subagent, ext0);
+          else if (e.type === 'teammate-created' && typeof p0?.name === 'string' && p0.name !== '') noteSubagentExternal(p0.name, ext0);
+        }
+        if (e.type === 'tool-call' && (e.text === 'spawn' || e.text === 'create_agent_teammate')) {
+          const inp = p0?.input as Record<string, unknown> | undefined;
+          const lbl = e.text === 'spawn' ? inp?.label : inp?.name;
+          const ex = inp?.external;
+          if (typeof lbl === 'string' && lbl !== '' && typeof ex === 'string' && ex !== '') noteSubagentExternal(lbl, ex);
+        }
         let sidePassthrough = false;
         // G14.2xx 运行态按会话记:任一会话起跑点亮其行;收束只熄自己(跨会话切换/恢复不误熄不卡转圈)
         // 后台任务(子智能体)帧不计会话运行态（「后台任务执行中,不是主 agent

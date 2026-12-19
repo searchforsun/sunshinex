@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Background, BackgroundVariant, Controls, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import type { Edge, Node, NodeProps } from '@xyflow/react';
 import { Graph as DagreGraph, layout as dagreLayout } from '@dagrejs/dagre';
-import { AlarmClock, Bot, Square } from 'lucide-react';
+import { AlarmClock, Square } from 'lucide-react';
+import { AgentLogo } from '../components/agent-logo';
 import type { BoardTask } from '../projection';
 import { t } from '../i18n';
 import { fmtDurMs } from '../ui-util';
@@ -36,6 +37,8 @@ interface TaskNodeData extends Record<string, unknown> {
   clickable: boolean;
   /** 完成/运行耗时(ms)；缺省不显 */
   durationMs?: number;
+  /** 外置智能体条目 id（执行体为外置队友时产品图标路由） */
+  externalAgent?: string;
 }
 
 interface TerminalNodeData extends Record<string, unknown> {
@@ -48,6 +51,8 @@ interface TaskDagProps {
   readonly agentOf: (taskId: string) => string;
   /** taskId → 耗时 ms（完成态 artifact / 运行中实时）；缺省不显 */
   readonly durationOf?: (taskId: string) => number | undefined;
+  /** 执行体名 → 外置智能体条目 id（缺省=不显产品标，Bot 兜底） */
+  readonly externalOf?: (agent: string) => string | undefined;
   /** 任务节点点击上抛(仅 agentOf 命中的节点会触发) */
   readonly onTaskOpen?: (taskId: string) => void;
   /** pending|running 节点 hover 停止 */
@@ -65,6 +70,7 @@ export function layoutTaskDag(
   tasks: readonly BoardTask[],
   agentOf: (taskId: string) => string,
   durationOf: (taskId: string) => number | undefined = () => undefined,
+  externalOf: (agent: string) => string | undefined = () => undefined,
 ): { nodes: Node[]; edges: Edge[] } {
   const sorted = [...tasks].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   const inSet = new Set(sorted.map((x) => x.id));
@@ -135,6 +141,7 @@ export function layoutTaskDag(
       ...sorted.map((task) => {
         const h = heightOf(task);
         const agent = agentOf(task.id);
+        const extId = externalOf(agent);
         const durationMs = durationOf(task.id);
         return {
           id: task.id,
@@ -150,6 +157,7 @@ export function layoutTaskDag(
             agent,
             clickable: agent !== '',
             ...(durationMs !== undefined ? { durationMs } : {}),
+            ...(extId !== undefined ? { externalAgent: extId } : {}),
           },
         };
       }),
@@ -194,9 +202,9 @@ function TaskNode({ data, selected }: NodeProps<Node<TaskNodeData, 'task'>>): JS
         <div className="tb-dag-node-meta">
           {data.agent !== '' && (
             <span className="tb-dag-node-agent">
-              {/* 执行体=子智能体域（executedBy/assignee，点击开其转录页）——机器人图标；
+              {/* 执行体=子智能体域（executedBy/assignee，点击开其转录页）——外置产品标/内置 Bot；
                   双人图标只留给团队组织面（页签/顶栏计数/+菜单） */}
-              <Bot size={14} strokeWidth={1.75} aria-hidden="true" />
+              <AgentLogo external={data.externalAgent} label={data.agent} size={14} />
               {data.agent}
             </span>
           )}
@@ -231,10 +239,10 @@ const NODE_TYPES = { task: TaskNode, terminal: TerminalNode };
  *  放大;钉同一份 padding/maxZoom 后复位=回到装载态,duration 给出可见的动画回正反馈 */
 const FIT_VIEW_OPTIONS = { padding: 0.12, maxZoom: 1, duration: 300 };
 
-function TaskDagInner({ tasks, agentOf, durationOf, onTaskOpen, onStopTask, focusId, focusNonce }: TaskDagProps): JSX.Element {
+function TaskDagInner({ tasks, agentOf, durationOf, externalOf, onTaskOpen, onStopTask, focusId, focusNonce }: TaskDagProps): JSX.Element {
   const layout = useMemo(
-    () => layoutTaskDag(tasks, agentOf, durationOf),
-    [tasks, agentOf, durationOf],
+    () => layoutTaskDag(tasks, agentOf, durationOf, externalOf),
+    [tasks, agentOf, durationOf, externalOf],
   );
   const { fitView, setCenter, getNode } = useReactFlow();
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);

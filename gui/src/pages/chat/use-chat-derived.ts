@@ -415,6 +415,8 @@ export interface SubagentListRow {
   ts: number;
   /** 终态时刻(异步腿;缺省=在跑,时长实时跳) */
   endedAt?: number;
+  /** 外置智能体条目 id（同步=spawn 入参 external; 异步=后台账本 externalAgent） */
+  externalAgent?: string;
 }
 
 export function syncSubagentsOf(entries: readonly ChatEntry[]): SubagentListRow[] {
@@ -429,6 +431,7 @@ export function syncSubagentsOf(entries: readonly ChatEntry[]): SubagentListRow[
     const receipt = e.result?.text ?? e.result?.full ?? '';
     if (backgroundTaskIdOf(receipt) !== undefined) continue;
     const status = e.status ?? 'done';
+    const externalAgent = typeof input.external === 'string' && input.external !== '' ? input.external : undefined;
     // 时长终点(「同步子智能体执行时间对不上」):条目 ts=起点无终点字段——
     // 近似=次条目 ts(转录后继事件时刻≥结果落定);无后继=在跑/尾条,时长实时跳
     const next = entries[i + 1];
@@ -441,6 +444,7 @@ export function syncSubagentsOf(entries: readonly ChatEntry[]): SubagentListRow[
       status: status === 'pending' || status === 'running' ? 'running' : 'done',
       ts: e.ts ?? 0,
       ...(endedAt !== undefined ? { endedAt } : {}),
+      ...(externalAgent !== undefined ? { externalAgent } : {}),
     });
   }
   return out;

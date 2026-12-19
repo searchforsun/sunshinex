@@ -12,7 +12,8 @@ import { zoomScale } from './ui-zoom';
 import { t } from './i18n';
 import { FileIcon } from './file-icon';
 import { Check, Copy, FileText, Globe, ListTodo, SquareTerminal } from 'lucide-react';
-import { Bot, Command, Sparkles, Users } from 'lucide-react';
+import { Command, Sparkles, Users } from 'lucide-react';
+import { AgentLogo } from './components/agent-logo';
 import { splitMentionTokens } from './mention-lexer';
 import { useCopyFeedback } from './use-copy-feedback';
 import { TipButton } from './pages/chat/RunFooter';
@@ -139,7 +140,7 @@ export function FilePalette({
               onMouseEnter={() => onHover(gi)}
               onClick={() => onPickEntity?.(row)}
             >
-              <EntityChipIcon kind={row.ref.kind} platform={row.ref.platform} />
+              <EntityChipIcon kind={row.ref.kind} platform={row.ref.platform} agent={row.ref.label !== '' ? row.ref.label : row.ref.id} />
               <span className="file-palette-name">{row.label}</span>
               {row.sub !== undefined && <span className="file-palette-dir">{row.sub}</span>}
             </button>
@@ -236,7 +237,7 @@ export function RefPalette({
                   本会话任务=清单——与实体芯片图标语言统一；插入 token 仍为 `$id `/`#id `(契约不变) */}
               <span className={`ref-palette-sym ref-palette-sym-${item.sym === '$' ? 'agent' : 'team'}`} aria-hidden="true">
                 {item.sym === '$' ? (
-                  <Bot size={14} strokeWidth={1.75} />
+                  <AgentLogo label={item.id} size={14} />
                 ) : item.section === 'Live tasks' ? (
                   <ListTodo size={14} strokeWidth={1.75} />
                 ) : (
@@ -509,7 +510,6 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
           </span>
         );
       }
-      const Icon = sym === '$' ? Bot : Users;
       const name = label !== undefined ? label : body;
       if (composer === true) {
         return (
@@ -533,7 +533,9 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
           onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
           style={open !== null ? { cursor: 'pointer' } : undefined}
         >
-          <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
+          <span className="hn-sym-ico" aria-hidden="true">
+            {sym === '$' ? <AgentLogo label={id} size={14} /> : <Users size={14} strokeWidth={1.75} />}
+          </span>
           {name}
         </span>
       );

@@ -126,7 +126,7 @@ export interface SnapshotResponse {
   /** 队列暂停态（「中断同时暂停队列」）：真=轮收束不自动发出,面板显示暂停横幅;
    *  可选防旧 daemon（无此字段=未暂停面） */
   queuePaused?: boolean;
-  team?: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number }>;
+  team?: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number; externalAgent?: string }>;
   /** 在飞子智能体标签（spawn/后台任务子代不在 team 名册）:悬空 run 封口与 team.busy
    *  取并集——在飞子代不得被误封「已停止」。可选防旧 daemon（无此字段=只按 team.busy 封） */
   subagents?: string[];
@@ -474,6 +474,8 @@ export interface SessionTaskRow {
   label: string;
   /** 任务名(exec 的 purpose);缺省=无名任务,显示回落 label(命令原文) */
   title?: string;
+  /** 外置智能体条目 id（后台 spawn external 参数; 子智能体页产品图标路由） */
+  externalAgent?: string;
   status: string;
   /** 取消类型:仅 stopped 行可能携带——manual 人为取消/agent agent 自主
    *  取消/cascade 连带停止/interrupt 异常中断(重启自愈,中断唤醒唯一源) */
