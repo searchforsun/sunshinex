@@ -7,7 +7,7 @@
 // 协调当前执行体）双向豁免,闸键=队:成员名（跨队同名不串账）。
 import { CodedToolError, RegisteredTool } from '../harness/tools';
 import type { Inbox } from './inbox';
-import { LEADER_RECIPIENT } from './teammate';
+import { LEADER_RECIPIENT, type Teammate } from './teammate';
 import type { RateGuard } from '../rate-guard';
 import type { SessionEvent } from '../types';
 
@@ -29,6 +29,9 @@ interface SendMessageToolDeps {
   /** 发送方滑动窗限流闸（宿主单实例两面共享）：超窗即拒（teammate→teammate 平级互发;leader 双向豁免）。
    *  缺席（既有测试直构）=不限流 */
   rateGuard?: RateGuard;
+  /** 收件人 teammate 实例解析（外部成员禁收消息闸,spec §4.5 收窄形态）：经 TeamRegistry 按名取活实例
+   *  （结构面只认 isExternal——闸判据唯一）;缺席（既有测试直构）=零行为变化 */
+  recipientTeammate?: (name: string) => Pick<Teammate, 'isExternal'> | undefined;
 }
 
 /** send_agent_team_message 工具(to/text 两参,category 'task'):to ∈ {'leader'} ∪ knownRecipients()
@@ -63,6 +66,12 @@ export function makeSendMessageTool(deps: SendMessageToolDeps): RegisteredTool {
         const who = to === '' ? '(empty)' : to;
         const team = mine !== undefined ? `team ${mine}` : 'team';
         throw new CodedToolError('INVALID_ARG', `cannot send_agent_team_message to ${who}: not a live member of ${team}`);
+      }
+      // 外部成员禁收消息（spec §4.5 收窄形态）：外部 teammate 零 inbox 注入（无收件箱可投,落档即死信），
+      // 收件人解析后按 teammate 实例点名拒并引导板任务通道（外部成员唯一工作入口=create_agent_team_task）
+      const tm = deps.recipientTeammate?.(to);
+      if (tm !== undefined && tm.isExternal()) {
+        throw new CodedToolError('INVALID_ARG', `"${to}" is an external teammate — it does not take messages; assign work with create_agent_team_task`);
       }
       const text = String(raw.text ?? '');
       if (text.trim().length === 0) throw new CodedToolError('INVALID_ARG', 'message text must be non-empty');

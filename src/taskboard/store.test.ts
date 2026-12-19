@@ -3,12 +3,32 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { TeamStore } from './store';
+import { TeamStore, TeammateRosterStore } from './store';
 import { applyBoardEvent, emptyBoard, TaskBoardState } from './model';
 
 function tmpdir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
+
+test('成员名册 externalId 往返:外部成员行落 externalId;内置成员行零 externalId(旧档缺席=合法态)', () => {
+  const tmp = tmpdir('sunshinex-tb-store-roster-ext-');
+  try {
+    const store = new TeammateRosterStore(path.join(tmp, 'teams'));
+    store.save([
+      { name: 'w1', teamId: 't1', framing: 'f', createdAt: 1 },
+      { name: 'ext1', teamId: 't1', framing: '', createdAt: 2, externalId: 'opencode' },
+    ]);
+    const rows = new TeammateRosterStore(path.join(tmp, 'teams')).load();
+    assert.deepEqual(
+      rows.find((r) => r.name === 'w1'),
+      { name: 'w1', teamId: 't1', framing: 'f', createdAt: 1 },
+      '内置成员行零 externalId(缺席=内置 Reactor 形态)',
+    );
+    assert.equal(rows.find((r) => r.name === 'ext1')?.externalId, 'opencode', '外部成员行带 externalId(restore 复原真相源)');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
 
 test('append/load 往返:事件重放与内存 fold 一致;快照文件在', () => {
   const tmp = tmpdir('sunshinex-tb-store-');
