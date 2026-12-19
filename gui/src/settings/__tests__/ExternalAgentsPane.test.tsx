@@ -8,13 +8,14 @@ import type { ExternalAgentEntryView, ExternalAgentProbeView, SettingsView } fro
 import { EXTERNAL_AGENT_PRESETS } from '../../../../src/config/external-agents';
 
 /**
- * ExternalAgentsPane 直测(外置智能体设置页,plan Task 12 五场景):conn 全桩零真出站。
- * 判别力:①卡片渲染(原厂 logo/名/·id/命令行 mono/开关;probe 失败态该行换 loginHint 错误条);
+ * ExternalAgentsPane 直测(外置智能体设置页,plan Task 12 五场景 + 2026-12-19 截图评审七改):
+ * conn 全桩零真出站。判别力:①卡片渲染(原厂 logo/名/·id/详情行内联=description+probe 状态点+
+ * 命令行 mono,零「详情」折叠钮;开关置卡头最右;probe 失败态详情行整换 loginHint 错误条);
  * ②快速添加行(七家 logo 一字排开,点一下建 {id:presetId,preset};id 已存在自动后缀 -2 递进;
  *   Custom 入口开全字段弹窗);③编辑弹窗(preset 下拉预填 command/args 随 preset 带出;id 可改同
- *   preset 多实例、编辑态锁定;description 一行用途;approval 下拉 ask|deny|allow;保存 op 形状);
- * ④探测钮(probeExternalAgent 调用与状态点刷新、缓存跨 refreshTick 重拉不重探测;enabled 开关
- *   翻面调 setEnabled op;保存回执一句「下个轮次生效」零多余文案);⑤空态(EmptyState 一句话 +
+ *   preset 多实例、编辑态锁定;description 一行用途;approval 下拉 i18n 双语 询问|拒绝|允许;
+ *   保存 op 形状);④探测钮(probeExternalAgent 调用与状态点刷新、缓存跨 refreshTick 重拉不重探测;
+ *   enabled 开关翻面调 setEnabled op;无保存回执——2026-12-19 用户裁定);⑤空态(EmptyState 一句话 +
  *   快速添加行在座)。
  * 测试基准语言钉 zh(VoicePane.test 同款,test-setup 基准 en 由 beforeEach 翻面)。
  */
@@ -81,26 +82,32 @@ beforeEach(() => {
 });
 
 describe('ExternalAgentsPane 卡片渲染', () => {
-  it('卡片:原厂 logo(40px aria-hidden)/名/·id 副题/命令行 mono/开关;probe 失败态该行换 loginHint', async () => {
+  it('卡片:原厂 logo(40px aria-hidden)/名/·id/详情行内联(description+命令行 mono+状态点)/开关置最右;零「详情」折叠钮;probe 失败态整行换 loginHint', async () => {
     const conn = connOf(viewOf([
       entryOf(),
-      entryOf({ id: 'claude-work', name: 'Claude Code', command: 'claude', args: ['-p'], dialect: 'claude-stream-json', loginHint: 'claude auth login' }),
+      entryOf({ id: 'claude-work', name: 'Claude Code', command: 'claude', args: ['-p'], dialect: 'claude-stream-json', description: 'work account', loginHint: 'claude auth login' }),
     ]), {
       probeById: { codex: { status: 'ok', version: 'codex 1.2.3' }, 'claude-work': { status: 'handshake_failed', detail: 'exited before response' } },
     });
     const { container } = render(<ExternalAgentsPane conn={conn} />);
     await screen.findByText('Codex');
-    expect(screen.getByText('· codex')).toBeDefined(); // 副题=· id
+    expect(screen.getByText('· codex')).toBeDefined(); // 行1 副题=· id
     expect(screen.getByText('· claude-work')).toBeDefined();
-    expect(screen.getByText('codex exec --json -')).toBeDefined(); // 命令行 mono
+    // 行2 详情内联:description 一句 + 命令行 mono(零「详情」折叠钮——2026-12-19 用户裁定)
+    expect(screen.getByText('work account')).toBeDefined();
+    expect(screen.getByText('codex exec --json -')).toBeDefined();
     expect(screen.getByText('claude -p')).toBeDefined();
+    expect(screen.queryByText('详情')).toBeNull();
     // 卡位原厂 logo:内联 svg(暗色主题 currentColor 适配)、40px 盒、装饰位 aria-hidden 由外层 span 承担
     expect(container.querySelectorAll('.sx-rc-icon .sx-ext-logo svg')).toHaveLength(2);
-    // 开关两枚,enabled 缺省 true
+    // 开关两枚置卡头最右(acts 簇之后),enabled 缺省 true
+    const card = container.querySelector('ul.sx-rc-list > li')!;
+    const children = Array.from(card.children).map((el) => el.className);
+    expect(children[children.length - 1]).toContain('sx-switch'); // 开关=卡内最后一个元素(最右)
     const switches = screen.getAllByRole('switch').filter((el) => el.getAttribute('aria-label')!.startsWith('启用'));
     expect(switches).toHaveLength(2);
     expect((switches[0] as HTMLButtonElement).getAttribute('aria-checked')).toBe('true');
-    // 探测:codex ok → 状态点 ok 携版本 tip;claude-work 失败 → 命令行换 loginHint 错误条(点不渲染)
+    // 探测:codex ok → 状态点 ok 携版本 tip;claude-work 失败 → 详情行整换 loginHint 错误条(点不渲染)
     fireEvent.click(screen.getByLabelText('测试 Codex'));
     fireEvent.click(screen.getByLabelText('测试 Claude Code'));
     await screen.findByText('claude auth login');
@@ -108,7 +115,7 @@ describe('ExternalAgentsPane 卡片渲染', () => {
     expect(okDot).not.toBeNull();
     expect(okDot!.getAttribute('data-tip')).toContain('codex 1.2.3');
     expect(container.querySelector('.sx-ext-dot.fail')).toBeNull(); // 失败态整行替换,无 fail 点
-    expect(screen.queryByText('claude -p')).toBeNull(); // 失败卡命令行被 loginHint 替换
+    expect(screen.queryByText('claude -p')).toBeNull(); // 失败卡详情行被 loginHint 替换
   });
 
   it('搜索过滤:id/name/description 命中保留,其余卡收起', async () => {
@@ -143,7 +150,7 @@ describe('ExternalAgentsPane 快速添加行', () => {
 });
 
 describe('ExternalAgentsPane 编辑弹窗', () => {
-  it('preset 下拉预填(command/args 随 preset 带出);id 可改(同 preset 多实例);description 一行用途;approval 下拉 ask|deny|allow', async () => {
+  it('preset 下拉预填(command/args 随 preset 带出);id 可改(同 preset 多实例);description 一行用途;approval 下拉 i18n 双语 询问|拒绝|允许', async () => {
     const conn = connOf(viewOf([entryOf()]));
     render(<ExternalAgentsPane conn={conn} />);
     await screen.findByText('Codex');
@@ -158,14 +165,15 @@ describe('ExternalAgentsPane 编辑弹窗', () => {
     // id 可改(同 preset 多实例裁定)
     fireEvent.change(screen.getByLabelText('标识'), { target: { value: 'claude-work' } });
     fireEvent.change(screen.getByLabelText('描述'), { target: { value: 'work account' } });
-    // approval 下拉闭集
+    // approval 下拉 i18n 双语闭集(2026-12-19 用户裁定:选项走 t(),值闭集 ask|deny|allow 不变)
     fireEvent.click(screen.getByLabelText('审批'));
-    expect(screen.getByRole('option', { name: 'ask' })).toBeDefined();
-    expect(screen.getByRole('option', { name: 'deny' })).toBeDefined();
-    expect(screen.getByRole('option', { name: 'allow' })).toBeDefined();
-    fireEvent.click(screen.getByRole('option', { name: 'deny' }));
-    // dialect Select 随 preset 选中隐藏（方言单一真源在预置表,GUI 不复刻）
+    expect(screen.getByRole('option', { name: '询问' })).toBeDefined();
+    expect(screen.getByRole('option', { name: '拒绝' })).toBeDefined();
+    expect(screen.getByRole('option', { name: '允许' })).toBeDefined();
+    fireEvent.click(screen.getByRole('option', { name: '拒绝' }));
+    // dialect Select 随 preset 选中隐藏（方言单一真源在预置表,GUI 不复刻）;高级折叠已退役
     expect(screen.queryByLabelText('方言')).toBeNull();
+    expect(screen.queryByText('高级')).toBeNull();
     fireEvent.click(screen.getByText('保存'));
     await waitFor(() => expect(conn.opCalls).toEqual([{
       op: 'add',
@@ -176,14 +184,14 @@ describe('ExternalAgentsPane 编辑弹窗', () => {
     expect(saved.entry).not.toHaveProperty('dialect'); // preset 条目零 dialect 键
   });
 
-  it('custom 条目 dialect Select(custom 才开放,四值闭集):选 acp → add entry 携 dialect', async () => {
+  it('custom 条目 dialect Select(custom 才开放,普通字段位,四值闭集):选 acp → add entry 携 dialect', async () => {
     const conn = connOf(viewOf([]));
     render(<ExternalAgentsPane conn={conn} />);
     await screen.findByText('尚未配置外置智能体');
     fireEvent.click(screen.getByLabelText('自定义外置智能体'));
     await screen.findByText('新增外置智能体');
-    // custom 态（preset 未选）:高级折叠内 dialect 四值闭集在座（spec §3.2 全自填兜底）
-    fireEvent.click(screen.getByText('高级'));
+    // custom 态（preset 未选）:dialect 普通字段位在座(高级折叠退役——2026-12-19 用户裁定),四值闭集
+    expect(screen.queryByText('高级')).toBeNull();
     fireEvent.click(screen.getByLabelText('方言'));
     for (const v of ['text', 'claude-stream-json', 'codex-jsonl', 'acp']) {
       expect(screen.getByRole('option', { name: v })).toBeDefined();
@@ -209,7 +217,7 @@ describe('ExternalAgentsPane 编辑弹窗', () => {
     expect(idInput.value).toBe('codex');
     expect(idInput.readOnly).toBe(true); // 编辑态 id 锁定
     fireEvent.click(screen.getByLabelText('审批'));
-    fireEvent.click(screen.getByRole('option', { name: 'allow' }));
+    fireEvent.click(screen.getByRole('option', { name: '允许' }));
     fireEvent.click(screen.getByText('保存'));
     await waitFor(() => expect(conn.opCalls).toEqual([{
       op: 'update',
@@ -220,7 +228,7 @@ describe('ExternalAgentsPane 编辑弹窗', () => {
 });
 
 describe('ExternalAgentsPane 探测与开关', () => {
-  it('探测钮:调 probeExternalAgent 刷新状态点,缓存跨 refreshTick 重拉不重探测;开关翻面调 setEnabled op;保存回执一句「下个轮次生效」', async () => {
+  it('探测钮:调 probeExternalAgent 刷新状态点,缓存跨 refreshTick 重拉不重探测;开关翻面调 setEnabled op;无保存回执(2026-12-19 裁定)', async () => {
     const conn = connOf(viewOf([entryOf()]), { probeById: { codex: { status: 'ok', version: 'codex 1.2.3' } } });
     const { container, rerender } = render(<ExternalAgentsPane conn={conn} refreshTick={0} />);
     await screen.findByText('Codex');
@@ -233,10 +241,10 @@ describe('ExternalAgentsPane 探测与开关', () => {
     await waitFor(() => expect(conn.stats.settings).toBe(2));
     expect(conn.probeCalls).toEqual(['codex']);
     expect(container.querySelector('.sx-ext-dot.ok')).not.toBeNull();
-    // 开关翻面 → setEnabled op → 回执一句(文案克制,零多余描述)
+    // 开关翻面 → setEnabled op → 零回执行(生效告知由 DriftDetector 尾追承载,GUI 不重复)
     fireEvent.click(screen.getByRole('switch', { name: '启用 Codex' }));
     await waitFor(() => expect(conn.opCalls).toEqual([{ op: 'setEnabled', id: 'codex', enabled: false }]));
-    await screen.findByText('下个轮次生效');
+    expect(screen.queryByText('下个轮次生效')).toBeNull();
   });
 
   it('删除两段确认 → remove op', async () => {
