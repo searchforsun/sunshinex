@@ -450,7 +450,9 @@ export class SubagentRunner {
   }
 
   /** spawn 输入面校验（fail-fast，禁静默）：双缺 INVALID_ARG、tools 未知名 INVALID_ARG（T2 起两段式开通，background 分支放行）。
-   *  external 分支（spec §5）：+resume 拒（外置进程无状态、无续跑面）；agent_id 同传合法（2026-12-18 放宽裁定：
+   *  external 分支（spec §5）：+resume 合法（2026-12-19 用户裁定，§4.6/§5.7——三态校验薄委托
+   *  externalRunner.validateResume：在飞 INVALID_STATE / 未登记 INVALID_ARG 带键清单 / 条目无 resumeArgs
+   *  INVALID_ARG 明示，validate 面零登记状态副本，run() 持槽后幂等重校验）；agent_id 同传合法（2026-12-18 放宽裁定：
    *  框定拼简报首行）；条目决议经 externalRunner.resolve 实时读盘（disabled 当 unknown），miss 列可用清单。
    *  校验前先过 normalizeSpawnInput（null 字面量归一,机理见该函数注） */
   validateSpawnInput(rawInput: SubagentSpawnInput): void {
@@ -468,13 +470,14 @@ export class SubagentRunner {
       throw new CodedToolError('INVALID_ARG', `resume must be a string (finished subagent label or background task id), got: ${typeof input.resume}`);
     }
     if (input.external !== undefined) {
-      if (input.resume !== undefined) {
-        throw new CodedToolError('INVALID_ARG', 'external subagents do not support resume (stateless per-run processes)');
-      }
       const ext = this.deps.externalRunner;
       const ids = ext?.enabledIds() ?? [];
       if (ext === undefined || ext.resolve(input.external) === undefined) {
         throw new CodedToolError('INVALID_ARG', `unknown external agent "${input.external}"; configured: ${ids.length > 0 ? ids.join(', ') : '(none)'}`);
+      }
+      if (input.resume !== undefined) {
+        const v = ext.validateResume(input.external, input.resume);
+        if (!v.ok) throw new CodedToolError(v.error.code, v.error.message);
       }
     }
   }
@@ -520,11 +523,18 @@ export class SubagentRunner {
     // dispatch 与 schedule 到点派发经 forkDispatch 恒走 clean）
     // 追加消息同步预检：resume 目标在提交任务前先过三态校验——在飞/未知名在工具
     // 回执面内联 fail-fast（模型当轮即可换键重试），不等到异步终态才从任务日志里发现；异步 runSubagent
-    // 内的二次校验为幂等防御（提交与起跑间隙目标态不会 terminal→非 terminal，仅防极端淘汰竞态）
+    // 内的二次校验为幂等防御（提交与起跑间隙目标态不会 terminal→非 terminal，仅防极端淘汰竞态）。
+    // external+resume（§4.6/§5.7）三态薄委托 externalRunner.validateResume（外部登记面归 runner 单点）；
+    // 未接线装配跳过预检（runSubagent 分流面既有 NOT_SUPPORTED/unknown 路径收口）
     const resumeKey = input.resume !== undefined ? input.resume.trim() : undefined;
     if (resumeKey !== undefined && resumeKey !== '') {
-      const resumed = this.lookupResumable(resumeKey);
-      if (!resumed.ok) throw new CodedToolError(resumed.error.code, resumed.error.message);
+      if (input.external !== undefined && this.deps.externalRunner !== undefined) {
+        const v = this.deps.externalRunner.validateResume(input.external, resumeKey);
+        if (!v.ok) throw new CodedToolError(v.error.code, v.error.message);
+      } else if (input.external === undefined) {
+        const resumed = this.lookupResumable(resumeKey);
+        if (!resumed.ok) throw new CodedToolError(resumed.error.code, resumed.error.message);
+      }
     }
     const clean = opts?.clean === true;
     // 名称必传(2026-12-17 用户裁定):内部/外部调用统一必传 label,不回退 agent_id/缺省名
@@ -671,11 +681,16 @@ export class SubagentRunner {
       }
       let runResult: Result<{ reply: string; tokens: number }> | undefined;
       let keptNote: string | undefined;
+      // external+resume（§4.6/§5.7）：resume 键随 normalized 入参线程进 runner（三态校验在 validate 面
+      // 薄委托过一次，runner 持槽后幂等重校验）；taskId 随行=ok 终态双键登记的第二键（§5.7）
+      const resumeKey = normalized.resume !== undefined && normalized.resume.trim() !== '' ? normalized.resume.trim() : undefined;
       try {
         runResult = await ext.run({
           id: normalized.external,
           label,
           prompt: brief,
+          ...(resumeKey !== undefined ? { resume: resumeKey } : {}),
+          ...(opts?.taskId !== undefined ? { taskId: opts.taskId } : {}),
           ...(iso !== undefined ? { cwd: iso.tree } : { cwd: rootCwd }),
           deadlineAt: budget.deadlineAt ?? Date.now() + 30 * 60_000,
           ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
@@ -903,7 +918,7 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
         tools: { type: ['array', 'null'], items: { type: 'string' }, description: 'Optional child tool-name allowlist; null defaults to the parent surface minus spawn' },
         background: { type: ['boolean', 'null'], description: 'null/false (default) = synchronous dispatch: blocks until the subagent finishes and returns its final report inline — best for quick subtasks whose result you need right away in this turn. true = asynchronous background spawn: returns a task id immediately while the subagent runs in the background and writes its conclusion to the task log — good for long-running subtasks or work you do not need to block on' },
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: "Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)" },
-        resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a subagent that already finished in this session, by its card label or background task id: instead of forking a fresh instance, the executor reruns with its retained context (its prior brief, tool work and conclusions) as the prefix and your prompt appended as the next task — use it for iterative refinement, fixes and follow-ups on the same working context; a still-running target is rejected (wait for it to finish first) and an unknown key is rejected with the resumable list; null (default) = fresh fork' },
+        resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a subagent that already finished in this session, by its card label or background task id: instead of forking a fresh instance, the executor reruns with its retained context (its prior brief, tool work and conclusions) as the prefix and your prompt appended as the next task — use it for iterative refinement, fixes and follow-ups on the same working context; a still-running target is rejected (wait for it to finish first) and an unknown key is rejected with the resumable list; for external agents, resume re-invokes the same CLI session via its native resume flag (requires the entry to support it); null (default) = fresh fork' },
         external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents (e.g. "codex"): runs your prompt in that product outside this harness — it receives ONLY the prompt (no session snapshot, no tools from this session) and returns its final report as the observation; null (default) = built-in fork subagent' },
       },
     },

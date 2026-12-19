@@ -326,3 +326,181 @@ test('externalConcurrentEnv:缺省 10;数字串解析;非数字/≤0 归 10', ()
   assert.equal(externalConcurrentEnv({ SUNSHINEX_EXTERNAL_CONCURRENT: '-2' }), 10);
   assert.equal(externalConcurrentEnv({ SUNSHINEX_EXTERNAL_CONCURRENT: '3.5' }), 10);
 });
+
+/* ---------- 外部会话续跑（resume，spec §5.7；Task 14） ---------- */
+
+/** 续跑能力规格（预置缺省同款，§3.3）：resumeArgs 为续跑时完整 args 模板，{session} 占位替换 */
+const CLAUDE_RESUME: ExternalAgentSpec = {
+  ...CLAUDE_SPEC,
+  resumeArgs: ['-p', '--resume', '{session}', '--output-format', 'stream-json', '--verbose'],
+};
+
+function feedClaudeResult(sb: FakeSandbox, pid: number, sessionId: string | undefined, reply = 'done'): void {
+  sb.onData(JSON.stringify({ type: 'result', result: reply, ...(sessionId !== undefined ? { session_id: sessionId } : {}) }) + '\n');
+  sb.exitPid(pid, 0);
+}
+
+test('resume 续跑:ok 终态登记 label → resume 同 label,resumeArgs 模板 {session} 替换,prompt 走 stdin', async () => {
+  const { runner, sb } = makeRunner([CLAUDE_RESUME]);
+  const p1 = runner.run({ id: 'claude', label: 'cc-1', prompt: 'first brief', deadlineAt: Date.now() + 10_000 });
+  await flush();
+  feedClaudeResult(sb, 123, 'sess-abc');
+  assert.ok((await p1).ok, '首轮 ok');
+  const p2 = runner.run({ id: 'claude', label: 'cc-1-next', prompt: 'next round brief', deadlineAt: Date.now() + 10_000, resume: 'cc-1' });
+  await flush();
+  assert.equal(sb.spawnedCount, 2, '续跑轮已发起');
+  assert.equal(sb.cmds[1], `'claude' '-p' '--resume' 'sess-abc' '--output-format' 'stream-json' '--verbose'`, 'resumeArgs 为完整模板,{session} 占位替换为登记 session id(逐 arg quote)');
+  assert.equal(sb.inputs[1], 'next round brief', 'resumeArgs 无 {prompt} 占位 → 下一轮指令走 stdin(既有投递约定)');
+  feedClaudeResult(sb, 124, 'sess-abc');
+  const r2 = await p2;
+  assert.ok(r2.ok, `续跑轮应成功:${r2.ok ? '' : r2.error.message}`);
+});
+
+test('resume 续跑:codex resumeArgs(exec resume {session} --json -)同样 {session} 替换+stdin', async () => {
+  const CODEX_RESUME: ExternalAgentSpec = { id: 'codex', name: 'Codex', transport: 'cli', command: 'codex', args: ['exec', '--json', '-'], dialect: 'codex-jsonl', resumeArgs: ['exec', 'resume', '{session}', '--json', '-'], enabled: true };
+  const { runner, sb } = makeRunner([CODEX_RESUME]);
+  const p1 = runner.run({ id: 'codex', label: 'cx-1', prompt: 'b1', deadlineAt: Date.now() + 10_000 });
+  await flush();
+  sb.onData(JSON.stringify({ type: 'thread.started', thread_id: 'thr-1' }) + '\n');
+  sb.onData(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'ok' } }) + '\n');
+  sb.exitPid(123, 0);
+  assert.ok((await p1).ok, '首轮 ok(thread.started 捕获 thread_id)');
+  const p2 = runner.run({ id: 'codex', label: 'cx-1-next', prompt: 'round 2', deadlineAt: Date.now() + 10_000, resume: 'cx-1' });
+  await flush();
+  assert.equal(sb.cmds[1], `'codex' 'exec' 'resume' 'thr-1' '--json' '-'`, 'codex resume 变体:base args 插入 resume+session');
+  assert.equal(sb.inputs[1], 'round 2', 'codex resume 恒需 stdin(- 占位)');
+  sb.onData(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'done2' } }) + '\n');
+  sb.exitPid(124, 0);
+  assert.ok((await p2).ok);
+});
+
+test('resume 在飞 → INVALID_STATE(label 与 taskId 双键任一命中即拒;fail-fast 不发起第二进程)', async () => {
+  const { runner, sb } = makeRunner([CLAUDE_RESUME]);
+  const p1 = runner.run({ id: 'claude', label: 'cc-live', prompt: 'p', deadlineAt: Date.now() + 10_000, taskId: 'task-live' });
+  await flush();
+  const e = await failOf(runner.run({ id: 'claude', label: 'follow', prompt: 'next', deadlineAt: Date.now() + 10_000, resume: 'cc-live' }));
+  assert.equal(e.code, 'INVALID_STATE');
+  assert.match(e.message, /"cc-live" is still running — wait for it to finish \(task_wait\) before resuming/);
+  const e2 = await failOf(runner.run({ id: 'claude', label: 'follow', prompt: 'next', deadlineAt: Date.now() + 10_000, resume: 'task-live' }));
+  assert.equal(e2.code, 'INVALID_STATE', 'taskId 键同拒');
+  assert.equal(sb.spawnedCount, 1, '预检 fail-fast:续跑请求未发起第二个进程');
+  feedClaudeResult(sb, 123, 's-live');
+  assert.ok((await p1).ok);
+});
+
+test('resume 未知名 → INVALID_ARG 带可续跑键清单(≤12);空册提示 nothing has finished', async () => {
+  const { runner } = makeRunner([CLAUDE_RESUME]);
+  const e0 = await failOf(runner.run({ id: 'claude', label: 'probe', prompt: 'x', deadlineAt: Date.now() + 10_000, resume: 'ghost' }));
+  assert.equal(e0.code, 'INVALID_ARG');
+  assert.match(e0.message, /no finished external run matched resume="ghost"/, '未登记者拒');
+  assert.match(e0.message, /nothing has finished in this session yet/, '空册如实提示');
+  // 登记 13 键(13 个 ok 终态):清单截 12 个防长清单击穿观察
+  const { runner: runner2, sb: sb2 } = makeRunner([CLAUDE_RESUME]);
+  for (let i = 1; i <= 13; i += 1) {
+    const p = runner2.run({ id: 'claude', label: `k-${i}`, prompt: 'p', deadlineAt: Date.now() + 10_000 });
+    await flush();
+    feedClaudeResult(sb2, 122 + i, `s-${i}`);
+    assert.ok((await p).ok);
+  }
+  const e = await failOf(runner2.run({ id: 'claude', label: 'probe', prompt: 'x', deadlineAt: Date.now() + 10_000, resume: 'ghost' }));
+  assert.equal(e.code, 'INVALID_ARG');
+  const listed = [...e.message.matchAll(/k-\d+/g)].map((m) => m[0]);
+  assert.equal(listed.length, 12, `清单截 12 个,实际:${listed.length}`);
+  assert.ok(!e.message.includes('k-13'), '第 13 键不进清单');
+  assert.match(e.message, /use a previous external run's label or background task id/, '指引随行');
+});
+
+test('resume 命中但条目无 resumeArgs → INVALID_ARG 明示不支持', async () => {
+  const { runner, sb } = makeRunner([CLAUDE_SPEC]); // 无 resumeArgs(缺席=不可续跑)
+  const p1 = runner.run({ id: 'claude', label: 'cc-1', prompt: 'p', deadlineAt: Date.now() + 10_000 });
+  await flush();
+  feedClaudeResult(sb, 123, 'sess-x');
+  assert.ok((await p1).ok);
+  const e = await failOf(runner.run({ id: 'claude', label: 'next', prompt: 'x', deadlineAt: Date.now() + 10_000, resume: 'cc-1' }));
+  assert.equal(e.code, 'INVALID_ARG');
+  assert.equal(e.message, 'this external agent does not support resume (no resumeArgs configured)');
+});
+
+test('resume 双键:taskId 同映,按 taskId 续跑命中同 session', async () => {
+  const { runner, sb } = makeRunner([CLAUDE_RESUME]);
+  const p1 = runner.run({ id: 'claude', label: 'cc-bg', prompt: 'p', deadlineAt: Date.now() + 10_000, taskId: 'task-9' });
+  await flush();
+  feedClaudeResult(sb, 123, 'sess-bg');
+  assert.ok((await p1).ok);
+  const p2 = runner.run({ id: 'claude', label: 'cc-bg-next', prompt: 'next', deadlineAt: Date.now() + 10_000, resume: 'task-9' });
+  await flush();
+  assert.equal(sb.cmds[1], `'claude' '-p' '--resume' 'sess-bg' '--output-format' 'stream-json' '--verbose'`, 'taskId 第二键命中同登记 session id');
+  feedClaudeResult(sb, 124, 'sess-bg');
+  assert.ok((await p2).ok);
+});
+
+test('resume 登记 32 FIFO:第 33 个 ok 终态淘汰最旧键(对齐 RESUME_HISTORY_CAP 语义)', () => {
+  const entries: ExternalAgentSpec[] = [CLAUDE_RESUME];
+  const sb = new FakeSandbox();
+  const runner = new ExternalAgentRunner({ sandbox: sb as unknown as ToolBackend, load: () => ({ entries }), maxConcurrent: 1 });
+  const runs: Array<Promise<RunResult>> = [];
+  for (let i = 1; i <= 33; i += 1) {
+    runs.push(runner.run({ id: 'claude', label: `cc-${i}`, prompt: 'p', deadlineAt: Date.now() + 10_000 }));
+  }
+  // 串行驱动(maxConcurrent:1):每轮 flush 让下一请求获槽,sb.onData 恒指向当轮唯一进程
+  return (async () => {
+    let pid = 123;
+    for (const p of runs) {
+      await flush();
+      feedClaudeResult(sb, pid, `s-${pid}`);
+      const r = await p;
+      assert.ok(r.ok, `run ${pid} 应成功:${r.ok ? '' : r.error.message}`);
+      pid += 1;
+    }
+    const evicted = runner.validateResume('claude', 'cc-1');
+    assert.equal(evicted.ok, false, '最旧键已 FIFO 淘汰');
+    assert.ok(!evicted.ok && evicted.error.code === 'INVALID_ARG');
+    assert.ok(runner.validateResume('claude', 'cc-2').ok, '次旧键仍在册');
+    assert.ok(runner.validateResume('claude', 'cc-33').ok, '最新键在册');
+  })();
+});
+
+test('resume 拒绝:text 方言不产出 session id(其 label 不入册);acp 条目配 resumeArgs → 显式拒', async () => {
+  const { runner, sb } = makeRunner([TEXT_SPEC, CLAUDE_RESUME, { id: 'acp-x', name: 'AcpX', transport: 'acp', command: 'acp-x', args: [], dialect: 'acp', resumeArgs: ['-r', '{session}'], enabled: true }]);
+  const p1 = runner.run({ id: 'opencode', label: 'tx-1', prompt: 'p', deadlineAt: Date.now() + 10_000 });
+  await flush();
+  sb.onData('text out');
+  sb.exitPid(123, 0);
+  assert.ok((await p1).ok);
+  const e = await failOf(runner.run({ id: 'claude', label: 'next', prompt: 'x', deadlineAt: Date.now() + 10_000, resume: 'tx-1' }));
+  assert.equal(e.code, 'INVALID_ARG', 'text 运行零登记 → resume 按未知名拒(text/acp 不产出 session id)');
+  // acp 登记面:cli 运行在册后,续跑目标决议为 acp+resumeArgs 条目 → 显式拒(不产 session id 的传输无续跑面)
+  const p2 = runner.run({ id: 'claude', label: 'cc-1', prompt: 'p', deadlineAt: Date.now() + 10_000 });
+  await flush();
+  feedClaudeResult(sb, 124, 'sess-cc');
+  assert.ok((await p2).ok);
+  const g = runner.validateResume('acp-x', 'cc-1');
+  assert.ok(!g.ok);
+  assert.ok(!g.ok && g.error.code === 'INVALID_ARG');
+  assert.ok(!g.ok && g.error.message === 'resume is only supported for cli transport entries');
+});
+
+test('resume 登记面只收 ok 终态:failed 运行与缺 session_id 的 ok 运行均不入册', async () => {
+  const { runner, sb } = makeRunner([CLAUDE_RESUME]);
+  // failed 运行
+  const p1 = runner.run({ id: 'claude', label: 'cc-fail', prompt: 'p', deadlineAt: Date.now() + 10_000 });
+  await flush();
+  sb.exitPid(123, 1);
+  assert.ok(!(await p1).ok);
+  // ok 但 result 行无 session_id
+  const p2 = runner.run({ id: 'claude', label: 'cc-nosid', prompt: 'p', deadlineAt: Date.now() + 10_000 });
+  await flush();
+  feedClaudeResult(sb, 124, undefined);
+  assert.ok((await p2).ok);
+  const e1 = runner.validateResume('claude', 'cc-fail');
+  assert.ok(!e1.ok, 'failed 终态不入册');
+  const e2 = runner.validateResume('claude', 'cc-nosid');
+  assert.ok(!e2.ok, 'ok 但无 session id 不入册(无 id 即无续跑面)');
+});
+
+test('resume 预检在 id 未决议时让位:unknown external agent 报 EXTERNAL(与首跑同口径)', async () => {
+  const { runner } = makeRunner([CLAUDE_RESUME]);
+  const e = await failOf(runner.run({ id: 'ghost', label: 'L', prompt: 'p', deadlineAt: Date.now() + 10_000, resume: 'anything' }));
+  assert.equal(e.code, 'EXTERNAL', 'id 未知 → 既有 unknown external agent 路径');
+  assert.match(e.message, /unknown external agent "ghost"/);
+});

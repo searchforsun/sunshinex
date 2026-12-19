@@ -5,7 +5,10 @@
  *  acp=JSON-RPC over stdio（transports/acp.ts，approval 审批经 deps.ask 路由 §5.4）→ 输出方言解析
  *  （claude/codex 行缓冲喂 dialects 公共单点逐事件转发；text 全量缓冲兜底，不发 token 事件）→
  *  exit/deadline 竞速 + abort 杀树（taskboard external-cli 同款机制，收编自 taskboard 形态；
- *  那边自登台账是板分支特例，此处按 spec §5.1 不二次登账）。错误通道归 Result EXTERNAL 域。 */
+ *  那边自登台账是板分支特例，此处按 spec §5.1 不二次登账）。外部会话续跑（§5.7）：ok 终态双键登记
+ *  （label/taskId → { specId, sessionId }，帽 32 FIFO），run(req.resume) 三态校验（在飞 INVALID_STATE /
+ *  未登记 INVALID_ARG 带键清单 / 条目无 resumeArgs INVALID_ARG 明示）后以 resumeArgs 模板续跑同一
+ *  外部 CLI 会话。错误通道归 Result EXTERNAL 域（resume 三态归 INVALID_* 域——校验面错误）。 */
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -24,7 +27,7 @@ export interface ExternalRunRequest {
   id: string;
   /** 事件 payload.subagent 标与呈现面短标题 */
   label: string;
-  /** 简报原文（外部进程零快照，简报即全部上下文） */
+  /** 简报原文（外部进程零快照，简报即全部上下文）；续跑轮即下一轮指令 */
   prompt: string;
   /** 工作目录（worktree 隔离树根等；缺席=继承当前进程） */
   cwd?: string;
@@ -32,6 +35,11 @@ export interface ExternalRunRequest {
   deadlineAt: number;
   /** 中止信号：abort → 杀进程树（父中断级联/task_stop 承接） */
   signal?: AbortSignal;
+  /** 后台任务 id（spawnBackground 两段式承接面）：ok 终态双键登记的第二键（§5.7） */
+  taskId?: string;
+  /** 续跑键（§5.7）：同会话内已终态外部运行的 label 或后台任务 id——命中即以该条目 resumeArgs
+   *  模板续跑同一外部 CLI 会话；三态校验见 validateResume */
+  resume?: string;
   /** 方言翻译事件出口（token/tool-call/tool-result） */
   onEvent?: (e: SessionEvent) => void;
 }
@@ -52,6 +60,10 @@ export type ExternalRunResult = { reply: string; tokens: number };
 
 const TEXT_CAP = 512 * 1024;
 const DIAG_CAP = 2048;
+/** 续跑登记帽（§5.7，对齐 SubagentRunner RESUME_HISTORY_CAP 语义）：双键同映 Map，FIFO 逐键淘汰 */
+const RESUME_SESSIONS_CAP = 32;
+/** 续跑未知名错误里的键清单截断（前 12 个防长清单击穿观察；SubagentRunner RESUME_HINT_MAX 同值） */
+const RESUME_HINT_MAX = 12;
 
 export class ExternalAgentRunner {
   private readonly sandbox: ToolBackend;
@@ -59,6 +71,12 @@ export class ExternalAgentRunner {
   private readonly dataDir: string | undefined;
   private readonly ask: AskUserSeam | undefined;
   private readonly semaphore: Semaphore;
+  /** 续跑登记册（§5.7）：label + 后台任务 id 双键同映 { specId, sessionId }，仅 ok 终态且 dialect
+   *  捕获到 session id 才入册；帽 32 FIFO 淘汰。会话域内存（随 runner 生命周期） */
+  private readonly resumeSessions = new Map<string, { specId: string; sessionId: string }>();
+  /** 在飞键集（label + taskId，Set 去重）：runner 级在飞判据单点——持槽起止即登记窗口，
+   *  resume 预检对在飞目标报 INVALID_STATE（§5.7） */
+  private readonly activeKeys = new Set<string>();
 
   constructor(deps: ExternalAgentRunnerDeps) {
     this.sandbox = deps.sandbox;
@@ -78,22 +96,74 @@ export class ExternalAgentRunner {
     return this.load().entries.filter((e) => e.enabled).map((e) => e.id);
   }
 
-  /** 核心执行：并发信号量全程护持——槽位获取 → 持槽执行 → finally 释放（排队等待计入 deadline） */
+  /** resume 三态校验单点（§5.7；SubagentRunner.validateSpawnInput 薄委托同源——校验只读现行登记与
+   *  实时清单，validate 面零状态副本）：在飞 → INVALID_STATE；未登记 → INVALID_ARG 带可续跑键清单
+   *  （≤12）；命中但当前决议条目不可续跑 → INVALID_ARG 明示（acp 传输配了 resumeArgs 同拒——text/acp
+   *  方言不产出 session id，显式拒绝防配置形同虚设）。run() 持槽后幂等重校验 */
+  validateResume(id: string, resume: string): Result<void> {
+    const r = this.resolveResumeTarget(id, resume);
+    return r.ok ? ok(undefined) : r;
+  }
+
+  /** resume 三态解析（validateResume 与 run() 续跑路径共用单点）：返回命中 session id 供模板替换 */
+  private resolveResumeTarget(id: string, resume: string): Result<{ sessionId: string }> {
+    const key = resume.trim();
+    if (this.activeKeys.has(key)) {
+      return fail('INVALID_STATE', `"${key}" is still running — wait for it to finish (task_wait) before resuming`);
+    }
+    const hit = this.resumeSessions.get(key);
+    if (hit === undefined) {
+      const keys = [...this.resumeSessions.keys()];
+      const hint = keys.length > 0 ? ` resumable: ${keys.slice(0, RESUME_HINT_MAX).join(', ')}` : ' resumable: nothing has finished in this session yet';
+      return fail('INVALID_ARG', `no finished external run matched resume="${key}" (use a previous external run's label or background task id).${hint}`);
+    }
+    const spec = this.resolve(id);
+    if (spec !== undefined && spec.transport === 'acp' && spec.resumeArgs !== undefined) {
+      return fail('INVALID_ARG', 'resume is only supported for cli transport entries');
+    }
+    if (spec === undefined || spec.resumeArgs === undefined) {
+      return fail('INVALID_ARG', 'this external agent does not support resume (no resumeArgs configured)');
+    }
+    return ok({ sessionId: hit.sessionId });
+  }
+
+  /** 核心执行：resume 预检（§5.7 三态）先于占槽——fail-fast 不占并发额度（id 未决议时跳过预检，
+   *  错误归 runHeld 既有 unknown external agent 路径，与首跑同口径）；并发信号量全程护持——槽位获取 →
+   *  持槽执行 → finally 释放（排队等待计入 deadline）；在飞双键登记随持槽起止（runHeld 持槽后再校验，
+   *  幂等防御排队期登记面变化） */
   async run(req: ExternalRunRequest): Promise<Result<ExternalRunResult>> {
+    if (req.resume !== undefined && req.resume.trim() !== '' && this.resolve(req.id) !== undefined) {
+      const pre = this.resolveResumeTarget(req.id, req.resume);
+      if (!pre.ok) return pre;
+    }
     await this.semaphore.acquire();
+    this.activeKeys.add(req.label);
+    if (req.taskId !== undefined) this.activeKeys.add(req.taskId);
     try {
       return await this.runHeld(req);
     } finally {
+      this.activeKeys.delete(req.label);
+      if (req.taskId !== undefined) this.activeKeys.delete(req.taskId);
       this.semaphore.release();
     }
   }
 
-  /** 持槽执行前置：条目决议 → 传输/方言分派 → 简报文件落盘（run 收束 finally 删除） */
+  /** 持槽执行前置：条目决议 → 续跑幂等重校验 → 传输/方言分派 → 简报文件落盘（run 收束 finally 删除） */
   private async runHeld(req: ExternalRunRequest): Promise<Result<ExternalRunResult>> {
     const spec = this.resolve(req.id);
     if (spec === undefined) {
       const ids = this.enabledIds();
       return fail('EXTERNAL', `unknown external agent "${req.id}"; configured: ${ids.length > 0 ? ids.join(', ') : '(none)'}`);
+    }
+    // 续跑路径（§5.7）：持槽后幂等重校验（run() 预检与持槽间登记面可能变化——排队期目标收束/淘汰）；
+    // 命中即取 session id，args 模板换 resumeArgs（{session} 占位在命令拼装单点替换）
+    let resumeArgs: string[] | undefined;
+    let resumeSessionId: string | undefined;
+    if (req.resume !== undefined && req.resume.trim() !== '') {
+      const target = this.resolveResumeTarget(req.id, req.resume);
+      if (!target.ok) return target;
+      resumeArgs = spec.resumeArgs;
+      resumeSessionId = target.value.sessionId;
     }
     if (spec.transport === 'acp') {
       // acp 传输经 ACP 客户端（transports/acp.ts）：JSON-RPC over stdio；approval:'ask' 审批经 deps.ask 路由（§5.4，
@@ -106,9 +176,10 @@ export class ExternalAgentRunner {
     if (req.signal?.aborted === true) {
       return fail('EXTERNAL', `external agent "${req.id}" aborted`);
     }
-    // {promptFile} 占位：简报先落盘再传路径（dataDir 缺席落 os.tmpdir 兜底），run 收束删除
+    // {promptFile} 占位：简报先落盘再传路径（dataDir 缺席落 os.tmpdir 兜底），run 收束删除；续跑轮按
+    // resumeArgs 模板探测（首跑模板让位）
     let promptFile: string | undefined;
-    if (spec.args.some((a) => a.includes('{promptFile}'))) {
+    if ((resumeArgs ?? spec.args).some((a) => a.includes('{promptFile}'))) {
       const taskId = newId('ext');
       promptFile = this.dataDir !== undefined
         ? path.join(this.dataDir, 'tmp', `external-${taskId}.md`)
@@ -122,7 +193,7 @@ export class ExternalAgentRunner {
       }
     }
     try {
-      return await this.executeCli(spec, req, promptFile);
+      return await this.executeCli(spec, req, promptFile, resumeArgs, resumeSessionId);
     } finally {
       if (promptFile !== undefined) {
         try {
@@ -134,8 +205,22 @@ export class ExternalAgentRunner {
     }
   }
 
-  /** 持槽执行体（仅经 run 进入，槽位已持有）：拉起 → 行缓冲/全量缓冲喂方言 → exit/deadline 竞速 → 收口 */
-  private async executeCli(spec: ExternalAgentSpec, req: ExternalRunRequest, promptFile?: string): Promise<Result<ExternalRunResult>> {
+  /** ok 终态双键登记（§5.7）：label + 后台任务 id 同映 { specId, sessionId }；帽 32 FIFO 淘汰
+   *  （Map 插入序=最旧在前，逐键淘汰——对齐 SubagentRunner RESUME_HISTORY_CAP 按键粒度语义） */
+  private rememberResumeSession(label: string, taskId: string | undefined, specId: string, sessionId: string): void {
+    const entry = { specId, sessionId };
+    this.resumeSessions.set(label, entry);
+    if (taskId !== undefined) this.resumeSessions.set(taskId, entry);
+    while (this.resumeSessions.size > RESUME_SESSIONS_CAP) {
+      const oldest = this.resumeSessions.keys().next();
+      if (oldest.done === true) break;
+      this.resumeSessions.delete(oldest.value);
+    }
+  }
+
+  /** 持槽执行体（仅经 run 进入，槽位已持有）：拉起 → 行缓冲/全量缓冲喂方言 → exit/deadline 竞速 → 收口；
+   *  resumeArgs/sessionId 在场=续跑轮（模板与 {session} 替换交 buildCliCommand 单点） */
+  private async executeCli(spec: ExternalAgentSpec, req: ExternalRunRequest, promptFile: string | undefined, resumeArgs?: string[], resumeSessionId?: string): Promise<Result<ExternalRunResult>> {
     // 行翻译跨行状态外置 dialects 公共单点；text 方言无状态（全量缓冲即终值）
     const st = spec.dialect === 'text' ? undefined : createDialectState();
     const emit = (e: SessionEvent): void => { req.onEvent?.(e); };
@@ -187,7 +272,7 @@ export class ExternalAgentRunner {
       if (this.sandbox.execBackground === undefined) {
         return this.unavailable(spec, 'backend has no execBackground');
       }
-      const built = buildCliCommand(spec, req.prompt, promptFile);
+      const built = buildCliCommand(spec, req.prompt, promptFile, resumeArgs, resumeSessionId);
       const spawned = await this.sandbox.execBackground(built.cmd, {
         cwd: req.cwd,
         onData,
@@ -244,6 +329,11 @@ export class ExternalAgentRunner {
       const r = dialectResult(st);
       if (r.reply === '') {
         return fail('EXTERNAL', `external agent "${req.id}" finished without a reply`);
+      }
+      // ok 终态续跑登记（§5.7）：仅 dialect 捕获到 session id 才入册（text 方言无态、result 行缺
+      // session_id 皆不入册——无 id 即无续跑面）；failed/timeout/abort 终态不登记
+      if (st.sessionId !== undefined) {
+        this.rememberResumeSession(req.label, req.taskId, req.id, st.sessionId);
       }
       return ok(r);
     }

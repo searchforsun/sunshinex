@@ -30,6 +30,26 @@ test('preset 覆盖:显式键逐键压过预置;未知 preset 告警跳条目', 
   assert.match(b.warnings[0]!, /preset.*nope/);
 });
 
+test('resumeArgs 预置（§3.3 续跑缺省）:claude-code/codex 两家给,其余五家缺席=不可续跑;覆盖/非法告警同 args 口径', () => {
+  const cc = parseExternalAgentsAll([{ id: 'cc', preset: 'claude-code' }], 't').entries[0]!;
+  assert.deepEqual(cc.resumeArgs, ['-p', '--resume', '{session}', '--output-format', 'stream-json', '--verbose']);
+  const cx = parseExternalAgentsAll([PK({})], 't').entries[0]!;
+  assert.deepEqual(cx.resumeArgs, ['exec', 'resume', '{session}', '--json', '-']);
+  for (const p of ['opencode', 'dsh', 'antigravity', 'grok', 'glm']) {
+    assert.equal(parseExternalAgentsAll([{ id: 'x', preset: p }], 't').entries[0]!.resumeArgs, undefined, `${p} 缺席 resumeArgs(不可续跑)`);
+  }
+  // 显式覆盖逐键压过预置；自填条目（无 preset）显式 resumeArgs 原样保留
+  const over = parseExternalAgentsAll([PK({ resumeArgs: ['resume', '{session}'] })], 't').entries[0]!;
+  assert.deepEqual(over.resumeArgs, ['resume', '{session}']);
+  const custom = parseExternalAgentsAll([{ id: 'my', transport: 'cli', command: 'my', args: ['--task', '{prompt}'], dialect: 'claude-stream-json', resumeArgs: ['-r', '{session}'] }], 't').entries[0]!;
+  assert.deepEqual(custom.resumeArgs, ['-r', '{session}']);
+  // 非法形状告警弃值:有 preset 归预置缺省、无 preset 归缺席
+  const bad = parseExternalAgentsAll([PK({ resumeArgs: 'exec resume' }), { id: 'y', preset: 'opencode', resumeArgs: [1, 2] }], 't');
+  assert.deepEqual(bad.entries[0]!.resumeArgs, ['exec', 'resume', '{session}', '--json', '-']);
+  assert.equal(bad.entries[1]!.resumeArgs, undefined);
+  assert.ok(bad.warnings.some((w) => w.includes('resumeArgs')));
+});
+
 test('校验:缺 id/坏词法/同名重复保首/无 preset 无 command 各自告警或跳过', () => {
   const r = parseExternalAgentsAll([
     { preset: 'codex' },                          // 缺 id → 跳

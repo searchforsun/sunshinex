@@ -12,7 +12,9 @@ export type ExternalTransport = 'cli' | 'acp';
 export type ExternalDialect = 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
 
 /** 解析产物条目（文件结构镜像 + 归一）：approval 缺省/非法归 'ask'，enabled 缺省 true（非布尔告警归 true）。
- *  description 一句话用途说明供模型选实例；probeArgs 登录态探测参数、loginHint 登录指引（目录/向导面消费）。 */
+ *  description 一句话用途说明供模型选实例；probeArgs 登录态探测参数、loginHint 登录指引（目录/向导面消费）；
+ *  resumeArgs 续跑参数模板（§5.7）：{session} 占位替换为已登记 session id，缺席=该条目不可续跑
+ *  （text/acp 条目预置不给——方言不产出 session id）。 */
 export interface ExternalAgentSpec {
   id: string;
   name: string;
@@ -22,6 +24,7 @@ export interface ExternalAgentSpec {
   args: string[];
   dialect: ExternalDialect;
   approval?: 'ask' | 'deny' | 'allow';
+  resumeArgs?: string[];
   env?: Record<string, string>;
   loginHint?: string;
   probeArgs?: string[];
@@ -36,6 +39,7 @@ export interface ExternalAgentPreset {
   args: string[];
   dialect: ExternalDialect;
   loginHint: string;
+  resumeArgs?: string[];
 }
 
 /** daemon AGENT_ID_RE 同款：字母/数字开头，其后字母/数字/_/- */
@@ -43,14 +47,16 @@ const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 /** 条目合法键全表：表外散键点名告警（flattenSettings 未知键同律——拼错字段如 enabledNote 静默失效最难排查） */
 const KNOWN_ENTRY_KEYS: ReadonlySet<string> = new Set([
-  'id', 'preset', 'name', 'description', 'transport', 'command', 'args',
+  'id', 'preset', 'name', 'description', 'transport', 'command', 'args', 'resumeArgs',
   'dialect', 'approval', 'env', 'loginHint', 'probeArgs', 'enabled',
 ]);
 
-/** 七家预置（表值即产品缺省：cli 家族按各上游默认安装的命令行形态钉定，acp 家族按各自 ACP 适配命令钉定） */
+/** 七家预置（表值即产品缺省：cli 家族按各上游默认安装的命令行形态钉定，acp 家族按各自 ACP 适配命令钉定；
+ *  resumeArgs 续跑缺省仅 codex/claude-code 两家（2026-12-19 用户裁定，§3.3）——session id 捕获源
+ *  分别为 thread.started thread_id 与 result 行 session_id，其余五家缺席=不可续跑） */
 export const EXTERNAL_AGENT_PRESETS: Readonly<Record<string, ExternalAgentPreset>> = {
-  codex:         { name: 'Codex',           transport: 'cli', command: 'codex',    args: ['exec', '--json', '-'], dialect: 'codex-jsonl',        loginHint: 'codex login' },
-  'claude-code': { name: 'Claude Code',     transport: 'cli', command: 'claude',   args: ['-p', '--output-format', 'stream-json', '--verbose'], dialect: 'claude-stream-json', loginHint: 'claude auth login' },
+  codex:         { name: 'Codex',           transport: 'cli', command: 'codex',    args: ['exec', '--json', '-'], dialect: 'codex-jsonl',        loginHint: 'codex login', resumeArgs: ['exec', 'resume', '{session}', '--json', '-'] },
+  'claude-code': { name: 'Claude Code',     transport: 'cli', command: 'claude',   args: ['-p', '--output-format', 'stream-json', '--verbose'], dialect: 'claude-stream-json', loginHint: 'claude auth login', resumeArgs: ['-p', '--resume', '{session}', '--output-format', 'stream-json', '--verbose'] },
   opencode:      { name: 'OpenCode',        transport: 'cli', command: 'opencode', args: ['run', '{prompt}'],    dialect: 'text',               loginHint: 'opencode auth login' },
   dsh:           { name: 'DeepSeek Harness',transport: 'acp', command: 'dsh',      args: ['--profile', 'acp'],   dialect: 'acp',                loginHint: 'dsh-acp login (or set DEEPSEEK_API_KEY)' },
   antigravity:   { name: 'Antigravity',     transport: 'acp', command: 'antigravity', args: ['acp', '--process-per-session'], dialect: 'acp', loginHint: 'sign in with Google on first session' },
@@ -100,6 +106,15 @@ function argsOf(raw: unknown, fallback: string[] | undefined, label: string, ori
   if (Array.isArray(raw) && raw.every((x) => typeof x === 'string')) return raw as string[];
   warnings.push(`settings.json externalAgents.${label} args 须为字符串数组（${origin}），已忽略`);
   return fallback !== undefined ? [...fallback] : [];
+}
+
+/** resumeArgs 取面（args 同口径三态）：缺席沿用 preset（可缺席=不可续跑，不兜底空数组——缺席语义
+ *  即 §5.7 的不可续跑判据），非法告警弃值归 preset 缺省/缺席 */
+function resumeArgsOf(raw: unknown, fallback: string[] | undefined, label: string, origin: string, warnings: string[]): string[] | undefined {
+  if (raw === undefined) return fallback !== undefined ? [...fallback] : undefined;
+  if (Array.isArray(raw) && raw.every((x) => typeof x === 'string')) return raw as string[];
+  warnings.push(`settings.json externalAgents.${label} resumeArgs 须为字符串数组（${origin}），已忽略`);
+  return fallback !== undefined ? [...fallback] : undefined;
 }
 
 /** env 值展开：`~`（含 `~/` 前缀）→ 用户家目录（homeDir 单点：HOME 显式优先，测试夹具/可移植部署同路）、
@@ -180,6 +195,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
     const transport = transportOf(e['transport'], preset?.transport, id, origin, warnings);
     const dialect = dialectOf(e['dialect'], preset?.dialect, id, origin, warnings);
     const args = argsOf(e['args'], preset?.args, id, origin, warnings);
+    const resumeArgs = resumeArgsOf(e['resumeArgs'], preset?.resumeArgs, id, origin, warnings);
     const approval = approvalOf(e['approval'], id, origin, warnings);
     let env: Record<string, string> | undefined;
     if (e['env'] !== undefined) {
@@ -223,6 +239,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
       args,
       dialect,
       approval,
+      ...(resumeArgs !== undefined ? { resumeArgs } : {}),
       ...(env !== undefined ? { env } : {}),
       ...(loginHint !== undefined ? { loginHint } : {}),
       ...(probeArgs !== undefined ? { probeArgs } : {}),

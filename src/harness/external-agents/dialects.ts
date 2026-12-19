@@ -16,6 +16,9 @@ export interface DialectState {
   tokens: number;
   /** claude result 行结论文本(在场即终态) */
   conclusion?: string;
+  /** 外部会话 id（spec §5.7 续跑登记源）：claude=result 行 `session_id`、codex=`thread.started`
+   *  `thread_id`；text/acp 方言不产出——缺席即该运行不可续跑 */
+  sessionId?: string;
   /** tool-call 自增序号(callId `ext-<n>` 单调递增) */
   toolCallSeq: number;
   /** 待配对 tool_use/command_execution callId FIFO 队列(结果行按发序出队) */
@@ -84,6 +87,7 @@ export function translateClaudeLine(line: string, st: DialectState, subagent: st
   }
   if (obj.type === 'result') {
     if (typeof obj.result === 'string') st.conclusion = obj.result;
+    if (typeof obj.session_id === 'string') st.sessionId = obj.session_id;
     st.tokens = usageTokens(obj.usage);
   }
   return [];
@@ -93,8 +97,9 @@ export function translateClaudeLine(line: string, st: DialectState, subagent: st
 /** codex exec --jsonl 行翻译:`item.completed && item.type==='agent_message'` → token 事件 +
  *  st.reply 累计;`command_execution` item started → tool-call(input={command},callId 入 FIFO)、
  *  completed → tool-result(text=aggregated_output 截 200,FIFO 出队配对);`turn.completed` →
- *  usage input+output 入 st.tokens;codex 无 result 行——结论以累计正文承载(dialectResult 兜底)。
- *  空/坏 JSON/未知行(thread.started/item.updated 等)忽略返回空数组。 */
+ *  usage input+output 入 st.tokens;`thread.started` 捕获 thread_id 入 st.sessionId(零事件产出);
+ *  codex 无 result 行——结论以累计正文承载(dialectResult 兜底)。
+ *  空/坏 JSON/未知行(item.updated 等)忽略返回空数组。 */
 export function translateCodexLine(line: string, st: DialectState, subagent: string, ts: number): SessionEvent[] {
   const trimmed = line.trim();
   if (trimmed.length === 0) return [];
@@ -127,11 +132,14 @@ export function translateCodexLine(line: string, st: DialectState, subagent: str
     }
     return [];
   }
+  if (type === 'thread.started' && typeof obj.thread_id === 'string') {
+    st.sessionId = obj.thread_id; // 续跑登记源（§5.7）：thread id 捕获,行本身仍零事件产出
+  }
   if (type === 'turn.completed') {
     st.tokens = usageTokens(obj.usage);
   }
   return [];
-  // 其他行类型忽略(thread.started/turn.failed 等)
+  // 其他行类型忽略(thread.started 之外的元行/turn.failed 等)
 }
 
 /** 终值归一:reply=conclusion ?? 累计正文(双空 → '',调用方按无正文 fail),tokens=累计值 */

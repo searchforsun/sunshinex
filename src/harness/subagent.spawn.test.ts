@@ -235,11 +235,12 @@ test('forkDispatch 名称必传：内部调用缺名/空白 label 即 INVALID_AR
 
 const EXT_CODEX: ExternalAgentSpec = { id: 'codex', name: 'Codex', transport: 'cli', command: 'codex', args: ['exec', '--json', '-'], dialect: 'codex-jsonl', enabled: true };
 
-/** 外置 runner fake 形态（brief 同款）：run/resolve/enabledIds 三件，Result 域同形直返 */
+/** 外置 runner fake 形态（brief 同款）：run/resolve/enabledIds/validateResume 四件，Result 域同形直返 */
 type FakeExternalRunner = {
   resolve?: (id: string) => ExternalAgentSpec | undefined;
   enabledIds?: () => string[];
   run?: (req: ExternalRunRequest) => Promise<Result<{ reply: string; tokens: number }>>;
+  validateResume?: (id: string, resume: string) => Result<void>;
 };
 
 interface ExtHarness {
@@ -423,7 +424,7 @@ test('external+agent_id:角色框定拼简报首行(prompt=roleLine+空行+taskL
   }
 });
 
-test('校验:external+resume / 未知 id / 禁用 id 各 INVALID_ARG(未知列可用清单;决议经 runner.resolve 实时读盘)', () => {
+test('校验:external+resume 放行(三态薄委托 runner.validateResume) / 未知 id / 禁用 id 各 INVALID_ARG(决议经 runner.resolve 实时读盘)', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-validate-'));
   try {
     const h = makeExtHarness(tmp);
@@ -432,11 +433,17 @@ test('校验:external+resume / 未知 id / 禁用 id 各 INVALID_ARG(未知列�
     const runner = h.makeRunner({
       resolve: (id: string) => (id === 'codex' && enabled ? EXT_CODEX : undefined),
       enabledIds: () => (enabled ? ['codex'] : []),
+      validateResume: (id: string, resume: string) => (id === 'codex' && resume === 'w' ? { ok: true, value: undefined } : { ok: false, error: { code: 'INVALID_STATE', message: '"zz" is still running — wait for it to finish (task_wait) before resuming' } }),
     });
-    assert.throws(
+    // external+resume 合法（2026-12-19 用户裁定逆转原拒绝，spec §4.6/§5.7）：三态校验归 runner 单点
+    assert.doesNotThrow(
       () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', resume: 'w' } as SubagentSpawnInput),
-      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /external subagents do not support resume/.test(e.message),
-      'external+resume 拒（外置进程无状态，无续跑面）',
+      'external+resume 放行',
+    );
+    assert.throws(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', resume: 'zz' } as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_STATE' && /still running/.test(e.message),
+      'runner 三态错误码/文案原样上抛（validate 零状态副本）',
     );
     assert.throws(
       () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'ghost' } as SubagentSpawnInput),
@@ -467,10 +474,48 @@ test('校验:external+resume / 未知 id / 禁用 id 各 INVALID_ARG(未知列�
   }
 });
 
+test('external+resume 分流:resume/taskId 线程进 runner 请求(双键登记第二键源)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-resume-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const calls: ExternalRunRequest[] = [];
+    const runner = h.makeRunner({
+      resolve: () => EXT_CODEX,
+      enabledIds: () => ['codex'],
+      validateResume: () => ({ ok: true, value: undefined }),
+      run: async (req: ExternalRunRequest) => {
+        calls.push(req);
+        return ok({ reply: 'ext-next', tokens: 3 });
+      },
+    });
+    const r = await runner.runSubagent(
+      { external: 'codex', prompt: 'next round brief', label: 'L', resume: 'w' } as SubagentSpawnInput,
+      { budget: { maxSteps: 10 }, taskId: 'task-7' },
+    );
+    assert.equal(r.ok, true, `external+resume 分流应成功:${JSON.stringify(r)}`);
+    assert.equal(calls[0]!.resume, 'w', 'resume 键线程进 runner 请求（normalized 入参单点）');
+    assert.equal(calls[0]!.taskId, 'task-7', '后台任务 id 透传（runner 双键登记第二键）');
+    assert.equal(calls[0]!.prompt, 'next round brief', '简报即下一轮指令，零快照语义不变');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('normalize:external null/"null" 字面量归一缺席', () => {
   assert.equal(normalizeSpawnInput({ label: 'x', external: null } as unknown as SubagentSpawnInput).external, undefined, '真 JSON null 归一缺席');
   assert.equal(normalizeSpawnInput({ label: 'x', external: 'null' } as SubagentSpawnInput).external, undefined, '字面 "null" 归一缺席');
   assert.equal(normalizeSpawnInput({ label: 'x', external: 'codex' } as SubagentSpawnInput).external, 'codex', '真实 id 原样保留');
+});
+
+test('spawn schema:resume 属性描述补外部续跑一句(装配期常量,§5.7 模型侧可见性)', () => {
+  const tool = makeSpawnTool({} as unknown as SubagentRunner);
+  const resume = tool.parameters!.properties!.resume as { description: string };
+  assert.ok(
+    resume.description.includes('for external agents, resume re-invokes the same CLI session via its native resume flag (requires the entry to support it)'),
+    `resume 描述补续跑一句，实际：${resume.description.slice(-200)}`,
+  );
+  // description 主体为装配期常量：不含时变字段（两次构造逐字节一致）
+  assert.equal(makeSpawnTool({} as unknown as SubagentRunner).description, tool.description);
 });
 
 test('spawn schema:external 属性 + required 数组尾;描述尾装配期实例清单(注入时)/零尾巴(缺省)', () => {
