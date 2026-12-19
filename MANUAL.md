@@ -240,7 +240,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
 
 ### 外置智能体（externalAgents）
 
-外置智能体 = 会话内把一项任务整体派给外部 coding CLI / ACP agent 执行：模型经 `spawn` 工具 `external` 参数选中条目（`schedule_wakeup` / `create_scheduled_task` 的 `external` 参数同理），简报原文即外部进程的全部上下文（零会话快照、零本仓工具面），产物按方言实时翻译成卡片 token 流、终报作为观察回写主链。清单恒全局档（settings.json `externalAgents` 键，无项目作用域——项目档声明本机命令属供应链攻击面，整键忽略）。GUI 设置·外置智能体页：**快速添加**行七家预置 logo 点一下即建最小条目、横卡列表逐条 **Test** 探测、弹窗编辑命令/参数/env/审批（custom 条目才开放 dialect 四值闭集下拉）。
+外置智能体 = 会话内把一项任务整体派给外部 coding CLI / ACP agent 执行：模型经 `spawn` 工具 `external` 参数选中条目（`schedule_task` / `dispatch_task` 的 `external` 参数同理），简报原文即外部进程的全部上下文（零会话快照、零本仓工具面），产物按方言实时翻译成卡片 token 流、终报作为观察回写主链。清单恒全局档（settings.json `externalAgents` 键，无项目作用域——项目档声明本机命令属供应链攻击面，整键忽略）。GUI 设置·外置智能体页：**快速添加**行七家预置 logo 点一下即建最小条目、横卡列表逐条 **Test** 探测、弹窗编辑命令/参数/env/审批（custom 条目才开放 dialect 四值闭集下拉）。
 
 七家预置（条目写 `{ "id": "<自定id>", "preset": "<表键>" }` 即展开缺省再逐键覆盖；同 preset 可多条目多实例）：
 
@@ -268,7 +268,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
 - 探测：设置页条目 Test 钮，状态闭集 `ok`（cli 版本行 / acp initialize 握手成功，版本号随状态点提示）/ `not_installed`（命令缺席）/ `handshake_failed`（acp 握手不成）/ `auth_required`（仅 acp 显式标志）/ `error`；失败态卡片整行换 `loginHint` 登录指引——登录态不预判。
 - `approval` 键：`ask`（缺省）/ `deny` / `allow`，acp 传输审批路由（`ask` 经问询卡放行，headless 无问询接缝时按 deny 兜底）；cli 传输不受影响。
 - 并发帽：`SUNSHINEX_EXTERNAL_CONCURRENT`（正整数，缺省 10）——全部外置条目共享同一执行槽，排队等待计入各自 deadline。
-- 续跑：`codex` / `claude-code` 预置携带 `resumeArgs` 续跑模板，ok 终态自动登记外部 session id（双键 = 卡片 label / 后台任务 id，帽 32 FIFO）；`spawn` 带 `resume` 参数即续跑同一外部 CLI 会话（下一轮指令作增量投递），在飞目标拒绝（先收束）、未登记键报可续跑清单；其余条目无 `resumeArgs` = 不可续跑。
+- 续跑：`codex` / `claude-code` 预置携带 `resumeArgs` 续跑模板，ok 终态自动登记外部 session id（双键 = 卡片 label / 后台任务 id，帽 32 FIFO）；`spawn` 带 `resume` 参数即续跑同一外部 CLI 会话（下一轮指令作增量投递），在飞目标拒绝（先收束）、未登记键报可续跑清单；其余条目无 `resumeArgs` = 不可续跑；且仅 cli 传输条目可续跑（acp/text 方言不产出 session id，acp 条目手配 resumeArgs 亦不支持）。
 
 ### MCP 服务器（mcp.json）
 
