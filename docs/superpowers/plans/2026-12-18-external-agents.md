@@ -687,7 +687,25 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
 
 ---
 
-### Task 13: 文档登记 + 全量门禁 + 真机 smoke
+### Task 14: 外部会话续跑（resume）+ steer 组合语义（2026-12-19 用户裁定新增；Task 13 在其后执行）
+
+**Files:**
+- Modify: `src/harness/external-agents/dialects.ts`（`DialectState.sessionId`：claude result 行 `session_id`、codex `thread.started` `thread_id`）
+- Modify: `src/config/external-agents.ts`（`ExternalAgentSpec.resumeArgs?`；预置 claude-code `['-p','--resume','{session}','--output-format','stream-json','--verbose']`、codex `['exec','resume','{session}','--json','-']`；其余缺省不给）
+- Modify: `src/harness/external-agents/runner.ts`（`resumeSessions` 双键 Map、`ExternalRunRequest.resume?`、续跑路径：查登记→resumeArgs `{session}` 替换→既有投递；ACP/text 无 sessionId → fail 明示）、`transports/cli.ts`（buildCliCommand 接受 resumeArgs）
+- Modify: `src/harness/subagent.ts`（validate：external+resume 放行 + 三态校验随 runner；runSubagent 分流透传 `resume`；spawn 工具 description 补续跑一句——装配期常量）
+- Test: `dialects.test.ts` / `runner.test.ts` / `subagent.spawn.test.ts` 扩
+
+**Interfaces:**
+- Produces: `DialectState.sessionId?: string`；`ExternalRunRequest.resume?: string`；runner `run()` resume 语义（§5.7）：ok 终态双键登记（label+taskId→{specId,sessionId}）、帽 32 FIFO、在飞 INVALID_STATE、未知名/无 resumeArgs INVALID_ARG
+
+- [ ] **Step 1: 失败测试**——dialects 两用例（claude result 行带 session_id / codex thread.started thread_id → st.sessionId）；runner 用例组（首次 run 后 resume 同 label → 命令含 `--resume <sid>` 且走 resumeArgs；在飞 INVALID_STATE；未知名 INVALID_ARG 带清单；命中但无 resumeArgs INVALID_ARG 明示；32 FIFO 淘汰最旧；text/acp 拒绝）；spawn 契约（external+resume 放行透传）
+- [ ] **Step 2: 确认失败** → **Step 3: 实现**（§5.7 机制逐条）→ **Step 4: 验证**（聚焦测试+build+arch-check+subagent 家族回归）
+- [ ] **Step 5: Commit** `feat(harness): 外部会话续跑——sessionId 捕获/双键登记/32 FIFO/resumeArgs 模板,external+resume 五面放行;steer=让路+续跑组合语义`
+
+（steer 真流式仅登记 v2，本轮零实现——spec §5.8。）
+
+### Task 13: 文档登记 + 全量门禁 + 真机 smoke（在 Task 14 之后执行）
 
 **Files:**
 - Modify: `docs/REPO-MAP.md`（`src/harness/external-agents/`、`src/config/external-agents.ts`、`src/catalog/external-agents.ts`、`src/shellquote.ts` 行登记）

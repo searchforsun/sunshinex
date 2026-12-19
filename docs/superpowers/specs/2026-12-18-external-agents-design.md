@@ -85,6 +85,7 @@ interface ExternalAgentSpec {
   args: string[];             // 模板，占位符 {prompt} {promptFile}；cwd 由 runner 传不进模板
   dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
   approval?: 'ask' | 'deny' | 'allow';  // ACP 审批策略，缺省 'ask'（仅 acp 传输消费，见 §5.4）
+  resumeArgs?: string[];    // 续跑参数模板（§5.7）：{session} 占位替换为已登记 session id；缺席=该条目不可续跑
   env?: Record<string, string>;   // 值支持 "~" 展开 与 "$ENV:VAR" 引用（敏感值不落盘）
   loginHint?: string;         // 设置页登录提示（如 "claude auth login"）
   probeArgs?: string[];       // 探测参数（cli 缺省 ["--version"]；acp 用 initialize 握手）
@@ -120,6 +121,14 @@ harness 消费，避免 config→harness 反向边；同 `ROLE_PRESETS` 形态�
 | `glm` | acp | `glm-acp-agent` | （无参） | acp | GLM key | 原生 |
 
 stdin 优先：Windows 单条命令行上限 32k 字符，spawn 简报要求自包含可能很长，argv 拼长简报会碎。
+
+**续跑能力（2026-12-19 用户裁定 steer+续跑进 v1；旗标 2026-12-19 核实）**：`resumeArgs` 为续跑时的
+**完整 args 模板**（与 args 同约定：`{session}` 占位替换为已登记 session id，无占位符则 stdin 投递）。
+预置缺省——claude-code: `['-p', '--resume', '{session}', '--output-format', 'stream-json', '--verbose']`
+（session id 自 stream-json result 行 `session_id`）；codex: `['exec', 'resume', '{session}', '--json', '-']`
+（thread id 自 `thread.started` 的 `thread_id`；已知坑登记：codex resume 对不存在 id 静默新开线程
+（openai/codex#17302）、恒需 prompt/stdin（#24016）——后者我们恒满足，前者属端点侧行为透传）；
+opencode（text 方言）与 acp 条目缺省不给 resumeArgs=不可续跑；Custom 条目按需自填。
 
 ### 3.5 校验/告警口径（voiceModels 同律）
 
@@ -186,7 +195,10 @@ stdin 优先：Windows 单条命令行上限 32k 字符，spawn 简报要求自�
 - `external` + `agent_id` 同传**合法**（2026-12-18 放宽裁定）：agent_id 的角色框定拼接为简报首行
   （`resolveSpawnSpec` 既有 roleLine，external 分流 prompt = `roleLine + '\n\n' + taskLine`）——
   「让 codex 以 reviewer 框定跑」零成本可用；
-- `external` + `resume` → `INVALID_ARG`（v1 明确不支持）；
+- `external` + `resume` **合法**（2026-12-19 用户裁定续跑进 v1，机制 §5.7）：resume 键=同会话内已终态
+  外部运行的 label 或后台任务 id；目标在飞 → `INVALID_STATE`；未知名或该实例无 resumeArgs →
+  `INVALID_ARG`（未知名列可续跑键清单，无 resumeArgs 明示 'this external agent does not support
+  resume'）；
 - `external` 不在已启用配置 → `INVALID_ARG` 并列可用 id 清单；
 - `prompt`（或 spec/taskLine）必传（外部进程拿不到快照，简报即全部上下文）；
 - fork 子面派生零变化（spawn 本就被剔除）。
@@ -275,6 +287,30 @@ tool_call_update → tool-result），其余 update 类型忽略 → prompt 请�
 - exit 非 0 → failed，正文有则带出（部分产出可读）；
 - deadline 超时 → killBackground 进程树收割 + failed + 已累计 tokens。
 
+### 5.7 外部会话续跑（resume，2026-12-19 用户裁定进 v1）
+
+- **session id 捕获**（dialects 层，`DialectState.sessionId`）：claude-stream-json 自 result 行
+  `session_id`；codex-jsonl 自 `thread.started` 的 `thread_id`；text/acp 不产出。
+- **登记**：runner 内 `resumeSessions` 双键同映（label + 后台任务 id → `{ specId, sessionId }`），
+  仅 ok 终态登记；帽 32 FIFO 淘汰（对齐内部 `RESUME_HISTORY_CAP` 语义）。
+- **续跑路径**：`run(req)` 带 `resume?: string` → 查登记（在飞 → `INVALID_STATE`；未知名 →
+  `INVALID_ARG` 带键清单；命中但当前 spec 无 `resumeArgs` → `INVALID_ARG` 明示不支持）→
+  args 取 `resumeArgs` 模板（`{session}` → sessionId）→ prompt 走既有投递约定（stdin/argv/promptFile）
+  作为**下一轮指令**。跨进程会话由外部 CLI 自身持久化承载（`--resume` / `exec resume`）。
+- **五面通行**：spawn / dispatch_task / schedule_task / graph 节点经既有 `resume` 参数直接生效
+  （validate 放行 + 分流透传）；teammate 面不适用（每任务独立简报语义不变）。
+
+### 5.8 续指（steer，组合式语义 + v2 真流式登记）
+
+- **组合式续指（v1 现行）**：外部运行中用户插入消息 → 前台 spawn 走既有 PromoteGate 转后台续跑
+  （进程不杀），插入内容进主链；模型在轮边界看到插入内容后，可对同 label/任务 id 发起 **resume 续跑**，
+  把用户意图作为下一轮简报送达外部 agent——「中途改指令」= 让路 + 续跑两段组合，零新传输机制。
+- **真流式 steer（v2 登记）**：运行中直接向外部进程注入指令仅 claude-code 可行
+  （`--input-format stream-json` 常开 stdin、用户消息 JSONL 帧）；ACP v1 协议无 turn/steer、
+  codex exec 无中途注入口——登记为 preset capability `steerable` 传输增强，本轮不实施。
+- 外部 agent 运行期不接收 Sunshinex 链尾 steer 行（那些行是主链模型面的）；其「收到用户意图」的唯一
+  v1 通道即 resume 续跑简报。
+
 ## 6. 设置页 GUI（用户两轮修订定稿）
 
 **一行一 agent 横卡**（回归 `ul.sx-rc-list` 单列，卡内横排；不用多列小卡网格）：
@@ -336,7 +372,8 @@ Configured external agents — pick one per task via the external parameter:
 ## 9. v1 边界清单（冻结）
 
 1. 配置只落全局档；同 preset 可多条目（多实例，id 自由命名；写面同 id INVALID / 解析面保首条告警）；
-2. `external+resume` 一律 INVALID_ARG（五面同律）；`external+agent_id` 合法（框定拼简报首行，§4.6）；
+2. `external+resume` 合法（§5.7：登记双键、在飞 INVALID_STATE、无 resumeArgs 明示不支持）；
+   `external+agent_id` 合法（框定拼简报首行，§4.6）；真流式 steer 登记 v2（§5.8）；
 3. spawn / dispatch_task / schedule_task 到点派发 / graph 节点 / create_agent_teammate 五面 v1 全支持
    external；外部成员为收窄形态（§4.5：每任务独立进程、无收件箱、不参与成员互发消息、会话续跑 v2）；
 4. ACP 审批 per 条目 `approval`（缺省 ask 路由主对话审批卡，§5.4）；CLI 面权限归各家自身 flag；
@@ -356,6 +393,8 @@ Configured external agents — pick one per task via the external parameter:
 | runner | `.../runner.test.ts` | fake sandbox（external-cli.test FakeSandbox 同款）：前后台、abort、deadline 竞速、并发帽 2、stdin input 断言 |
 | ACP 客户端 | `.../acp.test.ts` | 预录 initialize/session/update 帧驱动：握手、审批 deny 回包、stopReason 终态、正文聚合 |
 | spawn 契约 | `subagent.spawn.test.ts` 扩 | 新校验规则全分支；相邻帧前缀稳定用例（会话内冻结断言） |
+| 外部续跑 | `dialects.test.ts` / `runner.test.ts` 扩（Task 14） | sessionId 捕获（claude result 行/codex thread.started）；resume 双键登记+32 FIFO；续跑命令 {session} 替换；在飞 INVALID_STATE / 未知名 INVALID_ARG 列清单 / 无 resumeArgs 明示；text/acp 拒绝 |
+| steer 组合语义 | `subagent.spawn.test.ts` 扩（Task 14） | external+resume 五面放行（validate 逆转原拒绝）；让路转后台既有用例回归 |
 | dispatch/schedule/graph 面 | `subagent.delegation.test.ts` / `schedule-tools.test.ts` / graph 面测试扩 | forkDispatch external 穿参到 spawnBackground、schedule taskSpec 存取回放、graph external 节点零 fork（种子历史缺席断言）+ 结论回节点 reply |
 | 外部 teammate | `teammate-spawn.test.ts` 扩 | execute 分支：外部成员认领→runner.run（task spec 简报断言）→终态回板；无收件箱/定向消息 INVALID_ARG；abort→进程杀+cancelled；restore 重挂 claim 循环 |
 | serve | `daemon.external-agents.test.ts` | op 五值写面（注释 409/原子写）、probe 状态闭集（fake 子进程） |
