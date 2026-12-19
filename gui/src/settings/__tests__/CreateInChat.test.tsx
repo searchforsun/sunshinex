@@ -38,6 +38,8 @@ const agentsConn = (): AgentsPaneConn => ({
   agentsView: () => Promise.resolve({ builtins: [], view: { entries: [], warnings: [] } }),
   putAgentOp: () => Promise.resolve(),
   agentBody: () => Promise.resolve({ body: '' }),
+    externalAgentsList: () => Promise.resolve([]),
+    agentModelChoices: () => Promise.resolve([]),
 });
 
 const teamsConn = (): TeamsPaneConn => ({

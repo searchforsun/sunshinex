@@ -7,7 +7,10 @@ import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, SearchBar, S
 import { ModalField } from '../components/modal-shell';
 import { SecretInput, Select } from '../components/controls';
 import { resourceCacheKey, useResourcePane } from './use-resource-pane';
-import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, ExternalAgentPresetView, SettingsView } from '../connection-types';
+import { randomUuid } from '../../../src/ids';
+import { useAutoToast } from '../use-auto-toast';
+import { createPersistedRegistry } from '../components/persisted-registry';
+import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, SettingsView } from '../connection-types';
 import codexLogo from '../assets/agents/codex.svg?raw';
 import claudeCodeLogo from '../assets/agents/claude-code.svg?raw';
 import opencodeLogo from '../assets/agents/opencode.svg?raw';
@@ -38,10 +41,11 @@ import glmLogo from '../assets/agents/glm.svg?raw';
  * 2026-12-19 用户裁定）,文件内 fill=currentColor 随主题换色（缺省暗色主题下黑 glyph 不可见——
  * img 隔离文档不吃宿主 color,故以 ?raw 内联渲染,几何为官方原标）;custom 条目兜底 lucide Bot。
  *
- * **探测**：Test 钮 → POST /settings/external-agents/probe,结果缓存于 pane 会话态
- * （id→status map——refreshTick 重拉/重渲染不重探测）;ok=状态点携版本 tip,失败态详情行整换
- * loginHint 错误条（登录态不预判,spec §7）。探测参数恒用 `--version` 缺省——probeArgs 字段已从
- * GUI 退役（2026-12-19 用户裁定;配置键保留供手编）。
+ * **探测**（2026-12-19 用户裁定三改）：Test 钮 → POST /settings/external-agents/probe——结果走
+ * 项目规范 toast 三档（ok=绿/auth_required=黄/其余=红）,卡内不显示结果文案;状态点持久化
+ * （createPersistedRegistry localStorage 跨刷新,绿 ok/黄 warn/红 err,未探测=灰点——项目点规范
+ * sx-mcp-dot 同族）,详情行恒 = description+状态点+核心命令。探测参数恒用 `--version` 缺省——
+ * probeArgs 字段已从 GUI 退役（配置键保留供手编）。
  *
  * **编辑弹窗**：preset 下拉 → id（编辑态锁定）→ name/description/command/args → env 键值行
  * （键/值等宽）→ 审批 Select（选项 i18n 双语:询问/拒绝/允许）→ dialect Select（仅 custom 条目
@@ -58,8 +62,19 @@ export interface ExternalAgentsPaneConn {
 }
 
 /** 七家预置注册单点（与主仓 EXTERNAL_AGENT_PRESETS 键序同序）：preset id + 显示名 + logo 原文。
- *  预置缺省值（command/args/dialect）不在 GUI 侧复刻——modal 预填经 settings.presets 行
- *  按 command 对位取服务端真值 */
+ *  编辑弹窗「类型」锁定回显与 logo 映射单点（AgentsPane 执行器下拉经 externalLogoOf 引用） */
+
+/** command → 预置 logo 原文（AgentsPane 执行器下拉 leading 消费;custom/表外 = undefined） */
+export function externalLogoOf(command: string): string | undefined {
+  const presetId = Object.keys(PRESET_COMMANDS).find((id) => PRESET_COMMANDS[id] === command);
+  return presetId === undefined ? undefined : PRESET_LOGOS.find((p) => p.id === presetId)?.svg;
+}
+
+/** command → 预置显示名（类型锁定回显;custom/表外 = undefined → 显示「自定义」） */
+export function externalPresetNameOf(command: string): string | undefined {
+  const presetId = Object.keys(PRESET_COMMANDS).find((id) => PRESET_COMMANDS[id] === command);
+  return presetId === undefined ? undefined : PRESET_LOGOS.find((p) => p.id === presetId)?.name;
+}
 const PRESET_LOGOS: ReadonlyArray<{ readonly id: string; readonly name: string; readonly svg: string }> = [
   { id: 'codex', name: 'Codex', svg: codexLogo },
   { id: 'claude-code', name: 'Claude Code', svg: claudeCodeLogo },
@@ -76,20 +91,14 @@ const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 /** 读面缺省块（旧 daemon 无 externalAgents 键 = 合法空态,防 undefined 散射） */
 const EMPTY_VIEW: ExternalAgentsView = { entries: [], presets: [], warnings: [] };
 
-/** nextId：preset id 已存在则 -2 递进取首个空位（codex → codex-2 → codex-3…;spec §3.3 多实例） */
+/** nextId：base 空位直用;撞名 → `base-<4位随机串>`（ids.ts randomUuid 截取,R2 单点不散写;
+ *  2026-12-19 用户裁定「标识跟上随机字符串 codex-{}」——多实例 id 语义化前缀+随机尾） */
 function nextId(base: string, entries: ExternalAgentEntryView[]): string {
   const ids = new Set(entries.map((e) => e.id));
   if (!ids.has(base)) return base;
-  for (let n = 2; ; n++) {
-    const candidate = `${base}-${n}`;
-    if (!ids.has(candidate)) return candidate;
-  }
-}
-
-/** 预置 id → 服务端预置行（按 command 对位——七家 command 两两不同;缺席=旧 daemon/表外,预填跳过） */
-function presetRowOf(id: string, presets: ExternalAgentPresetView[]): ExternalAgentPresetView | undefined {
-  const command = PRESET_COMMANDS[id];
-  return command === undefined ? undefined : presets.find((p) => p.command === command);
+  let candidate = `${base}-${randomUuid().slice(0, 4)}`;
+  while (ids.has(candidate)) candidate = `${base}-${randomUuid().slice(0, 4)}`;
+  return candidate;
 }
 
 /** 预置 id → 特征 command（服务端 EXTERNAL_AGENT_PRESETS 的对位键;仅用于把 presets 数组行
@@ -126,7 +135,26 @@ interface ExtFormState {
   dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
 }
 
-/** 探测结果缓存条目（pane 会话态——状态点与失败行渲染源） */
+/** 探测状态持久化注册表（localStorage 跨刷新——2026-12-19 用户裁定「状态持久化显示」）:
+ *  id → {status, version?, detail?};形状裁决非法弃条;容量 128 截老 */
+export const PROBE_STORE = createPersistedRegistry<ExternalAgentProbeView>(
+  'sunshinex-external-agents-probe',
+  128,
+  (raw) => {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+    const r = raw as Record<string, unknown>;
+    if (typeof r['status'] !== 'string') return undefined;
+    return {
+      status: r['status'] as ExternalAgentProbeView['status'],
+      ...(typeof r['version'] === 'string' ? { version: r['version'] } : {}),
+      ...(typeof r['detail'] === 'string' ? { detail: r['detail'] } : {}),
+    };
+  },
+);
+
+/** 测试结果 toast 语义档（项目规范:ok=绿/auth_required=黄/其余=红——ProvidersPane 同族） */
+type ToastMsg = { tone: 'ok' | 'warn' | 'err'; text: string };
+/** 探测状态视图缓存（id→probe 结果——渲染源;真身=PROBE_STORE 持久化注册表） */
 type ProbeState = Record<string, ExternalAgentProbeView | undefined>;
 
 interface ExternalAgentsPaneProps {
@@ -142,10 +170,12 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<ExtFormState | null>(null);
   const [formError, setFormError] = useState('');
-  /** 探测结果缓存（pane 会话态 map id→status——重拉/重渲染不重探测） */
-  const [probeState, setProbeState] = useState<ProbeState>({});
+  /** 探测状态（持久化注册表回灌——跨页面切换/刷新保持显示） */
+  const [probeState, setProbeState] = useState<ProbeState>(() => Object.fromEntries(PROBE_STORE.registry));
   /** 探测在途 map（Test 钮 per-id spinner;布尔表——多钮可并发探测,互不占位） */
   const [probing, setProbing] = useState<Record<string, boolean>>({});
+  /** 测试结果 toast（项目规范三档;结果信息走 toast,卡内只留持久化状态点） */
+  const { toast, showToast } = useAutoToast<ToastMsg>();
 
   /** 骨架单点（useResourcePane,AgentsPane 同款）:读面三态/refreshTick 重拉/runOp 写回收口。
    *  页面即全局:root=''（fetchRoot 恒 undefined）,写面无回执行（2026-12-19 用户裁定） */
@@ -167,7 +197,9 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   const openForm = (e: ExternalAgentEntryView | null): void => {
     setFormError('');
     if (e === null) {
-      setForm({ editing: false, originalId: '', preset: '', id: '', name: '', description: '', command: '', argsText: '', envRows: [], approval: 'ask', dialect: 'text' });
+      // Custom 创建:类型恒「自定义」（2026-12-19 用户裁定,不支持弹窗切预置——预置实例走快速添加行）,
+      // id 随机串预填（custom-<4 位>,可改）
+      setForm({ editing: false, originalId: '', preset: '', id: `custom-${randomUuid().slice(0, 4)}`, name: '', description: '', command: '', argsText: '', envRows: [], approval: 'ask', dialect: 'text' });
       return;
     }
     setForm({
@@ -182,21 +214,6 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
       envRows: Object.entries(e.env ?? {}).map(([key, value]) => ({ key, value })),
       approval: e.approval ?? 'ask',
       dialect: e.dialect,
-    });
-  };
-
-  /** preset 下拉选点:预填 command/args 随 preset 带出（dialect 经 entry.preset 键由装载面展开,
-   *  GUI 不复刻缺省表）;id 空位时默认 nextId(presetId)（可改——同 preset 多实例） */
-  const pickPreset = (presetId: string): void => {
-    setForm((f) => {
-      if (f === null) return f;
-      const row = presetRowOf(presetId, data?.presets ?? []);
-      return {
-        ...f,
-        preset: presetId,
-        ...(row !== undefined ? { command: row.command, argsText: row.args.join('\n') } : {}),
-        ...(f.id === '' ? { id: nextId(presetId, data?.entries ?? []) } : {}),
-      };
     });
   };
 
@@ -246,8 +263,8 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
       });
   };
 
-  /** 探测:POST probe → 结果落会话态缓存（ok=状态点,失败=详情行换 loginHint）;HTTP 面失败
-   *  （404 未知 id 等）走 actionError 行内。per-id 在途位:同 id 在途不重发,他钮不受占位 */
+  /** 探测:POST probe → 结果进项目规范 toast（绿/黄/红）+ 状态持久化注册表（点色随状态跨刷新）;
+   *  HTTP 面失败（404 未知 id 等）走 actionError 行内。per-id 在途位:同 id 在途不重发,他钮不受占位 */
   const probe = (e: ExternalAgentEntryView): void => {
     if (probing[e.id] === true) return;
     setProbing((m) => ({ ...m, [e.id]: true }));
@@ -255,7 +272,17 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
       .probeExternalAgent(e.id)
       .then((r) => {
         setProbing((m) => ({ ...m, [e.id]: false }));
+        PROBE_STORE.registry.set(e.id, r);
+        PROBE_STORE.persist();
         setProbeState((m) => ({ ...m, [e.id]: r }));
+        const ver = r.version !== undefined ? ` · ${r.version}` : '';
+        if (r.status === 'ok') {
+          showToast({ tone: 'ok', text: t(`${e.name} connected${ver}`, `${e.name} 可用${ver}`) });
+        } else if (r.status === 'auth_required') {
+          showToast({ tone: 'warn', text: t(`${e.name} needs sign-in${r.detail !== undefined ? `: ${r.detail}` : ''}`, `${e.name} 需要登录${r.detail !== undefined ? `: ${r.detail}` : ''}`) });
+        } else {
+          showToast({ tone: 'err', text: t(`${e.name} unavailable (${r.status})${r.detail !== undefined ? `: ${r.detail}` : ''}`, `${e.name} 不可用（${r.status}）${r.detail !== undefined ? `: ${r.detail}` : ''}`) });
+        }
       })
       .catch((err: unknown) => {
         setProbing((m) => ({ ...m, [e.id]: false }));
@@ -269,14 +296,14 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   const entries = data?.entries ?? [];
   const visible = entries.filter((e) => match(`${e.id} ${e.name} ${e.description ?? ''}`));
 
-  /** 卡详情行（第二行内联,零折叠钮）：probe 失败态整行换 loginHint 错误条;否则=description 一句
-   *  +probe 状态点+核心命令 mono（单行省略,hover title 全文） */
+  /** 卡详情行（第二行内联,零折叠钮）：description 一句 + 持久化状态点（项目点规范 sx-mcp-dot:
+   *  绿 ok/黄 warn/红 err,未探测=灰）+核心命令 mono（单行省略,hover title 全文）。结果文案走
+   *  toast 不落卡内（2026-12-19 用户裁定） */
   const detailOf = (e: ExternalAgentEntryView): JSX.Element => {
     const st = probeState[e.id];
-    if (st !== undefined && st.status !== 'ok') {
-      return <span className="sx-error-banner">{e.loginHint ?? st.detail ?? st.status}</span>;
-    }
     const cmd = `${e.command} ${e.args.join(' ')}`;
+    const dotCls = st === undefined ? 'sx-mcp-dot' : st.status === 'ok' ? 'sx-mcp-dot ok' : st.status === 'auth_required' ? 'sx-mcp-dot warn' : 'sx-mcp-dot err';
+    const dotTip = st === undefined ? t('Not probed', '未探测') : st.status === 'ok' ? (st.version ?? 'ok') : (e.loginHint ?? st.detail ?? st.status);
     return (
       <>
         {e.description !== undefined && (
@@ -284,11 +311,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
             {e.description}
           </span>
         )}
-        {st !== undefined && st.status === 'ok' ? (
-          <span className="sx-ext-dot ok" data-tip={st.version ?? st.status} aria-hidden="true" />
-        ) : (
-          <span className="sx-ext-dot" data-tip={t('Not probed', '未探测')} aria-hidden="true" />
-        )}
+        <span className={dotCls} data-tip={dotTip} aria-hidden="true" />
         <code className="sx-ext-cmd" title={cmd}>
           {cmd}
         </code>
@@ -390,12 +413,18 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
           onClose={() => setForm(null)}
           onSubmit={submitForm}
         >
-          <ModalField label={t('Preset', '预置')}>
+          <ModalField label={t('Type', '类型')}>
+            {/* 类型锁定（2026-12-19 用户裁定:编辑不可更改;custom 创建恒「自定义」不支持切预置——
+             *  预置实例走快速添加行,id 随机串后缀）。disabled Select 单值回显 */}
             <Select
-              ariaLabel={t('Preset', '预置')}
+              ariaLabel={t('Type', '类型')}
               value={form.preset}
-              options={[{ v: '', l: t('Custom', '自定义') }, ...PRESET_LOGOS.map((p) => ({ v: p.id, l: p.name }))]}
-              onChange={pickPreset}
+              disabled
+              options={[{
+                v: form.preset,
+                l: form.preset === '' ? t('Custom', '自定义') : (PRESET_LOGOS.find((p) => p.id === form.preset)?.name ?? form.preset),
+              }]}
+              onChange={() => {}}
             />
           </ModalField>
           <ModalField label={t('Id', '标识')}>
@@ -467,6 +496,11 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
           )}
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>
+      )}
+      {toast !== null && (
+        <div className={`sx-toast ${toast.tone === 'ok' ? 'sx-toast-ok' : toast.tone === 'warn' ? 'sx-toast-warn' : 'sx-toast-err'}`} role="status">
+          {toast.text}
+        </div>
       )}
     </section>
   );

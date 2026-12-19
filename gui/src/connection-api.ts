@@ -554,6 +554,10 @@ export interface Connection {
    *  input 原文即请求体（global 省 root 不留空串伪参）；400=纯请求形状、
    *  409=写面（hint 引流 raw 编辑面），以 HTTP 失败抛错；成功 200 {ok:true} */
   putAgentOp(input: AgentsOpInput): Promise<void>;
+  /** 外置智能体启用清单（AgentsPane 执行器下拉选项源——id+名+描述+command,仅 enabled） */
+  externalAgentsList(): Promise<Array<{ id: string; name: string; description?: string; command: string }>>;
+  /** 模型选项清单（AgentsPane 预设行/编辑器模型下拉源——providers choices model 名去重） */
+  agentModelChoices(): Promise<string[]>;
   /** GET /settings/agents/body?scope=&id=&root=（G8d T3，AgentsPane 编辑全文装载）：agent.md
    *  frontmatter 后正文全文（bodyPreview 200 帽不适用）；root 缺省省查询参（scope=global 忽略
    *  root）；404（缺文件）/400（坏 id·scope=project 缺 root·畸形 frontmatter）以 HTTP 失败抛错 */

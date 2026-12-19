@@ -1,3 +1,4 @@
+
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AgentsPane } from '../AgentsPane';
@@ -7,7 +8,7 @@ import type { Connection, AgentEntryView, BuiltinRole } from '../../connection';
 /**
  * Task 23 AgentsPane 重构桩测(卡片化+enabled 开关+编辑弹窗+SearchBar):
  * conn 全桩(agentsView/putAgentOp/agentBody 三面,不出网),用例沿 task brief——
- * ①卡片渲染(id/name/badge/chips/shadowed 标/正文折叠/builtins 只读卡/warnings;行无 enabled
+ * ①卡片渲染(id/name/badge/chips/shadowed 标/正文折叠/builtins 预设卡+模型下拉/开关/warnings;自定义行无 enabled
  *   字段=daemon 未富化 → 开关不渲染的 gating 契约);②启停开关 op 形状(enable/disable,
  *   project 带 root/global 省参);③编辑提交形状(EditorModal 居中模态:upsert scope=卡 source;id 编辑态锁定;
  *   截断守卫兜底仍在);④SearchBar 搜索过滤(200ms 防抖);⑤refreshTick 变化触发重拉;
@@ -67,6 +68,12 @@ const connOf = (
           ? Promise.resolve({ body: opts.fullBody })
           : Promise.reject(new Error(`/settings/agents/body -> 404`));
       },
+      externalAgentsList() {
+        return Promise.resolve([]);
+      },
+      agentModelChoices() {
+        return Promise.resolve([]);
+      },
     },
     agentsViewCalls,
     opCalls,
@@ -75,7 +82,7 @@ const connOf = (
 };
 
 describe('AgentsPane(卡片化+启停)', () => {
-  it('卡片渲染:id 标题/名字副题/来源徽标/属性 chips/shadowed 标/正文折叠/builtins 只读卡/warnings;行无 enabled 字段 → 开关不渲染(gating 契约)', async () => {
+  it('卡片渲染:id 标题/名字副题/来源徽标/属性 chips/shadowed 标/正文折叠/builtins 预设卡+模型下拉/开关/warnings;自定义行无 enabled 字段 → 开关不渲染(gating 契约)', async () => {
     const { conn, agentsViewCalls } = connOf(
       [row(), row({ id: 'shared', name: 'Shared G', description: undefined, memory: undefined, isolation: undefined, executor: undefined, source: 'global', shadowed: true, bodyPreview: '全局版。' })],
       {
@@ -93,13 +100,23 @@ describe('AgentsPane(卡片化+启停)', () => {
     expect(screen.getByText('isolation:worktree')).toBeDefined();
     expect(screen.getByText('executor:internal-team')).toBeDefined();
     expect(screen.getByText('Shadowed by project')).toBeDefined(); // shadowed 标注沿现数据
-    expect(screen.getByText('Builder')).toBeDefined(); // builtins 只读卡(role/name/framing)
+    expect(screen.getByText('Builder')).toBeDefined(); // 预设智能体卡(role/name/framing)
     expect(screen.getByText('builder')).toBeDefined();
+    // 预设行右侧:模型下拉（跟随主对话）+启停开关（2026-12-19 用户裁定）——自定义卡行不带 enabled
+    // 字段仍零开关(gating 契约只对自定义卡;预设行走全局覆写,恒渲染)
+    expect(screen.getByLabelText('Model Builder')).toBeDefined();
+    expect(screen.getByRole('switch', { name: 'Enable Builder' })).not.toBeNull();
+    expect(screen.getByText('Preset agents')).toBeDefined();
+    expect(screen.getByText('Custom agents')).toBeDefined();
+    const devLi = container.querySelectorAll('ul.sx-rc-list > li')[0]!;
+    expect(devLi.querySelector('button[role="switch"]')).toBeNull();
     expect(screen.getByText(/frontmatter parse failed/)).toBeDefined(); // warnings 告警条
     expect(screen.getByText('You are a developer.')).toBeDefined(); // 正文折叠(details 默认展开渲染于 DOM)
     expect(agentsViewCalls).toEqual(['/w/proj']); // 读面带参(project 作用域两级清单)
-    // gating 契约:行不带 enabled 字段(现 daemon 未富化)→ 开关不渲染(诚实休眠,富化后自动点亮)
-    expect(container.querySelector('button[role="switch"]')).toBeNull();
+    // gating 契约(自定义卡):行不带 enabled 字段 → 卡内零开关(诚实休眠,富化后自动点亮);
+    // 预设行恒带模型下拉+启停开关(全局覆写,2026-12-19 用户裁定)
+    expect(container.querySelector('ul.sx-rc-list > li button[role="switch"]')).toBeNull();
+    expect(container.querySelector('.sx-agent-builtins button[role="switch"]')).not.toBeNull();
   });
 
   it('启停开关 op 形状:enabled:true 卡切停 → {op:disable, scope:project, root, id};重拉后再切 → {op:enable,…}', async () => {
@@ -197,14 +214,17 @@ describe('AgentsPane(卡片化+启停)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'agent isolation' })); // 共享 Select trigger(aria-label)
     expect(document.querySelector('.sx-editor-modal-backdrop .sx-dd-pop')).not.toBeNull(); // 弹层在弹窗内渲染(z 修正回归保护)
     fireEvent.click(screen.getByRole('option', { name: 'worktree' }));
+    // 执行器语义(2026-12-19 重定义):默认（内置智能体）=唯一新档项(extList 空=零外置项);
+    // 旧值 internal-team/external-cli 不再产生(仅既有盘面值兜底展示)——选默认 → executor/model 键不落
     fireEvent.click(screen.getByRole('button', { name: 'agent executor' }));
-    fireEvent.click(screen.getByRole('option', { name: 'external-cli' }));
+    fireEvent.click(screen.getByRole('option', { name: /Default \(built-in agent\)/ }));
     fireEvent.click(screen.getByRole('button', { name: 'agent isolation' })); // 重开:回退未设置(2cd5913 起未设置项显「Default/默认」)
     fireEvent.click(screen.getByRole('option', { name: 'Default' }));
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() =>
       expect(opCalls).toEqual([
-        { op: 'upsert', scope: 'project', root: '/w/proj', id: 'writer', frontmatter: { name: 'Writer', executor: 'external-cli' }, body: '' },
+        // 重开 isolation 选 Default（键不落语义保留）——frontmatter 仅 name;executor/model 缺省键不落
+        { op: 'upsert', scope: 'project', root: '/w/proj', id: 'writer', frontmatter: { name: 'Writer' }, body: '' },
       ]),
     );
   });

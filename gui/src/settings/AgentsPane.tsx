@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
@@ -8,6 +8,7 @@ import { ModalField } from '../components/modal-shell';
 import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { swrGet } from '../swr-cache';
+import { externalLogoOf } from './ExternalAgentsPane';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
@@ -35,6 +36,10 @@ export interface AgentsPaneConn {
   putAgentOp(input: AgentsOpInput): Promise<void>;
   /** G8d-T3 正文全文（agent.md frontmatter 后正文；编辑播种升级面） */
   agentBody(scope: 'project' | 'global', id: string, root?: string): Promise<{ body: string }>;
+  /** 外置智能体启用清单（执行器下拉选项源——id+名，2026-12-19 用户裁定「执行器=外置实例」） */
+  externalAgentsList(): Promise<Array<{ id: string; name: string; description?: string; command: string }>>;
+  /** 模型选项清单（预设智能体/编辑器模型下拉源——providers choices 名集） */
+  agentModelChoices(): Promise<string[]>;
 }
 
 /** id 安全面（daemon AGENT_ID_RE 同款：id 拼目录路径——路径分隔/点开头一律拒） */
@@ -53,6 +58,8 @@ interface AgentFormState {
   memory: boolean;
   isolation: string;
   executor: string;
+  /** 角色专属模型覆写（''=跟随主对话；仅执行器=默认时生效，spec §4.6 模型下拉） */
+  model: string;
   body: string;
   /** 编辑播种的正文原文——save 守卫判「用户是否已改写」的基线 */
   readonly seededBody: string;
@@ -89,6 +96,26 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   const [form, setForm] = useState<AgentFormState | null>(null);
   const [formError, setFormError] = useState('');
+  /** 外置智能体清单（执行器下拉选项源）与模型选项清单（模型下拉源）——挂载即拉,零轮询 */
+  const [extList, setExtList] = useState<Array<{ id: string; name: string; description?: string; command: string }>>([]);
+  const [models, setModels] = useState<string[]>([]);
+  useEffect(() => {
+    conn.externalAgentsList().then(setExtList, () => {});
+    conn.agentModelChoices().then(setModels, () => {});
+  }, [conn]);
+
+  /** 预设行写面（全局覆写 upsert 单点——目录注册制遮蔽内建,spec §4.6）：patch.model/enabled
+   *  显式携现值防整写丢键（upsert 缺行=键不落,enabled:false 行会被丢） */
+  const writeBuiltinOverride = (b: BuiltinRole, patch: { model?: string; enabled: boolean }): void => {
+    const frontmatter: AgentFrontmatterInput = { name: b.name, enabled: patch.enabled };
+    if (patch.model !== undefined && patch.model !== '') frontmatter.model = patch.model;
+    runOp({ op: 'upsert', scope: 'global', id: b.role, frontmatter, body: b.framing });
+  };
+
+  /** 预设行现值源（全局覆写行——model/enabled 的当前值;无覆写=跟随/启用） */
+  const overrideOf = (role: string): AgentEntryView | undefined =>
+    (data?.view.entries ?? []).find((e) => e.id === role && e.source === 'global' && e.shadowed !== true);
+
   /** 骨架单点（useResourcePane,D91）:作用域裁定/读面三态/refreshTick 重拉/runOp 写回收口 */
   const { myScope, load, loadError, actionError, saving, setSaving, runOp } = useResourcePane<{ builtins: BuiltinRole[]; view: AgentsView }, AgentsOpInput>({
     root,
@@ -140,7 +167,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
   const openDrawer = (e: AgentEntryView | null): void => {
     setFormError('');
     if (e === null) {
-      setForm({ editing: false, id: '', name: '', description: '', memory: false, isolation: '', executor: '', body: '', seededBody: '', bodyFull: false });
+      setForm({ editing: false, id: '', name: '', description: '', memory: false, isolation: '', executor: '', model: '', body: '', seededBody: '', bodyFull: false });
       setDrawer({ mode: 'add', source: myScope, id: '' });
       return;
     }
@@ -152,6 +179,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
       memory: e.memory === true,
       isolation: e.isolation ?? '',
       executor: e.executor ?? '',
+      model: e.model ?? '',
       body: e.bodyPreview,
       seededBody: e.bodyPreview,
       bodyFull: false,
@@ -188,6 +216,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
     if (form.memory) frontmatter.memory = true;
     if (form.isolation.trim() !== '') frontmatter.isolation = form.isolation.trim();
     if (form.executor.trim() !== '') frontmatter.executor = form.executor.trim();
+    if (form.executor.trim() === '' && form.model.trim() !== '') frontmatter.model = form.model.trim();
     setSaving(true);
     setFormError('');
     const scopeArg = drawer.source;
@@ -218,7 +247,9 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
     <>
       {e.memory === true && <span className="sx-chip">memory</span>}
       {e.isolation !== undefined && <span className="sx-chip">{`isolation:${e.isolation}`}</span>}
-      {e.executor !== undefined && <span className="sx-chip">{`executor:${e.executor}`}</span>}
+      {e.externalAgent !== undefined && <span className="sx-chip">{`${t('External', '外置')}:${e.externalAgent}`}</span>}
+      {e.executor !== undefined && e.externalAgent === undefined && <span className="sx-chip">{`executor:${e.executor}`}</span>}
+      {e.model !== undefined && <span className="sx-chip">{`model:${e.model}`}</span>}
       {e.shadowed && <span className="sx-shadow-tag">{t('Shadowed by project', '被项目遮蔽')}</span>}
     </>
   );
@@ -234,22 +265,39 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
       {data !== null && (
         <>
           <h3 className="sx-settings-sec">
-            {t('Built-in roles (read-only)', '内建角色(只读)')}
+            {t('Preset agents', '预设智能体')}
           </h3>
-          {builtins.length === 0 && <EmptyState text={t('No built-in roles match.', '无匹配的内建角色。')} />}
+          {builtins.length === 0 && <EmptyState text={t('No preset agents match.', '无匹配的预设智能体。')} />}
           <ul className="sx-agent-builtins">
-            {builtins.map((b) => (
-              <li key={b.role} className="sx-agent-builtin">
-                <div className="sx-agent-head">
-                  <span className="sx-agent-id">{b.role}</span>
-                  <span className="sx-agent-name">{b.name}</span>
-                </div>
-                <p className="sx-agent-desc">{b.framing}</p>
-              </li>
-            ))}
+            {builtins.map((b) => {
+              const ov = overrideOf(b.role);
+              const curModel = ov?.model ?? '';
+              const curEnabled = ov?.enabled ?? true;
+              return (
+                <li key={b.role} className="sx-agent-builtin">
+                  <div className="sx-agent-head">
+                    <span className="sx-agent-id">{b.role}</span>
+                    <span className="sx-agent-name">{b.name}</span>
+                  </div>
+                  <p className="sx-agent-desc">{b.framing}</p>
+                  {/* 右侧:模型下拉（缺省=跟随主对话）+启停开关——全局覆写 upsert（2026-12-19 用户裁定） */}
+                  <div className="sx-agent-builtin-acts">
+                    <Select
+                      ariaLabel={`${t('Model', '模型')} ${b.name}`}
+                      value={curModel}
+                      disabled={saving}
+                      className="sx-dd-fixed"
+                      options={[{ v: '', l: t('Follow main dialog', '跟随主对话') }, ...models.map((m) => ({ v: m, l: m }))]}
+                      onChange={(v) => writeBuiltinOverride(b, { model: v, enabled: curEnabled })}
+                    />
+                    <Switch on={curEnabled} onToggle={() => writeBuiltinOverride(b, { model: curModel, enabled: !curEnabled })} ariaLabel={`${t('Enable', '启用')} ${b.name}`} />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
           <h3 className="sx-settings-sec">
-            {t('Registered (agents directory)', '已注册(agents 目录)')}
+            {t('Custom agents', '自定义智能体')}
           </h3>
           {(data.view.entries.length === 0 || visible.length === 0) && (
             <EmptyState text={data.view.entries.length === 0 ? t('No custom agents.', '无自定义智能体。') : t('No matches.', '无匹配结果。')} />
@@ -339,17 +387,36 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
             />
           </ModalField>
           <ModalField label={t('Executor', '执行器')}>
+            {/* 2026-12-19 用户裁定语义重定义:默认（内置智能体）+ 外置实例（{logo}{名称}{描述}）——
+             *  external:<id> 派发路由外置 runner（指令 roleLine 作前置简报）;旧值 internal-team/
+             *  external-cli 仅当既有盘面值在场时兜底展示（解析兼容,新档不再产生） */}
             <Select
               ariaLabel="agent executor"
               value={form.executor}
               options={[
-                { v: '', l: t('Default', '默认') },
-                { v: 'internal-team', l: 'internal-team' },
-                { v: 'external-cli', l: 'external-cli' },
+                { v: '', l: t('Default (built-in agent)', '默认（内置智能体）'), desc: t('Runs in this harness with the model below', '在本 harness 内以下方模型运行') },
+                ...extList.map((x) => ({
+                  v: `external:${x.id}`,
+                  l: x.name,
+                  desc: x.description ?? x.id,
+                  leading: <span className="sx-ext-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: externalLogoOf(x.command) ?? '' }} />,
+                })),
+                ...(form.executor === 'internal-team' || form.executor === 'external-cli' ? [{ v: form.executor, l: form.executor }] : []),
               ]}
               onChange={(v) => setForm({ ...form, executor: v })}
             />
           </ModalField>
+          {form.executor === '' && (
+            <ModalField label={t('Model', '模型')}>
+              {/* 角色专属模型覆写（缺省=跟随主对话;外置执行器的模型归外置 agent 自身管,不在此列） */}
+              <Select
+                ariaLabel={t('Model', '模型')}
+                value={form.model}
+                options={[{ v: '', l: t('Follow main dialog', '跟随主对话') }, ...models.map((m) => ({ v: m, l: m }))]}
+                onChange={(v) => setForm({ ...form, model: v })}
+              />
+            </ModalField>
+          )}
           <ModalField label={t('Instructions', '指令正文')}>
             <textarea aria-label="agent body" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} rows={6} spellCheck={false} />
           </ModalField>

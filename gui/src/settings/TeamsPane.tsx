@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import type { AgentsView, BuiltinRole, TeamEntryView, TeamFrontmatterInput, TeamsOpInput, TeamsView } from '../connection';
-import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard, Switch } from './components';
+import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard } from './components';
 import { ModalField } from '../components/modal-shell';
 import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
@@ -463,11 +463,8 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
               onChange={(v) => setForm({ ...form, lead: v })}
             />
           </ModalField>
-          {/* 开关左置(仅本弹窗):sx-switch-row-lead 归零卡片头右推 margin */}
-          <div className="sx-switch-row sx-switch-row-lead">
-            <Switch on={form.enabled} onToggle={() => setForm({ ...form, enabled: !form.enabled })} ariaLabel="team enabled" />
-            <span className="sx-switch-row-label">{t('Enabled', '启用')}</span>
-          </div>
+          {/* 启用开关已移卡行（2026-12-19 用户裁定）——弹窗不再出该字段;保存播种 form.enabled
+           *  （edit=卡现值,add=true）防整写重置 */}
           <ModalField label={t('Charter', '章程')}>
             <textarea aria-label="team body" className="sx-team-body-editor" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} spellCheck={false} />
           </ModalField>

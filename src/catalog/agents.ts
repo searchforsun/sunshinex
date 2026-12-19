@@ -40,7 +40,12 @@ export interface AgentEntry {
     version: string;
     memory: boolean;
     isolation?: 'worktree';
-    executor?: 'internal-team' | 'external-cli';
+    /** 执行器声明（2026-12-19 语义重定义）：internal-team/external-cli 旧形 + `external:<id>`（路由外置智能体） */
+    executor?: string;
+    /** `executor: external:<id>` 的 id 提取（视图面直出，GUI 执行器下拉回显消费） */
+    externalAgent?: string;
+    /** 角色专属模型覆写（spec §4.6 模型下拉） */
+    model?: string;
     enabled: boolean;
   };
   /** frontmatter 之后正文前 200 字符（沿 loadAgentsView 口径，防长正文击穿设置面板） */
@@ -81,6 +86,8 @@ export function listAgents(root: string | null, globalDir?: string): Listing<Age
             memory: meta.memory,
             ...(meta.isolation !== undefined ? { isolation: meta.isolation } : {}),
             ...(meta.executor !== undefined ? { executor: meta.executor } : {}),
+            ...(meta.executor !== undefined && meta.executor.startsWith('external:') ? { externalAgent: meta.executor.slice('external:'.length) } : {}),
+            ...(meta.model !== undefined ? { model: meta.model } : {}),
             enabled: meta.enabled,
           },
           bodyPreview: meta.body.slice(0, 200),
@@ -113,7 +120,10 @@ export interface AgentUpsertSpec {
   description?: string;
   memory?: boolean;
   isolation?: 'worktree';
-  executor?: 'internal-team' | 'external-cli';
+  /** internal-team/external-cli 旧形 + `external:<id>` 新形（外置智能体路由，2026-12-19 用户裁定） */
+  executor?: string;
+  /** 角色专属模型覆写（model id；缺省=跟随主对话） */
+  model?: string;
   body?: string;
   enabled?: boolean;
 }
@@ -127,6 +137,8 @@ export interface AgentFrontmatterInput {
   memory?: boolean;
   isolation?: string;
   executor?: string;
+  /** 角色专属模型覆写（model id 单行；缺省=跟随主对话） */
+  model?: string;
   /** Task 6 写面新增：仅 false 落行（缺省/true 由解析面「缺省 true」承载）。serve 输入面
    *  parseAgentFrontmatterInput 不产该键 → 既有调用（G8c T5 serve upsert）输出字节级零变 */
   enabled?: boolean;
@@ -142,6 +154,7 @@ export function renderAgentMd(fm: AgentFrontmatterInput, body: string): string {
   if (fm.memory === true) lines.push('memory: true');
   if (fm.isolation !== undefined) lines.push(`isolation: ${fm.isolation}`);
   if (fm.executor !== undefined) lines.push(`executor: ${fm.executor}`);
+  if (fm.model !== undefined) lines.push(`model: ${fm.model}`);
   if (fm.enabled === false) lines.push('enabled: false');
   return `---\n${lines.join('\n')}\n---\n${body}`;
 }
@@ -167,7 +180,7 @@ export function upsertAgent(root: string | null, scope: Scope, id: string, spec:
     throw new CatalogWriteError('INVALID', 'agent name required (non-empty single-line string)');
   }
   const name = spec.name.trim();
-  for (const [label, v] of [['description', spec.description], ['isolation', spec.isolation], ['executor', spec.executor]] as const) {
+  for (const [label, v] of [['description', spec.description], ['isolation', spec.isolation], ['executor', spec.executor], ['model', spec.model]] as const) {
     if (v !== undefined && /\r|\n/.test(v)) {
       throw new CatalogWriteError('INVALID', `agent ${label} must be single-line (multi-line content belongs in body)`);
     }
@@ -175,8 +188,8 @@ export function upsertAgent(root: string | null, scope: Scope, id: string, spec:
   if (spec.isolation !== undefined && spec.isolation !== 'worktree') {
     throw new CatalogWriteError('INVALID', `agent isolation must be "worktree", got ${JSON.stringify(spec.isolation)}`);
   }
-  if (spec.executor !== undefined && spec.executor !== 'internal-team' && spec.executor !== 'external-cli') {
-    throw new CatalogWriteError('INVALID', `agent executor must be "internal-team" | "external-cli", got ${JSON.stringify(spec.executor)}`);
+  if (spec.executor !== undefined && spec.executor !== 'internal-team' && spec.executor !== 'external-cli' && !/^external:.+/.test(spec.executor)) {
+    throw new CatalogWriteError('INVALID', `agent executor must be "internal-team" | "external-cli" | "external:<agent-id>", got ${JSON.stringify(spec.executor)}`);
   }
   const md = renderAgentMd(
     {
@@ -185,6 +198,7 @@ export function upsertAgent(root: string | null, scope: Scope, id: string, spec:
       ...(spec.memory === true ? { memory: true } : {}),
       ...(spec.isolation !== undefined ? { isolation: spec.isolation } : {}),
       ...(spec.executor !== undefined ? { executor: spec.executor } : {}),
+      ...(spec.model !== undefined ? { model: spec.model } : {}),
       ...(spec.enabled === false ? { enabled: false } : {}),
     },
     spec.body ?? '',
@@ -200,6 +214,7 @@ export function upsertAgent(root: string | null, scope: Scope, id: string, spec:
   if (meta.memory !== (spec.memory === true)) throw new CatalogWriteError('INVALID', `round-trip memory mismatch (<agents>/${id}/agent.md)`);
   if (meta.isolation !== spec.isolation) throw new CatalogWriteError('INVALID', `round-trip isolation mismatch (<agents>/${id}/agent.md)`);
   if (meta.executor !== spec.executor) throw new CatalogWriteError('INVALID', `round-trip executor mismatch (<agents>/${id}/agent.md)`);
+  if (meta.model !== spec.model) throw new CatalogWriteError('INVALID', `round-trip model mismatch (<agents>/${id}/agent.md)`);
   if (meta.enabled !== (spec.enabled !== false)) throw new CatalogWriteError('INVALID', `round-trip enabled mismatch (<agents>/${id}/agent.md)`);
   writeJsonAtomic(path.join(dir, 'agent.md'), md);
   // 任务14 写通知：agent.md 落盘 → ('agents', scope, root)（与 watcher agents 目录映射同构）
@@ -278,6 +293,10 @@ export interface AgentEntryView {
   readonly memory?: boolean;
   readonly isolation?: string;
   readonly executor?: string;
+  /** `executor: external:<id>` 的 id 提取（GUI 执行器下拉回显） */
+  readonly externalAgent?: string;
+  /** 角色专属模型覆写（GUI 模型下拉回显） */
+  readonly model?: string;
   readonly enabled: boolean;
   readonly source: 'project' | 'global';
   readonly shadowed: boolean;
@@ -301,6 +320,8 @@ export function loadAgentsView(projectRoot: string, globalDir: string): AgentsVi
     ...(e.meta.memory ? { memory: true } : {}),
     ...(e.meta.isolation !== undefined ? { isolation: e.meta.isolation } : {}),
     ...(e.meta.executor !== undefined ? { executor: e.meta.executor } : {}),
+    ...(e.meta.externalAgent !== undefined ? { externalAgent: e.meta.externalAgent } : {}),
+    ...(e.meta.model !== undefined ? { model: e.meta.model } : {}),
     enabled: e.meta.enabled,
     source: e.scope,
     shadowed,

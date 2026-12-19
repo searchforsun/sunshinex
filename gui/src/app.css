@@ -6462,3 +6462,9 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-ext-env-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 6px; width: 100%; }
 .sx-ext-env-row > * { min-width: 0; }
 .sx-ext-env-row .sx-setting-input { width: 100%; }
+/* Select 行首品牌标记+两行选项(名称/描述)——外置智能体执行器下拉 {图标}{名称}{描述} 形态(通用扩展,缺席行零变化) */
+.sx-dd-opt-leading { display: inline-flex; flex: none; color: inherit; align-items: center; }
+.sx-dd-opt-leading svg { width: 16px; height: 16px; display: block; }
+.sx-dd-trigger .sx-dd-opt-leading svg { width: 14px; height: 14px; }
+.sx-dd-opt-body { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.sx-dd-opt-desc { color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

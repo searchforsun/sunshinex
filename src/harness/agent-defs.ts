@@ -25,13 +25,18 @@ export function parseAgentFrontmatter(md: string, label = 'agent.md'): {
   memory: boolean;
   enabled: boolean;
   isolation?: 'worktree';
-  executor?: 'internal-team' | 'external-cli';
+  /** 执行器声明（2026-12-19 用户裁定语义重定义）：`internal-team`/`external-cli` 沿旧形保留（解析兼容），
+   *  新形 `external:<id>` = 该角色派发路由到外置智能体（id = externalAgents 条目 id，spec §4.3） */
+  executor?: string;
+  /** 角色专属模型覆写（2026-12-19 用户裁定「预设智能体选模型」）：model id，缺省=跟随主对话 */
+  model?: string;
 } {
   const m = FRONTMATTER_RE.exec(md);
   if (!m) throw new Error(`${label} missing frontmatter`);
   const out: Record<string, string> = { name: '', description: '', version: '0.1.0', ...parseFrontmatterKV(md) };
   if (!out.name) throw new Error(`${label} frontmatter missing name`);
-  const executor = out.executor === 'internal-team' || out.executor === 'external-cli' ? out.executor : undefined;
+  const executor = out.executor === 'internal-team' || out.executor === 'external-cli' || /^external:.+/.test(out.executor) ? out.executor : undefined;
+  const model = out.model?.trim();
   return {
     name: out.name,
     description: out.description,
@@ -41,6 +46,7 @@ export function parseAgentFrontmatter(md: string, label = 'agent.md'): {
     enabled: out.enabled !== 'false',
     ...(out.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
     ...(executor !== undefined ? { executor } : {}),
+    ...(model !== undefined && model !== '' ? { model } : {}),
   };
 }
 
@@ -54,8 +60,8 @@ export function agentsDir(scope: 'global' | 'project', root: string | null, glob
  *  层序 = 内建四角色（链底兜底）→ 全局目录 → 项目目录（就近遮蔽，后到 set 覆盖先到）；
  *  同名 agent.md 可覆盖内建角色或 `enabled: false` 停用（B-P1 批二 spec §5.5——内建保护行删，
  *  预设角色降为兜底而非不可触顶）。enabled:false 剔除。 */
-export function listAgentDefs(root: string, globalDir?: string): Array<{ id: string; name: string; description: string; framing: string }> {
-  const out = new Map<string, { id: string; name: string; description: string; framing: string }>();
+export function listAgentDefs(root: string, globalDir?: string): Array<{ id: string; name: string; description: string; framing: string; model?: string }> {
+  const out = new Map<string, { id: string; name: string; description: string; framing: string; model?: string }>();
   for (const role of Object.keys(ROLE_PRESETS) as AgentRole[]) {
     const p = ROLE_PRESETS[role];
     out.set(role, { id: role, name: p.label, description: p.framing, framing: p.framing });
@@ -70,7 +76,7 @@ export function listAgentDefs(root: string, globalDir?: string): Array<{ id: str
       try {
         const meta = parseAgentFrontmatter(fs.readFileSync(file, 'utf8'));
         if (!meta.enabled) continue;
-        out.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body });
+        out.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.model !== undefined ? { model: meta.model } : {}) });
       } catch {
         // 单条目坏档：跳过（快照装配面宽容语义）
       }

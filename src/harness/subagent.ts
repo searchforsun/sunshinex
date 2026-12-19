@@ -62,9 +62,15 @@ interface AgentDef {
   memory?: boolean;
   /** 隔离声明（规格 2026-09-23-subagent-worktree-isolation D2）：frontmatter `isolation: worktree`；缺省无 */
   isolation?: 'worktree';
-  /** 执行体路由声明（P2 spec §5）：frontmatter `executor: internal-team | external-cli`——internal-team =
-   *  spawn 该角色时建长驻 teammate 而非 fork；缺省（含内建预设）undefined = 普通 fork */
-  executor?: 'internal-team' | 'external-cli';
+  /** 执行体路由声明（2026-12-19 语义重定义）：`internal-team`/`external-cli` 旧形解析兼容（运行时未消费），
+   *  新形 `external:<id>` = 该角色派发路由到外置智能体（id = externalAgents 条目 id）；缺省（含内建预设）
+   *  undefined = 内置 fork */
+  executor?: string;
+  /** `executor: external:<id>` 的 id 提取单点（spawn 路由消费——指令 roleLine 作前置简报首行，§4.3） */
+  externalAgent?: string;
+  /** 角色专属模型覆写（model id，2026-12-19 用户裁定「预设智能体选模型」）：派发该角色时子 Reactor
+   *  用此模型（优先于 SUNSHINEX_SUBAGENT_MODEL 与父跟随）；缺省=既有链 */
+  model?: string;
 }
 
 /** 注册表：四角色内建注册 + agents/{id}/agent.md 装配期一次性加载（fail-fast，运行期零增删）。
@@ -105,7 +111,7 @@ export class AgentRegistry {
       const md = fs.readFileSync(file, 'utf8');
       const meta = parseAgentFrontmatter(md);
       if (!meta.enabled) continue; // enabled:false 装配期剔除（静默——用户停用是选择非错误）
-      this.defs.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.memory ? { memory: true } : {}), ...(meta.isolation ? { isolation: meta.isolation } : {}), ...(meta.executor ? { executor: meta.executor } : {}) });
+      this.defs.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.memory ? { memory: true } : {}), ...(meta.isolation ? { isolation: meta.isolation } : {}), ...(meta.executor ? { executor: meta.executor } : {}), ...(meta.executor !== undefined && meta.executor.startsWith('external:') ? { externalAgent: meta.executor.slice('external:'.length) } : {}), ...(meta.model !== undefined ? { model: meta.model } : {}) });
     }
   }
 
@@ -333,8 +339,9 @@ export class SubagentRunner {
 
   /** 子智能体运行面解析：模型（settings.subagentModel 覆写 > 父对话模型）与思考强度
    *  （settings.subagentReasoningEffort 覆写 > 父对话显式强度 > 父模型缺省档）——缺省跟随主对话 */
-  private resolveChildRuntime(parent?: { model?: ModelAdapter; effort?: ReasoningEffort }): { model: ModelAdapter; router?: ModelRouter; effort?: ReasoningEffort } {
-    const configuredModel = (process.env.SUNSHINEX_SUBAGENT_MODEL ?? '').trim();
+  private resolveChildRuntime(parent?: { model?: ModelAdapter; effort?: ReasoningEffort }, agentModel?: string): { model: ModelAdapter; router?: ModelRouter; effort?: ReasoningEffort } {
+    // 模型优先级（2026-12-19 用户裁定「预设智能体选模型」）：角色 agent.md model > SUNSHINEX_SUBAGENT_MODEL > 父跟随
+    const configuredModel = agentModel ?? (process.env.SUNSHINEX_SUBAGENT_MODEL ?? '').trim();
     const override = configuredModel !== '' ? this.deps.resolveSubagentModel?.(configuredModel) : undefined;
     const parentModel = parent?.model ?? this.deps.model;
     const router = override === undefined ? this.deps.router : undefined;
@@ -642,9 +649,18 @@ export class SubagentRunner {
     if (!budget) {
       return fail('INVALID_STATE', 'Subagent budget source not attached');
     }
-    const childRuntime = this.resolveChildRuntime(opts?.parent ?? this.parentContextSnapshot());
     // 入参归一单点（顶部一次，spec 解析与 external 分流共用——单一权威防双重归一漂移，机理见 normalizeSpawnInput 注）
     const normalized = normalizeSpawnInput(input);
+    // 目标角色定义（agent_id 在场时）：executor: external:<id> 路由 + 角色模型覆写的单一来源。
+    // 未知 agent_id 在此吞错（resolveSpawnSpec 随后给出权威 INVALID_ARG，文案口径不双份）
+    const targetDef = (() => {
+      try {
+        return normalized.agent_id !== undefined ? this.agents.resolve(normalized.agent_id) : undefined;
+      } catch {
+        return undefined;
+      }
+    })();
+    const childRuntime = this.resolveChildRuntime(opts?.parent ?? this.parentContextSnapshot(), targetDef?.model);
     let spec: { roleLine?: string; taskLine: string; label: string };
     try {
       spec = resolveSpawnSpec(this.agents, normalized, { taskLine: opts?.taskLine });
@@ -666,7 +682,8 @@ export class SubagentRunner {
     // cwd 取活动根；建树硬失败 → fail INCOMPLETE fail-bounded）；树收口走 settleSubagentTree 既有单点
     // （finally 收口，运行终态即收口）。本路径禁 appendChain（零主链写入不变量）——脏树保留说明拼 reply
     // 正文尾随工具观察回流；失败路径 note 丢失可接受（失败全文即观察）
-    if (normalized.external !== undefined) {
+    const externalId = normalized.external ?? targetDef?.externalAgent;
+    if (externalId !== undefined) {
       const ext = this.deps.externalRunner;
       if (ext === undefined) return fail('NOT_SUPPORTED', 'external agents are not wired in this assembly');
       const brief = spec.roleLine !== undefined ? `${spec.roleLine}\n\n${spec.taskLine}` : spec.taskLine;
@@ -686,7 +703,7 @@ export class SubagentRunner {
       const resumeKey = normalized.resume !== undefined && normalized.resume.trim() !== '' ? normalized.resume.trim() : undefined;
       try {
         runResult = await ext.run({
-          id: normalized.external,
+          id: externalId,
           label,
           prompt: brief,
           ...(resumeKey !== undefined ? { resume: resumeKey } : {}),

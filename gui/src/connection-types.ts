@@ -789,6 +789,10 @@ export interface AgentEntryView {
   memory?: boolean;
   isolation?: string;
   executor?: string;
+  /** `executor: external:<id>` 的 id 提取（GUI 执行器下拉回显） */
+  externalAgent?: string;
+  /** 角色专属模型覆写（GUI 模型下拉回显） */
+  model?: string;
   source: 'project' | 'global';
   shadowed: boolean;
   bodyPreview: string;
@@ -817,6 +821,10 @@ export interface AgentFrontmatterInput {
   memory?: boolean;
   isolation?: string;
   executor?: string;
+  /** 角色专属模型覆写（model id；缺省=跟随主对话，2026-12-19 用户裁定「预设智能体选模型」） */
+  model?: string;
+  /** 显式启停（upsert 整写面携带——缺行会丢既有 enabled:false，2026-12-19 预设行开关） */
+  enabled?: boolean;
 }
 
 /** PUT /settings/agents 请求体（T5 表单端点、Task 15 扩 op 四值 enable|disable——agents

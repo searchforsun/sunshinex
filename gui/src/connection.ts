@@ -1028,6 +1028,14 @@ export function createConnection(opts: ConnectionOpts): Connection {
       // op 族端点(agents 唯一写面,op 字段随身)——错误组装走 putOp(error/hint 透出)
       return putOp('/settings/agents', input);
     },
+    /** 外置智能体启用清单（执行器下拉选项源——id+名,仅 enabled） */
+    externalAgentsList(): Promise<Array<{ id: string; name: string; description?: string; command: string }>> {
+      return this.settings(undefined).then((v) => (v.externalAgents?.entries ?? []).filter((e) => e.enabled !== false).map((e) => ({ id: e.id, name: e.name, ...(e.description !== undefined ? { description: e.description } : {}), command: e.command })));
+    },
+    /** 模型选项清单（预设智能体/编辑器模型下拉源——providers choices 名集） */
+    agentModelChoices(): Promise<string[]> {
+      return this.settings(undefined).then((v) => [...new Set(v.providers.choices.map((c) => c.model))].filter((m) => m !== ''));
+    },
     putAgentOp(input: AgentsOpInput): Promise<void> {
       // input 原文即请求体（putAgent/putMcpOp 同款——scope=global 省参不留 root 空串伪参）。
       // 端点=既有 PUT /settings/agents（T15 在 handleAgentsPut 上扩 op 四值——

@@ -164,6 +164,7 @@ export function parseAgentFrontmatterInput(raw: unknown): AgentFrontmatterInput 
   const description = oneLine('frontmatter.description', f.description);
   const isolation = oneLine('frontmatter.isolation', f.isolation);
   const executor = oneLine('frontmatter.executor', f.executor);
+  const model = oneLine('frontmatter.model', f.model);
   if (f.memory !== undefined && typeof f.memory !== 'boolean') {
     throw new Error('frontmatter.memory must be a boolean');
   }
@@ -173,6 +174,8 @@ export function parseAgentFrontmatterInput(raw: unknown): AgentFrontmatterInput 
     ...(f.memory === true ? { memory: true } : {}),
     ...(isolation !== undefined ? { isolation } : {}),
     ...(executor !== undefined ? { executor } : {}),
+    ...(model !== undefined ? { model } : {}),
+    ...(f.enabled === false ? { enabled: false } : {}),
   };
 }
 
