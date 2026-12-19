@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { AgentRole, ModelTier, OutputStyle, ReasoningEffort, SessionEvent, SessionKind, SubagentSpawnInput } from '../types';
 import { parseEffort } from '../config/effort';
+import { EXTERNAL_AGENT_DEFAULT_DEADLINE_MS } from '../config/termination-config';
 import { Result, ok, fail } from '../result';
 import { Reactor, StepRecord } from './reactor';
 import { CodedToolError, RegisteredTool, ToolRegistry, jsonAbsent } from './tools';
@@ -33,6 +34,7 @@ import type { ModelAdapter, ModelRouter } from '../model/adapter';
 import type { AskUserSeam } from '../types';
 import type { ExternalAgentSpec } from '../config/external-agents';
 import type { ExternalAgentRunner } from './external-agents/runner';
+import { unknownExternalAgentMessage } from './external-agents/runner';
 
 export { ROLE_PRESETS, parseAgentFrontmatter, listAgentDefs };
 
@@ -81,6 +83,10 @@ interface AgentDef {
 export class AgentRegistry {
   private defs = new Map<string, AgentDef>();
   private builtins = new Map<string, { name: string; framing: string }>();
+  /** 内建角色显式停用 tombstone（D136）：同名 agent.md `enabled:false` = 删内建兜底——
+   *  「停用不遮蔽低层同 id」语义保留：tombstone 仅在 defs 无同 id 时生效（低层 enabled 条目
+   *  照常入 defs 遮蔽内建，停用层不拦） */
+  private disabledBuiltins = new Set<string>();
 
   registerBuiltins(): void {
     for (const role of Object.keys(ROLE_PRESETS) as AgentRole[]) {
@@ -113,37 +119,36 @@ export class AgentRegistry {
       if (!fs.existsSync(file)) continue;
       const md = fs.readFileSync(file, 'utf8');
       const meta = parseAgentFrontmatter(md);
-      if (!meta.enabled) continue; // enabled:false 装配期剔除（静默——用户停用是选择非错误）
+      if (!meta.enabled) {
+        // enabled:false 装配期剔除（静默——用户停用是选择非错误）：内建角色记 tombstone 删兜底
+        //（D136 停用语义兑现），非内建条目直接剔除；剔除先于遮蔽——停用条目不写 defs，
+        // 低层（更早装载层）enabled 同 id 照常入册生效
+        if (entry.name in ROLE_PRESETS) this.disabledBuiltins.add(entry.name);
+        continue;
+      }
       this.defs.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.memory ? { memory: true } : {}), ...(meta.isolation ? { isolation: meta.isolation } : {}), ...(meta.executor ? { executor: meta.executor } : {}), ...(meta.executor !== undefined && meta.executor.startsWith('external:') ? { externalAgent: meta.executor.slice('external:'.length) } : {}), ...(meta.model !== undefined ? { model: meta.model } : {}), ...(meta.effort !== undefined ? { effort: meta.effort } : {}) });
     }
   }
 
   resolve(id: string): AgentDef {
     // B-P1 批二遮蔽化（spec §5.5）：目录注册（global→project 就近）先于内建兜底——同名 agent.md
-    // 覆盖预设角色；两者皆无 → throw（fail-fast 语义零变）
+    // 覆盖预设角色；tombstone（D136）拦停用内建的兜底回退；两者皆无 → throw（fail-fast 语义零变）
     const def = this.defs.get(id);
     if (def) {
       return def;
     }
     const b = this.builtins.get(id);
-    if (b) {
+    if (b && !this.disabledBuiltins.has(id)) {
       return { id, name: b.name, description: b.framing, framing: b.framing };
     }
     throw new Error(`Subagent not found: ${id}`);
   }
 
   has(id: string): boolean {
-    return this.builtins.has(id) || this.defs.has(id);
+    return (this.builtins.has(id) && !this.disabledBuiltins.has(id)) || this.defs.has(id);
   }
 }
 
-/** 可选点入参归一单点：两病同收——①模型按 schema「null」描述把字面量当字符串传（agent_id:"null" 等），
- *  ②严格守约端点按 enum:['worktree',null] 必发真 JSON null（schema 约定 null=缺席标记非值）；
- *  一并归一回键缺席语义——防 "null" 走注册表查询报 not found、防真 null 过校验报
- *  "Unknown isolation: null" 被观察行原样回流成同参重试死循环。
- *  幂等多层防御（C6）：registry 剥真 JSON null（tools.ts stripNullInputArgs，第一道）→ 本函数归一字符串/null
- *  字面量（第二道）→ 执行入口（validateSpawnInput / runSubagent / spawnBackground）再各归一一次，纯为防御性
- *  幂等（任一层漏过不致坏）——权威层在本函数，重复归一非漂移 */
 /** 名称必传错误文案单点（2026-12-17 用户裁定「内部调用也要加上姓名 required…都要加上 name/label，
  *  当前不用做兼容适配」）：label 缺席/空白即 INVALID_ARG，不回退 agent_id 与缺省名 */
 export const LABEL_REQUIRED_MSG =
@@ -157,6 +162,13 @@ export function requireSpawnLabel(label: unknown): string {
   return label;
 }
 
+/** 可选点入参归一单点：两病同收——①模型按 schema「null」描述把字面量当字符串传（agent_id:"null" 等），
+ *  ②严格守约端点按 enum:['worktree',null] 必发真 JSON null（schema 约定 null=缺席标记非值）；
+ *  一并归一回键缺席语义——防 "null" 走注册表查询报 not found、防真 null 过校验报
+ *  "Unknown isolation: null" 被观察行原样回流成同参重试死循环。
+ *  幂等多层防御（C6）：registry 剥真 JSON null（tools.ts stripNullInputArgs，第一道）→ 本函数归一字符串/null
+ *  字面量（第二道）→ 执行入口（validateSpawnInput / runSubagent / spawnBackground）再各归一一次，纯为防御性
+ *  幂等（任一层漏过不致坏）——权威层在本函数，重复归一非漂移 */
 export function normalizeSpawnInput(input: SubagentSpawnInput): SubagentSpawnInput {
   const rawLabel: unknown = input.label;
   return {
@@ -187,9 +199,7 @@ export function resolveSpawnSpec(
   if (!input.agent_id && !input.prompt && !opts?.taskLine) {
     throw new Error('agent_id and prompt are both missing');
   }
-  if (typeof input.label !== 'string' || input.label.trim() === '') {
-    throw new Error(LABEL_REQUIRED_MSG);
-  }
+  const label = requireSpawnLabel(input.label);
   const roleLine = input.agent_id
     ? (() => {
         const def = registry.resolve(input.agent_id!);
@@ -200,7 +210,7 @@ export function resolveSpawnSpec(
     opts?.taskLine ??
     input.prompt ??
     'Continue the current task per your role framing.';
-  return { roleLine, taskLine, label: input.label };
+  return { roleLine, taskLine, label };
 }
 
 /* ---------- 执行半边 ---------- */
@@ -472,7 +482,7 @@ export class SubagentRunner {
     if (!input.agent_id && !input.prompt) {
       throw new CodedToolError('INVALID_ARG', 'agent_id and prompt are both missing');
     }
-    // 名称必传(2026-12-17 用户裁定):内部/外部调用统一校验,无回退兼容
+    // 名称必传(单点见 LABEL_REQUIRED_MSG):内部/外部调用统一校验,无回退兼容
     requireSpawnLabel(input.label);
     if (input.isolation !== undefined && input.isolation !== 'worktree') {
       throw new CodedToolError('INVALID_ARG', `Unknown isolation: ${String(input.isolation)} (only 'worktree')`);
@@ -483,9 +493,8 @@ export class SubagentRunner {
     }
     if (input.external !== undefined) {
       const ext = this.deps.externalRunner;
-      const ids = ext?.enabledIds() ?? [];
       if (ext === undefined || ext.resolve(input.external) === undefined) {
-        throw new CodedToolError('INVALID_ARG', `unknown external agent "${input.external}"; configured: ${ids.length > 0 ? ids.join(', ') : '(none)'}`);
+        throw new CodedToolError('INVALID_ARG', unknownExternalAgentMessage(input.external, ext?.enabledIds() ?? []));
       }
       if (input.resume !== undefined) {
         const v = ext.validateResume(input.external, input.resume);
@@ -549,7 +558,7 @@ export class SubagentRunner {
       }
     }
     const clean = opts?.clean === true;
-    // 名称必传(2026-12-17 用户裁定):内部/外部调用统一必传 label,不回退 agent_id/缺省名
+    // 名称必传(单点见 LABEL_REQUIRED_MSG):内部/外部调用统一必传 label,不回退 agent_id/缺省名
     const label = requireSpawnLabel(input.label);
     const task = ledger.submit({ kind: 'subagent', label, ...(input.external !== undefined ? { externalAgent: input.external } : {}), ownerRun: ledger.currentOwner() });
     const name = label; // 任务名直随回执(模型/GUI 免转录反推)
@@ -679,51 +688,64 @@ export class SubagentRunner {
         `Subagent concurrency limit reached (${SUBAGENT_CONCURRENCY_LIMIT})`,
       );
     }
-    // 外置分流（spec §5/§5.1，零 fork）：不建种子历史、不派生子注册表、不占 fork 在飞计数（外置 runner 自带
-    // 并发信号量）。位置钉死在 fork 并发护栏之后、在飞计数/delegation 事件面之前——护栏对两通道同样生效，
-    // 计数与事件序归 fork 专用。agent_id 在场 = 角色框定拼简报首行（2026-12-18 放宽裁定）；deadline 缺省
-    // 30min（长任务缺省量级）。worktree 隔离继承（§5.1 禁静默丢参）：意图判定与 fork 块同一谓词单点
-    // （wantsIsolation，D2 双通道），建树调用形态与 D3 降级逐字对齐 fork 块（非 git 仓/root 缺席 → 静默无树，
-    // cwd 取活动根；建树硬失败 → fail INCOMPLETE fail-bounded）；树收口走 settleSubagentTree 既有单点
-    // （finally 收口，运行终态即收口）。本路径禁 appendChain（零主链写入不变量）——脏树保留说明拼 reply
-    // 正文尾随工具观察回流；失败路径 note 丢失可接受（失败全文即观察）
+    // 外置分流（spec §5/§5.1，零 fork）：不建种子历史、不派生子注册表、不占 fork 在飞计数 this.inFlight
+    // （外置 runner 自带并发信号量）——并发护栏与 delegation 事件序归 fork 专用，同名消歧计数面
+    // （inFlightLabels）两通道共用。位置钉死在 fork 并发护栏之后、在飞计数/delegation 事件面之前——
+    // 护栏对两通道同样生效。agent_id 在场 = 角色框定拼简报首行（2026-12-18 放宽裁定）；deadline 缺省
+    // EXTERNAL_AGENT_DEFAULT_DEADLINE_MS（§11 失控保底量级）。worktree 隔离继承（§5.1 禁静默丢参）：
+    // 意图判定与 fork 块同一谓词单点（wantsIsolation，D2 双通道），建树调用形态与 D3 降级逐字对齐 fork 块
+    // （非 git 仓/root 缺席 → 静默无树，cwd 取活动根；建树硬失败 → fail INCOMPLETE fail-bounded）；树收口走
+    // settleSubagentTree 既有单点（finally 收口，运行终态即收口）。本路径禁 appendChain（零主链写入不变量）
+    // ——脏树保留说明拼 reply 正文尾随工具观察回流；失败路径 note 丢失可接受（失败全文即观察）
     const externalId = normalized.external ?? targetDef?.externalAgent;
     if (externalId !== undefined) {
       const ext = this.deps.externalRunner;
       if (ext === undefined) return fail('NOT_SUPPORTED', 'external agents are not wired in this assembly');
       const brief = spec.roleLine !== undefined ? `${spec.roleLine}\n\n${spec.taskLine}` : spec.taskLine;
       const rootCwd = this.forkRoot() ?? this.deps.root ?? process.cwd();
+      // 同名并发消歧（fork 路径同款规格 §7）：外置通道 label 直入 runner activeKeys/resumeSessions
+      // 键空间——同 label 并发会单键双删/续跑登记覆写，后到者按在飞计数加 #N 后缀（与 fork 共用同一
+      // 计数面，inFlightNames 展开口径一致）；护栏在先、计数增减包住整轮
+      const n = this.inFlightLabels.get(label) ?? 0;
+      const finalLabel = n > 0 ? `${label}#${n + 1}` : label;
+      this.inFlightLabels.set(label, n + 1);
       let iso: { name: string; tree: string } | undefined;
-      if (this.wantsIsolation(normalized) && this.deps.root !== undefined && isRepo(this.deps.root)) {
-        const created = createWorktree(this.deps.root, dataDirReal(this.deps.root), subagentTreeName(label));
-        if (created.ok) iso = { name: created.value.name, tree: created.value.path };
-        else if (created.error.code !== 'WORKTREE_NOT_A_REPO') {
-          return fail('INCOMPLETE', `[${label}] isolation failed (${created.error.code})`);
-        }
-      }
       let runResult: Result<{ reply: string; tokens: number }> | undefined;
       let keptNote: string | undefined;
-      // external+resume（§4.6/§5.7）：resume 键随 normalized 入参线程进 runner（三态校验在 validate 面
-      // 薄委托过一次，runner 持槽后幂等重校验）；taskId 随行=ok 终态双键登记的第二键（§5.7）
-      const resumeKey = normalized.resume !== undefined && normalized.resume.trim() !== '' ? normalized.resume.trim() : undefined;
       try {
-        runResult = await ext.run({
-          id: externalId,
-          label,
-          prompt: brief,
-          ...(resumeKey !== undefined ? { resume: resumeKey } : {}),
-          ...(opts?.taskId !== undefined ? { taskId: opts.taskId } : {}),
-          ...(iso !== undefined ? { cwd: iso.tree } : { cwd: rootCwd }),
-          deadlineAt: budget.deadlineAt ?? Date.now() + 30 * 60_000,
-          ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
-          ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}),
-        });
+        if (this.wantsIsolation(normalized) && this.deps.root !== undefined && isRepo(this.deps.root)) {
+          const created = createWorktree(this.deps.root, dataDirReal(this.deps.root), subagentTreeName(finalLabel));
+          if (created.ok) iso = { name: created.value.name, tree: created.value.path };
+          else if (created.error.code !== 'WORKTREE_NOT_A_REPO') {
+            return fail('INCOMPLETE', `[${finalLabel}] isolation failed (${created.error.code})`);
+          }
+        }
+        // external+resume（§4.6/§5.7）：resume 键随 normalized 入参线程进 runner（三态校验在 validate 面
+        // 薄委托过一次，runner 持槽后幂等重校验）；taskId 随行=ok 终态双键登记的第二键（§5.7）
+        const resumeKey = normalized.resume !== undefined && normalized.resume.trim() !== '' ? normalized.resume.trim() : undefined;
+        try {
+          runResult = await ext.run({
+            id: externalId,
+            label: finalLabel,
+            prompt: brief,
+            ...(resumeKey !== undefined ? { resume: resumeKey } : {}),
+            ...(opts?.taskId !== undefined ? { taskId: opts.taskId } : {}),
+            ...(iso !== undefined ? { cwd: iso.tree } : { cwd: rootCwd }),
+            deadlineAt: budget.deadlineAt ?? Date.now() + EXTERNAL_AGENT_DEFAULT_DEADLINE_MS,
+            ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
+            ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}),
+          });
+        } finally {
+          keptNote = this.settleSubagentTree(iso);
+        }
       } finally {
-        keptNote = this.settleSubagentTree(iso);
+        const left = (this.inFlightLabels.get(label) ?? 1) - 1;
+        if (left <= 0) this.inFlightLabels.delete(label);
+        else this.inFlightLabels.set(label, left);
       }
       if (runResult === undefined || !runResult.ok) {
         // 失败透传（keptNote 丢失可接受：错误全文即工具观察；belt 分支防 runner 契约外无值返回）
-        return runResult ?? fail('INCOMPLETE', `[${label}] external runner ended without a result`);
+        return runResult ?? fail('INCOMPLETE', `[${finalLabel}] external runner ended without a result`);
       }
       return ok({ reply: keptNote !== undefined ? `${runResult.value.reply}\n\n${keptNote}` : runResult.value.reply, tokens: runResult.value.tokens });
     }
@@ -951,7 +973,7 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
     fullObservation: true,
     executor: async (input, runtimeSafety) => {
       const spec = normalizeSpawnInput(input as unknown as SubagentSpawnInput);
-      // 名称必传(2026-12-17 用户裁定):无名义分派=INVALID_ARG,模型当轮补名重试
+      // 名称必传(单点见 LABEL_REQUIRED_MSG):无名义分派=INVALID_ARG,模型当轮补名重试
       requireSpawnLabel(spec.label);
       runner.validateSpawnInput(spec);
       const asOutcome = (r: Result<{ reply: string; tokens: number }>): { exitCode: number; stdout: string; stderr: string; timedOut: boolean } =>
@@ -1009,7 +1031,7 @@ export function forkDispatch(
   const specInput: SubagentSpawnInput = {
     prompt: typeof input.spec === 'string' && input.spec.length > 0 ? input.spec : undefined,
     ...(typeof input.agent_id === 'string' && input.agent_id.length > 0 ? { agent_id: input.agent_id } : {}),
-    // 名称必传(2026-12-17 用户裁定):内部调用方同样必传 label,不回落缺省名
+    // 名称必传(单点见 LABEL_REQUIRED_MSG):内部调用方同样必传 label,不回落缺省名
     label: requireSpawnLabel(input.label),
     ...(input.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
     // 追加消息：resume 指向会话内已终态分派（label 或任务 id）——复用其累计步续跑
@@ -1060,7 +1082,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         throw new CodedToolError('INVALID_ARG', `resume must be a string (task id or label), got: ${typeof raw.resume}`);
       }
       const resume = typeof raw.resume === 'string' && raw.resume.trim().length > 0 ? raw.resume.trim() : undefined;
-      // 名称必传(同 spawn 面,2026-12-17 用户裁定):缺名义分派直接 INVALID_ARG,模型当轮补名重试
+      // 名称必传(同 spawn 面,单点见 LABEL_REQUIRED_MSG):缺名义分派直接 INVALID_ARG,模型当轮补名重试
       const label = requireSpawnLabel(raw.label);
       const specInput: SubagentSpawnInput = {
         prompt: typeof raw.spec === 'string' && raw.spec.length > 0 ? raw.spec : undefined,

@@ -10,7 +10,7 @@ import { BatchRunner } from './batch-runner';
 import { toolArgsProgressOf } from './tool-args-progress';
 import { stableSegmentOf } from './prompts/shared';
 import { entityContainersLineAssembled } from './entity-containers';
-import { autoCompactionBudget, chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction } from './context';
+import { autoCompactionBudget, chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction, type AutoCompactionBudget } from './context';
 import { envWorkdirLine } from './prompts/shared';
 import { buildMessages, formatToolCallLine, PHASE_ACTION, TOOL_CALL_ACTION, TOOL_RESULT_ACTION } from './context/messages';
 import { resolveMemoryConfig } from '../config/memory-config';
@@ -47,7 +47,7 @@ export interface RunResult {
 /** 显式限额：maxSteps/tokenCap/deadlineAt 为硬边界，budget 仅用于上下文窗口压缩判定（两量纲） */
 export interface ReactorLimits {
   maxSteps?: number;
-  budget?: { total: number; reserve: number };
+  budget?: AutoCompactionBudget;
   /** 累计 token 硬上限（与编排层 maxTokens 同量纲） */
   tokenCap?: number;
   /** 绝对截止时刻（ms epoch） */
@@ -227,8 +227,8 @@ export class Reactor {
     // 压缩参拼装单点：主动压缩（滞回门收敛环）与反应式压缩（端点超长兜底）两入口共用同一份第四参
     // （预算对半、折链水位按种子链行数实时求值、摘要模型=当轮 adapter）
     const compactOpts = () => ({
-      summaryTokenBudget: Math.floor(budget.reserve / 2),
-      rereadTokenBudget: Math.floor(budget.reserve / 2),
+      summaryTokenBudget: budget.summaryTokenBudget,
+      rereadTokenBudget: budget.rereadTokenBudget,
       // 折链计数=未折余量（口径见上方游标与 foldOf 注）
       chainFoldedCount: foldOf(compactedUpToStep) - trimmedRows,
       summaryModel: adapter,

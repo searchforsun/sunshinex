@@ -25,6 +25,10 @@ export interface DialectState {
   pendingCallIds: string[];
 }
 
+/** tool-result 观察行文本截断帽（外部方言翻译与 acp update 消费共用——链行载荷防长输出击穿链预算；
+ *  字符数口径，观察行非原文存档） */
+export const TOOL_RESULT_TEXT_CAP = 200;
+
 export function createDialectState(): DialectState {
   return { reply: '', tokens: 0, toolCallSeq: 0, pendingCallIds: [] };
 }
@@ -83,7 +87,7 @@ export function translateClaudeLine(line: string, st: DialectState, subagent: st
     if (!content.some((b) => isObj(b) && b.type === 'tool_result')) return [];
     const callId = st.pendingCallIds.shift();
     if (callId === undefined) return []; // 无配对 tool_use 的结果行丢弃(FIFO 尽力配对,黑盒降级容忍)
-    return [{ type: 'tool-result', text: JSON.stringify(content).slice(0, 200), payload: { ok: true, callId, subagent }, ts }];
+    return [{ type: 'tool-result', text: JSON.stringify(content).slice(0, TOOL_RESULT_TEXT_CAP), payload: { ok: true, callId, subagent }, ts }];
   }
   if (obj.type === 'result') {
     if (typeof obj.result === 'string') st.conclusion = obj.result;
@@ -128,7 +132,7 @@ export function translateCodexLine(line: string, st: DialectState, subagent: str
       const output = typeof item.aggregated_output === 'string' ? item.aggregated_output : '';
       const callId = st.pendingCallIds.shift();
       if (callId === undefined) return []; // 无配对 started 的结果丢弃(FIFO 尽力配对,黑盒降级容忍)
-      return [{ type: 'tool-result', text: output.slice(0, 200), payload: { ok: true, callId, subagent }, ts }];
+      return [{ type: 'tool-result', text: output.slice(0, TOOL_RESULT_TEXT_CAP), payload: { ok: true, callId, subagent }, ts }];
     }
     return [];
   }

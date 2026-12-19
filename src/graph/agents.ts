@@ -1,4 +1,4 @@
-import { AgentRole, GraphDeps, GraphNodeOutput, SubagentSpawnInput } from '../types';
+import { AgentRole, GraphDeps, GraphNodeOutput } from '../types';
 import { GraphNode } from './engine';
 import { AgentRegistry, SubagentRunner, rolePreset } from '../harness/subagent';
 import { reactorMaxStepsEnv, subagentTokenCapEnv } from '../config/termination-config';
@@ -76,7 +76,7 @@ export function makeExternalAgent(externalId: string, label: string, deps: Graph
     run: async (ctx): Promise<GraphNodeOutput> => {
       const goalLabel = String(ctx.state.goal ?? '');
       const r = await runner.runSubagent(
-        { external: externalId, label } as SubagentSpawnInput,
+        { external: externalId, label },
         {
           taskLine: `Current instruction: ${goalLabel}`,
           budget: {

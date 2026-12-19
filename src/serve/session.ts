@@ -8,8 +8,8 @@ import type { KernelRuntime } from '../session/runtime';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
-import type { ApprovalDecision, AskUserAnswer, ContextItem, SessionEvent, SunxPeerRef, TodoItem } from '../types';
-import { compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
+import type { ApprovalDecision, AskUserAnswer, ContextItem, HistoryStep, SessionEvent, SunxPeerRef, TodoItem } from '../types';
+import { chainToHistoryItems, compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
 import { newId } from '../ids';
 import { applyBoardEvent, emptyBoard } from '../taskboard/model';
 import { t } from '../i18n';
@@ -1182,9 +1182,12 @@ ${this.sessionCharter ?? ''}` }
     let compacting = false;
     if (wake === undefined) {
       const ctx = this.runtimeImpl.harness.context;
-      const pendingItems: ContextItem[] = [];
-      if (planNote !== undefined) pendingItems.push({ kind: 'history', content: `note -> ${planNote}` });
-      pendingItems.push({ kind: 'history', content: `task -> ${goal}` });
+      // 待追加行估算走 chainToHistoryItems 单点格式器（与真实入链行同构，格式器演进不漂）
+      const pendingSteps: HistoryStep[] = [
+        ...(planNote !== undefined ? [{ step: 0, action: 'note' as const, observation: planNote }] : []),
+        { step: 0, action: 'task' as const, observation: goal },
+      ];
+      const pendingItems: ContextItem[] = chainToHistoryItems(pendingSteps);
       const applyMessage = (): void => {
         if (planNote !== undefined) {
           // 计划模式:read-only 覆盖在座(调研期强制只读;批准落档时退出)+提示 note(退出/批准结果都回喂模型)

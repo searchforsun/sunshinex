@@ -93,6 +93,8 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
         seq: e.seq,
         ...(e.images !== undefined ? { images: e.images } : {}),
         ...(e.seconds !== undefined ? { seconds: e.seconds } : {}),
+        // 思考计秒基准随档往返（efa8bc44 streamTs 面——live/replay 形状等价，缺行则回放丢字段）
+        ...(e.kind === 'thinking' && e.streamTs !== undefined ? { streamTs: e.streamTs } : {}),
       },
     ];
   }
@@ -134,6 +136,8 @@ export interface SegRowLike {
   level?: unknown;
   /** 行随跨 Sunx 来源（行面字段不予信任——parseSunxPeerRef 净化,旧档无此字段=普通用户条） */
   fromSunx?: unknown;
+  /** thinking 行计秒基准（行面字段不予信任——num 净化,旧行无此字段=回放缺省） */
+  streamTs?: unknown;
   /** wake-schedule 机制行载荷（同下 id/fireAt/note/taskSpec/external/firedAt——行面字段不予信任） */
   fireAt?: unknown;
   note?: unknown;
@@ -267,6 +271,7 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
         ...(row.level === 'warn' || row.level === 'error' ? { level: row.level } : {}),
         ...(fromSunx !== undefined ? { fromSunx } : {}),
         ...(kind === 'thinking' && seconds !== undefined ? { seconds } : {}),
+        ...(kind === 'thinking' && num(row.streamTs) !== undefined ? { streamTs: num(row.streamTs) } : {}),
       });
       continue;
     }

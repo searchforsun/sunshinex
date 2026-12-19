@@ -29,7 +29,7 @@ pnpm arch-check # 机械纪律门禁 R1–R5（判别力锚挂 pnpm test 链）
 ## 3. 目录结构
 
 ```text
-src/                 # 主仓 TS 源：cli/ 入口面 · tui/ 呈现面 · harness/ 底座（prompts/context/tools/memory/security/skills/mcp/subagent） · loop·graph/ 编排 · session/ 内核 · serve/ GUI daemon（channels/remote/schedules/expose） · model·storage·taskboard·delegation·eval
+src/                 # 主仓 TS 源：cli/ 入口面 · tui/ 呈现面 · harness/ 底座（prompts/context/tools/memory/security/skills/mcp/subagent/external-agents） · loop·graph/ 编排 · session/ 内核 · serve/ GUI daemon（channels/remote/schedules/expose） · model·storage·taskboard·delegation·eval
 gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）
 shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；与主仓零编译期耦合）
 plugins/             # 插件工作区根（内置插件 plugin.json + schema 校验；用户级根 ~/.sunshinex/plugins/；指南 docs/PLUGIN-DEV.md）

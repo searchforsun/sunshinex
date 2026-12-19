@@ -38,6 +38,8 @@ export function useAppTabs(opts: {
   /** 外置智能体路由键查询（label → 条目 id）：agent 页签开档时定格进 params.extAgent——
    *  标签条产品图标消费。ref 直读免依赖（活动桶高频整替,内联化会击穿 TabStripMemo） */
   agentExtRef?: MutableRefObject<(label: string) => string | undefined>;
+  /** 用户意图下发失败上抛口（辅助会话草稿期模型/强度——透传 useSideChats） */
+  onOpError?: (err: unknown) => void;
   probe: ReturnType<typeof registryProbe>;
 }): {
   startSideChat: (insert?: string, insertContent?: string) => void;
@@ -78,7 +80,7 @@ export function useAppTabs(opts: {
   webPoolItems: WebPoolItem[];
   curSeatRef: MutableRefObject<string>;
 } {
-  const { connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, probe } = opts;
+  const { connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, onOpError, probe } = opts;
 
   /** tabStates 镜像:openTurndiffTab 等读面走 ref 免依赖——草稿直写
    *  (patchTabMeta 每击键 setTabStates)换掉回调身份会击穿 ChatMemo/TabStripMemo */
@@ -96,7 +98,7 @@ export function useAppTabs(opts: {
     openTabInSession('sidechat', insert !== undefined && insert !== '' ? { insert, insertContent } : {});
   });
   const { sideGoals, setSideGoals, upgradeSideChat, sideListing, sideReleased } = useSideChats({
-    connInstance, connRef, page, openSessionId, openRoot, tabStates, setTabStates, sideSinksRef, sideParentRef, probe,
+    connInstance, connRef, page, openSessionId, openRoot, tabStates, setTabStates, sideSinksRef, sideParentRef, onOpError, probe,
   });
 
   /** 右栏页签条回调簇(TabStripMemo 下发面) */

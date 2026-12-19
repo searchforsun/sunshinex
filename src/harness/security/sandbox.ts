@@ -194,6 +194,9 @@ export class ProcessSandbox implements ToolBackend {
       windowsHide: true,
     });
     if (opts?.input !== undefined) {
+      // belt（fail-bounded）：stdin 'error'（子进程快速退出后 flush 撞关闭读端=EPIPE）无监听即宿主崩——
+      // acp 传输同款护栏；投递失败不回滚任务（task_stop/超时收割兜底）
+      child.stdin!.on('error', () => {});
       // 投递即收口：write 后立刻 end，EOF 触发子进程侧 'end'，不留悬挂写端（一次性投递语义）
       child.stdin!.write(opts.input);
       child.stdin!.end();

@@ -12,10 +12,11 @@
  *  即终态——reply 空→fail without a reply；exit/deadline 与响应竞速（abort 经 kill 驱动 exit 收口），
  *  deadline→杀进程树；usage 不保证→tokens=0。execInteractive 缺席（ssh root 无本地交互管道形态）→
  *  fail NOT_SUPPORTED。终态一律 stdin.end()（agents 随 stdin 关闭自退）。 */
-import type { ExternalAgentSpec } from '../../../config/external-agents';
+import { expandExternalAgentEnv, type ExternalAgentSpec } from '../../../config/external-agents';
 import { fail, ok, type Result } from '../../../result';
 import { shellQuote } from '../../../shellquote';
 import type { AskUserSeam, SessionEvent, ToolBackend } from '../../../types';
+import { TOOL_RESULT_TEXT_CAP } from '../dialects';
 import type { ExternalRunRequest } from '../runner';
 
 /** acp 会话装配依赖（runner 构造 deps.ask 透传；缺席按 deny 兜底） */
@@ -119,7 +120,7 @@ export async function runAcpSession(
       if (callId === undefined) return; // 无配对 tool_call 的更新丢弃（FIFO 尽力配对，黑盒降级容忍）
       emit({
         type: 'tool-result',
-        text: JSON.stringify(update).slice(0, 200),
+        text: JSON.stringify(update).slice(0, TOOL_RESULT_TEXT_CAP),
         payload: { ok: true, callId, subagent: req.label },
         ts: Date.now(),
       });
@@ -228,8 +229,8 @@ export async function runAcpSession(
           cwd: req.cwd,
           onData,
           onExit,
-          // 条目 env 透传（多账号/多端点隔离）：值已在配置解析面做过 ~/$ENV: 展开，此处原样合并注入
-          ...(spec.env !== undefined && Object.keys(spec.env).length > 0 ? { env: spec.env } : {}),
+          // 条目 env 透传（多账号/多端点隔离）：值保持盘上原样（~/$ENV: 此处展开注入——配置面不实化密钥）
+          ...(spec.env !== undefined && Object.keys(spec.env).length > 0 ? { env: expandExternalAgentEnv(spec.env) } : {}),
         },
       );
     } catch (e) {

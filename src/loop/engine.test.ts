@@ -305,10 +305,10 @@ test('T4-4 gate 断言与预算换算：toReactorBudget 纯函数 + 引擎 token
   const outGood = await good.run(ctxOf({}), null);
   assert.equal(outGood.status, 'pass');
 
-  // 预算换算纯函数
-  assert.deepEqual(toReactorBudget(1000), { total: 1000, reserve: 200 });
-  assert.deepEqual(toReactorBudget(7), { total: 7, reserve: 1 });
-  assert.deepEqual(toReactorBudget(0), { total: 1, reserve: 0 });
+  // 预算换算纯函数（全形状钉：阈值倒推 reserve + 摘要/重读对半——换回窄对双源实现即红）
+  assert.deepEqual(toReactorBudget(1000), { total: 1000, reserve: 200, summaryTokenBudget: 100, rereadTokenBudget: 100 });
+  assert.deepEqual(toReactorBudget(7), { total: 7, reserve: 1, summaryTokenBudget: 0, rereadTokenBudget: 0 });
+  assert.deepEqual(toReactorBudget(0), { total: 1, reserve: 0, summaryTokenBudget: 0, rereadTokenBudget: 0 });
 
   // AgentNode 集成：每次模型调用计 7 tokens（记录型包装回传 usage），引擎终止后 tokensUsed = 各节点之和
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t4-budget-'));

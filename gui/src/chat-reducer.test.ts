@@ -529,8 +529,8 @@ describe('思考链聚合(G10-C3:reasoning → thinking 条)', () => {
     let s = applyChatEvent(initialChatState(), { type: 'reasoning', text: '先看', ts: 1000 } as SessionEvent);
     s = applyChatEvent(s, { type: 'reasoning', text: '结构', ts: 2000 } as SessionEvent);
     expect(s.entries[0]).toMatchObject({ kind: 'thinking', md: '先看结构', streaming: true });
-    s = applyChatEvent(s, { type: 'token', text: '答', ts: 8000 } as SessionEvent); // 7s 后正文到 → 封段
-    expect(s.entries[0]).toMatchObject({ kind: 'thinking', streaming: undefined, seconds: 7 });
+    s = applyChatEvent(s, { type: 'token', text: '答', ts: 8000 } as SessionEvent); // 正文到封段——计秒=首增量→最近增量(efa8bc44 口径,静默参数生成窗不计入,与内核 seglog 往返锚同值)
+    expect(s.entries[0]).toMatchObject({ kind: 'thinking', streaming: undefined, seconds: 1 });
     expect(s.entries[1]).toMatchObject({ kind: 'assistant', md: '答' });
     s = applyChatEvent(s, { type: 'reasoning', text: '再想', ts: 9000 } as SessionEvent);
     expect(s.entries[2]).toMatchObject({ kind: 'thinking', md: '再想', streaming: true });

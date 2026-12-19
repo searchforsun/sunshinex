@@ -7,7 +7,7 @@ import type { TaskBoardState } from '../projection';
 import type { Connection } from '../connection';
 import { ChatEntryView, CollapsibleBubble, ThinkingEntryView, ToolEntryView } from '../pages/Chat';
 import { PlainUserText } from '../pages/chat/entry-user-bubble';
-import { RunEntryView } from '../pages/chat/EntryViews';
+import { RunEntryView, runElapsed } from '../pages/chat/EntryViews';
 import { TipButton } from '../pages/chat/RunFooter';
 import { ToolSegBlock } from '../pages/chat/ToolGroups';
 import { useCopyFeedback } from '../use-copy-feedback';
@@ -15,8 +15,7 @@ import { runFooterMapOf, taskNameResolverOf, teamNameResolverOf } from '../pages
 import { collapsedHiddenKeys, isMidRunInsert, useAutoCollapseRuns } from '../pages/chat/use-chat-fold';
 import { SelActionsOverlay } from '../pages/chat/SelActionsOverlay';
 import { useUsageStats } from '../usage-stats';
-import { extAgentCommandOf, extAgentIdOfLabel } from '../ext-agent-logos';
-import { externalLogoOf, externalPresetNameOf } from '../settings/ExternalAgentsPane';
+import { extAgentCommandOf, extAgentIdOfLabel, externalLogoOf, externalPresetNameOf } from '../ext-agent-logos';
 import type { ChatEntry } from '../chat-reducer';
 
 /**
@@ -101,13 +100,6 @@ const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, 
   );
 });
 
-/** 轮耗时格式（品牌行右附；与主对话 runElapsed 同形但本地小件，避免跨模块导出） */
-function fmtExtRoundDur(sec: number): string {
-  if (sec < 60) return t(`${sec}s`, `${sec}秒`);
-  if (sec < 3600) return t(`${Math.floor(sec / 60)}m ${sec % 60}s`, `${Math.floor(sec / 60)}分 ${sec % 60}秒`);
-  return t(`${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`, `${Math.floor(sec / 3600)}小时 ${Math.floor((sec % 3600) / 60)}分`);
-}
-
 /** 外置智能体轮首品牌行：产品图标+产品名+状态耗时（运行中/已运行）；含工具/思考行时整行可点展开/折叠 */
 function ExtRoundBrand({ logo, name, run, hasProcess, collapsed, onToggle }: {
   logo: string;
@@ -129,7 +121,7 @@ function ExtRoundBrand({ logo, name, run, hasProcess, collapsed, onToggle }: {
     : streaming && run.ts !== undefined
       ? Math.max(0, Math.round((Date.now() - run.ts) / 1000))
       : undefined;
-  const dur = sec !== undefined ? fmtExtRoundDur(sec) : undefined;
+  const dur = sec !== undefined ? runElapsed(sec) : undefined;
   const status = streaming
     ? dur !== undefined ? t(`Running ${dur}`, `运行中 ${dur}`) : t('Running', '运行中')
     : dur !== undefined ? t(`Worked for ${dur}`, `已运行 ${dur}`) : t('Worked', '已运行');

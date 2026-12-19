@@ -139,9 +139,9 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
   // 语义的观察面——null=该引擎无可用端点）。warnings=装载告警单（形状裁决逐条跳过的告知面）
   const voiceView = listVoiceModels(root ?? null);
   // externalAgents 回显（外置智能体设置页数据源，spec §7）：恒全局档（channels 同裁定——项目档声明
-  // 本机命令=供应链攻击面，root 参数不存在）。entries=解析归一条目（值随条目回显 providers 同
-  // posture——env 值已在解析面做过 ~/$ENV: 展开）、presets=七家预置缺省值数组（GUI 新建预填）、
-  // warnings=装载告警单（形状裁决逐条跳过的告知面）
+  // 本机命令=供应链攻击面，root 参数不存在）。entries=解析归一条目（env 值保持盘上原样回显——
+  // ~/$ENV: 展开在 spawn 消费面，GUI 编辑回写不实化密钥/间接引用）、presets=七家预置缺省值数组
+  // （GUI 新建预填）、warnings=装载告警单（形状裁决逐条跳过与 $ENV: 缺引用的告知面）
   const externalAgents = loadExternalAgents();
   io.send(res, 200, {
     keys,
@@ -1026,6 +1026,9 @@ export async function handleAgentsPut(io: ConfigHandlerIo, req: http.IncomingMes
         ...(fm.memory === true ? { memory: true } : {}),
         ...(fm.isolation !== undefined ? { isolation: fm.isolation as 'worktree' } : {}),
         ...(fm.executor !== undefined ? { executor: fm.executor } : {}),
+        ...(fm.model !== undefined ? { model: fm.model } : {}),
+        ...(fm.effort !== undefined ? { effort: fm.effort } : {}),
+        ...(fm.enabled !== undefined ? { enabled: fm.enabled } : {}),
         body: bodyText,
       } satisfies AgentUpsertSpec;
     },

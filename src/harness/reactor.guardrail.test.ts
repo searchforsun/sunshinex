@@ -95,7 +95,7 @@ test('Reactor：未给 tokenCap 时窗口 budget 不构成硬停（收于 max-st
   await withTmp(async (tmp) => {
     const r = await new Reactor(makeDeps(tmp, new ScriptedAdapter([CALL, CALL, CALL]))).run(
       { goal: '调两次工具后被步数拦住' },
-      { maxSteps: 2, budget: { total: 200_000, reserve: 40_000 } },
+      { maxSteps: 2, budget: { total: 200_000, reserve: 40_000, summaryTokenBudget: 20_000, rereadTokenBudget: 20_000 } },
     );
     assert.equal(r.stopReason, 'max-steps', '窗口预算不得冒名顶替为累计硬停');
   });

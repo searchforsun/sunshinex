@@ -77,10 +77,9 @@ export async function handleExternalAgentsOp(io: ConfigHandlerIo, req: http.Inco
 }
 
 /** 探测实判状态闭集（spec §7）：ok=cli 版本行/acp initialize 握手成功；not_installed=命令缺席；
- *  handshake_failed=acp 握手不成；error=其余。auth_required 枚举保留（仅 acp 显式 authRequired
- *  标志才返回）——登录态不预判（失败呈 loginHint 归 GUI 面） */
+ *  handshake_failed=acp 握手不成；error=其余。登录态不预判（失败呈 loginHint 归 GUI 面） */
 export interface ExternalAgentProbeResult {
-  status: 'ok' | 'not_installed' | 'handshake_failed' | 'auth_required' | 'error';
+  status: 'ok' | 'not_installed' | 'handshake_failed' | 'error';
   detail?: string;
   version?: string;
 }
@@ -97,11 +96,14 @@ const detailOf = (stderr: string, stdout: string, fallback: string): string => {
   return detail !== '' ? detail : fallback;
 };
 
-/** cli 探测：`<command> <probeArgs...>`（逐段 shellQuote）5s 前台跑，版本取 stdout 首个非空行；
+/** 探测超时单点（cli 版本前台跑与 acp 握手竞速共用，§11 失控保底口径——探测短命不占长任务量级） */
+const PROBE_TIMEOUT_MS = 5000;
+
+/** cli 探测：`<command> <probeArgs...>`（逐段 shellQuote）前台跑，版本取 stdout 首个非空行；
  *  exit 非 0 且输出含缺席判据 → not_installed，其余非 0 → error */
 async function probeCliVersion(command: string, probeArgs: string[], sandbox: ToolBackend): Promise<ExternalAgentProbeResult> {
   const cmd = [shellQuote(command), ...probeArgs.map(shellQuote)].join(' ');
-  const res = await sandbox.exec(cmd, { timeoutMs: 5000 });
+  const res = await sandbox.exec(cmd, { timeoutMs: PROBE_TIMEOUT_MS });
   if (!res.ok) {
     // spawn/shell 层失败（EXEC_FAILED 携 shell 报错行、EXEC_TIMEOUT 等）按缺席判据分流——命令不在场
     // 的「command not found」行走此通道而非 exitCode
@@ -185,7 +187,7 @@ async function probeAcpHandshake(command: string, args: string[], sandbox: ToolB
       response,
       exit.then((code): Verdict => ({ ok: false, detail: `agent exited (code ${code}) before initialize response` })),
       new Promise<Verdict>((res) => {
-        const t = setTimeout(() => res({ ok: false, detail: 'initialize timed out (5000ms)' }), 5000);
+        const t = setTimeout(() => res({ ok: false, detail: `initialize timed out (${PROBE_TIMEOUT_MS}ms)` }), PROBE_TIMEOUT_MS);
         t.unref?.();
       }),
     ]);

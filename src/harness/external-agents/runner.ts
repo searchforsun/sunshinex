@@ -12,7 +12,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadExternalAgents, type ExternalAgentSpec } from '../../config/external-agents';
+import { expandExternalAgentEnv, loadExternalAgents, type ExternalAgentSpec } from '../../config/external-agents';
 import { externalConcurrentEnv } from '../../config/termination-config';
 import { Result, ok, fail } from '../../result';
 import type { AskUserSeam, SessionEvent, ToolBackend } from '../../types';
@@ -64,6 +64,11 @@ const DIAG_CAP = 2048;
 const RESUME_SESSIONS_CAP = 32;
 /** 续跑未知名错误里的键清单截断（前 12 个防长清单击穿观察；SubagentRunner RESUME_HINT_MAX 同值） */
 const RESUME_HINT_MAX = 12;
+
+/** 未知条目错误文案单点（runner 自身与 spawn 校验面/team 装配两路共用——错误口径不四份漂移） */
+export function unknownExternalAgentMessage(id: string, configured: string[]): string {
+  return `unknown external agent "${id}"; configured: ${configured.length > 0 ? configured.join(', ') : '(none)'}`;
+}
 
 export class ExternalAgentRunner {
   private readonly sandbox: ToolBackend;
@@ -185,8 +190,7 @@ export class ExternalAgentRunner {
   private async runHeld(req: ExternalRunRequest): Promise<Result<ExternalRunResult>> {
     const spec = this.resolve(req.id);
     if (spec === undefined) {
-      const ids = this.enabledIds();
-      return fail('EXTERNAL', `unknown external agent "${req.id}"; configured: ${ids.length > 0 ? ids.join(', ') : '(none)'}`);
+      return fail('EXTERNAL', unknownExternalAgentMessage(req.id, this.enabledIds()));
     }
     // 续跑路径（§5.7）：持槽后幂等重校验（run() 预检与持槽间登记面可能变化——排队期目标收束/淘汰）；
     // 命中即取 session id，args 模板换 resumeArgs（{session} 占位在命令拼装单点替换）
@@ -322,8 +326,8 @@ export class ExternalAgentRunner {
         cwd: req.cwd,
         onData,
         onExit,
-        // 条目 env 透传（多账号/多端点隔离）：值已在配置解析面做过 ~/$ENV: 展开，此处原样合并注入
-        ...(spec.env !== undefined && Object.keys(spec.env).length > 0 ? { env: spec.env } : {}),
+        // 条目 env 透传（多账号/多端点隔离）：值保持盘上原样（~/$ENV: 此处展开注入——配置面不实化密钥）
+        ...(spec.env !== undefined && Object.keys(spec.env).length > 0 ? { env: expandExternalAgentEnv(spec.env) } : {}),
         ...(built.stdin !== undefined ? { input: built.stdin } : {}),
       });
       if (!spawned.ok) {

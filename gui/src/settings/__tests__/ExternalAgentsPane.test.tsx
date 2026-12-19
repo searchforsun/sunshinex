@@ -12,7 +12,7 @@ import { EXTERNAL_AGENT_PRESETS } from '../../../../src/config/external-agents';
  * 探测三改):conn 全桩零真出站。判别力:①卡片渲染(原厂 logo/行1=名+description/行2=状态点+命令
  * 持久化状态点(sx-mcp-dot)+命令行 mono,零「详情」折叠钮;probe 结果走项目三档 toast 不落卡内;
  * 开关置卡头最右;probe 失败态点 err 而非行替换);②快速添加行(七家 logo 一字排开,点一下建
- * {id:presetId,preset};id 已存在自动随机后缀 codex-<4hex>;Custom 入口 id 预填 custom-<4hex>);
+ * {id:presetId,preset};id 已存在自动随机后缀 codex-<8hex>;Custom 入口 id 预填 custom-<8hex>);
  * ③编辑弹窗(类型锁定不可改——预置回显预置名/custom 恒自定义;id 编辑锁定;approval 下拉 i18n
  * 双语 询问|拒绝|允许;dialect 仅 custom 普通字段位,高级折叠退役;保存 op 形状);④探测钮
  * (probeExternalAgent 调用、状态持久化 localStorage 跨渲染保持、缓存跨 refreshTick 重拉不重
@@ -139,7 +139,7 @@ describe('ExternalAgentsPane 卡片渲染', () => {
 });
 
 describe('ExternalAgentsPane 快速添加行', () => {
-  it('七家 logo 一字排开,点一下建 {id:presetId,preset};id 已存在自动随机后缀 codex-<4hex>;Custom 入口 id 预填 custom-<4hex>', async () => {
+  it('七家 logo 一字排开,点一下建 {id:presetId,preset};id 已存在自动随机后缀 codex-<8hex>;Custom 入口 id 预填 custom-<8hex>', async () => {
     const conn = connOf(viewOf([entryOf()]));
     render(<ExternalAgentsPane conn={conn} />);
     await screen.findByText('Codex');
@@ -153,7 +153,7 @@ describe('ExternalAgentsPane 快速添加行', () => {
     expect(conn.opCalls[0]!.op).toBe('add');
     expect(conn.opCalls[0]!.id).toMatch(/^codex-[0-9a-f]{8}$/);
     expect((conn.opCalls[0] as { entry: { preset: string } }).entry.preset).toBe('codex');
-    // Custom → 全字段弹窗,id 预填 custom-<4hex>
+    // Custom → 全字段弹窗,id 预填 custom-<8hex>
     fireEvent.click(screen.getByLabelText('自定义外置智能体'));
     await screen.findByText('新增外置智能体');
     const idInput = screen.getByLabelText('标识') as HTMLInputElement;

@@ -117,20 +117,18 @@ function resumeArgsOf(raw: unknown, fallback: string[] | undefined, label: strin
   return fallback !== undefined ? [...fallback] : undefined;
 }
 
-/** env 值展开：`~`（含 `~/` 前缀）→ 用户家目录（homeDir 单点：HOME 显式优先，测试夹具/可移植部署同路）、
- *  `$ENV:NAME` → process.env 取值（缺失告警按空串——密钥缺失的兜底归外置命令自身）；其余原样 */
-function expandEnvValue(value: string, label: string, origin: string, warnings: string[]): string {
-  if (value === '~' || value.startsWith('~/')) return homeDir() + value.slice(1);
-  if (value.startsWith('$ENV:')) {
-    const name = value.slice('$ENV:'.length);
-    const resolved = process.env[name];
-    if (resolved === undefined) {
-      warnings.push(`settings.json externalAgents.${label} env $ENV:${name} 未在环境定义（${origin}），按空串展开`);
-      return '';
-    }
-    return resolved;
+/** env 记录展开（spawn 消费面单点，runner/acp 注入前调用）：`~`（含 `~/` 前缀）→ 用户家目录
+ *  （homeDir 单点：HOME 显式优先，测试夹具/可移植部署同路）、`$ENV:NAME` → process.env 取值
+ *  （缺失按空串——密钥缺失的兜底归外置命令自身）；其余原样。配置面只保留盘上原样值并做缺引用
+ *  告警（见 parseExternalAgentsAll）——展开延迟到注入时刻，GUI 编辑回写才不实化密钥 */
+export function expandExternalAgentEnv(env: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (v === '~' || v.startsWith('~/')) out[k] = homeDir() + v.slice(1);
+    else if (v.startsWith('$ENV:')) out[k] = process.env[v.slice('$ENV:'.length)] ?? '';
+    else out[k] = v;
   }
-  return value;
+  return out;
 }
 
 /** 单级解析：逐条目宽容校验，形状坏跳过（装配面宁可少配不可错配）；同名重复幂等去重（保留首条）。
@@ -203,15 +201,20 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
       if (typeof rawEnv !== 'object' || rawEnv === null || Array.isArray(rawEnv)) {
         warnings.push(`settings.json externalAgents.${id} env 须为对象（${origin}），已忽略`);
       } else {
-        const expanded: Record<string, string> = {};
+        const kept: Record<string, string> = {};
         for (const [k, v] of Object.entries(rawEnv)) {
           if (typeof v !== 'string') {
             warnings.push(`settings.json externalAgents.${id} env.${k} 须为字符串（${origin}），已忽略`);
             continue;
           }
-          expanded[k] = expandEnvValue(v, id, origin, warnings);
+          // 原样保留（~/$ENV: 展开在 spawn 消费面 expandExternalAgentEnv）；缺引用此处仅告警
+          // （配置时可见，值不折叠——GET 回显原始引用，GUI 编辑回写不实化密钥）
+          if (v.startsWith('$ENV:') && process.env[v.slice('$ENV:'.length)] === undefined) {
+            warnings.push(`settings.json externalAgents.${id} env ${v} 未在环境定义（${origin}），运行期将按空串展开`);
+          }
+          kept[k] = v;
         }
-        if (Object.keys(expanded).length > 0) env = expanded; // 空对象=缺席（voiceModels params 同律）
+        if (Object.keys(kept).length > 0) env = kept; // 空对象=缺席（voiceModels params 同律）
       }
     }
     let loginHint: string | undefined = preset?.loginHint;

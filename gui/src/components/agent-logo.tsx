@@ -1,6 +1,5 @@
 import { Bot } from 'lucide-react';
-import { extAgentIdOfLabel } from '../ext-agent-logos';
-import { extAgentLogoOf } from '../settings/ExternalAgentsPane';
+import { extAgentIdOfLabel, extAgentLogoOf } from '../ext-agent-logos';
 
 /**
  * 子智能体/团队成员图标单点（会话呈现面）：

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { parseExternalAgentsAll, loadExternalAgents, externalAgentsSig } from './external-agents';
+import { expandExternalAgentEnv, parseExternalAgentsAll, loadExternalAgents, externalAgentsSig } from './external-agents';
 
 /** externalAgents 解析/装载直测：preset 合并与逐键覆盖、形状坏跳条目、id 词法、同名保首、
- *  ~/$ENV: 展开、approval/enabled 归一、disabled 保留、sig 漂移基线确定性——任一失守即外置智能体配置面失真。 */
+ *  env 原样保留+spawn 消费面展开、approval/enabled 归一、disabled 保留、sig 漂移基线确定性——任一失守即外置智能体配置面失真。 */
 
 const PK = (over: Record<string, unknown>): Record<string, unknown> => ({ id: 'codex', preset: 'codex', ...over });
 
@@ -61,22 +61,30 @@ test('校验:缺 id/坏词法/同名重复保首/无 preset 无 command 各自�
   assert.ok(r.warnings.length >= 3);
 });
 
-test('env 展开:~ 与 $ENV:VAR;enabled/approval 非法值告警归缺省;disabled 保留', () => {
+test('env 解析:原样保留(~/$ENV: 不折叠,展开归 spawn 消费面)+缺引用告警;enabled/approval 非法值告警归缺省;disabled 保留', () => {
   process.env.__EXT_TEST_VAR = 'hello';
-  const { entries, warnings } = parseExternalAgentsAll([
-    PK({ env: { A: '~/sub', B: '$ENV:__EXT_TEST_VAR', C: '$ENV:__EXT_MISSING__' } }),
-    PK({ id: 'claude-code', preset: 'claude-code', enabled: false, enabledNote: 1 }),
-    // 同名保首钉死 codex 归首条,approval 归一律用独立 id 验证(brief 原稿此处复用 id 'codex' 会被保首规则跳条目)
-    PK({ id: 'reviewer', approval: 'sometimes' }),
-  ], 't');
-  assert.equal(entries[0]!.env!['A'], `${(process.env.HOME ?? process.env.USERPROFILE)}/sub`);
-  assert.equal(entries[0]!.env!['B'], 'hello');
-  assert.equal(entries[0]!.env!['C'], '');
-  assert.ok(warnings.some((w) => w.includes('__EXT_MISSING__')));
-  assert.equal(entries[1]!.enabled, false);
-  assert.ok(warnings.some((w) => w.includes('enabled')));
-  assert.equal(entries[2]!.approval, 'ask');            // 非法值归缺省
-  assert.equal(parseExternalAgentsAll([PK({ approval: 'deny' })], 't').entries[0]!.approval, 'deny');
+  try {
+    const { entries, warnings } = parseExternalAgentsAll([
+      PK({ env: { A: '~/sub', B: '$ENV:__EXT_TEST_VAR', C: '$ENV:__EXT_MISSING__' } }),
+      PK({ id: 'claude-code', preset: 'claude-code', enabled: false, enabledNote: 1 }),
+      // 同名保首钉死 codex 归首条,approval 归一律用独立 id 验证(brief 原稿此处复用 id 'codex' 会被保首规则跳条目)
+      PK({ id: 'reviewer', approval: 'sometimes' }),
+    ], 't');
+    // 原样保留钉：换回解析面展开旧实现(值被实化/回写实化密钥)即红
+    assert.deepEqual(entries[0]!.env, { A: '~/sub', B: '$ENV:__EXT_TEST_VAR', C: '$ENV:__EXT_MISSING__' });
+    assert.ok(warnings.some((w) => w.includes('__EXT_MISSING__')));
+    // spawn 消费面展开单点：~/$ENV: 注入前展开、缺失按空串
+    assert.deepEqual(
+      expandExternalAgentEnv(entries[0]!.env!),
+      { A: `${(process.env.HOME ?? process.env.USERPROFILE)}/sub`, B: 'hello', C: '' },
+    );
+    assert.equal(entries[1]!.enabled, false);
+    assert.ok(warnings.some((w) => w.includes('enabled')));
+    assert.equal(entries[2]!.approval, 'ask');            // 非法值归缺省
+    assert.equal(parseExternalAgentsAll([PK({ approval: 'deny' })], 't').entries[0]!.approval, 'deny');
+  } finally {
+    delete process.env.__EXT_TEST_VAR;
+  }
 });
 
 test('externalAgentsSig:enabled-only/id 排序/三元 JSON 行(skills 漂移族同形),逐字节确定(漂移基线)', () => {

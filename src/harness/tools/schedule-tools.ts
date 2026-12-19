@@ -5,6 +5,7 @@
 // （taskSpec 字段），到点 fork 派发由宿主 fire 回调统一执行（subagent.forkDispatch 同款路径）。
 // 仅 sunx 会话注册（harness/index.ts kind 分叉）；接缝缺席（测试直构 Harness）= NOT_SUPPORTED 确定降级。
 import { CodedToolError, RegisteredTool, jsonAbsent } from '../tools';
+import { requireSpawnLabel } from '../subagent';
 
 /** 定时调度 arm 接缝（宿主注入，harness/index.ts opts.schedule 透传）：id 铸造权在宿主
  *  （sched-<n> 会话内单调——账面寻址键），返回被替换旧调度 id 供回执说明替换语义 */
@@ -113,8 +114,7 @@ export function makeScheduleTaskTool(arm?: ScheduleArmSeam): RegisteredTool {
       const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; delay_seconds?: unknown; at_iso?: unknown; external?: unknown };
       const spec = typeof raw.spec === 'string' ? raw.spec.trim() : '';
       if (spec === '') throw new CodedToolError('INVALID_ARG', 'spec is required: a self-contained brief for the future dispatch (the executor cannot see this conversation)');
-      const label = typeof raw.label === 'string' ? raw.label.trim() : '';
-      if (label === '') throw new CodedToolError('INVALID_ARG', 'label is required: pass a short descriptive name for the scheduled task (what it does)');
+      const label = requireSpawnLabel(raw.label).trim();
       // external 归一（null 字面缺席约定同 agent_id）：空串/null 字面 → 缺席（内建 fork）；id 决议留到点
       // 派发 forkDispatch validateSpawnInput（条目清单实时读盘——arm 面无 runner 接缝不预检）
       const external = !jsonAbsent(raw.external) && typeof raw.external === 'string' && raw.external.trim().length > 0 ? raw.external.trim() : undefined;

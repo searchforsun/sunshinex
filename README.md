@@ -57,6 +57,7 @@
 | **定时任务** | 到点自动派发；「每隔 N」周期；自然语言创建 |
 | **IM 通道** | 飞书 / Telegram 机器人双向收发与远程命令 |
 | **多 Agent 编排** | 任务板 + 审批门 + 长驻 teammate；崩溃可恢复 |
+| **外置智能体** | 任务整派外部 coding CLI/ACP agent（Codex、Claude Code、OpenCode 等七家预置）；续跑与安装探测 |
 | **长任务可靠** | 验收修正环 + 消息排队 + resume / rewind / fork；Worktree 隔离 |
 | **生产级安全** | 权限三档 + 审批三态 + Landlock；隧道鉴权；SSH 指纹钉扎 |
 | **记忆与知识库** | 三级记忆 + 学习技能沉淀 + 向量检索 + 联网工具 |

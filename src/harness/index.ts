@@ -59,7 +59,7 @@ import { loadPermissions } from '../config/permissions';
 import { resolveImageHistoryLimit } from '../config/image-history';
 import { agentTeamsEnabled } from '../config/agent-teams';
 import { loadExternalAgents, type ExternalAgentSpec } from '../config/external-agents';
-import { ExternalAgentRunner } from './external-agents/runner';
+import { ExternalAgentRunner, unknownExternalAgentMessage } from './external-agents/runner';
 import * as fs from 'fs';
 import { isRemoteRoot } from '../config/root-scheme';
 import { McpHost } from './mcp/client';
@@ -750,7 +750,7 @@ export class Harness {
     this.restoreTeammate = (rec) => mountTeammate(rec.name, rec.framing, rec.teamId, rec.createdAt, rec.externalId);
     this.teamAdapter = {
       spawn: (input: SubagentSpawnInput, teamId: string): Result<{ name: string }> => {
-        // 名称必传(2026-12-17 用户裁定「内部调用也要加上姓名 required」):team 通道同口径,不回退 agent_id/'worker'
+        // 名称必传(裁定单点见 subagent LABEL_REQUIRED_MSG):team 通道同口径,不回退 agent_id/'worker'
         let name: string;
         try {
           name = requireSpawnLabel(input.label);
@@ -761,8 +761,7 @@ export class Harness {
         // 框定留空(外部进程无角色行,简报=任务 title+spec),prompt/agent_id 均可省
         if (input.external !== undefined) {
           if (externalRunner.resolve(input.external) === undefined) {
-            const ids = externalRunner.enabledIds();
-            return fail('INVALID_ARG', `unknown external agent "${input.external}"; configured: ${ids.length > 0 ? ids.join(', ') : '(none)'}`);
+            return fail('INVALID_ARG', unknownExternalAgentMessage(input.external, externalRunner.enabledIds()));
           }
           return mountTeammate(name, '', teamId, undefined, input.external);
         }
@@ -773,8 +772,7 @@ export class Harness {
             // agent.md executor: external:<id> 语义与 spawn 分流一致：角色定义即外置成员（外部进程零框定）
             if (def.externalAgent !== undefined) {
               if (externalRunner.resolve(def.externalAgent) === undefined) {
-                const ids = externalRunner.enabledIds();
-                return fail('INVALID_ARG', `unknown external agent "${def.externalAgent}"; configured: ${ids.length > 0 ? ids.join(', ') : '(none)'}`);
+                return fail('INVALID_ARG', unknownExternalAgentMessage(def.externalAgent, externalRunner.enabledIds()));
               }
               return mountTeammate(name, '', teamId, undefined, def.externalAgent);
             }

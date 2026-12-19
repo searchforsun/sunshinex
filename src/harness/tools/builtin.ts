@@ -15,7 +15,7 @@ import { recordSkillUsage } from '../skills/usage';
 import { ReadGuard } from './read-guard';
 import { resolveWebSearchProvider, WebSearchProvider } from './websearch';
 import { ToolOutputArchive, PREVIEW_CHARS, TOOL_OUTPUT_CHAR_LIMIT } from './output-archive';
-import { TaskRegistry, wakeHintSuffix } from '../tasks';
+import { TaskRegistry, wakeHintSuffix, type BackgroundTask } from '../tasks';
 import { MemoryWriteSeam } from '../memory/writer';
 import { MemoryScope } from '../memory/paths';
 import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
@@ -303,10 +303,7 @@ export function builtinTools(
           child.on('close', (code) => ledger.finish(task.id, code === 0 ? 'done' : 'failed', { exitCode: code ?? -1 }));
           // 收割收敛 killBackground 单点（§14）：按进程树/进程组同步收割（win32 taskkill /T /F，POSIX kill(-pid)）
           task.stop = () => runBackend.killBackground?.(child.pid ?? 0);
-          const viaInsert = r.value.backgroundedBy === 'insert';
-          ledger.append(task.id, viaInsert ? '[moved to background: user inserted a message]\n' : '[moved to background after timeout]\n');
-          const lead = viaInsert ? `${task.id} moved to background (user inserted a message)` : `${task.id} moved to background after timeout`;
-          return execOut(`${lead} — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
+          return backgroundMovedOut(ledger, task, r.value.backgroundedBy === 'insert');
         }
         if (r.ok && r.value.timedOut && r.value.execId) {
           // 远程后台分支（Task 5/6）：ExecResult.execId 承载存活远程进程（child↔execId
@@ -333,10 +330,7 @@ export function builtinTools(
             ledger.finish(task.id, 'failed');
           }
           task.stop = () => backend.killExec?.(execId);
-          const viaInsert = r.value.backgroundedBy === 'insert';
-          ledger.append(task.id, viaInsert ? '[moved to background: user inserted a message]\n' : '[moved to background after timeout]\n');
-          const lead = viaInsert ? `${task.id} moved to background (user inserted a message)` : `${task.id} moved to background after timeout`;
-          return execOut(`${lead} — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
+          return backgroundMovedOut(ledger, task, r.value.backgroundedBy === 'insert');
         }
         if (r.ok) return { ...r.value, stdout: fitOut('exec', r.value.stdout) };
         // CodedToolError 保码过界（§4 错误分域）：EXEC_TIMEOUT/EXEC_FAILED 以原码交 registry——
@@ -1037,6 +1031,14 @@ export function builtinTools(
 /** 回执单点（全工具共用：builtinTools 体与 team/agent 两工厂同参同形——此前同名双份，收敛为一条代码路径） */
 function execOut(stdout: string, stderr = ''): ExecResult {
   return { exitCode: 0, stdout, stderr, timedOut: false };
+}
+
+/** 转后台回执单点（exec 本地 child 与远程 execId 两分支共用——文案漂移即两路观察不一致）：
+ *  落原因行 + 出「继续在跑」指引（轮询输出文件或 task_wait 阻塞） */
+function backgroundMovedOut(ledger: TaskRegistry, task: BackgroundTask, viaInsert: boolean): ExecResult {
+  ledger.append(task.id, viaInsert ? '[moved to background: user inserted a message]\n' : '[moved to background after timeout]\n');
+  const lead = viaInsert ? `${task.id} moved to background (user inserted a message)` : `${task.id} moved to background after timeout`;
+  return execOut(`${lead} — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
 }
 
 /** ask_question 工具工厂(AskQuestion 线 T2;子智能体路由抽出单点):问询即用户交互通道本身

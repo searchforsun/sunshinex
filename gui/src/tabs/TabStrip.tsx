@@ -18,8 +18,7 @@ import { TabSearchPop } from './TabSearchPop';
 import { useDeveloperMode } from '../developer-mode';
 import { onShortcut } from '../shortcuts/dispatch';
 import { useDragSort } from '../use-drag-sort';
-import { extAgentIdOfLabel } from '../ext-agent-logos';
-import { extAgentLogoOf } from '../settings/ExternalAgentsPane';
+import { extAgentIdOfLabel, extAgentLogoOf } from '../ext-agent-logos';
 
 /** web 站标(「页签只有地球图标,应显网站图标」):daemon /web/meta 代取的
  *  favicon URL;加载失败(防盗链/离线)退地球图标。img 独立组件——onError 是逐标签的本地态 */

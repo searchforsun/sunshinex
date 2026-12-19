@@ -11,7 +11,8 @@ import { Select } from '../components/controls';
 import { SubagentModelControl } from './SubagentModelControl';
 import type { ModelMenuChoice } from '../model-menu';
 import { swrGet } from '../swr-cache';
-import { externalLogoOf } from './ExternalAgentsPane';
+import { externalLogoOf } from '../ext-agent-logos';
+import { AGENT_ID_RE } from './ExternalAgentsPane';
 import { SourceBadge } from './SourceBadge';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
@@ -48,9 +49,6 @@ export interface AgentsPaneConn {
   agentModelMenu(): Promise<ModelMenuChoice[]>;
 }
 
-/** id 安全面（daemon AGENT_ID_RE 同款：id 拼目录路径——路径分隔/点开头一律拒） */
-const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-
 /** daemon bodyPreview 截断帽（subagent.ts slice(0,200) 同款）：长度触帽即原文可能被截——编辑守卫判据 */
 const BODY_PREVIEW_CAP = 200;
 
@@ -66,6 +64,10 @@ interface AgentFormState {
   executor: string;
   /** 角色专属模型覆写（''=跟随主对话；仅执行器=默认时生效，spec §4.6 模型下拉） */
   model: string;
+  /** 角色专属思考强度覆写（''=跟随主对话档；仅执行器=默认时生效，与 model 同门） */
+  effort: string;
+  /** 显式启停（upsert 整写面必携——缺行会丢既有 enabled:false 复活条目；编辑播种取条目现值） */
+  enabled: boolean;
   body: string;
   /** 编辑播种的正文原文——save 守卫判「用户是否已改写」的基线 */
   readonly seededBody: string;
@@ -174,7 +176,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
   const openDrawer = (e: AgentEntryView | null): void => {
     setFormError('');
     if (e === null) {
-      setForm({ editing: false, id: '', name: '', description: '', memory: false, isolation: '', executor: '', model: '', body: '', seededBody: '', bodyFull: false });
+      setForm({ editing: false, id: '', name: '', description: '', memory: false, isolation: '', executor: '', model: '', effort: '', enabled: true, body: '', seededBody: '', bodyFull: false });
       setDrawer({ mode: 'add', source: myScope, id: '', name: '' });
       return;
     }
@@ -187,6 +189,8 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
       isolation: e.isolation ?? '',
       executor: e.executor ?? '',
       model: e.model ?? '',
+      effort: e.effort ?? '',
+      enabled: e.enabled !== false,
       body: e.bodyPreview,
       seededBody: e.bodyPreview,
       bodyFull: false,
@@ -224,6 +228,8 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
     if (form.isolation.trim() !== '') frontmatter.isolation = form.isolation.trim();
     if (form.executor.trim() !== '') frontmatter.executor = form.executor.trim();
     if (form.executor.trim() === '' && form.model.trim() !== '') frontmatter.model = form.model.trim();
+    if (form.executor.trim() === '' && form.effort.trim() !== '') frontmatter.effort = form.effort.trim();
+    if (!form.enabled) frontmatter.enabled = false; // 整写面恒携启停——缺行=复活既有停用条目
     setSaving(true);
     setFormError('');
     const scopeArg = drawer.source;
@@ -438,16 +444,16 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
           </ModalField>
           {form.executor === '' && (
             <ModalField label={t('Model', '模型')}>
-              {/* 角色专属模型覆写（缺省=跟随主对话;外置执行器的模型归外置 agent 自身管,不在此列）。
+              {/* 角色专属模型/强度覆写（缺省=跟随主对话;外置执行器的模型归外置 agent 自身管,不在此列）。
                   2026-12-19 复用 SubagentModelControl(主对话同款 ModelMenu:provider 分组/搜索/强度条)——
-                  per-agent effort 不在 v1 范围(effort 恒 ''/onPickEffort 空转,强度键不落) */}
+                  effort 与 model 同门落 frontmatter（upsert 整写面三键透传） */}
               <SubagentModelControl
                 value={form.model}
-                effort=""
+                effort={form.effort}
                 choices={modelChoices}
                 onPickModel={(m) => setForm({ ...form, model: m })}
-                onPickEffort={() => {}}
-                onFollow={() => setForm({ ...form, model: '' })}
+                onPickEffort={(ef) => setForm({ ...form, effort: ef })}
+                onFollow={() => setForm({ ...form, model: '', effort: '' })}
               />
             </ModalField>
           )}

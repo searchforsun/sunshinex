@@ -140,3 +140,7 @@ export function externalConcurrentEnv(env: NodeJS.ProcessEnv = process.env): num
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : EXTERNAL_CONCURRENT_DEFAULT;
 }
+
+/** 外置 agent 单轮 deadline 缺省（30min，§11 失控保底量级——命令缺省 1800s 同量级；显式 budget.deadlineAt
+ *  优先）：消费点 spawn external 分流（src/harness/subagent.ts） */
+export const EXTERNAL_AGENT_DEFAULT_DEADLINE_MS = 30 * 60_000;

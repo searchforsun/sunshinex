@@ -79,7 +79,7 @@ function requiredStringArray(label: string, field: string, raw: unknown): string
   return raw as string[];
 }
 
-/** env 取面：string→string 记录；坏形 → INVALID。值原样落盘（~/$ENV: 展开属装载面，写面不折叠） */
+/** env 取面：string→string 记录；坏形 → INVALID。值原样落盘（~/$ENV: 展开属 spawn 消费面，写面不折叠） */
 function requiredEnvRecord(label: string, raw: unknown): Record<string, string> {
   const rec = asRecord(raw);
   if (rec === undefined || !Object.values(rec).every((v) => typeof v === 'string')) {
@@ -178,7 +178,7 @@ export function upsertExternalAgent(id: string, patch: ExternalAgentPatch): void
   const idx = entryIndexById(arr, label);
   if (idx === -1) {
     if (norm.preset === undefined && norm.command === undefined) {
-      throw new CatalogWriteError('INVALID', `externalAgents.${label} 新建须携带 preset 或 command`);
+      throw new CatalogWriteError('INVALID', `externalAgents.${label} must carry preset or command on create`);
     }
     const entry: Record<string, unknown> = { id: label };
     applyPatchFields(entry, norm);

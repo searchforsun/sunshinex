@@ -111,8 +111,9 @@ export function usageText(): string {
   sunshinex skills list [--scope=all|project|global] [--json]
                                           list skills along the source chain (project/user/learned/plugin, shadow marks)
   sunshinex skills install <git-url | owner/repo | local-dir> [--as <name>] [--force]
-  sunshinex skills remove <collection-name>               remove an installed skill collection (readback-guarded)
-                                          install skills into the global skills root (~/.sunshinex/skills)
+                                          install skills into the global skills root (~/.sunshinex/skills); --as installs the whole directory as a plugin collection
+  sunshinex skills remove <collection-name>
+                                          remove an installed skill collection (readback-guarded)
   sunshinex kb-index [dir]                build the knowledge-base index for md/txt files (billed embedding; kb_search source)
   sunshinex plugins list [--root <abs>] | validate <dir> | enable|disable <id> [--scope=global|project]
                                           list installed plugins / validate a plugin directory / toggle plugin enabled state
@@ -152,8 +153,10 @@ export function usageText(): string {
                                           GUI daemon（HTTP 控制面 + WS 事件流）
   sunshinex skills list [--scope=all|project|global] [--json]
                                           沿来源链列出技能（project/user/learned/plugin 分组，含遮蔽标注）
-  sunshinex skills install <git-url | owner/repo | 本地目录> [--force]
-                                          把技能安装到全局技能根（~/.sunshinex/skills）
+  sunshinex skills install <git-url | owner/repo | 本地目录> [--as <集合名>] [--force]
+                                          把技能安装到全局技能根（~/.sunshinex/skills）；--as 整目录作为插件集合安装
+  sunshinex skills remove <集合名>
+                                          卸载已安装的技能集合
   sunshinex kb-index [目录]               构建知识库索引（对目录内 md/txt 走计费 embedding；kb_search 检索源）
   sunshinex plugins list [--root <绝对路径>] | validate <目录> | enable|disable <id> [--scope=global|project]
                                           列出已装载插件 / 校验插件目录 / 切换插件启用态（schema 错误退出码 1）

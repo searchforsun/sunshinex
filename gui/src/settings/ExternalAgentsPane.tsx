@@ -10,15 +10,8 @@ import { resourceCacheKey, useResourcePane } from './use-resource-pane';
 import { randomUuid } from '../../../src/ids';
 import { useAutoToast } from '../use-auto-toast';
 import { createPersistedRegistry } from '../components/persisted-registry';
-import { extAgentCommandOf, setExtAgentEntries } from '../ext-agent-logos';
+import { PRESET_LOGOS, presetIdOfCommand, setExtAgentEntries } from '../ext-agent-logos';
 import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, SettingsView } from '../connection-types';
-import codexLogo from '../assets/agents/codex.svg?raw';
-import claudeCodeLogo from '../assets/agents/claude-code.svg?raw';
-import opencodeLogo from '../assets/agents/opencode.svg?raw';
-import dshLogo from '../assets/agents/dsh.svg?raw';
-import antigravityLogo from '../assets/agents/antigravity.svg?raw';
-import grokLogo from '../assets/agents/grok.svg?raw';
-import glmLogo from '../assets/agents/glm.svg?raw';
 
 /**
  * ExternalAgentsPane（外置智能体设置页,external-agents spec §6 / plan Task 12;2026-12-19 截图
@@ -43,8 +36,8 @@ import glmLogo from '../assets/agents/glm.svg?raw';
  * 无瓷贴——?raw 内联渲染使 svg 吃宿主 currentColor）;custom 条目兜底 lucide Bot。
  *
  * **探测**（2026-12-19 用户裁定三改）：Test 钮 → POST /settings/external-agents/probe——结果走
- * 项目规范 toast 三档（ok=绿/auth_required=黄/其余=红）,卡内不显示结果文案;状态点持久化
- * （createPersistedRegistry localStorage 跨刷新,绿 ok/黄 warn/红 err,未探测=灰点——项目点规范
+ * 项目规范 toast（ok=绿/其余=红）,卡内不显示结果文案;状态点持久化
+ * （createPersistedRegistry localStorage 跨刷新,绿 ok/红 err,未探测=灰点——项目点规范
  * sx-mcp-dot 同族）,详情行恒 = description+状态点+核心命令。探测参数恒用 `--version` 缺省——
  * probeArgs 字段已从 GUI 退役（配置键保留供手编）。
  *
@@ -62,38 +55,8 @@ export interface ExternalAgentsPaneConn {
   probeExternalAgent(id: string): Promise<ExternalAgentProbeView>;
 }
 
-/** 七家预置注册单点（与主仓 EXTERNAL_AGENT_PRESETS 键序同序）：preset id + 显示名 + logo 原文。
- *  编辑弹窗「类型」锁定回显与 logo 映射单点（AgentsPane 执行器下拉经 externalLogoOf 引用） */
-
-/** 外置条目 id -> 预置 logo 原文（会话呈现面产品图标路由单点;custom/未登记/undefined = undefined） */
-export function extAgentLogoOf(id: string | undefined): string | undefined {
-  const command = extAgentCommandOf(id);
-  return command === undefined ? undefined : externalLogoOf(command);
-}
-
-/** command → 预置 logo 原文（AgentsPane 执行器下拉 leading 消费;custom/表外 = undefined） */
-export function externalLogoOf(command: string): string | undefined {
-  const presetId = Object.keys(PRESET_COMMANDS).find((id) => PRESET_COMMANDS[id] === command);
-  return presetId === undefined ? undefined : PRESET_LOGOS.find((p) => p.id === presetId)?.svg;
-}
-
-/** command → 预置显示名（类型锁定回显;custom/表外 = undefined → 显示「自定义」） */
-export function externalPresetNameOf(command: string): string | undefined {
-  const presetId = Object.keys(PRESET_COMMANDS).find((id) => PRESET_COMMANDS[id] === command);
-  return presetId === undefined ? undefined : PRESET_LOGOS.find((p) => p.id === presetId)?.name;
-}
-const PRESET_LOGOS: ReadonlyArray<{ readonly id: string; readonly name: string; readonly svg: string }> = [
-  { id: 'codex', name: 'Codex', svg: codexLogo },
-  { id: 'claude-code', name: 'Claude Code', svg: claudeCodeLogo },
-  { id: 'opencode', name: 'OpenCode', svg: opencodeLogo },
-  { id: 'dsh', name: 'DeepSeek Harness', svg: dshLogo },
-  { id: 'antigravity', name: 'Antigravity', svg: antigravityLogo },
-  { id: 'grok', name: 'Grok Build', svg: grokLogo },
-  { id: 'glm', name: 'GLM Agent', svg: glmLogo },
-];
-
 /** daemon AGENT_ID_RE 同款（id 词法,AgentsPane 面同串） */
-const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+export const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 /** 读面缺省块（旧 daemon 无 externalAgents 键 = 合法空态,防 undefined 散射） */
 const EMPTY_VIEW: ExternalAgentsView = { entries: [], presets: [], warnings: [] };
@@ -107,21 +70,9 @@ function nextId(base: string, entries: ExternalAgentEntryView[]): string {
   return candidate;
 }
 
-/** 预置 id → 特征 command（服务端 EXTERNAL_AGENT_PRESETS 的对位键;仅用于把 presets 数组行
- *  映回预置 id——数组行不含键名） */
-const PRESET_COMMANDS: Readonly<Record<string, string>> = {
-  codex: 'codex',
-  'claude-code': 'claude',
-  opencode: 'opencode',
-  dsh: 'dsh',
-  antigravity: 'antigravity',
-  grok: 'grok',
-  glm: 'glm-acp-agent',
-};
-
 /** 条目 → 预置 id（按 command 对位;custom/自填 command = 无预置 → Bot 兜底） */
 function presetIdOfEntry(e: ExternalAgentEntryView): string | undefined {
-  return Object.keys(PRESET_COMMANDS).find((id) => PRESET_COMMANDS[id] === e.command);
+  return presetIdOfCommand(e.command);
 }
 
 /** 抽屉表单态（受控单对象;editing=true 时 id 锁定）。argsText=每行一个的 textarea 原文 */
@@ -158,7 +109,7 @@ export const PROBE_STORE = createPersistedRegistry<ExternalAgentProbeView>(
   },
 );
 
-/** 测试结果 toast 语义档（项目规范:ok=绿/auth_required=黄/其余=红——ProvidersPane 同族） */
+/** 测试结果 toast 语义档（项目规范:ok=绿/其余=红——ProvidersPane 同族） */
 type ToastMsg = { tone: 'ok' | 'warn' | 'err'; text: string };
 /** 探测状态视图缓存（id→probe 结果——渲染源;真身=PROBE_STORE 持久化注册表） */
 type ProbeState = Record<string, ExternalAgentProbeView | undefined>;
@@ -209,7 +160,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
     setFormError('');
     if (e === null) {
       // Custom 创建:类型恒「自定义」（2026-12-19 用户裁定,不支持弹窗切预置——预置实例走快速添加行）,
-      // id 随机串预填（custom-<4 位>,可改）
+      // id 随机串预填（custom-<8 位>,可改）
       setForm({ editing: false, originalId: '', preset: '', id: `custom-${randomUuid().slice(0, 8)}`, name: '', description: '', command: '', argsText: '', envRows: [], approval: 'ask', dialect: 'text' });
       return;
     }
@@ -289,8 +240,6 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
         const ver = r.version !== undefined ? ` · ${r.version}` : '';
         if (r.status === 'ok') {
           showToast({ tone: 'ok', text: t(`${e.name} connected${ver}`, `${e.name} 可用${ver}`) });
-        } else if (r.status === 'auth_required') {
-          showToast({ tone: 'warn', text: t(`${e.name} needs sign-in${r.detail !== undefined ? `: ${r.detail}` : ''}`, `${e.name} 需要登录${r.detail !== undefined ? `: ${r.detail}` : ''}`) });
         } else {
           showToast({ tone: 'err', text: t(`${e.name} unavailable (${r.status})${r.detail !== undefined ? `: ${r.detail}` : ''}`, `${e.name} 不可用（${r.status}）${r.detail !== undefined ? `: ${r.detail}` : ''}`) });
         }
@@ -313,8 +262,8 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   const detailOf = (e: ExternalAgentEntryView): JSX.Element => {
     const st = probeState[e.id];
     const cmd = `${e.command} ${e.args.join(' ')}`;
-    // 项目状态点规范(语音卡 sx-api-dot 同款 6px 几何):ok=绿(present)/auth_required=黄(warn)/其余=红(err)/未探测=灰
-    const dotCls = st === undefined ? 'sx-api-dot missing' : st.status === 'ok' ? 'sx-api-dot present' : st.status === 'auth_required' ? 'sx-api-dot warn' : 'sx-api-dot err';
+    // 项目状态点规范(语音卡 sx-api-dot 同款 6px 几何):ok=绿(present)/其余=红(err)/未探测=灰
+    const dotCls = st === undefined ? 'sx-api-dot missing' : st.status === 'ok' ? 'sx-api-dot present' : 'sx-api-dot err';
     const dotTip = st === undefined ? t('Not probed', '未探测') : st.status === 'ok' ? (st.version ?? 'ok') : (e.loginHint ?? st.detail ?? st.status);
     return (
       <span className="sx-ext-cmdline">

@@ -31,7 +31,7 @@ import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { useWelcomeFiles } from './use-welcome-files';
 import { useWelcomeSlash } from './use-welcome-slash';
 import { skillEntityRef } from '../pages/chat/use-command-palette';
-import { atEntitiesOf, useSessionPicks, type SessionPicksConn } from '../components/use-session-picks';
+import { atEntitiesOf, useSessionPicks } from '../components/use-session-picks';
 import { useWelcomeBranch } from './use-welcome-branch';
 import { WelcomeLogo } from '../components/welcome-logo';
 import { ModelMenu, currentChoiceOf, modelLabelOf } from '../model-menu';
@@ -128,7 +128,7 @@ export function WelcomeComposer({
   const [filePalActive, setFilePalActive] = useState(0);
   /** @ 面板实体候选（会话域；欢迎页与会话内 @ 同源——「@ 也要展示会话上下文」）：共享
    *  useSessionPicks 聚合 + 桶排单点；键盘/渲染与文件行共用同一全局游标（实体在前文件在后）。 */
-  const sessionPicks = useSessionPicks(conn as unknown as SessionPicksConn, undefined);
+  const sessionPicks = useSessionPicks(conn, undefined);
   const atEntities: AtEntityRow[] = atEntitiesOf(sessionPicks, undefined, undefined);
   const atEntityRows = filterAtEntities(atEntities, filePal?.query ?? '');
   const onPickAtEntity = (row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {

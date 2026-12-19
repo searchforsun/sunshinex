@@ -140,7 +140,7 @@ export function useConnectionWiring(deps: ConnectionWiringDeps): Connection | nu
       onSuperseded,
       onEvent: (sessionId, e: SessionEvent, seq: number) => {
         // 外置子智能体路由表（会话级）：事件盖戳/队友创建/spawn 入参 -> label->external id
-        const p0 = e.payload as Record<string, unknown> | undefined;
+        const p0 = e.payload;
         const ext0 = typeof p0?.externalAgent === 'string' && p0.externalAgent !== '' ? p0.externalAgent : undefined;
         if (ext0 !== undefined) {
           if (typeof p0?.subagent === 'string' && p0.subagent !== '') noteSubagentExternal(p0.subagent, ext0);

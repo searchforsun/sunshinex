@@ -43,7 +43,7 @@ import { useAppRewind } from './use-app-rewind';
 import { useHeavyTabLru } from './use-heavy-tab-lru';
 import { OPEN_SETTINGS_PANE_EVENT, prefetchEditorIcons } from './ui-util';
 import { cacheClearResultText, clearCacheAll } from './cache-clear';
-import { noteSubagentExternal } from './ext-agent-logos';
+import { noteSubagentExternal, resetSubagentExternals } from './ext-agent-logos';
 import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
@@ -212,6 +212,11 @@ function AppShell(): JSX.Element {
     }
     return { running, done };
   }, [subagentRows, bgTasks]);
+  // 会话切换清 label 路由表（跨会话同名 label 可指向不同条目,不清端则旧映射误标产品图标）——
+  // 声明序在下方三个回填 effect 之前,同提交内先清后填
+  useEffect(() => {
+    resetSubagentExternals();
+  }, [openSessionId]);
   // 重载恢复面：同步子智能体行/后台账本/团队名册 -> label 路由表（实体芯片/消息气泡等只持名字的面）
   useEffect(() => {
     for (const r of subagentRows) if (r.externalAgent !== undefined) noteSubagentExternal(r.name, r.externalAgent);
@@ -587,7 +592,7 @@ function AppShell(): JSX.Element {
     sunxPeerFocus, focusSunxPeer, clearSunxPeerFocus,
     openBoardTab, openTabType, openTabLit, openArtifactsTab, hiddenMenuIds, closeTabInSession, closeDockTab,
     handlePtyAllocated, ptyIdFor, webPoolItems, curSeatRef,
-  } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, agentExtRef, probe: PROBE });
+  } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, agentExtRef, onOpError: showOpError, probe: PROBE });
 
   /** 应用级导航历史(use-nav-history 单点,技术债 D53 批D 外提):记录/回放/控制面/
    *  Alt+←/→ 键面一条链一个文件(navLock 回放抑制/零过期闭包语义随码);落点动词注入

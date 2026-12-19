@@ -10,7 +10,7 @@ import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { ClampBlock } from '../clamp-block';
 import { swrGet } from '../swr-cache';
-import { externalLogoOf } from './ExternalAgentsPane';
+import { externalLogoOf } from '../ext-agent-logos';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**

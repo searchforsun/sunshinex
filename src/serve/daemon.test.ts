@@ -1829,10 +1829,10 @@ describe('G8c T5 /settings/agents 端点', () => {
       const put = async (b: unknown): Promise<Response> =>
         fetch(`${base}/settings/agents`, { method: 'PUT', headers: AUTH, body: JSON.stringify(b) });
 
-      // project 全量形状:name 首位+description/memory/isolation/executor 按需追加+多行正文原样
+      // project 全量形状:name 首位+description/memory/isolation/executor/model/effort 按需追加+多行正文原样
       const full = await put({
         root: proj, scope: 'project', op: 'upsert', id: 'newagent',
-        frontmatter: { name: 'New Agent', description: 'does many things', memory: true, isolation: 'worktree', executor: 'external:claude-1' },
+        frontmatter: { name: 'New Agent', description: 'does many things', memory: true, isolation: 'worktree', executor: 'external:claude-1', model: 'b/m2', effort: 'high' },
         body: 'Frame line one.\nLine two.',
       });
       assert.equal(full.status, 200, 'project upsert 应 200');
@@ -1841,8 +1841,8 @@ describe('G8c T5 /settings/agents 端点', () => {
       // agentsDir 单点——存储归一定版）
       assert.equal(
         fs.readFileSync(path.join(proj, '.sunshinex', 'agents', 'newagent', 'agent.md'), 'utf8'),
-        '---\nname: New Agent\ndescription: does many things\nmemory: true\nisolation: worktree\nexecutor: external:claude-1\n---\nFrame line one.\nLine two.',
-        '生成 agent.md:frontmatter 键序 name 首位,可选键按需,正文原样(落新家)',
+        '---\nname: New Agent\ndescription: does many things\nmemory: true\nisolation: worktree\nexecutor: external:claude-1\nmodel: b/m2\neffort: high\n---\nFrame line one.\nLine two.',
+        '生成 agent.md:frontmatter 键序 name 首位,可选键按需(model/effort 覆写透传),正文原样(落新家)',
       );
 
       // global 最小形状:仅 name(可选键全缺省不落行)+缺省空正文;root 被忽略(定向 userConfigDir,decoy 不产目录)
@@ -1852,14 +1852,23 @@ describe('G8c T5 /settings/agents 端点', () => {
       assert.equal(fs.readFileSync(path.join(home, '.sunshinex', 'agents', 'mini', 'agent.md'), 'utf8'), '---\nname: Mini\n---\n', '最小生成:仅 name 键+空正文');
       assert.equal(fs.existsSync(decoy), false, 'scope=global 忽略 root:不产生目录副作用');
 
+      // enabled:false 透传（upsert 整写面——写端点丢键则既有停用条目经 GUI 编辑复活,此处为判别锚）
+      const off = await put({ root: proj, scope: 'project', op: 'upsert', id: 'offagent', frontmatter: { name: 'Off Agent', enabled: false } });
+      assert.equal(off.status, 200, 'enabled:false upsert 应 200');
+      assert.equal(
+        fs.readFileSync(path.join(proj, '.sunshinex', 'agents', 'offagent', 'agent.md'), 'utf8'),
+        '---\nname: Off Agent\nenabled: false\n---\n',
+        'enabled:false 落盘为停用行(renderAgentMd)',
+      );
+
       // 写后 GET:清单含新条目(全字段透出)且 view 零 warnings——生成物必合法(写后回读验证的对外可见面)
       const r = await fetch(`${base}/settings/agents?root=${encodeURIComponent(proj)}`, { headers: AUTH });
       const body = (await r.json()) as AgentsBody;
       assert.deepEqual(body.view.entries.find((e) => e.id === 'newagent'), {
         id: 'newagent', name: 'New Agent', description: 'does many things', memory: true,
-        isolation: 'worktree', executor: 'external:claude-1', externalAgent: 'claude-1', enabled: true, source: 'project', shadowed: false,
+        isolation: 'worktree', executor: 'external:claude-1', model: 'b/m2', effort: 'high', externalAgent: 'claude-1', enabled: true, source: 'project', shadowed: false,
         bodyPreview: 'Frame line one.\nLine two.',
-      }, '新条目全字段透出(bodyPreview=正文预览;enabled=Task 27.5 富化恒在场)');
+      }, '新条目全字段透出(bodyPreview=正文预览;model/effort 覆写透出;enabled=Task 27.5 富化恒在场)');
       assert.deepEqual(body.view.warnings, [], 'upsert 生成物零 warnings(生成物必过装配解析器)');
       const g = await fetch(`${base}/settings/agents`, { headers: AUTH });
       const gBody = (await g.json()) as AgentsBody;

@@ -19,9 +19,11 @@ export function useSideChats(deps: {
   setTabStates: Dispatch<SetStateAction<TabStates>>;
   sideSinksRef: MutableRefObject<Map<string, MutableRefObject<ChatSink | null>>>;
   sideParentRef: MutableRefObject<Map<string, string>>;
+  /** 用户意图下发失败上抛口（草稿期模型/强度选择——吞错=选择结果与呈现不一致且无提示） */
+  onOpError?: (err: unknown) => void;
   probe: ReturnType<typeof registryProbe>;
 }) {
-  const { connInstance, connRef, page, openSessionId, openRoot, tabStates, setTabStates, sideSinksRef, sideParentRef } = deps;
+  const { connInstance, connRef, page, openSessionId, openRoot, tabStates, setTabStates, sideSinksRef, sideParentRef, onOpError } = deps;
   const PROBE = deps.probe;
   /** 草稿升级(首条发送才 fork):fork 主会话(side 标记;daemon 运行中亦放行——
    *  只读复制与源会话互不干扰)→ 取持久化编号题 → 首条文本登记 App 态位(挂真 Chat 后经
@@ -34,9 +36,10 @@ export function useSideChats(deps: {
     sideSinksRef.current.set(r.sessionId, { current: null });
     sideParentRef.current.set(r.sessionId, openSessionId);
     releaseSide(r.sessionId);
-    // 草稿期模型/思考强度选择随首条落到新 side 会话（fork 新会话默认不继承主会话 meta 的 effort）
-    if (selection?.model !== undefined) await conn.setSessionModel(r.sessionId, selection.model).catch(() => undefined);
-    if (selection?.effort !== undefined) await conn.setSessionEffort(r.sessionId, selection.effort).catch(() => undefined);
+    // 草稿期模型/思考强度选择随首条落到新 side 会话（fork 新会话默认不继承主会话 meta 的 effort）；
+    // 失败上抛（用户明确选过的值静默丢失=呈现与实况不一致，装饰性 title 兜底 catch 不在此列）
+    if (selection?.model !== undefined) await conn.setSessionModel(r.sessionId, selection.model).catch(onOpError);
+    if (selection?.effort !== undefined) await conn.setSessionEffort(r.sessionId, selection.effort).catch(onOpError);
     // 持久化编号题(daemon fork 落 meta「辅助对话 N」;页签显编号)
     const title = await conn.getSessionTitle(r.sessionId).then((x) => (typeof x.title === 'string' && x.title !== '' ? x.title : undefined)).catch(() => undefined);
     // 「fork 时要给模型加说明」:首条播种注入 fork 说明——以上是主会话上下文、

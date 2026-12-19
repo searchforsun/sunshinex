@@ -73,7 +73,7 @@ export function fireScheduledOn(rt: SessionRuntime, rec: WakeScheduleRecord, lat
       runner.attachParent(() => ({ maxSteps: reactorMaxStepsEnv() ?? 400, ...(tokenCap !== undefined ? { tokenCap } : {}) }));
     }
     try {
-      // 名称必传(2026-12-17 用户裁定):到点派发同样直传 label(rec.note=schedule_task label),
+      // 名称必传(裁定单点见 subagent LABEL_REQUIRED_MSG):到点派发同样直传 label(rec.note=schedule_task label),
       // 缺名由 forkDispatch 统一 INVALID_ARG 报错(catch 落日志),不做缺省名兼容
       // external 随存档回放透传(arm 面落档→机制行→此处,零 fork 外置分流与手动 dispatch 同源)
       forkDispatch(runner, { spec: rec.taskSpec, label: rec.note, ...(rec.external !== undefined ? { external: rec.external } : {}) });

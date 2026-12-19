@@ -434,11 +434,15 @@ export interface AutoCompactionBudget {
   rereadTokenBudget: number;
 }
 
-/** 自动压缩预算单点（Reactor observe 与 daemon 提交前置同源）：窗口→阈值倒推 reserve→摘要/重读各半 */
-export function autoCompactionBudget(model?: { contextWindow?: number }): AutoCompactionBudget {
-  const total = resolveRunWindow(model);
+/** 压缩预算单点（总量→阈值倒推 reserve→摘要/重读各半）：Reactor observe、daemon 提交前置与 loop 剩余预算转译三方同源 */
+export function reactorBudgetOf(total: number): AutoCompactionBudget {
   const reserve = Math.floor(total * compactionReserveFromThreshold(compactionThreshold()));
   return { total, reserve, summaryTokenBudget: Math.floor(reserve / 2), rereadTokenBudget: Math.floor(reserve / 2) };
+}
+
+/** 自动压缩预算（Reactor observe 与 daemon 提交前置同源）：按模型窗口取总量 */
+export function autoCompactionBudget(model?: { contextWindow?: number }): AutoCompactionBudget {
+  return reactorBudgetOf(resolveRunWindow(model));
 }
 
 /** 提交前置自动压缩判定（与 Reactor observe 同口径）：snapshot+compacted+chain(+待追加条目) 估算超阈值即 true。

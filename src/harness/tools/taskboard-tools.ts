@@ -129,7 +129,7 @@ export function makeTaskBoardTools(
       const dependsOn = Array.isArray(raw.dependsOn)
         ? raw.dependsOn.map(String).filter((d) => d !== '' && !jsonAbsent(d, true))
         : undefined;
-      // 名称必传(2026-12-17 用户裁定「名称不是必传的直接报错给模型」):空标题落板=看板只显
+      // 名称必传(裁定单点见 subagent LABEL_REQUIRED_MSG):空标题落板=看板只显
       // taskId 不可辨——缺省即 INVALID_ARG 让模型当轮补名重试
       const title = String(raw.title ?? '').trim();
       if (title === '') {

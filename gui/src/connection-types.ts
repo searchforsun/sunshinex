@@ -697,7 +697,7 @@ export interface ExternalAgentsOpInput {
 /** POST /settings/external-agents/probe 应答（主仓 ExternalAgentProbeResult 状态闭集同构）：
  *  失败即结果非错误码（登录态不预判——运行时报错 + loginHint 呈现归 GUI 面） */
 export interface ExternalAgentProbeView {
-  status: 'ok' | 'not_installed' | 'handshake_failed' | 'auth_required' | 'error';
+  status: 'ok' | 'not_installed' | 'handshake_failed' | 'error';
   detail?: string;
   version?: string;
 }

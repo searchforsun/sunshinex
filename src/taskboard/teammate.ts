@@ -105,11 +105,6 @@ export class TeamRegistry {
     return t.teamId;
   }
 
-  /** 成员外置智能体 id（外置队友;内置/未注册=undefined） */
-  externalIdOf(name: string): string | undefined {
-    return this.teammates.get(name)?.externalAgentId();
-  }
-
   /** 单停(幂等:Teammate.stop 自身幂等,未注册静默) */
   stop(name: string): void {
     this.teammates.get(name)?.stop();
