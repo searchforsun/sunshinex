@@ -11,7 +11,7 @@ import { ExternalAgentRunner } from './runner';
 
 type RunResult = Result<{ reply: string; tokens: number }>;
 
-/** fake sandbox(照 taskboard external-cli.test.ts 的 FakeSandbox 形态):execBackground 捕获
+/** fake sandbox:execBackground 捕获
  *  cmd/input/cwd 返回递增 pid,onData/onExit 由测试手动驱动(含撕裂场景);killBackground 记录被杀
  *  pid;spawnedCount/maxInFlight 为并发帽断言计数器;failMsgOnSpawn 补 Result-fail 形态注入 */
 class FakeSandbox {
@@ -97,7 +97,12 @@ test('cli text 方言:argv 占位替换+quote,exit0=reply,512KB 截尾', async (
   assert.ok(r.ok, `run 应成功:${r.ok ? '' : r.error.message}`);
   assert.deepEqual(r.value, { reply: 'final text', tokens: 0 }, 'exit 0 = ok,reply=全量缓冲,tokens=0');
   assert.equal(sb.cmds[0], `'opencode' 'run' 'say '\\''the'\\'' thing'`, 'command/arg 逐个单引号转义,{prompt} 占位替换为 quoted prompt');
-  assert.deepEqual(events, [], 'text 方言不发 token 事件');
+  assert.deepEqual(events.map((e) => e.type), ['model-start', 'done'], 'text 方言仅轮边界（不发 token）');
+  assert.equal(events[0]!.payload!.subagent, 'L', 'model-start payload.subagent=label');
+  assert.equal(events[0]!.payload!.externalAgent, 'opencode', 'model-start payload.externalAgent=条目 id');
+  assert.equal(events[1]!.text, 'final text', 'done text=终稿');
+  assert.equal(events[1]!.payload!.subagent, 'L', 'done payload.subagent=label');
+  assert.equal(events[1]!.payload!.externalAgent, 'opencode', 'done payload.externalAgent=条目 id');
   // 512KB cap 截尾(保尾——CLI 结论段在后):超限缓冲只留尾部 512KB
   const p2 = runner.run({ id: 'opencode', label: 'L', prompt: 'big', deadlineAt: Date.now() + 10_000 });
   await flush();
@@ -137,9 +142,13 @@ test('claude 方言:行翻译事件转发 onEvent(带 payload.subagent=label),re
   const r = await p;
   assert.ok(r.ok, `run 应成功:${r.ok ? '' : r.error.message}`);
   assert.deepEqual(r.value, { reply: 'done', tokens: 42 }, 'result 行结论+usage(input+output)');
-  assert.deepEqual(events.map((e) => `${e.type}:${e.text}`), ['token:hello '], '翻译事件经 onEvent 转发,坏行零产出');
-  assert.equal(events[0]!.payload!.subagent, 'cc-1', '事件 payload.subagent = req.label');
-  assert.equal(events[0]!.payload!.externalAgent, 'claude', '事件 payload.externalAgent = 条目 id(runner 单点盖戳,GUI 产品图标路由键)');
+  assert.deepEqual(events.map((e) => `${e.type}:${e.text}`), ['model-start:undefined', 'token:hello ', 'done:done'], '翻译事件经 onEvent 转发,坏行零产出;轮首 model-start/轮尾 done');
+  assert.equal(events[0]!.payload!.subagent, 'cc-1', 'model-start payload.subagent = req.label');
+  assert.equal(events[0]!.payload!.externalAgent, 'claude', 'model-start payload.externalAgent = 条目 id');
+  assert.equal(events[1]!.payload!.subagent, 'cc-1', 'token payload.subagent = req.label');
+  assert.equal(events[1]!.payload!.externalAgent, 'claude', 'token payload.externalAgent = 条目 id(runner 单点盖戳,GUI 产品图标路由键)');
+  assert.equal(events[2]!.payload!.subagent, 'cc-1', 'done payload.subagent = req.label');
+  assert.equal(events[2]!.payload!.externalAgent, 'claude', 'done payload.externalAgent = 条目 id');
 });
 
 test('codex 方言:stdin 投递+jsonl 翻译,agent_message 聚合正文、turn.completed 收 tokens', async () => {

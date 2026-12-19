@@ -117,7 +117,7 @@ export function usageText(): string {
   sunshinex plugins list [--root <abs>] | validate <dir> | enable|disable <id> [--scope=global|project]
                                           list installed plugins / validate a plugin directory / toggle plugin enabled state
   sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]
-                                          manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=internal-team|external-cli] [--body-file=<path>])
+                                          manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<path>])
   sunshinex settings get <key> | set <key> <value> [--scope=global|project]
                                           read or write a semantic settings key (unknown keys fail with exit 1)
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
@@ -158,7 +158,7 @@ export function usageText(): string {
   sunshinex plugins list [--root <绝对路径>] | validate <目录> | enable|disable <id> [--scope=global|project]
                                           列出已装载插件 / 校验插件目录 / 切换插件启用态（schema 错误退出码 1）
   sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]
-                                          管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=internal-team|external-cli] [--body-file=<路径>]）
+                                          管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<路径>]）
   sunshinex settings get <键> | set <键> <值> [--scope=global|project]
                                           读写语义设置键（未知键报错并退出码 1）
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]

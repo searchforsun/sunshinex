@@ -1025,7 +1025,7 @@ export async function handleAgentsPut(io: ConfigHandlerIo, req: http.IncomingMes
         ...(fm.description !== undefined ? { description: fm.description } : {}),
         ...(fm.memory === true ? { memory: true } : {}),
         ...(fm.isolation !== undefined ? { isolation: fm.isolation as 'worktree' } : {}),
-        ...(fm.executor !== undefined ? { executor: fm.executor as 'internal-team' | 'external-cli' } : {}),
+        ...(fm.executor !== undefined ? { executor: fm.executor } : {}),
         body: bodyText,
       } satisfies AgentUpsertSpec;
     },

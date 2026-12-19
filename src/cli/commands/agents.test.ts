@@ -64,7 +64,7 @@ function addReviewer(f: Fixture): string {
     '--description=reviews code changes',
     '--memory',
     '--isolation=worktree',
-    '--executor=internal-team',
+    '--executor=external:claude-1',
     `--body-file=${bodyPath}`,
   ]);
   assert.equal(r.status, 0, `前置 add 应 exit 0，stderr：${r.stderr}`);
@@ -80,7 +80,7 @@ test('① add（全旗标 + --body-file）→ agent.md 落盘 frontmatter 六件
     assert.ok(md.includes('description: reviews code changes'), 'frontmatter 应含 description');
     assert.ok(md.includes('memory: true'), '--memory 应落 memory: true');
     assert.ok(md.includes('isolation: worktree'), 'frontmatter 应含 isolation');
-    assert.ok(md.includes('executor: internal-team'), 'frontmatter 应含 executor');
+    assert.ok(md.includes('executor: external:claude-1'), 'frontmatter 应含 executor');
     assert.ok(md.includes('Be strict.'), '正文应来自 --body-file 读入');
     const list = runCli(f, ['list']);
     assert.equal(list.status, 0, `list 应 exit 0，stderr：${list.stderr}`);
@@ -110,7 +110,7 @@ test('② list --json：条目标注 scope/shadowed/enabled 与 meta 字段', ()
     assert.equal(e!.meta.name, 'Reviewer');
     assert.equal(e!.meta.memory, true);
     assert.equal(e!.meta.isolation, 'worktree');
-    assert.equal(e!.meta.executor, 'internal-team');
+    assert.equal(e!.meta.executor, 'external:claude-1');
     assert.equal(e!.meta.enabled, true, '缺省启用');
   } finally {
     cleanup(f);

@@ -62,7 +62,7 @@ function agentOfTask(task: BoardTask, delegations: readonly Delegation[]): Deleg
 /** 执行体显示名：优先板态 executedBy/assignee（成员名）；委派 label 与 task id 同文时不当作智能体名 */
 function agentDisplayName(task: BoardTask, d: Delegation | undefined): string {
   const by = task.executedBy;
-  if (typeof by === 'string' && by !== '' && by !== 'external-cli') return by;
+  if (typeof by === 'string' && by !== '') return by;
   if (typeof task.assignee === 'string' && task.assignee !== '') return task.assignee;
   if (d === undefined) return '';
   if (d.label === task.id) return '';
@@ -123,7 +123,7 @@ function membersOfTeam(
   const names = new Set<string>();
   for (const task of tasks) {
     if (typeof task.assignee === 'string' && task.assignee !== '') names.add(task.assignee);
-    if (typeof task.executedBy === 'string' && task.executedBy !== '' && task.executedBy !== 'external-cli') {
+    if (typeof task.executedBy === 'string' && task.executedBy !== '') {
       names.add(task.executedBy);
     }
   }

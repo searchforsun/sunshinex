@@ -130,17 +130,17 @@ function invalid(fn: () => void): void {
 test('upsertAgent: 写出文件 reparse 字段全对（enabled 缺省 true）+ 键序 name 首位字节级钉死；global 落 HOME 桩；零 tmp 残片', () => {
   withHome((home) => {
     const p = mkdtempSync(join(tmpdir(), 'p'));
-    upsertAgent(p, 'project', 'alpha', { name: 'Alpha', description: 'do things', memory: true, isolation: 'worktree', executor: 'internal-team', body: 'BODY' });
+    upsertAgent(p, 'project', 'alpha', { name: 'Alpha', description: 'do things', memory: true, isolation: 'worktree', executor: 'external:claude-1', body: 'BODY' });
     const file = join(agentsDir('project', p), 'alpha', 'agent.md');
     const md = readFileSync(file, 'utf8');
     // 字节级钉死：renderAgentMd 迁移契约——键序 name→description→memory→isolation→executor，enabled 缺省不落行
-    assert.equal(md, '---\nname: Alpha\ndescription: do things\nmemory: true\nisolation: worktree\nexecutor: internal-team\n---\nBODY');
+    assert.equal(md, '---\nname: Alpha\ndescription: do things\nmemory: true\nisolation: worktree\nexecutor: external:claude-1\n---\nBODY');
     const meta = parseAgentFrontmatter(md);
     assert.equal(meta.name, 'Alpha');
     assert.equal(meta.description, 'do things');
     assert.equal(meta.memory, true);
     assert.equal(meta.isolation, 'worktree');
-    assert.equal(meta.executor, 'internal-team');
+    assert.equal(meta.executor, 'external:claude-1');
     assert.equal(meta.enabled, true, 'enabled 缺省 true（解析面缺省语义，文件无该行）');
     assert.equal(meta.body, 'BODY');
     assert.deepEqual(readdirSync(join(agentsDir('project', p), 'alpha')), ['agent.md'], '原子写零 tmp 残片');

@@ -1,5 +1,5 @@
 /** 外部进程并发帽信号量单点（spec §5.1：帽防失控非限能力——外部进程不经 SUBAGENT_LIMIT 保护）：
- *  acquire/release 逐字沿用 taskboard ExternalCliExecutor 形态（active/waiters/FIFO）。排队等待计入
+ *  acquire/release 单点形态（active/waiters/FIFO）。排队等待计入
  *  调用方 deadline（竞速定时器基线在获得槽位后才取，排队超预算自然短促失败）。收编动机：taskboard
  *  外部执行体与 external-agents runner 两消费方共用同一限流语义，后续 taskboard 改引此单点。 */
 export class Semaphore {

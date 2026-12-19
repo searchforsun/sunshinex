@@ -3,7 +3,7 @@
  *  跨行状态显式经 DialectState 传入更新,事件以数组返回(不内嵌 emit 回调),消费方自持状态并
  *  逐事件发射;行内多事件共享同一 ts(由调用点传入)。单点动机:taskboard external 执行体与
  *  external-agents 会话装配两消费方共享同一翻译语义,taskboard 侧既有回归锚
- *  (external-cli.test.ts)字节级钉死 claude 分支行为。黑盒韧性:坏 JSON/未知行忽略;
+ *  字节级钉死 claude 分支行为。黑盒韧性:坏 JSON/未知行忽略;
  *  tool_result 配对按发序 FIFO 尽力而为(外部 CLI 输出非契约面)。 */
 import type { SessionEvent } from '../../types';
 
@@ -48,7 +48,7 @@ function usageTokens(usage: unknown): number {
     + (typeof u.input_tokens === 'number' ? u.input_tokens : 0);
 }
 
-/** claude-code stream-json 行翻译(语义逐字保持 taskboard external-cli.ts 原三分支——回归锚):
+/** claude-code stream-json 行翻译(语义对齐 Claude Code --output-format stream-json 事件流):
  *  assistant content 块(text→token、tool_use→tool-call 自增 callId 入 FIFO)、user content
  *  含 tool_result→tool-result FIFO 出队配对、result 行→conclusion+tokens(input+output)。
  *  空/坏 JSON/未知行忽略返回空数组。 */

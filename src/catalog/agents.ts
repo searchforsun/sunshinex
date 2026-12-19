@@ -41,7 +41,7 @@ export interface AgentEntry {
     version: string;
     memory: boolean;
     isolation?: 'worktree';
-    /** 执行器声明（2026-12-19 语义重定义）：internal-team/external-cli 旧形 + `external:<id>`（路由外置智能体） */
+    /** 执行器声明（2026-12-19 语义重定义）：`external:<id>`（路由外置智能体；缺省=内置角色） */
     executor?: string;
     /** `executor: external:<id>` 的 id 提取（视图面直出，GUI 执行器下拉回显消费） */
     externalAgent?: string;
@@ -124,7 +124,7 @@ export interface AgentUpsertSpec {
   description?: string;
   memory?: boolean;
   isolation?: 'worktree';
-  /** internal-team/external-cli 旧形 + `external:<id>` 新形（外置智能体路由，2026-12-19 用户裁定） */
+  /** `external:<id>`（外置智能体路由，2026-12-19 用户裁定；缺省=内置角色） */
   executor?: string;
   /** 角色专属模型覆写（model id；缺省=跟随主对话） */
   model?: string;
@@ -197,8 +197,8 @@ export function upsertAgent(root: string | null, scope: Scope, id: string, spec:
   if (spec.isolation !== undefined && spec.isolation !== 'worktree') {
     throw new CatalogWriteError('INVALID', `agent isolation must be "worktree", got ${JSON.stringify(spec.isolation)}`);
   }
-  if (spec.executor !== undefined && spec.executor !== 'internal-team' && spec.executor !== 'external-cli' && !/^external:.+/.test(spec.executor)) {
-    throw new CatalogWriteError('INVALID', `agent executor must be "internal-team" | "external-cli" | "external:<agent-id>", got ${JSON.stringify(spec.executor)}`);
+  if (spec.executor !== undefined && !/^external:.+/.test(spec.executor)) {
+    throw new CatalogWriteError('INVALID', `agent executor must be "external:<agent-id>", got ${JSON.stringify(spec.executor)}`);
   }
   // effort 值域守卫（越型值会被解析面静默丢弃 → 「写了不生效」死行，写面即拒；归一大小写后落行）
   const effort = spec.effort !== undefined ? parseEffort(spec.effort) : undefined;

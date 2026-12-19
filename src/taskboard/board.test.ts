@@ -13,7 +13,6 @@ import type { BoardTask } from './model';
 import { SessionEvent } from '../types';
 import { teamTokenCapEnv } from '../config/termination-config';
 import type { TaskRegistry } from '../harness/tasks';
-import type { ExternalExecutorLike } from './executors/external-cli';
 
 function tmpdir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -103,7 +102,6 @@ function makeStubTeam(opts: {
     name: 'worker',
     teamId: opts.teamId,
     stopped: false,
-    externalAgentId: () => 'claude-1',
     kick(): void {
       if (claiming || worker.stopped) return;
       claiming = true;
@@ -170,7 +168,6 @@ function makeBoard(tmp: string, opts?: {
   hangAll?: boolean;
   teamTokenCap?: number;
   tokens?: number;
-  externalExecutor?: ExternalExecutorLike;
 }): Harness {
   const events: SessionEvent[] = [];
   const calls: string[] = [];
@@ -194,7 +191,6 @@ function makeBoard(tmp: string, opts?: {
     onEvent: (e) => events.push(e),
     now: (() => { let n = 1000; return () => ++n; })(),
     ...(opts?.teamTokenCap !== undefined ? { teamTokenCap: opts.teamTokenCap } : {}),
-    ...(opts?.externalExecutor !== undefined ? { externalExecutor: opts.externalExecutor } : {}),
   });
   boardRef = board;
   board.init();
@@ -324,49 +320,6 @@ test('用户中止回写 cancelled:ABORTED 与 interrupted 不落 failed', async
       assert.ok(blocked, `${title} 下游 task-blocked`);
       assert.deepEqual((blocked!.payload as Record<string, unknown>).blockedBy, [id]);
     }
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
-test('external-cli stopTask 调用 stop,已取消的委派收口不是 failed', async () => {
-  const tmp = tmpdir('sunshinex-tb-ext-stop-');
-  try {
-    const events: SessionEvent[] = [];
-    let release: () => void = () => {};
-    const hang = new Promise<void>((res) => { release = res; });
-    let stopped = '';
-    const { agentTeams, teamId } = attachTeam();
-    const board = new TaskBoard({
-      store: new TeamStore(path.join(tmp, 'teams', 'main')),
-      registry: registryStub,
-      agentTeams,
-      externalExecutor: {
-        stop: (id: string) => { stopped = id; },
-        run: async () => { await hang; return { ok: false, reply: 'killed', tokens: 3 }; },
-      },
-      onEvent: (e) => events.push(e),
-      now: (() => { let n = 1000; return () => ++n; })(),
-    });
-    board.init();
-    const a = board.create({ teamId, title: 'A', spec: 'a', executor: 'external-cli' });
-    assert.ok(a.ok);
-    const idA = a.value.taskId;
-    const b = board.create({ teamId, title: 'B', spec: 'b', dependsOn: [idA] });
-    assert.ok(b.ok);
-    await drain();
-    assert.equal(board.snapshot().tasks[idA]!.status, 'running');
-    assert.ok(board.stopTask(idA).ok);
-    assert.equal(stopped, idA, 'external stop 被调用');
-    assert.equal(board.snapshot().tasks[b.value.taskId]!.status, 'pending');
-    assert.ok(events.some((e) => e.type === 'task-blocked'));
-    release();
-    await drain();
-    await drain();
-    assert.equal(board.snapshot().tasks[idA]!.status, 'cancelled', '迟到回写不覆盖 cancelled');
-    const ended = events.filter((e) => e.type === 'delegation-ended');
-    assert.equal(ended.length, 1);
-    assert.equal((ended[0]!.payload as Record<string, unknown>).status, 'skipped');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -650,26 +603,6 @@ test('set_dependency 环检测;限流;id 方言', async () => {
     for (let i = 0; i < 60; i++) h.board.create({ teamId: h.teamId, title: `bulk${i}`, spec: 'x', dependsOn: [idAnchor] });
     const over = h.board.create({ teamId: h.teamId, title: 'over', spec: 'x', dependsOn: [idAnchor] });
     assert.equal(over.ok, false);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
-test('create executor 提示入板', async () => {
-  const tmp = tmpdir('sunshinex-tb-exec-');
-  try {
-    const h = makeBoard(tmp);
-    const r = h.board.create({ teamId: h.teamId, title: 'A', spec: 'a', executor: 'external-cli' });
-    assert.ok(r.ok);
-    const idA = r.value.taskId;
-    assert.equal(h.board.snapshot().tasks[idA]!.executorHint, 'external-cli');
-    const ev = h.events.find((e) => e.type === 'task-created');
-    assert.equal((ev!.payload as Record<string, unknown>).executorHint, 'external-cli');
-    assert.equal((ev!.payload as Record<string, unknown>).teamId, h.teamId);
-    assert.equal((ev!.payload as Record<string, unknown>).teamName, 'alpha', '卡头直播：task-created 携注册表队名');
-    assert.equal((ev!.payload as Record<string, unknown>).teamCreatedAt, 1);
-    await drain();
-    assert.equal(h.board.snapshot().tasks[idA]!.status, 'success');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -1065,24 +998,3 @@ test('retryOf 仅限异常终态(2026-11-04 用户裁定):success 拒绝,pending
   }
 });
 
-test('executorHint external-cli 但 assignee 命中活成员 -> 成员路径优先(旧执行器不劫持外置成员)', async () => {
-  const tmp = tmpdir('sunshinex-tb-ext-prec-');
-  try {
-    let legacyCalls = 0;
-    const h = makeBoard(tmp, {
-      externalExecutor: {
-        run: async () => { legacyCalls += 1; return { ok: false, reply: '(no conclusion)', tokens: 0 }; },
-      },
-    });
-    const r = h.board.create({ teamId: h.teamId, title: 'A', spec: 'do A', assignee: 'worker', executor: 'external-cli' });
-    assert.ok(r.ok);
-    await flushStub();
-    await flushStub();
-    assert.equal(legacyCalls, 0, '显式指派给成员后不得再走 legacy external-cli 执行器');
-    const snap = h.board.snapshot().tasks[r.value.taskId]!;
-    assert.equal(snap.status, 'success');
-    assert.equal(snap.executedBy, 'worker');
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});

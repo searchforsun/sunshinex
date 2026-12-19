@@ -87,7 +87,7 @@ export function makeTaskBoardTools(
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['teamId', 'title', 'spec', 'dependsOn', 'assignee', 'executor', 'retryOf'],
+      required: ['teamId', 'title', 'spec', 'dependsOn', 'assignee', 'retryOf'],
       properties: {
         teamId: { type: 'string', description: 'teamId from create_agent_team.' },
         title: { type: 'string', description: 'Required short descriptive title naming the board task (what it does)' },
@@ -103,11 +103,6 @@ export function makeTaskBoardTools(
         assignee: {
           type: ['string', 'null'],
           description: 'Living teammate name on this team, or JSON null so any idle teammate may claim it. A busy assignee queues the task (one task at a time per teammate).',
-        },
-        executor: {
-          type: ['string', 'null'],
-          enum: ['internal', 'external-cli', null],
-          description: '"internal" (default) = teammates claim/assign; use this with assignee for external teammates created by create_agent_teammate(external=...). "external-cli" = legacy unassigned external CLI task (prefer external teammates). JSON null = internal.',
         },
         retryOf: {
           type: ['string', 'null'],
@@ -127,10 +122,8 @@ export function makeTaskBoardTools(
         dependsOn?: string[] | null;
         assignee?: string | null;
         teamId?: string | null;
-        executor?: string | null;
         retryOf?: string | null;
       };
-      const executor = raw.executor === 'internal' || raw.executor === 'external-cli' ? raw.executor : undefined;
       const retryOf = typeof raw.retryOf === 'string' && !jsonAbsent(raw.retryOf, true) ? raw.retryOf.trim() : undefined;
       const assignee = typeof raw.assignee === 'string' && !jsonAbsent(raw.assignee, true) ? raw.assignee.trim() : undefined;
       const dependsOn = Array.isArray(raw.dependsOn)
@@ -148,7 +141,6 @@ export function makeTaskBoardTools(
         spec: String(raw.spec ?? ''),
         dependsOn,
         assignee,
-        executor,
         ...(retryOf !== undefined ? { retryOf } : {}),
       });
       if (!r.ok) throw new CodedToolError('INVALID_ARG', r.error.message);

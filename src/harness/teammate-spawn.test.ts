@@ -147,7 +147,7 @@ test('create_agent_teammate 带 agent_id:目录注册角色的 frontmatter 成�
     fs.mkdirSync(path.join(tmp, '.sunshinex', 'agents', 'ee'), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, '.sunshinex', 'agents', 'ee', 'agent.md'),
-      '---\nname: EE\ndescription: x\nexecutor: internal-team\n---\nYou are the reviewer.\n',
+      '---\nname: EE\ndescription: x\n---\nYou are the reviewer.\n',
       'utf8',
     );
     const model = new ScriptedAdapter([

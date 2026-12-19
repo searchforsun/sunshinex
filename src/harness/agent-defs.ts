@@ -26,8 +26,8 @@ export function parseAgentFrontmatter(md: string, label = 'agent.md'): {
   memory: boolean;
   enabled: boolean;
   isolation?: 'worktree';
-  /** 执行器声明（2026-12-19 用户裁定语义重定义）：`internal-team`/`external-cli` 沿旧形保留（解析兼容），
-   *  新形 `external:<id>` = 该角色派发路由到外置智能体（id = externalAgents 条目 id，spec §4.3） */
+  /** 执行器声明（2026-12-19 用户裁定语义重定义）：`external:<id>` = 该角色派发路由到外置智能体
+   *  （id = externalAgents 条目 id，spec §4.3）；缺省=内置角色 */
   executor?: string;
   /** 角色专属模型覆写（2026-12-19 用户裁定「预设智能体选模型」）：model id，缺省=跟随主对话 */
   model?: string;
@@ -38,7 +38,7 @@ export function parseAgentFrontmatter(md: string, label = 'agent.md'): {
   if (!m) throw new Error(`${label} missing frontmatter`);
   const out: Record<string, string> = { name: '', description: '', version: '0.1.0', ...parseFrontmatterKV(md) };
   if (!out.name) throw new Error(`${label} frontmatter missing name`);
-  const executor = out.executor === 'internal-team' || out.executor === 'external-cli' || /^external:.+/.test(out.executor) ? out.executor : undefined;
+  const executor = /^external:.+/.test(out.executor ?? '') ? out.executor : undefined;
   const model = out.model?.trim();
   const effort = parseEffort(out.effort);
   return {

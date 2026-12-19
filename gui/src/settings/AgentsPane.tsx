@@ -391,7 +391,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
         >
           {/*  弹窗字段面改 ModalField 表单行(标签行+控件行纵向,对齐主设置面);
               isolation/executor 原生自由输入换共享 Select(闭集=daemon 写面枚举守卫同域:
-              isolation 仅 worktree、executor 仅 internal-team|external-cli——catalog/agents.ts
+              isolation 仅 worktree、executor 仅 external:<agent-id>——catalog/agents.ts
               写面即拒越型值;''=Unset 显式项保「清空即键不落」提交形状零变化) */}
           <ModalField label={t('Id', '标识')}>
             <input className="sx-setting-input" aria-label="agent id" value={form.id} readOnly={form.editing} disabled={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="writer" spellCheck={false} />
@@ -420,8 +420,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
           </ModalField>
           <ModalField label={t('Executor', '执行器')}>
             {/* 2026-12-19 用户裁定语义重定义:默认（内置智能体）+ 外置实例（{logo}{名称}{描述}）——
-             *  external:<id> 派发路由外置 runner（指令 roleLine 作前置简报）;旧值 internal-team/
-             *  external-cli 仅当既有盘面值在场时兜底展示（解析兼容,新档不再产生） */}
+             *  external:<id> 派发路由外置 runner（指令 roleLine 作前置简报） */}
             <Select
               ariaLabel="agent executor"
               value={form.executor}
@@ -433,7 +432,6 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
                   desc: x.description,
                   leading: <span className="sx-ext-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: externalLogoOf(x.command) ?? '' }} />,
                 })),
-                ...(form.executor === 'internal-team' || form.executor === 'external-cli' ? [{ v: form.executor, l: form.executor }] : []),
               ]}
               onChange={(v) => setForm({ ...form, executor: v })}
             />

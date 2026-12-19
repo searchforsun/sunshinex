@@ -29,7 +29,6 @@ const row = (over: Partial<AgentEntryView> = {}): AgentEntryView => ({
   description: 'writes code',
   memory: true,
   isolation: 'worktree',
-  executor: 'internal-team',
   source: 'project',
   shadowed: false,
   bodyPreview: 'You are a developer.',
@@ -100,7 +99,6 @@ describe('AgentsPane(卡片化+启停)', () => {
     expect(screen.getByText('writes code')).toBeDefined(); // 描述内联(行2 chips 后)
     expect(screen.getByText('memory')).toBeDefined(); // 属性 chips
     expect(screen.getByText('isolation:worktree')).toBeDefined();
-    expect(screen.getByText('executor:internal-team')).toBeDefined();
     expect(screen.getByText('Shadowed by project')).toBeDefined(); // shadowed 标注沿现数据
     expect(screen.getByText('Builder')).toBeDefined(); // 预设智能体卡(name+framing 同行)
     expect(screen.getByText('implements plan steps')).toBeDefined();
@@ -227,7 +225,7 @@ describe('AgentsPane(卡片化+启停)', () => {
     );
   });
 
-  it('isolation/executor 共享 Select(2026-10-30 弹窗对齐主设置面):弹层点选 worktree/external-cli → frontmatter 落值;Unset 显式项 → 键不落(与原清空输入同提交形状)', async () => {
+  it('isolation/executor 共享 Select:弹层点选 worktree → frontmatter 落值;默认执行器/Unset 显式项 → 键不落', async () => {
     const { conn, opCalls } = connOf([]);
     render(<AgentsPane conn={conn} root="/w/proj" />);
     fireEvent.click(await screen.findByRole('button', { name: '+ New' }));
@@ -237,8 +235,7 @@ describe('AgentsPane(卡片化+启停)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'agent isolation' })); // 共享 Select trigger(aria-label)
     expect(document.querySelector('.sx-editor-modal-backdrop .sx-dd-pop')).not.toBeNull(); // 弹层在弹窗内渲染(z 修正回归保护)
     fireEvent.click(screen.getByRole('option', { name: 'worktree' }));
-    // 执行器语义(2026-12-19 重定义):默认（内置智能体）=唯一新档项(extList 空=零外置项);
-    // 旧值 internal-team/external-cli 不再产生(仅既有盘面值兜底展示)——选默认 → executor/model 键不落
+    // 执行器语义(2026-12-19 重定义):默认（内置智能体）+ 外置实例 external:<id>;选默认 → executor/model 键不落
     fireEvent.click(screen.getByRole('button', { name: 'agent executor' }));
     fireEvent.click(screen.getByRole('option', { name: /Default \(built-in agent\)/ }));
     fireEvent.click(screen.getByRole('button', { name: 'agent isolation' })); // 重开:回退未设置(2cd5913 起未设置项显「Default/默认」)

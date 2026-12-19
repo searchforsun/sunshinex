@@ -1832,7 +1832,7 @@ describe('G8c T5 /settings/agents 端点', () => {
       // project 全量形状:name 首位+description/memory/isolation/executor 按需追加+多行正文原样
       const full = await put({
         root: proj, scope: 'project', op: 'upsert', id: 'newagent',
-        frontmatter: { name: 'New Agent', description: 'does many things', memory: true, isolation: 'worktree', executor: 'internal-team' },
+        frontmatter: { name: 'New Agent', description: 'does many things', memory: true, isolation: 'worktree', executor: 'external:claude-1' },
         body: 'Frame line one.\nLine two.',
       });
       assert.equal(full.status, 200, 'project upsert 应 200');
@@ -1841,7 +1841,7 @@ describe('G8c T5 /settings/agents 端点', () => {
       // agentsDir 单点——存储归一定版）
       assert.equal(
         fs.readFileSync(path.join(proj, '.sunshinex', 'agents', 'newagent', 'agent.md'), 'utf8'),
-        '---\nname: New Agent\ndescription: does many things\nmemory: true\nisolation: worktree\nexecutor: internal-team\n---\nFrame line one.\nLine two.',
+        '---\nname: New Agent\ndescription: does many things\nmemory: true\nisolation: worktree\nexecutor: external:claude-1\n---\nFrame line one.\nLine two.',
         '生成 agent.md:frontmatter 键序 name 首位,可选键按需,正文原样(落新家)',
       );
 
@@ -1857,7 +1857,7 @@ describe('G8c T5 /settings/agents 端点', () => {
       const body = (await r.json()) as AgentsBody;
       assert.deepEqual(body.view.entries.find((e) => e.id === 'newagent'), {
         id: 'newagent', name: 'New Agent', description: 'does many things', memory: true,
-        isolation: 'worktree', executor: 'internal-team', enabled: true, source: 'project', shadowed: false,
+        isolation: 'worktree', executor: 'external:claude-1', externalAgent: 'claude-1', enabled: true, source: 'project', shadowed: false,
         bodyPreview: 'Frame line one.\nLine two.',
       }, '新条目全字段透出(bodyPreview=正文预览;enabled=Task 27.5 富化恒在场)');
       assert.deepEqual(body.view.warnings, [], 'upsert 生成物零 warnings(生成物必过装配解析器)');

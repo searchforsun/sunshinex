@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 import { AgentTranscriptTab } from './AgentTranscriptTab';
 import { applyAgentEvent, type AgentActivities } from './agent-activity';
+import { setExtAgentEntries } from '../ext-agent-logos';
 import type { SessionEvent } from '../../../src/types';
 import type { Connection } from '../connection';
 import type { TaskBoardState } from '../projection';
@@ -243,5 +244,50 @@ describe('AgentTranscriptTab 任务定位(2026-11-03 用户裁定)', () => {
     s = applyAgentEvent(s, sub('step', 'an', '', { taskBand: 'Task task-b-4444: B' + '\n' + 'spec b' }));
     rerender(<AgentTranscriptTab {...base} activities={s.an} focusTaskId="task-b-4444" />);
     expect(scrollSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('外置成员团队转录品牌行与复制钮', () => {
+  it('品牌行在任务气泡之后/正文之前;正文后挂 RunFooter 复制钮', () => {
+    setExtAgentEntries([{ id: 'claude-1', command: 'claude' }]);
+    let s: AgentActivities = {};
+    s = applyAgentEvent(s, sub('step', 'cc-worker', '', { taskBand: 'Task t1: A\nspec', externalAgent: 'claude-1' }));
+    s = applyAgentEvent(s, sub('model-start', 'cc-worker', '', { externalAgent: 'claude-1' }));
+    s = applyAgentEvent(s, sub('tool-call', 'cc-worker', 'Write', { input: { path: 'a.txt' }, callId: 'c1', externalAgent: 'claude-1' }));
+    s = applyAgentEvent(s, sub('tool-result', 'cc-worker', 'ok', { callId: 'c1', ok: true, externalAgent: 'claude-1' }));
+    s = applyAgentEvent(s, sub('token', 'cc-worker', '回复正文', { externalAgent: 'claude-1' }));
+    s = applyAgentEvent(s, sub('done', 'cc-worker', '回复正文', { externalAgent: 'claude-1' }));
+    // 第二轮（团队多任务）：大轮次边界 + 各自品牌行
+    s = applyAgentEvent(s, sub('step', 'cc-worker', '', { taskBand: 'Task t2: B\nspec2', externalAgent: 'claude-1' }));
+    s = applyAgentEvent(s, sub('model-start', 'cc-worker', '', { externalAgent: 'claude-1' }));
+    s = applyAgentEvent(s, sub('token', 'cc-worker', '回复正文2', { externalAgent: 'claude-1' }));
+    s = applyAgentEvent(s, sub('done', 'cc-worker', '回复正文2', { externalAgent: 'claude-1' }));
+    const { container } = render(
+      <AgentTranscriptTab conn={connStub} sessionId="s1" activities={s['cc-worker']} board={boardStub} task="分析任务" />,
+    );
+    const body = container.querySelector('.sx-agent-page-body')!;
+    const kids = [...Array.from(body.children)];
+    // 两个用户任务气泡都是「大轮次」开头（非轮内插入压缩样式）
+    const userEls = [...container.querySelectorAll('.child-user-entry')];
+    expect(userEls).toHaveLength(2);
+    for (const u of userEls) expect(u.classList.contains('entry-user-insert')).toBe(false);
+    // 每轮：用户气泡 -> 产品品牌行(图标/名称/耗时) -> ... -> 结论挂 RunFooter(复制+时间)
+    const brands = [...container.querySelectorAll('.sx-agent-ext-brand-round')];
+    expect(brands).toHaveLength(2);
+    for (const b of brands) {
+      expect(b.textContent).toContain('Claude Code');
+      expect(b.querySelector('.sx-agent-ext-brand-dur')).not.toBeNull();
+    }
+    // 含工具/思考行的一轮才带折叠 chevron；无过程行的一轮只有耗时
+    expect(brands[0]!.querySelector('.sx-agent-ext-brand-toggle')).not.toBeNull();
+    expect(brands[1]!.querySelector('.sx-agent-ext-brand-toggle')).toBeNull();
+    const firstUserIdx = kids.findIndex((el) => el.classList.contains('child-user-entry'));
+    const firstBrandIdx = kids.findIndex((el) => el.classList.contains('sx-agent-ext-brand-round'));
+    expect(firstBrandIdx).toBeGreaterThan(firstUserIdx);
+    const footers = [...container.querySelectorAll('.entry-assistant .run-footer')];
+    expect(footers).toHaveLength(2);
+    for (const footer of footers) {
+      expect(footer.querySelector('.run-stats')).not.toBeNull(); // 复制钮右侧时间
+    }
   });
 });

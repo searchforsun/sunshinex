@@ -24,13 +24,13 @@ function boardKeyOf(board: TaskBoard, tasks: TaskRegistry, rawId: string): strin
   return undefined;
 }
 
-/** 板任务对应的台账条目：resolveId(板 id) 优先，external-cli 标签兜底 */
+/** 板任务对应的台账条目：resolveId(板 id) 优先，板 id 同形 label 兜底 */
 function ledgerForBoard(tasks: TaskRegistry, boardKey: string, rawId: string): BackgroundTask | undefined {
   for (const id of [rawId, boardKey]) {
     const hit = tasks.get(tasks.resolveId(id));
     if (hit !== undefined) return hit;
   }
-  const labels = new Set([boardKey, `external-${boardKey}`]);
+  const labels = new Set([boardKey]);
   const hits = tasks.list().filter((t) => labels.has(t.label));
   if (hits.length === 0) return undefined;
   return hits.reduce((a, b) => (b.startedAt > a.startedAt ? b : a));

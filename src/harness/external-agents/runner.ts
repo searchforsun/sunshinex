@@ -4,8 +4,8 @@
  *  cli=headless 子进程（transports/cli.ts 单点：{prompt} argv / {promptFile} 临时简报文件 / 皆无 stdin）、
  *  acp=JSON-RPC over stdio（transports/acp.ts，approval 审批经 deps.ask 路由 §5.4）→ 输出方言解析
  *  （claude/codex 行缓冲喂 dialects 公共单点逐事件转发；text 全量缓冲兜底，不发 token 事件）→
- *  exit/deadline 竞速 + abort 杀树（taskboard external-cli 同款机制，收编自 taskboard 形态；
- *  那边自登台账是板分支特例，此处按 spec §5.1 不二次登账）。外部会话续跑（§5.7）：ok 终态双键登记
+ *  exit/deadline 竞速 + abort 杀树；按 spec §5.1 不二次登账（团队板外置成员复用本 runner）。
+ *  外部会话续跑（§5.7）：ok 终态双键登记
  *  （label/taskId → { specId, sessionId }，帽 32 FIFO），run(req.resume) 三态校验（在飞 INVALID_STATE /
  *  未登记 INVALID_ARG 带键清单 / 条目无 resumeArgs INVALID_ARG 明示）后以 resumeArgs 模板续跑同一
  *  外部 CLI 会话。错误通道归 Result EXTERNAL 域（resume 三态归 INVALID_* 域——校验面错误）。 */
@@ -155,7 +155,25 @@ export class ExternalAgentRunner {
     this.activeKeys.add(req.label);
     if (req.taskId !== undefined) this.activeKeys.add(req.taskId);
     try {
-      return await this.runHeld(req);
+      // 轮边界事件（model-start/done）：外部一次 run = 转录一「大轮次」——内核开 run 条/封段，
+      // 每任务独立轮（非插入会话）；done 封段后 RunFooter 复制钮+时间/活动卡状态齐备。
+      if (req.onEvent !== undefined) {
+        req.onEvent({ type: 'model-start', ts: Date.now(), payload: { subagent: req.label, externalAgent: req.id } });
+      }
+      const r = await this.runHeld(req);
+      if (req.onEvent !== undefined) {
+        req.onEvent({
+          type: 'done',
+          text: r.ok ? r.value.reply : '',
+          ts: Date.now(),
+          payload: {
+            subagent: req.label,
+            externalAgent: req.id,
+            ...(r.ok ? { tokensUsed: r.value.tokens } : { stopReason: 'error' }),
+          },
+        });
+      }
+      return r;
     } finally {
       this.activeKeys.delete(req.label);
       if (req.taskId !== undefined) this.activeKeys.delete(req.taskId);

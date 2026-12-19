@@ -6486,6 +6486,11 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-agent-ext-brand { display: flex; align-items: center; gap: 6px; padding: 2px 0 8px; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
 .sx-agent-ext-brand-logo { display: inline-flex; flex: none; align-items: center; color: inherit; }
 .sx-agent-ext-brand-logo svg { width: 16px; height: 16px; display: block; }
+.sx-agent-ext-brand-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 0; border: none; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sx-agent-ext-brand-toggle:hover { color: var(--fg-secondary); }
+.sx-agent-ext-brand-dur-end { margin-left: auto; font-variant-numeric: tabular-nums; }
+.sx-agent-ext-brand-dur { font-variant-numeric: tabular-nums; }
+.sx-agent-ext-brand-chev { display: inline-flex; align-items: center; }
 .sx-ext-add-custom { width: auto; padding: 0 10px; }
 /* env 键值行(值掩码 SecretInput;移除钮同族 sx-iconbtn):键/值两输入框等宽(1fr 1fr,2026-12-19 用户裁定) */
 .sx-ext-env-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 6px; width: 100%; }

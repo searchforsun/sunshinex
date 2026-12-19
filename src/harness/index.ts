@@ -42,7 +42,6 @@ import { InboxCursorStore } from '../taskboard/inbox-cursors';
 import { deriveTeammateRegistry } from '../taskboard/teammate-tools';
 import { makeSendMessageTool } from '../taskboard/message-tools';
 import { FileInbox } from '../taskboard/file-inbox';
-import { makeExternalRunnerExecutor } from './external-agents/taskboard-adapter';
 import { fail, ok, Result } from '../result';
 import { MemoryPipeline } from './memory/pipeline';
 import { writeMemoryFact } from './memory/extractor';
@@ -793,17 +792,13 @@ export class Harness {
     // 呈现数据（模型面 schema 只取 name/description/parameters，零影响）。工厂文件（subagent.ts 等）
     // 不在 J1 改动清单，故在注册点附加
     this.tools.register({ ...makeSpawnTool(this.runner, externalEnabled), display: { verb: 'SPAWN' } });
-    // TaskBoard:会话内单物理板;init 只恢复不 kick;leader 工具面;team 预算帽缺省不设;
-    // external-cli 执行体路由(无环:executors 零 board 反向引用)
+    // TaskBoard:会话内单物理板;init 只恢复不 kick;leader 工具面;team 预算帽缺省不设
     this.agentTeams = new AgentTeamRegistry(new MemoryAgentTeamStore());
     this.taskboard = new TaskBoard({
       store: this.memoryBoardStore,
       registry: this.tasks,
       team: this.team,
       agentTeams: this.agentTeams,
-      // legacy executor:external-cli 收编——薄适配器直映统一 ExternalAgentRunner（配置的 Claude 条目，
-      // 产出 preset args 含 --verbose；停=abort signal 杀树）；已指派给外置成员的任务走成员路径优先
-      externalExecutor: makeExternalRunnerExecutor(externalRunner, opts.onEvent ? { onEvent: opts.onEvent } : {}),
       ...(teamTokenCapEnv() !== undefined ? { teamTokenCap: teamTokenCapEnv() } : {}),
       ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
     });

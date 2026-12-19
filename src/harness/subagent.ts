@@ -62,8 +62,8 @@ interface AgentDef {
   memory?: boolean;
   /** 隔离声明（规格 2026-09-23-subagent-worktree-isolation D2）：frontmatter `isolation: worktree`；缺省无 */
   isolation?: 'worktree';
-  /** 执行体路由声明（2026-12-19 语义重定义）：`internal-team`/`external-cli` 旧形解析兼容（运行时未消费），
-   *  新形 `external:<id>` = 该角色派发路由到外置智能体（id = externalAgents 条目 id）；缺省（含内建预设）
+  /** 执行体路由声明（2026-12-19 语义重定义）：`external:<id>` = 该角色派发路由到外置智能体
+   *  （id = externalAgents 条目 id）；缺省（含内建预设）
    *  undefined = 内置 fork */
   executor?: string;
   /** `executor: external:<id>` 的 id 提取单点（spawn 路由消费——指令 roleLine 作前置简报首行，§4.3） */
