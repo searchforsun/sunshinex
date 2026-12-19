@@ -116,10 +116,10 @@ describe('ExternalAgentsPane 卡片渲染', () => {
     fireEvent.click(screen.getByLabelText('测试 Claude Code'));
     expect(await screen.findByText(/不可用（handshake_failed）/)).toBeDefined(); // 结果文案走 toast
     // loginHint 不落卡面文案——只进状态点 tip
-    const okDot = container.querySelector('.sx-mcp-dot.ok');
+    const okDot = container.querySelector('.sx-api-dot.present');
     expect(okDot).not.toBeNull();
     expect(okDot!.getAttribute('data-tip')).toContain('codex 1.2.3');
-    const errDot = container.querySelector('.sx-mcp-dot.err');
+    const errDot = container.querySelector('.sx-api-dot.err');
     expect(errDot).not.toBeNull();
     expect(errDot!.getAttribute('data-tip')).toContain('claude auth login');
     // 状态持久化:localStorage 落盘(跨页面切换/刷新保持显示)
@@ -240,21 +240,21 @@ describe('ExternalAgentsPane 探测与开关', () => {
     const conn = connOf(viewOf([entryOf()]), { probeById: { codex: { status: 'ok', version: 'codex 1.2.3' } } });
     const { container, rerender, unmount } = render(<ExternalAgentsPane conn={conn} refreshTick={0} />);
     await screen.findByText('Codex');
-    expect(container.querySelector('.sx-mcp-dot.ok')).toBeNull(); // 未探测:灰点(无 ok)
+    expect(container.querySelector('.sx-api-dot.present')).toBeNull(); // 未探测:灰点(无 ok)
     fireEvent.click(screen.getByLabelText('测试 Codex'));
     await waitFor(() => expect(conn.probeCalls).toEqual(['codex']));
-    expect(container.querySelector('.sx-mcp-dot.ok')).not.toBeNull();
+    expect(container.querySelector('.sx-api-dot.present')).not.toBeNull();
     // 缓存:refreshTick 变化重拉(settings 二调),探测零重发、状态点仍在
     rerender(<ExternalAgentsPane conn={conn} refreshTick={1} />);
     await waitFor(() => expect(conn.stats.settings).toBe(2));
     expect(conn.probeCalls).toEqual(['codex']);
-    expect(container.querySelector('.sx-mcp-dot.ok')).not.toBeNull();
+    expect(container.querySelector('.sx-api-dot.present')).not.toBeNull();
     // 持久化:卸载重挂(全新 pane 实例,注册表回灌)→ 状态点保持,零重探测
     unmount();
     const fresh = render(<ExternalAgentsPane conn={conn} refreshTick={2} />);
     await screen.findByText('Codex');
     expect(conn.probeCalls).toEqual(['codex']); // 零重探测
-    expect(fresh.container.querySelector('.sx-mcp-dot.ok')).not.toBeNull();
+    expect(fresh.container.querySelector('.sx-api-dot.present')).not.toBeNull();
     // 开关翻面 → setEnabled op → 零回执行(生效告知由 DriftDetector 尾追承载,GUI 不重复)
     fireEvent.click(screen.getByRole('switch', { name: '启用 Codex' }));
     await waitFor(() => expect(conn.opCalls).toEqual([{ op: 'setEnabled', id: 'codex', enabled: false }]));

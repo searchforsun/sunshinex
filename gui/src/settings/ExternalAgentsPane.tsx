@@ -307,7 +307,8 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   const detailOf = (e: ExternalAgentEntryView): JSX.Element => {
     const st = probeState[e.id];
     const cmd = `${e.command} ${e.args.join(' ')}`;
-    const dotCls = st === undefined ? 'sx-mcp-dot' : st.status === 'ok' ? 'sx-mcp-dot ok' : st.status === 'auth_required' ? 'sx-mcp-dot warn' : 'sx-mcp-dot err';
+    // 项目状态点规范(语音卡 sx-api-dot 同款 6px 几何):ok=绿(present)/auth_required=黄(warn)/其余=红(err)/未探测=灰
+    const dotCls = st === undefined ? 'sx-api-dot missing' : st.status === 'ok' ? 'sx-api-dot present' : st.status === 'auth_required' ? 'sx-api-dot warn' : 'sx-api-dot err';
     const dotTip = st === undefined ? t('Not probed', '未探测') : st.status === 'ok' ? (st.version ?? 'ok') : (e.loginHint ?? st.detail ?? st.status);
     return (
       <>

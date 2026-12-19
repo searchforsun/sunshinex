@@ -6451,9 +6451,9 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-ext-logo { display: inline-flex; flex: none; color: inherit; }
 .sx-ext-logo svg { width: 40px; height: 40px; display: block; }
 .sx-ext .sx-rc-icon .sx-ext-logo svg { width: 40px; height: 40px; }
-/* 探测状态点(据最近 probe 结果缓存,缺省未知态):ok=绿/fail 态整行换 loginHint 错误条(sx-error-banner 令牌) */
-.sx-ext-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg-tertiary); }
-.sx-ext-dot.ok { background: var(--ok); }
+/* 探测状态点:项目 api-dot 规范(6px,语音卡同款几何)——ok=绿/auth_required=黄/其余=红(仅 sx-ext 域扩展色) */
+.sx-ext .sx-api-dot.warn { background: var(--warn); }
+.sx-ext .sx-api-dot.err { background: var(--err); }
 /* 快速添加行:七家预置 logo 一字排开点一下即建 + Custom 入口(空态与列表顶部同位) */
 .sx-ext-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sx-ext-add-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 40px; height: 40px; padding: 0; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); cursor: pointer; }
