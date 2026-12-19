@@ -1,4 +1,4 @@
-import { AgentRole, GraphDeps, GraphNodeOutput } from '../types';
+import { AgentRole, GraphDeps, GraphNodeOutput, SubagentSpawnInput } from '../types';
 import { GraphNode } from './engine';
 import { AgentRegistry, SubagentRunner, rolePreset } from '../harness/subagent';
 import { reactorMaxStepsEnv, subagentTokenCapEnv } from '../config/termination-config';
@@ -59,6 +59,38 @@ export function makeRoleAgent(role: AgentRole, deps: GraphDeps, opts: RoleAgentO
         return { nodeId: role, status: 'pass', reply: r.value.reply, tokens: r.value.tokens };
       }
       return { nodeId: role, status: 'failed', tokens: 0 };
+    },
+  };
+}
+
+/** 外置智能体节点：零 fork 分流（简报原文直投外部进程，无会话快照/无本会话工具，终报即工具观察）；
+ * 不传 agent_id——external 不解析注册表角色（agent.md 框定前缀只在 agent_id 在场时生效），
+ * 预算/termination 与 makeRoleAgent 同源同口径；done→pass，失败→failed 交错误局部化接管 */
+export function makeExternalAgent(externalId: string, label: string, deps: GraphDeps, opts: RoleAgentOpts = {}): GraphNode {
+  const runner = ensureRunner(deps);
+  const tokenCap = subagentTokenCapEnv();
+  return {
+    id: label,
+    kind: 'agent',
+    deps: opts.deps ?? [],
+    run: async (ctx): Promise<GraphNodeOutput> => {
+      const goalLabel = String(ctx.state.goal ?? '');
+      const r = await runner.runSubagent(
+        { external: externalId, label } as SubagentSpawnInput,
+        {
+          taskLine: `Current instruction: ${goalLabel}`,
+          budget: {
+            maxSteps: opts.maxSteps ?? reactorMaxStepsEnv() ?? 400,
+            ...(tokenCap !== undefined ? { tokenCap } : {}),
+            deadlineAt: ctx.startedAt + ctx.termination.timeoutMs,
+            ...(deps.tier ? { tier: deps.tier } : {}),
+          },
+        },
+      );
+      if (r.ok) {
+        return { nodeId: label, status: 'pass', reply: r.value.reply, tokens: r.value.tokens };
+      }
+      return { nodeId: label, status: 'failed', tokens: 0 };
     },
   };
 }
