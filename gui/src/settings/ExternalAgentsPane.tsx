@@ -91,13 +91,12 @@ const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 /** 读面缺省块（旧 daemon 无 externalAgents 键 = 合法空态,防 undefined 散射） */
 const EMPTY_VIEW: ExternalAgentsView = { entries: [], presets: [], warnings: [] };
 
-/** nextId：base 空位直用;撞名 → `base-<4位随机串>`（ids.ts randomUuid 截取,R2 单点不散写;
- *  2026-12-19 用户裁定「标识跟上随机字符串 codex-{}」——多实例 id 语义化前缀+随机尾） */
+/** nextId：恒 `base-<8位随机串>`（ids.ts randomUuid 截取,R2 单点不散写;2026-12-19 用户裁定
+ *  「第一个就要支持随机字符串,随机字符串再长一些」——首例即随机,语义化前缀+随机尾,撞名循环避让） */
 function nextId(base: string, entries: ExternalAgentEntryView[]): string {
   const ids = new Set(entries.map((e) => e.id));
-  if (!ids.has(base)) return base;
-  let candidate = `${base}-${randomUuid().slice(0, 4)}`;
-  while (ids.has(candidate)) candidate = `${base}-${randomUuid().slice(0, 4)}`;
+  let candidate = `${base}-${randomUuid().slice(0, 8)}`;
+  while (ids.has(candidate)) candidate = `${base}-${randomUuid().slice(0, 8)}`;
   return candidate;
 }
 
@@ -199,7 +198,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
     if (e === null) {
       // Custom 创建:类型恒「自定义」（2026-12-19 用户裁定,不支持弹窗切预置——预置实例走快速添加行）,
       // id 随机串预填（custom-<4 位>,可改）
-      setForm({ editing: false, originalId: '', preset: '', id: `custom-${randomUuid().slice(0, 4)}`, name: '', description: '', command: '', argsText: '', envRows: [], approval: 'ask', dialect: 'text' });
+      setForm({ editing: false, originalId: '', preset: '', id: `custom-${randomUuid().slice(0, 8)}`, name: '', description: '', command: '', argsText: '', envRows: [], approval: 'ask', dialect: 'text' });
       return;
     }
     setForm({

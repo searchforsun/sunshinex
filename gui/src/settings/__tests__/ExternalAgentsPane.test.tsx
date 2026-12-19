@@ -149,13 +149,13 @@ describe('ExternalAgentsPane 快速添加行', () => {
     fireEvent.click(screen.getByLabelText('添加 Codex'));
     await waitFor(() => expect(conn.opCalls).toHaveLength(1));
     expect(conn.opCalls[0]!.op).toBe('add');
-    expect(conn.opCalls[0]!.id).toMatch(/^codex-[0-9a-f]{4}$/);
+    expect(conn.opCalls[0]!.id).toMatch(/^codex-[0-9a-f]{8}$/);
     expect((conn.opCalls[0] as { entry: { preset: string } }).entry.preset).toBe('codex');
     // Custom → 全字段弹窗,id 预填 custom-<4hex>
     fireEvent.click(screen.getByLabelText('自定义外置智能体'));
     await screen.findByText('新增外置智能体');
     const idInput = screen.getByLabelText('标识') as HTMLInputElement;
-    expect(idInput.value).toMatch(/^custom-[0-9a-f]{4}$/);
+    expect(idInput.value).toMatch(/^custom-[0-9a-f]{8}$/);
     expect(screen.getByLabelText('命令')).toBeDefined();
     expect(screen.getByLabelText('参数')).toBeDefined();
   });
@@ -207,7 +207,7 @@ describe('ExternalAgentsPane 编辑弹窗', () => {
     }
     fireEvent.click(screen.getByRole('option', { name: 'acp' }));
     const idInput = screen.getByLabelText('标识') as HTMLInputElement;
-    expect(idInput.value).toMatch(/^custom-[0-9a-f]{4}$/);
+    expect(idInput.value).toMatch(/^custom-[0-9a-f]{8}$/);
     fireEvent.change(screen.getByLabelText('命令'), { target: { value: 'myagent-acp' } });
     fireEvent.click(screen.getByText('保存'));
     await waitFor(() => expect(conn.opCalls).toHaveLength(1));

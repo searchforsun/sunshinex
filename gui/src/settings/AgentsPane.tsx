@@ -275,18 +275,20 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
               const curEnabled = ov?.enabled ?? true;
               return (
                 <li key={b.role} className="sx-agent-builtin">
-                  <div className="sx-agent-head">
-                    <span className="sx-agent-id">{b.role}</span>
-                    <span className="sx-agent-name">{b.name}</span>
+                  <div className="sx-agent-builtin-main">
+                    <div className="sx-agent-head">
+                      <span className="sx-agent-id">{b.role}</span>
+                      <span className="sx-agent-name">{b.name}</span>
+                    </div>
+                    <p className="sx-agent-desc">{b.framing}</p>
                   </div>
-                  <p className="sx-agent-desc">{b.framing}</p>
-                  {/* 右侧:模型下拉（缺省=跟随主对话）+启停开关——全局覆写 upsert（2026-12-19 用户裁定） */}
+                  {/* 右列:模型下拉（缺省=跟随主对话）+启停开关同行居中——全局覆写 upsert（2026-12-19 用户裁定） */}
                   <div className="sx-agent-builtin-acts">
                     <Select
                       ariaLabel={`${t('Model', '模型')} ${b.name}`}
                       value={curModel}
                       disabled={saving}
-                      className="sx-dd-fixed"
+                      className="sx-dd-fixed sx-agent-model-dd"
                       options={[{ v: '', l: t('Follow main dialog', '跟随主对话') }, ...models.map((m) => ({ v: m, l: m }))]}
                       onChange={(v) => writeBuiltinOverride(b, { model: v, enabled: curEnabled })}
                     />
