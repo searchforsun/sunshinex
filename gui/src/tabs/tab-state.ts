@@ -62,6 +62,9 @@ export interface TabParams {
   readonly agentTitle?: string;
   /** G14.175 子智能体的用户输入(任务内容):spawn 行带 prompt、看板行带任务标题——无活动流时的正文兜底 */
   readonly task?: string;
+  /** 外置智能体条目 id(开档时定格——活动桶按 label 查卡携带,runner 事件盖戳 payload.externalAgent;
+   *  标签条产品图标路由键:id → command → 预置 logo,缺席=内置 Bot 兜底) */
+  readonly extAgent?: string;
   /** 任务定位:任务板/编排点开成员转录时携带板任务 id——转录页滚至该任务气泡并闪光
    *  (成员可能连跑多个任务;同 agent 重开=聚焦+params 刷新,换任务再点即换定位目标) */
   readonly focusTaskId?: string;

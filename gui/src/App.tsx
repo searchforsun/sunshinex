@@ -174,6 +174,11 @@ function AppShell(): JSX.Element {
   /** G8d/G14.2xx 子智能体活动聚合按会话分桶+LRU(use-agent-projections 单点;onEvent 归约与
    *  services.agentActivities 消费) */
   const { agentActivitiesBySession, bumpActs, dropPendingFolds, flushActsNow } = useAgentBuckets();
+  /** 外置子智能体路由键查询（label → 条目 id）：useAppTabs 开 agent 页签时定格 params.extAgent。
+   *  ref 直读免依赖——活动桶高频整替，查询身份进 useAppTabs useCallback 依赖会击穿 TabStripMemo */
+  const agentExtRef = useRef<(label: string) => string | undefined>(() => undefined);
+  agentExtRef.current = (label: string): string | undefined =>
+    openSessionId !== '' ? agentActivitiesBySession[openSessionId]?.[label]?.externalAgent : undefined;
   /** G14.2xx b 转录内存缓存(use-agent-projections 单点):Chat 卸载写回/重挂缓存直渲 */
   const { chatMemGet, chatMemPut } = useChatMemory((key) => runningIds.has(key)); // TTL 豁免:运行中会话不剔(60min)
   /** Chat 消费面身份恒定:Chat 卸载写回 effect 以它为依赖,每渲染新对象=每帧 cleanup 写回一次 */
@@ -571,7 +576,7 @@ function AppShell(): JSX.Element {
     sunxPeerFocus, focusSunxPeer, clearSunxPeerFocus,
     openBoardTab, openTabType, openTabLit, openArtifactsTab, hiddenMenuIds, closeTabInSession, closeDockTab,
     handlePtyAllocated, ptyIdFor, webPoolItems, curSeatRef,
-  } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, probe: PROBE });
+  } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, agentExtRef, probe: PROBE });
 
   /** 应用级导航历史(use-nav-history 单点,技术债 D53 批D 外提):记录/回放/控制面/
    *  Alt+←/→ 键面一条链一个文件(navLock 回放抑制/零过期闭包语义随码);落点动词注入

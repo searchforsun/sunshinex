@@ -139,6 +139,7 @@ test('claude 方言:行翻译事件转发 onEvent(带 payload.subagent=label),re
   assert.deepEqual(r.value, { reply: 'done', tokens: 42 }, 'result 行结论+usage(input+output)');
   assert.deepEqual(events.map((e) => `${e.type}:${e.text}`), ['token:hello '], '翻译事件经 onEvent 转发,坏行零产出');
   assert.equal(events[0]!.payload!.subagent, 'cc-1', '事件 payload.subagent = req.label');
+  assert.equal(events[0]!.payload!.externalAgent, 'claude', '事件 payload.externalAgent = 条目 id(runner 单点盖戳,GUI 产品图标路由键)');
 });
 
 test('codex 方言:stdin 投递+jsonl 翻译,agent_message 聚合正文、turn.completed 收 tokens', async () => {

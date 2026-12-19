@@ -38,8 +38,9 @@ const agentsConn = (): AgentsPaneConn => ({
   agentsView: () => Promise.resolve({ builtins: [], view: { entries: [], warnings: [] } }),
   putAgentOp: () => Promise.resolve(),
   agentBody: () => Promise.resolve({ body: '' }),
-    externalAgentsList: () => Promise.resolve([]),
-    agentModelChoices: () => Promise.resolve([]),
+  externalAgentsList: () => Promise.resolve([]),
+  agentModelChoices: () => Promise.resolve([]),
+  agentModelMenu: () => Promise.resolve([]),
 });
 
 const teamsConn = (): TeamsPaneConn => ({
@@ -47,6 +48,7 @@ const teamsConn = (): TeamsPaneConn => ({
   putTeamOp: () => Promise.resolve(),
   teamBody: () => Promise.resolve({ body: '' }),
   agentsView: () => Promise.resolve({ builtins: [], view: { entries: [], warnings: [] } }),
+  externalAgentsList: () => Promise.resolve([]),
 });
 
 const mcpConn = (): McpPaneConn => ({

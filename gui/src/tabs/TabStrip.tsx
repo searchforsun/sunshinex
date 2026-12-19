@@ -18,6 +18,8 @@ import { TabSearchPop } from './TabSearchPop';
 import { useDeveloperMode } from '../developer-mode';
 import { onShortcut } from '../shortcuts/dispatch';
 import { useDragSort } from '../use-drag-sort';
+import { extAgentCommandOf } from '../ext-agent-logos';
+import { externalLogoOf } from '../settings/ExternalAgentsPane';
 
 /** web 站标(「页签只有地球图标,应显网站图标」):daemon /web/meta 代取的
  *  favicon URL;加载失败(防盗链/离线)退地球图标。img 独立组件——onError 是逐标签的本地态 */
@@ -260,6 +262,9 @@ export function TabStrip(props: TabStripProps): JSX.Element {
         // G14.211 文件标签显对应文件类型图标(vscode-icons 集内);未命中回落通用文档图标
         const filePath = t.type === 'file' ? t.params.path : undefined;
         const useFileIcon = filePath !== undefined && hasFileTypeIcon(filePath);
+        // 外置子智能体产品图标(agent 页签;开档定格 params.extAgent):id → command → 预置 logo,
+        // custom/表外 command 与内置 fork=undefined → Bot 图标兜底
+        const extLogo = t.type === 'agent' ? externalLogoOf(extAgentCommandOf(t.params.extAgent) ?? '') : undefined;
         return (
           <button
             key={t.uid}
@@ -295,6 +300,8 @@ export function TabStrip(props: TabStripProps): JSX.Element {
               <FileIcon path={filePath} size={16} />
             ) : t.type === 'web' && t.params.pageIcon !== undefined && t.params.pageIcon !== '' ? (
               <WebFavicon src={t.params.pageIcon} />
+            ) : extLogo !== undefined ? (
+              <span className="sx-tab-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: extLogo }} />
             ) : (
               <Icon size={16} strokeWidth={1.75} />
             )}

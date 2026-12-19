@@ -15,6 +15,8 @@ import { runFooterMapOf, taskNameResolverOf, teamNameResolverOf } from '../pages
 import { collapsedHiddenKeys, isMidRunInsert, useAutoCollapseRuns } from '../pages/chat/use-chat-fold';
 import { SelActionsOverlay } from '../pages/chat/SelActionsOverlay';
 import { useUsageStats } from '../usage-stats';
+import { extAgentCommandOf } from '../ext-agent-logos';
+import { externalLogoOf, externalPresetNameOf } from '../settings/ExternalAgentsPane';
 import type { ChatEntry } from '../chat-reducer';
 
 /**
@@ -101,6 +103,11 @@ const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, 
 
 export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, task, focusTaskId, onOpenFile, onOpenDiff, onOpenAgent, onOpenLeader, onOpenTask, onInsertMain, onSideAsk }: AgentTranscriptTabProps): JSX.Element {
   const usageOn = useUsageStats(); // 用量统计开关(子智能体面同口径):关=运行行隐步数+tokens
+  // 外置产品品牌行(G14.202 页头已退役,此处仅外置条目在转录开头补一行 logo+产品名——内置 fork 零渲染):
+  // 活动卡 externalAgent(runner 事件盖戳) → id → command → 预置 logo;custom/表外=undefined → 零行
+  const extCommand = extAgentCommandOf(activities?.externalAgent);
+  const extLogo = extCommand !== undefined ? externalLogoOf(extCommand) : undefined;
+  const extName = extCommand !== undefined ? externalPresetNameOf(extCommand) : undefined;
   const member = activities?.label ?? '';
   const leaderTo = onOpenLeader !== undefined ? (m: { text: string }): void => onOpenLeader({ member, text: m.text, dir: 'toLeader' }) : undefined;
   const leaderFrom = onOpenLeader !== undefined ? (m: { from: string; text: string }): void => onOpenLeader({ member, text: m.text, dir: 'fromLeader' }) : undefined;
@@ -263,6 +270,12 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
       {/* G14.202 页头去除(名称与页签重复;状态/委派徽标与 tokens 同去——转录页只留内容) */}
       <SelActionsOverlay containerRef={bodyRef} onInsert={onInsertMain ?? (() => {})} onSideAsk={onSideAsk} />
       <div className="sx-agent-page-body sx-agent-thread chat" ref={bodyRef} onScroll={onScroll}>
+        {extLogo !== undefined && (
+          <div className="sx-agent-ext-brand" aria-hidden="true">
+            <span className="sx-agent-ext-brand-logo" dangerouslySetInnerHTML={{ __html: extLogo }} />
+            {extName !== undefined && <span className="sx-agent-ext-brand-name">{extName}</span>}
+          </div>
+        )}
         {userText !== '' && (
           <TranscriptUserBubble text={userText} copied={copied === 'ok'} onCopy={() => copyText(userText)} onOpenFile={onOpenFile} />
         )}

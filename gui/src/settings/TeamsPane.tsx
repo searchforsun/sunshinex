@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Bot, Check, ChevronDown, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
@@ -10,6 +10,7 @@ import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { ClampBlock } from '../clamp-block';
 import { swrGet } from '../swr-cache';
+import { externalLogoOf } from './ExternalAgentsPane';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
@@ -48,6 +49,8 @@ export interface TeamsPaneConn {
   teamBody(scope: 'project' | 'global', id: string, root?: string): Promise<{ body: string }>;
   /** 成员复选数据源（builtins 四角色+注册清单；读失败静默降级——teams 主面不受牵连） */
   agentsView(root?: string): Promise<{ builtins: BuiltinRole[]; view: AgentsView }>;
+  /** 外置智能体启用清单（成员卡产品 logo 路由源——externalAgent id → command 对位） */
+  externalAgentsList(): Promise<Array<{ id: string; name: string; description?: string; command: string }>>;
 }
 
 /** id 安全面（daemon isValidTeamId 严格 kebab 同款，AMENDMENT ：id 拼目录路径——
@@ -119,6 +122,11 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   const [form, setForm] = useState<TeamFormState | null>(null);
   const [formError, setFormError] = useState('');
+  /** 外置智能体清单（成员卡产品 logo 路由源）——挂载即拉,读失败静默（Bot 兜底,零牵连） */
+  const [extList, setExtList] = useState<Array<{ id: string; name: string; description?: string; command: string }>>([]);
+  useEffect(() => {
+    conn.externalAgentsList().then(setExtList, () => {});
+  }, [conn]);
   /** 骨架单点（useResourcePane,D91）:作用域裁定/读面三态/refreshTick 重拉/runOp 写回收口 */
   const { myScope, load, loadError, actionError, saving, setSaving, runOp } = useResourcePane<TeamsView, TeamsOpInput>({
     root,
@@ -145,9 +153,10 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
   const [openKey, setOpenKey] = useState<string>('');
 
   /** 已知 agent 面（成员卡片数据源，R3；「卡片展示信息,不要 checkbox」）：
-   *  builtins 四角色先+注册清单后，按 id 去重保首现；desc=卡片描述行(builtins framing/注册 description) */
+   *  builtins 四角色先+注册清单后，按 id 去重保首现；desc=卡片描述行(builtins framing/注册 description);
+   *  logo=外置条目出产品原厂 logo（externalAgent id → extList command 对位;custom/表外=Bot 兜底） */
   const seenKnown = new Set<string>();
-  const knownAgents: Array<{ id: string; name: string; desc?: string }> = [];
+  const knownAgents: Array<{ id: string; name: string; desc?: string; logo?: string }> = [];
   for (const b of known.builtins) {
     if (!seenKnown.has(b.role)) {
       seenKnown.add(b.role);
@@ -157,7 +166,9 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
   for (const e of known.view.entries) {
     if (!seenKnown.has(e.id)) {
       seenKnown.add(e.id);
-      knownAgents.push({ id: e.id, name: e.name, desc: e.description });
+      const command = e.externalAgent !== undefined ? extList.find((x) => x.id === e.externalAgent)?.command : undefined;
+      const logo = command !== undefined ? externalLogoOf(command) : undefined;
+      knownAgents.push({ id: e.id, name: e.name, desc: e.description, ...(logo !== undefined ? { logo } : {}) });
     }
   }
 
@@ -422,6 +433,9 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                     onClick={() => setForm({ ...form, members: on ? form.members.filter((m) => m !== k.id) : [...form.members, k.id] })}
                   >
                     <span className="sx-agent-card-head">
+                      <span className="sx-agent-card-logo" aria-hidden="true">
+                        {k.logo !== undefined ? <span dangerouslySetInnerHTML={{ __html: k.logo }} /> : <Bot size={16} strokeWidth={1.5} />}
+                      </span>
                       <span className="sx-agent-card-name">{k.name}</span>
                       <span className="sx-agent-card-id">{k.id}</span>
                     </span>

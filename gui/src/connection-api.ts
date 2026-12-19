@@ -556,8 +556,11 @@ export interface Connection {
   putAgentOp(input: AgentsOpInput): Promise<void>;
   /** 外置智能体启用清单（AgentsPane 执行器下拉选项源——id+名+描述+command,仅 enabled） */
   externalAgentsList(): Promise<Array<{ id: string; name: string; description?: string; command: string }>>;
-  /** 模型选项清单（AgentsPane 预设行/编辑器模型下拉源——providers choices model 名去重） */
+  /** 模型选项清单（AgentsPane 预设行 Select 源——providers choices model 名去重） */
   agentModelChoices(): Promise<string[]>;
+  /** 模型菜单选项清单（AgentsPane 编辑器 SubagentModelControl 源——providers choices 原行,
+   *  ProviderChoice 结构满足 ModelMenuChoice） */
+  agentModelMenu(): Promise<import('./model-menu').ModelMenuChoice[]>;
   /** GET /settings/agents/body?scope=&id=&root=（G8d T3，AgentsPane 编辑全文装载）：agent.md
    *  frontmatter 后正文全文（bodyPreview 200 帽不适用）；root 缺省省查询参（scope=global 忽略
    *  root）；404（缺文件）/400（坏 id·scope=project 缺 root·畸形 frontmatter）以 HTTP 失败抛错 */

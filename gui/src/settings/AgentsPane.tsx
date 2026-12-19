@@ -1,25 +1,31 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Bot, Pencil } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import type { AgentEntryView, AgentFrontmatterInput, AgentsOpInput, AgentsView, BuiltinRole } from '../connection';
-import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard, Switch } from './components';
+import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
 import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
+import { SubagentModelControl } from './SubagentModelControl';
+import type { ModelMenuChoice } from '../model-menu';
 import { swrGet } from '../swr-cache';
 import { externalLogoOf } from './ExternalAgentsPane';
+import { SourceBadge } from './SourceBadge';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
  * Task 23 AgentsPane（Phase F 第二面板）：一屏式卡片列表——写面统一走
  * PUT /settings/agents 的 op 四值（经 conn.putAgentOp）。
  *
- * 结构（T21 共享组件 verbatim 消费，McpPane 参照实现同款）：工具栏三件套（ScopeSelect 作用域
- * 下拉+SearchBar（200ms 防抖过滤 id/name/description，弹性）+「+ New」钮一行）；主体
- * ul.sx-rc-list × ResourceCard（title=id/subtitle=name/chips=memory·isolation·executor 属性
- * +shadowed 标注/badge=SourceBadge/折叠详情=bodyPreview）；增改 → EditorModal 居中模态（id
- * 编辑态锁定，写作用域随壳；字段面=ModalField 表单行+共享 Select 闭集，规则见下方 JSX 点位注）。
+ * 结构（2026-12-19 自定义卡二改,外置智能体横卡同构）：工具栏三件套（ScopeSelect 作用域
+ * 下拉+SearchBar（200ms 防抖过滤 id/name/description，弹性）+「+ New」钮一行）；预设段=ul.sx-agent-builtins
+ * 横行（模型下拉+启停开关同行居中）;自定义段=ul.sx-rc-list × 自建 li.sx-rc（外置智能体页同构横卡:
+ * logo 28px 槽——外置条目出产品原厂 logo/其余 lucide Bot + 中列两行（行1 id·名·SourceBadge;行2 属性
+ * chips+描述内联,零「详情」折叠零 bodyPreview）+ 右侧动作图标簇（Edit/Delete sx-iconbtn）+开关置最右;
+ * shadowed 卡灰显）;增改 → EditorModal 居中模态（id 编辑态锁定，写作用域随壳；字段面=ModalField
+ * 表单行+共享 Select 闭集,模型=SubagentModelControl 复用,规则见下方 JSX 点位注）。
  *
  * 作用域语义（壳下发：scope + onScopeChange，状态留壳）：scope='project'（缺省，有 root 时）
  * 读两级清单（项目先全局后）；scope='global' 仅全局；root='' 恒强制 global。卡可写判据
@@ -38,8 +44,10 @@ export interface AgentsPaneConn {
   agentBody(scope: 'project' | 'global', id: string, root?: string): Promise<{ body: string }>;
   /** 外置智能体启用清单（执行器下拉选项源——id+名，2026-12-19 用户裁定「执行器=外置实例」） */
   externalAgentsList(): Promise<Array<{ id: string; name: string; description?: string; command: string }>>;
-  /** 模型选项清单（预设智能体/编辑器模型下拉源——providers choices 名集） */
+  /** 模型选项清单（预设智能体行 Select 源——providers choices 名集） */
   agentModelChoices(): Promise<string[]>;
+  /** 模型菜单选项清单（编辑器 SubagentModelControl 源——providers choices 原行,结构满足 ModelMenuChoice） */
+  agentModelMenu(): Promise<ModelMenuChoice[]>;
 }
 
 /** id 安全面（daemon AGENT_ID_RE 同款：id 拼目录路径——路径分隔/点开头一律拒） */
@@ -96,12 +104,14 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   const [form, setForm] = useState<AgentFormState | null>(null);
   const [formError, setFormError] = useState('');
-  /** 外置智能体清单（执行器下拉选项源）与模型选项清单（模型下拉源）——挂载即拉,零轮询 */
+  /** 外置智能体清单（执行器下拉选项源+卡 logo 路由源）、预设行模型名集与编辑器模型菜单——挂载即拉,零轮询 */
   const [extList, setExtList] = useState<Array<{ id: string; name: string; description?: string; command: string }>>([]);
   const [models, setModels] = useState<string[]>([]);
+  const [modelChoices, setModelChoices] = useState<ModelMenuChoice[]>([]);
   useEffect(() => {
     conn.externalAgentsList().then(setExtList, () => {});
     conn.agentModelChoices().then(setModels, () => {});
+    conn.agentModelMenu().then(setModelChoices, () => {});
   }, [conn]);
 
   /** 预设行写面（全局覆写 upsert 单点——目录注册制遮蔽内建,spec §4.6）：patch.model/enabled
@@ -254,6 +264,17 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
     </>
   );
 
+  /** 卡 icon：外置执行条目出产品原厂 logo（externalAgent id → extList command 对位 → 预置 logo;
+   *  custom/表外=undefined）,其余 lucide Bot 兜底——28px 槽(sx-agent-row-icon),外置智能体页卡头同构 */
+  const iconOfEntry = (e: AgentEntryView): JSX.Element => {
+    if (e.externalAgent !== undefined) {
+      const command = extList.find((x) => x.id === e.externalAgent)?.command;
+      const logo = command !== undefined ? externalLogoOf(command) : undefined;
+      if (logo !== undefined) return <span className="sx-ext-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: logo }} />;
+    }
+    return <Bot size={28} strokeWidth={1.5} aria-hidden="true" />;
+  };
+
   return (
     <section className="sx-settings-form" aria-label="settings pane agents">
       <h2>{t('Agents', '智能体')}</h2>
@@ -310,37 +331,46 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
               const toggle = switchOf(e);
               const globalTip = t('Switch to Global scope to edit', '切到全局作用域可编辑');
               return (
-                <ResourceCard
-                  key={`${e.source}:${e.id}`}
-                  title={e.id}
-                  subtitle={e.name}
-                  chips={chipsOf(e)}
-                  badge={{ source: e.source }}
-                  enabled={typeof e.enabled === 'boolean' ? e.enabled : undefined}
-                  onToggle={toggle}
-                  actions={
-                    <>
-                      <button
-                        type="button"
-                        aria-label={`${t('Edit', '编辑')} ${e.id}(${scopeTag(e.source)})`}
-                        disabled={!writable || saving}
-                        data-tip={writable ? undefined : globalTip}
-                        onClick={() => openDrawer(e)}
-                      >
-                        {t('Edit', '编辑')}
-                      </button>
-                      <ConfirmDeleteButton
-                        ariaLabel={`${t('Delete', '删除')} ${e.id}(${scopeTag(e.source)})`}
-                        disabled={!writable || saving}
-                        dataTip={writable ? undefined : globalTip}
-                        onConfirm={() => runOp(opFor(e, 'delete'))}
-                      />
-                    </>
-                  }
-                >
-                  {e.description !== undefined && <p className="sx-agent-desc">{e.description}</p>}
-                  <pre>{e.bodyPreview}</pre>
-                </ResourceCard>
+                <li key={`${e.source}:${e.id}`} className={`sx-rc sx-rc-row${e.shadowed ? ' shadowed' : ''}`}>
+                  <span className="sx-agent-row-icon" aria-hidden="true">
+                    {iconOfEntry(e)}
+                  </span>
+                  <div className="sx-ext-mid">
+                    <div className="sx-ext-line1">
+                      <span className="sx-rc-title">{e.id}</span>
+                      <span className="sx-rc-subtitle">{e.name}</span>
+                      <SourceBadge source={e.source} />
+                    </div>
+                    <div className="sx-ext-line2">
+                      {chipsOf(e)}
+                      {e.description !== undefined && (
+                        <span className="sx-agent-desc" title={e.description}>
+                          {e.description}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <span className="sx-rc-head-acts">
+                    <button
+                      type="button"
+                      className="sx-iconbtn"
+                      aria-label={`${t('Edit', '编辑')} ${e.id}(${scopeTag(e.source)})`}
+                      disabled={!writable || saving}
+                      data-tip={writable ? undefined : globalTip}
+                      onClick={() => openDrawer(e)}
+                    >
+                      <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                    <ConfirmDeleteButton
+                      icon
+                      ariaLabel={`${t('Delete', '删除')} ${e.id}(${scopeTag(e.source)})`}
+                      dataTip={writable ? undefined : globalTip}
+                      disabled={!writable || saving}
+                      onConfirm={() => runOp(opFor(e, 'delete'))}
+                    />
+                  </span>
+                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={`${t('Enable', '启用')} ${e.id}`} />}
+                </li>
               );
             })}
           </ul>
@@ -410,12 +440,16 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
           </ModalField>
           {form.executor === '' && (
             <ModalField label={t('Model', '模型')}>
-              {/* 角色专属模型覆写（缺省=跟随主对话;外置执行器的模型归外置 agent 自身管,不在此列） */}
-              <Select
-                ariaLabel={t('Model', '模型')}
+              {/* 角色专属模型覆写（缺省=跟随主对话;外置执行器的模型归外置 agent 自身管,不在此列）。
+                  2026-12-19 复用 SubagentModelControl(主对话同款 ModelMenu:provider 分组/搜索/强度条)——
+                  per-agent effort 不在 v1 范围(effort 恒 ''/onPickEffort 空转,强度键不落) */}
+              <SubagentModelControl
                 value={form.model}
-                options={[{ v: '', l: t('Follow main dialog', '跟随主对话') }, ...models.map((m) => ({ v: m, l: m }))]}
-                onChange={(v) => setForm({ ...form, model: v })}
+                effort=""
+                choices={modelChoices}
+                onPickModel={(m) => setForm({ ...form, model: m })}
+                onPickEffort={() => {}}
+                onFollow={() => setForm({ ...form, model: '' })}
               />
             </ModalField>
           )}

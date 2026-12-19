@@ -26,6 +26,9 @@ export interface AgentActivity {
   currentTool?: string;
   /** 任务内容=用户输入（teammate 任务带 step.taskBand；G14.175 主对话式渲染的用户气泡） */
   taskBand?: string;
+  /** 外置智能体条目 id（runner 单点盖戳 payload.externalAgent）：转录页头产品图标路由键
+   *  （id → command → 预置 logo；缺省=内置 fork,呈现面 lucide Bot 兜底） */
+  externalAgent?: string;
   /** G14.2xx 全量同源转录（chat-reducer 内核投影,与主对话逐字段同构:tool 行 name/input/
    *  result 全量)——子智能体转录页直渲此流,替代旧有损文本滑窗反解析(空名帧退化「…」行病根) */
   chat: ChatState;
@@ -61,15 +64,24 @@ function projectInbound(s: AgentActivities, label: string, e: SessionEvent): Age
   const id = messageIdOf(e);
   const prev = s[label];
   if (prev !== undefined && id !== '' && (prev.seenMessageIds?.includes(id) ?? false)) return s;
-  const card: AgentActivity = prev ?? { label, status: 'running', tokens: 0, chat: initialChatState() };
+  const base: AgentActivity = prev ?? { label, status: 'running', tokens: 0, chat: initialChatState() };
+  // 外置盖戳随卡承载（零 chat 变化也要落——首帧即可能只带路由键）
+  const extId = extAgentIdOf(e);
+  const card = extId !== undefined && base.externalAgent !== extId ? { ...base, externalAgent: extId } : base;
   const tagged: SessionEvent = e.type === 'agent-message'
     ? { ...e, payload: { ...(e.payload ?? {}), subagent: label } }
     : e;
   const chat = applySubagentChatEvent(card.chat, tagged);
   const grew = chat.entries.length > card.chat.entries.length;
-  if (chat === card.chat) return s;
+  if (chat === card.chat && card === base) return s;
   const seenMessageIds = id !== '' && grew ? [...(card.seenMessageIds ?? []), id] : card.seenMessageIds;
   return { ...s, [label]: { ...card, chat, ...(seenMessageIds !== undefined && seenMessageIds.length > 0 ? { seenMessageIds } : {}) } };
+}
+
+/** 外置智能体条目 id 提取单点（runner 盖戳 payload.externalAgent；非串/空串=内置 fork） */
+function extAgentIdOf(e: SessionEvent): string | undefined {
+  const v = e.payload?.externalAgent;
+  return typeof v === 'string' && v !== '' ? v : undefined;
 }
 
 function isInboundStep(e: SessionEvent): boolean {
@@ -123,7 +135,10 @@ export function applyAgentEvent(s: AgentActivities, e: SessionEvent): AgentActiv
     if (s[lbl]!.status === status) return s;
     return { ...s, [lbl]: { ...s[lbl]!, status } };
   }
-  const card: AgentActivity = s[label] ?? { label, status: 'running', tokens: 0, chat: initialChatState() };
+  const card0: AgentActivity = s[label] ?? { label, status: 'running', tokens: 0, chat: initialChatState() };
+  // 外置盖戳随卡承载（仅路由键变化的帧也要落——withChat 守卫对 card0 判等,盖戳帧不被零变化透传吞掉）
+  const extId = extAgentIdOf(e);
+  const card = extId !== undefined && card0.externalAgent !== extId ? { ...card0, externalAgent: extId } : card0;
   if (e.type === 'queue') return s; // 队列面事件不入转录投影(主对话 applyChatEvent 同款防御——防误闭合开启段)
   if (isInboundStep(e)) return projectInbound(s, label, e);
   // G14.2xx 同源归约:凡动卡的子智能体事件都过一遍 chat-reducer 内核投影(与主对话唯一实现
@@ -132,7 +147,7 @@ export function applyAgentEvent(s: AgentActivities, e: SessionEvent): AgentActiv
   // 原引用口径)即原 s 返回,StrictMode/未知事件(route 等)恒幂等
   const withChat = (next: AgentActivity): AgentActivities => {
     const chat = applySubagentChatEvent(next.chat, e);
-    if (chat === next.chat && next === card) return s;
+    if (chat === next.chat && next === card0) return s;
     return { ...s, [label]: { ...next, chat } };
   };
   switch (e.type) {

@@ -61,6 +61,19 @@ describe('建卡与原引用守卫', () => {
     expect(s0.a2).toBeUndefined();
     expect(s1.a1).toBe(s0.a1); // 未动卡原对象引用复用
   });
+
+  it('外置盖戳随卡承载(runner payload.externalAgent):首帧即落,零 chat 变化帧不被零变化透传吞掉;幂等重盖不换引用', () => {
+    // 首帧只带路由键(chat 投影零变化)——externalAgent 仍须落卡(转录页/页签 logo 路由键)
+    let s = applyAgentEvent({}, sub('token', 'ext1', 'hi', { externalAgent: 'claude' }));
+    expect(s.ext1!.externalAgent).toBe('claude');
+    // 幂等:同键重盖原卡引用复用(StrictMode 安全);空串/缺席=内置 fork 不盖
+    const before = s;
+    s = applyAgentEvent(s, sub('usage', 'ext1', undefined, { turnTotal: 10, externalAgent: 'claude' }));
+    expect(s.ext1!.tokens).toBe(10);
+    s = applyAgentEvent(s, sub('token', 'ext2', 'x', { externalAgent: '' }));
+    expect(s.ext2!.externalAgent).toBeUndefined();
+    expect(before.ext1).toBeDefined();
+  });
 });
 
 describe('currentTool 锚', () => {

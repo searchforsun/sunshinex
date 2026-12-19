@@ -180,10 +180,22 @@ export class ExternalAgentRunner {
       resumeArgs = spec.resumeArgs;
       resumeSessionId = target.value.sessionId;
     }
+    // 事件单点盖戳（GUI 外置产品图标面）：转发事件 payload 补 externalAgent=条目 id——acp/cli 两
+    // 传输共用此出口（acp 经 req.onEvent 转发、cli 经 executeCli 的 emit 单点），GUI 按
+    // id→command→产品 logo 渲染子智能体页签与转录头；既有字段（subagent 等）原样保留
+    const stamped: ExternalRunRequest =
+      req.onEvent === undefined
+        ? req
+        : {
+            ...req,
+            onEvent: (e: SessionEvent): void => {
+              req.onEvent?.({ ...e, payload: { ...e.payload, externalAgent: req.id } });
+            },
+          };
     if (spec.transport === 'acp') {
       // acp 传输经 ACP 客户端（transports/acp.ts）：JSON-RPC over stdio；approval:'ask' 审批经 deps.ask 路由（§5.4，
       // headless 缺席按 deny 兜底在客户端内裁决）
-      return runAcpSession(spec, req, this.sandbox, this.ask !== undefined ? { ask: this.ask } : undefined);
+      return runAcpSession(spec, stamped, this.sandbox, this.ask !== undefined ? { ask: this.ask } : undefined);
     }
     if (spec.dialect !== 'text' && spec.dialect !== 'claude-stream-json' && spec.dialect !== 'codex-jsonl') {
       return fail('EXTERNAL', `external agent "${req.id}" has unsupported dialect "${spec.dialect}" for cli transport`);
@@ -208,7 +220,7 @@ export class ExternalAgentRunner {
       }
     }
     try {
-      return await this.executeCli(spec, req, promptFile, resumeArgs, resumeSessionId);
+      return await this.executeCli(spec, stamped, promptFile, resumeArgs, resumeSessionId);
     } finally {
       if (promptFile !== undefined) {
         try {

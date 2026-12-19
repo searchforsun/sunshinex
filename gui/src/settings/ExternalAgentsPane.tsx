@@ -10,6 +10,7 @@ import { resourceCacheKey, useResourcePane } from './use-resource-pane';
 import { randomUuid } from '../../../src/ids';
 import { useAutoToast } from '../use-auto-toast';
 import { createPersistedRegistry } from '../components/persisted-registry';
+import { setExtAgentEntries } from '../ext-agent-logos';
 import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, SettingsView } from '../connection-types';
 import codexLogo from '../assets/agents/codex.svg?raw';
 import claudeCodeLogo from '../assets/agents/claude-code.svg?raw';
@@ -182,7 +183,12 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
     root: '',
     refreshTick,
     cache: { conn, resource: 'external-agents' },
-    fetch: () => conn.settings(undefined).then((v) => v.externalAgents ?? EMPTY_VIEW),
+    fetch: () =>
+      conn.settings(undefined).then((v) => {
+        // 外置注册表同步（id→command 轻量镜像;子智能体页签/转录头 logo 路由消费,ext-agent-logos 单点）
+        setExtAgentEntries((v.externalAgents?.entries ?? []).map((e) => ({ id: e.id, command: e.command })));
+        return v.externalAgents ?? EMPTY_VIEW;
+      }),
     onData: setData,
     put: (input) => conn.putExternalAgentsOp(input),
   });
