@@ -2047,10 +2047,17 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .chat-unit:has(.entry-tool) + .chat-unit .entry-assistant .entry-md-body > :first-child,
 .chat-unit:has(.seg-collapse) + .chat-unit .entry-assistant .entry-md-body > :first-child { margin-top: 0; }
 /* 正文后接工具/思考/折叠段:下边距收口(跨块)。注意 :has 不可嵌套(:has(+ .chat-unit:has(...))
-   是非法选择器,浏览器整条忽略)——改用相对选择器 + .chat-unit > .entry-xxx(主题仍是下一块内的行) */
-.chat-unit:has(> .entry-assistant):has(+ .chat-unit > .entry-tool) > .entry-assistant,
-.chat-unit:has(> .entry-assistant):has(+ .chat-unit > .entry-thinking) > .entry-assistant,
+   是非法选择器,浏览器整条忽略)——执行段壳(.seg-collapse)是块直子,工具/思考行恒在壳内,
+   单个壳变体即覆盖全部执行段形态 */
 .chat-unit:has(> .entry-assistant):has(+ .chat-unit > .seg-collapse) > .entry-assistant { padding-bottom: 0; }
+/* 流尾状态行(影子行/转圈行)在位期间预收口:两行是 .chat 直子而非块,上面的块命中要等出牌
+   才首奏——4px 收口留到出牌帧发生,正文本体上跳=「正在写入→写入闪一下」;状态行在位即同值
+   收口,出牌前后参考底一致,原地接棒零移。虚拟窗尾 spacer 隔在末块与状态行之间,直子命中形式
+   够不到(2026-12-19 探针实证影子期 pb 恒 4px)——~ 跨 spacer 变体补齐,直子形式留给非虚拟态 */
+.chat-unit:has(> .entry-assistant):has(+ .write-progress-row) > .entry-assistant,
+.chat-unit:has(> .entry-assistant):has(+ .run-live-line) > .entry-assistant,
+.chat-unit:has(> .entry-assistant):has(+ .chat-spacer ~ .write-progress-row) > .entry-assistant,
+.chat-unit:has(> .entry-assistant):has(+ .chat-spacer ~ .run-live-line) > .entry-assistant { padding-bottom: 0; }
 
 /* G14.216b 段后正文首元素收口:标题 md 首行自带 12px 顶 margin 叠加段距,思考/工具行→正文
    视觉断裂(截图实测 ~24px)——首元素顶边距归零+段后 padding-top 收口,恢复 8px 行距意图;
@@ -2296,10 +2303,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   color: var(--fg-tertiary); font-size: calc(14px * var(--fz));
   font-variant-numeric: tabular-nums;
 }
-/* 生成期影子工具行:落点校准到真实工具行的出牌位——真实行在条目单元内部(距内容行底 6px:
-   条目 padding-bottom 4 + 工具行 padding-top 2),影子行在 .chat flex 层(8px gap),净补偿 -2px,
-   出牌瞬间原地接棒零跳变 */
-.chat > .write-progress-row { margin-top: -2px; }
+/* 生成期影子工具行:同吃 .chat 8px flex gap(margin 0)——真实行=出牌新块的首行,块顶=行盒顶,
+   距上一块底同为 8px;正文底由上方流尾预收口钉住,影子行顶=出牌后行顶,零跳变
+   (旧 -2px 补偿基于「条目 pb 4」的错误模型,2026-12-19 实测 pb=0 退役) */
 
 /* 左菜单拖宽把手同右栏款(G14.50 起):8px 命中区,高亮 2px 细线 */.sx-menu-resizer { position: relative; background: transparent; }.sx-menu-resizer::before { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; }.sx-menu-resizer:hover::before, .sx-menu-resizer.active::before { background: color-mix(in srgb, var(--fg) 40%, transparent); }.sx-menu-resizer:hover, .sx-menu-resizer.active { background: transparent; }
 
