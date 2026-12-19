@@ -967,7 +967,7 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
  *  结论只经台账终态唤醒轮回流） */
 export function forkDispatch(
   runner: SubagentRunner,
-  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; resume?: string },
+  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; resume?: string; external?: string },
 ): { taskId: string; outputFilePath: string; wakeHint?: string; name: string } {
   const specInput: SubagentSpawnInput = {
     prompt: typeof input.spec === 'string' && input.spec.length > 0 ? input.spec : undefined,
@@ -977,6 +977,8 @@ export function forkDispatch(
     ...(input.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
     // 追加消息：resume 指向会话内已终态分派（label 或任务 id）——复用其累计步续跑
     ...(typeof input.resume === 'string' && input.resume.trim().length > 0 ? { resume: input.resume.trim() } : {}),
+    // 外置分流（spec §5）：external 在场=零 fork 外置执行（validateSpawnInput 决议条目）——dispatch 与到点派发同源携带
+    ...(typeof input.external === 'string' && input.external.length > 0 ? { external: input.external } : {}),
   };
   const spec = normalizeSpawnInput(specInput);
   runner.validateSpawnInput(spec);
@@ -998,7 +1000,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['spec', 'agent_id', 'label', 'tier', 'isolation', 'resume'],
+      required: ['spec', 'agent_id', 'label', 'tier', 'isolation', 'resume', 'external'],
       properties: {
         spec: { type: 'string', description: 'Self-contained task brief for the dispatched subagent: goal, key facts, file paths, constraints, and ACCEPTANCE criteria. The worker sees ONLY this brief in a clean context — no session snapshot, no charter; anything not stated here is unknown to it' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role for the subagent; null = inline subagent' },
@@ -1006,6 +1008,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         tier: { type: ['string', 'null'], enum: ['small', 'medium', 'large', null], description: 'Optional model tier override for this dispatch only; null inherits the session tier' },
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: 'Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)' },
         resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a previously dispatched subagent of this session, by its task id (from the dispatch receipt) or card label: the worker reruns with its retained context (prior brief, tool work, conclusion) as the prefix and this spec appended as the next task — use for iterative refinement on the same working context; a still-running target is rejected (wait for its terminal wake first) and an unknown key is rejected with the resumable list; null (default) = fresh one-shot worker' },
+        external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents: dispatches to that product outside this harness — it receives ONLY the spec (clean context already; no session snapshot either way) and reports via the task log; null (default) = built-in fork dispatch' },
       },
     },
     name: 'dispatch_task',
@@ -1014,7 +1017,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
     category: 'subagent',
     fullObservation: true,
     executor: async (input) => {
-      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; tier?: unknown; isolation?: unknown; resume?: unknown };
+      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; tier?: unknown; isolation?: unknown; resume?: unknown; external?: unknown };
       // resume 归一：非字符串字面（数字/对象等）INVALID_ARG；空串/null 字面 → 缺席语义（新建一次性 worker）
       if (raw.resume !== undefined && !jsonAbsent(raw.resume) && typeof raw.resume !== 'string') {
         throw new CodedToolError('INVALID_ARG', `resume must be a string (task id or label), got: ${typeof raw.resume}`);
@@ -1041,6 +1044,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         ...(raw.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
         ...(tier !== undefined ? { tier } : {}),
         ...(resume !== undefined ? { resume } : {}),
+        ...(typeof raw.external === 'string' && raw.external.length > 0 ? { external: raw.external } : {}),
       });
       return { exitCode: 0, stdout: `${started.taskId} started in background — ${started.name} (output: ${started.outputFilePath})${started.wakeHint ?? ''}`, stderr: '', timedOut: false };
     },

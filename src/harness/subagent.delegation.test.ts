@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { AgentRegistry, SubagentRunner } from './subagent';
+import { AgentRegistry, forkDispatch, makeDispatchTool, SubagentRunner } from './subagent';
+import type { SubagentSpawnInput } from '../types';
 import { ProcessSandbox } from './security/sandbox';
 import { SecurityGuard } from './security/guard';
 import { PolicyEngine } from './security/policy';
@@ -51,6 +52,37 @@ test('前台 spawn:started/ended(done+tokens)成对,kind=subagent', async () => 
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('forkDispatch external 穿参：dispatch/到点派发同源单点——input.external 透传 spawnBackground spec.external；null/缺席=内建 fork', () => {
+  const calls: Array<{ input: SubagentSpawnInput; opts?: { clean?: boolean } }> = [];
+  const stub = {
+    validateSpawnInput: (): void => {},
+    spawnBackground: (input: SubagentSpawnInput, opts?: { clean?: boolean }) => {
+      calls.push({ input, ...(opts !== undefined ? { opts } : {}) });
+      return { taskId: 'task-x-ts01-ab12', outputFilePath: 'out.log', name: input.label };
+    },
+  } as unknown as SubagentRunner;
+  forkDispatch(stub, { spec: 'brief', label: 'L', external: 'codex' });
+  assert.equal(calls[0]!.input.external, 'codex', 'external 穿参（零 fork 分流随 spec 进 spawnBackground）');
+  forkDispatch(stub, { spec: 'brief', label: 'L2' });
+  assert.equal(calls[1]!.input.external, undefined, '缺席=内建 fork（零字段）');
+  forkDispatch(stub, { spec: 'brief', label: 'L3', external: null } as never);
+  assert.equal(calls[2]!.input.external, undefined, 'null 字面=缺席（normalizeSpawnInput 同缝归一）');
+  assert.equal(calls[0]!.opts?.clean, true, 'external 分派与普通 forkDispatch 同走 clean 通道');
+});
+
+test('dispatch_task schema：external 属性（string|null 联合）进 required 数组尾——strict function calling 口径', () => {
+  const stub = {
+    validateSpawnInput: (): void => {},
+    spawnBackground: (): never => { throw new Error('must not spawn'); },
+  } as unknown as SubagentRunner;
+  const tool = makeDispatchTool(stub);
+  const params = (tool.parameters ?? {}) as { required?: string[]; properties: Record<string, { type?: unknown; description?: string }> };
+  assert.ok(params.required!.includes('external'), 'external 进 required（可选项 null 联合进 required）');
+  assert.equal(params.required![params.required!.length - 1], 'external', '追加在 required 数组尾');
+  assert.deepEqual(params.properties.external?.type, ['string', 'null'], 'external 为 string|null 联合');
+  assert.match(params.properties.external!.description!, /it receives ONLY the spec/, '描述与 spawn 同款语义（简报即全部上下文）');
 });
 
 test('并发上限早退:不发射任何 delegation 事件(未 started 即退)', async () => {

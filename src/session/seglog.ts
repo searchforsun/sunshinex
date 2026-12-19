@@ -134,10 +134,11 @@ export interface SegRowLike {
   level?: unknown;
   /** 行随跨 Sunx 来源（行面字段不予信任——parseSunxPeerRef 净化,旧档无此字段=普通用户条） */
   fromSunx?: unknown;
-  /** wake-schedule 机制行载荷（同下 id/fireAt/note/taskSpec/firedAt——行面字段不予信任） */
+  /** wake-schedule 机制行载荷（同下 id/fireAt/note/taskSpec/external/firedAt——行面字段不予信任） */
   fireAt?: unknown;
   note?: unknown;
   taskSpec?: unknown;
+  external?: unknown;
   firedAt?: unknown;
   /** pending 机制行载荷（同下 pid/req/outcome——行面字段不予信任,
    *  kind 键与 seg 行共用 unknown 透传位,由 t 判别） */
@@ -337,7 +338,7 @@ export function reduceSteerRows(rows: ReadonlyArray<SegRowLike>): SteerItem[] {
 
 // ===== 定时调度：wake-schedule 机制行读面（attach 重布防数据源） =====
 
-/** 定时调度记录（机制行词汇 {id, fireAt, note, taskSpec?, firedAt?} 的净化形态——TimerController
+/** 定时调度记录（机制行词汇 {id, fireAt, note, taskSpec?, external?, firedAt?} 的净化形态——TimerController
  *  调度位/serve 落档/attach 重布防三方同一形态）。firedAt=终态时刻（到点触发**或**被新调度替换——
  *  两者都终结调度位；回放面按在场即跳过，「已触发不重发」与「被替换不复活」同一闸门） */
 export interface WakeScheduleRecord {
@@ -348,6 +349,8 @@ export interface WakeScheduleRecord {
   note: string;
   /** schedule_task 到点自动派发的自包含简报；缺席=纯唤醒（schedule_wakeup） */
   taskSpec?: string;
+  /** schedule_task 到点派发外置执行体 id（external-agents spec §4.2 存储面）；缺席=内建 fork 派发 */
+  external?: string;
   /** 终态时刻（触发/被替换；缺席=未触发态——attach 重布防 re-arm 对象） */
   firedAt?: number;
 }
@@ -366,11 +369,13 @@ export function reduceWakeScheduleRows(rows: ReadonlyArray<SegRowLike>): WakeSch
     if (id === undefined || id === '' || fireAt === undefined || note === undefined || note === '') continue;
     const firedAt = num(row.firedAt);
     const taskSpec = str(row.taskSpec);
+    const external = str(row.external);
     byId.set(id, {
       id,
       fireAt,
       note,
       ...(taskSpec !== undefined && taskSpec !== '' ? { taskSpec } : {}),
+      ...(external !== undefined && external !== '' ? { external } : {}),
       ...(firedAt !== undefined ? { firedAt } : {}),
     });
   }

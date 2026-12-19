@@ -121,7 +121,7 @@ export interface HarnessOptions {
    *  宿主（serve/session.ts）持 TimerController（单活跃调度位+id 铸造+journal 机制行落档），
    *  harness 只透传。缺省不注册=工具执行期 NOT_SUPPORTED 确定降级（dispatch team 缝先例） */
   schedule?: {
-    arm(rec: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string };
+    arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string };
   };
   /** send_channel_message 接缝（spec §6;「补上 send_channel_message」）：
    *  通道绑定会话的主动推送出口（daemon lifecycleIo channelSendFor 按 sessionId 注入）——
@@ -225,7 +225,7 @@ export class Harness {
   /** 稳定段 kind 装配口径（sunx 提示词面,构造期缓存——run 级常量）：'sunx' = 身份槽替换 + 编排章程行 */
   private readonly stableKind?: SessionKind;
   /** 定时调度 arm 缝镜像（同上；缺席=调度两件执行期 NOT_SUPPORTED 确定降级） */
-  private readonly scheduleArmOpt?: { arm(rec: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string } };
+  private readonly scheduleArmOpt?: { arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string } };
   /** 跨 Sunx 对等消息缝镜像（缺席=两件不注册——TUI/CLI/子面零工具面变化） */
   private readonly sunxPeersOpt?: SunxPeersSeam;
   readonly skills: SkillsFacade;

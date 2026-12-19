@@ -11,11 +11,14 @@ import type { ChatRequest, ChatResult, SessionKind } from '../types';
 import { wakeOfRun, scheduledWakeOfRun, sessionRestoredOfRun, SCHEDULE_WAKE_TAG, SESSION_RESTORED_TAG } from '../session/wake';
 import { isQuietNotice } from '../session/entry';
 import { reduceWakeScheduleRows } from '../session/seglog';
+import type { SegRowLike, WakeScheduleRecord } from '../session/seglog';
 import { WAKE_HINT } from '../harness/tasks';
 import { SessionJournal, parseJournalFile, sessionsDir } from '../session/journal';
 import { resolveDataDir, sunxDomainDir } from '../config/data-dir';
 import { createSessionIn, attachSessionIn, attachSunxIn } from './session-lifecycle';
 import type { SessionLifecycleIo } from './session-lifecycle';
+import { armScheduleOn, fireScheduledOn } from './session-wake';
+import type { SubagentSpawnInput } from '../types';
 
 /** 控制器级 bg-wake 端到端（bg-wake spec §9 宿主集成，批D）：不起 HTTP——直构 SessionRuntime
  *  （同 session.test.ts 直构形态：nextSeq/broadcast/mintPid 注入桩）。
@@ -657,6 +660,77 @@ test('sunx schedule_task 到点派发→完成→正常唤醒闭环：fork 通�
   } finally {
     gate.open(); // 兜底放闸：断言失败也不留悬挂子 Reactor
   }
+});
+
+test('schedule_task external 到点透传：fire 回调把存档 rec.external 传 forkDispatch（重启重布防回放同源）；缺席=零字段', () => {
+  const spawned: SubagentSpawnInput[] = [];
+  const runner = {
+    validateSpawnInput: (): void => {},
+    spawnBackground: (input: SubagentSpawnInput): { taskId: string; outputFilePath: string; name: string } => {
+      spawned.push(input);
+      return { taskId: 'task-x', outputFilePath: 'out.log', name: input.label };
+    },
+    attachParent: (): void => {},
+    detachParent: (): void => {},
+  };
+  const rt = {
+    planArmed: (): false => false,
+    wake: { consumeChain: (): boolean => true },
+    current: undefined,
+    runtime: { harness: { runner } },
+    submit: (): { ok: boolean } => ({ ok: true }),
+    journal: undefined,
+  } as unknown as SessionRuntime;
+  const rec: WakeScheduleRecord = { id: 'sched-1', fireAt: Date.now(), note: 'nightly', taskSpec: 'brief', external: 'codex' };
+  assert.equal(fireScheduledOn(rt, rec, 0), true, '受理照常（起轮面零变化）');
+  assert.equal(spawned.length, 1, '到点先派发（同一回调内顺序不变）');
+  assert.equal(spawned[0]!.external, 'codex', '到点派发回放携带 external');
+  assert.equal(spawned[0]!.prompt, 'brief', 'spec 同源透传');
+  spawned.length = 0;
+  const plain: WakeScheduleRecord = { id: 'sched-2', fireAt: Date.now(), note: 'n2', taskSpec: 'brief' };
+  assert.equal(fireScheduledOn(rt, plain, 0), true);
+  assert.equal(spawned[0]!.external, undefined, '缺席=内建 fork（零字段）');
+});
+
+test('schedule_task external 存档→fire 全链回放：arm 落机制行→行读面还原（attach 重布防唯一数据源）→fire 派发外置执行体；缺席调度全链零字段', () => {
+  const spawned: SubagentSpawnInput[] = [];
+  const runner = {
+    validateSpawnInput: (): void => {},
+    spawnBackground: (input: SubagentSpawnInput): { taskId: string; outputFilePath: string; name: string } => {
+      spawned.push(input);
+      return { taskId: 'task-x', outputFilePath: 'out.log', name: input.label };
+    },
+    attachParent: (): void => {},
+    detachParent: (): void => {},
+  };
+  const rows: SegRowLike[] = [];
+  const rt = {
+    planArmed: (): false => false,
+    wake: { consumeChain: (): boolean => true },
+    current: undefined,
+    runtime: { harness: { runner } },
+    submit: (): { ok: boolean } => ({ ok: true }),
+    scheduleSeq: 0,
+    timer: { scheduled: undefined as WakeScheduleRecord | undefined, arm(rec: WakeScheduleRecord): void { this.scheduled = rec; } },
+    journal: { log: (row: SegRowLike): void => { rows.push(row); } },
+  } as unknown as SessionRuntime;
+  armScheduleOn(rt, { fireAt: Date.now(), note: 'nightly', taskSpec: 'brief', external: 'codex' });
+  // 行读面从机制行还原——重启重布防的等价形态（存档→fire 全链，非内存直通）
+  const replayed = reduceWakeScheduleRows(rows);
+  assert.equal(replayed.length, 1, '机制行还原恰一枚调度');
+  assert.equal(replayed[0]!.external, 'codex', '存档行携带 external（logScheduleRowOn 落档面）');
+  assert.equal(fireScheduledOn(rt, replayed[0]!, 0), true, '受理照常（起轮面零变化）');
+  assert.equal(spawned[0]!.external, 'codex', 'fire→forkDispatch 派发外置执行体（存档→fire 同源）');
+  assert.equal(spawned[0]!.prompt, 'brief', 'spec 同源透传');
+  // 缺席调度：全链零字段（内建 fork）
+  spawned.length = 0;
+  rows.length = 0;
+  armScheduleOn(rt, { fireAt: Date.now(), note: 'n2', taskSpec: 'brief' });
+  const plainReplay = reduceWakeScheduleRows(rows);
+  const plainRec = plainReplay.find((r) => r.id === 'sched-2')!;
+  assert.equal('external' in plainRec, false, '缺席调度存档零字段');
+  assert.equal(fireScheduledOn(rt, plainRec, 0), true);
+  assert.equal(spawned[0]!.external, undefined, '缺席=内建 fork（零字段）');
 });
 
 test('attach 重布防：未触发 re-arm（R7 停机跨越补发一次注明延迟/未来时刻准点）；已触发（firedAt 终态行）不重发；重启后新铸 id 不与存档撞', async () => {

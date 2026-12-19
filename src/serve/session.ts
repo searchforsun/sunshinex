@@ -327,7 +327,7 @@ export class SessionRuntime {
   scheduleSeq = 0;
 
   /** 定时/唤醒族薄委托（D126 批G 迁 session-wake——控制器与登记态在宿主,函数面迁出,文档随迁） */
-  private armSchedule(input: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string } {
+  private armSchedule(input: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string } {
     return armScheduleOn(this, input);
   }
 
@@ -711,7 +711,7 @@ ${this.sessionCharter ?? ''}` }
       // 定时调度接缝（sunx P2 Task 3）：schedule_wakeup/schedule_task 的 arm 出口——
       // 宿主 TimerController 承载（id 铸造+机制行落档+被替换终态行都在会话）；仅 sunx 装配注入
       // （standard 字节不变——工具不注册+缝缺席双保险）
-      ...(this.sessionKind === 'sunx' ? { schedule: { arm: (rec: { fireAt: number; note: string; taskSpec?: string }) => this.armSchedule(rec) } } : {}),
+      ...(this.sessionKind === 'sunx' ? { schedule: { arm: (rec: { fireAt: number; note: string; taskSpec?: string; external?: string }) => this.armSchedule(rec) } } : {}),
       // 定时任务创建工具接缝：宿主 daemon 的 ScheduleEngine 出口——接缝在场即注册
       // create_scheduled_task（标准/sunx 会话同源；CLI/TUI 不注入=工具缺席）
       ...(this.opts.scheduleCreate !== undefined ? { scheduleCreate: this.opts.scheduleCreate } : {}),
