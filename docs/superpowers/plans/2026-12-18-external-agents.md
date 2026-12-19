@@ -727,3 +727,13 @@ cd gui && pnpm typecheck && pnpm vitest run --minWorkers=1 --maxWorkers=2 && cd 
 - [ ] **Step 3: 真机 smoke（实证验收）**：本机已装任一外部 CLI（优先 codex 或 claude）；全局 settings.json 配条目 → 启动 GUI → 设置页探测 ok → 会话内 spawn external 前台一轮（观察卡片 token 流）+ 后台一轮（`task_wait` 收结论）→ 截图/日志归档到 smoke 记录。验收判据：GUI 卡片实时事件、主链观察 = 外部最终正文、`arch-check` R1–R5 零违规。
 
 - [ ] **Step 4: Commit** `docs: external-agents 登记收口——REPO-MAP/MANUAL 配置示例;全量门禁+真机 smoke 记录`
+
+---
+
+## 后续批次（2026-12-19 用户验收后待办登记，下一会话按序施工）
+
+1. **团队外派执行器收编（用户实测失败归档）**：团队板 `external-cli` 任务走旧 `taskboard/executors/external-cli.ts`（硬编码 `claude -p <spec> --output-format stream-json`，缺 `--verbose`）→ 实测 `EXTERNAL: (no conclusion)`（直派同条目正常=统一 runner 预置 args 全集所致差异）。修法：`TaskBoardDeps.externalExecutor` 换薄适配器→统一 `ExternalAgentRunner.run`（板任务携外置条目 id，deadline/label 直映）；顺带修 codex `command not found` 的报错透传（探测已有 not_installed 语义）。
+2. **effort 链**：预设行/编辑器思考强度（SubagentModelControl 自带 effort 滑杆+ EFFORT_ORDER/parseEffort 于 src/config/effort.ts）——agent-defs/catalog/subagent 四文件按 model 键同形加 `effort`；预设行模型下拉换 SubagentModelControl（用户裁定「下拉框也不是已有的」）。
+3. **会话内图标铺满**：`connection.settings()` 咽喉点补 `setExtAgentEntries`（现仅设置页+Chat 挂载两点）；子智能体清单页行图标（`SubagentListRow.external` ← spawn `input.external`，InsightTabs `todo-cards` 行渲染）；团队卡成员行/sunx 看板节点卡（`TaskDag.tsx:197` Bot 位，`data.agent` → teammate 外置映射）需 `teammate-created` payload 盖戳 `externalAgent`（src/harness/index.ts:881）。
+4. **编辑器小项**：标题显名称非 id（drawer 加 name）；标识编辑态禁用样式；`外置:codex` chip 移除（logo 已表意）；预设行开关与下拉黏连间距（`.sx-agent-builtin-acts .sx-switch { margin-left: 10px }`）。
+5. **已知并行失败（非本特性）**：`chat-reducer.test` 思考链聚合 HEAD 可复现失败——归因 `efa8bc44` streamTs 前移未持久化，owner triage。
