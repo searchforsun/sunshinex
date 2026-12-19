@@ -108,7 +108,7 @@ function fmtExtRoundDur(sec: number): string {
   return t(`${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`, `${Math.floor(sec / 3600)}小时 ${Math.floor((sec % 3600) / 60)}分`);
 }
 
-/** 外置智能体轮首品牌行：产品图标+产品名（右附耗时；该轮含工具/思考行时附折叠 chevron） */
+/** 外置智能体轮首品牌行：产品图标+产品名+状态耗时（运行中/已运行）；含工具/思考行时整行可点展开/折叠 */
 function ExtRoundBrand({ logo, name, run, hasProcess, collapsed, onToggle }: {
   logo: string;
   name: string | undefined;
@@ -130,10 +130,23 @@ function ExtRoundBrand({ logo, name, run, hasProcess, collapsed, onToggle }: {
       ? Math.max(0, Math.round((Date.now() - run.ts) / 1000))
       : undefined;
   const dur = sec !== undefined ? fmtExtRoundDur(sec) : undefined;
-  return (
-    <div className="sx-agent-ext-brand sx-agent-ext-brand-round">
+  const status = streaming
+    ? dur !== undefined ? t(`Running ${dur}`, `运行中 ${dur}`) : t('Running', '运行中')
+    : dur !== undefined ? t(`Worked for ${dur}`, `已运行 ${dur}`) : t('Worked', '已运行');
+  const inner = (
+    <>
       <span className="sx-agent-ext-brand-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: logo }} />
       {name !== undefined && <span className="sx-agent-ext-brand-name">{name}</span>}
+      <span className="sx-agent-ext-brand-status">{status}</span>
+      {hasProcess && (
+        <span className="sx-agent-ext-brand-chev" aria-hidden="true">
+          {collapsed ? <ChevronRight size={14} strokeWidth={1.75} /> : <ChevronDown size={14} strokeWidth={1.75} />}
+        </span>
+      )}
+    </>
+  );
+  return (
+    <div className="sx-agent-ext-brand sx-agent-ext-brand-round">
       {hasProcess ? (
         <button
           type="button"
@@ -142,14 +155,11 @@ function ExtRoundBrand({ logo, name, run, hasProcess, collapsed, onToggle }: {
           aria-label={collapsed ? t('Expand tool and thinking rows', '展开工具与思考行') : t('Collapse tool and thinking rows', '收起工具与思考行')}
           onClick={onToggle}
         >
-          {dur !== undefined && <span className="sx-agent-ext-brand-dur">{dur}</span>}
-          <span className="sx-agent-ext-brand-chev" aria-hidden="true">
-            {collapsed ? <ChevronRight size={14} strokeWidth={1.75} /> : <ChevronDown size={14} strokeWidth={1.75} />}
-          </span>
+          {inner}
         </button>
-      ) : dur !== undefined ? (
-        <span className="sx-agent-ext-brand-dur sx-agent-ext-brand-dur-end">{dur}</span>
-      ) : null}
+      ) : (
+        <span className="sx-agent-ext-brand-main">{inner}</span>
+      )}
     </div>
   );
 }
@@ -371,7 +381,13 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
       <SelActionsOverlay containerRef={bodyRef} onInsert={onInsertMain ?? (() => {})} onSideAsk={onSideAsk} />
       <div className="sx-agent-page-body sx-agent-thread chat" ref={bodyRef} onScroll={onScroll}>
         {userText !== '' && (
-          <TranscriptUserBubble text={userText} copied={copied === 'ok'} onCopy={() => copyText(userText)} onOpenFile={onOpenFile} />
+          <TranscriptUserBubble
+            text={userText}
+            ts={entries.find((e) => typeof e.ts === 'number' && e.ts > 0)?.ts}
+            copied={copied === 'ok'}
+            onCopy={() => copyText(userText)}
+            onOpenFile={onOpenFile}
+          />
         )}
         {activities === undefined || entries.length === 0 ? (
           <>

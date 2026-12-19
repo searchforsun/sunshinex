@@ -6483,13 +6483,14 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-tab-logo { display: inline-flex; flex: none; align-items: center; color: inherit; }
 .sx-tab-logo svg { width: 16px; height: 16px; display: block; }
 /* 子智能体转录页外置品牌行(转录开头 logo+产品名,内置 fork 零渲染;G14.202 页头退役裁定不回退——仅外置补一行) */
-.sx-agent-ext-brand { display: flex; align-items: center; gap: 6px; padding: 2px 0 8px; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
+.sx-agent-ext-brand { display: flex; align-items: center; gap: 6px; padding: 2px 0 6px; margin-bottom: 2px; border-bottom: 1px solid var(--border); color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
 .sx-agent-ext-brand-logo { display: inline-flex; flex: none; align-items: center; color: inherit; }
 .sx-agent-ext-brand-logo svg { width: 16px; height: 16px; display: block; }
-.sx-agent-ext-brand-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 0; border: none; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sx-agent-ext-brand-main,
+.sx-agent-ext-brand-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: none; background: none; color: inherit; font: inherit; }
+.sx-agent-ext-brand-toggle { cursor: pointer; }
 .sx-agent-ext-brand-toggle:hover { color: var(--fg-secondary); }
-.sx-agent-ext-brand-dur-end { margin-left: auto; font-variant-numeric: tabular-nums; }
-.sx-agent-ext-brand-dur { font-variant-numeric: tabular-nums; }
+.sx-agent-ext-brand-status { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sx-agent-ext-brand-chev { display: inline-flex; align-items: center; }
 .sx-ext-add-custom { width: auto; padding: 0 10px; }
 /* env 键值行(值掩码 SecretInput;移除钮同族 sx-iconbtn):键/值两输入框等宽(1fr 1fr,2026-12-19 用户裁定) */

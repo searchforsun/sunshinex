@@ -276,11 +276,18 @@ describe('外置成员团队转录品牌行与复制钮', () => {
     expect(brands).toHaveLength(2);
     for (const b of brands) {
       expect(b.textContent).toContain('Claude Code');
-      expect(b.querySelector('.sx-agent-ext-brand-dur')).not.toBeNull();
+      expect(b.querySelector('.sx-agent-ext-brand-status')!.textContent).toMatch(/运行中|Running|已运行|Worked/);
     }
-    // 含工具/思考行的一轮才带折叠 chevron；无过程行的一轮只有耗时
-    expect(brands[0]!.querySelector('.sx-agent-ext-brand-toggle')).not.toBeNull();
+    // 含工具/思考行的一轮整行是折叠按钮（图标/名称/已运行均可点）；无过程行的一轮纯展示
+    const toggle0 = brands[0]!.querySelector('.sx-agent-ext-brand-toggle');
+    expect(toggle0).not.toBeNull();
+    expect(toggle0!.querySelector('.sx-agent-ext-brand-logo')).not.toBeNull();
+    expect(toggle0!.querySelector('.sx-agent-ext-brand-status')).not.toBeNull();
     expect(brands[1]!.querySelector('.sx-agent-ext-brand-toggle')).toBeNull();
+    // 用户气泡复制按钮左侧时间（发送时气泡）
+    const ua = [...container.querySelectorAll('.child-user-entry .user-actions')];
+    expect(ua).toHaveLength(2);
+    for (const row of ua) expect(row.querySelector('.user-time')).not.toBeNull();
     const firstUserIdx = kids.findIndex((el) => el.classList.contains('child-user-entry'));
     const firstBrandIdx = kids.findIndex((el) => el.classList.contains('sx-agent-ext-brand-round'));
     expect(firstBrandIdx).toBeGreaterThan(firstUserIdx);
