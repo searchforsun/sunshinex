@@ -588,6 +588,9 @@ export interface SettingsView {
    *  （apiKey 随条目回显 + apiKeyPresent 布尔）、activeBatch/activeStream=首启用生效条目名
    *  （null=该引擎无可用端点；语音输入门禁=两者皆 null 时开关强制关） */
   voiceModels?: VoiceModelsView;
+  /** externalAgents 回显（外置智能体设置页数据源，可选防旧 daemon）——恒全局档（channels 同
+   *  裁定）：entries=解析归一条目、presets=七家预置缺省值数组（GUI 新建预填）、warnings=装载告警单 */
+  externalAgents?: ExternalAgentsView;
   warnings?: string[];
 }
 
@@ -629,6 +632,72 @@ export interface VoiceModelOpInput {
     enabled?: boolean;
   };
   enabled?: boolean;
+}
+
+/* ---- external-agents（外置智能体，spec §6/§7）：恒全局档（op 无 scope/root 参数）---- */
+
+/** GET /settings externalAgents.entries 行形（主仓 ExternalAgentSpec 同构镜像）：解析归一条目
+ *  （approval 缺省归 'ask'、enabled 缺省 true、env 值已在解析面做过 ~/$ENV: 展开） */
+export interface ExternalAgentEntryView {
+  id: string;
+  name: string;
+  description?: string;
+  transport: 'cli' | 'acp';
+  command: string;
+  args: string[];
+  dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
+  approval: 'ask' | 'deny' | 'allow';
+  env?: Record<string, string>;
+  loginHint?: string;
+  probeArgs?: string[];
+  enabled: boolean;
+}
+
+/** GET /settings externalAgents.presets 行形（主仓 ExternalAgentPreset 同构）：七家预置缺省值
+ *  数组（GUI 新建预填；preset 键名不在行内——GUI 侧以命令名对位预置 id） */
+export interface ExternalAgentPresetView {
+  name: string;
+  transport: 'cli' | 'acp';
+  command: string;
+  args: string[];
+  dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
+  loginHint: string;
+}
+
+/** GET /settings externalAgents 块（外置智能体设置页数据源） */
+export interface ExternalAgentsView {
+  entries: ExternalAgentEntryView[];
+  presets: ExternalAgentPresetView[];
+  warnings: string[];
+}
+
+/** PUT /settings/external-agents/op 请求体（主仓 handleExternalAgentsOp 契约镜像）：op 四值，
+ *  恒写全局档（voice-models op 同构差异：无 scope/root 参数）；add|update 携 entry 补丁
+ *  （add 必备 preset 或 command 其一，update 增量未提字段不动）；响应恒 {ok:true} */
+export interface ExternalAgentsOpInput {
+  op: 'add' | 'update' | 'remove' | 'setEnabled';
+  id: string;
+  entry?: {
+    preset?: string;
+    name?: string;
+    description?: string;
+    command?: string;
+    args?: string[];
+    env?: Record<string, string>;
+    dialect?: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
+    approval?: 'ask' | 'deny' | 'allow';
+    loginHint?: string;
+    probeArgs?: string[];
+  };
+  enabled?: boolean;
+}
+
+/** POST /settings/external-agents/probe 应答（主仓 ExternalAgentProbeResult 状态闭集同构）：
+ *  失败即结果非错误码（登录态不预判——运行时报错 + loginHint 呈现归 GUI 面） */
+export interface ExternalAgentProbeView {
+  status: 'ok' | 'not_installed' | 'handshake_failed' | 'auth_required' | 'error';
+  detail?: string;
+  version?: string;
 }
 
 /** /voice-stream 流式语音通道（GUI↔daemon 归一契约客户端面）：send=文本帧（start/stop JSON），

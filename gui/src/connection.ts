@@ -14,6 +14,8 @@ import type {
   ConnectionState,
   DirPickerResp,
   DiffResp,
+  ExternalAgentsOpInput,
+  ExternalAgentProbeView,
   FileResp,
   GuiAskAnswer,
   GuiPlanDecision,
@@ -958,6 +960,15 @@ export function createConnection(opts: ConnectionOpts): Connection {
     /** 语音模型兼容性探测（配置后自动测试）：OpenAI 标准协议断言（stream=Realtime 握手；batch=转写路由） */
     probeVoiceModel(name: string): Promise<{ ok: boolean; error?: string }> {
       return postJson('/settings/voice-models/probe', { name });
+    },
+    putExternalAgentsOp(input: ExternalAgentsOpInput): Promise<void> {
+      // input 原文即请求体（putVoiceModelsOp 同款——externalAgents 恒全局档，op 无 scope/root 参数）
+      return putOp('/settings/external-agents/op', input);
+    },
+    /** 外置智能体安装态探测（设置页测试钮）：cli=版本行 / acp=initialize 握手，被动零副作用；
+     *  状态闭集见主仓 ExternalAgentProbeResult（失败即结果非错误码） */
+    probeExternalAgent(id: string): Promise<ExternalAgentProbeView> {
+      return postJson('/settings/external-agents/probe', { id });
     },
     /** 语音输入真流式通道：/voice-stream WS（bearer subprotocol 鉴权同事件面浏览器路径；
      *  root 省参=全局档）。协议归一契约见主仓 voice-stream.ts 头注 */

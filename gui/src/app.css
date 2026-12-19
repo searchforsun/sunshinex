@@ -508,7 +508,7 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
 .sx-tree-row.sx-tree-ignored .sx-tree-crumb-dir, .sx-tree-row.sx-tree-ignored .sx-tree-crumb-sep { color: var(--fg-tertiary); }
 /* 高级 raw 编辑告警条(2026-12-01 用户裁定「线框报错去掉边框线」:warn 边退役,纯色文字) */.sx-raw-warnings { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: var(--radius-md); color: var(--warn); font-size: calc(14px * var(--fz)); }.sx-raw-warnings p { margin: 0; }
 /* 退役 Home 遗留行(ProjectMenu 组列表/装配占位/模态内错误行暗色化);.no-sessions 单一定义
-   在侧栏归档区段(2026-10-22 裁定缩进 x=34 与「显示更多」对齐) */.home-loading, .home-empty, .sessions-loading { list-style: none; padding: 4px 12px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.home-error { list-style: none; padding: 4px 12px; color: var(--err); font-size: calc(14px * var(--fz)); }.modal-body .home-error { padding: 0; margin: 8px 0 0; }
+   在侧栏归档区段(2026-10-22 裁定缩进 x=34 与「显示更多」对齐) */.home-loading, .sessions-loading { list-style: none; padding: 4px 12px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.home-error { list-style: none; padding: 4px 12px; color: var(--err); font-size: calc(14px * var(--fz)); }.modal-body .home-error { padding: 0; margin: 8px 0 0; }
 
 /* ===== G8f 可读性与层次(用户对标第二轮):命名/侧栏排版/欢迎态/设置卡式化 ===== */
 
@@ -566,13 +566,14 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
   border-color: var(--border-strong);
 }
 
-/* G14.115 RECENTS 尾行分页控件(显示更多/收起):列表行同款弱化字,hover 反白 */.recent-more {
+/* G14.115 RECENTS 尾行分页控件(显示更多/收起):列表行同款弱化字,hover 反白;左缘与「暂无群组/暂无项目」同列(x=38) */
+.recent-more {
   list-style: none;
-  margin: 2px 10px 4px 14px;
-  padding: 5px 6px;
-  color: var(--fg-secondary);
+  margin: 2px 0 4px 0;
+  padding: 5px 6px 5px 34px;
+  color: var(--fg-tertiary);
   font-size: calc(14px * var(--fz));
-  text-align: center;
+  text-align: left;
   border-radius: var(--radius-sm);
   cursor: pointer;
   user-select: none;
@@ -6419,3 +6420,35 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 纵向假条(2026-12-15 用户实测):CSS zoom 域下 monaco 滚动条可见性失同步,短内容仍画满高条——
    弹窗面(内容短/滚轮能力不受 bar 显示影响)整杆隐藏;RawPane 长内容保留真条 */
 .sx-editor-modal-fields .sx-json-editor-host .scrollbar.vertical { display: none !important; }
+
+/* ===== 外置智能体设置页(external-agents Task 12):一行一 agent 横卡 + 快速添加行(令牌全沿用,零新色值——R5) ===== */
+/* 外置智能体横卡:logo 列固定宽 + 双行内容 + 右侧操作 */
+.sx-ext .sx-rc { flex-direction: row; align-items: center; gap: 12px; }
+.sx-ext .sx-rc-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; }
+.sx-ext .sx-rc-icon img { width: 40px; height: 40px; }
+.sx-ext .sx-rc-head { flex: 1; min-width: 0; }
+.sx-ext .sx-ext-cmd { font-family: var(--font-mono); color: var(--fg-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-ext .sx-card-actions { margin-left: auto; flex: none; }
+/* 横卡补则(计划块之上的收口):开关推 head 右缘(spec §6 右侧开关位);chips 单行收缩供命令行省略生效 */
+.sx-ext .sx-rc-head .sx-switch { margin-left: auto; }
+.sx-ext .sx-rc-chips { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; }
+/* 原厂 logo:40px 盒,官方 glyph fill=currentColor 随主题换色(缺省暗色下黑 glyph 不可见——img 隔离文档不吃宿主 color,故 ?raw 内联) */
+.sx-ext-logo { display: inline-flex; flex: none; color: inherit; }
+.sx-ext-logo svg { width: 40px; height: 40px; display: block; }
+.sx-ext .sx-rc-icon .sx-ext-logo svg { width: 40px; height: 40px; }
+/* 探测状态点(据最近 probe 结果缓存,缺省未知态):ok=绿/fail 态整行换 loginHint 错误条(sx-error-banner 令牌) */
+.sx-ext-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg-tertiary); }
+.sx-ext-dot.ok { background: var(--ok); }
+/* 快速添加行:七家预置 logo 一字排开点一下即建 + Custom 入口(空态与列表顶部同位) */
+.sx-ext-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sx-ext-add-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 40px; height: 40px; padding: 0; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); cursor: pointer; }
+.sx-ext-add-btn:hover:not(:disabled) { border-color: var(--border-strong); }
+.sx-ext-add-btn:disabled { opacity: 0.5; cursor: default; }
+.sx-ext-add-btn .sx-ext-logo svg { width: 24px; height: 24px; }
+.sx-ext-add-custom { width: auto; padding: 0 10px; }
+/* 保存成功回执:一句「下个轮次生效」,文案克制(role=status) */
+.sx-ext-receipt { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+/* env 键值行(值掩码 SecretInput;移除钮同族 sx-iconbtn) */
+.sx-ext-env-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+.sx-ext-env-row .sx-setting-input { flex: 1; min-width: 0; width: auto; }
+.sx-ext-env-row .sx-setting-path { flex: 1; min-width: 0; }
