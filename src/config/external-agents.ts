@@ -134,7 +134,7 @@ function expandEnvValue(value: string, label: string, origin: string, warnings: 
 }
 
 /** 单级解析：逐条目宽容校验，形状坏跳过（装配面宁可少配不可错配）；同名重复幂等去重（保留首条）。
- *  id≠preset id 由 catalog 写面校验，解析面不拦——preset 只承载缺省，id 是本清单主键。 */
+ *  同 preset 可多条目（id 自由命名，spec §3.3 多实例），写面仅校验同 id 重复——preset 只承载缺省，id 是本清单主键。 */
 export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExternalAgents {
   const warnings: string[] = [];
   const entries: ExternalAgentSpec[] = [];

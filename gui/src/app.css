@@ -6431,7 +6431,6 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 外置智能体横卡:logo 列固定宽 + 双行内容 + 右侧操作 */
 .sx-ext .sx-rc { flex-direction: row; align-items: center; gap: 12px; }
 .sx-ext .sx-rc-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; }
-.sx-ext .sx-rc-icon img { width: 40px; height: 40px; }
 .sx-ext .sx-rc-head { flex: 1; min-width: 0; }
 .sx-ext .sx-ext-cmd { font-family: var(--font-mono); color: var(--fg-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-ext .sx-card-actions { margin-left: auto; flex: none; }

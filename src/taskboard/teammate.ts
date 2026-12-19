@@ -22,7 +22,7 @@ import type { Inbox } from './inbox';
 import type { InboxCursorStore } from './inbox-cursors';
 import { isUserAbort, type TaskBoard } from './board';
 import type { BoardTask } from './model';
-import type { ExternalAgentRunner } from '../harness/external-agents/runner';
+import type { ExternalAgentRunner, ExternalRunResult } from '../harness/external-agents/runner';
 
 /** 队伍缺省帽(8):主链上下文带宽是共享资源,teammate 转录都进
  *  同一条事件流;实际帽经环境变量 SUNSHINEX_MAX_TEAMMATES 可调(termination-config 单点解析) */
@@ -333,17 +333,28 @@ ${task.spec}` },
     // 外部 teammate 执行缝(spec §4.5 收窄形态):认领/台账/delegation 事件全保留,单任务执行换外部
     // runner 进程——零 own chain 预置(外部进程无链记忆,简报=任务 title+spec 即全部上下文)、零 Reactor
     // fork、零派生工具面;终态回板照 Reactor 路径同款收口(ok→done;信号中止/user-abort→cancelled;
-    // 其余 fail→failed),无链故零闭合行
+    // 其余 fail→failed;runner 实现炸错同 Reactor catch 形态 THROWN/cancelled),无链故零闭合行
     if (this.externalId !== undefined && this.deps.externalRunner !== undefined) {
-      const r = await this.deps.externalRunner.run({
-        id: this.externalId,
-        label: this.name,
-        prompt: `Task ${task.id}: ${task.title}\n${task.spec}`,
-        cwd: this.deps.root,
-        deadlineAt: startedAt + this.taskTimeoutMs,
-        signal: taskAbort.signal,
-        onEvent: tagger,
-      });
+      let r: Result<ExternalRunResult>;
+      try {
+        r = await this.deps.externalRunner.run({
+          id: this.externalId,
+          label: this.name,
+          prompt: `Task ${task.id}: ${task.title}\n${task.spec}`,
+          cwd: this.deps.root,
+          deadlineAt: startedAt + this.taskTimeoutMs,
+          signal: taskAbort.signal,
+          onEvent: tagger,
+        });
+      } catch (e) {
+        // throw-guard（下方 Reactor 分支 catch 同构）：外部 runner 实现炸错（throw 非 Result fail）
+        // 不炸 claim 循环——信号已中止回写 cancelled，否则 failed code THROWN；外部成员无链，零闭合行
+        const message = e instanceof Error ? e.message : String(e);
+        this.writeFailure(task.id, ledger?.id, taskAbort.signal, 'THROWN', message, Date.now() - startedAt);
+        this.endDelegation(task.id, emitDelegation, 0);
+        this.currentTaskAbort = undefined;
+        return;
+      }
       const reportBase = {
         by: this.name,
         ...(r.ok ? { reply: r.value.reply, tokens: r.value.tokens } : {}),

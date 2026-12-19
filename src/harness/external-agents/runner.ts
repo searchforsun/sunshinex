@@ -98,11 +98,28 @@ export class ExternalAgentRunner {
 
   /** resume 三态校验单点（§5.7；SubagentRunner.validateSpawnInput 薄委托同源——校验只读现行登记与
    *  实时清单，validate 面零状态副本）：在飞 → INVALID_STATE；未登记 → INVALID_ARG 带可续跑键清单
-   *  （≤12）；命中但当前决议条目不可续跑 → INVALID_ARG 明示（acp 传输配了 resumeArgs 同拒——text/acp
+   *  （≤12 组，条目归属 specId 随行）；命中但当前决议条目不可续跑 → INVALID_ARG 明示（acp 传输配了 resumeArgs 同拒——text/acp
    *  方言不产出 session id，显式拒绝防配置形同虚设）。run() 持槽后幂等重校验 */
   validateResume(id: string, resume: string): Result<void> {
     const r = this.resolveResumeTarget(id, resume);
     return r.ok ? ok(undefined) : r;
+  }
+
+  /** 未知名诊断清单（§5.7）：登记册双键同映同值（label+taskId → 同 {specId,sessionId}），按值去重后
+   *  逐组列键并归属 specId（`label/taskId (specId)`）——键清单是诊断面：跨条目 resume 不拦（校验只按
+   *  当前决议条目的 resumeArgs 三态走），归属让「键属于哪个外部 agent」可判读（strict specId guard
+   *  另行裁定）；≤RESUME_HINT_MAX 组截断，空册如实提示 */
+  private resumeHint(): string {
+    const groups = new Map<string, { specId: string; keys: string[] }>();
+    for (const [k, v] of this.resumeSessions) {
+      const groupKey = `${v.specId}\u0000${v.sessionId}`;
+      const g = groups.get(groupKey);
+      if (g === undefined) groups.set(groupKey, { specId: v.specId, keys: [k] });
+      else g.keys.push(k);
+    }
+    if (groups.size === 0) return ' resumable: nothing has finished in this session yet';
+    const listed = [...groups.values()].slice(0, RESUME_HINT_MAX).map((g) => `${g.keys.join('/')} (${g.specId})`);
+    return ` resumable: ${listed.join(', ')}`;
   }
 
   /** resume 三态解析（validateResume 与 run() 续跑路径共用单点）：返回命中 session id 供模板替换 */
@@ -113,9 +130,7 @@ export class ExternalAgentRunner {
     }
     const hit = this.resumeSessions.get(key);
     if (hit === undefined) {
-      const keys = [...this.resumeSessions.keys()];
-      const hint = keys.length > 0 ? ` resumable: ${keys.slice(0, RESUME_HINT_MAX).join(', ')}` : ' resumable: nothing has finished in this session yet';
-      return fail('INVALID_ARG', `no finished external run matched resume="${key}" (use a previous external run's label or background task id).${hint}`);
+      return fail('INVALID_ARG', `no finished external run matched resume="${key}" (use a previous external run's label or background task id).${this.resumeHint()}. keys are per external agent — resume must target the entry that ran the task`);
     }
     const spec = this.resolve(id);
     if (spec !== undefined && spec.transport === 'acp' && spec.resumeArgs !== undefined) {

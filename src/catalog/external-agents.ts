@@ -162,7 +162,9 @@ function assertParsable(arr: unknown[], file: string): void {
  * - add（externalAgents 数组内无同 id 条目）：patch.preset 与 patch.command 至少其一（无 preset 时
  *   command 必备——解析面「缺 command 跳条目」形态同口径拒收）；盘上落 {id} + preset + 覆盖键
  *   最小形态（preset 缺省展开属装载面，写面不落展开值——预置表更新即全量实例受益）；
- * - update（同 id 条目在场）：增量手术，未提字段不动（条目内其余键原样透传）；零变化不落盘；
+ * - update（同 id 条目在场）：增量手术，未提字段不动（条目内其余键原样透传）；patch 提 preset
+ *   未提 dialect 时删既有 dialect 键（显式盘键在装载面覆盖 preset 缺省——残留旧方言会静默压住
+ *   预置值，preset 即方言单源）；零变化不落盘；
  * - 两条路径落盘前全量校验：全数组同 id 唯一 → parseExternalAgentsAll 预检（首条告警 INVALID），
  *   任一不过零写盘。
  */
@@ -189,6 +191,10 @@ export function upsertExternalAgent(id: string, patch: ExternalAgentPatch): void
   const cur = arr[idx] as Record<string, unknown>;
   const next = { ...cur };
   applyPatchFields(next, norm);
+  // preset 转档清 stale dialect：显式盘上键在装载面逐键覆盖 preset 缺省（parseExternalAgentsAll
+  // 口径），转用/换挂 preset 而未显式提 dialect 时残留的旧方言键会静默压住预置方言——删键归
+  // preset 单源；显式 patch.dialect 照常落键（用户显式覆盖仍有效）
+  if (norm.preset !== undefined && norm.dialect === undefined) delete next['dialect'];
   if (JSON.stringify(cur) === JSON.stringify(next)) return; // 零变化不落盘
   arr[idx] = next;
   assertNoDuplicateIds(arr);

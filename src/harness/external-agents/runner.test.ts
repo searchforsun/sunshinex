@@ -410,6 +410,29 @@ test('resume 未知名 → INVALID_ARG 带可续跑键清单(≤12);空册提示
   assert.match(e.message, /use a previous external run's label or background task id/, '指引随行');
 });
 
+test('resume 未知名提示带条目归属:双键同组(label/taskId)列键,跨条目 specId 分组;跨条目引用不拦', async () => {
+  const CODEX_RESUME: ExternalAgentSpec = { id: 'codex', name: 'Codex', transport: 'cli', command: 'codex', args: ['exec', '--json', '-'], dialect: 'codex-jsonl', resumeArgs: ['exec', 'resume', '{session}', '--json', '-'], enabled: true };
+  const { runner, sb } = makeRunner([CLAUDE_RESUME, CODEX_RESUME]);
+  // claude 条目:label+taskId 双键同映同 session → 归同组 `cc-1/task-1 (claude)`
+  const p1 = runner.run({ id: 'claude', label: 'cc-1', prompt: 'p', deadlineAt: Date.now() + 10_000, taskId: 'task-1' });
+  await flush();
+  feedClaudeResult(sb, 123, 'sess-cc');
+  assert.ok((await p1).ok);
+  // codex 条目:label 单键 → `cx-1 (codex)`
+  const p2 = runner.run({ id: 'codex', label: 'cx-1', prompt: 'p', deadlineAt: Date.now() + 10_000 });
+  await flush();
+  sb.onData(JSON.stringify({ type: 'thread.started', thread_id: 'thr-1' }) + '\n');
+  sb.onData(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'ok' } }) + '\n');
+  sb.exitPid(124, 0);
+  assert.ok((await p2).ok);
+  const e = await failOf(runner.run({ id: 'claude', label: 'probe', prompt: 'x', deadlineAt: Date.now() + 10_000, resume: 'ghost' }));
+  assert.equal(e.code, 'INVALID_ARG');
+  assert.match(e.message, /resumable: cc-1\/task-1 \(claude\), cx-1 \(codex\)/, '双键同组列键,specId 归属随行');
+  assert.match(e.message, /keys are per external agent — resume must target the entry that ran the task/, '跨条目可诊断句随行');
+  // 跨条目键不拦(strict specId guard 另行裁定):validateResume 只按当前决议条目 resumeArgs 三态走
+  assert.ok(runner.validateResume('codex', 'cc-1').ok, 'claude 条目的键对 codex 条目校验放行(诊断句替代 strict guard)');
+});
+
 test('resume 命中但条目无 resumeArgs → INVALID_ARG 明示不支持', async () => {
   const { runner, sb } = makeRunner([CLAUDE_SPEC]); // 无 resumeArgs(缺席=不可续跑)
   const p1 = runner.run({ id: 'claude', label: 'cc-1', prompt: 'p', deadlineAt: Date.now() + 10_000 });

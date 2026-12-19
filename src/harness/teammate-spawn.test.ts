@@ -530,6 +530,62 @@ test('外部成员 abort:stop→runner 收 abort→finishExecution cancelled;成
   }
 });
 
+test('外部成员 throw-guard:runner 实现炸错(throw 非 Result fail)→回板 failed(THROWN) 不炸 claim 循环;已中止炸错回 cancelled;成员存活继续认领', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-tm-ext-throw-'));
+  let rig: ReturnType<typeof makeExternalRig> | undefined;
+  try {
+    rig = makeExternalRig(tmp);
+    const { tm, reqs } = rig.makeExternal('w1', 'opencode', async (req, calls) => {
+      if (calls === 1) throw new Error('runner implementation exploded'); // throw 非 Result fail——炸错形态
+      if (calls === 2) {
+        // 第二跑挂起至中止后炸错:信号已中止的 throw 回 cancelled(Reactor catch 同款分流)
+        await new Promise<void>((resolve) => {
+          if (req.signal?.aborted) resolve();
+          else req.signal?.addEventListener('abort', () => resolve(), { once: true });
+        });
+        throw new Error('exploded after abort');
+      }
+      return ok({ reply: 'board-done', tokens: 2 });
+    });
+    // 任务 A:炸错 → failed 带 THROWN code,claim 循环不被单任务炸停
+    const ra = rig.board.create({ teamId: rig.teamId, title: 'A', spec: 'boom', assignee: 'w1' });
+    assert.ok(ra.ok);
+    const idA = ra.value.taskId;
+    await untilStatus(rig.board, idA, 'failed');
+    const noteA = rig.events.find((e) => e.type === 'task-status-changed' && (e.payload as Record<string, unknown> | undefined)?.status === 'failed');
+    assert.ok(noteA !== undefined, 'failed 状态事件在场');
+    assert.ok(
+      String((noteA!.payload as Record<string, unknown>).note).includes('execution failed: THROWN: runner implementation exploded'),
+      `回板 failed 带 THROWN code,实际:${JSON.stringify(noteA!.payload)}`,
+    );
+    const endedA = rig.events.find((e) => e.type === 'delegation-ended' && e.payload?.delegationId === idA);
+    assert.equal(endedA?.payload?.status, 'failed', 'delegation-ended failed 照 Reactor catch 形态收口');
+    // 任务 B:在跑时 stop → runner 炸错且信号已中止 → cancelled(ABORTED 分流)
+    const rb = rig.board.create({ teamId: rig.teamId, title: 'B', spec: 'slow', assignee: 'w1' });
+    assert.ok(rb.ok);
+    const idB = rb.value.taskId;
+    const deadline = Date.now() + 4000;
+    while (Date.now() < deadline && reqs.length < 2) await new Promise((r) => setTimeout(r, 25));
+    assert.equal(reqs.length, 2, '成员存活,炸错后继续认领第二任务');
+    // 在飞板派发 drain 收口再停(上方 abort 测试同款纪律)
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    const stopped = rig.board.stopTask(idB);
+    assert.ok(stopped.ok, `stop 应成功:${JSON.stringify(stopped)}`);
+    await untilStatus(rig.board, idB, 'cancelled');
+    assert.equal(tm.stopped, false, '任务炸错/取消均不打断成员存活');
+    // 任务 C:claim 循环完好在炸错与取消之后,照常 success
+    const rc = rig.board.create({ teamId: rig.teamId, title: 'C', spec: 'quick', assignee: 'w1' });
+    assert.ok(rc.ok);
+    await untilStatus(rig.board, rc.value.taskId, 'success');
+    assert.equal(reqs.length, 3, '第三任务再跑一次 runner');
+    assert.equal(rig.board.snapshot().tasks[rc.value.taskId]!.artifact?.conclusion, 'board-done');
+  } finally {
+    rig?.team.stopAll();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('外部成员装配与恢复:create_agent_teammate 只传 external 即成;未知名拒列出已配 id;名册落 externalId,新进程 restore 复原同 externalId', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-tm-ext-restore-'));
   const restore = withDataDir(tmp);

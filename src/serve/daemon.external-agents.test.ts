@@ -146,6 +146,25 @@ test('op:add→update→setEnabled→remove 全链落盘;注释 409;坏形状 40
   });
 });
 
+test('op update:preset 转档清 stale dialect(patch 未提 dialect 删键归 preset 单源;显式 dialect 保留)', async () => {
+  await withDaemon(async ({ http, H, readDoc }) => {
+    const extArr = (): Array<Record<string, unknown>> => readDoc()['externalAgents'] as Array<Record<string, unknown>>;
+    // 自填条目带显式 text 方言落盘（装载面显式盘键覆盖 preset 缺省——stale 键的病灶形态）
+    let r = await opFetch(http, H, { op: 'add', id: 'mycli', entry: { command: 'mycli', dialect: 'text' } });
+    assert.equal(r.status, 200);
+    assert.equal(extArr()[0]!['dialect'], 'text');
+    // 转用 preset（patch 未提 dialect）→ stale 显式 dialect 键删除（codex 预置方言 codex-jsonl 归
+    // preset 单源，不被残留 text 静默压住）
+    r = await opFetch(http, H, { op: 'update', id: 'mycli', entry: { preset: 'codex' } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(extArr(), [{ id: 'mycli', command: 'mycli', preset: 'codex' }], 'stale dialect 键已删（preset 即方言单源）');
+    // 显式 patch.dialect 在场 → 照常落键（用户显式覆盖仍有效）
+    r = await opFetch(http, H, { op: 'update', id: 'mycli', entry: { preset: 'codex', dialect: 'text' } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(extArr(), [{ id: 'mycli', command: 'mycli', preset: 'codex', dialect: 'text' }], '显式 dialect 保留');
+  });
+});
+
 test('probe:cli 条目 command 指 fake 脚本 → ok+version;缺席命令 → not_installed;未知 id 404', async () => {
   await withDaemon(async ({ http, H, settingsPath }) => {
     // fake 可执行 = node 跑 tmp 脚本（跨平台确定：PATH 上 node 必在,sh 转义经 shellQuote 单点）
