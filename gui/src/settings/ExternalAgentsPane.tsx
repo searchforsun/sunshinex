@@ -317,10 +317,13 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
             {e.description}
           </span>
         )}
-        <span className={dotCls} data-tip={dotTip} aria-hidden="true" />
-        <code className="sx-ext-cmd" title={cmd}>
-          {cmd}
-        </code>
+        {/* 描述/命令各占一行（2026-12-19 用户裁定）——窄宽不挤压 */}
+        <span className="sx-ext-cmdline">
+          <span className={dotCls} data-tip={dotTip} aria-hidden="true" />
+          <code className="sx-ext-cmd" title={cmd}>
+            {cmd}
+          </code>
+        </span>
       </>
     );
   };
