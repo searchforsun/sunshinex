@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { setLanguage } from '../../i18n';
 import { ExternalAgentsPane } from '../ExternalAgentsPane';
 import type { ExternalAgentsPaneConn } from '../ExternalAgentsPane';
-import type { Connection, ExternalAgentEntryView, ExternalAgentProbeView, SettingsView } from '../../connection-types';
+import type { Connection } from '../../connection';
+import type { ExternalAgentEntryView, ExternalAgentProbeView, SettingsView } from '../../connection-types';
 import { EXTERNAL_AGENT_PRESETS } from '../../../../src/config/external-agents';
 
 /**
@@ -47,18 +48,20 @@ function viewOf(entries: ExternalAgentEntryView[], warnings: string[] = []): Set
 }
 
 /** conn 桩:三面调用记录(settings 首答 initial;putExternalAgentsOp 可编程拒;probe 按 id 可编程答——
- *  缺省 {status:'ok'}),opCalls/probeCalls/settingsCalls 随桩回传供断言 */
+ *  缺省 {status:'ok'}),opCalls/probeCalls/stats 随桩回传供断言(stats.settings 计数走对象——
+ *  数字按值快照不随闭包增,数组按引用 push 即活) */
 function connOf(initial: SettingsView, opts: { opReject?: Error; probeById?: Record<string, ExternalAgentProbeView> } = {}): ExternalAgentsPaneConn & {
   opCalls: ExtOpInput[];
   probeCalls: string[];
-  settingsCalls: number;
+  stats: { settings: number };
 } {
   const opCalls: ExtOpInput[] = [];
   const probeCalls: string[] = [];
-  let settingsCalls = 0;
+  const stats = { settings: 0 };
+  const probeOk: ExternalAgentProbeView = { status: 'ok' }; // 缺省探测答（显式注型防收窄丢失）
   const conn: ExternalAgentsPaneConn = {
     settings: vi.fn(async () => {
-      settingsCalls += 1;
+      stats.settings += 1;
       return initial;
     }),
     putExternalAgentsOp: vi.fn(async (input: ExtOpInput) => {
@@ -67,10 +70,10 @@ function connOf(initial: SettingsView, opts: { opReject?: Error; probeById?: Rec
     }),
     probeExternalAgent: vi.fn(async (id: string) => {
       probeCalls.push(id);
-      return opts.probeById?.[id] ?? { status: 'ok' };
+      return opts.probeById?.[id] ?? probeOk;
     }),
   };
-  return Object.assign(conn, { opCalls, probeCalls, settingsCalls });
+  return Object.assign(conn, { opCalls, probeCalls, stats });
 }
 
 beforeEach(() => {
@@ -200,7 +203,7 @@ describe('ExternalAgentsPane 探测与开关', () => {
     expect(container.querySelector('.sx-ext-dot.ok')).not.toBeNull();
     // 缓存:refreshTick 变化重拉(settings 二调),探测零重发、状态点仍在
     rerender(<ExternalAgentsPane conn={conn} refreshTick={1} />);
-    await waitFor(() => expect(conn.settingsCalls).toBe(2));
+    await waitFor(() => expect(conn.stats.settings).toBe(2));
     expect(conn.probeCalls).toEqual(['codex']);
     expect(container.querySelector('.sx-ext-dot.ok')).not.toBeNull();
     // 开关翻面 → setEnabled op → 回执一句(文案克制,零多余描述)

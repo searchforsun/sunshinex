@@ -137,8 +137,8 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   const [formError, setFormError] = useState('');
   /** 探测结果缓存（pane 会话态 map id→status——重拉/重渲染不重探测） */
   const [probeState, setProbeState] = useState<ProbeState>({});
-  /** 探测在途条目 id（Test 钮 spinner;空=闲） */
-  const [probing, setProbing] = useState('');
+  /** 探测在途 map（Test 钮 per-id spinner;布尔表——多钮可并发探测,互不占位） */
+  const [probing, setProbing] = useState<Record<string, boolean>>({});
   /** 保存成功回执（一句「下个轮次生效」,下一写面起笔即清——文案克制零多余描述） */
   const [receipt, setReceipt] = useState('');
 
@@ -246,18 +246,18 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   };
 
   /** 探测:POST probe → 结果落会话态缓存（ok=状态点,失败=chips 行换 loginHint）;HTTP 面失败
-   *  （404 未知 id 等）走 actionError 行内 */
+   *  （404 未知 id 等）走 actionError 行内。per-id 在途位:同 id 在途不重发,他钮不受占位 */
   const probe = (e: ExternalAgentEntryView): void => {
-    if (probing !== '') return;
-    setProbing(e.id);
+    if (probing[e.id] === true) return;
+    setProbing((m) => ({ ...m, [e.id]: true }));
     conn
       .probeExternalAgent(e.id)
       .then((r) => {
-        setProbing('');
+        setProbing((m) => ({ ...m, [e.id]: false }));
         setProbeState((m) => ({ ...m, [e.id]: r }));
       })
       .catch((err: unknown) => {
-        setProbing('');
+        setProbing((m) => ({ ...m, [e.id]: false }));
         setActionError(errText(err));
       });
   };
@@ -349,10 +349,10 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
                   className="sx-iconbtn"
                   aria-label={`${t('Test', '测试')} ${e.name}`}
                   data-tip={t('Test', '测试')}
-                  disabled={probing !== '' || saving}
+                  disabled={probing[e.id] === true || saving}
                   onClick={() => probe(e)}
                 >
-                  {probing === e.id ? (
+                  {probing[e.id] === true ? (
                     <Loader2 size={14} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" />
                   ) : (
                     <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />

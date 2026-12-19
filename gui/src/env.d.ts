@@ -19,9 +19,3 @@ declare module 'react' {
     }
   }
 }
-
-/** vite ?raw 资源（外置智能体原厂 logo SVG 原文——?raw 内联渲染,文件内 fill=currentColor 随主题换色） */
-declare module '*.svg?raw' {
-  const content: string;
-  export default content;
-}
