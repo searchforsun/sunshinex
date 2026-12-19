@@ -164,11 +164,38 @@ describe('ExternalAgentsPane 编辑弹窗', () => {
     expect(screen.getByRole('option', { name: 'deny' })).toBeDefined();
     expect(screen.getByRole('option', { name: 'allow' })).toBeDefined();
     fireEvent.click(screen.getByRole('option', { name: 'deny' }));
+    // dialect Select 随 preset 选中隐藏（方言单一真源在预置表,GUI 不复刻）
+    expect(screen.queryByLabelText('方言')).toBeNull();
     fireEvent.click(screen.getByText('保存'));
     await waitFor(() => expect(conn.opCalls).toEqual([{
       op: 'add',
       id: 'claude-work',
       entry: { preset: 'claude-code', description: 'work account', command: 'claude', args: ['-p', '--output-format', 'stream-json', '--verbose'], approval: 'deny' },
+    }]));
+    const saved = conn.opCalls[0]!;
+    expect(saved.entry).not.toHaveProperty('dialect'); // preset 条目零 dialect 键
+  });
+
+  it('custom 条目 dialect Select(custom 才开放,四值闭集):选 acp → add entry 携 dialect', async () => {
+    const conn = connOf(viewOf([]));
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByText('尚未配置外置智能体');
+    fireEvent.click(screen.getByLabelText('自定义外置智能体'));
+    await screen.findByText('新增外置智能体');
+    // custom 态（preset 未选）:高级折叠内 dialect 四值闭集在座（spec §3.2 全自填兜底）
+    fireEvent.click(screen.getByText('高级'));
+    fireEvent.click(screen.getByLabelText('方言'));
+    for (const v of ['text', 'claude-stream-json', 'codex-jsonl', 'acp']) {
+      expect(screen.getByRole('option', { name: v })).toBeDefined();
+    }
+    fireEvent.click(screen.getByRole('option', { name: 'acp' }));
+    fireEvent.change(screen.getByLabelText('标识'), { target: { value: 'myagent' } });
+    fireEvent.change(screen.getByLabelText('命令'), { target: { value: 'myagent-acp' } });
+    fireEvent.click(screen.getByText('保存'));
+    await waitFor(() => expect(conn.opCalls).toEqual([{
+      op: 'add',
+      id: 'myagent',
+      entry: { command: 'myagent-acp', dialect: 'acp', approval: 'ask' },
     }]));
   });
 

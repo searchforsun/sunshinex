@@ -116,6 +116,8 @@ interface ExtFormState {
   argsText: string;
   envRows: Array<{ key: string; value: string }>;
   approval: 'ask' | 'deny' | 'allow';
+  /** 输出行解析方言（spec §3.2 闭集）——仅 custom 条目随补丁携（preset 条目方言单一真源在预置表） */
+  dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
   probeArgsText: string;
 }
 
@@ -165,7 +167,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   const openForm = (e: ExternalAgentEntryView | null): void => {
     setFormError('');
     if (e === null) {
-      setForm({ editing: false, originalId: '', preset: '', id: '', name: '', description: '', command: '', argsText: '', envRows: [], approval: 'ask', probeArgsText: '' });
+      setForm({ editing: false, originalId: '', preset: '', id: '', name: '', description: '', command: '', argsText: '', envRows: [], approval: 'ask', dialect: 'text', probeArgsText: '' });
       return;
     }
     setForm({
@@ -179,6 +181,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
       argsText: e.args.join('\n'),
       envRows: Object.entries(e.env ?? {}).map(([key, value]) => ({ key, value })),
       approval: e.approval ?? 'ask',
+      dialect: e.dialect,
       probeArgsText: (e.probeArgs ?? []).join('\n'),
     });
   };
@@ -215,6 +218,9 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
     }
     const entry: NonNullable<ExternalAgentsOpInput['entry']> = {};
     if (form.preset !== '') entry.preset = form.preset;
+    // dialect 仅 custom 条目随补丁携（add/update 同径）——preset 条目零 dialect 键,方言单一真源在
+    // 预置表（GUI 不复刻防漂移;custom 兜底缺省 'text' 与解析面 dialectOf 归一同值）
+    if (form.preset === '') entry.dialect = form.dialect;
     if (form.name.trim() !== '') entry.name = form.name.trim();
     if (form.description.trim() !== '') entry.description = form.description.trim();
     if (command !== '') entry.command = command;
@@ -444,6 +450,22 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
             />
           </ModalField>
           <AdvancedCollapse label={t('Advanced', '高级')}>
+            {/* dialect 仅 custom 开放（spec §6 wording;preset 态隐藏——方言随预置表展开） */}
+            {form.preset === '' && (
+              <ModalField label={t('Dialect', '方言')}>
+                <Select
+                  ariaLabel={t('Dialect', '方言')}
+                  value={form.dialect}
+                  options={[
+                    { v: 'text', l: 'text' },
+                    { v: 'claude-stream-json', l: 'claude-stream-json' },
+                    { v: 'codex-jsonl', l: 'codex-jsonl' },
+                    { v: 'acp', l: 'acp' },
+                  ]}
+                  onChange={(v) => setForm({ ...form, dialect: v as ExtFormState['dialect'] })}
+                />
+              </ModalField>
+            )}
             <ModalField label={t('Probe args', '探测参数')}>
               {/* 登录态探测参数（缺省 --version;每行一个）——daemon probe cli 分支消费 */}
               <textarea aria-label={t('Probe args', '探测参数')} value={form.probeArgsText} onChange={(e) => setForm({ ...form, probeArgsText: e.target.value })} rows={2} placeholder="--version" spellCheck={false} />
