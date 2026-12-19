@@ -44,6 +44,9 @@ import { approveMcpServer, denyMcpServer } from '../catalog/approvals';
 import { listProviders } from '../catalog/providers';
 import { listVoiceModels } from '../catalog/voice-models';
 import { activeBatchVoiceModel, activeStreamVoiceModel } from '../config/voice-models';
+// external-agents spec §7：GET /settings externalAgents 块读面（恒全局档——装载单点 loadExternalAgents
+// 无 root 参数；presets=EXTERNAL_AGENT_PRESETS 预置表值数组）
+import { EXTERNAL_AGENT_PRESETS, loadExternalAgents } from '../config/external-agents';
 import { addPermission, removePermission } from '../catalog/permissions';
 import { CatalogWriteError, writeJsonAtomic } from '../catalog/io';
 // 提示词槽位面（动态提示词槽位 spec §7，Task 18）：清单=listPromptSlots catalog 单点
@@ -135,6 +138,11 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
   // 随条目回显 + apiKeyPresent 布尔供状态点）、activeBatch/activeStream=首启用生效条目名（零默认
   // 语义的观察面——null=该引擎无可用端点）。warnings=装载告警单（形状裁决逐条跳过的告知面）
   const voiceView = listVoiceModels(root ?? null);
+  // externalAgents 回显（外置智能体设置页数据源，spec §7）：恒全局档（channels 同裁定——项目档声明
+  // 本机命令=供应链攻击面，root 参数不存在）。entries=解析归一条目（值随条目回显 providers 同
+  // posture——env 值已在解析面做过 ~/$ENV: 展开）、presets=七家预置缺省值数组（GUI 新建预填）、
+  // warnings=装载告警单（形状裁决逐条跳过的告知面）
+  const externalAgents = loadExternalAgents();
   io.send(res, 200, {
     keys,
     permissions: { merged, project: projectPerms, global: globalPerms },
@@ -144,6 +152,11 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
       activeBatch: activeBatchVoiceModel(voiceView.entries)?.name ?? null,
       activeStream: activeStreamVoiceModel(voiceView.entries)?.name ?? null,
       warnings: voiceView.warnings,
+    },
+    externalAgents: {
+      entries: externalAgents.entries,
+      presets: Object.values(EXTERNAL_AGENT_PRESETS),
+      warnings: externalAgents.warnings,
     },
     warnings,
   });

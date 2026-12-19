@@ -45,6 +45,7 @@ import * as configHandlers from './config-handlers';
 import * as skillsHandlers from './config-handlers.skills';
 import * as providersHandlers from './config-handlers.providers';
 import * as voiceModelsHandlers from './config-handlers.voice-models';
+import * as externalAgentsHandlers from './config-handlers.external-agents';
 import { voiceStreamConnectionFactory } from './voice-stream';
 import { loadVoiceModels } from '../config/voice-models';
 import type { ConfigHandlerIo } from './config-handlers';
@@ -1482,6 +1483,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'PUT', path: '/settings/voice-models/op', auth: true, run: (req, res) => voiceModelsHandlers.handleVoiceModelsOp(this.configIo, req, res) },
     // 语音模型兼容性探测（配置后自动测试）:OpenAI 标准协议断言（stream=Realtime 会话握手；batch=转写路由）
     { method: 'POST', path: '/settings/voice-models/probe', auth: true, run: (req, res) => voiceModelsHandlers.handleVoiceModelsProbe(this.configIo, req, res) },
+    // 外置智能体配置面（external-agents spec §7）:op 写端点——恒全局档 externalAgents 键（无 scope/root
+    // 参数;写后链重载+config-changed 帧由写内 notify 直发）
+    { method: 'PUT', path: '/settings/external-agents/op', auth: true, run: (req, res) => externalAgentsHandlers.handleExternalAgentsOp(this.configIo, req, res) },
+    // 外置智能体安装态探测（被动健康检查:cli 版本行/acp initialize 握手即杀,不开 session 不跑 prompt）
+    { method: 'POST', path: '/settings/external-agents/probe', auth: true, run: (req, res) => externalAgentsHandlers.handleExternalAgentsProbe(this.configIo, req, res) },
     { method: 'PUT', path: '/settings/permissions/op', auth: true, run: (req, res) => configHandlers.handlePermissionsOp(this.configIo, req, res) },
     // 通道面（channels Task 9，spec §2/§8.3）：/settings/channels 结构化键写面（全局豁免单档——
     // 带 root 400/warnings 非空 400；写后 applyConfigs 热生效 + config-changed 直发，configIo 薄委托）
