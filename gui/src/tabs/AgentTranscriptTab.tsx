@@ -145,23 +145,20 @@ function ExtRoundBrand({ logo, name, run, hasProcess, collapsed, onToggle }: {
       )}
     </>
   );
-  return (
-    <div className="sx-agent-ext-brand sx-agent-ext-brand-round">
-      {hasProcess ? (
-        <button
-          type="button"
-          className="sx-agent-ext-brand-toggle"
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? t('Expand tool and thinking rows', '展开工具与思考行') : t('Collapse tool and thinking rows', '收起工具与思考行')}
-          onClick={onToggle}
-        >
-          {inner}
-        </button>
-      ) : (
-        <span className="sx-agent-ext-brand-main">{inner}</span>
-      )}
-    </div>
-  );
+  if (hasProcess) {
+    return (
+      <button
+        type="button"
+        className="sx-agent-ext-brand sx-agent-ext-brand-round sx-agent-ext-brand-toggle"
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? t('Expand tool and thinking rows', '展开工具与思考行') : t('Collapse tool and thinking rows', '收起工具与思考行')}
+        onClick={onToggle}
+      >
+        {inner}
+      </button>
+    );
+  }
+  return <div className="sx-agent-ext-brand sx-agent-ext-brand-round">{inner}</div>;
 }
 
 export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, task, focusTaskId, onOpenFile, onOpenDiff, onOpenAgent, onOpenLeader, onOpenTask, onInsertMain, onSideAsk }: AgentTranscriptTabProps): JSX.Element {

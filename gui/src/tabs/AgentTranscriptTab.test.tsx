@@ -279,11 +279,11 @@ describe('外置成员团队转录品牌行与复制钮', () => {
       expect(b.querySelector('.sx-agent-ext-brand-status')!.textContent).toMatch(/运行中|Running|已运行|Worked/);
     }
     // 含工具/思考行的一轮整行是折叠按钮（图标/名称/已运行均可点）；无过程行的一轮纯展示
-    const toggle0 = brands[0]!.querySelector('.sx-agent-ext-brand-toggle');
-    expect(toggle0).not.toBeNull();
-    expect(toggle0!.querySelector('.sx-agent-ext-brand-logo')).not.toBeNull();
-    expect(toggle0!.querySelector('.sx-agent-ext-brand-status')).not.toBeNull();
-    expect(brands[1]!.querySelector('.sx-agent-ext-brand-toggle')).toBeNull();
+    expect(brands[0]!.classList.contains('sx-agent-ext-brand-toggle')).toBe(true);
+    expect(brands[0]!.tagName).toBe('BUTTON');
+    expect(brands[0]!.querySelector('.sx-agent-ext-brand-logo')).not.toBeNull();
+    expect(brands[0]!.querySelector('.sx-agent-ext-brand-status')).not.toBeNull();
+    expect(brands[1]!.classList.contains('sx-agent-ext-brand-toggle')).toBe(false);
     // 用户气泡复制按钮左侧时间（发送时气泡）
     const ua = [...container.querySelectorAll('.child-user-entry .user-actions')];
     expect(ua).toHaveLength(2);
