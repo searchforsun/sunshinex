@@ -13,6 +13,7 @@ src/
   runtime.ts          # 运行时装配根（buildHarness 单点；CLI/TUI/GUI 三面共用）
   paths.ts            # 路径工具单点（isWithin 子树判界，§13）
   textmatch.ts        # 文本匹配原语单点（escapeRegExp/globToRegex）
+  shellquote.ts       # POSIX 单引号转义单点（外部 agent 命令拼装与 taskboard 外部执行体共用）
   frontmatter.ts      # 简易 YAML frontmatter 词法叶（skills/agent-defs 共用）
   rate-guard.ts       # 发送方滑动窗限流闸单点（RateGuard 60s/5 条——sunx 对等与团队消息共用；逃生通道由调用方豁免/写进错误）
   slug.ts             # slug 折叠单点（ASCII 小写折叠）
@@ -22,8 +23,8 @@ src/
   images.ts           # 图片附件共享面（≤8 张/校验/钳制；serve+TUI+GUI 单源）
   warning-filter.ts   # node:sqlite ExperimentalWarning 定点过滤（入口首 import；拒全局静音）
   config.ts           # AGENTS.md 解析器
-  catalog/            # 设置存储结构化单点（providers/agents/teams/plugins/mcp/skills/approvals/permissions/voice-models/prompts/sunx 模板读写面 + watch；两级合并读 + 结构化写，CLI/TUI/serve 共用）
-  config/             # settings.ts 两级装载、root-scheme（ssh:// root 谓词单点）、data-dir（sunxDomainDir/channelsContainerDir/daemonStateRoot 等域目录单点）、channels/channels-schema 键解析、effort/request-params/permission-rules/mcp-parse 校验词法叶、agent-teams/permissions/providers/termination/memory/plugins/image-history/voice-models（语音模型清单解析：mode=stream|batch、params 校验、两级整键遮蔽、active 解析零默认）
+  catalog/            # 设置存储结构化单点（providers/agents/teams/plugins/mcp/skills/approvals/permissions/voice-models/external-agents/prompts/sunx 模板读写面 + watch；两级合并读 + 结构化写，CLI/TUI/serve 共用）
+  config/             # settings.ts 两级装载、root-scheme（ssh:// root 谓词单点）、data-dir（sunxDomainDir/channelsContainerDir/daemonStateRoot 等域目录单点）、channels/channels-schema 键解析、effort/request-params/permission-rules/mcp-parse 校验词法叶、agent-teams/permissions/providers/termination/memory/plugins/image-history/voice-models（语音模型清单解析：mode=stream|batch、params 校验、两级整键遮蔽、active 解析零默认）/external-agents（外置智能体清单解析：七家预置缺省展开+逐键覆盖、宽容解析跳条目逐条告警、env ~/$ENV: 展开、恒全局档）
   tui/                # 交互式终端（ink + React）：session 会话控制器、tui-loop/tail-rewrite 渲染循环、components/、markdown/md-ansi/md-theme/highlight 呈现、session-snapshots、ui-state-disk（§12 分层）、clipboard-image（Ctrl+V 贴图）、selfcheck-smoke
   harness/
     index.ts          # Harness 门面（生产主链唯一入口=KernelRuntime.runTask→Loop 模板）
@@ -45,6 +46,7 @@ src/
     tasks.ts          # 统一后台任务账本（exec/spawn ID/生命周期/状态单点）
     mcp/              # MCP 客户端（官方 SDK 接缝，三传输；探活+断链重连 ≤2 次）
     subagent.ts       # 子智能体执行单元（spawn 工具面 + fork 执行/回写/预算/并发护栏）
+    external-agents/  # 外置智能体执行（runner：并发信号量护持+条目实时决议+cli/acp 传输分派+exit/deadline 竞速杀树+续跑登记册双键 32 FIFO；transports/ cli 子进程 headless 拉起+acp JSON-RPC over stdio；dialects claude/codex 行缓冲事件翻译；semaphore 并发帽单点）
     worktree.ts       # git worktree 单点模块
     prompts/          # 提示词模板单点（shared 稳定段共享行）+ 槽位注册表（registry：七槽三态 call-time|chain-tail|session-frozen，两级文件覆盖解析单点）
     knowledge/        # 本地向量知识库
@@ -57,7 +59,7 @@ src/
   taskboard/          # 智能体团队域模型与协调器（model/board/store/teammate/team-registry/inbox/executors）
   delegation/         # 委派投影（spawn/后台/graph 节点统一生命周期，TUI/GUI 同源）
   session/            # 会话内核：kernel.ts（applyEvent 纯 reducer）、journal.ts（会话档持久化单点：v3 段级行，jsonl 逐字节权威 + transcript.md 镜像 + INDEX.md）、seglog.ts、runtime.ts（TUI/GUI 共用）、wake.ts/timer.ts/wake-host.ts（bg-wake 唤醒与定时）
-  serve/              # GUI daemon：HTTP+WS 控制面（恒回环）、静态资源、PTY 中继、catalog 配置热载；transcribe.ts（POST /transcribe 批量语音转写代理：voiceModels 首个 enabled batch 条目）、voice-stream.ts + voice-stream-wire.ts（/voice-stream 真流式语音 WS：OpenAI Realtime transcription 标准协议单实现，零厂商方言；wire 叶共享常量/帧类型供 GUI 同源 import）、voice-models-probe.ts（语音模型兼容性探测：OpenAI 标准协议断言——配置后自动测试，不兼容 toast+禁用）、voice-upstream.ts（语音三面共用传输原语：鉴权头/错误摘要/error 事件 detail/batch multipart 表单）、config-handlers.voice-models.ts（PUT /settings/voice-models/op 单条目操作 + POST /settings/voice-models/probe）、remote-config.ts（ssh 远程工作区配置面镜像管理器：pull/write-through/unlink-through + ensureRemoteMirror）；schedules/（daemon 级定时任务引擎：落点三种=项目建席/SUNX/通道，schedules.json 落 userConfigDir）；channels/（IM 通道域：飞书·Telegram 适配、绑定会话双向收发+扫码快建（quickcreate），落 channelsDir 独立容器）；remote/（SSH 远程工作区子包：connection-pool 连接池/deployer 部署器+远程 node 自动安装/launcher/protocol-session sunx-remote 帧协议/handlers+server 运维面/host-store 主机档/backend-factory（经 config/root-scheme 分派 ssh:// root）/testkit）；expose.ts（手机远程访问：cloudflared 快速隧道 + 自定义域名命名隧道（customHost/customToken 永久链接）+ 长期 token 单消费槽，expose-state.json 落 daemonStateRoot）；sunx-groups.ts/sunx-peers.ts（群组域与对等投递：群存储+房间折叠/跨 Sunx 消息）、boot sunx 舰队活跃扫（容器全域 activate:false 后台开座——中断恢复轮/会话内定时唤醒免点击自动执行，归档域跳过）、workspace-registry.ts（/workspace 候选面）；/sunx 域路由（sessionKind 'sunx'）；retention/cache 清扫面
+  serve/              # GUI daemon：HTTP+WS 控制面（恒回环）、静态资源、PTY 中继、catalog 配置热载；transcribe.ts（POST /transcribe 批量语音转写代理：voiceModels 首个 enabled batch 条目）、voice-stream.ts + voice-stream-wire.ts（/voice-stream 真流式语音 WS：OpenAI Realtime transcription 标准协议单实现，零厂商方言；wire 叶共享常量/帧类型供 GUI 同源 import）、voice-models-probe.ts（语音模型兼容性探测：OpenAI 标准协议断言——配置后自动测试，不兼容 toast+禁用）、voice-upstream.ts（语音三面共用传输原语：鉴权头/错误摘要/error 事件 detail/batch multipart 表单）、config-handlers.voice-models.ts（PUT /settings/voice-models/op 单条目操作 + POST /settings/voice-models/probe）、config-handlers.external-agents.ts（PUT /settings/external-agents/op 单条目操作 + POST /settings/external-agents/probe 安装态探测：ok/not_installed/handshake_failed/auth_required/error 闭集）、remote-config.ts（ssh 远程工作区配置面镜像管理器：pull/write-through/unlink-through + ensureRemoteMirror）；schedules/（daemon 级定时任务引擎：落点三种=项目建席/SUNX/通道，schedules.json 落 userConfigDir）；channels/（IM 通道域：飞书·Telegram 适配、绑定会话双向收发+扫码快建（quickcreate），落 channelsDir 独立容器）；remote/（SSH 远程工作区子包：connection-pool 连接池/deployer 部署器+远程 node 自动安装/launcher/protocol-session sunx-remote 帧协议/handlers+server 运维面/host-store 主机档/backend-factory（经 config/root-scheme 分派 ssh:// root）/testkit）；expose.ts（手机远程访问：cloudflared 快速隧道 + 自定义域名命名隧道（customHost/customToken 永久链接）+ 长期 token 单消费槽，expose-state.json 落 daemonStateRoot）；sunx-groups.ts/sunx-peers.ts（群组域与对等投递：群存储+房间折叠/跨 Sunx 消息）、boot sunx 舰队活跃扫（容器全域 activate:false 后台开座——中断恢复轮/会话内定时唤醒免点击自动执行，归档域跳过）、workspace-registry.ts（/workspace 候选面）；/sunx 域路由（sessionKind 'sunx'）；retention/cache 清扫面
   storage/            # 本地 JSON 存储底座；archive.ts（归档读写单点）；atomic.ts（同目录 tmp+rename 原子写原语单点）
 gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）；@ 面板词法/调色板层（mention-lexer/mention-palette/ref-palette）与中性组件 components/（entity-ref、persisted-registry、use-chat-ref-entries、use-session-picks、welcome-logo）
 shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；壳与主仓零编译期耦合）

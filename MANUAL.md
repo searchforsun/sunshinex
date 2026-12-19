@@ -189,6 +189,12 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   // ]
   // ↑ mode: stream（缺省）=边说边出字，需 OpenAI Realtime 兼容端点（不兼容即提示不支持并降级备用引擎，不做厂商适配；GUI 配置后自动兼容性测试，不兼容则 toast 提示并禁用该条目）；batch=整段上传 OpenAI 兼容 /audio/transcriptions；params 为额外请求参数（batch 并入 multipart，stream 映射 language/prompt/vadThreshold/vadSilenceMs）；apiKey 三态=缺席保留/空串清空/值设置；密钥恒 daemon 侧出站零回显
 
+  // "externalAgents": [                                // 外置智能体清单（外部 coding CLI/ACP agent，机器级全局档，无项目作用域；GUI 设置·外置智能体页可改，详见下方专节）
+  //   { "id": "codex", "preset": "codex" },            // 预置条目最小形态（command/args/dialect/loginHint 等随预置表缺省展开，盘上只落最小形态）
+  //   { "id": "codex-work", "preset": "codex", "env": { "OPENAI_API_KEY": "$ENV:CODEX_WORK_KEY" }, "approval": "ask" },  // 同 preset 多实例（id 即条目身份，自由命名）；env 值支持 ~ 与 $ENV:NAME 展开
+  //   { "id": "myagent", "command": "myagent", "args": ["run", "{prompt}"], "dialect": "text", "probeArgs": ["--version"] }  // 自定义条目：无 preset 时 command 必备；占位 {prompt}=argv 直传、{promptFile}=临时简报文件、皆无=stdin 投递；dialect 闭集 text|claude-stream-json|codex-jsonl|acp
+  // ]
+
   // ── 权限规则与信任目录（deny/allow 语法见「六、权限模式与审批」）──
   "permissions": {
     "deny": ["Write(*.pem)", "Bash(rm -rf*)", "Read(**/.env)"],  // 命中即拒；两级合并取并集，项目级不可解除全局级
@@ -231,6 +237,38 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
 - 缓存路由键自动派生：请求体默认带 `prompt_cache_key`（模型名 + 稳定段摘要，非明文；同配置会话归同一自动缓存分组）。端点 400/422 点名该参数即自动省略并记忆（后续请求形态回旧版，用户无感）。`params` 里显式声明 `prompt_cache_key` 时以其为准，自动派生让位。
 - 空串等价未配置；密钥内联进各自配置项（providers 条目 `apiKey`、通道条目 `secret`、语义键 `embeddingApiKey` / `websearchApiKey`）。
 - JSON 写错或 `version` 非 1：启动即报错并指出文件路径；未知键告警后忽略。
+
+### 外置智能体（externalAgents）
+
+外置智能体 = 会话内把一项任务整体派给外部 coding CLI / ACP agent 执行：模型经 `spawn` 工具 `external` 参数选中条目（`schedule_wakeup` / `create_scheduled_task` 的 `external` 参数同理），简报原文即外部进程的全部上下文（零会话快照、零本仓工具面），产物按方言实时翻译成卡片 token 流、终报作为观察回写主链。清单恒全局档（settings.json `externalAgents` 键，无项目作用域——项目档声明本机命令属供应链攻击面，整键忽略）。GUI 设置·外置智能体页：**快速添加**行七家预置 logo 点一下即建最小条目、横卡列表逐条 **Test** 探测、弹窗编辑命令/参数/env/审批（custom 条目才开放 dialect 四值闭集下拉）。
+
+七家预置（条目写 `{ "id": "<自定id>", "preset": "<表键>" }` 即展开缺省再逐键覆盖；同 preset 可多条目多实例）：
+
+| preset | 名称 | 命令 | 登录提示（探测失败时卡片展示） |
+|---|---|---|---|
+| `codex` | Codex | `codex exec --json -` | `codex login` |
+| `claude-code` | Claude Code | `claude -p --output-format stream-json --verbose` | `claude auth login` |
+| `opencode` | OpenCode | `opencode run {prompt}` | `opencode auth login` |
+| `dsh` | DeepSeek Harness | `dsh --profile acp`（ACP） | `dsh-acp login`（或设 `DEEPSEEK_API_KEY`） |
+| `antigravity` | Antigravity | `antigravity acp --process-per-session`（ACP） | 首个会话内 Google 登录 |
+| `grok` | Grok Build | `grok acp`（ACP） | Grok 设置内登录（或 env key） |
+| `glm` | GLM Agent | `glm-acp-agent`（ACP） | 设 GLM API key |
+
+配置示例（`codex` 预置 + 同 preset 第二实例 + 自定义条目）：
+
+```jsonc
+"externalAgents": [
+  { "id": "codex", "preset": "codex" },
+  { "id": "codex-work", "preset": "codex", "env": { "OPENAI_API_KEY": "$ENV:CODEX_WORK_KEY" } },
+  { "id": "myagent", "command": "myagent", "args": ["run", "{prompt}"], "dialect": "text", "probeArgs": ["--version"] }
+]
+```
+
+- prompt 投递：args 占位 `{prompt}` = argv 直传、`{promptFile}` = 临时简报文件路径（用后即删）、皆无 = stdin 投递；acp 传输无占位概念（JSON-RPC 会话投递）。env 值支持 `~` 与 `$ENV:NAME` 展开（多账号/多端点隔离）。
+- 探测：设置页条目 Test 钮，状态闭集 `ok`（cli 版本行 / acp initialize 握手成功，版本号随状态点提示）/ `not_installed`（命令缺席）/ `handshake_failed`（acp 握手不成）/ `auth_required`（仅 acp 显式标志）/ `error`；失败态卡片整行换 `loginHint` 登录指引——登录态不预判。
+- `approval` 键：`ask`（缺省）/ `deny` / `allow`，acp 传输审批路由（`ask` 经问询卡放行，headless 无问询接缝时按 deny 兜底）；cli 传输不受影响。
+- 并发帽：`SUNSHINEX_EXTERNAL_CONCURRENT`（正整数，缺省 10）——全部外置条目共享同一执行槽，排队等待计入各自 deadline。
+- 续跑：`codex` / `claude-code` 预置携带 `resumeArgs` 续跑模板，ok 终态自动登记外部 session id（双键 = 卡片 label / 后台任务 id，帽 32 FIFO）；`spawn` 带 `resume` 参数即续跑同一外部 CLI 会话（下一轮指令作增量投递），在飞目标拒绝（先收束）、未登记键报可续跑清单；其余条目无 `resumeArgs` = 不可续跑。
 
 ### MCP 服务器（mcp.json）
 
@@ -451,6 +489,7 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 - 模型与思考强度：设置页「上下文与限额 → 子智能体与团队」的「子智能体模型」选择器（语义键 `subagentModel` / `subagentReasoningEffort`）可单独指定子智能体所用模型与思考强度；两项留空时默认跟随主对话（主对话当前模型与主会话思考强度）。
 - 自定义角色：项目级放 `<项目>/.sunshinex/agents/{id}/agent.md`，全局级放 `~/.sunshinex/agents/{id}/agent.md`（frontmatter `name`、正文写职责）；可声明 `isolation: worktree` 获得独立工作树（见 5.5）。frontmatter 可选 `enabled`（缺省 `true`；`false` = 从注册表剔除，等同不存在，`/agents` 面板仍可见可再启用）。两级装载序 后装遮蔽：全局 → 项目新家（同名就近遮蔽）。启停与增删改：`/agents` 面板或 `sunshinex agents` 子命令。
 - 追加消息（续跑）：`spawn` / `dispatch_task` 传 `resume: <卡片名或后台任务 id>`，指向本会话已终态的子智能体——新任务追加到该执行体的累计上下文（上轮简报、工具轨迹、结论）之后续跑，不新开实例；适合对同一份工作上下文做迭代打磨/修复/追加。还在跑的目标会被拒绝（先等终态，如 `task_wait`），未知名会带回可续跑清单。相互独立的任务不要带 `resume`（保持上下文隔离）；每轮结论照常回写主链一行。
+- 外置执行体：`spawn` 传 `external: <条目id>` 把任务整体派给外部 coding CLI/ACP agent 执行（简报即全部上下文，零本仓工具面；终报回写主链）——条目配置与预置表见「二、配置」外置智能体专节。
 - 团队形态：`create_agent_teammate` 工具创建智能体团队成员（长驻，自主认领团队任务，见 5.6）；frontmatter `executor: external-cli` 交外部 CLI 执行体。
 
 ### 5.4 会话回退与分叉（/rewind · /fork）
