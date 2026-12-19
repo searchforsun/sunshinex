@@ -115,8 +115,8 @@ export interface ChatProps {
   board?: TaskBoardState;
   /** 队名解析材料(get_agent_team_board/create_agent_team 链接;App 注入投影 teams) */
   teams?: readonly import('../../projection').BoardTeamRef[];
-  /** 存活成员($ 面板「本会话成员」段):App 注入投影 team */
-  members?: ReadonlyArray<{ name: string; busy: boolean }>;
+  /** 存活成员($ 面板「本会话成员」段):App 注入投影 team（externalAgent=外置队友产品图标键） */
+  members?: ReadonlyArray<{ name: string; busy: boolean; externalAgent?: string }>;
   /** G14.174 待办批次上抛(每批 todo_write 一卡:时间/关联轮次输入/条目;App 经 services 供待办页签) */
   onTodoBatches?: (batches: TodoBatch[]) => void;
   /** 成员转录 leader 链接定位信号(nonce 变更即滚动高亮):toLeader=该成员发来的消息气泡,

@@ -430,24 +430,24 @@ export class TaskBoard {
 
   /** 内部任务只经 teammate 指派/认领;无活成员或指派未命中则留 pending(claimDeferred 防 drain 空转)。禁临时 fork。 */
   private async executeOne(task: BoardTask): Promise<void> {
+    const team = this.deps.team;
+    // 显式指派命中活成员 → 成员路径优先（外置成员也在此，经 Teammate→统一 ExternalAgentRunner）；
+    // 不能先看 executorHint:'external-cli'——旧执行器会劫持已指派给外置成员的板任务（用户实测 4/4）
+    const assigned = team !== undefined && task.assignee !== undefined ? team.get(task.assignee) : undefined;
+    if (team !== undefined && assigned !== undefined && !assigned.stopped && assigned.teamId === task.teamId) {
+      void assigned.runTask(task).catch(() => { /* 单任务异常不倒灌派发;回写由执行体收口 */ });
+      this.claimDeferred = true;
+      return;
+    }
     if (task.executorHint === 'external-cli' && this.deps.externalExecutor !== undefined) {
       await this.executeExternal(task, this.deps.externalExecutor);
       return;
     }
-    const team = this.deps.team;
-    if (team !== undefined) {
-      const tm = task.assignee !== undefined ? team.get(task.assignee) : undefined;
-      if (tm !== undefined && !tm.stopped && tm.teamId === task.teamId) {
-        void tm.runTask(task).catch(() => { /* 单任务异常不倒灌派发;回写由执行体收口 */ });
-        this.claimDeferred = true;
-        return;
-      }
-      if (task.assignee === undefined) {
-        for (const name of team.aliveNames()) {
-          const mate = team.get(name);
-          if (mate !== undefined && !mate.stopped && mate.teamId === task.teamId) {
-            mate.kick();
-          }
+    if (team !== undefined && task.assignee === undefined) {
+      for (const name of team.aliveNames()) {
+        const mate = team.get(name);
+        if (mate !== undefined && !mate.stopped && mate.teamId === task.teamId) {
+          mate.kick();
         }
       }
     }

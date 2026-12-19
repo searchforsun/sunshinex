@@ -42,7 +42,7 @@ import { InboxCursorStore } from '../taskboard/inbox-cursors';
 import { deriveTeammateRegistry } from '../taskboard/teammate-tools';
 import { makeSendMessageTool } from '../taskboard/message-tools';
 import { FileInbox } from '../taskboard/file-inbox';
-import { ExternalCliExecutor } from '../taskboard/executors/external-cli';
+import { makeExternalRunnerExecutor } from './external-agents/taskboard-adapter';
 import { fail, ok, Result } from '../result';
 import { MemoryPipeline } from './memory/pipeline';
 import { writeMemoryFact } from './memory/extractor';
@@ -771,6 +771,14 @@ export class Harness {
         if (input.agent_id !== undefined) {
           try {
             const def = agents.resolve(input.agent_id);
+            // agent.md executor: external:<id> 语义与 spawn 分流一致：角色定义即外置成员（外部进程零框定）
+            if (def.externalAgent !== undefined) {
+              if (externalRunner.resolve(def.externalAgent) === undefined) {
+                const ids = externalRunner.enabledIds();
+                return fail('INVALID_ARG', `unknown external agent "${def.externalAgent}"; configured: ${ids.length > 0 ? ids.join(', ') : '(none)'}`);
+              }
+              return mountTeammate(name, '', teamId, undefined, def.externalAgent);
+            }
             framing = `Your role: ${def.name} (${def.id}); duties: ${def.framing}`;
           } catch (e) {
             return fail('INVALID_ARG', e instanceof Error ? e.message : String(e));
@@ -793,11 +801,9 @@ export class Harness {
       registry: this.tasks,
       team: this.team,
       agentTeams: this.agentTeams,
-      externalExecutor: new ExternalCliExecutor({
-        sandbox: this.sandbox,
-        registry: this.tasks,
-        ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
-      }),
+      // legacy executor:external-cli 收编——薄适配器直映统一 ExternalAgentRunner（配置的 Claude 条目，
+      // 产出 preset args 含 --verbose；停=abort signal 杀树）；已指派给外置成员的任务走成员路径优先
+      externalExecutor: makeExternalRunnerExecutor(externalRunner, opts.onEvent ? { onEvent: opts.onEvent } : {}),
       ...(teamTokenCapEnv() !== undefined ? { teamTokenCap: teamTokenCapEnv() } : {}),
       ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
     });

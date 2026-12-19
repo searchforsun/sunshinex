@@ -6442,10 +6442,13 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-ext-line2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sx-ext-line2 .sx-chip, .sx-ext-line2 .sx-shadow-tag { flex: none; }
 .sx-ext-line2 .sx-agent-desc { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 描述/命令各占一行（2026-12-19 用户裁定）——描述整行省略,命令行=点+mono */
-.sx-ext .sx-ext-desc { display: block; width: 100%; color: var(--fg-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sx-ext .sx-ext-cmdline { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
-.sx-ext .sx-ext-cmd { font-family: var(--font-mono); color: var(--fg-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+/* 行1 名+描述（无 id/·，过窄描述折行）；行2 状态点+核心命令（过窄命令折行，不截断） */
+.sx-ext .sx-ext-line1 { flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.sx-ext .sx-ext-line1 .sx-rc-title { flex: none; }
+.sx-ext .sx-ext-line1 .sx-ext-desc { flex: 1 1 8em; min-width: 0; color: var(--fg-secondary); white-space: normal; overflow-wrap: anywhere; }
+.sx-ext .sx-ext-cmdline { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; }
+.sx-ext .sx-ext-cmdline .sx-api-dot { margin-top: 0.45em; }
+.sx-ext .sx-ext-cmd { font-family: var(--font-mono); color: var(--fg-secondary); white-space: normal; overflow-wrap: anywhere; flex: 1; min-width: 0; }
 .sx-ext .sx-ext-line2 .sx-error-banner { margin: 0; }
 /* 右侧动作簇(Test/Edit/Delete 图标)+enabled 开关置卡头最右(VoicePane 同款 sx-rc-head-acts 令牌) */
 .sx-ext .sx-rc-head-acts { margin-left: auto; flex: none; }
@@ -6492,6 +6495,10 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
    选择器钉宽 200px(窄行允许收缩,触发钮下限 180px)防宽控件挤压;开关左距 12px(截图黏连修复) */
 .sx-agent-builtin { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px; }
 .sx-agent-builtin .sx-agent-builtin-main { flex: 1 1 260px; min-width: 0; }
+/* 预设卡行1=名+描述（无 role id）；窄宽描述折行 */
+.sx-agent-builtin .sx-agent-builtin-head { flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.sx-agent-builtin .sx-agent-builtin-head .sx-agent-name { flex: none; }
+.sx-agent-builtin .sx-agent-builtin-head .sx-agent-desc { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
 .sx-agent-builtin-acts { display: flex; align-items: center; gap: 10px; flex: none; min-width: 0; }
 .sx-agent-builtin-acts .sx-setting-model-picker { width: 200px; min-width: 0; }
 .sx-agent-builtin-acts .sx-setting-model-trigger { min-width: 180px; max-width: 100%; }

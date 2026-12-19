@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ComposerPlusPanel } from './ComposerPlusPanel';
 import { applyDeveloperMode } from '../developer-mode';
+import { setExtAgentEntries } from '../ext-agent-logos';
 
 const conn = {
   commands: () => Promise.resolve({ commands: ['/help'], descriptions: {}, supported: ['/help'] }),
@@ -42,5 +43,27 @@ describe('+ 面板分区收起(普通态)', () => {
     fireEvent.click(screen.getByText('help'));
     expect(onInsert).toHaveBeenCalledWith('/help ');
     applyDeveloperMode(false);
+  });
+});
+
+describe('+ 面板子智能体区产品图标', () => {
+  it('外置条目(externalAgent)显示官方产品 SVG，内置条目 Bot 兜底', async () => {
+    setExtAgentEntries([{ id: 'claude-1', command: 'claude' }]);
+    const extConn = {
+      ...conn,
+      agentsView: () =>
+        Promise.resolve({
+          builtins: [{ role: 'builder', name: 'Builder' }],
+          view: { entries: [{ id: 'asdas', name: 'asdas', shadowed: false, externalAgent: 'claude-1' }], warnings: [] },
+        }),
+      teamsView: () => Promise.resolve({ view: { entries: [], warnings: [] } }),
+    } as unknown as Parameters<typeof ComposerPlusPanel>[0]['conn'];
+    const { container } = render(<ComposerPlusPanel conn={extConn} onInsert={vi.fn()} />);
+    expect(await screen.findByText('asdas')).toBeDefined();
+    const rows = [...container.querySelectorAll('.sx-plus-row')];
+    const asdasRow = rows.find((r) => r.textContent?.includes('asdas'));
+    expect(asdasRow?.querySelector('.sx-ext-logo svg')).not.toBeNull();
+    const builderRow = rows.find((r) => r.textContent?.includes('Builder'));
+    expect(builderRow?.querySelector('.sx-ext-logo')).toBeNull();
   });
 });

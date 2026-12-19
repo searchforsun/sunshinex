@@ -13,6 +13,8 @@
 interface RefEntry {
   id: string;
   name: string;
+  /** 外置智能体条目 id（agent.md executor: external:<id>）——产品图标路由键 */
+  externalAgent?: string;
 }
 
 /** 会话任务板任务（「$/# 出来当前会话正在运行的或存在的团队及任务,不含

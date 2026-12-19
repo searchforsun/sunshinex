@@ -9,7 +9,7 @@ import { EXTERNAL_AGENT_PRESETS } from '../../../../src/config/external-agents';
 
 /**
  * ExternalAgentsPane 直测(外置智能体设置页,plan Task 12 五场景 + 2026-12-19 截图评审七改+
- * 探测三改):conn 全桩零真出站。判别力:①卡片渲染(原厂 logo/名/·id/详情行内联=description+
+ * 探测三改):conn 全桩零真出站。判别力:①卡片渲染(原厂 logo/行1=名+description/行2=状态点+命令
  * 持久化状态点(sx-mcp-dot)+命令行 mono,零「详情」折叠钮;probe 结果走项目三档 toast 不落卡内;
  * 开关置卡头最右;probe 失败态点 err 而非行替换);②快速添加行(七家 logo 一字排开,点一下建
  * {id:presetId,preset};id 已存在自动随机后缀 codex-<4hex>;Custom 入口 id 预填 custom-<4hex>);
@@ -84,7 +84,7 @@ beforeEach(() => {
 });
 
 describe('ExternalAgentsPane 卡片渲染', () => {
-  it('卡片:原厂 logo/名/·id/详情行内联(description+持久化状态点+命令行 mono)/零「详情」钮/开关置最右;probe 走 toast 不落卡内;失败点 err', async () => {
+  it('卡片:原厂 logo/行1 名+description(无 id·)/行2 状态点+命令 mono/零「详情」钮/开关置最右;probe 走 toast 不落卡内;失败点 err', async () => {
     const conn = connOf(viewOf([
       entryOf(),
       entryOf({ id: 'claude-work', name: 'Claude Code', command: 'claude', args: ['-p'], dialect: 'claude-stream-json', description: 'work account', loginHint: 'claude auth login' }),
@@ -93,12 +93,14 @@ describe('ExternalAgentsPane 卡片渲染', () => {
     });
     const { container } = render(<ExternalAgentsPane conn={conn} />);
     await screen.findByText('Codex');
-    expect(screen.getByText('· codex')).toBeDefined(); // 行1 副题=· id
-    expect(screen.getByText('· claude-work')).toBeDefined();
-    // 行2 详情内联:description 一句 + 命令行 mono(零「详情」折叠钮——2026-12-19 用户裁定)
-    expect(screen.getByText('work account')).toBeDefined();
+    // 行1=名+description 直显,无 id/·;行2=状态点+命令(零「详情」折叠钮——2026-12-19 用户裁定)
+    expect(screen.queryByText('· codex')).toBeNull();
+    expect(screen.queryByText('· claude-work')).toBeNull();
+    const cards = container.querySelectorAll('ul.sx-rc-list > li');
+    const claudeCard = Array.from(cards).find((li) => li.textContent?.includes('Claude Code'))!;
+    expect(claudeCard.querySelector('.sx-ext-line1 .sx-ext-desc')?.textContent).toBe('work account');
+    expect(claudeCard.querySelector('.sx-ext-line2 .sx-ext-cmd')?.textContent).toBe('claude -p');
     expect(screen.getByText('codex exec --json -')).toBeDefined();
-    expect(screen.getByText('claude -p')).toBeDefined();
     expect(screen.queryByText('详情')).toBeNull();
     // 卡位原厂 logo:内联 svg(暗色主题 currentColor 适配)、40px 盒、装饰位 aria-hidden 由外层 span 承担
     expect(container.querySelectorAll('.sx-rc-icon .sx-ext-logo svg')).toHaveLength(2);
@@ -131,8 +133,8 @@ describe('ExternalAgentsPane 卡片渲染', () => {
     render(<ExternalAgentsPane conn={conn} />);
     await screen.findByText('Codex');
     fireEvent.change(screen.getByLabelText('搜索'), { target: { value: 'claude' } });
-    await waitFor(() => expect(screen.queryByText('· codex')).toBeNull());
-    expect(screen.getByText('· claude-work')).toBeDefined();
+    await waitFor(() => expect(screen.queryByText('Codex')).toBeNull());
+    expect(screen.getByText('Claude Code')).toBeDefined();
   });
 });
 

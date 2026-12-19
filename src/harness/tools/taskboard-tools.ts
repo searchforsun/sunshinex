@@ -107,7 +107,7 @@ export function makeTaskBoardTools(
         executor: {
           type: ['string', 'null'],
           enum: ['internal', 'external-cli', null],
-          description: '"internal" (default) = teammates claim/assign; "external-cli" = external CLI. JSON null = internal.',
+          description: '"internal" (default) = teammates claim/assign; use this with assignee for external teammates created by create_agent_teammate(external=...). "external-cli" = legacy unassigned external CLI task (prefer external teammates). JSON null = internal.',
         },
         retryOf: {
           type: ['string', 'null'],

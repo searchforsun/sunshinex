@@ -307,9 +307,9 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   const entries = data?.entries ?? [];
   const visible = entries.filter((e) => match(`${e.id} ${e.name} ${e.description ?? ''}`));
 
-  /** 卡详情行（第二行内联,零折叠钮）：description 一句 + 持久化状态点（项目点规范 sx-mcp-dot:
-   *  绿 ok/黄 warn/红 err,未探测=灰）+核心命令 mono（单行省略,hover title 全文）。结果文案走
-   *  toast 不落卡内（2026-12-19 用户裁定） */
+  /** 卡第二行（零折叠钮）：持久化状态点（项目点规范 sx-mcp-dot:绿 ok/黄 warn/红 err,未探测=灰）+
+   *  核心命令 mono（窄宽折行,不截断）。描述在第一行名后直接显示（2026-12-19 用户裁定:去 id 与 ·）。
+   *  结果文案走 toast 不落卡内 */
   const detailOf = (e: ExternalAgentEntryView): JSX.Element => {
     const st = probeState[e.id];
     const cmd = `${e.command} ${e.args.join(' ')}`;
@@ -317,20 +317,12 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
     const dotCls = st === undefined ? 'sx-api-dot missing' : st.status === 'ok' ? 'sx-api-dot present' : st.status === 'auth_required' ? 'sx-api-dot warn' : 'sx-api-dot err';
     const dotTip = st === undefined ? t('Not probed', '未探测') : st.status === 'ok' ? (st.version ?? 'ok') : (e.loginHint ?? st.detail ?? st.status);
     return (
-      <>
-        {e.description !== undefined && (
-          <span className="sx-ext-desc" title={e.description}>
-            {e.description}
-          </span>
-        )}
-        {/* 描述/命令各占一行（2026-12-19 用户裁定）——窄宽不挤压 */}
-        <span className="sx-ext-cmdline">
-          <span className={dotCls} data-tip={dotTip} aria-hidden="true" />
-          <code className="sx-ext-cmd" title={cmd}>
-            {cmd}
-          </code>
-        </span>
-      </>
+      <span className="sx-ext-cmdline">
+        <span className={dotCls} data-tip={dotTip} aria-hidden="true" />
+        <code className="sx-ext-cmd" title={cmd}>
+          {cmd}
+        </code>
+      </span>
     );
   };
 
@@ -384,7 +376,11 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
             <div className="sx-ext-mid">
               <div className="sx-ext-line1">
                 <span className="sx-rc-title">{e.name}</span>
-                <span className="sx-rc-subtitle">· {e.id}</span>
+                {e.description !== undefined && (
+                  <span className="sx-ext-desc" title={e.description}>
+                    {e.description}
+                  </span>
+                )}
               </div>
               <div className="sx-ext-line2">{detailOf(e)}</div>
             </div>

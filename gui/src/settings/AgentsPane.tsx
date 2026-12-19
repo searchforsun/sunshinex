@@ -295,11 +295,11 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
               return (
                 <li key={b.role} className="sx-agent-builtin">
                   <div className="sx-agent-builtin-main">
-                    <div className="sx-agent-head">
-                      <span className="sx-agent-id">{b.role}</span>
+                    {/* 行1=名+描述（去 role id；窄宽描述折行）——与智能体页自定义卡/外置卡同构 */}
+                    <div className="sx-agent-head sx-agent-builtin-head">
                       <span className="sx-agent-name">{b.name}</span>
+                      <span className="sx-agent-desc" title={b.framing}>{b.framing}</span>
                     </div>
-                    <p className="sx-agent-desc">{b.framing}</p>
                   </div>
                   {/* 右列:模型/强度选择器（复用 SubagentModelControl,缺省=跟随主对话）+启停开关同行居中
                       ——全局覆写 upsert 携现值防丢键（2026-12-19 用户裁定） */}
@@ -338,8 +338,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
                   </span>
                   <div className="sx-ext-mid">
                     <div className="sx-ext-line1">
-                      <span className="sx-rc-title">{e.id}</span>
-                      <span className="sx-rc-subtitle">{e.name}</span>
+                      <span className="sx-rc-title">{e.name}</span>
                       <SourceBadge source={e.source} />
                     </div>
                     <div className="sx-ext-line2">

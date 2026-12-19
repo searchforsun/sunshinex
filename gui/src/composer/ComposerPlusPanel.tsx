@@ -26,7 +26,7 @@ interface PlusPanelConn extends SessionPicksConn {
     groups: Array<{ source: string; project?: string; skills: Array<{ id: string; name?: string; description?: string; disabled?: boolean }> }>;
   }>;
   /** 智能体/团队区数据源(可选——桩面未挂即区块不渲染) */
-  agentsView?(root?: string): Promise<{ builtins: Array<{ role: string; name: string }>; view: { entries: Array<{ id: string; name: string; shadowed?: boolean }>; warnings: string[] } }>;
+  agentsView?(root?: string): Promise<{ builtins: Array<{ role: string; name: string }>; view: { entries: Array<{ id: string; name: string; shadowed?: boolean; externalAgent?: string }>; warnings: string[] } }>;
   teamsView?(root?: string): Promise<{ view: { entries: Array<{ id: string; name: string; shadowed?: boolean }>; warnings: string[] } }>;
   tree(sessionId: string, path?: string): Promise<{ entries: Array<{ name: string; kind: 'dir' | 'file' }>; truncated?: boolean }>;
   /** G14.128 工作区文件索引(文件区平铺:名+相对目录,最近改动优先);缺省回落 tree 浏览 */
@@ -163,7 +163,7 @@ export function ComposerPlusPanel({
 
   /** 智能体/团队区数据:内置四角色+生效集(builtin-first 去重,shadowed 行剔除);
    *  失败静默空列(区块显示「暂无」,不拖垮其余分区)。root 同 Chat 守卫(空/'default'=全局) */
-  const [agents, setAgents] = useState<Array<{ id: string; name: string }> | null>(null);
+  const [agents, setAgents] = useState<Array<{ id: string; name: string; externalAgent?: string }> | null>(null);
   const [teams, setTeams] = useState<Array<{ id: string; name: string }> | null>(null);
   useEffect(() => {
     if (conn.agentsView === undefined || conn.teamsView === undefined) return;
@@ -174,7 +174,7 @@ export function ComposerPlusPanel({
         if (!alive) return;
         setAgents([
           ...a.builtins.map((b) => ({ id: b.role, name: b.name })),
-          ...a.view.entries.filter((e) => e.shadowed !== true).map((e) => ({ id: e.id, name: e.name })),
+          ...a.view.entries.filter((e) => e.shadowed !== true).map((e) => ({ id: e.id, name: e.name, ...(e.externalAgent !== undefined ? { externalAgent: e.externalAgent } : {}) })),
         ].filter((x, i, arr) => arr.findIndex((y) => y.id === x.id) === i));
         setTeams(tv.view.entries.filter((e) => e.shadowed !== true).map((e) => ({ id: e.id, name: e.name })));
       },
@@ -338,7 +338,7 @@ export function ComposerPlusPanel({
                 else onInsert(`$${a.id} `);
               }}
             >
-              <EntityChipIcon kind="subagent" agent={a.id} />
+              <EntityChipIcon kind="subagent" agent={a.id} external={a.externalAgent} />
               <span className="sx-plus-name">{a.name}</span>
             </button>
           ))}

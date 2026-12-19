@@ -93,8 +93,8 @@ describe('AgentsPane(卡片化+启停)', () => {
       },
     );
     const { container } = render(<AgentsPane conn={conn} root="/w/proj" />);
-    expect(await screen.findByText('dev')).toBeDefined(); // 卡标题=id(注册表键)
-    expect(screen.getByText('Developer')).toBeDefined(); // 同行副题=name
+    expect(await screen.findByText('Developer')).toBeDefined(); // 卡标题=name(去 id)
+    expect(screen.queryByText('dev')).toBeNull(); // id 不再上屏
     expect(screen.getByText('Project')).toBeDefined(); // SourceBadge en 钉
     expect(screen.getByText('Global')).toBeDefined();
     expect(screen.getByText('writes code')).toBeDefined(); // 描述内联(行2 chips 后)
@@ -102,8 +102,9 @@ describe('AgentsPane(卡片化+启停)', () => {
     expect(screen.getByText('isolation:worktree')).toBeDefined();
     expect(screen.getByText('executor:internal-team')).toBeDefined();
     expect(screen.getByText('Shadowed by project')).toBeDefined(); // shadowed 标注沿现数据
-    expect(screen.getByText('Builder')).toBeDefined(); // 预设智能体卡(role/name/framing)
-    expect(screen.getByText('builder')).toBeDefined();
+    expect(screen.getByText('Builder')).toBeDefined(); // 预设智能体卡(name+framing 同行)
+    expect(screen.getByText('implements plan steps')).toBeDefined();
+    expect(screen.queryByText('builder')).toBeNull(); // role id 不再上屏
     // 预设行右侧:模型下拉（跟随主对话）+启停开关（2026-12-19 用户裁定）——自定义卡行不带 enabled
     // 字段仍零开关(gating 契约只对自定义卡;预设行走全局覆写,恒渲染)
     expect(screen.getByLabelText('Model Builder')).toBeDefined();
@@ -132,7 +133,7 @@ describe('AgentsPane(卡片化+启停)', () => {
       { extList: [{ id: 'cc-1', name: 'Claude Code', command: 'claude' }] },
     );
     const { container } = render(<AgentsPane conn={conn} root="/w/proj" />);
-    expect(await screen.findByText('cc')).toBeDefined();
+    expect(await screen.findByText('Claude Dev')).toBeDefined();
     const lis = container.querySelectorAll('ul.sx-rc-list > li');
     // 外置条目:预置 logo 内联 svg(claude 官方原标);非外置:Bot 兜底(lucide svg)
     expect(lis[0]!.querySelector('.sx-agent-row-icon .sx-ext-logo svg')).not.toBeNull();
@@ -254,20 +255,20 @@ describe('AgentsPane(卡片化+启停)', () => {
   it('搜索过滤:SearchBar 200ms 防抖后按 id/name 过滤,清空恢复', async () => {
     const { conn } = connOf([row(), row({ id: 'writer', name: 'Scribe', description: undefined })]);
     render(<AgentsPane conn={conn} root="/w/proj" />);
-    expect(await screen.findByText('dev')).toBeDefined();
+    expect(await screen.findByText('Developer')).toBeDefined();
     vi.useFakeTimers();
     try {
       fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'scri' } });
       act(() => {
         vi.advanceTimersByTime(200);
       });
-      expect(screen.queryByText('dev')).toBeNull(); // 不匹配卡滤除
-      expect(screen.getByText('writer')).toBeDefined();
+      expect(screen.queryByText('Developer')).toBeNull(); // 不匹配卡滤除
+      expect(screen.getByText('Scribe')).toBeDefined();
       fireEvent.change(screen.getByLabelText('Search'), { target: { value: '' } });
       act(() => {
         vi.advanceTimersByTime(200);
       });
-      expect(screen.getByText('dev')).toBeDefined(); // 清空恢复
+      expect(screen.getByText('Developer')).toBeDefined(); // 清空恢复
     } finally {
       vi.useRealTimers();
     }
@@ -276,7 +277,7 @@ describe('AgentsPane(卡片化+启停)', () => {
   it('refreshTick 变化触发重拉(config-changed 外部改动信号)', async () => {
     const { conn, agentsViewCalls } = connOf([row()]);
     const { rerender } = render(<AgentsPane conn={conn} root="/w/proj" refreshTick={0} />);
-    await screen.findByText('dev');
+    await screen.findByText('Developer');
     expect(agentsViewCalls).toEqual(['/w/proj']);
     rerender(<AgentsPane conn={conn} root="/w/proj" refreshTick={1} />);
     await waitFor(() => expect(agentsViewCalls).toEqual(['/w/proj', '/w/proj']));
@@ -286,7 +287,7 @@ describe('AgentsPane(卡片化+启停)', () => {
     const { conn, agentsViewCalls } = connOf([row({ source: 'global' })]);
     const raised: string[] = [];
       const { rerender } = render(<AgentsPane conn={conn} root="/w/proj" scope="project" onScopeChange={(v) => raised.push(v)} />);
-    await screen.findByText('dev');
+    await screen.findByText('Developer');
     await waitFor(() => expect(agentsViewCalls).toEqual(['/w/proj']));
     fireEvent.click(screen.getByRole('button', { name: 'Settings scope' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Global' }));

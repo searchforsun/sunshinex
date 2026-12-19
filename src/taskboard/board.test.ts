@@ -13,6 +13,7 @@ import type { BoardTask } from './model';
 import { SessionEvent } from '../types';
 import { teamTokenCapEnv } from '../config/termination-config';
 import type { TaskRegistry } from '../harness/tasks';
+import type { ExternalExecutorLike } from './executors/external-cli';
 
 function tmpdir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -102,6 +103,7 @@ function makeStubTeam(opts: {
     name: 'worker',
     teamId: opts.teamId,
     stopped: false,
+    externalAgentId: () => 'claude-1',
     kick(): void {
       if (claiming || worker.stopped) return;
       claiming = true;
@@ -168,6 +170,7 @@ function makeBoard(tmp: string, opts?: {
   hangAll?: boolean;
   teamTokenCap?: number;
   tokens?: number;
+  externalExecutor?: ExternalExecutorLike;
 }): Harness {
   const events: SessionEvent[] = [];
   const calls: string[] = [];
@@ -191,6 +194,7 @@ function makeBoard(tmp: string, opts?: {
     onEvent: (e) => events.push(e),
     now: (() => { let n = 1000; return () => ++n; })(),
     ...(opts?.teamTokenCap !== undefined ? { teamTokenCap: opts.teamTokenCap } : {}),
+    ...(opts?.externalExecutor !== undefined ? { externalExecutor: opts.externalExecutor } : {}),
   });
   boardRef = board;
   board.init();
@@ -1058,5 +1062,27 @@ test('retryOf 仅限异常终态(2026-11-04 用户裁定):success 拒绝,pending
     assert.match(successRetry.error.message, /retry is only for abnormal ends/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('executorHint external-cli 但 assignee 命中活成员 -> 成员路径优先(旧执行器不劫持外置成员)', async () => {
+  const tmp = tmpdir('sunshinex-tb-ext-prec-');
+  try {
+    let legacyCalls = 0;
+    const h = makeBoard(tmp, {
+      externalExecutor: {
+        run: async () => { legacyCalls += 1; return { ok: false, reply: '(no conclusion)', tokens: 0 }; },
+      },
+    });
+    const r = h.board.create({ teamId: h.teamId, title: 'A', spec: 'do A', assignee: 'worker', executor: 'external-cli' });
+    assert.ok(r.ok);
+    await flushStub();
+    await flushStub();
+    assert.equal(legacyCalls, 0, '显式指派给成员后不得再走 legacy external-cli 执行器');
+    const snap = h.board.snapshot().tasks[r.value.taskId]!;
+    assert.equal(snap.status, 'success');
+    assert.equal(snap.executedBy, 'worker');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
