@@ -6483,11 +6483,14 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-ext-env-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 6px; width: 100%; }
 .sx-ext-env-row > * { min-width: 0; }
 .sx-ext-env-row .sx-setting-input { width: 100%; }
-/* 预设智能体行(2026-12-19 二改):整行横排——内容左列(名/描述)+右列 acts(模型下拉+开关同行居中) */
+/* 预设智能体行(2026-12-19 三改):整行横排——内容左列(名/描述)+右列 acts(模型/强度选择器+开关同行居中);
+   选择器钉宽 200px(窄行允许收缩,触发钮下限 180px)防宽控件挤压;开关左距 12px(截图黏连修复) */
 .sx-agent-builtin { flex-direction: row; align-items: center; gap: 14px; }
 .sx-agent-builtin .sx-agent-builtin-main { flex: 1; min-width: 0; }
-.sx-agent-builtin-acts { display: flex; align-items: center; gap: 10px; flex: none; }
-.sx-agent-builtin-acts .sx-dd-trigger { min-width: 200px; }
+.sx-agent-builtin-acts { display: flex; align-items: center; gap: 10px; flex: none; min-width: 0; }
+.sx-agent-builtin-acts .sx-setting-model-picker { width: 200px; min-width: 0; }
+.sx-agent-builtin-acts .sx-setting-model-trigger { min-width: 180px; max-width: 100%; }
+.sx-agent-builtin-acts .sx-switch { margin-left: 12px; }
 /* Select 行首品牌标记+两行选项(名称/描述)——外置智能体执行器下拉 {图标}{名称}{描述} 形态(通用扩展,缺席行零变化) */
 .sx-dd-opt-leading { display: inline-flex; flex: none; color: inherit; align-items: center; }
 .sx-dd-opt-leading svg { width: 16px; height: 16px; display: block; }

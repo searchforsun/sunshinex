@@ -39,7 +39,6 @@ const agentsConn = (): AgentsPaneConn => ({
   putAgentOp: () => Promise.resolve(),
   agentBody: () => Promise.resolve({ body: '' }),
   externalAgentsList: () => Promise.resolve([]),
-  agentModelChoices: () => Promise.resolve([]),
   agentModelMenu: () => Promise.resolve([]),
 });
 

@@ -1033,11 +1033,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
     externalAgentsList(): Promise<Array<{ id: string; name: string; description?: string; command: string }>> {
       return this.settings(undefined).then((v) => (v.externalAgents?.entries ?? []).filter((e) => e.enabled !== false).map((e) => ({ id: e.id, name: e.name, ...(e.description !== undefined ? { description: e.description } : {}), command: e.command })));
     },
-    /** 模型选项清单（预设智能体行 Select 源——providers choices 名集） */
-    agentModelChoices(): Promise<string[]> {
-      return this.settings(undefined).then((v) => [...new Set(v.providers.choices.map((c) => c.model))].filter((m) => m !== ''));
-    },
-    /** 模型菜单选项清单（编辑器 SubagentModelControl 源——providers choices 原行直供,
+    /** 模型菜单选项清单（预设行与编辑器 SubagentModelControl 源——providers choices 原行直供,
      *  ProviderChoice 结构满足 ModelMenuChoice:id/model/displayName/effort 位/视觉位） */
     agentModelMenu(): Promise<ModelMenuChoice[]> {
       return this.settings(undefined).then((v) => v.providers.choices);

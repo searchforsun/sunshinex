@@ -151,6 +151,21 @@ test('upsertAgent: 写出文件 reparse 字段全对（enabled 缺省 true）+ �
   });
 });
 
+test('upsertAgent effort 链回环：effort:"high" → 落行 `effort: high`（model 后）→ parse/listAgents 读回；非法档位写面即拒', () => {
+  withHome(() => {
+    const p = mkdtempSync(join(tmpdir(), 'p'));
+    upsertAgent(p, 'project', 'gamma', { name: 'G', model: 'glm-5', effort: 'high', body: 'BODY' });
+    const md = readFileSync(join(agentsDir('project', p), 'gamma', 'agent.md'), 'utf8');
+    // 键序：effort 行在 model 之后（renderAgentMd 钉死）；enabled 缺省不落行
+    assert.equal(md, '---\nname: G\nmodel: glm-5\neffort: high\n---\nBODY');
+    const meta = parseAgentFrontmatter(md);
+    assert.equal(meta.effort, 'high', '解析面读回 effort');
+    assert.equal(listAgents(p).entries.find((e) => e.id === 'gamma')!.meta.effort, 'high', '视图面读回 effort');
+    // 非法档位：越型值会被解析面静默丢弃（写了不生效的死行），写面 INVALID 即拒
+    invalid(() => upsertAgent(p, 'project', 'gamma', { name: 'G', effort: 'ultra' }));
+  });
+});
+
 test('setAgentEnabled false → enabled 行保序插入 description 后，listAgents meta.enabled===false；global 同口径', () => {
   withHome((home) => {
     const p = mkdtempSync(join(tmpdir(), 'p'));

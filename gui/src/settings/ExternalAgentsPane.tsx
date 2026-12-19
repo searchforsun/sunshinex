@@ -433,7 +433,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
             />
           </ModalField>
           <ModalField label={t('Id', '标识')}>
-            <input className="sx-setting-input" aria-label={t('Id', '标识')} value={form.id} readOnly={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="codex-2" spellCheck={false} />
+            <input className="sx-setting-input" aria-label={t('Id', '标识')} value={form.id} readOnly={form.editing} disabled={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="codex-2" spellCheck={false} />
           </ModalField>
           <ModalField label={t('Name', '名称')}>
             <input className="sx-setting-input" aria-label={t('Name', '名称')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Codex" spellCheck={false} />

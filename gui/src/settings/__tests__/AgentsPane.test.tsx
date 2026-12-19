@@ -73,9 +73,6 @@ const connOf = (
       externalAgentsList() {
         return Promise.resolve(opts.extList ?? []);
       },
-      agentModelChoices() {
-        return Promise.resolve([]);
-      },
       agentModelMenu() {
         return Promise.resolve([]);
       },
@@ -170,11 +167,12 @@ describe('AgentsPane(卡片化+启停)', () => {
     const { conn, opCalls, agentsViewCalls, bodyCalls } = connOf([row({ bodyPreview: 'short body', isolation: undefined, executor: undefined })], { fullBody: 'full body text' });
     render(<AgentsPane conn={conn} root="/w/proj" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit dev(Project)' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit dev' });
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Developer' }); // 2026-12-19 标题显名称(非 id)
     expect(dialog).toBeDefined();
     const idInput = screen.getByLabelText('agent id') as HTMLInputElement;
     expect(idInput.value).toBe('dev');
     expect(idInput.readOnly).toBe(true); // id 编辑态锁定(目录名)
+    expect(idInput.disabled).toBe(true); // 编辑态同时 disabled(灰显禁用,值仍留 state)
     fireEvent.change(screen.getByLabelText('agent name'), { target: { value: 'Dev renamed' } });
     fireEvent.change(screen.getByLabelText('agent description'), { target: { value: '  docs  ' } });
     fireEvent.change(screen.getByLabelText('agent body'), { target: { value: '正文内容' } });
@@ -201,7 +199,7 @@ describe('AgentsPane(卡片化+启停)', () => {
     const { conn, opCalls } = connOf([row({ description: undefined, bodyPreview: 'x'.repeat(200) })]);
     render(<AgentsPane conn={conn} root="/w/proj" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit dev(Project)' }));
-    await screen.findByRole('dialog', { name: 'Edit dev' });
+    await screen.findByRole('dialog', { name: 'Edit Developer' });
     fireEvent.click(screen.getByText('Save'));
     expect(await screen.findByRole('alert')).toBeDefined(); // 截断守卫行内示错
     expect(opCalls).toEqual([]); // 零 op 落盘

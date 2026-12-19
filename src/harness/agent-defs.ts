@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { AgentRole } from '../types';
 import { userConfigDir } from '../config/env';
+import { parseEffort } from '../config/effort';
 import { FRONTMATTER_RE, parseFrontmatterKV } from '../frontmatter';
 
 /** 四角色任务框定（多角色子智能体预设：只做框定与档位建议，不新增模型通道）；label/framing 恒英文单语（角色行直接进 fork 提示词） */
@@ -30,6 +31,8 @@ export function parseAgentFrontmatter(md: string, label = 'agent.md'): {
   executor?: string;
   /** 角色专属模型覆写（2026-12-19 用户裁定「预设智能体选模型」）：model id，缺省=跟随主对话 */
   model?: string;
+  /** 角色专属思考强度覆写（七档闭集，非法值静默丢弃=配置缺省态；缺省=跟随主对话档） */
+  effort?: string;
 } {
   const m = FRONTMATTER_RE.exec(md);
   if (!m) throw new Error(`${label} missing frontmatter`);
@@ -37,6 +40,7 @@ export function parseAgentFrontmatter(md: string, label = 'agent.md'): {
   if (!out.name) throw new Error(`${label} frontmatter missing name`);
   const executor = out.executor === 'internal-team' || out.executor === 'external-cli' || /^external:.+/.test(out.executor) ? out.executor : undefined;
   const model = out.model?.trim();
+  const effort = parseEffort(out.effort);
   return {
     name: out.name,
     description: out.description,
@@ -47,6 +51,7 @@ export function parseAgentFrontmatter(md: string, label = 'agent.md'): {
     ...(out.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
     ...(executor !== undefined ? { executor } : {}),
     ...(model !== undefined && model !== '' ? { model } : {}),
+    ...(effort !== undefined ? { effort } : {}),
   };
 }
 
@@ -60,8 +65,8 @@ export function agentsDir(scope: 'global' | 'project', root: string | null, glob
  *  层序 = 内建四角色（链底兜底）→ 全局目录 → 项目目录（就近遮蔽，后到 set 覆盖先到）；
  *  同名 agent.md 可覆盖内建角色或 `enabled: false` 停用（B-P1 批二 spec §5.5——内建保护行删，
  *  预设角色降为兜底而非不可触顶）。enabled:false 剔除。 */
-export function listAgentDefs(root: string, globalDir?: string): Array<{ id: string; name: string; description: string; framing: string; model?: string }> {
-  const out = new Map<string, { id: string; name: string; description: string; framing: string; model?: string }>();
+export function listAgentDefs(root: string, globalDir?: string): Array<{ id: string; name: string; description: string; framing: string; model?: string; effort?: string }> {
+  const out = new Map<string, { id: string; name: string; description: string; framing: string; model?: string; effort?: string }>();
   for (const role of Object.keys(ROLE_PRESETS) as AgentRole[]) {
     const p = ROLE_PRESETS[role];
     out.set(role, { id: role, name: p.label, description: p.framing, framing: p.framing });
@@ -76,7 +81,7 @@ export function listAgentDefs(root: string, globalDir?: string): Array<{ id: str
       try {
         const meta = parseAgentFrontmatter(fs.readFileSync(file, 'utf8'));
         if (!meta.enabled) continue;
-        out.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.model !== undefined ? { model: meta.model } : {}) });
+        out.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.model !== undefined ? { model: meta.model } : {}), ...(meta.effort !== undefined ? { effort: meta.effort } : {}) });
       } catch {
         // 单条目坏档：跳过（快照装配面宽容语义）
       }

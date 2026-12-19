@@ -14,6 +14,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { agentsDir, parseAgentFrontmatter } from '../harness/agent-defs';
+import { EFFORT_ORDER, parseEffort } from '../config/effort';
 import { CatalogWriteError, writeJsonAtomic, notifyCatalogWrite, requireProjectRoot } from './io';
 import type { Listing, Scope } from './types';
 
@@ -46,6 +47,8 @@ export interface AgentEntry {
     externalAgent?: string;
     /** 角色专属模型覆写（spec §4.6 模型下拉） */
     model?: string;
+    /** 角色专属思考强度覆写（七档闭集） */
+    effort?: string;
     enabled: boolean;
   };
   /** frontmatter 之后正文前 200 字符（沿 loadAgentsView 口径，防长正文击穿设置面板） */
@@ -88,6 +91,7 @@ export function listAgents(root: string | null, globalDir?: string): Listing<Age
             ...(meta.executor !== undefined ? { executor: meta.executor } : {}),
             ...(meta.executor !== undefined && meta.executor.startsWith('external:') ? { externalAgent: meta.executor.slice('external:'.length) } : {}),
             ...(meta.model !== undefined ? { model: meta.model } : {}),
+            ...(meta.effort !== undefined ? { effort: meta.effort } : {}),
             enabled: meta.enabled,
           },
           bodyPreview: meta.body.slice(0, 200),
@@ -124,6 +128,8 @@ export interface AgentUpsertSpec {
   executor?: string;
   /** 角色专属模型覆写（model id；缺省=跟随主对话） */
   model?: string;
+  /** 角色专属思考强度覆写（七档闭集，parseEffort 校验） */
+  effort?: string;
   body?: string;
   enabled?: boolean;
 }
@@ -139,6 +145,8 @@ export interface AgentFrontmatterInput {
   executor?: string;
   /** 角色专属模型覆写（model id 单行；缺省=跟随主对话） */
   model?: string;
+  /** 角色专属思考强度覆写（七档闭集单行；缺省=跟随主对话档） */
+  effort?: string;
   /** Task 6 写面新增：仅 false 落行（缺省/true 由解析面「缺省 true」承载）。serve 输入面
    *  parseAgentFrontmatterInput 不产该键 → 既有调用（G8c T5 serve upsert）输出字节级零变 */
   enabled?: boolean;
@@ -155,6 +163,7 @@ export function renderAgentMd(fm: AgentFrontmatterInput, body: string): string {
   if (fm.isolation !== undefined) lines.push(`isolation: ${fm.isolation}`);
   if (fm.executor !== undefined) lines.push(`executor: ${fm.executor}`);
   if (fm.model !== undefined) lines.push(`model: ${fm.model}`);
+  if (fm.effort !== undefined) lines.push(`effort: ${fm.effort}`);
   if (fm.enabled === false) lines.push('enabled: false');
   return `---\n${lines.join('\n')}\n---\n${body}`;
 }
@@ -180,7 +189,7 @@ export function upsertAgent(root: string | null, scope: Scope, id: string, spec:
     throw new CatalogWriteError('INVALID', 'agent name required (non-empty single-line string)');
   }
   const name = spec.name.trim();
-  for (const [label, v] of [['description', spec.description], ['isolation', spec.isolation], ['executor', spec.executor], ['model', spec.model]] as const) {
+  for (const [label, v] of [['description', spec.description], ['isolation', spec.isolation], ['executor', spec.executor], ['model', spec.model], ['effort', spec.effort]] as const) {
     if (v !== undefined && /\r|\n/.test(v)) {
       throw new CatalogWriteError('INVALID', `agent ${label} must be single-line (multi-line content belongs in body)`);
     }
@@ -191,6 +200,11 @@ export function upsertAgent(root: string | null, scope: Scope, id: string, spec:
   if (spec.executor !== undefined && spec.executor !== 'internal-team' && spec.executor !== 'external-cli' && !/^external:.+/.test(spec.executor)) {
     throw new CatalogWriteError('INVALID', `agent executor must be "internal-team" | "external-cli" | "external:<agent-id>", got ${JSON.stringify(spec.executor)}`);
   }
+  // effort 值域守卫（越型值会被解析面静默丢弃 → 「写了不生效」死行，写面即拒；归一大小写后落行）
+  const effort = spec.effort !== undefined ? parseEffort(spec.effort) : undefined;
+  if (spec.effort !== undefined && effort === undefined) {
+    throw new CatalogWriteError('INVALID', `agent effort must be one of ${EFFORT_ORDER.join(' | ')}, got ${JSON.stringify(spec.effort)}`);
+  }
   const md = renderAgentMd(
     {
       name,
@@ -199,6 +213,7 @@ export function upsertAgent(root: string | null, scope: Scope, id: string, spec:
       ...(spec.isolation !== undefined ? { isolation: spec.isolation } : {}),
       ...(spec.executor !== undefined ? { executor: spec.executor } : {}),
       ...(spec.model !== undefined ? { model: spec.model } : {}),
+      ...(effort !== undefined ? { effort } : {}),
       ...(spec.enabled === false ? { enabled: false } : {}),
     },
     spec.body ?? '',
@@ -215,6 +230,7 @@ export function upsertAgent(root: string | null, scope: Scope, id: string, spec:
   if (meta.isolation !== spec.isolation) throw new CatalogWriteError('INVALID', `round-trip isolation mismatch (<agents>/${id}/agent.md)`);
   if (meta.executor !== spec.executor) throw new CatalogWriteError('INVALID', `round-trip executor mismatch (<agents>/${id}/agent.md)`);
   if (meta.model !== spec.model) throw new CatalogWriteError('INVALID', `round-trip model mismatch (<agents>/${id}/agent.md)`);
+  if (meta.effort !== effort) throw new CatalogWriteError('INVALID', `round-trip effort mismatch (<agents>/${id}/agent.md)`);
   if (meta.enabled !== (spec.enabled !== false)) throw new CatalogWriteError('INVALID', `round-trip enabled mismatch (<agents>/${id}/agent.md)`);
   writeJsonAtomic(path.join(dir, 'agent.md'), md);
   // 任务14 写通知：agent.md 落盘 → ('agents', scope, root)（与 watcher agents 目录映射同构）
@@ -297,6 +313,8 @@ export interface AgentEntryView {
   readonly externalAgent?: string;
   /** 角色专属模型覆写（GUI 模型下拉回显） */
   readonly model?: string;
+  /** 角色专属思考强度覆写（GUI 模型控件强度条回显；缺省=跟随主对话档） */
+  readonly effort?: string;
   readonly enabled: boolean;
   readonly source: 'project' | 'global';
   readonly shadowed: boolean;
@@ -322,6 +340,7 @@ export function loadAgentsView(projectRoot: string, globalDir: string): AgentsVi
     ...(e.meta.executor !== undefined ? { executor: e.meta.executor } : {}),
     ...(e.meta.externalAgent !== undefined ? { externalAgent: e.meta.externalAgent } : {}),
     ...(e.meta.model !== undefined ? { model: e.meta.model } : {}),
+    ...(e.meta.effort !== undefined ? { effort: e.meta.effort } : {}),
     enabled: e.meta.enabled,
     source: e.scope,
     shadowed,

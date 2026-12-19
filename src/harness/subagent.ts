@@ -71,6 +71,9 @@ interface AgentDef {
   /** 角色专属模型覆写（model id，2026-12-19 用户裁定「预设智能体选模型」）：派发该角色时子 Reactor
    *  用此模型（优先于 SUNSHINEX_SUBAGENT_MODEL 与父跟随）；缺省=既有链 */
   model?: string;
+  /** 角色专属思考强度覆写（七档闭集，解析面已归一）：派发该角色时子 Reactor 用此档
+   *  （优先于 SUNSHINEX_SUBAGENT_REASONING_EFFORT 与父跟随）；缺省=既有链 */
+  effort?: string;
 }
 
 /** 注册表：四角色内建注册 + agents/{id}/agent.md 装配期一次性加载（fail-fast，运行期零增删）。
@@ -111,7 +114,7 @@ export class AgentRegistry {
       const md = fs.readFileSync(file, 'utf8');
       const meta = parseAgentFrontmatter(md);
       if (!meta.enabled) continue; // enabled:false 装配期剔除（静默——用户停用是选择非错误）
-      this.defs.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.memory ? { memory: true } : {}), ...(meta.isolation ? { isolation: meta.isolation } : {}), ...(meta.executor ? { executor: meta.executor } : {}), ...(meta.executor !== undefined && meta.executor.startsWith('external:') ? { externalAgent: meta.executor.slice('external:'.length) } : {}), ...(meta.model !== undefined ? { model: meta.model } : {}) });
+      this.defs.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.memory ? { memory: true } : {}), ...(meta.isolation ? { isolation: meta.isolation } : {}), ...(meta.executor ? { executor: meta.executor } : {}), ...(meta.executor !== undefined && meta.executor.startsWith('external:') ? { externalAgent: meta.executor.slice('external:'.length) } : {}), ...(meta.model !== undefined ? { model: meta.model } : {}), ...(meta.effort !== undefined ? { effort: meta.effort } : {}) });
     }
   }
 
@@ -338,15 +341,17 @@ export class SubagentRunner {
   }
 
   /** 子智能体运行面解析：模型（settings.subagentModel 覆写 > 父对话模型）与思考强度
-   *  （settings.subagentReasoningEffort 覆写 > 父对话显式强度 > 父模型缺省档）——缺省跟随主对话 */
-  private resolveChildRuntime(parent?: { model?: ModelAdapter; effort?: ReasoningEffort }, agentModel?: string): { model: ModelAdapter; router?: ModelRouter; effort?: ReasoningEffort } {
+   *  （角色 agent.md effort 覆写 > settings.subagentReasoningEffort 覆写 > 父对话显式强度 > 父模型缺省档）
+   *  ——缺省跟随主对话 */
+  private resolveChildRuntime(parent?: { model?: ModelAdapter; effort?: ReasoningEffort }, agentModel?: string, agentEffort?: string): { model: ModelAdapter; router?: ModelRouter; effort?: ReasoningEffort } {
     // 模型优先级（2026-12-19 用户裁定「预设智能体选模型」）：角色 agent.md model > SUNSHINEX_SUBAGENT_MODEL > 父跟随
     const configuredModel = agentModel ?? (process.env.SUNSHINEX_SUBAGENT_MODEL ?? '').trim();
     const override = configuredModel !== '' ? this.deps.resolveSubagentModel?.(configuredModel) : undefined;
     const parentModel = parent?.model ?? this.deps.model;
     const router = override === undefined ? this.deps.router : undefined;
+    // 强度优先级（effort 链，2026-12-19 用户裁定）：角色 agent.md effort > SUNSHINEX_SUBAGENT_REASONING_EFFORT > 父对话显式强度 > 父模型缺省档
     const configuredEffort = parseEffort(process.env.SUNSHINEX_SUBAGENT_REASONING_EFFORT);
-    const effort = configuredEffort ?? parent?.effort ?? parentModel.resolveEffort?.();
+    const effort = parseEffort(agentEffort) ?? configuredEffort ?? parent?.effort ?? parentModel.resolveEffort?.();
     return {
       model: override ?? parentModel,
       ...(router !== undefined ? { router } : {}),
@@ -660,7 +665,7 @@ export class SubagentRunner {
         return undefined;
       }
     })();
-    const childRuntime = this.resolveChildRuntime(opts?.parent ?? this.parentContextSnapshot(), targetDef?.model);
+    const childRuntime = this.resolveChildRuntime(opts?.parent ?? this.parentContextSnapshot(), targetDef?.model, targetDef?.effort);
     let spec: { roleLine?: string; taskLine: string; label: string };
     try {
       spec = resolveSpawnSpec(this.agents, normalized, { taskLine: opts?.taskLine });

@@ -20,11 +20,13 @@ export function SubagentModelControl(props: {
   readonly choices: readonly ModelMenuChoice[];
   readonly disabled?: boolean;
   readonly title?: string;
+  /** 触发钮无障碍名（多实例同屏时区分——预设智能体行按「Model <名>」命名；缺省子智能体页语义名） */
+  readonly ariaLabel?: string;
   readonly onPickModel: (id: string) => void;
   readonly onPickEffort: (effort: string) => void;
   readonly onFollow: () => void;
 }): JSX.Element {
-  const { value, effort, choices, disabled = false, title, onPickModel, onPickEffort, onFollow } = props;
+  const { value, effort, choices, disabled = false, title, ariaLabel, onPickModel, onPickEffort, onFollow } = props;
   const [open, setOpen] = useState(false);
   /** 点击触发器时定格坐标（本地 px）：top=下开位（触发器底缘+4），above=上开位（触发器顶缘−4） */
   const [pos, setPos] = useState<{ left: number; top: number; above: number } | null>(null);
@@ -91,7 +93,7 @@ export function SubagentModelControl(props: {
         ref={triggerRef}
         type="button"
         className="sx-dd-trigger sx-setting-model-trigger"
-        aria-label="subagentModel"
+        aria-label={ariaLabel ?? 'subagentModel'}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled}

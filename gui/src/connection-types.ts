@@ -793,6 +793,8 @@ export interface AgentEntryView {
   externalAgent?: string;
   /** 角色专属模型覆写（GUI 模型下拉回显） */
   model?: string;
+  /** 角色专属思考强度覆写（GUI 模型控件强度条回显；缺省=跟随主对话） */
+  effort?: string;
   source: 'project' | 'global';
   shadowed: boolean;
   bodyPreview: string;
@@ -823,6 +825,8 @@ export interface AgentFrontmatterInput {
   executor?: string;
   /** 角色专属模型覆写（model id；缺省=跟随主对话，2026-12-19 用户裁定「预设智能体选模型」） */
   model?: string;
+  /** 角色专属思考强度覆写（七档闭集单行；缺省=跟随主对话档） */
+  effort?: string;
   /** 显式启停（upsert 整写面携带——缺行会丢既有 enabled:false，2026-12-19 预设行开关） */
   enabled?: boolean;
 }
