@@ -24,7 +24,9 @@ import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CLI = path.join(ROOT, 'dist', 'cli', 'index.js');
+// 测试缝（D140③）：SUNSHINEX_EVAL_CLI 覆盖被 spawn 的 CLI——bench.test 用假 CLI 驱动臂循环
+// 真执行路径（copyDirInto/rows/聚合/报告形态全链），零真金零模型调用；生产面不设即走 dist 入口
+const CLI = process.env.SUNSHINEX_EVAL_CLI ?? path.join(ROOT, 'dist', 'cli', 'index.js');
 
 function argOf(flag, fallback) {
   const i = process.argv.indexOf(flag);

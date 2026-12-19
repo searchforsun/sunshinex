@@ -23,6 +23,19 @@ const stubSafety = {
   },
 } as never;
 
+/** promote 在场的 runtimeSafety 桩（stubSafety 为 never 型不可散布——同字段直构） */
+function promoteSafety(gate: unknown): never {
+  return {
+    async evaluateAsync(name: string, input: unknown) {
+      return { allowed: true, tool: name, input };
+    },
+    maskResult(_name: string, r: unknown) {
+      return r;
+    },
+    promote: gate,
+  } as never;
+}
+
 function makeRegistry(tasks: TaskRegistry): ToolRegistry {
   const registry = new ToolRegistry();
   registry.register(makeTaskWaitTool(tasks));
@@ -749,6 +762,105 @@ test('agent_team_task_wait 板终态回执 → markBoardReceipted 命中板 id �
       assert.match(settled.value.stdout, /all target tasks finished/);
     }
     assert.equal(tasks.isReceipted(ledger.id), true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** D140 补钉①：agent_team_task_wait 分支同样参与插入让路——共享 waitSignals 面在板等待工具上生效。
+ *  直调 executor（runtimeSafety=第二参——ToolRegistry.execute 第三参是 safety 槽，promote 不经此） */
+test('agent_team_task_wait 插入让路：等待期插入即刻返回「插入打断等待」回执', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-teamwait-promote-'));
+  try {
+    const tasks = new TaskRegistry(path.join(root, 'data'));
+    // 「未派发可等」测试同构：真 team+挂起 worker（认领后 hang）——等待期任务恒 running
+    const agentTeams = new AgentTeamRegistry(new MemoryAgentTeamStore(), () => 1);
+    const team = agentTeams.create('alpha');
+    assert.ok(team.ok);
+    const teamId = team.value.teamId;
+    let boardRef: TaskBoard | undefined;
+    let hangResolve: (() => void) | undefined;
+    const hang = new Promise<void>((res) => { hangResolve = res; });
+    const worker = {
+      name: 'worker',
+      teamId,
+      stopped: false,
+      kick(): void {
+        const task = boardRef!.claim('worker', teamId);
+        if (task !== undefined) void this.runTask(task);
+      },
+      async runTask(task: { id: string; title: string }): Promise<void> {
+        const board = boardRef!;
+        if (!board.markClaimed(task.id, 'worker')) return;
+        await hang;
+        board.finishExecution(task.id, { ok: true, by: 'worker', reply: 'r', tokens: 1 });
+      },
+      interruptCurrent: () => false,
+    };
+    const stubTeam = {
+      get: (name: string) => (name === 'worker' ? worker : undefined),
+      aliveNames: () => ['worker'],
+      hasAlive: () => true,
+    };
+    const board = new TaskBoard({
+      store: new TeamStore(path.join(root, 'teams', 'main')),
+      registry: { submit: () => ({ id: 'lx', stop: () => {} }), append: () => {}, finish: () => {}, list: () => [], get: () => undefined } as never,
+      agentTeams,
+      team: stubTeam as never,
+      onEvent: () => {},
+      now: (() => { let n = 1000; return () => ++n; })(),
+    });
+    boardRef = board;
+    board.init();
+    const created = board.create({ teamId, title: 'PromoteDemo', spec: 's' });
+    assert.ok(created.ok);
+    const boardId = created.value.taskId;
+    await new Promise((r) => setImmediate(r));
+    let pending = false;
+    let listeners: Array<() => void> = [];
+    const gate = {
+      pending: (): boolean => pending,
+      subscribe: (fn: () => void): (() => void) => {
+        listeners.push(fn);
+        return () => {
+          listeners = listeners.filter((x) => x !== fn);
+        };
+      },
+    };
+    const tool = makeAgentTeamTaskWaitTool(tasks, board);
+    const p = tool.executor({ taskIds: [boardId], timeoutSeconds: 60 }, promoteSafety(gate));
+    await new Promise((r) => setImmediate(r));
+    const t0 = Date.now();
+    pending = true; // 插入发生：promote pending 成真
+    for (const fn of [...listeners]) fn();
+    const r = await p;
+    assert.ok(Date.now() - t0 < 3000, '插入后板等待应立即让路返回');
+    assert.match(String(r.stdout), /a message was inserted; stopped waiting/, '让路头行');
+    const boardRow = new RegExp(boardId.replace(/[.*+?^{}()|[\]\\]/g, String.fromCharCode(92) + '$&') + ' .board. running'); // (board) 括号转义
+    assert.match(String(r.stdout), boardRow, '任务仍在跑如实用出');
+    hangResolve?.(); // worker 收口补写 events.jsonl 须在 rmSync 前落定——挂起 worker 的 teardown 面
+    await new Promise((r) => setImmediate(r));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** D140 补钉②：timeout=0 peek 无等待期可打断——promote pending 在场也不误报插入打断 */
+test('task_wait timeout=0 窥视不参与 promote：pending 在场回执仍为 status peek', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-taskwait-peek-'));
+  try {
+    const tasks = new TaskRegistry(path.join(root, 'data'));
+    const t = tasks.submit({ kind: 'exec', label: 'peek-me' });
+    const gate = {
+      pending: (): boolean => true, // 恒 pending——窥视回执不得误报为插入打断
+      subscribe: (): (() => void) => () => {},
+    };
+    const tool = makeTaskWaitTool(tasks);
+    const r = await tool.executor({ taskIds: [t.id], timeoutSeconds: 0 }, promoteSafety(gate));
+    assert.match(String(r.stdout), /status peek .timeoutSeconds=0, non-blocking./, '窥视头行');
+    assert.doesNotMatch(String(r.stdout), /a message was inserted/, 'peek 不参与让路');
+    assert.match(String(r.stdout), new RegExp(t.id.replace(/[.*+?^{}()|[\]\\]/g, String.fromCharCode(92) + '$&') + ' .exec. running'));
+    tasks.finish(t.id, 'done', { exitCode: 0 });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

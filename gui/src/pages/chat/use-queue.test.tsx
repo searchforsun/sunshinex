@@ -34,3 +34,61 @@ describe('useQueue 暂停/恢复时序(2026-12-17 用户实测)', () => {
     expect(result.current.queuePaused).toBe(false);
   });
 });
+
+/** D140①补钉：pauseAndSend 暂停竞窗闸——等待 idle 期暂停翻转即早退、原条回队不 submit；
+ *  提交闸换回「无闸直 submit」旧实现即红。 */
+describe('useQueue pauseAndSend 暂停竞窗闸(D140)', () => {
+  function makeConn(over?: Partial<Record<string, unknown>>): Connection {
+    return {
+      sessionSnapshot: vi.fn(async () => ({ messages: [], status: 'running', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [] })),
+      cancelSteer: vi.fn(async () => undefined),
+      sessionInterrupt: vi.fn(async () => undefined),
+      sessionSteer: vi.fn(async () => undefined),
+      sessionSubmit: vi.fn(async () => ({})),
+      queuePause: vi.fn(async () => undefined),
+      queueResume: vi.fn(async () => undefined),
+      ...over,
+    } as unknown as Connection;
+  }
+  const noopDispatch = vi.fn() as unknown as React.Dispatch<React.SetStateAction<ChatState>>;
+
+  it('等待 idle 期暂停翻转 → 不 submit、原条 sessionSteer 回队 + 快照重拉(提交闸)', async () => {
+    const conn = makeConn(); // 快照恒 running——无闸则轮满 40×250ms 后照旧 submit
+    const { result } = renderHook(() => useQueue(conn, 's1', undefined, () => undefined, (t) => t, noopDispatch));
+    const p = act(async () => {
+      await result.current.pauseAndSend({ seq: 7, text: '排队的一条' });
+    });
+    act(() => {
+      result.current.pauseQueue(); // 轮询窗内停止钮联动暂停——ref 即时拍落,环下一拍早退
+    });
+    await p;
+    expect(conn.cancelSteer).toHaveBeenCalledWith('s1', 7);
+    expect(conn.sessionSteer).toHaveBeenCalledWith('s1', '排队的一条', undefined);
+    expect(conn.sessionSubmit).not.toHaveBeenCalled();
+    expect(vi.mocked(conn.sessionSnapshot).mock.calls.length).toBeGreaterThanOrEqual(1); // refreshQueued 快照重拉(闸早退时=回队拉取那一拍)
+  });
+
+  it('快照 idle 即出 → sessionSubmit 直送(展开文本)+气泡回显;compacting=true 零回显', async () => {
+    const setChat = vi.fn();
+    const conn = makeConn({
+      sessionSnapshot: vi.fn(async () => ({ messages: [], status: 'idle', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [] })),
+    });
+    const { result } = renderHook(() => useQueue(conn, 's1', undefined, () => undefined, (t) => ` Expanded:${t}`, setChat as never));
+    await act(async () => {
+      await result.current.pauseAndSend({ seq: 1, text: '直送的一条' });
+    });
+    expect(conn.sessionSubmit).toHaveBeenCalledWith('s1', ' Expanded:直送的一条', undefined);
+    expect(setChat).toHaveBeenCalled(); // echo=用户气泡不缺席
+
+    const conn2 = makeConn({
+      sessionSnapshot: vi.fn(async () => ({ messages: [], status: 'idle', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [] })),
+      sessionSubmit: vi.fn(async () => ({ compacting: true })),
+    });
+    const setChat2 = vi.fn();
+    const { result: r2 } = renderHook(() => useQueue(conn2, 's1', undefined, () => undefined, (t) => t, setChat2 as never));
+    await act(async () => {
+      await r2.current.pauseAndSend({ seq: 2, text: '压缩通道' });
+    });
+    expect(setChat2).not.toHaveBeenCalled(); // 压缩完成后广播 user 帧落气泡,本地不抢跑
+  });
+});

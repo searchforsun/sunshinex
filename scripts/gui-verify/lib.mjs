@@ -198,18 +198,12 @@ const CREDENTIAL_ENV_KEYS = [
   'SUNSHINEX_BING_API_KEY',
 ];
 
-export async function launchDaemon(dataDir) {
-  const repoSettings = path.join(REPO, '.sunshinex', 'settings.json');
-  if (fs.existsSync(repoSettings)) {
-    throw new Error(`仓库项目层 settings.json 在场（可含真实 providers）——gui-verify 拒绝在该仓起验证会话；移走或临时改名后重试（${repoSettings}）`);
-  }
-  fs.mkdirSync(AUDIT, { recursive: true });
+/** daemon 隔离环境构造单点（纯函数——launchDaemon 与单测同源）：家目录钉扎+数据四目录假档化+
+ *  清扫短路+凭据 env 槽整组剥除+USER_CONFIG_DIR 继承缝中和（边界见 launchDaemon 头注） */
+export function daemonEnv(dataDir, base = process.env) {
   const home = path.join(AUDIT, 'home');
-  fs.mkdirSync(home, { recursive: true });
-  const logFile = path.join(AUDIT, 'daemon.log');
-  const logFd = fs.openSync(logFile, 'w');
   const env = {
-    ...process.env,
+    ...base,
     HOME: home,
     USERPROFILE: home,
     SUNSHINEX_DATA_DIR: dataDir,
@@ -220,6 +214,20 @@ export async function launchDaemon(dataDir) {
   };
   for (const k of CREDENTIAL_ENV_KEYS) delete env[k];
   delete env.SUNSHINEX_USER_CONFIG_DIR;
+  return env;
+}
+
+export async function launchDaemon(dataDir) {
+  const repoSettings = path.join(REPO, '.sunshinex', 'settings.json');
+  if (fs.existsSync(repoSettings)) {
+    throw new Error(`仓库项目层 settings.json 在场（可含真实 providers）——gui-verify 拒绝在该仓起验证会话；移走或临时改名后重试（${repoSettings}）`);
+  }
+  fs.mkdirSync(AUDIT, { recursive: true });
+  const home = path.join(AUDIT, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  const logFile = path.join(AUDIT, 'daemon.log');
+  const logFd = fs.openSync(logFile, 'w');
+  const env = daemonEnv(dataDir);
   // SUNSHINEX_WEBSEARCH_ENDPOINT 属 runner 主动注入面（非凭据，重定向搜索流量），BING_API_KEY 已在剥除名单
   fs.writeSync(logFd, `[gui-verify] isolation env: HOME=${env.HOME} USERPROFILE=${env.USERPROFILE} SUNSHINEX_DATA_DIR=${env.SUNSHINEX_DATA_DIR} SUNSHINEX_PROJECTS_DIR=${env.SUNSHINEX_PROJECTS_DIR} SUNSHINEX_SUNX_DIR=${env.SUNSHINEX_SUNX_DIR} SUNSHINEX_CHANNELS_DIR=${env.SUNSHINEX_CHANNELS_DIR} SUNSHINEX_ARCHIVE_RETENTION_DAYS=${env.SUNSHINEX_ARCHIVE_RETENTION_DAYS} credentialEnvSlots=stripped(${CREDENTIAL_ENV_KEYS.length}) userConfigDirOverride=neutralized\n`);
   // --port 0 直传（serve CLI 恢复临时端口形态后规避层退场）：listen(0) 内核派位，回执恒报实际

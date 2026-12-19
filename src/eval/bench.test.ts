@@ -150,3 +150,57 @@ test('eval-run wiring: --variant 注入矩阵与标签显示', () => {
   // 计数公式 arms×tasks×n（n=replicate 缺省 1）:2 臂 × 1 任务 × 1 replicate = 2 次
   assert.match(r.stdout, /真实模型调用.*2/);
 });
+
+/** D140③ 多臂真执行路径（假 CLI 缝 SUNSHINEX_EVAL_CLI）：臂循环/copyDirInto 注入/parseResult/
+ *  verify 判别/臂聚合与 arms 报告形态全链——此前仅 --dry-run（早退于臂循环前），删掉核心逻辑仍绿。
+ *  判别锚：b 臂 FAIL ⇔ variant-b.txt 被 copyDirInto 落进任务目录（假 CLI 见标记写错值）——
+ *  换回「不拷贝变体」/「臂循环缺行」/「聚合漏臂」任一旧实现即红。 */
+test('eval-run 多臂真执行路径:copyDirInto 注入+臂聚合+arms 报告形态(假 CLI 零真金)', () => {
+  const script = path.join(__dirname, '..', '..', 'scripts', 'eval-run.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-arms-'));
+  try {
+    // 假 CLI：任务目录经 spawn argv[3]（臂循环形态 `<cli> run <dir> --goal=…`）——含 variant-b
+    // 标记即写错值(FAIL),否则写对值(PASS);结果块锚 `{\n  "status"` 经 join(fromCharCode(10)) 构造
+    // （stub 源零反斜杠,免嵌套转义损失）
+    const stubCli = path.join(tmp, 'stub-cli.mjs');
+    fs.writeFileSync(stubCli, [
+      'import * as fs from "node:fs";',
+      'import * as path from "node:path";',
+      'const dir = process.argv[3];',
+      'const bad = fs.existsSync(path.join(dir, "variant-b.txt"));',
+      'fs.writeFileSync(path.join(dir, "greeting.txt"), bad ? "WRONG" : "Hello benchmark");',
+      'console.log(["{", "  \\"status\\": \\"done\\",", "  \\"iterations\\": 1,", "  \\"tokensUsed\\": 42,", "  \\"approvals\\": 1,", "  \\"asks\\": 0,", "  \\"toolUsage\\": { \\"calls\\": 3, \\"byOutcome\\": { \\"ok\\": 3 } }", "}"].join(String.fromCharCode(10)));',
+    ].join('\n'));
+    const dirA = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-var-a-'));
+    fs.writeFileSync(path.join(dirA, 'a.txt'), 'harmless');
+    const dirB = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-var-b-'));
+    fs.writeFileSync(path.join(dirB, 'variant-b.txt'), 'break-verify');
+
+    const r = spawnSync(
+      process.execPath,
+      [script, '--only', 'T1-create', '--variant', `${dirA}:a`, '--variant', `${dirB}:b`, '--replicate', '2', '--timeout', '10'],
+      { encoding: 'utf8', timeout: 120_000, env: { ...process.env, SUNSHINEX_EVAL_CLI: stubCli } },
+    );
+    const out = `${r.stdout}${r.stderr}`;
+    assert.match(out, /arm=a task=T1-create replicate=2/);
+    assert.match(out, /arm=b task=T1-create replicate=2/);
+    assert.equal((out.match(/PASS/g) ?? []).length, 4, 'baseline×2 + a×2 = 4 PASS');
+    assert.equal((out.match(/FAIL/g) ?? []).length, 2, 'b×2 = 2 FAIL(variant-b 注入改变 verify 真值)');
+    assert.match(out, /对照表/);
+    assert.match(out, /a: 2\/2/);
+    assert.match(out, /b: 0\/2/);
+    assert.match(out, /全臂合计 完成率 4\/6/);
+    const reportLine = /\[eval\] 报告落档 (\S+)/.exec(out);
+    assert.ok(reportLine, '报告落档行在座');
+    const reportPath = path.join(__dirname, '..', '..', reportLine[1]!.split('\\').join('/'));
+    const report = JSON.parse(fs.readFileSync(reportPath, 'utf8')) as { arms: Array<{ label: string; passed: number; total: number }>; passed: number; total: number };
+    assert.equal(report.arms.length, 3);
+    assert.deepEqual(report.arms.map((a) => a.label), ['baseline', 'a', 'b']);
+    assert.equal(report.passed, 4);
+    assert.equal(report.total, 6);
+    fs.rmSync(reportPath, { force: true });
+    assert.equal(r.status, 1, 'report.passed<total → exit 1(对照实验门)');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

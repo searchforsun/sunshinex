@@ -42,3 +42,36 @@ test('wiring: 无实例时 doctor 报未起且 exit 1、down 干净退出 0', ()
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/** D140② daemonEnv 单测（scripts/gui-verify/lib.mjs 纯函数——launchDaemon 环境构造单源）：
+ *  凭据 env 槽整组剥除/USER_CONFIG_DIR 继承缝中和/HOME·USERPROFILE 钉扎/数据四目录假档化+清扫短路。
+ *  换回「launchDaemon 内联构造无剥除」旧实现（凭据漏进 daemon 环境）即红。 */
+test('daemonEnv:凭据槽剥除+USER_CONFIG_DIR 中和+HOME 钉扎+数据四目录假档化', async () => {
+  const lib = await import(path.join(__dirname, '..', 'scripts', 'gui-verify', 'lib.mjs')) as {
+    daemonEnv: (dataDir: string, base?: NodeJS.ProcessEnv) => Record<string, string | undefined>;
+  };
+  const dataDir = path.join(os.tmpdir(), 'gui-verify-env-data');
+  const env = lib.daemonEnv(dataDir, {
+    PATH: '/keep-me',
+    SUNSHINEX_API_KEY: 'secret-a',
+    SUNSHINEX_BASE_URL: 'https://secret.example',
+    SUNSHINEX_MODEL: 'secret-model',
+    SUNSHINEX_EMBEDDING_API_KEY: 'secret-emb',
+    SUNSHINEX_EMBEDDING_BASE_URL: 'https://emb.example',
+    SUNSHINEX_EMBEDDING_MODEL: 'emb-model',
+    SUNSHINEX_BING_API_KEY: 'secret-bing',
+    SUNSHINEX_USER_CONFIG_DIR: 'D:/leak-config-override',
+  });
+  for (const k of ['SUNSHINEX_API_KEY', 'SUNSHINEX_BASE_URL', 'SUNSHINEX_MODEL', 'SUNSHINEX_EMBEDDING_API_KEY', 'SUNSHINEX_EMBEDDING_BASE_URL', 'SUNSHINEX_EMBEDDING_MODEL', 'SUNSHINEX_BING_API_KEY']) {
+    assert.equal(env[k], undefined, `${k} 应剥除`);
+  }
+  assert.equal(env.SUNSHINEX_USER_CONFIG_DIR, undefined, 'USER_CONFIG_DIR 继承缝应中和');
+  assert.equal(env.PATH, '/keep-me', '非名单键原样保留');
+  assert.match(env.HOME!, /home$/);
+  assert.equal(env.USERPROFILE, env.HOME);
+  assert.equal(env.SUNSHINEX_DATA_DIR, dataDir);
+  assert.equal(env.SUNSHINEX_ARCHIVE_RETENTION_DAYS, '0');
+  assert.match(env.SUNSHINEX_PROJECTS_DIR!, /projects$/);
+  assert.match(env.SUNSHINEX_SUNX_DIR!, /sunx$/);
+  assert.match(env.SUNSHINEX_CHANNELS_DIR!, /channels$/);
+});
