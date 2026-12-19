@@ -270,14 +270,15 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
       {/* G14.202 页头去除(名称与页签重复;状态/委派徽标与 tokens 同去——转录页只留内容) */}
       <SelActionsOverlay containerRef={bodyRef} onInsert={onInsertMain ?? (() => {})} onSideAsk={onSideAsk} />
       <div className="sx-agent-page-body sx-agent-thread chat" ref={bodyRef} onScroll={onScroll}>
+        {userText !== '' && (
+          <TranscriptUserBubble text={userText} copied={copied === 'ok'} onCopy={() => copyText(userText)} onOpenFile={onOpenFile} />
+        )}
+        {/* 外置品牌行(2026-12-19 用户裁定):移到用户任务气泡之后、助手回复(正文)上侧——非转录开头 */}
         {extLogo !== undefined && (
           <div className="sx-agent-ext-brand" aria-hidden="true">
             <span className="sx-agent-ext-brand-logo" dangerouslySetInnerHTML={{ __html: extLogo }} />
             {extName !== undefined && <span className="sx-agent-ext-brand-name">{extName}</span>}
           </div>
-        )}
-        {userText !== '' && (
-          <TranscriptUserBubble text={userText} copied={copied === 'ok'} onCopy={() => copyText(userText)} onOpenFile={onOpenFile} />
         )}
         {activities === undefined || entries.length === 0 ? (
           userText === '' ? (

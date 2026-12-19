@@ -6485,8 +6485,8 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-ext-env-row .sx-setting-input { width: 100%; }
 /* 预设智能体行(2026-12-19 三改):整行横排——内容左列(名/描述)+右列 acts(模型/强度选择器+开关同行居中);
    选择器钉宽 200px(窄行允许收缩,触发钮下限 180px)防宽控件挤压;开关左距 12px(截图黏连修复) */
-.sx-agent-builtin { flex-direction: row; align-items: center; gap: 14px; }
-.sx-agent-builtin .sx-agent-builtin-main { flex: 1; min-width: 0; }
+.sx-agent-builtin { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px; }
+.sx-agent-builtin .sx-agent-builtin-main { flex: 1 1 260px; min-width: 0; }
 .sx-agent-builtin-acts { display: flex; align-items: center; gap: 10px; flex: none; min-width: 0; }
 .sx-agent-builtin-acts .sx-setting-model-picker { width: 200px; min-width: 0; }
 .sx-agent-builtin-acts .sx-setting-model-trigger { min-width: 180px; max-width: 100%; }
