@@ -11,32 +11,8 @@
 export const id = 'settings-sidebar-collapse';
 export const description = '设置侧栏：宽度阶跃扫描断点带（≥1122 展开 / <1002 收起 / 滞回带容忍）+ 三态截图';
 
-/** 等待出现：expr 求值非空即过，页内轮询（awaitPromise 单往返），超时 throw */
-const waitNode = (evalJs, expr, timeoutMs, label) =>
-  evalJs(
-    '(async () => {' +
-      'const t0 = Date.now();' +
-      'for (;;) {' +
-        'let n = null; try { n = (' + expr + '); } catch { n = null; }' +
-        'if (n) return true;' +
-        'if (Date.now() - t0 > ' + timeoutMs + ') throw new Error(' + JSON.stringify(`等待出现超时（${timeoutMs}ms）：${label}`) + ');' +
-        'await new Promise((r) => setTimeout(r, 120));' +
-      '}' +
-    '})()',
-  );
-
-/** 按 aria-label 精确匹配点钮（labels=en/zh 双语候选） */
-const clickAria = async (evalJs, labels, what) => {
-  const ok = await evalJs(
-    '(() => {' +
-      'const btn = [...document.querySelectorAll("button")].find((b) => ' +
-        JSON.stringify(labels) + '.includes((b.getAttribute("aria-label") || "").trim()));' +
-      'if (!btn) return false;' +
-      'btn.click(); return true;' +
-    '})()',
-  );
-  if (!ok) throw new Error(`按钮不在场：${what}（aria-label 候选：${labels.join(' | ')}）`);
-};
+// DOM 助手与视口常量=驱动器族共享单点（features/_shared.mjs，D138）
+import { clickAria, setViewport, waitNode } from './_shared.mjs';
 
 /** 读侧栏实时面（iw/nav 类/导航宽） */
 const sampleOf = (evalJs) =>
@@ -65,7 +41,7 @@ export async function drive(ctx) {
 
   // 0. 起始稳定宽视口（宽布局常量：窄窗锚点面分叉）
   const dpr = await evalJs('window.devicePixelRatio');
-  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: dpr, mobile: false });
+  await setViewport(send, { deviceScaleFactor: dpr });
 
   // 1. 打开设置（前次半程壳已在场则幂等跳过；判壳用 ul.sx-settings-nav——壳根 nav.sx-settings-menu
   //    收起类本身就待测，不能当就绪信号）
@@ -87,7 +63,7 @@ export async function drive(ctx) {
   let shotReExpanded = false;
   const widths = [1203, 1150, 1122, 1090, 1040, 1002, 990, 980, 950, 900, 980, 1040, 1090, 1122, 1150, 1203, 1400];
   for (const w of widths) {
-    await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: dpr, mobile: false });
+    await setViewport(send, { width: w, deviceScaleFactor: dpr });
     const expect = w >= 1122 ? false : w < 1002 ? true : 'band';
     let s;
     if (expect === 'band') {
@@ -116,5 +92,5 @@ export async function drive(ctx) {
   if (!shotReExpanded) throw new Error('扫描上行未观测到滞回翻回展开（≥1122 带断言未生效）');
 
   // 3. 复位视口（覆盖扫描尾档 override，留给后续 drive 一个确定的宽视口态）
-  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: dpr, mobile: false });
+  await setViewport(send, { deviceScaleFactor: dpr });
 }

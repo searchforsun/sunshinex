@@ -114,7 +114,7 @@ async function main() {
     const featurePath = path.join(import.meta.dirname, 'gui-verify', 'features', `${id}.mjs`);
     if (!id || !fs.existsSync(featurePath)) {
       const have = fs.existsSync(path.join(import.meta.dirname, 'gui-verify', 'features'))
-        ? fs.readdirSync(path.join(import.meta.dirname, 'gui-verify', 'features')).map((f) => f.replace(/\.mjs$/, '')).join(', ') : '（无）';
+        ? fs.readdirSync(path.join(import.meta.dirname, 'gui-verify', 'features')).filter((f) => !f.startsWith('_')).map((f) => f.replace(/\.mjs$/, '')).join(', ') : '（无）';
       console.error(`drive: 未知功能 ${id ?? '（缺参）'}——可用：${have}；人读镜像 docs/verify-gui/features/`);
       process.exit(1);
     }

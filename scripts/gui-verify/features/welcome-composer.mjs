@@ -15,76 +15,14 @@ export const description = '欢迎页 composer：草稿持久化回灌 + 无 pro
 
 const DRAFT = 'TEST-draft-goal: gui-verify welcome persistence roundtrip';
 
-/** 等待出现：expr 求值非空即过，页内轮询（awaitPromise 单往返），超时 throw */
-const waitNode = (evalJs, expr, timeoutMs, label) =>
-  evalJs(
-    '(async () => {' +
-      'const t0 = Date.now();' +
-      'for (;;) {' +
-        'let n = null; try { n = (' + expr + '); } catch { n = null; }' +
-        'if (n) return true;' +
-        'if (Date.now() - t0 > ' + timeoutMs + ') throw new Error(' + JSON.stringify(`等待出现超时（${timeoutMs}ms）：${label}`) + ');' +
-        'await new Promise((r) => setTimeout(r, 120));' +
-      '}' +
-    '})()',
-  );
-
-/** 按 aria-label 精确匹配点钮（labels=en/zh 双语候选） */
-const clickAria = async (evalJs, labels, what) => {
-  const ok = await evalJs(
-    '(() => {' +
-      'const btn = [...document.querySelectorAll("button")].find((b) => ' +
-        JSON.stringify(labels) + '.includes((b.getAttribute("aria-label") || "").trim()));' +
-      'if (!btn) return false;' +
-      'btn.click(); return true;' +
-    '})()',
-  );
-  if (!ok) throw new Error(`按钮不在场：${what}（aria-label 候选：${labels.join(' | ')}）`);
-};
-
-/** 导航就绪轮询（reload 期 Runtime.evaluate 会暂态报错——吞掉继续轮，#root 回来即过） */
-const waitReloaded = async (evalJs, timeoutMs) => {
-  const t0 = Date.now();
-  for (;;) {
-    try {
-      if (await evalJs(`document.readyState === 'complete' && !!document.querySelector('#root')`)) return;
-    } catch { /* 导航中暂态 */ }
-    if (Date.now() - t0 > timeoutMs) throw new Error(`页面重载就绪超时（${timeoutMs}ms）`);
-    await new Promise((r) => setTimeout(r, 200));
-  }
-};
-
-const reload = async (evalJs) => {
-  await evalJs(`setTimeout(() => location.reload(), 0)`);
-  await waitReloaded(evalJs, 20_000);
-};
-
-/** 截图前沉淀：等 composer 镶边（选项条在场=欢迎壳整帧成形）+ 双 rAF（合成器出帧后截，防拍到启动中间帧） */
-const settlePaint = async (evalJs) => {
-  await waitNode(evalJs, `document.querySelector('.welcome-options-bar')`, 10_000, 'composer 镶边（选项条）');
-  await evalJs(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
-};
-
-/** 受控 textarea 填值（React 受控件：原生 value 原型 setter + input 事件冒泡），回读断言 React 态真接住 */
-const typeGoal = async (evalJs, value) => {
-  const filled = await evalJs(
-    '(() => {' +
-      'const el = document.querySelector(\'textarea[aria-label="welcome goal"]\');' +
-      'if (!el) throw new Error("textarea[aria-label=welcome goal] 不在场");' +
-      'const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set;' +
-      'setter.call(el, ' + JSON.stringify(value) + ');' +
-      'el.dispatchEvent(new Event("input", { bubbles: true }));' +
-      'return el.value;' +
-    '})()',
-  );
-  if (filled !== value) throw new Error(`草稿输入回读不符：期望 ${value.length} 字 实得 ${filled.length} 字`);
-};
+// DOM 助手与视口常量=驱动器族共享单点（features/_shared.mjs，D138）；settlePaint 缺省 welcome=true 同本页语义
+import { clickAria, reload, settlePaint, setViewport, typeGoal, waitNode } from './_shared.mjs';
 
 export async function drive(ctx) {
   const { send, evalJs, shot, log } = ctx;
 
   // 0. 稳定视口 1440x900：宽布局常量（窄窗进收图标/选项条隐现态，锚点面分叉）
-  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await setViewport(send);
 
   // 1. 落欢迎页（前次半程停在会话页则走侧栏「新对话」回去；page 态 reload 恒落 welcome）
   const onWelcome = await evalJs(`!!document.querySelector('.sx-welcome[aria-label="welcome"]')`);

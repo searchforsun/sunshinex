@@ -9,46 +9,8 @@
 export const id = 'settings-providers';
 export const description = '设置→供应商：新增/保存/编辑/删除四态与表单校验';
 
-/** 等待出现：expr 求值非空即过，页内轮询（awaitPromise 单往返），超时 throw */
-const waitNode = (evalJs, expr, timeoutMs, label) =>
-  evalJs(
-    '(async () => {' +
-      'const t0 = Date.now();' +
-      'for (;;) {' +
-        'let n = null; try { n = (' + expr + '); } catch { n = null; }' +
-        'if (n) return true;' +
-        'if (Date.now() - t0 > ' + timeoutMs + ') throw new Error(' + JSON.stringify(`等待出现超时（${timeoutMs}ms）：${label}`) + ');' +
-        'await new Promise((r) => setTimeout(r, 120));' +
-      '}' +
-    '})()',
-  );
-
-/** 等待消失：expr 求值恒空即过（行灭/弹窗关闭断言） */
-const waitGone = (evalJs, expr, timeoutMs, label) =>
-  evalJs(
-    '(async () => {' +
-      'const t0 = Date.now();' +
-      'for (;;) {' +
-        'let n = null; try { n = (' + expr + '); } catch { n = null; }' +
-        'if (!n) return true;' +
-        'if (Date.now() - t0 > ' + timeoutMs + ') throw new Error(' + JSON.stringify(`等待消失超时（${timeoutMs}ms）：${label}`) + ');' +
-        'await new Promise((r) => setTimeout(r, 120));' +
-      '}' +
-    '})()',
-  );
-
-/** 按 aria-label 精确匹配点钮（labels=en/zh 双语候选；精确等值防前缀撞名——如 Delete X vs Delete X-renamed） */
-const clickAria = async (evalJs, labels, what) => {
-  const ok = await evalJs(
-    '(() => {' +
-      'const btn = [...document.querySelectorAll("button")].find((b) => ' +
-        JSON.stringify(labels) + '.includes((b.getAttribute("aria-label") || "").trim()));' +
-      'if (!btn) return false;' +
-      'btn.click(); return true;' +
-    '})()',
-  );
-  if (!ok) throw new Error(`按钮不在场：${what}（aria-label 候选：${labels.join(' | ')}）`);
-};
+// DOM 助手（waitNode/waitGone/clickAria）与视口常量=驱动器族共享单点（features/_shared.mjs，D138）
+import { clickAria, setViewport, waitGone, waitNode } from './_shared.mjs';
 
 /** 按文本精确匹配点钮（导航项无语义 id，textContent=双语标题） */
 const clickText = async (evalJs, scopeSel, texts, what) => {
@@ -132,7 +94,7 @@ export async function drive(ctx) {
   const { send, evalJs, shot, log } = ctx;
 
   // 0. 稳定视口 1440x900：宽布局常量（窄窗会进抽屉侧栏/导航收图标态，锚点面分叉）——快照前覆写
-  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await setViewport(send); // 0. 稳定视口 1440x900（_shared 桌面档）：宽布局常量——快照前覆写
 
   // 1. 打开设置（前次半程壳已在场则幂等跳过；入口钮 aria-label 为字面量恒英，无语言分叉。
   //    壳根=nav.sx-settings-menu，导航列表=ul.sx-settings-nav——判壳用后者）

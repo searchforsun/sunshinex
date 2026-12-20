@@ -248,7 +248,7 @@ interface ExtHarness {
   safety: SafetyChain;
   registry: ToolRegistry;
   context: ContextManager;
-  makeRunner(ext: FakeExternalRunner, opts?: { root?: string; onEvent?: (e: unknown) => void; agentsRoot?: string }): SubagentRunner;
+  makeRunner(ext: FakeExternalRunner, opts?: { root?: string; onEvent?: (e: unknown) => void; agentsRoot?: string; tasks?: import('./tasks').TaskRegistry }): SubagentRunner;
 }
 
 function makeExtHarness(tmp: string): ExtHarness {
@@ -275,6 +275,7 @@ function makeExtHarness(tmp: string): ExtHarness {
           model: new ScriptedAdapter([]),
           ...(opts?.root !== undefined ? { root: opts.root } : {}),
           ...(opts?.onEvent !== undefined ? { onEvent: opts.onEvent as never } : {}),
+          ...(opts?.tasks !== undefined ? { tasks: opts.tasks } : {}),
           externalRunner: ext as unknown as ExternalAgentRunner,
         },
         reg,
@@ -702,3 +703,124 @@ test('external 分流:建树硬失败（unborn HEAD）→ fail INCOMPLETE 零链
       fs.rmSync(repo, { recursive: true, force: true });
     }
   }));
+
+/* ---------- D140④ 外置 spawn×promote 组合：让路面在 spawn 工具执行器统一承载内外两通道 ----------
+ *  spawnBackground/adoptForegroundRun 对 external 输入同型（台账行 externalAgent 盖戳+settle 结论落账），
+ *  假 runner 挂 deps.externalRunner（Result 域直返）——回退「让路面只认内建 fork」旧实现即红。 */
+
+import { TaskRegistry } from './tasks';
+
+function makeGate(): { gate: { pending: () => boolean; subscribe: (fn: () => void) => () => void }; request: () => void } {
+  let pending = false;
+  let listeners: Array<() => void> = [];
+  return {
+    gate: {
+      pending: () => pending,
+      subscribe: (fn: () => void) => {
+        listeners.push(fn);
+        return () => {
+          listeners = listeners.filter((x) => x !== fn);
+        };
+      },
+    },
+    request: () => {
+      pending = true;
+      for (const fn of [...listeners]) fn();
+    },
+  };
+}
+
+async function waitFor(cond: () => boolean, ms = 10_000): Promise<void> {
+  const t0 = Date.now();
+  while (!cond()) {
+    if (Date.now() - t0 > ms) throw new Error('waitFor timeout');
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+test('D140④ 外置 spawn×promote:pending 先到 → 直接后台化,外置进程后台续跑结论落账', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ext-promote-a-'));
+  try {
+    const h = makeExtHarness(tmp);
+    let releaseExt: (() => void) | undefined;
+    let ran = false;
+    const ext: FakeExternalRunner = {
+      resolve: (id) => (id === 'codex' ? EXT_CODEX : undefined),
+      enabledIds: () => ['codex'],
+      run: async () => {
+        ran = true;
+        await new Promise<void>((r) => {
+          releaseExt = r;
+        });
+        return ok({ reply: 'external final report', tokens: 5 });
+      },
+    };
+    const tasks = new TaskRegistry(path.join(tmp, 'data'));
+    const runner = h.makeRunner(ext, { tasks });
+    const g = makeGate();
+    g.request(); // 插入先到（置首在 spawn 发出前已 pending）
+    const tool = makeSpawnTool(runner);
+    const r = await tool.executor(
+      { prompt: 'brief', label: 'ext bg', agent_id: null, tools: null, background: null, isolation: null, resume: null, external: 'codex' } as never,
+      { promote: g.gate } as never,
+    );
+    assert.match(r.stdout, /moved to background \(user inserted a message\)/, 'pending 先到=直接后台化回执');
+    assert.ok(ran, '外置 runner 应已在后台被调起');
+    const taskId = /^(\S+) moved to background/.exec(r.stdout)![1]!;
+    const task = tasks.get(taskId);
+    assert.equal(task?.kind, 'subagent');
+    assert.equal(task?.status, 'running', '外置进程仍在后台续跑');
+    assert.equal(task?.externalAgent, 'codex', '台账行外置盖戳');
+    releaseExt?.();
+    await waitFor(() => tasks.get(taskId)?.status === 'done');
+    const log = fs.readFileSync(task!.outputFilePath, 'utf8');
+    assert.match(log, /\[conclusion\] external final report/, '外置终报经 settle 落账');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('D140④ 外置 spawn×promote:在跑期插入 → adoptForegroundRun 转后台,工具立即返回', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ext-promote-b-'));
+  try {
+    const h = makeExtHarness(tmp);
+    let releaseExt: (() => void) | undefined;
+    let ran = false;
+    const ext: FakeExternalRunner = {
+      resolve: (id) => (id === 'codex' ? EXT_CODEX : undefined),
+      enabledIds: () => ['codex'],
+      run: async () => {
+        ran = true;
+        await new Promise<void>((r) => {
+          releaseExt = r;
+        });
+        return ok({ reply: 'late conclusion', tokens: 3 });
+      },
+    };
+    const tasks = new TaskRegistry(path.join(tmp, 'data'));
+    const runner = h.makeRunner(ext, { tasks });
+    const g = makeGate();
+    const tool = makeSpawnTool(runner);
+    const p = tool.executor(
+      { prompt: 'brief', label: 'ext fg', agent_id: null, tools: null, background: null, isolation: null, resume: null, external: 'codex' } as never,
+      { promote: g.gate } as never,
+    );
+    await waitFor(() => ran); // 外置进程已在跑
+    const t0 = Date.now();
+    g.request(); // 在跑期插入
+    const r = await p;
+    assert.ok(Date.now() - t0 < 5000, '插入后 spawn 工具应立即返回');
+    assert.match(r.stdout, /moved to background \(user inserted a message\)/);
+    const taskId = /^(\S+) moved to background/.exec(r.stdout)![1]!;
+    const task = tasks.get(taskId);
+    assert.equal(task?.status, 'running');
+    assert.equal(task?.externalAgent, 'codex');
+    releaseExt?.();
+    await waitFor(() => tasks.get(taskId)?.status === 'done');
+    const log = fs.readFileSync(task!.outputFilePath, 'utf8');
+    assert.match(log, /\[moved to background: user inserted a message\]/);
+    assert.match(log, /\[conclusion\] late conclusion/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
