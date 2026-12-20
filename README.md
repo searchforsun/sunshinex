@@ -65,27 +65,6 @@
 | **开放扩展** | MCP + 技能多根遮蔽 + 插件治理 |
 | **三平台** | Windows / macOS / Linux；4800+ 自动化测试守护 |
 
-## 外置智能体
-
-把本机已安装、已登录的外部 coding CLI / ACP agent 当作子智能体用：模型在 `spawn` 时通过 `external` 参数指定条目，整项任务即交给外部产品执行，Sunshinex 负责编排、生命周期与结果回写。
-
-- **七家预置**：Codex、Claude Code、OpenCode、DeepSeek Harness、Antigravity、Grok Build、GLM Agent；内置 CLI / ACP 双传输与各家的命令、方言、登录提示，条目只需一行 `{ "id": "codex", "preset": "codex" }` 即可启用
-- **全子智能体面可用**：`spawn` / `dispatch_task` / `schedule_task` / graph 节点 / 团队外置成员（agent 定义 `executor: external:<条目id>`）统一经 `ExternalAgentRunner` 派发
-- **结论进上下文、流式进 UI**：外部进程只收自包含简报（零会话快照、零本仓工具面）；输出按方言实时翻译成子智能体卡片的 token 流，最终报告作为观察回写主链
-- **生命周期复用**：并发限流、超时、父中断级联、后台两段式与插入让路与内置子智能体一致；`codex` / `claude-code` 支持 `spawn` 传 `resume` 续跑同一外部会话
-- **配置与探测**：条目写在全局 `settings.json` 的 `externalAgents` 键（只读全局档，项目档声明本机命令不生效）；GUI 设置·外置智能体页支持七家一键添加、安装态探测（Test，失败态展示登录指引）与条目编辑
-
-```json
-{
-  "externalAgents": [
-    { "id": "codex", "preset": "codex" },
-    { "id": "claude-work", "preset": "claude-code", "env": { "CLAUDE_CONFIG_DIR": "~/.claude-work" } }
-  ]
-}
-```
-
-同 preset 可配多个条目（多账号 / 多端点，靠 `id` 与 `description` 区分）；`env` 值支持 `~` 与 `$ENV:NAME` 引用（密钥不落盘，运行期派发时展开）。完整预置表与配置项见 [MANUAL](MANUAL.md)「外置智能体」专节。
-
 ## 架构
 
 核心是**统一运行时主链**——五个环节按数据流串联成闭环，单一数据流、无旁路，每条设计验收可证伪：

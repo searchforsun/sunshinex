@@ -65,27 +65,6 @@ Built for complex, long-running coding tasks · TUI / GUI / CLI with phone acces
 | **Extensibility** | MCP + skill roots with shadowing + plugin governance |
 | **Cross-platform** | Windows / macOS / Linux; 4800+ automated tests |
 
-## External agents
-
-Use coding CLI / ACP agents installed and signed in on your machine as subagents: the model passes `external` to `spawn` and the whole task is handed to that product, while Sunshinex handles orchestration, lifecycle and result write-back.
-
-- **Seven presets**: Codex, Claude Code, OpenCode, DeepSeek Harness, Antigravity, Grok Build, GLM Agent — each preset bundles CLI / ACP transport plus the command, dialect and login hint, so one line `{ "id": "codex", "preset": "codex" }` enables it
-- **Works across every subagent surface**: `spawn` / `dispatch_task` / `schedule_task` / graph nodes / external team members (agent definition `executor: external:<entry-id>`) all dispatch through `ExternalAgentRunner`
-- **Result into context, stream into UI**: the external process receives only a self-contained brief (no session snapshot, no tools from this harness); its output is translated by dialect into the subagent card's token stream, and the final report is written back to the main chain as the observation
-- **Shared lifecycle**: concurrency caps, timeouts, parent-abort cascade, background two-phase execution and insert-yield behave the same as built-in subagents; `codex` / `claude-code` support `resume` on `spawn` to continue the same external CLI session
-- **Config and probing**: entries live under the global `settings.json` key `externalAgents` (global file only — project-level declarations of local commands are ignored); the GUI Settings → External agents page offers one-click presets, install probing (Test, showing the login hint on failure) and entry editing
-
-```json
-{
-  "externalAgents": [
-    { "id": "codex", "preset": "codex" },
-    { "id": "claude-work", "preset": "claude-code", "env": { "CLAUDE_CONFIG_DIR": "~/.claude-work" } }
-  ]
-}
-```
-
-The same preset may have multiple entries (multiple accounts / endpoints, distinguished by `id` and `description`); `env` values support `~` and `$ENV:NAME` references (secrets are not stored on disk and are expanded at dispatch time). See the "External agents" section in [MANUAL](MANUAL.md) for the full preset table and options.
-
 ## Architecture
 
 A single runtime spine — five stages chained into a closed loop by data flow, one pipeline with no side channels:
