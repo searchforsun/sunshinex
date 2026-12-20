@@ -18,7 +18,7 @@ import { TabSearchPop } from './TabSearchPop';
 import { useDeveloperMode } from '../developer-mode';
 import { onShortcut } from '../shortcuts/dispatch';
 import { useDragSort } from '../use-drag-sort';
-import { extAgentIdOfLabel, extAgentLogoOf } from '../ext-agent-logos';
+import { extAgentIdOf, extAgentLogoOf } from '../ext-agent-logos';
 
 /** web 站标(「页签只有地球图标,应显网站图标」):daemon /web/meta 代取的
  *  favicon URL;加载失败(防盗链/离线)退地球图标。img 独立组件——onError 是逐标签的本地态 */
@@ -263,7 +263,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
         const useFileIcon = filePath !== undefined && hasFileTypeIcon(filePath);
         // 外置子智能体产品图标(agent 页签;开档定格 params.extAgent):id → command → 预置 logo,
         // custom/表外 command 与内置 fork=undefined → Bot 图标兜底
-        const extLogo = t.type === 'agent' ? (extAgentLogoOf(t.params.extAgent) ?? extAgentLogoOf(extAgentIdOfLabel(t.params.label))) : undefined;
+        const extLogo = t.type === 'agent' ? extAgentLogoOf(extAgentIdOf(t.params.extAgent, t.params.label)) : undefined;
         return (
           <button
             key={t.uid}

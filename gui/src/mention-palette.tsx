@@ -14,7 +14,7 @@ import { FileIcon } from './file-icon';
 import { Check, Copy, FileText, Globe, ListTodo, SquareTerminal } from 'lucide-react';
 import { Command, Sparkles, Users } from 'lucide-react';
 import { AgentLogo, agentLogoMaskUrl } from './components/agent-logo';
-import { extAgentIdOfLabel, extAgentLogoOf, noteSubagentExternal } from './ext-agent-logos';
+import { extAgentIdOf, extAgentLogoOf, noteSubagentExternal } from './ext-agent-logos';
 import { splitMentionTokens } from './mention-lexer';
 import { useCopyFeedback } from './use-copy-feedback';
 import { TipButton } from './pages/chat/RunFooter';
@@ -447,7 +447,7 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
           const open = getEntityOpenHandler();
           const icoCls = entityComposerIcoClass(entity.kind, entity.platform);
           const prodSvg = entity.kind === 'subagent' || entity.kind === 'member'
-            ? extAgentLogoOf(entity.externalAgent ?? extAgentIdOfLabel(entity.id) ?? extAgentIdOfLabel(entity.label))
+            ? extAgentLogoOf(extAgentIdOf(entity.externalAgent, entity.id, entity.label))
             : undefined;
           const prodMask = prodSvg !== undefined ? agentLogoMaskUrl(prodSvg) : undefined;
           return (
@@ -527,7 +527,7 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       }
       const name = label !== undefined ? label : body;
       if (composer === true) {
-        const prodSvg = sym === '$' ? extAgentLogoOf(extAgentIdOfLabel(id) ?? extAgentIdOfLabel(label) ?? extAgentIdOfLabel(body)) : undefined;
+        const prodSvg = sym === '$' ? extAgentLogoOf(extAgentIdOf(undefined, id, label, body)) : undefined;
         const prodMask = prodSvg !== undefined ? agentLogoMaskUrl(prodSvg) : undefined;
         return (
           <span

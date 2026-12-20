@@ -91,3 +91,14 @@ export function extAgentIdOfLabel(label: string | undefined): string | undefined
   if (label === undefined || label === '') return undefined;
   return labelExternal.get(label);
 }
+
+/** 外置条目 id 解析单点（呈现面回退序单源，D142②）：显式盖戳（payload.externalAgent/行字段）优先，
+ *  其余候选按序走会话 label 路由表——五呈现面此前各自散写 2-3 级 `??` 链，回退序漂移即产品图标错标。 */
+export function extAgentIdOf(external: string | undefined, ...labelCandidates: Array<string | undefined>): string | undefined {
+  if (external !== undefined && external !== '') return external;
+  for (const candidate of labelCandidates) {
+    const hit = extAgentIdOfLabel(candidate);
+    if (hit !== undefined) return hit;
+  }
+  return undefined;
+}

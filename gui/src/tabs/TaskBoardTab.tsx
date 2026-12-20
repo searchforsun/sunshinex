@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { AlarmClock, Clock, RefreshCw, Square } from 'lucide-react';
 import { AgentLogo } from '../components/agent-logo';
-import { extAgentIdOfLabel } from '../ext-agent-logos';
+import { extAgentIdOf } from '../ext-agent-logos';
 import type { TaskBoardState, Delegation, BoardTask } from '../projection';
 import { t } from '../i18n';
 import { dateStampMs, fmtDurMs, markJumpHighlight, withMinSpin } from '../ui-util';
@@ -195,7 +195,7 @@ function TaskCard({
   );
   /** 成员/任务执行体名 -> 外置条目 id(成员名册/会话路由表双源;内置=undefined) */
   const externalOf = (name: string): string | undefined =>
-    members.find((m) => m.name === name)?.externalAgent ?? extAgentIdOfLabel(name);
+    extAgentIdOf(members.find((m) => m.name === name)?.externalAgent, name);
   // 成员定位（$ 子智能体点击）：成员行只挂 Members 视图,先切视图
   // （命中判定在父层 findHit；不命中本队成员也无害——该卡只是展示成员名册）
   useEffect(() => {
@@ -254,7 +254,7 @@ function TaskCard({
                   <span className={`tb-status-dot${m.busy ? ' task-status-running' : ' task-status-pending'}`} aria-hidden="true" />
                   <span className="tb-task-title">{m.name}</span>
                   <span className="tb-task-agent">
-                    <AgentLogo external={m.externalAgent ?? externalOf(m.name)} size={14} />
+                    <AgentLogo external={extAgentIdOf(m.externalAgent, m.name)} size={14} />
                     {m.busy ? t('busy', '忙碌') : t('idle', '空闲')}
                   </span>
                   {typeof m.createdAt === 'number' && m.createdAt > 0 && (
