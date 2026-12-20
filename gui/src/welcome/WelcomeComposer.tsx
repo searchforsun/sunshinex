@@ -5,7 +5,7 @@ import { ArrowUp, ChevronDown, Cloud, Folder, FolderGit2, GitBranch, Mic, Monito
 import { WelcomeHeldBranchDialog, WelcomeIsoBranchDialog, WelcomeIsoDialog, WelcomeSwitchDialog } from './welcome-send-dialogs';
 import { ProjectSelect, pillDeviceLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
-import { applyFilePick, dropRefsOf, isDefaultWorkspacePath, pathBasename, insertRefBase, insertRefPick, insertRefToken, openSettingsPane } from '../ui-util';
+import { applyFilePick, clampWrapActive, dropRefsOf, isDefaultWorkspacePath, pathBasename, insertRefBase, insertRefPick, insertRefToken, openSettingsPane } from '../ui-util';
 import { atomicRange, hasMentionTokens, tokenDeleteRange, tokenSpanAt } from '../mention-lexer';
 import { baseModelName } from '../ui-util';
 import { ModeIcon } from '../composer/mode-menu';
@@ -551,10 +551,7 @@ export function WelcomeComposer({
             if (filePal !== null && totalAt > 0) {
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
-                setFilePalActive((a) => {
-                  const cur = Math.min(a, totalAt - 1);
-                  return e.key === 'ArrowDown' ? (cur + 1) % totalAt : (cur - 1 + totalAt) % totalAt;
-                });
+                setFilePalActive((a) => clampWrapActive(a, totalAt, e.key === 'ArrowDown'));
                 return;
               }
               if (e.key === 'Escape') {

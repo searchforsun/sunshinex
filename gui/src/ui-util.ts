@@ -566,3 +566,10 @@ export function baseModelName(id: string | undefined): string {
  *  模态 120）之上的 fixed 菜单层——高于模态不取（弹层菜单不遮模态），取 200 兜住浮窗抽屉与
  *  fixed 簇全部组合。D75 命名常量先例同径 */
 export const FIXED_MENU_POP_Z = 200;
+
+/** palette 游标环绕夹紧单点（D142③，上/下键循环导航共用）：先夹进 [0,len-1] 再按向环绕——
+ *  len 收缩后旧游标越界不丢命中；len≤0 不适用（调用面先行判空）。 */
+export function clampWrapActive(active: number, len: number, forward: boolean): number {
+  const cur = Math.min(active, len - 1);
+  return forward ? (cur + 1) % len : (cur - 1 + len) % len;
+}

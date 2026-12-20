@@ -1,4 +1,4 @@
-import { applyFilePick, insertRefPick } from '../../ui-util';
+import { applyFilePick, clampWrapActive, insertRefPick } from '../../ui-util';
 import type { ClipboardEvent, CompositionEvent, Dispatch, FormEvent, KeyboardEvent, MutableRefObject, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import type { CmdItem } from '../../CommandPalette';
@@ -173,10 +173,7 @@ export function useComposerKeys(deps: {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         if (items.length > 0) {
-          setRefActive((a) => {
-            const cur = Math.min(a, items.length - 1);
-            return e.key === 'ArrowDown' ? (cur + 1) % items.length : (cur - 1 + items.length) % items.length;
-          });
+          setRefActive((a) => clampWrapActive(a, items.length, e.key === 'ArrowDown'));
         }
         return;
       }
@@ -222,10 +219,7 @@ export function useComposerKeys(deps: {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         if (total > 0) {
-          setFilePalActive((a) => {
-            const cur = Math.min(a, total - 1);
-            return e.key === 'ArrowDown' ? (cur + 1) % total : (cur - 1 + total) % total;
-          });
+          setFilePalActive((a) => clampWrapActive(a, total, e.key === 'ArrowDown'));
           setFilePal((fp) => fp ?? { query: '', from: 0 });
         }
         return;
@@ -266,10 +260,7 @@ export function useComposerKeys(deps: {
     if (slashToken !== null && slashItems.length > 0) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setCmdActive((a) => {
-          const cur = Math.min(a, slashItems.length - 1);
-          return e.key === 'ArrowDown' ? (cur + 1) % slashItems.length : (cur - 1 + slashItems.length) % slashItems.length;
-        });
+        setCmdActive((a) => clampWrapActive(a, slashItems.length, e.key === 'ArrowDown'));
         return;
       }
       if (e.key === 'Escape') {
